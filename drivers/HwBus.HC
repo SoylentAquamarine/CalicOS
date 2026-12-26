@@ -127,13 +127,13 @@ U0 HwPCIFunAdd(I64 b,I64 d,I64 f)
 }
 
 U0 HwPCIScan()
-{//Each PCI read briefly leaves 64-bit mode, so ask for functions 1-7 only when
-//function 0 says the device has them.
-  I64 b,d,f,n,timeout=32*2;
+{//Every bus, every device. Ask for functions 1-7 only when function 0 says the device has them.
+//No early stop after empty buses: the HP has nothing on buses 3 and 4, and its network chip on
+//bus 5. PCI reads go straight to the ports (0xCF8/0xCFC), so all 256 buses take milliseconds.
+  I64 b,d,f,n;
   for (b=0;b<sys_pci_busses;b++)
-    for (d=0;d<32;d++) {
+    for (d=0;d<32;d++)
       if (PCIReadU16(b,d,0,0)!=0xFFFF) {
-	timeout=32*2;
 	if (PCIReadU8(b,d,0,0xE)&0x80)
 	  n=8;
 	else
@@ -141,9 +141,7 @@ U0 HwPCIScan()
 	for (f=0;f<n;f++)
 	  if (!f || PCIReadU16(b,d,f,0)!=0xFFFF)
 	    HwPCIFunAdd(b,d,f);
-      } else if (sys_pci_busses==256 && --timeout<=0)
-	return;
-    }
+      }
 }
 
 Bool HwMatch(I64 want,I64 have)
