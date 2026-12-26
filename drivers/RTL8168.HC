@@ -205,6 +205,17 @@ U0 RTL8168DMA(CHwDev *hw,Bool on)
   PCIWriteU16(hw->bus,hw->dev,hw->fun,4,cmd);
 }
 
+//On the HP the chip's memory reads and writes are NOT kept in step with the processor's cache:
+//it read our "free" marks late (receive stopped after one lap) and we read old zeros instead
+//of frames. So every entry and buffer the chip shares is pushed out of the cache by hand:
+//after we write it, so the chip sees it, and before we read it, so we see the chip's.
+U0 RTL8168Flush(U8 *a,I64 n)
+{
+  I64 i;
+  for (i=a(I64)&~63;i<a(I64)+n;i+=64)
+    CLFlush(i(U8 *));
+}
+
 I64 rtl_devctl=-1;			//PCIe Device Control before and after, for the boot log
 I64 rtl_devctl2=-1;
 
@@ -284,6 +295,10 @@ Bool RTL8168Start(CHwDev *hw)
   rtl_rx[RTL_NUM-1].opts1|=RTL_EOR;
   rtl_tx[RTL_NUM-1].opts1=RTL_EOR;
   rtl_rx_pos=rtl_tx_pos=0;
+  RTL8168Flush(rtl_rx,RTL_NUM*sizeof(CRtlDesc));
+  RTL8168Flush(rtl_tx,RTL_NUM*sizeof(CRtlDesc));
+  RTL8168Flush(rtl_rx_buf,RTL_NUM*RTL_BUF);
+  RTL8168Flush(rtl_tx_buf,RTL_NUM*RTL_BUF);
 
   RTL8168Snoop(hw);
   RTL8168DMA(hw,TRUE);
@@ -332,7 +347,9 @@ Bool RTL8168Send(CHwDev *hw,U8 *buf,I64 size)
 {//Send one frame. FALSE if it can't be sent or the chip still owns this entry.
   CRtlDesc *t=&rtl_tx[rtl_tx_pos];
   U8 *b=rtl_tx_buf+rtl_tx_pos*RTL_BUF;
-  I64 eor=t->opts1&RTL_EOR;
+  I64 eor;
+  RTL8168Flush(t,sizeof(CRtlDesc));
+  eor=t->opts1&RTL_EOR;
   if (size<14 || size>RTL_FRAME_MAX || t->opts1&RTL_OWN)
     return FALSE;
   MemCpy(b,buf,size);
@@ -340,8 +357,10 @@ Bool RTL8168Send(CHwDev *hw,U8 *buf,I64 size)
     MemSet(b+size,0,60-size);
     size=60;
   }
+  RTL8168Flush(b,size);
   t->opts2=0;
   t->opts1=RTL_OWN|RTL_FS|RTL_LS|eor|size;
+  RTL8168Flush(t,sizeof(CRtlDesc));
   rtl_tx_pos=(rtl_tx_pos+1)%RTL_NUM;
   OutU8(hw->io+RTL_TPPOLL,0x40);	//Go
   return TRUE;
@@ -350,7 +369,9 @@ Bool RTL8168Send(CHwDev *hw,U8 *buf,I64 size)
 I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
 {//Collect one frame. Returns its size, 0 if none is waiting, or -1 if one was thrown away.
   CRtlDesc *r=&rtl_rx[rtl_rx_pos];
-  I64 j,len2,res=-1,o=r->opts1,len,isr=InU16(hw->io+RTL_ISR);	//Read once. Check and use the same value.
+  I64 j,len2,res=-1,o,len,isr=InU16(hw->io+RTL_ISR);	//Read once. Check and use the same value.
+  RTL8168Flush(r,sizeof(CRtlDesc));
+  o=r->opts1;
   if (isr) {				//Acknowledge, as Linux does, so nothing stays latched
     rtl_isr_seen|=isr;
     OutU16(hw->io+RTL_ISR,isr);
@@ -358,6 +379,7 @@ I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
   if (o&RTL_OWN)
     return 0;
   len=(o&0x3FFF)-4;			//The chip counts the 4 check bytes
+  RTL8168Flush(rtl_rx_buf+rtl_rx_pos*RTL_BUF,RTL_BUF);
   if (rtl_dump_n<8) {
     len2=0;
     while (len2<RTL_BUF && !rtl_rx_buf[rtl_rx_pos*RTL_BUF+len2])
@@ -376,6 +398,7 @@ I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
   }
   r->opts2=0;
   r->opts1=RTL_OWN|o&RTL_EOR|RTL_BUF;	//Give this buffer back to the chip
+  RTL8168Flush(r,sizeof(CRtlDesc));
   rtl_rx_pos=(rtl_rx_pos+1)%RTL_NUM;
   return res;
 }
@@ -383,6 +406,11 @@ I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
 U0 RTL8168Live(CHwDev *hw,U8 *st)
 {//For the boot log: is sending working? Entries the chip still owns, interrupt status.
   I64 i,own=0,rown=0;
+  if (rtl_rx) {
+    RTL8168Flush(rtl_rx,RTL_NUM*sizeof(CRtlDesc));
+    RTL8168Flush(rtl_tx,RTL_NUM*sizeof(CRtlDesc));
+    RTL8168Flush(rtl_rx_buf,RTL_NUM*RTL_BUF);
+  }
   for (i=0;i<RTL_NUM;i++) {
     if (rtl_tx && rtl_tx[i].opts1&RTL_OWN)
       own++;
@@ -406,6 +434,14 @@ U0 RTL8168Live(CHwDev *hw,U8 *st)
       if (rtl_rx_buf[i*RTL_BUF+rown])
 	own++;
     CatPrint(st," %d",own);
+  }
+  for (i=0;i<RTL_NUM;i++) {
+    for (rown=0;rown<RTL_BUF && !rtl_rx_buf[i*RTL_BUF+rown];rown++);
+    if (rown<RTL_BUF) {
+      CatPrint(st,"\n  slot %d from byte %d:",i,rown);
+      for (own=0;own<48 && rown+own<RTL_BUF;own++)
+	CatPrint(st,"%02X",rtl_rx_buf[i*RTL_BUF+rown+own]);
+    }
   }
 }
 
