@@ -56,6 +56,7 @@ CRtlDesc *rtl_rx=NULL,*rtl_tx=NULL;
 U8 *rtl_rx_buf=NULL,*rtl_tx_buf=NULL;
 I64 rtl_rx_pos,rtl_tx_pos;
 U8 rtl_diag[256];	//What happened at the last start, for the boot log
+rtl_diag[0]=0;		//HolyC doesn't clear global arrays: "not started"
 
 I64 RTL8168PhyRead(CHwDev *hw,I64 rg)
 {//-1 if the PHY doesn't answer

@@ -29,7 +29,8 @@ U0 NetBootNote()
     }
     hw=hw->next;
   }
-  CatPrint(s,"  RTL8168: %s\n",rtl_diag);
+  if (*rtl_diag)
+    CatPrint(s,"  RTL8168: %s\n",rtl_diag);
   if (net.up) {
     CatPrint(s,"  up, address %s",NetIPSt(st,net.ip));
     CatPrint(s,", gateway %s",NetIPSt(st,net.gate));
