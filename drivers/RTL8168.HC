@@ -161,6 +161,10 @@ U0 RTL8168EpInit(CHwDev *hw)
   RTL8168Wait(hw,RTL_MCU,2,TRUE,42,100);
   RTL8168OcpModify(hw,0xE8DE,0,1<<15);
   RTL8168Wait(hw,RTL_MCU,2,TRUE,42,100);
+  //Linux order: rtl_hw_initialize, then rtl_hw_reset, then driver_start
+  OutU8(hw->io+RTL_CMD,0x10);
+  for (i=0;i<100 && InU8(hw->io+RTL_CMD)&0x10;i++)
+    Busy(100);
   //rtl8168ep_driver_start: tell the DASH firmware that a driver runs the card now
   RTL8168EriWrite(hw,0x180,1,5,RTL_ERI_OOB);
   RTL8168EriWrite(hw,0x30,1,RTL8168EriRead(hw,0x30,RTL_ERI_OOB)|1,RTL_ERI_OOB);
@@ -173,13 +177,21 @@ U0 RTL8168EpInit(CHwDev *hw)
 
 U0 RTL8168EpStart(CHwDev *hw)
 {//rtl_hw_start_8168ep, the parts that matter: FIFO sizes, receive un-gated
+  I64 i;
   RTL8168StopCmac(hw);
   RTL8168EriWrite(hw,0xC8,15,0x08<<16|0x02,RTL_ERI_EXGMAC);
   RTL8168EriWrite(hw,0xE8,15,0x10<<16|0x06,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xCC,15,0x2F,RTL_ERI_EXGMAC);	//Pause thresholds
+  RTL8168EriWrite(hw,0xD0,15,0x5F,RTL_ERI_EXGMAC);
+  i=RTL8168EriRead(hw,0xDC,RTL_ERI_EXGMAC);		//Reset the packet filter
+  RTL8168EriWrite(hw,0xDC,15,i&~1,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xDC,15,i|1,RTL_ERI_EXGMAC);
   RTL8168EriWrite(hw,0x5F0,3,0x4F87,RTL_ERI_EXGMAC);
   OutU32(hw->io+RTL_MISC,InU32(hw->io+RTL_MISC)&~(1<<19));
   RTL8168EriWrite(hw,0xC0,3,0,RTL_ERI_EXGMAC);
   RTL8168EriWrite(hw,0xB8,3,0,RTL_ERI_EXGMAC);
+  i=RTL8168EriRead(hw,0x2FC,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0x2FC,1,i&~6|1,RTL_ERI_EXGMAC);
 }
 
 I64 RTL8168EphyRead(CHwDev *hw,I64 rg)
@@ -359,10 +371,12 @@ Bool RTL8168Start(CHwDev *hw)
   }
   OutU16(hw->io+RTL_RMS,RTL_BUF);
   OutU8(hw->io+RTL_ETTHR,0x27);		//Linux: EarlySize for 8168e-vl and later
-  OutU32(hw->io+RTL_TNPDS,rtl_tx(I64)&0xFFFFFFFF);
+  //High half first: Linux's "magic spell". Writing the low half may take the address in.
   OutU32(hw->io+RTL_TNPDS+4,rtl_tx(I64)>>32);
-  OutU32(hw->io+RTL_RDSAR,rtl_rx(I64)&0xFFFFFFFF);
+  OutU32(hw->io+RTL_TNPDS,rtl_tx(I64)&0xFFFFFFFF);
   OutU32(hw->io+RTL_RDSAR+4,rtl_rx(I64)>>32);
+  OutU32(hw->io+RTL_RDSAR,rtl_rx(I64)&0xFFFFFFFF);
+  OutU16(hw->io+0xE2,0);		//IntrMitigate: Linux turns it off
   OutU8(hw->io+RTL_CMD,0x0C);		//Receive and send on
   //Normal gap between frames, unlimited DMA bursts, automatic send FIFO.
   OutU32(hw->io+RTL_TCR,0x03000780);
