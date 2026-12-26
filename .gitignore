@@ -1,3 +1,6 @@
 *.ISO
 *.vdi
 __pycache__/
+
+# SSH secrets, made by tools/ssh-keys.py
+ssh/Keys.HC

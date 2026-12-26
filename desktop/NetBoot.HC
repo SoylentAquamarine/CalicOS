@@ -1,11 +1,22 @@
 //NetBoot.HC - runs in the Adam task after the drivers and network are loaded (desktop mode).
 //Starts the network in its own task, so the desktop doesn't wait, and puts what happened
 //into boot_net_txt, which BootLog.HC writes to BootLog.TXT on the stick.
+//If ~/Ssh/Keys.HC exists (the build puts it there), the SSH server is loaded and started too.
+
+Bool net_boot_ssh=FALSE;
+if (FileFind("~/Ssh/Keys.HC")) {
+  try {
+    ExeFile("~/Ssh/MakeSsh.HC");
+    net_boot_ssh=TRUE;
+  } catch
+    Fs->catch_except=TRUE;
+}
 
 U0 NetBootNote()
 {
   CHwDev *hw=hw_dev_head.next;
-  U8 *s=CAlloc(4096),st[16],*dn;
+  U8 *s=CAlloc(8192),st[16],*dn,*sl;
+  CHashGlblVar *v;
   CatPrint(s,"Network:\n");
   while (hw!=&hw_dev_head) {
     if (hw->bus_type==HW_BUS_PCI && hw->base_code==2) {	//Network controllers
@@ -27,6 +38,9 @@ U0 NetBootNote()
     CatPrint(s,"  down\n");
   if (*net_cfg_msg)
     CatPrint(s,"  %s\n",net_cfg_msg);
+  if (v=HashFind("ssh_log",adam_task->hash_table,HTT_GLBL_VAR))	//Only if SSH is loaded
+    if (MemCpy(&sl,v->data_addr,8) && sl)
+      CatPrint(s,"SSH:\n%s",sl);
   boot_net_txt=s;	//Old text is leaked on purpose: a few KB, a few times
 }
 
@@ -36,6 +50,8 @@ U0 NetBootTask(I64 dummy=0)
   Silent;		//No window: nothing to print to
   boot_net_txt="Network: starting\n";
   NetUp;
+  if (net_boot_ssh)
+    ExePutS("SshStart;");
   NetBootNote;
   BootLogSave;
   while (TRUE) {	//Keep the log current: the address may come later

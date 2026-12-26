@@ -1,4 +1,23 @@
-﻿# Changelog
+# Changelog
+
+## 2026-12-26 — UEFI boot, network at boot, SSH server
+
+### UEFI
+
+- New UEFI loader (`tools/uefi`): boots the same stick on UEFI machines. The desktop is drawn on the firmware's framebuffer. PCI is reached through I/O ports, and device registers above 4 GB are mapped. Low memory is cleared, and kept clear of firmware areas. Tested in QEMU with OVMF, then on the HP: desktop, mouse and keyboard work.
+
+### Network
+
+- The network starts by itself at boot (`desktop/NetBoot.HC`), and the result goes into `BootLog.TXT`.
+- The fence now also allows the home network 10.0.0.x. Nothing past the router.
+- RTL8168 (the HP's chip): switches its I/O ports on and wakes the PHY if UEFI left them off. Records chip and link state for the boot log. Still untested on the HP.
+- TCP can accept calls now, off until `TCPListen(port)`: one port, only from our own network, at most 2 half-open.
+
+### SSH server
+
+- New `ssh/`: SHA-256/512, X25519, Ed25519, ChaCha20-Poly1305 in HolyC, all checked against Python's `cryptography`. An SSH server with key-only login. OpenSSH logs in and runs HolyC. See [ssh/README.md](ssh/README.md).
+- `tools/ssh-keys.py` makes the keys outside the repository and sets up `ssh templeos`.
+- `tools/qemu-dev.sh` runs HolyC files in QEMU without a rebuild, and records the Adam task's messages.
 
 ## 2026-12-25 — NVMe storage on VirtualBox
 

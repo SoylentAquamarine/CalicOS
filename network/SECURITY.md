@@ -12,7 +12,7 @@ So we can't copy Linux's approach. We put **one strong wall around the whole mac
 
 | What Linux people worry about | In TempleOS | What we do |
 |---|---|---|
-| Services listening for connections | None exist | Never add one. No incoming connections at all |
+| Services listening for connections | One: SSH, added 26 Dec 2026 at Steve's request | Home network only, keys only, one connection. See [../ssh/README.md](../ssh/README.md) |
 | Mistakes with memory: reading or writing past the end | Same risk, worse result | One small packet reader, fixed buffers, a million damaged packets as a test |
 | Using data before all of it is checked | Same | Check first, use second |
 | A normal user becoming administrator | Everyone already has full control | Can't fix. Keep nothing valuable inside |

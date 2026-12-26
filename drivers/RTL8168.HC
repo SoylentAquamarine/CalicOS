@@ -57,10 +57,10 @@ U8 *rtl_rx_buf=NULL,*rtl_tx_buf=NULL;
 I64 rtl_rx_pos,rtl_tx_pos;
 U8 rtl_diag[256];	//What happened at the last start, for the boot log
 
-I64 RTL8168PhyRead(CHwDev *hw,I64 reg)
+I64 RTL8168PhyRead(CHwDev *hw,I64 rg)
 {//-1 if the PHY doesn't answer
   I64 i,v;
-  OutU32(hw->io+RTL_PHYAR,(reg&0x1F)<<16);
+  OutU32(hw->io+RTL_PHYAR,(rg&0x1F)<<16);
   for (i=0;i<100;i++) {
     Busy(25);
     v=InU32(hw->io+RTL_PHYAR);
@@ -70,10 +70,10 @@ I64 RTL8168PhyRead(CHwDev *hw,I64 reg)
   return -1;
 }
 
-U0 RTL8168PhyWrite(CHwDev *hw,I64 reg,I64 val)
+U0 RTL8168PhyWrite(CHwDev *hw,I64 rg,I64 val)
 {
   I64 i;
-  OutU32(hw->io+RTL_PHYAR,0x80000000|(reg&0x1F)<<16|val&0xFFFF);
+  OutU32(hw->io+RTL_PHYAR,0x80000000|(rg&0x1F)<<16|val&0xFFFF);
   for (i=0;i<100 && InU32(hw->io+RTL_PHYAR)&0x80000000;i++)
     Busy(25);
 }

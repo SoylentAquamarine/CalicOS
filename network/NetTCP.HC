@@ -18,8 +18,12 @@
 //  receive ring. The Net task does the rest: TCPGot() for each segment that arrives, TCPTick()
 //  about every millisecond. Neither ever waits, so they can't get in each other's way.
 //
+//ACCEPTING CONNECTIONS (for SSH, Steve 26 Dec 2026): off until TCPListen(port). Then only machines
+//on our own network (same address and mask) may connect, only to that one port, and at most 2
+//half-finished calls at a time. Everyone else is still dropped without an answer.
+//  TCPListen(22); I64 c=TCPAccept;	//Waits. Then TCPSend/TCPRecv/TCPClose as usual.
+//
 //ON PURPOSE LEFT OUT, because simple is safer. See the decisions in README.md:
-// - Accepting connections. A stranger's request is dropped without an answer.
 // - Urgent data, window scaling, time stamps, selective ACK.
 //
 //PIECES THAT ARRIVE TOO EARLY are put straight into their final place in the receive ring, behind
@@ -44,6 +48,7 @@
 #define TCPS_OPEN	2	//Both directions, or one of them, still in use
 #define TCPS_WAIT	3	//All done. Only here to answer late repeats.
 #define TCPS_BROKEN	4	//Ended badly. "why" says how. Waits for TCPClose().
+#define TCPS_HEARD	5	//Someone called our listening port. We answered, and wait for the ACK.
 
 class CTCP
 {
@@ -90,10 +95,13 @@ class CTCP
 	ack_now;		//We owe an ACK
 
   I64	end_at;			//Deadline for LINGER and TIME_WAIT
+  Bool	heard,			//They called us (TCPListen)
+	taken;			//TCPAccept() has handed it out
 };
 
 CTCP tcp_conns[TCP_NUM];
 U8 *tcp_err="";			//Why the last TCPConnect() failed
+I64 tcp_listen_port=0;		//0: nobody may connect to us
 I64 tcp_challenge_t=0,tcp_challenge_n=0;
 
 U0 TCPInit()
@@ -196,7 +204,7 @@ U0 TCPBreak(CTCP *c,U8 *why,Bool tell)
   if (tell && c->state==TCPS_OPEN)
     TCPSegment(c,c->nxt,TCPF_RST|TCPF_ACK,0,0);
   c->why=why;
-  if (c->closed)
+  if (c->closed || c->heard && !c->taken)
     c->state=TCPS_FREE;			//Nobody is interested any more
   else
     c->state=TCPS_BROKEN;
@@ -490,19 +498,101 @@ U0 TCPCallGot(CTCP *c,CNetPkt *p)
   TCPSegment(c,c->nxt,TCPF_ACK,0,0);
 }
 
+Bool TCPHear(CNetPkt *p)
+{//A machine on our own network calls the listening port. Answer if there is room.
+  I64 i,use=-1,n=0;
+  CTCP *c;
+  U8 *out,*in;
+  for (i=0;i<TCP_NUM;i++) {
+    if (tcp_conns[i].state==TCPS_HEARD)
+      n++;
+    if (!tcp_conns[i].state)
+      use=i;
+  }
+  if (use<0 || n>=2)
+    return TRUE;			//Full: say nothing. It calls again.
+  c=&tcp_conns[use];
+  out=c->out;
+  in=c->in;
+  i=c->gen;
+  MemSet(c,0,sizeof(CTCP));
+  c->out=out;
+  c->in=in;
+  c->gen=(i+1)&0xFFFFFF;
+  c->ip=p->ip_src;
+  c->port=p->src_port;
+  c->mac=p->eth_src;
+  c->my_ip=net.ip;
+  c->my_port=p->dst_port;
+  c->rcv=TCPAdd(p->tcp_seq,1);
+  c->adv=TCPAdd(c->rcv,TCP_RING);
+  if (p->tcp_mss)
+    c->mss=ClampI64(p->tcp_mss,TCP_MSS_LEAST,TCP_MSS_OURS);
+  else
+    c->mss=536;
+  c->una=NetRand&0xFFFFFFFF;		//Hard to guess, so a forger can't finish the call
+  c->nxt=c->top=TCPAdd(c->una,1);
+  c->rto=TCP_RTO_FIRST;
+  c->why="";
+  c->heard=TRUE;
+  c->state=TCPS_HEARD;
+  c->again_at=cnts.jiffies+c->rto;
+  c->end_at=cnts.jiffies+10*JIFFY_FREQ;
+  TCPSegment(c,c->una,TCPF_SYN|TCPF_ACK,0,0);
+  return TRUE;
+}
+
+U0 TCPHeardGot(CTCP *c,CNetPkt *p)
+{//The caller's last step. It must acknowledge exactly our number.
+  I64 f=p->tcp_flags;
+  if (f&TCPF_RST) {
+    if (p->tcp_seq==c->rcv)
+      c->state=TCPS_FREE;
+    return;
+  }
+  if (f&TCPF_SYN) {			//Our answer was lost
+    if (p->tcp_seq==TCPAdd(c->rcv,-1) && TCPMayAnswer)
+      TCPSegment(c,c->una,TCPF_SYN|TCPF_ACK,0,0);
+    return;
+  }
+  if (!(f&TCPF_ACK) || p->tcp_ack!=TCPAdd(c->una,1) || p->tcp_seq!=c->rcv)
+    return;
+  c->una=c->nxt=c->top=p->tcp_ack;
+  c->wnd=c->wnd_max=p->tcp_win;
+  c->wnd_seq=p->tcp_seq;
+  c->wnd_ack=p->tcp_ack;
+  c->cwnd=MinI64(4*c->mss,MaxI64(2*c->mss,4380));
+  c->ssthresh=TCP_RING*2;
+  c->again_at=0;
+  c->rtt_t0=0;
+  c->alive_t=cnts.jiffies;
+  c->state=TCPS_OPEN;
+}
+
 Bool TCPGot(CNetPkt *p)
 {//The Net task has a good TCP packet for our address. FALSE if it belongs to no connection.
   CTCP *c=NULL;
   I64 i,d,a,len,wnd,f=p->tcp_flags;
   for (i=0;i<TCP_NUM;i++)
-    if (1<=tcp_conns[i].state<=3 && tcp_conns[i].ip==p->ip_src && tcp_conns[i].port==p->src_port &&
+    if ((1<=tcp_conns[i].state<=3 || tcp_conns[i].state==TCPS_HEARD) &&
+	  tcp_conns[i].ip==p->ip_src && tcp_conns[i].port==p->src_port &&
 	  tcp_conns[i].my_port==p->dst_port && tcp_conns[i].my_ip==p->ip_dst)
       c=&tcp_conns[i];
-  if (!c)
+  if (!c) {
+    if (tcp_listen_port && p->dst_port==tcp_listen_port && p->ip_dst==net.ip && net.mask &&
+	  (f&(TCPF_SYN|TCPF_ACK|TCPF_RST|TCPF_FIN))==TCPF_SYN &&
+	  (p->ip_src&net.mask)==(net.ip&net.mask))
+      return TCPHear(p);
     return FALSE;			//No answer at all: strangers learn nothing
+  }
   if (c->state==TCPS_CALLING) {
     TCPCallGot(c,p);
     return TRUE;
+  }
+  if (c->state==TCPS_HEARD) {
+    TCPHeardGot(c,p);
+    if (c->state!=TCPS_OPEN || !(p->data_len || f&TCPF_FIN))
+      return TRUE;
   }
 
   len=p->data_len;
@@ -613,6 +703,16 @@ U0 TCPTickOne(CTCP *c)
 	c->ack_now=TRUE;
       if (c->ack_now && c->state==TCPS_OPEN)
 	TCPSegment(c,c->nxt,TCPF_ACK,0,0);
+      break;
+
+    case TCPS_HEARD:
+      if (net.ip!=c->my_ip || now>=c->end_at)
+	c->state=TCPS_FREE;		//The call was never finished: forget it
+      else if (now>=c->again_at) {
+	c->rto=MinI64(c->rto*2,TCP_RTO_MOST);
+	TCPSegment(c,c->una,TCPF_SYN|TCPF_ACK,0,0);
+	c->again_at=now+c->rto;
+      }
       break;
 
     case TCPS_WAIT:
@@ -760,6 +860,30 @@ public I64 TCPConnect(U8 *name,I64 port,I64 ms=20000)
   return res;
 }
 
+public U0 TCPListen(I64 port)
+{//Let machines on our own network connect to this port. 0: nobody. One port at a time.
+  tcp_listen_port=port;
+}
+
+public I64 TCPAccept(I64 ms=-1)
+{//Wait for a call to the listening port. Its number, or -1 after ms (-1: wait for ever).
+  I64 i,t0=cnts.jiffies;
+  CTCP *c;
+  while (net.up && tcp_listen_port) {
+    for (i=0;i<TCP_NUM;i++) {
+      c=&tcp_conns[i];
+      if (c->heard && !c->taken && !c->closed && c->state==TCPS_OPEN) {
+	c->taken=TRUE;
+	return (c->gen<<8)|i;
+      }
+    }
+    if (ms>=0 && cnts.jiffies-t0>=ms)
+      break;
+    Sleep(10);
+  }
+  return -1;
+}
+
 public I64 TCPSend(I64 h,U8 *data,I64 len,I64 ms=30000)
 {//Send bytes. Waits only when 32 KB are already on their way. Returns how many were accepted.
 //Less than len means trouble: see TCPError(). Accepted doesn't mean that they have arrived.
@@ -817,6 +941,7 @@ public U0 TCPRep()
     c=&tcp_conns[i];
     switch (c->state) {
       case TCPS_CALLING: what="calling"; break;
+      case TCPS_HEARD:	 what="being called"; break;
       case TCPS_OPEN:	 what="open"; break;
       case TCPS_WAIT:	 what="finished"; break;
       case TCPS_BROKEN:	 what="broken"; break;

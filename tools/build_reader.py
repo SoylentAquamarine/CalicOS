@@ -71,7 +71,7 @@ with tempfile.TemporaryDirectory() as folder:
     (Path(folder)/"Classic.HC").write_text(compiled_code, encoding="ascii", newline="\n")
     if args.main_source:
         source = args.main_source.resolve()
-        dirs = {"drivers": "Drivers", "settings": "Settings", "network": "Net", "help": "Help"}
+        dirs = {"drivers": "Drivers", "settings": "Settings", "network": "Net", "help": "Help", "ssh": "Ssh"}
         for name, target_name in dirs.items():
             target = Path(folder) / target_name
             for file in (source / name).rglob("*"):

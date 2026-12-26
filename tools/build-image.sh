@@ -13,6 +13,7 @@ R=Projects/templeos
 mkdir -p "$OUT"
 
 [ "$(git branch --show-current)" = main ] || { echo "not on main"; exit 1; }
+python tools/ssh-keys.py >/dev/null	#ssh/Keys.HC: secret, git-ignored, only in the image
 [ -z "$(git status --porcelain)" ] || { echo "uncommitted changes: commit first"; exit 1; }
 REV=$(git rev-parse --short HEAD)
 echo "== building from main $REV (DIAG=$DIAG)"
@@ -49,7 +50,7 @@ printf '%s' '#include "T:/StageD"' | type_line 6
 
 echo "== 4. install desktop, drivers, network on C and D"
 for D in C D; do
-  for d in Drivers Settings Net Help; do
+  for d in Drivers Settings Net Help Ssh; do
     printf '%s' "CopyTree(\"T:/$d\",\"$D:/Home/$d\");" | type_line 6
   done
   printf '%s' "Copy(\"T:/Home/Classic.HC\",\"$D:/Home/Classic.HC\");" | type_line 4
