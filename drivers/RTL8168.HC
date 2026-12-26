@@ -205,6 +205,29 @@ U0 RTL8168DMA(CHwDev *hw,Bool on)
   PCIWriteU16(hw->bus,hw->dev,hw->fun,4,cmd);
 }
 
+I64 rtl_devctl=-1;			//PCIe Device Control before and after, for the boot log
+I64 rtl_devctl2=-1;
+
+U0 RTL8168Snoop(CHwDev *hw)
+{//The HP's card wrote received frames with PCIe "no snoop": past the processor's cache, so
+//TempleOS read old zeros instead of the frame. Turn that off: bit 11 of Device Control in
+//the PCI Express capability (id 0x10). Relaxed ordering (bit 4) off too.
+  I64 cap,i,c;
+  if (!(PCIReadU16(hw->bus,hw->dev,hw->fun,6)&0x10))	//No capability list
+    return;
+  cap=PCIReadU8(hw->bus,hw->dev,hw->fun,0x34)&0xFC;
+  for (i=0;i<48 && cap>=0x40;i++) {
+    if (PCIReadU8(hw->bus,hw->dev,hw->fun,cap)==0x10) {
+      c=PCIReadU16(hw->bus,hw->dev,hw->fun,cap+8);
+      rtl_devctl=c;
+      PCIWriteU16(hw->bus,hw->dev,hw->fun,cap+8,c&~0x0810);
+      rtl_devctl2=PCIReadU16(hw->bus,hw->dev,hw->fun,cap+8);
+      return;
+    }
+    cap=PCIReadU8(hw->bus,hw->dev,hw->fun,cap+1)&0xFC;
+  }
+}
+
 Bool RTL8168Probe(CHwDev *hw)
 {//Is this a chip we can use? Reads only. Changes nothing on the chip.
   I64 i;
@@ -262,6 +285,7 @@ Bool RTL8168Start(CHwDev *hw)
   rtl_tx[RTL_NUM-1].opts1=RTL_EOR;
   rtl_rx_pos=rtl_tx_pos=0;
 
+  RTL8168Snoop(hw);
   RTL8168DMA(hw,TRUE);
   if (RTL8168IsEp(hw))
     RTL8168EpInit(hw);
@@ -365,9 +389,9 @@ U0 RTL8168Live(CHwDev *hw,U8 *st)
     if (rtl_rx && rtl_rx[i].opts1&RTL_OWN)
       rown++;
   }
-  StrPrint(st,"%s; ISR now %04X ever %04X MCU %02X CMD %02X PHYSTAT %02X RCR %08X; "
+  StrPrint(st,"PCIe DevCtl %04X->%04X; %s; ISR now %04X ever %04X MCU %02X CMD %02X PHYSTAT %02X RCR %08X; "
 	"send pos %d, %d owned by chip; receive pos %d (%08X), %d owned by chip, %d good",
-	rtl_ep_note,InU16(hw->io+RTL_ISR),rtl_isr_seen,InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
+	rtl_devctl,rtl_devctl2,rtl_ep_note,InU16(hw->io+RTL_ISR),rtl_isr_seen,InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
 	InU8(hw->io+RTL_PHYSTAT),InU32(hw->io+RTL_RCR),rtl_tx_pos,own,rtl_rx_pos,
 	rtl_rx[rtl_rx_pos].opts1,rown,rtl_rx_got);
   //Where did the router's frames land? Its address C0..: search the whole receive area.
