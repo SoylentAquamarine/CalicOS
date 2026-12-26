@@ -30,6 +30,7 @@
 #define RTL_TCR		0x40	//Send settings
 #define RTL_RCR		0x44	//Receive settings
 #define RTL_9346	0x50	//0xC0 unlocks the settings registers, 0 locks them
+#define RTL_PHYAR	0x60	//PHY access: bit 31 write/done, bits 16-20 register, 0-15 data
 #define RTL_PHYSTAT	0x6C	//Bit 1: cable connected and link up
 #define RTL_RMS		0xDA	//Longest frame to receive, 16-bit
 #define RTL_RDSAR	0xE4	//Receive ring address, 64-bit
@@ -54,6 +55,28 @@ class CRtlDesc
 CRtlDesc *rtl_rx=NULL,*rtl_tx=NULL;
 U8 *rtl_rx_buf=NULL,*rtl_tx_buf=NULL;
 I64 rtl_rx_pos,rtl_tx_pos;
+U8 rtl_diag[256];	//What happened at the last start, for the boot log
+
+I64 RTL8168PhyRead(CHwDev *hw,I64 reg)
+{//-1 if the PHY doesn't answer
+  I64 i,v;
+  OutU32(hw->io+RTL_PHYAR,(reg&0x1F)<<16);
+  for (i=0;i<100;i++) {
+    Busy(25);
+    v=InU32(hw->io+RTL_PHYAR);
+    if (v&0x80000000)
+      return v&0xFFFF;
+  }
+  return -1;
+}
+
+U0 RTL8168PhyWrite(CHwDev *hw,I64 reg,I64 val)
+{
+  I64 i;
+  OutU32(hw->io+RTL_PHYAR,0x80000000|(reg&0x1F)<<16|val&0xFFFF);
+  for (i=0;i<100 && InU32(hw->io+RTL_PHYAR)&0x80000000;i++)
+    Busy(25);
+}
 
 U0 RTL8168DMA(CHwDev *hw,Bool on)
 {//May the chip read and write memory? Bit 2 of the PCI command register.
@@ -71,8 +94,9 @@ Bool RTL8168Probe(CHwDev *hw)
   U8 m[6];
   if (!hw->io)
     return FALSE;			//No port range
-  if (!(PCIReadU16(hw->bus,hw->dev,hw->fun,4)&1))
-    return FALSE;			//The BIOS left its ports switched off
+  i=PCIReadU16(hw->bus,hw->dev,hw->fun,4);
+  if (!(i&1))	//UEFI firmware may leave the ports switched off. Switch them on.
+    PCIWriteU16(hw->bus,hw->dev,hw->fun,4,i|1);
   for (i=0;i<6;i++)
     m[i]=InU8(hw->io+RTL_IDR0+i);
   if (!(m[0]|m[1]|m[2]|m[3]|m[4]|m[5]) || m[0]&1)
@@ -140,9 +164,18 @@ Bool RTL8168Start(CHwDev *hw)
   OutU16(hw->io+RTL_IMR,0);		//No interrupts
   OutU16(hw->io+RTL_ISR,0xFFFF);
   //A real cable can take a few seconds to agree on a speed.
-  for (i=0;i<6000 && !(InU8(hw->io+RTL_PHYSTAT)&2);i++)
+  for (i=0;i<3000 && !(InU8(hw->io+RTL_PHYSTAT)&2);i++)
     Sleep(1);
-  if (i==6000) {			//No cable
+  if (i==3000) {//Firmware may leave the PHY powered down: page 0, power up, agree again
+    RTL8168PhyWrite(hw,0x1F,0);
+    RTL8168PhyWrite(hw,0,0x1200);
+    for (i=0;i<8000 && !(InU8(hw->io+RTL_PHYSTAT)&2);i++)
+      Sleep(1);
+  }
+  StrPrint(rtl_diag,"io %X TCR %08X CMD %02X PHYSTAT %02X BMCR %04X BMSR %04X wait %d ms",
+	hw->io,InU32(hw->io+RTL_TCR),InU8(hw->io+RTL_CMD),InU8(hw->io+RTL_PHYSTAT),
+	RTL8168PhyRead(hw,0),RTL8168PhyRead(hw,1),i);
+  if (!(InU8(hw->io+RTL_PHYSTAT)&2)) {	//No cable
     RTL8168Stop(hw);
     return FALSE;
   }

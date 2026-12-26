@@ -20,7 +20,7 @@ qemu-system-x86_64 -accel tcg -cpu qemu64,vendor=GenuineIntel -m 4097 -smp 4 \
   -drive if=pflash,format=raw,file=/tmp/uefi-vars.fd \
   -pidfile /tmp/qm.pid -display none -monitor unix:/tmp/qm.sock,server,nowait -daemonize \
   -device qemu-xhci,id=xhci -drive if=none,id=stick,file=\$HOME/Projects/templeos/uefi-run.raw,format=raw \
-  -device usb-storage,bus=xhci.0,drive=stick,bootindex=1 -serial file:/tmp/userial.log -debugcon file:/tmp/uovmf.log -global isa-debugcon.iobase=0x402
+  -device usb-storage,bus=xhci.0,drive=stick,bootindex=1 -netdev user,id=n0,net=10.0.0.0/24,dhcpstart=10.0.0.50,hostfwd=tcp::2222-:22 -device e1000,netdev=n0 -serial file:/tmp/userial.log -debugcon file:/tmp/uovmf.log -global isa-debugcon.iobase=0x402
 mon() { echo \"\$1\" | socat - UNIX-CONNECT:/tmp/qm.sock >/dev/null; }
 sleep 14; mon 'screendump /tmp/umenu.png -f png'
 mon 'sendkey $KEY'

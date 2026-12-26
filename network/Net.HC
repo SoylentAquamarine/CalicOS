@@ -15,10 +15,12 @@
 //processor 0 only.
 //
 //TEMPORARY FENCE: until the firewall exists, NetInFence() allows only the private test network
-//10.77.0.x and private automatic addresses 169.254.x.x, which never leave the local network.
+//10.77.0.x, the home network 10.0.0.x (Steve, 26 Dec 2026: the HP is cabled to it) and
+//private automatic addresses 169.254.x.x. Nothing past the router: the internet stays out.
 //When Fw.HC exists it replaces the fence. Don't just remove the fence.
 
 #define NET_FENCE	0x0A4D00	//10.77.0, the first three parts of the address
+#define NET_FENCE_LAN	0x0A0000	//10.0.0, the home network
 #define NET_ARP_NUM	8
 #define NET_ARP_TIME	(60*JIFFY_FREQ)	//Ask again after a minute
 #define NET_BUF		2048
@@ -116,7 +118,7 @@ Bool NetInFence(I64 ip)
 {
   if (NetIsPrivate(ip))
     return TRUE;
-  return (ip>>8)==NET_FENCE && (ip&0xFF)!=0 && (ip&0xFF)!=255;
+  return ((ip>>8)==NET_FENCE || (ip>>8)==NET_FENCE_LAN) && (ip&0xFF)!=0 && (ip&0xFF)!=255;
 }
 
 Bool NetMaskOk(I64 mask)

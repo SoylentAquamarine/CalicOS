@@ -2,6 +2,8 @@
 //Writes USB log, drives and mouse state to BootLog.TXT on the USB stick
 //only (never the NVMe): at boot, then every 30 s for 10 minutes.
 
+U8 *boot_net_txt=NULL;	//Filled in by NetBoot.HC once the network is loaded
+
 U0 BootLogSave()
 {
   I64 i,l=UsbLet;
@@ -22,6 +24,8 @@ U0 BootLogSave()
   CatPrint(s,"Mouse: installed %d pkt %d pos %d,%d bttns %d%d%d\n",
 	ms_hard.installed,ms_hard.pkt_size,ms.pos.x,ms.pos.y,
 	ms_hard.bttns[0],ms_hard.bttns[1],ms_hard.bttns[2]);
+  if (boot_net_txt)
+    CatPrint(s,"%s",boot_net_txt);
   name=MStrPrint("%c:/BootLog.TXT",l);
   try
     FileWrite(name,s,StrLen(s));

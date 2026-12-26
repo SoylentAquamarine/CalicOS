@@ -19,5 +19,9 @@ switch (sys_boot_blk) {
   default:
     Adam("#include \"C:/Home/Drivers/MakeDrivers\";"
 	  "#include \"C:/Home/Net/MakeNetAll\";");
+    try
+      Adam("ExeFile(\"%s/NetBoot.HC\");",blkdev.home_dir);
+    catch
+      Fs->catch_except=TRUE;
     ExeFile("~/Classic.HC");
 }
