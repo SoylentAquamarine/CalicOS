@@ -326,7 +326,7 @@ Bool RTL8168Send(CHwDev *hw,U8 *buf,I64 size)
 I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
 {//Collect one frame. Returns its size, 0 if none is waiting, or -1 if one was thrown away.
   CRtlDesc *r=&rtl_rx[rtl_rx_pos];
-  I64 j,res=-1,o=r->opts1,len,isr=InU16(hw->io+RTL_ISR);	//Read once. Check and use the same value.
+  I64 j,len2,res=-1,o=r->opts1,len,isr=InU16(hw->io+RTL_ISR);	//Read once. Check and use the same value.
   if (isr) {				//Acknowledge, as Linux does, so nothing stays latched
     rtl_isr_seen|=isr;
     OutU16(hw->io+RTL_ISR,isr);
@@ -335,8 +335,11 @@ I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
     return 0;
   len=(o&0x3FFF)-4;			//The chip counts the 4 check bytes
   if (rtl_dump_n<8) {
-    CatPrint(rtl_dump,"    %08X:",o);
-    for (j=0;j<38;j++)
+    len2=0;
+    while (len2<RTL_BUF && !rtl_rx_buf[rtl_rx_pos*RTL_BUF+len2])
+      len2++;
+    CatPrint(rtl_dump,"    #%d %08X data@%d:",rtl_rx_pos,o,len2);
+    for (j=0;j<30;j++)
       CatPrint(rtl_dump,"%02X",rtl_rx_buf[rtl_rx_pos*RTL_BUF+j]);
     CatPrint(rtl_dump,"\n");
     rtl_dump_n++;
@@ -367,6 +370,19 @@ U0 RTL8168Live(CHwDev *hw,U8 *st)
 	rtl_ep_note,InU16(hw->io+RTL_ISR),rtl_isr_seen,InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
 	InU8(hw->io+RTL_PHYSTAT),InU32(hw->io+RTL_RCR),rtl_tx_pos,own,rtl_rx_pos,
 	rtl_rx[rtl_rx_pos].opts1,rown,rtl_rx_got);
+  //Where did the router's frames land? Its address C0..: search the whole receive area.
+  CatPrint(st,"\n  RDSAR %08X%08X ring %X buf %X; slots:",InU32(hw->io+RTL_RDSAR+4),
+	InU32(hw->io+RTL_RDSAR),rtl_rx,rtl_rx_buf);
+  for (i=0;i<3;i++)
+    CatPrint(st," [%08X %08X %X]",rtl_rx[i].opts1,rtl_rx[i].opts2,rtl_rx[i].addr);
+  CatPrint(st,"\n  nonzero bytes per slot:");
+  for (i=0;i<RTL_NUM;i++) {
+    own=0;
+    for (rown=0;rown<RTL_BUF;rown++)
+      if (rtl_rx_buf[i*RTL_BUF+rown])
+	own++;
+    CatPrint(st," %d",own);
+  }
 }
 
 U0 RTL8168Status(CHwDev *hw,U8 *st)

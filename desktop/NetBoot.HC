@@ -15,7 +15,7 @@ if (FileFind("~/Ssh/Keys.HC")) {
 U0 NetBootNote()
 {
   CHwDev *hw=hw_dev_head.next;
-  U8 *s=CAlloc(8192),st[16],*dn,*sl,live[512];
+  U8 *s=CAlloc(8192),st[16],*dn,*sl,live[2048];
   I64 i;
   CHashGlblVar *v;
   CatPrint(s,"Network:\n");
