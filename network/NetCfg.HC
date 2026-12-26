@@ -78,7 +78,7 @@ public U8 *NetCfgCheck(CNetCfg *c)
   if (!NetHostOk(ip,mask))
     return "The address is not valid";
   if (!NetInFence(ip))
-    return "For now only 10.77.0.x, the test network, is allowed";
+    return "For now only 10.77.0.x (test network) and 10.0.0.x (home network) are allowed";
   if (*c->gate) {
     gate=NetIPParse(c->gate);
     if (!NetHostOk(gate,mask) || (gate&mask)!=(ip&mask) || gate==ip)

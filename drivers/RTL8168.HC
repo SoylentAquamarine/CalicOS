@@ -182,6 +182,49 @@ U0 RTL8168EpStart(CHwDev *hw)
   RTL8168EriWrite(hw,0xB8,3,0,RTL_ERI_EXGMAC);
 }
 
+I64 RTL8168EphyRead(CHwDev *hw,I64 rg)
+{//The chip's own PCI Express PHY
+  I64 i,v;
+  OutU32(hw->io+0x80,(rg&0x1F)<<16);
+  for (i=0;i<100;i++) {
+    v=InU32(hw->io+0x80);
+    if (v&0x80000000)
+      return v&0xFFFF;
+    Busy(10);
+  }
+  return 0;
+}
+
+U0 RTL8168EphyWrite(CHwDev *hw,I64 rg,I64 val)
+{
+  I64 i;
+  OutU32(hw->io+0x80,0x80000000|(rg&0x1F)<<16|val&0xFFFF);
+  for (i=0;i<100 && InU32(hw->io+0x80)&0x80000000;i++)
+    Busy(10);
+}
+
+U0 RTL8168EphyFix(CHwDev *hw,I64 rg,I64 clear,I64 set)
+{
+  RTL8168EphyWrite(hw,rg,RTL8168EphyRead(hw,rg)&~clear|set);
+}
+
+U0 RTL8168EpPcie(CHwDev *hw)
+{//Linux rtl_hw_aspm_clkreq_enable(false) and rtl_hw_start_8168ep_3: PCI Express side.
+//Needs the config registers unlocked.
+  OutU8(hw->io+0x56,InU8(hw->io+0x56)&~1);	//Config5: ASPM off
+  OutU8(hw->io+0x53,InU8(hw->io+0x53)&~0x80);	//Config2: clock request off
+  RTL8168EphyFix(hw,0x00,0x0000,0x0080);
+  RTL8168EphyFix(hw,0x0D,0x0100,0x0200);
+  RTL8168EphyFix(hw,0x19,0x8021,0x0000);
+  RTL8168EphyFix(hw,0x1E,0x0000,0x2000);
+  OutU8(hw->io+0xD0,InU8(hw->io+0xD0)&~0xC0);	//DLLPR: PFM_EN, TX_10M_PS_EN off
+  OutU8(hw->io+0xF2,InU8(hw->io+0xF2)&~0x40);	//MISC_1: PFM_D3COLD_EN off
+  OutU8(hw->io+0x54,InU8(hw->io+0x54)&~2);	//Config3: Rdy_to_L23 off
+  RTL8168OcpModify(hw,0xD3E2,0x0FFF,0x0271);
+  RTL8168OcpModify(hw,0xD3E4,0x00FF,0x0000);
+  RTL8168OcpModify(hw,0xE860,0x0000,0x0080);
+}
+
 Bool RTL8168IsEp(CHwDev *hw)
 {
   return (InU32(hw->io+RTL_TCR)>>20&0x7CF)==0x502;
@@ -217,7 +260,7 @@ U0 RTL8168Flush(U8 *a,I64 n)
 }
 
 I64 rtl_devctl=-1;			//PCIe Device Control before and after, for the boot log
-I64 rtl_devctl2=-1;
+I64 rtl_devctl2=-1,rtl_linkctl=-1;
 
 U0 RTL8168Snoop(CHwDev *hw)
 {//The HP's card wrote received frames with PCIe "no snoop": past the processor's cache, so
@@ -233,6 +276,10 @@ U0 RTL8168Snoop(CHwDev *hw)
       rtl_devctl=c;
       PCIWriteU16(hw->bus,hw->dev,hw->fun,cap+8,c&~0x0810);
       rtl_devctl2=PCIReadU16(hw->bus,hw->dev,hw->fun,cap+8);
+      //Link Control: link power saving (ASPM L0s/L1) off. Linux turns it off for setup too.
+      c=PCIReadU16(hw->bus,hw->dev,hw->fun,cap+0x10);
+      rtl_linkctl=c;
+      PCIWriteU16(hw->bus,hw->dev,hw->fun,cap+0x10,c&~3);
       return;
     }
     cap=PCIReadU8(hw->bus,hw->dev,hw->fun,cap+1)&0xFC;
@@ -306,8 +353,10 @@ Bool RTL8168Start(CHwDev *hw)
     RTL8168EpInit(hw);
   OutU8(hw->io+RTL_9346,0xC0);		//Unlock
   OutU16(hw->io+RTL_CPCMD,InU16(hw->io+RTL_CPCMD));
-  if (RTL8168IsEp(hw))
+  if (RTL8168IsEp(hw)) {
+    RTL8168EpPcie(hw);
     RTL8168EpStart(hw);
+  }
   OutU16(hw->io+RTL_RMS,RTL_BUF);
   OutU8(hw->io+RTL_ETTHR,0x27);		//Linux: EarlySize for 8168e-vl and later
   OutU32(hw->io+RTL_TNPDS,rtl_tx(I64)&0xFFFFFFFF);
@@ -417,9 +466,9 @@ U0 RTL8168Live(CHwDev *hw,U8 *st)
     if (rtl_rx && rtl_rx[i].opts1&RTL_OWN)
       rown++;
   }
-  StrPrint(st,"PCIe DevCtl %04X->%04X; %s; ISR now %04X ever %04X MCU %02X CMD %02X PHYSTAT %02X RCR %08X; "
+  StrPrint(st,"PCIe DevCtl %04X->%04X LinkCtl %04X; MISC %08X; %s; ISR now %04X ever %04X MCU %02X CMD %02X PHYSTAT %02X RCR %08X; "
 	"send pos %d, %d owned by chip; receive pos %d (%08X), %d owned by chip, %d good",
-	rtl_devctl,rtl_devctl2,rtl_ep_note,InU16(hw->io+RTL_ISR),rtl_isr_seen,InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
+	rtl_devctl,rtl_devctl2,rtl_linkctl,InU32(hw->io+RTL_MISC),rtl_ep_note,InU16(hw->io+RTL_ISR),rtl_isr_seen,InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
 	InU8(hw->io+RTL_PHYSTAT),InU32(hw->io+RTL_RCR),rtl_tx_pos,own,rtl_rx_pos,
 	rtl_rx[rtl_rx_pos].opts1,rown,rtl_rx_got);
   //Where did the router's frames land? Its address C0..: search the whole receive area.
