@@ -35,6 +35,17 @@
 #define RTL_RMS		0xDA	//Longest frame to receive, 16-bit
 #define RTL_RDSAR	0xE4	//Receive ring address, 64-bit
 #define RTL_ETTHR	0xEC	//Early send threshold
+#define RTL_CPCMD	0xE0	//C+ command, 16-bit
+#define RTL_ERIDR	0x70	//Extended register access: data
+#define RTL_ERIAR	0x74	//Extended register access: command
+#define RTL_OCPDR	0xB0	//MAC OCP access
+#define RTL_MCU		0xD3	//Bit 7: the management controller (DASH) owns the MAC. 5,4: FIFOs empty
+#define RTL_MISC	0xF0	//Bit 19: receive gated
+#define RTL_IBCR0	0xF8
+#define RTL_IBCR2	0xF9
+#define RTL_IBISR0	0xFB
+#define RTL_ERI_OOB	0x20000	//ERI type: the management controller
+#define RTL_ERI_EXGMAC	0
 
 #define RTL_OWN		0x80000000
 #define RTL_EOR		0x40000000
@@ -69,6 +80,108 @@ I64 RTL8168PhyRead(CHwDev *hw,I64 rg)
       return v&0xFFFF;
   }
   return -1;
+}
+
+//======== RTL8168ep (the HP): its management controller (DASH) must hand the MAC over.
+//Order and values from Linux r8169_main.c: rtl_hw_initialize, rtl8168ep_driver_start,
+//rtl_hw_start_8168ep. Linux does this; without it the HP received but never got an address.
+
+U0 RTL8168EriWrite(CHwDev *hw,I64 addr,I64 mask,I64 val,I64 type)
+{//mask: which of the 4 bytes, bits 0-3
+  I64 i;
+  OutU32(hw->io+RTL_ERIDR,val);
+  OutU32(hw->io+RTL_ERIAR,0x80000000|type|(mask&15)<<12|addr);
+  for (i=0;i<100 && InU32(hw->io+RTL_ERIAR)&0x80000000;i++)
+    Busy(100);
+}
+
+I64 RTL8168EriRead(CHwDev *hw,I64 addr,I64 type)
+{
+  I64 i;
+  OutU32(hw->io+RTL_ERIAR,type|0xF000|addr);
+  for (i=0;i<100;i++) {
+    if (InU32(hw->io+RTL_ERIAR)&0x80000000)
+      return InU32(hw->io+RTL_ERIDR);
+    Busy(100);
+  }
+  return 0xFFFFFFFF;
+}
+
+I64 RTL8168OcpRead(CHwDev *hw,I64 rg)
+{
+  OutU32(hw->io+RTL_OCPDR,rg<<15);
+  return InU32(hw->io+RTL_OCPDR)&0xFFFF;
+}
+
+U0 RTL8168OcpModify(CHwDev *hw,I64 rg,I64 clear,I64 set)
+{
+  I64 d=RTL8168OcpRead(hw,rg);
+  OutU32(hw->io+RTL_OCPDR,0x80000000|rg<<15|((d&~clear)|set)&0xFFFF);
+}
+
+U0 RTL8168Wait(CHwDev *hw,I64 port,I64 bit,Bool high,I64 tries,I64 us)
+{//Wait for a bit in an 8-bit (port<0x100) register
+  I64 i;
+  for (i=0;i<tries;i++) {
+    if (!(InU8(hw->io+port)&bit)==!high)
+      return;
+    Busy(us);
+  }
+}
+
+U0 RTL8168StopCmac(CHwDev *hw)
+{
+  OutU8(hw->io+RTL_IBCR2,InU8(hw->io+RTL_IBCR2)&~1);
+  RTL8168Wait(hw,RTL_IBISR0,0x20,TRUE,2000,25);
+  OutU8(hw->io+RTL_IBISR0,InU8(hw->io+RTL_IBISR0)|0x20);
+  OutU8(hw->io+RTL_IBCR0,InU8(hw->io+RTL_IBCR0)&~1);
+}
+
+U8 rtl_ep_note[128];
+rtl_ep_note[0]=0;
+
+U0 RTL8168EpInit(CHwDev *hw)
+{//Before RTL8168Start's own setup. Only for the 8168ep (XID 0x502).
+  I64 i,dash,mcu0=InU8(hw->io+RTL_MCU);
+  dash=RTL8168EriRead(hw,0x128,RTL_ERI_OOB)&1;
+  RTL8168StopCmac(hw);
+  //rtl_hw_init_8168g
+  OutU32(hw->io+RTL_MISC,InU32(hw->io+RTL_MISC)|1<<19);	//Gate receive while we change things
+  Sleep(2);
+  for (i=0;i<100 && !(InU32(hw->io+RTL_TCR)&1<<11);i++)
+    Busy(100);
+  RTL8168Wait(hw,RTL_MCU,0x30,TRUE,100,100);
+  OutU8(hw->io+RTL_CMD,InU8(hw->io+RTL_CMD)&~0x0C);
+  Sleep(1);
+  OutU8(hw->io+RTL_MCU,InU8(hw->io+RTL_MCU)&~0x80);	//Not the management controller's any more
+  RTL8168OcpModify(hw,0xE8DE,1<<14,0);
+  RTL8168Wait(hw,RTL_MCU,2,TRUE,42,100);
+  RTL8168OcpModify(hw,0xE8DE,0,1<<15);
+  RTL8168Wait(hw,RTL_MCU,2,TRUE,42,100);
+  //rtl8168ep_driver_start: tell the DASH firmware that a driver runs the card now
+  RTL8168EriWrite(hw,0x180,1,5,RTL_ERI_OOB);
+  RTL8168EriWrite(hw,0x30,1,RTL8168EriRead(hw,0x30,RTL_ERI_OOB)|1,RTL_ERI_OOB);
+  if (dash)
+    for (i=0;i<10000 && !(RTL8168EriRead(hw,0x124,RTL_ERI_OOB)&1);i++)
+      Busy(30);
+  StrPrint(rtl_ep_note,"8168ep: DASH %d, MCU %02X->%02X, MISC %08X",
+	dash,mcu0,InU8(hw->io+RTL_MCU),InU32(hw->io+RTL_MISC));
+}
+
+U0 RTL8168EpStart(CHwDev *hw)
+{//rtl_hw_start_8168ep, the parts that matter: FIFO sizes, receive un-gated
+  RTL8168StopCmac(hw);
+  RTL8168EriWrite(hw,0xC8,15,0x08<<16|0x02,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xE8,15,0x10<<16|0x06,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0x5F0,3,0x4F87,RTL_ERI_EXGMAC);
+  OutU32(hw->io+RTL_MISC,InU32(hw->io+RTL_MISC)&~(1<<19));
+  RTL8168EriWrite(hw,0xC0,3,0,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xB8,3,0,RTL_ERI_EXGMAC);
+}
+
+Bool RTL8168IsEp(CHwDev *hw)
+{
+  return (InU32(hw->io+RTL_TCR)>>20&0x7CF)==0x502;
 }
 
 U0 RTL8168PhyWrite(CHwDev *hw,I64 rg,I64 val)
@@ -147,9 +260,14 @@ Bool RTL8168Start(CHwDev *hw)
   rtl_rx_pos=rtl_tx_pos=0;
 
   RTL8168DMA(hw,TRUE);
+  if (RTL8168IsEp(hw))
+    RTL8168EpInit(hw);
   OutU8(hw->io+RTL_9346,0xC0);		//Unlock
+  OutU16(hw->io+RTL_CPCMD,InU16(hw->io+RTL_CPCMD));
+  if (RTL8168IsEp(hw))
+    RTL8168EpStart(hw);
   OutU16(hw->io+RTL_RMS,RTL_BUF);
-  OutU8(hw->io+RTL_ETTHR,0x3F);
+  OutU8(hw->io+RTL_ETTHR,0x27);		//Linux: EarlySize for 8168e-vl and later
   OutU32(hw->io+RTL_TNPDS,rtl_tx(I64)&0xFFFFFFFF);
   OutU32(hw->io+RTL_TNPDS+4,rtl_tx(I64)>>32);
   OutU32(hw->io+RTL_RDSAR,rtl_rx(I64)&0xFFFFFFFF);
@@ -219,6 +337,17 @@ I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
   r->opts1=RTL_OWN|o&RTL_EOR|RTL_BUF;	//Give this buffer back to the chip
   rtl_rx_pos=(rtl_rx_pos+1)%RTL_NUM;
   return res;
+}
+
+U0 RTL8168Live(CHwDev *hw,U8 *st)
+{//For the boot log: is sending working? Entries the chip still owns, interrupt status.
+  I64 i,own=0;
+  for (i=0;i<RTL_NUM;i++)
+    if (rtl_tx && rtl_tx[i].opts1&RTL_OWN)
+      own++;
+  StrPrint(st,"%s; ISR %04X MCU %02X CMD %02X PHYSTAT %02X, send pos %d, %d still owned by chip",
+	rtl_ep_note,InU16(hw->io+RTL_ISR),InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
+	InU8(hw->io+RTL_PHYSTAT),rtl_tx_pos,own);
 }
 
 U0 RTL8168Status(CHwDev *hw,U8 *st)

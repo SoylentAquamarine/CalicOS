@@ -15,7 +15,7 @@ if (FileFind("~/Ssh/Keys.HC")) {
 U0 NetBootNote()
 {
   CHwDev *hw=hw_dev_head.next;
-  U8 *s=CAlloc(8192),st[16],*dn,*sl;
+  U8 *s=CAlloc(8192),st[16],*dn,*sl,live[256];
   CHashGlblVar *v;
   CatPrint(s,"Network:\n");
   while (hw!=&hw_dev_head) {
@@ -31,6 +31,11 @@ U0 NetBootNote()
   }
   if (*rtl_diag)
     CatPrint(s,"  RTL8168: %s\n",rtl_diag);
+  if (net.hw && !StrCmp(net.hw->driver->name,"RTL8168")) {
+    RTL8168Live(net.hw,live);
+    CatPrint(s,"  RTL8168 now: %s\n",live);
+  }
+  CatPrint(s,"  card drops %d, unwanted %d\n",net.card_drops,net.unwanted);
   if (net.up) {
     CatPrint(s,"  up, address %s",NetIPSt(st,net.ip));
     CatPrint(s,", gateway %s",NetIPSt(st,net.gate));
