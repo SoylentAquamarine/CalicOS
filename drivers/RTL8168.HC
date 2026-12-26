@@ -66,6 +66,9 @@ class CRtlDesc
 CRtlDesc *rtl_rx=NULL,*rtl_tx=NULL;
 U8 *rtl_rx_buf=NULL,*rtl_tx_buf=NULL;
 I64 rtl_rx_pos,rtl_tx_pos;
+I64 rtl_isr_seen=0,rtl_rx_got=0,rtl_dump_n=0;
+U8 rtl_dump[1024];			//The first frames received, for the boot log
+rtl_dump[0]=0;
 U8 rtl_diag[256];	//What happened at the last start, for the boot log
 rtl_diag[0]=0;		//HolyC doesn't clear global arrays: "not started"
 
@@ -323,15 +326,26 @@ Bool RTL8168Send(CHwDev *hw,U8 *buf,I64 size)
 I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
 {//Collect one frame. Returns its size, 0 if none is waiting, or -1 if one was thrown away.
   CRtlDesc *r=&rtl_rx[rtl_rx_pos];
-  I64 res=-1,o=r->opts1,len;		//Read once. Check and use the same value.
-  no_warn hw;
+  I64 j,res=-1,o=r->opts1,len,isr=InU16(hw->io+RTL_ISR);	//Read once. Check and use the same value.
+  if (isr) {				//Acknowledge, as Linux does, so nothing stays latched
+    rtl_isr_seen|=isr;
+    OutU16(hw->io+RTL_ISR,isr);
+  }
   if (o&RTL_OWN)
     return 0;
   len=(o&0x3FFF)-4;			//The chip counts the 4 check bytes
+  if (rtl_dump_n<8) {
+    CatPrint(rtl_dump,"    %08X:",o);
+    for (j=0;j<38;j++)
+      CatPrint(rtl_dump,"%02X",rtl_rx_buf[rtl_rx_pos*RTL_BUF+j]);
+    CatPrint(rtl_dump,"\n");
+    rtl_dump_n++;
+  }
   if (o&RTL_FS && o&RTL_LS && !(o&RTL_RX_ERR) &&
 	len>=14 && len<=RTL_FRAME_MAX && len<=max) {
     MemCpy(dst,rtl_rx_buf+rtl_rx_pos*RTL_BUF,len);
     res=len;
+    rtl_rx_got++;
   }
   r->opts2=0;
   r->opts1=RTL_OWN|o&RTL_EOR|RTL_BUF;	//Give this buffer back to the chip
@@ -341,13 +355,18 @@ I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
 
 U0 RTL8168Live(CHwDev *hw,U8 *st)
 {//For the boot log: is sending working? Entries the chip still owns, interrupt status.
-  I64 i,own=0;
-  for (i=0;i<RTL_NUM;i++)
+  I64 i,own=0,rown=0;
+  for (i=0;i<RTL_NUM;i++) {
     if (rtl_tx && rtl_tx[i].opts1&RTL_OWN)
       own++;
-  StrPrint(st,"%s; ISR %04X MCU %02X CMD %02X PHYSTAT %02X, send pos %d, %d still owned by chip",
-	rtl_ep_note,InU16(hw->io+RTL_ISR),InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
-	InU8(hw->io+RTL_PHYSTAT),rtl_tx_pos,own);
+    if (rtl_rx && rtl_rx[i].opts1&RTL_OWN)
+      rown++;
+  }
+  StrPrint(st,"%s; ISR now %04X ever %04X MCU %02X CMD %02X PHYSTAT %02X RCR %08X; "
+	"send pos %d, %d owned by chip; receive pos %d (%08X), %d owned by chip, %d good",
+	rtl_ep_note,InU16(hw->io+RTL_ISR),rtl_isr_seen,InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
+	InU8(hw->io+RTL_PHYSTAT),InU32(hw->io+RTL_RCR),rtl_tx_pos,own,rtl_rx_pos,
+	rtl_rx[rtl_rx_pos].opts1,rown,rtl_rx_got);
 }
 
 U0 RTL8168Status(CHwDev *hw,U8 *st)
