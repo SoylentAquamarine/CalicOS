@@ -90,6 +90,7 @@ U0 BootLogSave()
   I64 i,l=UsbLet;
   U8 *s,*f,*name,*t=UsbLogTxt;
   CDrv *dv;
+  CHashGlblVar *sv;
   if (!l)	//No stick (a disk install, a VM): the boot drive
     l='C';
   s=CAlloc(StrLen(t)+8192+16384+40000);
@@ -106,6 +107,8 @@ U0 BootLogSave()
 	ms_hard.bttns[0],ms_hard.bttns[1],ms_hard.bttns[2]);
   if (boot_net_txt)
     CatPrint(s,"%s",boot_net_txt);
+  if ((sv=HashFind("scsi_diag",adam_task->hash_table,HTT_GLBL_VAR)) && *sv->data_addr(U8 *))
+    CatPrint(s,"SCSI: %s\n",sv->data_addr);	//By name: drivers load after this file
   if (boot_run_msg)
     CatPrint(s,"RunOnce: %s\n",boot_run_msg);
   BootAdamTail(s);

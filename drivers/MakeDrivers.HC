@@ -14,9 +14,16 @@ Cd(__DIR__);;
 #include "VirtioNet"
 #include "RTL8168"
 #include "NForce"
+#include "Scsi"
+#include "VirtioScsi"
+#include "LsiMpt"
+#include "BusLogic"
 #include "HwWin"
 #include "SoundWin"
 #include "../Help/MakeHelp"
 Cd(__DIR__);;
 HwScan;
+VirtioScsiFind;	//SCSI adapters: their disks get letters from L up
+LsiMptFind;
+BusLogicFind;
 SoundStart;
