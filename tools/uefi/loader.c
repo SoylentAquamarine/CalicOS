@@ -340,6 +340,22 @@ static void apple_bless(EFI_HANDLE img) {
   CHAR16 *v = ST->FirmwareVendor;
   static CHAR16 name[] = L"efi-boot-device-data";
   if (!v || v[0] != 'A' || v[1] != 'p' || v[2] != 'p' || v[3] != 'l' || v[4] != 'e' || !rt) return;
+  {  // Log, then delete, the stale settings macOS and Boot Camp left: efi-boot-device (XML)
+     // and BootCampHD can send the firmware to BIOS mode ("No bootable device").
+    static CHAR16 n1[] = L"efi-boot-device", n2[] = L"BootCampHD", n3[] = L"efi-boot-next";
+    CHAR16 *nm[3] = {n1, n2, n3};
+    int k;
+    for (k = 0; k < 3; k++) {
+      n = sizeof(old);
+      if (((GETVAR)rt[3 + 6])(nm[k], &gAppleBoot, &attr, &n, old)) continue;
+      puts_("\nNVRAM had "); puts_(k == 0 ? "efi-boot-device" : k == 1 ? "BootCampHD" : "efi-boot-next");
+      puts_(": ");
+      if (k == 0) { char t[161]; for (i = 0; i < 160 && i < n; i++) t[i] = old[i] >= 32 && old[i] < 127 ? old[i] : '.'; t[i] = 0; puts_(t); }
+      else puthex(n);
+      puts_(((SETVAR)rt[3 + 8])(nm[k], &gAppleBoot, 0, 0, 0) ? " (delete failed)" : " (deleted)");
+    }
+    n = sizeof(old);
+  }
   if (BS->HandleProtocol(img, &gLoadedImage, (void **)&li) || !li->FilePath) return;
   if (BS->HandleProtocol(li->DeviceHandle, &gDevPath, (void **)&dev)) return;
   file = (UINT8 *)li->FilePath;
