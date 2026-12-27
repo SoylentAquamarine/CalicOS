@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-26 (evening) — RTL8168 receive fixed, SSH to the HP, TempleOS installed on the NVMe
+
+- RTL8168ep (HP): receive works and SSH reaches the HP in legacy and UEFI mode. The MAC is taken over from the DASH controller in Linux order, with a reset after it. The interrupt status is acknowledged, and receive restarts after "no free entries". PCIe no-snoop is off, and shared rings are flushed from the cache. The boot log has short card diagnostics and is saved every 10 s.
+- NVMe install: `tools/nvme-install/NvInstall.HC` copies the stick to the NVMe over SSH. It marks the NVMe's kernels, and a marked kernel mounts the NVMe first as C, even with the stick in (`BootOnNVMe`, DskNVMe.HC). `tools/uefi/add-esp.sh` adds an EFI System Partition to every image. `tools/nvme-install/qemu-nvme-test.sh` rehearses the whole thing in QEMU.
+- Done on the HP: install took 149 s, all blocks were verified, and it boots from the NVMe under UEFI with C on the NVMe. Fixed address 10.0.0.240 (`Home/NetCfg.TXT`).
+- `ssh-keys.py` keeps the HP's address. Notification beep for permission prompts (user settings).
+
 ## 2026-12-26 â€” UEFI boot, network at boot, SSH server
 
 ### UEFI
