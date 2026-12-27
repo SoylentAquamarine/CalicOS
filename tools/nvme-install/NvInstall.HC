@@ -182,3 +182,206 @@ public U0 NvInstallWhere()
   if (c)
     "C is the NVMe: %d\n",c->RAM_dsk==nvi_nvk;
 }
+
+//================================ New layout: C 27 GB, D 1 GB, EFI 32 MB, data (the rest)
+//NvRelayout writes a new partition table on the NVMe, formats the partitions with TempleOS's
+//own FAT32 formatter, copies the stick's C and D onto them file by file, marks their kernels,
+//and copies the stick's EFI partition (block for block, kernel marked). ERASES the NVMe.
+//Run from the stick, like NvInstall:  ExeFile(...);  then  NvRelayout;  then  NvInstallRep;
+//After a reboot from the NVMe: C 27 GB, D 1 GB, E the data partition.
+
+#define NVR_C_BLKS	52733952	//27 GB, a multiple of 2048 (1 MB)
+#define NVR_D_BLKS	1951744		//1 GB
+#define NVR_EFI_BLKS	65536		//32 MB
+#define NVR_ALIGN	2048
+
+U8 NvIFreeLet(U8 l)
+{//First drive letter from l on that nobody uses.
+  while (l<='Z' && blkdev.drvs[l-'A'].dv_signature==DRV_SIGNATURE_VAL)
+    l++;
+  return l;
+}
+
+U0 NvIPut(U8 *mbr,I64 i,I64 type,I64 start,I64 size,Bool active)
+{//One partition table entry, LBA only.
+  U8 *e=mbr+446+16*i;
+  MemSet(e,0,16);
+  e[0]=active*0x80;
+  e[1]=0xFE; e[2]=0xFF; e[3]=0xFF;
+  e[4]=type;
+  e[5]=0xFE; e[6]=0xFF; e[7]=0xFF;
+  *(e+8)(U32 *)=start;
+  *(e+12)(U32 *)=size;
+}
+
+CDrv *NvIDrv(CBlkDev *bd,U8 l,I64 start,I64 size,I64 num)
+{//Register a drive letter for a new, unformatted partition.
+  CDrv *dv=DrvMakeFreeSlot(l);
+  dv->bd=bd;
+  dv->drv_offset=start;
+  dv->size=size;
+  dv->prt_num=num;
+  dv->fs_type=FSt_FAT32;
+  dv->dv_signature=DRV_SIGNATURE_VAL;
+  return dv;
+}
+
+I64 NvITagFile(U8 *name)
+{//Mark one kernel file. Returns tags changed.
+  I64 size,n;
+  U8 *b=FileRead(name,&size);
+  if (!b)
+    return 0;
+  if (n=NvITag(b,size))
+    FileWrite(name,b,size);
+  Free(b);
+  return n;
+}
+
+U0 NvRelayoutTask(I64 dummy=0)
+{
+  CBlkDev *src=NvIFind(nvi_usb),*bd=NvIFind(nvi_nvk);
+  CMasterBoot mbr;
+  U8 *buf=MAlloc(NVI_CHUNK*BLK_SIZE),*chk=MAlloc(NVI_CHUNK*BLK_SIZE),lc,ld,lg,cs[8],ds[8];
+  I64 i,n,c0,d0,e0,g0,gs,efi_src=0,blks;
+  no_warn dummy;
+  Silent;
+  nvi_ok=FALSE;
+  nvi_done=nvi_tags=nvi_bad=nvi_checked=nvi_total=0;
+  nvi_t0=tS;
+  if (!nvi_usb || !nvi_nvk || !nvi_onnvme || !nvi_nvk_blks) {
+    StrPrint(nvi_msg,"this kernel has no NVMe install support");
+    goto nvr_end;
+  }
+  if ((*nvi_onnvme)() || !src || Let2BlkDev('C')!=src) {
+    StrPrint(nvi_msg,"boot from the stick first (C must be the stick)");
+    goto nvr_end;
+  }
+  blks=*nvi_nvk_blks;
+  c0=NVR_ALIGN;
+  d0=c0+NVR_C_BLKS;
+  e0=d0+NVR_D_BLKS;
+  g0=e0+NVR_EFI_BLKS;
+  gs=(blks-g0)&~(NVR_ALIGN-1);
+  if (gs<NVR_ALIGN*1024) {
+    StrPrint(nvi_msg,"NVMe too small: %d blocks",blks);
+    goto nvr_end;
+  }
+  //The stick's partition table: boot code to keep, and where its EFI partition is.
+  BlkDevLock(src);
+  i=(*nvi_usb)(&mbr,0,1,FALSE);
+  BlkDevUnlock(src);
+  if (!i || mbr.signature!=0xAA55) {
+    StrPrint(nvi_msg,"no partition table on the stick");
+    goto nvr_end;
+  }
+  for (i=0;i<4;i++)
+    if (mbr.p[i].type==0xEF && mbr.p[i].size==NVR_EFI_BLKS)
+      efi_src=mbr.p[i].offset;
+  if (!efi_src) {
+    StrPrint(nvi_msg,"the stick has no 32 MB EFI partition");
+    goto nvr_end;
+  }
+  //Forget the NVMe's old drives and their cached blocks; no read cache while we work.
+  if (bd) {
+    for (i=0;i<DRVS_NUM;i++)
+      if (blkdev.drvs[i].dv_signature==DRV_SIGNATURE_VAL && blkdev.drvs[i].bd==bd) {
+	DskCacheInvalidate(&blkdev.drvs[i]);
+	DrvDel(&blkdev.drvs[i]);
+      }
+  } else {//A blank NVMe: no block device yet. Make one, as the kernel would.
+    for (i=0;i<BLKDEVS_NUM;i++)
+      if (blkdev.blkdevs[i].bd_signature!=BD_SIGNATURE_VAL) {
+	bd=&blkdev.blkdevs[i];
+	break;
+      }
+    if (!bd) {
+      StrPrint(nvi_msg,"no free block device slot");
+      goto nvr_end;
+    }
+    MemSet(bd,0,sizeof(CBlkDev));
+    bd->type=6;				//BDT_NVME
+    bd->blk_size=BLK_SIZE;
+    bd->max_blk=blks-1;
+    bd->RAM_dsk=nvi_nvk;
+    bd->bd_signature=BD_SIGNATURE_VAL;
+  }
+  bd->flags&=~BDF_READ_CACHE;
+  lc=NvIFreeLet('L');
+  bd->first_drv_let=lc;
+  ld=NvIFreeLet(lc+1);
+  lg=NvIFreeLet(ld+1);
+  //New partition table: the stick's boot code, four entries.
+  NvIPut(&mbr,0,0x0C,c0,NVR_C_BLKS,TRUE);
+  NvIPut(&mbr,1,0x0C,d0,NVR_D_BLKS,FALSE);
+  NvIPut(&mbr,2,0xEF,e0,NVR_EFI_BLKS,FALSE);
+  NvIPut(&mbr,3,0x0C,g0,gs,FALSE);
+  BlkDevLock(bd);
+  i=(*nvi_nvk)(&mbr,0,1,TRUE);
+  BlkDevUnlock(bd);
+  if (!i) {
+    StrPrint(nvi_msg,"writing the partition table failed");
+    goto nvr_end;
+  }
+  StrPrint(nvi_msg,"formatting %C: %C: %C:",lc,ld,lg);
+  NvIDrv(bd,lc,c0,NVR_C_BLKS,0);
+  NvIDrv(bd,ld,d0,NVR_D_BLKS,1);
+  NvIDrv(bd,lg,g0,gs,3);
+  Fmt(lc,TRUE,FALSE,FSt_FAT32);
+  Fmt(ld,TRUE,FALSE,FSt_FAT32);
+  Fmt(lg,TRUE,FALSE,FSt_FAT32);
+  //Files: the stick's C and D.
+  StrPrint(cs,"%C:/",lc);
+  StrPrint(ds,"%C:/",ld);
+  StrPrint(nvi_msg,"copying C: to %s",cs);
+  n=CopyTree("C:/",cs);
+  StrPrint(nvi_msg,"copying D: to %s",ds);
+  n+=CopyTree("D:/",ds);
+  StrPrint(cs,"%C:/Kernel.BIN.C",lc);
+  StrPrint(ds,"%C:/Kernel.BIN.C",ld);
+  nvi_tags=NvITagFile(cs)+NvITagFile(ds);
+  //EFI partition, block for block.
+  StrPrint(nvi_msg,"copying the EFI partition");
+  nvi_total=NVR_EFI_BLKS;
+  for (nvi_done=0;nvi_done<NVR_EFI_BLKS;nvi_done+=NVI_CHUNK) {
+    BlkDevLock(src);
+    i=(*nvi_usb)(buf,efi_src+nvi_done,NVI_CHUNK,FALSE);
+    BlkDevUnlock(src);
+    nvi_tags+=NvITag(buf,NVI_CHUNK*BLK_SIZE);
+    BlkDevLock(bd);
+    if (i)
+      i=(*nvi_nvk)(buf,e0+nvi_done,NVI_CHUNK,TRUE);
+    if (i)
+      i=(*nvi_nvk)(chk,e0+nvi_done,NVI_CHUNK,FALSE);
+    BlkDevUnlock(bd);
+    if (!i || MemCmp(buf,chk,NVI_CHUNK*BLK_SIZE)) {
+      StrPrint(nvi_msg,"FAILED: EFI partition copy at block %d",nvi_done);
+      goto nvr_end;
+    }
+    nvi_checked+=NVI_CHUNK;
+  }
+  if (nvi_tags<3)
+    StrPrint(nvi_msg,"FAILED: only %d of 3 kernels marked (%d files copied)",nvi_tags,n);
+  else {
+    nvi_ok=TRUE;
+    StrPrint(nvi_msg,"done: %d files copied, %d kernels marked, %C: %d MB, %C: %d MB, "
+	  "%C: %d MB, in %d s",n,nvi_tags,lc,NVR_C_BLKS>>11,ld,NVR_D_BLKS>>11,lg,gs>>11,
+	  ToI64(tS-nvi_t0));
+  }
+nvr_end:
+  Free(buf);
+  Free(chk);
+  nvi_busy=FALSE;
+}
+
+public U0 NvRelayout()
+{//New NVMe layout in its own task: C 27 GB, D 1 GB, EFI, data. ERASES the NVMe.
+  if (nvi_busy) {
+    "Already running\n";
+    return;
+  }
+  nvi_busy=TRUE;
+  StrPrint(nvi_msg,"starting");
+  Spawn(&NvRelayoutTask,NULL,"NvRelayout");
+  "Started. NvInstallRep; shows progress.\n";
+}

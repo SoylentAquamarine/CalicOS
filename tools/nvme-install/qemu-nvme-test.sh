@@ -3,6 +3,7 @@
 #  1. boot from a USB stick (copy of img.raw + NvInstall.HC) with a blank 3 GB NVMe (stick gets the EFI partition, tools/uefi/add-esp.sh) attached,
 #     run NvInstall over SSH and wait for "done";
 #  2. boot again from the NVMe with the stick still plugged in and check that C is the NVMe.
+# RELAYOUT=1 NVSIZE=128G: then also NvRelayout (C 27 GB, D 1 GB, EFI, data) before step 2.
 # Run from the repo root in Git Bash after tools/build-image.sh.
 set -euo pipefail
 R=Projects/templeos
@@ -29,7 +30,7 @@ wait_ssh() {
 }
 
 echo "== prepare stick (img.raw + NvInstall.HC) and a blank NVMe"
-ssh "cd ~/$R; cp img.raw \$HOME/Projects/templeos/nvtest/stick.raw; sh uefi/add-esp.sh \$HOME/Projects/templeos/nvtest/stick.raw uefi/BOOTX64.EFI; truncate -s 0 \$HOME/Projects/templeos/nvtest/nvme.raw; truncate -s 3G \$HOME/Projects/templeos/nvtest/nvme.raw
+ssh "cd ~/$R; cp img.raw \$HOME/Projects/templeos/nvtest/stick.raw; sh uefi/add-esp.sh \$HOME/Projects/templeos/nvtest/stick.raw uefi/BOOTX64.EFI; truncate -s 0 \$HOME/Projects/templeos/nvtest/nvme.raw; truncate -s ${NVSIZE:-3G} \$HOME/Projects/templeos/nvtest/nvme.raw
 cp /usr/share/OVMF/x64/OVMF_VARS.4m.fd /tmp/nv-vars.fd
 sudo mkdir -p /mnt/nv; sudo mount -o loop,offset=32256 \$HOME/Projects/templeos/nvtest/stick.raw /mnt/nv
 sudo cp /tmp/NvInstall.HC /mnt/nv/Home/NvInstall.HC; sudo umount /mnt/nv"
@@ -47,6 +48,22 @@ for i in $(seq 1 120); do
   sleep 15
 done
 echo "$r" | grep -q "^done" || { echo "INSTALL FAILED"; exit 1; }
+
+if [ "${RELAYOUT:-0}" = 1 ]; then
+  echo "== 1b. boot from the stick again, new layout (NvRelayout)"
+  ssh "echo quit | socat - UNIX-CONNECT:/tmp/qm.sock >/dev/null; sleep 2"
+  boot stick
+  wait_ssh
+  tssh 'ExeFile("C:/Home/NvInstall.HC");'
+  tssh 'NvRelayout;'
+  for i in $(seq 1 120); do
+    r=$(tssh 'NvInstallRep;' 2>/dev/null || true)
+    echo "$r" | head -1
+    echo "$r" | grep -q "busy 0" && break
+    sleep 15
+  done
+  echo "$r" | grep -q "^done" || { echo "RELAYOUT FAILED"; exit 1; }
+fi
 
 echo "== 2. boot from the NVMe, stick still in"
 ssh "echo quit | socat - UNIX-CONNECT:/tmp/qm.sock >/dev/null; sleep 2"
