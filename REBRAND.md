@@ -70,3 +70,5 @@ Planning only. No source changes, repository rename or final logo approval are i
 - Adam → Init (INIT where uppercase naming conventions apply). Preserve existing task semantics; this is a naming change, not a Unix init implementation. Supersedes earlier System proposal.
 
 - HolyC → retain unchanged as a compatibility and historical attribution exception. Supersedes the proposed CalicoC rename.
+
+- Bible → retain unchanged, including the existing Bible corpus and its associated functionality. Supersedes earlier proposals to remove or isolate the corpus.
