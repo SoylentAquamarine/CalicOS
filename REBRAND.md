@@ -64,3 +64,5 @@ Planning only. No source changes, repository rename or final logo approval are i
 - Holy Spirit / HolySpirit (module) → Entropy Collector / EntropyCollector.
 
 - Psalmody → Music Editor (MusicEditor in identifiers).
+
+- RedSea → retain unchanged as an explicit compatibility exception, including existing filesystem identifiers and on-disk format. This supersedes earlier rename proposals.
