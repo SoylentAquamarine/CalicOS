@@ -62,6 +62,31 @@ List from the [VirtualBox manual](https://www.virtualbox.org/manual/ch08.html), 
 
 A driver that passes in VirtualBox is not proven on a real card.
 
+## File systems
+
+Asked for by Steve on 27 December 2026. Comes after video. The goal is to share disks and memory sticks with other computers.
+
+Today CalicOS reads and writes RedSea and FAT32, with long file names. The code for each kind is chosen at many separate places in `Kernel/BlkDev/`.
+
+**First**
+
+- [ ] **One place to plug in a file system.** Tidy those separate places into one small interface, so each new kind is its own file. RedSea and FAT32 must work exactly as before
+- [ ] **FAT12 and FAT16**: old disks, floppies and small sticks. Small job, because it is close to FAT32
+- [ ] **exFAT**: large memory sticks and SD cards. Medium job. Reading first, then writing. Microsoft [publishes the specification](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification). NTFS uses the same partition number (`0x07`), so look inside the partition to tell them apart
+
+**On hold, nice to have**
+
+- [ ] **ext4 and ext3, reading only.** Linux disks. Medium job. A disk that wasn't shut down cleanly may have changes waiting in its [journal](https://docs.kernel.org/filesystems/ext4/journal.html), so either apply them in memory or warn that files may be out of date
+- [ ] **ext4 and ext3, writing.** Large job, because the journal has to be handled correctly. Until then, never write to these disks
+
+**Rules**
+
+- Reading comes first and is tested before any writing code exists. A new kind is mounted read-only until writing has passed its tests.
+- Test on disk images made on Linux or Windows, never on a disk with real files. After writing, the other system's own disk check must find no errors. Linux `fsck.fat` rejects disks that TempleOS formats as FAT32 today, see [CHANGELOG.md](CHANGELOG.md). Look into that along with FAT12 and FAT16.
+- Treat every disk as untrusted. A damaged or hostile one must not crash the system.
+
+**Check before exFAT is released: patents.** Microsoft's 2019 announcement was about [exFAT in Linux](https://opensource.microsoft.com/blog/2019/08/28/exfat-linux-kernel/), protected through the Open Invention Network's agreement for Linux. CalicOS isn't Linux, so don't assume it is covered. Find out what applies before publishing exFAT code, and record it in [THIRD-PARTY.md](THIRD-PARTY.md). Linux's own exFAT and ext4 code is GPL, so work from the specifications and don't copy it.
+
 ## Running programs written in C
 
 Steve wants TempleOS to be able to use more existing software. HolyC is its own language, so C programs need a real C compiler.
