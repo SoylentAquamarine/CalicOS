@@ -24,7 +24,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 2. [ ] **Firewall**, with its own icon in Settings. Replaces the temporary fence. A second one on the laptop. See [network/FIREWALL.md](network/FIREWALL.md).
 3. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
 4. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
-5. [ ] **Memory protection between programs, with a task manager.** Page tables, so one bad program can't damage the others. See [Walls between programs](#walls-between-programs). Decide the design before the browser, because the browser needs it most.
+5. [ ] **Memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
 6. [ ] **Encryption (TLS).** Port a small, proven library. We don't invent our own.
 7. [ ] **Web browser**, simple: text, links, pictures.
 8. [ ] **Email.** Needs encryption, because it uses passwords.
@@ -141,13 +141,30 @@ What that can and can't do:
 - **Old programs** share pointers with the system and each other, so they won't all run behind a wall. Protection has to be something a program can be started with or without.
 - **Start small:** make the kernel's own code read-only, leave address 0 unmapped so a common bug is caught at once, and put an unused page at the end of each stack. Measure what breaks before going further. (Read-only pages only bind ring 0 when the processor's write-protect bit is on.)
 
+### Preemptive multitasking
+
+Asked for by Steve on 27 December 2026. Medium to large.
+
+**Today** programs take turns voluntarily (cooperative multitasking): each runs until it calls `Yield` or `Sleep`. One that never does holds up every other program on its core. **Preemptive** means the system takes the turn away after a short time.
+
+**What helps us:** the timer already interrupts the running program on every tick and saves its complete state (`IRQ_TIMER` in `Kernel/KInts.HC`). It then goes back to the same program. Moving on to the next one is a small change. Ctrl-Alt-X (end program) and Ctrl-Alt-C (break) are also checked there, so on the first core they can already reach many stuck programs.
+
+**What is hard:** TempleOS was written knowing that nothing else on the same core runs until it gives up its turn. Shared things such as the disk code, windows, documents, the compiler and the network can be caught half-way through a change. Each has to be found and protected.
+
+- [ ] **List what is shared**, and which of it already has a lock because of multicore
+- [ ] **Let programs choose, off by default.** Only programs marked for it can be interrupted. Old programs keep taking turns as before
+- [ ] **Only interrupt a program in its own code.** If it is inside a system function, wait until it comes out. That avoids locking everything at once. Then make system parts safe one at a time
+- [ ] **Keep the interrupt itself short**, and make sure sound, network and the mouse don't suffer
+- [ ] **Priorities:** the window manager and the task manager always get a turn
+- [ ] **Tests:** a program that loops forever must not stop the others, on every core. Then hours of mixed work, looking for damaged files or memory, with one core and with several
+
 ### Task manager
 
 Builds on `TaskRep`, which already lists every task with its memory use and a link that kills it.
 
 - [ ] A window listing programs, with memory and processor use for each, and for each processor core
 - [ ] End a program and get its memory back
-- [ ] Opens even when a program is stuck. TempleOS tasks take turns voluntarily, so one that never gives up its turn can hold up everything on its core. This needs a way to interrupt it
+- [ ] Opens even when a program is stuck. TempleOS tasks take turns voluntarily, so one that never gives up its turn can hold up everything on its core. See [Preemptive multitasking](#preemptive-multitasking)
 - [ ] Says which program was stopped by memory protection, and why
 - [ ] Protects the tasks the system can't run without
 
