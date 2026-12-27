@@ -1,0 +1,58 @@
+# calicoOS — Rebranding Plan
+
+## Identity
+- Official spelling: `calicoOS` (lowercase calico, uppercase OS, no space).
+- Logo: a calico cat, halfway between cartoon and ink line drawing, with selective color. Initial proposed palette: charcoal, burnt orange and cream.
+- Prepare full logo, small icon, monochrome and boot-screen variants for approval. Check name conflicts before public release.
+- Preserve attribution to Terry A. Davis and the TempleOS heritage; keep the Classic reference repository unchanged.
+
+## Phase 0 — Self-contained source migration (Claude Code, local machine)
+- Use the existing local TempleOS Classic checkout as the baseline, not a fresh upstream download. Record its commit and verify it matches the expected build baseline; reconcile differences explicitly.
+- Preserve all Lab changes and uncommitted work. Establish a known-good build and backup before migration.
+- Import the original source into Lab and integrate the existing build-time patches in their correct order. Keep attribution and license notices; never modify Classic.
+- Update the Lab build to use the committed integrated source tree directly. Remove upstream source fetching and patch application only after proving equivalent builds and boot behavior. Retain migration history and document external toolchain requirements separately.
+- Verify a clean Lab checkout can build without accessing Classic or downloading TempleOS source. Test existing hardware and VM functionality, and commit the migration separately from branding changes.
+- Only after this migration succeeds, audit the integrated source and perform terminology changes. Do not execute migration as part of this documentation update.
+
+## Religious terminology inventory
+The following is a preliminary audit checklist, not a verified exhaustive inventory. Confirm exact identifiers and paths in the integrated Lab source after Phase 0, using Classic only as a historical reference.
+
+| Original term or theme | Technical role or audit target | Proposed secular replacement (not approved) |
+|---|---|---|
+| HolyC | Language/compiler | CalicoC |
+| HolyAsm | Assembler terminology, if present | CalicoAsm |
+| Adam | System task/session or source namespace | System |
+| RedSea | Filesystem | CalicoFS (retain on-disk compatibility) |
+| God / GodWord / GodSong | Random-word, oracle and related features | RandomWord / RandomSong or descriptive names |
+| Bible | Text corpus and references | Text corpus; optional historical content |
+| Oracle | Random-text feature | Random Text |
+| Eden | Verify occurrences and meaning | Context-specific |
+| Temple / TempleOS | Product identity | calicoOS (except historical attribution) |
+| Divine, holy, prayer, hymn, scripture, Jesus, Christ, Lord, angel, demon, Satan, heaven, hell, prophet, altar, worship, religious quotations | Candidate search terms; not confirmed identifiers | Context-specific neutral language |
+
+## Source audit findings — first pass
+Source: [TempleOS archive](https://github.com/cia-foundation/TempleOS), default branch source files inspected directly; Classic's [file inventory](https://github.com/SoylentAquamarine/templeos-classic/blob/main/docs/stats.json) was also inspected. Exact baseline commit still needs verification.
+
+| Confirmed term / identifier family | Location and role | Proposed action |
+|---|---|---|
+| Holy Spirit / HolySpirit / HSNotes | Adam/God/HolySpirit.HC: timing-based random input and help links | Rename module to Entropy; rewrite help; retain behavior until RNG replacement is tested |
+| GodPick, GodBitsIns, GodHexIns, GodBits, GodInit, GodWordStr, GodWord, god, GOD_BAD_BITS, GOD_GOOD_BITS | Adam/God/HolySpirit.HC | Rename to descriptive random/entropy identifiers; do not treat timing source as cryptographically secure |
+| GodBiblePassage, BibleInit, BibleLine2Verse, BibleVerse, BIBLE_FILENAME, ST_BIBLE_BOOKS, ST_BIBLE_BOOK_LINES, ST_BIBLE_LINES | Adam/God/HolySpirit.HC and GodBible.HC | Separate optional Bible corpus and verse indexing from core; retain generic text functions |
+| Biblical book titles (66 entries, Genesis through Revelation) | Adam/God/GodBible.HC | Remove from default core with optional corpus, rather than rename individual book titles |
+| GodSong, GodSongStr, god_simple_songs, god_normal_songs, god_complex_songs | Adam/God/GodSong.HC | Rename to RandomSong family; preserve music generation |
+| Psalmody / PsmNote / PsmCtrl / PSM* | Apps/Psalmody/Psalmody.HC | Rename music editor and related identifiers consistently |
+| RedSea, CRedSeaBoot, MBR_PT_REDSEA, FSt_REDSEA, RedSeaInit, RedSeaFmt, RedSeaValidate, RedSeaFileFind | Kernel/BlkDev/FileSysRedSea.HC | Rename filesystem symbols without changing disk signatures or numeric values |
+| GodDoodle, GodExt, MakeGod, TOSHolySpirit, NumBible, DskISORedSea | Classic file inventory (filenames verified; bodies pending) | Inspect dependencies and rename or isolate according to actual function |
+
+This is a partial source audit, not an exhaustive scan. Classic's GitHub repository contains analysis and file statistics rather than the source itself. Audit the remaining source bodies, documentation and non-text assets after import. Do not count HelloWorld as a religious match.
+
+## Audit and migration
+1. Inventory distinct terms, exact spelling, paths, identifiers, technical purpose and dependencies. Search source, filenames, build patches, documentation, UI strings, boot screens, help, bundled texts, graphics and audio. Inspect non-text assets separately. Distinguish religious usage from unrelated matches.
+2. Classify each finding: branding, technical identifier, user-visible content, optional application, or historical attribution. Record proposed replacement and compatibility risks. Obtain approval before renaming.
+3. Replace visible branding first, then internal identifiers in small tested changes. Preserve file formats, ABI, boot behavior and compiler compatibility unless an intentional migration is approved. Avoid blind global replacements.
+4. Use the self-contained source workflow established in Phase 0 and keep original attribution and license notices intact. Keep the original Classic repository read-only for reference.
+5. Test builds, boot, filesystem access and existing functionality after each phase. Re-scan for remaining religious themes; document intentional historical exceptions.
+6. Follow GOALS.md: preserve elegance, simplicity, portability, security and performance. Rebranding must not introduce unnecessary complexity.
+
+## Status
+Planning only. No source changes, repository rename or final logo approval are implied. The complete source inventory and final replacement names remain pending.
