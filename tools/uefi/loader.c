@@ -407,7 +407,7 @@ static void apple_bless(EFI_HANDLE img) {
   // Runtime services: 24-byte header, then GetVariable is the 7th entry, SetVariable the 9th.
   if (!((GETVAR)rt[3 + 6])(name, &gAppleBoot, &attr, &n, old) && n == a + b) {
     for (i = 0; i < n && old[i] == buf[i]; i++);
-    if (i == n) { puts_("\nStartup disk: already this one"); return; }
+    if (i == n) { puts_("\nStartup disk: already this one"); apple_bless_xml(dev, a); return; }
   }
   if (((SETVAR)rt[3 + 8])(name, &gAppleBoot, 7, a + b, buf)) puts_("\nStartup disk: not saved");
   else puts_("\nStartup disk: saved, the Mac will boot this without Option");
