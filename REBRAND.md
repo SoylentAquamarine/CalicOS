@@ -1,7 +1,7 @@
-# calicoOS — Rebranding Plan
+# calicOS — Rebranding Plan
 
 ## Identity
-- Official spelling: `calicoOS` (lowercase calico, uppercase OS, no space).
+- Official spelling: `calicOS` (lowercase calic, uppercase OS, no space).
 - Logo: a calico cat, halfway between cartoon and ink line drawing, with selective color. Initial proposed palette: charcoal, burnt orange and cream.
 - Prepare full logo, small icon, monochrome and boot-screen variants for approval. Check name conflicts before public release.
 - Preserve attribution to Terry A. Davis and the TempleOS heritage; keep the Classic reference repository unchanged.
@@ -27,7 +27,7 @@ The following is a preliminary audit checklist, not a verified exhaustive invent
 | Bible | Text corpus and references | Text corpus; optional historical content |
 | Oracle | Random-text feature | Random Text |
 | Eden | Verify occurrences and meaning | Context-specific |
-| Temple / TempleOS | Product identity | calicoOS (except historical attribution) |
+| Temple / TempleOS | Product identity | calicOS (except historical attribution) |
 | Divine, holy, prayer, hymn, scripture, Jesus, Christ, Lord, angel, demon, Satan, heaven, hell, prophet, altar, worship, religious quotations | Candidate search terms; not confirmed identifiers | Context-specific neutral language |
 
 ## Source audit findings — first pass
