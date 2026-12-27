@@ -20,14 +20,15 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 ## Next, in this order
 
-1. [ ] **Video and windows.** A graphics layer, higher resolution, full colour, then a proper windowing environment. Split into three parts: display driver, graphics layer, window manager with the desktop on top. Built in VirtualBox first, in the background, then brought to the HP and the MacBook Pro. Steve moved this ahead of the firewall on 27 December 2026. See [docs/VIDEO.md](docs/VIDEO.md).
-2. [ ] **Firewall**, with its own icon in Settings. Replaces the temporary fence. A second one on the laptop. See [network/FIREWALL.md](network/FIREWALL.md).
+1. [ ] **Firewall**, with its own icon in Settings. A whitelist in both directions: nothing gets in except SSH from the home network, and programs can only reach places on the list, such as the time and update servers. Replaces the temporary fence. A second one on the laptop. Steve put this first on 27 December 2026. See [network/FIREWALL.md](network/FIREWALL.md).
+2. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
 3. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
 4. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
-5. [ ] **Walls between programs (memory protection).** See below. Decide the design before the browser, because the browser needs it most.
-6. [ ] **Encryption (TLS).** Port a small, proven library. We don't invent our own.
-7. [ ] **Web browser**, simple: text, links, pictures.
-8. [ ] **Email.** Needs encryption, because it uses passwords.
+5. [ ] **Memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
+6. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
+7. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C, so the C compiler comes first.
+8. [ ] **Web browser**, simple: text, links, pictures.
+9. [ ] **Email.** Needs encryption, because it uses passwords.
 
 ## Hardware, alongside
 
@@ -41,7 +42,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 ## VirtualBox hardware sweep
 
-Steve has asked Claude Code to do this. It runs in the background. The aim is a broad set of drivers, so CalicOS runs on anything VirtualBox can offer. It also gives us one tested procedure for new hardware, to use again on real machines.
+Can be done in the background. The aim is a broad set of drivers, so CalicOS runs on anything VirtualBox can offer. It also gives us one tested procedure for new hardware, to use again on real machines.
 
 For each piece of hardware: start the CalicOS image in a VM that has it, see what works, write or fix the driver, test it, record the result, and go on to the next. Rerun the earlier ones at the end.
 
@@ -62,11 +63,66 @@ List from the [VirtualBox manual](https://www.virtualbox.org/manual/ch08.html), 
 
 A driver that passes in VirtualBox is not proven on a real card.
 
+## File systems
+
+Asked for by Steve on 27 December 2026. Comes after video. The goal is to share disks and memory sticks with other computers.
+
+Today CalicOS reads and writes RedSea and FAT32, with long file names. The code for each kind is chosen at many separate places in `Kernel/BlkDev/`.
+
+**First**
+
+- [ ] **One place to plug in a file system.** Tidy those separate places into one small interface, so each new kind is its own file. RedSea and FAT32 must work exactly as before
+- [ ] **FAT12 and FAT16**: old disks, floppies and small sticks. Small job, because it is close to FAT32
+- [ ] **exFAT**: large memory sticks and SD cards. Medium job. Reading first, then writing. Microsoft [publishes the specification](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification). NTFS uses the same partition number (`0x07`), so look inside the partition to tell them apart
+
+**On hold, nice to have**
+
+- [ ] **ext4 and ext3, reading only.** Linux disks. Medium job. A disk that wasn't shut down cleanly may have changes waiting in its [journal](https://docs.kernel.org/filesystems/ext4/journal.html), so either apply them in memory or warn that files may be out of date
+- [ ] **ext4 and ext3, writing.** Large job, because the journal has to be handled correctly. Until then, never write to these disks
+
+**Rules**
+
+- Reading comes first and is tested before any writing code exists. A new kind is mounted read-only until writing has passed its tests.
+- Test on disk images made on Linux or Windows, never on a disk with real files. After writing, the other system's own disk check must find no errors. Linux `fsck.fat` rejects disks that TempleOS formats as FAT32 today, see [CHANGELOG.md](CHANGELOG.md). Look into that along with FAT12 and FAT16.
+- Treat every disk as untrusted. A damaged or hostile one must not crash the system.
+
+**Check before exFAT is released: patents.** Microsoft's 2019 announcement was about [exFAT in Linux](https://opensource.microsoft.com/blog/2019/08/28/exfat-linux-kernel/), protected through the Open Invention Network's agreement for Linux. CalicOS isn't Linux, so don't assume it is covered. Find out what applies before publishing exFAT code, and record it in [THIRD-PARTY.md](THIRD-PARTY.md). Linux's own exFAT and ext4 code is GPL, so work from the specifications and don't copy it.
+
+## File system review
+
+Asked for by Steve on 27 December 2026, because a lot has been added since the start. This is about how the files and folders on the CalicOS disk are organised, and then a check of the storage code. A review and a proposal first. Nothing is moved until Steve agrees.
+
+Today nearly everything we added is in `C:/Home`, which is also the user's own folder: drivers, network, settings, desktop, start-up files, saved settings and the installer. TempleOS's own folders (`Kernel`, `Adam`, `Apps`, `Demo`, `Doc` and others) are as they were.
+
+- [ ] **List what is on the disk**: every folder, what it is for, whether it is ours or came with TempleOS, and what is unused, duplicated or left over from removed features
+- [ ] **Propose a layout** with separate places for system files, drivers, programs, settings, logs and the user's own files. The user's folder should hold only the user's things, so an update can replace the system without touching them
+- [ ] **Decide on C and D**: what the second copy is for, and what belongs on each
+- [ ] **Move in one step, then test.** File paths such as `C:/Home/Drivers` are written into the start-up files, build script and installer, so all of them change together. Try it in a VM first, then on the HP and the MacBook
+- [ ] **Review the storage code**: NVMe, SATA, USB, FAT32 and RedSea. Look for lost data after a crash or power cut, full disks, and damaged disks. Do this together with the first step of [File systems](#file-systems)
+- [ ] **Write the layout down**, so every new part goes in the right place
+
+Best done before the new video, window and file system code needs a home, because every new file makes the move bigger. Agree the new names together with the internal renames in [REBRAND.md](REBRAND.md), so files move only once.
+
+## The desktop we want
+
+Described by Steve on 27 December 2026.
+
+- [ ] A proper graphical desktop that is pleasant to use
+- [ ] Files shown as folders and icons that you open by clicking
+- [ ] Programs you can see: each installed program has its own folder inside a **Program Files** folder
+- [ ] Shortcuts on the desktop that open those programs. TempleOS has nothing like this, so a shortcut will be a small file saying what to open and which icon to show
+- [ ] Programs written in HolyC appear there too, next to the C ones
+
+The place of Program Files on the disk is settled in the [File system review](#file-system-review).
+
 ## Running programs written in C
 
 Steve wants TempleOS to be able to use more existing software. HolyC is its own language, so C programs need a real C compiler.
 
 - [ ] **A C compiler.** First choice: chibicc. Small, readable, C11, and its MIT licence allows this. It only writes assembly text, for Linux. So it also needs an assembler step, a memory limit (it never gives memory back) and TempleOS's way of calling functions
+- [ ] **Build the compiler on Linux first.** It is written in C, which HolyC can't compile. Linux makes the first copy that runs on CalicOS. After that it can rebuild itself there
+- [ ] **A program file format: ELF**, the one Linux uses, and a loader that starts such a file. Today a TempleOS program is normally HolyC source (`.HC`), compiled each time it runs. **That stays.** ELF is added next to it for finished programs. The disk has no "this is a program" mark, so CalicOS recognises an ELF file by its first four bytes. A Linux program won't run just because it is ELF: it must be built for CalicOS
+- [ ] **Start ELF programs behind a wall from the first day.** They are new, so nothing old breaks. See [Walls between programs](#walls-between-programs)
 - [ ] **A basic C library**: files, text, memory, maths. Without it hardly any C program compiles
 - [ ] Try one small program, then choose bigger ones. Large Linux programs such as GParted stay out of reach: they need far more than a compiler. For disks, extend TempleOS's own partition tool instead
 - [ ] Keep [THIRD-PARTY.md](THIRD-PARTY.md) up to date: every borrowed piece, its licence, and what it asks
@@ -91,6 +147,44 @@ A network changes that. But walls everywhere would mean replacing the kernel, an
 3. **Keep relying on the virtual machine** as the only wall.
 
 The first looks like the best fit. It isn't decided.
+
+**Steve's direction, 27 December 2026:** keep the simple, everything-in-ring-0 feel, like a Commodore 64 with more features. Add memory protection between programs using page tables, and build a task manager with it.
+
+What that can and can't do:
+
+- **It catches accidents.** A program that writes outside its own memory is stopped, instead of quietly damaging something else.
+- **It doesn't stop an attack.** Code in ring 0 can change the page tables and switch the protection off. So the browser and email, which handle files and pages from strangers, still need a stronger box, such as ring 3 for those programs only.
+- **Old programs** share pointers with the system and each other, so they won't all run behind a wall. Protection has to be something a program can be started with or without.
+- **Start small:** make the kernel's own code read-only, leave address 0 unmapped so a common bug is caught at once, and put an unused page at the end of each stack. Measure what breaks before going further. (Read-only pages only bind ring 0 when the processor's write-protect bit is on.)
+
+### Preemptive multitasking
+
+Asked for by Steve on 27 December 2026. Medium to large.
+
+**Today** programs take turns voluntarily (cooperative multitasking): each runs until it calls `Yield` or `Sleep`. One that never does holds up every other program on its core. **Preemptive** means the system takes the turn away after a short time.
+
+**What helps us:** the timer already interrupts the running program on every tick and saves its complete state (`IRQ_TIMER` in `Kernel/KInts.HC`). It then goes back to the same program. Moving on to the next one is a small change. Ctrl-Alt-X (end program) and Ctrl-Alt-C (break) are also checked there, so on the first core they can already reach many stuck programs.
+
+**What is hard:** TempleOS was written knowing that nothing else on the same core runs until it gives up its turn. Shared things such as the disk code, windows, documents, the compiler and the network can be caught half-way through a change. Each has to be found and protected.
+
+- [ ] **List what is shared**, and which of it already has a lock because of multicore
+- [ ] **Let programs choose, off by default.** Only programs marked for it can be interrupted. Old programs keep taking turns as before
+- [ ] **Only interrupt a program in its own code.** If it is inside a system function, wait until it comes out. That avoids locking everything at once. Then make system parts safe one at a time
+- [ ] **Keep the interrupt itself short**, and make sure sound, network and the mouse don't suffer
+- [ ] **Priorities:** the window manager and the task manager always get a turn
+- [ ] **Tests:** a program that loops forever must not stop the others, on every core. Then hours of mixed work, looking for damaged files or memory, with one core and with several
+
+### Task manager
+
+Builds on `TaskRep`, which already lists every task with its memory use and a link that kills it.
+
+- [ ] A window listing programs, with memory and processor use for each, and for each processor core
+- [ ] End a program and get its memory back
+- [ ] Opens even when a program is stuck. TempleOS tasks take turns voluntarily, so one that never gives up its turn can hold up everything on its core. See [Preemptive multitasking](#preemptive-multitasking)
+- [ ] Says which program was stopped by memory protection, and why
+- [ ] Protects the tasks the system can't run without
+
+The list and the End button don't depend on memory protection, so they can come earlier.
 
 Steve said on 25 December 2026 that this has to be done once there is networking. So the design must be settled before the browser and email are built.
 
