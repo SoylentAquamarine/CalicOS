@@ -8,6 +8,7 @@
 //    small block after the E820 entries (see TOS_EFI_INFO) for the kernel
 //  - writes what it saw to \TOSLOAD.TXT on the stick (and on a failure), and
 //    switches Apple firmware's console to text so its messages show
+//  - stops DMA from USB 1.1/2.0 controllers firmware may have left running
 #include "efi.h"
 
 #define KLOAD 0x7C00ULL         // BOOT_RAM_BASE: CBinFile header goes here
@@ -267,6 +268,36 @@ static UINT64 build_e820(UINT8 *map, UINTN msz, UINTN dsz, UINT8 *k) {
   return top;
 }
 
+// PCI configuration mechanism 1.
+static UINT32 pci_rd(UINT32 b, UINT32 d, UINT32 f, UINT32 o) {
+  UINT32 v, a = 0x80000000 | b << 16 | d << 11 | f << 8 | (o & 0xFC);
+  __asm__ volatile("outl %0,%1" : : "a"(a), "Nd"((UINT16)0xCF8));
+  __asm__ volatile("inl %1,%0" : "=a"(v) : "Nd"((UINT16)0xCFC));
+  return v;
+}
+static void pci_wr(UINT32 b, UINT32 d, UINT32 f, UINT32 o, UINT32 v) {
+  UINT32 a = 0x80000000 | b << 16 | d << 11 | f << 8 | (o & 0xFC);
+  __asm__ volatile("outl %0,%1" : : "a"(a), "Nd"((UINT16)0xCF8));
+  __asm__ volatile("outl %0,%1" : : "a"(v), "Nd"((UINT16)0xCFC));
+}
+// Firmware that does not stop its UHCI, OHCI or EHCI controllers at
+// ExitBootServices (older Apple firmware) leaves them reading schedules in,
+// and writing to, memory the kernel is about to reuse. Turn off their bus
+// mastering; the kernel's USB driver turns it back on when it takes them.
+// xHCI (the HP's) and Realtek's management function are left alone.
+static void usb_dma_off(void) {
+  UINT32 b, d, f, id, c;
+  for (b = 0; b < 256; b++)
+    for (d = 0; d < 32; d++)
+      for (f = 0; f < 8; f++) {
+        id = pci_rd(b, d, f, 0);
+        if ((id & 0xFFFF) == 0xFFFF || (id & 0xFFFF) == 0x10EC) continue;
+        c = pci_rd(b, d, f, 8) >> 8;
+        if (c == 0x0C0300 || c == 0x0C0310 || c == 0x0C0320)
+          pci_wr(b, d, f, 4, pci_rd(b, d, f, 4) & 0xFFFF & ~4u);
+      }
+}
+
 static UINT64 self_lo, self_hi, stack_at;
 static int in_low(UINT64 a, UINT64 b) { return a < 0x1000000 && b > 0x100000; }
 
@@ -341,6 +372,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   // No firmware calls from here on.
   __asm__ volatile("cli");
   if (kbuf) { memcpy_((void *)KLOAD, (void *)kbuf, ksz); k = (UINT8 *)KLOAD; }
+  usb_dma_off();
   *(UINT32 *)(k + K_BOOT_SRC) = BOOT_SRC_HARDDRV;
   *(UINT32 *)(k + K_BOOT_BLK) = mode;
   *(UINT32 *)(k + K_RUN_LEVEL) = 1 | (inf.sig ? 2 : 0);  // RLF_16BIT, RLf_VGA = graphics
