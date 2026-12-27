@@ -254,7 +254,7 @@ U0 SetAboutOpen(I64)
     used+=sys_data_bp->used_u8s;
     all+=sys_data_bp->alloced_u8s;
   }
-  st=MStrPrint("TempleOS V%5.3f by Terry A. Davis\n\nProcessors    %d\nMemory used   %d MB of %d MB\n"
+  st=MStrPrint("CalicOS, from TempleOS V%5.3f by Terry A. Davis\n\nProcessors    %d\nMemory used   %d MB of %d MB\n"
 	"Running for   %d min\n",sys_os_version,mp_cnt,
 	used>>20,all>>20,ToI64(tS/60));
   PopUpOk(st);

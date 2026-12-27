@@ -80,7 +80,7 @@ U0 BootLogSave()
     Free(s);
     return;
   }
-  f=MStrPrint("TempleOS boot log, mode %d, %d CPU(s), uptime %.1fs\n\n%s",
+  f=MStrPrint("CalicOS boot log, mode %d, %d CPU(s), uptime %.1fs\n\n%s",
 	sys_boot_blk,mp_cnt,tS,s);
   name=MStrPrint("%c:/BootLog.TXT",l);
   try

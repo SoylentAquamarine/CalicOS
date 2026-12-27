@@ -463,7 +463,7 @@ Bool SshKex(CSsh *s)
   }
   Sha256Init(&c);
   ShaStr(&c,s->v_c,StrLen(s->v_c));
-  ShaStr(&c,"SSH-2.0-TempleOS_SSH",20);
+  ShaStr(&c,"SSH-2.0-CalicOS_SSH",19);
   ShaStr(&c,s->i_c,s->i_c_len);
   ShaStr(&c,s->i_s,s->i_s_len);
   ShaStr(&c,ks,kb.n);
@@ -705,7 +705,7 @@ I64 SshRun(CSsh *s,U8 *code)
 
 U0 SshPrompt(CSsh *s)
 {
-  SshChanSend(s,"TempleOS> ",10);
+  SshChanSend(s,"CalicOS> ",9);
 }
 
 U0 SshLineDone(CSsh *s)
@@ -809,7 +809,7 @@ U0 SshChanReq(CSsh *s)
   if (!ok)
     return;
   if (tn==5) {
-    SshChanSend(s,"TempleOS. Each line is HolyC. Ctrl-D leaves.\r\n",46);
+    SshChanSend(s,"CalicOS. Each line is HolyC. Ctrl-D leaves.\r\n",45);
     SshPrompt(s);
   } else if (tn==4) {		//Run it, send the output, and finish the channel
     code=MAlloc(cn+1);
@@ -889,7 +889,7 @@ U0 SshSession(CSsh *s)
   CSshB b;
   U8 ch;
   I64 n=0;
-  TCPSend(s->tcp,"SSH-2.0-TempleOS_SSH\r\n",22);
+  TCPSend(s->tcp,"SSH-2.0-CalicOS_SSH\r\n",21);
   while (TRUE) {		//Their version line. Lines before it are allowed and skipped.
     if (TCPRecv(s->tcp,&ch,1,20000)!=1)
       return;

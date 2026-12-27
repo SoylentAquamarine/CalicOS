@@ -552,6 +552,9 @@ U0 IntInit2()
 (out/'KInts.HC').write_text(ki,encoding='latin1')
 km=out/'KMain.HC'
 k=(km if km.exists() else base.parent/'KMain.HC').read_text(encoding='latin1')
+# CalicOS: the name on the first line the kernel prints (Terry's TempleOS and its version kept).
+assert k.count('"TempleOS V%5.3f\\t%D %T\\n\\n"')==1
+k=k.replace('"TempleOS V%5.3f\\t%D %T\\n\\n"','"CalicOS (TempleOS V%5.3f)\\t%D %T\\n\\n"')
 # Reboot: upstream resets through port 0x92 only, which the HP's AMD chipset ignores, so
 # Reboot hung there. Port 0xCF9 is the chipset's reset control (2: prepare, 6: hard reset);
 # tested on the HP 26 Dec 2026: it restarts and boots back unattended.

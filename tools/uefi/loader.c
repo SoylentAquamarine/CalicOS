@@ -109,7 +109,7 @@ static void puthex(UINT64 v) {
   puts_(b);
 }
 static void fail(const char *msg, UINT64 v) {
-  puts_("\nTempleOS UEFI loader: "); puts_(msg); puts_(" "); puthex(v);
+  puts_("\nCalicOS UEFI loader: "); puts_(msg); puts_(" "); puthex(v);
   puts_("\nHalted.\n");
   log_save();
   for (;;) __asm__ volatile("hlt");
@@ -373,7 +373,7 @@ static void mark(TOS_EFI_INFO *f, UINT32 slot, UINT32 rgb) {
 
 static UINT32 menu(void) {
   EFI_INPUT_KEY key; int t;
-  puts_("\nTempleOS (UEFI)\n\n  1. Standard desktop\n  2. Command line\n  3. Safe mode\n\n"
+  puts_("\nCalicOS (UEFI)\n\n  1. Standard desktop\n  2. Command line\n  3. Safe mode\n\n"
         "Selection (Enter = 1, 1 in 5 s): ");
   for (t = 0; t < 500; t++) {
     if (!ST->ConIn->ReadKeyStroke(ST->ConIn, &key)) {

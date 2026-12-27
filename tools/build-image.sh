@@ -24,9 +24,12 @@ type_line() { # type_line WAIT  (line on stdin), screenshot to $OUT/last.png
 }
 
 echo "== 1. kernel overlay"
-command scp -q tools/tstype.sh kernel/kernel_overlay.py kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC linuxbox:$R/
+command scp -q tools/tstype.sh tools/remove_features.py kernel/kernel_overlay.py kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC linuxbox:$R/
 ssh "mkdir -p ~/$R/uefi"; command scp -q tools/uefi/efi.h tools/uefi/loader.c tools/uefi/tramp.S tools/uefi/build.sh linuxbox:$R/uefi/
 ssh "cd ~/$R && rm -rf ovl && DIAG=$DIAG REV=$REV python3 kernel_overlay.py upstream ovl >/dev/null"
+# CalicOS: the oracle ("God") features and the Bible come out (docs/TERMS_AUDIT.md, removal plan).
+# Its changed files join the overlay; RemoveC/RemoveD put them in place after staging (step 3).
+ssh "cd ~/$R && rm -rf rmout && python3 remove_features.py upstream rmout && cp rmout/* ovl/"
 rm -rf "$OUT/ovl"; command scp -q -r linuxbox:$R/ovl "$OUT/ovl"
 
 echo "== 2. one disc: overlay + desktop + drivers + network"
@@ -47,6 +50,8 @@ VBoxManage controlvm TempleStorage keyboardputstring 1; sleep 70
 VBoxManage controlvm TempleStorage keyboardputstring n; sleep 2"
 printf '%s' 'DocClear;DskChg(84);#include "T:/StageC"' | type_line 6
 printf '%s' '#include "T:/StageD"' | type_line 6
+printf '%s' '#include "T:/RemoveC"' | type_line 10
+printf '%s' '#include "T:/RemoveD"' | type_line 10
 
 echo "== 4. install desktop, drivers, network on C and D"
 for D in C D; do
@@ -106,6 +111,7 @@ for P in C:63 D:\$dstart; do
     [ -s /mnt/chk/\$f ] || miss=\"\$miss \$L:/\$f\"
   done
   grep -q KREV-$REV /mnt/chk/Kernel.BIN.C || miss=\"\$miss \$L:/Kernel.BIN.C(not built from $REV: compile failed?)\"
+  for f in Adam/God Misc/Bible.TXT.Z Doc/God.DD.Z; do [ -e /mnt/chk/\$f ] && miss=\"\$miss \$L:/\$f(should be removed)\"; done
   [ \$L = C ] && for f in 0000Boot/BootMHD2.BIN.C EFI/BOOT/BOOTX64.EFI; do [ -s /mnt/chk/\$f ] || miss=\"\$miss C:/\$f\"; done
   sudo umount /mnt/chk
 done

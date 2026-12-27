@@ -248,7 +248,7 @@ U0 CDDraw(CTask *task,CDC *d)
     CDBox(d,132,76,480,304,WHITE);
     if (pmOpen && !cdFramed) PMDraw(d);
     else if (cdRead) {
-      CDLabel(d,145,85,"Welcome to TempleOS",BLUE);
+      CDLabel(d,145,85,"Welcome to CalicOS",BLUE);
       CDBox(d,145,106,452,1,LTGRAY);
       for (i=0;i<12 && i+cdLine<CD_LINES;i++)
         CDLabel(d,145,113+i*22,cdLines[cdLine+i],BLACK,FALSE);
@@ -257,7 +257,7 @@ U0 CDDraw(CTask *task,CDC *d)
     } else {
     d->color=BLACK;
     if (pmOpen) GrPrint(d,136,389,"Personal Menu  /  %s",pmTabs[pmTab]);
-    else GrPrint(d,136,389,"TempleOS  /  %s",cdInfo[cdPick]);
+    else GrPrint(d,136,389,"CalicOS  /  %s",cdInfo[cdPick]);
     GrPrint(d,520,389,"Esc: close");
     }
     if (cdFramed && ms.lb)
@@ -273,7 +273,7 @@ U0 CDDraw(CTask *task,CDC *d)
     CDRound(d,164,81,416,260,WHITE);
     CDRound(d,166,83,414,258,LTGRAY);
     CDRound(d,168,85,410,24,BLUE);
-    CDLabel(d,176,90,"TempleOS Tools",WHITE);
+    CDLabel(d,176,90,"CalicOS Tools",WHITE);
     CDPanel(d,551,87,23,20);
     CDBox(d,556,101,12,2,BLACK);
     CDPanel(d,174,119,398,186,TRUE);
@@ -303,7 +303,7 @@ U0 CDDraw(CTask *task,CDC *d)
   if (cdMenu) {
     CDPanel(d,3,180,194,248);
     CDBox(d,7,184,186,27,BLUE);
-    CDLabel(d,18,191,"TempleOS",WHITE);
+    CDLabel(d,18,191,"CalicOS",WHITE);
     for (i=0;i<7;i++) {
       y=213+i*30;
       if (i==cdPick) CDBox(d,7,y,186,29,BLUE);
