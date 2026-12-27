@@ -30,6 +30,22 @@ The following is a preliminary audit checklist, not a verified exhaustive invent
 | Temple / TempleOS | Product identity | calicoOS (except historical attribution) |
 | Divine, holy, prayer, hymn, scripture, Jesus, Christ, Lord, angel, demon, Satan, heaven, hell, prophet, altar, worship, religious quotations | Candidate search terms; not confirmed identifiers | Context-specific neutral language |
 
+## Source audit findings — first pass
+Source: [TempleOS archive](https://github.com/cia-foundation/TempleOS), default branch source files inspected directly; Classic's [file inventory](https://github.com/SoylentAquamarine/templeos-classic/blob/main/docs/stats.json) was also inspected. Exact baseline commit still needs verification.
+
+| Confirmed term / identifier family | Location and role | Proposed action |
+|---|---|---|
+| Holy Spirit / HolySpirit / HSNotes | Adam/God/HolySpirit.HC: timing-based random input and help links | Rename module to Entropy; rewrite help; retain behavior until RNG replacement is tested |
+| GodPick, GodBitsIns, GodHexIns, GodBits, GodInit, GodWordStr, GodWord, god, GOD_BAD_BITS, GOD_GOOD_BITS | Adam/God/HolySpirit.HC | Rename to descriptive random/entropy identifiers; do not treat timing source as cryptographically secure |
+| GodBiblePassage, BibleInit, BibleLine2Verse, BibleVerse, BIBLE_FILENAME, ST_BIBLE_BOOKS, ST_BIBLE_BOOK_LINES, ST_BIBLE_LINES | Adam/God/HolySpirit.HC and GodBible.HC | Separate optional Bible corpus and verse indexing from core; retain generic text functions |
+| Biblical book titles (66 entries, Genesis through Revelation) | Adam/God/GodBible.HC | Remove from default core with optional corpus, rather than rename individual book titles |
+| GodSong, GodSongStr, god_simple_songs, god_normal_songs, god_complex_songs | Adam/God/GodSong.HC | Rename to RandomSong family; preserve music generation |
+| Psalmody / PsmNote / PsmCtrl / PSM* | Apps/Psalmody/Psalmody.HC | Rename music editor and related identifiers consistently |
+| RedSea, CRedSeaBoot, MBR_PT_REDSEA, FSt_REDSEA, RedSeaInit, RedSeaFmt, RedSeaValidate, RedSeaFileFind | Kernel/BlkDev/FileSysRedSea.HC | Rename filesystem symbols without changing disk signatures or numeric values |
+| GodDoodle, GodExt, MakeGod, TOSHolySpirit, NumBible, DskISORedSea | Classic file inventory (filenames verified; bodies pending) | Inspect dependencies and rename or isolate according to actual function |
+
+This is a partial source audit, not an exhaustive scan. Classic's GitHub repository contains analysis and file statistics rather than the source itself. Audit the remaining source bodies, documentation and non-text assets after import. Do not count HelloWorld as a religious match.
+
 ## Audit and migration
 1. Inventory distinct terms, exact spelling, paths, identifiers, technical purpose and dependencies. Search source, filenames, build patches, documentation, UI strings, boot screens, help, bundled texts, graphics and audio. Inspect non-text assets separately. Distinguish religious usage from unrelated matches.
 2. Classify each finding: branding, technical identifier, user-visible content, optional application, or historical attribution. Record proposed replacement and compatibility risks. Obtain approval before renaming.
