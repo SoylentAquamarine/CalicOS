@@ -377,6 +377,74 @@ static void apple_bless_xml(UINT8 *dev, UINTN len) {
 // the Mac install has a small HFS+ boot partition with this loader as its blessed boot.efi.
 // Startup-disk settings in NVRAM would only get in the way (stale ones sent the firmware to
 // BIOS mode), so delete them when present: the firmware then finds the blessed volume itself.
+// The firmware's default boot uses the standard UEFI BootOrder / Boot#### entries. After macOS
+// is erased, Boot0080 still names the old macOS partition: the firmware searches ~30 s for it
+// (white screen), then falls back to BIOS mode: "No bootable device". Log what is there, then
+// point Boot0080 at this loader (short form: partition + file) and make BootOrder = {0080}.
+static EFI_GUID gGlobalVar = {0x8BE4DF61, 0x93CA, 0x11D2, {0xAA, 0x0D, 0x00, 0xE0, 0x98, 0x03, 0x2B, 0x8C}};
+static void boot_name(CHAR16 *nm, UINTN num) {
+  static const char hx[] = "0123456789ABCDEF";
+  nm[0] = 'B'; nm[1] = 'o'; nm[2] = 'o'; nm[3] = 't';
+  nm[4] = hx[num >> 12 & 15]; nm[5] = hx[num >> 8 & 15]; nm[6] = hx[num >> 4 & 15]; nm[7] = hx[num & 15];
+  nm[8] = 0;
+}
+static void put_desc(UINT8 *opt, UINTN n) {  // a load option's description, as ASCII
+  char t[64]; UINTN i, j = 0;
+  for (i = 6; i + 1 < n && j < 63 && (opt[i] | opt[i + 1]); i += 2) t[j++] = opt[i] >= 32 && opt[i] < 127 ? opt[i] : '?';
+  t[j] = 0; puts_(t);
+}
+static void uefi_bootorder(EFI_HANDLE img) {
+  static CHAR16 bo[] = L"BootOrder", bc[] = L"BootCurrent";
+  static CHAR16 desc[] = L"CalicOS";
+  void **rt = (void **)ST->RuntimeServices;
+  EFI_LOADED_IMAGE_PROTOCOL *li; UINT8 *dev, *file, *h = 0, opt[600], old[600];
+  UINT16 ord[64]; CHAR16 nm[9];
+  UINTN n, i, l, p = 0, b, k, dl;
+  UINT32 attr;
+  if (!rt) return;
+  n = 2; ord[0] = 0xFFFF;
+  if (!((GETVAR)rt[3 + 6])(bc, &gGlobalVar, &attr, &n, ord)) { puts_("\nBootCurrent "); puthex(ord[0]); }
+  n = sizeof(ord);
+  if (!((GETVAR)rt[3 + 6])(bo, &gGlobalVar, &attr, &n, ord)) {
+    puts_("\nBootOrder:");
+    for (k = 0; k < n / 2 && k < 8; k++) {
+      boot_name(nm, ord[k]); puts_("\n  "); puthex(ord[k]); puts_(" ");
+      l = sizeof(old);
+      if (!((GETVAR)rt[3 + 6])(nm, &gGlobalVar, &attr, &l, old)) put_desc(old, l); else puts_("(missing)");
+    }
+  } else puts_("\nBootOrder: none");
+  if (BS->HandleProtocol(img, &gLoadedImage, (void **)&li) || !li->FilePath) return;
+  if (BS->HandleProtocol(li->DeviceHandle, &gDevPath, (void **)&dev)) return;
+  file = (UINT8 *)li->FilePath;
+  dl = dp_len(dev, 0);
+  while (p < dl) {  // the hard drive (partition) node
+    l = dev[p + 2] | dev[p + 3] << 8;
+    if (dev[p] == 4 && dev[p + 1] == 1 && l >= 42) h = dev + p;
+    if (l < 4) break;
+    p += l;
+  }
+  b = dp_len(file, 1);
+  if (!h || !b) { puts_("\nBoot0080: no partition path"); return; }
+  l = h[2] | h[3] << 8;
+  n = 0;
+  opt[n++] = 1; opt[n++] = 0; opt[n++] = 0; opt[n++] = 0;  // LOAD_OPTION_ACTIVE
+  opt[n++] = (UINT8)(l + b); opt[n++] = (UINT8)((l + b) >> 8);
+  for (i = 0; i < sizeof(desc); i++) opt[n++] = ((UINT8 *)desc)[i];
+  if (n + l + b > sizeof(opt)) return;
+  for (i = 0; i < l; i++) opt[n++] = h[i];
+  for (i = 0; i < b; i++) opt[n++] = file[i];
+  boot_name(nm, 0x80);
+  l = sizeof(old);
+  if (!((GETVAR)rt[3 + 6])(nm, &gGlobalVar, &attr, &l, old) && l == n) {
+    for (i = 0; i < n && old[i] == opt[i]; i++);
+    if (i == n) l = 0;
+  }
+  if (l) puts_(((SETVAR)rt[3 + 8])(nm, &gGlobalVar, 7, n, opt) ? "\nBoot0080: not saved" : "\nBoot0080: saved CalicOS");
+  else puts_("\nBoot0080: already CalicOS");
+  ord[0] = 0x80;
+  puts_(((SETVAR)rt[3 + 8])(bo, &gGlobalVar, 7, 2, ord) ? "\nBootOrder: not saved" : "\nBootOrder: 0080");
+}
+
 static void apple_clear(void) {
   static CHAR16 n1[] = L"efi-boot-device", n2[] = L"efi-boot-device-data", n3[] = L"BootCampHD",
                 n4[] = L"efi-boot-next";
@@ -530,6 +598,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
     stack_at = sp;
   }
   apple_clear();
+  uefi_bootorder(img);
   mode = menu();
   puts_("\nFirmware: ");
   {
