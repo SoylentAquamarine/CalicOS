@@ -6,8 +6,16 @@
 - Prepare full logo, small icon, monochrome and boot-screen variants for approval. Check name conflicts before public release.
 - Preserve attribution to Terry A. Davis and the TempleOS heritage; keep the Classic reference repository unchanged.
 
+## Phase 0 — Self-contained source migration (Claude Code, local machine)
+- Use the existing local TempleOS Classic checkout as the baseline, not a fresh upstream download. Record its commit and verify it matches the expected build baseline; reconcile differences explicitly.
+- Preserve all Lab changes and uncommitted work. Establish a known-good build and backup before migration.
+- Import the original source into Lab and integrate the existing build-time patches in their correct order. Keep attribution and license notices; never modify Classic.
+- Update the Lab build to use the committed integrated source tree directly. Remove upstream source fetching and patch application only after proving equivalent builds and boot behavior. Retain migration history and document external toolchain requirements separately.
+- Verify a clean Lab checkout can build without accessing Classic or downloading TempleOS source. Test existing hardware and VM functionality, and commit the migration separately from branding changes.
+- Only after this migration succeeds, audit the integrated source and perform terminology changes. Do not execute migration as part of this documentation update.
+
 ## Religious terminology inventory
-The following is a preliminary audit checklist, not a verified exhaustive inventory. Confirm exact identifiers and paths in the Lab source and upstream reference before renaming.
+The following is a preliminary audit checklist, not a verified exhaustive inventory. Confirm exact identifiers and paths in the integrated Lab source after Phase 0, using Classic only as a historical reference.
 
 | Original term or theme | Technical role or audit target | Proposed secular replacement (not approved) |
 |---|---|---|
@@ -26,7 +34,7 @@ The following is a preliminary audit checklist, not a verified exhaustive invent
 1. Inventory distinct terms, exact spelling, paths, identifiers, technical purpose and dependencies. Search source, filenames, build patches, documentation, UI strings, boot screens, help, bundled texts, graphics and audio. Inspect non-text assets separately. Distinguish religious usage from unrelated matches.
 2. Classify each finding: branding, technical identifier, user-visible content, optional application, or historical attribution. Record proposed replacement and compatibility risks. Obtain approval before renaming.
 3. Replace visible branding first, then internal identifiers in small tested changes. Preserve file formats, ABI, boot behavior and compiler compatibility unless an intentional migration is approved. Avoid blind global replacements.
-4. Preserve the existing upstream-source/build-time patch workflow and keep original attribution and license notices intact. Keep the original Classic repository read-only for reference.
+4. Use the self-contained source workflow established in Phase 0 and keep original attribution and license notices intact. Keep the original Classic repository read-only for reference.
 5. Test builds, boot, filesystem access and existing functionality after each phase. Re-scan for remaining religious themes; document intentional historical exceptions.
 6. Follow GOALS.md: preserve elegance, simplicity, portability, security and performance. Rebranding must not introduce unnecessary complexity.
 
