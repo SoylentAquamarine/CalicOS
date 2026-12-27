@@ -1,6 +1,6 @@
 # Roadmap
 
-What Steve has asked for, in the order we plan to build it. Updated 25 December 2026.
+What Steve has asked for, in the order we plan to build it. Updated 27 December 2026.
 
 An item is ticked only when it works and is tested. Each one gets a design first, and a review after.
 
@@ -20,13 +20,14 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 ## Next, in this order
 
-1. [ ] **Firewall**, with its own icon in Settings. Replaces the temporary fence. A second one on the laptop. See [network/FIREWALL.md](network/FIREWALL.md).
-2. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
-3. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
-4. [ ] **Walls between programs (memory protection).** See below. Decide the design before the browser, because the browser needs it most.
-5. [ ] **Encryption (TLS).** Port a small, proven library. We don't invent our own.
-6. [ ] **Web browser**, simple: text, links, pictures.
-7. [ ] **Email.** Needs encryption, because it uses passwords.
+1. [ ] **Video and windows.** A graphics layer, higher resolution, full colour, then a proper windowing environment, on the HP and the MacBook Pro. Steve moved this ahead of the firewall on 27 December 2026. See [docs/VIDEO.md](docs/VIDEO.md).
+2. [ ] **Firewall**, with its own icon in Settings. Replaces the temporary fence. A second one on the laptop. See [network/FIREWALL.md](network/FIREWALL.md).
+3. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
+4. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
+5. [ ] **Walls between programs (memory protection).** See below. Decide the design before the browser, because the browser needs it most.
+6. [ ] **Encryption (TLS).** Port a small, proven library. We don't invent our own.
+7. [ ] **Web browser**, simple: text, links, pictures.
+8. [ ] **Email.** Needs encryption, because it uses passwords.
 
 ## Hardware, alongside
 
