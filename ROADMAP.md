@@ -41,7 +41,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 ## VirtualBox hardware sweep
 
-Steve has asked Claude Code to do this. It runs in the background. The aim is a broad set of drivers, so CalicOS runs on anything VirtualBox can offer. It also gives us one tested procedure for new hardware, to use again on real machines.
+Can be done in the background. The aim is a broad set of drivers, so CalicOS runs on anything VirtualBox can offer. It also gives us one tested procedure for new hardware, to use again on real machines.
 
 For each piece of hardware: start the CalicOS image in a VM that has it, see what works, write or fix the driver, test it, record the result, and go on to the next. Rerun the earlier ones at the end.
 
