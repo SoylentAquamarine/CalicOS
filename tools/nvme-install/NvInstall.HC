@@ -189,11 +189,23 @@ public U0 NvInstallWhere()
 //and copies the stick's EFI partition (block for block, kernel marked). ERASES the NVMe.
 //Run from the stick, like NvInstall:  ExeFile(...);  then  NvRelayout;  then  NvInstallRep;
 //After a reboot from the NVMe: C 27 GB, D 1 GB, E the data partition.
+//
+//Order, so a run that stops halfway never leaves a disk the firmware tries to boot:
+// 1. block 0 of the NVMe is zeroed first: no partition table, so the firmware skips the NVMe
+//    (legacy and UEFI) and boots the stick;
+// 2. format, copy, mark the kernels;
+// 3. the legacy boot chain is rebuilt for the new places. TempleOS's three boot stages find
+//    each other by block number (MBR -> BootMHD2.BIN.C -> partition boot record ->
+//    Kernel.BIN.C), and a file copy moves everything. BootHDIns and BootMHDIns can't be used:
+//    they only talk to ATA disks. So their steps are done here through the NVMe transport;
+// 4. the EFI partition, block for block;
+// 5. the partition table last, read back and compared.
 
 #define NVR_C_BLKS	52733952	//27 GB, a multiple of 2048 (1 MB)
 #define NVR_D_BLKS	1951744		//1 GB
 #define NVR_EFI_BLKS	65536		//32 MB
 #define NVR_ALIGN	2048
+#define NVR_BOOT_DIR	"0000Boot"	//Where BootMHDIns keeps stage 2 and the old MBR
 
 U8 NvIFreeLet(U8 l)
 {//First drive letter from l on that nobody uses.
@@ -238,12 +250,89 @@ I64 NvITagFile(U8 *name)
   return n;
 }
 
+I64 NvIFileBlk(U8 *name,I64 *_size=NULL)
+{//Disk block where a file starts, or 0. name begins with "X:/". Only for .C files: TempleOS
+//keeps those in one piece (FileAttr: RS_ATTR_CONTIGUOUS), which the boot loaders rely on.
+  CDirEntry de;
+  I64 res;
+  if (!FileFind(name,&de,FUF_JUST_FILES))
+    return 0;
+  res=Clus2Blk(Let2Drv(*name),de.clus);
+  if (_size)
+    *_size=de.size;
+  Free(de.full_name);
+  return res;
+}
+
+Bool NvIBootRec(U8 l)
+{//BootHDIns's last step for drive l: its partition boot record loads its Kernel.BIN.C.
+  CDrv *dv=Let2Drv(l,FALSE);
+  CFAT32Boot br;
+  U8 name[32];
+  I64 i,size,blk;
+  StrPrint(name,"%C:/Kernel.BIN.C",l);
+  if (!dv || !(blk=NvIFileBlk(name,&size)))
+    return FALSE;
+  if (!BlkRead(dv,&br,dv->drv_offset,1))
+    return FALSE;
+  br.jump_and_nop[0]=OC_JMP_REL8;
+  br.jump_and_nop[1]=offset(CFAT32Boot.code)-2;
+  br.jump_and_nop[2]=OC_NOP;
+  *BHD_BLK_CNT(U16 *)=(size+BLK_SIZE-1)>>BLK_SIZE_BITS;
+  *BHD_DAP_BLK(I64 *)=blk;
+  for (i=0;i<BHD_END-BHD_CODE;i++)
+    br.code[i]=BHD_CODE(U8 *)[i];
+  for (;i<sizeof(CFAT32Boot.code);i++)
+    br.code[i]=0;
+  return BlkWrite(dv,&br,dv->drv_offset,1);
+}
+
+I64 NvIStage2(U8 lc,I64 sc,I64 sd,I64 c0,I64 d0)
+{//The stick's boot menu (stage 2, copied to lc:) lists the stick's partitions by block.
+//Point each entry at the same partition on the NVMe, keeping the menu and its numbering.
+//sc, sd: where the stick's C and D start. Returns where stage 2 now starts, 0 on failure.
+  U8 name[64],old_name[64],new_name[64];
+  I64 size,i,v,*a,old_mbr,new_mbr;
+  U8 *b;
+  StrPrint(name,"%C:/" NVR_BOOT_DIR "/BootMHD2.BIN.C",lc);
+  StrPrint(old_name,"C:/" NVR_BOOT_DIR "/OldMBR.BIN.C");
+  StrPrint(new_name,"%C:/" NVR_BOOT_DIR "/OldMBR.BIN.C",lc);
+  old_mbr=NvIFileBlk(old_name);
+  new_mbr=NvIFileBlk(new_name);
+  if (!(b=FileRead(name,&size)))
+    return 0;
+  if (size!=BMHD2_END-BMHD2_START) {
+    Free(b);
+    return 0;
+  }
+  a=b+(BMHD2_BLK_ARRAY-BMHD2_START);
+  for (i=0;i<8;i++) {
+    v=a[i];
+    if (v) {
+      if (v==sc)
+	a[i]=c0;
+      else if (v==sd)
+	a[i]=d0;
+      else if (old_mbr && v==old_mbr && new_mbr)
+	a[i]=new_mbr;
+      else {
+	Free(b);
+	return 0;	//An entry we can't place: better no legacy boot than a wrong one
+      }
+    }
+  }
+  FileWrite(name,b,size);
+  Free(b);
+  return NvIFileBlk(name);
+}
+
 U0 NvRelayoutTask(I64 dummy=0)
 {
   CBlkDev *src=NvIFind(nvi_usb),*bd=NvIFind(nvi_nvk);
-  CMasterBoot mbr;
-  U8 *buf=MAlloc(NVI_CHUNK*BLK_SIZE),*chk=MAlloc(NVI_CHUNK*BLK_SIZE),lc,ld,lg,cs[8],ds[8];
-  I64 i,n,c0,d0,e0,g0,gs,efi_src=0,blks;
+  CMasterBoot mbr,zero,back;
+  CDrv *sdc,*sdd;
+  U8 *buf=MAlloc(NVI_CHUNK*BLK_SIZE),*chk=MAlloc(NVI_CHUNK*BLK_SIZE),lc,ld,lg,cs[32],ds[32],*mc;
+  I64 i,n,c0,d0,e0,g0,gs,efi_src=0,blks,s2,s2_size;
   no_warn dummy;
   Silent;
   nvi_ok=FALSE;
@@ -257,7 +346,17 @@ U0 NvRelayoutTask(I64 dummy=0)
     StrPrint(nvi_msg,"boot from the stick first (C must be the stick)");
     goto nvr_end;
   }
+  sdc=Let2Drv('C',FALSE);
+  sdd=Let2Drv('D',FALSE);
+  if (!sdc || !sdd || sdd->bd!=src) {
+    StrPrint(nvi_msg,"the stick needs drives C and D");
+    goto nvr_end;
+  }
   blks=*nvi_nvk_blks;
+  if (blks>0xFFFFFFFF) {		//MBR entries hold 32-bit block numbers
+    StrPrint(nvi_msg,"NVMe over 2 TB: an MBR can't describe it");
+    goto nvr_end;
+  }
   c0=NVR_ALIGN;
   d0=c0+NVR_C_BLKS;
   e0=d0+NVR_D_BLKS;
@@ -307,22 +406,20 @@ U0 NvRelayoutTask(I64 dummy=0)
     bd->bd_signature=BD_SIGNATURE_VAL;
   }
   bd->flags&=~BDF_READ_CACHE;
+  //1. No partition table: until step 5 the firmware won't try to boot the NVMe.
+  MemSet(&zero,0,BLK_SIZE);
+  BlkDevLock(bd);
+  i=(*nvi_nvk)(&zero,0,1,TRUE);
+  BlkDevUnlock(bd);
+  if (!i) {
+    StrPrint(nvi_msg,"FAILED: clearing block 0 of the NVMe");
+    goto nvr_end;
+  }
+  //2. Format, copy, mark.
   lc=NvIFreeLet('L');
   bd->first_drv_let=lc;
   ld=NvIFreeLet(lc+1);
   lg=NvIFreeLet(ld+1);
-  //New partition table: the stick's boot code, four entries.
-  NvIPut(&mbr,0,0x0C,c0,NVR_C_BLKS,TRUE);
-  NvIPut(&mbr,1,0x0C,d0,NVR_D_BLKS,FALSE);
-  NvIPut(&mbr,2,0xEF,e0,NVR_EFI_BLKS,FALSE);
-  NvIPut(&mbr,3,0x0C,g0,gs,FALSE);
-  BlkDevLock(bd);
-  i=(*nvi_nvk)(&mbr,0,1,TRUE);
-  BlkDevUnlock(bd);
-  if (!i) {
-    StrPrint(nvi_msg,"writing the partition table failed");
-    goto nvr_end;
-  }
   StrPrint(nvi_msg,"formatting %C: %C: %C:",lc,ld,lg);
   NvIDrv(bd,lc,c0,NVR_C_BLKS,0);
   NvIDrv(bd,ld,d0,NVR_D_BLKS,1);
@@ -330,7 +427,6 @@ U0 NvRelayoutTask(I64 dummy=0)
   Fmt(lc,TRUE,FALSE,FSt_FAT32);
   Fmt(ld,TRUE,FALSE,FSt_FAT32);
   Fmt(lg,TRUE,FALSE,FSt_FAT32);
-  //Files: the stick's C and D.
   StrPrint(cs,"%C:/",lc);
   StrPrint(ds,"%C:/",ld);
   StrPrint(nvi_msg,"copying C: to %s",cs);
@@ -339,8 +435,32 @@ U0 NvRelayoutTask(I64 dummy=0)
   n+=CopyTree("D:/",ds);
   StrPrint(cs,"%C:/Kernel.BIN.C",lc);
   StrPrint(ds,"%C:/Kernel.BIN.C",ld);
+  if (!FileFind(cs) || !FileFind(ds)) {
+    StrPrint(nvi_msg,"FAILED: format or copy (%d files copied, no Kernel.BIN.C on %C: or %C:)",
+	  n,lc,ld);
+    goto nvr_end;
+  }
   nvi_tags=NvITagFile(cs)+NvITagFile(ds);
-  //EFI partition, block for block.
+  if (nvi_tags<2) {
+    StrPrint(nvi_msg,"FAILED: only %d of the 2 copied kernels marked",nvi_tags);
+    goto nvr_end;
+  }
+  //3. Legacy boot chain. Boot records after the kernels are marked: marking rewrites them.
+  StrPrint(nvi_msg,"boot records");
+  if (!NvIBootRec(lc) || !NvIBootRec(ld)) {
+    StrPrint(nvi_msg,"FAILED: writing the partition boot records");
+    goto nvr_end;
+  }
+  if (!(s2=NvIStage2(lc,sdc->drv_offset,sdd->drv_offset,c0,d0))) {
+    StrPrint(nvi_msg,"FAILED: boot menu (stage 2) on %C: missing or not understood",lc);
+    goto nvr_end;
+  }
+  s2_size=BMHD2_END-BMHD2_START;
+  mc=&mbr;
+  mc+=offset(CMasterBoot.code);		//The stage 1 code, as BootMHDIns put it there
+  *(mc+(BMHD_BLK_CNT-BMHD_CODE))(U16 *)=(s2_size+BLK_SIZE-1)>>BLK_SIZE_BITS;
+  *(mc+(BMHD_DAP_BLK-BMHD_CODE))(I64 *)=s2;
+  //4. EFI partition, block for block.
   StrPrint(nvi_msg,"copying the EFI partition");
   nvi_total=NVR_EFI_BLKS;
   for (nvi_done=0;nvi_done<NVR_EFI_BLKS;nvi_done+=NVI_CHUNK) {
@@ -360,15 +480,32 @@ U0 NvRelayoutTask(I64 dummy=0)
     }
     nvi_checked+=NVI_CHUNK;
   }
-  if (nvi_tags<3)
+  if (nvi_tags<3) {
     StrPrint(nvi_msg,"FAILED: only %d of 3 kernels marked (%d files copied)",nvi_tags,n);
-  else {
-    nvi_ok=TRUE;
-    StrPrint(nvi_msg,"done: %d files copied, %d kernels marked, %C: %d MB, %C: %d MB, "
-	  "%C: %d MB, in %d s",n,nvi_tags,lc,NVR_C_BLKS>>11,ld,NVR_D_BLKS>>11,lg,gs>>11,
-	  ToI64(tS-nvi_t0));
+    goto nvr_end;
   }
+  //5. The partition table, last: the stick's boot code (now pointing at the NVMe's stage 2)
+  //and four entries.
+  NvIPut(&mbr,0,0x0C,c0,NVR_C_BLKS,TRUE);
+  NvIPut(&mbr,1,0x0C,d0,NVR_D_BLKS,FALSE);
+  NvIPut(&mbr,2,0xEF,e0,NVR_EFI_BLKS,FALSE);
+  NvIPut(&mbr,3,0x0C,g0,gs,FALSE);
+  mbr.signature=0xAA55;
+  BlkDevLock(bd);
+  i=(*nvi_nvk)(&mbr,0,1,TRUE);
+  if (i)
+    i=(*nvi_nvk)(&back,0,1,FALSE);
+  BlkDevUnlock(bd);
+  if (!i || MemCmp(&mbr,&back,BLK_SIZE)) {
+    StrPrint(nvi_msg,"FAILED: writing the partition table");
+    goto nvr_end;
+  }
+  nvi_ok=TRUE;
+  StrPrint(nvi_msg,"done: %d files copied, %d kernels marked, %C: %d MB, %C: %d MB, "
+	"%C: %d MB, legacy and UEFI boot, in %d s",n,nvi_tags,lc,NVR_C_BLKS>>11,ld,
+	NVR_D_BLKS>>11,lg,gs>>11,ToI64(tS-nvi_t0));
 nvr_end:
+  //On failure block 0 stays zero (if step 1 ran): the NVMe doesn't boot, the stick does.
   Free(buf);
   Free(chk);
   nvi_busy=FALSE;
