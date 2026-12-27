@@ -429,6 +429,27 @@ Bool RTL8168Send(CHwDev *hw,U8 *buf,I64 size)
   return TRUE;
 }
 
+I64 rtl_rx_restarts=0;
+
+U0 RTL8168RxRestart(CHwDev *hw)
+{//The chip said "no free entries" (it can stop for good after that on the HP) and we have
+//taken everything: receive off, every entry back to the chip from the start, receive on.
+  I64 i;
+  OutU8(hw->io+RTL_CMD,0x04);		//Send only
+  Busy(100);
+  for (i=0;i<RTL_NUM;i++) {
+    rtl_rx[i].opts2=0;
+    rtl_rx[i].opts1=RTL_OWN|RTL_BUF;
+  }
+  rtl_rx[RTL_NUM-1].opts1|=RTL_EOR;
+  RTL8168Flush(rtl_rx,RTL_NUM*sizeof(CRtlDesc));
+  rtl_rx_pos=0;
+  OutU32(hw->io+RTL_RDSAR+4,rtl_rx(I64)>>32);
+  OutU32(hw->io+RTL_RDSAR,rtl_rx(I64)&0xFFFFFFFF);
+  OutU8(hw->io+RTL_CMD,0x0C);
+  rtl_rx_restarts++;
+}
+
 I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
 {//Collect one frame. Returns its size, 0 if none is waiting, or -1 if one was thrown away.
   CRtlDesc *r=&rtl_rx[rtl_rx_pos];
@@ -439,8 +460,11 @@ I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
     rtl_isr_seen|=isr;
     OutU16(hw->io+RTL_ISR,isr);
   }
-  if (o&RTL_OWN)
+  if (o&RTL_OWN) {
+    if (isr&0x10)			//No free entries, and we have caught up
+      RTL8168RxRestart(hw);
     return 0;
+  }
   len=(o&0x3FFF)-4;			//The chip counts the 4 check bytes
   RTL8168Flush(rtl_rx_buf+rtl_rx_pos*RTL_BUF,RTL_BUF);
   if (rtl_dump_n<8) {
@@ -466,24 +490,6 @@ I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
   return res;
 }
 
-U0 RTL8168Scan(CHwDev *hw,U8 *st)
-{//Where do received frames really land? Search memory below 2 GB for frames sent to our
-//card's address (it starts each frame), 4-byte steps.
-  I64 a,lim=mem_heap_limit(I64),n=0,m=hw->mac,lo,hi;
-  lo=m>>40&0xFF|(m>>32&0xFF)<<8|(m>>24&0xFF)<<16|(m>>16&0xFF)<<24;	//Bytes as in memory
-  hi=m>>8&0xFF|(m&0xFF)<<8;
-  if (lim>0x80000000)
-    lim=0x80000000;
-  CatPrint(st,"\n  frames to us in memory (below %X):",lim);
-  for (a=0x100000;a<lim-8;a+=4)
-    if (*a(U32 *)==lo && *(a+4)(U16 *)==hi) {
-      if (n<24)
-	CatPrint(st," %X",a);
-      n++;
-    }
-  CatPrint(st," (%d found; rx_buf %X-%X)",n,rtl_rx_buf,rtl_rx_buf+RTL_NUM*RTL_BUF);
-}
-
 U0 RTL8168Live(CHwDev *hw,U8 *st)
 {//For the boot log: is sending working? Entries the chip still owns, interrupt status.
   I64 i,own=0,rown=0;
@@ -499,10 +505,10 @@ U0 RTL8168Live(CHwDev *hw,U8 *st)
       rown++;
   }
   StrPrint(st,"PCIe DevCtl %04X->%04X LinkCtl %04X; MISC %08X; %s; ISR now %04X ever %04X MCU %02X CMD %02X PHYSTAT %02X RCR %08X; "
-	"send pos %d, %d owned by chip; receive pos %d (%08X), %d owned by chip, %d good",
+	"send pos %d, %d owned by chip; receive pos %d (%08X), %d owned by chip, %d good, %d restarts",
 	rtl_devctl,rtl_devctl2,rtl_linkctl,InU32(hw->io+RTL_MISC),rtl_ep_note,InU16(hw->io+RTL_ISR),rtl_isr_seen,InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
 	InU8(hw->io+RTL_PHYSTAT),InU32(hw->io+RTL_RCR),rtl_tx_pos,own,rtl_rx_pos,
-	rtl_rx[rtl_rx_pos].opts1,rown,rtl_rx_got);
+	rtl_rx[rtl_rx_pos].opts1,rown,rtl_rx_got,rtl_rx_restarts);
   //Where did the router's frames land? Its address C0..: search the whole receive area.
   CatPrint(st,"\n  RDSAR %08X%08X ring %X buf %X; slots:",InU32(hw->io+RTL_RDSAR+4),
 	InU32(hw->io+RTL_RDSAR),rtl_rx,rtl_rx_buf);
@@ -524,7 +530,7 @@ U0 RTL8168Live(CHwDev *hw,U8 *st)
 	CatPrint(st,"%02X",rtl_rx_buf[i*RTL_BUF+rown+own]);
     }
   }
-  RTL8168Scan(hw,st);
+
 }
 
 U0 RTL8168Status(CHwDev *hw,U8 *st)
