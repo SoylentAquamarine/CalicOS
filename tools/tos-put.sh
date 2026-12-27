@@ -43,7 +43,7 @@ U0 TosSha(U8 *name)
 first=1
 size=$(stat -c %s "$src")
 for ((k=0; k<size; k+=2000)); do
-  hex=$(tail -c +$((k+1)) "$src" | head -c 2000 | od -An -v -tx1 | tr -d ' \n')
+  hex=$(od -An -v -tx1 -j $k -N 2000 "$src" | tr -d ' \n')  # not tail|head: with pipefail, tail's SIGPIPE ended the script on large files
   t "TosPut(\"$hex\",$first);" >/dev/null
   first=0
 done

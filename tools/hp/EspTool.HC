@@ -3,10 +3,16 @@
 //the partition, and every write is read back and compared.
 //  ExeFile("C:/Home/EspTool.HC");  EspDump(0,8);  EspWrite(5,"00ff...");  EspSha(0,300);
 
-//The kernel's NVMe transport, found in Adam's symbol table (an extern for it in a user
+//The kernel's NVMe transport, found in Adam's symbol table (found as in NvInstall.HC; an extern for it in a user
 //task can go stale and then hides the real one: exception UndefExt).
-Bool (*esp_xfer)(U8 *buf,I64 blk,I64 cnt,Bool wr)=
-	HashFind("NVKXfer",adam_task->hash_table,HTT_FUN)(CHashFun *)->exe_addr;
+I64 EspSym(U8 *name)
+{//Kernel functions are export symbols (HTT_EXPORT_SYS_SYM), as in NvInstall.HC.
+  CHashExport *e=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (e)
+    return e->val;
+  return 0;
+}
+Bool (*esp_xfer)(U8 *buf,I64 blk,I64 cnt,Bool wr)=EspSym("NVKXfer");
 
 #define ESP_START	54687744	//MBR entry 3, type 0xEF
 #define ESP_BLKS	65536
@@ -15,6 +21,10 @@ U8 *esp_buf=MAlloc(16*512),*esp_chk=MAlloc(16*512);
 
 Bool EspIn(I64 blk,I64 n)
 {
+  if (!esp_xfer) {
+    "NO NVKXfer\n";
+    return FALSE;
+  }
   if (blk<0 || n<1 || n>16 || blk+n>ESP_BLKS) {
     "OUTSIDE ESP %d %d\n",blk,n;
     return FALSE;
