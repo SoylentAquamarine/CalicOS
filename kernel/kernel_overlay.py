@@ -571,8 +571,12 @@ k=k.replace('"TempleOS V%5.3f\\t%D %T\\n\\n"','"CalicOS V%s, based on TempleOS V
 # tested on the HP 26 Dec 2026: it restarts and boots back unattended.
 old='  OutU8(0x92,InU8(0x92)|1);\n  SysHlt;\n'
 assert k.count(old)==1
-k=k.replace(old,'  OutU8(0x92,InU8(0x92)|1);\n  OutU8(0xCF9,0x02); //Chipsets that ignore port 0x92 (the HP)\n'
-            '  OutU8(0xCF9,0x06);\n  SysHlt;\n',1)
+# The 2009 MacBook Pro hung when 0x92 went first (it resets only the processor, and Apple's
+# firmware then stops), so 0xCF9 goes first, as Linux does it (reboot=pci, its MacBookPro5
+# quirk): keep the other bits, 2, wait 50 us, 6. Tested on the Mac 27 Dec 2026. 0x92 is the
+# fallback for machines without 0xCF9.
+k=k.replace(old,'  OutU8(0xCF9,(InU8(0xCF9)&~6)|2);\n  Busy(50);\n  OutU8(0xCF9,(InU8(0xCF9)&~6)|6);\n'
+            '  Busy(100000);\n  OutU8(0x92,InU8(0x92)|1);\n  SysHlt;\n',1)
 km.write_text(k,encoding='latin1')
 stage=''.join(f'Copy("T:/{n}.HC","%C:/Kernel/BlkDev/{n}.HC.Z");\n' for n in files)
 stage+='Copy("T:/BlkPool.HC","%C:/Kernel/Mem/BlkPool.HC.Z");\n'
