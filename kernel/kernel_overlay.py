@@ -39,9 +39,32 @@ a,b,c=s.split('case BDT_RAM:')
 (out/'DskBlk.HC').write_text(a+dispatch('FALSE')+b+dispatch('TRUE')+c,encoding='latin1')
 patch('DskFmt',('case BDT_ATA:',"case BDT_NVME: return type==FSt_FAT32;\n    case BDT_ATA:"),('if (dv->bd->type==BDT_ATA)', 'if (dv->bd->type==BDT_ATA || dv->bd->type==BDT_NVME)'))
 patch('MakeBlkDev',('#include "DskAddDev"','#include "DskNVMe"\n#include "DskUsb"\n#include "DskAhci"\n#include "DskAddDev"'))
-patch('DskAddDev',('''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
+patch('DskAddDev',('U0 BlkDevsInitAll()','''U0 AtaMoveOff()
+{//Loaded from SATA or NVMe: the build's kernel config mounted an IDE disk as C:, which is
+//ours (seen in VirtualBox with a disk on its IDE controller). Give such disks I: on instead.
+  I64 i,base0,base1,unit;
+  CBlkDev *bd,*nb;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    bd=&blkdev.blkdevs[i];
+    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->type==BDT_ATA && bd->first_drv_let<'I') {
+      base0=bd->base0;
+      base1=bd->base1;
+      unit=bd->unit;
+      BlkDevDel(bd);
+      nb=BlkDevNextFreeSlot('I',BDT_ATA);
+      nb->base0=base0;
+      nb->base1=base1;
+      nb->unit=unit;
+      BlkDevAdd(nb,,FALSE,FALSE);
+    }
+  }
+}
+
+U0 BlkDevsInitAll()'''),('''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
   };''','''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
   };
+  if ((BootOnSata || BootOnNVMe) && sys_boot_blk!=3)
+    AtaMoveOff;
   if (BootOnSata && sys_boot_blk!=3) {
     ahci_let0='C'; //We were loaded from a SATA disk: it is C, the stick comes after
     AhciMountAll;
