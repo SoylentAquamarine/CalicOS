@@ -7,6 +7,16 @@
 
 U8 *nvk_reg=NULL,*nvk_mem=NULL;
 
+//Which disk loaded this kernel? The installer (tools/nvme-install) copies the stick to the NVMe
+//and changes these 16 bytes in the NVMe's Kernel.BIN.C to "TEMPLEOS-ON-NVME". Then the NVMe is
+//mounted first and becomes C, even with the stick still plugged in.
+U8 boot_dev_tag[17]="TEMPLEOS-ON-USB!";
+
+public Bool BootOnNVMe()
+{//TRUE if this kernel was loaded from the NVMe (its tag was changed by the installer).
+  return boot_dev_tag[12]=='N';
+}
+
 public U8 *MmioMap(I64 phys,I64 size)
 {//Uncached address for device registers anywhere in physical space.
 //Below 4 GB: the uncached alias. Above (UEFI often puts 64-bit BARs there):

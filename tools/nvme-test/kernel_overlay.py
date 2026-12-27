@@ -42,8 +42,10 @@ patch('MakeBlkDev',('#include "DskAddDev"','#include "DskNVMe"\n#include "DskUsb
 patch('DskAddDev',('''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
   };''','''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
   };
-  UsbMountAll; //First: the stick we booted from takes C and D
-  if (sys_boot_blk!=3)
+  if (BootOnNVMe && sys_boot_blk!=3)
+    NVKMountAll; //We were loaded from the NVMe: it is C, the stick comes after
+  UsbMountAll; //Otherwise the stick we booted from takes C and D
+  if (sys_boot_blk!=3 && !BootOnNVMe)
     NVKMountAll;'''))
 import os
 DIAG=os.environ.get('DIAG')=='1'
@@ -434,9 +436,9 @@ fix('Kernel/KStart16.HC',[
  ('\tMOV\tAX,(BOOT_RAM_LIMIT-BOOT_STK_SIZE)/16\n','\tMOV\tAX,0x0300 //Stack in low memory, clear of the BIOS EBDA\n')])
 if DIAG:
     t=(out/'DskAddDev.HC').read_text(encoding='latin1')
-    old='  if (sys_boot_blk!=3)\n    NVKMountAll;\n'
+    old='  if (sys_boot_blk!=3 && !BootOnNVMe)\n    NVKMountAll;\n'
     assert t.count(old)==1
-    t=t.replace(old,'  if (sys_boot_blk!=3) {\n    DiagBeeps(7);\n    if (NVKMountAll)\n      DiagBeeps(8);\n    else\n      DiagBeeps(1,220,1500);\n  }\n',1)
+    t=t.replace(old,'  if (sys_boot_blk!=3 && !BootOnNVMe) {\n    DiagBeeps(7);\n    if (NVKMountAll)\n      DiagBeeps(8);\n    else\n      DiagBeeps(1,220,1500);\n  }\n',1)
     (out/'DskAddDev.HC').write_text(t,encoding='latin1')
     k=(base.parent/'KMain.HC').read_text(encoding='latin1')
     for old,new in [('  SysGlblsInit;\n','  DiagBeeps(1);\n  SysGlblsInit;\n'),
