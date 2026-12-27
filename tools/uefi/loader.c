@@ -333,6 +333,46 @@ static UINTN dp_len(UINT8 *p, int with_end) {  // bytes up to (and maybe with) t
   }
   return 0;
 }
+// The firmware takes the normal startup disk from efi-boot-device, an XML text in the form
+// macOS's Startup Disk / bless writes: the partition by its GPT GUID, then the file. Without a
+// valid one it falls back to BIOS mode. Needs a GPT partition (the HD node's signature type 2).
+static void apple_bless_xml(UINT8 *dev, UINTN len) {
+  static CHAR16 nm[] = L"efi-boot-device";
+  static const char hx[] = "0123456789ABCDEF";
+  static const int ord[16] = {3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15};
+  char x[640], g[37]; UINTN n = 0, i, l, p = 0; UINT8 *h = 0, *q;
+  void **rt = (void **)ST->RuntimeServices;
+  const char *s1 = "<array><dict><key>IOMatch</key><dict><key>IOProviderClass</key><string>IOMedia</string>"
+                   "<key>IOPropertyMatch</key><dict><key>UUID</key><string>";
+  const char *s2 = "</string></dict></dict></dict><dict><key>IOEFIDevicePathType</key><string>MediaFilePath</string>"
+                   "<key>Path</key><string>\\EFI\\BOOT\\BOOTX64.EFI</string></dict></array>";
+  while (p < len) {  // find the hard drive node (type 4, subtype 1)
+    l = dev[p + 2] | dev[p + 3] << 8;
+    if (dev[p] == 4 && dev[p + 1] == 1 && l >= 42) h = dev + p;
+    if (l < 4) break;
+    p += l;
+  }
+  if (!h || h[41] != 2) { puts_("\nStartup disk XML: not a GPT partition"); return; }
+  q = h + 24;
+  for (i = 0, l = 0; i < 16; i++) {
+    if (i == 4 || i == 6 || i == 8 || i == 10) g[l++] = '-';
+    g[l++] = hx[q[ord[i]] >> 4]; g[l++] = hx[q[ord[i]] & 15];
+  }
+  g[l] = 0;
+  for (i = 0; s1[i]; i++) x[n++] = s1[i];
+  for (i = 0; g[i]; i++) x[n++] = g[i];
+  for (i = 0; s2[i]; i++) x[n++] = s2[i];
+  {
+    char o[640]; UINTN on = sizeof(o); UINT32 at;
+    if (!((GETVAR)rt[3 + 6])(nm, &gAppleBoot, &at, &on, o) && on == n) {
+      for (i = 0; i < n && o[i] == x[i]; i++);
+      if (i == n) { puts_("\nStartup disk XML: already "); puts_(g); return; }
+    }
+  }
+  if (((SETVAR)rt[3 + 8])(nm, &gAppleBoot, 7, n, x)) puts_("\nStartup disk XML: not saved");
+  else { puts_("\nStartup disk XML: saved for partition "); puts_(g); }
+}
+
 static void apple_bless(EFI_HANDLE img) {
   EFI_LOADED_IMAGE_PROTOCOL *li; UINT8 *dev, *file, buf[1024], old[1024];
   UINTN a, b, n = sizeof(old), i; UINT32 attr;
@@ -348,6 +388,7 @@ static void apple_bless(EFI_HANDLE img) {
     for (k = 0; k < 3; k++) {
       n = sizeof(old);
       if (((GETVAR)rt[3 + 6])(nm[k], &gAppleBoot, &attr, &n, old)) continue;
+      if (k == 0 && n > 60 && old[0] == '<' && old[18] == 'I' && old[19] == 'O' && old[20] == 'M') continue;  // ours
       puts_("\nNVRAM had "); puts_(k == 0 ? "efi-boot-device" : k == 1 ? "BootCampHD" : "efi-boot-next");
       puts_(": ");
       if (k == 0) { char t[161]; for (i = 0; i < 160 && i < n; i++) t[i] = old[i] >= 32 && old[i] < 127 ? old[i] : '.'; t[i] = 0; puts_(t); }
@@ -370,6 +411,7 @@ static void apple_bless(EFI_HANDLE img) {
   }
   if (((SETVAR)rt[3 + 8])(name, &gAppleBoot, 7, a + b, buf)) puts_("\nStartup disk: not saved");
   else puts_("\nStartup disk: saved, the Mac will boot this without Option");
+  apple_bless_xml(dev, a);
 }
 
 // Try once: \TRYNEW present -> delete it, boot \KernelNew.BIN.C. If the delete
