@@ -10,6 +10,7 @@ Cd(__DIR__);;
 #include "AC97"
 #include "E1000"
 #include "RTL8168"
+#include "NForce"
 #include "HwWin"
 #include "SoundWin"
 #include "../Help/MakeHelp"

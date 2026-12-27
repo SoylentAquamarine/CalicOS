@@ -34,6 +34,8 @@ U0 NetBootNote()
   }
   if (*rtl_diag)
     CatPrint(s,"  RTL8168: %s\n",rtl_diag);
+  if (*nf_diag)
+    CatPrint(s,"  NForce: %s; received %d good, %d bad\n",nf_diag,nf_rx_got,nf_rx_bad);
   if (net.hw && !StrCmp(net.hw->driver->name,"RTL8168")) {
     RTL8168Live(net.hw,live);
     CatPrint(s,"  RTL8168 now: %s\n",live);

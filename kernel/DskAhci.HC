@@ -162,7 +162,7 @@ Bool AhciPortStart(CAhciDisk *a)
 
 U0 AhciHba(I64 b,I64 dv,I64 f)
 {//Take one controller, start every port with an ATA disk on it.
-  I64 bar,i,ports_impl,n=0;
+  I64 bar,i,ports_impl,n=0,sig;
   U8 *abar,*p;
   U32 *g;
   CAhciDisk *a;
@@ -187,7 +187,10 @@ U0 AhciHba(I64 b,I64 dv,I64 f)
   for (i=0;i<32 && ahci_cnt<AHCI_MAX;i++)
     if (ports_impl&(1<<i)) {
       p=abar+0x100+i*0x80;
-      if ((*(p+0x28)(U32 *)&0xF)==3 && *(p+0x24)(U32 *)==0x101) {
+      sig=*(p+0x24)(U32 *);
+      //Connected, and not a DVD drive (ATAPI), port multiplier or enclosure. The signature
+      //may still be unread (all ones) until FIS receive is on (QEMU): IDENTIFY decides then.
+      if ((*(p+0x28)(U32 *)&0xF)==3 && sig!=0xEB140101 && sig!=0x96690101 && sig!=0xC33C0101) {
 	a=&ahci_disk[ahci_cnt];
 	MemSet(a,0,sizeof(CAhciDisk));
 	a->port=p; a->bus=b; a->pdev=dv; a->fun=f; a->num=ahci_cnt;
@@ -195,7 +198,7 @@ U0 AhciHba(I64 b,I64 dv,I64 f)
 	  "AHCI disk %d: port %d, %d blocks\n",a->num,i,a->blks;
 	  ahci_cnt++;
 	} else
-	  "AHCI port %d: disk did not start\n",i;
+	  "AHCI port %d: no disk started (signature %08X)\n",i,sig;
       }
     }
 }
