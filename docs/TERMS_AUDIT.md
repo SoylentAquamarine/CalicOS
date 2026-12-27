@@ -35,7 +35,7 @@ The “God” features turn the timing of a key press into random numbers, then 
 | GodSong, GodSongStr | Makes up a short random tune | F6, and the comma key in the music editor | RandomSong (approved) |
 | GodDoodle, GodDoodleSprite | Draws a random picture | Shift+F6 | Remove key binding |
 | HSNotes.DD | Terry’s religious essay, about 3,700 words, linked from the pop-ups | Help links | Review |
-| Vocab.DD | Word list, about 7,500 words. Also used by the vocabulary quiz | F7 and the quiz | Not decided |
+| Vocab.DD | Word list, about 7,500 words. Only the random word feature uses it | F7 | Not decided |
 | Bible.TXT | Full King James Bible, 4.3 MB | Shift+F7, Bible links, two demos | Keep (approved) |
 | Bible links (`BF:`, `LK_BIBLE_FIND`, `CEdBibleLink`, `ST_BIBLE_BOOKS`) | Lets a document link to a verse | Link editor (Ctrl+L) | Keep (approved) |
 | BibleInit, BibleLine2Verse, BibleVerse, BookLines | Finds and prints verses | Called by the features above | Keep (approved) |
@@ -101,7 +101,7 @@ The worst items are one game and Terry’s essay, HSNotes.DD. None of this is ne
 | Remarks on Sandy Hook, Katrina, women’s dress and adultery | `Adam/God/HSNotes.DD` | Essay text only |
 | Master and slave, the older computing terms for processor cores and disk drives | `Adam/AMathODE.HC` (`slave_tasks`), `Kernel/KernelA.HH`, `Adam/ABlkDev/Mount.HC`, `Misc/OSInstall.HC`, five help files | Technical names. Not aimed at anyone, but many projects now use main and worker |
 | An old Webster’s dictionary that includes slurs as entries | `Adam/AutoComplete/ACDefs.DATA`, `ACWords.DATA` | Used by autocomplete and the vocabulary quiz |
-| Words such as heathen, savage, slaves and harlotries | `Adam/God/Vocab.DD` | Can appear at random with F7 or in the quiz |
+| Words such as heathen, savage, slaves and harlotries | `Adam/God/Vocab.DD` | Can appear at random with F7 |
 
 ### Decision to make
 
@@ -120,14 +120,56 @@ The lab adds no religious features, but its code uses the original names and wou
 | RedSea | Mounts RedSea disks on NVMe and USB | `kernel/DskNVMe.HC`, `kernel/DskUsb.HC` |
 | `test.temple`, TempleNet, TempleDrivers, TempleHP, TempleStorage, TempleUSB | Test network and virtual machine names | `tools`, `network`, `help/Network.DD` |
 
-## Decisions to make
+## Decisions
 
-1. **Bible:** REBRAND.md approves keeping the Bible and its functions. Removing the random verses changes that. The choice is to remove only Shift+F7, or the whole Bible with its links.
-2. **God features:** REBRAND.md approves new names, but also says the generators may be removed. Removing them makes most of those new names unnecessary.
-3. **Seth:** needs a name. It is tied to Adam, so the two should be chosen together.
-4. **HolyC and RedSea:** REBRAND.md keeps both. They are the two most visible religious names that would remain.
-5. **Terry’s essays:** Charter, Demands, the Temple PC plan and HSNotes could be rewritten, moved to a history folder or removed.
-6. **Demos:** `Demo/AcctExample` is Terry’s personal account. Removing it clears many entries at once, and the system code mostly refers to it only in comments. One utility, TOS.HC, copies it if it exists.
+### Decided
+
+These replace what REBRAND.md says where the two differ. REBRAND.md points here for them.
+
+| Original | Decision |
+| --- | --- |
+| TempleOS | CalicOS |
+| Adam | init |
+| Seth | kworker |
+| RedSea | CalicoFS. The disk format, the `0x88` partition number and the `TempleOS RedSea` disc label stay, so old disks and discs still read |
+| HolyC | Keep |
+| Psalmody | Music Editor on screen, `MusicEditor` in code |
+| God and Holy Spirit features, including the F6 and F7 keys | Remove |
+| HSNotes.DD | Remove |
+| Vocab.DD | Remove |
+| Bible.TXT and all Bible links | Remove |
+
+### Still open
+
+- Terry’s other essays: Charter, Demands and the Temple PC plan.
+- `Demo/AcctExample`, Terry’s personal account.
+- The Titanium game, the old dictionary and the master and slave terms.
+
+## Removal plan
+
+The parts come out in order, with everything that uses a part changed before the part is deleted. This matters because the system compiles the `/Adam` folder every time it starts, so one leftover reference can stop it from starting.
+
+**Status:** the removal is written as a script, `tools/remove_features.py`, and has been checked on a copy of the source. It has not been run in a working system and is not part of the build yet.
+
+The script does these steps in order:
+
+1. **Keys.** Removes F6, Shift+F6, F7 and Shift+F7, and their four menu entries.
+2. **Music editor.** Removes the random tune and the jukebox “reward from God”.
+3. **Bible links.** Removes them from the link code and the link menu. Link type number 8 stays reserved, so the other link types keep their numbers. An old Bible link simply does nothing.
+4. **What opened the Bible file.** The Palindrome demo and one tour step use another text. The NumBible demo is removed.
+5. **Loading.** Stops loading `/Adam/God` at startup.
+6. **Help pages.** Removes mentions of the keys and links to verses.
+7. **Files.** Deletes `/Adam/God`, `Misc/Bible.TXT`, `Doc/God.DD` and `NumBible.HC`.
+8. **Check.** Searches everything left for any removed name, and stops if it finds one.
+
+Still to do:
+
+1. Add the script to `tools/build-image.sh`, once the other session has pushed its changes to that file.
+2. Build an image and start it in a virtual machine.
+3. Check the desktop, the music editor, the help pages and the link menu.
+4. Try it on real hardware.
+
+Renaming comes after the removals, so nothing is renamed and then deleted. `Demo/AcctExample` still has calls to the removed functions. It is not part of the running system, and whether it stays is still open.
 
 ## What was searched
 

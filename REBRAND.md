@@ -59,6 +59,13 @@ Planning only. No source changes, repository rename or final logo approval are i
 
 ## Approved terminology decisions
 
+> **Newer decisions, 27 December 2026.** These win over the list below where they differ. The removal plan is in [docs/TERMS_AUDIT.md](docs/TERMS_AUDIT.md).
+>
+> - Adam → init. Seth → kworker.
+> - RedSea → CalicoFS. The on-disk format, partition type 0x88 and the disc label `TempleOS RedSea` do not change.
+> - HolyC stays. Psalmody → Music Editor (`MusicEditor` in code).
+> - The God, Holy Spirit and random word, passage, song and doodle features are removed, not renamed. So are HSNotes.DD, Vocab.DD, Bible.TXT and all Bible links.
+
 - God (subsystem name) → Randomizer. Apply consistently to the subsystem; individual function names remain subject to review.
 
 - Holy Spirit / HolySpirit (module) → Entropy Collector / EntropyCollector.
