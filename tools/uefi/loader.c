@@ -373,6 +373,11 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   {
     EFI_FILE_PROTOCOL *r = open_root(img);
     trying = try_new(r);
+    if (trying) {  // no \KernelNew.BIN.C (or the firmware cannot open it): boot as usual
+      EFI_FILE_PROTOCOL *t;
+      if (r->Open(r, &t, (CHAR16 *)L"\\KernelNew.BIN.C", 1, 0)) { puts_("\nTRYNEW but no \\KernelNew.BIN.C\n"); trying = 0; }
+      else t->Close(t);
+    }
     if (trying) puts_("\nTRYNEW: booting \\KernelNew.BIN.C once, watchdog armed\n");
     puts_("\nLoading kernel...\n");
     load_kernel(r, trying ? (CHAR16 *)L"\\KernelNew.BIN.C" : (CHAR16 *)L"\\Kernel.BIN.C", &ksz);
