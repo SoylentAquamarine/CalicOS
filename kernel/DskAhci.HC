@@ -226,6 +226,10 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
 
 //GPT "basic data" partition type (EBD0A0A2-B9E5-4433-87C0-68B6B72699C7), as stored on disk.
 U8 ahci_gpt_basic[16]={0xA2,0xA0,0xD0,0xEB,0xE5,0xB9,0x33,0x44,0x87,0xC0,0x68,0xB6,0xB7,0x26,0x99,0xC7};
+//EFI system partition (C12A7328-F81F-11D2-BA4B-00A0C93EC93B). Mounted only when it is FAT32:
+//the Mac install is one FAT32 partition of this type, so the firmware boots it as it would a
+//Mac's own EFI partition. A FAT16 one (the usual kind) is left alone: TempleOS can't read it.
+U8 ahci_gpt_esp[16]={0x28,0x73,0x2A,0xC1,0x1F,0xF8,0xD2,0x11,0xBA,0x4B,0x00,0xA0,0xC9,0x3E,0xC9,0x3B};
 
 I64 AhciMountDisk(I64 k)
 {
@@ -269,13 +273,15 @@ I64 AhciMountDisk(I64 k)
   //A GPT disk (the MBR holds only the protective 0xEE entry, as on a Mac, whose firmware
   //boots BIOS mode from any disk with real MBR entries): mount its basic data partitions.
   //FAT16 EFI partitions are left alone. The first 16 entries (4 blocks from LBA 2) only.
-  if (!res && mbr.p[0].type==0xEE && (g=CAlloc(BLK_SIZE*5))) {
+  if (!res && mbr.p[0].type==0xEE && (g=CAlloc(BLK_SIZE*6))) {
     if (AhciXfer(a,g,1,5,FALSE) && !MemCmp(g,"EFI PART",8) && *(g+72)(I64 *)==2)
       for (i=0;i<16 && l;i++) {
 	e=g+BLK_SIZE+i*128;
 	fl=*(e+32)(I64 *);
 	ll=*(e+40)(I64 *);
-	if (!MemCmp(e,ahci_gpt_basic,16) && fl>0 && ll>=fl && ll<a->blks) {
+	if (fl>0 && ll>=fl && ll<a->blks && (!MemCmp(e,ahci_gpt_basic,16) ||
+	      (!MemCmp(e,ahci_gpt_esp,16) && AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
+	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5)))) {
 	  AhciDrvAdd(bd,a,l,fl,ll-fl+1,i,0);
 	  res++;
 	  l=NVKNextLet(l+1);
