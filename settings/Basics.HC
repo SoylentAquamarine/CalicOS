@@ -270,7 +270,7 @@ U0 SetAboutDraw(CTask *task,CDC *dc)
 U0 SetAboutOpen(I64)
 {
   I64 a1,a2;
-  U0 (*old)(CTask *task,CDC *dc)=Fs->draw_it;
+  U8 *old=Fs->draw_it;	//HolyC: a function pointer local can't have an initializer
   Fs->draw_it=&SetAboutDraw;
   GetMsg(&a1,&a2,1<<MSG_KEY_DOWN|1<<MSG_MS_L_DOWN);
   Fs->draw_it=old;
