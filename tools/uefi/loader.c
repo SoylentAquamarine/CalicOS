@@ -313,9 +313,10 @@ static int try_new(EFI_FILE_PROTOCOL *root) {
 static void wdt_arm(UINT32 sec) {
   volatile UINT32 *w = (volatile UINT32 *)0xFEB00000ULL;
   UINT32 v;
-  if (pci_rd(0, 0x14, 0, 0) != 0x790B1022) { puts_("No AMD watchdog.\n"); return; }
+  // Runs after ExitBootServices: no puts_ (a firmware call) here.
+  if (pci_rd(0, 0x14, 0, 0) != 0x790B1022) return;
   v = w[0];
-  if (v == 0xFFFFFFFF || (v & 8)) { puts_("AMD watchdog disabled.\n"); return; }
+  if (v == 0xFFFFFFFF || (v & 8)) return;
   w[0] = v;               // clear "fired" (write 1)
   v = w[0] & ~6u;         // reset, not power off
   w[0] = v & ~1u;
