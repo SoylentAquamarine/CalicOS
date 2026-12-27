@@ -42,6 +42,10 @@ patch('MakeBlkDev',('#include "DskAddDev"','#include "DskNVMe"\n#include "DskUsb
 patch('DskAddDev',('''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
   };''','''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
   };
+  if (BootOnSata && sys_boot_blk!=3) {
+    ahci_let0='C'; //We were loaded from a SATA disk: it is C, the stick comes after
+    AhciMountAll;
+  }
   if (BootOnNVMe && sys_boot_blk!=3)
     NVKMountAll; //We were loaded from the NVMe: it is C, the stick comes after
   UsbMountAll; //Otherwise the stick we booted from takes C and D

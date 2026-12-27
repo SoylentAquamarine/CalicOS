@@ -30,6 +30,14 @@ Bool (*nvi_usb)(U8 *buf,I64 blk,I64 cnt,Bool wr)=NvISym("UsbXfer");
 Bool (*nvi_nvk)(U8 *buf,I64 blk,I64 cnt,Bool wr)=NvISym("NVKXfer");
 Bool (*nvi_onnvme)()=NvISym("BootOnNVMe");
 I64 *nvi_nvk_blks=NvISym("nvk_blks");	//Size of the NVMe. Known even when it has no partitions
+//Where NvRelayout puts TempleOS: the NVMe (NvRelayout) or the only SATA disk (SataRelayout).
+Bool (*nvi_dst)(U8 *buf,I64 blk,I64 cnt,Bool wr)=nvi_nvk;
+I64 nvi_dst_blks=0;
+U8 nvi_dst_tag[5]="NVME";
+Bool (*nvi_onsata)()=NvISym("BootOnSata");
+Bool (*nvi_ahci0)(U8 *buf,I64 blk,I64 cnt,Bool wr)=NvISym("AhciXfer0");
+I64 (*nvi_ahci_blks)(I64 k)=NvISym("AhciBlks");
+I64 *nvi_ahci_cnt=NvISym("ahci_cnt");
 
 CBlkDev *NvIFind(Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr))
 {//The block device whose transport is cb.
@@ -46,7 +54,7 @@ I64 NvITag(U8 *buf,I64 n)
   for (i=0;i<=n-NVI_TAG_LEN;i++)
     //Written in two pieces, so this file itself is not a match when it is copied
     if (buf[i]=='T' && !MemCmp(buf+i,"TEMPLEOS-ON-",12) && !MemCmp(buf+i+12,"USB!",4)) {
-      MemCpy(buf+i+12,"NVME",4);
+      MemCpy(buf+i+12,nvi_dst_tag,4);
       res++;
     }
   return res;
@@ -328,16 +336,16 @@ I64 NvIStage2(U8 lc,I64 sc,I64 sd,I64 c0,I64 d0)
 
 U0 NvRelayoutRun()
 {
-  CBlkDev *src=NvIFind(nvi_usb),*bd=NvIFind(nvi_nvk);
+  CBlkDev *src=NvIFind(nvi_usb),*bd=NvIFind(nvi_dst);
   CMasterBoot mbr,zero,back;
   CDrv *sdc,*sdd;
   U8 *buf=MAlloc(NVI_CHUNK*BLK_SIZE),*chk=MAlloc(NVI_CHUNK*BLK_SIZE),lc,ld,lg,cs[32],ds[32],*mc;
   I64 i,n,c0,d0,e0,g0,gs,efi_src=0,blks,s2,s2_size;
-  if (!nvi_usb || !nvi_nvk || !nvi_onnvme || !nvi_nvk_blks) {
+  if (!nvi_usb || !nvi_dst || !nvi_onnvme || !nvi_dst_blks) {
     StrPrint(nvi_msg,"this kernel has no NVMe install support");
     goto nvr_end;
   }
-  if ((*nvi_onnvme)() || !src || Let2BlkDev('C')!=src) {
+  if ((*nvi_onnvme)() || (nvi_onsata && (*nvi_onsata)()) || !src || Let2BlkDev('C')!=src) {
     StrPrint(nvi_msg,"boot from the stick first (C must be the stick)");
     goto nvr_end;
   }
@@ -347,7 +355,7 @@ U0 NvRelayoutRun()
     StrPrint(nvi_msg,"the stick needs drives C and D");
     goto nvr_end;
   }
-  blks=*nvi_nvk_blks;
+  blks=nvi_dst_blks;
   if (blks>0xFFFFFFFF) {		//MBR entries hold 32-bit block numbers
     StrPrint(nvi_msg,"NVMe over 2 TB: an MBR can't describe it");
     goto nvr_end;
@@ -400,14 +408,14 @@ U0 NvRelayoutRun()
     bd->type=6;				//BDT_NVME
     bd->blk_size=BLK_SIZE;
     bd->max_blk=blks-1;
-    bd->RAM_dsk=nvi_nvk;
+    bd->RAM_dsk=nvi_dst;
     bd->bd_signature=BD_SIGNATURE_VAL;
   }
   bd->flags&=~BDF_READ_CACHE;
   //1. No partition table: until step 5 the firmware won't try to boot the NVMe.
   MemSet(&zero,0,BLK_SIZE);
   BlkDevLock(bd);
-  i=(*nvi_nvk)(&zero,0,1,TRUE);
+  i=(*nvi_dst)(&zero,0,1,TRUE);
   BlkDevUnlock(bd);
   if (!i) {
     StrPrint(nvi_msg,"FAILED: clearing block 0 of the NVMe");
@@ -468,9 +476,9 @@ U0 NvRelayoutRun()
     nvi_tags+=NvITag(buf,NVI_CHUNK*BLK_SIZE);
     BlkDevLock(bd);
     if (i)
-      i=(*nvi_nvk)(buf,e0+nvi_done,NVI_CHUNK,TRUE);
+      i=(*nvi_dst)(buf,e0+nvi_done,NVI_CHUNK,TRUE);
     if (i)
-      i=(*nvi_nvk)(chk,e0+nvi_done,NVI_CHUNK,FALSE);
+      i=(*nvi_dst)(chk,e0+nvi_done,NVI_CHUNK,FALSE);
     BlkDevUnlock(bd);
     if (!i || MemCmp(buf,chk,NVI_CHUNK*BLK_SIZE)) {
       StrPrint(nvi_msg,"FAILED: EFI partition copy at block %d",nvi_done);
@@ -490,9 +498,9 @@ U0 NvRelayoutRun()
   NvIPut(&mbr,3,0x0C,g0,gs,FALSE);
   mbr.signature=0xAA55;
   BlkDevLock(bd);
-  i=(*nvi_nvk)(&mbr,0,1,TRUE);
+  i=(*nvi_dst)(&mbr,0,1,TRUE);
   if (i)
-    i=(*nvi_nvk)(&back,0,1,FALSE);
+    i=(*nvi_dst)(&back,0,1,FALSE);
   BlkDevUnlock(bd);
   if (!i || MemCmp(&mbr,&back,BLK_SIZE)) {
     StrPrint(nvi_msg,"FAILED: writing the partition table");
@@ -534,8 +542,39 @@ public U0 NvRelayout()
     "Already running\n";
     return;
   }
+  nvi_dst=nvi_nvk;
+  nvi_dst_blks=0;
+  if (nvi_nvk_blks)
+    nvi_dst_blks=*nvi_nvk_blks;
+  StrCpy(nvi_dst_tag,"NVME");
   nvi_busy=TRUE;
   StrPrint(nvi_msg,"starting");
   Spawn(&NvRelayoutTask,NULL,"NvRelayout");
+  "Started. NvInstallRep; shows progress.\n";
+}
+
+public U0 SataRelayout()
+{//The same layout on the only SATA disk (a laptop's): C 27 GB, D 1 GB, EFI, data. ERASES it.
+//Its kernels are marked ...SATA: loaded from that disk, the kernel mounts it first, as C.
+  if (nvi_busy) {
+    "Already running\n";
+    return;
+  }
+  if (!nvi_ahci0 || !nvi_ahci_blks || !nvi_ahci_cnt || !nvi_onsata) {
+    StrPrint(nvi_msg,"FAILED: this kernel has no SATA install support");
+    "%s\n",nvi_msg;
+    return;
+  }
+  if (*nvi_ahci_cnt!=1) {
+    StrPrint(nvi_msg,"FAILED: %d SATA disks (this needs exactly one)",*nvi_ahci_cnt);
+    "%s\n",nvi_msg;
+    return;
+  }
+  nvi_dst=nvi_ahci0;
+  nvi_dst_blks=(*nvi_ahci_blks)(0);
+  StrCpy(nvi_dst_tag,"SATA");
+  nvi_busy=TRUE;
+  StrPrint(nvi_msg,"starting (SATA disk, %d MB)",nvi_dst_blks>>11);
+  Spawn(&NvRelayoutTask,NULL,"SataRelayout");
   "Started. NvInstallRep; shows progress.\n";
 }

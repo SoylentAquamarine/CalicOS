@@ -17,6 +17,11 @@ public Bool BootOnNVMe()
   return boot_dev_tag[12]=='N';
 }
 
+public Bool BootOnSata()
+{//TRUE if this kernel was loaded from a SATA disk (tag "...SATA", same installer).
+  return boot_dev_tag[12]=='S';
+}
+
 public U8 *MmioMap(I64 phys,I64 size)
 {//Uncached address for device registers anywhere in physical space.
 //Below 4 GB: the uncached alias. Above (UEFI often puts 64-bit BARs there):

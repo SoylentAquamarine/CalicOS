@@ -6,6 +6,7 @@
 
 U8 *boot_net_txt=NULL;	//Filled in by NetBoot.HC once the network is loaded
 U8 *boot_log_last=NULL;	//What was last written, without the uptime line
+U8 *boot_run_msg=NULL;	//Set by a RunOnce.HC (below): its progress, kept in the log
 U8 *boot_pci_txt=NULL;	//PCI devices, made once: what a new machine needs drivers for
 
 U8 *BootPciTxt()
@@ -70,6 +71,8 @@ U0 BootLogSave()
 	ms_hard.bttns[0],ms_hard.bttns[1],ms_hard.bttns[2]);
   if (boot_net_txt)
     CatPrint(s,"%s",boot_net_txt);
+  if (boot_run_msg)
+    CatPrint(s,"RunOnce: %s\n",boot_run_msg);
   if (!boot_pci_txt)
     boot_pci_txt=BootPciTxt;
   CatPrint(s,"%s",boot_pci_txt);
@@ -99,5 +102,13 @@ U0 BootLogLater(I64 dummy=0)
   }
 }
 
+//C:/Home/RunOnce.HC, if there is one, runs once: renamed first, so it never runs twice, even
+//if it hangs. For jobs on a machine nobody can reach over the network (installing a laptop).
+if (FileFind("C:/Home/RunOnce.HC")) {
+  Copy("C:/Home/RunOnce.HC","C:/Home/RunOnce.DONE");
+  Del("C:/Home/RunOnce.HC");
+  if (!FileFind("C:/Home/RunOnce.HC"))
+    ExeFile("C:/Home/RunOnce.DONE");
+}
 BootLogSave;
 Spawn(&BootLogLater,NULL,"BootLog");

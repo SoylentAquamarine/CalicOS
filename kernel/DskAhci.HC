@@ -19,6 +19,8 @@ class CAhciDisk
 
 CAhciDisk ahci_disk[AHCI_MAX];
 I64 ahci_cnt=0;
+U8 ahci_let0='L';	//First letter for SATA drives: C when we were loaded from one
+Bool ahci_started=FALSE;
 
 Bool AhciWait(U8 *p,I64 off,I64 mask,I64 want,F64 secs)
 {//Counted, not timed, like XWait: works before the timers do.
@@ -225,7 +227,7 @@ I64 AhciMountDisk(I64 k)
   CMasterBoot mbr;
   CBlkDev *bd=NULL;
   I64 i,pt,res=0;
-  U8 l=NVKNextLet('L');
+  U8 l=NVKNextLet(ahci_let0);
   if (!l || !AhciXfer(a,&mbr,0,1,FALSE) || mbr.signature!=0xAA55)
     return 0;
   for (i=0;i<BLKDEVS_NUM;i++)
@@ -266,6 +268,8 @@ I64 AhciMountDisk(I64 k)
 public I64 AhciMountAll()
 {//Start every AHCI controller, mount FAT32/RedSea partitions of its disks.
   I64 b,dv,f,k,res=0;
+  if (ahci_started) return 0;	//Once: loaded from SATA, it ran first
+  ahci_started=TRUE;
   try {
     for (b=0;b<256;b++)
       for (dv=0;dv<32;dv++)
