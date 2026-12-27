@@ -466,6 +466,24 @@ I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
   return res;
 }
 
+U0 RTL8168Scan(CHwDev *hw,U8 *st)
+{//Where do received frames really land? Search memory below 2 GB for frames sent to our
+//card's address (it starts each frame), 4-byte steps.
+  I64 a,lim=mem_heap_limit(I64),n=0,m=hw->mac,lo,hi;
+  lo=m>>40&0xFF|(m>>32&0xFF)<<8|(m>>24&0xFF)<<16|(m>>16&0xFF)<<24;	//Bytes as in memory
+  hi=m>>8&0xFF|(m&0xFF)<<8;
+  if (lim>0x80000000)
+    lim=0x80000000;
+  CatPrint(st,"\n  frames to us in memory (below %X):",lim);
+  for (a=0x100000;a<lim-8;a+=4)
+    if (*a(U32 *)==lo && *(a+4)(U16 *)==hi) {
+      if (n<24)
+	CatPrint(st," %X",a);
+      n++;
+    }
+  CatPrint(st," (%d found; rx_buf %X-%X)",n,rtl_rx_buf,rtl_rx_buf+RTL_NUM*RTL_BUF);
+}
+
 U0 RTL8168Live(CHwDev *hw,U8 *st)
 {//For the boot log: is sending working? Entries the chip still owns, interrupt status.
   I64 i,own=0,rown=0;
@@ -506,6 +524,7 @@ U0 RTL8168Live(CHwDev *hw,U8 *st)
 	CatPrint(st,"%02X",rtl_rx_buf[i*RTL_BUF+rown+own]);
     }
   }
+  RTL8168Scan(hw,st);
 }
 
 U0 RTL8168Status(CHwDev *hw,U8 *st)
