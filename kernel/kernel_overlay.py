@@ -524,6 +524,13 @@ k=(km if km.exists() else base.parent/'KMain.HC').read_text(encoding='latin1')
 old='    if (!kernel_cfg->opts[CFG_NO_MP])\n'
 assert k.count(old)==1
 k=k.replace(old,'    if (0) //HP: single-core, see kernel_overlay.py\n',1)
+# Reboot: upstream resets through port 0x92 only, which the HP's AMD chipset ignores, so
+# Reboot hung there. Port 0xCF9 is the chipset's reset control (2: prepare, 6: hard reset);
+# tested on the HP 26 Dec 2026: it restarts and boots back unattended.
+old='  OutU8(0x92,InU8(0x92)|1);\n  SysHlt;\n'
+assert k.count(old)==1
+k=k.replace(old,'  OutU8(0x92,InU8(0x92)|1);\n  OutU8(0xCF9,0x02); //Chipsets that ignore port 0x92 (the HP)\n'
+            '  OutU8(0xCF9,0x06);\n  SysHlt;\n',1)
 km.write_text(k,encoding='latin1')
 stage=''.join(f'Copy("T:/{n}.HC","%C:/Kernel/BlkDev/{n}.HC.Z");\n' for n in files)
 stage+='Copy("T:/BlkPool.HC","%C:/Kernel/Mem/BlkPool.HC.Z");\n'
