@@ -1,6 +1,6 @@
 # Video and windows: roadmap
 
-Status: plan only, 27 December 2026. None of the new parts exist yet. This is the next thing to build, see [ROADMAP.md](../ROADMAP.md).
+Status: plan only, 27 December 2026. None of the new parts exist yet. It comes after the firewall, and the windows and desktop come after the other foundations. See the order in [ROADMAP.md](../ROADMAP.md).
 
 **Goal:** a sharper, larger desktop with proper windows, on both the HP and the 2009 MacBook Pro. Get the most out of one simple driver that works on both before writing one for a particular graphics chip.
 
@@ -104,6 +104,6 @@ Record anything we borrow in [THIRD-PARTY.md](../THIRD-PARTY.md).
 - Do existing text windows stay on the 8x8 grid inside the new windows? Keeping it is much less work.
 - Is the old BIOS start still worth supporting beyond 640x480?
 
-## Risk while this comes first
+## Until the firewall is built
 
-The firewall moves to second place. Until it is built, the HP and the MacBook are on the home network behind the temporary fence only, which blocks everything past the router.
+The firewall comes before this. Until it is ready, the HP and the MacBook are on the home network behind the temporary fence only, which blocks everything past the router.

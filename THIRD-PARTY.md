@@ -16,7 +16,8 @@ The drivers, network, settings and help pages were written for this project, fro
 |---|---|---|---|---|
 | [chibicc](https://github.com/rui314/chibicc) | A C compiler | MIT, Copyright (c) 2019 Rui Ueyama | Yes, its LICENSE file, 25 December 2026 | Keep the copyright line and the licence text with the code |
 | [Tiny C Compiler](https://bellard.org/tcc/) | A C compiler | LGPL. Some parts are also offered under MIT | Not yet at the source | LGPL: publish our changes to it, and let people replace it |
-| BearSSL | Encryption | MIT, as far as we know | Not yet | Keep the notice |
+| [BearSSL](https://bearssl.org/) | Secure web connections (TLS) | MIT | Its website, 27 December 2026. Not yet its licence file | Keep the notice. Version 0.6, which its author calls beta. Up to TLS 1.2, no 1.3 |
+| [Monocypher](https://monocypher.org/) | Small encryption library, under 2,000 lines, needs no C library | CC0 (public domain) or BSD 2-clause | Its website, 27 December 2026. Not yet its licence file | Nothing under CC0. Not TLS by itself |
 | [Shrine](https://github.com/minexew/Shrine), [ZealOS](https://github.com/Zeal-Operating-System/ZealOS) | Ideas from other TempleOS relatives | ZealOS: Unlicense. Shrine: see its LICENSE file | ZealOS yes, Shrine no | Credit them if we use anything |
 
 This is a list to keep us honest, not legal advice.

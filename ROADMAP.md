@@ -20,14 +20,15 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 ## Next, in this order
 
-1. [ ] **Video and windows.** A graphics layer, higher resolution, full colour, then a proper windowing environment. Split into three parts: display driver, graphics layer, window manager with the desktop on top. Built in VirtualBox first, in the background, then brought to the HP and the MacBook Pro. Steve moved this ahead of the firewall on 27 December 2026. See [docs/VIDEO.md](docs/VIDEO.md).
-2. [ ] **Firewall**, with its own icon in Settings. Replaces the temporary fence. A second one on the laptop. See [network/FIREWALL.md](network/FIREWALL.md).
+1. [ ] **Firewall**, with its own icon in Settings. A whitelist in both directions: nothing gets in except SSH from the home network, and programs can only reach places on the list, such as the time and update servers. Replaces the temporary fence. A second one on the laptop. Steve put this first on 27 December 2026. See [network/FIREWALL.md](network/FIREWALL.md).
+2. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
 3. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
 4. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
 5. [ ] **Memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
-6. [ ] **Encryption (TLS).** Port a small, proven library. We don't invent our own.
-7. [ ] **Web browser**, simple: text, links, pictures.
-8. [ ] **Email.** Needs encryption, because it uses passwords.
+6. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
+7. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C, so the C compiler comes first.
+8. [ ] **Web browser**, simple: text, links, pictures.
+9. [ ] **Email.** Needs encryption, because it uses passwords.
 
 ## Hardware, alongside
 
@@ -102,11 +103,26 @@ Today nearly everything we added is in `C:/Home`, which is also the user's own f
 
 Best done before the new video, window and file system code needs a home, because every new file makes the move bigger. Agree the new names together with the internal renames in [REBRAND.md](REBRAND.md), so files move only once.
 
+## The desktop we want
+
+Described by Steve on 27 December 2026.
+
+- [ ] A proper graphical desktop that is pleasant to use
+- [ ] Files shown as folders and icons that you open by clicking
+- [ ] Programs you can see: each installed program has its own folder inside a **Program Files** folder
+- [ ] Shortcuts on the desktop that open those programs. TempleOS has nothing like this, so a shortcut will be a small file saying what to open and which icon to show
+- [ ] Programs written in HolyC appear there too, next to the C ones
+
+The place of Program Files on the disk is settled in the [File system review](#file-system-review).
+
 ## Running programs written in C
 
 Steve wants TempleOS to be able to use more existing software. HolyC is its own language, so C programs need a real C compiler.
 
 - [ ] **A C compiler.** First choice: chibicc. Small, readable, C11, and its MIT licence allows this. It only writes assembly text, for Linux. So it also needs an assembler step, a memory limit (it never gives memory back) and TempleOS's way of calling functions
+- [ ] **Build the compiler on Linux first.** It is written in C, which HolyC can't compile. Linux makes the first copy that runs on CalicOS. After that it can rebuild itself there
+- [ ] **A program file format: ELF**, the one Linux uses, and a loader that starts such a file. Today a TempleOS program is normally HolyC source (`.HC`), compiled each time it runs. **That stays.** ELF is added next to it for finished programs. The disk has no "this is a program" mark, so CalicOS recognises an ELF file by its first four bytes. A Linux program won't run just because it is ELF: it must be built for CalicOS
+- [ ] **Start ELF programs behind a wall from the first day.** They are new, so nothing old breaks. See [Walls between programs](#walls-between-programs)
 - [ ] **A basic C library**: files, text, memory, maths. Without it hardly any C program compiles
 - [ ] Try one small program, then choose bigger ones. Large Linux programs such as GParted stay out of reach: they need far more than a compiler. For disks, extend TempleOS's own partition tool instead
 - [ ] Keep [THIRD-PARTY.md](THIRD-PARTY.md) up to date: every borrowed piece, its licence, and what it asks
