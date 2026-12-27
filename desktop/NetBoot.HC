@@ -12,10 +12,12 @@ if (FileFind("~/Ssh/Keys.HC")) {
     Fs->catch_except=TRUE;
 }
 
+U8 *boot_net_first="Network: starting\n";
+
 U0 NetBootNote()
 {
   CHwDev *hw=hw_dev_head.next;
-  U8 *s=CAlloc(16384),st[16],*dn,*sl,live[4096];
+  U8 *s=CAlloc(16384),st[16],*dn,*sl,live[4096],*old;
   I64 i;
   CHashGlblVar *v;
   CatPrint(s,"Network:\n");
@@ -54,22 +56,26 @@ U0 NetBootNote()
   if (v=HashFind("ssh_log",adam_task->hash_table,HTT_GLBL_VAR))	//Only if SSH is loaded
     if (MemCpy(&sl,v->data_addr,8) && sl)
       CatPrint(s,"SSH:\n%s",sl);
-  boot_net_txt=s;	//Old text is leaked on purpose: a few KB, a few times
+  old=boot_net_txt;
+  boot_net_txt=s;
+  if (old && old!=boot_net_first)
+    Free(old);
 }
 
 U0 NetBootTask(I64 dummy=0)
 {
   no_warn dummy;
   Silent;		//No window: nothing to print to
-  boot_net_txt="Network: starting\n";
+  boot_net_txt=boot_net_first;
   NetUp;
   if (net_boot_ssh)
     ExePutS("SshStart;");
   NetBootNote;
   BootLogSave;
   while (TRUE) {	//Keep the log current: the address may come later
-    Sleep(30000);
+    Sleep(10000);
     NetBootNote;
+    BootLogSave;	//Every 10 s: if TempleOS dies, the log shows what came just before
   }
 }
 

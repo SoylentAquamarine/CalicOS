@@ -509,28 +509,12 @@ U0 RTL8168Live(CHwDev *hw,U8 *st)
 	rtl_devctl,rtl_devctl2,rtl_linkctl,InU32(hw->io+RTL_MISC),rtl_ep_note,InU16(hw->io+RTL_ISR),rtl_isr_seen,InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
 	InU8(hw->io+RTL_PHYSTAT),InU32(hw->io+RTL_RCR),rtl_tx_pos,own,rtl_rx_pos,
 	rtl_rx[rtl_rx_pos].opts1,rown,rtl_rx_got,rtl_rx_restarts);
-  //Where did the router's frames land? Its address C0..: search the whole receive area.
-  CatPrint(st,"\n  RDSAR %08X%08X ring %X buf %X; slots:",InU32(hw->io+RTL_RDSAR+4),
-	InU32(hw->io+RTL_RDSAR),rtl_rx,rtl_rx_buf);
-  for (i=0;i<3;i++)
-    CatPrint(st," [%08X %08X %X]",rtl_rx[i].opts1,rtl_rx[i].opts2,rtl_rx[i].addr);
-  CatPrint(st,"\n  nonzero bytes per slot:");
+  CatPrint(st,"\n  slots with data:");
   for (i=0;i<RTL_NUM;i++) {
-    own=0;
-    for (rown=0;rown<RTL_BUF;rown++)
-      if (rtl_rx_buf[i*RTL_BUF+rown])
-	own++;
-    CatPrint(st," %d",own);
+    for (rown=0;rown<64 && !rtl_rx_buf[i*RTL_BUF+rown];rown++);
+    if (rown<64)
+      CatPrint(st," %d",i);
   }
-  for (i=0;i<RTL_NUM;i++) {
-    for (rown=0;rown<RTL_BUF && !rtl_rx_buf[i*RTL_BUF+rown];rown++);
-    if (rown<RTL_BUF) {
-      CatPrint(st,"\n  slot %d from byte %d:",i,rown);
-      for (own=0;own<48 && rown+own<RTL_BUF;own++)
-	CatPrint(st,"%02X",rtl_rx_buf[i*RTL_BUF+rown+own]);
-    }
-  }
-
 }
 
 U0 RTL8168Status(CHwDev *hw,U8 *st)
