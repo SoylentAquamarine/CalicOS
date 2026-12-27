@@ -24,7 +24,7 @@ case $CFG in
     -device pci-ohci,id=ohci1,masterbus=ehci.0,firstport=0,num-ports=3,addr=1d.0,multifunction=on
     -device pci-ohci,id=ohci2,masterbus=ehci.0,firstport=3,num-ports=3,addr=1d.1,multifunction=on
     -device usb-storage,bus=ehci.0,port=1,drive=stick,bootindex=1
-    -device usb-kbd,bus=ehci.0,port=4 -device usb-mouse,bus=ehci.0,port=5' ;;
+    -device usb-kbd,bus=ehci.0,port=4,usb_version=1 -device usb-mouse,bus=ehci.0,port=5,usb_version=1' ;;
   ohci) DEV='-device pci-ohci,id=ohci
     -device usb-storage,bus=ohci.0,port=1,drive=stick,bootindex=1
     -device usb-hub,bus=ohci.0,port=2
@@ -47,12 +47,16 @@ qemu-system-x86_64 -accel tcg -cpu max -m 2048 -smp 2 -display none \
   -drive if=none,id=stick,file=\$HOME/Projects/templeos/usbtest.raw,format=raw $DEV
 mon() { echo \"\$1\" | socat - UNIX-CONNECT:/tmp/qu.sock >/dev/null; }
 sleep 14; mon 'sendkey 1'
-sleep $WAIT; mon 'screendump /tmp/qu.png -f png'
+sleep $WAIT
+# KTEST=1: type through the USB keyboard; the command leaves C:/KbdOk.TXT if it arrived
+[ \"${KTEST:-0}\" = 1 ] && { python3 /tmp/qtype.py /tmp/qu.sock 'n\\n'; sleep 5; python3 /tmp/qtype.py /tmp/qu.sock 'FileWrite(\"C:/KbdOk.TXT\",\"ok\",2);\\n'; sleep 15; }
+mon 'screendump /tmp/qu.png -f png'
 # If it stopped in the debugger (no boot drive), print the USB log there.
 python3 /tmp/qtype.py /tmp/qu.sock '\\n\"%s\",UsbLogTxt;\\n'; sleep 8; mon 'screendump /tmp/qu-log.png -f png'
 mon quit; sleep 2
 sudo mkdir -p /mnt/ut; sudo mount -o ro,loop,offset=32256 \$HOME/Projects/templeos/usbtest.raw /mnt/ut
 cat /mnt/ut/BootLog.TXT 2>/dev/null || echo 'no BootLog.TXT: the kernel did not reach the desktop on this stick'
+[ -f /mnt/ut/KbdOk.TXT ] && echo 'KEYBOARD TEST: typed command ran' || echo 'keyboard test: no C:/KbdOk.TXT'
 sudo umount /mnt/ut"
 command scp -q linuxbox:/tmp/qu.png "$OUT/usb-$CFG.png" && echo "screen: $OUT/usb-$CFG.png"
 command scp -q linuxbox:/tmp/qu-log.png "$OUT/usb-$CFG-log.png" && echo "log screen: $OUT/usb-$CFG-log.png"
