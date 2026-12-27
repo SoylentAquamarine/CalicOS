@@ -373,6 +373,29 @@ static void apple_bless_xml(UINT8 *dev, UINTN len) {
   else { puts_("\nStartup disk XML: saved for partition "); puts_(g); }
 }
 
+// Apple firmware boots, unattended, a blessed HFS+ volume (how Fedora's mactel-boot did it):
+// the Mac install has a small HFS+ boot partition with this loader as its blessed boot.efi.
+// Startup-disk settings in NVRAM would only get in the way (stale ones sent the firmware to
+// BIOS mode), so delete them when present: the firmware then finds the blessed volume itself.
+static void apple_clear(void) {
+  static CHAR16 n1[] = L"efi-boot-device", n2[] = L"efi-boot-device-data", n3[] = L"BootCampHD",
+                n4[] = L"efi-boot-next";
+  CHAR16 *nm[4] = {n1, n2, n3, n4};
+  static const char *pn[4] = {"efi-boot-device", "efi-boot-device-data", "BootCampHD", "efi-boot-next"};
+  void **rt = (void **)ST->RuntimeServices;
+  CHAR16 *v = ST->FirmwareVendor;
+  UINT8 old[1024]; UINTN n; UINT32 attr; int k;
+  if (!v || v[0] != 'A' || v[1] != 'p' || v[2] != 'p' || v[3] != 'l' || v[4] != 'e' || !rt) return;
+  for (k = 0; k < 4; k++) {
+    n = sizeof(old);
+    EFI_STATUS st = ((GETVAR)rt[3 + 6])(nm[k], &gAppleBoot, &attr, &n, old);
+    if (st == EFI_SUCCESS || st == EFI_BUFFER_TOO_SMALL) {
+      puts_("\nNVRAM: deleting "); puts_(pn[k]);
+      puts_(((SETVAR)rt[3 + 8])(nm[k], &gAppleBoot, 0, 0, 0) ? " failed" : " ok");
+    }
+  }
+}
+
 static void apple_bless(EFI_HANDLE img) {
   EFI_LOADED_IMAGE_PROTOCOL *li; UINT8 *dev, *file, buf[1024], old[1024];
   UINTN a, b, n = sizeof(old), i; UINT32 attr;
@@ -506,7 +529,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
     }
     stack_at = sp;
   }
-  apple_bless(img);
+  apple_clear();
   mode = menu();
   puts_("\nFirmware: ");
   {
