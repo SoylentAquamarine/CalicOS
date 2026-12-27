@@ -326,18 +326,13 @@ I64 NvIStage2(U8 lc,I64 sc,I64 sd,I64 c0,I64 d0)
   return NvIFileBlk(name);
 }
 
-U0 NvRelayoutTask(I64 dummy=0)
+U0 NvRelayoutRun()
 {
   CBlkDev *src=NvIFind(nvi_usb),*bd=NvIFind(nvi_nvk);
   CMasterBoot mbr,zero,back;
   CDrv *sdc,*sdd;
   U8 *buf=MAlloc(NVI_CHUNK*BLK_SIZE),*chk=MAlloc(NVI_CHUNK*BLK_SIZE),lc,ld,lg,cs[32],ds[32],*mc;
   I64 i,n,c0,d0,e0,g0,gs,efi_src=0,blks,s2,s2_size;
-  no_warn dummy;
-  Silent;
-  nvi_ok=FALSE;
-  nvi_done=nvi_tags=nvi_bad=nvi_checked=nvi_total=0;
-  nvi_t0=tS;
   if (!nvi_usb || !nvi_nvk || !nvi_onnvme || !nvi_nvk_blks) {
     StrPrint(nvi_msg,"this kernel has no NVMe install support");
     goto nvr_end;
@@ -382,12 +377,15 @@ U0 NvRelayoutTask(I64 dummy=0)
     goto nvr_end;
   }
   //Forget the NVMe's old drives and their cached blocks; no read cache while we work.
+  //Two passes: DskCacheInvalidate re-initializes the disk, which looks up its first drive
+  //letter, so no drive may be gone yet while any is still being invalidated.
   if (bd) {
     for (i=0;i<DRVS_NUM;i++)
-      if (blkdev.drvs[i].dv_signature==DRV_SIGNATURE_VAL && blkdev.drvs[i].bd==bd) {
+      if (blkdev.drvs[i].dv_signature==DRV_SIGNATURE_VAL && blkdev.drvs[i].bd==bd)
 	DskCacheInvalidate(&blkdev.drvs[i]);
+    for (i=0;i<DRVS_NUM;i++)
+      if (blkdev.drvs[i].dv_signature==DRV_SIGNATURE_VAL && blkdev.drvs[i].bd==bd)
 	DrvDel(&blkdev.drvs[i]);
-      }
   } else {//A blank NVMe: no block device yet. Make one, as the kernel would.
     for (i=0;i<BLKDEVS_NUM;i++)
       if (blkdev.blkdevs[i].bd_signature!=BD_SIGNATURE_VAL) {
@@ -508,6 +506,25 @@ nvr_end:
   //On failure block 0 stays zero (if step 1 ran): the NVMe doesn't boot, the stick does.
   Free(buf);
   Free(chk);
+}
+
+U0 NvRelayoutTask(I64 dummy=0)
+{//An exception must not leave NvInstallRep saying "busy" for ever: catch it and say FAILED.
+  U8 was[256];
+  no_warn dummy;
+  Silent;
+  nvi_ok=FALSE;
+  nvi_done=nvi_tags=nvi_bad=nvi_checked=nvi_total=0;
+  nvi_t0=tS;
+  try
+    NvRelayoutRun;
+  catch {
+    Fs->catch_except=TRUE;
+    nvi_ok=FALSE;
+    StrCpy(was,nvi_msg);
+    StrPrint(nvi_msg,"FAILED: exception '%c' during \"%s\" (block 0 of the NVMe is zero "
+	  "if the format had started: the stick still boots)",Fs->except_ch,was);
+  }
   nvi_busy=FALSE;
 }
 
