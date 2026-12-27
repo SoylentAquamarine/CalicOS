@@ -60,3 +60,5 @@ Planning only. No source changes, repository rename or final logo approval are i
 ## Approved terminology decisions
 
 - God (subsystem name) → Randomizer. Apply consistently to the subsystem; individual function names remain subject to review.
+
+- Holy Spirit / HolySpirit (module) → Entropy Collector / EntropyCollector.
