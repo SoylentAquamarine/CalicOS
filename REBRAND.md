@@ -56,3 +56,7 @@ This is a partial source audit, not an exhaustive scan. Classic's GitHub reposit
 
 ## Status
 Planning only. No source changes, repository rename or final logo approval are implied. The complete source inventory and final replacement names remain pending.
+
+## Approved terminology decisions
+
+- God (subsystem name) → Randomizer. Apply consistently to the subsystem; individual function names remain subject to review.
