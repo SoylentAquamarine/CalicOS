@@ -6,6 +6,8 @@
 //    UEFI memory map), E801, physical space, PCI buses, GDT base fix-ups
 //  - picks a GOP framebuffer (640x480 if offered) and leaves its address in a
 //    small block after the E820 entries (see TOS_EFI_INFO) for the kernel
+//  - writes what it saw to \TOSLOAD.TXT on the stick (and on a failure), and
+//    switches Apple firmware's console to text so its messages show
 #include "efi.h"
 
 #define KLOAD 0x7C00ULL         // BOOT_RAM_BASE: CBinFile header goes here
@@ -51,6 +53,16 @@ static EFI_GUID gLoadedImage = {0x5B1B31A1, 0x9562, 0x11d2, {0x8E, 0x3F, 0x00, 0
 static EFI_GUID gSimpleFs = {0x964e5b22, 0x6459, 0x11d2, {0x8e, 0x39, 0x00, 0xa0, 0xc9, 0x69, 0x72, 0x3b}};
 static EFI_GUID gFileInfo = {0x09576e92, 0x6d3f, 0x11d2, {0x8e, 0x39, 0x00, 0xa0, 0xc9, 0x69, 0x72, 0x3b}};
 static EFI_GUID gGop = {0x9042a9de, 0x23dc, 0x4a38, {0x96, 0xfb, 0x7a, 0xde, 0xd0, 0x80, 0x51, 0x6a}};
+// Apple (EFI 1.10) firmware: text written to ConOut stays invisible until the
+// console is switched to text mode. Other firmware has no such protocol.
+static EFI_GUID gConCtl = {0xf42f7782, 0x012e, 0x4c12, {0x99, 0x56, 0x49, 0xf9, 0x43, 0x04, 0xf7, 0x21}};
+typedef struct { void *GetMode; EFI_STATUS(EFIAPI *SetMode)(void *, UINTN); void *LockStdIn; } CONSOLE_CONTROL;
+
+static EFI_HANDLE img_h;
+static EFI_FILE_PROTOCOL *root_dir;
+static char logbuf[16384];
+static UINTN logn;
+static UINT64 kbuf;  // kernel read here when 0x1000.. is taken; moved after ExitBootServices
 
 static void *memcpy_(void *d, const void *s, UINTN n) {
   UINT8 *a = d; const UINT8 *b = s;
@@ -67,7 +79,24 @@ static void puts_(const char *s) {
   CHAR16 b[256]; UINTN i = 0;
   while (*s && i < 254) { if (*s == '\n') b[i++] = '\r'; b[i++] = (CHAR16)*s++; }
   b[i] = 0;
+  for (i = 0; b[i] && logn < sizeof(logbuf); i++) logbuf[logn++] = (char)b[i];
   ST->ConOut->OutputString(ST->ConOut, b);
+}
+static void putdec(UINT64 v) {
+  char b[21]; int i = 20;
+  b[20] = 0;
+  do b[--i] = '0' + v % 10; while (v /= 10);
+  puts_(b + i);
+}
+static EFI_FILE_PROTOCOL *open_root(EFI_HANDLE img);
+// Save the log to \TOSLOAD.TXT. Errors are ignored: the log is only a help.
+static void log_save(void) {
+  EFI_FILE_PROTOCOL *f; UINTN n = logn;
+  if (!root_dir) return;
+  if (!root_dir->Open(root_dir, &f, (CHAR16 *)L"\\TOSLOAD.TXT", 3, 0)) f->Delete(f);
+  if (root_dir->Open(root_dir, &f, (CHAR16 *)L"\\TOSLOAD.TXT", 0x8000000000000003ULL, 0)) return;
+  f->Write(f, &n, logbuf);
+  f->Close(f);
 }
 static void puthex(UINT64 v) {
   char b[19]; int i;
@@ -79,6 +108,7 @@ static void puthex(UINT64 v) {
 static void fail(const char *msg, UINT64 v) {
   puts_("\nTempleOS UEFI loader: "); puts_(msg); puts_(" "); puthex(v);
   puts_("\nHalted.\n");
+  log_save();
   for (;;) __asm__ volatile("hlt");
 }
 
@@ -88,23 +118,31 @@ static EFI_FILE_PROTOCOL *open_root(EFI_HANDLE img) {
   if ((s = BS->HandleProtocol(img, &gLoadedImage, (void **)&li))) fail("no loaded image", s);
   if ((s = BS->HandleProtocol(li->DeviceHandle, &gSimpleFs, (void **)&fs))) fail("no file system", s);
   if ((s = fs->OpenVolume(fs, &root))) fail("cannot open volume", s);
-  return root;
+  return root_dir = root;
 }
 
 // Load \Kernel.BIN.C into pages at a fixed low address.
 static UINT64 load_kernel(EFI_FILE_PROTOCOL *root, UINT64 *size_out) {
   EFI_FILE_PROTOCOL *f; EFI_STATUS s; UINT64 info[64]; UINTN n = sizeof(info), sz;
-  UINT64 a = LOW_LO, pages;
+  UINT64 a = LOW_LO, pages;  // pages unused when the fallback is forced for testing
   if ((s = root->Open(root, &f, (CHAR16 *)L"\\Kernel.BIN.C", 1, 0))) fail("no \\Kernel.BIN.C", s);
   if ((s = f->GetInfo(f, &gFileInfo, &n, info))) fail("file info", s);
   sz = ((EFI_FILE_INFO *)info)->FileSize;
   if (KLOAD + sz > BOOT_RAM_LIMIT - 0x2000) fail("kernel too big", sz);
   // Claim 0x1000 .. end of kernel: trampoline, low stack, kernel image.
   pages = (KLOAD + sz - LOW_LO + 0xFFF) >> 12;
-  if ((s = BS->AllocatePages(AllocateAddress, EfiLoaderData, pages, &a)))
-    fail("low memory 0x1000.. in use", s);
+  if ((s = BS->AllocatePages(AllocateAddress, EfiLoaderData, pages, &a))) {
+    // Some firmware (Apple) keeps boot-time data there. It is dead after
+    // ExitBootServices, so read the kernel elsewhere and move it then.
+    puts_("Low memory 0x1000.. in use "); puthex(s); puts_(": kernel goes there after exit.\n");
+    kbuf = 0xFFFFFFFF;
+    if ((s = BS->AllocatePages(AllocateMaxAddress, EfiLoaderData, (sz + 0xFFF) >> 12, &kbuf)))
+      fail("kernel buffer", s);
+    if (kbuf < 0x1000000 || kbuf + sz > 0x100000000ULL) fail("kernel buffer in low 16 MB", kbuf);
+    a = kbuf;
+  }
   n = sz;
-  if ((s = f->Read(f, &n, (void *)KLOAD)) || n != sz) fail("kernel read", s);
+  if ((s = f->Read(f, &n, (void *)(kbuf ? kbuf : KLOAD))) || n != sz) fail("kernel read", s);
   f->Close(f);
   *size_out = sz;
   return a;
@@ -139,6 +177,13 @@ static void gop_setup(TOS_EFI_INFO *inf) {
   EFI_GOP *g; EFI_GOP_MODE_INFO *mi; UINTN n; UINT32 m, best = 0xFFFFFFFF;
   memset_(inf, 0, sizeof(*inf));
   if (BS->LocateProtocol(&gGop, 0, (void **)&g)) { puts_("No GOP framebuffer.\n"); return; }
+  puts_("GOP modes (current "); putdec(g->Mode->Mode); puts_("):");
+  for (m = 0; m < g->Mode->MaxMode && m < 40; m++)
+    if (!g->QueryMode(g, m, &n, &mi)) {
+      puts_(" "); putdec(mi->HorizontalResolution); puts_("x"); putdec(mi->VerticalResolution);
+      puts_("/"); putdec(mi->PixelFormat);
+    }
+  puts_("\n");
   for (m = 0; m < g->Mode->MaxMode; m++)
     if (!g->QueryMode(g, m, &n, &mi) && mi->PixelFormat <= 1 &&
         mi->HorizontalResolution == 640 && mi->VerticalResolution == 480) { best = m; break; }
@@ -154,6 +199,8 @@ static void gop_setup(TOS_EFI_INFO *inf) {
   inf->height = mi->VerticalResolution;
   inf->pitch = mi->PixelsPerScanLine;
   inf->format = mi->PixelFormat;
+  puts_("Using "); putdec(inf->width); puts_("x"); putdec(inf->height); puts_(" pitch ");
+  putdec(inf->pitch); puts_(" format "); putdec(inf->format); puts_(" at "); puthex(inf->fb); puts_("\n");
 }
 
 static UINT32 e820_type(UINT32 t) {
@@ -240,8 +287,12 @@ static UINT32 menu(void) {
 EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   UINT64 ksz, mapbuf, gdt; UINTN msz, key, dsz, cap; UINT32 ver, mode, entry, i;
   UINT8 *k = (UINT8 *)KLOAD; EFI_STATUS s; TOS_EFI_INFO inf;
-  ST = st; BS = st->BootServices;
+  ST = st; BS = st->BootServices; img_h = img;
   BS->SetWatchdogTimer(0, 0, 0, 0);
+  {
+    CONSOLE_CONTROL *cc;
+    if (!BS->LocateProtocol(&gConCtl, 0, (void **)&cc)) cc->SetMode(cc, 0);  // text
+  }
   ST->ConOut->ClearScreen(ST->ConOut);
   {
     EFI_LOADED_IMAGE_PROTOCOL *li;
@@ -253,8 +304,17 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
     stack_at = sp;
   }
   mode = menu();
+  puts_("\nFirmware: ");
+  {
+    char v[64]; int j;
+    for (j = 0; j < 63 && ST->FirmwareVendor && ST->FirmwareVendor[j]; j++) v[j] = (char)ST->FirmwareVendor[j];
+    v[j] = 0; puts_(v);
+  }
+  puts_(" rev "); puthex(ST->FirmwareRevision); puts_(", UEFI "); puthex(ST->Hdr.Revision);
+  puts_("\nLoader at "); puthex(self_lo); puts_(", stack "); puthex(stack_at);
   puts_("\nLoading kernel...\n");
   load_kernel(open_root(img), &ksz);
+  if (kbuf) k = (UINT8 *)kbuf;
   if (*(UINT64 *)(k + K_GDT + 0x40) != 0x00209A0000000000ULL) fail("kernel layout (GDT) mismatch", *(UINT64 *)(k + K_GDT + 0x40));
   if (!(entry = find_entry32(k + 32, ksz - 32))) fail("no 32-bit entry", 0);
   mem_init_zero(k + 32);
@@ -268,6 +328,10 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   if (in_low(mapbuf, mapbuf + cap)) fail("map buffer in low 16 MB", mapbuf);
   if (in_low(self_lo, self_hi)) fail("loader image in low 16 MB", self_lo);
   if (in_low(stack_at - 0x10000, stack_at + 0x1000)) fail("loader stack in low 16 MB", stack_at);
+  if (kbuf && (self_lo < BOOT_RAM_LIMIT || stack_at < BOOT_RAM_LIMIT + 0x10000 || mapbuf < BOOT_RAM_LIMIT))
+    fail("loader below 0x97000", self_lo);
+  puts_("Map buffer "); puthex(mapbuf); puts_(", exiting boot services.\n");
+  log_save();
   for (i = 0; i < 4; i++) {
     msz = cap;
     if ((s = BS->GetMemoryMap(&msz, (EFI_MEMORY_DESCRIPTOR *)mapbuf, &key, &dsz, &ver))) fail("memory map", s);
@@ -276,6 +340,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   if (i == 4) fail("ExitBootServices", 0);
   // No firmware calls from here on.
   __asm__ volatile("cli");
+  if (kbuf) { memcpy_((void *)KLOAD, (void *)kbuf, ksz); k = (UINT8 *)KLOAD; }
   *(UINT32 *)(k + K_BOOT_SRC) = BOOT_SRC_HARDDRV;
   *(UINT32 *)(k + K_BOOT_BLK) = mode;
   *(UINT32 *)(k + K_RUN_LEVEL) = 1 | (inf.sig ? 2 : 0);  // RLF_16BIT, RLf_VGA = graphics

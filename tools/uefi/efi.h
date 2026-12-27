@@ -107,9 +107,10 @@ typedef struct EFI_FILE_PROTOCOL {
   EFI_STATUS(EFIAPI *Open)(struct EFI_FILE_PROTOCOL *, struct EFI_FILE_PROTOCOL **, CHAR16 *,
                            UINT64 Mode, UINT64 Attr);
   EFI_STATUS(EFIAPI *Close)(struct EFI_FILE_PROTOCOL *);
-  void *Delete;
+  EFI_STATUS(EFIAPI *Delete)(struct EFI_FILE_PROTOCOL *);
   EFI_STATUS(EFIAPI *Read)(struct EFI_FILE_PROTOCOL *, UINTN *, void *);
-  void *Write, *GetPosition, *SetPosition;
+  EFI_STATUS(EFIAPI *Write)(struct EFI_FILE_PROTOCOL *, UINTN *, void *);
+  void *GetPosition, *SetPosition;
   EFI_STATUS(EFIAPI *GetInfo)(struct EFI_FILE_PROTOCOL *, EFI_GUID *, UINTN *, void *);
 } EFI_FILE_PROTOCOL;
 
