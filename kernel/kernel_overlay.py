@@ -513,17 +513,34 @@ new_bp="""  mem_heap_limit=code_heap_limit-1;
 assert bp.count(old_bp)==1
 (out/'BlkPool.HC').write_text(bp.replace(old_bp,new_bp),encoding='latin1')
 files=['DskBlkDev','DskDrv','DskBlk','DskFmt','MakeBlkDev','DskAddDev','DskNVMe','DskUsb']
-# HP workaround: an application core takes a General Protection fault right after
-# "MultiCore Start". Cause NOT known. It is not the trampoline page being reserved:
-# the HP's E820 (docs/hp-hardware/nic-dmesg-iomem.txt) lists 0x90000-0x9FFFF usable,
-# so MP_VECT_ADDR 0x97000 is ordinary RAM there. This turns multicore off in EVERY
-# kernel built here, VMs included, which TempleOS itself never does (kernel D is
-# already the NoMP choice). Remove once the HP fault is diagnosed.
+# Multicore: KInts.HC's asm loads the address of dev with "MOV EAX,&dev", and the kernel
+# compiler emits no relocation for that 32-bit immediate (checked in Kernel.BIN.C's patch
+# table, 26 Dec 2026), so it holds &dev minus the boot base. Core 0 never runs that path,
+# but each application core does on its first timer tick (and on a wake IPI): it read a
+# junk LAPIC address and took a General Protection fault, which is why multicore had
+# been turned off here. The kernel now corrects both immediates itself before the
+# interrupt vectors are set; verified on the HP: 8 cores run jobs, no faults.
+kip=base.parent/'KInts.HC'
+ki=kip.read_text(encoding='latin1')
+old='U0 IntInit2()\n{'
+assert ki.count(old)==1
+ki=ki.replace(old,'''U0 IntDevFix(U8 *p)
+{//"MOV EAX,&dev" then "MOV EDX,LAPIC_EOI": put the real &dev in. See kernel_overlay.py.
+  I64 i;
+  for (i=0;i<0x80;i++)
+    if (p[i]==0xB8 && p[i+5]==0xBA && *(p+i+6)(U32 *)==LAPIC_EOI) {
+      *(p+i+1)(U32 *)=&dev;
+      return;
+    }
+}
+
+U0 IntInit2()
+{
+  IntDevFix(INT_WAKE);
+  IntDevFix(IRQ_TIMER);''')
+(out/'KInts.HC').write_text(ki,encoding='latin1')
 km=out/'KMain.HC'
 k=(km if km.exists() else base.parent/'KMain.HC').read_text(encoding='latin1')
-old='    if (!kernel_cfg->opts[CFG_NO_MP])\n'
-assert k.count(old)==1
-k=k.replace(old,'    if (0) //HP: single-core, see kernel_overlay.py\n',1)
 # Reboot: upstream resets through port 0x92 only, which the HP's AMD chipset ignores, so
 # Reboot hung there. Port 0xCF9 is the chipset's reset control (2: prepare, 6: hard reset);
 # tested on the HP 26 Dec 2026: it restarts and boots back unattended.
@@ -543,5 +560,6 @@ stage+='Copy("T:/Display.HC","%C:/Kernel/Display.HC.Z");\n'
 stage+='Copy("T:/PCIBIOS.HC","%C:/Kernel/PCIBIOS.HC.Z");\n'
 stage+=''.join(f'Copy("T:/{n}.HC","%C:/Adam/Opt/Boot/{n}.HC.Z");\n' for n in ['BootMHD','BootMHD2','BootHD','BootMHDIns'])
 stage+='Copy("T:/KMain.HC","%C:/Kernel/KMain.HC.Z");\n'
+stage+='Copy("T:/KInts.HC","%C:/Kernel/KInts.HC.Z");\n'
 for d in 'CD':
     (out/f'Stage{d}.HC').write_text(stage.replace('%C',d))
