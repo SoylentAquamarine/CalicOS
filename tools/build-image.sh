@@ -93,6 +93,24 @@ sudo mkdir -p /mnt/u/EFI/BOOT; sudo cp uefi/BOOTX64.EFI /mnt/u/EFI/BOOT/; sudo u
 sh uefi/add-esp.sh img.raw uefi/BOOTX64.EFI >/dev/null	# EFI System Partition for the HP's NVMe
 sha256sum img.raw" | tee "$OUT/templeos-$REV.sha256"
 
+echo "== 7b. check the image: the typed steps above have fixed waits and no answers, so look"
+# A slow VM makes a typed line land in the wrong place without any error. Here every file the
+# steps should have made must exist and not be empty, on C and on D, or the build stops.
+ssh "cd ~/$R; sudo mkdir -p /mnt/chk; miss=
+dstart=\$(sfdisk -d img.raw | sed -n 's/^img.raw2 *: *start= *\\([0-9]*\\).*/\\1/p')
+for P in C:63 D:\$dstart; do
+  L=\${P%%:*}; O=\${P#*:}
+  sudo mount -o loop,ro,offset=\$((O*512)) img.raw /mnt/chk || { echo \"cannot mount \$L\"; exit 1; }
+  for f in Kernel.BIN.C Home/Once.HC.Z Home/NetBoot.HC Home/BootLog.HC Home/Classic.HC \\
+	Home/Drivers/MakeDrivers.HC Home/Net/MakeNet.HC Home/Settings/MakeSettings.HC Home/Ssh/MakeSsh.HC Home/Ssh/Keys.HC; do
+    [ -s /mnt/chk/\$f ] || miss=\"\$miss \$L:/\$f\"
+  done
+  [ \$L = C ] && for f in 0000Boot/BootMHD2.BIN.C EFI/BOOT/BOOTX64.EFI; do [ -s /mnt/chk/\$f ] || miss=\"\$miss C:/\$f\"; done
+  sudo umount /mnt/chk
+done
+[ -z \"\$miss\" ] || { echo \"MISSING FROM IMAGE:\$miss\"; exit 1; }
+echo 'image contents ok'"
+
 echo "== 8. boot test in TempleHP (no IDE, SATA + NVMe like the HP)"
 ssh "cd ~/$R; V=TempleHP; VBoxManage storageattach \$V --storagectl SATA --port 0 --device 0 --medium none
 VBoxManage closemedium disk vm/TempleHP/key.vdi --delete >/dev/null 2>&1
