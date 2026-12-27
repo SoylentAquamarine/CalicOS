@@ -3,9 +3,10 @@ OnceExe;
 Adam("public extern U0 UsbRep();public extern U0 NVKRep();"
       "public extern U8 *UsbLogTxt();public extern I64 UsbLet();");
 
-try
+try {
   Adam("ExeFile(\"%s/BootLog.HC\");",blkdev.home_dir);
-catch
+  Adam("boot_once_task=0x%X;",Fs);
+} catch
   Fs->catch_except=TRUE;
 //Boot menu digit, passed by BootMHD2/BootHD in sys_boot_blk.
 switch (sys_boot_blk) {
