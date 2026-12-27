@@ -76,6 +76,15 @@ def lowloc(name,seg):
 fix('Adam/Opt/Boot/BootMHD.HC',[lowloc('BOOT_HIGH_LOC_MHD','0x0060')])
 fix('Adam/Opt/Boot/BootMHD2.HC',[lowloc('BOOT_HIGH_LOC_MHD2','0x0100'),
  ('BMHD2_PAGE:\t\tDU8\t0;\n','BMHD2_PAGE:\t\tDU8\t0;\nBMHD2_SEL:\t\tDU8\t0;\n'),
+ # No key in 5 s (91 BIOS ticks) means 1. A Mac booting this disk through Boot Camp's BIOS
+ # mode has no keyboard here, and the menu waited forever. The poll count is a backstop in
+ # case the BIOS tick counter at 0000:046C does not run.
+ ('BMHD2_GETCHAR:\n\tXOR\tAH,AH\n\tINT\t0x16\n',
+  'BMHD2_GETCHAR:\n\tPUSH\tES\n\tXOR\tAX,AX\n\tMOV\tES,AX\n\tMOV\tDX,U16 ES:[0x46C]\n'
+  '\tMOV\tECX,4000000\n@@01:\tMOV\tAH,1\n\tINT\t0x16\n\tJNZ\t@@03\n'
+  '\tMOV\tAX,U16 ES:[0x46C]\n\tSUB\tAX,DX\n\tCMP\tAX,91\n\tJAE\t@@02\n'
+  '\tDEC\tECX\n\tJNZ\t@@01\n@@02:\tMOV\tAL,\'1\'\n\tJMP\t@@04\n'
+  '@@03:\tXOR\tAH,AH\n\tINT\t0x16\n@@04:\tPOP\tES\n'),
  ('\tAND\tEAX,7\n','\tAND\tEAX,7\n\tMOV\tU8 [BMHD2_SEL-BMHD2_START],AL\n'),
  # The menu digit rides in byte 0x41 (unused BPB byte) of the BootHD sector
  # just read, then in EBX to the kernel's sys_boot_blk. BIOS memory such as
@@ -151,7 +160,7 @@ fix('Adam/Opt/Boot/BootMHDIns.HC',[(r"""      j=0;
       _q[2]=_q[1];
       _q[3]=Let2Drv('D')->drv_offset;
       CatPrint(menu_ptr,"1. Standard desktop\n\r2. Command line\n\r"
-	    "3. Safe mode\n\r\n\rSelection:");""")])
+	    "3. Safe mode\n\r\n\rSelection (1 in 5 s):");""")])
 # Upstream bug: the top of mapped space is only rounded when 1 GB pages are used
 # (that code is commented out), so with 2 MB pages and an E820 map that does not
 # end on a 2 MB boundary (HP: 0x25F340000) the uncached alias, placed just below
