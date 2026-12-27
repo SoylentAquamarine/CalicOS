@@ -91,3 +91,9 @@ Upstream archive commit c26482bb6ad3f80106d28504ec5db3c6a360732c. Searched 24 ca
 - Demo/AcctExample/TOS/TOSHolySpirit.HC, TOSIns.HC, TOSExt.HC, TOSNIST.HC, TOSBlog.HC and TOSMisc.HC: inspect novelty entropy, code jumps, reward/blog features; isolate demos from core.
 - Christ: Doc/Date.DD and Doc/TimeDate.DD describe date epoch; neutralize wording without changing representation. Jesus, prayer, divine, hymn, scripture, prophet, altar, worship, heaven and offering appear in documentation/vocabulary; preserve historical and corpus material separately. Lord, angel, demon, hell, Moses and Egypt need contextual review; substring matches such as demo and HelloWorld are not religious identifiers. Satan had no indexed matches.
 - Documentation review targets: Charter, Demands, Strategy, Welcome, WhyNotMore, Credits, Snd, StdTempleOSPC, God, Features, StandBy, HSNotes. Separate historical author statements from current technical documentation.
+
+## Compiler source audit additions
+- Compiler/AsmInit.HC: adam_task; Compiler/CExcept.HC: AdamErr, RLf_ADAM_SERVER. Include in approved Init migration.
+- Compiler/Lex.HC: Psalmody and PsalmodyFile; include lexer integration in MusicEditor migration.
+- Compiler/CInit.HC, CMain.HC, CMisc.HC, CompilerA.HH, OptPass012.HC, OptPass3.HC, OptPass4.HC: HolyC and typecast identifiers; retain under approved HolyC exception.
+- Additional 12 compiler files scanned directly; full source audit remains incomplete.
