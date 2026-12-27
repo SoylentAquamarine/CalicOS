@@ -20,7 +20,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 ## Next, in this order
 
-1. [ ] **Video and windows.** A graphics layer, higher resolution, full colour, then a proper windowing environment, on the HP and the MacBook Pro. Steve moved this ahead of the firewall on 27 December 2026. See [docs/VIDEO.md](docs/VIDEO.md).
+1. [ ] **Video and windows.** A graphics layer, higher resolution, full colour, then a proper windowing environment. Split into three parts: display driver, graphics layer, window manager with the desktop on top. Built in VirtualBox first, in the background, then brought to the HP and the MacBook Pro. Steve moved this ahead of the firewall on 27 December 2026. See [docs/VIDEO.md](docs/VIDEO.md).
 2. [ ] **Firewall**, with its own icon in Settings. Replaces the temporary fence. A second one on the laptop. See [network/FIREWALL.md](network/FIREWALL.md).
 3. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
 4. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
@@ -38,6 +38,29 @@ An item is ticked only when it works and is tested. Each one gets a design first
 - [ ] Load a driver only when its hardware is present
 - [ ] Try it on a real computer
 - [ ] Chipset and power (ACPI): proper switch-off and power settings. On hold until we use real hardware
+
+## VirtualBox hardware sweep
+
+Steve has asked Claude Code to do this. It runs in the background. The aim is a broad set of drivers, so CalicOS runs on anything VirtualBox can offer. It also gives us one tested procedure for new hardware, to use again on real machines.
+
+For each piece of hardware: start the CalicOS image in a VM that has it, see what works, write or fix the driver, test it, record the result, and go on to the next. Rerun the earlier ones at the end.
+
+| Kind | What VirtualBox offers |
+|---|---|
+| Video | VBoxVGA, VMSVGA, VBoxSVGA. Goes with [docs/VIDEO.md](docs/VIDEO.md) |
+| Network | AMD PCnet Am79C970A and Am79C973, Intel 82540EM, 82543GC and 82545EM, virtio |
+| Sound | Sound Blaster 16, AC97, Intel HD Audio |
+| Storage | PIIX3, PIIX4, ICH6, AHCI (SATA), NVMe, LSI Logic, LSI Logic SAS, BusLogic, virtio, USB, floppy |
+| USB | OHCI, EHCI, xHCI |
+| Mouse and keyboard | PS/2, USB mouse, USB tablet, USB multi-touch |
+| Start-up | Old BIOS and UEFI |
+
+List from the [VirtualBox manual](https://www.virtualbox.org/manual/ch08.html), 27 December 2026. Check it against the installed version.
+
+- [ ] Every row tested, with the results in a table here or in `docs/`
+- [ ] A short procedure for adding a driver, taken from doing it
+
+A driver that passes in VirtualBox is not proven on a real card.
 
 ## Running programs written in C
 

@@ -1,6 +1,6 @@
 # Video and windows: roadmap
 
-Status: plan only, 27 December 2026. No code exists yet. This is the next thing to build, see [ROADMAP.md](../ROADMAP.md).
+Status: plan only, 27 December 2026. None of the new parts exist yet. This is the next thing to build, see [ROADMAP.md](../ROADMAP.md).
 
 **Goal:** a sharper, larger desktop with proper windows, on both the HP and the 2009 MacBook Pro. Get the most out of one simple driver that works on both before writing one for a particular graphics chip.
 
@@ -25,39 +25,62 @@ So the framebuffer already works. What holds us at 640x480 is our own code, not 
 
 **A limit to plan around:** the firmware can only change the resolution *before* CalicOS takes over the machine. The framebuffer keeps working afterwards, but its size is fixed until the next restart ([OSDev](https://wiki.osdev.org/GOP)). Changing it live needs a driver for the chip.
 
-## The design
+## The design: three parts
 
 ```
-desktop, windows, programs
+desktop: taskbar, Start menu, icons, Settings     an ordinary program
+other programs
           |
-   graphics layer        one set of drawing functions, any size, 32-bit colour
+3. WINDOW MANAGER     which windows are open, which is on top, who gets mouse and keys
           |
-   display driver        "here is my screen, its size, and how to update it"
+2. GRAPHICS LAYER     draws lines, text and pictures, any size, 32-bit colour
+          |
+1. DISPLAY DRIVER     "here is my screen, its size, and how to update it"
      |        |        |
- framebuffer  VGA   chip drivers (later)
+ framebuffer  VGA   chip drivers: VirtualBox first, HP and MacBook later
 ```
+
+TempleOS has all of this mixed together in its core, with 640x480 and 16 colours assumed throughout. Separating the parts and removing that assumption is most of the work.
+
+Linux splits the job into separate programs that send each other messages (X server, window manager, desktop). We don't need that. All three parts live inside the one system, and programs call them directly. That is simpler and suits TempleOS. The price: until there are walls between programs, a bad program can take the screen down with it.
 
 - Programs ask the layer how big the screen is. Nobody assumes 640x480.
 - Display drivers register with `HwBus`, the way sound and network cards do. If no chip driver claims the card, the framebuffer driver is used.
 - A chip driver only has to do more than the framebuffer. If it fails, we fall back to the framebuffer.
 - **Old programs keep working.** They get a 640x480, 16-colour picture, enlarged or shown in a window.
 
+## VirtualBox first, then the real machines
+
+Steve decided this on 27 December 2026. The three parts are built and tested in VirtualBox, in the background, without tying up the HP. VirtualBox is the practice run: we go through the whole procedure once, and the framework is then ready for the HP and the MacBook.
+
+- **Carries over to the real machines:** the graphics layer, the framebuffer driver, higher resolution, full colour, the window manager and the desktop. None of it depends on a particular chip.
+- **Doesn't carry over:** the driver for VirtualBox's own video card. What carries over is the way of doing it: how a driver is found, started, tested, and dropped if it fails.
+- **Must still be checked on real machines:** which resolutions their firmware offers, speed, and colour order. A pass in VirtualBox doesn't count as a pass on the HP or the MacBook.
+
+This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#virtualbox-hardware-sweep). VirtualBox's video cards are part of that sweep. Use a VM of its own, so the two don't disturb each other.
+
 ## Steps, in order
 
-Each step is tested on both machines, and in the QEMU tests, before the next one starts.
+### A. In VirtualBox, in the background
 
-1. [ ] **Know the screens.** Record every resolution the firmware offers on the HP and the MacBook, the one we get, and how long a full redraw takes. The loader already prints the list.
-2. [ ] **The graphics layer.** Put today's 640x480 output behind it, with nothing looking different. This is the step the rest stands on.
+1. [ ] **Know the screens.** Record every resolution the VM's firmware offers, the one we get, and how long a full redraw takes. The loader already prints the list. Do it with both UEFI and old BIOS start.
+2. [ ] **Separate the three parts.** Put today's 640x480 output behind the graphics layer and the framebuffer driver, with nothing looking different. The rest stands on this step.
 3. [ ] **Higher resolution.** The loader picks the screen's own size, or one saved in Settings, instead of 640x480. A choice that doesn't work must go back to 640x480 by itself, like the try-once kernel does.
 4. [ ] **Full colour.** 32-bit colour for new drawing. The 16 colours stay for old programs.
 5. [ ] **Faster updates.** Redraw only the parts that changed. Look at write-combining memory for the framebuffer. Measure before and after.
-6. [ ] **Windows.** Move, resize, overlap, minimise, a taskbar that switches between programs, and mouse and keyboard working everywhere. Move the classic desktop onto it.
-7. [ ] **Fonts and icons** that suit the larger screen.
-8. [ ] **Display page in Settings**, a help page, and a guide.
+6. [ ] **The first chip driver:** one VirtualBox video card, found by its PCI number. Proves that a chip driver plugs in under the graphics layer, and that we fall back to the framebuffer when it fails. Write down the procedure.
+7. [ ] **Window manager.** Move, resize, overlap, minimise, switch between programs, with mouse and keyboard working everywhere. Gets its own design first.
+8. [ ] **Desktop.** Move the classic desktop onto it, with a working taskbar, and fonts and icons that suit a larger screen.
+9. [ ] **Display page in Settings**, a help page, and a guide.
 
-Steps 1 to 5 are the video part. Step 6 is the windowing environment and is the largest. It gets its own design first.
+### B. On the HP and the MacBook Pro
 
-## Chip drivers: later, and only if we need them
+10. [ ] **Know the real screens.** Step 1 again, on both machines. It is quick and only reads, so it can be done at any time.
+11. [ ] **Run steps 2 to 5 there** as each one passes in VirtualBox, using the try-once kernel, so a failure goes back to the old one.
+12. [ ] **Window manager and desktop** on both machines.
+13. [ ] **Decide about chip drivers**, using the measurements. See below.
+
+## Chip drivers for the real machines: later, and only if we need them
 
 Both would bring live resolution changes and faster drawing. Neither is needed for the steps above.
 
@@ -66,7 +89,7 @@ Both would bring live resolution changes and faster drawing. Neither is needed f
 | HP EliteDesk | AMD Raven Ridge, Radeon Vega, `1002:15dd` | Very large. AMD's display code alone was [about 132,000 lines](https://www.phoronix.com/news/AMDGPU-DC-Pull-Request-4.15) when it was submitted to Linux |
 | 2009 MacBook Pro | NVIDIA. The board uses the MCP79 chipset. **Exact chip to be confirmed from its boot log**; some models have two | Probably the easier one to start with. The open-source nouveau driver lists screen setup and basic 2D as [done for the NV50 family](https://nouveau.freedesktop.org/FeatureMatrix.html). Check that the chip belongs to it |
 
-Decide after step 5, using the measurements. If the framebuffer is fast enough, leave this alone.
+Decide at step 13. If the framebuffer is fast enough, leave this alone.
 
 ## Learn from
 
