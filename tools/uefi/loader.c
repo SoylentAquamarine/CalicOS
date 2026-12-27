@@ -315,6 +315,47 @@ static void usb_dma_off(void) {
       }
 }
 
+// Apple firmware: make this loader the startup disk, as Startup Disk / bless does, so the
+// Mac boots it without Option held. Apple keeps the startup disk as a raw device path in
+// the NVRAM variable efi-boot-device-data: here the partition's path, then this file's.
+// Written only when it differs (flash wear). A PRAM reset (Cmd-Opt-P-R) clears it.
+static EFI_GUID gDevPath = {0x09576E91, 0x6D3F, 0x11d2, {0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B}};
+static EFI_GUID gAppleBoot = {0x7C436110, 0xAB2A, 0x4BBB, {0xA8, 0x80, 0xFE, 0x41, 0x99, 0x5C, 0x9F, 0x82}};
+typedef EFI_STATUS (EFIAPI *GETVAR)(CHAR16 *, EFI_GUID *, UINT32 *, UINTN *, void *);
+typedef EFI_STATUS (EFIAPI *SETVAR)(CHAR16 *, EFI_GUID *, UINT32, UINTN, void *);
+static UINTN dp_len(UINT8 *p, int with_end) {  // bytes up to (and maybe with) the end node
+  UINTN n = 0, l;
+  while (n < 1024) {
+    l = p[n + 2] | p[n + 3] << 8;
+    if (p[n] == 0x7F && p[n + 1] == 0xFF) return with_end ? n + 4 : n;
+    if (l < 4) return 0;
+    n += l;
+  }
+  return 0;
+}
+static void apple_bless(EFI_HANDLE img) {
+  EFI_LOADED_IMAGE_PROTOCOL *li; UINT8 *dev, *file, buf[1024], old[1024];
+  UINTN a, b, n = sizeof(old), i; UINT32 attr;
+  void **rt = (void **)ST->RuntimeServices;
+  CHAR16 *v = ST->FirmwareVendor;
+  static CHAR16 name[] = L"efi-boot-device-data";
+  if (!v || v[0] != 'A' || v[1] != 'p' || v[2] != 'p' || v[3] != 'l' || v[4] != 'e' || !rt) return;
+  if (BS->HandleProtocol(img, &gLoadedImage, (void **)&li) || !li->FilePath) return;
+  if (BS->HandleProtocol(li->DeviceHandle, &gDevPath, (void **)&dev)) return;
+  file = (UINT8 *)li->FilePath;
+  a = dp_len(dev, 0); b = dp_len(file, 1);
+  if (!a || !b || a + b > sizeof(buf)) return;
+  for (i = 0; i < a; i++) buf[i] = dev[i];
+  for (i = 0; i < b; i++) buf[a + i] = file[i];
+  // Runtime services: 24-byte header, then GetVariable is the 7th entry, SetVariable the 9th.
+  if (!((GETVAR)rt[3 + 6])(name, &gAppleBoot, &attr, &n, old) && n == a + b) {
+    for (i = 0; i < n && old[i] == buf[i]; i++);
+    if (i == n) { puts_("\nStartup disk: already this one"); return; }
+  }
+  if (((SETVAR)rt[3 + 8])(name, &gAppleBoot, 7, a + b, buf)) puts_("\nStartup disk: not saved");
+  else puts_("\nStartup disk: saved, the Mac will boot this without Option");
+}
+
 // Try once: \TRYNEW present -> delete it, boot \KernelNew.BIN.C. If the delete
 // fails, do not try (a hang would then repeat forever).
 static int try_new(EFI_FILE_PROTOCOL *root) {
@@ -407,6 +448,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
     }
     stack_at = sp;
   }
+  apple_bless(img);
   mode = menu();
   puts_("\nFirmware: ");
   {
