@@ -216,6 +216,7 @@ U0 E1000Add(I64 dev_id)
 }
 E1000Add(0x100E);	//82540EM: VirtualBox, QEMU
 E1000Add(0x100F);	//82545EM: VMware. Not tested.
+E1000Add(0x1004);	//82543GC: VirtualBox
 E1000Add(0x10D3);	//82574L: QEMU's e1000e, many boards from 2009 on
 //Intel network chips built into the chipset (82577 to I219), 2009 to now. They keep the legacy
 //send and receive lists used here. NOT TESTED ON HARDWARE.

@@ -1,5 +1,5 @@
 //Boot log: runs in the Adam task (via Once.HC) so the writer task lives on.
-//Writes USB log, drives and mouse state to BootLog.TXT on the USB stick
+//Writes USB log, drives and mouse state to BootLog.TXT on the USB stick, else on C:
 //only (never the NVMe): at boot, then every 10 s, but only when something changed.
 //After boot the BootLog task is the only writer: FAT32 has no journal, and the stick is
 //where we look after a crash, so it is written as rarely as possible and never by two tasks.
@@ -90,7 +90,8 @@ U0 BootLogSave()
   I64 i,l=UsbLet;
   U8 *s,*f,*name,*t=UsbLogTxt;
   CDrv *dv;
-  if (!l) return;
+  if (!l)	//No stick (a disk install, a VM): the boot drive
+    l='C';
   s=CAlloc(StrLen(t)+8192+16384+40000);
   CatPrint(s,"%s\nDrives:\n",t);
   for (i=0;i<26;i++) {
