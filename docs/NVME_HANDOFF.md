@@ -1,3 +1,5 @@
+**Out of date (last updated 25 Dec 2026, 21:52).** Since then: in-kernel NVMe (`kernel/DskNVMe.HC`), TempleOS installed on the HP's NVMe and booting under UEFI, SSH, RTL8168 receive. Current state: [CHANGELOG.md](../CHANGELOG.md). Kept for its history.
+
 # NVMe project checkpoint for the next developer ? 25 December 2026, 20:32 Eastern
 
 ## Update 21:45: HP deployed (in-kernel NVMe), awaiting first real boot

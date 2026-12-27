@@ -6,7 +6,7 @@ Reading the TempleOS source code, and running it in VirtualBox.
 
 Website: https://soylentaquamarine.github.io/templeos-lab/
 
-TempleOS is a 64-bit operating system written by Terry A. Davis, including its own language (HolyC), compiler, file system, editor and graphics. He released it into the public domain. This project studies it. It is not a fork, and it does not contain a copy of the source or the disc image.
+TempleOS is a 64-bit operating system written by Terry A. Davis, including its own language (HolyC), compiler, file system, editor and graphics. He released it into the public domain. This project started as a study of it, and has since grown into a lab build that runs on real hardware: drivers, networking, SSH, NVMe and UEFI boot (see [CHANGELOG.md](CHANGELOG.md)). The repository holds only our own code; kernel changes are generated from the upstream source at build time ([kernel/](kernel/README.md)), and it contains no copy of the source or the disc image.
 
 ## What is here
 

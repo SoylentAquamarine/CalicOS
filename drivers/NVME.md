@@ -1,4 +1,4 @@
-**Historical bring-up log.** See [current storage results and next task](../docs/NVME_HANDOFF.md). Raw I/O passed on a disposable VM. FAT32 integration is incomplete. Boot work is deferred.
+**Historical bring-up log.** The NVMe driver that runs is `kernel/DskNVMe.HC`; the probe-only `drivers/NVMe.HC` described below was removed on 26 Dec 2026. Current state: [CHANGELOG.md](../CHANGELOG.md).
 
 # NVMe support: bring-up log and plan
 

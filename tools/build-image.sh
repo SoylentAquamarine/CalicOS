@@ -24,7 +24,7 @@ type_line() { # type_line WAIT  (line on stdin), screenshot to $OUT/last.png
 }
 
 echo "== 1. kernel overlay"
-command scp -q tools/tstype.sh tools/nvme-test/kernel_overlay.py tools/nvme-test/DskNVMe.HC tools/nvme-test/DskUsb.HC linuxbox:$R/
+command scp -q tools/tstype.sh kernel/kernel_overlay.py kernel/DskNVMe.HC kernel/DskUsb.HC linuxbox:$R/
 ssh "mkdir -p ~/$R/uefi"; command scp -q tools/uefi/efi.h tools/uefi/loader.c tools/uefi/tramp.S tools/uefi/build.sh linuxbox:$R/uefi/
 ssh "cd ~/$R && rm -rf ovl && DIAG=$DIAG python3 kernel_overlay.py upstream ovl >/dev/null"
 rm -rf "$OUT/ovl"; command scp -q -r linuxbox:$R/ovl "$OUT/ovl"
