@@ -24,7 +24,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 2. [ ] **Firewall**, with its own icon in Settings. Replaces the temporary fence. A second one on the laptop. See [network/FIREWALL.md](network/FIREWALL.md).
 3. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
 4. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
-5. [ ] **Walls between programs (memory protection).** See below. Decide the design before the browser, because the browser needs it most.
+5. [ ] **Memory protection between programs, with a task manager.** Page tables, so one bad program can't damage the others. See [Walls between programs](#walls-between-programs). Decide the design before the browser, because the browser needs it most.
 6. [ ] **Encryption (TLS).** Port a small, proven library. We don't invent our own.
 7. [ ] **Web browser**, simple: text, links, pictures.
 8. [ ] **Email.** Needs encryption, because it uses passwords.
@@ -131,6 +131,27 @@ A network changes that. But walls everywhere would mean replacing the kernel, an
 3. **Keep relying on the virtual machine** as the only wall.
 
 The first looks like the best fit. It isn't decided.
+
+**Steve's direction, 27 December 2026:** keep the simple, everything-in-ring-0 feel, like a Commodore 64 with more features. Add memory protection between programs using page tables, and build a task manager with it.
+
+What that can and can't do:
+
+- **It catches accidents.** A program that writes outside its own memory is stopped, instead of quietly damaging something else.
+- **It doesn't stop an attack.** Code in ring 0 can change the page tables and switch the protection off. So the browser and email, which handle files and pages from strangers, still need a stronger box, such as ring 3 for those programs only.
+- **Old programs** share pointers with the system and each other, so they won't all run behind a wall. Protection has to be something a program can be started with or without.
+- **Start small:** make the kernel's own code read-only, leave address 0 unmapped so a common bug is caught at once, and put an unused page at the end of each stack. Measure what breaks before going further. (Read-only pages only bind ring 0 when the processor's write-protect bit is on.)
+
+### Task manager
+
+Builds on `TaskRep`, which already lists every task with its memory use and a link that kills it.
+
+- [ ] A window listing programs, with memory and processor use for each, and for each processor core
+- [ ] End a program and get its memory back
+- [ ] Opens even when a program is stuck. TempleOS tasks take turns voluntarily, so one that never gives up its turn can hold up everything on its core. This needs a way to interrupt it
+- [ ] Says which program was stopped by memory protection, and why
+- [ ] Protects the tasks the system can't run without
+
+The list and the End button don't depend on memory protection, so they can come earlier.
 
 Steve said on 25 December 2026 that this has to be done once there is networking. So the design must be settled before the browser and email are built.
 
