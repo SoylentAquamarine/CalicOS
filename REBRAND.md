@@ -76,3 +76,7 @@ Planning only. No source changes, repository rename or final logo approval are i
 - GodSong → RandomSong (automatic music generator; preserve functionality).
 
 - GodWord → RandomWord; GodWordStr → RandomWordStr. Preserve functionality pending any separate removal decision.
+
+## Core dependency policy (approved)
+
+No core system feature may depend on random word, music, Bible passage, oracle, or similar novelty generators. Audit all callers and initialization dependencies, decouple core services, and replace any required randomness with a conventional RNG appropriate to its security requirements. Preserve the Bible corpus and manual music editor independently. Earlier generator rename approvals do not require retaining those generators; removal scope must be validated by dependency audit and build/boot tests.
