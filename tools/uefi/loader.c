@@ -328,6 +328,37 @@ static void wdt_arm(UINT32 sec) {
 static UINT64 self_lo, self_hi, stack_at;
 static int in_low(UINT64 a, UINT64 b) { return a < 0x1000000 && b > 0x100000; }
 
+// Our own identity page tables (2 MB pages, so also on CPUs without 1 GB pages),
+// loaded right after ExitBootServices. The firmware's may sit between 1 MB and
+// 16 MB, which the loader zeroes for the kernel: still using them there would
+// fault (seen as a reset on a 2009 MacBook Pro).
+static UINT64 pt_base;
+static void pt_build(UINT64 need_top) {
+  UINT64 gb = (need_top + 0x3FFFFFFFULL) >> 30, i, j, a = 0xFFFFFFFF, *pml4, *pdpt, *pd; EFI_STATUS s;
+  if (gb < 4) gb = 4;
+  if (gb > 512) gb = 512;
+  if ((s = BS->AllocatePages(AllocateMaxAddress, EfiLoaderData, 2 + gb, &a))) fail("page tables", s);
+  if (in_low(a, a + (2 + gb) * 4096)) fail("page tables in low 16 MB", a);
+  pml4 = (UINT64 *)a; pdpt = pml4 + 512; pd = pdpt + 512;
+  memset_(pml4, 0, (2 + gb) * 4096);
+  pml4[0] = (UINT64)pdpt | 3;
+  for (i = 0; i < gb; i++) {
+    pdpt[i] = (UINT64)(pd + i * 512) | 3;
+    for (j = 0; j < 512; j++) pd[i * 512 + j] = (i << 30 | j << 21) | 0x83;  // present, writable, 2 MB
+  }
+  pt_base = a;
+}
+
+// A 24x24 square at the top right of the screen, counted from the right: works
+// after ExitBootServices (no firmware calls), for machines that show nothing else.
+static void mark(TOS_EFI_INFO *f, UINT32 slot, UINT32 rgb) {
+  UINT32 *fb = (UINT32 *)f->fb, x, y, x0;
+  if (!f->sig || f->width < 64 + slot * 32) return;
+  x0 = f->width - 40 - slot * 32;
+  for (y = 16; y < 40; y++)
+    for (x = 0; x < 24; x++) fb[(UINT64)y * f->pitch + x0 + x] = rgb;
+}
+
 static UINT32 menu(void) {
   EFI_INPUT_KEY key; int t;
   puts_("\nTempleOS (UEFI)\n\n  1. Standard desktop\n  2. Command line\n  3. Safe mode\n\n"
@@ -398,6 +429,30 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   if (in_low(stack_at - 0x10000, stack_at + 0x1000)) fail("loader stack in low 16 MB", stack_at);
   if (kbuf && (self_lo < BOOT_RAM_LIMIT || stack_at < BOOT_RAM_LIMIT + 0x10000 || mapbuf < BOOT_RAM_LIMIT))
     fail("loader below 0x97000", self_lo);
+  {  // What the kernel will get: the memory map as build_e820 makes it now, and where
+     // the firmware keeps its CPU tables. Written to the log, for machines that fail later.
+    UINT64 cr3, top = 0x100000000ULL, e;
+    struct __attribute__((packed)) { UINT16 lim; UINT64 base; } gd, id;
+    __asm__ volatile("mov %%cr3,%0; sgdt %1; sidt %2" : "=r"(cr3), "=m"(gd), "=m"(id));
+    puts_("CR3 "); puthex(cr3); puts_(" GDT "); puthex(gd.base); puts_(" IDT "); puthex(id.base); puts_("\n");
+    msz = cap;
+    if (!BS->GetMemoryMap(&msz, (EFI_MEMORY_DESCRIPTOR *)mapbuf, &key, &dsz, &ver)) {
+      UINT8 *q;
+      puts_("Physical top "); puthex(build_e820((UINT8 *)mapbuf, msz, dsz, k));
+      puts_(", low_top "); puthex(low_top); puts_(", E801 "); putdec(*(UINT16 *)(k + K_E801));
+      puts_(" KB + "); putdec(*(UINT16 *)(k + K_E801 + 2)); puts_(" x 64 KB\n");
+      for (q = k + K_E820; *(UINT64 *)(q + 8); q += E820_SIZE) {
+        puthex(*(UINT64 *)q); puts_(" +"); puthex(*(UINT64 *)(q + 8)); puts_(" type "); putdec(q[16]); puts_("\n");
+      }
+    }
+    e = self_hi; if (e > top) top = e;
+    e = stack_at + 0x1000; if (e > top) top = e;
+    e = mapbuf + cap; if (e > top) top = e;
+    if (kbuf) { e = kbuf + ksz; if (e > top) top = e; }
+    if (inf.sig) { e = inf.fb + (UINT64)inf.pitch * inf.height * 4; if (e > top) top = e; }
+    pt_build(top);
+    puts_("Own page tables at "); puthex(pt_base); puts_("\n");
+  }
   puts_("Map buffer "); puthex(mapbuf); puts_(", exiting boot services.\n");
   log_save();
   for (i = 0; i < 4; i++) {
@@ -408,6 +463,8 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   if (i == 4) fail("ExitBootServices", 0);
   // No firmware calls from here on.
   __asm__ volatile("cli");
+  __asm__ volatile("mov %0,%%cr3" : : "r"(pt_base) : "memory");
+  mark(&inf, 1, 0xFFFFFF);  // white: boot services exited, own page tables in use
   if (kbuf) { memcpy_((void *)KLOAD, (void *)kbuf, ksz); k = (UINT8 *)KLOAD; }
   usb_dma_off();
   if (trying) wdt_arm(300);
@@ -429,6 +486,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   }
   gdt = KBASE + K_GDT - 32;
   *(UINT64 *)(k + K_GDT_PTR + 2) = gdt;
+  mark(&inf, 0, 0x00FF00);  // green: entering the kernel
   memcpy_((void *)TRAMP, tramp_start, tramp_end - tramp_start);
   ((void (*)(UINT64, UINT64))TRAMP)((UINT64)(k + K_GDT_PTR), entry);
   return 0;
