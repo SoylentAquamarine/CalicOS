@@ -84,11 +84,13 @@ command scp -q linuxbox:/tmp/menu.png "$OUT/menu.png"
 cp "$OUT/option1.png" "$OUT/desktop.png"
 
 echo "== 7. export image"
+command scp -q tools/uefi/add-esp.sh linuxbox:$R/uefi/
 ssh "cd ~/$R; VBoxManage controlvm TempleStorage poweroff >/dev/null 2>&1; sleep 3; rm -f img.raw
 VBoxManage clonemedium disk vm/TempleStorage/system.vdi ~/$R/img.raw --format RAW >/dev/null 2>&1
 # UEFI boot: EFI/BOOT/BOOTX64.EFI on partition C (LBA 63)
 sh uefi/build.sh >/dev/null; sudo mkdir -p /mnt/u; sudo mount -o loop,offset=32256 img.raw /mnt/u
 sudo mkdir -p /mnt/u/EFI/BOOT; sudo cp uefi/BOOTX64.EFI /mnt/u/EFI/BOOT/; sudo umount /mnt/u
+sh uefi/add-esp.sh img.raw uefi/BOOTX64.EFI >/dev/null	# EFI System Partition for the HP's NVMe
 sha256sum img.raw" | tee "$OUT/templeos-$REV.sha256"
 
 echo "== 8. boot test in TempleHP (no IDE, SATA + NVMe like the HP)"

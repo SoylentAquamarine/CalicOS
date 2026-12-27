@@ -4,7 +4,8 @@
 //NVMe mounts the NVMe first as C (see DskNVMe.HC, BootOnNVMe).
 //
 //ERASES the start of the NVMe. Run from the stick, over SSH:
-//  ExeFile("C:/Home/NvInstall.HC"); NvInstall;     (starts a task, returns at once)
+//  ExeFile("C:/Home/NvInstall.HC");                (its own line: a line is compiled first)
+//  NvInstall;                                      (starts a task, returns at once)
 //  NvInstallRep;                                   (progress; "done" or "FAILED" at the end)
 //Then reboot and pick the NVMe in the BIOS boot menu (F9).
 
@@ -16,6 +17,19 @@ Bool nvi_busy=FALSE,nvi_ok=FALSE;
 F64 nvi_t0=0;
 U8 nvi_msg[256];
 nvi_msg[0]=0;
+
+I64 NvISym(U8 *name)
+{//Address of a kernel function. The kernel's disk transports have no prototypes for us.
+  CHashExport *e=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (e)
+    return e->val;
+  return 0;
+}
+
+Bool (*nvi_usb)(U8 *buf,I64 blk,I64 cnt,Bool wr)=NvISym("UsbXfer");
+Bool (*nvi_nvk)(U8 *buf,I64 blk,I64 cnt,Bool wr)=NvISym("NVKXfer");
+Bool (*nvi_onnvme)()=NvISym("BootOnNVMe");
+I64 *nvi_nvk_blks=NvISym("nvk_blks");	//Size of the NVMe. Known even when it has no partitions
 
 CBlkDev *NvIFind(Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr))
 {//The block device whose transport is cb.
@@ -42,22 +56,24 @@ Bool NvIStep(CBlkDev *src,CBlkDev *dst,U8 *buf,U8 *chk,I64 blk,I64 n,Bool verify
 {//Copy n blocks at blk. Each device is locked only for its own transfer.
   Bool ok;
   BlkDevLock(src);
-  ok=UsbXfer(buf,blk,n,FALSE);
+  ok=(*nvi_usb)(buf,blk,n,FALSE);
   BlkDevUnlock(src);
   if (!ok) {
     StrPrint(nvi_msg,"reading the stick failed at block %d",blk);
     return FALSE;
   }
   nvi_tags+=NvITag(buf,n*BLK_SIZE);
-  BlkDevLock(dst);
-  ok=NVKXfer(buf,blk,n,TRUE);
+  if (dst)				//A blank NVMe has no block device yet
+    BlkDevLock(dst);
+  ok=(*nvi_nvk)(buf,blk,n,TRUE);
   if (ok && verify) {
-    ok=NVKXfer(chk,blk,n,FALSE);
+    ok=(*nvi_nvk)(chk,blk,n,FALSE);
     nvi_checked+=n;
     if (ok && MemCmp(buf,chk,n*BLK_SIZE))
       nvi_bad++;
   }
-  BlkDevUnlock(dst);
+  if (dst)
+    BlkDevUnlock(dst);
   if (!ok) {
     StrPrint(nvi_msg,"writing the NVMe failed at block %d",blk);
     return FALSE;
@@ -67,7 +83,7 @@ Bool NvIStep(CBlkDev *src,CBlkDev *dst,U8 *buf,U8 *chk,I64 blk,I64 n,Bool verify
 
 U0 NvInstallTask(I64 dummy=0)
 {
-  CBlkDev *src=NvIFind(&UsbXfer),*dst=NvIFind(&NVKXfer);
+  CBlkDev *src=NvIFind(nvi_usb),*dst=NvIFind(nvi_nvk);
   CMasterBoot mbr;
   U8 *buf=MAlloc(NVI_CHUNK*BLK_SIZE),*chk=MAlloc(NVI_CHUNK*BLK_SIZE);
   I64 i,n,end=0,step=0;
@@ -75,12 +91,16 @@ U0 NvInstallTask(I64 dummy=0)
   nvi_ok=FALSE;
   nvi_done=nvi_tags=nvi_bad=nvi_checked=0;
   nvi_t0=tS;
-  if (!src || !dst) {
-    StrPrint(nvi_msg,"stick %X, NVMe %X: both needed",src,dst);
+  if (!nvi_usb || !nvi_nvk || !nvi_onnvme || !nvi_nvk_blks) {
+    StrPrint(nvi_msg,"this kernel has no NVMe install support");
+    goto nvi_end;
+  }
+  if (!src || *nvi_nvk_blks<=0) {
+    StrPrint(nvi_msg,"stick %X, NVMe blocks %d: both needed",src,*nvi_nvk_blks);
     goto nvi_end;
   }
   BlkDevLock(src);
-  i=UsbXfer(&mbr,0,1,FALSE);
+  i=(*nvi_usb)(&mbr,0,1,FALSE);
   BlkDevUnlock(src);
   if (!i || mbr.signature!=0xAA55) {
     StrPrint(nvi_msg,"no partition table on the stick");
@@ -89,8 +109,8 @@ U0 NvInstallTask(I64 dummy=0)
   for (i=0;i<4;i++)
     if (mbr.p[i].type && mbr.p[i].offset+mbr.p[i].size>end)
       end=mbr.p[i].offset+mbr.p[i].size;
-  if (end<1024 || end>dst->max_blk+1) {
-    StrPrint(nvi_msg,"stick ends at block %d, NVMe has %d: refused",end,dst->max_blk+1);
+  if (end<1024 || end>*nvi_nvk_blks) {
+    StrPrint(nvi_msg,"stick ends at block %d, NVMe has %d: refused",end,*nvi_nvk_blks);
     goto nvi_end;
   }
   nvi_total=end;
@@ -143,8 +163,22 @@ public U0 NvInstallRep()
 {//Progress of NvInstall.
   I64 s=ToI64(tS-nvi_t0);
   "%s\n",nvi_msg;
-  if (nvi_total)
+  if (!nvi_total)
+    "busy %d, ok %d\n",nvi_busy,nvi_ok;
+  else
     "%d of %d blocks (%d%%), %d s, tags %d, verified %d, bad %d, busy %d, ok %d\n",
 	  nvi_done,nvi_total,nvi_done*100/nvi_total,s,nvi_tags,nvi_checked,nvi_bad,
 	  nvi_busy,nvi_ok;
+}
+
+public U0 NvInstallWhere()
+{//Which disk is C? After booting from the NVMe it should be the NVMe.
+  CBlkDev *c=Let2BlkDev('C',FALSE);
+  if (!nvi_onnvme) {
+    "This kernel has no NVMe install support\n";
+    return;
+  }
+  "Kernel loaded from the NVMe: %d\n",(*nvi_onnvme)();
+  if (c)
+    "C is the NVMe: %d\n",c->RAM_dsk==nvi_nvk;
 }
