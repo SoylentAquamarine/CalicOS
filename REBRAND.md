@@ -72,3 +72,5 @@ Planning only. No source changes, repository rename or final logo approval are i
 - HolyC → retain unchanged as a compatibility and historical attribution exception. Supersedes the proposed CalicoC rename.
 
 - Bible → retain unchanged, including the existing Bible corpus and its associated functionality. Supersedes earlier proposals to remove or isolate the corpus.
+
+- GodSong → RandomSong (automatic music generator; preserve functionality).
