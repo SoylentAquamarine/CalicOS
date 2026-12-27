@@ -9,6 +9,8 @@
 //  - writes what it saw to \TOSLOAD.TXT on the stick (and on a failure), and
 //    switches Apple firmware's console to text so its messages show
 //  - stops DMA from USB 1.1/2.0 controllers firmware may have left running
+//  - try once: if \TRYNEW exists, deletes it and boots \KernelNew.BIN.C with the
+//    AMD chipset watchdog armed (5 min); a hang resets into \Kernel.BIN.C
 #include "efi.h"
 
 #define KLOAD 0x7C00ULL         // BOOT_RAM_BASE: CBinFile header goes here
@@ -123,10 +125,10 @@ static EFI_FILE_PROTOCOL *open_root(EFI_HANDLE img) {
 }
 
 // Load \Kernel.BIN.C into pages at a fixed low address.
-static UINT64 load_kernel(EFI_FILE_PROTOCOL *root, UINT64 *size_out) {
+static UINT64 load_kernel(EFI_FILE_PROTOCOL *root, CHAR16 *name, UINT64 *size_out) {
   EFI_FILE_PROTOCOL *f; EFI_STATUS s; UINT64 info[64]; UINTN n = sizeof(info), sz;
   UINT64 a = LOW_LO, pages;  // pages unused when the fallback is forced for testing
-  if ((s = root->Open(root, &f, (CHAR16 *)L"\\Kernel.BIN.C", 1, 0))) fail("no \\Kernel.BIN.C", s);
+  if ((s = root->Open(root, &f, name, 1, 0))) fail("no kernel file", s);
   if ((s = f->GetInfo(f, &gFileInfo, &n, info))) fail("file info", s);
   sz = ((EFI_FILE_INFO *)info)->FileSize;
   if (KLOAD + sz > BOOT_RAM_LIMIT - 0x2000) fail("kernel too big", sz);
@@ -298,6 +300,30 @@ static void usb_dma_off(void) {
       }
 }
 
+// Try once: \TRYNEW present -> delete it, boot \KernelNew.BIN.C. If the delete
+// fails, do not try (a hang would then repeat forever).
+static int try_new(EFI_FILE_PROTOCOL *root) {
+  EFI_FILE_PROTOCOL *f;
+  if (root->Open(root, &f, (CHAR16 *)L"\\TRYNEW", 3, 0)) return 0;
+  return f->Delete(f) == 0;
+}
+
+// AMD FCH watchdog (MMIO 0xFEB00000, as tools/hp/Wdt.HC): only when the SMBus
+// controller at 00:14.0 is AMD's 790B and the watchdog is not disabled.
+static void wdt_arm(UINT32 sec) {
+  volatile UINT32 *w = (volatile UINT32 *)0xFEB00000ULL;
+  UINT32 v;
+  if (pci_rd(0, 0x14, 0, 0) != 0x790B1022) { puts_("No AMD watchdog.\n"); return; }
+  v = w[0];
+  if (v == 0xFFFFFFFF || (v & 8)) { puts_("AMD watchdog disabled.\n"); return; }
+  w[0] = v;               // clear "fired" (write 1)
+  v = w[0] & ~6u;         // reset, not power off
+  w[0] = v & ~1u;
+  w[1] = sec;
+  w[0] = v | 1;
+  w[0] = v | 1 | 0x80;    // start counting
+}
+
 static UINT64 self_lo, self_hi, stack_at;
 static int in_low(UINT64 a, UINT64 b) { return a < 0x1000000 && b > 0x100000; }
 
@@ -317,7 +343,7 @@ static UINT32 menu(void) {
 
 EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   UINT64 ksz, mapbuf, gdt; UINTN msz, key, dsz, cap; UINT32 ver, mode, entry, i;
-  UINT8 *k = (UINT8 *)KLOAD; EFI_STATUS s; TOS_EFI_INFO inf;
+  UINT8 *k = (UINT8 *)KLOAD; EFI_STATUS s; TOS_EFI_INFO inf; int trying;
   ST = st; BS = st->BootServices; img_h = img;
   BS->SetWatchdogTimer(0, 0, 0, 0);
   {
@@ -343,8 +369,13 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   }
   puts_(" rev "); puthex(ST->FirmwareRevision); puts_(", UEFI "); puthex(ST->Hdr.Revision);
   puts_("\nLoader at "); puthex(self_lo); puts_(", stack "); puthex(stack_at);
-  puts_("\nLoading kernel...\n");
-  load_kernel(open_root(img), &ksz);
+  {
+    EFI_FILE_PROTOCOL *r = open_root(img);
+    trying = try_new(r);
+    if (trying) puts_("\nTRYNEW: booting \\KernelNew.BIN.C once, watchdog armed\n");
+    puts_("\nLoading kernel...\n");
+    load_kernel(r, trying ? (CHAR16 *)L"\\KernelNew.BIN.C" : (CHAR16 *)L"\\Kernel.BIN.C", &ksz);
+  }
   if (kbuf) k = (UINT8 *)kbuf;
   if (*(UINT64 *)(k + K_GDT + 0x40) != 0x00209A0000000000ULL) fail("kernel layout (GDT) mismatch", *(UINT64 *)(k + K_GDT + 0x40));
   if (!(entry = find_entry32(k + 32, ksz - 32))) fail("no 32-bit entry", 0);
@@ -373,6 +404,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   __asm__ volatile("cli");
   if (kbuf) { memcpy_((void *)KLOAD, (void *)kbuf, ksz); k = (UINT8 *)KLOAD; }
   usb_dma_off();
+  if (trying) wdt_arm(300);
   *(UINT32 *)(k + K_BOOT_SRC) = BOOT_SRC_HARDDRV;
   *(UINT32 *)(k + K_BOOT_BLK) = mode;
   *(UINT32 *)(k + K_RUN_LEVEL) = 1 | (inf.sig ? 2 : 0);  // RLF_16BIT, RLf_VGA = graphics
