@@ -224,13 +224,16 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
   return dv;
 }
 
+//GPT "basic data" partition type (EBD0A0A2-B9E5-4433-87C0-68B6B72699C7), as stored on disk.
+U8 ahci_gpt_basic[16]={0xA2,0xA0,0xD0,0xEB,0xE5,0xB9,0x33,0x44,0x87,0xC0,0x68,0xB6,0xB7,0x26,0x99,0xC7};
+
 I64 AhciMountDisk(I64 k)
 {
   CAhciDisk *a=&ahci_disk[k];
   CMasterBoot mbr;
   CBlkDev *bd=NULL;
-  I64 i,pt,res=0;
-  U8 l=NVKNextLet(ahci_let0);
+  I64 i,pt,res=0,fl,ll;
+  U8 l=NVKNextLet(ahci_let0),*g,*e;
   if (!l || !AhciXfer(a,&mbr,0,1,FALSE) || mbr.signature!=0xAA55)
     return 0;
   for (i=0;i<BLKDEVS_NUM;i++)
@@ -262,6 +265,23 @@ I64 AhciMountDisk(I64 k)
       res++;
       l=NVKNextLet(l+1);
     }
+  }
+  //A GPT disk (the MBR holds only the protective 0xEE entry, as on a Mac, whose firmware
+  //boots BIOS mode from any disk with real MBR entries): mount its basic data partitions.
+  //FAT16 EFI partitions are left alone. The first 16 entries (4 blocks from LBA 2) only.
+  if (!res && mbr.p[0].type==0xEE && (g=CAlloc(BLK_SIZE*5))) {
+    if (AhciXfer(a,g,1,5,FALSE) && !MemCmp(g,"EFI PART",8) && *(g+72)(I64 *)==2)
+      for (i=0;i<16 && l;i++) {
+	e=g+BLK_SIZE+i*128;
+	fl=*(e+32)(I64 *);
+	ll=*(e+40)(I64 *);
+	if (!MemCmp(e,ahci_gpt_basic,16) && fl>0 && ll>=fl && ll<a->blks) {
+	  AhciDrvAdd(bd,a,l,fl,ll-fl+1,i,0);
+	  res++;
+	  l=NVKNextLet(l+1);
+	}
+      }
+    Free(g);
   }
   if (!res)
     bd->bd_signature=0;
