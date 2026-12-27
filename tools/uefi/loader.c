@@ -218,6 +218,7 @@ static UINT32 e820_type(UINT32 t) {
 }
 
 // UEFI map -> sorted, merged E820 entries in the kernel. Returns physical space end.
+static UINT64 raw_n;  // ranges after merging, before fitting the kernel's table
 static UINT64 low_top;  // end of the usable run starting at 1 MB (<= 16 MB)
 
 static UINT64 build_e820(UINT8 *map, UINTN msz, UINTN dsz, UINT8 *k) {
@@ -236,13 +237,24 @@ static UINT64 build_e820(UINT8 *map, UINTN msz, UINTN dsz, UINT8 *k) {
     else e[j++] = e[i];
   }
   n = j;
-  while (n > E820_MAX) {  // too many: fold the smallest non-usable range into its predecessor
-    UINTN s = 1;
-    for (i = 1; i < n; i++)
-      if (e[i].type != 1 && (e[s].type == 1 || e[i].len < e[s].len)) s = i;
-    if (e[s].type == 1) { n = E820_MAX; break; }
-    if (e[s - 1].type == 1) e[s - 1].type = e[s].type;  // never call reserved memory usable
-    e[s - 1].len = e[s].base + e[s].len - e[s - 1].base;
+  // Too many ranges for the kernel's table (Apple firmware has dozens): first join
+  // touching non-usable ranges (as reserved), then drop the smallest non-usable ones,
+  // since a gap in the table is not usable either. Never turn usable RAM into reserved:
+  // folding reserved ranges into usable ones hid all RAM below 2.7 GB on a MacBook Pro.
+  raw_n = n;
+  while (n > E820_MAX) {
+    UINTN s = 0;
+    for (i = 1; i < n && !s; i++)
+      if (e[i].type != 1 && e[i - 1].type != 1 && e[i - 1].base + e[i - 1].len == e[i].base) s = i;
+    if (s) {
+      e[s - 1].len += e[s].len;
+      if (e[s - 1].type != e[s].type) e[s - 1].type = 2;
+    } else {
+      s = n;
+      for (i = 0; i + 1 < n; i++)  // keep the last range: it sets the physical top
+        if (e[i].type != 1 && (s == n || e[i].len < e[s].len)) s = i;
+      if (s == n) { n = E820_MAX; break; }  // all usable: the kernel's table is full
+    }
     for (i = s; i + 1 < n; i++) e[i] = e[i + 1];
     n--;
   }
@@ -438,7 +450,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
     msz = cap;
     if (!BS->GetMemoryMap(&msz, (EFI_MEMORY_DESCRIPTOR *)mapbuf, &key, &dsz, &ver)) {
       UINT8 *q;
-      puts_("Physical top "); puthex(build_e820((UINT8 *)mapbuf, msz, dsz, k));
+      puts_("Physical top "); puthex(build_e820((UINT8 *)mapbuf, msz, dsz, k)); puts_(" from "); putdec(raw_n); puts_(" ranges");
       puts_(", low_top "); puthex(low_top); puts_(", E801 "); putdec(*(UINT16 *)(k + K_E801));
       puts_(" KB + "); putdec(*(UINT16 *)(k + K_E801 + 2)); puts_(" x 64 KB\n");
       for (q = k + K_E820; *(UINT64 *)(q + 8); q += E820_SIZE) {
