@@ -513,9 +513,12 @@ new_bp="""  mem_heap_limit=code_heap_limit-1;
 assert bp.count(old_bp)==1
 (out/'BlkPool.HC').write_text(bp.replace(old_bp,new_bp),encoding='latin1')
 files=['DskBlkDev','DskDrv','DskBlk','DskFmt','MakeBlkDev','DskAddDev','DskNVMe','DskUsb']
-# HP fix: an application core takes a General Protection fault right after
-# "MultiCore Start" (MP trampoline sits at 0x97000, which the HP E820 marks
-# reserved). Run single-core until the trampoline is moved.
+# HP workaround: an application core takes a General Protection fault right after
+# "MultiCore Start". Cause NOT known. It is not the trampoline page being reserved:
+# the HP's E820 (docs/hp-hardware/nic-dmesg-iomem.txt) lists 0x90000-0x9FFFF usable,
+# so MP_VECT_ADDR 0x97000 is ordinary RAM there. This turns multicore off in EVERY
+# kernel built here, VMs included, which TempleOS itself never does (kernel D is
+# already the NoMP choice). Remove once the HP fault is diagnosed.
 km=out/'KMain.HC'
 k=(km if km.exists() else base.parent/'KMain.HC').read_text(encoding='latin1')
 old='    if (!kernel_cfg->opts[CFG_NO_MP])\n'
