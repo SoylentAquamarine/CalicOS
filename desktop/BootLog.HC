@@ -1,18 +1,19 @@
 //Boot log: runs in the Adam task (via Once.HC) so the writer task lives on.
 //Writes USB log, drives and mouse state to BootLog.TXT on the USB stick
-//only (never the NVMe): at boot, then every 30 s for 10 minutes.
+//only (never the NVMe): at boot, then every 10 s, but only when something changed.
+//After boot the BootLog task is the only writer: FAT32 has no journal, and the stick is
+//where we look after a crash, so it is written as rarely as possible and never by two tasks.
 
 U8 *boot_net_txt=NULL;	//Filled in by NetBoot.HC once the network is loaded
+U8 *boot_log_last=NULL;	//What was last written, without the uptime line
 
 U0 BootLogSave()
 {
   I64 i,l=UsbLet;
-  U8 *s,*name,*t=UsbLogTxt;
+  U8 *s,*f,*name,*t=UsbLogTxt;
   CDrv *dv;
   if (!l) return;
   s=CAlloc(StrLen(t)+8192);
-  CatPrint(s,"TempleOS boot log, mode %d, %d CPU(s), uptime %.1fs\n\n",
-	sys_boot_blk,mp_cnt,tS);
   CatPrint(s,"%s\nDrives:\n",t);
   for (i=0;i<26;i++) {
     dv=&blkdev.drvs[i];
@@ -26,21 +27,28 @@ U0 BootLogSave()
 	ms_hard.bttns[0],ms_hard.bttns[1],ms_hard.bttns[2]);
   if (boot_net_txt)
     CatPrint(s,"%s",boot_net_txt);
+  if (boot_log_last && !StrCmp(boot_log_last,s)) {	//Nothing new: leave the stick alone
+    Free(s);
+    return;
+  }
+  f=MStrPrint("TempleOS boot log, mode %d, %d CPU(s), uptime %.1fs\n\n%s",
+	sys_boot_blk,mp_cnt,tS,s);
   name=MStrPrint("%c:/BootLog.TXT",l);
   try
-    FileWrite(name,s,StrLen(s));
+    FileWrite(name,f,StrLen(f));
   catch
     Fs->catch_except=TRUE;
   Free(name);
-  Free(s);
+  Free(f);
+  Free(boot_log_last);
+  boot_log_last=s;
 }
 
 U0 BootLogLater(I64 dummy=0)
-{
-  I64 i;
+{//Every 10 s, for as long as TempleOS runs: if it dies, the log shows what came just before.
   no_warn dummy;
-  for (i=0;i<20;i++) {//Every 30 s for 10 minutes: latest state on the stick
-    Sleep(30000);
+  while (TRUE) {
+    Sleep(10000);
     BootLogSave;
   }
 }

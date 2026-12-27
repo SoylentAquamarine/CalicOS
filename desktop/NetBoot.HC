@@ -1,6 +1,6 @@
 //NetBoot.HC - runs in the Adam task after the drivers and network are loaded (desktop mode).
 //Starts the network in its own task, so the desktop doesn't wait, and puts what happened
-//into boot_net_txt, which BootLog.HC writes to BootLog.TXT on the stick.
+//into boot_net_txt, which the BootLog task (BootLog.HC) writes to BootLog.TXT on the stick.
 //If ~/Ssh/Keys.HC exists (the build puts it there), the SSH server is loaded and started too.
 
 Bool net_boot_ssh=FALSE;
@@ -71,11 +71,9 @@ U0 NetBootTask(I64 dummy=0)
   if (net_boot_ssh)
     ExePutS("SshStart;");
   NetBootNote;
-  BootLogSave;
-  while (TRUE) {	//Keep the log current: the address may come later
+  while (TRUE) {	//Keep the note current: the address may come later. BootLog writes it.
     Sleep(10000);
     NetBootNote;
-    BootLogSave;	//Every 10 s: if TempleOS dies, the log shows what came just before
   }
 }
 
