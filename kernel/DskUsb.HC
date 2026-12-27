@@ -1,5 +1,7 @@
 //In-kernel USB for the kernel_overlay.py kernel.
 //xHCI host controllers, root-hub ports only (no external hubs yet).
+//EHCI (USB 2.0), OHCI and UHCI (USB 1.1) controllers, with hubs, are in
+//DskUsbL.HC, which plugs into UsbCtl, UsbBulk, UsbPoll and UsbInit here.
 //USB mass storage (bulk-only, SCSI, 512-byte blocks) is a BDT_NVME-style
 //callback block device, so the kernel can mount the stick it booted from.
 //Boot-protocol USB keyboards are fed into the PS/2 scan code FIFO,
@@ -31,6 +33,13 @@ class CXhci
   I64 evt_idx,evt_cyc;
 };
 
+class CUsbLHc
+{//An EHCI, OHCI or UHCI controller (DskUsbL.HC).
+  I64 type,bus,pdev,fun,ports,io,next_addr,ncc;
+  U8 *op;
+  U32 *frames,*async,*periodic,*hcca,*ctl_ed,*bulk_ed,*intr_ed;
+};
+
 class CUsbDev
 {
   CXhci *hc;
@@ -42,6 +51,11 @@ class CUsbDev
   I64 rpt_key;
   Bool halted,ms_halted;
   F64 rpt_time;
+//EHCI, OHCI, UHCI devices only (hc is NULL then):
+  CUsbLHc *lhc;
+  I64 addr,mps0,tt_hub,tt_port,mps_in,mps_out,mps_intr,mps_ms,ep_intr,ep_ms;
+  I64 tog_in,tog_out,tog_intr,tog_ms,n_pool;
+  U32 *q_ctl,*q_in,*q_out,*q_intr,*q_ms,*t_intr,*t_ms,*t_pool;
 };
 
 CXhci *usb_hc=NULL;
@@ -340,8 +354,8 @@ U0 UsbEpReset(CUsbDev *d,I64 dci,CUsbRing *r)
 	(r->trb+r->idx*4)(I64)>>32,0,16<<10|dci<<16|d->slot<<24);
 }
 
-Bool UsbCtl(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf)
-{//Control transfer on endpoint 0. len<=512.
+Bool XUsbCtl(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf)
+{//xHCI control transfer on endpoint 0. len<=512.
   CXhci *h=d->hc;
   U8 *b=d->ctl+512;
   I64 trt=0,dir=0,sdir=1<<16,cc;
@@ -565,7 +579,7 @@ Bool UsbCfgEps(CUsbDev *d,U8 *c,I64 len)
 	12<<10|d->slot<<24)==1;
 }
 
-Bool UsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
+Bool XUsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
 {
   CXhci *h=d->hc;
   CUsbRing *r=&d->bout;
@@ -586,11 +600,27 @@ Bool UsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
   if (cc==6) {//Stall: clear it on both sides
     UsbEpReset(d,dci,r);
     if (in)
-      UsbCtl(d,2,1,0,d->ep_in,0,NULL);
+      XUsbCtl(d,2,1,0,d->ep_in,0,NULL);
     else
-      UsbCtl(d,2,1,0,d->ep_out,0,NULL);
+      XUsbCtl(d,2,1,0,d->ep_out,0,NULL);
   }
   return FALSE;
+}
+
+#include "DskUsbL"
+
+Bool UsbCtl(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf)
+{//Control transfer on endpoint 0, any controller. len<=512.
+  if (d->lhc)
+    return LCtl(d,rt,req,val,idx,len,buf);
+  return XUsbCtl(d,rt,req,val,idx,len,buf);
+}
+
+Bool UsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
+{//Bulk transfer, any controller. len<=64 KiB.
+  if (d->lhc)
+    return LBulk(d,in,buf,len);
+  return XUsbBulk(d,in,buf,len);
 }
 
 Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in)
@@ -811,6 +841,7 @@ public U0 UsbPoll()
       d->rpt_time=tS+0.033;
     }
   }
+  LPoll;
   LBtr(&usb_lock,0);
 }
 
@@ -818,7 +849,7 @@ U0 UsbInit()
 {
   I64 b,dv,f,p,sp;
   CXhci *h;
-  UsbLog("USB: looking for xHCI controllers\n");
+  UsbLog("USB: looking for controllers\n");
   usb_hc=CAlloc(USB_HC_MAX*sizeof(CXhci));
   usb_dev=CAlloc(USB_DEV_MAX*sizeof(CUsbDev));
   for (b=0;b<256;b++)
@@ -831,15 +862,19 @@ U0 UsbInit()
 	  if (XhciInit(h))
 	    usb_hc_cnt++;
 	}
-  if (!usb_hc_cnt) return;
-  Busy(300000); //Let links train after the reset
-  for (b=0;b<usb_hc_cnt;b++) {
-    h=&usb_hc[b];
-    for (p=0;p<h->ports;p++)
-      if (sp=XPortReset(h,p))
-	UsbAttach(h,p,sp);
+  if (usb_hc_cnt) {
+    Busy(300000); //Let links train after the reset
+    for (b=0;b<usb_hc_cnt;b++) {
+      h=&usb_hc[b];
+      for (p=0;p<h->ports;p++)
+	if (sp=XPortReset(h,p))
+	  UsbAttach(h,p,sp);
+    }
   }
-  usb_poll_fp=&UsbPoll;
+  l_stor_init=&UsbStorInit;
+  LInit; //EHCI, then OHCI/UHCI: after xHCI, so an xHCI stick stays the boot drive
+  if (usb_hc_cnt || usb_lhc_cnt)
+    usb_poll_fp=&UsbPoll;
 }
 
 CDrv *UsbDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)

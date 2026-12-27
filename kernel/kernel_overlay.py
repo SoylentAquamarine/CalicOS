@@ -38,7 +38,7 @@ s=s.replace('Bool res=TRUE,unlock;', 'Bool res=TRUE,unlock;\n  Bool (*nv_cb)(U8 
 a,b,c=s.split('case BDT_RAM:')
 (out/'DskBlk.HC').write_text(a+dispatch('FALSE')+b+dispatch('TRUE')+c,encoding='latin1')
 patch('DskFmt',('case BDT_ATA:',"case BDT_NVME: return type==FSt_FAT32;\n    case BDT_ATA:"),('if (dv->bd->type==BDT_ATA)', 'if (dv->bd->type==BDT_ATA || dv->bd->type==BDT_NVME)'))
-patch('MakeBlkDev',('#include "DskAddDev"','#include "DskNVMe"\n#include "DskUsb"\n#include "DskAddDev"'))
+patch('MakeBlkDev',('#include "DskAddDev"','#include "DskNVMe"\n#include "DskUsb"\n#include "DskAhci"\n#include "DskAddDev"'))
 patch('DskAddDev',('''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
   };''','''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
   };
@@ -46,7 +46,9 @@ patch('DskAddDev',('''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
     NVKMountAll; //We were loaded from the NVMe: it is C, the stick comes after
   UsbMountAll; //Otherwise the stick we booted from takes C and D
   if (sys_boot_blk!=3 && !BootOnNVMe)
-    NVKMountAll;'''))
+    NVKMountAll;
+  if (sys_boot_blk!=3)
+    AhciMountAll; //SATA disks: letters from L up'''))
 import os
 DIAG=os.environ.get('DIAG')=='1'
 
@@ -467,6 +469,8 @@ if DIAG:
     (out/'KStart16.HC').write_text(k,encoding='latin1')
 (out/'DskNVMe.HC').write_bytes((Path(__file__).parent/'DskNVMe.HC').read_bytes())
 (out/'DskUsb.HC').write_bytes((Path(__file__).parent/'DskUsb.HC').read_bytes())
+(out/'DskUsbL.HC').write_bytes((Path(__file__).parent/'DskUsbL.HC').read_bytes())
+(out/'DskAhci.HC').write_bytes((Path(__file__).parent/'DskAhci.HC').read_bytes())
 # Upstream bug: on machines with more than 4 GB, BlkPoolsInit gives the code heap
 # 16 MB..2 GB as one block without checking E820. Real PCs (HP EliteDesk 705 G4) have
 # ACPI/reserved holes and end low RAM at 1.5 GB, so the kernel writes into non-RAM and
@@ -512,7 +516,7 @@ new_bp="""  mem_heap_limit=code_heap_limit-1;
 """
 assert bp.count(old_bp)==1
 (out/'BlkPool.HC').write_text(bp.replace(old_bp,new_bp),encoding='latin1')
-files=['DskBlkDev','DskDrv','DskBlk','DskFmt','MakeBlkDev','DskAddDev','DskNVMe','DskUsb']
+files=['DskBlkDev','DskDrv','DskBlk','DskFmt','MakeBlkDev','DskAddDev','DskNVMe','DskUsb','DskUsbL','DskAhci']
 # Multicore: KInts.HC's asm loads the address of dev with "MOV EAX,&dev", and the kernel
 # compiler emits no relocation for that 32-bit immediate (checked in Kernel.BIN.C's patch
 # table, 26 Dec 2026), so it holds &dev minus the boot base. Core 0 never runs that path,
