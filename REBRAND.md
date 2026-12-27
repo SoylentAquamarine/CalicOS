@@ -74,3 +74,5 @@ Planning only. No source changes, repository rename or final logo approval are i
 - Bible → retain unchanged, including the existing Bible corpus and its associated functionality. Supersedes earlier proposals to remove or isolate the corpus.
 
 - GodSong → RandomSong (automatic music generator; preserve functionality).
+
+- GodWord → RandomWord; GodWordStr → RandomWordStr. Preserve functionality pending any separate removal decision.
