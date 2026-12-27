@@ -39,7 +39,8 @@ I64 LPhys(U8 *p)
 
 U0 ETdSet(U32 *t,U32 *next,I64 pid,U8 *buf,I64 len,I64 tog)
 {
-  I64 i,p=buf(I64);
+  I64 i,p;
+  p=buf(I64);
   t[0]=LPhys(next);
   t[1]=1;
   t[3]=p;
@@ -54,19 +55,19 @@ U0 ETdSet(U32 *t,U32 *next,I64 pid,U8 *buf,I64 len,I64 tog)
 U32 *EQhNew(CUsbLHc *h,CUsbDev *d,I64 ep,I64 mps,Bool ctl,Bool intr)
 {
   U32 *q=LAlloc(128,64);
-  I64 eps=2;
-  if (d->speed==1) eps=0;
-  if (d->speed==2) eps=1;
-  q[1]=d->addr|(ep<<8)|(eps<<12)|(mps<<16);
+  I64 eps_=2;
+  if (d->speed==1) eps_=0;
+  if (d->speed==2) eps_=1;
+  q[1]=d->addr|(ep<<8)|(eps_<<12)|(mps<<16);
   if (ctl) {
     q[1]|=1<<14; //Data toggle from the qTD
-    if (eps!=2) q[1]|=1<<27;
+    if (eps_!=2) q[1]|=1<<27;
   }
   q[2]=1<<30;
-  if (eps!=2) q[2]|=(d->tt_hub<<16)|(d->tt_port<<23);
+  if (eps_!=2) q[2]|=(d->tt_hub<<16)|(d->tt_port<<23);
   if (intr) {
     q[2]|=1; //Start in microframe 0
-    if (eps!=2) q[2]|=0x1C<<8; //Complete splits in microframes 2-4
+    if (eps_!=2) q[2]|=0x1C<<8; //Complete splits in microframes 2-4
   }
   q[4]=1;
   q[5]=1;
@@ -305,8 +306,9 @@ Bool ORun(CUsbLHc *h,U32 *e,U32 *first,I64 kick,F64 secs)
 
 Bool OCtl(CUsbDev *d,U8 *s,U8 *b,I64 len,Bool in)
 {
-  U32 *t0=d->t_pool,*t1=t0+8,*t2=t0+16,*nx=t2,*tail=d->q_ctl[1](U32 *);
+  U32 *t0=d->t_pool,*t1=t0+8,*t2=t0+16,*nx=t2,*tail;
   I64 dp=1,sdp=2;
+  tail=d->q_ctl[1](U32 *);
   if (in) dp=2;
   if (len) {
     nx=t1;

@@ -467,7 +467,10 @@ if DIAG:
       '@@92:\tIN\tAL,0x80\n\tDEC\tECX\n\tJNZ\t@@92\n\tCLI\n')
     k=k.replace(old,tone)
     (out/'KStart16.HC').write_text(k,encoding='latin1')
-(out/'DskNVMe.HC').write_bytes((Path(__file__).parent/'DskNVMe.HC').read_bytes())
+# Build stamp: tools/build-image.sh checks that the image's kernels carry it, because a kernel
+# that fails to compile in the build VM leaves the old Kernel.BIN.C in place without any error.
+(out/'DskNVMe.HC').write_bytes((Path(__file__).parent/'DskNVMe.HC').read_bytes()+
+    ('\npublic U8 kernel_rev[32]="KREV-%s";\n' % os.environ.get('REV','dev')).encode('latin1'))
 (out/'DskUsb.HC').write_bytes((Path(__file__).parent/'DskUsb.HC').read_bytes())
 (out/'DskUsbL.HC').write_bytes((Path(__file__).parent/'DskUsbL.HC').read_bytes())
 (out/'DskAhci.HC').write_bytes((Path(__file__).parent/'DskAhci.HC').read_bytes())

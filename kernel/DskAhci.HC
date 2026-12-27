@@ -160,7 +160,7 @@ Bool AhciPortStart(CAhciDisk *a)
 
 U0 AhciHba(I64 b,I64 dv,I64 f)
 {//Take one controller, start every port with an ATA disk on it.
-  I64 bar,i,pi,n=0;
+  I64 bar,i,ports_impl,n=0;
   U8 *abar,*p;
   U32 *g;
   CAhciDisk *a;
@@ -181,9 +181,9 @@ U0 AhciHba(I64 b,I64 dv,I64 f)
   }
   g[1]=g[1]|(1<<31); //AHCI mode
   g[1]=g[1]&~2; //No interrupts
-  pi=g[3];
+  ports_impl=g[3];
   for (i=0;i<32 && ahci_cnt<AHCI_MAX;i++)
-    if (pi&(1<<i)) {
+    if (ports_impl&(1<<i)) {
       p=abar+0x100+i*0x80;
       if ((*(p+0x28)(U32 *)&0xF)==3 && *(p+0x24)(U32 *)==0x101) {
 	a=&ahci_disk[ahci_cnt];

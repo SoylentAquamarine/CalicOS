@@ -26,7 +26,7 @@ type_line() { # type_line WAIT  (line on stdin), screenshot to $OUT/last.png
 echo "== 1. kernel overlay"
 command scp -q tools/tstype.sh kernel/kernel_overlay.py kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC linuxbox:$R/
 ssh "mkdir -p ~/$R/uefi"; command scp -q tools/uefi/efi.h tools/uefi/loader.c tools/uefi/tramp.S tools/uefi/build.sh linuxbox:$R/uefi/
-ssh "cd ~/$R && rm -rf ovl && DIAG=$DIAG python3 kernel_overlay.py upstream ovl >/dev/null"
+ssh "cd ~/$R && rm -rf ovl && DIAG=$DIAG REV=$REV python3 kernel_overlay.py upstream ovl >/dev/null"
 rm -rf "$OUT/ovl"; command scp -q -r linuxbox:$R/ovl "$OUT/ovl"
 
 echo "== 2. one disc: overlay + desktop + drivers + network"
@@ -105,6 +105,7 @@ for P in C:63 D:\$dstart; do
 	Home/Drivers/MakeDrivers.HC Home/Net/MakeNet.HC Home/Settings/MakeSettings.HC Home/Ssh/MakeSsh.HC Home/Ssh/Keys.HC; do
     [ -s /mnt/chk/\$f ] || miss=\"\$miss \$L:/\$f\"
   done
+  grep -q KREV-$REV /mnt/chk/Kernel.BIN.C || miss=\"\$miss \$L:/Kernel.BIN.C(not built from $REV: compile failed?)\"
   [ \$L = C ] && for f in 0000Boot/BootMHD2.BIN.C EFI/BOOT/BOOTX64.EFI; do [ -s /mnt/chk/\$f ] || miss=\"\$miss C:/\$f\"; done
   sudo umount /mnt/chk
 done

@@ -20,9 +20,9 @@ case $CFG in
     -device ich9-usb-uhci3,masterbus=ehci.0,firstport=4,addr=1d.2,multifunction=on
     -device usb-storage,bus=ehci.0,port=1,drive=stick,bootindex=1
     -device usb-kbd,bus=ehci.0,port=3 -device usb-mouse,bus=ehci.0,port=5' ;;
-  mac) DEV='-device usb-ehci,id=ehci
-    -device pci-ohci,id=ohci1,masterbus=ehci.0,firstport=0,num-ports=3
-    -device pci-ohci,id=ohci2,masterbus=ehci.0,firstport=3,num-ports=3
+  mac) DEV='-device ich9-usb-ehci1,id=ehci,addr=1d.7,multifunction=on
+    -device pci-ohci,id=ohci1,masterbus=ehci.0,firstport=0,num-ports=3,addr=1d.0,multifunction=on
+    -device pci-ohci,id=ohci2,masterbus=ehci.0,firstport=3,num-ports=3,addr=1d.1,multifunction=on
     -device usb-storage,bus=ehci.0,port=1,drive=stick,bootindex=1
     -device usb-kbd,bus=ehci.0,port=4 -device usb-mouse,bus=ehci.0,port=5' ;;
   ohci) DEV='-device pci-ohci,id=ohci
@@ -36,6 +36,9 @@ case $CFG in
   *) echo "unknown config $CFG"; exit 1 ;;
 esac
 DEV=$(echo $DEV)
+# NOKBD=1: no USB keyboard or mouse, so QEMU's keystrokes go to the PS/2 keyboard
+[ "${NOKBD:-0}" = 1 ] && DEV=$(echo "$DEV" | sed -E 's/-device usb-(kbd|mouse)[^ ]*//g')
+command scp -q tools/usb-test/qtype.py linuxbox:/tmp/qtype.py
 command ssh -o BatchMode=yes linuxbox "set -e
 [ -f /tmp/qu.pid ] && kill \$(cat /tmp/qu.pid) 2>/dev/null; sleep 1; rm -f /tmp/qu.sock /tmp/qu.pid
 cp ~/$IMG ~/Projects/templeos/usbtest.raw
@@ -44,8 +47,12 @@ qemu-system-x86_64 -accel tcg -cpu max -m 2048 -smp 2 -display none \
   -drive if=none,id=stick,file=\$HOME/Projects/templeos/usbtest.raw,format=raw $DEV
 mon() { echo \"\$1\" | socat - UNIX-CONNECT:/tmp/qu.sock >/dev/null; }
 sleep 14; mon 'sendkey 1'
-sleep $WAIT; mon 'screendump /tmp/qu.png -f png'; mon quit; sleep 2
+sleep $WAIT; mon 'screendump /tmp/qu.png -f png'
+# If it stopped in the debugger (no boot drive), print the USB log there.
+python3 /tmp/qtype.py /tmp/qu.sock '\\n\"%s\",UsbLogTxt;\\n'; sleep 8; mon 'screendump /tmp/qu-log.png -f png'
+mon quit; sleep 2
 sudo mkdir -p /mnt/ut; sudo mount -o ro,loop,offset=32256 \$HOME/Projects/templeos/usbtest.raw /mnt/ut
 cat /mnt/ut/BootLog.TXT 2>/dev/null || echo 'no BootLog.TXT: the kernel did not reach the desktop on this stick'
 sudo umount /mnt/ut"
 command scp -q linuxbox:/tmp/qu.png "$OUT/usb-$CFG.png" && echo "screen: $OUT/usb-$CFG.png"
+command scp -q linuxbox:/tmp/qu-log.png "$OUT/usb-$CFG-log.png" && echo "log screen: $OUT/usb-$CFG-log.png"
