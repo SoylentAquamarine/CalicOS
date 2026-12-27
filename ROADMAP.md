@@ -87,6 +87,21 @@ Today CalicOS reads and writes RedSea and FAT32, with long file names. The code 
 
 **Check before exFAT is released: patents.** Microsoft's 2019 announcement was about [exFAT in Linux](https://opensource.microsoft.com/blog/2019/08/28/exfat-linux-kernel/), protected through the Open Invention Network's agreement for Linux. CalicOS isn't Linux, so don't assume it is covered. Find out what applies before publishing exFAT code, and record it in [THIRD-PARTY.md](THIRD-PARTY.md). Linux's own exFAT and ext4 code is GPL, so work from the specifications and don't copy it.
 
+## File system review
+
+Asked for by Steve on 27 December 2026, because a lot has been added since the start. This is about how the files and folders on the CalicOS disk are organised, and then a check of the storage code. A review and a proposal first. Nothing is moved until Steve agrees.
+
+Today nearly everything we added is in `C:/Home`, which is also the user's own folder: drivers, network, settings, desktop, start-up files, saved settings and the installer. TempleOS's own folders (`Kernel`, `Adam`, `Apps`, `Demo`, `Doc` and others) are as they were.
+
+- [ ] **List what is on the disk**: every folder, what it is for, whether it is ours or came with TempleOS, and what is unused, duplicated or left over from removed features
+- [ ] **Propose a layout** with separate places for system files, drivers, programs, settings, logs and the user's own files. The user's folder should hold only the user's things, so an update can replace the system without touching them
+- [ ] **Decide on C and D**: what the second copy is for, and what belongs on each
+- [ ] **Move in one step, then test.** File paths such as `C:/Home/Drivers` are written into the start-up files, build script and installer, so all of them change together. Try it in a VM first, then on the HP and the MacBook
+- [ ] **Review the storage code**: NVMe, SATA, USB, FAT32 and RedSea. Look for lost data after a crash or power cut, full disks, and damaged disks. Do this together with the first step of [File systems](#file-systems)
+- [ ] **Write the layout down**, so every new part goes in the right place
+
+Best done before the new video, window and file system code needs a home, because every new file makes the move bigger. Agree the new names together with the internal renames in [REBRAND.md](REBRAND.md), so files move only once.
+
 ## Running programs written in C
 
 Steve wants TempleOS to be able to use more existing software. HolyC is its own language, so C programs need a real C compiler.
