@@ -233,32 +233,47 @@ U0 SetClockOpen(I64)
 //================================ About
 
 U0 SetAboutPic(CDC *dc,I64 x,I64 y,I64)
-{//A temple
-  I64 i;
-  for (i=0;i<12;i++)
-    IcwBox(dc,x+32-i*2-2,y+2+i,i*4+4,1,YELLOW);
-  IcwBox(dc,x+8,y+14,48,3,BROWN);
-  for (i=0;i<5;i++) {
-    IcwBox(dc,x+11+i*10,y+17,5,17,LTGRAY);
-    IcwBox(dc,x+15+i*10,y+17,1,17,DKGRAY);
-  }
-  IcwBox(dc,x+6,y+34,52,3,BROWN);
-  IcwBox(dc,x+3,y+37,58,3,BROWN);
+{//The two calico cats
+  LogoDraw(dc,logo_ico,LOGO_ICO_W,LOGO_ICO_H,x+(64-LOGO_ICO_W)/2,y);
 }
 
-U0 SetAboutOpen(I64)
-{
-  I64 used=sys_code_bp->used_u8s,all=sys_code_bp->alloced_u8s;
-  U8 *st;
+U8 *SetAboutVer()
+{//CalicOS version from the kernel (calicos_ver). Looked up, so an older kernel still works.
+  CHashExport *e=HashFind("calicos_ver",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (e)
+    return e->val;
+  return "?";
+}
+
+U0 SetAboutDraw(CTask *task,CDC *dc)
+{//The logo, the version and where CalicOS comes from.
+  I64 w=task->pix_width,y=8+LOGO_H+12,used=sys_code_bp->used_u8s,all=sys_code_bp->alloced_u8s;
   if (sys_data_bp) {			//Only computers with more than 2 GB have a second pool
     used+=sys_data_bp->used_u8s;
     all+=sys_data_bp->alloced_u8s;
   }
-  st=MStrPrint("CalicOS, from TempleOS V%5.3f by Terry A. Davis\n\nProcessors    %d\nMemory used   %d MB of %d MB\n"
-	"Running for   %d min\n",sys_os_version,mp_cnt,
-	used>>20,all>>20,ToI64(tS/60));
-  PopUpOk(st);
-  Free(st);
+  dc->color=BLUE;
+  GrRect(dc,0,0,w,task->pix_height);
+  LogoDraw(dc,logo_big,LOGO_W,LOGO_H,(w-LOGO_W)/2,8);
+  dc->color=WHITE;
+  GrPrint(dc,(w-FONT_WIDTH*15)/2,y,"CalicOS V%s",SetAboutVer);
+  dc->color=LTCYAN;
+  GrPrint(dc,(w-FONT_WIDTH*42)/2,y+14,"Based on TempleOS V%5.3f by Terry A. Davis",sys_os_version);
+  GrPrint(dc,(w-FONT_WIDTH*28)/2,y+24,"(public domain, 2003-2017)");
+  dc->color=WHITE;
+  GrPrint(dc,(w-FONT_WIDTH*48)/2,y+40,"%d processors, %d of %d MB used, up %d min",
+	mp_cnt,used>>20,all>>20,ToI64(tS/60));
+  dc->color=YELLOW;
+  GrPrint(dc,(w-FONT_WIDTH*13)/2,y+56,"Press any key");
+}
+
+U0 SetAboutOpen(I64)
+{
+  I64 a1,a2;
+  U0 (*old)(CTask *task,CDC *dc)=Fs->draw_it;
+  Fs->draw_it=&SetAboutDraw;
+  GetMsg(&a1,&a2,1<<MSG_KEY_DOWN|1<<MSG_MS_L_DOWN);
+  Fs->draw_it=old;
 }
 
 U0 SetBasicsInit()

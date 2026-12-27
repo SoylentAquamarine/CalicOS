@@ -2,4 +2,5 @@
 Cd(__DIR__);;
 #include "IconWin"
 #include "Settings"
+#include "Logo"
 #include "Basics"

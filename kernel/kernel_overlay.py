@@ -55,6 +55,7 @@ patch('DskAddDev',('''    StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
     AhciMountAll; //SATA disks: letters from L up'''))
 import os
 DIAG=os.environ.get('DIAG')=='1'
+CALICOS_VER='0.1.0'	# CalicOS version (semver). Also calicos_ver in the kernel, shown by About
 
 # ---- Real-hardware boot fixes (always applied) ----
 # Every boot stage and the kernel's 16-bit stack lived just under 640 KB
@@ -474,7 +475,8 @@ if DIAG:
 # Build stamp: tools/build-image.sh checks that the image's kernels carry it, because a kernel
 # that fails to compile in the build VM leaves the old Kernel.BIN.C in place without any error.
 (out/'DskNVMe.HC').write_bytes((Path(__file__).parent/'DskNVMe.HC').read_bytes()+
-    ('\npublic U8 kernel_rev[32]="KREV-%s";\n' % os.environ.get('REV','dev')).encode('latin1'))
+    ('\npublic U8 kernel_rev[32]="KREV-%s";\npublic U8 calicos_ver[16]="%s";\n' %
+     (os.environ.get('REV','dev'),CALICOS_VER)).encode('latin1'))
 (out/'DskUsb.HC').write_bytes((Path(__file__).parent/'DskUsb.HC').read_bytes())
 (out/'DskUsbL.HC').write_bytes((Path(__file__).parent/'DskUsbL.HC').read_bytes())
 (out/'DskAhci.HC').write_bytes((Path(__file__).parent/'DskAhci.HC').read_bytes())
@@ -554,7 +556,7 @@ km=out/'KMain.HC'
 k=(km if km.exists() else base.parent/'KMain.HC').read_text(encoding='latin1')
 # CalicOS: the name on the first line the kernel prints (Terry's TempleOS and its version kept).
 assert k.count('"TempleOS V%5.3f\\t%D %T\\n\\n"')==1
-k=k.replace('"TempleOS V%5.3f\\t%D %T\\n\\n"','"CalicOS (TempleOS V%5.3f)\\t%D %T\\n\\n"')
+k=k.replace('"TempleOS V%5.3f\\t%D %T\\n\\n"','"CalicOS V%s, based on TempleOS V%%5.3f\\t%%D %%T\\n\\n"' % CALICOS_VER)
 # Reboot: upstream resets through port 0x92 only, which the HP's AMD chipset ignores, so
 # Reboot hung there. Port 0xCF9 is the chipset's reset control (2: prepare, 6: hard reset);
 # tested on the HP 26 Dec 2026: it restarts and boots back unattended.
