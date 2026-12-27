@@ -127,6 +127,18 @@ Steve wants TempleOS to be able to use more existing software. HolyC is its own 
 - [ ] Try one small program, then choose bigger ones. Large Linux programs such as GParted stay out of reach: they need far more than a compiler. For disks, extend TempleOS's own partition tool instead
 - [ ] Keep [THIRD-PARTY.md](THIRD-PARTY.md) up to date: every borrowed piece, its licence, and what it asks
 
+## Programs to bring in
+
+Steve's aim, 27 December 2026: a working set of programs people can use. Where we don't write our own, we borrow open-source ones, and never claim them as ours.
+
+All of these are written in C, so the [C compiler, C library and ELF loader](#running-programs-written-in-c) come first.
+
+- [ ] **SQLite**, a small database that other programs can use. Asked for by Steve. It [can be moved to a new system](https://www.sqlite.org/custombuild.html) by writing one file that connects it to our files, clock and memory. Saved data must really be on the disk when SQLite asks for that, so do it after the storage review
+- [ ] **BearSSL**, so the browser and email can check certificates and connect securely. This is the Encryption step above. It also needs a list of trusted certificate authorities, kept up to date, and the right time
+- [ ] **Doom**, once video and sound work. Asked for by Steve. [doomgeneric](https://github.com/ozkl/doomgeneric) is made for moving it to new systems: five functions for the screen, keys and timing. Sound is separate and harder. The program is free, but the original game's levels and pictures aren't. Use [Freedoom](https://github.com/freedoom/freedoom) for those, or a copy the user owns
+
+For every borrowed program: a row in [THIRD-PARTY.md](THIRD-PARTY.md) before any code goes in, its licence text on the disk, and its authors named where people see it, such as an About page.
+
 ## Tools and help
 
 - [ ] Reach our help pages from F1. That page is Terry's file, so an installer would have to add a link to it
