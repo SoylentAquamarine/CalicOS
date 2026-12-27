@@ -52,6 +52,10 @@ if line not in khtext:
 
 cfg = home / ".ssh/config"
 text = cfg.read_text() if cfg.exists() else ""
+if not a.ip:	#Keep the HP's address from the last run
+    m = re.search(r"Host templeos\n\s*HostName (\S+)", text)
+    if m:
+        a.ip = m.group(1)
 text = re.sub(r"\n*# templeos-begin.*?# templeos-end\n?", "\n", text, flags=re.S).rstrip() + "\n"
 block = "\n# templeos-begin (tools/ssh-keys.py)\n"
 if a.ip:
