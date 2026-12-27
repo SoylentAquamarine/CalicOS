@@ -298,6 +298,8 @@ static void pci_wr(UINT32 b, UINT32 d, UINT32 f, UINT32 o, UINT32 v) {
 // ExitBootServices (older Apple firmware) leaves them reading schedules in,
 // and writing to, memory the kernel is about to reuse. Turn off their bus
 // mastering; the kernel's USB driver turns it back on when it takes them.
+// The same for NVIDIA nForce network chips (the Mac's): Apple's firmware
+// leaves their receive ring live. drivers/NForce.HC turns it back on.
 // xHCI (the HP's) and Realtek's management function are left alone.
 static void usb_dma_off(void) {
   UINT32 b, d, f, id, c;
@@ -307,7 +309,8 @@ static void usb_dma_off(void) {
         id = pci_rd(b, d, f, 0);
         if ((id & 0xFFFF) == 0xFFFF || (id & 0xFFFF) == 0x10EC) continue;
         c = pci_rd(b, d, f, 8) >> 8;
-        if (c == 0x0C0300 || c == 0x0C0310 || c == 0x0C0320)
+        if (c == 0x0C0300 || c == 0x0C0310 || c == 0x0C0320 ||
+            ((id & 0xFFFF) == 0x10DE && (c >> 8) == 0x0200))
           pci_wr(b, d, f, 4, pci_rd(b, d, f, 4) & 0xFFFF & ~4u);
       }
 }
