@@ -57,5 +57,5 @@ Run the tests: `KEEP=1 tools/qemu-dev.sh tools/dev/SshUp.HC`, then `ssh templeos
 ## Not done
 
 - Changing keys during a session (OpenSSH asks after about 1 GB). The server hangs up instead. Connect again.
-- File copying (`scp`/`sftp`). For now, write files with HolyC, for example `FileWrite`.
+- File copying (`scp`/`sftp`). Instead: `tools/tos-put.sh LOCAL C:/Home/Name.HC` sends one file in hex pieces, checks its SHA-256 on TempleOS and only then puts it in place (the old one becomes `.old`).
 - A command that never ends blocks SSH until TempleOS restarts.
