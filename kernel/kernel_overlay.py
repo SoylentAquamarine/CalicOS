@@ -529,6 +529,48 @@ assert k.count(old)==1
 k=k.replace(old,'  OutU8(0xCF9,(InU8(0xCF9)&~6)|2);\n  Busy(50);\n  OutU8(0xCF9,(InU8(0xCF9)&~6)|6);\n'
             '  Busy(100000);\n  OutU8(0x92,InU8(0x92)|1);\n  SysHlt;\n',1)
 km.write_text(k,encoding='latin1')
+# Video step 3 (docs/VIDEO.md): draw at the screen's own size. GR_WIDTH and GR_HEIGHT become
+# kernel variables, set at start-up from the UEFI framebuffer (GrSizeInit, in Display.HC below);
+# Adam turns them back into constants (GrGlbls.HC), as TempleOS already does for TEXT_COLS.
+# Old BIOS (VGA) start, and the loader's "scaled" mode, keep 640x480.
+fix('Kernel/KernelA.HH',[('#define GR_WIDTH\t640\n#define GR_HEIGHT\t480',
+  '#define GR_WIDTH\tgr_width\n#define GR_HEIGHT\tgr_height')])
+fix('Kernel/KGlbls.HC',[('CTextGlbls\ttext;','CTextGlbls\ttext;\nI64 gr_width=640,gr_height=480; //GR_WIDTH, GR_HEIGHT')])
+fix('Kernel/KernelC.HH',[('public extern CTextGlbls text;','public extern CTextGlbls text;\npublic extern I64 gr_width,gr_height; //GR_WIDTH, GR_HEIGHT')])
+fix('Adam/Gr/GrGlbls.HC',[('//Allows consts to be used instead of vars.\n',
+  '//Allows consts to be used instead of vars.\nDefinePrint("GR_WIDTH","%d",gr_width);;\nDefinePrint("GR_HEIGHT","%d",gr_height);;\n')])
+d=(out/'Display.HC').read_text(encoding='latin1')
+old='U8 *raw_efi_fb=NULL;\n'
+assert d.count(old)==1
+d=d.replace(old,'''U0 GrSizeInit()
+{//The drawing size: the UEFI screen's own, in whole 8x8 text cells, at most 1920x1200.
+//640x480 for old BIOS (VGA) start, or when the loader sets mode bit 0 (VIDEO.TXT "scaled").
+  U32 *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
+	46*sizeof(CMemE820);
+  I64 w,h;
+  gr_width=640;
+  gr_height=480;
+  if (f[0]!='TEFI' || f[1]&1) return;
+  w=f[4]&~7;
+  h=f[5]&~7;
+  if (w>1920) w=1920;
+  if (h>1200) h=1200;
+  if (w<640 || h<480) return;
+  gr_width=w;
+  gr_height=h;
+}
+
+'''+old,1)
+(out/'Display.HC').write_text(d,encoding='latin1')
+k=km.read_text(encoding='latin1')
+for old,new_ in [('  } else { //if 640x480 16 color\n','  } else { //if 640x480 16 color (or the UEFI screen\'s size)\n    GrSizeInit;\n'),
+  ('    MemSet(text.vga_alias,0,GR_WIDTH*GR_HEIGHT>>3);\n',
+   '    if (GR_WIDTH==640 && GR_HEIGHT==480)\n      MemSet(text.vga_alias,0,GR_WIDTH*GR_HEIGHT>>3);\n'
+   '    else //Larger than VGA memory (UEFI only): the raw text planes go to RAM instead\n'
+   '      text.vga_alias=CAlloc(GR_WIDTH*GR_HEIGHT>>3);\n')]:
+    assert k.count(old)==1,old
+    k=k.replace(old,new_)
+km.write_text(k,encoding='latin1')
 stage=''.join(f'Copy("T:/{n}.HC","%C:/Kernel/BlkDev/{n}.HC.Z");\n' for n in files)
 stage+='Copy("T:/BlkPool.HC","%C:/Kernel/Mem/BlkPool.HC.Z");\n'
 stage+='Copy("T:/PageTables.HC","%C:/Kernel/Mem/PageTables.HC.Z");\n'
@@ -542,6 +584,10 @@ stage+='Copy("T:/Display.HC","%C:/Kernel/Display.HC.Z");\n'
 stage+='Copy("T:/PCIBIOS.HC","%C:/Kernel/PCIBIOS.HC.Z");\n'
 stage+=''.join(f'Copy("T:/{n}.HC","%C:/Adam/Opt/Boot/{n}.HC.Z");\n' for n in ['BootMHD','BootMHD2','BootHD','BootMHDIns'])
 stage+='Copy("T:/KMain.HC","%C:/Kernel/KMain.HC.Z");\n'
+stage+='Copy("T:/KernelA.HH","%C:/Kernel/KernelA.HH.Z");\n'
+stage+='Copy("T:/KernelC.HH","%C:/Kernel/KernelC.HH.Z");\n'
+stage+='Copy("T:/KGlbls.HC","%C:/Kernel/KGlbls.HC.Z");\n'
+stage+='Copy("T:/GrGlbls.HC","%C:/Adam/Gr/GrGlbls.HC.Z");\n'
 stage+='Copy("T:/KInts.HC","%C:/Kernel/KInts.HC.Z");\n'
 for d in 'CD':
     (out/f'Stage{d}.HC').write_text(stage.replace('%C',d))

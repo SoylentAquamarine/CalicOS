@@ -176,6 +176,25 @@ static void mem_init_zero(UINT8 *k) {
   k[a + 81] = 0;  // SYS_MEM_INIT_VAL
 }
 
+// \VIDEO.TXT (optional, read by read_video): "1440x900" asks for that GOP mode, so the
+// kernel draws at that size; "scaled" keeps 640x480 drawing, enlarged to fill the screen.
+// Without it: 640x480 when the firmware offers it, else the firmware's current mode.
+static UINT32 want_w, want_h, want_scaled;
+
+static void read_video(EFI_FILE_PROTOCOL *root) {
+  EFI_FILE_PROTOCOL *f; char b[32]; UINTN n = sizeof(b) - 1, i = 0; UINT32 w = 0, h = 0;
+  if (root->Open(root, &f, (CHAR16 *)L"\\VIDEO.TXT", 1, 0)) return;
+  if (f->Read(f, &n, b)) n = 0;
+  f->Close(f);
+  b[n] = 0;
+  if (b[0] == 's') { want_scaled = 1; return; }
+  while (b[i] >= '0' && b[i] <= '9') w = w * 10 + (b[i++] - '0');
+  if (b[i] != 'x') return;
+  i++;
+  while (b[i] >= '0' && b[i] <= '9') h = h * 10 + (b[i++] - '0');
+  if (w >= 640 && h >= 480) { want_w = w; want_h = h; }
+}
+
 static void gop_setup(TOS_EFI_INFO *inf) {
   EFI_GOP *g; EFI_GOP_MODE_INFO *mi; UINTN n; UINT32 m, best = 0xFFFFFFFF;
   memset_(inf, 0, sizeof(*inf));
@@ -187,9 +206,14 @@ static void gop_setup(TOS_EFI_INFO *inf) {
       puts_("/"); putdec(mi->PixelFormat);
     }
   puts_("\n");
-  for (m = 0; m < g->Mode->MaxMode; m++)
-    if (!g->QueryMode(g, m, &n, &mi) && mi->PixelFormat <= 1 &&
-        mi->HorizontalResolution == 640 && mi->VerticalResolution == 480) { best = m; break; }
+  if (want_w)  // \VIDEO.TXT size
+    for (m = 0; m < g->Mode->MaxMode; m++)
+      if (!g->QueryMode(g, m, &n, &mi) && mi->PixelFormat <= 1 &&
+          mi->HorizontalResolution == want_w && mi->VerticalResolution == want_h) { best = m; break; }
+  if (best == 0xFFFFFFFF)
+    for (m = 0; m < g->Mode->MaxMode; m++)
+      if (!g->QueryMode(g, m, &n, &mi) && mi->PixelFormat <= 1 &&
+          mi->HorizontalResolution == 640 && mi->VerticalResolution == 480) { best = m; break; }
   if (best != 0xFFFFFFFF && best != g->Mode->Mode) g->SetMode(g, best);
   mi = g->Mode->Info;
   if (mi->PixelFormat > 1 || mi->HorizontalResolution < 640 || mi->VerticalResolution < 480) {
@@ -197,6 +221,7 @@ static void gop_setup(TOS_EFI_INFO *inf) {
     return;
   }
   inf->sig = TOS_EFI_SIG;
+  inf->mode = want_scaled;  // bit 0: the kernel keeps 640x480 drawing (GrSizeInit)
   inf->fb = g->Mode->FrameBufferBase;
   inf->width = mi->HorizontalResolution;
   inf->height = mi->VerticalResolution;
@@ -527,6 +552,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   puts_("\nLoader at "); puthex(self_lo); puts_(", stack "); puthex(stack_at);
   {
     EFI_FILE_PROTOCOL *r = open_root(img);
+    read_video(r);
     trying = try_new(r);
     if (trying) {  // no \KernelNew.BIN.C (or the firmware cannot open it): boot as usual
       EFI_FILE_PROTOCOL *t;

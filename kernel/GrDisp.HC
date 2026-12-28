@@ -38,7 +38,8 @@ class CEfiFb
 };
 public CEfiFb *efi_fb=NULL;
 public U8 *efi_fb_base=NULL,*efi_cache=NULL;
-public I64 efi_scale=1,efi_x0=0,efi_y0=0;
+public I64 efi_scale=1,efi_x0=0,efi_y0=0,efi_w=GR_WIDTH,efi_h=GR_HEIGHT;
+I32 efi_cx[GR_WIDTH+1],efi_ry[GR_HEIGHT+1]; //Where each drawing column and row starts on screen
 U32 efi_pal[COLORS_NUM];
 CBGR48 efi_bgr[COLORS_NUM];
 
@@ -50,33 +51,53 @@ U0 EfiFbFlush()
 }
 
 U0 EfiFbUpdate()
-{//8-bit gr.dc2 -> 32-bit framebuffer, enlarged by a whole number and centred.
-//Only pixels that changed since the last update are written (efi_cache).
-  I64 x,y,i,j,s=efi_scale,pitch=efi_fb->pitch*4,c;
+{//8-bit gr.dc2 -> 32-bit framebuffer, enlarged to fill the screen (shape kept) and centred.
+//Each drawing pixel covers screen columns efi_cx[x]..efi_cx[x+1]-1 and rows
+//efi_ry[y]..efi_ry[y+1]-1. Only pixels that changed since the last update are written.
+  I64 x,y,i,j,c,y0,y1,x0,x1,pitch=efi_fb->pitch*4;
   U8 *src,*cache=efi_cache,*row;
   U32 v,*p;
   if (LBtr(&sys_semas[SEMA_FLUSH_VGA_IMAGE],0))
     EfiFbFlush;
   for (y=0;y<GR_HEIGHT;y++) {
     src=gr.dc2->body+y*gr.dc2->width_internal;
-    row=efi_fb_base+(efi_y0+y*s)*pitch+efi_x0*4;
+    y0=efi_ry[y];
+    y1=efi_ry[y+1];
+    row=efi_fb_base+y0*pitch;
     for (x=0;x<GR_WIDTH;x++) {
       c=*src++&(COLORS_NUM-1);
       if (*cache!=c) {
 	*cache=c;
 	v=efi_pal[c];
-	if (s==1)
-	  *(row+x*4)(U32 *)=v;
-	else
-	  for (j=0;j<s;j++) {
-	    p=row+j*pitch+x*s*4;
-	    for (i=0;i<s;i++)
-	      p[i]=v;
-	  }
+	x0=efi_cx[x];
+	x1=efi_cx[x+1];
+	for (j=y0;j<y1;j++) {
+	  p=row+(j-y0)*pitch;
+	  for (i=x0;i<x1;i++)
+	    p[i]=v;
+	}
       }
       cache++;
     }
   }
+}
+
+U0 EfiFbFit(I64 sw,I64 sh)
+{//Largest 4:3 picture that fits sw x sh, centred: fills the screen's height on wide screens.
+  I64 i;
+  efi_h=sh;
+  efi_w=sh*GR_WIDTH/GR_HEIGHT;
+  if (efi_w>sw) {
+    efi_w=sw;
+    efi_h=sw*GR_HEIGHT/GR_WIDTH;
+  }
+  efi_x0=(sw-efi_w)/2;
+  efi_y0=(sh-efi_h)/2;
+  efi_scale=efi_w/GR_WIDTH;
+  for (i=0;i<=GR_WIDTH;i++)
+    efi_cx[i]=efi_x0+i*efi_w/GR_WIDTH;
+  for (i=0;i<=GR_HEIGHT;i++)
+    efi_ry[i]=efi_y0+i*efi_h/GR_HEIGHT;
 }
 
 U0 EfiFbPalSet(I64 color_num,CBGR48 bgr48)
@@ -103,14 +124,8 @@ Bool EfiFbInit()
 {//TRUE if the loader left a framebuffer we can use.
   CEfiFb *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
 	46*sizeof(CMemE820);
-  I64 sx,sy;
   if (f->sig!='TEFI' || f->width<GR_WIDTH || f->height<GR_HEIGHT) return FALSE;
-  sx=f->width/GR_WIDTH;
-  sy=f->height/GR_HEIGHT;
-  efi_scale=sx;
-  if (sy<efi_scale) efi_scale=sy;
-  efi_x0=(f->width-GR_WIDTH*efi_scale)/2;
-  efi_y0=(f->height-GR_HEIGHT*efi_scale)/2;
+  EfiFbFit(f->width,f->height);
   efi_fb_base=MmioMap(f->fb(I64),f->pitch*f->height*4);
   if (!efi_fb_base) return FALSE;
   efi_cache=MAlloc(GR_WIDTH*GR_HEIGHT);
