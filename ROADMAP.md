@@ -119,6 +119,37 @@ Described by Steve on 27 December 2026.
 - [ ] Programs you can see: each installed program has its own folder inside a **Program Files** folder
 - [ ] Shortcuts on the desktop that open those programs. TempleOS has nothing like this, so a shortcut will be a small file saying what to open and which icon to show
 - [ ] Programs written in HolyC appear there too, next to the C ones
+- [ ] **The best of Windows 95 and Windows 3.1.** Steve works on this hands-on once both the HP and the MacBook have a full-screen desktop
+
+  Suggested starting point, for Steve to pick from:
+
+  | From Windows 95 | From Windows 3.1 |
+  |---|---|
+  | Start menu, taskbar and clock | Program groups: windows full of program icons |
+  | Shortcuts and folders on the desktop | A simple Control Panel window of pictures |
+  | Right-click menus and Properties windows | Running programs shown as icons on the desktop |
+  | Close button and window list | Few settings, each easy to find |
+
+  The ideas only. All icons, pictures, sounds and names are our own, not Microsoft's.
+
+### Everything you can control has a picture
+
+- [ ] **Control Panel:** the Settings folder grows into this. Every part of the system that can be controlled has an icon, a window and a short status, such as "On" or "3 programs". Nobody should need to type a command for everyday things
+- [ ] **The icon comes with the part, never before it.** A new part isn't finished until it adds its own icon, settings window and help page. There are no empty icons for things that don't exist yet. Settings already works this way: each part calls `SettingAdd` (see [settings/README.md](settings/README.md))
+- [ ] **One way to control things.** Each part offers a small set of actions: show its state, change a setting, start, stop. The Control Panel, the command line and Claude all use the same ones, so nothing is built twice and permissions are checked in one place
+- [ ] **Groups** when there are too many icons: Hardware, Network, Security, Accounts, Look, System
+- [ ] Settings can be searched, undone, and set back to normal
+
+| Part | Its control, added together with it |
+|---|---|
+| Video | Display: resolution, colours |
+| Firewall | What may go in and out |
+| Clock | Time server and time zone |
+| Task manager | Programs, services, cores and memory |
+| Accounts | People, passwords, screen lock |
+| Toolkit | Theme, fonts, window style |
+| File systems | Disks: space, format, check |
+| Claude | Connection, spending limit, permissions |
 
 ### One shared toolkit for everything on screen
 
