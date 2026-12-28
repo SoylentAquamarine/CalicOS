@@ -8,6 +8,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 - The code is heavily commented: what it does, why, and what can go wrong.
 - It comes with a help page inside TempleOS (`Guide;` or the Help icon in Settings) and a guide in this project. A part without them isn't finished.
+- **Don't reinvent the wheel.** Before building something, look for a small, proven open-source one, or a part of ours that already does it. If we still write our own, the design says why. Things used in more than one place are made once and shared. Every borrowed piece goes in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## Done
 
@@ -20,17 +21,21 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 ## Next, in this order
 
-1. [ ] **Firewall**, with its own icon in Settings. A whitelist in both directions: nothing gets in except SSH from the home network, and programs can only reach places on the list, such as the time and update servers. Replaces the temporary fence. A second one on the laptop. Steve put this first on 27 December 2026. See [network/FIREWALL.md](network/FIREWALL.md).
+1. [ ] **Drivers for VirtualBox's hardware.** See [VirtualBox hardware sweep](#virtualbox-hardware-sweep).
 2. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
-3. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
-4. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
-5. [ ] **SSH out, and Claude through the laptop.** The first AI step. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
-6. [ ] **Memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
-7. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
-8. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C, so the C compiler comes first.
-9. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
-10. [ ] **Web browser**, simple: text, links, pictures.
-11. [ ] **Email.** Needs encryption, because it uses passwords.
+3. [ ] **Firewall**, with its own icon in Settings. A whitelist in both directions: nothing gets in except SSH from the home network, and programs can only reach places on the list, such as the time and update servers. Replaces the temporary fence. A second one on the laptop. It comes straight after the drivers and video, because the HP and the MacBook are already on the network. See [network/FIREWALL.md](network/FIREWALL.md).
+4. [ ] **A clean start-up.** No terminal windows on the way to the desktop. Small, and needs nothing else first. See [docs/PROTECTION.md](docs/PROTECTION.md#no-more-terminal-windows).
+5. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
+6. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
+7. [ ] **SSH out, and Claude through the laptop.** The first AI step. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
+8. [ ] **Ring 3 with memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [docs/PROTECTION.md](docs/PROTECTION.md), [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
+9. [ ] **One shared toolkit and theme.** Before the login screen, so that it is built with it. Needs the ELF loader and musl from the ring 3 step. See [the toolkit](#one-shared-toolkit-for-everything-on-screen).
+10. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
+11. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
+12. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
+13. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
+14. [ ] **Web browser**, simple: text, links, pictures.
+15. [ ] **Email.** Needs encryption, because it uses passwords.
 
 ## Hardware, alongside
 
@@ -114,6 +119,48 @@ Described by Steve on 27 December 2026.
 - [ ] Programs you can see: each installed program has its own folder inside a **Program Files** folder
 - [ ] Shortcuts on the desktop that open those programs. TempleOS has nothing like this, so a shortcut will be a small file saying what to open and which icon to show
 - [ ] Programs written in HolyC appear there too, next to the C ones
+- [ ] **The best of Windows 95 and Windows 3.1.** Steve works on this hands-on once both the HP and the MacBook have a full-screen desktop
+
+  Suggested starting point, for Steve to pick from:
+
+  | From Windows 95 | From Windows 3.1 |
+  |---|---|
+  | Start menu, taskbar and clock | Program groups: windows full of program icons |
+  | Shortcuts and folders on the desktop | A simple Control Panel window of pictures |
+  | Right-click menus and Properties windows | Running programs shown as icons on the desktop |
+  | Close button and window list | Few settings, each easy to find |
+
+  The ideas only. All icons, pictures, sounds and names are our own, not Microsoft's.
+
+### Everything you can control has a picture
+
+- [ ] **Control Panel:** the Settings folder grows into this. Every part of the system that can be controlled has an icon, a window and a short status, such as "On" or "3 programs". Nobody should need to type a command for everyday things
+- [ ] **The icon comes with the part, never before it.** A new part isn't finished until it adds its own icon, settings window and help page. There are no empty icons for things that don't exist yet. Settings already works this way: each part calls `SettingAdd` (see [settings/README.md](settings/README.md))
+- [ ] **One way to control things.** Each part offers a small set of actions: show its state, change a setting, start, stop. The Control Panel, the command line and Claude all use the same ones, so nothing is built twice and permissions are checked in one place
+- [ ] **Groups** when there are too many icons: Hardware, Network, Security, Accounts, Look, System
+- [ ] Settings can be searched, undone, and set back to normal
+
+| Part | Its control, added together with it |
+|---|---|
+| Video | Display: resolution, colours |
+| Firewall | What may go in and out |
+| Clock | Time server and time zone |
+| Task manager | Programs, services, cores and memory |
+| Accounts | People, passwords, screen lock |
+| Toolkit | Theme, fonts, window style |
+| File systems | Disks: space, format, check |
+| Claude | Connection, spending limit, permissions |
+
+### One shared toolkit for everything on screen
+
+Asked for by Steve on 27 December 2026. Windows, buttons, menus and text boxes are made **once**, and every program uses them, as Microsoft Foundation Classes did on Windows. Then everything looks and behaves the same, and a fix or a new look reaches every program at once.
+
+- [ ] **Try an existing toolkit first.** [LVGL](https://github.com/lvgl/lvgl) looks like the best fit: MIT licence, written in C, needs no other libraries, draws straight to a framebuffer, and has over 30 parts, including text boxes, tables, tabs, menus and message boxes. [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear) is the smaller second choice. Build the same small window in both, then choose. They can be compiled on Linux, so they need the ELF loader and musl but not a compiler on CalicOS
+- [ ] **What we add ourselves:** the parts neither has or that must be shared by the whole system, such as opening and saving files, choosing a colour, and copy and paste between programs
+- [ ] **One theme for the whole system**: colours, fonts, sizes, spacing and window borders in one place, changed from Settings. This is where Steve gets control over the look without touching each program
+- [ ] **A more modern terminal.** The TempleOS terminal windows are too retro. New ones use the same window frame, theme and a clearer font. The old look stays available
+- [ ] **HolyC programs can use it too**, through a small set of functions. Old programs keep their own look inside a themed window frame
+- [ ] **A page showing every part**, with an example of each. It is both the guide for programmers and the test
 
 The place of Program Files on the disk is settled in the [File system review](#file-system-review).
 
@@ -123,9 +170,9 @@ Steve wants TempleOS to be able to use more existing software. HolyC is its own 
 
 - [ ] **A C compiler.** First choice: chibicc. Small, readable, C11, and its MIT licence allows this. It only writes assembly text, for Linux. So it also needs an assembler step, a memory limit (it never gives memory back) and TempleOS's way of calling functions
 - [ ] **Build the compiler on Linux first.** It is written in C, which HolyC can't compile. Linux makes the first copy that runs on CalicOS. After that it can rebuild itself there
-- [ ] **A program file format: ELF**, the one Linux uses, and a loader that starts such a file. Today a TempleOS program is normally HolyC source (`.HC`), compiled each time it runs. **That stays.** ELF is added next to it for finished programs. The disk has no "this is a program" mark, so CalicOS recognises an ELF file by its first four bytes. A Linux program won't run just because it is ELF: it must be built for CalicOS
+- [ ] **A program file format: ELF**, the one Linux uses, and a loader that starts such a file. Today a TempleOS program is normally HolyC source (`.HC`), compiled each time it runs. **That stays.** ELF is added next to it for finished programs. The disk has no "this is a program" mark, so CalicOS recognises an ELF file by its first four bytes. A Linux program won't run just because it is ELF: it must be built the way CalicOS needs, and use only the system calls we support
 - [ ] **Start ELF programs behind a wall from the first day.** They are new, so nothing old breaks. See [Walls between programs](#walls-between-programs)
-- [ ] **A basic C library**: files, text, memory, maths. Without it hardly any C program compiles
+- [ ] **A C library: musl** (MIT licence), because ring 3 follows Linux's system calls and musl already speaks them. Files, text, memory and maths come with it. See [docs/PROTECTION.md](docs/PROTECTION.md)
 - [ ] Try one small program, then choose bigger ones. Large Linux programs such as GParted stay out of reach: they need far more than a compiler. For disks, extend TempleOS's own partition tool instead
 - [ ] Keep [THIRD-PARTY.md](THIRD-PARTY.md) up to date: every borrowed piece, its licence, and what it asks
 
@@ -133,7 +180,7 @@ Steve wants TempleOS to be able to use more existing software. HolyC is its own 
 
 Steve's aim, 27 December 2026: a working set of programs people can use. Where we don't write our own, we borrow open-source ones, and never claim them as ours.
 
-All of these are written in C, so the [C compiler, C library and ELF loader](#running-programs-written-in-c) come first.
+All of these are written in C, so the [C library and ELF loader](#running-programs-written-in-c) come first. They can be compiled on Linux until CalicOS has its own C compiler.
 
 - [ ] **SQLite**, a small database that other programs can use. Asked for by Steve. It [can be moved to a new system](https://www.sqlite.org/custombuild.html) by writing one file that connects it to our files, clock and memory. Saved data must really be on the disk when SQLite asks for that, so do it after the storage review
 - [ ] **BearSSL**, so the browser and email can check certificates and connect securely. This is the Encryption step above. It also needs a list of trusted certificate authorities, kept up to date, and the right time
@@ -198,10 +245,12 @@ The first looks like the best fit. It isn't decided.
 
 **Steve's direction, 27 December 2026:** keep the simple, everything-in-ring-0 feel, like a Commodore 64 with more features. Add memory protection between programs using page tables, and build a task manager with it.
 
-What that can and can't do:
+**Decided later the same day: ring 3.** New programs run in ring 3, following Linux's standards. Old programs keep ring 0 for compatibility and move out over time. The design is in [docs/PROTECTION.md](docs/PROTECTION.md). It replaces the open choice above.
+
+What page tables alone, in ring 0, can and can't do:
 
 - **It catches accidents.** A program that writes outside its own memory is stopped, instead of quietly damaging something else.
-- **It doesn't stop an attack.** Code in ring 0 can change the page tables and switch the protection off. So the browser and email, which handle files and pages from strangers, still need a stronger box, such as ring 3 for those programs only.
+- **It doesn't stop an attack.** Code in ring 0 can change the page tables and switch the protection off. So the browser and email, which handle files and pages from strangers, run in ring 3.
 - **Old programs** share pointers with the system and each other, so they won't all run behind a wall. Protection has to be something a program can be started with or without.
 - **Start small:** make the kernel's own code read-only, leave address 0 unmapped so a common bug is caught at once, and put an unused page at the end of each stack. Measure what breaks before going further. (Read-only pages only bind ring 0 when the processor's write-protect bit is on.)
 
