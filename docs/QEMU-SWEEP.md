@@ -73,7 +73,7 @@ Each controller had a USB keyboard, mouse, tablet and memory stick.
 | nec-usb-xhci (USB 3) | Found | Found | |
 | qemu-xhci with a usb-hub: keyboard, mouse and stick behind it | Works | | Works: L:, file read (new: hubs on xHCI) |
 | qemu-xhci, a hub behind a hub: keyboard and stick two hubs deep | Works | | Works: L:, file read (kernel e5b4688) |
-| usb-uas on xHCI (USB attached SCSI) | | | Not recognised: no UAS driver |
+| usb-uas on xHCI (USB attached SCSI) | | | Not recognised: QEMU's offers only UAS. Real UAS drives also offer bulk-only mode as their first setting, which CalicOS uses (alternate settings are skipped), so they should work at bulk-only speed. A UAS driver would only make them faster |
 | usb-wacom-tablet on xHCI | Found as a mouse | | |
 
 
