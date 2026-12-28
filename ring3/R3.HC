@@ -132,6 +132,15 @@ _R3_BACK::
 	POP	RBP
 	STI
 	RET1	8
+_R3_NX_OK::	//I64 R3NxOk(): 1 if the processor has no-execute pages
+	PUSH	RBX
+	MOV	EAX,0x80000001
+	CPUID
+	MOV	EAX,EDX
+	SHR	EAX,20
+	AND	EAX,1
+	POP	RBX
+	RET
 _R3_LEAVE::	//U0 R3Leave(CR3Proc *p): back to R3Go's caller, on its stack. Never returns.
 	CLI
 	MOV	RAX,U64 8[RSP]
@@ -143,6 +152,8 @@ _extern _R3_SET_CR3 U0 R3SetCr3(I64 v);
 _extern _R3_RDMSR I64 R3RdMsr(I64 msr);
 _extern _R3_LEAVE U0 R3Leave(CR3Proc *p);
 _extern _R3_GO U0 R3Go(CR3Proc *p);
+_extern _R3_NX_OK I64 R3NxOk();
+I64 r3_nx=0;	//No-execute bit for the program's data pages, when the processor has it
 
 U0 R3Arm(CR3Proc *p)
 {//Before going back to ring 3: its page tables, and its kernel stack for the next entry. Above
@@ -491,7 +502,10 @@ R3_EXC::	//A processor exception in ring 3 (RAX=vector, RBX=stack top): end the 
 
 U0 R3CpuInit()
 {//This processor: syscall on, where it lands, which segments, which flags it clears
-  SetMSR(IA32_EFER,R3RdMsr(IA32_EFER)|1);		//SCE
+  if (r3_nx)
+    SetMSR(IA32_EFER,R3RdMsr(IA32_EFER)|1|1<<11);	//SCE, NXE
+  else
+    SetMSR(IA32_EFER,R3RdMsr(IA32_EFER)|1);		//SCE
   SetMSR(0xC0000081,0x0068<<48|0x0040<<32);		//STAR
   SetMSR(0xC0000082,R3_SYSCALL);			//LSTAR
   SetMSR(0xC0000084,0x40700);				//FMASK: IF TF DF AC
@@ -533,6 +547,7 @@ Bool R3Init()
   }
   *((&sys_gdt)(U8 *)+0x48)(U64 *)=0x00CF92000000FFFF;	//Ring 0 data
   *((&sys_gdt)(U8 *)+0x78)(U64 *)=0x0020FA0000000000;	//Ring 3 code, 64-bit
+  if (R3NxOk) r3_nx=1<<63;
   R3StubsInit;
   r3_old_timer=IntEntrySet(I_TIMER,R3_TIMER);
   r3_inited=1;
@@ -609,7 +624,7 @@ CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1,Bool detach=FALSE)
   MemCpy(pg+0x4000,code,len);
   pt[0]=(pg+0x4000)(I64)|5;			//Code: present, ring 3, read-only
   for (i=0;i<R3_STK_PAGES;i++)
-    pt[511-i]=(pg+(5+i)<<12)(I64)|7;		//Stack: present, writable, ring 3
+    pt[511-i]=(pg+(5+i)<<12)(I64)|7|r3_nx;	//Stack: present, writable, ring 3, not code
   p->kstk=MAlloc(R3_KSTK,adam_task);
   p->kstk_top=(p->kstk+R3_KSTK-32)&~15;	//32 bytes above it for R3Arm's slots
   p->kstk_top(I64 *)[2]=0;		//The program's FS base

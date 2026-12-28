@@ -38,7 +38,7 @@ Several can run at once. What it does:
   spaces its entries 16 bytes apart, with the second half of each empty, so two of those halves
   are filled: 0x48 (ring 0 data) and 0x78 (ring 3 code).
 
-Tested in QEMU, 28 December 2026: all 14 tests pass (`R3TestAll; R3TestMore; R3TestHostile;`).
+Tested in QEMU, 28 December 2026: all 15 tests pass (`R3TestAll; R3TestMore; R3TestHostile; R3TestNx;`).
 
 | Test | Program | Result |
 |---|---|---|
@@ -56,6 +56,7 @@ Tested in QEMU, 28 December 2026: all 14 tests pass (`R3TestAll; R3TestMore; R3T
 | fsud2 | breaks FS and GS, then an invalid instruction | ended |
 | tf | turns on single-step | debug trap, ended |
 | int3 | a breakpoint (ring 0 only gate) | protection fault, ended |
+| stkexec | puts an instruction on its stack and runs it | page fault (the stack is no-execute), ended |
 
 Found on the way: a `$` in a comment hides the rest of a source file (TempleOS files are DolDoc
 documents, where `$` starts a command). Freeing pages from `MAllocAligned` faulted in the kernel after a program had
@@ -74,5 +75,8 @@ old ring 0 task is asked to end, as Ctrl-Alt-X does. The system's own tasks can'
 Tested in QEMU: a looping ring 3 program shows as ring 3, 100% of processor 1, and E ends it.
 It also showed an unnamed task using 97% of processor 0 while the desktop sits idle: to look into.
 
-Not yet: the real machines, no-execute pages, a program killed from outside (its pages are kept, not freed, so its
+- **No-execute:** the program's stack is marked as not code, when the processor supports it
+  (checked with CPUID first: setting the bit on one that doesn't would itself fault).
+
+Not yet: the real machines, a program killed from outside (its pages are kept, not freed, so its
 page tables can't be reused while still loaded). Then into the kernel.

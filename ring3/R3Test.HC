@@ -100,3 +100,14 @@ U0 R3TestHostile()
   R3T("int3",r3t_int3,sizeof(r3t_int3),-1);
   "R3T hostile done\n";
 }
+
+//Run code on its stack: sub rsp,16; mov byte [rsp],0xC3 (ret); call rsp; exit(7)
+//No-execute stack -> fault 14. (Without it the ret runs and the result is 7.)
+U8 r3t_stkexec[22]={0x48,0x83,0xEC,0x10, 0xC6,0x04,0x24,0xC3, 0xFF,0xD4,
+	0xBF,7,0,0,0, 0xB8,60,0,0,0, 0x0F,0x05};
+
+U0 R3TestNx()
+{
+  "r3_nx %d\n",r3_nx!=0;
+  R3T("stkexec",r3t_stkexec,sizeof(r3t_stkexec),-1);
+}
