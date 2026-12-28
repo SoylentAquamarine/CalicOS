@@ -71,4 +71,4 @@ The frame, title bar and buttons are drawn in **one place**, by the window manag
 
 **Finished when** a test opens every window in CalicOS, takes a picture of each, and none has the old style.
 
-If a ready-made toolkit such as LVGL is used, its theme is made to match this page, not the other way round.
+If a borrowed program brings its own toolkit, its theme is made to match this page, not the other way round.
