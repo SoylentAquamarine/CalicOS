@@ -18,6 +18,7 @@ Cd(__DIR__);;
 #include "RTL8139"
 #include "NE2000"
 #include "Tulip"
+#include "Vmxnet3"
 #include "NForce"
 #include "Scsi"
 #include "VirtioPci"
