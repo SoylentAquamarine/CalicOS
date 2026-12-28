@@ -74,7 +74,16 @@ HP and the MacBook, before the next.
 7. [~] **A task manager.** Prototype working in QEMU (`ring3/TaskMgr.HC`): processor, name, ring, processor share, memory; E ends a task. A window listing every task on every core: name, ring, how much of the
    processor and memory it uses. An End button: always works for ring 3 programs, and as well as
    today (Ctrl-Alt-X) for old ones.
-8. [ ] **Bad programs:** read kernel memory, use forbidden instructions, pass bad pointers, loop
+8. [~] **Bad programs:** (found while building the prototype, 28 Dec 2026; both now handled in the prototype, `ring3/README.md`:)
+   - **FS and GS.** The kernel finds the running task through FS and the processor through GS.
+     Ring 3 can load either (`mov fs` with the ring 3 data segment sets its base to 0), and the
+     next interrupt then works on address 0. Fix: every entry from ring 3 (all 256 vectors, and
+     `syscall`) first sets both back from a known place, such as the top of the program's kernel
+     stack, and puts the program's own FS back on the way out (musl keeps its thread data there).
+   - **Other ways into the debugger:** the trap flag (single step, vector 1) and unmasked SSE or
+     x87 floating-point errors (19, 16) from ring 3 reach TempleOS's own handlers. They must end
+     the program instead, like the four faults already handled.
+   - Then: read kernel memory, use forbidden instructions, pass bad pointers, loop
    for ever. Each is stopped, and the system carries on.
 
 Then USB (roadmap 9a) and the standard windows. After that comes the ELF environment:

@@ -25,13 +25,20 @@ Several can run at once. What it does:
   through the task switcher, which uses the ring 0 code segment. A tick landing in ring 3 would
   have carried on running the program in ring 0. The timer is now wrapped: from ring 3 it runs the
   kernel's handler on a ring 0 frame, then gives up the turn and goes back to ring 3 itself.
-- On entry from ring 3 no register is free, so the program's stack pointer is parked for a moment
-  in the running task's `CTask.rsp`, which holds nothing while a task runs.
+- **FS and GS can't be trusted from ring 3:** the program can load either, and the kernel finds
+  the running task through FS and the processor through GS. So every entry from ring 3 sets both
+  back first, from slots kept just above the program's kernel stack (task, processor, the
+  program's own FS base, the processor's scratch block), and puts the program's FS back on the
+  way out. A generated stub sits in front of every vector but the NMI and the timer: from ring 0
+  it jumps straight to the vector's own handler, from ring 3 it goes through that repair. Any
+  processor exception from ring 3 ends the program. `syscall` uses SWAPGS with a per-processor
+  scratch block to find its stack. Load the module after the drivers: a vector set later is not
+  covered.
 - `syscall` and `sysret` load fixed segment numbers 8 bytes apart. The kernel's segment table
   spaces its entries 16 bytes apart, with the second half of each empty, so two of those halves
   are filled: 0x48 (ring 0 data) and 0x78 (ring 3 code).
 
-Tested in QEMU, 28 December 2026: all 10 tests pass (`R3TestAll; R3TestMore;`).
+Tested in QEMU, 28 December 2026: all 14 tests pass (`R3TestAll; R3TestMore; R3TestHostile;`).
 
 | Test | Program | Result |
 |---|---|---|
@@ -45,6 +52,10 @@ Tested in QEMU, 28 December 2026: all 10 tests pass (`R3TestAll; R3TestMore;`).
 | nosys | an unknown system call | -38 (ENOSYS) |
 | spin | loops for ever, on the same processor as the test | 291 ticks taken from it in 0.3 s, the test kept running, stopped on request |
 | three | three hello programs at once | all three print and exit with 42 |
+| fsbad | breaks FS and GS, counts down through timer ticks, then hello | printed, 42, system fine |
+| fsud2 | breaks FS and GS, then an invalid instruction | ended |
+| tf | turns on single-step | debug trap, ended |
+| int3 | a breakpoint (ring 0 only gate) | protection fault, ended |
 
 Found on the way: a `$` in a comment hides the rest of a source file (TempleOS files are DolDoc
 documents, where `$` starts a command). Freeing pages from `MAllocAligned` faulted in the kernel after a program had
@@ -63,6 +74,5 @@ old ring 0 task is asked to end, as Ctrl-Alt-X does. The system's own tasks can'
 Tested in QEMU: a looping ring 3 program shows as ring 3, 100% of processor 1, and E ends it.
 It also showed an unnamed task using 97% of processor 0 while the desktop sits idle: to look into.
 
-Not yet: the real machines, `FS`/`GS` safety against a hostile
-program, no-execute pages, a program killed from outside (its pages are kept, not freed, so its
+Not yet: the real machines, no-execute pages, a program killed from outside (its pages are kept, not freed, so its
 page tables can't be reused while still loaded). Then into the kernel.

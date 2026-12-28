@@ -78,3 +78,25 @@ U0 R3TestMore()
   R3TestThree;
   "R3T more done\n";
 }
+
+//Hostile: load FS and GS with the ring 3 data segment (their bases become 0), count down 2^28
+//(timer ticks land meanwhile), then hello                                -> prints, 42
+U8 r3t_fsbad[70]={0xB8,0x73,0,0,0, 0x8E,0xE0, 0x8E,0xE8, 0xB9,0,0,0,0x10, 0xE2,0xFE,
+	0x48,0x8D,0x35,0x1D,0,0,0, 0xBF,1,0,0,0, 0xBA,18,0,0,0, 0xB8,1,0,0,0, 0x0F,0x05,
+	0xBF,42,0,0,0, 0xB8,60,0,0,0, 0x0F,0x05,
+	'h','e','l','l','o',' ','f','r','o','m',' ','r','i','n','g',' ','3','\n'};
+//FS and GS broken, then ud2                                              -> fault 6
+U8 r3t_fsud2[11]={0xB8,0x73,0,0,0, 0x8E,0xE0, 0x8E,0xE8, 0x0F,0x0B};
+//Trap flag on (single step)                                              -> fault 1
+U8 r3t_tf[12]={0x9C, 0x48,0x81,0x0C,0x24,0x00,0x01,0x00,0x00, 0x9D, 0x90,0x90};
+//int3 (its gate is ring 0 only)                                          -> fault 13
+U8 r3t_int3[1]={0xCC};
+
+U0 R3TestHostile()
+{
+  R3T("fsbad",r3t_fsbad,sizeof(r3t_fsbad),42);
+  R3T("fsud2",r3t_fsud2,sizeof(r3t_fsud2),-1);
+  R3T("tf",r3t_tf,sizeof(r3t_tf),-1);
+  R3T("int3",r3t_int3,sizeof(r3t_int3),-1);
+  "R3T hostile done\n";
+}
