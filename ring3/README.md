@@ -78,5 +78,9 @@ It also showed an unnamed task using 97% of processor 0 while the desktop sits i
 - **No-execute:** the program's stack is marked as not code, when the processor supports it
   (checked with CPUID first: setting the bit on one that doesn't would itself fault).
 
-Not yet: the real machines, a program killed from outside (its pages are kept, not freed, so its
+**On the real machines, 28 December 2026:** all 15 tests pass on the HP (AMD) and the MacBook
+(Intel Core 2), each on the ring 3 step 1 kernel, which both now start on permanently. The task
+manager shows a looping ring 3 program and ends it.
+
+Not yet: a program killed from outside (its pages are kept, not freed, so its
 page tables can't be reused while still loaded). Then into the kernel.
