@@ -77,11 +77,12 @@ printf '%s' 'DocClear;#include "T:/RelayoutC"' | type_line 300
 cp "$OUT/last.png" "$OUT/relayout-C.png"
 printf '%s' 'DocClear;#include "T:/RelayoutD"' | type_line 300
 cp "$OUT/last.png" "$OUT/relayout-D.png"
-# The installer running in Adam was compiled from the old paths: each terminal loads the new one.
-BOOTINS='Cd(\"C:/System/Adam/Opt/Boot\");\n#include \"BootHDIns\"\nCd(\"C:/\");\n'
-printf '%s' 'DocClear;CTask *st=User;XTalk(st,"'"$BOOTINS"'BootHDIns(67);\n\nB\n0x20000\nC\np1\nTp2\n\n\n\n");' | type_line 100
+# The installer running in Adam was compiled from the old paths: each terminal loads the new
+# one, made by relayout.py as RelayoutBootHDIns (see there why it can't be BootHDIns itself).
+BOOTINS='#include \"T:/RelayoutBoot\"\n'
+printf '%s' 'DocClear;CTask *st=User;XTalk(st,"'"$BOOTINS"'RelayoutBootHDIns(67);\n\nB\n0x20000\nC\np1\nTp2\n\n\n\n");' | type_line 100
 cp "$OUT/last.png" "$OUT/kernel-C.png"
-printf '%s' 'DocClear;CTask *st2=User;XTalk(st2,"'"$BOOTINS"'BootHDIns(68);\n\nB\n0x20000\nC\np1\nTp2\n\n\nTextMode\nNoMP\n\n");' | type_line 100
+printf '%s' 'DocClear;CTask *st2=User;XTalk(st2,"'"$BOOTINS"'RelayoutBootHDIns(68);\n\nB\n0x20000\nC\np1\nTp2\n\n\nTextMode\nNoMP\n\n");' | type_line 100
 cp "$OUT/last.png" "$OUT/kernel-D.png"
 printf '%s' 'DocClear;BootMHDIns(67);' | type_line 10
 cp "$OUT/last.png" "$OUT/menu-ins.png"

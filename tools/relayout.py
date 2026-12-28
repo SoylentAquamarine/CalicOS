@@ -154,6 +154,15 @@ def main():
                 s.append(f'Del("{d}:/{m}.Z");')		# The old one would be found first
             s.append(f'Copy("T:/New/{m}","{d}:/{name}");')
         (out / f'Relayout{d}.HC').write_text('\n'.join(s) + '\n', encoding='latin1', newline='\n')
+    # 5. The boot installer for the build VM. The one running in Adam was compiled from the old
+    # paths, and the file can't simply be loaded again: its #include "BootHD" would define
+    # BHD_CODE a second time. So the build gets a copy without that line, under other names.
+    ins = (out / 'System/Adam/Opt/Boot/BootHDIns.HC').read_text('latin1')
+    assert ins.count('#include "BootHD"\n') == 1 and 'BootHDIns(' in ins and 'MakeAll' in ins
+    ins = ins.replace('#include "BootHD"\n', '').replace('MakeAll', 'RelayoutMakeAll')
+    ins = ins.replace('BootHDIns(', 'RelayoutBootHDIns(')
+    (out / 'RelayoutBoot.HC').write_text('//Made by tools/relayout.py from BootHDIns.HC, for the build.\n'
+                                         + ins, encoding='latin1', newline='\n')
     print(f'{files} files moved, {changed} paths rewritten, {len(dirs)} folders')
 
 
