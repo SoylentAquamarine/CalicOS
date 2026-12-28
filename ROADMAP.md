@@ -8,6 +8,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 - The code is heavily commented: what it does, why, and what can go wrong.
 - It comes with a help page inside TempleOS (`Guide;` or the Help icon in Settings) and a guide in this project. A part without them isn't finished.
+- **Don't reinvent the wheel.** Before building something, look for a small, proven open-source one, or a part of ours that already does it. If we still write our own, the design says why. Things used in more than one place are made once and shared. Every borrowed piece goes in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## Done
 
@@ -116,6 +117,17 @@ Described by Steve on 27 December 2026.
 - [ ] Programs you can see: each installed program has its own folder inside a **Program Files** folder
 - [ ] Shortcuts on the desktop that open those programs. TempleOS has nothing like this, so a shortcut will be a small file saying what to open and which icon to show
 - [ ] Programs written in HolyC appear there too, next to the C ones
+
+### One shared toolkit for everything on screen
+
+Asked for by Steve on 27 December 2026. Windows, buttons, menus and text boxes are made **once**, and every program uses them, as Microsoft Foundation Classes did on Windows. Then everything looks and behaves the same, and a fix or a new look reaches every program at once.
+
+- [ ] **Try an existing toolkit first.** [LVGL](https://github.com/lvgl/lvgl) looks like the best fit: MIT licence, written in C, needs no other libraries, draws straight to a framebuffer, and has over 30 parts, including text boxes, tables, tabs, menus and message boxes. [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear) is the smaller second choice. Build the same small window in both, then choose. Both need the C compiler steps
+- [ ] **What we add ourselves:** the parts neither has or that must be shared by the whole system, such as opening and saving files, choosing a colour, and copy and paste between programs
+- [ ] **One theme for the whole system**: colours, fonts, sizes, spacing and window borders in one place, changed from Settings. This is where Steve gets control over the look without touching each program
+- [ ] **A more modern terminal.** The TempleOS terminal windows are too retro. New ones use the same window frame, theme and a clearer font. The old look stays available
+- [ ] **HolyC programs can use it too**, through a small set of functions. Old programs keep their own look inside a themed window frame
+- [ ] **A page showing every part**, with an example of each. It is both the guide for programmers and the test
 
 The place of Program Files on the disk is settled in the [File system review](#file-system-review).
 
