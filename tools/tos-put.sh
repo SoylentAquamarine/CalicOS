@@ -9,7 +9,9 @@
 set -euo pipefail
 src=$1 dst=$2 host=${3:-templeos}
 base=${dst%.*}; new=$base.new; old=$base.old
-t() { ssh -n -o BatchMode=yes "$host" "$1"; }
+# ssh exits 255 when the connection fails (the MacBook sometimes resets one): the command did
+# not run, so try again. Any other failure stops the copy.
+t() { local i r; for i in 1 2 3 4 5 6; do r=0; ssh -n -o BatchMode=yes -o ConnectTimeout=15 "$host" "$1" || r=$?; [ $r -ne 255 ] && return $r; echo "retry $i: connection failed" >&2; sleep $((i*3)); done; return 255; }
 t 'U0 TosPut(U8 *h,I64 first)
 {
   I64 n=StrLen(h)/2,i,old=0,a,b;

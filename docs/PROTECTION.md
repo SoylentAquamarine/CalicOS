@@ -58,14 +58,14 @@ HP and the MacBook, before the next.
    `Kernel/Mem/PageTables.HC`, `0x197` for the uncached device mappings in `MemPhysical.HC` and
    our `MmioMap`). The user bit goes from all of them. Check: everything still works, and
    TempleOS's own ring 3 demo (`Programs/Examples/Lectures/Ring3.HC`) now stops with a page fault.
-2. [ ] **An address space for each ring 3 program.** Its own top-level page table, sharing the
+2. [~] **An address space for each ring 3 program.** Prototype working in QEMU (`ring3/R3.HC`, one program at a time). Its own top-level page table, sharing the
    kernel's entries (still closed to ring 3), plus its own pages from 512 GB up, open to it. The
    task switcher loads it when it switches to that program, and the kernel's when it leaves.
-3. [ ] **Into ring 3 and back.** The task switcher can resume a program in ring 3. System calls
+3. [~] **Into ring 3 and back.** Prototype working: `syscall` in, `sysret` out, using two empty halves of the segment table (see `ring3/README.md`). The task switcher can resume a program in ring 3. System calls
    come in through `syscall` (the processor table entries reordered for it, as noted above).
-4. [ ] **The first two system calls,** Linux's `write` (to the program's own window) and `exit`.
+4. [~] **The first two system calls,** prototype working: a hand-written program prints "hello from ring 3" and exits. Linux's `write` (to the program's own window) and `exit`.
    A test program written by hand, a few bytes, prints a line and ends.
-5. [ ] **A fault ends only that program:** a page fault, a forbidden instruction, a divide by zero
+5. [~] **A fault ends only that program:** prototype working for divide, bad instruction, protection and page faults. a page fault, a forbidden instruction, a divide by zero
    in ring 3 ends that program with a message, and the rest carries on.
 6. [ ] **Preemption for ring 3.** When the timer interrupts a program that is in ring 3, the system
    moves on to the next task. That is always safe: a program in ring 3 holds none of the system's
