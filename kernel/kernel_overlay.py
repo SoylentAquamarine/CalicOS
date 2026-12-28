@@ -200,6 +200,12 @@ fix('Kernel/Mem/PageTables.HC',[
 # The uncached alias of the lowest 4 GB (device registers) had the user bit too: 0x197 -> 0x193.
 fix('Kernel/Mem/MemPhysical.HC',[
  ('    *pte=0x197+a-dev.uncached_alias;\n','    *pte=0x193+a-dev.uncached_alias; //CalicOS: no user bit (bit 2)\n')])
+# GetMsg waited by calling Yield over and over, so a task waiting for a click (the desktop) kept
+# its processor at 100% for ever: heat and fan noise on the real machines. Now it sleeps until a
+# message comes, as GetChar already does (TaskMsg clears the flag when one is posted).
+fix('Kernel/SerialDev/Message.HC',[
+ ('  while (!(res=ScanMsg(_arg1,_arg2,mask,task))) {\n    LBts(&task->task_flags,TASKf_IDLE);\n    Yield;\n',
+  '  while (!(res=ScanMsg(_arg1,_arg2,mask,task))) {\n    LBts(&task->task_flags,TASKf_IDLE);\n    LBts(&task->task_flags,TASKf_AWAITING_MSG); //CalicOS: sleep until a message\n    Yield;\n')])
 fix('Kernel/SerialDev/Mouse.HC',[
  ('U0 KbdMsHndlr(Bool poll_kbd,Bool poll_ms)\n{\n','U0 (*usb_poll_fp)()=NULL; //Set by DskUsb\nU0 KbdMsHndlr(Bool poll_kbd,Bool poll_ms)\n{\n  if (usb_poll_fp) (*usb_poll_fp)();\n'),
  ('    if (poll_kbd)\n','    if (poll_kbd && InU8(KBD_CTRL)!=0xFF) //No 8042 once USB is ours\n'),
@@ -601,6 +607,7 @@ stage+='Copy("T:/PageTables.HC","%C:/Kernel/Mem/PageTables.HC.Z");\n'
 stage+='Copy("T:/MemPhysical.HC","%C:/Kernel/Mem/MemPhysical.HC.Z");\n'
 stage+='Copy("T:/KStart16.HC","%C:/Kernel/KStart16.HC.Z");\n'
 stage+='Copy("T:/Mouse.HC","%C:/Kernel/SerialDev/Mouse.HC.Z");\n'
+stage+='Copy("T:/Message.HC","%C:/Kernel/SerialDev/Message.HC.Z");\n'
 stage+='Copy("T:/GrPalette.HC","%C:/Adam/Gr/GrPalette.HC.Z");\n'
 stage+='Copy("T:/GrDisp.HC","%C:/Adam/Gr/GrDisp.HC.Z");\n'
 stage+='Copy("T:/MakeGr.HC","%C:/Adam/Gr/MakeGr.HC.Z");\n'
