@@ -124,7 +124,11 @@ Best done before the new video, window and file system code needs a home, becaus
 Described by Steve on 28 December 2026: about as complicated as Windows 95 or 98, with separate users, and Linux's good ideas where they are simpler. No roaming profiles, no domains.
 
 ```
-C:/System      everything CalicOS needs: kernel, compiler, drivers, network, help
+C:/System      everything CalicOS needs
+    Kernel, Compiler
+    Drivers, Network
+    Libraries     common code that everything else calls
+    Help
 C:/etc         system-wide settings, text files only, as on Linux. Locked: see docs/CONTROL-PANEL.md
 C:/Programs    one folder for each program
 C:/Games       one folder for each game
@@ -141,6 +145,15 @@ C:/Temp        emptied at every start
 ```
 
 `0000Boot`, `EFI` and the kernel file that the start-up code loads stay where the firmware and loaders expect them.
+
+**`C:/System/Libraries`** (Steve, 28 December 2026) is the one place for common code. It is called Libraries and not Shared, because each person has a `Shared` folder for files.
+
+- One file for each job: `Draw`, `Settings`, `Partitions`, `Text`, `Dialogs` and so on
+- Loaded once at start-up, before anything that uses it. Programs call the functions and never include the file themselves, because that would make a second copy
+- **The rule:** code needed in a second place moves here first. Nobody copies it
+- Each library has a help page and a test. Its functions keep working the same way, because everything depends on them. A change that breaks callers gets a new name
+- The kernel can't use them, because it starts earlier. What both need stays in the kernel, which everything can call
+- Libraries for borrowed C programs go in `C:/System/Libraries/C`
 
 **Problems of Windows 95 that we avoid**
 
@@ -300,6 +313,7 @@ Found on that day. Few pieces are copied word for word, but several jobs are wri
 | Installing to a disk | `NvInstall.HC`, `MacInstall.HC` | One installer |
 
 - [ ] The first three are removed as part of those steps, not left for the end. A step isn't finished while the old copies are still there
+- [ ] Shared code goes in `C:/System/Libraries`. See [the layout](#the-layout)
 - [ ] At the end, search again for repeated code and for code that nothing uses
 - [ ] **Shared libraries:** system code in Tabby C is already shared, because it is loaded once and every program calls the same copy. Borrowed C programs each carry their own C library. Look at sharing that only if memory really becomes a problem
 - [ ] **Measure first, then speed up.** Use the built-in profiler. Change only what the numbers show to be slow
