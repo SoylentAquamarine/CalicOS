@@ -32,10 +32,11 @@ An item is ticked only when it works and is tested. Each one gets a design first
 9. [ ] **One shared toolkit and theme.** Before the login screen, so that it is built with it. Needs the ELF loader and musl from the ring 3 step. See [the toolkit](#one-shared-toolkit-for-everything-on-screen).
 10. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
 11. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
-12. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
-13. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
-14. [ ] **Web browser**, simple: text, links, pictures.
-15. [ ] **Email.** Needs encryption, because it uses passwords.
+12. [ ] **The Development section.** An editor for HolyC and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+13. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
+14. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
+15. [ ] **Web browser**, simple: text, links, pictures.
+16. [ ] **Email.** Needs encryption, because it uses passwords.
 
 ## Hardware, alongside
 
@@ -221,6 +222,14 @@ Needs TLS, the right time and the memory protection design. The API is [ordinary
 - [ ] The key is never in Git, in a public or a private repository, and never in a build image, a log or a screenshot. See Anthropic's [advice on keys](https://support.claude.com/en/articles/9767949-api-key-best-practices-keep-your-keys-safe-and-secure)
 
 Claude Code itself running on CalicOS is a separate, much larger goal. See [Main OS goal](#main-os-goal).
+
+## Later: a CalicOS keyboard computer
+
+Steve's idea, 27 December 2026: a small PC board inside a keyboard, the size and shape of an Atari 600XL, that starts CalicOS. For when the system is stable.
+
+- [ ] It has to be an ordinary PC processor (x86-64). A Raspberry Pi is ARM, and TempleOS and its compiler only make x86 code
+- [ ] Pick two or three practical boards. Prefer hardware we already have drivers for: network card, storage, USB, sound, and a normal UEFI start
+- [ ] Try them on the home network with Claude Code, then choose one
 
 ## Tools and help
 
