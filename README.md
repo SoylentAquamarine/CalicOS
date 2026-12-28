@@ -13,8 +13,8 @@ TempleOS was written by Terry A. Davis: a complete system with its own language 
 - **Runs on real computers:** an HP EliteDesk 705 G4 (from its NVMe disk) and a 2009 MacBook Pro (from its internal disk, starting by itself). It also runs in VirtualBox and QEMU.
 - **Starts on UEFI and old BIOS machines.** Its own UEFI loader, with a boot menu: standard desktop, command line, safe mode, and a plain 640x480 screen.
 - **Disks:** SATA (AHCI), NVMe, IDE, USB sticks and four kinds of SCSI adapter. FAT32 and TempleOS's own RedSea.
-- **USB 1.1, 2 and 3:** keyboards, mice, tablets and memory sticks.
-- **Network:** Intel, Realtek (RTL8139 and RTL8168), NVIDIA nForce, AMD PCnet and virtio cards. Automatic addresses, name lookups, ping, TCP.
+- **USB 1.1, 2 and 3:** keyboards, mice, tablets and memory sticks, also behind a hub.
+- **Network:** Intel (8255x, E1000 family), Realtek (RTL8139 and RTL8168), NVIDIA nForce, AMD PCnet and virtio cards. Automatic addresses, name lookups, ping, TCP.
 - **SSH server** written in Tabby C, with key-only login. Its encryption is checked against Python's `cryptography`.
 - **Sound:** Sound Blaster 16, AC97 and Intel HD Audio.
 - **Desktop:** a classic desktop with a taskbar and Start menu, and a Settings folder with an icon for each part.

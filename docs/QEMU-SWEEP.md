@@ -20,7 +20,7 @@ Each card was then tried as the only card: "Works (SSH)" means the address came 
 | virtio-net-pci | virtio network | 1AF4:1000 | `VirtioNet.HC` | Works (SSH) |
 | rtl8139 | Realtek RTL8139 | 10EC:8139 | `RTL8139.HC` (new) | Works (SSH) |
 | ne2k_pci | NE2000 (Realtek 8029) | 10EC:8029 | none | No driver |
-| i82559er, i82557b and the other eepro100 cards | Intel 8255x | 8086:1209, 8086:1229 | none | No driver |
+| i82557b, i82559er, i82550, i82562 (eepro100) | Intel 8255x | 8086:1229, 8086:1209 | `E100.HC` (new) | Works (SSH) |
 | tulip | DEC 21143 | 1011:0019 | none | No driver |
 | vmxnet3 | VMware vmxnet3 | 15AD:07B0 | none | No driver |
 | igb | Intel 82576 | 8086:10C9 | none | No driver |
@@ -69,12 +69,12 @@ Each controller had a USB keyboard, mouse, tablet and memory stick.
 | ich9-usb-uhci1 (USB 1.1) | Works | | Works: L:, file read |
 | pci-ohci (USB 1.1) | Works | | Works: L:, file read |
 | usb-ehci (USB 2) | Works | | Works: L:, file read |
-| qemu-xhci (USB 3) | Found | Found | Works when plugged in directly (L:, file read). With four devices, QEMU put the stick behind a USB hub, and **hubs on xHCI aren't supported yet** |
-| nec-usb-xhci (USB 3) | Found | Found | Behind a hub: not supported yet, same |
+| qemu-xhci (USB 3) | Works | Found | Works: L:, file read |
+| nec-usb-xhci (USB 3) | Found | Found | |
+| qemu-xhci with a usb-hub: keyboard, mouse and stick behind it | Works | | Works: L:, file read (new: hubs on xHCI) |
 | usb-uas on xHCI (USB attached SCSI) | | | Not recognised: no UAS driver |
 | usb-wacom-tablet on xHCI | Found as a mouse | | |
 
-On the two xHCI runs, SSH didn't answer, so the keyboard and mouse are known only from the boot log. To look at.
 
 ## Screen
 
@@ -104,8 +104,8 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 ## To do, most useful first
 
 1. ~~RTL8139~~: done.
-2. **USB hubs on xHCI.** Real PCs have them too: front panels, keyboards with ports, laptops' internal devices. EHCI, OHCI and UHCI already handle hubs.
-3. **Intel 8255x (eepro100)** and **igb**.
+2. ~~USB hubs on xHCI~~: done for USB 2 and 1.1 hubs, one level. USB 3 hubs and hubs behind hubs are still to do.
+3. ~~Intel 8255x~~: done. **igb** to do.
 4. **ES1370** and **virtio-sound**.
 5. **MegaRAID**, **LSI 53C895A**, **pvscsi**, **AM53C974**, **SD cards**.
 6. **virtio input**, **vmxnet3**, **NE2000**, **Tulip**.

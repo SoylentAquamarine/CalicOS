@@ -10,6 +10,7 @@ Cd(__DIR__);;
 #include "AC97"
 #include "HDA"
 #include "E1000"
+#include "E100"
 #include "PCnet"
 #include "VirtioNet"
 #include "RTL8168"
