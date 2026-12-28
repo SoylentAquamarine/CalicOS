@@ -55,6 +55,8 @@ I64 net_cfg_state=NC_OFF,net_cfg_step,net_cfg_next,	//next: when to act (jiffies
 	net_cfg_lease_t0;		//When the lease began
 CDHCPMsg net_cfg_offer;			//What the server gave us
 U8 *net_cfg_msg="";			//Last problem, for NetRep
+Bool net_cfg_rebind=FALSE;		//Renewing by asking everyone: our server didn't answer
+I64 net_cfg_renews=0,net_cfg_rebinds=0,net_cfg_losses=0;	//For NetRep and tests
 
 //================================ The settings
 
@@ -207,7 +209,8 @@ Bool NetCfgSend(I64 type)
     case DHCP_REQUEST:
       if (net_cfg_state==NC_RENEW) {
 	have=net.ip;
-	to=net_cfg_offer.server;
+	if (!net_cfg_rebind)		//Rebinding: to everyone, any server may answer
+	  to=net_cfg_offer.server;
       } else {
 	want=net_cfg_offer.ip;
 	server=net_cfg_offer.server;
@@ -372,12 +375,16 @@ U0 NetCfgTick()
       } else if (due && net_cfg_src==NSRC_PRIVATE && net_cfg.auto_ip) {
 	if (net_cfg_step==2) {
 	  net_cfg_step++;
-	  net_cfg_next=cnts.jiffies+300*JIFFY_FREQ;
+	  //Ask for a real address again soon: after a restart, routers and switches often
+	  //take longer than our first 9 seconds of asking to pass traffic.
+	  net_cfg_next=cnts.jiffies+30*JIFFY_FREQ;
 	} else
 	  NetCfgGo(NC_DISCOVER);	//Is there a server by now?
       } else if (net_cfg_src==NSRC_DHCP &&
 	    cnts.jiffies-net_cfg_lease_t0>=net_cfg_offer.lease*JIFFY_FREQ/2) {
 	net_cfg_xid=NetRand&0xFFFFFFFF;
+	net_cfg_rebind=FALSE;
+	net_cfg_renews++;
 	NetCfgGo(NC_RENEW);
       }
       break;
@@ -391,10 +398,16 @@ U0 NetCfgTick()
 	NetCfgGo(NC_BOUND);
 	net_cfg_step=2;			//No need to tell everyone again
       } else if ((have && m.type==DHCP_NAK) || left<=0) {
+	net_cfg_losses++;
+	net_cfg_msg="The lease ran out or was refused: asking for an address again.";
 	NetForget;			//It isn't ours any more. Stop using it now.
 	net_cfg_src=NSRC_NONE;
 	NetCfgGo(NC_DISCOVER);
       } else if (due) {
+	if (!net_cfg_rebind && left<=net_cfg_offer.lease*JIFFY_FREQ/8) {
+	  net_cfg_rebind=TRUE;		//7/8 of the lease gone: ask everyone (RFC 2131)
+	  net_cfg_rebinds++;
+	}
 	if (NetCfgSend(DHCP_REQUEST))
 	  net_cfg_next=cnts.jiffies+ClampI64(left/4,5*JIFFY_FREQ,3600*JIFFY_FREQ);
 	else

@@ -19,6 +19,13 @@ An item is ticked only when it works and is tested. Each one gets a design first
 - [x] Settings folder with icons
 - [x] Help pages for Settings, network, sound and drivers
 
+## Today (28 Dec 2026)
+
+- [x] HP starts from its own NVMe again, with the current system (USB stick kept as a spare start). Its settings had no name server, which stopped the network clock; fixed.
+- [x] Network: when the router doesn't answer right after power-on, ask again after 30 seconds (was 5 minutes); before a lease runs out, ask any router, not only the first (RFC 2131). Tested in QEMU.
+- [ ] MacBook: starts from its own disk; checking the mouse and network stay up (heartbeat logging to linuxbox).
+- [ ] Then the new folder layout (see [docs/FILE-LAYOUT.md](docs/FILE-LAYOUT.md)).
+
 ## Next, in this order
 
 1. [x] **Drivers for VirtualBox's hardware.** See [VirtualBox hardware sweep](#virtualbox-hardware-sweep).
