@@ -72,6 +72,7 @@ Each controller had a USB keyboard, mouse, tablet and memory stick.
 | qemu-xhci (USB 3) | Works | Found | Works: L:, file read |
 | nec-usb-xhci (USB 3) | Found | Found | |
 | qemu-xhci with a usb-hub: keyboard, mouse and stick behind it | Works | | Works: L:, file read (new: hubs on xHCI) |
+| qemu-xhci, a hub behind a hub: keyboard and stick two hubs deep | Works | | Works: L:, file read (kernel e5b4688) |
 | usb-uas on xHCI (USB attached SCSI) | | | Not recognised: no UAS driver |
 | usb-wacom-tablet on xHCI | Found as a mouse | | |
 
@@ -105,7 +106,7 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 ## To do, most useful first
 
 1. ~~RTL8139~~: done.
-2. ~~USB hubs on xHCI~~: done for USB 2 and 1.1 hubs, one level. USB 3 hubs and hubs behind hubs are still to do.
+2. ~~USB hubs on xHCI~~: done for USB 2 and 1.1 hubs, up to 5 deep. USB 3 hubs are still to do: QEMU has none, so they need a real one, on the HP.
 3. ~~Intel 8255x~~: done. **igb** to do.
 4. ~~ES1370~~: done. **virtio-sound** to do.
 5. **MegaRAID**, **LSI 53C895A**, **AM53C974**, **SD cards**. (~~pvscsi~~: done.)
