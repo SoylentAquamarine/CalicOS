@@ -637,7 +637,12 @@ Bool UsbCfgEps(CUsbDev *d,U8 *c,I64 len)
       } else if (cls==3 && sub==1 && d->kind!=USBK_STOR) {
 	if (pro==1 && !d->dci_intr) {
 	  d->iface=c[i+2]; cur=USBK_KBD;
-	} else if (pro==2 && !d->dci_ms) {
+	} else if (pro==2 && (!d->dci_ms || d->ms_abs)) {
+	  //A boot mouse wins over a tablet guess (Apple's keyboard and trackpad device has both)
+	  if (d->dci_ms) {
+	    ic[1]&=~(1<<d->dci_ms);
+	    d->dci_ms=0;
+	  }
 	  d->ms_iface=c[i+2]; cur=USBK_MS; d->ms_abs=FALSE;
 	}
       } else if (cls==3 && !sub && !d->dci_ms && d->kind!=USBK_STOR) {
