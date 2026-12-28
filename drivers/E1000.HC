@@ -42,6 +42,20 @@
 #define E1K_RAL		0x5400	//Card address, first 4 bytes
 #define E1K_RAH		0x5404	//Card address, last 2 bytes. Bit 31: the address is valid.
 
+//82575, 82576, I350, I210, I211 ("igb"): each queue has its own registers and must be switched
+//on, and Intel's "advanced" list entries are used (QEMU's 82576 takes no others).
+#define IGB_SRRCTL	0xC00C	//Queue 0 receive: buffer size, kind of list entry
+#define IGB_RXDCTL	0xC028	//Bit 25: queue on
+#define IGB_TXDCTL	0xE028
+#define IGB_RDBAL	0xC000
+#define IGB_RDLEN	0xC008
+#define IGB_RDH		0xC010
+#define IGB_RDT		0xC018
+#define IGB_TDBAL	0xE000
+#define IGB_TDLEN	0xE008
+#define IGB_TDH		0xE010
+#define IGB_TDT		0xE018
+
 #define E1K_NUM		32	//Entries in each list. Must be a multiple of 8.
 #define E1K_BUF		2048	//Bytes for each buffer. RCTL below says the same.
 #define E1K_FRAME_MAX	1514
@@ -66,6 +80,21 @@ CE1000Rx *e1k_rx=NULL;
 CE1000Tx *e1k_tx=NULL;
 U8 *e1k_rx_buf=NULL,*e1k_tx_buf=NULL;
 I64 e1k_rx_pos,e1k_tx_pos;
+Bool e1k_igb=FALSE;
+
+Bool E1000IsIgb(CHwDev *hw)
+{
+  switch (hw->dev_id) {
+    case 0x10A7: case 0x10A9: case 0x10D6:			//82575
+    case 0x10C9: case 0x10E6: case 0x10E7: case 0x10E8:		//82576
+    case 0x150A: case 0x1518: case 0x1526: case 0x150D:
+    case 0x1521: case 0x1522: case 0x1523: case 0x1524:		//I350
+    case 0x1533: case 0x1536: case 0x1537: case 0x1538:		//I210
+    case 0x157B: case 0x157C: case 0x1539:			//I210, I211
+      return TRUE;
+  }
+  return FALSE;
+}
 
 U32 E1000Rd(CHwDev *hw,I64 num)
 {//Read one register.
@@ -136,6 +165,7 @@ Bool E1000Start(CHwDev *hw)
     e1k_tx[i].status=1;			//Free
   }
   e1k_rx_pos=e1k_tx_pos=0;
+  e1k_igb=E1000IsIgb(hw);
 
   //Accept frames for our own address and for everyone. No groups, no spying on others.
   E1000Wr(hw,E1K_RAL,EndianU32(hw->mac>>16));
@@ -153,6 +183,23 @@ Bool E1000Start(CHwDev *hw)
   E1000Wr(hw,E1K_TDLEN,E1K_NUM*sizeof(CE1000Tx));
   E1000Wr(hw,E1K_TDH,0);
   E1000Wr(hw,E1K_TDT,0);
+  if (e1k_igb) {			//The same, in queue 0's own registers, then switch it on
+    E1000Wr(hw,IGB_RDBAL,e1k_rx);
+    E1000Wr(hw,IGB_RDBAL+4,0);
+    E1000Wr(hw,IGB_RDLEN,E1K_NUM*sizeof(CE1000Rx));
+    E1000Wr(hw,IGB_RDH,0);
+    E1000Wr(hw,IGB_SRRCTL,2|1<<25);	//2 KB buffers, advanced entries with one buffer
+    E1000Wr(hw,IGB_TDBAL,e1k_tx);
+    E1000Wr(hw,IGB_TDBAL+4,0);
+    E1000Wr(hw,IGB_TDLEN,E1K_NUM*sizeof(CE1000Tx));
+    E1000Wr(hw,IGB_TDH,0);
+    E1000Wr(hw,IGB_TDT,0);
+    E1000Wr(hw,IGB_TXDCTL,E1000Rd(hw,IGB_TXDCTL)|1<<25);
+    E1000Wr(hw,IGB_RXDCTL,E1000Rd(hw,IGB_RXDCTL)|1<<25);
+    for (i=0;i<100 && !(E1000Rd(hw,IGB_RXDCTL)&1<<25);i++)
+      Sleep(1);
+    E1000Wr(hw,IGB_RDT,E1K_NUM-1);	//Only once the queue is on
+  }
 
   E1000DMA(hw,TRUE);
   E1000Wr(hw,E1K_CTRL,E1000Rd(hw,E1K_CTRL)|0x40);
@@ -160,6 +207,11 @@ Bool E1000Start(CHwDev *hw)
   E1000Wr(hw,E1K_TCTL,0x000400FA);	//On, pad short frames, Intel's collision values
   //On, 2048-byte buffers, accept "everyone", remove the 4 check bytes. Long frames stay off.
   E1000Wr(hw,E1K_RCTL,0x04008002);
+  if (e1k_igb) {			//The PHY: auto-negotiate now (register 0 through MDIC)
+    E1000Wr(hw,0x0020,0x1340|1<<21|1<<26);
+    for (i=0;i<100 && !(E1000Rd(hw,0x0020)&1<<28);i++)
+      Sleep(1);
+  }
   //VirtualBox takes almost 5 seconds to report the cable after a reset.
   for (i=0;i<10000 && !(E1000Rd(hw,E1K_STATUS)&2);i++)
     Sleep(1);
@@ -176,6 +228,13 @@ Bool E1000Send(CHwDev *hw,U8 *buf,I64 size)
   if (size<14 || size>E1K_FRAME_MAX || !(t->status&1))
     return FALSE;
   MemCpy(e1k_tx_buf+e1k_tx_pos*E1K_BUF,buf,size);
+  if (e1k_igb) {			//Advanced entry: data, last part, check bytes, say when done
+    *(t(U8 *)+8)(U32 *)=size|3<<20|1<<24|1<<25|1<<27|1<<29;
+    *(t(U8 *)+12)(U32 *)=size<<14;	//Frame length; bit 0, "done", clear
+    e1k_tx_pos=(e1k_tx_pos+1)%E1K_NUM;
+    E1000Wr(hw,IGB_TDT,e1k_tx_pos);
+    return TRUE;
+  }
   t->len=size;
   t->sum_at=0;
   t->sum_from=0;
@@ -190,7 +249,22 @@ Bool E1000Send(CHwDev *hw,U8 *buf,I64 size)
 I64 E1000Recv(CHwDev *hw,U8 *dst,I64 max)
 {//Collect one frame. Returns its size, 0 if none is waiting, or -1 if one was thrown away.
   CE1000Rx *r=&e1k_rx[e1k_rx_pos];
-  I64 res=-1,len;
+  I64 res=-1,len,st;
+  if (e1k_igb) {			//Advanced entry, as the card wrote it back
+    st=*(r(U8 *)+8)(U32 *);		//Bit 0: done. Bit 1: the frame ends here. Bit 31: error
+    if (!(st&1))
+      return 0;
+    len=*(r(U8 *)+12)(U16 *);
+    if (st&2 && !(st&0x80000000) && len>=14 && len<=E1K_FRAME_MAX && len<=max) {
+      MemCpy(dst,e1k_rx_buf+e1k_rx_pos*E1K_BUF,len);
+      res=len;
+    }
+    r->addr=e1k_rx_buf+e1k_rx_pos*E1K_BUF;	//Back to the "read" layout: buffer, no header
+    *(r(U8 *)+8)(I64 *)=0;
+    E1000Wr(hw,IGB_RDT,e1k_rx_pos);
+    e1k_rx_pos=(e1k_rx_pos+1)%E1K_NUM;
+    return res;
+  }
   if (!(r->status&1))
     return 0;
   len=r->len;				//Read once. Check and use the same number.
@@ -219,6 +293,11 @@ E1000Add(0x100F);	//82545EM: VMware. Not tested.
 E1000Add(0x1004);	//82543GC: VirtualBox
 E1000Add(0x10D3);	//82574L: QEMU's e1000e, many boards from 2009 on
 E1000Add(0x100C);	//82544GC: QEMU
+E1000Add(0x10C9);	//82576: QEMU's igb, servers
+E1000Add(0x10E6); E1000Add(0x10E7); E1000Add(0x10E8); E1000Add(0x1526);	//82576
+E1000Add(0x1521); E1000Add(0x1522); E1000Add(0x1523); E1000Add(0x1524);	//I350
+E1000Add(0x1533); E1000Add(0x1536); E1000Add(0x1537); E1000Add(0x1538);	//I210
+E1000Add(0x157B); E1000Add(0x157C); E1000Add(0x1539);			//I210, I211
 //Intel network chips built into the chipset (82577 to I219), 2009 to now. They keep the legacy
 //send and receive lists used here. NOT TESTED ON HARDWARE.
 E1000Add(0x10EA); E1000Add(0x10EB); E1000Add(0x10EF); E1000Add(0x10F0);	//82577, 82578
