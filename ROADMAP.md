@@ -111,8 +111,8 @@ Asked for by Steve on 27 December 2026, because a lot has been added since the s
 Today nearly everything we added is in `C:/Home`, which is also the user's own folder: drivers, network, settings, desktop, start-up files, saved settings and the installer. TempleOS's own folders (`Kernel`, `Adam`, `Apps`, `Demo`, `Doc` and others) are as they were.
 
 - [x] **List what is on the disk**: every folder, what it is for, whether it is ours or came with TempleOS, and what is unused, duplicated or left over from removed features. Done 28 Dec 2026, with a proposal for where each folder goes and questions for Steve: [docs/FILE-LAYOUT.md](docs/FILE-LAYOUT.md)
-- [ ] **Agree the layout** below, then list where every existing folder goes. An update can then replace the system without touching anyone's own files
-- [ ] **Settle the drives**, see below
+- [x] **Agree the layout** below (agreed 28 Dec 2026, see [docs/FILE-LAYOUT.md](docs/FILE-LAYOUT.md#decided)), then list where every existing folder goes. An update can then replace the system without touching anyone's own files
+- [x] **Settle the drives**: C everything, D rescue copy, E extra room (28 Dec 2026)
 - [ ] **Move in one step, then test.** File paths such as `C:/Home/Drivers` are written into the start-up files, build script and installer, so all of them change together. Try it in a VM first, then on the HP and the MacBook
 - [ ] **Review the storage code**: NVMe, SATA, USB, FAT32 and RedSea. Look for lost data after a crash or power cut, full disks, and damaged disks. Do this together with the first step of [File systems](#file-systems)
 - [ ] **Write the layout down**, so every new part goes in the right place

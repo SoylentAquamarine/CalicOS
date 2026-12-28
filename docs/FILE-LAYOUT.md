@@ -105,9 +105,13 @@ All paths that are written in files change in the same step:
 
 Then the move is tried in a VM first, then on the HP and the MacBook, as the roadmap says.
 
-## Questions for Steve
+## Decided
 
-1. Is this mapping right? In particular: TempleOS's `Adam` keeps its name until the REBRAND.md renames, and `Doc` joins our help in `C:/System/Help`.
-2. The 26 MB AutoComplete word list: keep it, or leave it out?
-3. `Apps` split into `C:/Programs` and `C:/Games` as above?
-4. The drives question from the roadmap (C holds everything, D the rescue copy, E extra room) is still open.
+Steve, 28 December 2026:
+
+1. **The mapping above is right.** `Adam` moves to `C:/System/Adam` and keeps its name until the REBRAND.md renames. TempleOS's `Doc` joins our help in `C:/System/Help`.
+2. **The 26 MB AutoComplete word list is left out** of the image. Word completion still knows code names.
+3. **`Apps` is split** into `C:/Programs` and `C:/Games`, and `Demo`'s games go to `C:/Games` too.
+4. **Drives:** `C:` holds everything, `D:` a rescue copy of the system that can be started if `C:` breaks, `E:` extra room if the disk has it.
+
+Next: move in one step and test in a VM, then on the HP and the MacBook.
