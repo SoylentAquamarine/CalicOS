@@ -9,5 +9,6 @@ Cd(__DIR__);;
 #include "NetCmd"
 #include "NetTCP"
 #include "Fw"
+#include "NetTime"
 #include "NetText"
 #include "NetWin"

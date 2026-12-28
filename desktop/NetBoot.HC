@@ -55,6 +55,7 @@ U0 NetBootNote()
     CatPrint(s,"  down\n");
   if (*net_cfg_msg)
     CatPrint(s,"  %s\n",net_cfg_msg);
+  CatPrint(s,"  time: %s\n",ntp_last);
   if (v=HashFind("ssh_log",adam_task->hash_table,HTT_GLBL_VAR))	//Only if SSH is loaded
     if (MemCpy(&sl,v->data_addr,8) && sl)
       CatPrint(s,"SSH:\n%s",sl);
@@ -66,6 +67,8 @@ U0 NetBootNote()
 
 U0 NetBootTask(I64 dummy=0)
 {
+  Bool time_set=FALSE;
+  I64 time_tries=0;
   no_warn dummy;
   Silent;		//No window: nothing to print to
   boot_net_txt=boot_net_first;
@@ -74,6 +77,10 @@ U0 NetBootTask(I64 dummy=0)
     ExePutS("SshStart;");
   NetBootNote;
   while (TRUE) {	//Keep the note current: the address may come later. BootLog writes it.
+    if (!time_set && time_tries<6 && net.ip) {	//The clock, once, when there is an address
+      time_tries++;
+      time_set=NetTime(TRUE);
+    }
     Sleep(10000);
     NetBootNote;
   }

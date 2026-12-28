@@ -68,7 +68,9 @@ U8 *fw_dft_rules=
 "# Nothing comes in except answers, DHCP, and SSH from your own network.\n"
 "allow udp dns 53 Look up names\n"
 "allow icmp gateway Ping the router\n"
-"allow any 10.77.0.0/24 Private test network in VirtualBox\n";
+"allow any 10.77.0.0/24 Private test network in VirtualBox\n"
+"allow udp 162.159.200.1 123 Clock: time.cloudflare.com\n"
+"allow udp 216.239.35.0 123 Clock: time.google.com\n";
 
 //================================ Checking
 

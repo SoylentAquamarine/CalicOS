@@ -209,15 +209,34 @@ U0 SetClockStatus(U8 *st,I64)
   StrPrint(st,"%T",Now);
 }
 
+U0 (*set_clock_net)()=NULL;	//NetTime.HC sets this when the network is loaded
+
+U8 *SetTzSt(U8 *dst,I64 mins)
+{
+  if (mins<0)
+    StrPrint(dst,"UTC-%d:%02d",-mins/60,-mins%60);
+  else
+    StrPrint(dst,"UTC+%d:%02d",mins/60,mins%60);
+  return dst;
+}
+
 U0 SetClockOpen(I64)
 {
   CDoc *doc;
-  I64 choice;
+  I64 choice,tz;
+  U8 st[16];
   do {
-    doc=SetMenu("Date and time","%D  %T\n\nThis sets the computer's own clock.\n",Now,Now);
+    tz=SetNum("time_zone",-300,-720,840);
+    doc=SetMenu("Date and time","%D  %T\n\nThis sets the computer's own clock.\n"
+	  "Time zone %s, summer time %Z.\n",Now,Now,SetTzSt(st,tz),
+	  SetNum("summer_time",1,0,1),"ST_OFF_ON");
+    if (set_clock_net)
+      DocPrint(doc,"$$MU,\"Set from the network now\",LE=7$$\n");
     DocPrint(doc,"$$MU,\"One hour later\",LE=1$$\n$$MU,\"One hour earlier\",LE=2$$\n"
 	  "$$MU,\"One minute later\",LE=3$$\n$$MU,\"One minute earlier\",LE=4$$\n"
-	  "$$MU,\"One day later\",LE=5$$\n$$MU,\"One day earlier\",LE=6$$\n");
+	  "$$MU,\"One day later\",LE=5$$\n$$MU,\"One day earlier\",LE=6$$\n"
+	  "$$MU,\"Time zone one hour east\",LE=8$$\n$$MU,\"Time zone one hour west\",LE=9$$\n"
+	  "$$MU,\"Summer time on or off\",LE=10$$\n");
     choice=SetMenuRun(doc);
     switch (choice) {
       case 1: ClockAdd(60); break;
@@ -226,6 +245,10 @@ U0 SetClockOpen(I64)
       case 4: ClockAdd(-1); break;
       case 5: ClockAdd(1440); break;
       case 6: ClockAdd(-1440); break;
+      case 7: if (set_clock_net) (*set_clock_net)(); break;
+      case 8: SetNumPut("time_zone",MinI64(840,tz+60)); break;
+      case 9: SetNumPut("time_zone",MaxI64(-720,tz-60)); break;
+      case 10: SetNumPut("summer_time",!SetNum("summer_time",1,0,1)); break;
     }
   } while (choice);
 }
