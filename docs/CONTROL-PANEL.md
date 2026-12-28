@@ -49,7 +49,8 @@ When Steve is happy with this one, the others follow its pattern.
 | Look | Theme, fonts, window colours |
 | Sound | Volume, test, which card |
 | Date and time | Clock, time zone, time server |
-| Network | Address, name servers, status |
+| Network adapter | Address, name servers, status |
+| Networking | Other computers, their people, shared folders. See [SHARING.md](SHARING.md) |
 | Firewall | What may go in and out |
 | Users | People, passwords, pictures |
 | Programs | What is installed, remove |
