@@ -131,6 +131,56 @@ U0 CDRound(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
   CDBox(d,x,y+4,w,h-8,c);
 }
 
+// Taskbar, Windows 95 size (docs/WINDOW-STYLE.md): a 30-pixel bar, 24-pixel buttons 3 from
+// its edges. Everything below uses these, never numbers of its own.
+#define CD_TBH	30
+#define CD_TB	(GR_HEIGHT-CD_TBH)
+#define CD_TBB	(CD_TB+3)		//Top of the buttons
+#define CD_SBX	3			//Start button
+#define CD_SBW	82
+#define CD_TTX	(CD_SBX+CD_SBW+6)	//Task button
+#define CD_TTW	176
+
+U0 CDRPanel(CDC *d,I64 x,I64 y,I64 w,I64 h,Bool down=FALSE)
+{//CDPanel with the slightly rounded corners of CDRound: the Start button.
+  if (down) {
+    CDRound(d,x,y,w,h,WHITE);
+    CDRound(d,x,y,w-1,h-1,BLACK);
+    CDRound(d,x+1,y+1,w-2,h-2,LTGRAY);
+    CDRound(d,x+1,y+1,w-3,h-3,DKGRAY);
+    CDRound(d,x+2,y+2,w-4,h-4,LTGRAY);
+  } else {
+    CDRound(d,x,y,w,h,BLACK);
+    CDRound(d,x,y,w-1,h-1,WHITE);
+    CDRound(d,x+1,y+1,w-2,h-2,DKGRAY);
+    CDRound(d,x+1,y+1,w-3,h-3,LTGRAY);
+  }
+}
+
+U8 cdClockTxt[16];
+U8 *CDClockStr()
+{//12-hour time without seconds, as Windows 95 showed it: "1:06 AM". Midnight is 12 AM.
+  CDateStruct ds;
+  I64 h;
+  U8 *ap="AM";
+  Date2Struct(&ds,Now);
+  h=ds.hour;
+  if (h>=12) ap="PM";
+  h%=12;
+  if (!h) h=12;
+  StrPrint(cdClockTxt,"%d:%02d %s",h,ds.min,ap);
+  return cdClockTxt;
+}
+
+U0 CDClock(CDC *d)
+{//The clock box, as wide as "12:59 PM" needs, at the right of the taskbar. Local time:
+//the clock is set in the time zone chosen in Settings (NetTime.HC).
+  I64 w=CDWidth("12:59 PM")+16,x=GR_WIDTH-CD_SBX-w;
+  U8 *t=CDClockStr();
+  CDPanel(d,x,CD_TBB,w,24,TRUE);
+  CDLabel(d,x+w-8-CDWidth(t),CD_TBB+4,t,BLACK);
+}
+
 Bool pmOpen=FALSE;
 I64 pmTab=0,pmItem=0;
 U8 *pmTabs[4]={"Essentials","Explore","Games","Code"};
@@ -233,7 +283,7 @@ U0 PMInput(I64 msg,I64 x,I64 y)
 
 //The taskbar sits at the bottom of the screen, whatever its size (video step 3).
 //The windows keep their 640x480 places until the desktop step (docs/VIDEO.md, step 8).
-#define CD_TB	(GR_HEIGHT-52)
+
 
 //================ Start menu, laid out like Windows 95's: a banner down the left, big icons,
 //submenus that open to the right, and Shut Down at the bottom.
@@ -456,18 +506,17 @@ U0 CDDraw(CTask *task,CDC *d)
     d->color=BLACK;
     GrPrint(d,180,320,"Enter: open    Space: Start    Esc: leave");
   }
-  // All three controls share a 32px face centered in the 52px bar.
-  CDPanel(d,0,CD_TB,GR_WIDTH,52);
-  CDPanel(d,4,CD_TB+10,100,32,cdMenu);
-  for (i=0;i<3;i++) CDBox(d,12+i*6,CD_TB+24,4,9,BLUE);
-  CDBox(d,10,CD_TB+20,20,3,BLUE);
-  CDBox(d,10,CD_TB+34,20,2,BLUE);
-  CDLabel(d,36,CD_TB+19,"Start",BLACK);
-  CDPanel(d,112,CD_TB+10,176,32,cdShow);
-  CDLabel(d,124,CD_TB+19,"Temple Tools",BLACK);
-  CDPanel(d,GR_WIDTH-90,CD_TB+10,84,32,TRUE);
-  d->color=BLACK;
-  GrPrint(d,GR_WIDTH-80,CD_TB+22,"%T",Now);
+  // The taskbar: Start, the task button and the clock share a 24px face in the 30px bar.
+  CDPanel(d,0,CD_TB,GR_WIDTH,CD_TBH);
+  CDBox(d,0,CD_TB+1,GR_WIDTH,1,WHITE);
+  CDRPanel(d,CD_SBX,CD_TBB,CD_SBW,24,cdMenu);
+  for (i=0;i<3;i++) CDBox(d,CD_SBX+8+i*6,CD_TBB+9,4,8,BLUE);
+  CDBox(d,CD_SBX+6,CD_TBB+5,20,3,BLUE);
+  CDBox(d,CD_SBX+6,CD_TBB+18,20,2,BLUE);
+  CDLabel(d,CD_SBX+31,CD_TBB+4,"Start",BLACK);
+  CDPanel(d,CD_TTX,CD_TBB,CD_TTW,24,cdShow);
+  CDLabel(d,CD_TTX+10,CD_TBB+4,"Temple Tools",BLACK);
+  CDClock(d);
   if (cdMenu) SMDraw(d);
   if (cdShut) SDDraw(d);
 }
@@ -637,12 +686,12 @@ U0 ClassicDesk()
         if (y.u8[0]==SC_CURSOR_UP) cdPick=(cdPick+6)%7;
         if (y.u8[0]==SC_CURSOR_DOWN) cdPick=(cdPick+1)%7;
       } else if (y>=CD_TB) {
-        if (x<105) {
+        if (x<CD_SBX+CD_SBW) {
 	  cdMenu=!cdMenu; smHi=-1; smSub=-1; smSubHi=-1; smMx=ms.pos.x; smMy=ms.pos.y;
 	}
         else {
           cdMenu=FALSE;
-          if (112<=x<288) cdShow=!cdShow;
+          if (CD_TTX<=x<CD_TTX+CD_TTW) cdShow=!cdShow;
         }
       } else if (cdShow && 551<=x<574 && 87<=y<107)
         cdShow=FALSE;

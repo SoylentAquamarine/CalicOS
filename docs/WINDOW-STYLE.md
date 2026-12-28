@@ -47,11 +47,13 @@ Asked for by Steve on 28 December 2026. It is too tall. It should look like Wind
 | Start button | Square corners | Slightly rounded, like the template window (`CDRound`) |
 | Clock | TempleOS's 8x8 font, 24 hours with seconds | The smooth desktop font, as large as the Start text. 12 hours, minutes, AM or PM: `1:06 AM` |
 
-- [ ] The clock box is as wide as its text needs, up to `12:59 PM`
-- [ ] No zero in front of the hour. Midnight is 12 AM and noon is 12 PM
-- [ ] It shows the time in the time zone chosen in Settings
-- [ ] The Start menu and full-screen windows end at the new top edge. Everything uses `CD_TB`, never a number of its own
-- [ ] Grows with the screen like the windows do
+Done on 28 December 2026: [screenshot](../desktop/taskbar.png).
+
+- [x] The clock box is as wide as its text needs, up to `12:59 PM`
+- [x] No zero in front of the hour. Midnight is 12 AM and noon is 12 PM
+- [x] It shows the time in the time zone chosen in Settings
+- [x] The Start menu and full-screen windows end at the new top edge. Everything uses `CD_TB`, never a number of its own
+- [x] Grows with the screen like the windows do
 - [ ] 24-hour time is a choice in the Date and time applet later. 12-hour is the normal setting
 
 ## Everything changes to it
