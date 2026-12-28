@@ -12,7 +12,7 @@ A **Development** folder on the desktop and in the Start menu, with an icon for 
 
 Built with the shared toolkit.
 
-- [ ] Files on the left, code in the middle, output below, **Claude in a side panel**
+- [ ] Files on the left, code in the middle, output below, **Claude in a side panel**. The panel is added when the Claude steps in the roadmap are done. The editor works without it
 - [ ] HolyC first, with what TempleOS already has: running code at once, auto-complete, jump to the source, debugger, profiler, sprites inside the code, and the built-in x86 assembler
 - [ ] Other languages plug in with a small description each: how to colour it, run it and read its errors
 - [ ] Claude can explain, write and fix code. It shows each change and waits for a yes
