@@ -54,7 +54,7 @@ Each controller had one disk with a FAT32 partition and a test file. "Works" mea
 | megasas, megasas-gen2 | 1000:0060, 1000:0079 | none | No driver |
 | lsi53c895a | 1000:0012 | none | No driver |
 | am53c974 | 1022:2020 | none | No driver |
-| pvscsi | 15AD:07C0 | none | No driver |
+| pvscsi | 15AD:07C0 | `Pvscsi.HC` (new) | Works: mounted as L:, read, and a 70 KB write read back the same. VMware's own controller, so it should work there too (not tested) |
 | sdhci-pci with an SD card | 1B36:0007 | none | No driver |
 
 **The virtio-scsi fix.** QEMU's UEFI puts virtio's 64-bit register ranges above 4 GB, and the driver gave up there. The setup that all modern virtio devices share is now in `drivers/VirtioPci.HC`, which maps such ranges with the kernel's `MmioMap`. It also accepts the "transitional" IDs QEMU uses by default.
@@ -108,5 +108,5 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 2. ~~USB hubs on xHCI~~: done for USB 2 and 1.1 hubs, one level. USB 3 hubs and hubs behind hubs are still to do.
 3. ~~Intel 8255x~~: done. **igb** to do.
 4. ~~ES1370~~: done. **virtio-sound** to do.
-5. **MegaRAID**, **LSI 53C895A**, **pvscsi**, **AM53C974**, **SD cards**.
+5. **MegaRAID**, **LSI 53C895A**, **AM53C974**, **SD cards**. (~~pvscsi~~: done.)
 6. **vmxnet3**. (~~NE2000~~, ~~virtio input~~ and ~~Tulip~~: done.)
