@@ -18,7 +18,7 @@ Built with the shared toolkit.
 - [ ] Claude can explain, write and fix code. It shows each change and waits for a yes
 - [ ] Git: see changes, commit, get and send
 
-HolyC keeps its name for now. Steve may want another name later, together with the other renames.
+HolyC becomes **Tabby C**, and will be extended. See [REBRAND.md](../REBRAND.md#tabby-c). Where this page says HolyC, it means that language.
 
 ## How to read the lists
 
