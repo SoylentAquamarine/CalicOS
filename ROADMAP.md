@@ -24,11 +24,13 @@ An item is ticked only when it works and is tested. Each one gets a design first
 2. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
 3. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
 4. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
-5. [ ] **Memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
-6. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
-7. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C, so the C compiler comes first.
-8. [ ] **Web browser**, simple: text, links, pictures.
-9. [ ] **Email.** Needs encryption, because it uses passwords.
+5. [ ] **SSH out, and Claude through the laptop.** The first AI step. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
+6. [ ] **Memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
+7. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
+8. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C, so the C compiler comes first.
+9. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
+10. [ ] **Web browser**, simple: text, links, pictures.
+11. [ ] **Email.** Needs encryption, because it uses passwords.
 
 ## Hardware, alongside
 
@@ -138,6 +140,40 @@ All of these are written in C, so the [C compiler, C library and ELF loader](#ru
 - [ ] **Doom**, once video and sound work. Asked for by Steve. [doomgeneric](https://github.com/ozkl/doomgeneric) is made for moving it to new systems: five functions for the screen, keys and timing. Sound is separate and harder. The program is free, but the original game's levels and pictures aren't. Use [Freedoom](https://github.com/freedoom/freedoom) for those, or a copy the user owns
 
 For every borrowed program: a row in [THIRD-PARTY.md](THIRD-PARTY.md) before any code goes in, its licence text on the disk, and its authors named where people see it, such as an About page.
+
+## Developer platform and AI
+
+Steve's aim, 27 December 2026: CalicOS is a platform for developers. It should work as a shell for AI development, with AI available inside other programs, SSH connections to other machines, and access to what developers need.
+
+### First: through the laptop
+
+CalicOS connects by SSH to the Arch laptop. A small script there holds the API key, calls Claude and sends the answer back.
+
+- The API key never reaches CalicOS.
+- It can come early, because it doesn't wait for the C compiler or TLS. The encryption that SSH needs was already written for our SSH server.
+
+- [ ] **SSH client.** Remember each machine's identity the first time and refuse if it changes. Each machine is on the firewall's list
+- [ ] **A key that can do only one thing.** CalicOS's SSH key on the laptop may only start the Claude script, nothing else. Keys for ordinary logins are separate, and you choose which machines get one
+- [ ] **The script on the laptop**, with a spending limit and a log of what was asked
+
+### Then: tools on CalicOS
+
+- [ ] **`Claude("...")` on the command line**, with the answer appearing as it arrives
+- [ ] **A simple function any program can call**, so AI can be used in the editor, the help pages, the debugger and new programs. The same function works through the laptop or directly
+- [ ] **AI that can act**: read files, write code, compile it, read the errors. It shows each change or command and waits for a yes. Everything runs in ring 0, so a wrong command can damage the whole system
+- [ ] **Text that comes back is only text.** It is shown safely and never run by itself, like everything else from the network
+- [ ] **What developers need:** copying files over SSH, Git, reaching GitHub, comparing files, searching code. Decide which run on CalicOS and which run on the laptop over SSH
+
+### Later: directly from CalicOS
+
+Needs TLS, the right time and the memory protection design. The API is [ordinary web requests carrying JSON](https://platform.claude.com/docs/en/api/overview).
+
+- [ ] Check that the TLS library works with the API's server. BearSSL has no TLS 1.3
+- [ ] A JSON reader and writer, tested with damaged input
+- [ ] **Decide about the key.** [network/SECURITY.md](network/SECURITY.md) says never to store a password or key on TempleOS, because any program can read everything. That rule holds until there is a protected place for it. After that: a key of its own just for CalicOS, with a low spending limit, easy to cancel
+- [ ] The key is never in Git, in a public or a private repository, and never in a build image, a log or a screenshot. See Anthropic's [advice on keys](https://support.claude.com/en/articles/9767949-api-key-best-practices-keep-your-keys-safe-and-secure)
+
+Claude Code itself running on CalicOS is a separate, much larger goal. See [Main OS goal](#main-os-goal).
 
 ## Tools and help
 
