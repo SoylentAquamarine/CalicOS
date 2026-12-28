@@ -51,7 +51,7 @@ Each controller was tested with a USB keyboard, a pointer and a USB disk (the di
 - **The network fence blocks VirtualBox NAT.** NAT hands out 10.0.2.x, which the temporary fence refuses, so DHCP never finished. The fence stays as it is. The VM's NAT network is set to 10.77.0.0/24, which is inside it: `VBoxManage modifyvm VM --natnet1 10.77.0.0/24`.
 - **An IDE disk took C:.** The build's kernel configuration mounts the IDE disk at port 1F0 as C:. A kernel loaded from SATA or NVMe now moves such disks to I: (`AtaMoveOff` in `kernel/kernel_overlay.py`). IDE-booted VMs keep their C:.
 - **The boot log needed a USB stick.** With none, it now goes to C:.
-- **HolyC globals aren't zeroed.** A global struct used as "already set up" held garbage, and the first virtio driver crashed in `MemSet`. Set every global that is tested before use.
+- **Tabby C globals aren't zeroed.** A global struct used as "already set up" held garbage, and the first virtio driver crashed in `MemSet`. Set every global that is tested before use.
 - **Some devices refuse 64-bit register writes.** virtio-scsi ignored its queue addresses until each was written as two 32-bit halves.
 - **The boot log on disk can lag.** In the sweep script the VM is switched off hard, and a later rewrite of BootLog.TXT sometimes never reached the disk. Check over SSH in the running VM instead.
 

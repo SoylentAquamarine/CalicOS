@@ -67,7 +67,7 @@ This is what makes it a "stateful" firewall, the same idea as connection trackin
 
 ## Rules
 
-The rules are few and readable, kept in one HolyC file, `C:/Home/FwRules.HC`:
+The rules are few and readable, kept in one Tabby C file, `C:/Home/FwRules.HC`:
 
 ```c
 //          protocol  to               port  why

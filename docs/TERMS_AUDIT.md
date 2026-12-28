@@ -14,7 +14,7 @@ These are working parts, so they can be renamed but not removed. Counts are appr
 | Adam | The first task, parent of all others. Also the folder holding everything outside the kernel and compiler | `/Adam`, `adam_task`, `Adam()`, `AdamLog`, `AdamErr`, `AdamFile`, `MakeAdam` | 303 in 98 files, plus 41 of `adam_task` | Init (approved) |
 | Seth | The main task on each processor core, named after Adam’s son | `seth_task`, `CoreAPSethTask`, `CoreAPSethInit`; mostly `Kernel/MultiProc.HC` and `Kernel/Sched.HC` | 59 in 14 files | Not listed |
 | RedSea | Terry’s own simple file system | `Kernel/BlkDev/FileSysRedSea.HC`, `CRedSeaBoot`, `FSt_REDSEA` | 264 in 49 files | Keep (approved) |
-| HolyC | The programming language. The `.HC` file ending comes from it | Mostly help files and comments | 121 in 37 files | Keep (approved) |
+| HolyC | The programming language. The `.HC` file ending comes from it | Mostly help files and comments | 121 in 37 files | Was "keep". Since 28 December 2026: Tabby C |
 | Psalmody, Psm | Music editor and jukebox | `/Apps/Psalmody` | 79 in 23 files, plus 496 `Psm` names in 4 files | Music Editor (approved) |
 
 Two names are checked as data, so changing them can break reading existing disks or discs:
@@ -132,7 +132,7 @@ These replace what REBRAND.md says where the two differ. REBRAND.md points here 
 | Adam | init |
 | Seth | kworker |
 | RedSea | CalicoFS. The disk format, the `0x88` partition number and the `TempleOS RedSea` disc label stay, so old disks and discs still read |
-| HolyC | Keep |
+| HolyC | Tabby C, since 28 December 2026 |
 | Psalmody | Music Editor on screen, `MusicEditor` in code |
 | God and Holy Spirit features, including the F6 and F7 keys | Remove |
 | HSNotes.DD | Remove |
