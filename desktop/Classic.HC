@@ -195,11 +195,11 @@ U8 *pmSub[24]={
   "Take flight","Mountain slopes","Dodge obstacles","Motor racing","Naval strategy","Aerial challenge",
   "System internals","Tabby C toolchain","Desktop services","Low-level demos","Parallel examples","View StartOS.HC"};
 U8 *pmPath[24]={
-  "Welcome","HelpIndex","DemoIndex","::/Apps","~","",
-  "::/Demo/Graphics","::/Demo/Snd","::/Demo/DolDoc","::/Demo/Lectures","::/Demo/Games","::/Demo",
+  "Welcome","HelpIndex","DemoIndex","::/Programs","~","",
+  "::/Programs/Examples/Graphics","::/Programs/Examples/Snd","::/Programs/Examples/DolDoc","::/Programs/Examples/Lectures","::/Games","::/Programs/Examples",
   "Apps/Titanium/Run","Demo/Games/BlackDiamond","Demo/Games/FlapBat",
   "Demo/Games/Varoom","Demo/Games/FlatTops","Demo/Games/BomberGolf",
-  "::/Kernel","::/Compiler","::/Adam","::/Demo/Asm","::/Demo/MultiCore","::/StartOS.HC"};
+  "::/System/Kernel","::/System/Compiler","::/System/Adam","::/Programs/Examples/Asm","::/Programs/Examples/MultiCore","::/StartOS.HC"};
 U8 pmIcon[24]={4,4,4,1,1,6,1,3,4,4,2,1,2,2,2,2,2,2,1,1,1,0,0,4};
 
 U0 PMDraw(CDC *d)
@@ -246,7 +246,7 @@ U0 PMRun()
     cdPressed=FALSE;
     try {
       if (k<3)
-        PopUpPrint("WinBorder;WinHorz(17,75);WinVert(10,46);Type(\"::/Doc/%s.DD\");DocTop;View;",p);
+        PopUpPrint("WinBorder;WinHorz(17,75);WinVert(10,46);Type(\"::/System/Help/%s.DD\");DocTop;View;",p);
       else if (k==23)
         PopUpPrint("WinBorder;WinHorz(17,75);WinVert(10,46);Type(\"::/StartOS.HC\");DocTop;View;");
       else
@@ -297,13 +297,13 @@ U8 *smNames[SM_N]={"Programs","Development","Control Panel","System","Help","Ter
   "Shut Down..."};
 U8 smIcons[SM_N]={1,6,5,7,4,0,8};
 U8 *smProg[6]={"Terminal","Files","Games","Music","Welcome guide","CalicOS Tools window"};
-U8 *smProgCmd[6]={"!user","FileMgr;","Cd(\"::/Demo/Games\");FileMgr;",
-  "#include \"::/Apps/Psalmody/Run\";","!read","!tools"};
+U8 *smProgCmd[6]={"!user","FileMgr;","Cd(\"::/Games\");FileMgr;",
+  "#include \"::/Programs/Psalmody/Run\";","!read","!tools"};
 U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly demos",
   "Multicore demos","Startup file","Personal Menu"};
-U8 *smDevCmd[8]={"Cd(\"::/Kernel\");FileMgr;","Cd(\"::/Compiler\");FileMgr;",
-  "Cd(\"::/Adam\");FileMgr;","Cd(\"::/Demo\");FileMgr;","Cd(\"::/Demo/Asm\");FileMgr;",
-  "Cd(\"::/Demo/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
+U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",
+  "Cd(\"::/System/Adam\");FileMgr;","Cd(\"::/Programs/Examples\");FileMgr;","Cd(\"::/Programs/Examples/Asm\");FileMgr;",
+  "Cd(\"::/Programs/Examples/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
 U8 *smSys[4]={"Processors and drives","Memory","USB devices","Start-up log"};
 U8 *smSysCmd[4]={"CPURep;DrvRep;PressAKey;","MemRep;PressAKey;","UsbRep;PressAKey;",
   "Type(\"::/Logs/BootLog.TXT\");DocTop;View;"};
@@ -539,8 +539,8 @@ U0 CDLaunch()
     case 6: pmOpen=TRUE; break;
     case 0: User; break;
     case 1: CDOpen("FileMgr;"); break;
-    case 2: CDOpen("Cd(\"::/Demo/Games\");FileMgr;"); break;
-    case 3: CDOpen("#include \"::/Apps/Psalmody/Run\";"); break;
+    case 2: CDOpen("Cd(\"::/Games\");FileMgr;"); break;
+    case 3: CDOpen("#include \"::/Programs/Psalmody/Run\";"); break;
     case 4: cdLine=0; cdRead=TRUE; break;
     case 5: CDOpen("CPURep;DrvRep;PressAKey;"); break;
   }
@@ -671,7 +671,7 @@ U0 ClassicDesk()
           if (y.u8[0]==SC_CURSOR_UP && cdLine>0) cdLine--;
           if (x=='\n' || x==13) {
             cdRead=FALSE;
-            CDOpen("Type(\"::/Doc/Welcome.DD\");DocTop;View;");
+            CDOpen("Type(\"::/System/Help/Welcome.DD\");DocTop;View;");
             cdRead=TRUE;
           }
         } else if (591<=x<614 && 46<=y<67) cdRead=FALSE;

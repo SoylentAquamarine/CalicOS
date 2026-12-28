@@ -24,18 +24,22 @@ type_line() { # type_line WAIT  (line on stdin), screenshot to $OUT/last.png
 }
 
 echo "== 1. kernel overlay"
-command scp -q tools/tstype.sh tools/remove_features.py kernel/kernel_overlay.py kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC kernel/GrDisp.HC linuxbox:$R/
+command scp -q tools/tstype.sh tools/remove_features.py tools/relayout.py kernel/kernel_overlay.py kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC kernel/GrDisp.HC linuxbox:$R/
 ssh "mkdir -p ~/$R/uefi"; command scp -q tools/uefi/efi.h tools/uefi/loader.c tools/uefi/tramp.S tools/uefi/build.sh linuxbox:$R/uefi/
 ssh "cd ~/$R && rm -rf ovl && DIAG=$DIAG REV=$REV python3 kernel_overlay.py upstream ovl >/dev/null"
 # CalicOS: the oracle ("God") features and the Bible come out (docs/TERMS_AUDIT.md, removal plan).
 # Its changed files join the overlay; RemoveC/RemoveD put them in place after staging (step 3).
 ssh "cd ~/$R && rm -rf rmout && python3 remove_features.py upstream rmout && cp rmout/* ovl/"
 rm -rf "$OUT/ovl"; command scp -q -r linuxbox:$R/ovl "$OUT/ovl"
+# CalicOS folder layout, step 2 (docs/FILE-LAYOUT.md): TempleOS's own folders move (Kernel to
+# System/Kernel, Apps to Programs and Games...), every path to them rewritten. Applied in step 6.
+ssh "cd ~/$R && rm -rf rt rnew && python3 remove_features.py upstream rt --tree >/dev/null && python3 relayout.py rt ovl rnew && rm -rf rt"
+rm -rf "$OUT/rnew"; command scp -q -r linuxbox:$R/rnew "$OUT/rnew"
 
 echo "== 2. one disc: overlay + desktop + drivers + network"
 command scp -q linuxbox:$R/upstream/Doc/Welcome.DD "$OUT/Welcome.DD"
 python tools/build_reader.py C:/Windows/Fonts/arial.ttf "$OUT/Welcome.DD" "$OUT/main.ISO" \
-  --bold C:/Windows/Fonts/arialbd.ttf --main-source . --extra "$OUT/ovl"
+  --bold C:/Windows/Fonts/arialbd.ttf --main-source . --extra "$OUT/ovl" --new "$OUT/rnew"
 command scp -q "$OUT/main.ISO" linuxbox:$R/main.ISO
 
 echo "== 3. restore build disk from baseline, boot, stage overlay"
@@ -66,10 +70,18 @@ echo "== 5. reboot: Adam compiles the new boot loaders at startup"
 ssh "V=TempleStorage; VBoxManage controlvm \$V reset; sleep 6; VBoxManage controlvm \$V keyboardputstring 1; sleep 75
 VBoxManage controlvm \$V keyboardputstring n; sleep 2"
 
-echo "== 6. kernels: C standard (graphics, all CPUs), D safe (text, 1 CPU); boot menu"
-printf '%s' 'DocClear;CTask *st=User;XTalk(st,"BootHDIns(67);\n\nB\n0x20000\nC\np1\nTp2\n\n\n\n");' | type_line 100
+echo "== 6. folder layout step 2 on C and D, then kernels: C standard (graphics, all CPUs), D safe (text, 1 CPU); boot menu"
+# The old folders go and the new ones come in. From here until the kernels are installed the VM
+# must not restart: the kernel on the disk still looks for /Compiler, which is gone.
+printf '%s' 'DocClear;#include "T:/RelayoutC"' | type_line 300
+cp "$OUT/last.png" "$OUT/relayout-C.png"
+printf '%s' 'DocClear;#include "T:/RelayoutD"' | type_line 300
+cp "$OUT/last.png" "$OUT/relayout-D.png"
+# The installer running in Adam was compiled from the old paths: each terminal loads the new one.
+BOOTINS='Cd(\"C:/System/Adam/Opt/Boot\");\n#include \"BootHDIns\"\nCd(\"C:/\");\n'
+printf '%s' 'DocClear;CTask *st=User;XTalk(st,"'"$BOOTINS"'BootHDIns(67);\n\nB\n0x20000\nC\np1\nTp2\n\n\n\n");' | type_line 100
 cp "$OUT/last.png" "$OUT/kernel-C.png"
-printf '%s' 'DocClear;CTask *st2=User;XTalk(st2,"BootHDIns(68);\n\nB\n0x20000\nC\np1\nTp2\n\n\nTextMode\nNoMP\n\n");' | type_line 100
+printf '%s' 'DocClear;CTask *st2=User;XTalk(st2,"'"$BOOTINS"'BootHDIns(68);\n\nB\n0x20000\nC\np1\nTp2\n\n\nTextMode\nNoMP\n\n");' | type_line 100
 cp "$OUT/last.png" "$OUT/kernel-D.png"
 printf '%s' 'DocClear;BootMHDIns(67);' | type_line 10
 cp "$OUT/last.png" "$OUT/menu-ins.png"
@@ -109,7 +121,8 @@ for P in C:63 D:\$dstart; do
     [ -s /mnt/chk/\$f ] || miss=\"\$miss \$L:/\$f\"
   done
   grep -q KREV-$REV /mnt/chk/Kernel.BIN.C || miss=\"\$miss \$L:/Kernel.BIN.C(not built from $REV: compile failed?)\"
-  for f in Adam/God Misc/Bible.TXT.Z Doc/God.DD.Z; do [ -e /mnt/chk/\$f ] && miss=\"\$miss \$L:/\$f(should be removed)\"; done
+  for f in Adam/God Misc/Bible.TXT.Z Doc/God.DD.Z System/Adam/God System/Help/God.DD.Z Kernel Compiler Adam Doc Apps Demo Misc; do [ -e /mnt/chk/\$f ] && miss=\"\$miss \$L:/\$f(should be gone)\"; done
+  for f in System/Kernel/Kernel.PRJ.Z System/Compiler/Compiler.BIN.Z System/Adam/MakeAdam.HC.Z System/Help/HelpIndex.DD.Z Games/KeepAway Programs/Psalmody StartOS.HC.Z; do [ -e /mnt/chk/\$f ] || miss=\"\$miss \$L:/\$f(layout step 2)\"; done
   [ \$L = C ] && for f in 0000Boot/BootMHD2.BIN.C EFI/BOOT/BOOTX64.EFI; do [ -s /mnt/chk/\$f ] || miss=\"\$miss C:/\$f\"; done
   sudo umount /mnt/chk
 done

@@ -4,7 +4,7 @@ Inside TempleOS: the Help icon in Settings, or `Guide;`. One page: `Guide("Netwo
 
 | File | Page |
 |---|---|
-| `Start.DD` | What is new, and links to the rest |
+| `Guide.DD` | What is new, and links to the rest |
 | `Settings.DD` | The Settings folder |
 | `Network.DD` | Turning it on, commands, solving problems |
 | `Sound.DD` | Volume, and sound in your own programs |

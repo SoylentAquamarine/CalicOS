@@ -16,6 +16,7 @@ p.add_argument("welcome", type=Path)
 p.add_argument("output", type=Path)
 p.add_argument("--bold", type=Path)
 p.add_argument("--extra", type=Path, help="copy this folder's files into the disc root")
+p.add_argument("--new", type=Path, help="tools/relayout.py output: its tree goes under New, its Relayout*.HC into the root")
 p.add_argument("--main-source", type=Path, help="include drivers, Settings, Net, Help and startup files")
 args = p.parse_args()
 data = []
@@ -97,6 +98,15 @@ with tempfile.TemporaryDirectory() as folder:
         home = Path(folder) / "Home"
         home.mkdir()
         shutil.copy2(source / "desktop/HomeOnce.HC", home / "Once.HC")
+    if args.new:
+        for item in args.new.iterdir():
+            if item.is_file() and item.name.startswith("Relayout"):
+                shutil.copy2(item, Path(folder) / item.name)
+            elif item.is_dir():
+                shutil.copytree(item, Path(folder) / "New" / item.name)
+            else:
+                (Path(folder) / "New").mkdir(exist_ok=True)
+                shutil.copy2(item, Path(folder) / "New" / item.name)
     if args.extra:
         for file in args.extra.iterdir():
             if file.is_file():

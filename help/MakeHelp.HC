@@ -9,7 +9,7 @@
 //F1 opens Terry's own help page. We don't change his files, so ours are not listed there. The
 //#help_file lines below do put our pages in his searchable index, next to the functions.
 //
-//HOW TO ADD A PAGE: write Name.DD here, add a #help_file line below, link to it from Start.DD.
+//HOW TO ADD A PAGE: write Name.DD here, add a #help_file line below, link to it from Guide.DD.
 //In a .DD file, a dollar sign begins a command. Write two for a real one.
 
 Cd(__DIR__);;
@@ -26,7 +26,7 @@ Cd(__DIR__);;
 
 U8 *guide_dir=StrNew(__DIR__);	//Remember where the pages are
 
-public U0 Guide(U8 *page="Start")
+public U0 Guide(U8 *page="Guide")
 {//Show a help page in its own window. ESC closes it.
   U8 *name=MStrPrint("%s/%s.DD",guide_dir,page);
   if (FileFind(name))

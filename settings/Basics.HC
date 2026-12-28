@@ -123,7 +123,7 @@ U0 RTCWrite(I64 num,I64 val)
 
 public Bool ClockSet(CDateStruct *ds)
 {//Set the computer's clock. Years 2000 to 2099. FALSE if the time makes no sense.
-//NowDateTimeStruct() in ::/Kernel/KDate.HC is the matching reader.
+//NowDateTimeStruct() in ::/System/Kernel/KDate.HC is the matching reader.
   I64 b,v[6],i;
   if (!(2000<=ds->year<=2099) || !(1<=ds->mon<=12) || !(1<=ds->day_of_mon<=31) ||
 	ds->hour>23 || ds->min>59 || ds->sec>59)
