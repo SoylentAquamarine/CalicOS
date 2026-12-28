@@ -199,112 +199,40 @@ fix('Kernel/SerialDev/Mouse.HC',[
  # this loop spun forever with interrupts off.
  ('    if (poll_ms && ms_hard.installed && !ms_hard.irqs_working) {\n',
   '    if (poll_ms && ms_hard.installed && !ms_hard.irqs_working &&\n\t  InU8(KBD_CTRL)!=0xFF) {\n')])
-# UEFI framebuffer (tools/uefi/loader.c leaves a CEfiFb after the E820 table):
-# keep the 16-color palette in software and draw gr.dc2 into the 32-bit
-# framebuffer (integer scaled, centered) instead of VGA planes.
+# Video, part 1 of docs/VIDEO.md: the display driver sits in kernel/GrDisp.HC
+# (UEFI framebuffer and VGA). The palette and the screen update go through disp_drv.
+fix('Adam/Gr/MakeGr.HC',[('#include "GrPalette"','#include "GrDisp"\n#include "GrPalette"')])
+(out/'GrDisp.HC').write_bytes((Path(__file__).parent/'GrDisp.HC').read_bytes())
 fix('Adam/Gr/GrPalette.HC',[
- ('U0 GrPaletteIndicesSet()\n{','''//UEFI framebuffer, left by the UEFI loader after the kernel E820 table.
-class CEfiFb
+ ('U0 GrPaletteIndicesSet()\n{','''U0 GrPaletteIndicesSet()
 {
-  U32 sig,mode;
-  U8 *fb;
-  U32 width,height,pitch,format;
-};
-public CEfiFb *efi_fb=NULL;
-public U8 *efi_fb_base=NULL,*efi_cache=NULL;
-public I64 efi_scale=1,efi_x0=0,efi_y0=0;
-U32 efi_pal[COLORS_NUM];
-CBGR48 efi_bgr[COLORS_NUM];
-
-extern U8 *MmioMap(I64 phys,I64 size); //Kernel, DskNVMe.HC
-
-U0 EfiFbInit()
-{
-  CEfiFb *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
-	46*sizeof(CMemE820);
-  I64 sx,sy;
-  if (f->sig!='TEFI' || f->width<GR_WIDTH || f->height<GR_HEIGHT) return;
-  sx=f->width/GR_WIDTH;
-  sy=f->height/GR_HEIGHT;
-  efi_scale=sx;
-  if (sy<efi_scale) efi_scale=sy;
-  efi_x0=(f->width-GR_WIDTH*efi_scale)/2;
-  efi_y0=(f->height-GR_HEIGHT*efi_scale)/2;
-  efi_fb_base=MmioMap(f->fb(I64),f->pitch*f->height*4);
-  if (!efi_fb_base) return;
-  efi_cache=MAlloc(GR_WIDTH*GR_HEIGHT);
-  MemSet(efi_cache,0xFF,GR_WIDTH*GR_HEIGHT);
-  MemSetU32(efi_fb_base,0,f->pitch*f->height);
-  efi_fb=f;
-}
-EfiFbInit;
-
-U0 GrPaletteIndicesSet()
-{
-  if (efi_fb) return;'''),
+  if (disp_drv!=&disp_vga) return;'''),
  ('''public U0 GrPaletteColorSet(I64 color_num,CBGR48 bgr48)
 {//VGA has 6-bits for blue, for green, and for red.
 ''','''public U0 GrPaletteColorSet(I64 color_num,CBGR48 bgr48)
 {//VGA has 6-bits for blue, for green, and for red.
-  I64 r,g,b;
-  if (efi_fb) {
-    color_num&=COLORS_NUM-1;
-    efi_bgr[color_num]=bgr48;
-    r=bgr48.r>>8; g=bgr48.g>>8; b=bgr48.b>>8;
-    if (efi_fb->format)
-      efi_pal[color_num]=b|g<<8|r<<16;
-    else
-      efi_pal[color_num]=r|g<<8|b<<16;
-    MemSet(efi_cache,0xFF,GR_WIDTH*GR_HEIGHT);
+  if (disp_drv->pal_set) {
+    (*disp_drv->pal_set)(color_num,bgr48);
     return;
   }
 '''),
  ('''  CBGR48 res=0;
   if (!Bt(&sys_run_level,RLf_VGA)) return 0;''','''  CBGR48 res=0;
-  if (efi_fb) return efi_bgr[color_num&(COLORS_NUM-1)];
+  if (disp_drv->pal_get) return (*disp_drv->pal_get)(color_num);
   if (!Bt(&sys_run_level,RLf_VGA)) return 0;''')])
 fix('Adam/Gr/GrScrn.HC',[
- ('U0 GrUpdateVGAGraphics()\n{//Update Graphic Card\n','''U0 GrUpdateEfiFb()
-{//UEFI: 8-bit gr.dc2 -> 32-bit framebuffer, changed pixels only.
-  I64 x,y,i,j,s=efi_scale,pitch=efi_fb->pitch*4,c;
-  U8 *src,*cache=efi_cache,*row;
-  U32 v,*p;
-  if (LBtr(&sys_semas[SEMA_FLUSH_VGA_IMAGE],0))
-    MemSet(cache,0xFF,GR_WIDTH*GR_HEIGHT);
-  for (y=0;y<GR_HEIGHT;y++) {
-    src=gr.dc2->body+y*gr.dc2->width_internal;
-    row=efi_fb_base+(efi_y0+y*s)*pitch+efi_x0*4;
-    for (x=0;x<GR_WIDTH;x++) {
-      c=*src++&(COLORS_NUM-1);
-      if (*cache!=c) {
-	*cache=c;
-	v=efi_pal[c];
-	if (s==1)
-	  *(row+x*4)(U32 *)=v;
-	else
-	  for (j=0;j<s;j++) {
-	    p=row+j*pitch+x*s*4;
-	    for (i=0;i<s;i++)
-	      p[i]=v;
-	  }
-      }
-      cache++;
-    }
-  }
-}
-
-U0 GrUpdateVGAGraphics()
-{//Update Graphic Card
-'''),
  ('''    DCBlotColor4(gr.dc1->body,gr.dc2->body,gr.dc_cache->body,
 	  gr.dc2->height*gr.dc2->width_internal>>3);
-    GrUpdateVGAGraphics;''','''    if (efi_fb)
-      GrUpdateEfiFb;
-    else {
-      DCBlotColor4(gr.dc1->body,gr.dc2->body,gr.dc_cache->body,
-	    gr.dc2->height*gr.dc2->width_internal>>3);
-      GrUpdateVGAGraphics;
-    }''')])
+    GrUpdateVGAGraphics;''','''    (*disp_drv->update)();'''),
+ ('U0 GrUpdateScrn()\n','''U0 DispVgaUpdate()
+{//The VGA display driver: 16-colour planes, upstream code.
+  DCBlotColor4(gr.dc1->body,gr.dc2->body,gr.dc_cache->body,
+	gr.dc2->height*gr.dc2->width_internal>>3);
+  GrUpdateVGAGraphics;
+}
+disp_vga.update=&DispVgaUpdate;
+
+U0 GrUpdateScrn()\n''')])
 # UEFI: boot messages and the debugger draw 1-bit text into
 # text.raw_scrn_image and the VGA planes; mirror each cell into the UEFI
 # framebuffer so crash screens can be read without VGA.
@@ -607,6 +535,8 @@ stage+='Copy("T:/PageTables.HC","%C:/Kernel/Mem/PageTables.HC.Z");\n'
 stage+='Copy("T:/KStart16.HC","%C:/Kernel/KStart16.HC.Z");\n'
 stage+='Copy("T:/Mouse.HC","%C:/Kernel/SerialDev/Mouse.HC.Z");\n'
 stage+='Copy("T:/GrPalette.HC","%C:/Adam/Gr/GrPalette.HC.Z");\n'
+stage+='Copy("T:/GrDisp.HC","%C:/Adam/Gr/GrDisp.HC.Z");\n'
+stage+='Copy("T:/MakeGr.HC","%C:/Adam/Gr/MakeGr.HC.Z");\n'
 stage+='Copy("T:/GrScrn.HC","%C:/Adam/Gr/GrScrn.HC.Z");\n'
 stage+='Copy("T:/Display.HC","%C:/Kernel/Display.HC.Z");\n'
 stage+='Copy("T:/PCIBIOS.HC","%C:/Kernel/PCIBIOS.HC.Z");\n'
