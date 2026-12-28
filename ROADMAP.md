@@ -24,11 +24,13 @@ An item is ticked only when it works and is tested. Each one gets a design first
 2. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
 3. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
 4. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
-5. [ ] **Memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
-6. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
-7. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C, so the C compiler comes first.
-8. [ ] **Web browser**, simple: text, links, pictures.
-9. [ ] **Email.** Needs encryption, because it uses passwords.
+5. [ ] **SSH out, and Claude through the laptop.** The first AI step. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
+6. [ ] **Memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
+7. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
+8. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C, so the C compiler comes first.
+9. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
+10. [ ] **Web browser**, simple: text, links, pictures.
+11. [ ] **Email.** Needs encryption, because it uses passwords.
 
 ## Hardware, alongside
 
@@ -139,6 +141,40 @@ All of these are written in C, so the [C compiler, C library and ELF loader](#ru
 
 For every borrowed program: a row in [THIRD-PARTY.md](THIRD-PARTY.md) before any code goes in, its licence text on the disk, and its authors named where people see it, such as an About page.
 
+## Developer platform and AI
+
+Steve's aim, 27 December 2026: CalicOS is a platform for developers. It should work as a shell for AI development, with AI available inside other programs, SSH connections to other machines, and access to what developers need.
+
+### First: through the laptop
+
+CalicOS connects by SSH to the Arch laptop. A small script there holds the API key, calls Claude and sends the answer back.
+
+- The API key never reaches CalicOS.
+- It can come early, because it doesn't wait for the C compiler or TLS. The encryption that SSH needs was already written for our SSH server.
+
+- [ ] **SSH client.** Remember each machine's identity the first time and refuse if it changes. Each machine is on the firewall's list
+- [ ] **A key that can do only one thing.** CalicOS's SSH key on the laptop may only start the Claude script, nothing else. Keys for ordinary logins are separate, and you choose which machines get one
+- [ ] **The script on the laptop**, with a spending limit and a log of what was asked
+
+### Then: tools on CalicOS
+
+- [ ] **`Claude("...")` on the command line**, with the answer appearing as it arrives
+- [ ] **A simple function any program can call**, so AI can be used in the editor, the help pages, the debugger and new programs. The same function works through the laptop or directly
+- [ ] **AI that can act**: read files, write code, compile it, read the errors. It shows each change or command and waits for a yes. Everything runs in ring 0, so a wrong command can damage the whole system
+- [ ] **Text that comes back is only text.** It is shown safely and never run by itself, like everything else from the network
+- [ ] **What developers need:** copying files over SSH, Git, reaching GitHub, comparing files, searching code. Decide which run on CalicOS and which run on the laptop over SSH
+
+### Later: directly from CalicOS
+
+Needs TLS, the right time and the memory protection design. The API is [ordinary web requests carrying JSON](https://platform.claude.com/docs/en/api/overview).
+
+- [ ] Check that the TLS library works with the API's server. BearSSL has no TLS 1.3
+- [ ] A JSON reader and writer, tested with damaged input
+- [ ] **Decide about the key.** [network/SECURITY.md](network/SECURITY.md) says never to store a password or key on TempleOS, because any program can read everything. That rule holds until there is a protected place for it. After that: a key of its own just for CalicOS, with a low spending limit, easy to cancel
+- [ ] The key is never in Git, in a public or a private repository, and never in a build image, a log or a screenshot. See Anthropic's [advice on keys](https://support.claude.com/en/articles/9767949-api-key-best-practices-keep-your-keys-safe-and-secure)
+
+Claude Code itself running on CalicOS is a separate, much larger goal. See [Main OS goal](#main-os-goal).
+
 ## Tools and help
 
 - [ ] Reach our help pages from F1. That page is Terry's file, so an installer would have to add a link to it
@@ -169,6 +205,8 @@ What that can and can't do:
 - **Old programs** share pointers with the system and each other, so they won't all run behind a wall. Protection has to be something a program can be started with or without.
 - **Start small:** make the kernel's own code read-only, leave address 0 unmapped so a common bug is caught at once, and put an unused page at the end of each stack. Measure what breaks before going further. (Read-only pages only bind ring 0 when the processor's write-protect bit is on.)
 
+Steve said on 25 December 2026 that memory protection has to be done once there is networking. So the design must be settled before the browser and email are built.
+
 ### Preemptive multitasking
 
 Asked for by Steve on 27 December 2026. Medium to large.
@@ -190,6 +228,19 @@ Asked for by Steve on 27 December 2026. Medium to large.
 
 Builds on `TaskRep`, which already lists every task with its memory use and a link that kills it.
 
+It has two parts, agreed with Steve on 27 December 2026. If the window crashes, the watcher keeps going.
+
+**The watcher**, a small background task that keeps the system stable:
+
+- [ ] Notices when a task has ended, crashed or stopped responding. Tasks that want to be watched report in regularly, because from outside a busy task and a stuck one look the same
+- [ ] Restarts system services that die, such as the network, sound and SSH. Ordinary programs aren't restarted. It tells you and lets you decide
+- [ ] Cleans up before a restart: memory, open files, locks and hardware the dead task was using. Otherwise the new one gets stuck too
+- [ ] Gives up after a few tries in a short time and says so, instead of restarting for ever
+- [ ] Writes down every failure and restart, with the time and reason
+- [ ] Stays very small, and is itself checked from the timer interrupt. It needs [preemptive multitasking](#preemptive-multitasking) to catch a task that never gives up its turn
+
+**The window**, which shows what the watcher knows:
+
 - [ ] A window listing programs, with memory and processor use for each, and for each processor core
 - [ ] End a program and get its memory back
 - [ ] Opens even when a program is stuck. TempleOS tasks take turns voluntarily, so one that never gives up its turn can hold up everything on its core. See [Preemptive multitasking](#preemptive-multitasking)
@@ -198,13 +249,14 @@ Builds on `TaskRep`, which already lists every task with its memory use and a li
 
 The list and the End button don't depend on memory protection, so they can come earlier.
 
-Steve said on 25 December 2026 that this has to be done once there is networking. So the design must be settled before the browser and email are built.
-
 ## Memory leaks and stability
 
 - [ ] A test that runs each part for hours and checks that memory use doesn't grow
 - [ ] Our parts use fixed memory where strangers can reach them. Keep it that way
 - [ ] Run Terry's own programs again after every large change
+- [ ] **Crash reports.** When something fails, save what happened to a file on the disk: which task, where, and the messages just before. It must survive a restart, so Steve and Claude Code can read it afterwards. No keys or private text in it
+- [ ] **Automatic tests after every change.** Build CalicOS, start it in a VM, run the checks and report. Many of the test scripts exist, but nothing runs them all together yet
+- [ ] **Undo for updates.** The HP can already go back to an old kernel. Do the same for the rest of the system: drivers, start-up files and programs. Depends on the layout from the [File system review](#file-system-review)
 
 ## Main OS goal
 
