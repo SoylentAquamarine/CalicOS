@@ -222,10 +222,14 @@ U0 PMInput(I64 msg,I64 x,I64 y)
   }
 }
 
+//The taskbar sits at the bottom of the screen, whatever its size (video step 3).
+//The windows keep their 640x480 places until the desktop step (docs/VIDEO.md, step 8).
+#define CD_TB	(GR_HEIGHT-52)
+
 U0 CDDraw(CTask *task,CDC *d)
 {
   I64 i,y;
-  CDBox(d,0,0,640,480,CYAN);
+  CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,CYAN);
   for (i=0;i<7;i++) {
     y=5+60*i;
     CDIcon(d,40,y,i);
@@ -289,23 +293,23 @@ U0 CDDraw(CTask *task,CDC *d)
     GrPrint(d,180,320,"Enter: open    Space: Start    Esc: leave");
   }
   // All three controls share a 32px face centered in the 52px bar.
-  CDPanel(d,0,428,640,52);
-  CDPanel(d,4,438,100,32,cdMenu);
-  for (i=0;i<3;i++) CDBox(d,12+i*6,452,4,9,BLUE);
-  CDBox(d,10,448,20,3,BLUE);
-  CDBox(d,10,462,20,2,BLUE);
-  CDLabel(d,36,447,"Start",BLACK);
-  CDPanel(d,112,438,176,32,cdShow);
-  CDLabel(d,124,447,"Temple Tools",BLACK);
-  CDPanel(d,550,438,84,32,TRUE);
+  CDPanel(d,0,CD_TB,GR_WIDTH,52);
+  CDPanel(d,4,CD_TB+10,100,32,cdMenu);
+  for (i=0;i<3;i++) CDBox(d,12+i*6,CD_TB+24,4,9,BLUE);
+  CDBox(d,10,CD_TB+20,20,3,BLUE);
+  CDBox(d,10,CD_TB+34,20,2,BLUE);
+  CDLabel(d,36,CD_TB+19,"Start",BLACK);
+  CDPanel(d,112,CD_TB+10,176,32,cdShow);
+  CDLabel(d,124,CD_TB+19,"Temple Tools",BLACK);
+  CDPanel(d,GR_WIDTH-90,CD_TB+10,84,32,TRUE);
   d->color=BLACK;
-  GrPrint(d,560,450,"%T",Now);
+  GrPrint(d,GR_WIDTH-80,CD_TB+22,"%T",Now);
   if (cdMenu) {
-    CDPanel(d,3,180,194,248);
-    CDBox(d,7,184,186,27,BLUE);
-    CDLabel(d,18,191,"CalicOS",WHITE);
+    CDPanel(d,3,CD_TB-248,194,248);
+    CDBox(d,7,CD_TB-244,186,27,BLUE);
+    CDLabel(d,18,CD_TB-237,"CalicOS",WHITE);
     for (i=0;i<7;i++) {
-      y=213+i*30;
+      y=CD_TB-215+i*30;
       if (i==cdPick) CDBox(d,7,y,186,29,BLUE);
       CDLabel(d,20,y+7,cdNames[i],(i==cdPick)*WHITE);
     }
@@ -375,7 +379,7 @@ U0 ClassicDesk()
         if (x=='\n' || x==13) CDLaunch;
         if (y.u8[0]==SC_CURSOR_UP) cdPick=(cdPick+6)%7;
         if (y.u8[0]==SC_CURSOR_DOWN) cdPick=(cdPick+1)%7;
-      } else if (y>=428) {
+      } else if (y>=CD_TB) {
         if (x<105) cdMenu=!cdMenu;
         else {
           cdMenu=FALSE;
@@ -383,8 +387,8 @@ U0 ClassicDesk()
         }
       } else if (cdMenu) {
         cdMenu=FALSE;
-        if (7<=x<193 && 213<=y<423) {
-          cdPick=(y-213)/30;
+        if (7<=x<193 && CD_TB-215<=y<CD_TB-5) {
+          cdPick=(y-(CD_TB-215))/30;
           CDLaunch;
         }
       } else if (cdShow && 551<=x<574 && 87<=y<107)
