@@ -13,6 +13,7 @@ Cd(__DIR__);;
 #include "PCnet"
 #include "VirtioNet"
 #include "RTL8168"
+#include "RTL8139"
 #include "NForce"
 #include "Scsi"
 #include "VirtioPci"

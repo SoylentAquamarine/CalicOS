@@ -8,17 +8,17 @@ Tested 28 December 2026 with QEMU 11.0.1 on the Linux box: machine q35, UEFI (OV
 
 ## Network
 
-Each card had its own QEMU network. "Found" means the driver started and read the card's address; SSH was tested over the first card only.
+Each card was then tried as the only card: "Works (SSH)" means the address came from DHCP and SSH ran a command through that card.
 
 | QEMU device | Card | PCI ID | Driver | Result |
 |---|---|---|---|---|
 | e1000 | Intel 82540EM | 8086:100E | `E1000.HC` | Works (SSH) |
-| e1000-82545em | Intel 82545EM | 8086:100F | `E1000.HC` | Found |
-| e1000e | Intel 82574L | 8086:10D3 | `E1000.HC` | Found. Not tested over the network |
-| e1000-82544gc | Intel 82544GC | 8086:100C | none | No driver: probably only its ID is missing from `E1000.HC` |
-| pcnet | AMD PCnet | 1022:2000 | `PCnet.HC` | Found |
-| virtio-net-pci | virtio network | 1AF4:1000 | `VirtioNet.HC` | Found |
-| rtl8139 | Realtek RTL8139 | 10EC:8139 | none | No driver. Common on real computers too |
+| e1000-82545em | Intel 82545EM | 8086:100F | `E1000.HC` | Works (SSH) |
+| e1000e | Intel 82574L | 8086:10D3 | `E1000.HC` | Works (SSH) |
+| e1000-82544gc | Intel 82544GC | 8086:100C | `E1000.HC` (ID added) | Works (SSH) |
+| pcnet | AMD PCnet | 1022:2000 | `PCnet.HC` | Works (SSH) |
+| virtio-net-pci | virtio network | 1AF4:1000 | `VirtioNet.HC` | Works (SSH) |
+| rtl8139 | Realtek RTL8139 | 10EC:8139 | `RTL8139.HC` (new) | Works (SSH) |
 | ne2k_pci | NE2000 (Realtek 8029) | 10EC:8029 | none | No driver |
 | i82559er, i82557b and the other eepro100 cards | Intel 8255x | 8086:1209, 8086:1229 | none | No driver |
 | tulip | DEC 21143 | 1011:0019 | none | No driver |
@@ -103,9 +103,9 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 
 ## To do, most useful first
 
-1. **RTL8139**: the most common network card in old real computers, and an easy one.
+1. ~~RTL8139~~: done.
 2. **The second AHCI disk** and **xHCI memory sticks** in QEMU: both worked in VirtualBox.
-3. **Intel 8255x (eepro100)**, **82544GC** (an ID), **igb** and **e1000e** over the network.
+3. **Intel 8255x (eepro100)** and **igb**.
 4. **ES1370** and **virtio-sound**.
 5. **MegaRAID**, **LSI 53C895A**, **pvscsi**, **AM53C974**, **SD cards**.
 6. **virtio input**, **vmxnet3**, **NE2000**, **Tulip**.
