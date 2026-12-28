@@ -40,6 +40,6 @@ $FG,5$Rules we learned$FG$
 Interrupt code may only use whole numbers, never F64.
 A device that writes to memory by itself may only get addresses that you set aside for it.
 Copy what a device hands you before you check it. It could change its own copy afterwards.
-In HolyC, << and >> come before *. Use brackets.
+In Tabby C, << and >> come before *. Use brackets.
 
 E1000.HC, AC97.HC and SB16.HC in the Drivers folder are good examples.

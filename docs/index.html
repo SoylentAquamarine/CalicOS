@@ -40,7 +40,7 @@ footer{padding:1.5rem 1.2rem 3rem;border-top:3px solid var(--black);font-size:.9
 <main>
 
 <h2>What it is</h2>
-<p>TempleOS was written by Terry A. Davis: a whole operating system, with its own language (HolyC), compiler, file system, editor and graphics. He gave it to the public domain. CalicOS keeps what makes it special. Everything is written in HolyC, the command line is the compiler, and the whole system is small enough for one person to read. It adds what a computer needs today: drivers, a network, a desktop.</p>
+<p>TempleOS was written by Terry A. Davis: a whole operating system, with its own language (HolyC, which CalicOS continues as Tabby C), compiler, file system, editor and graphics. He gave it to the public domain. CalicOS keeps what makes it special. Everything is written in HolyC, the command line is the compiler, and the whole system is small enough for one person to read. It adds what a computer needs today: drivers, a network, a desktop.</p>
 <figure><img src="img/desktop.png" width="640" height="480" alt="The CalicOS desktop: icons down the left, a CalicOS Tools window in the middle, a taskbar with a Start button and a clock"><figcaption>The CalicOS desktop, with its Start menu, taskbar and tools window.</figcaption></figure>
 
 <h2>What it does today</h2>
@@ -49,7 +49,7 @@ footer{padding:1.5rem 1.2rem 3rem;border-top:3px solid var(--black);font-size:.9
 <li><strong>Starts on UEFI and old BIOS machines</strong>, with its own UEFI loader and a boot menu that includes safe mode.</li>
 <li><strong>Disks:</strong> SATA, NVMe, IDE, USB sticks and SCSI adapters, with FAT32 and TempleOS's own RedSea file system.</li>
 <li><strong>USB 1.1, 2 and 3:</strong> keyboards, mice, trackpads, tablets and memory sticks.</li>
-<li><strong>Network:</strong> Intel, Realtek, NVIDIA, AMD and virtio cards, with automatic addresses and name lookups. An SSH server written in HolyC lets you log in from another computer.</li>
+<li><strong>Network:</strong> Intel, Realtek, NVIDIA, AMD and virtio cards, with automatic addresses and name lookups. An SSH server written in Tabby C lets you log in from another computer.</li>
 <li><strong>Sound:</strong> Sound Blaster 16, AC97 and Intel HD Audio.</li>
 <li><strong>Drivers for every device VirtualBox offers</strong>, each one tested.</li>
 </ul>
@@ -69,8 +69,8 @@ footer{padding:1.5rem 1.2rem 3rem;border-top:3px solid var(--black);font-size:.9
 </div>
 </div>
 
-<h2>Still HolyC at heart</h2>
-<p>There is no separate command language: you type HolyC, and it compiles and runs on the spot.</p>
+<h2>Tabby C at heart</h2>
+<p>There is no separate command language: you type Tabby C, our name for TempleOS's HolyC, and it compiles and runs on the spot.</p>
 <pre>I64 Fib(I64 n){if(n&lt;2)return n;return Fib(n-1)+Fib(n-2);}
 "Fib(30)=%d\n",Fib(30);</pre>
 

@@ -79,7 +79,7 @@ U8 *nf_rx_buf=NULL,*nf_tx_buf=NULL;
 I64 nf_rx_pos,nf_tx_pos,nf_phy=1,nf_rx_got=0,nf_rx_bad=0,nf_speed=0;
 Bool nf_full=TRUE;
 U8 nf_diag[256];		//What happened at the last start, for the boot log
-nf_diag[0]=0;			//HolyC does not clear global arrays: "not started"
+nf_diag[0]=0;			//Tabby C does not clear global arrays: "not started"
 
 U32 NForceRd(CHwDev *hw,I64 rg)
 {

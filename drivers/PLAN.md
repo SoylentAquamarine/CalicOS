@@ -1,6 +1,6 @@
 # Hardware drivers: plan
 
-Goal: let TempleOS use sound cards, and later other devices, in the way TempleOS already does things. Small HolyC files, compiled from source, no separate driver format.
+Goal: let TempleOS use sound cards, and later other devices, in the way TempleOS already does things. Small Tabby C files, compiled from source, no separate driver format.
 
 Branch: `drivers/foundation`. Tested on 25 December 2026 in VirtualBox 7.2.8 on TempleOS 5.03.
 
@@ -74,7 +74,7 @@ Shared, so agree first: `README.md`, `tools/redsea_iso.py`, and the VM's start-u
 
 ## Learned the hard way
 
-- **HolyC does `>>` and `<<` before `*`.** `a*b>>8` means `a*(b>>8)`. Use brackets.
+- **Tabby C does `>>` and `<<` before `*`.** `a*b>>8` means `a*(b>>8)`. Use brackets.
 - The Sound Blaster can only read memory below 16 MB, and TempleOS hands out memory from higher up. Its buffer is at 0x80000, which was unused after start-up when we looked.
 - Interrupt code must use integer math only.
 

@@ -37,7 +37,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 12. [ ] **Control Panel applets.** A window with real controls for every setting that is in `C:/etc`, all listed in the Control Panel. The mouse first. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md).
 13. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
 14. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
-15. [ ] **The Development section.** An editor for HolyC and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+15. [ ] **The Development section.** An editor for Tabby C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 16. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
 17. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
 18. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
@@ -171,7 +171,7 @@ Described by Steve on 27 December 2026.
 - [ ] Files shown as folders and icons that you open by clicking
 - [ ] Programs you can see: each installed program has its own folder inside a **Programs** folder, and each game inside **Games**
 - [ ] Shortcuts on the desktop that open those programs. TempleOS has nothing like this, so a shortcut will be a small file saying what to open and which icon to show
-- [ ] Programs written in HolyC appear there too, next to the C ones
+- [ ] Programs written in Tabby C appear there too, next to the C ones
 - [ ] **The best of Windows 95 and Windows 3.1.** Steve works on this hands-on once both the HP and the MacBook have a full-screen desktop
 
   Suggested starting point, for Steve to pick from:
@@ -213,18 +213,18 @@ Asked for by Steve on 27 December 2026. Windows, buttons, menus and text boxes a
 - [ ] **What we add ourselves:** the parts neither has or that must be shared by the whole system, such as opening and saving files, choosing a colour, and copy and paste between programs
 - [ ] **One theme for the whole system**: colours, fonts, sizes, spacing and window borders in one place, changed from Settings. This is where Steve gets control over the look without touching each program
 - [ ] **The CalicOS Tools window is the template** for every window, with minimise, maximise and close at the top right. The old TempleOS window style is removed completely, the terminal first. Measurements and the list of windows to change: [docs/WINDOW-STYLE.md](docs/WINDOW-STYLE.md)
-- [ ] **HolyC programs can use it too**, through a small set of functions. Old programs get the standard frame. What they draw inside stays theirs
+- [ ] **Tabby C programs can use it too**, through a small set of functions. Old programs get the standard frame. What they draw inside stays theirs
 - [ ] **A page showing every part**, with an example of each. It is both the guide for programmers and the test
 
 Program Files is `C:/Programs`. The whole layout is in the [File system review](#file-system-review).
 
 ## Running programs written in C
 
-Steve wants TempleOS to be able to use more existing software. HolyC is its own language, so C programs need a real C compiler.
+Steve wants TempleOS to be able to use more existing software. Tabby C is its own language, so C programs need a real C compiler.
 
 - [ ] **A C compiler.** First choice: chibicc. Small, readable, C11, and its MIT licence allows this. It only writes assembly text, for Linux. So it also needs an assembler step, a memory limit (it never gives memory back) and TempleOS's way of calling functions
-- [ ] **Build the compiler on Linux first.** It is written in C, which HolyC can't compile. Linux makes the first copy that runs on CalicOS. After that it can rebuild itself there
-- [ ] **A program file format: ELF**, the one Linux uses, and a loader that starts such a file. Today a TempleOS program is normally HolyC source (`.HC`), compiled each time it runs. **That stays.** ELF is added next to it for finished programs. The disk has no "this is a program" mark, so CalicOS recognises an ELF file by its first four bytes. A Linux program won't run just because it is ELF: it must be built the way CalicOS needs, and use only the system calls we support
+- [ ] **Build the compiler on Linux first.** It is written in C, which Tabby C can't compile. Linux makes the first copy that runs on CalicOS. After that it can rebuild itself there
+- [ ] **A program file format: ELF**, the one Linux uses, and a loader that starts such a file. Today a TempleOS program is normally Tabby C source (`.HC`), compiled each time it runs. **That stays.** ELF is added next to it for finished programs. The disk has no "this is a program" mark, so CalicOS recognises an ELF file by its first four bytes. A Linux program won't run just because it is ELF: it must be built the way CalicOS needs, and use only the system calls we support
 - [ ] **Start ELF programs behind a wall from the first day.** They are new, so nothing old breaks. See [Walls between programs](#walls-between-programs)
 - [ ] **A C library: musl** (MIT licence), because ring 3 follows Linux's system calls and musl already speaks them. Files, text, memory and maths come with it. See [docs/PROTECTION.md](docs/PROTECTION.md)
 - [ ] Try one small program, then choose bigger ones. Large Linux programs such as GParted stay out of reach: they need far more than a compiler. For disks, extend TempleOS's own partition tool instead
@@ -371,7 +371,7 @@ The list and the End button don't depend on memory protection, so they can come 
 
 ## Main OS goal
 
-The long-term goal is to install TempleOS on a laptop and use it as the owner's primary operating system. Design new graphics, sound, networking, storage, USB, and application work with that deployment target in mind. Prioritize boot reliability, usable keyboard and pointer input, supported laptop hardware, recoverability, and everyday tools. Keep the classic HolyC environment available while the desktop grows. Claude Code and Codex inside standalone TempleOS are later application goals that depend on networking, TLS, authentication, and a suitable runtime.
+The long-term goal is to install TempleOS on a laptop and use it as the owner's primary operating system. Design new graphics, sound, networking, storage, USB, and application work with that deployment target in mind. Prioritize boot reliability, usable keyboard and pointer input, supported laptop hardware, recoverability, and everyday tools. Keep the classic Tabby C environment available while the desktop grows. Claude Code and Codex inside standalone TempleOS are later application goals that depend on networking, TLS, authentication, and a suitable runtime.
 
 ## Integrity checks
 

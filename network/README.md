@@ -194,7 +194,7 @@ Add to this table when something changes. Don't delete old rows: mark them "Repl
 | 16 | Checking the network about 1000 times a second instead of using interrupts | No code runs in the middle of other code | Answers take up to 1 ms longer. A program that never pauses stops the network |
 | 17 | Every DNS question gets a new random port and number (RFC 5452) | A forger must guess both | None |
 | 18 | DNS names may only hold letters, digits, - and _ | A name can never carry a DolDoc command onto the screen | A few odd names won't work |
-| 19 | The settings file is read as text, never run as HolyC | A damaged or planted file can't run code | A small reader of our own |
+| 19 | The settings file is read as text, never run as Tabby C | A damaged or planted file can't run code | A small reader of our own |
 | 20 | About 9 seconds of asking before a private address | The standard's 4, 8, 16 seconds feels broken on a desktop | A very slow server is missed at first. We ask again after 5 minutes |
 
 | 21 | TCP only calls out. Uninvited packets get no answer, not even "no" | Strangers can't tell that we exist | Not complete TCP. Programs that need to be called, such as servers, can't work |
@@ -217,7 +217,7 @@ Add to this table when something changes. Don't delete old rows: mark them "Repl
 2. Run `tools/net-test.sh`. "wrong" and "broken" must be 0, and all six planted mistakes must be noticed.
 3. Add a row to the decisions table.
 
-HolyC traps we have met:
+Tabby C traps we have met:
 
 - `>>` and `<<` come before `*`, and `&`, `|`, `^` come before `+` and `-`. Use brackets.
 - `reg`, `start`, `end` and `offset` are reserved words.

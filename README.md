@@ -6,7 +6,7 @@ CalicOS is a 64-bit operating system based on TempleOS 5.03. Version 0.1.0.
 
 Website: https://soylentaquamarine.github.io/CalicOS/
 
-TempleOS was written by Terry A. Davis: a complete system with its own language (HolyC), compiler, file system, editor and graphics, which he released into the public domain. CalicOS keeps what makes it TempleOS (HolyC everywhere, the whole system small enough to read) and adds what it needs to run on today's computers and networks.
+TempleOS was written by Terry A. Davis: a complete system with its own language (HolyC, which CalicOS continues as Tabby C), compiler, file system, editor and graphics, which he released into the public domain. CalicOS keeps what makes it TempleOS (HolyC everywhere, the whole system small enough to read) and adds what it needs to run on today's computers and networks.
 
 ## What it does today
 
@@ -15,7 +15,7 @@ TempleOS was written by Terry A. Davis: a complete system with its own language 
 - **Disks:** SATA (AHCI), NVMe, IDE, USB sticks and four kinds of SCSI adapter. FAT32 and TempleOS's own RedSea.
 - **USB 1.1, 2 and 3:** keyboards, mice, tablets and memory sticks.
 - **Network:** Intel, Realtek, NVIDIA nForce, AMD PCnet and virtio cards. Automatic addresses, name lookups, ping, TCP.
-- **SSH server** written in HolyC, with key-only login. Its encryption is checked against Python's `cryptography`.
+- **SSH server** written in Tabby C, with key-only login. Its encryption is checked against Python's `cryptography`.
 - **Sound:** Sound Blaster 16, AC97 and Intel HD Audio.
 - **Desktop:** a classic desktop with a taskbar and Start menu, and a Settings folder with an icon for each part.
 - **Screen:** a display driver layer, being built up to higher resolutions and full colour. See [docs/VIDEO.md](docs/VIDEO.md).

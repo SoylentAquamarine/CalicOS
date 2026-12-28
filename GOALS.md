@@ -6,7 +6,7 @@ Build on Terry A. Davis's elegant, compact and direct approach to operating-syst
 ## Architecture
 - Maintain one coherent shared core, separating CPU architecture, firmware/platform boot, and device-specific drivers through small explicit interfaces.
 - Keep dependencies, abstractions, memory footprint and boot overhead minimal. Avoid duplicate implementations and speculative complexity.
-- Preserve HolyC and existing strengths where practical; document intentional departures. Do not assume x86 assembly or compiler code is portable to ARM64.
+- Preserve Tabby C and existing strengths where practical; document intentional departures. Do not assume x86 assembly or compiler code is portable to ARM64.
 - Follow the existing upstream-source and build-time patch workflow.
 
 ## Hardware targets

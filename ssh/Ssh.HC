@@ -8,7 +8,7 @@
 //   machine's key and for logging in, chacha20-poly1305@openssh.com to scramble and seal.
 // - Login only with a key listed in Keys.HC. No passwords exist, so none can be guessed.
 // - One connection at a time. Strangers get 10 tries, then the connection is dropped.
-// - Each line you send is HolyC, run in the SSH task. Its output comes back to you.
+// - Each line you send is Tabby C, run in the SSH task. Its output comes back to you.
 //
 //Exceptions and compiler errors are caught and sent back. Both first wait for the Adam task
 //(AdamLog, AdamErr), so a command hangs while Adam is busy with something else.
@@ -451,7 +451,7 @@ Bool SshKex(CSsh *s)
     return FALSE;
   }
   for (i=0;i<32;i++)		//A fresh secret, never used again. (Not *(eph(U64 *)+i):
-    eph[i]=NetRand;		//in HolyC that wrote somewhere else entirely.)
+    eph[i]=NetRand;		//in Tabby C that wrote somewhere else entirely.)
   Sha512(eph,32,eph);
   X25519Base(qs,eph);
   X25519(k,eph,qc);
@@ -596,7 +596,7 @@ U0 SshAuth(CSsh *s)
   SshSendB(s,&b);
 }
 
-//================================ Running HolyC, and catching what it prints
+//================================ Running Tabby C, and catching what it prints
 
 U0 SshCapChar(I64 ch)
 {//DolDoc commands ($$FG$$ and so on) are left out. $$$$ is a dollar sign.
@@ -678,7 +678,7 @@ Bool SshChanSend(CSsh *s,U8 *d,I64 n)
 }
 
 I64 SshRun(CSsh *s,U8 *code)
-{//Run one piece of HolyC and send back what it printed. 0 if it went well.
+{//Run one piece of Tabby C and send back what it printed. 0 if it went well.
   I64 res=0;
   U8 *cap=MAlloc(SSH_CAP_MAX+16);
   ssh_cap_len=0;
@@ -809,7 +809,7 @@ U0 SshChanReq(CSsh *s)
   if (!ok)
     return;
   if (tn==5) {
-    SshChanSend(s,"CalicOS. Each line is HolyC. Ctrl-D leaves.\r\n",45);
+    SshChanSend(s,"CalicOS. Each line is Tabby C. Ctrl-D leaves.\r\n",47);
     SshPrompt(s);
   } else if (tn==4) {		//Run it, send the output, and finish the channel
     code=MAlloc(cn+1);

@@ -59,13 +59,15 @@ Planning only. No source changes, repository rename or final logo approval are i
 
 ## Tabby C
 
-The language of CalicOS, and the new name for its version of HolyC. Everything written in HolyC keeps working: Tabby C is HolyC plus what we add.
+The language of CalicOS. **Version 1.0 is a direct copy of HolyC as it is in TempleOS 5.03**: only the name is different. What we add later starts at version 1.1, and everything written in HolyC keeps working.
 
-- [ ] Change the name where people see it: desktop, help, SSH greeting, website, compiler messages
-- [ ] Change the names inside the compiler together with the other internal renames, not before
+- [x] Change the name in this project: documents, website, comments, the desktop and the SSH greeting (28 December 2026)
+- [ ] Change the name in what comes from TempleOS, when the disk image is built: about 20 help pages in `Doc`, and comments and messages in `Kernel`, `Compiler`, `Adam` and `Apps`. Many of these files have pictures stored after the text, so change only the text part and compare the rest. The help page `Doc/HolyC.DD` becomes `Doc/TabbyC.DD`, with the old name still opening it: `tools/remove_features.py` and links in other pages use it
+- [ ] The compiler can say its version: Tabby C 1.0
+- [ ] Change the code names inside the compiler together with the other internal renames, not before
 - [ ] Suggested, not decided: new files end in `.TC`. Files ending in `.HC` go on working without a change. Nothing old is renamed
 - [ ] **Always give credit:** the About page and the language guide say that Tabby C is based on HolyC, made by Terry A. Davis for TempleOS. Historical texts and TempleOS's own programs keep the word HolyC
-- [ ] Before adding to the language, write down what HolyC is today and make a test for it, so every addition is checked against the old programs
+- [ ] Before version 1.1, write down what HolyC is today and make a test for it, so every addition is checked against the old programs
 - [ ] Each addition gets a page in the guide: what it does, why, and an example
 
 Another small project is called the [Tabby Programming Language](https://tabby-lang.github.io). Always write the full name, Tabby C, and check again before a big public release.
