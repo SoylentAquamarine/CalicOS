@@ -29,6 +29,7 @@ Cd(__DIR__);;
 #include "LsiMpt"
 #include "Pvscsi"
 #include "MegaRaid"
+#include "Sdhci"
 #include "BusLogic"
 #include "HwWin"
 #include "SoundWin"
@@ -42,5 +43,6 @@ VirtioInputFind;
 LsiMptFind;
 PvscsiFind;
 MegaRaidFind;
+SdhciFind;
 BusLogicFind;
 SoundStart;
