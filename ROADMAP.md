@@ -8,6 +8,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 - The code is heavily commented: what it does, why, and what can go wrong.
 - It comes with a help page inside TempleOS (`Guide;` or the Help icon in Settings) and a guide in this project. A part without them isn't finished.
+- **Tabby C first.** Steve, 28 December 2026: nothing borrowed may take over. The system itself is written in Tabby C: kernel, drivers, windows, desktop, Control Panel, settings, and the small programs that come with it. Borrowed C programs are guests. They run as separate ELF programs in ring 3, and CalicOS must start and be fully usable without any of them. Borrow only what is too big or too risky to write ourselves, such as web encryption, a database or an emulator. This rule goes before the next one.
 - **Don't reinvent the wheel.** Before building something, look for a small, proven open-source one, or a part of ours that already does it. If we still write our own, the design says why. Things used in more than one place are made once and shared. Every borrowed piece goes in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## Done
