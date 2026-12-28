@@ -26,6 +26,9 @@ TOPS = ('Kernel', 'Compiler', 'Adam', 'Doc', 'Apps', 'Demo', 'Misc', 'Tmp')
 GAMES = ('KeepAway', 'Titanium', 'ToTheFront', 'X-Caliber')	# In Apps; the rest are programs
 TEXT = ('.HC', '.HH', '.DD', '.PRJ', '.IN', '.TXT', '.CPP', '.H', '.MAP')
 # Start-up files in the root, and TempleOS's copies in Home, that name the folders.
+# TempleOS's stock start-up files, which its install also copies into Home. Not Once.HC (ours),
+# HomeSys.HC (may hold the owner's changes) or the personal menu and notes.
+HOME_STOCK = ('MakeHome.HC', 'HomeLocalize.HC', 'HomeWrappers.HC', 'HomeKeyPlugIns.HC')
 ROOT = ('StartOS.HC', 'MakeHome.HC', 'HomeSys.HC', 'HomeKeyPlugIns.HC', 'HomeLocalize.HC',
         'HomeWrappers.HC', 'Once.HC', 'PersonalMenu.DD', 'PersonalNotes.DD')
 
@@ -153,6 +156,11 @@ def main():
             if m.split('/')[-1] in ROOT:
                 s.append(f'Del("{d}:/{m}.Z");')		# The old one would be found first
             s.append(f'Copy("T:/New/{m}","{d}:/{name}");')
+            if '/' not in m and m in HOME_STOCK:
+                # TempleOS's install puts copies of some of these in Home, and "~/MakeHome"
+                # finds the Home one first: with the old paths it can't load Adam's utilities.
+                s.append(f'if (FileFind("{d}:/Home/{m}.Z")) Copy("T:/New/{m}","{d}:/Home/{m}.Z");')
+                s.append(f'if (FileFind("{d}:/Home/{m}")) Copy("T:/New/{m}","{d}:/Home/{m}");')
         (out / f'Relayout{d}.HC').write_text('\n'.join(s) + '\n', encoding='latin1', newline='\n')
     # 5. The boot installer for the build VM. The one running in Adam was compiled from the old
     # paths, and the file can't simply be loaded again: its #include "BootHD" would define
