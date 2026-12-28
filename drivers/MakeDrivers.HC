@@ -15,7 +15,9 @@ Cd(__DIR__);;
 #include "RTL8168"
 #include "NForce"
 #include "Scsi"
+#include "VirtioPci"
 #include "VirtioScsi"
+#include "VirtioBlk"
 #include "LsiMpt"
 #include "BusLogic"
 #include "HwWin"
@@ -25,6 +27,7 @@ Cd(__DIR__);;
 Cd(__DIR__);;
 HwScan;
 VirtioScsiFind;	//SCSI adapters: their disks get letters from L up
+VirtioBlkFind;
 LsiMptFind;
 BusLogicFind;
 SoundStart;

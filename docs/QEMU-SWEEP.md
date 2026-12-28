@@ -1,0 +1,111 @@
+# QEMU hardware sweep: results
+
+Tested 28 December 2026 with QEMU 11.0.1 on the Linux box: machine q35, UEFI (OVMF), 2 CPUs, 2 GB, booting from the AHCI disk. The image was the CalicOS build 5ba6937 with the SATA-marked kernel. The CPU was emulated (TCG), because KVM can't run while a VirtualBox VM is running. The script is [tools/qemu/sweep.sh](../tools/qemu/sweep.sh), and the VirtualBox results are in [VBOX-SWEEP.md](VBOX-SWEEP.md).
+
+**First, every device was looked at:** does CalicOS see it, and does a driver take it? Then the ones without a driver get one, a few at a time, most useful first.
+
+**Passing in QEMU doesn't prove a driver on a real card.**
+
+## Network
+
+Each card had its own QEMU network. "Found" means the driver started and read the card's address; SSH was tested over the first card only.
+
+| QEMU device | Card | PCI ID | Driver | Result |
+|---|---|---|---|---|
+| e1000 | Intel 82540EM | 8086:100E | `E1000.HC` | Works (SSH) |
+| e1000-82545em | Intel 82545EM | 8086:100F | `E1000.HC` | Found |
+| e1000e | Intel 82574L | 8086:10D3 | `E1000.HC` | Found. Not tested over the network |
+| e1000-82544gc | Intel 82544GC | 8086:100C | none | No driver: probably only its ID is missing from `E1000.HC` |
+| pcnet | AMD PCnet | 1022:2000 | `PCnet.HC` | Found |
+| virtio-net-pci | virtio network | 1AF4:1000 | `VirtioNet.HC` | Found |
+| rtl8139 | Realtek RTL8139 | 10EC:8139 | none | No driver. Common on real computers too |
+| ne2k_pci | NE2000 (Realtek 8029) | 10EC:8029 | none | No driver |
+| i82559er, i82557b and the other eepro100 cards | Intel 8255x | 8086:1209, 8086:1229 | none | No driver |
+| tulip | DEC 21143 | 1011:0019 | none | No driver |
+| vmxnet3 | VMware vmxnet3 | 15AD:07B0 | none | No driver |
+| igb | Intel 82576 | 8086:10C9 | none | No driver |
+
+## Sound
+
+| QEMU device | PCI ID | Driver | Result |
+|---|---|---|---|
+| AC97 | 8086:2415 | `AC97.HC` | Found |
+| intel-hda (ICH6) | 8086:2668 | `HDA.HC` | Found |
+| ich9-intel-hda | 8086:293E | `HDA.HC` | Found |
+| sb16 | ISA | `SB16.HC` | Found (v4.05) |
+| ES1370 | 1274:5000 | none | No driver |
+| virtio-sound-pci | 1AF4:1059 | none | No driver |
+| cs4231a, gus | ISA | none | Not seen, no driver |
+
+QEMU on the Linux box was given no sound output, so playing wasn't checked. It was checked in VirtualBox.
+
+## Disks
+
+Each controller had one disk with a FAT32 partition and a test file. "Works" means the partition got a drive letter and the file was read back; for the new drivers, a file was also written and read back.
+
+| QEMU device | PCI ID | Driver | Result |
+|---|---|---|---|
+| AHCI (q35's own), boot disk | 8086:2922 | kernel `DskAhci.HC` | Works: C: |
+| AHCI, a second disk on port 2 | 8086:2922 | kernel `DskAhci.HC` | **Not mounted.** It was in VirtualBox. To look at |
+| nvme | 1B36:0010 | kernel `DskNVMe.HC` | Works: L: |
+| mptsas1068 | 1000:0054 | `LsiMpt.HC` + `Scsi.HC` | Works: L: |
+| virtio-blk-pci (old and new kind) | 1AF4:1001, 1AF4:1042 | `VirtioBlk.HC` + `Scsi.HC` (new) | Works: L:, written and read back |
+| virtio-scsi-pci (old and new kind) | 1AF4:1004, 1AF4:1048 | `VirtioScsi.HC` + `Scsi.HC` | Works after a fix: L:, written and read back |
+| megasas, megasas-gen2 | 1000:0060, 1000:0079 | none | No driver |
+| lsi53c895a | 1000:0012 | none | No driver |
+| am53c974 | 1022:2020 | none | No driver |
+| pvscsi | 15AD:07C0 | none | No driver |
+| sdhci-pci with an SD card | 1B36:0007 | none | No driver |
+
+**The virtio-scsi fix.** QEMU's UEFI puts virtio's 64-bit register ranges above 4 GB, and the driver gave up there. The setup that all modern virtio devices share is now in `drivers/VirtioPci.HC`, which maps such ranges with the kernel's `MmioMap`. It also accepts the "transitional" IDs QEMU uses by default.
+
+## USB
+
+Each controller had a USB keyboard, mouse, tablet and memory stick.
+
+| Controller | Keyboard, mouse | Tablet | Memory stick |
+|---|---|---|---|
+| piix3-usb-uhci (USB 1.1) | Works | | Works: L:, file read |
+| ich9-usb-uhci1 (USB 1.1) | Works | | Works: L:, file read |
+| pci-ohci (USB 1.1) | Works | | Works: L:, file read |
+| usb-ehci (USB 2) | Works | | Works: L:, file read |
+| qemu-xhci (USB 3) | Found | Found | **Not recognised** ("not a disk"). It was in VirtualBox. To look at |
+| nec-usb-xhci (USB 3) | Found | Found | **Not recognised**, same |
+| usb-uas on xHCI (USB attached SCSI) | | | Not recognised: no UAS driver |
+| usb-wacom-tablet on xHCI | Found as a mouse | | |
+
+On the two xHCI runs, SSH didn't answer, so the keyboard and mouse are known only from the boot log. To look at.
+
+## Screen
+
+Every card was the only display, with UEFI.
+
+| QEMU device | PCI ID | Result |
+|---|---|---|
+| VGA (standard) | 1234:1111 | Starts: firmware framebuffer |
+| bochs-display | 1234:1111 | Starts |
+| cirrus-vga | 1013:00B8 | Starts |
+| qxl-vga | 1B36:0100 | Starts |
+| virtio-vga, virtio-gpu-pci | 1AF4:1050 | Starts |
+| vmware-svga | 15AD:0405 | Starts |
+| ramfb | | Starts |
+| ati-vga | 1002:5046 | Starts |
+
+None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
+
+## Input
+
+| QEMU device | Result |
+|---|---|
+| PS/2 keyboard and mouse (i8042) | Works |
+| virtio-keyboard, virtio-mouse, virtio-tablet (1AF4:1052) | No driver |
+| vmmouse | SSH didn't answer. To look at |
+
+## To do, most useful first
+
+1. **RTL8139**: the most common network card in old real computers, and an easy one.
+2. **The second AHCI disk** and **xHCI memory sticks** in QEMU: both worked in VirtualBox.
+3. **Intel 8255x (eepro100)**, **82544GC** (an ID), **igb** and **e1000e** over the network.
+4. **ES1370** and **virtio-sound**.
+5. **MegaRAID**, **LSI 53C895A**, **pvscsi**, **AM53C974**, **SD cards**.
+6. **virtio input**, **vmxnet3**, **NE2000**, **Tulip**.
