@@ -179,11 +179,11 @@ static void mem_init_zero(UINT8 *k) {
 // \VIDEO.TXT (optional, read by read_video): "1440x900" asks for that GOP mode, so the
 // kernel draws at that size; "scaled" keeps 640x480 drawing, enlarged to fill the screen.
 // Without it: 640x480 when the firmware offers it, else the firmware's current mode.
-static UINT32 want_w, want_h, want_scaled;
+static UINT32 want_w, want_h, want_scaled, video_forced;  // forced: boot menu 4 or 5
 
 static void read_video(EFI_FILE_PROTOCOL *root) {
   EFI_FILE_PROTOCOL *f; char b[32]; UINTN n = sizeof(b) - 1, i = 0; UINT32 w = 0, h = 0;
-  if (root->Open(root, &f, (CHAR16 *)L"\\VIDEO.TXT", 1, 0)) return;
+  if (video_forced || root->Open(root, &f, (CHAR16 *)L"\\VIDEO.TXT", 1, 0)) return;
   if (f->Read(f, &n, b)) n = 0;
   f->Close(f);
   b[n] = 0;
@@ -508,11 +508,12 @@ static void mark(TOS_EFI_INFO *f, UINT32 slot, UINT32 rgb) {
 
 static UINT32 menu(void) {
   EFI_INPUT_KEY key; int t;
-  puts_("\nCalicOS (UEFI)\n\n  1. Standard desktop\n  2. Command line\n  3. Safe mode\n\n"
+  puts_("\nCalicOS (UEFI)\n\n  1. Standard desktop\n  2. Command line\n  3. Safe mode\n"
+        "  4. Safe mode, plain 640x480 screen\n  5. Standard desktop, 640x480 screen\n\n"
         "Selection (Enter = 1, 1 in 5 s): ");
   for (t = 0; t < 500; t++) {
     if (!ST->ConIn->ReadKeyStroke(ST->ConIn, &key)) {
-      if (key.UnicodeChar >= '1' && key.UnicodeChar <= '3') return key.UnicodeChar - '0';
+      if (key.UnicodeChar >= '1' && key.UnicodeChar <= '5') return key.UnicodeChar - '0';
       if (key.UnicodeChar == '\r') return 1;
     }
     BS->Stall(10000);
@@ -542,6 +543,11 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   apple_clear();
   uefi_bootorder(img);
   mode = menu();
+  if (mode >= 4) {  // 640x480 drawing, whatever \VIDEO.TXT says; 4 is safe mode, 5 standard
+    want_scaled = 1;
+    video_forced = 1;
+    mode = mode == 4 ? 3 : 1;
+  }
   puts_("\nFirmware: ");
   {
     char v[64]; int j;

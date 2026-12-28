@@ -529,16 +529,20 @@ assert k.count(old)==1
 k=k.replace(old,'  OutU8(0xCF9,(InU8(0xCF9)&~6)|2);\n  Busy(50);\n  OutU8(0xCF9,(InU8(0xCF9)&~6)|6);\n'
             '  Busy(100000);\n  OutU8(0x92,InU8(0x92)|1);\n  SysHlt;\n',1)
 km.write_text(k,encoding='latin1')
-# Video step 3 (docs/VIDEO.md): draw at the screen's own size. GR_WIDTH and GR_HEIGHT become
-# kernel variables, set at start-up from the UEFI framebuffer (GrSizeInit, in Display.HC below);
-# Adam turns them back into constants (GrGlbls.HC), as TempleOS already does for TEXT_COLS.
-# Old BIOS (VGA) start, and the loader's "scaled" mode, keep 640x480.
-fix('Kernel/KernelA.HH',[('#define GR_WIDTH\t640\n#define GR_HEIGHT\t480',
-  '#define GR_WIDTH\tgr_width\n#define GR_HEIGHT\tgr_height')])
-fix('Kernel/KGlbls.HC',[('CTextGlbls\ttext;','CTextGlbls\ttext;\nI64 gr_width=640,gr_height=480; //GR_WIDTH, GR_HEIGHT')])
-fix('Kernel/KernelC.HH',[('public extern CTextGlbls text;','public extern CTextGlbls text;\npublic extern I64 gr_width,gr_height; //GR_WIDTH, GR_HEIGHT')])
+# Video step 3 (docs/VIDEO.md): draw at the screen's own size. The kernel has gr_width and
+# gr_height, set at start-up from the UEFI framebuffer (GrSizeInit, in Display.HC below), and
+# its own files use them in place of GR_WIDTH/GR_HEIGHT. KernelA.HH keeps the 640x480 defines:
+# Adam replaces them with the kernel's values when it finds them (GrGlbls.HC), as TempleOS
+# already does for TEXT_COLS, and keeps 640x480 on a kernel without them. The build machine
+# boots its old kernel with the new Adam files once, so both must work.
+fix('Kernel/KGlbls.HC',[('CTextGlbls\ttext;','CTextGlbls\ttext;\nI64 gr_width=640,gr_height=480; //The drawing size. See GrSizeInit')])
 fix('Adam/Gr/GrGlbls.HC',[('//Allows consts to be used instead of vars.\n',
-  '//Allows consts to be used instead of vars.\nDefinePrint("GR_WIDTH","%d",gr_width);;\nDefinePrint("GR_HEIGHT","%d",gr_height);;\n')])
+  '//Allows consts to be used instead of vars.\n'
+  '//CalicOS: the drawing size is the kernel\'s gr_width x gr_height (the screen\'s own).\n'
+  'CHashExport *gr_size_sym=HashFind("gr_width",adam_task->hash_table,HTT_EXPORT_SYS_SYM);;\n'
+  'if (gr_size_sym) DefinePrint("GR_WIDTH","%d",*gr_size_sym->val(I64 *));;\n'
+  'gr_size_sym=HashFind("gr_height",adam_task->hash_table,HTT_EXPORT_SYS_SYM);;\n'
+  'if (gr_size_sym) DefinePrint("GR_HEIGHT","%d",*gr_size_sym->val(I64 *));;\n')])
 d=(out/'Display.HC').read_text(encoding='latin1')
 old='U8 *raw_efi_fb=NULL;\n'
 assert d.count(old)==1
@@ -571,6 +575,10 @@ for old,new_ in [('  } else { //if 640x480 16 color\n','  } else { //if 640x480 
     assert k.count(old)==1,old
     k=k.replace(old,new_)
 km.write_text(k,encoding='latin1')
+for n in ['Display.HC','KMain.HC','Mouse.HC']:
+    t=(out/n).read_text(encoding='latin1')
+    assert 'GR_WIDTH' in t,n
+    (out/n).write_text(t.replace('GR_WIDTH','gr_width').replace('GR_HEIGHT','gr_height'),encoding='latin1')
 stage=''.join(f'Copy("T:/{n}.HC","%C:/Kernel/BlkDev/{n}.HC.Z");\n' for n in files)
 stage+='Copy("T:/BlkPool.HC","%C:/Kernel/Mem/BlkPool.HC.Z");\n'
 stage+='Copy("T:/PageTables.HC","%C:/Kernel/Mem/PageTables.HC.Z");\n'
@@ -584,8 +592,6 @@ stage+='Copy("T:/Display.HC","%C:/Kernel/Display.HC.Z");\n'
 stage+='Copy("T:/PCIBIOS.HC","%C:/Kernel/PCIBIOS.HC.Z");\n'
 stage+=''.join(f'Copy("T:/{n}.HC","%C:/Adam/Opt/Boot/{n}.HC.Z");\n' for n in ['BootMHD','BootMHD2','BootHD','BootMHDIns'])
 stage+='Copy("T:/KMain.HC","%C:/Kernel/KMain.HC.Z");\n'
-stage+='Copy("T:/KernelA.HH","%C:/Kernel/KernelA.HH.Z");\n'
-stage+='Copy("T:/KernelC.HH","%C:/Kernel/KernelC.HH.Z");\n'
 stage+='Copy("T:/KGlbls.HC","%C:/Kernel/KGlbls.HC.Z");\n'
 stage+='Copy("T:/GrGlbls.HC","%C:/Adam/Gr/GrGlbls.HC.Z");\n'
 stage+='Copy("T:/KInts.HC","%C:/Kernel/KInts.HC.Z");\n'
