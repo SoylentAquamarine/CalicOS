@@ -44,6 +44,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 19. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
 20. [ ] **Web browser**, simple: text, links, pictures.
 21. [ ] **Email.** Needs encryption, because it uses passwords.
+22. [ ] **Clean up and speed up.** One shared copy of everything that was written more than once. See [Clean-up](#clean-up).
 
 ## Hardware, alongside
 
@@ -284,6 +285,25 @@ Steve's idea, 27 December 2026: a small PC board inside a keyboard, the size and
 - [ ] It has to be an ordinary PC processor (x86-64). A Raspberry Pi is ARM, and TempleOS and its compiler only make x86 code
 - [ ] Pick two or three practical boards. Prefer hardware we already have drivers for: network card, storage, USB, sound, and a normal UEFI start
 - [ ] Try them on the home network with Claude Code, then choose one
+
+## Clean-up
+
+Steve, 28 December 2026: when the list above is done, look for repeated code and share it, then make it faster.
+
+Found on that day. Few pieces are copied word for word, but several jobs are written more than once:
+
+| Job | Where | Shared version comes with |
+|---|---|---|
+| Drawing boxes, panels and buttons | `Classic.HC`, `IconWin.HC`, `DispWin.HC` | The toolkit |
+| Reading and writing settings files | `NetCfg.HC`, `Fw.HC`, `Settings.HC`, screen size | Settings files in `C:/etc` |
+| Finding and mounting partitions | `DskNVMe.HC`, `DskAhci.HC`, `DskUsb.HC`, `Scsi.HC` | [File systems](#file-systems), the first step |
+| Installing to a disk | `NvInstall.HC`, `MacInstall.HC` | One installer |
+
+- [ ] The first three are removed as part of those steps, not left for the end. A step isn't finished while the old copies are still there
+- [ ] At the end, search again for repeated code and for code that nothing uses
+- [ ] **Shared libraries:** system code in Tabby C is already shared, because it is loaded once and every program calls the same copy. Borrowed C programs each carry their own C library. Look at sharing that only if memory really becomes a problem
+- [ ] **Measure first, then speed up.** Use the built-in profiler. Change only what the numbers show to be slow
+- [ ] The automatic tests must exist before this starts. They show whether a clean-up broke something
 
 ## Tools and help
 
