@@ -21,7 +21,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 ## Next, in this order
 
-1. [ ] **Drivers for VirtualBox's hardware.** See [VirtualBox hardware sweep](#virtualbox-hardware-sweep).
+1. [x] **Drivers for VirtualBox's hardware.** See [VirtualBox hardware sweep](#virtualbox-hardware-sweep).
 2. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
 3. [ ] **Firewall**, with its own icon in Settings. A whitelist in both directions: nothing gets in except SSH from the home network, and programs can only reach places on the list, such as the time and update servers. Replaces the temporary fence. A second one on the laptop. It comes straight after the drivers and video, because the HP and the MacBook are already on the network. See [network/FIREWALL.md](network/FIREWALL.md).
 4. [ ] **A clean start-up.** No terminal windows on the way to the desktop. Small, and needs nothing else first. See [docs/PROTECTION.md](docs/PROTECTION.md#no-more-terminal-windows).
@@ -41,8 +41,8 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 - [ ] **USB**: keyboard, mouse, memory sticks. Modern computers have little else.
 - [ ] **Storage**: NVMe raw I/O verified in a VM. Recover the isolated IDE test boot, then integrate and test FAT32 storage and disk tools. NVMe boot and AHCI are deferred. See [current checkpoint](docs/NVME_HANDOFF.md).
-- [ ] Intel HD Audio
-- [ ] More network cards: virtio, AMD PCnet, VMware, Realtek
+- [x] Intel HD Audio
+- [ ] More network cards: virtio and AMD PCnet done. VMware, Realtek to go
 - [ ] Load a driver only when its hardware is present
 - [ ] Try it on a real computer
 - [ ] Chipset and power (ACPI): proper switch-off and power settings. On hold until we use real hardware
@@ -65,8 +65,8 @@ For each piece of hardware: start the CalicOS image in a VM that has it, see wha
 
 List from the [VirtualBox manual](https://www.virtualbox.org/manual/ch08.html), 27 December 2026. Check it against the installed version.
 
-- [ ] Every row tested, with the results in a table here or in `docs/`
-- [ ] A short procedure for adding a driver, taken from doing it
+- [x] Every row tested, with the results in a table here or in `docs/`: see [docs/VBOX-SWEEP.md](docs/VBOX-SWEEP.md). Floppy is left for the FAT12 step
+- [x] A short procedure for adding a driver, taken from doing it: in the same file
 
 A driver that passes in VirtualBox is not proven on a real card.
 

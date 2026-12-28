@@ -23,15 +23,28 @@ Tested 27 December 2026 with VirtualBox 7.2.8 on the Linux box, in a VM of its o
 | Storage | AHCI (SATA) | 8086:2829 | kernel `DskAhci.HC` | Works | Boot disk, and a second disk as E: |
 | Storage | NVMe | 80EE:4E56 | kernel `DskNVMe.HC` | Works | Second disk as L: |
 | Storage | PIIX4 IDE | 8086:7111 | TempleOS ATA | Works after a kernel fix | Disk as I:, file read. It used to take C: and break the boot |
-| Storage | PIIX3, ICH6 IDE | | TempleOS ATA | Same driver as PIIX4 | Not checked separately |
+| Storage | PIIX3, ICH6 IDE | | TempleOS ATA | Works | Disk as I:, file read |
 | Storage | virtio-scsi | 1AF4:1048 | `VirtioScsi.HC` + `Scsi.HC` (new) | Works | Disk as L: |
 | Storage | LSI Logic (53C1030) | 1000:0030 | `LsiMpt.HC` + `Scsi.HC` (new) | Works | Disk as L: |
 | Storage | LSI Logic SAS (SAS1068) | 1000:0054 | `LsiMpt.HC` + `Scsi.HC` (new) | Works | Disk as L: |
 | Storage | BusLogic BT-958 | 104B:1040 | `BusLogic.HC` + `Scsi.HC` (new) | Works | Disk as L:, 300 KB written and read back |
-| Storage | Floppy | | none | Not done | TempleOS has no floppy driver |
+| Storage | Floppy | | none | Left for later | TempleOS has no floppy driver, and floppies use FAT12, which is its own roadmap item. Do the two together |
 | Start-up | UEFI and old BIOS | | loader / BootMHD | Both work | All three video cards, both ways |
 
-USB results are added below once tested.
+
+### USB
+
+Each controller was tested with a USB keyboard, a pointer and a USB disk (the disk holds a FAT32 partition with a test file).
+
+| Controller | Keyboard | Mouse | Tablet | Multi-touch | Disk |
+|---|---|---|---|---|---|
+| OHCI (USB 1.1) | Works | Works | Found (new) | | Works, L: |
+| EHCI (USB 2), with OHCI for slow devices | Works | Works | Found (new) | | Works after a fix |
+| xHCI (USB 3) | Works | Works | Found (new) | Found as a tablet (new) | Works, L: |
+| PS/2 keyboard and mouse | Works | Works | | | |
+
+- **Tablets** are VirtualBox's usual pointer, and what touch screens look like. They aren't simple "boot" mice, so the new code reads each one's HID report descriptor to find the buttons and the X and Y position (`UsbTabParse` in `kernel/DskUsb.HC`). They are found and set up. **Moving the pointer couldn't be tested**: a VM running without a window gets no mouse movement. Check it once, in a VM with a window.
+- **EHCI disks were lost.** VirtualBox marks the port enabled the moment the reset starts. Our code ended the reset by writing that bit back as 0, which turned the port off. It now ends the reset from a fresh read (`EPortReset` in `kernel/DskUsbL.HC`).
 
 ## What the sweep found besides drivers
 
