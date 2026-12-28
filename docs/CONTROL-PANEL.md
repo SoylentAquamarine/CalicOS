@@ -13,7 +13,7 @@ Double-clicking Mouse opens a text page with lines to choose from (`SetMenu` in 
 - One small window, one subject, one file of code
 - Real controls: sliders, check boxes, lists, buttons. No typing where a click will do
 - **You see the effect at once**, and **OK** keeps it, **Cancel** puts it back, **Defaults** returns to normal
-- A change that could lock you out, such as screen size, undoes itself after 15 seconds unless you confirm it. Display already does this
+- A change that could lock you out, such as screen size, undoes itself unless you confirm it. Display already works this way: it tries a size for one start, then asks whether to keep it
 - Works with the keyboard alone too
 - Shows the real state, not only what was asked for
 - Opens from the Control Panel, from the Start menu, and by right-clicking the thing itself
@@ -56,14 +56,14 @@ A first version exists. To add: Programs and Games filled from their folders, Do
 
 ## Where settings are stored
 
-In text files. Today, all in `C:/Home`:
+In text files. Today:
 
 | File | Holds |
 |---|---|
-| `Settings.TXT` | Mouse, keyboard, sound and other simple values |
-| `NetCfg.TXT` | Network |
-| `FwRules.TXT` | Firewall |
-| `VIDEO.TXT` | Screen size. Its place depends on start-up |
+| `C:/Home/Settings.TXT` | Mouse, keyboard, sound and other simple values |
+| `C:/Home/NetCfg.TXT` | Network |
+| `C:/Home/FwRules.TXT` | Firewall |
+| `C:/VIDEO.TXT` | Screen size. The start-up loader reads it, so it stays there |
 
 They are read as text and never run, and a value out of range is ignored. That stays.
 
