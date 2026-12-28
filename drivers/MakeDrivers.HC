@@ -22,6 +22,7 @@ Cd(__DIR__);;
 #include "NForce"
 #include "Scsi"
 #include "VirtioPci"
+#include "VirtioSnd"
 #include "VirtioScsi"
 #include "VirtioBlk"
 #include "VirtioInput"

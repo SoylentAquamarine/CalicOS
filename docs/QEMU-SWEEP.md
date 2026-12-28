@@ -34,7 +34,7 @@ Each card was then tried as the only card: "Works (SSH)" means the address came 
 | ich9-intel-hda | 8086:293E | `HDA.HC` | Found |
 | sb16 | ISA | `SB16.HC` | Found (v4.05) |
 | ES1370 | 1274:5000 | `ES1370.HC` (new) | Plays in real time: 43 blocks of 2048 frames in 2 s at 44.1 kHz |
-| virtio-sound-pci | 1AF4:1059 | none | No driver |
+| virtio-sound-pci | 1AF4:1059 | `VirtioSnd.HC` (new) | Works: 87 blocks of 1024 frames in 2 s (44.1 kHz), and a 440 Hz tone recorded through QEMU's WAV output measured 440 Hz |
 | cs4231a, gus | ISA | none | Not seen, no driver |
 
 QEMU on the Linux box was given no sound output, so playing wasn't checked. It was checked in VirtualBox.
@@ -108,6 +108,6 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 1. ~~RTL8139~~: done.
 2. ~~USB hubs on xHCI~~: done for USB 2 and 1.1 hubs, up to 5 deep. USB 3 hubs are still to do: QEMU has none, so they need a real one, on the HP.
 3. ~~Intel 8255x~~: done. **igb** to do.
-4. ~~ES1370~~: done. **virtio-sound** to do.
+4. ~~ES1370~~ and ~~virtio-sound~~: done.
 5. **MegaRAID**, **LSI 53C895A**, **AM53C974**, **SD cards**. (~~pvscsi~~: done.)
 6. ~~NE2000~~, ~~virtio input~~, ~~Tulip~~ and ~~vmxnet3~~: done.

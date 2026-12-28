@@ -60,7 +60,7 @@ Every device has been looked at. The full table is in [QEMU-SWEEP.md](QEMU-SWEEP
 |---|---|---|
 | Screen | VGA, bochs-display, cirrus, qxl, virtio-vga/gpu, vmware-svga, ramfb, ati-vga (firmware framebuffer) | |
 | Network | e1000, 82544GC, 82545EM, e1000e, eepro100 (8255x), rtl8139, ne2k_pci, tulip, pcnet, vmxnet3, virtio-net | igb |
-| Sound | AC97, intel-hda, ich9-intel-hda, sb16, ES1370 | virtio-sound, cs4231a, gus |
+| Sound | AC97, intel-hda, ich9-intel-hda, sb16, ES1370, virtio-sound | cs4231a, gus |
 | Disk | AHCI, NVMe, LSI SAS1068, VMware pvscsi, virtio-blk, virtio-scsi | MegaRAID, LSI 53C895A, AM53C974, SD cards |
 | USB | UHCI, OHCI, EHCI, xHCI: keyboard, mouse, tablet, stick, also behind a USB 2 hub | USB 3 hubs, UAS |
 | Input | PS/2, virtio keyboard and mouse (tablet found) | |
