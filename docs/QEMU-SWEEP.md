@@ -23,7 +23,7 @@ Each card was then tried as the only card: "Works (SSH)" means the address came 
 | i82557b, i82559er, i82550, i82562 (eepro100) | Intel 8255x | 8086:1229, 8086:1209 | `E100.HC` (new) | Works (SSH) |
 | tulip | DEC 21143 | 1011:0019 | none | No driver |
 | vmxnet3 | VMware vmxnet3 | 15AD:07B0 | none | No driver |
-| igb | Intel 82576 | 8086:10C9 | none | No driver |
+| igb | Intel 82576 | 8086:10C9 | none | No driver. Tried with `E1000.HC` and queue 0's own registers switched on: the card was taken but no frames went through. Needs its own look |
 
 ## Sound
 
