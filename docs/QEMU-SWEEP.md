@@ -19,7 +19,7 @@ Each card was then tried as the only card: "Works (SSH)" means the address came 
 | pcnet | AMD PCnet | 1022:2000 | `PCnet.HC` | Works (SSH) |
 | virtio-net-pci | virtio network | 1AF4:1000 | `VirtioNet.HC` | Works (SSH) |
 | rtl8139 | Realtek RTL8139 | 10EC:8139 | `RTL8139.HC` (new) | Works (SSH) |
-| ne2k_pci | NE2000 (Realtek 8029) | 10EC:8029 | none | No driver |
+| ne2k_pci | NE2000 (Realtek 8029) | 10EC:8029 | `NE2000.HC` (new) | Works (SSH) |
 | i82557b, i82559er, i82550, i82562 (eepro100) | Intel 8255x | 8086:1229, 8086:1209 | `E100.HC` (new) | Works (SSH) |
 | tulip | DEC 21143 | 1011:0019 | none | No driver |
 | vmxnet3 | VMware vmxnet3 | 15AD:07B0 | none | No driver |
@@ -108,4 +108,4 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 3. ~~Intel 8255x~~: done. **igb** to do.
 4. ~~ES1370~~: done. **virtio-sound** to do.
 5. **MegaRAID**, **LSI 53C895A**, **pvscsi**, **AM53C974**, **SD cards**.
-6. **virtio input**, **vmxnet3**, **NE2000**, **Tulip**.
+6. **virtio input**, **vmxnet3**, **Tulip**. (~~NE2000~~: done.)

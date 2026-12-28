@@ -59,7 +59,7 @@ Every device has been looked at. The full table is in [QEMU-SWEEP.md](QEMU-SWEEP
 | Kind | Works | No driver yet |
 |---|---|---|
 | Screen | VGA, bochs-display, cirrus, qxl, virtio-vga/gpu, vmware-svga, ramfb, ati-vga (firmware framebuffer) | |
-| Network | e1000, 82544GC, 82545EM, e1000e, eepro100 (8255x), rtl8139, pcnet, virtio-net | ne2k_pci, tulip, vmxnet3, igb |
+| Network | e1000, 82544GC, 82545EM, e1000e, eepro100 (8255x), rtl8139, ne2k_pci, pcnet, virtio-net | tulip, vmxnet3, igb |
 | Sound | AC97, intel-hda, ich9-intel-hda, sb16, ES1370 | virtio-sound, cs4231a, gus |
 | Disk | AHCI, NVMe, LSI SAS1068, virtio-blk, virtio-scsi | MegaRAID, LSI 53C895A, AM53C974, pvscsi, SD cards |
 | USB | UHCI, OHCI, EHCI, xHCI: keyboard, mouse, tablet, stick, also behind a USB 2 hub | USB 3 hubs, UAS |
