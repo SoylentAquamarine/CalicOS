@@ -205,6 +205,8 @@ What that can and can't do:
 - **Old programs** share pointers with the system and each other, so they won't all run behind a wall. Protection has to be something a program can be started with or without.
 - **Start small:** make the kernel's own code read-only, leave address 0 unmapped so a common bug is caught at once, and put an unused page at the end of each stack. Measure what breaks before going further. (Read-only pages only bind ring 0 when the processor's write-protect bit is on.)
 
+Steve said on 25 December 2026 that memory protection has to be done once there is networking. So the design must be settled before the browser and email are built.
+
 ### Preemptive multitasking
 
 Asked for by Steve on 27 December 2026. Medium to large.
@@ -226,6 +228,19 @@ Asked for by Steve on 27 December 2026. Medium to large.
 
 Builds on `TaskRep`, which already lists every task with its memory use and a link that kills it.
 
+It has two parts, agreed with Steve on 27 December 2026. If the window crashes, the watcher keeps going.
+
+**The watcher**, a small background task that keeps the system stable:
+
+- [ ] Notices when a task has ended, crashed or stopped responding. Tasks that want to be watched report in regularly, because from outside a busy task and a stuck one look the same
+- [ ] Restarts system services that die, such as the network, sound and SSH. Ordinary programs aren't restarted. It tells you and lets you decide
+- [ ] Cleans up before a restart: memory, open files, locks and hardware the dead task was using. Otherwise the new one gets stuck too
+- [ ] Gives up after a few tries in a short time and says so, instead of restarting for ever
+- [ ] Writes down every failure and restart, with the time and reason
+- [ ] Stays very small, and is itself checked from the timer interrupt. It needs [preemptive multitasking](#preemptive-multitasking) to catch a task that never gives up its turn
+
+**The window**, which shows what the watcher knows:
+
 - [ ] A window listing programs, with memory and processor use for each, and for each processor core
 - [ ] End a program and get its memory back
 - [ ] Opens even when a program is stuck. TempleOS tasks take turns voluntarily, so one that never gives up its turn can hold up everything on its core. See [Preemptive multitasking](#preemptive-multitasking)
@@ -233,8 +248,6 @@ Builds on `TaskRep`, which already lists every task with its memory use and a li
 - [ ] Protects the tasks the system can't run without
 
 The list and the End button don't depend on memory protection, so they can come earlier.
-
-Steve said on 25 December 2026 that this has to be done once there is networking. So the design must be settled before the browser and email are built.
 
 ## Memory leaks and stability
 
