@@ -207,8 +207,8 @@ Asked for by Steve on 27 December 2026. Windows, buttons, menus and text boxes a
 - [ ] **Try an existing toolkit first.** [LVGL](https://github.com/lvgl/lvgl) looks like the best fit: MIT licence, written in C, needs no other libraries, draws straight to a framebuffer, and has over 30 parts, including text boxes, tables, tabs, menus and message boxes. [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear) is the smaller second choice. Build the same small window in both, then choose. They can be compiled on Linux, so they need the ELF loader and musl but not a compiler on CalicOS
 - [ ] **What we add ourselves:** the parts neither has or that must be shared by the whole system, such as opening and saving files, choosing a colour, and copy and paste between programs
 - [ ] **One theme for the whole system**: colours, fonts, sizes, spacing and window borders in one place, changed from Settings. This is where Steve gets control over the look without touching each program
-- [ ] **A more modern terminal.** The TempleOS terminal windows are too retro. New ones use the same window frame, theme and a clearer font. The old look stays available
-- [ ] **HolyC programs can use it too**, through a small set of functions. Old programs keep their own look inside a themed window frame
+- [ ] **The CalicOS Tools window is the template** for every window, with minimise, maximise and close at the top right. The old TempleOS window style is removed completely, the terminal first. Measurements and the list of windows to change: [docs/WINDOW-STYLE.md](docs/WINDOW-STYLE.md)
+- [ ] **HolyC programs can use it too**, through a small set of functions. Old programs get the standard frame. What they draw inside stays theirs
 - [ ] **A page showing every part**, with an example of each. It is both the guide for programmers and the test
 
 Program Files is `C:/Programs`. The whole layout is in the [File system review](#file-system-review).
