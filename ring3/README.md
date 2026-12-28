@@ -50,6 +50,19 @@ Found on the way: a `$` in a comment hides the rest of a source file (TempleOS f
 documents, where `$` starts a command). Freeing pages from `MAllocAligned` faulted in the kernel after a program had
 run, so all of a program's pages now come from one block, freed once.
 
-Not yet: the task manager (step 7), the real machines, `FS`/`GS` safety against a hostile
+## Task manager
+
+`TaskMgr.HC`, run with `TaskMgr;` in a terminal (load all three files into Adam first, so its
+handlers and names outlive the task that loaded them:
+`Adam("#include \"R3.HC\"\n#include \"R3Test.HC\"\n#include \"TaskMgr.HC\"\n");`).
+Every task on every processor, refreshed each second: processor, name, ring, share of its
+processor over the last 1024 timer ticks (the timer wrapper notes who was running at each tick),
+and memory. Up/Down chooses, E ends the chosen task, Esc closes. A ring 3 program always stops; an
+old ring 0 task is asked to end, as Ctrl-Alt-X does. The system's own tasks can't be ended there.
+
+Tested in QEMU: a looping ring 3 program shows as ring 3, 100% of processor 1, and E ends it.
+It also showed an unnamed task using 97% of processor 0 while the desktop sits idle: to look into.
+
+Not yet: the real machines, `FS`/`GS` safety against a hostile
 program, no-execute pages, a program killed from outside (its pages are kept, not freed, so its
 page tables can't be reused while still loaded). Then into the kernel.

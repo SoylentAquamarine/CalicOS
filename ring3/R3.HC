@@ -34,13 +34,27 @@
 class CR3Proc
 {
   I64	ret_rsp,kstk_top,cr3,ustk,entry,
-	code,fvec,frip,cr2,stop,done,ticks,calls,out_len;
+	code,fvec,frip,cr2,stop,done,detached,ticks,calls,out_len;
   U8	*kstk,*blk;
   CTask	*task;
   U8	out[R3_OUT+1];
 };
 
 I64 r3_inited=0,r3_kcr3,r3_old0,r3_old6,r3_old13,r3_old14,r3_old_timer;
+
+//Who was running at each timer tick, per processor: the last 1024 ticks (TaskMgr.HC)
+#define R3_TCPUS	16
+#define R3_MAXP		64
+I64 r3_tpos[R3_TCPUS];
+CTask *r3_tbuf[R3_TCPUS*1024];
+CR3Proc *r3_procs[R3_MAXP];	//Live ring 3 programs
+
+U0 R3Sample()
+{//From the timer interrupt
+  I64 c=Gs->num;
+  if (c<R3_TCPUS)
+    r3_tbuf[c<<10+(r3_tpos[c]++&1023)]=Fs;
+}
 
 asm {
 _R3_GET_CR3::
@@ -220,7 +234,38 @@ R3_SYSCALL::	//syscall lands here: ring 0, interrupts off, still on the program'
 	POP	RSP
 	DU8	0x48,0x0F,0x07;		//SYSRETQ
 
-R3_TIMER::	//Timer tick. From ring 0: the kernel's handler as before.
+R3_TIMER::	//Timer tick. Note who was running, then: from ring 0, the kernel's handler as before.
+	PUSH	RAX
+	PUSH	RBX
+	PUSH	RCX
+	PUSH	RDX
+	PUSH	RSI
+	PUSH	RDI
+	PUSH	RBP
+	PUSH	R8
+	PUSH	R9
+	PUSH	R10
+	PUSH	R11
+	PUSH	R12
+	PUSH	R13
+	PUSH	R14
+	PUSH	R15
+	CALL	&R3Sample
+	POP	R15
+	POP	R14
+	POP	R13
+	POP	R12
+	POP	R11
+	POP	R10
+	POP	R9
+	POP	R8
+	POP	RBP
+	POP	RDI
+	POP	RSI
+	POP	RDX
+	POP	RCX
+	POP	RBX
+	POP	RAX
 	TEST	U8 8[RSP],3
 	JNZ	@@05
 	PUSH	U64 [&r3_old_timer]
@@ -360,6 +405,36 @@ Bool R3Init()
   return TRUE;
 }
 
+U0 R3ProcAdd(CR3Proc *p)
+{
+  I64 i;
+  for (i=0;i<R3_MAXP;i++)
+    if (!LBts(&r3_procs[i],63)) {	//Bit 63 claims the slot; never set in a real pointer
+      r3_procs[i]=p;
+      return;
+    }
+}
+
+U0 R3ProcDel(CR3Proc *p)
+{
+  I64 i;
+  for (i=0;i<R3_MAXP;i++)
+    if (r3_procs[i]==p)
+      r3_procs[i]=NULL;
+}
+
+CR3Proc *R3ProcFind(CTask *t)
+{//The ring 3 program running in task t, or NULL
+  I64 i;
+  CR3Proc *p;
+  for (i=0;i<R3_MAXP;i++) {
+    p=r3_procs[i];
+    if (p && !Bt(&p,63) && p->task==t)
+      return p;
+  }
+  return NULL;
+}
+
 U0 R3TaskMain(CR3Proc *p)
 {
   Fs->user_data=p;
@@ -367,12 +442,18 @@ U0 R3TaskMain(CR3Proc *p)
   R3Arm(p);
   R3Go(p);
   R3SetCr3(r3_kcr3);
+  R3ProcDel(p);
   Gs->tss->rsp0=Gs->tss->st0(U8 *)+MSize(Gs->tss->st0);
-  p->done=TRUE;
+  if (p->detached) {	//Nobody waits for it: free it here
+    Free(p->kstk);
+    Free(p->blk);
+    Free(p);
+  } else
+    p->done=TRUE;
 }
 
-CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1)
-{//Start len bytes of machine code in ring 3, in a new task. R3Wait for its end.
+CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1,Bool detach=FALSE)
+{//Start len bytes of machine code in ring 3, in a new task. R3Wait for its end, unless detached.
   CR3Proc *p;
   I64 *pml4,*pml3,*pml2,*pt,i;
   U8 *pg;
@@ -401,6 +482,8 @@ CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1)
   p->ustk=R3_BASE+R3_SIZE;
   p->entry=R3_BASE;
   p->fvec=-1;
+  p->detached=detach;
+  R3ProcAdd(p);			//Before it can start, and so end
   p->task=Spawn(&R3TaskMain,p,name,cpu);
   return p;
 }

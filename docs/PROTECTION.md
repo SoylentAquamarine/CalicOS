@@ -71,7 +71,7 @@ HP and the MacBook, before the next.
    moves on to the next task. That is always safe: a program in ring 3 holds none of the system's
    locks. Old ring 0 programs keep taking turns as now. Check: a ring 3 program that loops for
    ever doesn't hold up anything else on its core.
-7. [ ] **A task manager.** A window listing every task on every core: name, ring, how much of the
+7. [~] **A task manager.** Prototype working in QEMU (`ring3/TaskMgr.HC`): processor, name, ring, processor share, memory; E ends a task. A window listing every task on every core: name, ring, how much of the
    processor and memory it uses. An End button: always works for ring 3 programs, and as well as
    today (Ctrl-Alt-X) for old ones.
 8. [ ] **Bad programs:** read kernel memory, use forbidden instructions, pass bad pointers, loop
