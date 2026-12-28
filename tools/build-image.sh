@@ -4,12 +4,14 @@
 #   tools/build-image.sh            # plain kernels (no beeps)
 #   DIAG=1 tools/build-image.sh     # diagnostic HP kernels (beep ladder)
 # Result: $OUT/templeos-<commit>.raw, then run tools/write-stick.ps1 elevated.
-# Uses linuxbox VMs: TempleStorage (build) and TempleHP (SATA+NVMe test).
+# Uses VirtualBox VMs TempleStorage (build) and TempleHP (SATA+NVMe test) on the build machine:
+# BH=linuxbox (default) or BH=thinkbuild (the ThinkStation, see docs/BUILD-MACHINE.md).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 DIAG=${DIAG:-0}
 OUT=${OUT:-$HOME/templeos-images}
 R=Projects/templeos
+BH=${BH:-linuxbox}
 mkdir -p "$OUT"
 
 [ "$(git branch --show-current)" = main ] || { echo "not on main"; exit 1; }
@@ -18,29 +20,29 @@ python tools/ssh-keys.py >/dev/null	#ssh/Keys.HC: secret, git-ignored, only in t
 REV=$(git rev-parse --short HEAD)
 echo "== building from main $REV (DIAG=$DIAG)"
 
-ssh() { command ssh -o BatchMode=yes linuxbox "$@"; }
+ssh() { command ssh -o BatchMode=yes $BH "$@"; }
 type_line() { # type_line WAIT  (line on stdin), screenshot to $OUT/last.png
-  ssh "sh ~/$R/tstype.sh $1" && command scp -q linuxbox:/tmp/tsx.png "$OUT/last.png"
+  ssh "sh ~/$R/tstype.sh $1" && command scp -q $BH:/tmp/tsx.png "$OUT/last.png"
 }
 
 echo "== 1. kernel overlay"
-command scp -q tools/tstype.sh tools/remove_features.py tools/relayout.py kernel/kernel_overlay.py kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC kernel/GrDisp.HC linuxbox:$R/
-ssh "mkdir -p ~/$R/uefi"; command scp -q tools/uefi/efi.h tools/uefi/loader.c tools/uefi/tramp.S tools/uefi/build.sh linuxbox:$R/uefi/
+command scp -q tools/tstype.sh tools/remove_features.py tools/relayout.py kernel/kernel_overlay.py kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC kernel/GrDisp.HC $BH:$R/
+ssh "mkdir -p ~/$R/uefi"; command scp -q tools/uefi/efi.h tools/uefi/loader.c tools/uefi/tramp.S tools/uefi/build.sh $BH:$R/uefi/
 ssh "cd ~/$R && rm -rf ovl && DIAG=$DIAG REV=$REV python3 kernel_overlay.py upstream ovl >/dev/null"
 # CalicOS: the oracle ("God") features and the Bible come out (docs/TERMS_AUDIT.md, removal plan).
 # Its changed files join the overlay; RemoveC/RemoveD put them in place after staging (step 3).
 ssh "cd ~/$R && rm -rf rmout && python3 remove_features.py upstream rmout && cp rmout/* ovl/"
-rm -rf "$OUT/ovl"; command scp -q -r linuxbox:$R/ovl "$OUT/ovl"
+rm -rf "$OUT/ovl"; command scp -q -r $BH:$R/ovl "$OUT/ovl"
 # CalicOS folder layout, step 2 (docs/FILE-LAYOUT.md): TempleOS's own folders move (Kernel to
 # System/Kernel, Apps to Programs and Games...), every path to them rewritten. Applied in step 6.
 ssh "cd ~/$R && rm -rf rt rnew && python3 remove_features.py upstream rt --tree >/dev/null && python3 relayout.py rt ovl rnew && rm -rf rt"
-rm -rf "$OUT/rnew"; command scp -q -r linuxbox:$R/rnew "$OUT/rnew"
+rm -rf "$OUT/rnew"; command scp -q -r $BH:$R/rnew "$OUT/rnew"
 
 echo "== 2. one disc: overlay + desktop + drivers + network"
-command scp -q linuxbox:$R/upstream/Doc/Welcome.DD "$OUT/Welcome.DD"
+command scp -q $BH:$R/upstream/Doc/Welcome.DD "$OUT/Welcome.DD"
 python tools/build_reader.py C:/Windows/Fonts/arial.ttf "$OUT/Welcome.DD" "$OUT/main.ISO" \
   --bold C:/Windows/Fonts/arialbd.ttf --main-source . --extra "$OUT/ovl" --new "$OUT/rnew"
-command scp -q "$OUT/main.ISO" linuxbox:$R/main.ISO
+command scp -q "$OUT/main.ISO" $BH:$R/main.ISO
 
 echo "== 3. restore build disk from baseline, boot, stage overlay"
 ssh "cd ~/$R; VBoxManage controlvm TempleHP poweroff >/dev/null 2>&1; VBoxManage controlvm TempleStorage poweroff >/dev/null 2>&1; sleep 3
@@ -93,13 +95,13 @@ done
 echo "== 6b. boot each menu option"
 for o in 1 2 3; do
   ssh "V=TempleStorage; VBoxManage controlvm \$V reset; sleep 6; VBoxManage controlvm \$V screenshotpng /tmp/menu.png; VBoxManage controlvm \$V keyboardputstring $o; sleep 90; VBoxManage controlvm \$V screenshotpng /tmp/opt$o.png"
-  command scp -q linuxbox:/tmp/opt$o.png "$OUT/option$o.png"
+  command scp -q $BH:/tmp/opt$o.png "$OUT/option$o.png"
 done
-command scp -q linuxbox:/tmp/menu.png "$OUT/menu.png"
+command scp -q $BH:/tmp/menu.png "$OUT/menu.png"
 cp "$OUT/option1.png" "$OUT/desktop.png"
 
 echo "== 7. export image"
-command scp -q tools/uefi/add-esp.sh linuxbox:$R/uefi/
+command scp -q tools/uefi/add-esp.sh $BH:$R/uefi/
 ssh "cd ~/$R; VBoxManage controlvm TempleStorage poweroff >/dev/null 2>&1; sleep 3; rm -f img.raw
 VBoxManage clonemedium disk vm/TempleStorage/system.vdi ~/$R/img.raw --format RAW >/dev/null 2>&1
 # UEFI boot: EFI/BOOT/BOOTX64.EFI on partition C (LBA 63)
@@ -123,7 +125,7 @@ for P in C:63 D:\$dstart; do
   done
   grep -q KREV-$REV /mnt/chk/Kernel.BIN.C || miss=\"\$miss \$L:/Kernel.BIN.C(not built from $REV: compile failed?)\"
   for f in Adam/God Misc/Bible.TXT.Z Doc/God.DD.Z System/Adam/God System/Help/God.DD.Z Kernel Compiler Adam Doc Apps Demo Misc; do [ -e /mnt/chk/\$f ] && miss=\"\$miss \$L:/\$f(should be gone)\"; done
-  for f in System/Kernel/Kernel.PRJ.Z System/Compiler/Compiler.BIN.Z System/Adam/MakeAdam.HC.Z System/Help/HelpIndex.DD.Z Games/KeepAway Programs/Psalmody StartOS.HC.Z; do [ -e /mnt/chk/\$f ] || miss=\"\$miss \$L:/\$f(layout step 2)\"; done
+  for f in System/Kernel/Kernel.PRJ.Z System/Compiler/Compiler.BIN.Z System/Adam/MakeAdam.HC.Z System/Help/HelpIndex.DD.Z Games/KeepAway Programs/Psalmody StartOS.HC.Z System/Ring3; do [ -e /mnt/chk/\$f ] || miss=\"\$miss \$L:/\$f(layout step 2)\"; done
   [ \$L = C ] && for f in 0000Boot/BootMHD2.BIN.C EFI/BOOT/BOOTX64.EFI; do [ -s /mnt/chk/\$f ] || miss=\"\$miss C:/\$f\"; done
   sudo umount /mnt/chk
 done
@@ -137,7 +139,7 @@ VBoxManage convertfromraw img.raw vm/TempleHP/key.vdi --format VDI >/dev/null
 VBoxManage storageattach \$V --storagectl SATA --port 0 --device 0 --type hdd --medium ~/$R/vm/TempleHP/key.vdi
 VBoxManage startvm \$V --type headless >/dev/null; sleep 6; VBoxManage controlvm \$V keyboardputstring 1; sleep 75
 VBoxManage controlvm \$V screenshotpng /tmp/hp.png; VBoxManage controlvm \$V poweroff" >/dev/null 2>&1
-command scp -q linuxbox:/tmp/hp.png "$OUT/templehp.png"
+command scp -q $BH:/tmp/hp.png "$OUT/templehp.png"
 
 echo "== 9. download"
 ssh "cd ~/$R && gzip -1 -c img.raw" | python -c "import gzip,shutil,sys;shutil.copyfileobj(gzip.GzipFile(fileobj=sys.stdin.buffer),open(sys.argv[1],'wb'),16<<20)" "$OUT/templeos-$REV.raw"

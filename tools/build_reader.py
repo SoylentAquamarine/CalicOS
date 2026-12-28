@@ -76,7 +76,7 @@ with tempfile.TemporaryDirectory() as folder:
         # under etc, and only Once.HC (which TempleOS runs by name) in Home.
         system = Path(folder) / "System"
         dirs = {"drivers": "Drivers", "settings": "Settings", "network": "Network",
-                "help": "Help", "ssh": "Network/Ssh"}
+                "help": "Help", "ssh": "Network/Ssh", "ring3": "Ring3"}
         for name, target_name in dirs.items():
             target = system / target_name
             for file in (source / name).rglob("*"):

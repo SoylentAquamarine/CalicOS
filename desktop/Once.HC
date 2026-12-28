@@ -43,6 +43,12 @@ switch (sys_boot_blk) {
       Adam("ExeFile(\"::/System/StartUp/NetBoot.HC\");");
     catch
       Fs->catch_except=TRUE;
+    //Ring 3 programs and the task manager (docs/PROTECTION.md). After the drivers and the
+    //network: it puts a stub in front of every interrupt vector already set.
+    try
+      Adam("#include \"::/System/Ring3/R3\";#include \"::/System/Ring3/TaskMgr\";R3Init;");
+    catch
+      Fs->catch_except=TRUE;
     try
       ExeFile("::/System/Desktop/Classic.HC");
     catch {

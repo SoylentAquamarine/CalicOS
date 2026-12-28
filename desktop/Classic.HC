@@ -304,8 +304,8 @@ U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly 
 U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",
   "Cd(\"::/System/Adam\");FileMgr;","Cd(\"::/Programs/Examples\");FileMgr;","Cd(\"::/Programs/Examples/Asm\");FileMgr;",
   "Cd(\"::/Programs/Examples/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
-U8 *smSys[4]={"Processors and drives","Memory","USB devices","Start-up log"};
-U8 *smSysCmd[4]={"CPURep;DrvRep;PressAKey;","MemRep;PressAKey;","UsbRep;PressAKey;",
+U8 *smSys[5]={"Task manager","Processors and drives","Memory","USB devices","Start-up log"};
+U8 *smSysCmd[5]={"TaskMgr;","CPURep;DrvRep;PressAKey;","MemRep;PressAKey;","UsbRep;PressAKey;",
   "Type(\"::/Logs/BootLog.TXT\");DocTop;View;"};
 I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
 Bool cdShut=FALSE,cdOff=FALSE,cdQuit=FALSE;
@@ -320,7 +320,7 @@ I64 SMCount(I64 m)
     case 0: return 6;
     case 1: return 8;
     case 2: return set_icon_num+1;
-    case 3: return 4;
+    case 3: return 5;
   }
   return 0;
 }
