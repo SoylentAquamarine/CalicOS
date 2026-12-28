@@ -341,20 +341,30 @@ U0 DispStatus(U8 *st,I64)
 
 //************************************ A size on trial
 I64 DwKeep()
-{//"Keep this screen size?" with a countdown. 1: keep.
-  I64 a1,a2,i;
-  F64 end=tS+15;
-  DocClear;
+{//"Keep this screen size?" with a countdown. 1: keep. Click a line, or press Y or N.
+  I64 msg,a1,a2,i,row;
+  F64 end=tS+20;
+  WinHorz(TEXT_COLS/2-20,TEXT_COLS/2+20);
+  WinVert(TEXT_ROWS/2-6,TEXT_ROWS/2+6);
+  WinToTop;
+  WinFocus;
   while (tS<end) {
     DocClear;
     "$$PURPLE$$Display$$FG$$\n\n"
 	"The screen is now %d by %d.\n\nKeep this size?\n\n"
-	"  Y   Yes, keep it\n  N   No, go back\n\n"
+	"$$BG,LTGREEN$$  Y   Yes, keep it  $$BG$$\n\n"
+	"$$BG,LTRED$$  N   No, go back    $$BG$$\n\n"
 	"Going back in %d seconds.\n",DwScrW,DwScrH,ToI64(end-tS);
     for (i=0;i<10;i++) {
-      if (ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN)) {
-	if (a1=='y' || a1=='Y' || a1=='\n') return 1;
-	if (a1=='n' || a1=='N' || a1==CH_ESC) return 0;
+      if (msg=ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN|1<<MSG_MS_L_UP)) {
+	if (msg==MSG_KEY_DOWN) {
+	  if (a1=='y' || a1=='Y' || a1=='\n') return 1;
+	  if (a1=='n' || a1=='N' || a1==CH_ESC) return 0;
+	} else {
+	  row=a2/FONT_HEIGHT;	//Lines 6 and 8 are the two answers
+	  if (row==6) return 1;
+	  if (row==8) return 0;
+	}
       }
       Sleep(100);
     }
