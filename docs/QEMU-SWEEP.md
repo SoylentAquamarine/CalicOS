@@ -33,7 +33,7 @@ Each card was then tried as the only card: "Works (SSH)" means the address came 
 | intel-hda (ICH6) | 8086:2668 | `HDA.HC` | Found |
 | ich9-intel-hda | 8086:293E | `HDA.HC` | Found |
 | sb16 | ISA | `SB16.HC` | Found (v4.05) |
-| ES1370 | 1274:5000 | none | No driver |
+| ES1370 | 1274:5000 | `ES1370.HC` (new) | Plays in real time: 43 blocks of 2048 frames in 2 s at 44.1 kHz |
 | virtio-sound-pci | 1AF4:1059 | none | No driver |
 | cs4231a, gus | ISA | none | Not seen, no driver |
 
@@ -106,6 +106,6 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 1. ~~RTL8139~~: done.
 2. ~~USB hubs on xHCI~~: done for USB 2 and 1.1 hubs, one level. USB 3 hubs and hubs behind hubs are still to do.
 3. ~~Intel 8255x~~: done. **igb** to do.
-4. **ES1370** and **virtio-sound**.
+4. ~~ES1370~~: done. **virtio-sound** to do.
 5. **MegaRAID**, **LSI 53C895A**, **pvscsi**, **AM53C974**, **SD cards**.
 6. **virtio input**, **vmxnet3**, **NE2000**, **Tulip**.

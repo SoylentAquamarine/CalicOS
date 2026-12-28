@@ -9,6 +9,7 @@ Cd(__DIR__);;
 #include "SB16"
 #include "AC97"
 #include "HDA"
+#include "ES1370"
 #include "E1000"
 #include "E100"
 #include "PCnet"
