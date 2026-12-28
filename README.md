@@ -1,43 +1,46 @@
-[Current NVMe checkpoint](docs/NVME_HANDOFF.md) | [Changelog](CHANGELOG.md) | [Reset procedure](docs/HANDOFF_PROCESS.md)
+[Roadmap](ROADMAP.md) | [Changelog](CHANGELOG.md) | [Video plan](docs/VIDEO.md) | [VirtualBox drivers](docs/VBOX-SWEEP.md)
 
-# templeos-lab
+# CalicOS
 
-Reading the TempleOS source code, and running it in VirtualBox.
+CalicOS is a 64-bit operating system based on TempleOS 5.03. Version 0.1.0.
 
-Website: https://soylentaquamarine.github.io/templeos-lab/
+Website: https://soylentaquamarine.github.io/CalicOS/
 
-TempleOS is a 64-bit operating system written by Terry A. Davis, including its own language (HolyC), compiler, file system, editor and graphics. He released it into the public domain. This project started as a study of it, and has since grown into a lab build that runs on real hardware: drivers, networking, SSH, NVMe and UEFI boot (see [CHANGELOG.md](CHANGELOG.md)). The repository holds only our own code; kernel changes are generated from the upstream source at build time ([kernel/](kernel/README.md)), and it contains no copy of the source or the disc image.
+TempleOS was written by Terry A. Davis: a complete system with its own language (HolyC), compiler, file system, editor and graphics, which he released into the public domain. CalicOS keeps what makes it TempleOS (HolyC everywhere, the whole system small enough to read) and adds what it needs to run on today's computers and networks.
 
-## What is here
+## What it does today
+
+- **Runs on real computers:** an HP EliteDesk 705 G4 (from its NVMe disk) and a 2009 MacBook Pro (from its internal disk, starting by itself). It also runs in VirtualBox and QEMU.
+- **Starts on UEFI and old BIOS machines.** Its own UEFI loader, with a boot menu: standard desktop, command line, safe mode, and a plain 640x480 screen.
+- **Disks:** SATA (AHCI), NVMe, IDE, USB sticks and four kinds of SCSI adapter. FAT32 and TempleOS's own RedSea.
+- **USB 1.1, 2 and 3:** keyboards, mice, tablets and memory sticks.
+- **Network:** Intel, Realtek, NVIDIA nForce, AMD PCnet and virtio cards. Automatic addresses, name lookups, ping, TCP.
+- **SSH server** written in HolyC, with key-only login. Its encryption is checked against Python's `cryptography`.
+- **Sound:** Sound Blaster 16, AC97 and Intel HD Audio.
+- **Desktop:** a classic desktop with a taskbar and Start menu, and a Settings folder with an icon for each part.
+- **Screen:** a display driver layer, being built up to higher resolutions and full colour. See [docs/VIDEO.md](docs/VIDEO.md).
+- **Drivers for every device VirtualBox offers**, with the results and a guide to adding a driver in [docs/VBOX-SWEEP.md](docs/VBOX-SWEEP.md).
+
+Next on the [roadmap](ROADMAP.md): video, a firewall, a clean start-up, then memory protection, a shared toolkit, accounts, and a desktop in the spirit of Windows 95 and 3.1.
+
+## How the repository works
+
+The repository holds only CalicOS's own code. Changes to the TempleOS kernel are generated from the upstream source at build time ([kernel/](kernel/README.md)), so it contains no copy of the TempleOS source or disc image.
 
 | Path | What it is |
 |---|---|
-| [docs/ANALYSIS.md](docs/ANALYSIS.md) | How the system fits together, with pointers to the source files |
-| [docs/RUNNING.md](docs/RUNNING.md) | How it was installed in VirtualBox, step by step |
-| [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) | Test results for 18 programs written by other people |
+| [kernel/](kernel/README.md) | Kernel changes, applied to the upstream source at build time |
+| [drivers/](drivers/) | Hardware drivers: network, sound, SCSI, display settings |
+| [desktop/](desktop/) | The classic desktop and start-up |
+| [settings/](settings/README.md) | The Settings folder |
+| [network/](network/README.md), [ssh/](ssh/README.md) | Network stack and SSH server |
+| [tools/](tools/) | Build, install and test scripts. `tools/build-image.sh` makes a bootable image; `tools/uefi/` is the UEFI loader |
+| [docs/](docs/) | Plans, test results and notes on how TempleOS works ([ANALYSIS.md](docs/ANALYSIS.md)) |
+| [ROADMAP.md](ROADMAP.md) | What comes next, in order |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How changes are made, tested and undone |
-| [docs/stats.json](docs/stats.json) | Line, function and class counts for every source file |
-| [tools/analyze.py](tools/analyze.py) | Script that produced the counts |
-| [tools/templeos-vm.sh](tools/templeos-vm.sh) | Creates, starts, stops and screenshots the VM on Linux |
 
-## Status
+## Credits
 
-- TempleOS V5.03 boots, installs to a virtual disk and starts from that disk in VirtualBox 7.2.8 on Arch Linux.
-- A small HolyC program was compiled, run and disassembled inside it.
-- The analysis covers boot, scheduler, memory, compiler entry points, file system and the "God" feature. The later optimizer passes, graphics and DolDoc have been counted but not yet read in detail.
-
-## Quick start (Linux)
-
-```bash
-git clone https://github.com/SoylentAquamarine/templeos-lab
-cd templeos-lab
-bash tools/templeos-vm.sh create   # downloads the ISO, checks it, makes the VM
-bash tools/templeos-vm.sh start
-```
-
-Then follow [docs/RUNNING.md](docs/RUNNING.md) for the install questions.
-
-## Sources
-
-- TempleOS site: https://templeos.org/
-- Source archive studied here: https://github.com/cia-foundation/TempleOS (commit `c26482b`)
+- TempleOS by Terry A. Davis: https://templeos.org/
+- Source used for the build: https://github.com/cia-foundation/TempleOS (commit `c26482b`)
+- Other borrowed pieces and their licences: [THIRD-PARTY.md](THIRD-PARTY.md). Notices: [NOTICE.md](NOTICE.md).
