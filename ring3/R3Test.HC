@@ -42,3 +42,39 @@ U0 R3TestAll()
   R3T("nosys",r3t_nosys,sizeof(r3t_nosys),-38);
   "R3T done\n";
 }
+
+//spin: a jump to itself (loops for ever, never makes a system call)
+U8 r3t_spin[2]={0xEB,0xFE};
+
+U0 R3TestSpin()
+{//Without preemption the Sleep below never returns on this processor
+  CR3Proc *p=R3Spawn(r3t_spin,sizeof(r3t_spin),"Spin",Gs->num);
+  I64 t,r;
+  Sleep(300);
+  t=p->ticks;
+  R3Stop(p);
+  r=R3Wait(p,2000);
+  if (r==-2 && t>0)
+    "R3T spin     ok   (stopped, %d ticks taken from it)\n",t;
+  else
+    "R3T spin     FAIL (got %d, %d ticks)\n",r,t;
+}
+
+U0 R3TestThree()
+{//Three programs at once on this processor
+  CR3Proc *a=R3Spawn(r3t_hello,sizeof(r3t_hello),"Hello1",Gs->num),
+	*b=R3Spawn(r3t_hello,sizeof(r3t_hello),"Hello2",Gs->num),
+	*c=R3Spawn(r3t_hello,sizeof(r3t_hello),"Hello3",Gs->num);
+  I64 r=R3Wait(a,2000)+R3Wait(b,2000)+R3Wait(c,2000);
+  if (r==126)
+    "R3T three    ok\n";
+  else
+    "R3T three    FAIL (sum %d)\n",r;
+}
+
+U0 R3TestMore()
+{
+  R3TestSpin;
+  R3TestThree;
+  "R3T more done\n";
+}

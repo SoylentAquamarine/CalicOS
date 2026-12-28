@@ -8,7 +8,8 @@ in machine code.
 ExeFile("R3.HC"); ExeFile("R3Test.HC"); R3TestAll;
 ```
 
-What it does, for one program at a time, in the task that calls `R3Run(code,len)`:
+Each program runs in a task of its own (`R3Spawn`, `R3Wait`, `R3Stop`; `R3Run` does both).
+Several can run at once. What it does:
 
 - **Its own address space.** A top-level page table of its own. Entry 0, the kernel and all of
   memory, is shared but closed to ring 3. Entry 1 (512 GB up) is the program's: its code,
@@ -17,11 +18,20 @@ What it does, for one program at a time, in the task that calls `R3Run(code,len)
   (the buffer is checked and copied first) and `exit`. Anything else returns `-ENOSYS`.
 - **Faults end the program, not the system:** divide by zero, a bad instruction, a protection
   fault or a page fault in ring 3 returns -1 from `R3Run`, with a message.
+- **Preemption:** a timer tick that lands in ring 3 makes the program give up its turn, so a
+  program that loops for ever doesn't hold up its processor. Old ring 0 programs still take turns
+  as before.
+- **A hole closed on the way:** the kernel's timer handler always resumes the interrupted code
+  through the task switcher, which uses the ring 0 code segment. A tick landing in ring 3 would
+  have carried on running the program in ring 0. The timer is now wrapped: from ring 3 it runs the
+  kernel's handler on a ring 0 frame, then gives up the turn and goes back to ring 3 itself.
+- On entry from ring 3 no register is free, so the program's stack pointer is parked for a moment
+  in the running task's `CTask.rsp`, which holds nothing while a task runs.
 - `syscall` and `sysret` load fixed segment numbers 8 bytes apart. The kernel's segment table
   spaces its entries 16 bytes apart, with the second half of each empty, so two of those halves
   are filled: 0x48 (ring 0 data) and 0x78 (ring 3 code).
 
-Tested in QEMU, 28 December 2026: all 8 tests pass, twice running.
+Tested in QEMU, 28 December 2026: all 10 tests pass (`R3TestAll; R3TestMore;`).
 
 | Test | Program | Result |
 |---|---|---|
@@ -33,10 +43,13 @@ Tested in QEMU, 28 December 2026: all 8 tests pass, twice running.
 | badptr | asks write to print kernel memory | -14 (EFAULT), nothing printed |
 | codewr | writes to its own code | page fault, ended |
 | nosys | an unknown system call | -38 (ENOSYS) |
+| spin | loops for ever, on the same processor as the test | 291 ticks taken from it in 0.3 s, the test kept running, stopped on request |
+| three | three hello programs at once | all three print and exit with 42 |
 
-Found on the way: freeing pages from `MAllocAligned` faulted in the kernel after a program had
+Found on the way: a `$` in a comment hides the rest of a source file (TempleOS files are DolDoc
+documents, where `$` starts a command). Freeing pages from `MAllocAligned` faulted in the kernel after a program had
 run, so all of a program's pages now come from one block, freed once.
 
-Not yet: one program per task with several at once, preemption (step 6), the task manager,
-other processors, `FS`/`GS` safety against a hostile program, no-execute pages. Then into the
-kernel.
+Not yet: the task manager (step 7), the real machines, `FS`/`GS` safety against a hostile
+program, no-execute pages, a program killed from outside (its pages are kept, not freed, so its
+page tables can't be reused while still loaded). Then into the kernel.

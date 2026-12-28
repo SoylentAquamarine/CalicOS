@@ -67,7 +67,7 @@ HP and the MacBook, before the next.
    A test program written by hand, a few bytes, prints a line and ends.
 5. [~] **A fault ends only that program:** prototype working for divide, bad instruction, protection and page faults. a page fault, a forbidden instruction, a divide by zero
    in ring 3 ends that program with a message, and the rest carries on.
-6. [ ] **Preemption for ring 3.** When the timer interrupts a program that is in ring 3, the system
+6. [~] **Preemption for ring 3.** Prototype working in QEMU (`ring3/R3.HC`). It also closes a hole: the kernel's timer handler would have resumed a ring 3 program in ring 0. When the timer interrupts a program that is in ring 3, the system
    moves on to the next task. That is always safe: a program in ring 3 holds none of the system's
    locks. Old ring 0 programs keep taking turns as now. Check: a ring 3 program that loops for
    ever doesn't hold up anything else on its core.
