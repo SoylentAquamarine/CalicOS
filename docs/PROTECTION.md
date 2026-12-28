@@ -53,7 +53,7 @@ The processor has levels, called rings. Ring 0 can do anything. Ring 3 can only 
 Roadmap item 9 is these, in order (plan of 28 December 2026). Each is tested in QEMU, then on the
 HP and the MacBook, before the next.
 
-1. [ ] **Close kernel memory to ring 3.** TempleOS maps all memory once, the same address as the
+1. [x] **Close kernel memory to ring 3.** Done 28 Dec 2026 (28adc8c). `tools/dev/Ring3Test.HC` in QEMU: before, ring 3 wrote kernel memory (+2); after, its first instruction is a page fault (+1), and the system carries on. TempleOS maps all memory once, the same address as the
    physical one, in 2 MB pages, every one marked as open to ring 3 (`0x87` in
    `Kernel/Mem/PageTables.HC`, `0x197` for the uncached device mappings in `MemPhysical.HC` and
    our `MmioMap`). The user bit goes from all of them. Check: everything still works, and
