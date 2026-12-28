@@ -71,5 +71,34 @@ They are read as text and never run, and a value out of range is ignored. That s
 - [ ] One shared set of functions to read, check and write them. Applets never touch the files themselves
 - [ ] Write to a new file first, then swap, so a power cut can't leave half a file. Keep the last good one
 - [ ] A program is told when its setting changes, so nothing needs a restart
-- [ ] System-wide settings in `C:/System`, personal ones in the user's `Config` folder. See [the layout](../ROADMAP.md#the-layout)
-- [ ] **Stop using TempleOS's own registry** (`~/Registry.HC.Z`). It is a file of program code that runs when it is read, so anything that can write to it can take over the system
+- [ ] System-wide settings in `C:/etc`, personal ones in the user's `Config` folder. See [the layout](../ROADMAP.md#the-layout)
+- [ ] `Settings.TXT`, `NetCfg.TXT` and `FwRules.TXT` move to `C:/etc` together with the rest of the [folder layout](../ROADMAP.md#the-layout), split where a value is personal. `VIDEO.TXT` stays where the loader looks for it
+
+### Locking `C:/etc`
+
+Decided by Steve on 28 December 2026: settings go in one place, as on Linux, so that files and folders can be locked one by one.
+
+| What | Who can read | Who can change |
+|---|---|---|
+| `C:/etc`, most files | Everyone | Owner, through the Control Panel |
+| `C:/etc`, secret files such as the user list and keys | Only the system | Only the system |
+| `C:/System` | Everyone | Only updates |
+| A person's own folder | That person | That person |
+| `C:/Programs`, `C:/Games` | Everyone | Owner, when installing |
+
+- [ ] The disk formats can't record owners or rights. So the rules are a list in `C:/etc/access.txt`, one line for each file or folder. The system checks it at every open, change, rename and delete. A rule for a folder covers what is in it, unless a file has its own
+- [ ] Without a rule, the answer is no
+- [ ] The list protects itself: only the Owner can change it
+- [ ] The most important files get a checksum, so a change made from outside CalicOS is noticed
+- [ ] **This only holds for programs in ring 3.** An old ring 0 program can go around it. So put the folder in place now, and the locks come alive with [ring 3](PROTECTION.md)
+
+### Removing TempleOS's own registry
+
+`~/Registry.HC.Z` is a file of HolyC code. Every read **runs** it (`RegExe` in `Adam/ARegistry.HC`), and part of it runs at each start. Anything that can write to it can take over the system.
+
+1. [ ] Keep the function names (`RegDft`, `RegExe`, `RegWrite`), because many of the old games keep their best scores with them. Inside, they use the new text settings
+2. [ ] The new reader accepts only simple values such as `F64 best_score=9999;`: numbers and plain text. Anything else is refused and logged. It never calls the compiler
+3. [ ] Copy the values over once, then rename the old file so nothing reads it
+4. [ ] **Remove "run once at the next start"** from the registry (`Once`, `AOnce`, `OnceExe`). `desktop/Once.HC` still calls it at every start
+5. [ ] `C:/Home/RunOnce.HC`, which our own updates use, has the same weakness. Move it to `C:/System`, and accept it only from an update by the Owner or over SSH
+6. [ ] Test: put hostile code in every settings file. None of it may run

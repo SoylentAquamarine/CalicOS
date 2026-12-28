@@ -119,7 +119,8 @@ Best done before the new video, window and file system code needs a home, becaus
 Described by Steve on 28 December 2026: about as complicated as Windows 95 or 98, with separate users, and Linux's good ideas where they are simpler. No roaming profiles, no domains.
 
 ```
-C:/System      everything CalicOS needs: kernel, compiler, drivers, network, help, system-wide settings
+C:/System      everything CalicOS needs: kernel, compiler, drivers, network, help
+C:/etc         system-wide settings, text files only, as on Linux. Locked: see docs/CONTROL-PANEL.md
 C:/Programs    one folder for each program
 C:/Games       one folder for each game
 C:/Users
@@ -145,7 +146,7 @@ C:/Temp        emptied at every start
 | Removing a program left parts behind | Remove its folder and it is gone. Its settings are kept or removed, as you choose |
 | Every program could change the system files | Ring 3 programs can't. Old ring 0 programs still can |
 
-**How settings are found:** the user's own `Config` first, then the system-wide setting, then the program's built-in one. That is Linux's order.
+**How settings are found:** the user's own `Config` first, then `C:/etc`, then the program's built-in one. That is Linux's order.
 
 ### The drives
 
