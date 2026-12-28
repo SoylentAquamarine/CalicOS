@@ -38,20 +38,24 @@ An item is ticked only when it works and is tested. Each one gets a design first
 6. [x] **Clock from the network (NTP).** Running in VirtualBox and on the MacBook since 28 Dec 2026 (the HP to check when it is back on the network): `network/NetTime.HC` (SNTP to time.cloudflare.com and time.google.com by number address, two firewall rules), time zone and summer time in Settings > Date and time, set once at start-up. Small, and a good first use of the network. Encryption also needs the right time.
 7. [x] **Fix the taskbar.** Done 28 December 2026. Small, and needs nothing else first: Windows 95 height, rounded Start button, a readable 12-hour clock. See [docs/WINDOW-STYLE.md](docs/WINDOW-STYLE.md#the-taskbar).
 8. [ ] **The folder layout.** Before ring 3 and the toolkit, so their new files go straight to the right place and there is less to move. `C:/Users` gets `Default` and one person for now; real accounts come later. Settle the internal renames that change file names first ([REBRAND.md](REBRAND.md)), so files move only once. See [File system review](#file-system-review).
-9. [ ] **Settings files in `C:/etc`.** All system-wide settings move there from the Home folder, in one format. The old registry goes. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#where-settings-are-stored). The locks on these files start to work with ring 3.
+9. [ ] **How it starts and looks.** Three small things Steve asked for on 28 December 2026. Details in [docs/PROTECTION.md](docs/PROTECTION.md#the-splash-screen) and [docs/WINDOW-STYLE.md](docs/WINDOW-STYLE.md#the-taskbar).
+   - [ ] A cat on the Start button instead of the temple
+   - [ ] Start to an empty desktop. The CalicOS Tools window opens only when someone opens it
+   - [ ] A splash screen with the two cats and the name, from as early as possible until the desktop is ready
 10. [ ] **Ring 3 with memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [docs/PROTECTION.md](docs/PROTECTION.md), [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
-11. [ ] **One shared toolkit and theme.** Before the login screen, so that it is built with it. Needs the ELF loader and musl from the ring 3 step. See [the toolkit](#one-shared-toolkit-for-everything-on-screen).
-12. [ ] **Control Panel applets.** A window with real controls for every setting that is in `C:/etc`, all listed in the Control Panel. The mouse first. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md).
-13. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
-14. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
-15. [ ] **Networking: sharing between computers.** Add another CalicOS computer by its address, see its people, and share chosen folders with chosen people. Passwords stay where they are. See [docs/SHARING.md](docs/SHARING.md).
-16. [ ] **The Development section.** An editor for Tabby C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
-17. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
-18. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
-19. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
-20. [ ] **Web browser**, simple: text, links, pictures.
-21. [ ] **Email.** Needs encryption, because it uses passwords.
-22. [ ] **Clean up and speed up.** One shared copy of everything that was written more than once. See [Clean-up](#clean-up).
+11. [ ] **Settings files in `C:/etc`.** All system-wide settings move there from the Home folder, in one format. The old registry goes. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#where-settings-are-stored). After ring 3 and multitasking (Steve, 28 December 2026), so the locks on these files work from the start.
+12. [ ] **One shared toolkit and theme.** Before the login screen, so that it is built with it. Needs the ELF loader and musl from the ring 3 step. See [the toolkit](#one-shared-toolkit-for-everything-on-screen).
+13. [ ] **Control Panel applets.** A window with real controls for every setting that is in `C:/etc`, all listed in the Control Panel. The mouse first. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md).
+14. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
+15. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
+16. [ ] **Networking: sharing between computers.** Add another CalicOS computer by its address, see its people, and share chosen folders with chosen people. Passwords stay where they are. See [docs/SHARING.md](docs/SHARING.md).
+17. [ ] **The Development section.** An editor for Tabby C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+18. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
+19. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
+20. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
+21. [ ] **Web browser**, simple: text, links, pictures.
+22. [ ] **Email.** Needs encryption, because it uses passwords.
+23. [ ] **Clean up and speed up.** One shared copy of everything that was written more than once. See [Clean-up](#clean-up).
 
 ## Hardware, alongside
 

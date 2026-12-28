@@ -109,6 +109,15 @@ The cause is known. TempleOS opens **two terminal windows** at every start (`Sta
 
 This is a small job and doesn't need accounts or ring 3. It can be done first.
 
+### The splash screen
+
+Asked for by Steve on 28 December 2026. `BootLogoDraw` already covers the start-up messages, but with a plain panel.
+
+- [ ] The two calico cats with the word CalicOS, in the middle of the screen. The picture is `branding/calicos-logo.png`. A 16-colour version is already in `settings/Logo.HC`; use full colour where the screen has it
+- [ ] **As early as possible.** The UEFI loader draws it first, before the kernel is loaded, and its own messages no longer show. The kernel draws the same picture in the same place, so nothing jumps or flashes. On an old BIOS start it appears as soon as the kernel can draw
+- [ ] It stays until the desktop is completely drawn, then changes over in one step
+- [ ] Holding SHIFT still shows the messages. If start-up fails, the splash goes away and the error is shown. This includes errors in the loader
+
 ### Then the login screen
 
 1. Power on, logo, login screen: the names, a password box, a Guest button (when it is real), restart and switch off.
