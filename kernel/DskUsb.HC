@@ -45,6 +45,7 @@ class CUsbDev
 {
   CXhci *hc;
   I64 slot,port,speed,kind,iface,cfg;
+  I64 x_route,x_tier,x_tt_slot,x_tt_port; //xHCI: place behind hubs, see UsbAttach
   U8 *in_ctx,*out_ctx,*ctl,*buf;
   CUsbRing ep0,bin,bout,intr,ms;
   I64 dci_in,dci_out,dci_intr,ep_in,ep_out,tag,blks,dci_ms,ms_iface;
@@ -883,7 +884,7 @@ xf_done:
 }
 
 I64 XHubSetup(CUsbDev *d)
-{//A hub on a root port: configure it, tell the controller it is a hub, power its ports.
+{//A hub: configure it, tell the controller it is a hub, power its ports.
 //Returns the number of ports, 0 if it failed.
   U8 b[16];
   I64 n,i,wait;
@@ -896,15 +897,16 @@ I64 XHubSetup(CUsbDev *d)
   MemSet(d->in_ctx,0,33*d->hc->csz);
   ic[1]=1;					//Change the slot context only
   s=UsbCtx(d,0);
-  s[0]=d->speed<<20|1<<26|1<<27;		//Hub, one context entry
+  s[0]=d->x_route|d->speed<<20|1<<26|1<<27;	//Hub, one context entry
   s[1]=(d->port+1)<<16|n<<24;			//Root port, number of ports
+  s[2]=d->x_tt_slot|d->x_tt_port<<8;
   if (XCmd(d->hc,d->in_ctx(I64)&0xFFFFFFFF,d->in_ctx(I64)>>32,0,
 	12<<10|d->slot<<24)!=1)		//Configure Endpoint
     UsbLog("USB hub: controller refused the hub settings\n");
   for (i=1;i<=n;i++)
     UsbCtl(d,0x23,3,8,i,0,NULL);		//SET_FEATURE PORT_POWER
   Busy(wait*1000);
-  UsbLog("USB hub on port %d: %d ports\n",d->port+1,n);
+  UsbLog("USB hub on port %d, route %X: %d ports\n",d->port+1,d->x_route,n);
   return n;
 }
 
@@ -933,9 +935,11 @@ I64 XHubPortReset(CUsbDev *d,I64 i)
   return 1;
 }
 
-Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port=0)
-{//A device on root port "port", or behind a hub on it: then route is the hub port, and a
-//slow device behind a high-speed hub goes through that hub's translator (tt_slot, tt_port).
+Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port=0,
+	I64 tier=0)
+{//A device on root port "port", or behind hubs on it: then route is the hub ports on the way,
+//4 bits each, nearest the root first, and tier the number of hubs. A slow device behind a
+//high-speed hub goes through that hub's translator (tt_slot, tt_port).
   CUsbDev *d;
   I64 cc,mps,len,i,sp;
   Bool hub;
@@ -954,6 +958,10 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
   d->slot=usb_ev[3]>>24;
   d->port=port;
   d->speed=speed;
+  d->x_route=route;
+  d->x_tier=tier;
+  d->x_tt_slot=tt_slot;
+  d->x_tt_port=tt_port;
   d->in_ctx=CAllocAligned(33*h->csz,64);
   d->out_ctx=CAllocAligned(32*h->csz,64);
   d->ctl=CAllocAligned(1024,64);
@@ -1002,8 +1010,8 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
   if (!UsbCtl(d,0x80,6,0x200,0,len,desc)) return FALSE;
   d->cfg=desc[5];
   if (hub) {
-    if (route || speed>3) {
-      UsbLog("USB port %d: a hub behind a hub, or a USB 3 hub: not supported yet\n",port+1);
+    if (tier>=5 || speed>3) {	//The route has room for 5 hubs
+      UsbLog("USB port %d: a USB 3 hub, or more than 5 hubs deep: not supported yet\n",port+1);
       return FALSE;
     }
     if (!(i=XHubSetup(d))) return FALSE;
@@ -1011,10 +1019,12 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
     len=i;
     for (i=1;i<=len;i++)
       if (sp=XHubPortReset(d,i)) {
-	if (speed==3 && sp<3)
-	  UsbAttach(h,port,sp,i,d->slot,i);
+	if (speed==3 && sp<3)		//Slow device, high-speed hub: its translator
+	  UsbAttach(h,port,sp,route|i<<(4*tier),d->slot,i,tier+1);
+	else if (sp<3)			//Translated further up, if at all
+	  UsbAttach(h,port,sp,route|i<<(4*tier),tt_slot,tt_port,tier+1);
 	else
-	  UsbAttach(h,port,sp,i);
+	  UsbAttach(h,port,sp,route|i<<(4*tier),0,0,tier+1);
       }
     return TRUE;
   }
