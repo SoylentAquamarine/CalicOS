@@ -51,7 +51,7 @@ Each controller had one disk with a FAT32 partition and a test file. "Works" mea
 | mptsas1068 | 1000:0054 | `LsiMpt.HC` + `Scsi.HC` | Works: L: |
 | virtio-blk-pci (old and new kind) | 1AF4:1001, 1AF4:1042 | `VirtioBlk.HC` + `Scsi.HC` (new) | Works: L:, written and read back |
 | virtio-scsi-pci (old and new kind) | 1AF4:1004, 1AF4:1048 | `VirtioScsi.HC` + `Scsi.HC` | Works after a fix: L:, written and read back |
-| megasas, megasas-gen2 | 1000:0060, 1000:0079 | none | No driver |
+| megasas, megasas-gen2 | 1000:0060, 1000:0079 | `MegaRaid.HC` (new) | Works on both: mounted as L:, read; on gen2 a 70 KB write read back the same |
 | lsi53c895a | 1000:0012 | none | No driver |
 | am53c974 | 1022:2020 | none | No driver |
 | pvscsi | 15AD:07C0 | `Pvscsi.HC` (new) | Works: mounted as L:, read, and a 70 KB write read back the same. VMware's own controller, so it should work there too (not tested) |
@@ -109,5 +109,5 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 2. ~~USB hubs on xHCI~~: done for USB 2 and 1.1 hubs, up to 5 deep. USB 3 hubs are still to do: QEMU has none, so they need a real one, on the HP.
 3. ~~Intel 8255x~~: done. **igb** to do.
 4. ~~ES1370~~ and ~~virtio-sound~~: done.
-5. **MegaRAID**, **LSI 53C895A**, **AM53C974**, **SD cards**. (~~pvscsi~~: done.)
+5. **LSI 53C895A**, **AM53C974**, **SD cards**. (~~pvscsi~~ and ~~MegaRAID~~: done.)
 6. ~~NE2000~~, ~~virtio input~~, ~~Tulip~~ and ~~vmxnet3~~: done.
