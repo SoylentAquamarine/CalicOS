@@ -31,14 +31,15 @@ An item is ticked only when it works and is tested. Each one gets a design first
 6. [ ] **Clock from the network (NTP).** In progress 28 Dec 2026: `network/NetTime.HC` (SNTP to time.cloudflare.com and time.google.com by number address, two firewall rules), time zone and summer time in Settings > Date and time, set once at start-up. Being tested in VirtualBox. Small, and a good first use of the network. Encryption also needs the right time.
 7. [ ] **Ring 3 with memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [docs/PROTECTION.md](docs/PROTECTION.md), [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
 8. [ ] **One shared toolkit and theme.** Before the login screen, so that it is built with it. Needs the ELF loader and musl from the ring 3 step. See [the toolkit](#one-shared-toolkit-for-everything-on-screen).
-9. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
-10. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
-11. [ ] **The Development section.** An editor for HolyC and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
-12. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
-13. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
-14. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
-15. [ ] **Web browser**, simple: text, links, pictures.
-16. [ ] **Email.** Needs encryption, because it uses passwords.
+9. [ ] **The folder layout.** Right before accounts, so each person's folder is made in its final place and files move only once. See [File system review](#file-system-review).
+10. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
+11. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
+12. [ ] **The Development section.** An editor for HolyC and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+13. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
+14. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
+15. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
+16. [ ] **Web browser**, simple: text, links, pictures.
+17. [ ] **Email.** Needs encryption, because it uses passwords.
 
 ## Hardware, alongside
 
@@ -105,13 +106,58 @@ Asked for by Steve on 27 December 2026, because a lot has been added since the s
 Today nearly everything we added is in `C:/Home`, which is also the user's own folder: drivers, network, settings, desktop, start-up files, saved settings and the installer. TempleOS's own folders (`Kernel`, `Adam`, `Apps`, `Demo`, `Doc` and others) are as they were.
 
 - [ ] **List what is on the disk**: every folder, what it is for, whether it is ours or came with TempleOS, and what is unused, duplicated or left over from removed features
-- [ ] **Propose a layout** with separate places for system files, drivers, programs, settings, logs and the user's own files. The user's folder should hold only the user's things, so an update can replace the system without touching them
-- [ ] **Decide on C and D**: what the second copy is for, and what belongs on each
+- [ ] **Agree the layout** below, then list where every existing folder goes. An update can then replace the system without touching anyone's own files
+- [ ] **Settle the drives**, see below
 - [ ] **Move in one step, then test.** File paths such as `C:/Home/Drivers` are written into the start-up files, build script and installer, so all of them change together. Try it in a VM first, then on the HP and the MacBook
 - [ ] **Review the storage code**: NVMe, SATA, USB, FAT32 and RedSea. Look for lost data after a crash or power cut, full disks, and damaged disks. Do this together with the first step of [File systems](#file-systems)
 - [ ] **Write the layout down**, so every new part goes in the right place
 
 Best done before the new video, window and file system code needs a home, because every new file makes the move bigger. Agree the new names together with the internal renames in [REBRAND.md](REBRAND.md), so files move only once.
+
+### The layout
+
+Described by Steve on 28 December 2026: about as complicated as Windows 95 or 98, with separate users, and Linux's good ideas where they are simpler. No roaming profiles, no domains.
+
+```
+C:/System      everything CalicOS needs: kernel, compiler, drivers, network, help, system-wide settings
+C:/Programs    one folder for each program
+C:/Games       one folder for each game
+C:/Users
+    Default    the template. A new user starts as a copy of it
+    Steve
+        Desktop       shortcuts and files on the desktop
+        Data          documents, pictures, music
+        Config        settings, one text file for each program
+        ProgramData   what programs store: saved games, history
+        Profile.TXT   name, picture and basic preferences
+C:/Logs        start-up log, crash reports
+C:/Temp        emptied at every start
+```
+
+`0000Boot`, `EFI` and the kernel file that the start-up code loads stay where the firmware and loaders expect them.
+
+**Problems of Windows 95 that we avoid**
+
+| Then | Here |
+|---|---|
+| One big registry. Damage to it could stop everything | A small text file for each program. A damaged one is set aside, and that program starts with its normal settings |
+| Programs put their files all over the system folder | A program writes only in its own folder and in the user's `Config` and `ProgramData` |
+| Removing a program left parts behind | Remove its folder and it is gone. Its settings are kept or removed, as you choose |
+| Every program could change the system files | Ring 3 programs can't. Old ring 0 programs still can |
+
+**How settings are found:** the user's own `Config` first, then the system-wide setting, then the program's built-in one. That is Linux's order.
+
+### The drives
+
+On the HP today: C is 27 GB, D is a 1 GB second copy of the system, and E is the rest of the disk, for data. The MacBook has only C. So nothing may depend on a second drive.
+
+Suggested. Steve hasn't decided:
+
+- **C holds everything**, on every machine. It is the only drive CalicOS needs.
+- **D is the rescue copy**: a small working system to start from when C is broken. Hidden in the file windows, and only changed by updates.
+- **E is extra room, if there is one.** Only big things go there: a person's `Data`, and games. Each is a setting ("keep my Data on: C or E"), and it looks the same on the desktop either way. Programs, settings and the system always stay on C.
+- A missing or unplugged E never stops the system from starting or anyone from logging in.
+- Disks that belong to something else, such as Steve's Movies drive, are never written to unless he says so.
 
 ## The desktop we want
 
@@ -119,7 +165,7 @@ Described by Steve on 27 December 2026.
 
 - [ ] A proper graphical desktop that is pleasant to use
 - [ ] Files shown as folders and icons that you open by clicking
-- [ ] Programs you can see: each installed program has its own folder inside a **Program Files** folder
+- [ ] Programs you can see: each installed program has its own folder inside a **Programs** folder, and each game inside **Games**
 - [ ] Shortcuts on the desktop that open those programs. TempleOS has nothing like this, so a shortcut will be a small file saying what to open and which icon to show
 - [ ] Programs written in HolyC appear there too, next to the C ones
 - [ ] **The best of Windows 95 and Windows 3.1.** Steve works on this hands-on once both the HP and the MacBook have a full-screen desktop
@@ -165,7 +211,7 @@ Asked for by Steve on 27 December 2026. Windows, buttons, menus and text boxes a
 - [ ] **HolyC programs can use it too**, through a small set of functions. Old programs keep their own look inside a themed window frame
 - [ ] **A page showing every part**, with an example of each. It is both the guide for programmers and the test
 
-The place of Program Files on the disk is settled in the [File system review](#file-system-review).
+Program Files is `C:/Programs`. The whole layout is in the [File system review](#file-system-review).
 
 ## Running programs written in C
 
