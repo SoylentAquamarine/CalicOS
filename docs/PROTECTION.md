@@ -125,8 +125,9 @@ SSH starts before anyone logs in and keeps using its key, so Claude Code can sti
 
 1. No more terminal windows at start-up
 2. Ring 3, steps 1 to 6
-3. Accounts, vaults and the login screen for the Owner
-4. The Guest button and other users
+3. The shared toolkit, so the login screen is built with it
+4. Accounts, vaults and the login screen for the Owner
+5. The Guest button and other users
 
 ## For Steve
 

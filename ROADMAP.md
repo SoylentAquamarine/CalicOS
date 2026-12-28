@@ -21,19 +21,21 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 ## Next, in this order
 
-1. [ ] **Firewall**, with its own icon in Settings. A whitelist in both directions: nothing gets in except SSH from the home network, and programs can only reach places on the list, such as the time and update servers. Replaces the temporary fence. A second one on the laptop. Steve put this first on 27 December 2026. See [network/FIREWALL.md](network/FIREWALL.md).
-2. [ ] **A clean start-up.** No terminal windows on the way to the desktop. Small, and needs nothing else first. See [docs/PROTECTION.md](docs/PROTECTION.md#no-more-terminal-windows).
-3. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
-4. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
-5. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
-6. [ ] **SSH out, and Claude through the laptop.** The first AI step. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
-7. [ ] **Ring 3 with memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [docs/PROTECTION.md](docs/PROTECTION.md), [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
-8. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
-9. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
-10. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C, so the C compiler comes first.
-11. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
-12. [ ] **Web browser**, simple: text, links, pictures.
-13. [ ] **Email.** Needs encryption, because it uses passwords.
+1. [ ] **Drivers for VirtualBox's hardware.** See [VirtualBox hardware sweep](#virtualbox-hardware-sweep).
+2. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
+3. [ ] **Firewall**, with its own icon in Settings. A whitelist in both directions: nothing gets in except SSH from the home network, and programs can only reach places on the list, such as the time and update servers. Replaces the temporary fence. A second one on the laptop. It comes straight after the drivers and video, because the HP and the MacBook are already on the network. See [network/FIREWALL.md](network/FIREWALL.md).
+4. [ ] **A clean start-up.** No terminal windows on the way to the desktop. Small, and needs nothing else first. See [docs/PROTECTION.md](docs/PROTECTION.md#no-more-terminal-windows).
+5. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
+6. [ ] **Clock from the network (NTP).** Small, and a good first use of the network. Encryption also needs the right time.
+7. [ ] **SSH out, and Claude through the laptop.** The first AI step. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
+8. [ ] **Ring 3 with memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [docs/PROTECTION.md](docs/PROTECTION.md), [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
+9. [ ] **One shared toolkit and theme.** Before the login screen, so that it is built with it. Needs the ELF loader and musl from the ring 3 step. See [the toolkit](#one-shared-toolkit-for-everything-on-screen).
+10. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
+11. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
+12. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
+13. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
+14. [ ] **Web browser**, simple: text, links, pictures.
+15. [ ] **Email.** Needs encryption, because it uses passwords.
 
 ## Hardware, alongside
 
@@ -122,7 +124,7 @@ Described by Steve on 27 December 2026.
 
 Asked for by Steve on 27 December 2026. Windows, buttons, menus and text boxes are made **once**, and every program uses them, as Microsoft Foundation Classes did on Windows. Then everything looks and behaves the same, and a fix or a new look reaches every program at once.
 
-- [ ] **Try an existing toolkit first.** [LVGL](https://github.com/lvgl/lvgl) looks like the best fit: MIT licence, written in C, needs no other libraries, draws straight to a framebuffer, and has over 30 parts, including text boxes, tables, tabs, menus and message boxes. [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear) is the smaller second choice. Build the same small window in both, then choose. Both need the C compiler steps
+- [ ] **Try an existing toolkit first.** [LVGL](https://github.com/lvgl/lvgl) looks like the best fit: MIT licence, written in C, needs no other libraries, draws straight to a framebuffer, and has over 30 parts, including text boxes, tables, tabs, menus and message boxes. [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear) is the smaller second choice. Build the same small window in both, then choose. They can be compiled on Linux, so they need the ELF loader and musl but not a compiler on CalicOS
 - [ ] **What we add ourselves:** the parts neither has or that must be shared by the whole system, such as opening and saving files, choosing a colour, and copy and paste between programs
 - [ ] **One theme for the whole system**: colours, fonts, sizes, spacing and window borders in one place, changed from Settings. This is where Steve gets control over the look without touching each program
 - [ ] **A more modern terminal.** The TempleOS terminal windows are too retro. New ones use the same window frame, theme and a clearer font. The old look stays available
@@ -147,7 +149,7 @@ Steve wants TempleOS to be able to use more existing software. HolyC is its own 
 
 Steve's aim, 27 December 2026: a working set of programs people can use. Where we don't write our own, we borrow open-source ones, and never claim them as ours.
 
-All of these are written in C, so the [C compiler, C library and ELF loader](#running-programs-written-in-c) come first.
+All of these are written in C, so the [C library and ELF loader](#running-programs-written-in-c) come first. They can be compiled on Linux until CalicOS has its own C compiler.
 
 - [ ] **SQLite**, a small database that other programs can use. Asked for by Steve. It [can be moved to a new system](https://www.sqlite.org/custombuild.html) by writing one file that connects it to our files, clock and memory. Saved data must really be on the disk when SQLite asks for that, so do it after the storage review
 - [ ] **BearSSL**, so the browser and email can check certificates and connect securely. This is the Encryption step above. It also needs a list of trusted certificate authorities, kept up to date, and the right time
