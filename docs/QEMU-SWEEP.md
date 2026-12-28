@@ -101,7 +101,7 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 | PS/2 keyboard and mouse (i8042) | Works |
 | virtio-keyboard, virtio-mouse (1AF4:1052) | Works with `VirtioInput.HC` (new): keys and clicks sent through QEMU's monitor arrived (19 events), and a 40,30 move moved the pointer by 40,30 |
 | virtio-tablet (1AF4:1052) | Found by `VirtioInput.HC`. Moving it needs a VM with a window, as with VirtualBox's tablet |
-| vmmouse | SSH didn't answer. To look at |
+| vmmouse (`-machine vmport=on`) | Works as a plain PS/2 mouse. The earlier failure was QEMU's: on q35 `-device vmmouse` is refused, the machine option is needed. Its absolute mode (VMware mouse integration, through the VMware backdoor port) is not used: it would need a change to the kernel's PS/2 mouse code |
 
 ## To do, most useful first
 
