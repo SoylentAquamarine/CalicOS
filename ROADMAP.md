@@ -23,6 +23,8 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 1. [x] **Drivers for VirtualBox's hardware.** See [VirtualBox hardware sweep](#virtualbox-hardware-sweep).
 2. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
+   - [x] MacBook Pro draws at its full 1440x900 (27 December 2026)
+   - [ ] MacBook trackpad: tap to click and two-finger scrolling. Today only a firm press clicks, because it runs in the plain USB mouse mode; needs a driver for Apple's own touch reports
 3. [ ] **Firewall**, with its own icon in Settings. A whitelist in both directions: nothing gets in except SSH from the home network, and programs can only reach places on the list, such as the time and update servers. Replaces the temporary fence. A second one on the laptop. It comes straight after the drivers and video, because the HP and the MacBook are already on the network. See [network/FIREWALL.md](network/FIREWALL.md).
 4. [ ] **A clean start-up.** No terminal windows on the way to the desktop. Small, and needs nothing else first. See [docs/PROTECTION.md](docs/PROTECTION.md#no-more-terminal-windows).
 5. [ ] **Senior Claude review** of all network code. Nothing goes on the internet before this.
