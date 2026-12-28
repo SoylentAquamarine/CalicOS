@@ -4,6 +4,17 @@ Steve's direction, 28 December 2026: everyday basics like Windows 95 or KDE. A S
 
 Built with the shared toolkit, in the [standard window](WINDOW-STYLE.md).
 
+## Order
+
+Steve's order, 28 December 2026. Each step needs the one before it:
+
+1. The folder layout is in place
+2. Every setting is moved out of the code and the Home folder into a file in `C:/etc`, or in the person's own `Config`
+3. Each setting gets a control in an applet
+4. Each applet is listed in the Control Panel
+
+- [ ] For step 2, make a list of **every** setting: name, file, allowed values, normal value, and which applet will show it. Finished when no setting is without a file, and later when none is without an applet
+
 ## What is wrong today
 
 Double-clicking Mouse opens a text page with lines to choose from (`SetMenu` in `settings/Settings.HC`). It works, but it looks and feels like a text browser. All of these pages are replaced by real windows with controls.

@@ -29,17 +29,20 @@ An item is ticked only when it works and is tested. Each one gets a design first
 4. [x] **A clean start-up.** Done 28 Dec 2026, running in VirtualBox, on the HP and on the MacBook. No terminal windows on the way to the desktop. Small, and needs nothing else first. See [docs/PROTECTION.md](docs/PROTECTION.md#no-more-terminal-windows).
 5. [ ] **Senior Claude review** of all network code. Skipped for now: Steve, 28 Dec 2026.
 6. [ ] **Clock from the network (NTP).** In progress 28 Dec 2026: `network/NetTime.HC` (SNTP to time.cloudflare.com and time.google.com by number address, two firewall rules), time zone and summer time in Settings > Date and time, set once at start-up. Being tested in VirtualBox. Small, and a good first use of the network. Encryption also needs the right time.
-7. [ ] **Ring 3 with memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [docs/PROTECTION.md](docs/PROTECTION.md), [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
-8. [ ] **One shared toolkit and theme.** Before the login screen, so that it is built with it. Needs the ELF loader and musl from the ring 3 step. See [the toolkit](#one-shared-toolkit-for-everything-on-screen).
-9. [ ] **The folder layout.** Right before accounts, so each person's folder is made in its final place and files move only once. See [File system review](#file-system-review).
-10. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
-11. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
-12. [ ] **The Development section.** An editor for HolyC and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
-13. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
-14. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
-15. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
-16. [ ] **Web browser**, simple: text, links, pictures.
-17. [ ] **Email.** Needs encryption, because it uses passwords.
+7. [ ] **Fix the taskbar.** Small, and needs nothing else first: Windows 95 height, rounded Start button, a readable 12-hour clock. See [docs/WINDOW-STYLE.md](docs/WINDOW-STYLE.md#the-taskbar).
+8. [ ] **Ring 3 with memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [docs/PROTECTION.md](docs/PROTECTION.md), [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most.
+9. [ ] **One shared toolkit and theme.** Before the login screen, so that it is built with it. Needs the ELF loader and musl from the ring 3 step. See [the toolkit](#one-shared-toolkit-for-everything-on-screen).
+10. [ ] **The folder layout.** Right before accounts, so each person's folder is made in its final place and files move only once. See [File system review](#file-system-review).
+11. [ ] **Settings files in `C:/etc`.** All system-wide settings move there from the Home folder, in one format. The old registry goes. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#where-settings-are-stored).
+12. [ ] **Control Panel applets.** A window with real controls for every setting that is in `C:/etc`, all listed in the Control Panel. The mouse first. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md).
+13. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
+14. [ ] **Windows and desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
+15. [ ] **The Development section.** An editor for HolyC and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+16. [ ] **Encryption (TLS).** Port a small, proven open-source library. We don't invent our own. Candidates are in [THIRD-PARTY.md](THIRD-PARTY.md). Most are written in C. They can be compiled on Linux, so they need the ELF loader and musl first, not a compiler on CalicOS.
+17. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
+18. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
+19. [ ] **Web browser**, simple: text, links, pictures.
+20. [ ] **Email.** Needs encryption, because it uses passwords.
 
 ## Hardware, alongside
 

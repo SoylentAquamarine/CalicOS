@@ -36,6 +36,24 @@ Colours are TempleOS's `WHITE`, `LTGRAY`, `DKGRAY`, `BLACK` and `BLUE`.
 - [ ] The taskbar button has the same name as its window. Today it still says "Temple Tools"
 - [ ] Sizes grow with the screen, so it isn't tiny at 1440x900
 
+## The taskbar
+
+Asked for by Steve on 28 December 2026. It is too tall. It should look like Windows 95 again. This is a small change in `desktop/Classic.HC` and doesn't have to wait for the toolkit.
+
+| Part | Now | New |
+|---|---|---|
+| Bar | 52 high (`CD_TB`) | About 30. Windows 95 had 28 |
+| Buttons and clock box | 32 high | About 24, centred, 3 from the edges |
+| Start button | Square corners | Slightly rounded, like the template window (`CDRound`) |
+| Clock | TempleOS's 8x8 font, 24 hours with seconds | The smooth desktop font, as large as the Start text. 12 hours, minutes, AM or PM: `1:06 AM` |
+
+- [ ] The clock box is as wide as its text needs, up to `12:59 PM`
+- [ ] No zero in front of the hour. Midnight is 12 AM and noon is 12 PM
+- [ ] It shows the time in the time zone chosen in Settings
+- [ ] The Start menu and full-screen windows end at the new top edge. Everything uses `CD_TB`, never a number of its own
+- [ ] Grows with the screen like the windows do
+- [ ] 24-hour time is a choice in the Date and time applet later. 12-hour is the normal setting
+
 ## Everything changes to it
 
 The frame, title bar and buttons are drawn in **one place**, by the window manager. A program can't draw its own frame. That is what keeps all windows the same.
