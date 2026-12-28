@@ -349,7 +349,7 @@ U0 ClassicDesk()
   AutoComplete;
   WinBorder;
   WinMax;
-  WinVert(0,59);
+  WinVert(0,TEXT_ROWS-1);
   DocCursor;
   DocClear;
   Fs->win_inhibit=WIG_TASK_DFT-WIF_SELF_FOCUS-WIF_SELF_BORDER;
