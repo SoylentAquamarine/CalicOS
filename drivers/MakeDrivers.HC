@@ -17,6 +17,7 @@ Cd(__DIR__);;
 #include "RTL8168"
 #include "RTL8139"
 #include "NE2000"
+#include "Tulip"
 #include "NForce"
 #include "Scsi"
 #include "VirtioPci"

@@ -21,7 +21,7 @@ Each card was then tried as the only card: "Works (SSH)" means the address came 
 | rtl8139 | Realtek RTL8139 | 10EC:8139 | `RTL8139.HC` (new) | Works (SSH) |
 | ne2k_pci | NE2000 (Realtek 8029) | 10EC:8029 | `NE2000.HC` (new) | Works (SSH) |
 | i82557b, i82559er, i82550, i82562 (eepro100) | Intel 8255x | 8086:1229, 8086:1209 | `E100.HC` (new) | Works (SSH) |
-| tulip | DEC 21143 | 1011:0019 | none | No driver |
+| tulip | DEC 21143 | 1011:0019 | `Tulip.HC` (new) | Works (SSH). The same driver takes the 21140, Hyper-V's Legacy Network Adapter (not tested) |
 | vmxnet3 | VMware vmxnet3 | 15AD:07B0 | none | No driver |
 | igb | Intel 82576 | 8086:10C9 | none | No driver. Tried with `E1000.HC` and queue 0's own registers switched on: the card was taken but no frames went through. Needs its own look |
 
@@ -109,4 +109,4 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 3. ~~Intel 8255x~~: done. **igb** to do.
 4. ~~ES1370~~: done. **virtio-sound** to do.
 5. **MegaRAID**, **LSI 53C895A**, **pvscsi**, **AM53C974**, **SD cards**.
-6. **vmxnet3**, **Tulip**. (~~NE2000~~ and ~~virtio input~~: done.)
+6. **vmxnet3**. (~~NE2000~~, ~~virtio input~~ and ~~Tulip~~: done.)
