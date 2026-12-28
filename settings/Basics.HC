@@ -9,7 +9,7 @@ I64 set_ms_speed,set_ms_dbl;
 
 U0 SetMouseUse()
 {
-  set_ms_speed=SetNum("mouse_speed",5,1,20);	//Tenths. 5 is normal.
+  set_ms_speed=SetNum("mouse_speed",10,1,20);	//Tenths. 10 is normal.
   set_ms_dbl=SetNum("double_click",350,150,1500);	//Thousandths of a second
   ms_hard.scale.x=set_ms_speed/10.0;
   ms_hard.scale.y=set_ms_speed/10.0;
@@ -36,7 +36,7 @@ U0 SetMouseOpen(I64)
   CDoc *doc;
   I64 choice;
   do {
-    doc=SetMenu("Mouse","Pointer speed      %d (normal is 5)\nDouble-click time  %5.2f s\n",
+    doc=SetMenu("Mouse","Pointer speed      %d (normal is 10)\nDouble-click time  %5.2f s\n",
 	  set_ms_speed,set_ms_dbl/1000.0);
     DocPrint(doc,"$$MU,\"Faster pointer\",LE=1$$\n$$MU,\"Slower pointer\",LE=2$$\n"
 	  "$$MU,\"More time for a double-click\",LE=3$$\n"
@@ -48,7 +48,7 @@ U0 SetMouseOpen(I64)
       case 3: SetNumPut("double_click",MinI64(1500,set_ms_dbl+100)); break;
       case 4: SetNumPut("double_click",MaxI64(150,set_ms_dbl-100)); break;
       case 5:
-	SetNumPut("mouse_speed",5);
+	SetNumPut("mouse_speed",10);
 	SetNumPut("double_click",350);
 	break;
     }
@@ -276,8 +276,39 @@ U0 SetAboutOpen(I64)
   Fs->draw_it=old;
 }
 
+//A white arrow with a black edge, twice the size of a classic 12x19 pointer.
+U8 *set_ptr[19]={
+"B","BB","BWB","BWWB","BWWWB","BWWWWB","BWWWWWB","BWWWWWWB","BWWWWWWWB","BWWWWWWWWB",
+"BWWWWWWWWWB","BWWWWWWBBBBB","BWWWBWWB","BWWBBWWB","BWB BWWB","BB  BWWB","B    BWWB",
+"     BWWB","      BB"};
+
+U0 SetPtrDraw(CDC *dc,I64 x,I64 y)
+{
+  I64 r,c,c0,ch;
+  U8 *s;
+  dc->thick=1;
+  dc->flags&=~(DCF_TRANSFORMATION|DCF_SYMMETRY);
+  for (r=0;r<19;r++) {
+    s=set_ptr[r];
+    c=0;
+    while (s[c]) {
+      ch=s[c];
+      c0=c;
+      while (s[c]==ch) c++;
+      if (ch!=' ') {
+	if (ch=='B')
+	  dc->color=BLACK;
+	else
+	  dc->color=WHITE;
+	GrRect(dc,x+c0*2,y+r*2,(c-c0)*2,2);
+      }
+    }
+  }
+}
+
 U0 SetBasicsInit()
 {
+  gr.fp_draw_ms=&SetPtrDraw;
   SetMouseUse;
   SetKbdUse;
   SettingAdd("Mouse","Pointer speed, double-click",&SetMousePic,&SetMouseOpen);

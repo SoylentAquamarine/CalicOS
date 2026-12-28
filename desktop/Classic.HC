@@ -103,6 +103,15 @@ U0 CDIcon(CDC *d,I64 x,I64 y,I64 n)
         CDBox(d,x+12,y+13+i*6,18,2,BLACK);
       }
       break;
+    case 7:
+    case 8:
+      CDPanel(d,x+2,y,32,26);
+      CDBox(d,x+6,y+4,24,18,BLACK);
+      if (n==7) CDBox(d,x+7,y+5,22,16,CYAN);
+      else CDBox(d,x+15,y+9,6,8,LTRED);
+      CDBox(d,x+12,y+26,12,3,DKGRAY);
+      CDBox(d,x+7,y+29,22,3,LTGRAY);
+      break;
     case 5:
       CDPanel(d,x,y,36,32);
       for (i=0;i<3;i++) {
@@ -226,9 +235,162 @@ U0 PMInput(I64 msg,I64 x,I64 y)
 //The windows keep their 640x480 places until the desktop step (docs/VIDEO.md, step 8).
 #define CD_TB	(GR_HEIGHT-52)
 
+//================ Start menu, laid out like Windows 95's: a banner down the left, big icons,
+//submenus that open to the right, and Shut Down at the bottom.
+#define SM_W	206
+#define SM_ROW	40
+#define SM_N	7
+#define SM_H	(SM_N*SM_ROW+8+6)
+#define SM_SROW	26
+#define SM_SW	232
+U8 *smNames[SM_N]={"Programs","Development","Control Panel","System","Help","Terminal",
+  "Shut Down..."};
+U8 smIcons[SM_N]={1,6,5,7,4,0,8};
+U8 *smProg[6]={"Terminal","Files","Games","Music","Welcome guide","CalicOS Tools window"};
+U8 *smProgCmd[6]={"!user","FileMgr;","Cd(\"::/Demo/Games\");FileMgr;",
+  "#include \"::/Apps/Psalmody/Run\";","!read","!tools"};
+U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly demos",
+  "Multicore demos","Startup file","Personal Menu"};
+U8 *smDevCmd[8]={"Cd(\"::/Kernel\");FileMgr;","Cd(\"::/Compiler\");FileMgr;",
+  "Cd(\"::/Adam\");FileMgr;","Cd(\"::/Demo\");FileMgr;","Cd(\"::/Demo/Asm\");FileMgr;",
+  "Cd(\"::/Demo/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
+U8 *smSys[4]={"Processors and drives","Memory","USB devices","Start-up log"};
+U8 *smSysCmd[4]={"CPURep;DrvRep;PressAKey;","MemRep;PressAKey;","UsbRep;PressAKey;",
+  "Type(\"C:/BootLog.TXT\");DocTop;View;"};
+I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
+Bool cdShut=FALSE,cdOff=FALSE,cdQuit=FALSE;
+I64 sdSel=0;
+U8 *cdTitle=NULL;
+
+I64 SMTop() {return CD_TB-SM_H;}
+I64 SMItemY(I64 i) {return SMTop+3+i*SM_ROW+(i==SM_N-1)*8;}
+I64 SMCount(I64 m)
+{
+  switch (m) {
+    case 0: return 6;
+    case 1: return 8;
+    case 2: return set_icon_num+1;
+    case 3: return 4;
+  }
+  return 0;
+}
+U8 *SMName(I64 m,I64 i)
+{
+  switch (m) {
+    case 0: return smProg[i];
+    case 1: return smDev[i];
+    case 2: if (!i) return "All settings"; return set_icons[i-1].name;
+    case 3: return smSys[i];
+  }
+  return "";
+}
+I64 SMSubY()
+{
+  I64 y=SMItemY(smSub)-3,h=SMCount(smSub)*SM_SROW+6;
+  if (y+h>CD_TB) y=CD_TB-h;
+  if (y<0) y=0;
+  return y;
+}
+I64 SMAt(I64 x,I64 y,I64 *_sub)
+{//Top item under (x,y), or with *_sub set, a submenu item. -1 if none.
+  I64 i,sy;
+  *_sub=-1;
+  if (smSub>=0) {
+    sy=SMSubY;
+    if (SM_W-1<=x<SM_W-1+SM_SW && sy+3<=y<sy+3+SMCount(smSub)*SM_SROW) {
+      *_sub=(y-sy-3)/SM_SROW;
+      return smSub;
+    }
+  }
+  if (2<=x<2+SM_W)
+    for (i=0;i<SM_N;i++)
+      if (SMItemY(i)<=y<SMItemY(i)+SM_ROW)
+	return i;
+  return -1;
+}
+
+U0 SMArrow(CDC *d,I64 x,I64 y,I64 c)
+{
+  I64 k;
+  for (k=0;k<4;k++) CDBox(d,x+k,y+k,1,7-2*k,c);
+}
+
+U0 SMDraw(CDC *d)
+{
+  I64 i,j,y,t=SMTop,n,c,sub;
+  U8 *banner="CalicOS";
+  if (ms.pos.x!=smMx || ms.pos.y!=smMy) {	//Hovering opens a submenu, as in Windows 95
+    smMx=ms.pos.x; smMy=ms.pos.y;
+    i=SMAt(smMx,smMy,&sub);
+    if (sub>=0)
+      smSubHi=sub;
+    else if (i>=0) {
+      smHi=i;
+      if (i<4) {
+	if (smSub!=i) {smSub=i; smSubHi=-1;}
+      } else
+	smSub=-1;
+    }
+  }
+  CDPanel(d,2,t,SM_W,SM_H);
+  CDBox(d,5,t+3,24,SM_H-6,DKGRAY);
+  d->color=WHITE;
+  n=StrLen(banner);
+  for (j=0;j<n;j++)
+    GrPrint(d,13,t+SM_H-14-(n-1-j)*11,"%c",banner[j]);
+  for (i=0;i<SM_N;i++) {
+    y=SMItemY(i);
+    c=BLACK;
+    if (i==smHi) {CDBox(d,31,y,SM_W-32,SM_ROW,BLUE); c=WHITE;}
+    CDIcon(d,36,y+4,smIcons[i]);
+    CDLabel(d,80,y+12,smNames[i],c,FALSE);
+    if (i<4) SMArrow(d,SM_W-14,y+16,c);
+  }
+  CDBox(d,32,SMItemY(SM_N-1)-5,SM_W-34,1,DKGRAY);
+  CDBox(d,32,SMItemY(SM_N-1)-4,SM_W-34,1,WHITE);
+  if (smSub>=0) {
+    y=SMSubY; n=SMCount(smSub);
+    CDPanel(d,SM_W-1,y,SM_SW,n*SM_SROW+6);
+    for (j=0;j<n;j++) {
+      c=BLACK;
+      if (j==smSubHi) {CDBox(d,SM_W+2,y+3+j*SM_SROW,SM_SW-6,SM_SROW,BLUE); c=WHITE;}
+      CDLabel(d,SM_W+14,y+8+j*SM_SROW,SMName(smSub,j),c,FALSE);
+    }
+  }
+}
+
+U8 *sdOpt[3]={"Shut down the computer","Restart the computer",
+  "Close the desktop and use the terminal"};
+U0 SDDraw(CDC *d)
+{//"Shut Down CalicOS", as in Windows 95
+  I64 i,x=(GR_WIDTH-380)/2,y=(CD_TB-210)/2;
+  CDPanel(d,x,y,380,210);
+  CDBox(d,x+3,y+3,374,22,BLUE);
+  CDLabel(d,x+9,y+6,"Shut Down CalicOS",WHITE);
+  CDIcon(d,x+16,y+40,8);
+  CDLabel(d,x+66,y+40,"Are you sure you want to:",BLACK,FALSE);
+  for (i=0;i<3;i++) {
+    CDBox(d,x+66,y+72+i*26,13,13,DKGRAY);
+    CDBox(d,x+67,y+73+i*26,11,11,WHITE);
+    if (i==sdSel) CDBox(d,x+70,y+76+i*26,5,5,BLACK);
+    CDLabel(d,x+88,y+69+i*26,sdOpt[i],BLACK,FALSE);
+  }
+  CDPanel(d,x+104,y+166,80,28);
+  CDLabel(d,x+132,y+172,"Yes",BLACK,FALSE);
+  CDPanel(d,x+196,y+166,80,28);
+  CDLabel(d,x+227,y+172,"No",BLACK,FALSE);
+}
+
 U0 CDDraw(CTask *task,CDC *d)
 {
   I64 i,y;
+  if (cdOff) {
+    CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,BLACK);
+    CDLabel(d,(GR_WIDTH-CDWidth("It's now safe to turn off"))/2,GR_HEIGHT/2-24,
+	  "It's now safe to turn off",BROWN);
+    CDLabel(d,(GR_WIDTH-CDWidth("your computer."))/2,GR_HEIGHT/2+4,"your computer.",BROWN);
+    return;
+  }
   CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,CYAN);
   for (i=0;i<7;i++) {
     y=5+60*i;
@@ -245,6 +407,7 @@ U0 CDDraw(CTask *task,CDC *d)
     CDRound(d,125,43,494,27,BLUE);
     if (pmOpen && cdFramed) CDLabel(d,136,49,pmTitle[pmTab*6+pmItem],WHITE);
     else if (pmOpen) CDLabel(d,136,49,"Personal Menu",WHITE);
+    else if (cdTitle) CDLabel(d,136,49,cdTitle,WHITE);
     else CDLabel(d,136,49,cdNames[cdPick],WHITE);
     CDPanel(d,591,46,23,21,cdPressed);
     CDLabel(d,597,49,"X",BLACK);
@@ -261,6 +424,7 @@ U0 CDDraw(CTask *task,CDC *d)
     } else {
     d->color=BLACK;
     if (pmOpen) GrPrint(d,136,389,"Personal Menu  /  %s",pmTabs[pmTab]);
+    else if (cdTitle) GrPrint(d,136,389,"CalicOS  /  %s",cdTitle);
     else GrPrint(d,136,389,"CalicOS  /  %s",cdInfo[cdPick]);
     GrPrint(d,520,389,"Esc: close");
     }
@@ -304,16 +468,8 @@ U0 CDDraw(CTask *task,CDC *d)
   CDPanel(d,GR_WIDTH-90,CD_TB+10,84,32,TRUE);
   d->color=BLACK;
   GrPrint(d,GR_WIDTH-80,CD_TB+22,"%T",Now);
-  if (cdMenu) {
-    CDPanel(d,3,CD_TB-248,194,248);
-    CDBox(d,7,CD_TB-244,186,27,BLUE);
-    CDLabel(d,18,CD_TB-237,"CalicOS",WHITE);
-    for (i=0;i<7;i++) {
-      y=CD_TB-215+i*30;
-      if (i==cdPick) CDBox(d,7,y,186,29,BLUE);
-      CDLabel(d,20,y+7,cdNames[i],(i==cdPick)*WHITE);
-    }
-  }
+  if (cdMenu) SMDraw(d);
+  if (cdShut) SDDraw(d);
 }
 
 U0 CDOpen(U8 *cmd)
@@ -341,6 +497,104 @@ U0 CDLaunch()
   }
 }
 
+U0 CDOpenT(U8 *title,U8 *cmd)
+{
+  cdTitle=title;
+  CDOpen(cmd);
+  cdTitle=NULL;
+}
+
+U0 SMRun(I64 m,I64 i)
+{//Start menu: top item m (0-3 have submenus, then item i), else top item m alone.
+  U8 *cmd,*t;
+  cdMenu=FALSE; smSub=-1; smSubHi=-1;
+  if (m==2) {
+    if (!i)
+      CDOpenT("Control Panel","Settings;");
+    else {
+      t=MStrPrint("(*set_icons[%d].open)(set_icons[%d].data);",i-1,i-1);
+      CDOpenT(set_icons[i-1].name,t);
+      Free(t);
+    }
+    return;
+  }
+  switch (m) {
+    case 0: cmd=smProgCmd[i]; t=smProg[i]; break;
+    case 1: cmd=smDevCmd[i]; t=smDev[i]; break;
+    case 3: cmd=smSysCmd[i]; t=smSys[i]; break;
+    case 4: CDOpenT("Help","Guide;"); return;
+    case 5: User; return;
+    case 6: cdShut=TRUE; sdSel=0; return;
+    default: return;
+  }
+  if (!StrCmp(cmd,"!user")) User;
+  else if (!StrCmp(cmd,"!read")) {cdLine=0; cdRead=TRUE;}
+  else if (!StrCmp(cmd,"!tools")) cdShow=TRUE;
+  else if (!StrCmp(cmd,"!pm")) pmOpen=TRUE;
+  else CDOpenT(t,cmd);
+}
+
+U0 SDDo()
+{
+  cdShut=FALSE;
+  switch (sdSel) {
+    case 0: cdOff=TRUE; gr.fp_draw_ms=NULL; break;
+    case 1: Reboot; break;
+    case 2: cdQuit=TRUE; break;
+  }
+}
+
+U0 SDInput(I64 msg,I64 x,I64 y)
+{
+  I64 x0=(GR_WIDTH-380)/2,y0=(CD_TB-210)/2;
+  if (msg==MSG_KEY_DOWN) {
+    if (x==CH_ESC || x==CH_SHIFT_ESC) cdShut=FALSE;
+    else if (x=='\n' || x==13) SDDo;
+    else if (y.u8[0]==SC_CURSOR_UP) sdSel=(sdSel+2)%3;
+    else if (y.u8[0]==SC_CURSOR_DOWN) sdSel=(sdSel+1)%3;
+  } else {
+    if (x0+60<=x<x0+370 && y0+68<=y<y0+146) sdSel=(y-y0-68)/26;
+    else if (x0+104<=x<x0+184 && y0+166<=y<y0+194) SDDo;
+    else if (x0+196<=x<x0+276 && y0+166<=y<y0+194) cdShut=FALSE;
+  }
+}
+
+U0 SMInput(I64 msg,I64 x,I64 y)
+{
+  I64 i,sub,n;
+  if (msg==MSG_KEY_DOWN) {
+    if (x==CH_ESC || x==CH_SHIFT_ESC || x==CH_SPACE) {
+      if (smSubHi>=0 && x!=CH_SPACE) {smSubHi=-1; smSub=-1;}
+      else cdMenu=FALSE;
+    } else if (x=='\n' || x==13) {
+      if (smSub>=0 && smSubHi>=0) SMRun(smSub,smSubHi);
+      else if (0<=smHi<4) {smSub=smHi; smSubHi=0;}
+      else if (smHi>=4) SMRun(smHi,0);
+    } else if (y.u8[0]==SC_CURSOR_RIGHT) {
+      if (0<=smHi<4) {smSub=smHi; smSubHi=0;}
+    } else if (y.u8[0]==SC_CURSOR_LEFT) {
+      smSubHi=-1; smSub=-1;
+    } else if (y.u8[0]==SC_CURSOR_UP || y.u8[0]==SC_CURSOR_DOWN) {
+      if (smSub>=0 && smSubHi>=0) {
+	n=SMCount(smSub);
+	if (y.u8[0]==SC_CURSOR_UP) smSubHi=(smSubHi+n-1)%n;
+	else smSubHi=(smSubHi+1)%n;
+      } else {
+	if (smHi<0) smHi=0;
+	else if (y.u8[0]==SC_CURSOR_UP) smHi=(smHi+SM_N-1)%SM_N;
+	else smHi=(smHi+1)%SM_N;
+	smSub=-1;
+      }
+    }
+    return;
+  }
+  i=SMAt(x,y,&sub);
+  if (sub>=0) SMRun(i,sub);
+  else if (0<=i<4) {smHi=i; smSub=i;}
+  else if (i>=4) SMRun(i,0);
+  else {cdMenu=FALSE; smSub=-1;}
+}
+
 U0 ClassicDesk()
 {
   I64 x,y,msg,n;
@@ -357,7 +611,10 @@ U0 ClassicDesk()
   try {
     while (TRUE) {
       msg=GetMsg(&x,&y,1<<MSG_KEY_DOWN+1<<MSG_MS_L_UP);
-      if (pmOpen) PMInput(msg,x,y);
+      if (cdOff) {
+      } else if (cdShut) SDInput(msg,x,y);
+      else if (cdMenu && (msg==MSG_KEY_DOWN || y<CD_TB)) SMInput(msg,x,y);
+      else if (pmOpen) PMInput(msg,x,y);
       else if (cdRead) {
         if (msg==MSG_KEY_DOWN) {
           if (x==CH_ESC || x==CH_SHIFT_ESC) cdRead=FALSE;
@@ -375,21 +632,17 @@ U0 ClassicDesk()
           else break;
         }
         if (x==CH_CTRLM) {cdPick=6; CDLaunch;}
-        if (x==CH_SPACE) cdMenu=!cdMenu;
+        if (x==CH_SPACE) {cdMenu=TRUE; smHi=-1; smSub=-1; smSubHi=-1;}
         if (x=='\n' || x==13) CDLaunch;
         if (y.u8[0]==SC_CURSOR_UP) cdPick=(cdPick+6)%7;
         if (y.u8[0]==SC_CURSOR_DOWN) cdPick=(cdPick+1)%7;
       } else if (y>=CD_TB) {
-        if (x<105) cdMenu=!cdMenu;
+        if (x<105) {
+	  cdMenu=!cdMenu; smHi=-1; smSub=-1; smSubHi=-1; smMx=ms.pos.x; smMy=ms.pos.y;
+	}
         else {
           cdMenu=FALSE;
           if (112<=x<288) cdShow=!cdShow;
-        }
-      } else if (cdMenu) {
-        cdMenu=FALSE;
-        if (7<=x<193 && CD_TB-215<=y<CD_TB-5) {
-          cdPick=(y-(CD_TB-215))/30;
-          CDLaunch;
         }
       } else if (cdShow && 551<=x<574 && 87<=y<107)
         cdShow=FALSE;
@@ -402,6 +655,7 @@ U0 ClassicDesk()
         cdPick=n;
         last=tS;
       }
+      if (cdQuit) break;
     }
   } catch
     PutExcept;
