@@ -205,6 +205,11 @@ else:
     for rel in GONE_FILES:
         stage += f'Del("%C:/{rel}*");\n'
     stage += f'DelTree("%C:/{GONE_DIR}");\n'
+    # The folder layout (docs/FILE-LAYOUT.md, decided 28 Dec 2026): the 26 MB word list for the
+    # editor's word completion goes (ACInit.HC checks for it, and TempleOS's own distribution
+    # left it out too); a leftover text and an empty folder go.
+    stage += 'Del("%C:/Adam/AutoComplete/ACDefs.DATA*");\n'
+    stage += 'DelTree("%C:/Downloads/TemplarLetters");\nDelTree("%C:/Downloads/Songs");\n'
     for d in 'CD':
         (OUT / f'Remove{d}.HC').write_bytes(stage.replace('%C', d).encode('latin1'))
 print(f'{len(changed)} files changed, {len(list((UP / GONE_DIR).iterdir())) + len(GONE_FILES)} removed, '

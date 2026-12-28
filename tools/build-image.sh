@@ -55,12 +55,9 @@ printf '%s' '#include "T:/RemoveD"' | type_line 10
 
 echo "== 4. install desktop, drivers, network on C and D"
 for D in C D; do
-  for d in Drivers Settings Net Help Ssh; do
-    printf '%s' "CopyTree(\"T:/$d\",\"$D:/Home/$d\");" | type_line 6
-  done
-  printf '%s' "Copy(\"T:/Home/Classic.HC\",\"$D:/Home/Classic.HC\");" | type_line 4
-  printf '%s' "Copy(\"T:/Home/BootLog.HC\",\"$D:/Home/BootLog.HC\");" | type_line 4
-  printf '%s' "Copy(\"T:/Home/NetBoot.HC\",\"$D:/Home/NetBoot.HC\");" | type_line 4
+  # The folder layout, docs/FILE-LAYOUT.md: System (code), etc (settings), Logs
+  printf '%s' "CopyTree(\"T:/System\",\"$D:/System\");" | type_line 12
+  printf '%s' "CopyTree(\"T:/etc\",\"$D:/etc\");DirMk(\"$D:/Logs\");" | type_line 4
 done
 
 [ "${STOP:-}" = 4 ] && { echo "stopped after step 4"; exit 0; }
@@ -106,8 +103,9 @@ dstart=\$(sfdisk -d img.raw | sed -n 's/^img.raw2 *: *start= *\\([0-9]*\\).*/\\1
 for P in C:63 D:\$dstart; do
   L=\${P%%:*}; O=\${P#*:}
   sudo mount -o loop,ro,offset=\$((O*512)) img.raw /mnt/chk || { echo \"cannot mount \$L\"; exit 1; }
-  for f in Kernel.BIN.C Home/Once.HC.Z Home/NetBoot.HC Home/BootLog.HC Home/Classic.HC \\
-	Home/Drivers/MakeDrivers.HC Home/Net/MakeNet.HC Home/Settings/MakeSettings.HC Home/Ssh/MakeSsh.HC Home/Ssh/Keys.HC; do
+  for f in Kernel.BIN.C Home/Once.HC.Z System/StartUp/Once.HC System/StartUp/NetBoot.HC System/StartUp/BootLog.HC \\
+	System/Desktop/Classic.HC System/Drivers/MakeDrivers.HC System/Network/MakeNet.HC \\
+	System/Settings/MakeSettings.HC System/Network/Ssh/MakeSsh.HC etc/ssh/Keys.HC; do
     [ -s /mnt/chk/\$f ] || miss=\"\$miss \$L:/\$f\"
   done
   grep -q KREV-$REV /mnt/chk/Kernel.BIN.C || miss=\"\$miss \$L:/Kernel.BIN.C(not built from $REV: compile failed?)\"

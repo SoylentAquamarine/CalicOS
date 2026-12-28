@@ -306,7 +306,7 @@ U8 *smDevCmd[8]={"Cd(\"::/Kernel\");FileMgr;","Cd(\"::/Compiler\");FileMgr;",
   "Cd(\"::/Demo/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
 U8 *smSys[4]={"Processors and drives","Memory","USB devices","Start-up log"};
 U8 *smSysCmd[4]={"CPURep;DrvRep;PressAKey;","MemRep;PressAKey;","UsbRep;PressAKey;",
-  "Type(\"C:/BootLog.TXT\");DocTop;View;"};
+  "Type(\"::/Logs/BootLog.TXT\");DocTop;View;"};
 I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
 Bool cdShut=FALSE,cdOff=FALSE,cdQuit=FALSE;
 I64 sdSel=0;

@@ -1,5 +1,5 @@
 //MakeNetAll.HC - loads the whole network. Load the drivers first, once, into the Adam task:
-//  Adam("#include \"C:/Home/Drivers/MakeDrivers\";#include \"C:/Home/Net/MakeNetAll\";");
+//  Adam("#include \"::/System/Drivers/MakeDrivers\";#include \"::/System/Network/MakeNetAll\";");
 //The network stays off until someone types NetUp;
 Cd(__DIR__);;
 #include "MakeNet"

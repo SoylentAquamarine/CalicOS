@@ -1,12 +1,12 @@
 //NetBoot.HC - runs in the Adam task after the drivers and network are loaded (desktop mode).
 //Starts the network in its own task, so the desktop doesn't wait, and puts what happened
 //into boot_net_txt, which the BootLog task (BootLog.HC) writes to BootLog.TXT on the stick.
-//If ~/Ssh/Keys.HC exists (the build puts it there), the SSH server is loaded and started too.
+//If ::/etc/ssh/Keys.HC exists (the build puts it there), the SSH server is loaded and started too.
 
 Bool net_boot_ssh=FALSE;
-if (FileFind("~/Ssh/Keys.HC")) {
+if (FileFind("::/etc/ssh/Keys.HC")) {
   try {
-    ExeFile("~/Ssh/MakeSsh.HC");
+    ExeFile("::/System/Network/Ssh/MakeSsh.HC");
     net_boot_ssh=TRUE;
   } catch
     Fs->catch_except=TRUE;

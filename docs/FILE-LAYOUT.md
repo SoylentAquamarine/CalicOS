@@ -114,4 +114,26 @@ Steve, 28 December 2026:
 3. **`Apps` is split** into `C:/Programs` and `C:/Games`, and `Demo`'s games go to `C:/Games` too.
 4. **Drives:** `C:` holds everything, `D:` a rescue copy of the system that can be started if `C:` breaks, `E:` extra room if the disk has it.
 
-Next: move in one step and test in a VM, then on the HP and the MacBook.
+## Progress
+
+**Step 1, done 28 Dec 2026, tested in QEMU** (start-up, drivers, network, firewall, SSH, desktop):
+our own files left `C:/Home`.
+
+| Was | Now |
+|---|---|
+| `Home/Drivers`, `Home/Settings`, `Home/Help` | `::/System/Drivers`, `::/System/Settings`, `::/System/Help` |
+| `Home/Net`, `Home/Ssh` | `::/System/Network`, `::/System/Network/Ssh` |
+| `Home/Classic.HC` | `::/System/Desktop/Classic.HC` |
+| `Home/Once.HC`, `Home/BootLog.HC`, `Home/NetBoot.HC` | `::/System/StartUp/`. `Home/Once.HC.Z` stays as two lines that include it, because TempleOS runs it by that name |
+| `Home/FwRules.TXT`, `Home/NetCfg.TXT`, `Home/Settings.TXT` | `::/etc/Firewall.TXT`, `::/etc/Network.TXT`, `::/etc/Settings.TXT` |
+| `Home/Ssh/Keys.HC` | `::/etc/ssh/Keys.HC` (still code; plain text is roadmap item 12) |
+| `C:/BootLog.TXT` | `::/Logs/BootLog.TXT` |
+| `Adam/AutoComplete/ACDefs.DATA`, `Downloads/TemplarLetters`, `Downloads/Songs` | Gone |
+
+`::` is the drive the system started from, so a rescue start from D: uses D:'s own files.
+A machine updated from an older system has its settings copied to `::/etc` once at start-up
+(`System/StartUp/Once.HC`); the old files stay as a spare.
+
+**Step 2, next:** TempleOS's own folders (`Kernel`, `Compiler`, `Adam`, `Doc`, `Apps`, `Demo`,
+`Misc`, `Tmp`), whose paths are written into many TempleOS files and help links, and
+`C:/Users`.

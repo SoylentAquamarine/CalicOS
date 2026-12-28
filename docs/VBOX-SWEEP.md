@@ -61,6 +61,6 @@ Each controller was tested with a USB keyboard, a pointer and a USB disk (the di
 2. **Find it.** The boot log's PCI list shows vendor:device, class and BARs. Look at what the BARs are: I/O ports (bit 0 set) or memory, and 32 or 64 bits.
 3. **Copy the closest driver.** Network: `E1000.HC` (memory) or `PCnet.HC` (ports). Sound: `AC97.HC` (interrupt) or `HDA.HC` (polled). Disk: `Scsi.HC` plus a transport such as `BusLogic.HC`. A driver registers with `HwDriverAdd` and fills in the functions for its kind.
 4. **Keep the safety rules** written at the top of each driver. The device writes only into buffers we set up; data is copied before it is looked at; lengths are checked; no interrupts unless needed; and on stop, the device must not touch memory.
-5. **Test it live without rebuilding.** Put the file in the VM disk's `C:/Home/Drivers` (with qemu-nbd while the VM is off), boot, and SSH in through the NAT port forward. You can call the driver's functions by hand from there.
+5. **Test it live without rebuilding.** Put the file in the VM disk's `C:/System/Drivers` (with qemu-nbd while the VM is off), boot, and SSH in through the NAT port forward. You can call the driver's functions by hand from there.
 6. **Test what the user would do:** SSH over the network card, sound actually playing, a file written and read back on the disk.
 7. **Record the result** in the table above. Only changes to `kernel/` need a full image build (`tools/build-image.sh`).

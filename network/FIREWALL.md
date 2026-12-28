@@ -1,6 +1,6 @@
 # The firewall: design
 
-Status: built, 27 December 2026, in `network/Fw.HC`, and tested in VirtualBox. It replaced the temporary fence. Two changes from the design below: the rules are a text file, `C:/Home/FwRules.TXT`, read and never run (like Settings.TXT), and SSH from our own network is let in, as asked on 26 December. Not built: the outer firewall on the laptop (Steve said no, 28 Dec 2026). Not built yet: the million-packet tests, and expiry times for remembered conversations (Net.HC's slots and TCP connections still do that job).
+Status: built, 27 December 2026, in `network/Fw.HC`, and tested in VirtualBox. It replaced the temporary fence. Two changes from the design below: the rules are a text file, `C:/etc/Firewall.TXT`, read and never run (like Settings.TXT), and SSH from our own network is let in, as asked on 26 December. Not built: the outer firewall on the laptop (Steve said no, 28 Dec 2026). Not built yet: the million-packet tests, and expiry times for remembered conversations (Net.HC's slots and TCP connections still do that job).
 
 Original status: design only, 25 December 2026. It is part of the plan in [DESIGN.md](DESIGN.md) and is built after TCP/IP but **before any network card is connected**.
 

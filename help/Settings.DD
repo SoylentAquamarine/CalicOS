@@ -23,4 +23,4 @@ Double-click a device for its settings. Press $FG,2$A$FG$ to see every chip, als
 
 $FG,5$Where settings are kept$FG$
 
-In C:/Home/Settings.TXT, and for the network in C:/Home/NetCfg.TXT. Both are plain text. To go back to normal, delete the file and restart.
+In ::/etc/Settings.TXT, and for the network in ::/etc/Network.TXT. Both are plain text. To go back to normal, delete the file and restart.

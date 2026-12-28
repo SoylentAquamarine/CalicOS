@@ -1,5 +1,5 @@
 //Boot log: runs in the Adam task (via Once.HC) so the writer task lives on.
-//Writes USB log, drives and mouse state to BootLog.TXT on the USB stick, else on C:
+//Writes USB log, drives and mouse state to Logs/BootLog.TXT on the USB stick, else on C:
 //only (never the NVMe): at boot, then every 10 s, but only when something changed.
 //After boot the BootLog task is the only writer: FAT32 has no journal, and the stick is
 //where we look after a crash, so it is written as rarely as possible and never by two tasks.
@@ -88,7 +88,7 @@ U0 BootAdamTail(U8 *s)
 U0 BootLogSave()
 {
   I64 i,l=UsbLet;
-  U8 *s,*f,*name,*t=UsbLogTxt;
+  U8 *s,*f,*name,*dir,*t=UsbLogTxt;
   CDrv *dv;
   CHashGlblVar *sv;
   if (!l)	//No stick (a disk install, a VM): the boot drive
@@ -121,12 +121,17 @@ U0 BootLogSave()
   }
   f=MStrPrint("CalicOS boot log, mode %d, %d CPU(s), uptime %.1fs\n\n%s",
 	sys_boot_blk,mp_cnt,tS,s);
-  name=MStrPrint("%c:/BootLog.TXT",l);
-  try
+  name=MStrPrint("%c:/Logs/BootLog.TXT",l);
+  dir=MStrPrint("%c:/Logs",l);
+  try {
+    if (!FileFind(dir))
+      DirMk(dir);
     FileWrite(name,f,StrLen(f));
+  }
   catch
     Fs->catch_except=TRUE;
   Free(name);
+  Free(dir);
   Free(f);
   Free(boot_log_last);
   boot_log_last=s;

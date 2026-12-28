@@ -71,7 +71,7 @@ NetDown;                     //Off
 | `TCPRep;` | `netstat` | `ss` |
 | `NetFetch("name","/");` | | `curl` |
 
-Settings are kept in `C:/Home/NetCfg.TXT`: automatic or fixed address, private address if that fails, mask, gateway, two name servers, machine name.
+Settings are kept in `C:/etc/Network.TXT`: automatic or fixed address, private address if that fails, mask, gateway, two name servers, machine name.
 
 ## How we get an address
 

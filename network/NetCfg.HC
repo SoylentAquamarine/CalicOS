@@ -2,7 +2,7 @@
 //NetCfg.HC - the network settings, and how TempleOS gets an address.
 //
 //SETTINGS are the usual ones from Windows and Linux: automatic or fixed address, mask, gateway,
-//two name servers, this machine's name. They live in C:/Home/NetCfg.TXT as plain text. The file
+//two name servers, this machine's name. They live in ::/etc/Network.TXT as plain text. The file
 //is only read, never run. Change them with NetSetup; or edit the file.
 //
 //AUTOMATIC works like Windows:
@@ -19,7 +19,7 @@
 //     |  no answer                       ^ |taken: DISCOVER or another private address
 //     +--> choose a private address -----+
 
-#define NET_CFG_FILE	"C:/Home/NetCfg.TXT"
+#define NET_CFG_FILE	"::/etc/Network.TXT"
 
 class CNetCfg
 {//The settings. The "format" parts are what NetSetup shows.

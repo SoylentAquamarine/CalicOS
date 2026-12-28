@@ -71,20 +71,32 @@ with tempfile.TemporaryDirectory() as folder:
     (Path(folder)/"Classic.HC").write_text(compiled_code, encoding="ascii", newline="\n")
     if args.main_source:
         source = args.main_source.resolve()
-        dirs = {"drivers": "Drivers", "settings": "Settings", "network": "Net", "help": "Help", "ssh": "Ssh"}
+        # The folder layout (docs/FILE-LAYOUT.md): the system's code under System, settings
+        # under etc, and only Once.HC (which TempleOS runs by name) in Home.
+        system = Path(folder) / "System"
+        dirs = {"drivers": "Drivers", "settings": "Settings", "network": "Network",
+                "help": "Help", "ssh": "Network/Ssh"}
         for name, target_name in dirs.items():
-            target = Path(folder) / target_name
+            target = system / target_name
             for file in (source / name).rglob("*"):
                 if file.is_file() and file.suffix.lower() in (".hc", ".dd"):
+                    if name == "ssh" and file.name == "Keys.HC":
+                        continue                # A secret setting: goes to etc/ssh below
                     dest = target / file.relative_to(source / name)
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(file, dest)
+        keys = source / "ssh/Keys.HC"
+        if keys.is_file():
+            (Path(folder) / "etc/ssh").mkdir(parents=True)
+            shutil.copy2(keys, Path(folder) / "etc/ssh/Keys.HC")
+        (system / "Desktop").mkdir(parents=True)
+        (system / "Desktop/Classic.HC").write_text(compiled_code, encoding="ascii", newline="\n")
+        (system / "StartUp").mkdir(parents=True)
+        for name in ("Once.HC", "BootLog.HC", "NetBoot.HC"):
+            shutil.copy2(source / "desktop" / name, system / "StartUp" / name)
         home = Path(folder) / "Home"
         home.mkdir()
-        (home / "Classic.HC").write_text(compiled_code, encoding="ascii", newline="\n")
-        shutil.copy2(source / "desktop/Once.HC", home / "Once.HC")
-        shutil.copy2(source / "desktop/BootLog.HC", home / "BootLog.HC")
-        shutil.copy2(source / "desktop/NetBoot.HC", home / "NetBoot.HC")
+        shutil.copy2(source / "desktop/HomeOnce.HC", home / "Once.HC")
     if args.extra:
         for file in args.extra.iterdir():
             if file.is_file():

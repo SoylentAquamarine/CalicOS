@@ -24,8 +24,9 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 - [x] HP starts from its own NVMe again, with the current system (USB stick kept as a spare start). Its settings had no name server, which stopped the network clock; fixed.
 - [x] Network: when the router doesn't answer right after power-on, ask again after 30 seconds (was 5 minutes); before a lease runs out, ask any router, not only the first (RFC 2131). Tested in QEMU.
-- [ ] MacBook: starts from its own disk; checking the mouse and network stay up (heartbeat logging to linuxbox).
-- [ ] Then the new folder layout (see [docs/FILE-LAYOUT.md](docs/FILE-LAYOUT.md)).
+- [x] MacBook starts from its own disk; mouse and network stay up (checked with heartbeat logging to linuxbox).
+- [x] Folder layout, step 1: our files out of Home into `System`, `etc` and `Logs`; the 26 MB word list gone. Tested in QEMU. See [docs/FILE-LAYOUT.md](docs/FILE-LAYOUT.md).
+- [ ] Folder layout on the HP and the MacBook, then step 2 (TempleOS's own folders).
 
 ## Next, in this order
 

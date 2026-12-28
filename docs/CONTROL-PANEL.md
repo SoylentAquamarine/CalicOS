@@ -72,9 +72,9 @@ In text files. Today:
 
 | File | Holds |
 |---|---|
-| `C:/Home/Settings.TXT` | Mouse, keyboard, sound and other simple values |
-| `C:/Home/NetCfg.TXT` | Network |
-| `C:/Home/FwRules.TXT` | Firewall |
+| `C:/etc/Settings.TXT` | Mouse, keyboard, sound and other simple values |
+| `C:/etc/Network.TXT` | Network |
+| `C:/etc/Firewall.TXT` | Firewall |
 | `C:/VIDEO.TXT` | Screen size. The start-up loader reads it, so it stays there |
 
 They are read as text and never run, and a value out of range is ignored. That stays.

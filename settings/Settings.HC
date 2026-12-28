@@ -6,10 +6,10 @@
 //HOW TO ADD AN ICON: call SettingAdd(). Parts of the system add their own icon when they are
 //loaded, so an icon is there only if the thing behind it is.
 //
-//SAVED VALUES are plain numbers in C:/Home/Settings.TXT, one "name=number" on each line. The file
+//SAVED VALUES are plain numbers in ::/etc/Settings.TXT, one "name=number" on each line. The file
 //is read as text and never run. SetNum("volume",100) reads one, SetNumPut("volume",80) saves one.
 
-#define SETTINGS_FILE	"C:/Home/Settings.TXT"
+#define SETTINGS_FILE	"::/etc/Settings.TXT"
 #define SET_ICON_MAX	24
 #define SET_VAL_MAX	32
 

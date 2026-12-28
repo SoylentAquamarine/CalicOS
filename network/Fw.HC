@@ -8,7 +8,7 @@
 //On top of this, Net.HC and NetTCP.HC only take answers that match a conversation we started
 //(a UDP slot, a ping or a TCP connection), so the firewall's rules and that memory work together.
 //
-//RULES are in C:/Home/FwRules.TXT, one a line. The file is read as text and never run:
+//RULES are in ::/etc/Firewall.TXT, one a line. The file is read as text and never run:
 //  allow udp dns 53 Look up names
 //  allow tcp 10.0.0.154 8080 Test page on the laptop
 //  allow any 10.77.0.0/24 Private test network
@@ -21,7 +21,7 @@
 //  FwLoad;		//Read the rules file again
 //  FwPanic;		//Cut the network off now. FwPanic(FALSE) allows it again.
 
-#define FW_FILE		"C:/Home/FwRules.TXT"
+#define FW_FILE		"::/etc/Firewall.TXT"
 #define FW_RULE_NUM	32
 #define FW_LOG_NUM	256
 
