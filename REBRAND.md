@@ -68,6 +68,7 @@ The language of CalicOS. **Version 1.0 is a direct copy of HolyC as it is in Tem
 - [ ] Suggested, not decided: new files end in `.TC`. Files ending in `.HC` go on working without a change. Nothing old is renamed
 - [ ] **Always give credit:** the About page and the language guide say that Tabby C is based on HolyC, made by Terry A. Davis for TempleOS. Historical texts and TempleOS's own programs keep the word HolyC
 - [ ] Before version 1.1, write down what HolyC is today and make a test for it, so every addition is checked against the old programs
+- [ ] What is added, and in which order: [docs/TABBY-C.md](docs/TABBY-C.md)
 - [ ] Each addition gets a page in the guide: what it does, why, and an example
 
 Another small project is called the [Tabby Programming Language](https://tabby-lang.github.io). Always write the full name, Tabby C, and check again before a big public release.
