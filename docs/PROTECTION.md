@@ -50,17 +50,39 @@ The processor has levels, called rings. Ring 0 can do anything. Ring 3 can only 
 
 ### Steps
 
-1. [ ] Close kernel memory to ring 3, and check that everything old still works
-2. [ ] Let the task switcher return to ring 3. Give each program its own page tables
-3. [ ] One small test program, written by hand, that only prints a line and ends, through `syscall`
-4. [ ] Bad programs: read kernel memory, use forbidden instructions, pass bad pointers, loop for ever. Each is stopped, and the system carries on
+Roadmap item 9 is these, in order (plan of 28 December 2026). Each is tested in QEMU, then on the
+HP and the MacBook, before the next.
 
-Then the standard windows are made. After that comes the ELF environment:
+1. [ ] **Close kernel memory to ring 3.** TempleOS maps all memory once, the same address as the
+   physical one, in 2 MB pages, every one marked as open to ring 3 (`0x87` in
+   `Kernel/Mem/PageTables.HC`, `0x197` for the uncached device mappings in `MemPhysical.HC` and
+   our `MmioMap`). The user bit goes from all of them. Check: everything still works, and
+   TempleOS's own ring 3 demo (`Programs/Examples/Lectures/Ring3.HC`) now stops with a page fault.
+2. [ ] **An address space for each ring 3 program.** Its own top-level page table, sharing the
+   kernel's entries (still closed to ring 3), plus its own pages from 512 GB up, open to it. The
+   task switcher loads it when it switches to that program, and the kernel's when it leaves.
+3. [ ] **Into ring 3 and back.** The task switcher can resume a program in ring 3. System calls
+   come in through `syscall` (the processor table entries reordered for it, as noted above).
+4. [ ] **The first two system calls,** Linux's `write` (to the program's own window) and `exit`.
+   A test program written by hand, a few bytes, prints a line and ends.
+5. [ ] **A fault ends only that program:** a page fault, a forbidden instruction, a divide by zero
+   in ring 3 ends that program with a message, and the rest carries on.
+6. [ ] **Preemption for ring 3.** When the timer interrupts a program that is in ring 3, the system
+   moves on to the next task. That is always safe: a program in ring 3 holds none of the system's
+   locks. Old ring 0 programs keep taking turns as now. Check: a ring 3 program that loops for
+   ever doesn't hold up anything else on its core.
+7. [ ] **A task manager.** A window listing every task on every core: name, ring, how much of the
+   processor and memory it uses. An End button: always works for ring 3 programs, and as well as
+   today (Ctrl-Alt-X) for old ones.
+8. [ ] **Bad programs:** read kernel memory, use forbidden instructions, pass bad pointers, loop
+   for ever. Each is stopped, and the system carries on.
 
-5. [ ] The ELF loader and musl, then files, memory and time
-6. [ ] Permissions for files and network
-7. [ ] Windows, mouse, keyboard and sound from ring 3
-8. [ ] The first real programs. The browser and email only ever run here
+Then USB (roadmap 9a) and the standard windows. After that comes the ELF environment:
+
+9. [ ] The ELF loader and musl, then files, memory and time
+10. [ ] Permissions for files and network
+11. [ ] Windows, mouse, keyboard and sound from ring 3
+12. [ ] The first real programs. The browser and email only ever run here
 
 ### Moving old programs out of ring 0
 
