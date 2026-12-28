@@ -254,6 +254,9 @@ The list and the End button don't depend on memory protection, so they can come 
 - [ ] A test that runs each part for hours and checks that memory use doesn't grow
 - [ ] Our parts use fixed memory where strangers can reach them. Keep it that way
 - [ ] Run Terry's own programs again after every large change
+- [ ] **Crash reports.** When something fails, save what happened to a file on the disk: which task, where, and the messages just before. It must survive a restart, so Steve and Claude Code can read it afterwards. No keys or private text in it
+- [ ] **Automatic tests after every change.** Build CalicOS, start it in a VM, run the checks and report. Many of the test scripts exist, but nothing runs them all together yet
+- [ ] **Undo for updates.** The HP can already go back to an old kernel. Do the same for the rest of the system: drivers, start-up files and programs. Depends on the layout from the [File system review](#file-system-review)
 
 ## Main OS goal
 
