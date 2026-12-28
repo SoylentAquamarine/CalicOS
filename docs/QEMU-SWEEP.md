@@ -46,7 +46,7 @@ Each controller had one disk with a FAT32 partition and a test file. "Works" mea
 | QEMU device | PCI ID | Driver | Result |
 |---|---|---|---|
 | AHCI (q35's own), boot disk | 8086:2922 | kernel `DskAhci.HC` | Works: C: |
-| AHCI, a second disk on port 2 | 8086:2922 | kernel `DskAhci.HC` | **Not mounted.** It was in VirtualBox. To look at |
+| AHCI, a second disk | 8086:2922 | kernel `DskAhci.HC` | Works: E: |
 | nvme | 1B36:0010 | kernel `DskNVMe.HC` | Works: L: |
 | mptsas1068 | 1000:0054 | `LsiMpt.HC` + `Scsi.HC` | Works: L: |
 | virtio-blk-pci (old and new kind) | 1AF4:1001, 1AF4:1042 | `VirtioBlk.HC` + `Scsi.HC` (new) | Works: L:, written and read back |
@@ -69,8 +69,8 @@ Each controller had a USB keyboard, mouse, tablet and memory stick.
 | ich9-usb-uhci1 (USB 1.1) | Works | | Works: L:, file read |
 | pci-ohci (USB 1.1) | Works | | Works: L:, file read |
 | usb-ehci (USB 2) | Works | | Works: L:, file read |
-| qemu-xhci (USB 3) | Found | Found | **Not recognised** ("not a disk"). It was in VirtualBox. To look at |
-| nec-usb-xhci (USB 3) | Found | Found | **Not recognised**, same |
+| qemu-xhci (USB 3) | Found | Found | Works when plugged in directly (L:, file read). With four devices, QEMU put the stick behind a USB hub, and **hubs on xHCI aren't supported yet** |
+| nec-usb-xhci (USB 3) | Found | Found | Behind a hub: not supported yet, same |
 | usb-uas on xHCI (USB attached SCSI) | | | Not recognised: no UAS driver |
 | usb-wacom-tablet on xHCI | Found as a mouse | | |
 
@@ -104,7 +104,7 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 ## To do, most useful first
 
 1. ~~RTL8139~~: done.
-2. **The second AHCI disk** and **xHCI memory sticks** in QEMU: both worked in VirtualBox.
+2. **USB hubs on xHCI.** Real PCs have them too: front panels, keyboards with ports, laptops' internal devices. EHCI, OHCI and UHCI already handle hubs.
 3. **Intel 8255x (eepro100)** and **igb**.
 4. **ES1370** and **virtio-sound**.
 5. **MegaRAID**, **LSI 53C895A**, **pvscsi**, **AM53C974**, **SD cards**.
