@@ -14,13 +14,10 @@
 //NetSendFrame() does, so they can't get in each other's way. Keep it like that. Use them on
 //processor 0 only.
 //
-//TEMPORARY FENCE: until the firewall exists, NetInFence() allows only the private test network
-//10.77.0.x, the home network 10.0.0.x (Steve, 26 Dec 2026: the HP is cabled to it) and
-//private automatic addresses 169.254.x.x. Nothing past the router: the internet stays out.
-//When Fw.HC exists it replaces the fence. Don't just remove the fence.
+//THE FIREWALL (Fw.HC) stands at both doors: NetTake() asks FwIn() about every packet that comes
+//in, and NetSendFrame() asks FwOut() about every packet that goes out. It replaced the
+//temporary fence of 26 Dec 2026. The network can't start until the firewall is ready.
 
-#define NET_FENCE	0x0A4D00	//10.77.0, the first three parts of the address
-#define NET_FENCE_LAN	0x0A0000	//10.0.0, the home network
 #define NET_ARP_NUM	8
 #define NET_ARP_TIME	(60*JIFFY_FREQ)	//Ask again after a minute
 #define NET_BUF		2048
@@ -75,6 +72,11 @@ U8 net_rx[NET_BUF],net_tx[NET_BUF];
 extern U0 NetCfgTick();		//In NetCfg.HC
 extern U0 TCPTick();			//In NetTCP.HC
 extern Bool TCPGot(CNetPkt *p);
+extern Bool FwIn(CNetPkt *p);		//In Fw.HC
+extern Bool FwOut(CNetPkt *p);
+extern Bool FwARP(I64 ip);
+extern Bool FwReady();
+extern Bool FwAllows(I64 proto,I64 ip,I64 port);
 
 //================================ Addresses
 
@@ -114,11 +116,10 @@ Bool NetIsPrivate(I64 ip)
   return (ip>>16)==0xA9FE && (ip>>8&0xFF)!=0 && (ip>>8&0xFF)!=255;
 }
 
-Bool NetInFence(I64 ip)
-{
-  if (NetIsPrivate(ip))
-    return TRUE;
-  return ((ip>>8)==NET_FENCE || (ip>>8)==NET_FENCE_LAN) && (ip&0xFF)!=0 && (ip&0xFF)!=255;
+Bool NetHomeAddr(I64 ip)
+{//A private address, the kind home and test networks use: 10.x.x.x, 172.16-31.x.x, 192.168.x.x,
+//or an automatic one. We only ever take one of these as our own address.
+  return (ip>>24)==10 || (ip>>20)==0xAC1 || (ip>>16)==0xC0A8 || NetIsPrivate(ip);
 }
 
 Bool NetMaskOk(I64 mask)
@@ -162,11 +163,11 @@ Bool NetSendFrame(U8 *buf,I64 size)
     else
       ok=p.arp_op==1;
     if (p.arp_dst_ip)
-      ok=ok && NetInFence(p.arp_dst_ip);
+      ok=ok && FwARP(p.arp_dst_ip);
   } else if (p.ip_dst==NET_IP_ALL)	//To everyone: DHCP and nothing else
-    ok=p.ip_proto==NET_UDP && p.src_port==68 && p.dst_port==67 && !p.ip_src;
+    ok=p.ip_proto==NET_UDP && p.src_port==68 && p.dst_port==67 && !p.ip_src && FwReady;
   else
-    ok=net.ip && p.ip_src==net.ip && NetInFence(p.ip_dst);
+    ok=net.ip && p.ip_src==net.ip && FwOut(&p);
   if (!ok)
     return FALSE;
   if (!(*net.hw->driver->net_send)(net.hw,buf,size))
@@ -340,12 +341,12 @@ Bool NetTake()
   else if (p.eth_dst!=net.mac && p.eth_dst!=NET_MAC_ALL)
     net.unwanted++;
   else if (p.eth_type==NET_TYPE_ARP) {
-    if (!p.arp_src_ip || NetInFence(p.arp_src_ip))
+    if (FwARP(p.arp_src_ip))
       NetARPGot(&p);
     else
       net.unwanted++;
   } else if ((p.ip_dst!=NET_IP_ALL && (!net.ip || p.ip_dst!=net.ip)) ||
-	!NetInFence(p.ip_src) || !NetGive(&p))
+	!FwIn(&p) || !NetGive(&p))
     net.unwanted++;
   return TRUE;
 }
@@ -400,6 +401,10 @@ Bool NetCardOn(CHwDev *hw=NULL)
 {//Start the card and the Net task. No address yet: that is up to NetCfg.HC.
   if (net.up)
     return TRUE;
+  if (!FwReady) {
+    "The firewall isn't ready, so the network stays off. See Settings > Firewall.\n";
+    return FALSE;
+  }
   if (!hw) {				//The first card with a driver
     hw=hw_dev_head.next;
     while (hw!=&hw_dev_head && !(hw->driver && hw->driver->net_start))

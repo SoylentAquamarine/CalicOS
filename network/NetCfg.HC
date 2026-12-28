@@ -77,8 +77,8 @@ public U8 *NetCfgCheck(CNetCfg *c)
     return "The mask is not valid. The usual one is 255.255.255.0";
   if (!NetHostOk(ip,mask))
     return "The address is not valid";
-  if (!NetInFence(ip))
-    return "For now only 10.77.0.x (test network) and 10.0.0.x (home network) are allowed";
+  if (!NetHomeAddr(ip))
+    return "Use a private address: 10.x.x.x, 172.16.x.x to 172.31.x.x, or 192.168.x.x";
   if (*c->gate) {
     gate=NetIPParse(c->gate);
     if (!NetHostOk(gate,mask) || (gate&mask)!=(ip&mask) || gate==ip)
@@ -231,8 +231,8 @@ Bool NetCfgSend(I64 type)
 
 Bool NetCfgGood(CDHCPMsg *m)
 {//Does the server offer something sensible?
-  return NetMaskOk(m->mask) && NetHostOk(m->ip,m->mask) && NetInFence(m->ip) &&
-	!NetIsPrivate(m->ip) && NetInFence(m->server) && m->ip!=m->server && m->lease>=60;
+  return NetMaskOk(m->mask) && NetHostOk(m->ip,m->mask) && NetHomeAddr(m->ip) &&
+	!NetIsPrivate(m->ip) && NetHomeAddr(m->server) && m->ip!=m->server && m->lease>=60;
 }
 
 U0 NetCfgTake()

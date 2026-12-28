@@ -208,7 +208,7 @@ U0 NetTCPTest1()
   t0=tS; i=TCPConnect("10.77.0.200",80);
   TtLine("an address nobody has",TCPError,"That machine doesn't answer.",t0);
   t0=tS; i=TCPConnect("8.8.8.8",80);
-  TtLine("outside the fence",TCPError,"That address is outside the test network.",t0);
+  TtLine("no firewall rule",TCPError,"No firewall rule allows that address and port. See Settings > Firewall.",t0);
   t0=tS; i=TCPConnect("10.77.0.1",7004);
   Sleep(500);
   TtLine("the other side breaks it off",TCPError(i),"The other machine broke the connection.",t0);

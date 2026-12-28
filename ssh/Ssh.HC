@@ -2,8 +2,8 @@
 //Ssh.HC - an SSH server, so the machine can be used from another computer on the home network.
 //Steve asked for it on 26 Dec 2026. It is the one door into TempleOS, so it is kept small:
 //
-// - Only machines on our own network can reach it (TCPListen, NetTCP.HC). The fence keeps the
-//   internet out.
+// - Only machines on our own network can reach it (TCPListen, NetTCP.HC). The firewall (Fw.HC)
+//   lets in nothing else.
 // - One method of each kind, all modern: curve25519-sha256 to agree keys, ssh-ed25519 for the
 //   machine's key and for logging in, chacha20-poly1305@openssh.com to scramble and seal.
 // - Login only with a key listed in Keys.HC. No passwords exist, so none can be guessed.

@@ -8,5 +8,6 @@ Cd(__DIR__);;
 #include "NetCfg"
 #include "NetCmd"
 #include "NetTCP"
+#include "Fw"
 #include "NetText"
 #include "NetWin"

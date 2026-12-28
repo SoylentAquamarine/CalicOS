@@ -806,8 +806,8 @@ public I64 TCPConnect(U8 *name,I64 port,I64 ms=20000)
     tcp_err="That name can't be found.";
     return -1;
   }
-  if (!NetInFence(ip)) {
-    tcp_err="That address is outside the test network.";
+  if (!FwAllows(NET_TCP,ip,port)) {
+    tcp_err="No firewall rule allows that address and port. See Settings > Firewall.";
     return -1;
   }
   if (!(mac=NetARP(NetNextHop(ip)))) {

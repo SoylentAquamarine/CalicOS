@@ -159,8 +159,8 @@ public I64 NetPing(U8 *name,I64 cnt=4)
   F64 t0;
   if (!(ip=NetFind(name)))
     return 0;
-  if (!NetInFence(ip)) {
-    "%s is outside the test network.\n",NetIPSt(st,ip);
+  if (!FwAllows(NET_ICMP,ip,0)) {
+    "No firewall rule allows pinging %s. See Settings > Firewall.\n",NetIPSt(st,ip);
     return 0;
   }
   if (ip==net.ip) {
