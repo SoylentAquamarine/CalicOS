@@ -52,8 +52,11 @@ The processor has levels, called rings. Ring 0 can do anything. Ring 3 can only 
 
 1. [ ] Close kernel memory to ring 3, and check that everything old still works
 2. [ ] Let the task switcher return to ring 3. Give each program its own page tables
-3. [ ] One program that only prints a line and ends, through `syscall`
+3. [ ] One small test program, written by hand, that only prints a line and ends, through `syscall`
 4. [ ] Bad programs: read kernel memory, use forbidden instructions, pass bad pointers, loop for ever. Each is stopped, and the system carries on
+
+Then the standard windows are made. After that comes the ELF environment:
+
 5. [ ] The ELF loader and musl, then files, memory and time
 6. [ ] Permissions for files and network
 7. [ ] Windows, mouse, keyboard and sound from ring 3
@@ -133,10 +136,11 @@ SSH starts before anyone logs in and keeps using its key, so Claude Code can sti
 ## Order
 
 1. No more terminal windows at start-up
-2. Ring 3, steps 1 to 6
-3. The shared toolkit, so the login screen is built with it
-4. Accounts, vaults and the login screen for the Owner
-5. The Guest button and other users
+2. Ring 3, steps 1 to 4, with multitasking
+3. The standard windows and shared toolkit
+4. The ELF environment, steps 5 to 7
+5. Accounts, vaults and the login screen for the Owner
+6. The Guest button and other users
 
 ## For Steve
 
