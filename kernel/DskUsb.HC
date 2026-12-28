@@ -1,5 +1,6 @@
 //In-kernel USB for the kernel_overlay.py kernel.
-//xHCI host controllers, root-hub ports only (no external hubs yet).
+//xHCI host controllers: devices on the root ports, and on USB 2 and 1.1 hubs plugged into them
+//(one level of hub; USB 3 hubs not yet).
 //EHCI (USB 2.0), OHCI and UHCI (USB 1.1) controllers, with hubs, are in
 //DskUsbL.HC, which plugs into UsbCtl, UsbBulk, UsbPoll and UsbInit here.
 //USB mass storage (bulk-only, SCSI, 512-byte blocks) is a BDT_NVME-style
@@ -881,10 +882,63 @@ xf_done:
   return res;
 }
 
-Bool UsbAttach(CXhci *h,I64 port,I64 speed)
-{
+I64 XHubSetup(CUsbDev *d)
+{//A hub on a root port: configure it, tell the controller it is a hub, power its ports.
+//Returns the number of ports, 0 if it failed.
+  U8 b[16];
+  I64 n,i,wait;
+  U32 *ic=d->in_ctx,*s;
+  if (!UsbCtl(d,0,9,d->cfg,0,0,NULL)) return 0;
+  if (!UsbCtl(d,0xA0,6,0x2900,0,9,b)) return 0;	//Hub descriptor
+  n=b[2];
+  if (n>15) n=15;
+  wait=b[5]*2+100;				//Power on to power good, in ms
+  MemSet(d->in_ctx,0,33*d->hc->csz);
+  ic[1]=1;					//Change the slot context only
+  s=UsbCtx(d,0);
+  s[0]=d->speed<<20|1<<26|1<<27;		//Hub, one context entry
+  s[1]=(d->port+1)<<16|n<<24;			//Root port, number of ports
+  if (XCmd(d->hc,d->in_ctx(I64)&0xFFFFFFFF,d->in_ctx(I64)>>32,0,
+	12<<10|d->slot<<24)!=1)		//Configure Endpoint
+    UsbLog("USB hub: controller refused the hub settings\n");
+  for (i=1;i<=n;i++)
+    UsbCtl(d,0x23,3,8,i,0,NULL);		//SET_FEATURE PORT_POWER
+  Busy(wait*1000);
+  UsbLog("USB hub on port %d: %d ports\n",d->port+1,n);
+  return n;
+}
+
+I64 XHubPortReset(CUsbDev *d,I64 i)
+{//Reset hub port i if something is plugged in. Returns its speed as xHCI numbers them
+//(1 full, 2 low, 3 high), 0 if nothing usable.
+  U8 st[4];
+  I64 v,k;
+  if (!UsbCtl(d,0xA3,0,0,i,4,st)) return 0;	//GET_STATUS
+  v=st[0]|st[1]<<8;
+  if (!(v&1)) return 0;				//Nothing connected
+  UsbCtl(d,0x23,3,4,i,0,NULL);			//SET_FEATURE PORT_RESET
+  for (k=0;k<50;k++) {
+    Busy(10000);
+    if (!UsbCtl(d,0xA3,0,0,i,4,st)) return 0;
+    if (!(st[0]&0x10) && st[2]&0x10) break;	//Reset over, and reported
+  }
+  UsbCtl(d,0x23,1,20,i,0,NULL);			//Clear C_PORT_RESET
+  UsbCtl(d,0x23,1,16,i,0,NULL);			//Clear C_PORT_CONNECTION
+  v=st[0]|st[1]<<8;
+  UsbLog("USB hub port %d: status %04X\n",i,v);
+  if (!(v&2)) return 0;				//Not enabled
+  Busy(20000);
+  if (v&0x200) return 2;
+  if (v&0x400) return 3;
+  return 1;
+}
+
+Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port=0)
+{//A device on root port "port", or behind a hub on it: then route is the hub port, and a
+//slow device behind a high-speed hub goes through that hub's translator (tt_slot, tt_port).
   CUsbDev *d;
-  I64 cc,mps,len;
+  I64 cc,mps,len,i,sp;
+  Bool hub;
   U8 desc[512];
   U32 *ic,*s,*e;
   if (usb_dev_cnt>=USB_DEV_MAX) return FALSE;
@@ -914,8 +968,9 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed)
   ic=d->in_ctx;
   ic[1]=3;
   s=UsbCtx(d,0);
-  s[0]=speed<<20|1<<27;
+  s[0]=route|speed<<20|1<<27;
   s[1]=(port+1)<<16;
+  s[2]=tt_slot|tt_port<<8;
   e=UsbCtx(d,1);
   e[1]=3<<1|4<<3|mps<<16;
   e[2]=d->ep0.trb(I64)&0xFFFFFFFF|1;
@@ -940,11 +995,29 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed)
 	  13<<10|d->slot<<24);
   }
   UsbLog("USB port %d: class %d, EP0 %d bytes\n",port+1,desc[4],desc[7]);
+  hub=desc[4]==9;
   if (!UsbCtl(d,0x80,6,0x200,0,9,desc)) return FALSE;
   len=desc[2]|desc[3]<<8;
   if (len>512) len=512;
   if (!UsbCtl(d,0x80,6,0x200,0,len,desc)) return FALSE;
   d->cfg=desc[5];
+  if (hub) {
+    if (route || speed>3) {
+      UsbLog("USB port %d: a hub behind a hub, or a USB 3 hub: not supported yet\n",port+1);
+      return FALSE;
+    }
+    if (!(i=XHubSetup(d))) return FALSE;
+    usb_dev_cnt++;
+    len=i;
+    for (i=1;i<=len;i++)
+      if (sp=XHubPortReset(d,i)) {
+	if (speed==3 && sp<3)
+	  UsbAttach(h,port,sp,i,d->slot,i);
+	else
+	  UsbAttach(h,port,sp,i);
+      }
+    return TRUE;
+  }
   if (!UsbCfgEps(d,desc,len)) {
     UsbLog("USB port %d: not a disk, keyboard or mouse\n",port+1);
     return FALSE;
