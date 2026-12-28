@@ -189,9 +189,17 @@ fix('Adam/Opt/Boot/BootMHDIns.HC',[(r"""      j=0;
 # end on a 2 MB boundary (HP: 0x25F340000) the uncached alias, placed just below
 # the top, is misaligned and every uncached access (VGA, HPET, LAPIC, xHCI,
 # NVMe) lands 1.25 MB off. Always round up to 1 GB.
+# Ring 3, step 1 (docs/PROTECTION.md): no page is open to ring 3 any more. TempleOS marked every
+# 2 MB page with the user bit (bit 2: 0x87), so a ring 3 program could read and change everything.
+# Now 0x83: present, writable, 2 MB, ring 0 only. Ring 3 programs get their own pages (step 2).
 fix('Kernel/Mem/PageTables.HC',[
  ('\tBT\tU32 [MEM_PAGE_SIZE],30 //Round-up to 1Gig boundary?\n\tJNC\t@@10\n\tADD\tEAX,0x3FFFFFFF\n',
-  '//Always round up to 1Gig: the uncached alias below the top must be page aligned.\n\tADD\tEAX,0x3FFFFFFF\n')])
+  '//Always round up to 1Gig: the uncached alias below the top must be page aligned.\n\tADD\tEAX,0x3FFFFFFF\n'),
+ ('\tMOV\tEAX,0x87 //bit 7 is page size (2Meg)\n','\tMOV\tEAX,0x83 //bit 7 is page size (2Meg). CalicOS: no user bit (bit 2)\n'),
+ ('@@30:\tMOV\tEAX,0x87 //bit 7 is page size (1Gig)\n','@@30:\tMOV\tEAX,0x83 //bit 7 is page size (1Gig). CalicOS: no user bit (bit 2)\n')])
+# The uncached alias of the lowest 4 GB (device registers) had the user bit too: 0x197 -> 0x193.
+fix('Kernel/Mem/MemPhysical.HC',[
+ ('    *pte=0x197+a-dev.uncached_alias;\n','    *pte=0x193+a-dev.uncached_alias; //CalicOS: no user bit (bit 2)\n')])
 fix('Kernel/SerialDev/Mouse.HC',[
  ('U0 KbdMsHndlr(Bool poll_kbd,Bool poll_ms)\n{\n','U0 (*usb_poll_fp)()=NULL; //Set by DskUsb\nU0 KbdMsHndlr(Bool poll_kbd,Bool poll_ms)\n{\n  if (usb_poll_fp) (*usb_poll_fp)();\n'),
  ('    if (poll_kbd)\n','    if (poll_kbd && InU8(KBD_CTRL)!=0xFF) //No 8042 once USB is ours\n'),
@@ -590,6 +598,7 @@ for n in ['Display.HC','KMain.HC','Mouse.HC']:
 stage=''.join(f'Copy("T:/{n}.HC","%C:/Kernel/BlkDev/{n}.HC.Z");\n' for n in files)
 stage+='Copy("T:/BlkPool.HC","%C:/Kernel/Mem/BlkPool.HC.Z");\n'
 stage+='Copy("T:/PageTables.HC","%C:/Kernel/Mem/PageTables.HC.Z");\n'
+stage+='Copy("T:/MemPhysical.HC","%C:/Kernel/Mem/MemPhysical.HC.Z");\n'
 stage+='Copy("T:/KStart16.HC","%C:/Kernel/KStart16.HC.Z");\n'
 stage+='Copy("T:/Mouse.HC","%C:/Kernel/SerialDev/Mouse.HC.Z");\n'
 stage+='Copy("T:/GrPalette.HC","%C:/Adam/Gr/GrPalette.HC.Z");\n'

@@ -34,7 +34,7 @@ public U8 *MmioMap(I64 phys,I64 size)
   if (!(v=Mem64DevAlloc(&i))) return NULL;
   for (a=v;a<v+0x40000000;a+=mem_page_size) {
     pte=MemPageTable(a);
-    *pte=0x197+base+(a-v);
+    *pte=0x193+base+(a-v);	//Uncached, ring 0 only (no user bit: docs/PROTECTION.md)
     InvlPg(a);
   }
   return v+(phys-base);
