@@ -18,11 +18,23 @@ switch (sys_boot_blk) {
     "\nSAFE MODE: text screen, 1 CPU, 128 MB, no NVMe, no drivers.\n";
     break;
   default:
+    //The start-up screen (BootLogoDraw, HomeSys.HC) covers this window. SHIFT held shows the
+    //messages instead, and so does anything going wrong.
+    if (Bt(kbd.down_bitmap,SC_SHIFT))
+      Fs->draw_it=NULL;
     Adam("#include \"C:/Home/Drivers/MakeDrivers\";"
 	  "#include \"C:/Home/Net/MakeNetAll\";");
     try
       Adam("ExeFile(\"%s/NetBoot.HC\");",blkdev.home_dir);
     catch
       Fs->catch_except=TRUE;
-    ExeFile("~/Classic.HC");
+    try
+      ExeFile("~/Classic.HC");
+    catch {
+      Fs->draw_it=NULL;
+      "\nThe desktop couldn't start. This is a terminal: type Help; for help.\n";
+      PutExcept;
+      Fs->catch_except=TRUE;
+    }
+    Fs->draw_it=NULL;	//The desktop was closed: show the terminal
 }

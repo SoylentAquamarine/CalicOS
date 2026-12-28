@@ -99,7 +99,29 @@ edit('Demo/DolDoc/TextDemo.HC', ('\\"Genesis,1:1\\",\\"BF:Genesis,1:1\\"', '\\"W
      ('$LK,"Genesis,1:1",A="BF:Genesis,1:1"$', '$LK,"Welcome",A="FI:::/Doc/Welcome.DD"$'))
 edit('Misc/Tour/Tour9.IN', ('::/Misc/Bible.TXT.Z', '::/Doc/HolyC.DD.Z'), ('"new song"', '"function"'))
 edit('Misc/Tour/Tour6.IN', ('::/*;!*/Bible.TXT*', '::/*'))
-edit('HomeSys.HC', ('/*;!*/Bible.TXT*', '/*'))
+edit('HomeSys.HC', ('/*;!*/Bible.TXT*', '/*'),
+     # CalicOS clean start-up (docs/PROTECTION.md, "No more terminal windows"): one window, full
+     # screen with no border, showing the start-up screen until Once.HC starts the desktop in it.
+     # Command line and safe mode (boot menu 2 and 3) keep TempleOS's two terminals.
+     ('U0 StartUpTasks()\n{\n  CTask *user1,*user2;\n  user1=User;\n  user2=User;\n'
+      '  WinToTop(user1);\n  WinTileVert;\n',
+      'U0 BootLogoDraw(CTask *task,CDC *dc)\n'
+      '{//CalicOS start-up screen. Once.HC removes it if the desktop can\'t start.\n'
+      '  I64 w=task->pix_width,h=task->pix_height,x=w/2-90,y=h/2-32,i;\n'
+      '  dc->color=CYAN;\n  GrRect(dc,0,0,w,h);\n'
+      '  dc->color=DKGRAY;\n  GrRect(dc,x+4,y+4,180,64);\n'
+      '  dc->color=LTGRAY;\n  GrRect(dc,x,y,180,64);\n'
+      '  dc->color=BLUE;\n  GrRect(dc,x+2,y+2,176,14);\n'
+      '  dc->color=WHITE;\n  GrPrint(dc,x+8,y+5,"CalicOS");\n'
+      '  dc->color=BLACK;\n  GrPrint(dc,x+8,y+28,"Starting");\n'
+      '  for (i=0;i<ToI64(tS*3)%8;i++)\n    GrPrint(dc,x+72+i*8,y+28,".");\n'
+      '  GrPrint(dc,x+8,y+46,"SHIFT: show messages");\n}\n\n'
+      'U0 StartUpTasks()\n{\n  CTask *user1,*user2;\n  user1=User;\n'
+      '  if (sys_boot_blk==2 || sys_boot_blk==3) {\n    user2=User;\n'
+      '    WinToTop(user1);\n    WinTileVert;\n  } else {\n'
+      '    WinBorder(OFF,user1);\n'
+      '    WinHorz(0,TEXT_COLS-1,user1);\n    WinVert(0,TEXT_ROWS-1,user1);\n'
+      '    user1->draw_it=&BootLogoDraw;\n    WinToTop(user1);\n  }\n'))
 
 # ---- 5. The folder itself is no longer loaded ----
 edit('Adam/MakeAdam.HC', ('#include "::/Adam/God/GodExt"\n', ''), ('#include "God/MakeGod"\n', ''))

@@ -102,10 +102,10 @@ What it protects against: someone who sits down at the machine, starts it from a
 
 The cause is known. TempleOS opens **two terminal windows** at every start (`StartUpTasks` in `HomeSys.HC`). The first one runs `Once.HC`, and that starts our desktop. So the terminals are always seen first.
 
-- [ ] Start the desktop directly from the system's own start-up, and don't open the two terminals
-- [ ] Show one plain screen with the CalicOS logo from the moment the kernel starts until the desktop is ready. Start-up messages go to the boot log
-- [ ] **If something fails, show it.** A key held during start-up shows all messages, and a failed start ends in a terminal instead of a blank screen
-- [ ] The network, SSH and boot log must start exactly as before, without needing a terminal
+- [x] Start the desktop directly from the system's own start-up, and don't open the two terminals (28 Dec 2026: one window, `StartUpTasks` changed by tools/remove_features.py; boot menu 2 and 3 keep the two terminals)
+- [x] Show one plain screen with the CalicOS logo from the moment the kernel starts until the desktop is ready. Start-up messages go to the boot log (28 Dec 2026: `BootLogoDraw`, a simple panel for now; the real logo comes with full colour)
+- [x] **If something fails, show it.** (28 Dec 2026: SHIFT held shows the messages; a desktop that can't start leaves a terminal) A key held during start-up shows all messages, and a failed start ends in a terminal instead of a blank screen
+- [x] The network, SSH and boot log must start exactly as before, without needing a terminal (checked in VirtualBox, on the HP and on the MacBook)
 
 This is a small job and doesn't need accounts or ring 3. It can be done first.
 
