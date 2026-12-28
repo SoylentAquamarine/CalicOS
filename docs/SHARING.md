@@ -18,21 +18,20 @@ So each computer keeps its own users and passwords. What they exchange is:
 
 It feels merged, because you see everyone in one list. But a password never leaves the computer it belongs to.
 
-## The group: a Clowder
+## Trusted computers
 
-Steve, 28 December 2026: computers ignore each other unless they are in the group. There are levels of trust, and the names come from cats. The names here are suggestions. A *clowder* is the English word for a group of cats.
+Steve, 28 December 2026: computers ignore each other unless they are in the group, and there are levels of trust. Standard words, no cat names.
 
 | Level | Means | It can |
 |---|---|---|
-| **Stray** | Every computer we don't know | Nothing. It gets no answer at all, not even "no" |
-| **Neighbor** | Added, but kept at a distance | Be seen in Networking. Look in folders shared with it. Never change anything |
-| **Housemate** | A computer in the house | Also change files, where a share allows it |
-| **Littermate** | Our own machine, such as the HP and the MacBook | Also be offered as a choice for later things: messages, printing, updates. It still gets only what is shared |
+| **Not trusted** | Every computer we haven't added | Nothing. It gets no answer at all, not even "no" |
+| **Read only** | Added | Be seen in Networking, and open files in folders shared with it |
+| **Read and write** | Added, and trusted more | Also change files, where a share allows it |
 
-- A new computer starts as Neighbor. Moving up is a choice, made on this computer
+- A new computer starts as Read only. Moving up is a choice, made on this computer
 - Each side decides for itself. The HP can trust the MacBook more than the MacBook trusts the HP
 - No level gives full control or opens the command line. That stays with the SSH key that Claude Code uses
-- Friends of friends don't count. If A trusts B, and B trusts C, then C is still a Stray to A
+- Trust isn't passed on. If A trusts B, and B trusts C, then A still doesn't trust C
 
 ## Trusting a computer, and trusting a person
 
@@ -42,20 +41,20 @@ They are two different questions, and both must say yes.
 |---|---|---|
 | Question | Is this really the MacBook, and how far do I trust it? | Is this really Steve, and what may he open? |
 | Proved by | The computer's own key | The person's own key, unlocked when they log in there |
-| Decides | The **most** that anyone on it can do | Which folders, and look or change |
+| Decides | The **most** that anyone on it can do | Which folders, and read or write |
 
-**The smaller of the two wins.** Steve on a Neighbor can only look, even in a folder he may change from a Housemate.
+**The smaller of the two wins.** On a Read only computer, Steve can only read, even in a folder he may change from a Read and write one.
 
 - A computer's word is never enough. "This is Steve" counts only with Steve's own key. So a computer that has been broken into can't pretend to be people who aren't logged in there
 - What it can still do is misuse the person who **is** logged in there. That is why the computer's level is the limit
-- If a computer is lost or stolen, make it a Stray. Its key and the people's keys that were on it stop working everywhere you do this
+- If a computer is lost or stolen, remove it. Its key and the people's keys that were on it stop working everywhere you do this
 
 ## Adding a computer
 
-1. Networking, **Add to the Clowder**, type its address, such as 10.0.0.173
+1. Networking, **Add computer**, type its address, such as 10.0.0.173
 2. Both screens show the same short code. Someone says yes **on both**. This stops a stranger, or a computer in the middle, from joining in
 3. Each stores the other's public key. From then on the key says who it is. The address is only where to look, because addresses change
-4. It starts as a Neighbor. Each shows the other's people. You choose who is who: "Steve on the HP is me"
+4. It starts as Read only. Each shows the other's people. You choose who is who: "Steve on the HP is me"
 5. Remove a computer with one click, and it is locked out at once
 
 [Syncthing](https://docs.syncthing.net/dev/device-ids.html) works in much the same way: each device has a key, and both sides must add the other.
@@ -67,7 +66,7 @@ Right-click a folder, **Share**:
 | Choice | Options |
 |---|---|
 | With whom | Chosen people on chosen computers. Never "everyone" |
-| What they may do | **Look** (normal), or **look and change** |
+| What they may do | **Read** (normal), or **read and write** |
 | Until | Always, or a date |
 
 - **Nothing is shared at the start.** Adding a computer shares no files
@@ -95,11 +94,11 @@ The sharing service checks every path itself, after working out where it really 
 
 ## Order
 
-1. [ ] SFTP, look only, one shared folder, between the HP and the MacBook
-2. [ ] The Clowder: pairing with the code on both screens, and ignoring every Stray
+1. [ ] SFTP, read only, one shared folder, between the HP and the MacBook
+2. [ ] Trusted computers: pairing with the code on both screens, and ignoring every other computer
 3. [ ] The Networking applet and the Share window
 4. [ ] People: who is who, and choosing them for each share. The levels, and the rule that the smaller trust wins
-5. [ ] Look and change, recycle folder, log
+5. [ ] Read and write, recycle folder, log
 6. [ ] The Network place in the file window
 7. [ ] **A security review and attack tests before it is switched on** outside a test VM: wrong keys, odd paths, broken messages, a paired computer that turns hostile
 
