@@ -28,7 +28,8 @@ An item is ticked only when it works and is tested. Each one gets a design first
 - [x] Folder layout, step 1: our files out of Home into `System`, `etc` and `Logs`; the 26 MB word list gone. Tested in QEMU. See [docs/FILE-LAYOUT.md](docs/FILE-LAYOUT.md).
 - [x] Folder layout step 1 on the HP and the MacBook: both start from their own disks on it, desktop, mouse and network checked.
 - [ ] HP: the USB mouse sometimes never moves after start-up (twice today). The kernel now logs why; waiting for it to happen again.
-- [ ] Folder layout step 2: TempleOS's own folders, done by the build (plan in [docs/FILE-LAYOUT.md](docs/FILE-LAYOUT.md)).
+- [x] Folder layout step 2: TempleOS's own folders moved by the build (`tools/relayout.py`: 667 files, 4,966 paths rewritten). Image d70b244 starts to the desktop in VirtualBox and QEMU. See [docs/FILE-LAYOUT.md](docs/FILE-LAYOUT.md).
+- [ ] Step 2 on the HP and the MacBook: write the new image to the sticks, then update each internal disk from its stick.
 
 ## Next, in this order
 

@@ -134,7 +134,7 @@ our own files left `C:/Home`.
 A machine updated from an older system has its settings copied to `::/etc` once at start-up
 (`System/StartUp/Once.HC`); the old files stay as a spare.
 
-**Step 2, next:** TempleOS's own folders. Their paths are written about 3,300 times in some 400
+**Step 2, done 28 Dec 2026 in the build (image d70b244), tested in VirtualBox and QEMU:** TempleOS's own folders. Their paths are written about 3,300 times in some 400
 TempleOS files, most of them help links (`::/Kernel` 1,927 times, `::/Demo` 630, `::/Doc` 331,
 `::/Adam` 122, `::/Apps` 80, `::/Compiler` 43, `::/Misc` 37, `::/Tmp` 16). The kernel and the
 compiler are compiled from these paths at every build, so it is done by the build, not by hand:
@@ -144,6 +144,15 @@ compiler are compiled from these paths at every build, so it is done by the buil
 2. The same step writes a TempleOS script that moves the folders on the build disk, before the
    kernel and Adam are compiled.
 3. Then a VM, then the HP and the MacBook, like step 1.
+
+Found while building it: the boot installer running in Adam can't be loaded a second time (its
+`BootHD` defines `BHD_CODE`), so `relayout.py` also writes a renamed copy, `RelayoutBoot.HC`, that
+the build uses to compile and install the kernel from the new places. And TempleOS's install puts
+copies of its start-up files in Home (`MakeHome` among them), which are found first, so those are
+rewritten too. Our own `Home/Once.HC`, `HomeSys` and the personal files are left alone.
+
+Not done yet: `Home` to `C:/Users` (waits for accounts, roadmap item 13), and the build's last
+test (TempleHP) still finds an old-layout system on that VM's NVMe.
 
 | Today | Moves to |
 |---|---|
