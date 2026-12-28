@@ -54,9 +54,10 @@ An item is ticked only when it works and is tested. Each one gets a design first
 18. [ ] **Email.** Needs encryption, because it uses passwords.
 19. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
 20. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
-21. [ ] **The Development section.** An editor for Tabby C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
-22. [ ] **Networking: sharing between computers.** Add another CalicOS computer by its address, see its people, and share chosen folders with chosen people. Passwords stay where they are. See [docs/SHARING.md](docs/SHARING.md).
-23. [ ] **Clean up and speed up.** One shared copy of everything that was written more than once. See [Clean-up](#clean-up).
+21. [ ] **Grow Tabby C.** Version 1.1 and 1.2 add the pieces of C that are missing, without changing what old programs mean. See [docs/TABBY-C.md](docs/TABBY-C.md).
+22. [ ] **The Development section.** An editor for Tabby C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+23. [ ] **Networking: sharing between computers.** Add another CalicOS computer by its address, see its people, and share chosen folders with chosen people. Passwords stay where they are. See [docs/SHARING.md](docs/SHARING.md).
+24. [ ] **Clean up and speed up.** One shared copy of everything that was written more than once. See [Clean-up](#clean-up).
 
 ## Hardware, alongside
 
