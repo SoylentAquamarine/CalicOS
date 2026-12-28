@@ -63,8 +63,8 @@ This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#
 
 ### A. In VirtualBox, in the background
 
-1. [ ] **Know the screens.** Record every resolution the VM's firmware offers, the one we get, and how long a full redraw takes. The loader already prints the list. Do it with both UEFI and old BIOS start.
-2. [ ] **Separate the three parts.** Put today's 640x480 output behind the graphics layer and the framebuffer driver, with nothing looking different. The rest stands on this step.
+1. [x] **Know the screens.** VirtualBox done, 27 Dec 2026: see [Measured in VirtualBox](#measured-in-virtualbox). Record every resolution the VM's firmware offers, the one we get, and how long a full redraw takes. The loader already prints the list. Do it with both UEFI and old BIOS start.
+2. [x] **Separate the three parts.** VirtualBox done, 27 Dec 2026: the display driver is `kernel/GrDisp.HC`, see [Measured in VirtualBox](#measured-in-virtualbox). The window manager is still upstream's; it gets its own design in step 7. Put today's 640x480 output behind the graphics layer and the framebuffer driver, with nothing looking different. The rest stands on this step.
 3. [ ] **Higher resolution.** The loader picks the screen's own size, or one saved in Settings, instead of 640x480. A choice that doesn't work must go back to 640x480 by itself, like the try-once kernel does.
 4. [ ] **Full colour.** 32-bit colour for new drawing. The 16 colours stay for old programs.
 5. [ ] **Faster updates.** Redraw only the parts that changed. Look at write-combining memory for the framebuffer. Measure before and after.
@@ -72,6 +72,12 @@ This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#
 7. [ ] **Window manager.** Move, resize, overlap, minimise, switch between programs, with mouse and keyboard working everywhere. Gets its own design first.
 8. [ ] **Desktop.** Move the classic desktop onto it, with a working taskbar, and fonts and icons that suit a larger screen.
 9. [ ] **Display page in Settings**, a help page, and a guide.
+
+### Measured in VirtualBox
+
+- **Screens offered** (VMSVGA, VBoxVGA and VBoxSVGA alike, UEFI): 640x480 up to 7680x4320. The loader takes 640x480. Old BIOS start: VGA, 640x480, 16 colours.
+- **Full redraw** at 640x480, enlarged 1x: 0.9 ms. A redraw where nothing changed: 0.7 ms, because every dot is still compared. Plenty of room for larger screens.
+- **Display drivers** (`kernel/GrDisp.HC`): `disp_fb` (UEFI framebuffer) and `disp_vga` (plain VGA, upstream code). `disp_drv` is the one in use; the palette and the 30-a-second screen update go through it. A chip driver fills in its own `CDispDrv` and points `disp_drv` at it. `GrScrnW` and `GrScrnH` give the drawing size, so new code asks instead of assuming 640x480. Checked: UEFI chooses the framebuffer, old BIOS chooses VGA, and both desktops look as before.
 
 ### B. On the HP and the MacBook Pro
 
