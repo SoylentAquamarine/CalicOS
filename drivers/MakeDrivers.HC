@@ -22,6 +22,7 @@ Cd(__DIR__);;
 #include "VirtioPci"
 #include "VirtioScsi"
 #include "VirtioBlk"
+#include "VirtioInput"
 #include "LsiMpt"
 #include "BusLogic"
 #include "HwWin"
@@ -32,6 +33,7 @@ Cd(__DIR__);;
 HwScan;
 VirtioScsiFind;	//SCSI adapters: their disks get letters from L up
 VirtioBlkFind;
+VirtioInputFind;
 LsiMptFind;
 BusLogicFind;
 SoundStart;

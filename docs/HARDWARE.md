@@ -63,4 +63,4 @@ Every device has been looked at. The full table is in [QEMU-SWEEP.md](QEMU-SWEEP
 | Sound | AC97, intel-hda, ich9-intel-hda, sb16, ES1370 | virtio-sound, cs4231a, gus |
 | Disk | AHCI, NVMe, LSI SAS1068, virtio-blk, virtio-scsi | MegaRAID, LSI 53C895A, AM53C974, pvscsi, SD cards |
 | USB | UHCI, OHCI, EHCI, xHCI: keyboard, mouse, tablet, stick, also behind a USB 2 hub | USB 3 hubs, UAS |
-| Input | PS/2 | virtio input |
+| Input | PS/2, virtio keyboard and mouse (tablet found) | |

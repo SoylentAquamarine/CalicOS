@@ -98,7 +98,8 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 | QEMU device | Result |
 |---|---|
 | PS/2 keyboard and mouse (i8042) | Works |
-| virtio-keyboard, virtio-mouse, virtio-tablet (1AF4:1052) | No driver |
+| virtio-keyboard, virtio-mouse (1AF4:1052) | Works with `VirtioInput.HC` (new): keys and clicks sent through QEMU's monitor arrived (19 events), and a 40,30 move moved the pointer by 40,30 |
+| virtio-tablet (1AF4:1052) | Found by `VirtioInput.HC`. Moving it needs a VM with a window, as with VirtualBox's tablet |
 | vmmouse | SSH didn't answer. To look at |
 
 ## To do, most useful first
@@ -108,4 +109,4 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 3. ~~Intel 8255x~~: done. **igb** to do.
 4. ~~ES1370~~: done. **virtio-sound** to do.
 5. **MegaRAID**, **LSI 53C895A**, **pvscsi**, **AM53C974**, **SD cards**.
-6. **virtio input**, **vmxnet3**, **Tulip**. (~~NE2000~~: done.)
+6. **vmxnet3**, **Tulip**. (~~NE2000~~ and ~~virtio input~~: done.)
