@@ -243,16 +243,16 @@ I64 UsbS8(I64 b)
   return b;
 }
 
-U0 UsbMsRep(U8 *r,I64 n)
-{//Boot mouse report -> one 4-byte PS/2 IntelliMouse packet for MsHardHndlr.
-  I64 dx,dy,dz=0,b0;
-  if (n<3 || !ms_hard.fifo2) return;
-  dx=UsbS8(r[1]);
-  dy=-UsbS8(r[2]); //PS/2 y points up
-  if (n>=4) dz=-UsbS8(r[3]);
-  if (dz<-8) dz=-8;
-  if (dz>7) dz=7;
-  b0=8|r[0]&7;
+//A click is held down for at least USB_MS_HOLD ms. The window manager looks at the buttons 30 times
+//a second, so a shorter click (a MacBook trackpad's often is) could fall between two looks and be
+//lost. A release that comes too early is sent later, by UsbMsTick from UsbPoll.
+#define USB_MS_HOLD	80
+I64 usb_ms_bttn=0,usb_ms_down_t=0;
+Bool usb_ms_rel_due=FALSE;
+
+U0 UsbMsPkt(I64 bttns,I64 dx,I64 dy,I64 dz)
+{//One 4-byte PS/2 IntelliMouse packet for MsHardHndlr.
+  I64 b0=8|bttns&7;
   if (dx<0) b0|=0x10;
   if (dy<0) b0|=0x20;
   PUSHFD
@@ -265,8 +265,39 @@ U0 UsbMsRep(U8 *r,I64 n)
   FifoU8Ins(ms_hard.fifo2,b0);
   FifoU8Ins(ms_hard.fifo2,dx&0xFF);
   FifoU8Ins(ms_hard.fifo2,dy&0xFF);
-  FifoU8Ins(ms_hard.fifo2,dz&15|(r[0]&0x18)<<1);
+  FifoU8Ins(ms_hard.fifo2,dz&15|(bttns&0x18)<<1);
   POPFD
+}
+
+U0 UsbMsTick()
+{//The held-back release of a short click, when its time has come.
+  if (usb_ms_rel_due && cnts.jiffies-usb_ms_down_t>=USB_MS_HOLD && ms_hard.fifo2) {
+    usb_ms_rel_due=FALSE;
+    usb_ms_bttn&=~1;
+    UsbMsPkt(usb_ms_bttn,0,0,0);
+  }
+}
+
+U0 UsbMsRep(U8 *r,I64 n)
+{//Boot mouse report -> one 4-byte PS/2 IntelliMouse packet for MsHardHndlr.
+  I64 dx,dy,dz=0,b;
+  if (n<3 || !ms_hard.fifo2) return;
+  dx=UsbS8(r[1]);
+  dy=-UsbS8(r[2]); //PS/2 y points up
+  if (n>=4) dz=-UsbS8(r[3]);
+  if (dz<-8) dz=-8;
+  if (dz>7) dz=7;
+  b=r[0]&0x1F;
+  if (b&1) {
+    if (!(usb_ms_bttn&1))
+      usb_ms_down_t=cnts.jiffies;
+    usb_ms_rel_due=FALSE;
+  } else if (usb_ms_bttn&1 && cnts.jiffies-usb_ms_down_t<USB_MS_HOLD) {
+    b|=1;				//Too soon: keep it down, UsbMsTick lets go
+    usb_ms_rel_due=TRUE;
+  }
+  usb_ms_bttn=b;
+  UsbMsPkt(b,dx,dy,dz);
 }
 
 //USB tablets (VirtualBox's default pointer, touch screens): not boot mice, so their report
@@ -982,6 +1013,7 @@ public U0 UsbPoll()
     }
   }
   LPoll;
+  UsbMsTick;
   LBtr(&usb_lock,0);
 }
 
