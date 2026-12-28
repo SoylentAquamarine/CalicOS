@@ -547,7 +547,9 @@ d=(out/'Display.HC').read_text(encoding='latin1')
 old='U8 *raw_efi_fb=NULL;\n'
 assert d.count(old)==1
 d=d.replace(old,'''U0 GrSizeInit()
-{//The drawing size: the UEFI screen's own, in whole 8x8 text cells, at most 1920x1200.
+{//The drawing size: the one asked for in VIDEO.TXT (f[8],f[9], from the loader), else the UEFI
+//screen's own; never larger than the screen, in whole 8x8 text cells, at most 1920x1200. The
+//display driver enlarges a smaller picture to fill the screen (GrDisp.HC).
 //640x480 for old BIOS (VGA) start, or when the loader sets mode bit 0 (VIDEO.TXT "scaled").
   U32 *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
 	46*sizeof(CMemE820);
@@ -555,8 +557,14 @@ d=d.replace(old,'''U0 GrSizeInit()
   gr_width=640;
   gr_height=480;
   if (f[0]!='TEFI' || f[1]&1) return;
-  w=f[4]&~7;
-  h=f[5]&~7;
+  w=f[4];
+  h=f[5];
+  if (f[8]>=640 && f[9]>=480 && f[8]<=w && f[9]<=h) {
+    w=f[8];
+    h=f[9];
+  }
+  w&=~7;
+  h&=~7;
   if (w>1920) w=1920;
   if (h>1200) h=1200;
   if (w<640 || h<480) return;

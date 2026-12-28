@@ -20,6 +20,7 @@ Cd(__DIR__);;
 #include "BusLogic"
 #include "HwWin"
 #include "SoundWin"
+#include "DispWin"
 #include "../Help/MakeHelp"
 Cd(__DIR__);;
 HwScan;

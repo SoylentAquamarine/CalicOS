@@ -44,7 +44,8 @@ typedef struct __attribute__((packed)) {
   UINT32 sig, mode;
   UINT64 fb;
   UINT32 width, height, pitch, format;  // pitch in pixels; format 0 RGBX, 1 BGRX
-} TOS_EFI_INFO;
+  UINT32 draw_w, draw_h;  // drawing size asked for in \VIDEO.TXT, 0 if none (kernel GrSizeInit)
+} TOS_EFI_INFO;  // 40 bytes: the last two E820 entries of the kernel's table
 
 typedef struct __attribute__((packed)) { UINT64 base, len; UINT32 type; } E820;
 
@@ -179,13 +180,23 @@ static void mem_init_zero(UINT8 *k) {
 // \VIDEO.TXT (optional, read by read_video): "1440x900" asks for that GOP mode, so the
 // kernel draws at that size; "scaled" keeps 640x480 drawing, enlarged to fill the screen.
 // Without it: 640x480 when the firmware offers it, else the firmware's current mode.
-static UINT32 want_w, want_h, want_scaled, video_forced;  // forced: boot menu 4 or 5
+// \VIDEONEW.TXT (written by Settings, Display) is a size to try once: it is read and deleted,
+// and mode bit 1 tells the system, which asks whether to keep it and then writes \VIDEO.TXT.
+// If the screen never comes up, the next start uses \VIDEO.TXT again.
+static UINT32 want_w, want_h, want_scaled, want_trial, video_forced;  // forced: boot menu 4 or 5
 
 static void read_video(EFI_FILE_PROTOCOL *root) {
   EFI_FILE_PROTOCOL *f; char b[32]; UINTN n = sizeof(b) - 1, i = 0; UINT32 w = 0, h = 0;
-  if (video_forced || root->Open(root, &f, (CHAR16 *)L"\\VIDEO.TXT", 1, 0)) return;
-  if (f->Read(f, &n, b)) n = 0;
-  f->Close(f);
+  if (video_forced) return;
+  if (!root->Open(root, &f, (CHAR16 *)L"\\VIDEONEW.TXT", 3, 0)) {
+    if (f->Read(f, &n, b)) n = 0;
+    if (f->Delete(f)) return;  // not deleted: don't try it, or a bad size would repeat forever
+    want_trial = 1;
+  } else if (!root->Open(root, &f, (CHAR16 *)L"\\VIDEO.TXT", 1, 0)) {
+    if (f->Read(f, &n, b)) n = 0;
+    f->Close(f);
+  } else
+    return;
   b[n] = 0;
   if (b[0] == 's') { want_scaled = 1; return; }
   while (b[i] >= '0' && b[i] <= '9') w = w * 10 + (b[i++] - '0');
@@ -206,10 +217,17 @@ static void gop_setup(TOS_EFI_INFO *inf) {
       puts_("/"); putdec(mi->PixelFormat);
     }
   puts_("\n");
-  if (want_w)  // \VIDEO.TXT size
+  if (want_w) {  // \VIDEO.TXT size: that mode, else the smallest that holds it, else the current one.
+    UINT64 area = ~0ULL;  // The kernel draws at the size asked for, and the picture is enlarged.
     for (m = 0; m < g->Mode->MaxMode; m++)
       if (!g->QueryMode(g, m, &n, &mi) && mi->PixelFormat <= 1 &&
-          mi->HorizontalResolution == want_w && mi->VerticalResolution == want_h) { best = m; break; }
+          mi->HorizontalResolution >= want_w && mi->VerticalResolution >= want_h &&
+          (UINT64)mi->HorizontalResolution * mi->VerticalResolution < area) {
+        best = m;
+        area = (UINT64)mi->HorizontalResolution * mi->VerticalResolution;
+      }
+    if (best == 0xFFFFFFFF) best = g->Mode->Mode;
+  }
   if (best == 0xFFFFFFFF)
     for (m = 0; m < g->Mode->MaxMode; m++)
       if (!g->QueryMode(g, m, &n, &mi) && mi->PixelFormat <= 1 &&
@@ -221,7 +239,9 @@ static void gop_setup(TOS_EFI_INFO *inf) {
     return;
   }
   inf->sig = TOS_EFI_SIG;
-  inf->mode = want_scaled;  // bit 0: the kernel keeps 640x480 drawing (GrSizeInit)
+  inf->draw_w = want_w;
+  inf->draw_h = want_h;
+  inf->mode = want_scaled | want_trial << 1;  // bit 0: keep 640x480 drawing (GrSizeInit); bit 1: size on trial
   inf->fb = g->Mode->FrameBufferBase;
   inf->width = mi->HorizontalResolution;
   inf->height = mi->VerticalResolution;
