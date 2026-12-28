@@ -63,6 +63,7 @@ class CUsbDev
 CXhci *usb_hc=NULL;
 CUsbDev *usb_dev=NULL,*usb_stor=NULL;
 I64 usb_hc_cnt=0,usb_dev_cnt=0,usb_lock=0;
+I64 usb_ep_resets=0;	//For the log: how often an endpoint had to be restarted
 U32 usb_ev[4];
 Bool usb_raw=FALSE; //During boot: print straight to the screen
 #define USB_LOG_SIZE	0x8000
@@ -446,8 +447,11 @@ U0 UsbIntrEvt(CXhci *h,U32 *ev)
 	else
 	  UsbMsRep(d->ctl+192,8-ev[2]&0xFFFFFF);
 	UsbMsQue(d);
-      } else
+      } else {
+	if (!d->ms_halted && usb_ep_resets<8)
+	  UsbLog("USB port %d: mouse transfer error, code %d\n",d->port+1,cc);
 	d->ms_halted=TRUE;
+      }
       return;
     }
     }
@@ -505,11 +509,15 @@ I64 XCmd(CXhci *h,I64 d0,I64 d1,I64 d2,I64 d3)
 }
 
 U0 UsbEpReset(CUsbDev *d,I64 dci,CUsbRing *r)
-{//Clear a halted endpoint and restart its ring where we stand.
+{//Clear a halted endpoint and restart its ring where we stand. The first few are logged with
+//both command results (1 is success), to find the HP's mouse that sometimes never moves.
   CXhci *h=d->hc;
-  XCmd(h,0,0,0,14<<10|dci<<16|d->slot<<24);
-  XCmd(h,(r->trb+r->idx*4)(I64)&0xFFFFFFFF|r->cyc,
+  I64 a,b;
+  a=XCmd(h,0,0,0,14<<10|dci<<16|d->slot<<24);
+  b=XCmd(h,(r->trb+r->idx*4)(I64)&0xFFFFFFFF|r->cyc,
 	(r->trb+r->idx*4)(I64)>>32,0,16<<10|dci<<16|d->slot<<24);
+  if (usb_ep_resets++<8)
+    UsbLog("USB port %d: endpoint %d restarted, reset %d, dequeue %d\n",d->port+1,dci,a,b);
 }
 
 Bool XUsbCtl(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf)
@@ -1046,9 +1054,10 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
     d->dci_ms=0;
   }
   if (d->dci_ms) {
-    if (!d->ms_abs)
-      UsbCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL); //Boot protocol: mice only
-    UsbCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL);
+    if (!d->ms_abs && !UsbCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL)) //Boot protocol: mice only
+      UsbLog("USB port %d: mouse refused boot protocol\n",port+1);
+    if (!UsbCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL))
+      UsbLog("USB port %d: mouse refused set idle\n",port+1);
     if (d->ms_abs)
       UsbLog("USB tablet on port %d\n",port+1);
     else
