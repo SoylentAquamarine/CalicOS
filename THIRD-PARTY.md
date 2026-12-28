@@ -20,6 +20,7 @@ The drivers, network, settings and help pages were written for this project, fro
 | [SQLite](https://www.sqlite.org/copyright.html) | A database | Public domain | Its copyright page, 27 December 2026 | Nothing |
 | [doomgeneric](https://github.com/ozkl/doomgeneric), from id Software's [Doom source](https://github.com/id-Software/DOOM) | Doom, the program | GPL version 2 | Yes, both licence files, 27 December 2026 | Publish its full source with our changes, under the same licence. Keep it a separate program, not mixed into CalicOS's own code |
 | [Freedoom](https://github.com/freedoom/freedoom) | Free levels, pictures and sounds for Doom | BSD style | Yes, its licence file, 27 December 2026 | Keep the copyright line and the licence text |
+| [musl](https://musl.libc.org/about.html) | C library for ring 3 programs | MIT | Its website, 27 December 2026. Not yet its licence file | Keep the copyright line and the licence text |
 | [Monocypher](https://monocypher.org/) | Small encryption library, under 2,000 lines, needs no C library | CC0 (public domain) or BSD 2-clause | Its website, 27 December 2026. Not yet its licence file | Nothing under CC0. Not TLS by itself |
 | [Shrine](https://github.com/minexew/Shrine), [ZealOS](https://github.com/Zeal-Operating-System/ZealOS) | Ideas from other TempleOS relatives | ZealOS: Unlicense. Shrine: see its LICENSE file | ZealOS yes, Shrine no | Credit them if we use anything |
 

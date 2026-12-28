@@ -1,0 +1,135 @@
+# Ring 3, users and login: design
+
+Status: first design, 27 December 2026. Nothing here is built. Steve set the direction and asked for the details to be worked out for him. The choices marked **Steve** at the end are his.
+
+## What Steve decided
+
+- New programs run in ring 3, following Linux's standards.
+- Old programs keep ring 0 for now, so they still work. They move out over time.
+- CalicOS starts at a login screen, then goes straight to the desktop. No terminal windows appear on the way.
+- User accounts with passwords, kept in an encrypted store that is unlocked by logging in.
+- A **Guest** button, with limited access.
+- One person uses the machine at a time.
+
+## In plain words
+
+The processor has levels, called rings. Ring 0 can do anything. Ring 3 can only use its own memory, and has to ask the system for everything else. Windows, Linux and macOS all use these two. TempleOS uses only ring 0.
+
+**The honest limit:** any program in ring 0 can get past everything on this page. So real protection covers only what runs in ring 3, and gets better as more moves there.
+
+## Part 1: Ring 3
+
+### What TempleOS already has
+
+- Ring 3 entries in its processor tables, and a small demo that enters ring 3 and comes back (`Demo/Lectures/Ring3.HC`).
+- A separate stack for coming back into ring 0, for each core (`TSSNew` in `Kernel/MultiProc.HC`).
+
+### What stands in the way
+
+- **All memory is marked as open to ring 3** (`Kernel/Mem/PageTables.HC`). A ring 3 program today could still read and change everything. This has to be closed first.
+- The task switcher always returns to ring 0 (`Kernel/Sched.HC`).
+- The order of the processor table entries doesn't suit the fast system call instructions.
+
+### The design
+
+| Part | Choice | Why |
+|---|---|---|
+| Asking the system for something | The `syscall` instruction, with Linux's x86-64 numbers, registers and error codes | A known standard. Existing C libraries already speak it |
+| Which requests | A small set of Linux's. Anything else gets "not supported" | Less to build and to attack |
+| CalicOS extras (windows, sound) | Their own number range, well away from Linux's | No clashes |
+| C library | [musl](https://musl.libc.org/about.html), MIT licence, unchanged if possible | Replaces writing our own. It needs only Linux's system calls |
+| Program files | ELF, self-contained, able to load at any address (static-PIE) | No separate libraries to manage |
+| Memory | Each program gets its own page tables. The kernel stays where it is. Programs are placed far above it | TempleOS uses the low addresses for itself. Ordinary Linux programs expect to load there, so they must be built as static-PIE |
+| Protection | Kernel memory closed to ring 3. A program's data can't be run as code, and its code can't be changed | Standard practice |
+| Pointers from programs | Checked and copied before use, every time | The commonest way a kernel is broken into |
+| Files and network | Each program has a list of what it may reach. The system checks it | The browser gets the internet but not your files |
+
+**A test done for this design:** a small C program that uses memory, writes a file and prints, built with musl as static-PIE, needed only ten different system calls. So the first set can be small. A few simple Linux programs built this way may even run unchanged. Most won't, and that isn't a goal.
+
+**It helps multitasking.** A program in ring 3 never holds the system's locks while running its own code. So it can be interrupted safely at any moment. See [Preemptive multitasking](../ROADMAP.md#preemptive-multitasking).
+
+### Steps
+
+1. [ ] Close kernel memory to ring 3, and check that everything old still works
+2. [ ] Let the task switcher return to ring 3. Give each program its own page tables
+3. [ ] One program that only prints a line and ends, through `syscall`
+4. [ ] Bad programs: read kernel memory, use forbidden instructions, pass bad pointers, loop for ever. Each is stopped, and the system carries on
+5. [ ] The ELF loader and musl, then files, memory and time
+6. [ ] Permissions for files and network
+7. [ ] Windows, mouse, keyboard and sound from ring 3
+8. [ ] The first real programs. The browser and email only ever run here
+
+### Moving old programs out of ring 0
+
+HolyC programs call the kernel directly and share its memory, so they can't simply be switched over.
+
+1. New C programs start in ring 3 from the first day.
+2. A HolyC library offers the common functions under the same names, but through system calls. A program built against it can run in ring 3.
+3. Programs move over one at a time. What can't move is marked as an old program and needs the Owner's permission.
+4. The HolyC command line, drivers and compiler stay in ring 0 for the longest, perhaps always. That is the TempleOS part of CalicOS.
+
+### Check later
+
+Some processors have flaws that let ring 3 read kernel memory in spite of all this (Meltdown and its relatives). Check both machines, the 2009 MacBook Pro above all, before relying on ring 3 there against hostile programs.
+
+## Part 2: Accounts
+
+| Account | Can |
+|---|---|
+| **Owner** | Everything: settings, updates, drivers, the HolyC command line, old programs |
+| **User** | Their own files and ring 3 programs. Old programs and the command line only if the Owner allows it, because those can do anything |
+| **Guest** | A few chosen ring 3 programs and an empty temporary folder, wiped at the end. No settings, no command line, no old programs, no other people's files. Network off unless the Owner allows it |
+
+**Guest can't be real before ring 3.** While everything runs in ring 0, a guest who can start one old program or a command line has the whole machine. So the button comes after Part 1. Until then it would only look safe.
+
+File ownership: neither RedSea nor FAT32 records who owns a file. We don't change the disk format. The system keeps rules per folder instead: each person's folder is theirs.
+
+### Passwords and the encrypted store
+
+- **The password itself is never stored**, not even encrypted. Only the result of a deliberately slow calculation is, with a different random value for each person. We use **Argon2id**, with at least the settings [OWASP recommends](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) (19 MiB of memory, 2 rounds). [Monocypher](https://monocypher.org/) has it.
+- **Each person has a vault**: their files, saved keys and account details, encrypted with a random key of its own. The password unlocks that key. Changing the password doesn't mean encrypting everything again.
+- **The names on the login screen are readable without a password.** They have to be shown before anyone logs in. Everything else about a person is inside the vault.
+- Logging out, locking or switching off wipes the key from memory. While you are logged in, a ring 0 program can still read the vault.
+- **Wrong passwords** make you wait longer each time.
+- **A forgotten password means the vault is lost**, unless you have the recovery code. It is shown once when the account is made, to write on paper.
+- The vault is the protected place that an API key could later be kept in, once the programs that run beside it are in ring 3. See [Developer platform and AI](../ROADMAP.md#developer-platform-and-ai).
+
+What it protects against: someone who sits down at the machine, starts it from a memory stick, or takes the disk out can't read the vaults. They could still change the system files, which aren't encrypted. Checking for that comes later.
+
+## Part 3: Start-up and login
+
+### No more terminal windows
+
+The cause is known. TempleOS opens **two terminal windows** at every start (`StartUpTasks` in `HomeSys.HC`). The first one runs `Once.HC`, and that starts our desktop. So the terminals are always seen first.
+
+- [ ] Start the desktop directly from the system's own start-up, and don't open the two terminals
+- [ ] Show one plain screen with the CalicOS logo from the moment the kernel starts until the desktop is ready. Start-up messages go to the boot log
+- [ ] **If something fails, show it.** A key held during start-up shows all messages, and a failed start ends in a terminal instead of a blank screen
+- [ ] The network, SSH and boot log must start exactly as before, without needing a terminal
+
+This is a small job and doesn't need accounts or ring 3. It can be done first.
+
+### Then the login screen
+
+1. Power on, logo, login screen: the names, a password box, a Guest button (when it is real), restart and switch off.
+2. After the password: straight to the desktop.
+3. Lock screen: by hand, and after a time without use.
+4. The keys TempleOS reacts to everywhere (Ctrl-Alt-T opens a terminal, Ctrl-Alt-X ends a program, Ctrl-Alt-D opens the debugger) must do nothing on the login and lock screens.
+5. First start on a new machine: make the Owner account.
+
+### Claude Code must not be locked out
+
+SSH starts before anyone logs in and keeps using its key, so Claude Code can still update and restart the HP and the MacBook. That also means the SSH key opens the whole machine without a password. It can't open a vault that is locked. A development build can log in by itself, and says so on the screen.
+
+## Order
+
+1. No more terminal windows at start-up
+2. Ring 3, steps 1 to 6
+3. Accounts, vaults and the login screen for the Owner
+4. The Guest button and other users
+
+## For Steve
+
+- Should the HP and MacBook log in by themselves while they are development machines? Suggested: yes.
+- Should a guest have the internet? Suggested: no.
+- How long before the screen locks? Suggested: 10 minutes, and never on development machines.
