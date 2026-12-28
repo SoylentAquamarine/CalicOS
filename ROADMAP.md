@@ -183,6 +183,7 @@ Described by Steve on 27 December 2026.
 
 ### Everything you can control has a picture
 
+- [ ] **Small interactive applets**, not text pages: sliders, check boxes and buttons whose effect you see at once. The mouse applet is made first, as the example. List, Start menu and how settings are stored: [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md)
 - [ ] **Control Panel:** the Settings folder grows into this. Every part of the system that can be controlled has an icon, a window and a short status, such as "On" or "3 programs". Nobody should need to type a command for everyday things
 - [ ] **The icon comes with the part, never before it.** A new part isn't finished until it adds its own icon, settings window and help page. There are no empty icons for things that don't exist yet. Settings already works this way: each part calls `SettingAdd` (see [settings/README.md](settings/README.md))
 - [ ] **One way to control things.** Each part offers a small set of actions: show its state, change a setting, start, stop. The Control Panel, the command line and Claude all use the same ones, so nothing is built twice and permissions are checked in one place
