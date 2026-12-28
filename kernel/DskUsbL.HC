@@ -236,7 +236,9 @@ I64 EPortReset(CUsbLHc *h,I64 p)
   v&=~0x2E;
   XWr(h->op,off,v|0x100);
   Busy(50000);
-  XWr(h->op,off,v&~0x100);
+  //End the reset from a fresh read, keeping "enabled" (bit 2): VirtualBox sets it at once,
+  //and writing it as 0 turns the port off again. The change bits (1, 3, 5) are written 0.
+  XWr(h->op,off,XRd(h->op,off)&~0x12A);
   XWait(h->op,off,0x100,0,0.1);
   Busy(5000);
   v=XRd(h->op,off);
@@ -736,7 +738,10 @@ U0 LPoll()
       if (d->ep_ms) {
 	n=LIntrDone(d,TRUE);
 	if (n!=-1) {
-	  if (n>=3) UsbMsRep(d->ctl+192,n);
+	  if (d->ms_abs)
+	    UsbTabRep(d->ctl+192,n);
+	  else if (n>=3)
+	    UsbMsRep(d->ctl+192,n);
 	  LIntrQue(d,TRUE);
 	}
       }
@@ -775,8 +780,10 @@ Bool LCfgEps(CUsbDev *d,U8 *c,I64 len)
 	if (pro==1 && !d->ep_intr) {
 	  d->iface=c[i+2]; cur=USBK_KBD;
 	} else if (pro==2 && !d->ep_ms) {
-	  d->ms_iface=c[i+2]; cur=USBK_MS;
+	  d->ms_iface=c[i+2]; cur=USBK_MS; d->ms_abs=FALSE;
 	}
+      } else if (cls==3 && !sub && !d->ep_ms && d->kind!=USBK_STOR) {
+	d->ms_iface=c[i+2]; cur=USBK_MS; d->ms_abs=TRUE; //Maybe a tablet: checked after config
       }
     } else if (c[i+1]==5 && cur) {
       a=c[i+2];
@@ -944,10 +951,18 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
     UsbLog("USB keyboard %d\n",addr);
     LIntrQue(d,FALSE);
   }
+  if (d->ep_ms && d->ms_abs && !UsbTabSetup(d,&LCtl)) {
+    UsbLog("USB %d: HID device, not a pointer we know\n",addr);
+    d->ep_ms=0;
+  }
   if (d->ep_ms) {
-    LCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL);
+    if (!d->ms_abs)
+      LCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL); //Boot protocol: mice only
     LCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL);
-    UsbLog("USB mouse %d\n",addr);
+    if (d->ms_abs)
+      UsbLog("USB tablet %d\n",addr);
+    else
+      UsbLog("USB mouse %d\n",addr);
     LIntrQue(d,TRUE);
   }
   if (d->kind==USBK_STOR && !usb_stor && l_stor_init) {

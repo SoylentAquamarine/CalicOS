@@ -49,7 +49,7 @@ class CUsbDev
   I64 dci_in,dci_out,dci_intr,ep_in,ep_out,tag,blks,dci_ms,ms_iface;
   U8 last[8];
   I64 rpt_key;
-  Bool halted,ms_halted;
+  Bool halted,ms_halted,ms_abs; //ms_abs: a tablet (absolute HID pointer), see UsbTabRep
   F64 rpt_time;
 //EHCI, OHCI, UHCI devices only (hc is NULL then):
   CUsbLHc *lhc;
@@ -269,6 +269,128 @@ U0 UsbMsRep(U8 *r,I64 n)
   POPFD
 }
 
+//USB tablets (VirtualBox's default pointer, touch screens): not boot mice, so their report
+//layout comes from their HID report descriptor. Only what a pointer needs is read: buttons,
+//absolute X and Y, the wheel. One tablet at a time.
+class CUsbTab
+{
+  Bool on;
+  I64 id,bt_off,bt_n,x_off,x_size,x_max,y_off,y_size,y_max,w_off,w_size;
+};
+CUsbTab usb_tab;
+
+I64 UsbTabBits(U8 *r,I64 n,I64 off,I64 size)
+{//Little-endian bit field of a report; 0 if it lies past the end.
+  I64 i,v=0;
+  if (size<1 || size>32 || (off+size+7)/8>n) return 0;
+  for (i=0;i<size;i++)
+    if (r[(off+i)>>3]&(1<<((off+i)&7)))
+      v|=1<<i;
+  return v;
+}
+
+Bool UsbTabParse(U8 *d,I64 n)
+{//Walk the report descriptor's short items. TRUE if it has absolute X and Y.
+  I64 i=0,k,tag,sz,v,page=0,rsize=0,rcount=0,lmax=0,off=0,id=0,nu=0,umin=0,uu,u[16];
+  MemSet(&usb_tab,0,sizeof(CUsbTab));
+  while (i<n) {
+    tag=d[i];
+    if (tag==0xFE) break; //Long item: not used by pointers
+    sz=tag&3;
+    if (sz==3) sz=4;
+    v=0;
+    for (k=0;k<sz && i+1+k<n;k++)
+      v|=d[i+1+k]<<(8*k);
+    switch (tag&0xFC) {
+      case 0x04: page=v; break; //Usage page
+      case 0x74: rsize=v; break; //Report size
+      case 0x94: rcount=v; break; //Report count
+      case 0x24: lmax=v; break; //Logical maximum
+      case 0x84: //Report ID: fields count from the byte after it
+	if (!usb_tab.x_size) {
+	  id=v;
+	  off=0;
+	}
+	break;
+      case 0x08: if (nu<16) u[nu++]=v; break; //Usage
+      case 0x18: umin=v; break; //Usage minimum
+      case 0x80: //Input
+	if (!(v&1)) { //Data, not padding
+	  if (page==9 && !usb_tab.bt_n) {
+	    usb_tab.bt_off=off;
+	    usb_tab.bt_n=rcount;
+	  } else if (page==1)
+	    for (k=0;k<rcount;k++) {
+	      uu=umin+k;
+	      if (k<nu) uu=u[k];
+	      if (uu==0x30 && !(v&4) && !usb_tab.x_size) {
+		usb_tab.x_off=off+k*rsize;
+		usb_tab.x_size=rsize;
+		usb_tab.x_max=lmax;
+		usb_tab.id=id;
+	      } else if (uu==0x31 && !(v&4) && !usb_tab.y_size) {
+		usb_tab.y_off=off+k*rsize;
+		usb_tab.y_size=rsize;
+		usb_tab.y_max=lmax;
+	      } else if (uu==0x38 && !usb_tab.w_size) {
+		usb_tab.w_off=off+k*rsize;
+		usb_tab.w_size=rsize;
+	      }
+	    }
+	}
+	off+=rsize*rcount;
+	nu=0;
+	umin=0;
+	break;
+      case 0x90: //Output
+      case 0xB0: //Feature
+      case 0xA0: //Collection
+      case 0xC0: //End collection
+	nu=0;
+	umin=0;
+	break;
+    }
+    i+=1+sz;
+  }
+  if (usb_tab.x_max<=0 && usb_tab.x_size) usb_tab.x_max=(1<<usb_tab.x_size)-1;
+  if (usb_tab.y_max<=0 && usb_tab.y_size) usb_tab.y_max=(1<<usb_tab.y_size)-1;
+  usb_tab.on=usb_tab.x_size && usb_tab.y_size;
+  return usb_tab.on;
+}
+
+U0 UsbTabRep(U8 *r,I64 n)
+{//Tablet report -> pointer position and buttons.
+  I64 x,y,b=0,w=0,z=ms.pos.z;
+  if (!usb_tab.on) return;
+  if (usb_tab.id) {
+    if (n<1 || r[0]!=usb_tab.id) return;
+    r++;
+    n--;
+  }
+  x=UsbTabBits(r,n,usb_tab.x_off,usb_tab.x_size);
+  y=UsbTabBits(r,n,usb_tab.y_off,usb_tab.y_size);
+  if (usb_tab.bt_n)
+    b=UsbTabBits(r,n,usb_tab.bt_off,MinI64(usb_tab.bt_n,3));
+  if (usb_tab.w_size) {
+    w=UsbTabBits(r,n,usb_tab.w_off,usb_tab.w_size);
+    if (w&(1<<(usb_tab.w_size-1))) w-=1<<usb_tab.w_size; //Signed
+    z-=w;
+  }
+  if (x>usb_tab.x_max) x=usb_tab.x_max;
+  if (y>usb_tab.y_max) y=usb_tab.y_max;
+  MsSet(x*GR_WIDTH/(usb_tab.x_max+1),y*GR_HEIGHT/(usb_tab.y_max+1),z,b&1,(b>>1)&1);
+}
+
+Bool UsbTabSetup(CUsbDev *d,Bool (*ctl)(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf))
+{//Read and parse a tablet's HID report descriptor. FALSE: not a pointer we understand.
+  U8 *b=CAlloc(512);
+  Bool res=FALSE;
+  if ((*ctl)(d,0x81,6,0x2200,d->ms_iface,256,b))
+    res=UsbTabParse(b,256);
+  Free(b);
+  return res;
+}
+
 U0 UsbIntrEvt(CXhci *h,U32 *ev)
 {
   I64 i,cc=ev[2]>>24,dci=ev[3]>>16&31;
@@ -286,7 +408,10 @@ U0 UsbIntrEvt(CXhci *h,U32 *ev)
     }
     if (d->dci_ms && d->dci_ms==dci) {
       if (cc==1 || cc==13) {
-	UsbMsRep(d->ctl+192,8-ev[2]&0xFFFFFF);
+	if (d->ms_abs)
+	  UsbTabRep(d->ctl+192,8-ev[2]&0xFFFFFF);
+	else
+	  UsbMsRep(d->ctl+192,8-ev[2]&0xFFFFFF);
 	UsbMsQue(d);
       } else
 	d->ms_halted=TRUE;
@@ -513,8 +638,10 @@ Bool UsbCfgEps(CUsbDev *d,U8 *c,I64 len)
 	if (pro==1 && !d->dci_intr) {
 	  d->iface=c[i+2]; cur=USBK_KBD;
 	} else if (pro==2 && !d->dci_ms) {
-	  d->ms_iface=c[i+2]; cur=USBK_MS;
+	  d->ms_iface=c[i+2]; cur=USBK_MS; d->ms_abs=FALSE;
 	}
+      } else if (cls==3 && !sub && !d->dci_ms && d->kind!=USBK_STOR) {
+	d->ms_iface=c[i+2]; cur=USBK_MS; d->ms_abs=TRUE; //Maybe a tablet: checked after config
       }
     } else if (c[i+1]==5 && cur && c[i+3]&3>=2) {
       a=c[i+2];
@@ -795,10 +922,18 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed)
     UsbLog("USB keyboard on port %d\n",port+1);
     UsbIntrQue(d);
   }
+  if (d->dci_ms && d->ms_abs && !UsbTabSetup(d,&UsbCtl)) {
+    UsbLog("USB port %d: HID device, not a pointer we know\n",port+1);
+    d->dci_ms=0;
+  }
   if (d->dci_ms) {
-    UsbCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL);
+    if (!d->ms_abs)
+      UsbCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL); //Boot protocol: mice only
     UsbCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL);
-    UsbLog("USB mouse on port %d\n",port+1);
+    if (d->ms_abs)
+      UsbLog("USB tablet on port %d\n",port+1);
+    else
+      UsbLog("USB mouse on port %d\n",port+1);
     UsbMsQue(d);
   }
   if (d->kind==USBK_STOR && !usb_stor) {

@@ -1,0 +1,53 @@
+# VirtualBox hardware sweep: results
+
+Tested 27 December 2026 with VirtualBox 7.2.8 on the Linux box, in a VM of its own (`CalicVideo`, 2 CPUs, 2 GB, UEFI unless noted). The image was the CalicOS build with the SATA-marked kernel. See the plan in [ROADMAP.md](../ROADMAP.md#virtualbox-hardware-sweep).
+
+**Passing in VirtualBox doesn't prove a driver on a real card.**
+
+## Results
+
+| Kind | VirtualBox device | PCI ID | Driver | Result | How it was checked |
+|---|---|---|---|---|---|
+| Video | VBoxVGA | 80EE:BEEF | firmware framebuffer / VGA | Works, UEFI and BIOS | Desktop on screen. No chip driver yet (VIDEO.md step 6) |
+| Video | VMSVGA | 15AD:0405 | firmware framebuffer / VGA | Works, UEFI and BIOS | Same |
+| Video | VBoxSVGA | 80EE:BEEF | firmware framebuffer / VGA | Works, UEFI and BIOS | Same |
+| Network | PCnet-PCI II Am79C970A | 1022:2000 | `PCnet.HC` (new) | Works | DHCP, then SSH in and run a command |
+| Network | PCnet-FAST III Am79C973 | 1022:2000 | `PCnet.HC` (new) | Works | Same |
+| Network | Intel 82540EM | 8086:100E | `E1000.HC` | Works | Same |
+| Network | Intel 82543GC | 8086:1004 | `E1000.HC` (ID added) | Works | Same |
+| Network | Intel 82545EM | 8086:100F | `E1000.HC` | Works | Same |
+| Network | virtio-net | 1AF4:1000 | `VirtioNet.HC` (new) | Works | Same |
+| Sound | Intel HD Audio | 8086:2668 | `HDA.HC` (new) | Works | Plays in real time: 21 blocks of 2048 frames a second at 44.1 kHz |
+| Sound | AC97 | 8086:2415 | `AC97.HC` | Works | Same |
+| Sound | Sound Blaster 16 | ISA | `SB16.HC` | Works | Blocks played |
+| Storage | AHCI (SATA) | 8086:2829 | kernel `DskAhci.HC` | Works | Boot disk, and a second disk as E: |
+| Storage | NVMe | 80EE:4E56 | kernel `DskNVMe.HC` | Works | Second disk as L: |
+| Storage | PIIX4 IDE | 8086:7111 | TempleOS ATA | Works after a kernel fix | Disk as I:, file read. It used to take C: and break the boot |
+| Storage | PIIX3, ICH6 IDE | | TempleOS ATA | Same driver as PIIX4 | Not checked separately |
+| Storage | virtio-scsi | 1AF4:1048 | `VirtioScsi.HC` + `Scsi.HC` (new) | Works | Disk as L: |
+| Storage | LSI Logic (53C1030) | 1000:0030 | `LsiMpt.HC` + `Scsi.HC` (new) | Works | Disk as L: |
+| Storage | LSI Logic SAS (SAS1068) | 1000:0054 | `LsiMpt.HC` + `Scsi.HC` (new) | Works | Disk as L: |
+| Storage | BusLogic BT-958 | 104B:1040 | `BusLogic.HC` + `Scsi.HC` (new) | Works | Disk as L:, 300 KB written and read back |
+| Storage | Floppy | | none | Not done | TempleOS has no floppy driver |
+| Start-up | UEFI and old BIOS | | loader / BootMHD | Both work | All three video cards, both ways |
+
+USB results are added below once tested.
+
+## What the sweep found besides drivers
+
+- **The network fence blocks VirtualBox NAT.** NAT hands out 10.0.2.x, which the temporary fence refuses, so DHCP never finished. The fence stays as it is. The VM's NAT network is set to 10.77.0.0/24, which is inside it: `VBoxManage modifyvm VM --natnet1 10.77.0.0/24`.
+- **An IDE disk took C:.** The build's kernel configuration mounts the IDE disk at port 1F0 as C:. A kernel loaded from SATA or NVMe now moves such disks to I: (`AtaMoveOff` in `kernel/kernel_overlay.py`). IDE-booted VMs keep their C:.
+- **The boot log needed a USB stick.** With none, it now goes to C:.
+- **HolyC globals aren't zeroed.** A global struct used as "already set up" held garbage, and the first virtio driver crashed in `MemSet`. Set every global that is tested before use.
+- **Some devices refuse 64-bit register writes.** virtio-scsi ignored its queue addresses until each was written as two 32-bit halves.
+- **The boot log on disk can lag.** In the sweep script the VM is switched off hard, and a later rewrite of BootLog.TXT sometimes never reached the disk. Check over SSH in the running VM instead.
+
+## Adding a driver: the procedure
+
+1. **Give the device its own VM run.** Attach only that device, and boot the CalicOS image with the SATA-marked kernel. `tools/vbox/sweep.sh VM LABEL WAIT -- modifyvm-args` boots it, takes a screenshot and copies the logs out.
+2. **Find it.** The boot log's PCI list shows vendor:device, class and BARs. Look at what the BARs are: I/O ports (bit 0 set) or memory, and 32 or 64 bits.
+3. **Copy the closest driver.** Network: `E1000.HC` (memory) or `PCnet.HC` (ports). Sound: `AC97.HC` (interrupt) or `HDA.HC` (polled). Disk: `Scsi.HC` plus a transport such as `BusLogic.HC`. A driver registers with `HwDriverAdd` and fills in the functions for its kind.
+4. **Keep the safety rules** written at the top of each driver. The device writes only into buffers we set up; data is copied before it is looked at; lengths are checked; no interrupts unless needed; and on stop, the device must not touch memory.
+5. **Test it live without rebuilding.** Put the file in the VM disk's `C:/Home/Drivers` (with qemu-nbd while the VM is off), boot, and SSH in through the NAT port forward. You can call the driver's functions by hand from there.
+6. **Test what the user would do:** SSH over the network card, sound actually playing, a file written and read back on the disk.
+7. **Record the result** in the table above. Only changes to `kernel/` need a full image build (`tools/build-image.sh`).
