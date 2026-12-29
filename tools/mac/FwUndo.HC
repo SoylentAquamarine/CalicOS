@@ -1,0 +1,1 @@
+U8 *n[6]={"Net","NetCfg","NetCmd","NetTCP","NetTCPTest","MakeNetAll"};I64 i;U8 a[64],b[64];for (i=0;i<6;i++) {StrPrint(a,"C:/Home/Net/%s.OLD",n[i]);StrPrint(b,"C:/Home/Net/%s.HC",n[i]);Copy(a,b);}Copy("C:/Home/Ssh/Ssh.OLD","C:/Home/Ssh/Ssh.HC");Del("C:/Home/Net/Fw.HC");"Undone. Restart the Mac.\n";

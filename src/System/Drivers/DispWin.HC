@@ -1,0 +1,393 @@
+#help_index "Devices;Display"
+//DispWin.HC - Display settings, in the Settings folder: screen size, colours, display driver.
+//Laid out like Windows 95's Display Properties, drawn with the system font.
+//
+//How a new screen size is used (docs/VIDEO.md, step 3):
+//- "Screen size" is the size CalicOS draws at. The display driver enlarges it to fill the screen,
+//  as a flat screen does, so the slider offers the usual sizes up to the screen's own.
+//- Only the firmware can change the screen's own mode, and only before CalicOS starts. The UEFI
+//  loader writes the modes it offers into C:/TOSLOAD.TXT ("GOP modes"); those are on the slider
+//  too, and the loader picks the smallest mode that holds the size asked for.
+//- Apply writes C:/VIDEONEW.TXT and restarts. The loader uses that file once and deletes it.
+//- After the restart DispTrialCheck asks "Keep this screen size?". Yes writes C:/VIDEO.TXT, which
+//  the loader uses from then on. No, or no answer in 15 seconds, restarts with the old size.
+//  So a size that leaves the screen dark goes away by itself at the next start.
+//Boot menu 4 and 5 in the loader start with a plain 640x480 picture whatever is saved.
+
+#define DW_MODES	32
+#define DW_MAX_W	1920	//GrSizeInit in the kernel draws at most this size
+#define DW_MAX_H	1200
+#define DW_W		448	//Window inside, pixels
+#define DW_H		328
+
+#define DW_STD	12
+I64 dw_std[DW_STD*2]={640,480, 800,600, 1024,768, 1152,864, 1280,720, 1280,800,
+	1280,960, 1280,1024, 1440,900, 1600,900, 1680,1050, 1920,1080};
+I64 dw_n=0,dw_w[DW_MODES],dw_h[DW_MODES],dw_sel=0,dw_cur=0,dw_depth=0,dw_drv=0;
+U8 dw_msg[80];
+
+U0 DwModeAdd(I64 w,I64 h)
+{
+  I64 i;
+  if (w<640 || h<480 || w>DW_MAX_W || h>DW_MAX_H || dw_n>=DW_MODES) return;
+  for (i=0;i<dw_n;i++)
+    if (dw_w[i]==w && dw_h[i]==h) return;
+  i=dw_n++;
+  while (i>0 && dw_w[i-1]*dw_h[i-1]>w*h) { //Smallest first
+    dw_w[i]=dw_w[i-1];
+    dw_h[i]=dw_h[i-1];
+    i--;
+  }
+  dw_w[i]=w;
+  dw_h[i]=h;
+}
+
+I64 DwScrW()
+{//The screen's own size, not the drawing size (which is in whole 8x8 cells).
+  if (efi_fb) return efi_fb->width;
+  return GR_WIDTH;
+}
+
+I64 DwScrH()
+{
+  if (efi_fb) return efi_fb->height;
+  return GR_HEIGHT;
+}
+
+U0 DwModes()
+{//Read the loader's list: "GOP modes (current 2): 640x480/1 800x600/1 ...". /0 and /1 are
+//the pixel layouts the kernel can draw into; others are left out.
+  U8 *f=FileRead("C:/TOSLOAD.TXT"),*p;
+  I64 i,w,h,fmt;
+  dw_n=0;
+  if (f && efi_fb) {
+    p=StrMatch("GOP modes",f);
+    if (p) p=StrFirstOcc(p,":");
+    while (p && *p && *p!='\n' && *p!='\r') {
+      while (*p==':' || *p==' ') p++;
+      w=Str2I64(p,10,&p);
+      if (*p!='x') break;
+      p++;
+      h=Str2I64(p,10,&p);
+      fmt=9;
+      if (*p=='/') {
+	p++;
+	fmt=Str2I64(p,10,&p);
+      }
+      if (fmt<=1) DwModeAdd(w,h);
+    }
+  }
+  Free(f);
+  if (efi_fb)
+    for (i=0;i<DW_STD;i++)
+      if (dw_std[i*2]<=DwScrW && dw_std[i*2+1]<=DwScrH)
+	DwModeAdd(dw_std[i*2],dw_std[i*2+1]);
+  DwModeAdd(DwScrW,DwScrH);
+  if (!dw_n) DwModeAdd(640,480);
+  dw_cur=0;
+  for (i=0;i<dw_n;i++) //The drawing size is in whole 8x8 cells: 1440x900 draws 1440x896
+    if ((dw_w[i]&~7)==GR_WIDTH && (dw_h[i]&~7)==GR_HEIGHT)
+      dw_cur=i;
+  dw_sel=dw_cur;
+}
+
+//************************************ Drawing
+U0 DwBox(CDC *dc,I64 x,I64 y,I64 w,I64 h,I64 c)
+{
+  dc->color=c;
+  GrRect(dc,x,y,w,h);
+}
+
+U0 DwRaised(CDC *dc,I64 x,I64 y,I64 w,I64 h)
+{//A Windows 95 button face: light top-left, dark bottom-right.
+  DwBox(dc,x,y,w,h,BLACK);
+  DwBox(dc,x,y,w-1,h-1,WHITE);
+  DwBox(dc,x+1,y+1,w-2,h-2,DKGRAY);
+  DwBox(dc,x+1,y+1,w-3,h-3,LTGRAY);
+}
+
+U0 DwSunken(CDC *dc,I64 x,I64 y,I64 w,I64 h,I64 c=WHITE)
+{//A text box or list: dark top-left, light bottom-right.
+  DwBox(dc,x,y,w,h,WHITE);
+  DwBox(dc,x,y,w-1,h-1,DKGRAY);
+  DwBox(dc,x+1,y+1,w-2,h-2,LTGRAY);
+  DwBox(dc,x+1,y+1,w-3,h-3,BLACK);
+  DwBox(dc,x+2,y+2,w-4,h-4,c);
+}
+
+U0 DwGroup(CDC *dc,I64 x,I64 y,I64 w,I64 h,U8 *title)
+{//An etched frame with its title on the top line.
+  DwBox(dc,x,y,w,h,DKGRAY);
+  DwBox(dc,x+1,y+1,w-1,h-1,WHITE);
+  DwBox(dc,x+1,y+1,w-3,h-3,DKGRAY);
+  DwBox(dc,x+2,y+2,w-4,h-4,LTGRAY);
+  DwBox(dc,x+6,y-4,StrLen(title)*8+4,9,LTGRAY);
+  dc->color=BLACK;
+  GrPrint(dc,x+8,y-4,"%s",title);
+}
+
+U0 DwText(CDC *dc,I64 x,I64 y,I64 c,U8 *fmt,...)
+{
+  U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
+  dc->color=c;
+  GrPrint(dc,x,y,"%s",st);
+  Free(st);
+}
+
+U0 DwDrop(CDC *dc,I64 x,I64 y,I64 w,U8 *text,Bool grey=FALSE)
+{//A drop-down list: text box and arrow button. Clicking it steps to the next choice.
+  DwSunken(dc,x,y,w,20);
+  if (grey)
+    DwText(dc,x+6,y+6,DKGRAY,"%s",text);
+  else
+    DwText(dc,x+6,y+6,BLACK,"%s",text);
+  DwRaised(dc,x+w-18,y+2,16,16);
+  dc->color=BLACK;
+  GrLine(dc,x+w-14,y+8,x+w-7,y+8);
+  GrLine(dc,x+w-13,y+9,x+w-8,y+9);
+  GrLine(dc,x+w-12,y+10,x+w-9,y+10);
+  GrLine(dc,x+w-11,y+11,x+w-10,y+11);
+}
+
+U0 DwButton(CDC *dc,I64 x,I64 y,U8 *text)
+{
+  DwRaised(dc,x,y,76,22);
+  DwText(dc,x+38-StrLen(text)*4,y+7,BLACK,"%s",text);
+}
+
+U0 DwMonitor(CDC *dc,I64 cx,I64 y)
+{//A monitor whose screen has the shape of the chosen size.
+  I64 sw=120,sh=120*dw_h[dw_sel]/dw_w[dw_sel],x=cx-sw/2-10;
+  if (sh>84) {
+    sh=84;
+    sw=84*dw_w[dw_sel]/dw_h[dw_sel];
+    x=cx-sw/2-10;
+  }
+  DwRaised(dc,x,y,sw+20,sh+20);
+  DwBox(dc,x+8,y+8,sw+4,sh+4,BLACK);
+  DwBox(dc,x+10,y+10,sw,sh,CYAN);
+  DwBox(dc,x+10,y+10+sh-6,sw,6,LTGRAY);
+  DwBox(dc,x+11,y+10+sh-5,10,4,BLUE);
+  DwBox(dc,x+14,y+14,8,6,WHITE);
+  DwBox(dc,x+14,y+24,8,6,YELLOW);
+  DwBox(dc,cx-26,y+sh+20,32,6,DKGRAY);
+  DwBox(dc,cx-36,y+sh+26,52,4,LTGRAY);
+  DwBox(dc,x+sw+12,y+sh+12,4,3,LTGREEN);
+}
+
+U8 *DwDrvName()
+{
+  if (disp_drv) return disp_drv->name;
+  return "none";
+}
+
+U0 DwDraw(CTask *,CDC *dc)
+{
+  I64 i,x;
+  DwBox(dc,0,0,DW_W,DW_H,LTGRAY);
+  DwRaised(dc,4,20,DW_W-8,DW_H-58);
+  DwBox(dc,8,4,72,18,LTGRAY);	//The one tab, joined to the page
+  DwBox(dc,8,4,72,1,WHITE);
+  DwBox(dc,8,4,1,17,WHITE);
+  DwBox(dc,79,5,1,16,DKGRAY);
+  DwText(dc,12,9,BLACK,"Settings");
+  DwBox(dc,9,20,70,2,LTGRAY);
+  DwMonitor(dc,DW_W/2,30);
+
+  DwGroup(dc,12,160,200,84,"Colours");
+  if (dw_depth)
+    DwDrop(dc,22,176,180,"True colour (32 bit)");
+  else
+    DwDrop(dc,22,176,180,"16 colours");
+  for (i=0;i<16;i++)
+    DwBox(dc,24+i*11,206,10,10,i);
+  DwText(dc,22,226,DKGRAY,"True colour: video step 4");
+
+  DwGroup(dc,224,160,212,84,"Screen size");
+  DwText(dc,234,174,BLACK,"Less");
+  DwText(dc,402,174,BLACK,"More");
+  DwSunken(dc,240,190,180,4,LTGRAY);
+  for (i=0;i<dw_n;i++) {
+    x=240;
+    if (dw_n>1) x=240+i*176/(dw_n-1);
+    DwBox(dc,x+1,204,1,4,BLACK);
+  }
+  x=240;
+  if (dw_n>1) x=240+dw_sel*176/(dw_n-1);
+  DwRaised(dc,x-4,182,11,20);
+  DwText(dc,330-StrLen("0000 by 0000 pixels")*4,216,BLACK,"%d by %d pixels",
+	dw_w[dw_sel],dw_h[dw_sel]);
+  if (dw_sel==dw_cur)
+    DwText(dc,234,230,DKGRAY,"In use now");
+  else
+    DwText(dc,234,230,BLUE,"Apply restarts to try it");
+
+  DwText(dc,14,256,BLACK,"Display driver:");
+  if (dw_drv)
+    DwDrop(dc,142,250,294,"VGA (old BIOS start only)",TRUE);
+  else
+    DwDrop(dc,142,250,294,DwDrvName);
+
+  DwText(dc,8,DW_H-30,BLUE,"%s",dw_msg);
+  DwButton(dc,DW_W-248,DW_H-30+8,"OK");
+  DwButton(dc,DW_W-166,DW_H-30+8,"Cancel");
+  DwButton(dc,DW_W-84,DW_H-30+8,"Apply");
+}
+
+//************************************ Choices
+Bool DwApply()
+{//TRUE if it is restarting.
+  U8 st[32];
+  if (dw_sel==dw_cur) {
+    StrCpy(dw_msg,"Nothing to change.");
+    return FALSE;
+  }
+  if (!efi_fb) {
+    StrCpy(dw_msg,"Old BIOS start: 640x480 only.");
+    return FALSE;
+  }
+  StrPrint(st,"%dx%d\n",dw_w[dw_sel],dw_h[dw_sel]);
+  FileWrite("C:/VIDEONEW.TXT",st,StrLen(st));
+  if (PopUpNoYes("Restart now to try the new screen size?\n\n"
+	"If the screen stays dark, wait: it goes back\nto the old size by itself.\n")) {
+    Reboot;
+    return TRUE;
+  }
+  StrCpy(dw_msg,"Saved: the new size is tried at the next start.");
+  return FALSE;
+}
+
+Bool DwClick(I64 x,I64 y)
+{//A click inside the window. TRUE: close it.
+  if (DW_H-22<=y<DW_H) {
+    if (DW_W-248<=x<DW_W-172) { //OK
+      DwApply;
+      return TRUE;
+    }
+    if (DW_W-166<=x<DW_W-90) return TRUE; //Cancel
+    if (DW_W-84<=x<DW_W-8) DwApply;
+    return FALSE;
+  }
+  if (22<=x<202 && 176<=y<196) {
+    StrCpy(dw_msg,"16 colours for now. True colour comes with video step 4.");
+    return FALSE;
+  }
+  if (230<=x<430 && 178<=y<208 && dw_n>1) {
+    dw_sel=ClampI64(((x-240)*(dw_n-1)+88)/176,0,dw_n-1);
+    *dw_msg=0;
+    return FALSE;
+  }
+  if (142<=x<436 && 250<=y<270) {
+    dw_drv=!dw_drv;
+    if (dw_drv)
+      StrCpy(dw_msg,"VGA needs the old BIOS start. Chip drivers come at step 6.");
+    else
+      *dw_msg=0;
+  }
+  return FALSE;
+}
+
+public U0 DispWin()
+{//The Display settings window. Run it in its own window: see DispOpen.
+  I64 a1,a2;
+  DwModes;
+  dw_depth=0;
+  dw_drv=0;
+  *dw_msg=0;
+  DocClear;
+  DocCursor(OFF);
+  Fs->draw_it=&DwDraw;
+  while (TRUE) {
+    switch (GetMsg(&a1,&a2,1<<MSG_KEY_DOWN|1<<MSG_MS_L_UP)) {
+      case MSG_KEY_DOWN:
+	if (a1==CH_ESC || a1==CH_SHIFT_ESC) goto dw_done;
+	if (a1=='\n') {
+	  DwApply;
+	  goto dw_done;
+	}
+	if (a2.u8[0]==SC_CURSOR_LEFT && dw_sel>0) dw_sel--;
+	if (a2.u8[0]==SC_CURSOR_RIGHT && dw_sel<dw_n-1) dw_sel++;
+	break;
+      case MSG_MS_L_UP:
+	if (DwClick(a1,a2)) goto dw_done;
+	break;
+    }
+  }
+dw_done:
+  Fs->draw_it=NULL;
+  DocCursor(ON);
+}
+
+U0 DispOpen(I64)
+{//In the Control Panel's own window, sized to fit the page.
+  WinHorz(Fs->win_left,Fs->win_left+DW_W/8-1);
+  WinVert(Fs->win_top,Fs->win_top+DW_H/8-1);
+  DispWin;
+}
+
+U0 DispPic(CDC *dc,I64 x,I64 y,I64)
+{//The Settings icon: a small monitor, 64 by 40.
+  IcwBox(dc,x+14,y+2,36,28,BLACK);
+  IcwBox(dc,x+16,y+4,32,22,CYAN);
+  IcwBox(dc,x+16,y+22,32,4,LTGRAY);
+  IcwBox(dc,x+28,y+30,8,4,DKGRAY);
+  IcwBox(dc,x+22,y+34,20,3,DKGRAY);
+}
+
+U0 DispStatus(U8 *st,I64)
+{
+  StrPrint(st,"%dx%d",DwScrW,DwScrH);
+}
+
+//************************************ A size on trial
+I64 DwKeep()
+{//"Keep this screen size?" with a countdown. 1: keep. Click a line, or press Y or N.
+  I64 msg,a1,a2,i,row;
+  F64 end=tS+20;
+  WinHorz(TEXT_COLS/2-20,TEXT_COLS/2+20);
+  WinVert(TEXT_ROWS/2-6,TEXT_ROWS/2+6);
+  WinToTop;
+  WinFocus;
+  while (tS<end) {
+    DocClear;
+    "$$PURPLE$$Display$$FG$$\n\n"
+	"The screen is now %d by %d.\n\nKeep this size?\n\n"
+	"$$BG,LTGREEN$$  Y   Yes, keep it  $$BG$$\n\n"
+	"$$BG,LTRED$$  N   No, go back    $$BG$$\n\n"
+	"Going back in %d seconds.\n",DwScrW,DwScrH,ToI64(end-tS);
+    for (i=0;i<10;i++) {
+      if (msg=ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN|1<<MSG_MS_L_UP)) {
+	if (msg==MSG_KEY_DOWN) {
+	  if (a1=='y' || a1=='Y' || a1=='\n') return 1;
+	  if (a1=='n' || a1=='N' || a1==CH_ESC) return 0;
+	} else {
+	  row=a2/FONT_HEIGHT;	//Lines 6 and 8 are the two answers
+	  if (row==6) return 1;
+	  if (row==8) return 0;
+	}
+      }
+      Sleep(100);
+    }
+  }
+  return 0;
+}
+
+U0 DwTrialTask(I64)
+{
+  U8 st[32];
+  Sleep(4000); //Let the desktop come up first
+  if (PopUp("DwKeep;",Fs)==1) {
+    StrPrint(st,"%dx%d\n",DwScrW,DwScrH);
+    FileWrite("C:/VIDEO.TXT",st,StrLen(st));
+  } else
+    Reboot;
+}
+
+U0 DispTrialCheck()
+{//The loader marks a size from C:/VIDEONEW.TXT as on trial (mode bit 1).
+  if (efi_fb && efi_fb->mode&2)
+    Spawn(&DwTrialTask,NULL,"Display trial");
+}
+
+SettingAdd("Display","Screen size, colours, driver",&DispPic,&DispOpen,&DispStatus);
+DispTrialCheck;
