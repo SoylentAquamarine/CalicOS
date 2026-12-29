@@ -35,7 +35,7 @@ mk_load() { # after each boot of TempleStorage: Mk into Adam, so every task has 
 }
 
 echo "== 1. kernel overlay"
-command scp -q tools/tstype.sh tools/remove_features.py tools/relayout.py kernel/kernel_overlay.py kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC kernel/GrDisp.HC $BH:$R/
+command scp -q tools/tstype.sh tools/remove_features.py tools/relayout.py kernel/kernel_overlay.py kernel/SysLog.HC kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC kernel/GrDisp.HC $BH:$R/
 ssh "mkdir -p ~/$R/uefi"; command scp -q tools/uefi/efi.h tools/uefi/loader.c tools/uefi/tramp.S tools/uefi/build.sh $BH:$R/uefi/
 ssh "cd ~/$R && rm -rf ovl && DIAG=$DIAG REV=$REV python3 kernel_overlay.py upstream ovl >/dev/null"
 # CalicOS: the oracle ("God") features and the Bible come out (docs/TERMS_AUDIT.md, removal plan).

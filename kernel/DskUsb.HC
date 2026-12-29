@@ -55,6 +55,7 @@ class CUsbDev
   Bool dead;	//A disk that stopped answering, see UsbXfer
   Bool gone;	//Unplugged: the entry is free for the next device, see UsbHotPlug
   I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
+  I64 io_errs;	//Failed UsbXfer calls in a row
   F64 rpt_time;
 //EHCI, OHCI, UHCI devices only (hc is NULL then):
   CUsbLHc *lhc;
@@ -84,10 +85,9 @@ U0 UsbLog(U8 *fmt,...)
     usb_log_len+=n;
     usb_log[usb_log_len]=0;
   }
-  if (usb_raw)
-    RawPrint(0,"%s",buf);
-  else
-    Print("%s",buf);
+  if (usb_raw) //Start-up only. Afterwards the system log, never the window in front: on the
+    RawPrint(0,"%s",buf); //Mac a pulled stick filled the desktop with I/O errors.
+  SysLog("%s",buf);
   Free(buf);
 }
 
@@ -925,15 +925,16 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     while (!UsbScsi(d,cdb,10,n<<BLK_SIZE_BITS,!wr))
       if (!--tries || d->timeouts>=2) {
 	UsbLog("USB disk I/O error at %d\n",blk);
-	if (d->timeouts) {
-//Not answering at all: give up on it until restart, so each read fails at once instead of
-//waiting again. Unplugging it can't be seen yet (no hot-plug).
+	if (d->timeouts || ++d->io_errs>=3) {
+//Not answering, or failing every time (a pulled stick on EHCI/OHCI gives errors, not
+//timeouts): give up on it, so each read fails at once instead of trying and logging again.
 	  d->dead=TRUE;
-	  UsbLog("USB disk stopped answering; it is off until restart\n");
+	  UsbLog("USB disk stopped answering; it is off until unplugged or restart\n");
 	}
 	res=FALSE;
 	goto xf_done;
       }
+    d->io_errs=0;
     if (!wr)
       MemCpy(buf,d->buf,n<<BLK_SIZE_BITS);
     buf+=n<<BLK_SIZE_BITS;
@@ -1407,13 +1408,13 @@ public U0 UsbRep()
   CUsbDev *d;
   for (i=0;i<usb_hc_cnt;i++) {
     h=&usb_hc[i];
-    UsbLog("xHCI %02X:%02X.%d ports %d\n",h->bus,h->pdev,h->fun,h->ports);
+    Print("xHCI %02X:%02X.%d ports %d\n",h->bus,h->pdev,h->fun,h->ports);
   }
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
     if (!d->gone)
-      UsbLog("  port %d speed %d slot %d kind %d\n",d->port+1,d->speed,d->slot,d->kind);
+      Print("  port %d speed %d slot %d kind %d\n",d->port+1,d->speed,d->slot,d->kind);
   }
   if (usb_stor)
-    UsbLog("USB disk %d blocks\n",usb_stor->blks);
+    Print("USB disk %d blocks\n",usb_stor->blks);
 }

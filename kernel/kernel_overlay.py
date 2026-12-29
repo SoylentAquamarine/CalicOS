@@ -38,7 +38,7 @@ s=s.replace('Bool res=TRUE,unlock;', 'Bool res=TRUE,unlock;\n  Bool (*nv_cb)(U8 
 a,b,c=s.split('case BDT_RAM:')
 (out/'DskBlk.HC').write_text(a+dispatch('FALSE')+b+dispatch('TRUE')+c,encoding='latin1')
 patch('DskFmt',('case BDT_ATA:',"case BDT_NVME: return type==FSt_FAT32;\n    case BDT_ATA:"),('if (dv->bd->type==BDT_ATA)', 'if (dv->bd->type==BDT_ATA || dv->bd->type==BDT_NVME)'))
-patch('MakeBlkDev',('#include "DskAddDev"','#include "DskNVMe"\n#include "DskUsb"\n#include "DskAhci"\n#include "DskAddDev"'))
+patch('MakeBlkDev',('#include "DskAddDev"','#include "SysLog"\n#include "DskNVMe"\n#include "DskUsb"\n#include "DskAhci"\n#include "DskAddDev"'))
 patch('DskAddDev',('U0 BlkDevsInitAll()','''U0 AtaMoveOff()
 {//Loaded from SATA or NVMe: the build's kernel config mounted an IDE disk as C:, which is
 //ours (seen in VirtualBox with a disk on its IDE controller). Give such disks I: on instead.
@@ -451,6 +451,7 @@ if DIAG:
 (out/'DskNVMe.HC').write_bytes((Path(__file__).parent/'DskNVMe.HC').read_bytes()+
     ('\npublic U8 kernel_rev[32]="KREV-%s";\npublic U8 calicos_ver[16]="%s";\n' %
      (os.environ.get('REV','dev'),CALICOS_VER)).encode('latin1'))
+(out/'SysLog.HC').write_bytes((Path(__file__).parent/'SysLog.HC').read_bytes())
 (out/'DskUsb.HC').write_bytes((Path(__file__).parent/'DskUsb.HC').read_bytes())
 (out/'DskUsbL.HC').write_bytes((Path(__file__).parent/'DskUsbL.HC').read_bytes())
 (out/'DskAhci.HC').write_bytes((Path(__file__).parent/'DskAhci.HC').read_bytes())
@@ -499,7 +500,7 @@ new_bp="""  mem_heap_limit=code_heap_limit-1;
 """
 assert bp.count(old_bp)==1
 (out/'BlkPool.HC').write_text(bp.replace(old_bp,new_bp),encoding='latin1')
-files=['DskBlkDev','DskDrv','DskBlk','DskFmt','MakeBlkDev','DskAddDev','DskNVMe','DskUsb','DskUsbL','DskAhci']
+files=['DskBlkDev','DskDrv','DskBlk','DskFmt','MakeBlkDev','DskAddDev','SysLog','DskNVMe','DskUsb','DskUsbL','DskAhci']
 # Multicore: KInts.HC's asm loads the address of dev with "MOV EAX,&dev", and the kernel
 # compiler emits no relocation for that 32-bit immediate (checked in Kernel.BIN.C's patch
 # table, 26 Dec 2026), so it holds &dev minus the boot base. Core 0 never runs that path,
