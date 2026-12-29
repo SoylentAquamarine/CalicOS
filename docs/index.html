@@ -48,10 +48,12 @@ footer{padding:1.5rem 1.2rem 3rem;border-top:3px solid var(--black);font-size:.9
 <li><strong>Runs on real computers.</strong> An HP EliteDesk 705 G4, from its NVMe disk, and a 2009 MacBook Pro, which starts it by itself from its internal disk. It also runs in VirtualBox and QEMU.</li>
 <li><strong>Starts on UEFI and old BIOS machines</strong>, with its own UEFI loader and a boot menu that includes safe mode.</li>
 <li><strong>Disks:</strong> SATA, NVMe, IDE, USB sticks and SCSI adapters, with FAT32 and TempleOS's own RedSea file system.</li>
-<li><strong>USB 1.1, 2 and 3:</strong> keyboards, mice, trackpads, tablets and memory sticks.</li>
-<li><strong>Network:</strong> Intel, Realtek, NVIDIA, AMD and virtio cards, with automatic addresses and name lookups. An SSH server written in Calico C lets you log in from another computer.</li>
+<li><strong>USB 1.1, 2 and 3:</strong> keyboards, mice, trackpads, tablets and memory sticks. Sticks can be plugged in and pulled out while it runs.</li>
+<li><strong>Network:</strong> Intel, Realtek, NVIDIA, AMD and virtio cards, with automatic addresses, name lookups and a firewall. An SSH server written in Calico C lets you log in from another computer.</li>
 <li><strong>Sound:</strong> Sound Blaster 16, AC97 and Intel HD Audio.</li>
 <li><strong>Drivers for every device VirtualBox offers</strong>, each one tested.</li>
+<li><strong>A system log:</strong> messages from drivers go to Start &gt; System &gt; Messages instead of over the desktop.</li>
+<li><strong>The desktop:</strong> a Start menu with a calico cat, a taskbar, a Control Panel, and a manual with the specifications. The original TempleOS programs and games run, with their pictures repaired from the original disc.</li>
 </ul>
 
 <div class="two">
@@ -59,11 +61,12 @@ footer{padding:1.5rem 1.2rem 3rem;border-top:3px solid var(--black);font-size:.9
 <div>
 <h2 style="margin-top:1.5rem">Coming next</h2>
 <ul>
-<li>Higher screen resolutions and full colour, with a Display window in Settings</li>
-<li>A firewall</li>
-<li>Walls between programs, so one can't crash the rest</li>
+<li>One standard window for every program: title bar with minimise, maximise and close, File / Tools / Help menus, scroll bars and a status bar (being built now)</li>
+<li>A simple file explorer, and an icon on the desktop for each USB drive</li>
+<li>A splash screen with the two cats while it starts</li>
+<li>Higher screen resolutions and full colour</li>
+<li>Walls between programs, so one can't crash the rest (the first step is in)</li>
 <li>Accounts and a login screen</li>
-<li>A desktop in the spirit of Windows 95 and 3.1</li>
 </ul>
 <p>The full list is in the <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/ROADMAP.md">roadmap</a>.</p>
 </div>
