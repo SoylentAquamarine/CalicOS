@@ -214,11 +214,22 @@ Bool DirLongNameFill(CDirEntry *tmpde,CFAT32DirEntryLong *de,I64 *xsum)
 Bool FAT32CDirFill(CDirEntry *tmpde,
 	CFAT32DirEntry *de,CDate _local_time_offset)
 {
-  Bool res;
+  Bool res,ext=FALSE;
+  U8 *ptr;
   if (*tmpde->name)
     res=TRUE;
-  else
+  else {
     res=FATFromName(tmpde->name,de->name);
+    //Windows, Linux and mtools keep an all-lowercase short name ("etc", "readme.txt") as
+    //capitals plus a flag: 0x08 lowercase name, 0x10 lowercase extension.
+    if (de->NTres&0x18)
+      for (ptr=tmpde->name;*ptr;ptr++) {
+	if (*ptr=='.' && ptr!=tmpde->name)
+	  ext=TRUE;
+	else if ('A'<=*ptr<='Z' && (ext && de->NTres&0x10 || !ext && de->NTres&0x08))
+	  *ptr+='a'-'A';
+      }
+  }
   tmpde->clus=de->clus_lo+de->clus_hi<<16;
   tmpde->size=de->size;
   tmpde->attr=de->attr;

@@ -20,9 +20,13 @@
 #     so the result comes from the source, not from the bootstrap binaries.
 #  5. Put the new kernel on the EFI partition, start the finished disk, and check the desktop.
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"
-REV=$(git rev-parse --short HEAD)
-[ -z "$(git status --porcelain)" ] || REV=$REV-dirty
+cd "$(dirname "$0")/.."
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  REV=$(git rev-parse --short HEAD)
+  [ -z "$(git status --porcelain)" ] || REV=$REV-dirty
+else
+  REV=${REV:-src}  # a copy without git history: set REV= to name the build
+fi
 OUT=${OUT:-$PWD/build}
 W=$OUT/work-$REV
 FW=${FW:-/usr/share/edk2/x64}
@@ -81,15 +85,25 @@ open(os.path.join(dst, 'System/Compiler/Compiler.BIN.Z'), 'wb').write(
     compress(open('bootstrap/Compiler.BIN', 'rb').read()))
 print(n, 'files')
 EOF
-if [ -f ssh/Keys.HC ]; then mkdir -p "$W/tree/etc/ssh"; cp ssh/Keys.HC "$W/tree/etc/ssh/Keys.HC"; fi
-mkdir -p "$W/tree/Temp"
+mkdir -p "$W/tree/Temp" "$W/tree/EFI/BOOT"
+cp "$W/BOOTX64.EFI" "$W/tree/EFI/BOOT/BOOTX64.EFI"   # the installers copy the loader from C
+# SSH keys (ssh/Keys.HC, secret, git-ignored) only when asked: KEYS=1. SelfBuild.HC moves them
+# from Temp to etc/ssh (an all-lowercase name like "etc" can't be made correctly from here).
+if [ "${KEYS:-0}" = 1 ]; then
+  [ -f ssh/Keys.HC ] || { echo "KEYS=1 but no ssh/Keys.HC (tools/ssh-keys.py makes it)"; exit 1; }
+  cp ssh/Keys.HC "$W/tree/Temp/SshKeys.HC"; echo "   with this computer's SSH keys (KEYS=1)"
+fi
 cp tools/SelfBuild.HC "$W/tree/Temp/SelfBuild.HC"
 
 # The kernel is tagged with the kind of disk it starts from; QEMU's disk is SATA.
+# retag IN SUFFIX OUT: the kernel's 16-byte boot-disk tag gets SUFFIX (USB!, SATA, NVME). Kernels
+# built before the rebrand (bootstrap/) say TEMPLEOS-ON-, newer ones CALICOS-DEV-.
 retag() { python3 -I -c "
-import sys; d = open(sys.argv[1], 'rb').read(); a = b'TEMPLEOS-ON-'
-i = d.find(a); assert i >= 0 and d.count(a) == 1, 'no disk tag'
-open(sys.argv[3], 'wb').write(d[:i] + sys.argv[2].encode() + d[i + 16:])" "$1" "$2" "$3"; }
+import sys; d = open(sys.argv[1], 'rb').read()
+hits = [(d.find(a), a) for a in (b'CALICOS-DEV-', b'TEMPLEOS-ON-') if d.count(a) == 1]
+assert len(hits) == 1, 'no single disk tag'
+i, a = hits[0]
+open(sys.argv[3], 'wb').write(d[:i] + a + sys.argv[2].encode() + d[i + 16:])" "$1" "$2" "$3"; }
 
 python3 -I - "$IMG" $C_START $C_SIZE $D_START $D_SIZE $E_START $E_SIZE <<'EOF'
 import struct, sys
@@ -108,7 +122,7 @@ mkfs.fat -F 16 -n CALICOSEFI -C "$W/e.part" $((E_SIZE/2)) >/dev/null
 (cd "$W/tree" && mcopy -s -i "$W/c.part" ./* ::/ && rm -rf Temp && mcopy -s -i "$W/d.part" ./* ::/)
 mmd -i "$W/e.part" ::/EFI ::/EFI/BOOT
 mcopy -i "$W/e.part" "$W/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
-retag bootstrap/Kernel.BIN.C TEMPLEOS-ON-SATA "$W/kseed.bin"
+retag bootstrap/Kernel.BIN.C SATA "$W/kseed.bin"
 mcopy -i "$W/e.part" "$W/kseed.bin" ::/Kernel.BIN.C
 for p in c:$C_START d:$D_START e:$E_START; do
   dd if="$W/${p%%:*}.part" of="$IMG" bs=512 seek=${p#*:} conv=notrunc status=none
@@ -141,7 +155,7 @@ import time; time.sleep(2); s.send(b'quit\n'); time.sleep(2)" "$W/mon.sock" || t
 
 new_kernel_on_esp() { # the kernel the last stage built, tagged for QEMU's SATA disk
   mcopy -n -i "$IMG@@$((C_START*512))" ::/Kernel.BIN.C "$W/knew.bin"
-  retag "$W/knew.bin" TEMPLEOS-ON-SATA "$W/knew-sata.bin"
+  retag "$W/knew.bin" SATA "$W/knew-sata.bin"
   mcopy -o -i "$IMG@@$((E_START*512))" "$W/knew-sata.bin" ::/Kernel.BIN.C
 }
 

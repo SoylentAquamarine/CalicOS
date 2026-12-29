@@ -53,5 +53,11 @@ compiler changes in a way the old one can't compile.
 
 ## SSH keys
 
-If `ssh/Keys.HC` exists (made by `tools/ssh-keys.py`, git-ignored, secret), it goes into the
-image as `etc/ssh/Keys.HC`. Without it the image is built with no SSH keys.
+Images have no SSH keys unless you ask: `KEYS=1 tools/build.sh` puts `ssh/Keys.HC` (made by
+`tools/ssh-keys.py`, git-ignored, secret) into the image as `etc/ssh/Keys.HC`. Never share an
+image built with KEYS=1.
+
+## Without git
+
+`tools/build.sh` also runs from a plain copy of the files (no `.git`): the build is then named
+`src`, or `REV=name tools/build.sh`.
