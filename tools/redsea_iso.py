@@ -138,9 +138,10 @@ def listing(path):
         print(f"{attr:#06x} {b:7} {size:9} {name}")
 
 
-if len(sys.argv) == 4 and sys.argv[1] == "build":
-    build(sys.argv[2], sys.argv[3])
-elif len(sys.argv) == 3 and sys.argv[1] == "list":
-    listing(sys.argv[2])
-else:
-    raise SystemExit(__doc__)
+if __name__ == "__main__":
+    if len(sys.argv) == 4 and sys.argv[1] == "build":
+        build(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) == 3 and sys.argv[1] == "list":
+        listing(sys.argv[2])
+    else:
+        raise SystemExit(__doc__)

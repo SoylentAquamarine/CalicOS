@@ -35,7 +35,11 @@ mk_load() { # after each boot of TempleStorage: Mk into Adam, so every task has 
 }
 
 echo "== 1. kernel overlay"
-command scp -q tools/tstype.sh tools/remove_features.py tools/relayout.py kernel/kernel_overlay.py kernel/SysLog.HC kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC kernel/GrDisp.HC $BH:$R/
+command scp -q tools/tstype.sh tools/remove_features.py tools/relayout.py kernel/kernel_overlay.py kernel/SysLog.HC kernel/DskNVMe.HC kernel/DskUsb.HC kernel/DskUsbL.HC kernel/DskAhci.HC kernel/GrDisp.HC kernel/WinFrame.HC \
+  tools/fix_pictures.py tools/redsea_iso.py tools/redsea_extract.py $BH:$R/
+# The pictures in 39 files of the TempleOS copy are broken; take them from the original 5.03 disc
+# (ORIG_ISO on the build machine). Changes the upstream tree in place, once; see fix_pictures.py.
+ssh "cd ~/$R && python3 fix_pictures.py upstream ${ORIG_ISO:-~/images/orig/TempleOS.ISO} | tail -1"
 ssh "mkdir -p ~/$R/uefi"; command scp -q tools/uefi/efi.h tools/uefi/loader.c tools/uefi/tramp.S tools/uefi/build.sh $BH:$R/uefi/
 ssh "cd ~/$R && rm -rf ovl && DIAG=$DIAG REV=$REV python3 kernel_overlay.py upstream ovl >/dev/null"
 # CalicOS: the oracle ("God") features and the Bible come out (docs/TERMS_AUDIT.md, removal plan).
