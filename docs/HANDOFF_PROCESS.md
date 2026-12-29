@@ -40,8 +40,8 @@ For Windows error 1450 check available memory and committed memory before large 
 
 | User wording | Target | Interface |
 | --- | --- | --- |
-| Main, Classic, Live screen | TempleClassic | Roku CalicOS → Live screen, view-only feed on 18095 |
-| Development, driver test | TempleDrivers | Roku CalicOS → Development, interactive noVNC on 6081 |
+| Main, Classic, Live screen | TempleClassic | Roku TempleOS → Live screen, view-only feed on 18095 |
+| Development, driver test | TempleDrivers | Roku TempleOS → Development, interactive noVNC on 6081 |
 | Other guests | TempleOS and TempleNet | Separate machines. Leave alone unless requested |
 | What are you running? | This assistant | Report current commands, background jobs, builds, tests and subagents. Separate persistent services. |
 
@@ -85,7 +85,7 @@ A movable cursor can belong to the viewer. Trace the guest, feed, hub browser an
 
        curl -fsS -d '{}' http://127.0.0.1:8091/api/browser/reload
 
-4. Allow several seconds, fetch the hub JPEG again and inspect it. If it shows the correct desktop but the TV is stale, press Back and reopen CalicOS → Live screen. Distinguish the image sent by the hub from what the user confirmed on the TV.
+4. Allow several seconds, fetch the hub JPEG again and inspect it. If it shows the correct desktop but the TV is stale, press Back and reopen TempleOS → Live screen. Distinguish the image sent by the hub from what the user confirmed on the TV.
 
 ## Development and mouse input
 
@@ -108,7 +108,7 @@ After an authorized edit regenerate the menu and inspect the actual served respo
     HUB_BASE=$PWD python bin/update_status.py
     curl -fsS http://127.0.0.1:8090/roku/menu-templeos.json
 
-Back out and reopen CalicOS to refresh the cards. Verify visibility, connection and clicks separately. To roll back restore the saved config and regenerate the menu.
+Back out and reopen TempleOS to refresh the cards. Verify visibility, connection and clicks separately. To roll back restore the saved config and regenerate the menu.
 
 ## Blank handoff template
 

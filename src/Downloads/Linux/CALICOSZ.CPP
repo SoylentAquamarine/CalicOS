@@ -1051,17 +1051,6 @@ int main(int argc, char* argv[])
         }
         out_name=st;
       }
-      if (argc>i)
-        out_name=argv[i++];
-      else {
-        strcpy(st,in_name);
-        l=strlen(st);
-        if (l>2 && st[l-1]=='Z' && st[l-2]=='.') {
-	  st[l-2]=0;
-	  del_in=TRUE;
-        }
-        out_name=st;
-      }
       if (Cvt(in_name,out_name,cvt_ascii)) {
         if (del_in) {
 	  sprintf(st,"rm %s",in_name);

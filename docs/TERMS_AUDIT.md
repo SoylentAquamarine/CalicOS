@@ -48,7 +48,7 @@ No kernel or compiler code calls the God features. Outside their own folder, onl
 - `Adam/DolDoc/DocPutKey.HC`: the F6 and F7 keys. This must be edited before the folder can go.
 - `Adam/MakeAdam.HC`: two lines that load the folder at boot.
 - `Apps/Psalmody/PsalmodyMain.HC` and `JukeBox.HC`: the comma key, and a “reward from God” line that prints random words.
-- `Demo/AcctExample/CalicOS`: a copy of Terry’s personal website code, not part of the running system.
+- `Demo/AcctExample/TOS`: a copy of Terry’s personal website code, not part of the running system.
 
 Removing the Bible as well means editing the link code in `DocLink.HC` and `DocWidgetWiz.HC`, `HomeKeyPlugIns.HC`, the Palindrome and NumBible demos, a tour step and the test suite.
 
@@ -60,7 +60,7 @@ These are wording only. Changing them does not affect how anything runs.
 | --- | --- | --- |
 | God’s temple, Solomon, altar, cherubims, oracle, covenant, circumcision, offerings, jubilee | Calls TempleOS God’s official temple and gives that as the reason for design limits such as 640x480 | `Doc/Charter.DD` |
 | High priest, third temple, divine, hymns | Terry’s demands to the computer industry | `Doc/Demands.DD` |
-| God said, Exodus, stained glass | Plan for a standard “Temple PC” | `Doc/StdCalicOSPC.DD` |
+| God said, Exodus, stained glass | Plan for a standard “Temple PC” | `Doc/StdTempleOSPC.DD` |
 | God said, covenant, circumcision, Biblical, Luke 5:37 | Reasons for graphics and language choices | `Doc/Welcome.DD`, `Doc/WhyNotMore.DD`, `Doc/Credits.DD` |
 | Oracle, tongues, God Word, God Passage, God Song, God Doodle | Lists the F6 and F7 keys | `Doc/Features.DD`, `Doc/StandBy.DD`, `Doc/EdPullDown.DD` |
 | God | Help topic and index entry | `Doc/God.DD`, `Doc/HelpIndex.DD` |
@@ -87,7 +87,7 @@ The worst items are one game and Terry’s essay, HSNotes.DD. None of this is ne
 | Says slavery was just and that Hollywood made it look worse than it was | `Adam/God/HSNotes.DD` | Essay text only |
 | A flippant “answer from God” about the Holocaust and Jews, and a line calling early Jews primitive | `Adam/God/HSNotes.DD` | Essay text only |
 | Remarks on Mexicans, Arabs, “Indian slaves”, Africans, Palestinians and immigration, and a claim that Jesus was a racist | `Adam/God/HSNotes.DD` | Essay text only |
-| “Homo” used as an insult, several times | `Adam/God/HSNotes.DD`; “homos” in `Demo/AcctExample/CalicOS/CalicOSPolicies.DD`, line 157 | Text only |
+| “Homo” used as an insult, several times | `Adam/God/HSNotes.DD`; “homos” in `Demo/AcctExample/TOS/TOSPolicies.DD`, line 157 | Text only |
 | A joke that compares critics to “the black woman who sued for a trillion dollars” | `Doc/Strategy.DD`, line 7 | Help text only |
 | A web address naming a video “SpaghettiJew”, and one request for an image with a racial slur in its name | Visitor logs in `Demo/WebLogDemo` | Sample data for a log demo |
 
@@ -97,7 +97,7 @@ The worst items are one game and Terry’s essay, HSNotes.DD. None of this is ne
 | --- | --- | --- |
 | Says Japan, China and Korea must give up their writing systems | `Doc/Demands.DD`, line 41 | Help text only |
 | Blames the CIA for technical problems, including “wicked CIA” and “CIA monkery” | `Doc/Demands.DD`, `Doc/WhyNotMore.DD`, `Demo/ToHtmlToTXTDemo/DemoInPage.DD` | Text only |
-| Jokes about PTSD and wounded soldiers | `Doc/Snd.DD`, `Doc/Charter.DD`, `Doc/StdCalicOSPC.DD` | Help text only |
+| Jokes about PTSD and wounded soldiers | `Doc/Snd.DD`, `Doc/Charter.DD`, `Doc/StdTempleOSPC.DD` | Help text only |
 | Remarks on Sandy Hook, Katrina, women’s dress and adultery | `Adam/God/HSNotes.DD` | Essay text only |
 | Master and slave, the older computing terms for processor cores and disk drives | `Adam/AMathODE.HC` (`slave_tasks`), `Kernel/KernelA.HH`, `Adam/ABlkDev/Mount.HC`, `Misc/OSInstall.HC`, five help files | Technical names. Not aimed at anyone, but many projects now use main and worker |
 | An old Webster’s dictionary that includes slurs as entries | `Adam/AutoComplete/ACDefs.DATA`, `ACWords.DATA` | Used by autocomplete and the vocabulary quiz |
