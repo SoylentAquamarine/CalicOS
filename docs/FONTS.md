@@ -3,7 +3,7 @@
 Calico Boot is an original 8×16 bitmap font for startup and debugging.
 `tools/fonts/CalicoBoot.bdf` uses kernel byte values for printable ASCII
 (32–126), border glyphs (2–13) and box drawing (179–218). The remaining
-slots use the existing public-domain TempleOS bitmaps in `FontStd.HC`,
+slots use the public-domain bitmaps in the CalicOS file `FontStd.HC`,
 with rows repeated and bit order reversed for the framebuffer.
 
 Run `python3 tools/generate_boot_font.py` after changing the source font.
