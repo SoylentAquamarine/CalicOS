@@ -1,5 +1,6 @@
 * text=auto eol=lf
-*.png binary# CalicOS files are stored byte for byte: TempleOS documents hold pictures after their text
+*.png binary
+# CalicOS files are stored byte for byte: TempleOS documents hold pictures after their text
 src/** -text
 tools/hp/*.HC -text
 tools/mac/*.HC -text
