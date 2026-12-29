@@ -120,10 +120,10 @@ rm -f "$W"/?.part
 qemu_run() {
   local label=$1 mins=$2 i
   cp $FW/OVMF_VARS.4m.fd "$W/vars.fd"; rm -f "$W/$label.serial" "$W/mon.sock"
-  qemu-system-x86_64 -machine q35 -accel kvm -cpu host -smp 2 -m 2048 \
+  qemu-system-x86_64 -machine q35 -accel kvm -smp 2 -m 2048 \
     -drive if=pflash,format=raw,readonly=on,file=$FW/OVMF_CODE.4m.fd \
     -drive if=pflash,format=raw,file="$W/vars.fd" \
-    -drive id=d0,if=none,format=raw,file="$IMG" -device ide-hd,drive=d0,bus=ide.0 \
+    -drive id=d0,if=none,format=raw,file="$IMG",cache=writethrough -device ide-hd,drive=d0,bus=ide.0 \
     -nic none -display none -serial file:"$W/$label.serial" \
     -monitor unix:"$W/mon.sock",server,nowait -daemonize -pidfile "$W/qemu.pid"
   for ((i=0;i<mins*12;i++)); do
@@ -133,7 +133,7 @@ qemu_run() {
   echo "screendump $W/$label.ppm" | python3 -I -c "
 import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.send(sys.stdin.read().encode()+b'\n')
 import time; time.sleep(2); s.send(b'quit\n'); time.sleep(2)" "$W/mon.sock" || true
-  sleep 2; kill "$(cat "$W/qemu.pid")" 2>/dev/null || true; sleep 1
+  sleep 2; kill "$(cat "$W/qemu.pid" 2>/dev/null)" 2>/dev/null || true; sleep 1
   python3 -I -c "from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])" \
     "$W/$label.ppm" "$W/$label.png" 2>/dev/null || true
   grep -a "SELFBUILD" "$W/$label.serial" || true

@@ -29,7 +29,7 @@ public U0 BootHDIns(U8 drv_let=0)
     switch (Let2BlkDevType(dv->drv_let)) {
       case BDT_RAM:
       case BDT_ATA:
-      case BDT_NVME:	//CalicOS's AHCI, NVMe and USB disks (Kernel/BlkDev/DskBlkDev.HC)
+      case 6:	//BDT_NVME (defined in the kernel, not visible here): CalicOS's AHCI, NVMe and USB disks (Kernel/BlkDev/DskBlkDev.HC)
 	Move("/System/Kernel/Kernel.BIN.Z","/" KERNEL_BIN_C);
 	if (!FileFind("/" KERNEL_BIN_C,&de,FUF_JUST_FILES))
 	  "No Kernel.BIN.C\n";
