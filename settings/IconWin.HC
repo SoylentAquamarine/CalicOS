@@ -94,9 +94,22 @@ U0 IcwDraw(CTask *task,CDC *dc)
 }
 
 U0 IcwOpen(CIconWin *w)
-{
-  if (0<=w->sel<w->num && w->icons[w->sel].open)
-    (*w->icons[w->sel].open)(w->icons[w->sel].data);
+{//The page opens inside this same window (Steve, 29 Dec 2026: not in a window of its own),
+//so the icons are put away while it runs and come back after.
+  U8 *old_draw=Fs->draw_it;
+  I64 old_data=Fs->user_data;
+  if (0<=w->sel<w->num && w->icons[w->sel].open) {
+    Fs->draw_it=NULL;
+    DocClear;
+    try
+      (*w->icons[w->sel].open)(w->icons[w->sel].data);
+    catch
+      Fs->catch_except=TRUE;
+    DocClear;
+    DocCursor;
+    Fs->user_data=old_data;
+    Fs->draw_it=old_draw;
+  }
 }
 
 public U0 IconWinRun(CIconWin *w)

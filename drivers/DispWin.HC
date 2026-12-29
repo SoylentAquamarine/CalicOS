@@ -319,10 +319,10 @@ dw_done:
 }
 
 U0 DispOpen(I64)
-{
-  I64 l=(TEXT_COLS-DW_W/8)/2,t=(TEXT_ROWS-DW_H/8)/2;
-  PopUpPrint("WinBorder;WinHorz(%d,%d);WinVert(%d,%d);DispWin;",
-	l,l+DW_W/8-1,t,t+DW_H/8-1);
+{//In the Control Panel's own window, sized to fit the page.
+  WinHorz(Fs->win_left,Fs->win_left+DW_W/8-1);
+  WinVert(Fs->win_top,Fs->win_top+DW_H/8-1);
+  DispWin;
 }
 
 U0 DispPic(CDC *dc,I64 x,I64 y,I64)

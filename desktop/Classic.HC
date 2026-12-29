@@ -677,7 +677,7 @@ U0 SMRun(I64 m,I64 i)
     case 1: cmd=smDevCmd[i]; t=smDev[i]; break;
     case 3: cmd=smSysCmd[i]; t=smSys[i]; break;
     case 4: CDOpenT("Help","Guide;"); return;
-    case 5: User; return;
+    case 5: CDTerm; return;
     case 6: cdShut=TRUE; sdSel=0; return;
     default: return;
   }

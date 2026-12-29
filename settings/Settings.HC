@@ -154,7 +154,8 @@ public I64 SetMenuRun(CDoc *doc)
 {//Show it. Returns the chosen LE number, 0 for Close.
   I64 res;
   DocPrint(doc,"\nClick, or arrows and SPACE.\n");
-  res=PopUpMenu(doc);
+  doc->flags|=DOCF_FORM;
+  res=DocMenu(doc);	//In this window, not a pop-up
   DocDel(doc);
   if (res<0)				//SHIFT-ESC
     return 0;
