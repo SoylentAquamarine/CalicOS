@@ -58,7 +58,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
    - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom
    - [ ] Right-click context menus (Steve, 29 Dec)
    - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
-   - [ ] Rename Psalmody to "Calico Music" (Steve, 29 Dec)
+   - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; its own help page still says Psalmody
    - [ ] Control Panel > Display: its page isn't inside its window (same fault as Mouse)
    - [ ] **Found 29 Dec: 39 TempleOS files have broken pictures** (sprites) in the cia-foundation/TempleOS copy we build from: bytes are missing in the data after the text. The Music shortcut (Psalmody), most games, the graphics demos, AMouse and the help index are hit. Repair them from the original TempleOS 5.03 ISO (RedSea inside, so read it with TempleOS in a VM). Missing pictures now go to the system log instead of freezing the machine for 3 s each
    - [~] Standard frame on every window (kernel/WinFrame.HC): title bar with menu, minimise, maximise and close; File / Tools / Help row; status bar with what TempleOS wrote in its border; scroll bar on every window showing a document; windows kept on screen. Desktop windows open as their own tasks, so the desktop stays usable, and each gets a taskbar button (which also brings back a minimised window). Works in QEMU. Still to do: Tools > Options, real drop-down menus, larger text

@@ -3,7 +3,7 @@ I64 cdPick=0;
 Bool cdFramed=FALSE,cdPressed=FALSE;
 Bool cdMenu=FALSE,cdShow=FALSE;
 U8 *cdNames[7]={"Terminal","Files","Games","Music","Manual","System","Menu"};
-U8 *cdInfo[7]={"Calico C command prompt","Browse local drives","Browse game sources","Open Psalmody","Read the welcome guide","View system resources","Personal Menu"};
+U8 *cdInfo[7]={"Calico C command prompt","Browse local drives","Browse game sources","Open Calico Music","Read the welcome guide","View system resources","Personal Menu"};
 
 Bool cdRead=FALSE;
 I64 cdLine=0;
@@ -391,7 +391,7 @@ U8 *smNames[SM_N]={"Programs","Development","Control Panel","System","Help","Ter
 U8 smIcons[SM_N]={1,6,5,7,4,0,8};
 U8 *smProg[6]={"Terminal","Files","Games","Music","Welcome guide","CalicOS Tools window"};
 U8 *smProgCmd[6]={"!user","FileMgr;","Cd(\"::/Games\");FileMgr;",
-  "#include \"::/Programs/Psalmody/Run\";","!read","!tools"};
+  "#include \"::/Programs/CalicoMusic/Run\";","!read","!tools"};
 U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly demos",
   "Multicore demos","Startup file","Personal Menu"};
 U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",
@@ -635,7 +635,7 @@ U0 CDLaunch()
     case 0: User; break;
     case 1: CDOpen("FileMgr;"); break;
     case 2: CDOpen("Cd(\"::/Games\");FileMgr;"); break;
-    case 3: CDOpen("#include \"::/Programs/Psalmody/Run\";"); break;
+    case 3: CDOpen("#include \"::/Programs/CalicoMusic/Run\";"); break;
     case 4: cdLine=0; cdRead=TRUE; break;
     case 5: CDOpen("CPURep;DrvRep;PressAKey;"); break;
   }

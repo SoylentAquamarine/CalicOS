@@ -143,7 +143,7 @@ for P in C:63 D:\$dstart; do
   done
   grep -q KREV-$REV /mnt/chk/Kernel.BIN.C || miss=\"\$miss \$L:/Kernel.BIN.C(not built from $REV: compile failed?)\"
   for f in Adam/God Misc/Bible.TXT.Z Doc/God.DD.Z System/Adam/God System/Help/God.DD.Z Kernel Compiler Adam Doc Apps Demo Misc; do [ -e /mnt/chk/\$f ] && miss=\"\$miss \$L:/\$f(should be gone)\"; done
-  for f in System/Kernel/Kernel.PRJ.Z System/Compiler/Compiler.BIN.Z System/Adam/MakeAdam.HC.Z System/Help/HelpIndex.DD.Z Games/KeepAway Programs/Psalmody StartOS.HC.Z System/Ring3; do [ -e /mnt/chk/\$f ] || miss=\"\$miss \$L:/\$f(layout step 2)\"; done
+  for f in System/Kernel/Kernel.PRJ.Z System/Compiler/Compiler.BIN.Z System/Adam/MakeAdam.HC.Z System/Help/HelpIndex.DD.Z Games/KeepAway Programs/CalicoMusic StartOS.HC.Z System/Ring3; do [ -e /mnt/chk/\$f ] || miss=\"\$miss \$L:/\$f(layout step 2)\"; done
   [ \$L = C ] && for f in 0000Boot/BootMHD2.BIN.C EFI/BOOT/BOOTX64.EFI; do [ -s /mnt/chk/\$f ] || miss=\"\$miss C:/\$f\"; done
   sudo umount /mnt/chk
 done

@@ -48,6 +48,8 @@ def new_parts(parts):
     if top == 'Tmp':
         return ['Temp'] + rest
     if top == 'Apps':
+        if first == 'Psalmody':	# Steve, 29 Dec 2026: Psalmody is called Calico Music
+            return ['Programs', 'CalicoMusic'] + rest[1:]
         return (['Games'] if first in GAMES else ['Programs']) + rest
     if top == 'Demo':
         if first == 'Games':
