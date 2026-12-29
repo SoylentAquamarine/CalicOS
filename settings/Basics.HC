@@ -9,7 +9,7 @@ I64 set_ms_speed,set_ms_dbl;
 
 U0 SetMouseUse()
 {
-  set_ms_speed=SetNum("mouse_speed",10,1,20);	//Tenths. 10 is normal.
+  set_ms_speed=SetNum("mouse_speed",10,1,25);	//Tenths. 10 is normal.
   set_ms_dbl=SetNum("double_click",350,150,1500);	//Thousandths of a second
   ms_hard.scale.x=set_ms_speed/10.0;
   ms_hard.scale.y=set_ms_speed/10.0;
@@ -43,7 +43,7 @@ U0 SetMouseOpen(I64)
 	  "$$MU,\"Less time for a double-click\",LE=4$$\n$$MU,\"Normal settings\",LE=5$$\n");
     choice=SetMenuRun(doc);
     switch (choice) {
-      case 1: SetNumPut("mouse_speed",MinI64(20,set_ms_speed+1)); break;
+      case 1: SetNumPut("mouse_speed",MinI64(25,set_ms_speed+1)); break;
       case 2: SetNumPut("mouse_speed",MaxI64(1,set_ms_speed-1)); break;
       case 3: SetNumPut("double_click",MinI64(1500,set_ms_dbl+100)); break;
       case 4: SetNumPut("double_click",MaxI64(150,set_ms_dbl-100)); break;
