@@ -6,16 +6,12 @@
 - Prepare full logo, small icon, monochrome and boot-screen variants for approval. Check name conflicts before public release.
 - Preserve attribution to Terry A. Davis and the TempleOS heritage; keep the Classic reference repository unchanged.
 
-## Phase 0 — Self-contained source migration (Claude Code, local machine)
-- Use the existing local TempleOS Classic checkout as the baseline, not a fresh upstream download. Record its commit and verify it matches the expected build baseline; reconcile differences explicitly.
-- Preserve all Lab changes and uncommitted work. Establish a known-good build and backup before migration.
-- Import the original source into Lab and integrate the existing build-time patches in their correct order. Keep attribution and license notices; never modify Classic.
-- Update the Lab build to use the committed integrated source tree directly. Remove upstream source fetching and patch application only after proving equivalent builds and boot behavior. Retain migration history and document external toolchain requirements separately.
-- Verify a clean Lab checkout can build without accessing Classic or downloading TempleOS source. Test existing hardware and VM functionality, and commit the migration separately from branding changes.
-- Only after this migration succeeds, audit the integrated source and perform terminology changes. Do not execute migration as part of this documentation update.
+## Source migration
+
+The integrated system lives in [src/](src/). See [source provenance](docs/SOURCE-TREE.md) and [build instructions](docs/BUILD.md).
 
 ## Religious terminology inventory
-The following is a preliminary audit checklist, not a verified exhaustive inventory. Confirm exact identifiers and paths in the integrated Lab source after Phase 0, using Classic only as a historical reference.
+This inventory records the initial proposals. Check current names in `src/`.
 
 | Original term or theme | Technical role or audit target | Proposed secular replacement (not approved) |
 |---|---|---|
@@ -62,7 +58,7 @@ Planning only. No source changes, repository rename or final logo approval are i
 The language of CalicOS. **Version 1.0 is a direct copy of HolyC as it is in TempleOS 5.03**: only the name is different. What we add later starts at version 1.1, and everything written in HolyC keeps working.
 
 - [x] Change the name in this project: documents, website, comments, the desktop and the SSH greeting (28 December 2026)
-- [ ] Change the name in what comes from TempleOS, when the disk image is built: about 20 help pages in `Doc`, and comments and messages in `Kernel`, `Compiler`, `Adam` and `Apps`. Many of these files have pictures stored after the text, so change only the text part and compare the rest. The help page `Doc/HolyC.DD` becomes `Doc/CalicoC.DD`, with the old name still opening it: `tools/remove_features.py` and links in other pages use it
+- Review terminology in `src/System/Help` and the compiler directly. Preserve embedded pictures when editing document text.
 - [ ] The compiler can say its version: Calico C 1.0
 - [ ] Change the code names inside the compiler together with the other internal renames, not before
 - [ ] Suggested, not decided: new files end in `.TC`. Files ending in `.HC` go on working without a change. Nothing old is renamed

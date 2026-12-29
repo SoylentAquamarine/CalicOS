@@ -1,7 +1,7 @@
 # Ring 3 prototype
 
 `R3.HC` runs a small program in ring 3, loaded at run time with no kernel change beyond step 1
-(see [docs/PROTECTION.md](../docs/PROTECTION.md)). `R3Test.HC` holds test programs written by hand
+(see [docs/PROTECTION.md](../PROTECTION.md)). `R3Test.HC` holds test programs written by hand
 in machine code.
 
 ```

@@ -58,23 +58,23 @@ HP and the MacBook, before the next.
    `Kernel/Mem/PageTables.HC`, `0x197` for the uncached device mappings in `MemPhysical.HC` and
    our `MmioMap`). The user bit goes from all of them. Check: everything still works, and
    CalicOS's own ring 3 demo (`Programs/Examples/Lectures/Ring3.HC`) now stops with a page fault.
-2. [~] **An address space for each ring 3 program.** Prototype working in QEMU (`ring3/R3.HC`, one program at a time). Its own top-level page table, sharing the
+2. [~] **An address space for each ring 3 program.** Prototype working in QEMU (`src/System/Ring3/R3.HC`, one program at a time). Its own top-level page table, sharing the
    kernel's entries (still closed to ring 3), plus its own pages from 512 GB up, open to it. The
    task switcher loads it when it switches to that program, and the kernel's when it leaves.
-3. [~] **Into ring 3 and back.** Prototype working: `syscall` in, `sysret` out, using two empty halves of the segment table (see `ring3/README.md`). The task switcher can resume a program in ring 3. System calls
+3. [~] **Into ring 3 and back.** Prototype working: `syscall` in, `sysret` out, using two empty halves of the segment table (see [ring 3 notes](ring3/README.md)). The task switcher can resume a program in ring 3. System calls
    come in through `syscall` (the processor table entries reordered for it, as noted above).
 4. [~] **The first two system calls,** prototype working: a hand-written program prints "hello from ring 3" and exits. Linux's `write` (to the program's own window) and `exit`.
    A test program written by hand, a few bytes, prints a line and ends.
 5. [~] **A fault ends only that program:** prototype working for divide, bad instruction, protection and page faults. a page fault, a forbidden instruction, a divide by zero
    in ring 3 ends that program with a message, and the rest carries on.
-6. [~] **Preemption for ring 3.** Prototype working in QEMU (`ring3/R3.HC`). It also closes a hole: the kernel's timer handler would have resumed a ring 3 program in ring 0. When the timer interrupts a program that is in ring 3, the system
+6. [~] **Preemption for ring 3.** Prototype working in QEMU (`src/System/Ring3/R3.HC`). It also closes a hole: the kernel's timer handler would have resumed a ring 3 program in ring 0. When the timer interrupts a program that is in ring 3, the system
    moves on to the next task. That is always safe: a program in ring 3 holds none of the system's
    locks. Old ring 0 programs keep taking turns as now. Check: a ring 3 program that loops for
    ever doesn't hold up anything else on its core.
-7. [~] **A task manager.** Prototype working in QEMU (`ring3/TaskMgr.HC`): processor, name, ring, processor share, memory; E ends a task. A window listing every task on every core: name, ring, how much of the
+7. [~] **A task manager.** Prototype working in QEMU (`src/System/Ring3/TaskMgr.HC`): processor, name, ring, processor share, memory; E ends a task. A window listing every task on every core: name, ring, how much of the
    processor and memory it uses. An End button: always works for ring 3 programs, and as well as
    today (Ctrl-Alt-X) for old ones.
-8. [~] **Bad programs:** (found while building the prototype, 28 Dec 2026; both now handled in the prototype, `ring3/README.md`:)
+8. [~] **Bad programs:** (found while building the prototype, 28 Dec 2026; both now handled in the prototype, [ring 3 notes](ring3/README.md):)
    - **FS and GS.** The kernel finds the running task through FS and the processor through GS.
      Ring 3 can load either (`mov fs` with the ring 3 data segment sets its base to 0), and the
      next interrupt then works on address 0. Fix: every entry from ring 3 (all 256 vectors, and
@@ -136,7 +136,7 @@ What it protects against: someone who sits down at the machine, starts it from a
 
 The cause is known. CalicOS opens **two terminal windows** at every start (`StartUpTasks` in `HomeSys.HC`). The first one runs `Once.HC`, and that starts our desktop. So the terminals are always seen first.
 
-- [x] Start the desktop directly from the system's own start-up, and don't open the two terminals (28 Dec 2026: one window, `StartUpTasks` changed by tools/remove_features.py; boot menu 2 and 3 keep the two terminals)
+- [x] Start the desktop directly from the system's own start-up, and don't open the two terminals (28 Dec 2026: one window, `StartUpTasks` changed by legacy/tools/remove_features.py; boot menu 2 and 3 keep the two terminals)
 - [x] Show one plain screen with the CalicOS logo from the moment the kernel starts until the desktop is ready. Start-up messages go to the boot log (28 Dec 2026: `BootLogoDraw`, a simple panel for now; the real logo comes with full colour)
 - [x] **If something fails, show it.** (28 Dec 2026: SHIFT held shows the messages; a desktop that can't start leaves a terminal) A key held during start-up shows all messages, and a failed start ends in a terminal instead of a blank screen
 - [x] The network, SSH and boot log must start exactly as before, without needing a terminal (checked in VirtualBox, on the HP and on the MacBook)
@@ -147,7 +147,7 @@ This is a small job and doesn't need accounts or ring 3. It can be done first.
 
 Asked for by Steve on 28 December 2026. `BootLogoDraw` already covers the start-up messages, but with a plain panel.
 
-- [ ] The two calico cats with the word CalicOS, in the middle of the screen. The picture is `branding/calicos-logo.png`. A 16-colour version is already in `settings/Logo.HC`; use full colour where the screen has it
+- [ ] The two calico cats with the word CalicOS, in the middle of the screen. The picture is `branding/calicos-logo.png`. A 16-colour version is already in `src/System/Settings/Logo.HC`; use full colour where the screen has it
 - [ ] **As early as possible.** The UEFI loader draws it first, before the kernel is loaded, and its own messages no longer show. The kernel draws the same picture in the same place, so nothing jumps or flashes. On an old BIOS start it appears as soon as the kernel can draw
 - [ ] It stays until the desktop is completely drawn, then changes over in one step
 - [ ] Holding SHIFT still shows the messages. If start-up fails, the splash goes away and the error is shown. This includes errors in the loader

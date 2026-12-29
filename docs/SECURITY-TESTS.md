@@ -2,7 +2,7 @@
 
 Penetration tests of CalicOS from the ThinkStation (Arch). Tools installed there on 29 Dec 2026:
 nmap, tcpdump, tshark (wireshark-cli), scapy, netcat (openbsd), hping3, ssh-audit.
-Nothing is run against the Arch laptop, and its firewall is never touched.
+Keep tests confined to the designated CalicOS target. Leave other machines and their firewalls alone.
 
 ## 29 December 2026, MacBook Pro (10.0.0.241), CalicOS 0.1.0
 

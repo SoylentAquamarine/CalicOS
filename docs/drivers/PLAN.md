@@ -27,7 +27,7 @@ your program  ->  sound functions  ->  driver (SB16, AC97 ...)  ->  hardware
 
 ## Working now
 
-Tested on 25 December 2026 with `tools/sound-test.sh`. It plays tones in CalicOS, records what the emulated card puts out, and measures the recording.
+Tested on 25 December 2026 with emulated audio.
 
 | Test | Sound Blaster 16 | AC97 |
 |---|---|---|
@@ -63,25 +63,8 @@ SoundPlay(samples,frames);                        //Play recorded sound
 
 Before each merge: rerun the 18 programs in `docs/COMPATIBILITY.md`.
 
-## Who changes what
-
-| Branch | Files |
-|---|---|
-| `experiment/classic-desktop` (ChatGPT) | `desktop/`, `tools/build_reader.py`, `tools/classic-boot.*` |
-| `drivers/foundation` (Claude) | `drivers/`, `settings/`, `network/`, `ROADMAP.md`, `tools/net*`, `tools/drivers-test.sh`, `tools/sound-test.sh`, `tools/drivers-view.py`, `tools/drivers-vnc/` |
-
-Shared, so agree first: `README.md`, `tools/redsea_iso.py`, and the VM's start-up file `C:/Home/Once.HC`. That file is where the two will meet: the desktop starts from it, and the drivers will need one line in it. Add that line when merging, not before.
-
 ## Learned the hard way
 
 - **Calico C does `>>` and `<<` before `*`.** `a*b>>8` means `a*(b>>8)`. Use brackets.
 - The Sound Blaster can only read memory below 16 MB, and CalicOS hands out memory from higher up. Its buffer is at 0x80000, which was unused after start-up when we looked.
 - Interrupt code must use integer math only.
-
-## Testing
-
-`tools/drivers-test.sh` runs on the Arch laptop. It uses its own VM, `TempleDrivers`, cloned from the unmodified `rebuilt-stock` snapshot, and never touches CalicOS or TempleClassic. Copy `drivers/` to `~/drivers-src` first. It tests each sound card and saves screenshots.
-
-`tools/drivers-view.py` shows that VM's screen to the Roku hub on the same laptop, on port 18096. It is view only, and only that laptop can reach it.
-
-To use that VM from a browser at home, open port 6081 on the Arch laptop (`/vnc.html`). The systemd user units are in `tools/drivers-vnc/`. There is no password, so anyone on the home network can use it. The VM has no network of its own.

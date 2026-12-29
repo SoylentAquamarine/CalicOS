@@ -4,11 +4,11 @@ Steve's decision, 28 December 2026: the **CalicOS Tools** window on the desktop 
 
 To be done with the shared toolkit, see [ROADMAP.md](../ROADMAP.md#one-shared-toolkit-for-everything-on-screen).
 
-![The template: the Tools window, in an earlier version](../desktop/desktop.png)
+![The template: the Tools window, in an earlier version](desktop/desktop.png)
 
 ## The template, measured
 
-From `CDDraw`, `CDRound` and `CDPanel` in `desktop/Classic.HC`. The sizes are dots on the screen.
+From `CDDraw`, `CDRound` and `CDPanel` in `src/System/Desktop/Classic.HC`. The sizes are dots on the screen.
 
 | Part | Now |
 |---|---|
@@ -38,7 +38,7 @@ Colours are CalicOS's `WHITE`, `LTGRAY`, `DKGRAY`, `BLACK` and `BLUE`.
 
 ## The taskbar
 
-Asked for by Steve on 28 December 2026. It is too tall. It should look like Windows 95 again. This is a small change in `desktop/Classic.HC` and doesn't have to wait for the toolkit.
+Asked for by Steve on 28 December 2026. It is too tall. It should look like Windows 95 again. This is a small change in `src/System/Desktop/Classic.HC` and doesn't have to wait for the toolkit.
 
 | Part | Now | New |
 |---|---|---|
@@ -47,7 +47,7 @@ Asked for by Steve on 28 December 2026. It is too tall. It should look like Wind
 | Start button | Square corners | Slightly rounded, like the template window (`CDRound`) |
 | Clock | CalicOS's 8x8 font, 24 hours with seconds | The smooth desktop font, as large as the Start text. 12 hours, minutes, AM or PM: `1:06 AM` |
 
-Done on 28 December 2026: [screenshot](../desktop/taskbar.png).
+Done on 28 December 2026: [screenshot](desktop/taskbar.png).
 
 - [x] The clock box is as wide as its text needs, up to `12:59 PM`
 - [x] No zero in front of the hour. Midnight is 12 AM and noon is 12 PM
@@ -62,7 +62,7 @@ Done on 28 December 2026: [screenshot](../desktop/taskbar.png).
 The frame, title bar and buttons are drawn in **one place**, by the window manager. A program can't draw its own frame. That is what keeps all windows the same.
 
 - [ ] Terminal: this frame, white or dark inside, a clearer font. No CalicOS border, no scrolling title, no flashing colours
-- [ ] Files, Settings, Hardware, Display, Firewall and every other window of ours. `settings/IconWin.HC` has its own copy of the drawing code: replace it with the shared one
+- [ ] Files, Settings, Hardware, Display, Firewall and every other window of ours. `src/System/Settings/IconWin.HC` has its own copy of the drawing code: replace it with the shared one
 - [ ] Help pages and the editor
 - [ ] Menus and message boxes that CalicOS opens itself
 - [ ] Debugger and error windows. They must still work when the rest is broken, so keep a plain fallback there that only appears in a crash

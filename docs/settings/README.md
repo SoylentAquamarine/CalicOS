@@ -24,10 +24,10 @@ An icon is there only if the thing behind it exists. Firewall and encryption get
 | `IconWin.HC` | The window with icons. Settings and Hardware both use it |
 | `Settings.HC` | The folder itself, saved values, small menus |
 | `Basics.HC` | Mouse, keyboard, clock, About |
-| `../drivers/HwWin.HC`, `SoundWin.HC` | Hardware and Sound |
-| `../network/NetWin.HC` | Network |
+| `../../src/System/Drivers/HwWin.HC`, `SoundWin.HC` | Hardware and Sound |
+| `../../src/System/Network/NetWin.HC` | Network |
 
-`drivers/MakeDrivers.HC` loads these first. On the disk, the folders `Settings`, `Drivers`, `Help` and `Net` must be next to each other.
+`src/System/Drivers/MakeDrivers.HC` loads these first. On the disk, the folders `Settings`, `Drivers`, `Help` and `Net` must be next to each other.
 
 ## Adding an icon
 
@@ -54,7 +54,6 @@ The picture and status functions run many times a second in the window manager. 
 
 - Every icon opens and closes, by keyboard. A real mouse double-click opened Sound.
 - Hardware opens inside Settings and comes back.
-- The sound card still passes `tools/sound-test.sh` at full volume.
 - Mouse, keyboard and volume settings are still there after a restart.
 - The clock moves by hours and days, also into another month and back.
 - Not tested: a real computer's clock chip, how the pointer speed feels, a full-width window.

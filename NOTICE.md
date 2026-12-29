@@ -9,7 +9,7 @@ CalicOS keeps his credit all the same: in the About box, on the kernel's first l
 ## What CalicOS started from
 
 - Source: [cia-foundation/TempleOS](https://github.com/cia-foundation/TempleOS), commit `c26482bb6ad3f80106d28504ec5db3c6a360732c`, the final release, V5.03.
-- The original is kept unchanged as a reference in the separate TempleOS Classic repository. This repository holds the changes and the build (`tools/build-image.sh`), which applies them to that source.
+- CalicOS includes the complete source in `src/`. See [source provenance](docs/SOURCE-TREE.md) and [the offline build](docs/BUILD.md).
 
 ## What CalicOS changes
 

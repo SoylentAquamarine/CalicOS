@@ -61,3 +61,11 @@ image built with KEYS=1.
 
 `tools/build.sh` also runs from a plain copy of the files (no `.git`): the build is then named
 `src`, or `REV=name tools/build.sh`.
+
+## Write a USB stick on the ThinkStation
+
+Identify the removable device with `lsblk -o PATH,SIZE,MODEL,TRAN,MOUNTPOINTS` and unmount its partitions. Replace both placeholders below. The command erases the entire target disk. Verify its model and size before running it.
+
+```sh
+sudo dd if=build/calicos-REV.raw of=/dev/sdX bs=4M conv=fsync status=progress
+```

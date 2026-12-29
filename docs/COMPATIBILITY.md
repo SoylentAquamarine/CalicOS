@@ -36,7 +36,7 @@ The five failures happen on the untouched original, so they are not caused by an
 1. The programs come from their authors' GitHub repositories. Their code is not copied into this repository, because each has its own license or none.
 2. Each program goes in its own folder. `python3 tools/redsea_iso.py build programs.iso FOLDER` makes a disc TempleOS can read. The folder names are in `tools/programs.json`.
 3. `python3 tools/run_programs.py SNAPSHOT programs.iso OUTPUT` runs them. Each program starts from the same saved state, gets the same key presses, and is photographed. The VM has no network.
-4. A person or Claude looks at the screenshots. The script's own `running` result only means the virtual machine did not stop. It is not a pass.
+4. Review the screenshots. The script's own `running` result only means the virtual machine did not stop. It is not a pass.
 
 The game programs are nearly all distributed as source code, which TempleOS compiles when they are run.
 

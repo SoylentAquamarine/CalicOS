@@ -1,7 +1,10 @@
-**Step 1 on every reset or handoff, before housekeeping or tools:** Check the active model. The user's preferred setting is GPT 6.2 Sol (gpt-6.2-sol), medium reasoning. If different or unknown, immediately say "Please use /model to select GPT 6.2 Sol with medium reasoning and confirm before I continue." Pause until confirmed or explicitly overridden. If unavailable, tell the user and wait for their choice. Then check permissions and budget before recovery work.
+# CalicOS
 
-# CalicOS session startup
+Develop on the ThinkStation (Arch Linux, steve). The main checkout is ~/Projects/CalicOS and images live in ~/images. Codex works in separate Git worktrees. Check the branch and working tree before editing and preserve local changes.
 
-After a reset, read [the handoff procedure](docs/HANDOFF_PROCESS.md) before operating the project. Then read the relevant task checkpoint once. Verify live state separately. Never make the user reconstruct information already recorded.
+Edit the OS in src/. Build offline with tools/build.sh from the repository root. See docs/BUILD.md and tools/qemu/sweep.sh.
 
-Answer questions immediately. If asked what you are running, report your own tasks, tool calls and subagents first. Distinguish other assistants, persistent services and VMs. Do not infer what another assistant is doing. Stop means stop. For a single power command, do only that action and verify it. A reset by itself authorizes no power changes, testing or disk writes.
+- Arm the watchdog before running new code on the HP.
+- Never issue USB control transfers over SSH on the Mac.
+- Never commit ssh/Keys.HC or share images containing keys.
+- Verify the target before writing disks. A reset alone authorizes no power changes, tests or disk writes. Stop when asked.

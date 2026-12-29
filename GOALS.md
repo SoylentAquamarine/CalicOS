@@ -1,13 +1,13 @@
-# CalicOS Lab — Engineering Goals
+# CalicOS — Engineering Goals
 
 ## Philosophy
-Build on Terry A. Davis's elegant, compact and direct approach to operating-system design. Preserve simplicity, readability, performance and direct hardware access wherever compatible with safety. The original is a reference, not a restriction: substantial changes are welcome when justified. Keep the Classic reference repository untouched.
+Build on Terry A. Davis's elegant, compact and direct approach to operating-system design. Preserve simplicity, readability, performance and direct hardware access wherever compatible with safety. The original is a reference, not a restriction: substantial changes are welcome when justified.
 
 ## Architecture
 - Maintain one coherent shared core, separating CPU architecture, firmware/platform boot, and device-specific drivers through small explicit interfaces.
 - Keep dependencies, abstractions, memory footprint and boot overhead minimal. Avoid duplicate implementations and speculative complexity.
 - Preserve Calico C and existing strengths where practical; document intentional departures. Do not assume x86 assembly or compiler code is portable to ARM64.
-- Follow the existing upstream-source and build-time patch workflow.
+- Edit the system in `src/` and build offline with `tools/build.sh`.
 
 ## Hardware targets
 - Continue x86-64 PC support, including UEFI, NVMe, PCI discovery, networking, graphics and sound.

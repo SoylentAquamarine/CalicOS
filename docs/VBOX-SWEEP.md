@@ -1,6 +1,6 @@
 # VirtualBox hardware sweep: results
 
-Tested 27 December 2026 with VirtualBox 7.2.8 on the Linux box, in a VM of its own (`CalicVideo`, 2 CPUs, 2 GB, UEFI unless noted). The image was the CalicOS build with the SATA-marked kernel. See the plan in [ROADMAP.md](../ROADMAP.md#virtualbox-hardware-sweep).
+Tested 27 December 2026 with VirtualBox 7.2.8, in a VM of its own (`CalicVideo`, 2 CPUs, 2 GB, UEFI unless noted). The image was the CalicOS build with the SATA-marked kernel. See the plan in [ROADMAP.md](../ROADMAP.md#virtualbox-hardware-sweep).
 
 **Passing in VirtualBox doesn't prove a driver on a real card.**
 
@@ -43,24 +43,14 @@ Each controller was tested with a USB keyboard, a pointer and a USB disk (the di
 | xHCI (USB 3) | Works | Works | Found (new) | Found as a tablet (new) | Works, L: |
 | PS/2 keyboard and mouse | Works | Works | | | |
 
-- **Tablets** are VirtualBox's usual pointer, and what touch screens look like. They aren't simple "boot" mice, so the new code reads each one's HID report descriptor to find the buttons and the X and Y position (`UsbTabParse` in `kernel/DskUsb.HC`). They are found and set up. **Moving the pointer couldn't be tested**: a VM running without a window gets no mouse movement. Check it once, in a VM with a window.
-- **EHCI disks were lost.** VirtualBox marks the port enabled the moment the reset starts. Our code ended the reset by writing that bit back as 0, which turned the port off. It now ends the reset from a fresh read (`EPortReset` in `kernel/DskUsbL.HC`).
+- **Tablets** are VirtualBox's usual pointer, and what touch screens look like. They aren't simple "boot" mice, so the new code reads each one's HID report descriptor to find the buttons and the X and Y position (`UsbTabParse` in `src/System/Kernel/BlkDev/DskUsb.HC`). They are found and set up. **Moving the pointer couldn't be tested**: a VM running without a window gets no mouse movement. Check it once, in a VM with a window.
+- **EHCI disks were lost.** VirtualBox marks the port enabled the moment the reset starts. Our code ended the reset by writing that bit back as 0, which turned the port off. It now ends the reset from a fresh read (`EPortReset` in `src/System/Kernel/BlkDev/DskUsbL.HC`).
 
 ## What the sweep found besides drivers
 
 - **The network fence blocks VirtualBox NAT.** NAT hands out 10.0.2.x, which the temporary fence refuses, so DHCP never finished. The fence stays as it is. The VM's NAT network is set to 10.77.0.0/24, which is inside it: `VBoxManage modifyvm VM --natnet1 10.77.0.0/24`.
-- **An IDE disk took C:.** The build's kernel configuration mounts the IDE disk at port 1F0 as C:. A kernel loaded from SATA or NVMe now moves such disks to I: (`AtaMoveOff` in `kernel/kernel_overlay.py`). IDE-booted VMs keep their C:.
+- **An IDE disk took C:.** The build's kernel configuration mounts the IDE disk at port 1F0 as C:. A kernel loaded from SATA or NVMe now moves such disks to I: (`AtaMoveOff` in `src/System/Kernel/BlkDev/DskAddDev.HC`). IDE-booted VMs keep their C:.
 - **The boot log needed a USB stick.** With none, it now goes to C:.
 - **Calico C globals aren't zeroed.** A global struct used as "already set up" held garbage, and the first virtio driver crashed in `MemSet`. Set every global that is tested before use.
 - **Some devices refuse 64-bit register writes.** virtio-scsi ignored its queue addresses until each was written as two 32-bit halves.
 - **The boot log on disk can lag.** In the sweep script the VM is switched off hard, and a later rewrite of BootLog.TXT sometimes never reached the disk. Check over SSH in the running VM instead.
-
-## Adding a driver: the procedure
-
-1. **Give the device its own VM run.** Attach only that device, and boot the CalicOS image with the SATA-marked kernel. `tools/vbox/sweep.sh VM LABEL WAIT -- modifyvm-args` boots it, takes a screenshot and copies the logs out.
-2. **Find it.** The boot log's PCI list shows vendor:device, class and BARs. Look at what the BARs are: I/O ports (bit 0 set) or memory, and 32 or 64 bits.
-3. **Copy the closest driver.** Network: `E1000.HC` (memory) or `PCnet.HC` (ports). Sound: `AC97.HC` (interrupt) or `HDA.HC` (polled). Disk: `Scsi.HC` plus a transport such as `BusLogic.HC`. A driver registers with `HwDriverAdd` and fills in the functions for its kind.
-4. **Keep the safety rules** written at the top of each driver. The device writes only into buffers we set up; data is copied before it is looked at; lengths are checked; no interrupts unless needed; and on stop, the device must not touch memory.
-5. **Test it live without rebuilding.** Put the file in the VM disk's `C:/System/Drivers` (with qemu-nbd while the VM is off), boot, and SSH in through the NAT port forward. You can call the driver's functions by hand from there.
-6. **Test what the user would do:** SSH over the network card, sound actually playing, a file written and read back on the disk.
-7. **Record the result** in the table above. Only changes to `kernel/` need a full image build (`tools/build-image.sh`).

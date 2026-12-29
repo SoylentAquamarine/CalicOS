@@ -1,6 +1,6 @@
 # The firewall: design
 
-Status: built, 27 December 2026, in `network/Fw.HC`, and tested in VirtualBox. It replaced the temporary fence. Two changes from the design below: the rules are a text file, `C:/etc/Firewall.TXT`, read and never run (like Settings.TXT), and SSH from our own network is let in, as asked on 26 December. Not built: the outer firewall on the laptop (Steve said no, 28 Dec 2026). Not built yet: the million-packet tests, and expiry times for remembered conversations (Net.HC's slots and TCP connections still do that job).
+Status: built, 27 December 2026, in `src/System/Network/Fw.HC`, and tested in VirtualBox. It replaced the temporary fence. Two changes from the design below: the rules are a text file, `C:/etc/Firewall.TXT`, read and never run (like Settings.TXT), and SSH from our own network is let in, as asked on 26 December. Not built: the outer firewall on the test host (Steve said no, 28 Dec 2026). Not built yet: the million-packet tests, and expiry times for remembered conversations (Net.HC's slots and TCP connections still do that job).
 
 Original status: design only, 25 December 2026. It is part of the plan in [DESIGN.md](DESIGN.md) and is built after TCP/IP but **before any network card is connected**.
 
@@ -27,7 +27,6 @@ Packet reader PktRd.HC, checks sizes first
    |
 Card driver
 ========================= edge of the virtual machine
-OUTER FIREWALL on the Arch laptop
    |
 Home network and internet
 ```
@@ -72,7 +71,7 @@ The rules are few and readable, kept in one Calico C file, `C:/Home/FwRules.HC`:
 ```c
 //          protocol  to               port  why
 FwAllow(FW_UDP, FW_DNS_SERVER,  53,   "Look up names");
-FwAllow(FW_TCP, "10.0.0.154",   8080, "Test page on the Arch laptop");
+FwAllow(FW_TCP, "10.0.0.154",   8080, "Test page on the test host");
 ```
 
 - The starting list allows only DHCP and DNS. You add everything else.
@@ -101,17 +100,6 @@ The last 256 drops are kept in memory, a fixed amount. Only addresses, ports and
 
 It also can't judge the contents of a page from an allowed place. That is the job of the safe display rule in DESIGN.md.
 
-## The outer firewall
-
-Because of that limit, a second firewall runs on the Arch laptop. It repeats the same short list for this one virtual machine:
-
-- Nothing in, except answers.
-- Out only to the allowed places. Nothing to the rest of the home network.
-
-If something took over CalicOS completely, it would still be held inside this list. VirtualBox's NAT blocks incoming connections but **not** outgoing ones, so NAT alone isn't enough.
-
-How to build it needs one decision during that step. VirtualBox's own traffic looks like any other program's on the laptop, so the rules can't simply name the virtual machine. The likely answer is a private network between the VM and the laptop, with the laptop's firewall as the only way out. This changes settings on the laptop, so Steve approves it first.
-
 ## Tests
 
 The firewall is tested alone, with made-up packets and no network card. That is possible because it is one function: a packet goes in, and yes or no comes out.
@@ -127,7 +115,7 @@ The firewall is tested alone, with made-up packets and no network card. That is 
 | A million different strangers at once | Table unchanged, open conversations still work |
 | A program calls a place with no rule | Refused with a clear message |
 | No rules file, or a broken one | Network doesn't start |
-| `FwPanic;` | Not one packet leaves, checked from the laptop |
+| `FwPanic;` | Not one packet leaves, checked from the test host |
 | With the CalicOS firewall removed on purpose | The outer firewall still holds |
 
 The last two are measured from outside the virtual machine, because a machine shouldn't be the only witness to its own behaviour.

@@ -24,7 +24,7 @@ So we can't copy Linux's approach. We put **one strong wall around the whole mac
 | Tampered downloads and packages | No package system | Code comes only from our own repository, read by us |
 | Old software with known holes | Nobody issues fixes for ours | Little code, and we fix it ourselves |
 | A break-in spreading to other machines | Same | The outer firewall blocks the home network |
-| Not noticing a break-in | No records | Count drops inside, and watch from the laptop outside |
+| Not noticing a break-in | No records | Count drops inside, and watch from the test host outside |
 | Recovering afterwards | Same | Go back to a clean VM snapshot, which takes seconds |
 
 Two lessons from recent Linux break-ins matter most here:
@@ -47,7 +47,7 @@ Two lessons from recent Linux break-ins matter most here:
 | Fine | Not fine |
 |---|---|
 | Reading plain, public pages | Passwords, email, banking, shopping |
-| Moving test files to and from the Arch laptop | Private files |
+| Moving test files to and from the test host | Private files |
 | Learning and experimenting in the virtual machine | A real computer connected straight to the internet |
 
 ## Sources

@@ -18,7 +18,7 @@ He was right about his design. Every program in CalicOS has full control of the 
 
 1. Keep the code that touches outside data very small.
 2. Test that code with damaged packets before it ever sees a real network.
-3. Run it only in a virtual machine behind VirtualBox's NAT, with a second firewall on the laptop around it. It holds nothing valuable.
+3. Use an isolated test VM with no private data.
 
 This makes it reasonably safe to experiment with. It doesn't make it safe for passwords, banking or private files.
 
@@ -50,7 +50,7 @@ Net.HC       the Net task, buffers, NetUp, NetDown, NetRep
 Card driver  E1000.HC first. It gets four functions: start, stop, send, receive
 ```
 
-Card drivers plug into the driver list that sound already uses (`drivers/HwBus.HC`).
+Card drivers plug into the driver list that sound already uses (`src/System/Drivers/HwBus.HC`).
 
 **Load a driver only when its card is present.** The scan reads the PCI ID, finds the matching file in a table, and only then compiles that file. CalicOS compiles source as it loads it, so this suits it well. Files for absent hardware just sit on the disk. The sound drivers move to the same method.
 
@@ -68,7 +68,7 @@ Forescout's AMNESIA:33 study found 33 weaknesses in four small network stacks li
 
 Left out on purpose, because each one adds risk and we don't need it yet: IPv6, packets split into pieces, IP options, listening, file sharing, remote control, and anything that updates or installs itself.
 
-**No encryption yet.** Without it, anyone on the path can read and change what we send, and most websites will refuse us. Writing our own is how people get hurt. A later choice is to port a small, well-tested library, or let the Arch laptop handle encryption and pass on plain text.
+**No encryption yet.** Without it, anyone on the path can read and change what we send, and most websites will refuse us. Writing our own is how people get hurt. A later choice is to port a small, well-tested library, or let the test host handle encryption and pass on plain text.
 
 ## Where we differ from the TCP standard
 
@@ -95,8 +95,8 @@ Each step ends with a test, and the next one waits for it.
 1. Load drivers only when the card is present. Test: with each sound card, only its file is compiled.
 2. **Done, 25 December 2026.** TCP/IP, with **no network card at all**: packet reader, ARP, IP, UDP, DHCP, DNS and TCP. Test: made-up packets fed in by a test program, including lost, repeated, damaged and random ones.
 3. Firewall, still with no card. Test: the list in FIREWALL.md.
-4. Outer firewall on the Arch laptop. Test: from the laptop, nothing gets in or out except the allowed list. Steve approves the laptop change first.
-5. Intel card driver, connected only through the firewall. Test: get an address, look up a name and fetch a page from the Arch laptop.
+4. Host firewall changes are out of scope.
+5. Intel card driver, connected only through the firewall. Test: get an address, look up a name and fetch a page from the test host.
 6. **Done, 25 December 2026.** Safe display of received text. Test: a page full of hidden commands shows as plain text.
 7. **Senior Claude review of everything**, before it goes beyond the test network.
 8. First use of the internet: fetch one plain web page.

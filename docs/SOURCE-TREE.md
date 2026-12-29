@@ -15,16 +15,16 @@ out exactly as on a machine's C: drive (`System/`, `Programs/`, `Games/`, `Home/
   `boot.efi` (the loader, built from `tools/uefi/`).
 - Not stored, because each machine has its own: `Logs/`, `Temp/`, `Home/Registry.HC`,
   `etc/Settings.TXT`, `etc/Network.TXT`, `etc/Firewall.TXT` (made at first start).
-- Never stored: `etc/ssh/Keys.HC`, the SSH keys. The build makes it from this computer's keys
-  (`tools/ssh-keys.py`, git-ignored).
+- Never stored: `etc/ssh/Keys.HC`, the SSH keys. Only a KEYS=1 build includes it
+  (`tools/ssh-keys.py` creates the ignored file).
 - `System/Kernel/BlkDev/DskNVMe.HC` says `KREV-dev`; the build puts the git revision there.
 
 ## Where it came from (29 December 2026)
 
 Until this date the repo held only CalicOS's own parts, and the build patched a separate copy
 of TempleOS 5.03 (cia-foundation/TempleOS, commit c26482b) with them, using
-`kernel/kernel_overlay.py`, `tools/remove_features.py`, `tools/relayout.py` and
-`tools/fix_pictures.py` (pictures repaired from the original 5.03 disc). `src/` is the result
+`legacy/kernel/kernel_overlay.py`, `legacy/tools/remove_features.py`, `legacy/tools/relayout.py` and
+`legacy/tools/fix_pictures.py` (pictures repaired from the original 5.03 disc). `src/` is the result
 of that build at repo commit 835cae7 (image templeos-598fa56), taken from the image's second
 partition (D:, the clean installed copy), unpacked.
 

@@ -8,7 +8,7 @@ Start here if you are reviewing or changing this. It is early work, and we expec
 |---|---|
 | [DESIGN.md](DESIGN.md) | The plan, the layers and the order of the steps |
 | [SECURITY.md](SECURITY.md) | What we protect against, and what we can't |
-| [FIREWALL.md](FIREWALL.md) | The firewall design. Not built yet |
+| [FIREWALL.md](FIREWALL.md) | The firewall design |
 | This file | What the code does today, how it is tested, and why it is the way it is |
 
 ## The files
@@ -29,21 +29,14 @@ Start here if you are reviewing or changing this. It is early work, and we expec
 | `NetTCPTest.HC` | TCP tests, run inside CalicOS | Working |
 | `NetCmd.HC` | The commands people type | Working, tested |
 | `NetWin.HC` | The network card's menu in the Hardware window | Working, tested |
-| `../drivers/HwWin.HC`, `SoundWin.HC` | The Hardware window, and the sound card's menu | Working. The sound menu's tone button isn't tested |
+| `../../src/System/Drivers/HwWin.HC`, `SoundWin.HC` | The Hardware window, and the sound card's menu | Working. The sound menu's tone button isn't tested |
 | `MakeNet.HC` | Loads only the parts that touch no hardware, for tests | Working |
 | `MakeNetAll.HC` | Loads everything | Working |
 | `NetTest.HC` | Tests, run inside CalicOS | Working |
-| `../drivers/E1000.HC` | Intel network card: start, stop, send, receive | Working in VirtualBox |
-| `../tools/net_vectors.py` | Makes test packets with the right answers | Working |
-| `../tools/net-test.sh` | Runs the packet tests in the test VM | Working |
-| `../tools/net-card.sh` | Plugs in the virtual card and checks that the driver finds it | Working |
-| `../tools/net_peer.py` | Builds and runs TempleNet, the Linux VM we talk to | Working |
+| `../../src/System/Drivers/E1000.HC` | Intel network card: start, stop, send, receive | Working in VirtualBox |
+| `../../tools/net_vectors.py` | Makes test packets with the right answers | Working |
+| `../../tools/net_flood.py` | Linux floods CalicOS with junk and lies | Working |
 
-| `../tools/net-boot.sh`, `net-do.sh` | Start both VMs with everything loaded, then type commands into CalicOS | Working |
-| `../tools/net-tcp.sh`, `net_tcp_server.py` | The TCP tests, and the Linux side of them | Working |
-| `../tools/net_flood.py` | Linux floods CalicOS with junk and lies | Working |
-
-Still to write: the firewall.
 
 ## Try it
 
@@ -153,23 +146,6 @@ What the tests **don't** prove:
 - A read past the end that doesn't change the answer goes unnoticed.
 - Nothing is known yet about a real network card.
 
-## The test network
-
-Two virtual machines on a private virtual network, `temple-test`. Nothing else is on it. The laptop, the home network and the internet can't reach it, and it can't reach them.
-
-| Machine | Address | What it does |
-|---|---|---|
-| TempleDrivers | from DHCP | CalicOS with a virtual Intel card |
-| TempleNet | 10.77.0.1 | Alpine Linux 3.25.1. Gives out addresses 10.77.0.50 to 99, answers the name `test.temple`, serves one web page, records traffic with `tcpdump` |
-
-```bash
-python3 net_peer.py start
-python3 net_peer.py run 'tcpdump -c 5 -n -i eth0'
-python3 net_peer.py stop
-```
-
-Checked on 25 December 2026: its address, names and web page work from inside it. It can't reach the internet or the laptop, and the laptop can't reach it. CalicOS can ping it.
-
 ## Decisions, and why
 
 Add to this table when something changes. Don't delete old rows: mark them "Replaced" and say by what.
@@ -210,15 +186,3 @@ Add to this table when something changes. Don't delete old rows: mark them "Repl
 - Is 6 too strict for real networks?
 - When another machine claims our address, we only show a warning. RFC 3927 says a private address should then be given up.
 - DHCP has no proof of identity: any machine on the network can give us a false gateway or name server. Should there be a way to accept only a known server?
-
-## Changing the code
-
-1. Change `NetPkt.HC` and `check()` in `tools/net_vectors.py` separately, from the standard. Don't copy one from the other.
-2. Run `tools/net-test.sh`. "wrong" and "broken" must be 0, and all six planted mistakes must be noticed.
-3. Add a row to the decisions table.
-
-Calico C traps we have met:
-
-- `>>` and `<<` come before `*`, and `&`, `|`, `^` come before `+` and `-`. Use brackets.
-- `reg`, `start`, `end` and `offset` are reserved words.
-- There is no `continue` and no `? :`.

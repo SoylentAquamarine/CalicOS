@@ -17,7 +17,7 @@ Steve's order, 28 December 2026. Each step needs the one before it:
 
 ## What is wrong today
 
-Double-clicking Mouse opens a text page with lines to choose from (`SetMenu` in `settings/Settings.HC`). It works, but it looks and feels like a text browser. All of these pages are replaced by real windows with controls.
+Double-clicking Mouse opens a text page with lines to choose from (`SetMenu` in `src/System/Settings/Settings.HC`). It works, but it looks and feels like a text browser. All of these pages are replaced by real windows with controls.
 
 ## What every applet does
 
@@ -111,6 +111,6 @@ Decided by Steve on 28 December 2026: settings go in one place, as on Linux, so 
 1. [ ] Keep the function names (`RegDft`, `RegExe`, `RegWrite`), because many of the old games keep their best scores with them. Inside, they use the new text settings
 2. [ ] The new reader accepts only simple values such as `F64 best_score=9999;`: numbers and plain text. Anything else is refused and logged. It never calls the compiler
 3. [ ] Copy the values over once, then rename the old file so nothing reads it
-4. [ ] **Remove "run once at the next start"** from the registry (`Once`, `AOnce`, `OnceExe`). `desktop/Once.HC` still calls it at every start
+4. [ ] **Remove "run once at the next start"** from the registry (`Once`, `AOnce`, `OnceExe`). `src/System/StartUp/Once.HC` still calls it at every start
 5. [ ] `C:/Home/RunOnce.HC`, which our own updates use, has the same weakness. Move it to `C:/System`, and accept it only from an update by the Owner or over SSH
 6. [ ] Test: put hostile code in every settings file. None of it may run

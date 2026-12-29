@@ -1,6 +1,6 @@
 # QEMU hardware sweep: results
 
-Tested 28 December 2026 with QEMU 11.0.1 on the Linux box: machine q35, UEFI (OVMF), 2 CPUs, 2 GB, booting from the AHCI disk. The image was the CalicOS build 5ba6937 with the SATA-marked kernel. The CPU was emulated (TCG), because KVM can't run while a VirtualBox VM is running. The script is [tools/qemu/sweep.sh](../tools/qemu/sweep.sh), and the VirtualBox results are in [VBOX-SWEEP.md](VBOX-SWEEP.md).
+Tested 28 December 2026 with QEMU 11.0.1: machine q35, UEFI (OVMF), 2 CPUs, 2 GB, booting from the AHCI disk. The image was the CalicOS build 5ba6937 with the SATA-marked kernel. The CPU was emulated (TCG), because KVM can't run while a VirtualBox VM is running. The script is [tools/qemu/sweep.sh](../tools/qemu/sweep.sh), and the VirtualBox results are in [VBOX-SWEEP.md](VBOX-SWEEP.md).
 
 **First, every device was looked at:** does CalicOS see it, and does a driver take it? Then the ones without a driver get one, a few at a time, most useful first.
 
@@ -37,7 +37,7 @@ Each card was then tried as the only card: "Works (SSH)" means the address came 
 | virtio-sound-pci | 1AF4:1059 | `VirtioSnd.HC` (new) | Works: 87 blocks of 1024 frames in 2 s (44.1 kHz), and a 440 Hz tone recorded through QEMU's WAV output measured 440 Hz |
 | cs4231a, gus | ISA | none | Not seen, no driver |
 
-QEMU on the Linux box was given no sound output, so playing wasn't checked. It was checked in VirtualBox.
+QEMU was given no sound output, so playing wasn't checked. It was checked in VirtualBox.
 
 ## Disks
 
@@ -57,7 +57,7 @@ Each controller had one disk with a FAT32 partition and a test file. "Works" mea
 | pvscsi | 15AD:07C0 | `Pvscsi.HC` (new) | Works: mounted as L:, read, and a 70 KB write read back the same. VMware's own controller, so it should work there too (not tested) |
 | sdhci-pci with an SD card | 1B36:0007 | `Sdhci.HC` (new) | Works: a 64 MB card (standard capacity) and a 4 GB card (high capacity), sizes exact, file read, 70 KB write read back the same. Any reader of PCI class 08 05 is tried |
 
-**The virtio-scsi fix.** QEMU's UEFI puts virtio's 64-bit register ranges above 4 GB, and the driver gave up there. The setup that all modern virtio devices share is now in `drivers/VirtioPci.HC`, which maps such ranges with the kernel's `MmioMap`. It also accepts the "transitional" IDs QEMU uses by default.
+**The virtio-scsi fix.** QEMU's UEFI puts virtio's 64-bit register ranges above 4 GB, and the driver gave up there. The setup that all modern virtio devices share is now in `src/System/Drivers/VirtioPci.HC`, which maps such ranges with the kernel's `MmioMap`. It also accepts the "transitional" IDs QEMU uses by default.
 
 ## USB
 
@@ -111,3 +111,16 @@ None has a chip driver yet. That is step 6 of [VIDEO.md](VIDEO.md).
 4. ~~ES1370~~ and ~~virtio-sound~~: done.
 5. **LSI 53C895A**, **AM53C974**. (~~pvscsi~~, ~~MegaRAID~~ and ~~SD cards~~: done.)
 6. ~~NE2000~~, ~~virtio input~~, ~~Tulip~~ and ~~vmxnet3~~: done.
+
+## Run on the ThinkStation
+
+From the checkout root, substitute the actual image filename. Install socat and the build dependencies. The stop step uses sudo for read-only access to the overlay via /dev/nbd1. Check that this device is free. Run one test at a time and stop it before replacing the base.
+
+```sh
+sh tools/qemu/sweep.sh base build/calicos-REV.raw
+sh tools/qemu/sweep.sh start intel -- -device e1000,netdev=net0
+# Inspect the guest, then collect the screen and logs
+sh tools/qemu/sweep.sh stop intel
+```
+
+Results go in `~/images/qsweep/intel/`. For SSH, build privately with KEYS=1 and use `ssh -p 2240 templeos-qemu`.

@@ -1,4 +1,4 @@
-**Historical bring-up log.** The NVMe driver that runs is `kernel/DskNVMe.HC`; the probe-only `drivers/NVMe.HC` described below was removed on 26 Dec 2026. Current state: [CHANGELOG.md](../CHANGELOG.md).
+**Historical bring-up log.** The NVMe driver that runs is `src/System/Kernel/BlkDev/DskNVMe.HC`; the original probe-only driver described below was removed on 26 Dec 2026. Current state: [CHANGELOG.md](../../CHANGELOG.md).
 
 # NVMe support: bring-up log and plan
 

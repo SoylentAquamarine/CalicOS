@@ -1,10 +1,10 @@
-# CalicOS lab — research roadmap
+# Early TempleOS research notes
 
-24 December 2026, ChatGPT handoff proposal. Preserve the existing source-study scope; no fork or redistribution of the ISO is planned.
+Historical proposal from 24 December 2026. See [ROADMAP.md](ROADMAP.md) for current priorities.
 
 ## Recorded baseline
 
-README, docs/ANALYSIS.md, docs/RUNNING.md and docs/stats.json record 526 HolyC/header files and 121,021 lines, a working TempleOS 5.03 VM, successful unmodified kernel/compiler rebuild and reboot, Fibonacci and file I/O tests, and a reproduced documented 16-bit OR code generation defect. These are prior recorded experiments, not independently rerun here. Source archive commit c26482b is the analysis baseline.
+docs/ANALYSIS.md and docs/stats.json record 526 HolyC/header files and 121,021 lines, a working TempleOS 5.03 VM, successful unmodified kernel/compiler rebuild and reboot, Fibonacci and file I/O tests, and a reproduced documented 16-bit OR code generation defect. These are prior recorded experiments, not independently rerun here. Source archive commit c26482b is the analysis baseline.
 
 ## Ordered work
 

@@ -8,7 +8,7 @@ Keep the native Calico C networking stack small, understandable, secure and conf
 
 ## Baseline
 
-See [network guide](../network/README.md), [TCP source](../network/NetTCP.HC), and [third-party policy](../THIRD-PARTY.md). The existing stack supports Ethernet, ARP, IPv4, ICMP, DHCP, DNS, UDP and TCP, including restricted incoming SSH connections. It rejects IPv4 fragments, has four TCP connection slots and four UDP conversation slots, and omits window scaling and selective acknowledgments. Existing test results are useful but not an independent security audit.
+See [network guide](network/README.md), [TCP source](../src/System/Network/NetTCP.HC), and [third-party policy](../THIRD-PARTY.md). The existing stack supports Ethernet, ARP, IPv4, ICMP, DHCP, DNS, UDP and TCP, including restricted incoming SSH connections. It rejects IPv4 fragments, has four TCP connection slots and four UDP conversation slots, and omits window scaling and selective acknowledgments. Existing test results are useful but not an independent security audit.
 
 ## Phase 1 — IPv4 correctness and resource control
 
