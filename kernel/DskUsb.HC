@@ -53,6 +53,7 @@ class CUsbDev
   I64 rpt_key;
   Bool halted,ms_halted,ms_abs; //ms_abs: a tablet (absolute HID pointer), see UsbTabRep
   Bool dead;	//A disk that stopped answering, see UsbXfer
+  Bool gone;	//Unplugged: the entry is free for the next device, see UsbHotPlug
   I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
   F64 rpt_time;
 //EHCI, OHCI, UHCI devices only (hc is NULL then):
@@ -64,7 +65,8 @@ class CUsbDev
 
 CXhci *usb_hc=NULL;
 CUsbDev *usb_dev=NULL,*usb_stor=NULL;
-I64 usb_hc_cnt=0,usb_dev_cnt=0,usb_lock=0;
+I64 usb_hc_cnt=0,usb_dev_cnt=0,usb_lock=0,usb_lock_n=0;
+CTask *usb_lock_task=NULL; //UsbLock nests: the hot-plug task holds it while a disk it mounts reads
 I64 usb_ep_resets=0;	//For the log: how often an endpoint had to be restarted
 U32 usb_ev[4];
 Bool usb_raw=FALSE; //During boot: print straight to the screen
@@ -165,12 +167,20 @@ U0 RingRoom(CUsbRing *r,I64 n)
 
 U0 UsbLock()
 {
+  if (usb_lock_task==Fs) {
+    usb_lock_n++;
+    return;
+  }
   while (LBts(&usb_lock,0))
     Yield;
+  usb_lock_task=Fs;
+  usb_lock_n=1;
 }
 
 U0 UsbUnlock()
 {
+  if (--usb_lock_n>0) return;
+  usb_lock_task=NULL;
   LBtr(&usb_lock,0);
 }
 
@@ -994,18 +1004,22 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
 //high-speed hub goes through that hub's translator (tt_slot, tt_port).
   CUsbDev *d;
   I64 cc,mps,len,i,sp;
-  Bool hub;
+  Bool hub,reuse;
   U8 desc[512];
   U32 *ic,*s,*e;
-  if (usb_dev_cnt>=USB_DEV_MAX) return FALSE;
+  for (i=0;i<usb_dev_cnt;i++)	//An unplugged device's entry is free again
+    if (usb_dev[i].gone) break;
+  reuse=i<usb_dev_cnt;
+  if (!reuse && usb_dev_cnt>=USB_DEV_MAX) return FALSE;
   UsbLog("USB port %d: speed %d, enable slot\n",port+1,speed);
   cc=XCmd(h,0,0,0,9<<10); //Enable Slot
   if (cc!=1) {
     UsbLog("USB enable slot failed %d\n",cc);
     return FALSE;
   }
-  d=&usb_dev[usb_dev_cnt];
+  d=&usb_dev[i];
   MemSet(d,0,sizeof(CUsbDev));
+  d->gone=TRUE; //Until it works: then the entry counts
   d->hc=h;
   d->slot=usb_ev[3]>>24;
   d->port=port;
@@ -1067,7 +1081,8 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
       return FALSE;
     }
     if (!(i=XHubSetup(d))) return FALSE;
-    usb_dev_cnt++;
+    d->gone=FALSE;
+    if (!reuse) usb_dev_cnt++;
     len=i;
     for (i=1;i<=len;i++)
       if (sp=XHubPortReset(d,i)) {
@@ -1086,7 +1101,8 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
   }
   UsbLog("USB port %d: kind %d, set config\n",port+1,d->kind);
   if (!UsbCtl(d,0,9,d->cfg,0,0,NULL)) return FALSE;
-  usb_dev_cnt++;
+  d->gone=FALSE;
+  if (!reuse) usb_dev_cnt++;
   if (d->dci_intr) {
     UsbCtl(d,0x21,0x0B,0,d->iface,0,NULL); //Boot protocol
     UsbCtl(d,0x21,0x0A,0,d->iface,0,NULL); //No idle reports
@@ -1206,22 +1222,15 @@ CDrv *UsbDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)
   return dv;
 }
 
-I64 UsbMount2()
-{
+I64 UsbMountStor(U8 l)
+{//Mount usb_stor's partitions from drive letter l up. Returns how many.
   CMasterBoot mbr;
   CBlkDev *bd=NULL;
   I64 i,pt,res=0,blks;
-  U8 l;
-  UsbInit;
-  if (!usb_stor) return 0;
+  if (!usb_stor || !l) return 0;
   blks=usb_stor->blks;
   if (!UsbXfer(&mbr,0,1,FALSE) || mbr.signature!=0xAA55)
     return 0;
-//The stick boots us, so it is C (and D) unless a disk already is.
-  l='C';
-  if (blkdev.drvs[l-'A'].dv_signature==DRV_SIGNATURE_VAL)
-    l=NVKNextLet('L');
-  if (!l) return 0;
   for (i=0;i<BLKDEVS_NUM;i++)
     if (blkdev.blkdevs[i].bd_signature!=BD_SIGNATURE_VAL) {
       bd=&blkdev.blkdevs[i];
@@ -1251,6 +1260,118 @@ I64 UsbMount2()
   if (!res)
     bd->bd_signature=0;
   return res;
+}
+
+I64 UsbMount2()
+{
+  U8 l;
+  UsbInit;
+//The stick boots us, so it is C (and D) unless a disk already is.
+  l='C';
+  if (blkdev.drvs[l-'A'].dv_signature==DRV_SIGNATURE_VAL)
+    l=NVKNextLet('L');
+  return UsbMountStor(l);
+}
+
+U0 UsbUnmount()
+{//The USB disk is gone: its drives go, and its blocks leave the disk cache, so the next
+//stick on the same letter can't be served the old one's.
+  I64 i,j;
+  CBlkDev *bd;
+  CDrv *dv;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    bd=&blkdev.blkdevs[i];
+    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer) {
+      for (j=0;j<DRVS_NUM;j++) {
+	dv=&blkdev.drvs[j];
+	if (dv->bd==bd && dv->dv_signature==DRV_SIGNATURE_VAL) {
+	  UsbLog("USB %C: removed\n",Drv2Let(dv));
+	  DskCacheInvalidate2(dv);
+	}
+      }
+      BlkDevDel(bd);
+      break;
+    }
+  }
+  usb_stor=NULL;
+  usb_let=0;
+}
+
+U0 UsbGone(CXhci *h,I64 port)
+{//Everything on a root port was unplugged, hubs and what hangs off them included.
+  I64 i;
+  CUsbDev *d;
+  for (i=0;i<usb_dev_cnt;i++) {
+    d=&usb_dev[i];
+    if (!d->gone && d->hc==h && d->port==port) {
+      d->gone=TRUE;
+      d->dead=TRUE;
+      d->dci_intr=0; //UsbPoll and UsbIntrEvt leave it alone now
+      d->dci_ms=0;
+      d->rpt_key=0;
+      XCmd(h,0,0,0,10<<10|d->slot<<24); //Disable Slot
+      h->dcbaa[d->slot]=0;
+      if (d==usb_stor)
+	UsbUnmount;
+    }
+  }
+}
+
+public U0 UsbHotPlug()
+{//Look at every xHCI root port for a device plugged in or pulled out (Connect Status Change).
+//Not yet: devices plugged into a hub's ports, and EHCI/OHCI/UHCI controllers.
+  I64 i,j,p,off,v,sp;
+  CXhci *h;
+  CUsbDev *d;
+  Bool here;
+  UsbLock;
+  for (i=0;i<usb_hc_cnt;i++) {
+    h=&usb_hc[i];
+    for (p=0;p<h->ports;p++) {
+      off=0x400+p*0x10;
+      v=XRd(h->op,off);
+      if (v&1<<17) {
+	XWr(h->op,off,(v&0x0E00C3E0)|1<<17); //Clear the change, keep the rest
+	here=FALSE;
+	for (j=0;j<usb_dev_cnt;j++) {
+	  d=&usb_dev[j];
+	  if (!d->gone && d->hc==h && d->port==p)
+	    here=TRUE;
+	}
+	if (here) {//Also when it is back already: a quick swap is one change
+	  UsbLog("USB port %d: unplugged\n",p+1);
+	  UsbGone(h,p);
+	}
+	if (v&1) {
+	  UsbLog("USB port %d: plugged in\n",p+1);
+	  Sleep(200); //Let the contacts settle
+	  if (sp=XPortReset(h,p)) {
+	    UsbAttach(h,p,sp);
+	    if (usb_stor && !usb_let)
+	      UsbLog("USB: %d drive(s) mounted\n",UsbMountStor(NVKNextLet('L')));
+	  }
+	}
+      }
+    }
+  }
+  UsbUnlock;
+}
+
+public U0 UsbWatch(I64)
+{//The "USB" task: hot-plug, twice a second. Started once the system runs (Once.HC).
+  while (usb_hc_cnt) {
+    Sleep(500);
+    try
+      UsbHotPlug;
+    catch {
+      UsbLog("USB hot-plug failed\n");
+      Fs->catch_except=TRUE;
+      if (usb_lock_task==Fs) {
+	usb_lock_n=1;
+	UsbUnlock;
+      }
+    }
+  }
 }
 
 public I64 UsbMountAll()
@@ -1290,7 +1411,8 @@ public U0 UsbRep()
   }
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
-    UsbLog("  port %d speed %d slot %d kind %d\n",d->port+1,d->speed,d->slot,d->kind);
+    if (!d->gone)
+      UsbLog("  port %d speed %d slot %d kind %d\n",d->port+1,d->speed,d->slot,d->kind);
   }
   if (usb_stor)
     UsbLog("USB disk %d blocks\n",usb_stor->blks);

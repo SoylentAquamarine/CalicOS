@@ -49,6 +49,11 @@ switch (sys_boot_blk) {
       Adam("#include \"::/System/Ring3/R3\";#include \"::/System/Ring3/TaskMgr\";R3Init;");
     catch
       Fs->catch_except=TRUE;
+    //USB hot-plug: a stick plugged in gets a drive letter, one pulled out loses it.
+    try
+      Spawn(&UsbWatch,NULL,"USB");
+    catch
+      Fs->catch_except=TRUE;
     try
       ExeFile("::/System/Desktop/Classic.HC");
     catch {
