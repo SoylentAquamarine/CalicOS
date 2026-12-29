@@ -296,6 +296,7 @@ U0 RawDr(CTask *task=NULL)
 
   if (!task) task=Fs;
 
+  raw_efi_fixed=TRUE;
   for (i=0;i<16;i++) {
     text.raw_col=i*text.cols+RAWDR_COL;
     "º%3Z:%016X\n",i,"ST_U64_REGS",*TaskRegAddr(task,i);
@@ -322,6 +323,7 @@ U0 RawDr(CTask *task=NULL)
     'Í';
 
   text.raw_col=old_col;
+  raw_efi_fixed=FALSE;
   Raw(old_raw);
 }
 

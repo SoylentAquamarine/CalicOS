@@ -1,0 +1,34 @@
+# UEFI raw console
+
+Calico Boot is an original 8×16 bitmap font for startup and debugging.
+`tools/fonts/CalicoBoot.bdf` uses kernel byte values for printable ASCII
+(32–126), border glyphs (2–13) and box drawing (179–218). The remaining
+slots use the existing public-domain TempleOS bitmaps in `FontStd.HC`,
+with rows repeated and bit order reversed for the framebuffer.
+
+Run `python3 tools/generate_boot_font.py` after changing the source font.
+The kernel includes the committed `src/System/Kernel/FontBoot.HC` directly.
+Each glyph occupies 16 bytes, top scanline first, left pixel in bit 7.
+The build needs no font downloads or conversion tools.
+
+The UEFI console wraps at 80 columns independently of the desktop grid.
+Scale is the framebuffer width divided by 640, rounded down. Up to 60
+whole rows fit in the centered viewport. It starts at row zero and follows
+the newest output as the 60-row buffer fills and scrolls. At 1280×800 this
+gives 80×25 cells of 16×32 pixels. The debugger register panel and EdLite
+address cells relative to the visible area.
+
+## Calico Boot license (0BSD)
+
+Copyright (C) 2026 CalicOS contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
