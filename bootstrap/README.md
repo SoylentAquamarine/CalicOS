@@ -6,7 +6,7 @@ the real compiler and kernels from `src/` (stage 1); stage 2 then rebuilds every
 
 | File | What | SHA-256 |
 |---|---|---|
-| `Kernel.BIN.C` | CalicOS kernel, disk tag TEMPLEOS-ON-USB! (the build retags it for QEMU) | 21617168ccd7b7cc652a234cb954c833466b6ee8edc807c47377b50c1d2cc88f |
+| `Kernel.BIN.C` | CalicOS kernel, old disk tag TEMPLEOS-ON-USB! (`tools/build.sh` handles both TEMPLEOS-ON- and CALICOS-DEV-) | 21617168ccd7b7cc652a234cb954c833466b6ee8edc807c47377b50c1d2cc88f |
 | `Compiler.BIN` | Calico C compiler (stored unpacked; the build packs it) | bd94da9cb20a2da5186df9d0a3440f7f9f9ed3a1d7f9f531d67e3f68f084b0df |
 
 Origin: the image built from repo commit 835cae7 (templeos-598fa56) on 29 December 2026, the

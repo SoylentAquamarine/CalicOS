@@ -1,6 +1,6 @@
 //NvInstall.HC - put CalicOS on the HP's NVMe: copy the USB stick we booted from to the
 //NVMe, block for block, from block 0 to the end of the stick's last partition. On the way the
-//kernel's boot tag (TEMPLEOS-ON- then USB!) becomes ...NVME, so a kernel loaded from the
+//kernel's boot tag (CALICOS-DEV- then USB!) becomes ...NVME, so a kernel loaded from the
 //NVMe mounts the NVMe first as C (see DskNVMe.HC, BootOnNVMe).
 //
 //ERASES the start of the NVMe. Run from the stick, over SSH:
@@ -45,7 +45,7 @@ I64 NvITag(U8 *buf,I64 n)
   I64 i,res=0;
   for (i=0;i<=n-NVI_TAG_LEN;i++)
     //Written in two pieces, so this file itself is not a match when it is copied
-    if (buf[i]=='T' && !MemCmp(buf+i,"TEMPLEOS-ON-",12) && !MemCmp(buf+i+12,"USB!",4)) {
+    if (buf[i]=='C' && !MemCmp(buf+i,"CALICOS-DEV-",12) && !MemCmp(buf+i+12,"USB!",4)) {
       MemCpy(buf+i+12,"NVME",4);
       res++;
     }

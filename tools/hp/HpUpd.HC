@@ -47,7 +47,7 @@ U0 HpUpdTask(I64)
   StrCpy(hpu_msg,"kernel");
   k=FileRead("C:/Kernel.BIN.C",&n);
   for (i=0;i<n-16;i++)
-    if (k[i]=='T' && !MemCmp(k+i,"TEMPLEOS-ON-USB!",16)) {
+    if (k[i]=='C' && !MemCmp(k+i,"CALICOS-DEV-",12) && !MemCmp(k+i+12,"USB!",4)) {
       MemCpy(k+i+12,"NVME",4);
       tags++;
     }

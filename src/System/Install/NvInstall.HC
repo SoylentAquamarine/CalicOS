@@ -53,7 +53,7 @@ I64 NvITag(U8 *buf,I64 n)
   I64 i,res=0;
   for (i=0;i<=n-NVI_TAG_LEN;i++)
     //Written in two pieces, so this file itself is not a match when it is copied
-    if (buf[i]=='T' && !MemCmp(buf+i,"TEMPLEOS-ON-",12) && !MemCmp(buf+i+12,"USB!",4)) {
+    if (buf[i]=='C' && !MemCmp(buf+i,"CALICOS-DEV-",12) && !MemCmp(buf+i+12,"USB!",4)) {
       MemCpy(buf+i+12,nvi_dst_tag,4);
       res++;
     }

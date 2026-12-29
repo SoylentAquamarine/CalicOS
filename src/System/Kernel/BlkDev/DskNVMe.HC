@@ -8,18 +8,18 @@
 U8 *nvk_reg=NULL,*nvk_mem=NULL;
 
 //Which disk loaded this kernel? The installer (tools/nvme-install) copies the stick to the NVMe
-//and changes these 16 bytes in the NVMe's Kernel.BIN.C to "TEMPLEOS-ON-NVME". Then the NVMe is
+//and changes these 16 bytes in the NVMe's Kernel.BIN.C to "CALICOS-DEV-NVME". Then the NVMe is
 //mounted first and becomes C, even with the stick still plugged in.
-U8 boot_dev_tag[17]="TEMPLEOS-ON-USB!";
+U8 boot_dev_tag[17]="CALICOS-DEV-USB!";
 
 public Bool BootOnNVMe()
 {//TRUE if this kernel was loaded from the NVMe (its tag was changed by the installer).
-  return boot_dev_tag[12]=='N';
+  return !MemCmp(boot_dev_tag+12,"NVME",4);
 }
 
 public Bool BootOnSata()
 {//TRUE if this kernel was loaded from a SATA disk (tag "...SATA", same installer).
-  return boot_dev_tag[12]=='S';
+  return !MemCmp(boot_dev_tag+12,"SATA",4);
 }
 
 public U8 *MmioMap(I64 phys,I64 size)

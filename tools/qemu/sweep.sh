@@ -20,8 +20,8 @@ base)
   MNT=$(mktemp -d)
   sudo mount -o loop,offset=32256,uid=$(id -u) "$BASE" "$MNT"
   python3 -c "
-p='$MNT/Kernel.BIN.C'; d=open(p,'rb').read(); n=d.count(b'TEMPLEOS-ON-USB!')
-open(p,'wb').write(d.replace(b'TEMPLEOS-ON-USB!',b'TEMPLEOS-ON-SATA')); print('kernel tags changed:',n)"
+p='$MNT/Kernel.BIN.C'; d=open(p,'rb').read(); n=d.count(b'CALICOS-DEV-USB!')
+open(p,'wb').write(d.replace(b'CALICOS-DEV-USB!',b'CALICOS-DEV-SATA')); print('kernel tags changed:',n)"
   sudo umount "$MNT"; rmdir "$MNT"
   ;;
 start)
