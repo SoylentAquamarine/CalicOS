@@ -4,6 +4,18 @@ What Steve has asked for, in the order we plan to build it. Updated 27 December 
 
 An item is ticked only when it works and is tested. Each one gets a design first, and a review after.
 
+## Priority One: Self-Contained Offline Build (29 December 2026)
+
+**Mandatory release and development gate — overrides all other roadmap priorities.** CalicOS must be an independently buildable, self-contained source repository, not a build-time overlay on TempleOS.
+
+- [ ] Commit the complete effective CalicOS source tree, including kernel, compiler, libraries, drivers, applications, bootloaders, assets, build scripts and all project-specific build inputs. Preserve provenance and existing development work.
+- [ ] Eliminate external repository pulls, submodules, source downloads, upstream overlays, and reliance on the original TempleOS ISO, external upstream tree or preexisting baseline disk image. The current `tools/build-image.sh` depends on these three external inputs; replace those dependencies with repository-contained inputs and a clean build procedure.
+- [ ] Document the standard host toolchain and any bootstrap requirements; all project-specific bootstrap inputs must be contained in the repository. No hidden build-machine state or external project source is permitted.
+- [ ] A fresh checkout or DVD copy of the complete repository, with the documented host toolchain installed, must build a functional bootable CalicOS image with networking disabled, without access to other repositories or preexisting TempleOS installations.
+- [ ] Verify the resulting image boots and retains existing functionality. Record the offline build and regression test results before marking this priority complete.
+
+Suspend unrelated feature development until this acceptance gate passes. TempleOS may remain a historical reference only, never a required external build input.
+
 ## Rules for every part
 
 - The code is heavily commented: what it does, why, and what can go wrong.
