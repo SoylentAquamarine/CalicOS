@@ -80,8 +80,7 @@ for dp, dn, fn in os.walk('src'):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, 'wb').write(b)
         n += 1
-os.makedirs(os.path.join(dst, 'System/Compiler'), exist_ok=True)
-open(os.path.join(dst, 'System/Compiler/Compiler.BIN.Z'), 'wb').write(
+open(os.path.join(dst, '..', 'Compiler.BIN.Z'), 'wb').write(
     compress(open('bootstrap/Compiler.BIN', 'rb').read()))
 print(n, 'files')
 EOF
@@ -118,6 +117,12 @@ EOF
 mkfs.fat -F 32 -s 4 -R 32 -n CALICOS  -C "$W/c.part" $((C_SIZE/2)) >/dev/null
 mkfs.fat -F 32 -s 4 -R 32 -n CALICOSD -C "$W/d.part" $((D_SIZE/2)) >/dev/null
 mkfs.fat -F 16 -n CALICOSEFI -C "$W/e.part" $((E_SIZE/2)) >/dev/null
+# The bootstrap kernel corrupts the preceding directory cluster when deleting
+# a split long name. Put the compiler first so all its entries fit together.
+for part in "$W/c.part" "$W/d.part"; do
+  mmd -i "$part" ::/System ::/System/Compiler
+  mcopy -i "$part" "$W/Compiler.BIN.Z" ::/System/Compiler/
+done
 (cd "$W/tree" && mcopy -s -i "$W/c.part" ./* ::/ && rm -rf Temp && mcopy -s -i "$W/d.part" ./* ::/)
 mmd -i "$W/e.part" ::/EFI ::/EFI/BOOT
 mcopy -i "$W/e.part" "$W/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
