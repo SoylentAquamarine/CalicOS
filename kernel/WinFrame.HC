@@ -27,6 +27,7 @@ I64 wf_max_l[WF_MAX_N],wf_max_r[WF_MAX_N],wf_max_t[WF_MAX_N],wf_max_b[WF_MAX_N];
 
 CTask *wf_min_task[WF_MAX_N];	//minimised windows, for the desktop's taskbar
 U0 (*wf_scroll_init_fp)(CTask *task)=NULL;	//WinScrollsInit, set by Adam/Ctrls/CtrlsA.HC
+U0 (*wf_options_fp)(U8 *data)=NULL;	//Tools > Options, set by Settings/WinOptions.HC
 
 Bool WinFramed(CTask *task)
 {
@@ -324,7 +325,9 @@ Bool WinFrameClick(CTask *task,I64 h)
     case WFH_HELP:
       TaskMsg(task,0,MSG_KEY_DOWN,0,SC_F1,0);
       return TRUE;
-    case WFH_TOOLS:	//Tools > Options comes next (ROADMAP item 10).
+    case WFH_TOOLS:	//For now Tools opens Options for this window (Settings/WinOptions.HC).
+      if (wf_options_fp)
+	Spawn(wf_options_fp,task,"Window options");
       return TRUE;
   }
   return FALSE;

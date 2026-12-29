@@ -4,3 +4,4 @@ Cd(__DIR__);;
 #include "Settings"
 #include "Logo"
 #include "Basics"
+#include "WinOptions"
