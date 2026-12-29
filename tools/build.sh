@@ -85,8 +85,7 @@ open(os.path.join(dst, 'System/Compiler/Compiler.BIN.Z'), 'wb').write(
     compress(open('bootstrap/Compiler.BIN', 'rb').read()))
 print(n, 'files')
 EOF
-mkdir -p "$W/tree/Temp" "$W/tree/EFI/BOOT"
-cp "$W/BOOTX64.EFI" "$W/tree/EFI/BOOT/BOOTX64.EFI"   # the installers copy the loader from C
+mkdir -p "$W/tree/Temp"
 # SSH keys (ssh/Keys.HC, secret, git-ignored) only when asked: KEYS=1. SelfBuild.HC moves them
 # from Temp to etc/ssh (an all-lowercase name like "etc" can't be made correctly from here).
 if [ "${KEYS:-0}" = 1 ]; then
@@ -195,5 +194,9 @@ EOF
 # it with tools/write-stick.ps1 or dd.
 mcopy -n -i "$IMG@@$((C_START*512))" ::/Kernel.BIN.C "$W/kfinal.bin"
 mcopy -o -i "$IMG@@$((E_START*512))" "$W/kfinal.bin" ::/Kernel.BIN.C
+# The installers copy the loader from C. Only now: with it on C earlier, the firmware would start
+# it there, where the self-build had not yet made a kernel.
+mmd -i "$IMG@@$((C_START*512))" ::/EFI ::/EFI/BOOT
+mcopy -i "$IMG@@$((C_START*512))" "$W/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 mv "$IMG" "$OUT/calicos-$REV.raw"
 echo "== done: $OUT/calicos-$REV.raw  (screens: $W/*.png)"
