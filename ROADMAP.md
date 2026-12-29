@@ -511,3 +511,18 @@ Steve's updated direction. This section supersedes conflicting scope and priorit
 ### Acceptance requirements
 
 Read-only support must pass tests before enabling writes. Test against reference images and real removable/optical media where available, verify interoperability with Linux, Windows and macOS as appropriate, and test damaged media, interrupted I/O, full disks and safe unmounting. A failing device must not freeze the OS. All project-specific source and build inputs must remain in this repository; document third-party provenance and licensing. No external build-time source pulls.
+
+## Calico C language
+
+Steve's direction, 29 Dec 2026. Extend Calico C so CalicOS can build its entire
+[UEFI loader](docs/CALICO-C-UEFI.md) from source inside CalicOS.
+
+- [ ] Maintain [docs/CALICO-C-CHANGELOG.md](docs/CALICO-C-CHANGELOG.md) with every compiler or language change.
+- [ ] M1. Emit a freestanding PE32+ application that prints Hello under OVMF.
+- [ ] M2. Support Microsoft x64 entry points and typed firmware calls.
+- [ ] M3. Verify UTF-16 literals, GUIDs and table layouts against firmware.
+- [ ] M4. Port console, menu, files, graphics and boot variables and test before exit.
+- [ ] M5. Prepare the kernel and compare memory maps and handoff bytes.
+- [ ] M6. Assemble and test the mode switch and boot the desktop in QEMU.
+- [ ] M7. Build and install the loader in the offline QEMU stages.
+- [ ] M8. Verify HP and Mac parity, retire the C loader and remove clang and lld from the build and build guide.
