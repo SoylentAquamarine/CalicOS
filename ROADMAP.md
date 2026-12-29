@@ -54,6 +54,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
    - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
    - [ ] Tools > Options in every window: background colour, font, font size and so on
    - [ ] The "Temple Tools" window doesn't open at start-up
+   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom
    - [ ] Esc on the desktop must not close the desktop (it drops to the bare terminal); leaving the desktop only from Start
    - [ ] Found 28 Dec: Control Panel > Mouse draws the standard frame, but the settings themselves open as a separate old-style window at the top left, outside it. The program's window must be the standard window itself
    - [ ] Each program in its own folder under ::/Programs, with its own help file there, opened from the program window's Help menu
