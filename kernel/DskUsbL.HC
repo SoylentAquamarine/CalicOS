@@ -16,6 +16,7 @@
 #define LHC_MAX		8
 #define L_POOL_CTL	80	//TDs: control transfers (UHCI: one per packet)
 #define L_POOL_STOR	1100	//UHCI disk: 64 KiB in 64-byte packets
+#define TP_LEN		512	//Apple trackpad report: header and up to 16 fingers (LTpRaw)
 
 CUsbLHc *usb_lhc=NULL;
 I64 usb_lhc_cnt=0;
@@ -740,7 +741,6 @@ I64 LIntrDone(CUsbDev *d,Bool ms)
 //fingers instead: one finger moves the pointer, two scroll, the pad's press is the button.
 //Layout as in Linux's bcm5974 driver, its type 2: a 30-byte header with the button in byte 15,
 //then 28 bytes a finger (absolute x at 2, y at 4, touch size at 16; y grows upwards).
-#define TP_LEN		512	//Header and up to 16 fingers
 #define TP_HEAD		30
 #define TP_FSIZE	28
 #define TP_DIV		4	//Pad units a pixel
