@@ -49,7 +49,8 @@ ssh "cd ~/$R && rm -rf rt rnew && python3 remove_features.py upstream rt --tree 
 rm -rf "$OUT/rnew"; command scp -q -r $BH:$R/rnew "$OUT/rnew"
 
 echo "== 2. one disc: overlay + desktop + drivers + network"
-command scp -q $BH:$R/upstream/Doc/Welcome.DD "$OUT/Welcome.DD"
+# The Manual (desktop reader and System/Help/Welcome.DD) is CalicOS's own, help/Welcome.DD
+cp help/Welcome.DD "$OUT/Welcome.DD"; cp help/Welcome.DD "$OUT/rnew/System/Help/Welcome.DD"
 python tools/build_reader.py "$FONT" "$OUT/Welcome.DD" "$OUT/main.ISO" \
   --bold "$FONTB" --main-source . --extra "$OUT/ovl" --new "$OUT/rnew"
 command scp -q "$OUT/main.ISO" $BH:$R/main.ISO
