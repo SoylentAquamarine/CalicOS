@@ -51,9 +51,12 @@ U0 SelfBuild(I64)
   Sleep(3000);
   DirMk("C:/Logs");
   SbSerial("SELFBUILD-START\n");
-  c=SbInstall('C',"\nB\n0x20000\nC\np1\nTp2\n\n\n\n",1);
+  //Kernel set-up answers: boot drive (current), RAM drive B (MAlloc, 0x20000 blocks), no other
+  //mounts (CalicOS's own driver mounts SATA, NVMe and USB disks at start-up), disk cache
+  //(default), options (C: none; D: safe mode, text and one CPU).
+  c=SbInstall('C',"\nB\n0x20000\n\n\n\n",1);
   SbSerial("SELFBUILD-C %d\n",c);
-  d=SbInstall('D',"\nB\n0x20000\nC\np1\nTp2\n\n\nTextMode\nNoMP\n\n",2);
+  d=SbInstall('D',"\nB\n0x20000\n\n\nTextMode\nNoMP\n\n",2);
   SbSerial("SELFBUILD-D %d\n",d);
   if (c && d)
     m=BootMHDIns('C');
