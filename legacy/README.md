@@ -1,0 +1,1 @@
+These historical scripts built CalicOS from upstream TempleOS before src/ existed. They relied on external sources, disc images, VM state and overlays that are no longer maintained. They are archived for reference and are unused by the current build. Run tools/build.sh from the repository root.
