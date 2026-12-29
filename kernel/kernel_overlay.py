@@ -246,7 +246,58 @@ fix('Adam/Gr/GrScrn.HC',[
 }
 disp_vga.update=&DispVgaUpdate;
 
-U0 GrUpdateScrn()\n''')])
+U0 GrUpdateScrn()\n'''),
+ ('''      if (TaskValidate(task)) {
+\tWinScrollNull(task,&saved_scroll);
+\tDrawCtrls(task);''','''      if (win_frame_fp && task!=sys_winmgr_task && TaskValidate(task) &&
+\t    !Bt(&task->display_flags,DISPLAYf_NO_BORDER))
+\t(*win_frame_fp)(task);	//CalicOS standard window frame, kernel/WinFrame.HC
+      if (TaskValidate(task)) {
+\tWinScrollNull(task,&saved_scroll);
+\tDrawCtrls(task);''')])
+# CalicOS standard window frame (kernel/WinFrame.HC): the z-buffer gives each bordered window
+# wf_top rows above its text and wf_bot below, and the window manager uses them.
+fix('Adam/Gr/GrInitB.HC',[
+ ('U0 WinZBufFill(CTask *task)\n','''I64 wf_top=0,wf_bot=0;	//CalicOS: rows of window frame above and below (kernel/WinFrame.HC)
+U0 (*win_frame_fp)(CTask *task)=NULL;
+U0 WinZBufFill(CTask *task)\n'''),
+ ('''    if (task->win_top-1>0)
+      t=task->win_top-1;''','''    if (task->win_top-MaxI64(wf_top,1)>0)
+      t=task->win_top-MaxI64(wf_top,1);'''),
+ ('''    if (task->win_bottom+1<TEXT_ROWS)
+      b=task->win_bottom+1;''','''    if (task->win_bottom+MaxI64(wf_bot,1)<TEXT_ROWS)
+      b=task->win_bottom+MaxI64(wf_bot,1);''')])
+# A document whose picture is missing: TempleOS printed "Bin Not Found" straight onto the screen
+# with interrupts off for 3 s each time, which froze the mouse and everything else (the Music
+# shortcut did it over and over). Say it in the system log instead, naming the document.
+fix('Adam/DolDoc/DocBin.HC',[
+ ('U0 DocBinsValidate(CDoc *doc)\n','''extern U0 SysLog(U8 *fmt,...);
+I64 doc_bins_lost=0;
+U0 DocBinsValidate(CDoc *doc)\n'''),
+ ('\tRawPrint(3000,"Bin Not Found");','''\tif (++doc_bins_lost<=20)	//CalicOS: to the system log, not over the screen
+\t  SysLog("Picture %d not found in %s\\n",doc_e->bin_num,doc->filename.name);
+\telse if (doc_bins_lost==21)
+\t  SysLog("More missing pictures not logged\\n");''')])
+wf=(Path(__file__).parent/'WinFrame.HC').read_text(encoding='latin1')
+fix('Adam/WinMgr.HC',[
+ ('Bool WinKeyNavMenu()\n','I64 wf_h;\n'+wf+'\nBool WinKeyNavMenu()\n'),
+ ('if (WinInside(ms.pos.x,ms.pos.y,task,FONT_WIDTH)) {','if (WinFrameInside(ms.pos.x,ms.pos.y,task)) {'),
+ ('''if (old_ms.lb && !ms.lb) {
+\t  if (ms.pos_text.y==task->win_top-1) {''','''if (old_ms.lb && !ms.lb && WinFramed(task)) {
+\t  if (WinFrameClick(task,WinFrameHit(task,ms.pos.x,ms.pos.y))) {
+\t    old_ms.lb=FALSE;
+\t    goto wmt_start;
+\t  }
+\t} else if (old_ms.lb && !ms.lb) {
+\t  if (ms.pos_text.y==task->win_top-1) {'''),
+ ('''if (ms.lb && !old_ms.lb) {
+\t  if (task->win_top==ms.pos_text.y+1 &&''','''if (ms.lb && !old_ms.lb && WinFramed(task)) {
+\t  if (wf_h=WinFrameHit(task,ms.pos.x,ms.pos.y)) {
+\t    old_ms.lb=WinFrameDrag(task,wf_h);
+\t    goto wmt_start;
+\t  }
+\t} else if (ms.lb && !old_ms.lb) {
+\t  if (task->win_top==ms.pos_text.y+1 &&''')])
 # UEFI: boot messages and the debugger draw 1-bit text into
 # text.raw_scrn_image and the VGA planes; mirror each cell into the UEFI
 # framebuffer so crash screens can be read without VGA.
@@ -621,6 +672,9 @@ stage+='Copy("T:/GrPalette.HC","%C:/Adam/Gr/GrPalette.HC.Z");\n'
 stage+='Copy("T:/GrDisp.HC","%C:/Adam/Gr/GrDisp.HC.Z");\n'
 stage+='Copy("T:/MakeGr.HC","%C:/Adam/Gr/MakeGr.HC.Z");\n'
 stage+='Copy("T:/GrScrn.HC","%C:/Adam/Gr/GrScrn.HC.Z");\n'
+stage+='Copy("T:/GrInitB.HC","%C:/Adam/Gr/GrInitB.HC.Z");\n'
+stage+='Copy("T:/WinMgr.HC","%C:/Adam/WinMgr.HC.Z");\n'
+stage+='Copy("T:/DocBin.HC","%C:/Adam/DolDoc/DocBin.HC.Z");\n'
 stage+='Copy("T:/Display.HC","%C:/Kernel/Display.HC.Z");\n'
 stage+='Copy("T:/PCIBIOS.HC","%C:/Kernel/PCIBIOS.HC.Z");\n'
 stage+=''.join(f'Copy("T:/{n}.HC","%C:/Adam/Opt/Boot/{n}.HC.Z");\n' for n in ['BootMHD','BootMHD2','BootHD','BootMHDIns'])
