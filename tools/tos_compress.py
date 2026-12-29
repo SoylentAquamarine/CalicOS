@@ -22,103 +22,80 @@ HEAD = 17                           # CArcCompress: I64 compressed_size, I64 exp
 
 def compress(src: bytes) -> bytes:
     size = len(src)
-    ctype = CT_8_BIT if any(b & 0x80 for b in src) else CT_7_BIT
-    min_bits = 7 if ctype == CT_7_BIT else 8
-    mte = 1 << min_bits
-    n = 1 << BITS_MAX
-    basecode, chs, nxt = [0] * n, [0] * n, [None] * n
-    head = [None] * n
-    st = dict(free_idx=mte, next_bits=min_bits + 1, free_limit=1 << (min_bits + 1),
-              used=True, cur=None, next_e=None, cur_bits=0)
+    ctype = CT_7_BIT if src.isascii() else CT_8_BIT
+    first = 128 if ctype == CT_7_BIT else 256
+    limit = 1 << BITS_MAX
+    codes = {}                      # (prefix << 8 | byte) -> code
+    keys = [None] * limit
+    children = [0] * limit
 
-    def entry_get():
-        if not st["used"]:
-            return
-        i = st["free_idx"]
-        st["used"] = False
-        st["cur"] = st["next_e"]
-        st["cur_bits"] = st["next_bits"]
-        if st["next_bits"] < BITS_MAX:
-            st["next_e"] = i
-            i += 1
-            if i == st["free_limit"]:
-                st["next_bits"] += 1
-                st["free_limit"] = 1 << st["next_bits"]
-        else:
-            while True:
-                i += 1
-                if i == st["free_limit"]:
-                    i = mte
-                if head[i] is None:
-                    break
-            st["next_e"] = i
-            b = basecode[i]
-            if head[b] == i:
-                head[b] = nxt[i]
-            else:
-                p = head[b]
-                while p is not None:
-                    if nxt[p] == i:
-                        nxt[p] = nxt[i]
-                        break
-                    p = nxt[p]
-        st["free_idx"] = i
-
-    entry_get()                     # ArcCtrlNew
-    st["used"] = True
-
-    dst_size = (size + HEAD) << 3
-    acc = 0                         # output bits, as one big integer
-    pos = HEAD << 3
-
-    def put(v):
-        nonlocal acc
-        acc |= v << pos
-
-    sp = 0
-    ok = True
+    # ArcCtrlNew reserves the first slot. ArcEntryGet reserves another
+    # before each phrase, so a recycled code is already gone during lookup.
+    pending = first
+    cursor = first + 1
+    next_bits = first.bit_length()
+    width = next_bits
+    out = bytearray(HEAD)
+    append = out.append
+    acc = bits = 0
+    sp = 1
     if size:
-        bc = src[sp]; sp += 1
-        while sp < size and pos + st["cur_bits"] <= dst_size:
-            entry_get()
-            while True:
-                if sp >= size:
-                    break
-                c = src[sp]; sp += 1
-                t = head[bc]
-                found = False
-                while t is not None:
-                    if chs[t] == c:
-                        bc = t
-                        found = True
+        prefix = src[0]
+        while sp < size:
+            slot = pending
+            width = next_bits
+            if width < BITS_MAX:
+                pending = cursor
+                cursor += 1
+                if cursor == 1 << width:
+                    next_bits += 1
+            else:
+                # At 12 bits TempleOS advances *before* testing a slot.
+                while True:
+                    cursor += 1
+                    if cursor == limit:
+                        cursor = first
+                    if not children[cursor]:
                         break
-                    t = nxt[t]
-                if found:
-                    continue
-                put(bc)
-                pos += st["cur_bits"]
-                st["used"] = True
-                t = st["cur"]
-                basecode[t] = bc
-                chs[t] = c
-                nxt[t] = head[bc]
-                head[bc] = t
-                bc = c
+                pending = cursor
+                old = keys[pending]
+                if old is not None:
+                    del codes[old]
+                    children[old >> 8] -= 1
+
+            while sp < size:
+                c = src[sp]
+                sp += 1
+                key = (prefix << 8) | c
+                match = codes.get(key)
+                if match is None:
+                    break
+                prefix = match
+            else:
                 break
-        # ArcFinishCompression
-        if pos + st["cur_bits"] <= dst_size:
-            put(bc)
-            pos += st["next_bits"]
-        else:
-            ok = False
-    else:
-        ok = False
-    if ok and sp == size:
-        out_len = (pos + 7) >> 3
-        body = acc.to_bytes(out_len + 8, "little")[:out_len]
-        b = bytearray(body)
-        struct.pack_into("<qqB", b, 0, out_len, size, ctype)
-        return bytes(b)
+
+            codes[key] = slot
+            keys[slot] = key
+            children[prefix] += 1
+            acc |= prefix << bits
+            bits += width
+            while bits >= 8:
+                append(acc & 255)
+                acc >>= 8
+                bits -= 8
+            prefix = c
+            if len(out) >= size + HEAD:
+                break
+
+        # ArcFinishCompression checks the current width but advances
+        # by the next width, which can add a padding byte at a boundary.
+        if (len(out) << 3) + bits + width <= (size + HEAD) << 3:
+            acc |= prefix << bits
+            for _ in range((bits + next_bits + 7) >> 3):
+                append(acc & 255)
+                acc >>= 8
+            struct.pack_into("<qqB", out, 0, len(out), size, ctype)
+            return bytes(out)
     return struct.pack("<qqB", size + HEAD, size, CT_NONE) + src
 
 
