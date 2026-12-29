@@ -22,9 +22,16 @@
 #define WFH_SIZE	12
 
 #define WF_MAX_N	16
+#define WF_TITLE_H	23	//title bar, pixels from the frame's top; the menu row is below it
+#define WF_BTN_W	21	//minimise, maximise and close buttons
+#define WF_BTN_H	15
+#define WF_BTN_STEP	23
+#define WF_BTNS_W	(3*WF_BTN_STEP)
 CTask *wf_max_task[WF_MAX_N];	//maximised windows and where they were before
 I64 wf_max_l[WF_MAX_N],wf_max_r[WF_MAX_N],wf_max_t[WF_MAX_N],wf_max_b[WF_MAX_N];
 
+CTask *wf_dbl_task=NULL;	//last title bar press, for double-clicks
+F64 wf_dbl_t=0;
 CTask *wf_min_task[WF_MAX_N];	//minimised windows, for the desktop's taskbar
 U0 (*wf_scroll_init_fp)(CTask *task)=NULL;	//WinScrollsInit, set by Adam/Ctrls/CtrlsA.HC
 U0 (*wf_options_fp)(U8 *data)=NULL;	//Tools > Options, set by Settings/WinOptions.HC
@@ -164,36 +171,36 @@ U0 WinFrameDraw(CTask *task)
 
   if (task==sys_focus_task) c=BLUE;
   else c=DKGRAY;
-  WFBox(dc,3,3,w-6,12,c);
-  WFBox(dc,5,4,12,10,LTGRAY);	//menu button
-  WFBevel(dc,5,4,12,10);
+  WFBox(dc,3,3,w-6,18,c);	//title bar; buttons 21x15 (Steve, 29 Dec: 50% bigger)
+  WFBox(dc,5,4,18,15,LTGRAY);	//menu button
+  WFBevel(dc,5,4,18,15);
   for (i=0;i<3;i++)
-    WFBox(dc,8,6+i*2,6,1,BLACK);
+    WFBox(dc,9,7+i*4,10,2,BLACK);
   dc->color=WHITE;
-  WFPrint(dc,22,5,task->task_title,(w-22-52)/FONT_WIDTH);
+  WFPrint(dc,28,8,task->task_title,(w-28-WF_BTNS_W)/FONT_WIDTH);
   for (i=0;i<3;i++) {		//minimise, maximise, close
-    bx=w-4-(3-i)*15;
-    WFBox(dc,bx,4,14,10,LTGRAY);
-    WFBevel(dc,bx,4,14,10);
+    bx=w-4-(3-i)*WF_BTN_STEP;
+    WFBox(dc,bx,4,WF_BTN_W,WF_BTN_H,LTGRAY);
+    WFBevel(dc,bx,4,WF_BTN_W,WF_BTN_H);
     if (i==0)
-      WFBox(dc,bx+4,10,6,2,BLACK);
+      WFBox(dc,bx+6,14,9,3,BLACK);
     else if (i==1) {
-      WFBox(dc,bx+3,6,8,2,BLACK);
-      WFBox(dc,bx+3,6,1,6,BLACK);
-      WFBox(dc,bx+10,6,1,6,BLACK);
-      WFBox(dc,bx+3,11,8,1,BLACK);
+      WFBox(dc,bx+5,7,11,3,BLACK);
+      WFBox(dc,bx+5,7,1,10,BLACK);
+      WFBox(dc,bx+15,7,1,10,BLACK);
+      WFBox(dc,bx+5,16,11,1,BLACK);
     } else {
       dc->color=BLACK;
-      GrLine(dc,bx+4,6,bx+9,11);
-      GrLine(dc,bx+5,6,bx+10,11);
-      GrLine(dc,bx+9,6,bx+4,11);
-      GrLine(dc,bx+10,6,bx+5,11);
+      GrLine(dc,bx+6,7,bx+14,15);
+      GrLine(dc,bx+7,7,bx+15,15);
+      GrLine(dc,bx+14,7,bx+6,15);
+      GrLine(dc,bx+15,7,bx+7,15);
     }
   }
   dc->color=BLACK;		//menu row
-  GrPrint(dc,12,20,"File");
-  GrPrint(dc,56,20,"Tools");
-  GrPrint(dc,108,20,"Help");
+  GrPrint(dc,12,WF_TITLE_H+1,"File");
+  GrPrint(dc,56,WF_TITLE_H+1,"Tools");
+  GrPrint(dc,108,WF_TITLE_H+1,"Help");
 
   if (WFHasCtrl(task,CTRLT_WIN_VSCROLL)) {	//track for TempleOS's scroll thumb
     WFBox(dc,w-FONT_WIDTH,wf_top*FONT_HEIGHT,FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,LTGRAY);
@@ -225,9 +232,9 @@ I64 WinFrameHit(CTask *task,I64 x,I64 y)
   x-=l;
   y-=t;
   if (!(0<=x<w && 0<=y<h)) return WFH_NONE;
-  if (y<16) {
-    if (x>=w-4-45 && 4<=y<14) return WFH_MIN+(x-(w-4-45))/15;
-    if (x<18 && 4<=y<14) return WFH_SYS;
+  if (y<WF_TITLE_H) {
+    if (x>=w-4-WF_BTNS_W && 4<=y<4+WF_BTN_H) return WFH_MIN+(x-(w-4-WF_BTNS_W))/WF_BTN_STEP;
+    if (x<24 && 4<=y<4+WF_BTN_H) return WFH_SYS;
     return WFH_TITLE;
   }
   if (y<wf_top*FONT_HEIGHT) {
@@ -339,6 +346,16 @@ Bool WinFrameDrag(CTask *task,I64 h)
   I64 x=ms.pos_text.x-task->win_left,y=ms.pos_text.y-task->win_top,t;
   if (h==WFH_SYS || WFH_MIN<=h<=WFH_HELP)
     return TRUE;
+  if (h==WFH_TITLE) {//Double-click: maximise, or put back, as in Windows
+    if (task==wf_dbl_task && tS-wf_dbl_t<ms.dbl_time) {
+      wf_dbl_task=NULL;
+      WinFrameMax(task);
+      while (ms.lb) WinMgrSleep;
+      return FALSE;
+    }
+    wf_dbl_task=task;
+    wf_dbl_t=tS;
+  }
   WinToTop(task);
   while (ms.lb && TaskValidate(task)) {
     if (h==WFH_TITLE || h==WFH_LEFT) {
