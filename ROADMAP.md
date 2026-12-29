@@ -472,3 +472,32 @@ Work toward a file integrity checker as system update and driver changes provide
 - [ ] A printing system
 - [ ] Wireless networking (Wi-Fi)
 - [ ] Bluetooth
+
+
+## Disk and filesystem support (29 December 2026)
+
+Steve's updated direction. This section supersedes conflicting scope and priority statements in the earlier [File systems](#file-systems) section. Priority One (self-contained offline build) remains the mandatory gate before new feature work.
+
+### Filesystems and media
+
+- [ ] Retain native RedSea read/write support.
+- [ ] FAT12, FAT16 and FAT32: read/write, including legacy disks, floppies and removable media; verify formatting interoperability.
+- [ ] exFAT: approved for experimental development, read first and then write. Clearly label it experimental and make it independently disableable/removable. Experimental status does not waive patent or licensing obligations; retain the existing licensing review before public distribution.
+- [ ] ext3 and ext4: required, no longer optional/on hold. Read first, then safe write support including journal handling.
+- [ ] Apple HFS and HFS+: read first, then tested write support, including appropriate journal handling for HFS+.
+- [ ] Data CD and DVD reading: ISO 9660 (including common Joliet and Rock Ridge extensions) and UDF. Verify physical optical-drive access as well as disc images. Optical writing is not required by this milestone.
+- **NTFS is out of scope.** Do not implement it under this roadmap.
+
+### Disk tools
+
+- [ ] Shared filesystem and block-device interfaces in Calico C, independent of CPU architecture and storage controller; reuse existing working drivers and tools.
+- [ ] Disk manager and mounter: discover devices and partitions, identify filesystem signatures, mount/unmount, safely eject removable media, and show capacity and free space.
+- [ ] Partition editor: inspect, create and delete partitions using MBR and GPT; protect mounted/system disks and require explicit confirmation for destructive actions.
+- [ ] Formatter: create supported writable filesystems with validated options and clear warnings; never offer unsupported formats.
+- [ ] Disk checker and repair tools: inspect consistency, report errors and offer supported repairs with explicit consent.
+- [ ] Defragmenter: analyze fragmentation and optimize supported filesystems on rotating disks only where safe; do not defragment SSDs or flash media.
+- [ ] Provide standard desktop windows, command-line interfaces and help pages for disk tools, sharing the same underlying operations.
+
+### Acceptance requirements
+
+Read-only support must pass tests before enabling writes. Test against reference images and real removable/optical media where available, verify interoperability with Linux, Windows and macOS as appropriate, and test damaged media, interrupted I/O, full disks and safe unmounting. A failing device must not freeze the OS. All project-specific source and build inputs must remain in this repository; document third-party provenance and licensing. No external build-time source pulls.
