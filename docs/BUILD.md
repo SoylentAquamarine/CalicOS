@@ -1,0 +1,57 @@
+# Building CalicOS
+
+CalicOS builds from this repository alone, with no network and no other project's files.
+
+```
+tools/build.sh
+```
+
+The result is `build/calicos-<revision>.raw`, a whole-disk image: write it to a USB stick with
+`tools/write-stick.ps1` (Windows) or `dd` (Linux), or start it in QEMU.
+
+## Host tools
+
+A Linux computer with these packages (Arch names; other distributions have the same tools):
+
+| Tool | Package | Used for |
+|---|---|---|
+| bash, coreutils, git | base | the script |
+| python3, python-pillow | python, python-pillow | packing files, the disk layout, checking the screen |
+| mcopy, mmd | mtools | copying files onto the FAT partitions |
+| mkfs.fat | dosfstools | making the partitions |
+| qemu-system-x86_64 with KVM | qemu-full (or qemu-base) | running the system while it compiles itself |
+| OVMF | edk2-ovmf | UEFI firmware for QEMU (`/usr/share/edk2/x64`; set `FW=` if elsewhere) |
+| clang, lld-link | clang, lld | the UEFI loader (`tools/uefi/loader.c`) |
+
+Nothing else is downloaded or read from outside the repository.
+
+## What the build does
+
+1. Compiles the UEFI loader with clang.
+2. Makes the disk on the host: MBR, C and D (FAT32) and an EFI partition, the layout the HP and
+   the MacBook use. Copies `src/` to C and D, packing the files `src/PACKED.TXT` names
+   (`tools/tos_compress.py`, byte-identical to TempleOS's packing). Adds the bootstrap compiler
+   and kernel from `bootstrap/`.
+3. **Stage 1:** starts the disk in QEMU (no network card). At start-up the system runs
+   `C:/Temp/SelfBuild.HC` (`tools/SelfBuild.HC`): it recompiles the compiler and both kernels
+   (C standard, D safe mode) from the source on the disk with its own installer, installs the
+   boot menu, and reports on the serial port.
+4. **Stage 2:** starts the kernel and compiler built in stage 1, which build everything again.
+   So the finished system comes from `src/`, not from the bootstrap binaries.
+5. Starts the finished disk and checks that the desktop appears.
+
+Work files and screenshots are in `build/work-<revision>/`; each stage's compile output is in
+the image's `C:/Logs/SelfBuildC.DD` and `SelfBuildD.DD`.
+
+## Why there is a bootstrap
+
+Calico C is compiled by the Calico C compiler, which runs only inside CalicOS. So a build has
+to start from a compiler that already works: `bootstrap/Compiler.BIN` and
+`bootstrap/Kernel.BIN.C`, made by CalicOS's own build (see `bootstrap/README.md`). The build
+replaces both with ones compiled from `src/`. Updating the bootstrap is only needed when the
+compiler changes in a way the old one can't compile.
+
+## SSH keys
+
+If `ssh/Keys.HC` exists (made by `tools/ssh-keys.py`, git-ignored, secret), it goes into the
+image as `etc/ssh/Keys.HC`. Without it the image is built with no SSH keys.

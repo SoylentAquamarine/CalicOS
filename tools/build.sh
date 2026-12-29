@@ -1,0 +1,185 @@
+#!/bin/bash
+# Build a bootable CalicOS disk image from this repository alone, offline (ROADMAP priority one).
+#
+#   tools/build.sh                 # result: $OUT/calicos-<rev>.raw (default OUT=build/)
+#
+# Inputs, all in the repository: src/ (the system), bootstrap/ (a kernel and compiler to start
+# the compiler with), tools/uefi/ (the UEFI loader), tools/SelfBuild.HC, tools/tos_compress.py.
+# Host tools (docs/BUILD.md): bash, python3, mtools, dosfstools (mkfs.fat), qemu-system-x86_64,
+# OVMF (edk2), clang and lld. No network is used; QEMU runs with no network card.
+#
+# Steps:
+#  1. Build the UEFI loader (clang).
+#  2. Make the disk: an MBR with C (FAT32), D (FAT32) and an EFI partition, as the HP and the
+#     MacBook have it. Copy src/ to C and D, packing the files src/PACKED.TXT names. Put the
+#     bootstrap compiler on C and D, the bootstrap kernel and the loader on the EFI partition.
+#  3. Start the disk in QEMU. C:/Temp/SelfBuild.HC (from tools/) recompiles the compiler and
+#     both kernels from src/ with the system's own installer, installs the boot menu, and
+#     reports on the serial port.
+#  4. Stage 2: start the kernel and compiler just built, and build everything again with them,
+#     so the result comes from the source, not from the bootstrap binaries.
+#  5. Put the new kernel on the EFI partition, start the finished disk, and check the desktop.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+REV=$(git rev-parse --short HEAD)
+[ -z "$(git status --porcelain)" ] || REV=$REV-dirty
+OUT=${OUT:-$PWD/build}
+W=$OUT/work-$REV
+FW=${FW:-/usr/share/edk2/x64}
+STAGE2=${STAGE2:-1}
+IMG=$W/disk.raw
+export MTOOLS_SKIP_CHECK=1
+
+for t in python3 mcopy mmd mkfs.fat qemu-system-x86_64 clang lld-link; do
+  command -v $t >/dev/null || { echo "missing host tool: $t (see docs/BUILD.md)"; exit 1; }
+done
+[ -f $FW/OVMF_CODE.4m.fd ] || { echo "missing OVMF in $FW (see docs/BUILD.md)"; exit 1; }
+rm -rf "$W"; mkdir -p "$W"
+echo "== CalicOS $REV: building in $W"
+
+# Partitions, in 512-byte sectors (the layout of the disks on the HP and the MacBook)
+C_START=63;      C_SIZE=2104452
+D_START=2104578; D_SIZE=2088387
+E_START=4194304; E_SIZE=65536
+
+echo "== 1. UEFI loader"
+clang -target x86_64-unknown-windows -ffreestanding -fno-stack-protector -fshort-wchar \
+  -mno-red-zone -mno-stack-arg-probe -fno-builtin -O2 -nostdlib \
+  -fuse-ld=lld-link -Wl,-subsystem:efi_application -Wl,-entry:efi_main -Wl,/Brepro \
+  -o "$W/BOOTX64.EFI" tools/uefi/loader.c tools/uefi/tramp.S 2>"$W/loader.log" \
+  || { cat "$W/loader.log"; exit 1; }
+
+echo "== 2. disk"
+# The tree as it goes on the disk: packed where src/PACKED.TXT says, the revision stamped in,
+# the bootstrap compiler, the in-system build step, and this computer's SSH keys if there are.
+python3 -I - "$W/tree" "$REV" <<'EOF'
+import os, shutil, sys
+sys.path.insert(0, 'tools')
+from tos_compress import compress
+dst, rev = sys.argv[1], sys.argv[2]
+packed = {l.strip() for l in open('src/PACKED.TXT') if l.strip() and not l.startswith('#')}
+n = 0
+for dp, dn, fn in os.walk('src'):
+    for f in fn:
+        rel = os.path.relpath(os.path.join(dp, f), 'src').replace(os.sep, '/')
+        if rel == 'PACKED.TXT':
+            continue
+        b = open(os.path.join(dp, f), 'rb').read()
+        if rel == 'System/Kernel/BlkDev/DskNVMe.HC':
+            assert b.count(b'"KREV-dev"') == 1
+            b = b.replace(b'"KREV-dev"', ('"KREV-%s"' % rev).encode())
+        name = rel
+        if rel in packed:
+            b = compress(b)
+            name += '.Z'
+        p = os.path.join(dst, name)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        open(p, 'wb').write(b)
+        n += 1
+os.makedirs(os.path.join(dst, 'System/Compiler'), exist_ok=True)
+open(os.path.join(dst, 'System/Compiler/Compiler.BIN.Z'), 'wb').write(
+    compress(open('bootstrap/Compiler.BIN', 'rb').read()))
+print(n, 'files')
+EOF
+if [ -f ssh/Keys.HC ]; then mkdir -p "$W/tree/etc/ssh"; cp ssh/Keys.HC "$W/tree/etc/ssh/Keys.HC"; fi
+mkdir -p "$W/tree/Temp"
+cp tools/SelfBuild.HC "$W/tree/Temp/SelfBuild.HC"
+
+# The kernel is tagged with the kind of disk it starts from; QEMU's disk is SATA.
+retag() { python3 -I -c "
+import sys; d = open(sys.argv[1], 'rb').read(); a = b'TEMPLEOS-ON-'
+i = d.find(a); assert i >= 0 and d.count(a) == 1, 'no disk tag'
+open(sys.argv[3], 'wb').write(d[:i] + sys.argv[2].encode() + d[i + 16:])" "$1" "$2" "$3"; }
+
+python3 -I - "$IMG" $C_START $C_SIZE $D_START $D_SIZE $E_START $E_SIZE <<'EOF'
+import struct, sys
+out = sys.argv[1]; a = list(map(int, sys.argv[2:]))
+parts = [(0x80, 0x0B, a[0], a[1]), (0x80, 0x0B, a[2], a[3]), (0, 0xEF, a[4], a[5])]
+mbr = bytearray(512)
+for i, (boot, typ, start, size) in enumerate(parts):
+    struct.pack_into('<BBBBBBBBII', mbr, 446 + 16 * i, boot, 0xFE, 0xFF, 0xFF, typ, 0xFE, 0xFF, 0xFF, start, size)
+mbr[510:512] = b'\x55\xaa'
+with open(out, 'wb') as f:
+    f.write(mbr); f.truncate((a[4] + a[5]) * 512)
+EOF
+mkfs.fat -F 32 -s 4 -R 32 -n CALICOS  -C "$W/c.part" $((C_SIZE/2)) >/dev/null
+mkfs.fat -F 32 -s 4 -R 32 -n CALICOSD -C "$W/d.part" $((D_SIZE/2)) >/dev/null
+mkfs.fat -F 16 -n CALICOSEFI -C "$W/e.part" $((E_SIZE/2)) >/dev/null
+(cd "$W/tree" && mcopy -s -i "$W/c.part" ./* ::/ && rm -rf Temp && mcopy -s -i "$W/d.part" ./* ::/)
+mmd -i "$W/e.part" ::/EFI ::/EFI/BOOT
+mcopy -i "$W/e.part" "$W/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
+retag bootstrap/Kernel.BIN.C TEMPLEOS-ON-SATA "$W/kseed.bin"
+mcopy -i "$W/e.part" "$W/kseed.bin" ::/Kernel.BIN.C
+for p in c:$C_START d:$D_START e:$E_START; do
+  dd if="$W/${p%%:*}.part" of="$IMG" bs=512 seek=${p#*:} conv=notrunc status=none
+done
+rm -f "$W"/?.part
+
+# qemu_run LABEL MINUTES: start the disk headless with no network; returns when the serial port
+# says SELFBUILD-DONE (or after MINUTES). Screenshot in $W/LABEL.png, serial text in LABEL.serial.
+qemu_run() {
+  local label=$1 mins=$2 i
+  cp $FW/OVMF_VARS.4m.fd "$W/vars.fd"; rm -f "$W/$label.serial" "$W/mon.sock"
+  qemu-system-x86_64 -machine q35 -accel kvm -cpu host -smp 2 -m 2048 \
+    -drive if=pflash,format=raw,readonly=on,file=$FW/OVMF_CODE.4m.fd \
+    -drive if=pflash,format=raw,file="$W/vars.fd" \
+    -drive id=d0,if=none,format=raw,file="$IMG" -device ide-hd,drive=d0,bus=ide.0 \
+    -nic none -display none -serial file:"$W/$label.serial" \
+    -monitor unix:"$W/mon.sock",server,nowait -daemonize -pidfile "$W/qemu.pid"
+  for ((i=0;i<mins*12;i++)); do
+    sleep 5
+    grep -aq "SELFBUILD-DONE" "$W/$label.serial" 2>/dev/null && break
+  done
+  echo "screendump $W/$label.ppm" | python3 -I -c "
+import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.send(sys.stdin.read().encode()+b'\n')
+import time; time.sleep(2); s.send(b'quit\n'); time.sleep(2)" "$W/mon.sock" || true
+  sleep 2; kill "$(cat "$W/qemu.pid")" 2>/dev/null || true; sleep 1
+  python3 -I -c "from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])" \
+    "$W/$label.ppm" "$W/$label.png" 2>/dev/null || true
+  grep -a "SELFBUILD" "$W/$label.serial" || true
+}
+
+new_kernel_on_esp() { # the kernel the last stage built, tagged for QEMU's SATA disk
+  mcopy -n -i "$IMG@@$((C_START*512))" ::/Kernel.BIN.C "$W/knew.bin"
+  retag "$W/knew.bin" TEMPLEOS-ON-SATA "$W/knew-sata.bin"
+  mcopy -o -i "$IMG@@$((E_START*512))" "$W/knew-sata.bin" ::/Kernel.BIN.C
+}
+
+echo "== 3. stage 1: the bootstrap kernel and compiler build the system from src/"
+qemu_run stage1 25
+grep -aq "SELFBUILD-DONE 1" "$W/stage1.serial" || { echo "stage 1 failed: see $W (stage1.png, C:/Logs/SelfBuild*.DD)"; exit 1; }
+mcopy -n -i "$IMG@@$((C_START*512))" ::/System/Compiler/Compiler.BIN.Z "$W/compiler1.Z"
+mcopy -n -i "$IMG@@$((C_START*512))" ::/Kernel.BIN.C "$W/kernel1.bin"
+new_kernel_on_esp
+
+if [ "$STAGE2" = 1 ]; then
+  echo "== 4. stage 2: the system just built builds itself again"
+  mcopy -i "$IMG@@$((C_START*512))" tools/SelfBuild.HC ::/Temp/SelfBuild.HC
+  qemu_run stage2 25
+  grep -aq "SELFBUILD-DONE 1" "$W/stage2.serial" || { echo "stage 2 failed: see $W"; exit 1; }
+  mcopy -n -i "$IMG@@$((C_START*512))" ::/System/Compiler/Compiler.BIN.Z "$W/compiler2.Z"
+  mcopy -n -i "$IMG@@$((C_START*512))" ::/Kernel.BIN.C "$W/kernel2.bin"
+  cmp -s "$W/compiler1.Z" "$W/compiler2.Z" && echo "compiler: stage 2 = stage 1" || echo "compiler: stage 2 differs from stage 1"
+  cmp -s "$W/kernel1.bin" "$W/kernel2.bin" && echo "kernel: stage 2 = stage 1" || echo "kernel: stage 2 differs from stage 1"
+  new_kernel_on_esp
+fi
+
+echo "== 5. start the finished disk"
+cp "$IMG" "$W/test.raw"; IMG0=$IMG; IMG=$W/test.raw
+qemu_run test 2 >/dev/null
+IMG=$IMG0
+python3 -I - "$W/test.png" <<'EOF' || { echo "the desktop did not come up: see $W/test.png"; exit 1; }
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGB')
+teal = im.getpixel((320, 200)); bar = im.getpixel((320, 470))
+print('screen', im.size, 'background', teal, 'taskbar', bar)
+sys.exit(0 if teal == (0, 170, 170) and bar == (170, 170, 170) else 1)
+EOF
+
+# The finished disk carries the kernel tagged for a USB stick, as images always have; write
+# it with tools/write-stick.ps1 or dd.
+mcopy -n -i "$IMG@@$((C_START*512))" ::/Kernel.BIN.C "$W/kfinal.bin"
+mcopy -o -i "$IMG@@$((E_START*512))" "$W/kfinal.bin" ::/Kernel.BIN.C
+mv "$IMG" "$OUT/calicos-$REV.raw"
+echo "== done: $OUT/calicos-$REV.raw  (screens: $W/*.png)"
