@@ -26,7 +26,12 @@ echo "== building from main $REV (DIAG=$DIAG)"
 
 ssh() { command ssh -o BatchMode=yes $BH "$@"; }
 type_line() { # type_line WAIT  (line on stdin), screenshot to $OUT/last.png
-  ssh "sh ~/$R/tstype.sh $1" && command scp -q $BH:/tmp/tsx.png "$OUT/last.png"
+  # Waits for the line's Mk marker on the VM's serial port (tools/tstype.sh, tools/Mk.HC),
+  # at most 3 x WAIT. K is unique per call, so an old marker in the log can't match.
+  ssh "sh ~/$R/tstype.sh $1 $(date +%s%N | cut -c7-16)" && command scp -q $BH:/tmp/tsx.png "$OUT/last.png"
+}
+mk_load() { # after each boot of TempleStorage: Mk into Adam, so every task has it
+  printf '%s' 'DskChg(84);Adam("#include \"T:/Mk\"");' | ssh "sh ~/$R/tstype.sh 5"
 }
 
 echo "== 1. kernel overlay"
@@ -37,6 +42,7 @@ ssh "cd ~/$R && rm -rf ovl && DIAG=$DIAG REV=$REV python3 kernel_overlay.py upst
 # Its changed files join the overlay; RemoveC/RemoveD put them in place after staging (step 3).
 ssh "cd ~/$R && rm -rf rmout && python3 remove_features.py upstream rmout && cp rmout/* ovl/"
 rm -rf "$OUT/ovl"; command scp -q -r $BH:$R/ovl "$OUT/ovl"
+cp tools/Mk.HC "$OUT/ovl/"	#On the disc only: the build's step marker, see type_line
 # CalicOS folder layout, step 2 (docs/FILE-LAYOUT.md): TempleOS's own folders move (Kernel to
 # System/Kernel, Apps to Programs and Games...), every path to them rewritten. Applied in step 6.
 ssh "cd ~/$R && rm -rf rt rnew && python3 remove_features.py upstream rt --tree >/dev/null && python3 relayout.py rt ovl rnew && rm -rf rt"
@@ -50,6 +56,7 @@ command scp -q "$OUT/main.ISO" $BH:$R/main.ISO
 
 echo "== 3. restore build disk from baseline, boot, stage overlay"
 ssh "cd ~/$R; VBoxManage controlvm TempleHP poweroff >/dev/null 2>&1; VBoxManage controlvm TempleStorage poweroff >/dev/null 2>&1; sleep 3
+VBoxManage modifyvm TempleStorage --uart1 0x3F8 4 --uartmode1 file /tmp/ts-com1.log; rm -f /tmp/ts-com1.log
 VBoxManage storageattach TempleStorage --storagectl IDE --port 0 --device 0 --medium none
 VBoxManage closemedium disk vm/TempleStorage/system.vdi --delete >/dev/null 2>&1
 VBoxManage convertfromraw baseline.raw vm/TempleStorage/system.vdi --format VDI >/dev/null
@@ -58,6 +65,7 @@ VBoxManage storageattach TempleStorage --storagectl IDE --port 1 --device 0 --ty
 VBoxManage startvm TempleStorage --type headless >/dev/null; sleep 6
 VBoxManage controlvm TempleStorage keyboardputstring 1; sleep 70
 VBoxManage controlvm TempleStorage keyboardputstring n; sleep 2"
+mk_load
 printf '%s' 'DocClear;DskChg(84);#include "T:/StageC"' | type_line 6
 printf '%s' '#include "T:/StageD"' | type_line 6
 printf '%s' '#include "T:/RemoveC"' | type_line 10
@@ -75,6 +83,7 @@ done
 echo "== 5. reboot: Adam compiles the new boot loaders at startup"
 ssh "V=TempleStorage; VBoxManage controlvm \$V reset; sleep 6; VBoxManage controlvm \$V keyboardputstring 1; sleep 75
 VBoxManage controlvm \$V keyboardputstring n; sleep 2"
+mk_load
 
 echo "== 6. folder layout step 2 on C and D, then kernels: C standard (graphics, all CPUs), D safe (text, 1 CPU); boot menu"
 # The old folders go and the new ones come in. From here until the kernels are installed the VM
@@ -86,9 +95,9 @@ cp "$OUT/last.png" "$OUT/relayout-D.png"
 # The installer running in Adam was compiled from the old paths: each terminal loads the new
 # one, made by relayout.py as RelayoutBootHDIns (see there why it can't be BootHDIns itself).
 BOOTINS='#include \"T:/RelayoutBoot\"\n'
-printf '%s' 'DocClear;CTask *st=User;XTalk(st,"'"$BOOTINS"'RelayoutBootHDIns(67);\n\nB\n0x20000\nC\np1\nTp2\n\n\n\n");' | type_line 100
+printf '%s' 'DocClear;CTask *st=User;XTalk(st,"'"$BOOTINS"'RelayoutBootHDIns(67);\n\nB\n0x20000\nC\np1\nTp2\n\n\n\nMk(@MK@);\n");' | type_line 100
 cp "$OUT/last.png" "$OUT/kernel-C.png"
-printf '%s' 'DocClear;CTask *st2=User;XTalk(st2,"'"$BOOTINS"'RelayoutBootHDIns(68);\n\nB\n0x20000\nC\np1\nTp2\n\n\nTextMode\nNoMP\n\n");' | type_line 100
+printf '%s' 'DocClear;CTask *st2=User;XTalk(st2,"'"$BOOTINS"'RelayoutBootHDIns(68);\n\nB\n0x20000\nC\np1\nTp2\n\n\nTextMode\nNoMP\n\nMk(@MK@);\n");' | type_line 100
 cp "$OUT/last.png" "$OUT/kernel-D.png"
 printf '%s' 'DocClear;BootMHDIns(67);' | type_line 10
 cp "$OUT/last.png" "$OUT/menu-ins.png"
