@@ -52,6 +52,8 @@ class CUsbDev
   U8 last[8];
   I64 rpt_key;
   Bool halted,ms_halted,ms_abs; //ms_abs: a tablet (absolute HID pointer), see UsbTabRep
+  Bool dead;	//A disk that stopped answering, see UsbXfer
+  I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
   F64 rpt_time;
 //EHCI, OHCI, UHCI devices only (hc is NULL then):
   CUsbLHc *lhc;
@@ -476,9 +478,38 @@ U0 EvtPop(CXhci *h)
   XWr64(h->rt,0x38,(h->evt+h->evt_idx*4)(I64)|8);
 }
 
+Bool UsbCanYield()
+{//Once the window manager runs, waits give the CPU away (Yield), so a USB device that stops
+//answering can't hold up the other tasks on this CPU: SSH, the desktop. Never with interrupts
+//off (inside a handler or a critical section) and never during start-up, where Busy() is all
+//there is.
+  return sys_run_level&RLF_WINMGR && GetRFlags&(1<<RFLAGf_INT);
+}
+
+F64 UsbWaitEnd(F64 secs)
+{//0 means "count Busy(100) steps"; else the time to give up, waiting with Yield.
+  if (UsbCanYield)
+    return tS+secs;
+  return 0;
+}
+
+Bool UsbPause(F64 end,I64 *_n)
+{//One step of a wait loop counting down *_n. FALSE when the time is up.
+  if (end) {
+    if (tS>end) return FALSE;
+    Yield;
+    (*_n)++;
+  } else
+    Busy(100);
+  return TRUE;
+}
+
+Bool usb_l_timeout=FALSE; //Set by the EHCI/OHCI/UHCI waits, read by LBulk
+
 Bool EvtWait(CXhci *h,I64 type,I64 slot,I64 dci,F64 secs)
 {//Wait for one event. Keyboard reports that arrive meanwhile are handled.
   I64 n=secs*10000;
+  F64 end=UsbWaitEnd(secs);
   U32 *e;
   I64 ty;
   while (n-->0) {
@@ -492,7 +523,7 @@ Bool EvtWait(CXhci *h,I64 type,I64 slot,I64 dci,F64 secs)
       if (ty==32)
 	UsbIntrEvt(h,usb_ev);
     }
-    Busy(100);
+    if (!UsbPause(end,&n)) break;
   }
   return FALSE;
 }
@@ -764,9 +795,16 @@ Bool XUsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
   RingPut(r,buf(I64)&0xFFFFFFFF,buf(I64)>>32,len,1<<10|1<<5);
   XWr(h->db,d->slot*4,dci);
   if (!EvtWait(h,32,d->slot,dci,3.0)) {
+//The transfer is still on the ring: stop the endpoint and move its ring past it, or the next
+//transfer queues behind it and every one after that times out too.
     UsbLog("USB bulk timeout\n");
+    XCmd(h,0,0,0,15<<10|dci<<16|d->slot<<24); //Stop Endpoint
+    XCmd(h,(r->trb+r->idx*4)(I64)&0xFFFFFFFF|r->cyc,
+	  (r->trb+r->idx*4)(I64)>>32,0,16<<10|dci<<16|d->slot<<24); //Set TR Dequeue Pointer
+    d->timeouts++;
     return FALSE;
   }
+  d->timeouts=0;
   cc=usb_ev[2]>>24;
   if (cc==1 || cc==13)
     return TRUE;
@@ -809,9 +847,9 @@ Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in)
   MemCpy(c+15,cdb,cl);
   if (!UsbBulk(d,FALSE,c,31))
     return FALSE;
-  if (len)
-    UsbBulk(d,in,d->buf,len); //On a stall the CSW still follows
-  if (!UsbBulk(d,TRUE,w,13) && !UsbBulk(d,TRUE,w,13))
+  if (len && !UsbBulk(d,in,d->buf,len) && d->timeouts)
+    return FALSE; //A stall still sends the CSW; a timeout doesn't
+  if (!UsbBulk(d,TRUE,w,13) && (d->timeouts || !UsbBulk(d,TRUE,w,13)))
     return FALSE;
   return ww[0]==0x53425355 && ww[1]==d->tag && !w[12];
 }
@@ -859,7 +897,7 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
   U8 cdb[16];
   I64 n,tries;
   Bool res=TRUE;
-  if (!d || blk<0 || cnt<0 || blk+cnt>d->blks)
+  if (!d || d->dead || blk<0 || cnt<0 || blk+cnt>d->blks)
     return FALSE;
   UsbLock;
   while (cnt>0) {
@@ -875,8 +913,14 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     cdb[7]=n>>8; cdb[8]=n;
     tries=3;
     while (!UsbScsi(d,cdb,10,n<<BLK_SIZE_BITS,!wr))
-      if (!--tries) {
+      if (!--tries || d->timeouts>=2) {
 	UsbLog("USB disk I/O error at %d\n",blk);
+	if (d->timeouts) {
+//Not answering at all: give up on it until restart, so each read fails at once instead of
+//waiting again. Unplugging it can't be seen yet (no hot-plug).
+	  d->dead=TRUE;
+	  UsbLog("USB disk stopped answering; it is off until restart\n");
+	}
 	res=FALSE;
 	goto xf_done;
       }

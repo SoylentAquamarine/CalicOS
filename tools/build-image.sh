@@ -1,17 +1,21 @@
 #!/bin/bash
 # Build the bootable TempleOS image from a clean main, in one pass.
-# Run from the repo root in Git Bash on the Windows host:
+# Run from the repo root, on the ThinkStation itself (or in Git Bash on a Windows PC):
 #   tools/build-image.sh            # plain kernels (no beeps)
 #   DIAG=1 tools/build-image.sh     # diagnostic HP kernels (beep ladder)
 # Result: $OUT/templeos-<commit>.raw, then run tools/write-stick.ps1 elevated.
 # Uses VirtualBox VMs TempleStorage (build) and TempleHP (SATA+NVMe test) on the build machine:
-# BH=linuxbox (default) or BH=thinkbuild (the ThinkStation, see docs/BUILD-MACHINE.md).
+# BH=thinkbuild (default: the ThinkStation, see docs/BUILD-MACHINE.md; on the ThinkStation
+# itself the name points at localhost) or BH=linuxbox (the Arch laptop).
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 DIAG=${DIAG:-0}
-OUT=${OUT:-$HOME/templeos-images}
+OUT=${OUT:-$HOME/images/build}
 R=Projects/templeos
-BH=${BH:-linuxbox}
+BH=${BH:-thinkbuild}
+# Fonts for the reader: Windows' Arial when there, else Liberation Sans (same letter widths).
+FONT=${FONT:-C:/Windows/Fonts/arial.ttf}; FONTB=${FONTB:-C:/Windows/Fonts/arialbd.ttf}
+[ -f "$FONT" ] || { FONT=/usr/share/fonts/liberation/LiberationSans-Regular.ttf; FONTB=/usr/share/fonts/liberation/LiberationSans-Bold.ttf; }
 mkdir -p "$OUT"
 
 [ "$(git branch --show-current)" = main ] || { echo "not on main"; exit 1; }
@@ -40,8 +44,8 @@ rm -rf "$OUT/rnew"; command scp -q -r $BH:$R/rnew "$OUT/rnew"
 
 echo "== 2. one disc: overlay + desktop + drivers + network"
 command scp -q $BH:$R/upstream/Doc/Welcome.DD "$OUT/Welcome.DD"
-python tools/build_reader.py C:/Windows/Fonts/arial.ttf "$OUT/Welcome.DD" "$OUT/main.ISO" \
-  --bold C:/Windows/Fonts/arialbd.ttf --main-source . --extra "$OUT/ovl" --new "$OUT/rnew"
+python tools/build_reader.py "$FONT" "$OUT/Welcome.DD" "$OUT/main.ISO" \
+  --bold "$FONTB" --main-source . --extra "$OUT/ovl" --new "$OUT/rnew"
 command scp -q "$OUT/main.ISO" $BH:$R/main.ISO
 
 echo "== 3. restore build disk from baseline, boot, stage overlay"

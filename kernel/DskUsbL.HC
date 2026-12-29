@@ -85,6 +85,7 @@ U32 *EQhNew(CUsbLHc *h,CUsbDev *d,I64 ep,I64 mps,Bool ctl,Bool intr)
 Bool ERun(U32 *q,U32 *first,U32 *last,F64 secs)
 {//Start a qTD chain on an idle QH and wait for it.
   I64 n=secs*10000;
+  F64 end=UsbWaitEnd(secs);
   q[6]&=0x80000000; //Keep the data toggle, clear the status
   q[4]=LPhys(first);
   while (n-->0) {
@@ -92,9 +93,10 @@ Bool ERun(U32 *q,U32 *first,U32 *last,F64 secs)
       return FALSE;
     if (!(last[2]&0x80))
       return TRUE;
-    Busy(100);
+    if (!UsbPause(end,&n)) break;
   }
   UsbLog("EHCI transfer timeout, token %08X\n",last[2]);
+  usb_l_timeout=TRUE;
   q[4]=1;
   q[6]&=~0x80;
   return FALSE;
@@ -287,6 +289,7 @@ U0 OStart(U32 *e,U32 *first)
 Bool ORun(CUsbLHc *h,U32 *e,U32 *first,I64 kick,F64 secs)
 {
   I64 n=secs*10000;
+  F64 end=UsbWaitEnd(secs);
   OStart(e,first);
   XWr(h->op,8,kick);
   while (n-->0) {
@@ -296,9 +299,10 @@ Bool ORun(CUsbLHc *h,U32 *e,U32 *first,I64 kick,F64 secs)
     }
     if ((e[2]&~0xF)==e[1])
       return TRUE;
-    Busy(100);
+    if (!UsbPause(end,&n)) break;
   }
   UsbLog("OHCI transfer timeout\n");
+  usb_l_timeout=TRUE;
   e[0]|=1<<14;
   Busy(2000);
   e[2]=e[1]|(e[2]&2);
@@ -450,6 +454,7 @@ U0 UTdSet(U32 *t,U32 *next,CUsbDev *d,I64 ep,I64 pid,I64 tog,U8 *buf,I64 len)
 I64 UWait(U32 *q,U32 *t,I64 n,F64 secs,Bool *_short)
 {//Run TDs t[0..n) on q. Returns how many packets went through, -1 on failure.
   I64 i,s,c=secs*10000;
+  F64 end=UsbWaitEnd(secs);
   *_short=FALSE;
   q[1]=LPhys(t);
   while (c-->0) {
@@ -469,9 +474,10 @@ I64 UWait(U32 *q,U32 *t,I64 n,F64 secs,Bool *_short)
     q[1]=1;
     return n;
 uw_wait:
-    Busy(100);
+    if (!UsbPause(end,&c)) break;
   }
   UsbLog("UHCI transfer timeout\n");
+  usb_l_timeout=TRUE;
   q[1]=1;
   return -1;
 }
@@ -663,12 +669,17 @@ U0 LHaltClear(CUsbDev *d,Bool in)
 Bool LBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
 {
   Bool res;
+  usb_l_timeout=FALSE;
   switch (d->lhc->type) {
     case LHC_EHCI: res=EBulk(d,in,buf,len); break;
     case LHC_OHCI: res=OBulk(d,in,buf,len); break;
     default:       res=UBulk(d,in,buf,len);
   }
   if (!res) LHaltClear(d,in);
+  if (usb_l_timeout)
+    d->timeouts++; //See UsbXfer
+  else if (res)
+    d->timeouts=0;
   return res;
 }
 
