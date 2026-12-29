@@ -22,7 +22,11 @@ whole disk, set up by Claude.
 
 ## Using it
 
-- Image build: `BH=thinkbuild tools/build-image.sh` (from the Windows PC, as before).
+- Image build: `tools/build-image.sh`, run on the ThinkStation itself (`BH=thinkbuild` is the
+  default and points at localhost here). About 12 minutes since 28 Dec 2026 (was 22): each
+  typed step waits for a marker on the build VM's serial port (`tools/Mk.HC`, log
+  `/tmp/ts-com1.log`) instead of a fixed time. The boots still wait a fixed 70-90 s each.
+  Result in `~/images/build`; finished images are kept in `~/images`.
 - QEMU tests: `qsweep/sweep.sh start|stop LABEL`, KVM. The ring 3 tests use it.
 - VirtualBox and KVM share the processor: KVM only takes VT-x while a QEMU machine runs
   (`kvm enable_virt_at_load=0`), so don't run a QEMU test during an image build.
