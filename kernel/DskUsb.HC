@@ -62,6 +62,11 @@ class CUsbDev
   I64 addr,mps0,tt_hub,tt_port,mps_in,mps_out,mps_intr,mps_ms,ep_intr,ep_ms;
   I64 tog_in,tog_out,tog_intr,tog_ms,n_pool;
   U32 *q_ctl,*q_in,*q_out,*q_intr,*q_ms,*t_intr,*t_ms,*t_pool;
+//Apple trackpad in its own touch mode (LTpRaw, DskUsbL.HC):
+  I64 id;	//USB vendor<<16 | product
+  Bool tp_on;
+  U8 *tp_buf;
+  I64 tp_nf,tp_ax,tp_ay,tp_fx,tp_fy,tp_sy;
 };
 
 CXhci *usb_hc=NULL;

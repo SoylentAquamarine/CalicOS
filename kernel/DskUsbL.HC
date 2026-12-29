@@ -697,6 +697,9 @@ U0 LIntrQue(CUsbDev *d,Bool ms)
   if (ms) {
     q=d->q_ms; t=d->t_ms; buf=d->ctl+192;
     len=LIntrLen(d->mps_ms); ep=d->ep_ms; tog=d->tog_ms;
+    if (d->tp_on) {
+      buf=d->tp_buf; len=TP_LEN;
+    }
   }
   switch (d->lhc->type) {
     case LHC_EHCI: EIntrQue(q,t,buf,len); break;
@@ -712,6 +715,9 @@ I64 LIntrDone(CUsbDev *d,Bool ms)
   I64 len=LIntrLen(d->mps_intr),n;
   if (ms) {
     q=d->q_ms; t=d->t_ms; buf=d->ctl+192; len=LIntrLen(d->mps_ms);
+    if (d->tp_on) {
+      buf=d->tp_buf; len=TP_LEN;
+    }
   }
   switch (d->lhc->type) {
     case LHC_EHCI: return EIntrDone(t,len);
@@ -726,6 +732,127 @@ I64 LIntrDone(CUsbDev *d,Bool ms)
       }
       return n;
   }
+}
+
+//************************************ Apple trackpad
+//The MacBook and MacBook Pro trackpads of 2008-2009 (Apple "Wellspring" 2, 3, 4 and 4A) work
+//as a plain boot mouse until they are switched to their own touch mode. Then they send the
+//fingers instead: one finger moves the pointer, two scroll, the pad's press is the button.
+//Layout as in Linux's bcm5974 driver, its type 2: a 30-byte header with the button in byte 15,
+//then 28 bytes a finger (absolute x at 2, y at 4, touch size at 16; y grows upwards).
+#define TP_LEN		512	//Header and up to 16 fingers
+#define TP_HEAD		30
+#define TP_FSIZE	28
+#define TP_DIV		4	//Pad units a pixel
+#define TP_SCROLL	120	//Pad units a wheel step
+
+Bool LTpIs(I64 id)
+{
+  if (id>>16!=0x05AC) return FALSE;
+  switch (id&0xFFFF) {
+    case 0x0230: case 0x0231: case 0x0232:	//Wellspring 2
+    case 0x0236: case 0x0237: case 0x0238:	//Wellspring 3: MacBook Pro 5,1
+    case 0x023F: case 0x0240: case 0x0241:	//Wellspring 4
+    case 0x0242: case 0x0243: case 0x0244:	//Wellspring 4A
+      return TRUE;
+  }
+  return FALSE;
+}
+
+I64 TpS16(U8 *p)
+{
+  I64 v=p[0]|(p[1]<<8);
+  if (v&0x8000) v-=0x10000;
+  return v;
+}
+
+I64 TpClamp(I64 v)
+{
+  if (v>127) return 127;
+  if (v<-127) return -127;
+  return v;
+}
+
+U0 TpRep(CUsbDev *d,U8 *r,I64 n)
+{//One touch report -> a boot mouse report for UsbMsRep.
+  I64 i,nf=0,x=0,y=0,dx=0,dy=0,px,py,dz=0;
+  U8 *f,m[4];
+  if (n<TP_HEAD) return;
+  for (i=TP_HEAD;i+TP_FSIZE<=n;i+=TP_FSIZE) {
+    f=r+i;
+    if (TpS16(f+16)>0) {
+      x+=TpS16(f+2);
+      y+=TpS16(f+4);
+      nf++;
+    }
+  }
+  if (nf) {
+    x/=nf;
+    y/=nf;
+    if (nf==d->tp_nf) {
+      dx=x-d->tp_ax;
+      dy=y-d->tp_ay;
+    }
+  }
+  d->tp_nf=nf; d->tp_ax=x; d->tp_ay=y;
+  if (nf>=2) {//Two fingers scroll, as on the Mac: fingers up, the page moves up
+    d->tp_sy+=dy;
+    dz=d->tp_sy/TP_SCROLL;
+    d->tp_sy-=dz*TP_SCROLL;
+    dx=0; dy=0;
+  } else
+    d->tp_sy=0;
+  d->tp_fx+=dx;
+  d->tp_fy+=dy;
+  px=d->tp_fx/TP_DIV;
+  py=d->tp_fy/TP_DIV;
+  d->tp_fx-=px*TP_DIV;
+  d->tp_fy-=py*TP_DIV;
+  if (!nf) {
+    d->tp_fx=0; d->tp_fy=0;
+  }
+  m[0]=0;
+  if (r[15]) m[0]=1;
+  m[1]=TpClamp(px);
+  m[2]=TpClamp(-py);	//USB y points down
+  m[3]=TpClamp(-dz);
+  UsbMsRep(m,4);
+}
+
+Bool LTpRaw(CUsbDev *d,U8 *c,I64 len)
+{//Switch an Apple trackpad to its touch mode: feature report 0x300 on interface 0, byte 0
+//is 1 for touch mode (8 is the mouse mode), as bcm5974 does. FALSE leaves it a boot mouse.
+  U8 b[8];
+  I64 i;
+  if (!LTpIs(d->id)) return FALSE;
+  for (i=0;i+2<=len && c[i];i+=c[i]) {
+    if (c[i+1]==4)
+      UsbLog("Trackpad: interface %d class %d/%d/%d\n",c[i+2],c[i+5],c[i+6],c[i+7]);
+    if (c[i+1]==5)
+      UsbLog("Trackpad:   endpoint %X type %d size %d\n",c[i+2],c[i+3]&3,c[i+4]|(c[i+5]<<8));
+  }
+  if (d->lhc->type==LHC_UHCI) {
+    UsbLog("Trackpad: on UHCI, stays a mouse\n");
+    return FALSE;
+  }
+  if (d->ep_ms!=0x81) {
+    UsbLog("Trackpad: mouse endpoint is %X, not 81: stays a mouse\n",d->ep_ms);
+    return FALSE;
+  }
+  if (!LCtl(d,0xA1,1,0x300,0,8,b)) {
+    UsbLog("Trackpad: mode report not read, stays a mouse\n");
+    return FALSE;
+  }
+  UsbLog("Trackpad: mode %02X %02X %02X %02X\n",b[0],b[1],b[2],b[3]);
+  b[0]=1;
+  if (!LCtl(d,0x21,9,0x300,0,8,b)) {
+    UsbLog("Trackpad: touch mode refused, stays a mouse\n");
+    return FALSE;
+  }
+  d->tp_buf=LAlloc(TP_LEN,TP_LEN);
+  d->tp_on=TRUE;
+  UsbLog("Trackpad %04X: touch mode\n",d->id&0xFFFF);
+  return TRUE;
 }
 
 U0 LPoll()
@@ -749,7 +876,9 @@ U0 LPoll()
       if (d->ep_ms) {
 	n=LIntrDone(d,TRUE);
 	if (n!=-1) {
-	  if (d->ms_abs)
+	  if (d->tp_on) {
+	    if (n>=0) TpRep(d,d->tp_buf,n);
+	  } else if (d->ms_abs)
 	    UsbTabRep(d->ctl+192,n);
 	  else if (n>=3)
 	    UsbMsRep(d->ctl+192,n);
@@ -920,6 +1049,7 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
   d->q_ctl=LEpNew(d,0,d->mps0,0);
   if (!LCtl(d,0x80,6,0x100,0,18,desc)) return FALSE;
   if (desc[4]==9) hub=TRUE;
+  d->id=(desc[8]|(desc[9]<<8))<<16|desc[10]|(desc[11]<<8);
   UsbLog("USB %d: class %d, id %04X:%04X, EP0 %d bytes\n",addr,desc[4],
 	desc[8]|(desc[9]<<8),desc[10]|(desc[11]<<8),d->mps0);
   if (!LCtl(d,0x80,6,0x200,0,9,desc)) return FALSE;
@@ -968,8 +1098,10 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
     UsbLog("USB %d: HID device, not a pointer we know\n",addr);
     d->ep_ms=0;
   }
+  if (d->ep_ms && !d->ms_abs)
+    LTpRaw(d,desc,len);
   if (d->ep_ms) {
-    if (!d->ms_abs)
+    if (!d->ms_abs && !d->tp_on)
       LCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL); //Boot protocol: mice only
     LCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL);
     if (d->ms_abs)
