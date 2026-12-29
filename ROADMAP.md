@@ -8,11 +8,12 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 **Mandatory release and development gate — overrides all other roadmap priorities.** CalicOS must be an independently buildable, self-contained source repository, not a build-time overlay on TempleOS.
 
-- [ ] Commit the complete effective CalicOS source tree, including kernel, compiler, libraries, drivers, applications, bootloaders, assets, build scripts and all project-specific build inputs. Preserve provenance and existing development work.
-- [ ] Eliminate external repository pulls, submodules, source downloads, upstream overlays, and reliance on the original TempleOS ISO, external upstream tree or preexisting baseline disk image. The current `legacy/tools/build-image.sh` depends on these three external inputs; replace those dependencies with repository-contained inputs and a clean build procedure.
-- [ ] Document the standard host toolchain and any bootstrap requirements; all project-specific bootstrap inputs must be contained in the repository. No hidden build-machine state or external project source is permitted.
-- [ ] A fresh checkout or DVD copy of the complete repository, with the documented host toolchain installed, must build a functional bootable CalicOS image with networking disabled, without access to other repositories or preexisting TempleOS installations.
+- [x] Commit the complete effective CalicOS source tree, including kernel, compiler, libraries, drivers, applications, bootloaders, assets, build scripts and all project-specific build inputs. Preserve provenance and existing development work.
+- [x] Eliminate external repository pulls, submodules, source downloads, upstream overlays, and reliance on the original TempleOS ISO, external upstream tree or preexisting baseline disk image. The current `legacy/tools/build-image.sh` depends on these three external inputs; replace those dependencies with repository-contained inputs and a clean build procedure.
+- [x] Document the standard host toolchain and any bootstrap requirements; all project-specific bootstrap inputs must be contained in the repository. No hidden build-machine state or external project source is permitted.
+- [x] A fresh checkout or DVD copy of the complete repository, with the documented host toolchain installed, must build a functional bootable CalicOS image with networking disabled, without access to other repositories or preexisting TempleOS installations.
 - [ ] Verify the resulting image boots and retains existing functionality. Record the offline build and regression test results before marking this priority complete.
+  - 29 Dec 2026: fresh clone of 0bf9897, built with `unshare -rn tools/build.sh` (no network device): stage 1 and stage 2 self-builds passed, the image starts to the desktop in QEMU (q35, AHCI, OVMF). Image SHA-256 843f6394…104c. Still to do: regression test on the HP and the MacBook (installer, start-up text, existing features). See docs/BUILD.md.
 
 Suspend unrelated feature development until this acceptance gate passes. TempleOS may remain a historical reference only, never a required external build input.
 

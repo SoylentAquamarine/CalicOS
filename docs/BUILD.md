@@ -69,3 +69,12 @@ Identify the removable device with `lsblk -o PATH,SIZE,MODEL,TRAN,MOUNTPOINTS` a
 ```sh
 sudo dd if=build/calicos-REV.raw of=/dev/sdX bs=4M conv=fsync status=progress
 ```
+
+## Verified builds
+
+| Date | Commit | How | Result |
+|---|---|---|---|
+| 29 Dec 2026 | 0bf9897 | Fresh `git clone` from GitHub, `unshare -rn tools/build.sh` (no network device at all) on the ThinkStation (Arch) | Stage 1 and 2 passed; desktop in QEMU. Image SHA-256 843f6394780cb1fa56badc0cb5b1e2a700ff8f1fb3d7713b0f236a8d5ace104c |
+
+Stage 2's compiler and kernel differ from stage 1's (stage 1 is compiled by the bootstrap
+compiler); whether a third stage reproduces stage 2 byte for byte is not checked yet.
