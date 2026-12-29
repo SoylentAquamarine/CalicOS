@@ -16,7 +16,8 @@ OnceMoveSetting("::/Home/Settings.TXT","::/etc/Settings.TXT");
 OnceMoveSetting("::/Home/Ssh/Keys.HC","::/etc/ssh/Keys.HC");
 //Kernel USB/NVMe reports, callable at the prompt.
 Adam("public extern U0 UsbRep();public extern U0 NVKRep();"
-      "public extern U8 *UsbLogTxt();public extern I64 UsbLet();");
+      "public extern U8 *UsbLogTxt();public extern I64 UsbLet();"
+      "public extern U0 SysLog(U8 *fmt,...);public extern U8 *SysLogTxt();"); //System log
 
 try {
   Adam("ExeFile(\"::/System/StartUp/BootLog.HC\");");
