@@ -24,13 +24,17 @@ U0 GrSizeInit()
   gr_height=h;
 }
 
-U8 *raw_efi_fb=NULL;
+#include "FontBoot"
+
+U8 *raw_efi_fb=NULL,raw_efi_chars[4800];
+I64 raw_efi_rows=0,raw_efi_top=0,raw_efi_pos=0;
+Bool raw_efi_fixed=FALSE;
 I64 raw_efi_state=0,raw_efi_pitch=0,raw_efi_s=1,raw_efi_x0=0,raw_efi_y0=0;
 
 Bool RawEfiInit()
 {//Find the framebuffer the UEFI loader left after the E820 table.
   U32 *f;
-  I64 w,h,sy;
+  I64 w,h;
   if (raw_efi_state) return raw_efi_state==1;
   if (!dev.uncached_alias) return FALSE;
   raw_efi_state=2;
@@ -40,11 +44,13 @@ Bool RawEfiInit()
   w=f[4]; h=f[5]; raw_efi_pitch=f[6]*4;
   if (w<gr_width || h<gr_height || f[3] || f[2]+raw_efi_pitch*h>0x100000000)
     return FALSE;
-  raw_efi_s=w/gr_width;
-  sy=h/gr_height;
-  if (sy<raw_efi_s) raw_efi_s=sy;
-  raw_efi_x0=(w-gr_width*raw_efi_s)/2;
-  raw_efi_y0=(h-gr_height*raw_efi_s)/2;
+  raw_efi_s=w/640;
+  raw_efi_rows=h/(16*raw_efi_s);
+  if (!raw_efi_rows || raw_efi_pitch<w*4) return FALSE;
+  if (raw_efi_rows>60) raw_efi_rows=60;
+  raw_efi_x0=(w-640*raw_efi_s)/2;
+  raw_efi_y0=(h-raw_efi_rows*16*raw_efi_s)/2;
+  MemSet(raw_efi_chars,CH_SPACE,4800);
   raw_efi_fb=dev.uncached_alias+f[2];
   MemSetU32(raw_efi_fb,0,raw_efi_pitch/4*h);
   raw_efi_state=1;
@@ -52,19 +58,22 @@ Bool RawEfiInit()
 }
 
 U0 RawEfiCell(I64 row,I64 col)
-{//One 8x8 cell of text.raw_scrn_image -> framebuffer, white on black.
+{//The same viewport applies to incremental writes and full redraws.
   I64 i,k,j,m,b,s=raw_efi_s;
   U32 v,*p;
-  U8 *src=text.raw_scrn_image+col+row*FONT_HEIGHT*(gr_width/8);
-  for (i=0;i<FONT_HEIGHT;i++) {
-    b=src[i*(gr_width/8)];
+  U8 *src;
+  if (row<raw_efi_top || row>=raw_efi_top+raw_efi_rows) return;
+  src=raw_efi_font+raw_efi_chars[row*80+col]*16;
+  row-=raw_efi_top;
+  for (i=0;i<16;i++) {
+    b=src[i];
     for (k=0;k<8;k++) {
       if (b&(0x80>>k))
 	v=0xFFFFFF;
       else
 	v=0;
       for (j=0;j<s;j++) {
-	p=raw_efi_fb+(raw_efi_y0+(row*FONT_HEIGHT+i)*s+j)*raw_efi_pitch+
+	p=raw_efi_fb+(raw_efi_y0+(row*16+i)*s+j)*raw_efi_pitch+
 	      (raw_efi_x0+(col*8+k)*s)*4;
 	for (m=0;m<s;m++)
 	  p[m]=v;
@@ -76,51 +85,67 @@ U0 RawEfiCell(I64 row,I64 col)
 U0 RawEfiAll()
 {
   I64 r,c;
-  for (r=0;r<gr_height/FONT_HEIGHT;r++)
-    for (c=0;c<gr_width/8;c++)
+  for (r=raw_efi_top;r<raw_efi_top+raw_efi_rows;r++)
+    for (c=0;c<80;c++)
       RawEfiCell(r,c);
 }
 
-U0 RawPutChar(I64 ch)
-{/*For RAW output during boot and in debugger.
+U0 RawEfiPut(I64 ch)
+{//The desktop can be wider than 80 columns. Wrap this console independently.
+  I64 row,col,stop=80;
+  Bool redraw=FALSE;
+  Bool erase=ch==CH_BACKSPACE;
+  if (erase) {
+    if (raw_efi_pos) raw_efi_pos--;
+    ch=CH_SPACE;
+  } else if (ch=='\n' || ch=='\t') {
+    if (ch=='\t') stop=8;
+    do RawEfiPut(CH_SPACE);
+    while (raw_efi_pos % stop);
+    return;
+  } else if (!Bt(char_bmp_displayable,ch))
+    return;
 
-See $LK,"GrUpdateTextFG",A="MN:GrUpdateTextFG"$ for
-the normal scrn text output routine.
+  if (raw_efi_pos>=4800) {
+    MemCpy(raw_efi_chars,raw_efi_chars+80,4720);
+    MemSet(raw_efi_chars+4720,CH_SPACE,80);
+    raw_efi_pos-=80;
+    redraw=TRUE;
+  }
+  row=raw_efi_pos/80;
+  col=raw_efi_pos%80;
+  if (row<raw_efi_top) {
+    raw_efi_top=row;
+    redraw=TRUE;
+  } else if (row>=raw_efi_top+raw_efi_rows) {
+    raw_efi_top=row+1-raw_efi_rows;
+    redraw=TRUE;
+  }
+  raw_efi_chars[raw_efi_pos]=ch;
+  if (!erase) raw_efi_pos++;
+  if (redraw)
+    RawEfiAll;
+  else
+    RawEfiCell(row,col);
+}
 
-See also $LK,"GrUpdateScrn",A="MN:GrUpdateScrn"$().
-*/
+U0 RawImageChar(I64 ch)
+{
   I64 i,row,col;
   U8 *ptr,*ptr1,*ptr2;
 
-  if (!(text.raw_flags&RWF_SHOW_DOLLAR)) {
-    if (ch=='$$') {
-      if (text.raw_flags&RWF_IN_DOLLAR) {
-	text.raw_flags&=~RWF_IN_DOLLAR;
-	if (!(text.raw_flags & RWF_LAST_DOLLAR)) {
-	  text.raw_flags&=~RWF_LAST_DOLLAR;
-	  return;
-	}
-      } else {
-	text.raw_flags|=RWF_IN_DOLLAR|RWF_LAST_DOLLAR;
-	return;
-      }
-    }
-    text.raw_flags&=~RWF_LAST_DOLLAR;
-    if (text.raw_flags&RWF_IN_DOLLAR)
-      return;
-  }
   if (ch=='\t') {
-    RawPutChar(CH_SPACE);
+    RawImageChar(CH_SPACE);
     while (text.raw_col & 7)
-      RawPutChar(CH_SPACE);
+      RawImageChar(CH_SPACE);
   } else if (ch==CH_BACKSPACE) {
     text.raw_col--;
-    RawPutChar(CH_SPACE);
+    RawImageChar(CH_SPACE);
     text.raw_col--;
   } else if (ch=='\n') {
-    RawPutChar(CH_SPACE);
+    RawImageChar(CH_SPACE);
     while (text.raw_col % text.cols)
-      RawPutChar(CH_SPACE);
+      RawImageChar(CH_SPACE);
 
   } else if (Bt(char_bmp_displayable,ch)) {
     row=text.raw_col/text.cols%text.rows;
@@ -148,7 +173,6 @@ See also $LK,"GrUpdateScrn",A="MN:GrUpdateScrn"$().
 	      gr_width*FONT_HEIGHT>>3);
 
 	MemCpy(text.vga_alias,text.raw_scrn_image,gr_width*gr_height>>3);
-	if (RawEfiInit) RawEfiAll;
 	text.raw_col-=text.cols;
 	row=text.rows-1;
       }
@@ -163,11 +187,49 @@ See also $LK,"GrUpdateScrn",A="MN:GrUpdateScrn"$().
 	ptr+=gr_width>>3;
 	ptr1+=gr_width>>3;
       }
-      if (RawEfiInit) RawEfiCell(row,col);
+      if (raw_efi_fixed && raw_efi_state==1 && 0<=row<raw_efi_rows && 0<=col<80) {
+	row+=raw_efi_top;
+	raw_efi_chars[row*80+col]=ch;
+	RawEfiCell(row,col);
+      }
       POPFD
     }
     text.raw_col++;
   }
+}
+
+U0 RawPutChar(I64 ch)
+{/*For RAW output during boot and in debugger.
+
+See $LK,"GrUpdateTextFG",A="MN:GrUpdateTextFG"$ for
+the normal scrn text output routine.
+
+See also $LK,"GrUpdateScrn",A="MN:GrUpdateScrn"$().
+*/
+  if (!(text.raw_flags&RWF_SHOW_DOLLAR)) {
+    if (ch=='$$') {
+      if (text.raw_flags&RWF_IN_DOLLAR) {
+	text.raw_flags&=~RWF_IN_DOLLAR;
+	if (!(text.raw_flags & RWF_LAST_DOLLAR)) {
+	  text.raw_flags&=~RWF_LAST_DOLLAR;
+	  return;
+	}
+      } else {
+	text.raw_flags|=RWF_IN_DOLLAR|RWF_LAST_DOLLAR;
+	return;
+      }
+    }
+    text.raw_flags&=~RWF_LAST_DOLLAR;
+    if (text.raw_flags&RWF_IN_DOLLAR)
+      return;
+  }
+  if (Bt(&sys_run_level,RLf_VGA)) {
+    PUSHFD
+    CLI
+    if (RawEfiInit && !raw_efi_fixed) RawEfiPut(ch);
+    POPFD
+  }
+  RawImageChar(ch);
 }
 
 U0 VGAFlush()

@@ -4,17 +4,19 @@ class CLine
   U8 *line;
 };
 
-U0 EdLiteUpdate(CLine *head,CLine *cur_line,I64 cur_col,I64 line_start_col)
+U0 EdLiteUpdate(CLine *head,CLine *cur_line,I64 cur_col,I64 line_start_col,
+		  I64 cols,I64 rows)
 {
   I64 ch,i,j,k,k2,cursor_col,cursor_row=-1;
   U8 *st;
   CLine *tmpl=cur_line;
   Bool done_eof=FALSE;
+  raw_efi_fixed=TRUE;
   text.raw_col=0;
-  for (i=0;i<text.rows/2;i++)
+  for (i=0;i<rows/2;i++)
     if (tmpl->last!=head)
       tmpl=tmpl->last;
-  for (i=0;i<text.rows;i++) {
+  for (i=0;i<rows;i++) {
     if (cursor_row<0 && tmpl==cur_line) {
       k=0;
       for (j=0;j<cur_col;j++)
@@ -34,7 +36,7 @@ U0 EdLiteUpdate(CLine *head,CLine *cur_line,I64 cur_col,I64 line_start_col)
 	  k2=(k+8)&~7;
 	else
 	  k2=k+1;
-	if (line_start_col<=k<line_start_col+text.cols) {
+	if (line_start_col<=k<line_start_col+cols) {
 	  '' ch;
 	  j=k2-line_start_col;
 	}
@@ -53,11 +55,13 @@ U0 EdLiteUpdate(CLine *head,CLine *cur_line,I64 cur_col,I64 line_start_col)
   }
   text.raw_col=text.cols*cursor_row+cursor_col-line_start_col;
   RawPutChar(0x7F);
+  raw_efi_fixed=FALSE;
 }
 
 Bool EdLite(U8 *filename,I64 num=1,I64 edf_dof_flags=0)
 {//Light weight text editor for debugging.
   U8 *src,*src2,*src3,*dst,*buf,*bin_data=NULL;
+  I64 cols=text.cols,rows=text.rows;
   I64 i,cnt=0,ch,sc,size,bin_size=0,line_start_col=0,cur_col=0,
 	old_raw_flags=text.raw_flags;
   CLine head,*tmpl,*tmpl1,*cur_line;
@@ -66,6 +70,10 @@ Bool EdLite(U8 *filename,I64 num=1,I64 edf_dof_flags=0)
 	old_debug=DbgMode(ON),
 	old_single=SingleUser(ON);
 
+  if (Bt(&sys_run_level,RLf_VGA) && RawEfiInit) {
+    cols=80;
+    rows=raw_efi_rows;
+  }
   if (!filename) filename=blkdev.tmp_filename;
   buf=FileRead(filename,&size);
 
@@ -124,9 +132,9 @@ Bool EdLite(U8 *filename,I64 num=1,I64 edf_dof_flags=0)
       cur_col=0;
     while (cur_col-line_start_col<0)
       line_start_col-=8;
-    while (cur_col-line_start_col>=text.cols)
+    while (cur_col-line_start_col>=cols)
       line_start_col+=8;
-    EdLiteUpdate(&head,cur_line,cur_col,line_start_col);
+    EdLiteUpdate(&head,cur_line,cur_col,line_start_col,cols,rows);
     switch (ch=GetKey(&sc,FALSE,TRUE)) {
       case 0:
 	switch (sc.u8[0]) {
@@ -165,7 +173,7 @@ Bool EdLite(U8 *filename,I64 num=1,I64 edf_dof_flags=0)
 	    }
 	    break;
 	  case SC_PAGE_UP:
-	    for (i=1;i<text.rows;i++) {
+	    for (i=1;i<rows;i++) {
 	      if (cur_line->last!=&head)
 		cur_line=cur_line->last;
 	      if (cur_col>StrLen(cur_line->line))
@@ -173,7 +181,7 @@ Bool EdLite(U8 *filename,I64 num=1,I64 edf_dof_flags=0)
 	    }
 	    break;
 	  case SC_PAGE_DOWN:
-	    for (i=1;i<text.rows;i++) {
+	    for (i=1;i<rows;i++) {
 	      if (cur_line!=&head)
 		cur_line=cur_line->next;
 	      if (cur_col>StrLen(cur_line->line))
