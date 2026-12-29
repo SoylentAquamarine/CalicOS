@@ -1,7 +1,7 @@
 """Keys for TempleOS's SSH server. Private keys never go in the repository.
   python tools/ssh-keys.py [--ip 10.0.0.X]
 Makes, once: ~/.ssh/id_ed25519_templeos (this PC's key for logging in) and
-~/templeos-images/keys/templeos_host (TempleOS's own key). Writes ssh/Keys.HC (git-ignored) for the
+~/images/keys/templeos_host (TempleOS's own key). Writes ssh/Keys.HC (git-ignored) for the
 build, and adds 'templeos' (the HP, needs --ip) and 'templeos-qemu' (QEMU on linuxbox, port 2222)
 to ~/.ssh/config and known_hosts, so 'ssh templeos' just works."""
 import argparse, base64, os, re, subprocess
@@ -10,8 +10,8 @@ from cryptography.hazmat.primitives import serialization as ser
 
 home = Path.home()
 access = home / ".ssh/id_ed25519_templeos"
-hostkey = home / "templeos-images/keys/templeos_host"
-extra = home / "templeos-images/keys/authorized.pub"   # optional: more public keys, one per line
+hostkey = home / "images/keys/templeos_host"
+extra = home / "images/keys/authorized.pub"   # optional: more public keys, one per line
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--ip", help="the HP's address on the home network")
