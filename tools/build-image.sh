@@ -141,6 +141,12 @@ ssh "cd ~/$R; V=TempleHP; VBoxManage storageattach \$V --storagectl SATA --port 
 VBoxManage closemedium disk vm/TempleHP/key.vdi --delete >/dev/null 2>&1
 VBoxManage convertfromraw img.raw vm/TempleHP/key.vdi --format VDI >/dev/null
 VBoxManage storageattach \$V --storagectl SATA --port 0 --device 0 --type hdd --medium ~/$R/vm/TempleHP/key.vdi
+# The NVMe disk becomes C (as on the HP), so it gets the new system too: an old one there
+# stopped this test at \"File not found: System\" after the folder layout changed.
+VBoxManage storageattach \$V --storagectl NVMe --port 0 --device 0 --medium none
+VBoxManage closemedium disk vm/TempleHP/nvme.vdi --delete >/dev/null 2>&1
+VBoxManage convertfromraw img.raw vm/TempleHP/nvme.vdi --format VDI >/dev/null
+VBoxManage storageattach \$V --storagectl NVMe --port 0 --device 0 --type hdd --medium ~/$R/vm/TempleHP/nvme.vdi
 VBoxManage startvm \$V --type headless >/dev/null; sleep 6; VBoxManage controlvm \$V keyboardputstring 1; sleep 75
 VBoxManage controlvm \$V screenshotpng /tmp/hp.png; VBoxManage controlvm \$V poweroff" >/dev/null 2>&1
 command scp -q $BH:/tmp/hp.png "$OUT/templehp.png"
