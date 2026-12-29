@@ -197,8 +197,8 @@ U8 *pmSub[24]={
 U8 *pmPath[24]={
   "Welcome","HelpIndex","DemoIndex","::/Programs","~","",
   "::/Programs/Examples/Graphics","::/Programs/Examples/Snd","::/Programs/Examples/DolDoc","::/Programs/Examples/Lectures","::/Games","::/Programs/Examples",
-  "Apps/Titanium/Run","Demo/Games/BlackDiamond","Demo/Games/FlapBat",
-  "Demo/Games/Varoom","Demo/Games/FlatTops","Demo/Games/BomberGolf",
+  "Games/Titanium/Run","Games/BlackDiamond","Games/FlapBat",
+  "Games/Varoom","Games/FlatTops","Games/BomberGolf",
   "::/System/Kernel","::/System/Compiler","::/System/Adam","::/Programs/Examples/Asm","::/Programs/Examples/MultiCore","::/StartOS.HC"};
 U8 pmIcon[24]={4,4,4,1,1,6,1,3,4,4,2,1,2,2,2,2,2,2,1,1,1,0,0,4};
 
@@ -231,6 +231,13 @@ U0 PMDraw(CDC *d)
   CDLabel(d,142,384,"Tab: category     Arrows: select     Enter: open     Esc: back",BLACK,FALSE);
 }
 
+U0 CDErr(U8 *what)
+{//Something the desktop started failed: say so in the system log (Start > System > Messages),
+//not on the desktop.
+  SysLog("Desktop: %s failed, error %c at %P\n",what,Fs->except_ch,Fs->except_callers[0]);
+  Fs->catch_except=TRUE;
+}
+
 U0 PMRun()
 {
   I64 k=pmTab*6+pmItem;
@@ -239,9 +246,12 @@ U0 PMRun()
   if (k==5) {
     t=User;
     TaskMsg(t,0,MSG_KEY_DOWN,CH_CTRLM,0x43200000432,0);
-  } else if (pmTab==2)
-    PopUpPrint("#include \"::/%s\";",p);
-  else {
+  } else if (pmTab==2) {
+    try
+      PopUpPrint("#include \"::/%s\";",p);
+    catch
+      CDErr(p);
+  } else {
     cdFramed=TRUE;
     cdPressed=FALSE;
     try {
@@ -252,7 +262,7 @@ U0 PMRun()
       else
         PopUpPrint("WinBorder;WinHorz(17,75);WinVert(10,46);Cd(\"%s\");FileMgr;",p);
     } catch
-      PutExcept;
+      CDErr(p);
     cdFramed=FALSE;
   }
 }
@@ -528,7 +538,7 @@ U0 CDOpen(U8 *cmd)
   try {
     PopUpPrint("WinBorder;WinHorz(17,75);WinVert(10,46);%s",cmd);
   } catch
-    PutExcept;
+    CDErr(cmd);
   cdFramed=FALSE;
 }
 
@@ -707,7 +717,7 @@ U0 ClassicDesk()
       if (cdQuit) break;
     }
   } catch
-    PutExcept;
+    CDErr("the desktop");
   Fs->draw_it=NULL;
   SettingsPop;
 }
