@@ -1,5 +1,5 @@
 //See $LK,"Install Documentation",A="FI:::/System/Help/Install.DD"$.
-//Study my account examples: $LK,"Cfg Strs",A="FL:::/Programs/Examples/AcctExample/TOS/TOSCfg.HC,1"$, $LK,"Update Funs",A="FL:::/Programs/Examples/AcctExample/TOS/TOSDistro.HC,1"$
+//Study my account examples: $LK,"Cfg Strs",A="FL:::/Programs/Examples/AcctExample/CalicOS/CalicOSCfg.HC,1"$, $LK,"Update Funs",A="FL:::/Programs/Examples/AcctExample/CalicOS/CalicOSDistro.HC,1"$
 
 #include "BootMHD"
 #include "BootMHD2"
@@ -68,9 +68,9 @@ public U0 BootMHDZero(U8 dst_drv)
 {//Set MBR of disk with dst partition to zero.
 
   //This is dangerous!!
-  //The TempleOS partitioner doesn't play well
+  //The CalicOS partitioner doesn't play well
   //with other operating systems at this time and you need
-  //to do this on a drive partitioned by TempleOS
+  //to do this on a drive partitioned by CalicOS
   //if you wish to partition with another operating system.
   CBlkDev *bd=Let2BlkDev(dst_drv);
   CMasterBoot mbr;
@@ -114,7 +114,7 @@ public Bool BootMHDIns(U8 drv_let,U8 *drv_lst=NULL)
       _q=BMHD2_BLK_ARRAY;
       MemSet(_q,0,sizeof(I64)*8);
       menu_ptr=BMHD2_BOOT_MSG;
-      StrPrint(menu_ptr,"\n\r\n\rTempleOS Boot Loader\n\r\n\r");
+      StrPrint(menu_ptr,"\n\r\n\rCalicOS Boot Loader\n\r\n\r");
       //1 and 2 boot C (desktop, command line), 3 boots D (safe mode kernel).
       //BootMHD2 passes the digit to the kernel as sys_boot_blk.
       _q[1]=Let2Drv('C')->drv_offset;

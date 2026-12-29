@@ -78,7 +78,7 @@ U0 HtmlPutS(CDoc *doc,I64 u32_attr,I64 *_old_u32_attr,Bool underline_update,
   }
 }
 
-U8 *TOSLinkCvt2(U8 *filename,I64 line_num)
+U8 *CalicOSLinkCvt2(U8 *filename,I64 line_num)
 {// ::/  --> http://www.templeos.org/Wb/
 //Make your own LinkCvt routine
   U8 *res=NULL,*st;
@@ -91,7 +91,7 @@ U8 *TOSLinkCvt2(U8 *filename,I64 line_num)
   return res;
 }
 
-U8 *TOSLinkCvt1(U8 *link_st)
+U8 *CalicOSLinkCvt1(U8 *link_st)
 {
   U8 *res=NULL,*filename,*needle;
   I64 i,num;
@@ -100,7 +100,7 @@ U8 *TOSLinkCvt1(U8 *link_st)
       case LK_FILE_LINE:
       case LK_PLAIN_LINE:
       case LK_FILE:
-	res=TOSLinkCvt2(filename,num);
+	res=CalicOSLinkCvt2(filename,num);
 	break;
       case -1:
       case LK_DEF:
@@ -112,7 +112,7 @@ U8 *TOSLinkCvt1(U8 *link_st)
 	break;
       default:
 	if (DocFileEd(i,filename,needle,&num,EDF_UNCOLLAPSE|EDF_BAIL))
-	  res=TOSLinkCvt2(filename,num);
+	  res=CalicOSLinkCvt2(filename,num);
     }
     Free(filename);
     Free(needle);
@@ -122,7 +122,7 @@ U8 *TOSLinkCvt1(U8 *link_st)
 
 public CDoc *Doc2Html(CDoc *doc_in,U8 *html_header=NULL,U8 *body_header=NULL,
 	U8 *body_footer=NULL,U8 *html_footer=NULL,Bool line_anchors=TRUE,
-	U8 (*link_cvt)(U8 *link_st)=&TOSLinkCvt1,Bool line_nums=FALSE)
+	U8 (*link_cvt)(U8 *link_st)=&CalicOSLinkCvt1,Bool line_nums=FALSE)
 {//Cvt $LK,"DolDoc",A="FI:::/System/Help/DolDocOverview.DD"$doc to HTML file.
   CDocEntry *doc_e,*style,*doc_e2;
   I64 i,y,old_y=I64_MIN,col,old_u32_attr=DOCET_UNDEF_COLOR,old_attr,digits;
@@ -152,7 +152,7 @@ public CDoc *Doc2Html(CDoc *doc_in,U8 *html_header=NULL,U8 *body_header=NULL,
 	  "<head>\n"
 	  "<meta http-equiv=\"Content-Type\" "
 	  "content=\"text/html;charset=US-ASCII\">\n"
-	  "<meta name=\"generator\" content=\"$TX,"TempleOS V5.03",D="DD_OS_NAME_VERSION"$\">\n";
+	  "<meta name=\"generator\" content=\"$TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$\">\n";
   if (!body_header) body_header=
 	  "<body>\n"
 	  "<pre style=\"font-family:courier;font-size:10pt\">\n";
@@ -327,7 +327,7 @@ public CDoc *Doc2Html(CDoc *doc_in,U8 *html_header=NULL,U8 *body_header=NULL,
 public U0 ToHtml(U8 *_in_name,U8 *_out_name=NULL,U8 *html_header=NULL,
 	U8 *body_header=NULL,U8 *body_footer=NULL,U8 *html_footer=NULL,
 	I64 width=80,Bool line_anchors=TRUE,
-	U8 (*link_cvt)(U8 *link_st)=&TOSLinkCvt1,Bool line_nums=FALSE)
+	U8 (*link_cvt)(U8 *link_st)=&CalicOSLinkCvt1,Bool line_nums=FALSE)
 {//Convert $LK,"DolDoc",A="FI:::/System/Help/DolDocOverview.DD"$file to HTML.
 //Supply your own link_cvt routine.
   U8 *in_name,*out_name;

@@ -1,7 +1,7 @@
 asm {
 	ALIGN	16,OC_NOP
 USE16
-//See $LK,"TempleOS MultiCore",A="FI:::/System/Help/MultiCore.DD"$.
+//See $LK,"CalicOS MultiCore",A="FI:::/System/Help/MultiCore.DD"$.
 
 //This code gets copied to $LK,"MP_VECT_ADDR",A="MN:MP_VECT_ADDR"$.
 //See $LK,"MemCpy(MP_VECT_ADDR",A="FF:::/System/Kernel/MultiProc.HC,MemCpy(mp:2"$.

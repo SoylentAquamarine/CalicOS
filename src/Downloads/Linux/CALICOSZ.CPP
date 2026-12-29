@@ -840,7 +840,7 @@ int MV2BMPLst(char *mv_print_fmt,char *dir_print_fmt,char *bmp_print_fmt,
   BYTE *src,*src_base;
   char st[512],st_dir[512],st_bmp[512],st_mp4[512];
   long long cdt=LONG_LONG_MIN;
-  FILE *mv_file,*lst_file=fopen("TOSZTEMP_VID_LIST.TXT","wt");
+  FILE *mv_file,*lst_file=fopen("CALICOSZTEMP_VID_LIST.TXT","wt");
 
   if (mv_print_fmt)
     mv_percent_cnt=StrOcc(mv_print_fmt,'%');
@@ -929,12 +929,12 @@ int MV2BMPLst(char *mv_print_fmt,char *dir_print_fmt,char *bmp_print_fmt,
   if (lst_file) {
     fclose(lst_file);
     if (num && out_name) {
-      sprintf(st,"ffmpeg -f concat -i TOSZTEMP_VID_LIST.TXT -c copy %s",
+      sprintf(st,"ffmpeg -f concat -i CALICOSZTEMP_VID_LIST.TXT -c copy %s",
             out_name);
       system(st);
     }
   }
-  system("rm -R TOSZTEMP*");
+  system("rm -R CALICOSZTEMP*");
   return num;
 }
 
@@ -943,7 +943,7 @@ int SND2MP4Lst(char *snd_print_fmt,char *mp4_print_fmt,char *out_name,
 {//Cvt SND lst to MP4
   int num=0,snd_percent_cnt,mp4_percent_cnt,mkdir_percent_cnt;
   char st[512],st_snd[512],st_mp4[512];
-  FILE *snd_file,*lst_file=fopen("TOSZTEMP_AUD_LIST.TXT","wt");
+  FILE *snd_file,*lst_file=fopen("CALICOSZTEMP_AUD_LIST.TXT","wt");
 
   if (snd_print_fmt)
     snd_percent_cnt=StrOcc(snd_print_fmt,'%');
@@ -978,12 +978,12 @@ int SND2MP4Lst(char *snd_print_fmt,char *mp4_print_fmt,char *out_name,
   if (lst_file) {
     fclose(lst_file);
     if (num && out_name) {
-      sprintf(st,"ffmpeg -f concat -i TOSZTEMP_AUD_LIST.TXT -c copy %s",
+      sprintf(st,"ffmpeg -f concat -i CALICOSZTEMP_AUD_LIST.TXT -c copy %s",
             out_name);
       system(st);
     }
   }
-  system("rm -R TOSZTEMP*");
+  system("rm -R CALICOSZTEMP*");
   return num;
 }
 
@@ -1019,19 +1019,19 @@ int main(int argc, char* argv[])
       au_name=argv[i++];
     else
       au_name=(char *)"AUDIO.AU";
-    MV2BMPLst(mv_print_fmt,(char *)"TOSZTEMP%03d",
-	  (char *)"TOSZTEMP%06d.BMP",(char *)"TOSZTEMPVID%03d.MP4",
-	  (char *)"TOSZVIDEO.MP4");
-    AU2SNDLst(au_name,(char *)"TOSZTEMP%03d.SND",
-	  (char *)"TOSZTEMPAUD%03d.MP4",(char *)"TOSZAUDIO.MP4",vol);
+    MV2BMPLst(mv_print_fmt,(char *)"CALICOSZTEMP%03d",
+	  (char *)"CALICOSZTEMP%06d.BMP",(char *)"CALICOSZTEMPVID%03d.MP4",
+	  (char *)"CALICOSZVIDEO.MP4");
+    AU2SNDLst(au_name,(char *)"CALICOSZTEMP%03d.SND",
+	  (char *)"CALICOSZTEMPAUD%03d.MP4",(char *)"CALICOSZAUDIO.MP4",vol);
     if (argc>i) 
       out_name=argv[i++];
     else
       out_name=(char *)"MOVIE.MP4";
-    sprintf(st,"ffmpeg -i TOSZVIDEO.MP4 -i TOSZAUDIO.MP4 %s",out_name);
+    sprintf(st,"ffmpeg -i CALICOSZVIDEO.MP4 -i CALICOSZAUDIO.MP4 %s",out_name);
     system(st);
-    system("rm TOSZVIDEO.MP4");
-    system("rm TOSZAUDIO.MP4");
+    system("rm CALICOSZVIDEO.MP4");
+    system("rm CALICOSZAUDIO.MP4");
   } else {
     if (argc>i && !strcmp(argv[i],"-ascii")) {
       cvt_ascii=TRUE;
@@ -1070,12 +1070,12 @@ int main(int argc, char* argv[])
       } else
         printf("Fail: %s %s\r\n",in_name,out_name);
     } else {
-      puts("TOSZ [-ascii] in_name [out_name]\r\n"
-	    "expands a single TempleOS file.  "
+      puts("CALICOSZ [-ascii] in_name [out_name]\r\n"
+	    "expands a single CalicOS file.  "
 	    "The -ascii flag will convert "
-	    "nonstandard TempleOS ASCII "
+	    "nonstandard CalicOS ASCII "
 	    "characters to regular ASCII.\r\n\r\n"
-	    "TOSZ -mp4 VID%03d.MV AUDIO.AU MOVIE.MP4\r\n"
+	    "CALICOSZ -mp4 VID%03d.MV AUDIO.AU MOVIE.MP4\r\n"
 	    "will call ffmpeg to convert MV files and an AU file "
 	    "to a combined MP4 file.\r\n");
     }

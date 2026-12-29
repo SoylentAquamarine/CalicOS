@@ -276,7 +276,7 @@ I64 rtl_devctl2=-1,rtl_linkctl=-1;
 
 U0 RTL8168Snoop(CHwDev *hw)
 {//The HP's card wrote received frames with PCIe "no snoop": past the processor's cache, so
-//TempleOS read old zeros instead of the frame. Turn that off: bit 11 of Device Control in
+//CalicOS read old zeros instead of the frame. Turn that off: bit 11 of Device Control in
 //the PCI Express capability (id 0x10). Relaxed ordering (bit 4) off too.
   I64 cap,i,c;
   if (!(PCIReadU16(hw->bus,hw->dev,hw->fun,6)&0x10))	//No capability list
@@ -337,7 +337,7 @@ Bool RTL8168Start(CHwDev *hw)
   I64 i;
   RTL8168Stop(hw);
   if (!rtl_rx) {
-    //The code heap is below 2 GB. Memory addresses are real addresses in TempleOS.
+    //The code heap is below 2 GB. Memory addresses are real addresses in CalicOS.
     rtl_rx=CAllocAligned(RTL_NUM*sizeof(CRtlDesc),0x1000,adam_task->code_heap);
     rtl_tx=CAllocAligned(RTL_NUM*sizeof(CRtlDesc),0x1000,adam_task->code_heap);
     rtl_rx_buf=CAllocAligned(RTL_NUM*RTL_BUF,0x1000,adam_task->code_heap);

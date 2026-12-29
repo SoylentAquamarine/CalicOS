@@ -163,6 +163,6 @@ public U0 Blog(Bool god_misc2=FALSE)
     Copy(BlogLocalFile,"::" DAILY_BASE ".DD.Z");
     Copy(BlogLocalFile,"D:" DAILY_BASE ".DD.Z");
     Copy(BlogLocalFile,"D:/Wb" DAILY_BASE ".DD.Z");
-    TOSWebFile("D:/Wb" DAILY_BASE ".DD.Z");
+    CalicOSWebFile("D:/Wb" DAILY_BASE ".DD.Z");
   }
 }

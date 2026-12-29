@@ -1,6 +1,6 @@
 //Tools > Options in a window's standard frame (kernel/WinFrame.HC): that window's colours.
 //The window manager starts this as a task of its own (it must not wait), with the window.
-//TempleOS has one 8x8 font; font and size choices come with larger text (ROADMAP item 10).
+//CalicOS has one 8x8 font; font and size choices come with larger text (ROADMAP item 10).
 
 U0 WinOptions(U8 *data)
 {

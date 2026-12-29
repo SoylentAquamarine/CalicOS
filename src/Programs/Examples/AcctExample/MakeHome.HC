@@ -10,7 +10,7 @@ MapFileLoad("::/System/Kernel/Kernel");
 MapFileLoad("::/System/Compiler/Compiler");
 
 #include "::/Programs/CalicoMusic/Load"
-#include "~/TOS/MakeTOS"
+#include "~/CalicOS/MakeCalicOS"
 #include "~/HomeKeyPlugIns"
 #include "~/HomeSys"
 Cd("..");;

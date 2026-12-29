@@ -1,30 +1,30 @@
-//The CFG defines are $LK,"~/TOS/TOSCfg.HC",A="FI:::/Programs/Examples/AcctExample/TOS/TOSCfg.HC"$.
+//The CFG defines are $LK,"~/CalicOS/CalicOSCfg.HC",A="FI:::/Programs/Examples/AcctExample/CalicOS/CalicOSCfg.HC"$.
 
-#help_index "Misc/TOS/Distro"
+#help_index "Misc/CalicOS/Distro"
 
 #define MAKE_LITE	1
 #define MAKE_DBG	0
 #define MAKE_STAFF	1
 
-public U8 TOSGetDrv()
+public U8 CalicOSGetDrv()
 {//Pmt for drv let.
   I64 res;
-  "Drive (%s):",TOS_HDS;
+  "Drive (%s):",CALICOS_HDS;
   res=Let2Let(GetChar);
   '\n';
   return res;
 }
 
-public U0 TOSBootHDIns(U8 drv_let=0)
+public U0 CalicOSBootHDIns(U8 drv_let=0)
 {//Make Compiler and Kernel. Reinstall Kernel.
   drv_let=Let2Let(drv_let);
-  In(TOS_CFG);
+  In(CALICOS_CFG);
   BootHDIns(drv_let);
-  if (StrOcc(TOS_MASTER_BOOT_DRVS,drv_let))
+  if (StrOcc(CALICOS_MASTER_BOOT_DRVS,drv_let))
     BootMHDIns(drv_let);
 }
 
-public U0 TOSCopyDrv(U8 src,U8 dst)
+public U0 CalicOSCopyDrv(U8 src,U8 dst)
 {//Fmt dst and copy entire drv.
   U8 buf_s[STR_LEN],buf_d[STR_LEN];
   src=Let2Let(src);
@@ -41,17 +41,17 @@ public U0 TOSCopyDrv(U8 src,U8 dst)
 
   DocClear;
   Drv(dst);
-  TOSBootHDIns(dst);
+  CalicOSBootHDIns(dst);
 }
 
-public U0 TOSPmtAndCopyDrv()
+public U0 CalicOSPmtAndCopyDrv()
 {//Pmt for drv lets. Then, Fmt dst and copy entire drv.
    I64 src,dst;
   "$$RED$$\nCopy Src Drive:\n$$FG$$";
-  src=TOSGetDrv;
+  src=CalicOSGetDrv;
   "$$RED$$\nCopy Dst Drive:\n$$FG$$";
-  dst=TOSGetDrv;
-  TOSCopyDrv(src,dst);
+  dst=CalicOSGetDrv;
+  CalicOSCopyDrv(src,dst);
 }
 
 U0 DistroPrep()
@@ -129,21 +129,21 @@ U0 StdDistroPrep()
   In(STD_DISTRO_DVD_CFG);
   BootDVDIns('C');
   Fmt('B',,FALSE,FSt_REDSEA);
-  DelTree(TOS_DISTRO_DIR);
-  CopyTree("C:/",TOS_DISTRO_DIR "/");
-  DelTree(TOS_DISTRO_DIR "/Home");
-  DirMk(TOS_DISTRO_DIR "/Home");
-  Del(TOS_DISTRO_DIR "/" KERNEL_BIN_C);
-  Del(TOS_DISTRO_DIR BOOT_DIR "/OldMBR.BIN.C");
-  Del(TOS_DISTRO_DIR BOOT_DIR "/BootMHD2.BIN.C");
+  DelTree(CALICOS_DISTRO_DIR);
+  CopyTree("C:/",CALICOS_DISTRO_DIR "/");
+  DelTree(CALICOS_DISTRO_DIR "/Home");
+  DirMk(CALICOS_DISTRO_DIR "/Home");
+  Del(CALICOS_DISTRO_DIR "/" KERNEL_BIN_C);
+  Del(CALICOS_DISTRO_DIR BOOT_DIR "/OldMBR.BIN.C");
+  Del(CALICOS_DISTRO_DIR BOOT_DIR "/BootMHD2.BIN.C");
 }
 U0 MakeStdDistro()
 {
   StdDistroPrep;
-  RedSeaISO(TOS_ISO_NAME,TOS_DISTRO_DIR,TOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
-  DefinePrint("DD_TEMPLEOSCD_SIZE",
-	"Download $TX,"TempleOS V5.03",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
-	0.1*(10*Size(TOS_ISO_NAME,"+s")/1024/1024));
+  RedSeaISO(CALICOS_ISO_NAME,CALICOS_DISTRO_DIR,CALICOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
+  DefinePrint("DD_CALICOSCD_SIZE",
+	"Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
+	0.1*(10*Size(CALICOS_ISO_NAME,"+s")/1024/1024));
   Drv('C');
 }
 
@@ -154,27 +154,27 @@ U0 LiteDistroPrep()
   In(STD_DISTRO_DVD_CFG);
   BootDVDIns('C');
   Fmt('B',,FALSE,FSt_REDSEA);
-  DelTree(TOS_DISTRO_DIR);
-  CopyTree("C:/",TOS_DISTRO_DIR "/");
-  DelTree(TOS_DISTRO_DIR "/Home");
-  DirMk(TOS_DISTRO_DIR "/Home");
-  DelTree(TOS_DISTRO_DIR "/Programs");
-  DelTree(TOS_DISTRO_DIR "/Programs/Examples");
-  Copy(TOS_DISTRO_DIR "/Games/Talons.HC.Z",TOS_DISTRO_DIR "/Home");
-  Del(TOS_DISTRO_DIR "/" KERNEL_BIN_C);
-  Del(TOS_DISTRO_DIR BOOT_DIR "/OldMBR.BIN.C");
-  Del(TOS_DISTRO_DIR BOOT_DIR "/BootMHD2.BIN.C");
-  Del(TOS_DISTRO_DIR "/System/Adam/AutoComplete/ACDefs.DATA.Z");
-  Del(TOS_DISTRO_DIR "/System/Adam/AutoComplete/ACWords.DATA.Z");
-  Del(TOS_DISTRO_DIR "/System/Bible.TXT.Z");
+  DelTree(CALICOS_DISTRO_DIR);
+  CopyTree("C:/",CALICOS_DISTRO_DIR "/");
+  DelTree(CALICOS_DISTRO_DIR "/Home");
+  DirMk(CALICOS_DISTRO_DIR "/Home");
+  DelTree(CALICOS_DISTRO_DIR "/Programs");
+  DelTree(CALICOS_DISTRO_DIR "/Programs/Examples");
+  Copy(CALICOS_DISTRO_DIR "/Games/Talons.HC.Z",CALICOS_DISTRO_DIR "/Home");
+  Del(CALICOS_DISTRO_DIR "/" KERNEL_BIN_C);
+  Del(CALICOS_DISTRO_DIR BOOT_DIR "/OldMBR.BIN.C");
+  Del(CALICOS_DISTRO_DIR BOOT_DIR "/BootMHD2.BIN.C");
+  Del(CALICOS_DISTRO_DIR "/System/Adam/AutoComplete/ACDefs.DATA.Z");
+  Del(CALICOS_DISTRO_DIR "/System/Adam/AutoComplete/ACWords.DATA.Z");
+  Del(CALICOS_DISTRO_DIR "/System/Bible.TXT.Z");
 }
 U0 MakeLiteDistro()
 {
   LiteDistroPrep;
-  RedSeaISO(TOS_ISO_NAME,TOS_DISTRO_DIR,TOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
-  DefinePrint("DD_TEMPLEOSCD_SIZE",
-	"Download $TX,"TempleOS V5.03",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
-	0.1*(10*Size(TOS_ISO_NAME,"+s")/1024/1024));
+  RedSeaISO(CALICOS_ISO_NAME,CALICOS_DISTRO_DIR,CALICOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
+  DefinePrint("DD_CALICOSCD_SIZE",
+	"Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
+	0.1*(10*Size(CALICOS_ISO_NAME,"+s")/1024/1024));
   Drv('C');
 }
 
@@ -183,24 +183,24 @@ U0 DbgDistroPrep()
   Drv('C');
   DistroPrep;
   DbgDistroFilePrep;
-  In(TOS_DVD_DBG_CFG);
+  In(CALICOS_DVD_DBG_CFG);
   BootDVDIns('C');
   Fmt('B',,FALSE,FSt_REDSEA);
-  DelTree(TOS_DISTRO_DIR);
-  CopyTree("C:/",TOS_DISTRO_DIR "/");
-  DelTree(TOS_DISTRO_DIR "/Home");
-  DirMk(TOS_DISTRO_DIR "/Home");
-  Del(TOS_DISTRO_DIR "/" KERNEL_BIN_C);
-  Del(TOS_DISTRO_DIR BOOT_DIR "/OldMBR.BIN.C");
-  Del(TOS_DISTRO_DIR BOOT_DIR "/BootMHD2.BIN.C");
+  DelTree(CALICOS_DISTRO_DIR);
+  CopyTree("C:/",CALICOS_DISTRO_DIR "/");
+  DelTree(CALICOS_DISTRO_DIR "/Home");
+  DirMk(CALICOS_DISTRO_DIR "/Home");
+  Del(CALICOS_DISTRO_DIR "/" KERNEL_BIN_C);
+  Del(CALICOS_DISTRO_DIR BOOT_DIR "/OldMBR.BIN.C");
+  Del(CALICOS_DISTRO_DIR BOOT_DIR "/BootMHD2.BIN.C");
 }
 U0 MakeDbgDistro()
 {
   DbgDistroPrep;
-  RedSeaISO(TOS_ISO_NAME,TOS_DISTRO_DIR,TOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
-  DefinePrint("DD_TEMPLEOS_DBG_SIZE",
-	"Download $TX,"TempleOS V5.03",D="DD_OS_NAME_VERSION"$ - Debug Distro (%0.1fMB)",
-	0.1*(10*Size(TOS_ISO_NAME,"+s")/1024/1024));
+  RedSeaISO(CALICOS_ISO_NAME,CALICOS_DISTRO_DIR,CALICOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
+  DefinePrint("DD_CALICOS_DBG_SIZE",
+	"Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - Debug Distro (%0.1fMB)",
+	0.1*(10*Size(CALICOS_ISO_NAME,"+s")/1024/1024));
   Drv('C');
 }
 
@@ -208,23 +208,23 @@ U0 StaffDistroPrep()
 {
   Drv('C');
   DistroPrep;
-  In(TOS_DVD_CFG);
+  In(CALICOS_DVD_CFG);
   BootDVDIns('C');
   Fmt('B',,FALSE,FSt_REDSEA);
-  DelTree(TOS_DISTRO_DIR);
-  CopyTree("C:/",TOS_DISTRO_DIR "/");
-  DelTree(TOS_DISTRO_DIR "/Home/Sup1");
-  DelTree(TOS_DISTRO_DIR "/Home/Sup2");
-  DelTree(TOS_DISTRO_DIR "/Home/Sup3");
-  Del(TOS_DISTRO_DIR "/" KERNEL_BIN_C);
+  DelTree(CALICOS_DISTRO_DIR);
+  CopyTree("C:/",CALICOS_DISTRO_DIR "/");
+  DelTree(CALICOS_DISTRO_DIR "/Home/Sup1");
+  DelTree(CALICOS_DISTRO_DIR "/Home/Sup2");
+  DelTree(CALICOS_DISTRO_DIR "/Home/Sup3");
+  Del(CALICOS_DISTRO_DIR "/" KERNEL_BIN_C);
 }
 U0 MakeStaffDistro()
 {
   StaffDistroPrep;
-  RedSeaISO(TOS_ISO_NAME,TOS_DISTRO_DIR,TOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
-  DefinePrint("DD_TEMPLEOS_STAFF_SIZE",
-	"Download $TX,"TempleOS V5.03",D="DD_OS_NAME_VERSION"$ - T.S. Company Internal Distro (%0.1fMB)",
-	0.1*(10*Size(TOS_ISO_NAME,"+s")/1024/1024));
+  RedSeaISO(CALICOS_ISO_NAME,CALICOS_DISTRO_DIR,CALICOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
+  DefinePrint("DD_CALICOS_STAFF_SIZE",
+	"Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - T.S. Company Internal Distro (%0.1fMB)",
+	0.1*(10*Size(CALICOS_ISO_NAME,"+s")/1024/1024));
   Drv('C');
 }
 
@@ -237,20 +237,20 @@ I64 UpdateLineCnts()
   DistroPrep;
 
   Cd("C:/");
-  DelTree("B:/TOS/TOS");
-  CopyTree("C:/Home","B:/TOS/TOS");
+  DelTree("B:/CalicOS/CalicOS");
+  CopyTree("C:/Home","B:/CalicOS/CalicOS");
   DelTree("C:/Home");
 
   DocMax;
   DocClear;
   res=LineRep("C:/*","-r")+LineRep("C:/System/Adam/*")+
 	LineRep("C:/System/Compiler/*","-S+$$")+LineRep("C:/System/Kernel/*");
-  CopyTree("B:/TOS/TOS","C:/Home");
-  DelTree("B:/TOS/TOS");
+  CopyTree("B:/CalicOS/CalicOS","C:/Home");
+  DelTree("B:/CalicOS/CalicOS");
 
   DocTreeFWrite("C:/System/Adam/ADefine.HC.Z","LineRep",
-	"DefinePrint(\"DD_TEMPLEOS_LOC\",\"%,d\");\n",res);
-  DefinePrint("DD_TEMPLEOS_LOC","%,d",res);
+	"DefinePrint(\"DD_CALICOS_LOC\",\"%,d\");\n",res);
+  DefinePrint("DD_CALICOS_LOC","%,d",res);
 
   "Total LOC:%12,d\n\n",res;
   return res;
@@ -259,115 +259,115 @@ I64 UpdateLineCnts()
 U0 UpdateISODocDefines()
 {
   try {
-    DefinePrint("DD_TEMPLEOSCD_SIZE",
-	  "Download $TX,"TempleOS V5.03",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
-	  0.1*(10*Size("D:/Downloads/TOS_Distro.ISO","+s")/1024/1024));
-    DefinePrint("DD_TEMPLEOSCD_K_SIZE",
-	  "%dKB",Size("D:/Downloads/TOS_Distro.ISO","+s")/1024);
+    DefinePrint("DD_CALICOSCD_SIZE",
+	  "Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
+	  0.1*(10*Size("D:/Downloads/CALICOS_Distro.ISO","+s")/1024/1024));
+    DefinePrint("DD_CALICOSCD_K_SIZE",
+	  "%dKB",Size("D:/Downloads/CALICOS_Distro.ISO","+s")/1024);
   } catch
     Fs->catch_except=TRUE;
 }
 UpdateISODocDefines;
 
 
-I64 tos_progress;
-F64 tos_progress_t0;
+I64 calicos_progress;
+F64 calicos_progress_t0;
 
-U0 TOSProgress(U8 *st)
+U0 CalicOSProgress(U8 *st)
 {
   U8 buf[STR_LEN];
-  progress4=tos_progress;
+  progress4=calicos_progress;
   progress3_max=1;
   *progress4_desc=0;
   progress4_max=9+MAKE_LITE+MAKE_DBG+MAKE_STAFF;
-  progress4_t0=tos_progress_t0;
+  progress4_t0=calicos_progress_t0;
   StrPrint(buf,"%d. %s",++progress4,st);
   "$$PURPLE$$$$TX+CX,\"%s\"$$$$FG$$\n",buf;
   StrCpy(progress3_desc,buf);
-  tos_progress=progress4;
+  calicos_progress=progress4;
 }
 
-U0 TOSRegen2()
+U0 CalicOSRegen2()
 {
   I64 slash_home=0;
   SettingsPush; //See $LK,"SettingsPush",A="MN:SettingsPush"$
-  tos_progress=-1;
-  tos_progress_t0=tS;
-  RegExe("TempleOS/TOSRegen");
+  calicos_progress=-1;
+  calicos_progress_t0=tS;
+  RegExe("CalicOS/CalicOSRegen");
 
-  TOSProgress("DskChk All");
+  CalicOSProgress("DskChk All");
   AutoComplete;
   WinBorder;
   WinMax;
   DskChkAll;
 
-  TOSProgress("Update Line Cnts");
+  CalicOSProgress("Update Line Cnts");
   UpdateLineCnts;
 
-  TOSProgress("Copy C to D");
-  TOSCopyDrv('C','D');
+  CalicOSProgress("Copy C to D");
+  CalicOSCopyDrv('C','D');
 
-  TOSProgress("Make Standard Distro ISO");
+  CalicOSProgress("Make Standard Distro ISO");
   MakeStdDistro;
   DocClear;
-  Move(TOS_ISO_NAME,"D:/Downloads/TOS_Distro.ISO");
+  Move(CALICOS_ISO_NAME,"D:/Downloads/CALICOS_Distro.ISO");
 
-  TOSProgress("Make Supplemental1 ISO");
+  CalicOSProgress("Make Supplemental1 ISO");
   RedSeaISO("D:/Downloads/TOS_Supplemental1","C:/Home/Sup1");
 
-  TOSProgress("Make Supplemental2 ISO");
+  CalicOSProgress("Make Supplemental2 ISO");
   RedSeaISO("D:/Downloads/TOS_Supplemental2","C:/Home/Sup2");
 
-  TOSProgress("Make Supplemental3 ISO");
+  CalicOSProgress("Make Supplemental3 ISO");
   RedSeaISO("D:/Downloads/TOS_Supplemental3","C:/Home/Sup3");
 
 #if MAKE_LITE
-  TOSProgress("Make Lite Distro ISO");
+  CalicOSProgress("Make Lite Distro ISO");
   MakeLiteDistro;
   DocClear;
-  Move(TOS_ISO_NAME,"D:/Downloads/TOS_Lite.ISO");
+  Move(CALICOS_ISO_NAME,"D:/Downloads/CALICOS_Lite.ISO");
 #endif
 #if MAKE_DBG
-  TOSProgress("Make Dbg Distro ISO");
+  CalicOSProgress("Make Dbg Distro ISO");
   MakeDbgDistro;
   DocClear;
-  Move(TOS_ISO_NAME,"D:/Downloads/TOS_Dbg.ISO");
+  Move(CALICOS_ISO_NAME,"D:/Downloads/CALICOS_Dbg.ISO");
 #endif
 #if MAKE_STAFF
-  TOSProgress("Make Staff Distro ISO");
+  CalicOSProgress("Make Staff Distro ISO");
   MakeStaffDistro;
   DocClear;
-  Move(TOS_ISO_NAME,"D:/Downloads/TOS_Staff.ISO");
+  Move(CALICOS_ISO_NAME,"D:/Downloads/CALICOS_Staff.ISO");
 #endif
 
   UpdateISODocDefines;
   Cd("C:/");
   DocClear;
 
-  TOSProgress("Check for Long Lines");
+  CalicOSProgress("Check for Long Lines");
   if (LongLines)
     throw;
 
   DocClear;
-  TOSProgress("Check for Broken DolDoc Links");
+  CalicOSProgress("Check for Broken DolDoc Links");
   if (LinkChk)
     throw;
 
-  TOSProgress("Find /Home");
+  CalicOSProgress("Find /Home");
   slash_home=F2("/Home","-i+la");
 
-  TOSProgress("DskChk All");
+  CalicOSProgress("DskChk All");
   Drv('C');
   DskChkAll;
 
-  TOSProgress("Done");
+  CalicOSProgress("Done");
   SettingsPop;
   "F2(\"/Home\") Cnt\t:%d\n",slash_home;
   "Elapsed Time\t:%5.3fs\n",tS-progress4_t0;
-  ProgressBarsRst("TempleOS/TOSRegen");
+  ProgressBarsRst("CalicOS/CalicOSRegen");
 }
 
-public U0 TOSPreRegen()
+public U0 CalicOSPreRegen()
 {//Copy bins from D:/Home/Sup1 to C:/Home/Sup1
   Copy("D:/Home/" INS_REG_PERSONAL_INITIALS "/*",
 	"C:/Home/" INS_REG_PERSONAL_INITIALS);
@@ -379,9 +379,9 @@ public U0 TOSPreRegen()
   CopyTree("D:/Downloads/Linux","C:/Downloads/Linux");
 }
 
-public U0 TOSRegen()
+public U0 CalicOSRegen()
 {//Generate distro ISO's
-  TOSBootHDIns('C');
-  Once("TOSRegen2;");
-  BootRAM("C:/System/Kernel/" KERNEL_BIN_C); //Boot to load $LK,"TOS_CFG",A="PF:::/Programs/Examples/AcctExample/TOS/TOSCfg.HC,TOS_CFG"$.
+  CalicOSBootHDIns('C');
+  Once("CalicOSRegen2;");
+  BootRAM("C:/System/Kernel/" KERNEL_BIN_C); //Boot to load $LK,"CALICOS_CFG",A="PF:::/Programs/Examples/AcctExample/CalicOS/CalicOSCfg.HC,CALICOS_CFG"$.
 }

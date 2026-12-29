@@ -80,7 +80,7 @@ U8 *WebBookMarks(U8 *filename="~/Sup1/Sup1Blog/Bookmarks.html")
   return st;
 }
 
-U0 TOSIns()
+U0 CalicOSIns()
 {
   CWebBibleForm *url=CAlloc(sizeof(CWebBibleForm));
   U8 *tag,*st,*st2;
@@ -172,7 +172,7 @@ U0 TOSIns()
   Free(url);
 }
 
-#help_index "Misc/TOS/God;God/TOS"
+#help_index "Misc/CalicOS/God;God/CalicOS"
 
 public U0 GodCodeJmp()
 {//Jump to rand code in OS. See $LK,"::/System/Adam/God/HSNotes.DD"$.

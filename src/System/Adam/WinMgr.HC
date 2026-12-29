@@ -346,16 +346,16 @@ CDoc *WinCursorPosSet(CTask *task,I64 msx,I64 msy,Bool set_cursor=TRUE)
 
 I64 wf_h;
 //CalicOS standard window frame (ROADMAP item 10). Every window with a border gets, in place of
-//TempleOS's one-row text border: a title bar with a menu button and minimise, maximise and
+//CalicOS's one-row text border: a title bar with a menu button and minimise, maximise and
 //close buttons, a menu row (File, Tools, Help) and a status bar. The window's own text area and
 //everything in it are untouched: the frame only uses rows outside it (wf_top above, wf_bot
 //below, which WinZBufFill gives to the window) and is drawn before the window's controls, so
-//scroll bars and the like stay on top and keep working. What TempleOS writes into the border
+//scroll bars and the like stay on top and keep working. What CalicOS writes into the border
 //rows (the document's name, Line and Col) is read back from the text layer and shown in the
 //status bar, so nothing it reported is lost. Inserted into Adam/WinMgr.HC by kernel_overlay.py.
 
 #define WFH_NONE	0
-#define WFH_SYS		1	//the menu button left of the title: what TempleOS's MENU did
+#define WFH_SYS		1	//the menu button left of the title: what CalicOS's MENU did
 #define WFH_TITLE	2
 #define WFH_MIN		3
 #define WFH_MAX		4
@@ -408,7 +408,7 @@ U0 WFBevel(CDC *dc,I64 x,I64 y,I64 w,I64 h,Bool down=FALSE)
 }
 
 U0 WFRowTxt(U8 *buf,I64 max,I64 row,I64 l,I64 r)
-{//The letters TempleOS wrote in one border row, without the border lines.
+{//The letters CalicOS wrote in one border row, without the border lines.
   I64 i,n=0;
   U8 c;
   Bool sp=TRUE;
@@ -430,7 +430,7 @@ U0 WFRowTxt(U8 *buf,I64 max,I64 row,I64 l,I64 r)
 }
 
 U0 WFCut(U8 *buf,U8 *word)
-{//Take a word TempleOS draws in its border (MENU, [X]) out of buf.
+{//Take a word CalicOS draws in its border (MENU, [X]) out of buf.
   U8 *p=StrMatch(word,buf);
   if (p)
     StrCpy(p,p+StrLen(word));
@@ -549,7 +549,7 @@ U0 WinFrameDraw(CTask *task)
   GrPrint(dc,56,WF_TITLE_H+1,"Tools");
   GrPrint(dc,108,WF_TITLE_H+1,"Help");
 
-  if (WFHasCtrl(task,CTRLT_WIN_VSCROLL)) {	//track for TempleOS's scroll thumb
+  if (WFHasCtrl(task,CTRLT_WIN_VSCROLL)) {	//track for CalicOS's scroll thumb
     WFBox(dc,w-FONT_WIDTH,wf_top*FONT_HEIGHT,FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,LTGRAY);
     WFBevel(dc,w-FONT_WIDTH,wf_top*FONT_HEIGHT,FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,TRUE);
   }
@@ -656,7 +656,7 @@ Bool WinFrameClick(CTask *task,I64 h)
   I64 i,f=-1;
   switch (h) {
     case WFH_SYS:
-    case WFH_FILE:	//For now File opens the menu TempleOS had under MENU.
+    case WFH_FILE:	//For now File opens the menu CalicOS had under MENU.
       TaskMsg(task,0,MSG_KEY_DOWN,CH_CTRLM,0x43200000432,0);
       return TRUE;
     case WFH_CLOSE:

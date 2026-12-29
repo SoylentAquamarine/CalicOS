@@ -1,17 +1,17 @@
-#help_index "Misc/TOS/God;God/TOS"
+#help_index "Misc/CalicOS/God;God/CalicOS"
 
-I64 tos_timestamp=0,tos_type=0;
+I64 calicos_timestamp=0,calicos_type=0;
 
-RegDft("TempleOS/TOSNIST","I64 tos_nist_offset=-8049;\n");
-RegExe("TempleOS/TOSNIST");
+RegDft("CalicOS/CalicOSNIST","I64 calicos_nist_offset=-8049;\n");
+RegExe("CalicOS/CalicOSNIST");
 
 public I64 CDate2Unix(CDate dt)
-{//TempleOS datetime to Unix timestamp.
+{//CalicOS datetime to Unix timestamp.
   return ToI64((dt-Str2Date("1/1/1970"))/CDATE_FREQ+NIST_TIME_OFFSET);
 }
 
 public CDate Unix2CDate(I64 timestamp)
-{//Unix timestamp to TempleOS datetime.
+{//Unix timestamp to CalicOS datetime.
   return (timestamp-NIST_TIME_OFFSET)*CDATE_FREQ+Str2Date("1/1/1970");
 }
 
@@ -28,8 +28,8 @@ public U0 NISTBeaconSync()
     "%d %d %02d %02d\n",i,j,ds.sec,(60+ds.sec-(i-j))%60;
     Sleep(100);
   }
-  tos_nist_offset=GetI64("tos_nist_offset (%d):",tos_nist_offset);
-  RegWrite("TempleOS/TOSNIST","I64 tos_nist_offset=%d;\n",tos_nist_offset);
+  calicos_nist_offset=GetI64("calicos_nist_offset (%d):",calicos_nist_offset);
+  RegWrite("CalicOS/CalicOSNIST","I64 calicos_nist_offset=%d;\n",calicos_nist_offset);
 }
 
 U0 NISTBeaconURL(I64 timestamp)
@@ -47,38 +47,38 @@ U0 NISTBeaconURL(I64 timestamp)
 
 U0 NISTGodIns1()
 {
-  tos_type=PopUpPickLst("ExtDec5Bible\0LinuxWords\0HappyWords\0Words1000\0"
+  calicos_type=PopUpPickLst("ExtDec5Bible\0LinuxWords\0HappyWords\0Words1000\0"
 	"Words10k\0Hex5Bible\0Hex8Books\0Doodle\0Movie100\0Painting100\0"
 	"Painting1000\0Poems100\0Metallica\0");
-  switch (tos_type) {
-    case: tos_timestamp=GodHeaderIns("Bible");		break;
-    case: tos_timestamp=GodHeaderIns("LinuxWords");	break;
-    case: tos_timestamp=GodHeaderIns("HappyWords");	break;
-    case: tos_timestamp=GodHeaderIns("Words1000");	break;
-    case: tos_timestamp=GodHeaderIns("Words10k");	break;
-    case: tos_timestamp=GodHeaderIns("Bible");		break;
-    case: tos_timestamp=GodHeaderIns("BookPick");	break;
-    case: tos_timestamp=GodHeaderIns("Doodle");		break;
-    case: tos_timestamp=GodHeaderIns("Movie100");	break;
-    case: tos_timestamp=GodHeaderIns("Painting100");	break;
-    case: tos_timestamp=GodHeaderIns("Painting1000");	break;
-    case: tos_timestamp=GodHeaderIns("Poems100");	break;
-    case: tos_timestamp=GodHeaderIns("Metallica");	break;
+  switch (calicos_type) {
+    case: calicos_timestamp=GodHeaderIns("Bible");		break;
+    case: calicos_timestamp=GodHeaderIns("LinuxWords");	break;
+    case: calicos_timestamp=GodHeaderIns("HappyWords");	break;
+    case: calicos_timestamp=GodHeaderIns("Words1000");	break;
+    case: calicos_timestamp=GodHeaderIns("Words10k");	break;
+    case: calicos_timestamp=GodHeaderIns("Bible");		break;
+    case: calicos_timestamp=GodHeaderIns("BookPick");	break;
+    case: calicos_timestamp=GodHeaderIns("Doodle");		break;
+    case: calicos_timestamp=GodHeaderIns("Movie100");	break;
+    case: calicos_timestamp=GodHeaderIns("Painting100");	break;
+    case: calicos_timestamp=GodHeaderIns("Painting1000");	break;
+    case: calicos_timestamp=GodHeaderIns("Poems100");	break;
+    case: calicos_timestamp=GodHeaderIns("Metallica");	break;
   }
-  Once("tos_timestamp=%d;\ntos_type=%d;\n"
-	"In(\"Blog(TRUE);\n\");",tos_timestamp,tos_type);
+  Once("calicos_timestamp=%d;\ncalicos_type=%d;\n"
+	"In(\"Blog(TRUE);\n\");",calicos_timestamp,calicos_type);
 }
 
 U0 NISTGodIns2()
 {
   CRandExtDec5Form *gm=CAlloc(sizeof(CRandExtDec5Form));
 
-  gm->timestamp=tos_timestamp;
-  switch (tos_type) {
+  gm->timestamp=calicos_timestamp;
+  switch (calicos_type) {
     case:
       if (DocForm(gm(CRandExtDec5Form *))) {
 	NISTBeaconURL(gm->timestamp);
-	TOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
+	CalicOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
 	      gm->rnd0,20,-5,FALSE,FALSE);
       }
       break;
@@ -114,7 +114,7 @@ U0 NISTGodIns2()
 	      "HTML=\"http://www.templeos.org/Wb"
 	      "/Home/Web/TAD/NISTPassage.html\"$$\n";
 	NISTBeaconURL(gm->timestamp);
-	TOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
+	CalicOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
 	      gm->rnd0,20,16,TRUE,TRUE);
       }
       break;
@@ -131,7 +131,7 @@ U0 NISTGodIns2()
     case:
       if (DocForm(gm(CHexWordForm *))) {
 	NISTBeaconURL(gm->timestamp);
-	TOSGodDoodle(GSRC_NIST_BEACON,gm);
+	CalicOSGodDoodle(GSRC_NIST_BEACON,gm);
       }
       break;
     case:

@@ -5,7 +5,7 @@
 //The card fetches samples by itself (DMA) from a buffer with two halves. Each time it
 //finishes a half it raises an interrupt, and we refill that half while it plays the other.
 //
-//DMA only reaches the first 16 MB of memory, and TempleOS hands out memory from higher up.
+//DMA only reaches the first 16 MB of memory, and CalicOS hands out memory from higher up.
 //So the buffer is at a fixed address in the first 1 MB. The kernel file ends near 0x36200
 //and the start-up stack sits just below 0x97000. Nothing in 5.03 uses this part after boot.
 

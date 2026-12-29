@@ -6,7 +6,7 @@
 //TIME SERVERS are number addresses, so the firewall's rules can name them (FwRules.TXT):
 //  162.159.200.1  time.cloudflare.com
 //  216.239.35.0   time.google.com
-//THE CLOCK holds local time, as TempleOS always did: UTC, plus the time zone, plus an hour of
+//THE CLOCK holds local time, as CalicOS always did: UTC, plus the time zone, plus an hour of
 //summer time when it applies. Both are in Settings > Date and time, saved as "time_zone" (minutes
 //from UTC, -300 is US Eastern, the default) and "summer_time" (1: US rules, from the second Sunday
 //of March, 2:00, to the first Sunday of November, 2:00; 0: never).

@@ -1,4 +1,4 @@
-/*TempleOS has a feature that allows
+/*CalicOS has a feature that allows
 access to bytes and words of larger
 ints.
 

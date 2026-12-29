@@ -1,0 +1,7 @@
+#!/bin/bash
+
+#Make CALICOSZ
+
+echo Make CALICOSZ
+cc CALICOSZ.CPP -o CALICOSZ
+chmod 777 CALICOSZ

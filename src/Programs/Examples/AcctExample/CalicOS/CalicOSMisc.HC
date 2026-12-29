@@ -1,4 +1,4 @@
-#help_index "Misc/TOS"
+#help_index "Misc/CalicOS"
 
 Bool	fg_on =FALSE;
 
@@ -16,7 +16,7 @@ I64 CopyVideo()
   return res;
 }
 
-#help_index "ScrnCast/TOS"
+#help_index "ScrnCast/CalicOS"
 U0 DelScrnShots()
 {
   Bool old_silent=Silent;
@@ -29,7 +29,7 @@ U0 DelScrnShots()
   Silent(old_silent);
 }
 
-public U0 FrameGrabberToggle(Bool sync_tone,Bool tos_theme,
+public U0 FrameGrabberToggle(Bool sync_tone,Bool calicos_theme,
 	Bool just_audio=FALSE)
 {//The frame grabber saves GR files to B:/Tmp.
   static F64 last_time=0;
@@ -44,7 +44,7 @@ public U0 FrameGrabberToggle(Bool sync_tone,Bool tos_theme,
       fg_on=TRUE;
       ScrnCast(ON,just_audio);
       if (sync_tone) {Beep;}
-      if (tos_theme) {User("ExeFile(\"~/TOS/TOSTheme\");Exit;\n");}
+      if (calicos_theme) {User("ExeFile(\"~/CalicOS/CalicOSTheme\");Exit;\n");}
     }
   }
 }
@@ -87,10 +87,10 @@ public U0 TADHymns(I64 vol,I64 let)
   JukeLines(vol,line,line+2);
 }
 
-#help_index "Misc/TOS"
+#help_index "Misc/CalicOS"
 public U0 DskChkAll()
 {//DskChk on C & D.
-  U8 *ptr=TOS_HDS;
+  U8 *ptr=CALICOS_HDS;
   while (*ptr) {
     "DskChk('%c')\n",*ptr;
     DskChk(*ptr++,TRUE);

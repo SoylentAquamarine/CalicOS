@@ -13,7 +13,7 @@ U0 NetCardStatus(CHwDev *hw,U8 *st)
 }
 
 U0 NetCardSetup(CHwDev *hw)
-{//The card's own menu. In TempleOS, ESC in a menu CHOOSES the marked line. So "Close" comes first
+{//The card's own menu. In CalicOS, ESC in a menu CHOOSES the marked line. So "Close" comes first
 //and is marked at the start: ESC then does what people expect.
   I64 choice;
   Bool on;

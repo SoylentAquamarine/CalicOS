@@ -138,7 +138,7 @@ U0 BootLogSave()
 }
 
 U0 BootLogLater(I64 dummy=0)
-{//Every 10 s, for as long as TempleOS runs: if it dies, the log shows what came just before.
+{//Every 10 s, for as long as CalicOS runs: if it dies, the log shows what came just before.
   no_warn dummy;
   while (TRUE) {
     Sleep(10000);

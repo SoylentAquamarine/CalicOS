@@ -1,6 +1,6 @@
-#help_index "Misc/TOS/God;God/TOS"
+#help_index "Misc/CalicOS/God;God/CalicOS"
 
-#define NIST_TIME_OFFSET	(tos_nist_offset-local_time_offset/CDATE_FREQ)
+#define NIST_TIME_OFFSET	(calicos_nist_offset-local_time_offset/CDATE_FREQ)
 #define NIST_TIME_TO_SWITCH	3
 
 #define GSRC_NIST_BEACON	0
@@ -305,6 +305,6 @@ extern U0 GodVideoDigits(U8 *title,U8 *webpage,U8 *rnd,I64 digits,U8 *filename);
 extern U0 GodVideoU32(U32 rand_u32,U8 *filename);
 extern U0 GodWebIdx(U8 *title,U8 *webpage,U8 *rnd,I64 digits,U8 *filename)
 extern U0 GodWordBatch(CHexWordForm *gm,I64 radix,I64 digits);
-extern U0 TOSBookLines(U8 *book_filename,I64 book_lines,U8 *st,I64 num_lines,
+extern U0 CalicOSBookLines(U8 *book_filename,I64 book_lines,U8 *st,I64 num_lines,
 	I64 radix,Bool modulo,Bool plus_one);
-extern U0 TOSGodDoodle(I64 god_src,CNISTBeaconHexWordForm *gm=NULL);
+extern U0 CalicOSGodDoodle(I64 god_src,CNISTBeaconHexWordForm *gm=NULL);

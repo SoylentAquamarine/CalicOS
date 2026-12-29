@@ -161,7 +161,7 @@ Bool MyPutKey(I64 ch,I64 sc)
 	else
 	  FrameGrabberToggle(TRUE,FALSE);
 	return TRUE;
-      case 'F': //With sync and intro TOS theme
+      case 'F': //With sync and intro CalicOS theme
 	if (sc&SCF_KEY_DESC)
 	  KeyDescSet("Cmd /FrameGrabber Intro");
 	else if (fg_on)

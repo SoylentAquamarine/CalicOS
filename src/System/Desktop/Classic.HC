@@ -345,7 +345,7 @@ U8 * cdLines[111]={
 "/System the system: kernel, compiler, Adam, drivers, network,","settings, help","/etc settings files","","File names ending in .Z are compressed and uncompressed","automatically. If a file isn't found, the name with or without .Z is","tried, and then the parent folders.","","Where to go next","","Help & Index, Demo Index, Calico C, and the CalicOS Guide.","Look in /Programs and /Games for ideas.",
 "","CalicOS is free software in the public domain, like TempleOS.","Website: soylentaquamarine.github.io/CalicOS"};
 #define CD_LINES 111
-// Classic desktop for TempleOS 5.03. Run in a fresh terminal.
+// Classic desktop for CalicOS. Run in a fresh terminal.
 I64 cdPick=0;
 Bool cdFramed=FALSE,cdPressed=FALSE;
 Bool cdMenu=FALSE,cdShow=FALSE;

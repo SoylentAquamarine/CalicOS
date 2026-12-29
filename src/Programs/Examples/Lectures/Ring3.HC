@@ -1,7 +1,7 @@
-/*TempleOS runs exclusively in ring 0.
+/*CalicOS runs exclusively in ring 0.
 Ring 0 is part of the $LK,"Charter",A="FI:::/System/Help/Charter.DD"$.
 This demo is for you to play around
-with ring 3.  TempleOS is for
+with ring 3.  CalicOS is for
 recreational programming, after all.
 
 This redirects the general protection

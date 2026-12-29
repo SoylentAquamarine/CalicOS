@@ -1,5 +1,5 @@
 #help_index "Settings"
-//Basics.HC - settings for things TempleOS always has: mouse, keyboard, clock. And "About".
+//Basics.HC - settings for things CalicOS always has: mouse, keyboard, clock. And "About".
 //Each one is a picture and a menu. Mouse and keyboard also have a "Use" function that puts the
 //saved value to work at start-up.
 
@@ -61,7 +61,7 @@ U0 SetMouseOpen(I64)
 I64 set_kbd;
 
 U0 SetKbdUse()
-{//How fast a held key repeats: 1 slow, 2 normal, 3 fast. TempleOS starts with fast.
+{//How fast a held key repeats: 1 slow, 2 normal, 3 fast. CalicOS starts with fast.
   set_kbd=SetNum("key_repeat",3,1,3);
   switch (set_kbd) {
     case 1: KbdTypeMatic(0x74); break;		//After 1 s, 5 a second
@@ -106,7 +106,7 @@ U0 SetKbdOpen(I64)
 
 //================================ Clock
 
-//TempleOS always shows the time of the computer's own clock chip. So changing the time means
+//CalicOS always shows the time of the computer's own clock chip. So changing the time means
 //setting that chip. It keeps running when the computer is off. A virtual machine has its own copy,
 //which starts from the real time again at every power-on.
 

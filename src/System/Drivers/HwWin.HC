@@ -109,7 +109,7 @@ U0 HwwStatus(U8 *st,I64 data)
     if (hw->driver->status)
       (*hw->driver->status)(hw,st);
   } else if (hw->base_code==1 || hw->base_code==3)
-    StrCpy(st,"built in");		//TempleOS itself handles these
+    StrCpy(st,"built in");		//CalicOS itself handles these
   else
     StrCpy(st,"not used");
 }

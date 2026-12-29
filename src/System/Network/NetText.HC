@@ -1,7 +1,7 @@
 #help_index "Network"
 //NetText.HC - show text from the network without letting it do anything.
 //
-//WHY: on the TempleOS screen, a dollar sign begins a command. Text can contain buttons and macros
+//WHY: on the CalicOS screen, a dollar sign begins a command. Text can contain buttons and macros
 //that run code when clicked, or even draw over other things. So a web page or a message printed
 //the normal way could plant a trap. All text from outside MUST be shown with NetShow().
 

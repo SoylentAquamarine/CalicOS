@@ -1,4 +1,4 @@
-//TempleOS supports standard $LK,"Print",A="MN:Print"$()
+//CalicOS supports standard $LK,"Print",A="MN:Print"$()
 //codes and extended ones.
 //See $LK,"Print(\"\") Fmt Strings",A="FI:::/System/Help/Print.DD"$.
 

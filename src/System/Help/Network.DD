@@ -43,7 +43,7 @@ Always show text from the network this way. Printed normally, it could contain b
 
 $FG,5$Settings$FG$
 
-Normally the address comes from the network by itself. If nobody hands one out, TempleOS picks a private one that begins with 169.254. Then it can only reach machines on the same network.
+Normally the address comes from the network by itself. If nobody hands one out, CalicOS picks a private one that begins with 169.254. Then it can only reach machines on the same network.
 
 To choose your own address, clear the first box in NetSetup and fill in address and mask. The usual mask is 255.255.255.0.
 

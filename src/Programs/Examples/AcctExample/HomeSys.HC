@@ -9,7 +9,7 @@ U0 UserStartUp()
   WinToTop;
   WinZBufUpdate;
   Dir;
-  "$TX,"82,150",D="DD_TEMPLEOS_LOC"$LOC:";
+  "$TX,"82,150",D="DD_CALICOS_LOC"$LOC:";
   CPURep;
 }
 
@@ -44,4 +44,4 @@ if (DrvIsWritable(':')) {
 
 StartUpTasks;
 
-"\nTempleOS V%5.3f\t%D %T\n\n",sys_os_version,sys_compile_time,sys_compile_time;
+"\nCalicOS V0.1.0, based on TempleOS V%5.3f\t%D %T\n\n",sys_os_version,sys_compile_time,sys_compile_time;

@@ -21,7 +21,7 @@ HashPublic("INS_REG_MACHINE_NUM",HTT_DEFINE_STR);
 "InsReg:%s:%d\n",INS_REG_PERSONAL_INITIALS,INS_REG_MACHINE_NUM;
 
 #help_index ""
-$ID,-2$$ID,-2$$TR-UL,"TempleOS"$
+$ID,-2$$ID,-2$$TR-UL,"CalicOS"$
 $ID,2$$TR,"EagleDive"$
 $ID,2$F64 best_score=147.6932;
 $ID,-2$$TR,"DiningStars"$
@@ -58,7 +58,7 @@ $ID,-2$$TR,"BomberGolf"$
 $ID,2$I64 best_score=175;
 $ID,-2$$TR,"Titanium"$
 $ID,2$I64 best_score=16469;
-$ID,-2$$TR,"TOSRegen"$
+$ID,-2$$TR,"CalicOSRegen"$
 $ID,2$progress1_tf=0.000;progress2_tf=0.000;
 progress3_tf=0.000;progress4_tf=116.067;
 $ID,-2$$TR,"TempleTetris"$

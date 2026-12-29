@@ -1,4 +1,4 @@
-$FG,5$$TX+CX,"TempleOS Demo Index"$$FG$
+$FG,5$$TX+CX,"CalicOS Demo Index"$$FG$
 
 $WW,1$These are arranged in increasing order of difficulty, more or less.  This can be used as a tutorial if you start at the beginning and work your way fwd.
 
@@ -148,7 +148,7 @@ $MA-X+PU,"::/Programs/TimeClock",LM="Cd(\"::/Programs/TimeClock\");Dir;View;\n"$
 $MA-X+PU,"::/Programs/Logic",LM="Cd(\"::/Programs/Logic\");Dir;View;\n"$
 $MA-X+PU,"::/Programs/Examples/Lectures",LM="Cd(\"::/Programs/Examples/Lectures\");Dir;View;\n"$
 $MA-X+PU,"::/Programs/Budget",LM="Cd(\"::/Programs/Budget\");Dir;View;\n"$
-$ID,-2$$TR,"TempleOS Specific"$
+$ID,-2$$TR,"CalicOS Specific"$
 $ID,2$$MA-X+PU,"::/Programs/Examples/InFile",LM="Cd(\"::/Programs/Examples/InFile\");Dir;View;\n"$
 $LK,"::/Programs/Examples/Print.HC"$
 $LK,"::/Programs/Examples/SubIntAccess.HC"$

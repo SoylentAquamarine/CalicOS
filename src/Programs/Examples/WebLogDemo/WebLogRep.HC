@@ -1,4 +1,4 @@
-#define DOWNLOAD_FILE1		"TOS_Distro.ISO"
+#define DOWNLOAD_FILE1		"CALICOS_Distro.ISO"
 #define DOWNLOAD_FILE1_SIZE	16000000
 
 #define HOURS_MAX		(24*3)
@@ -370,7 +370,7 @@ U0 DownLoadRep(LogStruct *head,CDate dstart,CDate dend)
     tmplg=tmplg->next;
   }
 
-  "\n\nDownloads of /TOS_Distro.ISO\n";
+  "\n\nDownloads of /CALICOS_Distro.ISO\n";
   for (i=dstart;i<=dend;i+=1<<32)
     "%D  Dups:%5d  Total:%5d  Uniques:%5d\n",i,
 	  day_dup_cnts[(i+local_time_offset)>>32-days_start],
@@ -378,7 +378,7 @@ U0 DownLoadRep(LogStruct *head,CDate dstart,CDate dend)
 	  day_cnts[(i+local_time_offset)>>32-days_start]-
 	  day_dup_cnts[(i+local_time_offset)>>32-days_start];
 
-  "\n\nDownloads of /TOS_Distro.ISO\n"
+  "\n\nDownloads of /CALICOS_Distro.ISO\n"
 	"'-' is a dup.  '+' is not a dup.\n";
   if (hours_end-hours_start>=HOURS_MAX)
     i=hours_end-HOURS_MAX+1;
@@ -395,7 +395,7 @@ U0 DownLoadRep(LogStruct *head,CDate dstart,CDate dend)
   }
   "Total:%d  Dups:%d  Uniques:%d\n",cnt,dups,cnt-dups;
 
-  "\n\nDownloads of /TOS_Distro.ISO\n";
+  "\n\nDownloads of /CALICOS_Distro.ISO\n";
   LinkTreeTraverse(link_root);
   '\n';
 

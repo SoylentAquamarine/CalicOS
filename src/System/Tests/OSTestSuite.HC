@@ -15,7 +15,7 @@ U0 TS(U8 *desc)
   progress4_max=171;
   progress4_t0=ts_t0;
   *progress4_desc=0;
-  RegExe("TempleOS/OSTestSuite");
+  RegExe("CalicOS/OSTestSuite");
 }
 
 U0 TSFile(U8 *name,I64 mS=750)
@@ -1707,7 +1707,7 @@ U0 OSTestSuite()
   TS("TaskRep");	XTalkWait(task,"TaskRep;Sleep(750);\n");
   DeathWait(&task,TRUE);
 
-  ProgressBarsRst("TempleOS/OSTestSuite");
+  ProgressBarsRst("CalicOS/OSTestSuite");
   "Elapsed Time:%5.3f\n",tS-ts_t0;
 }
 

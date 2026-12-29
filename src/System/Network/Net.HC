@@ -10,7 +10,7 @@
 //  address and port, to which port. Whatever fits no slot is dropped and counted.
 //  All sizes are fixed. A flood can fill the slots but can't take more memory.
 //
-//TASKS: TempleOS only switches tasks when one of them sleeps or yields. Nothing in NetTake() or
+//TASKS: CalicOS only switches tasks when one of them sleeps or yields. Nothing in NetTake() or
 //NetSendFrame() does, so they can't get in each other's way. Keep it like that. Use them on
 //processor 0 only.
 //
@@ -352,7 +352,7 @@ Bool NetTake()
 }
 
 U0 NetTask(U8 *)
-{//The Net task. At most 256 frames in a row, so that a flood can't stop TempleOS.
+{//The Net task. At most 256 frames in a row, so that a flood can't stop CalicOS.
   I64 n;
   net.task_on=TRUE;
   try {

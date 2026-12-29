@@ -1,4 +1,4 @@
-#help_index "Misc/TOS/God;God/TOS"
+#help_index "Misc/CalicOS/God;God/CalicOS"
 
 U8 *URLPercentSpaces(U8 *src)
 {
@@ -44,7 +44,7 @@ I64 ExtDecFromHex(U8 *st,I64 digits)
   return res;
 }
 
-U0 TOSBookLines(U8 *book_filename,I64 book_lines,U8 *st,I64 num_lines,
+U0 CalicOSBookLines(U8 *book_filename,I64 book_lines,U8 *st,I64 num_lines,
 	I64 radix,Bool modulo,Bool plus_one)
 {//Radix<0 means extract N dec digits from hex.
   CDoc *doc_out,*doc_in;
@@ -113,7 +113,7 @@ U0 TOSBookLines(U8 *book_filename,I64 book_lines,U8 *st,I64 num_lines,
 
 public U0 GodBooksPassageU32(U32 rand_u32,U8 *files_find_mask,
 	U8 *file_mask="*",I64 len=512,I64 verbosity=GBP_MEDIUM)
-{//Make God pick a book passage. $LK+PU,"Holy Spirit Instructions",A="FI:::/System/Adam/God/HSNotes.DD"$
+{//Make God pick a book passage.
   CDirEntry *tmpde=FilesFind(files_find_mask,
 	FUF_RECURSE|FUF_JUST_FILES|FUF_JUST_TXT),
 	*tmpde1,*tmpde2,**tmpde3;
@@ -369,7 +369,7 @@ U0 GodWordBatch(CHexWordForm *gm,I64 radix,I64 digits)
   "$$FG$$\n";
 }
 
-U0 TOSGodDoodle(I64 god_src,CNISTBeaconHexWordForm *gm=NULL)
+U0 CalicOSGodDoodle(I64 god_src,CNISTBeaconHexWordForm *gm=NULL)
 {
   CDC *dc;
   Bool old_silent;
@@ -459,14 +459,14 @@ U0 TimerGodIns()
       "$$TX,\"How this random Bible passage was chosen.\","
 	    "HTML=\"http://www.templeos.org/Wb"
 	    "/Home/Web/TAD/Passage.html\"$$\n";
-      TOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
+      CalicOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
 	    buf,20,16,TRUE,TRUE);
       break;
     case:
       GodBooksPassageU32(GodBits(32),"~/*","C:/Home/Books?/*",,GBP_SHORT);
       break;
     case:
-      TOSGodDoodle(GSRC_TIMER);
+      CalicOSGodDoodle(GSRC_TIMER);
       break;
     case:
       StrPrint(buf,"%05X",GodBits(2*5*4)); //Little bit risky if no dec.
@@ -529,7 +529,7 @@ public U0 GodIns()
 	      "Painting100\0Painting1000\0Poems100\0Metallica\0")) {
 	  case:
 	    if (DocForm(gm(CRandExtDec5Form *)))
-	      TOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
+	      CalicOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
 		    gm->rnd0,20,-5,FALSE,FALSE);
 	    break;
 	  case:
@@ -557,7 +557,7 @@ public U0 GodIns()
 	      "$$TX,\"How this random Bible passage was chosen.\","
 		    "HTML=\"http://www.templeos.org/Wb"
 		    "/Home/Web/TAD/Passage.html\"$$\n";
-	      TOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
+	      CalicOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
 		    gm->rnd0,20,16,TRUE,TRUE);
 	    }
 	    break;
@@ -572,7 +572,7 @@ public U0 GodIns()
 	    break;
 	  case:
 	    if (DocForm(gm(CHexWordForm *)))
-	      TOSGodDoodle(god_src,gm);
+	      CalicOSGodDoodle(god_src,gm);
 	    break;
 	  case:
 	    if (DocForm(gm(CMoviesForm *)))
@@ -633,7 +633,7 @@ public U0 GodIns()
 	      "Hex5Bible\0Hex8Books\0Movie100\0Metallica\0")) {
 	  case:
 	    if (DocForm(gm(CRandExtDec5Form *)))
-	      TOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
+	      CalicOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
 		    gm->rnd0,20,-5,FALSE,FALSE);
 	    break;
 	  case:
@@ -645,7 +645,7 @@ public U0 GodIns()
 	      "$$TX,\"How this random Bible passage was chosen.\","
 		    "HTML=\"http://www.templeos.org/Wb"
 		    "/Home/Web/TAD/Passage.html\"$$\n";
-	      TOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
+	      CalicOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
 		    gm->rnd0,20,16,TRUE,TRUE);
 	    }
 	    break;
@@ -683,7 +683,7 @@ public U0 GodIns()
 		"-randomnum-%d.p12",gm->cert);
 	  "\n$$TX,\"%$$Q: %d\",HTML=\"%$$Q\"$$.\n",tag,gm->cert,st;
 	  Free(st);
-	  TOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
+	  CalicOSBookLines("~/Sup1/Sup1Blog/NumBible.TXT",ST_BIBLE_LINES,
 		gm->rnd0,20,-5,FALSE,FALSE);
 	}
 	break;

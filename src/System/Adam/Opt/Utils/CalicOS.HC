@@ -1,13 +1,13 @@
-#help_index "Misc/TOS"
+#help_index "Misc/CalicOS"
 
-U0 TOSStaffIns()
-{//Completes TOS install from TOS_Staff.ISO
+U0 CalicOSStaffIns()
+{//Completes CalicOS install from CALICOS_Staff.ISO
   SettingsPush; //See $LK,"SettingsPush",A="MN:SettingsPush"$
   AutoComplete;
   WinBorder;
   WinMax;
   DocClear;
-  "$$PURPLE$$$$TX+CX,\"Complete TOS install from TOS_Staff.ISO\"$$$$FG$$\n\n\n\n";
+  "$$PURPLE$$$$TX+CX,\"Complete CalicOS install from CALICOS_Staff.ISO\"$$$$FG$$\n\n\n\n";
   InsRereg;
 
   "\nDownload TOS_Supplemental1.ISO.C\tfrom http://www.templeos.org\n"
@@ -22,12 +22,12 @@ U0 TOSStaffIns()
     if (HostChgDsk("/home/tad/Downloads/TOS_Supplemental3.ISO.C"))
       CopyTree("T:/","~/Sup3");
 
-    Once("TOSBootHDIns;");
-    "\nDo you wish to run >$FG,2$TOSRegen;$FG$ to generate\n the "
+    Once("CalicOSBootHDIns;");
+    "\nDo you wish to run >$FG,2$CalicOSRegen;$FG$ to generate\n the "
 	  "distro ISO's ";
     if (YorN) {
-      Once("TOSRegen;");
-      BootRAM("C:/" KERNEL_BIN_C); //Boot so TOSRegen cmd is available.
+      Once("CalicOSRegen;");
+      BootRAM("C:/" KERNEL_BIN_C); //Boot so CalicOSRegen cmd is available.
     } else {
       "\nReboot ";
       if (YorN)
@@ -37,14 +37,14 @@ U0 TOSStaffIns()
   SettingsPop;
 }
 
-public U0 TOSStdIns()
-{//Completes TOS install from TOS_Distro.ISO
+public U0 CalicOSStdIns()
+{//Completes CalicOS install from CALICOS_Distro.ISO
   SettingsPush; //See $LK,"SettingsPush",A="MN:SettingsPush"$
   AutoComplete;
   WinBorder;
   WinMax;
   DocClear;
-  "$$PURPLE$$$$TX+CX,\"Complete TOS install from TOS_Distro.ISO\"$$$$FG$$\n\n\n\n";
+  "$$PURPLE$$$$TX+CX,\"Complete CalicOS install from CALICOS_Distro.ISO\"$$$$FG$$\n\n\n\n";
   InsRereg;
 
   "\nDownload TOS_Supplemental1.ISO.C\tfrom http://www.templeos.org\n"
@@ -61,11 +61,11 @@ public U0 TOSStdIns()
     if (HostChgDsk("/home/tad/Downloads/TOS_Supplemental3.ISO.C"))
       CopyTree("T:/","~/Sup3");
 
-    Once("TOSBootHDIns;");
-    "\nDo you wish to run >$FG,2$TOSRegen;$FG$ to generate\n the distro ISO's ";
+    Once("CalicOSBootHDIns;");
+    "\nDo you wish to run >$FG,2$CalicOSRegen;$FG$ to generate\n the distro ISO's ";
     if (YorN) {
-      Once("TOSRegen;");
-      BootRAM("C:/" KERNEL_BIN_C); //Boot so TOSRegen cmd is available.
+      Once("CalicOSRegen;");
+      BootRAM("C:/" KERNEL_BIN_C); //Boot so CalicOSRegen cmd is available.
     } else {
       "\nReboot ";
       if (YorN)

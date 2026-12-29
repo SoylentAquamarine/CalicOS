@@ -1,5 +1,5 @@
 asm {/* See $LK,"::/System/Help/Boot.DD"$.
-TempleOS starts in real, calls some BIOS
+CalicOS starts in real, calls some BIOS
 routines, switches to 32 bit, and 64 bit mode
 and continues in $LK,"HolyC",A="FI:::/System/Help/HolyC.DD"$ at $LK,"KMain",A="MN:KMain"$().
 

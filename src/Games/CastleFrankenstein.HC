@@ -1,7 +1,7 @@
 //Uses $LK,"fixed-point",A="FI:::/Programs/Examples/Lectures/FixedPoint.HC"$.
 
-RegDft("TempleOS/CastleFrankenstein","F64 best_score=9999;\n");
-RegExe("TempleOS/CastleFrankenstein");
+RegDft("CalicOS/CastleFrankenstein","F64 best_score=9999;\n");
+RegExe("CalicOS/CastleFrankenstein");
 
 //Set snap to 4 and width to 4
 //if you edit this map.
@@ -589,7 +589,7 @@ fs_done:
   SettingsPop;
   CleanUp;
   MenuPop;
-  RegWrite("TempleOS/CastleFrankenstein","F64 best_score=%5.4f;\n",
+  RegWrite("CalicOS/CastleFrankenstein","F64 best_score=%5.4f;\n",
 	best_score);
 }
 

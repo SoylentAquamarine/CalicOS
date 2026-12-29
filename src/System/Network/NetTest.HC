@@ -1,4 +1,4 @@
-//NetTest.HC - tests the packet code inside TempleOS. Needs no network card.
+//NetTest.HC - tests the packet code inside CalicOS. Needs no network card.
 //Run it with tools/net-test.sh. Results go out through serial port 1 as text lines.
 //
 //Test 1, NetTestVecs: packets made on the laptop by tools/net_vectors.py. That program has

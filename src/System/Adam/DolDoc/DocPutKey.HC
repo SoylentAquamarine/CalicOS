@@ -239,7 +239,7 @@ public U0 DocPutKey(CDoc *doc,I64 ch=0,I64 sc=0)
 			KeyDescSet("Cmd /Help");
 		    } else {
 		      if (sc&SCF_SHIFT)
-			Ed("::/System/Help/AboutTempleOS.DD.Z");
+			Ed("::/System/Help/AboutCalicOS.DD.Z");
 		      else
 			Ed("::/System/Help/HelpIndex.DD.Z");
 		    }

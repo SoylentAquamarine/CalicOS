@@ -16,7 +16,7 @@
 // - After NForceStop() send and receive are off and the chip may not touch memory.
 //
 //Registers are memory addresses from bar[0] (32-bit, below 4 GB on the Mac), reached through
-//TempleOS's uncached view. Register names, bits and the order of the start-up steps follow the
+//CalicOS's uncached view. Register names, bits and the order of the start-up steps follow the
 //chip's register map as documented by the Linux forcedeth driver; the code is our own.
 //Apple's firmware leaves the address registers in the "correct" order (forcedeth:
 //DEV_HAS_CORRECT_MACADDR) and the PHY at address 1. NOT YET TESTED ON HARDWARE.
@@ -244,7 +244,7 @@ Bool NForceStart(CHwDev *hw)
   I64 i,a,b;
   NForceStop(hw);
   if (!nf_rx) {
-    //The code heap is below 2 GB. Memory addresses are real addresses in TempleOS.
+    //The code heap is below 2 GB. Memory addresses are real addresses in CalicOS.
     nf_rx=CAllocAligned(NF_NUM*sizeof(CNfDesc),0x1000,adam_task->code_heap);
     nf_tx=CAllocAligned(NF_NUM*sizeof(CNfDesc),0x1000,adam_task->code_heap);
     nf_rx_buf=CAllocAligned(NF_NUM*NF_BUF,0x1000,adam_task->code_heap);
