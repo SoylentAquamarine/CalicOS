@@ -3,12 +3,12 @@
 #   sh sweep.sh VM LABEL WAIT -- [VBoxManage modifyvm args...] [-- storage command...]
 # Applies the modifyvm args, boots the VM headless, waits WAIT seconds, saves a screenshot,
 # powers it off, and copies C:/BootLog.TXT and C:/TOSLOAD.TXT out of its disk into
-# ~/Projects/calicos/sweep/LABEL/. The VM's disk must be a VDI on SATA port 0 (C: at
+# ~/Projects/templeos/sweep/LABEL/. The VM's disk must be a VDI on SATA port 0 (C: at
 # block 63, the CalicOS image layout). Nothing on the host is changed but that folder.
 set -e
 VM=$1; LABEL=$2; WAIT=$3; shift 3
 [ "$1" = "--" ] && shift
-OUT=~/Projects/calicos/sweep/$LABEL
+OUT=~/Projects/templeos/sweep/$LABEL
 mkdir -p "$OUT"
 VBoxManage controlvm "$VM" poweroff >/dev/null 2>&1 || true
 sleep 2

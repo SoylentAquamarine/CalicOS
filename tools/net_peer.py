@@ -16,7 +16,7 @@ socket file that only this laptop user can open.
 import hashlib, os, re, socket, subprocess, sys, time, urllib.request
 
 VM, NET = 'TempleNet', 'temple-test'
-HOME = os.path.expanduser('~/Projects/calicos'); SOCK = f'{HOME}/vm/templenet.sock'; DISK = f'{HOME}/vm/{VM}/{VM}.vdi'
+HOME = os.path.expanduser('~/Projects/templeos'); SOCK = f'{HOME}/vm/templenet.sock'; DISK = f'{HOME}/vm/{VM}/{VM}.vdi'
 ISO = 'alpine-virt-3.25.1-x86_64.iso'
 URL = 'https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/' + ISO
 SHA = '898a1dbca84095f8d154feb34c190d2e7d0c158057bf4013b41b666212d57352'

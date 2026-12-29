@@ -18,7 +18,7 @@ whole disk, set up by Claude.
 | Path | What |
 |---|---|
 | `/home/steve/Projects/templeos` | The image build, same layout as on linuxbox: `upstream/` (TempleOS 5.03 sources), `baseline.raw`, `vm/` (VirtualBox VMs TempleStorage and TempleHP) |
-| `/home/steve/Projects/calicos/qsweep` | QEMU tests: `sweep.sh`, `base.raw`, one folder per run |
+| `/home/steve/Projects/templeos/qsweep` | QEMU tests: `sweep.sh`, `base.raw`, one folder per run |
 
 ## Using it
 

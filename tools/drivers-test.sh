@@ -1,8 +1,8 @@
-cd ~/Projects/calicos; V=TempleDrivers
+cd ~/Projects/templeos; V=TempleDrivers
 rm -rf drvdisc; mkdir drvdisc; cp -r ~/drivers-src drvdisc/Drivers; cp -r ~/settings-src drvdisc/Settings; cp -r ~/help-src drvdisc/Help
 python3 redsea_iso.py build drivers.iso drvdisc
 if ! VBoxManage showvminfo $V >/dev/null 2>&1; then
-  VBoxManage clonevm TempleOS --snapshot rebuilt-stock --mode machine --name $V --register --basefolder ~/Projects/calicos/vm 2>&1 | tail -1
+  VBoxManage clonevm TempleOS --snapshot rebuilt-stock --mode machine --name $V --register --basefolder ~/Projects/templeos/vm 2>&1 | tail -1
 fi
 systemctl --user stop temple-drivers-gui 2>/dev/null   # the VNC window would restart the VM
 VBoxManage controlvm $V poweroff >/dev/null 2>&1; sleep 2

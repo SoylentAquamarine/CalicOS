@@ -6,11 +6,11 @@
 #   eject        remove the install disc
 #   shot FILE    save a screenshot
 #   status       show whether it is running
-# Files go in $CALICOS_DIR (default ~/Projects/calicos).
+# Files go in $TEMPLEOS_DIR (default ~/Projects/templeos).
 set -euo pipefail
 
 VM=TempleOS
-DIR="${CALICOS_DIR:-$HOME/Projects/calicos}"
+DIR="${TEMPLEOS_DIR:-$HOME/Projects/templeos}"
 ISO="$DIR/TempleOS.ISO"
 URL=https://templeos.org/Downloads/TempleOS.ISO
 SHA256=5d0fc944e5d89c155c0fc17c148646715bc1db6fa5750c0b913772cfec19ba26

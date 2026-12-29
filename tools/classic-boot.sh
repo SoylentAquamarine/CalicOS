@@ -2,7 +2,7 @@
 # Select C only when a fresh BIOS menu matches this VM's saved reference image.
 set -Eeuo pipefail
 
-PROJECT_ROOT="$HOME/Projects/calicos"
+PROJECT_ROOT="$HOME/Projects/templeos"
 VM_LOG="$PROJECT_ROOT/vm/TempleClassic/Logs/VBox.log"
 REFERENCE="$PROJECT_ROOT/boot-choice.png"
 TMP_DIR="$(mktemp -d)"

@@ -5,7 +5,7 @@
 #
 # After the real code, six copies with a deliberate mistake are tested. Those MUST fail:
 # a test that can't notice a mistake proves nothing.
-cd ~/Projects/calicos || exit 1
+cd ~/Projects/templeos || exit 1
 V=TempleDrivers; N=${1:-1000000}; LOG=$PWD/net-test.log
 rm -rf netdisc; mkdir netdisc; cp -r ~/network-src netdisc/Net; rm -f netdisc/Net/*.md
 python3 net_vectors.py netdisc/Vectors.BIN || exit 1

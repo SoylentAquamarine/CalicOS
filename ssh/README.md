@@ -23,8 +23,8 @@ Each line is compiled and run in the SSH task, with full control of the machine,
 | File | What |
 |---|---|
 | `~/.ssh/id_ed25519_templeos` | This PC's key for logging in |
-| `~/templeos-images/keys/templeos_host` | TempleOS's own key, so `ssh` can tell it is really TempleOS |
-| `~/templeos-images/keys/authorized.pub` | Optional: more public keys allowed in, one per line |
+| `~/images/keys/calicos_host` | TempleOS's own key, so `ssh` can tell it is really TempleOS |
+| `~/images/keys/authorized.pub` | Optional: more public keys allowed in, one per line |
 
 It writes `ssh/Keys.HC` (git-ignored, **secret**), which the build copies into the image, and adds `templeos` and `templeos-qemu` to `~/.ssh/config` and `known_hosts`. Run `python tools/ssh-keys.py --ip 10.0.0.X` once the HP's address is known. Anyone with the stick or the image file has the host key, so keep both private.
 
@@ -57,5 +57,5 @@ Run the tests: `KEEP=1 tools/qemu-dev.sh tools/dev/SshUp.HC`, then `ssh templeos
 ## Not done
 
 - Changing keys during a session (OpenSSH asks after about 1 GB). The server hangs up instead. Connect again.
-- File copying (`scp`/`sftp`). Instead: `tools/tos-put.sh LOCAL C:/Home/Name.HC` sends one file in hex pieces, checks its SHA-256 on TempleOS and only then puts it in place (the old one becomes `.old`).
+- File copying (`scp`/`sftp`). Instead: `tools/calicos-put.sh LOCAL C:/Home/Name.HC` sends one file in hex pieces, checks its SHA-256 on TempleOS and only then puts it in place (the old one becomes `.old`).
 - A command that never ends blocks SSH until TempleOS restarts.

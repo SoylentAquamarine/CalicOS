@@ -2,7 +2,7 @@
 # Plug a virtual Intel PRO/1000 card into the TempleDrivers VM and check that its driver finds it.
 # The card sits on an internal VirtualBox network with nothing else on it: no laptop, no home
 # network, no internet. Runs on the Arch laptop. Copy drivers/ to ~/drivers-src first.
-cd ~/Projects/calicos || exit 1
+cd ~/Projects/templeos || exit 1
 V=TempleDrivers
 rm -rf drvdisc; mkdir drvdisc; cp -r ~/drivers-src drvdisc/Drivers; cp -r ~/settings-src drvdisc/Settings; cp -r ~/help-src drvdisc/Help; python3 redsea_iso.py build drivers.iso drvdisc >/dev/null || exit 1
 systemctl --user stop temple-drivers-gui 2>/dev/null

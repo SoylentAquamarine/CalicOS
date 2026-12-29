@@ -3,7 +3,7 @@ Description=Select the TempleClassic guest system drive at its known boot menu
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/bash %h/Projects/calicos/classic-boot.sh
+ExecStart=/usr/bin/bash %h/Projects/templeos/classic-boot.sh
 Restart=on-failure
 RestartSec=2
 SyslogIdentifier=classic-boot

@@ -6,7 +6,7 @@
 #   net-tcp.sh 3           while Linux forges resets
 #   net-tcp.sh 4 [N]       N short connections, and is memory given back?
 # Results come out of CalicOS through its serial port.
-cd ~/Projects/calicos || exit 1
+cd ~/Projects/templeos || exit 1
 V=TempleDrivers; LOG=$PWD/net-tcp.log
 peer(){ timeout 100 python3 net_peer.py run "$1"; }
 case $1 in

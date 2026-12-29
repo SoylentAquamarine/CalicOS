@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 DIAG=${DIAG:-0}
 OUT=${OUT:-$HOME/images/build}
-R=Projects/calicos
+R=Projects/templeos
 BH=${BH:-thinkbuild}
 # Fonts for the reader: Windows' Arial when there, else Liberation Sans (same letter widths).
 FONT=${FONT:-C:/Windows/Fonts/arial.ttf}; FONTB=${FONTB:-C:/Windows/Fonts/arialbd.ttf}
