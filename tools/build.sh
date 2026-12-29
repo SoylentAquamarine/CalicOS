@@ -42,11 +42,11 @@ rm -rf "$W"; mkdir -p "$W"
 echo "== CalicOS $REV: building in $W"
 
 # Partitions, in 512-byte sectors (the layout of the disks on the HP and the MacBook)
-# C and D 700 MB each, so the image (1.5 GB) fits a 2 GB stick; the installers size the
-# internal disk's partitions themselves.
-C_START=63;      C_SIZE=1433600
-D_START=1433726; D_SIZE=1433600
-E_START=2869248; E_SIZE=65536
+# C and D 150 MB each (image 349 MB): room for the system and saved files on a live stick. The
+# installers size the internal disk's partitions themselves.
+C_START=63;     C_SIZE=307200
+D_START=307326; D_SIZE=307200
+E_START=616448; E_SIZE=65536
 
 echo "== 1. UEFI loader"
 clang -target x86_64-unknown-windows -ffreestanding -fno-stack-protector -fshort-wchar \
