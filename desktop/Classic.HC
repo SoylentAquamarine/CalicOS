@@ -1,7 +1,7 @@
 // Classic desktop for TempleOS 5.03. Run in a fresh terminal.
 I64 cdPick=0;
 Bool cdFramed=FALSE,cdPressed=FALSE;
-Bool cdMenu=FALSE,cdShow=TRUE;
+Bool cdMenu=FALSE,cdShow=FALSE;
 U8 *cdNames[7]={"Terminal","Files","Games","Music","Manual","System","Menu"};
 U8 *cdInfo[7]={"Tabby C command prompt","Browse local drives","Browse game sources","Open Psalmody","Read the welcome guide","View system resources","Personal Menu"};
 
@@ -140,6 +140,42 @@ U0 CDRound(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
 #define CD_SBW	82
 #define CD_TTX	(CD_SBX+CD_SBW+6)	//Task button
 #define CD_TTW	176
+
+//The Start button's cat: a calico head from branding/calico-cats.png, k black, o brown, w white.
+U8 *cdCat[17]={
+  ".k................k.",
+  ".kk..............kk.",
+  ".kok............kkk.",
+  ".kook..........kkkk.",
+  ".kowok........kkwkk.",
+  ".kowwokkkkkkkkkwwkk.",
+  "kooooowwwwwwwwkkkkkk",
+  "koooowwwwwwwwwwkkkkk",
+  "kooowkkwwwwwwkkwkkkk",
+  "koowwkkwwwwwwkkwwkkk",
+  "kwwwwwwwwwwwwwwwwwwk",
+  "kwwwwwwwwoowwwwwwwwk",
+  "kwwwwwwwwkkwwwwwwwwk",
+  ".kwwwwwwkwwkwwwwwwk.",
+  "..kwwwwwwwwwwwwwwk..",
+  "...kkwwwwwwwwwwkk...",
+  ".....kkkkkkkkkk....."};
+
+U0 CDCat(CDC *d,I64 x,I64 y)
+{
+  I64 i,j;
+  U8 c;
+  for (j=0;j<17;j++)
+    for (i=0;i<20;i++) {
+      c=cdCat[j][i];
+      if (c!='.') {
+	if (c=='k') d->color=BLACK;
+	else if (c=='o') d->color=BROWN;
+	else d->color=WHITE;
+	GrPlot(d,x+i,y+j);
+      }
+    }
+}
 
 U0 CDRPanel(CDC *d,I64 x,I64 y,I64 w,I64 h,Bool down=FALSE)
 {//CDPanel with the slightly rounded corners of CDRound: the Start button.
@@ -514,18 +550,16 @@ U0 CDDraw(CTask *task,CDC *d)
       CDLabel(d,304,y+7,cdInfo[i],(i==cdPick)*WHITE,FALSE);
     }
     d->color=BLACK;
-    GrPrint(d,180,320,"Enter: open    Space: Start    Esc: leave");
+    GrPrint(d,180,320,"Enter: open    Space: Start    Esc: close");
   }
   // The taskbar: Start, the task button and the clock share a 24px face in the 30px bar.
   CDPanel(d,0,CD_TB,GR_WIDTH,CD_TBH);
   CDBox(d,0,CD_TB+1,GR_WIDTH,1,WHITE);
   CDRPanel(d,CD_SBX,CD_TBB,CD_SBW,24,cdMenu);
-  for (i=0;i<3;i++) CDBox(d,CD_SBX+8+i*6,CD_TBB+9,4,8,BLUE);
-  CDBox(d,CD_SBX+6,CD_TBB+5,20,3,BLUE);
-  CDBox(d,CD_SBX+6,CD_TBB+18,20,2,BLUE);
+  CDCat(d,CD_SBX+7,CD_TBB+4);
   CDLabel(d,CD_SBX+31,CD_TBB+4,"Start",BLACK);
   CDPanel(d,CD_TTX,CD_TBB,CD_TTW,24,cdShow);
-  CDLabel(d,CD_TTX+10,CD_TBB+4,"Temple Tools",BLACK);
+  CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",BLACK);
   CDClock(d);
   if (cdMenu) SMDraw(d);
   if (cdShut) SDDraw(d);
@@ -686,9 +720,9 @@ U0 ClassicDesk()
           }
         } else if (591<=x<614 && 46<=y<67) cdRead=FALSE;
       } else if (msg==MSG_KEY_DOWN) {
-        if (x==CH_ESC || x==CH_SHIFT_ESC) {
-          if (cdMenu) cdMenu=FALSE;
-          else break;
+        if (x==CH_ESC || x==CH_SHIFT_ESC) {//Esc closes what's open, never the desktop:
+          if (cdMenu) cdMenu=FALSE;	//leave it with Start > Shut Down
+          else cdShow=FALSE;
         }
         if (x==CH_CTRLM) {cdPick=6; CDLaunch;}
         if (x==CH_SPACE) {cdMenu=TRUE; smHi=-1; smSub=-1; smSubHi=-1;}
