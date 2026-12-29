@@ -144,6 +144,7 @@ qemu_run() {
     -drive id=d0,if=none,format=raw,file="$IMG",cache=writethrough -device ide-hd,drive=d0,bus=ide.0 \
     -nic none -display none -serial file:"$W/$label.serial" \
     -monitor unix:"$W/mon.sock",server,nowait -daemonize -pidfile "$W/qemu.pid"
+  local qpid; qpid=$(cat "$W/qemu.pid")
   for ((i=0;i<mins*12;i++)); do
     sleep 5
     grep -aq "SELFBUILD-DONE" "$W/$label.serial" 2>/dev/null && break
@@ -151,7 +152,10 @@ qemu_run() {
   echo "screendump $W/$label.ppm" | python3 -I -c "
 import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.send(sys.stdin.read().encode()+b'\n')
 import time; time.sleep(2); s.send(b'quit\n'); time.sleep(2)" "$W/mon.sock" || true
-  sleep 2; kill "$(cat "$W/qemu.pid" 2>/dev/null)" 2>/dev/null || true; sleep 1
+  # The next stage opens the same disk: QEMU must really be gone first.
+  for ((i=0;i<30;i++)); do kill -0 "$qpid" 2>/dev/null || break; sleep 1; done
+  kill "$qpid" 2>/dev/null && sleep 3; kill -9 "$qpid" 2>/dev/null || true
+  while kill -0 "$qpid" 2>/dev/null; do sleep 1; done
   python3 -I -c "from PIL import Image; import sys; Image.open(sys.argv[1]).save(sys.argv[2])" \
     "$W/$label.ppm" "$W/$label.png" 2>/dev/null || true
   grep -a "SELFBUILD" "$W/$label.serial" || true
