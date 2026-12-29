@@ -627,12 +627,22 @@ U0 CDDraw(CTask *task,CDC *d)
   if (cdShut) SDDraw(d);
 }
 
+U0 CDTerm()
+{//A terminal in a standard window that leaves the desktop icons free, titled Terminal.
+  I64 k=cdWinN++%5*2;
+  try
+    User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
+	  "StrCpy(Fs->task_title,\"Terminal\");DocClear;Type(\"::/System/Help/Start.DD\");Dir;\n",15+k,71+k,6+k,46+k);
+  catch
+    CDErr("Terminal");
+}
+
 U0 CDLaunch()
 {
   cdMenu=FALSE;
   switch (cdPick) {
     case 6: pmOpen=TRUE; break;
-    case 0: User; break;
+    case 0: CDTerm; break;
     case 1: CDOpen("FileMgr;"); break;
     case 2: CDOpen("Cd(\"::/Games\");FileMgr;"); break;
     case 3: CDOpen("#include \"::/Programs/CalicoMusic/Run\";"); break;
@@ -671,7 +681,7 @@ U0 SMRun(I64 m,I64 i)
     case 6: cdShut=TRUE; sdSel=0; return;
     default: return;
   }
-  if (!StrCmp(cmd,"!user")) User;
+  if (!StrCmp(cmd,"!user")) CDTerm;
   else if (!StrCmp(cmd,"!read")) {cdLine=0; cdRead=TRUE;}
   else if (!StrCmp(cmd,"!tools")) cdShow=TRUE;
   else if (!StrCmp(cmd,"!pm")) pmOpen=TRUE;
