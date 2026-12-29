@@ -1,4 +1,4 @@
-//DskAhci.HC: SATA disks on AHCI controllers, for the kernel_overlay.py kernel.
+//DskAhci.HC: SATA disks on AHCI controllers.
 //TempleOS itself drives only IDE (legacy ATA ports); nearly every PC since
 //about 2008 runs its SATA ports in AHCI mode, and Macs always do.
 //Each disk is a BDT_NVME-style callback block device (the transport sits in

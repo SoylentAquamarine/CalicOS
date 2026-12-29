@@ -1,5 +1,5 @@
 //Beat.HC - verbose network heartbeat for finding drops and freezes (28 Dec 2026, temporary).
-//Every second, from the last CPU, one UDP datagram to linuxbox (10.0.0.154:9999): uptime,
+//Every second, from the last CPU, one UDP datagram to the configured test receiver (10.0.0.154:9999): uptime,
 //mouse, frame counters, firewall drops, the ARP table, the main tasks' run counts, and every
 //new line of the SSH log and of the firewall's drop list.
 I64 beat2_slot=-1;

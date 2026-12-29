@@ -1,5 +1,5 @@
 //EspTool.HC - read and write blocks of the HP NVMe's EFI partition (FAT16, which CalicOS
-//cannot mount) over SSH, for tools/hp/esp-update.sh. Every access is checked to stay inside
+//cannot mount) over SSH. Every access is checked to stay inside
 //the partition, and every write is read back and compared.
 //  ExeFile("C:/Home/EspTool.HC");  EspDump(0,8);  EspWrite(5,"00ff...");  EspSha(0,300);
 
@@ -89,7 +89,7 @@ public U0 EspZero(I64 blk,I64 n)
 }
 
 public U0 EspSha(I64 blk,I64 n)
-{//SHA-256 of n blocks (ssh/Crypto.HC's Sha256).
+{//SHA-256 of n blocks (src/System/Network/Ssh/Crypto.HC's Sha256).
   U8 *b=MAlloc(n*512),h[32];
   I64 i;
   for (i=0;i<n;i++)

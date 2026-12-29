@@ -7,7 +7,7 @@
 //  status	writes a short line under the picture, at most 14 characters
 //  setup	runs on a double-click
 //This file knows nothing about networks or sound. Those files hook themselves in.
-//The window itself comes from settings/IconWin.HC.
+//The window itself comes from src/System/Settings/IconWin.HC.
 
 #define HWW_MAX		32
 

@@ -1,4 +1,4 @@
-//SshUp.HC - for tools/qemu-dev.sh: keeps Out.TXT up to date with the address and the SSH log,
+//SshUp.HC - keeps Out.TXT up to date with the address and the SSH log,
 //every 5 s for 15 minutes. In its own task: Adam must stay free, because exceptions and compiler
 //errors anywhere wait for Adam (AdamLog, AdamErr).
 U0 SshUpTask(I64 dummy=0)

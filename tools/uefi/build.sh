@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build BOOTX64.EFI (run on linuxbox: needs clang + lld).
+# Build BOOTX64.EFI (run on the ThinkStation: needs clang + lld).
 set -e
 cd "$(dirname "$0")"
 clang -target x86_64-unknown-windows -ffreestanding -fno-stack-protector -fshort-wchar \

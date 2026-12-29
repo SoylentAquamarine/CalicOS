@@ -344,7 +344,7 @@ static void pci_wr(UINT32 b, UINT32 d, UINT32 f, UINT32 o, UINT32 v) {
 // and writing to, memory the kernel is about to reuse. Turn off their bus
 // mastering; the kernel's USB driver turns it back on when it takes them.
 // The same for NVIDIA nForce network chips (the Mac's): Apple's firmware
-// leaves their receive ring live. drivers/NForce.HC turns it back on.
+// leaves their receive ring live. src/System/Drivers/NForce.HC turns it back on.
 // xHCI (the HP's) and Realtek's management function are left alone.
 static void usb_dma_off(void) {
   UINT32 b, d, f, id, c;

@@ -1,4 +1,4 @@
-"""Expected results for ssh/CryptoTest.HC, from Python's cryptography library.
+"""Expected results for src/System/Network/Ssh/CryptoTest.HC, from Python's cryptography library.
 Usage: python tools/ssh-vectors.py OUT.TXT   (Out.TXT written by CryptoTest.HC). Prints ok/FAIL."""
 import sys, hashlib
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey

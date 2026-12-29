@@ -259,7 +259,7 @@ U0 V3UsbMsRep(U8 *r,I64 n)
 }
 
 //DskUsbL.HC: EHCI (USB 2.0), OHCI and UHCI (USB 1.1) host controllers, and
-//USB hubs, for the kernel_overlay.py kernel. Included from DskUsb.HC, which has
+//USB hubs. Included from DskUsb.HC, which has
 //the device side (disk, keyboard, mouse) and the xHCI controller.
 //Same model as the xHCI code: polled, no interrupts, devices are found once at
 //boot. Transfers run one at a time under V3usb_lock; only keyboard and mouse

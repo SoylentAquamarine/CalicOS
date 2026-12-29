@@ -87,6 +87,3 @@ U0 NetBootTask(I64 dummy=0)
 }
 
 Spawn(&NetBootTask,NULL,"NetBoot");
-
-//For finding a freeze, 28 Dec 2026: a heartbeat to linuxbox. Remove afterwards.
-ExeFile("C:/Home/Beat.HC");

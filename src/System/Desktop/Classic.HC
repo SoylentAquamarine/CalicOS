@@ -555,7 +555,7 @@ U8 *CDClockStr()
   return cdClockTxt;
 }
 
-//Taskbar buttons, one for each window with the standard frame (kernel/WinFrame.HC), shown or
+//Taskbar buttons, one for each window with the standard frame (src/System/Adam/WinMgr.HC), shown or
 //minimised. A click shows the window again and puts it in front.
 #define CD_TB_N	3
 #define CD_TBX	(CD_TTX+CD_TTW+6)

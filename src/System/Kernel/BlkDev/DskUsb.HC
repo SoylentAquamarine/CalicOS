@@ -1,4 +1,4 @@
-//In-kernel USB for the kernel_overlay.py kernel.
+//In-kernel USB.
 //xHCI host controllers: devices on the root ports, and on USB 2 and 1.1 hubs plugged into them
 //(one level of hub; USB 3 hubs not yet).
 //EHCI (USB 2.0), OHCI and UHCI (USB 1.1) controllers, with hubs, are in

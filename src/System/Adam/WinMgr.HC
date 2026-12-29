@@ -352,7 +352,7 @@ I64 wf_h;
 //below, which WinZBufFill gives to the window) and is drawn before the window's controls, so
 //scroll bars and the like stay on top and keep working. What CalicOS writes into the border
 //rows (the document's name, Line and Col) is read back from the text layer and shown in the
-//status bar, so nothing it reported is lost. Inserted into Adam/WinMgr.HC by kernel_overlay.py.
+//status bar, so nothing it reported is lost.
 
 #define WFH_NONE	0
 #define WFH_SYS		1	//the menu button left of the title: what CalicOS's MENU did

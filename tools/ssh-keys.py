@@ -2,7 +2,7 @@
   python tools/ssh-keys.py [--ip 10.0.0.X]
 Makes, once: ~/.ssh/id_ed25519_templeos (this PC's key for logging in) and
 ~/images/keys/calicos_host (CalicOS's own key). Writes ssh/Keys.HC (git-ignored) for the
-build, and adds 'templeos' (the HP, needs --ip) and 'templeos-qemu' (QEMU on linuxbox, port 2222)
+build, and adds 'templeos' (the HP, needs --ip) and 'templeos-qemu' (local QEMU, port 2222)
 to ~/.ssh/config and known_hosts, so 'ssh templeos' just works."""
 import argparse, base64, os, re, subprocess
 from pathlib import Path
@@ -35,6 +35,7 @@ if extra.exists():
     pubs += [l.strip() for l in extra.read_text().splitlines() if l.strip().startswith("ssh-ed25519")]
 hx = lambda b: ",".join("0x%02X" % x for x in b)
 keys = b"".join(pub_raw(p) for p in pubs)
+Path("ssh").mkdir(exist_ok=True)
 Path("ssh/Keys.HC").write_text(
     "//Keys.HC - made by tools/ssh-keys.py. SECRET: never commit, never publish.\n"
     "U8 ssh_host_seed[32]={%s};\nI64 ssh_auth_num=%d;\nU8 ssh_auth_keys[%d]={%s};\n"
@@ -61,7 +62,7 @@ block = "\n# templeos-begin (tools/ssh-keys.py)\n"
 if a.ip:
     block += ("Host templeos\n    HostName %s\n    User temple\n    HostKeyAlias templeos\n"
               "    IdentityFile ~/.ssh/id_ed25519_templeos\n    IdentitiesOnly yes\n    WarnWeakCrypto no-pq-kex\n" % a.ip)
-block += ("Host templeos-qemu\n    HostName localhost\n    Port 2222\n    User temple\n    ProxyJump linuxbox\n"
+block += ("Host templeos-qemu\n    HostName localhost\n    Port 2222\n    User temple\n"
           "    HostKeyAlias templeos\n    IdentityFile ~/.ssh/id_ed25519_templeos\n    IdentitiesOnly yes\n"
           "    WarnWeakCrypto no-pq-kex\n# templeos-end\n")
 cfg.write_text(text + block)

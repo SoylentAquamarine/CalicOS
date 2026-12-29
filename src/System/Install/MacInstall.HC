@@ -9,7 +9,7 @@
 //its stale startup-disk settings otherwise send it hunting (white screen) to "No bootable device".
 //
 //WHAT IT MAKES: one 20 GB FAT32 partition at block 2048, GPT type "EFI system partition".
-//It is C: (the kernel mounts a FAT32 one of that type, see kernel/DskAhci.HC) and holds the
+//It is C: (the kernel mounts a FAT32 one of that type, see src/System/Kernel/BlkDev/DskAhci.HC) and holds the
 //loader, the kernel marked ...SATA, and everything else from the stick's C:. The rest of the
 //disk is left empty. No D:, no legacy boot chain.
 //

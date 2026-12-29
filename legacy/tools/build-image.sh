@@ -1,21 +1,12 @@
 #!/bin/bash
-# Build the bootable CalicOS image from a clean main, in one pass.
-# Run from the repo root, on the ThinkStation itself (or in Git Bash on a Windows PC):
-#   tools/build-image.sh            # plain kernels (no beeps)
-#   DIAG=1 tools/build-image.sh     # diagnostic HP kernels (beep ladder)
-# Result: $OUT/calicos-<commit>.raw, then run tools/write-stick.ps1 elevated.
-# Uses VirtualBox VMs TempleStorage (build) and TempleHP (SATA+NVMe test) on the build machine:
-# BH=thinkbuild (default: the ThinkStation, see docs/BUILD-MACHINE.md; on the ThinkStation
-# itself the name points at localhost) or BH=linuxbox (the Arch laptop).
+# Archived external build. See legacy/README.md.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 DIAG=${DIAG:-0}
 OUT=${OUT:-$HOME/images/build}
 R=Projects/templeos
 BH=${BH:-thinkbuild}
-# Fonts for the reader: Windows' Arial when there, else Liberation Sans (same letter widths).
-FONT=${FONT:-C:/Windows/Fonts/arial.ttf}; FONTB=${FONTB:-C:/Windows/Fonts/arialbd.ttf}
-[ -f "$FONT" ] || { FONT=/usr/share/fonts/liberation/LiberationSans-Regular.ttf; FONTB=/usr/share/fonts/liberation/LiberationSans-Bold.ttf; }
+FONT=${FONT:-/usr/share/fonts/liberation/LiberationSans-Regular.ttf}; FONTB=${FONTB:-/usr/share/fonts/liberation/LiberationSans-Bold.ttf}
 mkdir -p "$OUT"
 
 [ "$(git branch --show-current)" = main ] || { echo "not on main"; exit 1; }

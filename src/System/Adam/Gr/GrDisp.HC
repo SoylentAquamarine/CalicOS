@@ -5,7 +5,7 @@
 //Drivers today: the UEFI framebuffer (disp_fb) and plain VGA (disp_vga, upstream code,
 //filled in by GrScrn.HC). A chip driver later fills in its own CDispDrv and sets disp_drv;
 //if it fails it sets disp_drv back to disp_fb.
-//Copied to C:/System/Adam/Gr/GrDisp.HC by the build (kernel/kernel_overlay.py), included from MakeGr.
+//Copied to C:/System/Adam/Gr/GrDisp.HC by the build, included from MakeGr.
 
 public class CDispDrv
 {

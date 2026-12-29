@@ -5,8 +5,7 @@
 
 The uncompressing follows Kernel/Compress.HC (ArcExpandBuf, ArcEntryGet, ArcCtrlNew): LZW with
 7- or 8-bit symbols and codes up to 12 bits, reusing table entries that start no chain once the
-table is full. Used to repair the files whose pictures are broken in the cia-foundation/TempleOS
-copy we build from (see tools/fix_pictures.py).
+table is full. The offline packer uses expand for round-trip checks.
 """
 import struct, sys
 from pathlib import Path

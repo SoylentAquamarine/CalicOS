@@ -39,7 +39,7 @@ U0 GrUpdateTaskWin(CTask *task)
       }
       if (win_frame_fp && task!=sys_winmgr_task && TaskValidate(task) &&
 	    !Bt(&task->display_flags,DISPLAYf_NO_BORDER))
-	(*win_frame_fp)(task);	//CalicOS standard window frame, kernel/WinFrame.HC
+	(*win_frame_fp)(task);	//CalicOS standard window frame, src/System/Adam/WinMgr.HC
       if (TaskValidate(task)) {
 	WinScrollNull(task,&saved_scroll);
 	DrawCtrls(task);

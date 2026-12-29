@@ -1,6 +1,6 @@
 #help_index "Network"
 //NetWin.HC - what a double-click on the network card in the Hardware window does.
-//See drivers/HwWin.HC for how a device gets a picture and settings.
+//See src/System/Drivers/HwWin.HC for how a device gets a picture and settings.
 
 U0 NetCardStatus(CHwDev *hw,U8 *st)
 {//The line under the picture, at most 14 characters

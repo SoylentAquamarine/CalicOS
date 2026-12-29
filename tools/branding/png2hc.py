@@ -1,6 +1,6 @@
 """Turn the CalicOS logo into Calico C pixel data in the 16 CalicOS colours.
 
-    python tools/branding/png2hc.py          writes settings/Logo.HC
+    python tools/branding/png2hc.py          writes src/System/Settings/Logo.HC
 
 Each picture is an array of strings, one per row, one character per pixel: '0'-'9', 'A'-'F' for
 the colour number, '.' for transparent. LogoDraw (in the generated file) plots it. Colours are
@@ -12,7 +12,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'branding' / 'calicos-logo.png'
-OUT = ROOT / 'settings' / 'Logo.HC'
+OUT = ROOT / "src/System/Settings" / 'Logo.HC'
 
 #Logo ink -> CalicOS colour number (BLACK 0, BROWN 6, WHITE 15)
 INKS = [((43, 43, 46), 0), ((196, 98, 45), 6), ((255, 252, 245), 15)]  #pink ears: cream (pink specks at edges otherwise)

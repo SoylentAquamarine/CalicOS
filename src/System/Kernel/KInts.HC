@@ -193,7 +193,7 @@ U0 IntInit1()
 }
 
 U0 IntDevFix(U8 *p)
-{//"MOV EAX,&dev" then "MOV EDX,LAPIC_EOI": put the real &dev in. See kernel_overlay.py.
+{//"MOV EAX,&dev" then "MOV EDX,LAPIC_EOI": put the real &dev in.
   I64 i;
   for (i=0;i<0x80;i++)
     if (p[i]==0xB8 && p[i+5]==0xBA && *(p+i+6)(U32 *)==LAPIC_EOI) {

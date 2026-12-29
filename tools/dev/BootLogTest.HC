@@ -1,6 +1,5 @@
-//BootLogTest.HC - for tools/qemu-dev.sh: BootLog.TXT is written, an unchanged state is not
+//BootLogTest.HC - BootLog.TXT is written, an unchanged state is not
 //written again, a changed one is, and the BootLog and NetBoot tasks both run.
-//  tools/qemu-dev.sh tools/dev/BootLogTest.HC
 U8 *blt_o=CAlloc(16384),blt_name[32];
 I64 blt_l=UsbLet;
 CTask *blt_t;

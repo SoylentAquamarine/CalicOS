@@ -3,7 +3,7 @@ U0 V4RedSeaInit(CDrv *dv){no_warn dv;}
 U0 V4FAT32Init(CDrv *dv){no_warn dv;}
 CDrv *V4DrvMakeFreeSlot(U8 l){no_warn l;return NULL;}
 U8 V4NVKNextLet(U8 l){return l;}
-//DskAhci.HC: SATA disks on AHCI controllers, for the kernel_overlay.py kernel.
+//DskAhci.HC: SATA disks on AHCI controllers.
 //TempleOS itself drives only IDE (legacy ATA ports); nearly every PC since
 //about 2008 runs its SATA ports in AHCI mode, and Macs always do.
 //Each disk is a BDT_NVME-style callback block device (the transport sits in

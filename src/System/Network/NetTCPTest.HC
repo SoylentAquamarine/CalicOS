@@ -1,4 +1,4 @@
-//NetTCPTest.HC - tests TCP against real Linux. Run it with tools/net-tcp.sh.
+//NetTCPTest.HC - tests TCP against real Linux.
 //
 //A bad network is imitated INSIDE CalicOS, between the card driver and the Net task: packets are
 //lost, repeated and swapped, in both directions. The code under test is not changed for that.
@@ -238,7 +238,7 @@ U0 NetTCPTest2(I64 kb=300)
 }
 
 U0 NetTCPTest3()
-{//While Linux sends forged resets. See net-tcp.sh.
+{//While Linux sends forged resets. See tools/net_tcp_server.py.
   F64 t0;
   U8 *r;
   TtStart;

@@ -1,5 +1,5 @@
 //In-kernel NVMe block device (BDT_NVME), mounted by BlkDevsInitAll.
-//Experimental, for the kernel_overlay.py kernel. Polled, no interrupts,
+//Experimental. Polled, no interrupts,
 //one outstanding command, 16-entry admin and I/O queues, 4 KiB pages,
 //512-byte logical blocks only. All DMA uses nvk_mem; caller buffers are
 //copied through a one-page bounce buffer. The first command error

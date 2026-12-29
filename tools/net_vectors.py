@@ -3,7 +3,7 @@
 
   net_vectors.py OUT.BIN [count]
 
-check() is a second, separate version of the rules in network/NetPkt.HC, written from the
+check() is a second, separate version of the rules in src/System/Network/NetPkt.HC, written from the
 standards (RFC 768, 791, 792, 826, 1071, 9293). CalicOS must agree with it on every field.
 When a rule changes, change both. Record layout and hash are described in NetTest.HC.
 """

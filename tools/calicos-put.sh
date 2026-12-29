@@ -2,10 +2,9 @@
 # Copy one file to CalicOS over SSH (it has no scp/sftp):
 #   tools/calicos-put.sh LOCAL_FILE C:/Home/Name.HC [host]      (host: templeos, or templeos-qemu)
 # Sends hex in 2000-byte pieces to DST minus extension + ".new", checks SHA-256 on the CalicOS
-# side (ssh/Crypto.HC must be loaded, as it is when SSH runs), then keeps the old file as
+# side (src/System/Network/Ssh/Crypto.HC must be loaded, as it is when SSH runs), then keeps the old file as
 # ".old" and moves the new one in place. Nothing is replaced unless the hashes match.
-# Run from Git Bash. Traps found on the way: ssh in a read loop eats the loop's input (-n);
-# Calico C rejects longer literals; ssh started from Windows Python turns " into \".
+# Use ssh -n inside the read loop so it cannot consume input.
 set -euo pipefail
 src=$1 dst=$2 host=${3:-templeos}
 base=${dst%.*}; new=$base.new; old=$base.old
