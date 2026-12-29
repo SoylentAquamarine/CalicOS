@@ -70,7 +70,7 @@ I64 rtl_isr_seen=0,rtl_rx_got=0,rtl_dump_n=0;
 U8 rtl_dump[1024];			//The first frames received, for the boot log
 rtl_dump[0]=0;
 U8 rtl_diag[256];	//What happened at the last start, for the boot log
-rtl_diag[0]=0;		//Tabby C doesn't clear global arrays: "not started"
+rtl_diag[0]=0;		//Calico C doesn't clear global arrays: "not started"
 
 I64 RTL8168PhyRead(CHwDev *hw,I64 rg)
 {//-1 if the PHY doesn't answer

@@ -1,4 +1,4 @@
-"""Turn the CalicOS logo into Tabby C pixel data in the 16 TempleOS colours.
+"""Turn the CalicOS logo into Calico C pixel data in the 16 TempleOS colours.
 
     python tools/branding/png2hc.py          writes settings/Logo.HC
 

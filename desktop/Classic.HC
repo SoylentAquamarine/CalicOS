@@ -3,7 +3,7 @@ I64 cdPick=0;
 Bool cdFramed=FALSE,cdPressed=FALSE;
 Bool cdMenu=FALSE,cdShow=FALSE;
 U8 *cdNames[7]={"Terminal","Files","Games","Music","Manual","System","Menu"};
-U8 *cdInfo[7]={"Tabby C command prompt","Browse local drives","Browse game sources","Open Psalmody","Read the welcome guide","View system resources","Personal Menu"};
+U8 *cdInfo[7]={"Calico C command prompt","Browse local drives","Browse game sources","Open Psalmody","Read the welcome guide","View system resources","Personal Menu"};
 
 Bool cdRead=FALSE;
 I64 cdLine=0;
@@ -229,7 +229,7 @@ U8 *pmSub[24]={
   "Read the guide","Look up commands","Browse examples","Installed programs","Your workspace","Classic Ctrl+M view",
   "Drawing & animation","Music & effects","DolDoc samples","Programming lessons","All game sources","Browse all demos",
   "Take flight","Mountain slopes","Dodge obstacles","Motor racing","Naval strategy","Aerial challenge",
-  "System internals","Tabby C toolchain","Desktop services","Low-level demos","Parallel examples","View StartOS.HC"};
+  "System internals","Calico C toolchain","Desktop services","Low-level demos","Parallel examples","View StartOS.HC"};
 U8 *pmPath[24]={
   "Welcome","HelpIndex","DemoIndex","::/Programs","~","",
   "::/Programs/Examples/Graphics","::/Programs/Examples/Snd","::/Programs/Examples/DolDoc","::/Programs/Examples/Lectures","::/Games","::/Programs/Examples",

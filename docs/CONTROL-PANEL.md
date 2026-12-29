@@ -106,7 +106,7 @@ Decided by Steve on 28 December 2026: settings go in one place, as on Linux, so 
 
 ### Removing TempleOS's own registry
 
-`~/Registry.HC.Z` is a file of Tabby C code. Every read **runs** it (`RegExe` in `Adam/ARegistry.HC`), and part of it runs at each start. Anything that can write to it can take over the system.
+`~/Registry.HC.Z` is a file of Calico C code. Every read **runs** it (`RegExe` in `Adam/ARegistry.HC`), and part of it runs at each start. Anything that can write to it can take over the system.
 
 1. [ ] Keep the function names (`RegDft`, `RegExe`, `RegWrite`), because many of the old games keep their best scores with them. Inside, they use the new text settings
 2. [ ] The new reader accepts only simple values such as `F64 best_score=9999;`: numbers and plain text. Anything else is refused and logged. It never calls the compiler

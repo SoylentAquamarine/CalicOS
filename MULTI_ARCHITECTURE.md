@@ -9,10 +9,10 @@ Preserve the simplicity and direct hardware access of TempleOS while developing 
 - Platform layer: firmware, timers, PCIe or SoC buses, DMA, storage and network drivers.
 - Compute layer: accelerator discovery, memory transfers, command submission and workload runtimes.
 
-TempleOS and Tabby C are closely tied to x86-64. Porting requires a compiler backend or alternative bootstrap strategy as well as kernel changes. Preserve Classic as the reference implementation.
+TempleOS and Calico C are closely tied to x86-64. Porting requires a compiler backend or alternative bootstrap strategy as well as kernel changes. Preserve Classic as the reference implementation.
 
 ## Proposed editions
-- Classic: traditional desktop and Tabby C environment.
+- Classic: traditional desktop and Calico C environment.
 - Compute: minimal headless system for AI inference and mining experiments.
 - Embedded: device-specific minimal builds.
 - Mobile: ARM64 tablets, subject to bootloader and SoC driver availability.

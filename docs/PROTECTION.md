@@ -95,12 +95,12 @@ Then USB (roadmap 9a) and the standard windows. After that comes the ELF environ
 
 ### Moving old programs out of ring 0
 
-Tabby C programs call the kernel directly and share its memory, so they can't simply be switched over.
+Calico C programs call the kernel directly and share its memory, so they can't simply be switched over.
 
 1. New C programs start in ring 3 from the first day.
-2. A Tabby C library offers the common functions under the same names, but through system calls. A program built against it can run in ring 3.
+2. A Calico C library offers the common functions under the same names, but through system calls. A program built against it can run in ring 3.
 3. Programs move over one at a time. What can't move is marked as an old program and needs the Owner's permission.
-4. The Tabby C command line, drivers and compiler stay in ring 0 for the longest, perhaps always. That is the TempleOS part of CalicOS.
+4. The Calico C command line, drivers and compiler stay in ring 0 for the longest, perhaps always. That is the TempleOS part of CalicOS.
 
 ### Check later
 
@@ -110,7 +110,7 @@ Some processors have flaws that let ring 3 read kernel memory in spite of all th
 
 | Account | Can |
 |---|---|
-| **Owner** | Everything: settings, updates, drivers, the Tabby C command line, old programs |
+| **Owner** | Everything: settings, updates, drivers, the Calico C command line, old programs |
 | **User** | Their own files and ring 3 programs. Old programs and the command line only if the Owner allows it, because those can do anything |
 | **Guest** | A few chosen ring 3 programs and an empty temporary folder, wiped at the end. No settings, no command line, no old programs, no other people's files. Network off unless the Owner allows it |
 

@@ -50,7 +50,7 @@ U0 SoundFill(I16 *dst,I64 frames)
 	  s=-32767;
 	else
 	  s=32767;
-	s=(s*v->vol)>>8; //In Tabby C >> comes before *
+	s=(s*v->vol)>>8; //In Calico C >> comes before *
 	l+=s;
 	r+=s;
 	v->phase=(v->phase+v->step)&0xFFFFFFFF;

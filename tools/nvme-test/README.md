@@ -1,6 +1,6 @@
 ﻿# NVMe raw I/O test — TempleDrivers only
 
-25 December 2026. Standalone Tabby C bring-up experiment. No changes to kernel dispatch or boot. Supersedes the probe-only test status for this experiment. The packaged driver remains a PCI probe.
+25 December 2026. Standalone Calico C bring-up experiment. No changes to kernel dispatch or boot. Supersedes the probe-only test status for this experiment. The packaged driver remains a PCI probe.
 
 ## Verified sequence
 
@@ -39,7 +39,7 @@ Limitations:
 - There is no hot-unplug path or unload path.
 - Loading the driver twice leaks its old code.
 - The letter L comes from the ATA range of letters and relies on the overlay exception.
-- Type Tabby C lines in short pieces: VirtualBox drops keystrokes from long strings.
+- Type Calico C lines in short pieces: VirtualBox drops keystrokes from long strings.
 
 ## Remaining work
 

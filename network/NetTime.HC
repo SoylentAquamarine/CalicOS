@@ -136,7 +136,7 @@ public Bool NetTime(Bool quiet=FALSE)
       ds.hour=t/3600;
       ds.min=t/60%60;
       ds.sec=t%60;
-      if (ds.year<2026 || !ClockSet(&ds))	//(Tabby C has no "continue")
+      if (ds.year<2026 || !ClockSet(&ds))	//(Calico C has no "continue")
 	StrCpy(ntp_last,"the answer made no sense");
       else {
 	StrPrint(ntp_last,"set from %s at %02d:%02d:%02d",NetIPSt(st,ntp_servers[i]),

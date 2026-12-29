@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run Tabby C files inside TempleOS in QEMU on linuxbox, without typing and without a rebuild.
+# Run Calico C files inside TempleOS in QEMU on linuxbox, without typing and without a rebuild.
 #   tools/qemu-dev.sh RUN.HC [more files...]
 # Copies the last built image (linuxbox ~/Projects/templeos/img.raw) to dev.raw, puts the files
 # in C:/Home/Dev/, and makes NetBoot.HC run Dev/RUN.HC at boot (in Adam, network loaded).

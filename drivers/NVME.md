@@ -50,7 +50,7 @@ unverified; do not enable memory decoding, bus mastering, or touch controller re
 1. **Validate the controller register window.** Run the expanded guest report, reconcile all six
    raw BARs with VirtualBox's host view, and check BAR type, size, address, and decode state before
    the first MMIO access.
-2. **Map the early boot chain.** See [NVME_BOOT.md](../boot/NVME_BOOT.md). The existing Tabby C driver
+2. **Map the early boot chain.** See [NVME_BOOT.md](../boot/NVME_BOOT.md). The existing Calico C driver
    is loaded too late to supply TempleOS's boot disk.
 3. **Initialize the controller safely.** Use bounded waits and polled admin queues; reset it,
    negotiate queue entry sizes, and issue Identify Controller/Namespace. Report model, capacity,

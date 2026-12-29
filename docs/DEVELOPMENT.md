@@ -2,7 +2,7 @@
 
 Status: plan only, 27 December 2026. Its place in the order is in [ROADMAP.md](../ROADMAP.md).
 
-**Steve's aim:** a Development section in CalicOS, not a system that is only for developers. Tabby C at home, contemporary languages next to it, game making at the level of a Commodore 64, and tools for making real Nintendo and Atari games. Gather the free options instead of writing our own.
+**Steve's aim:** a Development section in CalicOS, not a system that is only for developers. Calico C at home, contemporary languages next to it, game making at the level of a Commodore 64, and tools for making real Nintendo and Atari games. Gather the free options instead of writing our own.
 
 ## The section itself
 
@@ -13,12 +13,12 @@ A **Development** folder on the desktop and in the Start menu, with an icon for 
 Built with the shared toolkit.
 
 - [ ] Files on the left, code in the middle, output below, **Claude in a side panel**. The panel is added when the Claude steps in the roadmap are done. The editor works without it
-- [ ] Tabby C first, with what TempleOS already has: running code at once, auto-complete, jump to the source, debugger, profiler, sprites inside the code, and the built-in x86 assembler
+- [ ] Calico C first, with what TempleOS already has: running code at once, auto-complete, jump to the source, debugger, profiler, sprites inside the code, and the built-in x86 assembler
 - [ ] Other languages plug in with a small description each: how to colour it, run it and read its errors
 - [ ] Claude can explain, write and fix code. It shows each change and waits for a yes
 - [ ] Git: see changes, commit, get and send
 
-Tabby C is CalicOS's name for HolyC, Terry A. Davis's language. Version 1.0 is a direct copy of it. See [REBRAND.md](../REBRAND.md#tabby-c).
+Calico C is CalicOS's name for HolyC, Terry A. Davis's language. Version 1.0 is a direct copy of it. See [REBRAND.md](../REBRAND.md#calico-c).
 
 ## How to read the lists
 
@@ -30,7 +30,7 @@ Tabby C is CalicOS's name for HolyC, Terry A. Davis's language. Version 1.0 is a
 
 | Name | What | Licence | Made in | Notes |
 |---|---|---|---|---|
-| Tabby C and assembler | Home language | Public domain (TempleOS) | - | Already here |
+| Calico C and assembler | Home language | Public domain (TempleOS) | - | Already here |
 | [Lua](https://github.com/lua/lua) | Small, simple, much used in games | MIT | C | **Start with this one.** The smallest useful step |
 | [MicroPython](https://github.com/micropython/micropython) | Python for small systems | MIT | C | Most of the language, few of the big add-on libraries |
 | [QuickJS](https://github.com/quickjs-ng/quickjs) | JavaScript | MIT | C | |
@@ -48,7 +48,7 @@ Tabby C is CalicOS's name for HolyC, Terry A. Davis's language. Version 1.0 is a
 | [TIC-80](https://github.com/nesbox/TIC-80) | A small imaginary game console with its own code, sprite, map, sound and music editors | MIT | Mostly C | **The best single addition.** Games in Lua, JavaScript, Python and more. Start with only the languages written in C |
 | [libxmp](https://github.com/libxmp/libxmp) | Plays old-style music files (MOD, XM, S3M, IT) | MIT | C | |
 
-- [ ] **A Tabby C version of the same idea:** sprite, map, sound and music editors that give data straight to a Tabby C program. Reuse TempleOS's sprite editor
+- [ ] **A Calico C version of the same idea:** sprite, map, sound and music editors that give data straight to a Calico C program. Reuse TempleOS's sprite editor
 
 ## Making games for real old machines
 
@@ -64,7 +64,7 @@ Tabby C is CalicOS's name for HolyC, Terry A. Davis's language. Version 1.0 is a
 
 ## Playing them: emulators
 
-Emulators run the original game files directly. Translating each game to Tabby C would be far more work and isn't needed.
+Emulators run the original game files directly. Translating each game to Calico C would be far more work and isn't needed.
 
 | Machine | First choice | Licence | Made in | Later or instead |
 |---|---|---|---|---|
@@ -99,7 +99,7 @@ Needed first: video, sound, the ELF loader, and **USB game controllers**, which 
 1. Lua: proves that borrowed C programs work
 2. agnes with a free homebrew NES game: proves video, sound and controllers together
 3. TIC-80
-4. The IDE with Tabby C, Lua and Claude
+4. The IDE with Calico C, Lua and Claude
 5. cc65, and build-and-play for the NES
 6. MicroPython, QuickJS, MY-BASIC, TinyCC
 7. The other emulators and assemblers, C before C++

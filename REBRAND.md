@@ -57,21 +57,20 @@ This is a partial source audit, not an exhaustive scan. Classic's GitHub reposit
 ## Status
 Planning only. No source changes, repository rename or final logo approval are implied. The complete source inventory and final replacement names remain pending.
 
-## Tabby C
+## Calico C
 
 The language of CalicOS. **Version 1.0 is a direct copy of HolyC as it is in TempleOS 5.03**: only the name is different. What we add later starts at version 1.1, and everything written in HolyC keeps working.
 
 - [x] Change the name in this project: documents, website, comments, the desktop and the SSH greeting (28 December 2026)
-- [ ] Change the name in what comes from TempleOS, when the disk image is built: about 20 help pages in `Doc`, and comments and messages in `Kernel`, `Compiler`, `Adam` and `Apps`. Many of these files have pictures stored after the text, so change only the text part and compare the rest. The help page `Doc/HolyC.DD` becomes `Doc/TabbyC.DD`, with the old name still opening it: `tools/remove_features.py` and links in other pages use it
-- [ ] The compiler can say its version: Tabby C 1.0
+- [ ] Change the name in what comes from TempleOS, when the disk image is built: about 20 help pages in `Doc`, and comments and messages in `Kernel`, `Compiler`, `Adam` and `Apps`. Many of these files have pictures stored after the text, so change only the text part and compare the rest. The help page `Doc/HolyC.DD` becomes `Doc/CalicoC.DD`, with the old name still opening it: `tools/remove_features.py` and links in other pages use it
+- [ ] The compiler can say its version: Calico C 1.0
 - [ ] Change the code names inside the compiler together with the other internal renames, not before
 - [ ] Suggested, not decided: new files end in `.TC`. Files ending in `.HC` go on working without a change. Nothing old is renamed
-- [ ] **Always give credit:** the About page and the language guide say that Tabby C is based on HolyC, made by Terry A. Davis for TempleOS. Historical texts and TempleOS's own programs keep the word HolyC
+- [ ] **Always give credit:** the About page and the language guide say that Calico C is based on HolyC, made by Terry A. Davis for TempleOS. Historical texts and TempleOS's own programs keep the word HolyC
 - [ ] Before version 1.1, write down what HolyC is today and make a test for it, so every addition is checked against the old programs
-- [ ] What is added, and in which order: [docs/TABBY-C.md](docs/TABBY-C.md)
+- [ ] What is added, and in which order: [docs/CALICO-C.md](docs/CALICO-C.md)
 - [ ] Each addition gets a page in the guide: what it does, why, and an example
 
-Another small project is called the [Tabby Programming Language](https://tabby-lang.github.io). Always write the full name, Tabby C, and check again before a big public release.
 
 ## Approved terminology decisions
 
@@ -79,7 +78,7 @@ Another small project is called the [Tabby Programming Language](https://tabby-l
 >
 > - Adam → init. Seth → kworker.
 > - RedSea → CalicoFS. The on-disk format, partition type 0x88 and the disc label `TempleOS RedSea` do not change.
-> - **HolyC → Tabby C** (`TabbyC` in code). Steve, 28 December 2026, because the language is going to be extended. This replaces "HolyC stays" here and below. See [Tabby C](#tabby-c).
+> - **HolyC → Calico C** (`CalicoC` in code). Steve, 28 December 2026 (named Tabby C at first, Calico C since 29 December), because the language is going to be extended. This replaces "HolyC stays" here and below. See [Calico C](#calico-c).
 > - Psalmody → Music Editor (`MusicEditor` in code).
 > - The God, Holy Spirit and random word, passage, song and doodle features are removed, not renamed. So are HSNotes.DD, Vocab.DD, Bible.TXT and all Bible links.
 
@@ -93,7 +92,7 @@ Another small project is called the [Tabby Programming Language](https://tabby-l
 
 - Adam → Init (INIT where uppercase naming conventions apply). Preserve existing task semantics; this is a naming change, not a Unix init implementation. Supersedes earlier System proposal.
 
-- ~~HolyC → retain unchanged as a compatibility and historical attribution exception. Supersedes the proposed CalicoC rename.~~ Replaced on 28 December 2026: HolyC → Tabby C.
+- ~~HolyC → retain unchanged as a compatibility and historical attribution exception. Supersedes the proposed CalicoC rename.~~ Replaced on 28 December 2026: HolyC → Tabby C, renamed Calico C on 29 December.
 
 - Bible → retain unchanged, including the existing Bible corpus and its associated functionality. Supersedes earlier proposals to remove or isolate the corpus.
 

@@ -3,8 +3,8 @@
 Log in to TempleOS from another computer on the home network with a normal `ssh` client. Added on 26 December 2026 at Steve's request, so that Claude can work on the live machine.
 
 ```
-ssh templeos 'DrvRep;'          # run Tabby C, get its output back, exit code 1 on error
-ssh templeos                    # a prompt: each line is Tabby C. Ctrl-D leaves.
+ssh templeos 'DrvRep;'          # run Calico C, get its output back, exit code 1 on error
+ssh templeos                    # a prompt: each line is Calico C. Ctrl-D leaves.
 ```
 
 Each line is compiled and run in the SSH task, with full control of the machine, like a terminal at the keyboard. Variables last until you log out.
@@ -33,7 +33,7 @@ It writes `ssh/Keys.HC` (git-ignored, **secret**), which the build copies into t
 | File | What |
 |---|---|
 | `Crypto.HC` | SHA-256, SHA-512, X25519, Ed25519 (after TweetNaCl, public domain), ChaCha20, Poly1305 |
-| `Ssh.HC` | The server: packets, key exchange, login, one session channel, running Tabby C |
+| `Ssh.HC` | The server: packets, key exchange, login, one session channel, running Calico C |
 | `MakeSsh.HC` | Loads Keys, Crypto and Ssh into Adam. `desktop/NetBoot.HC` runs it and starts the server after the network is up |
 | `CryptoTest.HC` | Fixed inputs, results as hex. `tools/ssh-vectors.py` checks them against Python's `cryptography` |
 
@@ -45,7 +45,7 @@ It writes `ssh/Keys.HC` (git-ignored, **secret**), which the build copies into t
 
 Run the tests: `KEEP=1 tools/qemu-dev.sh tools/dev/SshUp.HC`, then `ssh templeos-qemu 'Print("hi\n");'`.
 
-## Tabby C traps found on the way
+## Calico C traps found on the way
 
 - `reg` is a keyword. Naming a parameter `reg` broke the whole drivers file, and with it the network.
 - There is no `continue`, and a label can't come straight before `}`.

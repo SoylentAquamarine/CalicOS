@@ -1,10 +1,10 @@
-# Growing Tabby C
+# Growing Calico C
 
-Status: plan only, 28 December 2026. The name and version 1.0 are in [REBRAND.md](../REBRAND.md#tabby-c).
+Status: plan only, 28 December 2026. The name and version 1.0 are in [REBRAND.md](../REBRAND.md#calico-c).
 
-**Steve's aim:** make Tabby C more compatible with C, without letting it lose what it is.
+**Steve's aim:** make Calico C more compatible with C, without letting it lose what it is.
 
-## What makes it Tabby C
+## What makes it Calico C
 
 These never change, whatever is added:
 
@@ -17,8 +17,8 @@ These never change, whatever is added:
 
 ## The rule for every addition
 
-1. **Every old program gives exactly the same result.** If an addition changes what existing code means, it doesn't go in Tabby C
-2. It must be useful in new Tabby C programs too, not only for bringing C over
+1. **Every old program gives exactly the same result.** If an addition changes what existing code means, it doesn't go in Calico C
+2. It must be useful in new Calico C programs too, not only for bringing C over
 3. It has a test, a help page and an example before it is used in the system
 4. When in doubt, leave it out
 
@@ -26,7 +26,7 @@ These never change, whatever is added:
 
 Some differences aren't missing pieces. The same line means something else, without any error:
 
-| Line | Tabby C | C |
+| Line | Calico C | C |
 |---|---|---|
 | `1+2<<3` | `<<` first: 17 | `+` first: 24 |
 | `a & b == c` | `&` first | `==` first |
@@ -34,9 +34,9 @@ Some differences aren't missing pieces. The same line means something else, with
 | `"text";` | prints | does nothing |
 | Whole-number sums | always 64 bits | usually 32 bits, and they can run over |
 
-So Tabby C can't simply turn into C. That is why step 3 below is a separate mode.
+So Calico C can't simply turn into C. That is why step 3 below is a separate mode.
 
-## Step 1: Tabby C 1.1, the small missing pieces
+## Step 1: Calico C 1.1, the small missing pieces
 
 Checked on 28 December 2026: none of the original 526 source files uses `continue`, `enum` or `typedef` as a word, so adding them can't break one.
 
@@ -46,7 +46,7 @@ Checked on 28 December 2026: none of the original 526 source files uses `continu
 - [ ] `const`: accepted, with a warning when something constant is changed
 - [ ] `#include <file>` as well as `"file"`
 
-## Step 2: Tabby C 1.2, the larger ones
+## Step 2: Calico C 1.2, the larger ones
 
 - [ ] `typedef`
 - [ ] `#define` with values, such as `#define MAX(a,b)`
@@ -62,12 +62,12 @@ Checked on 28 December 2026: none of the original 526 source files uses `continu
 For a whole C file, switched on by a line at its top. Not by the file name: on this disk a name ending in `.C` already has another meaning.
 
 - [ ] In that file only, everything in the table above follows C, including 32-bit sums and the order of operators
-- [ ] It uses the same compiler, so C and Tabby C functions can call each other
+- [ ] It uses the same compiler, so C and Calico C functions can call each other
 - [ ] Started only after steps 1 and 2, and only if there are C programs worth it. **The ELF environment already runs C programs**, compiled on Linux. C mode is for small and middle-sized ones we want to have as our own
 
 Not a goal: every feature of modern C, or SQLite and the encryption library. Those stay separate ELF programs.
 
-## Turning C into Tabby C by hand
+## Turning C into Calico C by hand
 
 Works today for small programs, and gets easier with each step.
 

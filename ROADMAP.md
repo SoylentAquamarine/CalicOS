@@ -8,7 +8,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
 
 - The code is heavily commented: what it does, why, and what can go wrong.
 - It comes with a help page inside TempleOS (`Guide;` or the Help icon in Settings) and a guide in this project. A part without them isn't finished.
-- **Tabby C first.** Steve, 28 December 2026: nothing borrowed may take over. The system itself is written in Tabby C: kernel, drivers, windows, desktop, Control Panel, settings, and the small programs that come with it. Borrowed C programs are guests. They run as separate ELF programs in ring 3, and CalicOS must start and be fully usable without any of them. Borrow only what is too big or too risky to write ourselves, such as web encryption, a database or an emulator. This rule goes before the next one.
+- **Calico C first.** Steve, 28 December 2026: nothing borrowed may take over. The system itself is written in Calico C: kernel, drivers, windows, desktop, Control Panel, settings, and the small programs that come with it. Borrowed C programs are guests. They run as separate ELF programs in ring 3, and CalicOS must start and be fully usable without any of them. Borrow only what is too big or too risky to write ourselves, such as web encryption, a database or an emulator. This rule goes before the next one.
 - **Don't reinvent the wheel.** Before building something, look for a small, proven open-source one, or a part of ours that already does it. If we still write our own, the design says why. Things used in more than one place are made once and shared. Every borrowed piece goes in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## Done
@@ -46,22 +46,23 @@ An item is ticked only when it works and is tested. Each one gets a design first
 8. [x] **The folder layout.** Done 28 Dec 2026, both steps, on the HP and the MacBook; `C:/Users` waits for accounts (item 13). Before ring 3 and the toolkit, so their new files go straight to the right place and there is less to move. `C:/Users` gets `Default` and one person for now; real accounts come later. Settle the internal renames that change file names first ([REBRAND.md](REBRAND.md)), so files move only once. See [File system review](#file-system-review).
 9. [ ] **Ring 3 with memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [docs/PROTECTION.md](docs/PROTECTION.md), [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most. **Prototype in the system since 28 Dec 2026** (image e30b31f, on the HP and the MacBook): ring 3 loads at start-up, Start → System → Task manager shows every task's CPU share and can end one. Still to do: move the prototype into the kernel proper (steps in PROTECTION.md).
 9a. [ ] **USB, straight after ring 3** (Steve, 28 December 2026). Three faults seen on the HP the same day, all USB: a stick plugged in while running is never seen (no plug-in detection); a stick that stops answering ("USB bulk timeout") freezes the whole machine, SSH included, where it should only give errors; and the USB mouse sometimes never moves after start-up (the kernel logs why since commit 1aa7e73). **Freeze fixed in QEMU, 28 Dec 2026 (81ef12f):** with the stick pulled mid-read, the read fails in about 7 s while everything keeps running, the driver switches the stick off until restart, and later reads fail in 1 ms. Still to do: try it on the HP with a real stick, plug-in detection, the mouse. **Update, same evening (3031273, on the HP and the MacBook):** plug-in detection works on the HP's xHCI root ports (pulled and re-plugged: unmounted, mounted again); the mouse fault was not USB but the HP's 32-bit HPET, which wrapped every 300 s and froze the window manager, fixed by not using such an HPET; USB messages now go to a system log (Start > System > Messages) instead of over the desktop. Still to do: hot-plug behind hubs and on the Mac's EHCI/OHCI, and a hidden console (Steve: a target for messages that is not the desktop). Found on the way: the SSH server sometimes takes 5–15 s to accept when connections come one after another every second, with or without USB.
-10. [ ] **The standard window, everywhere.** Steve, 28 December 2026: straight after ring 3. The CalicOS Tools window becomes the template for every window, made once in Tabby C as shared parts, with one theme. The old style goes. See [docs/WINDOW-STYLE.md](docs/WINDOW-STYLE.md) and [the toolkit](#one-shared-toolkit-for-everything-on-screen). Three small things belong to it and can be done at any time ([splash screen](docs/PROTECTION.md#the-splash-screen), [taskbar](docs/WINDOW-STYLE.md#the-taskbar)):
+10. [ ] **The standard window, everywhere.** Steve, 28 December 2026: straight after ring 3. The CalicOS Tools window becomes the template for every window, made once in Calico C as shared parts, with one theme. The old style goes. See [docs/WINDOW-STYLE.md](docs/WINDOW-STYLE.md) and [the toolkit](#one-shared-toolkit-for-everything-on-screen). Three small things belong to it and can be done at any time ([splash screen](docs/PROTECTION.md#the-splash-screen), [taskbar](docs/WINDOW-STYLE.md#the-taskbar)):
    - [ ] Every window gets minimise, maximise and close buttons in its title bar (Steve, 28 Dec 2026)
    - [ ] Settings windows (Control Panel > Mouse and the others) open as one normal window, with no terminal window behind them
    - [ ] Text that changes goes in the window's status bar
    - [ ] One window template for everything: title bar with the three buttons, File / Tools / Help menus, status bar
    - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
    - [ ] Tools > Options in every window: background colour, font, font size and so on
-   - [ ] The "Temple Tools" window doesn't open at start-up
+   - [x] The "Temple Tools" window doesn't open at start-up
    - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom
-   - [ ] Esc on the desktop must not close the desktop (it drops to the bare terminal); leaving the desktop only from Start
+   - [ ] Right-click context menus (Steve, 29 Dec)
+   - [x] Esc on the desktop must not close the desktop (it drops to the bare terminal); leaving the desktop only from Start
    - [ ] Found 28 Dec: Control Panel > Mouse draws the standard frame, but the settings themselves open as a separate old-style window at the top left, outside it. The program's window must be the standard window itself
    - [ ] Each program in its own folder under ::/Programs, with its own help file there, opened from the program window's Help menu
    - [ ] A simple file explorer, like the Windows one
    - [ ] A USB drive icon on the desktop for each drive letter while a stick is in
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
-   - [ ] A cat on the Start button instead of the temple
+   - [x] A cat on the Start button instead of the temple
    - [ ] Start to an empty desktop. The CalicOS Tools window opens only when someone opens it
    - [ ] A splash screen with the two cats and the name, from as early as possible until the desktop is ready
 11. [ ] **The ELF environment.** The loader, the C library and the system calls for finished programs, before anything is made into an executable. They use the standard windows. See [docs/PROTECTION.md](docs/PROTECTION.md#steps) and [Running programs written in C](#running-programs-written-in-c).
@@ -74,8 +75,8 @@ An item is ticked only when it works and is tested. Each one gets a design first
 18. [ ] **Email.** Needs encryption, because it uses passwords.
 19. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
 20. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
-21. [ ] **Grow Tabby C.** Version 1.1 and 1.2 add the pieces of C that are missing, without changing what old programs mean. See [docs/TABBY-C.md](docs/TABBY-C.md).
-22. [ ] **The Development section.** An editor for Tabby C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+21. [ ] **Grow Calico C.** Version 1.1 and 1.2 add the pieces of C that are missing, without changing what old programs mean. See [docs/CALICO-C.md](docs/CALICO-C.md).
+22. [ ] **The Development section.** An editor for Calico C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 23. [ ] **Networking: sharing between computers.** Add another CalicOS computer by its address, see its people, and share chosen folders with chosen people. Passwords stay where they are. See [docs/SHARING.md](docs/SHARING.md).
 24. [ ] **Clean up and speed up.** One shared copy of everything that was written more than once. See [Clean-up](#clean-up).
 
@@ -219,7 +220,7 @@ Described by Steve on 27 December 2026.
 - [ ] Files shown as folders and icons that you open by clicking
 - [ ] Programs you can see: each installed program has its own folder inside a **Programs** folder, and each game inside **Games**
 - [ ] Shortcuts on the desktop that open those programs. TempleOS has nothing like this, so a shortcut will be a small file saying what to open and which icon to show
-- [ ] Programs written in Tabby C appear there too, next to the C ones
+- [ ] Programs written in Calico C appear there too, next to the C ones
 - [ ] **The best of Windows 95 and Windows 3.1.** Steve works on this hands-on once both the HP and the MacBook have a full-screen desktop
 
   Suggested starting point, for Steve to pick from:
@@ -257,7 +258,7 @@ Described by Steve on 27 December 2026.
 
 Asked for by Steve on 27 December 2026. Windows, buttons, menus and text boxes are made **once**, and every program uses them, as Microsoft Foundation Classes did on Windows. Then everything looks and behaves the same, and a fix or a new look reaches every program at once.
 
-- [ ] **Made in Tabby C, from what we have.** The windows come before the ELF environment, so a toolkit written in C can't be used yet. The template window already exists in Tabby C, and the drawing code is there in three copies. They become one shared set in `C:/System/Libraries`: window, button, menu, text box, list, slider, check box, tabs, message box, opening and saving files
+- [ ] **Made in Calico C, from what we have.** The windows come before the ELF environment, so a toolkit written in C can't be used yet. The template window already exists in Calico C, and the drawing code is there in three copies. They become one shared set in `C:/System/Libraries`: window, button, menu, text box, list, slider, check box, tabs, message box, opening and saving files
 - [ ] **Look at how others do it** before designing a part, for example [LVGL](https://github.com/lvgl/lvgl) and [Nuklear](https://github.com/Immediate-Mode-UI/Nuklear). Use their ideas, not their code
 - [ ] **C programs use the same parts** once the ELF environment is there, through system calls. A borrowed program that brings its own toolkit still gets the standard frame, and a theme made to match
 - [ ] **Shared by the whole system:** copy and paste between programs, choosing a colour, choosing a font
@@ -270,11 +271,11 @@ Program Files is `C:/Programs`. The whole layout is in the [File system review](
 
 ## Running programs written in C
 
-Steve wants TempleOS to be able to use more existing software. Tabby C is its own language, so C programs need a real C compiler.
+Steve wants TempleOS to be able to use more existing software. Calico C is its own language, so C programs need a real C compiler.
 
 - [ ] **A C compiler.** First choice: chibicc. Small, readable, C11, and its MIT licence allows this. It only writes assembly text, for Linux. So it also needs an assembler step, a memory limit (it never gives memory back) and TempleOS's way of calling functions
-- [ ] **Build the compiler on Linux first.** It is written in C, which Tabby C can't compile. Linux makes the first copy that runs on CalicOS. After that it can rebuild itself there
-- [ ] **A program file format: ELF**, the one Linux uses, and a loader that starts such a file. Today a TempleOS program is normally Tabby C source (`.HC`), compiled each time it runs. **That stays.** ELF is added next to it for finished programs. The disk has no "this is a program" mark, so CalicOS recognises an ELF file by its first four bytes. A Linux program won't run just because it is ELF: it must be built the way CalicOS needs, and use only the system calls we support
+- [ ] **Build the compiler on Linux first.** It is written in C, which Calico C can't compile. Linux makes the first copy that runs on CalicOS. After that it can rebuild itself there
+- [ ] **A program file format: ELF**, the one Linux uses, and a loader that starts such a file. Today a TempleOS program is normally Calico C source (`.HC`), compiled each time it runs. **That stays.** ELF is added next to it for finished programs. The disk has no "this is a program" mark, so CalicOS recognises an ELF file by its first four bytes. A Linux program won't run just because it is ELF: it must be built the way CalicOS needs, and use only the system calls we support
 - [ ] **Start ELF programs behind a wall from the first day.** They are new, so nothing old breaks. See [Walls between programs](#walls-between-programs)
 - [ ] **A C library: musl** (MIT licence), because ring 3 follows Linux's system calls and musl already speaks them. Files, text, memory and maths come with it. See [docs/PROTECTION.md](docs/PROTECTION.md)
 - [ ] Try one small program, then choose bigger ones. Large Linux programs such as GParted stay out of reach: they need far more than a compiler. For disks, extend TempleOS's own partition tool instead
@@ -350,7 +351,7 @@ Found on that day. Few pieces are copied word for word, but several jobs are wri
 - [ ] The first three are removed as part of those steps, not left for the end. A step isn't finished while the old copies are still there
 - [ ] Shared code goes in `C:/System/Libraries`. See [the layout](#the-layout)
 - [ ] At the end, search again for repeated code and for code that nothing uses
-- [ ] **Shared libraries:** system code in Tabby C is already shared, because it is loaded once and every program calls the same copy. Borrowed C programs each carry their own C library. Look at sharing that only if memory really becomes a problem
+- [ ] **Shared libraries:** system code in Calico C is already shared, because it is loaded once and every program calls the same copy. Borrowed C programs each carry their own C library. Look at sharing that only if memory really becomes a problem
 - [ ] **Measure first, then speed up.** Use the built-in profiler. Change only what the numbers show to be slow
 - [ ] The automatic tests must exist before this starts. They show whether a clean-up broke something
 
@@ -441,7 +442,7 @@ The list and the End button don't depend on memory protection, so they can come 
 
 ## Main OS goal
 
-The long-term goal is to install TempleOS on a laptop and use it as the owner's primary operating system. Design new graphics, sound, networking, storage, USB, and application work with that deployment target in mind. Prioritize boot reliability, usable keyboard and pointer input, supported laptop hardware, recoverability, and everyday tools. Keep the classic Tabby C environment available while the desktop grows. Claude Code and Codex inside standalone TempleOS are later application goals that depend on networking, TLS, authentication, and a suitable runtime.
+The long-term goal is to install TempleOS on a laptop and use it as the owner's primary operating system. Design new graphics, sound, networking, storage, USB, and application work with that deployment target in mind. Prioritize boot reliability, usable keyboard and pointer input, supported laptop hardware, recoverability, and everyday tools. Keep the classic Calico C environment available while the desktop grows. Claude Code and Codex inside standalone TempleOS are later application goals that depend on networking, TLS, authentication, and a suitable runtime.
 
 ## Integrity checks
 

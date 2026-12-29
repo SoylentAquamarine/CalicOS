@@ -5,7 +5,7 @@
 # side (ssh/Crypto.HC must be loaded, as it is when SSH runs), then keeps the old file as
 # ".old" and moves the new one in place. Nothing is replaced unless the hashes match.
 # Run from Git Bash. Traps found on the way: ssh in a read loop eats the loop's input (-n);
-# Tabby C rejects longer literals; ssh started from Windows Python turns " into \".
+# Calico C rejects longer literals; ssh started from Windows Python turns " into \".
 set -euo pipefail
 src=$1 dst=$2 host=${3:-templeos}
 base=${dst%.*}; new=$base.new; old=$base.old
