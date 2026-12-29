@@ -542,6 +542,14 @@ assert k.count(old)==1
 # fallback for machines without 0xCF9.
 k=k.replace(old,'  OutU8(0xCF9,(InU8(0xCF9)&~6)|2);\n  Busy(50);\n  OutU8(0xCF9,(InU8(0xCF9)&~6)|6);\n'
             '  Busy(100000);\n  OutU8(0x92,InU8(0x92)|1);\n  SysHlt;\n',1)
+# HPET with a 32-bit counter (capability bit 13 clear): the HP's AMD one. At 14.3 MHz it wraps
+# every 300 s, so tS jumped back to 0 every 5 minutes. The window manager then slept until tS
+# was back where it had been, which never came: the screen froze and the USB keyboard and
+# mouse (read from its loop) went dead about 5 minutes after start-up. Such an HPET is not
+# used; tS then counts with the PIT and the jiffies, as on machines without an HPET.
+old='  if (100000<i.u32[1]<1000000000) {\n    cnts.HPET_freq'
+assert k.count(old)==1
+k=k.replace(old,'  if (100000<i.u32[1]<1000000000 && i&0x2000) {//CalicOS: 64-bit counters only\n    cnts.HPET_freq',1)
 km.write_text(k,encoding='latin1')
 # Video step 3 (docs/VIDEO.md): draw at the screen's own size. The kernel has gr_width and
 # gr_height, set at start-up from the UEFI framebuffer (GrSizeInit, in Display.HC below), and
