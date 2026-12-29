@@ -50,6 +50,7 @@ An item is ticked only when it works and is tested. Each one gets a design first
    - [ ] Every window gets minimise, maximise and close buttons in its title bar (Steve, 28 Dec 2026)
    - [ ] Settings windows (Control Panel > Mouse and the others) open as one normal window, with no terminal window behind them
    - [ ] Text that changes goes in the window's status bar
+   - **Rule (Steve, 29 Dec): nothing is lost when a program moves from the old TempleOS window to the new one.** The terminal keeps everything: links in the text, sprites, menus, autocomplete, Ctrl and function keys, scrolling, editing. Moving a program means wrapping the old window, not rewriting it
    - [ ] One window template for everything: title bar with the three buttons, File / Tools / Help menus, status bar
    - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
    - [ ] Tools > Options in every window: background colour, font, font size and so on
