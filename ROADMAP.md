@@ -50,6 +50,9 @@ An item is ticked only when it works and is tested. Each one gets a design first
    - [ ] Every window gets minimise, maximise and close buttons in its title bar (Steve, 28 Dec 2026)
    - [ ] Settings windows (Control Panel > Mouse and the others) open as one normal window, with no terminal window behind them
    - [ ] Text that changes goes in the window's status bar
+   - [ ] One window template for everything: title bar with the three buttons, File / Tools / Help menus, status bar
+   - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
+   - [ ] Each program in its own folder under ::/Programs, with its own help file there, opened from the program window's Help menu
    - [ ] A simple file explorer, like the Windows one
    - [ ] A USB drive icon on the desktop for each drive letter while a stick is in
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
