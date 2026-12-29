@@ -819,54 +819,6 @@ U0 TpRep(CUsbDev *d,U8 *r,I64 n)
   UsbMsRep(m,4);
 }
 
-Bool LTpRaw(CUsbDev *d,U8 *c,I64 len)
-{//Switch an Apple trackpad to its touch mode: feature report 0x300 on interface 0, byte 0
-//is 1 for touch mode (8 is the mouse mode), as bcm5974 does. FALSE leaves it a boot mouse.
-  U8 b[8];
-  I64 i,cls=-1,sub=-1,ifc=-1,ep=0,mps=0,tp_if=0;
-  if (!LTpIs(d->id)) return FALSE;
-  for (i=0;i+2<=len && c[i];i+=c[i]) {//The touch reports come on the HID interface that
-    if (c[i+1]==4) {//is not a boot device (MacBook Pro 5,1: interface 1, endpoint 81)
-      cls=c[i+5]; sub=c[i+6]; ifc=c[i+2];
-      UsbLog("Trackpad: interface %d class %d/%d/%d\n",c[i+2],c[i+5],c[i+6],c[i+7]);
-    }
-    if (c[i+1]==5) {
-      UsbLog("Trackpad:   endpoint %X type %d size %d\n",c[i+2],c[i+3]&3,c[i+4]|(c[i+5]<<8));
-      if (!ep && cls==3 && !sub && (c[i+3]&3)==3 && (c[i+2]&0x80)) {
-	ep=c[i+2]; mps=(c[i+4]|(c[i+5]<<8))&0x7FF;
-	tp_if=ifc;
-      }
-    }
-  }
-  if (d->lhc->type==LHC_UHCI) {
-    UsbLog("Trackpad: on UHCI, stays a mouse\n");
-    return FALSE;
-  }
-  if (!ep) {
-    UsbLog("Trackpad: no touch endpoint, stays a mouse\n");
-    return FALSE;
-  }
-  if (!LCtl(d,0xA1,1,0x300,0,8,b)) {
-    UsbLog("Trackpad: mode report not read, stays a mouse\n");
-    return FALSE;
-  }
-  UsbLog("Trackpad: mode %02X %02X %02X %02X\n",b[0],b[1],b[2],b[3]);
-  b[0]=1;
-  if (!LCtl(d,0x21,9,0x300,0,8,b)) {
-    UsbLog("Trackpad: touch mode refused, stays a mouse\n");
-    return FALSE;
-  }
-  d->tp_buf=LAlloc(TP_LEN,TP_LEN);
-  d->ms_iface=tp_if;
-  d->ep_ms=ep;			//From now on read the touch endpoint instead of the mouse one
-  d->mps_ms=mps;
-  d->tog_ms=0;
-  d->q_ms=LEpNew(d,ep,mps,2);
-  d->tp_on=TRUE;
-  UsbLog("Trackpad %04X: touch mode, endpoint %X\n",d->id&0xFFFF,ep);
-  return TRUE;
-}
-
 U0 LPoll()
 {//From UsbPoll, under usb_lock: keyboard and mouse reports, key repeat.
   I64 i,n;
@@ -914,6 +866,54 @@ U32 *LEpNew(CUsbDev *d,I64 ep,I64 mps,I64 kind)
   }
   if (kind==2) return UQhNew(h);
   return NULL;
+}
+
+Bool LTpRaw(CUsbDev *d,U8 *c,I64 len)
+{//Switch an Apple trackpad to its touch mode: feature report 0x300 on interface 0, byte 0
+//is 1 for touch mode (8 is the mouse mode), as bcm5974 does. FALSE leaves it a boot mouse.
+  U8 b[8];
+  I64 i,cls=-1,sub=-1,ifc=-1,ep=0,mps=0,tp_if=0;
+  if (!LTpIs(d->id)) return FALSE;
+  for (i=0;i+2<=len && c[i];i+=c[i]) {//The touch reports come on the HID interface that
+    if (c[i+1]==4) {//is not a boot device (MacBook Pro 5,1: interface 1, endpoint 81)
+      cls=c[i+5]; sub=c[i+6]; ifc=c[i+2];
+      UsbLog("Trackpad: interface %d class %d/%d/%d\n",c[i+2],c[i+5],c[i+6],c[i+7]);
+    }
+    if (c[i+1]==5) {
+      UsbLog("Trackpad:   endpoint %X type %d size %d\n",c[i+2],c[i+3]&3,c[i+4]|(c[i+5]<<8));
+      if (!ep && cls==3 && !sub && (c[i+3]&3)==3 && (c[i+2]&0x80)) {
+	ep=c[i+2]; mps=(c[i+4]|(c[i+5]<<8))&0x7FF;
+	tp_if=ifc;
+      }
+    }
+  }
+  if (d->lhc->type==LHC_UHCI) {
+    UsbLog("Trackpad: on UHCI, stays a mouse\n");
+    return FALSE;
+  }
+  if (!ep) {
+    UsbLog("Trackpad: no touch endpoint, stays a mouse\n");
+    return FALSE;
+  }
+  if (!LCtl(d,0xA1,1,0x300,0,8,b)) {
+    UsbLog("Trackpad: mode report not read, stays a mouse\n");
+    return FALSE;
+  }
+  UsbLog("Trackpad: mode %02X %02X %02X %02X\n",b[0],b[1],b[2],b[3]);
+  b[0]=1;
+  if (!LCtl(d,0x21,9,0x300,0,8,b)) {
+    UsbLog("Trackpad: touch mode refused, stays a mouse\n");
+    return FALSE;
+  }
+  d->tp_buf=LAlloc(TP_LEN,TP_LEN);
+  d->ms_iface=tp_if;
+  d->ep_ms=ep;			//From now on read the touch endpoint instead of the mouse one
+  d->mps_ms=mps;
+  d->tog_ms=0;
+  d->q_ms=LEpNew(d,ep,mps,2);
+  d->tp_on=TRUE;
+  UsbLog("Trackpad %04X: touch mode, endpoint %X\n",d->id&0xFFFF,ep);
+  return TRUE;
 }
 
 Bool LCfgEps(CUsbDev *d,U8 *c,I64 len)
