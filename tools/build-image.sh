@@ -54,7 +54,7 @@ rm -rf "$OUT/rnew"; command scp -q -r $BH:$R/rnew "$OUT/rnew"
 
 echo "== 2. one disc: overlay + desktop + drivers + network"
 # The Manual (desktop reader and System/Help/Welcome.DD) is CalicOS's own, help/Welcome.DD
-cp help/Welcome.DD "$OUT/Welcome.DD"; cp help/Welcome.DD "$OUT/rnew/System/Help/Welcome.DD"
+cp help/Welcome.DD "$OUT/Welcome.DD"; cp help/*.DD "$OUT/rnew/System/Help/"	#CalicOS pages replace TempleOS ones (Start.DD: the terminal banner)
 python tools/build_reader.py "$FONT" "$OUT/Welcome.DD" "$OUT/main.ISO" \
   --bold "$FONTB" --main-source . --extra "$OUT/ovl" --new "$OUT/rnew"
 command scp -q "$OUT/main.ISO" $BH:$R/main.ISO
