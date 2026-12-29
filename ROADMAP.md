@@ -99,6 +99,15 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 23. [ ] **Networking: sharing between computers.** Add another CalicOS computer by its address, see its people, and share chosen folders with chosen people. Passwords stay where they are. See [docs/SHARING.md](docs/SHARING.md).
 24. [ ] **Clean up and speed up.** One shared copy of everything that was written more than once. See [Clean-up](#clean-up).
 
+## Networking tools and security applications (29 December 2026)
+
+- [ ] Command-line diagnostics: ping, traceroute, DNS lookup, interface and routing status, and active connections.
+- [ ] Graphical Nmap-like network scanner: authorized host discovery, port and service identification, and results display.
+- [ ] Graphical Wireshark-like packet analyzer: live capture, protocol decoding, display filters, and PCAP import/export.
+- [ ] Snort-like network intrusion detection (IDS): passive traffic inspection, signature/rule matching, alerts, and event logs. Integrate with the existing firewall and system logs; automatic blocking is not required.
+- [ ] Share capture and network diagnostic interfaces; use Calico C for native applications, with appropriate permissions and resource limits. Review third-party licensing before borrowing code; all build inputs must remain repository-contained.
+- [ ] Test on authorized lab networks and document each tool. Priority One remains the mandatory gate before new feature development.
+
 ## Hardware, alongside
 
 - [ ] **USB**: keyboard, mouse, memory sticks. Modern computers have little else.
