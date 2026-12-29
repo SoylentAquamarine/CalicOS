@@ -12,6 +12,21 @@
 //Old master boot record
 #define BOOT_DIR_OLDMBR_BIN_C	BOOT_DIR "/OldMBR.BIN.C"
 
+Bool BootMHDBlks(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt,Bool wr)
+{//Whole-disk blocks, past partition bounds. CalicOS's SATA, NVMe and USB disks (type 6,
+//BDT_NVME, a kernel-only name) go through their own transport; IDE disks as before.
+  Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+  if (bd->type==6) {
+    cb=bd->RAM_dsk;
+    return cb && (*cb)(buf,blk,cnt,wr);
+  }
+  if (wr)
+    ATAWriteBlks(bd,buf,blk,cnt);
+  else
+    ATAReadBlks(bd,buf,blk,cnt);
+  return TRUE;
+}
+
 public U0 BootMHDOldRead(U8 src_drv,U8 dst_drv)
 {//Reads MBR from disk drive containing src partition.
 //Writes a single blk file to dst BOOT_DIR.
@@ -25,7 +40,7 @@ public U0 BootMHDOldRead(U8 src_drv,U8 dst_drv)
   else {
 //Bypass partition bounds-checking
     BlkDevLock(bd);
-    ATAReadBlks(bd,&mbr,0,1);
+    BootMHDBlks(bd,&mbr,0,1,FALSE);
     BlkDevUnlock(bd);
 
     Drv(dst_drv);
@@ -43,7 +58,7 @@ public U0 BootMHDOldWrite(U8 src_drv,U8 dst_drv)
   if (mbr=FileRead(BOOT_DIR_OLDMBR_BIN_C)) {
 //Bypass partition bounds-checking
     BlkDevLock(bd);
-    ATAWriteBlks(bd,mbr,0,1);
+    BootMHDBlks(bd,mbr,0,1,TRUE);
     BlkDevUnlock(bd);
   }
   Free(mbr);
@@ -62,7 +77,7 @@ public U0 BootMHDZero(U8 dst_drv)
   MemSet(&mbr,0,BLK_SIZE);
 //Bypass partition bounds-checking
   BlkDevLock(bd);
-  ATAWriteBlks(bd,&mbr,0,1);
+  BootMHDBlks(bd,&mbr,0,1,TRUE);
   BlkDevUnlock(bd);
 }
 
@@ -119,7 +134,7 @@ public Bool BootMHDIns(U8 drv_let,U8 *drv_lst=NULL)
 	*BMHD_DAP_BLK(I64 *)=Clus2Blk(dv,de.clus);
 //Bypass partition bounds-checking
 	BlkDevLock(bd);
-	ATAReadBlks(bd,&mbr,0,1);
+	BootMHDBlks(bd,&mbr,0,1,FALSE);
 	for (i=0;i<BMHD_END-BMHD_CODE;i++)
 	  mbr.code[i]=BMHD_CODE(U8 *)[i];
 #assert sizeof(CMasterBoot.code)>=BMHD_END-BMHD_CODE
@@ -130,7 +145,7 @@ public Bool BootMHDIns(U8 drv_let,U8 *drv_lst=NULL)
 	mbr.zero=0;
 	mbr.signature=0xAA55;
 
-	ATAWriteBlks(bd,&mbr,0,1);
+	BootMHDBlks(bd,&mbr,0,1,TRUE);
 	BlkDevUnlock(bd);
 	res=TRUE;
       }
