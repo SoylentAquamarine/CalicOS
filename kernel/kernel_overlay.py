@@ -278,6 +278,8 @@ U0 DocBinsValidate(CDoc *doc)\n'''),
 \t  SysLog("Picture %d not found in %s\\n",doc_e->bin_num,doc->filename.name);
 \telse if (doc_bins_lost==21)
 \t  SysLog("More missing pictures not logged\\n");''')])
+fix('Adam/Ctrls/CtrlsA.HC',[
+ ('#define VIEWANGLES_SPACING','wf_scroll_init_fp=&WinScrollsInit;	//CalicOS: scroll bars on framed windows\n#define VIEWANGLES_SPACING')])
 wf=(Path(__file__).parent/'WinFrame.HC').read_text(encoding='latin1')
 fix('Adam/WinMgr.HC',[
  ('Bool WinKeyNavMenu()\n','I64 wf_h;\n'+wf+'\nBool WinKeyNavMenu()\n'),
@@ -675,6 +677,7 @@ stage+='Copy("T:/GrScrn.HC","%C:/Adam/Gr/GrScrn.HC.Z");\n'
 stage+='Copy("T:/GrInitB.HC","%C:/Adam/Gr/GrInitB.HC.Z");\n'
 stage+='Copy("T:/WinMgr.HC","%C:/Adam/WinMgr.HC.Z");\n'
 stage+='Copy("T:/DocBin.HC","%C:/Adam/DolDoc/DocBin.HC.Z");\n'
+stage+='Copy("T:/CtrlsA.HC","%C:/Adam/Ctrls/CtrlsA.HC.Z");\n'
 stage+='Copy("T:/Display.HC","%C:/Kernel/Display.HC.Z");\n'
 stage+='Copy("T:/PCIBIOS.HC","%C:/Kernel/PCIBIOS.HC.Z");\n'
 stage+=''.join(f'Copy("T:/{n}.HC","%C:/Adam/Opt/Boot/{n}.HC.Z");\n' for n in ['BootMHD','BootMHD2','BootHD','BootMHDIns'])

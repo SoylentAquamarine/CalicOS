@@ -25,6 +25,9 @@
 CTask *wf_max_task[WF_MAX_N];	//maximised windows and where they were before
 I64 wf_max_l[WF_MAX_N],wf_max_r[WF_MAX_N],wf_max_t[WF_MAX_N],wf_max_b[WF_MAX_N];
 
+CTask *wf_min_task[WF_MAX_N];	//minimised windows, for the desktop's taskbar
+U0 (*wf_scroll_init_fp)(CTask *task)=NULL;	//WinScrollsInit, set by Adam/Ctrls/CtrlsA.HC
+
 Bool WinFramed(CTask *task)
 {
   return win_frame_fp && !Bt(&task->display_flags,DISPLAYf_NO_BORDER);
@@ -92,12 +95,39 @@ U0 WFPrint(CDC *dc,I64 x,I64 y,U8 *s,I64 max_chars)
   GrPrint(dc,x,y,"%s",buf);
 }
 
+Bool WFHasCtrl(CTask *task,I64 type)
+{//(CtrlFindUnique is compiled after the window manager.)
+  CCtrl *c=task->next_ctrl;
+  while (c!=&task->next_ctrl) {
+    if (c->type==type) return TRUE;
+    c=c->next;
+  }
+  return FALSE;
+}
+
 U0 WinFrameDraw(CTask *task)
 {//Called by GrUpdateTaskWin for each bordered window, 30 times a second.
   CDC *dc;
   I64 pl,pr,pt,pb,sx,sy,w,h,c,bx,i,y0;
   I64 old_flags=GetRFlags;
   U8 st[STR_LEN],top[STR_LEN];
+  pt=task->win_top;	//Room for the frame: on screen, above the desktop's taskbar (4 rows).
+  pb=task->win_bottom;
+  if (pt<wf_top || pb>TEXT_ROWS-5-wf_bot) {
+    if (pt<wf_top) {
+      pb+=wf_top-pt;
+      pt=wf_top;
+    }
+    if (pb>TEXT_ROWS-5-wf_bot) {
+      pt-=pb-(TEXT_ROWS-5-wf_bot);
+      pb=TEXT_ROWS-5-wf_bot;
+      if (pt<wf_top) pt=wf_top;
+    }
+    WinVert(pt,pb,task);
+    return;	//drawn at the new place next time
+  }
+  if (wf_scroll_init_fp && DocPut(task) && !WFHasCtrl(task,CTRLT_WIN_VSCROLL))
+    (*wf_scroll_init_fp)(task);	//Scroll bars for every window showing a document
   WFRowTxt(st,STR_LEN,task->win_bottom+1,task->win_left,task->win_right);
   WFRowTxt(top,STR_LEN,task->win_top-1,task->win_left,task->win_right);
   WFCut(top,"MENU");
@@ -164,6 +194,10 @@ U0 WinFrameDraw(CTask *task)
   GrPrint(dc,56,20,"Tools");
   GrPrint(dc,108,20,"Help");
 
+  if (WFHasCtrl(task,CTRLT_WIN_VSCROLL)) {	//track for TempleOS's scroll thumb
+    WFBox(dc,w-FONT_WIDTH,wf_top*FONT_HEIGHT,FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,LTGRAY);
+    WFBevel(dc,w-FONT_WIDTH,wf_top*FONT_HEIGHT,FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,TRUE);
+  }
   y0=h-wf_bot*FONT_HEIGHT;	//status bar
   WFBevel(dc,4,y0+2,w-8,13,TRUE);
   dc->color=BLACK;
@@ -242,8 +276,29 @@ U0 WinFrameMax(CTask *task)
   WinToTop(task);
 }
 
+Bool WinFrameMinimised(CTask *task)
+{
+  I64 i;
+  for (i=0;i<WF_MAX_N;i++)
+    if (wf_min_task[i]==task) return TRUE;
+  return FALSE;
+}
+
+U0 WinFrameRestore(CTask *task)
+{//Show a window again (it may be minimised) and put it in front.
+  I64 i;
+  for (i=0;i<WF_MAX_N;i++)
+    if (wf_min_task[i]==task) wf_min_task[i]=NULL;
+  if (TaskValidate(task)) {
+    LBts(&task->display_flags,DISPLAYf_SHOW);
+    WinToTop(task);
+    LBts(&sys_semas[SEMA_UPDATE_WIN_Z_BUF],0);
+  }
+}
+
 Bool WinFrameClick(CTask *task,I64 h)
 {//A click (button released) on part h of the frame. TRUE if it was used.
+  I64 i,f=-1;
   switch (h) {
     case WFH_SYS:
     case WFH_FILE:	//For now File opens the menu TempleOS had under MENU.
@@ -258,7 +313,11 @@ Bool WinFrameClick(CTask *task,I64 h)
     case WFH_MAX:
       WinFrameMax(task);
       return TRUE;
-    case WFH_MIN:	//Hidden; the desktop's taskbar brings it back.
+    case WFH_MIN:	//Hidden; the desktop's taskbar brings it back (WinFrameRestore).
+      for (i=WF_MAX_N-1;i>=0;i--)
+	if (!wf_min_task[i] || !TaskValidate(wf_min_task[i])) f=i;
+      if (f<0) f=0;
+      wf_min_task[f]=task;
       LBtr(&task->display_flags,DISPLAYf_SHOW);
       LBts(&sys_semas[SEMA_UPDATE_WIN_Z_BUF],0);
       return TRUE;

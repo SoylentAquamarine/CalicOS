@@ -57,11 +57,11 @@ An item is ticked only when it works and is tested. Each one gets a design first
    - [x] The "Temple Tools" window doesn't open at start-up
    - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom
    - [ ] Right-click context menus (Steve, 29 Dec)
-   - [ ] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
+   - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
    - [ ] Rename Psalmody to "Calico Music" (Steve, 29 Dec)
    - [ ] Control Panel > Display: its page isn't inside its window (same fault as Mouse)
    - [ ] **Found 29 Dec: 39 TempleOS files have broken pictures** (sprites) in the cia-foundation/TempleOS copy we build from: bytes are missing in the data after the text. The Music shortcut (Psalmody), most games, the graphics demos, AMouse and the help index are hit. Repair them from the original TempleOS 5.03 ISO (RedSea inside, so read it with TempleOS in a VM). Missing pictures now go to the system log instead of freezing the machine for 3 s each
-   - [~] Standard frame on every window (kernel/WinFrame.HC): title bar with menu, minimise, maximise and close; File / Tools / Help row; status bar with what TempleOS wrote in its border. Works in QEMU, not on the machines yet. Still to do: fit windows on screen, taskbar buttons to bring minimised windows back, Tools > Options, real drop-down menus
+   - [~] Standard frame on every window (kernel/WinFrame.HC): title bar with menu, minimise, maximise and close; File / Tools / Help row; status bar with what TempleOS wrote in its border; scroll bar on every window showing a document; windows kept on screen. Desktop windows open as their own tasks, so the desktop stays usable, and each gets a taskbar button (which also brings back a minimised window). Works in QEMU. Still to do: Tools > Options, real drop-down menus, larger text
    - [ ] MacBook trackpad: two-finger scrolling (the HP's mouse wheel works; the Mac's trackpad is driven as a plain boot-protocol mouse, which has no scrolling)
    - [x] Esc on the desktop must not close the desktop (it drops to the bare terminal); leaving the desktop only from Start
    - [ ] Found 28 Dec: Control Panel > Mouse draws the standard frame, but the settings themselves open as a separate old-style window at the top left, outside it. The program's window must be the standard window itself
@@ -454,3 +454,9 @@ The long-term goal is to install TempleOS on a laptop and use it as the owner's 
 ## Integrity checks
 
 Work toward a file integrity checker as system update and driver changes provide an opening. Store expected hashes in a versioned manifest, identify the hash algorithm and file version, and report mismatches without silently replacing files. Start with project build artifacts and generated boot or driver files, then extend to installed system files. Keep the manifest itself reviewable and version controlled.
+
+## Later (Steve, 29 December 2026)
+
+- [ ] A printing system
+- [ ] Wireless networking (Wi-Fi)
+- [ ] Bluetooth

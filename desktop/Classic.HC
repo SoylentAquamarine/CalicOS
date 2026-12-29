@@ -208,6 +208,38 @@ U8 *CDClockStr()
   return cdClockTxt;
 }
 
+//Taskbar buttons, one for each window with the standard frame (kernel/WinFrame.HC), shown or
+//minimised. A click shows the window again and puts it in front.
+#define CD_TB_N	3
+#define CD_TBX	(CD_TTX+CD_TTW+6)
+#define CD_TBW	88
+CTask *cdTasks[CD_TB_N];
+
+U0 CDTaskBtns(CDC *d)
+{
+  I64 j=0,n;
+  CTask *task=sys_winmgr_task->next_task;
+  U8 buf[16];
+  MemSet(cdTasks,0,sizeof(cdTasks));
+  while (task!=sys_winmgr_task && j<CD_TB_N) {
+    if (TaskValidate(task) && task!=Fs && task!=adam_task && !Bt(&task->display_flags,DISPLAYf_NO_BORDER) &&
+	  (Bt(&task->display_flags,DISPLAYf_SHOW) || WinFrameMinimised(task)))
+      cdTasks[j++]=task;
+    task=task->next_task;
+  }
+  for (j=0;j<CD_TB_N;j++)
+    if (task=cdTasks[j]) {
+      CDPanel(d,CD_TBX+j*(CD_TBW+4),CD_TBB,CD_TBW,24,task==sys_focus_task);
+      n=0;
+      while (n<10 && task->task_title[n]) {
+	buf[n]=task->task_title[n];
+	n++;
+      }
+      buf[n]=0;
+      CDLabel(d,CD_TBX+j*(CD_TBW+4)+6,CD_TBB+4,buf,BLACK,FALSE);
+    }
+}
+
 U0 CDClock(CDC *d)
 {//The clock box, as wide as "12:59 PM" needs, at the right of the taskbar. Local time:
 //the clock is set in the time zone chosen in Settings (NetTime.HC).
@@ -274,32 +306,47 @@ U0 CDErr(U8 *what)
   Fs->catch_except=TRUE;
 }
 
+U8 *cdTitle=NULL;
+I64 cdWinN=0;
+
+U0 CDOpen(U8 *cmd,U8 *title=NULL)
+{//Start cmd in a standard window of its own (a new task): the desktop doesn't wait for it,
+//so the rest of the desktop stays usable. The window has a border, so it gets the standard
+//frame, and scroll bars; it closes when cmd ends.
+  I64 k=cdWinN++%5*2;
+  if (!title) title=cdTitle;
+  if (!title) title=cdNames[cdPick];
+  try
+    User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
+	  "StrCpy(Fs->task_title,\"%s\");DocClear;%s;Exit;\n",
+	  15+k,73+k,8+k,44+k,title,cmd);
+  catch
+    CDErr(cmd);
+}
+
 U0 PMRun()
 {
   I64 k=pmTab*6+pmItem;
   U8 *p=pmPath[k];
   CTask *t;
+  U8 *c;
   if (k==5) {
     t=User;
     TaskMsg(t,0,MSG_KEY_DOWN,CH_CTRLM,0x43200000432,0);
   } else if (pmTab==2) {
     try
-      PopUpPrint("#include \"::/%s\";",p);
+      User("#include \"::/%s\";Exit;\n",p);
     catch
       CDErr(p);
   } else {
-    cdFramed=TRUE;
-    cdPressed=FALSE;
-    try {
-      if (k<3)
-        PopUpPrint("WinBorder;WinHorz(17,75);WinVert(10,46);Type(\"::/System/Help/%s.DD\");DocTop;View;",p);
-      else if (k==23)
-        PopUpPrint("WinBorder;WinHorz(17,75);WinVert(10,46);Type(\"::/StartOS.HC\");DocTop;View;");
-      else
-        PopUpPrint("WinBorder;WinHorz(17,75);WinVert(10,46);Cd(\"%s\");FileMgr;",p);
-    } catch
-      CDErr(p);
-    cdFramed=FALSE;
+    if (k<3)
+      c=MStrPrint("Type(\"::/System/Help/%s.DD\");DocTop;View",p);
+    else if (k==23)
+      c=StrNew("Type(\"::/StartOS.HC\");DocTop;View");
+    else
+      c=MStrPrint("Cd(\"%s\");FileMgr",p);
+    CDOpen(c,pmTitle[k]);
+    Free(c);
   }
 }
 
@@ -356,7 +403,6 @@ U8 *smSysCmd[6]={"TaskMgr;","U8 *m=SysLogTxt;PutS(m);Free(m);DocTop;View;","CPUR
 I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
 Bool cdShut=FALSE,cdOff=FALSE,cdQuit=FALSE;
 I64 sdSel=0;
-U8 *cdTitle=NULL;
 
 I64 SMTop() {return CD_TB-SM_H;}
 I64 SMItemY(I64 i) {return SMTop+3+i*SM_ROW+(i==SM_N-1)*8;}
@@ -477,9 +523,24 @@ U0 SDDraw(CDC *d)
   CDLabel(d,x+227,y+172,"No",BLACK,FALSE);
 }
 
+Bool cdOldLb=FALSE;
+
+U0 CDClickThrough(CTask *task)
+{//While another window has the focus, the window manager sends clicks only to it. A click on
+//a part of the desktop that no window covers (icons, Start, taskbar) is passed to the desktop
+//here, so the desktop stays usable with windows open. (Called 30 times a second.)
+  I64 cx=ms.pos.x/FONT_WIDTH,cy=ms.pos.y/FONT_HEIGHT;
+  if (cdOldLb && !ms.lb && sys_focus_task!=task &&
+	0<=cx<TEXT_COLS && 0<=cy<TEXT_ROWS &&
+	gr.win_z_buf[cy*TEXT_COLS+cx]==task->win_z_num)
+    TaskMsg(task,0,MSG_MS_L_UP,ms.pos.x,ms.pos.y,0);
+  cdOldLb=ms.lb;
+}
+
 U0 CDDraw(CTask *task,CDC *d)
 {
   I64 i,y;
+  CDClickThrough(task);
   if (cdOff) {
     CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,BLACK);
     CDLabel(d,(GR_WIDTH-CDWidth("It's now safe to turn off"))/2,GR_HEIGHT/2-24,
@@ -560,20 +621,10 @@ U0 CDDraw(CTask *task,CDC *d)
   CDLabel(d,CD_SBX+31,CD_TBB+4,"Start",BLACK);
   CDPanel(d,CD_TTX,CD_TBB,CD_TTW,24,cdShow);
   CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",BLACK);
+  CDTaskBtns(d);
   CDClock(d);
   if (cdMenu) SMDraw(d);
   if (cdShut) SDDraw(d);
-}
-
-U0 CDOpen(U8 *cmd)
-{
-  cdFramed=TRUE;
-  cdPressed=FALSE;
-  try {
-    PopUpPrint("WinBorder;WinHorz(17,75);WinVert(10,46);%s",cmd);
-  } catch
-    CDErr(cmd);
-  cdFramed=FALSE;
 }
 
 U0 CDLaunch()
@@ -690,7 +741,7 @@ U0 SMInput(I64 msg,I64 x,I64 y)
 
 U0 ClassicDesk()
 {
-  I64 x,y,msg,n;
+  I64 x,y,msg,n,i;
   F64 last=-1;
   SettingsPush;
   AutoComplete;
@@ -736,6 +787,9 @@ U0 ClassicDesk()
         else {
           cdMenu=FALSE;
           if (CD_TTX<=x<CD_TTX+CD_TTW) cdShow=!cdShow;
+          for (i=0;i<CD_TB_N;i++)
+            if (CD_TBX+i*(CD_TBW+4)<=x<CD_TBX+i*(CD_TBW+4)+CD_TBW && cdTasks[i])
+              WinFrameRestore(cdTasks[i]);
         }
       } else if (cdShow && 551<=x<574 && 87<=y<107)
         cdShow=FALSE;
