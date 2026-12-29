@@ -52,6 +52,10 @@ An item is ticked only when it works and is tested. Each one gets a design first
    - [ ] Text that changes goes in the window's status bar
    - [ ] One window template for everything: title bar with the three buttons, File / Tools / Help menus, status bar
    - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
+   - [ ] Tools > Options in every window: background colour, font, font size and so on
+   - [ ] The "Temple Tools" window doesn't open at start-up
+   - [ ] Esc on the desktop must not close the desktop (it drops to the bare terminal); leaving the desktop only from Start
+   - [ ] Found 28 Dec: Control Panel > Mouse draws the standard frame, but the settings themselves open as a separate old-style window at the top left, outside it. The program's window must be the standard window itself
    - [ ] Each program in its own folder under ::/Programs, with its own help file there, opened from the program window's Help menu
    - [ ] A simple file explorer, like the Windows one
    - [ ] A USB drive icon on the desktop for each drive letter while a stick is in
