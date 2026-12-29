@@ -1,4 +1,4 @@
-// Classic desktop for TempleOS 5.03. Run in a fresh terminal.
+// Classic desktop for CalicOS. Run in a fresh terminal.
 I64 cdPick=0;
 Bool cdFramed=FALSE,cdPressed=FALSE;
 Bool cdMenu=FALSE,cdShow=FALSE;

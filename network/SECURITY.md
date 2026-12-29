@@ -4,13 +4,13 @@ Status: design only, 25 December 2026. Goes with [DESIGN.md](DESIGN.md) and [FIR
 
 ## The big difference
 
-Linux security is built on walls: between users, between programs, and between programs and the kernel. Most Linux advice is about keeping those walls standing. TempleOS has no walls and was never meant to.
+Linux security is built on walls: between users, between programs, and between programs and the kernel. Most Linux advice is about keeping those walls standing. CalicOS has no walls and was never meant to.
 
 So we can't copy Linux's approach. We put **one strong wall around the whole machine**, let very little through it, and assume that anything inside could be lost.
 
 ## Concern by concern
 
-| What Linux people worry about | In TempleOS | What we do |
+| What Linux people worry about | In CalicOS | What we do |
 |---|---|---|
 | Services listening for connections | One: SSH, added 26 Dec 2026 at Steve's request | Home network only, keys only, one connection. See [../ssh/README.md](../ssh/README.md) |
 | Mistakes with memory: reading or writing past the end | Same risk, worse result | One small packet reader, fixed buffers, a million damaged packets as a test |
@@ -36,7 +36,7 @@ Two lessons from recent Linux break-ins matter most here:
 
 1. **No door is safer than a locked door.** If we don't need it, we don't build it.
 2. **No by default.** Off until switched on, dropped unless allowed.
-3. **Two walls.** One inside TempleOS and one outside it. The outside one is the one we rely on.
+3. **Two walls.** One inside CalicOS and one outside it. The outside one is the one we rely on.
 4. **Assume it will be broken into.** Nothing private inside, nothing nearby in reach, and a clean copy ready.
 5. **Small enough to read.** One person should be able to read all the network code in an afternoon. If it grows past that, we cut something.
 6. **Fail closed.** Any error stops the traffic.

@@ -1,6 +1,6 @@
-# Write a TempleOS image to the USB stick and verify it, then boot it in the
+# Write a CalicOS image to the USB stick and verify it, then boot it in the
 # local VirtualBox VM TempleUSB. Run elevated:
-#   powershell -ExecutionPolicy Bypass -File tools\write-stick.ps1 -Image C:\path\templeos-abc123.raw
+#   powershell -ExecutionPolicy Bypass -File tools\write-stick.ps1 -Image C:\path\calicos-abc123.raw
 # Refuses any disk that is not the 231 GB "USB Flash Disk".
 param(
   [Parameter(Mandatory)] [string]$Image,

@@ -2,14 +2,14 @@
 //NetRand.HC - numbers a stranger can't guess.
 //
 //WHY: a DNS question or TCP connection is protected only by numbers that an attacker doesn't
-//know. TempleOS's own RandU64() is a simple formula mixed with a clock. Someone who sees a few of
+//know. CalicOS's own RandU64() is a simple formula mixed with a clock. Someone who sees a few of
 //its numbers may work out the next ones. It is fine for games, not for this.
 //
 //HOW: most processors since about 2012 have a hardware random generator, the RDRAND instruction.
 //We use that, and mix in the clock so that we don't rely on one source alone. Without RDRAND
-//there is only the clock and TempleOS's generator. Then net_rand_weak is TRUE, and NetRep says so.
+//there is only the clock and CalicOS's generator. Then net_rand_weak is TRUE, and NetRep says so.
 
-U8 *net_rdrand=NULL;	//Machine code, because TempleOS's assembler doesn't know RDRAND
+U8 *net_rdrand=NULL;	//Machine code, because CalicOS's assembler doesn't know RDRAND
 Bool net_rand_weak=TRUE;
 U64 net_rand_state=0;
 

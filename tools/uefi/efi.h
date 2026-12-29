@@ -1,4 +1,4 @@
-// Minimal UEFI definitions for the TempleOS loader (only what it uses).
+// Minimal UEFI definitions for the CalicOS loader (only what it uses).
 #pragma once
 typedef unsigned long long UINT64;
 typedef long long INT64;

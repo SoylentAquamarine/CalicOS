@@ -1,4 +1,4 @@
-# Long mode -> 32-bit protected mode, then into the TempleOS kernel at
+# Long mode -> 32-bit protected mode, then into the CalicOS kernel at
 # CORE0_32BIT_INIT, as if KStart16 had just switched to 32-bit mode.
 # Copied to 0x1000 and entered with interrupts off, after ExitBootServices.
 #   rcx = address of the kernel's SYS_GDT_PTR (10-byte limit/base)

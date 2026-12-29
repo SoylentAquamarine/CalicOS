@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the TempleOS source tree. Usage: analyze.py <path-to-TempleOS-checkout> > stats.json"""
+"""Measure the CalicOS source tree. Usage: analyze.py <path-to-CalicOS-checkout> > stats.json"""
 import json, os, re, sys
 
 root = sys.argv[1]

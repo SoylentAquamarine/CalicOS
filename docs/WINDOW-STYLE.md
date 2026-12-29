@@ -24,7 +24,7 @@ From `CDDraw`, `CDRound` and `CDPanel` in `desktop/Classic.HC`. The sizes are do
 | Text | Arial-like, smooth. Bold for names, normal for the rest |
 | Bottom line | Short help text |
 
-Colours are TempleOS's `WHITE`, `LTGRAY`, `DKGRAY`, `BLACK` and `BLUE`.
+Colours are CalicOS's `WHITE`, `LTGRAY`, `DKGRAY`, `BLACK` and `BLUE`.
 
 ## What to add
 
@@ -32,7 +32,7 @@ Colours are TempleOS's `WHITE`, `LTGRAY`, `DKGRAY`, `BLACK` and `BLUE`.
 - [ ] A window that isn't active has a gray title bar, so you always see which one you are typing in
 - [ ] Drag by the title bar, resize by the edges, double-click the title to maximise
 - [ ] The same scroll bars, buttons, menus, tabs, text boxes and message boxes in this style
-- [ ] The bottom line uses the same smooth font as the rest. Today it is still TempleOS's 8x8 font
+- [ ] The bottom line uses the same smooth font as the rest. Today it is still CalicOS's 8x8 font
 - [ ] The taskbar button has the same name as its window. Today it still says "Temple Tools"
 - [ ] Sizes grow with the screen, so it isn't tiny at 1440x900
 
@@ -45,7 +45,7 @@ Asked for by Steve on 28 December 2026. It is too tall. It should look like Wind
 | Bar | 52 high (`CD_TB`) | About 30. Windows 95 had 28 |
 | Buttons and clock box | 32 high | About 24, centred, 3 from the edges |
 | Start button | Square corners | Slightly rounded, like the template window (`CDRound`) |
-| Clock | TempleOS's 8x8 font, 24 hours with seconds | The smooth desktop font, as large as the Start text. 12 hours, minutes, AM or PM: `1:06 AM` |
+| Clock | CalicOS's 8x8 font, 24 hours with seconds | The smooth desktop font, as large as the Start text. 12 hours, minutes, AM or PM: `1:06 AM` |
 
 Done on 28 December 2026: [screenshot](../desktop/taskbar.png).
 
@@ -61,10 +61,10 @@ Done on 28 December 2026: [screenshot](../desktop/taskbar.png).
 
 The frame, title bar and buttons are drawn in **one place**, by the window manager. A program can't draw its own frame. That is what keeps all windows the same.
 
-- [ ] Terminal: this frame, white or dark inside, a clearer font. No TempleOS border, no scrolling title, no flashing colours
+- [ ] Terminal: this frame, white or dark inside, a clearer font. No CalicOS border, no scrolling title, no flashing colours
 - [ ] Files, Settings, Hardware, Display, Firewall and every other window of ours. `settings/IconWin.HC` has its own copy of the drawing code: replace it with the shared one
 - [ ] Help pages and the editor
-- [ ] Menus and message boxes that TempleOS opens itself
+- [ ] Menus and message boxes that CalicOS opens itself
 - [ ] Debugger and error windows. They must still work when the rest is broken, so keep a plain fallback there that only appears in a crash
 - [ ] Old programs and games get the standard frame too. What they draw inside stays theirs
 - [ ] **Then remove the old border code**, and check that nothing uses it

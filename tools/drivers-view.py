@@ -5,7 +5,7 @@ from subprocess import SubprocessError, run
 from tempfile import TemporaryDirectory
 
 VM, PORT = "TempleDrivers", 18096
-PAGE = b"""<!doctype html><title>TempleOS drivers</title>
+PAGE = b"""<!doctype html><title>CalicOS drivers</title>
 <style>body{margin:0;background:#101322;color:white;font:24px sans-serif;text-align:center}
 img{width:100vw;height:96vh;margin-top:2vh;object-fit:contain}[hidden]{display:none}</style>
 <div id="msg">Connecting to the driver test machine...</div><img hidden>

@@ -104,7 +104,7 @@ Decided by Steve on 28 December 2026: settings go in one place, as on Linux, so 
 - [ ] The most important files get a checksum, so a change made from outside CalicOS is noticed
 - [ ] **This only holds for programs in ring 3.** An old ring 0 program can go around it. So put the folder in place now, and the locks come alive with [ring 3](PROTECTION.md)
 
-### Removing TempleOS's own registry
+### Removing CalicOS's own registry
 
 `~/Registry.HC.Z` is a file of Calico C code. Every read **runs** it (`RegExe` in `Adam/ARegistry.HC`), and part of it runs at each start. Anything that can write to it can take over the system.
 

@@ -1,8 +1,8 @@
-# TempleOS networking: guide to the code
+# CalicOS networking: guide to the code
 
 Start here if you are reviewing or changing this. It is early work, and we expect to redesign parts of it.
 
-**What works:** TempleOS gets an address by itself, looks up names, pings, and opens connections (TCP) to other machines. It can fetch a plain web page and show it as text. **What doesn't:** no browser, and a temporary fence stops it from reaching anything outside the test network 10.77.0.x and the home network 10.0.0.x. **Incoming connections** (26 Dec 2026): only the SSH port, only from the home network, see [../ssh/README.md](../ssh/README.md).
+**What works:** CalicOS gets an address by itself, looks up names, pings, and opens connections (TCP) to other machines. It can fetch a plain web page and show it as text. **What doesn't:** no browser, and a temporary fence stops it from reaching anything outside the test network 10.77.0.x and the home network 10.0.0.x. **Incoming connections** (26 Dec 2026): only the SSH port, only from the home network, see [../ssh/README.md](../ssh/README.md).
 
 | Read | For |
 |---|---|
@@ -26,22 +26,22 @@ Start here if you are reviewing or changing this. It is early work, and we expec
 | `NetCfg.HC` | Settings, and how we get and keep an address | Working, tested |
 | `NetTCP.HC` | Connections: reliable, in order, outgoing only | Working, tested |
 | `NetText.HC` | Shows text from outside without letting it do anything. `NetFetch` | Working, tested |
-| `NetTCPTest.HC` | TCP tests, run inside TempleOS | Working |
+| `NetTCPTest.HC` | TCP tests, run inside CalicOS | Working |
 | `NetCmd.HC` | The commands people type | Working, tested |
 | `NetWin.HC` | The network card's menu in the Hardware window | Working, tested |
 | `../drivers/HwWin.HC`, `SoundWin.HC` | The Hardware window, and the sound card's menu | Working. The sound menu's tone button isn't tested |
 | `MakeNet.HC` | Loads only the parts that touch no hardware, for tests | Working |
 | `MakeNetAll.HC` | Loads everything | Working |
-| `NetTest.HC` | Tests, run inside TempleOS | Working |
+| `NetTest.HC` | Tests, run inside CalicOS | Working |
 | `../drivers/E1000.HC` | Intel network card: start, stop, send, receive | Working in VirtualBox |
 | `../tools/net_vectors.py` | Makes test packets with the right answers | Working |
 | `../tools/net-test.sh` | Runs the packet tests in the test VM | Working |
 | `../tools/net-card.sh` | Plugs in the virtual card and checks that the driver finds it | Working |
 | `../tools/net_peer.py` | Builds and runs TempleNet, the Linux VM we talk to | Working |
 
-| `../tools/net-boot.sh`, `net-do.sh` | Start both VMs with everything loaded, then type commands into TempleOS | Working |
+| `../tools/net-boot.sh`, `net-do.sh` | Start both VMs with everything loaded, then type commands into CalicOS | Working |
 | `../tools/net-tcp.sh`, `net_tcp_server.py` | The TCP tests, and the Linux side of them | Working |
-| `../tools/net_flood.py` | Linux floods TempleOS with junk and lies | Working |
+| `../tools/net_flood.py` | Linux floods CalicOS with junk and lies | Working |
 
 Still to write: the firewall.
 
@@ -57,7 +57,7 @@ Hardware;                    //Double-click the network card
 NetDown;                     //Off
 ```
 
-| TempleOS | Windows | Linux |
+| CalicOS | Windows | Linux |
 |---|---|---|
 | `NetUp;` `NetDown;` | Enable, Disable | `ifup`, `ifdown` |
 | `NetRep;` | `ipconfig /all` | `ip addr` |
@@ -100,9 +100,9 @@ Run on 25 December 2026 in VirtualBox. The first five use no network. The rest u
 
 | Test | Result |
 |---|---|
-| 20,755 prepared packets, good and bad. TempleOS and a separate Python checker must agree on every field | All agree |
+| 20,755 prepared packets, good and bad. CalicOS and a separate Python checker must agree on every field | All agree |
 | 3,000,000 packets damaged at random | Nothing read or written outside the packet that the test could see. No crash |
-| 20,707 DHCP and DNS messages, including old tricks such as names that jump in circles | TempleOS and Python agree on all |
+| 20,707 DHCP and DNS messages, including old tricks such as names that jump in circles | CalicOS and Python agree on all |
 | 1,000,000 DHCP and DNS messages damaged at random | No crash, nothing read or written outside that the test could see |
 | 10,000 packets built with random contents and read back, some into buffers that are too small | All right. Nothing written outside |
 | Six deliberate mistakes planted in copies of the code | All six noticed |
@@ -112,7 +112,7 @@ Run on 25 December 2026 in VirtualBox. The first five use no network. The rest u
 | Ping to 8.8.8.8 | Refused. Linux saw nothing leave |
 | 20,000 junk and forged frames in 0.3 seconds | All 20,000 collected, none accepted. Pings still worked |
 | 8,000 of those claimed to be TempleNet's address with a false card address | Not believed. The right one was kept |
-| Linux asks for TempleOS after `NetDown` | No answer |
+| Linux asks for CalicOS after `NetDown` | No answer |
 | Get an address from Linux's DHCP server | 10.77.0.77, with mask, gateway and name server |
 | No DHCP server | Chose 169.254.176.76, and could ping another 169.254 machine |
 | The server comes back, `NetRenew` | Got 10.77.0.77 again |
@@ -126,7 +126,7 @@ Run on 25 December 2026 in VirtualBox. The first five use no network. The rest u
 
 ### TCP
 
-Against Linux 7.3 in TempleNet. Every byte of every transfer is checked. Faults are made inside TempleOS, between the card driver and the network code, in both directions.
+Against Linux 7.3 in TempleNet. Every byte of every transfer is checked. Faults are made inside CalicOS, between the card driver and the network code, in both directions.
 
 | Test | Result |
 |---|---|
@@ -142,14 +142,14 @@ Against Linux 7.3 in TempleNet. Every byte of every transfer is checked. Faults 
 | 5,000 connections with 0.5% of each fault | 5,000 right. Memory use unchanged |
 | A page full of DolDoc commands, `%` signs and control characters | Shown as plain text. Nothing ran |
 
-**A bug these tests found:** about 1 connection in 500 failed. TempleOS had picked a port that Linux still remembered from an earlier connection, and Linux ignored our reset on purpose (RFC 1337). Now we call again from another port. Only a long test with a recording of the traffic showed it.
+**A bug these tests found:** about 1 connection in 500 failed. CalicOS had picked a port that Linux still remembered from an earlier connection, and Linux ignored our reset on purpose (RFC 1337). Now we call again from another port. Only a long test with a recording of the traffic showed it.
 
 What the tests **don't** prove:
 
 - The Python checker was written by the same author from the same understanding of the standards. A shared misunderstanding would not show. Packets recorded from real computers should be added.
 - The false answers in the flood had to guess a port and a number. Someone who can read our traffic doesn't have to guess. Only encryption solves that.
 - Not tested: a DHCP server that says no, a lease that runs out, two machines wanting the same private address, trying DHCP again after 5 minutes, two name servers.
-- The flood test ran while TempleOS was collecting packets. A busy program would lose some.
+- The flood test ran while CalicOS was collecting packets. A busy program would lose some.
 - A read past the end that doesn't change the answer goes unnoticed.
 - Nothing is known yet about a real network card.
 
@@ -159,7 +159,7 @@ Two virtual machines on a private virtual network, `temple-test`. Nothing else i
 
 | Machine | Address | What it does |
 |---|---|---|
-| TempleDrivers | from DHCP | TempleOS with a virtual Intel card |
+| TempleDrivers | from DHCP | CalicOS with a virtual Intel card |
 | TempleNet | 10.77.0.1 | Alpine Linux 3.25.1. Gives out addresses 10.77.0.50 to 99, answers the name `test.temple`, serves one web page, records traffic with `tcpdump` |
 
 ```bash
@@ -168,7 +168,7 @@ python3 net_peer.py run 'tcpdump -c 5 -n -i eth0'
 python3 net_peer.py stop
 ```
 
-Checked on 25 December 2026: its address, names and web page work from inside it. It can't reach the internet or the laptop, and the laptop can't reach it. TempleOS can ping it.
+Checked on 25 December 2026: its address, names and web page work from inside it. It can't reach the internet or the laptop, and the laptop can't reach it. CalicOS can ping it.
 
 ## Decisions, and why
 

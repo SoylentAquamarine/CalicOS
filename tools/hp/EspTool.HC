@@ -1,4 +1,4 @@
-//EspTool.HC - read and write blocks of the HP NVMe's EFI partition (FAT16, which TempleOS
+//EspTool.HC - read and write blocks of the HP NVMe's EFI partition (FAT16, which CalicOS
 //cannot mount) over SSH, for tools/hp/esp-update.sh. Every access is checked to stay inside
 //the partition, and every write is read back and compared.
 //  ExeFile("C:/Home/EspTool.HC");  EspDump(0,8);  EspWrite(5,"00ff...");  EspSha(0,300);

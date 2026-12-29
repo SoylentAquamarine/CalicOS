@@ -1,6 +1,6 @@
 //NetTCPTest.HC - tests TCP against real Linux. Run it with tools/net-tcp.sh.
 //
-//A bad network is imitated INSIDE TempleOS, between the card driver and the Net task: packets are
+//A bad network is imitated INSIDE CalicOS, between the card driver and the Net task: packets are
 //lost, repeated and swapped, in both directions. The code under test is not changed for that.
 //The other side is tools/net_tcp_server.py, which runs in TempleNet.
 //

@@ -13,13 +13,13 @@ Status: first design, 27 December 2026. Nothing here is built. Steve set the dir
 
 ## In plain words
 
-The processor has levels, called rings. Ring 0 can do anything. Ring 3 can only use its own memory, and has to ask the system for everything else. Windows, Linux and macOS all use these two. TempleOS uses only ring 0.
+The processor has levels, called rings. Ring 0 can do anything. Ring 3 can only use its own memory, and has to ask the system for everything else. Windows, Linux and macOS all use these two. CalicOS uses only ring 0.
 
 **The honest limit:** any program in ring 0 can get past everything on this page. So real protection covers only what runs in ring 3, and gets better as more moves there.
 
 ## Part 1: Ring 3
 
-### What TempleOS already has
+### What CalicOS already has
 
 - Ring 3 entries in its processor tables, and a small demo that enters ring 3 and comes back (`Demo/Lectures/Ring3.HC`).
 - A separate stack for coming back into ring 0, for each core (`TSSNew` in `Kernel/MultiProc.HC`).
@@ -39,7 +39,7 @@ The processor has levels, called rings. Ring 0 can do anything. Ring 3 can only 
 | CalicOS extras (windows, sound) | Their own number range, well away from Linux's | No clashes |
 | C library | [musl](https://musl.libc.org/about.html), MIT licence, unchanged if possible | Replaces writing our own. It needs only Linux's system calls |
 | Program files | ELF, self-contained, able to load at any address (static-PIE) | No separate libraries to manage |
-| Memory | Each program gets its own page tables. The kernel stays where it is. Programs are placed far above it | TempleOS uses the low addresses for itself. Ordinary Linux programs expect to load there, so they must be built as static-PIE |
+| Memory | Each program gets its own page tables. The kernel stays where it is. Programs are placed far above it | CalicOS uses the low addresses for itself. Ordinary Linux programs expect to load there, so they must be built as static-PIE |
 | Protection | Kernel memory closed to ring 3. A program's data can't be run as code, and its code can't be changed | Standard practice |
 | Pointers from programs | Checked and copied before use, every time | The commonest way a kernel is broken into |
 | Files and network | Each program has a list of what it may reach. The system checks it | The browser gets the internet but not your files |
@@ -53,11 +53,11 @@ The processor has levels, called rings. Ring 0 can do anything. Ring 3 can only 
 Roadmap item 9 is these, in order (plan of 28 December 2026). Each is tested in QEMU, then on the
 HP and the MacBook, before the next.
 
-1. [x] **Close kernel memory to ring 3.** Done 28 Dec 2026 (28adc8c), on the HP and the MacBook too. `tools/dev/Ring3Test.HC` in QEMU: before, ring 3 wrote kernel memory (+2); after, its first instruction is a page fault (+1), and the system carries on. TempleOS maps all memory once, the same address as the
+1. [x] **Close kernel memory to ring 3.** Done 28 Dec 2026 (28adc8c), on the HP and the MacBook too. `tools/dev/Ring3Test.HC` in QEMU: before, ring 3 wrote kernel memory (+2); after, its first instruction is a page fault (+1), and the system carries on. CalicOS maps all memory once, the same address as the
    physical one, in 2 MB pages, every one marked as open to ring 3 (`0x87` in
    `Kernel/Mem/PageTables.HC`, `0x197` for the uncached device mappings in `MemPhysical.HC` and
    our `MmioMap`). The user bit goes from all of them. Check: everything still works, and
-   TempleOS's own ring 3 demo (`Programs/Examples/Lectures/Ring3.HC`) now stops with a page fault.
+   CalicOS's own ring 3 demo (`Programs/Examples/Lectures/Ring3.HC`) now stops with a page fault.
 2. [~] **An address space for each ring 3 program.** Prototype working in QEMU (`ring3/R3.HC`, one program at a time). Its own top-level page table, sharing the
    kernel's entries (still closed to ring 3), plus its own pages from 512 GB up, open to it. The
    task switcher loads it when it switches to that program, and the kernel's when it leaves.
@@ -81,7 +81,7 @@ HP and the MacBook, before the next.
      `syscall`) first sets both back from a known place, such as the top of the program's kernel
      stack, and puts the program's own FS back on the way out (musl keeps its thread data there).
    - **Other ways into the debugger:** the trap flag (single step, vector 1) and unmasked SSE or
-     x87 floating-point errors (19, 16) from ring 3 reach TempleOS's own handlers. They must end
+     x87 floating-point errors (19, 16) from ring 3 reach CalicOS's own handlers. They must end
      the program instead, like the four faults already handled.
    - Then: read kernel memory, use forbidden instructions, pass bad pointers, loop
    for ever. Each is stopped, and the system carries on.
@@ -134,7 +134,7 @@ What it protects against: someone who sits down at the machine, starts it from a
 
 ### No more terminal windows
 
-The cause is known. TempleOS opens **two terminal windows** at every start (`StartUpTasks` in `HomeSys.HC`). The first one runs `Once.HC`, and that starts our desktop. So the terminals are always seen first.
+The cause is known. CalicOS opens **two terminal windows** at every start (`StartUpTasks` in `HomeSys.HC`). The first one runs `Once.HC`, and that starts our desktop. So the terminals are always seen first.
 
 - [x] Start the desktop directly from the system's own start-up, and don't open the two terminals (28 Dec 2026: one window, `StartUpTasks` changed by tools/remove_features.py; boot menu 2 and 3 keep the two terminals)
 - [x] Show one plain screen with the CalicOS logo from the moment the kernel starts until the desktop is ready. Start-up messages go to the boot log (28 Dec 2026: `BootLogoDraw`, a simple panel for now; the real logo comes with full colour)
@@ -157,7 +157,7 @@ Asked for by Steve on 28 December 2026. `BootLogoDraw` already covers the start-
 1. Power on, logo, login screen: the names, a password box, a Guest button (when it is real), restart and switch off.
 2. After the password: straight to the desktop.
 3. Lock screen: by hand, and after a time without use.
-4. The keys TempleOS reacts to everywhere (Ctrl-Alt-T opens a terminal, Ctrl-Alt-X ends a program, Ctrl-Alt-D opens the debugger) must do nothing on the login and lock screens.
+4. The keys CalicOS reacts to everywhere (Ctrl-Alt-T opens a terminal, Ctrl-Alt-X ends a program, Ctrl-Alt-D opens the debugger) must do nothing on the login and lock screens.
 5. First start on a new machine: make the Owner account.
 
 ### Claude Code must not be locked out

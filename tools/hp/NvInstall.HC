@@ -1,4 +1,4 @@
-//NvInstall.HC - put TempleOS on the HP's NVMe: copy the USB stick we booted from to the
+//NvInstall.HC - put CalicOS on the HP's NVMe: copy the USB stick we booted from to the
 //NVMe, block for block, from block 0 to the end of the stick's last partition. On the way the
 //kernel's boot tag (TEMPLEOS-ON- then USB!) becomes ...NVME, so a kernel loaded from the
 //NVMe mounts the NVMe first as C (see DskNVMe.HC, BootOnNVMe).
@@ -116,7 +116,7 @@ U0 NvInstallTask(I64 dummy=0)
   nvi_total=end;
   StrPrint(nvi_msg,"copying %d blocks (%d MB)",end,end>>11);
   //The first chunk (block 0: the partition table) last, so an unfinished copy does not look
-  //like a TempleOS disk.
+  //like a CalicOS disk.
   nvi_done=NVI_CHUNK;
   while (nvi_done<end) {
     n=end-nvi_done;
@@ -184,7 +184,7 @@ public U0 NvInstallWhere()
 }
 
 //================================ New layout: C 27 GB, D 1 GB, EFI 32 MB, data (the rest)
-//NvRelayout writes a new partition table on the NVMe, formats the partitions with TempleOS's
+//NvRelayout writes a new partition table on the NVMe, formats the partitions with CalicOS's
 //own FAT32 formatter, copies the stick's C and D onto them file by file, marks their kernels,
 //and copies the stick's EFI partition (block for block, kernel marked). ERASES the NVMe.
 //Run from the stick, like NvInstall:  ExeFile(...);  then  NvRelayout;  then  NvInstallRep;
@@ -194,7 +194,7 @@ public U0 NvInstallWhere()
 // 1. block 0 of the NVMe is zeroed first: no partition table, so the firmware skips the NVMe
 //    (legacy and UEFI) and boots the stick;
 // 2. format, copy, mark the kernels;
-// 3. the legacy boot chain is rebuilt for the new places. TempleOS's three boot stages find
+// 3. the legacy boot chain is rebuilt for the new places. CalicOS's three boot stages find
 //    each other by block number (MBR -> BootMHD2.BIN.C -> partition boot record ->
 //    Kernel.BIN.C), and a file copy moves everything. BootHDIns and BootMHDIns can't be used:
 //    they only talk to ATA disks. So their steps are done here through the NVMe transport;
@@ -251,7 +251,7 @@ I64 NvITagFile(U8 *name)
 }
 
 I64 NvIFileBlk(U8 *name,I64 *_size=NULL)
-{//Disk block where a file starts, or 0. name begins with "X:/". Only for .C files: TempleOS
+{//Disk block where a file starts, or 0. name begins with "X:/". Only for .C files: CalicOS
 //keeps those in one piece (FileAttr: RS_ATTR_CONTIGUOUS), which the boot loaders rely on.
   CDirEntry de;
   I64 res;

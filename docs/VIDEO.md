@@ -40,9 +40,9 @@ other programs
  framebuffer  VGA   chip drivers: VirtualBox first, HP and MacBook later
 ```
 
-TempleOS has all of this mixed together in its core, with 640x480 and 16 colours assumed throughout. Separating the parts and removing that assumption is most of the work.
+CalicOS has all of this mixed together in its core, with 640x480 and 16 colours assumed throughout. Separating the parts and removing that assumption is most of the work.
 
-Linux splits the job into separate programs that send each other messages (X server, window manager, desktop). We don't need that. All three parts live inside the one system, and programs call them directly. That is simpler and suits TempleOS. The price: until there are walls between programs, a bad program can take the screen down with it.
+Linux splits the job into separate programs that send each other messages (X server, window manager, desktop). We don't need that. All three parts live inside the one system, and programs call them directly. That is simpler and suits CalicOS. The price: until there are walls between programs, a bad program can take the screen down with it.
 
 - Programs ask the layer how big the screen is. Nobody assumes 640x480.
 - Display drivers register with `HwBus`, the way sound and network cards do. If no chip driver claims the card, the framebuffer driver is used.

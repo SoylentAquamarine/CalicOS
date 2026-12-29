@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Make test packets for the TempleOS network code, with the right answer for each.
+"""Make test packets for the CalicOS network code, with the right answer for each.
 
   net_vectors.py OUT.BIN [count]
 
 check() is a second, separate version of the rules in network/NetPkt.HC, written from the
-standards (RFC 768, 791, 792, 826, 1071, 9293). TempleOS must agree with it on every field.
+standards (RFC 768, 791, 792, 826, 1071, 9293). CalicOS must agree with it on every field.
 When a rule changes, change both. Record layout and hash are described in NetTest.HC.
 """
 import random, struct, sys

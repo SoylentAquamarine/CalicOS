@@ -73,7 +73,7 @@ with tempfile.TemporaryDirectory() as folder:
     if args.main_source:
         source = args.main_source.resolve()
         # The folder layout (docs/FILE-LAYOUT.md): the system's code under System, settings
-        # under etc, and only Once.HC (which TempleOS runs by name) in Home.
+        # under etc, and only Once.HC (which CalicOS runs by name) in Home.
         system = Path(folder) / "System"
         dirs = {"drivers": "Drivers", "settings": "Settings", "network": "Network",
                 "help": "Help", "ssh": "Network/Ssh", "ring3": "Ring3"}

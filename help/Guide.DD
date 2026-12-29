@@ -1,6 +1,6 @@
 $WW,1$$FG,5$$TX+CX,"What is new"$$FG$
 
-This TempleOS has parts that Terry's original doesn't. His own files are not changed, and everything he wrote still works the same way.
+CalicOS has parts that Terry's original doesn't. His own files are not changed, and everything he wrote still works the same way.
 
 $MA-X+PU,"Settings",LM="Guide(\"Settings\");\n"$  Mouse, keyboard, clock, sound and more
 $MA-X+PU,"Network",LM="Guide(\"Network\");\n"$   Turn it on, get an address, solve problems
@@ -18,4 +18,4 @@ $FG,2$<F1>$FG$       Terry's own help
 
 $FG,5$Good to know$FG$
 
-In a TempleOS menu, $FG,2$<ESC>$FG$ chooses the line that is marked. That is why Close is always the first line in our menus.
+In a CalicOS menu, $FG,2$<ESC>$FG$ chooses the line that is marked. That is why Close is always the first line in our menus.

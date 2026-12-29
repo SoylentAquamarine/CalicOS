@@ -189,7 +189,7 @@ fix('Adam/Opt/Boot/BootMHDIns.HC',[(r"""      j=0;
 # end on a 2 MB boundary (HP: 0x25F340000) the uncached alias, placed just below
 # the top, is misaligned and every uncached access (VGA, HPET, LAPIC, xHCI,
 # NVMe) lands 1.25 MB off. Always round up to 1 GB.
-# Ring 3, step 1 (docs/PROTECTION.md): no page is open to ring 3 any more. TempleOS marked every
+# Ring 3, step 1 (docs/PROTECTION.md): no page is open to ring 3 any more. CalicOS marked every
 # 2 MB page with the user bit (bit 2: 0x87), so a ring 3 program could read and change everything.
 # Now 0x83: present, writable, 2 MB, ring 0 only. Ring 3 programs get their own pages (step 2).
 fix('Kernel/Mem/PageTables.HC',[
@@ -267,7 +267,7 @@ U0 WinZBufFill(CTask *task)\n'''),
  ('''    if (task->win_bottom+1<TEXT_ROWS)
       b=task->win_bottom+1;''','''    if (task->win_bottom+MaxI64(wf_bot,1)<TEXT_ROWS)
       b=task->win_bottom+MaxI64(wf_bot,1);''')])
-# A document whose picture is missing: TempleOS printed "Bin Not Found" straight onto the screen
+# A document whose picture is missing: CalicOS printed "Bin Not Found" straight onto the screen
 # with interrupts off for 3 s each time, which froze the mouse and everything else (the Music
 # shortcut did it over and over). Say it in the system log instead, naming the document.
 fix('Adam/DolDoc/DocBin.HC',[
@@ -608,7 +608,7 @@ km.write_text(k,encoding='latin1')
 # Video step 3 (docs/VIDEO.md): draw at the screen's own size. The kernel has gr_width and
 # gr_height, set at start-up from the UEFI framebuffer (GrSizeInit, in Display.HC below), and
 # its own files use them in place of GR_WIDTH/GR_HEIGHT. KernelA.HH keeps the 640x480 defines:
-# Adam replaces them with the kernel's values when it finds them (GrGlbls.HC), as TempleOS
+# Adam replaces them with the kernel's values when it finds them (GrGlbls.HC), as CalicOS
 # already does for TEXT_COLS, and keeps 640x480 on a kernel without them. The build machine
 # boots its old kernel with the new Adam files once, so both must work.
 fix('Kernel/KGlbls.HC',[('CTextGlbls\ttext;','CTextGlbls\ttext;\nI64 gr_width=640,gr_height=480; //The drawing size. See GrSizeInit')])

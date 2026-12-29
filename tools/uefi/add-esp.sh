@@ -1,7 +1,7 @@
 #!/bin/sh
-# Add an EFI System Partition (type 0xEF, 32 MB, FAT16) to a TempleOS image, after its last
+# Add an EFI System Partition (type 0xEF, 32 MB, FAT16) to a CalicOS image, after its last
 # partition, as MBR entry 3. It holds \EFI\BOOT\BOOTX64.EFI and a copy of \Kernel.BIN.C from
-# partition C, because the loader loads the kernel from its own volume. TempleOS ignores type
+# partition C, because the loader loads the kernel from its own volume. CalicOS ignores type
 # 0xEF, so C and D stay as they are. HP firmware boots an internal disk only from such a
 # partition. Run on linuxbox:  sh add-esp.sh IMAGE BOOTX64.EFI
 set -eu

@@ -1,10 +1,10 @@
 # Hardware drivers: plan
 
-Goal: let TempleOS use sound cards, and later other devices, in the way TempleOS already does things. Small Calico C files, compiled from source, no separate driver format.
+Goal: let CalicOS use sound cards, and later other devices, in the way CalicOS already does things. Small Calico C files, compiled from source, no separate driver format.
 
 Branch: `drivers/foundation`. Tested on 25 December 2026 in VirtualBox 7.2.8 on TempleOS 5.03.
 
-## What TempleOS has now
+## What CalicOS has now
 
 - The kernel can read and write PCI settings (`PCIReadU16` and others in `Kernel/PCIBIOS.HC`).
 - `PCIRep` in `Adam/DevInfo.HC` lists PCI devices by name. Nothing connects a device to a driver.
@@ -22,12 +22,12 @@ your program  ->  sound functions  ->  driver (SB16, AC97 ...)  ->  hardware
 - `HwBus.HC` keeps two lists, devices and drivers. A driver registers itself with `HwDriverAdd`, saying which devices it wants. `HwScan` finds devices and asks the matching drivers in turn. The first to say yes gets it.
 - **PCI cards are found by scanning.** Each has a maker and model number.
 - **Old ISA cards can't be listed.** A driver has to look for its own card. **The Sound Blaster 16 is one of these**, so it doesn't appear in a PCI scan.
-- What programs use is called `Sound` (`Sound.HC`). The layer under it starts with `Hw`, because `Drv` already means a disk drive in TempleOS.
+- What programs use is called `Sound` (`Sound.HC`). The layer under it starts with `Hw`, because `Drv` already means a disk drive in CalicOS.
 - It is an add-on, loaded by the Adam task. The kernel is unchanged, so going back is easy.
 
 ## Working now
 
-Tested on 25 December 2026 with `tools/sound-test.sh`. It plays tones in TempleOS, records what the emulated card puts out, and measures the recording.
+Tested on 25 December 2026 with `tools/sound-test.sh`. It plays tones in CalicOS, records what the emulated card puts out, and measures the recording.
 
 | Test | Sound Blaster 16 | AC97 |
 |---|---|---|
@@ -75,12 +75,12 @@ Shared, so agree first: `README.md`, `tools/redsea_iso.py`, and the VM's start-u
 ## Learned the hard way
 
 - **Calico C does `>>` and `<<` before `*`.** `a*b>>8` means `a*(b>>8)`. Use brackets.
-- The Sound Blaster can only read memory below 16 MB, and TempleOS hands out memory from higher up. Its buffer is at 0x80000, which was unused after start-up when we looked.
+- The Sound Blaster can only read memory below 16 MB, and CalicOS hands out memory from higher up. Its buffer is at 0x80000, which was unused after start-up when we looked.
 - Interrupt code must use integer math only.
 
 ## Testing
 
-`tools/drivers-test.sh` runs on the Arch laptop. It uses its own VM, `TempleDrivers`, cloned from the unmodified `rebuilt-stock` snapshot, and never touches TempleOS or TempleClassic. Copy `drivers/` to `~/drivers-src` first. It tests each sound card and saves screenshots.
+`tools/drivers-test.sh` runs on the Arch laptop. It uses its own VM, `TempleDrivers`, cloned from the unmodified `rebuilt-stock` snapshot, and never touches CalicOS or TempleClassic. Copy `drivers/` to `~/drivers-src` first. It tests each sound card and saves screenshots.
 
 `tools/drivers-view.py` shows that VM's screen to the Roku hub on the same laptop, on port 18096. It is view only, and only that laptop can reach it.
 

@@ -8,14 +8,14 @@
 #  MBR -> stage 2 -> boot record -> kernel chain.
 # Run from the repo root in Git Bash after tools/build-image.sh.
 set -euo pipefail
-R=Projects/templeos
+R=Projects/calicos
 ssh() { command ssh -o BatchMode=yes linuxbox "$@"; }
-tssh() { command ssh -o BatchMode=yes -o ConnectTimeout=20 templeos-qemu "$@"; }
+tssh() { command ssh -o BatchMode=yes -o ConnectTimeout=20 calicos-qemu "$@"; }
 command scp -q tools/nvme-install/NvInstall.HC linuxbox:/tmp/NvInstall.HC
 
 boot() { # boot BOOTDEV [legacy]: stick or nvme; legacy = SeaBIOS instead of OVMF, and no stick
   local FWO='-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/x64/OVMF_CODE.4m.fd -drive if=pflash,format=raw,file=/tmp/nv-vars.fd'
-  local STO='-device qemu-xhci,id=xhci -drive if=none,id=stick,file=$HOME/Projects/templeos/nvtest/stick.raw,format=raw -device usb-storage,bus=xhci.0,drive=stick$SB'
+  local STO='-device qemu-xhci,id=xhci -drive if=none,id=stick,file=$HOME/Projects/calicos/nvtest/stick.raw,format=raw -device usb-storage,bus=xhci.0,drive=stick$SB'
   [ "${2:-}" = legacy ] && { FWO=; STO=; }
   ssh "cd ~/$R; [ -f /tmp/qm.pid ] && kill \$(cat /tmp/qm.pid) 2>/dev/null; sleep 1; rm -f /tmp/qm.sock
 SB=; NB=; [ $1 = stick ] && SB=,bootindex=1; [ $1 = nvme ] && NB=,bootindex=1
@@ -23,7 +23,7 @@ qemu-system-x86_64 -accel kvm -accel tcg -cpu max -m 2048 \
   $FWO \
   -pidfile /tmp/qm.pid -display none -monitor unix:/tmp/qm.sock,server,nowait -daemonize \
   $STO \
-  -drive if=none,id=nv,file=\$HOME/Projects/templeos/nvtest/nvme.raw,format=raw -device nvme,drive=nv,serial=TEMPLENV\$NB \
+  -drive if=none,id=nv,file=\$HOME/Projects/calicos/nvtest/nvme.raw,format=raw -device nvme,drive=nv,serial=TEMPLENV\$NB \
   -netdev user,id=n0,net=10.0.0.0/24,dhcpstart=10.0.0.50,hostfwd=tcp::2222-:22 -device e1000,netdev=n0
 sleep 14; echo 'sendkey 1' | socat - UNIX-CONNECT:/tmp/qm.sock >/dev/null"
 }
@@ -33,9 +33,9 @@ wait_ssh() {
 }
 
 echo "== prepare stick (img.raw + NvInstall.HC) and a blank NVMe"
-ssh "cd ~/$R; cp img.raw \$HOME/Projects/templeos/nvtest/stick.raw; sh uefi/add-esp.sh \$HOME/Projects/templeos/nvtest/stick.raw uefi/BOOTX64.EFI; truncate -s 0 \$HOME/Projects/templeos/nvtest/nvme.raw; truncate -s ${NVSIZE:-3G} \$HOME/Projects/templeos/nvtest/nvme.raw
+ssh "cd ~/$R; cp img.raw \$HOME/Projects/calicos/nvtest/stick.raw; sh uefi/add-esp.sh \$HOME/Projects/calicos/nvtest/stick.raw uefi/BOOTX64.EFI; truncate -s 0 \$HOME/Projects/calicos/nvtest/nvme.raw; truncate -s ${NVSIZE:-3G} \$HOME/Projects/calicos/nvtest/nvme.raw
 cp /usr/share/OVMF/x64/OVMF_VARS.4m.fd /tmp/nv-vars.fd
-sudo mkdir -p /mnt/nv; sudo mount -o loop,offset=32256 \$HOME/Projects/templeos/nvtest/stick.raw /mnt/nv
+sudo mkdir -p /mnt/nv; sudo mount -o loop,offset=32256 \$HOME/Projects/calicos/nvtest/stick.raw /mnt/nv
 sudo cp /tmp/NvInstall.HC /mnt/nv/Home/NvInstall.HC; sudo umount /mnt/nv"
 
 echo "== 1. boot from the stick, install"

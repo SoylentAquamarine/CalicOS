@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TempleNet: a small Alpine Linux VM for TempleOS to talk to, on a private virtual network.
+"""TempleNet: a small Alpine Linux VM for CalicOS to talk to, on a private virtual network.
 
   net_peer.py build            download Alpine, check it, install the VM (needs the internet)
   net_peer.py start | stop
@@ -10,13 +10,13 @@ VMs plugged into it can use it: not the laptop, the home network or the internet
 
 TempleNet is 10.77.0.1. It gives out addresses (DHCP), answers names (DNS: test.temple) and serves
 one plain web page. The internet is connected only while "build" installs it, before it ever
-shares a network with TempleOS. Root has no password: the only way in is its serial console, a
+shares a network with CalicOS. Root has no password: the only way in is its serial console, a
 socket file that only this laptop user can open.
 """
 import hashlib, os, re, socket, subprocess, sys, time, urllib.request
 
 VM, NET = 'TempleNet', 'temple-test'
-HOME = os.path.expanduser('~/Projects/templeos'); SOCK = f'{HOME}/vm/templenet.sock'; DISK = f'{HOME}/vm/{VM}/{VM}.vdi'
+HOME = os.path.expanduser('~/Projects/calicos'); SOCK = f'{HOME}/vm/templenet.sock'; DISK = f'{HOME}/vm/{VM}/{VM}.vdi'
 ISO = 'alpine-virt-3.25.1-x86_64.iso'
 URL = 'https://dl-cdn.alpinelinux.org/alpine/v3.25/releases/x86_64/' + ISO
 SHA = '898a1dbca84095f8d154feb34c190d2e7d0c158057bf4013b41b666212d57352'

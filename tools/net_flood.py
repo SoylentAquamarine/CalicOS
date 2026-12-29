@@ -1,8 +1,8 @@
-"""Throw junk and forged frames at TempleOS. Runs INSIDE TempleNet, on the private network only.
+"""Throw junk and forged frames at CalicOS. Runs INSIDE TempleNet, on the private network only.
 
   python3 net_flood.py CARD-ADDRESS [frames] [seconds] [address]
 
-The frames are spread over the seconds. "address" is the one TempleOS has now.
+The frames are spread over the seconds. "address" is the one CalicOS has now.
 """
 import os, random, socket, struct, sys, time
 

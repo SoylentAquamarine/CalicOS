@@ -141,7 +141,7 @@ SetNumLoad;
 //================================ Menus
 
 public CDoc *SetMenu(U8 *title,U8 *fmt,...)
-{//Begin a small menu. "Close" is first and marked, because in TempleOS ESC chooses the marked
+{//Begin a small menu. "Close" is first and marked, because in CalicOS ESC chooses the marked
 //line. Then add lines with DocPrint() and call SetMenuRun().
   U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
   CDoc *doc=DocNew;

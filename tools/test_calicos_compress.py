@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare packed sources with a built TempleOS disk tree (pass its D directory)."""
+"""Compare packed sources with a built CalicOS disk tree (pass its D directory)."""
 import argparse
 from pathlib import Path
 from time import perf_counter
@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from tos_compress import compress, expand
+from calicos_compress import compress, expand
 
 
 def main():

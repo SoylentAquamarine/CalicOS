@@ -2,7 +2,7 @@
 # Start TempleNet and TempleDrivers on the private test network, with drivers and network code loaded.
 # Runs on the Arch laptop. Copy network/ to ~/network-src , drivers/ to ~/drivers-src and settings/ to ~/settings-src first.
 # After this, net-do.sh types commands.
-cd ~/Projects/templeos || exit 1
+cd ~/Projects/calicos || exit 1
 V=TempleDrivers
 rm -rf livedisc; mkdir livedisc; cp -r ~/drivers-src livedisc/Drivers; cp -r ~/network-src livedisc/Net; cp -r ~/settings-src livedisc/Settings; cp -r ~/help-src livedisc/Help; rm -f livedisc/*/*.md livedisc/*/*.png
 systemctl --user stop temple-drivers-gui 2>/dev/null

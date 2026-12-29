@@ -1,6 +1,6 @@
 #help_index "Devices;PCI"
 //Finds hardware and matches it to drivers. Built on the kernel's PCIReadU8/16/32.
-//Names start with Hw because in TempleOS "Drv" already means a disk drive.
+//Names start with Hw because in CalicOS "Drv" already means a disk drive.
 //Load into the Adam task, so that devices and drivers stay after a window closes.
 
 #define HW_BUS_PCI	0

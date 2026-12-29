@@ -1,5 +1,5 @@
 #help_index "Network"
-//NetCfg.HC - the network settings, and how TempleOS gets an address.
+//NetCfg.HC - the network settings, and how CalicOS gets an address.
 //
 //SETTINGS are the usual ones from Windows and Linux: automatic or fixed address, mask, gateway,
 //two name servers, this machine's name. They live in ::/etc/Network.TXT as plain text. The file
@@ -95,7 +95,7 @@ public U0 NetCfgDefault(CNetCfg *c)
   c->auto_ip=TRUE;
   c->auto_private=TRUE;
   StrCpy(c->mask,"255.255.255.0");
-  StrCpy(c->host,"TEMPLEOS");
+  StrCpy(c->host,"CALICOS");
 }
 
 U0 NetCfgField(U8 *file,U8 *key,U8 *dst)

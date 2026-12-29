@@ -4,7 +4,7 @@
 //Same model as the xHCI code: polled, no interrupts, devices are found once at
 //boot. Transfers run one at a time under usb_lock; only keyboard and mouse
 //reports stay queued, and UsbPoll collects them.
-//TempleOS maps memory 1:1 and its heap is below 4 GB, which OHCI and UHCI
+//CalicOS maps memory 1:1 and its heap is below 4 GB, which OHCI and UHCI
 //need (32-bit DMA only), so heap addresses go to the controller as they are.
 //EHCI hands full and low speed devices on its root ports to its OHCI or UHCI
 //companions; behind a high speed hub they use split transactions instead.

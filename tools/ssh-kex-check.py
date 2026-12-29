@@ -1,4 +1,4 @@
-"""Checks TempleOS's SSH key exchange step by step. python tools/ssh-kex-check.py HOST PORT
+"""Checks CalicOS's SSH key exchange step by step. python tools/ssh-kex-check.py HOST PORT
 (through linuxbox: run it there, or forward a port). Prints where the exchange hash goes wrong."""
 import socket, struct, sys, os, hashlib
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey

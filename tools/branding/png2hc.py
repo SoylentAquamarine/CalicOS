@@ -1,4 +1,4 @@
-"""Turn the CalicOS logo into Calico C pixel data in the 16 TempleOS colours.
+"""Turn the CalicOS logo into Calico C pixel data in the 16 CalicOS colours.
 
     python tools/branding/png2hc.py          writes settings/Logo.HC
 
@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / 'branding' / 'calicos-logo.png'
 OUT = ROOT / 'settings' / 'Logo.HC'
 
-#Logo ink -> TempleOS colour number (BLACK 0, BROWN 6, WHITE 15)
+#Logo ink -> CalicOS colour number (BLACK 0, BROWN 6, WHITE 15)
 INKS = [((43, 43, 46), 0), ((196, 98, 45), 6), ((255, 252, 245), 15)]  #pink ears: cream (pink specks at edges otherwise)
 
 def rows(im, w, h):

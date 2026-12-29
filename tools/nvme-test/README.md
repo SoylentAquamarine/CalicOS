@@ -43,4 +43,4 @@ Limitations:
 
 ## Remaining work
 
-This test assumes fixed BDF, BAR, queue sizes, page size and doorbell stride. No persistent volume or driver registration yet. Next separate queue lifecycle and block operations from the test, validate bounds and failure recovery, then connect to TempleOS block dispatch. Test persistence across restart, FAT32 format and mount, file operations, disk checking and defragmentation on disposable media. Keep IDE boot unchanged.
+This test assumes fixed BDF, BAR, queue sizes, page size and doorbell stride. No persistent volume or driver registration yet. Next separate queue lifecycle and block operations from the test, validate bounds and failure recovery, then connect to CalicOS block dispatch. Test persistence across restart, FAT32 format and mount, file operations, disk checking and defragmentation on disposable media. Keep IDE boot unchanged.

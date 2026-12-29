@@ -1,14 +1,14 @@
 #!/bin/bash
 # Boot the built image the way the HP does: from a USB stick on an xHCI
 # controller, USB keyboard, no IDE disk. Run from the repo root in Git Bash
-# after tools/build-image.sh (it uses linuxbox:~/Projects/templeos/img.raw).
+# after tools/build-image.sh (it uses linuxbox:~/Projects/calicos/img.raw).
 #   tools/qemu-usb-test.sh [menu-key] [seconds]
 # Screenshots: $OUT/qemu-menu.png, $OUT/qemu-<key>*.png, BootLog.TXT. Boots a copy (/tmp/qtest.raw).
 set -euo pipefail
 KEY=${1:-1}
 WAIT=${2:-150}
-OUT=${OUT:-$HOME/templeos-images}
-R=Projects/templeos
+OUT=${OUT:-$HOME/calicos-images}
+R=Projects/calicos
 # HP-like memory (E820 top not 2 MB aligned) and several cores. KBD=0 drops
 # usb-kbd (SeaBIOS + usb-kbd breaks the graphics kernel's 16-bit start in QEMU).
 CPU=${CPU:--cpu qemu64,vendor=GenuineIntel -m 4097 -smp 4}

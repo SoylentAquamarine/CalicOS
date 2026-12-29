@@ -19,7 +19,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 ## Rules for every part
 
 - The code is heavily commented: what it does, why, and what can go wrong.
-- It comes with a help page inside TempleOS (`Guide;` or the Help icon in Settings) and a guide in this project. A part without them isn't finished.
+- It comes with a help page inside CalicOS (`Guide;` or the Help icon in Settings) and a guide in this project. A part without them isn't finished.
 - **Calico C first.** Steve, 28 December 2026: nothing borrowed may take over. The system itself is written in Calico C: kernel, drivers, windows, desktop, Control Panel, settings, and the small programs that come with it. Borrowed C programs are guests. They run as separate ELF programs in ring 3, and CalicOS must start and be fully usable without any of them. Borrow only what is too big or too risky to write ourselves, such as web encryption, a database or an emulator. This rule goes before the next one.
 - **Don't reinvent the wheel.** Before building something, look for a small, proven open-source one, or a part of ours that already does it. If we still write our own, the design says why. Things used in more than one place are made once and shared. Every borrowed piece goes in [THIRD-PARTY.md](THIRD-PARTY.md).
 
@@ -73,7 +73,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; its own help page still says Psalmody
    - [x] Control Panel > Display: its page isn't inside its window (same fault as Mouse). Fixed 29 Dec: Control Panel pages open inside their window (in QEMU)
    - [x] **Found 29 Dec: 39 TempleOS files have broken pictures** (sprites) in the cia-foundation/TempleOS copy we build from: bytes are missing in the data after the text. The Music shortcut (Psalmody), most games, the graphics demos, AMouse and the help index are hit. Repair them from the original TempleOS 5.03 ISO (RedSea inside, so read it with TempleOS in a VM). Missing pictures now go to the system log instead of freezing the machine for 3 s each
-   - [~] Standard frame on every window (kernel/WinFrame.HC): title bar with menu, minimise, maximise and close; File / Tools / Help row; status bar with what TempleOS wrote in its border; scroll bar on every window showing a document; windows kept on screen. Desktop windows open as their own tasks, so the desktop stays usable, and each gets a taskbar button (which also brings back a minimised window). Works in QEMU. Tools > Options sets background and text colour (works in QEMU; its list window still needs a proper title and keyboard focus). Terminal opens in a titled standard window beside the icons. Still to do: real drop-down menus, larger text
+   - [~] Standard frame on every window (kernel/WinFrame.HC): title bar with menu, minimise, maximise and close; File / Tools / Help row; status bar with what CalicOS wrote in its border; scroll bar on every window showing a document; windows kept on screen. Desktop windows open as their own tasks, so the desktop stays usable, and each gets a taskbar button (which also brings back a minimised window). Works in QEMU. Tools > Options sets background and text colour (works in QEMU; its list window still needs a proper title and keyboard focus). Terminal opens in a titled standard window beside the icons. Still to do: real drop-down menus, larger text
    - [ ] MacBook trackpad: two-finger scrolling (the HP's mouse wheel works; the Mac's trackpad is driven as a plain boot-protocol mouse, which has no scrolling)
    - [x] Esc on the desktop must not close the desktop (it drops to the bare terminal); leaving the desktop only from Start
    - [x] Found 28 Dec: Control Panel > Mouse draws the standard frame, but the settings themselves open as a separate old-style window at the top left, outside it. The program's window must be the standard window itself
@@ -161,7 +161,7 @@ Today CalicOS reads and writes RedSea and FAT32, with long file names. The code 
 **Rules**
 
 - Reading comes first and is tested before any writing code exists. A new kind is mounted read-only until writing has passed its tests.
-- Test on disk images made on Linux or Windows, never on a disk with real files. After writing, the other system's own disk check must find no errors. Linux `fsck.fat` rejects disks that TempleOS formats as FAT32 today, see [CHANGELOG.md](CHANGELOG.md). Look into that along with FAT12 and FAT16.
+- Test on disk images made on Linux or Windows, never on a disk with real files. After writing, the other system's own disk check must find no errors. Linux `fsck.fat` rejects disks that CalicOS formats as FAT32 today, see [CHANGELOG.md](CHANGELOG.md). Look into that along with FAT12 and FAT16.
 - Treat every disk as untrusted. A damaged or hostile one must not crash the system.
 
 **Check before exFAT is released: patents.** Microsoft's 2019 announcement was about [exFAT in Linux](https://opensource.microsoft.com/blog/2019/08/28/exfat-linux-kernel/), protected through the Open Invention Network's agreement for Linux. CalicOS isn't Linux, so don't assume it is covered. Find out what applies before publishing exFAT code, and record it in [THIRD-PARTY.md](THIRD-PARTY.md). Linux's own exFAT and ext4 code is GPL, so work from the specifications and don't copy it.
@@ -170,7 +170,7 @@ Today CalicOS reads and writes RedSea and FAT32, with long file names. The code 
 
 Asked for by Steve on 27 December 2026, because a lot has been added since the start. This is about how the files and folders on the CalicOS disk are organised, and then a check of the storage code. A review and a proposal first. Nothing is moved until Steve agrees.
 
-Today nearly everything we added is in `C:/Home`, which is also the user's own folder: drivers, network, settings, desktop, start-up files, saved settings and the installer. TempleOS's own folders (`Kernel`, `Adam`, `Apps`, `Demo`, `Doc` and others) are as they were.
+Today nearly everything we added is in `C:/Home`, which is also the user's own folder: drivers, network, settings, desktop, start-up files, saved settings and the installer. CalicOS's own folders (`Kernel`, `Adam`, `Apps`, `Demo`, `Doc` and others) are as they were.
 
 - [x] **List what is on the disk**: every folder, what it is for, whether it is ours or came with TempleOS, and what is unused, duplicated or left over from removed features. Done 28 Dec 2026, with a proposal for where each folder goes and questions for Steve: [docs/FILE-LAYOUT.md](docs/FILE-LAYOUT.md)
 - [x] **Agree the layout** below (agreed 28 Dec 2026, see [docs/FILE-LAYOUT.md](docs/FILE-LAYOUT.md#decided)), then list where every existing folder goes. An update can then replace the system without touching anyone's own files
@@ -247,7 +247,7 @@ Described by Steve on 27 December 2026.
 - [ ] A proper graphical desktop that is pleasant to use
 - [ ] Files shown as folders and icons that you open by clicking
 - [ ] Programs you can see: each installed program has its own folder inside a **Programs** folder, and each game inside **Games**
-- [ ] Shortcuts on the desktop that open those programs. TempleOS has nothing like this, so a shortcut will be a small file saying what to open and which icon to show
+- [ ] Shortcuts on the desktop that open those programs. CalicOS has nothing like this, so a shortcut will be a small file saying what to open and which icon to show
 - [ ] Programs written in Calico C appear there too, next to the C ones
 - [ ] **The best of Windows 95 and Windows 3.1.** Steve works on this hands-on once both the HP and the MacBook have a full-screen desktop
 
@@ -299,14 +299,14 @@ Program Files is `C:/Programs`. The whole layout is in the [File system review](
 
 ## Running programs written in C
 
-Steve wants TempleOS to be able to use more existing software. Calico C is its own language, so C programs need a real C compiler.
+Steve wants CalicOS to be able to use more existing software. Calico C is its own language, so C programs need a real C compiler.
 
-- [ ] **A C compiler.** First choice: chibicc. Small, readable, C11, and its MIT licence allows this. It only writes assembly text, for Linux. So it also needs an assembler step, a memory limit (it never gives memory back) and TempleOS's way of calling functions
+- [ ] **A C compiler.** First choice: chibicc. Small, readable, C11, and its MIT licence allows this. It only writes assembly text, for Linux. So it also needs an assembler step, a memory limit (it never gives memory back) and CalicOS's way of calling functions
 - [ ] **Build the compiler on Linux first.** It is written in C, which Calico C can't compile. Linux makes the first copy that runs on CalicOS. After that it can rebuild itself there
-- [ ] **A program file format: ELF**, the one Linux uses, and a loader that starts such a file. Today a TempleOS program is normally Calico C source (`.HC`), compiled each time it runs. **That stays.** ELF is added next to it for finished programs. The disk has no "this is a program" mark, so CalicOS recognises an ELF file by its first four bytes. A Linux program won't run just because it is ELF: it must be built the way CalicOS needs, and use only the system calls we support
+- [ ] **A program file format: ELF**, the one Linux uses, and a loader that starts such a file. Today a CalicOS program is normally Calico C source (`.HC`), compiled each time it runs. **That stays.** ELF is added next to it for finished programs. The disk has no "this is a program" mark, so CalicOS recognises an ELF file by its first four bytes. A Linux program won't run just because it is ELF: it must be built the way CalicOS needs, and use only the system calls we support
 - [ ] **Start ELF programs behind a wall from the first day.** They are new, so nothing old breaks. See [Walls between programs](#walls-between-programs)
 - [ ] **A C library: musl** (MIT licence), because ring 3 follows Linux's system calls and musl already speaks them. Files, text, memory and maths come with it. See [docs/PROTECTION.md](docs/PROTECTION.md)
-- [ ] Try one small program, then choose bigger ones. Large Linux programs such as GParted stay out of reach: they need far more than a compiler. For disks, extend TempleOS's own partition tool instead
+- [ ] Try one small program, then choose bigger ones. Large Linux programs such as GParted stay out of reach: they need far more than a compiler. For disks, extend CalicOS's own partition tool instead
 - [ ] Keep [THIRD-PARTY.md](THIRD-PARTY.md) up to date: every borrowed piece, its licence, and what it asks
 
 ## Programs to bring in
@@ -350,7 +350,7 @@ Needs TLS, the right time and the memory protection design. The API is [ordinary
 
 - [ ] Check that the TLS library works with the API's server. BearSSL has no TLS 1.3
 - [ ] A JSON reader and writer, tested with damaged input
-- [ ] **Decide about the key.** [network/SECURITY.md](network/SECURITY.md) says never to store a password or key on TempleOS, because any program can read everything. That rule holds until there is a protected place for it. After that: a key of its own just for CalicOS, with a low spending limit, easy to cancel
+- [ ] **Decide about the key.** [network/SECURITY.md](network/SECURITY.md) says never to store a password or key on CalicOS, because any program can read everything. That rule holds until there is a protected place for it. After that: a key of its own just for CalicOS, with a low spending limit, easy to cancel
 - [ ] The key is never in Git, in a public or a private repository, and never in a build image, a log or a screenshot. See Anthropic's [advice on keys](https://support.claude.com/en/articles/9767949-api-key-best-practices-keep-your-keys-safe-and-secure)
 
 Claude Code itself running on CalicOS is a separate, much larger goal. See [Main OS goal](#main-os-goal).
@@ -359,7 +359,7 @@ Claude Code itself running on CalicOS is a separate, much larger goal. See [Main
 
 Steve's idea, 27 December 2026: a small PC board inside a keyboard, the size and shape of an Atari 600XL, that starts CalicOS. For when the system is stable.
 
-- [ ] It has to be an ordinary PC processor (x86-64). A Raspberry Pi is ARM, and TempleOS and its compiler only make x86 code
+- [ ] It has to be an ordinary PC processor (x86-64). A Raspberry Pi is ARM, and CalicOS and its compiler only make x86 code
 - [ ] Pick two or three practical boards. Prefer hardware we already have drivers for: network card, storage, USB, sound, and a normal UEFI start
 - [ ] Try them on the home network with Claude Code, then choose one
 
@@ -387,8 +387,8 @@ Found on that day. Few pieces are copied word for word, but several jobs are wri
 
 - [ ] Reach our help pages from F1. That page is Terry's file, so an installer would have to add a link to it
 - [ ] A short guide for each part, for people who use it rather than program it
-- [ ] Look at which everyday tools are missing. TempleOS already has an editor, file manager, assembler, disassembler, debugger, drawing tool, file compression and CD image maker
-- [ ] CD burning. TempleOS makes CD images but doesn't burn discs, as far as we know. Low priority
+- [ ] Look at which everyday tools are missing. CalicOS already has an editor, file manager, assembler, disassembler, debugger, drawing tool, file compression and CD image maker
+- [ ] CD burning. CalicOS makes CD images but doesn't burn discs, as far as we know. Low priority
 - [ ] A Settings icon on the classic desktop. That file belongs to the ChatGPT branch
 - [ ] An installer that puts all our parts on the hard disk
 
@@ -399,7 +399,7 @@ Today every program can read and change everything. One bad program can stop the
 A network changes that. But walls everywhere would mean replacing the kernel, and no existing program would run. Choices to look at in the design:
 
 1. **Leave the old world alone and put a wall around risky programs only.** The browser and email run in a closed box that can ask for a few things and reach nothing else. Old programs run as before.
-2. **Wall in every program.** The strongest and by far the most work. It would no longer be TempleOS.
+2. **Wall in every program.** The strongest and by far the most work. It would no longer be CalicOS.
 3. **Keep relying on the virtual machine** as the only wall.
 
 The first looks like the best fit. It isn't decided.
@@ -453,7 +453,7 @@ It has two parts, agreed with Steve on 27 December 2026. If the window crashes, 
 
 - [ ] A window listing programs, with memory and processor use for each, and for each processor core
 - [ ] End a program and get its memory back
-- [ ] Opens even when a program is stuck. TempleOS tasks take turns voluntarily, so one that never gives up its turn can hold up everything on its core. See [Preemptive multitasking](#preemptive-multitasking)
+- [ ] Opens even when a program is stuck. CalicOS tasks take turns voluntarily, so one that never gives up its turn can hold up everything on its core. See [Preemptive multitasking](#preemptive-multitasking)
 - [ ] Says which program was stopped by memory protection, and why
 - [ ] Protects the tasks the system can't run without
 
@@ -470,7 +470,7 @@ The list and the End button don't depend on memory protection, so they can come 
 
 ## Main OS goal
 
-The long-term goal is to install TempleOS on a laptop and use it as the owner's primary operating system. Design new graphics, sound, networking, storage, USB, and application work with that deployment target in mind. Prioritize boot reliability, usable keyboard and pointer input, supported laptop hardware, recoverability, and everyday tools. Keep the classic Calico C environment available while the desktop grows. Claude Code and Codex inside standalone TempleOS are later application goals that depend on networking, TLS, authentication, and a suitable runtime.
+The long-term goal is to install CalicOS on a laptop and use it as the owner's primary operating system. Design new graphics, sound, networking, storage, USB, and application work with that deployment target in mind. Prioritize boot reliability, usable keyboard and pointer input, supported laptop hardware, recoverability, and everyday tools. Keep the classic Calico C environment available while the desktop grows. Claude Code and Codex inside standalone CalicOS are later application goals that depend on networking, TLS, authentication, and a suitable runtime.
 
 ## Integrity checks
 

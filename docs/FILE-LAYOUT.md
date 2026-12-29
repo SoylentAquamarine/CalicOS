@@ -33,7 +33,7 @@ Made on 28 December 2026 from the CalicOS build 8de3577 (the C: drive of the ima
 | `Demo/` | 211 | 1.3 MB | Examples, games and lectures |
 | `Doc/` | 95 | 280 KB | The manual |
 | `Misc/` | 17 | 220 KB | The tour, the test suite, the installer (`OSInstall`), `DoDistro`, `PCIDevices.DD` |
-| `Downloads/` | 6 | 80 KB | `Linux/` (TOSZ, a Linux tool for TempleOS's compressed files), `TemplarLetters/TSheikhs`, empty `Songs/` |
+| `Downloads/` | 6 | 80 KB | `Linux/` (CALICOSZ, a Linux tool for TempleOS's compressed files), `TemplarLetters/TSheikhs`, empty `Songs/` |
 
 ### Ours, all in `C:/Home` today
 

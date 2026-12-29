@@ -30,7 +30,7 @@ Nothing else is downloaded or read from outside the repository.
 1. Compiles the UEFI loader with clang.
 2. Makes the disk on the host: MBR, C and D (FAT32) and an EFI partition, the layout the HP and
    the MacBook use. Copies `src/` to C and D, packing the files `src/PACKED.TXT` names
-   (`tools/tos_compress.py`, byte-identical to TempleOS's packing). Adds the bootstrap compiler
+   (`tools/calicos_compress.py`, byte-identical to TempleOS's packing). Adds the bootstrap compiler
    and kernel from `bootstrap/`.
 3. **Stage 1:** starts the disk in QEMU (no network card). At start-up the system runs
    `C:/Temp/SelfBuild.HC` (`tools/SelfBuild.HC`): it recompiles the compiler and both kernels

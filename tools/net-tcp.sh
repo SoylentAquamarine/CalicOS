@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Test TCP between TempleOS and Linux on the private network. Runs on the Arch laptop.
+# Test TCP between CalicOS and Linux on the private network. Runs on the Arch laptop.
 #   net-tcp.sh boot        start both machines and the Linux side of the tests
 #   net-tcp.sh 1           good network, odd situations
 #   net-tcp.sh 2 [KB]      lost, repeated, swapped and damaged packets
 #   net-tcp.sh 3           while Linux forges resets
 #   net-tcp.sh 4 [N]       N short connections, and is memory given back?
-# Results come out of TempleOS through its serial port.
-cd ~/Projects/templeos || exit 1
+# Results come out of CalicOS through its serial port.
+cd ~/Projects/calicos || exit 1
 V=TempleDrivers; LOG=$PWD/net-tcp.log
 peer(){ timeout 100 python3 net_peer.py run "$1"; }
 case $1 in

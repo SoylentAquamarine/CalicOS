@@ -42,7 +42,7 @@ Source: [TempleOS archive](https://github.com/cia-foundation/TempleOS), default 
 | GodSong, GodSongStr, god_simple_songs, god_normal_songs, god_complex_songs | Adam/God/GodSong.HC | Rename to RandomSong family; preserve music generation |
 | Psalmody / PsmNote / PsmCtrl / PSM* | Apps/Psalmody/Psalmody.HC | Rename music editor and related identifiers consistently |
 | RedSea, CRedSeaBoot, MBR_PT_REDSEA, FSt_REDSEA, RedSeaInit, RedSeaFmt, RedSeaValidate, RedSeaFileFind | Kernel/BlkDev/FileSysRedSea.HC | Rename filesystem symbols without changing disk signatures or numeric values |
-| GodDoodle, GodExt, MakeGod, TOSHolySpirit, NumBible, DskISORedSea | Classic file inventory (filenames verified; bodies pending) | Inspect dependencies and rename or isolate according to actual function |
+| GodDoodle, GodExt, MakeGod, CalicOSHolySpirit, NumBible, DskISORedSea | Classic file inventory (filenames verified; bodies pending) | Inspect dependencies and rename or isolate according to actual function |
 
 This is a partial source audit, not an exhaustive scan. Classic's GitHub repository contains analysis and file statistics rather than the source itself. Audit the remaining source bodies, documentation and non-text assets after import. Do not count HelloWorld as a religious match.
 
@@ -111,9 +111,9 @@ Upstream archive commit c26482bb6ad3f80106d28504ec5db3c6a360732c. Searched 24 ca
 - Oracle / Tongues: Doc/Features.DD, Doc/StandBy.DD, Adam/God/HSNotes.DD; remove novelty commands and update help. Preserve Oracle corporate trademark references.
 - Adam/MakeAdam.HC includes GodExt; inspect initialization order. Adam/God/MakeGod.HC includes generator modules. Adam/DolDoc/DocPutKey.HC and Doc/EdPullDown.DD expose word, passage, song and doodle commands; remove those bindings. Adam/DolDoc/MakeDoc.HC defines Bible filename; preserve corpus access.
 - Apps/Psalmody/PsalmodyMain.HC calls GodSongStr; JukeBox.HC calls GodWordStr for reward text. Remove these features while retaining manual editor and playback.
-- Demo/AcctExample/TOS/TOSHolySpirit.HC, TOSIns.HC, TOSExt.HC, TOSNIST.HC, TOSBlog.HC and TOSMisc.HC: inspect novelty entropy, code jumps, reward/blog features; isolate demos from core.
+- Demo/AcctExample/CalicOS/CalicOSHolySpirit.HC, CalicOSIns.HC, CalicOSExt.HC, CalicOSNIST.HC, CalicOSBlog.HC and CalicOSMisc.HC: inspect novelty entropy, code jumps, reward/blog features; isolate demos from core.
 - Christ: Doc/Date.DD and Doc/TimeDate.DD describe date epoch; neutralize wording without changing representation. Jesus, prayer, divine, hymn, scripture, prophet, altar, worship, heaven and offering appear in documentation/vocabulary; preserve historical and corpus material separately. Lord, angel, demon, hell, Moses and Egypt need contextual review; substring matches such as demo and HelloWorld are not religious identifiers. Satan had no indexed matches.
-- Documentation review targets: Charter, Demands, Strategy, Welcome, WhyNotMore, Credits, Snd, StdTempleOSPC, God, Features, StandBy, HSNotes. Separate historical author statements from current technical documentation.
+- Documentation review targets: Charter, Demands, Strategy, Welcome, WhyNotMore, Credits, Snd, StdCalicOSPC, God, Features, StandBy, HSNotes. Separate historical author statements from current technical documentation.
 
 ## Compiler source audit additions
 - Compiler/AsmInit.HC: adam_task; Compiler/CExcept.HC: AdamErr, RLf_ADAM_SERVER. Include in approved Init migration.

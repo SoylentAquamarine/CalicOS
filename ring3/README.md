@@ -58,7 +58,7 @@ Tested in QEMU, 28 December 2026: all 15 tests pass (`R3TestAll; R3TestMore; R3T
 | int3 | a breakpoint (ring 0 only gate) | protection fault, ended |
 | stkexec | puts an instruction on its stack and runs it | page fault (the stack is no-execute), ended |
 
-Found on the way: a `$` in a comment hides the rest of a source file (TempleOS files are DolDoc
+Found on the way: a `$` in a comment hides the rest of a source file (CalicOS files are DolDoc
 documents, where `$` starts a command). Freeing pages from `MAllocAligned` faulted in the kernel after a program had
 run, so all of a program's pages now come from one block, freed once.
 

@@ -17,7 +17,7 @@
 // - We use no interrupts. Someone asks with net_recv when they want a frame.
 // - After E1000Stop() the card may not touch memory at all.
 //
-//The controls are memory addresses starting at bar[0]. We use TempleOS's uncached view of
+//The controls are memory addresses starting at bar[0]. We use CalicOS's uncached view of
 //memory, so that every access really reaches the card. Names and bits are from Intel's
 //"PCI/PCI-X Family of Gigabit Ethernet Controllers Software Developer's Manual".
 
@@ -151,7 +151,7 @@ Bool E1000Start(CHwDev *hw)
   I64 i;
   E1000Stop(hw);
   if (!e1k_rx) {
-    //The code heap is below 2 GB. Memory addresses are real addresses in TempleOS.
+    //The code heap is below 2 GB. Memory addresses are real addresses in CalicOS.
     e1k_rx=CAllocAligned(E1K_NUM*sizeof(CE1000Rx),0x1000,adam_task->code_heap);
     e1k_tx=CAllocAligned(E1K_NUM*sizeof(CE1000Tx),0x1000,adam_task->code_heap);
     e1k_rx_buf=CAllocAligned(E1K_NUM*E1K_BUF,0x1000,adam_task->code_heap);

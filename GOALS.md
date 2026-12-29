@@ -1,4 +1,4 @@
-# TempleOS Lab — Engineering Goals
+# CalicOS Lab — Engineering Goals
 
 ## Philosophy
 Build on Terry A. Davis's elegant, compact and direct approach to operating-system design. Preserve simplicity, readability, performance and direct hardware access wherever compatible with safety. The original is a reference, not a restriction: substantial changes are welcome when justified. Keep the Classic reference repository untouched.

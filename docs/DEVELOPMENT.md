@@ -13,7 +13,7 @@ A **Development** folder on the desktop and in the Start menu, with an icon for 
 Built with the shared toolkit.
 
 - [ ] Files on the left, code in the middle, output below, **Claude in a side panel**. The panel is added when the Claude steps in the roadmap are done. The editor works without it
-- [ ] Calico C first, with what TempleOS already has: running code at once, auto-complete, jump to the source, debugger, profiler, sprites inside the code, and the built-in x86 assembler
+- [ ] Calico C first, with what CalicOS already has: running code at once, auto-complete, jump to the source, debugger, profiler, sprites inside the code, and the built-in x86 assembler
 - [ ] Other languages plug in with a small description each: how to colour it, run it and read its errors
 - [ ] Claude can explain, write and fix code. It shows each change and waits for a yes
 - [ ] Git: see changes, commit, get and send
@@ -48,7 +48,7 @@ Calico C is CalicOS's name for HolyC, Terry A. Davis's language. Version 1.0 is 
 | [TIC-80](https://github.com/nesbox/TIC-80) | A small imaginary game console with its own code, sprite, map, sound and music editors | MIT | Mostly C | **The best single addition.** Games in Lua, JavaScript, Python and more. Start with only the languages written in C |
 | [libxmp](https://github.com/libxmp/libxmp) | Plays old-style music files (MOD, XM, S3M, IT) | MIT | C | |
 
-- [ ] **A Calico C version of the same idea:** sprite, map, sound and music editors that give data straight to a Calico C program. Reuse TempleOS's sprite editor
+- [ ] **A Calico C version of the same idea:** sprite, map, sound and music editors that give data straight to a Calico C program. Reuse CalicOS's sprite editor
 
 ## Making games for real old machines
 

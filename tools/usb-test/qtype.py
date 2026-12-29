@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Type text into a QEMU guest through its monitor socket (sendkey), for when TempleOS
+# Type text into a QEMU guest through its monitor socket (sendkey), for when CalicOS
 # stops in its debugger and SSH is not up:  qtype.py SOCKET 'text'   (\n for Enter)
 import socket, sys, time
 SHIFT = {'"': 'apostrophe', '(': '9', ')': '0', '%': '5', '_': 'minus', ':': 'semicolon',

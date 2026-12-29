@@ -47,8 +47,8 @@ The picture and status functions run many times a second in the window manager. 
 |---|---|---|
 | 1 | Each part adds its own icon | Nobody has to change a central list, and there are no icons for things that don't exist |
 | 2 | Saved values are numbers in `C:/etc/Settings.TXT`, read as text and never run | A damaged file can't run code. A value out of range is ignored |
-| 3 | "Close" is the first line in every menu, and marked | In TempleOS, ESC chooses the marked line. Otherwise ESC could switch the network off |
-| 4 | Date and time sets the clock chip | TempleOS always shows that clock. Its time zone setting doesn't change the time you see |
+| 3 | "Close" is the first line in every menu, and marked | In CalicOS, ESC chooses the marked line. Otherwise ESC could switch the network off |
+| 4 | Date and time sets the clock chip | CalicOS always shows that clock. Its time zone setting doesn't change the time you see |
 
 ## Tested on 25 December 2026, in VirtualBox
 

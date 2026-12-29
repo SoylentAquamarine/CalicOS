@@ -9,9 +9,9 @@ class View(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path == "/":
             kind = "text/html"
-            data = b"""<!doctype html><title>TempleOS</title>
+            data = b"""<!doctype html><title>CalicOS</title>
 <style>body{margin:0;background:#101322;color:white;font:24px sans-serif;text-align:center}img{width:100vw;height:96vh;margin-top:2vh;object-fit:contain;image-rendering:auto}</style>
-<div id="msg">Connecting to TempleOS...</div><img hidden>
+<div id="msg">Connecting to CalicOS...</div><img hidden>
 <script>
 const view=document.querySelector('img'),msg=document.querySelector('div');
 async function refresh(){
@@ -22,7 +22,7 @@ const old=view.src;
 view.src=URL.createObjectURL(await response.blob());
 if(old)URL.revokeObjectURL(old);
 msg.hidden=true;view.hidden=false;
-}catch(e){view.hidden=true;msg.hidden=false;msg.textContent='TempleOS display unavailable. Check the virtual machine.'}
+}catch(e){view.hidden=true;msg.hidden=false;msg.textContent='CalicOS display unavailable. Check the virtual machine.'}
 setTimeout(refresh,1800);
 }
 refresh();

@@ -1,6 +1,6 @@
 //SelfBuild.HC - the in-system part of the offline build (tools/build.sh). The build copies
 //this file to C:/Temp/SelfBuild.HC; StartOS.HC runs it at start-up. It recompiles the compiler
-//and both kernels from the source on the disk with TempleOS's own installer (BootHDIns: C the
+//and both kernels from the source on the disk with CalicOS's own installer (BootHDIns: C the
 //standard kernel, D the safe one), installs the boot menu (BootMHDIns), keeps each terminal's
 //text in C:/Logs, reports on COM1 for the build computer, and deletes itself.
 

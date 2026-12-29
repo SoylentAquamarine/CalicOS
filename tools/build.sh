@@ -4,7 +4,7 @@
 #   tools/build.sh                 # result: $OUT/calicos-<rev>.raw (default OUT=build/)
 #
 # Inputs, all in the repository: src/ (the system), bootstrap/ (a kernel and compiler to start
-# the compiler with), tools/uefi/ (the UEFI loader), tools/SelfBuild.HC, tools/tos_compress.py.
+# the compiler with), tools/uefi/ (the UEFI loader), tools/SelfBuild.HC, tools/calicos_compress.py.
 # Host tools (docs/BUILD.md): bash, python3, mtools, dosfstools (mkfs.fat), qemu-system-x86_64,
 # OVMF (edk2), clang and lld. No network is used; QEMU runs with no network card.
 #
@@ -59,7 +59,7 @@ echo "== 2. disk"
 python3 -I - "$W/tree" "$REV" <<'EOF'
 import os, shutil, sys
 sys.path.insert(0, 'tools')
-from tos_compress import compress
+from calicos_compress import compress
 dst, rev = sys.argv[1], sys.argv[2]
 packed = {l.strip() for l in open('src/PACKED.TXT') if l.strip() and not l.startswith('#')}
 n = 0

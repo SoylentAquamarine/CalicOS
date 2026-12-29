@@ -1,14 +1,14 @@
 #!/bin/bash
-# Run Calico C files inside TempleOS in QEMU on linuxbox, without typing and without a rebuild.
+# Run Calico C files inside CalicOS in QEMU on linuxbox, without typing and without a rebuild.
 #   tools/qemu-dev.sh RUN.HC [more files...]
-# Copies the last built image (linuxbox ~/Projects/templeos/img.raw) to dev.raw, puts the files
+# Copies the last built image (linuxbox ~/Projects/calicos/img.raw) to dev.raw, puts the files
 # in C:/Home/Dev/, and makes NetBoot.HC run Dev/RUN.HC at boot (in Adam, network loaded).
 # RUN.HC should write C:/Home/Dev/Out.TXT and then C:/Home/Dev/Done.TXT. Out.TXT is printed.
-# UEFI boot, Intel e1000 card on a 10.0.0.x QEMU network, host port 2222 -> TempleOS 22.
+# UEFI boot, Intel e1000 card on a 10.0.0.x QEMU network, host port 2222 -> CalicOS 22.
 # WAIT=seconds (default 400). KEEP=1 leaves QEMU running afterwards (ssh -p 2222 on linuxbox).
 set -e
 cd "$(git rev-parse --show-toplevel)"
-R=Projects/templeos; RUN=$(basename "$1")
+R=Projects/calicos; RUN=$(basename "$1")
 ssh -o BatchMode=yes linuxbox "mkdir -p ~/$R/dev ~/$R/devnet ~/$R/devdrv ~/$R/devssh && rm -f ~/$R/dev/* ~/$R/devnet/* ~/$R/devdrv/* ~/$R/devssh/*"
 scp -q "$@" linuxbox:$R/dev/
 python tools/ssh-keys.py >/dev/null
@@ -49,4 +49,4 @@ done
 echo "screendump /tmp/dev.png -f png" | socat - UNIX-CONNECT:/tmp/qm.sock >/dev/null; sleep 1
 [ "${KEEP:-0}" = 1 ] || { echo quit | socat - UNIX-CONNECT:/tmp/qm.sock >/dev/null; }
 SH
-scp -q linuxbox:/tmp/dev.png ~/templeos-images/dev.png && echo "screen: ~/templeos-images/dev.png"
+scp -q linuxbox:/tmp/dev.png ~/calicos-images/dev.png && echo "screen: ~/calicos-images/dev.png"

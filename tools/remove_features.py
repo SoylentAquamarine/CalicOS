@@ -102,7 +102,7 @@ edit('Misc/Tour/Tour6.IN', ('::/*;!*/Bible.TXT*', '::/*'))
 edit('HomeSys.HC', ('/*;!*/Bible.TXT*', '/*'),
      # CalicOS clean start-up (docs/PROTECTION.md, "No more terminal windows"): one window, full
      # screen with no border, showing the start-up screen until Once.HC starts the desktop in it.
-     # Command line and safe mode (boot menu 2 and 3) keep TempleOS's two terminals.
+     # Command line and safe mode (boot menu 2 and 3) keep CalicOS's two terminals.
      ('U0 StartUpTasks()\n{\n  CTask *user1,*user2;\n  user1=User;\n  user2=User;\n'
       '  WinToTop(user1);\n  WinTileVert;\n',
       'U0 BootLogoDraw(CTask *task,CDC *dc)\n'
@@ -206,7 +206,7 @@ else:
         stage += f'Del("%C:/{rel}*");\n'
     stage += f'DelTree("%C:/{GONE_DIR}");\n'
     # The folder layout (docs/FILE-LAYOUT.md, decided 28 Dec 2026): the 26 MB word list for the
-    # editor's word completion goes (ACInit.HC checks for it, and TempleOS's own distribution
+    # editor's word completion goes (ACInit.HC checks for it, and CalicOS's own distribution
     # left it out too); a leftover text and an empty folder go.
     stage += 'Del("%C:/Adam/AutoComplete/ACDefs.DATA*");\n'
     stage += 'DelTree("%C:/Downloads/TemplarLetters");\nDelTree("%C:/Downloads/Songs");\n'

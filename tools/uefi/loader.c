@@ -1,11 +1,11 @@
-// TempleOS UEFI loader: EFI/BOOT/BOOTX64.EFI on the stick's first FAT32 partition.
+// CalicOS UEFI loader: EFI/BOOT/BOOTX64.EFI on the stick's first FAT32 partition.
 // Does what the BIOS boot path (BootHD + KStart16) does, then enters the kernel
 // at CORE0_32BIT_INIT in 32-bit protected mode:
 //  - loads \Kernel.BIN.C to 0x7C00 (where BootHD puts it)
 //  - fills the kernel's boot vars: boot source, menu digit, E820 map (from the
 //    UEFI memory map), E801, physical space, PCI buses, GDT base fix-ups
 //  - picks a GOP framebuffer (640x480 if offered) and leaves its address in a
-//    small block after the E820 entries (see TOS_EFI_INFO) for the kernel
+//    small block after the E820 entries (see CALICOS_EFI_INFO) for the kernel
 //  - writes what it saw to \TOSLOAD.TXT on the stick (and on a failure), and
 //    switches Apple firmware's console to text so its messages show
 //  - stops DMA from USB 1.1/2.0 controllers firmware may have left running
@@ -30,7 +30,7 @@
 #define K_E801 64
 #define K_E820 68
 #define E820_SIZE 20
-#define E820_MAX 45             // kernel has 48; 46-47 hold TOS_EFI_INFO
+#define E820_MAX 45             // kernel has 48; 46-47 hold CALICOS_EFI_INFO
 #define K_EFI_INFO (K_E820 + 46 * E820_SIZE)
 #define K_PHYS 1028
 #define K_GDT_PTR 1036
@@ -38,14 +38,14 @@
 #define K_GDT 1056
 
 #define BOOT_SRC_HARDDRV 3
-#define TOS_EFI_SIG 0x49464554  // 'TEFI'
+#define CALICOS_EFI_SIG 0x49464554  // 'TEFI'
 
 typedef struct __attribute__((packed)) {
   UINT32 sig, mode;
   UINT64 fb;
   UINT32 width, height, pitch, format;  // pitch in pixels; format 0 RGBX, 1 BGRX
   UINT32 draw_w, draw_h;  // drawing size asked for in \VIDEO.TXT, 0 if none (kernel GrSizeInit)
-} TOS_EFI_INFO;  // 40 bytes: the last two E820 entries of the kernel's table
+} CALICOS_EFI_INFO;  // 40 bytes: the last two E820 entries of the kernel's table
 
 typedef struct __attribute__((packed)) { UINT64 base, len; UINT32 type; } E820;
 
@@ -167,7 +167,7 @@ static UINT32 find_entry32(UINT8 *k, UINT64 sz) {
 
 // KStart32 data right after KStart16: ALIGN 8, ten U64 MEM_* vars, then
 // SYS_MEM_INIT_FLAG, SYS_MEM_INIT_VAL. UEFI leaves old data in RAM and
-// TempleOS expects fresh memory to read as zero, so have BlkPoolAdd and the
+// CalicOS expects fresh memory to read as zero, so have BlkPoolAdd and the
 // 16 MB code pool clear every page they take.
 static void mem_init_zero(UINT8 *k) {
   UINT64 a = (jmp16_end + 7) & ~7ULL, i;
@@ -206,7 +206,7 @@ static void read_video(EFI_FILE_PROTOCOL *root) {
   if (w >= 640 && h >= 480) { want_w = w; want_h = h; }
 }
 
-static void gop_setup(TOS_EFI_INFO *inf) {
+static void gop_setup(CALICOS_EFI_INFO *inf) {
   EFI_GOP *g; EFI_GOP_MODE_INFO *mi; UINTN n; UINT32 m, best = 0xFFFFFFFF;
   memset_(inf, 0, sizeof(*inf));
   if (BS->LocateProtocol(&gGop, 0, (void **)&g)) { puts_("No GOP framebuffer.\n"); return; }
@@ -238,7 +238,7 @@ static void gop_setup(TOS_EFI_INFO *inf) {
     puts_("GOP mode not usable.\n");
     return;
   }
-  inf->sig = TOS_EFI_SIG;
+  inf->sig = CALICOS_EFI_SIG;
   inf->draw_w = want_w;
   inf->draw_h = want_h;
   inf->mode = want_scaled | want_trial << 1;  // bit 0: keep 640x480 drawing (GrSizeInit); bit 1: size on trial
@@ -518,7 +518,7 @@ static void pt_build(UINT64 need_top) {
 
 // A 24x24 square at the top right of the screen, counted from the right: works
 // after ExitBootServices (no firmware calls), for machines that show nothing else.
-static void mark(TOS_EFI_INFO *f, UINT32 slot, UINT32 rgb) {
+static void mark(CALICOS_EFI_INFO *f, UINT32 slot, UINT32 rgb) {
   UINT32 *fb = (UINT32 *)f->fb, x, y, x0;
   if (!f->sig || f->width < 64 + slot * 32) return;
   x0 = f->width - 40 - slot * 32;
@@ -543,7 +543,7 @@ static UINT32 menu(void) {
 
 EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   UINT64 ksz, mapbuf, gdt; UINTN msz, key, dsz, cap; UINT32 ver, mode, entry, i;
-  UINT8 *k = (UINT8 *)KLOAD; EFI_STATUS s; TOS_EFI_INFO inf; int trying;
+  UINT8 *k = (UINT8 *)KLOAD; EFI_STATUS s; CALICOS_EFI_INFO inf; int trying;
   ST = st; BS = st->BootServices; img_h = img;
   BS->SetWatchdogTimer(0, 0, 0, 0);
   {
@@ -650,7 +650,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   *(UINT32 *)(k + K_BOOT_BASE) = (UINT32)KBASE;
   *(UINT32 *)(k + K_PATCH_BASE) = (UINT32)(KBASE + *(UINT64 *)(k + K_PATCH_OFF) - 32);
   *(UINT64 *)(k + K_PHYS) = build_e820((UINT8 *)mapbuf, msz, dsz, k);
-  // TempleOS keeps its fixed area, page tables and first heap from 1 MB up
+  // CalicOS keeps its fixed area, page tables and first heap from 1 MB up
   // and expects that RAM to start out zero, as after a BIOS boot. UEFI leaves
   // its own page tables and pools there.
   memset_((void *)0x100000, 0, low_top - 0x100000);

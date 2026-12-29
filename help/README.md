@@ -1,6 +1,6 @@
 # Help pages
 
-Inside TempleOS: the Help icon in Settings, or `Guide;`. One page: `Guide("Network");`.
+Inside CalicOS: the Help icon in Settings, or `Guide;`. One page: `Guide("Network");`.
 
 | File | Page |
 |---|---|
@@ -13,7 +13,7 @@ Inside TempleOS: the Help icon in Settings, or `Guide;`. One page: `Guide("Netwo
 
 Every new part gets a page here.
 
-TempleOS's own index also lists our functions, with the first comment of each: `Who("+p",,"Network");`. So the first line inside every public function should be a comment that makes sense alone.
+CalicOS's own index also lists our functions, with the first comment of each: `Who("+p",,"Network");`. So the first line inside every public function should be a comment that makes sense alone.
 
 F1 still opens Terry's page. We don't change his files.
 

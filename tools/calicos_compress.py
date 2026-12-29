@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""TempleOS file packing (.Z files), on the build computer.
+"""CalicOS file packing (.Z files), on the build computer.
 
-  tos_compress.py pack IN OUT       pack IN as TempleOS's CompressBuf does
-  tos_compress.py unpack IN OUT     unpack a .Z file
+  calicos_compress.py pack IN OUT       pack IN as CalicOS's CompressBuf does
+  calicos_compress.py unpack IN OUT     unpack a .Z file
 
 A port of Kernel/Compress.HC (CompressBuf, ArcCompressBuf, ArcEntryGet, ArcCtrlNew,
 ArcFinishCompression): LZW with 7- or 8-bit symbols, codes up to 12 bits, and table entries
-that start no chain reused once the table is full. The output is byte for byte what TempleOS
+that start no chain reused once the table is full. The output is byte for byte what CalicOS
 writes, checked against every packed file of a built image. Unpacking: redsea_extract.expand.
 """
 import struct, sys
@@ -50,7 +50,7 @@ def compress(src: bytes) -> bytes:
                 if cursor == 1 << width:
                     next_bits += 1
             else:
-                # At 12 bits TempleOS advances *before* testing a slot.
+                # At 12 bits CalicOS advances *before* testing a slot.
                 while True:
                     cursor += 1
                     if cursor == limit:

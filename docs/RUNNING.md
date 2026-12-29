@@ -30,12 +30,12 @@ TempleOS has no networking. We left audio off and did not test sound.
 
 ## Install
 
-1. `bash tools/templeos-vm.sh create`, then `bash tools/templeos-vm.sh start`.
+1. `bash tools/calicos-vm.sh create`, then `bash tools/calicos-vm.sh start`.
 2. "Install onto hard drive?" Press `y`.
 3. "Are you installing inside VMware, QEMU, VirtualBox...?" Press `y`.
 4. At "PRESS A KEY", press space. Files copy in under a minute.
-5. At "Reboot Now?", turn the VM off instead: `bash tools/templeos-vm.sh stop`.
-6. Remove the disc: `bash tools/templeos-vm.sh eject`.
+5. At "Reboot Now?", turn the VM off instead: `bash tools/calicos-vm.sh stop`.
+6. Remove the disc: `bash tools/calicos-vm.sh eject`.
 7. Start it again. At the boot menu press `1` for drive C.
 8. "Take Tour?" Press `y` or `n`.
 

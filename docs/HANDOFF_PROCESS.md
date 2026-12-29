@@ -1,6 +1,6 @@
 **Step 1 on every reset or handoff, before housekeeping or tools:** Check the active model. The user's preferred setting is GPT 6.2 Sol (gpt-6.2-sol), medium reasoning. If different or unknown, immediately say "Please use /model to select GPT 6.2 Sol with medium reasoning and confirm before I continue." Pause until confirmed or explicitly overridden. If unavailable, tell the user and wait for their choice. Then check permissions and budget before recovery work.
 
-# TempleOS reset and handoff guide
+# CalicOS reset and handoff guide
 
 This is a reusable procedure. Keep changing project status in the task checkpoint.
 
@@ -8,16 +8,16 @@ This is a reusable procedure. Keep changing project status in the task checkpoin
 
 Open PowerShell in the project so Codex finds its startup instructions.
 
-    Set-Location C:\AI\GitHub\templeos-lab
+    Set-Location C:\AI\GitHub\calicos-lab
     codex
 
 If already in a session elsewhere, give this one instruction.
 
-> Read C:\AI\GitHub\templeos-lab\AGENTS.md, follow the linked recovery guide and read the relevant task checkpoint once. Tell me the last verified result, what you are running and the next step. Wait for my direction before changing live state.
+> Read C:\AI\GitHub\calicos-lab\AGENTS.md, follow the linked recovery guide and read the relevant task checkpoint once. Tell me the last verified result, what you are running and the next step. Wait for my direction before changing live state.
 
 1. Follow the latest user instruction. Answer a question before resuming work. If asked to stop, stop. Do not turn a request for status into a repair.
 2. Check the checkout, branch, git status and relevant local changes. Preserve untracked work. For NVMe read docs/NVME_HANDOFF.md. For hardware inventory look in the sibling AI-HQ/handoff directory. Read headings and relevant sections of large listings. Avoid whole-machine searches.
-3. Separate the Windows source checkout, the runtime under ~/Projects/templeos on linuxbox and any mounted image. Compare versions or hashes before assuming the guest loaded a change.
+3. Separate the Windows source checkout, the runtime under ~/Projects/calicos on linuxbox and any mounted image. Compare versions or hashes before assuming the guest loaded a change.
 4. Verify access and live state as needed. Report the last confirmed step, any blocker and a single next action. Do not repeatedly reread the handoff or ask the user to retell it.
 
 ## Permissions and SSH
@@ -40,8 +40,8 @@ For Windows error 1450 check available memory and committed memory before large 
 
 | User wording | Target | Interface |
 | --- | --- | --- |
-| Main, Classic, Live screen | TempleClassic | Roku TempleOS → Live screen, view-only feed on 18095 |
-| Development, driver test | TempleDrivers | Roku TempleOS → Development, interactive noVNC on 6081 |
+| Main, Classic, Live screen | TempleClassic | Roku CalicOS → Live screen, view-only feed on 18095 |
+| Development, driver test | TempleDrivers | Roku CalicOS → Development, interactive noVNC on 6081 |
 | Other guests | TempleOS and TempleNet | Separate machines. Leave alone unless requested |
 | What are you running? | This assistant | Report current commands, background jobs, builds, tests and subagents. Separate persistent services. |
 
@@ -85,11 +85,11 @@ A movable cursor can belong to the viewer. Trace the guest, feed, hub browser an
 
        curl -fsS -d '{}' http://127.0.0.1:8091/api/browser/reload
 
-4. Allow several seconds, fetch the hub JPEG again and inspect it. If it shows the correct desktop but the TV is stale, press Back and reopen TempleOS → Live screen. Distinguish the image sent by the hub from what the user confirmed on the TV.
+4. Allow several seconds, fetch the hub JPEG again and inspect it. If it shows the correct desktop but the TV is stale, press Back and reopen CalicOS → Live screen. Distinguish the image sent by the hub from what the user confirmed on the TV.
 
 ## Development and mouse input
 
-    curl -fsS http://127.0.0.1:8090/roku/menu-templeos.json
+    curl -fsS http://127.0.0.1:8090/roku/menu-calicos.json
     systemctl --user is-active temple-drivers-{xvfb,gui,vnc,web,view}.service
     curl -fsS -o /dev/null http://127.0.0.1:6081/vnc.html
 
@@ -97,7 +97,7 @@ When asked to start development and the VM is off, use systemctl --user start fo
 
 The service on 18096 provides screenshots only. Mouse clicks require the interactive viewer on 6081. Coordinate with the user before sending clicks or keys. Verify a harmless focus change in the guest. Keep passwordless consoles private.
 
-For a missing card inspect /srv/stevenet-hub/config.json on linuxbox under menus.templeos.buttons. Back up the live file before authorized edits. Preserve unrelated settings and keep one of each entry in this order.
+For a missing card inspect /srv/stevenet-hub/config.json on linuxbox under menus.calicos.buttons. Back up the live file before authorized edits. Preserve unrelated settings and keep one of each entry in this order.
 
     Live screen    browser:http://127.0.0.1:18095/
     Development    browser:http://127.0.0.1:6081/vnc.html?autoconnect=1&resize=scale&view_only=0
@@ -106,9 +106,9 @@ After an authorized edit regenerate the menu and inspect the actual served respo
 
     cd /srv/stevenet-hub
     HUB_BASE=$PWD python bin/update_status.py
-    curl -fsS http://127.0.0.1:8090/roku/menu-templeos.json
+    curl -fsS http://127.0.0.1:8090/roku/menu-calicos.json
 
-Back out and reopen TempleOS to refresh the cards. Verify visibility, connection and clicks separately. To roll back restore the saved config and regenerate the menu.
+Back out and reopen CalicOS to refresh the cards. Verify visibility, connection and clicks separately. To roll back restore the saved config and regenerate the menu.
 
 ## Blank handoff template
 

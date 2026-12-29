@@ -1,4 +1,4 @@
-# Networking for TempleOS: design
+# Networking for CalicOS: design
 
 Status, 25 December 2026: Steve approved the start of step 2. What exists so far is in [README.md](README.md).
 
@@ -14,7 +14,7 @@ Status, 25 December 2026: Steve approved the start of step 2. What exists so far
 
 Terry left networking out on purpose. His charter says: "No networking, so malware is not an issue."
 
-He was right about his design. Every program in TempleOS has full control of the machine, with no passwords and no protected memory. On Linux, a mistake in one program is often contained. Here, **one mistake in the code that reads packets could hand over the whole machine**. No design can remove that, so we do three things:
+He was right about his design. Every program in CalicOS has full control of the machine, with no passwords and no protected memory. On Linux, a mistake in one program is often contained. Here, **one mistake in the code that reads packets could hand over the whole machine**. No design can remove that, so we do three things:
 
 1. Keep the code that touches outside data very small.
 2. Test that code with damaged packets before it ever sees a real network.
@@ -24,7 +24,7 @@ This makes it reasonably safe to experiment with. It doesn't make it safe for pa
 
 ## How Linux does it, and what we take
 
-| | Linux | TempleOS |
+| | Linux | CalicOS |
 |---|---|---|
 | Card has a packet | Interrupt, then a second stage collects packets in batches | One `Net` task checks the card every millisecond. No interrupt code |
 | Holding a packet | `sk_buff`, a flexible structure passed through every layer | Fixed 2 KB buffers from a fixed pool. Full means the packet is dropped |
@@ -52,7 +52,7 @@ Card driver  E1000.HC first. It gets four functions: start, stop, send, receive
 
 Card drivers plug into the driver list that sound already uses (`drivers/HwBus.HC`).
 
-**Load a driver only when its card is present.** The scan reads the PCI ID, finds the matching file in a table, and only then compiles that file. TempleOS compiles source as it loads it, so this suits it well. Files for absent hardware just sit on the disk. The sound drivers move to the same method.
+**Load a driver only when its card is present.** The scan reads the PCI ID, finds the matching file in a table, and only then compiles that file. CalicOS compiles source as it loads it, so this suits it well. Files for absent hardware just sit on the disk. The sound drivers move to the same method.
 
 ## Security rules
 
@@ -62,8 +62,8 @@ Forescout's AMNESIA:33 study found 33 weaknesses in four small network stacks li
 2. **Check first, use second.** A layer checks its whole header before it acts on any of it. Anything odd is dropped and counted.
 3. **Fixed memory.** Fixed numbers of buffers and connections. A stranger can't make us allocate memory.
 4. **Nothing uninvited.** The firewall drops everything that has no rule and lets in only answers to what we asked. If it isn't running, the network isn't either.
-5. **Hard-to-guess numbers.** TCP and DNS need numbers a stranger can't predict. TempleOS's `Rand` is a simple formula plus a clock, so it isn't good enough. Use the processor's own random generator (`RDRAND`) where there is one, mixed with timing. Without one, `NetUp` warns.
-6. **Received text is only text.** TempleOS documents can hold clickable commands, written with dollar signs. So a web page printed the normal way could plant a button that runs code. All received text goes through one function that makes it harmless. Received data is never compiled, never run and never used as a `Print` format.
+5. **Hard-to-guess numbers.** TCP and DNS need numbers a stranger can't predict. CalicOS's `Rand` is a simple formula plus a clock, so it isn't good enough. Use the processor's own random generator (`RDRAND`) where there is one, mixed with timing. Without one, `NetUp` warns.
+6. **Received text is only text.** CalicOS documents can hold clickable commands, written with dollar signs. So a web page printed the normal way could plant a button that runs code. All received text goes through one function that makes it harmless. Received data is never compiled, never run and never used as a `Print` format.
 7. **Off by default.** Nothing starts the network at boot.
 
 Left out on purpose, because each one adds risk and we don't need it yet: IPv6, packets split into pieces, IP options, listening, file sharing, remote control, and anything that updates or installs itself.

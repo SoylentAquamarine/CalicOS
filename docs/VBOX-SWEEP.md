@@ -22,13 +22,13 @@ Tested 27 December 2026 with VirtualBox 7.2.8 on the Linux box, in a VM of its o
 | Sound | Sound Blaster 16 | ISA | `SB16.HC` | Works | Blocks played |
 | Storage | AHCI (SATA) | 8086:2829 | kernel `DskAhci.HC` | Works | Boot disk, and a second disk as E: |
 | Storage | NVMe | 80EE:4E56 | kernel `DskNVMe.HC` | Works | Second disk as L: |
-| Storage | PIIX4 IDE | 8086:7111 | TempleOS ATA | Works after a kernel fix | Disk as I:, file read. It used to take C: and break the boot |
-| Storage | PIIX3, ICH6 IDE | | TempleOS ATA | Works | Disk as I:, file read |
+| Storage | PIIX4 IDE | 8086:7111 | CalicOS ATA | Works after a kernel fix | Disk as I:, file read. It used to take C: and break the boot |
+| Storage | PIIX3, ICH6 IDE | | CalicOS ATA | Works | Disk as I:, file read |
 | Storage | virtio-scsi | 1AF4:1048 | `VirtioScsi.HC` + `Scsi.HC` (new) | Works | Disk as L: |
 | Storage | LSI Logic (53C1030) | 1000:0030 | `LsiMpt.HC` + `Scsi.HC` (new) | Works | Disk as L: |
 | Storage | LSI Logic SAS (SAS1068) | 1000:0054 | `LsiMpt.HC` + `Scsi.HC` (new) | Works | Disk as L: |
 | Storage | BusLogic BT-958 | 104B:1040 | `BusLogic.HC` + `Scsi.HC` (new) | Works | Disk as L:, 300 KB written and read back |
-| Storage | Floppy | | none | Left for later | TempleOS has no floppy driver, and floppies use FAT12, which is its own roadmap item. Do the two together |
+| Storage | Floppy | | none | Left for later | CalicOS has no floppy driver, and floppies use FAT12, which is its own roadmap item. Do the two together |
 | Start-up | UEFI and old BIOS | | loader / BootMHD | Both work | All three video cards, both ways |
 
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build or list RedSea disc images, the only CD format TempleOS reads.
+"""Build or list RedSea disc images, the only CD format CalicOS reads.
 
   redsea_iso.py build OUT.ISO SOURCE_DIR
   redsea_iso.py list IMAGE.ISO
@@ -23,7 +23,7 @@ def cdate(ts):
 def entry(attr, name, blk, size, ts):
     raw = name.encode("ascii")
     if len(raw) > 37:
-        raise SystemExit(f"name too long for TempleOS (37 max): {name}")
+        raise SystemExit(f"name too long for CalicOS (37 max): {name}")
     return ENTRY.pack(attr, raw, blk, size, *cdate(ts))
 
 

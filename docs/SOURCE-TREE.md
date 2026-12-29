@@ -8,7 +8,7 @@ out exactly as on a machine's C: drive (`System/`, `Programs/`, `Games/`, `Home/
 ## How it is stored
 
 - Files are stored unpacked. On a CalicOS disk most of them are packed (TempleOS's `.Z`
-  format); `src/PACKED.TXT` lists those, and the build packs them with `tools/tos_compress.py`,
+  format); `src/PACKED.TXT` lists those, and the build packs them with `tools/calicos_compress.py`,
   which writes exactly what TempleOS writes.
 - Not stored, because the build makes them: `Kernel.BIN.C`, `0000Boot/`, the compiler binary
   and the symbol maps (`System/Compiler/Compiler.BIN`, `*.MAP`), `EFI/` and the Mac's

@@ -1,4 +1,4 @@
-# TempleOS lab — research roadmap
+# CalicOS lab — research roadmap
 
 24 December 2026, ChatGPT handoff proposal. Preserve the existing source-study scope; no fork or redistribution of the ISO is planned.
 

@@ -7,7 +7,7 @@ Updated 25 December 2026.
 ## Goal
 
 Support the EliteDesk 705 G4 DM's SK hynix BC501 NVMe drive, while building a reusable
-standard NVMe driver. TempleOS's existing IDE path must remain available during bring-up.
+standard NVMe driver. CalicOS's existing IDE path must remain available during bring-up.
 The active TempleClassic VM is the test target; its original TempleOS disk remains on IDE.
 
 ## Current VM setup
@@ -51,7 +51,7 @@ unverified; do not enable memory decoding, bus mastering, or touch controller re
    raw BARs with VirtualBox's host view, and check BAR type, size, address, and decode state before
    the first MMIO access.
 2. **Map the early boot chain.** See [NVME_BOOT.md](../boot/NVME_BOOT.md). The existing Calico C driver
-   is loaded too late to supply TempleOS's boot disk.
+   is loaded too late to supply CalicOS's boot disk.
 3. **Initialize the controller safely.** Use bounded waits and polled admin queues; reset it,
    negotiate queue entry sizes, and issue Identify Controller/Namespace. Report model, capacity,
    logical block size, and supported transfer limits.

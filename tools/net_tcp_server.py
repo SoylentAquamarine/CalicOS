@@ -2,7 +2,7 @@
 
   7001  reads "N\\n", sends N bytes          7002  reads "N\\n" and N bytes, answers O or X
   7003  like 7002, but reads very slowly     7004  accepts, then breaks the connection off
-  8080  one web page that tries to fool the TempleOS screen
+  8080  one web page that tries to fool the CalicOS screen
   python3 net_tcp_server.py rst SECONDS      forge resets and SYNs for every open connection
 """
 import os, random, socket, struct, sys, threading, time

@@ -2,7 +2,7 @@
 //Based on TempleOS's Ring3 demo (Programs/Examples/Lectures/Ring3.HC). It goes into ring 3 on the
 //kernel's own code and counts in kernel memory, then comes back through a fault. Both the general
 //protection fault (13) and the page fault (14) are caught here, so nothing reaches the debugger.
-//  Kernel memory open to ring 3 (TempleOS):  the count goes up by 2 (once in ring 3, once back).
+//  Kernel memory open to ring 3 (CalicOS):  the count goes up by 2 (once in ring 3, once back).
 //  Closed (CalicOS since step 1):           by 1. Ring 3 can't even run the kernel's code: the
 //                                           first instruction is a page fault, and we come back.
 //Run: ExeFile("...Ring3Test.HC"); then Ring3Test; prints "ring 3 test: +N (open|closed)".

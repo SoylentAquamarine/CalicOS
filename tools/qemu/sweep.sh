@@ -4,12 +4,12 @@
 #   sh sweep.sh start LABEL -- [qemu args...]   boot it headless with those devices added
 #   sh sweep.sh stop LABEL                screenshot, power off, copy the boot log out
 # Each run writes to its own overlay over the base disk, so the base never changes. Results go
-# to ~/Projects/templeos/qsweep/LABEL/. The machine is q35 with UEFI, 2 CPUs and 2 GB, booting
+# to ~/Projects/calicos/qsweep/LABEL/. The machine is q35 with UEFI, 2 CPUs and 2 GB, booting
 # from AHCI. SSH: host port 2240 goes to the guest's port 22 when the run has a network card
 # on the "net0" netdev, e.g. -device e1000,netdev=net0 (the address range 10.77.0.0/24 is the one
 # the CalicOS firewall lets in). Nothing on the host is changed but those folders.
 set -e
-TOP=~/Projects/templeos/qsweep
+TOP=~/Projects/calicos/qsweep
 BASE=$TOP/base.raw
 FW=/usr/share/OVMF/x64
 cmd=$1; shift

@@ -1,9 +1,9 @@
 #!/bin/bash
-# Build the bootable TempleOS image from a clean main, in one pass.
+# Build the bootable CalicOS image from a clean main, in one pass.
 # Run from the repo root, on the ThinkStation itself (or in Git Bash on a Windows PC):
 #   tools/build-image.sh            # plain kernels (no beeps)
 #   DIAG=1 tools/build-image.sh     # diagnostic HP kernels (beep ladder)
-# Result: $OUT/templeos-<commit>.raw, then run tools/write-stick.ps1 elevated.
+# Result: $OUT/calicos-<commit>.raw, then run tools/write-stick.ps1 elevated.
 # Uses VirtualBox VMs TempleStorage (build) and TempleHP (SATA+NVMe test) on the build machine:
 # BH=thinkbuild (default: the ThinkStation, see docs/BUILD-MACHINE.md; on the ThinkStation
 # itself the name points at localhost) or BH=linuxbox (the Arch laptop).
@@ -11,7 +11,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 DIAG=${DIAG:-0}
 OUT=${OUT:-$HOME/images/build}
-R=Projects/templeos
+R=Projects/calicos
 BH=${BH:-thinkbuild}
 # Fonts for the reader: Windows' Arial when there, else Liberation Sans (same letter widths).
 FONT=${FONT:-C:/Windows/Fonts/arial.ttf}; FONTB=${FONTB:-C:/Windows/Fonts/arialbd.ttf}
@@ -126,7 +126,7 @@ VBoxManage clonemedium disk vm/TempleStorage/system.vdi ~/$R/img.raw --format RA
 sh uefi/build.sh >/dev/null; sudo mkdir -p /mnt/u; sudo mount -o loop,offset=32256 img.raw /mnt/u
 sudo mkdir -p /mnt/u/EFI/BOOT; sudo cp uefi/BOOTX64.EFI /mnt/u/EFI/BOOT/; sudo umount /mnt/u
 sh uefi/add-esp.sh img.raw uefi/BOOTX64.EFI >/dev/null	# EFI System Partition for the HP's NVMe
-sha256sum img.raw" | tee "$OUT/templeos-$REV.sha256"
+sha256sum img.raw" | tee "$OUT/calicos-$REV.sha256"
 
 echo "== 7b. check the image: the typed steps above have fixed waits and no answers, so look"
 # A slow VM makes a typed line land in the wrong place without any error. Here every file the
@@ -166,6 +166,6 @@ VBoxManage controlvm \$V screenshotpng /tmp/hp.png; VBoxManage controlvm \$V pow
 command scp -q $BH:/tmp/hp.png "$OUT/templehp.png"
 
 echo "== 9. download"
-ssh "cd ~/$R && gzip -1 -c img.raw" | python -c "import gzip,shutil,sys;shutil.copyfileobj(gzip.GzipFile(fileobj=sys.stdin.buffer),open(sys.argv[1],'wb'),16<<20)" "$OUT/templeos-$REV.raw"
-python -c "import hashlib,sys;h=hashlib.sha256();f=open(sys.argv[1],'rb');[h.update(b) for b in iter(lambda:f.read(16<<20),b'')];print(h.hexdigest())" "$OUT/templeos-$REV.raw"
-echo "== done: $OUT/templeos-$REV.raw  (check kernel-C/D.png, desktop.png, templehp.png)"
+ssh "cd ~/$R && gzip -1 -c img.raw" | python -c "import gzip,shutil,sys;shutil.copyfileobj(gzip.GzipFile(fileobj=sys.stdin.buffer),open(sys.argv[1],'wb'),16<<20)" "$OUT/calicos-$REV.raw"
+python -c "import hashlib,sys;h=hashlib.sha256();f=open(sys.argv[1],'rb');[h.update(b) for b in iter(lambda:f.read(16<<20),b'')];print(h.hexdigest())" "$OUT/calicos-$REV.raw"
+echo "== done: $OUT/calicos-$REV.raw  (check kernel-C/D.png, desktop.png, templehp.png)"
