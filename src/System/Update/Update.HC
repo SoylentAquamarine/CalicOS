@@ -513,7 +513,7 @@ Bool UpdVerify()
   CUpdRow *r=upd.rows;
   U8 *to;
   Bool ok=TRUE;
-  DskChg('C');
+  if (!UpdForget('C')) return FALSE;
   while (r && ok) {
     if (to=UpdName(r)) {
       if (!UpdSame(to,r)) ok=UpdFail("%s is wrong on the disk.",to);
@@ -531,6 +531,16 @@ CUpdRow *UpdRow(U8 *path)
   return r;
 }
 
+Bool UpdForget(U8 l)
+{//What is read from this drive next comes from the disk, not from memory. DskChg only does that
+//for removable disks, and changes the current drive.
+  U0 (*forget)(CDrv *dv);
+  forget=UpdFun("DskCacheInvalidate");
+  if (!forget) return FALSE;
+  (*forget)(Let2Drv(l));
+  return TRUE;
+}
+
 Bool UpdKernelPut(U8 l,U8 *b,I64 size)
 {
   U8 *name,*c;
@@ -539,7 +549,7 @@ Bool UpdKernelPut(U8 l,U8 *b,I64 size)
   if (upd.target==2) name=MStrPrint("%C:/KernelB.BIN.C",l);
   else name=MStrPrint("%C:/Kernel.BIN.C",l);
   ok=FileWrite(name,b,size)!=0;
-  DskChg(l);
+  if (!UpdForget(l)) ok=FALSE;
   c=FileRead(name,&size2);
   if (!c || size2!=size || MemCmp(b,c,size)) ok=FALSE;
   Free(c);
@@ -716,7 +726,8 @@ public Bool UpdInstall()
   try
     ok=UpdGo;
   catch {
-    UpdFail("Error %c while updating.",Fs->except_ch);
+    UpdFail("Error %c while updating, at %P %P %P.",Fs->except_ch,Fs->except_callers[1],
+	  Fs->except_callers[2],Fs->except_callers[3]);
     Fs->catch_except=TRUE;
     ok=FALSE;
   }

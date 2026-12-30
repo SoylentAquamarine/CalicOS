@@ -108,7 +108,8 @@ def step(label, bad, raw, folder, where, seconds, until):
     server = Server(where, folder / "server.log")
     try:
         put(raw, "etc/Update.TXT", f"10.0.2.2 {server.port}\n".encode())
-        took = sv.start(raw, folder, seconds, until, nic="user,model=e1000")
+        gave_up = lambda s, w: until(s, w) or get(raw, "Logs/Upd.TXT").startswith(b"no:")
+        took = sv.start(raw, folder, seconds, gave_up, nic="user,model=e1000")
     finally:
         server.stop()
     said = get(raw, "Logs/Upd.TXT").decode(errors="replace")
