@@ -50,9 +50,9 @@ A tool records every block written during an update, then makes the disk as it w
 1. [x] The power-cut test tool (`tools/tests/power_cut.py`, 30 December 2026)
 2. [x] The record: its rules, with tests (30 December 2026)
 3. [x] The kernel shows the chosen system as `/System` (30 December 2026, in QEMU, `tools/tests/SlotAliasT.HC`)
-4. [ ] UEFI loader: choose, mark the try, tell the kernel
-5. [ ] BIOS start-up: the same
-6. [ ] Reporting in, going back, the button
+4. [x] UEFI loader: choose, mark the try, tell the kernel (30 December 2026, `tools/tests/efi_slot.py`)
+5. [x] BIOS start-up: the same (30 December 2026, `tools/tests/bios_slot.py`)
+6. [ ] Reporting in and going back by itself are done (30 December 2026, `tools/tests/slot_vm.py`). Left: the network check, the button
 7. [ ] The installers make the new layout
 
 ## Where A and B go

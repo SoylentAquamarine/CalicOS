@@ -4,14 +4,20 @@
 
 - **The HP and the MacBook run today's version** (b989c44) from their own disks, with their old system in `C:/Backup-28Dec`. Steve opened Memory on the HP: it works
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
-- **Being written by Codex:** the same rules for BIOS start-up (`codex/slotbios`)
-- **Building and testing:** safe updates, start-up loader and kernel together (`codex/slotldr`): the new system is tried once, must report in after two minutes, or the old one comes back
+- **Being written:** the updater itself (`claude/update`): fetch from the ThinkStation, check, fill the second system, **Update** and **Go back**
 - **Running in an agent:** SQLite step 12
-- **Next here:** the "go back" button, then fetching updates
+- **Next here:** the updater, tested by cutting the power at every step
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. That needs Steve's word
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 17:43. A new version can now be tried and goes back by itself.** Merged, for UEFI and BIOS start-up. Nothing uses it until the updater exists.
+- *Four whole tries in QEMU, all right:* a good new system reports in after two minutes, stays and starts again; with the power cut during the try, the old one comes back; one with a broken desktop restarts into the old one by itself, after about two and a half minutes. With UEFI and with BIOS
+- *Also passed:* 16 loader cases, 27 BIOS cases, 24 start-up checks, and all older loader tests (134, 141, 51 and 11). 13 of the 141 had failed first, because the loader now checks that the watchdog really runs. The test expects that now
+- *The random hangs explained:* QEMU 11.2 on this PC sometimes misses that a disk read has finished. My two earlier explanations, the firmware and the PC's slow disk, were wrong. The test nudges QEMU now; without that 7 of 16 starts stood still, with it none
+- *Not tested:* real hardware, the watchdog during a try (QEMU has none of AMD's), and two maps for BIOS that can share a sector on some disks
+- *The BIOS part:* Codex wrote it, I reviewed and tested it
 
 **30 Dec, 17:15. Background tasks no longer print over the desktop.** Steve saw "Make Directory" lines on the MacBook during its update.
 - *The cause:* the kernel took every task without a window for the text screen of the start-up, so one line from it covered the whole desktop
