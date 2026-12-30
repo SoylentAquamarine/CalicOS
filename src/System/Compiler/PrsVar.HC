@@ -145,7 +145,10 @@ U0 PrsVarInit2(CCmpCtrl *cc,U8 **_dst,CHashClass *tmpc,
 	MemCpy(*_base,st,i);
 	*_dst=*_base+i;
       } else {
-	MemCpy(*_dst,st,tmpad1->cnt);
+	if (i>tmpad1->cnt)
+	  i=tmpad1->cnt;	//Cut off without a final 0, as ever
+	MemCpy(*_dst,st,i);
+	MemSet(*_dst+i,0,tmpad1->cnt-i);
 	*_dst+=tmpad1->cnt;
       }
       Free(st);
