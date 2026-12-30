@@ -98,7 +98,7 @@ U0 RedSeaFmt(U8 drv_let,Bool quick=TRUE)
   CRedSeaBoot *br=CAlloc(BLK_SIZE);
   CDrv *dv=Let2Drv(drv_let);
   I64 i,n,root_dir_blks;
-  if (dv->ext_blocks) {
+  if (dv->ext_blocks || dv->hfs_blocks) {
     Free(br);
     return;
   }

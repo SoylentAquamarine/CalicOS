@@ -13,6 +13,9 @@ CDirEntry *FilesFind2(U8 *files_find_mask,I64 fuf_flags)
     case FSt_EXT:
       res=ExtFilesFind(dv,files_find_mask,fuf_flags);
       break;
+    case FSt_HFS:
+      res=HfsFilesFind(dv,files_find_mask,fuf_flags);
+      break;
     case FSt_FAT32:
       res=FAT32FilesFind(files_find_mask,fuf_flags);
       break;
@@ -97,6 +100,9 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 	case FSt_EXT:
 	  res=ExtFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
 	  break;
+	case FSt_HFS:
+	  res=HfsFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
+	  break;
 	case FSt_FAT32:
 	  res=FAT32FileFind(dirc->dv,cur_dir_clus,dirc->mask,
 		&de,fuf_flags);
@@ -106,7 +112,7 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
       }
       if (res && _de) {
 	leaf=de.name;
-	if (dirc->dv->fs_type==FSt_EXT) leaf=dirc->mask;
+	if (dirc->dv->fs_type==FSt_EXT || dirc->dv->fs_type==FSt_HFS) leaf=dirc->mask;
 	if (dirc->dv->fs_type==FSt_ISO9660)
 	  full_name=FileNameAbs(dirc->mask);
 	else
@@ -145,6 +151,9 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 	  case FSt_EXT:
 	    res=ExtFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
 	    break;
+	  case FSt_HFS:
+	    res=HfsFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
+	    break;
 	  case FSt_FAT32:
 	    res=FAT32FileFind(dirc->dv,cur_dir_clus,
 		  dirc->mask,&de,fuf_flags);
@@ -155,7 +164,7 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
       }
       if (res && _de) {
 	leaf=de.name;
-	if (dirc->dv->fs_type==FSt_EXT) leaf=dirc->mask;
+	if (dirc->dv->fs_type==FSt_EXT || dirc->dv->fs_type==FSt_HFS) leaf=dirc->mask;
 	if (dirc->dv->fs_type==FSt_ISO9660)
 	  full_name=FileNameAbs(dirc->mask);
 	else

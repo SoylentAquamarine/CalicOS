@@ -207,7 +207,7 @@ CBlkDev *DrvIsWritable(U8 drv_let=0,Bool except=FALSE)
 {//Is drive writable?
   CBlkDev *bd;
   if (!(bd=Let2BlkDev(drv_let,except)) || bd->flags & BDF_READ_ONLY ||
-        Let2Drv(drv_let)->ext_blocks) {
+        (Let2Drv(drv_let)->ext_blocks || Let2Drv(drv_let)->hfs_blocks)) {
     if (except)
       throw('Drv');
     else
@@ -281,6 +281,7 @@ Bool Drv(U8 drv_let)
     case FSt_REDSEA:
     case FSt_ISO9660:
     case FSt_EXT:
+    case FSt_HFS:
     case FSt_FAT32:
       return TRUE;
     default:

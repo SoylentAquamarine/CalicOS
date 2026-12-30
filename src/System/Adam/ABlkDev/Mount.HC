@@ -147,7 +147,8 @@ public U8 Mount(I64 target=0,I64 partition=-1)
       if (d && !(d->bd->flags&BDF_EJECTED) &&
             ((d->fs_type&FSG_TYPE_MASK)==FSt_REDSEA ||
              (d->fs_type&FSG_TYPE_MASK)==FSt_FAT32 ||
-             (d->fs_type&FSG_TYPE_MASK)==FSt_EXT)) {
+             (d->fs_type&FSG_TYPE_MASK)==FSt_EXT ||
+             (d->fs_type&FSG_TYPE_MASK)==FSt_HFS)) {
         l=Drv2Let(d);
         DrvEnable(l,TRUE);
       }

@@ -1,0 +1,24 @@
+$WW,1$$FG,5$Reading Apple HFS+ and HFSX disks$FG$
+
+Use a trusted, cleanly unmounted volume with 512-byte logical sectors. CalicOS reads both journaled and nonjournaled volumes. It checks the clean unmount and inconsistency flags in the volume header and refuses dirty volumes. It never replays the journal. If refused, check the volume on macOS and eject it cleanly before trying again.
+
+Attach the SATA disk before boot. AHCI checks whole disks without an MBR signature, primary MBR partitions of type AF hex and Apple HFS partitions among the first 16 standard GPT entries. Run $LK,"DiskRep",A="MN:DiskRep"$; to find the HFS+ letter. For other entries on a registered disk, use the disk and partition numbers from the $LK,"Disk Manager",A="FI:::/System/Help/DiskManager.DD"$. For example, Mount(2,17); selects GPT entry 17 on disk 2.
+
+$FG,5$Names and forks$FG$
+
+Use the exact spelling in Dir, including case. Names retain their decomposed Unicode spelling as UTF-8. Some characters may display as several glyphs. A percent sign and two hexadecimal digits encode special bytes, including literal percent and number signs. Use full_name for long paths in FilesFind results.
+
+A file's normal name reads its data fork. A second entry ending in #rsrc reads its nonempty resource fork. Dir marks Finder aliases, hard link stubs and symbolic links with [link]. Reading returns the record's own fork bytes without following links. A hard link stub may be empty.
+
+Substitute your drive letter and file names below.
+
+$FG,2$Dir("E:/*");
+Dir("E:/Docs/*");
+U8 *data=FileRead("E:/Docs/hello.txt#rsrc");
+if (data) Free(data);
+$FG$
+FileRead needs enough memory for the entire fork and accepts sizes below 2 GiB. For larger files use FOpen with "r" and FBlkRead in units of 512 bytes. The last sector is zero padded.
+
+$FG,5$Limits$FG$
+
+All HFS+ drives are read-only. The reader scans linked catalog leaves, so large directories and recursive searches can be slow. Recursion stops after 48 levels. Allocation blocks up to 1 MiB are supported. The extents overflow file must fit in its initial eight extents. Extended attributes and macOS file compression are unsupported. A compressed file may appear empty. Classic HFS, HFS wrappers and APFS are unsupported.

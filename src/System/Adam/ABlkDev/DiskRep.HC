@@ -96,6 +96,7 @@ U8 *DiskProbe(CBlkDev *bd,CDiskVolume *v)
   if (s=DiskBoot(b,v)) return s;
   if (v->size>2 && DiskRead(bd,b,v->start+2) && (s=DiskSuper(b))) {
     if (!MemCmp(s,"ext",3)) v->type=FSt_EXT;
+    if (!StrCmp(s,"HFS+")) v->type=FSt_HFS;
     return s;
   }
   if (v->size>64 && DiskRead(bd,b,v->start+64) && !MemCmp(b+1,"CD001",5))
@@ -108,7 +109,7 @@ I64 DiskFreeBlocks(CBlkDev *bd,CDiskVolume *v)
   I64 i,j,n,left=v->clusters,free=0,blk=v->fat,per=128,skip=2;
   U8 *buf;
   U32 *p;
-  if (!v->type || v->type==FSt_EXT || bd->type==BDT_ATAPI) return -1;
+  if (!v->type || v->type==FSt_EXT || v->type==FSt_HFS || bd->type==BDT_ATAPI) return -1;
   if (v->bits==12 || v->bits==16) {//At most 256 blocks: read the whole table
     n=((left+2)*v->bits+4095)/4096;
     buf=CAlloc(n*512+8);

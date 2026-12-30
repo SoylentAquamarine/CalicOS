@@ -497,6 +497,7 @@ Steve's updated direction. This section supersedes conflicting scope and priorit
 - [ ] exFAT: approved for experimental development, read first and then write. Clearly label it experimental and make it independently disableable/removable. Experimental status does not waive patent or licensing obligations; retain the existing licensing review before public distribution.
 - [ ] ext3 and ext4: required, no longer optional/on hold. Read first, then safe write support including journal handling.
 - [ ] Apple HFS and HFS+: read first, then tested write support, including appropriate journal handling for HFS+.
+  - HFS+ and HFSX read-only mounting and fork access implemented, untested in CalicOS. Dirty volumes are refused. See `src/System/Help/Hfs.DD`.
 - [ ] Data CD and DVD reading: ISO 9660 (including common Joliet and Rock Ridge extensions) and UDF. Verify physical optical-drive access as well as disc images. Optical writing is not required by this milestone.
   - ISO 9660 discs with Rock Ridge or Joliet names read from a SATA drive in QEMU (29 Dec 2026). IDE drives and mounting an image file not tried. UDF remains open.
 - **NTFS is out of scope.** Do not implement it under this roadmap.
