@@ -3,7 +3,7 @@ Bool FMCanWrite(U8 *path)
 {
   CDrv *dv=Let2Drv(*path,FALSE);
   return dv && (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32) &&
-	!(dv->bd->flags&BDF_READ_ONLY);
+	DrvIsWritable(*path)!=NULL;
 }
 
 Bool FMWriteCheck(U8 *path)
@@ -20,6 +20,19 @@ U8 *FMJoin(U8 *dir,U8 *name)
   return MStrPrint("%s/%s",dir,name);
 }
 
+CDirEntry *FMChildren(U8 *mask)
+{//Nonrecursive FilesFind includes the self and parent records on RedSea and FAT.
+  CDirEntry *head=FilesFind(mask),**link=&head,*p;
+  while (p=*link) {
+    if (!StrCmp(p->name,".") || !StrCmp(p->name,"..")) {
+      *link=p->next;
+      DirEntryDel(p);
+    } else
+      link=&p->next;
+  }
+  return head;
+}
+
 Bool FMConfirm(U8 *verb,U8 *path)
 {
   U8 *safe=MStrUtil(path,SUF_SAFE_DOLLAR),*msg=MStrPrint("%s %s?\n",verb,safe);
@@ -31,7 +44,7 @@ Bool FMConfirm(U8 *verb,U8 *path)
 
 Bool FMLeafOK(U8 *name)
 {//Del takes a mask. Never let one name select multiple objects.
-  return FileNameChk(name) && StrCmp(name,".") && StrCmp(name,"..") &&
+  return FileNameChk(name) && StrCmp(name,".") && StrCmp(name,"..") && StrCmp(name,"~") &&
 	*name!='!' && *name!=' ' && name[StrLen(name)-1]!=' ' &&
 	!StrFirstOcc(name,";*?/:");
 }
@@ -39,8 +52,29 @@ Bool FMLeafOK(U8 *name)
 Bool FMEqualFiles(U8 *src,U8 *dst)
 {//CopySingle doesn't report every block I/O failure. Read back before removing a source.
   I64 n=0,m=0;
-  U8 *a=FileRead(src,&n),*b=FileRead(dst,&m);
-  Bool ok=a && b && n==m && !MemCmp(a,b,n);
+  U8 *a,*b;
+  CFile *f,*g;
+  Bool ok;
+  if (!FileFind(src,,FUF_JUST_FILES) || !FileFind(dst,,FUF_JUST_FILES))
+    return FALSE;
+  if (FileAttr(src)==FileAttr(dst)) {
+    f=FOpen(src,"r");
+    g=FOpen(dst,"r");
+    ok=f && g && FSize(f)==FSize(g);
+    a=MAlloc(BLK_SIZE);
+    b=MAlloc(BLK_SIZE);
+    if (ok) n=FSize(f);
+    while (ok && n>0) {
+      ok=FBlkRead(f,a) && FBlkRead(g,b) && !MemCmp(a,b,MinI64(n,BLK_SIZE));
+      n-=BLK_SIZE;
+    }
+    FClose(f);
+    FClose(g);
+  } else {//Renaming to or from .Z can change the representation.
+    a=FileRead(src,&n);
+    b=FileRead(dst,&m);
+    ok=a && b && n==m && !MemCmp(a,b,n);
+  }
   Free(a);
   Free(b);
   return ok;
@@ -65,7 +99,7 @@ Bool FMCopyEntry(U8 *src,U8 *dst,Bool dir,Bool verify)
     return CopySingle(src,dst) && (!verify || FMEqualFiles(src,dst));
 
   mask=FMJoin(src,"*");
-  head=p=FilesFind(mask);
+  head=p=FMChildren(mask);
   Free(mask);
   ok=TRUE;
   while (p && ok) {
@@ -87,7 +121,7 @@ Bool FMRemoveCopied(U8 *src,U8 *dst,Bool dir)
   if (dir) {
     if (!FileFind(dst,,FUF_JUST_DIRS)) return FALSE;
     mask=FMJoin(src,"*");
-    head=p=FilesFind(mask);
+    head=p=FMChildren(mask);
     Free(mask);
     while (p && ok) {
       child=FMJoin(dst,p->name);
@@ -99,7 +133,10 @@ Bool FMRemoveCopied(U8 *src,U8 *dst,Bool dir)
     DirTreeDel(head);
   } else
     ok=FMEqualFiles(src,dst);
-  return ok && Del(src,FALSE,dir) && !FileFind(src);
+  if (!ok) return FALSE;
+  //Del counts only files, even when it successfully removes a directory.
+  Del(src,FALSE,dir);
+  return !FileFind(src);
 }
 
 Bool FMTransfer(U8 *src,U8 *dst,Bool move)
@@ -109,7 +146,7 @@ Bool FMTransfer(U8 *src,U8 *dst,Bool move)
   if (!FMWriteCheck(src) || !FMWriteCheck(dst)) return FALSE;
   if (n<=3 || StrOcc(src,';') || StrOcc(dst,';') || !FMLeafOK(StrLastOcc(src,"/")+1) ||
 	!FMLeafOK(StrLastOcc(dst,"/")+1) || !FileFind(src) ||
-	(!StrNICmp(src,dst,n) && (!dst[n] || dst[n]=='/'))) {
+	(!StrNCmp(src,dst,n) && (!dst[n] || dst[n]=='/'))) {
     PopUpOk("Choose a different name or destination outside the source.");
     return FALSE;
   }
@@ -131,6 +168,10 @@ U0 FMRemove(U8 *path,Bool dir)
     PopUpOk("Unsafe deletion mask.");
     return;
   }
+  if (!FileFind(path) || dir!=ToBool(FileFind(path,,FUF_JUST_DIRS))) {
+    PopUpOk("Selection changed. Refresh and select again.");
+    return;
+  }
   if (FMConfirm("Delete",path)) {
     old=Silent;
     if (dir) DelTree(path);
@@ -144,10 +185,10 @@ U0 FMNameDialog(U8 *dir,CDirEntry *source=NULL)
 {
   CEdFileName fn;
   U8 *dst;
-  if (!FMWriteCheck(dir)) return;
+  if (!FMWriteCheck(dir) || StrOcc(dir,';')) return;
   *fn.name=0;
   if (source) StrCpy(fn.name,source->name);
-  if (DocForm(&fn) && *fn.name) {
+  if (DocForm(&fn,,,"Enter a name. Esc accepts, Shift-Esc cancels.\n") && *fn.name) {
     if (!FMLeafOK(fn.name)) {
       PopUpOk("Enter a single valid name.");
       return;
