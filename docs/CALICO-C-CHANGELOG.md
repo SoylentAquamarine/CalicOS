@@ -9,6 +9,8 @@
 - [Hello](../src/System/Boot/UEFI/Hello.HC) queries GetMemoryMap before
   OutputString. [BadAbi](../src/System/Boot/UEFI/BadAbi.HC) must fail.
   The M1 assembly example remains available as HelloAsm.HC.
+  [Test instructions](CALICO-C-M2.md) cover both examples and the
+  [zero through six argument probes](../src/System/Boot/UEFI/Probe.HC).
 - Native source, binaries, kernel records and seed inputs are unchanged.
   Rebuild and reboot into the new compiler before compiling M2 source.
   Existing assembly projects require no migration.

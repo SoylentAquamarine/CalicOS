@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate Calico C M1 PE32+ EFI images without executing guest code."""
+"""Validate Calico C PE32+ EFI images without executing guest code."""
 import argparse
 from pathlib import Path
 import re
@@ -13,6 +13,32 @@ def require(ok, message):
 
 def align(n, unit):
     return (n + unit - 1) & -unit
+
+
+def check_typed_hello(before, entry):
+    """Decode the two indirect call frames and EFI_MAIN's native call."""
+    start = bytes.fromhex("55 4889e5 4152 4153 4883e4f0 4881ec")
+    end = bytes.fromhex("fc 488d65f0 415b 415a 5d c2")
+    pos = 8  # EFI_MESSAGE
+    for count in (5, 2):
+        slots = count * 8
+        expected = start + struct.pack("<I", align(max(32, slots), 16))
+        for i, reg in enumerate(("4889c1", "4889c2", "4989c0", "4989c1",
+                                 "4889842420000000")[:count]):
+            expected += bytes.fromhex("488b85") + struct.pack("<I", 16 + 8*i)
+            expected += bytes.fromhex(reg)
+        expected += bytes.fromhex("fc ff95") + struct.pack("<I", 16 + slots)
+        expected += end + struct.pack("<H", slots)
+        require(before.startswith(expected, pos), f"bad {count}-argument adapter")
+        pos += len(expected)
+    require(pos == len(before), "unexpected data before EFI_MAIN")
+    save = bytes.fromhex("fc 55 4889e5 53 57 56 4154 4155 4156 4157 "
+                         "4881ec08020000 480fae0424 4881ec10000000 "
+                         "4889c8 4889842400000000 4889d0 4889842408000000 e8")
+    restore = bytes.fromhex("480fae0c24 4881c408020000 415f 415e 415d 415c "
+                            "5e 5f 5b 5d fc c3")
+    require(entry.startswith(save + struct.pack("<i", len(restore)) + restore),
+            "invalid EFI_MAIN frame or native body offset")
 
 
 def check(data, hello=False):
@@ -97,7 +123,11 @@ def check(data, hello=False):
     ordered = sorted(sites)
     require(sites and all(b-a >= 8 for a, b in zip(ordered, ordered[1:])),
             "missing or overlapping relocations")
-    if hello:
+    if hello and image[entry] == 0xfc:
+        check_typed_hello(image[first:entry], image[entry:ro[0]])
+        require(sites.get(first) == rw[0] and sites.get(rw[0]) == ro[0],
+                "bad Hello message indirection")
+    elif hello:
         # The assembler can choose short or full immediates/displacements.
         stub = re.match(
             rb"\x48(?:\x83\xec\x28|\x81\xec\x28\0\0\0)"
