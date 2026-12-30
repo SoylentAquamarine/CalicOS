@@ -244,7 +244,8 @@ U0 Gr32Span(CDC *dc,I64 x,I64 y,I64 w,U32 *cols,U32 rgb)
   I64 i,x1,l=0,r=dc->width-1,t=0,b=dc->height-1,near=-1;
   U8 *p;
   U32 *q,v;
-  Bool scrn=dc->flags&DCF_SCRN_BITMAP && task,on,cov=FALSE,chg=FALSE;
+  Bool scrn=dc->flags&DCF_SCRN_BITMAP && task,on,cov=FALSE,chg=FALSE,
+	under=scrn && !(dc->flags&DCF_ON_TOP);	//Menus of the desktop are in front of windows
   if (scrn) {
     if (!TaskValidate(task) || !Bt(&task->display_flags,DISPLAYf_SHOW))
       return;
@@ -270,7 +271,7 @@ U0 Gr32Span(CDC *dc,I64 x,I64 y,I64 w,U32 *cols,U32 rgb)
       v=*cols++;
     else
       v=rgb;
-    if (scrn && (i==x || !(i&7)))	//Covered by a window above? The same for each text cell.
+    if (under && (i==x || !(i&7)))	//Covered by a window above? The same for each text cell.
       cov=IsPixCovered0(task,i,y);
     if (!cov) {
       if (on) {
@@ -341,7 +342,8 @@ U0 GrShadeSpan(CDC *dc,I64 x,I64 y,I64 w,U8 *cov,U8 *sh,I64 c,I64 sc,Bool gray)
   I64 i,k,m,x0=x,x1,l=0,r=dc->width-1,t=0,b=dc->height-1;
   U8 *p;
   U32 *q,v;
-  Bool scrn=dc->flags&DCF_SCRN_BITMAP && task,on,cov_up=FALSE,first=TRUE,chg=FALSE;
+  Bool scrn=dc->flags&DCF_SCRN_BITMAP && task,on,cov_up=FALSE,first=TRUE,chg=FALSE,
+	under=scrn && !(dc->flags&DCF_ON_TOP);
   if (scrn) {
     if (!TaskValidate(task) || !Bt(&task->display_flags,DISPLAYf_SHOW))
       return;
@@ -359,7 +361,7 @@ U0 GrShadeSpan(CDC *dc,I64 x,I64 y,I64 w,U8 *cov,U8 *sh,I64 c,I64 sc,Bool gray)
   p=dc->body+y*dc->width_internal;
   if (on) q=gr32+y*GR_WIDTH;
   for (i=x;i<=x1;i++) {
-    if (scrn && (first || !(i&7)))
+    if (under && (first || !(i&7)))
       cov_up=IsPixCovered0(task,i,y);
     first=FALSE;
     k=cov[i-x0];
