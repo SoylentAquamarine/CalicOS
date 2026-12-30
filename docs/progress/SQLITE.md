@@ -5,14 +5,18 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 12:17)
+## Now (30 Dec 2026, 12:31)
 
-- **Step 11 of 18 finished by the agent, being checked** by the main session with other random numbers
-- **Running** (Sonnet): seven faults in step 10's file layer, found by a review
+- **Step 11 of 18 done, checked and pushed**
+- **Running** (Sonnet): seven faults in step 10's file layer, found by a review; then stronger tests with damaged files
 - **Next:** step 12, the engine that runs SQL programs
 - **No database works yet.** The first working `SELECT` comes at step 13
 
 ## Log
+
+**30 Dec, 12:31. Step 11 repeated by the main session with other random numbers: 0 differences** in 56,000 result lines, 9 files made on Linux, 48 damaged files, and 20,000 rows at three page sizes.
+- *A weak test found:* one of two deliberate mistakes I tried went unnoticed with my numbers, though the agent's numbers had caught it. The test with damaged files gets fixed cases as well
+- *Not repeated:* the converter's own tests, which need more than the 100 seconds I gave them
 
 **30 Dec, 12:17. A review by Codex found faults in step 10's file layer, which had passed all its tests.** They show when a disk write fails or a task is killed at the wrong moment.
 - *Confirmed in the source:* after a failed write of the directory entry, a second try reports success although the file on disk kept its old length. A rollback journal could come back to life that way

@@ -1,16 +1,21 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 12:24)
+## Now (30 Dec 2026, 12:31)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite, repairs to its file layer
-- **Codex** (its tokens are back; Steve said to use it): five jobs done, nothing running
-- **Working on:** Calico C 0.9, wrong addresses and `++*p` (repaired, in the full compiler tests)
-- **Next here:** the rest of 10a, then the rest of 10b (renaming)
+- **Codex** (its tokens are back; Steve said to use it): five jobs done
+- **Next here:** 9b, the version number in the system and on the About page; the rest of 10a; then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer
 
 ## Log
+
+**30 Dec, 12:31. Calico C 0.9 and the repairs after Codex's reviews merged.** Compiler: 22 of 22 checks, UEFI, M4 49, M5 134, M6 141, M7, and the compiler built by itself is the same file. The repairs: their own full build, 22 of 22 and UEFI.
+- *Two new start-up checks,* now 24: a failed read of the FAT, and `%` in file names. Both fail on the system without the repairs
+- *A test that proved nothing, caught in time:* my first version of the FAT check passed on the faulty system too, because it compared two empty places
+- *Tried by hand in QEMU:* keys typed right after Ctrl-X. *Not tried:* F1 in a second program, renaming on a RedSea disk, a question taller than the screen
+- *For SQLite:* its branch calls its own language changes 0.7 and 0.8; they become 0.10 and 0.11 when main goes in
 
 **30 Dec, 12:24. A line for each of the 854 files that says what it is, merged** (9b, written by Codex). For the update window. They are in one file, `tools/update_notes.json`, not at the top of each source file as first planned.
 - *Checked by Claude:* about 90 lines read, the doubtful ones compared with the file; two corrected. The rest is unread
