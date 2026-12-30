@@ -87,7 +87,7 @@ I64 EfiWrite(CAOT *a,U8 *output,U8 *entry)
   file(U32 *)[15]=0x40;
   file(U32 *)[16]='PE';
   file(U32 *)[17]=0x00048664;
-  file(U32 *)[21]=0x002000F0;
+  file(U32 *)[21]=0x002200F0; //Executable, large addresses
   opt=file+88;
   opt[0]=0x20B;
   opt[1]=ro;
