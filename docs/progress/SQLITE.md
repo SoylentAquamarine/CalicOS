@@ -89,7 +89,7 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 - *Estimate:* 18 to 22 runs of the coding agent, then 5 or 6 for the later parts. To be corrected after step 8
 - *Trial:* a small converter got through 1,112 of 2,087 functions. Its output was read, not compiled. The first try silently lost every `!`, `*`, `&` and `~`, so the real one must read its own output back and compare
 - *Largest risk:* one function of 8,839 lines, far larger than anything in CalicOS. A made-up one of that size is tested first, in step 5
-- *Open question for Steve:* load SQLite at every start? Default no: only when a program asks for it
+- *Answered by Steve, 30 Dec:* SQLite is loaded only when a program asks for it, not at every start
 
 **30 Dec, about 01:25. Decision by Steve: translate the original**, bytecode engine included, as `docs/SQLITE-PORT.md` says. The planner and the main session had recommended writing it fresh: about 15,000 to 20,000 lines instead of about 105,000. Consequence: much more work, and the first `SELECT` comes later, but the behaviour is the original's.
 
