@@ -16,6 +16,8 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**9. Three new programs on the roadmap.** *Chosen by Steve, 30 Dec 18:08:* a music player, screen savers, and chat over IRC, in that order. Plan in [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute). No hurry: a good side job when an agent is free, after the desktop notes.
+
 **8. The date under the clock.** *Steve, 30 Dec 18:05.* He likes the clock and wants the date with it, as on his Windows laptop: the time on the first line, the date below it.
 - The date in much smaller letters, not bold. The time stays as it is
 - The taskbar may get a little taller, "just a tad", so that both fit. Everything that uses the taskbar's height moves with it: windows made full size, the Start menu, the taskbar buttons, the USB icons, where a click counts
