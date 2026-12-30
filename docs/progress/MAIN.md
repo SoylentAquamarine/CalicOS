@@ -1,14 +1,18 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 06:04)
+## Now (30 Dec 2026, 06:22)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-77eda90`, 19 of 19 checks); and did Memory open on the HP?
 - **Running in agents:** UEFI loader step M6, SQLite step 8
-- **Next here:** selecting with the mouse in the terminal (item 10), then 10a (video without chip drivers) and the rest of 10b (renaming)
+- **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 06:22. Text can be selected with the mouse** (item 10), in every document window. 19 of 19 checks and the UEFI tests pass; not on real hardware yet.
+- *Tried in QEMU:* both letter sizes, backwards, past the bottom edge (it scrolls), copy, cut, paste, right-click menu
+- *Mistake on the way:* the first version swallowed plain clicks, so links no longer opened. Found by comparing with the older image, repaired before merging
 
 **30 Dec, 06:04. The terminal has larger text** (item 10): 8x16 letters from our own start-up font, two rows of the old 8x8 grid for each line.
 - *Tried in QEMU:* listings, editor, clicking, pictures, pop-up, the game Varoom. 19 of 19 checks and the UEFI tests pass. Not on real hardware yet
