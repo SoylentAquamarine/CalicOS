@@ -1,17 +1,23 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 14:40)
+## Now (30 Dec 2026, 15:20)
 
 - **The SanDisk has today's version** (2bdb34d), with the repaired installer. Older sticks and images have the old installer: not for a computer with data on it
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite, repairs to its file layer
-- **Codex:** two repairs to the order in which folders are written (`codex/fatorder`)
-- **Next here:** safe updates, two folders on C: the record that says which system starts
+- **Building and testing:** safe updates, the kernel part: `/System` can mean the second system (`claude/swap`)
+- **Next here:** safe updates, the start-up loader: read the record, try the new system once
 - **Next here:** the rest of 10a; then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
 ## Log
+
+**30 Dec, 15:20. Folder repairs and the record for safe updates merged.** 24 of 24 start-up checks and UEFI.
+- *Power cuts during a full system copy, repeated:* up to write 8,032 every moment, and 2,746 moments on a disk that loses unfinished writes. Neither fault came back. The rest of the full run is still to do: it hit my time limit
+- *Codex's repair was too large:* it wrote every growing file along a new way. Three small changes were enough
+- *The record* says which of two systems starts. The Calico C code and a Python version gave the same answers in 3,000 cases, damaged and half-written records included. No computer uses it yet
+- *Changed from Codex's version:* power lost during the very first write sent the computer to the rescue copy; now it starts as usual
 
 **30 Dec, 14:40. The SanDisk is written with today's version** (2bdb34d) and reads back the same. Before that, its image passed 24 of 24 start-up checks and UEFI in QEMU. It has the older loader written in C, because the new one hasn't run on real hardware yet.
 

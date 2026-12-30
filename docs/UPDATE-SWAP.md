@@ -48,7 +48,7 @@ A tool records every block written during an update, then makes the disk as it w
 ## Order
 
 1. [x] The power-cut test tool (`tools/tests/power_cut.py`, 30 December 2026)
-2. [ ] The record: reading and writing it, with tests
+2. [x] The record: its rules, with tests (30 December 2026). Reading and writing the disk comes with the loader and the kernel
 3. [ ] The kernel shows the chosen system as `/System`
 4. [ ] UEFI loader: choose, mark the try, tell the kernel
 5. [ ] BIOS start-up: the same
@@ -71,9 +71,9 @@ Partitions were suggested first, on 30 December, because a cut might ruin C's fi
 - *Saving, replacing and deleting files:* all 1,865 moments checked. No file damaged. Left behind: lost space, the two copies of the file table differing for a moment, twice a piece of a name
 - *Copying the whole system folder:* 2,301 of 11,505 moments checked. Everything damaged was in the new copy, which an update that didn't finish throws away
 
-Not tested yet: a disk that loses writes it hadn't finished, NVMe and USB, and real hardware.
+After the repairs neither came back, also on a disk that loses writes it hadn't finished (2,746 moments). Not tested yet: NVMe and USB, and real hardware.
 
-**To repair first,** both found by this test: a new folder is listed before its contents are on the disk, and a growing folder can be linked to a cluster that isn't reserved yet. The second can hit any folder.
+**Repaired on 30 December,** both found by this test: a new folder is listed before its contents are on the disk, and a growing folder can be linked to a cluster that isn't reserved yet. The second can hit any folder.
 
 ## The record in detail
 
