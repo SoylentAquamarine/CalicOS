@@ -1,0 +1,10 @@
+# Files run.sh leaves out of set B, one a line with its reason after #. A name ending in /
+# leaves out the whole folder. Install, Kernel, Compiler, StartOS and Once are in folders
+# that are not scanned at all.
+
+System/Adam/Opt/Boot/	# boot installers: they write boot sectors (plan 1.1 leaves them out)
+System/Drivers/MakeDrivers.HC	# starting values of driver globals run HwDriverAdd with its list never set up: General Protection, the debugger takes the task and the run stops
+Programs/Examples/Asm/AsmAndC1.HC	# its code holds cnts.time_stamp_freq, measured at each start
+Programs/Examples/Asm/AsmAndC2.HC	# its code holds cnts.time_stamp_freq, measured at each start
+Programs/Examples/Asm/AsmAndC3.HC	# its code holds cnts.time_stamp_freq, measured at each start
+Programs/Examples/Directives.HC	# its code holds __DATE__ and __TIME__ of the compile
