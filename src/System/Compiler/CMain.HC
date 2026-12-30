@@ -79,7 +79,19 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
       Lex(cc);
     if (!(cmp_flags&CMPF_ONE_ASM_INS))
       cmp_flags|=CMPF_PRS_SEMICOLON;
-    if (cc->flags&CCF_AOT_COMPILE) {
+    if (cc->flags&CCF_EFI && cc->aot_depth==1) {
+      // Directives run in Lex. Keep runtime code out of the native optimizer.
+      COCInit(cc);
+      while (cc->token!=TK_EOF) {
+        if (PrsKeyWord(cc)!=KW_ASM)
+          LexExcept(cc,"EFI requires a top-level asm block at ");
+        Lex(cc);
+        PrsAsmBlk(cc,0);
+        if (cc->token!='}')
+          LexExcept(cc,"Unclosed EFI asm block at ");
+        Lex(cc);
+      }
+    } else if (cc->flags&CCF_AOT_COMPILE) {
       while (cc->token!=TK_EOF) {
 	buf=LexStmt2Bin(cc,NULL,cmp_flags);
 	if (buf!=INVALID_PTR) {

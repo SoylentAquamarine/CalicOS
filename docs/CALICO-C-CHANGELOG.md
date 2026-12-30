@@ -1,5 +1,18 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.2 (29 Dec 2026, M1 EFI preview)
+
+- Added [EfiCompile](CALICO-C-M1.md) for a freestanding x64 assembly
+  translation unit. It writes PE32+ sections and DIR64 relocations so
+  firmware can run [Hello](../src/System/Boot/UEFI/Hello.HC) without
+  the native module loader.
+- Existing syntax, native output format and calling conventions are
+  unchanged. Build with the existing seed and boot the rebuilt compiler
+  and kernel before using the new command. No seed replacement is needed.
+- [Guest and OVMF test](CALICO-C-M1.md#build-and-run) includes the
+  [kernel-call rejection fixture](../src/System/Boot/UEFI/Reject.HC)
+  and [host checker](../tools/check_pe.py). Guest verification is pending.
+
 ## Calico C 0.1 (29 Dec 2026): forked from TempleOS 5.03 HolyC
 
 - **What changed.** The language is named Calico C. The compiler lives in

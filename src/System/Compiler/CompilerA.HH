@@ -398,6 +398,7 @@ class COptReg
   CMemberLst *m;
 };
 
+#define CCF_EFI                 0x10000000000
 #define CMPF_ASM_BLK		1
 #define CMPF_ONE_ASM_INS	2
 #define CMPF_LEX_FIRST		4
