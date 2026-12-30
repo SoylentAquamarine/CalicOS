@@ -44,6 +44,7 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
     l->self_lo=self->ImageBase;
     l->self_hi=l->self_lo+self->ImageSize;
   }
+  LdrAppleClear;
   LdrBootList;
   mode=LdrMenu;
   if (mode>=4) { //640x480 drawing, whatever \VIDEO.TXT says

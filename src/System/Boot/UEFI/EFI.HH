@@ -111,8 +111,7 @@ class CEfiRuntime
         *ConvertPointer;
   EFI_STATUS efiapi (*GetVariable)(CHAR16 *name,CEfiGuid *vendor,
         U32i *attr,UINTN *size,U8 *data);
-  EFI_STATUS efiapi (*GetNextVariableName)(UINTN *size,CHAR16 *name,
-        CEfiGuid *vendor);
+  U8 *GetNextVariableName;
   EFI_STATUS efiapi (*SetVariable)(CHAR16 *name,CEfiGuid *vendor,
         U32i attr,UINTN size,U8 *data);
 };
