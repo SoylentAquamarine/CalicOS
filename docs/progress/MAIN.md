@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 15:20)
+## Now (30 Dec 2026, 15:27)
 
 - **The SanDisk has today's version** (2bdb34d), with the repaired installer. Older sticks and images have the old installer: not for a computer with data on it
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
@@ -12,6 +12,8 @@
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
 ## Log
+
+**30 Dec, 15:27. The power-cut run is complete:** every moment of a full system copy, 10,983 in all, with the repaired write order. No folder without a start, no link to free space, no damaged file table. What can stay behind: lost space, the two copies of the file table differing for a moment, a piece of a file name. In QEMU, SATA.
 
 **30 Dec, 15:20. Folder repairs and the record for safe updates merged.** 24 of 24 start-up checks and UEFI.
 - *Power cuts during a full system copy, repeated:* up to write 8,032 every moment, and 2,746 moments on a disk that loses unfinished writes. Neither fault came back. The rest of the full run is still to do: it hit my time limit
