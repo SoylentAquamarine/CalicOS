@@ -6,6 +6,7 @@
 #include "DskBlkDev"
 #include "DskDrv"
 #include "DskBlk"
+#include "FATTable"
 #include "DskClus"
 #include "DskStrB"
 #include "SysLog"

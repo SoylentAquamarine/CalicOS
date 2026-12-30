@@ -51,7 +51,14 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 	f->de.clus=ClusAlloc(f->dv,0,
 	      (cnt+f->dv->spc-1)/f->dv->spc,contiguous);
 	f->de.size=cnt<<BLK_SIZE_BITS;
-	DirNew(dirc->dv,Fs->cur_dir,&f->de,TRUE);
+        if (!DirNew(dirc->dv,Fs->cur_dir,&f->de,TRUE) &&
+            dirc->dv->fs_type==FSt_FAT32) {
+          DirContextDel(dirc);
+          Free(f->clus_buf);
+          Free(full_name);
+          Free(f);
+          return NULL;
+        }
 	f->flags&=~FF_NEW_FILE;
       }
       DirContextDel(dirc);
@@ -73,6 +80,7 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 U0 FClose(CFile *f)
 {//Close CFile, updating directory.
   CDirContext *dirc;
+  Bool failed=FALSE;
   if (f) {
     if (f->flags & FF_BUF_DIRTY) {
       ClusWrite(f->dv,f->clus_buf,f->clus,1);
@@ -82,10 +90,9 @@ U0 FClose(CFile *f)
       if (dirc=DirContextNew(f->de.full_name)) {
 	if (!(f->flags & FF_USE_OLD_DATETIME))
 	  f->de.datetime=Now;
-	if (f->flags & FF_NEW_FILE)
-	  DirNew(dirc->dv,Fs->cur_dir,&f->de,TRUE);
-	else
-	  DirNew(dirc->dv,Fs->cur_dir,&f->de,FALSE);
+        if (!DirNew(dirc->dv,Fs->cur_dir,&f->de,ToBool(f->flags & FF_NEW_FILE)) &&
+            dirc->dv->fs_type==FSt_FAT32)
+          failed=TRUE;
 	DirContextDel(dirc);
       } else
 	throw('File');
@@ -93,6 +100,7 @@ U0 FClose(CFile *f)
     Free(f->clus_buf);
     Free(f->de.full_name);
     Free(f);
+    if (failed) throw('File');
   }
 }
 

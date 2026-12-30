@@ -1,0 +1,26 @@
+$WW,1$$FG,2$FAT12, FAT16 and FAT32$FG$
+
+CalicOS counts data clusters in the boot sector to choose the FAT width. It uses 512-byte sectors. MBR partition IDs 01, 04, 06 and 0E are recognized, as are unpartitioned FAT disk images on SATA, NVMe and USB.
+
+Use the spelling shown by Dir, including lowercase short names. Long names use the CalicOS filename limit of 37 bytes. Use plain ASCII for exchange with other systems. FAT12 and FAT16 have a fixed number of root directory slots. Long names use several slots. Make a subdirectory before the root fills up.
+
+$FG,2$Try on a spare volume$FG$
+Replace E with the drive letter shown at mount time.
+$FG,4$Drv('E');
+Dir;
+DirMk("work");
+Cd("work");
+FileWrite("New notes.txt","hello",5);
+Type("New notes.txt");
+Move("New notes.txt","old.txt");
+Del("old.txt");
+Cd("..");$FG$
+
+Move copies the file and then deletes the source. Leave room for the copy.
+
+$FG,2$Formatting erases the selected volume$FG$
+Verify the letter and size first. Use one command only. The second argument selects quick format and the third requests confirmation. FAT12 needs exactly 2880 sectors (a 1.44 MB image). For FAT16 try a 32 MiB volume.
+$FG,4$Fmt('E',TRUE,TRUE,FSt_FAT12);
+Fmt('E',TRUE,TRUE,FSt_FAT16);$FG$
+
+Use a whole FAT image or a matching MBR partition. These commands do not create partitions or install boot code.

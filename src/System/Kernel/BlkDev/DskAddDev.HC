@@ -83,6 +83,15 @@ I64 BlkDevAdd(CBlkDev *bd,I64 prt_num=I64_MIN,
 	  ATAReadBlks(bd,&mbr,offset,1);
 	  if (mbr.signature!=0xAA55)
 	    break;
+          if (!offset && FATBits(&mbr,bd->max_blk+1)) {
+            dv->dv_signature=DRV_SIGNATURE_VAL;
+            dv->size=bd->max_blk+1;
+            dv->drv_offset=0;
+            dv->fs_type=FSt_FAT32;
+            FAT32Init(dv);
+            res++;
+            break;
+          }
 	  j=-1;
 	  for (i=0;i<4 && (prt_num<0 || num<=prt_num);i++) {
 	    if (mbr.p[i].type) {
@@ -101,6 +110,10 @@ I64 BlkDevAdd(CBlkDev *bd,I64 prt_num=I64_MIN,
 		  dv->fs_type=FSt_REDSEA;
 		  RedSeaInit(dv);
 		  break;
+		case MBR_PT_FAT12:
+		case MBR_PT_FAT16a:
+		case MBR_PT_FAT16b:
+		case MBR_PT_FAT16c:
 		case MBR_PT_FAT32a:
 		case MBR_PT_FAT32b:
 		case MBR_PT_FAT32c:

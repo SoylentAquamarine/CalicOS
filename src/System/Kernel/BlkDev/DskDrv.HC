@@ -121,7 +121,7 @@ U0 DrvFATBlkSet(CDrv *dv,I64 c,I64 fat_sel=3)
     throw('Drv');
   switch (dv->fs_type) {
     case FSt_FAT32:
-      fat_blk_num=c>>(BLK_SIZE_BITS-2);
+      fat_blk_num=(c*dv->fat_bits)>>(BLK_SIZE_BITS+3);
       break;
     case FSt_REDSEA:
       fat_blk_num=(c-dv->data_area)>>(BLK_SIZE_BITS+3);
@@ -346,9 +346,13 @@ U0 DrvRep()
       else
 	ch='+';
       attr=DrvTextAttrGet(drv_let);
-      "$$FG,%d$$$$BG,%d$$%C %-8Z %-10Z %04X %04X %02X\n",
-	    attr&15,attr>>4,drv_let,dv->fs_type&FSG_TYPE_MASK,"ST_DRV_TYPES",
-	    bd->type,"ST_BLKDEV_TYPES",bd->base0,bd->base1,bd->unit;
+      "$$FG,%d$$$$BG,%d$$%C ",attr&15,attr>>4,drv_let;
+      if ((dv->fs_type&FSG_TYPE_MASK)==FSt_FAT32 && dv->fat_bits)
+        "FAT%-5d ",dv->fat_bits;
+      else
+        "%-8Z ",dv->fs_type&FSG_TYPE_MASK,"ST_DRV_TYPES";
+      "%-10Z %04X %04X %02X\n",bd->type,"ST_BLKDEV_TYPES",
+            bd->base0,bd->base1,bd->unit;
       if (st=DrvModelNum(drv_let)) {
 	"   Model# :%s\n",st;
 	Free(st);

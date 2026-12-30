@@ -1252,9 +1252,14 @@ I64 UsbMountStor(U8 l)
   bd->max_blk=blks-1;
   bd->RAM_dsk=&UsbXfer;
   bd->bd_signature=BD_SIGNATURE_VAL;
+  if (FATBits(&mbr,blks)) {
+    UsbDrvAdd(bd,l,0,blks,0,0);
+    return 1;
+  }
   for (i=0;i<4 && l;i++) {
     pt=mbr.p[i].type;
-    if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
+    if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
+          pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
 	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
 	  mbr.p[i].offset+mbr.p[i].size<=blks) {
