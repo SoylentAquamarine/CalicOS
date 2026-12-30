@@ -690,8 +690,8 @@ df_done:
 
 #help_index "Graphics/Char;Char/Graphics"
 
-public I64 GrPutChar(CDC *dc=gr.dc,I64 x,I64 y,U8 ch)
-{//2D. Clipping but not transformation.
+public I64 GrPutChar(CDC *dc=gr.dc,I64 x,I64 y,U8 ch,U64 *glyph=NULL)
+{//2D. Clipping but not transformation. glyph: 8x8 dots to draw instead of ch.
   U8 reg *src,reg *dst,*font_ptr;
   I64 i,m,leading_pixels,trailing_pixels,leading_pixel_mask,trailing_pixel_mask,
 	j,k1,kk1,w1,h1,w2,h2,reg bit_shift,reg color_mask,dist;
@@ -757,7 +757,10 @@ public I64 GrPutChar(CDC *dc=gr.dc,I64 x,I64 y,U8 ch)
       leading_pixel_mask|=trailing_pixel_mask;
       trailing_pixels=0;
     }
-    font_ptr=&text.font(U8 *)[FONT_HEIGHT*ch+h1];
+    if (glyph)
+      font_ptr=glyph(U8 *)+h1;
+    else
+      font_ptr=&text.font(U8 *)[FONT_HEIGHT*ch+h1];
     if (color.c0.rop==ROPB_COLLISION) {
       m=w1&(FONT_WIDTH-1);
 #assert FONT_WIDTH==8
@@ -908,6 +911,12 @@ public I64 GrPutChar(CDC *dc=gr.dc,I64 x,I64 y,U8 ch)
     return 1;
   } else
     return 0;
+}
+
+public U0 GrPutCharTall(CDC *dc=gr.dc,I64 x,I64 y,U8 ch)
+{//A letter of 8x16 dots, as in windows with Larger Text.
+  GrPutChar(dc,x,y,ch,&gr.tall_font[ch*2]);
+  GrPutChar(dc,x,y+FONT_HEIGHT,ch,&gr.tall_font[ch*2+1]);
 }
 
 I64 GrPutS(CDC *dc=gr.dc,I64 x,I64 y,U8 *_s)

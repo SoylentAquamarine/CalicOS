@@ -384,6 +384,7 @@ I64 wf_h;
 
 #define WF_MAX_N	16
 #define WF_TITLE_H	23	//title bar, pixels from the frame's top; the menu row is below it
+#define WF_MENU_H	16	//a name in the menu row, lit while its menu is open
 #define WF_BTN_W	21	//minimise, maximise and close buttons
 #define WF_BTN_H	15
 #define WF_BTN_STEP	23
@@ -449,6 +450,12 @@ public U0 ProgHelp(U8 *filename=NULL)
     wf_help_num[f]=Fs->task_num;
     wf_help_task[f]=Fs;
   }
+}
+
+public U0 WinTallNew()
+{//The current window gets the larger letters, if new windows have them (Tools > Larger Text).
+  if (wf_new_tall)
+    LBts(&Fs->display_flags,DISPLAYf_TALL_TEXT);
 }
 
 public U0 WinTitle(U8 *st)
@@ -521,18 +528,13 @@ U0 WFCut(U8 *buf,U8 *word)
     StrCpy(p,p+StrLen(word));
 }
 
-U0 WFPrint(CDC *dc,I64 x,I64 y,U8 *s,I64 max_chars)
-{
+U0 WFPrint(CDC *dc,I64 x,I64 y,U8 *s,I64 max_w,I64 c=BLACK)
+{//Smooth text, as much as fits in max_w pixels.
   U8 buf[STR_LEN];
-  I64 i=0;
-  if (max_chars<=0) return;
-  if (max_chars>STR_LEN-1) max_chars=STR_LEN-1;
-  while (i<max_chars && s[i]) {
-    buf[i]=s[i];
-    i++;
-  }
-  buf[i]=0;
-  GrPrint(dc,x,y,"%s",buf);
+  I64 n=MinI64(STR_LEN-1,GrSmoothFit(s,max_w,FALSE));
+  MemCpy(buf,s,n);
+  buf[n]=0;
+  GrSmooth(dc,x,y,buf,c,FALSE);
 }
 
 Bool WFHasCtrl(CTask *task,I64 type)
@@ -572,7 +574,7 @@ U0 WFRowAdd(U8 *name,I64 grp)
 {
   I64 x=12;
   if (wfRowN>=WF_ROW_N) return;
-  if (wfRowN) x=wfRowX[wfRowN-1]+StrLen(wfRowName[wfRowN-1])*FONT_WIDTH+12;
+  if (wfRowN) x=wfRowX[wfRowN-1]+GrSmoothLen(wfRowName[wfRowN-1],FALSE)+12;
   wfRowName[wfRowN]=name;
   wfRowX[wfRowN]=x;
   wfRowGrp[wfRowN++]=grp;
@@ -585,12 +587,12 @@ I64 WFRowSet(CTask *task,I64 w)
   wfRowN=0;
   WFRowAdd("File",WFG_FILE);
   for (n=0;e=WFGroup(task,n);n++)
-    used+=StrLen(e->name)*FONT_WIDTH+12;
+    used+=GrSmoothLen(e->name,FALSE)+12;
   if (used>room || n>WF_ROW_N-4) room-=44;	//More
   used=0;
   while (shown<n && shown<WF_ROW_N-4) {
     e=WFGroup(task,shown);
-    used+=StrLen(e->name)*FONT_WIDTH+12;
+    used+=GrSmoothLen(e->name,FALSE)+12;
     if (used>room) break;
     WFRowAdd(e->name,shown++);
   }
@@ -608,7 +610,7 @@ I64 WFRowAt(CTask *task,I64 x,I64 y)
   if (!(WF_TITLE_H<=y<wf_top*FONT_HEIGHT)) return -1;
   WFRowSet(task,task->pix_right-task->pix_left+1+2*FONT_WIDTH);
   for (i=0;i<wfRowN;i++)
-    if (wfRowX[i]-4<=x<wfRowX[i]+StrLen(wfRowName[i])*FONT_WIDTH+8) return i;
+    if (wfRowX[i]-4<=x<wfRowX[i]+GrSmoothLen(wfRowName[i],FALSE)+8) return i;
   return -1;
 }
 
@@ -698,15 +700,14 @@ U0 WinFrameDraw(CTask *task)
       GrLine(dc,bx+15,7,bx+7,15);
     }
   }
-  dc->color=BLACK;		//menu row
-  WFRowSet(task,w);
+  WFRowSet(task,w);		//menu row
   for (i=0;i<wfRowN;i++) {
     if (wmDropN && wmDropTask==task && wmDropI==i) {
-      WFBox(dc,wfRowX[i]-5,WF_TITLE_H-1,StrLen(wfRowName[i])*FONT_WIDTH+10,10,BLUE);
-      dc->color=WHITE;
+      WFBox(dc,wfRowX[i]-5,WF_TITLE_H-1,GrSmoothLen(wfRowName[i],FALSE)+10,WF_MENU_H,BLUE);
+      c=WHITE;
     } else
-      dc->color=BLACK;
-    GrPrint(dc,wfRowX[i],WF_TITLE_H+1,"%s",wfRowName[i]);
+      c=BLACK;
+    GrSmooth(dc,wfRowX[i],WF_TITLE_H-1,wfRowName[i],c,FALSE);
   }
 
   if (WFHasCtrl(task,CTRLT_WIN_VSCROLL)) {	//track for CalicOS's scroll thumb
@@ -714,9 +715,7 @@ U0 WinFrameDraw(CTask *task)
     WFBevel(dc,w-FONT_WIDTH,wf_top*FONT_HEIGHT,FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,TRUE);
   }
   y0=h-wf_bot*FONT_HEIGHT;	//status bar
-  WFBevel(dc,4,y0+2,w-8,13,TRUE);
-  dc->color=BLACK;
-  WFPrint(dc,8,y0+5,st,(w-16)/FONT_WIDTH);
+  WFPrint(dc,16,y0,st,w-40);	//Right of the corner marker
 
   DCDel(dc);
   task->pix_left=pl;
@@ -878,7 +877,7 @@ Bool WinFrameDrag(CTask *task,I64 h)
   return FALSE;
 }
 
-wf_top=4;	//title bar 2 rows, menu row 2 rows
+wf_top=5;	//title bar 23 dots, menu row 17
 wf_bot=2;	//status bar
 win_frame_fp=&WinFrameDraw;
 
@@ -985,7 +984,7 @@ U8 **wmCtxLabels;
 
 //The lines of the open drop-down menu: copies, as the program can change its menu meanwhile.
 #define WM_DROP_MAX	32
-#define WM_DROP_ROW	14
+#define WM_DROP_ROW	18
 #define WMD_MSG		0	//Send the program its message
 #define WMD_LINE	1	//A line between two parts
 #define WMD_CLOSE	2
@@ -999,38 +998,37 @@ class CWMDrop
   Bool	checked,pad[7];
 };
 CWMDrop wmDrop[WM_DROP_MAX];
-I64 wmDropX,wmDropY,wmDropW;
+I64 wmDropX,wmDropY,wmDropW,wmDropRow=WM_DROP_ROW;	//wmDropRow: height of a line
 
 U0 WMDropDraw(CDC *dc)
 {
-  I64 i,y,c,h=wmDropN*WM_DROP_ROW+6;
+  I64 i,y,c,h=wmDropN*wmDropRow+6;
   CWMDrop *d;
   WFBox(dc,wmDropX+3,wmDropY+3,wmDropW,h,BLACK);
   WFBox(dc,wmDropX,wmDropY,wmDropW,h,LTGRAY);
   WFBevel(dc,wmDropX,wmDropY,wmDropW,h);
   for (i=0;i<wmDropN;i++) {
     d=&wmDrop[i];
-    y=wmDropY+3+i*WM_DROP_ROW;
+    y=wmDropY+3+i*wmDropRow;
     if (d->kind==WMD_LINE) {
-      WFBox(dc,wmDropX+4,y+6,wmDropW-8,1,DKGRAY);
-      WFBox(dc,wmDropX+4,y+7,wmDropW-8,1,WHITE);
+      WFBox(dc,wmDropX+4,y+wmDropRow/2-1,wmDropW-8,1,DKGRAY);
+      WFBox(dc,wmDropX+4,y+wmDropRow/2,wmDropW-8,1,WHITE);
     } else {
       c=BLACK;
       if (i==wmCtxPick) {
-	WFBox(dc,wmDropX+3,y,wmDropW-6,WM_DROP_ROW,BLUE);
+	WFBox(dc,wmDropX+3,y,wmDropW-6,wmDropRow,BLUE);
 	c=WHITE;
       }
-      if (d->checked) WFBox(dc,wmDropX+8,y+5,5,5,c);
-      dc->color=c;
-      WFPrint(dc,wmDropX+18,y+3,d->name,47);
-      WFPrint(dc,wmDropX+wmDropW-10-StrLen(d->key)*FONT_WIDTH,y+3,d->key,31);
+      if (d->checked) WFBox(dc,wmDropX+8,y+wmDropRow/2-2,5,5,c);
+      WFPrint(dc,wmDropX+18,y+(wmDropRow-16)/2,d->name,wmDropW,c);
+      WFPrint(dc,wmDropX+wmDropW-10-GrSmoothLen(d->key,FALSE),y+(wmDropRow-16)/2,d->key,wmDropW,c);
     }
   }
 }
 
 U0 WinContextDraw(CDC *dc)
 {
-  I64 i,y,h=wmCtxN*WM_CTX_ROW+6;
+  I64 i,y,c,h=wmCtxN*WM_CTX_ROW+6;
   if (!wmCtxOpen) return;
   if (wmDropN) {
     WMDropDraw(dc);
@@ -1043,10 +1041,10 @@ U0 WinContextDraw(CDC *dc)
     y=wmCtxY+3+i*WM_CTX_ROW;
     if (i==wmCtxPick)
       WFBox(dc,wmCtxX+3,y,WM_CTX_W-6,WM_CTX_ROW,BLUE);
-    if (Bt(&wmCtxDisabled,i)) dc->color=DKGRAY;
-    else if (i==wmCtxPick) dc->color=WHITE;
-    else dc->color=BLACK;
-    WFPrint(dc,wmCtxX+12,y+7,wmCtxLabels[i],17);
+    if (Bt(&wmCtxDisabled,i)) c=DKGRAY;
+    else if (i==wmCtxPick) c=WHITE;
+    else c=BLACK;
+    WFPrint(dc,wmCtxX+12,y+(WM_CTX_ROW-16)/2,wmCtxLabels[i],WM_CTX_W-18,c);
   }
 }
 
@@ -1203,13 +1201,14 @@ Bool WMDropFill(CTask *task,I64 row,I64 grp)
   wmDropI=row;
   wmDropW=0;
   for (i=0;i<wmDropN;i++) {
-    n=StrLen(wmDrop[i].name)+StrLen(wmDrop[i].key);
+    n=GrSmoothLen(wmDrop[i].name,FALSE)+GrSmoothLen(wmDrop[i].key,FALSE);
     if (n>wmDropW) wmDropW=n;
   }
-  wmDropW=wmDropW*FONT_WIDTH+52;
+  wmDropW+=52;
+  wmDropRow=MinI64(WM_DROP_ROW,(GR_HEIGHT-9)/wmDropN);	//A long menu must fit the screen
   wmDropX=Clamp(task->pix_left-FONT_WIDTH+wfRowX[row]-5,0,GR_WIDTH-wmDropW-3);
-  wmDropY=Clamp(task->pix_top-wf_top*FONT_HEIGHT+WF_TITLE_H+9,0,
-	GR_HEIGHT-wmDropN*WM_DROP_ROW-9);
+  wmDropY=Clamp(task->pix_top-wf_top*FONT_HEIGHT+WF_TITLE_H+WF_MENU_H-1,0,
+	GR_HEIGHT-wmDropN*wmDropRow-9);
   return TRUE;
 }
 
@@ -1218,8 +1217,8 @@ I64 WMDropAt(I64 x,I64 y)
   I64 i;
   x-=wmDropX;
   y-=wmDropY+3;
-  if (!(0<=x<wmDropW && 0<=y<wmDropN*WM_DROP_ROW)) return -1;
-  i=y/WM_DROP_ROW;
+  if (!(0<=x<wmDropW && 0<=y<wmDropN*wmDropRow)) return -1;
+  i=y/wmDropRow;
   if (wmDrop[i].kind==WMD_LINE) return -1;
   return i;
 }
@@ -1248,7 +1247,7 @@ U0 WinFrameMenu(CTask *task,I64 row)
       if (ms.lb && !lb) {//A press: on a line it waits for the release, elsewhere it closes
 	if (WMDropAt(x,y)<0) {
 	  done=TRUE;
-	  if (WFRowAt(task,x,y)<0 && 0<=x-wmDropX<wmDropW && 0<=y-wmDropY<wmDropN*WM_DROP_ROW+6)
+	  if (WFRowAt(task,x,y)<0 && 0<=x-wmDropX<wmDropW && 0<=y-wmDropY<wmDropN*wmDropRow+6)
 	    done=FALSE;	//on a dividing line
 	}
       } else if (!ms.lb && lb) {

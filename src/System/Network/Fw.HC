@@ -537,7 +537,7 @@ U0 FwOpen(I64)
       DocPrint(doc,"$$MU,\"Cut the network off now\",LE=4$$\n");
     choice=SetMenuRun(doc);
     switch (choice) {
-      case 1: PopUpPrint("WinTitle(\"Firewall\");FwRep;\"\n\";PressAKey;"); break;
+      case 1: PopUpPrint("WinTallNew;WinTitle(\"Firewall\");FwRep;\"\n\";PressAKey;"); break;
       case 2:
 	Ed(FW_FILE);
       case 3:

@@ -333,12 +333,12 @@ dm_restart:
 public I64 PopUpMenu(CDoc *doc,I64 dof_flags=0)
 {//Run menu chooser doc in PopUp win task.
   doc->flags|=DOCF_SIZE_MIN | DOCF_FORM;
-  return PopUpPrint("DocMenu(0x%X,0x%X);",doc,dof_flags);
+  return PopUpPrint("WinTallNew;DocMenu(0x%X,0x%X);",doc,dof_flags);
 }
 
 public Bool PopUpForm(U8 *_d,U8 *class_name=lastclass,
 	I64 dof_flags=DOF_SIZE_MIN,U8 *header=NULL,U8 *footer=NULL)
 {//See $LK,"::/Programs/Examples/DolDoc/Form.HC"$ and $LK,"::/Programs/Examples/LastClass.HC"$.
-  return PopUpPrint("DocForm(0x%X,0x%X,0x%X,0x%X,0x%X);",_d,class_name,
+  return PopUpPrint("WinTallNew;DocForm(0x%X,0x%X,0x%X,0x%X,0x%X);",_d,class_name,
 	dof_flags,header,footer);
 }

@@ -1202,15 +1202,22 @@ rc_skip:
       } else {
 	if (left<1)
 	  left=1;
-	i=left+doc->max_x-doc->min_x;
+	i=left+MaxI64(doc->max_x-doc->min_x,28);	//Room for the title and the menu row
 	if (i>TEXT_COLS-2)
 	  i=TEXT_COLS-2;
 	WinHorz(left,i,win_task);
+	i=(doc->max_y-doc->min_y)*(tall+1)+tall;
+	if (WinFramed(win_task)) {//Stay where WinFrameDraw allows it, or it moves the window
+	  j=TEXT_ROWS-5-wf_bot;		//back and never gets to draw the frame.
+	  if (top+i>j) top=j-i;
+	  if (top<wf_top) top=wf_top;
+	} else
+	  j=TEXT_ROWS-2;
 	if (top<1)
 	  top=1;
-	i=top+(doc->max_y-doc->min_y)*(tall+1)+tall;
-	if (i>TEXT_ROWS-2)
-	  i=TEXT_ROWS-2;
+	i+=top;
+	if (i>j)
+	  i=j;
 	WinVert(top,i,win_task);
       }
     }

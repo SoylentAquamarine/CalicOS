@@ -10,7 +10,7 @@
 #define ICW_W		120	//One icon takes this much room
 #define ICW_H		90
 #define ICW_HEAD	24	//Title bar
-#define ICW_FOOT	26
+#define ICW_FOOT	36
 
 public class CIcon
 {
@@ -48,13 +48,9 @@ public U0 IcwBox(CDC *dc,I64 x,I64 y,I64 w,I64 h,I64 color)
 }
 
 U0 IcwText(CDC *dc,I64 x,I64 y,U8 *st,I64 color)
-{//Centered in one icon's room. Smooth if it fits, else in the small font.
-  if (GrSmoothLen(st,FALSE)<=ICW_W-8) {
-    GrSmooth(dc,x+(ICW_W-GrSmoothLen(st,FALSE))/2,y-4,st,color,FALSE);
-    return;
-  }
-  dc->color=color;
-  GrPrint(dc,x+(ICW_W-StrLen(st)*FONT_WIDTH)/2,y,"%s",st);
+{//Centered in one icon's room, cut off if it's too long.
+  I64 w=MinI64(GrSmoothLen(st,FALSE),ICW_W-4);
+  WFPrint(dc,x+(ICW_W-w)/2,y-4,st,w,color);
 }
 
 I64 IcwLeft(CTask *task,CIconWin *w)
@@ -112,11 +108,9 @@ U0 IcwDraw(CTask *task,CDC *dc)
   }
   WFBox(dc,0,ph-ICW_FOOT,pw,ICW_FOOT,LTGRAY);
   WFBevel(dc,0,ph-ICW_FOOT,pw,ICW_FOOT);
-  dc->color=BLACK;
   if (0<=w->sel<w->num && w->icons[w->sel].info)
-    GrPrint(dc,6,ph-ICW_FOOT+4,"%s",w->icons[w->sel].info);
-  dc->color=DKGRAY;
-  GrPrint(dc,6,ph-ICW_FOOT+14,"Double-click: open  ESC: close");
+    WFPrint(dc,6,ph-ICW_FOOT+2,w->icons[w->sel].info,pw-12);
+  WFPrint(dc,6,ph-ICW_FOOT+18,"Double-click: open   Esc: close",pw-12,DKGRAY);
 }
 
 U0 IcwOpen(CIconWin *w)
@@ -126,6 +120,7 @@ U0 IcwOpen(CIconWin *w)
   I64 old_data=Fs->user_data;
   if (0<=w->sel<w->num && w->icons[w->sel].open) {
     Fs->draw_it=NULL;
+    WinTallNew;
     DocScroll(ON);
     DocClear;
     try

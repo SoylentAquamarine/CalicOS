@@ -155,6 +155,7 @@ public I64 SetMenuRun(CDoc *doc)
   I64 res;
   DocPrint(doc,"\nClick, or arrows and SPACE.\n");
   doc->flags|=DOCF_FORM;
+  WinTallNew;
   res=DocMenu(doc);	//In this window, not a pop-up
   DocDel(doc);
   if (res<0)				//SHIFT-ESC

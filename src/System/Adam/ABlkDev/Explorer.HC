@@ -168,13 +168,19 @@ I64 ExDropAt(CTask *task,CExplorer *w,I64 x,I64 y)
   return EX_ON_NONE;
 }
 
+U0 ExText(CDC *dc,I64 x,I64 y,U8 *s,I64 max_w=2000)
+{//Smooth text in dc->color, cut off after max_w dots. y: where an 8-dot letter would start.
+  WFPrint(dc,x,y-4,s,max_w,dc->color&15);
+}
+
 U0 ExItem(CDC *dc,CExplorer *w,I64 i)
 {
   CDirEntry *p=w->items[i];
   U8 *name=StrLastOcc(p->full_name,"/")+1;
   I64 x=EX_SIDE+i%w->cols*w->cw,y=w->top+(i/w->cols-w->first)*w->rh,
-	cx=x+w->cw/2,n=MinI64(StrLen(name),(w->cw-6)/8),ink=BLACK;
+	cx=x+w->cw/2,n=MinI64(GrSmoothLen(name,FALSE),w->cw-6),ink=BLACK;
   Bool dir=ToBool(p->attr&RS_ATTR_DIR);
+  U8 st[64];
   if (i==w->sel) {
     WFBox(dc,x,y,w->cw,w->rh,BLUE);
     ink=WHITE;
@@ -182,12 +188,15 @@ U0 ExItem(CDC *dc,CExplorer *w,I64 i)
     WFBox(dc,x,y,w->cw,w->rh,LTCYAN);
   if (w->details) {
     dc->color=ink;
-    WFPrint(dc,x+4,y+4,name,(w->cw-208)/8);
+    ExText(dc,x+4,y+4,name,w->cw-208);
     if (dir)
-      GrPrint(dc,x+w->cw-200,y+4,"<DIR>");
-    else
-      GrPrint(dc,x+w->cw-200,y+4,"%12d",p->size);
-    GrPrint(dc,x+w->cw-92,y+4,"%D",p->datetime);
+      ExText(dc,x+w->cw-200,y+4,"Folder");
+    else {
+      StrPrint(st,"%d",p->size);	//Under each other: right-aligned
+      ExText(dc,x+w->cw-104-GrSmoothLen(st,FALSE),y+4,st);
+    }
+    StrPrint(st,"%D",p->datetime);
+    ExText(dc,x+w->cw-92,y+4,st);
   } else {
     if (Gr32On) {
       if (dir) GrIconFolder(dc,cx-18,y+6);
@@ -206,7 +215,7 @@ U0 ExItem(CDC *dc,CExplorer *w,I64 i)
       WFBox(dc,cx-7,y+22,9,2,DKGRAY);
     }
     dc->color=ink;
-    WFPrint(dc,cx-4*n,y+40,name,n);
+    ExText(dc,cx-n/2,y+40,name,n);
   }
 }
 
@@ -216,10 +225,10 @@ U0 ExTag(CDC *dc,CExplorer *w,I64 x,I64 y)
   I64 n;
   if (!w->drag) return;
   label=StrLastOcc(w->items[w->drag-1]->full_name,"/")+1;
-  n=MinI64(StrLen(label),24);
-  WFBox(dc,x+12,y+12,n*8+8,14,YELLOW);
+  n=MinI64(GrSmoothLen(label,FALSE),200);
+  WFBox(dc,x+12,y+10,n+8,18,YELLOW);
   dc->color=BLACK;
-  WFPrint(dc,x+16,y+15,label,n);
+  ExText(dc,x+16,y+15,label,n);
 }
 
 U0 ExDraw(CTask *task,CDC *dc)
@@ -233,7 +242,7 @@ U0 ExDraw(CTask *task,CDC *dc)
   WFBox(dc,0,0,pw,task->pix_height,LTGRAY);
   if (ExTooSmall(task,w)) {
     dc->color=BLACK;
-    GrPrint(dc,4,4,"Enlarge Files");
+    ExText(dc,4,4,"Enlarge Files");
     return;
   }
   ExLayout(task,w);
@@ -260,18 +269,19 @@ U0 ExDraw(CTask *task,CDC *dc)
     dc->color=BLACK;
     if ((!i && !w->depth) || (i>=5 && ((i!=5 && !w->writable) ||
 	  (i==7 && !w->clip) || (i!=7 && !w->count)))) dc->color=DKGRAY;
-    GrPrint(dc,x+bw/2-4*StrLen(label),y+5,"%s",label);
+    ExText(dc,x+bw/2-GrSmoothLen(label,FALSE)/2,y+5,label);
   }
   WFBevel(dc,0,40,EX_SIDE,19);
   dc->color=BLACK;
   if (!w->writable) dc->color=DKGRAY;
-  GrPrint(dc,4,45,"New dir");
+  ExText(dc,4,45,"New dir");
   WFBox(dc,EX_SIDE,40,pw-EX_SIDE,19,WHITE);
   WFBevel(dc,EX_SIDE,40,pw-EX_SIDE,19,TRUE);
   dc->color=BLACK;
-  n=(pw-EX_SIDE-10)/8;
-  WFPrint(dc,EX_SIDE+5,45,w->path+MaxI64(0,StrLen(w->path)-n),n);
-  GrPrint(dc,4,EX_TOP+4,"Drives");
+  label=w->path;	//The end of a long path is what matters
+  while (*label && GrSmoothLen(label,FALSE)>pw-EX_SIDE-10) label++;
+  ExText(dc,EX_SIDE+5,45,label);
+  ExText(dc,4,EX_TOP+4,"Drives");
   for (i=0;w->drives[i];i++) {
     x=i/w->drive_rows*30;
     y=EX_TOP+16+i%w->drive_rows*16;
@@ -283,7 +293,8 @@ U0 ExDraw(CTask *task,CDC *dc)
       WFBox(dc,x,y,30,16,LTCYAN);
     dc->color=BLACK;
     if (*w->path==w->drives[i]) dc->color=WHITE;
-    GrPrint(dc,x+6,y+4,"%c:",w->drives[i]);
+    StrPrint(buf,"%c:",w->drives[i]);
+    ExText(dc,x+6,y+4,buf);
   }
   if (w->drop==EX_ON_HERE) i=LTCYAN;
   else i=WHITE;
@@ -291,9 +302,9 @@ U0 ExDraw(CTask *task,CDC *dc)
   if (w->details) {
     WFBox(dc,EX_SIDE,EX_TOP,pw-EX_SIDE,16,LTGRAY);
     dc->color=BLACK;
-    GrPrint(dc,EX_SIDE+4,EX_TOP+4,"Name");
-    GrPrint(dc,pw-200,EX_TOP+4,"Size (bytes)");
-    GrPrint(dc,pw-92,EX_TOP+4,"Date");
+    ExText(dc,EX_SIDE+4,EX_TOP+4,"Name");
+    ExText(dc,pw-104-GrSmoothLen("Size (bytes)",FALSE),EX_TOP+4,"Size (bytes)");
+    ExText(dc,pw-92,EX_TOP+4,"Date");
   }
   for (i=w->first*w->cols;i<MinI64(w->count,(w->first+w->rows)*w->cols);i++)
     ExItem(dc,w,i);
@@ -306,14 +317,14 @@ U0 ExDraw(CTask *task,CDC *dc)
     else CatPrint(buf,"  Copy ");
     CatPrint(buf,"%s",StrLastOcc(w->clip,"/")+1);
   }
-  WFPrint(dc,5,foot+5,buf,(pw-10)/8);
+  ExText(dc,5,foot+5,buf,pw-10);
   if (w->count) {
     p=w->items[w->sel];
     StrPrint(buf,"%d bytes  ",p->size);
-    GrPrint(dc,5,foot+18,"%s",buf);
-    n=StrLen(buf);
-    WFPrint(dc,5+n*8,foot+18,StrLastOcc(p->full_name,"/")+1,(pw-10)/8-n);
-  } else GrPrint(dc,5,foot+18,"Empty folder");
+    ExText(dc,5,foot+18,buf);
+    n=GrSmoothLen(buf,FALSE);
+    ExText(dc,5+n,foot+18,StrLastOcc(p->full_name,"/")+1,pw-10-n);
+  } else ExText(dc,5,foot+18,"Empty folder");
   if (ms.lb && ExDragging(w,mx,my))
     ExTag(dc,w,mx,my);
   else if (w->drop!=EX_ON_NONE && ex_drag_task->draw_it==&ExDraw)	//From another window

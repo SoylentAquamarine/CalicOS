@@ -397,17 +397,19 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
 {//Start cmd in a standard window of its own (a new task): the desktop doesn't wait for it,
 //so the rest of the desktop stays usable. The window has a border, so it gets the standard
 //frame, and scroll bars; it closes when cmd ends.
-  I64 k=cdWinN++%5*2;
+  I64 k=cdWinN++%5*2,
+	r=MinI64(73+k,TEXT_COLS-3);	//Stay on a small screen
   U8 *look;
   cdTop=FALSE;
   if (!title) title=cdTitle;
   if (!title) title=cdNames[cdPick];
   if (!StrNCmp(cmd,"Type(",5)) look=WinNewLook;	//Text to read. Programs keep their own look.
+  else if (StrNCmp(cmd,"#include",8)) look=StrNew("WinTallNew;");	//Lists and reports
   else look=StrNew("");
   try
     User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;%s"
 	  "StrCpy(Fs->task_title,\"%s\");DocClear;%s;Exit;\n",
-	  15+k,73+k,8+k,44+k,look,title,cmd);
+	  15+k,r,8+k,44+k,look,title,cmd);
   catch
     CDErr(cmd);
   Free(look);
@@ -738,14 +740,13 @@ U0 CDPanels(CTask *task,CDC *d)
       CDBox(d,145,106,452,1,LTGRAY);
       for (i=0;i<12 && i+cdLine<CD_LINES;i++)
         CDLabel(d,145,113+i*22,cdLines[cdLine+i],BLACK,FALSE);
-      d->color=BLACK;
-      GrPrint(d,136,389,"Arrows: scroll   Enter: original   Esc: close");
+      CDLabel(d,136,385,"Arrows: scroll   Enter: original   Esc: close",BLACK,FALSE);
     } else {
-    d->color=BLACK;
-    if (pmOpen) GrPrint(d,136,389,"Personal Menu  /  %s",pmTabs[pmTab]);
-    else if (cdTitle) GrPrint(d,136,389,"CalicOS  /  %s",cdTitle);
-    else GrPrint(d,136,389,"CalicOS  /  %s",cdInfo[cdPick]);
-    GrPrint(d,520,389,"Esc: close");
+    CDLabel(d,136,385,"CalicOS  /",BLACK,FALSE);
+    if (pmOpen) CDLabel(d,210,385,pmTabs[pmTab],BLACK,FALSE);
+    else if (cdTitle) CDLabel(d,210,385,cdTitle,BLACK,FALSE);
+    else CDLabel(d,210,385,cdInfo[cdPick],BLACK,FALSE);
+    CDLabel(d,534,385,"Esc: close",BLACK,FALSE);
     }
     if (cdFramed && ms.lb)
       cdPressed=591<=ms.pos.x<614 && 46<=ms.pos.y<67;
@@ -772,8 +773,7 @@ U0 CDPanels(CTask *task,CDC *d)
       d->color=(i==cdPick)*WHITE;
       CDLabel(d,304,y+7,cdInfo[i],(i==cdPick)*WHITE,FALSE);
     }
-    d->color=BLACK;
-    GrPrint(d,180,320,"Enter: open    Space: Start    Esc: close");
+    CDLabel(d,180,314,"Enter: open    Space: Start    Esc: close",BLACK,FALSE);
   }
 }
 

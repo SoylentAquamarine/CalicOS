@@ -328,7 +328,8 @@ I64 DwKeep()
   I64 msg,a1,a2,i,row;
   F64 end=tS+20;
   WinHorz(TEXT_COLS/2-20,TEXT_COLS/2+20);
-  WinVert(TEXT_ROWS/2-6,TEXT_ROWS/2+6);
+  i=6*WinRowHeight(Fs)/FONT_HEIGHT;
+  WinVert(TEXT_ROWS/2-i,TEXT_ROWS/2+i);
   WinToTop;
   WinFocus;
   while (tS<end) {
@@ -344,7 +345,7 @@ I64 DwKeep()
 	  if (a1=='y' || a1=='Y' || a1=='\n') return 1;
 	  if (a1=='n' || a1=='N' || a1==CH_ESC) return 0;
 	} else {
-	  row=a2/FONT_HEIGHT;	//Lines 6 and 8 are the two answers
+	  row=a2/WinRowHeight(Fs);	//Lines 6 and 8 are the two answers
 	  if (row==6) return 1;
 	  if (row==8) return 0;
 	}
@@ -359,7 +360,7 @@ U0 DwTrialTask(I64)
 {
   U8 st[32];
   Sleep(4000); //Let the desktop come up first
-  if (PopUp("WinTitle(\"Display\");DwKeep;",Fs)==1) {
+  if (PopUp("WinTallNew;WinTitle(\"Display\");DwKeep;",Fs)==1) {
     StrPrint(st,"%dx%d\n",DwScrW,DwScrH);
     FileWrite("C:/VIDEO.TXT",st,StrLen(st));
   } else

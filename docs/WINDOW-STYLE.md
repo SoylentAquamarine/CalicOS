@@ -32,7 +32,7 @@ Colours are CalicOS's `WHITE`, `LTGRAY`, `DKGRAY`, `BLACK` and `BLUE`.
 - [ ] A window that isn't active has a gray title bar, so you always see which one you are typing in
 - [ ] Drag by the title bar, resize by the edges, double-click the title to maximise
 - [ ] The same scroll bars, buttons, menus, tabs, text boxes and message boxes in this style
-- [ ] The bottom line uses the same smooth font as the rest. Today it is still CalicOS's 8x8 font
+- [x] The menu row, the opened menus and the bottom line use the same smooth font as the title (30 Dec 2026). The top of a window is one text row taller for it. Questions, forms and choosers use the larger letters of the terminals when Tools > Larger Text is on for new windows
 - [ ] The taskbar button has the same name as its window. Today it still says "Temple Tools"
 - [ ] Sizes grow with the screen, so it isn't tiny at 1440x900
 
