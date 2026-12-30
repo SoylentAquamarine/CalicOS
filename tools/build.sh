@@ -196,7 +196,8 @@ failed() { # LABEL: why a stage failed, as far as it is known
   if grep -aq "SELFBUILD-LOADER 0" "$W/$1.serial"; then
     mcopy -n -o -i "$IMG@@$((C_START*512))" ::/Logs/SelfBuildLoader.DD "$W/$1-loader.DD" || true
     echo "ERROR: CalicOS could not compile the UEFI loader (src/System/Boot/UEFI/Loader.HC):"
-    grep -a "ERROR\|EFI compile" "$W/$1-loader.DD" | head -5 || true
+    # The errors, without the text's colour codes. A link's text is the file and line.
+    grep -a "ERROR" "$W/$1-loader.DD" | head -5 | sed -E 's/\$LK,"([^"]*)"[^$]*\$/\1/g; s/\$[^$]*\$//g' || true
   fi
   echo "$1 failed: see $W ($1.png, $1.serial, C:/Logs/SelfBuild*.DD). No image was made."
   exit 1

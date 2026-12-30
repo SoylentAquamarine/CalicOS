@@ -26,8 +26,14 @@ U0 SbDone(I64 k)
   sb_step=k;
 }
 
+U0 SbLoaderDone(I64 result)
+{//On the same line as EfiCompile: a compile error makes the terminal forget the lines after it.
+  sb_ldr=result;
+  SbDone(3);
+}
+
 Bool SbRun(U8 *cmd,U8 *name,I64 k)
-{//Type CMD, which ends with SbDone(K), in a terminal. FALSE if it didn't get that far.
+{//Type CMD, which calls SbDone(K) at its end, in a terminal. FALSE if it didn't get that far.
   CTask *t=User;
   U8 *log,file[64];
   I64 n=0,size;
@@ -76,7 +82,7 @@ I64 SbCrc(U8 *b,I64 n)
   return c^0xFFFFFFFF;
 }
 
-Bool SbLoader(I64 k)
+Bool SbLoader()
 {//Compile the UEFI loader and report its size and CRC. An old file must not pass for the new one.
   U8 *b=NULL;
   I64 size=0,crc=0;
@@ -86,8 +92,8 @@ Bool SbLoader(I64 k)
     Del(SB_LOADER);
   if (FileFind(SB_LOADER))
     SbSerial("SELFBUILD-NOTE the old loader can't be deleted\n");
-  else if (SbRun("sb_ldr=EfiCompile(\"C:/System/Boot/UEFI/Loader.HC\",\"C:/Temp/BOOTX64.EFI\",\"efi_main\");\nSbDone(3);\n",
-        "Loader",k) && !sb_ldr && FileFind(SB_LOADER))
+  else if (SbRun("SbLoaderDone(EfiCompile(\"C:/System/Boot/UEFI/Loader.HC\",\"C:/Temp/BOOTX64.EFI\",\"efi_main\"));\n",
+        "Loader",3) && !sb_ldr && FileFind(SB_LOADER))
     b=FileRead(SB_LOADER,&size);
   if (b) {
     crc=SbCrc(b,size);
@@ -123,7 +129,7 @@ U0 SelfBuild(I64)
     m=BootMHDIns('C');
   SbSerial("SELFBUILD-MBR %d\n",m);
   if (m)
-    l=SbLoader(3);
+    l=SbLoader;
   Del("C:/Temp/SelfBuild.HC");
   Sleep(2000);
   SbSerial("SELFBUILD-DONE %d\n",c && d && m && l);

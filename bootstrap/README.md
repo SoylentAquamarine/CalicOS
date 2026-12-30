@@ -31,4 +31,4 @@ If the seed loader itself is unusable: `LOADER=c tools/build.sh` (needs clang an
 `promote build/calicos-REV-loaderc.raw build/work-REV-loaderc/BOOTX64-stage2.EFI` takes the Calico C loader
 that build compiled.
 
-Each renewal adds about half a megabyte to the repository for good, so don't do it without a reason.
+Each renewal adds up to 270 KB (packed) to the repository for good, so don't do it without a reason.
