@@ -95,7 +95,11 @@ Whoever can send an update owns the computer. So:
 - [ ] **Look for updates**, what is new in plain words, the size, **Update and restart**
 - [ ] Go back to the version before
 - [ ] Where from: ThinkStation, stick, GitHub. Which track
-- [ ] Never by itself. Looking may be automatic, if it is switched on; installing is always a click by an administrator
+- [ ] **A setting for updating by itself** (Steve, 30 December 2026), which only an administrator can change:
+  - **Off: only when I click.** This is what a new CalicOS starts with
+  - Look for updates and tell me, but don't install
+  - Install by itself, at a time you choose, such as 3 at night. Not while someone is working or a program has unsaved work. It goes back by itself like any other update, and an update that went back isn't tried again
+- [ ] Off means off: CalicOS doesn't even look. Nothing goes out to the network
 - [ ] After the restart it says what happened: updated, or went back and why. The same goes into the log and the [hardware report](drivers/COVERAGE.md#the-hardware-report)
 
 ## Order
@@ -113,5 +117,5 @@ Until step 3 works, Claude Code updates both computers as it does now.
 
 ## For Steve
 
-- Should the HP and the MacBook take a new development version by themselves at night? Suggested: no, a click, until going back has worked for real a few times
+- ~~Should the HP and the MacBook update by themselves?~~ Decided 30 December 2026: a setting in the Control Panel, off to begin with
 - How many old versions to keep? Suggested: one, and the rescue copy on D
