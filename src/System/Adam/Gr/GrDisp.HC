@@ -325,6 +325,71 @@ public U0 Gr32Blot(CDC *dc,I64 x,I64 y,I64 w,I64 h,U32 *img)
     Gr32Span(dc,x,y+j,w,img+j*w,0);
 }
 
+U32 Gr32At(I64 c,U32 full)
+{//0xRRGGBB of a screen pixel: c is its 8-bit value, full what gr32 has there.
+  CBGR48 bgr;
+  if (c==TC_MARK) return full;
+  bgr=efi_bgr[c&(COLORS_NUM-1)];
+  return bgr.r>>8<<16|bgr.g>>8<<8|bgr.b>>8;
+}
+
+U8 gr_shade_grays[4]={WHITE,LTGRAY,DKGRAY,BLACK};
+U0 GrShadeSpan(CDC *dc,I64 x,I64 y,I64 w,U8 *cov,U8 *sh,I64 c,I64 sc,Bool gray)
+{//One row of smooth text (GrFont.HC). cov: how much of each pixel colour c covers, 0 to 3.
+//sh: the same for the shadow in colour sc, or NULL. gray: without full colour, use the grays.
+  CTask *task=dc->win_task;
+  I64 i,k,m,x0=x,x1,l=0,r=dc->width-1,t=0,b=dc->height-1;
+  U8 *p;
+  U32 *q,v;
+  Bool scrn=dc->flags&DCF_SCRN_BITMAP && task,on,cov_up=FALSE,first=TRUE,chg=FALSE;
+  if (scrn) {
+    if (!TaskValidate(task) || !Bt(&task->display_flags,DISPLAYf_SHOW))
+      return;
+    x0=x+=task->pix_left+task->scroll_x;
+    y+=task->pix_top+task->scroll_y;
+    l=MaxI64(0,task->pix_left);
+    r=MinI64(GR_WIDTH-1,task->pix_right);
+    t=MaxI64(0,task->pix_top);
+    b=MinI64(GR_HEIGHT-1,task->pix_bottom);
+  }
+  if (y<t || y>b) return;
+  x1=MinI64(x+w-1,r);
+  x=MaxI64(x,l);
+  on=scrn && Gr32On;
+  p=dc->body+y*dc->width_internal;
+  if (on) q=gr32+y*GR_WIDTH;
+  for (i=x;i<=x1;i++) {
+    if (scrn && (first || !(i&7)))
+      cov_up=IsPixCovered0(task,i,y);
+    first=FALSE;
+    k=cov[i-x0];
+    m=0;
+    if (sh) m=sh[i-x0];
+    if (!cov_up && (k || m)) {
+      if (k==3)
+	p[i]=c;
+      else if (!k && m==3)
+	p[i]=sc;
+      else if (on) {
+	v=Gr32At(p[i],q[i]);
+	if (m) v=Gr32Mix(v,Gr32At(sc,0),m,3);
+	if (k) v=Gr32Mix(v,Gr32At(c,0),k,3);
+	p[i]=TC_MARK;
+	if (q[i]!=v) {
+	  q[i]=v;
+	  chg=TRUE;
+	}
+      } else if (gray)
+	p[i]=gr_shade_grays[k];
+      else if (k==2)
+	p[i]=c;
+      else if (m>=2)
+	p[i]=sc;
+    }
+  }
+  if (chg) gr32_dirty[y]=1;
+}
+
 U0 DispInit()
 {//Choose the display driver. VGA's update is filled in by GrScrn.HC.
   MemSet(&disp_fb,0,sizeof(CDispDrv));

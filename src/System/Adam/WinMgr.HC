@@ -607,9 +607,9 @@ I64 WFRowAt(CTask *task,I64 x,I64 y)
 U0 WinFrameDraw(CTask *task)
 {//Called by GrUpdateTaskWin for each bordered window, 30 times a second.
   CDC *dc;
-  I64 pl,pr,pt,pb,sx,sy,w,h,c,bx,i,y0;
+  I64 pl,pr,pt,pb,sx,sy,w,h,c,bx,i,n,y0;
   I64 old_flags=GetRFlags;
-  U8 st[STR_LEN],top[STR_LEN];
+  U8 st[STR_LEN],top[STR_LEN],tt[STR_LEN];
   pt=task->win_top;	//Room for the frame: on screen, above the desktop's taskbar (4 rows).
   pb=task->win_bottom;
   if (pt<wf_top || pb>TEXT_ROWS-5-wf_bot) {
@@ -667,8 +667,10 @@ U0 WinFrameDraw(CTask *task)
   WFBevel(dc,5,4,18,15);
   for (i=0;i<3;i++)
     WFBox(dc,9,7+i*4,10,2,BLACK);
-  dc->color=WHITE;
-  WFPrint(dc,28,8,task->task_title,(w-28-WF_BTNS_W)/FONT_WIDTH);
+  n=MinI64(STR_LEN-1,GrSmoothFit(task->task_title,w-32-WF_BTNS_W));
+  MemCpy(tt,task->task_title,n);
+  tt[n]=0;
+  GrSmooth(dc,28,4,tt,WHITE);
   for (i=0;i<3;i++) {		//minimise, maximise, close
     bx=w-4-(3-i)*WF_BTN_STEP;
     WFBox(dc,bx,4,WF_BTN_W,WF_BTN_H,LTGRAY);
