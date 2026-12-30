@@ -2,14 +2,17 @@
 
 ## Now (30 Dec 2026, 16:12)
 
-- **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
+- **Memory on the HP works** (tested by Steve): the crash is closed
+- **Being written by Codex:** the same rules for BIOS start-up (`codex/slotbios`)
 - **Building and testing:** safe updates, start-up loader and kernel together (`codex/slotldr`): the new system is tried once, must report in after two minutes, or the old one comes back
 - **Running in an agent:** SQLite step 12
-- **Next here:** the same rules for BIOS start-up, the "go back" button, then fetching updates
+- **Next here:** the "go back" button, then fetching updates
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. That needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
 ## Log
+
+**30 Dec, 16:19. Steve tested Memory on the HP: it no longer hangs.** The crash from this morning is closed.
 
 **30 Dec, 16:12. The start-up loader for safe updates passes its 16 cases** in QEMU: old computers without a record, a damaged or half-written record, a missing kernel, a read-only stick, a second disk with a record of its own. Codex wrote it, up to its usage limit; I reviewed, repaired and ran it. Not merged yet.
 - *Added by me:* on a computer whose firmware gives no picture data, the kernel can't be told which system was chosen, so the loader always takes the old one there
