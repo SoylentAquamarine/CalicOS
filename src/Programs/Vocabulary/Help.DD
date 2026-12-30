@@ -1,0 +1,7 @@
+$WW,1$$FG,5$$TX+CX,"Vocabulary Quiz"$$FG$
+
+Shows a word from the dictionary and four meanings. Press $FG,2$1$FG$ to $FG,2$4$FG$ for the right one, or click its number. A high note is right, a low note is wrong. Then the word's full meaning opens; close it for the next word.
+
+$FG,2$Esc$FG$ ends the quiz.
+
+It needs the unpacked dictionary, which safe mode leaves out.

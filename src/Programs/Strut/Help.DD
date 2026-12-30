@@ -1,0 +1,20 @@
+$WW,1$$FG,5$$TX+CX,"Ship Builder"$$FG$
+
+Build a space ship out of weights and springs, then fly it.
+
+$FG,5$Building$FG$
+$FG,2$m$FG$ Mass: click to place a weight
+$FG,2$s$FG$ Spring: drag from one weight to another
+$FG,2$t$FG$ Thruster: press a digit, then drag
+$FG,2$n$FG$ Connector: press a digit, then drag. It breaks when you press that digit in flight
+$FG,2$v$FG$ Move a weight
+$FG,2$Enter$FG$ Start again
+
+$FG,5$Flying$FG$
+$FG,2$Space$FG$ Fly, or go back to building
+$FG,2$0$FG$ to $FG,2$9$FG$ Fire those thrusters, or break those connectors
+$FG,2$d$FG$ Hold to slow down
+$FG,2$c$FG$ Centre the view
+$FG,2$z$FG$ and $FG,2$Shift-Z$FG$ Zoom
+
+$FG,2$Esc$FG$ closes it.

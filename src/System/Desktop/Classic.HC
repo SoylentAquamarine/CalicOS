@@ -753,9 +753,15 @@ U0 PMInput(I64 msg,I64 x,I64 y)
 U8 *smNames[SM_N]={"Programs","Development","Control Panel","System","Help","Terminal",
   "Shut Down..."};
 U8 smIcons[SM_N]={1,6,5,7,4,0,8};
-U8 *smProg[6]={"Terminal","Files","Games","Music","Welcome guide","CalicOS Tools window"};
-U8 *smProgCmd[6]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
-  "#include \"::/Programs/CalicoMusic/Run\";","!read","!tools"};
+#define SM_PROG_N	13
+U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Music","Budget","Time clock","Vocabulary quiz",
+  "Logic designer","Bridge builder","Ship builder","3D model maker","Welcome guide",
+  "CalicOS Tools window"};
+U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
+  "#include \"::/Programs/CalicoMusic/Run\";","#include \"::/Programs/Budget/Run\";",
+  "#include \"::/Programs/TimeClock/Run\";","#include \"::/Programs/Vocabulary/Run\";",
+  "#include \"::/Programs/Logic/Run\";","#include \"::/Programs/Span/Run\";",
+  "#include \"::/Programs/Strut/Run\";","#include \"::/Programs/GrModels/Run\";","!read","!tools"};
 U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly demos",
   "Multicore demos","Startup file","Personal Menu"};
 U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",
@@ -775,7 +781,7 @@ I64 SMItemY(I64 i) {return SMTop+3+i*SM_ROW+(i==SM_N-1)*8;}
 I64 SMCount(I64 m)
 {
   switch (m) {
-    case 0: return 6;
+    case 0: return SM_PROG_N;
     case 1: return 8;
     case 2: return set_icon_num+1;
     case 3: return 8;

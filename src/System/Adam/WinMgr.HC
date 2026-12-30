@@ -401,6 +401,51 @@ I64 wf_options_what=0;	//WFO_*: what was chosen there
 #define WFO_TEXT	1
 #define WFO_STANDARD	2
 
+//Help pages of running programs, for the Help menu (see ProgHelp)
+#define WF_HELP_N	32
+CTask *wf_help_task[WF_HELP_N];
+I64 wf_help_num[WF_HELP_N];
+U8 *wf_help_file[WF_HELP_N];
+
+U8 *WFHelpFile(CTask *task)
+{//task's own help page, or NULL
+  I64 i;
+  for (i=0;i<WF_HELP_N;i++)
+    if (wf_help_task[i]==task && wf_help_num[i]==task->task_num)
+      return wf_help_file[i];
+  return NULL;
+}
+
+public U0 ProgHelp(U8 *filename=NULL)
+{//A program names its help page: Help on This Program, in its window's Help menu.
+//Without a name: the program ends. Usually both in its Run.HC, around the program.
+  I64 i,f=-1;
+  U8 *st;
+  for (i=WF_HELP_N-1;i>=0;i--)
+    if (!wf_help_task[i] || wf_help_task[i]==Fs || !TaskValidate(wf_help_task[i]) ||
+	  wf_help_task[i]->task_num!=wf_help_num[i]) {
+      if (f<0 || wf_help_task[f]!=Fs) f=i;
+    }
+  if (f<0) return;
+  wf_help_task[f]=NULL;
+  Free(wf_help_file[f]);
+  wf_help_file[f]=NULL;
+  if (filename) {
+    st=FileNameAbs(filename);
+    wf_help_file[f]=AStrNew(st);
+    Free(st);
+    wf_help_num[f]=Fs->task_num;
+    wf_help_task[f]=Fs;
+  }
+}
+
+U0 WFHelpOpen(U8 *file)
+{//A task of its own: the window manager can't wait. The page gets its own window.
+  User("WinBorder(ON);WinHorz(17,75);WinVert(10,46);Fs->title_src=TTS_LOCKED_CONST;"
+	"StrCpy(Fs->task_title,\"Help\");DocClear;Type(\"%s\");DocTop;View;Exit;\n",file);
+  Free(file);
+}
+
 Bool WinFramed(CTask *task)
 {
   return win_frame_fp && !Bt(&task->display_flags,DISPLAYf_NO_BORDER);
@@ -898,6 +943,7 @@ U8 **wmCtxLabels;
 #define WMD_LINE	1	//A line between two parts
 #define WMD_CLOSE	2
 #define WMD_OPTIONS	3	//arg1: WFO_*
+#define WMD_HELP	5	//The program's own help page
 #define WMD_GROUP	4	//Under More: open group arg1
 class CWMDrop
 {
@@ -1077,8 +1123,13 @@ Bool WMDropFill(CTask *task,I64 row,I64 grp)
     if (d=WMDropAdd(WMD_OPTIONS,"Text Colour...")) d->arg1=WFO_TEXT;
     if (d=WMDropAdd(WMD_OPTIONS,"Standard Colours")) d->arg1=WFO_STANDARD;
   } else if (grp==WFG_HELP) {
+    if (WFHelpFile(task)) {
+      WMDropAdd(WMD_HELP,"Help on This Program");
+      WMDropAdd(WMD_LINE,"");
+    }
+    n=wmDropN;
     WMDropGroup(MenuSubEntryFind(m,"Help"));
-    if (!wmDropN) {
+    if (wmDropN==n) {
       d=WMDropAdd(WMD_MSG,"Help");
       d->msg_code=MSG_KEY_DOWN;
       d->arg2=SC_F1;
@@ -1124,6 +1175,7 @@ U0 WinFrameMenu(CTask *task,I64 row)
   I64 x=ms.pos.x,y=ms.pos.y,num=task->task_num,sc,i,step,res=-1;
   Bool lb=TRUE,done=FALSE;
   CWMDrop *d;
+  U8 *st;
   WinToTop(task);
   if (!WMDropFill(task,row,wfRowGrp[row])) return;
   wmCtxOpen=TRUE;
@@ -1191,6 +1243,9 @@ U0 WinFrameMenu(CTask *task,I64 row)
   d=&wmDrop[res];
   if (d->kind==WMD_MSG) TaskMsg(task,0,d->msg_code,d->arg1,d->arg2,0);
   else if (d->kind==WMD_CLOSE) WinFrameClick(task,WFH_CLOSE);
+  else if (d->kind==WMD_HELP) {
+    if (st=WFHelpFile(task)) Spawn(&WFHelpOpen,AStrNew(st),"Help");
+  }
   else if (d->kind==WMD_OPTIONS && wf_options_fp) {
     wf_options_what=d->arg1;
     Spawn(wf_options_fp,task,"Window colours");

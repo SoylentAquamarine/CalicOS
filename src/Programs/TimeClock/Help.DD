@@ -1,0 +1,11 @@
+$WW,1$$FG,5$$TX+CX,"Time Clock"$$FG$
+
+Records when you start and stop working, with a note, and adds up each week.
+
+$FG,2$i$FG$ Punch in: you start now
+$FG,2$o$FG$ Punch out: you stop now
+$FG,2$Esc$FG$ Close
+
+Both ask for a description. Enter starts a new line; Esc finishes it. While you are punched in, the week total counts up to this moment.
+
+The record is in ~/TimeClock/TimeFile.DATA.Z. In a terminal, after #include "::/Programs/TimeClock/Load"; you can also use $FG,2$PunchIn;$FG$, $FG,2$PunchOut;$FG$ and $FG,2$TimeRep;$FG$.

@@ -117,6 +117,7 @@ public I64 PopUp1(U8 *b1,I64 n1,U8 *header=NULL,U8 *footer=NULL)
 {//Make PopUp win task with one bttn.
   I64 i,l1=StrLen(b1);
   CDoc *doc=DocNew;
+  StrCpy(doc->filename.name,"Message");	//The window title
   if (header) DocPrint(doc,"%s",header);
   //LE is a click or Space, RE is Enter.
   DocPrint(doc,"$$CM+CX,%d,4$$$$BT,\"%s\",LE=%d,RE=%d$$\n",-l1/2,b1,n1,n1);
@@ -130,6 +131,7 @@ public I64 PopUp2(U8 *b1,I64 n1,U8 *b2,I64 n2,U8 *header=NULL,U8 *footer=NULL)
 {//Make PopUp win task with two bttns.
   I64 i,l1=StrLen(b1),l2=StrLen(b2),y;
   CDoc *doc=DocNew;
+  StrCpy(doc->filename.name,"Question");	//The window title
   if (header) {
     DocPrint(doc,"%s",header);
     y=4;

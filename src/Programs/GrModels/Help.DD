@@ -1,0 +1,5 @@
+$WW,1$$FG,5$$TX+CX,"3D Model Maker"$$FG$
+
+Makes a simple 3D figure for use in your own programs.
+
+Choose $FG,2$Man$FG$ or $FG,2$Ball$FG$, fill in the sizes and press Esc to accept them. Then choose the colours. The figure is shown turning; when you are done it is put in the document, where you can cut it and paste it into your program. See ::/Programs/Examples/Graphics for programs that use such figures.

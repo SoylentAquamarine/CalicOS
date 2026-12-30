@@ -17,7 +17,9 @@ U0 TimeFileRead(TimeEntry *header)
   U8 *buf,*ptr;
   I64 type;
   TimeEntry *tmpt;
-  buf=FileRead(TIME_FILENAME);
+  buf=NULL;
+  if (FileFind(TIME_FILENAME))	//None before the first punch
+    buf=FileRead(TIME_FILENAME);
   if (!buf)
     buf=CAlloc(1);
   QueInit(header);
@@ -148,4 +150,18 @@ public U0 PunchIn()
     TimeFileWrite(header);
   }
   TimeEntriesDel(header);
+}
+
+public U0 TimeClock()
+{//Punch in and out with one key.
+  I64 ch;
+  do {
+    DocClear;
+    TimeRep;
+    "\n$$GREEN$$i$$FG$$ Punch in   $$GREEN$$o$$FG$$ Punch out   $$GREEN$$Esc$$FG$$ Close\n";
+    do ch=GetChar(,FALSE);
+    while (ch!='i' && ch!='o' && ch!=CH_ESC && ch!=CH_SHIFT_ESC);
+    if (ch=='i') PunchIn;
+    else if (ch=='o') PunchOut;
+  } while (ch!=CH_ESC && ch!=CH_SHIFT_ESC);
 }

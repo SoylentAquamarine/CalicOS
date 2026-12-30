@@ -267,7 +267,7 @@ U0 Span()
   SettingsPush; //See $LK,"SettingsPush",A="MN:SettingsPush"$
   Fs->text_attr=BROWN<<4+BLACK;
   AutoComplete;
-  WinBorder;
+  WinBorder(ON);	//The standard frame, with the program's menus
   WinMax;
   DocCursor;
   Fs->song_task=Spawn(&SongTask,NULL,"Song",,Fs);

@@ -599,7 +599,7 @@ U0 Strut()
   SettingsPush; //See $LK,"SettingsPush",A="MN:SettingsPush"$
   Fs->win_inhibit|=WIF_SELF_MS_L|WIF_SELF_MS_R|WIG_DBL_CLICK;
   AutoComplete;
-  WinBorder;
+  WinBorder(ON);	//The standard frame, with the program's menus
   WinMax;
   DocCursor;
   DocClear;

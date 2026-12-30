@@ -1,0 +1,9 @@
+$WW,1$$FG,5$$TX+CX,"Logic Designer"$$FG$
+
+Finds the smallest circuit of logic gates that gives the outputs you want, and draws it.
+
+1. Type the gates you have, one at a time, in the order you prefer them: NOT, AND, OR, NAND, NOR, XOR, AND3, OR3, NAND3 or NOR3. Press Enter on an empty line when done.
+2. Type the size of the table in hex: 0x100 for three inputs, 0x10000 for four.
+3. Answer the questions about the inputs and the wanted output.
+
+It then tries circuits with one gate, two gates, and so on. Larger tables take much longer. Press a key to leave the drawing.

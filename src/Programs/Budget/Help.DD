@@ -1,0 +1,18 @@
+$WW,1$$FG,5$$TX+CX,"Budget"$$FG$
+
+Keeps your accounts: each entry moves an amount from one account to another on a date. Start it from Start > Programs, or run #include "::/Programs/Budget/Run"; in a terminal.
+
+$FG,5$Entries$FG$
+$FG,2$n$FG$ New entry
+$FG,2$Enter$FG$ Change the entry under the cursor
+$FG,2$c$FG$ Copy it
+$FG,2$p$FG$ Make it return by itself: weekly, monthly, yearly
+$FG,2$Ctrl-Y$FG$ Delete it
+$FG,2$t$FG$ New template, for entries that return
+
+$FG,5$Accounts$FG$
+$FG,2$v$FG$ Choose which account to view
+$FG,2$a$FG$ Names and colours of the accounts. To delete an account, edit Accts.DD.Z in ~/Budget.
+
+$FG,5$Closing$FG$
+$FG,2$Esc$FG$ saves and closes. $FG,2$Shift-Esc$FG$ closes without saving. The data is in ~/Budget: copy that folder to keep a backup.

@@ -1,0 +1,20 @@
+$WW,1$$FG,5$$TX+CX,"Bridge Builder"$$FG$
+
+Build a bridge that holds up the red masses. The cheapest bridge that stays standing wins. For something harder, don't use the middle base point.
+
+$FG,5$Building$FG$
+$FG,2$m$FG$ Mass: click to place a joint
+$FG,2$c$FG$ Concrete: strong when pressed together
+$FG,2$s$FG$ Steel: strong both ways, and costs more
+$FG,2$w$FG$ Wire: strong only when pulled
+$FG,2$v$FG$ Move a joint
+$FG,2$d$FG$ Delete
+
+Drag from one joint to another to put in a part.
+
+$FG,5$Testing$FG$
+$FG,2$Space$FG$ Start or stop the test
+$FG,2$Enter$FG$ Start again
+
+$FG,5$Files$FG$
+$FG,2$Ctrl-N$FG$ New   $FG,2$Ctrl-O$FG$ Open   $FG,2$Ctrl-A$FG$ Save as   $FG,2$Esc$FG$ Close

@@ -18,8 +18,9 @@ U0 VocabQuiz()
 {
   I64 ch,i,num;
   U8 *right_word,*words[4];
-  if (!FileFind(ACD_DEF_FILENAME)) {
+  if (!acd.num_words || !FileFind(ACD_DEF_FILENAME)) {
     "Uncompressed dictionary not present.\n";
+    PressAKey;
     return;
   }
   do {

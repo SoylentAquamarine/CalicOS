@@ -181,7 +181,7 @@ U0 Budget(U8 *dirname="~/Budget")
   CBgtTemplatesExpand;
   SettingsPush; //See $LK,"SettingsPush",A="MN:SettingsPush"$
   AutoComplete;
-  WinBorder;
+  WinBorder(ON);	//The standard frame, with the program's menus
   WinMax;
   MenuPush(
 	"File {"

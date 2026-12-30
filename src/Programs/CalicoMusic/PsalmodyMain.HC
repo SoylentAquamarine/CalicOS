@@ -417,7 +417,7 @@ U0 Psalmody(U8 *dirname="~/Psalmody")
   psm.record_entry=MenuEntryFind(Fs->cur_menu,"Song/Record");
 
   AutoComplete;
-  WinBorder;
+  WinBorder(ON);	//The standard frame, with the program's menus
   WinMax;
 
   dirname=StrNew(dirname);
