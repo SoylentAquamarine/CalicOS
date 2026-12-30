@@ -4,12 +4,14 @@
 The HP's firmware keeps two small pieces for itself at 162 and 176 MB. Here the memory map the UEFI
 loader gives the kernel gets the same holes just before the kernel starts, and they are filled with a
 pattern. CalicOS must start its desktop, use more than what lies before the first hole, and leave
-the holes alone. With 4 GB and 16 GB, in safe mode, and once without holes. About 2 minutes.
+the holes alone. With 4 GB and 16 GB, in safe mode, and once without holes. About a minute.
 """
 import shutil
 import struct
+import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,7 +30,12 @@ TASK = b"""U0 TestMem(I64)
   Sleep(3000);
   n=MinI64(128,(sys_code_bp->alloced_u8s-sys_code_bp->used_u8s)*3/4/(k+0x10000));
   for (i=0;i<n;i++) {
-    a[i]=MAlloc(k);
+    try a[i]=MAlloc(k);
+    catch {//Free memory in smaller pieces than we ask for
+      Fs->catch_except=TRUE;
+      n=i;
+    }
+    if (i==n) break;
     MemSet(a[i],i+1,k);
     if (a[i](I64)>0xA20A000) past++;
   }
@@ -74,11 +81,11 @@ def test(image, name, memory, key, cut):
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     if once.count(sv.MARK) != 1:
         raise RuntimeError("Once.HC has changed: no place for the test")
-    # In safe mode there is no desktop; a second or two after the marker everything is loaded.
+    # In safe mode there is no desktop and only some 12 MB are free, so 1 MB pieces; a second or two after the marker everything is loaded.
     sv.run("mcopy", "-o", "-i", c, "-", "::/System/StartUp/Once.HC",
            data=once.replace(sv.MARK, b'Adam("#include \\"::/Home/TestMem\\";");\n' + sv.MARK))
     sv.run("mcopy", "-o", "-i", c, "-", "::/Home/TestMem.HC",
-           data=TASK.replace(b"i<240 &&", b"i<20 &&") if key == "3" else TASK)
+           data=TASK.replace(b"i<240 &&", b"i<20 &&").replace(b"k=0x400000", b"k=0x100000") if key == "3" else TASK)
     kernel = sv.run("mtype", "-i", c, "::/Kernel.BIN.C")
     _, entry = efi_m6.spin(kernel, b"K")
     shutil.copy(efi_m6.FW / "OVMF_VARS.4m.fd", fd)
@@ -92,7 +99,7 @@ def test(image, name, memory, key, cut):
             gdb.run_to(0x7C20 + entry)  # EIP counts from behind the file header of the kernel at 0x7C00
             holes(gdb)
             gdb.close()
-        said, end = b"", time.time() + 120
+        said, end = b"", time.time() + 60
         while time.time() < end and not said:
             time.sleep(1)
             vm.monitor("info status")  # see slot_vm.start
@@ -109,17 +116,23 @@ def test(image, name, memory, key, cut):
     drawn, pool, count, past, bad = map(int, said.split())
     print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged", flush=True)
     low, high = (100, 128) if key == "3" else (480, 512)
-    if bad or (key == "1" and not drawn) or not low < pool/MB < high or (cut and key == "1" and not past):
+    if bad or (key == "1" and not drawn) or not low < pool/MB < high or (key == "1" and (count < 60 or cut and not past)):
         raise RuntimeError("not as it must be")
 
 
 def main():
+    if len(sys.argv) == 2:  # Every case in a process of its own, two at a time
+        jobs = [[sys.executable, "-B", __file__, sys.argv[1], n] for n in ("plain-4", "holes-4", "holes-16", "holes-safe")]
+        with ThreadPoolExecutor(2) as pool:
+            return int(any(pool.map(lambda job: subprocess.run(job).returncode, jobs)))
     image, failed = Path(sys.argv[1]).resolve(), 0
-    efi_m4.WORK = efi_m6.WORK = ROOT / "build/memvm"
+    efi_m4.WORK = efi_m6.WORK = ROOT / "build" / f"memvm-{sys.argv[2]}"
     shutil.rmtree(efi_m4.WORK, ignore_errors=True)
     efi_m4.WORK.mkdir(parents=True)
     for name, memory, key, cut in (("plain-4", 4096, "1", False), ("holes-4", 4096, "1", True),
                                    ("holes-16", 16384, "1", True), ("holes-safe", 4096, "3", True)):
+        if name != sys.argv[2]:
+            continue
         try:
             test(image, name, memory, key, cut)
             print("PASS", name, flush=True)
