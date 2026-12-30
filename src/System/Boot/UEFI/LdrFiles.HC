@@ -19,7 +19,7 @@ U0 LdrLogSave()
 
 U0 LdrFail(CHAR16 *msg,U64i v)
 {//Say what went wrong, save the log and stop. Never returns.
-  CLdrCalls *calls=LDR_CALLS;
+  CLdrCalls *calls=LDR->calls;
   LdrReveal;
   LdrPuts(L"\nCalicOS UEFI loader: ");
   LdrPuts(msg);
