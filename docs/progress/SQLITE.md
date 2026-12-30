@@ -5,14 +5,19 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 12:31)
+## Now (30 Dec 2026, 16:12)
 
-- **Step 11 of 18 done, checked and pushed**
-- **Running** (Sonnet): seven faults in step 10's file layer, found by a review; then stronger tests with damaged files
-- **Next:** step 12, the engine that runs SQL programs
+- **Step 11 of 18 done**, with the repaired file layer; pushed
+- **Running** (Sonnet): step 12, the engine that runs SQL programs
 - **No database works yet.** The first working `SELECT` comes at step 13
 
 ## Log
+
+**30 Dec, 16:12. The seven faults in the file layer were real and are repaired,** by the agent's report (6 hours, with the stronger tests). Each fault was first shown on the old version, then gone on the new one. Not repeated by the main session.
+- *Two tasks at once:* opening the same file gave two separate records of it, and two readers could get each other's bytes. The layer has its own lock now
+- *Stronger tests:* 16 fixed damaged files in every run, and backups of files that change during the copy. All 11 deliberate mistakes are now noticed with both sets of random numbers that had let one through
+- *Not run for these changes:* the full build and start-up checks, and the tests of the basics and the converter
+- *Left:* a task killed in the middle of opening a file leaves some memory behind; a failed first write to an empty file, then a delete, can lose disk space
 
 **30 Dec, 12:31. Step 11 repeated by the main session with other random numbers: 0 differences** in 56,000 result lines, 9 files made on Linux, 48 damaged files, and 20,000 rows at three page sizes.
 - *A weak test found:* one of two deliberate mistakes I tried went unnoticed with my numbers, though the agent's numbers had caught it. The test with damaged files gets fixed cases as well

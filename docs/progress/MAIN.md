@@ -1,17 +1,21 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 15:27)
+## Now (30 Dec 2026, 16:12)
 
-- **The SanDisk has today's version** (2bdb34d), with the repaired installer. Older sticks and images have the old installer: not for a computer with data on it
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
-- **Running in agents:** SQLite, repairs to its file layer
-- **Building and testing:** safe updates, the kernel part: `/System` can mean the second system (`claude/swap`)
-- **Next here:** safe updates, the start-up loader: read the record, try the new system once
-- **Next here:** the rest of 10a; then the rest of 10b (renaming)
-- **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
+- **Building and testing:** safe updates, start-up loader and kernel together (`codex/slotldr`): the new system is tried once, must report in after two minutes, or the old one comes back
+- **Running in an agent:** SQLite step 12
+- **Next here:** the same rules for BIOS start-up, the "go back" button, then fetching updates
+- **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. That needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
 ## Log
+
+**30 Dec, 16:12. The start-up loader for safe updates passes its 16 cases** in QEMU: old computers without a record, a damaged or half-written record, a missing kernel, a read-only stick, a second disk with a record of its own. Codex wrote it, up to its usage limit; I reviewed, repaired and ran it. Not merged yet.
+- *Added by me:* on a computer whose firmware gives no picture data, the kernel can't be told which system was chosen, so the loader always takes the old one there
+- *The whole try, loader and kernel together, failed twice, through my mistakes:* the test disk was marked as a USB stick, the watcher program didn't compile, and the test's marker line came after the desktop, where it never ran. Repaired, running again
+- *QEMU's own UEFI firmware hangs in about one start of five* (7 of 36), before our loader is even loaded. The test now resets those starts and says so. Some earlier unexplained test failures may have been this
+- *Time lost:* about 45 minutes
 
 **30 Dec, 15:27. The power-cut run is complete:** every moment of a full system copy, 10,983 in all, with the repaired write order. No folder without a start, no link to free space, no damaged file table. What can stay behind: lost space, the two copies of the file table differing for a moment, a piece of a file name. In QEMU, SATA.
 
