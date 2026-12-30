@@ -13,13 +13,15 @@ Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 1
 
 ## Log
 
+**30 Dec, 01:57. Decision by Steve: the original may be compiled on the ThinkStation as a yardstick,** outside the repository, only to compare results with. "Keep things separated and be conscious of space." It gets exactly our options, so every difference is a real one.
+
 **30 Dec, about 01:40. Translation plan finished** by the planner in 12 minutes, checked by the main session.
 - *Method:* a converter in Python on the ThinkStation reads the original (kept outside the repository) and writes Calico C with the original's names and comments. What it can't do is written by hand. The build never runs it, and no C comes into the repository
 - *Size:* 74,276 lines for the first version. JSON, WAL files, virtual tables with ALTER TABLE and UTF-16 come later
 - *Estimate:* 18 to 22 runs of the coding agent, then 5 or 6 for the later parts. To be corrected after step 8
 - *Trial:* a small converter got through 1,112 of 2,087 functions. Its output was read, not compiled. The first try silently lost every `!`, `*`, `&` and `~`, so the real one must read its own output back and compare
 - *Largest risk:* one function of 8,839 lines, far larger than anything in CalicOS. A made-up one of that size is tested first, in step 5
-- *Open questions for Steve:* may the original be compiled on the ThinkStation, only to compare with (default no); load SQLite at every start (default no)
+- *Open question for Steve:* load SQLite at every start? Default no: only when a program asks for it
 
 **30 Dec, about 01:25. Decision by Steve: translate the original**, bytecode engine included, as `docs/SQLITE-PORT.md` says. The planner and the main session had recommended writing it fresh: about 15,000 to 20,000 lines instead of about 105,000. Consequence: much more work, and the first `SELECT` comes later, but the behaviour is the original's.
 
