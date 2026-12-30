@@ -10,6 +10,10 @@
 
 ## Log
 
+**30 Dec, 03:34. Desktop freeze found and fixed, not built yet.** Typing `1+1;` and Enter in a new terminal could freeze the whole screen: the taskbar has no picture for a line break in a window's title and looped forever. There since the first import. Found by the SQLite job. An automatic check for it fails on the old image, as it should
+- *Builds that hang in stage 1:* seven or so tonight, always at "Uncompressing Dictionary", only with the disk file on the hard disk, never in memory. Likely cause: every write was forced out to the slow, busy disk. The build no longer does that. Not proven yet
+- *One build now tests together:* M3, the disk checker and these two fixes
+
 **30 Dec, 03:29. Two more agent jobs finished, being tested together before they are merged:** UEFI loader step M3 (Opus, 49 minutes) and the FAT disk checker (Sonnet, 68 minutes). Code of both read by the main session; M3's own 23 tests repeated, all pass
 - *M3:* UTF-16 text and firmware tables in Calico C, for UEFI programs only. Works in QEMU's firmware, never tried on a real PC
 - *Old compiler bug found by M3:* array sizes were also multiplied into a saved register of the calling function. No known harm so far; fixed. ARM64 and SQLite need the fix too
