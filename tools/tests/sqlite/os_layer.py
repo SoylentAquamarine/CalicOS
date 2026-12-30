@@ -221,6 +221,17 @@ def fault_case(group):
         add('IN 0 C 1', '0')
         add('IN 1 C 2', '0')
         add('N', '0')
+        # one node for both, opened one after the other: its block for parts is shared
+        add('O 1 %d %s/q.db' % (rw, d), '0 2')
+        add('O 2 %d %s/q.db' % (rw, d), '0 2')
+        add('SLOW 50')
+        add('GO 0 RC 1 10 100 5')
+        add('GO 1 RC 2 1000 100 5', '0 1', '0 1')
+        add('WAIT 0')
+        add('WAIT 1')
+        add('SLOW 0')
+        add('C 1', '0')
+        add('C 2', '0')
         add('END 0')
         add('END 1')
         # a task killed inside the layer must not leave it shut
