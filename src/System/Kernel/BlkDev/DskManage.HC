@@ -203,6 +203,13 @@ public Bool DiskOffline(U8 l,Bool eject=FALSE)
           if (Bt(&d->fat_blk_dirty,0)) throw('Drv');
         }
     }
+    //Recheck after any nested write released the lock.
+    for (i=0;i<DRVS_NUM;i++) {
+      d=&blkdev.drvs[i];
+      if (d->dv_signature==DRV_SIGNATURE_VAL && d->bd==bd && (eject || d==dv) &&
+            (d->owning_task || Bt(&d->fat_blk_dirty,0)))
+        throw('Drv');
+    }
     if (ok=DiskSync(bd,eject)) {
       if (eject) bd->flags|=BDF_EJECTED;
       for (i=0;i<DRVS_NUM;i++) {
@@ -218,5 +225,8 @@ public Bool DiskOffline(U8 l,Bool eject=FALSE)
     ok=FALSE;
   }
   BlkDevUnlock(bd);
+  //The file manager expects unmounting an image to close its backing file.
+  if (ok && (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE))
+    BlkDevDel(bd);
   return ok;
 }

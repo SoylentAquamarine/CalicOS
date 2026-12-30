@@ -163,8 +163,7 @@ U8 DiskVolume(CBlkDev *bd,I64 num,I64 start,I64 size,I64 want)
   " start %d size %d (%d MiB) %s ",start,size,size/2048,s;
   if (d) {
     "%C: ",Drv2Let(d);
-    if (!Bt(&d->fs_type,FStf_DISABLE) &&
-          (d->fs_type==FSt_REDSEA || d->fs_type==FSt_FAT32))
+    if (v.type && d->fs_type==v.type)
       "mounted";
     else
       "unmounted";
