@@ -69,6 +69,8 @@ class CUsbDev
   Bool tp_on;
   U8 *tp_buf;
   I64 tp_nf,tp_ax,tp_ay,tp_fx,tp_fy,tp_sy;
+  I64 tp_tries;	//LTpAgain
+  F64 tp_time;
 //The last command of a disk, see UsbScsi:
   I64 left;	//Bytes of its data that never went over the cable
   I64 residue;	//Bytes the disk itself says it didn't deliver or store

@@ -851,6 +851,30 @@ U0 TpRep(CUsbDev *d,U8 *r,I64 n)
   UsbMsRep(m,4);
 }
 
+Bool LTpMode(CUsbDev *d)
+{//Touch mode on. A switch the pad gets while it still has a mouse report to deliver is ignored,
+//and it stays a mouse. From mouse mode, a pause and then the switch works (Linux does the same).
+  U8 b[8];
+  if (!LCtl(d,0xA1,1,0x300,0,8,b)) return FALSE;
+  b[0]=8;
+  if (!LCtl(d,0x21,9,0x300,0,8,b)) return FALSE;
+  Busy(2000);
+  b[0]=1;
+  return LCtl(d,0x21,9,0x300,0,8,b);
+}
+
+U0 LTpAgain(CUsbDev *d,I64 n)
+{//Every report has n bytes; 8 is a mouse report, so the pad isn't in touch mode. Switch again, at
+//most once a second. After five in a row that didn't help, leave it: a failed one takes seconds.
+  if (n>=TP_HEAD) d->tp_tries=0;
+  else if (n==8 && d->tp_tries<5 && tS>d->tp_time+1) {
+    d->tp_tries++;
+    if (LTpMode(d)) UsbLog("Trackpad: was a mouse, touch mode again\n");
+    else UsbLog("Trackpad: touch mode refused\n");
+    d->tp_time=tS;
+  }
+}
+
 U0 LPoll()
 {//From UsbPoll, under usb_lock: keyboard and mouse reports, key repeat.
   I64 i,n;
@@ -873,7 +897,10 @@ U0 LPoll()
 	n=LIntrDone(d,TRUE);
 	if (n!=-1) {
 	  if (d->tp_on) {
-	    if (n>=0) TpRep(d,d->tp_buf,n);
+	    if (n>=0) {
+	      TpRep(d,d->tp_buf,n);
+	      LTpAgain(d,n);
+	    }
 	  } else if (d->ms_abs)
 	    UsbTabRep(d->ctl+192,n);
 	  else if (n>=3)
@@ -932,8 +959,7 @@ Bool LTpRaw(CUsbDev *d,U8 *c,I64 len)
     return FALSE;
   }
   UsbLog("Trackpad: mode %02X %02X %02X %02X\n",b[0],b[1],b[2],b[3]);
-  b[0]=1;
-  if (!LCtl(d,0x21,9,0x300,0,8,b)) {
+  if (!LTpMode(d)) {
     UsbLog("Trackpad: touch mode refused, stays a mouse\n");
     return FALSE;
   }
