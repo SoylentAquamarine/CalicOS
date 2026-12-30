@@ -616,6 +616,15 @@ I64 PrsFunCall(CCmpCtrl *cc,CPrsStk *ps,Bool indirect,CHashFun *tmpf)
   return PE_UNARY_MODIFIERS;
 }
 
+U0 PrsAddrNotConst(CCmpCtrl *cc)
+{//Called where an address becomes a plain number because CCF_AOT_COMPILE is off. That is right
+ //in memory, but PrsVarInit also clears the flag to work out starting values in a file made by
+ //Cmp. There the number is only an offset in the file (or the compiler's own buffer) and nothing
+ //would relocate it. Not constant: PrsVarInit then stores the value with code run at load time.
+  if (cc->flags&CCF_NO_ABSS)
+    cc->flags|=CCF_NOT_CONST;
+}
+
 I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 	CArrayDim **_tmpad,I64 *max_prec,I64 *unary_pre_prec,I64 *paren_prec)
 {
@@ -671,9 +680,11 @@ I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 			  tmpf->exe_addr,cmp.internal_types[RT_PTR]);
 		    if (cc->flags&CCF_ASM_EXPRESSIONS)
 		      cc->abs_cnts.abs_addres++;
-		  } else
+		  } else {
+		    PrsAddrNotConst(cc);
 		    ICAdd(cc,IC_IMM_I64,
 			  tmpf->exe_addr,cmp.internal_types[RT_PTR]);
+		  }
 		}
                 if (cc->flags&CCF_EFI) {
                   PrsPush2(ps,tmpf);
@@ -821,8 +832,10 @@ I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 	    //	  ICAdd(cc,IC_HEAP_GLBL,tmpm->static_data,tmpc);
 	    //	else
 	    ICAdd(cc,IC_ABS_ADDR,tmpm->static_data_rip,tmpc);
-	  } else
+	  } else {
+	    PrsAddrNotConst(cc);
 	    ICAdd(cc,IC_IMM_I64,tmpm->static_data,tmpc);
+	  }
 	} else {
 	  if (cc->flags&CCF_ASM_EXPRESSIONS) {
 	    i=PrsPop(ps);
@@ -896,6 +909,8 @@ pu_export_sys_sym:
 	    else {
 	      if (tmpex->type&HTF_IMM)
 		cc->abs_cnts.c_addres++;
+	      else
+		PrsAddrNotConst(cc);
 	      ICAdd(cc,IC_IMM_I64,tmpex->val,cmp.internal_types[RT_PTR]);
 	    }
 	  }
@@ -930,6 +945,7 @@ pu_export_sys_sym:
 	      }
 	    }
 	  } else {
+	    PrsAddrNotConst(cc);
 	    if (tmpg->flags & GVF_EXTERN) {
 	      cc->abs_cnts.externs++;
 	      ICAdd(cc,IC_IMM_I64,&tmpg->data_addr,tmpc);
