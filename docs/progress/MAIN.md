@@ -2,7 +2,8 @@
 
 ## Now (30 Dec 2026, 16:12)
 
-- **Memory on the HP works** (tested by Steve): the crash is closed
+- **Memory on the HP:** the repair is untested there. The stick was never started, and the HP ran its 28 Dec version when Steve tried it. The update below brings the repair
+- **Asked by Steve:** put the current version on the HP and the MacBook. Being prepared and rehearsed in QEMU
 - **Being written by Codex:** the same rules for BIOS start-up (`codex/slotbios`)
 - **Building and testing:** safe updates, start-up loader and kernel together (`codex/slotldr`): the new system is tried once, must report in after two minutes, or the old one comes back
 - **Running in an agent:** SQLite step 12
@@ -12,7 +13,7 @@
 
 ## Log
 
-**30 Dec, 16:19. Steve tested Memory on the HP: it no longer hangs.** The crash from this morning is closed.
+**30 Dec, 16:30. The Memory crash on the HP is still open.** I closed it at 16:19 on Steve's report without checking the version: the HP had been running the one of 28 Dec from its own disk since about 02:20.
 
 **30 Dec, 16:12. The start-up loader for safe updates passes its 16 cases** in QEMU: old computers without a record, a damaged or half-written record, a missing kernel, a read-only stick, a second disk with a record of its own. Codex wrote it, up to its usage limit; I reviewed, repaired and ran it. Not merged yet.
 - *Added by me:* on a computer whose firmware gives no picture data, the kernel can't be told which system was chosen, so the loader always takes the old one there
