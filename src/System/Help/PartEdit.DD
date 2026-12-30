@@ -1,0 +1,29 @@
+$WW,1$$FG,5$$TX+CX,"Partition Editor"$$FG$
+
+Back up the disk first. Use $LK,"DiskRep",A="MN:DiskRep"$ to identify the physical disk by model and capacity. Disk numbers can change. The examples assume disk 2 is a spare disk with an empty, existing partition table.
+
+$LK,"PartRep",A="MN:PartRep"$(2);
+
+Shows MBR primary slots or GPT entries. Numbers start at 1. GPT inspection checks both headers, both entry arrays, CRCs, matching copies and the protective MBR. Use $LK,"Disk Manager",A="FI:::/System/Help/DiskManager.DD"$ for filesystem details and logical partitions.
+
+$FG,5$Preview first$FG$
+
+$LK,"PartNew",A="MN:PartNew"$(2,2048,8192,0x83);
+PartNew(2,2048,8192,0x83,TRUE);
+PartRep(2);
+
+The first command previews a 4 MiB partition starting at 1 MiB. Start and size count 512-byte blocks. The final TRUE authorizes a write to the first free slot. Creation leaves the contents untouched. It does not format a filesystem.
+
+$LK,"PartDel",A="MN:PartDel"$(2,1);
+PartDel(2,1,TRUE);
+PartRep(2);
+
+Check the slot number before confirming. Deletion removes the table entry and can make files inaccessible. It does not erase the data. A successful preview returns TRUE without writing.
+
+$FG,5$Limits and precautions$FG$
+
+Use an existing signed MBR with four primary slots or GPT 1.0 with 128 entries of 128 bytes and a protective MBR. MBR types are numeric bytes except zero, extended and protective types. GPT accepts 0x07 for Microsoft basic data, 0x83 for Linux filesystem and 0xEF for EFI system. Extended, hybrid and damaged tables cannot be edited.
+
+Close files, stop tasks using the disk, change to another disk and Unmount every sibling letter. Boot, home, mounted and read-only disks are protected. Keep devices connected and avoid concurrent mounts or disk activity. Deletion releases the disabled letter for that partition.
+
+GPT writes the backup first, then the primary, then the protective MBR. Each write is flushed and read back. An interrupted or failed operation may leave inconsistent tables. Stop using the disk and inspect both copies before recovery.

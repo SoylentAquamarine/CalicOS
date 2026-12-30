@@ -505,7 +505,7 @@ Steve's updated direction. This section supersedes conflicting scope and priorit
 
 - [ ] Shared filesystem and block-device interfaces in Calico C, independent of CPU architecture and storage controller; reuse existing working drivers and tools.
 - [ ] Disk manager and mounter: discover devices and partitions, identify filesystem signatures, mount/unmount, safely eject removable media, and show capacity and free space. (Command line works in QEMU for GPT and MBR disks, 29 Dec 2026. Ejecting a USB stick not tried.)
-- [ ] Partition editor: inspect, create and delete partitions using MBR and GPT; protect mounted/system disks and require explicit confirmation for destructive actions.
+- [ ] Partition editor: inspect, create and delete partitions using MBR and GPT; protect mounted/system disks and require explicit confirmation for destructive actions. (CLI implemented, untested in CalicOS.)
 - [ ] Formatter: create supported writable filesystems with validated options and clear warnings; never offer unsupported formats.
 - [ ] Disk checker and repair tools: inspect consistency, report errors and offer supported repairs with explicit consent.
 - [ ] Defragmenter: analyze fragmentation and optimize supported filesystems on rotating disks only where safe; do not defragment SSDs or flash media.
