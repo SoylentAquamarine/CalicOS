@@ -1,0 +1,75 @@
+//Linux filesystem data (0FC63DAF-8483-4772-8E79-3D69D8477DE4).
+U8 ext_gpt_linux[16]={0xAF,0x3D,0xC6,0x0F,0x83,0x84,0x72,0x47,0x8E,0x79,0x3D,0x69,0xD8,0x47,0x7D,0xE4};
+
+//Standard GPT array at LBA 2. Read at most the first 16 entries.
+I64 DiskGptRead(CBlkDev *bd,U8 *g)
+{
+  Bool (*xfer)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+  I64 n;
+  xfer=bd->RAM_dsk;
+  if (bd->max_blk<5 || !(*xfer)(g,1,5,FALSE) ||
+        MemCmp(g,"EFI PART",8) || *(g+72)(I64 *)!=2 ||
+        *(g+84)(U32 *)!=128) return 0;
+  n=*(g+80)(U32 *);
+  if (n>16) n=16;
+  return n;
+}
+
+CDrv *ExtDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num)
+{
+  CDrv *dv;
+  Bool ok=FALSE;
+  if (!l || offset<0 || size<4 || size-1>bd->max_blk-offset)
+    return NULL;
+  dv=DrvMakeFreeSlot(l);
+  dv->bd=bd;
+  dv->drv_offset=offset;
+  dv->size=size;
+  dv->prt_num=num;
+  dv->dv_signature=DRV_SIGNATURE_VAL;
+  try
+    ok=ExtInit(dv);
+  catch
+    Fs->catch_except=TRUE;
+  if (!ok) {
+    DskCacheInvalidate(dv);
+    dv->dv_signature=0;
+    return NULL;
+  }
+  "%C: ext read-only, offset %d size %d\n",l,offset,size;
+  return dv;
+}
+
+I64 ExtMountDisk(CBlkDev *bd,CMasterBoot *mbr,I64 native_cnt)
+{//NVMe and USB have already assigned their boot and other native letters.
+  U8 l=NVKNextLet('L'),*g,*e;
+  I64 i,n,first,last,res=0;
+  if (!l) return 0;
+  if (!native_cnt) bd->first_drv_let=l;
+  if (mbr->signature!=0xAA55) {
+    if (ExtDrvAdd(bd,l,0,bd->max_blk+1,0)) return 1;
+    return 0;
+  }
+  for (i=0;i<4 && l;i++)
+    if (mbr->p[i].type==0x83 && mbr->p[i].offset &&
+          ExtDrvAdd(bd,l,mbr->p[i].offset,mbr->p[i].size,i)) {
+      res++;
+      l=NVKNextLet(l+1);
+    }
+  if (!native_cnt && !res && mbr->p[0].type==0xEE) {
+    g=CAlloc(5*BLK_SIZE);
+    n=DiskGptRead(bd,g);
+    for (i=0;i<n && l;i++) {
+      e=g+BLK_SIZE+i*128;
+      first=*(e+32)(I64 *);
+      last=*(e+40)(I64 *);
+      if (!MemCmp(e,ext_gpt_linux,16) && first>0 && last>=first &&
+            last<=bd->max_blk && ExtDrvAdd(bd,l,first,last-first+1,i)) {
+        res++;
+        l=NVKNextLet(l+1);
+      }
+    }
+    Free(g);
+  }
+  return res;
+}

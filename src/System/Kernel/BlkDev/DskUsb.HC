@@ -1249,7 +1249,6 @@ I64 UsbMountStor(U8 l)
   if (!bd) return 0;
   MemSet(bd,0,sizeof(CBlkDev));
   bd->first_drv_let=l;
-  usb_let=l;
   bd->type=BDT_NVME;
   bd->flags=BDF_READ_CACHE;
   bd->blk_size=BLK_SIZE;
@@ -1258,11 +1257,11 @@ I64 UsbMountStor(U8 l)
   bd->bd_signature=BD_SIGNATURE_VAL;
   if (!l) return 0;
   if (FATBits(&mbr,blks)) {
+    usb_let=l;
     UsbDrvAdd(bd,l,0,blks,0,0);
     return 1;
   }
-  if (mbr.signature!=0xAA55) return 0;
-  for (i=0;i<4 && l;i++) {
+  for (i=0;mbr.signature==0xAA55 && i<4 && l;i++) {
     pt=mbr.p[i].type;
     if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
           pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
@@ -1274,6 +1273,8 @@ I64 UsbMountStor(U8 l)
       l=NVKNextLet(l+1);
     }
   }
+  res+=ExtMountDisk(bd,&mbr,res);
+  if (res) usb_let=bd->first_drv_let;
   return res;
 }
 
