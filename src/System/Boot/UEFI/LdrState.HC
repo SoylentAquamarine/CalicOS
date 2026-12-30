@@ -1,5 +1,4 @@
-// CalicOS loader, shared part: its variables and an assembler routine.
-// Needs LdrKernel.HH.
+// CalicOS loader, shared part: its variables. Needs LdrKernel.HH.
 // Calico C reference: tools/uefi/loader.c, which images still use.
 //
 // An EFI project has no global variables, so everything that must survive
@@ -14,6 +13,26 @@
 #define LDRm_SCALED     1 //Keep 640x480 drawing, enlarged
 #define LDRm_TRIAL      2 //Size from \VIDEONEW.TXT: ask whether to keep it
 #define LDRm_SPLASH     4 //The start-up picture is on the screen
+
+class CLdrCpu
+{//LDR_CPU_TABLES fills it in: what the firmware uses.
+  U64i cr3;
+  CLdrGdtr gdt,idt;
+};
+
+class CLdrCalls
+{//The routines in LdrMachine.HC, as LDR_CALLS lists them. An efiapi pointer
+ //takes no label, so they are called through l->calls. A test can put its own
+ //routines there and see what the loader does to the hardware.
+  U0 efiapi (*halt)();
+  U32i efiapi (*in32)(U64i port);
+  U0 efiapi (*out32)(U64i port,U32i v);
+  U32i efiapi (*read32)(U64i at);
+  U0 efiapi (*write32)(U64i at,U32i v);
+  U0 efiapi (*cpu_tables)(CLdrCpu *cpu);
+  U0 efiapi (*own_tables)(U64i pml4); //Also turns interrupts off
+  U0 efiapi (*enter)(U64i gdtr,U64i entry); //Never returns
+};
 
 class CLdr
 {
@@ -34,6 +53,8 @@ class CLdr
   // The firmware's memory map as GetMemoryMap gave it last.
   U64i map,map_cap;     //The buffer and its size
   U64i map_size,map_stride,map_key;
+  U64i tables;          //Our own page tables, 0 until built
+  CLdrCalls *calls;
   // What LdrMapBuild made of it.
   U64i ranges;          //After joining, before fitting the kernel's table
   U64i low_top;         //End of the free memory from 1 MB up, at most 16 MB
@@ -57,20 +78,7 @@ asm {
         ALIGN   8,0
 LDR_SLOT::
         DU64    EFI_BSS;
-// Stop for good. Interrupts stay on, so the firmware's timer keeps running.
-LDR_HALT:
-        HLT
-        JMP     LDR_HALT
-        ALIGN   8,0
-LDR_CALLS::
-        DU64    LDR_HALT;
 }
-
-class CLdrCalls
-{//An efiapi pointer takes no label, so assembler routines are called through
- //this:  CLdrCalls *calls=LDR_CALLS;
-  U0 efiapi (*halt)();
-};
 
 U0 LdrFill(U8 *d,U64i val,U64i n)
 {

@@ -66,14 +66,15 @@ U0 PrsAsmArg(CCmpCtrl *cc,CAsmArg *arg,Bool rel)
 	      Lex(cc);
 	      return;
 	    case REGT_SEG:
-              if (cc->flags&CCF_EFI && cc->aot_depth==1)
-                LexExcept(cc,"EFI segment reference at ");
 	      arg->seg=tmpr->reg_num;
-	      if (Lex(cc)!=':') {
+	      if (Lex(cc)!=':') {//The register itself, as in MOV DS,AX
 		arg->just_seg=TRUE;
 		return;
-	      } else
-		Lex(cc); //skip ":"
+	      }
+	      //Memory through FS or GS is a task's or a CPU's: none in firmware.
+              if (cc->flags&CCF_EFI && cc->aot_depth==1)
+                LexExcept(cc,"EFI segment reference at ");
+	      Lex(cc); //skip ":"
 	      break;
 	    case REGT_FSTK:
 	    case REGT_MM:
@@ -962,7 +963,7 @@ U0 PrsAsmBlk(CCmpCtrl *cc,I64 cmp_flags)
 	i=cc->hash_entry->user_data0;
         if (cc->flags&CCF_EFI && cc->aot_depth==1 &&
               (i==AKW_IMPORT || i==AKW_ORG || i==AKW_USE16 ||
-              i==AKW_USE32 || i==AKW_BINFILE))
+              i==AKW_BINFILE)) //USE32 is for the switch to the kernel's mode.
           LexExcept(cc,"Unsupported EFI directive at ");
 	Lex(cc); //skip keyword
 	switch (i) {

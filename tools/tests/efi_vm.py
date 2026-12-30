@@ -57,6 +57,12 @@ REFUSED = {
     "case": (body('switch (1) {\n    case L"a": p=0;\n  }'), "not a constant"),
     "default": ('U0 F(U16i *p=L"abc")\n{\n  p=0;\n}\n', "outside an EFI function"),
     "asm data": ('asm {\nX::\n  DU64 L"abc";\n}\n', "outside an EFI function"),
+    "asm FS memory": ("asm {\nX::\n  MOV RAX,U64 FS:[0]\n}\n", "EFI segment reference"),
+    "asm 16 bits": ("asm {\nX::\n  USE16\n  NOP\n}\n", "Unsupported EFI directive"),
+    "asm 32-bit address": ("asm {\nX::\n  USE32\n  MOV EAX,U32 [X]\n}\n",
+                           "EFI absolute address requires 64 bits"),
+    "asm 32-bit pointer": ("asm {\nX::\n  USE32\n  MOV EAX,X\n}\n",
+                           "EFI absolute address requires 64 bits"),
     "assert": (body("#assert sizeof(U16i)==3;"), "EFI assert failed"),
     "no sections": (body('p=L"abc";') + "//LAST\n", "L strings need EFI_RO"),
 }

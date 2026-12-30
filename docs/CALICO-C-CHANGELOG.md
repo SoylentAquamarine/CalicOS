@@ -1,5 +1,14 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.7 (30 Dec 2026, M6 loader)
+
+- In EfiCompile projects the assembler accepts `USE32`, up to the end of the asm block or
+  `USE64`, and segment registers as operands (`MOV DS,AX`). Both were refused. Memory through a
+  segment register (`FS:[0]`), `USE16` and a label's address in 32 bits are still errors.
+  Nothing changes outside EfiCompile (`Asm.HC`).
+- [Loader.HC](../src/System/Boot/UEFI/Loader.HC) leaves the firmware and starts CalicOS. It no
+  longer returns. Images still use `tools/uefi/loader.c`. [Tests and results](CALICO-C-M6.md).
+
 ## Calico C 0.6 (30 Dec 2026): five repairs
 
 Found by the language probe of the SQLite work. [Test](../tools/tests/ccfix_vm.py):

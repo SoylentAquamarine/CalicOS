@@ -6,7 +6,8 @@
 // project can't include. tools/check_kernel.py compares them on each build.
 #define LDR_LOW_AT              0x1000  //First byte the kernel's start needs
 #define LDR_KERNEL_AT           0x7C00  //BOOT_RAM_BASE
-#define LDR_KERNEL_END          0x95000 //0x97000 less 0x2000 headroom
+#define LDR_KERNEL_END          0x95000 //LDR_LOW_END less 0x2000 headroom
+#define LDR_LOW_END             0x97000 //BOOT_RAM_LIMIT, the kernel's first stack
 #define LDR_LOW_CLEAR           0x100000  //The kernel wants zeros from here
 #define LDR_LOW_CLEAR_END       0x1000000 //at most up to here
 
@@ -26,7 +27,9 @@
 #define LDRK_GDT                1056
 #define LDRK_BOOT_DS            0x10 //Selectors
 #define LDRK_BOOT_CS            0x20
+#define LDRK_CS32               0x30 //Flat, for the way down from 64 bits
 #define LDRK_CS64               0x40
+#define LDRK_DS                 0x60 //Flat
 #define LDRK_CS64_VAL           0x00209A0000000000 //Never patched: a mark
 
 // KStart32.HC begins, aligned to 8, with ten U64 MEM_ variables that are 0 in
