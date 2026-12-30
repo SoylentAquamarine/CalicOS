@@ -451,11 +451,19 @@ public U0 ProgHelp(U8 *filename=NULL)
   }
 }
 
+public U0 WinTitle(U8 *st)
+{//Give the current window a fixed title, instead of the command it runs.
+  I64 n=MinI64(StrLen(st),STR_LEN-1);
+  Fs->title_src=TTS_LOCKED_CONST;
+  MemCpy(Fs->task_title,st,n);
+  Fs->task_title[n]=0;
+}
+
 U0 WFHelpOpen(U8 *file)
 {//A task of its own: the window manager can't wait. The page gets its own window.
   U8 *look=WinNewLook;
-  User("WinBorder(ON);WinHorz(17,75);WinVert(10,46);Fs->title_src=TTS_LOCKED_CONST;%s"
-	"StrCpy(Fs->task_title,\"Help\");DocClear;Type(\"%s\");DocTop;View;Exit;\n",look,file);
+  User("WinBorder(ON);WinHorz(17,75);WinVert(10,46);%sWinTitle(\"Help\");"
+	"DocClear;Type(\"%s\");DocTop;View;Exit;\n",look,file);
   Free(look);
   Free(file);
 }

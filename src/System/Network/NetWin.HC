@@ -51,17 +51,17 @@ U0 NetCardSetup(CHwDev *hw)
 	NetDown;
 	break;
       case 2:
-	PopUp("\"Starting the network...\n\";NetUp;",Fs);
+	PopUp("WinTitle(\"Network\");\"Starting the network...\n\";NetUp;",Fs);
 	break;
       case 3:
 	NetSetup;
 	break;
       case 4:
-	PopUp("\"Asking for an address...\n\";NetRenew;",Fs);
+	PopUp("WinTitle(\"Network\");\"Asking for an address...\n\";NetRenew;",Fs);
 	break;
       case 5:				//The gateway is the nearest machine that should answer
 	if (net.gate)
-	  PopUpPrint("NetPing(\"%s\");\"\n\";PressAKey;",NetIPSt(st,net.gate));
+	  PopUpPrint("WinTitle(\"Network\");NetPing(\"%s\");\"\n\";PressAKey;",NetIPSt(st,net.gate));
 	else
 	  PopUpOk("There is no gateway to test with.");
 	break;
