@@ -8,6 +8,7 @@ Cd(__DIR__);;
 #include "NetCfg"
 #include "NetCmd"
 #include "NetTCP"
+#include "NetScan"
 #include "Fw"
 #include "NetTime"
 #include "NetCapture"

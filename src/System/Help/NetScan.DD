@@ -1,0 +1,20 @@
+$WW,1$$FG,5$$TX+CX,"NetScan observations"$$FG$
+
+Use only on networks you are authorized to test.
+
+After $FG,2$NetUp;$FG$ run these commands on CPU 0. Substitute your own local addresses from $LK,"NetRep",A="FI:::/System/Help/Network.DD"$.
+
+$FG,2$NetScan;$FG$  Show local subnet entries in the ARP cache and TCP table.
+$FG,2$NetScan("10.77.0.2");$FG$  Show one peer.
+$FG,2$NetScan("10.77.0.0/24","80-443");$FG$  Filter by network and inclusive TCP peer port range.
+$FG,2$NetScan(NULL,"22");$FG$  Show local peers using TCP port 22.
+
+Use dotted decimal or an aligned /24 through /32 prefix within the configured subnet. Ports are 1 through 65535. Omit spaces and leading zeros. A port filter skips the ARP cache.
+
+NetScan sends no packets. It reads up to eight cached addresses and four TCP slots. Cached addresses can be stale. A missing row tells you nothing about reachability. TCP states describe this machine's connections. Service names are guesses based on peer port numbers. Incoming connections often have temporary peer ports.
+
+$FG,5$For programs$FG$
+$FG,2$CNetScanResult snap;
+NetScanRead(&snap,"10.77.0.2");$FG$
+
+FALSE means invalid input, wrong CPU or unavailable network. On success read snap.count rows in snap.rows. Port zero marks ARP rows with a MAC address. TCP rows have a peer port, state and closed flag.
