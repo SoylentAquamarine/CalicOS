@@ -47,7 +47,8 @@ public Bool DiskRead(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt=1)
         break;
       case BDT_ISO_FILE_READ:
       case BDT_ISO_FILE_WRITE:
-        if (bd->file_dsk && bd->file_dsk->flags&FF_CONTIGUOUS) {
+        if (bd->file_dsk && bd->file_dsk->flags&FF_CONTIGUOUS &&
+              !(bd->file_dsk->dv->fs_type==FSt_ISO9660 && bd->file_dsk->dv->iso_mode==3)) {
           back=bd->file_dsk->dv;
           ok=DiskRead(back->bd,buf,Clus2Blk(back,bd->file_dsk->de.clus)+blk,cnt);
         }

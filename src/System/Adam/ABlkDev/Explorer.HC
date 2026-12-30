@@ -5,6 +5,12 @@
 #define EX_TOP 60
 #define EX_FOOT 32
 #define EX_HISTORY 32
+#define EX_DRAG_MIN 8	//Pixels the mouse moves before a press is a drag
+#define EX_DROP 0x1000	//Command: something was dropped on w->drop
+//What is under the mouse while dragging: a number in items, or
+#define EX_ON_NONE -1
+#define EX_ON_UP -2
+#define EX_ON_DRV -100	//This minus the number of the drive
 
 class CExplorer
 {
@@ -12,6 +18,7 @@ class CExplorer
   CDirEntry *head,**items;
   I64 count,sel,depth,cols,rows,cw,rh,top,first,drive_rows;
   Bool details,move,writable,reveal;
+  I64 drag,drag_x,drag_y,drop; //drag: item pressed plus one, 0 none
 };
 
 U8 *ex_labels[10]={"Back","Up","Details","Refresh","Tree",
@@ -37,6 +44,7 @@ U0 ExRead(CExplorer *w)
 	  w->items[j++]=p;
   }
   w->sel=MaxI64(0,MinI64(w->sel,w->count-1));
+  w->drag=0;
   w->reveal=TRUE;
   w->writable=FMCanWrite(w->path);
   for (i='A';i<='Z';i++) {
@@ -104,6 +112,48 @@ U0 ExLayout(CTask *task,CExplorer *w)
   s->pos=w->first=MaxI64(0,MinI64(w->first,s->max));
 }
 
+Bool ExTooSmall(CTask *task,CExplorer *w)
+{
+  I64 foot=task->pix_height-EX_FOOT;
+  return task->pix_width<320 || foot<EX_TOP+56 ||
+	foot<EX_TOP+16+16*((StrLen(w->drives)+1)/2);
+}
+
+I64 ExItemAt(CExplorer *w,I64 x,I64 y)
+{//Number of the item at x,y or -1.
+  I64 i;
+  if (x<EX_SIDE || y<w->top || y>=w->top+w->rows*w->rh ||
+	x-EX_SIDE>=w->cw*w->cols) return -1;
+  i=(w->first+(y-w->top)/w->rh)*w->cols+(x-EX_SIDE)/w->cw;
+  if (i<w->count) return i;
+  return -1;
+}
+
+I64 ExDriveAt(CExplorer *w,I64 x,I64 y)
+{//Number of the drive at x,y or -1.
+  I64 i;
+  if (x<0 || x>=60 || y<EX_TOP+16 || y>=EX_TOP+16+w->drive_rows*16) return -1;
+  i=x/30*w->drive_rows+(y-EX_TOP-16)/16;
+  if (i<StrLen(w->drives)) return i;
+  return -1;
+}
+
+I64 ExDropAt(CTask *task,CExplorer *w,I64 x,I64 y)
+{//Where the dragged item would go: a folder, a drive or the Up button.
+  I64 i,bw=task->pix_width/5;
+  if (!w->drag || AbsI64(x-w->drag_x)+AbsI64(y-w->drag_y)<EX_DRAG_MIN)
+    return EX_ON_NONE;
+  i=ExItemAt(w,x,y);
+  if (i>=0) {
+    if (i!=w->drag-1 && w->items[i]->attr&RS_ATTR_DIR) return i;
+    return EX_ON_NONE;
+  }
+  i=ExDriveAt(w,x,y);
+  if (i>=0) return EX_ON_DRV-i;
+  if (0<=y<20 && bw<=x<2*bw && StrLen(w->path)>3) return EX_ON_UP;
+  return EX_ON_NONE;
+}
+
 U0 ExItem(CDC *dc,CExplorer *w,I64 i)
 {
   CDirEntry *p=w->items[i];
@@ -114,7 +164,8 @@ U0 ExItem(CDC *dc,CExplorer *w,I64 i)
   if (i==w->sel) {
     WFBox(dc,x,y,w->cw,w->rh,BLUE);
     ink=WHITE;
-  }
+  } else if (i==w->drop)
+    WFBox(dc,x,y,w->cw,w->rh,LTCYAN);
   if (w->details) {
     dc->color=ink;
     WFPrint(dc,x+4,y+4,name,(w->cw-208)/8);
@@ -146,25 +197,29 @@ U0 ExDraw(CTask *task,CDC *dc)
 {
   CExplorer *w=task->user_data;
   I64 pw=task->pix_width,foot=task->pix_height-EX_FOOT,
-	bw=pw/5,i,x,y,n;
+	bw=pw/5,i,x,y,n,mx,my;
   U8 *label,buf[STR_LEN];
   CDirEntry *p;
   if (!w) return;
   WFBox(dc,0,0,pw,task->pix_height,LTGRAY);
-  if (pw<320 || foot<EX_TOP+56 || foot<EX_TOP+16+16*((StrLen(w->drives)+1)/2)) {
+  if (ExTooSmall(task,w)) {
     dc->color=BLACK;
     GrPrint(dc,4,4,"Enlarge Files");
     return;
   }
   ExLayout(task,w);
+  mx=ms.pos.x-task->pix_left-task->scroll_x;
+  my=ms.pos.y-task->pix_top-task->scroll_y;
+  w->drop=EX_ON_NONE;
+  if (ms.lb) w->drop=ExDropAt(task,w,mx,my);
   for (i=0;i<10;i++) {
     x=i%5*bw;
     y=i/5*20;
     label=ex_labels[i];
     if (i==2 && w->details) label="Icons";
-    WFBevel(dc,x,y,bw,19);
+    WFBevel(dc,x,y,bw,19,i==1 && w->drop==EX_ON_UP);
     dc->color=BLACK;
-    if ((!i && !w->depth) || (i>=5 && (!w->writable ||
+    if ((!i && !w->depth) || (i>=5 && ((i!=5 && !w->writable) ||
 	  (i==7 && !w->clip) || (i!=7 && !w->count)))) dc->color=DKGRAY;
     GrPrint(dc,x+bw/2-4*StrLen(label),y+5,"%s",label);
   }
@@ -185,7 +240,10 @@ U0 ExDraw(CTask *task,CDC *dc)
     if (*w->path==w->drives[i]) {
       WFBox(dc,x,y,30,16,BLUE);
       dc->color=WHITE;
-    }
+    } else if (w->drop==EX_ON_DRV-i)
+      WFBox(dc,x,y,30,16,LTCYAN);
+    dc->color=BLACK;
+    if (*w->path==w->drives[i]) dc->color=WHITE;
     GrPrint(dc,x+6,y+4,"%c:",w->drives[i]);
   }
   WFBox(dc,EX_SIDE,EX_TOP,pw-EX_SIDE,foot-EX_TOP,WHITE);
@@ -215,28 +273,46 @@ U0 ExDraw(CTask *task,CDC *dc)
     n=StrLen(buf);
     WFPrint(dc,5+n*8,foot+18,StrLastOcc(p->full_name,"/")+1,(pw-10)/8-n);
   } else GrPrint(dc,5,foot+18,"Empty folder");
+  if (w->drag && ms.lb &&
+	AbsI64(mx-w->drag_x)+AbsI64(my-w->drag_y)>=EX_DRAG_MIN) {
+    label=StrLastOcc(w->items[w->drag-1]->full_name,"/")+1;
+    n=MinI64(StrLen(label),24);
+    WFBox(dc,mx+12,my+12,n*8+8,14,YELLOW);
+    dc->color=BLACK;
+    WFPrint(dc,mx+16,my+15,label,n);
+  }
 }
 
 I64 ExClick(CExplorer *w,I64 x,I64 y,I64 msg)
 {
   I64 pw=Fs->pix_width,i;
-  if (pw<320 || Fs->pix_height<EX_FOOT+EX_TOP+56 ||
-	Fs->pix_height<EX_FOOT+EX_TOP+16+16*((StrLen(w->drives)+1)/2) ||
-	x<0 || x>=pw || y<0 || y>=Fs->pix_height-EX_FOOT) return 0;
+  if (msg==MSG_MS_L_UP) {
+    w->drop=ExDropAt(Fs,w,x,y);
+    i=w->drag;
+    w->drag=0;
+    if (w->drop==EX_ON_NONE) return 0;
+    w->sel=i-1;
+    return EX_DROP;
+  }
+  w->drag=0;
+  if (ExTooSmall(Fs,w) || x<0 || x>=pw || y<0 || y>=Fs->pix_height-EX_FOOT) return 0;
   if (y<40) {
     if (x<5*(pw/5)) return ex_keys[y/20*5+x/(pw/5)];
   } else if (y<EX_TOP) {
     if (x<EX_SIDE) return 'd';
     return 'a';
   } else if (x<EX_SIDE) {
-    if (y>=EX_TOP+16 && x<60 && y<EX_TOP+16+w->drive_rows*16) {
-      i=x/30*w->drive_rows+(y-EX_TOP-16)/16;
-      if (i<StrLen(w->drives)) return w->drives[i];
-    }
-  } else if (y>=w->top && y<w->top+w->rows*w->rh && x-EX_SIDE<w->cw*w->cols) {
-    i=(w->first+(y-w->top)/w->rh)*w->cols+(x-EX_SIDE)/w->cw;
-    if (i<w->count) {
+    i=ExDriveAt(w,x,y);
+    if (i>=0) return w->drives[i];
+  } else {
+    i=ExItemAt(w,x,y);
+    if (i>=0) {
       w->sel=i;
+      if (msg==MSG_MS_L_DOWN) {
+	w->drag_x=x;
+	w->drag_y=y;
+	w->drag=i+1;
+      }
       if (msg==MSG_MS_L_D_DOWN) return CH_SPACE;
       if (msg==MSG_MS_R_UP) return 'm';
     }
@@ -285,6 +361,38 @@ I64 ExKey(CExplorer *w,I64 ch,I64 sc)
   return 0;
 }
 
+U0 ExDropped(CExplorer *w)
+{//Item sel was dropped on w->drop. There is no undo, so ask first.
+  U8 *src=w->items[w->sel]->full_name,*dir,*dst;
+  I64 i,on=w->drop;
+  CDoc *doc;
+  if (on==EX_ON_UP) {
+    dir=StrNew(w->path);
+    *StrLastOcc(dir,"/")=0;
+    if (StrLen(dir)<3) CatPrint(dir,"/"); //"C:" had the root's slash before
+  } else if (on<=EX_ON_DRV)
+    dir=MStrPrint("%c:/",w->drives[EX_ON_DRV-on]);
+  else
+    dir=StrNew(w->items[on]->full_name);
+  if (FMWriteCheck(dir)) {
+    doc=DocNew;
+    StrCpy(doc->filename.name,"Drop");
+    DocPrint(doc,"%$$Q\nto %$$Q\n\n",StrLastOcc(src,"/")+1,dir);
+    if (w->writable)
+      DocPrint(doc,"  $$BT,\"MOVE HERE\",LE=1,RE=1$$\n\n\n");
+    DocPrint(doc,"  $$BT,\"COPY HERE\",LE=2,RE=2$$\n\n\n");
+    DocPrint(doc,"  $$BT,\"CANCEL\",LE=0,RE=0$$\n");
+    i=PopUpMenu(doc);
+    DocDel(doc);
+    if (i==1 || i==2) {
+      dst=FMJoin(dir,StrLastOcc(src,"/")+1);
+      FMTransfer(src,dst,i==1);
+      Free(dst);
+    }
+  }
+  Free(dir);
+}
+
 U0 ExCommand(CExplorer *w,I64 key)
 {
   CDirEntry *p=NULL;
@@ -314,6 +422,9 @@ U0 ExCommand(CExplorer *w,I64 key)
       w->reveal=TRUE;
       return;
     case 'g': break;
+    case EX_DROP:
+      ExDropped(w);
+      break;
     case 'h':
       Ed("::/System/Help/Explorer.DD");
       break;
@@ -350,7 +461,7 @@ U0 ExCommand(CExplorer *w,I64 key)
       break;
     case 'c':
     case 'x':
-      if (p && FMWriteCheck(w->path)) {
+      if (p && (key=='c' || FMWriteCheck(w->path))) {
 	Free(w->clip);
 	w->clip=StrNew(p->full_name);
 	w->move=key=='x';
@@ -409,7 +520,7 @@ U8 *exMenu=
 public U0 Explorer()
 {//Desktop Files. Keep FileMgr available for its tree, menus and picker modes.
   CExplorer w;
-  I64 a,b,msg,key,old_data=Fs->user_data;
+  I64 a,b,msg,key,old_data=Fs->user_data,old_inhibit=Fs->win_inhibit;
   CDoc *doc=DocNew,*put=DocPut,*display=DocDisplay;
   CMenu *menu=MenuPush(exMenu);
   MemSet(&w,0,sizeof(CExplorer));
@@ -427,16 +538,21 @@ public U0 Explorer()
       ExLayout(Fs,&w);
       Fs->user_data=&w;
       Fs->draw_it=&ExDraw;
+      //The window manager turns a double-click into Esc, which closed Files.
+      Fs->win_inhibit=old_inhibit|WIF_SELF_MS_L|WIF_SELF_MS_R;
       do {
 	msg=GetMsg(&a,&b,1<<MSG_KEY_DOWN|1<<MSG_MS_L_DOWN|
-	      1<<MSG_MS_L_D_DOWN|1<<MSG_MS_R_UP);
+	      1<<MSG_MS_L_UP|1<<MSG_MS_L_D_DOWN|1<<MSG_MS_R_UP);
 	if (msg==MSG_KEY_DOWN)
 	  key=ExKey(&w,a,b);
 	else
 	  key=ExClick(&w,a,b,msg);
       } while (!key);
       Fs->draw_it=NULL;
+      do Refresh; //Until the button is up: the Esc comes then
+      while (msg!=MSG_KEY_DOWN && (ms.lb || ms.rb));
       Refresh;
+      Fs->win_inhibit=old_inhibit;
       Fs->user_data=old_data;
       if (key==CH_ESC || key==CH_SHIFT_ESC) break;
       DocScroll(ON);
@@ -448,6 +564,7 @@ public U0 Explorer()
     }
   } catch
     Fs->catch_except=TRUE;
+  Fs->win_inhibit=old_inhibit;
   Fs->draw_it=NULL;
   Refresh;
   Fs->user_data=old_data;

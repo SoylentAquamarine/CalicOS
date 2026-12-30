@@ -1104,7 +1104,7 @@ U8 *pvMenu=
 public U0 PacketView(U8 *filename=NULL)
 {//The Packet Viewer, in this window until it is closed. filename: a PCAP file to open.
   CPktView *w;
-  I64 a,b,msg,z,y,delta,pane,old_data=Fs->user_data;
+  I64 a,b,msg,z,y,delta,pane,inhibit,old_data=Fs->user_data;
   CDoc *doc,*put=DocPut,*display=DocDisplay,*border=Fs->border_doc;
   CMenu *menu;
   Bool quit=FALSE,was_max;
@@ -1136,6 +1136,9 @@ public U0 PacketView(U8 *filename=NULL)
   DocClear;
   Fs->user_data=w;
   Fs->draw_it=&PvDraw;
+  //The window manager turns a double-click into Esc, which closes this window.
+  inhibit=Fs->win_inhibit;
+  Fs->win_inhibit=inhibit|WIF_SELF_MS_L|WIF_SELF_MS_R;
   z=ms.pos.z;
   try {
     Refresh;
@@ -1167,6 +1170,7 @@ public U0 PacketView(U8 *filename=NULL)
     }
   } catch
     Fs->catch_except=TRUE;	//Ctrl-Alt-C also closes it
+  Fs->win_inhibit=inhibit;
   Fs->draw_it=NULL;
   Refresh;			//Nothing is being drawn from w when this returns
   if (w->own)

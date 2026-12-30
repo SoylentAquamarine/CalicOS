@@ -1,8 +1,6 @@
 # Calico C language and compiler changelog
 
-## Calico C next (30 Dec 2026, M5 loader)
-
-The number is open: set it when merging.
+## Calico C 0.5 (30 Dec 2026, M5 loader)
 
 - The language is unchanged. Two changes in the EFI writer (`Efi.HC`), nothing outside
   EfiCompile:
@@ -17,9 +15,7 @@ The number is open: set it when merging.
 - `tools/build.sh` stops if the loaders and the kernel disagree on the kernel's layout
   ([check_kernel.py](../tools/check_kernel.py)).
 
-## Calico C next (30 Dec 2026, M4 loader)
-
-The number is open: 0.5 and 0.6 belong to another branch. Set it when merging.
+## Calico C 0.4, continued (30 Dec 2026, M4 loader): no change to the language or compiler
 
 - The language and the compiler are unchanged. These are additions to the EFI project files.
 - [Loader.HC](../src/System/Boot/UEFI/Loader.HC) and its `Ldr*.HC` modules are the UEFI

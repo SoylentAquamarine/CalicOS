@@ -23,4 +23,9 @@ $FG$
 $FG,2$Names and limits$FG$
 Use the exact case shown by Dir. The reader prefers Rock Ridge names, then Joliet, then plain ISO names without version numbers. Joliet names use UTF-8 bytes. Some characters may not display in the console font. Programs should use CDirEntry.full_name for long paths. The legacy name field holds only the first 37 bytes.
 
-ISO 9660 access is read-only. Use discs with 2048-byte logical sectors and single-extent files. Interleaving, symbolic link resolution, UDF and audio tracks are unsupported. Names over 255 bytes or containing reserved path, mask or document characters may be omitted. CalicOS RedSea discs use their native filesystem.
+ISO 9660 access is read-only. Use discs with 2048-byte logical sectors and single-extent files. Interleaving, symbolic link resolution and audio tracks are unsupported. Names over 255 bytes or containing reserved path, mask or document characters may be omitted. CalicOS RedSea discs use their native filesystem.
+
+$FG,2$UDF data DVDs$FG$
+A disc or image with no ISO 9660 tree is read as UDF, revisions 1.02 to 2.01, with the same commands. DrvRep shows the drive as UDF. A bridge disc, which has both, is read through its ISO 9660 tree as before. MountFile takes a UDF image too; give the name with its extension.
+
+Sparable, virtual (write-once, packet written) and metadata partitions, extended allocation descriptors and UDF 2.50 or later are refused with a message. Symbolic links, devices and named streams are not listed. Names with characters above U+FFFF are omitted. A damaged disc gives a "UDF:" message and the damaged file or directory is missing; other files may still read. Each file's descriptors are checked (checksum and CRC); file contents carry no checksum.
