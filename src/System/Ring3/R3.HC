@@ -145,7 +145,7 @@ _R3_LEAVE::	//U0 R3Leave(CR3Proc *p): back to R3Go's caller, on its stack. Never
 	CLI
 	MOV	RAX,U64 8[RSP]
 	MOV	RSP,U64 CR3Proc.ret_rsp[RAX]
-	JMP	I32 _R3_BACK
+	JMP	I8 _R3_BACK
 }
 _extern _R3_GET_CR3 I64 R3GetCr3();
 _extern _R3_SET_CR3 U0 R3SetCr3(I64 v);
@@ -448,7 +448,7 @@ R3_ENTRY::	//Every other vector, from ring 3, via its stub: [vector][error code?
 @@05:	CALL	R3_FIXBASES
 	MOV	RAX,U64 32[RSP]
 	CMP	RAX,32
-	JB	I32 R3_EXC
+	JB	I8 R3_EXC
 	SHL	RAX,3			//An interrupt: its own handler, on a ring 0 frame
 	MOV	RCX,&r3_orig
 	ADD	RAX,RCX
