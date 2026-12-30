@@ -1,6 +1,6 @@
 # Calico C language and compiler changelog
 
-## Calico C 0.3 (29 Dec 2026, M2 EFI preview, implemented, untested in guest)
+## Calico C 0.3 (29 Dec 2026, M2 EFI preview)
 
 - [EfiCompile](../src/System/Help/EfiApi.DD) accepts classes, functions and
   the contextual `efiapi` qualifier for fixed integer and pointer calls.
@@ -11,6 +11,9 @@
   The M1 assembly example remains available as HelloAsm.HC.
   [Test instructions](CALICO-C-M2.md) cover both examples and the
   [zero through six argument probes](../src/System/Boot/UEFI/Probe.HC).
+  All five were tried on 29 Dec 2026: compiled in QEMU by the stage 2 system, the
+  three good ones ran under OVMF, the two bad ones were refused. Not tried on real
+  firmware.
 - Native source, binaries, kernel records and seed inputs are unchanged.
   Rebuild and reboot into the new compiler before compiling M2 source.
   Existing assembly projects require no migration.
