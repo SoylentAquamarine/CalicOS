@@ -235,3 +235,13 @@ U0 CtrlAltL(I64)
     Console;
 }
 CtrlAltCBSet('L',&CtrlAltL,"Cmd /Messages and Console");
+
+U0 CtrlAltTerm(I64)
+{//A terminal with the same look and title as Start > Terminal. Before this file is loaded,
+//the kernel's plain one answers the key.
+  U8 *look=WinNewLook;
+  User("WinBorder(ON);%sWinTitle(\"Terminal\");DocClear;"
+	"Type(\"::/System/Help/Start.DD\");Dir;\n",look);
+  Free(look);
+}
+CtrlAltCBSet('T',&CtrlAltTerm,"Cmd /Terminal Window");
