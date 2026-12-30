@@ -5,13 +5,14 @@ import sys
 import unittest
 
 
-def check_capture(data):
+def check_capture(data, most=128):
+    """most: the ring holds 128 frames, the Packet Viewer saves up to 512."""
     header = struct.pack("<IHHIIII", 0xA1B2C3D4, 2, 4, 0, 0, 2048, 1)
     if not data.startswith(header):
         raise ValueError("unexpected PCAP header")
     pos, count, previous = 24, 0, (0, 0)
     while pos < len(data):
-        if count >= 128 or len(data) - pos < 16:
+        if count >= most or len(data) - pos < 16:
             raise ValueError("invalid record count or short record header")
         sec, us, size, wire = struct.unpack_from("<IIII", data, pos)
         pos += 16
@@ -44,6 +45,6 @@ class CaptureTest(unittest.TestCase):
 
 if __name__ == "__main__":
     if len(sys.argv) == 2 and not sys.argv[1].startswith("-"):
-        print(check_capture(Path(sys.argv[1]).read_bytes()), "frames")
+        print(check_capture(Path(sys.argv[1]).read_bytes(), 512), "frames")
     else:
         unittest.main()
