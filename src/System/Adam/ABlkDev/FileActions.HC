@@ -152,12 +152,22 @@ Bool FMRemoveCopied(U8 *src,U8 *dst,Bool dir)
 Bool FMTransfer(U8 *src,U8 *dst,Bool move)
 {
   I64 n=StrLen(src);
+  U8 *tmp;
   Bool ok,dir,old;
+  if (move && FileSame(src,dst) && StrCmp(src,dst)) {
+//Only the capitals change. For FAT it's one file, so go by way of another name.
+    tmp=FileCaseTmp(src);
+    ok=FALSE;
+    if (FileFind(tmp)) PopUpOk("Choose a different name.");
+    else if (FMTransfer(src,tmp,TRUE)) ok=FMTransfer(tmp,dst,TRUE);
+    Free(tmp);
+    return ok;
+  }
   if (move && !FMWriteCheck(src)) return FALSE;	//Copying from a CD is fine
   if (!FMWriteCheck(dst)) return FALSE;
   if (n<=3 || StrOcc(src,';') || StrOcc(dst,';') || !FMLeafOK(StrLastOcc(src,"/")+1) ||
 	!FMLeafOK(StrLastOcc(dst,"/")+1) || !FileFind(src) ||
-	(!StrNCmp(src,dst,n) && (!dst[n] || dst[n]=='/'))) {
+	(!StrNICmp(src,dst,n) && (!dst[n] || dst[n]=='/'))) {
     PopUpOk("Choose a different name or destination outside the source.");
     return FALSE;
   }

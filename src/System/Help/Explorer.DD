@@ -12,7 +12,7 @@ Use the arrows, Home, End, Page Up and Page Down to select an item. Turn the whe
 Up (Backspace or Alt-Up) goes to the parent. Back (b or Alt-Left) retraces the last 32 folder changes. Esc closes Files.
 
 $FG,5$Changing files$FG$
-New dir (d) creates a folder here. Rename (r or F2) takes a single new name. Delete (Del or Ctrl-Y) asks before removing the selected file or a folder and its contents. There is no undo.
+New dir (d) creates a folder here. Rename (r or F2) takes a single new name. On FAT drives A.TXT and a.txt are the same file, but you can change its capitals. Delete (Del or Ctrl-Y) asks before removing the selected file or a folder and its contents. There is no undo.
 
 Select a file or folder. Click Copy (Ctrl-C or Ctrl-Insert) or Move (Ctrl-X). Check the pending name on the status line. Open the destination in this same window and choose Paste (Ctrl-V or Shift-Insert). Moving removes the original after copying. A folder merge or file overwrite requires confirmation. Cancel stops the transfer. Files already copied can remain in the destination.
 
