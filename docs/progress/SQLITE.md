@@ -1,16 +1,29 @@
 # Progress: SQLite in Calico C
 
-Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 11a it needs. Plan: `docs/SQLITE-CALICO-C.md` on that branch.
+Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `docs/SQLITE-CALICO-C.md` on that branch.
 
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 10:02)
+## Now (30 Dec 2026, 12:17)
 
-- **Step 11 of 18 running** (Sonnet): how tables and indexes are stored (B-trees)
+- **Step 11 of 18 finished by the agent, being checked** by the main session with other random numbers
+- **Running** (Sonnet): seven faults in step 10's file layer, found by a review
+- **Next:** step 12, the engine that runs SQL programs
 - **No database works yet.** The first working `SELECT` comes at step 13
 
 ## Log
+
+**30 Dec, 12:17. A review by Codex found faults in step 10's file layer, which had passed all its tests.** They show when a disk write fails or a task is killed at the wrong moment.
+- *Confirmed in the source:* after a failed write of the directory entry, a second try reports success although the file on disk kept its old length. A rollback journal could come back to life that way
+- *Being checked by the agent:* memory of a killed task still in use, read-only files that accept writes, a delete that fails halfway, two tasks opening one file at once
+- *Two were in CalicOS itself* and are being repaired on main: a failed read of the FAT could lead to clusters in use being given out again, and a `%` in a file name was read as a command
+- *Lesson:* the tests killed the VM and counted differences, but never made a single disk write fail
+
+**30 Dec, 12:17. Step 11 finished, by the agent's report** (2 hours): tables and indexes are stored as the original stores them.
+- *Its tests:* about 80,000 result lines, 9 files made on Linux, 48 damaged files and 20,000 rows at each page size, with no difference from the original; 12 of 12 deliberate mistakes noticed
+- *Slow:* 20,000 rows with pages of 512 bytes take 19 s; with the usual 4096 bytes 4 s
+- *Not tested:* real hardware, disk full, two connections on one file
 
 **30 Dec, 10:02. Step 10 done, checked and pushed; step 11 started.** SQLite reads and writes real database files on CalicOS's FAT disks, and undoes a half-finished change.
 - *By the agent (2 hours):* 0 differences from the original in results, file calls and written bytes, at four page sizes and five journal modes; 30 of 30 real VM kills recovered; 12 of 12 deliberate mistakes noticed
