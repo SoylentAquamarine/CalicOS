@@ -528,9 +528,11 @@ Bool UsbPause(F64 end,I64 *_n)
 
 Bool usb_l_timeout=FALSE; //Set by the EHCI/OHCI/UHCI waits, read by LBulk
 
-Bool EvtWait(CXhci *h,I64 type,I64 slot,I64 dci,F64 secs,I64 first,I64 last)
+Bool EvtWait(CXhci *h,I64 type,I64 slot,I64 dci,F64 secs,I64 first,I64 last,
+	I64 port=-1)
 {//Wait for the event of a TRB from first to last. Keyboard reports that arrive meanwhile are
 //handled. The late answer to something given up earlier is dropped: it isn't this one's.
+//port: the root port the device is on. Nothing more comes from there once it is unplugged.
   I64 n=secs*10000;
   F64 end=UsbWaitEnd(secs);
   U32 *e;
@@ -547,6 +549,7 @@ Bool EvtWait(CXhci *h,I64 type,I64 slot,I64 dci,F64 secs,I64 first,I64 last)
       if (ty==32)
 	UsbIntrEvt(h,usb_ev);
     }
+    if (port>=0 && !(XRd(h->op,0x400+port*0x10)&1)) break;
     if (!UsbPause(end,&n)) break;
   }
   return FALSE;
@@ -608,7 +611,7 @@ Bool XUsbCtl(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf)
   last=(d->ep0.trb+d->ep0.idx*4)(I64);
   RingPut(&d->ep0,0,0,0,4<<10|1<<5|sdir);
   XWr(h->db,d->slot*4,1);
-  if (!EvtWait(h,32,d->slot,1,3.0,first,last)) {
+  if (!EvtWait(h,32,d->slot,1,3.0,first,last,d->port)) {
     XEpSkip(d,1,&d->ep0);
     return FALSE;
   }
@@ -838,7 +841,7 @@ Bool XUsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
   a=(r->trb+r->idx*4)(I64);
   RingPut(r,buf(I64)&0xFFFFFFFF,buf(I64)>>32,len,1<<10|1<<5);
   XWr(h->db,d->slot*4,dci);
-  if (!EvtWait(h,32,d->slot,dci,3.0,a,a)) {
+  if (!EvtWait(h,32,d->slot,dci,3.0,a,a,d->port)) {
     UsbLog("USB bulk timeout\n");
     XEpSkip(d,dci,r);
     d->timeouts++;
@@ -1528,6 +1531,32 @@ U0 UsbGone(CXhci *h,I64 port)
   }
 }
 
+U0 UsbQuiet(CXhci *h,I64 port)
+{//Before the devices on a port are removed: whoever is busy with the disk there gets an error
+//at once and lets go of it, instead of finding its drive gone halfway. UsbLock is held once.
+  I64 i;
+  CUsbDev *d;
+  CBlkDev *bd;
+  F64 end=tS+5;
+  Bool stor=FALSE;
+  for (i=0;i<usb_dev_cnt;i++) {
+    d=&usb_dev[i];
+    if (!d->gone && d->hc==h && d->port==port) {
+      d->dead=TRUE;
+      if (d==usb_stor) stor=TRUE;
+    }
+  }
+  if (!stor) return;
+  UsbUnlock;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    bd=&blkdev.blkdevs[i];
+    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer)
+      while (Bt(&bd->locked_flags,BDlf_LOCKED) && tS<end)
+	Sleep(1);
+  }
+  UsbLock;
+}
+
 public U0 UsbHotPlug()
 {//Look at every xHCI root port for a device plugged in or pulled out (Connect Status Change).
 //Not yet: devices plugged into a hub's ports, and EHCI/OHCI/UHCI controllers.
@@ -1551,7 +1580,9 @@ public U0 UsbHotPlug()
 	}
 	if (here) {//Also when it is back already: a quick swap is one change
 	  UsbLog("USB port %d: unplugged\n",p+1);
+	  UsbQuiet(h,p);
 	  UsbGone(h,p);
+	  v=XRd(h->op,off);
 	}
 	if (v&1) {
 	  UsbLog("USB port %d: plugged in\n",p+1);
