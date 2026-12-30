@@ -1084,9 +1084,15 @@ class Random:
             sc('X', 1)
             return
         for step in range(200):
-            r = sc('BKS', R.choice((1, 2, 5, 17, 100))).split()
+            pages = R.choice((1, 2, 5, 17, 100))
+            r = sc('BKS', pages if step else 1).split()
             if r[0] not in ('0', '5'):
                 break
+            # a page that is already in the copy changes (page 1: user_version), whatever the
+            # seed does below: the backup has to copy it again
+            if not step and r[0] == '0' and self.temp is None and self.begin(1) == '0':
+                sc('SM', 0, 6, 1000 + self.other)
+                self.commit()
             if step < 6 and self.temp is None and R.random() < 0.6 and self.tables:
                 if self.begin(1) == '0':
                     for _ in range(R.randrange(1, 6)):
@@ -1238,6 +1244,8 @@ class Random:
         if self.txn:
             sc('C', 0)
             self.txn = 0
+        if self.temp is None:                   # every file is backed up at least once
+            self.backup()
         self.begin(0)
         self.check()
         self.roots = [(t.n, t.kind, t.desc, t.root) for t in self.tables.values()]
@@ -1560,6 +1568,76 @@ def damage(R, data, psize, count, roots):
     return bytes(out)
 
 
+class Pages:
+    """Enough of the file format to aim a change at one place of one tree."""
+
+    def __init__(self, data, psize):
+        self.data, self.psize = data, psize
+        self.count = len(data) // psize
+
+    def base(self, n):                          # where the page's header is
+        return (n - 1) * self.psize + (100 if n == 1 else 0)
+
+    def u16(self, at):
+        return int.from_bytes(self.data[at:at + 2], 'big')
+
+    def interior(self, n):
+        return self.data[self.base(n)] in (2, 5)
+
+    def cell(self, n, i):
+        """Where cell i of page n starts."""
+        head = 12 if self.interior(n) else 8
+        return (n - 1) * self.psize + self.u16(self.base(n) + head + 2 * i)
+
+    def pointer(self, n):
+        """Where page n's header ends and its cell pointers start."""
+        return self.base(n) + (12 if self.interior(n) else 8)
+
+    def child(self, n):
+        """(where the number is, the number) of a child in the middle of interior page n."""
+        at = self.cell(n, self.u16(self.base(n) + 3) // 2)
+        return at, int.from_bytes(self.data[at:at + 4], 'big')
+
+    def patch(self, at, value):
+        out = bytearray(self.data)
+        out[at:at + len(value)] = value
+        return bytes(out)
+
+
+def fixed_damage():
+    """The same damaged files whatever the seed: one thing wrong in each, in a table tree and in
+    an index tree, everything else as it was. [(label, data, HostFile, must the original notice)]"""
+    path = os.path.join(S.WORK, 'fixed.db')
+    f = HostFile(random.Random(1), path, 512, 0, 700, long_values=False)
+    p = Pages(f.data, 512)
+    roots = {name: root for name, root, _, _ in f.trees()}
+    trees = (('table', roots['plain']), ('index', roots['mixed_b']))
+    leaves = {}
+    for what, root in trees:
+        n = root
+        while p.interior(n):
+            n = p.child(n)[1]
+        leaves[what] = n
+    cases = []
+    for what, root in trees:
+        at, mid = p.child(root)
+        if not p.interior(root) or not p.interior(mid):
+            sys.exit('fixed damage: the %s tree has not three levels' % what)
+        at2, leaf = p.child(mid)
+        other = leaves['index' if what == 'table' else 'table']
+        for label, data, must in (
+                ('interior child without cells', p.patch(p.base(mid) + 3, bytes(2)), True),
+                ('leaf without cells', p.patch(p.base(leaf) + 3, bytes(2)), True),
+                ('child of the other kind', p.patch(at2, other.to_bytes(4, 'big')), True),
+                ('child number 0', p.patch(at2, bytes(4)), True),
+                ('child is its own page', p.patch(at2, mid.to_bytes(4, 'big')), True),
+                ('child past the end', p.patch(at2, (p.count + 5).to_bytes(4, 'big')), True),
+                ('cell pointer outside, leaf', p.patch(p.pointer(leaf) + 2, b'\x7f\xf0'), False),
+                ('cell pointer outside, interior', p.patch(p.pointer(mid) + 2, b'\x7f\xf0'), False)):
+            cases.append(('%s tree: %s' % (what, label), data, f, must))
+    return cases
+
+
 def group_damage(run):
     a = run.a
     R = random.Random(a.seed)
@@ -1572,7 +1650,14 @@ def group_damage(run):
         name = DIR + 'd%d.db' % i
         files[name] = damage(R, f.data, f.psize, R.choice((1, 2, 3, 4, 8, 20)),
                              [1] + [root for _, root, _, _ in f.trees()])
-        cases.append((name, f))
+        cases.append((name, f, None, False, R))
+    fixed = []
+    for i, (label, data, f, must) in enumerate(fixed_damage()):
+        name = DIR + 'f%d.db' % i
+        files[name] = data
+        # its own choices: the random cases stay what the seed gave before these were added
+        fixed.append((name, f, label, must, random.Random(1000 + i)))
+    cases = fixed + cases
     y = BtYard(run.lib, files)
     sc = Script(y)
     sc('TRACE 0')
@@ -1593,10 +1678,10 @@ def group_damage(run):
             elif w and w[0] in ('11', '7', '26') and len(w) < 6:
                 seen.add(int(w[0]))
         return seen
-    noticed = 0
-    for name, f in cases:
+    noticed, hits = 0, {}
+    for name, f, label, must, R in cases:
         since = len(y.out)
-        sc('SAY CASE %s' % name[8:-3])
+        sc('SAY CASE %s' % name[len(DIR):-3])
         # one word: it didn't open (else SetPageSize may say READONLY: the file's size is fixed)
         if len(sc('O', 0, name, 4096, 0, 0, 0, 100, 0).split()) == 1:
             continue
@@ -1614,11 +1699,17 @@ def group_damage(run):
         hit = [x for x in out if x.startswith(('walk 11 ', '11', 'walk 7 ', '26'))
                or (x.startswith('0 ') and x.count(' ') > 6 and not x.startswith('0 0 '))]
         noticed += bool(hit)
+        if label:
+            hits[label] = bool(hit)
+            if must and not hit:
+                run.fail.append('fixed case not noticed by the original: ' + label)
         for x in out:
             w = x.split()
             if w and w[0] == 'walk':
                 codes[w[1]] = codes.get(w[1], 0) + 1
     sc('MEM')
+    print('%d fixed cases; the original noticed all but: %s'
+          % (len(fixed), '; '.join(k for k, v in hits.items() if not v) or 'none'))
     print('%d damaged files (%d noticed by the original); results of the walks, by error code: %s'
           % (len(cases), noticed, ', '.join('%s: %d' % kv for kv in sorted(codes.items()))))
     run.vm(y, sc.lines, files, list(files), a.seconds)
