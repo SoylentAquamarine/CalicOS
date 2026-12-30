@@ -53,6 +53,7 @@ U0 IntCore0TimerHndlr(CTask *)
   lock cnts.jiffies++;
   cnts.timer+=SYS_TIMER0_PERIOD+1;
   LBtr(&sys_semas[SEMA_SYS_TIMER],0);
+  if (boot_screen[0] && cnts.jiffies>=30*JIFFY_FREQ) BootReveal;
   for (i=1;i<mp_cnt;i++)
     MPInt(I_TIMER,i);
   OutU8(0x20,0x20); //Acknowledge PIC Interrupt

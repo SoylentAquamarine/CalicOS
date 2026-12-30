@@ -27,9 +27,55 @@ U0 GrSizeInit()
 #include "FontBoot"
 
 U8 *raw_efi_fb=NULL,raw_efi_chars[4800];
-I64 raw_efi_rows=0,raw_efi_top=0,raw_efi_pos=0;
+I64 raw_efi_height=0,raw_efi_rows=0,raw_efi_top=0,raw_efi_pos=0;
 Bool raw_efi_fixed=FALSE;
 I64 raw_efi_state=0,raw_efi_pitch=0,raw_efi_s=1,raw_efi_x0=0,raw_efi_y0=0;
+
+#include "BootInks"
+
+//Shared with Adam by symbol lookup (stage one runs on an older kernel).
+//Visible picture, recording enabled, address of the zero-terminated transcript.
+I64 boot_screen[3]={0,0,0};
+
+U8 boot_palette[4]={LTGRAY,BLACK,BROWN,WHITE};
+
+U0 BootVga()
+{//Build one plane at a time in the raw console's scratch image.
+  U8 *plane=text.raw_scrn_image,*msg="press a key to watch the start-up";
+  I64 bit,i,j,n,pos,x,y,col=(80-StrLen(msg))/2;
+  for (bit=0;bit<4;bit++) {
+    MemSet(plane,0,38400);
+    pos=0;
+    for (i=0;i<sizeof(boot_inks);i++) {
+      n=(boot_inks[i]&63)+1;
+      if (boot_palette[boot_inks[i]>>6]&(1<<bit)) {
+	for (j=0;j<n;j++) {
+	  x=240+pos%160;
+	  y=171+pos/160;
+	  plane[y*80+x/8]|=128>>(x&7);
+	  pos++;
+	}
+      } else
+	pos+=n;
+    }
+    if (bit<3) {
+      MemSet(plane,255,171*80);
+      MemSet(plane+309*80,255,171*80);
+      for (y=171;y<309;y++) {
+	MemSet(plane+y*80,255,30);
+	MemSet(plane+y*80+50,255,30);
+      }
+      for (i=0;msg[i];i++)
+	for (j=0;j<16;j++)
+	  plane[(444+j)*80+col+i]=~raw_efi_font[msg[i]*16+j];
+    }
+    OutU8(VGAP_IDX,VGAR_MAP_MASK);
+    OutU8(VGAP_DATA,1<<bit);
+    MemCpy(text.vga_alias,plane,38400);
+  }
+  OutU8(VGAP_DATA,15);
+  MemSet(plane,0,38400);
+}
 
 Bool RawEfiInit()
 {//Find the framebuffer the UEFI loader left after the E820 table.
@@ -41,7 +87,7 @@ Bool RawEfiInit()
   f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
 	46*sizeof(CMemE820);
   if (f[0]!='TEFI') return FALSE;
-  w=f[4]; h=f[5]; raw_efi_pitch=f[6]*4;
+  w=f[4]; raw_efi_height=h=f[5]; raw_efi_pitch=f[6]*4;
   if (w<gr_width || h<gr_height || f[3] || f[2]+raw_efi_pitch*h>0x100000000)
     return FALSE;
   raw_efi_s=w/640;
@@ -52,7 +98,7 @@ Bool RawEfiInit()
   raw_efi_y0=(h-raw_efi_rows*16*raw_efi_s)/2;
   MemSet(raw_efi_chars,CH_SPACE,4800);
   raw_efi_fb=dev.uncached_alias+f[2];
-  MemSetU32(raw_efi_fb,0,raw_efi_pitch/4*h);
+  if (!boot_screen[0]) MemSetU32(raw_efi_fb,0,raw_efi_pitch/4*h);
   raw_efi_state=1;
   return TRUE;
 }
@@ -62,6 +108,7 @@ U0 RawEfiCell(I64 row,I64 col)
   I64 i,k,j,m,b,s=raw_efi_s;
   U32 v,*p;
   U8 *src;
+  if (boot_screen[0]) return;
   if (row<raw_efi_top || row>=raw_efi_top+raw_efi_rows) return;
   src=raw_efi_font+raw_efi_chars[row*80+col]*16;
   row-=raw_efi_top;
@@ -88,6 +135,38 @@ U0 RawEfiAll()
   for (r=raw_efi_top;r<raw_efi_top+raw_efi_rows;r++)
     for (c=0;c<80;c++)
       RawEfiCell(r,c);
+}
+
+U0 BootReveal()
+{//Usable from the timer, keyboard and debugger without allocation or waiting on Adam.
+  if (!boot_screen[0] || !LBtr(&boot_screen[0],0)) return;
+  if (raw_efi_state==1) {
+    MemSetU32(raw_efi_fb,0,raw_efi_pitch*raw_efi_height/4);
+    RawEfiAll;
+  } else {
+    OutU8(VGAP_IDX,VGAR_MAP_MASK);
+    OutU8(VGAP_DATA,15);
+    MemCpy(text.vga_alias,text.raw_scrn_image,38400);
+  }
+  LBts(&sys_semas[SEMA_FLUSH_VGA_IMAGE],0);
+}
+
+U0 BootScreenInit()
+{
+  U32 *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
+	46*sizeof(CMemE820);
+  if (sys_boot_blk==2 || sys_boot_blk==3 || !Bt(&sys_run_level,RLf_VGA)) return;
+  boot_screen[2]=CAlloc(0x100001);
+  boot_screen[1]=1;
+  if (f[0]=='TEFI') {
+    if (f[1]&4) {
+      boot_screen[0]=1;
+      if (!RawEfiInit) boot_screen[0]=0;
+    }
+  } else {
+    BootVga;
+    boot_screen[0]=1;
+  }
 }
 
 U0 RawEfiPut(I64 ch)
@@ -172,7 +251,7 @@ U0 RawImageChar(I64 ch)
 	MemSet(text.raw_scrn_image+gr_width*(gr_height-FONT_HEIGHT)>>3,0,
 	      gr_width*FONT_HEIGHT>>3);
 
-	MemCpy(text.vga_alias,text.raw_scrn_image,gr_width*gr_height>>3);
+	if (!boot_screen[0]) MemCpy(text.vga_alias,text.raw_scrn_image,gr_width*gr_height>>3);
 	text.raw_col-=text.cols;
 	row=text.rows-1;
       }
@@ -183,7 +262,8 @@ U0 RawImageChar(I64 ch)
       ptr1+=text.raw_scrn_image; //Write to cached image as well
       ptr2=&text.font[ch&255];
       for (i=0;i<FONT_HEIGHT;i++) {
-	*ptr=*ptr1=rev_bits_table[*ptr2++];
+	*ptr1=rev_bits_table[*ptr2++];
+	if (!boot_screen[0]) *ptr=*ptr1;
 	ptr+=gr_width>>3;
 	ptr1+=gr_width>>3;
       }

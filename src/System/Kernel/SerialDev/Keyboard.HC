@@ -423,6 +423,15 @@ interrupt U0 IRQKbd()
 
 U0 KbdInit()
 {
+  I64 status,code;
+  //The controller flush below would lose a key pressed during disk discovery.
+  if (boot_screen[0]) {
+    status=InU8(KBD_CTRL);
+    if ((status&0x21)==1) {
+      code=InU8(KBD_PORT);
+      if (0<code<0x80) BootReveal;
+    }
+  }
   try {
     KbdCmdFlush;
     KbdCmdSend(KBD_CTRL,0xA7); //Disable Mouse
@@ -451,7 +460,10 @@ U0 KbdHndlr()
   if (Btr(&kbd.scan_code,SCf_NEW_KEY)) {
     kbd.new_key_timestamp=kbd.timestamp;
     Btr(&kbd.scan_code,32+SCf_NEW_KEY);
-    FifoI64Ins(kbd.scan_code_fifo,kbd.scan_code);
+    if (boot_screen[0] && !(kbd.scan_code&SCF_KEY_UP))
+      BootReveal; //Consume the press so Space and Enter cannot launch desktop actions.
+    else
+      FifoI64Ins(kbd.scan_code_fifo,kbd.scan_code);
     kbd.cnt++;
     if (!(kbd.scan_code&SCF_KEY_UP)) {
       kbd.last_down_scan_code=kbd.scan_code;

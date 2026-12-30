@@ -23,7 +23,7 @@ try {
   Adam("ExeFile(\"::/System/StartUp/BootLog.HC\");");
   Adam("boot_once_task=0x%X;",Fs);
 } catch
-  Fs->catch_except=TRUE;
+  PutExcept;
 //Boot menu digit, passed by BootMHD2/BootHD in sys_boot_blk.
 switch (sys_boot_blk) {
   case 2:
@@ -34,34 +34,31 @@ switch (sys_boot_blk) {
     "\nSAFE MODE: text screen, 1 CPU, 128 MB, no NVMe, no drivers.\n";
     break;
   default:
-    //The start-up screen (BootLogoDraw, HomeSys.HC) covers this window. SHIFT held shows the
-    //messages instead, and so does anything going wrong.
-    if (Bt(kbd.down_bitmap,SC_SHIFT))
-      Fs->draw_it=NULL;
+    if (Bt(kbd.down_bitmap,SC_SHIFT)) gr_boot[0]=0;
     Adam("#include \"::/System/Drivers/MakeDrivers\";"
 	  "#include \"::/System/Network/MakeNetAll\";");
     try
       Adam("ExeFile(\"::/System/StartUp/NetBoot.HC\");");
     catch
-      Fs->catch_except=TRUE;
+      PutExcept;
     //Ring 3 programs and the task manager (docs/PROTECTION.md). After the drivers and the
     //network: it puts a stub in front of every interrupt vector already set.
     try
       Adam("#include \"::/System/Ring3/R3\";#include \"::/System/Ring3/TaskMgr\";R3Init;");
     catch
-      Fs->catch_except=TRUE;
+      PutExcept;
     //USB hot-plug: a stick plugged in gets a drive letter, one pulled out loses it.
     try
       Spawn(&UsbWatch,NULL,"USB");
     catch
-      Fs->catch_except=TRUE;
+      PutExcept;
     try
       ExeFile("::/System/Desktop/Classic.HC");
     catch {
-      Fs->draw_it=NULL;
+      BootDesktopReady;
       "\nThe desktop couldn't start. This is a terminal: type Help; for help.\n";
       PutExcept;
       Fs->catch_except=TRUE;
     }
-    Fs->draw_it=NULL;	//The desktop was closed: show the terminal
+    BootDesktopReady; //Also release the screen if the desktop returned without drawing.
 }

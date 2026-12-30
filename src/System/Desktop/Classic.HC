@@ -975,6 +975,7 @@ U0 CDDraw(CTask *task,CDC *d)
   CDClock(d);
   if (cdMenu) SMDraw(d);
   if (cdShut) SDDraw(d);
+  BootDesktopReady;
 }
 
 U0 CDTerm()

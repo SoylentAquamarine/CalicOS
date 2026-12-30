@@ -28,6 +28,21 @@ public I64 GrScrnH()
   return GR_HEIGHT;
 }
 
+//The bootstrap kernel has no splash state. Give it the ordinary display path.
+I64 gr_boot_none[3]={0,0,0};
+public I64 *gr_boot=gr_boot_none;
+CHashExport *gr_boot_sym=HashFind("boot_screen",adam_task->hash_table,HTT_EXPORT_SYS_SYM);;
+if (gr_boot_sym) gr_boot=gr_boot_sym->val;;
+
+public U0 BootDesktopReady()
+{//Called at the end of the first desktop draw, before the driver presents that frame.
+  if (gr_boot[1]) {
+    gr_boot[1]=0;
+    gr_boot[0]=0;
+    VGAFlush;
+  }
+}
+
 //************************************ UEFI framebuffer
 //Left by the UEFI loader (tools/uefi/loader.c) after the kernel's E820 table.
 class CEfiFb
@@ -57,6 +72,8 @@ U0 EfiFbFlush()
   MemSet(efi_cache,0xFF,GR_WIDTH*GR_HEIGHT);
 }
 
+Bool efi_first_frame=TRUE;
+
 U0 EfiFbUpdate()
 {//8-bit gr.dc2 -> 32-bit framebuffer, enlarged to fill the screen (shape kept) and centred.
 //Each drawing pixel covers screen columns efi_cx[x]..efi_cx[x+1]-1 and rows
@@ -66,6 +83,20 @@ U0 EfiFbUpdate()
   U8 *src,*cache=efi_cache,*row;
   U32 v,*p,*t;
   Bool dirty;
+  if (efi_first_frame) {
+    efi_first_frame=FALSE;
+    //Only clear the letterbox. The first full update replaces the picture itself.
+    for (y=0;y<efi_fb->height;y++) {
+      row=efi_fb_base+y*pitch;
+      if (y<efi_y0 || y>=efi_y0+efi_h)
+	MemSet(row,0,pitch);
+      else {
+	if (efi_x0) MemSet(row,0,efi_x0*4);
+	x=efi_x0+efi_w;
+	if (x<efi_fb->width) MemSet(row+x*4,0,(efi_fb->width-x)*4);
+      }
+    }
+  }
   if (LBtr(&sys_semas[SEMA_FLUSH_VGA_IMAGE],0))
     EfiFbFlush;
   for (y=0;y<GR_HEIGHT;y++) {
@@ -157,7 +188,6 @@ Bool EfiFbInit()
   gr32=CAlloc(GR_WIDTH*GR_HEIGHT*sizeof(U32));
   gr32_dirty=CAlloc(GR_HEIGHT);
   EfiFbFlush;
-  MemSetU32(efi_fb_base,0,f->pitch*f->height);
   efi_fb=f;
   disp_fb.name="UEFI framebuffer";
   disp_fb.width=f->width;

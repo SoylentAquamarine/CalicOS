@@ -89,12 +89,20 @@ U0 BootLogSave()
 {
   I64 i,l=UsbLet;
   U8 *s,*f,*name,*dir,*t=UsbLogTxt;
+  U8 *startup=NULL;
   CDrv *dv;
   CHashGlblVar *sv;
   if (!l)	//No stick (a disk install, a VM): the boot drive
     l='C';
-  if (blkdev.drvs[l-'A'].ext_blocks) return; //Read-only USB or boot volume
-  s=CAlloc(StrLen(t)+8192+16384+40000);
+  if (blkdev.drvs[l-'A'].ext_blocks || blkdev.drvs[l-'A'].hfs_blocks) return; //Read-only USB or boot volume
+  //Snapshot first. More output can arrive while the log is being assembled.
+  if (gr_boot[2]) {
+    i=StrLen(gr_boot[2]);
+    startup=CAlloc(i+1);
+    MemCpy(startup,gr_boot[2],i);
+  } else
+    startup=StrNew("");
+  s=CAlloc(StrLen(startup)+StrLen(t)+8192+16384+40000);
   CatPrint(s,"%s\nDrives:\n",t);
   for (i=0;i<26;i++) {
     dv=&blkdev.drvs[i];
@@ -112,6 +120,8 @@ U0 BootLogSave()
     CatPrint(s,"SCSI: %s\n",sv->data_addr);	//By name: drivers load after this file
   if (boot_run_msg)
     CatPrint(s,"RunOnce: %s\n",boot_run_msg);
+  CatPrint(s,"Start-up output:\n%s\n",startup);
+  Free(startup);
   BootAdamTail(s);
   if (!boot_pci_txt)
     boot_pci_txt=BootPciTxt;
@@ -140,9 +150,15 @@ U0 BootLogSave()
 
 U0 BootLogLater(I64 dummy=0)
 {//Every 10 s, for as long as CalicOS runs: if it dies, the log shows what came just before.
+  I64 i;
+  Bool starting=gr_boot[1];
   no_warn dummy;
   while (TRUE) {
-    Sleep(10000);
+    if (starting) {
+      for (i=0;i<100 && gr_boot[1];i++) Sleep(100);
+      starting=gr_boot[1];
+    } else
+      Sleep(10000);
     BootLogSave;
   }
 }

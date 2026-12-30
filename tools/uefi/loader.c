@@ -79,12 +79,93 @@ static void memset_(void *d, int v, UINTN n) { UINT8 *a = d; while (n--) *a++ = 
 void *memcpy(void *d, const void *s, UINTN n) { return memcpy_(d, s, n); }
 void *memset(void *d, int v, UINTN n) { memset_(d, v, n); return d; }
 
+#include "splash.h"
+#define SPLASH_VISIBLE 4
+static volatile int covered;
+static int selecting_video;
+static EFI_EVENT splash_timer;
+static UINT32 ticks;
+
+// Simple Text Input Ex also reports held modifiers on supporting firmware.
+typedef struct { EFI_INPUT_KEY key; UINT32 shift; UINT8 toggle; } KEY_DATA;
+typedef struct {
+  void *reset;
+  EFI_STATUS(EFIAPI *read)(void *, KEY_DATA *);
+} INPUT_EX;
+static INPUT_EX *input_ex;
+static EFI_GUID input_guid = {0xdd9e7534, 0x7762, 0x4698, {0x8c,0x14,0xf5,0x85,0x17,0xa6,0x25,0xaa}};
+
+static int watch_requested(void) {
+  EFI_INPUT_KEY key;
+  if (input_ex) {
+    KEY_DATA data = {0};
+    if (!input_ex->read(input_ex, &data)) return 1;
+    if ((data.shift & 0x80000000) && (data.shift & 3)) return 1;
+  }
+  return !ST->ConIn->ReadKeyStroke(ST->ConIn, &key);
+}
+
+static void reveal(void) {
+  if (!covered) return;
+  covered = 0;
+  ST->ConOut->ClearScreen(ST->ConOut);
+  CHAR16 line[256];
+  for (UINTN i = 0; i < logn;) {
+    UINTN n = 0;
+    while (i < logn && n < 255) line[n++] = logbuf[i++];
+    line[n] = 0;
+    ST->ConOut->OutputString(ST->ConOut, line);
+  }
+}
+
+static void EFIAPI splash_poll(EFI_EVENT event, void *context) {
+  if (covered && (++ticks >= 300 || watch_requested()))
+    reveal();
+}
+
+static UINT32 pixel(UINT32 rgb, UINT32 format) {
+  if (format) return rgb;
+  return (rgb & 0xff00) | (rgb & 255) << 16 | (rgb >> 16);
+}
+
+static void splash(CALICOS_EFI_INFO *f) {
+  UINT32 *fb = (UINT32 *)f->fb, w = f->width, h = f->height, p = f->pitch;
+  if (!f->sig || !fb || p < w || f->fb >= 0x100000000ULL ||
+      (UINT64)p*h > (0x100000000ULL - f->fb)/4) return;
+  if (BS->HandleProtocol(ST->ConsoleInHandle, &input_guid, (void **)&input_ex)) input_ex = 0;
+  if (watch_requested()) return;
+  // EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK. Leave text visible without a timer.
+  if (BS->CreateEvent(0x80000200, 8, splash_poll, 0, &splash_timer)) {
+    splash_timer = 0;
+    return;
+  }
+  if (BS->SetTimer(splash_timer, 1, 1000000)) return;
+  UINT32 scale = h >= 800 && w >= 800 ? 2 : 1;
+  UINT32 bg = pixel(0xfff6e7, f->format);
+  for (UINT64 i = 0; i < (UINT64)p*h; i++) fb[i] = bg;
+  UINT32 pos = 0;
+  for (UINTN i = 0; i < sizeof(logo_runs)/sizeof(*logo_runs); i++) {
+    UINT32 color = pixel(logo_runs[i] & 0xffffff, f->format);
+    for (UINT32 n = logo_runs[i] >> 24; n; n--, pos++) {
+      UINT32 x = (w-240*scale)/2 + pos%240*scale, y = (h-207*scale)/2 + pos/240*scale;
+      for (UINT32 j = 0; j < scale; j++)
+        for (UINT32 k = 0; k < scale; k++) fb[(y+j)*p+x+k] = color;
+    }
+  }
+  for (UINT32 i = 0; i < sizeof(prompt)/16; i++)
+    for (UINT32 y = 0; y < 16*scale; y++)
+      for (UINT32 x = 0; x < 8*scale; x++)
+        if (prompt[i][y/scale] & (128 >> (x/scale)))
+          fb[(h-36*scale+y)*p+(w-sizeof(prompt)/2*scale)/2+i*8*scale+x] = pixel(0x2b2b2e, f->format);
+  covered = 1;
+}
+
 static void puts_(const char *s) {
   CHAR16 b[256]; UINTN i = 0;
   while (*s && i < 254) { if (*s == '\n') b[i++] = '\r'; b[i++] = (CHAR16)*s++; }
   b[i] = 0;
   for (i = 0; b[i] && logn < sizeof(logbuf); i++) logbuf[logn++] = (char)b[i];
-  ST->ConOut->OutputString(ST->ConOut, b);
+  if (!covered && !selecting_video) ST->ConOut->OutputString(ST->ConOut, b);
 }
 static void putdec(UINT64 v) {
   char b[21]; int i = 20;
@@ -110,6 +191,7 @@ static void puthex(UINT64 v) {
   puts_(b);
 }
 static void fail(const char *msg, UINT64 v) {
+  reveal();
   puts_("\nCalicOS UEFI loader: "); puts_(msg); puts_(" "); puthex(v);
   puts_("\nHalted.\n");
   log_save();
@@ -520,7 +602,7 @@ static void pt_build(UINT64 need_top) {
 // after ExitBootServices (no firmware calls), for machines that show nothing else.
 static void mark(CALICOS_EFI_INFO *f, UINT32 slot, UINT32 rgb) {
   UINT32 *fb = (UINT32 *)f->fb, x, y, x0;
-  if (!f->sig || f->width < 64 + slot * 32) return;
+  if (covered || !f->sig || f->width < 64 + slot * 32) return;
   x0 = f->width - 40 - slot * 32;
   for (y = 16; y < 40; y++)
     for (x = 0; x < 24; x++) fb[(UINT64)y * f->pitch + x0 + x] = rgb;
@@ -568,17 +650,27 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
     video_forced = 1;
     mode = mode == 4 ? 3 : 1;
   }
-  puts_("\nFirmware: ");
-  {
-    char v[64]; int j;
-    for (j = 0; j < 63 && ST->FirmwareVendor && ST->FirmwareVendor[j]; j++) v[j] = (char)ST->FirmwareVendor[j];
-    v[j] = 0; puts_(v);
-  }
-  puts_(" rev "); puthex(ST->FirmwareRevision); puts_(", UEFI "); puthex(ST->Hdr.Revision);
-  puts_("\nLoader at "); puthex(self_lo); puts_(", stack "); puthex(stack_at);
   {
     EFI_FILE_PROTOCOL *r = open_root(img);
     read_video(r);
+    selecting_video = mode == 1;
+    gop_setup(&inf);
+    selecting_video = 0;
+    if (mode == 1) {
+      splash(&inf);
+      if (!covered) {  // Requested text, or no safe way to cover the display.
+        covered = 1;
+        reveal();
+      }
+    }
+    puts_("\nFirmware: ");
+    {
+      char v[64]; int j;
+      for (j = 0; j < 63 && ST->FirmwareVendor && ST->FirmwareVendor[j]; j++) v[j] = (char)ST->FirmwareVendor[j];
+      v[j] = 0; puts_(v);
+    }
+    puts_(" rev "); puthex(ST->FirmwareRevision); puts_(", UEFI "); puthex(ST->Hdr.Revision);
+    puts_("\nLoader at "); puthex(self_lo); puts_(", stack "); puthex(stack_at);
     trying = try_new(r);
     if (trying) {  // no \KernelNew.BIN.C (or the firmware cannot open it): boot as usual
       EFI_FILE_PROTOCOL *t;
@@ -593,7 +685,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   if (*(UINT64 *)(k + K_GDT + 0x40) != 0x00209A0000000000ULL) fail("kernel layout (GDT) mismatch", *(UINT64 *)(k + K_GDT + 0x40));
   if (!(entry = find_entry32(k + 32, ksz - 32))) fail("no 32-bit entry", 0);
   mem_init_zero(k + 32);
-  gop_setup(&inf);
+
   // Memory map buffer, with room for the map to grow.
   msz = 0;
   BS->GetMemoryMap(&msz, 0, &key, &dsz, &ver);
@@ -631,6 +723,9 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   }
   puts_("Map buffer "); puthex(mapbuf); puts_(", exiting boot services.\n");
   log_save();
+  if (splash_timer) BS->CloseEvent(splash_timer);
+  splash_poll(0, 0);
+  if (covered) inf.mode |= SPLASH_VISIBLE;
   for (i = 0; i < 4; i++) {
     msz = cap;
     if ((s = BS->GetMemoryMap(&msz, (EFI_MEMORY_DESCRIPTOR *)mapbuf, &key, &dsz, &ver))) fail("memory map", s);

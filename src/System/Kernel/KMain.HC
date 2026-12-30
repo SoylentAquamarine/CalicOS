@@ -151,6 +151,7 @@ U0 KMain()
   UncachedAliasAlloc;
   LoadKernel;
   SysGrInit;
+  BootScreenInit;
   StrCpy(Fs->task_name,"Adam Task CPU00");
   StrCpy(Fs->task_title,Fs->task_name);
   Fs->title_src=TTS_TASK_NAME;

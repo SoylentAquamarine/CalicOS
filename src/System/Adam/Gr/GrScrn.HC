@@ -427,6 +427,6 @@ U0 GrUpdateScrn()
   if (!Bt(&sys_run_level,RLf_VGA)) //if text mode
     GrUpdateTextModeText;
   else {
-    (*disp_drv->update)();
+    if (!gr_boot[0]) (*disp_drv->update)();
   }
 }
