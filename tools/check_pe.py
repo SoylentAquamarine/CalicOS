@@ -41,7 +41,27 @@ def check_typed_hello(before, entry):
             "invalid EFI_MAIN frame or native body offset")
 
 
-def check(data, hello=False):
+def check_wide(image, text, ro, wide):
+    """Each string must be in .rdata, two-byte aligned, zero-terminated and the target
+    of a RIP-relative LEA in .text. Returns the addresses found."""
+    code = bytes(image[text[0]:text[0]+text[1]])
+    targets = {}
+    for m in re.finditer(rb"(?=[\x48\x4c]\x8d[\x05\x0d\x15\x1d\x25\x2d\x35\x3d](.{4}))",
+                         code, re.DOTALL):
+        site = text[0] + m.start(1)
+        targets[site + 4 + struct.unpack("<i", m[1])[0]] = site
+    found = {}
+    for string in wide:
+        raw = (string + "\0").encode("utf-16le")
+        require(len(raw) < 6 or raw not in code, f"{string!r} is in .text")
+        at = [i for i in range(ro[0], ro[0]+ro[3]-len(raw)+1, 2)
+              if image[i:i+len(raw)] == raw and i in targets]
+        require(at, f"no LEA to an aligned {string!r} in .rdata")
+        found[string] = at[0]
+    return found
+
+
+def check(data, hello=False, wide=()):
     def read(fmt, offset):
         return struct.unpack_from("<" + fmt, data, offset)
 
@@ -139,6 +159,7 @@ def check(data, hello=False):
         require(stub and entry + stub.end(1) + struct.unpack("<i", stub[1])[0] == rw[0],
                 "unexpected Hello stub or wrong RIP-relative pointer load")
         require(ordered == [rw[0]], "unexpected Hello relocation sites")
+    check_wide(image, text, ro, wide)
     for address in (0x200000, 0x140000000):
         loaded = image.copy()
         for site, target in sites.items():
@@ -159,8 +180,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
     parser.add_argument("--hello", action="store_true", help="also verify Hello.HC data")
+    parser.add_argument("--wide", action="append", default=[], metavar="TEXT",
+                        help="require this L string in .rdata; Python escapes, repeatable")
     args = parser.parse_args()
+    wide = [w.encode("ascii").decode("unicode_escape") for w in args.wide]
     try:
-        print(check(args.file.read_bytes(), args.hello))
+        print(check(args.file.read_bytes(), args.hello, wide))
     except (ValueError, struct.error, OSError) as error:
         parser.exit(1, f"{args.file}: {error}\n")
