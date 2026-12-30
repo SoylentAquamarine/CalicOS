@@ -483,6 +483,7 @@
   "System/Adam/WallPaper.HC.Z": {"what": "Draws the background and terminal buttons"},
   "System/Adam/Win.HC.Z": {"what": "Manages window positions and draws progress bars"},
   "System/Adam/WinMgr.HC.Z": {"what": "Refreshes the desktop and routes input to windows"},
+  "System/Boot/SlotRec.HC": {"what": "Chooses which system to start after an update"},
   "System/Boot/UEFI/BadAbi.HC": {"what": "Checks that incompatible startup commands are rejected"},
   "System/Boot/UEFI/BadArray.HC": {"what": "Checks that text too long for its space is rejected"},
   "System/Boot/UEFI/BadWide.HC": {"what": "Tests rejection of an incomplete Unicode character"},

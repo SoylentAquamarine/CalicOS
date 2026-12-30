@@ -74,3 +74,108 @@ Partitions were suggested first, on 30 December, because a cut might ruin C's fi
 Not tested yet: a disk that loses writes it hadn't finished, NVMe and USB, and real hardware.
 
 **To repair first,** both found by this test: a new folder is listed before its contents are on the disk, and a growing folder can be linked to a cluster that isn't reserved yet. The second can hit any folder.
+
+## The record in detail
+
+`System/Boot/SlotRec.HC` works on two buffers. It does no I/O.
+`tools/tests/slot_rec.py` implements the same rules for host tools.
+Neither changes how machines boot yet.
+
+### Where the copies live
+
+Count 512-byte sectors from the start of C, starting at zero.
+Use **16** (left, index 0) and **24** (right, index 1).
+Their addresses differ by exactly 4096 bytes. Adding any partition
+start leaves them one physical block apart on a 4096-byte device.
+
+- `tools/build.sh` makes C with `mkfs.fat -F 32 -s 4 -R 32`.
+  Leave the boot sector and FSInfo at 0 and 1 and their backups at 6 and 7 alone.
+- The fresh NVMe and Mac paths in `Install/NvInstall.HC` and
+  `Install/MacInstall.HC` call `Fmt`. For FAT32, `Kernel/BlkDev/DskFmt.HC`
+  delegates to `FAT32Fmt` in `FileSysFAT.HC`. Even a quick format clears
+  all 32 reserved sectors, writes 0 and 1 and starts the FAT at 32.
+  The Mac's GPT is outside C. The NVMe block copy path preserves the source layout.
+- `NvIBootRec` and `BootHDIns.HC` patch sector 0. The BIOS menu uses
+  the MBR and a stage two file (`BootMHDIns.HC`). Neither needs 16 or 24.
+
+Check the volume geometry and metadata locations before using these offsets.
+They are specific to these layouts. Read the FAT32 serial at byte 67 of
+the volume boot sector. A foreign serial invalidates a copy. Clones and
+volumes with coincident serials cannot be distinguished this way.
+
+### Format 1
+
+All integers are unsigned little endian. Offsets are bytes from the start of each copy.
+
+| Offset | Bytes | Meaning |
+|---:|---:|---|
+| 0 | 4 | ASCII `SLOT` |
+| 4 | 4 | Version 1 |
+| 8 | 8 | Sequence, starting at 1 |
+| 16 | 4 | Volume serial |
+| 20 | 1 | Active folder, A = 1 or B = 2 |
+| 21 | 1 | Trial folder, 0 for none |
+| 22 | 1 | Settled = 0, wanted = 1, started = 2 |
+| 23 | 1 | Zero |
+| 24 | 4 | Attempt number, initially zero |
+| 28 | 16 | A build ID |
+| 44 | 16 | B build ID |
+| 60 | 448 | All zero |
+| 508 | 4 | CRC-32 of bytes 0 through 507, as in zlib |
+
+CRC uses reflected polynomial `0xEDB88320`, initial value and final XOR
+`0xFFFFFFFF`. Build IDs are opaque. All zero means unavailable. The active
+ID is required. Settled has no trial. Both trial states require the other
+folder, its ID and a nonzero attempt number. `SlotCheck` checks these rules,
+the header, serial, padding and checksum.
+
+### Reading and changing it
+
+Pass both sectors in order and the volume serial. Never substitute zeroes for
+a read error. `SlotChoose` takes the valid copy with the highest sequence.
+Identical copies select left. Equal sequences with different valid contents
+mean damage. With no valid copy, one or two entirely zero sectors
+mean legacy A: no update was ever begun. Anything else means damage and requires rescue. `SlotOverwrite` returns
+the opposite index, left for legacy, or SR_DAMAGED to prohibit a write.
+
+Serialize changes. Call `SlotNext(l,r,serial,action,slot,build,out)` with a
+separate 512-byte output buffer. Only INIT and WANT take a slot and pointer
+to a 16-byte ID. Pass zero for both otherwise. On a zero return discard the
+output. On success write just the indicated sector, flush and read it back
+from the device. Verify the exact bytes and selection before proceeding.
+Re-read both after an uncertain result.
+
+| Action | When allowed | Result |
+|---|---|---|
+| INIT | Legacy, verified A | Settled A, sequence 1 |
+| DROP | Settled with a previous build | Clear the inactive ID before changing that folder |
+| WANT | Settled, inactive ID clear, new folder complete and flushed | Record its ID, increment attempt and request one try |
+| START | Wanted | Consume the try, keep the active folder |
+| SUCCESS | Started, trial reported healthy | Settle on the trial, retain the previous ID |
+| FAIL | Started, trial failed or machine restarted without success | Settle on the active folder, clear the failed ID |
+| BACK | Settled with both IDs present | Switch to the other known system, retain both IDs |
+
+Each change after INIT increments the sequence. Neither counter wraps.
+At maximum sequence all changes stop. WANT requires space for three
+increments and an unused attempt number. Existing settled systems can
+still boot. A caller must match a health report to the current started
+attempt, folder and build before allowing SUCCESS.
+
+`SlotBoot` returns zero for rescue, A for legacy or the active folder for
+settled and started. Wanted returns the trial folder ORed with SR_MARK (4).
+Only that boot may enter the trial, and only after START is durable and
+verified. On failure to verify, do not launch the trial. On reboot after
+START, use the old active system and record FAIL. A cut during FAIL leaves
+either started or settled, both of which boot the old system.
+
+### Limits of the power-cut model
+
+A torn first write leaves an invalid sector beside a blank one. The second
+copy is only ever written after a good first one, so this can't be anything
+else: A starts, and INIT can be done again.
+Once initialized, each write leaves a valid selected copy untouched.
+The tests try all 513 prefix lengths of each replacement, including a
+completely lost write. They assume independent sectors, reliable flushes
+and no checksum collision. Later corruption of a durable START can expose
+an older WANT. Two copies with newest-good selection cannot guarantee
+at-most-once boot under that additional fault.
