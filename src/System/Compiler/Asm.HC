@@ -909,6 +909,35 @@ U0 PrsBinFile(CCmpCtrl *cc)
   Lex(cc);
 }
 
+Bool EfiDefined(CCmpCtrl *cc,U8 *name)
+{//A forward reference also makes an entry, marked unresolved.
+  CHashExport *e=HashFind(name,cc->htc.glbl_hash_table,HTT_EXPORT_SYS_SYM);
+  if (!e) //Not "return e && ...": as a value both sides would run.
+    return FALSE;
+  return !(e->type&HTF_UNRESOLVED);
+}
+
+U0 EfiEmitLiterals(CCmpCtrl *cc)
+{//Called at each ALIGN: put waiting L"..." data at the end of .rdata, that is
+ //before the ALIGN that leads to EFI_RW. Code, data and distances are then
+ //final, so the LEA sites are patched here and need no relocation.
+  CAOTCtrl *a=cc->aotc;
+  CEfiLiteral *lit;
+  I64 d,i;
+  if (!EfiDefined(cc,"EFI_RO") || EfiDefined(cc,"EFI_RW"))
+    return;
+  if (a->rip&1)
+    AOTStoreCodeU8(cc,0); //two-byte alignment
+  while (lit=a->efi_literals) {
+    d=a->rip-lit->disp_rip-4;
+    AOTStoreCodeU8At(cc,lit->disp_rip,d.u8[0],d.u8[1],d.u8[2],d.u8[3]);
+    for (i=0;i<lit->len;i++)
+      AOTStoreCodeU8(cc,lit->bytes[i]);
+    a->efi_literals=lit->next;
+    Free(lit);
+  }
+}
+
 U0 PrsAsmBlk(CCmpCtrl *cc,I64 cmp_flags)
 {
   CAOTCtrl *aotc=cc->aotc;
@@ -969,6 +998,7 @@ U0 PrsAsmBlk(CCmpCtrl *cc,I64 cmp_flags)
 	  case AKW_ALIGN:
 	    if (cc->htc.local_var_lst)
 	      LexExcept(cc,"ALIGN not allowed in fun asm blk ");
+            if (aotc->efi_literals) EfiEmitLiterals(cc);
 	    i=AsmLexExpression(cc);
 	    j=Bsf(i);
 	    if (!i || j!=Bsr(i))

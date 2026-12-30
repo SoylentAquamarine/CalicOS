@@ -10,6 +10,7 @@ cc->pass==10 is final pass, code is placed into buf.
   I64 i,cnt,num_lines=cc->max_line+1-cc->min_line,rip=0,rip2;
   U8  *ptr,saved_arg1_arg2_r[3*sizeof(CICArg)];
   CCodeMisc *lb;
+  CEfiLiteral *lit;
   CAOT *tmpaot;
   CAOTAbsAddr *tmpa;
   CAOTImportExport *tmpie;
@@ -296,6 +297,28 @@ cc->pass==10 is final pass, code is placed into buf.
 	  case IC_STR_CONST:
 	  case IC_GET_LABEL:
 	    lb=tmpi->ic_data;
+            if (lb->flags&CMF_EFI_WIDE) {
+              // Always LEA, even for a stack argument (PUSH imm32 truncates).
+              // EfiEmitLiterals patches its rel32, the last four bytes.
+              i=REG_RCX;
+              if (tmpi->res.type&MDF_REG)
+                i=tmpi->res.reg;
+              ICLea(tmpi,MDF_REG+RT_I64,i,0,MDF_RIP_DISP32+RT_PTR,
+                    0,0,cc,buf,rip2);
+              if (buf) {
+                lit=MAlloc(offset(CEfiLiteral.bytes)+lb->st_len);
+                lit->next=aotc->efi_literals;
+                aotc->efi_literals=lit;
+                lit->disp_rip=rip2+tmpi->ic_cnt-4;
+                lit->len=lb->st_len;
+                MemCpy(lit->bytes,lb->str,lit->len);
+              }
+              if (!(tmpi->res.type&MDF_REG))
+                ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
+                      MDF_REG+RT_I64,i,0,rip2);
+              tmpi->ic_flags&=~ICF_CODE_FINAL;
+              break;
+            }
 	    if (cc->flags&CCF_AOT_COMPILE)
 	      i=lb->addr+aotc->rip;
 	    else
@@ -1099,6 +1122,7 @@ op789A_next:
   while (lb!=&cc->coc.coc_next_misc) {
     switch (lb->type) {
       case CMT_STR_CONST:
+        if (lb->flags&CMF_EFI_WIDE) break;
 	lb->addr=rip;
 	if (buf)
 	  MemCpy(buf+rip,lb->str,lb->st_len);
