@@ -10,11 +10,10 @@ I64 ClusNumNext(CDrv *dv,I64 c,I64 cnt=1)
 	c+=cnt;
 	break;
       case FSt_FAT32:
-	while (cnt-->0 && 0<c<0x0FFFFFF8) {
-	  DrvFATBlkSet(dv,c);
-	  c=dv->cur_fat_blk[c & (BLK_SIZE/4-1)];
+	while (cnt-->0 && FATDataClus(dv,c)) {
+	  c=FATEntry(dv,c);
 	}
-	if (!(0<c<0x0FFFFFF8))
+	if (!(FATDataClus(dv,c)))
 	  c=INVALID_CLUS;
 	break;
       default:
@@ -35,6 +34,8 @@ I64 Clus2Blk(CDrv *dv,I64 c)
     case FSt_REDSEA:
       return c;
     case FSt_FAT32:
+      if (c==1 && dv->root_blks) return dv->data_area+2*dv->spc-dv->root_blks;
+      if (!FATDataClus(dv,c)) throw('Drv');
       return dv->data_area+c*dv->spc;
     default:
       throw('Drv');
@@ -55,7 +56,7 @@ I64 ClusBlkRead(CDrv *dv,U8 *buf,I64 c,I64 blks)
 	c+=blks;
 	break;
       case FSt_FAT32:
-	while (blks && 0<c<0x0FFFFFF8) {
+	while (blks && FATDataClus(dv,c)) {
 	  i=blks;
 	  if (i>dv->spc)
 	    i=dv->spc;
@@ -98,7 +99,7 @@ I64 ClusBlkWrite(CDrv *dv,U8 *buf,I64 c,I64 blks)
 	break;
       case FSt_FAT32:
 	while (blks) {
-	  if (!(0<c<0x0FFFFFF8))
+	  if (!(FATDataClus(dv,c)))
 	    throw('Drv');
 	  i=blks;
 	  if (i>dv->spc)

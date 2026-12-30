@@ -228,7 +228,7 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
 U8 ahci_gpt_basic[16]={0xA2,0xA0,0xD0,0xEB,0xE5,0xB9,0x33,0x44,0x87,0xC0,0x68,0xB6,0xB7,0x26,0x99,0xC7};
 //EFI system partition (C12A7328-F81F-11D2-BA4B-00A0C93EC93B). Mounted only when it is FAT32:
 //the Mac install is one FAT32 partition of this type, so the firmware boots it as it would a
-//Mac's own EFI partition. A FAT16 one (the usual kind) is left alone: CalicOS can't read it.
+//Mac's own EFI partition. Leave other EFI partitions alone.
 U8 ahci_gpt_esp[16]={0x28,0x73,0x2A,0xC1,0x1F,0xF8,0xD2,0x11,0xBA,0x4B,0x00,0xA0,0xC9,0x3E,0xC9,0x3B};
 
 I64 AhciMountDisk(I64 k)
@@ -259,9 +259,14 @@ I64 AhciMountDisk(I64 k)
     default: bd->RAM_dsk=&AhciXfer3;
   }
   bd->bd_signature=BD_SIGNATURE_VAL;
+  if (FATBits(&mbr,a->blks)) {
+    AhciDrvAdd(bd,a,l,0,a->blks,0,0);
+    return 1;
+  }
   for (i=0;i<4 && l;i++) {
     pt=mbr.p[i].type;
-    if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
+    if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
+          pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
 	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
 	  mbr.p[i].offset+mbr.p[i].size<=a->blks) {

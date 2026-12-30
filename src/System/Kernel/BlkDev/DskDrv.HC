@@ -121,7 +121,7 @@ U0 DrvFATBlkSet(CDrv *dv,I64 c,I64 fat_sel=3)
     throw('Drv');
   switch (dv->fs_type) {
     case FSt_FAT32:
-      fat_blk_num=c>>(BLK_SIZE_BITS-2);
+      fat_blk_num=(c*dv->fat_bits)>>(BLK_SIZE_BITS+3);
       break;
     case FSt_REDSEA:
       fat_blk_num=(c-dv->data_area)>>(BLK_SIZE_BITS+3);

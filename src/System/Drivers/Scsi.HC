@@ -115,7 +115,8 @@ I64 ScsiMount(I64 k)
   bd->bd_signature=BD_SIGNATURE_VAL;
   for (i=0;i<4 && l;i++) {
     pt=mbr.p[i].type;
-    if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
+    if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
+          pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
 	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
 	  mbr.p[i].offset+mbr.p[i].size<=d->blks) {

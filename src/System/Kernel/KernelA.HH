@@ -2657,7 +2657,9 @@ public class CBlkDev
 //See $LK,"ST_DRV_TYPES",A="MN:ST_DRV_TYPES"$
 #define FSt_NULL	0
 #define FSt_REDSEA	1 //Supported
-#define FSt_FAT32	2 //Supported except for short names, to some degree
+#define FSt_FAT32	2 //Shared FAT driver, see CDrv.fat_bits
+#define FSt_FAT12 12 //Fmt selectors
+#define FSt_FAT16 16
 #define FSt_ISO9660	3 //Not Supported
 #define FSt_NTFS	4 //Not Supported
 #define FSt_UNKNOWN	5
@@ -2667,6 +2669,9 @@ public class CBlkDev
 #define FStf_DISABLE	15
 
 #define MBR_PT_FAT12	0x01
+#define MBR_PT_FAT16a 0x04
+#define MBR_PT_FAT16b 0x06
+#define MBR_PT_FAT16c 0x0E
 #define MBR_PT_FAT32a	0x0B
 #define MBR_PT_FAT32b	0x0C
 #define MBR_PT_FAT32c	0x1B
@@ -2698,6 +2703,7 @@ public class CDrv
 	prt_num,
 	file_system_info_sect,
 	fat1,fat2,
+	fat_bits,fat_limit,root_blks,
 	root_clus,
 	data_area,
 	spc; //sectors per clus

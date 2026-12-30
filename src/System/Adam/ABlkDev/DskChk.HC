@@ -115,7 +115,7 @@ I64 FAT32ChkDskLst(CDrv *dv,CDirEntry *tmpde1,
     i=0;
     c=tmpde1->clus;
     while (0<c<0x0FFFFFF8) {
-      if (c>size) {
+      if (c>=size) {
 	PrintErr("Invalid Clus:%s Clus:%X\n",tmpde1->full_name,c);
 	errs++;
 	break;
@@ -149,6 +149,23 @@ I64 FAT32ChkDskLst(CDrv *dv,CDirEntry *tmpde1,
   return errs;
 }
 
+U32 *FATBitmap(CDrv *dv)
+{
+  I64 i;
+  U32 *map=CAlloc(dv->fat_limit*4);
+  Bool unlock=DrvLock(dv);
+  try {
+    map[0]=map[1]=1;
+    for (i=2;i<dv->fat_limit;i++)
+      map[i]=FATEntryRead(dv,i);
+    if (unlock) DrvUnlock(dv);
+  } catch {
+    Free(map);
+    if (unlock) DrvUnlock(dv);
+  }
+  return map;
+}
+
 I64 FAT32ChkDsk(U8 drv_let,Bool *_fix,Bool *_confirm)
 {
   I64 i,bpc,size,c,errs=0;
@@ -159,15 +176,14 @@ I64 FAT32ChkDsk(U8 drv_let,Bool *_fix,Bool *_confirm)
   U32 *bits2;
   Drv(drv_let);
   "Scanning...\n";
-  size=(dv->size-(dv->data_area-dv->drv_offset))/dv->spc;
+  size=dv->fat_limit;
   bpc=dv->spc<<BLK_SIZE_BITS;
   bits=CAlloc((size+7)>>3);
-  bits2=CAlloc(size*4+BLK_SIZE);
-  BlkRead(dv,bits2,dv->fat1,(size*4+BLK_SIZE-1)>>BLK_SIZE_BITS);
+  bits2=FATBitmap(dv);
 
   c=dv->root_clus;
   while (0<c<0x0FFFFFF8) {
-    if (c>size) {
+    if (c>=size) {
       PrintErr("Invalid Clus: RootDir Clus:%X\n",c);
       errs++;
       break;
@@ -275,7 +291,7 @@ U0 FAT32DrvView(U8 drv_let=0)
 {
   CDrv *dv=Let2Drv(drv_let);
   I64 lohi,c1,i,x,y,l=(GR_HEIGHT-3*FONT_HEIGHT)*(GR_WIDTH-FONT_WIDTH<<1),
-	s=(dv->size+dv->spc-1)/dv->spc-(2+dv->data_area-dv->drv_offset);
+	s=dv->fat_limit;
   U32 *bitmap;
   CDC *dc=DCAlias;
 
@@ -286,9 +302,7 @@ U0 FAT32DrvView(U8 drv_let=0)
   DocClear;
   DCFill;
   try {
-    i=(s*4+BLK_SIZE-1)>>BLK_SIZE_BITS;
-    bitmap=MAlloc(i<<BLK_SIZE_BITS);
-    BlkRead(dv,bitmap,dv->fat1,i);
+    bitmap=FATBitmap(dv);
     i=0;
     for (y=0;y<GR_HEIGHT-3*FONT_HEIGHT;y++) {
       if (ScanKey)
@@ -409,10 +423,8 @@ I64 FAT32UnusedDrvSpace(U8 drv_let=0)
   I64 res=0,i,l;
   U32 *bitmap;
   try {
-    l=(dv->size+dv->spc-1)/dv->spc-(2+dv->data_area-dv->drv_offset);
-    i=(l*4+BLK_SIZE-1)>>BLK_SIZE_BITS;
-    bitmap=MAlloc(i<<BLK_SIZE_BITS);
-    BlkRead(dv,bitmap,dv->fat1,i);
+    l=dv->fat_limit;
+    bitmap=FATBitmap(dv);
     for (i=0;i<l;i++)
       if (!bitmap[i])
 	res++;
