@@ -317,7 +317,13 @@ I64 AhciMountDisk(I64 k)
     dv->bd=bd;
     dv->dv_signature=DRV_SIGNATURE_VAL;
     dv->size=a->blks;
-    if (ISOInit(dv,64)) {
+    try {
+      res=ISOInit(dv,64);
+    } catch {
+      "AHCI optical media error\n";
+      Fs->catch_except=TRUE;
+    }
+    if (res) {
       "AHCI optical %C:\n",l;
       return 1;
     }
@@ -376,12 +382,7 @@ public I64 AhciMountAll()
         res+=AhciMountDisk(k);
     for (k=0;k<ahci_cnt;k++)
       if (ahci_disk[k].optical)
-        try {
-          res+=AhciMountDisk(k);
-        } catch {
-          "AHCI optical media error\n";
-          Fs->catch_except=TRUE;
-        }
+        res+=AhciMountDisk(k);
   } catch {
     "AHCI mount failed\n";
     Fs->catch_except=TRUE;

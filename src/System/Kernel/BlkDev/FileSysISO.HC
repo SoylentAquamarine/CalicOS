@@ -3,6 +3,7 @@
 class CISOScan
 {
   I64 sector,left,pos,end;
+  Bool multi;
   U8 name[256],buf[DVD_BLK_SIZE],extra[DVD_BLK_SIZE];
 };
 
@@ -105,8 +106,10 @@ Bool ISONext(CDrv *dv,CISOScan *s,CDirEntry *de)
     else {
       s->pos+=*r;
       if (*r<34 || s->pos>s->end) return FALSE;
-      if (r[25]&0x80) return FALSE; //Do not expose the final extent alone.
-      if (!r[26] && !r[27] && ISOName(dv,s,r)) {
+      //Skip the whole sequence, including its unmarked last extent.
+      if (s->multi || r[25]&0x80)
+        s->multi=r[25]&0x80;
+      else if (!r[26] && !r[27] && ISOName(dv,s,r)) {
         MemSet(de,0,sizeof(CDirEntry));
         de->clus=r[2](U32)+r[1];
         de->size=r[10](U32);

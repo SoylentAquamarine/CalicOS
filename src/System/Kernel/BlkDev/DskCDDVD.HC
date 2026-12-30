@@ -60,6 +60,8 @@ Bool ISOInit(CDrv *dv,I64 blk)
   U8 *buf=CAlloc(DVD_BLK_SIZE);
   Bool unlock=DrvLock(dv),res=FALSE;
   try {
+    //A newly mounted image can reuse a previous drive slot and cache keys.
+    if (dv->bd->flags&BDF_READ_CACHE) DskCacheInvalidate2(dv);
     res=ISOProbe(dv,blk,buf);
   } catch {
     Free(buf);
