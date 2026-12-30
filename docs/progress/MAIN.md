@@ -1,15 +1,22 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 11:34)
+## Now (30 Dec 2026, 11:42)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
-- **Running in agents:** SQLite step 10
-- **Working on:** item 10, a help page for each of the 35 games (in the full test)
-- **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
+- **Running in agents:** SQLite step 11 (B-trees)
+- **Working on:** 10a, higher resolution: new windows that grow with the screen (written, going into the full test)
+- **Next here:** the rest of 10a, then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
-- **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
+- **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer
 
 ## Log
+
+**30 Dec, 11:42. Windows that suit a large screen: written, not yet in the full test.** At 1920x1080 every new window opened at its 640x480 size in the top left corner. Windows now grow with the screen, up to 113 letters wide; at 640x480 most stay as they were.
+- *Also:* a question opens over the middle of the window that asks. Files stays visible behind its own questions (it went blank before). The help guide has larger letters, and no longer says that Terry's files are unchanged, which stopped being true
+- *Looked at in QEMU so far:* Files, terminal, questions, one file deleted, and the guide, at 640x480; Files, terminal and a message at 1920x1080
+
+**30 Dec, 11:42. Help pages for the games merged.** 22 of 22 checks, UEFI tests.
+- *Not tried:* the HP and the MacBook
 
 **30 Dec, 11:34. Readable letters merged.** 22 of 22 checks, UEFI tests; the Packet Viewer's own test 36 of 36.
 - *Not tried:* the HP and the MacBook, and the BIOS start-up only through the automatic checks
