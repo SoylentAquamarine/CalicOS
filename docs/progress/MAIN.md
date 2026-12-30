@@ -10,6 +10,10 @@
 
 ## Log
 
+**30 Dec, 05:34. Merged into main: UEFI step M5, the Calico C repairs, drag and drop in Files, and disks that recover from errors.** One build with all of it: 19 of 19 checks, 66 compiler repair checks, 134 loader comparisons for M5 and all UEFI compiler tests pass. The 50 of M4 passed on a build without the disk and compiler repairs. A new image for the stick is being built
+- *NVMe had the same fault as SATA* (one error or 5 slow seconds and the drive is gone). Both repaired
+- *Tried in QEMU with a faulty disk, old and new:* a passing fault, a sector that is always bad, and a disk that needs 57 s for 400 KB. Old: nothing readable after the first fault. New: only the file on the bad sector is refused. Not tried: a disk that stops answering altogether, and real hardware
+
 **30 Dec, 05:18. Calico C repairs finished** (Opus, 66 minutes), read in full by the main session; being built together with M5 and tested before the merge
 - *Decimal numbers are now exact,* also `1.0e+15`: 26,000 numbers compared with Python bit by bit, 0 differences. The only change in existing programs is in their numbers (109 functions)
 - *Tables of functions in compiled files work.* A structure passed by value gives a clear message. Short strings in arrays and unused gaps are filled with zeros
