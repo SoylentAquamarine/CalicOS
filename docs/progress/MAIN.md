@@ -3,12 +3,20 @@
 ## Now (30 Dec 2026, 04:53)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M6, SQLite step 7, repair of Calico C faults.
+- **Running in agents:** UEFI loader step M6, SQLite step 7.
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages
 
 ## Log
+
+**30 Dec, 05:18. Calico C repairs finished** (Opus, 66 minutes), read in full by the main session; being built together with M5 and tested before the merge
+- *Decimal numbers are now exact,* also `1.0e+15`: 26,000 numbers compared with Python bit by bit, 0 differences. The only change in existing programs is in their numbers (109 functions)
+- *Tables of functions in compiled files work.* A structure passed by value gives a clear message. Short strings in arrays and unused gaps are filled with zeros
+- *Two builds can now be compared:* every byte that differs between stage 1 and stage 2 is explained
+- *Found, not repaired:* an address as a default argument crashes in compiled files; whole numbers above 64 bits wrap without a message
+
+**30 Dec, 05:18. Fault in the SATA driver found, old and serious:** one failed command, or one that takes over 5 seconds, and the whole disk is gone until the next start. Shown in QEMU with a disk that has one passing fault: after it no file could be read, the undamaged ones included. Probably also the cause of the start-ups that hung at night. Repair written (30 seconds, restart the port, try again), waiting for its build
 
 **30 Dec, 05:15. UEFI step M5 finished** (Opus, 38 minutes); a build with today's main and all tests is running before it is merged. The Calico C loader now reads and checks the kernel and prepares all it is told, compared with the present loader in 126 cases of made-up memory maps and kernels
 - *Found on the way:* our EFI files were always loaded at one fixed address, so moving them had never been tested. Now it is
