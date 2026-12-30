@@ -1,16 +1,30 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 12:38)
+## Now (30 Dec 2026, 13:13)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory. And: may the SanDisk be erased and written with today's version first?
-- **Building and testing:** repairs to the USB driver and to the end of ring 3 programs (branch `claude/usbfix`)
-- **Codex:** writing a USB stick in Python that misbehaves on purpose, to test those repairs
 - **Running in agents:** SQLite, repairs to its file layer
 - **Next here:** the rest of 10a; 9b step 2 (safe swap); then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
-- **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer
+- **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB repairs above all. Also open: the installer
 
 ## Log
+
+**30 Dec, 13:13. USB repairs merged, tested with a stick that misbehaves on purpose.** Codex wrote the stick (`tools/tests/usb_fault_stick.py`): 12 faults, such as half the data, a wrong status, no answer for 5 seconds, or pulled out halfway. On the HP's controller type:
+
+| | Before | Now |
+|---|---|---|
+| Every byte right | 2 | 11 |
+| The program gets an error | 6 | 1 (pulled out: as it should) |
+| Wrong data, reported as success | 3 | 0 |
+| The program dies without a message | 1 | 0 |
+
+- *The same 12 on the MacBook's two controller types:* all right. Large transfers on all four types: all right
+- *Also:* 24 of 24 start-up checks, UEFI, ring 3 tests, 21 times in and out
+- *Two more faults found on the way:* the start log is written every 10 seconds, and a stick pulled out at that moment stopped the whole system in the debugger. And an error while a drive was being removed repeated itself without end
+- *A test that was too kind:* it read the file back from CalicOS's own cache, so a damaged block on the stick went unnoticed. It now checks the stick itself
+- *Not tested:* real hardware; the ring 3 repair (a program ended at the very moment it finishes) has no test of its own
+- *Noticed:* a stick with small clusters is read one block at a time, which is slow on the older controllers (9 seconds for 1.5 MB in QEMU, against 0.2 with large clusters)
 
 **30 Dec, 12:38. The About page shows the build** ("CalicOS V0.1.0, build ..."), and a check makes sure every file with the version number says the same. Merged after 24 of 24 checks and UEFI, in QEMU.
 
