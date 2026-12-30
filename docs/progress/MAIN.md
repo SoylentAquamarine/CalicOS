@@ -7,10 +7,18 @@
 - **Being written:** the updater itself (`claude/update`): fetch from the ThinkStation, check, fill the second system, **Update** and **Go back**
 - **Running in an agent:** SQLite step 12
 - **Next here:** the updater, tested by cutting the power at every step
-- **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. That needs Steve's word
+- **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
+- **HP memory:** only about 146 MB of it is ever used, see the log. Asked by Steve; worth doing before the Update button
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, about 17:50. Why the HP has so little memory free. Traced in the source by the planning chat, not tested.** It isn't the disk.
+- *The cause:* `BlkPoolsInit` (`Kernel/Mem/BlkPool.HC`) uses only the one usable piece of memory that holds the 16 MB mark, and never more than 512 MB. On the HP that piece ends at 0x0A200000 (162 MB), where the firmware keeps a small ACPI area (Linux's list in `docs/hp-hardware/nic-dmesg-iomem.txt`). So CalicOS gets 16 MB to 162 MB, about 146 MB, and none of the rest
+- *The next usable piece is right behind it:* 0x0B020000 to 0x4968BFFF, about 998 MB
+- *What to do:* let `total` run to the limit and leave the holes to the loop below it, which already takes only usable pieces. Then raise the 512 MB limit in steps. Find out first why the limit was made: something may still assume one unbroken piece, such as the page tables, the swap of low memory, or code that must stay below 2 GB
+- *Test:* QEMU with a memory hole at 162 MB, 4 GB and 16 GB, safe mode, and the same for BIOS. Then the HP, as a try. The MacBook has another map: look at what it gets as well
+- *Also:* show used, usable and installed memory in Start > System, so this is seen the next time
 
 **30 Dec, 17:43. A new version can now be tried and goes back by itself.** Merged, for UEFI and BIOS start-up. Nothing uses it until the updater exists.
 - *Four whole tries in QEMU, all right:* a good new system reports in after two minutes, stays and starts again; with the power cut during the try, the old one comes back; one with a broken desktop restarts into the old one by itself, after about two and a half minutes. With UEFI and with BIOS
