@@ -566,6 +566,27 @@ The output is in `src/System/Sqlite/` (65 files, 110,249 lines, 3.8 MB). It comp
 - **The pager's error state:** after `SQLITE_FULL` the journal stays on the disk and the next reader plays it back. That is the original's behaviour, and so is a second pager's `B` on a read-only file succeeding: the B-tree must ask `sqlite3PagerIsreadonly`.
 - **Testing it:** `tools/tests/sqlite/os_layer.py` (random operations against a host file; `--api` for names, locks, errors; `--drive c|sata|fat16|nvme`) and `pager.py combos|hot|crash|errors|kill` (the same pager calls in CalicOS and on the yardstick; results, VFS calls and written bytes must be equal). Both take `--mutate NAME`. `vm.sh` has two new options: `-q ARGUMENT` for QEMU, `-stop SECONDS` to kill the VM that long after the job prints `SQ-GO`.
 
+### What step 11 changed (milestone E, trees)
+
+- **Nothing had to be changed in the converter:** `btree.c` and `backup.c` behave as the original in every test. No override. The parts of `vdbeaux.c` that compare and unpack records, and `sqlite3_open(":memory:")`, ran for the first time and needed nothing either.
+- **Testing it:** `tools/tests/sqlite/btree.py random|big|host|damage` with `Btree.HC`. The host makes the script while it runs the same calls on the yardstick; results, VFS calls, written bytes and final files must be equal, with nothing left out. `--no-asserts`, `--seed`, `--mutate NAME` (12 mistakes, all noticed). `Pager.HC`'s recording VFS is now `VfsShim.HC`, used by both. Each group takes 1 to 3 minutes.
+- **A schema without a schema layer:** page 1 is the root of `sqlite_schema`, an ordinary tree with integer keys. The host script builds the records `(type,name,tbl_name,rootpage,sql)` and they are inserted as bytes. A dropped table in auto-vacuum may move another table's root: rewrite that row.
+- **The original's rules for callers**, found by live asserts in the first runs of the driver. Whoever calls the B-tree (the engine of step 12) must keep them:
+  - When a rollback ends the transaction, every cursor is closed or tripped. `sqlite3BtreeRollback(p,0,0)` with a write cursor open is refused.
+  - `BTREE_SAVEPOSITION` on insert: no seek result for a table; for other trees the cursor is already on the entry.
+  - `sqlite3BtreeIsEmpty` only on a cursor that is not on a row.
+  - `sqlite3VdbeAllocUnpackedRecord` and `RecordUnpack` leave `default_rc` and `eqSeen` as they were.
+- **A shorter file keeps its clusters** also when auto-vacuum shrinks a database, as section 4 says for truncating.
+- **Speed with small pages:** the cache counts pages, so 2,000 pages of 512 bytes are 1 MB and nearly every page of a large insert is written by itself.
+
+| Measured in QEMU/KVM on the ThinkStation, 30 December 2026 | 512 | 4096 (full auto-vacuum) | 65536 |
+|---|---|---|---|
+| 20,000 rows (to 100,000 bytes) and an index, one transaction, cache 2,000 pages | 19.3 s | 3.7 s | 0.5 s |
+| A third deleted, 1/7 rewritten, everything read again | 21.7 s | 6.9 s | 0.6 s |
+| Database size | 13.5 MB | 9.7 MB | 14.7 MB |
+
+The times are of the translation without live asserts, on a disk whose flushes QEMU ignores (`cache=unsafe`). Heap after closing: as before. Deepest stack in all groups: 8,480 bytes of 263,104.
+
 ### A later SQLite version
 
 1. Download, check its hash, change the pin.
