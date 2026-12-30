@@ -209,6 +209,32 @@ Two levels, decided by Steve, 30 December 2026: **administrator** and **user**. 
 
 File ownership: neither RedSea nor FAT32 records who owns a file. We don't change the disk format. The system keeps rules per folder instead: each person's folder is theirs.
 
+### Managing the accounts
+
+Asked for by Steve, 30 December 2026: real account management, but nothing like Active Directory. One computer, a handful of people, no server, no groups inside groups.
+
+**Text files, not a database**, like the other settings and as Linux does it:
+
+| File | What is in it | Who can read it |
+|---|---|---|
+| `C:/etc/users.txt` | One line a person: number, name, level (administrator, user, guest), folder, on or off | Everyone. The login screen needs it |
+| `C:/etc/secrets.txt` | One line a person: the result of the slow password calculation and its random value, wrong tries. Never a password | Only the system |
+
+- Why not SQLite: the login must work before anything else does. A handful of lines doesn't need a database, and a text file can be read and repaired by hand when something is wrong. It also doesn't have to wait for SQLite
+- Only the system writes them, and only when an administrator asks. It writes a new file first and then swaps it in, and keeps the previous one, so a power cut can't lock everyone out
+- The number belongs to one person for ever and is never given out again. Rules and folders use the number, so a name can change
+- `users.txt` isn't secret, but a change made from outside is noticed, because the system keeps a checksum
+
+**Control Panel > Users**
+
+- [ ] A list of the accounts, with picture, name and level
+- [ ] Add, rename, change level, switch off, remove. Removing asks what to do with the person's files. The last administrator can't be removed, switched off or made a user
+- [ ] An administrator can give someone a new password. **That doesn't open the person's vault**: only the old password or the recovery code does
+- [ ] Everyone can change their own password, name and picture
+- [ ] What each person may do, and which programs have been allowed something
+- [ ] A log of logins, wrong passwords and changes to accounts
+- [ ] The same actions on the command line, for example `UserAdd`, through the same code, with the same checks
+
 ### Passwords and the encrypted store
 
 - **The password itself is never stored**, not even encrypted. Only the result of a deliberately slow calculation is, with a different random value for each person. We use **Argon2id**, with at least the settings [OWASP recommends](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) (19 MiB of memory, 2 rounds). [Monocypher](https://monocypher.org/) has it.
