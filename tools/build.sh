@@ -49,6 +49,8 @@ D_START=307326; D_SIZE=307200
 E_START=616448; E_SIZE=65536
 
 echo "== 1. UEFI loader"
+# The loader writes into the kernel at fixed places. Stop here if the sources don't agree on them.
+python3 -I tools/check_kernel.py
 clang -target x86_64-unknown-windows -ffreestanding -fno-stack-protector -fshort-wchar \
   -mno-red-zone -mno-stack-arg-probe -fno-builtin -O2 -nostdlib \
   -fuse-ld=lld-link -Wl,-subsystem:efi_application -Wl,-entry:efi_main -Wl,/Brepro \
@@ -206,6 +208,7 @@ python3 -I tools/qemu/desktop.py "$W/test.png" || { echo "the desktop did not co
 # The finished disk carries the kernel tagged for a USB stick, as images always have; write
 # it with tools/write-stick.ps1 or dd.
 mcopy -n -i "$IMG@@$((C_START*512))" ::/Kernel.BIN.C "$W/kfinal.bin"
+python3 -I tools/check_kernel.py "$W/kfinal.bin"
 mcopy -o -i "$IMG@@$((E_START*512))" "$W/kfinal.bin" ::/Kernel.BIN.C
 # The installers copy the loader from C. Only now: with it on C earlier, the firmware would start
 # it there, where the self-build had not yet made a kernel.
