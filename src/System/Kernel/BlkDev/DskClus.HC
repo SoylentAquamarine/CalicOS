@@ -44,9 +44,11 @@ I64 Clus2Blk(CDrv *dv,I64 c)
   }
 }
 
+#define CLUS_RUN_BLKS	128	//Most blocks ClusBlkRead and ClusBlkWrite join, 64 KB
+
 I64 ClusBlkRead(CDrv *dv,U8 *buf,I64 c,I64 blks)
 {//Accepts blk count, so padding on last clus is not read.
-  I64 i;
+  I64 i,c1;
   Bool unlock;
   DrvChk(dv);
   if (blks<=0) return c;
@@ -63,12 +65,18 @@ I64 ClusBlkRead(CDrv *dv,U8 *buf,I64 c,I64 blks)
 	break;
       case FSt_FAT32:
 	while (blks && FATDataClus(dv,c)) {
-	  i=blks;
-	  if (i>dv->spc)
-	    i=dv->spc;
-	  BlkRead(dv,buf,dv->data_area+c*dv->spc,i);
+//Neighbouring clusters in one go: one at a time is slow with small clusters.
+	  c1=c;
+	  i=0;
+	  do {
+	    i+=dv->spc;
+	    c=ClusNumNext(dv,c,1);
+	  } while (i<blks && i<CLUS_RUN_BLKS && c==c1+i/dv->spc &&
+		FATDataClus(dv,c));
+	  if (i>blks)
+	    i=blks;
+	  BlkRead(dv,buf,dv->data_area+c1*dv->spc,i);
 	  buf+=i<<BLK_SIZE_BITS;
-	  c=ClusNumNext(dv,c,1);
 	  blks-=i;
 	}
 	if (blks)
@@ -92,7 +100,7 @@ I64 ClusRead(CDrv *dv,U8 *buf,I64 c,I64 cnt)
 
 I64 ClusBlkWrite(CDrv *dv,U8 *buf,I64 c,I64 blks)
 {//Accepts blk count, so padding on last clus is not written.
-  I64 i;
+  I64 i,c1;
   Bool unlock;
   DrvChk(dv);
   if (blks<=0) return c;
@@ -107,12 +115,17 @@ I64 ClusBlkWrite(CDrv *dv,U8 *buf,I64 c,I64 blks)
 	while (blks) {
 	  if (!(FATDataClus(dv,c)))
 	    throw('Drv');
-	  i=blks;
-	  if (i>dv->spc)
-	    i=dv->spc;
-	  BlkWrite(dv,buf,dv->data_area+c*dv->spc,i);
+	  c1=c;
+	  i=0;
+	  do {
+	    i+=dv->spc;
+	    c=ClusNumNext(dv,c);
+	  } while (i<blks && i<CLUS_RUN_BLKS && c==c1+i/dv->spc &&
+		FATDataClus(dv,c));
+	  if (i>blks)
+	    i=blks;
+	  BlkWrite(dv,buf,dv->data_area+c1*dv->spc,i);
 	  buf+=i<<BLK_SIZE_BITS;
-	  c=ClusNumNext(dv,c);
 	  blks-=i;
 	}
 	break;

@@ -1,6 +1,6 @@
 # The safe swap: how an update takes the place of the old system
 
-Step 2 of the [update manager](UPDATES.md). A design, 30 December 2026. Nothing is built yet. The layout needs Steve's choice (at the end).
+Step 2 of the [update manager](UPDATES.md). A design, 30 December 2026. Nothing is built yet. Steve chose the layout on 30 December: two folders on C.
 
 ## Why not renames
 
@@ -55,9 +55,9 @@ A tool records every block written during an update, then makes the disk as it w
 6. [ ] Reporting in, going back, the button
 7. [ ] The installers make the new layout
 
-## For Steve
+## Where A and B go
 
-Where do A and B go?
+**Decided by Steve, 30 December 2026: two folders on C.**
 
 | | Two folders on C | Two partitions of their own |
 |---|---|---|
@@ -66,7 +66,7 @@ Where do A and B go?
 | HP and MacBook | No new install | A new install, which erases the disk |
 | Space | About 40 MB each | About 1 GB each |
 
-**Suggested: two folders on C.** Partitions were suggested first, on 30 December, because a cut might ruin C's file table. Then it was measured, in QEMU with a SATA disk:
+Partitions were suggested first, on 30 December, because a cut might ruin C's file table. Then it was measured, in QEMU with a SATA disk:
 
 - *Saving, replacing and deleting files:* all 1,865 moments checked. No file damaged. Left behind: lost space, the two copies of the file table differing for a moment, twice a piece of a name
 - *Copying the whole system folder:* 2,301 of 11,505 moments checked. Everything damaged was in the new copy, which an update that didn't finish throws away

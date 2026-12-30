@@ -1,18 +1,23 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 14:29)
+## Now (30 Dec 2026, 14:40)
 
-- **The installer is repaired in main, but not on the SanDisk.** Don't install from a stick written before now onto a computer with data on it
-- **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory. And: may the SanDisk be erased and written with today's version first?
+- **The SanDisk has today's version** (2bdb34d), with the repaired installer. Older sticks and images have the old installer: not for a computer with data on it
+- **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite, repairs to its file layer
-- **Waiting for Steve:** where the two copies of the system go, for safe updates: [the choice](../UPDATE-SWAP.md#for-steve)
 - **Codex:** two repairs to the order in which folders are written (`codex/fatorder`)
-- **Building and testing:** files read and written in larger pieces (`claude/writes`)
+- **Next here:** safe updates, two folders on C: the record that says which system starts
 - **Next here:** the rest of 10a; then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
 ## Log
+
+**30 Dec, 14:40. The SanDisk is written with today's version** (2bdb34d) and reads back the same. Before that, its image passed 24 of 24 start-up checks and UEFI in QEMU. It has the older loader written in C, because the new one hasn't run on real hardware yet.
+
+**30 Dec, 14:32. Steve's decisions:** safe updates use [two folders on C](../UPDATE-SWAP.md); the SanDisk may be erased and written with today's version.
+
+**30 Dec, 14:32. Saving and reading files is faster.** Whole files went to the disk one cluster at a time; now up to 64 KB at once. 4 MB on a SATA disk in QEMU: 11 seconds instead of more than 22 (I stopped waiting). Checked from outside CalicOS: every byte right, file system in order. 24 of 24 start-up checks and UEFI. 11 seconds is still slow: to be looked at.
 
 **30 Dec, 14:29. What a power cut does to C, measured: 4,166 cuts.** Codex wrote the tool (`tools/tests/power_cut.py`). It records every write CalicOS makes in QEMU and rebuilds the disk as it was at any moment; a checker then looks at C.
 - *Saving, replacing and deleting files (1,865 cuts):* no file damaged
