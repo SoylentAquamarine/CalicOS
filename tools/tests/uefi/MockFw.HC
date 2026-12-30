@@ -13,6 +13,7 @@
 #define MOCKm_GOP       16 //A GOP with the modes below
 #define MOCKm_LOW       32 //Memory from 0x1000 up is taken, as on Apple's
 #define MOCKm_SLOW      64 //A disk that takes 3 s to read the kernel
+#define MOCKm_DIRTY     128 //Old data in the memory from 1 MB to 8 MB
 #define MOCK_MODES      4
 #define EFI_WRITE_PROTECTED 0x8000000000000008
 #define EFI_DEVICE_ERROR 0x8000000000000007
@@ -272,6 +273,19 @@ EFI_STATUS efiapi MockExit(EFI_HANDLE image,UINTN key)
   return (*k->exit)(image,key);
 }
 
+U0 MockDirty()
+{//Pages given back keep what was in them, up to the last byte.
+  U64i at=0x100000,i;
+  U64i *p=at;
+  if ((*MOCK->st->BootServices->AllocatePages)(EFI_ALLOCATE_ADDRESS,
+        EFI_LOADER_DATA,0x700,&at))
+    return;
+  for (i=0;i<0x700000/8;i++)
+    p[i]=0xAAAAAAAAAAAAAAAA;
+  (*MOCK->st->BootServices->FreePages)(at,0x700);
+  PutText(L"DIRTY\n");
+}
+
 U0 MockSetInfo(U64i n,U64i w,U64i h,U64i format)
 {
   CEfiGopInfo *i=&MOCK->info[n];
@@ -354,6 +368,8 @@ EFI_STATUS efiapi EFI_MAIN(EFI_HANDLE image,CEfiSystem *st)
     return s;
   if (k->flags&MOCKm_GOP)
     MockGopInit(bs);
+  if (k->flags&MOCKm_DIRTY)
+    MockDirty;
   // The volume's path, then a file node and the end node.
   while (dev[n]!=0x7F)
     n+=dev[n+2]|(dev[n+3]<<8);

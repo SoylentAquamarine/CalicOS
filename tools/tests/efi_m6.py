@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 from tools.check_pe import check  # noqa: E402
 from tools.qemu.desktop import is_desktop  # noqa: E402
 from tools.tests import efi_m4  # noqa: E402
-from tools.tests.efi_m4 import LOW, NEW, STALE, SLOW, Case, plain  # noqa: E402
+from tools.tests.efi_m4 import DIRTY, LOW, NEW, STALE, SLOW, Case, plain  # noqa: E402
 from tools.tests.efi_m5 import INFO, PHYS, Report, only  # noqa: E402
 from tools.tests.efi_vm import C_DRIVE, DIR, FW, compile_jobs, run  # noqa: E402
 
@@ -145,7 +145,7 @@ static void on_trap(int s, siginfo_t *si, void *u) {
   note(stepping == 2 ? 8 : 7, at, v, 0);
   if (stepping == 2) {
     if (at != 0xFEB00000ULL) count = v;
-    else if (dog != 0xFFFFFFFF) dog = (dog & 8) | (v & 5) | (dog & 2 & ~v);
+    else if (dog != 0xFFFFFFFF) dog = (dog & 0x108) | (v & 5) | (dog & 2 & (dog & 0x100 ? 2 : ~v));
   }
 }
 static void one(void) {
@@ -361,7 +361,7 @@ def made_up():
     res["marks under the picture"] = Made(covered=1)
     # The watchdog.
     amd = (0, 0x14, 0, 0x790B1022, 0x02200403, 0x0C05004A)
-    for dog in (0, 1, 2, 3, 4, 5, 6, 7, 8, 0xA, 0x80, 0xFFFFFFFF, 0xFFFFFFF7):
+    for dog in (0, 1, 2, 3, 4, 5, 6, 7, 8, 0xA, 0x80, 0x102, 0x107, 0xFFFFFFFF, 0xFFFFFFF7):
         res[f"watchdog {dog:#x}"] = Made(dog=dog, devices=[amd])
     for name, number in (("older", 0x780B1022), ("Intel", 0x1E228086)):
         res[f"watchdog {name}"] = Made(devices=[(*amd[:3], number, *amd[4:])])
@@ -438,10 +438,10 @@ def hardware(case):
     if read(0x14 << 11, 0) == 0x790B1022:
         res.append((READ, DOG, dog, 0))
         if not dog & 8:
-            clean = dog & 5
-            res += [(WRITE, DOG, dog, 0), (READ, DOG, clean, 0), (WRITE, DOG, clean & ~5, 0),
-                    (WRITE, DOG + 4, 300, 0), (WRITE, DOG, clean & ~4 | 1, 0),
-                    (WRITE, DOG, clean & ~4 | 0x81, 0)]
+            stays = dog & 0x102 if dog & 0x100 else 0
+            res += [(WRITE, DOG, dog, 0), (READ, DOG, dog & 5 | stays, 0), (WRITE, DOG, dog & 0x100, 0),
+                    (WRITE, DOG + 4, 300, 0), (WRITE, DOG, dog & 0x100 | 1, 0),
+                    (WRITE, DOG, dog & 0x100 | 0x81, 0)]
     return res
 
 
@@ -572,13 +572,9 @@ mov cr0,eax; mov cr3,eax; mov cr4,eax; and eax,0x7fffffff; and eax,0xfffffeff; m
 wrmsr; mov esp,0x7000; mov edx,DWORD PTR [esi+0x4]; lgdtd [ecx]; jmp NEAR; call BACK; push 0x20; push esi; retf"""
 
 
-def listing(code, bits, start=0):
-    """Instructions only. Places inside the code by their distance from START."""
-    res = []
-    for at, text in disassemble(code, bits):
-        text = re.sub(r"\[rip\+0x([0-9a-f]+)\]", "[rip]", text)
-        res.append(text)
-    return res
+def listing(code, bits):
+    """Instructions only, without where RIP-relative ones lead: rip_target checks that."""
+    return [norm(re.sub(r"\[rip\+0x[0-9a-f]+\]", "[rip]", text)) for _, text in disassemble(code, bits)]
 
 
 def rip_target(code, at, size):
@@ -602,7 +598,7 @@ def run_asm(report, logs):
     bad = []
     a, b = image[f64:f32], image[f32:end]
     want = [norm(x.strip()) for x in FORMS_64.replace("\n", " ").split(";")]
-    got = [norm(x) for x in listing(a, 64)]
+    got = listing(a, 64)
     places = [i for i, x in enumerate(got) if x.startswith("lea ")]
     at = [p for p, x in disassemble(a, 64) if x.startswith("lea ")]
     if [rip_target(a, p, 7) for p in at] != [0, len(a)]:
@@ -643,7 +639,7 @@ def run_asm(report, logs):
         lea = next(p for p, x in lines if x.startswith("lea "))
         if rip_target(code, lea, 7) != cut:
             bad.append("LEA doesn't lead to the 32-bit half")
-        halves.append(([norm(x) for x in listing(code[:cut], 64)], [norm(x) for x in listing(code[cut:], 32)]))
+        halves.append((listing(code[:cut], 64), listing(code[cut:], 32)))
     for bits, x, y in zip((64, 32), *halves):
         if x != y:
             bad.append(f"{bits}-bit half: {x} instead of {y}")
@@ -697,7 +693,8 @@ LIVE = {
     "entry-picture": Case("1", disk="removable"),
     "entry-1024": Case("3", {"VIDEO.TXT": b"1024x768"}, "removable"),
     "entry-no-screen": Case("2", disk="removable", gpu=("-vga", "none")),
-    "entry-staged": Case("2", disk="removable", mock=(LOW, b"")),
+    "entry-old-data": Case("2", disk="removable", mock=(DIRTY, b"")),
+    "entry-staged": Case("2", disk="removable", mock=(LOW | DIRTY, b"")),
     "entry-new": Case("2", {"TRYNEW": b"", "KernelNew.BIN.C": NEW}, "removable"),
     "stale-1": Case("2", disk="removable", mock=(STALE, b"")),
     "stale-3": Case("2", disk="removable", mock=(3*STALE | LOW, b"")),
@@ -777,6 +774,10 @@ def compare_live(case, c, ours, switch):
     top = state["low_top"]
     if any(ours["low"][MB:top]) or any(c["low"][MB:top]):
         bad.append("memory from 1 MB up is not zero")
+    if case.mock and case.mock[0] & DIRTY and (top != 8*MB or "DIRTY\n" not in ours["port"]):
+        bad.append(f"there was no old data up to {top:#x}")
+    if c["low"][top:top+4096] != ours["low"][top:top+4096]:
+        bad.append("the memory behind it differs")
     # The kernel's memory tables describe two slightly different maps, and the switch to 32 bits
     # has a few instructions in another encoding. All the rest must be equal.
     if ours["low"][0x1000:0x1000+len(switch)] != switch:

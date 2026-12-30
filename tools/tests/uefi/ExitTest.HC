@@ -193,12 +193,17 @@ U32i efiapi TestRead(U64i at)
 
 U0 efiapi TestWrite(U64i at,U32i v)
 {//Bit 1 is cleared by writing 1, bit 3 can't be written, bit 7 reads as 0.
+ //Bit 8 is the test's: bit 1 stays.
   CTest *t=TEST;
+  U32i keep=~v;
   Trace(OP_WRITE,at,v,0);
   if (at!=0xFEB00000)
     t->count=v;
-  else if (t->dog!=0xFFFFFFFF)
-    t->dog=(t->dog&8)|(v&5)|(t->dog&2&~v);
+  else if (t->dog!=0xFFFFFFFF) {
+    if (t->dog&0x100)
+      keep=2;
+    t->dog=(t->dog&0x108)|(v&5)|(t->dog&2&keep);
+  }
 }
 
 U0 PutWide(CHAR16 *s)

@@ -1,8 +1,8 @@
 # What the kernel is told, and its test
 
 [M5](CALICO-C-UEFI.md#m5-prepare-the-handoff-without-switching-modes) reads the kernel and
-prepares everything it needs to know, in Calico C. Then the loader returns to the firmware:
-it doesn't start CalicOS yet. Images still start with `tools/uefi/loader.c`.
+prepares everything it needs to know, in Calico C. Images still start with
+`tools/uefi/loader.c`.
 
 | File in `src/System/Boot/UEFI` | Contents |
 |---|---|
@@ -10,7 +10,7 @@ it doesn't start CalicOS yet. Images still start with `tools/uefi/loader.c`.
 | LdrKernel.HC | Reading the kernel, to 0x7C00 or a buffer above 16 MB, and checking it |
 | LdrMap.HC | The memory map as E820 and E801 tables, and `LdrHandoff`, the rest |
 
-`LdrMapBuild` and `LdrHandoff` call no firmware, so M6 can use them after ExitBootServices.
+`LdrMapBuild` and `LdrHandoff` call no firmware, so they also run after ExitBootServices.
 They take the kernel's address, so they also work on a copy.
 
 `tools/check_kernel.py` compares the offsets in LdrKernel.HH and loader.c with KernelA.HH
@@ -24,20 +24,10 @@ and KStart32.HC, then checks a built kernel. `tools/build.sh` runs it on each bu
 - Two extra lines in the log, only when memory is left out: more than 256 ranges in the map,
   or more than 45 separate usable pieces.
 
-## Left for M6
+## Since M5
 
-- `LdrM5End` in Loader.HC is temporary. It makes the handoff in a copy of the kernel, says
-  where that is and gives the memory back. M6 replaces it, and must call `LdrSplashEnd` just
-  before the last map.
-- Page tables, and the log lines "CR3 ... GDT ... IDT", "Own page tables at" and "Map buffer".
-- Checks that the loader's image and stack aren't in memory that is cleared or written over.
-  M5 checks only its two buffers.
-- The final GetMemoryMap and ExitBootServices with retries. After them: CR3, moving a staged
-  kernel (`l->staged`, `l->kernel_at`) to 0x7C00, `LdrHandoff` with the final map, clearing
-  1 MB to `l->low_top`.
-- The white and green markers, USB and network DMA off, the watchdog. The log says "watchdog
-  armed" after TRYNEW, but nothing is armed.
-- The switch to 32 bits and the jump to `l->entry`.
+[M6](CALICO-C-M6.md) leaves the firmware and starts the kernel. The temporary ending, `LdrM5End`,
+is gone.
 
 ## Test
 
@@ -65,11 +55,10 @@ Read with its arguments, and the error text and number. The cases:
 Results are also checked against rules in the test itself: usable memory is exactly the
 firmware's, sorted, with a zero entry at the end, and nothing else in the kernel changed.
 
-**Both real loaders** then start under OVMF, six times each, once with low memory taken. The C
-loader's kernel stops at its first instruction. It must be equal to the Calico C loader's copy
-except for the memory tables, because the two maps differ a little. The map the Calico C
-loader used is read from its memory and given to the C functions, which must give its
-copy exactly.
+**Both real loaders** then start under OVMF, six times each, once with low memory taken. The
+kernel stops at its first instruction. In memory both must be equal except for the memory
+tables, because the two maps differ a little. The map the Calico C loader used is read from
+its memory and given to the C functions, which must give its kernel exactly.
 
 30 Dec 2026, image 73efae1 (full two-stage build): all 134 checks passed in 75 s. While
 writing the test, 14 deliberate mistakes in LdrMap.HC and LdrKernel.HC, one at a time, were

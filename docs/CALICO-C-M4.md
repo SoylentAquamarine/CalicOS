@@ -1,12 +1,11 @@
 # The loader up to ExitBootServices, and its test
 
 [M4](CALICO-C-UEFI.md#m4-port-everything-visible-before-exit) is the C loader's work
-before the kernel is read, in Calico C. It then returns to the firmware. Images still
-start with `tools/uefi/loader.c`.
+before the kernel is read, in Calico C. Images still start with `tools/uefi/loader.c`.
 
 | File in `src/System/Boot/UEFI` | Contents |
 |---|---|
-| Loader.HC | The project: `efi_main` and a temporary ending |
+| Loader.HC | The project: `efi_main` |
 | LdrState.HC | `CLdr`, the loader's variables, in zero-filled .data |
 | LdrText.HC | Text, log, start menu, Apple's console mode |
 | LdrFiles.HC | TOSLOAD.TXT, TRYNEW, finding the kernel, failures |
@@ -16,9 +15,8 @@ start with `tools/uefi/loader.c`.
 
 ## Since M4
 
-[M5](CALICO-C-M5.md) added reading the kernel, the memory map and what the kernel is told.
-It also replaced the temporary ending, `LdrM4End`, by `LdrM5End`. What is left for M6 is
-listed there.
+[M5](CALICO-C-M5.md) added reading the kernel, the memory map and what the kernel is told,
+and [M6](CALICO-C-M6.md) leaving the firmware and starting the kernel.
 
 If \VIDEONEW.TXT can't be deleted, both loaders now use the saved \VIDEO.TXT for that start.
 They used to ignore it.
@@ -33,8 +31,8 @@ About seven minutes. `--only menu-1,apple` runs some cases, `--again` skips the 
 works in `build/vm/efi-m4` on new disks and copies of OVMF_VARS.
 
 The image's own C loader and the new one start under OVMF with equal disks, variables and
-keys. The C loader is not modified. It gets the image's kernel with the 32-bit entry
-replaced by "write a letter to port E9 and stop", so its handoff can be read from memory.
+keys. Neither is modified. They get the image's kernel with the 32-bit entry
+replaced by "write a letter to port E9 and stop", so the handoff can be read from memory.
 For each start these must be equal:
 
 - TOSLOAD.TXT and the text on the console, up to "Loading kernel..." or to "Halted."
@@ -50,8 +48,7 @@ starts either loader. It writes down each SetVariable with its data, the console
 screen clearing, the GOP mode and the watchdog call, in order. These must be equal too.
 
 The cases also check their main result by themselves, in case both loaders are wrong.
-Three have no C counterpart: a key while the picture is up, the picture's time-out
-(shortened from 30 to 2 s), and the return to the firmware.
+One has no C counterpart: the picture's time-out, shortened from 30 to 2 s.
 
 30 Dec 2026, image 73efae1 (with M5): all 50 cases passed. Before that, image 120688d (full build): all 49. With deliberate mistakes in the
 colours, the variable attributes and the choice of mode, the five affected cases of six failed.
