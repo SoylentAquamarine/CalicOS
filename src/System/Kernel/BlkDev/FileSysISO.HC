@@ -5,6 +5,7 @@ class CISOScan
   I64 sector,left,pos,end;
   Bool multi;
   CUDFScan *udf; //iso_mode 3 only, see FileSysUDF.HC
+  U8 *want; //UDF: the one name being looked up
   U8 name[256],buf[DVD_BLK_SIZE],extra[DVD_BLK_SIZE];
 };
 
@@ -78,7 +79,7 @@ Bool ISONext(CDrv *dv,CISOScan *s,CDirEntry *de)
   CDateStruct ds;
   if (dv->iso_mode==3) {
     if (!s->udf) s->udf=UDFScanNew(dv,s->sector);
-    return UDFNext(dv,s->udf,s->name,de);
+    return UDFNext(dv,s->udf,s->name,de,s->want);
   }
   while (TRUE) {
     if (s->pos>=s->end) {
@@ -150,6 +151,7 @@ Bool ISOFileFind(CDrv *dv,I64 sector,U8 *name,CDirEntry *de,I64 flags)
 {
   CISOScan *s=ISOScanNew(sector);
   Bool res=FALSE;
+  s->want=name;
   while (ISONext(dv,s,de))
     if (!StrCmp(name,s->name) &&
           !(flags&FUF_JUST_DIRS && !(de->attr&RS_ATTR_DIR)) &&

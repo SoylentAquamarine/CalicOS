@@ -262,8 +262,9 @@ U0 UDFScanDel(CUDFScan *s)
   }
 }
 
-Bool UDFNext(CDrv *dv,CUDFScan *s,U8 *name,CDirEntry *de)
-{//Next file identifier that is a readable file or directory.
+Bool UDFNext(CDrv *dv,CUDFScan *s,U8 *name,CDirEntry *de,U8 *want=NULL)
+{//Next file identifier that is a readable file or directory. With want, only that name:
+ //a lookup then reads one file entry, not one for every name before it.
   U8 *p;
   I64 n,lfi,liu,sector;
   while (s->pos+38<=s->size) {
@@ -280,7 +281,7 @@ Bool UDFNext(CDrv *dv,CUDFScan *s,U8 *name,CDirEntry *de)
     s->pos+=n;
     //Skip deleted (4) and parent (8) identifiers.
     if (!(p[18]&0x0C) && !p[28](U16) && p[24](U32)<dv->udf_len &&
-	  UDFName(name,p+38+liu,lfi)) {
+	  UDFName(name,p+38+liu,lfi) && (!want || !StrCmp(want,name))) {
       sector=dv->udf_start+p[24](U32);
       if (!UDFLoad(dv,sector,&s->node))
 	PrintErr("UDF: damaged entry omitted: %s\n",name);
