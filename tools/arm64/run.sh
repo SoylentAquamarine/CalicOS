@@ -49,9 +49,9 @@ fi
 echo "== programs"
 mmd -D s -i "$C" ::/System/Arch 2>/dev/null
 put System/Arch/Arm64
-for f in Hello.IMG LangArm.IMG LangX86.TXT; do mdel -i "$C" ::/Temp/$f 2>/dev/null; rm -f "$OUT/$f"; done
+for f in Hello.IMG LangArm.IMG SysTest.IMG LangX86.TXT; do mdel -i "$C" ::/Temp/$f 2>/dev/null; rm -f "$OUT/$f"; done
 boot 2
-for f in Hello.IMG LangArm.IMG LangX86.TXT; do
+for f in Hello.IMG LangArm.IMG SysTest.IMG LangX86.TXT; do
   mcopy -n -i "$C" ::/Temp/$f "$OUT/$f" || { echo "$f wasn't made: see $OUT/step2.serial"; bad=1; }
 done
 [ -n "${bad:-}" ] && exit 1
@@ -61,6 +61,9 @@ arm() { timeout "${2:-20}" qemu-system-aarch64 -M virt -cpu cortex-a72 -m 512 -d
 echo "== start on ARM64"
 arm Hello || { echo "Hello didn't switch itself off"; exit 1; }
 cat "$OUT/Hello.serial"
+arm SysTest || echo "SysTest didn't switch itself off"
+cat "$OUT/SysTest.serial"
+grep -q "^SYSTEST PASS" "$OUT/SysTest.serial" || sysbad=1
 arm LangArm || echo "LangArm didn't switch itself off"
 tr -d '\r' < "$OUT/LangArm.serial" > "$OUT/LangArm.TXT"
 if cmp -s "$OUT/LangArm.TXT" "$OUT/LangX86.TXT"; then
@@ -69,3 +72,4 @@ else
   echo "language test: DIFFERENT (x86-64 left, ARM64 right)"
   diff "$OUT/LangX86.TXT" "$OUT/LangArm.TXT" | head -40; exit 1
 fi
+[ -z "${sysbad:-}" ] || { echo "system test: FAILED"; exit 1; }

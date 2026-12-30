@@ -109,3 +109,16 @@ _intern 0x76 I64 GetTSC();	//Generic timer, CNTVCT_EL0
 #define A64_SET_MAIR	0xD518A200
 #define A64_SET_TCR	0xD5182040
 #define A64_SET_TTBR0	0xD5182000
+
+#define A64_GET_ESR	0xD5385200	//Why an exception happened
+#define A64_GET_FAR	0xD5386000	//The address that caused it
+#define A64_SET_VBAR	0xD518C000
+#define A64_DC_CVAU	0xD50B7B20	//Write the cache line at X0 to memory
+#define A64_IC_IALLU	0xD508751F	//Forget cached instructions
+#define A64_SVC		0xD4000001	//SVC #0
+#define A64_BRK		0xD4200000	//BRK #0
+#define A64_IRQ_ON	0xD50342FF	//MSR DAIFCLR,#2
+#define A64_IRQ_OFF	0xD50342DF	//MSR DAIFSET,#2
+#define A64_GET_CNTFRQ	0xD53BE000	//Ticks of the timer in a second
+#define A64_SET_CNTVAL	0xD51BE300	//CNTV_TVAL_EL0: ticks until the interrupt
+#define A64_SET_CNTCTL	0xD51BE320	//CNTV_CTL_EL0: 1 is on

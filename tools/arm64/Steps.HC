@@ -54,6 +54,7 @@ U0 ArmSteps(I64)
   } else {
     n+=AsRun("A64Compile(\"C:/System/Arch/Arm64/Hello\",\"C:/Temp/Hello.IMG\");\n",1,"C:/Temp/Hello.IMG");
     n+=AsRun("A64Compile(\"C:/System/Arch/Arm64/LangArm\",\"C:/Temp/LangArm.IMG\");\n",2,"C:/Temp/LangArm.IMG");
+    n+=AsRun("A64Compile(\"C:/System/Arch/Arm64/SysTest\",\"C:/Temp/SysTest.IMG\");\n",4,"C:/Temp/SysTest.IMG");
     n+=AsRun("#include \"C:/System/Arch/Arm64/LangX86\"\n",3,"C:/Temp/LangX86.TXT");
   }
   Sleep(1500);

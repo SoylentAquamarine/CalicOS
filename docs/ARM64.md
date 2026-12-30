@@ -9,10 +9,11 @@ Started 30 December 2026 on branch `arm64/start`. It follows [ARCHITECTURE-SEPAR
 | 1. Audit | First version, below |
 | 2. Contracts | Draft, below |
 | 3. Split x86-64 along those lines | Not started. Needs changes in files other jobs use, so it waits for a good moment |
-| 4. ARM64 on a virtual board | Compiler makes ARM64 programs; they start in QEMU, with serial port and MMU. Next: exceptions, interrupts, timer, memory, tasks |
+| 4. ARM64 on a virtual board | Compiler makes ARM64 programs; they start in QEMU with serial port, MMU, exceptions, interrupts, timer, memory size and tasks that the timer switches. Next: the shared kernel's memory and tasks |
 | 5. Shared programs | Not started |
 
 **Tested:** `tools/arm64/run.sh BASE.raw`, 40 seconds. CalicOS in a virtual PC compiles its own compiler, then two ARM64 programs; QEMU's `virt` board (Cortex-A72) starts them. The language test, `src/System/Arch/Arm64/LangTest.HC`, prints 415 results, the same on both.
+`SysTest.HC` checks the rest: a wanted fault comes back, registers survive, two tasks take turns with `Yield`, three busy ones share the processor by timer with whole and F64 numbers intact. It was checked that the test fails when one register is restored wrongly. The full two-stage x86-64 build of the branch passed too (first version, c813742).
 **Not tested:** any real ARM64 computer, several processors, the `lock` forms with more than one.
 
 ## Using it
@@ -34,6 +35,18 @@ Different from x86-64:
 Refused for now, with an error: `Sin`, `Cos`, `Tan`, `ATan` and `` ` `` on F64 (x86-64 has instructions for these, ARM64 needs functions), F32, `interrupt` functions, `Fs` and `Gs`, port I/O, x86 `asm`, global variables on the heap. `asm {DU32 ...;}` works, for system instructions.
 
 It makes simple code: no variables in registers, no removal of repeated work.
+
+## The files
+
+| `System/Arch/Arm64/` | What | Contract |
+|---|---|---|
+| `Boot.HC` | Image header, first instructions | Boot handoff |
+| `Virt.HC`, `VirtIrq.HC` | The board: serial port, memory map, power, GIC, timer | Device memory, interrupts, time |
+| `Trap.HC` | Exception table, saves and restores all registers | Interrupts, tasks |
+| `Task.HC` | Smallest possible tasks, to prove the above. Will be replaced by the kernel's | Tasks |
+| `Fdt.HC` | Device tree: memory | Boot handoff |
+
+`Trap` returns the registers to go on with, so a task switch is only choosing another set. Interrupts are off inside it.
 
 ## Audit
 
@@ -74,8 +87,7 @@ What the shared part may ask of a processor or a board. Each becomes one header,
 
 ## Next steps
 
-1. Exception vectors and a register dump, so faults are readable
-2. GIC and generic timer; memory size from the device tree
-3. Memory allocator and tasks: the first shared kernel files compiled for both
-4. An AArch64 assembler in Calico C, for the few places that need it
-5. virtio disk, then a file system, then network
+1. The memory allocator and tasks from the kernel, compiled for both processors. This is the first file split between shared and x86-64 code, so it needs a moment when no other job changes those files
+2. An AArch64 assembler in Calico C, for the few places that need it
+3. virtio disk, then a file system, then network
+4. Several processors
