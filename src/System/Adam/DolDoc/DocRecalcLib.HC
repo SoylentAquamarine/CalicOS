@@ -257,3 +257,18 @@ U0 DocUpdateTaskDocs(CTask *task)
     WinScrollRestore(task,&saved_scroll);
   }
 }
+
+U0 DocPopUpPlace(CDoc *doc,CTask *task,I64 w,I64 h,I64 *_left,I64 *_top)
+{//A question or chooser that is as large as its text opens over the middle of the window that
+//asks. The size settles in a few rounds. From then on it stays where it is, or is dragged to.
+  CTask *p=task->parent_task;
+  I64 l,t;
+  if (doc->flags&DOCF_PLACED || !WinFramed(task) || !TaskValidate(p) || p->popup_task!=task)
+    return;
+  l=ClampI64((p->win_left+p->win_right-w)/2,1,MaxI64(1,TEXT_COLS-2-w));
+  t=ClampI64((p->win_top+p->win_bottom-h)/2,wf_top,MaxI64(wf_top,TEXT_ROWS-5-wf_bot-h));
+  if (l==task->win_left && t==task->win_top && task->win_right==l+w && task->win_bottom==t+h)
+    doc->flags|=DOCF_PLACED;
+  *_left=l;
+  *_top=t;
+}

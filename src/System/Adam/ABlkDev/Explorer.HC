@@ -491,6 +491,19 @@ U0 ExDropped(CExplorer *w)
   Free(dir);
 }
 
+U0 ExStill()
+{//The list is about to change: stop drawing it, and wait until the screen task is done with it.
+  if (Fs->draw_it) {
+    Fs->draw_it=NULL;
+    Refresh;
+  }
+}
+
+Bool ExKeeps(I64 key)
+{//Commands that ask in a window of their own. Files stays visible behind it.
+  return key=='-' || key=='v' || key=='x' || key==EX_DROP;
+}
+
 U0 ExCommand(CExplorer *w,I64 key)
 {
   CDirEntry *p=NULL;
@@ -560,6 +573,7 @@ U0 ExCommand(CExplorer *w,I64 key)
     case 'c':
     case 'x':
       if (p && (key=='c' || FMWriteCheck(w->path))) {
+	ExStill;
 	Free(w->clip);
 	w->clip=StrNew(p->full_name);
 	w->move=key=='x';
@@ -573,6 +587,7 @@ U0 ExCommand(CExplorer *w,I64 key)
       }
       dst=FMJoin(w->path,StrLastOcc(w->clip,"/")+1);
       if (FMTransfer(w->clip,dst,w->move) && w->move) {
+	ExStill;
 	Free(w->clip);
 	w->clip=NULL;
       }
@@ -580,6 +595,7 @@ U0 ExCommand(CExplorer *w,I64 key)
       break;
     default: return;
   }
+  ExStill;
   if (!Cd(w->path)) {
     Free(w->path);
     w->path=DirCur;
@@ -653,11 +669,22 @@ public U0 Explorer()
       Fs->win_inhibit=old_inhibit;
       Fs->user_data=old_data;
       if (key==CH_ESC || key==CH_SHIFT_ESC) break;
-      DocScroll(ON);
-      DocCursor(ON);
-      Fs->cur_menu=menu->next;	//What a file opens in has its own menu
+      if (ExKeeps(key)) {
+	w.drag=0;
+	Fs->user_data=&w;
+	Fs->draw_it=&ExDraw;
+      } else {
+	DocScroll(ON);
+	DocCursor(ON);
+	Fs->cur_menu=menu->next;	//What a file opens in has its own menu
+      }
       ExCommand(&w,key);
       Fs->cur_menu=menu;
+      if (ExKeeps(key)) {
+	ExStill;
+	Fs->user_data=old_data;
+	FlushMsgs;		//Clicks on Files while it was asking
+      }
       DocClear;
     }
   } catch

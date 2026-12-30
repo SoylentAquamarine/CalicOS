@@ -32,7 +32,7 @@ public U0 Guide(U8 *page="Guide")
 {//Show a help page in its own window. ESC closes it.
   U8 *name=MStrPrint("%s/%s.DD",guide_dir,page);
   if (FileFind(name))
-    PopUpPrint("WinTitle(\"Help: %s\");WinHorz(3,TEXT_COLS-4);WinVert(3,TEXT_ROWS-4);"
+    PopUpPrint("WinTallNew;WinTitle(\"Help: %s\");WinSize(17,75,10,46);"
 	  "Type(\"%s\");DocTop;View;",page,name);
   else
     PopUpOk("That help page doesn't exist.");
@@ -54,7 +54,11 @@ U0 GuidePic(CDC *dc,I64 x,I64 y,I64)
 }
 
 U0 GuideOpen(I64)
-{
-  Guide;
+{//In the Control Panel's own window
+  U8 *name=MStrPrint("%s/Guide.DD",guide_dir);
+  Type(name);
+  DocTop;
+  View;
+  Free(name);
 }
 SettingAdd("Help","How to use all of this",&GuidePic,&GuideOpen);

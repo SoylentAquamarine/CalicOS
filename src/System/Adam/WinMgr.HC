@@ -465,6 +465,18 @@ public U0 ProgHelp(U8 *filename=NULL)
   }
 }
 
+public U0 WinSize(I64 l,I64 r,I64 t,I64 b)
+{//Place and size of a new window, given for a screen of 640x480. On a larger screen it grows
+//along, up to 113 letters wide and 80 rows high: longer lines are hard to read.
+  I64 w=r-l,h=b-t,bottom=TEXT_ROWS-5-wf_bot;
+  w=MaxI64(w,MinI64(w*TEXT_COLS/80,112));
+  h=MaxI64(h,MinI64(h*TEXT_ROWS/60,80));
+  if (l+w>TEXT_COLS-3) l=MaxI64(1,TEXT_COLS-3-w);
+  if (t+h>bottom) t=MaxI64(wf_top,bottom-h);
+  WinHorz(l,MinI64(l+w,TEXT_COLS-2));
+  WinVert(t,MinI64(t+h,bottom));
+}
+
 public U0 WinTallNew()
 {//The current window gets the larger letters, if new windows have them (Tools > Larger Text).
   if (wf_new_tall)
@@ -482,7 +494,7 @@ public U0 WinTitle(U8 *st)
 U0 WFHelpOpen(U8 *file)
 {//A task of its own: the window manager can't wait. The page gets its own window.
   U8 *look=WinNewLook;
-  User("WinBorder(ON);WinHorz(17,75);WinVert(10,46);%sWinTitle(\"Help\");"
+  User("WinBorder(ON);WinSize(17,75,10,46);%sWinTitle(\"Help\");"
 	"DocClear;Type(\"%s\");DocTop;View;Exit;\n",look,file);
   Free(look);
   Free(file);

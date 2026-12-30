@@ -1307,6 +1307,7 @@ class CEdFileName
 #define DOCF_SUPERSCRIPT_MODE	0x400000000
 #define DOCF_SUBSCRIPT_MODE	0x800000000
 #define DOCF_UNDO_DIRTY		0x1000000000
+#define DOCF_PLACED		0x4000000000000000 //A pop-up that is in its place, see DocPopUpPlace
 
 #define DOCf_PLAIN_TEXT 	0
 #define DOCf_PLAIN_TEXT_TABS	1 //has '\t', not DOCT_TAB

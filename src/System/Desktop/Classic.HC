@@ -397,8 +397,7 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
 {//Start cmd in a standard window of its own (a new task): the desktop doesn't wait for it,
 //so the rest of the desktop stays usable. The window has a border, so it gets the standard
 //frame, and scroll bars; it closes when cmd ends.
-  I64 k=cdWinN++%5*2,
-	r=MinI64(73+k,TEXT_COLS-3);	//Stay on a small screen
+  I64 k=cdWinN++%5*2;
   U8 *look;
   cdTop=FALSE;
   if (!title) title=cdTitle;
@@ -407,9 +406,9 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
   else if (StrNCmp(cmd,"#include",8)) look=StrNew("WinTallNew;");	//Lists and reports
   else look=StrNew("");
   try
-    User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;%s"
+    User("WinBorder(ON);WinSize(%d,%d,%d,%d);Fs->title_src=TTS_LOCKED_CONST;%s"
 	  "StrCpy(Fs->task_title,\"%s\");DocClear;%s;Exit;\n",
-	  15+k,r,8+k,44+k,look,title,cmd);
+	  15+k,73+k,8+k,44+k,look,title,cmd);
   catch
     CDErr(cmd);
   Free(look);
@@ -825,7 +824,7 @@ U0 CDTerm()
   U8 *look=WinNewLook;
   cdTop=FALSE;
   try
-    User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
+    User("WinBorder(ON);WinSize(%d,%d,%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
 	  "StrCpy(Fs->task_title,\"Terminal\");%s"
 	  "DocClear;Type(\"::/System/Help/Start.DD\");Dir;\n",15+k,71+k,4+k,47+k,look);
   catch
@@ -865,7 +864,7 @@ U0 SMRun(I64 m,I64 i)
     case 0: cmd=smProgCmd[i]; t=smProg[i]; break;
     case 1: cmd=smDevCmd[i]; t=smDev[i]; break;
     case 3: cmd=smSysCmd[i]; t=smSys[i]; break;
-    case 4: CDOpenT("Help","Guide;"); return;
+    case 4: CDOpenT("Help","Type(\"::/System/Help/Guide.DD\");DocTop;View;"); return;
     case 5: CDTerm; return;
     case 6: cdShut=TRUE; sdSel=0; return;
     default: return;
