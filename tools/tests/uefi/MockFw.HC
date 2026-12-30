@@ -1,7 +1,8 @@
 // Test only: changes what the firmware answers, then starts \LOADER.EFI, the
 // C or the Calico C loader. Both get exactly the same mock. See efi_m4.py.
 //
-// \MOCK.BIN: one byte of MOCKm_ flags, then variables: U16 bytes of the name
+// \MOCK.BIN: one byte of MOCKm_ flags, one with the number of times the memory
+// map changes just before ExitBootServices, then variables: U16 bytes of the name
 // with its zero, U16 bytes of data, GUID, name, data. A name of 0 bytes ends it.
 // What the loader asks for goes to I/O port 0xE9, a line for each call.
 #include "::/System/Boot/UEFI/EFI.HH"
@@ -11,6 +12,7 @@
 #define MOCKm_CONCTL    8  //Apple's ConsoleControl protocol exists
 #define MOCKm_GOP       16 //A GOP with the modes below
 #define MOCKm_LOW       32 //Memory from 0x1000 up is taken, as on Apple's
+#define MOCKm_SLOW      64 //A disk that takes 3 s to read the kernel
 #define MOCK_MODES      4
 #define EFI_WRITE_PROTECTED 0x8000000000000008
 #define EFI_DEVICE_ERROR 0x8000000000000007
@@ -25,7 +27,7 @@ class CVar
 class CMock
 {
   CEfiSystem *st;
-  U64i flags;
+  U64i flags,stale;
   CEfiGop *real;
   CEfiConsoleControl con;
   CEfiGop gop;
@@ -34,6 +36,7 @@ class CMock
   EFI_STATUS efiapi (*clear)(CEfiTextOut *self);
   EFI_STATUS efiapi (*locate)(CEfiGuid *guid,U8 *registration,U8 **interface);
   EFI_STATUS efiapi (*pages)(UINTN type,UINTN mem_type,UINTN pages,U64i *addr);
+  EFI_STATUS efiapi (*exit)(EFI_HANDLE image,UINTN key);
   U8 path[1024],file[8192];
   CVar var[16];
 };
@@ -250,9 +253,23 @@ EFI_STATUS efiapi MockLocate(CEfiGuid *guid,U8 *registration,U8 **interface)
 
 EFI_STATUS efiapi MockPages(UINTN type,UINTN mem_type,UINTN pages,U64i *addr)
 {
+  if (MOCK->flags&MOCKm_SLOW && type==EFI_ALLOCATE_ADDRESS)
+    (*MOCK->st->BootServices->Stall)(3000000);
   if (MOCK->flags&MOCKm_LOW && type==EFI_ALLOCATE_ADDRESS)
     return EFI_NOT_FOUND;
   return (*MOCK->pages)(type,mem_type,pages,addr);
+}
+
+EFI_STATUS efiapi MockExit(EFI_HANDLE image,UINTN key)
+{//Allocating a page changes the map, so the real firmware refuses the old key.
+  CMock *k=MOCK;
+  U64i at=0xFFFFFFFF;
+  PutText(L"EXIT\n");
+  if (k->stale) {
+    k->stale--;
+    (*k->pages)(EFI_ALLOCATE_MAX,EFI_LOADER_DATA,1,&at);
+  }
+  return (*k->exit)(image,key);
 }
 
 U0 MockSetInfo(U64i n,U64i w,U64i h,U64i format)
@@ -289,7 +306,7 @@ U64i Config(EFI_HANDLE dev,CEfiBoot *bs)
   CEfiFileSystem *fs;
   CEfiFile *root,*f;
   CVar *v=&k->var[0];
-  U8 *p=k->file+1;
+  U8 *p=k->file+2;
   U64i n=8191,s;
   if (s=(*bs->HandleProtocol)(dev,EFI_GUID_SIMPLE_FS,&fs))
     return s;
@@ -302,6 +319,7 @@ U64i Config(EFI_HANDLE dev,CEfiBoot *bs)
   (*f->Close)(f);
   (*root->Close)(root);
   k->flags=k->file[0];
+  k->stale=k->file[1];
   while (p[0]) {
     v->name_size=p[0];
     v->data_size=p[2]|(p[3]<<8);
@@ -357,11 +375,13 @@ EFI_STATUS efiapi EFI_MAIN(EFI_HANDLE image,CEfiSystem *st)
   k->clear=out->ClearScreen;
   k->locate=bs->LocateProtocol;
   k->pages=bs->AllocatePages;
+  k->exit=bs->ExitBootServices;
   if (k->flags&MOCKm_APPLE)
     st->FirmwareVendor=L"Apple";
   out->ClearScreen=&MockClear;
   bs->LocateProtocol=&MockLocate;
   bs->AllocatePages=&MockPages;
+  bs->ExitBootServices=&MockExit;
   bs->SetWatchdogTimer=&MockDog;
   rt->GetVariable=&MockGet;
   rt->SetVariable=&MockSet;
