@@ -52,6 +52,25 @@ It needs no network. The result is `build/calicos-<revision>.raw`, which starts 
 | [bootstrap/](bootstrap/) | The compiler, kernel and loader the first build starts from |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How changes are made |
 
-## Credits
+## How it came about
 
-CalicOS grew out of [TempleOS](https://templeos.org/) 5.03, which Terry A. Davis wrote on his own and gave to the public domain. Calico C is based on his language, HolyC, and many of the games are his. See [NOTICE.md](NOTICE.md) for where everything came from, and [THIRD-PARTY.md](THIRD-PARTY.md) for other people's work. CalicOS is an independent project.
+CalicOS is made by Steve, who decides what it should be and tries it on his own computers, with Claude Code and Codex, two AI coding assistants, which write most of the code and check each other's work.
+
+| | |
+|---|---|
+| **December 24, 2026** | The start: reading the TempleOS source and running it in a virtual machine |
+| **December 25** | The first version of the desktop, and the first network code |
+| **December 26** | It starts on a modern PC from its own disk, and another computer can log in to it |
+| **December 27** | It gets its name, and its two cats |
+| **December 29** | The whole system builds from this project alone, without the internet |
+| **December 30** | It compiles its own start-up loader. SQLite is at step 11 of 18 |
+
+The day-to-day details are in the [progress notes](docs/progress/), mistakes included.
+
+## Credits: Terry A. Davis and TempleOS
+
+CalicOS stands on the work of Terry A. Davis. He spent years writing TempleOS, alone: a complete operating system, with its own language, compiler, graphics and games. Then he gave it to everyone, free, in the public domain. [TempleOS](https://templeos.org/) 5.03 is our starting point, and without it there would be no CalicOS.
+
+Terry's language is called HolyC. We carry it on under the name Calico C, and add what newer programs need. Around his system we're building drivers for today's hardware, a network, a desktop and protection between programs, and we're translating well-known free software, such as the SQLite database, into Calico C. Many of the games are still his.
+
+We started from the [source kept by the cia-foundation](https://github.com/cia-foundation/TempleOS). [NOTICE.md](NOTICE.md) says where everything came from, and [THIRD-PARTY.md](THIRD-PARTY.md) lists other people's work. CalicOS is an independent project.
