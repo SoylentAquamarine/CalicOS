@@ -696,7 +696,12 @@ I64 XPortReset(CXhci *h,I64 p)
   I64 off=0x400+p*0x10,v=XRd(h->op,off);
   if (!(v&1)) return 0;
   UsbLog("USB port %d: PORTSC %08X\n",p+1,v);
-  if (v&2 && v>>10&15>=4) return v>>10&15; //USB 3 link is already up
+  if (v&2 && v>>10&15>=4) {//USB 3 link is already up
+    //Clear the change flags, as below: else UsbHotPlug takes "connected at start-up" for a
+    //stick pulled out and put back, and the drive we started from loses its letter.
+    XWr(h->op,off,(v&0x0E00C3E0)|0x00FE0000);
+    return v>>10&15;
+  }
   XWr(h->op,off,(v&0x0E00C3E0)|0x10|0x00FE0000);
   XWait(h->op,off,1<<21,1<<21,0.5);
   v=XRd(h->op,off);
