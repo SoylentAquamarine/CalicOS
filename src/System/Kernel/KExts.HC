@@ -77,6 +77,7 @@ extern Bool ISOInit(CDrv *dv,I64 blk);
 extern Bool IsDbgMode();
 extern Bool IsDir(U8 *dir_name);
 extern Bool IsRaw();
+extern U0 SysLog(U8 *fmt,...);
 extern U0 JobCtrlInit(CJobCtrl *ctrl);
 extern U0 JobDel(CJob *tmpc);
 extern U0 JobQueDel(CJob *head);

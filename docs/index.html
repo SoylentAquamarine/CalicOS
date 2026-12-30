@@ -3,91 +3,181 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CalicOS</title>
-<meta name="description" content="CalicOS: a 64-bit operating system based on TempleOS, running on today's computers.">
+<title>CalicOS: a whole operating system on a USB stick</title>
+<meta name="description" content="CalicOS is a small, friendly operating system for real PCs, with a classic desktop. Start it from a USB stick, look around, and install it if you like it.">
+<meta property="og:title" content="CalicOS">
+<meta property="og:description" content="A small, friendly operating system for real PCs, with a classic desktop.">
+<meta property="og:image" content="https://soylentaquamarine.github.io/CalicOS/img/desktop.png">
 <link rel="icon" href="img/calico-cats.png">
 <style>
-:root{--orange:#c4622c;--black:#2b2b2d;--cream:#fdfbf4;--blue:#0000a8}
+:root{--teal:#00aaaa;--deep:#004f50;--orange:#c4622c;--ink:#1f1f21;--grey:#c3c3c3;--blue:#0000a0}
 *{box-sizing:border-box}
-body{margin:0;background:var(--cream);color:var(--black);font:18px/1.6 Georgia,serif}
-header{background:#000;color:#fff;text-align:center;padding:2rem 1.2rem 2.5rem}
-header img{max-width:26rem;width:90%;height:auto}
-header p{max-width:36rem;margin:1rem auto 0;font-size:1.1rem}
-.ver{display:inline-block;margin-top:1rem;padding:.2rem .8rem;border:2px solid var(--orange);color:#fff;font-family:"Courier New",monospace}
-main,footer{max-width:46rem;margin:auto}
-main{padding:1rem 1.2rem 3rem}
-h2{font-family:"Courier New",monospace;color:var(--orange);font-size:1.5rem;margin:3rem 0 .6rem;border-bottom:3px solid var(--black)}
-a{color:var(--orange)}
-figure{margin:1.5rem 0}
-figure img{width:100%;height:auto;border:4px solid var(--black);image-rendering:pixelated;display:block}
-figcaption{font-size:.9rem;margin-top:.4rem}
-.two{display:grid;grid-template-columns:3fr 2fr;gap:1rem;align-items:start}
-ul{padding-left:1.2rem}li{margin:.45rem 0}
-.cats{text-align:center;margin:3rem 0 1rem}
-.cats img{max-width:20rem;width:70%;height:auto}
-code,pre{font-family:"Courier New",monospace}
-pre{background:#f0ede4;padding:1rem;overflow-x:auto;font-size:.85rem;color:var(--blue)}
-footer{padding:1.5rem 1.2rem 3rem;border-top:3px solid var(--black);font-size:.95rem}
-@media(max-width:36rem){.two{grid-template-columns:1fr}}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:18px/1.6 Tahoma,Verdana,"DejaVu Sans",sans-serif}
+a{color:#a34a18}
+a:focus-visible{outline:3px dotted var(--ink);outline-offset:3px}
+img{height:auto;max-width:100%;display:block}
+.wrap{max-width:66rem;margin:auto;padding:0 1.4rem}
+
+.desk{background:var(--teal);padding:2.6rem 0 3rem}
+.desk .wrap{display:grid;grid-template-columns:5fr 7fr;gap:3rem;align-items:center}
+.desk img.logo{width:19rem;margin:0 0 1.4rem}
+h1{font-size:2.3rem;line-height:1.15;margin:0 0 .8rem;color:#00282a}
+.desk p{margin:0;color:#00282a;font-size:1.12rem}
+
+.win{margin:0;background:var(--grey);border:2px solid;border-color:#fff #444 #444 #fff;box-shadow:5px 5px 0 rgba(0,0,0,.35);padding:3px}
+.win figcaption{background:var(--blue);color:#fff;font-weight:700;font-size:.92rem;padding:.25rem .6rem;margin-bottom:3px}
+.win figcaption small{display:block;font-weight:400;font-size:.85rem}
+.win img{width:100%}
+
+.bar{position:sticky;top:0;z-index:2;background:var(--grey);border-top:2px solid #fff;border-bottom:2px solid #555}
+.bar .wrap{display:flex;gap:.5rem;padding-top:.35rem;padding-bottom:.35rem;overflow-x:auto}
+.bar a{flex:none;color:#000;text-decoration:none;font-weight:700;font-size:.92rem;padding:.3rem .9rem;background:var(--grey);border:2px solid;border-color:#fff #444 #444 #fff}
+.bar a:hover,.bar a:active{border-color:#444 #fff #fff #444}
+
+section{padding:3.6rem 0 0;scroll-margin-top:3rem}
+h2{font-size:1.7rem;line-height:1.2;margin:0 0 .8rem}
+section p,section li{max-width:44rem}
+.steps{list-style:none;counter-reset:s;padding:0;margin:1.6rem 0 0;display:grid;grid-template-columns:repeat(3,1fr);gap:2rem}
+.steps li{counter-increment:s;border-top:6px solid var(--orange);padding-top:.7rem}
+.steps li:nth-child(2){border-color:var(--ink)}
+.steps li:nth-child(3){border-color:var(--teal)}
+.steps b{display:block;font-size:1.15rem}
+.steps b::before{content:counter(s) ". "}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:2.2rem;margin-top:1.8rem}
+.state{display:grid;grid-template-columns:1fr 1fr;gap:3rem}
+.state h3{font-size:1.1rem;margin:0 0 .4rem}
+.state ul{margin:0;padding-left:1.2rem}
+.state li{margin:.45rem 0}
+pre{background:var(--blue);color:#fff;padding:1.1rem 1.3rem;overflow-x:auto;font:1rem/1.5 "Courier New",monospace;max-width:44rem}
+.time{display:grid;grid-template-columns:max-content 1fr;gap:.5rem 1.6rem;margin:1.4rem 0;max-width:44rem}
+.time dt{font-weight:700}
+.time dd{margin:0}
+footer{margin-top:4rem;background:var(--ink);color:#e6e3dd;padding:2.6rem 0 3rem;font-size:.95rem}
+footer .wrap{display:grid;grid-template-columns:auto 1fr;gap:2.4rem;align-items:start}
+footer img{width:11rem}
+footer h2{font-size:1.2rem}
+footer p{margin:.5rem 0;max-width:44rem}
+footer a{color:#f0a273}
+@media(max-width:52rem){
+.desk{padding-top:1.6rem}
+.desk .wrap,.steps,.shots,.state,footer .wrap{grid-template-columns:1fr}
+.desk .wrap{gap:1.8rem}
+.desk img.logo{width:15rem}
+h1{font-size:1.8rem}
+.time{grid-template-columns:1fr;gap:0}
+.time dd{margin-bottom:.8rem}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<header>
-<img src="img/calicos-logo.png" width="2112" height="1816" alt="CalicOS logo: two calico cats above the word CalicOS, its letters patched in orange, black and white">
-<p>A 64-bit operating system based on TempleOS, growing up to run on today's computers and networks.</p>
-<span class="ver">Version 0.1.0, based on TempleOS 5.03</span>
-</header>
-<main>
-
-<h2>What it is</h2>
-<p>TempleOS was written by Terry A. Davis: a whole operating system, with its own language (HolyC, which CalicOS continues as Calico C), compiler, file system, editor and graphics. He gave it to the public domain. CalicOS keeps what makes it special. Everything is written in HolyC, the command line is the compiler, and the whole system is small enough for one person to read. It adds what a computer needs today: drivers, a network, a desktop.</p>
-<figure><img src="img/desktop.png" width="640" height="480" alt="The CalicOS desktop: icons down the left, a CalicOS Tools window in the middle, a taskbar with a Start button and a clock"><figcaption>The CalicOS desktop, with its Start menu, taskbar and tools window.</figcaption></figure>
-
-<h2>What it does today</h2>
-<ul>
-<li><strong>Runs on real computers.</strong> An HP EliteDesk 705 G4, from its NVMe disk, and a 2009 MacBook Pro, which starts it by itself from its internal disk. It also runs in VirtualBox and QEMU.</li>
-<li><strong>Starts on UEFI and old BIOS machines</strong>, with its own UEFI loader and a boot menu that includes safe mode.</li>
-<li><strong>Disks:</strong> SATA, NVMe, IDE, USB sticks and SCSI adapters, with FAT32 and TempleOS's own RedSea file system.</li>
-<li><strong>USB 1.1, 2 and 3:</strong> keyboards, mice, trackpads, tablets and memory sticks. Sticks can be plugged in and pulled out while it runs.</li>
-<li><strong>Network:</strong> Intel, Realtek, NVIDIA, AMD and virtio cards, with automatic addresses, name lookups and a firewall. An SSH server written in Calico C lets you log in from another computer.</li>
-<li><strong>Sound:</strong> Sound Blaster 16, AC97 and Intel HD Audio.</li>
-<li><strong>Drivers for every device VirtualBox offers</strong>, each one tested.</li>
-<li><strong>A system log:</strong> messages from drivers go to Start &gt; System &gt; Messages instead of over the desktop.</li>
-<li><strong>The desktop:</strong> a Start menu with a calico cat, a taskbar, a Control Panel, and a manual with the specifications. The original TempleOS programs and games run, with their pictures repaired from the original disc.</li>
-</ul>
-
-<div class="two">
-<figure><img src="img/settings.png" width="326" height="480" loading="lazy" alt="The Settings folder with icons for mouse, keyboard, date and time, hardware, sound, network and about"><figcaption>Settings: each part of the system brings its own icon.</figcaption></figure>
+<header class="desk"><div class="wrap">
 <div>
-<h2 style="margin-top:1.5rem">Coming next</h2>
-<ul>
-<li>One standard window for every program: title bar with minimise, maximise and close, File / Tools / Help menus, scroll bars and a status bar (being built now)</li>
-<li>A simple file explorer, and an icon on the desktop for each USB drive</li>
-<li>A splash screen with the two cats while it starts</li>
-<li>Higher screen resolutions and full colour</li>
-<li>Walls between programs, so one can't crash the rest (the first step is in)</li>
-<li>Accounts and a login screen</li>
-</ul>
-<p>The full list is in the <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/ROADMAP.md">roadmap</a>.</p>
+<img class="logo" src="img/calicos-logo.png" width="2112" height="1816" alt="CalicOS, with two calico cats sitting on the name">
+<h1>A whole operating system on a USB stick</h1>
+<p>CalicOS is a small, friendly system for real PCs, with a desktop you already know how to use. It is built on TempleOS, by Terry A. Davis.</p>
 </div>
-</div>
+<figure class="win"><figcaption>The CalicOS desktop</figcaption>
+<img src="img/desktop.png" width="640" height="480" alt="The CalicOS desktop: icons for Terminal, Files, Games and Music on the left, the Start menu open, and a Files window with folders behind it"></figure>
+</div></header>
 
-<h2>Calico C at heart</h2>
-<p>There is no separate command language: you type Calico C, our name for TempleOS's HolyC, and it compiles and runs on the spot.</p>
+<nav class="bar" aria-label="On this page"><div class="wrap">
+<a href="#idea">The idea</a><a href="#look">Look around</a><a href="#today">What works</a><a href="#source">Read the code</a><a href="#try">Try it</a><a href="#story">The story</a>
+</div></nav>
+
+<main class="wrap">
+<section id="idea">
+<h2>Plug it in, start it up, keep it if you like it</h2>
+<p>We're building a complete operating system that one person can understand: a Start menu, windows, files, sound, a network, games. It should start on almost any PC, and it shouldn't need an account, a subscription or a big download.</p>
+<ol class="steps">
+<li><b>Start from the stick</b>The whole system runs from USB. Have a look around first.</li>
+<li><b>Install it</b>If you like it, put it on a computer of its own. The installer comes on the same stick.</li>
+<li><b>Switch on what you want</b>It starts simple. The network, remote access and the rest are there when you ask for them. This part is still being designed.</li>
+</ol>
+</section>
+
+<section id="look">
+<h2>Look around</h2>
+<div class="shots">
+<figure class="win"><figcaption>Control Panel: one place for every setting<small>New in CalicOS</small></figcaption><img src="img/settings.png" width="640" height="480" loading="lazy" alt="The Control Panel window with icons for mouse, keyboard, clock, hardware, sound, display, help, firewall and network"></figure>
+<figure class="win"><figcaption>Black Diamond<small>Written by Terry A. Davis, like all 35 games in CalicOS</small></figcaption><img src="img/game.png" width="640" height="480" loading="lazy" alt="A skier seen from behind, going downhill between green fir trees and grey rocks"></figure>
+<figure class="win"><figcaption>The terminal: type a line, and it runs<small>Terry's idea, from TempleOS: the command line is the compiler</small></figcaption><img src="img/terminal.png" width="640" height="480" loading="lazy" alt="A terminal window where a small Fibonacci function was typed and the answer, 832040, printed"></figure>
+<figure class="win"><figcaption>Start menu, system tools and installer<small>New in CalicOS, around Terry's system</small></figcaption><img src="img/system-menu.png" width="640" height="480" loading="lazy" alt="The Start menu open at System, listing the task manager, messages, memory, USB devices, network status, packet viewer and Install CalicOS"></figure>
+</div>
+</section>
+
+<section id="today">
+<h2>What works today</h2>
+<p>CalicOS is young: version 0.1.0, and it changes every day. Don't put it on a computer that holds anything you need.</p>
+<div class="state">
+<div><h3>Running on our own two computers</h3>
+<ul>
+<li>An HP EliteDesk with a Ryzen processor, and a 2009 MacBook Pro. Both start CalicOS from their own disk</li>
+<li>SATA and NVMe disks, USB keyboards, mice and sticks</li>
+<li>Wired network, with a firewall, and logging in from another computer over SSH</li>
+<li>The desktop, the file browser, the music program and the games</li>
+</ul></div>
+<div><h3>New, and so far only tried in an emulator</h3>
+<ul>
+<li>Smooth lettering, full-color icons and larger screens</li>
+<li>Programs that can't touch the rest of the system</li>
+<li>A repaired installer, and a start-up loader written in our own language</li>
+<li>Drivers for many more disks and network and sound cards</li>
+</ul></div>
+<div><h3>Being built</h3>
+<ul>
+<li>Updates that undo themselves when something goes wrong</li>
+<li>A built-in database, translated from SQLite</li>
+<li>A version for ARM processors</li>
+</ul></div>
+<div><h3>Planned</h3>
+<ul>
+<li>User accounts, and programs that ask before they use your files or the network</li>
+<li>Drive encryption, Wi-Fi, a web browser</li>
+<li>An Atari 2600 emulator, because computers should be fun</li>
+</ul></div>
+</div>
+<p>Every step is in the <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/ROADMAP.md">roadmap</a>, and the <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/docs/HARDWARE.md">hardware list</a> says what was tested on which computer.</p>
+</section>
+
+<section id="source">
+<h2>You can read all of it</h2>
+<p>Terry A. Davis wrote TempleOS so that one person could read and understand all of it, and we want to keep that. The kernel, the drivers, the desktop and the games are written in one language, which he invented, and the source comes with the system. The command line is the compiler: type a line of code and it runs.</p>
 <pre>I64 Fib(I64 n){if(n&lt;2)return n;return Fib(n-1)+Fib(n-2);}
 "Fib(30)=%d\n",Fib(30);</pre>
+<p>CalicOS even compiles itself. More about the language is in the <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/docs/CALICO-C.md">Calico C guide</a>.</p>
+</section>
 
-<h2>Go deeper</h2>
-<ul>
-<li><a href="https://github.com/SoylentAquamarine/CalicOS">The CalicOS source code</a></li>
-<li><a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/ROADMAP.md">Roadmap</a> and <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/CHANGELOG.md">changelog</a></li>
-<li><a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/docs/ANALYSIS.md">How TempleOS works inside</a>, with file names</li>
-</ul>
-
-<div class="cats"><img src="img/calico-cats.png" width="2664" height="2048" loading="lazy" alt="Two calico cats sitting side by side, one awake and one with its eyes closed"></div>
+<section id="try">
+<h2>Try it</h2>
+<p>There is no ready-made download yet. We want the installer tested on more real computers first. If you're at home on Linux, you can <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/docs/BUILD.md">build your own stick</a> today with one command.</p>
+<p>The <a href="https://github.com/SoylentAquamarine/CalicOS">whole project is on GitHub</a>. Found a problem, or got it running on something odd? <a href="https://github.com/SoylentAquamarine/CalicOS/issues">Tell us there</a>.</p>
+</section>
+<section id="story">
+<h2>How it came about</h2>
+<p>CalicOS is a new name and a new chapter for TempleOS. Everything up to our starting point, December 24, 2026, is the work of Terry A. Davis. We're simply trying to grow it into something bigger. The credit we'd like is for building on his work, not for the work itself.</p>
+<p>CalicOS is made by Steve, who decides what it should be and tries it on his own computers, with Claude Code and Codex, two AI coding assistants, which write most of the code and check each other's work.</p>
+<dl class="time">
+<dt>December 24, 2026</dt><dd>The start: reading the TempleOS source and running it in a virtual machine</dd>
+<dt>December 25</dt><dd>The first version of the desktop, and the first network code</dd>
+<dt>December 26</dt><dd>It starts on a modern PC from its own disk, and another computer can log in to it</dd>
+<dt>December 27</dt><dd>It gets its name, and its two cats</dd>
+<dt>December 29</dt><dd>The whole system builds from this project alone, without the internet</dd>
+<dt>December 30</dt><dd>It compiles its own start-up loader. SQLite is at step 11 of 18</dd>
+</dl>
+<p>The day-to-day details are in the <a href="https://github.com/SoylentAquamarine/CalicOS/tree/main/docs/progress">progress notes</a>, mistakes included.</p>
+</section>
 </main>
-<footer>
-<p>CalicOS is based on <a href="https://templeos.org/">TempleOS</a> by Terry A. Davis, built from the <a href="https://github.com/cia-foundation/TempleOS">cia-foundation source archive</a>. It is an independent project.</p>
-</footer>
+
+<footer><div class="wrap">
+<img src="img/calico-cats.png" width="2664" height="2048" alt="The two CalicOS cats, one awake and one asleep">
+<div>
+<h2>Credits: Terry A. Davis and TempleOS</h2>
+<p>CalicOS stands on the work of Terry A. Davis. He spent years writing TempleOS, alone: a complete operating system, with its own language, compiler, graphics and games. Then he gave it to everyone, free, in the public domain. <a href="https://templeos.org/">TempleOS</a> 5.03 is our starting point, and without it there would be no CalicOS.</p>
+<p>Terry's language is called HolyC. We carry it on under the name Calico C, and add what newer programs need. Around his system we're building drivers for today's hardware, a network, a desktop and protection between programs, and we're translating well-known free software, such as the SQLite database, into Calico C. All 35 games are his.</p>
+<p>We started from the <a href="https://github.com/cia-foundation/TempleOS">source kept by the cia-foundation</a>. Other people's work is listed in <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/THIRD-PARTY.md">Third-party work</a>. CalicOS is an independent project.</p>
+</div>
+</div></footer>
 </body>
 </html>
