@@ -89,6 +89,18 @@ This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#
 | 1024x768 | 0.2 ms | 4.2 to 4.3 ms |
 | 1920x1080 | 0.6 ms | 13.1 to 13.3 ms |
 
+**The whole frame, 30 December 2026, desktop open and nothing changing** (milliseconds, QEMU, UEFI start):
+
+| Step | 640x480 before | after | 1920x1080 before | after |
+|---|---|---|---|---|
+| Text background and letters | 0.05 | 0.05 | 0.34 | 0.34 |
+| Windows and desktop | 0.51 | 0.48 | 0.74 | 0.73 |
+| Graphics layer laid over it | 0.19 | 0.03 | 1.32 | 0.26 |
+| To the screen, changed dots only | 0.35 | 0.06 | 1.20 | 0.33 |
+| **Together** | **1.1** | **0.6** | **3.6** | **1.7** |
+
+The last two compare 8 dots at a time. Checked against a forced full redraw after opening, hiding and typing in windows: only the blinking cursor differed.
+
 There are 33 ms between two updates. The desktop, taskbar and terminal fill the screen at all three sizes, set with `VIDEO.TXT`. In a VM the framebuffer is ordinary memory, so this says nothing about a full redraw on a real machine. Write-combining memory has to be judged on the HP or the MacBook.
 
 ### B. On the HP and the MacBook Pro

@@ -76,15 +76,29 @@ U0 EfiFbFlush()
 
 Bool efi_first_frame=TRUE;
 
+I64 EfiFbSame(I64 *_src,I64 *_cache,I64 n,I64 marks)
+{//How many groups of 8 pixels, up to n, are unchanged? One with a bit of marks set is not
+//counted. Pointers must not be in R12 or R13: the compiler can't use those for them.
+  I64 reg RSI *src=_src,reg RDI *cache=_cache,reg R12 i=0,reg R13 c;
+  while (i<n) {
+    c=*src++;
+    if (c!=*cache++ || c&marks)
+      break;
+    i++;
+  }
+  return i;
+}
+
 U0 EfiFbUpdate()
 {//8-bit gr.dc2 -> 32-bit framebuffer, enlarged to fill the screen (shape kept) and centred.
 //Each drawing pixel covers screen columns efi_cx[x]..efi_cx[x+1]-1 and rows
 //efi_ry[y]..efi_ry[y+1]-1. Only pixels that changed since the last update are written, and 8 unchanged pixels
 //are skipped with one compare (video step 5).
-  I64 x,y,i,j,c,y0,y1,x0,x1,pitch=efi_fb->pitch*4;
+  I64 x,y,i,j,c,y0,y1,x0,x1,pitch=efi_fb->pitch*4,marks;
   U8 *src,*cache=efi_cache,*row;
   U32 v,*p,*t,*shown;
-  Bool dirty;
+  I64 *a,*b;	//Two full-colour pixels at a time
+  Bool dirty,same;
   if (efi_first_frame) {
     efi_first_frame=FALSE;
     //Only clear the letterbox. The first full update replaces the picture itself.
@@ -110,8 +124,24 @@ U0 EfiFbUpdate()
     gr32_dirty[y]=0;
     t=gr32+y*GR_WIDTH;
     shown=gr32_shown+y*GR_WIDTH;
+    marks=0;
+    if (dirty) marks=0x8080808080808080;	//TC_MARK 8 times: gr32 must be compared too
     for (x=0;x<GR_WIDTH;x++) {
-      if (!dirty && !(x&7) && *src(U64 *)==*cache(U64 *)) {	//8 unchanged pixels: skip them
+      if (!(x&7)) {
+	i=EfiFbSame(src,cache,(GR_WIDTH-x)>>3,marks)<<3;
+	src+=i;
+	cache+=i;
+	x+=i;
+	if (x>=GR_WIDTH) break;
+      }
+      same=FALSE;
+      if (dirty && !(x&7) && *src(I64 *)==*cache(I64 *)) {	//Full colour: is it the same one?
+	a=t+x;
+	b=shown+x;
+	if (*a==*b && a[1]==b[1] && a[2]==b[2] && a[3]==b[3])
+	  same=TRUE;
+      }
+      if (same) {
 	src+=8;
 	cache+=8;
 	x+=7;

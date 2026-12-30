@@ -345,22 +345,24 @@ def run_group(name, image, work, opt):
     disks, vm = {}, None
     try:
         boot = overlay(image, out, sata=not group.usb)
-        args = ['-drive', 'id=boot,if=none,format=qcow2,file=%s' % boot]
+        # cache=unsafe: CalicOS flushes the disk after every write, and QEMU would push each one out
+        # to this PC's disk. These disks are thrown away.
+        args = ['-drive', 'id=boot,if=none,format=qcow2,cache=unsafe,file=%s' % boot]
         if group.usb:
             shutil.copy(opt.firmware / 'OVMF_VARS.4m.fd', out / 'vars.fd')
             args += ['-drive', 'if=pflash,format=raw,readonly=on,file=%s'
                      % (opt.firmware / 'OVMF_CODE.4m.fd'),
-                     '-drive', 'if=pflash,format=raw,file=%s' % (out / 'vars.fd'),
+                     '-drive', 'if=pflash,format=raw,cache=unsafe,file=%s' % (out / 'vars.fd'),
                      # p3=0: a controller without SuperSpeed ports, so the stick runs at USB 2
                      '-device', 'qemu-xhci,id=xhci' + (',p3=0' if group.usb == 2 else ''),
                      '-device', 'usb-storage,bus=xhci.0,drive=boot,bootindex=1']
         else:
             args += ['-device', 'ide-hd,drive=boot,bus=ide.0']
-        args += ['-drive', 'id=script,if=none,format=raw,file=%s' % script_disk(out, group),
+        args += ['-drive', 'id=script,if=none,format=raw,cache=unsafe,file=%s' % script_disk(out, group),
                  '-device', 'ide-hd,drive=script,bus=ide.1']
         for port, kind in enumerate(group.fixtures, 2):
             disks[kind] = fixture(kind, out)
-            args += ['-drive', 'id=%s,if=none,format=raw,file=%s%s'
+            args += ['-drive', 'id=%s,if=none,format=raw,cache=unsafe,file=%s%s'
                      % (kind, disks[kind], ',readonly=on' if kind == 'iso' else ''),
                      '-device', '%s,drive=%s,bus=ide.%d'
                      % ('ide-cd' if kind == 'iso' else 'ide-hd', kind, port)]

@@ -52,7 +52,7 @@ start)
   qemu-system-x86_64 -machine q35 $ACC -smp 2 -m 2048 \
     -drive if=pflash,format=raw,readonly=on,file=$FW/OVMF_CODE.4m.fd \
     -drive if=pflash,format=raw,file="$OUT/vars.fd" \
-    -drive id=boot,if=none,format=qcow2,file="$OUT/disk.qcow2",cache=writethrough \
+    -drive id=boot,if=none,format=qcow2,file="$OUT/disk.qcow2",cache=unsafe \
     -device ide-hd,drive=boot,bus=ide.0 \
     -netdev user,id=net0,net=10.77.0.0/24,hostfwd=tcp:127.0.0.1:2240-:22 \
     -display none -monitor unix:"$OUT/mon.sock",server,nowait \

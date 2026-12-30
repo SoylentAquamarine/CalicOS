@@ -195,7 +195,7 @@ def compile_jobs(image, work, jobs, files):
     for path, target in files:
         run("mcopy", "-o", "-i", drive, path, target)
     text = qemu(work, "compile", r"EV-DONE \d", 150, "-smp", 2, "-m", 2048, "-drive",
-                f"id=d0,if=none,format=raw,file={disk},cache=writethrough",
+                f"id=d0,if=none,format=raw,file={disk},cache=unsafe",
                 "-device", "ide-hd,drive=d0,bus=ide.0")
     if "EV-DONE 1" not in text:
         sys.exit(f"the compile VM did not finish: {text[-300:]!r}")
@@ -263,7 +263,7 @@ def main():
         shutil.copy(FW / "OVMF_VARS.4m.fd", work / f"{name}.fd")
         text = qemu(work, name, "BootManagerMenuApp|M3 FAIL", 60, "-m", 256, "-drive",
                     f"if=pflash,format=raw,readonly=on,file={FW}/OVMF_CODE.4m.fd", "-drive",
-                    f"if=pflash,format=raw,file={work}/{name}.fd", "-drive",
+                    f"if=pflash,format=raw,cache=unsafe,file={work}/{name}.fd", "-drive",
                     f"format=raw,file=fat:rw:{esp}")
         report(name, shown in text and "BootManagerMenuApp" in text,
                f"{detail}; OVMF: {shown!r} {'shown' if shown in text else 'MISSING'}, "
