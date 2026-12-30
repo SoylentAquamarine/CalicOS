@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Does a built image start with its own Calico C loader, and an installed disk too? (docs/CALICO-C-M7.md)
+
+  python3 tools/tests/efi_m7.py build/calicos-REV.raw [--only sata,nvme]
+  python3 tools/tests/efi_m7.py build/calicos-REV-loaderc.raw --only sata,usb     which loader? The C one
+
+Parts: compile (CalicOS compiles Loader.HC again: the same bytes as in the image), sata, nvme, usb (a
+UEFI start from that kind of disk to the desktop), install-nvme, install-sata (the installer, from the
+image as a USB stick to an empty disk, then a start from that disk alone). Exit 0: all passed.
+
+Which loader ran? At the kernel's first instruction the VM stands still, and all of the loader's code in
+memory is compared with the file, with the addresses in it moved as the firmware moves them. IMAGE is
+only read. It needs no clang. One VM of 2 GB at a time.
+"""
+import argparse
+import io
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import sys
+import time
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools import loader_file  # noqa: E402
+from tools.qemu.desktop import is_desktop  # noqa: E402
+from tools.qtype import key  # noqa: E402
+from tools.tests import efi_m4  # noqa: E402
+from tools.tests.efi_m4 import Case, plain  # noqa: E402
+from tools.tests.efi_m5 import Report  # noqa: E402
+from tools.tests.efi_m6 import Gdb, registers, spin  # noqa: E402
+from tools.tests.efi_vm import DIR, FW, compile_jobs, run  # noqa: E402
+
+WORK = ROOT / "build/vm/efi-m7"
+GB = 1 << 30
+USB = b"CALICOS-DEV-USB!"
+PARTS = ("compile", "sata", "nvme", "usb", "install-nvme", "install-sata")
+
+
+def in_memory(data, base):
+    """The first section (the code) of loader DATA as the firmware puts it at BASE: (address, bytes)."""
+    pe, = struct.unpack_from("<I", data, 60)
+    count, = struct.unpack_from("<H", data, pe + 6)
+    optional, = struct.unpack_from("<H", data, pe + 20)
+    prefer, = struct.unpack_from("<Q", data, pe + 24 + 24)
+    sections = []
+    for i in range(count):
+        size, va, raw, at = struct.unpack_from("<4I", data, pe + 24 + optional + 40*i + 8)
+        sections.append((va, min(size, raw), at))
+    va, size, at = sections[0]
+    code = bytearray(data[at:at+size])
+    table, length = struct.unpack_from("<II", data, pe + 24 + 112 + 8*5)
+    place = next((a + table - v for v, s, a in sections if v <= table < v + s), None)
+    end = (place or 0) + length
+    while place is not None and place < end:
+        page, span = struct.unpack_from("<II", data, place)
+        for p in range(place + 8, place + span, 2):
+            item, = struct.unpack_from("<H", data, p)
+            site = page + (item & 4095) - va
+            if item >> 12 == 10 and 0 <= site <= size - 8:
+                struct.pack_into("<Q", code, site, struct.unpack_from("<Q", code, site)[0] + base - prefer)
+        place += span
+    return base + va, bytes(code)
+
+
+def desktop(vm):
+    raw = vm.screen()
+    return bool(raw) and is_desktop(Image.open(io.BytesIO(raw)).convert("RGB"))
+
+
+def case(disk, *extra):
+    return Case("1", disk=disk, memory=2048, extra=("-smp", "2", *extra))
+
+
+def new_vars():
+    fd = WORK / "vars.fd"
+    shutil.copy(FW / "OVMF_VARS.4m.fd", fd)
+    fd.chmod(0o644)
+    return fd
+
+
+def start(name, disk, kind, loader, drives):
+    """Start DISK alone to the desktop. DRIVES: where the loader's log may be. Returns what is wrong."""
+    c = case(kind, "-gdb", f"unix:{WORK}/vm/gdb,server=on,wait=off")
+    for drive in drives:
+        efi_m4.mtools("mdel", "-i", drive, "::/TOSLOAD.TXT")
+    kernel = loader_file.read(drives[0], "Kernel.BIN.C")
+    _, entry = spin(kernel, b"K")
+    with efi_m4.Vm(name, disk, new_vars(), c, reboot=True) as vm:
+        if not vm.wait(90, lambda: "in 5 s):" in vm.text()):
+            return [f"no menu: {plain(vm.text())[-200:]!r}"]
+        gdb = Gdb(vm.dir / "gdb")
+        gdb(f"Z1,{0x7C20 + entry:x},1")
+        gdb("c", False)
+        vm.keys("1")
+        gdb.reply()
+        regs, bad = registers(vm), []
+        if regs.get("EIP") != entry or regs["CS"][0] != 0x20:
+            bad.append(f"stopped somewhere else: {regs}")
+        logs = [x for x in (loader_file.read(d, "TOSLOAD.TXT") for d in drives) if x]
+        if len(logs) != 1:
+            return bad + [f"{len(logs)} new loader logs on the disk"]
+        base = int(re.search(rb"Loader at 0x(\w+)", logs[0])[1], 16)
+        at, code = in_memory(loader, base)
+        got = vm.memory(at, len(code))
+        same = got == code
+        print(f"     {name}: {len(code)} bytes of code at {at:#x}: {'the same' if same else 'NOT the same'} as the file",
+              flush=True)
+        if not same:
+            bad.append(f"another loader is in memory ({sum(a != b for a, b in zip(got, code))} bytes differ)")
+        gdb(f"z1,{0x7C20 + entry:x},1")
+        gdb.close()
+        if not vm.wait(120, lambda: desktop(vm)):
+            bad.append("no desktop")
+        shutil.copy(vm.dir / "screen.ppm", WORK / f"{name}.ppm")
+        return bad
+
+
+def copy_for(image, tag):
+    """A copy of the image whose kernels look for their disk where QEMU has it."""
+    disk = WORK / "disk.raw"
+    run("cp", "--sparse=always", "--reflink=auto", image, disk)
+    c, _, e = drives = loader_file.drives(disk)
+    if tag != USB:
+        for drive in (c, e):
+            kernel = loader_file.read(drive, "Kernel.BIN.C")
+            assert kernel.count(USB) == 1
+            loader_file.write(drive, "Kernel.BIN.C", kernel.replace(USB, tag))
+    return disk, [drives[0], drives[2]]
+
+
+def install(image, kind):
+    """The installer from the image as a USB stick to an empty 40 GB disk. Returns (disk, what is wrong)."""
+    stick, _ = copy_for(image, USB)
+    target = WORK / "target.raw"
+    target.write_bytes(b"")
+    os.truncate(target, 40 * GB)
+    device = "nvme,serial=empty,drive=t0" if kind == "nvme" else "ide-hd,drive=t0,bus=ide.0"
+    c = case("removable", "-drive", f"id=t0,if=none,format=raw,cache=unsafe,file={target}", "-device", device)
+    with efi_m4.Vm(f"install-{kind}", stick, new_vars(), c) as vm:
+        def type_(text):
+            for ch in text:
+                vm.monitor("sendkey " + key(ch))
+                time.sleep(0.15)
+        if not vm.wait(120, lambda: desktop(vm)):
+            return target, ["the stick did not start"]
+        time.sleep(6)
+        type_("\n")
+        time.sleep(5)
+        type_('#include "::/System/Install/Install";\n')
+        time.sleep(15)
+        type_(kind[0])
+        time.sleep(3)
+        type_("YES\n")
+        time.sleep(5)
+        # Typed ahead: runs when the installer has ended, and says how.
+        seen = len(vm.text())
+        type_("OutU8(0x3F8,'A'+nvi_ok);\n")
+        done = vm.wait(600, lambda: re.search("[AB]", vm.text()[seen:]))
+        desktop(vm)
+        shutil.copy(vm.dir / "screen.ppm", WORK / f"install-{kind}-run.ppm")
+        if not done or "B" not in vm.text()[seen:]:
+            return target, ["the installer did not finish" if not done else "the installer says FAILED"]
+        time.sleep(3)  # let the disk caches go out
+    return target, []
+
+
+def installed(report, image, kind, loader):
+    disk, bad = install(image, kind)
+    report(f"install-{kind} - the installer ran to its end", bad)
+    if bad:
+        return
+    mac = ["System/Library/CoreServices/boot.efi"] if kind == "sata" else []
+    if kind == "sata":  # GPT, one partition
+        drives, wanted = [f"{disk}@@{2048*512}"], [[efi_m4.K, loader_file.PLACE, *mac]]
+    else:
+        c, d, e = loader_file.drives(disk)
+        drives, wanted = [c, e], [[loader_file.PLACE], [loader_file.PLACE]]
+        if loader_file.copies(d):
+            bad.append("a loader on D:")
+    for drive, names in zip(drives, wanted):
+        found = loader_file.copies(drive)
+        names = [n for n in names if n != efi_m4.K]
+        if sorted(n.upper() for n in found) != sorted(n.upper() for n in names):
+            bad.append(f"loaders at {sorted(found)}, expected {names}")
+        bad += [f"{n} is not the image's loader" for n, data in found.items() if data != loader]
+    if loader_file.read(drives[0], "mach_kernel") is None:
+        bad.append("no mach_kernel")
+    if kind == "sata" and loader_file.read(drives[0], "System/Library/CoreServices/SystemVersion.plist") is None:
+        bad.append("no SystemVersion.plist")
+    report(f"install-{kind} - every loader on the new disk is the image's", bad)
+    report(f"install-{kind} - UEFI start from the new disk alone",
+           start(f"installed-{kind}", disk, "nvme" if kind == "nvme" else "fixed", loader, drives))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("image", type=Path)
+    parser.add_argument("--only", help="names of parts, with commas: " + ", ".join(PARTS))
+    args = parser.parse_args()
+    wanted = args.only.split(",") if args.only else PARTS
+    if unknown := set(wanted) - set(PARTS):
+        parser.error(f"unknown parts: {unknown}")
+    image = args.image.resolve()
+    shutil.rmtree(WORK, ignore_errors=True)
+    WORK.mkdir(parents=True)
+    efi_m4.WORK = WORK
+    begun, report = time.time(), Report()
+    c, _, e = loader_file.drives(image)
+    loader = loader_file.read(c, loader_file.PLACE)
+    try:
+        loader_file.loader(loader or b"", "the image's loader")
+        ours = "the Calico C loader"
+    except loader_file.Bad as error:
+        ours = f"NOT the Calico C loader ({error})"
+    print("     the image has", ours, flush=True)
+    report("the image's two loaders are the same", [] if loader and loader == loader_file.read(e, loader_file.PLACE)
+           else ["they differ or are missing"])
+    if "compile" in wanted:
+        code, log = compile_jobs(image, WORK, [("again", DIR + "Loader.HC", "efi_main")], [])["again"]
+        bad = [f"did not compile: {log[-500:]}"] if code != 0 else []
+        if not bad and (WORK / "again.EFI").read_bytes() != loader:
+            bad.append("compiled again, the loader is another file")
+        report("compile - compiled again, the same bytes", bad)
+        (WORK / "guest.raw").unlink(missing_ok=True)
+    for name, kind, tag in (("sata", "fixed", b"CALICOS-DEV-SATA"), ("nvme", "nvme", b"CALICOS-DEV-NVME"),
+                            ("usb", "removable", USB)):
+        if name in wanted:
+            disk, drives = copy_for(image, tag)
+            report(f"{name} - UEFI start to the desktop, with the image's loader", start(name, disk, kind, loader, drives))
+    for kind in ("nvme", "sata"):
+        if f"install-{kind}" in wanted:
+            installed(report, image, kind, loader)
+    print(f"{report.failed} of {report.count} failed" if report.failed else f"all {report.count} passed",
+          f"in {time.time()-begun:.0f} s")
+    for path in (*WORK.glob("*.raw"), *WORK.glob("*.fd")):
+        path.unlink()
+    shutil.rmtree(WORK / "vm", ignore_errors=True)
+    return bool(report.failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -596,7 +596,7 @@ def judge(report, name, case, c, ours):
 
 
 def build(image):
-    """Compile in CalicOS. Take the C loader and the kernel from the image."""
+    """Compile the Calico C files in CalicOS and the C loader here. The kernel is the image's."""
     here = Path(__file__).parent / "uefi"
     jobs = [("calico", DIR + "Loader.HC", "efi_main"), ("hand", "::/Temp/HandTest.HC", "efi_main"),
             ("mock", "::/Temp/MockFw.HC", "EFI_MAIN")]
@@ -606,8 +606,8 @@ def build(image):
         if code != 0:
             sys.exit(f"{name} did not compile ({code}): {log[-1500:]}")
         print("ok   compile", name, "-", check((WORK / f"{name}.EFI").read_bytes()), flush=True)
-    for name, target in (("EFI/BOOT/BOOTX64.EFI", "c.EFI"), ("Kernel.BIN.C", "kernel.bin")):
-        run("mcopy", "-n", "-o", "-i", f"{image}@@{efi_m4.ESP}", f"::/{name}", WORK / target)
+    efi_m4.c_loader(WORK / "c.EFI")
+    run("mcopy", "-n", "-o", "-i", f"{image}@@{efi_m4.ESP}", "::/Kernel.BIN.C", WORK / "kernel.bin")
 
 
 def run_calico(wanted):
@@ -698,6 +698,7 @@ def main():
     args = parser.parse_args()
     if args.again + args.host + bool(args.image) != 1:
         parser.error("give an image, --again or --host")
+    efi_m4.need_clang()
     efi_m4.WORK = WORK
     if args.image:
         shutil.rmtree(WORK, ignore_errors=True)

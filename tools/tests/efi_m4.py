@@ -6,8 +6,8 @@
   python3 tools/tests/efi_m4.py --again                            don't compile again
 
 IMAGE is only read. A first VM compiles Loader.HC, a variant with a short picture
-time-out, and the mock firmware MockFw.HC. Each case then starts the image's own C loader
-and the Calico C one on equal new disks and OVMF variables, one VM of 256 MB at a time, and
+time-out, and the mock firmware MockFw.HC. The C loader, tools/uefi/loader.c, is compiled on this
+PC (needs clang and lld). Each case then starts the C loader and the Calico C one on equal new disks and OVMF variables, one VM of 256 MB at a time, and
 compares the log, the text on the screen, the files, the boot variables, the firmware calls
 and what the kernel would get. Exit 0: all passed.
 
@@ -44,6 +44,20 @@ A, DENY, ORDER_BAD, CONCTL, GOP, LOW, SLOW, DIRTY = (1 << i for i in range(8))  
 STALE = 256  # times the number of ExitBootServices calls that come too late
 DIRECTORY = "directory"  # one with a file in it: opens for writing, can't be deleted
 LOCKED = "locked"  # a file with the read-only attribute
+
+
+def need_clang():
+    """Say it before the test starts, not in the middle of it."""
+    missing = [t for t in ("clang", "lld-link") if not shutil.which(t)]
+    if missing:
+        sys.exit(f"NOT RUN: this test compares with the old C loader and needs clang and lld to compile it. "
+                 f"Missing: {', '.join(missing)}. (A normal build of CalicOS doesn't need them.)")
+
+
+def c_loader(path):
+    """Compile the C loader. Images don't have it any more, except with LOADER=c."""
+    need_clang()
+    run("bash", ROOT / "tools/uefi/build.sh", path)
 
 
 def wide(text):
@@ -199,7 +213,9 @@ class Vm:
                 "-drive", f"if=pflash,format=raw,file={fd}"]
         ro = ",readonly=on" if case.disk == "readonly" else ""
         args += ["-drive", f"id=d0,if=none,format=raw,cache=writethrough,file={disk}{ro}"]
-        if case.disk in ("removable", "readonly"):
+        if case.disk == "nvme":
+            args += ["-device", "nvme,serial=calicos,drive=d0"]
+        elif case.disk in ("removable", "readonly"):
             args += ["-device", "qemu-xhci", "-device", "usb-storage,drive=d0,removable=on"]
         else:
             args += ["-device", "ide-hd,drive=d0,bus=ide.0"]
@@ -527,7 +543,7 @@ def text_back(seen):
 
 
 def build(image):
-    """Compile in CalicOS, take the C loader and the kernel from the image."""
+    """Compile the Calico C files in CalicOS and the C loader here. The kernel is the image's."""
     late = WORK / "LdrSplash.HC"
     text = (UEFI / "LdrSplash.HC").read_text()
     assert text.count("l->ticks>=300") == 1
@@ -545,8 +561,8 @@ def build(image):
         if code != 0:
             sys.exit(f"{name} did not compile ({code}): {log[-1500:]}")
         print("ok   compile", name, "-", check((WORK / f"{name}.EFI").read_bytes()), flush=True)
-    for name, target in (("EFI/BOOT/BOOTX64.EFI", "c.EFI"), (K, "kernel.bin")):
-        run("mcopy", "-n", "-o", "-i", f"{image}@@{ESP}", f"::/{name}", WORK / target)
+    c_loader(WORK / "c.EFI")
+    run("mcopy", "-n", "-o", "-i", f"{image}@@{ESP}", f"::/{K}", WORK / "kernel.bin")
 
 
 def main():
@@ -562,6 +578,7 @@ def main():
     if unknown := set(names) - set(CASES):
         parser.error(f"unknown cases: {unknown}")
     if not args.again:
+        need_clang()
         shutil.rmtree(WORK, ignore_errors=True)
         WORK.mkdir(parents=True)
         build(args.image.resolve())
