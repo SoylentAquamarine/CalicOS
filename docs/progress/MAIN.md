@@ -1,15 +1,17 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 09:26)
+## Now (30 Dec 2026, 09:35)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 10
-- **Working on:** readable titles for windows that a program opens (help pages show their command)
+- **Working on:** the hidden console (item 10): a place for messages and a prompt that is not the desktop
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 09:35. Readable window titles merged.** Help pages, network messages, the firewall report and the display question showed their raw command as title. New function `WinTitle()`. 20 of 20 checks, UEFI tests passed; looked at the help and firewall windows only.
 
 **30 Dec, 09:26. Calico C 0.8 merged.** Full build; 20 of 20 checks, compiler repairs, UEFI, M4 49, M5 134, M6 141, M7 11: all passed.
 - *Same code as before:* the compiler built by the old compiler and by the new one is the same file, and so is the loader
