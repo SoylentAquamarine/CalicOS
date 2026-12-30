@@ -314,7 +314,7 @@ U0 FMFmtDrv(CDoc *doc)
     while (tmpde->parent)
       tmpde=tmpde->parent;
     st=MStrPrint("Format Drive '%c'?\nAre You Sure?\n",*tmpde->full_name);
-    if (PopUpCancelOk(st)) {
+    if (FMWriteCheck(tmpde->full_name) && PopUpCancelOk(st)) {
       Silent;
       Fmt(*tmpde->full_name,,FALSE);
       Silent(OFF);
@@ -494,25 +494,37 @@ U0 FMFinalScrnUpdate(CDC *dc)
   (*fp_old_final_scrn_update)(dc);
 }
 
-public U8 *FileMgr(I64 mode=FM_NORMAL,CTask *mem_task=NULL)
+public U8 *FileMgr(I64 mode=FM_NORMAL,CTask *mem_task=NULL,
+	U8 *select_path=NULL,Bool menu=FALSE)
 {//File manager. Also, used to choose files and dirs.
   CDirEntry *head=NULL,*tmpde,*tmpde1;
-  I64 sc,ch,arg1,arg2,msg_code;
+  I64 sc,ch=0,arg1,arg2,msg_code;
   CDoc *doc=NULL,*old_put_doc=DocPut,*old_display_doc=DocDisplay;
   U8 *res=NULL,*st,*st2,*old_cur_dir=DirCur;
   CDocEntry *doc_ce=NULL,*doc_e;
-  ch=0;
 
   SettingsPush; //See $LK,"SettingsPush",A="MN:SettingsPush"$
   fp_old_final_scrn_update=gr.fp_final_scrn_update;
   MenuFilePush("::/System/Help/FileMgrPullDown.DD");
   FMRebuildDoc(&doc,&head,mode);
-  if (tmpde1=Cd2DirEntry(head,old_cur_dir))
+  tmpde1=NULL;
+  if (select_path) tmpde1=Cd2DirEntry(head,select_path);
+  if (!tmpde1) {
+    menu=FALSE;
+    tmpde1=Cd2DirEntry(head,old_cur_dir);
+  }
+  if (tmpde1)
     doc->cur_entry=tmpde1->user_data;
   while (tmpde1) {
     if (tmpde1->attr&RS_ATTR_DIR)
       tmpde1->user_data(CDocEntry *)->de_flags&=~DOCEF_CHECKED_COLLAPSED;
     tmpde1=tmpde1->parent;
+  }
+  if (select_path) DocCenter(doc);
+  if (menu) {
+    DocUnlock(doc);
+    FMRightClick;
+    DocLock(doc);
   }
   do {
     DocUnlock(doc);
