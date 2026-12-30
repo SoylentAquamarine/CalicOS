@@ -424,8 +424,9 @@ interrupt U0 IRQKbd()
 U0 KbdInit()
 {
   I64 status,code;
-  //The controller flush below would lose a key pressed during disk discovery.
-  if (boot_screen[0]) {
+  //The controller flush below would lose a key pressed during disk discovery. Not after UEFI:
+  //its loader watched the keyboard, and firmware can leave a byte here that is no key.
+  if (boot_screen[0] && raw_efi_state!=1) {
     status=InU8(KBD_CTRL);
     if ((status&0x21)==1) {
       code=InU8(KBD_PORT);

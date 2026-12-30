@@ -37,6 +37,7 @@ I64 raw_efi_state=0,raw_efi_pitch=0,raw_efi_s=1,raw_efi_x0=0,raw_efi_y0=0;
 //Visible picture, recording enabled, address of the zero-terminated transcript.
 I64 boot_screen[3]={0,0,0};
 I64 boot_progress=0; //cnts.jiffies at the last start-up output
+U8 *boot_revealed_by=NULL; //Code address that uncovered the text, for finding out why
 
 U8 boot_palette[4]={LTGRAY,BLACK,BROWN,WHITE};
 
@@ -141,6 +142,7 @@ U0 RawEfiAll()
 U0 BootReveal()
 {//Usable from the timer, keyboard and debugger without allocation or waiting on Adam.
   if (!boot_screen[0] || !LBtr(&boot_screen[0],0)) return;
+  boot_revealed_by=Caller;
   if (raw_efi_state==1) {
     MemSetU32(raw_efi_fb,0,raw_efi_pitch*raw_efi_height/4);
     RawEfiAll;
@@ -213,6 +215,9 @@ U0 RawImageChar(I64 ch)
 {
   I64 i,row,col;
   U8 *ptr,*ptr1,*ptr2;
+  //Old VGA memory is not on screen under the picture or with a UEFI framebuffer. Port and
+  //memory writes to it are slow: in QEMU they made a UEFI start-up take a minute longer.
+  Bool vga=!boot_screen[0] && raw_efi_state!=1;
 
   if (ch=='\t') {
     RawImageChar(CH_SPACE);
@@ -242,8 +247,10 @@ U0 RawImageChar(I64 ch)
       ptr[0]=ch;
       ptr[1]=BLACK<<4+WHITE;
     } else {
-      OutU8(VGAP_IDX,VGAR_MAP_MASK);
-      OutU8(VGAP_DATA,0x0F); //All planes -- WHITE
+      if (vga) {
+	OutU8(VGAP_IDX,VGAR_MAP_MASK);
+	OutU8(VGAP_DATA,0x0F); //All planes -- WHITE
+      }
       if (text.raw_flags&RWF_SCROLL && text.raw_col && !row && !col) {
 //Scroll cached image
 	MemCpy(text.raw_scrn_image,
@@ -252,7 +259,7 @@ U0 RawImageChar(I64 ch)
 	MemSet(text.raw_scrn_image+gr_width*(gr_height-FONT_HEIGHT)>>3,0,
 	      gr_width*FONT_HEIGHT>>3);
 
-	if (!boot_screen[0]) MemCpy(text.vga_alias,text.raw_scrn_image,gr_width*gr_height>>3);
+	if (vga) MemCpy(text.vga_alias,text.raw_scrn_image,gr_width*gr_height>>3);
 	text.raw_col-=text.cols;
 	row=text.rows-1;
       }
@@ -264,7 +271,7 @@ U0 RawImageChar(I64 ch)
       ptr2=&text.font[ch&255];
       for (i=0;i<FONT_HEIGHT;i++) {
 	*ptr1=rev_bits_table[*ptr2++];
-	if (!boot_screen[0]) *ptr=*ptr1;
+	if (vga) *ptr=*ptr1;
 	ptr+=gr_width>>3;
 	ptr1+=gr_width>>3;
       }
