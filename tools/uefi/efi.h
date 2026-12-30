@@ -59,7 +59,11 @@ typedef struct {
                                    UINTN *DescSize, UINT32 *DescVer);
   EFI_STATUS(EFIAPI *AllocatePool)(UINTN MemType, UINTN Size, void **Buf);
   EFI_STATUS(EFIAPI *FreePool)(void *Buf);
-  void *CreateEvent, *SetTimer, *WaitForEvent, *SignalEvent, *CloseEvent, *CheckEvent;
+  EFI_STATUS(EFIAPI *CreateEvent)(UINT32, UINTN, void (EFIAPI *)(EFI_EVENT, void *), void *, EFI_EVENT *);
+  EFI_STATUS(EFIAPI *SetTimer)(EFI_EVENT, UINT32, UINT64);
+  void *WaitForEvent, *SignalEvent;
+  EFI_STATUS(EFIAPI *CloseEvent)(EFI_EVENT);
+  void *CheckEvent;
   void *InstallProtocolInterface, *ReinstallProtocolInterface, *UninstallProtocolInterface;
   EFI_STATUS(EFIAPI *HandleProtocol)(EFI_HANDLE, EFI_GUID *, void **);
   void *Reserved, *RegisterProtocolNotify, *LocateHandle, *LocateDevicePath,
