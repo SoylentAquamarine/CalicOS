@@ -1,14 +1,19 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 05:47)
+## Now (30 Dec 2026, 06:04)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-77eda90`, 19 of 19 checks); and did Memory open on the HP?
 - **Running in agents:** UEFI loader step M6, SQLite step 8
-- **Next here:** the terminal with larger text (item 10), then 10a (video without chip drivers) and the rest of 10b (renaming)
+- **Next here:** selecting with the mouse in the terminal (item 10), then 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 06:04. The terminal has larger text** (item 10): 8x16 letters from our own start-up font, two rows of the old 8x8 grid for each line.
+- *Tried in QEMU:* listings, editor, clicking, pictures, pop-up, the game Varoom. 19 of 19 checks and the UEFI tests pass. Not on real hardware yet
+- *Programs that draw over their window* keep the small letters, so their layout doesn't shift
+- *Found:* dragging the mouse doesn't select text, in either size
 
 **30 Dec, 05:47. New image for the stick ready,** with everything merged tonight: 19 of 19 checks
 **30 Dec, 05:47. Psalmody is Calico Music everywhere** (first part of 10b): 5 files, the functions, menus and help. Songs in the old folder are copied by the install script. Tried in QEMU: editor, jukebox, copying

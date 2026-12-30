@@ -96,7 +96,8 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] Text that changes goes in the window's status bar (30 Dec: line, column, undo count and the like; the title no longer scrolls there, and an open file's name is in the title bar)
    - **Rule (Steve, 29 Dec): nothing is lost when a program moves from the old TempleOS window to the new one.** The terminal keeps everything: links in the text, sprites, menus, autocomplete, Ctrl and function keys, scrolling, editing. Moving a program means wrapping the old window, not rewriting it
    - [x] One window template for everything: title bar with the three buttons, File / Tools / Help menus, status bar
-   - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
+   - [x] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text (30 Dec, in QEMU: letters twice as tall; View > Larger Text or Ctrl-E switches)
+   - [ ] Selecting text in the terminal by dragging the mouse (found 30 Dec: only Shift with the arrow keys selects)
    - [ ] Tools > Options in every window: background colour, font, font size and so on
    - [x] Start to an empty desktop: the CalicOS Tools window opens only when someone opens it
    - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (works in QEMU with BIOS and UEFI start-up; not yet seen on the HP or the MacBook)
