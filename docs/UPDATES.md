@@ -122,6 +122,8 @@ Steve, 30 December 2026: the window tells the person which file is new and what 
 
 **Where the words come from:** *What it is* is one line at the top of each file, which most files need to get. *What changed* is written when the change is made, in plain words, for the person and not for the programmer. `make_update.py` refuses a build when one of the two is missing.
 
+**Since 30 December 2026** the *what it is* lines are in `tools/update_notes.json`, all 854 of them, instead of at the top of each file: no source file had to change for it. A new file needs a line there; `tools/tests/test_update_notes.py` fails when one is missing. Pass it with `--notes`. *What changed* still has to be written for each update.
+
 **One click takes the whole version, not one system file.** You can look at each file by itself, but the system files are made to work with each other, and a mix is what crashed the HP. Programs and games can be updated one by one. Someone who wants only one change of the system can still copy that file by hand; the version then says "changed by hand", and the next update puts it back or asks.
 
 ## Making a development update on Linux
@@ -158,7 +160,7 @@ changed and removed files. Use only `change` for removals. Omit
 
 ## Order
 
-1. [ ] (the tool is done, 30 December 2026; left: the version in the system and on the About page, and the two lines for each file) `tools/make_update.py`: from a finished build, the manifest and the files, signed with the development key. The version number is in the system, and the About page shows it
+1. [ ] (the tool is done, 30 December 2026; the *what it is* lines too; left: the version in the system and on the About page, and the *what changed* lines) `tools/make_update.py`: from a finished build, the manifest and the files, signed with the development key. The version number is in the system, and the About page shows it
 2. [ ] The safe swap of kernel and system folder together, with going back. Tested in QEMU by cutting the power at every step
 3. [ ] Fetching from the ThinkStation, and a plain **Update** button. **Now the HP and the MacBook update with one click**
 4. [ ] The whole window: every file with what it is, what changed and its source; the go back button; the history
