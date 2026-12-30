@@ -361,6 +361,8 @@ U0 DrvRep()
       "$$FG,%d$$$$BG,%d$$%C ",attr&15,attr>>4,drv_let;
       if ((dv->fs_type&FSG_TYPE_MASK)==FSt_FAT32 && dv->fat_bits)
         "FAT%-5d ",dv->fat_bits;
+      else if ((dv->fs_type&FSG_TYPE_MASK)==FSt_ISO9660 && dv->iso_mode==3)
+        "UDF      ";
       else
         "%-8Z ",dv->fs_type&FSG_TYPE_MASK,"ST_DRV_TYPES";
       "%-10Z %04X %04X %02X\n",bd->type,"ST_BLKDEV_TYPES",

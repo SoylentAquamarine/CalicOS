@@ -149,6 +149,12 @@ Bool FBlkRead(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
   if (!f || !dv) return FALSE;
   if (blk==FFB_NEXT_BLK)
     blk=f->fblk_num;
+  if (dv->fs_type==FSt_ISO9660 && dv->iso_mode==3) {
+    if (blk<0 || cnt<=0 || blk>f->max_blk || cnt>f->max_blk-blk+1 ||
+          !UDFFileBlks(dv,c,buf,blk*BLK_SIZE,cnt*BLK_SIZE)) return FALSE;
+    f->fblk_num=blk+cnt;
+    return TRUE;
+  }
   if (dv->fs_type==FSt_EXFAT) {
     if (blk<0 || cnt<=0 || blk>f->max_blk || cnt>f->max_blk-blk+1 ||
           !ExFatRead(dv,&f->de,buf,blk*BLK_SIZE,cnt*BLK_SIZE)) return FALSE;

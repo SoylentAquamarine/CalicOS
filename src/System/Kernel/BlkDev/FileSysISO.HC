@@ -4,6 +4,7 @@ class CISOScan
 {
   I64 sector,left,pos,end;
   Bool multi;
+  CUDFScan *udf; //iso_mode 3 only, see FileSysUDF.HC
   U8 name[256],buf[DVD_BLK_SIZE],extra[DVD_BLK_SIZE];
 };
 
@@ -68,19 +69,17 @@ Bool ISOName(CDrv *dv,CISOScan *s,U8 *r)
     if (j && dst[j-1]=='.') j--;
   }
   dst[j]=0;
-  if (!j || *dst==' ' || dst[j-1]==' ' || *dst=='~' ||
-        !StrCmp(dst,".") || !StrCmp(dst,".."))
-    return FALSE;
-  for (i=0;i<j;i++)
-    if (dst[i]<32 || dst[i]==92 || StrOcc("/:;*?\"$$",dst[i]))
-      return FALSE;
-  return TRUE;
+  return OpticalNameChk(dst,j);
 }
 
 Bool ISONext(CDrv *dv,CISOScan *s,CDirEntry *de)
 {
   U8 *r;
   CDateStruct ds;
+  if (dv->iso_mode==3) {
+    if (!s->udf) s->udf=UDFScanNew(dv,s->sector);
+    return UDFNext(dv,s->udf,s->name,de);
+  }
   while (TRUE) {
     if (s->pos>=s->end) {
       if (!s->left || !s->sector || s->sector>=dv->size/4 ||
@@ -141,6 +140,12 @@ CISOScan *ISOScanNew(I64 sector)
   return s;
 }
 
+U0 ISOScanDel(CISOScan *s)
+{
+  UDFScanDel(s->udf);
+  Free(s);
+}
+
 Bool ISOFileFind(CDrv *dv,I64 sector,U8 *name,CDirEntry *de,I64 flags)
 {
   CISOScan *s=ISOScanNew(sector);
@@ -152,7 +157,7 @@ Bool ISOFileFind(CDrv *dv,I64 sector,U8 *name,CDirEntry *de,I64 flags)
       res=TRUE;
       break;
     }
-  Free(s);
+  ISOScanDel(s);
   return res;
 }
 
@@ -165,7 +170,12 @@ U8 *ISOFileRead(CDrv *dv,U8 *dir,U8 *name,I64 *size,I64 *attr)
     return NULL;
   cnt=(de.size+511)/512;
   buf=MAlloc(cnt*512+1);
-  if (!BlkRead(dv,buf,de.clus*4,cnt)) {
+  if (dv->iso_mode==3) {//UDF files may be in several extents or inside their ICB
+    if (!UDFFileBlks(dv,de.clus,buf,0,cnt*512)) {
+      Free(buf);
+      return NULL;
+    }
+  } else if (!BlkRead(dv,buf,de.clus*4,cnt)) {
     Free(buf);
     return NULL;
   }
@@ -175,12 +185,30 @@ U8 *ISOFileRead(CDrv *dv,U8 *dir,U8 *name,I64 *size,I64 *attr)
   return buf;
 }
 
-CDirEntry *ISOFilesFind(U8 *mask,I64 flags,CDirEntry *parent=NULL,I64 depth=0)
+#define UDF_SEEN_MAX	16384 //Directories entered by one recursive find
+
+Bool UDFSeen(I64 *seen,I64 clus)
+{//seen[0] counts the list. Add clus, TRUE if it was there or the list is full.
+  I64 i;
+  for (i=1;i<=seen[0];i++)
+    if (seen[i]==clus) return TRUE;
+  if (seen[0]>=UDF_SEEN_MAX) return TRUE;
+  seen[++seen[0]]=clus;
+  return FALSE;
+}
+
+CDirEntry *ISOFilesFind(U8 *mask,I64 flags,CDirEntry *parent=NULL,I64 depth=0,
+      I64 *seen=NULL)
 {
   CDrv *dv=Fs->cur_dv;
   CISOScan *s=ISOScanNew(Name2DirClus(dv,Fs->cur_dir));
   CDirEntry *res=NULL,*de=MAlloc(sizeof(CDirEntry)),*a;
   Bool recurse;
+  I64 *own=NULL;
+  //A UDF disc could link one directory from many places: enter each only once, or a
+  //small damaged disc would take for ever.
+  if (dv->iso_mode==3 && !seen && Bt(&flags,FUf_RECURSE))
+    seen=own=CAlloc((UDF_SEEN_MAX+1)*sizeof(I64));
   while (ISONext(dv,s,de)) {
     de->parent=parent;
     de->full_name=FileNameAbs(s->name);
@@ -191,8 +219,8 @@ CDirEntry *ISOFilesFind(U8 *mask,I64 flags,CDirEntry *parent=NULL,I64 depth=0)
       res=de;
       if (recurse && depth<32 && de->clus!=dv->root_clus) {
         for (a=parent;a && a->clus!=de->clus;a=a->parent);
-        if (!a && Cd(s->name)) {
-          de->sub=ISOFilesFind(mask,flags,de,depth+1);
+        if (!a && (!seen || !UDFSeen(seen,de->clus)) && Cd(s->name)) {
+          de->sub=ISOFilesFind(mask,flags,de,depth+1,seen);
           Cd("..");
         }
       }
@@ -201,6 +229,7 @@ CDirEntry *ISOFilesFind(U8 *mask,I64 flags,CDirEntry *parent=NULL,I64 depth=0)
       Free(de->full_name);
   }
   Free(de);
-  Free(s);
+  ISOScanDel(s);
+  Free(own);
   return res;
 }
