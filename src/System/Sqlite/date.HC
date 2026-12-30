@@ -64,7 +64,7 @@ I32 getDigits(U8 *zDate, U8 *zFormat, ...)
     if (val < min || val > max || (nextC != 0 && nextC != *zDate)) {
       goto end_getDigits;
     }
-    **(ap++)(I32 **) = val;
+    **SqPtr(ap++)(I32 **) = val;
     zDate++;
     cnt++;
     zFormat += 4;

@@ -790,6 +790,11 @@ class Func:
             node = ('mem', node[2], '->', member)
         else:
             node = ('mem', node, '.', member)
+        if node[0] == 'mem' and node[2] == '->' and ir.retype_hazard(node[1], True):
+            # (p++)->a: SqPtr() gives U8 *, so the class is written again
+            node = ('mem', ('cast', self.keep_step(node[1], True), self.ty.base(b.t)
+                            if b.t[0] in ('ptr', 'arr') else self.ty.base(('ptr', b.t))),
+                    '->', member)
         cls = self.ty.cls(t) if t[0] in ('int', 'float') else 'P'
         e = E(node, t, cls, place='mem')
         if width is not None:
@@ -905,7 +910,15 @@ class Func:
             return x.copy(t=d, place=None)
         if x.node == ('name', 'NULL'):
             return x.copy(t=d)
-        return E(('cast', x.node, self.ty.base(d)), d, 'P')
+        return E(('cast', self.keep_step(x.node), self.ty.base(d)), d, 'P')
+
+    def keep_step(self, node, arrow=False):
+        """A cast or "->" directly after a ++ or -- changes how far it steps (ir.retype_hazard).
+        Behind a call they reach the call's class only. A call, not a helper variable: the
+        step then stays exactly where C has it in the order of evaluation."""
+        if ir.retype_hazard(node, arrow):
+            return ('call', ('name', 'SqPtr'), [node])
+        return node
 
     def _unary_operator(self, n, used=True):
         op = self.fr.unop(n)

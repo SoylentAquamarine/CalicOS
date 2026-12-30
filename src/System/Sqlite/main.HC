@@ -292,7 +292,7 @@ I32 sqlite3_config(I32 op, ...)
       //sqlite3_mem_methods structure. The argument specifies alternative
       //low-level memory allocation routines to be used in place of the memory
       //allocation routines built into SQLite.
-      MemCpy(&sqlite3Config.m,*(ap++)(Csqlite3_mem_methods **),sizeof(Csqlite3_mem_methods));
+      MemCpy(&sqlite3Config.m,*SqPtr(ap++)(Csqlite3_mem_methods **),sizeof(Csqlite3_mem_methods));
       break;
     }
     case SQLITE_CONFIG_GETMALLOC:
@@ -304,7 +304,7 @@ I32 sqlite3_config(I32 op, ...)
       if (sqlite3Config.m.xMalloc == 0) {
         sqlite3MemSetDefault();
       }
-      MemCpy(*(ap++)(Csqlite3_mem_methods **),&sqlite3Config.m,sizeof(Csqlite3_mem_methods));
+      MemCpy(*SqPtr(ap++)(Csqlite3_mem_methods **),&sqlite3Config.m,sizeof(Csqlite3_mem_methods));
       break;
     }
     case SQLITE_CONFIG_MEMSTATUS:
@@ -313,12 +313,12 @@ I32 sqlite3_config(I32 op, ...)
       // EVIDENCE-OF: R-61275-35157 The SQLITE_CONFIG_MEMSTATUS option takes
       //single argument of type int, interpreted as a boolean, which enables
       //or disables the collection of memory allocation statistics.
-      sqlite3Config.bMemstat = *(ap++)(I32 *);
+      sqlite3Config.bMemstat = *SqPtr(ap++)(I32 *);
       break;
     }
     case SQLITE_CONFIG_SMALL_MALLOC:
     {
-      sqlite3Config.bSmallMalloc = *(ap++)(I32 *) != 0;
+      sqlite3Config.bSmallMalloc = *SqPtr(ap++)(I32 *) != 0;
       break;
     }
     case SQLITE_CONFIG_PAGECACHE:
@@ -327,9 +327,9 @@ I32 sqlite3_config(I32 op, ...)
       //SQLITE_CONFIG_PAGECACHE: A pointer to 8-byte aligned memory (pMem),
       //the size of each page cache line (sz), and the number of cache lines
       //(N).
-      sqlite3Config.pPage = *(ap++)(U8 **);
-      sqlite3Config.szPage = *(ap++)(I32 *);
-      sqlite3Config.nPage = *(ap++)(I32 *);
+      sqlite3Config.pPage = *SqPtr(ap++)(U8 **);
+      sqlite3Config.szPage = *SqPtr(ap++)(I32 *);
+      sqlite3Config.nPage = *SqPtr(ap++)(I32 *);
       break;
     }
     case SQLITE_CONFIG_PCACHE_HDRSZ:
@@ -338,7 +338,7 @@ I32 sqlite3_config(I32 op, ...)
       //a single parameter which is a pointer to an integer and writes into
       //that integer the number of extra bytes per page required for each page
       //in SQLITE_CONFIG_PAGECACHE.
-      **(ap++)(I32 **) = sqlite3HeaderSizeBtree() + sqlite3HeaderSizePcache() + sqlite3HeaderSizePcache1();
+      **SqPtr(ap++)(I32 **) = sqlite3HeaderSizeBtree() + sqlite3HeaderSizePcache() + sqlite3HeaderSizePcache1();
       break;
     }
 
@@ -360,7 +360,7 @@ I32 sqlite3_config(I32 op, ...)
       //single argument which is a pointer to an sqlite3_pcache_methods2
       //object. This object specifies the interface to a custom page cache
       //implementation.
-      MemCpy(&sqlite3Config.pcache2,*(ap++)(Csqlite3_pcache_methods2 **),
+      MemCpy(&sqlite3Config.pcache2,*SqPtr(ap++)(Csqlite3_pcache_methods2 **),
           sizeof(Csqlite3_pcache_methods2));
       break;
     }
@@ -373,7 +373,7 @@ I32 sqlite3_config(I32 op, ...)
       if (sqlite3Config.pcache2.xInit == 0) {
         sqlite3PCacheSetDefault();
       }
-      MemCpy(*(ap++)(Csqlite3_pcache_methods2 **),&sqlite3Config.pcache2,
+      MemCpy(*SqPtr(ap++)(Csqlite3_pcache_methods2 **),&sqlite3Config.pcache2,
           sizeof(Csqlite3_pcache_methods2));
       break;
     }
@@ -384,8 +384,8 @@ I32 sqlite3_config(I32 op, ...)
 
     case SQLITE_CONFIG_LOOKASIDE:
     {
-      sqlite3Config.szLookaside = *(ap++)(I32 *);
-      sqlite3Config.nLookaside = *(ap++)(I32 *);
+      sqlite3Config.szLookaside = *SqPtr(ap++)(I32 *);
+      sqlite3Config.nLookaside = *SqPtr(ap++)(I32 *);
       break;
     }
 
@@ -398,8 +398,8 @@ I32 sqlite3_config(I32 op, ...)
       //http://support.microsoft.com/kb/47961
       //sqlite3GlobalConfig.xLog = va_arg(ap, void(*)(void*,int,const char*));
       U0 (*xLog)(U8 *p0,I32 p1,U8 *p2);
-      xLog = *(ap++)(U8 **);
-      U8 *pLogArg = *(ap++)(U8 **);
+      xLog = *SqPtr(ap++)(U8 **);
+      U8 *pLogArg = *SqPtr(ap++)(U8 **);
       sqlite3Config.xLog = xLog;
       sqlite3Config.pLogArg = pLogArg;
       break;
@@ -415,7 +415,7 @@ I32 sqlite3_config(I32 op, ...)
       //argument of type int. If non-zero, then URI handling is globally
       //enabled. If the parameter is zero, then URI handling is globally
       //disabled.
-      I64 bOpenUri = *(ap++)(I32 *);
+      I64 bOpenUri = *SqPtr(ap++)(I32 *);
       sqlite3Config.bOpenUri = bOpenUri & 0xFF;
       break;
     }
@@ -426,7 +426,7 @@ I32 sqlite3_config(I32 op, ...)
       //option takes a single integer argument which is interpreted as a
       //boolean in order to enable or disable the use of covering indices for
       //full table scans in the query optimizer.
-      sqlite3Config.bUseCis = *(ap++)(I32 *);
+      sqlite3Config.bUseCis = *SqPtr(ap++)(I32 *);
       break;
     }
 
@@ -461,13 +461,13 @@ I32 sqlite3_config(I32 op, ...)
 
     case SQLITE_CONFIG_PMASZ:
     {
-      sqlite3Config.szPma = *(ap++)(U32 *);
+      sqlite3Config.szPma = *SqPtr(ap++)(U32 *);
       break;
     }
 
     case SQLITE_CONFIG_STMTJRNL_SPILL:
     {
-      sqlite3Config.nStmtSpill = *(ap++)(I32 *);
+      sqlite3Config.nStmtSpill = *SqPtr(ap++)(I32 *);
       break;
     }
 
@@ -477,7 +477,7 @@ I32 sqlite3_config(I32 op, ...)
 
     case SQLITE_CONFIG_ROWID_IN_VIEW:
     {
-      I32 *pVal = *(ap++)(I32 **);
+      I32 *pVal = *SqPtr(ap++)(I32 **);
 
       *pVal = 0;
       break;
@@ -567,15 +567,15 @@ I32 sqlite3_db_config(Csqlite3 *db, I32 op, ...)
     {
       // IMP: R-06824-28531
       // IMP: R-36257-52125
-      db->aDb[0].zDbSName = *(ap++)(U8 **);
+      db->aDb[0].zDbSName = *SqPtr(ap++)(U8 **);
       rc = SQLITE_OK;
       break;
     }
     case SQLITE_DBCONFIG_LOOKASIDE:
     {
-      U8 *pBuf = *(ap++)(U8 **);  //IMP: R-26835-10964
-      I64 sz = *(ap++)(I32 *);  //IMP: R-47871-25994
-      I64 cnt = *(ap++)(I32 *);  //IMP: R-04460-53386
+      U8 *pBuf = *SqPtr(ap++)(U8 **);  //IMP: R-26835-10964
+      I64 sz = *SqPtr(ap++)(I32 *);  //IMP: R-47871-25994
+      I64 cnt = *SqPtr(ap++)(I32 *);  //IMP: R-04460-53386
       rc = setupLookaside(db,pBuf,sz,cnt);
       break;
     }
@@ -592,8 +592,8 @@ I32 sqlite3_db_config(Csqlite3 *db, I32 op, ...)
       U32 noreg i;
       for (i = 0; i < 21*sizeof(Csqlite3_db_config_aFlagOp)/sizeof(Csqlite3_db_config_aFlagOp); i++) {
         if (sqlite3_db_config_aFlagOp[i].op == op) {
-          I64 onoff = *(ap++)(I32 *);
-          I32 *pRes = *(ap++)(I32 **);
+          I64 onoff = *SqPtr(ap++)(I32 *);
+          I32 *pRes = *SqPtr(ap++)(I32 **);
           U64 oldFlags = db->flags;
           if (onoff > 0) {
             db->flags |= sqlite3_db_config_aFlagOp[i].mask;
@@ -2518,9 +2518,9 @@ I32 sqlite3_test_control(I32 op, ...)
     //be used for the next call to sqlite3_randomness().
     case SQLITE_TESTCTRL_PRNG_SEED:
     {
-      I64 x = *(ap++)(I32 *);
+      I64 x = *SqPtr(ap++)(I32 *);
       I64 y;
-      Csqlite3 *db = *(ap++)(Csqlite3 **);
+      Csqlite3 *db = *SqPtr(ap++)(Csqlite3 **);
       //assert( db==0 || db->aDb[0].pSchema!=0 );
       if (db && (y = db->aDb[0].pSchema->schema_cookie) != 0) {
         x = y;
@@ -2542,8 +2542,8 @@ I32 sqlite3_test_control(I32 op, ...)
     //to reset the schema can result in some unexpected behavior.
     case SQLITE_TESTCTRL_FK_NO_ACTION:
     {
-      db = *(ap++)(Csqlite3 **);
-      I64 b = *(ap++)(I32 *);
+      db = *SqPtr(ap++)(Csqlite3 **);
+      I64 b = *SqPtr(ap++)(I32 *);
       if (b) {
         db->flags |= SQLITE_FkNoAction;
       } else {
@@ -2560,8 +2560,8 @@ I32 sqlite3_test_control(I32 op, ...)
     //See the sqlite3BitvecBuiltinTest() for additional information.
     case SQLITE_TESTCTRL_BITVEC_TEST:
     {
-      I64 sz = *(ap++)(I32 *);
-      I32 *aProg = *(ap++)(I32 **);
+      I64 sz = *SqPtr(ap++)(I32 *);
+      I32 *aProg = *SqPtr(ap++)(I32 **);
       rc = sqlite3BitvecBuiltinTest(sz,aProg);
       break;
     }
@@ -2584,7 +2584,7 @@ I32 sqlite3_test_control(I32 op, ...)
       //Search at http://web.archive.org/ to find the 2015-03-16 archive
       //of the link above to see the original text.
       //sqlite3GlobalConfig.xTestCallback = va_arg(ap, int(*)(int));
-      sqlite3Config.xTestCallback = *(ap++)(U8 **);
+      sqlite3Config.xTestCallback = *SqPtr(ap++)(U8 **);
       rc = sqlite3FaultSim(0);
       break;
     }
@@ -2597,8 +2597,8 @@ I32 sqlite3_test_control(I32 op, ...)
     {
       U0 (*xBenignBegin)();
       U0 (*xBenignEnd)();
-      xBenignBegin = *(ap++)(U8 **);
-      xBenignEnd = *(ap++)(U8 **);
+      xBenignBegin = *SqPtr(ap++)(U8 **);
+      xBenignEnd = *SqPtr(ap++)(U8 **);
       sqlite3BenignMallocHooks(xBenignBegin,xBenignEnd);
       break;
     }
@@ -2617,7 +2617,7 @@ I32 sqlite3_test_control(I32 op, ...)
     {
       rc = sqlite3PendingByte;
       {
-        I64 newVal = *(ap++)(U32 *);
+        I64 newVal = *SqPtr(ap++)(U32 *);
         if (newVal) {
           sqlite3PendingByte = newVal;
         }
@@ -2670,7 +2670,7 @@ I32 sqlite3_test_control(I32 op, ...)
     //   }
     case SQLITE_TESTCTRL_ALWAYS:
     {
-      x = *(ap++)(I32 *);
+      x = *SqPtr(ap++)(I32 *);
       if (x) {
         rc = x;
       } else {
@@ -2704,8 +2704,8 @@ I32 sqlite3_test_control(I32 op, ...)
     //is obtained in every case.
     case SQLITE_TESTCTRL_OPTIMIZATIONS:
     {
-      db = *(ap++)(Csqlite3 **);
-      db->dbOptFlags = *(ap++)(U64 *);
+      db = *SqPtr(ap++)(Csqlite3 **);
+      db->dbOptFlags = *SqPtr(ap++)(U64 *);
       break;
     }
 
@@ -2715,8 +2715,8 @@ I32 sqlite3_test_control(I32 op, ...)
     //the optimization is on, and a 1 bit means that the optimization is off.
     case SQLITE_TESTCTRL_GETOPT:
     {
-      db = *(ap++)(Csqlite3 **);
-      U64 *pN = *(ap++)(U64 **);
+      db = *SqPtr(ap++)(Csqlite3 **);
+      U64 *pN = *SqPtr(ap++)(U64 **);
       *pN = db->dbOptFlags;
       break;
     }
@@ -2735,9 +2735,9 @@ I32 sqlite3_test_control(I32 op, ...)
     //and return zero on success, or return non-zero on failure.
     case SQLITE_TESTCTRL_LOCALTIME_FAULT:
     {
-      sqlite3Config.bLocaltimeFault = *(ap++)(I32 *);
+      sqlite3Config.bLocaltimeFault = *SqPtr(ap++)(I32 *);
       if (sqlite3Config.bLocaltimeFault == 2) {
-        sqlite3Config.xAltLocaltime = *(ap++)(U8 **);
+        sqlite3Config.xAltLocaltime = *SqPtr(ap++)(U8 **);
       } else {
         sqlite3Config.xAltLocaltime = 0;
       }
@@ -2750,7 +2750,7 @@ I32 sqlite3_test_control(I32 op, ...)
     //the database connection given in the argument.
     case SQLITE_TESTCTRL_INTERNAL_FUNCTIONS:
     {
-      db = *(ap++)(Csqlite3 **);
+      db = *SqPtr(ap++)(Csqlite3 **);
       db->mDbFlags ^= DBFLAG_InternalFunc;
       break;
     }
@@ -2764,7 +2764,7 @@ I32 sqlite3_test_control(I32 op, ...)
     //that demonstrate invariants on well-formed database files.
     case SQLITE_TESTCTRL_NEVER_CORRUPT:
     {
-      sqlite3Config.neverCorrupt = *(ap++)(I32 *);
+      sqlite3Config.neverCorrupt = *SqPtr(ap++)(I32 *);
       break;
     }
 
@@ -2781,7 +2781,7 @@ I32 sqlite3_test_control(I32 op, ...)
     //in production.
     case SQLITE_TESTCTRL_EXTRA_SCHEMA_CHECKS:
     {
-      sqlite3Config.bExtraSchemaChecks = *(ap++)(I32 *);
+      sqlite3Config.bExtraSchemaChecks = *SqPtr(ap++)(I32 *);
       break;
     }
 
@@ -2791,7 +2791,7 @@ I32 sqlite3_test_control(I32 op, ...)
     //provided to set a small and easily reachable reset value.
     case SQLITE_TESTCTRL_ONCE_RESET_THRESHOLD:
     {
-      sqlite3Config.iOnceResetThreshold = *(ap++)(I32 *);
+      sqlite3Config.iOnceResetThreshold = *SqPtr(ap++)(I32 *);
       break;
     }
 
@@ -2807,8 +2807,8 @@ I32 sqlite3_test_control(I32 op, ...)
     //   sqlite3_test_control(SQLITE_TESTCTRL_SORTER_MMAP, db, nMax);
     case SQLITE_TESTCTRL_SORTER_MMAP:
     {
-      db = *(ap++)(Csqlite3 **);
-      db->nMaxSorterMmap = *(ap++)(I32 *);
+      db = *SqPtr(ap++)(Csqlite3 **);
+      db->nMaxSorterMmap = *SqPtr(ap++)(I32 *);
       break;
     }
 
@@ -2843,14 +2843,14 @@ I32 sqlite3_test_control(I32 op, ...)
     //effect of erasing all imposter tables.
     case SQLITE_TESTCTRL_IMPOSTER:
     {
-      db = *(ap++)(Csqlite3 **);
+      db = *SqPtr(ap++)(Csqlite3 **);
       I64 iDb;
-      iDb = sqlite3FindDbName(db,*(ap++)(U8 **));
+      iDb = sqlite3FindDbName(db,*SqPtr(ap++)(U8 **));
       if (iDb >= 0) {
         db->init.iDb = iDb;
-        db->init.imposterTable = *(ap++)(I32 *) & 0xFFFFFFFF & 0x3;
+        db->init.imposterTable = *SqPtr(ap++)(I32 *) & 0xFFFFFFFF & 0x3;
         db->init.busy = db->init.imposterTable;
-        db->init.newTnum = *(ap++)(I32 *);
+        db->init.newTnum = *SqPtr(ap++)(I32 *);
         if (db->init.busy == 0 && db->init.newTnum > 0) {
           sqlite3ResetAllSchemasOfConnection(db);
         }
@@ -2871,7 +2871,7 @@ I32 sqlite3_test_control(I32 op, ...)
     //for testing purposes.
     case SQLITE_TESTCTRL_RESULT_INTREAL:
     {
-      Csqlite3_context *pCtx = *(ap++)(Csqlite3_context **);
+      Csqlite3_context *pCtx = *SqPtr(ap++)(Csqlite3_context **);
       sqlite3ResultIntReal(pCtx);
       break;
     }
@@ -2886,8 +2886,8 @@ I32 sqlite3_test_control(I32 op, ...)
     //The seek-count is only available if compiled with SQLITE_DEBUG.
     case SQLITE_TESTCTRL_SEEK_COUNT:
     {
-      db = *(ap++)(Csqlite3 **);
-      U64 *pn = *(ap++)(U64 **);
+      db = *SqPtr(ap++)(Csqlite3 **);
+      U64 *pn = *SqPtr(ap++)(U64 **);
       *pn = 0;  //Silence harmless unused variable warning
       break;
     }
@@ -2902,8 +2902,8 @@ I32 sqlite3_test_control(I32 op, ...)
     //  op==3       Set sqlite3WhereTrace to the value *ptr
     case SQLITE_TESTCTRL_TRACEFLAGS:
     {
-      I64 opTrace = *(ap++)(I32 *);
-      U32 *ptr = *(ap++)(U32 **);
+      I64 opTrace = *SqPtr(ap++)(I32 *);
+      U32 *ptr = *SqPtr(ap++)(U32 **);
       switch (opTrace) {
         case 0:
         *ptr = sqlite3TreeTrace;
@@ -2931,11 +2931,11 @@ I32 sqlite3_test_control(I32 op, ...)
     //Test access for the LogEst conversion routines.
     case SQLITE_TESTCTRL_LOGEST:
     {
-      F64 rIn = *(ap++)(F64 *);
+      F64 rIn = *SqPtr(ap++)(F64 *);
       I64 rLogEst = sqlite3LogEstFromDouble(rIn);
-      I32 *pI1 = *(ap++)(I32 **);
-      U64 *pU64 = *(ap++)(U64 **);
-      I32 *pI2 = *(ap++)(I32 **);
+      I32 *pI1 = *SqPtr(ap++)(I32 **);
+      U64 *pU64 = *SqPtr(ap++)(U64 **);
+      I32 *pI2 = *SqPtr(ap++)(I32 **);
       *pI1 = rLogEst;
       *pU64 = sqlite3LogEstToInt(rLogEst);
       *pI2 = sqlite3LogEst(*pU64);
@@ -2947,8 +2947,8 @@ I32 sqlite3_test_control(I32 op, ...)
     //Test access to the sqlite3AtoF() routine.
     case SQLITE_TESTCTRL_ATOF:
     {
-      U8 *z = *(ap++)(U8 **);
-      F64 *pR = *(ap++)(F64 **);
+      U8 *z = *SqPtr(ap++)(U8 **);
+      F64 *pR = *SqPtr(ap++)(F64 **);
       rc = sqlite3AtoF(z,pR);
       break;
     }
@@ -2963,8 +2963,8 @@ I32 sqlite3_test_control(I32 op, ...)
     //If iDb is out of range, this test-control is a harmless no-op.
     case SQLITE_TESTCTRL_EXPIRE_STMTS:
     {
-      db = *(ap++)(Csqlite3 **);
-      iDb = *(ap++)(I32 *);
+      db = *SqPtr(ap++)(Csqlite3 **);
+      iDb = *SqPtr(ap++)(I32 *);
       //assert( db!=0 );
       if (iDb >= 0 && iDb < db->nDb) {
         sqlite3ExpireStmtsUsingSchema(db,iDb,0);
@@ -2999,9 +2999,9 @@ I32 sqlite3_test_control(I32 op, ...)
     //This replaces SQLITE_DBCONFIG_FP_DIGITS as of 2026-11-20.
     case SQLITE_TESTCTRL_FP_DIGITS:
     {
-      db = *(ap++)(Csqlite3 **);
-      I64 nIn = *(ap++)(I32 *);
-      I32 *pOut = *(ap++)(I32 **);
+      db = *SqPtr(ap++)(Csqlite3 **);
+      I64 nIn = *SqPtr(ap++)(I32 *);
+      I32 *pOut = *SqPtr(ap++)(I32 **);
       if (db && nIn > 3 && nIn < 24) {
         db->nFpDigit = nIn & 0xFF;
       }

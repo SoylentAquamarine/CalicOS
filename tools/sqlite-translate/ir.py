@@ -19,7 +19,8 @@ A statement is a tuple:
 The check (converter rule 1): after a function is written, its text is read back here with
 Calico C's own order of binding (PrsExp.HC, CInit.HC) and the trees must be equal to the ones
 it was written from. A comparison that is a bare operand of a comparison is refused, because
-Calico C reads 5<i<10 as a range.
+Calico C reads 5<i<10 as a range. A cast or "->" that would change how far a ++ or -- steps is
+refused too (retype_hazard).
 """
 import re
 
@@ -117,6 +118,37 @@ def _head(e):
     if e[0] == 'post' or e[0] == 'un' and e[1] in ('++', '--') or level(e) > POSTFIX:
         return '(%s)' % s
     return s
+
+
+# ---- what a cast or "->" must not follow
+
+def retype_hazard(x, arrow=False):
+    """May a postfix cast (or "->") stand directly after x? Both put their class on the last
+    instruction of x (PrsExp.HC). ++ and -- take their step from it, so *(p++)(I32 *) moves an
+    I64 pointer by 4 and (++p)->a moves by 1. A load through p++ is joined with the step into
+    one instruction (OptPass012.HC, IC_DEREF_PP), so (*pp++)->a moves by the structure's size.
+    A cast around v[i]+=1 even crashes the compiler. "->" after an assignment is harmless.
+    Measured by tools/tests/sqlite/CastStep.HC."""
+    k = x[0]
+    if k == 'post' or k == 'un' and x[1] in ('++', '--'):
+        return True
+    if k == 'asg':
+        return not arrow
+    return k == 'un' and x[1] == '*' and x[2][0] == 'post' or k == 'idx' and x[1][0] == 'post'
+
+
+def find_hazard(x):
+    """The first cast or "->" in statements or trees that retype_hazard refuses, or None."""
+    if isinstance(x, tuple) and x:
+        if x[0] == 'cast' and retype_hazard(x[1]) or \
+                x[0] == 'mem' and x[2] == '->' and retype_hazard(x[1], True):
+            return x
+    if isinstance(x, (tuple, list)):
+        for y in x:
+            found = find_hazard(y)
+            if found:
+                return found
+    return None
 
 
 # ---- writing statements
@@ -553,6 +585,9 @@ def check_body(text, body, types):
         return str(x)
     a, b = strip(body), got
     if a == b:
+        bad = find_hazard(a)
+        if bad:
+            return 'a cast or -> would change the step of ++ or --: ' + show(bad)
         return None
     return _difference(a, b)
 

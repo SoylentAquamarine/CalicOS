@@ -111,6 +111,35 @@ def code(text):
     return '\n'.join(x for x in text.split('\n') if x.strip() and not x.strip().startswith('//'))
 
 
+RETYPE = re.compile(r'\((?:I8|U8|I16|U16|I32|U32|I64|U64|F64|U0|C[A-Za-z_]\w*)(?: \*+)?\)|->')
+
+
+def steps_before_retype(text):
+    """A search of the output's text, apart from the converter's own check: every bracket
+    group directly before a cast or "->" that holds ++ or -- (and is not a call)."""
+    text = re.sub(r'//[^\n]*|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', '""', text)
+    found = []
+    for m in RETYPE.finditer(text):
+        at, depth = m.start() - 1, 0
+        while at >= 0 and text[at] == ']':          # v[i](T) has the group before [i]
+            depth = 1
+            while depth:
+                at -= 1
+                depth += (text[at] == ']') - (text[at] == '[')
+            at -= 1
+        if at < 0 or text[at] != ')':
+            continue
+        end, depth = at, 1
+        while depth:
+            at -= 1
+            depth += (text[at] == ')') - (text[at] == '(')
+        called = at and (text[at - 1].isalnum() or text[at - 1] == '_') \
+            and not re.search(r'\b(return|case)$', text[:at])
+        if not called and re.search(r'\+\+|--', text[at:end]):
+            found.append(text[at:m.end()])
+    return found
+
+
 def num(n):
     return ('name', n)
 
@@ -197,6 +226,7 @@ class Reference(unittest.TestCase):
         # step 8's rules: what Calico C refuses or warns about
         code = re.sub(r'//[^\n]*', '', ''.join(v for f, v in text.items() if f != 'Runtime.HC'))
         self.assertNotRegex(code, r'"\[|NULL->')
+        self.assertEqual(steps_before_retype('\n'.join(text.values())), [])
         self.assertNotRegex(code, r'switch \([^\n]*\{\n\s*(U8|I64|U32|C\w+) ')
         self.assertIn('  no_warn ', text['func.HC'])
         self.assertIn('p->xCmp == sq_fn_sqlite3BinaryCompare', text['sqliteInt.HC'])
@@ -207,6 +237,12 @@ class Reference(unittest.TestCase):
         self.assertIn('= &memjrnlClose;', text['Init.HC'])
         self.assertIn('#define SQLITE_ROW 100\n', text['Sqlite.HH'])
 
+    def test_printf_argument_step(self):
+        """va_arg of an int: *(ap++)(I32 *) stepped by 4 and printf lost its second number."""
+        text = code(self.t.convert(self.functions['sqlite3_str_vappendf'][1])[0])
+        self.assertIn('*SqPtr(ap++)(I32 *)', text)
+        self.assertEqual(steps_before_retype(text), [])
+
     def test_changed_original_stops_an_override(self):
         self.t.overrides['strHash'] = ('0' * 16, '//override strHash\n')
         try:
@@ -214,6 +250,16 @@ class Reference(unittest.TestCase):
                 self.t.convert(self.functions['strHash'][1])
         finally:
             del self.t.overrides['strHash']
+
+
+class Search(unittest.TestCase):
+    def test_finds_the_shapes(self):
+        for bad in ('x=*(ap++)(I32 *);', '(p++)->a=1;', 'x=(*pp++)->a;', 'x=*(v[i]++)(U8 *);',
+                    'x=(++p)(I64)[0];'):
+            self.assertNotEqual(steps_before_retype(bad), [], bad)
+        for good in ('x=*SqPtr(ap++)(I32 *);', 'x=*p++;', 'x=(*p)(U8 *);', 'a[i++]->b=0;',
+                     'F(i++)->b=0;', 'x=(p+1)(I32 *);'):
+            self.assertEqual(steps_before_retype(good), [], good)
 
 
 class LateAddresses(unittest.TestCase):
@@ -232,7 +278,7 @@ class SelfCheck(unittest.TestCase):
     """Reading the text back with Calico C's precedence: no reference needed."""
 
     def check(self, text, expr):
-        return ir.check_body("{ %s }" % text, to_x(expr), ())
+        return ir.check_body("{ %s }" % text, to_x(expr), ('I32', 'U8'))
 
     def test_written_text_reads_back(self):
         a, b, c = num('a'), num('b'), num('c')
@@ -250,6 +296,27 @@ class SelfCheck(unittest.TestCase):
         self.assertIsNone(self.check('x = a + b & c;', bin_('+', a, bin_('&', b, c))))
         # ++*p would be *(++p)
         self.assertIsNotNone(self.check('x = ++*c;', ('un', '++', ('un', '*', c))))
+
+    def test_no_cast_or_arrow_around_a_step(self):
+        """A cast or -> there changes how far ++ steps: the check refuses it."""
+        p, i = num('p'), num('i')
+        post, pre = ('post', '++', p), ('un', '--', p)
+        item = ('idx', num('v'), i)
+        bad = [('cast', post, 'I32 *'), ('cast', pre, 'I32 *'), ('cast', ('asg', '+=', item, i),
+               'I32 *'), ('cast', ('asg', '=', p, i), 'I32 *'), ('cast', ('un', '*', post), 'U8 *'),
+               ('cast', ('idx', post, ('num', '0')), 'U8 *'), ('mem', post, '->', 'a'),
+               ('mem', pre, '->', 'a'), ('mem', ('un', '*', post), '->', 'a'),
+               ('un', '*', ('cast', ('post', '++', ('mem', p, '->', 'z')), 'I32 *'))]
+        good = [('cast', ('call', num('SqPtr'), [post]), 'I32 *'), ('cast', ('un', '*', p), 'U8 *'),
+                ('cast', ('bin', '+', p, i), 'I32 *'), ('mem', ('asg', '=', p, i), '->', 'a'),
+                ('cast', ('idx', num('v'), post), 'U8 *'), ('un', '*', post),
+                ('mem', ('idx', post, ('num', '0')), '.', 'a')]
+        for e in bad:
+            with self.subTest(ir.show(e)):
+                self.assertIn('step of', self.check('x = %s;' % ir.show(e), e) or '')
+        for e in good:
+            with self.subTest(ir.show(e)):
+                self.assertIsNone(self.check('x = %s;' % ir.show(e), e))
 
     def test_what_calico_c_reads_otherwise_is_refused(self):
         e = bin_('<', bin_('<', num('a'), num('b')), num('c'))

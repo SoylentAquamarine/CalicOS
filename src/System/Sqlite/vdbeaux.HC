@@ -318,7 +318,7 @@ U0 sqlite3VdbeMultiLoad(CVdbe *p, I32 iDest, U8 *zTypes, ...)
   ap = argv;
   for (i = 0; (c = zTypes[i]) != 0; i++) {
     if (c == 's') {
-      U8 *z = *(ap++)(U8 **);
+      U8 *z = *SqPtr(ap++)(U8 **);
       if (z == 0) {
         sq_t1 = OP_Null;
       } else {
@@ -326,7 +326,7 @@ U0 sqlite3VdbeMultiLoad(CVdbe *p, I32 iDest, U8 *zTypes, ...)
       }
       sqlite3VdbeAddOp4(p,sq_t1,0,iDest + i,0,z,0);
     } else if (c == 'i') {
-      sqlite3VdbeAddOp2(p,OP_Integer,*(ap++)(I32 *),iDest + i);
+      sqlite3VdbeAddOp2(p,OP_Integer,*SqPtr(ap++)(I32 *),iDest + i);
     } else {
       goto skip_op_resultrow;
     }

@@ -134,7 +134,7 @@ U0 sqlite3_str_vappendf(Csqlite3_str *pAccum, U8 *fmt, I64 *ap)
 
   bufpt = 0;
   if ((pAccum->printfFlags & SQLITE_PRINTF_SQLFUNC) != 0) {
-    pArgList = *(ap++)(CPrintfArguments **);
+    pArgList = *SqPtr(ap++)(CPrintfArguments **);
     bArgList = 1;
   } else {
     bArgList = 0;
@@ -227,7 +227,7 @@ U0 sqlite3_str_vappendf(Csqlite3_str *pAccum, U8 *fmt, I64 *ap)
           if (bArgList) {
             width = SqI32(getIntArg(pArgList));
           } else {
-            width = *(ap++)(I32 *);
+            width = *SqPtr(ap++)(I32 *);
           }
           if (width < 0) {
             flag_leftjustify = 1;
@@ -251,7 +251,7 @@ U0 sqlite3_str_vappendf(Csqlite3_str *pAccum, U8 *fmt, I64 *ap)
             if (bArgList) {
               precision = SqI32(getIntArg(pArgList));
             } else {
-              precision = *(ap++)(I32 *);
+              precision = *SqPtr(ap++)(I32 *);
             }
             if (precision < 0) {
               if (precision >= -0x7FFFFFFF) {
@@ -340,7 +340,7 @@ U0 sqlite3_str_vappendf(Csqlite3_str *pAccum, U8 *fmt, I64 *ap)
             v = *ap++;
           }
         } else {
-          v = *(ap++)(I32 *);
+          v = *SqPtr(ap++)(I32 *);
         }
         if (v < 0) {
           longvalue = ~v;
@@ -355,12 +355,12 @@ U0 sqlite3_str_vappendf(Csqlite3_str *pAccum, U8 *fmt, I64 *ap)
           longvalue = getIntArg(pArgList);
         } else if (flag_long) {
           if (flag_long == 2) {
-            longvalue = *(ap++)(U64 *);
+            longvalue = *SqPtr(ap++)(U64 *);
           } else {
-            longvalue = *(ap++)(U64 *);
+            longvalue = *SqPtr(ap++)(U64 *);
           }
         } else {
-          longvalue = *(ap++)(U32 *);
+          longvalue = *SqPtr(ap++)(U32 *);
         }
         prefix = 0;
       }
@@ -459,7 +459,7 @@ U0 sqlite3_str_vappendf(Csqlite3_str *pAccum, U8 *fmt, I64 *ap)
         if (bArgList) {
           realvalue = getDoubleArg(pArgList);
         } else {
-          realvalue = *(ap++)(F64 *);
+          realvalue = *SqPtr(ap++)(F64 *);
         }
         if (precision < 0) {
           precision = 6;
@@ -720,7 +720,7 @@ U0 sqlite3_str_vappendf(Csqlite3_str *pAccum, U8 *fmt, I64 *ap)
       }
       case etSIZE:
       if (!bArgList) {
-        **(ap++)(I32 **) = pAccum->nChar;
+        **SqPtr(ap++)(I32 **) = pAccum->nChar;
       }
       length = width = 0;
       break;
@@ -744,7 +744,7 @@ U0 sqlite3_str_vappendf(Csqlite3_str *pAccum, U8 *fmt, I64 *ap)
           buf[0] = 0;
         }
       } else {
-        I64 ch = *(ap++)(U32 *);
+        I64 ch = *SqPtr(ap++)(U32 *);
         length = sqlite3AppendOneUtf8Character(buf,ch);
       }
       if (precision > 1) {
@@ -779,7 +779,7 @@ U0 sqlite3_str_vappendf(Csqlite3_str *pAccum, U8 *fmt, I64 *ap)
         bufpt = getTextArg(pArgList);
         xtype = etSTRING;
       } else {
-        bufpt = *(ap++)(U8 **);
+        bufpt = *SqPtr(ap++)(U8 **);
       }
       if (bufpt == 0) {
         bufpt = "";
@@ -845,7 +845,7 @@ adjust_width_for_utf8:
         if (bArgList) {
           escarg = getTextArg(pArgList);
         } else {
-          escarg = *(ap++)(U8 **);
+          escarg = *SqPtr(ap++)(U8 **);
         }
         iStart = sqlite3_str_length(pAccum);
         if (escarg == 0) {
@@ -940,7 +940,7 @@ adjust_width_for_utf8:
         if (bArgList) {
           escarg = getTextArg(pArgList);
         } else {
-          escarg = *(ap++)(U8 **);
+          escarg = *SqPtr(ap++)(U8 **);
         }
         if (escarg == 0) {
           if (xtype == etESCAPE_Q) {
@@ -1061,14 +1061,14 @@ adjust_width_for_utf8:
         }
         if (flag_alternateform) {
           // %#T means an Expr pointer that uses Expr.u.zToken
-          CExpr *pExpr = *(ap++)(CExpr **);
+          CExpr *pExpr = *SqPtr(ap++)(CExpr **);
           if (pExpr && !((pExpr->flags & 2048) != 0)) {
             sqlite3_str_appendall(pAccum,pExpr->u.zToken);
             sqlite3RecordErrorOffsetOfExpr(pAccum->db,pExpr);
           }
         } else {
           // %T means a Token pointer
-          CToken *pToken = *(ap++)(CToken **);
+          CToken *pToken = *SqPtr(ap++)(CToken **);
           //assert( bArgList==0 );
           if (pToken && pToken->n) {
             sqlite3_str_append(pAccum,pToken->z,SqI32(pToken->n));
@@ -1084,7 +1084,7 @@ adjust_width_for_utf8:
         if ((pAccum->printfFlags & SQLITE_PRINTF_INTERNAL) == 0) {
           return;
         }
-        pItem = *(ap++)(CSrcItem **);
+        pItem = *SqPtr(ap++)(CSrcItem **);
         //assert( bArgList==0 );
         if (pItem->zAlias && !flag_altform2) {
           sqlite3_str_appendall(pAccum,pItem->zAlias);
