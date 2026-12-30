@@ -500,7 +500,23 @@ def build(kind):
         return Builder(good_tree(), **GOOD[kind]).image()
     if kind == 'bridge':
         return Builder(Dir(('UDFSIDE.TXT', File(b'from the UDF tree\n')))).image(bridge=BRIDGE_ISO)
+    if kind.startswith('anchor-'):
+        return anchors(kind)
     return damaged(kind)
+
+
+def anchors(kind):
+    size = len(Builder(good_tree()).image()) // S
+    total = size + 300          # room for an anchor 256 sectors before the end
+    img = Builder(good_tree()).image(total=total)
+    body = img[256 * S + 16:256 * S + 512]
+    img[256 * S:257 * S] = bytes(S)
+    if kind == 'anchor-257':        # the last sector's copy is lost too
+        at = total - 257
+        assert not any(img[at * S:(at + 1) * S])
+        img[at * S:at * S + 512] = tag(2, body, at)
+        img[(total - 1) * S:] = bytes(S)
+    return img
 
 
 DAMAGE = ('checksum', 'crc', 'range', 'adloop', 'deep', 'cycle', 'reserve', 'garbage',
@@ -581,7 +597,7 @@ def files_of(node, path=''):
 def make(out):
     out.mkdir(parents=True, exist_ok=True)
     sums = {}
-    for kind in (*GOOD, 'bridge', *DAMAGE):
+    for kind in (*GOOD, 'bridge', 'anchor-last', 'anchor-257', *DAMAGE):
         (out / f'{kind}.udf').write_bytes(build(kind))
     for kind in GOOD:
         sums[kind] = {n: [len(d), hashlib.sha256(d).hexdigest()] for n, d in files_of(good_tree())}
@@ -608,6 +624,13 @@ class UDFTest(unittest.TestCase):
         img = build('bridge')
         self.assertEqual(img[16 * S:16 * S + 6], b'\1CD001')
         self.assertEqual(Reader(img).tree(), {'UDFSIDE.TXT': b'from the UDF tree\n'})
+
+    def test_backup_anchors(self):
+        """Sector 256 lost: the anchor at the last sector, or 256 before it, serves."""
+        want = dict(files_of(good_tree()))
+        for kind in ('anchor-last', 'anchor-257'):
+            with self.subTest(kind=kind):
+                self.assertEqual(Reader(build(kind)).tree(), want)
 
     def test_damaged(self):
         for kind in DAMAGE:
