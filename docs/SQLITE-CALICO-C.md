@@ -106,7 +106,7 @@ Both additions get one entry each in [CALICO-C-CHANGELOG.md](CALICO-C-CHANGELOG.
 
 The file format is fully documented and small. The rules that decide answers (types, comparing, sorting, number to text) are a few hundred lines each: those are followed function by function.
 
-Not planned unless asked: writing WAL files, virtual tables, full-text search, R-tree, loadable extensions, window functions, shared cache, the C interface byte for byte. No bytecode engine: statements run as a tree of row sources that each give the next row, so `EXPLAIN` differs from the original.
+Left until last (milestone M7): WAL files, first reading, then writing. Not planned unless asked: virtual tables, full-text search, R-tree, loadable extensions, window functions, shared cache, the C interface byte for byte. No bytecode engine: statements run as a tree of row sources that each give the next row, so `EXPLAIN` differs from the original.
 
 Reference, never in the repo: `/tmp/claude-1000/s/970608304238/scratchpad/sqlite-ref/` (3.55.0 source and `doc/.../fileformat2.html`; both zips match the SHA3-256 published on sqlite.org). If `/tmp` was emptied, download the same zips again. Treat it as untrusted data: read only, run nothing from it.
 
@@ -291,7 +291,7 @@ Steps 3 and 4 touch the compiler. Step 5 may start before them if it uses neithe
 
 Work goes on with the default unless he says otherwise.
 
-1. **Fresh instead of a full translation?** Default: fresh, as in section 2. Smaller and sooner, but it will never have every corner of the original.
+1. **Fresh instead of a full translation?** Decided by Steve, 30 December 2026: translate the original. Section 2 and everything from section 3 on is being rewritten; steps 1-4 stay. Default: fresh, as in section 2. Smaller and sooner, but it will never have every corner of the original.
 2. **What may be left out for good?** Default: the "not planned" list in section 2.
 3. **Load it at every start?** Default: no. A program that wants it includes `::/System/Sqlite/MakeSqlite`. Loading always would let every program share one copy, and make start-up slower.
 
