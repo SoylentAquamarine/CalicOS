@@ -423,7 +423,8 @@ Converted means translated or rewritten in Calico C. Borrowed C stays paused. We
 
 | | Program | What it gives us | Size in C | Licence | Needs first |
 |---|---|---|---|---|---|
-| [ ] | **[Lua](https://github.com/lua/lua)** | A small, well-liked scripting language, used inside many games. The smallest here, so a good one to learn on | About 30,000 lines | MIT | The Calico C additions (11a) |
+| [ ] | **[Micromod](https://github.com/martincameron/micromod)**, chosen by Steve, 30 December 2026 | **A music player** for MOD files, the lively computer music of the Amiga days. See [Fun from the first minute](#fun-from-the-first-minute) | **669 lines.** Its bigger brother IBXM, for XM and S3M files, 1,958 | BSD 3-clause | A way for a program to hand sound to the driver. A good first conversion |
+| [ ] | **[Lua](https://github.com/lua/lua)** | A small, well-liked scripting language, used inside many games | About 30,000 lines | MIT | The Calico C additions (11a) |
 | [ ] | **Doom**, from [doomgeneric](https://github.com/ozkl/doomgeneric) | The classic. People notice when Doom runs on something new. Made for moving: five functions for the screen, keys and timing. Sound is separate and harder | About 73,000 lines, several versions of the screen and sound code included | GPL 2 | Video, sound |
 | [ ] | **[ClassiCube](https://github.com/ClassiCube/ClassiCube)** | A block-building game that works like Minecraft from 2009. It can draw without a graphics card, and its authors wrote a guide for moving it | About 74,000 lines, code for other systems included | BSD 3-clause | Doom, as practice. Network for playing together |
 | [ ] | **[BearSSL](https://bearssl.org/)** | Secure connections, for the browser and email. It is one candidate for item 16, which needs Steve's yes | Not counted yet | MIT | The decision in item 16. Also a list of trusted certificate authorities, and the right time |
@@ -444,10 +445,25 @@ Sizes were counted on 30 December 2026 and are rough.
 - Run the original on Linux and ours on CalicOS with the same input, and compare
 - Tell the original project when it works, before posting about it anywhere else
 
+### Fun from the first minute
+
+Steve, 30 December 2026: someone puts CalicOS on an older computer and should enjoy it straight away, also when they don't write programs. Terry's games are the start. Three small things to add, all chosen by Steve, in this order:
+
+1. [ ] **Music player** (converted, from Micromod). Play, pause, next, a list, volume, and the notes or a level meter moving with the music. It goes on playing while other windows are used
+   - A few songs come with it, **only ones whose makers allow it:** public domain, CC0 or CC BY, with the maker's name in the list. On [The Mod Archive](https://modarchive.org/) most songs don't say, and then they can't come with CalicOS. This [collection](https://computermouth.itch.io/big-mod-music-pack) has 700 that do
+   - Compare our output with the original's `mod2wav`: the same song must give the same samples
+2. [ ] **Screen savers** (written). A handful, small and in full color: stars, the two cats wandering about, bouncing shapes, a fire. Choose one, and after how many minutes, in Control Panel > Display. Any key or mouse move ends it at once. It must not slow down anything that is running
+3. [ ] **Chat, over IRC** (written). Real people from the first evening. A window with channels, names and a line to type in. [Libera.Chat still takes plain connections](https://libera.chat/guides/connect), so it doesn't have to wait for TLS (16)
+   - Without TLS everybody on the way can read along. It says so at the first start, and **it takes no password until TLS is there**
+   - Off until someone opens it, and the firewall only opens the one connection it makes
+   - What comes in is shown as plain text only. CalicOS documents can hold commands and links that run something, so nothing from the chat may ever be read as one. Test it with damaged and hostile lines
+   - Some internet providers' addresses need an account with a password there. Those people have to wait for TLS
+
 ## Programs to write
 
 Steve, 30 December 2026: programs we write ourselves in Calico C, from the start, because that is easier or more fun than converting one. Programs that already have their own item, such as the browser, email and the editor, stay there.
 
+- [ ] **Screen savers** and **chat over IRC:** see [Fun from the first minute](#fun-from-the-first-minute).
 - [ ] **Atari 2600 emulator.** CalicOS is taking the place of Steve's Batocera game box, so it should be fun to use. The console is three chips: a small processor (6507), the picture and sound chip (TIA), and a chip with 128 bytes of memory, timers and the joystick ports (RIOT). The best-known emulator, [Stella](https://github.com/stella-emu/stella), is large and in C++, so writing our own is less work than converting it
   1. [ ] The processor, checked with free 6502 test programs
   2. [ ] The picture, drawn line by line at the right moment. This is the hard part: games change the picture while it is being drawn
