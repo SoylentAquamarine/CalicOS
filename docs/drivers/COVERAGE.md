@@ -62,7 +62,7 @@ Steve, 30 December 2026: the other hardware too, and which way to go. Counted in
 **1. Intel's RAID mode: most gain for little work.** Many office PCs and laptops, Dell above all, come with the disk in "RAID" or "RST" mode, even with one disk. CalicOS then sees no disk.
 
 - [ ] The older kind (8086:2822, 282A, 2826, about 60% of the RAID controllers seen) is an ordinary AHCI controller under another class number. `DskAhci.HC` looks only for class 01 06 01. Accept these as well. **Reading only at first,** and never write to a disk that belongs to a real RAID set
-- [ ] The newer kind, Intel VMD (8086:9A0B, 467F and others), hides NVMe drives behind a second PCI bus. A small driver of its own; OpenBSD has one (`vmd`). Until then the installer says which firmware setting to change
+- [ ] The newer kind, Intel VMD (8086:9A0B, 467F and others), hides NVMe drives behind a second PCI bus. A small driver of its own; FreeBSD has one (`sys/dev/vmd/vmd.c`, BSD 2-clause). Until then the installer says which firmware setting to change
 
 **2. Sound that comes out of the right place.** On the HD Audio driver we have:
 
