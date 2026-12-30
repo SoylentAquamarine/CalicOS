@@ -1,15 +1,21 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 08:26)
+## Now (30 Dec 2026, 08:29)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-c7e838d`, with the larger text and mouse selection, 19 of 19 checks); and did Memory open on the HP?
-- **Running in agents:** SQLite step 10, UEFI loader step M7 (images start with our own loader)
-- **Being built and tested:** a new stick image from main, to replace `calicos-c7e838d`
+- **Running in agents:** SQLite step 10
+- **Being built and tested together:** the UEFI loader step M7 (a normal build makes our own loader, without clang and lld) and the Settings window. After that a new stick image, still with the old C loader for the first hardware tests
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 08:29. M7 handed in; its tests are being repeated here.**
+- *Found on the way:* **the installer in main does not compile** (its variable `ans` is also a system macro), so installing from any stick image so far may fail. Repaired in M7's branch, where an install to an empty NVMe and an empty SATA disk works in QEMU
+- *So:* I stopped the stick image being built from main. The next one gets the repair
+
+**30 Dec, 08:29. Settings and Hardware, in QEMU:** shaded pictures, smooth names, the shared drawing code and a scroll bar. "About" was cut off at the bottom with no way to reach it.
 
 **30 Dec, 08:26. Icons in full colour merged,** with the Start menu repair in the same build. 20 of 20 checks, UEFI tests passed.
 - *What:* desktop, Start menu, USB stick, and folders and files in Files. Same shapes, shaded. An old BIOS start keeps the 16-colour ones. Code: `src/System/Adam/Gr/GrIcons.HC` and `CDIcon32` in Classic.HC
