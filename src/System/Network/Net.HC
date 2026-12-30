@@ -48,7 +48,9 @@ class CNetState
   CNetARP arp[NET_ARP_NUM];
 
   //The ping we are waiting for
-  Bool	ping_open,ping_got;
+  Bool	ping_open,ping_got,ping_trace,ping_expired;
+  F64	ping_begin,ping_ms;
+  I64	ping_from,ping_sum;
   I64	ping_ip,ping_rest,ping_len;
   U8	ping_data[32];
 
@@ -316,13 +318,19 @@ Bool NetGive(CNetPkt *p)
     case NET_TCP:
       return TCPGot(p);
     case NET_ICMP:
-      if (net.ping_open && !net.ping_got && !p->icmp_type && !p->icmp_code &&
-	    p->ip_src==net.ping_ip && p->icmp_rest==net.ping_rest &&
-	    p->data_len==net.ping_len && !MemCmp(p->data,net.ping_data,net.ping_len)) {
-	net.ping_got=TRUE;
-	return TRUE;
-      }
-      return FALSE;
+      if (!net.ping_open || net.ping_got || p->icmp_code || tS-net.ping_begin>=1.0)
+        return FALSE;
+      if (p->icmp_type==11 && net.ping_trace &&
+            NetTraceQuote(p->data,p->data_len,net.ip,net.ping_ip,net.ping_len,
+                  net.ping_sum,net.ping_rest))
+        net.ping_expired=TRUE;
+      else if (p->icmp_type || p->ip_src!=net.ping_ip || p->icmp_rest!=net.ping_rest ||
+            p->data_len!=net.ping_len || MemCmp(p->data,net.ping_data,net.ping_len))
+        return FALSE;
+      net.ping_from=p->ip_src;
+      net.ping_ms=(tS-net.ping_begin)*1000;
+      net.ping_got=TRUE;
+      return TRUE;
   }
   return FALSE;
 }

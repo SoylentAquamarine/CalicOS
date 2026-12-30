@@ -150,17 +150,25 @@ public I64 NetName(U8 *name)
   return ip;
 }
 
-//================================ Ping
+public I64 DnsLookup(U8 *name)
+{
+  return NetName(name);
+}
 
-public I64 NetPing(U8 *name,I64 cnt=4)
-{//Ask a machine if it is there. Returns how many answers came back.
-  I64 i,j,ip,mac,id=NetRand&0xFFFF,res=0;
+//================================ Echo probes
+
+I64 NetEcho(U8 *name,I64 cnt,Bool trace)
+{//One outstanding echo at a time, shared by ping and traceroute.
+  I64 i,j,ip,mac,id=NetRand&0xFFFF,res=0,sent=0,ttl=64,size,seq;
   U8 st[16];
-  F64 t0;
+  F64 total=0,fast=0,slow=0,ms,began;
+  CPktRd rd;
+  if (cnt<1)
+    return 0;
   if (!(ip=NetFind(name)))
     return 0;
   if (!FwAllows(NET_ICMP,ip,0)) {
-    "No firewall rule allows pinging %s. See Settings > Firewall.\n",NetIPSt(st,ip);
+    "No firewall rule allows ICMP to %s. See Settings > Firewall.\n",NetIPSt(st,ip);
     return 0;
   }
   if (ip==net.ip) {
@@ -171,32 +179,86 @@ public I64 NetPing(U8 *name,I64 cnt=4)
     "%s doesn't answer.\n",NetIPSt(st,ip);
     return 0;
   }
+  if (trace)
+    "Route to %s, up to %d hops\n",NetIPSt(st,ip),cnt;
   for (i=1;i<=cnt && net.up;i++) {
+    if (net.ping_open && tS-net.ping_begin<1.0) {
+      "Another echo probe is running.\n";
+      break;
+    }
+    if (trace)
+      ttl=i;
+    seq=i&0xFFFF;
     for (j=0;j<32;j++)
       net.ping_data[j]=NetRand;
+    size=NetBuildPing(net_tx,NET_BUF,net.mac,mac,net.ip,ip,id,seq,net.ping_data,32,ttl);
+    if (!size)
+      break;
+    PktRdInit(&rd,net_tx,size);
+    PktSkip(&rd,36);                   //Echo checksum, also quoted by routers
+    net.ping_sum=PktU16(&rd);
     net.ping_ip=ip;
-    net.ping_rest=(id<<16)|i;
+    net.ping_rest=(id<<16)|seq;
     net.ping_len=32;
-    net.ping_got=FALSE;
+    net.ping_trace=trace;
+    net.ping_expired=net.ping_got=FALSE;
+    began=tS;
+    net.ping_begin=began;
     net.ping_open=TRUE;
-    t0=tS;
-    if (!NetSendFrame(net_tx,NetBuildPing(net_tx,NET_BUF,net.mac,mac,net.ip,ip,id,i,
-	  net.ping_data,32))) {
+    if (!NetSendFrame(net_tx,size)) {
+      net.ping_open=FALSE;
       "Could not send.\n";
       break;
     }
-    while (!net.ping_got && net.up && tS-t0<1.0)
+    sent++;
+    while (!net.ping_got && net.up && tS-began<1.0)
       Sleep(1);
+    if (net.ping_begin!=began)
+      break;                          //Slot reused after timeout or network reset
+    net.ping_open=FALSE;
     if (net.ping_got) {
-      "Answer %d from %s in %5.2f ms\n",i,NetIPSt(st,ip),(tS-t0)*1000;
+      ms=net.ping_ms;
+      if (!res || ms<fast)
+        fast=ms;
+      if (!res || ms>slow)
+        slow=ms;
+      total+=ms;
       res++;
-      if (i<cnt)
-	Sleep(200);
-    } else
+      if (trace) {
+        "%2d  %-15s %5.2f ms\n",i,NetIPSt(st,net.ping_from),ms;
+        if (!net.ping_expired)
+          break;
+      } else {
+        "Answer %d from %s in %5.2f ms\n",i,NetIPSt(st,ip),ms;
+        if (i<cnt)
+          Sleep(200);
+      }
+    } else if (trace)
+      "%2d  *\n",i;
+    else
       "No answer to %d\n",i;
   }
-  net.ping_open=FALSE;
+  if (!trace && sent) {
+    "Sent %d, received %d, loss %5.2f%%\n",sent,res,100.0*(sent-res)/sent;
+    if (res)
+      "Min/avg/max %5.2f/%5.2f/%5.2f ms\n",fast,total/res,slow;
+  }
   return res;
+}
+
+public I64 NetPing(U8 *name,I64 cnt=4)
+{
+  return NetEcho(name,cnt,FALSE);
+}
+
+public I64 Ping(U8 *name,I64 count=4)
+{
+  return NetPing(name,count);
+}
+
+public U0 TraceRoute(U8 *name)
+{
+  NetEcho(name,30,TRUE);
 }
 
 //================================ Reports
@@ -213,6 +275,7 @@ U0 NetRepIP(U8 *what,I64 ip)
 public U0 NetRep()
 {//Addresses and settings in use. Fits a half-width window.
   I64 left;
+  U8 status[256];
   if (net.crash)
     "$$RED$$The network code crashed and was stopped.$$FG$$\n";
   if (!net.up) {
@@ -220,7 +283,12 @@ public U0 NetRep()
     return;
   }
   "Network ON   %s\n",net.hw->driver->name;
-  "%-13ts%s\n","Card",net.hw->note;
+  if (net.hw->driver->status)
+    (*net.hw->driver->status)(net.hw,status);
+  else
+    StrPrint(status,"%s, link unknown",net.hw->note);
+  "%-13ts%s\n","MAC",status;
+  "Sent %d, received %d, card drops %d\n",net.sent,net.got,net.card_drops;
   "%-13ts%s\n","This machine",net_cfg.host;
   NetRepIP("Address",net.ip);
   switch (net_cfg_src) {
@@ -245,12 +313,27 @@ public U0 NetRep()
   NetRepIP("Name server",net.dns1);
   if (net.dns2)
     NetRepIP("",net.dns2);
+  if (net.ip) {
+    "Routes (on link unless via gateway)\n";
+    if (net.mask)
+      NetRepIP("Subnet",net.ip&net.mask);
+    "169.254.1.0 - 169.254.254.255 on link\n";
+    if (!NetIsPrivate(net.ip) && net.gate)
+      NetRepIP("Default via",net.gate);
+    else
+      "No default route\n";
+  }
   if (*net_cfg_msg)
     "$$RED$$%s$$FG$$\n",net_cfg_msg;
   if (net.conflicts)
     "$$RED$$Another machine uses our address!$$FG$$\n";
   if (net_rand_weak)
     "$$RED$$Weak random numbers: easier to fool.$$FG$$\n";
+}
+
+public U0 IfRep()
+{
+  NetRep;
 }
 
 public U0 NetStats()

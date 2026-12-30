@@ -34,7 +34,7 @@ public I64 NetBuildARP(U8 *buf,I64 max,I64 op,I64 src_mac,I64 src_ip,I64 dst_mac
   return w.pos;
 }
 
-public U0 NetIPBegin(CPktWr *w,I64 src_mac,I64 dst_mac,I64 proto,I64 src_ip,I64 dst_ip)
+public U0 NetIPBegin(CPktWr *w,I64 src_mac,I64 dst_mac,I64 proto,I64 src_ip,I64 dst_ip,I64 ttl=64)
 {//Ethernet and IPv4 headers, 34 bytes. Lengths and checksums stay 0 until NetIPEnd().
   PktPutMAC(w,dst_mac);
   PktPutMAC(w,src_mac);
@@ -44,7 +44,7 @@ public U0 NetIPBegin(CPktWr *w,I64 src_mac,I64 dst_mac,I64 proto,I64 src_ip,I64 
   PktPut16(w,0);			//Total length, later
   PktPut16(w,0);			//Packet number. Not needed when splitting is forbidden.
   PktPut16(w,0x4000);			//Don't split this packet
-  PktPut8(w,64);			//May pass through 64 routers
+  PktPut8(w,ttl);
   PktPut8(w,proto);
   PktPut16(w,0);			//Checksum, later
   PktPut32(w,src_ip);
@@ -88,11 +88,11 @@ public I64 NetIPEnd(CPktWr *w)
 }
 
 public I64 NetBuildPing(U8 *buf,I64 max,I64 src_mac,I64 dst_mac,I64 src_ip,I64 dst_ip,
-	I64 id,I64 seq,U8 *data,I64 data_len)
+	I64 id,I64 seq,U8 *data,I64 data_len,I64 ttl=64)
 {//ICMP echo request (RFC 792): "are you there?" The answer brings back id, seq and data.
   CPktWr w;
   PktWrInit(&w,buf,max);
-  NetIPBegin(&w,src_mac,dst_mac,NET_ICMP,src_ip,dst_ip);
+  NetIPBegin(&w,src_mac,dst_mac,NET_ICMP,src_ip,dst_ip,ttl);
   PktPut8(&w,8);
   PktPut8(&w,0);
   PktPut16(&w,0);			//Checksum, later

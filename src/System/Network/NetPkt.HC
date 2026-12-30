@@ -203,6 +203,30 @@ I64 NetPktTCP(CPktRd *rd,CNetPkt *p,I64 pseudo)
   return NetPktTCPOpts(&opts,p);
 }
 
+public Bool NetTraceQuote(U8 *data,I64 len,I64 src,I64 dst,I64 echo_len,I64 sum,I64 rest)
+{//Time exceeded quotes at least the original IP and echo headers. The router
+//may have decremented TTL to zero. Never parse the quote as a complete frame.
+  CPktRd rd;
+  PktRdInit(&rd,data,len);
+  if (PktU8(&rd)!=0x45)
+    return FALSE;
+  PktSkip(&rd,1);
+  if (PktU16(&rd)!=28+echo_len)
+    return FALSE;
+  PktSkip(&rd,2);
+  if (PktU16(&rd)&0xBFFF)
+    return FALSE;
+  PktSkip(&rd,1);
+  if (PktU8(&rd)!=NET_ICMP)
+    return FALSE;
+  PktSkip(&rd,2);
+  if (PktU32(&rd)!=src || PktU32(&rd)!=dst)
+    return FALSE;
+  if (PktU16(&rd)!=0x0800 || PktU16(&rd)!=sum)
+    return FALSE;
+  return PktU32(&rd)==rest && !rd.bad;
+}
+
 I64 NetPktICMP(CPktRd *rd,CNetPkt *p)
 {//ICMP (RFC 792): network error messages and pings. 8 bytes of header, then data.
   I64 sum_all=PktSum(rd);

@@ -1,12 +1,27 @@
 $WW,1$$FG,5$$TX+CX,"Network"$$FG$
 
-$FG,4$This is early work. It only talks to a private test network, and it has no encryption. Never use it for passwords or private files.$FG$
+$FG,4$Use a trusted test network. Diagnostics and DNS queries are unencrypted.$FG$
 
 $FG,5$Turn it on$FG$
 
 Type $FG,2$NetUp;$FG$ It takes 5 to 20 seconds. Or open Network in $MA-X+PU,"Settings",LM="Settings;\n"$.
 
 The network is always off after a restart, until you turn it on.
+
+$FG,5$Diagnostics$FG$
+
+$FG,2$IfRep; NetRep;$FG$  Either shows the active card, MAC, link (when reported by the driver), packet counts, IPv4 settings and routes. The subnet uses the mask above it. CalicOS uses one card at a time.
+$FG,2$ConnRep;$FG$  Show the TCP listener and connections, including local and remote ports. Start > System > Network status shows both reports.
+
+$FG,2$Ping("10.77.0.2");$FG$  Send four ICMP echoes. The optional second argument sets the count. Times are in milliseconds. Loss counts only sent packets. The minimum, average and maximum use replies only.
+$FG,2$TraceRoute("10.77.0.2");$FG$  Send one echo per hop, increasing TTL from 1 to 30. Each router may return Time Exceeded. An echo reply ends the trace. A star means no matching answer within one second. Run one ping or trace at a time.
+
+Both accept a host name or IPv4 address. In the QEMU sweep, check the gateway with NetRep; before trying the example. User networking can hide hops.
+$FG,2$DnsLookup("example.org");$FG$  Look up an IPv4 A record using the cache or configured DNS servers. Use DNSFlush; first to force a query.
+
+$FG,5$Firewall$FG$
+
+Use $FG,2$FwRep;$FG$ to check drops. In Settings > Firewall, DNS needs $FG,2$allow udp dns 53$FG$. Ping and trace need ICMP to the destination, for example $FG,2$allow icmp gateway$FG$. Intermediate routers also need an ICMP rule for their source address or their replies appear as stars. The defaults already allow the 10.77.0.0/24 test network. Keep any extra rules limited to trusted addresses.
 
 $FG,5$Commands$FG$
 
@@ -50,7 +65,7 @@ To choose your own address, clear the first box in NetSetup and fill in address 
 $FG,5$When something is wrong$FG$
 
 $FG,2$No network card with a driver$FG$
-  Only Intel PRO/1000 cards work so far.
+  Check the Hardware window for a supported card.
 $FG,2$The network card didn't start$FG$
   The cable is not connected.
 $FG,2$The address begins with 169.254$FG$
@@ -60,4 +75,4 @@ $FG,2$Another machine already uses this address$FG$
 $FG,2$The name server doesn't answer$FG$
   Try $FG,2$NetPing$FG$ with the number of the name server from $FG,2$NetRep;$FG$
 $FG,2$Outside the test network$FG$
-  This stays blocked until the firewall is built.
+  Check the default route with NetRep; and the firewall rules with FwRep;.

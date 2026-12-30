@@ -198,7 +198,7 @@ U0 NetTestFuzz(U8 *vecs,I64 size,I64 cnt)
 
 U0 NetTestBuild(I64 cnt)
 {//Build cnt random packets and read them back.
-  I64 i,j,kind,bad=0,small=0,size,len,max,sm,dm,si,di,a,b;
+  I64 i,j,kind,bad=0,small=0,size,len,max,sm,dm,si,di,a,b,ttl,sum,rest;
   U8 *buf=nt_area+NT_PAD,data[1500];
   CNetPkt p;
   Bool ok;
@@ -223,7 +223,8 @@ U0 NetTestBuild(I64 cnt)
 	size=NetBuildARP(buf,max,1+NtRnd(2),sm,si,dm,di);
 	break;
       case 1:
-	size=NetBuildPing(buf,max,sm,dm,si,di,a,b,data,len);
+	ttl=1+i%30;
+	size=NetBuildPing(buf,max,sm,dm,si,di,a,b,data,len,ttl);
 	break;
       default:
 	size=NetBuildUDP(buf,max,sm,dm,si,di,a,b,data,len);
@@ -237,9 +238,15 @@ U0 NetTestBuild(I64 cnt)
       else {
 	ok=p.ip_src==si && p.ip_dst==di && p.eth_dst==dm && p.data_len==len &&
 	      !MemCmp(p.data,data,len);
-	if (kind==1)
-	  ok=ok && p.icmp_type==8 && p.icmp_rest==((a<<16)|b);
-	else
+	if (kind==1) {
+	  rest=(a<<16)|b;
+	  sum=(buf[36]<<8)|buf[37];
+	  ok=ok && buf[22]==ttl && p.icmp_type==8 && p.icmp_rest==rest &&
+		NetTraceQuote(buf+14,28,si,di,len,sum,rest) &&
+		!NetTraceQuote(buf+14,27,si,di,len,sum,rest) &&
+		!NetTraceQuote(buf+14,28,si,di,len,sum,rest^1) &&
+		!NetTraceQuote(buf+14,28,si,di,len,sum^1,rest);
+	} else
 	  ok=ok && p.src_port==a && p.dst_port==b && !p.udp_no_sum;
       }
     } else {

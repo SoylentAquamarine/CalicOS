@@ -937,6 +937,8 @@ public U0 TCPRep()
   I64 i;
   U8 st[16],*what;
   CTCP *c;
+  if (tcp_listen_port)
+    "TCP listening on port %d\n",tcp_listen_port;
   for (i=0;i<TCP_NUM;i++) {
     c=&tcp_conns[i];
     switch (c->state) {
@@ -950,6 +952,11 @@ public U0 TCPRep()
     if (what && c->closed && c->state==TCPS_OPEN)
       what="closing";
     if (what)
-      "%s:%d %s, %d to send, %d to read\n",NetIPSt(st,c->ip),c->port,what,c->out_len,c->in_len;
+      "Local %d -> %s:%d %s, %d to send, %d to read\n",c->my_port,NetIPSt(st,c->ip),c->port,what,c->out_len,c->in_len;
   }
+}
+
+public U0 ConnRep()
+{
+  TCPRep;
 }

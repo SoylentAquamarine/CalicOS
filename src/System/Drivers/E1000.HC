@@ -280,9 +280,18 @@ I64 E1000Recv(CHwDev *hw,U8 *dst,I64 max)
   return res;
 }
 
+U0 E1000Status(CHwDev *hw,U8 *st)
+{
+  if (E1000Rd(hw,E1K_STATUS)&2)
+    StrPrint(st,"%s, link up",hw->note);
+  else
+    StrPrint(st,"%s, link down",hw->note);
+}
+
 U0 E1000Add(I64 dev_id)
 {
   CHwDriver *d=HwDriverAdd("E1000",HW_BUS_PCI,&E1000Probe,0x8086,dev_id);
+  d->status=&E1000Status;
   d->net_start=&E1000Start;
   d->net_stop=&E1000Stop;
   d->net_send=&E1000Send;
