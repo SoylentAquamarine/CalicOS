@@ -4,6 +4,7 @@ U0 BootRecord(U8 *s)
 {//Keep output before a document scrolls away or the desktop clears it.
   U8 *dst=boot_screen[2];
   I64 ch;
+  boot_progress=cnts.jiffies;
   PUSHFD
   CLI
   while (LBts(&boot_writing,0))

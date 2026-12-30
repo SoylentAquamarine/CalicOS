@@ -36,6 +36,7 @@ I64 raw_efi_state=0,raw_efi_pitch=0,raw_efi_s=1,raw_efi_x0=0,raw_efi_y0=0;
 //Shared with Adam by symbol lookup (stage one runs on an older kernel).
 //Visible picture, recording enabled, address of the zero-terminated transcript.
 I64 boot_screen[3]={0,0,0};
+I64 boot_progress=0; //cnts.jiffies at the last start-up output
 
 U8 boot_palette[4]={LTGRAY,BLACK,BROWN,WHITE};
 
