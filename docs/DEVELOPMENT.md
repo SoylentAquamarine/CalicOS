@@ -2,6 +2,8 @@
 
 Status: plan only, 27 December 2026. Its place in the order is in [ROADMAP.md](../ROADMAP.md).
 
+**Since 29 December 2026** ELF and borrowed C are paused (Steve), so everything below that is written in C waits.
+
 **Steve's aim:** a Development section in CalicOS, not a system that is only for developers. Calico C at home, contemporary languages next to it, game making at the level of a Commodore 64, and tools for making real Nintendo and Atari games. Gather the free options instead of writing our own.
 
 ## The section itself
@@ -95,6 +97,8 @@ Needed first: video, sound, the ELF loader, and **USB game controllers**, which 
 | [kilo](https://github.com/antirez/kilo) | A tiny text editor, good for testing | BSD 2-clause | C |
 
 ## Order
+
+While C is paused, start with the editor (4) for Calico C. The rest of this list is for when C comes back.
 
 1. Lua: proves that borrowed C programs work
 2. agnes with a free homebrew NES game: proves video, sound and controllers together
