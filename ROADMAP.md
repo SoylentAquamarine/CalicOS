@@ -131,6 +131,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 11a. [ ] **Grow Calico C** (was item 21; moved up on 29 December 2026, because SQLite and most of what follows need it). Old programs keep working exactly as before. One compiler change at a time, each tested by building the compiler with itself. See [docs/CALICO-C.md](docs/CALICO-C.md).
    - [ ] First the safety test: save the machine code of every original program, to compare after each change
    - [ ] `&&` and `||` that stop early everywhere. Today they do so only in conditions: `return p && p->x;` and `ok=a() && b();` always run both sides (measured 30 December 2026; it crashed the new desktop code). The places where it could do harm were rewritten as ifs. It changes what old programs do, so it needs the safety test first
+   - [ ] Repair (found 30 Dec): a cast or `->` right after `++` or `--` steps the pointer by the wrong size, without a warning: `*(p++)(I32 *)`, `(++q)->b`. `*(v[i]+=1)(I32 *)` crashes the compiler. Examples in `tools/tests/sqlite/CastStep.HC` on the SQLite branch
    - [ ] The small missing pieces (step 1 there), then the larger ones (step 2). C mode (step 3) is paused with item 11
    - [ ] [For safety](docs/CALICO-C.md#for-safety): programs say what they need, and arrays that know their length
    - [ ] The UEFI loader, M7 and M8 (M4 to M6 done 30 Dec 2026): see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns

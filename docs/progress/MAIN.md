@@ -1,9 +1,9 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 07:05)
+## Now (30 Dec 2026, 07:47)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-c7e838d`, with the larger text and mouse selection, 19 of 19 checks); and did Memory open on the HP?
-- **Running in agents:** SQLite step 9, UEFI loader step M7 (images start with our own loader)
+- **Running in agents:** SQLite step 10, UEFI loader step M7 (images start with our own loader)
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
