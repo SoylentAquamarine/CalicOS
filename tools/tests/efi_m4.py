@@ -210,9 +210,9 @@ class Vm:
                 "-global", "isa-debugcon.iobase=0xe9",
                 "-monitor", f"unix:{self.dir}/mon,server,nowait",
                 "-drive", f"if=pflash,format=raw,readonly=on,file={FW}/OVMF_CODE.4m.fd",
-                "-drive", f"if=pflash,format=raw,file={fd}"]
+                "-drive", f"if=pflash,format=raw,cache=unsafe,file={fd}"]
         ro = ",readonly=on" if case.disk == "readonly" else ""
-        args += ["-drive", f"id=d0,if=none,format=raw,cache=writethrough,file={disk}{ro}"]
+        args += ["-drive", f"id=d0,if=none,format=raw,cache=unsafe,file={disk}{ro}"]
         if case.disk == "nvme":
             args += ["-device", "nvme,serial=calicos,drive=d0"]
         elif case.disk in ("removable", "readonly"):
