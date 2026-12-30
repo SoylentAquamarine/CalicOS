@@ -15,7 +15,11 @@ U8 DiskChar(I64 c)
 U8 *DiskBoot(U8 *b,CDiskVolume *v)
 {
   I64 n,fat,spc,root,info,res,total;
-  if (!MemCmp(b+3,"EXFAT   ",8)) return "exFAT";
+  if (!MemCmp(b+3,"EXFAT   ",8)) {
+    if (!EXFAT_ENABLE) return "exFAT";
+    v->type=FSt_EXFAT;
+    return "exFAT (experimental, read-only)";
+  }
   if (!MemCmp(b+3,"NTFS    ",8)) return "NTFS";
   if (*(b+510)(U16 *)!=0xAA55) return NULL;
   if (b[3]==MBR_PT_REDSEA) {
@@ -108,7 +112,7 @@ I64 DiskFreeBlocks(CBlkDev *bd,CDiskVolume *v)
   I64 i,j,n,left=v->clusters,free=0,blk=v->fat,per=128,skip=2;
   U8 *buf;
   U32 *p;
-  if (!v->type || v->type==FSt_EXT || bd->type==BDT_ATAPI) return -1;
+  if (!v->type || v->type==FSt_EXT || v->type==FSt_EXFAT || bd->type==BDT_ATAPI) return -1;
   if (v->bits==12 || v->bits==16) {//At most 256 blocks: read the whole table
     n=((left+2)*v->bits+4095)/4096;
     buf=CAlloc(n*512+8);

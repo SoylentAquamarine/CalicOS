@@ -203,11 +203,16 @@ CDrv *Let2Drv(U8 drv_let=0,Bool except=TRUE)
   return DrvChk(dv,except);
 }
 
+Bool DrvReadOnlyFS(CDrv *dv)
+{
+  return dv->ext_blocks || (dv->fs_type&FSG_TYPE_MASK)==FSt_EXFAT;
+}
+
 CBlkDev *DrvIsWritable(U8 drv_let=0,Bool except=FALSE)
 {//Is drive writable?
   CBlkDev *bd;
   if (!(bd=Let2BlkDev(drv_let,except)) || bd->flags & BDF_READ_ONLY ||
-        Let2Drv(drv_let)->ext_blocks) {
+        DrvReadOnlyFS(Let2Drv(drv_let))) {
     if (except)
       throw('Drv');
     else
@@ -281,6 +286,7 @@ Bool Drv(U8 drv_let)
     case FSt_REDSEA:
     case FSt_ISO9660:
     case FSt_EXT:
+    case FSt_EXFAT:
     case FSt_FAT32:
       return TRUE;
     default:

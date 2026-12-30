@@ -273,7 +273,19 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
     "AHCI %C: ext read-only, offset %d size %d\n",l,offset,size;
     return dv;
   }
-  AhciXfer(a,&br,offset,1,FALSE);
+  if (!AhciXfer(a,&br,offset,1,FALSE)) {
+    dv->dv_signature=0;
+    return NULL;
+  }
+  if (pt==MBR_PT_NTFS || !MemCmp((&br)(U8 *)+3,"EXFAT   ",8)) {
+    if (!ExFatInit(dv)) {
+      DskCacheInvalidate(dv);
+      dv->dv_signature=0;
+      return NULL;
+    }
+    "AHCI %C: exFAT read-only, offset %d size %d\n",l,offset,size;
+    return dv;
+  }
   if (pt==MBR_PT_REDSEA || br.signature==MBR_PT_REDSEA) {
     dv->fs_type=FSt_REDSEA;
     RedSeaInit(dv);
@@ -347,6 +359,8 @@ I64 AhciMountDisk(I64 k)
     return 0;
   }
   if (!l) return 0;
+  if (!MemCmp((&mbr)(U8 *)+3,"EXFAT   ",8))
+    return ToBool(AhciDrvAdd(bd,a,l,0,a->blks,0,MBR_PT_NTFS));
   if (FATBits(&mbr,a->blks)) {
     AhciDrvAdd(bd,a,l,0,a->blks,0,0);
     return 1;
@@ -357,7 +371,8 @@ I64 AhciMountDisk(I64 k)
   }
   for (i=0;i<4 && l;i++) {
     pt=mbr.p[i].type;
-    if ((pt==0x83 || pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
+    if ((pt==0x83 || pt==MBR_PT_NTFS || pt==MBR_PT_REDSEA ||
+          pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
           pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
 	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&

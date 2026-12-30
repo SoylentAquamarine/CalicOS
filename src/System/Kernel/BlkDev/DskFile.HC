@@ -31,6 +31,9 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
 	  case FSt_EXT:
 	    res=ExtFileRead(dirc->dv,dirc->mask,&size,&attr);
 	    break;
+	  case FSt_EXFAT:
+	    res=ExFatFileRead(dirc->dv,dirc->mask,&size,&attr);
+	    break;
 	  case FSt_FAT32:
 	    res=FAT32FileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
 	    break;
@@ -59,6 +62,9 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
 	    break;
 	    case FSt_EXT:
 	      res=ExtFileRead(dirc->dv,dirc->mask,&size,&attr);
+	      break;
+	    case FSt_EXFAT:
+	      res=ExFatFileRead(dirc->dv,dirc->mask,&size,&attr);
 	      break;
 	    case FSt_FAT32:
 	      res=FAT32FileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
@@ -95,7 +101,7 @@ I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
   CDirContext *dirc;
   U8 *fbuf2,*absname=FileNameAbs(filename);
   if (dirc=DirContextNew(filename,FALSE,TRUE)) {
-    if (dirc->dv->ext_blocks) {
+    if (DrvReadOnlyFS(dirc->dv)) {
       DirContextDel(dirc);
       Free(absname);
       return 0;

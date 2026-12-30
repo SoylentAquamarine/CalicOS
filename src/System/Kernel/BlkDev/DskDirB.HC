@@ -64,6 +64,9 @@ Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE)
 	case FSt_EXT:
 	  res=ExtFileFind(dv,cur_dir_clus,buf,NULL,FUF_JUST_DIRS);
 	  break;
+	case FSt_EXFAT:
+	  res=ExFatFileFind(dv,cur_dir_clus,buf,NULL,FUF_JUST_DIRS);
+	  break;
 	case FSt_FAT32:
 	  res=FAT32Cd(buf,cur_dir_clus);
 	  break;
@@ -153,6 +156,7 @@ I64 Dir(U8 *files_find_mask,Bool full)
 	}
 	display=tmpde1->name;
 	if (Let2Drv(*tmpde1->full_name)->fs_type==FSt_EXT ||
+              Let2Drv(*tmpde1->full_name)->fs_type==FSt_EXFAT ||
 	      Let2Drv(*tmpde1->full_name)->fs_type==FSt_ISO9660)
 	  display=StrLastOcc(tmpde1->full_name,"/")+1;
 	if (tmpde1->attr & RS_ATTR_SYMLINK) "[link] ";

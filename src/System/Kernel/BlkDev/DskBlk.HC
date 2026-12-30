@@ -82,7 +82,7 @@ Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
   Bool res=TRUE,unlock;
   Bool (*nv_cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
   CBlkDev *bd=dv->bd;
-  if (dv->ext_blocks) return FALSE;
+  if (DrvReadOnlyFS(dv)) return FALSE;
   if (cnt<=0) return TRUE;
   DrvChk(dv);
   try {
