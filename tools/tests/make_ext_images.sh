@@ -31,4 +31,5 @@ for fs in ext2 ext3 ext4; do
     e2fsck -fyD "$img" > "$out/$fs.log" || [[ $? == 1 ]]
     python3 "$(dirname "$0")/ext_reference.py" "$img" "$tree" > "$out/$fs.list"
 done
+python3 "$(dirname "$0")/ext_partitions.py" "$out"
 echo "$out"
