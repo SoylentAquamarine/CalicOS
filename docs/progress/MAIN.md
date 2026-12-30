@@ -10,6 +10,14 @@
 
 ## Log
 
+**30 Dec, 01:45. The HP's Memory crash: place found, cause not yet.** By the main session, from the registers in Steve's photo.
+- *Where:* `DrvsSize` in `MemRep.HC`, on drive **E**. Checked against its machine code: RSI is the drive counter (4 = E) and RDI the sum so far. 19E8 for the drive table plus two blocks of 210 is 1E08, exactly the photo's value. So `cur_fat_blk` or `fis` of drive E holds 1. The guesses from the source (jobs, symbol tables, TRUE in a pointer) are ruled out or not needed
+- *What it means:* the report isn't at fault. Something damaged the table of drives, or filled it in wrongly. It may matter elsewhere, so the check in `MemRep` stays as it is
+- *Not reproduced yet:* the same stick image, started from USB 2 by UEFI next to a copy of the HP's NVMe disk, has right tables and a working report. The copy is from 26 December
+- *A different bug found on the way:* started from a **USB 3** stick, CalicOS thinks half a second later that the stick was pulled out and put back. C and D disappear, come back as N and O, and start-up ends in the debugger. The port's "changed" flag wasn't cleared at start-up. Fixed in `DskUsb.HC`, being built; not tested yet. The HP's stick is USB 2, so this is **not** shown to be the HP's crash
+- *Learnt:* QEMU can start the real stick image from USB under UEFI. Earlier notes said it couldn't, so USB starts had only been tested as SATA disks, and this bug was missed
+- *Needed from the HP:* the drive table, and the start-up log that CalicOS writes on the stick
+
 **30 Dec, about 01:33. Found on the HP: Start > System > Memory ends in the debugger.** Reported by Steve with a photo; written down and traced in the source by the planning chat. Not fixed. The stick was started without installing.
 
 ```
