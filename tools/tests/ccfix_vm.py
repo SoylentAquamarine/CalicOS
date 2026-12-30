@@ -139,8 +139,10 @@ def main():
     for path in [ROOT / "tools/tests/ccfix" / n for n in SOURCES] + [
             work / n for n in ("CfNums.HC", "CfStrs.TXT", "SelfBuild.HC")]:
         run("mcopy", "-o", "-i", drive, path, f"::/Temp/{path.name}")
+    # cache=unsafe: with writethrough on a busy PC a write can outlast the disk driver's time limit,
+    # and start-up then stops with NvIO (seen with older images too).
     text = qemu(work, "ccfix", "CF-DONE", 150, "-smp", 2, "-m", 2048, "-drive",
-                f"id=d0,if=none,format=raw,file={disk},cache=writethrough",
+                f"id=d0,if=none,format=raw,file={disk},cache=unsafe",
                 "-device", "ide-hd,drive=d0,bus=ide.0")
     failed = 0
 
