@@ -174,7 +174,9 @@ U0 PrsFun(CCmpCtrl *cc,CHashClass *tmp_return,U8 *name,I64 fsp_flags)
   cc->lb_leave=saved_leave_label;
   ICAdd(cc,IC_LEAVE,0,cc->htc.fun->return_class);
   cc->htc.fun->size&=~7;
-  if (cc->flags&CCF_AOT_COMPILE) {
+  if (cc->flags&CCF_AOT_COMPILE && cc->flags&CCF_ARM64)
+    A64Fun(cc);
+  else if (cc->flags&CCF_AOT_COMPILE) {
     cc->htc.fun->exe_addr=cc->aotc->rip;
     cc->htc.fun->type|=HTF_EXPORT|HTF_RESOLVE;
     if (cc->htc.fun->flags&FSF_EFIAPI)

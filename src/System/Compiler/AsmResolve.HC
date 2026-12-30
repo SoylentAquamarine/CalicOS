@@ -161,7 +161,10 @@ U0 AOTGlblsResolve(CCmpCtrl *cc,CAOT *tmpaot)
 	  tmpeu=tmpf->ext_lst;
 	  while (tmpeu) {
 	    tmpeu8=tmpeu->next;
-	    j=tmpf->exe_addr-(tmpeu->rip+4);
+	    if (cc->flags&CCF_ARM64) //BL
+	      j=0x94000000|(tmpf->exe_addr-tmpeu->rip)>>2&0x3FFFFFF;
+	    else
+	      j=tmpf->exe_addr-(tmpeu->rip+4);
 	    AOTStoreCodeU8At(cc,tmpeu->rip,j.u8[0],j.u8[1],j.u8[2],j.u8[3]);
 	    Free(tmpeu);
 	    tmpeu=tmpeu8;
@@ -183,6 +186,10 @@ U0 AOTGlblsResolve(CCmpCtrl *cc,CAOT *tmpaot)
 	  tmpie->src_link=StrNew(tmpex->src_link);
 	  QueIns(tmpie,tmpaot->last_ie);
 	}
+      } else if (cc->flags&CCF_ARM64 && tmpex->type&HTT_FUN &&
+	    tmpex(CHashFun *)->ext_lst) {
+	PrintErr("Undefined function %s\n",tmpex->str);
+	LexExcept(cc);
       }
       tmpex=tmpex->next;
     }

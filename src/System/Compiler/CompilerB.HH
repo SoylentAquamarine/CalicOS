@@ -1,6 +1,7 @@
 #help_index "Compiler"
 extern U0 CInit(Bool first);
 public extern I64 EfiCompile(U8 *project,U8 *output,U8 *entry=NULL);
+public extern I64 A64Compile(U8 *project,U8 *output,I64 base=0x40200000);
 public extern I64 ExeFile(U8 *name,I64 ccf_flags=0);
 public extern I64 ExeFile2(U8 *name,I64 ccf_flags=0);
 public extern I64 ExePrint(U8 *fmt,...);

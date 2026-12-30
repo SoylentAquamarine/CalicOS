@@ -1,5 +1,13 @@
 # Calico C language and compiler changelog
 
+## Not numbered yet: ARM64 branch
+
+30 December 2026. Gets its number when the branch goes into main.
+
+- **`A64Compile(project,output,base)`** makes an ARM64 program from Calico C. The language is the same; see [ARM64.md](ARM64.md) for what isn't there yet
+- **An x86 instruction in an ARM64 project is an error**, instead of wrong code
+- x86-64 programs: nothing changes
+
 ## Calico C 0.3 (29 Dec 2026, M2 EFI preview)
 
 - [EfiCompile](../src/System/Help/EfiApi.DD) accepts classes, functions and

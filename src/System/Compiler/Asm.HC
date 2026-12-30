@@ -1018,6 +1018,8 @@ U0 PrsAsmBlk(CCmpCtrl *cc,I64 cmp_flags)
 	    LexExcept(cc,"Syntax error at ");
 	}
       } else if (cc->hash_entry->type & HTT_OPCODE) {
+	if (cc->flags&CCF_ARM64 && cc->flags&CCF_AOT_COMPILE)
+	  LexExcept(cc,"x86 instruction in an ARM64 project at ");
 	tmpo=cc->hash_entry;
 	Lex(cc); //skip opcode
 	argcnt=0;

@@ -33,6 +33,7 @@ CUAsmGlbls	uasm;
 #include "CMisc"
 #include "CMain"
 #include "Efi.HC"
+#include "Arm64.HC"
 #include "PrsStmt"
 #include "OptPass012"
 #include "OptPass3"
