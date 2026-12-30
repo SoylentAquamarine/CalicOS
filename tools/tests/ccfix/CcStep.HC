@@ -82,7 +82,7 @@ U0 CsOthers()
   cs_v[1]=&cs_a[8]; x=*(cs_v[i]-=1)(I32 *); CsSay("*(v[i]-=1)(I32 *)",cs_v[1],-8);
   cs_v[1]=&cs_a[8]; x=*(--cs_v[i])(I32 *); CsSay("*(--v[i])(I32 *)",cs_v[1],-8);
   p=&cs_a[8]; pp=&p; x=*((*pp)++)(I32 *); CsSay("*((*pp)++)(I32 *)",p,8);
-  cs_v[1]=&cs_a[8]; pp=&cs_v[1]; x=*(pp++)(I32 **); CsSay("(pp++)(I32 **)",cs_v[1]+(pp-&cs_v[2]),8);
+  cs_v[1]=&cs_a[8]; pp=&cs_v[1]; x=*(pp++)(I32 **); CfCheck("(pp++)(I32 **)",pp==&cs_v[2],TRUE);
   s.p=&cs_a[8]; x=*CsPtr(ps->p++)(I32 *); CsSay("*CsPtr(ps->p++)(I32 *)",s.p,8);
   cs_v[1]=&cs_a[8]; x=*CsPtr(cs_v[i]++)(I32 *); CsSay("*CsPtr(v[i]++)(I32 *)",cs_v[1],8);
   p=&cs_a[8]; pp=&p; x=*CsPtr((*pp)++)(I32 *); CsSay("*CsPtr((*pp)++)(I32 *)",p,8);
@@ -235,7 +235,8 @@ class CCsY {I32 a,b; I64 c[2];};
 CCsY csy_r[4],*csy_q[4];
 class CCsZ {I64 z; I64 *m[3]; CCsY *n;};
 CCsZ csy_z[3];
-U0 CsAddTo(){
+U0 CsAddTo()
+{
   I64 i=1,*l[3],**pp;
   CCsZ *z=csy_z;
   csy_v[1]=&csy_a[8]; csy_v[i]+=1; CfCheck("global v[i]+=1",csy_v[1](U8 *)-&csy_a[8](U8 *),8);
