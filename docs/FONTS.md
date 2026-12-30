@@ -30,7 +30,18 @@ terminals and help pages open with them (`WinNewLook()`, `win_colours` and
 While a program draws over its window (`Fs->draw_it`), its document goes back
 to 8x8, because such programs count on 8 dots a row. See `WinTall()`.
 
-## Calico Boot license (0BSD)
+## Light letters
+
+Calico Light is a second 8x16 font of our own, with strokes one dot wide, drawn for
+CalicOS on 30 December 2026. `tools/fonts/CalicoLight.bdf` has printable ASCII (32-126);
+all other characters come from Calico Boot. Tools > Light Letters Everywhere changes
+between the two in every window with larger text at once, and keeps the choice
+(`light_letters` in the settings file). It is one choice for the whole screen because a
+cell of the text layer has no bit left to name a font. The function is `GrTallFont()`,
+the table `src/System/Adam/Gr/FontLight.HC`, made by the same script. Start-up text and
+the debugger always use Calico Boot.
+
+## Calico Boot and Calico Light license (0BSD)
 
 Copyright (C) 2026 CalicOS contributors
 

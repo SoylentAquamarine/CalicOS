@@ -172,6 +172,18 @@ public U0 WinZBufUpdate()
 }
 
 #help_index "Graphics"
+public U0 GrTallFont(Bool light=FALSE)
+{//Choose the letters of 8x16 dots, for every window: the kernel's bold ones, or light ones.
+  I64 i;
+  U8 *src;
+  for (i=0;i<4096*8;i++) {	//The fonts have the left dot in bit 7, the screen in bit 0.
+    src=&raw_efi_font[i>>3];
+    if (light && 32*16<=i>>3<127*16)	//Only these are drawn; lines and the rest are shared
+      src=&gr_font_light[i>>3-32*16];
+    LBEqu(gr.tall_font,i,*src>>(7-i&7)&1);
+  }
+}
+
 U0 GrInit2()
 {
   I64 i;
@@ -188,9 +200,7 @@ U0 GrInit2()
   gr.to_8_colors=MAlloc(256*sizeof(I64));
 
   gr.tall_font	=CAlloc(512*sizeof(U64));
-  for (i=0;i<4096*8;i++)	//The kernel has the left dot in bit 7, the screen in bit 0.
-    if (raw_efi_font[i>>3]>>(7-i&7)&1)
-      LBts(gr.tall_font,i);
+  GrTallFont;
 
   gr.text_base=CAlloc(TEXT_ROWS*TEXT_COLS*sizeof(U32));
   gr.vga_text_cache=MAlloc(TEXT_ROWS*TEXT_COLS*sizeof(U16));

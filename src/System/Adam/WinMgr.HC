@@ -416,6 +416,8 @@ I64 wf_options_what=0;	//WFO_*: what was chosen there
 #define WFO_STANDARD	2
 #define WFO_TALL	3
 #define WFO_KEEP	4
+#define WFO_LIGHT	5	//Light letters, in every window
+Bool wf_light=FALSE;
 //How new terminals and help pages look. Saved with Tools > Use for New Windows.
 I64 wf_new_attr=WHITE<<4|BLUE;	//Background and text colour
 Bool wf_new_tall=TRUE;		//Larger text, see WinTall
@@ -1212,6 +1214,11 @@ Bool WMDropFill(CTask *task,I64 row,I64 grp)
       if (d=WMDropAdd(WMD_OPTIONS,"Larger Text")) {
 	d->arg1=WFO_TALL;
 	d->checked=Bt(&task->display_flags,DISPLAYf_TALL_TEXT);
+      }
+      if (Bt(&task->display_flags,DISPLAYf_TALL_TEXT) &&
+	    (d=WMDropAdd(WMD_OPTIONS,"Light Letters Everywhere"))) {
+	d->arg1=WFO_LIGHT;
+	d->checked=wf_light;
       }
       WMDropAdd(WMD_LINE,"");
       if (d=WMDropAdd(WMD_OPTIONS,"Use for New Windows")) d->arg1=WFO_KEEP;
