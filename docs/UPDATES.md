@@ -158,7 +158,7 @@ changed and removed files. Use only `change` for removals. Omit
 
 ## Order
 
-1. [ ] `tools/make_update.py`: from a finished build, the manifest and the files, signed with the development key. The version number is in the system, and the About page shows it
+1. [ ] (the tool is done, 30 December 2026; left: the version in the system and on the About page, and the two lines for each file) `tools/make_update.py`: from a finished build, the manifest and the files, signed with the development key. The version number is in the system, and the About page shows it
 2. [ ] The safe swap of kernel and system folder together, with going back. Tested in QEMU by cutting the power at every step
 3. [ ] Fetching from the ThinkStation, and a plain **Update** button. **Now the HP and the MacBook update with one click**
 4. [ ] The whole window: every file with what it is, what changed and its source; the go back button; the history
