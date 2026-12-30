@@ -86,7 +86,10 @@ HP and the MacBook, before the next.
    - Then: read kernel memory, use forbidden instructions, pass bad pointers, loop
    for ever. Each is stopped, and the system carries on.
 
-Then USB (roadmap 9a) and the standard windows. After that comes the ELF environment:
+Then USB (roadmap 9a) and the standard windows. After that came the ELF environment.
+**Paused by Steve on 29 December 2026**, with all borrowed C (roadmap item 11). Steps 1 to 8 go ahead.
+How finished Calico C programs start in ring 3 without ELF still has to be designed; the idea of a
+Calico C library under [Moving old programs out of ring 0](#moving-old-programs-out-of-ring-0) is the starting point.
 
 9. [ ] The ELF loader and musl, then files, memory and time
 10. [ ] Permissions for files and network
