@@ -381,9 +381,9 @@ SQLite's grammar is turned into tables by its own tool, lemon. We don't run or t
 
 ## 4. The layer under SQLite
 
-**Memory.** `mem1.HC` uses `MAlloc`, `Free` and `MSize`. Memory belongs to the task that asked for it, so a database belongs to the task that opened it. Its end is not noticed by SQLite: the shell and the guide say "close first". When memory runs out `MAlloc` throws `'OutMem'` **(checked)**: catch it in `mem1.HC` and return NULL, as the original expects. Limit the page cache with the original's `cache_size`.
+**Memory.** `mem1.HC` uses `MAlloc`, `Free` and `MSize`. Memory belongs to the task that asked for it, so a database belongs to the task that opened it. Its end is not noticed by SQLite: the shell and the guide say "close first". The file layer notices it for itself: the files and locks of a task that ended without closing are given back (below). SQLite's own memory of that task is gone with it, so nothing else may still use that database's pointers. When memory runs out `MAlloc` throws `'OutMem'` **(checked)**: catch it in `mem1.HC` and return NULL, as the original expects. Limit the page cache with the original's `cache_size`.
 
-**Threads.** None (`THREADSAFE=0`), and all mutex calls disappear. One database is used by one task. Two tasks may not even use two different databases at the same time while they share global data (random numbers, the page cache's free list): one lock around each public function, waiting with `Yield`. That lock is ours, in the API file.
+**Threads.** None (`THREADSAFE=0`), and all mutex calls disappear. One database is used by one task. Two tasks may not even use two different databases at the same time while they share global data (random numbers, the page cache's free list): one lock around each public function, waiting with `Yield`. That lock is ours, in the API file, which does not exist yet (step 13). The file layer has a lock of its own, below it, because the pager can be called without that file.
 
 **Files: `os_calicos.HC`, new code,** about 900 lines, in the shape of the original's own small example `test_demovfs.c`, with the lock and access rules of `os_unix.c`. It is in `tools/sqlite-translate/runtime/`; the converter copies it into the output. It does not use `FOpen`: it reads and writes through `ClusAlloc`, `ClusNumNext`, `Clus2Blk`, `BlkRead`, `BlkWrite` and `DirNew` (step 10).
 
@@ -393,8 +393,9 @@ SQLite's grammar is turned into tables by its own tool, lemon. We don't run or t
 | Exact file size | `de.size` may be any number | The directory entry is written as soon as the size changes, after the data |
 | `xSync`: now it is on the disk | Every block write goes to the disk. **The AHCI and NVMe drivers flush the disk's cache after each** (`AhciXfer`, `NVKXfer`), and report a failed flush | `xSync` has nothing left to do. **No flush exists for USB sticks or old IDE (ATA PIO)** |
 | `xTruncate` | Nothing | To 0: size 0 in the entry, then the chain is freed. Shorter: only the size changes, **the clusters stay reserved** |
-| `xDelete`, `xAccess`, full names | `Del`, `FileFind`, `FileNameAbs` | `FileFind`, never `FileRead`. An empty file does not "exist" (as `os_unix.c`). A full name takes the capitals the disk has |
+| `xDelete`, `xAccess`, full names | `Del`, `FileFind`, `FileNameAbs` | `FileFind`, never `FileRead`. An empty file does not "exist" (as `os_unix.c`). A full name takes the capitals the disk has. `xOpen`, `xDelete` and `xAccess` look names up the same way, so `CASE.DB-JOURNAL` is the journal of `Case.db`, as on FAT |
 | Locks between programs | Nothing | A list in memory with SQLite's five levels; one loaded SQLite only |
+| Several tasks | Cooperative tasks; disk waits and FAT calls give the processor away | One lock of the layer round every method that touches a node or the disk. The list of open files is on the heap of the task that loaded SQLite; each handle records its task, and `xOpen`, `xDelete`, `xLock` and `xCheckReservedLock` first close the handles of tasks that no longer exist |
 | Temporary files (no name) | | `::/Tmp/SqT...`, deleted when closed (savepoints over 64 KB use one) |
 | Time, random numbers, waiting | `Now`, `RandU64`, `Sleep` | `Now` is local time: the zone and summer time of Settings are taken off |
 
@@ -586,6 +587,22 @@ The output is in `src/System/Sqlite/` (65 files, 110,249 lines, 3.8 MB). It comp
 | Database size | 13.5 MB | 9.7 MB | 14.7 MB |
 
 The times are of the translation without live asserts, on a disk whose flushes QEMU ignores (`cache=unsafe`). Heap after closing: as before. Deepest stack in all groups: 8,480 bytes of 263,104.
+
+### File layer repairs after step 11
+
+A read-only review of `os_calicos.HC` (step 10) listed seven faults. All seven were real. `os_layer.py --faults 1` to `7` shows each one; all seven failed before the repair and pass after it. The switches the test needs (a directory write or `Del` that fails, a wait inside an open and inside a read) are put into the translated copy by the test; the layer itself has none.
+
+1. A write whose directory entry failed left the new size in memory, so a retry skipped the entry and `xSync` reported success. The old size is put back.
+2. A truncate that failed left the shorter size in memory, and the retry returned `SQLITE_OK` with the old journal still on the disk. Size and cluster list are put back.
+3. Nodes, names and cluster lists were on the heap of the task that opened first. Now on the loading task's heap; a dead task's handles are closed and its locks given back (the text above said nothing about the VFS here).
+4. A handle opened read-only accepted `xWrite` and `xTruncate`. Now `SQLITE_IOERR_WRITE` and `SQLITE_IOERR_TRUNCATE`, which is what `os_unix.c` returns when the system refuses (read in its source, not run). Locks are not refused.
+5. A `Del` that threw after the entry was gone left open handles writing to freed clusters. The node is marked gone when the entry no longer exists.
+6. Two tasks opening one file got two nodes, and two readers shared a node's bounce block. The layer's lock covers both.
+7. A journal in other capitals than its database was not found. Handled as FAT does.
+
+Two HolyC traps cost time, in the test and in the layer: a function declared ahead without `extern` gets calls that do nothing, with no message; and swapping a task's data heap round `FOpen` also moves the task's current directory there (the layer copies the `CFile` instead).
+
+Still so: a task killed in the middle of an `xOpen` leaves that half-made node's memory behind; a write that failed on an empty file, followed by a delete, can leave lost clusters; `xAccess` for a missing file now lists its directory, which was not timed.
 
 ### A later SQLite version
 

@@ -19,7 +19,7 @@ import step10 as S                                                 # noqa: E402
 
 MUTATIONS = {
     # name: (text in os_calicos.HC, what it becomes)
-    'size-not-written': ('    n->size=end;\n    SqOsEntry(n);', '    n->size=end;'),
+    'size-not-written': ('    try\n      SqOsEntry(n);\t\t//after the data', '    try\n      no_warn need;\t\t//after the data'),
     'no-zero-fill-read': ('    MemSet(buf+got,0,amt-got);\n', ''),
     'no-zero-fill-gap': ('    SqOsZero(n,n->size,pos);\n', '    no_warn need;\n'),
     'tail-block-not-read': ('    SqOsOneBlock(n,n->bounce,pos/BLK_SIZE,FALSE);\n    if (wr) {\n      MemCpy(n->bounce,buf,len);',
@@ -29,6 +29,226 @@ MUTATIONS = {
     'node-leak': ('  Free(n->clus);\n  Free(n->full);\n', '  Free(n->full);\n'),
     'empty-file-exists': ('    return de.size>0;', '    return TRUE;'),
 }
+
+
+# --faults: switches put into the layer, so that a directory write or Del() fails on demand and
+# another task can get in where the disk would let it. The texts must be there before and after
+# a repair.
+SWITCHES = (
+    ('U0 SqOsPush(CSqNode *n,I64 c)\n',
+     '#define SQ_TEST_FAULTS\nI64 sq_t_fail_entry=0,sq_t_fail_del=0,sq_t_slow=0;\n\n'
+     'I64 SqTestDel(U8 *full)\n{\n  I64 res;\n  if (sq_t_fail_del==2)\n    throw(\'Test\');\n'
+     '  res=Del(full,FALSE,FALSE,FALSE);\n  if (sq_t_fail_del==1)\n    throw(\'Test\');\n'
+     '  return res;\n}\n\nU0 SqOsPush(CSqNode *n,I64 c)\n', 1),
+    ('ok=DirNew(d->dv,Fs->cur_dir,&n->de,FALSE);',
+     'if (sq_t_fail_entry) {\n      sq_t_fail_entry--;\n      ok=FALSE;\n    } else\n'
+     '      ok=DirNew(d->dv,Fs->cur_dir,&n->de,FALSE);', 1),
+    ('Del(full,FALSE,FALSE,FALSE)<1', 'SqTestDel(full)<1', 1),
+    ('  found=FileFind(n->full,&de,FUF_JUST_FILES);\n',
+     '  found=FileFind(n->full,&de,FUF_JUST_FILES);\n  if (sq_t_slow)\n    Sleep(sq_t_slow);\n', 1),
+    ('    SqOsOneBlock(n,n->bounce,pos/BLK_SIZE,FALSE);\n',
+     '    SqOsOneBlock(n,n->bounce,pos/BLK_SIZE,FALSE);\n    if (sq_t_slow)\n      Sleep(sq_t_slow);\n', 2),
+)
+
+
+def add_switches(out):
+    path = os.path.join(out, 'os_calicos.HC')
+    text = open(path).read()
+    for old, new, times in SWITCHES:
+        found = text.count(old)
+        if found < 1 or (times == 1 and found != 1):
+            sys.exit('switch: the text is there %d times: %s' % (found, old))
+        text = text.replace(old, new)
+    open(path, 'w').write(text)
+
+
+def fault_case(group):
+    """(script, the lines it must print). Faults 1 to 7 of the review of os_calicos.HC."""
+    script, want = [], []
+
+    def add(cmd, *result):
+        script.append(cmd)
+        want.extend(result)
+    d, rw = 'C:/Temp', 0x106
+
+    def rd(h, size):
+        add('S %d' % h, '0 %d' % size)
+    if group == 1:      # a write whose directory entry fails
+        add('O 0 %d %s/g.db' % (rw, d), '0 2')
+        add('W 0 0 100 5', '0')
+        add('FAILENTRY 1')
+        add('W 0 0 700 5', '778')
+        rd(0, 100)
+        add('W 0 0 700 5', '0')
+        add('Y 0', '0')
+        add('C 0', '0')
+        add('O 0 %d %s/g.db' % (rw, d), '0 2')
+        rd(0, 700)
+        add('RC 0 0 700 5', '0 1')
+        add('FAILENTRY 1')                       # extending by truncate
+        add('T 0 5000', '1546')
+        rd(0, 700)
+        add('T 0 5000', '0')
+        add('C 0', '0')
+        add('O 0 %d %s/g.db' % (rw, d), '0 2')
+        rd(0, 5000)
+        add('C 0', '0')
+    elif group == 2:    # a truncate whose directory entry fails
+        for n, size in (('z', 0), ('s', 100)):
+            add('O 0 %d %s/%s.db' % (rw, d, n), '0 2')
+            add('W 0 0 40000 5', '0')
+            add('FAILENTRY 1')
+            add('T 0 %d' % size, '1546')
+            rd(0, 40000)
+            add('RC 0 0 40000 5', '0 1')
+            add('T 0 %d' % size, '0')
+            add('Y 0', '0')
+            add('C 0', '0')
+            add('O 0 %d %s/%s.db' % (rw, d, n), '0 2')
+            rd(0, size)
+            add('W 0 0 %d 5' % (size + 9000), '0')  # the clusters are still usable
+            add('RC 0 0 %d 5' % (size + 9000), '0 1')
+            add('C 0', '0')
+    elif group == 3:    # the task that opened the file ends
+        add('O 0 %d %s/t.db' % (rw, d), '0 2')
+        add('W 0 0 3000 5', '0')
+        add('C 0', '0')
+        for how, level in (('END', 2), ('KILL', 4)):
+            add('SPAWN 0')
+            add('IN 0 O 1 %d %s/t.db' % (rw, d), '0 2')
+            add('IN 0 L 1 1', '0')
+            add('IN 0 L 1 %d' % level, '0')
+            add('O 2 %d %s/t.db' % (rw, d), '0 2')
+            add('N', '1')
+            add('%s 0' % how)
+            add('DROP 1')
+            add('JUNK')
+            add('L 2 1', '0')                    # the ended task's locks are gone
+            add('L 2 2', '0')
+            add('L 2 4', '0')
+            add('RC 2 10 2000 5', '0 1')
+            add('W 2 0 3100 5', '0')
+            add('W 2 0 3000 5', '0')
+            add('C 2', '0')
+            add('N', '0')
+        # it closed its own handle; the node it made lives on
+        add('SPAWN 0')
+        add('IN 0 O 1 %d %s/t.db' % (rw, d), '0 2')
+        add('O 2 %d %s/t.db' % (rw, d), '0 2')
+        add('IN 0 C 1', '0')
+        add('END 0')
+        add('JUNK')
+        add('RC 2 10 2000 5', '0 1')
+        rd(2, 3100)
+        add('W 2 0 43100 5', '0')
+        add('RC 2 0 43100 5', '0 1')
+        add('C 2', '0')
+        add('N', '0')
+        # the same on a read-only drive, which reads through a CFile
+        add('MK B:/t.db 3000 5', '0')
+        add('SPAWN 0')
+        add('IN 0 O 1 %d B:/t.db' % rw, '0 1')
+        add('O 2 %d B:/t.db' % rw, '0 1')
+        add('IN 0 C 1', '0')
+        add('END 0')
+        add('JUNK')
+        add('RC 2 10 2000 5', '0 1')
+        add('C 2', '0')
+        add('N', '0')
+        # a file to be deleted at close, whose task ends
+        add('SPAWN 0')
+        add('IN 0 O 1 %d %s/del.tmp' % (rw | 8, d), '0 2')
+        add('END 0')
+        add('DROP 1')
+        add('O 2 %d %s/t.db' % (rw, d), '0 2')
+        add('N', '1')
+        add('A 1 %s/del.tmp' % d, '0 0')
+        add('C 2', '0')
+    elif group == 4:    # a handle opened read-only
+        add('O 0 %d %s/r.db' % (rw, d), '0 2')
+        add('W 0 0 3000 5', '0')
+        add('O 1 %d %s/r.db' % (0x101, d), '0 1')
+        add('W 1 0 100 9', '778')
+        add('T 1 0', '1546')
+        add('T 1 9000', '1546')
+        rd(1, 3000)
+        add('RC 1 0 3000 5', '0 1')
+        add('W 0 0 3100 5', '0')                  # the other handle still may
+        add('C 0', '0')
+        add('W 1 0 100 9', '778')
+        add('RC 1 0 3100 5', '0 1')
+        add('C 1', '0')
+    elif group == 5:    # Del() fails
+        add('O 0 %d %s/x.db' % (rw, d), '0 2')
+        add('W 0 0 3000 5', '0')
+        add('FAILDEL 2')                         # before anything happened
+        add('D %s/x.db' % d, '2570')
+        add('FAILDEL 0')
+        add('W 0 0 3100 5', '0')
+        add('RC 0 0 3100 5', '0 1')
+        add('FAILDEL 1')                         # after the entry and the chain are gone
+        add('D %s/x.db' % d, '2570')
+        add('FAILDEL 0')
+        add('W 0 0 100 9', '778')
+        rd_gone = '1802 0'
+        add('S 0', rd_gone)
+        add('O 1 %d %s/x.db' % (rw, d), '0 2')
+        rd(1, 0)
+        add('C 0', '0')
+        add('C 1', '0')
+        add('N', '0')
+    elif group == 6:    # two tasks at once
+        add('O 0 %d %s/q.db' % (rw, d), '0 2')
+        add('W 0 0 3000 5', '0')
+        add('C 0', '0')
+        add('SPAWN 0')
+        add('SPAWN 1')
+        add('SLOW 50')
+        add('GO 0 O 1 %d %s/q.db' % (rw, d))
+        add('GO 1 O 2 %d %s/q.db' % (rw, d), '0 2', '0 2')
+        add('WAIT 0')
+        add('WAIT 1')
+        add('N', '1')
+        add('GO 0 RC 1 10 100 5')                # both read parts of blocks
+        add('GO 1 RC 2 1000 100 5', '0 1', '0 1')
+        add('WAIT 0')
+        add('WAIT 1')
+        add('SLOW 0')
+        add('IN 0 L 1 1', '0')
+        add('IN 1 L 2 1', '0')
+        add('IN 0 L 1 2', '0')
+        add('IN 1 L 2 2', '5')
+        add('IN 0 C 1', '0')
+        add('IN 1 C 2', '0')
+        add('N', '0')
+        add('END 0')
+        add('END 1')
+        # a task killed inside the layer must not leave it shut
+        add('SPAWN 2')
+        add('SLOW 2000')
+        add('GO 2 O 1 %d %s/q.db' % (rw, d))
+        add('PAUSE 200')
+        add('KILL 2')
+        add('SLOW 0')
+        add('O 3 %d %s/q.db' % (rw, d), '0 2')
+        add('C 3', '0')
+    elif group == 7:    # a journal whose capitals differ
+        add('O 0 %d %s/Case.db' % (rw, d), '0 2')
+        add('W 0 0 100 1', '0')
+        add('MK %s/CASE.DB-JOURNAL 700 5' % d, '0')
+        add('A 0 %s/Case.db-journal' % d, '0 1')
+        add('O 1 %d %s/Case.db-journal' % (0x806, d), '0 2')
+        rd(1, 700)
+        add('RC 1 0 700 5', '0 1')
+        add('O 2 %d %s/case.DB-journal' % (0x806, d), '0 2')
+        add('N', '2')                            # one node for the journal
+        add('C 1', '0')
+        add('C 2', '0')
+        add('D %s/Case.db-journal' % d, '0')
+        add('A 0 %s/Case.db-journal' % d, '0 0')
+        add('A 0 %s/CASE.DB-JOURNAL' % d, '0 0')
+        add('C 0', '0')
+    return script, want
 
 
 def mutate(out, name):
@@ -344,17 +564,23 @@ def main():
     ap.add_argument('--drive', choices=('c', 'sata', 'fat16', 'nvme'), default='c')
     ap.add_argument('--api', action='store_true')
     ap.add_argument('--mutate', choices=sorted(MUTATIONS))
+    ap.add_argument('--faults', type=int, choices=range(1, 8))
     ap.add_argument('--seconds', type=int, default=400)
     a = ap.parse_args()
     out = S.translate(a.ref)
     if a.mutate:
         mutate(out, a.mutate)
+    if a.faults:
+        add_switches(out)
     base = S.guest_base(out)
     here = os.path.join(S.WORK, 'os')
     os.makedirs(here, exist_ok=True)
     name = 's10-os'
     qemu, disk, extra, folder = [], None, {}, 'C:/Temp'
-    if a.api:
+    if a.faults:
+        script, want = fault_case(a.faults)
+        files = {}
+    elif a.api:
         disk = S.fat_disk(os.path.join(here, 'small.img'), 8, bits=16, cluster=2)
         qemu = ['-drive', 'id=d1,if=none,format=raw,cache=unsafe,file=' + disk, '-device', 'ide-hd,drive=d1,bus=ide.1',
                 '-rtc', 'base=localtime']
@@ -398,6 +624,13 @@ def main():
     got = open(got_file, 'rb').read().decode('latin-1').split('\n')[:-1]
     end = got.pop().split() if got and got[-1].startswith('END ') else None
     bad = []
+    if a.faults:
+        open(os.path.join(here, 'got%d.txt' % a.faults), 'w').write('\n'.join(
+            '%d want %s got %s' % (i, w, got[i] if i < len(got) else '-') for i, w in enumerate(want)) + '\n')
+    if a.faults:        # not every command prints a line, so lines are compared by place
+        script = ['line %d' % i for i in range(len(want))]
+        if len(got) > len(want):
+            bad.append((len(want), 'extra line', '', got[len(want)]))
     for i, (cmd, w) in enumerate(zip(script, want)):
         g = got[i] if i < len(got) else '(missing)'
         if callable(w):
@@ -415,7 +648,7 @@ def main():
         fail.append('%d differences' % len(bad))
     if not end:
         fail.append('no END line')
-    elif end[2] != '0' or int(end[3]) > 0:
+    elif end[2] != '0' or int(end[3]) > 0 and a.faults != 6:    # 6 kills a task inside an open
         fail.append('left behind: %s open files, %s bytes of heap' % (end[2], end[3]))
     if a.drive == 'nvme' or a.drive != 'c':
         print('second disk:', got[0] if got else None)

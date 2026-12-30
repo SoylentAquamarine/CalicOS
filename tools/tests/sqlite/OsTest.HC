@@ -31,6 +31,135 @@ Bool OtOpen(I64 h)
   return ot_f[h] && ot_f[h]->pMethods;
 }
 
+#ifdef SQ_TEST_FAULTS	//os_layer.py --faults has put the switches into the layer
+#define OT_TASKS	4
+CTask *ot_task[OT_TASKS];
+U8 *ot_order[OT_TASKS];		//the command a second task is to run
+U8 **ot_junk=NULL;
+#define OT_JUNK		4000
+
+extern U0 OtLine(U8 *cmd);
+
+U0 OtChild(U8 *arg)
+{
+  I64 k=arg;
+  U8 cmd[256],*line;
+  while (TRUE) {
+    while (!ot_order[k])
+      Sleep(1);
+    line=ot_order[k];
+    if (!StrCmp(line,"EXIT"))
+      break;
+    t_in=line;
+    TWord(cmd);
+    OtLine(cmd);		//takes its words before it first gives the CPU away
+    ot_order[k]=NULL;
+    Free(line);
+  }
+}
+
+U0 OtWait(I64 k)
+{
+  while (ot_order[k])
+    Sleep(1);
+}
+
+U8 *StrNewMem(U8 *p,I64 n)
+{
+  U8 *res=CAlloc(n+1);
+  MemCpy(res,p,n);
+  return res;
+}
+
+U8 *OtRest()
+{//The rest of this line, copied.
+  I64 n=0;
+  while (*t_in==' ')
+    t_in++;
+  while (t_in[n] && t_in[n]!='\n')
+    n++;
+  return StrNewMem(t_in,n);
+}
+
+Bool OtFault(U8 *cmd)
+{//The commands of --faults. FALSE if it is none of them.
+  I64 k,i,h,pos,len,seed,rc,j;
+  U8 *back,*buf;
+  Csqlite3_file *f;
+  if (!StrCmp(cmd,"FAILENTRY"))
+    sq_t_fail_entry=TNum;
+  else if (!StrCmp(cmd,"FAILDEL"))
+    sq_t_fail_del=TNum;
+  else if (!StrCmp(cmd,"SLOW"))
+    sq_t_slow=TNum;
+  else if (!StrCmp(cmd,"SPAWN")) {
+    k=TNum;
+    ot_order[k]=NULL;
+    ot_task[k]=Spawn(&OtChild,k,"sq child");
+  } else if (!StrCmp(cmd,"IN") || !StrCmp(cmd,"GO")) {	//IN waits, GO does not
+    k=TNum;
+    buf=OtRest;
+    TEndLine;			//the other task moves t_in
+    back=t_in;
+    ot_order[k]=buf;
+    if (*cmd=='I')
+      OtWait(k);
+    t_in=back-1;
+  } else if (!StrCmp(cmd,"WAIT")) {
+    k=TNum;
+    back=t_in;
+    OtWait(k);
+    t_in=back;
+  } else if (!StrCmp(cmd,"END") || !StrCmp(cmd,"KILL")) {
+    k=TNum;
+    back=t_in;
+    if (*cmd=='E')
+      ot_order[k]="EXIT";
+    else
+      Kill(ot_task[k]);
+    while (TaskValidate(ot_task[k]))
+      Sleep(1);
+    Sleep(20);
+    ot_order[k]=NULL;
+    t_in=back;
+  } else if (!StrCmp(cmd,"PAUSE")) {
+    k=TNum;
+    back=t_in;
+    Sleep(k);
+    t_in=back;
+  } else if (!StrCmp(cmd,"DROP")) {	//a handle that was in the memory of an ended task
+    ot_f[TNum]=NULL;
+  } else if (!StrCmp(cmd,"JUNK")) {	//overwrite whatever an ended task left free
+    if (!ot_junk)
+      ot_junk=CAlloc(OT_JUNK*sizeof(U8 *));
+    for (i=0;i<OT_JUNK;i++) {
+      Free(ot_junk[i]);
+      j=32<<(i%8);
+      ot_junk[i]=MAlloc(j);
+      MemSet(ot_junk[i],0xA5,j);
+    }
+  } else if (!StrCmp(cmd,"RC")) {	//RC handle pos len seed: are these the bytes of the pattern?
+    h=TNum;
+    pos=TNum;
+    len=TNum;
+    seed=TNum;
+    f=ot_f[h];
+    buf=CAlloc(len);
+    rc=f->pMethods->xRead(f,buf,len,pos);
+    k=TRUE;
+    for (i=0;i<len;i++) {
+      j=pos+i;
+      if (buf[i]!=(seed*7+j*13+(j>>8)*31+(j>>16))&0xFF)
+	k=FALSE;
+    }
+    Free(buf);
+    TOut("%d %d\n",rc,k);
+  } else
+    return FALSE;
+  return TRUE;
+}
+#endif
+
 U0 OtLine(U8 *cmd)
 {
   U8 name[256],full[600];
@@ -47,6 +176,10 @@ U0 OtLine(U8 *cmd)
       return;
     }
   }
+#ifdef SQ_TEST_FAULTS
+  if (OtFault(cmd))
+    return;
+#endif
   if (!StrCmp(cmd,"O")) {		//O handle flags path
     h=TNum;
     seed=TNum;
@@ -200,6 +333,14 @@ U0 OtMain()
       Free(ot_f[i]);
       ot_f[i]=NULL;
     }
+#ifdef SQ_TEST_FAULTS
+  if (ot_junk) {
+    for (i=0;i<OT_JUNK;i++)
+      Free(ot_junk[i]);
+    Free(ot_junk);
+    ot_junk=NULL;
+  }
+#endif
   TOut("END %d %d %d\n",n,OtNodes,TUsed-before);
   TSave("C:/Temp/Test.TXT");
 }
