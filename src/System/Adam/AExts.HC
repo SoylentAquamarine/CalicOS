@@ -29,6 +29,8 @@ extern Bool DocHighlightCursor(Bool show=OFF,CDoc *doc=NULL);
 extern U0 DocInsDoc(CDoc *doc=NULL,CDoc *doc2);
 extern U0 DocInsEntry(CDoc *doc,CDocEntry *doc_e);
 extern Bool DocLock(CDoc *doc);
+extern U0 EdSelAll(CDoc *doc,Bool sel);
+extern U0 EdSelRange(CDoc *doc,I64 x1,I64 y1,I64 x2,I64 y2);
 extern I64 DocMax(I64 i=I64_MAX);
 extern CDoc *DocNew(U8 *filename=NULL,CTask *task=NULL);
 extern CDocEntry *DocPrint(CDoc *doc=NULL,U8 *fmt,...);
