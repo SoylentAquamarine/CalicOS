@@ -16,6 +16,8 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**10. Themes, with Hot Dog Stand.** *Steve, 30 Dec 18:10: "This is pretty important to me."* A Themes page in the Control Panel with all the Windows 3.1 color schemes. Plan in [THEMES.md](../THEMES.md); the 22 schemes are ready as a text file in `docs/themes/windows31.txt`, with a picture of how each should look. Suggested: after the desktop notes (5, 7, 8), before the renaming, because all of these change `Classic.HC`.
+
 **9. Three new programs on the roadmap.** *Chosen by Steve, 30 Dec 18:08:* a music player, screen savers, and chat over IRC, in that order. Plan in [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute). No hurry: a good side job when an agent is free, after the desktop notes.
 
 **8. The date under the clock.** *Steve, 30 Dec 18:05.* He likes the clock and wants the date with it, as on his Windows laptop: the time on the first line, the date below it.

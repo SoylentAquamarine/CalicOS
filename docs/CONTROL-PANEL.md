@@ -46,7 +46,8 @@ When Steve is happy with this one, the others follow its pattern.
 |---|---|
 | Mouse, Keyboard | As above. Repeat speed and layout |
 | Display | Size, colours, wallpaper, screen saver |
-| Look | Theme, fonts, window colours |
+| Themes | Color schemes, your own colors, background ([THEMES.md](THEMES.md)) |
+| Look | Fonts |
 | Sound | Volume, test, which card |
 | Date and time | Clock, time zone, time server |
 | Network adapter | Address, name servers, status |
