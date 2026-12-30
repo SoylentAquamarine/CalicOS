@@ -115,6 +115,13 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] Higher resolution everywhere, the HP included. A size that doesn't work goes back by itself
    - [ ] Faster screen updates: redraw only what changed, and measure it
    - [ ] The Display page in the Control Panel, with its help page. A new size takes a restart, and the page says so
+10b. [ ] **Finish the renaming** (Steve, 30 December 2026). The names are decided in [REBRAND.md](REBRAND.md#approved-terminology-decisions); the work inside the source is mostly still to do. Here, before Calico C grows (11a), because later every new file makes it bigger. Do it while no other branch is changing the same files, or merge those first.
+   - [ ] **HolyC → Calico C, and its compiler is the Calico C compiler.** 122 places left in 41 source files on 30 December, mostly help pages and comments. The help page `HolyC.DD` becomes `CalicoC.DD`, with every link to it. This is the easy one: do it first
+   - [ ] The compiler says its name and version, the same number as the changelog
+   - [ ] Then, one name at a time: Adam → init (360 places in 119 files), Seth → kworker (27 in 7), RedSea → CalicoFS (190 in 58), and the leftovers of Psalmody → Calico Music (210 in 19). The numbers and labels written on disks don't change
+   - [ ] What is left of the God features comes out, as decided (185 places in 24 files, not all of them in the features themselves)
+   - The credit stays: the About page and the language guide say Calico C is based on HolyC, made by Terry A. Davis for TempleOS. Files ending in `.HC` keep that ending
+   - After each name: the system builds itself, starts, and the old programs still compile
 11. [ ] **PAUSED: the ELF environment, and all borrowed C** (Steve, 29 December 2026). Don't start it. As much as possible is written in Calico C, because that is part of the charm of this project. The plan is kept for later: the loader, the C library and the system calls. See [docs/PROTECTION.md](docs/PROTECTION.md#steps) and [Running programs written in C](#running-programs-written-in-c).
 11a. [ ] **Grow Calico C** (was item 21; moved up on 29 December 2026, because SQLite and most of what follows need it). Old programs keep working exactly as before. One compiler change at a time, each tested by building the compiler with itself. See [docs/CALICO-C.md](docs/CALICO-C.md).
    - [ ] First the safety test: save the machine code of every original program, to compare after each change
@@ -129,6 +136,11 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 15. [ ] **Control Panel applets.** A window with real controls for every setting that is in `C:/etc`, all listed in the Control Panel. The mouse first. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md).
 15a. [ ] **IPv4 upgrade.** Approved by Steve, 29 December 2026. Phase 1 (broken-up packets, limits on memory) is done before the browser (17). Phases 2 and 3 follow. Phase 4 (IPsec and the like) stays optional and for later, as the plan says. See [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md).
 16. [ ] **Encryption (TLS)**, in Calico C, because borrowed C is paused. The browser, email and Claude directly from CalicOS (17, 18, 20) need it. **Its design needs Steve's yes.** Suggested: translate a small, proven library instead of inventing one, reuse the encryption already written for our SSH server, and have it reviewed and attacked before it carries a password. Candidates to translate are in [THIRD-PARTY.md](THIRD-PARTY.md).
+16a. [ ] **Every program in ring 3, the old games too** (Steve, 30 December 2026). Today every old program, and everything typed at the prompt, runs in ring 0 and can change the whole system. After this only the kernel, the drivers and the parts we ship and trust do. It needs 11c, windows and sound from ring 3, and accounts (13) first. It belongs before the browser, which brings in things from strangers.
+   - **No legacy mode to switch on.** Steve doesn't like that idea, and it shouldn't be needed: see [Old programs without a legacy mode](docs/PROTECTION.md#old-programs-without-a-legacy-mode)
+   - [ ] A program from outside never runs in ring 0, whoever starts it
+   - [ ] The command line runs what you type in ring 3. The Owner can open a ring 0 one, and it looks different
+   - [ ] The old games move over, one at a time, and play as before
 17. [ ] **Web browser**, simple: text, links, pictures. Runs in ring 3 only (11c).
 18. [ ] **Email.** Needs encryption, because it uses passwords.
 19. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
@@ -328,6 +340,20 @@ Described by Steve on 27 December 2026.
 | Toolkit | Theme, fonts, window style |
 | File systems | Disks: space, format, check |
 | Claude | Connection, spending limit, permissions |
+
+### Start simple, switch things on
+
+An idea to work out (Steve, 30 December 2026): CalicOS starts very simple, and you turn on what you want. Each thing you can turn on is one module, and always comes in the same shape:
+
+- its own folder, and one small file that says what it is and what it needs
+- its own page in the Control Panel, with an on and off switch
+- its own list of what it may reach: files, network, sound
+- its own help page
+
+Off means it isn't loaded at all, so it costs nothing and can't be attacked. The parts for this are mostly planned already: a page for each part, permissions from ring 3, and one folder for each program.
+
+- [ ] Design it before the Control Panel applets (15), so they are built this way from the start
+- [x] What is on in a fresh install: desktop, files, terminal, settings, help. Everything on the network is off (Steve agreed, 30 December 2026)
 
 ### One shared toolkit for everything on screen
 
