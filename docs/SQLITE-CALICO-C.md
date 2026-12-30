@@ -385,23 +385,29 @@ SQLite's grammar is turned into tables by its own tool, lemon. We don't run or t
 
 **Threads.** None (`THREADSAFE=0`), and all mutex calls disappear. One database is used by one task. Two tasks may not even use two different databases at the same time while they share global data (random numbers, the page cache's free list): one lock around each public function, waiting with `Yield`. That lock is ours, in the API file.
 
-**Files: `os_calicos.HC`, new code,** about 600 lines, in the shape of the original's own small example `test_demovfs.c`. What SQLite asks, and what CalicOS has **(read in DskCFile.HC, not tried)**:
+**Files: `os_calicos.HC`, new code,** about 750 lines, in the shape of the original's own small example `test_demovfs.c`, with the lock and access rules of `os_unix.c`. It is in `tools/sqlite-translate/runtime/`; the converter copies it into the output. It does not use `FOpen`: it reads and writes through `ClusAlloc`, `ClusNumNext`, `Clus2Blk`, `BlkRead`, `BlkWrite` and `DirNew` (step 10).
 
 | SQLite wants | CalicOS | So |
 |---|---|---|
-| Read or write any bytes at any place | Blocks of 512 bytes; `FOpen("w+")` can overwrite and grow a file | Read the block, change it, write it. Short reads must be filled with zeros |
-| Exact file size | Size grows in whole blocks | Set `f->de.size` ourselves after a write. The journal's end matters: the name of a super-journal is read from the last bytes |
-| `xSync`: now it is on the disk | One cluster waits in memory; the size is written only by `FClose` | Close the file and open it again. SATA then flushes, but its result is ignored; **no flush was found for NVMe and USB** |
-| `xTruncate` | Nothing | To 0: delete and make new. Shorter: set the size smaller, and the clusters stay reserved |
-| `xDelete`, `xAccess`, full names | `Del`, `FileFind`, `FileNameAbs` | Use `FileFind`, never `FileRead`, which also searches parent folders and `.Z` names |
-| Locks between programs | Nothing | A list in memory of open files, with SQLite's five lock levels |
-| Time, random numbers, waiting | `Now`, `RandU64`, `Sleep` | Direct |
+| Read or write any bytes at any place | Blocks of 512 bytes | Parts of blocks are read, changed, written. Short reads are filled with zeros; a gap before a write is cleared |
+| Exact file size | `de.size` may be any number | The directory entry is written as soon as the size changes, after the data |
+| `xSync`: now it is on the disk | Every block write goes to the disk. **The AHCI and NVMe drivers flush the disk's cache after each** (`AhciXfer`, `NVKXfer`), and report a failed flush | `xSync` has nothing left to do. **No flush exists for USB sticks or old IDE (ATA PIO)** |
+| `xTruncate` | Nothing | To 0: size 0 in the entry, then the chain is freed. Shorter: only the size changes, **the clusters stay reserved** |
+| `xDelete`, `xAccess`, full names | `Del`, `FileFind`, `FileNameAbs` | `FileFind`, never `FileRead`. An empty file does not "exist" (as `os_unix.c`). A full name takes the capitals the disk has |
+| Locks between programs | Nothing | A list in memory with SQLite's five levels; one loaded SQLite only |
+| Temporary files (no name) | | `::/Tmp/SqT...`, deleted when closed (savepoints over 64 KB use one) |
+| Time, random numbers, waiting | `Now`, `RandU64`, `Sleep` | `Now` is local time: the zone and summer time of Settings are taken off |
 
 Good news for truncating: a database file with extra bytes at its end is still correct for the host, because the header holds the page count. Tried: 16 KB of rubbish added, `integrity_check` says ok, and it stays ok after more inserts **(checked)**.
 
-Also: names of at most 29 letters, so that `-journal` fits in 37. Refuse names ending in `.Z`. RedSea keeps files in one piece and can't grow them: read-only there. The disk code throws exceptions (`'Drv'`, `'File'`); each call sits in `try`/`catch`, sets `Fs->catch_except=TRUE` and returns the matching `SQLITE_IOERR_...`.
+Names: at most 29 letters for a database (37 for its journal), no `.Z`, and no `!` (`Del` reads `!name` as "every file but this one"). Only FAT can be written: RedSea, exFAT, ext, HFS+, ISO and read-only disks open read-only. The disk code throws exceptions; each method catches them and returns `SQLITE_IOERR_...`, or `SQLITE_FULL` when `ClusAlloc` throws `'Drv'`.
 
-**May need a kernel change later. Each is a separate job; ask first:** a real "flush this disk" for all drivers with a result, a real truncate, a write that changes the size in the directory without closing. The first version works without them, and may not claim to survive a power cut.
+**What the file layer cannot do (kernel work, each a separate job; ask first):**
+
+- **A real truncate.** The kernel can free a whole chain (`FAT32FreeClus`) but has no `extern` for `FATEntry`, which would end a chain in the middle. So a shortened file keeps its clusters. Worst case: after `SQLITE_FULL` the rolled back database holds the whole disk until it is deleted (or emptied). `fsck.fat` reports "File size is ... cluster chain length is ...".
+- **A flush for USB and ATA PIO.**
+- **One write for size and data.** FAT has no journal of its own: **nothing here is safe against a power cut**, whatever `synchronous` says. A cut while a file grows or is deleted can leave lost clusters or a damaged FAT or directory.
+- **Locks between programs.** Two programs that each load SQLite have two lists.
 
 ## 5. Tests
 
@@ -551,6 +557,14 @@ The output is in `src/System/Sqlite/` (65 files, 110,249 lines, 3.8 MB). It comp
 | Mistakes put in on purpose | 7 of 7 noticed: va_list step (hang), rounding digit (2,014 differences; a live assert with `--asserts`), halfway rounding (30), `+` flag (477), realloc size (hang), realloc leak (memory grew), x87 word not set (101) |
 
 `convtest.py` (34,441 cases, with and without asserts) and `tables.py` still find no difference.
+
+### What step 10 changed (milestone D, files and pager)
+
+- **`os_calicos.HC`** (section 4) is the VFS; `sqlite3_initialize` works and there are no `os_init` stubs any more. `pcache`, `pcache1`, `pager` and `memjournal` needed no override and no converter rule.
+- **The committed output is checked:** `test_translate.py` now fails when `src/System/Sqlite` differs from a fresh translation (in step 9 `Runtime.HC` was left behind).
+- **Section 4 was wrong about flushing.** AHCI and NVMe do flush after every write.
+- **The pager's error state:** after `SQLITE_FULL` the journal stays on the disk and the next reader plays it back. That is the original's behaviour, and so is a second pager's `B` on a read-only file succeeding: the B-tree must ask `sqlite3PagerIsreadonly`.
+- **Testing it:** `tools/tests/sqlite/os_layer.py` (random operations against a host file; `--api` for names, locks, errors; `--drive c|sata|fat16|nvme`) and `pager.py combos|hot|crash|errors|kill` (the same pager calls in CalicOS and on the yardstick; results, VFS calls and written bytes must be equal). Both take `--mutate NAME`. `vm.sh` has two new options: `-q ARGUMENT` for QEMU, `-stop SECONDS` to kill the VM that long after the job prints `SQ-GO`.
 
 ### A later SQLite version
 
