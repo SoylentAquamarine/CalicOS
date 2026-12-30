@@ -403,6 +403,7 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
   if (!title) title=cdTitle;
   if (!title) title=cdNames[cdPick];
   if (!StrNCmp(cmd,"Type(",5)) look=WinNewLook;	//Text to read. Programs keep their own look.
+  else if (StrNCmp(cmd,"#include",8)) look=StrNew("WinTallNew;");	//Lists and reports
   else look=StrNew("");
   try
     User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;%s"

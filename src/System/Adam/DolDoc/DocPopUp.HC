@@ -26,10 +26,10 @@ public U8 *PopUpPickFile(U8 *dir=NULL)
 {//Filename chooser.  Uses $LK,"FileMgr",A="MN:FileMgr"$().
   U8 *res,*st,*st2;
   if (dir)
-    st=MStrPrint("WinTallNew;Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",dir);
+    st=MStrPrint("WinTallNew;WinTitle(\"Choose a File\");Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",dir);
   else {
     st2=DirCur;
-    st=MStrPrint("WinTallNew;Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",st2);
+    st=MStrPrint("WinTallNew;WinTitle(\"Choose a File\");Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",st2);
     Free(st2);
   }
   res=PopUp(st,Fs);
@@ -41,10 +41,10 @@ public U8 *PopUpPickDir(U8 *dir=NULL)
 {//File dir name chooser.  Uses $LK,"FileMgr",A="MN:FileMgr"$().
   U8 *res,*st,*st2;
   if (dir)
-    st=MStrPrint("WinTallNew;Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",dir);
+    st=MStrPrint("WinTallNew;WinTitle(\"Choose a Folder\");Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",dir);
   else {
     st2=DirCur;
-    st=MStrPrint("WinTallNew;Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",st2);
+    st=MStrPrint("WinTallNew;WinTitle(\"Choose a Folder\");Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",st2);
     Free(st2);
   }
   res=PopUp(st,Fs);
