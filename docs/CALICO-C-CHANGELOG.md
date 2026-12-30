@@ -1,5 +1,20 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.4 (30 Dec 2026): continue
+
+- **What changed.** `continue` is a statement: it goes to the next round of the nearest `for`
+  (its step runs first), `while` or `do`. Allowed inside `if`, braces and `switch`; refused
+  where `break` is (`try`, `catch`, `lock`, the shared code after `start:`) and outside loops.
+- **Why.** Reading loops in the SQLite translation need it ([plan](SQLITE-CALICO-C.md) 1.2).
+- **Compatibility.** `continue` is now a keyword. No source in `src/` used the word as a name.
+  Code without it compiles to the same instructions
+  ([safety test](../tools/tests/codegen/run.sh)). Binaries are unchanged. The compiler and
+  kernel sources do not use it, so the bootstrap compiler still builds them; anything that
+  does use it needs a system built from this source.
+- **Test** [Continue.HC](../tools/tests/codegen/Continue.HC), run with
+  [lang.sh](../tools/tests/codegen/lang.sh); help in
+  [HolyC.DD](../src/System/Help/HolyC.DD).
+
 ## Calico C 0.3 (29 Dec 2026, M2 EFI preview)
 
 - [EfiCompile](../src/System/Help/EfiApi.DD) accepts classes, functions and
