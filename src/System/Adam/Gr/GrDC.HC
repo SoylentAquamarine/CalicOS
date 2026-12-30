@@ -418,7 +418,19 @@ public CDC *DCScrnCapture(Bool include_zoom=TRUE,CTask *task=NULL)
 {//Capture scrn to a device context.
   CDC *dc;
   U8 *dst;
+  I64 i,n;
   Refresh(0,FALSE);
+  if (disp_drv!=&disp_vga) {	//Only VGA keeps gr.dc1 and gr.scrn_image up to date
+    dc=DCCopy(gr.dc2,task);
+    dc->flags&=~DCF_SCRN_BITMAP;
+    n=dc->width_internal*dc->height;
+    for (i=0;i<n;i++)
+      if (dc->body[i]==TC_MARK)
+	dc->body[i]=Gr32Near(gr32[i]);
+      else
+	dc->body[i]&=COLORS_NUM-1;
+    return dc;
+  }
   if (include_zoom)
     dc=DCCopy(gr.scrn_image,task);
   else
