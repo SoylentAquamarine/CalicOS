@@ -378,11 +378,40 @@ U0 ExCommand(CExplorer *w,I64 key)
   ExRead(w);
 }
 
+U8 *exMenu=
+	"File {"
+	"  Open(,CH_SPACE);"
+	"  OpenAsText(,CH_SHIFT_SPACE);"
+	"  Run(,,SC_F5);"
+	"  AdamInclude(,,SC_F5|SCF_SHIFT);"
+	"  NewFolder(,'d');"
+	"  Rename(,,SC_F2);"
+	"  Delete(,,SC_DELETE);"
+	"  Exit(,CH_ESC);"
+	"}"
+	"Edit {"
+	"  Copy(,CH_CTRLC);"
+	"  Move(,CH_CTRLX);"
+	"  Paste(,CH_CTRLV);"
+	"}"
+	"View {"
+	"  Back(,'b');"
+	"  Up(,CH_BACKSPACE);"
+	"  GoTo(,CH_CTRLL);"
+	"  DetailsOrIcons(,'l');"
+	"  Refresh(,'g');"
+	"  Tree(,'t');"
+	"}"
+	"Help {"
+	"  Help(,,SC_F1);"
+	"}";
+
 public U0 Explorer()
 {//Desktop Files. Keep FileMgr available for its tree, menus and picker modes.
   CExplorer w;
   I64 a,b,msg,key,old_data=Fs->user_data;
   CDoc *doc=DocNew,*put=DocPut,*display=DocDisplay;
+  CMenu *menu=MenuPush(exMenu);
   MemSet(&w,0,sizeof(CExplorer));
   SettingsPush;
   AutoComplete;
@@ -412,7 +441,9 @@ public U0 Explorer()
       if (key==CH_ESC || key==CH_SHIFT_ESC) break;
       DocScroll(ON);
       DocCursor(ON);
+      Fs->cur_menu=menu->next;	//What a file opens in has its own menu
       ExCommand(&w,key);
+      Fs->cur_menu=menu;
       DocClear;
     }
   } catch
@@ -423,6 +454,8 @@ public U0 Explorer()
   Fs->put_doc=put;
   Fs->display_doc=display;
   SettingsPop;
+  Fs->cur_menu=menu;
+  MenuPop;
   DocDel(doc);
   DirTreeDel(w.head);
   Free(w.items);

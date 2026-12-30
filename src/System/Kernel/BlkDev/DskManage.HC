@@ -282,6 +282,6 @@ public Bool DiskTableWrite(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt,U8 *check)
     xfer=bd->RAM_dsk;
     if (!xfer || !(*xfer)(buf,blk,cnt,TRUE)) return FALSE;
   }
-  return DiskSync(bd,FALSE) && DiskRead(bd,check,blk,cnt) &&
-        !MemCmp(buf,check,cnt*512);
+  if (!DiskSync(bd,FALSE) || !DiskRead(bd,check,blk,cnt)) return FALSE;
+  return !MemCmp(buf,check,cnt*512);
 }

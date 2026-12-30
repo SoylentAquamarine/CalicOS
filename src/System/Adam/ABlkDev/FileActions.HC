@@ -1,9 +1,12 @@
 //Shared by the tree manager and Files. Both pass absolute paths.
+//Only conditions stop at the first && or || that decides: a stored or returned one runs both
+//sides. So the checks here that guard something are written as ifs.
 Bool FMCanWrite(U8 *path)
 {
   CDrv *dv=Let2Drv(*path,FALSE);
-  return dv && (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32) &&
-	DrvIsWritable(*path)!=NULL;
+  if (dv && (dv->fs_type==FSt_REDSEA || dv->fs_type==FSt_FAT32) &&
+	DrvIsWritable(*path)!=NULL) return TRUE;
+  return FALSE;
 }
 
 Bool FMWriteCheck(U8 *path)
@@ -60,12 +63,13 @@ Bool FMEqualFiles(U8 *src,U8 *dst)
   if (FileAttr(src)==FileAttr(dst)) {
     f=FOpen(src,"r");
     g=FOpen(dst,"r");
-    ok=f && g && FSize(f)==FSize(g);
+    ok=FALSE;
+    if (f && g && FSize(f)==FSize(g)) ok=TRUE;
     a=MAlloc(BLK_SIZE);
     b=MAlloc(BLK_SIZE);
     if (ok) n=FSize(f);
     while (ok && n>0) {
-      ok=FBlkRead(f,a) && FBlkRead(g,b) && !MemCmp(a,b,MinI64(n,BLK_SIZE));
+      if (!FBlkRead(f,a) || !FBlkRead(g,b) || MemCmp(a,b,MinI64(n,BLK_SIZE))) ok=FALSE;
       n-=BLK_SIZE;
     }
     FClose(f);
@@ -73,7 +77,8 @@ Bool FMEqualFiles(U8 *src,U8 *dst)
   } else {//Renaming to or from .Z can change the representation.
     a=FileRead(src,&n);
     b=FileRead(dst,&m);
-    ok=a && b && n==m && !MemCmp(a,b,n);
+    ok=FALSE;
+    if (a && b && n==m && !MemCmp(a,b,n)) ok=TRUE;
   }
   Free(a);
   Free(b);
@@ -95,8 +100,11 @@ Bool FMCopyEntry(U8 *src,U8 *dst,Bool dir,Bool verify)
     } else if (!FMConfirm("Overwrite",dst)) return FALSE;
   } else if (dir && !DirMk(dst))
     return FALSE;
-  if (!dir)
-    return CopySingle(src,dst) && (!verify || FMEqualFiles(src,dst));
+  if (!dir) {
+    if (!CopySingle(src,dst)) return FALSE;
+    if (verify) return FMEqualFiles(src,dst);
+    return TRUE;
+  }
 
   mask=FMJoin(src,"*");
   head=p=FMChildren(mask);
@@ -104,8 +112,9 @@ Bool FMCopyEntry(U8 *src,U8 *dst,Bool dir,Bool verify)
   ok=TRUE;
   while (p && ok) {
     child=FMJoin(dst,p->name);
-    ok=FMLeafOK(p->name) && FMCopyEntry(p->full_name,child,
-	  ToBool(p->attr&RS_ATTR_DIR),verify);
+    ok=FALSE;
+    if (FMLeafOK(p->name))
+      ok=FMCopyEntry(p->full_name,child,ToBool(p->attr&RS_ATTR_DIR),verify);
     Free(child);
     p=p->next;
   }
@@ -125,8 +134,9 @@ Bool FMRemoveCopied(U8 *src,U8 *dst,Bool dir)
     Free(mask);
     while (p && ok) {
       child=FMJoin(dst,p->name);
-      ok=FMLeafOK(p->name) && FMRemoveCopied(p->full_name,child,
-	    ToBool(p->attr&RS_ATTR_DIR));
+      ok=FALSE;
+      if (FMLeafOK(p->name))
+	ok=FMRemoveCopied(p->full_name,child,ToBool(p->attr&RS_ATTR_DIR));
       Free(child);
       p=p->next;
     }

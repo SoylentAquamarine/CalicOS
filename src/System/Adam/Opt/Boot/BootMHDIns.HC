@@ -18,7 +18,8 @@ Bool BootMHDBlks(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt,Bool wr)
   Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
   if (bd->type==6) {
     cb=bd->RAM_dsk;
-    return cb && (*cb)(buf,blk,cnt,wr);
+    if (!cb) return FALSE;
+    return (*cb)(buf,blk,cnt,wr);
   }
   if (wr)
     ATAWriteBlks(bd,buf,blk,cnt);

@@ -189,6 +189,14 @@ public I64 DocMax(I64 i=I64_MAX)
     return 0;
 }
 
+U0 DocTitleSet(CTask *task,CDoc *doc)
+{//The window title is the document's file name. Pop-up lists and forms have no file.
+  if (doc->flags&DOCF_FORM && !StrCmp(doc->filename.name,blkdev.tmp_filename))
+    StrCpy(task->task_title,"Choose");
+  else
+    MemCpy(task->task_title,doc->filename.name,STR_LEN-1);
+}
+
 #help_index "DolDoc/Task;StdOut/Task"
 U0 DocUpdateTaskDocs(CTask *task)
 {//This is called from $LK,"GrUpdateTaskWin",A="MN:GrUpdateTaskWin"$() by the winmgr at 30fps.
@@ -202,7 +210,7 @@ U0 DocUpdateTaskDocs(CTask *task)
     if (task->border_src==BDS_ED_FILENAME_DRV)
       task->border_attr=DrvTextAttrGet(*doc->filename.name);
     if (task->title_src==TTS_ED_FILENAME)
-      MemCpy(task->task_title,doc->filename.name,STR_LEN-1);
+      DocTitleSet(task,doc);
     DocRecalc(doc,RECALCt_TO_SCRN|RECALCF_HAS_CURSOR);
   }
   if ((doc=DocBorder(task)) && !(doc->flags&DOCF_DONT_SHOW)) {

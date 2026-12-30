@@ -201,7 +201,8 @@ Bool RdIs(CSshR *r,U8 *st)
 {//Is the next string exactly st?
   I64 n;
   U8 *d=RdStr(r,&n);
-  return !r->bad && n==StrLen(st) && !MemCmp(d,st,n);
+  if (r->bad || n!=StrLen(st)) return FALSE;
+  return !MemCmp(d,st,n);
 }
 
 Bool SshHasName(U8 *list,I64 n,U8 *name)

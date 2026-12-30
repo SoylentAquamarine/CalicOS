@@ -64,8 +64,9 @@ Bool PartCopy(CBlkDev *bd,U8 *h,U8 *entries,U8 *check)
   *(h+88)(U32 *)=PartCRC(entries,16384);
   *(h+16)(U32 *)=0;
   *(h+16)(U32 *)=PartCRC(h,92);
-  return DiskTableWrite(bd,entries,*(h+72)(I64 *),32,check) &&
-        DiskTableWrite(bd,h,*(h+24)(I64 *),1,check);
+  //Not "return a && b": that would write the header even after the entries failed.
+  if (!DiskTableWrite(bd,entries,*(h+72)(I64 *),32,check)) return FALSE;
+  return DiskTableWrite(bd,h,*(h+24)(I64 *),1,check);
 }
 
 U0 PartType(U8 *e,I64 type)

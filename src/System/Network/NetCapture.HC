@@ -16,7 +16,8 @@ F64 cap_begin;
 
 Bool CapAlive()
 {
-  return cap_owner && TaskValidate(cap_owner) && cap_owner->task_num==cap_task;
+  if (!cap_owner || !TaskValidate(cap_owner)) return FALSE;
+  return cap_owner->task_num==cap_task;
 }
 
 Bool CapMine()

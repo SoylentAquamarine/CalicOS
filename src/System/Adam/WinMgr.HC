@@ -376,13 +376,11 @@ I64 wf_h;
 #define WFH_MIN		3
 #define WFH_MAX		4
 #define WFH_CLOSE	5
-#define WFH_FILE	6
-#define WFH_TOOLS	7
-#define WFH_HELP	8
 #define WFH_LEFT	9
 #define WFH_RIGHT	10
 #define WFH_BOTTOM	11
 #define WFH_SIZE	12
+#define WFH_MENU	16	//and up: the names in the menu row, from the left
 
 #define WF_MAX_N	16
 #define WF_TITLE_H	23	//title bar, pixels from the frame's top; the menu row is below it
@@ -397,7 +395,11 @@ CTask *wf_dbl_task=NULL;	//last title bar press, for double-clicks
 F64 wf_dbl_t=0;
 CTask *wf_min_task[WF_MAX_N];	//minimised windows, for the desktop's taskbar
 U0 (*wf_scroll_init_fp)(CTask *task)=NULL;	//WinScrollsInit, set by Adam/Ctrls/CtrlsA.HC
-U0 (*wf_options_fp)(U8 *data)=NULL;	//Tools > Options, set by Settings/WinOptions.HC
+U0 (*wf_options_fp)(U8 *data)=NULL;	//Tools > colours, set by Settings/WinOptions.HC
+I64 wf_options_what=0;	//WFO_*: what was chosen there
+#define WFO_BACK	0
+#define WFO_TEXT	1
+#define WFO_STANDARD	2
 
 Bool WinFramed(CTask *task)
 {
@@ -474,6 +476,73 @@ Bool WFHasCtrl(CTask *task,I64 type)
     c=c->next;
   }
   return FALSE;
+}
+
+//The menu row: File, the program's own groups (Fs->cur_menu, see MenuPush), Tools and Help.
+//Groups there is no room for are under More.
+#define WF_ROW_N	16
+U8 *wfRowName[WF_ROW_N];
+I64 wfRowX[WF_ROW_N],wfRowGrp[WF_ROW_N],wfRowN;
+#define WFG_FILE	-1	//wfRowGrp: one of these, or the number of a program's group
+#define WFG_TOOLS	-2
+#define WFG_HELP	-3
+#define WFG_MORE	-4
+extern U0 WinFrameMenu(CTask *task,I64 i);
+CTask *wmDropTask=NULL;		//The window whose menu is open
+I64 wmDropI=-1,wmDropN=0;	//Which name in its row, and how many lines the menu has
+
+CMenuEntry *WFGroup(CTask *task,I64 n)
+{//Group n of the program's own menu, not counting File, Tools and Help. NULL if none.
+  CMenuEntry *e;
+  if (!task->cur_menu) return NULL;
+  for (e=task->cur_menu->sub;e;e=e->next)
+    if (StrCmp(e->name,"File") && StrCmp(e->name,"Tools") && StrCmp(e->name,"Help"))
+      if (!n--) return e;
+  return NULL;
+}
+
+U0 WFRowAdd(U8 *name,I64 grp)
+{
+  I64 x=12;
+  if (wfRowN>=WF_ROW_N) return;
+  if (wfRowN) x=wfRowX[wfRowN-1]+StrLen(wfRowName[wfRowN-1])*FONT_WIDTH+12;
+  wfRowName[wfRowN]=name;
+  wfRowX[wfRowN]=x;
+  wfRowGrp[wfRowN++]=grp;
+}
+
+I64 WFRowSet(CTask *task,I64 w)
+{//Lay out task's menu row for a frame w pixels wide. Returns the first group under More.
+  I64 n,shown=0,room=w-12-44-52-44,used=0;	//File, Tools and Help always fit
+  CMenuEntry *e;
+  wfRowN=0;
+  WFRowAdd("File",WFG_FILE);
+  for (n=0;e=WFGroup(task,n);n++)
+    used+=StrLen(e->name)*FONT_WIDTH+12;
+  if (used>room || n>WF_ROW_N-4) room-=44;	//More
+  used=0;
+  while (shown<n && shown<WF_ROW_N-4) {
+    e=WFGroup(task,shown);
+    used+=StrLen(e->name)*FONT_WIDTH+12;
+    if (used>room) break;
+    WFRowAdd(e->name,shown++);
+  }
+  if (shown<n) WFRowAdd("More",WFG_MORE);
+  WFRowAdd("Tools",WFG_TOOLS);
+  WFRowAdd("Help",WFG_HELP);
+  return shown;
+}
+
+I64 WFRowAt(CTask *task,I64 x,I64 y)
+{//Which name in task's menu row is at pixel (x,y)? -1 if none.
+  I64 i;
+  x-=task->pix_left-FONT_WIDTH;
+  y-=task->pix_top-wf_top*FONT_HEIGHT;
+  if (!(WF_TITLE_H<=y<wf_top*FONT_HEIGHT)) return -1;
+  WFRowSet(task,task->pix_right-task->pix_left+1+2*FONT_WIDTH);
+  for (i=0;i<wfRowN;i++)
+    if (wfRowX[i]-4<=x<wfRowX[i]+StrLen(wfRowName[i])*FONT_WIDTH+8) return i;
+  return -1;
 }
 
 U0 WinFrameDraw(CTask *task)
@@ -561,9 +630,15 @@ U0 WinFrameDraw(CTask *task)
     }
   }
   dc->color=BLACK;		//menu row
-  GrPrint(dc,12,WF_TITLE_H+1,"File");
-  GrPrint(dc,56,WF_TITLE_H+1,"Tools");
-  GrPrint(dc,108,WF_TITLE_H+1,"Help");
+  WFRowSet(task,w);
+  for (i=0;i<wfRowN;i++) {
+    if (wmDropN && wmDropTask==task && wmDropI==i) {
+      WFBox(dc,wfRowX[i]-5,WF_TITLE_H-1,StrLen(wfRowName[i])*FONT_WIDTH+10,10,BLUE);
+      dc->color=WHITE;
+    } else
+      dc->color=BLACK;
+    GrPrint(dc,wfRowX[i],WF_TITLE_H+1,"%s",wfRowName[i]);
+  }
 
   if (WFHasCtrl(task,CTRLT_WIN_VSCROLL)) {	//track for CalicOS's scroll thumb
     WFBox(dc,w-FONT_WIDTH,wf_top*FONT_HEIGHT,FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,LTGRAY);
@@ -586,7 +661,7 @@ U0 WinFrameDraw(CTask *task)
 
 I64 WinFrameHit(CTask *task,I64 x,I64 y)
 {//What part of task's frame pixel (x,y) is on: WFH_*.
-  I64 l,t,w,h;
+  I64 l,t,w,h,i;
   if (!WinFramed(task)) return WFH_NONE;
   l=task->pix_left-FONT_WIDTH;
   t=task->pix_top-wf_top*FONT_HEIGHT;
@@ -601,9 +676,8 @@ I64 WinFrameHit(CTask *task,I64 x,I64 y)
     return WFH_TITLE;
   }
   if (y<wf_top*FONT_HEIGHT) {
-    if (8<=x<48) return WFH_FILE;
-    if (52<=x<100) return WFH_TOOLS;
-    if (104<=x<144) return WFH_HELP;
+    i=WFRowAt(task,x+l,y+t);
+    if (i>=0) return WFH_MENU+i;
     return WFH_NONE;
   }
   if (y>=h-wf_bot*FONT_HEIGHT) {
@@ -672,7 +746,6 @@ Bool WinFrameClick(CTask *task,I64 h)
   I64 i,f=-1;
   switch (h) {
     case WFH_SYS:
-    case WFH_FILE:	//For now File opens the menu CalicOS had under MENU.
       TaskMsg(task,0,MSG_KEY_DOWN,CH_CTRLM,0x43200000432,0);
       return TRUE;
     case WFH_CLOSE:
@@ -692,13 +765,6 @@ Bool WinFrameClick(CTask *task,I64 h)
       LBtr(&task->display_flags,DISPLAYf_SHOW);
       LBts(&sys_semas[SEMA_UPDATE_WIN_Z_BUF],0);
       return TRUE;
-    case WFH_HELP:
-      TaskMsg(task,0,MSG_KEY_DOWN,0,SC_F1,0);
-      return TRUE;
-    case WFH_TOOLS:	//For now Tools opens Options for this window (Settings/WinOptions.HC).
-      if (wf_options_fp)
-	Spawn(wf_options_fp,task,"Window options");
-      return TRUE;
   }
   return FALSE;
 }
@@ -707,8 +773,12 @@ Bool WinFrameDrag(CTask *task,I64 h)
 {//Mouse button pressed on part h of the frame: move or size the window while it is held.
 //TRUE if h is a button, which then acts when the mouse button is let go.
   I64 x=ms.pos_text.x-task->win_left,y=ms.pos_text.y-task->win_top,t;
-  if (h==WFH_SYS || WFH_MIN<=h<=WFH_HELP)
+  if (h==WFH_SYS || WFH_MIN<=h<=WFH_CLOSE)
     return TRUE;
+  if (h>=WFH_MENU) {//Menus open on the press, not on the release
+    WinFrameMenu(task,h-WFH_MENU);
+    return FALSE;
+  }
   if (h==WFH_TITLE) {//Double-click: maximise, or put back, as in Windows
     if (task==wf_dbl_task && tS-wf_dbl_t<ms.dbl_time) {
       wf_dbl_task=NULL;
@@ -821,10 +891,58 @@ Bool WinKeyNavMenu()
 I64 wmCtxX,wmCtxY,wmCtxN,wmCtxDisabled,wmCtxPick;
 U8 **wmCtxLabels;
 
+//The lines of the open drop-down menu: copies, as the program can change its menu meanwhile.
+#define WM_DROP_MAX	32
+#define WM_DROP_ROW	14
+#define WMD_MSG		0	//Send the program its message
+#define WMD_LINE	1	//A line between two parts
+#define WMD_CLOSE	2
+#define WMD_OPTIONS	3	//arg1: WFO_*
+#define WMD_GROUP	4	//Under More: open group arg1
+class CWMDrop
+{
+  U8	name[48],key[32];
+  I64	kind,msg_code,arg1,arg2;
+  Bool	checked,pad[7];
+};
+CWMDrop wmDrop[WM_DROP_MAX];
+I64 wmDropX,wmDropY,wmDropW;
+
+U0 WMDropDraw(CDC *dc)
+{
+  I64 i,y,c,h=wmDropN*WM_DROP_ROW+6;
+  CWMDrop *d;
+  WFBox(dc,wmDropX+3,wmDropY+3,wmDropW,h,BLACK);
+  WFBox(dc,wmDropX,wmDropY,wmDropW,h,LTGRAY);
+  WFBevel(dc,wmDropX,wmDropY,wmDropW,h);
+  for (i=0;i<wmDropN;i++) {
+    d=&wmDrop[i];
+    y=wmDropY+3+i*WM_DROP_ROW;
+    if (d->kind==WMD_LINE) {
+      WFBox(dc,wmDropX+4,y+6,wmDropW-8,1,DKGRAY);
+      WFBox(dc,wmDropX+4,y+7,wmDropW-8,1,WHITE);
+    } else {
+      c=BLACK;
+      if (i==wmCtxPick) {
+	WFBox(dc,wmDropX+3,y,wmDropW-6,WM_DROP_ROW,BLUE);
+	c=WHITE;
+      }
+      if (d->checked) WFBox(dc,wmDropX+8,y+5,5,5,c);
+      dc->color=c;
+      WFPrint(dc,wmDropX+18,y+3,d->name,47);
+      WFPrint(dc,wmDropX+wmDropW-10-StrLen(d->key)*FONT_WIDTH,y+3,d->key,31);
+    }
+  }
+}
+
 U0 WinContextDraw(CDC *dc)
 {
   I64 i,y,h=wmCtxN*WM_CTX_ROW+6;
   if (!wmCtxOpen) return;
+  if (wmDropN) {
+    WMDropDraw(dc);
+    return;
+  }
   WFBox(dc,wmCtxX+3,wmCtxY+3,WM_CTX_W,h,BLACK);
   WFBox(dc,wmCtxX,wmCtxY,WM_CTX_W,h,LTGRAY);
   WFBevel(dc,wmCtxX,wmCtxY,WM_CTX_W,h);
@@ -854,6 +972,7 @@ I64 WinContextMenu(U8 **labels,I64 n,I64 disabled=0)
 {//Called on right press. Consume the opening release and the dismissing click.
   I64 x=ms.pos.x,y=ms.pos.y,sc,step,i,res=-1;
   Bool rb=TRUE,done=FALSE;
+  wmDropN=0;
   wmCtxLabels=labels;
   wmCtxN=n;
   wmCtxDisabled=disabled;
@@ -898,6 +1017,184 @@ I64 WinContextMenu(U8 **labels,I64 n,I64 disabled=0)
   MemCpy(&old_ms,&ms,sizeof(CMsStateGlbls));
   wmCtxOpen=FALSE;
   return res;
+}
+
+CWMDrop *WMDropAdd(I64 kind,U8 *name)
+{//The name's words are run together in the menu files: SaveAs is shown as Save As.
+  CWMDrop *d;
+  I64 i=0,j=0;
+  if (wmDropN>=WM_DROP_MAX) return NULL;
+  d=&wmDrop[wmDropN];
+  MemSet(d,0,sizeof(CWMDrop));
+  d->kind=kind;
+  while (name[i] && j<46) {
+    if (i && 'A'<=name[i]<='Z' && 'a'<=name[i-1]<='z') d->name[j++]=CH_SPACE;
+    d->name[j++]=name[i++];
+  }
+  wmDropN++;
+  return d;
+}
+
+U0 WMDropGroup(CMenuEntry *g)
+{//Add the lines of one group of a program's menu
+  CMenuEntry *e;
+  CWMDrop *d;
+  U8 *st;
+  if (!g) return;
+  for (e=g->sub;e;e=e->next)
+    if (d=WMDropAdd(WMD_MSG,e->name)) {
+      d->msg_code=e->msg_code;
+      d->arg1=e->arg1;
+      d->arg2=e->arg2;
+      d->checked=e->checked;
+      if (d->msg_code==MSG_KEY_DOWN || d->msg_code==MSG_KEY_DOWN_UP) {
+	if (!d->arg2) d->arg2=Char2ScanCode(d->arg1);
+	st=ScanCode2KeyName(d->arg2);
+	if (StrLen(st)<32) StrCpy(d->key,st);
+	Free(st);
+      }
+    }
+}
+
+Bool WMDropFill(CTask *task,I64 row,I64 grp)
+{//Set up the menu under name number row. FALSE if the window is gone.
+  I64 i,n,first;
+  CMenuEntry *m=NULL,*e;
+  CWMDrop *d;
+  wmDropN=0;
+  wmCtxPick=-1;
+  if (!TaskValidate(task)) return FALSE;
+  first=WFRowSet(task,task->pix_right-task->pix_left+1+2*FONT_WIDTH);
+  if (task->cur_menu) m=task->cur_menu->sub;
+  if (grp==WFG_FILE) {
+    WMDropGroup(MenuSubEntryFind(m,"File"));
+    if (wmDropN) WMDropAdd(WMD_LINE,"");
+    WMDropAdd(WMD_CLOSE,"Close Window");
+  } else if (grp==WFG_TOOLS) {
+    WMDropGroup(MenuSubEntryFind(m,"Tools"));
+    if (wmDropN) WMDropAdd(WMD_LINE,"");
+    WMDropAdd(WMD_OPTIONS,"Background Colour...");
+    if (d=WMDropAdd(WMD_OPTIONS,"Text Colour...")) d->arg1=WFO_TEXT;
+    if (d=WMDropAdd(WMD_OPTIONS,"Standard Colours")) d->arg1=WFO_STANDARD;
+  } else if (grp==WFG_HELP) {
+    WMDropGroup(MenuSubEntryFind(m,"Help"));
+    if (!wmDropN) {
+      d=WMDropAdd(WMD_MSG,"Help");
+      d->msg_code=MSG_KEY_DOWN;
+      d->arg2=SC_F1;
+      StrCpy(d->key,"F1");
+    }
+  } else if (grp==WFG_MORE) {
+    for (i=first;e=WFGroup(task,i);i++)
+      if (d=WMDropAdd(WMD_GROUP,e->name)) {
+	d->arg1=i;
+	StrCpy(d->key,">");
+      }
+  } else
+    WMDropGroup(WFGroup(task,grp));
+  if (!wmDropN) WMDropAdd(WMD_LINE,"");
+  wmDropTask=task;
+  wmDropI=row;
+  wmDropW=0;
+  for (i=0;i<wmDropN;i++) {
+    n=StrLen(wmDrop[i].name)+StrLen(wmDrop[i].key);
+    if (n>wmDropW) wmDropW=n;
+  }
+  wmDropW=wmDropW*FONT_WIDTH+52;
+  wmDropX=Clamp(task->pix_left-FONT_WIDTH+wfRowX[row]-5,0,GR_WIDTH-wmDropW-3);
+  wmDropY=Clamp(task->pix_top-wf_top*FONT_HEIGHT+WF_TITLE_H+9,0,
+	GR_HEIGHT-wmDropN*WM_DROP_ROW-9);
+  return TRUE;
+}
+
+I64 WMDropAt(I64 x,I64 y)
+{//The line under (x,y), or -1
+  I64 i;
+  x-=wmDropX;
+  y-=wmDropY+3;
+  if (!(0<=x<wmDropW && 0<=y<wmDropN*WM_DROP_ROW)) return -1;
+  i=y/WM_DROP_ROW;
+  if (wmDrop[i].kind==WMD_LINE) return -1;
+  return i;
+}
+
+U0 WinFrameMenu(CTask *task,I64 row)
+{//The mouse went down on name number row in task's menu row. Works as in Windows: click, click;
+//or hold, drag and let go; moving to a neighbour opens that one; arrow keys, Enter and Esc.
+  I64 x=ms.pos.x,y=ms.pos.y,num=task->task_num,sc,i,step,res=-1;
+  Bool lb=TRUE,done=FALSE;
+  CWMDrop *d;
+  WinToTop(task);
+  if (!WMDropFill(task,row,wfRowGrp[row])) return;
+  wmCtxOpen=TRUE;
+  while (!done) {
+    WinMgrSleep(TRUE);
+    if (!TaskValidate(task) || task->task_num!=num) done=TRUE;
+    else {
+      if (x!=ms.pos.x || y!=ms.pos.y) {
+	x=ms.pos.x;
+	y=ms.pos.y;
+	wmCtxPick=WMDropAt(x,y);
+	i=WFRowAt(task,x,y);
+	if (i>=0 && i!=wmDropI) WMDropFill(task,i,wfRowGrp[i]);
+      }
+      if (ms.lb && !lb) {//A press: on a line it waits for the release, elsewhere it closes
+	if (WMDropAt(x,y)<0) {
+	  done=TRUE;
+	  if (WFRowAt(task,x,y)<0 && 0<=x-wmDropX<wmDropW && 0<=y-wmDropY<wmDropN*WM_DROP_ROW+6)
+	    done=FALSE;	//on a dividing line
+	}
+      } else if (!ms.lb && lb) {
+	res=WMDropAt(x,y);
+	if (res>=0) done=TRUE;
+      }
+      if (ms.rb) done=TRUE;
+      lb=ms.lb;
+      while (!done && FifoI64Rem(kbd.scan_code_fifo,&sc))
+	if (!(sc&SCF_KEY_UP)) {
+	  sc&=255;
+	  if (sc==SC_ESC) done=TRUE;
+	  else if (sc==SC_ENTER && wmCtxPick>=0) {
+	    res=wmCtxPick;
+	    done=TRUE;
+	  } else if (sc==SC_CURSOR_LEFT || sc==SC_CURSOR_RIGHT) {
+	    WFRowAt(task,task->pix_left,task->pix_top-wf_top*FONT_HEIGHT+WF_TITLE_H);
+	    if (sc==SC_CURSOR_LEFT) i=(wmDropI+wfRowN-1)%wfRowN;
+	    else i=(wmDropI+1)%wfRowN;
+	    WMDropFill(task,i,wfRowGrp[i]);
+	  } else if (sc==SC_CURSOR_UP || sc==SC_CURSOR_DOWN) {
+	    step=1;
+	    if (sc==SC_CURSOR_UP) step=-1;
+	    if (wmCtxPick<0 && step<0) wmCtxPick=0;
+	    for (i=0;i<wmDropN;i++) {
+	      wmCtxPick=(wmCtxPick+wmDropN+step)%wmDropN;
+	      if (wmDrop[wmCtxPick].kind!=WMD_LINE) break;
+	    }
+	    if (i==wmDropN) wmCtxPick=-1;
+	  }
+	}
+      if (done && res>=0 && wmDrop[res].kind==WMD_GROUP) {//More: open that group in its place
+	i=wmDrop[res].arg1;
+	res=-1;
+	done=!WMDropFill(task,wmDropI,i);
+      }
+    }
+  }
+  while (ms.lb || ms.rb) WinMgrSleep(TRUE);
+  FifoI64Flush(kbd.scan_code_fifo);
+  MemCpy(&ms_last,&ms,sizeof(CMsStateGlbls));
+  MemCpy(&old_ms,&ms,sizeof(CMsStateGlbls));
+  wmCtxOpen=FALSE;
+  wmDropN=0;
+  wmDropTask=NULL;
+  if (res<0 || !TaskValidate(task) || task->task_num!=num) return;
+  d=&wmDrop[res];
+  if (d->kind==WMD_MSG) TaskMsg(task,0,d->msg_code,d->arg1,d->arg2,0);
+  else if (d->kind==WMD_CLOSE) WinFrameClick(task,WFH_CLOSE);
+  else if (d->kind==WMD_OPTIONS && wf_options_fp) {
+    wf_options_what=d->arg1;
+    Spawn(wf_options_fp,task,"Window colours");
+  }
 }
 
 U8 *wmWindowItems[4]={"Restore","Minimise","Maximise","Close"};
