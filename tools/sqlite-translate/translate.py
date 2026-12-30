@@ -168,7 +168,8 @@ def main():
         want = [x if '.' in x else x + '.c' for x in a.files.split(',')]
         files = [x for x in FILES if x in want]
     have = set()
-    for f in a.have:
+    # The complete translation gets the operating system layer: what it defines needs no stand-in.
+    for f in a.have + ([decls.os_layer()] if files == FILES else []):
         have.update(re.findall(r'^[A-Za-z_][\w ]*?\**(\w+)\(', open(f).read(), re.M))
     decls.write_unit(t, files, a.out, have)
 

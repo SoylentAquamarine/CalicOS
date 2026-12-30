@@ -71,5 +71,6 @@ Cd(__DIR__);;
 #include "date"
 #include "json"
 #include "sqlite3"
+#include "os_calicos"
 #include "Init"
 ;;

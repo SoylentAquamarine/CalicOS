@@ -5339,6 +5339,8 @@ extern U0 sqlite3_log(I32 iErrCode, U8 *zFormat, ...);
 extern U8 *sqlite3_malloc(I32 n);
 extern U8 *sqlite3_malloc64(U64 n);
 extern I64 sqlite3_memory_used();
+extern I32 sqlite3_os_end();
+extern I32 sqlite3_os_init();
 extern U0 sqlite3_randomness(I32 N, U8 *pBuf);
 extern U8 *sqlite3_realloc64(U8 *pOld, U64 n);
 extern U0 sqlite3_reset_auto_extension();

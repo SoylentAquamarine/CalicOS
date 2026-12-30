@@ -6,7 +6,7 @@ The tests hold no piece of C: they name a function of the original and hold the 
 Calico C (SQLite is public domain). That the output also behaves as the original does is
 tools/tests/sqlite/convtest.py's job.
 """
-import io, os, pathlib, re, sys, tempfile, unittest
+import io, os, pathlib, re, subprocess, sys, tempfile, unittest
 from contextlib import redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -321,6 +321,23 @@ class SelfCheck(unittest.TestCase):
     def test_what_calico_c_reads_otherwise_is_refused(self):
         e = bin_('<', bin_('<', num('a'), num('b')), num('c'))
         self.assertIsNotNone(self.check('x = a < b < c;', e))
+
+
+@unittest.skipUnless(os.path.isdir(REF), 'no reference folder')
+class Committed(unittest.TestCase):
+    """src/System/Sqlite is exactly what the converter writes now: a change to the converter, to
+    runtime/ or overrides/ must be committed together with the new output. About 40 seconds."""
+
+    def test_output_is_up_to_date(self):
+        top = os.path.dirname(os.path.dirname(HERE))
+        kept = os.path.join(top, 'src', 'System', 'Sqlite')
+        with tempfile.TemporaryDirectory() as out:
+            subprocess.run([sys.executable, os.path.join(HERE, 'translate.py'), '--ref', REF,
+                            '--out', out], check=True, stdout=subprocess.DEVNULL)
+            self.assertEqual(sorted(os.listdir(kept)), sorted(os.listdir(out)))
+            stale = [n for n in sorted(os.listdir(out))
+                     if pathlib.Path(out, n).read_bytes() != pathlib.Path(kept, n).read_bytes()]
+            self.assertEqual(stale, [], 'run translate.py --out src/System/Sqlite')
 
 
 if __name__ == '__main__':

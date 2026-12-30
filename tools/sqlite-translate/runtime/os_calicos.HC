@@ -1,0 +1,903 @@
+//os_calicos.HC - SQLite's operating system layer for CalicOS (its "VFS"). Written by hand: there
+//is no original. It has the shape of SQLite's own example test_demovfs.c, and behaves as
+//os_unix.c does where a program could tell the difference.
+//
+//Files are read and written through the kernel's cluster and block functions, not FOpen():
+//that gives any byte position, an exact size and a directory entry we decide about.
+//
+//  - Every block write goes straight to the disk; the SATA (AHCI) and NVMe drivers flush the
+//    disk's write cache after each. So the data is there when xWrite returns, and xSync has
+//    nothing left to do. USB and old IDE disks have no flush: see the limits below.
+//  - The directory entry (size, first cluster) is written as soon as the size changes, after
+//    the data. A program that is killed loses nothing it wrote.
+//  - Shortening a file keeps its clusters (only the size becomes smaller); they are used again
+//    when the file grows, and freed when it becomes empty or is deleted. A real truncate
+//    needs a kernel function that can end a cluster chain (FATEntry has no extern).
+//  - Only FAT32/16/12 can be written. RedSea, exFAT, ext, HFS+, ISO and read-only disks are
+//    opened read-only.
+//  - Locks are a list in memory: they work between the connections of one loaded SQLite, not
+//    between two programs that loaded it separately, and other programs don't see them.
+//
+//NOTHING HERE SURVIVES A POWER CUT FOR CERTAIN. FAT has no journal of its own: a cut while a
+//file grows or is deleted can leave lost clusters, or a damaged directory or FAT.
+//
+//What can go wrong besides: another program that deletes or rewrites an open database;
+//memory and locks of a task that ends without closing stay behind.
+
+#define SQOS_MAX_SIZE	0xFFFFFFFF	//FAT's largest file
+#define SQOS_PATH	512
+#define SQOS_UNIX_JD_MS	210866760000000	//1 January 1970 as a Julian day, in milliseconds
+
+class CSqNode
+{//One open file, shared by all its handles: size, clusters and locks.
+  CSqNode *next;
+  CDrv *dv;
+  U8 *full;			//"C:/Dir/name", as the name is on the disk
+  CDirEntry de;			//FAT: the directory entry
+  CFile *rf;			//read-only drives are read through this
+  I64 ro;
+  I64 size;
+  U32 *clus;			//FAT: the whole cluster chain
+  I64 nclus,cap;
+  I64 refs,nshared;
+  U8 *reserved,*pending,*exclusive; //the handle that holds that lock
+  I64 gone;			//deleted while open
+  U8 bounce[BLK_SIZE];		//for the parts of blocks
+};
+
+class CSqFile
+{//What SQLite calls a file handle. sqlite3_file must come first.
+  Csqlite3_file base;
+  CSqNode *node;
+  I64 lock;			//SQLITE_LOCK_NONE .. EXCLUSIVE
+  I64 flags;			//of xOpen
+};
+
+CSqNode *sq_os_nodes=NULL;
+Csqlite3_io_methods sq_os_io;
+Csqlite3_vfs sq_os_vfs;
+
+I64 SqOsErr(I64 rc)
+{//In a catch: the exception stops here. What SQLite is told.
+  Fs->catch_except=TRUE;
+  if (Fs->except_ch=='OutMem')
+    return SQLITE_IOERR_NOMEM;
+  return rc;
+}
+
+//---- clusters and blocks
+
+U0 SqOsPush(CSqNode *n,I64 c)
+{
+  U32 *p;
+  I64 cap;
+  if (n->nclus>=n->cap) {
+    cap=n->cap*2+16;
+    p=MAlloc(cap*sizeof(U32));
+    MemCpy(p,n->clus,n->nclus*sizeof(U32));
+    Free(n->clus);
+    n->clus=p;
+    n->cap=cap;
+  }
+  n->clus[n->nclus]=c;
+  n->nclus++;
+}
+
+U0 SqOsChain(CSqNode *n,I64 c)
+{//Append the chain that starts at cluster c.
+  I64 limit=n->dv->fat_limit;
+  while (2<=c && c<limit) {
+    SqOsPush(n,c);
+    if (n->nclus>limit)
+      throw('SqIO');		//a chain with a loop
+    c=ClusNumNext(n->dv,c,1);
+  }
+}
+
+I64 SqOsGrow(CSqNode *n,I64 need)
+{//Make the chain `need` clusters long. The kernel checks that all are free before it takes
+ //one, so a full disk leaves the file as it was.
+  I64 c=0,first=0,rc=SQLITE_OK;
+  if (n->nclus)
+    c=n->clus[n->nclus-1];
+  try {
+    first=ClusAlloc(n->dv,c,need-n->nclus,FALSE);
+  } catch {
+    if (Fs->except_ch=='Drv')
+      rc=SqOsErr(SQLITE_FULL);
+    else
+      rc=SqOsErr(SQLITE_IOERR_WRITE);
+  }
+  if (rc==SQLITE_OK) {
+    SqOsChain(n,first);
+    if (n->nclus<need)
+      return SQLITE_FULL;
+    n->de.clus=n->clus[0];
+  }
+  return rc;
+}
+
+U0 SqOsBlocks(CSqNode *n,U8 *buf,I64 blk,I64 cnt,Bool wr)
+{//Read or write whole blocks of the file. Neighbouring clusters go out as one transfer.
+  I64 spc=n->dv->spc,i,off,run,lba;
+  Bool ok;
+  while (cnt>0) {
+    i=blk/spc;
+    off=blk%spc;
+    if (i>=n->nclus)
+      throw('SqIO');
+    run=spc-off;
+    while (run<cnt && i+1<n->nclus && n->clus[i+1]==n->clus[i]+1) {
+      i++;
+      run+=spc;
+    }
+    if (run>cnt)
+      run=cnt;
+    lba=Clus2Blk(n->dv,n->clus[blk/spc])+off;
+    if (wr)
+      ok=BlkWrite(n->dv,buf,lba,run);
+    else
+      ok=BlkRead(n->dv,buf,lba,run);
+    if (!ok)
+      throw('SqIO');
+    buf+=run*BLK_SIZE;
+    blk+=run;
+    cnt-=run;
+  }
+}
+
+U0 SqOsOneBlock(CSqNode *n,U8 *buf,I64 blk,Bool wr)
+{//A single block, for either kind of node.
+  if (n->ro) {
+    if (!FBlkRead(n->rf,buf,blk,1))
+      throw('SqIO');
+  } else
+    SqOsBlocks(n,buf,blk,1,wr);
+}
+
+U0 SqOsCopy(CSqNode *n,U8 *buf,I64 len,I64 pos,Bool wr)
+{//len bytes at byte position pos, all inside the clusters. Parts of blocks are read, changed
+ //and written back.
+  I64 off,part,cnt;
+  off=pos%BLK_SIZE;
+  if (off && len>0) {
+    part=BLK_SIZE-off;
+    if (part>len)
+      part=len;
+    SqOsOneBlock(n,n->bounce,pos/BLK_SIZE,FALSE);
+    if (wr) {
+      MemCpy(n->bounce+off,buf,part);
+      SqOsOneBlock(n,n->bounce,pos/BLK_SIZE,TRUE);
+    } else
+      MemCpy(buf,n->bounce+off,part);
+    buf+=part;
+    pos+=part;
+    len-=part;
+  }
+  cnt=len/BLK_SIZE;
+  if (cnt>0) {
+    if (n->ro) {
+      if (!FBlkRead(n->rf,buf,pos/BLK_SIZE,cnt))
+	throw('SqIO');
+    } else
+      SqOsBlocks(n,buf,pos/BLK_SIZE,cnt,wr);
+    buf+=cnt*BLK_SIZE;
+    pos+=cnt*BLK_SIZE;
+    len-=cnt*BLK_SIZE;
+  }
+  if (len>0) {
+    SqOsOneBlock(n,n->bounce,pos/BLK_SIZE,FALSE);
+    if (wr) {
+      MemCpy(n->bounce,buf,len);
+      SqOsOneBlock(n,n->bounce,pos/BLK_SIZE,TRUE);
+    } else
+      MemCpy(buf,n->bounce,len);
+  }
+}
+
+U0 SqOsZero(CSqNode *n,I64 from,I64 to)
+{//Clear the bytes [from,to). New clusters hold whatever was on the disk before.
+  U8 *z=CAlloc(32768);
+  I64 part;
+  try {
+    while (from<to) {
+      part=to-from;
+      if (part>32768)
+	part=32768;
+      SqOsCopy(n,z,part,from,TRUE);
+      from+=part;
+    }
+  } catch
+    Free(z);
+  Free(z);
+}
+
+U0 SqOsEntry(CSqNode *n)
+{//Write the directory entry: name, size, first cluster.
+  CDirContext *d;
+  Bool ok=FALSE;
+  d=DirContextNew(n->full);
+  if (!d)
+    throw('SqIO');
+  n->de.size=n->size;
+  n->de.datetime=Now;
+  try {
+    ok=DirNew(d->dv,Fs->cur_dir,&n->de,FALSE);
+  } catch
+    DirContextDel(d);
+  DirContextDel(d);
+  if (!ok)
+    throw('SqIO');
+}
+
+I64 SqOsClusters(CSqNode *n,I64 size)
+{
+  I64 bytes=n->dv->spc*BLK_SIZE;
+  return (size+bytes-1)/bytes;
+}
+
+//---- reading, writing, the size
+
+I64 SqOsReadAt(CSqNode *n,U8 *buf,I64 amt,I64 pos)
+{
+  I64 got=n->size-pos;
+  if (got>amt)
+    got=amt;
+  if (got<0)
+    got=0;
+  if (got)
+    SqOsCopy(n,buf,got,pos,FALSE);
+  if (got<amt) {		//SQLite relies on the zeros
+    MemSet(buf+got,0,amt-got);
+    return SQLITE_IOERR_SHORT_READ;
+  }
+  return SQLITE_OK;
+}
+
+I64 SqOsResize(CSqNode *n,U8 *buf,I64 amt,I64 pos)
+{//Write amt bytes at pos (amt 0: only extend the file to pos).
+  I64 end=pos+amt,rc,need;
+  if (end>SQOS_MAX_SIZE)
+    return SQLITE_FULL;
+  need=SqOsClusters(n,end);
+  if (need>n->nclus) {
+    rc=SqOsGrow(n,need);
+    if (rc!=SQLITE_OK)
+      return rc;
+  }
+  if (pos>n->size)
+    SqOsZero(n,n->size,pos);
+  if (amt)
+    SqOsCopy(n,buf,amt,pos,TRUE);
+  if (end>n->size) {
+    n->size=end;
+    SqOsEntry(n);		//after the data: the entry never covers unwritten bytes
+  }
+  return SQLITE_OK;
+}
+
+I64 SqOsTruncateTo(CSqNode *n,I64 size)
+{
+  I64 old;
+  if (size>n->size)
+    return SqOsResize(n,NULL,0,size);
+  if (size<n->size) {
+    n->size=size;
+    if (!size) {		//all clusters can go: first the entry, then the chain
+      old=n->de.clus;
+      n->de.clus=0;
+      n->nclus=0;
+      SqOsEntry(n);
+      if (old)
+	FAT32FreeClus(n->dv,old);
+    } else
+      SqOsEntry(n);
+  }
+  return SQLITE_OK;
+}
+
+I32 SqOsRead(Csqlite3_file *f,U8 *buf,I32 amt,I64 pos)
+{
+  CSqFile *p=f(CSqFile *);
+  I64 rc=SQLITE_OK;
+  if (p->node->gone || amt<0 || pos<0)
+    return SQLITE_IOERR_READ;
+  try
+    rc=SqOsReadAt(p->node,buf,amt,pos);
+  catch
+    rc=SqOsErr(SQLITE_IOERR_READ);
+  return rc;
+}
+
+I32 SqOsWrite(Csqlite3_file *f,U8 *buf,I32 amt,I64 pos)
+{
+  CSqFile *p=f(CSqFile *);
+  I64 rc=SQLITE_OK;
+  if (p->node->ro)
+    return SQLITE_READONLY;
+  if (p->node->gone || amt<0 || pos<0)
+    return SQLITE_IOERR_WRITE;
+  if (!amt)
+    return SQLITE_OK;
+  try
+    rc=SqOsResize(p->node,buf,amt,pos);
+  catch
+    rc=SqOsErr(SQLITE_IOERR_WRITE);
+  return rc;
+}
+
+I32 SqOsTruncate(Csqlite3_file *f,I64 size)
+{
+  CSqFile *p=f(CSqFile *);
+  I64 rc=SQLITE_OK;
+  if (p->node->ro)
+    return SQLITE_READONLY;
+  if (p->node->gone || size<0)
+    return SQLITE_IOERR_TRUNCATE;
+  try
+    rc=SqOsTruncateTo(p->node,size);
+  catch
+    rc=SqOsErr(SQLITE_IOERR_TRUNCATE);
+  return rc;
+}
+
+I32 SqOsSync(Csqlite3_file *f,I32 flags)
+{//Nothing is held back here: data and directory entry were written, and flushed by the disk's
+ //driver where it can, when they changed.
+  CSqFile *p=f(CSqFile *);
+  no_warn flags;
+  if (p->node->gone)
+    return SQLITE_IOERR_FSYNC;
+  return SQLITE_OK;
+}
+
+I32 SqOsFileSize(Csqlite3_file *f,I64 *size)
+{
+  CSqFile *p=f(CSqFile *);
+  *size=p->node->size;
+  if (p->node->gone)
+    return SQLITE_IOERR_FSTAT;
+  return SQLITE_OK;
+}
+
+//---- locks, with the meaning os_unix.c gives them inside one process
+
+I32 SqOsLock(Csqlite3_file *f,I32 want)
+{
+  CSqFile *p=f(CSqFile *);
+  CSqNode *n=p->node;
+  U8 *me=p;
+  if (p->lock>=want)
+    return SQLITE_OK;
+  if (want==SQLITE_LOCK_SHARED) {
+    if (n->pending || n->exclusive)
+      return SQLITE_BUSY;
+    n->nshared++;
+    p->lock=SQLITE_LOCK_SHARED;
+    return SQLITE_OK;
+  }
+  if (p->lock<SQLITE_LOCK_SHARED)
+    return SQLITE_BUSY;
+  //one writer: no one else may hold RESERVED or more
+  if (n->reserved && n->reserved!=me || n->pending && n->pending!=me ||
+	n->exclusive && n->exclusive!=me)
+    return SQLITE_BUSY;
+  if (want==SQLITE_LOCK_RESERVED) {
+    n->reserved=me;
+    p->lock=SQLITE_LOCK_RESERVED;
+    return SQLITE_OK;
+  }
+  n->pending=me;		//no new readers from here on
+  p->lock=SQLITE_LOCK_PENDING;
+  if (n->nshared>1)
+    return SQLITE_BUSY;		//readers left: the caller tries again
+  n->exclusive=me;
+  p->lock=SQLITE_LOCK_EXCLUSIVE;
+  return SQLITE_OK;
+}
+
+I32 SqOsUnlock(Csqlite3_file *f,I32 level)
+{//Down to SHARED or NONE.
+  CSqFile *p=f(CSqFile *);
+  CSqNode *n=p->node;
+  U8 *me=p;
+  if (p->lock<=level)
+    return SQLITE_OK;
+  if (n->reserved==me)
+    n->reserved=NULL;
+  if (n->pending==me)
+    n->pending=NULL;
+  if (n->exclusive==me)
+    n->exclusive=NULL;
+  if (level==SQLITE_LOCK_NONE)
+    n->nshared--;
+  p->lock=level;
+  return SQLITE_OK;
+}
+
+I32 SqOsCheckReservedLock(Csqlite3_file *f,I32 *res)
+{
+  CSqFile *p=f(CSqFile *);
+  *res=FALSE;
+  if (p->node->reserved || p->node->pending || p->node->exclusive)
+    *res=TRUE;
+  return SQLITE_OK;
+}
+
+I32 SqOsFileControl(Csqlite3_file *f,I32 op,U8 *arg)
+{
+  no_warn f,op,arg;
+  return SQLITE_NOTFOUND;
+}
+
+I32 SqOsSectorSize(Csqlite3_file *f)
+{
+  no_warn f;
+  return BLK_SIZE;
+}
+
+I32 SqOsDeviceCharacteristics(Csqlite3_file *f)
+{//As os_unix.c by default: writing a range does not damage bytes outside it (a block is
+ //rewritten with the bytes it held). Gives the journal the same header size as on the host.
+  no_warn f;
+  return SQLITE_IOCAP_POWERSAFE_OVERWRITE;
+}
+
+//---- names
+
+U8 *SqOsLeaf(U8 *full)
+{
+  U8 *p=full,*leaf=full;
+  while (*p) {
+    if (*p=='/')
+      leaf=p+1;
+    p++;
+  }
+  return leaf;
+}
+
+Bool SqOsNameOk(U8 *full,I64 longest)
+{//'!' must be refused: Del() reads it as "every file but this one". .Z names are compressed
+ //files to CalicOS.
+  U8 *leaf=SqOsLeaf(full);
+  I64 n=StrLen(leaf);
+  if (!n || n>longest || !FileNameChk(leaf))
+    return FALSE;
+  if (StrOcc(leaf,'!'))
+    return FALSE;
+  if (n>=2 && leaf[n-2]=='.' && (leaf[n-1]=='Z' || leaf[n-1]=='z'))
+    return FALSE;
+  if (!StrCmp(leaf,".") || !StrCmp(leaf,".."))
+    return FALSE;
+  return TRUE;
+}
+
+CDrv *SqOsDrv(U8 *full)
+{
+  return Let2Drv(*full,FALSE);
+}
+
+Bool SqOsReadOnly(CDrv *dv)
+{
+  if (dv->fs_type!=FSt_FAT32 ||
+	dv->bd->flags&BDF_READ_ONLY && !(dv->bd->flags&BDF_READ_ONLY_OVERRIDE))
+    return TRUE;
+  return FALSE;
+}
+
+U8 *SqOsCase(U8 *full)
+{//FAT finds names without regard to capitals, CalicOS's FileFind() doesn't. A new "A.DB"
+ //beside "a.db" would damage the directory, so the name on the disk is used. MAlloc'd.
+  CDirEntry de,*list,*e;
+  CDrv *dv=SqOsDrv(full);
+  U8 *res,*mask,*leaf=SqOsLeaf(full);
+  I64 n;
+  if (!dv || dv->fs_type!=FSt_FAT32)
+    return StrNew(full);
+  if (FileFind(full,&de)) {
+    Free(de.full_name);
+    return StrNew(full);
+  }
+  res=StrNew(full);
+  n=leaf-full;
+  mask=MAlloc(n+2);
+  MemCpy(mask,full,n);
+  StrCpy(mask+n,"*");
+  list=FilesFind(mask);
+  e=list;
+  while (e) {
+    if (!StrICmp(e->name,leaf) && StrLen(e->name)==StrLen(leaf)) {
+      StrCpy(res+n,e->name);
+      e=NULL;
+    } else
+      e=e->next;
+  }
+  DirTreeDel(list);
+  Free(mask);
+  return res;
+}
+
+CSqNode *SqOsFindNode(U8 *full)
+{
+  CSqNode *n=sq_os_nodes;
+  while (n) {
+    if (n->dv->fs_type==FSt_FAT32) {
+      if (!StrICmp(n->full,full))
+	return n;
+    } else if (!StrCmp(n->full,full))
+      return n;
+    n=n->next;
+  }
+  return NULL;
+}
+
+U0 SqOsUnlink(CSqNode *n)
+{//Out of the list.
+  CSqNode *m;
+  if (sq_os_nodes==n)
+    sq_os_nodes=n->next;
+  else {
+    m=sq_os_nodes;
+    while (m && m->next!=n)
+      m=m->next;
+    if (m)
+      m->next=n->next;
+  }
+  n->next=NULL;
+}
+
+U0 SqOsFreeNode(CSqNode *n)
+{
+  if (n->rf)
+    FClose(n->rf);
+  Free(n->clus);
+  Free(n->full);
+  Free(n);
+}
+
+I64 SqOsLoad(CSqNode *n,I64 flags)
+{//Find or make the file of a new node.
+  CDirEntry de;
+  I64 found;
+  found=FileFind(n->full,&de,FUF_JUST_FILES);
+  if (found) {
+    Free(de.full_name);
+    de.full_name=NULL;
+    if (flags&SQLITE_OPEN_EXCLUSIVE)
+      return SQLITE_CANTOPEN;
+  } else {
+    if (n->ro || !(flags&SQLITE_OPEN_CREATE))
+      return SQLITE_CANTOPEN;
+    if (FileFind(n->full,&de)) { //a directory of that name
+      Free(de.full_name);
+      return SQLITE_CANTOPEN_ISDIR;
+    }
+  }
+  if (found) {
+    MemCpy(&n->de,&de,sizeof(CDirEntry));
+    n->size=de.size;
+    if (n->ro) {
+      n->rf=FOpen(n->full,"r");
+      if (!n->rf)
+	return SQLITE_CANTOPEN;
+    } else {
+      SqOsChain(n,de.clus);
+      if (n->nclus<SqOsClusters(n,n->size))
+	return SQLITE_IOERR_CORRUPTFS;	//the chain is shorter than the file
+    }
+  } else {
+    MemSet(&n->de,0,sizeof(CDirEntry));
+    StrCpy(n->de.name,SqOsLeaf(n->full));
+    SqOsEntry(n);
+  }
+  return SQLITE_OK;
+}
+
+U8 *SqOsTempName()
+{//For files SQLite gives no name, deleted when closed.
+  CDirEntry de;
+  if (FileFind("::/Tmp",&de))
+    Free(de.full_name);
+  else
+    DirMk("::/Tmp");
+  return MStrPrint("::/Tmp/SqT%016X",RandU64);
+}
+
+I64 SqOsOpenIt(U8 *name,CSqFile *p,I64 flags)
+{
+  CSqNode *n;
+  CDrv *dv;
+  U8 *full=FileNameAbs(name);
+  I64 rc=SQLITE_OK,longest=CDIR_FILENAME_LEN-1;
+  if (flags&SQLITE_OPEN_MAIN_DB)
+    longest=29;			//so that "-journal" still fits
+  dv=SqOsDrv(full);
+  if (!dv || !SqOsNameOk(full,longest)) {
+    Free(full);
+    return SQLITE_CANTOPEN;
+  }
+  n=SqOsFindNode(full);
+  if (n) {
+    Free(full);
+    if (flags&SQLITE_OPEN_EXCLUSIVE)
+      return SQLITE_CANTOPEN;
+  } else {
+    n=CAlloc(sizeof(CSqNode));
+    n->dv=dv;
+    n->full=full;
+    n->ro=SqOsReadOnly(dv);
+    try
+      rc=SqOsLoad(n,flags);
+    catch {
+      SqOsFreeNode(n);
+    }
+    if (rc!=SQLITE_OK) {
+      SqOsFreeNode(n);
+      return rc;
+    }
+    n->next=sq_os_nodes;
+    sq_os_nodes=n;
+  }
+  n->refs++;
+  p->node=n;
+  p->flags=flags;
+  return SQLITE_OK;
+}
+
+I64 SqOsDeleteIt(U8 *full)
+{
+  CSqNode *n;
+  CDirEntry de;
+  CDrv *dv=SqOsDrv(full);
+  if (!dv || !SqOsNameOk(full,CDIR_FILENAME_LEN-1) || SqOsReadOnly(dv))
+    return SQLITE_IOERR_DELETE;
+  if (!FileFind(full,&de,FUF_JUST_FILES))
+    return SQLITE_IOERR_DELETE_NOENT;
+  Free(de.full_name);
+  n=SqOsFindNode(full);
+  if (Del(full,FALSE,FALSE,FALSE)<1)
+    return SQLITE_IOERR_DELETE;
+  if (n) {			//its clusters are free now: the handles must not use them
+    n->gone=TRUE;
+    n->nclus=0;
+    n->size=0;
+    SqOsUnlink(n);
+  }
+  return SQLITE_OK;
+}
+
+I32 SqOsClose(Csqlite3_file *f)
+{
+  CSqFile *p=f(CSqFile *);
+  CSqNode *n=p->node;
+  U8 *gone_name=NULL;
+  I64 rc=SQLITE_OK;
+  if (!n)
+    return SQLITE_OK;
+  SqOsUnlock(f,SQLITE_LOCK_NONE);
+  n->refs--;
+  if (n->refs<=0) {
+    if (p->flags&SQLITE_OPEN_DELETEONCLOSE && !n->gone && !n->ro)
+      gone_name=StrNew(n->full);
+    try {
+      if (!n->gone)
+	SqOsUnlink(n);
+      SqOsFreeNode(n);
+      if (gone_name)
+	SqOsDeleteIt(gone_name);
+    } catch
+      rc=SqOsErr(SQLITE_IOERR_CLOSE);
+    Free(gone_name);
+  }
+  p->node=NULL;
+  p->base.pMethods=NULL;
+  return rc;
+}
+
+//---- the VFS itself
+
+I32 SqOsOpen(Csqlite3_vfs *vfs,U8 *name,Csqlite3_file *f,I32 flags,I32 *out_flags)
+{
+  CSqFile *p=f(CSqFile *);
+  U8 *temp=NULL;
+  I64 rc=SQLITE_OK,fl=flags;
+  Bool old_silent;
+  no_warn vfs;
+  MemSet(p,0,sizeof(CSqFile));	//pMethods stays 0 if the open fails: no xClose then
+  old_silent=Silent;
+  try {
+    if (!name) {
+      temp=SqOsTempName;
+      name=temp;
+      fl|=SQLITE_OPEN_DELETEONCLOSE;
+    }
+    rc=SqOsOpenIt(name,p,fl);
+  } catch
+    rc=SqOsErr(SQLITE_CANTOPEN);
+  Silent(old_silent);
+  Free(temp);
+  if (rc==SQLITE_OK) {
+    if (p->node->ro) {
+      fl&=~(SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE);
+      fl|=SQLITE_OPEN_READONLY;
+    }
+    if (out_flags)
+      *out_flags=fl;
+    p->base.pMethods=&sq_os_io;
+  }
+  return rc;
+}
+
+I32 SqOsDelete(Csqlite3_vfs *vfs,U8 *name,I32 dir_sync)
+{
+  U8 *full=NULL;
+  I64 rc=SQLITE_OK;
+  Bool old_silent;
+  no_warn vfs,dir_sync;	//the directory is on the disk when Del() returns
+  old_silent=Silent;
+  try {
+    full=FileNameAbs(name);
+    rc=SqOsDeleteIt(full);
+  } catch
+    rc=SqOsErr(SQLITE_IOERR_DELETE);
+  Silent(old_silent);
+  Free(full);
+  return rc;
+}
+
+I64 SqOsAccessIt(U8 *full,I64 flags)
+{
+  CDirEntry de;
+  CDrv *dv=SqOsDrv(full);
+  if (!dv || !FileFind(full,&de,FUF_JUST_FILES))
+    return FALSE;
+  Free(de.full_name);
+  if (flags==SQLITE_ACCESS_EXISTS)
+    return de.size>0;		//as os_unix.c: an empty file is no file (a hot journal)
+  if (flags==SQLITE_ACCESS_READWRITE)
+    return !SqOsReadOnly(dv);
+  return TRUE;
+}
+
+I32 SqOsAccess(Csqlite3_vfs *vfs,U8 *name,I32 flags,I32 *res)
+{
+  U8 *full=NULL;
+  I64 rc=SQLITE_OK,found=FALSE;
+  Bool old_silent;
+  no_warn vfs;
+  old_silent=Silent;
+  try {
+    full=FileNameAbs(name);
+    found=SqOsAccessIt(full,flags);
+  } catch
+    rc=SqOsErr(SQLITE_IOERR_ACCESS);
+  Silent(old_silent);
+  Free(full);
+  *res=found;
+  return rc;
+}
+
+I64 SqOsFullIt(U8 *name,I64 size,U8 *out)
+{
+  U8 *full=FileNameAbs(name),*real=NULL;
+  I64 rc=SQLITE_CANTOPEN;
+  if (SqOsDrv(full) && SqOsNameOk(full,29) && StrLen(full)<size) {
+    real=SqOsCase(full);
+    StrCpy(out,real);
+    rc=SQLITE_OK;
+  }
+  Free(real);
+  Free(full);
+  return rc;
+}
+
+I32 SqOsFullPathname(Csqlite3_vfs *vfs,U8 *name,I32 size,U8 *out)
+{//The full name of a database. Names over 29 letters and .Z names are refused here.
+  I64 rc=SQLITE_CANTOPEN;
+  Bool old_silent;
+  no_warn vfs;
+  if (!name || !*name)
+    return SQLITE_CANTOPEN;
+  old_silent=Silent;
+  try
+    rc=SqOsFullIt(name,size,out);
+  catch
+    rc=SqOsErr(SQLITE_CANTOPEN);
+  Silent(old_silent);
+  return rc;
+}
+
+I32 SqOsRandomness(Csqlite3_vfs *vfs,I32 n,U8 *out)
+{
+  I64 i;
+  no_warn vfs;
+  for (i=0;i<n;i++)
+    out[i]=RandU64>>24;
+  return n;
+}
+
+I32 SqOsSleep(Csqlite3_vfs *vfs,I32 us)
+{
+  no_warn vfs;
+  Sleep((us+999)/1000);
+  return us;
+}
+
+I64 SqOsUnixMs()
+{//Milliseconds since 1970, UTC. CalicOS keeps local time; the zone and the summer time rule
+ //are those of Settings > Date and time (see overrides/osLocaltime.HC).
+  CDateStruct ds;
+  CDate now=Now,epoch;
+  Ctm tm;
+  I64 ms,local,t;
+  MemSet(&ds,0,sizeof(CDateStruct));
+  ds.year=1970;
+  ds.mon=1;
+  ds.day_of_mon=1;
+  epoch=Struct2Date(&ds);
+  ms=now.time;
+  ms=(ms*86400000)>>32;
+  ms+=(now.date-epoch.date)*86400000;
+  local=ms/1000;
+  ms-=SetNum("time_zone",-300,-720,840)*60000;
+  if (SetNum("summer_time",1,0,1)) {
+    t=ms/1000-3600;
+    if (!osLocaltime(&t,&tm) && tm.tm_hour==local/3600%24 && tm.tm_min==local/60%60)
+      ms-=3600000;
+  }
+  return ms;
+}
+
+I32 SqOsCurrentTimeInt64(Csqlite3_vfs *vfs,I64 *out)
+{//Julian day in milliseconds.
+  no_warn vfs;
+  *out=SqOsUnixMs+SQOS_UNIX_JD_MS;
+  return SQLITE_OK;
+}
+
+I32 SqOsCurrentTime(Csqlite3_vfs *vfs,F64 *out)
+{
+  F64 ms=SqOsUnixMs+SQOS_UNIX_JD_MS;
+  no_warn vfs;
+  *out=ms/86400000;
+  return SQLITE_OK;
+}
+
+I32 sqlite3_os_init()
+{//Called by sqlite3_initialize(): make this layer the default one.
+  MemSet(&sq_os_io,0,sizeof(Csqlite3_io_methods));
+  sq_os_io.iVersion=1;
+  sq_os_io.xClose=&SqOsClose;
+  sq_os_io.xRead=&SqOsRead;
+  sq_os_io.xWrite=&SqOsWrite;
+  sq_os_io.xTruncate=&SqOsTruncate;
+  sq_os_io.xSync=&SqOsSync;
+  sq_os_io.xFileSize=&SqOsFileSize;
+  sq_os_io.xLock=&SqOsLock;
+  sq_os_io.xUnlock=&SqOsUnlock;
+  sq_os_io.xCheckReservedLock=&SqOsCheckReservedLock;
+  sq_os_io.xFileControl=&SqOsFileControl;
+  sq_os_io.xSectorSize=&SqOsSectorSize;
+  sq_os_io.xDeviceCharacteristics=&SqOsDeviceCharacteristics;
+  MemSet(&sq_os_vfs,0,sizeof(Csqlite3_vfs));
+  sq_os_vfs.iVersion=2;
+  sq_os_vfs.szOsFile=sizeof(CSqFile);
+  sq_os_vfs.mxPathname=SQOS_PATH;
+  sq_os_vfs.zName="calicos";
+  sq_os_vfs.xOpen=&SqOsOpen;
+  sq_os_vfs.xDelete=&SqOsDelete;
+  sq_os_vfs.xAccess=&SqOsAccess;
+  sq_os_vfs.xFullPathname=&SqOsFullPathname;
+  sq_os_vfs.xRandomness=&SqOsRandomness;
+  sq_os_vfs.xSleep=&SqOsSleep;
+  sq_os_vfs.xCurrentTime=&SqOsCurrentTime;
+  sq_os_vfs.xCurrentTimeInt64=&SqOsCurrentTimeInt64;
+  return sqlite3_vfs_register(&sq_os_vfs,1);
+}
+
+I32 sqlite3_os_end()
+{//Open files and their locks stay: close the databases first.
+  sqlite3_vfs_unregister(&sq_os_vfs);
+  return SQLITE_OK;
+}
+;;

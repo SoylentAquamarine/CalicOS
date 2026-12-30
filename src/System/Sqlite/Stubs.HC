@@ -123,14 +123,4 @@ U0 sqlite3VtabFinishParse(CParse *p0, CToken *p1)
   no_warn p1;
   SqStub("sqlite3VtabFinishParse");
 }
-I32 sqlite3_os_end()
-{
-  SqStub("sqlite3_os_end");
-  return 0;
-}
-I32 sqlite3_os_init()
-{
-  SqStub("sqlite3_os_init");
-  return 0;
-}
 ;;

@@ -418,6 +418,10 @@ def late_addresses(texts, names):
     return sorted(taken)
 
 
+def os_layer():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime', 'os_calicos.HC')
+
+
 def write_unit(t, files, out, have=()):
     os.makedirs(out, exist_ok=True)
     unit, types = t.unit, t.types
@@ -547,6 +551,17 @@ def write_unit(t, files, out, have=()):
         f.write(HEADER % 'Runtime.HC'
                 + '//This file is a copy of tools/sqlite-translate/runtime/Runtime.HC, which is\n'
                 + '//written by hand: change it there.\n\n' + runtime)
+
+    # The operating system layer has no original: it is written by hand, next to Runtime.HC, and
+    # only the complete translation has what it needs.
+    if everything:
+        with open(os_layer()) as f:
+            layer = f.read()
+        with open(os.path.join(out, 'os_calicos.HC'), 'w') as f:
+            f.write(HEADER % 'os_calicos.HC'
+                    + '//This file is a copy of tools/sqlite-translate/runtime/os_calicos.HC, which is\n'
+                    + '//written by hand: change it there.\n\n' + layer)
+        names.append('os_calicos')
 
     # The same list twice: Files.HC compiles everything in memory, Sqlite.PRJ to a file.
     save('Files.HC', ['Cd(__DIR__);;'] + ['#include "%s"' % n for n in names + ['Init']])
