@@ -495,6 +495,7 @@ retry:
     U32s_avail=sects_avail<<BLK_SIZE_BITS>>2;
     RepOutU32(buf,U32s_avail,bd->base0+ATAR0_DATA);
     buf+=U32s_avail<<2;
+    blk+=sects_avail; //Retry the remaining buffer at its own LBA.
     cnt-=sects_avail;
     retries=3;
   }
