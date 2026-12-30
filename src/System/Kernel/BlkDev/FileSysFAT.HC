@@ -356,6 +356,27 @@ Bool FATDirNext(CDrv *dv,CFATCursor *d,Bool grow=FALSE)
   return TRUE;
 }
 
+//Two systems on C (docs/UPDATE-SWAP.md): folder System is A, folder SystemB is B. While B
+//runs, the name System in C's root folder means SystemB, for everything that looks a name
+//up: paths, Cd and #include. SystemA always means the real folder System, for the updater.
+//A list of the root folder shows the names as they are on the disk.
+CDrv *slot_dv=NULL;	//The drive with the two systems, NULL if there is only one
+Bool slot_b=FALSE;	//B is the one that runs
+
+U0 SlotUse(U8 drv_let,Bool b)
+{//From here on DRV_LET's System is A, or B.
+  slot_b=b;
+  slot_dv=Let2Drv(drv_let);
+}
+
+U0 SlotName(U8 *dname)
+{//DNAME is looked for in slot_dv's root folder.
+  if (!StrICmp(dname,"SystemA"))
+    StrCpy(dname,"System");
+  else if (slot_b && !StrICmp(dname,"System"))
+    StrCpy(dname,"SystemB");
+}
+
 Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
 	U8 *name,CDirEntry *_res,I64 fuf_flags=0)
 {//$LK,"FUF_JUST_DIRS",A="MN:FUF_JUST_DIRS"$, $LK,"FUF_JUST_FILES",A="MN:FUF_JUST_FILES"$
@@ -377,7 +398,9 @@ Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
     PrintErr("Not FAT Drv\n");
   else if (!CFileNameTo(dname,name))
     PrintErr("Invalid FileName: \"%s\".\n",name);
-  else
+  else {
+    if (slot_dv && dv==slot_dv && cur_dir_clus==dv->root_clus)
+      SlotName(dname);
     try {
       unlock=DrvLock(dv);
       FATDirStart(dv,&d,cur_dir_clus);
@@ -429,6 +452,7 @@ fff_done:
     } catch
       if (unlock)
 	DrvUnlock(dv);
+  }
   return res;
 }
 
