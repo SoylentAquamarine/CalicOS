@@ -13,7 +13,7 @@ U0 NetCardStatus(CHwDev *hw,U8 *st)
 }
 
 U0 NetCardSetup(CHwDev *hw)
-{//The card's own menu. In CalicOS, ESC in a menu CHOOSES the marked line. So "Close" comes first
+{//The card's own menu. ESC in a menu CHOOSES the marked line. So "Close" comes first
 //and is marked at the start: ESC then does what people expect.
   I64 choice;
   Bool on;
@@ -43,9 +43,7 @@ U0 NetCardSetup(CHwDev *hw)
     DocPrint(doc,"$$MU,\"Address settings\",LE=3$$\n");
     if (on)
       DocPrint(doc,"$$MU,\"Get a new address\",LE=4$$\n$$MU,\"Test the connection\",LE=5$$\n");
-    DocPrint(doc,"\nClick, or arrows and SPACE.\n");
-    choice=PopUpMenu(doc);
-    DocDel(doc);
+    choice=SetMenuRun(doc);	//In this window, like the other settings
     switch (choice) {
       case 1:
 	NetDown;

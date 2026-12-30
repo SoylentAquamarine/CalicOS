@@ -740,14 +740,13 @@ U0 CDPanels(CTask *task,CDC *d)
       CDBox(d,145,106,452,1,LTGRAY);
       for (i=0;i<12 && i+cdLine<CD_LINES;i++)
         CDLabel(d,145,113+i*22,cdLines[cdLine+i],BLACK,FALSE);
-      d->color=BLACK;
-      GrPrint(d,136,389,"Arrows: scroll   Enter: original   Esc: close");
+      CDLabel(d,136,385,"Arrows: scroll   Enter: original   Esc: close",BLACK,FALSE);
     } else {
-    d->color=BLACK;
-    if (pmOpen) GrPrint(d,136,389,"Personal Menu  /  %s",pmTabs[pmTab]);
-    else if (cdTitle) GrPrint(d,136,389,"CalicOS  /  %s",cdTitle);
-    else GrPrint(d,136,389,"CalicOS  /  %s",cdInfo[cdPick]);
-    GrPrint(d,520,389,"Esc: close");
+    CDLabel(d,136,385,"CalicOS  /",BLACK,FALSE);
+    if (pmOpen) CDLabel(d,210,385,pmTabs[pmTab],BLACK,FALSE);
+    else if (cdTitle) CDLabel(d,210,385,cdTitle,BLACK,FALSE);
+    else CDLabel(d,210,385,cdInfo[cdPick],BLACK,FALSE);
+    CDLabel(d,534,385,"Esc: close",BLACK,FALSE);
     }
     if (cdFramed && ms.lb)
       cdPressed=591<=ms.pos.x<614 && 46<=ms.pos.y<67;
@@ -774,8 +773,7 @@ U0 CDPanels(CTask *task,CDC *d)
       d->color=(i==cdPick)*WHITE;
       CDLabel(d,304,y+7,cdInfo[i],(i==cdPick)*WHITE,FALSE);
     }
-    d->color=BLACK;
-    GrPrint(d,180,320,"Enter: open    Space: Start    Esc: close");
+    CDLabel(d,180,314,"Enter: open    Space: Start    Esc: close",BLACK,FALSE);
   }
 }
 
