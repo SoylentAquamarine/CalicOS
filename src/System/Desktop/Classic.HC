@@ -737,7 +737,7 @@ U8 *smNames[SM_N]={"Programs","Development","Control Panel","System","Help","Ter
   "Shut Down..."};
 U8 smIcons[SM_N]={1,6,5,7,4,0,8};
 U8 *smProg[6]={"Terminal","Files","Games","Music","Welcome guide","CalicOS Tools window"};
-U8 *smProgCmd[6]={"!user","FileMgr;","Cd(\"::/Games\");FileMgr;",
+U8 *smProgCmd[6]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
   "#include \"::/Programs/CalicoMusic/Run\";","!read","!tools"};
 U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly demos",
   "Multicore demos","Startup file","Personal Menu"};
@@ -992,7 +992,7 @@ U0 CDLaunch()
   switch (cdPick) {
     case 6: pmOpen=TRUE; break;
     case 0: CDTerm; break;
-    case 1: CDOpen("FileMgr;"); break;
+    case 1: CDOpen("Explorer;"); break;
     case 2: CDOpen("Cd(\"::/Games\");FileMgr;"); break;
     case 3: CDOpen("#include \"::/Programs/CalicoMusic/Run\";"); break;
     case 4: cdLine=0; cdRead=TRUE; break;

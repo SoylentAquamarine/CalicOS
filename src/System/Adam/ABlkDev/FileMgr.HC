@@ -242,87 +242,19 @@ U0 FMRebuildDoc(CDoc **_doc,CDirEntry **_head,I64 mode)
   Fs->put_doc=Fs->display_doc=doc;
 }
 
-U0 FMRename(CDoc *doc)
-{
-  CEdFileName fn;
-  CDocEntry *doc_e=doc->cur_entry;
-  CDirEntry *tmpde=NULL,*parent;
-  if (doc_e->type_u8==DOCT_MENU_VAL) {
-    tmpde=doc_e->user_data;
-    if (parent=tmpde->parent) {
-      Cd(parent->full_name);
-      StrCpy(fn.name,tmpde->name);
-      if (DocForm(&fn)) {
-	Silent;
-	Move(tmpde->name,fn.name);
-	Silent(OFF);
-      }
-    }
-  } else if (doc_e->type_u8==DOCT_TREE) {
-    tmpde=doc_e->user_data;
-    if (parent=tmpde->parent) {
-      Cd(parent->full_name);
-      StrCpy(fn.name,tmpde->name);
-      if (DocForm(&fn)) {
-	if (StrCmp(tmpde->name,fn.name)) {
-	  Silent;
-	  if (CopyTree(tmpde->name,fn.name))
-	    DelTree(tmpde->name);
-	  Silent(OFF);
-	}
-      }
-    }
-  }
-}
+#include "FileActions"
 
-U0 FMMkDir(CDoc *doc)
+U0 FMTreeAction(CDoc *doc,I64 ch)
 {
-  CEdFileName fn;
-  CDocEntry *doc_e=doc->cur_entry;
-  CDirEntry *tmpde=NULL,*parent;
-  *fn.name=0;
-  if (doc_e->type_u8==DOCT_MENU_VAL) {
-    tmpde=doc_e->user_data;
-    if (parent=tmpde->parent) {
-      Cd(parent->full_name);
-      if (DocForm(&fn)) {
-	Silent;
-	DirMk(fn.name);
-	Silent(OFF);
-      }
-    }
-  } else if (doc_e->type_u8==DOCT_TREE) {
-    tmpde=doc_e->user_data;
-    Cd(tmpde->full_name);
-    if (DocForm(&fn)) {
-      Silent;
-      DirMk(fn.name);
-      Silent(OFF);
-    }
-  }
-}
-
-U0 FMDelete(CDoc *doc)
-{
-  U8 *st;
-  CDocEntry *doc_ce=doc->cur_entry;
-  CDirEntry *tmpde;
-  if (doc_ce->type_u8==DOCT_MENU_VAL) {
-    tmpde=doc_ce->user_data;
-    Silent;
-    st=MStrPrint("Delete: %s",tmpde->full_name);
-    if (PopUpCancelOk(st))
-      Del(tmpde->full_name);
-    Free(st);
-    Silent(OFF);
-  } else if (doc_ce->type_u8==DOCT_TREE) {
-    tmpde=doc_ce->user_data;
-    Silent;
-    st=MStrPrint("Delete: %s",tmpde->full_name);
-    if (PopUpCancelOk(st))
-      DelTree(tmpde->full_name);
-    Free(st);
-    Silent(OFF);
+  CDocEntry *e=doc->cur_entry;
+  CDirEntry *p=e->user_data;
+  if (e->type_u8!=DOCT_MENU_VAL && e->type_u8!=DOCT_TREE) return;
+  if (ch=='d') {
+    if (e->type_u8==DOCT_MENU_VAL) p=p->parent;
+    if (p) FMNameDialog(p->full_name);
+  } else if (p->parent) {
+    if (ch=='r') FMNameDialog(p->parent->full_name,p);
+    else FMRemove(p->full_name,e->type_u8==DOCT_TREE);
   }
 }
 
@@ -382,7 +314,7 @@ U0 FMFmtDrv(CDoc *doc)
     while (tmpde->parent)
       tmpde=tmpde->parent;
     st=MStrPrint("Format Drive '%c'?\nAre You Sure?\n",*tmpde->full_name);
-    if (PopUpCancelOk(st)) {
+    if (FMWriteCheck(tmpde->full_name) && PopUpCancelOk(st)) {
       Silent;
       Fmt(*tmpde->full_name,,FALSE);
       Silent(OFF);
@@ -443,28 +375,14 @@ U0 FMCopy(CDoc *doc)
     tmpde1=NULL;
   if (tmpde1) {
     while (doc_e!=doc2) {
-      if (doc_e->type_u8==DOCT_MENU_VAL) {
+      if (doc_e->type_u8==DOCT_MENU_VAL || doc_e->type_u8==DOCT_TREE) {
 	tmpde=doc_e->user_data;
 	tmpde->user_data2|=DEF2_PROCESSED;
 	tmpde2=tmpde->parent;
-	if (!tmpde2 || !(tmpde2->user_data2&DEF2_PROCESSED)) {
-	  Silent;
-	  Copy(tmpde->full_name,tmpde1->full_name);
-	  Silent(OFF);
-	}
-      } else if (doc_e->type_u8==DOCT_TREE) {
-	tmpde=doc_e->user_data;
-	tmpde->user_data2|=DEF2_PROCESSED;
-	tmpde2=tmpde->parent;
-	if (!tmpde2 || !(tmpde2->user_data2&DEF2_PROCESSED)) {
-	  Silent;
-	  if (*tmpde1->name)
-	    st=MStrPrint("%s/%s",tmpde1->full_name,tmpde->name);
-	  else
-	    st=MStrPrint("%s%s",tmpde1->full_name,tmpde->name);
-	  CopyTree(tmpde->full_name,st);
+	if (tmpde2 && !(tmpde2->user_data2&DEF2_PROCESSED)) {
+	  st=FMJoin(tmpde1->full_name,tmpde->name);
+	  FMTransfer(tmpde->full_name,st,FALSE);
 	  Free(st);
-	  Silent(OFF);
 	}
       }
       doc_e=doc_e->next;
@@ -576,25 +494,37 @@ U0 FMFinalScrnUpdate(CDC *dc)
   (*fp_old_final_scrn_update)(dc);
 }
 
-public U8 *FileMgr(I64 mode=FM_NORMAL,CTask *mem_task=NULL)
+public U8 *FileMgr(I64 mode=FM_NORMAL,CTask *mem_task=NULL,
+	U8 *select_path=NULL,Bool menu=FALSE)
 {//File manager. Also, used to choose files and dirs.
-  CDirEntry *head=NULL,*tmpde,*tmpde1,*tmpde2;
-  I64 sc,ch,arg1,arg2,msg_code;
+  CDirEntry *head=NULL,*tmpde,*tmpde1;
+  I64 sc,ch=0,arg1,arg2,msg_code;
   CDoc *doc=NULL,*old_put_doc=DocPut,*old_display_doc=DocDisplay;
   U8 *res=NULL,*st,*st2,*old_cur_dir=DirCur;
   CDocEntry *doc_ce=NULL,*doc_e;
-  Bool okay;
 
   SettingsPush; //See $LK,"SettingsPush",A="MN:SettingsPush"$
   fp_old_final_scrn_update=gr.fp_final_scrn_update;
   MenuFilePush("::/System/Help/FileMgrPullDown.DD");
   FMRebuildDoc(&doc,&head,mode);
-  if (tmpde1=Cd2DirEntry(head,old_cur_dir))
+  tmpde1=NULL;
+  if (select_path) tmpde1=Cd2DirEntry(head,select_path);
+  if (!tmpde1) {
+    menu=FALSE;
+    tmpde1=Cd2DirEntry(head,old_cur_dir);
+  }
+  if (tmpde1)
     doc->cur_entry=tmpde1->user_data;
   while (tmpde1) {
     if (tmpde1->attr&RS_ATTR_DIR)
       tmpde1->user_data(CDocEntry *)->de_flags&=~DOCEF_CHECKED_COLLAPSED;
     tmpde1=tmpde1->parent;
+  }
+  if (select_path) DocCenter(doc);
+  if (menu) {
+    DocUnlock(doc);
+    FMRightClick;
+    DocLock(doc);
   }
   do {
     DocUnlock(doc);
@@ -629,37 +559,16 @@ public U8 *FileMgr(I64 mode=FM_NORMAL,CTask *mem_task=NULL)
 		tmpde1=doc_e->user_data;
 		st2=StrNew(tmpde1->full_name);
 	      }
-	      if (st2 && doc_ce->type_u8==DOCT_MENU_VAL) {
+	      if (st2 && (doc_ce->type_u8==DOCT_MENU_VAL ||
+		    doc_ce->type_u8==DOCT_TREE)) {
 		tmpde=doc_ce->user_data;
-		Silent;
-		Move(tmpde->full_name,st2);
-		Silent(OFF);
-		FMRebuildDoc(&doc,&head,mode);
-	      } else if (st2 && doc_ce->type_u8==DOCT_TREE) {
-		tmpde=doc_ce->user_data;
-		okay=TRUE;
-		tmpde2=tmpde1;
-		while (tmpde2) {
-		  if (tmpde2!=tmpde)
-		    tmpde2=tmpde2->parent;
-		  else {
-		    okay=FALSE;
-		    break;
-		  }
-		}
-		if (okay) {
-		  if (*tmpde1->name)
-		    st=MStrPrint("%s/%s",tmpde1->full_name,tmpde->name);
-		  else
-		    st=MStrPrint("%s%s",tmpde1->full_name,tmpde->name);
-		  if (StrCmp(tmpde->full_name,st)) {
-		    Silent;
-		    CopyTree(tmpde->full_name,st);
-		    DelTree(tmpde->full_name);
-		    Silent(OFF);
-		    FMRebuildDoc(&doc,&head,mode);
-		  }
+		if (tmpde->parent) {
+		  st=FMJoin(st2,tmpde->name);
+		  DocUnlock(doc);
+		  FMTransfer(tmpde->full_name,st,TRUE);
+		  DocLock(doc);
 		  Free(st);
+		  FMRebuildDoc(&doc,&head,mode);
 		}
 	      }
 	      Free(st2);
@@ -692,13 +601,13 @@ public U8 *FileMgr(I64 mode=FM_NORMAL,CTask *mem_task=NULL)
 	      FMCopy(doc);
 	      break;
 	    case 'r':
-	      FMRename(doc);
+	      FMTreeAction(doc,'r');
 	      break;
 	    case 'd':
-	      FMMkDir(doc);
+	      FMTreeAction(doc,'d');
 	      break;
 	    case CH_CTRLY:
-	      FMDelete(doc);
+	      FMTreeAction(doc,CH_CTRLY);
 	      break;
 	    case 'c':
 	      FMChgDsk(doc);

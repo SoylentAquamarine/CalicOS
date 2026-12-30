@@ -23,6 +23,7 @@ $FG,2$<CTRL-ALT-Z>$FG$	Unzoom scrn on Mouse
 $ID,-2$
 $LK,"Welcome",A="FI:::/System/Help/Welcome.DD"$		$LK,"About CalicOS",A="FI:::/System/Help/AboutCalicOS.DD"$
 $LK,"Network diagnostics",A="FI:::/System/Help/Network.DD"$
+$LK,"Files (desktop explorer)",A="FI:::/System/Help/Explorer.DD"$
 $LK,"EFI calls",A="FI:::/System/Help/EfiApi.DD"$
 $LK,"Packet capture",A="FI:::/System/Help/Capture.DD"$
 $LK,"Disk FAT12/16/32",A="FI:::/System/Help/FAT.DD"$

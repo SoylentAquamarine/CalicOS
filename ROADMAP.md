@@ -79,7 +79,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] Esc on the desktop must not close the desktop (it drops to the bare terminal); leaving the desktop only from Start
    - [x] Found 28 Dec: Control Panel > Mouse draws the standard frame, but the settings themselves open as a separate old-style window at the top left, outside it. The program's window must be the standard window itself
    - [ ] Each program in its own folder under ::/Programs, with its own help file there, opened from the program window's Help menu
-   - [ ] A simple file explorer, like the Windows one
+   - [ ] A simple file explorer, like the Windows one (implemented, untested)
    - [ ] A USB drive icon on the desktop for each drive letter while a stick is in
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
    - [x] A cat on the Start button instead of the temple
