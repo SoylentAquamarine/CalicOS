@@ -152,6 +152,7 @@ Today CalicOS reads and writes RedSea and FAT32, with long file names. The code 
 
 - [ ] **One place to plug in a file system.** Tidy those separate places into one small interface, so each new kind is its own file. RedSea and FAT32 must work exactly as before
 - [ ] **FAT12 and FAT16**: old disks, floppies and small sticks. Small job, because it is close to FAT32
+  - FAT12/16 file operations and formatting implemented, untested in CalicOS. See [image tests](tools/tests/FAT.md).
 - [ ] **exFAT**: large memory sticks and SD cards. Medium job. Reading first, then writing. Microsoft [publishes the specification](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification). NTFS uses the same partition number (`0x07`), so look inside the partition to tell them apart
 
 **On hold, nice to have**
