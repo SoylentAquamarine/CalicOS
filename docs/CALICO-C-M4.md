@@ -53,7 +53,7 @@ The cases also check their main result by themselves, in case both loaders are w
 Three have no C counterpart: a key while the picture is up, the picture's time-out
 (shortened from 30 to 2 s), and the return to the firmware.
 
-30 Dec 2026, image 120688d (full build): all 49 cases passed. With deliberate mistakes in the
+30 Dec 2026, image 73efae1 (with M5): all 50 cases passed. Before that, image 120688d (full build): all 49. With deliberate mistakes in the
 colours, the variable attributes and the choice of mode, the five affected cases of six failed.
 
 ## Not tested
