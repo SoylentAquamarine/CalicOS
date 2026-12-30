@@ -1261,7 +1261,9 @@ args.
     }
     if (intermediate_code_table[code].arg_cnt==IS_2_ARG) {
       if (tmpi_push->ic_precedence&~ASSOC_MASK==PREC_ASSIGN)
-	OptFixSizeOf(tmpi2,tmpi_push,tmpi1->ic_class-1);
+	//The class of what is assigned to. tmpi1, its address, may have lost its class: v[i]+=1
+	//with an array of pointers crashed here.
+	OptFixSizeOf(tmpi2,tmpi_push,tmpi->ic_class);
       else {
 	OptFixSizeOf(tmpi1,tmpi_push,tmpi2->ic_class);
 	OptFixSizeOf(tmpi2,tmpi_push,tmpi1->ic_class);

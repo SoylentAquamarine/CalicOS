@@ -227,6 +227,33 @@ U0 CsValues()
   CfCheck("in a condition",p-&cs_a[8],2);
 }
 
+//--- += on a pointer in an array, without a cast: crashed the compiler too.
+I64 csy_a[16];
+I64 *csy_v[4];
+U8 *csy_b[4];
+class CCsY {I32 a,b; I64 c[2];};
+CCsY csy_r[4],*csy_q[4];
+class CCsZ {I64 z; I64 *m[3]; CCsY *n;};
+CCsZ csy_z[3];
+U0 CsAddTo(){
+  I64 i=1,*l[3],**pp;
+  CCsZ *z=csy_z;
+  csy_v[1]=&csy_a[8]; csy_v[i]+=1; CfCheck("global v[i]+=1",csy_v[1](U8 *)-&csy_a[8](U8 *),8);
+  csy_v[1]=&csy_a[8]; csy_v[1]+=1; CfCheck("global v[1]+=1",csy_v[1](U8 *)-&csy_a[8](U8 *),8);
+  csy_v[1]=&csy_a[8]; csy_v[i]-=2; CfCheck("global v[i]-=2",csy_v[1](U8 *)-&csy_a[8](U8 *),-16);
+  csy_v[1]=&csy_a[8]; csy_v[i]+=i; CfCheck("global v[i]+=i",csy_v[1](U8 *)-&csy_a[8](U8 *),8);
+  l[1]=&csy_a[8]; l[i]+=1; CfCheck("local l[i]+=1",l[1](U8 *)-&csy_a[8](U8 *),8);
+  csy_b[1]=&csy_a[8]; csy_b[i]+=3; CfCheck("U8 b[i]+=3",csy_b[1]-&csy_a[8](U8 *),3);
+  csy_q[1]=&csy_r[1]; csy_q[i]+=1; CfCheck("class q[i]+=1",csy_q[1](U8 *)-&csy_r[1](U8 *),24);
+  csy_q[1]=&csy_r[1]; csy_q[i]++; CfCheck("class q[i]++",csy_q[1](U8 *)-&csy_r[1](U8 *),24);
+  csy_v[1]=&csy_a[8]; pp=csy_v; pp[i]+=1; CfCheck("pp[i]+=1",csy_v[1](U8 *)-&csy_a[8](U8 *),8);
+  csy_v[1]=&csy_a[8]; *(pp+i)+=1; CfCheck("*(pp+i)+=1",csy_v[1](U8 *)-&csy_a[8](U8 *),8);
+  z[1].m[2]=&csy_a[8]; z[i].m[i+1]+=1; CfCheck("z[i].m[i+1]+=1",z[1].m[2](U8 *)-&csy_a[8](U8 *),8);
+  z[1].n=&csy_r[1]; z[i].n+=1; CfCheck("z[i].n+=1",z[1].n(U8 *)-&csy_r[1](U8 *),24);
+  csy_v[1]=&csy_a[8]; pp=csy_v[i]+=1; CfCheck("x=v[i]+=1, value",pp==&csy_a[9],TRUE);
+  z++; z->n=&csy_r[1]; z->n+=1; CfCheck("z->n+=1",z->n(U8 *)-&csy_r[1](U8 *),24);
+}
+
 CsRegister;
 CsMemory;
 CsOthers;
@@ -234,3 +261,4 @@ CsFused;
 CsAssigned;
 CsArrows;
 CsValues;
+CsAddTo;
