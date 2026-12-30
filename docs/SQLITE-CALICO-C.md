@@ -377,7 +377,7 @@ SQLite's grammar is turned into tables by its own tool, lemon. We don't run or t
 - One expression may use at most 255 places on the compiler's own stack, which has no check. The converter checks the depth.
 - The compiler repeats its last pass until the code stops shrinking, and stops with "Compiler Optimization Error" if it grows. **This is the real risk.** No function in CalicOS is near this size.
 
-**(probed, step 5) It works.** A made-up function of 9,000 lines (200 cases, 300 locals, 400 `goto`s) compiles in 0.22 s in memory and 0.7 to 0.8 s with `Cmp` and gives the right answer both ways; 257 KB of code in memory, 171 KB from `Cmp`; compiling in memory leaves 34 MB held by the task. Time grows a little more than linearly from 1,000 to 9,000 lines, memory linearly. No splitting is needed. The stack depth was not measured.
+**(probed, step 5) It works.** A made-up function of 9,000 lines (200 cases, 300 locals, 400 `goto`s) compiles in 0.22 s in memory and 0.7 to 0.8 s with `Cmp` and gives the right answer both ways; 257 KB of code in memory, 171 KB from `Cmp`; compiling in memory leaves 34 MB held by the task. Time grows a little more than linearly from 1,000 to 9,000 lines, memory linearly. No splitting is needed. The stack depth was not measured there (step 9 measured the basics).
 
 ## 4. The layer under SQLite
 
@@ -532,6 +532,25 @@ The output is in `src/System/Sqlite/` (65 files, 110,249 lines, 3.8 MB). It comp
 | The image's used space | 3.9 MB more on C: and on D: each |
 
 **Seen for step 9** (not looked into): `sqlite3_snprintf(100,buf,"%d|%x",42,255)` gives `42|0`, and a call mixing `%d %s %x %.3f %Q` faulted in `SqStrLen`. Plain text, `%d`, `%.3f`, `%s` and `%Q` alone were right. Without `sqlite3_initialize` (which needs `os_calicos.HC`) there is no allocator: `sqlite3_mprintf` needs `sqlite3MemSetDefault()` at least.
+
+### What step 9 changed (milestone C, "Basics")
+
+- **The bug: a cast around a step** (section 3, "A cast around a step"). `sqlite3_snprintf(100,b,"%d|%d",42,43)` gave `42|0`, and step 8's fault in `SqStrLen` was the same thing: `va_arg(ap,int)` was written `*(ap++)(I32 *)`, which moves 4 bytes. 87 lines of the output had that shape (main.HC 68, printf.HC 16, vdbeaux.HC 2, date.HC 1). All read `*SqPtr(ap++)(I32 *)` now. The cause is the compiler's: `tools/tests/sqlite/CastStep.HC` measures it.
+- **x87.** `Runtime.HC` has `SqFpuEnter()` and `SqFpuLeave()`. The kernel already keeps the control word per task, so it needs no change. **Nothing calls them yet:** there is no API file of our own. When it is written (step 13), each public entry must call them, and restore on a throw too. Number text is not affected: 3.55 converts with integers only.
+- **Without `sqlite3_initialize`** (the OS layer is a stub) printf and malloc work after `sqlite3_config(SQLITE_CONFIG_MEMSTATUS,1)` and `sqlite3MallocInit()`.
+- **Testing it:** `tools/tests/sqlite/basics.py` (`--asserts`; `--mutate NAME` puts in a mistake that must be noticed). About a minute.
+
+| Measured in QEMU/KVM on the ThinkStation, 30 December 2026, seed 9 | |
+|---|---|
+| Cases, with and without `--asserts` | 13,341, no difference from the yardstick |
+| Number texts and F64 bit patterns | 7,459 (1,198 exactly halfway, 803 beside it, 196 at integer limits, 2,516 bit patterns), bits and nine formats each; also 314 integers at the limits |
+| printf, over six public routes | 2,160 cases, 130 of them under a hard heap limit |
+| `malloc.c`, `mem1.c` | 2,524 operations; counters, sizes, contents equal; SQLite holds 0 bytes at the end, the task's heap grew by 0 |
+| x87 | 250 sums with `func.c`'s summation: 101 differ with the default word, 0 with 53 bits; 10,434 other lines equal both ways while a second task calculated (317 rounds, its word and results unchanged) |
+| Deepest stack in these tests | 3,176 bytes of the task's 263,104. Nothing deep runs yet: measure again at step 13 |
+| Mistakes put in on purpose | 7 of 7 noticed: va_list step (hang), rounding digit (2,014 differences; a live assert with `--asserts`), halfway rounding (30), `+` flag (477), realloc size (hang), realloc leak (memory grew), x87 word not set (101) |
+
+`convtest.py` (34,441 cases, with and without asserts) and `tables.py` still find no difference.
 
 ### A later SQLite version
 
