@@ -12,5 +12,6 @@ Cd(__DIR__);;
 #include "Fw"
 #include "NetTime"
 #include "NetCapture"
+#include "NetIDS"
 #include "NetText"
 #include "NetWin"

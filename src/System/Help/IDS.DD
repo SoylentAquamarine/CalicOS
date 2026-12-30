@@ -1,0 +1,29 @@
+$WW,1$$FG,5$$TX+CX,"Passive intrusion detection"$$FG$
+
+Off at boot. On a network you are authorized to monitor, run in a CPU 0 terminal
+
+$FG,2$NetUp;
+IDS(60);$FG$
+
+IDS watches for 1 to 86400 seconds (default 60). During the watch try $FG,2$Ping("10.77.0.2");$FG$ in another terminal on the lab network. IDS needs exclusive capture access. Finish any previous capture and use CapClear in its owning terminal first. IDS clears its own capture on return. It never sends packets or changes firewall decisions.
+
+$FG,5$Rules$FG$
+
+The first run creates C:/etc/IDS.TXT if missing. Edit between runs with $FG,2$Ed("C:/etc/IDS.TXT");$FG$ and save as plain text. A bad rule stops startup. An empty file leaves both rate detectors running.
+
+$FG,2$# proto src sport dst dport hex message
+icmp any any any any - ICMP traffic
+tcp any any any 22 5353482D SSH client banner
+udp 10.77.0.2 53 any any 0001 DNS bytes$FG$
+
+Use tcp, udp, icmp or any, exact dotted IPv4 addresses except 0.0.0.0 or any, and decimal ports 1 through 65535 or any. No leading zeros. ICMP needs any for both ports. Use - for any payload or 1 to 32 contiguous hex byte pairs. The rest is a message of 1 to 64 printable ASCII characters excluding the dollar sign. Separate fields with spaces or tabs. Blank lines and lines beginning with # are ignored. Maximum 16 rules, 160 bytes per line and 4096 bytes per file.
+
+The first matching rule wins in each frame. Source and destination follow the wire in both directions. Only the first 256 payload bytes are searched. No stream reassembly. The shared parser skips invalid packets, fragments and IPv4 options. Capture sees received packets before the firewall and successful driver sends.
+
+$FG,5$Rate detectors and limits$FG$
+
+For each source and destination pair, eight distinct incoming TCP SYN destination ports within ten seconds suggest a scan. Three failed incoming TCP port 22 attempts within 60 seconds suggest SSH trouble. A reset in either direction or ten seconds without a client ACK counts as failure. Repeated SYNs for a pending tuple count once. Encrypted login results are invisible. Firewall drops and missing packets can look like failures.
+
+Windows start at the first observation and use whole seconds. Tables recycle after 32 pairs and 64 attempts. Busy traffic or disk writes can overrun the 128-frame ring. Check the overwritten count on exit. Pending attempts expire only while monitoring.
+
+At most one alert every two seconds reaches Start > System > Messages and C:/etc/IDSEvents.TXT. Other hits are counted and suppressed. Events show Unix seconds, source, destination, destination port (0 for ICMP) and message. At 32768 bytes the next line that would overflow starts the file over. Keep the file private. It contains addresses and rule messages.

@@ -23,6 +23,7 @@ $FG,2$<CTRL-ALT-Z>$FG$	Unzoom scrn on Mouse
 $ID,-2$
 $LK,"Welcome",A="FI:::/System/Help/Welcome.DD"$		$LK,"About CalicOS",A="FI:::/System/Help/AboutCalicOS.DD"$
 $LK,"Network diagnostics",A="FI:::/System/Help/Network.DD"$
+$LK,"Intrusion detection",A="FI:::/System/Help/IDS.DD"$
 $LK,"Watching CalicOS start",A="FI:::/System/Help/Splash.DD"$
 $LK,"NetScan observations",A="FI:::/System/Help/NetScan.DD"$
 $LK,"Right-click menus",A="FI:::/System/Help/ContextMenus.DD"$
