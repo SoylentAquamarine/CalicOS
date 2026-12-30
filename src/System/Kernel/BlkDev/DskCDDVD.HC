@@ -63,6 +63,8 @@ Bool ISOInit(CDrv *dv,I64 blk)
     //A newly mounted image can reuse a previous drive slot and cache keys.
     if (dv->bd->flags&BDF_READ_CACHE) DskCacheInvalidate2(dv);
     res=ISOProbe(dv,blk,buf);
+    //UDF only when there is no ISO 9660 tree, so bridge discs read as before.
+    if (!res) res=UDFProbe(dv,buf);
   } catch {
     Free(buf);
     if (unlock) DrvUnlock(dv);

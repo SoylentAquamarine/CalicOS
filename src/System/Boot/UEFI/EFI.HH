@@ -15,6 +15,7 @@
 // Errors have bit 63 set.
 #define EFI_SUCCESS             0
 #define EFI_BUFFER_TOO_SMALL    0x8000000000000005
+#define EFI_NOT_FOUND           0x800000000000000E
 #define EFI_ABORTED             0x8000000000000015
 #define EFI_CONVENTIONAL_MEMORY 7
 #define EFI_LOADER_DATA         2
@@ -186,6 +187,18 @@ class CEfiGop
   CEfiGopMode *Mode;
 };
 
+class CEfiBlockMedia
+{//The rest is unused.
+  U32i MediaId;
+  U8 RemovableMedia;
+};
+
+class CEfiBlockIo
+{
+  U64i Revision;
+  CEfiBlockMedia *Media;
+};
+
 class CEfiConsoleControl
 {//Apple EFI 1.10 only.
   U8 *GetMode;
@@ -266,4 +279,8 @@ EFI_GUID_GLOBAL_VARIABLE::
         DU32    0x8BE4DF61;
         DU16    0x93CA,0x11D2;
         DU8     0xAA,0x0D,0x00,0xE0,0x98,0x03,0x2B,0x8C;
+EFI_GUID_BLOCK_IO::
+        DU32    0x964E5B21;
+        DU16    0x6459,0x11D2;
+        DU8     0x8E,0x39,0x00,0xA0,0xC9,0x69,0x72,0x3B;
 }

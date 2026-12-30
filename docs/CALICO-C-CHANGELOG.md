@@ -1,5 +1,20 @@
 # Calico C language and compiler changelog
 
+## Calico C next (30 Dec 2026, M4 loader)
+
+The number is open: 0.5 and 0.6 belong to another branch. Set it when merging.
+
+- The language and the compiler are unchanged. These are additions to the EFI project files.
+- [Loader.HC](../src/System/Boot/UEFI/Loader.HC) and its `Ldr*.HC` modules are the UEFI
+  loader up to the point where it would leave boot services. It returns to the firmware.
+  Images still use `tools/uefi/loader.c`. [Tests and results](CALICO-C-M4.md).
+- The M3 smoke test that had the name Loader.HC is now
+  [HelloWide.HC](../src/System/Boot/UEFI/HelloWide.HC).
+- [Sections.HC](../src/System/Boot/UEFI/Sections.HC) takes the size of the zero-filled
+  part from `EFI_BSS_SIZE`, 1024 if not defined. Existing projects need no change.
+- [EFI.HH](../src/System/Boot/UEFI/EFI.HH) has EFI_NOT_FOUND and the block I/O protocol
+  (`CEfiBlockIo`, `CEfiBlockMedia`, `EFI_GUID_BLOCK_IO`).
+
 ## Calico C 0.4 (30 Dec 2026, M3 EFI preview)
 
 - In [EfiCompile](../src/System/Help/EfiApi.DD) projects `L"..."` is a UTF-16
