@@ -1,0 +1,30 @@
+$WW,1$$FG,2$Disk Check$FG$
+
+DiskCheck looks over a FAT12, FAT16 or FAT32 volume and reports what does not fit together. It only reads. It repairs nothing.
+
+$FG,4$DiskCheck('C');
+DiskCheck;$FG$
+
+The first checks drive C, the second the current drive.
+
+$FG,2$What it checks$FG$
+The boot sector, differences between the two FAT copies, the FSInfo sector and its free-cluster count (FAT32), and every directory:
+ * cluster chains that start or continue outside the volume, run into a free or bad cluster, or loop
+ * files sharing clusters (cross-linked), naming both
+ * file sizes that do not match the length of the chain
+ * wrong '.' and '..' entries
+ * damaged long-name sets
+ * lost clusters: marked in use, but part of no file
+
+$FG,2$Result$FG$
+The return value is the number of problems: 0 for a clean volume. It is -1 if the check could not be completed: not a FAT drive, a read error, not enough memory, or stopped. Each lost chain counts as one problem. Only the first 100 problems are listed.
+
+Esc stops the check, and so does <CTRL-ALT-c>.
+
+$FG,2$Limits$FG$
+You can check the drive the system runs from, but files written while the check runs can show up as problems. Close programs that write and run it again before believing them. Reads go through the disk cache.
+
+It does not test the surface of the disk for unreadable sectors, compare the backup boot sector, or check file dates, short-name characters or duplicate names. Names in messages have '$$' and control characters shown as '?'.
+
+$FG,2$If problems are found$FG$
+Copy the files you care about to another drive first. Then format the volume and copy them back, or repair it with a tool on another computer.

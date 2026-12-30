@@ -2,13 +2,48 @@
 
 ## Now (30 Dec 2026, 02:08)
 
-- **Waiting for Steve:** did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M3, automatic tests, FAT check, SQLite steps 1 to 4. **Next for agents:** UDF discs, packet viewer
+- **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
+- **Running in agents:** UEFI loader step M5, UDF discs, SQLite step 6, repair of Calico C faults.
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 04:36. UEFI step M4 finished** (Opus, 52 minutes), being checked before it is merged. The Calico C loader does everything up to handing over to the kernel: menu, start-up picture, screen size, files, boot list. It is compared side by side with the present loader, 49 cases with the same result according to the agent; the main session is repeating them all. Images still start with the present loader
+- *Mistake:* the main session's first repeat was cut off by its own two-minute limit; runs again without one
+- *Fault found in the present loader:* when a screen size to try once can't be deleted, the saved size is ignored for that start. Being fixed in both loaders
+- *Step M5 started* (Opus): memory map and everything the kernel is told, still without starting it
+
+**30 Dec, 04:19. Packet viewer merged into main.** Build with today's main passes 19 of 19 checks. Tried with the mouse by the main session, which the agent hadn't: opened from the Start menu, Start, Stop, Clear, Open, Save, File menu, choosing a packet, filter, taskbar, close. All work. Not on real hardware
+- *Seen while testing:* a long window title ran over the edge of its taskbar button. Fixed: only what fits is shown. Tried in QEMU with wide and narrow letters
+
+**30 Dec, 04:10. Repair job for Calico C started** (Opus, branch `claude/ccfix`). The SQLite language probe showed faults that touch every program: wrong last digits in decimal numbers such as 122.1, `1.0e+15` read as 16, function addresses in tables of compiled files wrong (calling one hangs), a structure passed by value arrives wrong without a message. All old, from TempleOS. Seen in the code by the main session for the first two
+- *Also in this job:* zeros in the compiler's unused gaps, so that two builds of the same source can be compared byte for byte
+
+**30 Dec, 03:58. New image for Steve's stick ready** (main 301eb4d), 19 of 19 automatic checks. The stick isn't in the ThinkStation, so it isn't written yet
+- *The HP's own situation tested in QEMU:* started from a USB 2 stick with the old system on a USB 3 disk beside it, both controller orders. The right disk is used and the memory report works. This closes a gap from 02:08; the HP itself still has to confirm it
+- *Packet viewer finished* (Sonnet, 49 minutes): code read, nothing to fix; being built with today's main. Its buttons and menus still have to be tried with the mouse
+- *Time lost:* the temporary folder filled up twice, some test output of the agents was lost. Large files are no longer allowed there
+
+**30 Dec, 03:42. Merged into main: UEFI step M3, the FAT disk checker, the desktop freeze fix.** Full two-stage build passes, 19 of 19 automatic checks, all UEFI tests, all repeated by the main session. This build, without the forced disk writes, didn't hang; one build is no proof
+- *Next:* step M4 (Opus agent), and a new image for Steve's stick with the freeze fix, the kept boot list and the disk checker
+
+**30 Dec, 03:34. Desktop freeze found and fixed, not built yet.** Typing `1+1;` and Enter in a new terminal could freeze the whole screen: the taskbar has no picture for a line break in a window's title and looped forever. There since the first import. Found by the SQLite job. An automatic check for it fails on the old image, as it should
+- *Builds that hang in stage 1:* seven or so tonight, always at "Uncompressing Dictionary", only with the disk file on the hard disk, never in memory. Likely cause: every write was forced out to the slow, busy disk. The build no longer does that. Not proven yet
+- *One build now tests together:* M3, the disk checker and these two fixes
+
+**30 Dec, 03:29. Two more agent jobs finished, being tested together before they are merged:** UEFI loader step M3 (Opus, 49 minutes) and the FAT disk checker (Sonnet, 68 minutes). Code of both read by the main session; M3's own 23 tests repeated, all pass
+- *M3:* UTF-16 text and firmware tables in Calico C, for UEFI programs only. Works in QEMU's firmware, never tried on a real PC
+- *Old compiler bug found by M3:* array sizes were also multiplied into a saved register of the calling function. No known harm so far; fixed. ARM64 and SQLite need the fix too
+- *`DiskCheck('C')`:* reads only, 71 test volumes give the expected result, agrees with `fsck.fat`
+- *Found by the checker:* on a freshly built disk, `/etc`, `/Logs` and `/0000Boot` have a wrong '..' entry. Harmless. Most likely from the older starter kernel in `bootstrap/`: today's code does it right. Goes away when that kernel is renewed
+- *Unexplained:* one build stopped in stage 1 at "Uncompressing Dictionary"; the same step passed when repeated
+
+**30 Dec, 03:04. Automatic tests finished and merged:** `python3 tools/qemu/smoke.py IMAGE.raw`, 18 checks in 74 s with two virtual PCs. Files, FAT12/16, ext2/3/4, ISO 9660, disk and memory reports, EFI programs, start from USB 2 and USB 3 sticks. By a Sonnet agent in 40 minutes; code read and run again by the main session
+- *Proof that it finds faults:* the image from before the USB 3 fix fails on USB 3 and passes on USB 2; the fixed image passes both
+- *Not covered:* real hardware, networks, windows and mouse, what the reports print
+- *Started in its place:* UDF discs and the packet viewer
 
 **30 Dec, 02:22. Codex's five waiting jobs given to Claude agents** (Steve asked). Running: UEFI step M3 (Opus), automatic tests and FAT check (Sonnet). UDF discs and the packet viewer follow when one of these is finished: this PC has 4 cores. Each has its own worktree and branch (`claude/...`); the main session checks, builds and merges. Twenty finished Codex worktrees removed
 

@@ -438,6 +438,80 @@ I64 LexInStr(CCmpCtrl *cc,U8 *buf,I64 size,Bool *done)
   return i;
 }
 
+U0 LexEfiWide(CCmpCtrl *cc)
+{//Read L"..." after its opening quote. Leaves UTF-16LE with a final zero.
+ //ASCII and escapes only: other source chars are font glyphs, not Unicode.
+  I64 n=0,cap=64,ch,d,digits;
+  U16 *s,*b;
+  cc->flags=cc->flags&~CCF_USE_LAST_U16|CCF_IN_QUOTES;
+  Free(cc->cur_str);
+  cc->cur_str=s=MAlloc(cap*2);
+  while ((ch=LexGetChar(cc))!='"') {
+    if (!ch || ch=='\n' || ch=='\r')
+      LexExcept(cc,"Unterminated UTF-16 string at ");
+    if (ch>=127 || ch<32 && ch!='\t')
+      LexExcept(cc,"UTF-16 strings need ASCII or \\u escapes at ");
+    if (ch=='$$') {//Doubled in source files, as in ordinary strings.
+      if (cc->dollar_cnt)
+        cc->dollar_cnt--;
+      else if (LexGetChar(cc)!='$$') {
+        cc->dollar_cnt=1;
+        cc->flags|=CCF_USE_LAST_U16;
+      }
+    } else if (ch=='\\') {
+      digits=0;
+      switch (ch=LexGetChar(cc)) {
+        case '0': ch=0;    break;
+        case 'r': ch='\r'; break;
+        case 'n': ch='\n'; break;
+        case 't': ch='\t'; break;
+        case 'd': ch='$$';  break;
+        case '\\':
+        case '"':
+        case '\'':
+        case '\`': break;
+        case 'x':
+        case 'X': digits=2; break;
+        case 'u': digits=4; break;
+        case 'U': digits=8; break;
+        default: LexExcept(cc,"Invalid UTF-16 escape at ");
+      }
+      if (digits) {//Exactly this many, so a following letter is never eaten.
+        ch=0;
+        while (digits--) {
+          d=ToUpper(LexGetChar(cc));
+          if ('0'<=d<='9')
+            d-='0';
+          else if ('A'<=d<='F')
+            d-='A'-10;
+          else
+            LexExcept(cc,"UTF-16 escape needs 2, 4 or 8 hex digits at ");
+          ch=(ch<<4)+d;
+        }
+      }
+      if (ch>0x10FFFF || 0xD800<=ch<=0xDFFF)
+        LexExcept(cc,"Invalid Unicode scalar at ");
+    }
+    if (n+2>=cap) {//Room for a surrogate pair and the final zero.
+      b=MAlloc(cap*4);
+      MemCpy(b,s,n*2);
+      Free(s);
+      cc->cur_str=s=b;
+      cap*=2;
+    }
+    if (ch>=0x10000) {
+      ch-=0x10000;
+      s[n++]=0xD800+(ch>>10);
+      ch=0xDC00+(ch&1023);
+    }
+    s[n++]=ch;
+  }
+  s[n++]=0;
+  cc->cur_str_len=n*2;
+  cc->flags&=~CCF_IN_QUOTES;
+  cc->token=TK_EFI_WIDE;
+}
+
 I64 Lex(CCmpCtrl *cc)
 {//Fetch next token.
   I64 i,j,k,l,ch;
@@ -489,6 +563,10 @@ lex_ident:
 	    break;
 	  }
 	}
+        if (cc->flags&CCF_EFI && i==1 && buf[0]=='L' && ch=='"') {
+          LexEfiWide(cc);
+          goto lex_end;
+        }
 	buf[i++]=0;
 	tmph=NULL;
 	if (cc->htc.local_var_lst)
@@ -1025,8 +1103,11 @@ lex_ifjit:
 	  case KW_ASSERT:
 	    if (!Lex(cc))
 	      goto lex_end;
-	    if (!LexExpression(cc))
+	    if (!LexExpression(cc)) {
+              if (cc->flags&CCF_EFI) //A wrong firmware layout must not boot.
+                LexExcept(cc,"EFI assert failed at ");
 	      LexWarn(cc,"Assert Failed ");
+            }
 	    goto lex_end;
 	  case KW_EXE:
 	    if (!Lex(cc))

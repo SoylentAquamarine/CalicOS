@@ -5,13 +5,27 @@ Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 1
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 01:55)
+## Now (30 Dec 2026, 04:10)
 
-- **Plan for the translation finished and accepted.** It goes into the branch when the coder has finished step 4
-- **Coder:** still on steps 1 to 4: test runner, machine-code check, `continue`, a warning for `&&` and `||` used as values. Nothing committed yet
+- **Step 5 done: the translation can go on.** The largest risk is cleared: our compiler handles one function of 9,000 lines
+- **Step 6 running** (Sonnet): the converter, first part, with the small files (text, numbers, hashing)
 - **No database code exists yet.** The first working `SELECT` comes at step 13 of 18
 
 ## Log
+
+**30 Dec, 04:10. Step 5, the language probe, finished** in 35 minutes; both parts repeated by the main session with the same results.
+- *The 9,000-line function* (200 cases, 300 variables, 400 jumps): right answer, compiled in 0.2 s in memory and 0.7 s to a file
+- *249 small checks, 49 differ from what the plan or C expects.* The converter gets more rules; the plan is corrected
+- *Faults in Calico C itself,* given to a repair job, see MAIN: some decimal numbers are slightly wrong, `1.0e+15` gives 16, function addresses in tables of compiled files are wrong
+- *The branch now has today's main in it.* `continue` became Calico C 0.5, the `&&` warning 0.6
+
+**30 Dec, 03:34. Steps 1 to 4 finished** after 2 hours 18 minutes; compiler changes read by the main session, tests not repeated by it.
+- *Safety test:* the old and the new compiler make the same machine code for 453 files (3,849 functions). It notices a single extra instruction. 72 of the files don't compile on their own and are only partly compared
+- *`continue`:* 20 of 20 checks. *Warning:* 21 of 21, off by default. Full two-stage build passes
+- *Time lost:* five builds hung in stage 1, one of them with untouched code. See MAIN
+- *Found on the way:* the desktop freeze, see MAIN
+- *Version numbers:* this branch and UEFI step M3 both call their change Calico C 0.4. M3 reaches main first, so these become 0.5 and 0.6 when merged
+- The accepted translation plan is now in the branch, with the compiler fix from M3
 
 **30 Dec, 01:57. Decision by Steve: the original may be compiled on the ThinkStation as a yardstick,** outside the repository, only to compare results with. "Keep things separated and be conscious of space." It gets exactly our options, so every difference is a real one.
 
