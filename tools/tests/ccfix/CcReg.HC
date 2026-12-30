@@ -150,6 +150,76 @@ U0 CrStep()
   s->next=&cr_s[1]; ++*&s->next;	CfCheck("++*&s->next",s->next==&cr_s[2],TRUE);
 }
 
+Bool CrIs(I64 reg CR_REG *p)
+{//The smallest function that went wrong: a compare whose result is used as a value.
+  return *p==7;
+}
+
+U0 CrCompare()
+{//Up to 0.8 wrong for R12 and R13: this compare had an encoder of its own.
+  I64 reg CR_REG *p=&cr_a[8];
+  I64 x,i=1;
+  cr_a[8]=7; cr_a[9]=-5; cr_a[10]=100000; cr_a[200]=8;
+  CfCheck("return *p==7",CrIs(&cr_a[8]),1);
+  CfCheck("return *p==7, no",CrIs(&cr_a[9]),0);
+  x=*p==7;	CfCheck("x=*p==7",x,1);
+  x=*p!=7;	CfCheck("x=*p!=7",x,0);
+  x=*p<8;	CfCheck("x=*p<8",x,1);
+  x=*p>7;	CfCheck("x=*p>7",x,0);
+  x=*p<=6;	CfCheck("x=*p<=6",x,0);
+  x=*p>=7;	CfCheck("x=*p>=7",x,1);
+  x=*p<100000;	CfCheck("x=*p<100000",x,1);
+  x=*p==-70000;	CfCheck("x=*p==-70000",x,0);
+  x=p[1]==-5;	CfCheck("x=p[1]==-5",x,1);
+  x=p[1]<0;	CfCheck("x=p[1]<0",x,1);
+  x=p[2]==100000; CfCheck("x=p[2]==100000",x,1);
+  x=p[192]==8;	CfCheck("x=p[192]==8",x,1);
+  x=p[i]==-5;	CfCheck("x=p[i]==-5",x,1);
+  x=(*p==7)+(p[1]==-5)+(p[2]==1);	CfCheck("sum of compares",x,2);
+  x=5<*p<8;	CfCheck("x=5<*p<8",x,1);
+}
+
+I64 *CrGiveP()
+{
+  cr_calls++;
+  return &cr_a[8];
+}
+
+U0 CrStep2()
+{//Steps with other expressions around them.
+  I64 reg CR_REG *p=&cr_a[8];
+  I64 x,i,*v[3];
+  I64 *(*fp)();
+  F64 f[2];
+  U8 *b,**bb=&b;
+  CCrS *s=cr_s,**ss=&s;
+  for (i=0;i<300;i++) cr_a[i]=100*i;
+  cr_a[0]=1;
+  x=++p[-1+*cr_a];	CfCheck("++p[-1+*q]",x,801);
+  CfCheck("++p[-1+*q], index kept",cr_a[0],1);
+  v[0]=&cr_a[3]; v[1]=&cr_a[4]; i=0;
+  x=++*v[i++];	CfCheck("++*v[i++]",x,301);
+  CfCheck("++*v[i++], i",i,1);
+  CfCheck("++*v[i++], v",v[0]==&cr_a[3],TRUE);
+  cr_calls=0; fp=&CrGiveP;
+  x=++*CrGiveP();	CfCheck("++*f()",x,802);
+  CfCheck("++*f(), calls",cr_calls,1);
+  x=++*(CrGiveP());	CfCheck("++*(f())",x,803);
+  x=++*fp();	CfCheck("++*fp()",x,804);
+  CfCheck("++*fp(), fp",fp==&CrGiveP,TRUE);
+  b=&cr_a[5]; ++*bb;	CfCheck("++*bb, U8 **",b-&cr_a[5](U8 *),1);
+  ++*ss;	CfCheck("++*ss, class **",s==&cr_s[1],TRUE);
+  s->next=&cr_a[8]; ++*s->next(I64 *);	CfCheck("++*s->next(I64 *)",cr_a[8],805);
+  f[0]=3.0; f[1]=--*f;	CfCheck("x=--*f",ToI64(f[1]*10),20);
+  if (--*f==1.0) x=1; else x=0;	CfCheck("if (--*f==1.0)",x,1);
+  i=0; if (i && ++*p) x=2;	CfCheck("i && ++*p, skipped",cr_a[8],805);
+  x=-++*p;	CfCheck("-++*p",x,-806);
+  x=!--*p;	CfCheck("!--*p",x,0);
+  x=10 - --*p;	CfCheck("10 - --*p",x,-794);
+}
+
+CrCompare;
+CrStep2;
 CrStep;
 CrRead;
 CrWrite;

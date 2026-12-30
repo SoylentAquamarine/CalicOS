@@ -662,6 +662,8 @@ I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
   *paren_prec=PREC_NULL;
   switch (cc->token) {
     start:
+      if (cc->flags&(CCF_PREINC|CCF_PREDEC) && cc->token!='*')
+	LexExcept(cc,"Invalid lval at ");	//++!x: there is nothing to step
       if (PREC_UNARY_PRE>*max_prec)
 	*max_prec=PREC_UNARY_PRE;
       *unary_pre_prec=PREC_UNARY_PRE;
