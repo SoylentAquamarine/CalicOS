@@ -10,6 +10,12 @@
 
 ## Log
 
+**30 Dec, 04:49. UDF discs finished** (103 minutes) **and M4 repeated; both are being built with today's main before they are merged**
+- *UDF tested with discs we didn't make ourselves,* the gap the agent named: formatted by the standard Linux tool, filled by the Linux kernel, UDF 1.02, 1.50 and 2.01. 4 discs of 160 files, every checksum right. No real DVD tried
+- *M4 repeated:* 48 of 49 passed. The failure was in the test: it gave the loader 1 second to save its log, too short on a busy PC. Shown by causing the same failure with no wait; now 4 seconds, passes
+- *Limits noticed, not fixed:* at most four SATA disks and CD drives together; a disc image that can't be mounted keeps its place in the list of 26 until restart
+- *Small fix:* the ISO 9660 test script had lost its permission to run
+
 **30 Dec, 04:36. UEFI step M4 finished** (Opus, 52 minutes), being checked before it is merged. The Calico C loader does everything up to handing over to the kernel: menu, start-up picture, screen size, files, boot list. It is compared side by side with the present loader, 49 cases with the same result according to the agent; the main session is repeating them all. Images still start with the present loader
 - *Mistake:* the main session's first repeat was cut off by its own two-minute limit; runs again without one
 - *Fault found in the present loader:* when a screen size to try once can't be deleted, the saved size is ignored for that start. Being fixed in both loaders
