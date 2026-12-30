@@ -346,7 +346,7 @@ An idea to work out (Steve, 30 December 2026): CalicOS starts very simple, and y
 Off means it isn't loaded at all, so it costs nothing and can't be attacked. The parts for this are mostly planned already: a page for each part, permissions from ring 3, and one folder for each program.
 
 - [ ] Design it before the Control Panel applets (15), so they are built this way from the start
-- [ ] Decide what is on in a fresh install. Suggested: desktop, files, terminal, settings, help. Everything on the network is off
+- [x] What is on in a fresh install: desktop, files, terminal, settings, help. Everything on the network is off (Steve agreed, 30 December 2026)
 
 ### One shared toolkit for everything on screen
 
