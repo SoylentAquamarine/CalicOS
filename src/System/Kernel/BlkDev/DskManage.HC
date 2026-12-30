@@ -98,12 +98,13 @@ public U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type)
     if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd &&
           start<dv->drv_offset+dv->size && dv->drv_offset<start+size &&
           ((dv->fs_type&FSG_TYPE_MASK)==FSt_REDSEA ||
-           (dv->fs_type&FSG_TYPE_MASK)==FSt_FAT32))
+           (dv->fs_type&FSG_TYPE_MASK)==FSt_FAT32 ||
+           (dv->fs_type&FSG_TYPE_MASK)==FSt_EXT))
       return 0;
   }
   if (!l || !BlkDevChk(bd,FALSE) || bd->flags&BDF_EJECTED || start<0 || size<1 ||
         size-1>bd->max_blk-start || (bd->type!=BDT_NVME && bd->type!=BDT_ATA) ||
-        (type!=FSt_REDSEA && type!=FSt_FAT32))
+        (type!=FSt_REDSEA && type!=FSt_FAT32 && type!=FSt_EXT))
     return 0;
   dv=DrvMakeFreeSlot(l);
   dv->bd=bd;
@@ -118,8 +119,12 @@ public U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type)
   try {
     if (type==FSt_REDSEA)
       RedSeaInit(dv);
-    else
+    else if (type==FSt_EXT) {
+      if (!ExtInit(dv)) throw('Drv');
+    } else {
       FAT32Init(dv);
+      if (dv->fs_type!=FSt_FAT32) throw('Drv');
+    }
   } catch {
     Fs->catch_except=TRUE;
     DskCacheInvalidate2(dv);
@@ -151,6 +156,7 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
       }
       if (bd->RAM_dsk==&NVKXfer)
         return NVKCmd(1,0,1,NULL,0);
+      if (ahci_disk[bd->unit].optical) return TRUE;
       return AhciCmd(&ahci_disk[bd->unit],0xEA,0,0,FALSE,0);
     case BDT_ATA:
       ATABlkSel(bd,0,0);

@@ -3,7 +3,7 @@
 //initialization or change the driver's current FAT sector while reporting.
 class CDiskVolume
 {
-  I64 start,size,type,fat,clusters,spc;
+  I64 start,size,type,fat,clusters,spc,bits; //bits: FAT entry width
 };
 
 U8 DiskChar(I64 c)
@@ -31,8 +31,6 @@ U8 *DiskBoot(U8 *b,CDiskVolume *v)
       return "RedSea";
     }
   }
-  if (!MemCmp(b+54,"FAT12   ",8)) return "FAT12";
-  if (!MemCmp(b+54,"FAT16   ",8)) return "FAT16";
   spc=b[13];
   res=*(b+14)(U16 *);
   total=*(b+32)(U32 *);
@@ -49,6 +47,7 @@ U8 *DiskBoot(U8 *b,CDiskVolume *v)
       v->fat=v->start+res;
       v->clusters=n;
       v->spc=spc;
+      v->bits=32;
       return "FAT32";
     }
   }
@@ -60,9 +59,21 @@ U8 *DiskBoot(U8 *b,CDiskVolume *v)
   if (*(b+11)(U16 *)==512 && spc && !(spc&(spc-1)) && res && fat &&
         root && 1<=b[16]<=2 && total<=v->size) {
     n=(total-res-b[16]*fat-(root+15)/16)/spc;
-    if (0<n<4085) return "FAT12";
-    if (4085<=n<65525) return "FAT16";
+    if (0<n<65525) {
+      if (n<4085) v->bits=12;
+      else v->bits=16;
+      if ((n+2)*v->bits<=fat*4096) {
+	v->type=FSt_FAT32; //One driver for all three widths
+	v->fat=v->start+res;
+	v->clusters=n;
+	v->spc=spc;
+      }
+      if (v->bits==12) return "FAT12";
+      return "FAT16";
+    }
   }
+  if (!MemCmp(b+54,"FAT12   ",8)) return "FAT12";
+  if (!MemCmp(b+54,"FAT16   ",8)) return "FAT16";
   return NULL;
 }
 
@@ -83,7 +94,10 @@ U8 *DiskProbe(CBlkDev *bd,CDiskVolume *v)
   U8 b[512],*s;
   if (!DiskRead(bd,b,v->start)) return "unreadable";
   if (s=DiskBoot(b,v)) return s;
-  if (v->size>2 && DiskRead(bd,b,v->start+2) && (s=DiskSuper(b))) return s;
+  if (v->size>2 && DiskRead(bd,b,v->start+2) && (s=DiskSuper(b))) {
+    if (!MemCmp(s,"ext",3)) v->type=FSt_EXT;
+    return s;
+  }
   if (v->size>64 && DiskRead(bd,b,v->start+64) && !MemCmp(b+1,"CD001",5))
     return "ISO9660";
   return "unknown";
@@ -94,7 +108,26 @@ I64 DiskFreeBlocks(CBlkDev *bd,CDiskVolume *v)
   I64 i,j,n,left=v->clusters,free=0,blk=v->fat,per=128,skip=2;
   U8 *buf;
   U32 *p;
-  if (!v->type || bd->type==BDT_ATAPI) return -1;
+  if (!v->type || v->type==FSt_EXT || bd->type==BDT_ATAPI) return -1;
+  if (v->bits==12 || v->bits==16) {//At most 256 blocks: read the whole table
+    n=((left+2)*v->bits+4095)/4096;
+    buf=CAlloc(n*512+8);
+    for (i=0;i<n;i+=32)
+      if (!DiskRead(bd,buf+i*512,blk+i,MinI64(32,n-i))) {
+	Free(buf);
+	return -1;
+      }
+    for (i=2;i<left+2;i++) {
+      j=*(buf+i*v->bits/8)(U16 *);
+      if (v->bits==12) {
+	if (i&1) j>>=4;
+	else j&=0xFFF;
+      }
+      if (!j) free++;
+    }
+    Free(buf);
+    return free*v->spc;
+  }
   if (v->type==FSt_REDSEA) {
     per=4096;
     skip=0;
