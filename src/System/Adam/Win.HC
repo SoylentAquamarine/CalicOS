@@ -199,6 +199,9 @@ U0 DrawMs(CDC *dc)
   }
 }
 
+Bool wmCtxOpen=FALSE;
+extern U0 WinContextDraw(CDC *dc);
+
 U0 WinFinalUpdate(CDC *dc)
 {
   if (ms_grid.show)
@@ -211,6 +214,7 @@ U0 WinFinalUpdate(CDC *dc)
     DrawMenu(dc);
   else
     sys_cur_submenu_entry=NULL;
+  if (wmCtxOpen) WinContextDraw(dc);
   DrawMs(dc);
 }
 
