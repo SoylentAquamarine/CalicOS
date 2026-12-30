@@ -898,9 +898,13 @@ U0 CDClickThrough(CTask *task)
   I64 cx=ms.pos.x/FONT_WIDTH,cy=ms.pos.y/FONT_HEIGHT,n=ms_l_ups-cdUps;
   cdUps+=n;
   if (n && 0<=cx<TEXT_COLS && 0<=cy<TEXT_ROWS &&
-	gr.win_z_buf[cy*TEXT_COLS+cx]==task->win_z_num)
+	gr.win_z_buf[cy*TEXT_COLS+cx]==task->win_z_num) {
+    //The window manager waits ms.dbl_time before it sends this click, or a double click, to the
+    //window with the focus. By then that can be the window this click opened: drop it.
+    if (!ms.lb) ms.left_dbl_time=0;
     while (n--)
       TaskMsg(task,0,MSG_DESK_CLICK,ms.pos.x,ms.pos.y,0);
+  }
 }
 
 U0 CDOpenT(U8 *title,U8 *cmd)
