@@ -179,6 +179,51 @@ public U0 EdSelAll(CDoc *doc,Bool sel)
     DocUnlock(doc);
 }
 
+CDocEntry *EdSplitAt(CDoc *doc,CDocEntry *doc_e,I64 col)
+{//Split editable text in two before col. Returns the second part.
+  U8 *dst=doc_e->tag+col;
+  CDocEntry *res=DocEntryNewTag(doc,doc_e,dst);
+  *dst=0;
+  doc_e->max_col=col;
+  res->x=doc_e->x+col;
+  QueIns(res,doc_e);
+  if (doc->cur_entry==doc_e && doc->cur_col>=col) {
+    doc->cur_entry=res;
+    doc->cur_col-=col;
+  }
+  return res;
+}
+
+public U0 EdSelRange(CDoc *doc,I64 x1,I64 y1,I64 x2,I64 y2)
+{//Select from column x1 of line y1 up to column x2 of line y2, nothing else.
+//The entries' places must be up to date, see $LK,"DocRecalc",A="MN:DocRecalc"$().
+  Bool unlock=DocLock(doc);
+  CDocEntry *doc_e;
+  if (y2<y1 || y2==y1 && x2<x1) {
+    SwapI64(&x1,&x2);
+    SwapI64(&y1,&y2);
+  }
+  EdSelAll(doc,FALSE);
+  doc_e=doc->head.next;
+  while (doc_e!=doc) {
+    if (!(doc_e->de_flags&(DOCEF_SKIP|DOCEF_FILTER_SKIP))) {
+      if (IsEditableText(doc_e)) {
+	if (doc_e->y==y1 && doc_e->x<x1<doc_e->x+doc_e->max_col)
+	  doc_e=EdSplitAt(doc,doc_e,x1-doc_e->x);
+	if (doc_e->y==y2 && doc_e->x<x2<doc_e->x+doc_e->max_col)
+	  EdSplitAt(doc,doc_e,x2-doc_e->x);
+      }
+      if ((doc_e->y>y1 || doc_e->y==y1 &&
+	    (doc_e->x>=x1 || doc_e->x+doc_e->max_col>x1)) &&
+	    (doc_e->y<y2 || doc_e->y==y2 && doc_e->x<x2))
+	doc_e->type|=DOCET_SEL;
+    }
+    doc_e=doc_e->next;
+  }
+  if (unlock)
+    DocUnlock(doc);
+}
+
 public Bool EdFindPaired(CDoc *doc,U8 plus,U8 minus,
 Bool fwd,Bool abort_on_dbl_colon=FALSE)
 {//Find { } or ( ) pair. Move cur_entry & center.

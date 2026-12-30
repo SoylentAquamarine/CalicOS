@@ -1299,6 +1299,69 @@ Bool WinDesktopMenu(CTask *task)
   return TRUE;
 }
 
+CDoc *wmSelDoc=NULL;	//The document whose selection was made with the mouse
+
+U0 WinDocXY(CTask *task,CDoc *doc,I64 *_x,I64 *_y)
+{//Place in the document nearest to the mouse. x is a gap between two letters.
+//One line or column outside the window at most: the document then scrolls.
+  I64 h=WinRowHeight(task);
+  *_x=doc->line_start_col+ClampI64(
+	(ms.pos.x-task->pix_left-task->scroll_x+FONT_WIDTH/2)>>3,-1,task->win_width);
+  *_y=doc->top_line_num+ClampI64(
+	(ms.pos.y-task->pix_top-task->scroll_y+h)/h-1,-1,task->win_height*FONT_HEIGHT/h);
+}
+
+Bool WinDragSel(CTask *task,CDoc *doc,I64 old_x,I64 old_y)
+{//The left button just went down in doc: select text until it is let go.
+//Returns FALSE for a plain click. old_x,old_y: the cursor before it.
+  I64 px=ms.pos.x,py=ms.pos.y,x1,y1,x,y,last_x=I64_MIN,last_y=I64_MIN,top;
+  Bool res=FALSE,unlock;
+  if (task->draw_it || kbd.scan_code&SCF_CTRL || doc->flags&DOCF_FORM)
+    return FALSE;
+  unlock=DocLock(doc);
+  if (doc->doc_signature!=DOC_SIGNATURE_VAL ||
+	doc->cur_entry!=doc && doc->cur_entry->de_flags&DOCEF_HAS_BORDER) {
+    if (unlock) DocUnlock(doc);
+    return FALSE;
+  }
+  if (wmSelDoc==doc)
+    EdSelAll(doc,FALSE);
+  wmSelDoc=NULL;
+  top=doc->top_line_num;
+  WinDocXY(task,doc,&x1,&y1);
+  if (unlock) DocUnlock(doc);
+  while (ms.lb && TaskValidate(task) && DocDisplay(task)==doc) {
+    if (res || AbsI64(ms.pos.x-px)>=FONT_WIDTH ||
+	  AbsI64(ms.pos.y-py)>=WinRowHeight(task)) {
+      unlock=DocLock(doc);
+      WinDocXY(task,doc,&x,&y);
+      if (x!=last_x || y!=last_y) {
+	EdSelRange(doc,x1,y1,x,y);
+	doc->x=x;
+	doc->y=y;
+	DocRecalc(doc,RECALCt_FIND_CURSOR);
+	last_x=x;
+	last_y=y;
+      }
+      if (unlock) DocUnlock(doc);
+      wmSelDoc=doc;
+      res=TRUE;
+    }
+    WinMgrSleep;
+  }
+  if (res && TaskValidate(task) && DocDisplay(task)==doc &&
+	Bt(&task->task_flags,TASKf_CMD_LINE_PMT)) {
+    unlock=DocLock(doc);
+    if (doc->top_line_num==top) {	//Typing goes on where it was.
+      doc->x=old_x;
+      doc->y=old_y;
+      DocRecalc(doc,RECALCt_FIND_CURSOR);
+    }
+    if (unlock) DocUnlock(doc);
+  }
+  return res;
+}
+
 U8 *wmTermItems[4]={"Copy","Paste","Select all","Clear"};
 
 Bool WinTerminalMenu(CTask *task)
@@ -1600,7 +1663,18 @@ wmt_start:
 	    (!TaskValidate(sys_focus_task)||
 	    !Bt(&sys_focus_task->win_inhibit,WIf_FOCUS_TASK_MS_L))) {
 	if (!old_ms.lb && ms.lb) {
+	  x=y=0;
+	  if (doc=DocPut(task)) {
+	    x=doc->x;
+	    y=doc->y;
+	  }
 	  if (doc=WinCursorPosSet(task,ms.pos.x,ms.pos.y)) {
+	    if (WinDragSel(task,doc,x,y)) {
+	      old_ms.lb=FALSE;
+	      goto wmt_start;
+	    }
+	    if (!TaskValidate(task) || DocDisplay(task)!=doc)
+	      goto wmt_start;
 	    DocLock(doc);
 	    if (doc->doc_signature==DOC_SIGNATURE_VAL) {
 	      doc_e=doc->cur_entry;
@@ -1611,7 +1685,8 @@ wmt_start:
 	    }
 	    DocUnlock(doc);
 	    old_ms.lb=TRUE;
-	    goto wmt_start;
+	    if (ms.lb)	//Let go already? Then it's a click: see below, WinMgrSleep would lose it.
+	      goto wmt_start;
 	  }
 	}
       }
