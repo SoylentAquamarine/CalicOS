@@ -152,6 +152,18 @@ class Vm(m4.Vm):
                                         env=dict(os.environ, TMPDIR=str(folder)))
         self.used = time.time()
 
+    def memory(self, at, size):
+        """The monitor on stdio echoes what it is sent, so its prompt doesn't prove the file is there."""
+        path = self.dir / "memory"
+        path.unlink(missing_ok=True)
+        self.monitor(f'pmemsave {at:#x} {size} "{path}"')
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            if path.exists() and path.stat().st_size == size:
+                return path.read_bytes()
+            time.sleep(0.05)
+        raise RuntimeError("no memory dump")
+
     def monitor(self, command):
         # A pipe works in sandboxes where Unix monitor sockets are unavailable.
         self.used = time.time()

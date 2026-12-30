@@ -143,7 +143,11 @@ U64i LdrSlotLoad(U64i mode)
   CHAR16 *why=L"record unavailable",*bad;
   U8 *p;
   U64i slot=SR_A,which,plan,busy=0,trying=0,trial=0;
-  if (LdrSlotFind(&s)) {
+  // The kernel believes the handoff's flags only next to LDR_SIG. Without it
+  // it would take A's folder for B's kernel, and that mix crashes.
+  if (!l->inf.sig)
+    why=L"no picture handoff";
+  else if (LdrSlotFind(&s)) {
     which=SlotChoose(s.left,s.right,s.serial);
     plan=SlotBoot(s.left,s.right,s.serial);
     if (!plan)
