@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""A whole update try in QEMU, UEFI: python3 -B tools/tests/slot_vm.py build/calicos-REV.raw [good] [bad]
+"""A whole update try in QEMU: python3 -B tools/tests/slot_vm.py build/calicos-REV.raw [good] [bad] [bios-good] [bios-bad]
+
+The names without bios- start with UEFI firmware. Two at a time.
 
 good: system B is a copy of A. It is tried once, must report in after two minutes, and must start
 again by itself afterwards. bad: B's desktop doesn't compile. It must write "failed" and restart into
@@ -7,6 +9,7 @@ A by itself. Which system ran is read from a file each one writes. About 4 minut
 """
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -16,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.tests import slot_rec as sr  # noqa: E402
+from tools.tests import bios_slot as bs, slot_rec as sr  # noqa: E402
 
 FW = Path("/usr/share/edk2/x64")
 C, ESP = 63, 616448
@@ -42,6 +45,20 @@ def record(raw):
         return serial, (left, f.read(512))
 
 
+def runs(raw, name):
+    """First sector within C and sector count of a file in C's root; it must be in one piece."""
+    text = run("mshowfat", "-i", f"{raw}@@{C*512}", "::/" + name).decode()
+    first, _, last = text[text.rindex("<") + 1:text.rindex(">")].partition("-")
+    if text.count("<") != 1:
+        raise RuntimeError("in pieces: " + text)
+    with raw.open("rb") as f:
+        f.seek(C*512)
+        b = f.read(512)
+    data = int.from_bytes(b[14:16], "little") + b[16]*int.from_bytes(b[36:40], "little")
+    size = len(run("mtype", "-i", f"{raw}@@{C*512}", "::/" + name))
+    return data + (int(first) - 2)*b[13], (size + 511)//512
+
+
 def prepare(image, raw, bad):
     shutil.copyfile(image, raw)
     c, esp = f"{raw}@@{C*512}", f"{raw}@@{ESP*512}"
@@ -65,46 +82,70 @@ def prepare(image, raw, bad):
         raise RuntimeError("the kernel has no mark for its disk")
     kernel = kernel.replace(b"CALICOS-DEV-USB!", b"CALICOS-DEV-SATA")
     for drive in (c, esp):
-        for file in ("Kernel.BIN.C", "KernelB.BIN.C"):
-            run("mcopy", "-o", "-i", drive, "-", "::/" + file, data=kernel)
+        run("mcopy", "-o", "-i", drive, "-", "::/KernelB.BIN.C", data=kernel)
+    # BIOS start-up finds A by block number, so A must stay where it is.
+    with raw.open("r+b") as f:
+        for drive in (c, esp):
+            base = C if drive == c else ESP
+            data = Path(raw).read_bytes()[base*512:(base + (307200 if drive == c else 65536))*512]
+            at = data.find(b"CALICOS-DEV-USB!")
+            while at >= 0:
+                f.seek(base*512 + at)
+                f.write(b"CALICOS-DEV-SATA")
+                at = data.find(b"CALICOS-DEV-USB!", at + 16)
     serial, pair = record(raw)
     pair = list(pair)
     for step in ((sr.INIT, sr.A, b"A"*16), (sr.WANT, sr.B, b"B"*16)):
         new = sr.next_record(pair, serial, *step)
         pair[sr.overwrite(pair, serial)] = new
+    maps = []  # where BIOS start-up finds each kernel
+    for slot, name in ((sr.A, "Kernel.BIN.C"), (sr.B, "KernelB.BIN.C")):
+        first, count = runs(raw, name)
+        block = struct.pack("<QHBBI", first, count, slot, 0, serial) + b"?AB"[slot:slot + 1]*16
+        maps.append(bs.checksum(block.ljust(512, b"\0")))
     with raw.open("r+b") as f:
+        for at, block in zip((8, 9), maps):
+            f.seek((C + at)*512)
+            f.write(block)
         for at, block in zip((sr.FIRST, sr.SECOND), pair):
             f.seek((C + at)*512)
             f.write(block)
 
 
-def start(raw, folder, seconds, until=None):
+def start(raw, folder, seconds, until=None, bios=False):
     """Run for at most SECONDS, or until UNTIL(record, who) is true, looked at from outside."""
     shutil.copyfile(FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
+    flash = [] if bios else [
+        "-drive", f"if=pflash,format=raw,readonly=on,file={FW}/OVMF_CODE.4m.fd",
+        "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd"]
     vm = subprocess.Popen(
         ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "2048", "-nic", "none",
-         "-display", "none", "-serial", f"file:{folder}/serial", "-monitor", f"unix:{folder}/m.sock,server,nowait",
-         "-drive", f"if=pflash,format=raw,readonly=on,file={FW}/OVMF_CODE.4m.fd",
-         "-drive", f"if=pflash,format=raw,file={folder}/vars.fd",
-         "-drive", f"id=d,if=none,format=raw,file={raw}", "-device", "ide-hd,drive=d,bus=ide.0"])
+         "-display", "none", "-serial", f"file:{folder}/serial", "-monitor", "stdio", *flash,
+         "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={raw}", "-device", "ide-hd,drive=d,bus=ide.0"],
+        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+
+    def monitor(command):
+        try:
+            vm.stdin.write(command.encode() + b"\n")
+            vm.stdin.flush()
+        except BrokenPipeError:
+            pass
+
     try:
-        began = seen = time.time()
+        began = looked = time.time()
         while time.time() - began < seconds and vm.poll() is None:
-            time.sleep(3)
-            # QEMU's firmware sometimes (7 of 36 starts, 30 Dec 2026) stops after clearing the screen,
-            # before it loads anything of ours. Only that is reset here: a loader that has begun
-            # and then hangs must fail the test.
-            out = (folder / "serial").read_bytes() if (folder / "serial").exists() else b""
-            if out.rfind(b"\x1b[8;042;160t") <= out.rfind(b"BdsDxe: starting"):
-                seen = time.time()
-            elif time.time() - seen > 15:
-                print(f"{folder.name}: the firmware hung before our loader; reset", flush=True)
-                run("socat", "-t1", "-", f"unix-connect:{folder}/m.sock", data=b"system_reset\n", ok=False)
-                seen = time.time()
-            if until and until(state(raw), who(raw)):
-                time.sleep(3)
-                break
-        run("socat", "-t1", "-", f"unix-connect:{folder}/m.sock", data=f"screendump {folder}/end.ppm\n".encode(), ok=False)
+            # QEMU 11.2 on this kernel sometimes misses that a read has finished, and the guest
+            # waits until something else wakes QEMU: 7 of 16 UEFI starts stood still for 10 s and
+            # more, none of 8 with a nudge like this one.
+            monitor("info status")
+            time.sleep(0.25)
+            if until and time.time() - looked > 3:
+                looked = time.time()
+                if until(state(raw), who(raw)):
+                    time.sleep(1)
+                    break
+        monitor(f"screendump {folder}/end.ppm")
+        time.sleep(1)
         return time.time() - began
     finally:
         vm.kill()
@@ -134,50 +175,54 @@ def test(image, name, results):
     folder.mkdir(parents=True)
     raw = folder / "disk.raw"
     bad = []
+    bios = name.startswith("bios-")
+    name = name.removeprefix("bios-")
+    label = ("bios-" if bios else "") + name
     try:
         prepare(image, raw, name == "bad")
-        print(f"{name}: before the try {state(raw)}", flush=True)
-        took = start(raw, folder, 90, lambda s, w: w and s[1] == "started")
-        print(f"{name}: after {took:.0f} s {state(raw)}, ran {who(raw)!r}", flush=True)
+        print(f"{label}: before the try {state(raw)}", flush=True)
+        took = start(raw, folder, 90, lambda s, w: w and s[1] == "started", bios)
+        print(f"{label}: after {took:.0f} s {state(raw)}, ran {who(raw)!r}", flush=True)
         if name == "good":
             if (state(raw), who(raw)) != (("A", "started"), "B"):
                 bad.append("B wasn't tried, or not marked")
             # Stopped before it reported in: a power cut. A must come back.
             forget(raw)
-            start(raw, folder, 90, lambda s, w: w)
-            print(f"good: power cut during the try, then {state(raw)}, ran {who(raw)!r}", flush=True)
+            start(raw, folder, 90, lambda s, w: w, bios)
+            print(f"{label}: power cut during the try, then {state(raw)}, ran {who(raw)!r}", flush=True)
             if (state(raw), who(raw)) != (("A", "settled"), "A"):
                 bad.append("A didn't come back after the power cut")
             prepare(image, raw, False)
-            took = start(raw, folder, 260, lambda s, w: s == ("B", "settled"))
-            print(f"good: tried again, after {took:.0f} s {state(raw)}, ran {who(raw)!r}", flush=True)
+            took = start(raw, folder, 260, lambda s, w: s == ("B", "settled"), bios)
+            print(f"{label}: tried again, after {took:.0f} s {state(raw)}, ran {who(raw)!r}", flush=True)
             if (state(raw), who(raw)) != (("B", "settled"), "B"):
                 bad.append("B didn't report in")
             forget(raw)
-            start(raw, folder, 90, lambda s, w: w)
-            print(f"good: next start {state(raw)}, ran {who(raw)!r}", flush=True)
+            start(raw, folder, 90, lambda s, w: w, bios)
+            print(f"{label}: next start {state(raw)}, ran {who(raw)!r}", flush=True)
             if (state(raw), who(raw)) != (("B", "settled"), "B"):
                 bad.append("B doesn't stay")
         else:
             prepare(image, raw, True)
-            took = start(raw, folder, 300, lambda s, w: s == ("A", "settled") and w == "A")
-            print(f"bad: after {took:.0f} s {state(raw)}, ran {who(raw)!r}", flush=True)
+            took = start(raw, folder, 300, lambda s, w: s == ("A", "settled") and w == "A", bios)
+            print(f"{label}: after {took:.0f} s {state(raw)}, ran {who(raw)!r}", flush=True)
             if (state(raw), who(raw)) != (("A", "settled"), "A"):
                 bad.append("didn't go back to A by itself")
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
         bad.append(str(exc))
-    results[name] = bad
+    results[label] = bad
 
 
 def main():
     image = Path(sys.argv[1])
-    names = sys.argv[2:] or ["good", "bad"]
+    names = sys.argv[2:] or ["good", "bad", "bios-good", "bios-bad"]
     results = {}
-    jobs = [threading.Thread(target=test, args=(image, n, results)) for n in names]
-    for j in jobs:
-        j.start()
-    for j in jobs:
-        j.join()
+    for i in range(0, len(names), 2):
+        jobs = [threading.Thread(target=test, args=(image, n, results)) for n in names[i:i + 2]]
+        for j in jobs:
+            j.start()
+        for j in jobs:
+            j.join()
     for n in names:
         print("FAIL" if results[n] else "PASS", n, "; ".join(results[n]))
     return int(any(results.values()))
