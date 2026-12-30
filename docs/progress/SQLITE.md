@@ -1,0 +1,38 @@
+# Progress: SQLite in Calico C
+
+Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 11a it needs. Plan: `docs/SQLITE-CALICO-C.md` on that branch.
+
+**Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
+**Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
+
+## Now (30 Dec 2026, 03:34)
+
+- **Steps 1 to 4 done:** test runner, machine-code safety test, `continue`, the warning for `&&` and `||` used as values. On branch `sqlite/calico-c`, now also on GitHub
+- **Step 5 running** (Sonnet): can our compiler handle one function of 9,000 lines, and do the converter's assumptions about Calico C hold?
+- **No database code exists yet.** The first working `SELECT` comes at step 13 of 18
+
+## Log
+
+**30 Dec, 03:34. Steps 1 to 4 finished** after 2 hours 18 minutes; compiler changes read by the main session, tests not repeated by it.
+- *Safety test:* the old and the new compiler make the same machine code for 453 files (3,849 functions). It notices a single extra instruction. 72 of the files don't compile on their own and are only partly compared
+- *`continue`:* 20 of 20 checks. *Warning:* 21 of 21, off by default. Full two-stage build passes
+- *Time lost:* five builds hung in stage 1, one of them with untouched code. See MAIN
+- *Found on the way:* the desktop freeze, see MAIN
+- *Version numbers:* this branch and UEFI step M3 both call their change Calico C 0.4. M3 reaches main first, so these become 0.5 and 0.6 when merged
+- The accepted translation plan is now in the branch, with the compiler fix from M3
+
+**30 Dec, 01:57. Decision by Steve: the original may be compiled on the ThinkStation as a yardstick,** outside the repository, only to compare results with. "Keep things separated and be conscious of space." It gets exactly our options, so every difference is a real one.
+
+**30 Dec, about 01:40. Translation plan finished** by the planner in 12 minutes, checked by the main session.
+- *Method:* a converter in Python on the ThinkStation reads the original (kept outside the repository) and writes Calico C with the original's names and comments. What it can't do is written by hand. The build never runs it, and no C comes into the repository
+- *Size:* 74,276 lines for the first version. JSON, WAL files, virtual tables with ALTER TABLE and UTF-16 come later
+- *Estimate:* 18 to 22 runs of the coding agent, then 5 or 6 for the later parts. To be corrected after step 8
+- *Trial:* a small converter got through 1,112 of 2,087 functions. Its output was read, not compiled. The first try silently lost every `!`, `*`, `&` and `~`, so the real one must read its own output back and compare
+- *Largest risk:* one function of 8,839 lines, far larger than anything in CalicOS. A made-up one of that size is tested first, in step 5
+- *Open question for Steve:* load SQLite at every start? Default no: only when a program asks for it
+
+**30 Dec, about 01:25. Decision by Steve: translate the original**, bytecode engine included, as `docs/SQLITE-PORT.md` says. The planner and the main session had recommended writing it fresh: about 15,000 to 20,000 lines instead of about 105,000. Consequence: much more work, and the first `SELECT` comes later, but the behaviour is the original's.
+
+**30 Dec, about 01:15. Coder started**, on steps 1 to 4 only, because those are needed whichever way Steve decided.
+
+**30 Dec, 01:12. First plan** (e671853), by the planner in 9 minutes. The main session read it and found one real conflict with Steve's document, fresh or translated, and asked. It also contradicted itself on WAL files; being fixed.

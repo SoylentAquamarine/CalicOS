@@ -1,0 +1,273 @@
+{
+ "classes": {
+  "CEfiGuid": {
+   "size": 16,
+   "fields": {
+    "a": [0, 4],
+    "b": [4, 2],
+    "c": [6, 2],
+    "d": [8, 8]
+   }
+  },
+  "CEfiTableHeader": {
+   "size": 24,
+   "fields": {
+    "Signature": [0, 8],
+    "Revision": [8, 4],
+    "HeaderSize": [12, 4],
+    "CRC32": [16, 4],
+    "Reserved": [20, 4]
+   }
+  },
+  "CEfiInputKey": {
+   "size": 4,
+   "fields": {
+    "ScanCode": [0, 2],
+    "UnicodeChar": [2, 2]
+   }
+  },
+  "CEfiTextIn": {
+   "size": 24,
+   "fields": {
+    "Reset": [0, 8],
+    "ReadKeyStroke": [8, 8],
+    "WaitForKey": [16, 8]
+   }
+  },
+  "CEfiTextOut": {
+   "size": 56,
+   "fields": {
+    "Reset": [0, 8],
+    "OutputString": [8, 8],
+    "TestString": [16, 8],
+    "QueryMode": [24, 8],
+    "SetMode": [32, 8],
+    "SetAttribute": [40, 8],
+    "ClearScreen": [48, 8]
+   }
+  },
+  "CEfiMemory": {
+   "size": 40,
+   "fields": {
+    "Type": [0, 4],
+    "PhysicalStart": [8, 8],
+    "VirtualStart": [16, 8],
+    "NumberOfPages": [24, 8],
+    "Attribute": [32, 8]
+   }
+  },
+  "CEfiBoot": {
+   "size": 328,
+   "fields": {
+    "Hdr": [0, 24],
+    "RaiseTPL": [24, 8],
+    "RestoreTPL": [32, 8],
+    "AllocatePages": [40, 8],
+    "FreePages": [48, 8],
+    "GetMemoryMap": [56, 8],
+    "AllocatePool": [64, 8],
+    "FreePool": [72, 8],
+    "CreateEvent": [80, 8],
+    "SetTimer": [88, 8],
+    "WaitForEvent": [96, 8],
+    "SignalEvent": [104, 8],
+    "CloseEvent": [112, 8],
+    "CheckEvent": [120, 8],
+    "InstallProtocolInterface": [128, 8],
+    "ReinstallProtocolInterface": [136, 8],
+    "UninstallProtocolInterface": [144, 8],
+    "HandleProtocol": [152, 8],
+    "Reserved": [160, 8],
+    "RegisterProtocolNotify": [168, 8],
+    "LocateHandle": [176, 8],
+    "LocateDevicePath": [184, 8],
+    "InstallConfigurationTable": [192, 8],
+    "LoadImage": [200, 8],
+    "StartImage": [208, 8],
+    "Exit": [216, 8],
+    "UnloadImage": [224, 8],
+    "ExitBootServices": [232, 8],
+    "GetNextMonotonicCount": [240, 8],
+    "Stall": [248, 8],
+    "SetWatchdogTimer": [256, 8],
+    "ConnectController": [264, 8],
+    "DisconnectController": [272, 8],
+    "OpenProtocol": [280, 8],
+    "CloseProtocol": [288, 8],
+    "OpenProtocolInformation": [296, 8],
+    "ProtocolsPerHandle": [304, 8],
+    "LocateHandleBuffer": [312, 8],
+    "LocateProtocol": [320, 8]
+   }
+  },
+  "CEfiSystem": {
+   "size": 120,
+   "fields": {
+    "Hdr": [0, 24],
+    "FirmwareVendor": [24, 8],
+    "FirmwareRevision": [32, 4],
+    "ConsoleInHandle": [40, 8],
+    "ConIn": [48, 8],
+    "ConsoleOutHandle": [56, 8],
+    "ConOut": [64, 8],
+    "StandardErrorHandle": [72, 8],
+    "StdErr": [80, 8],
+    "RuntimeServices": [88, 8],
+    "BootServices": [96, 8],
+    "NumberOfTableEntries": [104, 8],
+    "ConfigurationTable": [112, 8]
+   }
+  },
+  "CEfiLoadedImage": {
+   "size": 80,
+   "fields": {
+    "Revision": [0, 4],
+    "ParentHandle": [8, 8],
+    "SystemTable": [16, 8],
+    "DeviceHandle": [24, 8],
+    "FilePath": [32, 8],
+    "Reserved": [40, 8],
+    "LoadOptionsSize": [48, 4],
+    "LoadOptions": [56, 8],
+    "ImageBase": [64, 8],
+    "ImageSize": [72, 8]
+   }
+  },
+  "CEfiFile": {
+   "size": 72,
+   "fields": {
+    "Revision": [0, 8],
+    "Open": [8, 8],
+    "Close": [16, 8],
+    "Delete": [24, 8],
+    "Read": [32, 8],
+    "Write": [40, 8],
+    "GetPosition": [48, 8],
+    "SetPosition": [56, 8],
+    "GetInfo": [64, 8]
+   }
+  },
+  "CEfiFileSystem": {
+   "size": 16,
+   "fields": {
+    "Revision": [0, 8],
+    "OpenVolume": [8, 8]
+   }
+  },
+  "CEfiFileInfo": {
+   "size": 80,
+   "fields": {
+    "Size": [0, 8],
+    "FileSize": [8, 8],
+    "PhysicalSize": [16, 8],
+    "times": [24, 48],
+    "Attribute": [72, 8]
+   }
+  },
+  "CEfiGopInfo": {
+   "size": 36,
+   "fields": {
+    "Version": [0, 4],
+    "HorizontalResolution": [4, 4],
+    "VerticalResolution": [8, 4],
+    "PixelFormat": [12, 4],
+    "RedMask": [16, 4],
+    "GreenMask": [20, 4],
+    "BlueMask": [24, 4],
+    "ReservedMask": [28, 4],
+    "PixelsPerScanLine": [32, 4]
+   }
+  },
+  "CEfiGopMode": {
+   "size": 40,
+   "fields": {
+    "MaxMode": [0, 4],
+    "Mode": [4, 4],
+    "Info": [8, 8],
+    "SizeOfInfo": [16, 8],
+    "FrameBufferBase": [24, 8],
+    "FrameBufferSize": [32, 8]
+   }
+  },
+  "CEfiGop": {
+   "size": 32,
+   "fields": {
+    "QueryMode": [0, 8],
+    "SetMode": [8, 8],
+    "Blt": [16, 8],
+    "Mode": [24, 8]
+   }
+  },
+  "CLdrEfiInfo": {
+   "size": 40,
+   "fields": {
+    "sig": [0, 4],
+    "mode": [4, 4],
+    "fb": [8, 8],
+    "width": [16, 4],
+    "height": [20, 4],
+    "pitch": [24, 4],
+    "format": [28, 4],
+    "draw_w": [32, 4],
+    "draw_h": [36, 4]
+   }
+  },
+  "CLdrE820": {
+   "size": 20,
+   "fields": {
+    "base": [0, 8],
+    "len": [8, 8],
+    "type": [16, 4]
+   }
+  },
+  "CEfiConsoleControl": {
+   "size": 24,
+   "fields": {
+    "GetMode": [0, 8],
+    "SetMode": [8, 8],
+    "LockStdIn": [16, 8]
+   }
+  },
+  "CEfiKeyData": {
+   "size": 12,
+   "fields": {
+    "key": [0, 4],
+    "shift": [4, 4],
+    "toggle": [8, 1]
+   }
+  },
+  "CEfiTextInEx": {
+   "size": 16,
+   "fields": {
+    "reset": [0, 8],
+    "read": [8, 8]
+   }
+  },
+  "CEfiRuntime": {
+   "size": 96,
+   "fields": {
+    "Hdr": [0, 24],
+    "GetVariable": [72, 8],
+    "SetVariable": [88, 8]
+   }
+  },
+  "CLdrGdtr": {
+   "size": 10,
+   "fields": {
+    "lim": [0, 2],
+    "base": [2, 8]
+   }
+  }
+ },
+ "guids": {
+  "LOADED_IMAGE": "a1311b5b6295d2118e3f00a0c969723b",
+  "SIMPLE_FS": "225b4e965964d2118e3900a0c969723b",
+  "FILE_INFO": "926e57093f6dd2118e3900a0c969723b",
+  "GOP": "dea94290dc23384a96fb7aded080516a",
+  "CONSOLE_CONTROL": "82772ff42e01124c995649f94304f721",
+  "TEXT_IN_EX": "34759edd627798468c14f58517a625aa",
+  "DEVICE_PATH": "916e57093f6dd2118e3900a0c969723b",
+  "APPLE_BOOT": "1061437c2aabbb4ba880fe41995c9f82",
+  "GLOBAL_VARIABLE": "61dfe48bca93d211aa0d00e098032b8c"
+ }
+}

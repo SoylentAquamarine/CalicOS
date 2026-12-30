@@ -11,13 +11,16 @@ This page has the order. The details are in these documents. Before starting an 
 | Plan | Roadmap item | State, 29 December 2026 |
 |---|---|---|
 | [Building CalicOS](docs/BUILD.md), [source tree](docs/SOURCE-TREE.md) | Priority One | Works. Check on the real machines left |
-| [Video](docs/VIDEO.md) | 2, 14 | Partly built |
+| [Video](docs/VIDEO.md) | 2, 10a, 14 | Partly built. Chip drivers on hold |
 | [Network guide](docs/network/README.md), [design](docs/network/DESIGN.md), [security](docs/network/SECURITY.md), [firewall](docs/network/FIREWALL.md) | 3, 5 | Built. Some tests and the review left |
 | [Security tests](docs/SECURITY-TESTS.md) | 3, 5 | First round done on the MacBook. List of hardening left |
 | [Protection: ring 3, accounts, login](docs/PROTECTION.md), [ring 3 notes](docs/ring3/README.md) | 9, 11c, 13 | Ring 3 in the kernel, tested in QEMU. Accounts not started |
+| [Update manager](docs/UPDATES.md) | 9b | Design. The kernel's try-once and the HP's watchdog work already |
+| [Drive encryption, TPM, key backup](docs/ENCRYPTION.md) | 13a | First design. Not started |
+| [More drivers, experimental drivers, hardware report](docs/drivers/COVERAGE.md) | Alongside | Plan. Not started |
 | [The standard window](docs/WINDOW-STYLE.md) | 10 | Being built |
 | [Growing Calico C](docs/CALICO-C.md) | 11a | Not started |
-| [UEFI loader in Calico C](docs/CALICO-C-UEFI.md), its tests [M1](docs/CALICO-C-M1.md) and [M2](docs/CALICO-C-M2.md), [compiler changelog](docs/CALICO-C-CHANGELOG.md) | 11a | M1 and M2 work in QEMU |
+| [UEFI loader in Calico C](docs/CALICO-C-UEFI.md), its tests [M1](docs/CALICO-C-M1.md), [M2](docs/CALICO-C-M2.md) and [M3](docs/CALICO-C-M3.md), [compiler changelog](docs/CALICO-C-CHANGELOG.md) | 11a | M1 to M3 work in QEMU |
 | [SQLite in Calico C](docs/SQLITE-PORT.md) | 11b | Not started |
 | [Control Panel and settings files](docs/CONTROL-PANEL.md) | 12, 15 | Settings files moved, the rest not started |
 | [IPv4 upgrade](docs/IPV4-UPGRADE.md) | 15a | Approved 29 December 2026. Not started |
@@ -74,7 +77,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 ## Next, in this order
 
 1. [x] **Drivers for VirtualBox's hardware.** See [VirtualBox hardware sweep](#virtualbox-hardware-sweep).
-2. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
+2. [ ] **Video.** The graphics layer is built, and every machine draws on the screen its firmware sets up. The rest is item 10a. **Drivers for particular graphics chips are on hold** (Steve, 30 December 2026). See [docs/VIDEO.md](docs/VIDEO.md).
    - [x] MacBook Pro draws at its full 1440x900 (27 December 2026)
    - [ ] MacBook trackpad: tap to click and two-finger scrolling. Today only a firm press clicks, because it runs in the plain USB mouse mode; needs a driver for Apple's own touch reports. Found 29 Dec: USB control requests sent from a program over SSH while the mouse reports run froze the MacBook, so the driver goes into the kernel's USB code (DskUsb.HC), tried with the try-once kernel. Plan: switch the trackpad to its raw mode (SET_REPORT 0x300 on interface 0, byte 0 = 1, as Linux's bcm5974 does), read finger reports from the trackpad interface, move the pointer from one finger, scroll from two, click from the button bit; back to mouse mode if anything fails. Each try needs Steve at the MacBook to touch the trackpad
 3. [ ] **Firewall** (built 27 Dec 2026: `src/System/Network/Fw.HC`, Settings > Firewall, rules in `C:/etc/Firewall.TXT`. Running in VirtualBox, on the HP and on the MacBook Pro since 28 Dec. No outer firewall on the Arch laptop: Steve said no on 28 Dec 2026, so leave the laptop alone), with its own icon in Settings. A whitelist in both directions: nothing gets in except SSH from the home network, and programs can only reach places on the list, such as the time and update servers. It replaced the temporary fence. Left to do: the million-packet tests, and expiry times for remembered conversations. See [docs/network/FIREWALL.md](docs/network/FIREWALL.md).
@@ -86,6 +89,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 9. [ ] **Ring 3 with memory protection, preemptive multitasking and a task manager.** Designed together. One bad program can't damage the others, and one stuck program can't hold up the rest. See [docs/PROTECTION.md](docs/PROTECTION.md), [Walls between programs](#walls-between-programs) and [Preemptive multitasking](#preemptive-multitasking). Decide the design before the browser, because the browser needs it most. **Prototype in the system since 28 Dec 2026** (image e30b31f, on the HP and the MacBook): ring 3 loads at start-up, Start → System → Task manager shows every task's CPU share and can end one. Still to do: move the prototype into the kernel proper (steps in PROTECTION.md).
    - [ ] **Finish this: move ring 3 into the kernel proper** (Steve, 29 December 2026). **In the kernel since 29 December** (`src/System/Kernel/Ring3.HC`), any number of programs at once; every test passes in QEMU. Left: the HP and the MacBook. Steps 2 to 8 in [docs/PROTECTION.md](docs/PROTECTION.md#steps). Test and troubleshoot each in QEMU, then on the HP and the MacBook. It goes ahead even though ELF is paused
 9a. [ ] **USB, straight after ring 3** (Steve, 28 December 2026). Three faults seen on the HP the same day, all USB: a stick plugged in while running is never seen (no plug-in detection); a stick that stops answering ("USB bulk timeout") freezes the whole machine, SSH included, where it should only give errors; and the USB mouse sometimes never moves after start-up (the kernel logs why since commit 1aa7e73). **Freeze fixed in QEMU, 28 Dec 2026 (81ef12f):** with the stick pulled mid-read, the read fails in about 7 s while everything keeps running, the driver switches the stick off until restart, and later reads fail in 1 ms. Still to do: try it on the HP with a real stick, plug-in detection, the mouse. **Update, same evening (3031273, on the HP and the MacBook):** plug-in detection works on the HP's xHCI root ports (pulled and re-plugged: unmounted, mounted again); the mouse fault was not USB but the HP's 32-bit HPET, which wrapped every 300 s and froze the window manager, fixed by not using such an HPET; USB messages now go to a system log (Start > System > Messages) instead of over the desktop. Still to do: hot-plug behind hubs and on the Mac's EHCI/OHCI, and a hidden console (Steve: a target for messages that is not the desktop). Found on the way: the SSH server sometimes takes 5–15 s to accept when connections come one after another every second, with or without USB.
+9b. [ ] **The update manager** (Steve, 30 December 2026). An update is a numbered version of the whole system, sent as only the files that changed. A bad one is undone by itself, with a watchdog timer. First an Update button on the HP and the MacBook, from the ThinkStation; GitHub later, after TLS (16). The first three steps are useful soon, the rest comes with accounts (13) and the Control Panel (15). See [docs/UPDATES.md](docs/UPDATES.md).
 10. [ ] **The standard window, everywhere.** Steve, 28 December 2026: straight after ring 3. The CalicOS Tools window becomes the template for every window, made once in Calico C as shared parts, with one theme. The old style goes. See [docs/WINDOW-STYLE.md](docs/WINDOW-STYLE.md) and [the toolkit](#one-shared-toolkit-for-everything-on-screen). Three small things belong to it and can be done at any time ([splash screen](docs/PROTECTION.md#the-splash-screen), [taskbar](docs/WINDOW-STYLE.md#the-taskbar)):
    - [x] Every window gets minimise, maximise and close buttons in its title bar (Steve, 28 Dec 2026)
    - [x] Settings windows (Control Panel > Mouse and the others) open as one normal window, with no terminal window behind them
@@ -110,20 +114,40 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] A USB drive icon on the desktop for each drive letter while a stick is in (29 Dec, in QEMU): at the right edge, gone when the stick is pulled; double-click or right-click opens it
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
    - [x] A cat on the Start button instead of the temple
+10a. [ ] **Video, as far as it goes without chip drivers** (Steve, 30 December 2026). Straight after the standard window, because both change the same drawing code. Doom and the Atari emulator need the colours. Steps in [docs/VIDEO.md](docs/VIDEO.md#steps-in-order).
+   - [ ] Full colour: check the test picture that already runs on the MacBook, then use it in the desktop, windows and icons. Old programs keep their 16 colours
+   - [ ] Higher resolution everywhere, the HP included. A size that doesn't work goes back by itself
+   - [ ] Faster screen updates: redraw only what changed, and measure it
+   - [ ] The Display page in the Control Panel, with its help page. A new size takes a restart, and the page says so
+10b. [ ] **Finish the renaming** (Steve, 30 December 2026). The names are decided in [REBRAND.md](REBRAND.md#approved-terminology-decisions); the work inside the source is mostly still to do. Here, before Calico C grows (11a), because later every new file makes it bigger. Do it while no other branch is changing the same files, or merge those first.
+   - [ ] **HolyC → Calico C, and its compiler is the Calico C compiler.** 122 places left in 41 source files on 30 December, mostly help pages and comments. The help page `HolyC.DD` becomes `CalicoC.DD`, with every link to it. This is the easy one: do it first
+   - [ ] The compiler says its name and version, the same number as the changelog
+   - [ ] Then, one name at a time: Adam → init (360 places in 119 files), Seth → kworker (27 in 7), RedSea → CalicoFS (190 in 58), and the leftovers of Psalmody → Calico Music (210 in 19). The numbers and labels written on disks don't change
+   - [ ] What is left of the God features comes out, as decided (185 places in 24 files, not all of them in the features themselves)
+   - The credit stays: the About page and the language guide say Calico C is based on HolyC, made by Terry A. Davis for TempleOS. Files ending in `.HC` keep that ending
+   - After each name: the system builds itself, starts, and the old programs still compile
 11. [ ] **PAUSED: the ELF environment, and all borrowed C** (Steve, 29 December 2026). Don't start it. As much as possible is written in Calico C, because that is part of the charm of this project. The plan is kept for later: the loader, the C library and the system calls. See [docs/PROTECTION.md](docs/PROTECTION.md#steps) and [Running programs written in C](#running-programs-written-in-c).
 11a. [ ] **Grow Calico C** (was item 21; moved up on 29 December 2026, because SQLite and most of what follows need it). Old programs keep working exactly as before. One compiler change at a time, each tested by building the compiler with itself. See [docs/CALICO-C.md](docs/CALICO-C.md).
    - [ ] First the safety test: save the machine code of every original program, to compare after each change
    - [ ] `&&` and `||` that stop early everywhere. Today they do so only in conditions: `return p && p->x;` and `ok=a() && b();` always run both sides (measured 30 December 2026; it crashed the new desktop code). The places where it could do harm were rewritten as ifs. It changes what old programs do, so it needs the safety test first
    - [ ] The small missing pieces (step 1 there), then the larger ones (step 2). C mode (step 3) is paused with item 11
-   - [ ] The UEFI loader, M3 to M8: see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
+   - [ ] [For safety](docs/CALICO-C.md#for-safety): programs say what they need, and arrays that know their length
+   - [ ] The UEFI loader, M4 to M8: see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
 11b. [ ] **SQLite in Calico C** (Steve, 29 December 2026). **On hold here: Steve plans and runs this one separately (30 December 2026). Don't start it.** Before anyone trusts it with real data: the storage code review in [File system review](#file-system-review). SQLite translated or rewritten in Calico C, not run as a C program. It must read and write normal SQLite files and give the same answers as the original. Very large, so it goes in small working steps. First one: create a table, insert, select, close and reopen. See [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md).
-11c. [ ] **Calico C programs in ring 3.** Needed because ELF is paused: today only a small hand-written test runs in ring 3. Design how a Calico C program is started there, what it may ask the system for, and its rights to files, network, windows and sound. Guest accounts, the browser and email depend on it. See [docs/PROTECTION.md](docs/PROTECTION.md#moving-old-programs-out-of-ring-0).
+11c. [ ] **Calico C programs in ring 3.** Needed because ELF is paused: today only a small hand-written test runs in ring 3. Design how a Calico C program is started there, what it may ask the system for, and its rights to files, network, windows and sound. Includes **permissions**: a program says what it needs, a window asks, an administrator answers (Steve, 30 December 2026; [design](docs/PROTECTION.md#programs-ask-an-administrator-answers)). Guest accounts, the browser and email depend on it. See [docs/PROTECTION.md](docs/PROTECTION.md#moving-old-programs-out-of-ring-0).
 12. [ ] **Settings files in `C:/etc`.** The main files are there since 28 December 2026. Left: one format, one shared set of functions, and a file for every setting. The old registry goes. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#where-settings-are-stored). After ring 3, so the locks on these files work from the start.
-13. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real (11c). The encryption for the store must be in Calico C too: Monocypher, named in the plan, is C. See [docs/PROTECTION.md](docs/PROTECTION.md).
+13. [ ] **Accounts and a login screen.** Two levels, administrator and user (Steve, 30 December 2026). Accounts are kept in text files in `C:/etc` and managed in [Control Panel > Users](docs/PROTECTION.md#managing-the-accounts). Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real (11c). The encryption for the store must be in Calico C too: Monocypher, named in the plan, is C. See [docs/PROTECTION.md](docs/PROTECTION.md).
+13a. [ ] **Drive encryption, TPM and key backup** (Steve, 30 December 2026). USB sticks first, the start-up drive last. A TPM driver, tested in QEMU with a software TPM. A Control Panel page. The keys can be backed up on an encrypted USB stick. Shares its password code with accounts (13); sticks can start before the login screen is done. Simple at first. See [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
 14. [ ] **The desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
 15. [ ] **Control Panel applets.** A window with real controls for every setting that is in `C:/etc`, all listed in the Control Panel. The mouse first. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md).
-15a. [ ] **IPv4 upgrade.** Approved by Steve, 29 December 2026. Phase 1 (broken-up packets, limits on memory) is done before the browser (17). Phases 2 and 3 follow. Phase 4 (IPsec and the like) stays optional and for later, as the plan says. See [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md).
+15a. [ ] **IPv4 upgrade.** Approved by Steve, 29 December 2026. Phase 1 (broken-up packets, limits on memory) is done before the browser (17). Phases 2 and 3 follow. Phase 4 stays optional and for later, except WireGuard, which is its own item (15b). **Changed by Steve, 30 December 2026: it starts with translating [lwIP](docs/IPV4-UPGRADE.md#translating-lwip) into Calico C, in place of our own TCP**, and every packet reader is tested with millions of damaged packets. See [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md).
+15b. [ ] **WireGuard, a VPN** (Steve, 30 December 2026), in Calico C, off until someone turns it on. After phase 1 of the IPv4 upgrade; phases 2 and 3 aren't needed for it, because it runs over UDP. A modern, small VPN protocol, and most of its encryption is already in our SSH server. It needs no TLS. Steps in [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md#wireguard).
 16. [ ] **Encryption (TLS)**, in Calico C, because borrowed C is paused. The browser, email and Claude directly from CalicOS (17, 18, 20) need it. **Its design needs Steve's yes.** Suggested: translate a small, proven library instead of inventing one, reuse the encryption already written for our SSH server, and have it reviewed and attacked before it carries a password. Candidates to translate are in [THIRD-PARTY.md](THIRD-PARTY.md).
+16a. [ ] **Every program in ring 3, the old games too** (Steve, 30 December 2026). Today every old program, and everything typed at the prompt, runs in ring 0 and can change the whole system. After this **no application runs in ring 0**, ours included: only the kernel, the drivers and the compiler. It needs 11c, windows and sound from ring 3, and accounts (13) first. It belongs before the browser, which brings in things from strangers.
+   - **Decided by Steve, 30 December 2026: we change the programs so they behave. No legacy mode, no list of exceptions.** See [Old programs without a legacy mode](docs/PROTECTION.md#old-programs-without-a-legacy-mode)
+   - [ ] The command line runs what you type in ring 3. The Owner can open a ring 0 one, and it looks different
+   - [ ] The old games are changed one at a time, and play as before. They are the showcase for the new platform
+   - [ ] Then ring 0 is closed to applications. One that hasn't been changed by then doesn't start, and says why
 17. [ ] **Web browser**, simple: text, links, pictures. Runs in ring 3 only (11c).
 18. [ ] **Email.** Needs encryption, because it uses passwords.
 19. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
@@ -155,6 +179,19 @@ Later still: [separating the processor-specific parts](docs/ARCHITECTURE-SEPARAT
 - [ ] Load a driver only when its hardware is present
 - [x] Try it on a real computer: runs on the HP and the MacBook Pro
 - [ ] Chipset and power (ACPI): proper switch-off and power settings. It was on hold until we used real hardware, which we do now
+
+### More drivers, marked experimental
+
+Steve, 30 December 2026: drivers for all the hardware we have, and for what most other computers have, written without owning it. Untested ones are **experimental**, and a hardware report tells us whether they load and work. Order, sources and rules: [docs/drivers/COVERAGE.md](docs/drivers/COVERAGE.md).
+
+- [ ] **First the safety net:** the experimental mark, skipping a driver that hung the last start, and the hardware report
+- [ ] Wired network cards: from 65% of the ones seen in the world to about 95%
+- [ ] Disks in Intel's RAID mode, which many office PCs use and where CalicOS now sees no disk
+- [ ] Sound from the right output, headphones, game controllers
+- [ ] USB network adapters, 2.5 gigabit, USB sound, newer touchpads
+- [ ] ACPI, for laptops: battery, sleep, switch-off, and finding the touchpad
+- [ ] Instructions for Secure Boot, which stops our loader on most newer PCs
+- [ ] Wi-Fi, a project of its own, starting with the HP's Intel card
 
 ## VirtualBox hardware sweep
 
@@ -324,6 +361,20 @@ Described by Steve on 27 December 2026.
 | File systems | Disks: space, format, check |
 | Claude | Connection, spending limit, permissions |
 
+### Start simple, switch things on
+
+An idea to work out (Steve, 30 December 2026): CalicOS starts very simple, and you turn on what you want. Each thing you can turn on is one module, and always comes in the same shape:
+
+- its own folder, and one small file that says what it is and what it needs
+- its own page in the Control Panel, with an on and off switch
+- its own list of what it may reach: files, network, sound
+- its own help page
+
+Off means it isn't loaded at all, so it costs nothing and can't be attacked. The parts for this are mostly planned already: a page for each part, permissions from ring 3, and one folder for each program.
+
+- [ ] Design it before the Control Panel applets (15), so they are built this way from the start
+- [x] What is on in a fresh install: desktop, files, terminal, settings, help. Everything on the network is off (Steve agreed, 30 December 2026)
+
 ### One shared toolkit for everything on screen
 
 Asked for by Steve on 27 December 2026. Windows, buttons, menus and text boxes are made **once**, and every program uses them, as Microsoft Foundation Classes did on Windows. Then everything looks and behaves the same, and a fix or a new look reaches every program at once.
@@ -353,19 +404,58 @@ Steve wants CalicOS to be able to use more existing software. Calico C is its ow
 - [ ] Try one small program, then choose bigger ones. Large Linux programs such as GParted stay out of reach: they need far more than a compiler. For disks, extend CalicOS's own partition tool instead
 - [ ] Keep [THIRD-PARTY.md](THIRD-PARTY.md) up to date: every borrowed piece, its licence, and what it asks
 
-## Programs to bring in
+## Programs to convert
 
-Steve's aim, 27 December 2026: a working set of programs people can use. Where we don't write our own, we borrow open-source ones, and never claim them as ours.
+Steve, 30 December 2026: one list of the well-loved free programs we want in Calico C, to go through one at a time. Each one brings something useful, and a finished port is worth posting on that project's own forum, which brings people to CalicOS.
 
-**Changed** (Steve, 29 December 2026): borrowed C is paused. SQLite goes ahead, translated into Calico C. BearSSL and Doom wait. The next paragraph applies only if C comes back.
+Converted means translated or rewritten in Calico C. Borrowed C stays paused. We never claim these programs as ours.
 
-All of these are written in C, so the [C library and ELF loader](#running-programs-written-in-c) come first. They can be compiled on Linux until CalicOS has its own C compiler.
+**Decided**
 
-- [ ] **SQLite**, a small database that other programs can use. Asked for by Steve. Translated into Calico C, item 11b: [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md). Saved data must really be on the disk when SQLite asks for that, so the storage review comes before anyone trusts it with real data
-- [ ] **BearSSL**, so the browser and email can check certificates and connect securely. This is the Encryption step above. It also needs a list of trusted certificate authorities, kept up to date, and the right time
-- [ ] **Doom**, once video and sound work. Asked for by Steve. [doomgeneric](https://github.com/ozkl/doomgeneric) is made for moving it to new systems: five functions for the screen, keys and timing. Sound is separate and harder. The program is free, but the original game's levels and pictures aren't. Use [Freedoom](https://github.com/freedoom/freedoom) for those, or a copy the user owns
+- [ ] **SQLite**, a small database other programs can use. Item 11b, done as a side job apart from the main roadmap work, plan in [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md). About 156,000 lines. Saved data must really be on the disk when SQLite asks for that, so the storage review comes before anyone trusts it with real data
 
-For every borrowed program: a row in [THIRD-PARTY.md](THIRD-PARTY.md) before any code goes in, its licence text on the disk, and its authors named where people see it, such as an About page.
+- [ ] **[lwIP](https://github.com/lwip-tcpip/lwip)**, the network core (TCP, UDP, IPv4), in place of our own. Steve, 30 December 2026. About 15,000 lines, BSD 3-clause. Item 15a, not started. Plan in [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md#translating-lwip)
+
+**Wanted, in the order suggested**
+
+| | Program | What it gives us | Size in C | Licence | Needs first |
+|---|---|---|---|---|---|
+| [ ] | **[Lua](https://github.com/lua/lua)** | A small, well-liked scripting language, used inside many games. The smallest here, so a good one to learn on | About 30,000 lines | MIT | The Calico C additions (11a) |
+| [ ] | **Doom**, from [doomgeneric](https://github.com/ozkl/doomgeneric) | The classic. People notice when Doom runs on something new. Made for moving: five functions for the screen, keys and timing. Sound is separate and harder | About 73,000 lines, several versions of the screen and sound code included | GPL 2 | Video, sound |
+| [ ] | **[ClassiCube](https://github.com/ClassiCube/ClassiCube)** | A block-building game that works like Minecraft from 2009. It can draw without a graphics card, and its authors wrote a guide for moving it | About 74,000 lines, code for other systems included | BSD 3-clause | Doom, as practice. Network for playing together |
+| [ ] | **[BearSSL](https://bearssl.org/)** | Secure connections, for the browser and email. It is one candidate for item 16, which needs Steve's yes | Not counted yet | MIT | The decision in item 16. Also a list of trusted certificate authorities, and the right time |
+| [ ] | **Python** | The language most people know. Plan in [docs/PYTHON-INTERPRETER.md](docs/PYTHON-INTERPRETER.md) | Very large | PSF | SQLite and Lua, for what they teach us |
+
+Sizes were counted on 30 December 2026 and are rough.
+
+**Looked at, and not possible or not sensible**
+
+- **Minecraft and Roblox:** their code isn't free, so nobody else may port them. ClassiCube is the free way to have the first. Lua is the language Roblox games are written in, but having Lua does not make Roblox run
+- **GIMP:** millions of lines, on top of large libraries we don't have. CalicOS's own drawing tool can grow instead
+
+**Rules for each one**
+
+- A row in [THIRD-PARTY.md](THIRD-PARTY.md) before any code goes in, its licence text on the disk, and its authors named where people see it, such as an About page
+- **A translation keeps the licence of the original.** Doom in Calico C is still GPL 2: its full source is published under that licence, and it stays a separate program, not mixed into CalicOS's own code
+- **The pictures, levels and sounds are separate from the code.** Doom uses [Freedoom](https://github.com/freedoom/freedoom), or a copy the user owns. ClassiCube gets free pictures, not Minecraft's
+- Run the original on Linux and ours on CalicOS with the same input, and compare
+- Tell the original project when it works, before posting about it anywhere else
+
+## Programs to write
+
+Steve, 30 December 2026: programs we write ourselves in Calico C, from the start, because that is easier or more fun than converting one. Programs that already have their own item, such as the browser, email and the editor, stay there.
+
+- [ ] **Atari 2600 emulator.** CalicOS is taking the place of Steve's Batocera game box, so it should be fun to use. The console is three chips: a small processor (6507), the picture and sound chip (TIA), and a chip with 128 bytes of memory, timers and the joystick ports (RIOT). The best-known emulator, [Stella](https://github.com/stella-emu/stella), is large and in C++, so writing our own is less work than converting it
+  1. [ ] The processor, checked with free 6502 test programs
+  2. [ ] The picture, drawn line by line at the right moment. This is the hard part: games change the picture while it is being drawn
+  3. [ ] Joystick from the keyboard, and the console's switches. Real controllers wait for the USB controller driver
+  4. [ ] Sound, two voices
+  5. [ ] Larger cartridges, which swap parts of their memory in and out
+  6. [ ] A window to pick a game from, full screen, pause, and saving where you are
+
+  - **Finished when** a set of free homebrew games plays at full speed, with the same picture as Stella on Linux
+  - **Games:** only free homebrew ones come with CalicOS, with their makers' permission. Old commercial games are still under copyright, even when nobody sells them. Steve's own stay on his disk, never in the repository
+  - **Written fresh** from the hardware's documentation. If any of Stella's code is used, the emulator becomes GPL 2 as well
 
 ## Developer platform and AI
 
@@ -512,7 +602,7 @@ The list and the End button don't depend on memory protection, so they can come 
 - [ ] Run Terry's own programs again after every large change
 - [ ] **Crash reports.** When something fails, save what happened to a file on the disk: which task, where, and the messages just before. It must survive a restart, so Steve and Claude Code can read it afterwards. No keys or private text in it
 - [ ] **Automatic tests after every change.** Build CalicOS, start it in a VM, run the checks and report. Many of the test scripts exist, but nothing runs them all together yet
-- [ ] **Undo for updates.** The HP can already go back to an old kernel. Do the same for the rest of the system: drivers, start-up files and programs. Depends on the layout from the [File system review](#file-system-review)
+- [ ] **Undo for updates.** Now part of the update manager, item 9b. The HP can already go back to an old kernel. Do the same for the rest of the system: drivers, start-up files and programs. Depends on the layout from the [File system review](#file-system-review)
 
 ## Main OS goal
 
@@ -525,7 +615,7 @@ Work toward a file integrity checker as system update and driver changes provide
 ## Later (Steve, 29 December 2026)
 
 - [ ] A printing system
-- [ ] Wireless networking (Wi-Fi)
+- [ ] Wireless networking (Wi-Fi): see [the driver plan](docs/drivers/COVERAGE.md#wi-fi-a-project-of-its-own)
 - [ ] Bluetooth
 
 
@@ -567,7 +657,7 @@ Steve's direction, 29 Dec 2026. Extend Calico C so CalicOS can build its entire
 - [ ] Maintain [docs/CALICO-C-CHANGELOG.md](docs/CALICO-C-CHANGELOG.md) with every compiler or language change.
 - [ ] M1 (works in QEMU, 29 Dec 2026; not tried on real firmware). Emit a freestanding PE32+ application that prints Hello under OVMF.
 - [ ] M2 (works in QEMU, 29 Dec 2026; not tried on real firmware). Support Microsoft x64 entry points and typed firmware calls.
-- [ ] M3. Verify UTF-16 literals, GUIDs and table layouts against firmware.
+- [ ] M3 (works in QEMU, 30 Dec 2026; not tried on real firmware). Verify UTF-16 literals, GUIDs and table layouts against firmware.
 - [ ] M4. Port console, menu, files, graphics and boot variables and test before exit.
 - [ ] M5. Prepare the kernel and compare memory maps and handoff bytes.
 - [ ] M6. Assemble and test the mode switch and boot the desktop in QEMU.

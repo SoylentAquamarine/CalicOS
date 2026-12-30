@@ -1,0 +1,292 @@
+"""The checks tools/qemu/smoke.py runs inside CalicOS, as Calico C.
+
+A check is a name and the body of a U0 function. It passes if the body returns, and fails if it
+throws: SmNeed(condition,"what") throws with a reason. A body that hangs or faults into the
+debugger is caught by the runner's time limit.
+
+Calico C: '$' starts a DolDoc command even in comments, there is no 'continue', and functions
+are defined before use.
+"""
+
+# Helpers every script starts with. Output is one line per event on COM1:
+#   SMOKE|START   SMOKE|BEGIN|name   SMOKE|PASS|name   SMOKE|FAIL|name|reason   SMOKE|DONE
+PRELUDE = r'''// Made by tools/qemu/smoke.py for one test run.
+U0 SmSerial(U8 *fmt,...)
+{//Text to COM1, which QEMU writes to the file the runner reads.
+  U8 *b=StrPrintJoin(NULL,fmt,argc,argv),*s=b;
+  while (*s) {
+    while (!(InU8(0x3FD)&0x20))
+      Yield;
+    OutU8(0x3F8,*s++);
+  }
+  Free(b);
+}
+
+SmSerial("\nSMOKE|START\n");
+
+U8 sm_why[256];
+
+U0 SmNeed(Bool ok,U8 *what,I64 n=0)
+{//The check fails with reason 'what' (may use one %d for n) unless ok.
+  if (!ok) {
+    StrPrint(sm_why,what,n);
+    throw('Smoke');
+  }
+}
+
+U0 SmRun(U8 *name,U0 (*fn)())
+{//One check. An exception ends this check only.
+  SmSerial("SMOKE|BEGIN|%s\n",name);
+  sm_why[0]=0;
+  try {
+    (*fn)();
+    SmSerial("SMOKE|PASS|%s\n",name);
+  } catch {
+    if (!sm_why[0])
+      StrCpy(sm_why,"exception");
+    SmSerial("SMOKE|FAIL|%s|%s\n",name,sm_why);
+    Fs->catch_except=TRUE;
+  }
+}
+
+U8 *SmPath(U8 *dir,U8 *name)
+{
+  return MStrPrint("%s/%s",dir,name);
+}
+
+U0 SmText(U8 *file,U8 *want)
+{//The file holds exactly the text want.
+  I64 size=0;
+  U8 *buf=FileRead(file,&size);
+  SmNeed(buf!=NULL,"a file cannot be read");
+  SmNeed(size==StrLen(want),"wrong file size %d",size);
+  SmNeed(!MemCmp(buf,want,size),"wrong file contents");
+  Free(buf);
+}
+
+U0 SmBytes(U8 *file,I64 n,I64 seed)
+{//The file holds n bytes, byte i = (i+seed)&255.
+  I64 i,size=0;
+  U8 *buf=FileRead(file,&size);
+  SmNeed(buf!=NULL,"a file cannot be read");
+  SmNeed(size==n,"wrong file size %d",size);
+  for (i=0;i<n;i++)
+    SmNeed(buf[i]==((i+seed)&255),"wrong byte at %d",i);
+  Free(buf);
+}
+
+U0 SmPut(U8 *file,I64 n,I64 seed)
+{
+  I64 i;
+  U8 *buf=MAlloc(n);
+  for (i=0;i<n;i++)
+    buf[i]=(i+seed)&255;
+  SmNeed(FileWrite(file,buf,n)!=0,"write failed");
+  Free(buf);
+}
+
+U0 SmFileOps(U8 *dir)
+{//Write, read, overwrite, rename and delete in directory dir (made if missing).
+  U8 *a=SmPath(dir,"Smoke long name A.bin"),*b=SmPath(dir,"SmokeB.bin");
+  DirMk(dir);
+  SmPut(a,70000,1);	//Several clusters
+  SmBytes(a,70000,1);
+  SmPut(a,3000,7);	//Overwrite with a shorter file
+  SmBytes(a,3000,7);
+  SmNeed(Move(a,b),"rename failed");
+  SmNeed(!FileFind(a),"the old name is still there after rename");
+  SmBytes(b,3000,7);
+  SmNeed(Del(b)==1,"delete did not delete one file");
+  SmNeed(!FileFind(b),"the file is still there after delete");
+  Free(a);
+  Free(b);
+}
+
+U8 *SmScreen()
+{//This terminal's text, to look at what a report printed. Free() it.
+  I64 size=0;
+  U8 *doc=DocSave(DocPut(Fs),&size),*res=CAlloc(size+1);
+  MemCpy(res,doc,size);
+  Free(doc);
+  return res;
+}
+'''
+
+FILES_C = 'SmFileOps("C:/Temp/Smoke");'
+
+# The fixture is tools/tests/make_fat_images.sh's fat-mbr.img: one FAT12 and three FAT16.
+_FAT = r'''
+  I64 l,found=0;
+  CDrv *dv;
+  U8 *root=NULL,*p;
+  for (l='E';l<='Z';l++)
+    if ((dv=Let2Drv(l,FALSE)) && dv->fat_bits==BITS) {
+      p=MStrPrint("%c:/subdir/chain.bin",l);
+      if (FileFind(p)) {
+	found++;
+	if (!root)
+	  root=MStrPrint("%c:",l);
+      }
+      Free(p);
+    }
+  SmNeed(found==COUNT,"found %d volumes of this width",found);
+  SmText(SmPath(root,"hello.txt"),"hello from mtools\r\n");
+  SmText(SmPath(root,"Long Name Across Sectors.txt"),"hello from mtools\r\n");
+  SmBytes(SmPath(root,"subdir/chain.bin"),409600,0);
+  SmFileOps(SmPath(root,"work"));
+  SmPut(SmPath(root,"KEEP.BIN"),5000,3); //The runner reads this on the host
+'''
+FAT12 = _FAT.replace('BITS', '12').replace('COUNT', '1')
+FAT16 = _FAT.replace('BITS', '16').replace('COUNT', '3')
+
+ISO = r'''
+  I64 l;
+  CDrv *dv;
+  U8 *root=NULL;
+  for (l='E';l<='Z' && !root;l++)
+    if ((dv=Let2Drv(l,FALSE)) && (dv->fs_type&FSG_TYPE_MASK)==FSt_ISO9660)
+      root=MStrPrint("%c:",l);
+  SmNeed(root!=NULL,"no ISO 9660 drive");
+  SmText(SmPath(root,"README.TXT"),"CalicOS optical test\n");
+  SmText(SmPath(root,"Mixed Case/A long file name exceeding thirty seven bytes.txt"),
+	"long name works\n");
+  SmText(SmPath(root,"ITEM100.TXT"),"100\n");
+'''
+
+# The runner's ext disk has ext2, ext3 and ext4 partitions in that order, from
+# tools/tests/make_ext_images.sh. The driver is read-only, so changes must be refused.
+_EXT = r'''
+  I64 l,found=0,i,size=0;
+  CDrv *dv;
+  U8 *root=NULL,*hello,*other;
+  U32 *big;
+  for (l='E';l<='Z';l++)
+    if ((dv=Let2Drv(l,FALSE)) && dv->ext_blocks) {
+      if (found==INDEX)
+	root=MStrPrint("%c:",l);
+      found++;
+    }
+  SmNeed(found==3,"found %d ext volumes, not 3",found);
+  hello=SmPath(root,"hello.txt");
+  other=SmPath(root,"other.txt");
+  SmText(hello,"CalicOS ext test\n");
+  SmText(SmPath(root,"index/item400"),"400\n");
+  big=FileRead(SmPath(root,"big.bin"),&size);
+  SmNeed(big && size==8192*1024,"big.bin has size %d",size);
+  for (i=0;i<8192*256;i++)
+    SmNeed(big[i]==i/256,"big.bin wrong in block %d",i/256);
+  Free(big);
+  SmNeed(!FileWrite(other,"x",1),"a write to ext was accepted");
+  SmNeed(!FileWrite(hello,"x",1),"an overwrite on ext was accepted");
+  SmNeed(!Move(hello,other),"a rename on ext was accepted");
+  SmNeed(!Del(hello),"a delete on ext was accepted");
+  SmNeed(!FileFind(other),"a new file appeared on ext");
+  SmText(hello,"CalicOS ext test\n");
+'''
+EXT2, EXT3, EXT4 = (_EXT.replace('INDEX', str(i)) for i in range(3))
+
+# The script disk is FAT12 and the boot disk's EFI partition FAT16, so the file system names
+# alone prove nothing: look for the fixture's partitions by their start and size.
+DISKREP = r'''
+  U8 *s;
+  DocClear;
+  DiskRep;
+  s=SmScreen;
+  SmNeed(StrFind("Disk 0 ",s)!=NULL,"DiskRep lists no disk 0");
+  SmNeed(StrFind("FAT32",s)!=NULL,"DiskRep shows no FAT32");
+  SmNeed(StrFind("start 2048 size 2880 (1 MiB) FAT12",s)!=NULL,
+	"DiskRep misses the FAT12 test partition");
+  SmNeed(StrFind("start 6144 size 32768 (16 MiB) FAT16",s)!=NULL,
+	"DiskRep misses the first FAT16 test partition");
+  SmNeed(StrFind("ISO9660",s)!=NULL,"DiskRep shows no ISO9660");
+  Free(s);
+'''
+
+MEMREP = 'MemRep;'
+DRVREP = 'DrvRep;'
+
+# The kernel sets let_to_drv[i]=&drvs[i] with its own sizeof(CDrv). A program compiled against
+# other system files than the kernel was built from has another size. Y: and Z: are unused.
+CDRV_SIZE = r'''
+  I64 n=blkdev.let_to_drv[25](U8 *)-blkdev.let_to_drv[24](U8 *);
+  SmNeed(n==sizeof(CDrv),"the kernel spaces drives %d bytes apart: not this sizeof(CDrv)",n);
+'''
+
+# A line break in a window's title once froze the whole screen (typing 1+1; in a new terminal).
+# With that fault this check never ends, so it shows up as a time limit.
+TITLE = r'''
+  U8 old[STR_LEN];
+  I64 src=Fs->title_src,n;
+  MemCpy(old,Fs->task_title,STR_LEN);
+  Fs->title_src=TTS_LOCKED_CONST;
+  StrCpy(Fs->task_title,"1+1;\n\x7F\xFF");
+  Sleep(1000);
+  n=winmgr.updates;
+  Sleep(1000);
+  n=winmgr.updates-n;
+  MemCpy(Fs->task_title,old,STR_LEN);
+  Fs->title_src=src;
+  SmNeed(n>5,"the screen was drawn only %d times in a second",n);
+'''
+
+EFI_HELLO = r'''
+  I64 size=0;
+  U8 *exe;
+  DirMk("C:/Temp/Smoke");
+  SmNeed(!EfiCompile("::/System/Boot/UEFI/Hello.HC","C:/Temp/Smoke/Hello.EFI"),
+	"Hello did not compile");
+  exe=FileRead("C:/Temp/Smoke/Hello.EFI",&size);
+  SmNeed(exe && size>512 && exe[0]=='M' && exe[1]=='Z',"Hello.EFI is not a PE file");
+  Free(exe);
+'''
+
+# Reject.HC calls a kernel function from firmware code: the compiler must refuse it.
+EFI_REJECT = r'''
+  DirMk("C:/Temp/Smoke");
+  SmNeed(EfiCompile("::/System/Boot/UEFI/Reject.HC","C:/Temp/Smoke/Reject.EFI")!=0,
+	"Reject compiled");
+  SmNeed(!FileFind("C:/Temp/Smoke/Reject.EFI"),"Reject wrote a file");
+'''
+
+# C: and D: must be the two FAT32 partitions of the USB stick, and usable.
+USB_DRIVES = r'''
+  I64 l;
+  CDrv *dv;
+  U8 model[41],*p;
+  for (l='C';l<='D';l++) {
+    dv=Let2Drv(l,FALSE);
+    SmNeed(dv && dv->fs_type==FSt_FAT32,"drive %c is not mounted",l);
+    SmNeed(!StrCmp(DiskBus(dv->bd,model),"USB"),"drive %c is not on USB",l);
+    p=MStrPrint("%c:/Kernel.BIN.C",l);
+    SmNeed(FileFind(p),"no kernel on drive %c",l);
+    Free(p);
+    p=MStrPrint("%c:/Temp/Smoke",l);
+    SmFileOps(p);
+    Free(p);
+  }
+'''
+
+# xHCI speed numbers: 3 is USB 2 high speed, 4 SuperSpeed. UsbRep prints them per device.
+USB_SPEED = r'''
+  U8 *s;
+  DocClear;
+  UsbRep;
+  s=SmScreen;
+  SmNeed(StrFind("speed SPEED ",s)!=NULL,"no USB device at speed SPEED");
+  Free(s);
+'''
+
+SELFTEST_PASS = 'SmNeed(TRUE,"never");'
+SELFTEST_FAIL = 'SmNeed(FALSE,"deliberate failure (%d)",42);'
+SELFTEST_HANG = 'while (TRUE)\n    Sleep(100);'
+
+
+def script(checks):
+    """The whole Calico C file for [(name, body), ...]."""
+    out = [PRELUDE]
+    for i, (_, body) in enumerate(checks):
+        out.append('U0 SmCheck%d()\n{\n  %s\n}\n' % (i, body.strip()))
+    for i, (name, _) in enumerate(checks):
+        out.append('SmRun("%s",&SmCheck%d);\n' % (name, i))
+    out.append('SmSerial("SMOKE|DONE\\n");\n;;\n')
+    return ''.join(out)

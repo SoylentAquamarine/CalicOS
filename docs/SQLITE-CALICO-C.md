@@ -102,7 +102,7 @@ No structure grows: CCodeMisc's fields `begin` and `dft` are used only by jump t
 - Risk: none to old programs. Off by default, and it changes no code.
 - Test: must warn for `return a&&b;`, `x=a||b;`, `F(a&&b)`, `return !(a&&b);`. Must not for `if (a&&b)`, `while (a||b&&c)`, `if (!(a&&b))`, `return 5<i<10;`. Then the safety test. Help: `Help/Options.DD`.
 
-Both additions get one entry each in [CALICO-C-CHANGELOG.md](CALICO-C-CHANGELOG.md), next free numbers (0.4 and 0.5 unless the UEFI work took them). The compiler and kernel sources themselves do **not** use the new pieces yet, so the bootstrap compiler can still build them. The UEFI branch (M3) doesn't touch PrsStmt.HC or OptPass3.HC; the ARM64 job has 4 lines in PrsStmt.HC and one in CompilerA.HH.
+Both additions get one entry each in [CALICO-C-CHANGELOG.md](CALICO-C-CHANGELOG.md), numbers 0.5 and 0.6 (0.4 went to UEFI step M3). Written before: next free numbers unless the UEFI work took them). The compiler and kernel sources themselves do **not** use the new pieces yet, so the bootstrap compiler can still build them. The UEFI branch (M3) doesn't touch PrsStmt.HC or OptPass3.HC; the ARM64 job has 4 lines in PrsStmt.HC and one in CompilerA.HH.
 
 ## 2. What is translated
 

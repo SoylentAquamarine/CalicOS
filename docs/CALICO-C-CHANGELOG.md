@@ -1,6 +1,6 @@
 # Calico C language and compiler changelog
 
-## Calico C 0.5 (30 Dec 2026): a warning for && and || used as values
+## Calico C 0.6 (30 Dec 2026): a warning for && and || used as values
 
 - **What changed.** A new compiler option, `OPTf_WARN_AND_OR_VALUE` (0x14, off by default),
   warns where `&&` or `||` is used as a value: `return p && p->x;` runs both sides. In `if`,
@@ -14,7 +14,7 @@
   [lang.sh](../tools/tests/codegen/lang.sh); help in
   [Options.DD](../src/System/Help/Options.DD).
 
-## Calico C 0.4 (30 Dec 2026): continue
+## Calico C 0.5 (30 Dec 2026): continue
 
 - **What changed.** `continue` is a statement: it goes to the next round of the nearest `for`
   (its step runs first), `while` or `do`. Allowed inside `if`, braces and `switch`; refused
@@ -28,6 +28,35 @@
 - **Test** [Continue.HC](../tools/tests/codegen/Continue.HC), run with
   [lang.sh](../tools/tests/codegen/lang.sh); help in
   [HolyC.DD](../src/System/Help/HolyC.DD).
+
+## Calico C 0.4 (30 Dec 2026, M3 EFI preview)
+
+- In [EfiCompile](../src/System/Help/EfiApi.DD) projects `L"..."` is a UTF-16
+  string: ASCII and escapes (`\xHH`, `\uHHHH`, `\UHHHHHHHH`), surrogate pairs
+  above FFFF, a final zero, two-byte alignment. As a pointer it goes in the
+  read-only section, without a relocation. `U16i a[]=L"..."` and `U16i a[N]=L"..."`
+  make writable local copies. `sizeof(L"...")` counts bytes with the final zero.
+  Lone surrogates, values above 10FFFF, unknown escapes, other source characters
+  and arrays without room for the final zero are errors.
+- A failed `#assert` is an error in these projects. Elsewhere it stays a warning.
+- [EFI.HH](../src/System/Boot/UEFI/EFI.HH) has the firmware tables, protocols and
+  GUIDs the loader uses. [LayoutCheck.HC](../src/System/Boot/UEFI/LayoutCheck.HC)
+  asserts each size and offset against `tools/uefi/efi.h` and `loader.c`. It aliases
+  CHAR16, UINTN and EFI_STATUS. The design's example also used U64 and U16, but
+  a #define of those would break the assembler's own U64 and U16.
+- [Loader](../src/System/Boot/UEFI/Loader.HC) and
+  [WideTest](../src/System/Boot/UEFI/WideTest.HC) must run,
+  [BadWide](../src/System/Boot/UEFI/BadWide.HC) and
+  [BadArray](../src/System/Boot/UEFI/BadArray.HC) must be refused.
+  [Tests and results](CALICO-C-M3.md).
+- Any other initializer for a local array is now an error in these projects. It
+  used to store a pointer in the first element.
+- Compiler bug fixed, old and in all code: PrsArrayDims (`PrsVar.HC`) multiplied
+  a word of its caller's stack by each array size, there a saved register. It did no
+  harm until M3 moved PrsVarLst's `union_base` to that register, which gave wrong
+  offsets in unions with arrays.
+- Outside EfiCompile nothing changes: `L"..."` stays an identifier and a string,
+  and the output is the same. No seed replacement or source change is needed.
 
 ## Calico C 0.3 (29 Dec 2026, M2 EFI preview)
 

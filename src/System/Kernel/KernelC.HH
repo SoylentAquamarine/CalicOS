@@ -355,6 +355,11 @@ public extern U8 DrvTextAttrGet(U8 drv_let=0);
 public extern Bool DrvUnlock(CDrv *dv,Bool rst=FALSE);
 public extern U0 DrvsRelease();
 public extern I64 FATEntryRead(CDrv *dv,I64 c);
+//Read-only FAT helpers, also used by DiskCheck (Adam).
+public extern I64 FATBits(CFAT32Boot *b,I64 size,I64 *_cnt=NULL);
+public extern Bool FATFromName(U8 *dst,U8 *src);
+public extern I64 FATNameXSum(U8 *src);
+public extern Bool DirLongNameFill(CDirEntry *tmpde,CFAT32DirEntryLong *de,I64 *xsum);
 extern U0 FAT32FreeClus(CDrv *dv,I64 c);
 public extern CBlkDev *Let2BlkDev(U8 drv_let=0,Bool except=TRUE);
 public extern I64 Let2BlkDevType(U8 drv_let);

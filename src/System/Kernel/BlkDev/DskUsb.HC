@@ -696,7 +696,12 @@ I64 XPortReset(CXhci *h,I64 p)
   I64 off=0x400+p*0x10,v=XRd(h->op,off);
   if (!(v&1)) return 0;
   UsbLog("USB port %d: PORTSC %08X\n",p+1,v);
-  if (v&2 && v>>10&15>=4) return v>>10&15; //USB 3 link is already up
+  if (v&2 && v>>10&15>=4) {//USB 3 link is already up
+    //Clear the change flags, as below: else UsbHotPlug takes "connected at start-up" for a
+    //stick pulled out and put back, and the drive we started from loses its letter.
+    XWr(h->op,off,(v&0x0E00C3E0)|0x00FE0000);
+    return v>>10&15;
+  }
   XWr(h->op,off,(v&0x0E00C3E0)|0x10|0x00FE0000);
   XWait(h->op,off,1<<21,1<<21,0.5);
   v=XRd(h->op,off);
@@ -1278,17 +1283,6 @@ I64 UsbMountStor(U8 l)
   return res;
 }
 
-I64 UsbMount2()
-{
-  U8 l;
-  UsbInit;
-//The stick boots us, so it is C (and D) unless a disk already is.
-  l='C';
-  if (blkdev.drvs[l-'A'].dv_signature==DRV_SIGNATURE_VAL)
-    l=NVKNextLet('L');
-  return UsbMountStor(l);
-}
-
 U0 UsbUnmount()
 {//The USB disk is gone: its drives go, and its blocks leave the disk cache, so the next
 //stick on the same letter can't be served the old one's.
@@ -1311,6 +1305,71 @@ U0 UsbUnmount()
   }
   usb_stor=NULL;
   usb_let=0;
+}
+
+Bool UsbIsBoot()
+{//Is drive C the disk this kernel was loaded from? Its Kernel.BIN.C must have the compile
+//time of the kernel that runs now, as in BootDVDProbe. Two copies of one build look the same.
+  CDrv *dv=&blkdev.drvs['C'-'A'];
+  CDirEntry de;
+  U8 *buf;
+  Bool res=FALSE;
+  if (dv->dv_signature!=DRV_SIGNATURE_VAL || dv->fs_type!=FSt_FAT32)
+    return FALSE;
+  buf=MAlloc(DVD_BLK_SIZE);
+  MemSet(&de,0,sizeof(CDirEntry));
+  try {
+    if (FAT32FileFind(dv,dv->root_clus,"Kernel.BIN.C",&de,FUF_JUST_FILES)) {
+      Free(de.full_name);
+      if (de.size>=DVD_BLK_SIZE) {	//A .C file is in one piece
+	BlkRead(dv,buf,Clus2Blk(dv,de.clus),DVD_BLK_SIZE>>BLK_SIZE_BITS);
+	res=buf(CKernel *)->compile_time==sys_compile_time;
+      }
+    }
+  } catch
+    Fs->catch_except=TRUE;
+  Free(buf);
+  return res;
+}
+
+I64 UsbMountBoot()
+{/*Mount the stick we started from as C and D. With one USB disk that is easy. With more, each
+is mounted in turn until UsbIsBoot says yes: another disk's system files would be of another
+version than this kernel, which ends in crashes that make no sense (HP, 30 Dec 2026).
+If none fits, the first disk is used, as before.*/
+  CUsbDev *first=usb_stor,*d;
+  I64 i,n=0,res=UsbMountStor('C');
+  for (i=0;i<usb_dev_cnt;i++) {
+    d=&usb_dev[i];
+    if (d->kind==USBK_STOR && !d->gone && d!=first)
+      n++;
+  }
+  if (!first || !n || UsbIsBoot)
+    return res;
+  for (i=0;i<usb_dev_cnt;i++) {
+    d=&usb_dev[i];
+    if (d->kind==USBK_STOR && !d->gone && d!=first && (d->buf || UsbStorInit(d))) {
+      UsbLog("USB: not the disk we started from, trying another\n");
+      UsbUnmount;
+      usb_stor=d;
+      res=UsbMountStor('C');
+      if (UsbIsBoot)
+	return res;
+    }
+  }
+  UsbLog("USB: the disk we started from isn't there: using the first\n");
+  UsbUnmount;
+  usb_stor=first;
+  return UsbMountStor('C');
+}
+
+I64 UsbMount2()
+{
+  UsbInit;
+//The stick boots us, so it is C (and D) unless a disk already is.
+  if (blkdev.drvs['C'-'A'].dv_signature==DRV_SIGNATURE_VAL)
+    return UsbMountStor(NVKNextLet('L'));
+  return UsbMountBoot;
 }
 
 U0 UsbGone(CXhci *h,I64 port)

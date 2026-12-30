@@ -6,5 +6,6 @@ Cd(__DIR__);;
 #include "PartEdit"
 #include "Mount"
 #include "DskChk"
+#include "DiskCheck"
 #include "FileMgr"
 Cd("..");;

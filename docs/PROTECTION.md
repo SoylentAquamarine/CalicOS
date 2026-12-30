@@ -111,24 +111,129 @@ Calico C programs call the kernel directly and share its memory, so they can't s
 
 1. New C programs start in ring 3 from the first day.
 2. A Calico C library offers the common functions under the same names, but through system calls. A program built against it can run in ring 3.
-3. Programs move over one at a time. What can't move is marked as an old program and needs the Owner's permission.
-4. The Calico C command line, drivers and compiler stay in ring 0 for the longest, perhaps always. That is the TempleOS part of CalicOS.
+3. Programs are changed one at a time. In the end none runs in ring 0 (Steve, 30 December 2026).
+4. The kernel, drivers and compiler stay in ring 0. That is the TempleOS part of CalicOS.
+
+### Old programs without a legacy mode
+
+Written on 30 December 2026, after a question from Steve: can the old games still run if nothing runs in ring 0 any more?
+
+**Yes, most of them, by moving them instead of making an exception for them.** Every old program is source code and is compiled when it starts. So the same source can be compiled against a different set of functions, with the same names, that ask the system instead of reaching into it. The game doesn't know the difference.
+
+Counted in `src/Games` that day, 55 source files:
+
+| What they do | Files | What it takes in ring 3 |
+|---|---|---|
+| Hand the window manager a drawing function (`draw_it`) | 33 | The main job. The kernel must never call into a program, so the program draws its own picture and hands that over |
+| Use their own task record (`Fs->`), for the window size and such | 37 | A copy of the harmless parts, inside the program's own memory |
+| Use other processors (`Spawn`, `JobQue`) | 22 | Threads that belong to the program |
+| Keep best scores in the registry | 14 | The new text settings, see [CONTROL-PANEL.md](CONTROL-PANEL.md) |
+| Use system-wide variables (screen, windows, keyboard) | 12 | One at a time |
+| Raw assembler, hardware ports, or the disk directly | **0** | Nothing. This is why it can work |
+
+The other old programs (`src/Programs`, 218 files) are harder: 11 use raw assembler and 4 use hardware ports. Those few are examples of how the machine works, and may never move.
+
+**Decided by Steve, 30 December 2026: no application runs in ring 0, with no exceptions.** We change the programs so they behave on the new system. There is no legacy mode, no second compiler and no list of trusted old programs. The changed games also show what the new platform can do.
+
+- Most of the work is in the shared functions, so many games should need few changes of their own. The first two will show how many
+- While the work goes on, a program that hasn't been changed keeps running as it does today. When the games are done, ring 0 is closed to applications. From then on an unchanged program doesn't start, and says why
+- The few that show how the machine works, with assembler or hardware ports, are rewritten to ask the system, or left out. Decide for each one when we get there
+- The source of every original program stays in the repository's history
+
+Order:
+
+1. [ ] The set of functions for drawing, keyboard, mouse, sound and time, in ring 3
+2. [ ] One simple game as the test, for example `TicTacToe.HC`, then a fast one, such as `Talons.HC`
+3. [ ] The rest of the games
+4. [ ] The other programs
+5. [ ] The command line: what you type runs in ring 3. The Owner can open a ring 0 one for work on the system itself
+6. [ ] Close ring 0 to applications
 
 ### Check later
 
 Some processors have flaws that let ring 3 read kernel memory in spite of all this (Meltdown and its relatives). Check both machines, the 2009 MacBook Pro above all, before relying on ring 3 there against hostile programs.
 
+### Programs ask, an administrator answers
+
+Decided by Steve, 30 December 2026: a program says what it needs, a window on the screen asks, and only someone at administrator level can say yes. Like the app permissions on a phone.
+
+**What a program says.** A line at the top of its source for each thing it needs, with the reason in plain words. The compiler reads them ([Calico C](CALICO-C.md#for-safety)). Saying it gives nothing yet: it is only the question.
+
+**What needs no question.** Its own window, its keyboard and mouse while it is in front, sound, and its own folder for settings and scores. So most games never ask, and people don't learn to click yes without reading.
+
+**What is asked for, each by itself:** the network, a person's files (only the folder named), other programs' windows or the screen, the microphone, starting by itself, changing a system setting.
+
+**The window**
+
+> **Weather** wants to use the **network**.
+> It says: "to fetch the forecast"
+> Allow once · Always allow · **Don't allow**
+
+- Don't allow is the button that is ready. Escape and closing the window mean the same
+- An administrator who is logged in answers with a click. For a user, the window asks for an administrator's name and password, so someone can help without logging the user out
+- An administrator's own programs get no more than anyone's. Being an administrator means being allowed to answer, not that everything is allowed
+- The answer no doesn't end the program. It is told no, and can go on without
+
+**It can't be tricked**
+
+- The system draws the window, over everything else, with the rest of the screen dimmed. No program can draw on it, click in it, or press keys for it. The buttons wait a moment, so a click meant for something else doesn't answer
+- **The yes belongs to exactly those files.** A program is source text, and it can pull in other files. So the system takes a checksum of the program and of every file it includes. When one of them changes, the yes is gone and the question comes again
+- The answers are kept in `C:/etc/allowed.txt`, which only the system can change
+- A program can't use another one to get what it wasn't given: a program it starts has no more rights than it has itself
+- When nobody is at the screen, over SSH or at start-up, the answer is no
+
+**Changing your mind:** Control Panel > Programs lists each program, what it may do, who said yes and when. One click takes it back.
+
+**While writing a program** the question would come after every change. So an administrator can allow one folder to be worked in, and that shows in the program's title bar. It ends at log-out.
+
+Order:
+
+1. [ ] The check itself, in the kernel: no yes, no access (with 11c)
+2. [ ] The lines in the source, and the checksum over all included files
+3. [ ] The window, and the list of answers
+4. [ ] The two levels and passwords, with accounts (13). Until then whoever sits at the machine answers
+5. [ ] The page in the Control Panel
+6. [ ] Attack it: a false window, a changed file, a program that asks a hundred times (after three times no, it isn't asked again until it is started anew)
+
 ## Part 2: Accounts
+
+Two levels, decided by Steve, 30 December 2026: **administrator** and **user**. The Owner is the first administrator, and can make others. Wherever these plans say Owner, any administrator will do. An administrator can change a person's level, but the last administrator can't be removed. Guest is a user with almost nothing.
 
 | Account | Can |
 |---|---|
-| **Owner** | Everything: settings, updates, drivers, the Calico C command line, old programs |
-| **User** | Their own files and ring 3 programs. Old programs and the command line only if the Owner allows it, because those can do anything |
+| **Administrator** (the Owner is the first) | Settings, updates, drivers, accounts, and the answer when a program asks for something. Can open the ring 0 command line |
+| **User** | Their own files, programs and settings, and a ring 3 command line. Anything more needs an administrator's yes |
 | **Guest** | A few chosen ring 3 programs and an empty temporary folder, wiped at the end. No settings, no command line, no old programs, no other people's files. Network off unless the Owner allows it |
 
 **Guest can't be real before ring 3.** While everything runs in ring 0, a guest who can start one old program or a command line has the whole machine. So the button comes after Part 1. Until then it would only look safe.
 
 File ownership: neither RedSea nor FAT32 records who owns a file. We don't change the disk format. The system keeps rules per folder instead: each person's folder is theirs.
+
+### Managing the accounts
+
+Asked for by Steve, 30 December 2026: real account management, but nothing like Active Directory. One computer, a handful of people, no server, no groups inside groups.
+
+**Text files, not a database**, like the other settings and as Linux does it:
+
+| File | What is in it | Who can read it |
+|---|---|---|
+| `C:/etc/users.txt` | One line a person: number, name, level (administrator, user, guest), folder, on or off | Everyone. The login screen needs it |
+| `C:/etc/secrets.txt` | One line a person: the result of the slow password calculation and its random value, wrong tries. Never a password | Only the system |
+
+- Why not SQLite: the login must work before anything else does. A handful of lines doesn't need a database, and a text file can be read and repaired by hand when something is wrong. It also doesn't have to wait for SQLite
+- Only the system writes them, and only when an administrator asks. It writes a new file first and then swaps it in, and keeps the previous one, so a power cut can't lock everyone out
+- The number belongs to one person for ever and is never given out again. Rules and folders use the number, so a name can change
+- `users.txt` isn't secret, but a change made from outside is noticed, because the system keeps a checksum
+
+**Control Panel > Users**
+
+- [ ] A list of the accounts, with picture, name and level
+- [ ] Add, rename, change level, switch off, remove. Removing asks what to do with the person's files. The last administrator can't be removed, switched off or made a user
+- [ ] An administrator can give someone a new password. **That doesn't open the person's vault**: only the old password or the recovery code does
+- [ ] Everyone can change their own password, name and picture
+- [ ] What each person may do, and which programs have been allowed something
+- [ ] A log of logins, wrong passwords and changes to accounts
+- [ ] The same actions on the command line, for example `UserAdd`, through the same code, with the same checks
 
 ### Passwords and the encrypted store
 
