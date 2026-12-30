@@ -1,0 +1,24 @@
+$WW,1$$FG,5$$TX+CX,"Files"$$FG$
+
+Open Files from the desktop or Start menu, or run $FG,2$Explorer;$FG$ in a terminal. Each desktop Files window has its own folder, history and pending copy or move.
+
+$FG,5$Finding a file$FG$
+Click a drive letter or type its uppercase letter. Click the address line or press Ctrl-L to edit the folder path. Try ::/System/Help. Esc accepts a form and Shift-Esc cancels it.
+
+Folders come first. Click an item to see its name and size below the item count. Double-click or press Enter or Space to open it. Files open in the editor. Shift-Space opens plain text. Shift-Esc leaves the editor without saving.
+
+Use the arrows, Home, End, Page Up and Page Down to select an item. Turn the wheel or drag the scroll thumb to browse. Details (l) shows names, sizes in bytes and dates. Icons (l) switches back. Refresh (g) reads the folder again.
+
+Up (Backspace or Alt-Up) goes to the parent. Back (b or Alt-Left) retraces the last 32 folder changes. Esc closes Files.
+
+$FG,5$Changing files$FG$
+New dir (d) creates a folder here. Rename (r or F2) takes a single new name. Delete (Del or Ctrl-Y) asks before removing the selected file or a folder and its contents. There is no undo.
+
+Select a file or folder. Click Copy (Ctrl-C or Ctrl-Insert) or Move (Ctrl-X). Check the pending name on the status line. Open the destination in this same window and choose Paste (Ctrl-V or Shift-Insert). Moving removes the original after copying. A folder merge or file overwrite requires confirmation. Cancel stops the transfer. Files already copied can remain in the destination.
+
+These actions are disabled on read-only drives, including $LK,"ext",A="FI:::/System/Help/Ext.DD"$ and $LK,"ISO 9660",A="FI:::/System/Help/ISO9660.DD"$.
+
+$FG,5$Tree and menus$FG$
+Tree (t) opens the $LK,"original file manager",A="FI:::/System/Help/FileMgr.DD"$ here. Right-click an item or press m to open its menu in Tree when the item is available there. Tree has its own keys, Shift selection, clipboard, drag-and-drop, disk and image commands. Enter in Tree opens its menu. Press Esc to return to Files.
+
+F5 includes the selected file in a popup task. Shift-F5 includes it in Adam. Only run trusted code. F1 opens this page.
