@@ -333,6 +333,21 @@ U0 FATDirStart(CDrv *dv,CFATCursor *d,I64 c)
   BlkRead(dv,d->de,d->blk,1);
 }
 
+U0 FATDirDots(CDrv *dv,CFAT32DirEntry *buf,I64 first,I64 parent)
+{//Both entries must be in the initial write. The root parent is encoded as zero.
+  CDirEntry de;
+  MemSet(&de,0,sizeof(CDirEntry));
+  de.attr=RS_ATTR_DIR;
+  de.datetime=Now;
+  *de.name='.';
+  de.clus=first;
+  FAT32DirFill(buf,&de,NULL,dv->fat32_local_time_offset);
+  de.name[1]='.';
+  if (parent==dv->root_clus) parent=0;
+  de.clus=parent;
+  FAT32DirFill(&buf[1],&de,NULL,dv->fat32_local_time_offset);
+}
+
 Bool FATDirNext(CDrv *dv,CFATCursor *d,Bool grow=FALSE)
 {
   I64 c;
@@ -345,8 +360,11 @@ Bool FATDirNext(CDrv *dv,CFATCursor *d,Bool grow=FALSE)
     c=ClusNumNext(dv,d->c);
     if (c==INVALID_CLUS) {
       if (!grow) return FALSE;
-      c=ClusAlloc(dv,d->c,1);
+//Empty it before it's linked, or a power cut leaves old data in the folder.
+      c=ClusAlloc(dv,0,1);
       BlkWriteZero(dv,Clus2Blk(dv,c),dv->spc);
+      FATEntry(dv,d->c,c);
+      DrvFATBlkClean(dv);
     }
     d->c=c;
     d->blk=Clus2Blk(dv,c);
@@ -525,9 +543,12 @@ U0 FAT32FreeClus(CDrv *dv,I64 c)
 
 I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
 {//Check capacity before touching the chain. Never wrap a contiguous run.
-  I64 start,j,i,found=0,first=0;
+  I64 start,j,i,found=0,first=0,next=0x0FFFFFFF;
+  U32 *chain;
   Bool unlock,unlock_break;
   if (cnt<=0) return 0x0FFFFFFF;
+  if (cnt>dv->fat_limit-2) throw('Drv');
+  chain=MAlloc(cnt*sizeof(U32));
   try {
     unlock_break=BreakLock;
     unlock=DrvLock(dv);
@@ -545,18 +566,22 @@ I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
     if (found<cnt) throw('Drv');
     if (contiguous) start=j-cnt;
     j=start;
-    while (cnt) {
-      if (!FATEntry(dv,j)) {
-        if (!first) first=j;
-        if (c) FATEntry(dv,c,j);
-        c=j;
-        cnt--;
-      }
+    i=0;
+    while (i<cnt) {
+      if (!FATEntry(dv,j))
+        chain[i++]=j;
       if (++j==dv->fat_limit) j=2;
     }
-    FATEntry(dv,c,0x0FFFFFFF);
+    first=chain[0];
+//Backwards, and the old end last. The FAT goes to the disk sector by sector, so
+//the other way round a power cut can leave a link to a cluster that is still free.
+    for (i=cnt-1;i>=0;i--) {
+      FATEntry(dv,chain[i],next);
+      next=chain[i];
+    }
+    if (c) FATEntry(dv,c,first);
     DrvFATBlkClean(dv);
-    dv->fis->most_recently_alloced=c;
+    dv->fis->most_recently_alloced=chain[cnt-1];
     dv->fis->free_clus=-1;
     if (dv->file_system_info_sect)
       BlkWrite(dv,dv->fis,dv->file_system_info_sect,1);
@@ -565,7 +590,9 @@ I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
   } catch {
     if (unlock) DrvUnlock(dv);
     if (unlock_break) BreakUnlock;
+    Free(chain);
   }
+  Free(chain);
   return first;
 }
 
@@ -803,8 +830,11 @@ I64 FAT32FileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
     else de.clus=0;
     de.attr=attr;
     de.datetime=cdt;
-    if (blk_cnt)
+    if (blk_cnt) {
+      if (attr&RS_ATTR_DIR && !(attr&RS_ATTR_COMPRESSED))
+        FATDirDots(dv,buf,c,Name2DirClus(dv,cur_dir));
       ClusBlkWrite(dv,buf,c,blk_cnt);
+    }
     if (!FAT32DirNew(dv,cur_dir,&de,TRUE)) return 0;
   }
   return c;
@@ -893,47 +923,18 @@ CDirEntry *FAT32FilesFind(U8 *files_find_mask,
 
 Bool FAT32MkDir(CDrv *dv,U8 *cur_dir,U8 *name,I64 entry_cnt)
 {
-  I64 c,cur_dir_clus=Name2DirClus(dv,cur_dir),
-//Rough estimate of size
-	size=CeilU64((entry_cnt+2)<<FAT32_ENTRIES_BITS,dv->spc<<BLK_SIZE_BITS);
+  I64 c,size=CeilU64((entry_cnt+2)<<FAT32_ENTRIES_BITS,dv->spc<<BLK_SIZE_BITS);
   U8 *buf=CAlloc(size);
-  CDirEntry d_native;
-  CFAT32DirEntry *dFAT=buf;
-  Bool unlock_break;
-
+  Bool unlock_break=FALSE;
   try {
     unlock_break=BreakLock;
-    c=FileWrite(name,buf,size,0,RS_ATTR_DIR);
-    if (!c) {
-      Free(buf);
-      if (unlock_break) BreakUnlock;
-      return FALSE;
-    }
-    MemSet(&d_native,0,sizeof(CDirEntry));
-    d_native.attr=RS_ATTR_DIR;
-    *d_native.name='.';
-    d_native.name[1]=0;
-    d_native.clus=c;
-    d_native.size=0;
-    d_native.datetime=Now;
-    FAT32DirFill(dFAT,&d_native,NULL,dv->fat32_local_time_offset);
-    dFAT++;
-
-    MemSet(&d_native,0,sizeof(CDirEntry));
-    d_native.attr=RS_ATTR_DIR;
-    *d_native.name='.';
-    d_native.name[1]='.';
-    d_native.name[2]=0;
-    if (cur_dir_clus!=dv->root_clus) d_native.clus=cur_dir_clus;
-    d_native.size=0;
-    d_native.datetime=Now;
-    FAT32DirFill(dFAT,&d_native,NULL,dv->fat32_local_time_offset);
-    ClusWrite(dv,buf,c,1);
+    //A directory named with a compression suffix still needs raw slots.
+    c=FAT32FileWrite(dv,cur_dir,name,buf,size,Now,RS_ATTR_DIR);
+    if (unlock_break) BreakUnlock;
+  } catch {
+    if (unlock_break) BreakUnlock;
     Free(buf);
-    if (unlock_break)
-      BreakUnlock;
-  } catch
-    if (unlock_break)
-      BreakUnlock;
-  return TRUE;
+  }
+  Free(buf);
+  return ToBool(c);
 }
