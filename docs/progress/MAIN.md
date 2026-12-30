@@ -1,16 +1,19 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 14:05)
+## Now (30 Dec 2026, 14:10)
 
 - **The installer is repaired in main, but not on the SanDisk.** Don't install from a stick written before now onto a computer with data on it
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory. And: may the SanDisk be erased and written with today's version first?
 - **Running in agents:** SQLite, repairs to its file layer
-- **Being designed:** 9b step 2, replacing kernel and system folder together, with going back (branch `claude/swap`). Codex checks the draft before any code is written
+- **Waiting for Steve:** where the two copies of the system go, for safe updates: [the choice](../UPDATE-SWAP.md#for-steve)
+- **Codex:** a test tool that cuts the power after every write (`codex/powercut`)
 - **Next here:** the rest of 10a; then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
 ## Log
+
+**30 Dec, 14:10. Safe updates: the first design is dropped, before any code.** Codex reviewed it and I checked its main points in the source. The idea was to rename the new system into place. But CalicOS can't rename a folder, the UEFI loader reads its kernel from another partition, and without the system folder the repair code can't run. The [new design](../UPDATE-SWAP.md) keeps two systems side by side, and a small record says which one starts.
 
 **30 Dec, 14:05. Installer repairs merged.** Tested in QEMU on a 40 GB disk with a Windows-style layout:
 
