@@ -6,8 +6,8 @@ U0 BgT(I64 n)
   for (i=0;i<20;i++) {
     "bgtest %d ",n;
     Yield;
-    '' 'l' 'i' 'n' 'e';
-    " %d \$$FG,4\$$red\$$FG\$$ 5\$$\$$\n",i;
+    PutChars('line');	//One character at a time
+    " %d $$FG,4$$red$$FG$$ 5$$$$\n",i;
     Sleep(5);
   }
 }
