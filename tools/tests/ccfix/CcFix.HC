@@ -95,8 +95,9 @@ U8 cf_s5[2][10]={"one","three"};
 U0 CfShort()
 {
   static U8 st[40]="static";
+  U32 *p=&cf_s2[0];	//Casting the array itself would read its contents
   CfCheck("short string",CfFill(cf_s1,8,32)+StrCmp(cf_s1,"KREV-dev"),0);
-  CfCheck("long string is cut",*cf_s2(U32 *),'abcd');
+  CfCheck("long string is cut",*p,'abcd');
   CfCheck("string that fits",StrCmp(cf_s3,"1234567"),0);
   CfCheck("string in a class",CfFill(cf_s4.a,2,12)+cf_s4.n,7);
   CfCheck("strings in rows",CfFill(cf_s5,3,10)+CfFill(cf_s5,15,20)+

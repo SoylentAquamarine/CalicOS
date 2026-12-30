@@ -7,4 +7,4 @@
 #include "/System/Kernel/KernelC.HH"
 #exe {Option(OPTf_EXTERNS_TO_IMPORTS,OFF);};
 
-I64 cfb_tab[1]={&StrLen};
+I64 cfb_tab[1]={&FileRead};
