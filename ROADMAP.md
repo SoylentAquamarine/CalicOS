@@ -11,7 +11,7 @@ This page has the order. The details are in these documents. Before starting an 
 | Plan | Roadmap item | State, 29 December 2026 |
 |---|---|---|
 | [Building CalicOS](docs/BUILD.md), [source tree](docs/SOURCE-TREE.md) | Priority One | Works. Check on the real machines left |
-| [Video](docs/VIDEO.md) | 2, 14 | Partly built |
+| [Video](docs/VIDEO.md) | 2, 10a, 14 | Partly built. Chip drivers on hold |
 | [Network guide](docs/network/README.md), [design](docs/network/DESIGN.md), [security](docs/network/SECURITY.md), [firewall](docs/network/FIREWALL.md) | 3, 5 | Built. Some tests and the review left |
 | [Security tests](docs/SECURITY-TESTS.md) | 3, 5 | First round done on the MacBook. List of hardening left |
 | [Protection: ring 3, accounts, login](docs/PROTECTION.md), [ring 3 notes](docs/ring3/README.md) | 9, 11c, 13 | Ring 3 in the kernel, tested in QEMU. Accounts not started |
@@ -74,7 +74,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 ## Next, in this order
 
 1. [x] **Drivers for VirtualBox's hardware.** See [VirtualBox hardware sweep](#virtualbox-hardware-sweep).
-2. [ ] **Video.** The display driver and graphics layer, higher resolution and full colour. Built in VirtualBox first, then brought to the HP and the MacBook Pro. See [docs/VIDEO.md](docs/VIDEO.md).
+2. [ ] **Video.** The graphics layer is built, and every machine draws on the screen its firmware sets up. The rest is item 10a. **Drivers for particular graphics chips are on hold** (Steve, 30 December 2026). See [docs/VIDEO.md](docs/VIDEO.md).
    - [x] MacBook Pro draws at its full 1440x900 (27 December 2026)
    - [ ] MacBook trackpad: tap to click and two-finger scrolling. Today only a firm press clicks, because it runs in the plain USB mouse mode; needs a driver for Apple's own touch reports. Found 29 Dec: USB control requests sent from a program over SSH while the mouse reports run froze the MacBook, so the driver goes into the kernel's USB code (DskUsb.HC), tried with the try-once kernel. Plan: switch the trackpad to its raw mode (SET_REPORT 0x300 on interface 0, byte 0 = 1, as Linux's bcm5974 does), read finger reports from the trackpad interface, move the pointer from one finger, scroll from two, click from the button bit; back to mouse mode if anything fails. Each try needs Steve at the MacBook to touch the trackpad
 3. [ ] **Firewall** (built 27 Dec 2026: `src/System/Network/Fw.HC`, Settings > Firewall, rules in `C:/etc/Firewall.TXT`. Running in VirtualBox, on the HP and on the MacBook Pro since 28 Dec. No outer firewall on the Arch laptop: Steve said no on 28 Dec 2026, so leave the laptop alone), with its own icon in Settings. A whitelist in both directions: nothing gets in except SSH from the home network, and programs can only reach places on the list, such as the time and update servers. It replaced the temporary fence. Left to do: the million-packet tests, and expiry times for remembered conversations. See [docs/network/FIREWALL.md](docs/network/FIREWALL.md).
@@ -110,6 +110,11 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] A USB drive icon on the desktop for each drive letter while a stick is in (29 Dec, in QEMU): at the right edge, gone when the stick is pulled; double-click or right-click opens it
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
    - [x] A cat on the Start button instead of the temple
+10a. [ ] **Video, as far as it goes without chip drivers** (Steve, 30 December 2026). Straight after the standard window, because both change the same drawing code. Doom and the Atari emulator need the colours. Steps in [docs/VIDEO.md](docs/VIDEO.md#steps-in-order).
+   - [ ] Full colour: check the test picture that already runs on the MacBook, then use it in the desktop, windows and icons. Old programs keep their 16 colours
+   - [ ] Higher resolution everywhere, the HP included. A size that doesn't work goes back by itself
+   - [ ] Faster screen updates: redraw only what changed, and measure it
+   - [ ] The Display page in the Control Panel, with its help page. A new size takes a restart, and the page says so
 11. [ ] **PAUSED: the ELF environment, and all borrowed C** (Steve, 29 December 2026). Don't start it. As much as possible is written in Calico C, because that is part of the charm of this project. The plan is kept for later: the loader, the C library and the system calls. See [docs/PROTECTION.md](docs/PROTECTION.md#steps) and [Running programs written in C](#running-programs-written-in-c).
 11a. [ ] **Grow Calico C** (was item 21; moved up on 29 December 2026, because SQLite and most of what follows need it). Old programs keep working exactly as before. One compiler change at a time, each tested by building the compiler with itself. See [docs/CALICO-C.md](docs/CALICO-C.md).
    - [ ] First the safety test: save the machine code of every original program, to compare after each change

@@ -1,6 +1,8 @@
 # Video and windows: roadmap
 
-Status, 29 December 2026: partly built, see the steps. The rest is skipped for now, and the firewall is built. The windows and desktop come after the other foundations. See the order in [ROADMAP.md](../ROADMAP.md).
+Status, 29 December 2026: partly built, see the steps. The rest is roadmap item 10a, after the standard window.
+
+**Decided by Steve, 30 December 2026:** get as far as possible without drivers for particular graphics chips. Step 6 and all chip drivers are on hold. We keep the screen the firmware sets up: full resolution and full colour, but a new size takes a restart, and the processor does the drawing. The windows and desktop come after the other foundations. See the order in [ROADMAP.md](../ROADMAP.md).
 
 **Goal:** a sharper, larger desktop with proper windows, on both the HP and the 2009 MacBook Pro. Get the most out of one simple driver that works on both before writing one for a particular graphics chip.
 
@@ -68,7 +70,7 @@ This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#
 3. [ ] **Higher resolution.** Mostly done, 27 Dec 2026: the kernel draws at the size the loader passes (`draw_w`/`draw_h`, from VIDEO.TXT or the Display window), or the framebuffer's own size. The MacBook Pro runs at 1440x896, all programs and the desktop full screen. The new loader is on the MacBook since 28 Dec 2026 (the firmware starts `System/Library/CoreServices/boot.efi`, not `EFI/BOOT/BOOTX64.EFI`), with boot options 4 and 5. Left to do: try the Display window's size slider there, and a test that a size which fails goes back by itself. Aim: the loader picks the screen's own size, or one saved in Settings, instead of 640x480. A choice that doesn't work must go back to 640x480 by itself, like the try-once kernel does.
 4. [ ] **Full colour.** Started 27 Dec 2026: `src/System/Adam/Gr/GrDisp.HC` has a 32-bit layer (`gr32`) and `Gr32Rect`, `Gr32Plot`, `Gr32VGrad`, `Gr32HGrad`, `Gr32Blot`, `Gr32Mix`. A screen pixel set to `TC_MARK` (0x80) shows the layer's colour, so windows drawn on top cover it as usual; on VGA the nearest of the 16 colours is drawn. It compiled and ran on the MacBook (`Gr32On` 1, update still 0.38 ms), but the demo picture hasn't been checked yet. Next: check it, then use it in the desktop. 32-bit colour for new drawing. The 16 colours stay for old programs.
 5. [ ] **Faster updates.** Started 27 Dec 2026: the framebuffer update skips 8 unchanged pixels with one compare. MacBook Pro, 1440x896, unchanged screen: 3.68 ms down to 0.38 ms a frame. Redraw only the parts that changed. Look at write-combining memory for the framebuffer. Measure before and after.
-6. [ ] **The first chip driver:** one VirtualBox video card, found by its PCI number. Proves that a chip driver plugs in under the graphics layer, and that we fall back to the framebuffer when it fails. Write down the procedure.
+6. **On hold.** The first chip driver: one VirtualBox video card, found by its PCI number. Proves that a chip driver plugs in under the graphics layer, and that we fall back to the framebuffer when it fails. Write down the procedure.
 7. [ ] **Window manager.** Move, resize, overlap, minimise, switch between programs, with mouse and keyboard working everywhere. Gets its own design first.
 8. [ ] **Desktop.** Move the classic desktop onto it, with a working taskbar, and fonts and icons that suit a larger screen.
 9. [ ] **Display page in Settings**, a help page, and a guide.
@@ -84,9 +86,11 @@ This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#
 10. [ ] **Know the real screens.** Step 1 again, on both machines. It is quick and only reads, so it can be done at any time.
 11. [ ] **Run steps 2 to 5 there** as each one passes in VirtualBox, using the try-once kernel, so a failure goes back to the old one.
 12. [ ] **Window manager and desktop** on both machines.
-13. [ ] **Decide about chip drivers**, using the measurements. See below.
+13. **On hold.** Decide about chip drivers, using the measurements. See below.
 
-## Chip drivers for the real machines: later, and only if we need them
+## Chip drivers for the real machines: on hold
+
+Kept for later. If it is ever started, the MacBook's NVIDIA chip and only changing the resolution would be the first small step.
 
 Both would bring live resolution changes and faster drawing. Neither is needed for the steps above.
 
