@@ -115,6 +115,13 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] Higher resolution everywhere, the HP included. A size that doesn't work goes back by itself
    - [ ] Faster screen updates: redraw only what changed, and measure it
    - [ ] The Display page in the Control Panel, with its help page. A new size takes a restart, and the page says so
+10b. [ ] **Finish the renaming** (Steve, 30 December 2026). The names are decided in [REBRAND.md](REBRAND.md#approved-terminology-decisions); the work inside the source is mostly still to do. Here, before Calico C grows (11a), because later every new file makes it bigger. Do it while no other branch is changing the same files, or merge those first.
+   - [ ] **HolyC → Calico C, and its compiler is the Calico C compiler.** 122 places left in 41 source files on 30 December, mostly help pages and comments. The help page `HolyC.DD` becomes `CalicoC.DD`, with every link to it. This is the easy one: do it first
+   - [ ] The compiler says its name and version, the same number as the changelog
+   - [ ] Then, one name at a time: Adam → init (360 places in 119 files), Seth → kworker (27 in 7), RedSea → CalicoFS (190 in 58), and the leftovers of Psalmody → Calico Music (210 in 19). The numbers and labels written on disks don't change
+   - [ ] What is left of the God features comes out, as decided (185 places in 24 files, not all of them in the features themselves)
+   - The credit stays: the About page and the language guide say Calico C is based on HolyC, made by Terry A. Davis for TempleOS. Files ending in `.HC` keep that ending
+   - After each name: the system builds itself, starts, and the old programs still compile
 11. [ ] **PAUSED: the ELF environment, and all borrowed C** (Steve, 29 December 2026). Don't start it. As much as possible is written in Calico C, because that is part of the charm of this project. The plan is kept for later: the loader, the C library and the system calls. See [docs/PROTECTION.md](docs/PROTECTION.md#steps) and [Running programs written in C](#running-programs-written-in-c).
 11a. [ ] **Grow Calico C** (was item 21; moved up on 29 December 2026, because SQLite and most of what follows need it). Old programs keep working exactly as before. One compiler change at a time, each tested by building the compiler with itself. See [docs/CALICO-C.md](docs/CALICO-C.md).
    - [ ] First the safety test: save the machine code of every original program, to compare after each change

@@ -60,7 +60,8 @@ The language of CalicOS. **Version 0.1 is a direct copy of HolyC as it is in Tem
 - [x] Change the name in this project: documents, website, comments, the desktop and the SSH greeting (28 December 2026)
 - Review terminology in `src/System/Help` and the compiler directly. Preserve embedded pictures when editing document text.
 - [ ] The compiler can say its version, the same number as the newest entry in the changelog
-- [ ] Change the code names inside the compiler together with the other internal renames, not before
+- [ ] Change the code names inside the compiler together with the other internal renames: [roadmap](ROADMAP.md) item 10b
+- The compiler is called the **Calico C compiler** (Steve, 30 December 2026)
 - [ ] Suggested, not decided: new files end in `.TC`. Files ending in `.HC` go on working without a change. Nothing old is renamed
 - [ ] **Always give credit:** the About page and the language guide say that Calico C is based on HolyC, made by Terry A. Davis for TempleOS. Historical texts and TempleOS's own programs keep the word HolyC
 - [ ] Before the first language addition, write down what HolyC is today and make a test for it, so every addition is checked against the old programs
@@ -75,7 +76,7 @@ The language of CalicOS. **Version 0.1 is a direct copy of HolyC as it is in Tem
 > - Adam → init. Seth → kworker.
 > - RedSea → CalicoFS. The on-disk format, partition type 0x88 and the disc label `TempleOS RedSea` do not change.
 > - **HolyC → Calico C** (`CalicoC` in code). Steve, 28 December 2026 (named Tabby C at first, Calico C since 29 December), because the language is going to be extended. This replaces "HolyC stays" here and below. See [Calico C](#calico-c).
-> - Psalmody → Music Editor (`MusicEditor` in code).
+> - Psalmody → Calico Music (`CalicoMusic` in code). Steve, 29 December 2026; it was Music Editor before.
 > - The God, Holy Spirit and random word, passage, song and doodle features are removed, not renamed. So are HSNotes.DD, Vocab.DD, Bible.TXT and all Bible links.
 
 - God (subsystem name) → Randomizer. Apply consistently to the subsystem; individual function names remain subject to review.
