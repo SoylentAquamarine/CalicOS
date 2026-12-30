@@ -351,6 +351,7 @@ public extern CDrv *DrvChk(CDrv *dv,Bool except=TRUE);
 public extern U0 DrvDel(CDrv *dv);
 public extern Bool DrvLock(CDrv *dv);
 public extern CDrv *DrvMakeFreeSlot(U8 drv_let);
+public extern I64 DrvId(U8 drv_let=0);
 public extern U8 *DrvModelNum(U8 drv_let=0);
 public extern U8 DrvNextFreeLet(U8 first_drv_let='C');
 public extern U8 *DrvSerialNum(U8 drv_let=0);

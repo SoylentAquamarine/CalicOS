@@ -994,6 +994,10 @@ Bool UsbStorInit(CUsbDev *d)
     return FALSE;
   }
   d->blks=UsbBE32(d->buf)+1;
+  if (UsbBE32(d->buf)==0xFFFFFFFF) {//Our commands can't reach further, and its end is unknown
+    UsbLog("USB disk: over 2 TB, unsupported\n");
+    return FALSE;
+  }
   if (UsbBE32(d->buf+4)!=BLK_SIZE) {
     UsbLog("USB disk: block size %d unsupported\n",UsbBE32(d->buf+4));
     return FALSE;
@@ -1362,7 +1366,8 @@ CDrv *UsbDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)
     UsbLog("USB %C: its first block can't be read, not mounted\n",l);
     return NULL;
   }
-  if (pt==MBR_PT_REDSEA || br.signature==MBR_PT_REDSEA) {
+  no_warn pt;	//What is on it counts, not the type: Fmt to FAT32 leaves that alone
+  if (br.signature==MBR_PT_REDSEA) {
     dv->fs_type=FSt_REDSEA;
     RedSeaInit(dv);
   } else {

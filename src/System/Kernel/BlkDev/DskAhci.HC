@@ -334,7 +334,7 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
     "AHCI %C: exFAT read-only, offset %d size %d\n",l,offset,size;
     return dv;
   }
-  if (pt==MBR_PT_REDSEA || br.signature==MBR_PT_REDSEA) {
+  if (br.signature==MBR_PT_REDSEA) {	//Not by pt: Fmt to FAT32 leaves that alone
     dv->fs_type=FSt_REDSEA;
     RedSeaInit(dv);
   } else {
