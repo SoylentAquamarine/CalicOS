@@ -133,7 +133,8 @@ public U0 ACInit(U8 *mask=NULL)
   AutoComplete;
   while (LBts(&ac.flags,ACf_INIT_IN_PROGRESS))
     Yield;
-  if (DrvIsWritable && FileFind(ACD_DEF_FILENAME_Z) &&
+//Not in safe mode: unpacked it is 26 MB, too much for its 128 MB.
+  if (sys_boot_blk!=3 && DrvIsWritable && FileFind(ACD_DEF_FILENAME_Z) &&
 	!FileFind(ACD_DEF_FILENAME)) {
     if (bd->type!=BDT_RAM) {
       start_flag=FALSE;
