@@ -20,7 +20,7 @@ Built with the shared toolkit.
 - [ ] Claude can explain, write and fix code. It shows each change and waits for a yes
 - [ ] Git: see changes, commit, get and send
 
-Calico C is CalicOS's name for HolyC, Terry A. Davis's language. Version 1.0 is a direct copy of it. See [REBRAND.md](../REBRAND.md#calico-c).
+Calico C is CalicOS's name for HolyC, Terry A. Davis's language. Version 0.1 is a direct copy of it. See [REBRAND.md](../REBRAND.md#calico-c).
 
 ## How to read the lists
 

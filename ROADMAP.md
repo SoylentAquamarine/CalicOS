@@ -20,7 +20,7 @@ This page has the order. The details are in these documents. Before starting an 
 | [UEFI loader in Calico C](docs/CALICO-C-UEFI.md), its tests [M1](docs/CALICO-C-M1.md) and [M2](docs/CALICO-C-M2.md), [compiler changelog](docs/CALICO-C-CHANGELOG.md) | 11a | M1 and M2 work in QEMU |
 | [SQLite in Calico C](docs/SQLITE-PORT.md) | 11b | Not started |
 | [Control Panel and settings files](docs/CONTROL-PANEL.md) | 12, 15 | Settings files moved, the rest not started |
-| [IPv4 upgrade](docs/IPV4-UPGRADE.md) | 15a | Proposed. Steve hasn't approved it |
+| [IPv4 upgrade](docs/IPV4-UPGRADE.md) | 15a | Approved 29 December 2026. Not started |
 | [Development section](docs/DEVELOPMENT.md) | 22 | Plan. The parts made in C wait |
 | [Python in Calico C](docs/PYTHON-INTERPRETER.md) | 22a | Plan |
 | [Sharing between computers](docs/SHARING.md) | 23 | Plan |
@@ -120,7 +120,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 13. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real (11c). The encryption for the store must be in Calico C too: Monocypher, named in the plan, is C. See [docs/PROTECTION.md](docs/PROTECTION.md).
 14. [ ] **The desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
 15. [ ] **Control Panel applets.** A window with real controls for every setting that is in `C:/etc`, all listed in the Control Panel. The mouse first. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md).
-15a. [ ] **IPv4 upgrade. Proposed, not approved by Steve yet.** Its first phase (broken-up packets, limits on memory) belongs before the browser. See [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md).
+15a. [ ] **IPv4 upgrade.** Approved by Steve, 29 December 2026. Phase 1 (broken-up packets, limits on memory) is done before the browser (17). Phases 2 and 3 follow. Phase 4 (IPsec and the like) stays optional and for later, as the plan says. See [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md).
 16. [ ] **Encryption (TLS)**, in Calico C, because borrowed C is paused. The browser, email and Claude directly from CalicOS (17, 18, 20) need it. **Its design needs Steve's yes.** Suggested: translate a small, proven library instead of inventing one, reuse the encryption already written for our SSH server, and have it reviewed and attacked before it carries a password. Candidates to translate are in [THIRD-PARTY.md](THIRD-PARTY.md).
 17. [ ] **Web browser**, simple: text, links, pictures. Runs in ring 3 only (11c).
 18. [ ] **Email.** Needs encryption, because it uses passwords.
