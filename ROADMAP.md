@@ -388,6 +388,22 @@ Sizes were counted on 30 December 2026 and are rough.
 - Run the original on Linux and ours on CalicOS with the same input, and compare
 - Tell the original project when it works, before posting about it anywhere else
 
+## Programs to write
+
+Steve, 30 December 2026: programs we write ourselves in Calico C, from the start, because that is easier or more fun than converting one. Programs that already have their own item, such as the browser, email and the editor, stay there.
+
+- [ ] **Atari 2600 emulator.** CalicOS is taking the place of Steve's Batocera game box, so it should be fun to use. The console is three chips: a small processor (6507), the picture and sound chip (TIA), and a chip with 128 bytes of memory, timers and the joystick ports (RIOT). The best-known emulator, [Stella](https://github.com/stella-emu/stella), is large and in C++, so writing our own is less work than converting it
+  1. [ ] The processor, checked with free 6502 test programs
+  2. [ ] The picture, drawn line by line at the right moment. This is the hard part: games change the picture while it is being drawn
+  3. [ ] Joystick from the keyboard, and the console's switches. Real controllers wait for the USB controller driver
+  4. [ ] Sound, two voices
+  5. [ ] Larger cartridges, which swap parts of their memory in and out
+  6. [ ] A window to pick a game from, full screen, pause, and saving where you are
+
+  - **Finished when** a set of free homebrew games plays at full speed, with the same picture as Stella on Linux
+  - **Games:** only free homebrew ones come with CalicOS, with their makers' permission. Old commercial games are still under copyright, even when nobody sells them. Steve's own stay on his disk, never in the repository
+  - **Written fresh** from the hardware's documentation. If any of Stella's code is used, the emulator becomes GPL 2 as well
+
 ## Developer platform and AI
 
 Steve's aim, 27 December 2026: CalicOS is a platform for developers. It should work as a shell for AI development, with AI available inside other programs, SSH connections to other machines, and access to what developers need.
