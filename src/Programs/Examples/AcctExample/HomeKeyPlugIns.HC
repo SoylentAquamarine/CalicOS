@@ -233,10 +233,10 @@ Bool MyPutKey(I64 ch,I64 sc)
 	return TRUE;
       case 'P':
 	if (sc&SCF_KEY_DESC)
-	  KeyDescSet("Cmd /Psalmody");
+	  KeyDescSet("Cmd /CalicoMusic");
 	else
 	  PopUp("#include \"::/Programs/CalicoMusic/Load\";"
-		"Psalmody(\"~/Sup3/Sup3Hymns\");");
+		"CalicoMusic(\"~/Sup3/Sup3Hymns\");");
 	return TRUE;
 
 	//Ins your own ALT-key plug-ins

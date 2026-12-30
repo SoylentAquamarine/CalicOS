@@ -227,7 +227,7 @@ $IV,1$----09/29/16 10:13:14----$IV,0$
 
 $IV,1$----09/27/16 12:40:21----$IV,0$
 * Added $LK,"SndRst",A="MN:SndRst"$().
-* Got rid of crappy reverb in $LK,"::/Programs/CalicoMusic/PsalmodyMain.HC"$.
+* Got rid of crappy reverb in $LK,"::/Programs/CalicoMusic/MusicMain.HC"$.
 
 $IV,1$----09/27/16 11:09:25----$IV,0$
 * Improved $LK,"::/System/Tests/OSTestSuite.HC"$.
