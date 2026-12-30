@@ -69,11 +69,7 @@ CDirEntry *ExDrives(U8 *drives)
   I64 i,usb=0,(*usb_let)();
   CBlkDev *bd=NULL;
   U8 *kind;
-  CHashExport *e=HashFind("UsbLet",Fs->hash_table,HTT_EXPORT_SYS_SYM);	//Declared by Once.HC only
-  if (e) {
-    usb_let=e->val;
-    usb=(*usb_let)();
-  }
+  if (usb_let=FMKernelFun("UsbLet")) usb=(*usb_let)();	//Declared by Once.HC only
   if (usb) {
     dv=Let2Drv(usb);
     bd=dv->bd;

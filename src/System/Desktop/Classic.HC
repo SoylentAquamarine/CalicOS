@@ -1063,7 +1063,7 @@ U0 ClassicDesk()
     while (TRUE) {
       if (cdBinLook) {
         cdBinLook=FALSE;
-        BinCount;
+        BinCount(TRUE);
       }
       msg=GetMsg(&x,&y,1<<MSG_KEY_DOWN+1<<MSG_DESK_CLICK+1<<MSG_WIN_CONTEXT);
       if (msg==MSG_DESK_CLICK) msg=MSG_MS_L_UP;

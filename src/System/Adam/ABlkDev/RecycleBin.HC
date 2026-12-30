@@ -13,19 +13,15 @@ I64 bin_count=0;	//In all the bins, for the desktop's picture
 
 Bool BinMove(U8 *src,U8 *dst)
 {//FileMove. The build's first stage compiles this on the seed kernel, which doesn't have it.
-  CHashExport *e=HashFind("FileMove",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   Bool (*move)(U8 *src,U8 *dst);
-  if (!e) return FALSE;
-  move=e->val;
+  if (!(move=FMKernelFun("FileMove"))) return FALSE;
   return (*move)(src,dst);
 }
 
 Bool BinUnname(U8 *name)
 {
-  CHashExport *e=HashFind("FileUnname",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   Bool (*unname)(U8 *name);
-  if (!e) return FALSE;
-  unname=e->val;
+  if (!(unname=FMKernelFun("FileUnname"))) return FALSE;
   return (*unname)(name);
 }
 
@@ -167,13 +163,14 @@ Bool BinListSave(I64 let,I64 num=0,U8 *path=NULL)
   return res;
 }
 
-U0 BinCount()
-{//Look in all the bins again, for the desktop's picture.
+U0 BinCount(Bool repair=FALSE)
+{//Look in all the bins again, for the desktop's picture. repair: at the start, and for a new stick.
   I64 let,n=0;
   CDirEntry *head;
   Bool old=Silent;
   for (let='A';let<='Z';let++)
     try {
+      if (repair) BinRepair(let);
       head=BinRead(let);
       n+=LinkedLstCnt(head);
       BinFree(head);
