@@ -119,7 +119,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [~] Full colour: the test picture is checked, and the lettering of the desktop, taskbar and window titles uses it (30 Dec, in QEMU). So do the icons of the desktop, the Start menu and Files. Settings and Hardware too. Left: the rest of the windows. Old programs keep their 16 colours
    - [ ] Higher resolution everywhere, the HP included. A size that doesn't work goes back by itself
    - [~] Faster screen updates: redraw only what changed, and measure it. 30 Dec, in QEMU: a quiet frame takes about half the time (1.7 ms at 1920x1080). Left: measure on the HP and the MacBook
-   - [ ] The Display page in the Control Panel, with its help page. A new size takes a restart, and the page says so
+   - [x] The Display page in the Control Panel, with its help page (30 Dec, in QEMU). A new size takes a restart, and the page says so. A size nobody confirms goes back by itself
 10b. [ ] **Finish the renaming** (Steve, 30 December 2026). The names are decided in [REBRAND.md](REBRAND.md#approved-terminology-decisions); the work inside the source is mostly still to do. Here, before Calico C grows (11a), because later every new file makes it bigger. Do it while no other branch is changing the same files, or merge those first.
    - [ ] **HolyC → Calico C, and its compiler is the Calico C compiler.** 122 places left in 41 source files on 30 December, mostly help pages and comments. The help page `HolyC.DD` becomes `CalicoC.DD`, with every link to it. This is the easy one: do it first
    - [ ] The compiler says its name and version, the same number as the changelog

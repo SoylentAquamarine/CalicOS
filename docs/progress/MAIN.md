@@ -1,15 +1,19 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 10:52)
+## Now (30 Dec 2026, 11:05)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 10
-- **Working on:** item 10a, the Display page and its help page
+- **Working on:** item 10, readable letters in the menu row and the bottom line of every window
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 11:05. Display page merged.** Smooth lettering, today's facts instead of "comes later", a Help button and a help page. 22 of 22 checks, UEFI tests.
+- *Tried in QEMU:* 800x600 chosen, restarted and kept; a 960x640 trial nobody answered went back to 800x600 by itself, about 40 seconds with the restart
+- *Not tried:* the HP and the MacBook
 
 **30 Dec, 10:52. Faster screen updates merged.** A frame with nothing changing: 1.1 to 0.6 ms at 640x480, 3.6 to 1.7 ms at 1920x1080 (QEMU; not yet measured on the HP or MacBook). 22 of 22 checks, UEFI tests. Table in docs/VIDEO.md.
 - *How it was checked:* after each action the screen was compared with a forced full redraw; only the blinking cursor differed
