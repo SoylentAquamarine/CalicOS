@@ -1,16 +1,32 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 13:43)
+## Now (30 Dec 2026, 14:05)
 
-- **Do NOT run the installer on the HP or any computer with data on it** until the repairs below are merged
+- **The installer is repaired in main, but not on the SanDisk.** Don't install from a stick written before now onto a computer with data on it
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory. And: may the SanDisk be erased and written with today's version first?
-- **Testing:** the repaired installer on a disk with a Windows-style layout, side by side with last night's; then SATA, then merge (branch `claude/install`, with Codex's repairs in it)
 - **Running in agents:** SQLite, repairs to its file layer
-- **Next here:** the rest of 10a; 9b step 2 (safe swap); then the rest of 10b (renaming)
+- **Next here:** 9b step 2 (safe swap); the rest of 10a; then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
-- **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB repairs above all. Also open: the installer
+- **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
 ## Log
+
+**30 Dec, 14:05. Installer repairs merged.** Tested in QEMU on a 40 GB disk with a Windows-style layout:
+
+| | Installer until today | Repaired |
+|---|---|---|
+| Old Windows partition table | both copies left on the disk | both gone |
+| Shown before YES | "Everything on that disk will be erased" | model, serial number, what is on it |
+| NVMe disk starts on its own | not tested | UEFI and BIOS |
+| SATA disk starts on its own | not tested | UEFI |
+| Two NVMe disks | not tested | refuses |
+| A block that can't be written, in a file or in the file table | not tested | stops and says so |
+
+- *The files on the new disk* are the same as on the stick: 875 on C, 865 on D. The old installer said 1885, because it counted folders too
+- *The version merged:* 24 of 24 start-up checks and all 51 loader cases. The compiler, UEFI, M5, M6 and M7 tests ran on the build before it, which differs only in the spaces after a disk's name and in a test
+- *Not tested:* real hardware; a stick swapped while "Format?" is on the screen; the older disk tools' repairs (old ATA partitioner, letters after deleting a partition, a second disk's boot menu) beyond compiling and the normal tests
+- *Left over:* the "Zeroing" bar stays on the screen when formatting fails
+- *A wrong alarm of mine:* the first bad-block test hit a block that nothing used, so "Installed" was right
 
 **30 Dec, 13:43. Codex's repairs to the older disk tools are in the installer branch; the full test ran on both together.** Start-up checks 24 of 24, compiler, UEFI, M5 134, M6 141, M7 11: all passed. M4: 48 of 51.
 - *The three that failed* were the ones about the start entry in the PC's firmware, two of them new. The test demands that our loader does exactly what the old C loader did, and here it is meant to do better. The test now allows that and checks that another system's entry isn't written to. Those three pass
