@@ -1,0 +1,31 @@
+$WW,1$$FG,5$Experimental exFAT reader$FG$
+
+Use a cleanly unmounted, trusted test disk. CalicOS mounts exFAT read-only. It cannot repair a damaged volume. Missing or invalid entries can leave a listing incomplete.
+
+Run $LK,"DiskRep",A="MN:DiskRep"$; and $LK,"DrvRep",A="MN:DrvRep"$; to find the disk and drive letter. AHCI checks whole disks, primary MBR partitions of type 07 hex and basic data partitions in the first 16 standard GPT entries. NTFS also uses type 07. A signature in DiskRep does not guarantee the volume will mount.
+
+For an unattached volume, use the disk and partition numbers from DiskRep. For example, Mount(2,0); selects a whole disk and Mount(2,1); selects partition 1. See $LK,"Disk Manager",A="FI:::/System/Help/DiskManager.DD"$.
+
+Replace E with the exFAT letter.
+
+$FG,2$Dir("E:/*");
+Cd("E:/Sub");
+Dir;
+$FG$
+Exact lookups ignore case using the volume's up-case table. The reader handles ASCII names and skips names unsafe for directory links. Shell mask and path rules still apply. Recursive listings stop after 48 levels.
+
+$FG,5$Reading files$FG$
+
+FileRead accepts files smaller than 2 GiB that fit in memory. Use FBlkRead for larger files. Each block is 512 bytes. The last block has zero padding. Reads beyond the initialized part of a file return zeros.
+
+$FG,2$CFile *f=FOpen("E:/Sub/Chain.bin","r");
+U8 buf[512];
+if (f) {
+  "%d bytes\n",FSize(f);
+  if (FBlkRead(f,buf,0)) "%02X\n",buf[0];
+  FClose(f);
+}
+$FG$
+The reader supports revision 1.00, 512-byte sectors, one FAT, contiguous and FAT-chained streams, and standard file, stream and name entry sets. It checks the main boot checksum, allocation bits, up-case checksum, entry checksums and name hashes. It does not recover from a backup boot region. Random reads on long chains can be slow.
+
+To exclude the experimental reader, set EXFAT_ENABLE to 0 in System/Kernel/KernelA.HH and rebuild. DiskRep still identifies the signature.

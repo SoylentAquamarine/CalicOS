@@ -276,7 +276,19 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
     "AHCI %C: HFS+ read-only, offset %d size %d\n",l,offset,size;
     return dv;
   }
-  AhciXfer(a,&br,offset,1,FALSE);
+  if (!AhciXfer(a,&br,offset,1,FALSE)) {
+    dv->dv_signature=0;
+    return NULL;
+  }
+  if (pt==MBR_PT_NTFS || !MemCmp((&br)(U8 *)+3,"EXFAT   ",8)) {
+    if (!ExFatInit(dv)) {
+      DskCacheInvalidate(dv);
+      dv->dv_signature=0;
+      return NULL;
+    }
+    "AHCI %C: exFAT read-only, offset %d size %d\n",l,offset,size;
+    return dv;
+  }
   if (pt==MBR_PT_REDSEA || br.signature==MBR_PT_REDSEA) {
     dv->fs_type=FSt_REDSEA;
     RedSeaInit(dv);
@@ -296,6 +308,11 @@ U8 ahci_gpt_basic[16]={0xA2,0xA0,0xD0,0xEB,0xE5,0xB9,0x33,0x44,0x87,0xC0,0x68,0x
 //the Mac install is one FAT32 partition of this type, so the firmware boots it as it would a
 //Mac's own EFI partition. Leave other EFI partitions alone.
 U8 ahci_gpt_esp[16]={0x28,0x73,0x2A,0xC1,0x1F,0xF8,0xD2,0x11,0xBA,0x4B,0x00,0xA0,0xC9,0x3E,0xC9,0x3B};
+
+Bool AhciForeign(I64 pt)
+{//Linux, Mac and exFAT partitions: read-only, letters from L up.
+  return pt==0x83 || pt==0xAF || pt==MBR_PT_NTFS;
+}
 
 I64 AhciMountDisk(I64 k)
 {
@@ -350,6 +367,11 @@ I64 AhciMountDisk(I64 k)
     return 0;
   }
   if (!l) return 0;
+  if (!MemCmp((&mbr)(U8 *)+3,"EXFAT   ",8)) {
+    if (!(l=NVKNextLet('L'))) return 0;
+    bd->first_drv_let=l;
+    return ToBool(AhciDrvAdd(bd,a,l,0,a->blks,0,MBR_PT_NTFS));
+  }
   if (FATBits(&mbr,a->blks)) {
     AhciDrvAdd(bd,a,l,0,a->blks,0,0);
     return 1;
@@ -370,7 +392,7 @@ I64 AhciMountDisk(I64 k)
       if (!res) bd->first_drv_let=l;
     }
     pt=mbr.p[i].type;
-    if ((pt==0x83 || pt==0xAF)==(j>=4) && (pt==0x83 || pt==0xAF || pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
+    if (AhciForeign(pt)==(j>=4) && (AhciForeign(pt) || pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
           pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
 	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
@@ -398,6 +420,9 @@ I64 AhciMountDisk(I64 k)
 	pt=0;
 	if (!MemCmp(e,ext_gpt_linux,16)) pt=0x83;
 	if (!MemCmp(e,ahci_gpt_hfs,16)) pt=0xAF;
+	if (!pt && fl>0 && fl<a->blks && !MemCmp(e,ahci_gpt_basic,16) &&
+	      AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
+	      !MemCmp(g+BLK_SIZE*5+3,"EXFAT   ",8)) pt=MBR_PT_NTFS;
 	if ((pt!=0)==(j>=entries) && fl>0 && ll>=fl && ll<a->blks && (pt || !MemCmp(e,ahci_gpt_basic,16) ||
 	      (!MemCmp(e,ahci_gpt_esp,16) && AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
 	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5))) &&

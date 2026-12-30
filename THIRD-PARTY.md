@@ -10,6 +10,12 @@ Rule: nothing by someone else goes into this project before it has a row here, w
 
 The drivers, network, settings and help pages were written for this project, from public standards and hardware manuals. No code was copied from other projects.
 
+## Experimental exFAT reader
+
+Patent and licensing review remains open. Before public distribution, determine what applies to CalicOS and record the result here. Microsoft's [2019 announcement](https://opensource.microsoft.com/blog/2019/08/28/exfat-linux-kernel/) concerned exFAT in Linux and the Open Invention Network agreement for Linux. Do not assume that protection extends to CalicOS. Experimental status and read-only access do not waive this review.
+
+The format reference is Microsoft's [exFAT specification](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification). No Linux driver code was imported. Host tests optionally invoke a separately installed mkfs.exfat from exfatprogs. Set EXFAT_ENABLE to 0 in src/System/Kernel/KernelA.HH to exclude the reader from the build.
+
 ## Being considered
 
 | What | For | Licence | Checked? | What it asks |

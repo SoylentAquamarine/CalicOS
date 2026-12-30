@@ -93,7 +93,13 @@ U8 *DiskProbe(CBlkDev *bd,CDiskVolume *v)
 {
   U8 b[512],*s;
   if (!DiskRead(bd,b,v->start)) return "unreadable";
-  if (s=DiskBoot(b,v)) return s;
+  if (s=DiskBoot(b,v)) {
+    if (EXFAT_ENABLE && !StrCmp(s,"exFAT")) {
+      v->type=FSt_EXFAT;
+      return "exFAT (experimental, read-only)";
+    }
+    return s;
+  }
   if (v->size>2 && DiskRead(bd,b,v->start+2) && (s=DiskSuper(b))) {
     if (!MemCmp(s,"ext",3)) v->type=FSt_EXT;
     if (!StrCmp(s,"HFS+")) v->type=FSt_HFS;
@@ -109,7 +115,8 @@ I64 DiskFreeBlocks(CBlkDev *bd,CDiskVolume *v)
   I64 i,j,n,left=v->clusters,free=0,blk=v->fat,per=128,skip=2;
   U8 *buf;
   U32 *p;
-  if (!v->type || v->type==FSt_EXT || v->type==FSt_HFS || bd->type==BDT_ATAPI) return -1;
+  if (!v->type || v->type==FSt_EXT || v->type==FSt_HFS || v->type==FSt_EXFAT ||
+        bd->type==BDT_ATAPI) return -1;
   if (v->bits==12 || v->bits==16) {//At most 256 blocks: read the whole table
     n=((left+2)*v->bits+4095)/4096;
     buf=CAlloc(n*512+8);

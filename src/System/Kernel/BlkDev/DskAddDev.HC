@@ -139,6 +139,12 @@ I64 BlkDevAdd(CBlkDev *bd,I64 prt_num=I64_MIN,
 		  dv->prt_num=num;
 		  res++;
 		  dv->fs_type=FSt_NTFS;
+                  if (EXFAT_ENABLE && dv->drv_offset>=0 && dv->size>=24 &&
+                        dv->size-1<=bd->max_blk-dv->drv_offset) {
+                    ATAReadBlks(bd,&br,dv->drv_offset,1);
+                    if (!MemCmp((&br)(U8 *)+3,"EXFAT   ",8) && !ExFatInit(dv))
+                      dv->fs_type=FSt_UNKNOWN;
+                  }
 		  break;
 		case 5:
 		case 15:

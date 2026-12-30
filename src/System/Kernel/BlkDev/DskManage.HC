@@ -100,12 +100,14 @@ public U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type)
           ((dv->fs_type&FSG_TYPE_MASK)==FSt_REDSEA ||
            (dv->fs_type&FSG_TYPE_MASK)==FSt_FAT32 ||
            (dv->fs_type&FSG_TYPE_MASK)==FSt_EXT ||
-           (dv->fs_type&FSG_TYPE_MASK)==FSt_HFS))
+           (dv->fs_type&FSG_TYPE_MASK)==FSt_HFS ||
+           (dv->fs_type&FSG_TYPE_MASK)==FSt_EXFAT))
       return 0;
   }
   if (!l || !BlkDevChk(bd,FALSE) || bd->flags&BDF_EJECTED || start<0 || size<1 ||
         size-1>bd->max_blk-start || (bd->type!=BDT_NVME && bd->type!=BDT_ATA) ||
-        (type!=FSt_REDSEA && type!=FSt_FAT32 && type!=FSt_EXT && type!=FSt_HFS))
+        (type!=FSt_REDSEA && type!=FSt_FAT32 && type!=FSt_EXT && type!=FSt_HFS &&
+         type!=FSt_EXFAT))
     return 0;
   dv=DrvMakeFreeSlot(l);
   dv->bd=bd;
@@ -122,6 +124,8 @@ public U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type)
       RedSeaInit(dv);
     else if (type==FSt_HFS) {
       if (!HfsInit(dv)) throw('Drv');
+    } else if (type==FSt_EXFAT) {
+      if (!ExFatInit(dv)) throw('Drv');
     } else if (type==FSt_EXT) {
       if (!ExtInit(dv)) throw('Drv');
     } else {

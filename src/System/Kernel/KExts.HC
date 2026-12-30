@@ -50,7 +50,9 @@ extern Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,U8 *name,
 extern Bool HfsInit(CDrv *dv);
 extern Bool HfsFileFind(CDrv *dv,I64 dir,U8 *name,CDirEntry *_de,I64 flags);
 extern Bool ExtInit(CDrv *dv);
+extern Bool ExFatInit(CDrv *dv);
 extern Bool ExtFileFind(CDrv *dv,I64 dir,U8 *name,CDirEntry *_de,I64 flags);
+extern Bool ExFatFileFind(CDrv *dv,I64 dir,U8 *name,CDirEntry *_de,I64 flags);
 extern U0 FAT32Init(CDrv *dv);
 extern Bool FBlkRead(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1);
 extern Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1);

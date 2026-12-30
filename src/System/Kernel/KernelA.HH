@@ -2667,7 +2667,9 @@ public class CBlkDev
 #define FSt_UNKNOWN	5
 #define FSt_EXT		6
 #define FSt_HFS		7
-#define FSt_TYPES_NUM	8
+#define FSt_EXFAT	8
+#define FSt_TYPES_NUM	9
+#define EXFAT_ENABLE	1 //Experimental read-only driver
 #define FSG_TYPE_MASK	0x7FFF
 //File system type flags
 #define FStf_DISABLE	15
