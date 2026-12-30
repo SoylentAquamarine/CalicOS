@@ -353,19 +353,40 @@ Steve wants CalicOS to be able to use more existing software. Calico C is its ow
 - [ ] Try one small program, then choose bigger ones. Large Linux programs such as GParted stay out of reach: they need far more than a compiler. For disks, extend CalicOS's own partition tool instead
 - [ ] Keep [THIRD-PARTY.md](THIRD-PARTY.md) up to date: every borrowed piece, its licence, and what it asks
 
-## Programs to bring in
+## Programs to convert
 
-Steve's aim, 27 December 2026: a working set of programs people can use. Where we don't write our own, we borrow open-source ones, and never claim them as ours.
+Steve, 30 December 2026: one list of the well-loved free programs we want in Calico C, to go through one at a time. Each one brings something useful, and a finished port is worth posting on that project's own forum, which brings people to CalicOS.
 
-**Changed** (Steve, 29 December 2026): borrowed C is paused. SQLite goes ahead, translated into Calico C. BearSSL and Doom wait. The next paragraph applies only if C comes back.
+Converted means translated or rewritten in Calico C. Borrowed C stays paused. We never claim these programs as ours.
 
-All of these are written in C, so the [C library and ELF loader](#running-programs-written-in-c) come first. They can be compiled on Linux until CalicOS has its own C compiler.
+**Being worked on**
 
-- [ ] **SQLite**, a small database that other programs can use. Asked for by Steve. Translated into Calico C, item 11b: [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md). Saved data must really be on the disk when SQLite asks for that, so the storage review comes before anyone trusts it with real data
-- [ ] **BearSSL**, so the browser and email can check certificates and connect securely. This is the Encryption step above. It also needs a list of trusted certificate authorities, kept up to date, and the right time
-- [ ] **Doom**, once video and sound work. Asked for by Steve. [doomgeneric](https://github.com/ozkl/doomgeneric) is made for moving it to new systems: five functions for the screen, keys and timing. Sound is separate and harder. The program is free, but the original game's levels and pictures aren't. Use [Freedoom](https://github.com/freedoom/freedoom) for those, or a copy the user owns
+- [ ] **SQLite**, a small database other programs can use. Item 11b, done as a side job apart from the main roadmap work, plan in [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md). About 156,000 lines. Saved data must really be on the disk when SQLite asks for that, so the storage review comes before anyone trusts it with real data
 
-For every borrowed program: a row in [THIRD-PARTY.md](THIRD-PARTY.md) before any code goes in, its licence text on the disk, and its authors named where people see it, such as an About page.
+**Wanted, in the order suggested**
+
+| | Program | What it gives us | Size in C | Licence | Needs first |
+|---|---|---|---|---|---|
+| [ ] | **[Lua](https://github.com/lua/lua)** | A small, well-liked scripting language, used inside many games. The smallest here, so a good one to learn on | About 30,000 lines | MIT | The Calico C additions (11a) |
+| [ ] | **Doom**, from [doomgeneric](https://github.com/ozkl/doomgeneric) | The classic. People notice when Doom runs on something new. Made for moving: five functions for the screen, keys and timing. Sound is separate and harder | About 73,000 lines, several versions of the screen and sound code included | GPL 2 | Video, sound |
+| [ ] | **[ClassiCube](https://github.com/ClassiCube/ClassiCube)** | A block-building game that works like Minecraft from 2009. It can draw without a graphics card, and its authors wrote a guide for moving it | About 74,000 lines, code for other systems included | BSD 3-clause | Doom, as practice. Network for playing together |
+| [ ] | **[BearSSL](https://bearssl.org/)** | Secure connections, for the browser and email. It is one candidate for item 16, which needs Steve's yes | Not counted yet | MIT | The decision in item 16. Also a list of trusted certificate authorities, and the right time |
+| [ ] | **Python** | The language most people know. Plan in [docs/PYTHON-INTERPRETER.md](docs/PYTHON-INTERPRETER.md) | Very large | PSF | SQLite and Lua, for what they teach us |
+
+Sizes were counted on 30 December 2026 and are rough.
+
+**Looked at, and not possible or not sensible**
+
+- **Minecraft and Roblox:** their code isn't free, so nobody else may port them. ClassiCube is the free way to have the first. Lua is the language Roblox games are written in, but having Lua does not make Roblox run
+- **GIMP:** millions of lines, on top of large libraries we don't have. CalicOS's own drawing tool can grow instead
+
+**Rules for each one**
+
+- A row in [THIRD-PARTY.md](THIRD-PARTY.md) before any code goes in, its licence text on the disk, and its authors named where people see it, such as an About page
+- **A translation keeps the licence of the original.** Doom in Calico C is still GPL 2: its full source is published under that licence, and it stays a separate program, not mixed into CalicOS's own code
+- **The pictures, levels and sounds are separate from the code.** Doom uses [Freedoom](https://github.com/freedoom/freedoom), or a copy the user owns. ClassiCube gets free pictures, not Minecraft's
+- Run the original on Linux and ours on CalicOS with the same input, and compare
+- Tell the original project when it works, before posting about it anywhere else
 
 ## Developer platform and AI
 
