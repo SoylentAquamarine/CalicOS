@@ -154,7 +154,7 @@ U8 *DirNameAbs(U8 *_dirname)
     else if (*buf4) {
       if (StrCmp(buf3,"/"))
 	CatPrint(buf3,"/");
-      CatPrint(buf3,buf4);
+      CatPrint(buf3,"%s",buf4);
     }
   }
   Free(buf);

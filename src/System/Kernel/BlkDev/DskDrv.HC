@@ -206,7 +206,8 @@ CDrv *Let2Drv(U8 drv_let=0,Bool except=TRUE)
 CBlkDev *DrvIsWritable(U8 drv_let=0,Bool except=FALSE)
 {//Is drive writable?
   CBlkDev *bd;
-  if (!(bd=Let2BlkDev(drv_let,except)) || bd->flags & BDF_READ_ONLY) {
+  if (!(bd=Let2BlkDev(drv_let,except)) || bd->flags & BDF_READ_ONLY ||
+        Let2Drv(drv_let)->ext_blocks) {
     if (except)
       throw('Drv');
     else
@@ -277,6 +278,7 @@ Bool Drv(U8 drv_let)
   Fs->cur_dir=StrNew("/");
   switch (dv->fs_type) {
     case FSt_REDSEA:
+    case FSt_EXT:
     case FSt_FAT32:
       return TRUE;
     default:

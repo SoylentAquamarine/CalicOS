@@ -2508,6 +2508,7 @@ class CISOPriDesc
 #define RS_ATTR_COMPRESSED	0x400 //Z
 #define RS_ATTR_CONTIGUOUS	0x800 //C
 #define RS_ATTR_FIXED		0x1000 //F
+#define RS_ATTR_SYMLINK		0x2000 //ext link, read as target text
 
 #help_index "File/CD DVD"
 //Media types for $LK,"DVDImageWrite",A="MN:DVDImageWrite"$()
@@ -2661,7 +2662,8 @@ public class CBlkDev
 #define FSt_ISO9660	3 //Not Supported
 #define FSt_NTFS	4 //Not Supported
 #define FSt_UNKNOWN	5
-#define FSt_TYPES_NUM	6
+#define FSt_EXT		6
+#define FSt_TYPES_NUM	7
 #define FSG_TYPE_MASK	0x7FFF
 //File system type flags
 #define FStf_DISABLE	15
@@ -2710,6 +2712,7 @@ public class CDrv
 	cur_fat_blk_num;
   U32	*cur_fat_blk;
   CFreeLst *next_free,*last_free;
+  I64 ext_blocks,ext_inodes,ext_ipg,ext_isize,ext_desc,ext_gdt;
 };
 
 #define DSK_CACHE_HASH_SIZE	0x2000

@@ -51,6 +51,11 @@ U0 FAT32Fmt(U8 drv_let,Bool quick=TRUE)
   CFAT32FileInfoSect *fis=CAlloc(BLK_SIZE);
   CDrv *dv=Let2Drv(drv_let);
   I64 i,l;
+  if (dv->ext_blocks) {
+    Free(br);
+    Free(fis);
+    return;
+  }
   try {
     DrvLock(dv);
     DrvTypeSet(drv_let,FSt_FAT32);

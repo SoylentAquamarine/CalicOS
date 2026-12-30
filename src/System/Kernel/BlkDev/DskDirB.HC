@@ -57,6 +57,9 @@ Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE)
 	case FSt_REDSEA:
 	  res=RedSeaCd(buf,cur_dir_clus);
 	  break;
+	case FSt_EXT:
+	  res=ExtFileFind(dv,cur_dir_clus,buf,NULL,FUF_JUST_DIRS);
+	  break;
 	case FSt_FAT32:
 	  res=FAT32Cd(buf,cur_dir_clus);
 	  break;
@@ -72,7 +75,7 @@ Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE)
       if (res) {
 	if (StrCmp(new_cur_dir,"/"))
 	  CatPrint(new_cur_dir,"/");
-	CatPrint(new_cur_dir,buf);
+	CatPrint(new_cur_dir,"%s",buf);
       }
     }
   }
@@ -102,7 +105,7 @@ Bool IsDir(U8 *dir_name)
 I64 Dir(U8 *files_find_mask,Bool full)
 {//List directory.
   CDirEntry *tmpde1=NULL,*tmpde2;
-  U8 *st;
+  U8 *st,*display;
   CDateStruct ds;
   I64 csize=0xFFFF,c=0xFFFF,res=0;
   tmpde1=FilesFind(files_find_mask);
@@ -144,10 +147,14 @@ I64 Dir(U8 *files_find_mask,Bool full)
 	  "%02d/%02d %02d:%02d %0*tX ",ds.mon,ds.day_of_mon,ds.hour,ds.min,
 		csize,tmpde1->size;
 	}
+	display=tmpde1->name;
+	if (Let2Drv(*tmpde1->full_name)->fs_type==FSt_EXT)
+	  display=StrLastOcc(tmpde1->full_name,"/")+1;
+	if (tmpde1->attr & RS_ATTR_SYMLINK) "[link] ";
 	if (tmpde1->attr & RS_ATTR_DIR)
-	  PutDirLink(tmpde1->name,tmpde1->full_name);
+	  PutDirLink(display,tmpde1->full_name);
 	else
-	  PutFileLink(tmpde1->name,tmpde1->full_name);
+	  PutFileLink(display,tmpde1->full_name);
 	'\n';
 	DirEntryDel(tmpde1);
 	tmpde1=tmpde2;

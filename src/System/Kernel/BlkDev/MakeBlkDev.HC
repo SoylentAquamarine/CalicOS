@@ -14,6 +14,7 @@
 #include "DskAhci"
 #include "DskAddDev"
 #include "DskDirA"
+#include "FileSysExt"
 #include "FileSysRedSea"
 #include "FileSysFAT"
 #include "DskDirContext"
