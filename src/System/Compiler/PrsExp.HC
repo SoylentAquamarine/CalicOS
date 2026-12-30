@@ -1034,6 +1034,20 @@ pu_export_sys_sym:
   LexExcept(cc,"Missing expression at ");
 }
 
+Bool PrsIsStep(CIntermediateCode *tmpi)
+{//Its class is the size of the step, so a cast or "->" after it must leave the class alone.
+  switch (tmpi->ic_code) {
+    case IC__PP:
+    case IC__MM:
+    case IC_PP_:
+    case IC_MM_:
+    case IC_ADD_EQU:
+    case IC_SUB_EQU:
+      return TRUE;
+  }
+  return FALSE;
+}
+
 I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 	CArrayDim **_tmpad,I64 *unary_post_prec)
 {
@@ -1044,7 +1058,7 @@ I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
   CArrayDim *tmpad1,tmpad2;
   CCodeMisc *cm;
   I64 mode,old_flags;
-  Bool was_paren=Btr(&cc->flags,CCf_PAREN);
+  Bool was_paren=Btr(&cc->flags,CCf_PAREN),step=FALSE;
 
   *_local_var=NULL;
   switch (cc->token) {
@@ -1057,6 +1071,8 @@ I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
       tmpi=cc->coc.coc_head.last;
       if (!(cc->flags & (CCF_RAX | CCF_ARRAY)))
 	ICAdd(cc,IC_DEREF+PREC_UNARY_PRE<<16,0,tmpi->ic_class-1);
+      else if (PrsIsStep(tmpi))
+	step=TRUE;
       else
 	tmpi->ic_class--;
 
@@ -1064,6 +1080,8 @@ I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
       if (!*unary_post_prec)
 	*unary_post_prec=PREC_TERM;
       tmpc=cc->coc.coc_head.last->ic_class;
+      if (step)
+	tmpc--;
       if ((!tmpc->ptr_stars_cnt || cc->flags & CCF_ARRAY) && cc->token=='.')
 	LexExcept(cc,"Must be address, not value ");
       if (!(cc->flags & CCF_RAX))
@@ -1126,7 +1144,10 @@ I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
       if (!(cc->flags&(CCF_RAX|CCF_ARRAY)))
 	tmpc++;
       tmpi=cc->coc.coc_head.last;
-      tmpi->ic_class=tmpc;
+      if (PrsIsStep(tmpi))
+	was_paren=TRUE;		//The cast stays an instruction of its own
+      else
+	tmpi->ic_class=tmpc;
       ICAdd(cc,IC_HOLYC_TYPECAST,was_paren,tmpc);
       if (cc->token!=')')
 	LexExcept(cc,"Missing ')' at ");

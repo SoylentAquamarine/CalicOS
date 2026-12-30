@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Check five compiler repairs in CalicOS (docs/CALICO-C-CHANGELOG.md, "next").
+"""Check six compiler repairs in CalicOS (docs/CALICO-C-CHANGELOG.md, "next").
 
   python3 tools/tests/ccfix_vm.py build/calicos-REV.raw
 
 Decimal numbers, addresses in files made by Cmp, structures passed by value, short strings in
-arrays, zeros in gaps. The image's own kernel and compiler are tested, so it must be a finished
+arrays, zeros in gaps, casts after ++ and --. The image's own kernel and compiler are tested, so it must be a finished
 two-stage build. Works on a copy in build/vm, one VM without network, time limit 150 s (it takes
 about 40). The numbers are compared bit by bit with Python's float(), which is exact.
 Exit 0: all passed.
@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 from tools.tests.efi_vm import C_DRIVE, qemu, run  # noqa: E402
 
 LITERALS, STRINGS = 12000, 14000
-SOURCES = ("CcFix.HC", "CcFixA.HC", "CcFixB.HC")
+SOURCES = ("CcFix.HC", "CcFixA.HC", "CcFixB.HC", "CcStep.HC")
 
 GUEST = r'''
 U0 CfSerial(U8 *s)
@@ -168,7 +168,7 @@ def main():
     compare("1 powers of ten", [f"1e{i}" for i in range(-308, 309)], work / "CfPow.BIN", report)
     shown = re.search(r"CFTEXT \[(.*?)\]", log)
     report("1 printed", bool(shown) and shown[1] == "365.25 122.1 -0.125 6.0221e23", shown and shown[1])
-    for part, source, least in (("", log, 10), ("2 ", got("CfA.TXT"), 30)):
+    for part, source, least in (("", log, 100), ("2 ", got("CfA.TXT"), 30)):
         lines = re.findall(r"CF (ok|BAD) ([^\n$]*)", source)
         for state, name in lines:
             report(part + name, state == "ok")

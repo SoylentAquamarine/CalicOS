@@ -276,7 +276,10 @@ args.
 	if (cc->pass==2) {
 	  if (!tmpc->size)
 	    LexWarn(cc,"Dereference U0 ");
-	  if (tmpi1->ic_class->raw_type!=RT_F64) {
+	  //The joined instruction steps by the size of what it loads.
+	  if (tmpi1->ic_class->raw_type!=RT_F64 &&
+		(!tmpi1->ic_class->ptr_stars_cnt ||
+		(tmpi1->ic_class-1)->size==tmpi->ic_class->size)) {
 	    if (tmpi1->ic_code==IC__PP) {
 	      tmpi->ic_code=IC_DEREF_PP;
 	      tmpi->ic_flags|=tmpi1->ic_flags;

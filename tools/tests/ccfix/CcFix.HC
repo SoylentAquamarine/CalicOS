@@ -1,4 +1,4 @@
-//CcFix.HC - checks of five compiler repairs, run in CalicOS by tools/tests/ccfix_vm.py.
+//CcFix.HC - checks of six compiler repairs, run in CalicOS by tools/tests/ccfix_vm.py.
 //Prints "CF ok name" or "CF BAD name ..." and leaves files in C:/Temp for the host.
 
 I64 cf_bad=0;
@@ -153,4 +153,7 @@ Load("C:/Temp/CfA1.BIN");
 "CFREF imported function\n";
 Cmp("C:/Temp/CcFixB.HC",,"C:/Temp/CfB.BIN");
 "\nCFEND 0\n";
+
+//--------------------------------------------------------------------- 6. steps and casts
+#include "C:/Temp/CcStep.HC";
 "CF bad %d\n",cf_bad;
