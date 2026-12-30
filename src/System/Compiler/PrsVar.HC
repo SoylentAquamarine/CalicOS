@@ -264,7 +264,7 @@ U0 PrsArrayDims(CCmpCtrl *cc,I64 mode,CArrayDim *dim)
       }
       tmpad=MAlloc(sizeof(CArrayDim));
       tmpad->next=NULL;
-      tmpad1=&dim;
+      tmpad1=dim; //Was &dim: that multiplied a saved reg of the caller by j.
       do {
 	tmpad1->total_cnt*=j;
 	if (!tmpad1->next) {
