@@ -258,13 +258,13 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
   I64 i,ii,j,k,x,x0,y,y0,D,d2,col,col2,best_col=0,best_d=I64_MAX,xx,yy,zz,
 	num_entries=0,i_jif,cur_u8_attr,tmp_u32_attr,
 	cursor_y=I64_MIN,left_margin,right_margin,y_plot_top,y_plot_bottom,
-	top,left,bottom,right,width,height,scroll_x,scroll_y,pix_top,pix_left;
+	row_height,top,left,bottom,right,width,height,scroll_x,scroll_y,pix_top,pix_left;
   CDocEntry reg *doc_e,reg *doc_e2,*best_doc_e,*next_clear_found=NULL,
 	*added_cursor=NULL;
   CDocBin *tmpb;
   CDocSettings *s;
   Bool del_doc_e,skipped_update,tree_collapsed,same_win,more=FALSE,
-	find_cursor=FALSE,blink_flag,full_refresh=TRUE,unlock,clear_holds;
+	find_cursor=FALSE,blink_flag,full_refresh=TRUE,unlock,clear_holds,tall;
   CTask *win_task,*mem_task;
   CDC *dc;
   U8 *bptr,*ptr,buf[STR_LEN],ch;
@@ -330,7 +330,14 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
   if (doc->flags&DOCF_BORDER_DOC) {
     scroll_x=0;
     scroll_y=0;
-  }
+    tall=FALSE;
+  } else
+    tall=WinTall(win_task);
+  if (tall) {
+    row_height=2*FONT_HEIGHT;
+    height>>=1;
+  } else
+    row_height=FONT_HEIGHT;
   best_doc_e=doc->cur_entry;
 
   if (!(doc->flags&(DOCF_PLAIN_TEXT|DOCF_PLAIN_TEXT_TABS)) &&
@@ -386,8 +393,8 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
 	doc->cur_entry==doc->old_cur_entry &&
 	doc->cur_col==doc->old_cur_col;
   if (recalc_flags&RECALCG_MASK==RECALCt_TO_SCRN) {
-    y_plot_top=y0-scroll_y/FONT_HEIGHT;
-    y_plot_bottom=y0+height-1-scroll_y/FONT_HEIGHT;
+    y_plot_top=y0-scroll_y/row_height;
+    y_plot_bottom=y0+height-1-scroll_y/row_height;
     if (!(doc->flags&DOCF_BORDER_DOC) &&
 	  !Bt(&win_task->display_flags,DISPLAYf_NO_BORDER))
       DocBorderLstDraw(doc);
@@ -558,9 +565,9 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
 		  !(doc_e->de_flags&DOCEF_DONT_DRAW)) {
 	      if (doc_e->de_flags & DOCEF_BORDER_PLOT &&
 		    !Bt(&win_task->display_flags,DISPLAYf_NO_BORDER))
-		TextChar(win_task,TRUE,x-x0,y-y0,tmp_u32_attr+ch);
+		DocTextChar(win_task,tall,TRUE,x-x0,y-y0,tmp_u32_attr+ch);
 	      else
-		TextChar(win_task,FALSE,x-x0,y-y0,tmp_u32_attr+ch);
+		DocTextChar(win_task,tall,FALSE,x-x0,y-y0,tmp_u32_attr+ch);
 	    }
 	    x++;
 	  }
@@ -576,7 +583,7 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
 	  while (ch=*ptr++) {
 	    if (recalc_flags&RECALCG_MASK==RECALCt_TO_SCRN &&
 		  !(doc_e->de_flags&DOCEF_DONT_DRAW))
-	      TextChar(win_task,TRUE,x-x0,y-y0,tmp_u32_attr+ch);
+	      DocTextChar(win_task,tall,TRUE,x-x0,y-y0,tmp_u32_attr+ch);
 	    else
 	      if (find_cursor) {
 		d2=DocCharDist(doc,x,y);
@@ -600,9 +607,9 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
 	      more=TRUE;
 	    else if (y>=y_plot_top) {
 	      if (hl)
-		TextLenAttrStr(win_task,x-x0,y-y0,k,hl);
+		DocTextLenAttrStr(win_task,tall,x-x0,y-y0,k,hl);
 	      else
-		TextLenStr(win_task,x-x0,y-y0,k,tmp_u32_attr,ptr);
+		DocTextLenStr(win_task,tall,x-x0,y-y0,k,tmp_u32_attr,ptr);
 	    }
 	    col2+=k;
 	    x+=k;
@@ -651,9 +658,9 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
 		  !(doc_e->de_flags&DOCEF_DONT_DRAW)) {
 	      if (doc_e->de_flags & DOCEF_BORDER_PLOT &&
 		    !Bt(&win_task->display_flags,DISPLAYf_NO_BORDER))
-		TextChar(win_task,TRUE,x-x0,y-y0,tmp_u32_attr+ch);
+		DocTextChar(win_task,tall,TRUE,x-x0,y-y0,tmp_u32_attr+ch);
 	      else
-		TextChar(win_task,FALSE,x-x0,y-y0,tmp_u32_attr+ch);
+		DocTextChar(win_task,tall,FALSE,x-x0,y-y0,tmp_u32_attr+ch);
 	    }
 	    if (find_cursor) {
 	      d2=DocCharDist(doc,x,y);
@@ -673,9 +680,9 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
 		    !(doc_e->de_flags&DOCEF_DONT_DRAW)) {
 		if (doc_e->de_flags & DOCEF_BORDER_PLOT &&
 		      !Bt(&win_task->display_flags,DISPLAYf_NO_BORDER))
-		  TextChar(win_task,TRUE,x-x0,y-y0,tmp_u32_attr+ch);
+		  DocTextChar(win_task,tall,TRUE,x-x0,y-y0,tmp_u32_attr+ch);
 		else
-		  TextChar(win_task,FALSE,x-x0,y-y0,tmp_u32_attr+ch);
+		  DocTextChar(win_task,tall,FALSE,x-x0,y-y0,tmp_u32_attr+ch);
 	      }
 	      if (find_cursor) {
 		d2=DocCharDist(doc,x,y);
@@ -698,9 +705,9 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
 		  !(doc_e->de_flags&DOCEF_DONT_DRAW)) {
 	      if (doc_e->de_flags & DOCEF_BORDER_PLOT &&
 		    !Bt(&win_task->display_flags,DISPLAYf_NO_BORDER))
-		TextChar(win_task,TRUE,x-x0,y-y0,tmp_u32_attr+ch);
+		DocTextChar(win_task,tall,TRUE,x-x0,y-y0,tmp_u32_attr+ch);
 	      else
-		TextChar(win_task,FALSE,x-x0,y-y0,tmp_u32_attr+ch);
+		DocTextChar(win_task,tall,FALSE,x-x0,y-y0,tmp_u32_attr+ch);
 	    }
 	    if (find_cursor) {
 	      d2=DocCharDist(doc,x,y);
@@ -721,7 +728,7 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
 	if (recalc_flags&RECALCG_MASK==RECALCt_TO_SCRN &&
 	      !(doc_e->de_flags&DOCEF_DONT_DRAW)&&
 	      y_plot_top<=y<=y_plot_bottom)
-	  TextLenAttr(win_task,x-x0,y-y0,width-(x-x0),cur_u8_attr<<8);
+	  DocTextLenAttr(win_task,tall,x-x0,y-y0,width-(x-x0),cur_u8_attr<<8);
 	if (doc_e->de_flags&DOCEF_HIGHLIGHT && s->state==DOCSS_CPP_Z_COMMENT)
 	  s->state=DOCSS_NORMAL;
 	y++;
@@ -781,7 +788,7 @@ rc_adjust_xy:
 	  while (x<k) {
 	    if (recalc_flags&RECALCG_MASK==RECALCt_TO_SCRN &&
 		  !(doc_e->de_flags&DOCEF_DONT_DRAW))
-	      TextChar(win_task,TRUE,x-x0,y-y0,tmp_u32_attr+CH_SPACE);
+	      DocTextChar(win_task,tall,TRUE,x-x0,y-y0,tmp_u32_attr+CH_SPACE);
 	    if (find_cursor) {
 	      d2=DocCharDist(doc,x,y);
 	      if (d2<D)
@@ -794,7 +801,7 @@ rc_adjust_xy:
 	  if (recalc_flags&RECALCG_MASK==RECALCt_TO_SCRN &&
 		!(doc_e->de_flags&DOCEF_DONT_DRAW)) {
 	    if (y_plot_top<=y<=y_plot_bottom)
-	      TextLenStr(win_task,x-x0,y-y0,k,tmp_u32_attr,"        ");
+	      DocTextLenStr(win_task,tall,x-x0,y-y0,k,tmp_u32_attr,"        ");
 	    x+=k;
 	  } else {
 	    if (find_cursor) {
@@ -987,16 +994,16 @@ rc_adjust_xy:
 	  if (find_cursor)
 	    dc->flags|=DCF_LOCATE_NEAREST;
 	  dc->cur_x=(doc->x-x0)*FONT_WIDTH+pix_left+scroll_x;
-	  dc->cur_y=(doc->y-y0)*FONT_HEIGHT+pix_top+scroll_y;
+	  dc->cur_y=(doc->y-y0)*row_height+pix_top+scroll_y;
 	  dc->cur_z=0;
 	  dc->bkcolor=i;
 	  if (doc_e->de_flags & DOCEF_FROM_START) {
 	    xx=(x-k-x0)*FONT_WIDTH; //TODO: scrolling text is not length k
-	    yy=(y-y0)*FONT_HEIGHT;
+	    yy=(y-y0)*row_height;
 	    zz=0;
 	  } else {
 	    xx=(x-x0)*FONT_WIDTH;
-	    yy=(y-y0)*FONT_HEIGHT;
+	    yy=(y-y0)*row_height;
 	    zz=0;
 	  }
 	  if (ii&(1<<SPT_MESH|1<<SPT_SHIFTABLE_MESH)) {
@@ -1048,7 +1055,7 @@ rc_adjust_xy:
     }
 
     if (doc_e->de_flags & DOCEF_HAS_BORDER)
-      TextBorder(win_task,doc_e->x-x0,x-x0-1,doc_e->y-y0,y-y0,
+      TextBorder(win_task,doc_e->x-x0,x-x0-1,(doc_e->y-y0)*(tall+1),(y-y0)*(tall+1)+tall,
 	    tmp_u32_attr.u8[1],ToBool(doc_e->de_flags & DOCEF_SOLID_BORDER));
     if (full_refresh) {
       switch (doc_e->type_u8) {
@@ -1188,7 +1195,7 @@ rc_skip:
 	WinHorz(left,i,win_task);
 	if (top<0)
 	  top=0;
-	i=top+doc->max_y-doc->min_y;
+	i=top+(doc->max_y-doc->min_y)*(tall+1)+tall;
 	if (i>TEXT_ROWS-1)
 	  i=TEXT_ROWS-1;
 	WinVert(top,i,win_task);
@@ -1201,7 +1208,7 @@ rc_skip:
 	WinHorz(left,i,win_task);
 	if (top<1)
 	  top=1;
-	i=top+doc->max_y-doc->min_y;
+	i=top+(doc->max_y-doc->min_y)*(tall+1)+tall;
 	if (i>TEXT_ROWS-2)
 	  i=TEXT_ROWS-2;
 	WinVert(top,i,win_task);
@@ -1240,7 +1247,7 @@ rc_skip:
 	y=0;
       } else {
 	x=scroll_x/FONT_WIDTH;
-	y=scroll_y/FONT_HEIGHT;
+	y=scroll_y/row_height;
       }
       if (doc->top_line_num-y+height-1>doc->max_y)
 	doc->top_line_num=doc->max_y-(height-1)+y;
@@ -1266,14 +1273,14 @@ rc_skip:
   if (recalc_flags&RECALCG_MASK==RECALCt_TO_SCRN &&
 	recalc_flags&RECALCF_HAS_CURSOR) {
     x=doc->x-doc->line_start_col+left +scroll_x/FONT_WIDTH;
-    y=doc->y-doc->top_line_num+top+scroll_y/FONT_HEIGHT;
-    if (0<=x<=right && 0<=y<=bottom &&
-	  x<TEXT_COLS && y<TEXT_ROWS &&
-	  !(doc->flags&DOCF_HIDE_CURSOR)) {
-      u32_ptr=gr.text_base+y*TEXT_COLS+x;
-      *u32_ptr|=DOCET_BLINK;
-      *u32_ptr^=0xFF00;
-    }
+    y=(doc->y-doc->top_line_num+scroll_y/row_height)*(tall+1)+top;
+    if (!(doc->flags&DOCF_HIDE_CURSOR))
+      for (i=0;i<=tall;i++,y++)
+	if (0<=x<=right && 0<=y<=bottom && x<TEXT_COLS && y<TEXT_ROWS) {
+	  u32_ptr=gr.text_base+y*TEXT_COLS+x;
+	  *u32_ptr|=DOCET_BLINK;
+	  *u32_ptr^=0xFF00;
+	}
     if (full_refresh) {
       if (!(doc->flags&DOCF_NO_SCROLL_BARS)) {
 	if (!Bt(&hss->flags,WSSf_SET_TO_POS)) {

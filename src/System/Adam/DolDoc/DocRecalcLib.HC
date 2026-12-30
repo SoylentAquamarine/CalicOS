@@ -40,6 +40,44 @@ U0 DocDelToEntry(CDoc *doc,CDocEntry *clear_entry,Bool clear_holds)
   }
 }
 
+//A document's letters. tall: each line is two rows of the text layer, see ATTRF_TALL_TOP.
+U0 DocTextChar(CTask *task,Bool tall,Bool border,I64 x,I64 y,I64 d)
+{
+  if (tall) {
+    TextChar(task,border,x,2*y,d&~ATTRF_UNDERLINE|ATTRF_TALL_TOP);
+    TextChar(task,border,x,2*y+1,d|ATTRF_TALL_BOTTOM);
+  } else
+    TextChar(task,border,x,y,d);
+}
+
+U0 DocTextLenStr(CTask *task,Bool tall,I64 x,I64 y,I64 len,I64 attr,U8 *s)
+{
+  if (tall) {
+    TextLenStr(task,x,2*y,len,attr&~ATTRF_UNDERLINE|ATTRF_TALL_TOP,s);
+    TextLenStr(task,x,2*y+1,len,attr|ATTRF_TALL_BOTTOM,s);
+  } else
+    TextLenStr(task,x,y,len,attr,s);
+}
+
+U0 DocTextLenAttrStr(CTask *task,Bool tall,I64 x,I64 y,I64 len,U32 *_attr)
+{
+  I64 i;
+  if (tall)
+    for (i=0;i<len;i++)
+      DocTextChar(task,TRUE,FALSE,x+i,y,_attr[i]);
+  else
+    TextLenAttrStr(task,x,y,len,_attr);
+}
+
+U0 DocTextLenAttr(CTask *task,Bool tall,I64 x,I64 y,I64 len,I64 attr)
+{
+  if (tall) {
+    TextLenAttr(task,x,2*y,len,attr);
+    TextLenAttr(task,x,2*y+1,len,attr);
+  } else
+    TextLenAttr(task,x,y,len,attr);
+}
+
 U0 DocBorderLstDraw(CDoc *doc)
 {
   CTask *win_task=doc->win_task;
@@ -99,7 +137,7 @@ public U0 DocCenter(CDoc *doc=NULL,I64 recalc_flags=RECALCt_NORMAL)
   task=doc->win_task;
   DocRecalc(doc,recalc_flags);
   if (!(doc->flags&DOCF_BORDER_DOC))
-    doc->top_line_num=doc->y-(task->win_height+1)>>1;
+    doc->top_line_num=doc->y-(task->win_height*FONT_HEIGHT/WinRowHeight(task)+1)>>1;
   if (unlock)
     DocUnlock(doc);
 }

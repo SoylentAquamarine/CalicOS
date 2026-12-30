@@ -346,7 +346,7 @@ CDoc *WinCursorPosSet(CTask *task,I64 msx,I64 msy,Bool set_cursor=TRUE)
 	y0=res->top_line_num;
 	DocRecalc(res,RECALCF_HAS_CURSOR);
 	res->x=(msx-task->pix_left-task->scroll_x)/FONT_WIDTH +x0;
-	res->y=(msy-task->pix_top -task->scroll_y)/FONT_HEIGHT+y0;
+	res->y=(msy-task->pix_top -task->scroll_y)/WinRowHeight(task)+y0;
 	DocRecalc(res,RECALCt_FIND_CURSOR);
 	task->scroll_x=0;
 	task->scroll_y=0;

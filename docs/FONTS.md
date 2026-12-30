@@ -18,6 +18,15 @@ the newest output as the 60-row buffer fills and scrolls. At 1280×800 this
 gives 80×25 cells of 16×32 pixels. The debugger register panel and EdLite
 address cells relative to the visible area.
 
+## Larger text in the terminal
+
+The desktop's Terminal uses the same font, 8x16. View > Larger Text (Ctrl-E)
+switches a window between 8x16 and the old 8x8 letters. The window's flag is
+`DISPLAYf_TALL_TEXT`. A line of the document takes two rows of the text layer:
+`ATTRF_TALL_TOP` and `ATTRF_TALL_BOTTOM` in each cell say which half to draw.
+While a program draws over its window (`Fs->draw_it`), its document goes back
+to 8x8, because such programs count on 8 dots a row. See `WinTall()`.
+
 ## Calico Boot license (0BSD)
 
 Copyright (C) 2026 CalicOS contributors
