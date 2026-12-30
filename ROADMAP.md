@@ -68,8 +68,8 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
    - [ ] Tools > Options in every window: background colour, font, font size and so on
    - [x] The "Temple Tools" window doesn't open at start-up
-   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (implemented, untested)
-   - [ ] Right-click context menus (Steve, 29 Dec): desktop, icons, title bars and taskbar open in QEMU; choosing each command and the terminal's own menu not yet tried
+   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (works in QEMU with BIOS start-up; with UEFI it gives way to the text too early)
+   - [ ] Right-click context menus (Steve, 29 Dec): desktop, icons, title bars and taskbar open in QEMU; window commands and the terminal's own menu work too
    - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
    - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; its own help page still says Psalmody
    - [x] Control Panel > Display: its page isn't inside its window (same fault as Mouse). Fixed 29 Dec: Control Panel pages open inside their window (in QEMU)
@@ -508,7 +508,7 @@ Steve's updated direction. This section supersedes conflicting scope and priorit
 
 - [ ] Shared filesystem and block-device interfaces in Calico C, independent of CPU architecture and storage controller; reuse existing working drivers and tools.
 - [ ] Disk manager and mounter: discover devices and partitions, identify filesystem signatures, mount/unmount, safely eject removable media, and show capacity and free space. (Command line works in QEMU for GPT and MBR disks, 29 Dec 2026. Ejecting a USB stick not tried.)
-- [ ] Partition editor: inspect, create and delete partitions using MBR and GPT; protect mounted/system disks and require explicit confirmation for destructive actions. (Command line works in QEMU for MBR and GPT, checked with sfdisk. Can't set up a blank disk yet.)
+- [ ] Partition editor: inspect, create and delete partitions using MBR and GPT; protect mounted/system disks and require explicit confirmation for destructive actions. (Command line works in QEMU for MBR and GPT, checked with sfdisk. PartInit sets up a blank disk.)
 - [ ] Formatter: create supported writable filesystems with validated options and clear warnings; never offer unsupported formats.
 - [ ] Disk checker and repair tools: inspect consistency, report errors and offer supported repairs with explicit consent.
 - [ ] Defragmenter: analyze fragmentation and optimize supported filesystems on rotating disks only where safe; do not defragment SSDs or flash media.
