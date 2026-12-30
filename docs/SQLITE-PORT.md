@@ -1,6 +1,6 @@
 # SQLite native port plan
 
-Status: chosen by Steve on 29 December 2026, roadmap item 11a. It replaces the idea of running the C version as an ELF program, which is paused. Not started.
+Status: chosen by Steve on 29 December 2026, roadmap item 11b, after Calico C has grown (11a). It replaces the idea of running the C version as an ELF program, which is paused. Not started.
 
 Goal: embedded SQLite-compatible database engine written in Calico C, running locally without a server or external runtime. Preserve SQLite's database file format and SQL behavior. Keep the module optional.
 

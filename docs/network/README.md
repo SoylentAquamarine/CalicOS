@@ -2,7 +2,7 @@
 
 Start here if you are reviewing or changing this. It is early work, and we expect to redesign parts of it.
 
-**What works:** CalicOS gets an address by itself, looks up names, pings, and opens connections (TCP) to other machines. It can fetch a plain web page and show it as text. **What doesn't:** no browser, and a temporary fence stops it from reaching anything outside the test network 10.77.0.x and the home network 10.0.0.x. **Incoming connections** (26 Dec 2026): only the SSH port, only from the home network, see [../ssh/README.md](../ssh/README.md).
+**What works:** CalicOS gets an address by itself, looks up names, pings, and opens connections (TCP) to other machines. It can fetch a plain web page and show it as text. **What doesn't:** no browser yet. Since 27 December 2026 the [firewall](FIREWALL.md) decides what may go in and out; it replaced the temporary fence mentioned further down. **Incoming connections** (26 Dec 2026): only the SSH port, only from the home network, see [../ssh/README.md](../ssh/README.md).
 
 | Read | For |
 |---|---|

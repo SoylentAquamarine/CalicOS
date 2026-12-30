@@ -1,6 +1,10 @@
 # Growing Calico C
 
-Status: plan only, 28 December 2026. The name and version 1.0 are in [REBRAND.md](../REBRAND.md#calico-c).
+Status: plan only, 28 December 2026. Roadmap item 11a.
+
+**Version numbers to settle:** this page and REBRAND.md call the starting point 1.0 and the additions 1.1 and 1.2. The [compiler changelog](CALICO-C-CHANGELOG.md) counts 0.1, 0.2, 0.3. One of the two has to change.
+
+ The name and version 1.0 are in [REBRAND.md](../REBRAND.md#calico-c).
 
 **Steve's aim:** make Calico C more compatible with C, without letting it lose what it is.
 
@@ -57,7 +61,9 @@ Checked on 28 December 2026: none of the original 526 source files uses `continu
 - [ ] **Type warnings** you can switch on. Today the compiler checks almost nothing. This helps our own code most
 - [ ] A header, `CTypes.HH`, with the C names (`int`, `char`, `size_t`) for programs that want them. They aren't built in
 
-## Step 3: C mode
+## Step 3: C mode (paused)
+
+Paused with ELF and borrowed C, Steve, 29 December 2026.
 
 For a whole C file, switched on by a line at its top. Not by the file name: on this disk a name ending in `.C` already has another meaning.
 

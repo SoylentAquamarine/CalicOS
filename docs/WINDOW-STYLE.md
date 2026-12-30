@@ -54,7 +54,7 @@ Done on 28 December 2026: [screenshot](desktop/taskbar.png).
 - [x] It shows the time in the time zone chosen in Settings
 - [x] The Start menu and full-screen windows end at the new top edge. Everything uses `CD_TB`, never a number of its own
 - [x] Grows with the screen like the windows do
-- [ ] **A cat on the Start button** instead of the temple (Steve, 28 December 2026). Use the calico cats from `branding/calico-cats.svg`, redrawn for this size: about 16 by 16 dots, probably one cat's head, because two cats are unreadable that small. Replace the temple everywhere else it is used as our own icon too
+- [x] **A cat on the Start button** instead of the temple (Steve, 28 December 2026). Use the calico cats from `branding/calico-cats.svg`, redrawn for this size: about 16 by 16 dots, probably one cat's head, because two cats are unreadable that small. Replace the temple everywhere else it is used as our own icon too
 - [ ] 24-hour time is a choice in the Date and time applet later. 12-hour is the normal setting
 
 ## Everything changes to it

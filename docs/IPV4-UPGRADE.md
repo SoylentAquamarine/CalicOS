@@ -15,7 +15,7 @@ See [network guide](network/README.md), [TCP source](../src/System/Network/NetTC
 - Implement bounded IPv4 fragment reassembly (RFC 791, 1122): key by source, destination, protocol and identification; validate lengths, offsets and alignment; reject ambiguous overlaps; expire incomplete datagrams; cap per-source and global memory and fragment counts. Deliver only complete validated datagrams. Handle outbound fragmentation where required and support path MTU discovery (RFC 1191), including validated ICMP errors.
 - Review UDP length and checksum handling, datagram boundaries, binding, receive queues and ICMP errors. Preserve DHCP and DNS behavior.
 - Replace hard-coded TCP/UDP slot counts with administrator-configurable limits, retaining four as the initial TCP default unless measurements justify a change. Separate limits for active connections, listeners, pending handshakes and UDP endpoints. Bound memory globally and per endpoint; report resource use and reject excess requests cleanly. Allocate on demand where practical.
-- Preserve the existing network access fence until a tested default-deny firewall and explicit policy replace it. Review scheduling, synchronization and ownership of buffers as kernel isolation evolves.
+- Keep the default-deny firewall (`Fw.HC`), which replaced the temporary fence on 27 December 2026. Review scheduling, synchronization and ownership of buffers as kernel isolation evolves.
 
 ## Phase 2 — TCP improvements
 

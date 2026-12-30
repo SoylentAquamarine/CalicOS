@@ -1,6 +1,6 @@
 # Ring 3, users and login: design
 
-Status: first design, 27 December 2026. Nothing here is built. Steve set the direction and asked for the details to be worked out for him. The choices marked **Steve** at the end are his.
+Status: first design, 27 December 2026. Ring 3 has a working prototype since 28 December 2026 (see Steps), and the terminal windows at start-up are gone. Accounts and login aren't built. Steve set the direction and asked for the details to be worked out for him. The choices marked **Steve** at the end are his.
 
 ## What Steve decided
 
@@ -37,8 +37,8 @@ The processor has levels, called rings. Ring 0 can do anything. Ring 3 can only 
 | Asking the system for something | The `syscall` instruction, with Linux's x86-64 numbers, registers and error codes | A known standard. Existing C libraries already speak it |
 | Which requests | A small set of Linux's. Anything else gets "not supported" | Less to build and to attack |
 | CalicOS extras (windows, sound) | Their own number range, well away from Linux's | No clashes |
-| C library | [musl](https://musl.libc.org/about.html), MIT licence, unchanged if possible | Replaces writing our own. It needs only Linux's system calls |
-| Program files | ELF, self-contained, able to load at any address (static-PIE) | No separate libraries to manage |
+| C library (**paused**, 29 December 2026) | [musl](https://musl.libc.org/about.html), MIT licence, unchanged if possible | Replaces writing our own. It needs only Linux's system calls |
+| Program files (**paused**, 29 December 2026) | ELF, self-contained, able to load at any address (static-PIE) | No separate libraries to manage |
 | Memory | Each program gets its own page tables. The kernel stays where it is. Programs are placed far above it | CalicOS uses the low addresses for itself. Ordinary Linux programs expect to load there, so they must be built as static-PIE |
 | Protection | Kernel memory closed to ring 3. A program's data can't be run as code, and its code can't be changed | Standard practice |
 | Pointers from programs | Checked and copied before use, every time | The commonest way a kernel is broken into |
@@ -169,10 +169,12 @@ SSH starts before anyone logs in and keeps using its key, so Claude Code can sti
 
 ## Order
 
-1. No more terminal windows at start-up
-2. Ring 3, steps 1 to 4, with multitasking
+The [roadmap](../ROADMAP.md) decides if this list disagrees with it.
+
+1. No more terminal windows at start-up (done)
+2. Ring 3, steps 1 to 8, with multitasking
 3. The standard windows and shared toolkit
-4. The ELF environment, steps 5 to 7
+4. Calico C programs in ring 3 (roadmap 11c). ELF is paused
 5. Accounts, vaults and the login screen for the Owner
 6. The Guest button and other users
 
