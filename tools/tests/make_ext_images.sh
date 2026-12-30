@@ -27,7 +27,7 @@ for fs in ext2 ext3 ext4; do
     if [[ $fs == ext4 ]]; then bs=4096; fi
     img=$out/$fs.img
     truncate -s 64M "$img"
-    mke2fs -q -t "$fs" -b "$bs" -d "$tree" "$img"
+    mke2fs -q -t "$fs" -b "$bs" -g 4096 -N 1024 -d "$tree" "$img"
     e2fsck -fyD "$img" > "$out/$fs.log" || [[ $? == 1 ]]
     python3 "$(dirname "$0")/ext_reference.py" "$img" "$tree" > "$out/$fs.list"
 done
