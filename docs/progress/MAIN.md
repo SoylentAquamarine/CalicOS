@@ -1,14 +1,17 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 04:53)
+## Now (30 Dec 2026, 05:47)
 
-- **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M6, SQLite step 7.
-- **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
-- **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
-- **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages
+- **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-77eda90`, 19 of 19 checks); and did Memory open on the HP?
+- **Running in agents:** UEFI loader step M6, SQLite step 8
+- **Next here:** the terminal with larger text (item 10), then 10a (video without chip drivers) and the rest of 10b (renaming)
+- **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
+- **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 05:47. New image for the stick ready,** with everything merged tonight: 19 of 19 checks
+**30 Dec, 05:47. Psalmody is Calico Music everywhere** (first part of 10b): 5 files, the functions, menus and help. Songs in the old folder are copied by the install script. Tried in QEMU: editor, jukebox, copying
 
 **30 Dec, 05:34. Merged into main: UEFI step M5, the Calico C repairs, drag and drop in Files, and disks that recover from errors.** One build with all of it: 19 of 19 checks, 66 compiler repair checks, 134 loader comparisons for M5 and all UEFI compiler tests pass. The 50 of M4 passed on a build without the disk and compiler repairs. A new image for the stick is being built
 - *NVMe had the same fault as SATA* (one error or 5 slow seconds and the drive is gone). Both repaired
