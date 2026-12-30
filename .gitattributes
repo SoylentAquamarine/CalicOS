@@ -1,6 +1,6 @@
 * text=auto eol=lf
 *.png binary
 # CalicOS files are stored byte for byte: CalicOS documents hold pictures after their text
-src/** -text
+src/** -text merge=text diff
 tools/hp/*.HC -text
 tools/mac/*.HC -text
