@@ -1,0 +1,26 @@
+$WW,1$$FG,5$$TX+CX,"Reading data CDs and DVDs"$$FG$
+
+$FG,2$Disc images$FG$
+Give $LK,"MountFile",A="MN:MountFile"$ the full path to an uncompressed ISO image. It returns the first free letter from M through P, or zero if the image cannot be mounted.
+
+$FG,2$U8 disc=MountFile("C:/DATA.ISO");
+if (disc) Drv(disc);
+Dir;
+$FG$
+Keep the image in place until you leave the drive and unmount it.
+
+$FG,2$Cd("C:/");
+if (disc) Unmount(disc);
+$FG$
+$FG,2$Optical drives$FG$
+Insert the disc before booting. Use $LK,"DrvRep",A="MN:DrvRep"$ to find its letter from T through Z. AHCI scans once at startup. For an IDE drive missing from the report, run $LK,"Mount",A="MN:Mount"$ and select an unused optical letter and the ATAPI device. Use DskChg('T') after changing IDE media.
+
+$FG,2$Dir("T:/*");
+U8 *text=FileRead("T:/README.TXT");
+if (text) "%s",text;
+Free(text);
+$FG$
+$FG,2$Names and limits$FG$
+Use the exact case shown by Dir. The reader prefers Rock Ridge names, then Joliet, then plain ISO names without version numbers. Joliet names use UTF-8 bytes. Some characters may not display in the console font. Programs should use CDirEntry.full_name for long paths. The legacy name field holds only the first 37 bytes.
+
+ISO 9660 access is read-only. Use discs with 2048-byte logical sectors and single-extent files. Interleaving, symbolic link resolution, UDF and audio tracks are unsupported. Names over 255 bytes or containing reserved path, mask or document characters may be omitted. CalicOS RedSea discs use their native filesystem.

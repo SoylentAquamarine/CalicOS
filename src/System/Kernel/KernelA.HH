@@ -2661,7 +2661,7 @@ public class CBlkDev
 #define FSt_FAT32	2 //Shared FAT driver, see CDrv.fat_bits
 #define FSt_FAT12 12 //Fmt selectors
 #define FSt_FAT16 16
-#define FSt_ISO9660	3 //Not Supported
+#define FSt_ISO9660	3
 #define FSt_NTFS	4 //Not Supported
 #define FSt_UNKNOWN	5
 #define FSt_TYPES_NUM	6
@@ -2697,7 +2697,7 @@ public class CDrv
   //Use $LK,"Drv2Let",A="MN:Drv2Let"$().
   I64	locked_flags;
   U32	dv_signature;
-  U8	drv_let,pad;
+  U8	drv_let,iso_mode; //0 primary, 1 Joliet, 2 Rock Ridge
   U16	fs_type;
   I64	drv_offset,
 	size,

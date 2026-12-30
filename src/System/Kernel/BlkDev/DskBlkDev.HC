@@ -58,21 +58,10 @@ Bool BlkDevInit(CBlkDev *bd)
       case BDT_ISO_FILE_READ:
 	if (FileFind(bd->file_dsk_name,&de,FUF_JUST_FILES)) {
 	  bd->max_blk=de.size>>BLK_SIZE_BITS-1;
-	  try bd->file_dsk=FOpen(bd->file_dsk_name,"rc",bd->max_blk+1);
-	  catch {
-	    if (Fs->except_ch=='File')
-	      PrintErr("Not Contiguous.  Move file to filename.ISO.C.\n");
-	    Fs->catch_except=TRUE;
-	  }
-	  if (bd->file_dsk) {
-	    dv->fs_type=FSt_REDSEA;
-	    dv->size=bd->max_blk+1-bd->drv_offset;
-	    if (RedSeaValidate(bd->first_drv_let)) {
-	      RedSeaInit(dv);
-	      res=TRUE;
-	    } else
-	      PrintErr("Not RedSea\n");
-	  }
+          Free(de.full_name);
+          bd->file_dsk=FOpen(bd->file_dsk_name,"r",bd->max_blk+1);
+          if (bd->file_dsk && bd->max_blk>=67)
+            res=ISOInit(dv,64);
 	}
 	break;
       case BDT_ISO_FILE_WRITE:

@@ -58,7 +58,7 @@ Bool BlkRead(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
 	  break;
 	case BDT_ISO_FILE_READ:
 	case BDT_ISO_FILE_WRITE:
-	  FBlkRead(bd->file_dsk,buf,blk,cnt);
+	  if (!FBlkRead(bd->file_dsk,buf,blk,cnt)) throw('File');
 	  break;
 	case BDT_ATA:
 	case BDT_ATAPI:

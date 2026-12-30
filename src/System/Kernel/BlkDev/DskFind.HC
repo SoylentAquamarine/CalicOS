@@ -7,6 +7,9 @@ CDirEntry *FilesFind2(U8 *files_find_mask,I64 fuf_flags)
     case FSt_REDSEA:
       res=RedSeaFilesFind(files_find_mask,fuf_flags);
       break;
+    case FSt_ISO9660:
+      res=ISOFilesFind(files_find_mask,fuf_flags);
+      break;
     case FSt_FAT32:
       res=FAT32FilesFind(files_find_mask,fuf_flags);
       break;
@@ -84,6 +87,10 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 	  res=RedSeaFileFind(dirc->dv,cur_dir_clus,dirc->mask,
 		&de,fuf_flags);
 	  break;
+	case FSt_ISO9660:
+	  res=ISOFileFind(dirc->dv,cur_dir_clus,dirc->mask,
+		&de,fuf_flags);
+	  break;
 	case FSt_FAT32:
 	  res=FAT32FileFind(dirc->dv,cur_dir_clus,dirc->mask,
 		&de,fuf_flags);
@@ -92,6 +99,9 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 	  PrintErr("File System Not Supported\n");
       }
       if (res && _de) {
+        if (dirc->dv->fs_type==FSt_ISO9660)
+          full_name=FileNameAbs(dirc->mask);
+        else
 	if (StrCmp(Fs->cur_dir,"/"))
 	  full_name=MStrPrint("%C:%s/%s",
 		Drv2Let(Fs->cur_dv),Fs->cur_dir,de.name);
@@ -120,6 +130,10 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 	    res=RedSeaFileFind(dirc->dv,cur_dir_clus,
 		  dirc->mask,&de,fuf_flags);
 	    break;
+	  case FSt_ISO9660:
+	    res=ISOFileFind(dirc->dv,cur_dir_clus,
+		  dirc->mask,&de,fuf_flags);
+	    break;
 	  case FSt_FAT32:
 	    res=FAT32FileFind(dirc->dv,cur_dir_clus,
 		  dirc->mask,&de,fuf_flags);
@@ -129,6 +143,9 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 	}
       }
       if (res && _de) {
+        if (dirc->dv->fs_type==FSt_ISO9660)
+          full_name=FileNameAbs(dirc->mask);
+        else
 	if (StrCmp(Fs->cur_dir,"/"))
 	  full_name=MStrPrint("%C:%s/%s",
 		Drv2Let(Fs->cur_dv),Fs->cur_dir,de.name);

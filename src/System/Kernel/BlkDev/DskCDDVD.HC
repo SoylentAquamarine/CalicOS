@@ -1,64 +1,78 @@
+Bool ISOProbe(CDrv *dv,I64 blk,U8 *buf)
+{//ISO addresses are 2048-byte sectors even on a file-backed device.
+  CBlkDev *bd=dv->bd;
+  CISOPriDesc *iso=buf;
+  I64 i,root=0,joliet=0,size=0,offset=19*4,limit=bd->max_blk+1;
+  if (bd->type==BDT_ATAPI) limit=I64_MAX;
+  dv->fs_type=FSt_ISO9660;
+  dv->spc=4;
+  dv->iso_mode=0;
+  dv->data_area=dv->root_clus=dv->drv_offset=bd->drv_offset=0;
+  for (i=0;i<64 && blk+4<=limit;i++,blk+=4) {
+    dv->size=blk+4;
+    if (!BlkRead(dv,buf,blk,4) || MemCmp(buf+1,"CD001",5))
+      return FALSE;
+    if (iso->type==ISOT_TERMINATOR) break;
+    if (iso->type==ISOT_BOOT_RECORD)
+      offset=22*4;
+    if (iso->type==ISOT_SUPPLEMENTARY_DESC &&
+          !MemCmp(iso->publisher_id,"TempleOS RedSea",16)) {
+      dv->size=iso->vol_space_size.little*4;
+      if (dv->size<=offset || dv->size>limit) return FALSE;
+      bd->drv_offset=dv->drv_offset=offset;
+      dv->size-=offset;
+      dv->fs_type=FSt_REDSEA;
+      if (!RedSeaValidate(bd->first_drv_let)) return FALSE;
+      RedSeaInit(dv);
+      return TRUE;
+    }
+    //CISOPriDesc has the historical RedSea root at 152. ECMA-119 uses 156.
+    if (iso->version==1 && iso->log_block_size.little==DVD_BLK_SIZE &&
+          buf[156]>=34 && buf[181]&2) {
+      if (iso->type==ISOT_PRI_VOL_DESC) {
+        size=iso->vol_space_size.little*4;
+        root=buf[158](U32)+buf[157];
+      }
+      if (iso->type==ISOT_SUPPLEMENTARY_DESC && buf[88]=='%' &&
+            buf[89]=='/' && StrOcc("@CE",buf[90]))
+        joliet=buf[158](U32)+buf[157];
+    }
+  }
+  if (iso->type!=ISOT_TERMINATOR || size>limit || size<blk+4 ||
+        !root || root>=size/4)
+    return FALSE;
+  dv->size=size;
+  if (!BlkRead(dv,buf,root*4,4)) return FALSE;
+  //Rock Ridge preserves case and longer names on dual-tree discs.
+  if (buf[0]>=41 && !MemCmp(buf+34,"SP",2) && buf[36]==7 &&
+        buf[37]==1 && buf[38]==0xBE && buf[39]==0xEF && !buf[40])
+    dv->iso_mode=2;
+  else if (joliet && joliet<size/4) {
+    dv->iso_mode=1;
+    root=joliet;
+  }
+  dv->root_clus=root;
+  return TRUE;
+}
+
 Bool ISOInit(CDrv *dv,I64 blk)
 {
-  CBlkDev *bd=dv->bd;
-  I64 spc=bd->blk_size>>BLK_SIZE_BITS,i=blk/spc,drv_offset=0;
-  CISOPriDesc *iso=MAlloc(bd->blk_size);
-  CISODirEntry *de;
-  Bool unlock,res=FALSE;
-  U8 buf[8];
-
+  U8 *buf=CAlloc(DVD_BLK_SIZE);
+  Bool unlock=DrvLock(dv),res=FALSE;
   try {
-    unlock=DrvLock(dv);
-    dv->fs_type=FSt_ISO9660;
-    dv->spc=spc;
-    dv->data_area=dv->root_clus=dv->drv_offset=bd->drv_offset=dv->size=0;
-    while (TRUE) {
-      dv->size=MaxI64(dv->size,(i+1)*spc);
-      BlkRead(dv,iso,i*spc,spc);
-      buf[0](U32)=iso->id[0](U32);
-      buf[4](U16)=iso->id[4](U8);
-      switch (LstMatch(buf,"CD001\0CDW02\0BEA01\0BOOT2\0NSR02\0NSR03\0TEA01\0",
-	    LMF_EXACT)) {
-	case 0:
-	  switch (iso->type) {
-	    case ISOT_BOOT_RECORD:
-	      drv_offset+=(2*DVD_BLK_SIZE+DVD_BLK_SIZE)/BLK_SIZE;
-	      break;
-	    case ISOT_SUPPLEMENTARY_DESC:
-	      de=&iso->root_dir_record;
-	      dv->size=iso->vol_space_size.little*bd->blk_size>>BLK_SIZE_BITS;
-	      if (!StrCmp(iso->publisher_id,"TempleOS RedSea")) {
-		dv->fs_type=FSt_REDSEA;
-		bd->drv_offset=dv->drv_offset=19<<2+drv_offset;
-		bd->max_blk=dv->size-1;
-		dv->size-=bd->drv_offset;
-		RedSeaInit(dv);
-	      } else
-		dv->root_clus=de->loc.little;
-	      res=TRUE;
-	      goto di_done;
-	    case ISOT_TERMINATOR:
-	      throw('Drv');
-	  }
-	  break;
-	default: //Its normal for ISO3346 to read NULL blk as terminator
-	  PrintErr("File System Not Supported\n");
-	  throw('Drv');
-      }
-      i++;
-    }
-di_done:
-    Free(iso);
-    if (unlock)
-      DrvUnlock(dv);
+    //A newly mounted image can reuse a previous drive slot and cache keys.
+    if (dv->bd->flags&BDF_READ_CACHE) DskCacheInvalidate2(dv);
+    res=ISOProbe(dv,blk,buf);
   } catch {
-    dv->fs_type=FSt_ISO9660;
-    dv->spc=spc;
-    dv->drv_offset=bd->drv_offset=dv->data_area=dv->root_clus=0;
-    Free(iso);
-    if (unlock)
-      DrvUnlock(dv);
+    Free(buf);
+    if (unlock) DrvUnlock(dv);
   }
+  Free(buf);
+  if (!res) {
+    dv->fs_type=FSt_UNKNOWN;
+    dv->drv_offset=dv->bd->drv_offset=dv->root_clus=0;
+  }
+  if (unlock) DrvUnlock(dv);
   return res;
 }
 

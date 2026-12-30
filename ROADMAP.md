@@ -497,6 +497,7 @@ Steve's updated direction. This section supersedes conflicting scope and priorit
 - [ ] ext3 and ext4: required, no longer optional/on hold. Read first, then safe write support including journal handling.
 - [ ] Apple HFS and HFS+: read first, then tested write support, including appropriate journal handling for HFS+.
 - [ ] Data CD and DVD reading: ISO 9660 (including common Joliet and Rock Ridge extensions) and UDF. Verify physical optical-drive access as well as disc images. Optical writing is not required by this milestone.
+  - ISO 9660 images, IDE ATAPI and SATA AHCI reads with Joliet and Rock Ridge names implemented, untested in CalicOS. UDF remains open.
 - **NTFS is out of scope.** Do not implement it under this roadmap.
 
 ### Disk tools

@@ -15,7 +15,7 @@ class CAhciDisk
   U8 *port,*mem,*buf;
   I64 blks,bus,pdev,fun,num;
   U8 model[41];
-  Bool failed;
+  Bool failed,optical;
 };
 
 CAhciDisk ahci_disk[AHCI_MAX];
@@ -54,6 +54,21 @@ Bool AhciCmd(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
   f[8]=lba>>24; f[9]=lba>>32; f[10]=lba>>40;
   f[12]=cnt; f[13]=cnt>>8;
   h[0]=5;
+  if (cmd==ATA_PACKET) {
+    h[0]|=1<<5; //ATAPI command table
+    f[3]=1; //DMA
+    MemSet(f+4,0,10);
+    f[5]=bytes;
+    f[6]=bytes>>8;
+    if (!cnt)
+      t[0x40]=0x25; //READ CAPACITY(10)
+    else {
+      t[0x40]=0x28; //READ(10)
+      t[0x42](U32)=EndianU32(lba);
+      t[0x47]=cnt>>8;
+      t[0x48]=cnt;
+    }
+  }
   if (wr) h[0]|=1<<6;
   h[1]=0;
   if (bytes) {
@@ -69,13 +84,14 @@ Bool AhciCmd(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
   *(p+0x38)(U32 *)=1; //Issue slot 0
   n=50000; //5 s
   while (n-->0) {
-    if (*(p+0x10)(U32 *)&(1<<30) || *(p+0x20)(U32 *)&1) {
+    if (*(p+0x10)(U32 *)&(1<<30) ||
+          ((!a->optical || !(*(p+0x38)(U32 *)&1)) && *(p+0x20)(U32 *)&1)) {
       "AHCI disk %d error, TFD %X\n",a->num,*(p+0x20)(U32 *);
       a->failed=TRUE;
       return FALSE;
     }
     if (!(*(p+0x38)(U32 *)&1))
-      return TRUE;
+      return !a->optical || h[1]==bytes;
     Busy(100);
   }
   "AHCI disk %d timeout\n",a->num;
@@ -89,6 +105,21 @@ Bool AhciXfer(CAhciDisk *a,U8 *buf,I64 blk,I64 cnt,Bool wr)
   if (wr) cmd=0x35; //WRITE DMA EXT
   if (a->failed || blk<0 || cnt<0 || blk+cnt>a->blks)
     return FALSE;
+  if (a->optical) {
+    if (wr) return FALSE;
+    while (cnt>0) {
+      //Leave room for a partial first sector and keep byte count below 64 KiB.
+      n=MinI64(cnt,31*4-blk%4);
+      if (!AhciCmd(a,ATA_PACKET,blk/4,(blk%4+n+3)/4,FALSE,
+            ((blk%4+n+3)/4)*DVD_BLK_SIZE))
+        return FALSE;
+      MemCpy(buf,a->buf+(blk%4)*BLK_SIZE,n*BLK_SIZE);
+      buf+=n*BLK_SIZE;
+      blk+=n;
+      cnt-=n;
+    }
+    return TRUE;
+  }
   while (cnt>0) {
     n=cnt;
     if (n>AHCI_SECTS) n=AHCI_SECTS;
@@ -147,6 +178,23 @@ Bool AhciPortStart(CAhciDisk *a)
   if (!AhciWait(p,0x20,0x88,0,1.0)) return FALSE;
   r[6]=r[6]|1; //Start
   MemSet(a->buf,0,512);
+  if (r[9]==0xEB140101) {
+    a->optical=TRUE;
+    r[6]=r[6]|(1<<24); //PxCMD.ATAPI
+    if (!AhciCmd(a,ATA_PACKET,0,0,FALSE,8)) {
+      //A media change can report unit attention on the first packet.
+      r[6]=r[6]&~1;
+      if (!AhciWait(p,0x18,1<<15,0,0.5)) return FALSE;
+      r[12]=0xFFFFFFFF;
+      r[4]=0xFFFFFFFF;
+      r[6]=r[6]|1;
+      a->failed=FALSE;
+      if (!AhciCmd(a,ATA_PACKET,0,0,FALSE,8)) return FALSE;
+    }
+    if (EndianU32(a->buf[4](U32))!=DVD_BLK_SIZE) return FALSE;
+    a->blks=(EndianU32(a->buf[0](U32))+1)*4;
+    return a->blks>=68;
+  }
   if (!AhciCmd(a,0xEC,0,0,FALSE,512)) //IDENTIFY DEVICE
     return FALSE;
   id=a->buf;
@@ -192,9 +240,9 @@ U0 AhciHba(I64 b,I64 dv,I64 f)
     if (ports_impl&(1<<i)) {
       p=abar+0x100+i*0x80;
       sig=*(p+0x24)(U32 *);
-      //Connected, and not a DVD drive (ATAPI), port multiplier or enclosure. The signature
-      //may still be unread (all ones) until FIS receive is on (QEMU): IDENTIFY decides then.
-      if ((*(p+0x28)(U32 *)&0xF)==3 && sig!=0xEB140101 && sig!=0x96690101 && sig!=0xC33C0101) {
+      //Connected, and not a port multiplier or enclosure. The signature
+      //may still be unread (all ones) until FIS receive is on (QEMU): check again after port start.
+      if ((*(p+0x28)(U32 *)&0xF)==3 && sig!=0x96690101 && sig!=0xC33C0101) {
 	a=&ahci_disk[ahci_cnt];
 	MemSet(a,0,sizeof(CAhciDisk));
 	a->port=p; a->bus=b; a->pdev=dv; a->fun=f; a->num=ahci_cnt;
@@ -239,10 +287,14 @@ I64 AhciMountDisk(I64 k)
 {
   CAhciDisk *a=&ahci_disk[k];
   CMasterBoot mbr;
+  CDrv *dv;
   CBlkDev *bd=NULL;
   I64 i,pt,res=0,fl,ll;
   U8 l=NVKNextLet(ahci_let0),*g,*e;
-  if (!AhciXfer(a,&mbr,0,1,FALSE))
+  if (a->optical) {
+    for (l='T';l<='Z' && blkdev.drvs[l-'A'].dv_signature==DRV_SIGNATURE_VAL;l++);
+    if (l>'Z') return 0;
+  } else if (!AhciXfer(a,&mbr,0,1,FALSE))
     return 0;
   for (i=0;i<BLKDEVS_NUM;i++)
     if (blkdev.blkdevs[i].bd_signature!=BD_SIGNATURE_VAL) {
@@ -264,6 +316,25 @@ I64 AhciMountDisk(I64 k)
     default: bd->RAM_dsk=&AhciXfer3;
   }
   bd->bd_signature=BD_SIGNATURE_VAL;
+  if (a->optical) {
+    bd->flags|=BDF_READ_ONLY;
+    dv=DrvMakeFreeSlot(l);
+    dv->bd=bd;
+    dv->dv_signature=DRV_SIGNATURE_VAL;
+    dv->size=a->blks;
+    try {
+      res=ISOInit(dv,64);
+    } catch {
+      "AHCI optical media error\n";
+      Fs->catch_except=TRUE;
+    }
+    if (res) {
+      "AHCI optical %C:\n",l;
+      return 1;
+    }
+    dv->dv_signature=bd->bd_signature=0;
+    return 0;
+  }
   if (!l) return 0;
   if (FATBits(&mbr,a->blks)) {
     AhciDrvAdd(bd,a,l,0,a->blks,0,0);
@@ -317,7 +388,11 @@ public I64 AhciMountAll()
 		PCIReadU32(b,dv,f,8)>>8==0x010601)
 	    AhciHba(b,dv,f);
     for (k=0;k<ahci_cnt;k++)
-      res+=AhciMountDisk(k);
+      if (!ahci_disk[k].optical)
+        res+=AhciMountDisk(k);
+    for (k=0;k<ahci_cnt;k++)
+      if (ahci_disk[k].optical)
+        res+=AhciMountDisk(k);
   } catch {
     "AHCI mount failed\n";
     Fs->catch_except=TRUE;
