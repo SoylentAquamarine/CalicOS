@@ -1,15 +1,17 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 08:49)
+## Now (30 Dec 2026, 08:56)
 
-- **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-c7e838d`, with the larger text and mouse selection, 19 of 19 checks); and did Memory open on the HP?
+- **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image `calicos-8a687a2-loaderc`; and did Memory open on the HP?
 - **Running in agents:** SQLite step 10
-- **Being built and tested:** the new stick image, from main with `LOADER=c`: the old C loader, for the first hardware tests
+- **Working on:** the Calico C compiler steps a pointer by the wrong size when a cast or `->` follows `++` or `--`
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 08:56. New stick image ready:** `calicos-8a687a2-loaderc`, old C loader. 20 of 20 checks, UEFI tests passed, and it installs to an empty NVMe disk in QEMU. Holds this computer's SSH keys: not to be shared.
 
 **30 Dec, 08:49. M7 and the Settings window merged.** Tested together: 20 of 20 checks, UEFI tests, M4 49, M5 134, M6 141, M7 11, all passed.
 - *M7:* a normal build makes our UEFI loader inside CalicOS, without clang and lld. Both stages gave the same 103,936 bytes. `LOADER=c` still makes an image with the old C loader
