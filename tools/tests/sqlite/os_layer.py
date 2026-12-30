@@ -366,7 +366,7 @@ def main():
         if os.path.exists(ext):
             os.remove(ext)
         S.run('mkfs.ext4', '-q', '-d', src, ext, '8M', stdout=subprocess.DEVNULL)
-        qemu += ['-drive', 'id=d2,if=none,format=raw,file=' + ext, '-device', 'ide-hd,drive=d2,bus=ide.2']
+        qemu += ['-drive', 'id=d2,if=none,format=raw,cache=unsafe,file=' + ext, '-device', 'ide-hd,drive=d2,bus=ide.2']
         script, want = api_case(extra)
         files = {}
     else:
