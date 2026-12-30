@@ -118,6 +118,54 @@ I64 SqFLe(F64 a,F64 b)
   return a<=b;
 }
 
+//---- memory (mem1.c calls these where C calls malloc, free and realloc)
+
+U8 *SqMalloc(I64 n)
+{//NULL when memory runs out, as C's malloc: MAlloc throws 'OutMem' instead.
+  U8 *p=NULL;
+  try {
+    p=MAlloc(n);
+  } catch {
+    if (Fs->except_ch=='OutMem')
+      Fs->catch_except=TRUE;
+  }
+  return p;
+}
+
+U0 SqFree(U8 *p)
+{
+  Free(p);
+}
+
+U8 *SqRealloc(U8 *p,I64 n)
+{//On failure the old block stays, as with C's realloc.
+  I64 old;
+  U8 *q=SqMalloc(n);
+  if (q && p) {
+    old=MSize(p);
+    if (old>n)
+      old=n;
+    MemCpy(q,p,old);
+    Free(p);
+  }
+  return q;
+}
+
+//---- the sign bit of an F64 (fabs and signbit)
+
+F64 SqFAbs(F64 a)
+{
+  I64 *p=&a;
+  *p&=0x7FFFFFFFFFFFFFFF;
+  return a;
+}
+
+I64 SqSignBit(F64 a)
+{
+  U64 *p=&a;
+  return *p>>63;
+}
+
 //---- the C library's functions, with C's results
 
 U8 *SqMemCpy(U8 *d,U8 *s,I64 n)
@@ -227,6 +275,25 @@ U0 SqPrintf(U8 *fmt,...)
   U8 *s=StrPrintJoin(NULL,fmt,argc,argv);
   "%s",s;
   Free(s);
+}
+
+U0 SqFPrintf(U8 *file,U8 *fmt,...)
+{//fprintf of the original's debugging output: everything goes to the terminal.
+  U8 *s=StrPrintJoin(NULL,fmt,argc,argv);
+  no_warn file;
+  "%s",s;
+  Free(s);
+}
+
+U0 SqFFlush(U8 *file)
+{//Nothing is held back.
+  no_warn file;
+}
+
+U0 SqAbort()
+{//The original calls abort() only in its debugging helpers.
+  "SqAbort\n";
+  throw('SqAbort');
 }
 
 U0 SqAssert(I64 ok,U8 *text)

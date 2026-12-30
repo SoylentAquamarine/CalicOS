@@ -4,11 +4,11 @@
     translate.py --ref ~/sqlite-work/sqlite-ref --out DIR [--files util,hash] [--asserts]
     translate.py --ref ~/sqlite-work/sqlite-ref --report
 
---files names original files without ".c". --report converts every function of the first
+--files names original files (".c" may be left out). --report converts every function of the first
 version, writes nothing and prints how many get through and what stops the others.
 The reference folder is read only; nothing of it goes into the repository.
 """
-import argparse, collections, hashlib, os, re, shutil, sys
+import argparse, collections, hashlib, os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clang.cindex import CursorKind as K                          # noqa: E402
@@ -17,6 +17,16 @@ import conv                                                       # noqa: E402
 import decls                                                      # noqa: E402
 import types_                                                     # noqa: E402
 from cfront import Unsupported                                    # noqa: E402
+
+# The first version's files in the order they are included and tested: the plan's table
+# (docs/SQLITE-CALICO-C.md section 2). sqliteInt.h, json.c and the end of the single file
+# ("sqlite3.c") each leave one small function.
+FILES = '''sqliteInt.h global.c opcodes.c util.c printf.c hash.c bitvec.c random.c malloc.c mem1.c
+ fault.c status.c utf.c rowset.c os.c pcache.c pcache1.c pager.c memjournal.c btree.c backup.c
+ vdbemem.c vdbeaux.c vdbe.c vdbeapi.c vdbesort.c keywordhash.h tokenize.c parse.c prepare.c
+ callback.c legacy.c main.c walker.c loadext.c build.c resolve.c expr.c select.c insert.c
+ update.c delete.c upsert.c trigger.c fkey.c attach.c pragma.h pragma.c analyze.c vacuum.c where.c
+ wherecode.c whereexpr.c window.c func.c date.c json.c sqlite3.c'''.split()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(os.path.dirname(HERE))
@@ -71,6 +81,7 @@ class Translation:
         self.types = types_.Types(self.front, read_names(), system_classes())
         self.unit = conv.Unit(self.front, self.types)
         self.overrides = load_overrides()
+        self.all_files = FILES
 
     def functions(self):
         """Every function definition of the amalgamation: (original file, cursor)."""
@@ -139,7 +150,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--ref', required=True)
     ap.add_argument('--out')
-    ap.add_argument('--files', default='util,hash,bitvec,random,rowset,utf')
+    ap.add_argument('--files', help='original files, "util.c,hash.c"; default: all')
     ap.add_argument('--asserts', action='store_true')
     ap.add_argument('--report', action='store_true')
     ap.add_argument('--have', action='append', default=[],
@@ -152,11 +163,14 @@ def main():
         return
     if not a.out:
         ap.error('--out DIR or --report')
+    files = FILES
+    if a.files:
+        want = [x if '.' in x else x + '.c' for x in a.files.split(',')]
+        files = [x for x in FILES if x in want]
     have = set()
     for f in a.have:
         have.update(re.findall(r'^[A-Za-z_][\w ]*?\**(\w+)\(', open(f).read(), re.M))
-    decls.write_unit(t, a.files.split(','), a.out, have)
-    shutil.copy(os.path.join(HERE, 'runtime', 'Runtime.HC'), a.out)
+    decls.write_unit(t, files, a.out, have)
 
 
 if __name__ == '__main__':

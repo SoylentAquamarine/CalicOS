@@ -370,6 +370,7 @@ def main():
     subprocess.run(['rm', '-rf', out], check=True)
     subprocess.run([sys.executable, os.path.join(TOP, 'tools', 'sqlite-translate',
                                                  'translate.py'), '--ref', a.ref, '--out', out,
+                    '--files', 'util,hash,bitvec,random,rowset,utf',
                     '--have', os.path.join(HERE, 'ConvMem.HC')]
                    + (['--asserts'] if a.asserts else []), check=True)
     yard = Yard(yardstick(a.ref, a.yardstick))

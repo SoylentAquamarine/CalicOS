@@ -33,7 +33,11 @@ RESERVED = set('''include define union catch class try if else for while extern 
 LIBC = {'memcpy': 'SqMemCpy', 'memmove': 'SqMemMove', 'memset': 'SqMemSet', 'memcmp': 'SqMemCmp',
         'strlen': 'SqStrLen', 'strcmp': 'SqStrCmp', 'strncmp': 'SqStrNCmp',
         'strchr': 'SqStrChr', 'strrchr': 'SqStrRChr', 'strcspn': 'SqStrCSpn',
-        'strspn': 'SqStrSpn', 'printf': 'SqPrintf', 'SqAssert': 'SqAssert'}
+        'strspn': 'SqStrSpn', 'printf': 'SqPrintf', 'SqAssert': 'SqAssert',
+        'malloc': 'SqMalloc', 'free': 'SqFree', 'realloc': 'SqRealloc', 'fabs': 'SqFAbs',
+        '__builtin_signbit': 'SqSignBit',
+        # only in the original's debugging output, which --asserts brings in
+        'fprintf': 'SqFPrintf', 'fflush': 'SqFFlush', 'abort': 'SqAbort'}
 
 
 def num(v):
@@ -165,11 +169,44 @@ def str_text(b):
     return '"%s"' % ''.join(out)
 
 
+def calico_value(node, unit):
+    """A constant tree worked out with the sizes Calico C's classes have."""
+    k = node[0]
+    types = unit.types
+    if k == 'num':
+        return int(node[1], 0)
+    if k == 'name':
+        return unit.constants[node[1]]
+    if k == 'sizeof':
+        t = node[1]
+        if t.endswith('*'):
+            return 8
+        if t in types.names:
+            return types.layout(types.names[t])[1]
+        return int(t[1:]) // 8
+    if k == 'offset':
+        return types.offset(node[1])
+    if k == 'un' and node[1] == '-':
+        return -calico_value(node[2], unit)
+    if k == 'call' and node[1][1] in ('SqU64', 'SqI64', 'SqI32'):
+        return calico_value(node[2][0], unit)
+    if k == 'bin':
+        a, b = calico_value(node[2], unit), calico_value(node[3], unit)
+        ops = {'+': lambda: a + b, '-': lambda: a - b, '*': lambda: a * b,
+               '/': lambda: a // b, '<<': lambda: a << b, '>>': lambda: a >> b,
+               '&': lambda: a & b, '|': lambda: a | b}
+        if node[1] in ops:
+            return ops[node[1]]()
+    raise Unsupported('constant that depends on structure sizes: %r' % (node,))
+
+
 class Unit:
     """What all converted functions together need declared."""
 
     def __init__(self, front, types):
         self.front, self.types = front, types
+        types.dim_hook = self.dimension
+        self.resized = {}       # declaration -> (size in C, size here)
         self.constants = {}     # macro name -> value
         self.globals = {}       # Calico name -> VarDecl cursor (file scope or static local)
         self.functions = {}     # Calico name -> FUNCTION_DECL cursor
@@ -185,6 +222,25 @@ class Unit:
         if name.startswith('TK_'):
             return 'SQ' + name
         return name + '_' if name in RESERVED else name
+
+    def dimension(self, decl):
+        """The length of an array whose size is written with structure sizes, worked out
+        with Calico C's sizes: clang's figure is C's. None for every other array."""
+        text = self.front.text(decl).split('=')[0]
+        m = re.search(r'\[.*\]', text, re.S)
+        if not m or not (re.search(r'sizeof|offsetof|\bSZ_', m[0])
+                         or set(re.findall(r'\w+', m[0])) & self.front.layout_macros):
+            return None
+        size = [c for c in decl.get_children() if c.kind.is_expression()]
+        if not size:
+            raise Unsupported('array size that cannot be seen')
+        f = Func(self, decl)
+        f.pre = []
+        n = calico_value(f.value(size[0]).node, self)
+        c_size = decl.type.get_canonical().get_array_size()
+        if c_size != n:
+            self.resized[decl.spelling] = (c_size, n)
+        return n
 
     def function(self, decl):
         name = decl.spelling
@@ -222,6 +278,8 @@ class Func:
         self.pre = None         # statements that must run before the current expression
         self.temps = []         # declarations of helper variables
         self.used_names = set()
+        self.extra_cases = None  # case labels met inside blocks of the current switch
+        self.case_labels = 0
         self.pos = 0
         self.labels = 0
         self.loops = []         # how 'continue' is written in the loops around
@@ -265,7 +323,7 @@ class Func:
         refs = set()
 
         def add(d, scope, param):
-            t = self.ty.of(d.type, self.name, d.spelling)
+            t = self.ty.of_decl(d, self.name, d.spelling)
             if param and t[0] == 'arr':
                 t = ('ptr', t[1])
             if param and t[0] == 'fn':
@@ -360,9 +418,9 @@ class Func:
         if t[0] == 'int':
             d = self.ty.declare(ty.U64 if t == ty.U64 else ty.I64, name)
             cls = 'U64' if t == ty.U64 else 'I64'
-        elif t[0] in ('float', 'ptr'):
+        elif t[0] in ('float', 'ptr', 'rec'):
             d = self.ty.declare(t, name)
-            cls = self.ty.cls(t)
+            cls = 'P' if t[0] == 'rec' else self.ty.cls(t)
         else:
             raise Unsupported('helper variable of type ' + t[0])
         self.temps.append(d)
@@ -591,12 +649,23 @@ class Func:
         word = self.fr.word_at(n.extent.start.offset)
         if word in ('AtomicLoad', 'AtomicStore') and len(c) > 1:
             return self.atomic(c[0], c[-1] if word == 'AtomicStore' else None, n)
+        if word == 'assert' and len(c) == 2 and c[1].kind == K.INTEGER_LITERAL \
+                and c[0].type.get_canonical().kind.name == 'POINTER' \
+                and c[0].type.get_canonical().get_pointee().kind == n.type.kind:
+            # assert(AtomicLoad(p)) with --asserts: the node begins where 'assert' does
+            return self.atomic(c[0], None, n)
         if len(c) > 1:
             raise Unsupported('builtin expression ' + self.fr.word_at(n.extent.start.offset))
         c = c[0]
         d = n.type.get_canonical()
         s = c.type.get_canonical()
         x = self.value(c)
+        if d.kind.name == 'FLOAT' and s.kind.name != 'FLOAT':
+            # C's 'float' (two constant tables of date.c) is an F64 here: a constant is
+            # rounded as C would; nothing else is stored into one.
+            if x.const is None:
+                raise Unsupported('a value converted to float')
+            return self.fconst(struct.unpack('<f', struct.pack('<f', x.const))[0])
         if d.kind.name == 'POINTER':
             t = self.ty.of(d)
             if x.t[0] == 'arr':
@@ -659,11 +728,17 @@ class Func:
         if d.kind == K.ENUM_CONSTANT_DECL:
             return self.const(d.enum_value, ty.INT)
         x = self.locals.get(d.hash)
+        if x is None and d.spelling in ('stdout', 'stderr') and not self.fr.in_main(d):
+            # debugging output only (--asserts): SqFPrintf() writes to the terminal
+            return E(('name', 'NULL'), ('ptr', ty.VOID), 'P', False, 0, const=0)
         if x is None:
             return self.global_ref(d)
         if x.static:
             return self.global_ref(d, self.name + '_' + x.name)
         t = x.t
+        if x.param and t[0] == 'rec':
+            # passed as a pointer to the caller's copy (signature, _call_expr)
+            return E(('un', '*', ('name', x.name)), t, 'P', place='mem')
         if x.exact:
             cls = self.ty.cls(t)
         else:
@@ -682,8 +757,12 @@ class Func:
             if not self.fr.in_main(decl):
                 raise Unsupported('library variable ' + d.spelling)
             name = self.u.rename(d.spelling)
+            owner = decl.semantic_parent
+            if owner is not None and owner.kind == K.FUNCTION_DECL \
+                    and decl.storage_class.name == 'STATIC':
+                name = self.u.rename(owner.spelling) + '_' + name
         self.u.globals[name] = decl
-        t = self.ty.of(decl.type)
+        t = self.ty.of_decl(decl)
         return E(('name', name), t, self.ty.cls(t) if t[0] in ('int', 'float') else 'P',
                  place='mem')
 
@@ -755,7 +834,14 @@ class Func:
         for a in args:
             x = self.value(a)
             if x.t[0] == 'rec':
-                raise Unsupported('structure passed by value')
+                # Calico C gets this wrong (probe P4): the caller copies, the pointer to
+                # the copy is passed. The same for calls through pointers.
+                copy = self.temp(x.t)
+                self.pre.append(('expr', ('call', ('name', 'MemCpy'), [
+                    ('un', '&', copy.node), self.address(x),
+                    ('sizeof', self.ty.base(x.t))])))
+                out.append(('un', '&', copy.node))
+                continue
             out.append(x.node)
         cls = 'U0' if t[0] == 'void' else self.ty.cls(t) if t[0] in ('int', 'float') else 'P'
         if cls == 'U0':
@@ -1078,8 +1164,15 @@ class Func:
         if t[0] == 'void':
             raise Unsupported('?: without a value inside an expression')
         tmp = self.temp(t)
-        self.pre.append(('if', cond, px + [('expr', ('asg', '=', tmp.node, x.node))],
-                         py + [('expr', ('asg', '=', tmp.node, y.node))]))
+
+        def store(v):
+            if t[0] != 'rec':
+                return ('expr', ('asg', '=', tmp.node, v.node))
+            return ('expr', ('call', ('name', 'MemCpy'), [    # no '=' for structures
+                ('un', '&', tmp.node), self.address(v), ('sizeof', self.ty.base(t))]))
+        self.pre.append(('if', cond, px + [store(x)], py + [store(y)]))
+        if t[0] == 'rec':
+            return E(tmp.node, t, 'P', place='mem')
         neg = x.neg or y.neg
         return E(tmp.node, t, tmp.cls, neg, max(x.bits, y.bits))
 
@@ -1383,21 +1476,30 @@ class Func:
         if k == K.SWITCH_STMT:
             return self.switch_stmt(n)
         if k in (K.CASE_STMT, K.DEFAULT_STMT):
-            if not switch:
-                raise Unsupported('case inside a block, if or loop')
+            if not switch and self.extra_cases is None:
+                raise Unsupported('case outside a switch')
             if k == K.CASE_STMT:
                 if len(c) != 2:
                     raise Unsupported('case range')
                 v = self.value(c[0])
-                out.append(('case', v.node))
+                label = ('case', v.node)
                 if v.const is None:
                     raise Unsupported('case value')
                 self.case_values.append(v.const)
                 self.pos = max(self.pos, self.fr.src.find(b':', c[0].extent.end.offset) + 1)
             else:
-                out.append(('default',))
+                label = ('default',)
                 self.pos = max(self.pos, self.fr.src.find(b':', n.extent.start.offset) + 1)
-            self.stmt(c[-1], out, True)
+            if switch:
+                out.append(label)
+            else:
+                # Calico C takes 'case' only at the switch's own level: a plain label
+                # stays here and switch_stmt() adds 'case X: goto label;' at its end.
+                self.case_labels += 1
+                name = 'sq_case%d' % self.case_labels
+                out.append(('label', name))
+                self.extra_cases.append((label, name))
+            self.stmt(c[-1], out, switch)
             return []
         # an expression statement
         word = self.fr.word_at(n.extent.start.offset)
@@ -1501,6 +1603,7 @@ class Func:
             raise Unsupported('switch without braces')
         saved = getattr(self, 'case_values', None)
         self.case_values = []
+        outer, self.extra_cases = self.extra_cases, []
         self.loops.append(self.loops[-1] if self.loops else None)
         out = []
         try:
@@ -1510,11 +1613,18 @@ class Func:
                 self.stmt(s, out, switch=True)
             self.gap(body.extent.end.offset - 1, out)
             self.pos = max(self.pos, body.extent.end.offset)
+            if self.extra_cases:
+                real = [x for x in out if x[0] != 'comment']
+                if real[-1][0] not in ('break', 'return', 'goto'):
+                    out.append(('break',))
+                for label, name in self.extra_cases:
+                    out += [label, ('goto', name)]
             if self.case_values and max(self.case_values) - min(self.case_values) > 0xFFFF:
                 raise Unsupported('switch with case values too far apart')
         finally:
             self.loops.pop()
             self.case_values = saved
+            self.extra_cases = outer
         return pre + [('switch', e.node, out)]
 
     def local_decl(self, v):
@@ -1522,14 +1632,11 @@ class Func:
         if x.static:
             name = self.name + '_' + x.name
             self.u.globals[name] = v
-            self.ty.of(v.type)
+            self.ty.of_decl(v)
             return []
         first = x.first
         made = []
         init = self.fr.initializer(v)
-        if x.t[0] == 'arr' or x.t[0] == 'rec':
-            if 'sizeof' in self.fr.text(v) or re.search(r'\bSZ_', self.fr.text(v)):
-                raise Unsupported('local array sized by a structure size')
         if not first.declared:
             first.declared = True
             t = x.t if x.exact else x.regtype
@@ -1610,7 +1717,7 @@ class Func:
             if t[0] == 'fn':
                 t = ('ptr', t)
             if t[0] == 'rec':
-                raise Unsupported('structure parameter passed by value')
+                t = ('ptr', t)
             name = x.name if x and x.name else 'p%d' % i
             d = self.ty.declare(t, name, bool(x and x.noreg))
             parts.append(ir.declaration(d))

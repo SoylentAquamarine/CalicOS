@@ -1,12 +1,12 @@
 """Everything around the converted functions: constants, classes, global variables, prototypes,
 the tables SqInitTables() fills, stand-ins for functions not translated yet, and the files.
 
-Global variables: only arrays of whole numbers and of strings get a starting value in their
+Global variables: each at the top of its original file's .HC. Only arrays of whole numbers and of strings get a starting value in their
 declaration. Everything else is cleared and set by code in SqInitTables(), because a function's
 address in a starting value isn't relocated in a compiled file (probe P14), and because Calico C
 wants every member of a structure spelled out.
 """
-import os, re
+import os, re, shutil
 
 from clang.cindex import CursorKind as K
 
@@ -44,7 +44,7 @@ def prototype(t, name, cursor):
         if pt[0] == 'fn':
             pt = ('ptr', pt)
         if pt[0] == 'rec':
-            raise Unsupported('structure parameter passed by value')
+            pt = ('ptr', pt)
         pname = unit.rename(p.spelling) if p.spelling else 'p%d' % i
         if pname in types.names or pname in unit.constants:
             pname += '_'
@@ -78,20 +78,16 @@ class Globals:
 
     def add(self, name, cursor):
         t = self.t
-        ct = t.types.of(cursor.type)
         cursor = cursor.get_definition() or cursor
         init = t.front.initializer(cursor)
-        ct = t.types.of(cursor.type)
-        if ct[0] == 'arr' and re.search(r'sizeof|\bSZ_',
-                                        t.front.text(cursor).split('=')[0]):
-            raise Unsupported('global array sized by a structure size')
+        ct = t.types.of_decl(cursor)
         f = conv.Func(t.unit, cursor)
         f.pre = []
         d = t.types.declare(ct, name)
-        needs, code = [], []
+        code = []
         line = None
         if init is not None:
-            text = self.plain_table(f, ct, init, needs)
+            text = self.plain_table(f, ct, init)
             if text is not None:
                 line = ir.declaration(d) + '=\n' + text + ';'
         if line is None:
@@ -107,10 +103,13 @@ class Globals:
                 self.fill(f, place, ct, init, code)
         if f.temps:
             raise Unsupported('initialiser that needs a helper variable')
-        ir.Reader('{%s}' % '\n'.join(ir.write(code, 0, [])), self.type_names()).block()
-        self.done[name] = (line, needs, code)
+        wrong = ir.check_body('{%s}' % '\n'.join(ir.write(code, 0, [])), code,
+                              self.type_names())
+        if wrong:
+            raise Unsupported('CHECK: ' + wrong[:300])
+        self.done[name] = (line, code)
 
-    def plain_table(self, f, ct, init, needs):
+    def plain_table(self, f, ct, init):
         """'{1,2,3}' for an array of whole numbers or strings, else None."""
         if ct[0] != 'arr':
             return None
@@ -127,7 +126,7 @@ class Globals:
         out = []
         for x in items:
             if elem[0] == 'arr':
-                s = self.plain_table(f, elem, x, needs)
+                s = self.plain_table(f, elem, x)
             elif elem[0] == 'int' or elem[0] == 'ptr' and elem[1] == ty.U8:
                 s = None
                 e = f.value(x)
@@ -291,6 +290,15 @@ def classes(t):
     return out
 
 
+def parameters(t, cursor, proto):
+    """The names a prototype's parameters have, for a stand-in's no_warn."""
+    out = []
+    for i, p in enumerate(cursor.get_arguments()):
+        x = t.unit.rename(p.spelling) if p.spelling else 'p%d' % i
+        out.append(x + '_' if x in t.types.names or x in t.unit.constants else x)
+    return out + (['argc', 'argv'] if '...' in proto else [])
+
+
 def stub(proto, ret, name, unused):
     body = ''.join('  no_warn %s;\n' % x for x in unused) + '  SqStub("%s");' % name
     if ret != 'U0':
@@ -298,26 +306,90 @@ def stub(proto, ret, name, unused):
     return '%s\n{\n%s\n}' % (proto, body)
 
 
+def public_constants(t):
+    """The whole-number constants of sqlite3.h: a program that uses the database needs them
+    also where the translation itself never does."""
+    bodies = {}
+    fr = t.front
+    for c in fr.tu.cursor.get_children():
+        if c.kind == K.MACRO_DEFINITION and fr.in_main(c) and c.spelling.startswith('SQLITE_') \
+                and fr.file_of(c.extent.start.offset) == 'sqlite3.h':
+            text = fr.text(c)[len(c.spelling):]
+            bodies[c.spelling] = re.sub(r'/\*.*?\*/', ' ', text, flags=re.S).strip()
+    values = {}
+
+    def value(name, seen=()):
+        if name in values:
+            return values[name]
+        body = bodies.get(name)
+        if not body or name in seen or not re.fullmatch(r'[\s\w()|<+\-]+', body):
+            return None
+        out = []
+        for word in re.findall(r'\w+|<<|[()|+\-]|\S', body):
+            if re.fullmatch(r'0[xX][0-9a-fA-F]+|[1-9]\d*|0', word):
+                out.append(str(int(word, 0)))
+            elif word in ('<<', '(', ')', '|', '+', '-'):
+                out.append(word)
+            else:
+                v = value(word, seen + (name,))
+                if v is None:
+                    return None
+                out.append('(%d)' % v)
+        try:
+            values[name] = eval(' '.join(out), {'__builtins__': {}})
+        except (SyntaxError, TypeError):
+            return None
+        return values[name]
+
+    for n in bodies:
+        value(n)
+    return values
+
+
+def variables(t):
+    """Every variable of file scope that has its storage here: {name: cursor}."""
+    out = {}
+    for c in t.front.tu.cursor.get_children():
+        if c.kind != K.VAR_DECL or not t.front.in_main(c):
+            continue
+        d = c.get_definition() or c
+        if d.storage_class.name == 'EXTERN' and t.front.initializer(d) is None:
+            continue
+        out[t.unit.rename(d.spelling)] = d
+    return out
+
+
+def words(code):
+    """{name: how often} of a text of Calico C, comments and strings left out."""
+    code = re.sub(r'//[^\n]*|"(?:\\.|[^"\\\n])*"', ' ', code)
+    return set(re.findall(r'\b[A-Za-z_]\w*\b', code))
+
+
 def write_unit(t, files, out, have=()):
     os.makedirs(out, exist_ok=True)
     unit, types = t.unit, t.types
-    selected = [f + '.c' for f in files]
-    texts = {f: [] for f in selected}
-    translated, failed = set(), []
-    order = []
+    texts = {f: [] for f in files}
+    translated, failed, overrides = set(), [], []
     for where, c in t.functions():
-        if where not in selected:
+        if where not in texts:
+            if len(files) == len(t.all_files):
+                failed.append((c.spelling, 'in %s, which is not in the list of files' % where))
             continue
         try:
             text, override = t.convert(c)
             texts[where].append(text)
-            name = unit.rename(c.spelling)
-            translated.add(name)
-            order.append(name)
+            translated.add(unit.rename(c.spelling))
+            if override:
+                overrides.append(c.spelling)
         except Unsupported as x:
             failed.append((c.spelling, str(x)))
 
-    # Globals, and what their starting values name, until nothing new turns up.
+    # Variables: all of the original's (or the chosen files'), then what their starting
+    # values and the functions name, until nothing new turns up.
+    everything = len(files) == len(t.all_files)
+    for name, d in variables(t).items():
+        if everything or t.front.file_of(d.extent.start.offset) in texts:
+            unit.globals.setdefault(name, d)
     globs = Globals(t)
     while True:
         todo = [n for n in unit.globals if n not in globs.done]
@@ -329,7 +401,7 @@ def write_unit(t, files, out, have=()):
             except Unsupported as x:
                 failed.append(('variable ' + name, str(x)))
                 d = types.declare(types.of(unit.globals[name].type), name)
-                globs.done[name] = (ir.declaration(d) + ';  //NOT INITIALISED', [], [])
+                globs.done[name] = (ir.declaration(d) + ';  //NOT INITIALISED', [])
 
     protos, stubs = [], []
     for name in sorted(unit.functions):
@@ -340,20 +412,29 @@ def write_unit(t, files, out, have=()):
             continue
         protos.append((name, 'extern %s;' % proto))
         if name not in translated and name not in have:
-            unused = [unit.rename(p.spelling) for p in unit.functions[name].get_arguments()
-                      if p.spelling]
-            unused = [x + '_' if x in types.names or x in unit.constants else x for x in unused]
-            if '...' in proto:
-                unused += ['argc', 'argv']
-            stubs.append(stub(proto, ret, name, unused))
+            stubs.append(stub(proto, ret, name, parameters(t, unit.functions[name], proto)))
     class_text = classes(t)
 
+    constants = public_constants(t)
+    constants.update(unit.constants)
     defines = ['#define %s %s' % (n, '(%d)' % v if v < 0 else v if v < 1000000 else '0x%X' % v)
-               for n, v in sorted(unit.constants.items())]
+               for n, v in sorted(constants.items())]
 
-    def save(name, lines):
+    def save(name, lines, note=None):
         with open(os.path.join(out, name), 'w') as f:
-            f.write(HEADER % name + '\n' + '\n'.join(lines) + '\n;;\n')
+            f.write(HEADER % name + (note or '') + '\n' + '\n'.join(lines) + '\n;;\n')
+
+    # A variable is declared at the top of its original file's .HC. One that a file included
+    # earlier names must be declared before that: those few go to Globals.HC.
+    used = {f: words('\n'.join(parts)) for f, parts in texts.items()}
+    place = {}
+    for name in globs.done:
+        d = unit.globals[name]
+        home = t.front.file_of(d.extent.start.offset)
+        first = next((f for f in files if name in used[f]), None)
+        if home not in texts or first and files.index(first) < files.index(home):
+            home = None
+        place[name] = home
 
     # An extern that nothing uses before the definition gets a warning: leave it out.
     code = '\n'.join(stubs + [x for parts in texts.values() for x in parts])
@@ -367,40 +448,48 @@ def write_unit(t, files, out, have=()):
               if name not in at_definition or first.get(name) != at_definition[name]]
     save('Sqlite.HH', defines + [''] + class_text + needed)
 
-    # Arrays whose address is in another's starting value come first.
-    data, seen = [], set()
-
-    def emit(name):
-        if name in seen:
-            return
-        seen.add(name)
-        line, needs, _ = globs.done[name]
-        for n in needs:
-            emit(n)
-        data.append(line)
-    for name in sorted(globs.done):
-        emit(name)
-    save('Globals.HC', data)
-    for f, parts in texts.items():
-        save(f[:-2] + '.HC', ['\n\n'.join(parts)])
+    save('Globals.HC', [globs.done[n][0] for n in sorted(globs.done) if place[n] is None])
     save('Stubs.HC', stubs)
+    names = ['Runtime', 'Sqlite.HH', 'Globals', 'Stubs']
+    stems = {}              # pragma.h and pragma.c share one output file
+    for f in texts:
+        stems.setdefault(f.rsplit('.', 1)[0], []).append(f)
+    for stem, sources in stems.items():
+        data = [globs.done[n][0] for f in sources for n in sorted(globs.done) if place[n] == f]
+        parts = [x for f in sources for x in texts[f]]
+        if not data and not parts:
+            continue
+        note = '//Made from parse.y by lemon: change the grammar there.\n' \
+            if stem == 'parse' else None
+        save(stem + '.HC', data + ([''] if data and parts else [])
+             + (['\n\n'.join(parts)] if parts else []), note)
+        names.append(stem)
 
-    init = []
+    init, filled = [], []
     for name in sorted(globs.done):
-        code = globs.done[name][2]
+        code = globs.done[name][1]
         if code:
+            filled.append(name)
             init.append('U0 SqInit_%s()\n{' % name)
             init += ir.write(code, 1, [])
             init.append('}\n')
     init.append('U0 SqInitTables()\n{//Once, before anything else of the database is used.')
-    init += ['  SqInit_%s;' % n for n in sorted(globs.done) if globs.done[n][2]]
+    init += ['  SqInit_%s;' % n for n in filled]
     init.append('}')
     save('Init.HC', init)
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime',
+                             'Runtime.HC'), out)
 
-    names = ['Runtime', 'Sqlite.HH', 'Globals', 'Stubs'] + [f[:-2] for f in selected] + ['Init']
-    save('MakeSqlite.HC', ['Cd(__DIR__);;'] + ['#include "%s"' % n for n in names])
+    save('MakeSqlite.HC', ['Cd(__DIR__);;']
+         + ['#include "%s"' % n for n in names + ['Init']])
 
-    print('%d functions translated, %d stand-ins, %d classes, %d constants, %d variables'
-          % (len(translated), len(stubs), len(types.used), len(unit.constants), len(globs.done)))
+    print('%d functions translated (%d of them overrides: %s), %d stand-ins, %d classes, '
+          '%d constants, %d variables (%d filled by SqInitTables, %d in Globals.HC)'
+          % (len(translated), len(overrides), ' '.join(overrides), len(stubs), len(types.used),
+             len(constants), len(globs.done), len(filled),
+             sum(1 for n in place if place[n] is None)))
+    for name, (c_size, here) in sorted(unit.resized.items()):
+        print('  array %s: %d places in C, %d here' % (name, c_size, here))
     for what, why in failed:
         print('  NOT %s: %s' % (what, why))
+    return globs, place, sorted(translated)

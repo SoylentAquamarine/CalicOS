@@ -49,6 +49,7 @@ class Types:
         self.used = set()       # names of records that must be declared
         self.names = {}         # class name -> Record
         self.typedef_of = {}
+        self.dim_hook = None    # conv.Unit.dimension
         for c in front.tu.cursor.get_children():
             if c.kind == K.TYPEDEF_DECL:
                 d = c.underlying_typedef_type.get_canonical()
@@ -73,7 +74,8 @@ class Types:
             if tag:
                 name = self.renames.get(tag) or 'C' + tag
             elif owner:
-                name = owner + '_' + field
+                # Not the bare 'owner_field': a static local variable has that very name.
+                name = (owner if owner in self.names else 'C' + owner) + '_' + field
             else:
                 p = d.semantic_parent
                 if p is not None and p.kind in (K.STRUCT_DECL, K.UNION_DECL):
@@ -121,6 +123,15 @@ class Types:
             return ('fn', self.of(t.get_result()), [], False)
         raise Unsupported('type ' + k.name)
 
+    def of_decl(self, c, owner=None, field=None):
+        """The type of a declaration: an array sized by structure sizes gets Calico C's."""
+        t = c.type.get_canonical()
+        if t.kind in (T.CONSTANTARRAY, T.VARIABLEARRAY) and self.dim_hook:
+            n = self.dim_hook(c)
+            if n is not None:
+                return ('arr', self.of(t.get_array_element_type(), owner, field), n)
+        return self.of(c.type, owner, field)
+
     # ---- fields and sizes
     def fields(self, r):
         if r.fields is None:
@@ -131,7 +142,7 @@ class Types:
             for c in r.cursor.get_children():
                 if c.kind == K.FIELD_DECL:
                     nm = c.spelling
-                    t = self.of(c.type, r.name, nm)
+                    t = self.of_decl(c, r.name, nm)
                     width = c.get_bitfield_width() if c.is_bitfield() else None
                     if not nm or '(' in nm:
                         if width is not None:
@@ -169,6 +180,37 @@ class Types:
         if k == 'rec':
             return max([self.align(f[1]) for f in self.fields(t[1])] or [1])
         return self.size(t)
+
+    def offset(self, path):
+        """'CClass.member.member' -> the byte offset in Calico C."""
+        parts = path.split('.')
+        r, at = self.names[parts[0]], 0
+        for name in parts[1:]:
+            found = self.member(r, name)
+            if found is None:
+                raise Unsupported('offset of ' + path)
+            at += found[0]
+            if found[1][0] == 'rec':
+                r = found[1][1]
+        return at
+
+    def member(self, r, want):
+        """(offset, type) of a member, also inside unions without a name; else None."""
+        at = 0
+        for m in self.layout(r)[0]:
+            if m[0] == 'pad':
+                at += m[1]
+                continue
+            name, t, _ = m
+            if name.rstrip('_') == want.rstrip('_'):
+                return at, t
+            if not name:
+                inner = self.member(t[1], want)
+                if inner:
+                    return at + inner[0], inner[1]
+            if not r.union:
+                at += self.size(t)
+        return None
 
     def layout(self, r):
         """([member or ('pad', n)], size). Members sit where C would put them."""
@@ -236,13 +278,13 @@ class Types:
             _, ret, params, variadic = t[1]
             ptext = []
             for i, p in enumerate(params):
-                if p[0] == 'arr':
-                    p = ('ptr', p[1])
+                if p[0] in ('arr', 'rec'):      # a structure goes as a pointer to a copy
+                    p = ('ptr', p[1] if p[0] == 'arr' else p)
                 ptext.append(self._param(p, 'p%d' % i))
             if variadic:
                 ptext.append('...')
-            if dims:
-                raise Unsupported('array of function pointers')
+            if dims:    # Calico C has no such declaration: the same as a member of a class
+                return ('decl', 'U8 *', name, dims, None)
             return ('fnptr', noreg, self.base(ret), name,
                     ','.join(ptext), dims)
         return ('decl', self.base(t) + (' noreg' if noreg else ''), name, dims, None)

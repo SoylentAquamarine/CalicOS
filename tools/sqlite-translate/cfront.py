@@ -21,6 +21,9 @@ TRANSLATE_ONLY = ['SQLITE_DISABLE_INTRINSIC', 'SQLITE_MAX_EXPR_DEPTH=100']
 
 # (header, lines to add after every #include of it)
 PATCHES = {
+    # glibc wraps these in _Generic to keep 'const'; Calico C has no const.
+    'string.h': ['#undef strchr', '#undef strrchr', '#undef strstr', '#undef strpbrk',
+                 '#undef memchr'],
     'stddef.h': ['#undef offsetof',
                  '#define offsetof(S,F) ((size_t)&((S*)0)->F)'],
     # va_list becomes a pointer to the next 8-byte argument (types_.py); these three tell the
@@ -147,6 +150,8 @@ class Front:
             if not text.startswith(name) or text[len(name):len(name) + 1] == b'(':
                 continue
             body = re.sub(rb'/\*.*?\*/', b' ', text[len(name):], flags=re.S)
+            if body.lstrip().startswith(b'{'):
+                continue        # a list of values (OPFLG_INITIALIZER), not one constant
             bodies[c.spelling] = body.decode('utf-8', 'replace')
         bad = {n for n, b in bodies.items() if re.search(r'sizeof|offsetof', b)}
         changed = True
@@ -163,7 +168,8 @@ class Front:
     # ---- which original file a place belongs to
     def _sections(self):
         stack, marks = ['sqlite3.c'], [(0, 'sqlite3.c')]
-        for m in re.finditer(rb'/\*{5,} (Begin file|End of) (\S+) \*+/', self.src):
+        # Only at the start of a line: printf.c holds '***** End of script *****'.
+        for m in re.finditer(rb'^/\*{5,} (Begin file|End of) (\S+) \*+/', self.src, re.M):
             if m[1] == b'Begin file':
                 stack.append(m[2].decode())
             elif len(stack) > 1:

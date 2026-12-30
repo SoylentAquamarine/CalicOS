@@ -492,6 +492,26 @@ Where this differs from the text above, this is what the converter does.
 - **`va_list`, 128-bit arithmetic** and the odd macros needed no override: `va_arg` is rewritten in the source before parsing, `SQLITE_DISABLE_INTRINSIC` leaves no 128-bit code, and macros are expanded. No override so far.
 - **void pointers** are `U8 *` (`U0 *` warns), and only the externs that are needed are written (unused ones warn).
 
+### What step 7 changed (the converter translates everything)
+
+All 2,087 functions of the first version translate and read back with equal trees, and every variable has its starting value. **One override: `osLocaltime`** (the original asks the C library for local time). The output is not committed yet; `translate.py --ref ... --out DIR` writes it, about 110,000 lines, 3.8 MB.
+
+- **A structure passed by value** (the parser's `Token`) becomes a pointer: the caller copies into a helper variable and passes its address, the callee uses `->`. The same rule writes function pointer types. `c ? a : b` of two structures is two `MemCpy`.
+- **A `case` inside a block** stays as a label `sq_caseN:`; the switch gets `case X: goto sq_caseN;` at its end.
+- **Arrays sized with structure sizes** get Calico C's size, not C's: bit fields make some classes larger. `srcSpace` and `fromSpace` are 96 bytes (80 in C), the variable length array `saveBuf` is 136. `tables.py` checks every class's `sizeof` in CalicOS against the converter's figure (237 agree).
+- **Library functions** go to `runtime/Runtime.HC`: `malloc`, `free`, `realloc` (NULL when `MAlloc` throws), `fabs`, `signbit`, and for `--asserts` also `fprintf`, `fflush`, `abort`; `stdout` and `stderr` are NULL. glibc's `_Generic` wrappers of `strchr` and friends are undefined before parsing.
+- **C's `float`** (one table in date.c) is `F64` here, holding the float-rounded value.
+- **Files:** one `.HC` for each original file, included by `MakeSqlite.HC` in the order of section 2's table. A variable is at the top of its file; `Globals.HC` holds the one an earlier file names (`sqlite3_version`). `SqInitTables()` in `Init.HC` fills 67 variables. `Stubs.HC` holds 18 functions nothing defines: `sqlite3_os_init` and `sqlite3_os_end` (for `os_calicos.HC`), 16 of left-out ALTER TABLE and virtual tables.
+- **`--asserts`** translates everything too (2,172 functions; the tree dumps of treeview.c are stand-ins).
+- **Testing it:** `tools/tests/sqlite/tables.py` compiles the declarations and variables in CalicOS with stand-ins for all functions and compares 13,725 values with the yardstick. One differs rightly: the limit on expression depth (100 here).
+
+**Found for step 8** (the output was patched by hand, only in a copy, to see past the first error; with those patches the whole output compiled in memory and `SqInitTables` ran, with and without asserts, with the `&&` warning on):
+
+1. A string literal can't be subscripted: `"abc"[i]` and `&"abc"[n]` (printf.HC, build.HC, resolve.HC, analyze.HC).
+2. No declaration between `switch (x) {` and the first `case` (`yy_reduce`): move it before the `switch`.
+3. `NULL->pMod->...` in code of the left-out virtual tables (delete.HC): the cast's type is lost.
+4. 171 "Unused var" warnings: parameters and locals the original marks unused. Write `no_warn`.
+
 ### A later SQLite version
 
 1. Download, check its hash, change the pin.

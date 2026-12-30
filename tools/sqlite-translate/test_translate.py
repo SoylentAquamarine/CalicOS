@@ -6,11 +6,12 @@ The tests hold no piece of C: they name a function of the original and hold the 
 Calico C (SQLite is public domain). That the output also behaves as the original does is
 tools/tests/sqlite/convtest.py's job.
 """
-import io, os, sys, unittest
+import io, os, pathlib, sys, tempfile, unittest
 from contextlib import redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import decls                                                       # noqa: E402
 import ir                                                          # noqa: E402
 import translate                                                   # noqa: E402
 
@@ -156,7 +157,46 @@ class Reference(unittest.TestCase):
         self.assertNotIn('converter fault', text)
         total, done = [int(x.split()[0]) for x in text.split('\n')[0].split(', ')[:2]]
         self.assertEqual(total, 2087)
-        self.assertGreaterEqual(done, 2066)
+        self.assertEqual(done, 2087)
+
+    def test_structure_passed_by_value(self):
+        """The callee gets a pointer; the caller copies."""
+        token = code(self.t.convert(self.functions['tokenExpr'][1])[0])
+        self.assertIn('CExpr *tokenExpr(CParse *pParse, I32 op, CToken *t)', token)
+        self.assertIn('MemCpy(p->u.zToken,t->z,t->n);', token)
+        caller = code(self.t.convert(self.functions['sqlite3RunParser'][1])[0])
+        self.assertRegex(caller, r'CToken (sq_t\d+);(.|\n)*MemCpy\(&\1,')
+        self.assertRegex(caller, r'sqlite3Parser\(pEngine,\w+,&sq_t\d+\);')
+
+    def test_case_inside_a_block(self):
+        text = code(self.t.convert(self.functions['sqlite3VdbeExec'][1])[0])
+        self.assertRegex(text, r'\nsq_case1:')
+        self.assertRegex(text, r'case OP_\w+:\n\s*goto sq_case1;')
+
+    def test_array_sized_by_structure_sizes(self):
+        """Calico C's sizes, not clang's."""
+        text = self.t.convert(self.functions['sqlite3NestedParse'][1])[0]
+        self.assertIn('U8 saveBuf[136];', text)
+        self.assertEqual(self.t.unit.resized['saveBuf'], (-1, 136))
+
+    def test_everything_outside_functions(self):
+        """A whole translation: nothing may be left out, and the files of the plan."""
+        t = translate.Translation(REF)
+        with tempfile.TemporaryDirectory() as out, redirect_stdout(io.StringIO()) as said:
+            globs, place, _ = decls.write_unit(t, translate.FILES, out)
+            files = set(os.listdir(out))
+            text = {f: pathlib.Path(out, f).read_text() for f in files}
+        self.assertNotIn('  NOT ', said.getvalue())
+        self.assertLessEqual({'Sqlite.HH', 'Init.HC', 'MakeSqlite.HC', 'Runtime.HC',
+                              'global.HC', 'parse.HC', 'keywordhash.HC', 'btree.HC'}, files)
+        self.assertIn('parse.y by lemon', text['parse.HC'])
+        self.assertIn('U16 yy_action[', text['parse.HC'])
+        self.assertEqual(text['MakeSqlite.HC'].count('"pragma"'), 1)
+        # function addresses are filled in by code, never by a starting value
+        for name, (line, fill) in globs.done.items():
+            self.assertNotRegex(line, r'=(.|\n)*&', name)
+        self.assertIn('= &memjrnlClose;', text['Init.HC'])
+        self.assertIn('#define SQLITE_ROW 100\n', text['Sqlite.HH'])
 
     def test_changed_original_stops_an_override(self):
         self.t.overrides['strHash'] = ('0' * 16, '//override strHash\n')
