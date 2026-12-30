@@ -6,7 +6,7 @@ start with `tools/uefi/loader.c`.
 
 | File in `src/System/Boot/UEFI` | Contents |
 |---|---|
-| Loader.HC | The project: `efi_main` and the temporary M4 ending |
+| Loader.HC | The project: `efi_main` and a temporary ending |
 | LdrState.HC | `CLdr`, the loader's variables, in zero-filled .data |
 | LdrText.HC | Text, log, start menu, Apple's console mode |
 | LdrFiles.HC | TOSLOAD.TXT, TRYNEW, finding the kernel, failures |
@@ -14,19 +14,14 @@ start with `tools/uefi/loader.c`.
 | LdrSplash.HC, SplashArt.HC | Start-up picture and its timer; the data, made by `tools/branding/splash.py` |
 | LdrVars.HC | Boot0080, BootOrder, Apple's variables: decisions first, then reading and writing |
 
-## Left for M5 and M6
+## Since M4
 
-- Reading the kernel. M4 opens it and checks its size, so "no kernel file" and "kernel too
-  big" are there. "Low memory in use", "kernel read" and "kernel layout" are not.
-- The memory map, page tables, handoff and every log line after "Loading kernel...".
-- Leaving boot services, the white and green markers, the watchdog and the jump. After
-  TRYNEW the log says "watchdog armed", as the C loader's does at that point, but M4 arms
-  nothing and starts no kernel. It does delete TRYNEW.
+[M5](CALICO-C-M5.md) added reading the kernel, the memory map and what the kernel is told.
+It also replaced the temporary ending, `LdrM4End`, by `LdrM5End`. What is left for M6 is
+listed there.
 
-`LdrSplashEnd` belongs to M4: it closes the timer, looks at the keyboard once more and sets
-the "picture is up" bit. M6 must call it just before the last memory map. `LdrM4End` in
-Loader.HC goes away then. It leaves the picture for 3 s, prints what M5 would get and
-waits 3 s more.
+If \VIDEONEW.TXT can't be deleted, both loaders now use the saved \VIDEO.TXT for that start.
+They used to ignore it.
 
 ## Test
 

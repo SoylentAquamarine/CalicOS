@@ -1,5 +1,22 @@
 # Calico C language and compiler changelog
 
+## Calico C next (30 Dec 2026, M5 loader)
+
+The number is open: set it when merging.
+
+- The language is unchanged. Two changes in the EFI writer (`Efi.HC`), nothing outside
+  EfiCompile:
+  - A pointer may cross a 4 KB page. Such a project was refused with "EFI compile or write
+    failed", and any edit could cause it. The relocation is in the block of the pointer's
+    first byte. [Crossing.HC](../src/System/Boot/UEFI/Crossing.HC) has all seven cases.
+  - The preferred image address is 0x140000000 instead of 0x400000. OVMF had 4 MB free, so it
+    never relocated anything, and the loader would have been in memory it has to clear.
+- [Loader.HC](../src/System/Boot/UEFI/Loader.HC) also reads and checks the kernel and prepares
+  what the kernel is told. It still returns to the firmware. Images still use
+  `tools/uefi/loader.c`. [Tests and results](CALICO-C-M5.md).
+- `tools/build.sh` stops if the loaders and the kernel disagree on the kernel's layout
+  ([check_kernel.py](../tools/check_kernel.py)).
+
 ## Calico C next (30 Dec 2026, M4 loader)
 
 The number is open: 0.5 and 0.6 belong to another branch. Set it when merging.
