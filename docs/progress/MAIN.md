@@ -1,14 +1,19 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 07:47)
+## Now (30 Dec 2026, 08:05)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-c7e838d`, with the larger text and mouse selection, 19 of 19 checks); and did Memory open on the HP?
 - **Running in agents:** SQLite step 10, UEFI loader step M7 (images start with our own loader)
+- **Being built and tested:** smooth lettering in full colour, and screen captures on UEFI (branch `claude/smooth`)
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 08:05. Dragging between two Files windows merged.** 19 of 19 checks, UEFI tests passed.
+- *By hand in QEMU:* onto the other window, a folder in it, a drive letter in the same window, the desktop (nothing happens), Cancel. A copied file was the same byte for byte. Not tried by hand: Move, and the other window's Up button and drive letters
+- *Slip:* one of my test clicks hit Move here and moved the test VM's System folder. Only a throwaway disk
 
 **30 Dec, 07:05. Tools menu: text size, and choices kept for new windows** (item 10). Colours and size of new terminals and help pages are saved; tried in QEMU with a restart. 19 of 19 checks and the UEFI tests pass. Not in the stick image c7e838d
 
