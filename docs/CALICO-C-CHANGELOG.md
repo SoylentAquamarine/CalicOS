@@ -1,5 +1,19 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.5 (30 Dec 2026): a warning for && and || used as values
+
+- **What changed.** A new compiler option, `OPTf_WARN_AND_OR_VALUE` (0x14, off by default),
+  warns where `&&` or `||` is used as a value: `return p && p->x;` runs both sides. In `if`,
+  `while` and `for` conditions they stop early as before, and there is no warning.
+- **Why.** Code translated from C expects stopping early everywhere
+  ([plan](SQLITE-CALICO-C.md) 1.3). Changing what the operators do stays a separate item.
+- **Compatibility.** With the option off nothing changes, and it never changes the code made
+  ([safety test](../tools/tests/codegen/run.sh)). No structure or binary format changes. A
+  source that names the option needs the new `KernelA.HH`.
+- **Test** [AndOrWarn.HC](../tools/tests/codegen/AndOrWarn.HC), run with
+  [lang.sh](../tools/tests/codegen/lang.sh); help in
+  [Options.DD](../src/System/Help/Options.DD).
+
 ## Calico C 0.4 (30 Dec 2026): continue
 
 - **What changed.** `continue` is a statement: it goes to the next round of the nearest `for`

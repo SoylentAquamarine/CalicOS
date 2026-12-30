@@ -266,6 +266,17 @@ U0 OptPass3(CCmpCtrl *cc,COptReg *reg_offsets)
 	  if (tmpc->raw_type==RT_F64)
 	    CmpF1PushPop(tmpi,tmpi1);
 	  break;
+	case IC_AND_AND:
+	case IC_OR_OR:
+	  //In if, while and for conditions these were turned into branches that stop early
+	  //before this pass, so one still here is used as a value, and both of its sides run:
+	  //p && p->x reads through a NULL p. ICF_POP_CMP marks the one the compiler makes
+	  //itself for 5<i<10, which is fine. Constant sides were folded away earlier.
+	  if (!(tmpi->ic_flags&ICF_POP_CMP) && Bt(&cc->opts,OPTf_WARN_AND_OR_VALUE)) {
+	    PrintWarn("&& or || used as a value: both sides run. Line %d\n",tmpi->ic_line);
+	    LexWarn(cc);
+	  }
+	  break;
 	case IC_NOBOUND_SWITCH:
 	case IC_SWITCH:
 	  lb=OptLabelFwd(tmpi->ic_data(CCodeMisc *)->dft);
@@ -488,8 +499,6 @@ here1:
 	case IC_XOR:
 	case IC_EQU_EQU:
 	case IC_NOT_EQU:
-	case IC_AND_AND:
-	case IC_OR_OR:
 	case IC_XOR_XOR:
 	case IC_LEAVE:
 	case IC_RET:
