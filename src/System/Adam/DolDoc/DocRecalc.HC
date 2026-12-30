@@ -1202,7 +1202,7 @@ rc_skip:
       } else {
 	if (left<1)
 	  left=1;
-	i=left+doc->max_x-doc->min_x;
+	i=left+MaxI64(doc->max_x-doc->min_x,28);	//Room for the title and the menu row
 	if (i>TEXT_COLS-2)
 	  i=TEXT_COLS-2;
 	WinHorz(left,i,win_task);

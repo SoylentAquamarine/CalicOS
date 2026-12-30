@@ -1,7 +1,7 @@
 #help_index "DolDoc/Output;StdOut/DolDoc"
 public CTask *PopUpViewDoc(CDoc *doc,I64 dof_flags=0)
 {//Pass doc to PopUp win task for viewing.
-  U8 *buf=MStrPrint("DocEd(0x%X,0x%X);",doc,dof_flags);
+  U8 *buf=MStrPrint("WinTallNew;DocEd(0x%X,0x%X);",doc,dof_flags);
   CTask *task=Spawn(&SrvCmdLine,NULL,"View",,Fs);
   TaskExe(task,NULL,buf,1<<JOBf_EXIT_ON_COMPLETE|1<<JOBf_FREE_ON_COMPLETE);
   Free(buf);
@@ -15,7 +15,7 @@ public CTask *PopUpViewPrint(U8 *fmt,...)
   CDoc *doc=DocNew(,task);
   DocPrint(doc,buf);
   Free(buf);
-  buf=MStrPrint("DocEd(0x%X);",doc);
+  buf=MStrPrint("WinTallNew;DocEd(0x%X);",doc);
   TaskExe(task,NULL,buf,1<<JOBf_EXIT_ON_COMPLETE|1<<JOBf_FREE_ON_COMPLETE);
   Free(buf);
   return task;
@@ -26,10 +26,10 @@ public U8 *PopUpPickFile(U8 *dir=NULL)
 {//Filename chooser.  Uses $LK,"FileMgr",A="MN:FileMgr"$().
   U8 *res,*st,*st2;
   if (dir)
-    st=MStrPrint("Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",dir);
+    st=MStrPrint("WinTallNew;Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",dir);
   else {
     st2=DirCur;
-    st=MStrPrint("Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",st2);
+    st=MStrPrint("WinTallNew;Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",st2);
     Free(st2);
   }
   res=PopUp(st,Fs);
@@ -41,10 +41,10 @@ public U8 *PopUpPickDir(U8 *dir=NULL)
 {//File dir name chooser.  Uses $LK,"FileMgr",A="MN:FileMgr"$().
   U8 *res,*st,*st2;
   if (dir)
-    st=MStrPrint("Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",dir);
+    st=MStrPrint("WinTallNew;Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",dir);
   else {
     st2=DirCur;
-    st=MStrPrint("Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",st2);
+    st=MStrPrint("WinTallNew;Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",st2);
     Free(st2);
   }
   res=PopUp(st,Fs);
@@ -67,7 +67,7 @@ public U8 *FileNameForm(U8 *dft=NULL,I64 dof_flags=0,CTask *mem_task=NULL)
 
 public U8 *PopUpFileName(U8 *dft=NULL,I64 dof_flags=0)
 {//Filename chooser. Uses form, not $LK,"FileMgr",A="MN:FileMgr"$().
-  U8 *st=MStrPrint("FileNameForm(\"%Q\",0x%X,Fs->parent_task);",
+  U8 *st=MStrPrint("WinTallNew;FileNameForm(\"%Q\",0x%X,Fs->parent_task);",
 	dft,dof_flags|DOF_SIZE_MIN),*res=PopUp(st,Fs);
   Free(st);
   return res;
@@ -175,7 +175,7 @@ U8 *PopUpGetStr2(U8 *header,CTask *mem_task)
 
 public U8 *PopUpGetStr(U8 *header=NULL)
 {//Prompt for text str in PopUp win task.
-  U8 *st=MStrPrint("PopUpGetStr2(0x%X,0x%X);",header,Fs),
+  U8 *st=MStrPrint("WinTallNew;WinTitle(\"Question\");PopUpGetStr2(0x%X,0x%X);",header,Fs),
 	*res=PopUp(st,Fs);
   Free(st);
   return res;
@@ -183,7 +183,7 @@ public U8 *PopUpGetStr(U8 *header=NULL)
 
 public I64 PopUpGetI64(U8 *msg,I64 dft,I64 lo=I64_MIN,I64 hi=I64_MAX)
 {//Prompt for I64 text expression in PopUp win task.
-  U8 *st=MStrPrint("GetI64(0x%X,0x%X,0x%X,0x%X);",msg,dft,lo,hi);
+  U8 *st=MStrPrint("WinTallNew;WinTitle(\"Question\");GetI64(0x%X,0x%X,0x%X,0x%X);",msg,dft,lo,hi);
   I64 res=PopUp(st,Fs);
   Free(st);
   return res;
@@ -191,7 +191,7 @@ public I64 PopUpGetI64(U8 *msg,I64 dft,I64 lo=I64_MIN,I64 hi=I64_MAX)
 
 public F64 PopUpGetF64(U8 *msg,F64 dft,F64 lo=F64_MIN,F64 hi=F64_MAX)
 {//Prompt for F64 text expression in PopUp win task.
-  U8 *st=MStrPrint("GetF64(0x%X,0x%X(F64),0x%X(F64),0x%X(F64));",msg,dft,lo,hi);
+  U8 *st=MStrPrint("WinTallNew;WinTitle(\"Question\");GetF64(0x%X,0x%X(F64),0x%X(F64),0x%X(F64));",msg,dft,lo,hi);
   F64 res=PopUp(st,Fs)(F64);
   Free(st);
   return res;

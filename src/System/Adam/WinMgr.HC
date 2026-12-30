@@ -452,6 +452,12 @@ public U0 ProgHelp(U8 *filename=NULL)
   }
 }
 
+public U0 WinTallNew()
+{//The current window gets the larger letters, if new windows have them (Tools > Larger Text).
+  if (wf_new_tall)
+    LBts(&Fs->display_flags,DISPLAYf_TALL_TEXT);
+}
+
 public U0 WinTitle(U8 *st)
 {//Give the current window a fixed title, instead of the command it runs.
   I64 n=MinI64(StrLen(st),STR_LEN-1);

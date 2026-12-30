@@ -359,7 +359,7 @@ U0 DwTrialTask(I64)
 {
   U8 st[32];
   Sleep(4000); //Let the desktop come up first
-  if (PopUp("WinTitle(\"Display\");DwKeep;",Fs)==1) {
+  if (PopUp("WinTallNew;WinTitle(\"Display\");DwKeep;",Fs)==1) {
     StrPrint(st,"%dx%d\n",DwScrW,DwScrH);
     FileWrite("C:/VIDEO.TXT",st,StrLen(st));
   } else
