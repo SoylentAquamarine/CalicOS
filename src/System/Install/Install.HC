@@ -1,5 +1,5 @@
 //Install.HC - install CalicOS from the USB stick it is running from onto this computer's
-//internal disk. Start > System > Install CalicOS, or:  #include "::/System/Install/Install"
+//internal disk. Start > System > Install CalicOS, or:  #include "::/System/Install/Install";
 //
 //It finds the internal disks the kernel's own drivers know and offers each:
 //  NVMe  NvRelayout (NvInstall.HC): MBR with C 27 GB, D 1 GB (safe mode), a 32 MB EFI
@@ -16,7 +16,7 @@ U0 CalicInstall()
 {
   I64 nv=0,sata=0,nsata=0,ch;
   CBlkDev *stick=NULL;
-  U8 *ans;
+  U8 *reply;
   if (nvi_usb)
     stick=NvIFind(nvi_usb);
   "\n$$WW,1$$$$BLUE$$Install CalicOS$$FG$$\n\n";
@@ -53,13 +53,13 @@ U0 CalicInstall()
     }
   } while (!(ch=='N' && nv>0) && !(ch=='S' && sata>0));
   "%c\n\n$$RED$$Everything on that disk will be erased.$$FG$$\n",ch;
-  ans=GetStr("Type YES to install: ");
-  if (StrCmp(ans,"YES")) {
-    Free(ans);
+  reply=GetStr("Type YES to install: ");
+  if (StrCmp(reply,"YES")) {
+    Free(reply);
     "Cancelled. Nothing was changed.\n";
     return;
   }
-  Free(ans);
+  Free(reply);
   if (ch=='N')
     NvRelayout;
   else
