@@ -1,15 +1,24 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 12:31)
+## Now (30 Dec 2026, 12:38)
 
-- **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
+- **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory. And: may the SanDisk be erased and written with today's version first?
+- **Building and testing:** repairs to the USB driver and to the end of ring 3 programs (branch `claude/usbfix`); the About page with the build's name (`claude/version`)
+- **Codex:** writing a USB stick in Python that misbehaves on purpose, to test those repairs
 - **Running in agents:** SQLite, repairs to its file layer
-- **Codex** (its tokens are back; Steve said to use it): five jobs done
-- **Next here:** 9b, the version number in the system and on the About page; the rest of 10a; then the rest of 10b (renaming)
+- **Next here:** the rest of 10a; 9b step 2 (safe swap); then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer
 
 ## Log
+
+**30 Dec, 12:38. Codex reviewed ring 3 and the USB disk driver: 19 findings, 10 of them certain.** I checked the serious ones in the source. The repairs are written, not yet tested:
+- *Wrong data taken for good:* if a stick sent less than asked and still reported success, the rest came from an earlier read
+- *After a timeout,* the late answer could be taken for the answer to the next command. The disk and the driver could also stay out of step; now the driver resets the connection
+- *Unplugging:* the controller's places (16 at most) and about 130 KB of memory were not always given back
+- *Older controllers (MacBook):* after a short packet, the disk's status could land in the data. Codex had this one the wrong way round, but the fault is there
+- *Ring 3:* a program ended from outside at the very moment it finished could leave its caller waiting for ever
+- *Left alone:* the page tables stay those of the last ring 3 program until the next one runs. That works, because the kernel's part is the same in all of them, but docs/PROTECTION.md says otherwise
 
 **30 Dec, 12:31. Calico C 0.9 and the repairs after Codex's reviews merged.** Compiler: 22 of 22 checks, UEFI, M4 49, M5 134, M6 141, M7, and the compiler built by itself is the same file. The repairs: their own full build, 22 of 22 and UEFI.
 - *Two new start-up checks,* now 24: a failed read of the FAT, and `%` in file names. Both fail on the system without the repairs
