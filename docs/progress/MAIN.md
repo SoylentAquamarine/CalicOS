@@ -1,14 +1,16 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 02:08)
+## Now (30 Dec 2026, 04:53)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M5, UDF discs, SQLite step 6, repair of Calico C faults.
+- **Running in agents:** UEFI loader step M5, SQLite step 6, repair of Calico C faults.
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 04:53. UDF discs and UEFI step M4 merged into main.** One build with both: 19 of 19 checks and all UEFI compiler tests pass. Images still start with the old loader; nothing changes for the HP or the Mac. With this, the five jobs left by Codex are all in main
 
 **30 Dec, 04:49. UDF discs finished** (103 minutes) **and M4 repeated; both are being built with today's main before they are merged**
 - *UDF tested with discs we didn't make ourselves,* the gap the agent named: formatted by the standard Linux tool, filled by the Linux kernel, UDF 1.02, 1.50 and 2.01. 4 discs of 160 files, every checksum right. No real DVD tried
