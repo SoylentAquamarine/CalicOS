@@ -68,7 +68,7 @@ U8 DrvNextFreeLet(U8 first_drv_let='C')
 
 U0 DrvDel(CDrv *dv)
 {//Delete drv
-  if (dv->fs_type==FSt_REDSEA && dv->next_free)
+  if ((dv->fs_type&FSG_TYPE_MASK)==FSt_REDSEA && dv->next_free)
     RedSeaFreeFreeLst(dv);
   Free(dv->cur_fat_blk);
   Free(dv->fis);
@@ -265,6 +265,7 @@ Bool Drv(U8 drv_let)
   CDrv *dv=Let2Drv(drv_let);
   CBlkDev *bd;
   bd=BlkDevChk(dv->bd);
+  if (Bt(&dv->fs_type,FStf_DISABLE)) return FALSE;
   if (dv!=Fs->cur_dv) {
     if (bd->flags & BDF_REMOVABLE && !(bd->flags & BDF_INITIALIZED))
       DskChg(Drv2Let(dv));

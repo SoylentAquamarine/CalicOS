@@ -1,8 +1,19 @@
 //Raw inspection never initializes a drive (RAM initialization may format it).
+public I64 DiskBlocks(CBlkDev *bd)
+{//An unopened ATAPI slot has a placeholder max_blk.
+  I64 last,bytes;
+  if (bd->flags&BDF_EJECTED) return 0;
+  if (bd->type!=BDT_ATAPI) return bd->max_blk+1;
+  last=ATAPIReadCapacity(bd,&bytes);
+  if (bytes!=DVD_BLK_SIZE || last<=0) return 0;
+  return (last+1)*4;
+}
+
 public Bool DiskRead(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt=1)
 {
   Bool (*read_cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
   U8 dvd[DVD_BLK_SIZE];
+  CDrv *back;
   Bool ok=FALSE,unlock=FALSE;
   if (!BlkDevChk(bd,FALSE) || bd->flags&BDF_EJECTED || blk<0 || cnt<1 || cnt>32 ||
         blk>bd->max_blk || cnt-1>bd->max_blk-blk)
@@ -36,9 +47,10 @@ public Bool DiskRead(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt=1)
         break;
       case BDT_ISO_FILE_READ:
       case BDT_ISO_FILE_WRITE:
-        if (bd->file_dsk && bd->file_dsk->flags&FF_CONTIGUOUS)
-          ok=DiskRead(bd->file_dsk->dv->bd,buf,
-                Clus2Blk(bd->file_dsk->dv,bd->file_dsk->de.clus)+blk,cnt);
+        if (bd->file_dsk && bd->file_dsk->flags&FF_CONTIGUOUS) {
+          back=bd->file_dsk->dv;
+          ok=DiskRead(back->bd,buf,Clus2Blk(back,bd->file_dsk->de.clus)+blk,cnt);
+        }
         break;
     }
   } catch {
@@ -79,8 +91,17 @@ public U8 *DiskBus(CBlkDev *bd,U8 *model)
 public U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type)
 {//Only for a validated volume on a registered physical disk.
   CDrv *dv;
+  I64 i;
   U8 l=NVKNextLet('C');
-  if (!l || !BlkDevChk(bd,FALSE) || start<0 || size<1 ||
+  for (i=0;i<DRVS_NUM;i++) {
+    dv=&blkdev.drvs[i];
+    if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd &&
+          start<dv->drv_offset+dv->size && dv->drv_offset<start+size &&
+          ((dv->fs_type&FSG_TYPE_MASK)==FSt_REDSEA ||
+           (dv->fs_type&FSG_TYPE_MASK)==FSt_FAT32))
+      return 0;
+  }
+  if (!l || !BlkDevChk(bd,FALSE) || bd->flags&BDF_EJECTED || start<0 || size<1 ||
         size-1>bd->max_blk-start || (bd->type!=BDT_NVME && bd->type!=BDT_ATA) ||
         (type!=FSt_REDSEA && type!=FSt_FAT32))
     return 0;
@@ -90,8 +111,10 @@ public U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type)
   dv->size=size;
   dv->prt_num=num;
   dv->dv_signature=DRV_SIGNATURE_VAL;
-  if (!Let2Drv(bd->first_drv_let,FALSE) || Let2Drv(bd->first_drv_let)->bd!=bd)
+  if (!bd->first_drv_let || !Let2Drv(bd->first_drv_let,FALSE) ||
+        Let2Drv(bd->first_drv_let)->bd!=bd)
     bd->first_drv_let=l;
+  if (bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer) usb_let=bd->first_drv_let;
   try {
     if (type==FSt_REDSEA)
       RedSeaInit(dv);
@@ -164,6 +187,10 @@ public Bool DiskOffline(U8 l,Bool eject=FALSE)
           (d==Fs->cur_dv || Drv2Let(d)==blkdev.boot_drv_let || d->owning_task))
       return FALSE;
   }
+  for (i=0;i<BLKDEVS_NUM;i++)
+    if (blkdev.blkdevs[i].bd_signature==BD_SIGNATURE_VAL &&
+          blkdev.blkdevs[i].lock_fwding==bd && blkdev.blkdevs[i].file_dsk)
+      return FALSE;
   if (!BlkDevLock(bd)) return FALSE;
   try {
     for (i=0;i<DRVS_NUM;i++) {

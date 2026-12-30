@@ -267,8 +267,7 @@ I64 NVKMount2()
   l='C';
   if (blkdev.drvs[l-'A'].dv_signature==DRV_SIGNATURE_VAL)
     l='L';
-  if (!(l=NVKNextLet(l)))
-    return 0;
+  l=NVKNextLet(l);
   for (i=0;i<BLKDEVS_NUM;i++)
     if (blkdev.blkdevs[i].bd_signature!=BD_SIGNATURE_VAL) {
       bd=&blkdev.blkdevs[i];
@@ -284,7 +283,7 @@ I64 NVKMount2()
   bd->max_blk=nvk_blks-1;
   bd->RAM_dsk=&NVKXfer;
   bd->bd_signature=BD_SIGNATURE_VAL;
-  if (mbr.signature!=0xAA55) return 0;
+  if (!l || mbr.signature!=0xAA55) return 0;
   if (!MemCmp(m+82,"FAT32",5)) {
     NVKDrvAdd(bd,l,0,nvk_blks,0,0);
     res++;

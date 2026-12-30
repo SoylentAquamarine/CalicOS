@@ -242,7 +242,7 @@ I64 AhciMountDisk(I64 k)
   CBlkDev *bd=NULL;
   I64 i,pt,res=0,fl,ll;
   U8 l=NVKNextLet(ahci_let0),*g,*e;
-  if (!l || !AhciXfer(a,&mbr,0,1,FALSE))
+  if (!AhciXfer(a,&mbr,0,1,FALSE))
     return 0;
   for (i=0;i<BLKDEVS_NUM;i++)
     if (blkdev.blkdevs[i].bd_signature!=BD_SIGNATURE_VAL) {
@@ -264,7 +264,7 @@ I64 AhciMountDisk(I64 k)
     default: bd->RAM_dsk=&AhciXfer3;
   }
   bd->bd_signature=BD_SIGNATURE_VAL;
-  if (mbr.signature!=0xAA55) return 0;
+  if (!l || mbr.signature!=0xAA55) return 0;
   for (i=0;i<4 && l;i++) {
     pt=mbr.p[i].type;
     if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||

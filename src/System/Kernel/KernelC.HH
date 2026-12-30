@@ -447,6 +447,7 @@ public extern U0 DrvRep();
 #help_index "Install"
 #help_file "::/System/Help/Install"
 extern CATARep *ATARepFind(CATARep *haystack_head,I64 needle_num);
+public extern I64 DiskBlocks(CBlkDev *bd);
 public extern Bool DiskRead(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt=1);
 public extern U8 *DiskBus(CBlkDev *bd,U8 *model);
 public extern U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type);

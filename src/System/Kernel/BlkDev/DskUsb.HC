@@ -1237,7 +1237,7 @@ I64 UsbMountStor(U8 l)
   CMasterBoot mbr;
   CBlkDev *bd=NULL;
   I64 i,pt,res=0,blks;
-  if (!usb_stor || !l) return 0;
+  if (!usb_stor) return 0;
   blks=usb_stor->blks;
   if (!UsbXfer(&mbr,0,1,FALSE))
     return 0;
@@ -1256,7 +1256,7 @@ I64 UsbMountStor(U8 l)
   bd->max_blk=blks-1;
   bd->RAM_dsk=&UsbXfer;
   bd->bd_signature=BD_SIGNATURE_VAL;
-  if (mbr.signature!=0xAA55) return 0;
+  if (!l || mbr.signature!=0xAA55) return 0;
   for (i=0;i<4 && l;i++) {
     pt=mbr.p[i].type;
     if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
