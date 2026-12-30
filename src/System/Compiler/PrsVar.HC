@@ -656,6 +656,8 @@ pvl_restart3:
 	    LexPopNoRestore(cc);
 	  break;
 	case PRS1B_FUN_ARG:
+	  if (!tmpm->fun_ptr && PrsIsStruct(tmpc2))
+	    LexExcept(cc,"Structures can't be passed by value, use a pointer at ");
 	  if (mode&PRSF_UNION) {
 	    tmpm->offset=union_base;
 	    if (tmpc->size-union_base<8)

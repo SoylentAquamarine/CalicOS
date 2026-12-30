@@ -397,6 +397,22 @@ U0 PrsOffsetOf(CCmpCtrl *cc)
   ICAdd(cc,IC_IMM_I64,i,cmp.internal_types[RT_I64]);
 }
 
+Bool PrsIsStruct(CHashClass *tmpc)
+{//A class or union itself: no pointer, and not one that stands for a number, as CDate and U64
+ //do. An argument has 8 bytes, so such a value can't be passed.
+  tmpc=OptClassFwd(tmpc);
+  if (tmpc->type&HTT_CLASS && !tmpc->ptr_stars_cnt)
+    return TRUE;
+  return FALSE;
+}
+
+U0 PrsArgCheck(CCmpCtrl *cc)
+{//Called after each argument of a call. Of a structure only 8 bytes would arrive: refuse it.
+  CHashClass *tmpc=cc->coc.coc_head.last->ic_class;
+  if (tmpc && PrsIsStruct(tmpc))
+    LexExcept(cc,"Structures can't be passed by value, use a pointer at ");
+}
+
 I64 PrsFunCall(CCmpCtrl *cc,CPrsStk *ps,Bool indirect,CHashFun *tmpf)
 {
   I64 i,argc_cnt,dft_val;
@@ -490,6 +506,7 @@ I64 PrsFunCall(CCmpCtrl *cc,CPrsStk *ps,Bool indirect,CHashFun *tmpf)
       if (!PrsExpression(cc,NULL,FALSE,ps))
 	throw('Compiler');
       else {
+	PrsArgCheck(cc);
         if (cc->flags&CCF_EFI && tmpm->flags&MLF_FUN &&
               cc->flags&CCF_FUN_EXP)
           EfiCheckPointer(cc,tmpm->fun_ptr-tmpm->fun_ptr->ptr_stars_cnt,
@@ -528,6 +545,7 @@ I64 PrsFunCall(CCmpCtrl *cc,CPrsStk *ps,Bool indirect,CHashFun *tmpf)
 	  COCInit(cc);
 	  if (!PrsExpression(cc,NULL,FALSE,ps))
 	    throw('Compiler');
+	  PrsArgCheck(cc);
 	  COCPush(cc);
 	  is_first_arg=FALSE;
 	  argc_cnt++;
@@ -545,6 +563,7 @@ I64 PrsFunCall(CCmpCtrl *cc,CPrsStk *ps,Bool indirect,CHashFun *tmpf)
 	  COCInit(cc);
 	  if (!PrsExpression(cc,NULL,FALSE,ps))
 	    throw('Compiler');
+	  PrsArgCheck(cc);
 	  COCPush(cc);
 	  is_first_arg=FALSE;
 	  argc_cnt++;
