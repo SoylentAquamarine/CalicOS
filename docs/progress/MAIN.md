@@ -1,15 +1,21 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 10:03)
+## Now (30 Dec 2026, 10:36)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 10
-- **Working on:** FAT faults found by the SQLite work: names that differ only in capitals, wrong `..` entries
+- **Working on:** item 10a, faster screen updates: redraw only what changed, measured first
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 10:36. File names that differ only in capitals are one file on FAT; merged.** `A.DB` and `a.db` could stand side by side in one folder, which other systems can't handle. Opening, saving, moving and renaming now treat them as one. 22 of 22 checks (new: `fat-names`), UEFI tests; Linux found the disk undamaged after renaming a file and a full folder.
+- *The trap:* a rename copies and then deletes, so `a.txt` to `A.txt` would have deleted the only copy. It goes by way of a temporary name now, and the copy is checked first
+- *Unchanged:* `Del` still wants the exact capitals. Two such files already on a disk stay two until one is renamed to something else
+- *Reported by the SQLite job but no fault:* `Del("!a")` deletes nothing; the wrong `..` entries came from the older seed kernel and are gone from today's images
+- *Time lost, about 20 minutes, my mistake:* `Move` called a kernel function that the seed kernel doesn't have, so the build hung; then my stopped build still held the build lock
 
 **30 Dec, 10:03. Hidden console merged.** Start > System > Messages, or Ctrl-Alt-L (again to hide). System messages appear above the line being typed as they arrive, and it is a full terminal. New start-up check `console`: 21 of 21 passed, UEFI tests too. In QEMU only.
 - *Not covered:* text that programs print straight to the start-up task's own window still goes there, not to the console
