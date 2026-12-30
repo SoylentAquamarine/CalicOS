@@ -1,24 +1,33 @@
 # SQLite in Calico C: the working plan
 
-30 December 2026. Roadmap items 11b and the part of 11a it needs. Status: plan, nothing built yet. It fills in [SQLITE-PORT.md](SQLITE-PORT.md) and changes two things there: the original's source stays **outside** the repo (no C may enter it), and the SQL part is written fresh instead of translated (section 2).
+30 December 2026, second version. Roadmap item 11b and the part of 11a it needs. **Decided by Steve: SQLite is translated from the original, not written fresh.** This follows [SQLITE-PORT.md](SQLITE-PORT.md) with one change: the original's source stays **outside** the repo, because no C may enter it.
 
-Facts marked **(checked)** were read in the source on this branch, or tried with the host's SQLite 3.55.0. **(not checked)** means: prove it before building on it.
+Facts marked **(checked)** were read in the source on this branch, measured on SQLite 3.55.0, or tried with the host's SQLite. **(not checked)** means: prove it before building on it. Nothing of the translation has been compiled in CalicOS yet.
+
+**In short:** a Python program on the ThinkStation reads the original and writes readable Calico C. Its output goes into the repo. What it can't translate is written by hand, function by function. First everything must *translate*, then everything must *compile*, then it is tested from the bottom layer up, each time against the host's SQLite.
 
 ## 1. Calico C features (11a)
 
-Counted in SQLite 3.55.0's core, about 105,000 lines without comments and blank lines:
+Counted with a real C parser (libclang) in the 74,276 lines the first version needs (section 2) **(checked)**:
 
-| In the C source | Times | Needed here? |
+| In the C source | Times | What we do |
 |---|---|---|
-| `continue` | 438 | **Yes, add.** Reading loops need it all the time; `goto` works but is easy to get wrong |
-| `&&` / `\|\|` used as a value | 40 or more | **Add a warning, not the change.** See 1.3 |
-| `? :` | 742 | No. `if` and `else`, or `MinI64`/`MaxI64`. The compiler has no way yet to join two values after a branch, so this is a larger change |
-| `(type)x` | about 2,900 | No. We write `x(type)` |
-| `#define` with values | 205 | No. Small functions |
-| `enum`, bit fields | 0 and 5 | No. `#define`, and flags with `&` |
-| `typedef`, `const`, `struct` | everywhere | No. `class`, and leave `const` out |
+| `continue` | 324 | **Add to Calico C** (1.2) |
+| `&&` / `\|\|` used as a value | 70, against 1,941 in conditions | Converter writes an `if`. **Add the warning** (1.3) to catch what slips through |
+| `? :` as a whole statement | 354 | Converter writes `if` / `else` |
+| `? :` inside an expression | 176 | Converter uses a helper variable and an `if`. Hard cases by hand |
+| `(type)x` | about 2,900 written, 7,248 after macros | Converter: `x(type)` for pointers, a mask or sign extension for narrowing, nothing for widening |
+| Assignment inside an expression | 683 | Works as it is |
+| Comma operator | 343 | Separate statements; in `for` it works as it is |
+| `typedef` | 217 | Converter uses the class or basic type itself |
+| `enum` | 0 | Nothing |
+| Bit fields | 45 fields | Plain `U8` or `U32` fields. They are never written to disk |
+| Macros with arguments | 205 in the whole source | Small functions; the few that name a field or a statement are expanded |
+| `goto` / `switch` | 615 / 66 | Work as they are |
+| Calls through pointers | 138 | Work as they are |
+| Functions with `...` | 17 | Calico C's own `...`, `argc`, `argv`. `va_arg` becomes `argv[n++]` |
 
-So: the safety test, then two small additions. One commit each.
+**So no more than `continue` and the warning is added.** `? :` and short-circuit values were weighed again: together they are 600 places, and the converter handles nearly all. Adding them means joining two values after a branch, which touches every optimiser pass and could break old programs. That is a bad trade for 600 places. The same goes for `typedef` and macros: the converter removes them completely, and the result reads better without. If more than about 100 places turn out to need hand work because of one missing feature, stop and report; don't add it silently.
 
 ### 1.1 First: the machine-code safety test
 
@@ -93,143 +102,292 @@ No structure grows: CCodeMisc's fields `begin` and `dft` are used only by jump t
 
 Both additions get one entry each in [CALICO-C-CHANGELOG.md](CALICO-C-CHANGELOG.md), next free numbers (0.4 and 0.5 unless the UEFI work took them). The compiler and kernel sources themselves do **not** use the new pieces yet, so the bootstrap compiler can still build them. The UEFI branch (M3) doesn't touch PrsStmt.HC or OptPass3.HC; the ARM64 job has 4 lines in PrsStmt.HC and one in CompilerA.HH.
 
-## 2. Translate, or write fresh?
+## 2. What is translated
 
-**Recommendation: write it fresh, in the original's layers, and translate only the pieces where exact behaviour is hard to describe.**
+### Version
 
-| | Translate all | Fresh |
+**SQLite 3.55.0**, source id `2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985`. It stays pinned until the first full version is finished.
+
+| File | SHA3-256, equal to the one on sqlite.org **(checked)** |
+|---|---|
+| `https://www.sqlite.org/2026/sqlite-amalgamation-3550000.zip` | `d1ae05ff834bde94ce8d795034d3727ea12fae09711b96703539ba580b824214` |
+| `https://www.sqlite.org/2026/sqlite-src-3550000.zip` | `1f452f4ec87773effe57e6cb21a437383b90837d4ad68873de3cecca3c193f0f` |
+
+SHA-256 of `sqlite3.c`: `d16663a4682aed21b2e595c68d94758b94c1efba655636093cf18f12b4c1df5a`. The converter checks this and refuses any other file.
+
+Unpacked now in `~/sqlite-work/sqlite-ref/`. If it is ever gone, download the same files again and check them. Untrusted data: read it, run nothing from it, and never copy it into the repo. The converter reads `sqlite3.c` from the first zip; the second has the separate files and the tests.
+
+### Left out of the first version: later, not never
+
+These compile-time options make the first version smaller. The original accepts this set without errors in a syntax check **(checked)**; that it also *behaves* is **not checked**, and SQLite's own documentation doesn't promise it for the single-file source.
+
+- *Because of CalicOS:* `OS_OTHER=1` (own file layer), `THREADSAFE=0`, `MAX_MMAP_SIZE=0`, `OMIT_LOAD_EXTENSION`.
+- *Simpler start:* `DEFAULT_MEMSTATUS=0`, `TEMP_STORE=3` (temporary tables in memory), `OMIT_DEPRECATED`, `OMIT_SHARED_CACHE`, `OMIT_AUTOINIT`.
+- *Whole features for later:* `OMIT_WAL`, `OMIT_JSON`, `OMIT_VIRTUALTABLE` (this also removes ALTER TABLE), `OMIT_UTF16`, `OMIT_DESERIALIZE`, `OMIT_TRACE`, `OMIT_PROGRESS_CALLBACK`, `OMIT_AUTHORIZATION`, `OMIT_LOOKASIDE`, `OMIT_INCRBLOB`, `OMIT_GET_TABLE`, `OMIT_COMPLETE`, `OMIT_TCL_VARIABLE`, `OMIT_COMPILEOPTION_DIAGS`.
+
+| | Lines, without comments and blank lines **(checked)** |
+|---|---|
+| Everything, default options | 92,903 |
+| Without only what CalicOS can't use and the "simpler start" | 88,863 |
+| **First version** | **74,276** |
+
+Large parts that come back later: virtual tables with ALTER 5,489, JSON 4,357, WAL 2,469, deserialize 644, UTF-16 550. Because the converter does the typing, bringing one back means: remove the option, run again, do its hand-written functions, test.
+
+**Kept, although it looks like an extra:** triggers, views, `WITH`, window functions. Leaving them out breaks the ready-made parser **(checked)**. Foreign keys, UPSERT, VACUUM, ATTACH, ANALYZE, generated columns and date functions also stay: they compile together with the rest and need no work of their own except tests.
+
+A statement that belongs to a left-out feature must give an error that says so. Test each one: the parser still knows the words, so silence is possible.
+
+### Files, in the order they are tested
+
+Output goes to `src/System/Sqlite/`, one `.HC` for each original file, same name. Lines are the original's, for the first version **(checked)**.
+
+| Layer | Original files | Lines |
 |---|---|---|
-| Size | about 105,000 lines, plus the parser its own tool generates | about 5,500 for the first milestone, 15,000 to 20,000 for what most programs use |
-| First working `SELECT` | after most of it, because the layers need each other | first milestone |
-| Main danger | C and Calico C read the same line differently (`a&b==c`, `1+2<<3`, 32-bit overflow): thousands of silent traps | our own misunderstandings of the rules |
-| Remedy | none that is cheap | the original runs next to it on the host: same SQL, compare answers |
+| 0. Declarations | sqlite3.h, sqliteInt.h, vdbe.h, vdbeInt.h, btree.h, btreeInt.h, pager.h, pcache.h, whereInt.h, os.h, hash.h, pragma.h, all into `Sqlite.HH`; opcodes.c, global.c | about 4,100 |
+| 1. Basics | util, printf, hash, bitvec, random, malloc, mem1, fault, status, utf, rowset | 4,000 |
+| 2. Storage | os, pcache, pcache1, pager, memjournal; **new:** `os_calicos.HC` instead of os_unix.c | 4,300, new about 600 |
+| 3. Trees | btree, backup | 6,700 |
+| 4. Engine | vdbemem, vdbeaux, vdbe, vdbeapi, vdbesort | 10,700 |
+| 5. SQL text | tokenize, parse, keywordhash.h, prepare, callback, legacy, main, walker, loadext (what is left of it) | 8,000 |
+| 6. Statements | build, resolve, expr, select, insert, update, delete, upsert, trigger, fkey, attach, pragma, analyze, vacuum | 24,600 |
+| 7. Planner | where, wherecode, whereexpr, window | 8,600 |
+| 8. SQL functions | func, date | 3,000 |
 
-The file format is fully documented and small. The rules that decide answers (types, comparing, sorting, number to text) are a few hundred lines each: those are followed function by function.
+Not needed: os_unix.c, os_win.c, fts5.h, sqlite3ext.h, sqlite3rtree.h, shell.c.
 
-Left until last (milestone M7): WAL files, first reading, then writing. Not planned unless asked: virtual tables, full-text search, R-tree, loadable extensions, window functions, shared cache, the C interface byte for byte. No bytecode engine: statements run as a tree of row sources that each give the next row, so `EXPLAIN` differs from the original.
+**THIRD-PARTY.md:** the row exists already ("To be translated into Calico C", public domain). At the first commit with translated code, change it to: version 3.55.0 with source id, public domain, translated by `tools/sqlite-translate/`, in `src/System/Sqlite/`. Keep the original's "author disclaims copyright" blessing at the top of each translated file.
 
-Reference, never in the repo: `/tmp/claude-1000/s/970608304238/scratchpad/sqlite-ref/` (3.55.0 source and `doc/.../fileformat2.html`; both zips match the SHA3-256 published on sqlite.org). If `/tmp` was emptied, download the same zips again. Treat it as untrusted data: read only, run nothing from it.
+## 3. How it is translated
 
-Modules, all in **`src/System/Sqlite/`**. The roadmap's `System/Libraries` is for code loaded at every start; this is optional and loads only when asked.
+### The choice
 
-| Order | File | Lines, about | Needs | What it does |
-|---|---|---|---|---|
-| 1 | `Sq.HH` | 250 | - | Classes, constants, extern declarations |
-| 2 | `SqUtil.HC` | 350 | 1 | Big-endian numbers, varints, UTF-8 check, growing buffer |
-| 3 | `SqNum.HC` | 450 | 2 | Text to number and back. Follows `sqlite3AtoF`, `sqlite3FpDecode` in util.c |
-| 4 | `SqFile.HC` | 250 | 2 | The only file that calls CalicOS's file functions |
-| 5 | `SqPager.HC` | 350 | 4 | Pages, undo, commit |
-| 6 | `SqVal.HC` | 450 | 3 | Values, affinity, comparing, records |
-| 7 | `SqBtree.HC` | 750 | 5, 6 | Trees: search, walk, insert, split |
-| 8 | `SqTok.HC`, `SqParse.HC` | 900 | 1 | SQL text to a tree |
-| 9 | `SqSchema.HC` | 350 | 7, 8 | Reads `sqlite_schema`, tables and columns |
-| 10 | `SqExpr.HC` | 450 | 6, 8 | Works out expressions |
-| 11 | `SqExec.HC`, `SqApi.HC` | 700 | all | Runs statements, the public functions |
-| 12 | `SqShell.HC`, `MakeSqlite.HC` | 200 | all | `Sql("file.db");` and the loader |
+| | By hand or by agent, file by file | By converter |
+|---|---|---|
+| 74,000 lines | All typed again. Nobody can check each line for the traps below | Written in seconds, the same way everywhere |
+| A trap found late | Search 74,000 lines again | Fix one rule, run again |
+| Comments and names | Tend to get lost or shortened | Kept |
+| Next SQLite version | Do it again | Run again, look at the differences |
+| Weak side | Silent mistakes | Unusual code; the look of the result |
 
-## 3. Milestone 1: create, insert, select, close, reopen
+**Recommendation: converter for everything mechanical, by hand for the rest.** The hand part is a folder of Calico C functions that replace the converter's version by name. Expected there: `va_list` handling, 128-bit multiplication, a few macros with odd shapes. Expected size: under 3 percent of the functions, **not checked**.
 
-### What it can do
+- **Where:** `tools/sqlite-translate/`: `translate.py`, `overrides/*.HC`, `names.txt`, `test_translate.py`. It is Python, not C, so it may be in the repo. Its tests may **not** hold pieces of C: they name a function in the reference and hold the expected Calico C.
+- **Needs** on the host: clang and Python's `clang.cindex` (23.1.7, installed **(checked)**), and the reference folder with `--ref`.
+- **`tools/build.sh` never runs it.** The output is committed like any source, so the build stays offline.
+- **Generated files are never edited by hand.** Each says so in its first lines. A mistake is fixed in the converter or in `overrides/`. Otherwise the next run would destroy the fix.
 
-- `CREATE TABLE [IF NOT EXISTS] t (col [type] [INTEGER PRIMARY KEY] [NOT NULL] [NULL] [DEFAULT literal], ...)`
-- `INSERT INTO t [(cols)] VALUES (...),(...)`
-- `SELECT * | expr [AS name], ... [FROM t] [WHERE expr] [LIMIT n [OFFSET m]]`
-- `BEGIN`, `COMMIT`/`END`, `ROLLBACK`. Without `BEGIN` each statement is its own transaction.
-- Expressions: numbers, `'text'`, `x'blob'`, `NULL`, columns (also `rowid`), `?` and `?n`, `( )`, `-` `+` `~`, `* / %`, `+ -`, `<< >> & |`, `< <= > >=`, `= == != <> IS IS NOT ISNULL NOTNULL`, `NOT AND OR`, `||`.
-- Anything else gives SQL_ERROR with a clear message. **Refuse, never guess.**
+### The trial **(checked)**
 
-**Host-made files:** any rowid table can be read, following the "missing column gives its default" rule. Writing is refused, before any change, when milestone 1 can't keep the file right: the table has an index (also the automatic one of UNIQUE or a non-integer PRIMARY KEY), trigger, CHECK, foreign key, generated column, COLLATE, AUTOINCREMENT or STRICT; the file uses auto-vacuum (header offset 52 not 0) or is in WAL mode. Refused altogether: UTF-16 text, WITHOUT ROWID and virtual tables, tables with generated columns, a read version above 2, and a file with a non-empty `-journal` or `-wal` next to it (an unfinished change made elsewhere: finish it there first).
+A prototype of about 290 lines was written for this plan (scratch only: `~/sqlite-work/conv.py`). It reads real types from the parser, and takes comments and names of constants from the source text. Below is its output; the hand changes are listed under it. **It has not been compiled in CalicOS.**
 
-### Public functions (`SqApi.HC`)
+*Easy: `strHash` in hash.c. The two masks keep the number 32 bits wide, as `unsigned int` does in C.*
 
 ```
-public I64 SqlOpen(U8 *name,CSqlDb **_db,I64 flags=SQLO_WRITE|SQLO_CREATE);
-public I64 SqlClose(CSqlDb *db);          //SQL_BUSY while statements are open
-public I64 SqlPrepare(CSqlDb *db,U8 *sql,CSqlStmt **_st,U8 **_tail=NULL);
-public I64 SqlStep(CSqlStmt *st);         //SQL_ROW, SQL_DONE or an error
-public I64 SqlReset(CSqlStmt *st);
-public I64 SqlFinalize(CSqlStmt *st);
-public I64 SqlBindI64(CSqlStmt *st,I64 n,I64 v);   //n counts from 1
-public I64 SqlBindF64(CSqlStmt *st,I64 n,F64 v);
-public I64 SqlBindText(CSqlStmt *st,I64 n,U8 *s,I64 len=-1);  //copies
-public I64 SqlBindBlob(CSqlStmt *st,I64 n,U8 *b,I64 len);
-public I64 SqlBindNull(CSqlStmt *st,I64 n);
-public I64 SqlColCnt(CSqlStmt *st);
-public U8 *SqlColName(CSqlStmt *st,I64 i);         //i counts from 0
-public I64 SqlColType(CSqlStmt *st,I64 i);         //SQLT_INT 1, FLOAT 2, TEXT 3, BLOB 4, NULL 5
-public I64 SqlColI64(CSqlStmt *st,I64 i);
-public F64 SqlColF64(CSqlStmt *st,I64 i);
-public U8 *SqlColText(CSqlStmt *st,I64 i,I64 *_len=NULL);  //valid until the next step
-public I64 SqlExec(CSqlDb *db,U8 *sql,
-  I64 (*row)(CSqlStmt *st,U8 *arg)=NULL,U8 *arg=NULL);     //all statements in sql
-public U8 *SqlErrMsg(CSqlDb *db);
-public I64 SqlLastRowId(CSqlDb *db);
-public I64 SqlChanges(CSqlDb *db);
+//The hashing function.
+I64 strHash(U8 *z)
+{
+  I64 h = 0;
+  while (z[0]) {  //OPTIMIZATION-IF-TRUE
+    //Knuth multiplicative hashing.  (Sorting & Searching, p. 510).
+    //0x9e3779b1 is 2654435761 which is the closest prime number to
+    //(2**32)*golden_ratio, where golden_ratio = (sqrt(5) - 1)/2.
+    //Only bits 0xdf for ASCII and bits 0xbf for EBCDIC each octet are
+    //hashed since the omitted bits determine the upper/lower case difference.
+    h = (h + (0xdf & *z++)) & 0xFFFFFFFF;
+    h = h * 0x9e3779b1 & 0xFFFFFFFF;
+  }
+  return h;
+}
 ```
 
-Result numbers are the original's: OK 0, ERROR 1, BUSY 5, LOCKED 6, NOMEM 7, READONLY 8, IOERR 10, CORRUPT 11, FULL 13, CANTOPEN 14, TOOBIG 18, CONSTRAINT 19, MISMATCH 20, MISUSE 21, RANGE 25, NOTADB 26, ROW 100, DONE 101. Internal functions start with `Sq`. No existing name in `src/` starts with `Sql` or `Sq` plus a capital **(checked)**.
+*Macros and casts: `allocateSpace` in btree.c (its opening comment and the first asserts are left out here).*
 
-### Main classes (`Sq.HH`)
+```
+I64 allocateSpace(CMemPage *pPage, I64 nByte, I32 *pIdx)
+{
+  I64 hdr = pPage->hdrOffset;  //Local cache of pPage->hdrOffset
+  U8 *data = pPage->aData;  //Local cache of pPage->aData
+  I64 top;  //First byte of cell content area
+  I32 rc = SQLITE_OK;  //Integer return code
+  U8 *pTmp;  //Temp ptr into data[]
+  I64 gap;  //First byte of gap between cell pointers and cell content
 
-- `CSqPage`: number, `U8 *data`, changed flag, undo mark.
-- `CSqPager`: absolute name, page size, usable size, page count, `CSqPage **pages`, undo list, change counter as read, read-only reason.
-- `CSqUndo`: page number, copy of the page, page count at that moment, next.
-- `CSqVal`: type, `I64 i`, `F64 f`, `U8 *s`, `I64 n`, owned flag.
-- `CSqCur`: root, depth, page and cell number for each level (at most 20 levels), at-end flag.
-- `CSqTable`, `CSqCol`: name, root page, columns (name, affinity, not-null, default), rowid column, "no writing because" text, "no reading because" text.
-- `CSqExpr`: kind, value, left, right, column number. `CSqlStmt`: kind, trees, cursor, parameters, result row, state. `CSqlDb`: pager, tables, error text, statement list, owner task.
-- Everything a statement parses hangs in one list of its own and is freed in SqlFinalize.
+  //assert(pPage->cellOffset == hdr + 12 - 4*pPage->leaf);
+  gap = pPage->cellOffset + 2*pPage->nCell;
+  //assert(gap<=65536);
+  //EVIDENCE-OF: R-29356-02391 If the database uses a 65536-byte page size
+  //and the reserved space is zero (the usual value for reserved space)
+  //then the cell content offset of an empty page wants to be 65536.
+  //However, that integer is too large to be stored in a 2-byte unsigned
+  //integer, so a value of 0 is used in its place.
+  pTmp = &data[hdr + 5];
+  top = get2byte(pTmp);
+  if (gap > top) {
+    if (top == 0 && pPage->pBt->usableSize == 65536) {
+      top = 65536;
+    } else {
+      return SQLITE_CORRUPT_PAGE(pPage);
+    }
+  } else if (top > SqI32(pPage->pBt->usableSize)) {
+    return SQLITE_CORRUPT_PAGE(pPage);
+  }
 
-### Rules for errors
+  //If there is enough space between gap and top for one more cell pointer,
+  //and if the freelist is not empty, then search the
+  //freelist looking for a slot big enough to satisfy the request.
+  if ((data[hdr + 2] || data[hdr + 1]) && gap + 2 <= top) {
+    U8 *pSpace = pageFindSlot(pPage,nByte,&rc);
+    if (pSpace) {
+      I64 g2;
+      //assert(pSpace+nByte<=data+pPage->pBt->usableSize);
+      g2 = SqI32(pSpace - data);
+      *pIdx = g2;
+      if (g2 <= gap) {
+        return SQLITE_CORRUPT_PAGE(pPage);
+      } else {
+        return SQLITE_OK;
+      }
+    } else if (rc) {
+      return rc;
+    }
+  }
 
-Functions return result numbers and set the message with `SqErr(db,rc,fmt,...)`. Only `SqFile.HC` meets exceptions: the disk code throws `'Drv'`, `'File'`, `'NvIO'` and others. Each call sits in `try`/`catch`, sets `Fs->catch_except=TRUE`, returns SQL_IOERR or SQL_FULL. A failed statement undoes its own changes and leaves an open transaction usable. Every number read from a file is checked before use as an offset or page number: this runs in ring 0, where a wild pointer can harm the whole system. Page visits in a walk are counted, so a loop in a damaged file ends in SQL_CORRUPT.
+  //The request could not be fulfilled using a freelist slot.  Check
+  //to see if defragmentation is necessary.
+  if (gap + 2 + nByte > top) {
+    //assert(pPage->nCell>0 || CORRUPT_DB);
+    //assert(pPage->nFree>=0);
+    rc = defragmentPage(pPage,MinI64(4,pPage->nFree-(2+nByte)));
+    if (rc) {
+      return rc;
+    }
+    top = get2byteNotZero(&data[hdr+5]);
+    //assert(gap+2+nByte<=top);
+  }
 
-### Storage: simple and safe first
+  //Allocate memory from the gap in between the cell pointer array
+  //and the cell content area.  The btreeComputeFreeSpace() call has already
+  //validated the freelist.  Given that the freelist is valid, there
+  //is no way that the allocation can extend off the end of the page.
+  //The assert() below verifies the previous sentence.
+  top -= nByte;
+  put2byte(&data[hdr+5],top);
+  //assert(top+nByte <= (int)pPage->pBt->usableSize);
+  *pIdx = top;
+  return SQLITE_OK;
+}
+```
 
-Milestone 1 reads the **whole file into memory** and writes the **whole file** at commit. Undo is a list of page copies, made at the first change of a page after a mark; a mark is set at `BEGIN` and at each statement, so both can be undone.
+*From vdbe.c: `applyNumericAffinity` (opening comment left out), and one instruction out of `sqlite3VdbeExec`.*
 
-Why this is safe on FAT32 **(checked in FileSysFAT.HC)**: `FileWrite` puts the data in new clusters, then rewrites the one directory sector that points to them, and only then frees the old clusters. A stop halfway leaves the old file, or the new one, and at worst lost clusters. RedSea deletes the old file **first**, so on anything but FAT the database opens read-only.
+```
+U0 applyNumericAffinity(CMem *pRec, I64 bTryForInt)
+{
+  F64 rValue;
+  I64 rc;
+  //assert((pRec->flags & (MEM_Str|MEM_Int|MEM_Real|MEM_IntReal))==MEM_Str);
+  rc = sqlite3MemRealValueRC(pRec,&rValue);
+  if (rc <= 0) {
+    return;
+  }
+  if (rc & 0x10) {
+    return;
+  }
+  if ((rc & 2) == 0 && alsoAnInt(pRec,rValue,&pRec->u.i)) {
+    pRec->flags |= MEM_Int;
+  } else {
+    pRec->u.r = rValue;
+    pRec->flags |= MEM_Real;
+    if (bTryForInt) {
+      sqlite3VdbeIntegerAffinity(pRec,1);
+    }
+  }
+  //TEXT->NUMERIC is many->one.  Hence, it is important to invalidate the
+  //string representation after computing a numeric equivalent, because the
+  //string representation might not be the canonical representation for the
+  //numeric value.  Ticket [343634942dd54ab57b7024] 2018-01-31.
+  pRec->flags &= ~MEM_Str;
+}
 
-`SqFile.HC` details, all from the source:
-- Use absolute names (`FileNameAbs`). Call `FileFind(name,,FUF_JUST_FILES)` before `FileRead`: FileRead otherwise searches the parent folders, and also tries the `.Z` name.
-- Refuse names ending in `.Z`: they would be packed.
-- Refuse names over 29 letters: names have at most 37, and `-journal` must fit, or we would miss a journal.
-- Just before writing, read the first block again (`FOpen`,`FBlkRead`). If the change counter (offset 24) or the size differs from what was read, someone else wrote: SQL_BUSY, undo, no write.
-- After writing, `FileFind` and compare the size. FileWrite returns 0 on failure.
+  case OP_AddImm: {  //in1
+    pIn1 = &aMem[pOp->p1];
+    sqlite3VdbeMemIntegerify(pIn1);
+    *(&pIn1->u.i)(U64 *) += pOp->p2;
+    break;
+  }
+```
 
-**Header at commit:** counter (24) up by one, the same number at 92, page count at 28, 3055000 at 96, schema number (40) up by one after CREATE. New file: page size 4096, versions 1 and 1, format 4, encoding 1, fractions 64, 32, 32.
+*Changed by hand above, so to be done by the real converter:* lone `;` lines left by empty macros removed; `CMem` instead of `Csqlite3_value`; `SqI32()` where the prototype wrote `ToI64()`, which goes through a floating-point number; the bracket after `case` on the same line.
 
-**What milestone 1 promises:** after SqlStep returns SQL_DONE for a commit, the data has been handed to the disk. If CalicOS stops during a commit, the file has the old or the new contents. **What it doesn't:**
-- Power loss. SATA sends a flush after each write, but its result is ignored (DskAhci.HC line 134). No flush was found in the NVMe or USB drivers. The storage review in the roadmap comes first.
-- Real safety with several users. One task opens a file at a time; the counter check catches others, with a small gap.
-- Speed for large files. Reading: up to 256 MB. Writing: up to 16 MB, else SQL_TOOBIG, because each cluster is a separate flushed write. Measure, then adjust. A commit needs free space for a second copy.
+**Over the whole first version** the prototype translated 1,112 of 2,087 functions without meeting something it doesn't know: 19,316 of 93,359 source lines, comments included. Mostly the small ones. The other 975 stop at things not built yet: arrays and function pointers as types (466), `sizeof` (154), strings (134), `? :` inside expressions (70), values from `&&` (30), and a short tail. None of these is a new kind of problem.
 
-No journal file is made, so the host never finds a half-finished one from us.
+**What a reader will think.** It is SQLite, and somebody who knows the original finds the way at once: same names, same order, same comments. It doesn't look like the rest of CalicOS: long names, spaces around operators, many small `if` blocks. That is worth keeping, because every line can be held next to the original.
 
-### Rules that are easy to miss
+### What the trial taught
 
-- INTEGER PRIMARY KEY (exactly the word INTEGER): the value is the rowid, and NULL is stored in the record. New rowid: largest plus one. If the largest is I64_MAX: SQL_FULL for now.
-- A REAL column stores 2.0 as the integer 2; turn it back into 2.0 when reading **(checked)**. 0 and 1 use serial types 8 and 9.
-- The stored SQL is `CREATE TABLE ` plus the original text from the table name to the last bracket: spaces kept, `IF NOT EXISTS` gone **(checked)**.
-- Overflow: usable size U, table leaf keeps up to U-35 bytes; otherwise M=((U-12)*32/255)-23, K=M+(P-M)%(U-4), keep K if K<=U-35, else M. Page 1 has 100 bytes less room for its cells, but the same limits.
-- A division by zero gives NULL, integer overflow in `+ - *` gives a real, `'10'<9` follows affinity. See `sqlite3VdbeExec` OP_Add, OP_Lt and `sqlite3BinaryCompareCollSeq`.
-- Splitting a page: write our own, not `balance_nonroot` (785 lines). Collect the cells plus the new one, share them over 2 or 3 pages by size, put the dividers in the parent, repeat upward. The root keeps its number: its cells move to a new child. If the new cell is the last of the rightmost leaf, start a new page with only that cell, so rows added in order fill pages well. A page without a gap that is big enough is rebuilt from its cells. New pages are added at the end; an existing free list stays as it is.
-- One statement may not insert while another is in the middle of a SELECT: SQL_LOCKED. The original allows it; milestone 3 does too.
-- Parser depth at most 100: a task has a 256 KB stack and nothing guards its end. No page-sized arrays as local variables.
-- Shell: double every `$` in data before printing, or text from a database could run as a DolDoc command.
+1. **The converter must check itself.** The first run lost every `!`, `*`, `&` and `~`, because this version of the library gives no name for them, and most of the result still looked fine. So: anything unknown is an error, never a guess. And after writing each function, read the Calico C back with Calico C's own precedence, and compare its tree with the C parser's. Different tree: error.
+2. **Signed against unsigned is the most dangerous trap.** In C, a small unsigned field (`U8`, `U16`) next to an `int` is compared as signed. In Calico C, one unsigned side makes the whole comparison unsigned (`OptFixupBinaryOp1` in OptLib.HC **(checked)**). So `i<p->nField` is wrong when `i` is -1. There are about 141 such places **(checked)**. Each needs a signed value.
+3. **A local variable in a register is always 64 bits,** even when declared `U32`; the compiler only warns (OptPass3.HC **(checked)**). So local numbers become `I64` (`U64` stays), and the wrap to 32 bits is written out with `& 0xFFFFFFFF`. Variables whose address is taken keep their exact size.
+4. **`x(I64)` on a variable reads 8 bytes from its address;** it doesn't convert. For a value, use brackets, `(x)(I64)`, or a helper. Step 5 finds out which works; the plan assumes neither.
+5. **Keep brackets between different kinds of operator,** even where Calico C doesn't need them: `h+0xdf&*z++` is right, but nobody who knows C believes it.
+6. **The asserts are a gift.** The original has thousands. The converter gets a switch: as comments for normal use, or live as `SqAssert(...)`. With live asserts the source is 78,984 lines and has no errors in a syntax check **(checked)**. Test layers 1 to 4 with live asserts: they catch a translation mistake where it happens.
 
-### Calico C traps for the coding agent
+### Rules for the converter
 
-No `? :`, no `(I64)x`, no macros with arguments, no `const`, no `typedef`. Operators bind tightest first: `` ` << >> ``, `* / %`, `&`, `^`, `|`, `+ -`, then comparing. So `a+b&c` is `a+(b&c)`: use brackets in anything mixed. Never `&&` or `||` outside a condition. `$` in a string is `$$`, and never one in a comment. Functions before use, or `extern` once in Sq.HH. Bytes to numbers through SqUtil only. `U8 *` text may hold zeros: carry the length.
+- **32 bits:** mask the result of `+ - * <<` and of `~` and unary `-` when C's type is `unsigned int`. `SqI32(x)` is `x<<32>>32`, and so on for 16 and 8. Signed overflow isn't defined in C, so 64 bits is fine there. `int == unsigned` (9 places) is looked at one by one.
+- **`char` becomes `U8`.** The original runs on machines with either kind.
+- **Numbers with fractions:** Calico C calculates with 80-bit x87 numbers and rounds twice when storing. In a simulation 8 of 30,000 multiplications differed from normal doubles in the last bit, additions none **(checked in simulation)**. Likely cure: set the x87 to 53 bits (control word 0x27F) while the database works and put the old value back. CalicOS saves the x87 setting with each task (FXSAVE in Sched.HC **(checked)**), so other tasks shouldn't notice. Step 5 tests it.
+- **Structures:** same fields, same order, no padding. Nothing on disk depends on their layout. But memory sizes do: `ROUND8`, `SZ_...` macros, arrays at the end of a structure, and memory cut from one block. `sizeof` and `offset` take one level only. Fields of 8 bytes should stay on 8-byte places: the converter adds `pad` fields.
+- **Nested unions** become members with a class of their own, so that `pMem->u.i` stays as it is.
+- **Same local name twice** in one function, in different blocks: 100 functions, 36 of them with different types **(checked)**. Calico C has one list of locals for a function and refuses this. Same type: declare once (and set it again where C does). Different type: add a number to the name.
+- **Names:** the words `end`, `offset`, `reg` and `start` are keywords and get a `_` behind them. `TK_IF` and `TK_ELSE` exist in CalicOS with other values: all of the original's `TK_` names become `SQTK_`. No other clash was found **(checked by a text search, so not complete)**.
+- **Prototypes:** each function gets exactly one `extern`, in `Sqlite.HH`. A second one binds to nothing.
+- **Tables with function addresses** go in the last file, after all functions, because their starting values are calculated during compiling. Test in step 5 what an address of a not yet compiled function gives.
+- **Strings:** `$` becomes `$$`. The original's own `printf` is translated and used, never CalicOS's `Print`, because formats like `%Q`, `%z` and `%!.17g` are its own.
+- **Lines** no longer than about 100 letters: break long conditions after `&&` and `||`.
 
-## 4. Later milestones
+### The parser
 
-- **M2 Change and find.** UPDATE, DELETE, DROP TABLE, free list, page merging, indexes (CREATE INDEX, UNIQUE, any PRIMARY KEY), using an index for `=`, ranges and ORDER BY. *Test:* 5,000 random changes on both sides from one seed; answers equal, `integrity_check` says ok.
-- **M3 Real SQL.** ORDER BY, GROUP BY, HAVING, DISTINCT, joins, subqueries, `IN`, `LIKE`, `BETWEEN`, `CASE`, `CAST`, COLLATE, the common functions, INSERT ... SELECT, UPSERT. *Test:* the public sqllogictest files, run from outside the repo, with a pass count that may only go up.
-- **M4 Real storage.** Page cache with a limit, only changed pages written, the original's rollback journal format, recovery of a journal left by us or by the host, savepoints. Needs flush in the drivers and the storage review; that touches the kernel and is a separate job. *Test:* stop the VM at 200 random moments; every time the file opens on the host, says ok, and has whole transactions.
-- **M5 The rest of the schema.** Views, triggers, foreign keys, CHECK, AUTOINCREMENT, ALTER TABLE, WITHOUT ROWID, generated columns, STRICT, common table expressions. *Test:* host-made files with each, changed in CalicOS, checked on the host.
-- **M6 Everyday use.** Several tasks sharing one database with locks, VACUUM, ATTACH, date functions, JSON, a window to browse a database, an entry in Start. *Test:* four tasks writing for a minute; the total is right.
-- **M7 WAL files,** first reading, then writing. *Test:* a WAL file left open by the host gives the host's answers.
+SQLite's grammar is turned into tables by its own tool, lemon. We don't run or translate lemon. The single-file source already holds its result for the full grammar: eight number tables (the largest has 2,566 entries), a loop of a few hundred lines, and one large function `yy_reduce` with a `switch` **(checked)**. The converter writes the tables as Calico C arrays and the functions like any others. The same goes for the keyword table (`keywordhash.h`, 148 words) and the opcode numbers.
+
+`parse.HC` starts with a comment: made from parse.y by lemon, change it there. We keep the **full** grammar, so the tables stay the same when features come back. A grammar change of our own would need lemon; none is planned.
+
+### Very large functions
+
+`sqlite3VdbeExec` is 8,839 source lines with one `switch` of about 190 cases. Next are `sqlite3Pragma` 2,405, `yy_reduce` 1,664, `sqlite3Select` 1,410. What the compiler's source says **(checked)**:
+
+- Jump table: up to 65,535 entries; each entry grows to 4 bytes by itself for far code. Enough.
+- Jumps and labels: 32-bit distances. Labels are searched in a list from the start each time: slow, but fine for a few thousand.
+- Stack: all locals of a function exist at once. For `sqlite3VdbeExec` that is 296 variables, 2.3 KB; the largest function. Tasks have 256 KB and **nothing guards the end**. The original limits expression depth to 1,000; lower it to 100 with its own setting `SQLITE_MAX_EXPR_DEPTH`, and measure.
+- Registers: 8 for a function; all other variables live in memory. Slower than C, not wrong.
+- One expression may use at most 255 places on the compiler's own stack, which has no check. The converter checks the depth.
+- The compiler repeats its last pass until the code stops shrinking, and stops with "Compiler Optimization Error" if it grows. **This is the real risk.** No function in CalicOS is near this size.
+
+So a made-up function of that size is one of the first tests (step 5), long before we depend on it. If it fails: `overrides/` splits the function by groups of opcodes, before anyone touches the compiler.
+
+## 4. The layer under SQLite
+
+**Memory.** `mem1.HC` uses `MAlloc`, `Free` and `MSize`. Memory belongs to the task that asked for it, so a database belongs to the task that opened it. Its end is not noticed by SQLite: the shell and the guide say "close first". When memory runs out `MAlloc` throws `'OutMem'` **(checked)**: catch it in `mem1.HC` and return NULL, as the original expects. Limit the page cache with the original's `cache_size`.
+
+**Threads.** None (`THREADSAFE=0`), and all mutex calls disappear. One database is used by one task. Two tasks may not even use two different databases at the same time while they share global data (random numbers, the page cache's free list): one lock around each public function, waiting with `Yield`. That lock is ours, in the API file.
+
+**Files: `os_calicos.HC`, new code,** about 600 lines, in the shape of the original's own small example `test_demovfs.c`. What SQLite asks, and what CalicOS has **(read in DskCFile.HC, not tried)**:
+
+| SQLite wants | CalicOS | So |
+|---|---|---|
+| Read or write any bytes at any place | Blocks of 512 bytes; `FOpen("w+")` can overwrite and grow a file | Read the block, change it, write it. Short reads must be filled with zeros |
+| Exact file size | Size grows in whole blocks | Set `f->de.size` ourselves after a write. The journal's end matters: the name of a super-journal is read from the last bytes |
+| `xSync`: now it is on the disk | One cluster waits in memory; the size is written only by `FClose` | Close the file and open it again. SATA then flushes, but its result is ignored; **no flush was found for NVMe and USB** |
+| `xTruncate` | Nothing | To 0: delete and make new. Shorter: set the size smaller, and the clusters stay reserved |
+| `xDelete`, `xAccess`, full names | `Del`, `FileFind`, `FileNameAbs` | Use `FileFind`, never `FileRead`, which also searches parent folders and `.Z` names |
+| Locks between programs | Nothing | A list in memory of open files, with SQLite's five lock levels |
+| Time, random numbers, waiting | `Now`, `RandU64`, `Sleep` | Direct |
+
+Good news for truncating: a database file with extra bytes at its end is still correct for the host, because the header holds the page count. Tried: 16 KB of rubbish added, `integrity_check` says ok, and it stays ok after more inserts **(checked)**.
+
+Also: names of at most 29 letters, so that `-journal` fits in 37. Refuse names ending in `.Z`. RedSea keeps files in one piece and can't grow them: read-only there. The disk code throws exceptions (`'Drv'`, `'File'`); each call sits in `try`/`catch`, sets `Fs->catch_except=TRUE` and returns the matching `SQLITE_IOERR_...`.
+
+**May need a kernel change later. Each is a separate job; ask first:** a real "flush this disk" for all drivers with a result, a real truncate, a write that changes the size in the directory without closing. The first version works without them, and may not claim to survive a power cut.
 
 ## 5. Tests
 
@@ -251,20 +409,28 @@ tools/tests/sqlite/vm.sh run NAME BASE JOB.HC [-in HOST GUEST]... [-out GUEST HO
 
 `Run.HC` opens a `User` terminal, types `#include "C:/Temp/Job.HC";` with `XTalk`, waits for the job's done flag, saves the terminal's text to `C:/Temp/Job.DD`, and prints SQ-DONE. All of that is in `tools/SelfBuild.HC` already. The saved text shows compile errors: always copy it out and fail on `ERROR`.
 
-**Same questions to both.** `tools/tests/sqlite/m1.sql` has one statement a line. `Diff.HC` runs them in CalicOS and writes a line for each: number, result number, and each value as `i:12`, `f:3FF8000000000000` (its bits), `t:hex`, `b:hex` or `n`. `diff.py` runs the same lines with Python's `sqlite3` module and compares. Statements milestone 1 refuses are marked `--refuse` and must fail in CalicOS.
+**Same questions to both.** `Diff.HC` runs a file with one SQL statement a line and writes a line for each: number, result code, error text, and each value as `i:12`, `f:3FF8000000000000` (its bits), `t:hex`, `b:hex` or `n`. `diff.py` does the same with Python's `sqlite3` on the host and compares. As this is the same program, **error texts and row order must match too**.
 
-| Command | What | Target |
+**EXPLAIN** is the best test of all: the same SQL must give the same list of instructions. It shows a wrong planner or code generator even when the answers happen to be right. Beware: the host's SQLite has other compile options, so some listings will differ rightly. So compare with the yardstick (question 1), which has our options. A difference that remains is accepted only with a written reason in `explain-known.txt`.
+
+**The original's own tests.** The `test/` folder has 1,211 `.test` files with 15,280 `do_execsql_test`, 1,550 `do_catchsql_test`, 429 `do_eqp_test` and about 31,000 older `do_test` **(checked)**. They are Tcl programs, and Tcl isn't on this machine. We don't need it: `take_tests.py` (ours) picks out the first two kinds when they hold plain SQL, skips what uses Tcl variables, and lets the **host's SQLite** give the expected answers. How many remain is **not checked**. The files stay outside the repo; the repo holds only our script and the list of names that pass. The pass count may only go up. The public sqllogictest files come later, the same way.
+
+**Milestones: what really works at each**
+
+| | Test against the host | What a user can do |
 |---|---|---|
-| `python3 -m unittest tools.tests.sqlite.test_host` | The Python helpers, no VM | seconds |
-| `tools/tests/sqlite/m1.sh unit` | varints, numbers (2,000 host-made pairs), records, trees with small pages | 1 min |
-| `tools/tests/sqlite/m1.sh diff` | `m1.sql` on both | 1 min |
-| `tools/tests/sqlite/m1.sh trip` | CalicOS makes a file: host `integrity_check` and same rows. Host makes files (page sizes 512, 4096, 65536; big blobs; added columns; deleted rows): CalicOS gives the same rows. CalicOS adds to a host file: host checks. Two starts for "reopen" | 2 min |
-| `tools/tests/sqlite/m1.sh bad` | 300 damaged files from one seed: errors allowed, no crash or hang | 1 min |
-| `tools/tests/sqlite/m1.sh stop` | Commits in a loop, VM killed at 10 random moments: file ok, whole transactions; `fsck.fat -n` may report only lost clusters | 5 min |
-| `tools/tests/sqlite/m1.sh full` | A small FAT disk (`-drive` on ide.1) that fills up: SQL_FULL, old data intact | 1 min |
-| `tools/tests/codegen/run.sh check ...` | Section 1.1, after compiler changes only | 1 min |
+| A. It translates | Trees equal for all functions, on the host | Nothing |
+| B. It compiles | The whole source compiles in CalicOS, no `&&` warning | Nothing |
+| C. Basics | 5,000 numbers to text and back; the original's `printf` formats; varints; hashing | Nothing yet, but the hardest number rules are proved |
+| D. Pager | CalicOS changes pages of a host file, commits, rolls back; the host says ok. A journal left by the host is rolled back here, and the other way | Nothing |
+| E. Trees | 20,000 rows and an index written through the B-tree functions; host `integrity_check` ok. Host files read completely | Nothing, only test programs |
+| F. Engine | Hand-made instruction lists, copied from the host's EXPLAIN, give the same rows | Nothing |
+| G. **First SQL** | `CREATE`, `INSERT`, `SELECT`, close, reopen | The first real use. Comes late: parser, code generator and planner need each other |
+| H. Full first version | All SQL tests, EXPLAIN, damaged files, stopped VMs | Nearly all of SQLite, except section 2's list |
 
-Killing the VM is not a power cut: QEMU's disk has already accepted the writes. Say so in the guide.
+Said plainly: until G there is nothing to show Steve except test results.
+
+**Damage and stops.** 500 damaged files from one seed: errors allowed, no crash, no hang. A wild pointer here can harm the whole system. The original's `test/fuzzdata*.db` are an extra source, from outside the repo. Commits in a loop with the VM killed at 200 random moments: each time the file opens on the host, ok, with whole transactions. A small disk that fills up: `SQLITE_FULL`, old data intact. Killing a VM is not a power cut: QEMU's disk already has the writes. Say so in the guide.
 
 **In parallel:** at most two VMs of 2 GB, names `sq-...`. First check `free -g` (6 GB free) and `pgrep -af qemu-system` (others may be running). Good pairs: codegen with a database test, or two database tests; each has its own image copy. Not during our own full build. Never touch other jobs' VMs or images.
 
@@ -276,25 +442,54 @@ Work only in `/home/steve/Projects/CalicOS-sqlite`, branch `sqlite/calico-c`. Le
 2. **Safety test.** Section 1.1. *Done:* the three tests of the test behave as described; base dump saved; run time and skipped files written at the top of `run.sh`.
 3. **`continue`.** Section 1.2, changelog, help. *Done:* Continue.HC passes, safety check shows no difference, C2 equals C3.
 4. **The `&&` warning.** Section 1.3, changelog, help. *Done:* as step 3. Then one full `tools/build.sh` passes both stages, and the new image becomes the base for the next steps.
-5. **Numbers and values.** `Sq.HH`, `SqUtil.HC`, `SqNum.HC`, `SqVal.HC`, `MakeSqlite.HC` (switches the warning on for its own files and off again), `Unit.HC`. *Done:* unit test passes; every real number and its text equal the host's.
-6. **File and pager.** `SqFile.HC`, `SqPager.HC`. *Done:* reads a host file, commits, undoes, all refusals work, disk-full test passes.
-7. **Trees.** `SqBtree.HC`. *Done:* 20,000 rows in order, backwards and mixed, page sizes 512 and 4096, with values of 0 to 20,000 bytes; every row found again; the host says ok.
-8. **SQL text.** `SqTok.HC`, `SqParse.HC`. *Done:* everything in "What it can do" parses, all else gives an error that names the word.
-9. **Schema and running.** `SqSchema.HC`, `SqExpr.HC`, `SqExec.HC`, `SqApi.HC`. *Done:* `m1.sh diff` with at least 300 statements has no difference.
-10. **Files both ways.** *Done:* `trip`, `bad`, `stop` and `full` pass.
-11. **Shell, help and guide.** `SqShell.HC`: `Sql("C:/Home/my.db");` reads statements up to `;`, prints rows, `.tables`, `.quit`. Help page `src/System/Help/Sqlite.DD` with a link from `Guide.DD` and a line in `MakeHelp.HC` (it explains how). Example `src/Programs/Examples/Sqlite.HC`. Guide `docs/sqlite/README.md`: use, limits, what is safe and what isn't, how to test. Move SQLite's row in THIRD-PARTY.md to "in this project now" (public domain, which functions were followed). *Done:* the example's text runs as written; the page opens; a screenshot shows the shell.
-12. **Report.** Lines written, test results, times, memory used after 100 opens and closes (it must not grow), and what was not tested.
+5. **Language probe.** `tools/tests/sqlite/Probe.HC`: small programs with known answers for everything section 3 assumes. Signed against unsigned; `(x)(I64)`; 32-bit wrap in registers and in memory; nested unions; arrays at the end of a class; tables with strings and function addresses, both compiled in memory and with `Cmp`; an address of a function that comes later; `...` functions; 53-bit x87 with two tasks. And `Big.HC`, made by a Python script: one function with 200 cases, 9,000 lines, 300 locals, 400 `goto`s. *Done:* a table of results in the test folder's header comment, section 3's rules corrected where wrong, compile time and memory of Big.HC written down. **If Big.HC fails, stop and report.**
+6. **Converter, part 1: expressions and small files.** `translate.py` with the tree check, `overrides/`, tests; util, hash, bitvec, random, rowset, utf. *Done:* these files translate, compile in CalicOS, and `strHash`, varints and `sqlite3AtoF` give the host's results.
+7. **Converter, part 2: everything (milestone A).** Declarations, macros, tables, parser, all 2,087 functions. *Done:* no unknowns, all trees equal, the number of overrides reported. The output isn't committed yet, only the converter.
+8. **It compiles (milestone B).** Fix rules until the whole output compiles, first in memory, then to a file with `Cmp`. *Done:* no errors, no warnings except "Using 64-bit reg var"; code size, compile time and load time measured; output committed; THIRD-PARTY.md.
+9. **Basics (C),** with live asserts, also printf, malloc, mem1.
+10. **Files and pager (D).** `os_calicos.HC`, pcache, pager, memjournal. Includes: disk full, exceptions, journals both ways, size of the journal exact to the byte.
+11. **Trees (E).** Page sizes 512, 4096 and 65536; values of 0 to 100,000 bytes; insert, delete, balance.
+12. **Engine (F).** A small loader for instruction lists; vdbemem, vdbeaux, vdbe, vdbeapi, vdbesort.
+13. **First SQL (G).** main, prepare, parser, build, the rest. *Done:* 300 statements in `first.sql` equal on both sides, and a file made here opens on the host.
+14. **SQL in full.** `take_tests.py`, at least 5,000 statements from the original's tests. *Done:* every difference is fixed or has a written reason.
+15. **EXPLAIN and planner.** Same for EXPLAIN and EXPLAIN QUERY PLAN. *Done:* 1,000 listings equal, or with a reason.
+16. **Damage, stops, full disk (H).** Then without asserts, and memory must not grow over 100 opens and closes. Speed next to the host's, only reported.
+17. **For people.** Public functions keep the original's names (`sqlite3_open`, `sqlite3_step`), so its documentation applies. Shell `Sql("C:/Home/my.db");` in new code: statements up to `;`, `.tables`, `.quit`; double every `$` in data before printing, or text from a database could run as a DolDoc command. Help page `src/System/Help/Sqlite.DD`, example `src/Programs/Examples/Sqlite.HC`, guide `docs/sqlite/README.md`. *Done:* the example's text runs as written, a screenshot shows the shell.
+18. **Report,** and a full `tools/build.sh`.
 
-Steps 3 and 4 touch the compiler. Step 5 may start before them if it uses neither piece, but not in the same commit.
+Later, each one stage: **19** ALTER TABLE and virtual tables; **20** JSON; **21** WAL, reading and writing, without shared memory between programs; **22** UTF-16, incremental blobs, authorizer, trace, progress, the small rest; **23** full-text search and R-tree, if wanted (not in the counts above); **24** several tasks on one database.
+
+### How much work
+
+- **Written by us:** converter about 2,500 lines of Python, overrides about 1,500, file layer 600, shell 300, tests 2,500. About 7,500 lines.
+- **Made by the converter:** about 75,000 lines plus comments, and roughly 10 percent more because of split `? :` and added brackets.
+- **Stages:** steps 5 to 18 are 14. Steps 7, 8, 13 and 14 are the hard ones and may each need two or three runs. **Count on 18 to 22 runs of the coding agent** for the first full version, then 5 or 6 for the later features. The estimate rests on the trial; correct it after step 8, when the largest unknowns are gone.
+- **Points to stop and think again:** Big.HC fails (5); more than 5 percent of functions need overrides (7); compiling takes so long that daily testing becomes impossible (8).
+
+### A later SQLite version
+
+1. Download, check its hash, change the pin.
+2. Run the converter on it. Look at the difference between old and new output, in Calico C.
+3. An override is marked with a hash of the original function it replaces. Changed original: the converter stops and names it.
+4. Run all tests against a host SQLite of the **same** version.
+
+New files or new syntax may need new rules. Do this rarely, for a real reason such as a security fix.
 
 ## 7. Questions for Steve
 
 Work goes on with the default unless he says otherwise.
 
-1. **Fresh instead of a full translation?** Decided by Steve, 30 December 2026: translate the original. Section 2 and everything from section 3 on is being rewritten; steps 1-4 stay. Default: fresh, as in section 2. Smaller and sooner, but it will never have every corner of the original.
-2. **What may be left out for good?** Default: the "not planned" list in section 2.
-3. **Load it at every start?** Default: no. A program that wants it includes `::/System/Sqlite/MakeSqlite`. Loading always would let every program share one copy, and make start-up slower.
+1. **Compiling the original as a yardstick: yes** (Steve, 30 December 2026: "yes things like that are good just keep things separated and be conscious of space"). Only in `~/sqlite-work/yardstick/`, with exactly our options, only to compare with; never in the repo, never installed. Run none of the original's scripts. Keep one build, and remove test databases and disk images after each step.
+2. **Load it at every start?** Default: no. A program that wants it includes `::/System/Sqlite/MakeSqlite`, which loads a compiled file. Step 8 measures what that costs.
+
+Not a question, but good to know: the first `SELECT` comes at step 13. The fresh version would have had it sooner; this one then has nearly everything at once.
 
 ## Not checked
 
-The run times of the new tests; the write speed that sets the 16 MB limit; that all 469 files compile in one start without a hang or an unwanted effect from `#exe{}` or starting values; that a stage 2 compiler builds itself identically (docs/BUILD.md also leaves that open); that directory and data writes reach NVMe and USB disks in order.
+- Everything about compiling the translated code: nothing was run in CalicOS for this plan. The trial output was only read.
+- The behaviour of the chosen options together; only a syntax check was done.
+- The file layer's tricks: setting `de.size`, close and reopen as sync, a shorter size with clusters left over. What `fsck.fat` says about the last one.
+- That 53-bit x87 gives exactly the host's results.
+- Compile time, load time, code size, speed.
+- How many of the original's tests can be used without Tcl.
+- The run times of the tests in 1.1; that all 469 files compile in one start without a hang or an unwanted effect from `#exe{}` or starting values; that a stage 2 compiler builds itself identically (docs/BUILD.md also leaves that open); that directory and data writes reach NVMe and USB disks in order.
