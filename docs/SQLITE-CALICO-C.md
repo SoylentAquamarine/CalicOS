@@ -385,7 +385,7 @@ SQLite's grammar is turned into tables by its own tool, lemon. We don't run or t
 
 **Threads.** None (`THREADSAFE=0`), and all mutex calls disappear. One database is used by one task. Two tasks may not even use two different databases at the same time while they share global data (random numbers, the page cache's free list): one lock around each public function, waiting with `Yield`. That lock is ours, in the API file.
 
-**Files: `os_calicos.HC`, new code,** about 750 lines, in the shape of the original's own small example `test_demovfs.c`, with the lock and access rules of `os_unix.c`. It is in `tools/sqlite-translate/runtime/`; the converter copies it into the output. It does not use `FOpen`: it reads and writes through `ClusAlloc`, `ClusNumNext`, `Clus2Blk`, `BlkRead`, `BlkWrite` and `DirNew` (step 10).
+**Files: `os_calicos.HC`, new code,** about 900 lines, in the shape of the original's own small example `test_demovfs.c`, with the lock and access rules of `os_unix.c`. It is in `tools/sqlite-translate/runtime/`; the converter copies it into the output. It does not use `FOpen`: it reads and writes through `ClusAlloc`, `ClusNumNext`, `Clus2Blk`, `BlkRead`, `BlkWrite` and `DirNew` (step 10).
 
 | SQLite wants | CalicOS | So |
 |---|---|---|
