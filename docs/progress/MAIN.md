@@ -3,7 +3,7 @@
 ## Now (30 Dec 2026, 12:38)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory. And: may the SanDisk be erased and written with today's version first?
-- **Building and testing:** repairs to the USB driver and to the end of ring 3 programs (branch `claude/usbfix`); the About page with the build's name (`claude/version`)
+- **Building and testing:** repairs to the USB driver and to the end of ring 3 programs (branch `claude/usbfix`)
 - **Codex:** writing a USB stick in Python that misbehaves on purpose, to test those repairs
 - **Running in agents:** SQLite, repairs to its file layer
 - **Next here:** the rest of 10a; 9b step 2 (safe swap); then the rest of 10b (renaming)
@@ -11,6 +11,8 @@
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer
 
 ## Log
+
+**30 Dec, 12:38. The About page shows the build** ("CalicOS V0.1.0, build ..."), and a check makes sure every file with the version number says the same. Merged after 24 of 24 checks and UEFI, in QEMU.
 
 **30 Dec, 12:38. Codex reviewed ring 3 and the USB disk driver: 19 findings, 10 of them certain.** I checked the serious ones in the source. The repairs are written, not yet tested:
 - *Wrong data taken for good:* if a stick sent less than asked and still reported success, the rest came from an earlier read
