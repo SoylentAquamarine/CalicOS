@@ -3,10 +3,10 @@
 Cd(__DIR__);;
 #include "JukeBox"
 #include "JukePuppet"
-#include "Psalmody"
-#include "PsalmodyCtrls"
-#include "PsalmodyDraw"
-#include "PsalmodyFile"
-#include "PsalmodyMain"
+#include "Music"
+#include "MusicCtrls"
+#include "MusicDraw"
+#include "MusicFile"
+#include "MusicMain"
 
 #help_index ""

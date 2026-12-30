@@ -255,6 +255,22 @@ U0 GrUpdateTextBG()
   }
 }
 
+U0 GrTallHalf(I64 ch,I64 *dst,I64 w1)
+{//One half of an 8x16 letter onto gr.dc2. ch: see GrRopEquU8NoClipping.
+  I64 i,m,c=gr.to_8_colors[ch.u8[1]];
+  U64 b=gr.tall_font[(ch&0xFF)<<1+Bt(&ch,ATTRf_TALL_BOTTOM)];
+  if (Bt(&ch,ATTRf_UNDERLINE))
+    b|=0xFF00000000000000;
+  if (b)
+    for (i=0;i<8;i++) {
+      if (m=b.u8[i]) {
+	m=gr.to_8_bits[m];
+	*dst=*dst&~m|c&m;
+      }
+      dst(U8 *)+=w1;
+    }
+}
+
 U0 GrUpdateTextFG()
 {//See $LK,"TextBase Layer",A="HI:TextBase Layer"$.
   U32 *src=gr.text_base;
@@ -303,9 +319,15 @@ U0 GrUpdateTextFG()
 	i>>=5;
 	if (i&0x10) i|=~0x1F;
 	i=w1*i+j;
-	if (dst_start<=dst(U8 *)+i<dst_end)
-	  GrRopEquU8NoClipping(cur_ch&(ATTRF_UNDERLINE+0xFFF),dst(U8 *)+i,w1);
-      } else
+	if (dst_start<=dst(U8 *)+i<dst_end) {
+	  if (cur_ch&(ATTRF_TALL_TOP|ATTRF_TALL_BOTTOM))
+	    GrTallHalf(cur_ch,dst(U8 *)+i,w1);
+	  else
+	    GrRopEquU8NoClipping(cur_ch&(ATTRF_UNDERLINE+0xFFF),dst(U8 *)+i,w1);
+	}
+      } else if (cur_ch&(ATTRF_TALL_TOP|ATTRF_TALL_BOTTOM))
+	GrTallHalf(cur_ch,dst,w1);
+      else
 	GrRopEquU8NoClipping(cur_ch&(ATTRF_UNDERLINE+0xFFF),dst,w1);
       dst(U8 *)+=8;
     }

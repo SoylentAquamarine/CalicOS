@@ -62,6 +62,7 @@ View
   Collapse(,CH_CTRLO,0x61800000618);
   Uncollapse(,CH_CTRLO,0x41800000418);
   Border(,CH_CTRLB);
+  LargerText(,CH_CTRLE);
   FileMgr(,CH_CTRLD,0x42000000420);
   Search(,CH_CTRLF,0x62100000621);
 }

@@ -296,7 +296,9 @@ U8 *COCCompile(CCmpCtrl *cc,I64 *_code_size,CDbgInfo **_dbg,I64 *_type)
   } while (code_size<last_code_size);
 
   if (cc->flags&CCF_AOT_COMPILE)
-    res=MAlloc(code_size);
+    //The callers store whole I64s. Zeros after the end of the code, not what the heap had there,
+    //so that the same source always gives the same file.
+    res=CAlloc((code_size+7)&~7);
   else {
     res=MAlloc(code_size,Fs->code_heap);
     if (cc->htc.fun)

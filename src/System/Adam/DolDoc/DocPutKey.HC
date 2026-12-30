@@ -111,7 +111,7 @@ public U0 DocPutKey(CDoc *doc,I64 ch=0,I64 sc=0)
 		  else
 		    KeyDescSet("Edit/Page Down");
 		} else {
-		  i=doc_ce->y+doc->win_task->win_height-1;
+		  i=doc_ce->y+doc->win_task->win_height*FONT_HEIGHT/WinRowHeight(doc->win_task)-1;
 		  if (doc_ce->type_u8==DOCT_HEX_ED)
 		    i+=doc->cur_col/3/doc_ce->hex_ed_width;
 		  while (doc_ce!=doc &&
@@ -135,7 +135,7 @@ public U0 DocPutKey(CDoc *doc,I64 ch=0,I64 sc=0)
 		  else
 		    KeyDescSet("Edit/Page Up");
 		}else {
-		  i=doc_ce->y-(doc->win_task->win_height-1);
+		  i=doc_ce->y-(doc->win_task->win_height*FONT_HEIGHT/WinRowHeight(doc->win_task)-1);
 		  if (doc_ce->type_u8==DOCT_HEX_ED)
 		    i+=doc->cur_col/3/doc_ce->hex_ed_width;
 		  while (doc_ce->last!=doc &&
@@ -337,6 +337,14 @@ public U0 DocPutKey(CDoc *doc,I64 ch=0,I64 sc=0)
 	      doc->filename.dirc=DirContextNew(st);
 	      Free(st);
 	    }
+	  }
+	  break;
+	case CH_CTRLE:
+	  if (!(sc&SCF_SHIFT)) {
+	    if (sc&SCF_KEY_DESC)
+	      KeyDescSet("Cmd /Toggle Larger Text");
+	    else
+	      LBtc(&doc->win_task->display_flags,DISPLAYf_TALL_TEXT);
 	  }
 	  break;
 	case CH_CTRLB:

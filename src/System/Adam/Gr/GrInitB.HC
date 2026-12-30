@@ -174,6 +174,7 @@ public U0 WinZBufUpdate()
 #help_index "Graphics"
 U0 GrInit2()
 {
+  I64 i;
   MemSet(&gr,0,sizeof(CGrGlbls));
   gr.sprite_hash=HashTableNew(512);
   HashDefineLstAdd("ST_SPRITE_ELEM_CODES",SPHT_ELEM_CODE,gr.sprite_hash);
@@ -185,6 +186,11 @@ U0 GrInit2()
 
   gr.to_8_bits	=MAlloc(256*sizeof(I64));
   gr.to_8_colors=MAlloc(256*sizeof(I64));
+
+  gr.tall_font	=CAlloc(512*sizeof(U64));
+  for (i=0;i<4096*8;i++)	//The kernel has the left dot in bit 7, the screen in bit 0.
+    if (raw_efi_font[i>>3]>>(7-i&7)&1)
+      LBts(gr.tall_font,i);
 
   gr.text_base=CAlloc(TEXT_ROWS*TEXT_COLS*sizeof(U32));
   gr.vga_text_cache=MAlloc(TEXT_ROWS*TEXT_COLS*sizeof(U16));

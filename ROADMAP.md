@@ -96,13 +96,14 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] Text that changes goes in the window's status bar (30 Dec: line, column, undo count and the like; the title no longer scrolls there, and an open file's name is in the title bar)
    - **Rule (Steve, 29 Dec): nothing is lost when a program moves from the old TempleOS window to the new one.** The terminal keeps everything: links in the text, sprites, menus, autocomplete, Ctrl and function keys, scrolling, editing. Moving a program means wrapping the old window, not rewriting it
    - [x] One window template for everything: title bar with the three buttons, File / Tools / Help menus, status bar
-   - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
+   - [x] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text (30 Dec, in QEMU: letters twice as tall; View > Larger Text or Ctrl-E switches)
+   - [x] Selecting text by dragging the mouse, in the terminal, the editor and other documents (30 Dec, in QEMU)
    - [ ] Tools > Options in every window: background colour, font, font size and so on
    - [x] Start to an empty desktop: the CalicOS Tools window opens only when someone opens it
    - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (works in QEMU with BIOS and UEFI start-up; not yet seen on the HP or the MacBook)
    - [ ] Right-click context menus (Steve, 29 Dec): desktop, icons, title bars and taskbar open in QEMU; window commands and the terminal's own menu work too
    - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
-   - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; its own help page still says Psalmody
+   - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; since 30 Dec its files, functions, menus and help page too
    - [x] Control Panel > Display: its page isn't inside its window (same fault as Mouse). Fixed 29 Dec: Control Panel pages open inside their window (in QEMU)
    - [x] **Found 29 Dec: 39 TempleOS files have broken pictures** (sprites) in the cia-foundation/TempleOS copy we build from: bytes are missing in the data after the text. The Music shortcut (Psalmody), most games, the graphics demos, AMouse and the help index are hit. Repair them from the original TempleOS 5.03 ISO (RedSea inside, so read it with TempleOS in a VM). Missing pictures now go to the system log instead of freezing the machine for 3 s each
    - [~] Standard frame on every window (src/System/Adam/WinMgr.HC): title bar with menu, minimise, maximise and close; File / Tools / Help row; status bar with what CalicOS wrote in its border; scroll bar on every window showing a document; windows kept on screen. Desktop windows open as their own tasks, so the desktop stays usable, and each gets a taskbar button (which also brings back a minimised window). Works in QEMU. The Tools menu sets background and text colour (works in QEMU). Terminal opens in a titled standard window beside the icons. Real drop-down menus: File, the program's own menus (from `MenuPush`), Tools and Help, with More when the window is narrow (works in QEMU, 30 December 2026). The Start menu, Shut Down and the desktop's own panels open in front of windows. Still to do: larger text
@@ -122,7 +123,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 10b. [ ] **Finish the renaming** (Steve, 30 December 2026). The names are decided in [REBRAND.md](REBRAND.md#approved-terminology-decisions); the work inside the source is mostly still to do. Here, before Calico C grows (11a), because later every new file makes it bigger. Do it while no other branch is changing the same files, or merge those first.
    - [ ] **HolyC → Calico C, and its compiler is the Calico C compiler.** 122 places left in 41 source files on 30 December, mostly help pages and comments. The help page `HolyC.DD` becomes `CalicoC.DD`, with every link to it. This is the easy one: do it first
    - [ ] The compiler says its name and version, the same number as the changelog
-   - [ ] Then, one name at a time: Adam → init (360 places in 119 files), Seth → kworker (27 in 7), RedSea → CalicoFS (190 in 58), and the leftovers of Psalmody → Calico Music (210 in 19). The numbers and labels written on disks don't change
+   - [ ] Then, one name at a time: Adam → init (360 places in 119 files), Seth → kworker (27 in 7), RedSea → CalicoFS (190 in 58). Psalmody → Calico Music is done (30 Dec). The numbers and labels written on disks don't change
    - [ ] What is left of the God features comes out, as decided (185 places in 24 files, not all of them in the features themselves)
    - The credit stays: the About page and the language guide say Calico C is based on HolyC, made by Terry A. Davis for TempleOS. Files ending in `.HC` keep that ending
    - After each name: the system builds itself, starts, and the old programs still compile
@@ -132,7 +133,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] `&&` and `||` that stop early everywhere. Today they do so only in conditions: `return p && p->x;` and `ok=a() && b();` always run both sides (measured 30 December 2026; it crashed the new desktop code). The places where it could do harm were rewritten as ifs. It changes what old programs do, so it needs the safety test first
    - [ ] The small missing pieces (step 1 there), then the larger ones (step 2). C mode (step 3) is paused with item 11
    - [ ] [For safety](docs/CALICO-C.md#for-safety): programs say what they need, and arrays that know their length
-   - [ ] The UEFI loader, M5 to M8 (M4 done 30 Dec 2026): see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
+   - [ ] The UEFI loader, M6 to M8 (M4 and M5 done 30 Dec 2026): see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
 11b. [ ] **SQLite in Calico C** (Steve, 29 December 2026). **On hold here: Steve plans and runs this one separately (30 December 2026). Don't start it.** Before anyone trusts it with real data: the storage code review in [File system review](#file-system-review). SQLite translated or rewritten in Calico C, not run as a C program. It must read and write normal SQLite files and give the same answers as the original. Very large, so it goes in small working steps. First one: create a table, insert, select, close and reopen. See [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md).
 11c. [ ] **Calico C programs in ring 3.** Needed because ELF is paused: today only a small hand-written test runs in ring 3. Design how a Calico C program is started there, what it may ask the system for, and its rights to files, network, windows and sound. Includes **permissions**: a program says what it needs, a window asks, an administrator answers (Steve, 30 December 2026; [design](docs/PROTECTION.md#programs-ask-an-administrator-answers)). Guest accounts, the browser and email depend on it. See [docs/PROTECTION.md](docs/PROTECTION.md#moving-old-programs-out-of-ring-0).
 12. [ ] **Settings files in `C:/etc`.** The main files are there since 28 December 2026. Left: one format, one shared set of functions, and a file for every setting. The old registry goes. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#where-settings-are-stored). After ring 3, so the locks on these files work from the start.
@@ -660,7 +661,7 @@ Steve's direction, 29 Dec 2026. Extend Calico C so CalicOS can build its entire
 - [ ] M2 (works in QEMU, 29 Dec 2026; not tried on real firmware). Support Microsoft x64 entry points and typed firmware calls.
 - [ ] M3 (works in QEMU, 30 Dec 2026; not tried on real firmware). Verify UTF-16 literals, GUIDs and table layouts against firmware.
 - [x] M4. Port console, menu, files, graphics and boot variables and test before exit. Done in QEMU 30 Dec 2026 ([results](docs/CALICO-C-M4.md)).
-- [ ] M5. Prepare the kernel and compare memory maps and handoff bytes.
+- [x] M5. Prepare the kernel and compare memory maps and handoff bytes.
 - [ ] M6. Assemble and test the mode switch and boot the desktop in QEMU.
 - [ ] M7. Build and install the loader in the offline QEMU stages.
 - [ ] M8. Verify HP and Mac parity, retire the C loader and remove clang and lld from the build and build guide.

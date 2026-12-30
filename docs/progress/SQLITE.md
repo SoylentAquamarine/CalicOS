@@ -5,13 +5,19 @@ Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 1
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 05:08)
+## Now (30 Dec 2026, 05:47)
 
-- **Step 7 of 18 running** (Sonnet): the converter for everything
-- **Then step 8:** the whole translation must compile in CalicOS
-- **No database code exists yet.** The first working `SELECT` comes at step 13
+- **Step 8 of 18 running** (Sonnet): the whole translation must compile in CalicOS, in memory and to a file
+- **No database works yet.** The first working `SELECT` comes at step 13
 
 ## Log
+
+**30 Dec, 05:47. Step 7, the converter for everything, finished** (37 minutes).
+- *All 2,087 functions* translate and pass the self-check, one by hand (the local time)
+- *The 166 tables* were compared with the original inside CalicOS: 13,725 values, 0 unexpected differences; repeated by the main session
+- *Two arrays would have been too small* in CalicOS, a memory fault that is hard to find later; the converter now works out the size
+- *It doesn't compile as it is:* three kinds of error, tried by hand in a copy, after that it does. That is step 8
+- *The branch now has the repaired Calico C in it.* `continue` is Calico C 0.7 there, the `&&` warning 0.8
 
 **30 Dec, 05:08. Step 6, the converter part 1, finished** (47 minutes) and repeated by the main session with other random numbers: 34,441 comparisons with the original, 0 differences.
 - *Works:* text, numbers, hashing, bit sets, random numbers, row sets, translated by the converter without any hand-written replacement

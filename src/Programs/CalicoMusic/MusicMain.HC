@@ -347,7 +347,7 @@ U0 PsmPopMode()
 #define PSMF_CD		1
 #define PSMF_INCOMPLETE	2
 
-U0 Psalmody(U8 *dirname="~/Psalmody")
+U0 CalicoMusic(U8 *dirname="~/CalicoMusic")
 {
   Bool was_playing,is_null=TRUE,was_null=TRUE;
   I64 arg1,arg2,msg_code=0,col,ona=0,last_ona=0,
@@ -568,11 +568,11 @@ mo_got_msg:
 		break;
 	      case CH_CTRLO:
 		PsmPopMode;
-		RegOneTimePopUp(ARf_PSALMODY_JUKEBOX,
+		RegOneTimePopUp(ARf_MUSIC_JUKEBOX,
 		      "Sel a song and preview it.\n"
-		      "$$GREEN$$<SHIFT-ESC>$$FG$$ to load it into Psalmody.\n\n"
+		      "$$GREEN$$<SHIFT-ESC>$$FG$$ to load it into Calico Music.\n\n"
 		      ST_WARN_ST " Graphics and other embelishments\n"
-		      "will be lost because Psalmody can't\n"
+		      "will be lost because Calico Music can't\n"
 		      "parse HolyC programs completely.\n");
 		Free(filename);
 		filename=NULL;

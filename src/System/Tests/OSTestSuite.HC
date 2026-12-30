@@ -876,7 +876,7 @@ U0 DoToTheFront()
   DeathWait(&task,TRUE);
 }
 
-U0 DoPsalmody()
+U0 DoCalicoMusic()
 {
   CTask *task=User;
   XTalkWait(task,"#include \"::/Programs/CalicoMusic/Run\";\n");
@@ -1532,7 +1532,7 @@ U0 OSTestSuite()
   TS("FlapBat");	DoFlapBat;
   TS("Titanium");	DoTitanium;
   TS("ToTheFront");	DoToTheFront;
-  TS("Psalmody");	DoPsalmody;
+  TS("CalicoMusic");	DoCalicoMusic;
   TS("JukeBox");	DoJukeBox;
   TS("Span");		if (!sys_heap_init_flag) DoSpan; //Has FloodFill
   TS("Strut");		DoStrut;

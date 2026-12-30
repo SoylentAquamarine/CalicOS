@@ -29,7 +29,7 @@ CCmpCtrl *CmpCtrlNew(U8 *buf=NULL,I64 flags=0,U8 *filename=NULL)
 {//MAlloc and Init CCmpCtrl.
 //Frees buf in $LK,"CmpCtrlDel",A="MN:CmpCtrlDel"$ unless $LK,"CCF_DONT_FREE_BUF",A="MN:CCF_DONT_FREE_BUF"$ flag is set.
   //FileName is for error reporting.  If files are #included,
-  //new names are used.  See $LK,"Psalmody CmpCtrlNew",A="FF:::/Programs/CalicoMusic/PsalmodyFile.HC,CmpCtrlNew"$.
+  //new names are used.  See $LK,"Calico Music CmpCtrlNew",A="FF:::/Programs/CalicoMusic/MusicFile.HC,CmpCtrlNew"$.
   CCmpCtrl *cc=CAlloc(sizeof(CCmpCtrl));
   CLexFile *tmpf;
   QueInit(cc);
@@ -512,11 +512,46 @@ U0 LexEfiWide(CCmpCtrl *cc)
   cc->token=TK_EFI_WIDE;
 }
 
+U0 LexF64(CCmpCtrl *cc,U8 *buf,I64 n,I64 ch)
+{//Finish a decimal number: buf has the n digits before the point, ch is the char after the
+ //point, or the 'e'. The kernel's Str2F64 makes the number of it. buf has STR_LEN bytes; a
+ //longer number is refused, not cut off.
+  if (n<STR_LEN)
+    buf[n++]='.';
+  while (Bt(char_bmp_dec_numeric,ch)) {
+    if (n<STR_LEN)
+      buf[n++]=ch;
+    ch=LexGetChar(cc);
+  }
+  if (ch=='e' || ch=='E') {
+    if (n<STR_LEN)
+      buf[n++]='e';
+    ch=LexGetChar(cc);
+    if (ch=='-') {
+      if (n<STR_LEN)
+	buf[n++]='-';
+      ch=LexGetChar(cc);
+    } else if (ch=='+')
+      ch=LexGetChar(cc);
+    while (Bt(char_bmp_dec_numeric,ch)) {
+      if (n<STR_LEN)
+	buf[n++]=ch;
+      ch=LexGetChar(cc);
+    }
+  }
+  if (n>=STR_LEN)
+    LexExcept(cc,"Number is too long at ");
+  buf[n]=0;
+  cc->cur_f64=Str2F64(buf);
+  cc->flags|=CCF_USE_LAST_U16;
+  cc->token=TK_F64;
+}
+
 I64 Lex(CCmpCtrl *cc)
 {//Fetch next token.
   I64 i,j,k,l,ch;
   CHash *tmph;
-  Bool str_done,in_str,neg_e;
+  Bool str_done,in_str;
   U8 *fbuf,*buf2,*buf3,buf[STR_LEN];
   cc->last_line_num=cc->lex_include_stk->line_num;
   while (TRUE) {
@@ -594,6 +629,8 @@ lex_ident:
 	break;
       case '0'...'9':
 	i=ch-'0';
+	*buf=ch;	//The digits as text too, for LexF64
+	j=1;
 	ch=ToUpper(LexGetChar(cc));
 	if (ch=='X') {
 	  while (TRUE) {
@@ -626,9 +663,11 @@ lex_ident:
 	  }
 	}
 	while (TRUE) {
-	  if (Bt(char_bmp_dec_numeric,ch))
+	  if (Bt(char_bmp_dec_numeric,ch)) {
 	    i=i*10+ch-'0';
-	  else {
+	    if (j<STR_LEN)
+	      buf[j++]=ch;
+	  } else {
 	    if (ch=='.' || ch=='e' || ch=='E') break;
 lex_is_int:
 	    cc->cur_i64=i;
@@ -646,43 +685,8 @@ lex_is_int:
 	  }
 	}
 lex_float_start:
-	k=0;
-	while (TRUE) {
-	  if (Bt(char_bmp_dec_numeric,ch)) {
-	    i=i*10+ch-'0';
-	    k++;
-	  } else {
-	    if (ch=='e' || ch=='E')
-	      break;
-	    cc->cur_f64=i*Pow10I64(-k);
-	    cc->flags|=CCF_USE_LAST_U16;
-	    cc->token=TK_F64;
-	    goto lex_end;
-	  }
-	  ch=LexGetChar(cc);
-	}
-	ch=LexGetChar(cc);
-	neg_e=FALSE;
-	if (ch=='-') {
-	  neg_e=TRUE;
-	  ch=LexGetChar(cc);
-	}
-	j=0;
-	while (TRUE) {
-	  if (Bt(char_bmp_dec_numeric,ch))
-	    j=j*10+ch-'0';
-	  else {
-	    if (neg_e)
-	      cc->cur_f64=i*Pow10I64(-j-k);
-	    else
-	      cc->cur_f64=i*Pow10I64(j-k);
-	    cc->flags|=CCF_USE_LAST_U16;
-	    cc->token=TK_F64;
-	    goto lex_end;
-	  }
-	  ch=LexGetChar(cc);
-	}
-	break;
+	LexF64(cc,buf,j,ch);
+	goto lex_end;
       case '"':
 	cc->flags|=CCF_IN_QUOTES;
 	buf2=NULL;
@@ -1151,7 +1155,7 @@ lex_ifjit:
 	}
 	ch=LexGetChar(cc);
 	if ('0'<=ch<='9') {
-	  i=0;
+	  j=0;
 	  goto lex_float_start;
 	} else if (ch=='.') {
 lex_dot_dot:

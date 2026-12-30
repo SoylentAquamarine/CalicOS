@@ -68,7 +68,7 @@ This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#
 1. [x] **Know the screens.** VirtualBox done, 27 Dec 2026: see [Measured in VirtualBox](#measured-in-virtualbox). Record every resolution the VM's firmware offers, the one we get, and how long a full redraw takes. The loader already prints the list. Do it with both UEFI and old BIOS start.
 2. [x] **Separate the three parts.** VirtualBox done, 27 Dec 2026: the display driver is `src/System/Adam/Gr/GrDisp.HC`, see [Measured in VirtualBox](#measured-in-virtualbox). The window manager is still upstream's; it gets its own design in step 7. Put today's 640x480 output behind the graphics layer and the framebuffer driver, with nothing looking different. The rest stands on this step.
 3. [ ] **Higher resolution.** Mostly done, 27 Dec 2026: the kernel draws at the size the loader passes (`draw_w`/`draw_h`, from VIDEO.TXT or the Display window), or the framebuffer's own size. The MacBook Pro runs at 1440x896, all programs and the desktop full screen. The new loader is on the MacBook since 28 Dec 2026 (the firmware starts `System/Library/CoreServices/boot.efi`, not `EFI/BOOT/BOOTX64.EFI`), with boot options 4 and 5. Left to do: try the Display window's size slider there, and a test that a size which fails goes back by itself. Aim: the loader picks the screen's own size, or one saved in Settings, instead of 640x480. A choice that doesn't work must go back to 640x480 by itself, like the try-once kernel does.
-4. [ ] **Full colour.** Started 27 Dec 2026: `src/System/Adam/Gr/GrDisp.HC` has a 32-bit layer (`gr32`) and `Gr32Rect`, `Gr32Plot`, `Gr32VGrad`, `Gr32HGrad`, `Gr32Blot`, `Gr32Mix`. A screen pixel set to `TC_MARK` (0x80) shows the layer's colour, so windows drawn on top cover it as usual; on VGA the nearest of the 16 colours is drawn. It compiled and ran on the MacBook (`Gr32On` 1, update still 0.38 ms), but the demo picture hasn't been checked yet. Next: check it, then use it in the desktop. 32-bit colour for new drawing. The 16 colours stay for old programs.
+4. [ ] **Full colour.** Started 27 Dec 2026: `src/System/Adam/Gr/GrDisp.HC` has a 32-bit layer (`gr32`) and `Gr32Rect`, `Gr32Plot`, `Gr32VGrad`, `Gr32HGrad`, `Gr32Blot`, `Gr32Mix`. A screen pixel set to `TC_MARK` (0x80) shows the layer's colour, so windows drawn on top cover it as usual; on VGA the nearest of the 16 colours is drawn. It compiled and ran on the MacBook (`Gr32On` 1, update still 0.38 ms), and the demo picture (`tools/mac/TCDemo.HC`) was checked in QEMU on 30 Dec 2026: smooth shading, text on top of it, and a window in front covers it. Next: use it in the desktop. 32-bit colour for new drawing. The 16 colours stay for old programs.
 5. [ ] **Faster updates.** Started 27 Dec 2026: the framebuffer update skips 8 unchanged pixels with one compare. MacBook Pro, 1440x896, unchanged screen: 3.68 ms down to 0.38 ms a frame. Redraw only the parts that changed. Look at write-combining memory for the framebuffer. Measure before and after.
 6. **On hold.** The first chip driver: one VirtualBox video card, found by its PCI number. Proves that a chip driver plugs in under the graphics layer, and that we fall back to the framebuffer when it fails. Write down the procedure.
 7. [ ] **Window manager.** Move, resize, overlap, minimise, switch between programs, with mouse and keyboard working everywhere. Gets its own design first.
@@ -80,6 +80,16 @@ This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#
 - **Screens offered** (VMSVGA, VBoxVGA and VBoxSVGA alike, UEFI): 640x480 up to 7680x4320. The loader takes 640x480. Old BIOS start: VGA, 640x480, 16 colours.
 - **Full redraw** at 640x480, enlarged 1x: 0.9 ms. A redraw where nothing changed: 0.7 ms, because every dot is still compared. Plenty of room for larger screens.
 - **Display drivers** (`src/System/Adam/Gr/GrDisp.HC`): `disp_fb` (UEFI framebuffer) and `disp_vga` (plain VGA, upstream code). `disp_drv` is the one in use; the palette and the 30-a-second screen update go through it. A chip driver fills in its own `CDispDrv` and points `disp_drv` at it. `GrScrnW` and `GrScrnH` give the drawing size, so new code asks instead of assuming 640x480. Checked: UEFI chooses the framebuffer, old BIOS chooses VGA, and both desktops look as before.
+
+### Measured in QEMU, 30 December 2026 (UEFI start)
+
+| Drawing size | Nothing changed | Everything redrawn |
+|---|---|---|
+| 640x480 | 0.2 to 0.3 ms | 4.0 to 4.2 ms |
+| 1024x768 | 0.2 ms | 4.2 to 4.3 ms |
+| 1920x1080 | 0.6 ms | 13.1 to 13.3 ms |
+
+There are 33 ms between two updates. The desktop, taskbar and terminal fill the screen at all three sizes, set with `VIDEO.TXT`. In a VM the framebuffer is ordinary memory, so this says nothing about a full redraw on a real machine. Write-combining memory has to be judged on the HP or the MacBook.
 
 ### B. On the HP and the MacBook Pro
 
