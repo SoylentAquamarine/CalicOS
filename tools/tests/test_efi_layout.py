@@ -32,7 +32,8 @@ NAMES = {  # C type: Calico C class
 }
 GUIDS = {"gLoadedImage": "LOADED_IMAGE", "gSimpleFs": "SIMPLE_FS", "gFileInfo": "FILE_INFO",
          "gGop": "GOP", "gConCtl": "CONSOLE_CONTROL", "input_guid": "TEXT_IN_EX",
-         "gDevPath": "DEVICE_PATH", "gAppleBoot": "APPLE_BOOT", "gGlobalVar": "GLOBAL_VARIABLE"}
+         "gDevPath": "DEVICE_PATH", "gAppleBoot": "APPLE_BOOT", "gGlobalVar": "GLOBAL_VARIABLE",
+         "gBlockIo": "BLOCK_IO"}
 C_SIZES = {"UINT64": 8, "INT64": 8, "UINT32": 4, "UINT16": 2, "UINT8": 1, "UINTN": 8,
            "CHAR16": 2, "EFI_STATUS": 8, "EFI_HANDLE": 8, "EFI_EVENT": 8}
 CC_SIZES = {"U64i": 8, "U32i": 4, "U16i": 2, "U8": 1}
@@ -92,6 +93,11 @@ def from_c():
     assert slots == {9, 11}, slots
     classes["CEfiRuntime"] = {"size": 96, "fields": {
         "Hdr": [0, 24], "GetVariable": [72, 8], "SetVariable": [88, 8]}}
+    # is_removable reads EFI_BLOCK_IO_PROTOCOL as numbers: Media is the second pointer,
+    # RemovableMedia the byte at 4 behind it.
+    assert "((UINT8 *)io[1])[4]" in text
+    classes["CEfiBlockIo"] = {"size": 16, "fields": {"Media": [8, 8]}}
+    classes["CEfiBlockMedia"] = {"size": 5, "fields": {"RemovableMedia": [4, 1]}}
     body, = re.findall(r"struct __attribute__\(\(packed\)\) \{([^}]*)\} gd, id;", text)
     size, _, members = fields(body, sizes, False)
     classes["CLdrGdtr"] = {"size": size, "fields": members}
@@ -151,6 +157,8 @@ class Layout(unittest.TestCase):
                 if name == "CEfiRuntime":  # the C loader has no names for these
                     extra -= {"GetTime", "SetTime", "GetWakeupTime", "SetWakeupTime",
                               "SetVirtualAddressMap", "ConvertPointer", "GetNextVariableName"}
+                if name.startswith("CEfiBlock"):
+                    extra -= {"Revision", "MediaId"}
                 self.assertTrue(all(f.startswith("pad") for f in extra), extra)
                 self.assertEqual({f: have["fields"].get(f) for f in want["fields"]},
                                  want["fields"])

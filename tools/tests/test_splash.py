@@ -24,6 +24,12 @@ class SplashTest(unittest.TestCase):
             lengths = [int(run, 16) >> 24 for run in row.rstrip(',').split(',')]
             self.assertTrue(all(lengths))
             self.assertEqual(sum(lengths), 240)
+        # The Calico C loader has the same numbers.
+        art = (ROOT / 'src/System/Boot/UEFI/SplashArt.HC').read_text()
+        self.assertEqual(re.findall(r'0x\w{8}', art), re.findall(r'0x\w{8}', logo))
+        rows = re.findall(r'^DU8 (.*);$', art, re.MULTILINE)
+        self.assertEqual(re.findall(r'\d+', ','.join(rows)),
+                         re.findall(r'\d+', prompt.split('=')[1]))
         font = (ROOT / 'src/System/Kernel/FontBoot.HC').read_text()
         glyphs = bytes(int(x, 16) for x in re.findall(r'0x(..)', font))
         self.assertEqual(bytes(map(int, re.findall(r'\d+', prompt.split('=')[1]))),

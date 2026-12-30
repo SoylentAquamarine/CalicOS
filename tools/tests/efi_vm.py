@@ -29,10 +29,12 @@ DIR = "::/System/Boot/UEFI/"
 GOOD = [("HelloAsm", "EFI_MAIN", "Hello CalicOS", True, ()),
         ("Hello", "EFI_MAIN", "Hello CalicOS", True, ()),
         ("Probe", "EFI_PROBE", "Hello CalicOS", False, ()),
-        ("Loader", "efi_main", "Hello from Loader.HC", False, ("Hello from Loader.HC\r\n",)),
+        ("HelloWide", "efi_main", "Hello from HelloWide.HC", False,
+         ("Hello from HelloWide.HC\r\n",)),
         ("WideTest", "EFI_MAIN", "M3 OK", False,
          ("M3 OK\r\n", "BootCurrent", "\\EFI\\BOOT\\BOOTX64.EFI", "a\0b",
-          "A\u00e9\U0001f600z", "write me"))]
+          "A\u00e9\U0001f600z", "write me")),
+        ("Crossing", "efi_main", "Crossing OK", False, ("Crossing OK\r\n",))]
 BAD = [("BadAbi", "Incompatible efiapi function pointer"), ("Reject", "Undefined"),
        ("BadWide", "Invalid Unicode scalar"), ("BadArray", "needs room for terminator")]
 
@@ -160,8 +162,11 @@ def qemu(work, name, wanted, seconds, *args):
         vm.wait()
 
 
-def compile_all(image, work):
-    """Return {name: (result, messages)} and copy the EFI files out."""
+def compile_jobs(image, work, jobs, files):
+    """Compile (name, source, entry) JOBS in CalicOS after copying FILES, (path, target).
+
+    Return {name: (result, messages)}. The EFI files are copied out as work/NAME.EFI.
+    """
     disk = work / "guest.raw"
     run("cp", "--sparse=always", "--reflink=auto", image, disk)
     with open(disk, "r+b") as f:  # let the kernel find QEMU's SATA disk
@@ -171,18 +176,8 @@ def compile_all(image, work):
             m[i:i+16] = b"CALICOS-DEV-SATA"
             i = m.find(b"CALICOS-DEV-USB!", i + 16)
         m.close()
-    jobs = [(name, f"{DIR}{name}.HC", entry) for name, entry, *_ in GOOD]
-    jobs += [(name, f"{DIR}{name}.HC", None) for name, _ in BAD]
-    files = []
-    for path in sorted((ROOT / "src/System/Boot/UEFI").iterdir()):
-        files.append((path, DIR + path.name))
-    for i, (name, (text, _)) in enumerate(REFUSED.items()):
-        if "//LAST" not in text:
-            text += f'#include "{DIR}Hello.HC"\n'
-        path = work / f"Bad{i}.HC"
-        path.write_bytes(text.encode("latin-1"))
-        files.append((path, f"::/Temp/Bad{i}.HC"))
-        jobs.append((name, f"::/Temp/Bad{i}.HC", None))
+    files = [(path, DIR + path.name)
+             for path in sorted((ROOT / "src/System/Boot/UEFI").iterdir())] + files
     cmds = ""
     for i, (name, source, entry) in enumerate(jobs):
         extra = f',"{entry}"' if entry else ""
@@ -215,6 +210,21 @@ def compile_all(image, work):
     return results
 
 
+def compile_all(image, work):
+    """Compile every example and every source that must be refused."""
+    jobs = [(name, f"{DIR}{name}.HC", entry) for name, entry, *_ in GOOD]
+    jobs += [(name, f"{DIR}{name}.HC", None) for name, _ in BAD]
+    files = []
+    for i, (name, (text, _)) in enumerate(REFUSED.items()):
+        if "//LAST" not in text:
+            text += f'#include "{DIR}Hello.HC"\n'
+        path = work / f"Bad{i}.HC"
+        path.write_bytes(text.encode("latin-1"))
+        files.append((path, f"::/Temp/Bad{i}.HC"))
+        jobs.append((name, f"::/Temp/Bad{i}.HC", None))
+    return compile_jobs(image, work, jobs, files)
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     work = ROOT / "build/vm/efi"
@@ -236,6 +246,8 @@ def main():
             continue
         try:
             detail = check(path.read_bytes(), hello, wide)
+            if name == "Crossing" and int(re.search(r"\((\d+) across", detail)[1]) < 7:
+                raise ValueError(f"pointers no longer cross pages: {detail}")
         except ValueError as error:
             report(name, False, f"check_pe: {error}")
             continue

@@ -153,7 +153,8 @@ Bool FMTransfer(U8 *src,U8 *dst,Bool move)
 {
   I64 n=StrLen(src);
   Bool ok,dir,old;
-  if (!FMWriteCheck(src) || !FMWriteCheck(dst)) return FALSE;
+  if (move && !FMWriteCheck(src)) return FALSE;	//Copying from a CD is fine
+  if (!FMWriteCheck(dst)) return FALSE;
   if (n<=3 || StrOcc(src,';') || StrOcc(dst,';') || !FMLeafOK(StrLastOcc(src,"/")+1) ||
 	!FMLeafOK(StrLastOcc(dst,"/")+1) || !FileFind(src) ||
 	(!StrNCmp(src,dst,n) && (!dst[n] || dst[n]=='/'))) {

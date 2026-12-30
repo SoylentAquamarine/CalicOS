@@ -34,16 +34,39 @@ Bool AhciWait(U8 *p,I64 off,I64 mask,I64 want,F64 secs)
   return FALSE;
 }
 
-Bool AhciCmd(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
+Bool AhciPortReset(CAhciDisk *a)
+{//After an error or a command that never ended: stop the port, reset the link if the disk is
+ //still busy, start again. FALSE if the disk doesn't come back.
+  U8 *p=a->port;
+  U32 *r=p;
+  I64 n;
+  r[6]=r[6]&~1;
+  if (!AhciWait(p,0x18,1<<15,0,0.5) || r[8]&0x88) {
+    r[11]=r[11]&~0xF|1; //SCTL: COMRESET, for 1 ms at least
+    Busy(2000);
+    r[11]=r[11]&~0xF;
+    if (!AhciWait(p,0x28,0xF,3,10.0) || !AhciWait(p,0x18,1<<15,0,0.5)) return FALSE;
+  }
+  r[12]=0xFFFFFFFF; //Clear SERR
+  r[4]=0xFFFFFFFF;
+  //Without FIS receive running (it is, since AhciPortStart) this would stay busy.
+  n=AhciWait(p,0x20,0x88,0,10.0);
+  if (n) r[6]=r[6]|1;
+  return n;
+}
+
+#define AHCI_OK		0
+#define AHCI_ERR	1	//The disk says it can't
+#define AHCI_LATE	2	//No answer
+
+I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
 {//One ATA command in slot 0, data in a->buf.
   U8 *p=a->port,*t=a->mem+0x800,*f=t;
   U32 *h=a->mem,*prd=t+0x80;
   I64 n;
-  if (a->failed) return FALSE;
   if (!AhciWait(p,0x20,0x88,0,1.0)) {//BSY, DRQ
     "AHCI disk %d busy\n",a->num;
-    a->failed=TRUE;
-    return FALSE;
+    return AHCI_LATE;
   }
   MemSet(t,0,0x90);
   f[0]=0x27; //Register FIS, host to device
@@ -82,20 +105,42 @@ Bool AhciCmd(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
   h[3]=t(I64)>>32;
   *(p+0x10)(U32 *)=0xFFFFFFFF; //Clear the interrupt status
   *(p+0x38)(U32 *)=1; //Issue slot 0
-  n=50000; //5 s
+  //A disk that was asleep takes 10 s or more. While looking for disks don't wait so long.
+  if (cmd==0xEC || (cmd==ATA_PACKET && !cnt))
+    n=50000; //5 s
+  else
+    n=300000; //30 s
   while (n-->0) {
     if (*(p+0x10)(U32 *)&(1<<30) ||
           ((!a->optical || !(*(p+0x38)(U32 *)&1)) && *(p+0x20)(U32 *)&1)) {
       "AHCI disk %d error, TFD %X\n",a->num,*(p+0x20)(U32 *);
-      a->failed=TRUE;
-      return FALSE;
+      return AHCI_ERR;
     }
-    if (!(*(p+0x38)(U32 *)&1))
-      return !a->optical || h[1]==bytes;
+    if (!(*(p+0x38)(U32 *)&1)) {
+      if (!a->optical || h[1]==bytes) return AHCI_OK;
+      return AHCI_ERR;
+    }
     Busy(100);
   }
   "AHCI disk %d timeout\n",a->num;
-  a->failed=TRUE;
+  return AHCI_LATE;
+}
+
+Bool AhciCmd(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
+{//A command, tried again after an error. One bad sector must not take the whole disk away, so
+ //only a disk that no longer answers is given up (failed).
+  I64 i,res,late=0;
+  if (a->failed) return FALSE;
+  for (i=0;i<3;i++) {
+    res=AhciCmdTry(a,cmd,lba,cnt,wr,bytes);
+    if (res==AHCI_OK) return TRUE;
+    if (res==AHCI_LATE) late++;
+    if (!AhciPortReset(a) || late==2) {
+      "AHCI disk %d given up\n",a->num;
+      a->failed=TRUE;
+      return FALSE;
+    }
+  }
   return FALSE;
 }
 
@@ -131,7 +176,7 @@ Bool AhciXfer(CAhciDisk *a,U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
-  if (wr) AhciCmd(a,0xEA,0,0,FALSE,0); //FLUSH CACHE EXT
+  if (wr) return AhciCmd(a,0xEA,0,0,FALSE,0); //FLUSH CACHE EXT
   return TRUE;
 }
 

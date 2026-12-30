@@ -1,14 +1,39 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 02:08)
+## Now (30 Dec 2026, 04:53)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M4, UDF discs, SQLite step 5. **Being tested:** packet viewer
+- **Running in agents:** UEFI loader step M5, SQLite step 7, repair of Calico C faults.
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
-- **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
+- **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages
 
 ## Log
+
+**30 Dec, 05:08. Files window: drag and drop, and two faults repaired** (main session, tried by mouse in QEMU; no full build yet)
+- *Drag and drop didn't exist* in the new window, only in the old file manager; the roadmap called it "not yet tried". Now: drag onto a folder, a drive or Up, then choose Move, Copy or Cancel
+- *A double-click closed the window* instead of opening the folder. The window manager turns every double-click into Esc, a TempleOS habit. Repaired in Files and in the Packet Viewer. The first attempt was wrong (the Esc comes when the button goes up, not down)
+- *Nothing could be copied from a CD* or another read-only disc, because the copy also asked for permission to write there
+- *A folder of 3,000 files* opens and scrolls well. Making 3,000 files one by one is very slow, stopped after more than a minute: a point for later
+
+**30 Dec, 04:53. UDF discs and UEFI step M4 merged into main.** One build with both: 19 of 19 checks and all UEFI compiler tests pass. Images still start with the old loader; nothing changes for the HP or the Mac. With this, the five jobs left by Codex are all in main
+
+**30 Dec, 04:49. UDF discs finished** (103 minutes) **and M4 repeated; both are being built with today's main before they are merged**
+- *UDF tested with discs we didn't make ourselves,* the gap the agent named: formatted by the standard Linux tool, filled by the Linux kernel, UDF 1.02, 1.50 and 2.01. 4 discs of 160 files, every checksum right. No real DVD tried
+- *M4 repeated:* 48 of 49 passed. The failure was in the test: it gave the loader 1 second to save its log, too short on a busy PC. Shown by causing the same failure with no wait; now 4 seconds, passes
+- *Limits noticed, not fixed:* at most four SATA disks and CD drives together; a disc image that can't be mounted keeps its place in the list of 26 until restart
+- *Small fix:* the ISO 9660 test script had lost its permission to run
+
+**30 Dec, 04:36. UEFI step M4 finished** (Opus, 52 minutes), being checked before it is merged. The Calico C loader does everything up to handing over to the kernel: menu, start-up picture, screen size, files, boot list. It is compared side by side with the present loader, 49 cases with the same result according to the agent; the main session is repeating them all. Images still start with the present loader
+- *Mistake:* the main session's first repeat was cut off by its own two-minute limit; runs again without one
+- *Fault found in the present loader:* when a screen size to try once can't be deleted, the saved size is ignored for that start. Being fixed in both loaders
+- *Step M5 started* (Opus): memory map and everything the kernel is told, still without starting it
+
+**30 Dec, 04:19. Packet viewer merged into main.** Build with today's main passes 19 of 19 checks. Tried with the mouse by the main session, which the agent hadn't: opened from the Start menu, Start, Stop, Clear, Open, Save, File menu, choosing a packet, filter, taskbar, close. All work. Not on real hardware
+- *Seen while testing:* a long window title ran over the edge of its taskbar button. Fixed: only what fits is shown. Tried in QEMU with wide and narrow letters
+
+**30 Dec, 04:10. Repair job for Calico C started** (Opus, branch `claude/ccfix`). The SQLite language probe showed faults that touch every program: wrong last digits in decimal numbers such as 122.1, `1.0e+15` read as 16, function addresses in tables of compiled files wrong (calling one hangs), a structure passed by value arrives wrong without a message. All old, from TempleOS. Seen in the code by the main session for the first two
+- *Also in this job:* zeros in the compiler's unused gaps, so that two builds of the same source can be compared byte for byte
 
 **30 Dec, 03:58. New image for Steve's stick ready** (main 301eb4d), 19 of 19 automatic checks. The stick isn't in the ThinkStation, so it isn't written yet
 - *The HP's own situation tested in QEMU:* started from a USB 2 stick with the old system on a USB 3 disk beside it, both controller orders. The right disk is used and the memory report works. This closes a gap from 02:08; the HP itself still has to confirm it
