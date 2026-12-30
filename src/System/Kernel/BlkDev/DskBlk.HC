@@ -37,6 +37,7 @@ Bool BlkRead(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
   DrvChk(dv);
   try {
     unlock=DrvLock(dv);
+    if (Bt(&dv->fs_type,FStf_DISABLE)) throw('Drv');
     BlkDevInit(bd);
     if (dv->drv_offset && blk<dv->drv_offset ||
 	  blk+cnt>dv->drv_offset+dv->size)
@@ -85,6 +86,7 @@ Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
   DrvChk(dv);
   try {
     unlock=DrvLock(dv);
+    if (Bt(&dv->fs_type,FStf_DISABLE)) throw('Drv');
     BlkDevInit(bd);
     if (bd->flags&BDF_READ_ONLY && !(bd->flags & BDF_READ_ONLY_OVERRIDE))
       throw('BlkDev');

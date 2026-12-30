@@ -148,6 +148,8 @@ Bool NVKFind()
   return FALSE;
 }
 
+U8 nvk_model[41];
+
 Bool NVKStart()
 {
   I64 bar,cap_lo,cap_hi,cmd;
@@ -195,6 +197,8 @@ Bool NVKStart()
   if (!NVKWaitRdy(1)) return FALSE;
   p=nvk_mem+16384;
   if (!NVKCmd(0,6,0,p,1)) return FALSE;
+  MemCpy(nvk_model,p+24,40);
+  nvk_model[40]=0;
   "NVMe %.40s\n",p+24;
   MemSet(p,0,4096);
   if (!NVKCmd(0,6,1,p,0)) return FALSE;
@@ -258,7 +262,7 @@ I64 NVKMount2()
     nvk_failed=TRUE;
     return 0;
   }
-  if (!NVKXfer(&mbr,0,1,FALSE) || mbr.signature!=0xAA55)
+  if (!NVKXfer(&mbr,0,1,FALSE))
     return 0;
   l='C';
   if (blkdev.drvs[l-'A'].dv_signature==DRV_SIGNATURE_VAL)
@@ -280,6 +284,7 @@ I64 NVKMount2()
   bd->max_blk=nvk_blks-1;
   bd->RAM_dsk=&NVKXfer;
   bd->bd_signature=BD_SIGNATURE_VAL;
+  if (mbr.signature!=0xAA55) return 0;
   if (!MemCmp(m+82,"FAT32",5)) {
     NVKDrvAdd(bd,l,0,nvk_blks,0,0);
     res++;
@@ -296,7 +301,6 @@ I64 NVKMount2()
       }
     }
   if (!res) {
-    bd->bd_signature=0;
     "NVMe: no FAT32 or RedSea volume\n";
   }
   return res;

@@ -14,6 +14,7 @@ class CAhciDisk
 {
   U8 *port,*mem,*buf;
   I64 blks,bus,pdev,fun,num;
+  U8 model[41];
   Bool failed;
 };
 
@@ -149,6 +150,9 @@ Bool AhciPortStart(CAhciDisk *a)
   if (!AhciCmd(a,0xEC,0,0,FALSE,512)) //IDENTIFY DEVICE
     return FALSE;
   id=a->buf;
+  for (c=0;c<40;c++)
+    a->model[c]=a->buf[54+(c^1)];
+  a->model[40]=0;
   if (id[83]&(1<<10))
     a->blks=id[100]|id[101]<<16|id[102]<<32|id[103]<<48;
   else
@@ -238,7 +242,7 @@ I64 AhciMountDisk(I64 k)
   CBlkDev *bd=NULL;
   I64 i,pt,res=0,fl,ll;
   U8 l=NVKNextLet(ahci_let0),*g,*e;
-  if (!l || !AhciXfer(a,&mbr,0,1,FALSE) || mbr.signature!=0xAA55)
+  if (!l || !AhciXfer(a,&mbr,0,1,FALSE))
     return 0;
   for (i=0;i<BLKDEVS_NUM;i++)
     if (blkdev.blkdevs[i].bd_signature!=BD_SIGNATURE_VAL) {
@@ -248,6 +252,7 @@ I64 AhciMountDisk(I64 k)
   if (!bd) return 0;
   MemSet(bd,0,sizeof(CBlkDev));
   bd->first_drv_let=l;
+  bd->unit=k;
   bd->type=BDT_NVME;
   bd->flags=BDF_READ_CACHE;
   bd->blk_size=BLK_SIZE;
@@ -259,6 +264,7 @@ I64 AhciMountDisk(I64 k)
     default: bd->RAM_dsk=&AhciXfer3;
   }
   bd->bd_signature=BD_SIGNATURE_VAL;
+  if (mbr.signature!=0xAA55) return 0;
   for (i=0;i<4 && l;i++) {
     pt=mbr.p[i].type;
     if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
@@ -289,8 +295,6 @@ I64 AhciMountDisk(I64 k)
       }
     Free(g);
   }
-  if (!res)
-    bd->bd_signature=0;
   return res;
 }
 

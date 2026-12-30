@@ -2615,6 +2615,7 @@ public class CDirEntry
 #define BDF_FMT			0x040
 #define BDF_INIT_IN_PROGRESS	0x080
 #define BDF_EXT_SIZE		0x100
+#define BDF_EJECTED             0x200
 
 #define BDf_REMOVABLE		0
 #define BDf_INITIALIZED		1

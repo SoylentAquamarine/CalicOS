@@ -160,7 +160,7 @@ I64 BlkDevAdd(CBlkDev *bd,I64 prt_num=I64_MIN,
       dv->size=0;
       break;
   }
-  if (res)
+  if (res || (bd->type==BDT_ATA && bd->flags&BDF_INITIALIZED && bd->max_blk>0))
     BlkDevLockFwdingSet(bd);
   else
     BlkDevDel(bd);
