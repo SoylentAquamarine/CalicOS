@@ -208,6 +208,13 @@ U8 DiskVolume(CBlkDev *bd,I64 num,I64 start,I64 size,I64 want)
   return 0;
 }
 
+U0 DiskPrintGUID(U8 *e)
+{
+  I64 i;
+  "%08X-%04X-%04X-%02X%02X-",*e(U32 *),*(e+4)(U16 *),*(e+6)(U16 *),e[8],e[9];
+  for (i=10;i<16;i++) "%02X",e[i];
+}
+
 U0 DiskGUID(U8 *e)
 {
   I64 i;
@@ -215,8 +222,7 @@ U0 DiskGUID(U8 *e)
   for (i=0;i<36 && *(e+56+2*i)(U16 *);i++)
     name[i]=DiskChar(*(e+56+2*i)(U16 *));
   name[i]=0;
-  "%08X-%04X-%04X-%02X%02X-",*e(U32 *),*(e+4)(U16 *),*(e+6)(U16 *),e[8],e[9];
-  for (i=10;i<16;i++) "%02X",e[i];
+  DiskPrintGUID(e);
   " %s",name;
 }
 

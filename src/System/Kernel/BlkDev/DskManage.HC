@@ -240,11 +240,11 @@ public Bool DiskOffline(U8 l,Bool eject=FALSE)
 //Caller holds the controller lock across validation and all table writes.
 public Bool DiskTableReady(CBlkDev *bd)
 {
-  CBlkDev *lock=bd,*b;
+  CBlkDev *controller=bd,*b;
   CDrv *d;
   I64 i;
-  while (lock->lock_fwding) lock=lock->lock_fwding;
-  if (lock->owning_task!=Fs || bd->blk_size!=512 ||
+  while (controller->lock_fwding) controller=controller->lock_fwding;
+  if (controller->owning_task!=Fs || bd->blk_size!=512 ||
         bd->flags&(BDF_READ_ONLY|BDF_EJECTED|BDF_INIT_IN_PROGRESS) ||
         (bd->type!=BDT_ATA && bd->type!=BDT_NVME)) return FALSE;
   for (i=0;i<BLKDEVS_NUM;i++) {
@@ -255,7 +255,9 @@ public Bool DiskTableReady(CBlkDev *bd)
   for (i=0;i<DRVS_NUM;i++) {
     d=&blkdev.drvs[i];
     if (d->bd==bd && (d==Fs->cur_dv || d->owning_task ||
-          'A'+i==blkdev.boot_drv_let || Bt(&d->fat_blk_dirty,0) ||
+          d==Let2Drv(blkdev.boot_drv_let,FALSE) ||
+          (blkdev.home_dir && d==Let2Drv('~',FALSE)) ||
+          Bt(&d->fat_blk_dirty,0) ||
           (d->fs_type && !Bt(&d->fs_type,FStf_DISABLE))))
       return FALSE;
   }
