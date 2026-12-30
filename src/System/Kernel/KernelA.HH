@@ -3879,7 +3879,7 @@ public class CDbgGlbls
 #define ARf_FLOODFILL			0
 #define ARf_CSPRITE_INS_CLIP		1
 #define ARf_PLANAR_SYMMETRY		2
-#define ARf_PSALMODY_JUKEBOX		3
+#define ARf_MUSIC_JUKEBOX		3
 #define ARf_MESH_ED			4
 #define ARf_CSPRITE_PTS_RECTANGLES	5
 #define ARf_MANAGE_SLIDER		6

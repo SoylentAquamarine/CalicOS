@@ -29,7 +29,7 @@ The drive can be specified in a $LK,"Cd",A="MN:Cd"$() command as in:
 
 The home directory is specified with a $FG,2$'~'$FG$.
 
->$FG,2$Cd("~/Psalmody");$FG$	See $LK,"::/Home dir",A="FF:::/System/Help/GuideLines.DD,/Home Files"$.
+>$FG,2$Cd("~/CalicoMusic");$FG$	See $LK,"::/Home dir",A="FF:::/System/Help/GuideLines.DD,/Home Files"$.
 
 If a file is not found, $FG,2$.Z$FG$ is added or removed and a search is done, again.  If a file is still not found, all parent directories are searched.
 
