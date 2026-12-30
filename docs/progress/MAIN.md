@@ -1,15 +1,21 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 10:36)
+## Now (30 Dec 2026, 10:52)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 10
-- **Working on:** item 10a, faster screen updates: redraw only what changed, measured first
+- **Working on:** item 10a, the Display page and its help page
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 10:52. Faster screen updates merged.** A frame with nothing changing: 1.1 to 0.6 ms at 640x480, 3.6 to 1.7 ms at 1920x1080 (QEMU; not yet measured on the HP or MacBook). 22 of 22 checks, UEFI tests. Table in docs/VIDEO.md.
+- *How it was checked:* after each action the screen was compared with a forced full redraw; only the blinking cursor differed
+- *Ctrl-Alt-T* opens the same terminal as the Start menu, no longer an "Unnamed Task" with small letters
+- *Found:* the compiler accepts a pointer in register R12 (`reg R12 *p`) but then makes wrong code, without a word. On the list for Calico C
+- *Little gain:* throwaway test disks no longer wait for this PC's disk: 386 to 369 s for the longest test
 
 **30 Dec, 10:36. File names that differ only in capitals are one file on FAT; merged.** `A.DB` and `a.db` could stand side by side in one folder, which other systems can't handle. Opening, saving, moving and renaming now treat them as one. 22 of 22 checks (new: `fat-names`), UEFI tests; Linux found the disk undamaged after renaming a file and a full folder.
 - *The trap:* a rename copies and then deletes, so `a.txt` to `A.txt` would have deleted the only copy. It goes by way of a temporary name now, and the copy is checked first
