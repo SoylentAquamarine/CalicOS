@@ -849,7 +849,9 @@ nv_done:
   MenuPop;
 }
 
+ProgHelp(__DIR__ "/Help/FlatTops.DD");
 FlatTops;
+ProgHelp;
 
 
 

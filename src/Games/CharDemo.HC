@@ -188,4 +188,6 @@ sq_done: //Don't goto out of try
   MenuPop;
 }
 
+ProgHelp(__DIR__ "/Help/CharDemo.DD");
 CharDemo;
+ProgHelp;

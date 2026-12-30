@@ -1,0 +1,8 @@
+$WW,1$$FG,5$$TX+CX,"Tic Tac Toe"$$FG$
+
+For two people at one computer. X and O take turns; three in a row wins.
+
+$FG,5$Keys$FG$
+
+$FG,2$Left button$FG$   place your mark
+$FG,2$Ctrl-Alt-C$FG$    close the game, or use the X at the top right

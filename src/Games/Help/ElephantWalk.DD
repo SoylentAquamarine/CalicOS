@@ -1,0 +1,8 @@
+$WW,1$$FG,5$$TX+CX,"Elephant Walk"$$FG$
+
+A demonstration of moving a picture: walk the elephant across the window. Leave on one side and it comes back on the other.
+
+$FG,5$Keys$FG$
+
+$FG,2$Arrow keys$FG$   walk
+$FG,2$Esc$FG$          close the game

@@ -122,4 +122,6 @@ U0 TicTacToe()
   DCFill;
 }
 
+ProgHelp(__DIR__ "/Help/TicTacToe.DD");
 TicTacToe;
+ProgHelp;

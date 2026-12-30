@@ -1,0 +1,9 @@
+$WW,1$$FG,5$$TX+CX,"Maze"$$FG$
+
+Draw a maze, and the computer finds the way out.
+
+$FG,5$Keys$FG$
+
+$FG,2$Left button$FG$    hold it and draw walls
+$FG,2$Right button$FG$   solve the maze from here
+$FG,2$Esc$FG$            close the game

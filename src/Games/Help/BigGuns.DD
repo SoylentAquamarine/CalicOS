@@ -1,0 +1,10 @@
+$WW,1$$FG,5$$TX+CX,"Big Guns"$$FG$
+
+Artillery on a map that scrolls. A small demonstration, not a finished game.
+
+$FG,5$Keys$FG$
+
+$FG,2$Left, Right$FG$   move
+$FG,2$Space$FG$         fire
+$FG,2$Enter$FG$         start again
+$FG,2$Esc$FG$           close the game

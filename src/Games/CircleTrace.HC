@@ -125,4 +125,6 @@ U0 CircleTrace()
   RegWrite("CalicOS/CircleTrace","F64 best_score=%5.4f;\n",best_score);
 }
 
-CircleTrace;  //Execute when #included
+ProgHelp(__DIR__ "/Help/CircleTrace.DD");
+CircleTrace;
+ProgHelp;  //Execute when #included

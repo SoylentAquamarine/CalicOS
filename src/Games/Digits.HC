@@ -77,4 +77,6 @@ dg_done:
   SettingsPop;
 }
 
+ProgHelp(__DIR__ "/Help/Digits.DD");
 Digits;
+ProgHelp;

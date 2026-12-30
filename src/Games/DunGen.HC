@@ -442,7 +442,9 @@ dg_done:
   RegWrite("CalicOS/DunGen","F64 best_score=%5.4f;\n",best_score);
 }
 
+ProgHelp(__DIR__ "/Help/DunGen.DD");
 DunGen;
+ProgHelp;
         £        
       7      
 7   üÿÿÿ7      
