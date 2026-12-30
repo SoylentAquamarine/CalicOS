@@ -50,7 +50,8 @@ screen clearing, the GOP mode and the watchdog call, in order. These must be equ
 The cases also check their main result by themselves, in case both loaders are wrong.
 One has no C counterpart: the picture's time-out, shortened from 30 to 2 s.
 
-30 Dec 2026, image 73efae1 (with M5): all 50 cases passed. Before that, image 120688d (full build): all 49. With deliberate mistakes in the
+30 Dec 2026, image 0c49b4a (with M6): all 49 cases passed in 412 s. Before that, image 73efae1
+(with M5): all 50, one of them for the return to the firmware. With deliberate mistakes in the
 colours, the variable attributes and the choice of mode, the five affected cases of six failed.
 
 ## Not tested

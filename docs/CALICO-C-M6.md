@@ -75,7 +75,10 @@ another encoding.
 test replaces both. When the kernel starts it compares the loader's code in memory with the file, and
 the kernel's with the one expected.
 
-RESULTS
+30 Dec 2026, image 0c49b4a (full two-stage build): all 141 checks passed in 203 s. While writing the
+test, 25 deliberate mistakes in LdrExit.HC and LdrMachine.HC were tried one at a time. Two were not
+noticed at first (one byte not cleared, a watchdog that stays "fired"). Cases for them were added, and
+now each of the 25 is caught.
 
 ## Not tested
 

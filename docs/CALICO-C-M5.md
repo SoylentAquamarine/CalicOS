@@ -60,7 +60,7 @@ kernel stops at its first instruction. In memory both must be equal except for t
 tables, because the two maps differ a little. The map the Calico C loader used is read from
 its memory and given to the C functions, which must give its kernel exactly.
 
-30 Dec 2026, image 73efae1 (full two-stage build): all 134 checks passed in 75 s. While
+30 Dec 2026, image 0c49b4a (with M6): all 134 checks passed. Before that, image 73efae1: the same. While
 writing the test, 14 deliberate mistakes in LdrMap.HC and LdrKernel.HC, one at a time, were
 each caught by at least one of the cases without firmware.
 
