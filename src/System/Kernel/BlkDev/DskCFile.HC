@@ -254,7 +254,7 @@ Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
 	c1=c;
 	c=ClusNumNext(dv,c1,1);
 	if (c==INVALID_CLUS)
-	  c=ClusAlloc(dv,c1,1,FALSE);
+	  c=ClusAlloc(dv,c1,(cnt+spc-1)/spc,FALSE); //All that is left, in one table update
       }
     }
     while (cnt>=spc) {
@@ -268,7 +268,7 @@ Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
 	c1=c;
 	c=ClusNumNext(dv,c1,1);
 	if (c==INVALID_CLUS)
-	  c=ClusAlloc(dv,c1,1,FALSE);
+	  c=ClusAlloc(dv,c1,(cnt+spc-1)/spc,FALSE); //All that is left, in one table update
       }
     }
     if (cnt>0) {
