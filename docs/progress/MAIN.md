@@ -3,12 +3,17 @@
 ## Now (30 Dec 2026, 02:08)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M4, UDF discs, SQLite step 6, repair of Calico C faults.
+- **Running in agents:** UEFI loader step M5, UDF discs, SQLite step 6, repair of Calico C faults.
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 04:36. UEFI step M4 finished** (Opus, 52 minutes), being checked before it is merged. The Calico C loader does everything up to handing over to the kernel: menu, start-up picture, screen size, files, boot list. It is compared side by side with the present loader, 49 cases with the same result according to the agent; the main session is repeating them all. Images still start with the present loader
+- *Mistake:* the main session's first repeat was cut off by its own two-minute limit; runs again without one
+- *Fault found in the present loader:* when a screen size to try once can't be deleted, the saved size is ignored for that start. Being fixed in both loaders
+- *Step M5 started* (Opus): memory map and everything the kernel is told, still without starting it
 
 **30 Dec, 04:19. Packet viewer merged into main.** Build with today's main passes 19 of 19 checks. Tried with the mouse by the main session, which the agent hadn't: opened from the Start menu, Start, Stop, Clear, Open, Save, File menu, choosing a packet, filter, taskbar, close. All work. Not on real hardware
 - *Seen while testing:* a long window title ran over the edge of its taskbar button. Fixed: only what fits is shown. Tried in QEMU with wide and narrow letters
