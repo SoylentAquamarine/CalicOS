@@ -16,6 +16,7 @@ This page has the order. The details are in these documents. Before starting an 
 | [Security tests](docs/SECURITY-TESTS.md) | 3, 5 | First round done on the MacBook. List of hardening left |
 | [Protection: ring 3, accounts, login](docs/PROTECTION.md), [ring 3 notes](docs/ring3/README.md) | 9, 11c, 13 | Ring 3 in the kernel, tested in QEMU. Accounts not started |
 | [Drive encryption, TPM, key backup](docs/ENCRYPTION.md) | 13a | First design. Not started |
+| [More drivers, experimental drivers, hardware report](docs/drivers/COVERAGE.md) | Alongside | Plan. Not started |
 | [The standard window](docs/WINDOW-STYLE.md) | 10 | Being built |
 | [Growing Calico C](docs/CALICO-C.md) | 11a | Not started |
 | [UEFI loader in Calico C](docs/CALICO-C-UEFI.md), its tests [M1](docs/CALICO-C-M1.md) and [M2](docs/CALICO-C-M2.md), [compiler changelog](docs/CALICO-C-CHANGELOG.md) | 11a | M1 and M2 work in QEMU |
@@ -176,6 +177,15 @@ Later still: [separating the processor-specific parts](docs/ARCHITECTURE-SEPARAT
 - [ ] Load a driver only when its hardware is present
 - [x] Try it on a real computer: runs on the HP and the MacBook Pro
 - [ ] Chipset and power (ACPI): proper switch-off and power settings. It was on hold until we used real hardware, which we do now
+
+### More drivers, marked experimental
+
+Steve, 30 December 2026: drivers for all the hardware we have, and for what most other computers have, written without owning it. Untested ones are **experimental**, and a hardware report tells us whether they load and work. Order, sources and rules: [docs/drivers/COVERAGE.md](docs/drivers/COVERAGE.md).
+
+- [ ] **First the safety net:** the experimental mark, skipping a driver that hung the last start, and the hardware report
+- [ ] Wired network cards: from 65% of the ones seen in the world to about 95%
+- [ ] USB network adapters, 2.5 gigabit, USB sound, newer touchpads
+- [ ] Wi-Fi, a project of its own, starting with the HP's Intel card
 
 ## VirtualBox hardware sweep
 
@@ -597,7 +607,7 @@ Work toward a file integrity checker as system update and driver changes provide
 ## Later (Steve, 29 December 2026)
 
 - [ ] A printing system
-- [ ] Wireless networking (Wi-Fi)
+- [ ] Wireless networking (Wi-Fi): see [the driver plan](docs/drivers/COVERAGE.md#wi-fi-a-project-of-its-own)
 - [ ] Bluetooth
 
 
