@@ -2,13 +2,23 @@
 
 ## Now (30 Dec 2026, 01:30)
 
-- **The HP starts from the USB stick** (Steve, 30 Dec, about 01:30): splash screen seen, desktop reached. Start > System > Memory crashes it; see the log. Ring 3 tests there (item 9) still to do
+- **The HP's start from the stick wasn't a real test:** the kernel came from the stick, but the system files came from an older CalicOS on a second USB disk. That also caused the Memory crash. See the log. The stick has to be started again with the other USB disk unplugged; ring 3 tests there (item 9) still to do
+- **To fix:** the kernel must use the disk it was started from, also with several USB disks. Today it takes the first one it finds
 - **Waiting for a usage limit:** five Codex jobs resume at 03:15: UEFI loader step M3 (partly done), automatic tests, UDF discs, FAT check, packet viewer
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 01:55. The HP's Memory crash: cause found.** Mixed versions, not a fault in the report or the drive table.
+- *What happened:* the HP has two USB disks: Steve's stick, and a 248 GB USB 3 disk with a CalicOS from 28 December. The loader took the kernel from the stick. The kernel then used the first USB disk it found as C, and that was the other one. So a new kernel ran with old system files, the old Memory report among them
+- *Why it crashed:* the kernel's drive record (`CDrv`) grew from A0 to F0 bytes on 29 December. The old report still stepped through the table by A0. Calculated: it counts two blocks, then takes drive D's partition number, 1, as an address. That is the photo, number for number
+- *How it was found:* the stick came back with no start-up log, only the loader's lines. The HP, back on its own disk, lists the second USB disk, and its `KernelA.HH` has the short record
+- *Correction to the entry below:* the drive table was not damaged
+- *Consequence:* nothing seen on the HP in that start says anything about the new version, except that its kernel starts
+- *Plan:* the kernel looks for the disk whose `Kernel.BIN.C` is the one now running, and uses that one. In Calico C. Test in QEMU with two USB disks, new and old, in both orders. Not started
+
 
 **30 Dec, 01:45. The HP's Memory crash: place found, cause not yet.** By the main session, from the registers in Steve's photo.
 - *Where:* `DrvsSize` in `MemRep.HC`, on drive **E**. Checked against its machine code: RSI is the drive counter (4 = E) and RDI the sum so far. 19E8 for the drive table plus two blocks of 210 is 1E08, exactly the photo's value. So `cur_fat_blk` or `fis` of drive E holds 1. The guesses from the source (jobs, symbol tables, TRUE in a pointer) are ruled out or not needed
