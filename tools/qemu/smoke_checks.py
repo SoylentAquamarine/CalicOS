@@ -212,6 +212,23 @@ CDRV_SIZE = r'''
   SmNeed(n==sizeof(CDrv),"the kernel spaces drives %d bytes apart: not this sizeof(CDrv)",n);
 '''
 
+# A line break in a window's title once froze the whole screen (typing 1+1; in a new terminal).
+# With that fault this check never ends, so it shows up as a time limit.
+TITLE = r'''
+  U8 old[STR_LEN];
+  I64 src=Fs->title_src,n;
+  MemCpy(old,Fs->task_title,STR_LEN);
+  Fs->title_src=TTS_LOCKED_CONST;
+  StrCpy(Fs->task_title,"1+1;\n\x7F\xFF");
+  Sleep(1000);
+  n=winmgr.updates;
+  Sleep(1000);
+  n=winmgr.updates-n;
+  MemCpy(Fs->task_title,old,STR_LEN);
+  Fs->title_src=src;
+  SmNeed(n>5,"the screen was drawn only %d times in a second",n);
+'''
+
 EFI_HELLO = r'''
   I64 size=0;
   U8 *exe;
