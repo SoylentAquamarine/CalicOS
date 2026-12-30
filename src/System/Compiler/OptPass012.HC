@@ -276,7 +276,10 @@ args.
 	if (cc->pass==2) {
 	  if (!tmpc->size)
 	    LexWarn(cc,"Dereference U0 ");
-	  if (tmpi1->ic_class->raw_type!=RT_F64) {
+	  //The joined instruction steps by the size of what it loads.
+	  if (tmpi1->ic_class->raw_type!=RT_F64 &&
+		(!tmpi1->ic_class->ptr_stars_cnt ||
+		(tmpi1->ic_class-1)->size==tmpi->ic_class->size)) {
 	    if (tmpi1->ic_code==IC__PP) {
 	      tmpi->ic_code=IC_DEREF_PP;
 	      tmpi->ic_flags|=tmpi1->ic_flags;
@@ -1258,7 +1261,9 @@ args.
     }
     if (intermediate_code_table[code].arg_cnt==IS_2_ARG) {
       if (tmpi_push->ic_precedence&~ASSOC_MASK==PREC_ASSIGN)
-	OptFixSizeOf(tmpi2,tmpi_push,tmpi1->ic_class-1);
+	//The class of what is assigned to. tmpi1, its address, may have lost its class: v[i]+=1
+	//with an array of pointers crashed here.
+	OptFixSizeOf(tmpi2,tmpi_push,tmpi->ic_class);
       else {
 	OptFixSizeOf(tmpi1,tmpi_push,tmpi2->ic_class);
 	OptFixSizeOf(tmpi2,tmpi_push,tmpi1->ic_class);

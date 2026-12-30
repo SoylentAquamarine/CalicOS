@@ -1,5 +1,21 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.8 (30 Dec 2026): steps and casts
+
+Found by the SQLite work. [Test](../tools/tests/ccfix/CcStep.HC), part of `tools/tests/ccfix_vm.py`.
+
+- **A cast or `->` right after `++`, `--`, `+=` or `-=`** no longer changes how far the pointer
+  moves. With `I64 *p`, `*(p++)(I32 *)` moved 4 bytes and `(p++)(I64)` moved 1; both now move 8.
+  `(++q)->b` moved 1 byte and `(q++)->a` the size of the member; both now move by the size of
+  the class. There was no warning. The cast wrote its type on the step itself, and "step, then
+  load" was joined into one instruction that steps by the size of what it loads. The joined
+  instruction is now used only when the two sizes agree.
+- **`v[i]+=1` with an array of pointers** crashed the compiler, also as a statement of its own,
+  and so did `-=`, `pp[i]+=1` and the like. The step's size was looked up in the address, which
+  had lost its class. The original TempleOS source has the same line.
+- **Compatibility.** Programs that were right stay right. A program that counted on the wrong
+  step needs a change; none was found in `src/`.
+
 ## Calico C 0.7 (30 Dec 2026, M6 loader)
 
 - In EfiCompile projects the assembler accepts `USE32`, up to the end of the asm block or

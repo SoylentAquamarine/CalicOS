@@ -325,7 +325,7 @@ Bool ExOther(CExplorer *w,I64 x,I64 y)
 //to the folder there. The other task can't run meanwhile: interrupts are off.
   CTask *task;
   CExplorer *o;
-  I64 i,on,old_flags=GetRFlags;
+  I64 on,old_flags=GetRFlags;
   Free(w->drop_dir);
   w->drop_dir=NULL;
   CLI
