@@ -140,7 +140,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 13a. [ ] **Drive encryption, TPM and key backup** (Steve, 30 December 2026). USB sticks first, the start-up drive last. A TPM driver, tested in QEMU with a software TPM. A Control Panel page. The keys can be backed up on an encrypted USB stick. Shares its password code with accounts (13); sticks can start before the login screen is done. Simple at first. See [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
 14. [ ] **The desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
 15. [ ] **Control Panel applets.** A window with real controls for every setting that is in `C:/etc`, all listed in the Control Panel. The mouse first. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md).
-15a. [ ] **IPv4 upgrade.** Approved by Steve, 29 December 2026. Phase 1 (broken-up packets, limits on memory) is done before the browser (17). Phases 2 and 3 follow. Phase 4 stays optional and for later, except WireGuard, which is its own item (15b). See [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md).
+15a. [ ] **IPv4 upgrade.** Approved by Steve, 29 December 2026. Phase 1 (broken-up packets, limits on memory) is done before the browser (17). Phases 2 and 3 follow. Phase 4 stays optional and for later, except WireGuard, which is its own item (15b). **Changed by Steve, 30 December 2026: it starts with translating [lwIP](docs/IPV4-UPGRADE.md#translating-lwip) into Calico C, in place of our own TCP**, and every packet reader is tested with millions of damaged packets. See [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md).
 15b. [ ] **WireGuard, a VPN** (Steve, 30 December 2026), in Calico C, off until someone turns it on. After phase 1 of the IPv4 upgrade; phases 2 and 3 aren't needed for it, because it runs over UDP. A modern, small VPN protocol, and most of its encryption is already in our SSH server. It needs no TLS. Steps in [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md#wireguard).
 16. [ ] **Encryption (TLS)**, in Calico C, because borrowed C is paused. The browser, email and Claude directly from CalicOS (17, 18, 20) need it. **Its design needs Steve's yes.** Suggested: translate a small, proven library instead of inventing one, reuse the encryption already written for our SSH server, and have it reviewed and attacked before it carries a password. Candidates to translate are in [THIRD-PARTY.md](THIRD-PARTY.md).
 16a. [ ] **Every program in ring 3, the old games too** (Steve, 30 December 2026). Today every old program, and everything typed at the prompt, runs in ring 0 and can change the whole system. After this **no application runs in ring 0**, ours included: only the kernel, the drivers and the compiler. It needs 11c, windows and sound from ring 3, and accounts (13) first. It belongs before the browser, which brings in things from strangers.
@@ -410,9 +410,11 @@ Steve, 30 December 2026: one list of the well-loved free programs we want in Cal
 
 Converted means translated or rewritten in Calico C. Borrowed C stays paused. We never claim these programs as ours.
 
-**Being worked on**
+**Decided**
 
 - [ ] **SQLite**, a small database other programs can use. Item 11b, done as a side job apart from the main roadmap work, plan in [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md). About 156,000 lines. Saved data must really be on the disk when SQLite asks for that, so the storage review comes before anyone trusts it with real data
+
+- [ ] **[lwIP](https://github.com/lwip-tcpip/lwip)**, the network core (TCP, UDP, IPv4), in place of our own. Steve, 30 December 2026. About 15,000 lines, BSD 3-clause. Item 15a, not started. Plan in [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md#translating-lwip)
 
 **Wanted, in the order suggested**
 
