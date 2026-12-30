@@ -508,6 +508,8 @@ Bool WFHelpKey(I64 sc)
 {//F1 with a program in front that named its help page. The only way to it for games that
 //fill the screen: they have no menus. The key isn't passed on. Held down, it opens one page.
   U8 *st;
+  if (sc.u8[0]==SC_F1 && sc&SCF_KEY_UP)
+    wf_help_t=0;	//The next press is a new one
   if (sc.u8[0]!=SC_F1 || sc&(SCF_SHIFT|SCF_CTRL|SCF_ALT) || !TaskValidate(sys_focus_task) ||
 	!(st=WFHelpFile(sys_focus_task)))
     return FALSE;
@@ -1010,7 +1012,9 @@ F64 con_asked=0;
 
 Bool ConValid()
 {
-  return TaskValidate(con_task) && con_task->task_num==con_num;
+  if (TaskValidate(con_task))	//Not joined with &&: as a value both sides are worked out
+    return con_task->task_num==con_num;
+  return FALSE;
 }
 
 U0 ConTick()

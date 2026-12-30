@@ -499,6 +499,19 @@ U0 ExStill()
   }
 }
 
+U0 ExDropClicks()
+{//Forget clicks on Files from while it was asking, but keep keys typed ahead.
+  I64 i,n=0,code,a,b,keys[32];
+  while (code=ScanMsg(&a,&b,1<<MSG_KEY_DOWN|1<<MSG_MS_L_DOWN|1<<MSG_MS_L_UP|
+	1<<MSG_MS_L_D_DOWN|1<<MSG_MS_R_UP))
+    if (code==MSG_KEY_DOWN && n<32) {
+      keys[n++]=a;
+      keys[n++]=b;
+    }
+  for (i=0;i<n;i+=2)
+    TaskMsg(Fs,0,MSG_KEY_DOWN,keys[i],keys[i+1],0);
+}
+
 Bool ExKeeps(I64 key)
 {//Commands that ask in a window of their own. Files stays visible behind it.
   return key=='-' || key=='v' || key=='x' || key==EX_DROP;
@@ -683,7 +696,7 @@ public U0 Explorer()
       if (ExKeeps(key)) {
 	ExStill;
 	Fs->user_data=old_data;
-	FlushMsgs;		//Clicks on Files while it was asking
+	ExDropClicks;
       }
       DocClear;
     }
