@@ -16,6 +16,11 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**7. No CalicOS Tools at start-up.** *Steve, 30 Dec 17:51, for the second time:* he sees a window open that says CalicOS Tools when the computer starts, and wants a blank desktop.
+- In the source the window starts closed (`cdShow=FALSE`), and today's version started here in QEMU with it closed. So look at what the computer in front of him really does: which version it runs, and which disk it started from
+- **The taskbar button is always there,** also when the window is closed (`CDPanel(...,cdShow)` near line 814), and it looks like an open program. That may be all he sees. Take the button away while the window is closed; the window stays in Start > Programs
+- Done means: after a start nothing is open, and the taskbar has only Start and the clock. Check it on the HP and the MacBook, not only in QEMU
+
 **6. The mouse stopped on the HP.** *Steve, 30 Dec about 17:50, with today's version.* "The mouse is locked up on the HP." Not known yet: whether the keyboard and the clock still work, what he did before, and which USB port. Please look over SSH if it still answers, and save the log **before** a restart. Today's USB repairs are the first thing to suspect, but that is only a guess.
 
 **5. A cleaner desktop.** *Decided by Steve, 30 Dec 17:50.*
