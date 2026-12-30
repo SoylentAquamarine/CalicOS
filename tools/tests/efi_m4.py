@@ -13,7 +13,8 @@ and what the kernel would get. Exit 0: all passed.
 
 The C loader runs unchanged. Its kernel is the image's, with the 32-bit entry replaced by
 "write a letter to port 0xE9 and stop", so the handoff can be read from memory. The Calico C
-loader stops before M5, so the C log is compared up to "Loading kernel...".
+loader stops before M6, so the C log is compared up to "Loading kernel...". What the
+kernel is told is compared by efi_m5.py.
 """
 import argparse
 import os
@@ -37,7 +38,7 @@ PART = 2048  # first sector of the test disks' partition
 SECTORS = 65536
 GLOBAL = bytes.fromhex("61dfe48bca93d211aa0d00e098032b8c")
 APPLE = bytes.fromhex("1061437c2aabbb4ba880fe41995c9f82")
-A, DENY, ORDER_BAD, CONCTL, GOP = 1, 2, 4, 8, 16  # MOCKm_ in MockFw.HC
+A, DENY, ORDER_BAD, CONCTL, GOP, LOW = 1, 2, 4, 8, 16, 32  # MOCKm_ in MockFw.HC
 DIRECTORY = "directory"  # one with a file in it: opens for writing, can't be deleted
 LOCKED = "locked"  # a file with the read-only attribute
 
@@ -72,10 +73,11 @@ class Case:
 
     def __init__(self, keys="1", files=None, disk="fixed", gpu=("-vga", "std"), mock=None,
                  want=(), wait=None, starts=1, picture=False, later=None, not_want=(),
-                 gone=(), kept=()):
+                 gone=(), kept=(), dump=0):
         self.keys, self.files, self.disk, self.gpu, self.mock = keys, files or {}, disk, gpu, mock
         self.want, self.starts, self.picture, self.later = want, starts, picture, later
         self.not_want, self.gone, self.kept = not_want, gone, kept
+        self.dump = dump  # bytes to read of what the kernel gets, for efi_m5.py
 
 
 V, VN, T, KN, K = "VIDEO.TXT", "VIDEONEW.TXT", "TRYNEW", "KernelNew.BIN.C", "Kernel.BIN.C"
@@ -376,7 +378,7 @@ def start(vm, case, calico, name):
     if calico:
         def ready():
             text = vm.text()
-            if case.picture and "M4 END" not in text:
+            if case.picture and "M5 END" not in text:
                 seen["screens"].append(vm.screen())
             return "Halted." in text or "Back to the firmware" in text
     else:
@@ -388,26 +390,39 @@ def start(vm, case, calico, name):
     if not vm.wait(20, ready):
         raise RuntimeError(f"did not finish: {plain(vm.text())[-300:]!r} {vm.out()[-200:]!r}")
     if "Halted." in vm.text():
-        time.sleep(1)  # it saves the log after that word
+        # It saves the log after that word. On a busy PC that can take a while.
+        drive, end = Disks.drive(WORK / "disk.raw", case), time.time() + 10
+        while (b"Halted." not in mtools("mtype", "-i", drive, "::/TOSLOAD.TXT").stdout
+               and time.time() < end):
+            time.sleep(0.2)
+        time.sleep(0.5)
     text = plain(vm.text())
     if name == "returns" and not vm.wait(20, lambda: "BootManagerMenuApp" in vm.text()):
         raise RuntimeError("no return to the firmware")
     if calico:
-        m = re.search(r"M4 END menu (\d) new (\d) size (\d+) info((?:\s+0x\w{16}){5})", text)
+        m = re.search(r"M5 END menu (\d) new (\d) size (\d+) info((?:\s+0x\w{16}){5})", text)
         if m:
             info = b"".join(struct.pack("<Q", int(x, 16)) for x in m[4].split())
             seen["handoff"] = int(m[1]), int(m[2]), info
             seen["size"] = int(m[3])
-        text = text.split("\nM4 END")[0]
+        m = re.search(r"kernel (0x\w+) entry (0x\w+) copy (0x\w+) map (0x\w+)"
+                      r" size (\d+) stride (\d+)", re.sub(r"\s+", " ", text))
+        if case.dump and m:  # it waits for 3 s
+            seen["at"], seen["entry"], copy, at = (int(x, 16) for x in m.groups()[:4])
+            seen["stride"] = int(m[6])
+            seen["copy"] = vm.memory(copy, seen["size"])
+            seen["map"] = vm.memory(at, int(m[5]))
+        text = text.split("\nM5 END")[0]
         seen["port"] = vm.out()
     else:
         letter = vm.out()[-1:]
         seen["port"] = vm.out()
         if letter in ("K", "N") and "Halted." not in text:
             seen["port"] = vm.out()[:-1]
-            low = vm.memory(0x7C00, 1200)
+            low = vm.memory(0x7C00, case.dump or 1200)
             seen["handoff"] = (struct.unpack_from("<I", low, 40)[0], int(letter == "N"),
                                low[988:1028])
+            seen["low"] = low
             if case.picture:
                 seen["screens"].append(vm.screen())
     seen["text"] = same_places(text)
@@ -435,7 +450,7 @@ def play(name, case, disks, loader):
 
 
 def until_kernel(text):
-    """Drop what the C loader does after M4's end."""
+    """Drop what comes after M4's end: the memory maps differ a little."""
     if text is None or "Halted." in text:
         return text
     head, found, _ = text.partition("Loading kernel...")
@@ -508,7 +523,7 @@ def alone(name, seen):
     if name == "returns":
         return []
     # The picture went away while the loader still ran: the whole log is shown.
-    if "Using 640x480" not in text or not text.rstrip().endswith("Loading kernel..."):
+    if "Using 640x480" not in text or "Loading kernel..." not in text or "low_top" not in text:
         return [f"the text did not come back: {text[-300:]!r}"]
     return ["the picture bit is still set"] if seen["handoff"][2][4] & 4 else []
 

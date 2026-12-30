@@ -17,8 +17,17 @@
 #define EFI_BUFFER_TOO_SMALL    0x8000000000000005
 #define EFI_NOT_FOUND           0x800000000000000E
 #define EFI_ABORTED             0x8000000000000015
-#define EFI_CONVENTIONAL_MEMORY 7
+// Memory types. 1 to 4: this program's and boot services' code and data.
 #define EFI_LOADER_DATA         2
+#define EFI_CONVENTIONAL_MEMORY 7
+#define EFI_UNUSABLE_MEMORY     8
+#define EFI_ACPI_RECLAIM_MEMORY 9
+#define EFI_ACPI_NVS_MEMORY     10
+#define EFI_MMIO                11
+#define EFI_MMIO_PORTS          12
+// How AllocatePages takes its address.
+#define EFI_ALLOCATE_MAX        1 //All of it at or below
+#define EFI_ALLOCATE_ADDRESS    2
 #define EFI_FILE_READ           1
 
 class CEfiGuid
