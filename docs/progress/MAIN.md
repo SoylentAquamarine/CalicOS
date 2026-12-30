@@ -2,13 +2,24 @@
 
 ## Now (30 Dec 2026, 02:08)
 
-- **Waiting for Steve:** did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M4, UDF discs, packet viewer, SQLite step 5
+- **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
+- **Running in agents:** UEFI loader step M4, UDF discs, SQLite step 6, repair of Calico C faults.
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 04:19. Packet viewer merged into main.** Build with today's main passes 19 of 19 checks. Tried with the mouse by the main session, which the agent hadn't: opened from the Start menu, Start, Stop, Clear, Open, Save, File menu, choosing a packet, filter, taskbar, close. All work. Not on real hardware
+- *Seen while testing:* a long window title ran over the edge of its taskbar button. Fixed: only what fits is shown. Tried in QEMU with wide and narrow letters
+
+**30 Dec, 04:10. Repair job for Calico C started** (Opus, branch `claude/ccfix`). The SQLite language probe showed faults that touch every program: wrong last digits in decimal numbers such as 122.1, `1.0e+15` read as 16, function addresses in tables of compiled files wrong (calling one hangs), a structure passed by value arrives wrong without a message. All old, from TempleOS. Seen in the code by the main session for the first two
+- *Also in this job:* zeros in the compiler's unused gaps, so that two builds of the same source can be compared byte for byte
+
+**30 Dec, 03:58. New image for Steve's stick ready** (main 301eb4d), 19 of 19 automatic checks. The stick isn't in the ThinkStation, so it isn't written yet
+- *The HP's own situation tested in QEMU:* started from a USB 2 stick with the old system on a USB 3 disk beside it, both controller orders. The right disk is used and the memory report works. This closes a gap from 02:08; the HP itself still has to confirm it
+- *Packet viewer finished* (Sonnet, 49 minutes): code read, nothing to fix; being built with today's main. Its buttons and menus still have to be tried with the mouse
+- *Time lost:* the temporary folder filled up twice, some test output of the agents was lost. Large files are no longer allowed there
 
 **30 Dec, 03:42. Merged into main: UEFI step M3, the FAT disk checker, the desktop freeze fix.** Full two-stage build passes, 19 of 19 automatic checks, all UEFI tests, all repeated by the main session. This build, without the forced disk writes, didn't hang; one build is no proof
 - *Next:* step M4 (Opus agent), and a new image for Steve's stick with the freeze fix, the kept boot list and the disk checker

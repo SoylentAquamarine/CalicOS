@@ -588,7 +588,7 @@ CTask *cdTasks[CD_TB_N];
 
 U0 CDTaskBtns(CDC *d)
 {
-  I64 j=0,n;
+  I64 j=0,n,w;
   CTask *task=sys_winmgr_task->next_task;
   U8 buf[16];
   MemSet(cdTasks,0,sizeof(cdTasks));
@@ -602,9 +602,11 @@ U0 CDTaskBtns(CDC *d)
     if (task=cdTasks[j]) {
       CDPanel(d,CD_TBX+j*(CD_TBW+4),CD_TBB,CD_TBW,24,task==sys_focus_task);
       n=0;
-      while (n<10 && task->task_title[n]) {
+      w=cdAdvance[CDGlyph(*task->task_title)];
+      while (n<15 && task->task_title[n] && w<=CD_TBW-10) {//As much of the title as fits the button
 	buf[n]=task->task_title[n];
 	n++;
+	w+=cdAdvance[CDGlyph(task->task_title[n])];
       }
       buf[n]=0;
       CDLabel(d,CD_TBX+j*(CD_TBW+4)+6,CD_TBB+4,buf,BLACK,FALSE);
@@ -775,11 +777,11 @@ U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly 
 U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",
   "Cd(\"::/System/Adam\");FileMgr;","Cd(\"::/Programs/Examples\");FileMgr;","Cd(\"::/Programs/Examples/Asm\");FileMgr;",
   "Cd(\"::/Programs/Examples/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
-U8 *smSys[8]={"Task manager","Messages","Processors and drives","Memory","USB devices","Start-up log",
-  "Network status","Install CalicOS"};
-U8 *smSysCmd[8]={"TaskMgr;","U8 *m=SysLogTxt;PutS(m);Free(m);DocTop;View;","CPURep;DrvRep;PressAKey;",
+U8 *smSys[9]={"Task manager","Messages","Processors and drives","Memory","USB devices","Start-up log",
+  "Network status","Packet viewer","Install CalicOS"};
+U8 *smSysCmd[9]={"TaskMgr;","U8 *m=SysLogTxt;PutS(m);Free(m);DocTop;View;","CPURep;DrvRep;PressAKey;",
   "MemRep;PressAKey;","UsbRep;PressAKey;","Type(\"::/Logs/BootLog.TXT\");DocTop;View;",
-  "NetRep;ConnRep;PressAKey;","#include \"::/System/Install/Install\";PressAKey;"};
+  "NetRep;ConnRep;PressAKey;","PacketView;","#include \"::/System/Install/Install\";PressAKey;"};
 I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
 Bool cdShut=FALSE,cdOff=FALSE,cdQuit=FALSE;
 I64 sdSel=0;
@@ -792,7 +794,7 @@ I64 SMCount(I64 m)
     case 0: return SM_PROG_N;
     case 1: return 8;
     case 2: return set_icon_num+1;
-    case 3: return 8;
+    case 3: return 9;
   }
   return 0;
 }

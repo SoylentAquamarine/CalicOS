@@ -165,7 +165,7 @@ Later still: [separating the processor-specific parts](docs/ARCHITECTURE-SEPARAT
 
 - [ ] Command-line diagnostics: ping, traceroute, DNS lookup, interface and routing status, and active connections.
 - [ ] Graphical Nmap-like network scanner: authorized host discovery, port and service identification, and results display.
-- [ ] Graphical Wireshark-like packet analyzer: live capture, protocol decoding, display filters, and PCAP import/export.
+- [ ] Graphical Wireshark-like packet analyzer: live capture, protocol decoding, display filters, and PCAP import/export. **Works in QEMU, 30 Dec 2026: Start > System > Packet viewer. Not tried on real hardware.**
 - [ ] Snort-like network intrusion detection (IDS): passive traffic inspection, signature/rule matching, alerts, and event logs. Integrate with the existing firewall and system logs; automatic blocking is not required. (Works in QEMU: rules, port scan alert, event file. Repeated SSH failures not yet tried. See IDS.DD.)
 - [ ] Share capture and network diagnostic interfaces; use Calico C for native applications, with appropriate permissions and resource limits. Review third-party licensing before borrowing code; all build inputs must remain repository-contained. (Shared frame ring, capture filters, report and PCAP export work in QEMU, 29 Dec 2026; not tried on real hardware.)
 - [ ] Test on authorized lab networks and document each tool. Priority One remains the mandatory gate before new feature development.
