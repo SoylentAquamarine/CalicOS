@@ -4,7 +4,7 @@ Branch `arm64/start`. Design, audit and limits: `docs/ARM64.md` on that branch. 
 
 **Rules from Steve (30 Dec):** own worktree, follow the architecture separation plan, Calico C only (no C, no ELF), test in QEMU, stay off main, the roadmap and files other jobs use.
 
-## Now (30 Dec 2026, 01:40)
+## Now (30 Dec 2026, 01:33)
 
 - **Works, in QEMU:** CalicOS's own compiler makes ARM64 programs; serial port, MMU, exceptions, interrupts, timer, memory size from the board, and tasks that the timer switches. The language test gives the same 415 results as on x86-64
 - **x86-64 is unharmed:** the full two-stage build of the first version (c813742) passed and reached the desktop. The compiler hasn't changed since
@@ -13,7 +13,7 @@ Branch `arm64/start`. Design, audit and limits: `docs/ARM64.md` on that branch. 
 
 ## Log
 
-**30 Dec, 01:40. Exceptions, interrupts, timer and tasks** (cac5c91 and the commit after it). A new test, `SysTest.HC`, with ten checks.
+**30 Dec, 01:33. Exceptions, interrupts, timer and tasks** (cac5c91 and the commit after it). A new test, `SysTest.HC`, with ten checks.
 - *How it went:* passed on its first run, which was suspicious, so one instruction in a copy was broken on purpose
 - *Mistake by Claude:* the document already said "the test fails when a register is restored wrongly" and was pushed before the result was read. The broken copy had in fact passed. Corrected in the next commit
 - *Why it passed:* QEMU interrupts only between blocks of instructions, never in the middle of a calculation. With one-instruction blocks both broken copies fail and the good one passes. The runner now always does it that way
