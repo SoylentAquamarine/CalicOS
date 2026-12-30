@@ -1,14 +1,26 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 13:13)
+## Now (30 Dec 2026, 13:21)
 
+- **Do NOT run the installer on the HP or any computer with data on it** until the repairs below are merged
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory. And: may the SanDisk be erased and written with today's version first?
+- **Building and testing:** repairs to the installer, formatting and copying (branch `claude/install`)
+- **Codex:** repairs to the older disk tools and the start entry in the PC's firmware (`codex/diskfix`)
 - **Running in agents:** SQLite, repairs to its file layer
 - **Next here:** the rest of 10a; 9b step 2 (safe swap); then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB repairs above all. Also open: the installer
 
 ## Log
+
+**30 Dec, 13:21. Codex reviewed the installer and the disk tools: 21 findings it calls certain, 6 of them critical.** I checked five of the critical ones in the source: they are real. Repairs written, not yet tested:
+- *An old Windows partition table stayed on the disk,* main copy and backup: the NVMe installer erased the first block only
+- *With two NVMe disks* nobody could tell which one would be erased. Now: refused. The disk's model, serial number and present contents are shown before the question
+- *A stick swapped while "Format?" was on the screen:* the new stick was formatted
+- *The older raw copy command* (`NvInstall`) could overwrite the disk CalicOS was running from, without asking
+- *A damaged file system could claim to be larger than its partition,* and a format would then run into the next one
+- *"Installed" was reported* although files had failed to copy
+- *Not seen by our tests,* because those always installed onto empty disks
 
 **30 Dec, 13:13. USB repairs merged, tested with a stick that misbehaves on purpose.** Codex wrote the stick (`tools/tests/usb_fault_stick.py`): 12 faults, such as half the data, a wrong status, no answer for 5 seconds, or pulled out halfway. On the HP's controller type:
 
