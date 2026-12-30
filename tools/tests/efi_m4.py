@@ -385,7 +385,7 @@ def start(vm, case, calico, name):
     if not vm.wait(20, ready):
         raise RuntimeError(f"did not finish: {plain(vm.text())[-300:]!r} {vm.out()[-200:]!r}")
     if "Halted." in vm.text():
-        time.sleep(1)  # it saves the log after that word
+        time.sleep(4)  # it saves the log after that word, slower on a busy computer
     text = plain(vm.text())
     if name == "returns" and not vm.wait(20, lambda: "BootManagerMenuApp" in vm.text()):
         raise RuntimeError("no return to the firmware")
