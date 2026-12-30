@@ -264,13 +264,16 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
   dv->size=size;
   dv->prt_num=num;
   dv->dv_signature=DRV_SIGNATURE_VAL;
-  if (pt==0x83) {
-    if (!ExtInit(dv)) {
+  if (pt==0x83 || pt==0xAF) {
+    if (pt==0x83 && !ExtInit(dv) || pt==0xAF && !HfsInit(dv)) {
       DskCacheInvalidate(dv);
       dv->dv_signature=0;
       return NULL;
     }
-    "AHCI %C: ext read-only, offset %d size %d\n",l,offset,size;
+    if (pt==0xAF)
+      "AHCI %C: HFS+ read-only, offset %d size %d\n",l,offset,size;
+    else
+      "AHCI %C: ext read-only, offset %d size %d\n",l,offset,size;
     return dv;
   }
   AhciXfer(a,&br,offset,1,FALSE);
@@ -285,6 +288,8 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
   return dv;
 }
 
+//Apple HFS (48465300-0000-11AA-AA11-00306543ECAC).
+U8 ahci_gpt_hfs[16]={0,0x53,0x46,0x48,0,0,0xAA,0x11,0xAA,0x11,0,0x30,0x65,0x43,0xEC,0xAC};
 //Linux filesystem data (0FC63DAF-8483-4772-8E79-3D69D8477DE4).
 U8 ahci_gpt_linux[16]={0xAF,0x3D,0xC6,0x0F,0x83,0x84,0x72,0x47,0x8E,0x79,0x3D,0x69,0xD8,0x47,0x7D,0xE4};
 //GPT "basic data" partition type (EBD0A0A2-B9E5-4433-87C0-68B6B72699C7), as stored on disk.
@@ -351,13 +356,14 @@ I64 AhciMountDisk(I64 k)
     AhciDrvAdd(bd,a,l,0,a->blks,0,0);
     return 1;
   }
-  if (mbr.signature!=0xAA55) {//Maybe an unpartitioned ext disk. Else keep it listed for DiskRep
+  if (mbr.signature!=0xAA55) {//Maybe an unpartitioned ext or HFS+ disk. Else keep it listed for DiskRep
     if (AhciDrvAdd(bd,a,l,0,a->blks,0,0x83)) return 1;
+    if (AhciDrvAdd(bd,a,l,0,a->blks,0,0xAF)) return 1;
     return 0;
   }
   for (i=0;i<4 && l;i++) {
     pt=mbr.p[i].type;
-    if ((pt==0x83 || pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
+    if ((pt==0x83 || pt==0xAF || pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
           pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
 	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
@@ -378,6 +384,7 @@ I64 AhciMountDisk(I64 k)
 	ll=*(e+40)(I64 *);
 	pt=0;
 	if (!MemCmp(e,ahci_gpt_linux,16)) pt=0x83;
+        if (!MemCmp(e,ahci_gpt_hfs,16)) pt=0xAF;
 	if (fl>0 && ll>=fl && ll<a->blks && (pt || !MemCmp(e,ahci_gpt_basic,16) ||
 	      (!MemCmp(e,ahci_gpt_esp,16) && AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
 	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5))) &&
