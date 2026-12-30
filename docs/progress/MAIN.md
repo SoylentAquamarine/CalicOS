@@ -3,7 +3,7 @@
 ## Now (30 Dec 2026, 16:12)
 
 - **The HP and the MacBook run today's version** (b989c44) from their own disks, with their old system in `C:/Backup-28Dec`. Steve opened Memory on the HP: it works
-- **Next, asked by Steve:** messages of background work, such as "Make Directory", go to the log and not onto the desktop
+- **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **Being written by Codex:** the same rules for BIOS start-up (`codex/slotbios`)
 - **Building and testing:** safe updates, start-up loader and kernel together (`codex/slotldr`): the new system is tried once, must report in after two minutes, or the old one comes back
 - **Running in an agent:** SQLite step 12
@@ -12,6 +12,11 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 17:15. Background tasks no longer print over the desktop.** Steve saw "Make Directory" lines on the MacBook during its update.
+- *The cause:* the kernel took every task without a window for the text screen of the start-up, so one line from it covered the whole desktop
+- *Now* such lines go to the system log (Start > System > Messages), whole lines, even when two tasks print at once. The debugger still uses the screen
+- *Checked:* reproduced before, gone after; 24 of 24 start-up checks and UEFI; its own test, `tools/tests/BgLogT.HC`
 
 **30 Dec, 17:05. The HP and the MacBook run today's version** from their own disks, and both came back after a normal restart, in about 20 seconds.
 - *Memory on the HP opens* on the repaired version, started from the SanDisk (Steve). That crash is closed, this time on the right version
