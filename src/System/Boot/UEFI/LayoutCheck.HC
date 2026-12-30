@@ -170,6 +170,10 @@ U0 EfiLayoutCheck()
   #assert offset(CEfiRuntime.Hdr)==0;
   #assert offset(CEfiRuntime.GetVariable)==72;
   #assert offset(CEfiRuntime.SetVariable)==88;
+  #assert sizeof(CEfiBlockIo)==16;
+  #assert offset(CEfiBlockIo.Media)==8;
+  #assert sizeof(CEfiBlockMedia)==5;
+  #assert offset(CEfiBlockMedia.RemovableMedia)==4;
   #assert sizeof(CLdrGdtr)==10;
   #assert offset(CLdrGdtr.lim)==0;
   #assert offset(CLdrGdtr.base)==2;

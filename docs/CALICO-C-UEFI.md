@@ -102,7 +102,7 @@ Check the LoadedImage GUID begins `A1 31 1B 5B 62 95 D2 11` in hex,
 then the final eight bytes in source order. Verify all GUIDs against efi.h
 and loader.c. No new GUID keyword is needed.
 
-Proposed `src/System/Boot/UEFI/Loader.HC` smoke test, using the new qualifier
+Proposed smoke test (since M4 `src/System/Boot/UEFI/HelloWide.HC`), using the new qualifier
 and aliases from EFI.HH (only the first two output slots shown):
 
 ```c

@@ -251,6 +251,18 @@
     "SetVariable": [88, 8]
    }
   },
+  "CEfiBlockIo": {
+   "size": 16,
+   "fields": {
+    "Media": [8, 8]
+   }
+  },
+  "CEfiBlockMedia": {
+   "size": 5,
+   "fields": {
+    "RemovableMedia": [4, 1]
+   }
+  },
   "CLdrGdtr": {
    "size": 10,
    "fields": {
@@ -268,6 +280,7 @@
   "TEXT_IN_EX": "34759edd627798468c14f58517a625aa",
   "DEVICE_PATH": "916e57093f6dd2118e3900a0c969723b",
   "APPLE_BOOT": "1061437c2aabbb4ba880fe41995c9f82",
-  "GLOBAL_VARIABLE": "61dfe48bca93d211aa0d00e098032b8c"
+  "GLOBAL_VARIABLE": "61dfe48bca93d211aa0d00e098032b8c",
+  "BLOCK_IO": "215b4e965964d2118e3900a0c969723b"
  }
 }
