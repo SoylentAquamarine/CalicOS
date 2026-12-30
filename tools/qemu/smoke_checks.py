@@ -261,6 +261,44 @@ TEXT_FRONT = r'''
   SmNeed(n[1]>50,"text in front of the windows is missing: %d dots",n[1]);
 '''
 
+# The console: old and new system messages, above a line that is being typed, which stays whole.
+CONSOLE = r'''
+  I64 i,n1=0,n2=0,pos=0,last=0,typed=0;
+  U8 *st,*t,*typing="1234+";
+  CDoc *doc;
+  CDocEntry *e;
+  SysLog("SmokeOld $$ 1\n");
+  Console;
+  SmNeed(ConValid,"the console did not open");
+  Sleep(1500);
+  for (i=0;typing[i];i++)
+    TaskMsg(con_task,0,MSG_KEY_DOWN,typing[i],0,0);
+  Sleep(500);
+  SysLog("SmokeNew $$ %d\n",2);
+  Sleep(2000);
+  TaskMsg(con_task,0,MSG_KEY_DOWN,'1',0,0);
+  TaskMsg(con_task,0,MSG_KEY_DOWN,CH_SPACE,0,0);
+  Sleep(500);
+  doc=DocPut(con_task);
+  SmNeed(doc!=NULL,"the console has no document");
+  DocLock(doc);
+  for (e=doc->head.next;e!=doc;e=e->next) {
+    pos++;
+    if (e->de_flags&DOCEF_TAG && e->tag) {
+      if (StrMatch("SmokeOld $$ 1",e->tag)) {n1++; last=pos;}
+      if (StrMatch("SmokeNew $$ 2",e->tag)) {n2++; last=pos;}
+      if (StrMatch("1234+1",e->tag)) typed=pos;
+    }
+  }
+  DocUnlock(doc);
+  SmNeed(n1==1,"the old message is there %d times",n1);
+  SmNeed(n2==1,"the new message is there %d times",n2);
+  SmNeed(typed>last,"the typed line is not below the messages: %d",typed-last);
+  Console;
+  Kill(con_task);
+  SmNeed(!ConValid,"the console did not close");
+'''
+
 EFI_HELLO = r'''
   I64 size=0;
   U8 *exe;

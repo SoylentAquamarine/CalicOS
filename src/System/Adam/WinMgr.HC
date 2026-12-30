@@ -957,6 +957,29 @@ Bool WinKeyNavMenu()
 #define WM_CTX_W 160
 #define WM_CTX_ROW 22
 #define MSG_WIN_CONTEXT 13
+#define WCX_CONSOLE	4	//MSG_WIN_CONTEXT to a prompt: new system messages (see ConFeed)
+
+//The console: a terminal that shows the system log as it grows. DolDoc/DocTerm.HC opens it.
+public extern I64 SysLogTotal();
+CTask *con_task=NULL;
+I64 con_num=0,		//its task_num: the address may be used again by another task
+    con_pos=0;		//how much of the system log it has shown
+F64 con_asked=0;
+
+Bool ConValid()
+{
+  return TaskValidate(con_task) && con_task->task_num==con_num;
+}
+
+U0 ConTick()
+{//New messages: ask the console to show them, if it waits at its prompt. Asked again after a
+//second, in case a program run there took the message.
+  if (con_task && SysLogTotal!=con_pos && tS>con_asked+1 && ConValid &&
+	Bt(&con_task->task_flags,TASKf_CMD_LINE_PMT)) {
+    con_asked=tS;
+    TaskMsg(con_task,0,MSG_WIN_CONTEXT,WCX_CONSOLE,0,0);
+  }
+}
 I64 wmCtxX,wmCtxY,wmCtxN,wmCtxDisabled,wmCtxPick;
 U8 **wmCtxLabels;
 
@@ -1461,6 +1484,7 @@ wmt_start:
       if (Bt(&sys_run_level,RLf_ADAM_SERVER))
 	TaskKillDying;
       WinMgrSleep;
+      ConTick;
 
       task=Fs->last_task;
       while (TRUE) {

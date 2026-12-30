@@ -13,6 +13,57 @@ U0 EdUndoFilter(CDoc *doc)
     DocUnlock(doc);
 }
 
+public extern U8 *SysLogSince(I64 *_pos);
+U0 ConFeed(CDoc *doc)
+{//The console, waiting at its prompt: put the new system messages above the line being typed.
+  Bool first=!con_pos;
+  U8 *st=SysLogSince(&con_pos),*s,*d,*st2;
+  CDocEntry *e,*ce;
+  I64 col;
+  Bool unlock;
+  if (*st) {
+    st2=MAlloc(2*StrLen(st)+1);
+    s=st; d=st2;
+    while (*s) {//A dollar sign in a message is just that
+      if (*s=='$$') *d++='$$';
+      *d++=*s++;
+    }
+    *d=0;
+    unlock=DocLock(doc);
+    ce=doc->cur_entry;
+    col=doc->cur_col;
+    e=doc->head.last;
+    while (e!=doc && e->type_u8!=DOCT_PMT)
+      e=e->last;
+    while (e!=doc && e->type_u8!=DOCT_NEW_LINE)
+      e=e->last;
+    e=e->next;		//The first entry of the prompt's line
+    doc->cur_entry=e;
+    doc->cur_col=0;
+    if (e!=doc) doc->cur_col=e->min_col;
+    PutS(st2);
+    doc->cur_entry=ce;
+    doc->cur_col=col;
+    if (unlock)
+      DocUnlock(doc);
+    Free(st2);
+  }
+  Free(st);
+  if (first) {//What opening the window left above the messages
+    DocLock(doc);
+    e=doc->head.next;
+    while (e!=doc && e!=doc->cur_entry && e->type_u8!=DOCT_NEW_LINE) {
+      ce=e->next;
+      DocEntryDel(doc,e);
+      e=ce;
+    }
+    if (e!=doc && e->type_u8==DOCT_NEW_LINE)
+      DocEntryDel(doc,e);
+    DocUnlock(doc);
+  }
+  con_asked=0;
+}
+
 I64 DocPromptKey(I64 *sc)
 {//Run menu commands in the shell task, outside the window manager's refresh.
   I64 ch;
@@ -31,6 +82,9 @@ I64 DocPromptKey(I64 *sc)
             Free(dir);
           }
           ">$$PT$$";
+          break;
+        case WCX_CONSOLE:
+          if (Fs==con_task) ConFeed(doc);
           break;
       }
       DocRecalc(doc);

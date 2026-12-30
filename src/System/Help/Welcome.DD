@@ -15,7 +15,7 @@ $FG,2$USB$FG$	USB 1.1, 2 and 3: keyboards, mice, tablets and memory sticks, also
 $FG,2$Network$FG$	Intel (8255x, E1000 family, 82576, I350, I210), Realtek RTL8139 and RTL8168, NE2000, DEC Tulip, NVIDIA nForce, AMD PCnet, VMware vmxnet3, virtio. Automatic addresses, name lookups, ping, TCP, a firewall
 $FG,2$Remote use$FG$	SSH server written in Calico C, key-only login
 $FG,2$Sound$FG$	Sound Blaster 16, Ensoniq AudioPCI, AC97, Intel HD Audio, virtio sound
-$FG,2$Messages$FG$	A system log for drivers and services: Start > System > Messages
+$FG,2$Messages$FG$	A system log for drivers and services: Start > System > Messages, or Ctrl-Alt-L. New messages appear as they come, and it has a prompt
 $FG,2$Tested on$FG$	HP EliteDesk 705 G4 (NVMe), MacBook Pro 2009, VirtualBox, QEMU
 $ID,-2$
 $FG,5$What it is like$FG$
