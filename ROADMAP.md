@@ -20,7 +20,7 @@ This page has the order. The details are in these documents. Before starting an 
 | [More drivers, experimental drivers, hardware report](docs/drivers/COVERAGE.md) | Alongside | Plan. Not started |
 | [The standard window](docs/WINDOW-STYLE.md) | 10 | Being built |
 | [Growing Calico C](docs/CALICO-C.md) | 11a | Not started |
-| [UEFI loader in Calico C](docs/CALICO-C-UEFI.md), its tests [M1](docs/CALICO-C-M1.md) and [M2](docs/CALICO-C-M2.md), [compiler changelog](docs/CALICO-C-CHANGELOG.md) | 11a | M1 and M2 work in QEMU |
+| [UEFI loader in Calico C](docs/CALICO-C-UEFI.md), its tests [M1](docs/CALICO-C-M1.md), [M2](docs/CALICO-C-M2.md) and [M3](docs/CALICO-C-M3.md), [compiler changelog](docs/CALICO-C-CHANGELOG.md) | 11a | M1 to M3 work in QEMU |
 | [SQLite in Calico C](docs/SQLITE-PORT.md) | 11b | Not started |
 | [Control Panel and settings files](docs/CONTROL-PANEL.md) | 12, 15 | Settings files moved, the rest not started |
 | [IPv4 upgrade](docs/IPV4-UPGRADE.md) | 15a | Approved 29 December 2026. Not started |
@@ -132,7 +132,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] `&&` and `||` that stop early everywhere. Today they do so only in conditions: `return p && p->x;` and `ok=a() && b();` always run both sides (measured 30 December 2026; it crashed the new desktop code). The places where it could do harm were rewritten as ifs. It changes what old programs do, so it needs the safety test first
    - [ ] The small missing pieces (step 1 there), then the larger ones (step 2). C mode (step 3) is paused with item 11
    - [ ] [For safety](docs/CALICO-C.md#for-safety): programs say what they need, and arrays that know their length
-   - [ ] The UEFI loader, M3 to M8: see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
+   - [ ] The UEFI loader, M4 to M8: see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
 11b. [ ] **SQLite in Calico C** (Steve, 29 December 2026). **On hold here: Steve plans and runs this one separately (30 December 2026). Don't start it.** Before anyone trusts it with real data: the storage code review in [File system review](#file-system-review). SQLite translated or rewritten in Calico C, not run as a C program. It must read and write normal SQLite files and give the same answers as the original. Very large, so it goes in small working steps. First one: create a table, insert, select, close and reopen. See [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md).
 11c. [ ] **Calico C programs in ring 3.** Needed because ELF is paused: today only a small hand-written test runs in ring 3. Design how a Calico C program is started there, what it may ask the system for, and its rights to files, network, windows and sound. Includes **permissions**: a program says what it needs, a window asks, an administrator answers (Steve, 30 December 2026; [design](docs/PROTECTION.md#programs-ask-an-administrator-answers)). Guest accounts, the browser and email depend on it. See [docs/PROTECTION.md](docs/PROTECTION.md#moving-old-programs-out-of-ring-0).
 12. [ ] **Settings files in `C:/etc`.** The main files are there since 28 December 2026. Left: one format, one shared set of functions, and a file for every setting. The old registry goes. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#where-settings-are-stored). After ring 3, so the locks on these files work from the start.
@@ -657,7 +657,7 @@ Steve's direction, 29 Dec 2026. Extend Calico C so CalicOS can build its entire
 - [ ] Maintain [docs/CALICO-C-CHANGELOG.md](docs/CALICO-C-CHANGELOG.md) with every compiler or language change.
 - [ ] M1 (works in QEMU, 29 Dec 2026; not tried on real firmware). Emit a freestanding PE32+ application that prints Hello under OVMF.
 - [ ] M2 (works in QEMU, 29 Dec 2026; not tried on real firmware). Support Microsoft x64 entry points and typed firmware calls.
-- [ ] M3. Verify UTF-16 literals, GUIDs and table layouts against firmware.
+- [ ] M3 (works in QEMU, 30 Dec 2026; not tried on real firmware). Verify UTF-16 literals, GUIDs and table layouts against firmware.
 - [ ] M4. Port console, menu, files, graphics and boot variables and test before exit.
 - [ ] M5. Prepare the kernel and compare memory maps and handoff bytes.
 - [ ] M6. Assemble and test the mode switch and boot the desktop in QEMU.

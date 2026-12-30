@@ -3,12 +3,15 @@
 ## Now (30 Dec 2026, 02:08)
 
 - **Waiting for Steve:** did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UDF discs, packet viewer, SQLite steps 1 to 4. **Next:** UEFI loader step M4, after M3 is merged
+- **Running in agents:** UEFI loader step M4, UDF discs, packet viewer, SQLite step 5
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 03:42. Merged into main: UEFI step M3, the FAT disk checker, the desktop freeze fix.** Full two-stage build passes, 19 of 19 automatic checks, all UEFI tests, all repeated by the main session. This build, without the forced disk writes, didn't hang; one build is no proof
+- *Next:* step M4 (Opus agent), and a new image for Steve's stick with the freeze fix, the kept boot list and the disk checker
 
 **30 Dec, 03:34. Desktop freeze found and fixed, not built yet.** Typing `1+1;` and Enter in a new terminal could freeze the whole screen: the taskbar has no picture for a line break in a window's title and looped forever. There since the first import. Found by the SQLite job. An automatic check for it fails on the old image, as it should
 - *Builds that hang in stage 1:* seven or so tonight, always at "Uncompressing Dictionary", only with the disk file on the hard disk, never in memory. Likely cause: every write was forced out to the slow, busy disk. The build no longer does that. Not proven yet
