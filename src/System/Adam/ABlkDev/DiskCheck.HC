@@ -284,7 +284,7 @@ U0 DChkEntry(CDiskChk *k,CDiskChkDir *d,CDiskChkLong *ln,CFAT32DirEntry *e)
     if (e->NTres&0x18) {
       for (s=name;*s;s++) {
 	if (*s=='.') ext=TRUE;
-	if ('A'<=*s<='Z' && (!ext && (e->NTres&0x08) || ext && (e->NTres&0x10)))
+	if ('A'<=*s<='Z' && (!ext && e->NTres&0x08 || ext && e->NTres&0x10))
 	  *s+='a'-'A';
       }
     }
