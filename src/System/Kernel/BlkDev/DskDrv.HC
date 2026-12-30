@@ -131,11 +131,14 @@ U0 DrvFATBlkSet(CDrv *dv,I64 c,I64 fat_sel=3)
   }
   if (fat_blk_num!=dv->cur_fat_blk_num) {
     DrvFATBlkClean(dv,fat_sel);
-    dv->cur_fat_blk_num=fat_blk_num;
+    //No block's number until the read worked. If it throws, the old block must not pass for the
+    //new one: the next file would get clusters that are in use.
+    dv->cur_fat_blk_num=-1;
     if (fat_sel==3 || !fat_sel)
-      BlkRead(dv,dv->cur_fat_blk,dv->fat1+dv->cur_fat_blk_num,1);
+      BlkRead(dv,dv->cur_fat_blk,dv->fat1+fat_blk_num,1);
     else
-      BlkRead(dv,dv->cur_fat_blk,dv->fat2+dv->cur_fat_blk_num,1);
+      BlkRead(dv,dv->cur_fat_blk,dv->fat2+fat_blk_num,1);
+    dv->cur_fat_blk_num=fat_blk_num;
   }
 }
 

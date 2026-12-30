@@ -1,5 +1,24 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.9 (30 Dec 2026): pointers in R12 and R13, and ++*p
+
+[Tests](../tools/tests/ccfix/CcReg.HC): the same checks with a pointer in R14, R13 and R12, and
+[the assembler's addresses](../tools/tests/ccfix/CcAsm.HC) byte by byte.
+
+- **A pointer kept in R12** (`I64 reg R12 *p`) now works. Every read and write through it used
+  another address, without a warning; the system usually hung. `[R12]`, like `[RSP]`, needs one
+  more byte (SIB) than the other registers, and `ICModr1` left it out.
+- **`x=*p==7` with p in R12 or R13**: a compare used as a value had an address encoder of its
+  own (`ICCmp`), wrong for both registers. It uses the common one now. Found in a review by Codex.
+- **`++*p` and `--*p`** change the value p points to, as in C. They were compiled as `*++p` and
+  `*--p`: the pointer moved and the value stayed, without a warning. The original TempleOS
+  compiler does that. `*++p` is what it was. **Compatibility:** a program that counted on the
+  old meaning needs `*++p`; none was found in `src/`. `++*f()` steps what the result points to.
+- **`++!*p`, `++-*p`, `++~*p` and `++&*p`** are refused ("Invalid lval"): there is nothing to step.
+- **Assembler:** with R12 or RSP as the first of two registers the base was lost: `[R12+RCX]`
+  became `[RCX]`, `[R12+RCX*8]` became `[RSP+RCX*8]`. `[R12*8]` was wrong too. RSP with a scale
+  is refused; no processor has it.
+
 ## Calico C 0.8 (30 Dec 2026): steps and casts
 
 Found by the SQLite work. [Test](../tools/tests/ccfix/CcStep.HC), part of `tools/tests/ccfix_vm.py`.

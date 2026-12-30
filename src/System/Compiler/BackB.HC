@@ -101,7 +101,7 @@ U0 ICXorXor(CIntermediateCode *tmpi,I64 rip)
 
 U0 ICCmp(CIntermediateCode *tmpi,I64 us,I64 is,I64 rip)
 {
-  I64 r1,d1,r2,i=0x48,j=tmpi->arg2.disp;
+  I64 r1,d1,r2,i=0x48,j=tmpi->arg2.disp,op;
   if (tmpi->arg2.type&MDF_IMM && I32_MIN<=j<=I32_MAX) {
     if (!(tmpi->ic_flags&(ICF_POP_CMP|ICF_PUSH_CMP)) &&
 	  tmpi->arg1.type&MDF_DISP && //TODO
@@ -109,21 +109,13 @@ U0 ICCmp(CIntermediateCode *tmpi,I64 us,I64 is,I64 rip)
       r1=tmpi->arg1.reg;
       d1=tmpi->arg1.disp;
       ICZero(tmpi,REG_RAX);
-      if (r1>7)
-	i++;
       if (I8_MIN<=j<=I8_MAX)
-	i+=0x388300;
+	op=0x8300;
       else
-	i+=0x388100;
-      if (!d1) {
-	ICU24(tmpi,0x000000+i+(r1&7)<<16);
-      } else if (I8_MIN<=d1<=I8_MAX) {
-	ICU24(tmpi,0x400000+i+(r1&7)<<16);
-	ICU8(tmpi,d1);
-      } else {
-	ICU24(tmpi,0x800000+i+(r1&7)<<16);
-	ICU32(tmpi,d1);
-      }
+	op=0x8100;
+      i=ICModr1(7,MDF_DISP+RT_I64,r1,d1);	//CMP is /7. It knows about R12 and R13.
+      ICU24(tmpi,i.u8[2]<<16+op+i.u8[1]);
+      ICModr2(tmpi,i,,d1,rip);
       if (I8_MIN<=j<=I8_MAX)
 	ICU8(tmpi,j);
       else

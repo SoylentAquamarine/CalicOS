@@ -36,6 +36,7 @@ U0 PrsAsmArg(CCmpCtrl *cc,CAsmArg *arg,Bool rel)
 {
   CHashGeneric *tmph,*tmph1;
   CHashReg *tmpr;
+  I64 last=REG_NONE;	//The register read last inside []: a scale belongs to it
   MemSet(arg,0,sizeof(CAsmArg));
   arg->seg =REG_NONE;
   arg->reg1=REG_NONE;
@@ -137,14 +138,26 @@ pa_asm_direct_imm:
 		  REGT_R16<=tmph(CHashReg *)->reg_type<=REGT_R64) {
 	      tmpr=tmph;
 	      arg->reg2_type=tmpr->reg_type;
+	      //reg1 is the index, reg2 the base. RSP and R12 alone: base with index 4, "none".
 	      if (arg->reg1==REG_NONE) {
 		if (tmpr->reg_num&7==REG_RSP) {
 		  arg->reg1=4;
 		  arg->reg2=tmpr->reg_num;
 		} else
 		  arg->reg1=tmpr->reg_num;
+	      } else if (arg->reg1==REG_RSP && arg->reg2!=REG_NONE) {
+		//The first one was RSP or R12. It stays the base, unless RSP comes second:
+		//RSP can't be an index.
+		if (tmpr->reg_num==REG_RSP) {
+		  if (arg->reg2==REG_RSP)
+		    LexExcept(cc,"RSP can't be an index at ");
+		  arg->reg1=arg->reg2;
+		  arg->reg2=REG_RSP;
+		} else
+		  arg->reg1=tmpr->reg_num;
 	      } else
 		arg->reg2=tmpr->reg_num;
+	      last=tmpr->reg_num;
 	      Lex(cc);
 	    } else
 	      goto pa_asm_indirect_imm;
@@ -156,7 +169,14 @@ pa_asm_direct_imm:
 	    LexExcept(cc,"Expecting scale factor at ");
 	  arg->scale=cc->cur_i64;
 	  Lex(cc); //skip scale
-	  if (arg->reg2!=REG_NONE) {
+	  if (last==REG_RSP)
+	    LexExcept(cc,"RSP can't be an index at ");
+	  if (arg->reg1==REG_RSP) {	//[R12*8]: an index without a base
+	    if (arg->scale!=1) {
+	      arg->reg1=last;
+	      arg->reg2=REG_NONE;
+	    }
+	  } else if (arg->reg2!=REG_NONE && arg->reg1!=last) {
 	    SwapI64(&arg->reg1,&arg->reg2);
 	    SwapI64(&arg->reg1_type,&arg->reg2_type);
 	  }

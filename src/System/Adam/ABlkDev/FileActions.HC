@@ -149,6 +149,20 @@ Bool FMRemoveCopied(U8 *src,U8 *dst,Bool dir)
   return !FileFind(src);
 }
 
+Bool FMInside(U8 *src,U8 *dst)
+{//Is dst src itself, or something in it? On FAT whatever the capitals, elsewhere only exactly.
+  I64 n=StrLen(src);
+  U8 *st;
+  Bool res=FALSE;
+  if (StrLen(dst)>=n && (!dst[n] || dst[n]=='/')) {
+    st=StrNew(dst);
+    st[n]=0;
+    res=!StrCmp(src,st) || FileSame(src,st);
+    Free(st);
+  }
+  return res;
+}
+
 Bool FMTransfer(U8 *src,U8 *dst,Bool move)
 {
   I64 n=StrLen(src);
@@ -167,7 +181,7 @@ Bool FMTransfer(U8 *src,U8 *dst,Bool move)
   if (!FMWriteCheck(dst)) return FALSE;
   if (n<=3 || StrOcc(src,';') || StrOcc(dst,';') || !FMLeafOK(StrLastOcc(src,"/")+1) ||
 	!FMLeafOK(StrLastOcc(dst,"/")+1) || !FileFind(src) ||
-	(!StrNICmp(src,dst,n) && (!dst[n] || dst[n]=='/'))) {
+	FMInside(src,dst)) {
     PopUpOk("Choose a different name or destination outside the source.");
     return FALSE;
   }
