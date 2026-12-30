@@ -5,7 +5,7 @@
 //A case: a letter, then arguments separated by one blank. Numbers are in hex; strings are
 //written as hex bytes, "-" for the empty one.
 
-#include "C:/Temp/Sq/MakeSqlite"
+#include "C:/Temp/Sq/Files"
 #include "C:/Temp/ConvMem"
 
 U8 *cv_in,*cv_out;

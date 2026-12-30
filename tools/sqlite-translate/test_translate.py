@@ -6,7 +6,7 @@ The tests hold no piece of C: they name a function of the original and hold the 
 Calico C (SQLite is public domain). That the output also behaves as the original does is
 tools/tests/sqlite/convtest.py's job.
 """
-import io, os, pathlib, sys, tempfile, unittest
+import io, os, pathlib, re, sys, tempfile, unittest
 from contextlib import redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -191,7 +191,16 @@ class Reference(unittest.TestCase):
                               'global.HC', 'parse.HC', 'keywordhash.HC', 'btree.HC'}, files)
         self.assertIn('parse.y by lemon', text['parse.HC'])
         self.assertIn('U16 yy_action[', text['parse.HC'])
-        self.assertEqual(text['MakeSqlite.HC'].count('"pragma"'), 1)
+        self.assertEqual(text['Files.HC'].count('"pragma"'), 1)
+        self.assertIn('#include "Files"', text['Sqlite.PRJ'])
+        self.assertIn('Load("Sqlite");', text['MakeSqlite.HC'])
+        # step 8's rules: what Calico C refuses or warns about
+        code = re.sub(r'//[^\n]*', '', ''.join(v for f, v in text.items() if f != 'Runtime.HC'))
+        self.assertNotRegex(code, r'"\[|NULL->')
+        self.assertNotRegex(code, r'switch \([^\n]*\{\n\s*(U8|I64|U32|C\w+) ')
+        self.assertIn('  no_warn ', text['func.HC'])
+        self.assertIn('p->xCmp == sq_fn_sqlite3BinaryCompare', text['sqliteInt.HC'])
+        self.assertIn('sq_fn_sqlite3BinaryCompare=&sqlite3BinaryCompare;', text['Init.HC'])
         # function addresses are filled in by code, never by a starting value
         for name, (line, fill) in globs.done.items():
             self.assertNotRegex(line, r'=(.|\n)*&', name)
@@ -205,6 +214,18 @@ class Reference(unittest.TestCase):
                 self.t.convert(self.functions['strHash'][1])
         finally:
             del self.t.overrides['strHash']
+
+
+class LateAddresses(unittest.TestCase):
+    def test_only_before_the_definition(self):
+        texts = {'a.c': ['U0 A() { x=&A; y=&B; z=a & B; "&B"; //&B\n}', 'U0 B() { x=&A && &B; }'],
+                 'b.c': ['U0 C() { x=&B; }']}
+        late = decls.late_addresses(texts, {'a.c': ['A', 'B'], 'b.c': ['C']})
+        self.assertEqual(late, ['A', 'B'])
+        self.assertEqual(texts['a.c'][0],
+                         'U0 A() { x=sq_fn_A; y=sq_fn_B; z=a & B; "&B"; //&B\n}')
+        self.assertEqual(texts['a.c'][1], 'U0 B() { x=&A && sq_fn_B; }')
+        self.assertEqual(texts['b.c'][0], 'U0 C() { x=&B; }')
 
 
 class SelfCheck(unittest.TestCase):

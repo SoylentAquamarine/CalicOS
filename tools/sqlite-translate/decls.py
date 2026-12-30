@@ -28,6 +28,35 @@ HEADER = '''//%s - made by tools/sqlite-translate from SQLite 3.55.0
 '''
 
 
+# Cmp starts from nothing, not even I64: the kernel's headers come first, as Compiler.PRJ
+# includes them.
+PROJECT = [
+    '//Cmp("Sqlite") makes Sqlite.BIN.Z. MakeSqlite.HC does that and loads it.',
+    '#include "/System/Kernel/KernelA.HH"',
+    '#include "/System/Compiler/CompilerA.HH"',
+    '#exe {Option(OPTf_EXTERNS_TO_IMPORTS,ON);};',
+    '#include "/System/Kernel/KernelB.HH"',
+    '#include "/System/Kernel/KernelC.HH"',
+    '//Adam\'s function (Settings), for overrides/osLocaltime.HC; in memory it is already known',
+    'extern I64 SetNum(U8 *name,I64 dft,I64 lo,I64 hi);',
+    '#exe {Option(OPTf_EXTERNS_TO_IMPORTS,OFF);};',
+    '#include "Files"',
+]
+
+MAKE = [
+    '//#include this file to use the database: it loads Sqlite.BIN.Z, compiling it first if it',
+    '//isn\'t there. Delete Sqlite.BIN.Z after changing a source file. A program then gives each',
+    '//function it calls one extern, with the classes and constants of Sqlite.HH.',
+    '//The loaded names belong to the task that included this; a second include is not guarded.',
+    'Cd(__DIR__);;',
+    'if (!FileFind("Sqlite.BIN.Z"))',
+    '  Cmp("Sqlite",,"Sqlite");',
+    'Load("Sqlite");',
+    'extern U0 SqInitTables();',
+    'SqInitTables;  //the variables whose starting values are set by code',
+]
+
+
 def prototype(t, name, cursor):
     """'U8 * name(I64 a, ...)' and the name of the return type."""
     unit, types = t.unit, t.types
@@ -365,10 +394,35 @@ def words(code):
     return set(re.findall(r'\b[A-Za-z_]\w*\b', code))
 
 
+def late_addresses(texts, names):
+    """Cmp refuses '&F' while F is only declared (in memory it is right). Where a function's
+    address is taken at or before its definition, a variable stands for it, which
+    SqInitTables(), compiled after everything, fills. Returns the names that need one.
+
+    texts: {file: [function text]}, changed in place; names: {file: [their names]}."""
+    order = [(f, i, n) for stem in dict.fromkeys(x.rsplit('.', 1)[0] for x in texts)
+             for f in texts if f.rsplit('.', 1)[0] == stem for i, n in enumerate(names[f])]
+    later = {n for _, _, n in order}
+    taken = set()
+    token = re.compile(r'(//[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\')|(?<!&)&(\w+)\b')
+
+    def swap(m):
+        if m[2] in later:
+            taken.add(m[2])
+            return 'sq_fn_' + m[2]
+        return m[0]
+
+    for f, i, name in order:
+        texts[f][i] = token.sub(swap, texts[f][i])
+        later.discard(name)
+    return sorted(taken)
+
+
 def write_unit(t, files, out, have=()):
     os.makedirs(out, exist_ok=True)
     unit, types = t.unit, t.types
     texts = {f: [] for f in files}
+    names_of = {f: [] for f in files}
     translated, failed, overrides = set(), [], []
     for where, c in t.functions():
         if where not in texts:
@@ -378,6 +432,7 @@ def write_unit(t, files, out, have=()):
         try:
             text, override = t.convert(c)
             texts[where].append(text)
+            names_of[where].append(unit.rename(c.spelling))
             translated.add(unit.rename(c.spelling))
             if override:
                 overrides.append(c.spelling)
@@ -414,6 +469,7 @@ def write_unit(t, files, out, have=()):
         if name not in translated and name not in have:
             stubs.append(stub(proto, ret, name, parameters(t, unit.functions[name], proto)))
     class_text = classes(t)
+    late = late_addresses(texts, names_of)
 
     constants = public_constants(t)
     constants.update(unit.constants)
@@ -448,7 +504,9 @@ def write_unit(t, files, out, have=()):
               if name not in at_definition or first.get(name) != at_definition[name]]
     save('Sqlite.HH', defines + [''] + class_text + needed)
 
-    save('Globals.HC', [globs.done[n][0] for n in sorted(globs.done) if place[n] is None])
+    save('Globals.HC', [globs.done[n][0] for n in sorted(globs.done) if place[n] is None]
+         + (['//Addresses of functions defined further down (Cmp can\'t take them there).']
+            + ['U8 *sq_fn_%s;' % n for n in late] if late else []))
     save('Stubs.HC', stubs)
     names = ['Runtime', 'Sqlite.HH', 'Globals', 'Stubs']
     stems = {}              # pragma.h and pragma.c share one output file
@@ -473,15 +531,27 @@ def write_unit(t, files, out, have=()):
             init.append('U0 SqInit_%s()\n{' % name)
             init += ir.write(code, 1, [])
             init.append('}\n')
+    for i in range(0, len(late), 40):     # in parts, to keep the functions small
+        init.append('U0 SqInitAddr%d()\n{' % (i // 40))
+        init += ['  sq_fn_%s=&%s;' % (n, n) for n in late[i:i + 40]]
+        init.append('}\n')
     init.append('U0 SqInitTables()\n{//Once, before anything else of the database is used.')
+    init += ['  SqInitAddr%d;' % (i // 40) for i in range(0, len(late), 40)]
     init += ['  SqInit_%s;' % n for n in filled]
     init.append('}')
     save('Init.HC', init)
-    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime',
-                             'Runtime.HC'), out)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime',
+                           'Runtime.HC')) as f:
+        runtime = f.read()
+    with open(os.path.join(out, 'Runtime.HC'), 'w') as f:
+        f.write(HEADER % 'Runtime.HC'
+                + '//This file is a copy of tools/sqlite-translate/runtime/Runtime.HC, which is\n'
+                + '//written by hand: change it there.\n\n' + runtime)
 
-    save('MakeSqlite.HC', ['Cd(__DIR__);;']
-         + ['#include "%s"' % n for n in names + ['Init']])
+    # The same list twice: Files.HC compiles everything in memory, Sqlite.PRJ to a file.
+    save('Files.HC', ['Cd(__DIR__);;'] + ['#include "%s"' % n for n in names + ['Init']])
+    save('Sqlite.PRJ', PROJECT)
+    save('MakeSqlite.HC', MAKE)
 
     print('%d functions translated (%d of them overrides: %s), %d stand-ins, %d classes, '
           '%d constants, %d variables (%d filled by SqInitTables, %d in Globals.HC)'
@@ -492,4 +562,5 @@ def write_unit(t, files, out, have=()):
         print('  array %s: %d places in C, %d here' % (name, c_size, here))
     for what, why in failed:
         print('  NOT %s: %s' % (what, why))
+    print('%d function addresses go through a variable' % len(late))
     return globs, place, sorted(translated)

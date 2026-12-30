@@ -771,6 +771,9 @@ class Func:
         if not c or not n.spelling:
             raise Unsupported('member without a name')
         b = self.value(c[0])
+        if b.node == ('name', 'NULL') and b.t[0] == 'ptr':
+            # NULL->member (dead code of left-out features): NULL has no class in Calico C
+            b = self.assign_temp(b.t, b)
         member = self.u.rename(n.spelling)
         width = None
         d = n.referenced
@@ -801,6 +804,9 @@ class Func:
             a, i = i, a
         t = self.ctype(n)
         cls = self.ty.cls(t) if t[0] in ('int', 'float') else 'P'
+        if a.node[0] == 'str':
+            # Calico C can't subscript a string literal: go through a pointer
+            a = self.assign_temp(('ptr', ty.U8), a)
         base = a.node
         return E(('idx', base, i.node), t, cls, place='mem')
 
@@ -1625,7 +1631,20 @@ class Func:
             self.loops.pop()
             self.case_values = saved
             self.extra_cases = outer
-        return pre + [('switch', e.node, out)]
+        # Calico C takes no declaration between 'switch {' and the first case. A local has
+        # the whole function as its place anyway: declare it before the switch.
+        decls_, rest = [], []
+        for i, s in enumerate(out):
+            if s[0] in ('case', 'default'):
+                rest += out[i:]
+                break
+            if s[0] == 'comment':
+                rest.append(s)
+            elif s[0] == 'fnptr' or s[0] == 'decl' and s[4] is None:
+                decls_.append(s)
+            else:
+                raise Unsupported('statement before the first case')
+        return pre + decls_ + [('switch', e.node, rest)]
 
     def local_decl(self, v):
         x = self.locals[v.hash]
@@ -1755,7 +1774,34 @@ class Func:
         wrong = ir.check_body(text, body, types)
         if wrong:
             raise Unsupported('CHECK: ' + wrong[:300])
-        if self.cursor.type.get_canonical().is_function_variadic() \
-                and not re.search(r'\bargc\b', text):
-            text = text.replace('{\n', '{\n  no_warn argc;\n', 1)
-        return '\n'.join(lines + [text])
+        return '\n'.join(lines + [self.no_warn(order, body, text)])
+
+    def no_warn(self, order, body, text):
+        """Parameters and locals nothing names get 'no_warn', or Calico C warns. (The
+        original marks them unused with UNUSED_PARAMETER(), which leaves nothing.)"""
+        used = set()
+
+        def scan(x):
+            if isinstance(x, tuple):
+                if len(x) == 2 and x[0] == 'name':
+                    used.add(x[1])
+                elif x[:1] == ('decl',):
+                    scan(x[4])          # the declared name itself is not a use
+                    return
+            if isinstance(x, (tuple, list)):
+                for y in x:
+                    scan(y)
+        scan(body)
+        unused = [x.name for x in order if x.first is x and not x.static and x.name not in used
+                  and (x.param or x.declared)]
+        if self.cursor.type.get_canonical().is_function_variadic():
+            unused += [n for n in ('argc', 'argv') if n not in used]
+        if not unused:
+            return text
+        lines = ir.wrap_line('  no_warn %s;' % ','.join(unused))
+        # before a closing 'return', so that it is not read as code that runs after it
+        out = text.split('\n')
+        at = len(out) - 1
+        while at > 1 and out[at - 1].startswith('  return') and out[at - 1].endswith(';'):
+            at -= 1
+        return '\n'.join(out[:at] + lines + out[at:])

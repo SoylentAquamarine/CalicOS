@@ -7,6 +7,7 @@ Rule: nothing by someone else goes into this project before it has a row here, w
 | What | By | Terms | Where |
 |---|---|---|---|
 | TempleOS 5.03, which all of this runs on | Terry A. Davis | Public domain, by his own statement | Not copied here. We only add to it |
+| [SQLite](https://www.sqlite.org/copyright.html) 3.55.0 (source id 2026-12-07 14:18:39 c63252be05c68d554991a6c822b67595ea358916c16f2c27d1c611000e56a985), a database | D. Richard Hipp and the SQLite developers | Public domain (its copyright page, 27 December 2026). Nothing asked; the blessing stays at the top of each file | Translated into Calico C by `tools/sqlite-translate/`, in `src/System/Sqlite/`. Compiles; not yet usable. No C is in the repository |
 
 The drivers, network, settings and help pages were written for this project, from public standards and hardware manuals. No code was copied from other projects.
 
@@ -24,7 +25,6 @@ The format reference is Microsoft's [exFAT specification](https://learn.microsof
 | [Tiny C Compiler](https://bellard.org/tcc/) | A C compiler | LGPL. Some parts are also offered under MIT | Not yet at the source | LGPL: publish our changes to it, and let people replace it |
 | [BearSSL](https://bearssl.org/) | Secure web connections (TLS) | MIT | Its website, 27 December 2026. Not yet its licence file | Keep the notice. Version 0.6, which its author calls beta. Up to TLS 1.2, no 1.3 |
 | [lwIP](https://github.com/lwip-tcpip/lwip) | TCP, UDP and IPv4. To be translated into Calico C | BSD 3-clause, Copyright (c) 2001, 2002 Swedish Institute of Computer Science | Yes, its COPYING file, 30 December 2026. Look at the top of each file as well | Keep the copyright notice and the licence text. Don't use the authors' names to advertise |
-| [SQLite](https://www.sqlite.org/copyright.html) | A database. To be translated into Calico C | Public domain | Its copyright page, 27 December 2026 | Nothing |
 | [doomgeneric](https://github.com/ozkl/doomgeneric), from id Software's [Doom source](https://github.com/id-Software/DOOM) | Doom, the program | GPL version 2 | Yes, both licence files, 27 December 2026 | Publish its full source with our changes, under the same licence. Keep it a separate program, not mixed into CalicOS's own code |
 | [Lua](https://github.com/lua/lua) | A scripting language. To be translated into Calico C | MIT | Yes, the notice in lua.h, 30 December 2026 | Keep the copyright line and the licence text |
 | [ClassiCube](https://github.com/ClassiCube/ClassiCube) | A block-building game. To be translated into Calico C | BSD 3-clause | Yes, its licence file, 30 December 2026 | Keep the copyright line and the licence text. Don't use its name to advertise ours. Its pictures are a separate question |

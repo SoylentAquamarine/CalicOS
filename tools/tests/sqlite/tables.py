@@ -14,6 +14,10 @@
 
 Each class's sizeof is compared with the converter's figure as well.
 
+Steps 2 and 3 are done twice: with stand-ins, compiled in memory; and with the whole
+translation, compiled to a file by Cmp and loaded (build/sq/loaded), where the addresses in
+tables are set by the loader and by SqInitTables().
+
 This proves the declarations compile and the starting values arrive; it says nothing about the
 functions. Nothing of the original is in the repository.
 """
@@ -316,25 +320,61 @@ TbSyms;
 %s
 FileWrite("C:/Temp/Tables.TXT",tb_text,tb_at-tb_text);''' % '\n'.join(calls))
 
-    base = os.path.join(tb, 'base.raw')
+    with open(os.path.join(tb, 'Want.TXT'), 'w') as f:
+        f.write('\n'.join(want) + '\n')
+    print('tables: %d variables, %d values, %d bytes in the original; %d class sizes'
+          % (len(have), len(want) - len(sizes), sum(table[symbol[n]][1] for n in have),
+             len(sizes)))
+    if missing:
+        print('  not in the yardstick (unused there, so not compared): %s' % ' '.join(missing))
+
+    ours = [(out, f) for f in ('Runtime.HC', 'Sqlite.HH', 'Globals.HC', 'Init.HC')] \
+        + [(tb, f) for f in ('AllStubs.HC', 'Data.HC', 'Dump.HC')]
+    failed = compare(a, 'tables', os.path.join(tb, 'Job.HC'), ours, want, 'in memory, stand-ins')
+
+    # The same from a file: the real translation and the dumper, compiled together by Cmp.
+    save('Tables.PRJ', '\n'.join(x for x in decls.PROJECT) + '''
+#include "Dump"
+U0 TbRun()
+{
+  tb_text=MAlloc(8*1024*1024);
+  tb_at=tb_text;
+  *tb_text=0;
+  SqInitTables;
+  TbSyms;
+  %s
+  FileWrite("C:/Temp/Tables.TXT",tb_text,tb_at-tb_text);
+}''' % '\n  '.join(calls))
+    save('Loaded.HC', '''Cd("C:/Temp/Sq");;
+Cmp("Tables",,"Tables");
+Load("Tables");
+extern U0 TbRun();
+TbRun;''')
+    ours = [(out, f) for f in sorted(os.listdir(out))] \
+        + [(tb, 'Dump.HC'), (tb, 'Tables.PRJ')]
+    failed += compare(a, 'loaded', os.path.join(tb, 'Loaded.HC'), ours, want,
+                      'compiled by Cmp and loaded')
+    sys.exit(1 if failed or odd else 0)
+
+
+def compare(a, name, job, files, want, what):
+    """Run job in a VM with the files in C:/Temp/Sq and compare its Tables.TXT. 1 if it fails."""
+    work = os.path.join(TOP, 'build', 'sq')
+    base = os.path.join(work, 'tables', name + '-base.raw')
     subprocess.run(['cp', '--sparse=always', a.base, base], check=True)
     env = dict(os.environ, MTOOLS_SKIP_CHECK='1')
     subprocess.run(['mmd', '-i', base + '@@%d' % (63 * 512), '::/Temp/Sq'], check=True, env=env)
-    cmd = [os.path.join(HERE, 'vm.sh'), 'run', 'tables', base, os.path.join(tb, 'Job.HC')]
-    for folder, names in ((out, ('Runtime.HC', 'Sqlite.HH', 'Globals.HC', 'Init.HC')),
-                          (tb, ('AllStubs.HC', 'Data.HC', 'Dump.HC'))):
-        for f in names:
-            cmd += ['-in', os.path.join(folder, f), '/Temp/Sq/' + f]
-    got_file = os.path.join(tb, 'Got.TXT')
+    cmd = [os.path.join(HERE, 'vm.sh'), 'run', name, base, job]
+    for folder, f in files:
+        cmd += ['-in', os.path.join(folder, f), '/Temp/Sq/' + f]
+    got_file = os.path.join(work, 'tables', name + '.TXT')
     cmd += ['-out', '/Temp/Tables.TXT', got_file, '-t', '180']
     vm = subprocess.run(cmd)
     os.remove(base)
     if not os.path.exists(got_file):
-        sys.exit('tables: no results; see build/sq/tables.job')
+        print('tables, %s: no results; see build/sq/%s.job' % (what, name))
+        return 1
     got = open(got_file, 'rb').read().decode('latin-1').split('\n')[:-1]
-    with open(os.path.join(tb, 'Want.TXT'), 'w') as f:
-        f.write('\n'.join(want) + '\n')
-
     bad, known = [], []
     if len(got) != len(want):
         bad.append(('line count', len(want), len(got)))
@@ -342,18 +382,13 @@ FileWrite("C:/Temp/Tables.TXT",tb_text,tb_at-tb_text);''' % '\n'.join(calls))
         if w != g:
             path = w.split(' ')[0]
             (known if path in EXPECTED else bad).append((path, w, g))
-    counted = sum(table[symbol[n]][1] for n in have)
-    print('tables: %d variables, %d values, %d bytes in the original; %d class sizes'
-          % (len(have), len(want) - len(sizes), counted, len(sizes)))
-    if missing:
-        print('  not in the yardstick (unused there, so not compared): %s' % ' '.join(missing))
     for path, w, g in known:
         print('  expected: %s (%s)' % (path, EXPECTED[path]))
     for _, w, g in bad[:25]:
         print('  want %s\n  got  %s' % (str(w)[:150], str(g)[:150]))
-    print('tables: %d differences%s' % (len(bad), '' if vm.returncode == 0
-                                        else ', and the VM run failed'))
-    sys.exit(1 if bad or odd or vm.returncode else 0)
+    print('tables, %s: %d differences%s' % (what, len(bad), '' if vm.returncode == 0
+                                            else ', and the VM run failed'))
+    return 1 if bad or vm.returncode else 0
 
 
 if __name__ == '__main__':
