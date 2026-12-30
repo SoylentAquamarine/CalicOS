@@ -259,7 +259,8 @@ I64 ATAPIReadCapacity(CBlkDev *bd,I64 *_blk_size=NULL)
 //Error might just be for music.
   Bool unlock=BlkDevLock(bd);
   U32 buf[2];
-  if (ATAWaitNotBUSY(bd,0)) {
+  F64 deadline=tS+3.0; //An empty tray may never assert DRQ.
+  if (ATAWaitNotBUSY(bd,deadline)) {
     if (bd->flags & BDF_EXT_SIZE)
       OutU8(bd->base0+ATAR0_SEL,0xEF|bd->unit<<4);
     else
@@ -267,8 +268,8 @@ I64 ATAPIReadCapacity(CBlkDev *bd,I64 *_blk_size=NULL)
     OutU8(bd->base0+ATAR0_LCYL,8);
     OutU8(bd->base0+ATAR0_HCYL,0);
     ATACmd(bd,ATA_PACKET);
-    ATAPIWritePktWord(bd,0,0x2500,0,0,0,0,0);
-    if (!ATAGetRes(bd,0,buf,8,0,TRUE))
+    if (!ATAPIWritePktWord(bd,deadline,0x2500,0,0,0,0,0) ||
+          !ATAGetRes(bd,deadline,buf,8,0,TRUE))
       buf[0]=buf[1]=0;
   } else
     buf[0]=buf[1]=0;

@@ -1,0 +1,232 @@
+//Raw inspection never initializes a drive (RAM initialization may format it).
+public I64 DiskBlocks(CBlkDev *bd)
+{//An unopened ATAPI slot has a placeholder max_blk.
+  I64 last,bytes;
+  if (bd->flags&BDF_EJECTED) return 0;
+  if (bd->type!=BDT_ATAPI) return bd->max_blk+1;
+  last=ATAPIReadCapacity(bd,&bytes);
+  if (bytes!=DVD_BLK_SIZE || last<=0) return 0;
+  return (last+1)*4;
+}
+
+public Bool DiskRead(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt=1)
+{
+  Bool (*read_cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+  U8 dvd[DVD_BLK_SIZE];
+  CDrv *back;
+  Bool ok=FALSE,unlock=FALSE;
+  if (!BlkDevChk(bd,FALSE) || bd->flags&BDF_EJECTED || blk<0 || cnt<1 || cnt>32 ||
+        blk>bd->max_blk || cnt-1>bd->max_blk-blk)
+    return FALSE;
+  try {
+    unlock=BlkDevLock(bd);
+    switch (bd->type) {
+      case BDT_NVME:
+        read_cb=bd->RAM_dsk;
+        if (read_cb)
+          ok=(*read_cb)(buf,blk,cnt,FALSE);
+        break;
+      case BDT_RAM:
+        if (bd->RAM_dsk) {
+          MemCpy(buf,bd->RAM_dsk+blk*512,cnt*512);
+          ok=TRUE;
+        }
+        break;
+      case BDT_ATA:
+        if (bd->blk_size==512) {
+          ATAReadBlks(bd,buf,blk,cnt);
+          ok=TRUE;
+        }
+        break;
+      case BDT_ATAPI:
+        if (bd->blk_size==DVD_BLK_SIZE && cnt==1 &&
+              ATAPIReadBlks2(bd,tS+8,dvd,blk/4,1,TRUE)) {
+          MemCpy(buf,dvd+(blk%4)*512,512);
+          ok=TRUE;
+        }
+        break;
+      case BDT_ISO_FILE_READ:
+      case BDT_ISO_FILE_WRITE:
+        if (bd->file_dsk && bd->file_dsk->flags&FF_CONTIGUOUS) {
+          back=bd->file_dsk->dv;
+          ok=DiskRead(back->bd,buf,Clus2Blk(back,bd->file_dsk->de.clus)+blk,cnt);
+        }
+        break;
+    }
+  } catch {
+    Fs->catch_except=TRUE;
+    ok=FALSE;
+  }
+  if (unlock) BlkDevUnlock(bd);
+  return ok;
+}
+
+public U8 *DiskBus(CBlkDev *bd,U8 *model)
+{//Caller supplies 41 bytes.
+  I64 i;
+  MemSet(model,0,41);
+  if (bd->dev_id_record)
+    for (i=0;i<40;i++)
+      model[i]=bd->dev_id_record(U8 *)[54+(i^1)];
+  switch (bd->type) {
+    case BDT_ATA: return "IDE";
+    case BDT_ATAPI: return "ATAPI";
+    case BDT_RAM: return "RAM";
+    case BDT_NVME:
+      if (bd->RAM_dsk==&UsbXfer) {
+        if (usb_stor) StrCpy(model,usb_stor->model);
+        return "USB";
+      }
+      if (bd->RAM_dsk==&NVKXfer) {
+        StrCpy(model,nvk_model);
+        return "NVMe";
+      }
+      if (bd->unit<AHCI_MAX)
+        StrCpy(model,ahci_disk[bd->unit].model);
+      return "SATA/AHCI";
+  }
+  return "ISO file";
+}
+
+public U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type)
+{//Only for a validated volume on a registered physical disk.
+  CDrv *dv;
+  I64 i;
+  U8 l=NVKNextLet('C');
+  for (i=0;i<DRVS_NUM;i++) {
+    dv=&blkdev.drvs[i];
+    if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd &&
+          start<dv->drv_offset+dv->size && dv->drv_offset<start+size &&
+          ((dv->fs_type&FSG_TYPE_MASK)==FSt_REDSEA ||
+           (dv->fs_type&FSG_TYPE_MASK)==FSt_FAT32))
+      return 0;
+  }
+  if (!l || !BlkDevChk(bd,FALSE) || bd->flags&BDF_EJECTED || start<0 || size<1 ||
+        size-1>bd->max_blk-start || (bd->type!=BDT_NVME && bd->type!=BDT_ATA) ||
+        (type!=FSt_REDSEA && type!=FSt_FAT32))
+    return 0;
+  dv=DrvMakeFreeSlot(l);
+  dv->bd=bd;
+  dv->drv_offset=start;
+  dv->size=size;
+  dv->prt_num=num;
+  dv->dv_signature=DRV_SIGNATURE_VAL;
+  if (!bd->first_drv_let || !Let2Drv(bd->first_drv_let,FALSE) ||
+        Let2Drv(bd->first_drv_let)->bd!=bd)
+    bd->first_drv_let=l;
+  if (bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer) usb_let=bd->first_drv_let;
+  try {
+    if (type==FSt_REDSEA)
+      RedSeaInit(dv);
+    else
+      FAT32Init(dv);
+  } catch {
+    Fs->catch_except=TRUE;
+    DskCacheInvalidate2(dv);
+    DrvDel(dv);
+    l=0;
+  }
+  return l;
+}
+
+Bool DiskSync(CBlkDev *bd,Bool eject)
+{
+  U8 cmd[16];
+  Bool ok=FALSE;
+  switch (bd->type) {
+    case BDT_NVME:
+      if (bd->RAM_dsk==&UsbXfer) {
+        MemSet(cmd,0,16);
+        cmd[0]=0x35; //SYNCHRONIZE CACHE(10)
+        UsbLock;
+        if (usb_stor && !usb_stor->dead)
+          ok=UsbScsi(usb_stor,cmd,10,0,FALSE);
+        if (ok && eject) {
+          cmd[0]=0x1B; //START STOP UNIT, LoEj
+          cmd[4]=2;
+          ok=UsbScsi(usb_stor,cmd,6,0,FALSE);
+        }
+        UsbUnlock;
+        return ok;
+      }
+      if (bd->RAM_dsk==&NVKXfer)
+        return NVKCmd(1,0,1,NULL,0);
+      return AhciCmd(&ahci_disk[bd->unit],0xEA,0,0,FALSE,0);
+    case BDT_ATA:
+      ATABlkSel(bd,0,0);
+      ATACmd(bd,0xE7);
+      return ATAWaitNotBUSY(bd,tS+10) && !(InU8(bd->base0+ATAR0_STAT)&ATAS_ERR);
+    case BDT_ATAPI:
+      if (!(bd->flags&BDF_READ_ONLY) && !ATAPISync(bd)) return FALSE;
+      if (eject) {
+        OutU8(bd->base0+ATAR0_SEL,0xE0|bd->unit<<4);
+        ATACmd(bd,ATA_PACKET);
+        return ATAPIWritePktWord(bd,tS+10,0x1B00,0,0x200,0,0,0) &&
+              ATAWaitNotBUSY(bd,tS+10) && !(InU8(bd->base0+ATAR0_STAT)&ATAS_ERR);
+      }
+      break;
+  }
+  return TRUE;
+}
+
+public Bool DiskOffline(U8 l,Bool eject=FALSE)
+{//Keep letters reserved for Mount. Eject applies to every sibling.
+  CDrv *dv=Let2Drv(l,FALSE),*d;
+  CBlkDev *bd;
+  I64 i;
+  Bool ok=FALSE;
+  if (!dv) return FALSE;
+  bd=dv->bd;
+  if (bd->flags&BDF_EJECTED) return FALSE;
+  if (eject && bd->type!=BDT_ATAPI &&
+        (bd->type!=BDT_NVME || bd->RAM_dsk!=&UsbXfer))
+    return FALSE;
+  for (i=0;i<DRVS_NUM;i++) {
+    d=&blkdev.drvs[i];
+    if (d->dv_signature==DRV_SIGNATURE_VAL && d->bd==bd && (eject || d==dv) &&
+          (d==Fs->cur_dv || Drv2Let(d)==blkdev.boot_drv_let || d->owning_task))
+      return FALSE;
+  }
+  for (i=0;i<BLKDEVS_NUM;i++)
+    if (blkdev.blkdevs[i].bd_signature==BD_SIGNATURE_VAL &&
+          blkdev.blkdevs[i].lock_fwding==bd && blkdev.blkdevs[i].file_dsk)
+      return FALSE;
+  if (!BlkDevLock(bd)) return FALSE;
+  try {
+    for (i=0;i<DRVS_NUM;i++) {
+      d=&blkdev.drvs[i];
+      if (d->dv_signature==DRV_SIGNATURE_VAL && d->bd==bd && (eject || d==dv))
+        if (Bt(&d->fat_blk_dirty,0)) {
+          DrvFATBlkClean(d);
+          //A nested BlkWrite can release the controller lock.
+          BlkDevLock(bd);
+          if (Bt(&d->fat_blk_dirty,0)) throw('Drv');
+        }
+    }
+    //Recheck after any nested write released the lock.
+    for (i=0;i<DRVS_NUM;i++) {
+      d=&blkdev.drvs[i];
+      if (d->dv_signature==DRV_SIGNATURE_VAL && d->bd==bd && (eject || d==dv) &&
+            (d->owning_task || Bt(&d->fat_blk_dirty,0)))
+        throw('Drv');
+    }
+    if (ok=DiskSync(bd,eject)) {
+      if (eject) bd->flags|=BDF_EJECTED;
+      for (i=0;i<DRVS_NUM;i++) {
+        d=&blkdev.drvs[i];
+        if (d->dv_signature==DRV_SIGNATURE_VAL && d->bd==bd && (eject || d==dv)) {
+          LBts(&d->fs_type,FStf_DISABLE);
+          DskCacheInvalidate2(d);
+        }
+      }
+    }
+  } catch {
+    Fs->catch_except=TRUE;
+    ok=FALSE;
+  }
+  BlkDevUnlock(bd);
+  //The file manager expects unmounting an image to close its backing file.
+  if (ok && (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE))
+    BlkDevDel(bd);
+  return ok;
+}

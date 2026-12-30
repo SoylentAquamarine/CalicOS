@@ -135,14 +135,41 @@ U8 Mount2(U8 boot_drv_let,CDoc *_doc,Bool _caller_is_prtdsk)
   return res;
 }
 
-public U8 Mount(Bool caller_is_prtdsk=FALSE)
-{//Mount drives. Called from $LK,"DskPrt(Mount)",A="FF:::/System/Adam/ABlkDev/DskPrt.HC,Mount("$.
-  return Mount2(0,NULL,caller_is_prtdsk);
+public U8 Mount(I64 target=0,I64 partition=-1)
+{//Keep Mount() and the partition editor's Mount(TRUE) prompt.
+  CDrv *d;
+  CBlkDev *bd;
+  U8 l=0;
+  if (partition==-1) {
+    if (target==0 || target==TRUE) return Mount2(0,NULL,target);
+    if ('A'<=target<='Z' || 'a'<=target<='z') {
+      d=Let2Drv(target,FALSE);
+      if (d && !(d->bd->flags&BDF_EJECTED) &&
+            ((d->fs_type&FSG_TYPE_MASK)==FSt_REDSEA ||
+             (d->fs_type&FSG_TYPE_MASK)==FSt_FAT32)) {
+        l=Drv2Let(d);
+        DrvEnable(l,TRUE);
+      }
+    }
+  } else if (0<=target<BLKDEVS_NUM && partition>=0) {
+    bd=&blkdev.blkdevs[target];
+    if (BlkDevChk(bd,FALSE)) l=DiskScan(bd,partition);
+  }
+  if (!l) "Cannot mount volume. Check DiskRep and filesystem support.\n";
+  return l;
 }
 
 public U0 Unmount(U8 drv_let=0)
-{//Unmount drive(s).
-  BlkDevDel(Let2BlkDev(drv_let));
+{//Leave sibling volumes available.
+  if (!DiskOffline(drv_let))
+    "Unmount failed. Check current drive, boot drive, locks and flush status.\n";
+}
+
+public Bool Eject(U8 drv_let)
+{//Flush and release all letters on removable media.
+  if (DiskOffline(drv_let,TRUE)) return TRUE;
+  "Eject failed. Do not remove media.\n";
+  return FALSE;
 }
 
 public U8 MountFile(U8 *filename)

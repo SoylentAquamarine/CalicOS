@@ -49,6 +49,7 @@ class CUsbDev
   U8 *in_ctx,*out_ctx,*ctl,*buf;
   CUsbRing ep0,bin,bout,intr,ms;
   I64 dci_in,dci_out,dci_intr,ep_in,ep_out,tag,blks,dci_ms,ms_iface;
+  U8 model[25];
   U8 last[8];
   I64 rpt_key;
   Bool halted,ms_halted,ms_abs; //ms_abs: a tablet (absolute HID pointer), see UsbTabRep
@@ -881,8 +882,11 @@ Bool UsbStorInit(CUsbDev *d)
   d->buf=CAllocAligned(65536,65536);
   MemSet(cdb,0,16);
   cdb[0]=0x12; cdb[4]=36; //INQUIRY
-  if (UsbScsi(d,cdb,6,36,TRUE))
+  MemSet(d->model,0,25);
+  if (UsbScsi(d,cdb,6,36,TRUE)) {
+    MemCpy(d->model,d->buf+8,24);
     UsbLog("USB disk: %.8s %.16s\n",d->buf+8,d->buf+16);
+  }
   for (i=0;i<8;i++) {
     UsbLog("USB disk: test unit ready %d\n",i);
     MemSet(cdb,0,16); //TEST UNIT READY
@@ -1233,9 +1237,9 @@ I64 UsbMountStor(U8 l)
   CMasterBoot mbr;
   CBlkDev *bd=NULL;
   I64 i,pt,res=0,blks;
-  if (!usb_stor || !l) return 0;
+  if (!usb_stor) return 0;
   blks=usb_stor->blks;
-  if (!UsbXfer(&mbr,0,1,FALSE) || mbr.signature!=0xAA55)
+  if (!UsbXfer(&mbr,0,1,FALSE))
     return 0;
   for (i=0;i<BLKDEVS_NUM;i++)
     if (blkdev.blkdevs[i].bd_signature!=BD_SIGNATURE_VAL) {
@@ -1252,10 +1256,12 @@ I64 UsbMountStor(U8 l)
   bd->max_blk=blks-1;
   bd->RAM_dsk=&UsbXfer;
   bd->bd_signature=BD_SIGNATURE_VAL;
+  if (!l) return 0;
   if (FATBits(&mbr,blks)) {
     UsbDrvAdd(bd,l,0,blks,0,0);
     return 1;
   }
+  if (mbr.signature!=0xAA55) return 0;
   for (i=0;i<4 && l;i++) {
     pt=mbr.p[i].type;
     if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
@@ -1268,8 +1274,6 @@ I64 UsbMountStor(U8 l)
       l=NVKNextLet(l+1);
     }
   }
-  if (!res)
-    bd->bd_signature=0;
   return res;
 }
 

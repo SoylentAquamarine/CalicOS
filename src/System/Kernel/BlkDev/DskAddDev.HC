@@ -32,6 +32,7 @@ I64 BlkDevAdd(CBlkDev *bd,I64 prt_num=I64_MIN,
   CDrv *dv;
   CRedSeaBoot br;
   CMasterBoot mbr;
+  Bool keep_disk=FALSE;
 
   bd->bd_signature=BD_SIGNATURE_VAL;
   if (make_free)
@@ -66,6 +67,7 @@ I64 BlkDevAdd(CBlkDev *bd,I64 prt_num=I64_MIN,
 	dv->dv_signature=0; //Revoke validation
       else {
 	dv->dv_signature=0; //Revoke validation
+        keep_disk=TRUE;
 	if (whole_drv) {
 	  dv->dv_signature=DRV_SIGNATURE_VAL;
 	  dv->prt_num=num;
@@ -173,7 +175,7 @@ I64 BlkDevAdd(CBlkDev *bd,I64 prt_num=I64_MIN,
       dv->size=0;
       break;
   }
-  if (res)
+  if (res || keep_disk)
     BlkDevLockFwdingSet(bd);
   else
     BlkDevDel(bd);

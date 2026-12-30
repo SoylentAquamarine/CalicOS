@@ -25,4 +25,5 @@
 #include "DskCopy"
 #include "DskCDDVD"
 #include "DskFmt"
+#include "DskManage"
 #exe {Cd("..");};
