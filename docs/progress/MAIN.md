@@ -1,15 +1,26 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 11:55)
+## Now (30 Dec 2026, 12:14)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 11 (B-trees)
-- **Working on:** Calico C, a pointer kept in register R12 (repaired, in the full compiler tests)
+- **Running in Codex** (its tokens are back; Steve said to use it): two read-only reviews, of today's window code and of SQLite's file layer
+- **Working on:** Calico C 0.9, wrong addresses and `++*p` (repaired, in the full compiler tests)
 - **Next here:** the rest of 10a, then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer
 
 ## Log
+
+**30 Dec, 12:14. Calico C 0.9 grew after a review by Codex, and is in the full test again.** The first version had passed every test, with these holes left:
+- *Wrong code:* `x=*p==7` with the pointer in R12 or R13. I had written that R13 was right; it wasn't. The new test hangs the old compiler for both registers
+- *Wrong code in the assembler:* `[R12+RCX]` lost its first register
+- *Also repaired:* `++*p` and `--*p`; and `++!*p`, which means nothing, is refused now
+- *Lesson:* passing tests said nothing about the compares, because no test had one used as a value
+
+**30 Dec, 12:14. The tool that packs updates merged** (`tools/make_update.py`, first step of 9b, written by Codex). It turns a finished build into a signed update with only the changed files.
+- *Checked by Claude:* its 8 tests; two real builds, where 5 of 854 files travel (680 KB instead of 33 MB); the same input gives the same bytes; a damaged file and an image with keys are refused
+- *Left in this step:* the version in the system and on the About page, and the "what it is" line, which all 854 files lack
 
 **30 Dec, 11:55. Calico C: a pointer in register R12 repaired, in the full test.** Every use of one went to a wrong address; the new test hung the system with the old compiler. R13, which I had suspected too, was right.
 - *Found by the new test:* `++*p` and `--*p` move the pointer instead of changing the value, as in the original TempleOS compiler. Not repaired yet. SQLite's converter already avoids it
