@@ -21,6 +21,8 @@ Everyone can read this file. No passwords, keys, or private things.
 - The taskbar may get a little taller, "just a tad", so that both fit. Everything that uses the taskbar's height moves with it: windows made full size, the Start menu, the taskbar buttons, the USB icons, where a click counts
 - The date as in the US, 12/30/2026, unless the Date and time setting says otherwise. The space must fit the longest one
 - It changes at midnight by itself
+- **Clicking the clock opens Date and time** (Steve, 18:06), the same page as in the Control Panel, not a second one. Both the time and the date can be set there
+- No quick launch: the Start menu is enough (Steve, 18:06)
 - Try it at 640x480 and on a large screen: the small letters must stay readable
 
 **7. No CalicOS Tools at start-up.** *Steve, 30 Dec 17:51, for the second time:* he sees a window open that says CalicOS Tools when the computer starts, and wants a blank desktop.
