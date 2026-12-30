@@ -113,6 +113,44 @@ U0 CrClass()
   CfCheck("reg s++",cr_s[2].a,10);
 }
 
+U0 CrStep()
+{//++*p and --*p change the value. Up to Calico C 0.8 they moved p, as *++p does.
+  I64 reg CR_REG *p=&cr_a[8];
+  I64 x,*q=&cr_a[8],**pp=&q;
+  U8 *b=&cr_a[20];
+  I16 *w=&cr_a[21];
+  F64 *f=&cr_a[22];
+  CCrS *s=cr_s;
+  for (x=0;x<300;x++) cr_a[x]=100*x;
+  x=++*p;	CfCheck("x=++*p, x",x,801);
+  CfCheck("++*p, value",cr_a[8],801);
+  CfCheck("++*p, pointer",p==&cr_a[8],TRUE);
+  x=--*p;	CfCheck("x=--*p, x",x,800);
+  --*p;		CfCheck("--*p;",cr_a[8],799);
+  ++*p;		CfCheck("++*p;",cr_a[8],800);
+  CfCheck("--*p, pointer",p==&cr_a[8],TRUE);
+  x=++*q+1;	CfCheck("++*q+1",x,802);
+  ++**pp;	CfCheck("++**pp",cr_a[8],802);
+  CfCheck("++**pp, pointer",q==&cr_a[8],TRUE);
+  ++*pp;	CfCheck("++*pp moves q",q==&cr_a[9],TRUE);
+  --*pp;	CfCheck("--*pp moves q back",q==&cr_a[8],TRUE);
+  x=*++*pp;	CfCheck("*++*pp",x,900);
+  x=*++p;	CfCheck("*++p still moves p",x,900);
+  CfCheck("*++p, pointer",p==&cr_a[9],TRUE);
+  x=*--p;	CfCheck("*--p still moves p",x,802);
+  ++*(p+2);	CfCheck("++*(p+2)",cr_a[10],1001);
+  ++*p++;	CfCheck("++*p++, value",cr_a[8],803);
+  CfCheck("++*p++, pointer",p==&cr_a[9],TRUE);
+  *b=255; cr_a[20]=255; ++*b;	CfCheck("++*b, U8 wraps",cr_a[20],0);
+  cr_a[21]=0; --*w;	CfCheck("--*w, I16",*w,-1);
+  CfCheck("--*w, nothing beside it",cr_a[21],0xFFFF);
+  *f=1.5; ++*f;	CfCheck("++*f, F64",ToI64(*f*10),25);
+  s->a=4; q=&s->a; ++*q;	CfCheck("++*q, member",s->a,5);
+  if (--*q==4) x=1; else x=0;	CfCheck("if (--*q==4)",x,1);
+  s->next=&cr_s[1]; ++*&s->next;	CfCheck("++*&s->next",s->next==&cr_s[2],TRUE);
+}
+
+CrStep;
 CrRead;
 CrWrite;
 CrClass;

@@ -1,13 +1,15 @@
 # Calico C language and compiler changelog
 
-## Unreleased: pointers in R12
+## Calico C 0.9 (30 Dec 2026): pointers in R12, and ++*p
 
 - **A pointer kept in R12** (`I64 reg R12 *p`) now works. Every read and write through it used
   another address, without a warning; the system usually hung. `[R12]`, like `[RSP]`, needs one
   more byte (SIB) than the other registers, and `ICModr1` left it out. R13 was right already.
   [Test](../tools/tests/ccfix/CcReg.HC): the same checks with a pointer in R14, R13 and R12.
-- **Not repaired:** `++*p` and `--*p` are compiled as `*++p` and `*--p`: the pointer moves and
-  the value stays. Write `(*p)++`. The original TempleOS compiler does the same.
+- **`++*p` and `--*p`** change the value p points to, as in C. They were compiled as `*++p` and
+  `*--p`: the pointer moved and the value stayed, without a warning. The original TempleOS
+  compiler does that. `*++p` is what it was. **Compatibility:** a program that counted on the
+  old meaning needs `*++p`; none was found in `src/`.
 
 ## Calico C 0.8 (30 Dec 2026): steps and casts
 

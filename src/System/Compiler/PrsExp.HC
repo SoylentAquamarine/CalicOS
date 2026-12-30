@@ -149,7 +149,8 @@ pe_check_binary_ops2:
 	} else {
 	  tmpi=cc->coc.coc_head.last;
 	  tmpc=tmpi->ic_class;
-	  if (stk_op.u16[0]==IC_DEREF && tmpc->ptr_stars_cnt)
+	  if ((stk_op.u16[0]==IC_DEREF || stk_op.u16[0]==IC_PP_ ||
+		stk_op.u16[0]==IC_MM_) && tmpc->ptr_stars_cnt)
 	    tmpc--;
 	  else if (stk_op.u16[0]==IC_ADDR) {
 	    cc->abs_cnts.c_addres++;
@@ -731,6 +732,14 @@ I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 	i=IC_ADDR;
 	break;
     end:
+      if (i==IC_DEREF && cc->flags&(CCF_PREINC|CCF_PREDEC)) {
+	//++*p steps what p points to. The step used to wait for the variable, and moved p.
+	if (cc->flags&CCF_PREDEC)
+	  i=IC_MM_;
+	else
+	  i=IC_PP_;
+	cc->flags&=~(CCF_PREINC|CCF_PREDEC);
+      }
       PrsPush(ps,tmpc);
       PrsPush(ps,PREC_UNARY_PRE<<16+i);
       return PE_UNARY_TERM2;
