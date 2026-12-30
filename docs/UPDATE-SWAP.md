@@ -49,7 +49,7 @@ A tool records every block written during an update, then makes the disk as it w
 
 1. [x] The power-cut test tool (`tools/tests/power_cut.py`, 30 December 2026)
 2. [ ] The record: reading and writing it, with tests
-3. [ ] The kernel shows the chosen system as `/System`
+3. [x] The kernel shows the chosen system as `/System` (30 December 2026, in QEMU, `tools/tests/SlotAliasT.HC`). Off until the start-up uses it
 4. [ ] UEFI loader: choose, mark the try, tell the kernel
 5. [ ] BIOS start-up: the same
 6. [ ] Reporting in, going back, the button
@@ -179,3 +179,20 @@ completely lost write. They assume independent sectors, reliable flushes
 and no checksum collision. Later corruption of a durable START can expose
 an older WANT. Two copies with newest-good selection cannot guarantee
 at-most-once boot under that additional fault.
+
+## How the loader finds everything
+
+A is `C:/System` and B is `C:/SystemB`. While B runs, the name `System` in C's root folder means `SystemB`, for every path, `Cd` and `#include`. `SystemA` always means the real folder `System`. A list of C's root folder shows the names as they are on the disk.
+
+**The kernels** are on the loader's own volume: `Kernel.BIN.C` for A, `KernelB.BIN.C` for B. The loader reads them there already.
+
+**The record** is on C, which on most disks is another partition than the loader's. The loader must never take the C of another disk:
+
+1. Take the device path of the volume the loader was started from
+2. Without its last part, the partition, it names the whole disk. Ask the firmware for exactly that disk
+3. Read its first block. A normal partition table: C is the first partition. A GPT disk (the MacBook, SATA installs): C is the loader's own volume
+4. C must be FAT32 with 32 reserved sectors. If not, or if anything can't be read: no record, start A as today
+
+**If the record can't be written** (write protection, an error, not the same when read back), the new system isn't tried, and A starts.
+
+**Computers with the old layout** have no record. Nothing changes for them until the first update.

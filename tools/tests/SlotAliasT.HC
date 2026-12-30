@@ -16,7 +16,7 @@ Bool SlotHas(U8 *name,U8 *want)
 
 U0 SlotAliasT()
 {
-  CHashExport *h=HashFind("SlotUse",adam_task->hash_table,HTG_ALL_SYMS);
+  CHashExport *h=HashFind("SlotUse",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   U0 (*use)(U8 drv_let,Bool b);
   CDirEntry de;
   I64 n;
