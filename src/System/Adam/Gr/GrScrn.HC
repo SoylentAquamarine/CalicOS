@@ -337,15 +337,18 @@ U0 GrUpdateTextFG()
 }
 
 U0 DCBlotColor8(CDC *dc,CDC *img)
-{
-  U8  *src=img->body,*b0=dc->body;
-  I64 j,k,d0=img->width_internal*img->height;
-  for (k=0;k<d0;k++) {
-    j=*src++;
-    if (j!=TRANSPARENT)
-      *b0++=j;
-    else
-      b0++;
+{//Lay img over dc. Nearly all of it is see-through: 8 such dots at a time.
+  I64 reg RSI *src=img->body,reg RDI *dst=dc->body,j,k,
+	reg R12 n=img->width_internal*img->height>>3;	//Widths are whole letters: 8 dots
+  while (n--) {
+    if (*src!=-1)	//8 times TRANSPARENT
+      for (k=0;k<8;k++) {
+	j=src->u8[k];
+	if (j!=TRANSPARENT)
+	  dst->u8[k]=j;
+      }
+    src++;
+    dst++;
   }
 }
 
