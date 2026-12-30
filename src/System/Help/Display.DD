@@ -1,0 +1,29 @@
+$WW,1$$FG,5$$TX+CX,"Display"$$FG$
+
+Start > Control Panel > Display shows how large CalicOS draws, and which screen it found.
+
+$FG,5$Another screen size$FG$
+
+1. Move the slider: click on it, or use the left and right arrow keys. The small screen shows the shape.
+2. Click $FG,2$Apply$FG$. $FG,2$A new size takes a restart$FG$: only the computer's own firmware can change the screen, and only before CalicOS starts.
+3. After the restart CalicOS asks "Keep this size?". Press Y to keep it.
+
+If you press N, or don't answer within 20 seconds, the computer restarts with the old size. So a size that leaves the screen dark goes away by itself. Wait for it.
+
+$FG,2$OK$FG$ does the same as Apply and closes the page. $FG,2$Cancel$FG$ closes it and changes nothing.
+
+$FG,5$What the sizes mean$FG$
+
+A larger size gives more room, with smaller letters. CalicOS enlarges its picture to fill the screen, so every size up to the screen's own can be used. The largest is 1920 by 1200.
+
+$FG,5$Colours$FG$
+
+Started with UEFI, CalicOS shows full colour. Older programs use 16 colours, shown on the page. Started the old way (BIOS), the screen is always 640 by 480 with 16 colours.
+
+$FG,5$If the screen can't be read$FG$
+
+Restart and choose 4 or 5 in the start menu: that start uses 640 by 480, whatever is saved here.
+
+$FG,5$For the curious$FG$
+
+The size you keep is in C:/VIDEO.TXT, as in 1280x800. Delete that file to go back to the size the computer chooses. C:/TOSLOAD.TXT lists every size the firmware offered at the last start.

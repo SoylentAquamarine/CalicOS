@@ -18,6 +18,8 @@ Cd(__DIR__);;
 #help_file "Settings"
 #help_index "Network"
 #help_file "Network"
+#help_index "Devices;Display"
+#help_file "Display"
 #help_index "Devices;Sound"
 #help_file "Sound"
 #help_index "Devices"

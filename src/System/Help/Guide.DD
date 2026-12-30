@@ -4,6 +4,7 @@ CalicOS has parts that Terry's original doesn't. His own files are not changed, 
 
 $MA-X+PU,"Settings",LM="Guide(\"Settings\");\n"$  Mouse, keyboard, clock, sound and more
 $MA-X+PU,"Network",LM="Guide(\"Network\");\n"$   Turn it on, get an address, solve problems
+$MA-X+PU,"Display",LM="Guide(\"Display\");\n"$   Screen size and colours
 $MA-X+PU,"Sound",LM="Guide(\"Sound\");\n"$     Volume, and sound in your own programs
 $MA-X+PU,"Drivers",LM="Guide(\"Drivers\");\n"$   For programmers: support a new device
 
