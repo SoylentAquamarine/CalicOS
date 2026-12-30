@@ -116,13 +116,20 @@ public Bool BootMHDIns(U8 drv_let,U8 *drv_lst=NULL)
       MemSet(_q,0,sizeof(I64)*8);
       menu_ptr=BMHD2_BOOT_MSG;
       StrPrint(menu_ptr,"\n\r\n\rCalicOS Boot Loader\n\r\n\r");
-      //1 and 2 boot C (desktop, command line), 3 boots D (safe mode kernel).
-      //BootMHD2 passes the digit to the kernel as sys_boot_blk.
-      _q[1]=Let2Drv('C')->drv_offset;
-      _q[2]=_q[1];
-      _q[3]=Let2Drv('D')->drv_offset;
-      CatPrint(menu_ptr,"1. Standard desktop\n\r2. Command line\n\r"
-	    "3. Safe mode\n\r\n\rSelection (1 in 5 s):");
+      //BIOS reads every menu offset from the disk containing this MBR.
+      _q[1]=_q[2]=dv->drv_offset;
+      CatPrint(menu_ptr,"1. Standard desktop\n\r2. Command line\n\r");
+      for (i=0;buf[i];i++) {
+        p1=Let2Drv(buf[i],FALSE);
+        if (p1 && p1!=dv && p1->bd==bd && p1->drv_offset &&
+              p1->prt_num==dv->prt_num+1 &&
+              (p1->fs_type==FSt_REDSEA || p1->fs_type==FSt_FAT32)) {
+          _q[3]=p1->drv_offset;
+          CatPrint(menu_ptr,"3. Safe mode\n\r");
+          break;
+        }
+      }
+      CatPrint(menu_ptr,"\n\rSelection (1 in 5 s):");
 
       size=BMHD2_END-BMHD2_START;
       FileWrite(BOOT_DIR_BOOTMHD2_BIN_C,BMHD2_START,size);

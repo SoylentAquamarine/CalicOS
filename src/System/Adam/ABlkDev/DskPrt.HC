@@ -44,25 +44,39 @@ drv_let=0 means add new drive that is not already mounted.
 	!(bd=Let2BlkDev(drv_let,FALSE)) || bd->type!=BDT_ATA)
     return 0;
 
+  //MBR and EBR offsets and lengths are only 32 bits.
+  if (bd->max_blk<ROUND_DRV_TO-1 || bd->max_blk>0xFFFFFFFF)
+    return 0;
   total=bd->max_blk+1;
   QueInit(&head);
   drv_let2=bd->first_drv_let;
-  remaining=FloorU64(bd->max_blk+1,ROUND_DRV_TO);
+  remaining=FloorU64(total,ROUND_DRV_TO);
+  offset=0;
   while (FloorU64(remaining,ROUND_DRV_TO)>=ROUND_DRV_TO) {
     tmppp=MAlloc(sizeof(CPlannedDrv));
-    do {
-      "$$RED$$Partition %C$$FG$$\n",drv_let2;
-      tmppp->pri=FALSE;
-      if (pri) {
-	"Primary Partition";
-	if (argc>cur_arg || YorN) {
-	  pri_cnt++;
-	  tmppp->pri=TRUE;
-	  if (pri_cnt==3)
-	    pri=FALSE;
-	} else
+    "$$RED$$Partition %C$$FG$$\n",drv_let2;
+    tmppp->pri=FALSE;
+    if (pri) {
+      "Primary Partition";
+      if (argc>cur_arg || YorN) {
+	pri_cnt++;
+	tmppp->pri=TRUE;
+	if (pri_cnt==3)
 	  pri=FALSE;
+      } else
+	pri=FALSE;
+    }
+    //With no primary, reserve the first cylinder for the MBR, not an EBR.
+    if (!pri_cnt && head.next==&head) {
+      if (remaining<2*ROUND_DRV_TO) {
+        Free(tmppp);
+        total=0;
+        goto pd_done;
       }
+      offset=ROUND_DRV_TO;
+      remaining-=offset;
+    }
+    do {
       "\nBlocks Remaining:%d (0x%X)\n",
 	    remaining-DRV_HEADER,remaining-DRV_HEADER;
       if (argc>cur_arg)
@@ -92,11 +106,21 @@ drv_let=0 means add new drive that is not already mounted.
   if (!argc && !AreYouSure)
     goto pd_done;
 
-  remaining=FloorU64(bd->max_blk+1,ROUND_DRV_TO)-ROUND_DRV_TO;
+  //BlkDevAdd takes consecutive physical slots. Don't reuse a foreign slot
+  //or format through a remapped letter.
+  for (i=bd->first_drv_let;i<drv_let2;i++) {
+    if (i>'Z' || Let2BlkDevType(i)!=BDT_ATA ||
+          blkdev.let_to_drv[i-'A']!=&blkdev.drvs[i-'A'] ||
+          (blkdev.drvs[i-'A'].dv_signature==DRV_SIGNATURE_VAL &&
+           blkdev.drvs[i-'A'].bd!=bd)) {
+      total=0;
+      goto pd_done;
+    }
+  }
+  remaining=FloorU64(total,ROUND_DRV_TO)-offset;
   tmppp=head.next;
   MemSet(&mbr,0,BLK_SIZE);
   mbr.signature=0xAA55;
-  offset=0;
   for (i=0;i<pri_cnt;i++) {
     mbr.p[i].active=0x80;
     mbr.p[i].start_head=0;
@@ -110,7 +134,6 @@ drv_let=0 means add new drive that is not already mounted.
     remaining-=tmppp->size;
     tmppp=tmppp->next;
   }
-  if (!i) i++;
   if (tmppp!=&head) {
     mbr.p[i].active=0x80;
     mbr.p[i].start_head=0;
@@ -122,6 +145,14 @@ drv_let=0 means add new drive that is not already mounted.
     mbr.p[i].size=remaining;
     ext_base=offset;
   }
+  //Invalidate by drive pointer while the first letter still resolves.
+  //Drop all old siblings before writing, even if the new layout is smaller.
+  for (i=0;i<DRVS_NUM;i++)
+    if (blkdev.drvs[i].dv_signature==DRV_SIGNATURE_VAL && blkdev.drvs[i].bd==bd)
+      DskCacheInvalidate(&blkdev.drvs[i]);
+  for (i=0;i<DRVS_NUM;i++)
+    if (blkdev.drvs[i].dv_signature==DRV_SIGNATURE_VAL && blkdev.drvs[i].bd==bd)
+      DrvDel(&blkdev.drvs[i]);
   ATAWriteBlks(bd,&mbr,0,1);
 
   while (tmppp!=&head) {
@@ -153,7 +184,10 @@ drv_let=0 means add new drive that is not already mounted.
   }
 
   bd->flags&=~(BDF_INITIALIZED | BDF_INIT_IN_PROGRESS);
-  BlkDevAdd(bd,,FALSE,TRUE);
+  if (BlkDevAdd(bd,,FALSE,TRUE)!=drv_let2-bd->first_drv_let) {
+    total=0; //Never format a partially rebuilt set of letters.
+    goto pd_done;
+  }
   for (i=bd->first_drv_let;i<drv_let2;i++)
     Fmt(i,,FALSE);
 
