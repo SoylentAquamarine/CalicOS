@@ -5,12 +5,20 @@ Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 1
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 07:47)
+## Now (30 Dec 2026, 10:02)
 
-- **Step 10 of 18 running** (Sonnet): files and the pager. SQLite reads and writes real database files, and undoes a half-finished change
+- **Step 11 of 18 running** (Sonnet): how tables and indexes are stored (B-trees)
 - **No database works yet.** The first working `SELECT` comes at step 13
 
 ## Log
+
+**30 Dec, 10:02. Step 10 done, checked and pushed; step 11 started.** SQLite reads and writes real database files on CalicOS's FAT disks, and undoes a half-finished change.
+- *By the agent (2 hours):* 0 differences from the original in results, file calls and written bytes, at four page sizes and five journal modes; 30 of 30 real VM kills recovered; 12 of 12 deliberate mistakes noticed
+- *Repeated by me with other random numbers:* files on C: and NVMe, names and locks, 9,378 page commands, 12 journals from the host, 339 simulated stops, errors 28 of 28, 12 VM kills, and the converter's 34,441 cases: 0 differences
+- *Not safe against a power cut:* FAT has no journal, and USB and old IDE disks can't be told to finish writing
+- *Found in CalicOS, not repaired:* a file can't be cut shorter from outside the kernel; `Del` treats a name that starts with `!` as "all except"; making `A.DB` beside `a.db` would damage a FAT folder; `/etc`, `/Logs` and `/0000Boot` have a wrong `..` entry in our images
+- *Slip of mine:* my first test on C: couldn't start, because Git doesn't record the run permission here; repaired for `vm.sh`
+
 
 **30 Dec, 07:47. Step 9, the basics, finished** (66 minutes). Repeated by the main session with another seed: 13,360 cases, 0 differences from the original.
 - *Numbers and printing:* 7,478 number texts and bit patterns, 2,160 printed lines, all the same
