@@ -906,6 +906,31 @@ U0 WinWindowMenu(CTask *task)
   }
 }
 
+//The desktop owns its hit testing. Never run desktop code across a menu wait.
+U0 (*wmDeskDraw)(CTask *task,CDC *dc)=NULL;
+I64 (*wmDeskHit)(I64 x,I64 y,CTask **button)=NULL;
+U8 *wmDeskItems[3]={"Terminal","Files","CalicOS Tools"};
+U8 *wmIconItems[2]={"Open","Help"};
+
+Bool WinDesktopMenu(CTask *task)
+{
+  CTask *button=NULL;
+  I64 num=task->task_num,i,icon;
+  if (!wmDeskDraw || task->draw_it!=wmDeskDraw || !wmDeskHit) return FALSE;
+  icon=(*wmDeskHit)(ms.pos.x,ms.pos.y,&button);
+  if (button && TaskValidate(button)) {
+    WinWindowMenu(button);
+    return TRUE;
+  }
+  if (icon< -1) return FALSE;
+  if (icon<0) i=WinContextMenu(wmDeskItems,3);
+  else i=WinContextMenu(wmIconItems,2);
+  if (i>=0 && TaskValidate(task) && task->task_num==num && task->draw_it==wmDeskDraw) {
+    TaskMsg(task,0,MSG_WIN_CONTEXT,icon,i,0);
+  }
+  return TRUE;
+}
+
 U0 WinMgrTask(I64)
 {
   CTask *task=Fs;
@@ -996,6 +1021,9 @@ wmt_start:
 	}
       }
 
+      if (ms.rb && !old_ms.rb && !ms.lb && !(kbd.scan_code&SCF_CTRL) &&
+            WinDesktopMenu(task))
+        goto wmt_start;
       if (ms.rb && !old_ms.rb && !ms.lb && !(kbd.scan_code&SCF_CTRL) &&
             has_border && WinFrameHit(task,ms.pos.x,ms.pos.y)==WFH_TITLE &&
             !Bt(&task->win_inhibit,WIf_SELF_BORDER) &&

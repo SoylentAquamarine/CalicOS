@@ -889,7 +889,8 @@ U0 CDClickThrough(CTask *task)
 U0 CDDraw(CTask *task,CDC *d)
 {
   I64 i,y;
-  CDClickThrough(task);
+  if (wmCtxOpen) cdOldLb=FALSE;
+  else CDClickThrough(task);
   if (cdOff) {
     CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,BLACK);
     CDLabel(d,(GR_WIDTH-CDWidth("It's now safe to turn off"))/2,GR_HEIGHT/2-24,
@@ -1098,6 +1099,34 @@ U0 SMInput(I64 msg,I64 x,I64 y)
   else {cdMenu=FALSE; smSub=-1;}
 }
 
+I64 CDContextHit(I64 x,I64 y,CTask **button)
+{//-1 is the background. Leave open panels and other controls alone.
+  I64 i,l;
+  if (cdOff || cdShut || cdMenu || cdFramed || pmOpen || cdRead) return -2;
+  if (y>=CD_TB) {
+    if (CD_TBB<=y<CD_TBB+24)
+      for (i=0;i<CD_TB_N;i++) {
+        l=CD_TBX+i*(CD_TBW+4);
+        if (l<=x<l+CD_TBW) *button=cdTasks[i];
+      }
+    return -2;
+  }
+  if (cdShow && 164<=x<586 && 81<=y<347) return -2;
+  if (x<112 && 5<=y<425) return (y-5)/60;
+  return -1;
+}
+
+U0 CDContextRun(I64 icon,I64 item)
+{
+  if (icon>=0) {
+    cdPick=icon;
+    if (!item) CDLaunch;
+    else CDOpenT("Context menus","Type(\"::/System/Help/ContextMenus.DD\");DocTop;View;");
+  } else if (!item) CDTerm;
+  else if (item==1) CDOpenT("Files","FileMgr;");
+  else cdShow=TRUE;
+}
+
 U0 ClassicDesk()
 {
   I64 x,y,msg,n,i;
@@ -1110,12 +1139,15 @@ U0 ClassicDesk()
   DocCursor;
   DocClear;
   Fs->win_inhibit=WIG_TASK_DFT-WIF_SELF_FOCUS-WIF_SELF_BORDER;
+  wmDeskHit=&CDContextHit;
+  wmDeskDraw=&CDDraw;
   Fs->draw_it=&CDDraw;
   try {
     while (TRUE) {
-      msg=GetMsg(&x,&y,1<<MSG_KEY_DOWN+1<<MSG_MS_L_UP);
+      msg=GetMsg(&x,&y,1<<MSG_KEY_DOWN+1<<MSG_MS_L_UP+1<<MSG_WIN_CONTEXT);
       if (cdOff) {
       } else if (cdShut) SDInput(msg,x,y);
+      else if (msg==MSG_WIN_CONTEXT) CDContextRun(x,y);
       else if (cdMenu && (msg==MSG_KEY_DOWN || y<CD_TB)) SMInput(msg,x,y);
       else if (pmOpen) PMInput(msg,x,y);
       else if (cdRead) {
@@ -1166,6 +1198,8 @@ U0 ClassicDesk()
   } catch
     CDErr("the desktop");
   Fs->draw_it=NULL;
+  wmDeskDraw=NULL;
+  wmDeskHit=NULL;
   SettingsPop;
 }
 ClassicDesk;
