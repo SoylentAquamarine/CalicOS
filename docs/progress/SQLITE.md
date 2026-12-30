@@ -5,7 +5,7 @@ Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 1
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 02:00)
+## Now (30 Dec 2026, 01:55)
 
 - **Plan for the translation finished and accepted.** It goes into the branch when the coder has finished step 4
 - **Coder:** still on steps 1 to 4: test runner, machine-code check, `continue`, a warning for `&&` and `||` used as values. Nothing committed yet
