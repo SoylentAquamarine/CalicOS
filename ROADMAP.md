@@ -98,7 +98,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] One window template for everything: title bar with the three buttons, File / Tools / Help menus, status bar
    - [x] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text (30 Dec, in QEMU: letters twice as tall; View > Larger Text or Ctrl-E switches)
    - [x] Selecting text by dragging the mouse, in the terminal, the editor and other documents (30 Dec, in QEMU)
-   - [ ] Tools > Options in every window: background colour, font, font size and so on
+   - [~] Tools > Options in every window: background colour, font, font size and so on. Colours, text size and "Use for New Windows" (kept after a restart) work in QEMU since 30 Dec. Left: a choice of fonts; there is only one, in two sizes
    - [x] Start to an empty desktop: the CalicOS Tools window opens only when someone opens it
    - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (works in QEMU with BIOS and UEFI start-up; not yet seen on the HP or the MacBook)
    - [ ] Right-click context menus (Steve, 29 Dec): desktop, icons, title bars and taskbar open in QEMU; window commands and the terminal's own menu work too

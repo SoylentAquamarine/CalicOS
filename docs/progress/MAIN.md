@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 06:47)
+## Now (30 Dec 2026, 07:05)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-c7e838d`, with the larger text and mouse selection, 19 of 19 checks); and did Memory open on the HP?
 - **Running in agents:** SQLite step 9, UEFI loader step M7 (images start with our own loader)
@@ -9,6 +9,8 @@
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 07:05. Tools menu: text size, and choices kept for new windows** (item 10). Colours and size of new terminals and help pages are saved; tried in QEMU with a restart. 19 of 19 checks and the UEFI tests pass. Not in the stick image c7e838d
 
 **30 Dec, 06:47. M6 merged; Calico C is 0.7.** Our own loader starts CalicOS to the desktop in QEMU. On the version combined with main: 19 of 19 checks, compiler repairs, loader tests 134, 141 and 49, all passed. Images still start with the C loader until M7
 
