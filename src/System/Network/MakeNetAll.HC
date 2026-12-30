@@ -10,5 +10,6 @@ Cd(__DIR__);;
 #include "NetTCP"
 #include "Fw"
 #include "NetTime"
+#include "NetCapture"
 #include "NetText"
 #include "NetWin"
