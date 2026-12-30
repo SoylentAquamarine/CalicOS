@@ -1,6 +1,6 @@
 # IPv4 networking upgrade plan
 
-Status: approved by Steve, 29 December 2026, as roadmap item 15a. Phase 1 comes before the web browser. Phase 4 stays optional and for later. Not started.
+Status: approved by Steve, 29 December 2026, as roadmap item 15a. Phase 1 comes before the web browser. Phase 4 stays optional and for later, except WireGuard, which Steve moved forward on 30 December 2026 (roadmap item 15b). Not started.
 
 ## Goals and scope
 
@@ -32,10 +32,34 @@ Add a native Calico C BSD-style socket interface over the existing stack: socket
 
 Design extension points now; implement separately only after the core is stable. All modules disabled by default, with explicit administrator activation and firewall rules.
 
+- **WireGuard:** the VPN to build first, see [below](#wireguard). The rest of this list is only for a network that can't use it.
 - IPsec over IPv4: ESP, security policy and association databases, anti-replay, transport/tunnel modes, IKEv2 key management and NAT traversal. Use reviewed cryptographic implementations, secure randomness and test vectors; do not invent cryptographic algorithms.
 - L2TP: evaluate L2TPv2 and PPP integration; L2TP alone does not encrypt, so use IPsec for protected links.
 - PPTP: legacy interoperability only, isolated and disabled by default; obsolete authentication/encryption must not be represented as secure. Defer implementation unless a concrete need arises.
 - Kerberos v5: optional authentication module, initially evaluate client interoperability, time synchronization, DNS, ticket storage and credential protection. Kerberos is authentication, not a replacement for IPsec.
+
+## WireGuard
+
+Roadmap item 15b. A small, modern VPN protocol, built into Linux. [How it works](https://www.wireguard.com/protocol/). Written in Calico C from the protocol's description, checked against a real Linux WireGuard. First as the side that connects out, to a home server or a VPN company. Accepting connections comes later, if it is wanted.
+
+**What we have.** `System/Network/Ssh/Crypto.HC` has X25519, ChaCha20 and Poly1305. WireGuard puts the last two together in its standard form (RFC 8439), which is not quite how SSH uses them. Missing: BLAKE2s, and later XChaCha20 for the server's anti-flood reply.
+
+**The clock.** It doesn't have to be exact, but it must never go backwards: the other side refuses a start message that is older than the last one it saw. And a clock pushed far ahead locks us out once it is right again ([known limitations](https://www.wireguard.com/known-limitations/)). The time servers we use don't prove who they are, so:
+
+- keep the last time used on disk, and never send an older one
+- a big jump from the time server is not simply believed: ask a second server first
+
+**Steps**
+
+1. [ ] Move the shared encryption out of the SSH folder, so SSH, WireGuard and TLS use one copy. Add BLAKE2s. Test each with the published test values
+2. [ ] Random numbers good enough for keys, or it refuses to start (`NetRand.HC`)
+3. [ ] The handshake, tested against Linux in a VM
+4. [ ] The tunnel as a second network connection. Today there is one card and one gateway, so the network code must learn to choose. Smaller packets (1420 bytes) inside
+5. [ ] The firewall covers the tunnel as well: nothing gets in through it that isn't allowed. A choice to block everything when the VPN is down
+6. [ ] DNS through the tunnel, so names don't leak outside it
+7. [ ] A Control Panel page: on and off, load a standard WireGuard settings file, state, last contact
+8. [ ] The private key is readable only by the system, never shown and never in the log. It needs the file locks from ring 3 and accounts (13); until then only for testing
+9. [ ] Attack it: damaged, repeated and forged packets, floods, lost network
 
 ## Verification and rollout
 
