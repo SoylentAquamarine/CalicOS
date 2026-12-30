@@ -202,7 +202,7 @@ Bool FBlkRead(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
 Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
 {//Write [nth,n+cnt) blks of file.
   CDrv *dv=f->dv;
-  I64 spc=dv->spc,i,j,c=f->de.clus,c1;
+  I64 spc=dv->spc,i,j,c=f->de.clus,c1,n;
   if (!f || !dv) return FALSE;
   if (blk==FFB_NEXT_BLK)
     blk=f->fblk_num;
@@ -259,11 +259,24 @@ Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
     }
     while (cnt>=spc) {
       FSetClus(f,c,blk,FALSE);
-      MemCpy(f->clus_buf,buf,spc<<BLK_SIZE_BITS);
-      f->flags|=FF_BUF_DIRTY;
-      buf+=spc<<BLK_SIZE_BITS;
-      cnt-=spc;
-      blk+=spc;
+      n=1;
+      while ((n+1)*spc<=cnt && ClusNumNext(dv,c,1)==c+1) {
+	c++;
+	n++;
+      }
+      if (n>1) {//Neighbours go out as one write: SATA disks flush after each
+	BlkWrite(dv,buf,Clus2Blk(dv,c-n+1),n*spc);
+	f->clus=c;
+	f->file_clus_num=blk/spc+n-1;
+	MemCpy(f->clus_buf,buf+((n-1)*spc)<<BLK_SIZE_BITS,spc<<BLK_SIZE_BITS);
+	f->flags&=~FF_BUF_DIRTY;
+      } else {
+	MemCpy(f->clus_buf,buf,spc<<BLK_SIZE_BITS);
+	f->flags|=FF_BUF_DIRTY;
+      }
+      buf+=(n*spc)<<BLK_SIZE_BITS;
+      cnt-=n*spc;
+      blk+=n*spc;
       if (cnt>0) {
 	c1=c;
 	c=ClusNumNext(dv,c1,1);
