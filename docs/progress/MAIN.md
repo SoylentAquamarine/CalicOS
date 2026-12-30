@@ -4,7 +4,9 @@
 
 - **The HP and the MacBook run today's version** (b989c44) from their own disks, with their old system in `C:/Backup-28Dec`. Steve opened Memory on the HP: it works
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
-- **Being written:** the updater itself (`claude/update`): fetch from the ThinkStation, check, fill the second system, **Update** and **Go back**
+- **Being tested:** the updater (`claude/update`), Settings > Updates: fetch from the ThinkStation, check, fill the second system, **Update** and **Go back**
+- **Being built:** all of the HP's memory below 512 MB (`claude/memory`); no CalicOS Tools button on an empty desktop, and the date under the clock (`claude/desktop`)
+- **Open:** the MacBook's pointer hasn't moved since its last start, see the log. Waiting for Steve to try it while it is recorded
 - **Running in an agent:** SQLite step 12
 - **Next here:** the updater, tested by cutting the power at every step
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
@@ -12,6 +14,14 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 18:24. The updater, the HP's memory, and two mice.** Nothing of this is merged yet.
+- *Updater:* a wrongly signed update is refused and nothing changes. A real one fills the second system, about 6 minutes in QEMU. It then stopped at the kernel, and the old system stayed in use: installers change the disk's mark wherever they see it, so they had changed it inside the updater's own source too. Repaired, not tested again yet
+- *Time lost on it:* four runs, about 25 minutes, to mistakes in my test: a key kept in the repository, the network asked for before it was loaded, a file spoiled that the running desktop needs, and too short a limit
+- *HP memory:* the planning chat's cause is right. A new test (`tools/tests/mem_vm.py`) puts the HP's two holes in the memory map. The old kernel gets 153 MB of 4 GB there, and of 16 GB. The repair is written and being built. The 512 MB limit stays for now
+- *Found on the way:* a request for memory over about 1 MB is rounded up to the next power of two (from TempleOS). The 37 MB package that failed on the HP this afternoon needed 64 MB in one piece. Not changed yet
+- *HP mouse:* works. Recorded while Steve moved it at 17:54: every movement arrived. Before that none had come since the start at about 17:00, so probably nobody had touched it. I first called it the same fault as the Mac's, and once read the wrong USB controller; both were wrong
+- *MacBook trackpad:* found at start-up, one short message, then nothing. Whether anyone moved a finger while it was recorded isn't known. Not repaired
 
 **30 Dec, about 17:50. Why the HP has so little memory free. Traced in the source by the planning chat, not tested.** It isn't the disk.
 - *The cause:* `BlkPoolsInit` (`Kernel/Mem/BlkPool.HC`) uses only the one usable piece of memory that holds the 16 MB mark, and never more than 512 MB. On the HP that piece ends at 0x0A200000 (162 MB), where the firmware keeps a small ACPI area (Linux's list in `docs/hp-hardware/nic-dmesg-iomem.txt`). So CalicOS gets 16 MB to 162 MB, about 146 MB, and none of the rest

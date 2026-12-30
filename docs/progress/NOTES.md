@@ -38,8 +38,6 @@ Everyone can read this file. No passwords, keys, or private things.
 - **The taskbar button is always there,** also when the window is closed (`CDPanel(...,cdShow)` near line 814), and it looks like an open program. That may be all he sees. Take the button away while the window is closed; the window stays in Start > Programs
 - Done means: after a start nothing is open, and the taskbar has only Start and the clock. Check it on the HP and the MacBook, not only in QEMU
 
-**6. The mouse stopped on the HP.** *Steve, 30 Dec about 17:50, with today's version.* "The mouse is locked up on the HP." Not known yet: whether the keyboard and the clock still work, what he did before, and which USB port. Please look over SSH if it still answers, and save the log **before** a restart. Today's USB repairs are the first thing to suspect, but that is only a guess.
-
 **5. A cleaner desktop.** *Decided by Steve, 30 Dec 17:50.*
 - Take away the seven icons on the left (Terminal, Files, Games, Music, Manual, System, Menu). Checked in `Classic.HC`: everything they open is in the Start menu too, Menu also with Ctrl+M
 - In their place: **My Computer** and a **Recycle Bin**
@@ -55,5 +53,7 @@ Everyone can read this file. No passwords, keys, or private things.
 **1. SQLite at start-up.** *Decided by Steve, 30 Dec 17:46.* It is loaded only when a program asks for it.
 
 ## Done
+
+**6. The mouse on the HP.** 18:24: it works; every movement arrived when Steve moved it at 17:54. Log saved. *Question:* did he see the HP's pointer stuck, or was it the MacBook? The MacBook's is still open, see MAIN.md.
 
 **4. Commands for these notes.** Done 30 Dec, 17:50: the watch runs in the background, and Steve was told.
