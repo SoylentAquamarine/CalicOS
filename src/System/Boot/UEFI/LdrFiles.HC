@@ -1,8 +1,6 @@
 // CalicOS loader: files on the volume the loader was started from.
 #define EFI_FILE_RW             3
 #define EFI_FILE_CREATE         0x8000000000000003 //Create, read and write
-#define LDR_KERNEL_AT           0x7C00  //BOOT_RAM_BASE
-#define LDR_KERNEL_END          0x95000 //0x97000 less 0x2000 headroom
 
 U0 LdrLogSave()
 {//Write the log to \TOSLOAD.TXT. Errors don't matter: it is only a help.
@@ -66,7 +64,7 @@ U64i LdrTryNew()
 }
 
 CEfiFile *LdrKernelOpen(U64i trying)
-{//Open the kernel and check that it fits. M5 reads it from here.
+{//Open the kernel and check that it fits. LdrKernelRead reads it.
   CLdr *l=LDR;
   CEfiFile *root=l->root,*f;
   CHAR16 *name=L"\\Kernel.BIN.C";

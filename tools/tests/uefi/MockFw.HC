@@ -10,6 +10,7 @@
 #define MOCKm_ORDER_BAD 4  //Reading BootOrder is a device error
 #define MOCKm_CONCTL    8  //Apple's ConsoleControl protocol exists
 #define MOCKm_GOP       16 //A GOP with the modes below
+#define MOCKm_LOW       32 //Memory from 0x1000 up is taken, as on Apple's
 #define MOCK_MODES      4
 #define EFI_WRITE_PROTECTED 0x8000000000000008
 #define EFI_DEVICE_ERROR 0x8000000000000007
@@ -32,6 +33,7 @@ class CMock
   CEfiGopInfo info[MOCK_MODES];
   EFI_STATUS efiapi (*clear)(CEfiTextOut *self);
   EFI_STATUS efiapi (*locate)(CEfiGuid *guid,U8 *registration,U8 **interface);
+  EFI_STATUS efiapi (*pages)(UINTN type,UINTN mem_type,UINTN pages,U64i *addr);
   U8 path[1024],file[8192];
   CVar var[16];
 };
@@ -246,6 +248,13 @@ EFI_STATUS efiapi MockLocate(CEfiGuid *guid,U8 *registration,U8 **interface)
   return (*k->locate)(guid,registration,interface);
 }
 
+EFI_STATUS efiapi MockPages(UINTN type,UINTN mem_type,UINTN pages,U64i *addr)
+{
+  if (MOCK->flags&MOCKm_LOW && type==EFI_ALLOCATE_ADDRESS)
+    return EFI_NOT_FOUND;
+  return (*MOCK->pages)(type,mem_type,pages,addr);
+}
+
 U0 MockSetInfo(U64i n,U64i w,U64i h,U64i format)
 {
   CEfiGopInfo *i=&MOCK->info[n];
@@ -347,10 +356,12 @@ EFI_STATUS efiapi EFI_MAIN(EFI_HANDLE image,CEfiSystem *st)
   k->con.SetMode=&MockConMode;
   k->clear=out->ClearScreen;
   k->locate=bs->LocateProtocol;
+  k->pages=bs->AllocatePages;
   if (k->flags&MOCKm_APPLE)
     st->FirmwareVendor=L"Apple";
   out->ClearScreen=&MockClear;
   bs->LocateProtocol=&MockLocate;
+  bs->AllocatePages=&MockPages;
   bs->SetWatchdogTimer=&MockDog;
   rt->GetVariable=&MockGet;
   rt->SetVariable=&MockSet;

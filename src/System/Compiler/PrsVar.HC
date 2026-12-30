@@ -145,7 +145,10 @@ U0 PrsVarInit2(CCmpCtrl *cc,U8 **_dst,CHashClass *tmpc,
 	MemCpy(*_base,st,i);
 	*_dst=*_base+i;
       } else {
-	MemCpy(*_dst,st,tmpad1->cnt);
+	if (i>tmpad1->cnt)
+	  i=tmpad1->cnt;	//Cut off without a final 0, as ever
+	MemCpy(*_dst,st,i);
+	MemSet(*_dst+i,0,tmpad1->cnt-i);
 	*_dst+=tmpad1->cnt;
       }
       Free(st);
@@ -551,7 +554,7 @@ pvl_restart3:
 	    LexExcept(cc,"Static unions are not implemented ");
 	  k=(i+7)&~7;
 	  if (cc->flags&CCF_AOT_COMPILE)
-	    tmpm->static_data=MAlloc(k);
+	    tmpm->static_data=CAlloc(k); //Zeros where a starting value leaves a gap
 	  else
 	    tmpm->static_data=MAlloc(k,Fs->code_heap);
 	  if (cc->flags&CCF_AOT_COMPILE)	{
@@ -656,6 +659,8 @@ pvl_restart3:
 	    LexPopNoRestore(cc);
 	  break;
 	case PRS1B_FUN_ARG:
+	  if (!tmpm->fun_ptr && PrsIsStruct(tmpc2))
+	    LexExcept(cc,"Structures can't be passed by value, use a pointer at ");
 	  if (mode&PRSF_UNION) {
 	    tmpm->offset=union_base;
 	    if (tmpc->size-union_base<8)

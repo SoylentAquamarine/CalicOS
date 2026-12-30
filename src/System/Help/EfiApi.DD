@@ -36,4 +36,4 @@ Use primitive types such as U64i and U16i. Define functions before use. Keep dat
 
 There are no global variables. Put them in a class, define $FG,2$EFI_BSS_SIZE$FG$ as its size before Sections.HC, and reach it through a DU64 EFI_BSS slot, as $LK,"LdrState.HC",A="FL:::/System/Boot/UEFI/LdrState.HC,1"$ does. An efiapi pointer takes no label: call an assembler routine through a class laid over a DU64 table, as in the same file.
 
-$LK,"Loader.HC",A="FL:::/System/Boot/UEFI/Loader.HC,1"$ (entry efi_main) is the CalicOS loader up to the point where it would leave the firmware. It shows the menu and the picture, looks for the kernel, writes TOSLOAD.TXT and returns. CalicOS itself is still started by the C loader. It changes the computer's boot list, so try it in a virtual machine.
+$LK,"Loader.HC",A="FL:::/System/Boot/UEFI/Loader.HC,1"$ (entry efi_main) is the CalicOS loader up to the point where it would leave the firmware. It shows the menu and the picture, reads the kernel, prepares what the kernel is told, writes TOSLOAD.TXT and returns. CalicOS itself is still started by the C loader. It changes the computer's boot list, so try it in a virtual machine.
