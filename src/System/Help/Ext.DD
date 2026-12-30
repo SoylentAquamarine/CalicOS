@@ -1,0 +1,27 @@
+$WW,1$$FG,5$Reading Linux ext2, ext3 and ext4 disks$FG$
+
+Attach the SATA disk before boot. The AHCI driver looks for a filesystem on a whole disk without an MBR signature, on primary MBR Linux partitions (type 83 hex), and on Linux filesystem data partitions in the first 16 standard GPT entries. Use 512-byte logical sectors and 1, 2 or 4 KiB filesystem blocks.
+
+Run $FG,2$DrvRep;$FG$ and look for EXT. Substitute its letter for E below.
+
+$FG,2$Dir("E:/*");
+Cd("E:/one/two");
+Dir;
+$FG$
+Use the exact case of each name. Dir marks symbolic links with [link]. Reading one returns its target path as text. Links are never followed. FileFind and FilesFind keep the complete path in full_name. The short name field holds only 37 bytes. Names with control bytes below 32, double quotes, dollar signs or backslashes are skipped to protect directory links. Shell path and mask conventions still apply.
+
+$FG,5$Large files$FG$
+
+Use FOpen with "r" and FBlkRead for 512-byte sectors. FSize returns bytes. The last sector is padded with zeros. FileRead needs enough memory for the whole file and accepts files smaller than 2 GiB.
+
+$FG,2$CFile *f=FOpen("E:/big.bin","r");
+U8 buf[512];
+if (f) {
+  "%d bytes\n",FSize(f);
+  if (FBlkRead(f,buf,0)) "%02X\n",buf[0];
+  FClose(f);
+}
+$FG$
+$FG,5$Limitations$FG$
+
+The drive is read-only. CalicOS warns on an unclean filesystem and skips journal replay. Files and directory listings may be stale or incomplete. Use a cleanly unmounted, trusted disk. The reader does not check metadata checksums. Unsupported layouts include inline data, encryption, bigalloc and meta_bg. Recursive listings stop after 48 levels.
