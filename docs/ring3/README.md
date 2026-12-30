@@ -1,11 +1,13 @@
-# Ring 3 prototype
+# Ring 3
 
-`R3.HC` runs a small program in ring 3, loaded at run time with no kernel change beyond step 1
-(see [docs/PROTECTION.md](../PROTECTION.md)). `R3Test.HC` holds test programs written by hand
-in machine code.
+`src/System/Kernel/Ring3.HC` runs programs in ring 3 (see [docs/PROTECTION.md](../PROTECTION.md)). It began as a
+prototype loaded at start-up and has been part of the kernel since 29 December 2026. It is set up in `KMain`, before the
+other processors start; safe mode leaves it off. `src/System/Ring3/R3Test.HC` holds test programs written by hand in
+machine code:
 
 ```
-ExeFile("R3.HC"); ExeFile("R3Test.HC"); R3TestAll;
+#include "::/System/Ring3/R3Test"
+R3TestEvery;
 ```
 
 Each program runs in a task of its own (`R3Spawn`, `R3Wait`, `R3Stop`; `R3Run` does both).
@@ -23,7 +25,7 @@ Several can run at once. What it does:
   as before.
 - **A hole closed on the way:** the kernel's timer handler always resumes the interrupted code
   through the task switcher, which uses the ring 0 code segment. A tick landing in ring 3 would
-  have carried on running the program in ring 0. The timer is now wrapped: from ring 3 it runs the
+  have carried on running the program in ring 0. So a tick from ring 3 runs the
   kernel's handler on a ring 0 frame, then gives up the turn and goes back to ring 3 itself.
 - **FS and GS can't be trusted from ring 3:** the program can load either, and the kernel finds
   the running task through FS and the processor through GS. So every entry from ring 3 sets both
@@ -32,13 +34,21 @@ Several can run at once. What it does:
   way out. A generated stub sits in front of every vector but the NMI and the timer: from ring 0
   it jumps straight to the vector's own handler, from ring 3 it goes through that repair. Any
   processor exception from ring 3 ends the program. `syscall` uses SWAPGS with a per-processor
-  scratch block to find its stack. Load the module after the drivers: a vector set later is not
-  covered.
+  scratch block to find its stack. `IntEntrySet` keeps the stub in place when a driver sets a
+  handler later.
+- **Floating point can't be trusted either:** the same entries swap in a clean state and put the
+  program's own back on the way out. The kernel doesn't turn SSE on, so SSE instructions end the
+  program; Calico C uses the older x87 unit.
+- **Pointers are checked page by page** before the kernel touches them (`R3UserOk`).
+- **Ending a program from outside** (`Kill`, the task manager) works at any time. `TaskEnd` loads
+  the kernel's page tables; the program's memory is freed 0.2 s later, when nothing can be using
+  it. `R3Wait` then returns -4 (`R3_KILLED`).
 - `syscall` and `sysret` load fixed segment numbers 8 bytes apart. The kernel's segment table
   spaces its entries 16 bytes apart, with the second half of each empty, so two of those halves
   are filled: 0x48 (ring 0 data) and 0x78 (ring 3 code).
 
-Tested in QEMU, 28 December 2026: all 15 tests pass (`R3TestAll; R3TestMore; R3TestHostile; R3TestNx;`).
+The first 15 tests passed as a prototype in QEMU, on the HP and on the MacBook on 28 December 2026. In the
+kernel, all of them pass in QEMU with BIOS and UEFI start-up (29 December). The HP and the MacBook are next.
 
 | Test | Program | Result |
 |---|---|---|
@@ -57,6 +67,11 @@ Tested in QEMU, 28 December 2026: all 15 tests pass (`R3TestAll; R3TestMore; R3T
 | tf | turns on single-step | debug trap, ended |
 | int3 | a breakpoint (ring 0 only gate) | protection fault, ended |
 | stkexec | puts an instruction on its stack and runs it | page fault (the stack is no-execute), ended |
+| gap, edge, past, wrap | bad pointers to write: a hole in its memory, across the end of a page, past the end, wrapping around | -14 (EFAULT) each |
+| fpbad | floating-point unit full, all its errors on, through timer ticks | printed, 42, system fine |
+| fpkeep | keeps pi in the floating-point unit across a system call | 3 |
+| kill | 128 endless programs ended from outside on every processor, then new programs in their memory | -4 each, no memory lost |
+| detach | programs nobody waits for, some finishing and some ended | all gone |
 
 Found on the way: a `$` in a comment hides the rest of a source file (CalicOS files are DolDoc
 documents, where `$` starts a command). Freeing pages from `MAllocAligned` faulted in the kernel after a program had
@@ -64,16 +79,15 @@ run, so all of a program's pages now come from one block, freed once.
 
 ## Task manager
 
-`TaskMgr.HC`, run with `TaskMgr;` in a terminal (load all three files into Adam first, so its
-handlers and names outlive the task that loaded them:
-`Adam("#include \"R3.HC\"\n#include \"R3Test.HC\"\n#include \"TaskMgr.HC\"\n");`).
+`TaskMgr.HC`, run with `TaskMgr;` in a terminal or from the System menu.
 Every task on every processor, refreshed each second: processor, name, ring, share of its
-processor over the last 1024 timer ticks (the timer wrapper notes who was running at each tick),
+processor over the last 1024 timer ticks (the timer notes who was running at each tick),
 and memory. Up/Down chooses, E ends the chosen task, Esc closes. A ring 3 program always stops; an
 old ring 0 task is asked to end, as Ctrl-Alt-X does. The system's own tasks can't be ended there.
 
 Tested in QEMU: a looping ring 3 program shows as ring 3, 100% of processor 1, and E ends it.
-It also showed an unnamed task using 97% of processor 0 while the desktop sits idle: to look into.
+The prototype once showed an unnamed task using 97% of processor 0 while idle; since
+then the idle task has its own name in the list, and an idle desktop shows it at 99.9%.
 
 - **No-execute:** the program's stack is marked as not code, when the processor supports it
   (checked with CPUID first: setting the bit on one that doesn't would itself fault).

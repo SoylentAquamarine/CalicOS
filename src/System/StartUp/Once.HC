@@ -31,7 +31,7 @@ switch (sys_boot_blk) {
 	  "Type Help; for help.\n";
     break;
   case 3:
-    "\nSAFE MODE: text screen, 1 CPU, 128 MB, no NVMe, no drivers.\n";
+    "\nSAFE MODE: text screen, 1 CPU, 128 MB, start-up disk and USB only, no drivers.\n";
     break;
   default:
     if (Bt(kbd.down_bitmap,SC_SHIFT)) gr_boot[0]=0;

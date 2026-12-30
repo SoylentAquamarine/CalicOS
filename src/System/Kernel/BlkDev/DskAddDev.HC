@@ -279,13 +279,14 @@ U0 BlkDevsInitAll()
     StreamDoc(kernel_cfg->add_dev);
     StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
   };
-  if ((BootOnSata || BootOnNVMe) && sys_boot_blk!=3)
+//Safe mode (3) mounts only the disk it was loaded from, and USB sticks.
+  if (BootOnSata || BootOnNVMe)
     AtaMoveOff;
-  if (BootOnSata && sys_boot_blk!=3) {
+  if (BootOnSata) {
     ahci_let0='C'; //We were loaded from a SATA disk: it is C, the stick comes after
     AhciMountAll;
   }
-  if (BootOnNVMe && sys_boot_blk!=3)
+  if (BootOnNVMe)
     NVKMountAll; //We were loaded from the NVMe: it is C, the stick comes after
   UsbMountAll; //Otherwise the stick we booted from takes C and D
   if (sys_boot_blk!=3 && !BootOnNVMe)

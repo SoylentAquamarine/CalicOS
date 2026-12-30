@@ -53,28 +53,33 @@ The processor has levels, called rings. Ring 0 can do anything. Ring 3 can only 
 Roadmap item 9 is these, in order (plan of 28 December 2026). Each is tested in QEMU, then on the
 HP and the MacBook, before the next.
 
+**29 December 2026: steps 2 to 8 are in the kernel** (`src/System/Kernel/Ring3.HC`), no longer a prototype
+loaded at start-up, and pass every test in QEMU with BIOS and UEFI start-up (`R3TestEvery` in
+`src/System/Ring3/R3Test.HC`, [ring 3 notes](ring3/README.md)). They stay open until the HP and the MacBook pass too;
+the prototype passed there on 28 December.
+
 1. [x] **Close kernel memory to ring 3.** Done 28 Dec 2026 (28adc8c), on the HP and the MacBook too. `tools/dev/Ring3Test.HC` in QEMU: before, ring 3 wrote kernel memory (+2); after, its first instruction is a page fault (+1), and the system carries on. CalicOS maps all memory once, the same address as the
    physical one, in 2 MB pages, every one marked as open to ring 3 (`0x87` in
    `Kernel/Mem/PageTables.HC`, `0x197` for the uncached device mappings in `MemPhysical.HC` and
    our `MmioMap`). The user bit goes from all of them. Check: everything still works, and
    CalicOS's own ring 3 demo (`Programs/Examples/Lectures/Ring3.HC`) now stops with a page fault.
-2. [~] **An address space for each ring 3 program.** Prototype working in QEMU (`src/System/Ring3/R3.HC`, one program at a time). Its own top-level page table, sharing the
+2. [~] **An address space for each ring 3 program.** In the kernel. Its own top-level page table, sharing the
    kernel's entries (still closed to ring 3), plus its own pages from 512 GB up, open to it. The
    task switcher loads it when it switches to that program, and the kernel's when it leaves.
-3. [~] **Into ring 3 and back.** Prototype working: `syscall` in, `sysret` out, using two empty halves of the segment table (see [ring 3 notes](ring3/README.md)). The task switcher can resume a program in ring 3. System calls
+3. [~] **Into ring 3 and back.** In the kernel: `syscall` in, `sysret` out, using two empty halves of the segment table (see [ring 3 notes](ring3/README.md)). The task switcher can resume a program in ring 3. System calls
    come in through `syscall` (the processor table entries reordered for it, as noted above).
-4. [~] **The first two system calls,** prototype working: a hand-written program prints "hello from ring 3" and exits. Linux's `write` (to the program's own window) and `exit`.
+4. [~] **The first two system calls,** in the kernel: a hand-written program prints "hello from ring 3" and exits. Linux's `write` (to the program's own window) and `exit`.
    A test program written by hand, a few bytes, prints a line and ends.
-5. [~] **A fault ends only that program:** prototype working for divide, bad instruction, protection and page faults. a page fault, a forbidden instruction, a divide by zero
+5. [~] **A fault ends only that program:** in the kernel, for every processor exception. a page fault, a forbidden instruction, a divide by zero
    in ring 3 ends that program with a message, and the rest carries on.
-6. [~] **Preemption for ring 3.** Prototype working in QEMU (`src/System/Ring3/R3.HC`). It also closes a hole: the kernel's timer handler would have resumed a ring 3 program in ring 0. When the timer interrupts a program that is in ring 3, the system
+6. [~] **Preemption for ring 3.** In the kernel. It also closes a hole: the kernel's timer handler would have resumed a ring 3 program in ring 0. When the timer interrupts a program that is in ring 3, the system
    moves on to the next task. That is always safe: a program in ring 3 holds none of the system's
    locks. Old ring 0 programs keep taking turns as now. Check: a ring 3 program that loops for
    ever doesn't hold up anything else on its core.
-7. [~] **A task manager.** Prototype working in QEMU (`src/System/Ring3/TaskMgr.HC`): processor, name, ring, processor share, memory; E ends a task. A window listing every task on every core: name, ring, how much of the
+7. [~] **A task manager.** Working in QEMU (`src/System/Ring3/TaskMgr.HC`, samples from the kernel): processor, name, ring, processor share, memory; E ends a task. A window listing every task on every core: name, ring, how much of the
    processor and memory it uses. An End button: always works for ring 3 programs, and as well as
    today (Ctrl-Alt-X) for old ones.
-8. [~] **Bad programs:** (found while building the prototype, 28 Dec 2026; both now handled in the prototype, [ring 3 notes](ring3/README.md):)
+8. [~] **Bad programs:** (found while building the prototype, 28 Dec 2026; both handled, [ring 3 notes](ring3/README.md):)
    - **FS and GS.** The kernel finds the running task through FS and the processor through GS.
      Ring 3 can load either (`mov fs` with the ring 3 data segment sets its base to 0), and the
      next interrupt then works on address 0. Fix: every entry from ring 3 (all 256 vectors, and
@@ -83,6 +88,10 @@ HP and the MacBook, before the next.
    - **Other ways into the debugger:** the trap flag (single step, vector 1) and unmasked SSE or
      x87 floating-point errors (19, 16) from ring 3 reach CalicOS's own handlers. They must end
      the program instead, like the four faults already handled.
+   - **Bad pointers** (found 29 Dec 2026): a pointer to `write` that wraps around, or one into a gap in the
+     program's memory, got past the check and would have faulted in the kernel. Every page is now checked.
+   - **Floating point** (29 Dec 2026): a program could leave the processor's floating-point unit full or with its
+     errors turned on, for the next interrupt handler to trip over. It now gets its own state, swapped on the way in and out.
    - Then: read kernel memory, use forbidden instructions, pass bad pointers, loop
    for ever. Each is stopped, and the system carries on.
 
