@@ -52,6 +52,7 @@ GDT_TR_RING3:	DU8	MP_PROCESSORS_NUM*16 DUP(0);
 #assert $$-SYS_KERNEL==sizeof(CKernel)-sizeof(CBinFile)
 
 //************************************
+BIOS_SLOT_FLAGS:: DU8 0; //Outside CKernel. UEFI bypasses this entry.
 CORE0_16BIT_INIT::
 //EAX is $LK,"SYS_BOOT_SRC",A="FF:::/System/Kernel/KStart16.HC,[SYS_BOOT_SRC]"$. (Val passed from boot blk, $LK,"BootHD",A="FF:::/System/Adam/Opt/Boot/BootHD.HC,BOOT_SRC_HARDDRV"$, $LK,"BootDVD",A="FF:::/System/Adam/Opt/Boot/BootDVD.HC,BOOT_SRC_DVD"$, & $LK,"BootRAM",A="FF:::/System/Adam/Opt/Boot/BootRAM.HC,BOOT_SRC_RAM"$.)
 	MOV	ECX,EAX
@@ -164,7 +165,15 @@ GET_RIP:	POP	BX
 	POP	U32 [SYS_BOOT_BLK]
 	POP	U32 [SYS_BOOT_SRC]	//See $LK,"BootHD",A="FF:::/System/Adam/Opt/Boot/BootHD.HC,BOOT_SRC_HARDDRV"$, $LK,"BootDVD",A="FF:::/System/Adam/Opt/Boot/BootDVD.HC,BOOT_SRC_DVD"$, & $LK,"BootRAM",A="FF:::/System/Adam/Opt/Boot/BootRAM.HC,BOOT_SRC_RAM"$.
 
-	CLD
+// Strip the slot bits before even the first menu reader. DVD passes a block
+// number here, so only a hard disk can carry these flags.
+	CMP	U32 [SYS_BOOT_SRC],BOOT_SRC_HARDDRV
+	JNE	@@45
+	MOV	AL,U8 [SYS_BOOT_BLK]
+	AND	AL,24
+	MOV	U8 [BIOS_SLOT_FLAGS],AL
+	AND	U8 [SYS_BOOT_BLK],0xE7
+@@45:	CLD
 	XOR	EAX,EAX
 	MOV	AX,CS
 	MOV	DS,AX

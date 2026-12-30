@@ -145,8 +145,13 @@ public Bool BootMHDIns(U8 drv_let,U8 *drv_lst=NULL)
       }
       CatPrint(menu_ptr,"\n\rSelection (1 in 5 s):");
 
+      // Only RAM is patched at boot. The FAT32 sector keeps its original A.
+      *BMHD2_VOLUME_SIZE(U32 *)=dv->size;
+      *BMHD2_COUNT_OFF(U16 *)=offset(CFAT32Boot.code)+(BHD_BLK_CNT-BHD_CODE);
+      *BMHD2_LBA_OFF(U16 *)=offset(CFAT32Boot.code)+(BHD_DAP_BLK-BHD_CODE);
       size=BMHD2_END-BMHD2_START;
-      FileWrite(BOOT_DIR_BOOTMHD2_BIN_C,BMHD2_START,size);
+      if (!FileWrite(BOOT_DIR_BOOTMHD2_BIN_C,BMHD2_START,size))
+	throw('BootMenu');
 
       if (!FileFind(BOOT_DIR_BOOTMHD2_BIN_C,&de,FUF_JUST_FILES))
 	"No Boot Loader Image\n";

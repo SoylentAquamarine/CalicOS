@@ -84,6 +84,7 @@ BMHD_HISTART:
 	MOV	AH,0x42
 	MOV	DL,U8 [BMHD_BIOS_DRV_NUM-BMHD_START]
 	INT	0x13
+	JC	BMHD_STOP //Never execute a partial menu. It can write slot records.
 
 	POP	AX	//ES
 	ADD	AX,BLK_SIZE/16
@@ -101,6 +102,9 @@ BMHD_HISTART:
 	DU8	0xEA;	//JMP BOOT_RAM_BASE:0000
 	DU16	0,BOOT_RAM_BASE/16;
 //Continues here $LK,"BMHD2_START",A="FF:::/System/Adam/Opt/Boot/BootMHD2.HC,BMHD2_START"$
+BMHD_STOP:
+	HLT
+	JMP	BMHD_STOP
 BMHD_END::
 #assert BMHD_END-BMHD_START<=440
 }

@@ -413,6 +413,7 @@ I64 NvIStage2(U8 lc,I64 sc,I64 sd,I64 c0,I64 d0)
     Free(b);
     return 0;
   }
+  *(b+(BMHD2_VOLUME_SIZE-BMHD2_START))(U32 *)=Let2Drv(lc)->size;
   a=b+(BMHD2_BLK_ARRAY-BMHD2_START);
   for (i=0;i<8;i++) {
     v=a[i];

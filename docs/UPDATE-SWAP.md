@@ -201,3 +201,89 @@ A is `C:/System` and B is `C:/SystemB`. While B runs, the name `System` in C's r
 **If the record can't be written** (write protection, an error, not the same when read back), the new system isn't tried, and A starts.
 
 **Computers with the old layout** have no record. Nothing changes for them until the first update.
+
+## BIOS startup and kernel locations
+
+The MBR reads the contiguous `0000Boot/BootMHD2.BIN.C` using its installed
+sector count. The menu takes C from entries 1 and 2 on the original BIOS
+drive. Entry 3 loads D directly and skips **all** slot I/O, including FAIL.
+On a standard BIOS start the FAT32 sector is at physical 0x7c00. The menu
+checks the BPB and installed volume size, then reads C+16 and C+24. Both
+legacy and damage use the unmodified A boot code. Equal valid sequences
+must match byte for byte. START and FAIL write only the opposite sector,
+then compare both reads with the expected pair. Only verified START passes
+the trial bit. BIOS EDD offers no portable cache flush. Readback cannot
+guarantee survival of a power loss with volatile write caching.
+
+The menu puts the digit plus 8 for B and 16 for a trial in byte 0x41 of
+the boot sector in RAM. BootHD passes it in BL. KStart16 separates those
+bits before publishing the menu choice to kernel code. DVD block numbers
+are untouched. UEFI still uses its own handoff.
+
+| Physical bytes | Use |
+|---|---|
+| 0x500–0x5ff | Unused by this chain |
+| 0x600–0x7ff, 0x800–0x9ff | Relocated MBR and downward stack, also used by the menu |
+| 0x1000–0x1bff | Relocated menu, six-sector ceiling. Only the file rounded up to sectors is read |
+| 0x2000–0x21ff, 0x2200–0x23ff | BootHD and its stack after the menu exits |
+| 0x3000–0x39ff | Left, right, proposed record, readback, extent. KStart16 later reuses 0x3000–0x31ff for its stack |
+| 0x7c00 onward | Menu, then partition boot sector, then kernel. Mapped kernels must end by 0x95000 exclusive |
+
+### Before enabling updates on a BIOS disk
+
+Use a matching BootHD, menu and MBR. BootMHDIns records BootHD's count
+and LBA field offsets and C's size in the menu. NvIStage2 adjusts the size
+and menu addresses on a fresh layout. A fresh installation needs no maps.
+The .C suffix requests contiguous allocation. Verify actual FAT chains,
+including the menu, before enabling updates. Never defragment these files.
+An older BIOS menu ignores the records, so upgrade it separately first.
+
+Reserve **C+8 for A and C+9 for B** on this FAT32 layout. Each is a
+separate 512-byte sector. Integers are little endian.
+
+| Byte | Size | Meaning |
+|---|---|---|
+| 0 | 8 | First sector relative to C, high word of 32 bits zero |
+| 8 | 2 | File length rounded up in sectors, zero means absent |
+| 10 | 1 | Slot number, 1 or 2 |
+| 11 | 1 | Zero |
+| 12 | 4 | FAT32 serial |
+| 16 | 16 | Same build ID as the slot record |
+| 32 | 476 | Zero |
+| 508 | 4 | Same CRC-32 as the slot record over the first 508 bytes |
+
+The menu checks identity, CRC, count and data-area bounds and patches
+only the RAM copy of BootHD. A missing trial extent leaves WANT pending.
+Missing active B falls back to A. Without a usable A map the original
+boot-sector extent is the last fallback. Keep that original run allocated
+and intact permanently, even after moving A. A fallback to the original
+kernel after later corruption may require rescue if the A folder has changed.
+BootHD reads the kernel after selection. A later I/O error can halt this
+boot, leaving START for rollback on the next one.
+
+### Updater order
+
+1. Verify the layout, reserved sectors and independently writable sectors.
+   In particular 8 and 9 may share a physical block on 512e disks. If a
+   torn write can damage adjacent sectors, do not enable this protocol.
+   Keep the original boot-sector kernel pinned, for example by retaining
+   its allocation under a separate permanent file from provisioning.
+   Write, flush and verify the initial A map before INIT.
+2. Serialize with verdicts and other updates. Require a settled record.
+   DROP any previous inactive ID and verify the change before reusing
+   that slot. Never change an active map, file or allocation.
+3. Finish the inactive folder and contiguous kernel on C and the matching
+   EFI kernel wherever required. Flush and verify contents, size, chain
+   and ownership of every sector. Keep the menu, MBR and VBR untouched.
+4. Write only the inactive map with the new build ID. Flush, reread and
+   compare the full sector. Verify the run against the file again. On
+   uncertainty stop and reread the records before resuming.
+5. Publish WANT last using the usual older-copy write and verification.
+   A cut before publication leaves the active extent unchanged. A cut
+   during publication can expose only a complete, verified trial or the
+   previous decision under the record's power-cut assumptions.
+
+Run `python3 -B tools/tests/bios_slot.py build/calicos-REV.raw` on a new
+build. It extracts the installed boot code into sparse test disks, runs
+SeaBIOS with overlays and compares the complete result with the expected
+disk for each case. The fake kernels stop at entry, before KStart16.
