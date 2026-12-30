@@ -1,15 +1,19 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 08:56)
+## Now (30 Dec 2026, 09:15)
 
-- **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image `calicos-8a687a2-loaderc`; and did Memory open on the HP?
+- **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 10
-- **Working on:** the Calico C compiler steps a pointer by the wrong size when a cast or `->` follows `++` or `--`
+- **Being tested:** Calico C 0.8, two compiler repairs (branch `claude/castfix`)
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 09:15. SanDisk written** with `calicos-8a687a2-loaderc` and read back: the same. The logs of its last start on the HP are kept; the start-up log says nothing about Memory.
+
+**30 Dec, 09:15. Calico C 0.8 written, full tests running.** The step after `++` and `--` with a cast or `->`, and a second fault found by its test: `v[i]+=1` crashed the compiler when `v` is an array of pointers.
 
 **30 Dec, 08:56. New stick image ready:** `calicos-8a687a2-loaderc`, old C loader. 20 of 20 checks, UEFI tests passed, and it installs to an empty NVMe disk in QEMU. Holds this computer's SSH keys: not to be shared.
 
