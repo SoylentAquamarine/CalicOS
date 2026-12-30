@@ -98,6 +98,8 @@ Needed first: video, sound, the ELF loader, and **USB game controllers**, which 
 
 ## Order
 
+While C is paused, start with the editor (4) for Calico C. The rest of this list is for when C comes back.
+
 1. Lua: proves that borrowed C programs work
 2. agnes with a free homebrew NES game: proves video, sound and controllers together
 3. TIC-80
