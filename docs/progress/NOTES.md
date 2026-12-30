@@ -16,8 +16,6 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
-**4. Commands for these notes.** *Asked by Steve, 30 Dec 17:47.* Please start `tools/notes.sh --wait` in the background, and tell Steve that it runs.
-
 **3. The HP's memory.** *Found by the planning chat; Steve asked for the cause, 30 Dec 17:46.* CalicOS uses about 146 MB of the HP's 7 GB. The cause and how to test a repair are at the top of the log in [MAIN.md](MAIN.md). Suggested: before the Update button, because that needs memory.
 
 **2. Merging.** *Steve said yes, 30 Dec 17:46.* ARM64 and SQLite may be merged into `main`, each when its tests and the normal start-up checks pass. Then the renaming (10b) can go on.
@@ -26,4 +24,4 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Done
 
-Nothing yet.
+**4. Commands for these notes.** Done 30 Dec, 17:50: the watch runs in the background, and Steve was told.
