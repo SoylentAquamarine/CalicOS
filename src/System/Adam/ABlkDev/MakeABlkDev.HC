@@ -3,6 +3,7 @@ Cd(__DIR__);;
 #include "ADskB"
 #include "DskPrt"
 #include "DiskRep"
+#include "PartEdit"
 #include "Mount"
 #include "DskChk"
 #include "FileMgr"

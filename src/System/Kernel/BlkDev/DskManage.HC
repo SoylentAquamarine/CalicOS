@@ -243,3 +243,45 @@ public Bool DiskOffline(U8 l,Bool eject=FALSE)
     BlkDevDel(bd);
   return ok;
 }
+
+//Caller holds the controller lock across validation and all table writes.
+public Bool DiskTableReady(CBlkDev *bd)
+{
+  CBlkDev *controller=bd,*b;
+  CDrv *d;
+  I64 i;
+  while (controller->lock_fwding) controller=controller->lock_fwding;
+  if (controller->owning_task!=Fs || bd->blk_size!=512 ||
+        bd->flags&(BDF_READ_ONLY|BDF_EJECTED|BDF_INIT_IN_PROGRESS) ||
+        (bd->type!=BDT_ATA && bd->type!=BDT_NVME)) return FALSE;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    b=&blkdev.blkdevs[i];
+    if (b->bd_signature==BD_SIGNATURE_VAL && b->file_dsk && b->lock_fwding==bd)
+      return FALSE;
+  }
+  for (i=0;i<DRVS_NUM;i++) {
+    d=&blkdev.drvs[i];
+    if (d->bd==bd && (d==Fs->cur_dv || d->owning_task ||
+          d==Let2Drv(blkdev.boot_drv_let,FALSE) ||
+          (blkdev.home_dir && d==Let2Drv('~',FALSE)) ||
+          Bt(&d->fat_blk_dirty,0) ||
+          (d->fs_type && !Bt(&d->fs_type,FStf_DISABLE))))
+      return FALSE;
+  }
+  return TRUE;
+}
+
+public Bool DiskTableWrite(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt,U8 *check)
+{//Flush before advancing to the next copy. Caller catches transport errors.
+  Bool (*xfer)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+  if (!DiskTableReady(bd) || blk<0 || cnt<1 || cnt>32 ||
+        blk>bd->max_blk || cnt-1>bd->max_blk-blk) return FALSE;
+  if (bd->type==BDT_ATA)
+    ATAWriteBlks(bd,buf,blk,cnt);
+  else {
+    xfer=bd->RAM_dsk;
+    if (!xfer || !(*xfer)(buf,blk,cnt,TRUE)) return FALSE;
+  }
+  return DiskSync(bd,FALSE) && DiskRead(bd,check,blk,cnt) &&
+        !MemCmp(buf,check,cnt*512);
+}
