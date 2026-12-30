@@ -185,7 +185,7 @@ U0 DwDraw(CTask *,CDC *dc)
   DwBox(dc,9,20,70,2,LTGRAY);
   DwMonitor(dc,DW_W/2,30);
 
-  DwGroup(dc,12,160,200,84,"Colours");
+  DwGroup(dc,12,160,200,92,"Colours");
   if (Gr32On)
     DwText(dc,22,180,BLACK,"Full colour");
   else
@@ -193,34 +193,34 @@ U0 DwDraw(CTask *,CDC *dc)
   for (i=0;i<16;i++)
     DwBox(dc,24+i*11,200,10,10,i);
   if (Gr32On)
-    DwText(dc,22,222,DKGRAY,"Older programs use these 16");
+    DwText(dc,22,222,DKGRAY,"For older programs");
   else
-    DwText(dc,22,222,DKGRAY,"Full colour needs a UEFI start");
+    DwText(dc,22,222,DKGRAY,"Full colour: start with UEFI");
 
-  DwGroup(dc,224,160,212,84,"Screen size");
+  DwGroup(dc,224,160,212,92,"Screen size");
   DwText(dc,234,174,BLACK,"Less");
-  DwText(dc,402,174,BLACK,"More");
-  DwSunken(dc,240,190,180,4,LTGRAY);
+  DwText(dc,392,174,BLACK,"More");
+  DwSunken(dc,240,196,180,4,LTGRAY);
   for (i=0;i<dw_n;i++) {
     x=240;
     if (dw_n>1) x=240+i*176/(dw_n-1);
-    DwBox(dc,x+1,204,1,4,BLACK);
+    DwBox(dc,x+1,210,1,4,BLACK);
   }
   x=240;
   if (dw_n>1) x=240+dw_sel*176/(dw_n-1);
-  DwRaised(dc,x-4,182,11,20);
+  DwRaised(dc,x-4,188,11,20);
   st=MStrPrint("%d by %d dots",dw_w[dw_sel],dw_h[dw_sel]);
-  DwText(dc,330-DwLen(st)/2,216,BLACK,"%s",st);
+  DwText(dc,330-DwLen(st)/2,222,BLACK,"%s",st);
   Free(st);
   if (dw_sel==dw_cur)
-    DwText(dc,234,230,DKGRAY,"In use now");
+    DwText(dc,234,238,DKGRAY,"In use now");
   else
-    DwText(dc,234,230,BLUE,"A new size takes a restart");
+    DwText(dc,234,238,BLUE,"A new size takes a restart");
 
-  DwText(dc,14,256,BLACK,"Display driver:");
-  DwText(dc,142,256,BLACK,"%s",DwDrvName);
+  DwText(dc,14,262,BLACK,"Display driver:");
+  DwText(dc,142,262,BLACK,"%s",DwDrvName);
 
-  DwText(dc,14,274,BLUE,"%s",dw_msg);
+  DwText(dc,14,278,BLUE,"%s",dw_msg);
   DwButton(dc,8,DW_H-30+8,"Help");
   DwButton(dc,DW_W-248,DW_H-30+8,"OK");
   DwButton(dc,DW_W-166,DW_H-30+8,"Cancel");
@@ -262,7 +262,7 @@ Bool DwClick(I64 x,I64 y)
     if (8<=x<84) WFHelpOpen(StrNew(DW_HELP));
     return FALSE;
   }
-  if (230<=x<430 && 178<=y<208 && dw_n>1) {
+  if (230<=x<430 && 184<=y<214 && dw_n>1) {
     dw_sel=ClampI64(((x-240)*(dw_n-1)+88)/176,0,dw_n-1);
     *dw_msg=0;
     return FALSE;
