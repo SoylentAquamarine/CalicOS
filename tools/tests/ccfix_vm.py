@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 from tools.tests.efi_vm import C_DRIVE, qemu, run  # noqa: E402
 
 LITERALS, STRINGS = 12000, 14000
-SOURCES = ("CcFix.HC", "CcFixA.HC", "CcFixB.HC", "CcStep.HC")
+SOURCES = ("CcFix.HC", "CcFixA.HC", "CcFixB.HC", "CcStep.HC", "CcReg.HC")
 
 GUEST = r'''
 U0 CfSerial(U8 *s)
@@ -184,6 +184,8 @@ def main():
     differ = sum(a != b for a, b in zip(one, two))
     report("5 two compiles give the same file", bool(one) and one == two,
            f"{len(one)} and {len(two)} bytes, {differ} differ")
+    # Printed last. A check that doesn't compile stops the rest, and nothing else would show it.
+    report("all of CcFix.HC ran", "CF bad 0" in log)
     print(f"{failed} failed" if failed else "all passed")
     return bool(failed)
 

@@ -163,7 +163,19 @@ I64 ICModr1(I64 r,CICType t2,I64 r2,I64 d2)
 	res.u8[1]++;
 	r2&=7;
       }
-      if (!d2 && r2!=REG_RBP) {
+      if (r2==REG_RSP) {//[RSP] and [R12] exist only with a SIB byte: base, no index
+	res.u8[3]=REG_RSP+REG_RSP<<3;
+	if (!d2) {
+	  res.u8[2]=4+r<<3;
+	  res.u8[0]=MODR_SIB_INDIRECT_REG;
+	} else if (I8_MIN<=d2<=I8_MAX) {
+	  res.u8[2]=0x44+r<<3;
+	  res.u8[0]=MODR_SIB_D8_INDIRECT_REG;
+	} else {
+	  res.u8[2]=0x84+r<<3;
+	  res.u8[0]=MODR_SIB_D32_INDIRECT_REG;
+	}
+      } else if (!d2 && r2!=REG_RBP) {
 	res.u8[2]=r<<3+r2;
 	res.u8[0]=MODR_INDIRECT_REG;
       } else if (I8_MIN<=d2<=I8_MAX) {

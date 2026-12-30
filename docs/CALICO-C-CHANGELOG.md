@@ -1,5 +1,14 @@
 # Calico C language and compiler changelog
 
+## Unreleased: pointers in R12
+
+- **A pointer kept in R12** (`I64 reg R12 *p`) now works. Every read and write through it used
+  another address, without a warning; the system usually hung. `[R12]`, like `[RSP]`, needs one
+  more byte (SIB) than the other registers, and `ICModr1` left it out. R13 was right already.
+  [Test](../tools/tests/ccfix/CcReg.HC): the same checks with a pointer in R14, R13 and R12.
+- **Not repaired:** `++*p` and `--*p` are compiled as `*++p` and `*--p`: the pointer moves and
+  the value stays. Write `(*p)++`. The original TempleOS compiler does the same.
+
 ## Calico C 0.8 (30 Dec 2026): steps and casts
 
 Found by the SQLite work. [Test](../tools/tests/ccfix/CcStep.HC), part of `tools/tests/ccfix_vm.py`.
