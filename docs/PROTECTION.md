@@ -114,6 +114,37 @@ Calico C programs call the kernel directly and share its memory, so they can't s
 3. Programs move over one at a time. What can't move is marked as an old program and needs the Owner's permission.
 4. The Calico C command line, drivers and compiler stay in ring 0 for the longest, perhaps always. That is the TempleOS part of CalicOS.
 
+### Old programs without a legacy mode
+
+Written on 30 December 2026, after a question from Steve: can the old games still run if nothing runs in ring 0 any more?
+
+**Yes, most of them, by moving them instead of making an exception for them.** Every old program is source code and is compiled when it starts. So the same source can be compiled against a different set of functions, with the same names, that ask the system instead of reaching into it. The game doesn't know the difference.
+
+Counted in `src/Games` that day, 55 source files:
+
+| What they do | Files | What it takes in ring 3 |
+|---|---|---|
+| Hand the window manager a drawing function (`draw_it`) | 33 | The main job. The kernel must never call into a program, so the program draws its own picture and hands that over |
+| Use their own task record (`Fs->`), for the window size and such | 37 | A copy of the harmless parts, inside the program's own memory |
+| Use other processors (`Spawn`, `JobQue`) | 22 | Threads that belong to the program |
+| Keep best scores in the registry | 14 | The new text settings, see [CONTROL-PANEL.md](CONTROL-PANEL.md) |
+| Use system-wide variables (screen, windows, keyboard) | 12 | One at a time |
+| Raw assembler, hardware ports, or the disk directly | **0** | Nothing. This is why it can work |
+
+The other old programs (`src/Programs`, 218 files) are harder: 11 use raw assembler and 4 use hardware ports. Those few are examples of how the machine works, and may never move.
+
+**Until a program has moved:** the ones that come with CalicOS may stay in ring 0. We have read them, they are in this repository, and the system checks that the file is exactly the one we shipped. A changed file, or any other program, doesn't get that. Nobody has to turn anything on, and nothing from outside gets in this way.
+
+Suggested, not decided: what happens to the few that can never move. Keep them on that list, or leave them out of a normal install.
+
+Order:
+
+1. [ ] The set of functions for drawing, keyboard, mouse, sound and time, in ring 3
+2. [ ] One simple game as the test, for example `TicTacToe.HC`, then a fast one, such as `Talons.HC`
+3. [ ] The list of trusted files, with their checksums
+4. [ ] The rest of the games
+5. [ ] The command line
+
 ### Check later
 
 Some processors have flaws that let ring 3 read kernel memory in spite of all this (Meltdown and its relatives). Check both machines, the 2009 MacBook Pro above all, before relying on ring 3 there against hostile programs.
