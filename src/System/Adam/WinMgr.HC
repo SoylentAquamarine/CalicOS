@@ -931,6 +931,47 @@ Bool WinDesktopMenu(CTask *task)
   return TRUE;
 }
 
+U8 *wmTermItems[4]={"Copy","Paste","Select all","Clear"};
+
+Bool WinTerminalMenu(CTask *task)
+{//Only the shell waiting for a command. Keep right-click links and macros.
+  CDoc *doc=DocPut(task);
+  CDocEntry *e;
+  I64 x,y,num=task->task_num,disabled=1,i;
+  Bool unlock,link;
+  if (!doc || doc!=DocDisplay(task) || doc->flags&DOCF_DONT_SHOW ||
+        task->draw_it || task->popup_task || !WinInside(ms.pos.x,ms.pos.y,task))
+    return FALSE;
+  unlock=DocLock(doc);
+  //Recalc can merge text entries, so keep coordinates instead of a pointer.
+  DocRecalc(doc,RECALCF_HAS_CURSOR);
+  x=doc->x;
+  y=doc->y;
+  WinCursorPosSet(task,ms.pos.x,ms.pos.y);
+  e=doc->cur_entry;
+  link=e!=doc && e->de_flags&(DOCEF_LINK|DOCEF_RIGHT_CB|DOCEF_RIGHT_MACRO|DOCEF_RIGHT_EXP);
+  if (!link) {
+    doc->x=x;
+    doc->y=y;
+    DocRecalc(doc,RECALCt_FIND_CURSOR);
+    e=doc->head.next;
+    while (e!=doc && !(e->type&DOCET_SEL)) e=e->next;
+    if (e!=doc) disabled=0;
+    if (!sys_clip_doc || sys_clip_doc->head.next==sys_clip_doc) disabled|=2;
+  }
+  if (unlock) DocUnlock(doc);
+  if (link) {
+    old_ms.rb=TRUE;
+    return TRUE;
+  }
+  WinFocus(task);
+  i=WinContextMenu(wmTermItems,4,disabled);
+  if (i>=0 && TaskValidate(task) && task->task_num==num &&
+        Bt(&task->task_flags,TASKf_CMD_LINE_PMT) && DocPut(task)==doc)
+    TaskMsg(task,0,MSG_WIN_CONTEXT,i,0,0);
+  return TRUE;
+}
+
 U0 WinMgrTask(I64)
 {
   CTask *task=Fs;
@@ -1209,6 +1250,8 @@ wmt_start:
 	    (!TaskValidate(sys_focus_task)||
 	    !Bt(&sys_focus_task->win_inhibit,WIf_FOCUS_TASK_MS_R))) {
 	if (!old_ms.rb && ms.rb) {
+          if (Bt(&task->task_flags,TASKf_CMD_LINE_PMT) && WinTerminalMenu(task))
+            goto wmt_start;
 	  if (WinCursorPosSet(task,ms.pos.x,ms.pos.y)) {
 	    old_ms.rb=TRUE;
 	    goto wmt_start;
