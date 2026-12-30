@@ -16,6 +16,7 @@ U0 EdUndoFilter(CDoc *doc)
 public extern U8 *SysLogSince(I64 *_pos);
 U0 ConFeed(CDoc *doc)
 {//The console, waiting at its prompt: put the new system messages above the line being typed.
+  Bool first=!con_pos;
   U8 *st=SysLogSince(&con_pos),*s,*d,*st2;
   CDocEntry *e,*ce;
   I64 col;
@@ -48,6 +49,18 @@ U0 ConFeed(CDoc *doc)
     Free(st2);
   }
   Free(st);
+  if (first) {//What opening the window left above the messages
+    DocLock(doc);
+    e=doc->head.next;
+    while (e!=doc && e!=doc->cur_entry && e->type_u8!=DOCT_NEW_LINE) {
+      ce=e->next;
+      DocEntryDel(doc,e);
+      e=ce;
+    }
+    if (e!=doc && e->type_u8==DOCT_NEW_LINE)
+      DocEntryDel(doc,e);
+    DocUnlock(doc);
+  }
   con_asked=0;
 }
 
