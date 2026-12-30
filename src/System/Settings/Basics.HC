@@ -268,6 +268,18 @@ U8 *SetAboutVer()
   return "?";
 }
 
+U8 *SetAboutRev()
+{//Which build this is: "KREV-abc1234" in the kernel, put there by tools/build.sh.
+  CHashExport *e=HashFind("kernel_rev",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  U8 *st;
+  if (e) {
+    st=e->val;
+    if (!StrNCmp(st,"KREV-",5))
+      return st+5;
+  }
+  return "unknown";
+}
+
 U0 SetAboutText(CDC *dc,I64 w,I64 y,I64 color,U8 *fmt,...)
 {//One line in the middle of a window w wide.
   U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
@@ -285,7 +297,7 @@ U0 SetAboutDraw(CTask *task,CDC *dc)
   dc->color=BLUE;
   GrRect(dc,0,0,w,task->pix_height);
   LogoDraw(dc,logo_big,LOGO_W,LOGO_H,(w-LOGO_W)/2,8);
-  SetAboutText(dc,w,y,WHITE,"CalicOS V%s",SetAboutVer);
+  SetAboutText(dc,w,y,WHITE,"CalicOS V%s, build %s",SetAboutVer,SetAboutRev);
   SetAboutText(dc,w,y+20,LTCYAN,"Based on TempleOS V%5.3f by Terry A. Davis",sys_os_version);
   SetAboutText(dc,w,y+36,LTCYAN,"(public domain, 2003-2017)");
   SetAboutText(dc,w,y+58,WHITE,"%d processors, %d of %d MB used, up %d min",
