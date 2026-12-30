@@ -93,9 +93,13 @@ public Bool Copy(U8 *src_files_find_mask,U8 *dst_files_find_mask=".")
 
 public Bool Move(U8 *f1,U8 *f2)
 {//Move files from one location to another or rename.
-  U8 *tmp;
+  U8 *tmp,*n1=StrLastOcc(f1,"/:"),*n2=StrLastOcc(f2,"/:");
   Bool res=FALSE;
-  if (FileSame(f1,f2)) {
+  if (n1) n1++; else n1=f1;
+  if (n2) n2++; else n2=f2;
+//The names first: the build's first stage moves the new kernel into place while it still runs
+//the seed kernel, which may not have FileSame yet.
+  if (!StrICmp(n1,n2) && FileSame(f1,f2)) {
     if (!StrCmp(f1,f2)) return FALSE;
 //Only the capitals change. For FAT it's one file, so go by way of another name.
     tmp=FileCaseTmp(f1);
