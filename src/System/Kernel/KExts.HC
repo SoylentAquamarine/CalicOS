@@ -62,6 +62,7 @@ extern I64 GetChar(I64 *_scan_code=NULL,Bool echo=TRUE,Bool raw_cursor=FALSE);
 extern I64 GetS(U8 *buf,I64 size,Bool allow_ext=TRUE);
 extern CHeapCtrl *HeapCtrlInit(CHeapCtrl *hc=NULL,
 	CTask *task=NULL,CBlkPool *bp);
+extern Bool ISOFileFind(CDrv *dv,I64 sector,U8 *name,CDirEntry *de,I64 flags);
 extern Bool ISOInit(CDrv *dv,I64 blk);
 extern Bool IsDbgMode();
 extern Bool IsDir(U8 *dir_name);

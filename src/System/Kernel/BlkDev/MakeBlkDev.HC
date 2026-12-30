@@ -17,6 +17,7 @@
 #include "FileSysRedSea"
 #include "FileSysFAT"
 #include "DskDirContext"
+#include "FileSysISO"
 #include "DskFind"
 #include "DskDirB"
 #include "DskFile"

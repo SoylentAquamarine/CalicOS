@@ -23,6 +23,11 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
   f->file_clus_num=INVALID_CLUS;
   full_name=FileNameAbs(filename);
   f->dv=Let2Drv(*full_name);
+  if (f->dv->fs_type==FSt_ISO9660 && StrOcc(flags,'w')) {
+    Free(full_name);
+    Free(f);
+    return NULL;
+  }
   if (f->dv->fs_type==FSt_REDSEA)
     contiguous=TRUE;
   if (contiguous) {
@@ -122,7 +127,8 @@ I64 FSetClus(CFile *f,I64 c,I64 blk,Bool read)
       }
       c=ClusBlkRead(dv,f->clus_buf,c,i);
     }
-  }
+  } else if (read)
+    c=ClusNumNext(dv,c); //Cached partial cluster may precede more reads.
   return c;
 }
 

@@ -11,6 +11,7 @@ Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE)
   I64 maxlen,cur_dir_clus=0;
   U8 *chg_to_buf,*new_cur_dir,*buf;
   CDrv *dv;
+  CDirEntry iso_de;
   Bool res=TRUE;
   if (!dirname)
     dirname="~";
@@ -57,6 +58,9 @@ Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE)
 	case FSt_REDSEA:
 	  res=RedSeaCd(buf,cur_dir_clus);
 	  break;
+        case FSt_ISO9660:
+          res=ISOFileFind(dv,cur_dir_clus,buf,&iso_de,FUF_JUST_DIRS);
+          break;
 	case FSt_FAT32:
 	  res=FAT32Cd(buf,cur_dir_clus);
 	  break;
@@ -102,7 +106,7 @@ Bool IsDir(U8 *dir_name)
 I64 Dir(U8 *files_find_mask,Bool full)
 {//List directory.
   CDirEntry *tmpde1=NULL,*tmpde2;
-  U8 *st;
+  U8 *st,*label;
   CDateStruct ds;
   I64 csize=0xFFFF,c=0xFFFF,res=0;
   tmpde1=FilesFind(files_find_mask);
@@ -144,10 +148,13 @@ I64 Dir(U8 *files_find_mask,Bool full)
 	  "%02d/%02d %02d:%02d %0*tX ",ds.mon,ds.day_of_mon,ds.hour,ds.min,
 		csize,tmpde1->size;
 	}
+        label=tmpde1->name;
+        if (Let2Drv(*tmpde1->full_name)->fs_type==FSt_ISO9660)
+          label=StrLastOcc(tmpde1->full_name,"/")+1;
 	if (tmpde1->attr & RS_ATTR_DIR)
-	  PutDirLink(tmpde1->name,tmpde1->full_name);
+	  PutDirLink(label,tmpde1->full_name);
 	else
-	  PutFileLink(tmpde1->name,tmpde1->full_name);
+	  PutFileLink(label,tmpde1->full_name);
 	'\n';
 	DirEntryDel(tmpde1);
 	tmpde1=tmpde2;

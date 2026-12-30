@@ -25,6 +25,9 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
 	  case FSt_REDSEA:
 	    res=RedSeaFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
 	    break;
+	  case FSt_ISO9660:
+	    res=ISOFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
+	    break;
 	  case FSt_FAT32:
 	    res=FAT32FileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
 	    break;
@@ -47,6 +50,9 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
 	  switch (Fs->cur_dv->fs_type) {
 	    case FSt_REDSEA:
 	      res=RedSeaFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
+	      break;
+	    case FSt_ISO9660:
+	      res=ISOFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
 	      break;
 	    case FSt_FAT32:
 	      res=FAT32FileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);

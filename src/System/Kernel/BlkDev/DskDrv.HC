@@ -277,6 +277,7 @@ Bool Drv(U8 drv_let)
   Fs->cur_dir=StrNew("/");
   switch (dv->fs_type) {
     case FSt_REDSEA:
+    case FSt_ISO9660:
     case FSt_FAT32:
       return TRUE;
     default:

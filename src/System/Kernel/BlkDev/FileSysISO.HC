@@ -1,232 +1,203 @@
-U0 Date2ISO1(CISO1Date *dst,CDate cdt)
+//One sector per cursor. The first (self) record gives the directory size.
+//Keep long names outside CDirEntry.name, which is part of the RedSea disk ABI.
+class CISOScan
 {
-  CDateStruct ds;
-  Date2Struct(&ds,cdt);
-  dst->year=ds.year-ISO1_BASE_YEAR;
-  dst->mon=ds.mon;
-  dst->day=ds.day_of_mon;
-  dst->hour=ds.hour;
-  dst->min=ds.min;
-  dst->sec=ds.sec;
-  dst->sec100=ds.sec100;
-}
+  I64 sector,left,pos,end;
+  U8 name[256],buf[DVD_BLK_SIZE],extra[DVD_BLK_SIZE];
+};
 
-CDate ISO1DateStruct2CDate(CISO1Date *dt)
-{
-  CDateStruct ds;
-  MemSet(&ds,0,sizeof(CDateStruct));
-  ds.day_of_mon=dt->day;
-  ds.mon=dt->mon;
-  ds.year=dt->year+ISO1_BASE_YEAR;
-  ds.sec100=dt->sec100;
-  ds.sec=dt->sec;
-  ds.min=dt->min;
-  ds.hour=dt->hour;
-  return Struct2Date(&ds);
-}
-
-Bool ISO1FromName(U8 *dst,U8 *src)
-{
-  I64 i,j,n;
-  MemSet(dst,0,CDIR_FILENAME_LEN);
-  n=*src++;
-  if (n==1 && !*src) {
-    *dst='.';
-  } else if (n==1 && *src==1) {
-    *dst='.';
-    dst[1]='.';
-  } else {
-    n>>=1;
-    j=0;
-    for (i=0;i<n;i++) {
-      src++;
-      if (*src==';')
-	break;
-      if (Bt(char_bmp_filename,*src)) {
-	if (j>=CDIR_FILENAME_LEN-1)
-	  return FALSE;
-	dst[j++]=*src++;
-      } else
-	return FALSE;
+I64 ISONM(CDrv *dv,CISOScan *s,U8 *p,I64 len)
+{//SUSP NM fragments, including a bounded chain of continuation areas.
+  I64 n=0,i,sector,off,bytes,hops=0;
+  while (len>=4) {
+    i=p[2];
+    if (i<4 || i>len || p[3]!=1 || !MemCmp(p,"ST",2))
+      break;
+    if (!MemCmp(p,"NM",2)) {
+      if (i<5 || p[4]&0xFE || n+i-5>255)
+        return 0;
+      MemCpy(s->name+n,p+5,i-5);
+      n+=i-5;
+      if (!p[4]) return n;
+    }
+    if (i==28 && !MemCmp(p,"CE",2)) {
+      sector=p[4](U32);
+      off=p[12](U32);
+      bytes=p[20](U32);
+      if (++hops>4 || sector>=dv->size/4 || off+bytes>DVD_BLK_SIZE ||
+            !BlkRead(dv,s->extra,sector*4,4))
+        return 0;
+      p=s->extra+off;
+      len=bytes;
+    } else {
+      p+=i;
+      len-=i;
     }
   }
-  return FileNameChk(dst);
+  return 0;
 }
 
-Bool ISO1CDirFill(CDirEntry *tmpde,CISO1DirEntry *de)
+Bool ISOName(CDrv *dv,CISOScan *s,U8 *r)
 {
-  Bool res;
-  MemSet(tmpde,0,sizeof(CDirEntry));
-  res=ISO1FromName(tmpde->name,&de->name_len);
-  tmpde->clus=de->loc.little;
-  tmpde->size=de->size.little;
-  tmpde->attr=FileAttr(tmpde->name);
-  if (de->flags & ISO1_ATTR_DIR)
-    tmpde->attr|=RS_ATTR_DIR;
-  tmpde->datetime=ISO1DateStruct2CDate(&de->date);
+  I64 i,j=0,n=r[32],c,start=33+n+1-(n&1);
+  U8 *p=r+33,*dst=s->name;
+  if (!n || 33+n>r[0] || (n==1 && *p<2))
+    return FALSE;
+  if (dv->iso_mode==2 && start<r[0])
+    j=ISONM(dv,s,r+start,r[0]-start);
+  if (!j) {
+    if (dv->iso_mode==1 && n&1) return FALSE;
+    for (i=0;i<n;) {
+      c=p[i++];
+      if (dv->iso_mode==1)
+        c=c*256+p[i++];
+      if (c==';') break;
+      if (c<128 || dv->iso_mode!=1)
+        dst[j++]=c;
+      else {//Joliet UCS-2BE to UTF-8
+        if (j>252 || 0xD800<=c<=0xDFFF) return FALSE;
+        if (c>=2048) {
+          dst[j++]=0xE0|(c>>12);
+          dst[j++]=0x80|((c>>6)&63);
+        } else
+          dst[j++]=0xC0|(c>>6);
+        dst[j++]=0x80|(c&63);
+      }
+    }
+    if (j && dst[j-1]=='.') j--;
+  }
+  dst[j]=0;
+  if (!j || *dst==' ' || dst[j-1]==' ' || *dst=='~' ||
+        !StrCmp(dst,".") || !StrCmp(dst,".."))
+    return FALSE;
+  for (i=0;i<j;i++)
+    if (dst[i]<32 || dst[i]==92 || StrOcc("/:;*?\"$$",dst[i]))
+      return FALSE;
+  return TRUE;
+}
+
+Bool ISONext(CDrv *dv,CISOScan *s,CDirEntry *de)
+{
+  U8 *r;
+  CDateStruct ds;
+  while (TRUE) {
+    if (s->pos>=s->end) {
+      if (!s->left || !s->sector || s->sector>=dv->size/4 ||
+            !BlkRead(dv,s->buf,s->sector*4,4))
+        return FALSE;
+      r=s->buf;
+      if (s->left<0) {
+        if (*r<34 || r[32]!=1 || r[33] || !(r[25]&2) ||
+              r[2](U32)+r[1]!=s->sector)
+          return FALSE;
+        s->left=r[10](U32);
+        if (s->left<34 || s->left>(dv->size/4-s->sector)*DVD_BLK_SIZE)
+          return FALSE;
+      }
+      s->sector++;
+      s->pos=0;
+      s->end=MinI64(s->left,DVD_BLK_SIZE);
+      s->left-=s->end;
+    }
+    r=s->buf+s->pos;
+    if (!*r)
+      s->pos=s->end;
+    else {
+      s->pos+=*r;
+      if (*r<34 || s->pos>s->end) return FALSE;
+      if (r[25]&0x80) return FALSE; //Do not expose the final extent alone.
+      if (!r[26] && !r[27] && ISOName(dv,s,r)) {
+        MemSet(de,0,sizeof(CDirEntry));
+        de->clus=r[2](U32)+r[1];
+        de->size=r[10](U32);
+        if (de->clus*4+(de->size+511)/512>dv->size) return FALSE;
+        MemCpy(de->name,s->name,MinI64(StrLen(s->name),CDIR_FILENAME_LEN-1));
+        de->attr=RS_ATTR_READ_ONLY;
+        if (r[25]&2) de->attr|=RS_ATTR_DIR;
+        if (1<=r[19]<=12 && 1<=r[20]<=31) {
+          MemSet(&ds,0,sizeof(CDateStruct));
+          ds.year=1900+r[18];
+          ds.mon=r[19];
+          ds.day_of_mon=r[20];
+          ds.hour=r[21];
+          ds.min=r[22];
+          ds.sec=r[23];
+          de->datetime=Struct2Date(&ds);
+        }
+        return TRUE;
+      }
+    }
+  }
+}
+
+CISOScan *ISOScanNew(I64 sector)
+{
+  CISOScan *s=CAlloc(sizeof(CISOScan));
+  s->sector=sector;
+  s->left=-1;
+  return s;
+}
+
+Bool ISOFileFind(CDrv *dv,I64 sector,U8 *name,CDirEntry *de,I64 flags)
+{
+  CISOScan *s=ISOScanNew(sector);
+  Bool res=FALSE;
+  while (ISONext(dv,s,de))
+    if (!StrCmp(name,s->name) &&
+          !(flags&FUF_JUST_DIRS && !(de->attr&RS_ATTR_DIR)) &&
+          !(flags&FUF_JUST_FILES && de->attr&RS_ATTR_DIR)) {
+      res=TRUE;
+      break;
+    }
+  Free(s);
   return res;
 }
 
-Bool ISO1FileFind(CDrv *dv,I64 cur_dir_clus,U8 *name,
-	CDirEntry *_res,I64 fuf_flags=0)
-{//$LK,"FUF_JUST_DIRS",A="MN:FUF_JUST_DIRS"$, $LK,"FUF_JUST_FILES",A="MN:FUF_JUST_FILES"$
-  CISO1DirEntry *isoptr,*buf;
-  U8 dname[CDIR_FILENAME_LEN];
-  Bool res=FALSE,unlock;
-  I64 i;
-  if (fuf_flags&~FUG_FILE_FIND)
-    throw('FUF');
-  DrvChk(dv);
-  if (dv->fs_type!=FSt_ISO9660)
-    PrintErr("Not ISO9660 Drv\n");
-  else
-    try {
-      unlock=DrvLock(dv);
-      isoptr=MAlloc(dv->spc<<BLK_SIZE_BITS);
-      ClusRead(dv,isoptr,cur_dir_clus,1);
-      if (isoptr->name_len==1 && !isoptr->name) {//curdir
-	i=(isoptr->size.little+dv->spc<<BLK_SIZE_BITS-1)/dv->spc<<BLK_SIZE_BITS;
-	buf=MAlloc(dv->spc<<BLK_SIZE_BITS*i);
-	ClusRead(dv,buf,cur_dir_clus,i);
-	Free(isoptr);
-      } else {
-	buf=isoptr;
-	i=1;
-      }
-      i*=dv->spc<<BLK_SIZE_BITS;
-      isoptr=buf;
-      while (i>0) {
-	if (!isoptr->len) {
-	  isoptr(U8 *)++;
-	  i--;
-	} else {
-	  ISO1FromName(dname,&isoptr->name_len);
-	  if (*dname) {
-	    if (!StrCmp(name,dname)) {
-	      res=ISO1CDirFill(_res,isoptr);
-	      if (res &&
-		    !(fuf_flags&FUF_JUST_DIRS &&
-		    !(_res->attr & RS_ATTR_DIR)) &&
-		    !(fuf_flags&FUF_JUST_FILES && _res->attr & RS_ATTR_DIR) )
-		goto iff_done;
-	      else
-		res=FALSE;
-	    }
-	  }
-	  i-=isoptr->len;
-	  isoptr(U8 *)+=isoptr->len;
-	}
-      }
-iff_done:
-      Free(buf);
-      if (unlock)
-	DrvUnlock(dv);
-    } catch
-      if (unlock)
-	DrvUnlock(dv);
-  return res;
-}
-
-U8 *ISO1FileRead(CDrv *dv,U8 *cur_dir,U8 *filename,I64 *_size,I64 *_attr)
+U8 *ISOFileRead(CDrv *dv,U8 *dir,U8 *name,I64 *size,I64 *attr)
 {
-  U8 *buf=NULL;
   CDirEntry de;
-  I64 c,blk_cnt,cur_dir_clus;
-  DrvChk(dv);
-  *_size=0;
-  *_attr=0;
-  if (dv->fs_type!=FSt_ISO9660)
-    PrintErr("Not ISO9660 Drv\n");
-  else
-    try {
-      DrvLock(dv);
-      cur_dir_clus=Name2DirClus(dv,cur_dir);
-      if (ISO1FileFind(dv,cur_dir_clus,filename,&de,FUF_JUST_FILES)) {
-	blk_cnt=(de.size+BLK_SIZE-1)>>BLK_SIZE_BITS;
-	buf=MAlloc(blk_cnt<<BLK_SIZE_BITS+1);
-	c=de.clus;
-	c=ClusBlkRead(dv,buf,c,blk_cnt);
-	buf[de.size]=0; //Terminate
-	*_size=de.size;
-	*_attr=FileAttr(de.name,de.attr);
-      }
-      DrvUnlock(dv);
-    } catch
-      DrvUnlock(dv);
+  U8 *buf;
+  I64 cnt;
+  if (!ISOFileFind(dv,Name2DirClus(dv,dir),name,&de,FUF_JUST_FILES))
+    return NULL;
+  cnt=(de.size+511)/512;
+  buf=MAlloc(cnt*512+1);
+  if (!BlkRead(dv,buf,de.clus*4,cnt)) {
+    Free(buf);
+    return NULL;
+  }
+  buf[de.size]=0;
+  *size=de.size;
+  *attr=de.attr;
   return buf;
 }
 
-Bool ISO1Cd(U8 *name,I64 cur_dir_clus)
-{
-  CDirEntry de;
-  if (Fs->cur_dv->fs_type!=FSt_ISO9660)
-    PrintErr("Not ISO9660 Drv\n");
-  else if (ISO1FileFind(Fs->cur_dv,cur_dir_clus,name,&de,FUF_JUST_DIRS))
-    return TRUE;
-  else {
-    "%s ",name;
-    PrintErr("File not found.\n");
-  }
-  return FALSE;
-}
-
-CDirEntry *ISO1FilesFind(U8 *files_find_mask,
-	I64 fuf_flags,CDirEntry *parent=NULL)
+CDirEntry *ISOFilesFind(U8 *mask,I64 flags,CDirEntry *parent=NULL,I64 depth=0)
 {
   CDrv *dv=Fs->cur_dv;
-  CISO1DirEntry *buf,*buf2,*isoptr;
-  I64 i,cur_dir_clus=Name2DirClus(dv,Fs->cur_dir);
-  CDirEntry *res=NULL,*tmpde;
-  if (fuf_flags&~FUG_FILES_FIND)
-    throw('FUF');
-  isoptr=MAlloc(dv->spc<<BLK_SIZE_BITS);
-  ClusRead(dv,isoptr,cur_dir_clus,1);
-  if (isoptr->name_len==1 && !isoptr->name) {//curdir
-    i=(isoptr->size.little+dv->spc<<BLK_SIZE_BITS-1)/dv->spc<<BLK_SIZE_BITS;
-    buf=MAlloc(dv->spc<<BLK_SIZE_BITS*i);
-    ClusRead(dv,buf,cur_dir_clus,i);
-    Free(isoptr);
-  } else {
-    buf=isoptr;
-    i=1;
+  CISOScan *s=ISOScanNew(Name2DirClus(dv,Fs->cur_dir));
+  CDirEntry *res=NULL,*de=MAlloc(sizeof(CDirEntry)),*a;
+  Bool recurse;
+  while (ISONext(dv,s,de)) {
+    de->parent=parent;
+    de->full_name=FileNameAbs(s->name);
+    recurse=Bt(&flags,FUf_RECURSE) && de->attr&RS_ATTR_DIR;
+    if (recurse || ((de->attr&RS_ATTR_DIR || !(flags&FUF_JUST_DIRS)) &&
+          FilesFindMatch(de->full_name,mask,flags))) {
+      de->next=res;
+      res=de;
+      if (recurse && depth<32 && de->clus!=dv->root_clus) {
+        for (a=parent;a && a->clus!=de->clus;a=a->parent);
+        if (!a && Cd(s->name)) {
+          de->sub=ISOFilesFind(mask,flags,de,depth+1);
+          Cd("..");
+        }
+      }
+      de=MAlloc(sizeof(CDirEntry));
+    } else
+      Free(de->full_name);
   }
-  buf2=buf;
-  i*=dv->spc<<BLK_SIZE_BITS;
-  while (i>0) {
-    if (!buf->len) {
-      buf(U8 *)++;
-      i--;
-    } else {
-      tmpde=MAlloc(sizeof(CDirEntry));
-      if (ISO1CDirFill(tmpde,buf)) {
-	tmpde->parent=parent;
-	if (Bt(&fuf_flags,FUf_RECURSE) && tmpde->attr&RS_ATTR_DIR &&
-	      *tmpde->name!='.') {
-	  tmpde->next=res;
-	  res=tmpde;
-	  tmpde->full_name=DirNameAbs(tmpde->name);
-	  if (Cd(tmpde->name)) {
-	    tmpde->sub=ISO1FilesFind(files_find_mask,fuf_flags,tmpde);
-	    Cd("..");
-	  }
-	} else {
-	  tmpde->full_name=FileNameAbs(tmpde->name);
-	  if ((tmpde->attr & RS_ATTR_DIR ||
-		!Bt(&fuf_flags,FUf_JUST_DIRS)) &&
-		!(Bt(&fuf_flags,FUf_RECURSE) &&
-		*tmpde->name=='.' && tmpde->attr&RS_ATTR_DIR) &&
-		FilesFindMatch(tmpde->full_name,files_find_mask,fuf_flags)) {
-	    tmpde->next=res;
-	    res=tmpde;
-	  } else
-	    DirEntryDel(tmpde);
-	}
-      } else
-	DirEntryDel(tmpde);
-      i-=buf->len;
-      buf(U8 *)+=buf->len;
-    }
-  }
-  Free(buf2);
+  Free(de);
+  Free(s);
   return res;
 }
