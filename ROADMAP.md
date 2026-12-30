@@ -116,7 +116,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
    - [x] A cat on the Start button instead of the temple
 10a. [ ] **Video, as far as it goes without chip drivers** (Steve, 30 December 2026). Straight after the standard window, because both change the same drawing code. Doom and the Atari emulator need the colours. Steps in [docs/VIDEO.md](docs/VIDEO.md#steps-in-order).
-   - [~] Full colour: the test picture is checked, and the lettering of the desktop, taskbar and window titles uses it (30 Dec, in QEMU). So do the icons of the desktop, the Start menu and Files. Left: the icons in Settings and Hardware, and the rest of the windows. Old programs keep their 16 colours
+   - [~] Full colour: the test picture is checked, and the lettering of the desktop, taskbar and window titles uses it (30 Dec, in QEMU). So do the icons of the desktop, the Start menu and Files. Settings and Hardware too. Left: the rest of the windows. Old programs keep their 16 colours
    - [ ] Higher resolution everywhere, the HP included. A size that doesn't work goes back by itself
    - [ ] Faster screen updates: redraw only what changed, and measure it
    - [ ] The Display page in the Control Panel, with its help page. A new size takes a restart, and the page says so
@@ -134,7 +134,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] Repair (found 30 Dec): a cast or `->` right after `++` or `--` steps the pointer by the wrong size, without a warning: `*(p++)(I32 *)`, `(++q)->b`. `*(v[i]+=1)(I32 *)` crashes the compiler. Examples in `tools/tests/sqlite/CastStep.HC` on the SQLite branch
    - [ ] The small missing pieces (step 1 there), then the larger ones (step 2). C mode (step 3) is paused with item 11
    - [ ] [For safety](docs/CALICO-C.md#for-safety): programs say what they need, and arrays that know their length
-   - [ ] The UEFI loader, M7 and M8 (M4 to M6 done 30 Dec 2026): see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
+   - [ ] The UEFI loader, M8 (M4 to M7 done 30 Dec 2026): see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
 11b. [ ] **SQLite in Calico C** (Steve, 29 December 2026). **On hold here: Steve plans and runs this one separately (30 December 2026). Don't start it.** Before anyone trusts it with real data: the storage code review in [File system review](#file-system-review). SQLite translated or rewritten in Calico C, not run as a C program. It must read and write normal SQLite files and give the same answers as the original. Very large, so it goes in small working steps. First one: create a table, insert, select, close and reopen. See [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md).
 11c. [ ] **Calico C programs in ring 3.** Needed because ELF is paused: today only a small hand-written test runs in ring 3. Design how a Calico C program is started there, what it may ask the system for, and its rights to files, network, windows and sound. Includes **permissions**: a program says what it needs, a window asks, an administrator answers (Steve, 30 December 2026; [design](docs/PROTECTION.md#programs-ask-an-administrator-answers)). Guest accounts, the browser and email depend on it. See [docs/PROTECTION.md](docs/PROTECTION.md#moving-old-programs-out-of-ring-0).
 12. [ ] **Settings files in `C:/etc`.** The main files are there since 28 December 2026. Left: one format, one shared set of functions, and a file for every setting. The old registry goes. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#where-settings-are-stored). After ring 3, so the locks on these files work from the start.
@@ -664,5 +664,5 @@ Steve's direction, 29 Dec 2026. Extend Calico C so CalicOS can build its entire
 - [x] M4. Port console, menu, files, graphics and boot variables and test before exit. Done in QEMU 30 Dec 2026 ([results](docs/CALICO-C-M4.md)).
 - [x] M5. Prepare the kernel and compare memory maps and handoff bytes.
 - [x] M6. Assemble and test the mode switch and boot the desktop in QEMU (30 Dec 2026, [details](docs/CALICO-C-M6.md)). Not yet on the HP or the MacBook.
-- [ ] M7. Build and install the loader in the offline QEMU stages.
+- [x] M7. Build and install the loader in the offline QEMU stages. (30 Dec 2026, [results](docs/CALICO-C-M7.md))
 - [ ] M8. Verify HP and Mac parity, retire the C loader and remove clang and lld from the build and build guide.

@@ -1,15 +1,21 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 08:29)
+## Now (30 Dec 2026, 08:49)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-c7e838d`, with the larger text and mouse selection, 19 of 19 checks); and did Memory open on the HP?
 - **Running in agents:** SQLite step 10
-- **Being built and tested together:** the UEFI loader step M7 (a normal build makes our own loader, without clang and lld) and the Settings window. After that a new stick image, still with the old C loader for the first hardware tests
+- **Being built and tested:** the new stick image, from main with `LOADER=c`: the old C loader, for the first hardware tests
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 08:49. M7 and the Settings window merged.** Tested together: 20 of 20 checks, UEFI tests, M4 49, M5 134, M6 141, M7 11, all passed.
+- *M7:* a normal build makes our UEFI loader inside CalicOS, without clang and lld. Both stages gave the same 103,936 bytes. `LOADER=c` still makes an image with the old C loader
+- *Installer:* repaired; installs to an empty NVMe and an empty SATA disk in QEMU, and both disks start alone
+- *Not tested:* the new loader on real hardware (M8). It needs the HP and the MacBook, with a good stick at hand
+- *Tidied, with Steve's yes:* 14 old disk images from `~/images`, 29 GB
 
 **30 Dec, 08:29. M7 handed in; its tests are being repeated here.**
 - *Found on the way:* **the installer in main does not compile** (its variable `ans` is also a system macro), so installing from any stick image so far may fail. Repaired in M7's branch, where an install to an empty NVMe and an empty SATA disk works in QEMU

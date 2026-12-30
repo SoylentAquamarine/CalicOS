@@ -62,7 +62,7 @@ Done on 28 December 2026: [screenshot](desktop/taskbar.png).
 The frame, title bar and buttons are drawn in **one place**, by the window manager. A program can't draw its own frame. That is what keeps all windows the same.
 
 - [ ] Terminal: this frame, white or dark inside, a clearer font. No CalicOS border, no scrolling title, no flashing colours
-- [ ] Files, Settings, Hardware, Display, Firewall and every other window of ours. `src/System/Settings/IconWin.HC` has its own copy of the drawing code: replace it with the shared one
+- [ ] Files, Settings, Hardware, Display, Firewall and every other window of ours. `src/System/Settings/IconWin.HC` uses the shared drawing code and has a scroll bar since 30 Dec 2026
 - [ ] Help pages and the editor
 - [ ] Menus and message boxes that CalicOS opens itself
 - [ ] Debugger and error windows. They must still work when the rest is broken, so keep a plain fallback there that only appears in a crash
