@@ -5,12 +5,17 @@ Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 1
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 05:47)
+## Now (30 Dec 2026, 06:35)
 
-- **Step 8 of 18 running** (Sonnet): the whole translation must compile in CalicOS, in memory and to a file
+- **Step 9 of 18 running** (Sonnet): numbers, printing and memory must give the same results as the original
 - **No database works yet.** The first working `SELECT` comes at step 13
 
 ## Log
+
+**30 Dec, 06:35. Step 8, all of it compiles, finished** (51 minutes). Repeated by the main session.
+- *110,249 lines of Calico C* in src/System/Sqlite on the branch, all from the converter; running it again gives exactly the same files
+- *Compiling* takes 0.7 s in memory; loading the finished file 0.1 s
+- *Bug found while checking:* two numbers in one printed line came out as `42|0`. In Calico C a cast around `p++` changes how far the pointer moves (4 bytes or 1, not 8). About 87 lines have that form. The converter must avoid it: first task of step 9
 
 **30 Dec, 05:47. Step 7, the converter for everything, finished** (37 minutes).
 - *All 2,087 functions* translate and pass the self-check, one by hand (the local time)

@@ -1,14 +1,16 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 06:24)
+## Now (30 Dec 2026, 06:35)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-77eda90`, 19 of 19 checks); and did Memory open on the HP?
-- **Running in agents:** UEFI loader step M6, SQLite step 8
+- **Running in agents:** SQLite step 9. UEFI loader step M6 is finished; all tests are being repeated on it together with main
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 06:35. M6 finished by its agent** (75 minutes): the Calico C loader starts CalicOS to the desktop in QEMU. Reviewed; not merged until the tests on the combined version pass. Not tried on the HP or the MacBook
 
 **30 Dec, 06:24. 10a started: full colour checked** in QEMU, with a window in front of it. The desktop also runs at 1024x768 and 1920x1080; times are in docs/VIDEO.md. No code changed
 
