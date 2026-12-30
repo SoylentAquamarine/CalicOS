@@ -91,8 +91,8 @@ public Bool DocEd(CDoc *doc,I64 dof_flags=0)
 	old_top =Fs->win_top, old_bottom=Fs->win_bottom,
 	old_left=Fs->win_left,old_right =Fs->win_right,
 	old_title_src=Fs->title_src;
-  Bool res,unlock;
-  U8 *old_task_title;
+  Bool res,unlock,named=FALSE;
+  U8 *old_task_title,*st;
   if (dof_flags&DOF_WIN_MAX)
     WinMax;
 
@@ -108,11 +108,15 @@ public Bool DocEd(CDoc *doc,I64 dof_flags=0)
   if (Fs->title_src!=TTS_LOCKED_CONST) {
     Fs->title_src=TTS_ED_FILENAME;
     DocTitleSet(Fs,doc);
+  } else if (!(doc->flags&DOCF_FORM) && StrCmp(doc->filename.name,blkdev.tmp_filename) &&
+	StrLen(doc->filename.name)+StrLen(old_task_title)+4<STR_LEN) {
+    //A window with a name of its own: the open file goes in front of it
+    st=StrLastOcc(doc->filename.name,"/");
+    if (st) st++;
+    else st=doc->filename.name;
+    StrPrint(Fs->task_title,"%s - %s",st,old_task_title);
+    named=TRUE;
   }
-  doc_e=DocPrint(bdoc,"$$DA-TRM-P+BD+RD+CX+IV,LEN=STR_LEN-1,"
-	"A=\"%%s...\",SCX=16$$");
-  doc_e->data=&Fs->task_title;
-  DocDataFmt(bdoc,doc_e);
 
   if (doc->flags & DOCF_ALLOW_UNDO) {
     DocPrint(bdoc,"$$CM+BY+LX+NC,1,1$$");
@@ -190,7 +194,8 @@ public Bool DocEd(CDoc *doc,I64 dof_flags=0)
   if (Fs->title_src!=TTS_LOCKED_CONST) {
     Fs->title_src  =old_title_src;
     StrCpy(Fs->task_title,old_task_title);
-  }
+  } else if (named)
+    StrCpy(Fs->task_title,old_task_title);
   Free(old_task_title);
   DocDel(bdoc);
   if (dof_flags&DOF_SIZE_MIN) {
