@@ -70,6 +70,7 @@ U0 PrsExpression2(CCmpCtrl *cc,I64 *_max_prec,CPrsStk *ps)
   CHashClass *tmpc;
   CMemberLst *local_var;
   CArrayDim *tmpad=NULL;
+  CHashFun *assign_fun=NULL;
 
   goto pe_unary_term1;
   while (TRUE) {
@@ -185,6 +186,10 @@ pe_do_binary_op:
 	    break;
 	}
 	if (cc->flags & CCF_FUN_EXP) {
+          if (cc->flags&CCF_EFI && cur_op.u16[0]==IC_ASSIGN) {
+            EfiCheckPointer(cc,assign_fun,ps->stk2[ps->ptr2]);
+            assign_fun=ps->stk2[ps->ptr2];
+          }
 	  ps->ptr2--;
 	  cc->flags&=~CCF_FUN_EXP;
 	}
@@ -257,6 +262,15 @@ pe_pop_all2:
     }
   }
 pe_done:
+  if (assign_fun) {
+    if (cc->flags&CCF_FUN_EXP)
+      EfiCheckPointer(cc,assign_fun,ps->stk2[ps->ptr2]);
+    else if (assign_fun->flags&FSF_EFIAPI) {
+      tmpi=cc->coc.coc_head.last->last;
+      if (tmpi->ic_code!=IC_IMM_I64 || tmpi->ic_data)
+        LexExcept(cc,"Expected typed efiapi pointer or zero at ");
+    }
+  }
   if (_max_prec)
     *_max_prec=max_prec;
 }
@@ -391,6 +405,9 @@ I64 PrsFunCall(CCmpCtrl *cc,CPrsStk *ps,Bool indirect,CHashFun *tmpf)
   CCodeMisc *cm;
   CIntermediateCode *tmpi;
 
+  if (cc->flags&CCF_EFI && (!tmpf || !cc->htc.fun ||
+        cc->flags&CCF_ASM_EXPRESSIONS))
+    LexExcept(cc,"Expected project call in EFI body at ");
   if (!tmpf) {
     if (cc->token==TK_CHAR_CONST) {
       if (!(tmpf=HashFind("PutChars",cc->htc.hash_table_lst,HTT_FUN)))
@@ -470,6 +487,10 @@ I64 PrsFunCall(CCmpCtrl *cc,CPrsStk *ps,Bool indirect,CHashFun *tmpf)
       if (!PrsExpression(cc,NULL,FALSE,ps))
 	throw('Compiler');
       else {
+        if (cc->flags&CCF_EFI && tmpm->flags&MLF_FUN &&
+              cc->flags&CCF_FUN_EXP)
+          EfiCheckPointer(cc,tmpm->fun_ptr-tmpm->fun_ptr->ptr_stars_cnt,
+                ps->stk2[ps->ptr2]);
 	COCPush(cc);
 	cc->pass=0;	 OptPass012(cc);
 	cc->pass=1; tmpi=OptPass012(cc);
@@ -555,7 +576,9 @@ I64 PrsFunCall(CCmpCtrl *cc,CPrsStk *ps,Bool indirect,CHashFun *tmpf)
   if (Bt(&tmpf->flags,Ff_INTERNAL))
     ICAdd(cc,tmpf->exe_addr,0,tmpf->return_class);
   else {
-    if (indirect)
+    if (tmpf->flags&FSF_EFIAPI)
+      ICAdd(cc,IC_CALL,EfiOutbound(cc,tmpf,indirect),tmpf->return_class);
+    else if (indirect)
       ICAdd(cc,IC_CALL_INDIRECT,
 	    (argc_cnt+tmpf->arg_cnt)<<3,tmpf->return_class);
     else if (Bt(&tmpf->flags,Cf_EXTERN)) {
@@ -649,6 +672,10 @@ I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 		    ICAdd(cc,IC_IMM_I64,
 			  tmpf->exe_addr,cmp.internal_types[RT_PTR]);
 		}
+                if (cc->flags&CCF_EFI) {
+                  PrsPush2(ps,tmpf);
+                  cc->flags|=CCF_FUN_EXP;
+                }
 		cc->abs_cnts.c_addres++;
 		Lex(cc);
 		return PE_MAYBE_MODIFIERS;
@@ -1033,7 +1060,10 @@ I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
       if (fun_ptr) {
 	PrsPopDeref(ps);
 	Bts(&cc->flags,CCf_FUN_EXP);
-	PrsPush2(ps,fun_ptr);
+        if (cc->flags&CCF_EFI)
+          PrsPush2(ps,fun_ptr-fun_ptr->ptr_stars_cnt);
+        else
+	  PrsPush2(ps,fun_ptr);
 	cm=COCMiscNew(cc,CMT_HASH_ENTRY);
 	cm->h=fun_ptr;
       }

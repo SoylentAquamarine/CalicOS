@@ -1,10 +1,23 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.3 (29 Dec 2026, M2 EFI preview, implemented, untested in guest)
+
+- [EfiCompile](../src/System/Help/EfiApi.DD) accepts classes, functions and
+  the contextual `efiapi` qualifier for fixed integer and pointer calls.
+  Generated Microsoft x64 adapters let native bodies call firmware and
+  receive callbacks. Typed assignment mismatches are errors.
+- [Hello](../src/System/Boot/UEFI/Hello.HC) queries GetMemoryMap before
+  OutputString. [BadAbi](../src/System/Boot/UEFI/BadAbi.HC) must fail.
+  The M1 assembly example remains available as HelloAsm.HC.
+- Native source, binaries, kernel records and seed inputs are unchanged.
+  Rebuild and reboot into the new compiler before compiling M2 source.
+  Existing assembly projects require no migration.
+
 ## Calico C 0.2 (29 Dec 2026, M1 EFI preview)
 
 - Added [EfiCompile](CALICO-C-M1.md) for a freestanding x64 assembly
   translation unit. It writes PE32+ sections and DIR64 relocations so
-  firmware can run [Hello](../src/System/Boot/UEFI/Hello.HC) without
+  firmware can run [Hello](../src/System/Boot/UEFI/HelloAsm.HC) without
   the native module loader.
 - Existing syntax, native output format and calling conventions are
   unchanged. Build with the existing seed and boot the rebuilt compiler

@@ -284,7 +284,7 @@ U0 PrsArrayDims(CCmpCtrl *cc,I64 mode,CArrayDim *dim)
 
 CHashClass *PrsType(CCmpCtrl *cc,CHashClass **_tmpc1,
   I64 *_mode,CMemberLst *tmpm,U8 **_ident,CHashFun **_fun_ptr,
-  CHashExport **_tmpex,CArrayDim *tmpad,I64 fsp_flags)
+  CHashExport **_tmpex,CArrayDim *tmpad,I64 fsp_flags,I64 *_decl_flags=NULL)
 {
   I64 k,ptr_stars_cnt,mode=*_mode;
   CHashClass *tmpc1=*_tmpc1,*tmpc2;
@@ -318,6 +318,16 @@ CHashClass *PrsType(CCmpCtrl *cc,CHashClass **_tmpc1,
     goto pt_start;
   }
 
+  if (cc->flags&CCF_EFI && cc->token==TK_IDENT &&
+        !StrCmp(cc->cur_str,"efiapi")) {
+    fsp_flags|=FSF_EFIAPI;
+    Lex(cc);
+    if (cc->token!='(') {
+      if (!_decl_flags)
+        LexExcept(cc,"Expected efiapi function pointer at ");
+      *_decl_flags=fsp_flags;
+    }
+  }
   if (cc->token=='(') {
     if (Lex(cc)!='*')
       LexExcept(cc,"Expecting '*' at ");

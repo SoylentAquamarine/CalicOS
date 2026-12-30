@@ -1,0 +1,25 @@
+$WW,1$$FG,5$$TX+CX,"EFI calls in Calico C"$$FG$
+
+Use a rebuilt compiler and a trusted project. At the command line run
+
+$FG,2$EfiCompile("::/System/Boot/UEFI/Hello.HC","::/Temp/Hello.EFI");$FG$
+
+Zero means success. A failed compile can leave an older output file. Boot the result as EFI/BOOT/BOOTX64.EFI on a scratch x64 firmware volume.
+
+Only EfiCompile recognizes $FG,2$efiapi$FG$ between the return type and the name or pointer declarator. Mark firmware entries, callbacks and protocol slots. Ordinary helpers use the native convention.
+
+$FG,2$U64i efiapi Twice(U64i x)
+{
+  return x+x;
+}
+
+U64i UseCallback()
+{
+  U64i efiapi (*fn)(U64i value);
+  fn=&Twice;
+  return (*fn)(21);
+}$FG$
+
+Use fixed integer or pointer arguments and an integer, pointer or U0 return. Match the convention and signature when assigning function pointers. Declare local pointers first, then assign them. Variadic calls, defaults, floating point and by-value classes are unsupported at the firmware boundary.
+
+Use primitive types such as U64i and U16i. Define functions before use. Keep data and the EFI_RO, EFI_RW and EFI_BSS boundaries in top-level asm blocks. The default entry is EFI_MAIN. See $LK,"typed Hello",A="FL:::/System/Boot/UEFI/Hello.HC,1"$ and $LK,"assembly Hello",A="FL:::/System/Boot/UEFI/HelloAsm.HC,1"$.
