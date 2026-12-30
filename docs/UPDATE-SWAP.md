@@ -47,7 +47,7 @@ A tool records every block written during an update, then makes the disk as it w
 
 ## Order
 
-1. [ ] The power-cut test tool
+1. [x] The power-cut test tool (`tools/tests/power_cut.py`, 30 December 2026)
 2. [ ] The record: reading and writing it, with tests
 3. [ ] The kernel shows the chosen system as `/System`
 4. [ ] UEFI loader: choose, mark the try, tell the kernel
@@ -59,10 +59,18 @@ A tool records every block written during an update, then makes the disk as it w
 
 Where do A and B go?
 
-| | Two partitions of their own | Two folders on C |
+| | Two folders on C | Two partitions of their own |
 |---|---|---|
-| A fault or lost power while filling B | Can't touch A | Can damage C's file table, and so A too |
-| HP and MacBook | Need a new install, which erases the disk | No new install |
-| Size | About 1 GB each | About 40 MB each |
+| Power lost while filling B | A untouched in all 2,301 cuts tested (below) | Can't touch A |
+| A disk or a CalicOS fault that ruins C's file table | Both are gone; D, the rescue copy, still starts | A may survive |
+| HP and MacBook | No new install | A new install, which erases the disk |
+| Space | About 40 MB each | About 1 GB each |
 
-Suggested: two partitions of their own.
+**Suggested: two folders on C.** Partitions were suggested first, on 30 December, because a cut might ruin C's file table. Then it was measured, in QEMU with a SATA disk:
+
+- *Saving, replacing and deleting files:* all 1,865 moments checked. No file damaged. Left behind: lost space, the two copies of the file table differing for a moment, twice a piece of a name
+- *Copying the whole system folder:* 2,301 of 11,505 moments checked. Everything damaged was in the new copy, which an update that didn't finish throws away
+
+Not tested yet: a disk that loses writes it hadn't finished, NVMe and USB, and real hardware.
+
+**To repair first,** both found by this test: a new folder is listed before its contents are on the disk, and a growing folder can be linked to a cluster that isn't reserved yet. The second can hit any folder.
