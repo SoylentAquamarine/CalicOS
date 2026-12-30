@@ -3,12 +3,18 @@
 ## Now (30 Dec 2026, 04:53)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M5, SQLite step 6, repair of Calico C faults.
+- **Running in agents:** UEFI loader step M5, SQLite step 7, repair of Calico C faults.
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
-- **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
+- **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages
 
 ## Log
+
+**30 Dec, 05:08. Files window: drag and drop, and two faults repaired** (main session, tried by mouse in QEMU; no full build yet)
+- *Drag and drop didn't exist* in the new window, only in the old file manager; the roadmap called it "not yet tried". Now: drag onto a folder, a drive or Up, then choose Move, Copy or Cancel
+- *A double-click closed the window* instead of opening the folder. The window manager turns every double-click into Esc, a TempleOS habit. Repaired in Files and in the Packet Viewer. The first attempt was wrong (the Esc comes when the button goes up, not down)
+- *Nothing could be copied from a CD* or another read-only disc, because the copy also asked for permission to write there
+- *A folder of 3,000 files* opens and scrolls well. Making 3,000 files one by one is very slow, stopped after more than a minute: a point for later
 
 **30 Dec, 04:53. UDF discs and UEFI step M4 merged into main.** One build with both: 19 of 19 checks and all UEFI compiler tests pass. Images still start with the old loader; nothing changes for the HP or the Mac. With this, the five jobs left by Codex are all in main
 

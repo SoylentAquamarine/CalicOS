@@ -5,13 +5,19 @@ Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 1
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 04:10)
+## Now (30 Dec 2026, 05:08)
 
-- **Step 5 done: the translation can go on.** The largest risk is cleared: our compiler handles one function of 9,000 lines
-- **Step 6 running** (Sonnet): the converter, first part, with the small files (text, numbers, hashing)
-- **No database code exists yet.** The first working `SELECT` comes at step 13 of 18
+- **Step 7 of 18 running** (Sonnet): the converter for everything
+- **Then step 8:** the whole translation must compile in CalicOS
+- **No database code exists yet.** The first working `SELECT` comes at step 13
 
 ## Log
+
+**30 Dec, 05:08. Step 6, the converter part 1, finished** (47 minutes) and repeated by the main session with other random numbers: 34,441 comparisons with the original, 0 differences.
+- *Works:* text, numbers, hashing, bit sets, random numbers, row sets, translated by the converter without any hand-written replacement
+- *2,066 of all 2,087 functions* get through the converter with its self-check. Converted, not yet compiled or run. The other 21 need special rules
+- *The comparison found three mistakes in the converter,* all repaired; one would have been very hard to find later
+- *Step 7 started* (Sonnet): the last 21 functions, all tables and declarations
 
 **30 Dec, 04:10. Step 5, the language probe, finished** in 35 minutes; both parts repeated by the main session with the same results.
 - *The 9,000-line function* (200 cases, 300 variables, 400 jumps): right answer, compiled in 0.2 s in memory and 0.7 s to a file
