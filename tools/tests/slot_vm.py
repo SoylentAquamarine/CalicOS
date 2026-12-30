@@ -21,6 +21,7 @@ from tools.tests import slot_rec as sr  # noqa: E402
 FW = Path("/usr/share/edk2/x64")
 C, ESP = 63, 616448
 ENV = dict(os.environ, MTOOLS_SKIP_CHECK="1")
+MARK = b"//Boot menu digit, passed by"
 SAY = b'\nFileWrite("::/Logs/Ran.TXT","%s",1);\n'
 
 
@@ -49,16 +50,23 @@ def prepare(image, raw, bad):
         top = Path(d) / "System"
         once = top / "StartUp/Once.HC"
         text = once.read_bytes()
-        once.write_bytes(text + SAY % b"A")
+        if text.count(MARK) != 1:
+            raise RuntimeError("Once.HC has changed: no place for the marker")
+        once.write_bytes(text.replace(MARK, SAY % b"A" + MARK))
         run("mcopy", "-o", "-i", c, once, "::/System/StartUp/Once.HC")
-        once.write_bytes(text + SAY % b"B")
+        once.write_bytes(text.replace(MARK, SAY % b"B" + MARK))
         if bad:
             (top / "Desktop/Classic.HC").write_bytes(b"This is no program;\n")
         top.rename(Path(d) / "SystemB")
         run("mcopy", "-s", "-Q", "-i", c, Path(d) / "SystemB", "::/")
+    # The finished image is marked for a USB stick. Here it is a SATA disk, as after an install.
     kernel = run("mtype", "-i", esp, "::/Kernel.BIN.C")
+    if b"CALICOS-DEV-USB!" not in kernel:
+        raise RuntimeError("the kernel has no mark for its disk")
+    kernel = kernel.replace(b"CALICOS-DEV-USB!", b"CALICOS-DEV-SATA")
     for drive in (c, esp):
-        run("mcopy", "-o", "-i", drive, "-", "::/KernelB.BIN.C", data=kernel)
+        for file in ("Kernel.BIN.C", "KernelB.BIN.C"):
+            run("mcopy", "-o", "-i", drive, "-", "::/" + file, data=kernel)
     serial, pair = record(raw)
     pair = list(pair)
     for step in ((sr.INIT, sr.A, b"A"*16), (sr.WANT, sr.B, b"B"*16)):
@@ -80,9 +88,19 @@ def start(raw, folder, seconds, until=None):
          "-drive", f"if=pflash,format=raw,file={folder}/vars.fd",
          "-drive", f"id=d,if=none,format=raw,file={raw}", "-device", "ide-hd,drive=d,bus=ide.0"])
     try:
-        began = time.time()
+        began = seen = time.time()
         while time.time() - began < seconds and vm.poll() is None:
             time.sleep(3)
+            # QEMU's firmware sometimes (7 of 36 starts, 30 Dec 2026) stops after clearing the screen,
+            # before it loads anything of ours. Only that is reset here: a loader that has begun
+            # and then hangs must fail the test.
+            out = (folder / "serial").read_bytes() if (folder / "serial").exists() else b""
+            if out.rfind(b"\x1b[8;042;160t") <= out.rfind(b"BdsDxe: starting"):
+                seen = time.time()
+            elif time.time() - seen > 15:
+                print(f"{folder.name}: the firmware hung before our loader; reset", flush=True)
+                run("socat", "-t1", "-", f"unix-connect:{folder}/m.sock", data=b"system_reset\n", ok=False)
+                seen = time.time()
             if until and until(state(raw), who(raw)):
                 time.sleep(3)
                 break

@@ -38,9 +38,10 @@ U0 SlotDogStop()
 
 U0 SlotWatchTask(I64)
 {
-  Bool (*verdict)(Bool good)=SlotFun("SlotVerdict");
+  Bool (*verdict)(Bool good);
   U8 *why=NULL;
   F64 end=tS+SLOT_WAIT;
+  verdict=SlotFun("SlotVerdict");
   while (tS<end) Sleep(500);
   if (slot_bad || !desktop_drawn) why="the desktop didn't start";
   else if (!SlotDiskOk) why="the disk can't be written";
@@ -58,7 +59,8 @@ U0 SlotWatchTask(I64)
 
 U0 SlotWatch()
 {
-  I64 (*trying)()=SlotFun("SlotTrying");
+  I64 (*trying)();
+  trying=SlotFun("SlotTrying");
   if (trying && (*trying)()) {
     SysLog("Update: trying the new system\n");
     Spawn(&SlotWatchTask,NULL,"Update");

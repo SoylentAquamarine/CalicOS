@@ -841,7 +841,7 @@
   "System/StartUp/BootLog.HC": {"what": "Saves startup messages for later inspection"},
   "System/StartUp/NetBoot.HC": {"what": "Starts networking and enables SSH when keys are present"},
   "System/StartUp/Once.HC": {"what": "Moves older personal settings to their new location"},
-  "System/StartUp/SlotWatch.HC": {"what": "Watches a new version of the system for two minutes, and goes back if it fails"},
+  "System/StartUp/SlotWatch.HC": {"what": "Goes back to the old system if a new one fails"},
   "System/Tests/OSTestSuite.HC.Z": {"what": "Runs examples automatically to check system behaviour"},
   "System/Tests/Tour/Tour.IN.Z": {"what": "Offers a menu of guided CalicOS lessons"},
   "System/Tests/Tour/Tour1.IN.Z": {"what": "Shows how to open help with F1"},
