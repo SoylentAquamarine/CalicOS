@@ -184,6 +184,7 @@ U0 KMain()
   BlkDevsInitAll;
   "DskChg(':');\n";
   DskChg(':');
+  SlotStart;
   #exe {
     StreamPrint("HomeSet(\"%s\");\n"
 	  "blkdev.ins_base0=%d;blkdev.ins_base1=%d;blkdev.ins_unit =%d;\n",

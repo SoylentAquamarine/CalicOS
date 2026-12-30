@@ -34,6 +34,8 @@ public I64 *gr_boot=gr_boot_none;
 CHashExport *gr_boot_sym=HashFind("boot_screen",adam_task->hash_table,HTT_EXPORT_SYS_SYM);;
 if (gr_boot_sym) gr_boot=gr_boot_sym->val;;
 
+public Bool desktop_drawn=FALSE;	//By the desktop itself: BootDesktopReady is also called when it fails
+
 public U0 BootDesktopReady()
 {//Called at the end of the first desktop draw, before the driver presents that frame.
   if (gr_boot[1]) {

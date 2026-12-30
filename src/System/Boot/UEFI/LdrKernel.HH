@@ -42,6 +42,10 @@
 // before them is the zero that ends the table.
 #define LDR_E820_MAX            45
 #define LDR_E820_INFO           46
+// CLdrEfiInfo.mode, also copied when GOP is absent (sig zero).
+// Bits 0..2 remain video flags. Older loaders imply A and no slot trial.
+#define LDRm_SLOT_B             8
+#define LDRm_SLOT_TRY           16
 #define LDR_RANGES              256  //Ranges taken from the firmware's map
 
 #define LDR_SRC_HARDDRV         3    //BOOT_SRC_HARDDRV

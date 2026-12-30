@@ -71,6 +71,9 @@ class CLdr
   U32i want_w,want_h;   //Size asked for, 0 if none
   CLdrEfiInfo inf;
   U8 log[LDR_LOG_SIZE];
+  EFI_HANDLE volume;
+  // Three page-aligned sectors including alignment slack. Reuse for path.
+  U8 slot_buf[16384];
 };
 #define EFI_BSS_SIZE    sizeof(CLdr)
 
