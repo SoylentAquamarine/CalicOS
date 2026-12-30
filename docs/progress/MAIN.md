@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 11:05)
+## Now (30 Dec 2026, 11:26)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 10
@@ -10,6 +10,11 @@
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 11:26. Readable letters nearly everywhere: written, in the full test.** Smooth letters in the menu row, opened menus, bottom line, Files, Control Panel, About and the desktop's windows. Larger letters in questions, forms, choosers, reports and the Packet Viewer. The Network page shows its menu in its own window.
+- *Found on the way:* a tall chooser and the window frame moved the window back and forth 30 times a second, so the frame was never drawn; the document now stays inside the frame's limits
+- *My mistake, caught before merging:* the first half passed all its tests with a bug in it. In the Display question a click on Yes or No would have missed, because it still counted 8-dot rows. No automatic check clicks there. Repaired, both answers clicked in QEMU
+- *Time lost:* about 5 minutes, a build stopped because I had changed files under it
 
 **30 Dec, 11:05. Display page merged.** Smooth lettering, today's facts instead of "comes later", a Help button and a help page. 22 of 22 checks, UEFI tests.
 - *Tried in QEMU:* 800x600 chosen, restarted and kept; a 960x640 trial nobody answered went back to 800x600 by itself, about 40 seconds with the restart
