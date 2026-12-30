@@ -272,13 +272,14 @@ static void read_video(EFI_FILE_PROTOCOL *root) {
   if (video_forced) return;
   if (!root->Open(root, &f, (CHAR16 *)L"\\VIDEONEW.TXT", 3, 0)) {
     if (f->Read(f, &n, b)) n = 0;
-    if (f->Delete(f)) return;  // not deleted: don't try it, or a bad size would repeat forever
-    want_trial = 1;
-  } else if (!root->Open(root, &f, (CHAR16 *)L"\\VIDEO.TXT", 1, 0)) {
+    if (!f->Delete(f)) want_trial = 1;
+  }
+  if (!want_trial) {  // also when it can't be deleted: a bad size would be tried forever
+    n = sizeof(b) - 1;
+    if (root->Open(root, &f, (CHAR16 *)L"\\VIDEO.TXT", 1, 0)) return;
     if (f->Read(f, &n, b)) n = 0;
     f->Close(f);
-  } else
-    return;
+  }
   b[n] = 0;
   if (b[0] == 's') { want_scaled = 1; return; }
   while (b[i] >= '0' && b[i] <= '9') w = w * 10 + (b[i++] - '0');
