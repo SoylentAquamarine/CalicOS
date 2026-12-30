@@ -2,7 +2,7 @@
 
 30 December 2026, second version. Roadmap item 11b and the part of 11a it needs. **Decided by Steve: SQLite is translated from the original, not written fresh.** This follows [SQLITE-PORT.md](SQLITE-PORT.md) with one change: the original's source stays **outside** the repo, because no C may enter it.
 
-Facts marked **(checked)** were read in the source on this branch, measured on SQLite 3.55.0, or tried with the host's SQLite. **(not checked)** means: prove it before building on it. **(probed)** means: tried in CalicOS by the language probe of step 5 (`tools/tests/sqlite/Probe.HC`, its header has the table of results; P7 is its question 7). Nothing of the translation itself has been compiled in CalicOS yet.
+Facts marked **(checked)** were read in the source on this branch, measured on SQLite 3.55.0, or tried with the host's SQLite. **(not checked)** means: prove it before building on it. **(probed)** means: tried in CalicOS by the language probe of step 5 (`tools/tests/sqlite/Probe.HC`, its header has the table of results; P7 is its question 7). Since step 8 the whole translation compiles in CalicOS; only the basics of step 6 have been tested when running.
 
 **Step 5's answer: the translation can go on as planned, with more converter rules than first written** (section 3). The very large function compiles and runs. Several things the first version of this plan took for granted are wrong.
 
@@ -511,6 +511,26 @@ All 2,087 functions of the first version translate and read back with equal tree
 2. No declaration between `switch (x) {` and the first `case` (`yy_reduce`): move it before the `switch`.
 3. `NULL->pMod->...` in code of the left-out virtual tables (delete.HC): the cast's type is lost.
 4. 171 "Unused var" warnings: parameters and locals the original marks unused. Write `no_warn`.
+
+### What step 8 changed (it compiles, milestone B)
+
+The output is in `src/System/Sqlite/` (65 files, 110,249 lines, 3.8 MB). It compiles in memory and with `Cmp`, with and without `--asserts`, with the `&&` warning on: no errors, no warnings at all. Nothing at start-up includes it. **Only step 6's basics and the starting values are tested when running.**
+
+- **Rules added:** a string literal that is subscripted goes through a `U8 *` helper; declarations before the first `case` move in front of the `switch`; `NULL->member` goes through a typed helper; unused parameters and locals get `no_warn`.
+- **`Cmp` refuses `&F` while `F` is only declared** (in memory it is right). Where a function's address is taken at or before its definition (9 functions, 11 with asserts), a variable `sq_fn_F` stands for it, filled by `SqInitTables()`.
+- **The files:** `Files.HC` includes everything (compile in memory: `#include "::/System/Sqlite/Files"`, then `SqInitTables;`). `Sqlite.PRJ` puts the kernel's headers in front, for `Cmp`. `MakeSqlite.HC` compiles `Sqlite.BIN.Z` if it isn't there, loads it and calls `SqInitTables`. It does **not** notice changed sources: delete the `.BIN.Z` then.
+- **`SqInitTables` stays.** 0.6 sets function addresses in tables of `Cmp` files, but dropping it would change the converter for no gain now.
+- **`tables.py`** now also compares the loaded file: the real translation and the dumper, compiled together by `Cmp`. 0 differences both ways.
+
+| Measured in QEMU/KVM on the ThinkStation, 30 December 2026 | |
+|---|---|
+| Code | 659 KB; `Sqlite.BIN.Z` 447 KB (730 KB unpacked) |
+| Compile in memory | 0.7 s; holds 7.2 MB (8.3 MB with asserts) |
+| `Cmp` and load (first use of `MakeSqlite`) | 4 to 5 s on a full build; 9 to 11 s on an image of `STAGE2=0` |
+| Load only | 0.11 s; holds 1.4 MB |
+| The image's used space | 3.9 MB more on C: and on D: each |
+
+**Seen for step 9** (not looked into): `sqlite3_snprintf(100,buf,"%d|%x",42,255)` gives `42|0`, and a call mixing `%d %s %x %.3f %Q` faulted in `SqStrLen`. Plain text, `%d`, `%.3f`, `%s` and `%Q` alone were right. Without `sqlite3_initialize` (which needs `os_calicos.HC`) there is no allocator: `sqlite3_mprintf` needs `sqlite3MemSetDefault()` at least.
 
 ### A later SQLite version
 
