@@ -1,15 +1,48 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 11:05)
+## Now (30 Dec 2026, 11:55)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
-- **Running in agents:** SQLite step 10
-- **Working on:** item 10, readable letters in the menu row and the bottom line of every window
-- **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
+- **Running in agents:** SQLite step 11 (B-trees)
+- **Working on:** Calico C, a pointer kept in register R12 (repaired, in the full compiler tests)
+- **Next here:** the rest of 10a, then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
-- **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
+- **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer
 
 ## Log
+
+**30 Dec, 11:55. Calico C: a pointer in register R12 repaired, in the full test.** Every use of one went to a wrong address; the new test hung the system with the old compiler. R13, which I had suspected too, was right.
+- *Found by the new test:* `++*p` and `--*p` move the pointer instead of changing the value, as in the original TempleOS compiler. Not repaired yet. SQLite's converter already avoids it
+- *A hole in our tests:* the compiler test said "all passed" when it had stopped halfway. It now has to reach its last line
+
+**30 Dec, 11:55. The second font merged.** 22 of 22 checks, UEFI tests.
+- *Not tried:* the HP and the MacBook
+
+**30 Dec, 11:49. A second font for the larger text: written, in the full test.** Calico Light, drawn for CalicOS, with thin strokes. Tools > Light Letters Everywhere switches every window at once and is kept after a restart (tried in QEMU). One choice for the whole screen: a cell of the text layer has no bit left for a font per window.
+- *Time lost, about 3 minutes, my mistake:* the test disk was a plain build image, which can't start in the virtual machine without a small change
+- *Test script repaired:* it clicked before the pointer had arrived, so some clicks landed elsewhere
+
+**30 Dec, 11:49. Windows that suit a large screen merged.** 22 of 22 checks, UEFI tests.
+- *Not tried:* sizes between 640x480 and 1920x1080, the HP and the MacBook
+
+**30 Dec, 11:42. Windows that suit a large screen: written, not yet in the full test.** At 1920x1080 every new window opened at its 640x480 size in the top left corner. Windows now grow with the screen, up to 113 letters wide; at 640x480 most stay as they were.
+- *Also:* a question opens over the middle of the window that asks. Files stays visible behind its own questions (it went blank before). The help guide has larger letters, and no longer says that Terry's files are unchanged, which stopped being true
+- *Looked at in QEMU so far:* Files, terminal, questions, one file deleted, and the guide, at 640x480; Files, terminal and a message at 1920x1080
+
+**30 Dec, 11:42. Help pages for the games merged.** 22 of 22 checks, UEFI tests.
+- *Not tried:* the HP and the MacBook
+
+**30 Dec, 11:34. Readable letters merged.** 22 of 22 checks, UEFI tests; the Packet Viewer's own test 36 of 36.
+- *Not tried:* the HP and the MacBook, and the BIOS start-up only through the automatic checks
+
+**30 Dec, 11:34. A help page for each of the 35 games: written.** F1 opens the page of the program in front. Games fill the screen and have no menus, so there was no other way to it. All 35 started once in QEMU with their page.
+- *Corrected before it went in:* five pages described the game wrongly at first (written from the menus alone); checked against the source
+- *Time lost:* about 3 minutes, my first round of starting all games closed its own terminal
+
+**30 Dec, 11:26. Readable letters nearly everywhere: written, in the full test.** Smooth letters in the menu row, opened menus, bottom line, Files, Control Panel, About and the desktop's windows. Larger letters in questions, forms, choosers, reports and the Packet Viewer. The Network page shows its menu in its own window.
+- *Found on the way:* a tall chooser and the window frame moved the window back and forth 30 times a second, so the frame was never drawn; the document now stays inside the frame's limits
+- *My mistake, caught before merging:* the first half passed all its tests with a bug in it. In the Display question a click on Yes or No would have missed, because it still counted 8-dot rows. No automatic check clicks there. Repaired, both answers clicked in QEMU
+- *Time lost:* about 5 minutes, a build stopped because I had changed files under it
 
 **30 Dec, 11:05. Display page merged.** Smooth lettering, today's facts instead of "comes later", a Help button and a help page. 22 of 22 checks, UEFI tests.
 - *Tried in QEMU:* 800x600 chosen, restarted and kept; a 960x640 trial nobody answered went back to 800x600 by itself, about 40 seconds with the restart
