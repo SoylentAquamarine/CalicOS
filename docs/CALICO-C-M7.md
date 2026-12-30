@@ -39,7 +39,7 @@ python3 -B -m unittest tools.tests.test_loader_file             # damaged files,
 memory with the file in the image, so it can't be another loader. TOSLOAD.TXT doesn't tell: both loaders write
 the same text.
 
-30 Dec 2026, image 27af601, a full build with stand-ins for clang, lld and gcc in PATH that fail and leave a
+30 Dec 2026, images 27af601 and 4772788, full builds with stand-ins for clang, lld and gcc in PATH that fail and leave a
 note when called (none was called):
 
 | Test | Result |
@@ -48,7 +48,9 @@ note when called (none was called):
 | efi_vm.py, ccfix_vm.py | all passed |
 | efi_m4.py, efi_m5.py, efi_m6.py against the C loader | 49, 134 and 141 passed |
 | efi_m7.py: SATA, NVMe, USB, both installers | 11 of 11 |
-| Second full build, from bootstrap files made of the first | good, the same loader |
+| Another full build, from bootstrap files made of 27af601 | good, the same loader and compiler. smoke.py 19 of 19 |
+| `STAGE2=0` with `REV=` and `OUT=`, from a copy without git | good, the same loader, starts from USB |
+| `LOADER=c` | good, starts from SATA and USB with the C loader |
 
 To see that the memory comparison means something, it was given the C loader's file, our file with one byte
 changed, and a disk that started with the C loader. It noticed each.
