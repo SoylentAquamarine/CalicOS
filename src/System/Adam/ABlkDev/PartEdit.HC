@@ -87,6 +87,71 @@ U0 PartType(U8 *e,I64 type)
   PartGuid(e+16);
 }
 
+Bool PartStart(CBlkDev *bd,CPartTable *t,Bool gpt,Bool confirm)
+{//Empty partition table on a blank disk. Any data in the first or last MiB means not blank.
+  I64 i,j,blk,last=bd->max_blk,*q=t->other;
+  CMasterBoot *m=&t->m;
+  CMBRPrt *p=&m->p[0];
+  U8 *h;
+  if (last<8191 || (!gpt && last>0xFFFFFFFF)) {
+    "Disk too small, or too large for MBR\n";
+    return FALSE;
+  }
+  for (i=0;i<128;i++) {
+    if (i<64) blk=i*32;
+    else blk=last+1-(128-i)*32;
+    if (!DiskRead(bd,t->other,blk,32)) {
+      "Cannot read block %d\n",blk;
+      return FALSE;
+    }
+    for (j=0;j<2048;j++)
+      if (q[j]) {
+	"Refused: not blank, data at block %d\n",blk+j/64;
+	return FALSE;
+      }
+  }
+  if (!DiskTableReady(bd)) {
+    "Refused: mounted, system, busy or read-only disk\n";
+    return FALSE;
+  }
+  if (gpt) "Blank disk. Write an empty GPT\n";
+  else "Blank disk. Write an empty MBR\n";
+  if (!confirm) {
+    "Dry run, no writes\n";
+    return TRUE;
+  }
+  m->signature=0xAA55;
+  m->media_id=RandU32|1;
+  if (gpt) {
+    p->type=0xEE;
+    p->start_cyl=2;
+    p->end_head=0xFF;
+    p->end_cyl=0xFFFF;
+    p->offset=1;
+    p->size=MinI64(last,0xFFFFFFFF);
+    h=t->h;
+    MemCpy(h,"EFI PART",8);
+    *(h+8)(U32 *)=0x10000;
+    *(h+12)(U32 *)=92;
+    *(h+24)(I64 *)=1;
+    *(h+32)(I64 *)=last;
+    *(h+40)(I64 *)=34;
+    *(h+48)(I64 *)=last-33;
+    PartGuid(h+56);
+    *(h+72)(I64 *)=2;
+    *(h+80)(U32 *)=128;
+    *(h+84)(U32 *)=128;
+    MemCpy(t->back,h,512);
+    h=t->back;
+    *(h+24)(I64 *)=last;
+    *(h+32)(I64 *)=1;
+    *(h+72)(I64 *)=last-32;
+    if (!PartCopy(bd,t->back,t->entries,t->other) ||
+	  !PartCopy(bd,t->h,t->entries,t->other)) return FALSE;
+  }
+  return DiskTableWrite(bd,m,0,1,t->other);
+}
+
 Bool PartPlan(CBlkDev *bd,CPartTable *t,I64 op,I64 start,I64 size,I64 type,
               I64 num,Bool confirm)
 {//op: 0 inspect, 1 create, 2 delete
@@ -259,7 +324,8 @@ Bool PartRun(I64 disk,I64 op,I64 start,I64 size,I64 type,I64 num,Bool confirm)
   try {
     t=CAlloc(sizeof(CPartTable));
     "Disk %d last block %d\n",disk,bd->max_blk;
-    ok=PartPlan(bd,t,op,start,size,type,num,confirm);
+    if (op==3) ok=PartStart(bd,t,type,confirm);
+    else ok=PartPlan(bd,t,op,start,size,type,num,confirm);
   } catch {
     Fs->catch_except=TRUE;
   }
@@ -282,4 +348,9 @@ public Bool PartNew(I64 disk,I64 start,I64 size,I64 type,Bool confirm=FALSE)
 public Bool PartDel(I64 disk,I64 num,Bool confirm=FALSE)
 {
   return PartRun(disk,2,0,0,0,num,confirm);
+}
+
+public Bool PartInit(I64 disk,Bool gpt=TRUE,Bool confirm=FALSE)
+{//Set up a completely blank disk: GPT, or MBR with gpt=FALSE. Never touches a disk with data.
+  return PartRun(disk,3,0,0,gpt,0,confirm);
 }

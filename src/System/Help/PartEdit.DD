@@ -20,6 +20,13 @@ PartRep(2);
 
 Check the slot number before confirming. Deletion removes the table entry and can make files inaccessible. It does not erase the data. A successful preview returns TRUE without writing.
 
+$FG,5$A blank disk$FG$
+
+$LK,"PartInit",A="MN:PartInit"$(2);
+PartInit(2,TRUE,TRUE);
+
+A new disk has no partition table yet. The first command checks the disk and previews. The second writes an empty GPT. For an empty MBR use PartInit(2,FALSE,TRUE); instead. PartInit refuses a disk with any data in its first or last 1 MiB, so it cannot replace an existing table.
+
 $FG,5$Limits and precautions$FG$
 
 Use an existing signed MBR with four primary slots or GPT 1.0 with 128 entries of 128 bytes and a protective MBR. MBR types are numeric bytes except zero, extended and protective types. GPT accepts 0x07 for Microsoft basic data, 0x83 for Linux filesystem and 0xEF for EFI system. Extended, hybrid and damaged tables cannot be edited.

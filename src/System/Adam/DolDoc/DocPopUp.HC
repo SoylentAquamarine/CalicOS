@@ -118,7 +118,8 @@ public I64 PopUp1(U8 *b1,I64 n1,U8 *header=NULL,U8 *footer=NULL)
   I64 i,l1=StrLen(b1);
   CDoc *doc=DocNew;
   if (header) DocPrint(doc,"%s",header);
-  DocPrint(doc,"$$CM+CX,%d,4$$$$BT,\"%s\",LE=%d$$\n",-l1/2,b1,n1);
+  //LE is a click or Space, RE is Enter.
+  DocPrint(doc,"$$CM+CX,%d,4$$$$BT,\"%s\",LE=%d,RE=%d$$\n",-l1/2,b1,n1,n1);
   if (footer) DocPrint(doc,"%s",footer);
   i=PopUpMenu(doc);
   DocDel(doc);
@@ -136,8 +137,8 @@ public I64 PopUp2(U8 *b1,I64 n1,U8 *b2,I64 n2,U8 *header=NULL,U8 *footer=NULL)
     DocPrint(doc,"%*s\n",l1+l2+10,"");
     y=3;
   }
-  DocPrint(doc,"$$CM+CX,%d,%d$$$$BT,\"%s\",LE=%d$$",-(l1+l2+3)>>1,y,b1,n1);
-  DocPrint(doc,"$$CM+CX,%d,0$$$$BT,\"%s\",LE=%d$$\n" ,-(l1+l2+3)>>1+l1+6,b2,n2);
+  DocPrint(doc,"$$CM+CX,%d,%d$$$$BT,\"%s\",LE=%d,RE=%d$$",-(l1+l2+3)>>1,y,b1,n1,n1);
+  DocPrint(doc,"$$CM+CX,%d,0$$$$BT,\"%s\",LE=%d,RE=%d$$\n" ,-(l1+l2+3)>>1+l1+6,b2,n2,n2);
   if (footer) DocPrint(doc,"%s",footer);
   i=PopUpMenu(doc);
   DocDel(doc);
