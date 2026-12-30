@@ -34,7 +34,7 @@ waits 3 s more.
 python3 tools/tests/efi_m4.py build/calicos-$(git rev-parse --short HEAD).raw
 ```
 
-About six minutes. `--only menu-1,apple` runs some cases, `--again` skips the compile. It
+About seven minutes. `--only menu-1,apple` runs some cases, `--again` skips the compile. It
 works in `build/vm/efi-m4` on new disks and copies of OVMF_VARS.
 
 The image's own C loader and the new one start under OVMF with equal disks, variables and
@@ -57,6 +57,9 @@ screen clearing, the GOP mode and the watchdog call, in order. These must be equ
 The cases also check their main result by themselves, in case both loaders are wrong.
 Three have no C counterpart: a key while the picture is up, the picture's time-out
 (shortened from 30 to 2 s), and the return to the firmware.
+
+30 Dec 2026, image 120688d (full build): all 49 cases passed. With deliberate mistakes in the
+colours, the variable attributes and the choice of mode, the five affected cases of six failed.
 
 ## Not tested
 
