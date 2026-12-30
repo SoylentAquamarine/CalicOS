@@ -27,6 +27,7 @@ h1{font-size:2.3rem;line-height:1.15;margin:0 0 .8rem;color:#00282a}
 
 .win{margin:0;background:var(--grey);border:2px solid;border-color:#fff #444 #444 #fff;box-shadow:5px 5px 0 rgba(0,0,0,.35);padding:3px}
 .win figcaption{background:var(--blue);color:#fff;font-weight:700;font-size:.92rem;padding:.25rem .6rem;margin-bottom:3px}
+.win figcaption small{display:block;font-weight:400;font-size:.85rem}
 .win img{width:100%}
 
 .bar{position:sticky;top:0;z-index:2;background:var(--grey);border-top:2px solid #fff;border-bottom:2px solid #555}
@@ -75,7 +76,7 @@ h1{font-size:1.8rem}
 <div>
 <img class="logo" src="img/calicos-logo.png" width="2112" height="1816" alt="CalicOS, with two calico cats sitting on the name">
 <h1>A whole operating system on a USB stick</h1>
-<p>CalicOS is a small, friendly system for real PCs, with a desktop you already know how to use. It is based on TempleOS.</p>
+<p>CalicOS is a small, friendly system for real PCs, with a desktop you already know how to use. It is built on TempleOS, by Terry A. Davis.</p>
 </div>
 <figure class="win"><figcaption>The CalicOS desktop</figcaption>
 <img src="img/desktop.png" width="640" height="480" alt="The CalicOS desktop: icons for Terminal, Files, Games and Music on the left, the Start menu open, and a Files window with folders behind it"></figure>
@@ -99,10 +100,10 @@ h1{font-size:1.8rem}
 <section id="look">
 <h2>Look around</h2>
 <div class="shots">
-<figure class="win"><figcaption>Control Panel: one place for every setting</figcaption><img src="img/settings.png" width="640" height="480" loading="lazy" alt="The Control Panel window with icons for mouse, keyboard, clock, hardware, sound, display, help, firewall and network"></figure>
-<figure class="win"><figcaption>Black Diamond, one of about 35 games</figcaption><img src="img/game.png" width="640" height="480" loading="lazy" alt="A skier seen from behind, going downhill between green fir trees and grey rocks"></figure>
-<figure class="win"><figcaption>The terminal: type a line, and it runs</figcaption><img src="img/terminal.png" width="640" height="480" loading="lazy" alt="A terminal window where a small Fibonacci function was typed and the answer, 832040, printed"></figure>
-<figure class="win"><figcaption>System tools, and the installer</figcaption><img src="img/system-menu.png" width="640" height="480" loading="lazy" alt="The Start menu open at System, listing the task manager, messages, memory, USB devices, network status, packet viewer and Install CalicOS"></figure>
+<figure class="win"><figcaption>Control Panel: one place for every setting<small>New in CalicOS</small></figcaption><img src="img/settings.png" width="640" height="480" loading="lazy" alt="The Control Panel window with icons for mouse, keyboard, clock, hardware, sound, display, help, firewall and network"></figure>
+<figure class="win"><figcaption>Black Diamond<small>Written by Terry A. Davis, like all 35 games in CalicOS</small></figcaption><img src="img/game.png" width="640" height="480" loading="lazy" alt="A skier seen from behind, going downhill between green fir trees and grey rocks"></figure>
+<figure class="win"><figcaption>The terminal: type a line, and it runs<small>Terry's idea, from TempleOS: the command line is the compiler</small></figcaption><img src="img/terminal.png" width="640" height="480" loading="lazy" alt="A terminal window where a small Fibonacci function was typed and the answer, 832040, printed"></figure>
+<figure class="win"><figcaption>Start menu, system tools and installer<small>New in CalicOS, around Terry's system</small></figcaption><img src="img/system-menu.png" width="640" height="480" loading="lazy" alt="The Start menu open at System, listing the task manager, messages, memory, USB devices, network status, packet viewer and Install CalicOS"></figure>
 </div>
 </section>
 
@@ -142,7 +143,7 @@ h1{font-size:1.8rem}
 
 <section id="source">
 <h2>You can read all of it</h2>
-<p>The kernel, the drivers, the desktop and the games are written in one language, Calico C, and the source comes with the system. The command line is the compiler: type a line of code and it runs.</p>
+<p>Terry A. Davis wrote TempleOS so that one person could read and understand all of it, and we want to keep that. The kernel, the drivers, the desktop and the games are written in one language, which he invented, and the source comes with the system. The command line is the compiler: type a line of code and it runs.</p>
 <pre>I64 Fib(I64 n){if(n&lt;2)return n;return Fib(n-1)+Fib(n-2);}
 "Fib(30)=%d\n",Fib(30);</pre>
 <p>CalicOS even compiles itself. More about the language is in the <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/docs/CALICO-C.md">Calico C guide</a>.</p>
@@ -155,6 +156,7 @@ h1{font-size:1.8rem}
 </section>
 <section id="story">
 <h2>How it came about</h2>
+<p>CalicOS is a new name and a new chapter for TempleOS. Everything up to our starting point, December 24, 2026, is the work of Terry A. Davis. We're simply trying to grow it into something bigger. The credit we'd like is for building on his work, not for the work itself.</p>
 <p>CalicOS is made by Steve, who decides what it should be and tries it on his own computers, with Claude Code and Codex, two AI coding assistants, which write most of the code and check each other's work.</p>
 <dl class="time">
 <dt>December 24, 2026</dt><dd>The start: reading the TempleOS source and running it in a virtual machine</dd>
@@ -173,7 +175,7 @@ h1{font-size:1.8rem}
 <div>
 <h2>Credits: Terry A. Davis and TempleOS</h2>
 <p>CalicOS stands on the work of Terry A. Davis. He spent years writing TempleOS, alone: a complete operating system, with its own language, compiler, graphics and games. Then he gave it to everyone, free, in the public domain. <a href="https://templeos.org/">TempleOS</a> 5.03 is our starting point, and without it there would be no CalicOS.</p>
-<p>Terry's language is called HolyC. We carry it on under the name Calico C, and add what newer programs need. Around his system we're building drivers for today's hardware, a network, a desktop and protection between programs, and we're translating well-known free software, such as the SQLite database, into Calico C. Many of the games are still his.</p>
+<p>Terry's language is called HolyC. We carry it on under the name Calico C, and add what newer programs need. Around his system we're building drivers for today's hardware, a network, a desktop and protection between programs, and we're translating well-known free software, such as the SQLite database, into Calico C. All 35 games are his.</p>
 <p>We started from the <a href="https://github.com/cia-foundation/TempleOS">source kept by the cia-foundation</a>. Other people's work is listed in <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/THIRD-PARTY.md">Third-party work</a>. CalicOS is an independent project.</p>
 </div>
 </div></footer>
