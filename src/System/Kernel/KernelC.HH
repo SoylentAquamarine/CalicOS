@@ -346,6 +346,8 @@ public extern I64 ClusWrite(CDrv *dv,U8 *buf,I64 c,I64 cnt);
 extern Bool CopySingle(U8 *f1,U8 *f2); //Just one file
 public extern Bool FileSame(U8 *f1,U8 *f2);
 public extern U8 *FileCaseTmp(U8 *f);
+public extern Bool FileMove(U8 *src,U8 *dst);
+public extern Bool FileUnname(U8 *name);
 public extern U8 Drv2Let(CDrv *dv=NULL);
 public extern CDrv *DrvChk(CDrv *dv,Bool except=TRUE);
 public extern U0 DrvDel(CDrv *dv);

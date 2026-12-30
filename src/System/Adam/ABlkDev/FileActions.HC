@@ -195,9 +195,13 @@ Bool FMTransfer(U8 *src,U8 *dst,Bool move)
   return ok;
 }
 
-U0 FMRemove(U8 *path,Bool dir)
-{
+#include "RecycleBin"
+
+U0 FMRemove(U8 *path,Bool dir,Bool for_good=FALSE)
+{//Into the Recycle Bin, or for_good after a question.
   Bool old;
+  I64 why;
+  U8 *verb="Delete for good:";
   if (StrLen(path)<=3 || StrOcc(path,';') || !FMWriteCheck(path)) return;
   if (!FMLeafOK(StrLastOcc(path,"/")+1)) {
     PopUpOk("Unsafe deletion mask.");
@@ -207,7 +211,16 @@ U0 FMRemove(U8 *path,Bool dir)
     PopUpOk("Selection changed. Refresh and select again.");
     return;
   }
-  if (FMConfirm("Delete",path)) {
+  if (StrLen(path)>=3+StrLen(BIN_DIR) && !StrNICmp(path+3,BIN_DIR,StrLen(BIN_DIR)))
+    for_good=TRUE;	//It is in the bin, or is the bin
+  if (!for_good) {
+    if (BinSystem(path) && !FMConfirm("The system may need this. Delete",path)) return;
+    why=BinThrow(path);
+    if (why==BIN_OK) return;
+    if (why==BIN_NO_FAT) verb="This drive has no Recycle Bin. Delete for good:";
+    else verb="The Recycle Bin can't take it, is the drive full? Delete for good:";
+  }
+  if (FMConfirm(verb,path)) {
     old=Silent;
     if (dir) DelTree(path);
     else Del(path);

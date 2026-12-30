@@ -606,8 +606,8 @@ I64 FAT32AllocContiguousClus(CDrv *dv,I64 cnt)
   return FATReserve(dv,0,cnt,TRUE);
 }
 
-Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
-{
+Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool keep=FALSE)
+{//keep: tmpde's clusters belong to a file that exists. Don't free them if this fails.
   CFATCursor d;
   CFAT32DirEntry de[4],*e,sector[16];
   CFAT32DirEntryLong *ld=de;
@@ -683,7 +683,7 @@ new_next:
       }
       if (collision) {
         if (n==1 || ++alias>999999) {
-          FAT32FreeClus(dv,tmpde->clus);
+          if (!keep) FAT32FreeClus(dv,tmpde->clus);
           PrintErr("Short name already in use\n");
           goto new_done;
         }
@@ -700,7 +700,7 @@ new_next:
     } while (collision);
     if (run<n) {
       if (!FATDirNext(dv,&d,TRUE)) {
-        FAT32FreeClus(dv,tmpde->clus);
+        if (!keep) FAT32FreeClus(dv,tmpde->clus);
         PrintErr("FAT root directory full\n");
         goto new_done;
       }
@@ -742,8 +742,8 @@ new_done:
 }
 
 I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
-                     Bool del_dir,Bool print_msg)
-{
+                     Bool del_dir,Bool print_msg,Bool keep=FALSE)
+{//keep: remove only the names. Another entry has the clusters now.
   CFATCursor d;
   CFAT32DirEntry *e,prev[16];
   I64 i,j,res=0,xsum=0,last=0,parts=0;
@@ -781,7 +781,7 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
             for (j=0;j<=parts && j<=i;j++) *d.de[i-j].name=0xE5;
             BlkWrite(dv,d.de,d.blk,1);
             if (dv->root_blks) name.clus=e->clus_lo;
-            FAT32FreeClus(dv,name.clus);
+            if (!keep) FAT32FreeClus(dv,name.clus);
           }
           parts=0;
           MemSet(&name,0,sizeof(CDirEntry));
