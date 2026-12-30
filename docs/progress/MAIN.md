@@ -1,15 +1,22 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 08:05)
+## Now (30 Dec 2026, 08:11)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-c7e838d`, with the larger text and mouse selection, 19 of 19 checks); and did Memory open on the HP?
 - **Running in agents:** SQLite step 10, UEFI loader step M7 (images start with our own loader)
-- **Being built and tested:** smooth lettering in full colour, and screen captures on UEFI (branch `claude/smooth`)
+- **Being built:** a new stick image from main, with the Tools menu choices, dragging between Files windows and the smooth lettering
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 08:11. Smooth lettering merged,** the first use of full colour on the desktop. 19 of 19 checks, UEFI tests passed.
+- *What:* icon names, taskbar, Start menu and window titles mix their edges with what is behind them. On an old BIOS start the edges stay as they were. The font is now shared code: `src/System/Adam/Gr/GrFont.HC`
+- *Cost:* on a still desktop, 60 updates in a row had no changed full-colour rows
+- *Fault found and fixed:* on UEFI every screen capture was completely black (307,200 of 307,200 dots), because it read a picture that only VGA fills in
+- *Slip:* my first count of changed rows could not have seen any; counted again inside the update
+- *Left:* menus, the bottom line and text inside windows still use the 8x8 font; the bottom line is too low for the smooth one
 
 **30 Dec, 08:05. Dragging between two Files windows merged.** 19 of 19 checks, UEFI tests passed.
 - *By hand in QEMU:* onto the other window, a folder in it, a drive letter in the same window, the desktop (nothing happens), Cancel. A copied file was the same byte for byte. Not tried by hand: Move, and the other window's Up button and drive letters
