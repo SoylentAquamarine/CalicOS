@@ -15,7 +15,7 @@ Mount;        // Original interactive setup
 
 Use the numbers printed by DiskRep. MBR primary slots and GPT entries start at 1. Logical partitions start at 5. GPT shows the type GUID and name. Unsupported characters appear as question marks. The primary GPT reader checks bounds, with limits of 16384 entries and 4096 bytes per entry. It does not verify CRCs or recover damaged tables.
 
-Mount returns a letter or zero. New mounts use an available letter from C through S. The kernel supports RedSea and compatible FAT32 volumes. Mounting permits writes. FAT12, FAT16, exFAT, NTFS, ext2/3/4, HFS, HFS+ and ISO9660 are signature reports only. A signature cannot establish filesystem integrity. A CalicOS disc can also contain an accessible RedSea volume.
+Mount returns a letter or zero. New mounts use an available letter from C through S. RedSea and compatible FAT volumes permit writes. Linux ext2/3/4 and $LK,"experimental exFAT",A="FI:::/System/Help/ExFat.DD"$ mount read-only. NTFS, HFS, HFS+ and ISO9660 are signature reports only in this command. A signature cannot establish filesystem integrity. A CalicOS disc can also contain an accessible RedSea volume.
 
 $FG,5$Removing media$FG$
 
