@@ -506,8 +506,10 @@ U0 DChkRun(CDiskChk *k,CFAT32Boot *br)
   k->used=MAlloc((k->limit+63)/64*8);
   "Comparing the FAT copies\n";
   DChkCompareFATs(k);
-  "Reading directories\n";
-  DChkTree(k);
+  if (!k->stop) {
+    "Reading directories\n";
+    DChkTree(k);
+  }
   if (k->hit_cnt && !k->stop) {//Walk again to name the files that were first
     k->quiet=TRUE;
     DChkTree(k);
