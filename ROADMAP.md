@@ -69,7 +69,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] Tools > Options in every window: background colour, font, font size and so on
    - [x] The "Temple Tools" window doesn't open at start-up
    - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom
-   - [ ] Right-click context menus (Steve, 29 Dec) — implemented, untested
+   - [ ] Right-click context menus (Steve, 29 Dec): desktop, icons, title bars and taskbar open in QEMU; choosing each command and the terminal's own menu not yet tried
    - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
    - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; its own help page still says Psalmody
    - [x] Control Panel > Display: its page isn't inside its window (same fault as Mouse). Fixed 29 Dec: Control Panel pages open inside their window (in QEMU)
@@ -79,7 +79,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] Esc on the desktop must not close the desktop (it drops to the bare terminal); leaving the desktop only from Start
    - [x] Found 28 Dec: Control Panel > Mouse draws the standard frame, but the settings themselves open as a separate old-style window at the top left, outside it. The program's window must be the standard window itself
    - [ ] Each program in its own folder under ::/Programs, with its own help file there, opened from the program window's Help menu
-   - [ ] A simple file explorer, like the Windows one (implemented, untested)
+   - [ ] A simple file explorer, like the Windows one (in QEMU: browse, copy, overwrite question, move, delete, rename; not yet tried: folder moves, drag and drop, very large folders)
    - [ ] A USB drive icon on the desktop for each drive letter while a stick is in
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
    - [x] A cat on the Start button instead of the temple
@@ -153,7 +153,7 @@ Today CalicOS reads and writes RedSea and FAT32, with long file names. The code 
 - [ ] **One place to plug in a file system.** Tidy those separate places into one small interface, so each new kind is its own file. RedSea and FAT32 must work exactly as before
 - [ ] **FAT12 and FAT16**: old disks, floppies and small sticks. Small job, because it is close to FAT32
   - FAT12/16 file operations and formatting work in QEMU and pass Linux fsck (29 Dec 2026); not tried on real hardware. Copying many small clusters is slow. See [image tests](tools/tests/FAT.md).
-- [ ] **exFAT** (experimental reader implemented, untested in CalicOS): large memory sticks and SD cards. Medium job. Reading first, then writing. Microsoft [publishes the specification](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification). NTFS uses the same partition number (`0x07`), so look inside the partition to tell them apart
+- [ ] **exFAT** (experimental reader works in QEMU, switched off by default: `EXFAT_ENABLE` in KernelA.HH, until its licensing question is settled): large memory sticks and SD cards. Medium job. Reading first, then writing. Microsoft [publishes the specification](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification). NTFS uses the same partition number (`0x07`), so look inside the partition to tell them apart
 
 **On hold, nice to have**
 
@@ -497,7 +497,7 @@ Steve's updated direction. This section supersedes conflicting scope and priorit
 - [ ] exFAT: approved for experimental development, read first and then write. Clearly label it experimental and make it independently disableable/removable. Experimental status does not waive patent or licensing obligations; retain the existing licensing review before public distribution.
 - [ ] ext3 and ext4: required, no longer optional/on hold. Read first, then safe write support including journal handling.
 - [ ] Apple HFS and HFS+: read first, then tested write support, including appropriate journal handling for HFS+.
-  - HFS+ and HFSX read-only mounting and fork access implemented, untested in CalicOS. Dirty volumes are refused. See `src/System/Help/Hfs.DD`.
+  - HFS+ and HFSX read-only mounting and fork access work in QEMU on SATA disks. Dirty volumes are refused. See `src/System/Help/Hfs.DD`.
 - [ ] Data CD and DVD reading: ISO 9660 (including common Joliet and Rock Ridge extensions) and UDF. Verify physical optical-drive access as well as disc images. Optical writing is not required by this milestone.
   - ISO 9660 discs with Rock Ridge or Joliet names read from a SATA drive in QEMU (29 Dec 2026). IDE drives and mounting an image file not tried. UDF remains open.
 - **NTFS is out of scope.** Do not implement it under this roadmap.
@@ -506,7 +506,7 @@ Steve's updated direction. This section supersedes conflicting scope and priorit
 
 - [ ] Shared filesystem and block-device interfaces in Calico C, independent of CPU architecture and storage controller; reuse existing working drivers and tools.
 - [ ] Disk manager and mounter: discover devices and partitions, identify filesystem signatures, mount/unmount, safely eject removable media, and show capacity and free space. (Command line works in QEMU for GPT and MBR disks, 29 Dec 2026. Ejecting a USB stick not tried.)
-- [ ] Partition editor: inspect, create and delete partitions using MBR and GPT; protect mounted/system disks and require explicit confirmation for destructive actions. (CLI implemented, untested in CalicOS.)
+- [ ] Partition editor: inspect, create and delete partitions using MBR and GPT; protect mounted/system disks and require explicit confirmation for destructive actions. (Command line works in QEMU for MBR and GPT, checked with sfdisk. Can't set up a blank disk yet.)
 - [ ] Formatter: create supported writable filesystems with validated options and clear warnings; never offer unsupported formats.
 - [ ] Disk checker and repair tools: inspect consistency, report errors and offer supported repairs with explicit consent.
 - [ ] Defragmenter: analyze fragmentation and optimize supported filesystems on rotating disks only where safe; do not defragment SSDs or flash media.
