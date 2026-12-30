@@ -355,13 +355,20 @@ I64 AhciMountDisk(I64 k)
     return 1;
   }
   if (mbr.signature!=0xAA55) {//Maybe an unpartitioned ext or HFS+ disk. Else keep it listed for DiskRep
+    if (!(l=NVKNextLet('L'))) return 0;
+    bd->first_drv_let=l;
     if (AhciDrvAdd(bd,a,l,0,a->blks,0,0x83)) return 1;
     if (AhciDrvAdd(bd,a,l,0,a->blks,0,0xAF)) return 1;
     return 0;
   }
-  //CalicOS's own kinds first, so a Linux or Mac partition earlier on the disk can't take C.
+  //CalicOS's own kinds first. Linux and Mac partitions get letters from L up, as on NVMe
+  //and USB disks, so they can't take C, whichever disk or place they are in.
   for (j=0;j<8 && l;j++) {
     i=j&3;
+    if (j==4) {
+      l=NVKNextLet('L');
+      if (!res) bd->first_drv_let=l;
+    }
     pt=mbr.p[i].type;
     if ((pt==0x83 || pt==0xAF)==(j>=4) && (pt==0x83 || pt==0xAF || pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
           pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
@@ -378,8 +385,13 @@ I64 AhciMountDisk(I64 k)
   //FAT16 EFI partitions are left alone. The first 16 entries (4 blocks from LBA 2) only.
   if (!res && mbr.p[0].type==0xEE && (g=CAlloc(BLK_SIZE*6))) {
     entries=DiskGptRead(bd,g);
+    bd->first_drv_let=l=NVKNextLet(ahci_let0);
     for (j=0;j<2*entries && l;j++) {
 	i=j%entries;
+	if (j==entries) {
+	  l=NVKNextLet('L');
+	  if (!res) bd->first_drv_let=l;
+	}
 	e=g+BLK_SIZE+i*128;
 	fl=*(e+32)(I64 *);
 	ll=*(e+40)(I64 *);
