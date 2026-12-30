@@ -1,15 +1,19 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 09:35)
+## Now (30 Dec 2026, 10:03)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 10
-- **Working on:** the hidden console (item 10): a place for messages and a prompt that is not the desktop
+- **Working on:** FAT faults found by the SQLite work: names that differ only in capitals, wrong `..` entries
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 10:03. Hidden console merged.** Start > System > Messages, or Ctrl-Alt-L (again to hide). System messages appear above the line being typed as they arrive, and it is a full terminal. New start-up check `console`: 21 of 21 passed, UEFI tests too. In QEMU only.
+- *Not covered:* text that programs print straight to the start-up task's own window still goes there, not to the console
+- *Slip:* the new check had a mistake that stopped its whole group once; repaired
 
 **30 Dec, 09:35. Readable window titles merged.** Help pages, network messages, the firewall report and the display question showed their raw command as title. New function `WinTitle()`. 20 of 20 checks, UEFI tests passed; looked at the help and firewall windows only.
 
