@@ -73,6 +73,25 @@ So that a computer we have never seen can tell us what happened.
 - [ ] From Steve's own computers Claude Code fetches it over SSH, as it does now with the start-up log
 - [ ] A small program in `tools/` that collects many reports and says which drivers worked where. A driver seen working twice, on real devices, stops being experimental
 
+## Reports from other people
+
+Steve, 30 December 2026: people try CalicOS on their own hardware, and the reports come back to him, through GitHub or something like it.
+
+**The way that needs nothing new:** a form on GitHub, "Hardware report".
+
+1. They start CalicOS from the stick, without installing. Their own disks stay untouched
+2. CalicOS writes `HWREPORT.TXT` on the stick and says so, with the address of the form and a QR code of it for a phone
+3. Back in their own system they open the form, drop the file in and tick what they saw working: screen, keyboard, mouse, sound, network
+4. `tools/` collects the forms into one table, "seen on", in [HARDWARE.md](../HARDWARE.md)
+
+- [ ] The form: `.github/ISSUE_TEMPLATE/`. It says that what is sent is public
+- [ ] The QR code, drawn by CalicOS. It holds only the address, because a report is too long for one
+- [ ] Someone without a GitHub account needs another way, such as an email address made for this. **Steve decides.** Not his own address
+- [ ] Later, a Send button in CalicOS itself, once there is TLS (16). It shows the report first and asks. **No GitHub key inside CalicOS:** anyone could take it out and use it. So it needs a small receiver of our own in between, that only accepts reports
+- [ ] Reports come from strangers: read them as text, never run or trust what is in them
+
+**Before asking people:** the start from the stick must leave their computer as it was. Check that nothing is written to the internal disks or to the firmware's start list, on several virtual computers and on ours.
+
 ## Also
 
 - [ ] Replace the old list of names (`Help/PCIDevices.DD`, 9,400 lines, with many mistakes) with one made from pci.ids, and give it to the hardware window
