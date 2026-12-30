@@ -21,6 +21,8 @@ U0 InsShow(U8 *what,CBlkDev *bd,I64 blks,U8 *serial=NULL)
     DiskBus(bd,model);
     for (i=0;model[i];i++)
       model[i]=DiskChar(model[i]);
+    while (i && model[i-1]==' ')	//Disks fill their name up with spaces
+      model[--i]=0;
   }
   "\n$$RED$$This disk would be erased:$$FG$$ %s disk, %d GB, %s",what,blks>>21,model;
   if (serial && *serial) {
