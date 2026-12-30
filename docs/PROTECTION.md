@@ -153,12 +153,56 @@ Order:
 
 Some processors have flaws that let ring 3 read kernel memory in spite of all this (Meltdown and its relatives). Check both machines, the 2009 MacBook Pro above all, before relying on ring 3 there against hostile programs.
 
+### Programs ask, an administrator answers
+
+Decided by Steve, 30 December 2026: a program says what it needs, a window on the screen asks, and only someone at administrator level can say yes. Like the app permissions on a phone.
+
+**What a program says.** A line at the top of its source for each thing it needs, with the reason in plain words. The compiler reads them ([Calico C](CALICO-C.md#for-safety)). Saying it gives nothing yet: it is only the question.
+
+**What needs no question.** Its own window, its keyboard and mouse while it is in front, sound, and its own folder for settings and scores. So most games never ask, and people don't learn to click yes without reading.
+
+**What is asked for, each by itself:** the network, a person's files (only the folder named), other programs' windows or the screen, the microphone, starting by itself, changing a system setting.
+
+**The window**
+
+> **Weather** wants to use the **network**.
+> It says: "to fetch the forecast"
+> Allow once · Always allow · **Don't allow**
+
+- Don't allow is the button that is ready. Escape and closing the window mean the same
+- An administrator who is logged in answers with a click. For a user, the window asks for an administrator's name and password, so someone can help without logging the user out
+- An administrator's own programs get no more than anyone's. Being an administrator means being allowed to answer, not that everything is allowed
+- The answer no doesn't end the program. It is told no, and can go on without
+
+**It can't be tricked**
+
+- The system draws the window, over everything else, with the rest of the screen dimmed. No program can draw on it, click in it, or press keys for it. The buttons wait a moment, so a click meant for something else doesn't answer
+- **The yes belongs to exactly those files.** A program is source text, and it can pull in other files. So the system takes a checksum of the program and of every file it includes. When one of them changes, the yes is gone and the question comes again
+- The answers are kept in `C:/etc/allowed.txt`, which only the system can change
+- A program can't use another one to get what it wasn't given: a program it starts has no more rights than it has itself
+- When nobody is at the screen, over SSH or at start-up, the answer is no
+
+**Changing your mind:** Control Panel > Programs lists each program, what it may do, who said yes and when. One click takes it back.
+
+**While writing a program** the question would come after every change. So an administrator can allow one folder to be worked in, and that shows in the program's title bar. It ends at log-out.
+
+Order:
+
+1. [ ] The check itself, in the kernel: no yes, no access (with 11c)
+2. [ ] The lines in the source, and the checksum over all included files
+3. [ ] The window, and the list of answers
+4. [ ] The two levels and passwords, with accounts (13). Until then whoever sits at the machine answers
+5. [ ] The page in the Control Panel
+6. [ ] Attack it: a false window, a changed file, a program that asks a hundred times (after three times no, it isn't asked again until it is started anew)
+
 ## Part 2: Accounts
+
+Two levels, decided by Steve, 30 December 2026: **administrator** and **user**. The Owner is the first administrator, and can make others. Wherever these plans say Owner, any administrator will do. An administrator can change a person's level, but the last administrator can't be removed. Guest is a user with almost nothing.
 
 | Account | Can |
 |---|---|
-| **Owner** | Everything: settings, updates, drivers, the Calico C command line, old programs |
-| **User** | Their own files and ring 3 programs. Old programs and the command line only if the Owner allows it, because those can do anything |
+| **Administrator** (the Owner is the first) | Settings, updates, drivers, accounts, and the answer when a program asks for something. Can open the ring 0 command line |
+| **User** | Their own files, programs and settings, and a ring 3 command line. Anything more needs an administrator's yes |
 | **Guest** | A few chosen ring 3 programs and an empty temporary folder, wiped at the end. No settings, no command line, no old programs, no other people's files. Network off unless the Owner allows it |
 
 **Guest can't be real before ring 3.** While everything runs in ring 0, a guest who can start one old program or a command line has the whole machine. So the button comes after Part 1. Until then it would only look safe.
