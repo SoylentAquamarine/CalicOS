@@ -34,15 +34,23 @@ public U0 BootMHDOldRead(U8 src_drv,U8 dst_drv)
   CBlkDev *bd=Let2BlkDev(src_drv);
   CDrv *dv;
   CMasterBoot mbr;
-  Drv(dst_drv);
+  Bool ok;
+  if (!Drv(dst_drv)) {
+    PrintErr("Drive Not Available\n");
+    return;
+  }
   dv=Fs->cur_dv;
   if (dv->fs_type!=FSt_REDSEA && dv->fs_type!=FSt_FAT32)
     PrintErr("File System Not Supported\n");
   else {
 //Bypass partition bounds-checking
     BlkDevLock(bd);
-    BootMHDBlks(bd,&mbr,0,1,FALSE);
+    ok=BootMHDBlks(bd,&mbr,0,1,FALSE);
     BlkDevUnlock(bd);
+    if (!ok) {//Saving what we didn't read would make a backup that destroys the disk's table
+      PrintErr("Can't Read the Master Boot Record\n");
+      return;
+    }
 
     Drv(dst_drv);
     DirMk(BOOT_DIR);
@@ -55,11 +63,15 @@ public U0 BootMHDOldWrite(U8 src_drv,U8 dst_drv)
 //writes it to the MBR of the drive with dst partition.
   CBlkDev *bd=Let2BlkDev(dst_drv);
   CMasterBoot *mbr;
-  Drv(src_drv);
+  if (!Drv(src_drv)) {
+    PrintErr("Drive Not Available\n");
+    return;
+  }
   if (mbr=FileRead(BOOT_DIR_OLDMBR_BIN_C)) {
 //Bypass partition bounds-checking
     BlkDevLock(bd);
-    BootMHDBlks(bd,mbr,0,1,TRUE);
+    if (!BootMHDBlks(bd,mbr,0,1,TRUE))
+      PrintErr("Can't Write the Master Boot Record\n");
     BlkDevUnlock(bd);
   }
   Free(mbr);
@@ -78,7 +90,8 @@ public U0 BootMHDZero(U8 dst_drv)
   MemSet(&mbr,0,BLK_SIZE);
 //Bypass partition bounds-checking
   BlkDevLock(bd);
-  BootMHDBlks(bd,&mbr,0,1,TRUE);
+  if (!BootMHDBlks(bd,&mbr,0,1,TRUE))
+    PrintErr("Can't Write the Master Boot Record\n");
   BlkDevUnlock(bd);
 }
 
@@ -103,7 +116,8 @@ public Bool BootMHDIns(U8 drv_let,U8 *drv_lst=NULL)
 	buf[j++]=i;
       buf[j++]=0;
     }
-    Drv(drv_let);
+    if (!Drv(drv_let))	//Else we would go on with the drive we happen to be on
+      throw('Drv');
     dv=Fs->cur_dv;
     if (dv->fs_type!=FSt_REDSEA && dv->fs_type!=FSt_FAT32)
       PrintErr("File System Not Supported\n");
@@ -116,13 +130,20 @@ public Bool BootMHDIns(U8 drv_let,U8 *drv_lst=NULL)
       MemSet(_q,0,sizeof(I64)*8);
       menu_ptr=BMHD2_BOOT_MSG;
       StrPrint(menu_ptr,"\n\r\n\rCalicOS Boot Loader\n\r\n\r");
-      //1 and 2 boot C (desktop, command line), 3 boots D (safe mode kernel).
-      //BootMHD2 passes the digit to the kernel as sys_boot_blk.
-      _q[1]=Let2Drv('C')->drv_offset;
-      _q[2]=_q[1];
-      _q[3]=Let2Drv('D')->drv_offset;
-      CatPrint(menu_ptr,"1. Standard desktop\n\r2. Command line\n\r"
-	    "3. Safe mode\n\r\n\rSelection (1 in 5 s):");
+      //BIOS reads every menu offset from the disk containing this MBR.
+      _q[1]=_q[2]=dv->drv_offset;
+      CatPrint(menu_ptr,"1. Standard desktop\n\r2. Command line\n\r");
+      for (i=0;buf[i];i++) {
+        p1=Let2Drv(buf[i],FALSE);
+        if (p1 && p1!=dv && p1->bd==bd && p1->drv_offset &&
+              p1->prt_num==dv->prt_num+1 &&
+              (p1->fs_type==FSt_REDSEA || p1->fs_type==FSt_FAT32)) {
+          _q[3]=p1->drv_offset;
+          CatPrint(menu_ptr,"3. Safe mode\n\r");
+          break;
+        }
+      }
+      CatPrint(menu_ptr,"\n\rSelection (1 in 5 s):");
 
       size=BMHD2_END-BMHD2_START;
       FileWrite(BOOT_DIR_BOOTMHD2_BIN_C,BMHD2_START,size);
@@ -135,7 +156,10 @@ public Bool BootMHDIns(U8 drv_let,U8 *drv_lst=NULL)
 	*BMHD_DAP_BLK(I64 *)=Clus2Blk(dv,de.clus);
 //Bypass partition bounds-checking
 	BlkDevLock(bd);
-	BootMHDBlks(bd,&mbr,0,1,FALSE);
+	if (!BootMHDBlks(bd,&mbr,0,1,FALSE)) {//No partition table in hand: don't write one
+	  BlkDevUnlock(bd);
+	  throw('MBRRead');
+	}
 	for (i=0;i<BMHD_END-BMHD_CODE;i++)
 	  mbr.code[i]=BMHD_CODE(U8 *)[i];
 #assert sizeof(CMasterBoot.code)>=BMHD_END-BMHD_CODE
@@ -146,9 +170,10 @@ public Bool BootMHDIns(U8 drv_let,U8 *drv_lst=NULL)
 	mbr.zero=0;
 	mbr.signature=0xAA55;
 
-	BootMHDBlks(bd,&mbr,0,1,TRUE);
+	res=BootMHDBlks(bd,&mbr,0,1,TRUE);
 	BlkDevUnlock(bd);
-	res=TRUE;
+	if (!res)
+	  PrintErr("Can't Write the Master Boot Record\n");
       }
     }
   } catch

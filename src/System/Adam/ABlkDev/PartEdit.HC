@@ -161,7 +161,7 @@ Bool PartPlan(CBlkDev *bd,CPartTable *t,I64 op,I64 start,I64 size,I64 type,
   U8 *h=t->h,*back=t->back,*e;
   CMasterBoot *m=&t->m;
   CMBRPrt *p;
-  CDrv *d;
+  CDrv *d,*sibling;
   CDiskVolume v;
   Bool gpt,primary,backup,valid=TRUE;
   if (!DiskRead(bd,m,0) || !DiskRead(bd,h,1) || !DiskRead(bd,back,last)) {
@@ -281,7 +281,20 @@ Bool PartPlan(CBlkDev *bd,CPartTable *t,I64 op,I64 start,I64 size,I64 type,
   }
   if (op==2) {
     d=DiskLetter(bd,first[slot]);
-    if (d) DrvDel(d); //Never re-enable a deleted partition by letter.
+    if (d) {
+      //BlkDevInit resolves this letter even on an initialized disk.
+      if (bd->first_drv_let && Let2Drv(bd->first_drv_let,FALSE)==d) {
+        bd->first_drv_let=0;
+        for (i='A';i<='Z';i++) {
+          sibling=Let2Drv(i,FALSE);
+          if (sibling && sibling!=d && sibling->bd==bd) {
+            bd->first_drv_let=i;
+            break;
+          }
+        }
+      }
+      DrvDel(d); //Never re-enable a deleted partition by letter.
+    }
   }
   if (gpt) {
     e=t->entries+slot*128;

@@ -142,6 +142,18 @@ public U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type)
   return l;
 }
 
+Bool DiskAhci(CBlkDev *bd)
+{//SCSI also uses BDT_NVME. Only flush the unit its callback addresses.
+  if (bd->unit>=ahci_cnt) return FALSE;
+  switch (bd->unit) {
+    case 0: return bd->RAM_dsk==&AhciXfer0;
+    case 1: return bd->RAM_dsk==&AhciXfer1;
+    case 2: return bd->RAM_dsk==&AhciXfer2;
+    case 3: return bd->RAM_dsk==&AhciXfer3;
+  }
+  return FALSE;
+}
+
 Bool DiskSync(CBlkDev *bd,Bool eject)
 {
   U8 cmd[16];
@@ -164,6 +176,7 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
       }
       if (bd->RAM_dsk==&NVKXfer)
         return NVKCmd(1,0,1,NULL,0);
+      if (!DiskAhci(bd)) return FALSE;
       if (ahci_disk[bd->unit].optical) return TRUE;
       return AhciCmd(&ahci_disk[bd->unit],0xEA,0,0,FALSE,0);
     case BDT_ATA:
@@ -252,6 +265,9 @@ public Bool DiskTableReady(CBlkDev *bd)
   CDrv *d;
   I64 i;
   while (controller->lock_fwding) controller=controller->lock_fwding;
+  //Refuse before the first write if we cannot flush this transport.
+  if (bd->type==BDT_NVME && bd->RAM_dsk!=&UsbXfer &&
+        bd->RAM_dsk!=&NVKXfer && !DiskAhci(bd)) return FALSE;
   if (controller->owning_task!=Fs || bd->blk_size!=512 ||
         bd->flags&(BDF_READ_ONLY|BDF_EJECTED|BDF_INIT_IN_PROGRESS) ||
         (bd->type!=BDT_ATA && bd->type!=BDT_NVME)) return FALSE;

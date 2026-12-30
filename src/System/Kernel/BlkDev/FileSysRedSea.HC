@@ -67,7 +67,8 @@ U0 RedSeaInit(CDrv *dv)
     dv->fs_type=FSt_REDSEA;
     RedSeaFreeFreeLst(dv);
     dv->spc=1;
-    dv->size=br.sects;
+    if (br.sects<dv->size)	//Never larger than its partition: a later format would run into
+      dv->size=br.sects;	//the next one
     dv->data_area=dv->drv_offset+br.bitmap_sects;
     dv->root_clus=br.root_clus;
     dv->fat1=dv->fat2=dv->drv_offset+1;

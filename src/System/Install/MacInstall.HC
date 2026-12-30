@@ -95,14 +95,8 @@ U0 MacInstallRun()
     StrPrint(nvi_msg,"FAILED: disk is %d blocks (needs over 20 GB, under 2 TB)",blks);
     goto mi_end;
   }
-  //Forget the disk's old drives and cached blocks (two passes, as NvRelayoutRun explains).
   if (bd) {
-    for (i=0;i<DRVS_NUM;i++)
-      if (blkdev.drvs[i].dv_signature==DRV_SIGNATURE_VAL && blkdev.drvs[i].bd==bd)
-	DskCacheInvalidate(&blkdev.drvs[i]);
-    for (i=0;i<DRVS_NUM;i++)
-      if (blkdev.drvs[i].dv_signature==DRV_SIGNATURE_VAL && blkdev.drvs[i].bd==bd)
-	DrvDel(&blkdev.drvs[i]);
+    NvIForget(bd);
   } else {
     for (i=0;i<BLKDEVS_NUM;i++)
       if (blkdev.blkdevs[i].bd_signature!=BD_SIGNATURE_VAL) {
@@ -123,6 +117,7 @@ U0 MacInstallRun()
   bd->flags&=~BDF_READ_CACHE;
   //1. Wipe both partition table areas: the old MBR, GPT and backup GPT are gone.
   StrPrint(nvi_msg,"wiping the partition tables");
+  nvi_erased=TRUE;
   if (!MiWr(zero,0,34,chk2,bd) || !MiWr(zero,blks-34,34,chk2,bd)) {
     StrPrint(nvi_msg,"FAILED: wiping the partition tables");
     goto mi_end;
@@ -136,6 +131,11 @@ U0 MacInstallRun()
   StrPrint(cs,"%C:/",lc);
   StrPrint(nvi_msg,"copying C: to %s",cs);
   n=CopyTree("C:/",cs);
+  if (copy_tree_errs) {
+    StrPrint(nvi_msg,"FAILED: %d files or folders could not be copied (%d were)",
+	  copy_tree_errs,n);
+    goto mi_end;
+  }
   StrPrint(cs,"%C:/Kernel.BIN.C",lc);
   if (!FileFind(cs)) {
     StrPrint(nvi_msg,"FAILED: %d files copied, no %s",n,cs);
@@ -155,13 +155,15 @@ U0 MacInstallRun()
   StrPrint(cs,"%C:/System/Library/CoreServices",lc);
   DirMk(cs);
   StrPrint(cs,"%C:/mach_kernel",lc);
-  FileWrite(cs,"This file is required for booting\n",34);
+  i=FileWrite(cs,"This file is required for booting\n",34);
   StrPrint(cs,"%C:/System/Library/CoreServices/SystemVersion.plist",lc);
-  FileWrite(cs,mi_plist,StrLen(mi_plist));
+  if (!i || !FileWrite(cs,mi_plist,StrLen(mi_plist))) {
+    StrPrint(nvi_msg,"FAILED: writing the files a Mac looks for");
+    goto mi_end;
+  }
   StrPrint(cs,"%C:/EFI/BOOT/BOOTX64.EFI",lc);
   StrPrint(cs2,"%C:/System/Library/CoreServices/boot.efi",lc);
-  Copy(cs,cs2);
-  if (!FileFind(cs2)) {
+  if (Copy(cs,cs2)!=1 || !FileFind(cs2)) {
     StrPrint(nvi_msg,"FAILED: no %s",cs2);
     goto mi_end;
   }
@@ -224,8 +226,9 @@ U0 MacInstallTask(I64 dummy=0)
 {
   U8 was[256];
   no_warn dummy;
+  CBlkDev *bd;
   Silent;
-  nvi_ok=FALSE;
+  nvi_ok=nvi_erased=FALSE;
   nvi_done=nvi_tags=nvi_bad=nvi_checked=nvi_total=0;
   nvi_t0=tS;
   try
@@ -236,6 +239,11 @@ U0 MacInstallTask(I64 dummy=0)
     StrCpy(was,nvi_msg);
     StrPrint(nvi_msg,"FAILED: exception '%c' during \"%s\"",Fs->except_ch,was);
   }
+  if (!nvi_ok && nvi_erased && (bd=NvIFind(nvi_dst)))
+    try		//Its half-made drive must not stay around with a letter
+      NvIForget(bd);
+    catch
+      Fs->catch_except=TRUE;
   nvi_busy=FALSE;
 }
 

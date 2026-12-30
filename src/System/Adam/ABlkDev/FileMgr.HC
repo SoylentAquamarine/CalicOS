@@ -303,6 +303,7 @@ U0 FMUnmount(CDoc *doc)
 
 U0 FMFmtDrv(CDoc *doc)
 {
+  I64 id;
   CDocEntry *doc_ce=doc->cur_entry;
   CDirEntry *tmpde;
   U8 *st=NULL;
@@ -314,10 +315,15 @@ U0 FMFmtDrv(CDoc *doc)
     while (tmpde->parent)
       tmpde=tmpde->parent;
     st=MStrPrint("Format Drive '%c'?\nAre You Sure?\n",*tmpde->full_name);
+    id=DrvId(*tmpde->full_name);
     if (FMWriteCheck(tmpde->full_name) && PopUpCancelOk(st)) {
-      Silent;
-      Fmt(*tmpde->full_name,,FALSE);
-      Silent(OFF);
+      if (id!=DrvId(*tmpde->full_name))	//The stick was swapped meanwhile
+	PopUpOk("Another disk has this drive letter now.\nNothing was formatted.\n");
+      else {
+	Silent;
+	Fmt(*tmpde->full_name,,FALSE);
+	Silent(OFF);
+      }
     }
   }
   Free(st);

@@ -49,6 +49,7 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
   U8 *buf;
   I64 cnt,n,size,attr1=FileAttr(f1),attr2=FileAttr(f2),i,j;
   CFile *in_file=NULL,*out_file=NULL;
+  Bool ok=TRUE;
   if (FileSame(f1,f2)) //onto self?
     return FALSE;
   if (attr1!=attr2)
@@ -76,8 +77,11 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
 	  n=cnt;
 	  i=j;
 	}
-	FBlkRead(in_file, buf,FFB_NEXT_BLK,n);
-	FBlkWrite(out_file,buf,FFB_NEXT_BLK,n);
+	if (!FBlkRead(in_file, buf,FFB_NEXT_BLK,n) || !FBlkWrite(out_file,buf,FFB_NEXT_BLK,n)) {
+	  PrintErr("Not copied, a read or write failed: \"%s\".\n",f1);
+	  ok=FALSE;
+	  break;
+	}
 	cnt-=n;
 	j-=n<<BLK_SIZE_BITS;
       }
@@ -88,7 +92,7 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
       FClose(out_file);
       FClose(in_file);
       Free(buf);
-      return TRUE;
+      return ok;
     } else
       PrintErr("File not found: \"%s\".\n",f2);
     FClose(in_file);

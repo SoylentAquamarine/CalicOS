@@ -200,7 +200,7 @@ Bool NVKFind()
   return FALSE;
 }
 
-U8 nvk_model[41];
+U8 nvk_model[41],nvk_serial[21];
 
 Bool NVKStart()
 {
@@ -237,6 +237,8 @@ Bool NVKStart()
   if (!NVKCmd(0,6,0,p,1)) return FALSE;
   MemCpy(nvk_model,p+24,40);
   nvk_model[40]=0;
+  MemCpy(nvk_serial,p+4,20);	//To tell two disks of one model apart
+  nvk_serial[20]=0;
   "NVMe %.40s\n",p+24;
   MemSet(p,0,4096);
   if (!NVKCmd(0,6,1,p,0)) return FALSE;
@@ -273,18 +275,18 @@ CDrv *NVKDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)
   dv->size=size;
   dv->prt_num=num;
   dv->dv_signature=DRV_SIGNATURE_VAL;
-  if (pt==MBR_PT_REDSEA) {
+  no_warn pt;
+  if (!NVKXfer(&br,offset,1,FALSE)) {
+    dv->dv_signature=0;
+    return NULL;
+  }
+//What is on it counts, not the type in the partition table: Fmt to FAT32 leaves that alone.
+  if (br.signature==MBR_PT_REDSEA) {
     dv->fs_type=FSt_REDSEA;
     RedSeaInit(dv);
   } else {
-    NVKXfer(&br,offset,1,FALSE);
-    if (br.signature==MBR_PT_REDSEA) {
-      dv->fs_type=FSt_REDSEA;
-      RedSeaInit(dv);
-    } else {
-      dv->fs_type=FSt_FAT32;
-      FAT32Init(dv);
-    }
+    dv->fs_type=FSt_FAT32;
+    FAT32Init(dv);
   }
   "NVMe %C: offset %d size %d\n",l,offset,size;
   return dv;
@@ -334,9 +336,10 @@ I64 NVKMount2()
 	    pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	    pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
 	    mbr.p[i].offset+mbr.p[i].size<=nvk_blks) {
-	NVKDrvAdd(bd,l,mbr.p[i].offset,mbr.p[i].size,i,pt);
-	res++;
-	l=NVKNextLet(l+1);
+	if (NVKDrvAdd(bd,l,mbr.p[i].offset,mbr.p[i].size,i,pt)) {
+	  res++;
+	  l=NVKNextLet(l+1);
+	}
       }
     }
   res+=ExtMountDisk(bd,&mbr,res);

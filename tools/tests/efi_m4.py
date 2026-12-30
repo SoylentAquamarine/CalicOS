@@ -90,12 +90,17 @@ class Case:
 
     def __init__(self, keys="1", files=None, disk="fixed", gpu=("-vga", "std"), mock=None,
                  want=(), wait=None, starts=1, picture=False, later=None, not_want=(),
-                 gone=(), kept=(), dump=0, extra=(), memory=256):
+                 gone=(), kept=(), dump=0, extra=(), memory=256,
+                 newer=None):
         self.keys, self.files, self.disk, self.gpu, self.mock = keys, files or {}, disk, gpu, mock
         self.want, self.starts, self.picture, self.later = want, starts, picture, later
         self.not_want, self.gone, self.kept = not_want, gone, kept
         self.dump = dump  # bytes to read of what the kernel gets, for efi_m5.py
         self.extra, self.memory = extra, memory  # for QEMU
+        # Where the Calico C loader is meant to do better than the old one (30 Dec 2026: another
+        # system's Boot0080): what it must not write to the variables. Only the kernel's
+        # handoff is then compared.
+        self.newer = newer
 
 
 V, VN, T, KN, K = "VIDEO.TXT", "VIDEONEW.TXT", "TRYNEW", "KernelNew.BIN.C", "Kernel.BIN.C"
@@ -174,8 +179,20 @@ CASES = {
     "pc-list": Case("2", mock=(0, PC_OLD), want=["Windows Boot Manager", "Gr?b", "(missing)",
                                                  "BootOrder: 0080 first, the others kept"]),
     "pc-empty": Case("2", mock=(0, b""), want=["BootOrder: none", "\nBootOrder: 0080\n"]),
-    "pc-denied": Case("2", mock=(DENY, PC_OLD), want=["Boot0080: not saved",
-                                                     "BootOrder: not saved"]),
+    "pc-denied": Case("2", mock=(DENY, PC_OLD), want=["Boot0080: not saved"],
+                      not_want=["\nBootOrder: 0"], newer=["SET BootOrder"]),
+    # 0080 is another system's: it stays, and ours takes the next number.
+    "pc-taken": Case("2", mock=(0, order(0x80, 3) + var("Boot0080", option("Fedora"))
+                                + var("Boot0003", option("Windows Boot Manager"))),
+                     want=["Boot0081: saved CalicOS", "BootOrder: 0081 first, the others kept"],
+                     not_want=["Boot0080: saved"], newer=["SET Boot0080"]),
+    # Ours from an earlier install, with another partition: used again, not a second one.
+    "pc-reinstalled": Case("2", mock=(0, order(3, 0x82) + var("Boot0082", option("CalicOS"))
+                                      + var("Boot0080", option("Fedora"))
+                                      + var("Boot0003", option("Windows Boot Manager"))),
+                           want=["Boot0082: saved CalicOS",
+                                 "BootOrder: 0082 first, the others kept"],
+                           newer=["SET Boot0080", "SET Boot0081"]),
     "pc-unreadable": Case("2", mock=(ORDER_BAD, PC_OLD),
                           want=["BootOrder not readable: left alone"], not_want=["Boot0080:"]),
     "pc-too-many": Case("2", mock=(0, order(*range(65))),
@@ -477,14 +494,16 @@ def compare(name, case, c, ours):
     """Return a list of differences."""
     bad = []
     for n, (a, b) in enumerate(zip(c, ours), 1):
-        for part in ("log", "text"):
+        if case.newer is not None:
+            bad += [f"start {n}: wrote {w!r}" for w in case.newer if w in b["port"]]
+        for part in ("log", "text") if case.newer is None else ():
             x, y = until_kernel(a[part]), until_kernel(b[part])
             if x != y:
                 at = next((i for i, (p, q) in enumerate(zip(x or "", y or "")) if p != q),
                           min(len(x or ""), len(y or "")))
                 bad.append(f"start {n} {part}: C {(x or '')[at-20:at+80]!r}, "
                            f"Calico C {(y or '')[at-20:at+80]!r}")
-        for part in ("files", "vars", "port"):
+        for part in ("files", "vars", "port") if case.newer is None else ():
             if a[part] != b[part]:
                 x, y = a[part], b[part]
                 if isinstance(x, dict):

@@ -43,6 +43,20 @@ U0 DrvsRelease()
   }
 }
 
+I64 drv_ids[DRVS_NUM],drv_id_last=0;
+
+public I64 DrvId(U8 drv_let=0)
+{//A number for what is behind a drive letter now, 0 if nothing. When a stick is swapped the
+//letter stays and this changes: compare it before and after asking somebody a question.
+  I64 i;
+  CDrv *dv=Let2Drv(drv_let,FALSE);
+  if (dv)
+    for (i=0;i<DRVS_NUM;i++)
+      if (dv==&blkdev.drvs[i])
+	return drv_ids[i];
+  return 0;
+}
+
 CDrv *DrvMakeFreeSlot(U8 drv_let)
 {//Make a slot free for a new drv, like during $LK,"Mount",A="MN:Mount"$().
 //!!! drv_let is not a $LK,"remapped",A="MN:DrvMap"$ drv.
@@ -53,6 +67,7 @@ CDrv *DrvMakeFreeSlot(U8 drv_let)
   res=&blkdev.drvs[i];
   MemSet(res,0,sizeof(CDrv));
   res->drv_let='A'+i;
+  drv_ids[i]=++drv_id_last;
   return res;
 }
 
