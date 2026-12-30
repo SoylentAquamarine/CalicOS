@@ -494,7 +494,7 @@ U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\")
   "Cd(\"::/Programs/Examples/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
 U8 *smSys[9]={"Task manager","Messages","Processors and drives","Memory","USB devices","Start-up log",
   "Network status","Packet viewer","Install CalicOS"};
-U8 *smSysCmd[9]={"TaskMgr;","U8 *m=SysLogTxt;PutS(m);Free(m);DocTop;View;","CPURep;DrvRep;PressAKey;",
+U8 *smSysCmd[9]={"TaskMgr;","!console","CPURep;DrvRep;PressAKey;",
   "MemRep;PressAKey;","UsbRep;PressAKey;","Type(\"::/Logs/BootLog.TXT\");DocTop;View;",
   "NetRep;ConnRep;PressAKey;","PacketView;","#include \"::/System/Install/Install\";PressAKey;"};
 I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
@@ -872,6 +872,7 @@ U0 SMRun(I64 m,I64 i)
   }
   if (!StrCmp(cmd,"!user")) CDTerm;
   else if (!StrCmp(cmd,"!read")) {cdLine=0; cdRead=TRUE; cdTop=TRUE;}
+  else if (!StrCmp(cmd,"!console")) Console;
   else if (!StrCmp(cmd,"!tools")) {cdShow=TRUE; cdTop=TRUE;}
   else if (!StrCmp(cmd,"!pm")) {pmOpen=TRUE; cdTop=TRUE;}
   else CDOpenT(t,cmd);
