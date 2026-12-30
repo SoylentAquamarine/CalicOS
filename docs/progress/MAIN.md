@@ -2,8 +2,7 @@
 
 ## Now (30 Dec 2026, 02:08)
 
-- **The HP's start from the stick wasn't a real test:** the kernel came from the stick, but the system files came from an older CalicOS on a second USB disk. That also caused the Memory crash. See the log. The stick has to be started again with the other USB disk unplugged; ring 3 tests there (item 9) still to do
-- **To fix:** the kernel must use the disk it was started from, also with several USB disks. Today it takes the first one it finds
+- **Waiting for Steve:** start the HP from the new stick, with the other USB disk left in, and open Memory. Ring 3 tests there (item 9) come after that
 - **Waiting for a usage limit:** five Codex jobs resume at 03:15: UEFI loader step M3 (partly done), automatic tests, UDF discs, FAT check, packet viewer
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
