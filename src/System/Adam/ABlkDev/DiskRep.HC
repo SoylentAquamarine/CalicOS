@@ -15,11 +15,7 @@ U8 DiskChar(I64 c)
 U8 *DiskBoot(U8 *b,CDiskVolume *v)
 {
   I64 n,fat,spc,root,info,res,total;
-  if (!MemCmp(b+3,"EXFAT   ",8)) {
-    if (!EXFAT_ENABLE) return "exFAT";
-    v->type=FSt_EXFAT;
-    return "exFAT (experimental, read-only)";
-  }
+  if (!MemCmp(b+3,"EXFAT   ",8)) return "exFAT";
   if (!MemCmp(b+3,"NTFS    ",8)) return "NTFS";
   if (*(b+510)(U16 *)!=0xAA55) return NULL;
   if (b[3]==MBR_PT_REDSEA) {
@@ -97,7 +93,13 @@ U8 *DiskProbe(CBlkDev *bd,CDiskVolume *v)
 {
   U8 b[512],*s;
   if (!DiskRead(bd,b,v->start)) return "unreadable";
-  if (s=DiskBoot(b,v)) return s;
+  if (s=DiskBoot(b,v)) {
+    if (EXFAT_ENABLE && !StrCmp(s,"exFAT")) {
+      v->type=FSt_EXFAT;
+      return "exFAT (experimental, read-only)";
+    }
+    return s;
+  }
   if (v->size>2 && DiskRead(bd,b,v->start+2) && (s=DiskSuper(b))) {
     if (!MemCmp(s,"ext",3)) v->type=FSt_EXT;
     return s;

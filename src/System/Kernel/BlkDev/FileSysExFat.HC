@@ -126,7 +126,7 @@ Bool ExFatInit(CDrv *dv)
   I64 i,j,sum=0,total,fat,len,heap,count,upper=0,bytes=0,check=0;
   CExCursor s;
   CExVolume *vol=ExVolume(dv);
-  if (!EXFAT_ENABLE || dv->size<24 || !BlkRead(dv,b,dv->drv_offset,1) ||
+  if (dv->size<24 || !BlkRead(dv,b,dv->drv_offset,1) ||
         MemCmp(b+3,"EXFAT   ",8) || Ext16(b+510)!=0xAA55 ||
         b[108]!=9 || b[109]>16 || b[110]!=1 || Ext16(b+104)!=0x100)
     return FALSE;
@@ -213,6 +213,9 @@ Bool ExFatRead(CDrv *dv,CDirEntry *de,U8 *dst,I64 pos,I64 cnt)
       if (!(i&(i-1))) anchor=c;
     }
   }
+  // If we reached the last allocated cluster, a further link is invalid.
+  if (!(de->clus&EX_LINEAR) && pos && (pos-1)/bs==(de->size-1)/bs)
+    return ExNext(dv,c)==0xFFFFFFFF;
   return TRUE;
 }
 
