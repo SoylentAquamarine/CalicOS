@@ -5,13 +5,21 @@ Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 1
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 01:55)
+## Now (30 Dec 2026, 03:34)
 
-- **Plan for the translation finished and accepted.** It goes into the branch when the coder has finished step 4
-- **Coder:** still on steps 1 to 4: test runner, machine-code check, `continue`, a warning for `&&` and `||` used as values. Nothing committed yet
+- **Steps 1 to 4 done:** test runner, machine-code safety test, `continue`, the warning for `&&` and `||` used as values. On branch `sqlite/calico-c`, now also on GitHub
+- **Step 5 running** (Sonnet): can our compiler handle one function of 9,000 lines, and do the converter's assumptions about Calico C hold?
 - **No database code exists yet.** The first working `SELECT` comes at step 13 of 18
 
 ## Log
+
+**30 Dec, 03:34. Steps 1 to 4 finished** after 2 hours 18 minutes; compiler changes read by the main session, tests not repeated by it.
+- *Safety test:* the old and the new compiler make the same machine code for 453 files (3,849 functions). It notices a single extra instruction. 72 of the files don't compile on their own and are only partly compared
+- *`continue`:* 20 of 20 checks. *Warning:* 21 of 21, off by default. Full two-stage build passes
+- *Time lost:* five builds hung in stage 1, one of them with untouched code. See MAIN
+- *Found on the way:* the desktop freeze, see MAIN
+- *Version numbers:* this branch and UEFI step M3 both call their change Calico C 0.4. M3 reaches main first, so these become 0.5 and 0.6 when merged
+- The accepted translation plan is now in the branch, with the compiler fix from M3
 
 **30 Dec, 01:57. Decision by Steve: the original may be compiled on the ThinkStation as a yardstick,** outside the repository, only to compare results with. "Keep things separated and be conscious of space." It gets exactly our options, so every difference is a real one.
 

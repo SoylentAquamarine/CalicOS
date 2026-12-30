@@ -464,9 +464,21 @@ static UINTN dp_len(UINT8 *p, int with_end) {  // bytes up to (and maybe with) t
 // is erased, Boot0080 still names the old macOS partition: the firmware searches ~30 s for it
 // (white screen), then falls back to BIOS mode: "No bootable device". Log what is there, then
 // point Boot0080 at this loader (short form: partition + file) and make BootOrder = {0080}.
+// That is for Apple computers only. On any other PC the owner's list is kept: started from a
+// removable disk nothing is changed, else 0080 goes first and all other entries stay behind it.
 // A Mac whose NVRAM still holds stale startup settings needs one NVRAM reset
 // (Cmd+Option+P+R at power-on); after that this keeps it booting CalicOS by itself.
 static EFI_GUID gGlobalVar = {0x8BE4DF61, 0x93CA, 0x11D2, {0xAA, 0x0D, 0x00, 0xE0, 0x98, 0x03, 0x2B, 0x8C}};
+static EFI_GUID gBlockIo = {0x964E5B21, 0x6459, 0x11D2, {0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B}};
+static int is_apple(void) {
+  static const char a[] = "Apple"; const CHAR16 *v = (const CHAR16 *)ST->FirmwareVendor; int i;
+  for (i = 0; i < 5; i++) if (!v || v[i] != (CHAR16)a[i]) return 0;
+  return 1;
+}
+static int is_removable(EFI_HANDLE dev) {  // EFI_BLOCK_IO_PROTOCOL: Revision, *Media; Media: U32 MediaId, U8 RemovableMedia
+  UINT64 *io;
+  return !BS->HandleProtocol(dev, &gBlockIo, (void **)&io) && io && io[1] && ((UINT8 *)io[1])[4];
+}
 static void boot_name(CHAR16 *nm, UINTN num) {
   static const char hx[] = "0123456789ABCDEF";
   nm[0] = 'B'; nm[1] = 'o'; nm[2] = 'o'; nm[3] = 't';
@@ -483,14 +495,16 @@ static void uefi_bootorder(EFI_HANDLE img) {
   static CHAR16 desc[] = L"CalicOS";
   void **rt = (void **)ST->RuntimeServices;
   EFI_LOADED_IMAGE_PROTOCOL *li; UINT8 *dev, *file, *h = 0, opt[600], old[600];
-  UINT16 ord[64]; CHAR16 nm[9];
-  UINTN n, i, l, p = 0, b, k, dl;
+  UINT16 ord[65]; CHAR16 nm[9];
+  UINTN n, i, l, p = 0, b, k, dl, cnt = 0; UINT64 got;
   UINT32 attr;
   if (!rt) return;
   n = 2; ord[0] = 0xFFFF;
   if (!((GETVAR)rt[3 + 6])(bc, &gGlobalVar, &attr, &n, ord)) { puts_("\nBootCurrent "); puthex(ord[0]); }
-  n = sizeof(ord);
-  if (!((GETVAR)rt[3 + 6])(bo, &gGlobalVar, &attr, &n, ord)) {
+  n = 64 * sizeof(ord[0]);
+  got = ((GETVAR)rt[3 + 6])(bo, &gGlobalVar, &attr, &n, ord);
+  if (!got) {
+    cnt = n / 2;
     puts_("\nBootOrder:");
     for (k = 0; k < n / 2 && k < 8; k++) {
       boot_name(nm, ord[k]); puts_("\n  "); puthex(ord[k]); puts_(" ");
@@ -499,6 +513,12 @@ static void uefi_bootorder(EFI_HANDLE img) {
     }
   } else puts_("\nBootOrder: none");
   if (BS->HandleProtocol(img, &gLoadedImage, (void **)&li) || !li->FilePath) return;
+  if (!is_apple()) {
+    if (is_removable(li->DeviceHandle)) { puts_("\nRemovable disk: boot list left alone"); return; }
+    if (got && got != 0x800000000000000EULL) {  // Anything but "not found": there is a list we can't read
+      puts_("\nBootOrder not readable: left alone"); return;
+    }
+  }
   if (BS->HandleProtocol(li->DeviceHandle, &gDevPath, (void **)&dev)) return;
   file = (UINT8 *)li->FilePath;
   dl = dp_len(dev, 0);
@@ -526,8 +546,13 @@ static void uefi_bootorder(EFI_HANDLE img) {
   }
   if (l) puts_(((SETVAR)rt[3 + 8])(nm, &gGlobalVar, 7, n, opt) ? "\nBoot0080: not saved" : "\nBoot0080: saved CalicOS");
   else puts_("\nBoot0080: already CalicOS");
+  if (is_apple()) cnt = 0;
+  else if (cnt && ord[0] == 0x80) { puts_("\nBootOrder: 0080 is first already"); return; }
+  for (i = k = 0; i < cnt; i++) if (ord[i] != 0x80) ord[k++] = ord[i];  // take 0080 out, then put it first
+  for (i = k; i > 0; i--) ord[i] = ord[i - 1];
   ord[0] = 0x80;
-  puts_(((SETVAR)rt[3 + 8])(bo, &gGlobalVar, 7, 2, ord) ? "\nBootOrder: not saved" : "\nBootOrder: 0080");
+  puts_(((SETVAR)rt[3 + 8])(bo, &gGlobalVar, 7, 2 * (k + 1), ord) ? "\nBootOrder: not saved" :
+        k ? "\nBootOrder: 0080 first, the others kept" : "\nBootOrder: 0080");
 }
 
 static void apple_clear(void) {

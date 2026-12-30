@@ -1710,6 +1710,7 @@ class CPrsStk
 #define CMF_U8_JMP_TABLE	0x08
 #define CMF_I16_JMP_TABLE	0x10
 #define CMF_U16_JMP_TABLE	0x20
+#define CMF_EFI_WIDE		0x40 //UTF-16 STR_CONST, EfiCompile only
 
 #define CM_CONSTS_NUM		16
 
@@ -2059,6 +2060,14 @@ class CLexFile
   U8	last_U16,pad[3];
 };
 
+class CEfiLiteral
+{//L"..." of an EfiCompile project, waiting for its place in .rdata.
+  CEfiLiteral *next;
+  I64 disp_rip,	//Where the LEA's rel32 goes
+	len;
+  U8 bytes[1];
+};
+
 class CAOTCtrl
 {
   I64	rip; //Inst ptr
@@ -2074,6 +2083,7 @@ class CAOTCtrl
   CLexFile *lst_last_lfn;
   I64	seg_size;
   Bool	lst;
+  CEfiLiteral *efi_literals;
 };
 
 //Tokens
@@ -2120,7 +2130,8 @@ class CAOTCtrl
 #define TK_ELLIPSIS	0x124
 #define TK_INS_BIN	0x125
 #define TK_INS_BIN_SIZE 0x126
-#define TK_TKS_NUM	0x127
+#define TK_EFI_WIDE	0x127
+#define TK_TKS_NUM	0x128
 
 class CLexHashTableContext
 {

@@ -137,13 +137,16 @@ rm -f "$W"/?.part
 
 # qemu_run LABEL MINUTES: start the disk headless with no network; returns when the serial port
 # says SELFBUILD-DONE (or after MINUTES). Screenshot in $W/LABEL.png, serial text in LABEL.serial.
+# cache=unsafe: QEMU doesn't push every write out to the PC's disk. This disk is thrown away if anything
+# goes wrong, and the next step reads the same file. With writethrough on a slow, busy hard disk,
+# stage 1 sometimes stood still at "Uncompressing Dictionary" (30 Dec 2026).
 qemu_run() {
   local label=$1 mins=$2 i
   cp $FW/OVMF_VARS.4m.fd "$W/vars.fd"; rm -f "$W/$label.serial" "$W/mon.sock"
   qemu-system-x86_64 -machine q35 -accel kvm -smp 2 -m 2048 \
     -drive if=pflash,format=raw,readonly=on,file=$FW/OVMF_CODE.4m.fd \
     -drive if=pflash,format=raw,file="$W/vars.fd" \
-    -drive id=d0,if=none,format=raw,file="$IMG",cache=writethrough -device ide-hd,drive=d0,bus=ide.0 \
+    -drive id=d0,if=none,format=raw,file="$IMG",cache=unsafe -device ide-hd,drive=d0,bus=ide.0 \
     -nic none -display none -serial file:"$W/$label.serial" \
     -monitor unix:"$W/mon.sock",server,nowait -daemonize -pidfile "$W/qemu.pid"
   local qpid; qpid=$(cat "$W/qemu.pid")
@@ -198,14 +201,7 @@ echo "== 5. start the finished disk"
 cp "$IMG" "$W/test.raw"; IMG0=$IMG; IMG=$W/test.raw
 qemu_run test 2 >/dev/null
 IMG=$IMG0
-python3 -I - "$W/test.png" <<'EOF' || { echo "the desktop did not come up: see $W/test.png"; exit 1; }
-import sys
-from PIL import Image
-im = Image.open(sys.argv[1]).convert('RGB')
-teal = im.getpixel((320, 200)); bar = im.getpixel((320, 470))
-print('screen', im.size, 'background', teal, 'taskbar', bar)
-sys.exit(0 if teal == (0, 170, 170) and bar == (170, 170, 170) else 1)
-EOF
+python3 -I tools/qemu/desktop.py "$W/test.png" || { echo "the desktop did not come up: see $W/test.png"; exit 1; }
 
 # The finished disk carries the kernel tagged for a USB stick, as images always have; write
 # it with tools/write-stick.ps1 or dd.

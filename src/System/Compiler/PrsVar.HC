@@ -264,7 +264,7 @@ U0 PrsArrayDims(CCmpCtrl *cc,I64 mode,CArrayDim *dim)
       }
       tmpad=MAlloc(sizeof(CArrayDim));
       tmpad->next=NULL;
-      tmpad1=&dim;
+      tmpad1=dim; //Was &dim: that multiplied a saved reg of the caller by j.
       do {
 	tmpad1->total_cnt*=j;
 	if (!tmpad1->next) {
@@ -598,6 +598,21 @@ pvl_restart3:
 	    Free(tmpm->static_data);
 	  break;
 	case PRS1B_LOCAL_VAR:
+          if (cc->flags&CCF_EFI && cc->token=='=' && tmpm->dim.next &&
+                !(mode&PRSF_UNION)) {
+            // U16i a[]=L"..."; copies into the stack array. [] has size 0 here.
+            // Any other array initializer would only store a pointer in a[0].
+            LexPopNoRestore(cc);
+            if (Lex(cc)!=TK_EFI_WIDE || tmpm->dim.next->next ||
+                  tmpc2!=cmp.internal_types[RT_U16])
+              LexExcept(cc,"Expected UTF-16 array initializer at ");
+            if (!i) {
+              i=cc->cur_str_len;
+              tmpm->dim.total_cnt=tmpm->dim.next->cnt=i/2;
+            }
+            if (i<cc->cur_str_len)
+              LexExcept(cc,"UTF-16 array needs room for terminator at ");
+          }
 	  if (mode&PRSF_UNION) {
 	    if (union_base-tmpc->size<i)
 	      i=union_base-i-tmpc->size;
@@ -614,7 +629,21 @@ pvl_restart3:
 	    tmpc->size-=i;
 	  tmpm->offset=tmpc->size;
 	  tmpm->size=i;
-	  if (cc->token=='=') {
+          if (cc->token==TK_EFI_WIDE && tmpm->dim.next && !(mode&PRSF_UNION)) {
+            // Emit ordinary frame-relative stores, including the zero tail.
+            for (k=0;k<i;k+=2) {
+              ICAdd(cc,IC_RBP,0,tmpc2+1);
+              ICAdd(cc,IC_IMM_I64,tmpm->offset+k,tmpc2+1);
+              ICAdd(cc,IC_ADD,0,tmpc2+1);
+              type=0;
+              if (k<cc->cur_str_len)
+                type=cc->cur_str(U16 *)[k/2];
+              ICAdd(cc,IC_IMM_I64,type,cmp.internal_types[RT_I64]);
+              ICAdd(cc,IC_ASSIGN,0,tmpc2);
+              ICAdd(cc,IC_END_EXP,0,0,ICF_RES_NOT_USED);
+            }
+            Lex(cc);
+          } else if (cc->token=='=') {
 	    cc->flags=cc->flags&~CCF_DONT_MAKE_RES|
 		  old_flags&CCF_DONT_MAKE_RES;
 	    LexPopRestore(cc);

@@ -320,9 +320,12 @@ U0 PrsSizeOf(CCmpCtrl *cc)
   CMemberLst *tmpm;
   CDbgInfo *dbg_info;
   I64 i;
-  if (cc->token!=TK_IDENT)
+  if (cc->token==TK_EFI_WIDE) {
+    i=cc->cur_str_len;
+    Lex(cc);
+  } else if (cc->token!=TK_IDENT)
     LexExcept(cc,"Invalid class at ");
-  if (tmpm=cc->local_var_entry) {
+  else if (tmpm=cc->local_var_entry) {
     tmpc=tmpm->member_class;
     i=tmpc->size*tmpm->dim.total_cnt;
     if (Lex(cc)=='.')
@@ -716,6 +719,18 @@ I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 	ICAdd(cc,IC_IMM_F64,cc->cur_f64(I64),cmp.internal_types[RT_F64]);
 	Lex(cc);
 	break;
+      case TK_EFI_WIDE:
+        if (!cc->htc.fun || !(cc->flags&CCF_AOT_COMPILE) ||
+              cc->flags&CCF_ASM_EXPRESSIONS)
+          LexExcept(cc,"UTF-16 string outside an EFI function body at ");
+        cm=COCMiscNew(cc,CMT_STR_CONST);
+        cm->flags|=CMF_EFI_WIDE;
+        cm->str=cc->cur_str;
+        cm->st_len=cc->cur_str_len;
+        cc->cur_str=NULL;
+        ICAdd(cc,IC_STR_CONST,cm,cmp.internal_types[RT_U16]+1);
+        Lex(cc);
+        break;
       case TK_STR:
 	cm=COCMiscNew(cc,CMT_STR_CONST);
 	ICAdd(cc,IC_STR_CONST,cm,cmp.internal_types[RT_U8]+1);
@@ -1172,6 +1187,16 @@ U0 EfiCheckOperand(CCmpCtrl *cc)
     LexExcept(cc,"Unsupported EFI address expression at ");
 }
 
+U0 EfiCheckConst(CCmpCtrl *cc)
+{//LexExpression2Bin's code runs now, in the compiler: array sizes, case, #if.
+ //A wide string has no address yet, and would later be patched into it.
+  CIntermediateCode *ic;
+  for (ic=cc->coc.coc_head.next;ic!=&cc->coc.coc_head;ic=ic->next)
+    if (ic->ic_code==IC_STR_CONST &&
+          ic->ic_data(CCodeMisc *)->flags&CMF_EFI_WIDE)
+      LexExcept(cc,"UTF-16 string is not a constant at ");
+}
+
 U8 *LexExpression2Bin(CCmpCtrl *cc,I64 *_type=NULL)
 {//Compile cc expression. You call the code.
   U8 *res;
@@ -1180,6 +1205,8 @@ U8 *LexExpression2Bin(CCmpCtrl *cc,I64 *_type=NULL)
   COCPush(cc);
   COCInit(cc);
   if (PrsExpression(cc,NULL,FALSE)) {
+    if (cc->flags&CCF_EFI)
+      EfiCheckConst(cc);
     if (cc->flags&CCF_EFI && cc->flags&CCF_ASM_EXPRESSIONS &&
           cc->aot_depth==1)
       EfiCheckOperand(cc);

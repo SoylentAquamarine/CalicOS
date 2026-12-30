@@ -368,10 +368,18 @@ U0 CDBox(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
   GrRect(d,x,y,w,h);
 }
 
+I64 CDGlyph(I64 ch)
+{//Place of a character in cdRows and cdAdvance, which hold ASCII 32 to 126 only. Anything else
+//shows as a space. Without this a line break in a window's title (typing 1+1; and Enter in a new
+//terminal) read outside the table, and CDLabel looped forever: the whole screen stood still.
+  if (ch<32 || ch>126) return 0;
+  return ch-32;
+}
+
 I64 CDWidth(U8 *s)
 {
   I64 w=0;
-  while (*s) w+=cdAdvance[*s++-32+95];
+  while (*s) w+=cdAdvance[CDGlyph(*s++)+95];
   return w;
 }
 
@@ -382,7 +390,7 @@ U0 CDLabel(CDC *d,I64 x,I64 y,U8 *s,I64 c,Bool bold=TRUE)
 
   d->color=c;
   while (*s) {
-    k=*s++-32+95*bold;
+    k=CDGlyph(*s++)+95*bold;
     for (j=0;j<20;j++) {
       b=cdRows[k*20+j];
       i=0;

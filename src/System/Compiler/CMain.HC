@@ -92,6 +92,8 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
         } else
           PrsEfiDecl(cc);
       }
+      if (aotc->efi_literals) //EfiEmitLiterals found no place for them.
+        LexExcept(cc,"L strings need EFI_RO, ALIGN and EFI_RW after them at ");
     } else if (cc->flags&CCF_AOT_COMPILE) {
       while (cc->token!=TK_EOF) {
 	buf=LexStmt2Bin(cc,NULL,cmp_flags);
@@ -161,6 +163,7 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
   cc->aot=parent;
   MemCpy(&cc->htc,htc,sizeof(CLexHashTableContext));
   Free(htc);
+  LinkedLstDel(aotc->efi_literals);
   Free(aotc);
   cc->aotc=old_aot;
   cc->aot_depth--;

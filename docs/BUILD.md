@@ -38,7 +38,7 @@ Nothing else is downloaded or read from outside the repository.
    boot menu, and reports on the serial port.
 4. **Stage 2:** starts the kernel and compiler built in stage 1, which build everything again.
    So the finished system comes from `src/`, not from the bootstrap binaries.
-5. Starts the finished disk and checks that the desktop appears.
+5. Starts the finished disk and checks that the desktop appears (`tools/qemu/desktop.py`).
 
 Work files and screenshots are in `build/work-<revision>/`; each stage's compile output is in
 the image's `C:/Logs/SelfBuildC.DD` and `SelfBuildD.DD`.
@@ -50,6 +50,38 @@ to start from a compiler that already works: `bootstrap/Compiler.BIN` and
 `bootstrap/Kernel.BIN.C`, made by CalicOS's own build (see `bootstrap/README.md`). The build
 replaces both with ones compiled from `src/`. Updating the bootstrap is only needed when the
 compiler changes in a way the old one can't compile.
+
+## Automatic tests
+
+`tools/qemu/smoke.py` starts a built image in QEMU, runs checks inside CalicOS and reports
+`PASS`, `FAIL`, `TIMEOUT` or `NOT RUN` for each. It exits 0 only if everything passed, 1 if not,
+2 if it could not start (missing tools).
+
+```sh
+python3 tools/qemu/smoke.py build/calicos-REV.raw                 # everything
+python3 tools/qemu/smoke.py IMAGE.raw --group ext --jobs 1        # some groups
+python3 tools/qemu/smoke.py IMAGE.raw --group selftest            # must fail and time out
+python3 -B -m unittest tools.tests.test_smoke                     # the runner's own tests
+```
+
+A full run takes about 80 seconds on the ThinkStation (two VMs of 2 GB at a time).
+
+| Group | Started by | Checks |
+|---|---|---|
+| `disks` | BIOS, SATA | files on C:, FAT12 and FAT16 (then `fsck.fat` on the host), ISO 9660, DiskRep |
+| `ext` | BIOS, SATA | ext2, ext3, ext4 (reading; changes must be refused), MemRep, DrvRep, `sizeof(CDrv)` as the kernel has it, EfiCompile of Hello and Reject |
+| `usb3` | UEFI, USB stick on xHCI | C: and D: mounted and writable 5 s after the desktop, SuperSpeed |
+| `usb2` | UEFI, USB stick on xHCI without SuperSpeed ports | the same at high speed |
+| `selftest` | BIOS, SATA | not run by default: one pass, one failure, one hang |
+
+Besides the build tools it needs `qemu-img` and `qemu-io`, `mtype`, `fsck.fat`, `mke2fs`,
+`e2fsck`, `sfdisk` and `xorriso`. The image is only read: each VM writes to a qcow2 overlay,
+which is deleted afterwards. The VMs have no network card. Serial output, the generated script
+and a screenshot of a failed group stay in `build/smoke/GROUP/`.
+
+The script goes to the VM on a second FAT disk and only its `#include` line is typed. To add a
+check, write its body in `tools/qemu/smoke_checks.py` and list it in a group in `smoke.py`.
+A check that faults into the debugger shows as `TIMEOUT`; the rest of its group is `NOT RUN`.
 
 ## SSH keys
 

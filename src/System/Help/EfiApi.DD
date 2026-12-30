@@ -22,4 +22,14 @@ U64i UseCallback()
 
 Use fixed integer or pointer arguments and an integer, pointer or U0 return. Match the convention and signature when assigning function pointers. Declare local pointers first, then assign them. Variadic calls, defaults, floating point and by-value classes are unsupported at the firmware boundary.
 
-Use primitive types such as U64i and U16i. Define functions before use. Keep data and the EFI_RO, EFI_RW and EFI_BSS boundaries in top-level asm blocks. The default entry is EFI_MAIN. See $LK,"typed Hello",A="FL:::/System/Boot/UEFI/Hello.HC,1"$ and $LK,"assembly Hello",A="FL:::/System/Boot/UEFI/HelloAsm.HC,1"$.
+Firmware text is UTF-16. $FG,2$L"text"$FG$, with no space after the L, is a zero-terminated U16i string.
+
+$FG,2$U16i *p=L"Caf\u00E9\r\n";      // pointer to read-only data
+U16i name[]=L"BootOrder";     // writable copy, 10 units
+U16i path[64]=L"\\EFI\\BOOT";  // zeros to the end$FG$
+
+Type ASCII and use escapes for the rest: $FG,2$\xHH$FG$, $FG,2$\uHHHH$FG$ and $FG,2$\UHHHHHHHH$FG$ with exactly that many hex digits. $FG,2$\0 \r \n \t \d \\ \" \'$FG$ work as in ordinary strings. Characters above FFFF become surrogate pairs, but file names and most firmware fonts only know those up to FFFF. $FG,2$sizeof(L"ab")$FG$ is 6, in bytes with the final zero. Copies are made store by store, so keep initialized arrays small. Do not write through a literal's pointer. Adjacent strings are not joined, and L strings cannot be array sizes, case values, defaults or asm data.
+
+Include $LK,"EFI.HH",A="FL:::/System/Boot/UEFI/EFI.HH,1"$ first for the firmware's tables, protocols and GUIDs, and $LK,"Sections.HC",A="FL:::/System/Boot/UEFI/Sections.HC,1"$ last. L strings are placed at the first ALIGN after EFI_RO. In an EFI compile a failed #assert is an error.
+
+Use primitive types such as U64i and U16i. Define functions before use. Keep data and the EFI_RO, EFI_RW and EFI_BSS boundaries in top-level asm blocks. The default entry is EFI_MAIN. See $LK,"typed Hello",A="FL:::/System/Boot/UEFI/Hello.HC,1"$ and $LK,"assembly Hello",A="FL:::/System/Boot/UEFI/HelloAsm.HC,1"$. $LK,"Loader",A="FL:::/System/Boot/UEFI/Loader.HC,1"$ (entry efi_main) prints an L string, $LK,"WideTest",A="FL:::/System/Boot/UEFI/WideTest.HC,1"$ also opens a file and walks the memory map.
