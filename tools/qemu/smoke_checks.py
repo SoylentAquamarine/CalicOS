@@ -334,6 +334,48 @@ FAT_NAMES = r'''
   DelTree("C:/Temp/Smoke/Fn");
 '''
 
+# A read of the FAT that fails must not leave the old block under the new block's number: clusters
+# in use would be given out again. The FAT is moved out of the disk for one read.
+FAT_READ_FAILS = r'''
+  CDrv *dv=Let2Drv('C');
+  I64 old,want=256,threw=FALSE,a=0,b=0;
+  //Two clusters whose entries are at the same place in FAT blocks 1 and 2, and differ
+  while (want<384 && a==b) {
+    want++;
+    a=ClusNumNext(dv,want);
+    b=ClusNumNext(dv,want-128);		//leaves block 1 in memory
+  }
+  SmNeed(a!=b,"blocks 1 and 2 of the FAT are the same up to %d",want);
+  old=dv->fat1;
+  dv->fat1=0x7FFFFFFF0000;
+  try
+    ClusNumNext(dv,want);
+  catch {
+    threw=TRUE;
+    Fs->catch_except=TRUE;
+  }
+  dv->fat1=old;
+  SmNeed(threw,"the read did not fail, so nothing was tested%d",0);
+  b=ClusNumNext(dv,want);
+  SmNeed(a==b,"after a failed read the old block is used: %X",b);
+'''
+
+# A % in a file name is only a %.
+PERCENT_NAMES = r'''
+  U8 *st;
+  CDirEntry de;
+  DirMk("C:/Temp/Smoke");
+  st=FileNameAbs("C:/Temp/Smoke/a%%%%b%%d.txt");
+  SmNeed(!StrCmp(st,"C:/Temp/Smoke/a%%%%b%%d.txt"),"full name: %s",st);
+  Free(st);
+  FileWrite("C:/Temp/Smoke/a%%%%b.txt","one",3);
+  FileWrite("C:/Temp/Smoke/a%%b.txt","three",5);
+  SmNeed(FileFind("C:/Temp/Smoke/a%%%%b.txt",&de) && de.size==3,"size %d instead of 3",de.size);
+  Free(de.full_name);
+  Del("C:/Temp/Smoke/a%%%%b.txt");
+  Del("C:/Temp/Smoke/a%%b.txt");
+'''
+
 EFI_HELLO = r'''
   I64 size=0;
   U8 *exe;
