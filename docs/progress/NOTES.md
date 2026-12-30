@@ -16,6 +16,10 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**14. More small programs.** *Steve, 30 Dec 18:23:* Solitaire, Minesweeper, a desktop cat that climbs on windows, eyes, a news reader and weather. In [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute), 4 to 8. Solitaire and Minesweeper need nothing else first, so they are good side jobs.
+
+**13. A smooth start.** *Steve, 30 Dec 18:21, seen on the MacBook.* The cats go away after a second and a half, then text, a terminal and a small window. **Cause found, and a two-line repair is on the branch `fix/cats-stay`:** seen working in QEMU, not yet checked on real hardware, with BIOS, or with a start-up that fails. Please check and merge it. He also wants a clearer menu, and a progress bar if it is easy. Plan in [START-UP.md](../START-UP.md).
+
 **12. A taskbar that can move.** *Asked by Steve, 30 Dec 18:15.* Drag it to any of the four sides. Plan in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu). Worth knowing before note 8, which also changes the taskbar's size: put the free space of the screen in one function then, and this gets much easier.
 
 **11. The music player grew.** *Steve, 30 Dec 18:15: "make it interesting from day one."* MP3 files, visualizers, and screen savers that share the same drawing code. Plan in [MUSIC-PLAYER.md](../MUSIC-PLAYER.md). It replaces the first part of note 9. The name isn't chosen yet.
