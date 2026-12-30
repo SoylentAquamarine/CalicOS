@@ -2669,7 +2669,7 @@ public class CBlkDev
 #define FSt_HFS		7
 #define FSt_EXFAT	8
 #define FSt_TYPES_NUM	9
-#define EXFAT_ENABLE	1 //Experimental read-only driver
+#define EXFAT_ENABLE	0 //Experimental read-only driver, off until its licensing question is settled
 #define FSG_TYPE_MASK	0x7FFF
 //File system type flags
 #define FStf_DISABLE	15

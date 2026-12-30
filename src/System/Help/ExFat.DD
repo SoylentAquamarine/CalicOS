@@ -28,4 +28,4 @@ if (f) {
 $FG$
 The reader supports revision 1.00, 512-byte sectors, one FAT, contiguous and FAT-chained streams, and standard file, stream and name entry sets. It checks the main boot checksum, allocation bits, up-case checksum, entry checksums and name hashes. It does not recover from a backup boot region. Random reads on long chains can be slow.
 
-To exclude the experimental reader, set EXFAT_ENABLE to 0 in System/Kernel/KernelA.HH and rebuild. DiskRep still identifies the signature.
+The reader is off by default while its licensing question is open. To include it, set EXFAT_ENABLE to 1 in System/Kernel/KernelA.HH and rebuild. DiskRep still identifies the signature.
