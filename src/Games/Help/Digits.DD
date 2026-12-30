@@ -1,0 +1,10 @@
+$WW,1$$FG,5$$TX+CX,"Digits"$$FG$
+
+A memory game. Look at the row of digits, remember it, then type it. Each round is one digit longer. The colours are those of the rings on electrical resistors.
+
+$FG,5$Keys$FG$
+
+$FG,2$0 to 9$FG$      type the digits
+$FG,2$Esc$FG$         close the game
+
+The first mistake ends the game and shows the score.

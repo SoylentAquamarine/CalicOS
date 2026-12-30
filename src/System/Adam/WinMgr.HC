@@ -233,6 +233,19 @@ Bool WinTopKeys()
   return TRUE;
 }
 
+extern Bool WFHelpKey(I64 sc);
+U0 WinKeys()
+{//KbdMsgsQue, but F1 opens the page of a program that has one.
+  I64 sc,code;
+  while (FifoI64Rem(kbd.scan_code_fifo,&sc))
+    if (!WFHelpKey(sc)) {
+      code=MSG_KEY_DOWN;
+      if (sc&SCF_KEY_UP) code=MSG_KEY_UP;
+      if (sys_focus_task)
+	TaskMsg(sys_focus_task,0,code,ScanCode2Char(sc),sc,0);
+    }
+}
+
 I64 WinMgrSleep(Bool flush_msgs=FALSE)
 {
   I64 timeout_val,msg_code=0;
@@ -254,7 +267,7 @@ I64 WinMgrSleep(Bool flush_msgs=FALSE)
   if (flush_msgs) {
     if (!wmCtxOpen) FifoI64Flush(kbd.scan_code_fifo);
   } else if (TaskValidate(sys_focus_task)) {
-    if (!WinTopKeys) KbdMsgsQue;
+    if (!WinTopKeys) WinKeys;
 
     que=!WinTopAt(ms.pos.x,ms.pos.y);
     if (TaskValidate(sys_focus_task) &&
@@ -473,6 +486,22 @@ U0 WFHelpOpen(U8 *file)
 	"DocClear;Type(\"%s\");DocTop;View;Exit;\n",look,file);
   Free(look);
   Free(file);
+}
+
+F64 wf_help_t=0;	//When F1 last opened a page
+
+Bool WFHelpKey(I64 sc)
+{//F1 with a program in front that named its help page. The only way to it for games that
+//fill the screen: they have no menus. The key isn't passed on. Held down, it opens one page.
+  U8 *st;
+  if (sc.u8[0]!=SC_F1 || sc&(SCF_SHIFT|SCF_CTRL|SCF_ALT) || !TaskValidate(sys_focus_task) ||
+	!(st=WFHelpFile(sys_focus_task)))
+    return FALSE;
+  if (!(sc&SCF_KEY_UP) && tS>wf_help_t+1) {
+    wf_help_t=tS;
+    Spawn(&WFHelpOpen,AStrNew(st),"Help");
+  }
+  return TRUE;
 }
 
 Bool WinFramed(CTask *task)
@@ -1177,7 +1206,7 @@ Bool WMDropFill(CTask *task,I64 row,I64 grp)
     }
   } else if (grp==WFG_HELP) {
     if (WFHelpFile(task)) {
-      WMDropAdd(WMD_HELP,"Help on This Program");
+      if (d=WMDropAdd(WMD_HELP,"Help on This Program")) StrCpy(d->key,"F1");
       WMDropAdd(WMD_LINE,"");
     }
     n=wmDropN;

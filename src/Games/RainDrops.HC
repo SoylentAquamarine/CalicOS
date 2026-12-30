@@ -186,4 +186,6 @@ U0 RainDrops()
   DCDel(cur_dc);
 }
 
+ProgHelp(__DIR__ "/Help/RainDrops.DD");
 RainDrops;
+ProgHelp;

@@ -1,0 +1,11 @@
+$WW,1$$FG,5$$TX+CX,"Char Demo"$$FG$
+
+Not a game yet: a map of land, trees and water drawn with letters, to scroll across. A starting point for a game of your own.
+
+$FG,5$Keys$FG$
+
+$FG,2$Arrow keys$FG$   scroll the map
+$FG,2$Enter$FG$        start again
+$FG,2$Esc$FG$          close the game
+
+Enter makes a new map.

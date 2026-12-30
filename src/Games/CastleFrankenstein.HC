@@ -593,7 +593,9 @@ fs_done:
 	best_score);
 }
 
+ProgHelp(__DIR__ "/Help/CastleFrankenstein.DD");
 CastleFrankenstein;
+ProgHelp;
         &        
              
               

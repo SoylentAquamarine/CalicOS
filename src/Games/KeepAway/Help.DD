@@ -1,0 +1,10 @@
+$WW,1$$FG,5$$TX+CX,"Keep Away"$$FG$
+
+A ball game: keep the ball in your team. A hand-off gives 2 points, a pass 6, a foul costs 1. The best scores are kept.
+
+$FG,5$Keys$FG$
+
+$FG,2$Left button or Space$FG$   pass
+$FG,2$Right button or J$FG$      jump
+$FG,2$Enter$FG$                  start again
+$FG,2$Esc$FG$                    close the game

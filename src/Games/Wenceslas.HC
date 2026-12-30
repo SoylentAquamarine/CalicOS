@@ -589,7 +589,9 @@ ws_done:
   RegWrite("CalicOS/Wenceslas","F64 best_score=%5.4f;\n",best_score);
 }
 
+ProgHelp(__DIR__ "/Help/Wenceslas.DD");
 Wenceslas;
+ProgHelp;
         y      
 þÿÿÿ        Úÿÿÿ
     Êÿÿÿ        

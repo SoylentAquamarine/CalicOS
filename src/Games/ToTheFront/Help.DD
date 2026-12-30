@@ -1,0 +1,16 @@
+$WW,1$$FG,5$$TX+CX,"To The Front"$$FG$
+
+A war game on six-sided fields, against the computer or another person. Each turn has phases for moving and firing.
+
+$FG,5$Keys$FG$
+
+$FG,2$Left button$FG$             move a unit or fire
+$FG,2$Right button or Space$FG$   end the phase
+$FG,2$Shift$FG$                   hold to see what a unit can see
+$FG,2$1, 2$FG$                    the view of player 1 or 2
+$FG,2$C$FG$                       show how the odds are worked out
+$FG,2$D$FG$                       how long the pictures wait
+$FG,2$Enter$FG$                   start again
+$FG,2$Esc$FG$                     close the game
+
+You can write a computer player of your own: see ~/ToTheFront.

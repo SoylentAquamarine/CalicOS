@@ -1,0 +1,12 @@
+$WW,1$$FG,5$$TX+CX,"Mass and Spring"$$FG$
+
+A toy, not a contest: build something from weights and springs and watch it move.
+
+$FG,5$Keys$FG$
+
+$FG,2$Left button$FG$    place a weight
+$FG,2$Right button$FG$   drag from one weight to another to join them
+$FG,2$Enter$FG$          start again
+$FG,2$Esc$FG$            close the game
+
+Springs are 100 dots long.

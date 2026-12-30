@@ -700,7 +700,9 @@ vr_done: //Don't goto out of try
   RegWrite("CalicOS/Varoom","F64 best_score=%5.4f;\n",best_score);
 }
 
+ProgHelp(__DIR__ "/Help/Varoom.DD");
 Varoom;
+ProgHelp;
         ö         
    þÿÿÿ    èÿÿÿ
     ôÿÿÿ   êÿÿÿ

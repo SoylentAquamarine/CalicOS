@@ -1230,7 +1230,9 @@ U0 Talons()
   RegWrite("CalicOS/Talons","F64 best_score=%5.4f;\n",best_score);
 }
 
+ProgHelp(__DIR__ "/Help/Talons.DD");
 Talons;
+ProgHelp;
                   
    àÿÿÿıÿÿÿ   
 ıÿÿÿ      "   

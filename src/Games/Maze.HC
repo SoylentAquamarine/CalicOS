@@ -109,4 +109,6 @@ U0 Maze()
   SettingsPop;
 }
 
+ProgHelp(__DIR__ "/Help/Maze.DD");
 Maze;
+ProgHelp;

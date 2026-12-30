@@ -1,0 +1,11 @@
+$WW,1$$FG,5$$TX+CX,"Titanium"$$FG$
+
+Fly your plane with your wingmen against the enemy on the ground. Bring your wingmen home: each one left at the end is worth 250 points. The high score is kept.
+
+$FG,5$Keys$FG$
+
+$FG,2$Left, Right$FG$              turn
+$FG,2$Space$FG$                    fire the gun
+$FG,2$Ctrl and Left or Right$FG$   fire a missile on that side
+$FG,2$Enter$FG$                    start again
+$FG,2$Esc$FG$                      close the game

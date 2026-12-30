@@ -354,4 +354,6 @@ cn_done:
   MenuPop;
 }
 
+ProgHelp(__DIR__ "/Help/TreeCheckers.DD");
 TreeCheckers;
+ProgHelp;
