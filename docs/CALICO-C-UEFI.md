@@ -146,10 +146,12 @@ Pass pitch in pixels, framebuffer, format, drawing size and trial/scaled bits.
 
 Separate variable policy from I/O. Reproduce Apple-only clearing of
 efi-boot-device, efi-boot-device-data, BootCampHD and efi-boot-next.
-The current BootCurrent/BootOrder inspection and Boot0080 update run even
-outside Apple firmware. Preserve the active option, terminated CalicOS label,
-partition plus file device path, comparison before rewriting Boot0080 and
-single-entry BootOrder. Bound node lengths and buffers.
+The boot list differs by firmware since 30 December 2026 (loader.c,
+uefi_bootorder): on Apple firmware BootOrder becomes the single entry 0080, as
+before. Elsewhere a removable disk changes nothing at all, and a fixed disk puts
+0080 first and keeps every other entry in its order. An unreadable list is left
+alone. Preserve the active option, terminated CalicOS label, partition plus file
+device path and comparison before rewriting Boot0080. Bound node lengths and buffers.
 
 **Pass** a return-before-exit build against disposable OVMF VARS and FAT
 copies. Compare logs, option bytes and file effects with C across all menu
