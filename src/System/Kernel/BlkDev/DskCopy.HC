@@ -19,19 +19,38 @@ Bool CopySingleZ(U8 *f1,U8 *f2) //Just one file
   return FALSE;
 }
 
+public Bool FileSame(U8 *f1,U8 *f2)
+{//Do two names mean the same file? On FAT, names that differ only in capitals do.
+//Whoever copies and then deletes the original must ask this first.
+  U8 *a=FileNameAbs(f1),*b=FileNameAbs(f2);
+  CDrv *dv;
+  Bool res=FALSE;
+  if (!StrCmp(a,b))
+    res=TRUE;
+  else if (!StrICmp(a,b) && (dv=Let2Drv(*a,FALSE)) && dv->fs_type==FSt_FAT32)
+    res=TRUE;
+  Free(a);
+  Free(b);
+  return res;
+}
+
+public U8 *FileCaseTmp(U8 *f)
+{//The name to go by when only the capitals of f change: in the same folder. Free it.
+  U8 *a=FileNameAbs(f),*res;
+  StrLastRem(a,"/");
+  res=MStrPrint("%s/CaseRename.TMP",a);
+  Free(a);
+  return res;
+}
+
 #define COPY_BUF_BLKS	0x80
 Bool CopySingle(U8 *f1,U8 *f2) //Just one file
 {
-  U8 *absf1=FileNameAbs(f1),*absf2=FileNameAbs(f2),*buf;
+  U8 *buf;
   I64 cnt,n,size,attr1=FileAttr(f1),attr2=FileAttr(f2),i,j;
   CFile *in_file=NULL,*out_file=NULL;
-  if (!StrCmp(absf1,absf2)) {//onto self?
-    Free(absf1);
-    Free(absf2);
+  if (FileSame(f1,f2)) //onto self?
     return FALSE;
-  }
-  Free(absf1);
-  Free(absf2);
   if (attr1!=attr2)
     return CopySingleZ(f1,f2);
   buf=MAlloc(COPY_BUF_BLKS<<BLK_SIZE_BITS);
