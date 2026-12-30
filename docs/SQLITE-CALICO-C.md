@@ -2,7 +2,9 @@
 
 30 December 2026, second version. Roadmap item 11b and the part of 11a it needs. **Decided by Steve: SQLite is translated from the original, not written fresh.** This follows [SQLITE-PORT.md](SQLITE-PORT.md) with one change: the original's source stays **outside** the repo, because no C may enter it.
 
-Facts marked **(checked)** were read in the source on this branch, measured on SQLite 3.55.0, or tried with the host's SQLite. **(not checked)** means: prove it before building on it. Nothing of the translation has been compiled in CalicOS yet.
+Facts marked **(checked)** were read in the source on this branch, measured on SQLite 3.55.0, or tried with the host's SQLite. **(not checked)** means: prove it before building on it. **(probed)** means: tried in CalicOS by the language probe of step 5 (`tools/tests/sqlite/Probe.HC`, its header has the table of results; P7 is its question 7). Nothing of the translation itself has been compiled in CalicOS yet.
+
+**Step 5's answer: the translation can go on as planned, with more converter rules than first written** (section 3). The very large function compiles and runs. Several things the first version of this plan took for granted are wrong.
 
 **In short:** a Python program on the ThinkStation reads the original and writes readable Calico C. Its output goes into the repo. What it can't translate is written by hand, function by function. First everything must *translate*, then everything must *compile*, then it is tested from the bottom layer up, each time against the host's SQLite.
 
@@ -16,16 +18,16 @@ Counted with a real C parser (libclang) in the 74,276 lines the first version ne
 | `&&` / `\|\|` used as a value | 70, against 1,941 in conditions | Converter writes an `if`. **Add the warning** (1.3) to catch what slips through |
 | `? :` as a whole statement | 354 | Converter writes `if` / `else` |
 | `? :` inside an expression | 176 | Converter uses a helper variable and an `if`. Hard cases by hand |
-| `(type)x` | about 2,900 written, 7,248 after macros | Converter: `x(type)` for pointers, a mask or sign extension for narrowing, nothing for widening |
+| `(type)x` | about 2,900 written, 7,248 after macros | Converter: `x(type)` for data pointers only, a mask or sign extension for narrowing, nothing for widening (**probed** P2) |
 | Assignment inside an expression | 683 | Works as it is |
 | Comma operator | 343 | Separate statements; in `for` it works as it is |
 | `typedef` | 217 | Converter uses the class or basic type itself |
 | `enum` | 0 | Nothing |
 | Bit fields | 45 fields | Plain `U8` or `U32` fields. They are never written to disk |
 | Macros with arguments | 205 in the whole source | Small functions; the few that name a field or a statement are expanded |
-| `goto` / `switch` | 615 / 66 | Work as they are |
+| `goto` / `switch` | 615 / 66 | `goto` works as it is. `switch` too, except a `case` inside `{}`, `if` or `for` (5 places; **probed** P7) |
 | Calls through pointers | 138 | Work as they are |
-| Functions with `...` | 17 | Calico C's own `...`, `argc`, `argv`. `va_arg` becomes `argv[n++]` |
+| Functions with `...` | 17 | Calico C's own `...`, `argc`, `argv`. `va_arg` becomes `argv[n++]`, for a `double` `*(&argv[n++])(F64 *)` (**probed** P8) |
 
 **So no more than `continue` and the warning is added.** `? :` and short-circuit values were weighed again: together they are 600 places, and the converter handles nearly all. Adding them means joining two values after a branch, which touches every optimiser pass and could break old programs. That is a bad trade for 600 places. The same goes for `typedef` and macros: the converter removes them completely, and the result reads better without. If more than about 100 places turn out to need hand work because of one missing feature, stop and report; don't add it silently.
 
@@ -326,23 +328,34 @@ U0 applyNumericAffinity(CMem *pRec, I64 bTryForInt)
 ### What the trial taught
 
 1. **The converter must check itself.** The first run lost every `!`, `*`, `&` and `~`, because this version of the library gives no name for them, and most of the result still looked fine. So: anything unknown is an error, never a guess. And after writing each function, read the Calico C back with Calico C's own precedence, and compare its tree with the C parser's. Different tree: error.
-2. **Signed against unsigned is the most dangerous trap.** In C, a small unsigned field (`U8`, `U16`) next to an `int` is compared as signed. In Calico C, one unsigned side makes the whole comparison unsigned (`OptFixupBinaryOp1` in OptLib.HC **(checked)**). So `i<p->nField` is wrong when `i` is -1. There are about 141 such places **(checked)**. Each needs a signed value.
-3. **A local variable in a register is always 64 bits,** even when declared `U32`; the compiler only warns (OptPass3.HC **(checked)**). So local numbers become `I64` (`U64` stays), and the wrap to 32 bits is written out with `& 0xFFFFFFFF`. Variables whose address is taken keep their exact size.
-4. **`x(I64)` on a variable reads 8 bytes from its address;** it doesn't convert. For a value, use brackets, `(x)(I64)`, or a helper. Step 5 finds out which works; the plan assumes neither.
+2. **Signed against unsigned is the most dangerous trap.** In C, a small unsigned field (`U8`, `U16`) next to an `int` is compared as signed. In Calico C, one unsigned side makes the whole comparison unsigned (`OptFixupBinaryOp1` in OptLib.HC **(checked)**). So `i<p->nField` is wrong when `i` is -1. There are about 141 such places **(checked)**. Each needs a signed value. **(probed, P1)** It is so for fields, array elements, `*p`, narrow locals and function results, but only in comparisons: `/`, `%`, `>>` and `*` with a narrow unsigned value stay signed, as in C. `x+1` is already signed; `x+0` is not, as it is removed before the type counts.
+3. **A local variable in a register is always 64 bits,** even when declared `U32`; the compiler only warns (OptPass3.HC **(checked, and probed P3)**). So local numbers become `I64` (`U64` stays), and the wrap to 32 bits is written out with `& 0xFFFFFFFF`. Variables whose address is taken keep their exact size.
+4. **A postfix cast never converts (probed, P2).** On a variable or a member it reads that many bytes at its address: `p->u16(I64)` and `(p->u16)(I64)` read 8 bytes, the neighbours included. On a computed value it does nothing at all: `(x+0)(I32)` keeps all 64 bits. Never cast a number this way.
 5. **Keep brackets between different kinds of operator,** even where Calico C doesn't need them: `h+0xdf&*z++` is right, but nobody who knows C believes it.
 6. **The asserts are a gift.** The original has thousands. The converter gets a switch: as comments for normal use, or live as `SqAssert(...)`. With live asserts the source is 78,984 lines and has no errors in a syntax check **(checked)**. Test layers 1 to 4 with live asserts: they catch a translation mistake where it happens.
 
 ### Rules for the converter
 
-- **32 bits:** mask the result of `+ - * <<` and of `~` and unary `-` when C's type is `unsigned int`. `SqI32(x)` is `x<<32>>32`, and so on for 16 and 8. Signed overflow isn't defined in C, so 64 bits is fine there. `int == unsigned` (9 places) is looked at one by one.
+- **32 bits:** mask the result of `+ - * <<` and of `~` and unary `-` when C's type is `unsigned int`. `SqI32(x)` is `x<<32>>32`, and so on for 16 and 8. Signed overflow isn't defined in C, so 64 bits is fine there. `int == unsigned` (9 places) is looked at one by one. **(probed, P3)** Memory wraps by itself (fields, parameters, locals whose address is taken). These don't and need the mask or `SqI32`: the value of `(p->u32+=n)`, and **what a function returns**: a `U8`, `I32` or `U32` function hands back all 64 bits, so its `return` is masked.
+- **Comparisons (P1):** where C compares signed and an operand is typed `U8`, `U16` or `U32`, write `(x|0)` around that operand (a mask such as `(x&0xFFFF)` works for a field too, but would change a negative difference). `+0` does not work. Where C compares unsigned because of an `unsigned int`, mask the signed side with `&0xFFFFFFFF`; with a `u64`, one side must be a `U64`.
+- **Casts of numbers (P2):** only masks and `SqI32()`, `SqI16()`, `SqI8()`. The postfix form is for data pointers. A function pointer can't take it at all (it is read as a call): compare or assign without one.
 - **`char` becomes `U8`.** The original runs on machines with either kind.
-- **Numbers with fractions:** Calico C calculates with 80-bit x87 numbers and rounds twice when storing. In a simulation 8 of 30,000 multiplications differed from normal doubles in the last bit, additions none **(checked in simulation)**. Likely cure: set the x87 to 53 bits (control word 0x27F) while the database works and put the old value back. CalicOS saves the x87 setting with each task (FXSAVE in Sched.HC **(checked)**), so other tasks shouldn't notice. Step 5 tests it.
-- **Structures:** same fields, same order, no padding. Nothing on disk depends on their layout. But memory sizes do: `ROUND8`, `SZ_...` macros, arrays at the end of a structure, and memory cut from one block. `sizeof` and `offset` take one level only. Fields of 8 bytes should stay on 8-byte places: the converter adds `pad` fields.
+- **Numbers with fractions:** Calico C calculates with 80-bit x87 numbers and rounds twice when storing. In a simulation 8 of 30,000 multiplications differed from normal doubles in the last bit, additions none **(checked in simulation)**. Likely cure: set the x87 to 53 bits (control word 0x27F) while the database works and put the old value back. CalicOS saves the x87 setting with each task (FXSAVE in Sched.HC **(checked)**), so other tasks shouldn't notice. **(probed, P11)** It works: 24 operand pairs chosen to round wrongly with the default word (0x37F) are all right with 0x27F; the setting stays through `Yield`, `Sleep` and `throw`, another task and a new task keep the default.
+- **Fraction constants are written as bits (P12).** The compiler reads many literals wrongly, without a word: it collects all digits in an `I64` and multiplies by a power of ten (Lex.HC). `122.1`, `30.6001`, `365.25` and `1.0e10` are off in the last bits, `4.6427e+14` is about 18 (**`e+` is misread**), `9223372036854775808.0` is 0. So: whole numbers below 2^53 written without exponent stay; every other constant becomes `SqF(0x...)`, which returns the `F64` with those bits, and in a table its bits in a `U64` array.
+- **NaN and large numbers (P12).** `nan==nan` is true and `nan<1` is true in Calico C: NaN is found by its bits, never by comparing. `U64` to `F64` and back treats the number as signed: two helpers (both written in Probe.HC).
+- **Initialisers (P7).** A local can't have `{...}`: assign one by one (9 places). `a[]={...}` is refused: write the size (114). Every place and member needs a value: fill with zeros (103 structures, 1 array). The name of another global array in a table is written `&a[0]` (P14).
+- **Loops and switch (P7).** `for(;;)` is refused: `while (TRUE)`, or `for (;TRUE;step)` (11 loops without a condition). A `case` inside `{}`, `if` or `for` (5 places) becomes a label there, and a `case` with `goto` at the switch's own level.
+- **Structure assignment** (44 places) becomes `MemCpy`; it is refused, not wrong (P4). The counts in these rules are from `refcheck.py` on the first version's options **(checked)**.
+- **A structure is never passed by value (P4).** It is not refused, and the called function gets wrong members (every one tried read as the first). The 7 such parameters **(checked)** become a pointer, and the function copies what it points at. No function of the first version returns a structure **(checked)**.
+- **Unions:** declared on their own first, then used as a member's type; `union X {...} u;` inside a class is refused (P4).
+- **Structures:** same fields, same order, no padding. Nothing on disk depends on their layout. But memory sizes do: `ROUND8`, `SZ_...` macros, arrays at the end of a structure, and memory cut from one block. `sizeof` and `offset` also work on members and two levels deep (P5). Fields of 8 bytes should stay on 8-byte places: the converter adds `pad` fields.
 - **Nested unions** become members with a class of their own, so that `pMem->u.i` stays as it is.
 - **Same local name twice** in one function, in different blocks: 100 functions, 36 of them with different types **(checked)**. Calico C has one list of locals for a function and refuses this. Same type: declare once (and set it again where C does). Different type: add a number to the name.
-- **Names:** the words `end`, `offset`, `reg` and `start` are keywords and get a `_` behind them. `TK_IF` and `TK_ELSE` exist in CalicOS with other values: all of the original's `TK_` names become `SQTK_`. No other clash was found **(checked by a text search, so not complete)**.
-- **Prototypes:** each function gets exactly one `extern`, in `Sqlite.HH`. A second one binds to nothing.
-- **Tables with function addresses** go in the last file, after all functions, because their starting values are calculated during compiling. Test in step 5 what an address of a not yet compiled function gives.
+- **Names:** `reg` is refused as a name and gets a `_` behind it; `end`, `offset` and `start` work (P10) but get one too, to be safe. `TK_IF` and `TK_ELSE` exist in CalicOS with other values: all of the original's `TK_` names become `SQTK_`. All 10,021 names of the first version were then looked up in the running system (`refcheck.py`): 13 are known to it. Only `reg`, `TK_IF` and `TK_ELSE` matter; the others (`B`, `D`, `E`, `ac`, `cmp`, `ms`, `Bool`, `end`, `offset`, `start`) are hidden by the local name or mean the same.
+- **Prototypes:** each function gets exactly one `extern`, in `Sqlite.HH`. A second one binds to nothing. A program that `Load`s the compiled file gives each function it calls one `extern` (no label, no underscore) before the call (P14).
+- **Compiling to a file** needs the kernel's headers first, the way `ProbeTabA.HC` includes them: `Cmp` starts from nothing, not even `I64`. Each included file ends with `;;`.
+- **Tables with function addresses are filled in by code, not by initialisers (P13, P14).** This is the most serious finding. In a file made by `Cmp`, a function's address in a global or `static` initialiser is **not relocated**: the table holds the offset inside the file, and calling it hangs the system. (In memory it works, but a function compiled after the table gets a wrong address without a word; `Cmp` refuses that case.) So the converter writes `SqInitTables()`, one assignment for each entry (12 tables), called once before first use. Strings, numbers and `&x` in tables are right.
+- **Arrays of function pointers** can't be declared: a class with one member, or `U8 *` and a typed pointer (P9).
 - **Strings:** `$` becomes `$$`. The original's own `printf` is translated and used, never CalicOS's `Print`, because formats like `%Q`, `%z` and `%!.17g` are its own.
 - **Lines** no longer than about 100 letters: break long conditions after `&&` and `||`.
 
@@ -363,7 +376,7 @@ SQLite's grammar is turned into tables by its own tool, lemon. We don't run or t
 - One expression may use at most 255 places on the compiler's own stack, which has no check. The converter checks the depth.
 - The compiler repeats its last pass until the code stops shrinking, and stops with "Compiler Optimization Error" if it grows. **This is the real risk.** No function in CalicOS is near this size.
 
-So a made-up function of that size is one of the first tests (step 5), long before we depend on it. If it fails: `overrides/` splits the function by groups of opcodes, before anyone touches the compiler.
+**(probed, step 5) It works.** A made-up function of 9,000 lines (200 cases, 300 locals, 400 `goto`s) compiles in 0.22 s in memory and 0.7 to 0.8 s with `Cmp` and gives the right answer both ways; 257 KB of code in memory, 171 KB from `Cmp`; compiling in memory leaves 34 MB held by the task. Time grows a little more than linearly from 1,000 to 9,000 lines, memory linearly. No splitting is needed. The stack depth was not measured.
 
 ## 4. The layer under SQLite
 
@@ -486,10 +499,11 @@ Not a question, but good to know: the first `SELECT` comes at step 13. The fresh
 
 ## Not checked
 
-- Everything about compiling the translated code: nothing was run in CalicOS for this plan. The trial output was only read.
+- Compiling the translated code itself: the trial output was only read. Step 5 tried the language on small programs and one made-up large function.
+- From step 5: the stack depth; a `Cmp` file much larger than 9,000 lines; x87 precision on real machines (only QEMU/KVM).
 - The behaviour of the chosen options together; only a syntax check was done.
 - The file layer's tricks: setting `de.size`, close and reopen as sync, a shorter size with clusters left over. What `fsck.fat` says about the last one.
-- That 53-bit x87 gives exactly the host's results.
-- Compile time, load time, code size, speed.
+- That 53-bit x87 gives exactly the host's results for all of SQLite's arithmetic (24 chosen cases do).
+- Compile time, load time, code size and speed of the whole translation.
 - How many of the original's tests can be used without Tcl.
 - The run times of the tests in 1.1; that all 469 files compile in one start without a hang or an unwanted effect from `#exe{}` or starting values; that a stage 2 compiler builds itself identically (docs/BUILD.md also leaves that open); that directory and data writes reach NVMe and USB disks in order.
