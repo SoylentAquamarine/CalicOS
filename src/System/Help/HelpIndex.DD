@@ -30,6 +30,7 @@ $LK,"Right-click menus",A="FI:::/System/Help/ContextMenus.DD"$
 $LK,"Files (desktop explorer)",A="FI:::/System/Help/Explorer.DD"$
 $LK,"EFI calls",A="FI:::/System/Help/EfiApi.DD"$
 $LK,"Packet capture",A="FI:::/System/Help/Capture.DD"$
+$LK,"Packet Viewer (window)",A="FI:::/System/Help/PacketView.DD"$
 $LK,"Disk FAT12/16/32",A="FI:::/System/Help/FAT.DD"$
 $LK,"Disk Check (FAT)",A="FI:::/System/Help/DiskCheck.DD"$
 $LK,"Reading data CDs and DVDs",A="FI:::/System/Help/ISO9660.DD"$
