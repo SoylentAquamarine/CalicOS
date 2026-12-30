@@ -2,6 +2,8 @@
 
 Status: plan only, 27 December 2026. Its place in the order is in [ROADMAP.md](../ROADMAP.md).
 
+**Since 29 December 2026** ELF and borrowed C are paused (Steve), so everything below that is written in C waits.
+
 **Steve's aim:** a Development section in CalicOS, not a system that is only for developers. Calico C at home, contemporary languages next to it, game making at the level of a Commodore 64, and tools for making real Nintendo and Atari games. Gather the free options instead of writing our own.
 
 ## The section itself

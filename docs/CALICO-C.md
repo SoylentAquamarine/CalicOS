@@ -65,7 +65,9 @@ For a whole C file, switched on by a line at its top. Not by the file name: on t
 - [ ] It uses the same compiler, so C and Calico C functions can call each other
 - [ ] Started only after steps 1 and 2, and only if there are C programs worth it. **The ELF environment already runs C programs**, compiled on Linux. C mode is for small and middle-sized ones we want to have as our own
 
-Not a goal: every feature of modern C, or SQLite and the encryption library. Those stay separate ELF programs.
+Not a goal: every feature of modern C.
+
+**Changed on 29 December 2026:** Steve paused ELF and borrowed C. SQLite is now translated or rewritten in Calico C, see [SQLITE-PORT.md](SQLITE-PORT.md). The encryption library is undecided.
 
 ## Turning C into Calico C by hand
 
