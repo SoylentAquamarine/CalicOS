@@ -2,13 +2,26 @@
 
 ## Now (30 Dec 2026, 02:08)
 
-- **Waiting for Steve:** start the HP from the new stick, with the other USB disk left in, and open Memory. Ring 3 tests there (item 9) come after that
-- **Waiting for a usage limit:** five Codex jobs resume at 03:15: UEFI loader step M3 (partly done), automatic tests, UDF discs, FAT check, packet viewer
+- **Waiting for Steve:** did Memory open on the HP, and with one or both USB disks plugged in?
+- **Running in agents:** UEFI loader step M3, FAT check, UDF discs, packet viewer, SQLite steps 1 to 4
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 03:04. Automatic tests finished and merged:** `python3 tools/qemu/smoke.py IMAGE.raw`, 18 checks in 74 s with two virtual PCs. Files, FAT12/16, ext2/3/4, ISO 9660, disk and memory reports, EFI programs, start from USB 2 and USB 3 sticks. By a Sonnet agent in 40 minutes; code read and run again by the main session
+- *Proof that it finds faults:* the image from before the USB 3 fix fails on USB 3 and passes on USB 2; the fixed image passes both
+- *Not covered:* real hardware, networks, windows and mouse, what the reports print
+- *Started in its place:* UDF discs and the packet viewer
+
+**30 Dec, 02:22. Codex's five waiting jobs given to Claude agents** (Steve asked). Running: UEFI step M3 (Opus), automatic tests and FAT check (Sonnet). UDF discs and the packet viewer follow when one of these is finished: this PC has 4 cores. Each has its own worktree and branch (`claude/...`); the main session checks, builds and merges. Twenty finished Codex worktrees removed
+
+**30 Dec, 02:22. Loader no longer wipes a PC's boot list.** It made CalicOS the only entry at every start, meant for the MacBook. Now only on Apple computers; elsewhere CalicOS goes first and the rest stays, and a removable stick changes nothing. Tested in QEMU, not on the HP or the Mac
+- *Mistake:* the first test ran the old loader, because the disk holds a second copy on C:. Noticed from the printed text, repeated
+- *The late start again:* QEMU's firmware sometimes waits long before it starts anything, seen only with several virtual PCs starting together. Tests that start several at once need a longer limit
+
+**30 Dec, 02:16. HP started from the new stick:** right kernel, right system files, C and D on the stick, the internal disk as L, M, N, network up at 10.0.0.80. It took several tries: the stick was missing from the F9 list at first. Not heard yet whether Memory opened. The case with both USB disks isn't confirmed on the HP. Now both sticks are out and it runs the old system from its internal disk
 
 **30 Dec, 02:08. Fixed: CalicOS now uses the USB disk it was started from** (0159a7c). New stick written and read back.
 - *Test in QEMU:* an image of 28 December and the new one plugged in together, both port orders, USB 2 and USB 3. The new system files are used each time; the memory report, which crashed before, was seen working in three. The fourth (old disk first, USB 2) started late in that test; ten more starts of it all reached the desktop, in 24 to 28 s

@@ -198,14 +198,7 @@ echo "== 5. start the finished disk"
 cp "$IMG" "$W/test.raw"; IMG0=$IMG; IMG=$W/test.raw
 qemu_run test 2 >/dev/null
 IMG=$IMG0
-python3 -I - "$W/test.png" <<'EOF' || { echo "the desktop did not come up: see $W/test.png"; exit 1; }
-import sys
-from PIL import Image
-im = Image.open(sys.argv[1]).convert('RGB')
-teal = im.getpixel((320, 200)); bar = im.getpixel((320, 470))
-print('screen', im.size, 'background', teal, 'taskbar', bar)
-sys.exit(0 if teal == (0, 170, 170) and bar == (170, 170, 170) else 1)
-EOF
+python3 -I tools/qemu/desktop.py "$W/test.png" || { echo "the desktop did not come up: see $W/test.png"; exit 1; }
 
 # The finished disk carries the kernel tagged for a USB stick, as images always have; write
 # it with tools/write-stick.ps1 or dd.
