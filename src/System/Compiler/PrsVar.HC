@@ -554,7 +554,7 @@ pvl_restart3:
 	    LexExcept(cc,"Static unions are not implemented ");
 	  k=(i+7)&~7;
 	  if (cc->flags&CCF_AOT_COMPILE)
-	    tmpm->static_data=MAlloc(k);
+	    tmpm->static_data=CAlloc(k); //Zeros where a starting value leaves a gap
 	  else
 	    tmpm->static_data=MAlloc(k,Fs->code_heap);
 	  if (cc->flags&CCF_AOT_COMPILE)	{
