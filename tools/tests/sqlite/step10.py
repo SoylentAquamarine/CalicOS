@@ -40,7 +40,7 @@ def guest_base(out):
     run('mmd', '-i', disk, '::/Temp/Sq')
     for f in sorted(os.listdir(out)):
         run('mcopy', '-i', disk, os.path.join(out, f), '::/Temp/Sq/' + f)
-    for f in ('TLib.HC',):
+    for f in ('TLib.HC', 'VfsShim.HC'):
         run('mcopy', '-o', '-i', disk, os.path.join(HERE, f), '::/Temp/' + f)
     return img
 
