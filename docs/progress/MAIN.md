@@ -2,17 +2,25 @@
 
 ## Now (30 Dec 2026, 16:12)
 
-- **Memory on the HP:** the repair is untested there. The stick was never started, and the HP ran its 28 Dec version when Steve tried it. The update below brings the repair
-- **The HP is down since 16:49:** it froze while being updated. Its old system is backed up on its disk. Steve has to start it from the SanDisk; then the update is finished from there
-- **The MacBook runs its old version,** with a checked backup. Its update waits until the cause on the HP is known
+- **The HP and the MacBook run today's version** (b989c44) from their own disks, with their old system in `C:/Backup-28Dec`. Steve opened Memory on the HP: it works
+- **Next, asked by Steve:** messages of background work, such as "Make Directory", go to the log and not onto the desktop
 - **Being written by Codex:** the same rules for BIOS start-up (`codex/slotbios`)
 - **Building and testing:** safe updates, start-up loader and kernel together (`codex/slotldr`): the new system is tried once, must report in after two minutes, or the old one comes back
 - **Running in an agent:** SQLite step 12
 - **Next here:** the "go back" button, then fetching updates
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. That needs Steve's word
-- **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
+- **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 17:05. The HP and the MacBook run today's version** from their own disks, and both came back after a normal restart, in about 20 seconds.
+- *Memory on the HP opens* on the repaired version, started from the SanDisk (Steve). That crash is closed, this time on the right version
+- *The HP was finished from the stick:* 857 files written to its own disk and read back. *The MacBook:* 859 files. No wrong ones
+- *Why the HP crashed is not proven.* It had deleted 54 old files and stopped before fetching the first part. The likely reason is memory: only a few MB were free after the backup. The text on its screen wasn't written down
+- *Changed for the MacBook:* write first, delete old files last
+- *Not updated:* the start-up loaders, on both; the dictionary for word completion, on the HP
+- *Seen again:* a connection to either machine sometimes takes several tries. Not looked into yet
+- *Lesson for the Update button:* it must need little memory, delete last, and the HP has only about 37 MB free
 
 **30 Dec, 16:52. Updating the HP and the MacBook over the network, asked for by Steve: the HP froze halfway.**
 - *The way:* one checked package over the network, a compared copy of the old system, write every file and read it back, then the new kernel as a try. Settings in `C:/etc` aren't touched
