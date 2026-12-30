@@ -1,17 +1,27 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 14:10)
+## Now (30 Dec 2026, 14:29)
 
 - **The installer is repaired in main, but not on the SanDisk.** Don't install from a stick written before now onto a computer with data on it
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory. And: may the SanDisk be erased and written with today's version first?
 - **Running in agents:** SQLite, repairs to its file layer
 - **Waiting for Steve:** where the two copies of the system go, for safe updates: [the choice](../UPDATE-SWAP.md#for-steve)
-- **Codex:** a test tool that cuts the power after every write (`codex/powercut`)
+- **Codex:** two repairs to the order in which folders are written (`codex/fatorder`)
+- **Building and testing:** files read and written in larger pieces (`claude/writes`)
 - **Next here:** the rest of 10a; then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
 ## Log
+
+**30 Dec, 14:29. What a power cut does to C, measured: 4,166 cuts.** Codex wrote the tool (`tools/tests/power_cut.py`). It records every write CalicOS makes in QEMU and rebuilds the disk as it was at any moment; a checker then looks at C.
+- *Saving, replacing and deleting files (1,865 cuts):* no file damaged
+- *Copying the whole system folder (2,301 cuts):* everything damaged was in the unfinished copy
+- *So the advice for safe updates changes:* two folders on C instead of two partitions, and nobody has to install again
+- *Two real faults found:* a new folder is listed before its contents are written, and a growing folder can be linked to space that isn't reserved yet
+- *Also found:* whole files are read and written one cluster at a time. Being changed to up to 64 KB
+- *Also found:* a fresh image has 8 lost clusters (16 KB) from the build. Harmless
+- *Time lost:* my checker called the start code in the boot sector a fault, so two full runs were useless. I should have stopped when the untouched image failed
 
 **30 Dec, 14:10. Safe updates: the first design is dropped, before any code.** Codex reviewed it and I checked its main points in the source. The idea was to rename the new system into place. But CalicOS can't rename a folder, the UEFI loader reads its kernel from another partition, and without the system folder the repair code can't run. The [new design](../UPDATE-SWAP.md) keeps two systems side by side, and a small record says which one starts.
 
