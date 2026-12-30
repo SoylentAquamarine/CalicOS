@@ -116,7 +116,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
    - [x] A cat on the Start button instead of the temple
 10a. [ ] **Video, as far as it goes without chip drivers** (Steve, 30 December 2026). Straight after the standard window, because both change the same drawing code. Doom and the Atari emulator need the colours. Steps in [docs/VIDEO.md](docs/VIDEO.md#steps-in-order).
-   - [~] Full colour: the test picture is checked, and the lettering of the desktop, taskbar and window titles uses it (30 Dec, in QEMU). Left: the icons and the rest of the windows. Old programs keep their 16 colours
+   - [~] Full colour: the test picture is checked, and the lettering of the desktop, taskbar and window titles uses it (30 Dec, in QEMU). So do the icons of the desktop, the Start menu and Files. Left: the icons in Settings and Hardware, and the rest of the windows. Old programs keep their 16 colours
    - [ ] Higher resolution everywhere, the HP included. A size that doesn't work goes back by itself
    - [ ] Faster screen updates: redraw only what changed, and measure it
    - [ ] The Display page in the Control Panel, with its help page. A new size takes a restart, and the page says so

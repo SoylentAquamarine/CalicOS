@@ -1,15 +1,20 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 08:17)
+## Now (30 Dec 2026, 08:26)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-c7e838d`, with the larger text and mouse selection, 19 of 19 checks); and did Memory open on the HP?
 - **Running in agents:** SQLite step 10, UEFI loader step M7 (images start with our own loader)
-- **Being built and tested:** icons in full colour (branch `claude/icons`). After that a new stick image
+- **Being built and tested:** a new stick image from main, to replace `calicos-c7e838d`
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 08:26. Icons in full colour merged,** with the Start menu repair in the same build. 20 of 20 checks, UEFI tests passed.
+- *What:* desktop, Start menu, USB stick, and folders and files in Files. Same shapes, shaded. An old BIOS start keeps the 16-colour ones. Code: `src/System/Adam/Gr/GrIcons.HC` and `CDIcon32` in Classic.HC
+- *Cost in QEMU:* a screen update with nothing changed went from about 0.16 to 0.42 ms, of 33 ms. No dots are redrawn on a still desktop
+- *Left:* the icons in Settings and Hardware; the USB stick icon was not looked at
 
 **30 Dec, 08:17. My mistake, repaired: the Start menu had no text.** In main from 77c5178 to 9f55981, a few minutes; in no stick image.
 - *Cause:* the new smooth lettering skipped every place with a window over it, also for menus that are drawn in front of the windows
