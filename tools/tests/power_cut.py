@@ -68,11 +68,15 @@ def qemu_args(base, overlay, log, bus):
 
     # JSON preserves spaces and commas. Put the filter above qcow2 so
     # guest writes are recorded without qcow2 allocation metadata.
+    # no-flush: the guest's flushes are logged, but this computer's own disk
+    # need not be waited for each time. That made a recording 100 times slower.
     graph = {"driver": "blklogwrites", "node-name": "pcdisk",
              "log-sector-size": BLOCK, "log-super-update-interval": 1,
-             "log": {"driver": "file", "filename": str(log)},
+             "log": {"driver": "file", "filename": str(log),
+                     "cache": {"no-flush": True}},
              "file": {"driver": "qcow2", "discard": "unmap",
-                      "file": {"driver": "file", "filename": str(overlay)},
+                      "file": {"driver": "file", "filename": str(overlay),
+                               "cache": {"no-flush": True}},
                       "backing": {"driver": "raw", "read-only": True,
                                   "file": {"driver": "file", "filename": str(base)}}},
              "discard": "unmap"}
