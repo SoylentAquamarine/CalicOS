@@ -400,6 +400,18 @@ I64 wf_options_what=0;	//WFO_*: what was chosen there
 #define WFO_BACK	0
 #define WFO_TEXT	1
 #define WFO_STANDARD	2
+#define WFO_TALL	3
+#define WFO_KEEP	4
+//How new terminals and help pages look. Saved with Tools > Use for New Windows.
+I64 wf_new_attr=WHITE<<4|BLUE;	//Background and text colour
+Bool wf_new_tall=TRUE;		//Larger text, see WinTall
+
+U8 *WinNewLook()
+{//Calico C text that gives the task running it that look, for User(). Free it.
+  if (wf_new_tall)
+    return MStrPrint("Fs->text_attr=%d;LBts(&Fs->display_flags,DISPLAYf_TALL_TEXT);",wf_new_attr);
+  return MStrPrint("Fs->text_attr=%d;",wf_new_attr);
+}
 
 //Help pages of running programs, for the Help menu (see ProgHelp)
 #define WF_HELP_N	32
@@ -441,8 +453,10 @@ public U0 ProgHelp(U8 *filename=NULL)
 
 U0 WFHelpOpen(U8 *file)
 {//A task of its own: the window manager can't wait. The page gets its own window.
-  User("WinBorder(ON);WinHorz(17,75);WinVert(10,46);Fs->title_src=TTS_LOCKED_CONST;"
-	"StrCpy(Fs->task_title,\"Help\");DocClear;Type(\"%s\");DocTop;View;Exit;\n",file);
+  U8 *look=WinNewLook;
+  User("WinBorder(ON);WinHorz(17,75);WinVert(10,46);Fs->title_src=TTS_LOCKED_CONST;%s"
+	"StrCpy(Fs->task_title,\"Help\");DocClear;Type(\"%s\");DocTop;View;Exit;\n",look,file);
+  Free(look);
   Free(file);
 }
 
@@ -1122,6 +1136,14 @@ Bool WMDropFill(CTask *task,I64 row,I64 grp)
     WMDropAdd(WMD_OPTIONS,"Background Colour...");
     if (d=WMDropAdd(WMD_OPTIONS,"Text Colour...")) d->arg1=WFO_TEXT;
     if (d=WMDropAdd(WMD_OPTIONS,"Standard Colours")) d->arg1=WFO_STANDARD;
+    if (DocPut(task) && !task->draw_it) {	//Text it shows itself: see WinTall
+      if (d=WMDropAdd(WMD_OPTIONS,"Larger Text")) {
+	d->arg1=WFO_TALL;
+	d->checked=Bt(&task->display_flags,DISPLAYf_TALL_TEXT);
+      }
+      WMDropAdd(WMD_LINE,"");
+      if (d=WMDropAdd(WMD_OPTIONS,"Use for New Windows")) d->arg1=WFO_KEEP;
+    }
   } else if (grp==WFG_HELP) {
     if (WFHelpFile(task)) {
       WMDropAdd(WMD_HELP,"Help on This Program");
@@ -1248,7 +1270,7 @@ U0 WinFrameMenu(CTask *task,I64 row)
   }
   else if (d->kind==WMD_OPTIONS && wf_options_fp) {
     wf_options_what=d->arg1;
-    Spawn(wf_options_fp,task,"Window colours");
+    Spawn(wf_options_fp,task,"Window options");
   }
 }
 

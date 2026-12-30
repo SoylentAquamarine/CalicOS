@@ -687,15 +687,19 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
 //so the rest of the desktop stays usable. The window has a border, so it gets the standard
 //frame, and scroll bars; it closes when cmd ends.
   I64 k=cdWinN++%5*2;
+  U8 *look;
   cdTop=FALSE;
   if (!title) title=cdTitle;
   if (!title) title=cdNames[cdPick];
+  if (!StrNCmp(cmd,"Type(",5)) look=WinNewLook;	//Text to read. Programs keep their own look.
+  else look=StrNew("");
   try
-    User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
+    User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;%s"
 	  "StrCpy(Fs->task_title,\"%s\");DocClear;%s;Exit;\n",
-	  15+k,73+k,8+k,44+k,title,cmd);
+	  15+k,73+k,8+k,44+k,look,title,cmd);
   catch
     CDErr(cmd);
+  Free(look);
 }
 
 U0 PMRun()
@@ -1109,13 +1113,15 @@ U0 CDDraw(CTask *task,CDC *d)
 U0 CDTerm()
 {//A terminal in a standard window that leaves the desktop icons free, titled Terminal.
   I64 k=cdWinN++%5*2;
+  U8 *look=WinNewLook;
   cdTop=FALSE;
   try
     User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
-	  "StrCpy(Fs->task_title,\"Terminal\");LBts(&Fs->display_flags,DISPLAYf_TALL_TEXT);"
-	  "DocClear;Type(\"::/System/Help/Start.DD\");Dir;\n",15+k,71+k,4+k,47+k);
+	  "StrCpy(Fs->task_title,\"Terminal\");%s"
+	  "DocClear;Type(\"::/System/Help/Start.DD\");Dir;\n",15+k,71+k,4+k,47+k,look);
   catch
     CDErr("Terminal");
+  Free(look);
 }
 
 U0 CDLaunch()
