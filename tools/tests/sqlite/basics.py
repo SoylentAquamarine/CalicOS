@@ -599,8 +599,8 @@ MUTATIONS = {
     'rounding': ('util.HC', "if (z[iRound] >= '5') {", "if (z[iRound] > '5') {", 1),
     'atof-halfway': ('util.HC', 'm = (u + 1 + ((u >> 2) & 1)) >> 2;', 'm = (u + 2) >> 2;', 1),
     'flag-plus': ('printf.HC', "flag_prefix = '+';", "flag_prefix = ' ';", 0),
-    'realloc-size': ('mem1.HC', '    p[0] = nByte;\n    p++;\n  } else {\n    sqlite3_log(SQLITE_NOMEM,"failed memory',
-                     '    p++;\n  } else {\n    sqlite3_log(SQLITE_NOMEM,"failed memory', 1),
+    'realloc-size': ('mem1.HC', 'p = SqRealloc(p,nByte + 8);\n  if (p) {\n    p[0] = nByte;\n',
+                     'p = SqRealloc(p,nByte + 8);\n  if (p) {\n', 1),
     'leak': ('Runtime.HC', '    MemCpy(q,p,old);\n    Free(p);', '    MemCpy(q,p,old);', 1),
     'fpu': ('Runtime.HC', 'Fldcw(old&0xFCFF|0x200);', 'Fldcw(old);', 1),
 }
