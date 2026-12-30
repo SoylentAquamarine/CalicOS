@@ -46,7 +46,9 @@ When Steve is happy with this one, the others follow its pattern.
 |---|---|
 | Mouse, Keyboard | As above. Repeat speed and layout |
 | Display | Size, colours, wallpaper, screen saver |
-| Look | Theme, fonts, window colours |
+| Themes | Color schemes, your own colors, background ([THEMES.md](THEMES.md)) |
+| Look | Fonts |
+| Taskbar | Which side of the screen, hide when not used, lock in place |
 | Sound | Volume, test, which card |
 | Date and time | Clock, time zone, time server |
 | Network adapter | Address, name servers, status |
@@ -65,6 +67,8 @@ An applet appears only when the part behind it works.
 ## The Start menu
 
 A first version exists. To add: Programs and Games filled from their folders, Documents, Control Panel, Find, Help, Run, the user's name, Lock, Log out, Shut down. Right-click the taskbar for its own settings.
+
+**The taskbar on any side** (asked by Steve, 30 December 2026). Today it is fixed at the bottom. Drag an empty part of it to the top, left or right, and it stays there after a restart. Off to the side it is wider than high: buttons under each other, Start on top, clock at the bottom. The Start menu opens away from the edge. Full-size windows, icons and pop-ups use the space that is left, so **one function should give that space** and nothing may work it out for itself. It can be locked, so nobody moves it by accident.
 
 ## Where settings are stored
 

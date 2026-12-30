@@ -470,7 +470,7 @@ public U0 ProgHelp(U8 *filename=NULL)
 public U0 WinSize(I64 l,I64 r,I64 t,I64 b)
 {//Place and size of a new window, given for a screen of 640x480. On a larger screen it grows
 //along, up to 113 letters wide and 80 rows high: longer lines are hard to read.
-  I64 w=r-l,h=b-t,bottom=TEXT_ROWS-5-wf_bot;
+  I64 w=r-l,h=b-t,bottom=WinAreaBot-wf_bot;
   w=MaxI64(w,MinI64(w*TEXT_COLS/80,112));
   h=MaxI64(h,MinI64(h*TEXT_ROWS/60,80));
   if (l+w>TEXT_COLS-3) l=MaxI64(1,TEXT_COLS-3-w);
@@ -667,14 +667,14 @@ U0 WinFrameDraw(CTask *task)
   U8 st[STR_LEN],top[STR_LEN],tt[STR_LEN];
   pt=task->win_top;	//Room for the frame: on screen, above the desktop's taskbar (4 rows).
   pb=task->win_bottom;
-  if (pt<wf_top || pb>TEXT_ROWS-5-wf_bot) {
+  if (pt<wf_top || pb>WinAreaBot-wf_bot) {
     if (pt<wf_top) {
       pb+=wf_top-pt;
       pt=wf_top;
     }
-    if (pb>TEXT_ROWS-5-wf_bot) {
-      pt-=pb-(TEXT_ROWS-5-wf_bot);
-      pb=TEXT_ROWS-5-wf_bot;
+    if (pb>WinAreaBot-wf_bot) {
+      pt-=pb-(WinAreaBot-wf_bot);
+      pb=WinAreaBot-wf_bot;
       if (pt<wf_top) pt=wf_top;
     }
     WinVert(pt,pb,task);
@@ -829,7 +829,7 @@ U0 WinFrameMax(CTask *task)
     wf_max_t[f]=task->win_top;
     wf_max_b[f]=task->win_bottom;
     WinHorz(1,TEXT_COLS-2,task);
-    WinVert(wf_top,TEXT_ROWS-5-wf_bot,task);
+    WinVert(wf_top,WinAreaBot-wf_bot,task);
   }
   WinToTop(task);
 }
