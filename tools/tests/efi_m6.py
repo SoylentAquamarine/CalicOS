@@ -441,7 +441,9 @@ def hardware(case):
             stays = dog & 0x102 if dog & 0x100 else 0
             res += [(WRITE, DOG, dog, 0), (READ, DOG, dog & 5 | stays, 0), (WRITE, DOG, dog & 0x100, 0),
                     (WRITE, DOG + 4, 300, 0), (WRITE, DOG, dog & 0x100 | 1, 0),
-                    (WRITE, DOG, dog & 0x100 | 0x81, 0)]
+                    (WRITE, DOG, dog & 0x100 | 0x81, 0),
+                    # Only ours, since 30 Dec 2026: does it run? The log says "armed" only then.
+                    (READ, DOG, dog & 0x100 | stays | 1, 0)]
     return res
 
 
@@ -468,6 +470,9 @@ def judge(name, case, c, ours):
         if ours["top"] != case.top():
             bad.append(f"top is {ours['top']:#x}")
         bad += identity(ours["table bytes"], case.top())
+    dogs = [x for x in hardware(case) if x[0] == READ]
+    if len(dogs) == 3 and c["hardware"]:
+        c = dict(c, hardware=c["hardware"] + dogs[2:])  # the C loader doesn't look again
     for key in ("exit", "screen", "hardware"):
         if c[key] != ours[key]:
             at = next((i for i, (x, y) in enumerate(zip(c[key], ours[key])) if x != y), "the end")
@@ -964,8 +969,8 @@ def watchdog(report, disks, entries, sym):
             stops[at + len(instruction)] = what  # at RET: the values are still in registers
         for at in stops:
             gdb(f"Z1,{at:x},1")
-        answers = {"in": [0x790B1022], "read": [2, 0]}
-        for _ in range(9):
+        answers = {"in": [0x790B1022], "read": [2, 0, 1]}
+        for _ in range(10):
             gdb("c")
             r = registers(vm)
             what = stops.get(pc(r))
@@ -994,7 +999,7 @@ def watchdog(report, disks, entries, sym):
         if not vm.wait(20, there):
             bad.append("the kernel was not started afterwards")
     want = [("out", 0xCF8, 0x8000A000), ("in", 0x790B1022), ("read", 2), ("write", DOG, 2), ("read", 0),
-            ("write", DOG, 0), ("write", DOG + 4, 300), ("write", DOG, 1), ("write", DOG, 0x81)]
+            ("write", DOG, 0), ("write", DOG + 4, 300), ("write", DOG, 1), ("write", DOG, 0x81), ("read", 1)]
     if seen != want:
         bad.append(f"accesses {seen}")
     report("watchdog - armed for 300 s with TRYNEW, on a device made up by the debugger", bad)
