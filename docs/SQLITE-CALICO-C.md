@@ -479,6 +479,19 @@ Later, each one stage: **19** ALTER TABLE and virtual tables; **20** JSON; **21*
 - **Stages:** steps 5 to 18 are 14. Steps 7, 8, 13 and 14 are the hard ones and may each need two or three runs. **Count on 18 to 22 runs of the coding agent** for the first full version, then 5 or 6 for the later features. The estimate rests on the trial; correct it after step 8, when the largest unknowns are gone.
 - **Points to stop and think again:** Big.HC fails (5); more than 5 percent of functions need overrides (7); compiling takes so long that daily testing becomes impossible (8).
 
+### What step 6 changed (the converter's first part)
+
+Where this differs from the text above, this is what the converter does.
+
+- **Testing it:** `tools/sqlite-translate/test_translate.py` (the converter itself) and `tools/tests/sqlite/convtest.py` (the translation against a yardstick, in CalicOS; `--asserts` for live asserts).
+- **Comparing F64** goes through `SqFEq`, `SqFLt` and so on: besides NaN, `-0.0<0.0` is true against a constant.
+- **The value of an assignment** to something narrower than 8 bytes, `x=p->n=0`, has the right low bytes only. The converter widens it again, or splits a chain into two statements.
+- **Pointers compare signed** in Calico C. `(u8*)-1`, used as "no end", becomes `0x7FFFFFFFFFFFFFFF`. Real addresses are all far below that.
+- **A narrow local that is changed** stays at its exact width with `noreg` (written after the type: `U32 noreg i;`), not as `I64` with masks.
+- **Live asserts need `SQLITE_DEBUG`:** many of them call functions that exist only then. Preconditions are then strict, also for tests that call inner functions.
+- **`va_list`, 128-bit arithmetic** and the odd macros needed no override: `va_arg` is rewritten in the source before parsing, `SQLITE_DISABLE_INTRINSIC` leaves no 128-bit code, and macros are expanded. No override so far.
+- **void pointers** are `U8 *` (`U0 *` warns), and only the externs that are needed are written (unused ones warn).
+
 ### A later SQLite version
 
 1. Download, check its hash, change the pin.
