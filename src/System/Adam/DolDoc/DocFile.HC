@@ -303,7 +303,7 @@ public Bool DocType(CDoc *doc=NULL,U8 *filename,I64 trailing_new_lines=1)
   CDoc *doc2;
   if (!doc && !(doc=DocPut) || doc->doc_signature!=DOC_SIGNATURE_VAL)
     return FALSE;
-  if (FilesFindMatch(filename,FILEMASK_TXT)) {
+  if (FilesFindMatch(filename,FILEMASK_TXT ";*.txt*")) {
     doc2=DocRead(filename);
     DocInsDoc(doc,doc2);
     if (IsRaw)

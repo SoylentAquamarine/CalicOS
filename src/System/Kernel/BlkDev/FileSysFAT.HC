@@ -238,14 +238,14 @@ Bool DirLongNameFill(CDirEntry *tmpde,CFAT32DirEntryLong *de,I64 *xsum)
     *xsum=-1;
     return FALSE;
   }
-  if (i+13>=CDIR_FILENAME_LEN &&
-      ptr[fat_long_name_map[CDIR_FILENAME_LEN-1-i]]) {
+  for (;i<CDIR_FILENAME_LEN-1;i++) {
+    if (!(tmpde->name[i]=ptr[fat_long_name_map[i%13]])) return TRUE; //0xFFFF filler follows
+    if (i%13==12) return TRUE;
+  }
+  if (ptr[fat_long_name_map[i%13]]) {//Too long for CDirEntry: use the short name
+    MemSet(tmpde,0,sizeof(CDirEntry));
     *xsum=-1;
     return FALSE;
-  }
-  for (;i<CDIR_FILENAME_LEN-1;i++) {
-    if (!(tmpde->name[i]=ptr[fat_long_name_map[i%13]])) break;
-    if (i%13==12) break;
   }
   return TRUE;
 }
