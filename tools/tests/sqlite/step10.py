@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""What step 10's tests share: the translation, the VM, its disks, and small file helpers.
+
+Everything goes into build/sq/s10 of the worktree. A test makes a folder of files to put into
+the guest, runs one job with vm.sh and reads what came back.
+"""
+import os, re, shutil, struct, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOP = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
+WORK = os.path.join(TOP, 'build', 'sq', 's10')
+BASE = os.path.join(TOP, 'build', 'sq', 'base.raw')
+PART = 63 * 512                                 # C: in the image
+ENV = dict(os.environ, MTOOLS_SKIP_CHECK='1')
+
+
+def run(*cmd, **kw):
+    kw.setdefault('check', True)
+    kw.setdefault('env', ENV)
+    return subprocess.run(list(cmd), **kw)
+
+
+def translate(ref, asserts=True):
+    """A fresh translation with live asserts in build/sq/s10/out."""
+    out = os.path.join(WORK, 'out')
+    shutil.rmtree(out, ignore_errors=True)
+    run(sys.executable, os.path.join(TOP, 'tools', 'sqlite-translate', 'translate.py'),
+        '--ref', os.path.expanduser(ref), '--out', out, *(['--asserts'] if asserts else []),
+        stdout=subprocess.DEVNULL)
+    return out
+
+
+def guest_base(out):
+    """A copy of the base image that holds the translation in C:/Temp/Sq. Kept between runs of
+    one script, so that each VM only copies it."""
+    img = os.path.join(WORK, 'guest.raw')
+    os.makedirs(WORK, exist_ok=True)
+    run('cp', '--sparse=always', BASE, img)
+    disk = '%s@@%d' % (img, PART)
+    run('mmd', '-i', disk, '::/Temp/Sq')
+    for f in sorted(os.listdir(out)):
+        run('mcopy', '-i', disk, os.path.join(out, f), '::/Temp/Sq/' + f)
+    for f in ('TLib.HC',):
+        run('mcopy', '-o', '-i', disk, os.path.join(HERE, f), '::/Temp/' + f)
+    return img
+
+
+def vm(name, base, job, inputs=(), outputs=(), seconds=120, qemu=(), stop=None, quiet=False):
+    """inputs: (host file, guest path); outputs: (guest path, host file). True if it passed."""
+    cmd = [os.path.join(HERE, 'vm.sh'), 'run', name, base, job]
+    for h, g in inputs:
+        cmd += ['-in', h, g]
+    for g, h in outputs:
+        cmd += ['-out', g, h]
+    for q in qemu:
+        cmd += ['-q', q]
+    if stop is not None:
+        cmd += ['-stop', str(stop)]
+    cmd += ['-t', str(seconds)]
+    # cache=unsafe: the guest flushes after every write, which would cost a host fsync each.
+    # A VM that is killed loses nothing QEMU was given, with either setting.
+    env = dict(ENV, SQ_WORK=os.path.join(WORK, 'vm'), SQ_CACHE='unsafe')
+    r = subprocess.run(cmd, env=env, capture_output=quiet, text=True)
+    return r.returncode == 0
+
+
+def vm_disk(name):
+    return '%s@@%d' % (os.path.join(WORK, 'vm', name + '.raw'), PART)
+
+
+def vm_log(name):
+    """The job's terminal text, printable characters only."""
+    path = os.path.join(WORK, 'vm', name + '.job')
+    if not os.path.exists(path):
+        return ''
+    data = open(path, 'rb').read().decode('latin-1')
+    return ''.join(c for c in data if c in '\n\t' or ' ' <= c <= '~')
+
+
+def drop_vm(name):
+    img = os.path.join(WORK, 'vm', name + '.raw')
+    if os.path.exists(img):
+        os.remove(img)
+
+
+def fat_disk(path, mb, bits=32, cluster=None, label='SQTEST', mbr=True):
+    """A second disk: an MBR and one FAT partition at sector 2048, made with host tools."""
+    sectors = mb * 2048
+    with open(path, 'wb') as f:
+        f.truncate(sectors * 512)
+        if mbr:
+            kind = {12: 0x01, 16: 0x06, 32: 0x0C}[bits]
+            entry = struct.pack('<B3sB3sII', 0, b'\0\0\0', kind, b'\0\0\0', 2048, sectors - 2048)
+            f.seek(446)
+            f.write(entry)
+            f.seek(510)
+            f.write(b'\x55\xaa')
+    start = 2048 if mbr else 0
+    cmd = ['mkfs.fat', '-F', str(bits), '-n', label]
+    if cluster:
+        cmd += ['-s', str(cluster)]
+    if mbr:
+        cmd += ['--offset', str(start)]
+    cmd += [path, str((sectors - start) // 2)]
+    run(*cmd, stdout=subprocess.DEVNULL)
+    return path
+
+
+def mtools_disk(path, mbr=True):
+    return '%s@@%d' % (path, 2048 * 512) if mbr else path
+
+
+def fsck(image, offset_sectors):
+    """fsck.fat -n on one partition of an image (copied out: it takes no offset). Its text."""
+    part = image + '.part'
+    with open(image, 'rb') as src, open(part, 'wb') as dst:
+        src.seek(offset_sectors * 512)
+        if offset_sectors == 63:
+            size = (307326 - 63) * 512          # C: ends where D: begins
+        else:
+            size = os.path.getsize(image) - offset_sectors * 512
+        zero = bytes(1 << 20)
+        while size > 0:
+            block = src.read(min(size, 1 << 20))
+            if not block:
+                break
+            if block == zero[:len(block)]:
+                dst.seek(len(block), 1)
+            else:
+                dst.write(block)
+            size -= len(block)
+        dst.truncate()
+    r = subprocess.run(['fsck.fat', '-n', part], capture_output=True, text=True)
+    os.remove(part)
+    # the boot sector's difference from its backup is in every CalicOS image: not ours
+    lines = [x for x in r.stdout.split('\n') if x.strip() and not re.match(
+        r'(fsck\.fat|There are differences between boot|\s+This is mostly harmless|\s+,? *\d+:[0-9a-f])', x)]
+    return r.returncode, lines
+
+
+def pattern(n, seed):
+    return bytes((seed * 7 + i * 13 + (i >> 8) * 31 + (i >> 16)) & 255 for i in range(n))
+
+
+def fnv(data):
+    h = 0xCBF29CE484222325
+    for b in data:
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
