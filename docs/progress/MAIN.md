@@ -1,16 +1,19 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 12:17)
+## Now (30 Dec 2026, 12:24)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite, repairs to its file layer
-- **Codex** (its tokens are back; Steve said to use it): four jobs done, nothing running
+- **Codex** (its tokens are back; Steve said to use it): five jobs done, nothing running
 - **Working on:** Calico C 0.9, wrong addresses and `++*p` (repaired, in the full compiler tests)
 - **Next here:** the rest of 10a, then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer
 
 ## Log
+
+**30 Dec, 12:24. A line for each of the 854 files that says what it is, merged** (9b, written by Codex). For the update window. They are in one file, `tools/update_notes.json`, not at the top of each source file as first planned.
+- *Checked by Claude:* about 90 lines read, the doubtful ones compared with the file; two corrected. The rest is unread
 
 **30 Dec, 12:17. Codex reviewed today's window code and the file system: repaired, in the full test.**
 - *Kernel:* after a failed read of the FAT, the old block passed for the new one, so clusters in use could be given out again
