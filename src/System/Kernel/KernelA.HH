@@ -2706,7 +2706,6 @@ public class CDrv
 	prt_num,
 	file_system_info_sect,
 	fat1,fat2,
-	fat_bits,fat_limit,root_blks,
 	root_clus,
 	data_area,
 	spc; //sectors per clus
@@ -2719,6 +2718,8 @@ public class CDrv
 	cur_fat_blk_num;
   U32	*cur_fat_blk;
   CFreeLst *next_free,*last_free;
+//Only add fields at the end: the build runs new Adam code on the older bootstrap kernel.
+  I64 fat_bits,fat_limit,root_blks;
   I64 ext_blocks,ext_inodes,ext_ipg,ext_isize,ext_desc,ext_gdt;
 };
 
