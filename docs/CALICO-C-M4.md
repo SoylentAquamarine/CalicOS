@@ -1,7 +1,7 @@
 # The loader up to ExitBootServices, and its test
 
 [M4](CALICO-C-UEFI.md#m4-port-everything-visible-before-exit) is the C loader's work
-before the kernel is read, in Calico C. Images still start with `tools/uefi/loader.c`.
+before the kernel is read, in Calico C. Images start with it since [M7](CALICO-C-M7.md).
 
 | File in `src/System/Boot/UEFI` | Contents |
 |---|---|
@@ -30,7 +30,7 @@ python3 tools/tests/efi_m4.py build/calicos-$(git rev-parse --short HEAD).raw
 About seven minutes. `--only menu-1,apple` runs some cases, `--again` skips the compile. It
 works in `build/vm/efi-m4` on new disks and copies of OVMF_VARS.
 
-The image's own C loader and the new one start under OVMF with equal disks, variables and
+The C loader and the new one start under OVMF with equal disks, variables and
 keys. Neither is modified. They get the image's kernel with the 32-bit entry
 replaced by "write a letter to port E9 and stop", so the handoff can be read from memory.
 For each start these must be equal:

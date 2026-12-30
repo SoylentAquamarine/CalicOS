@@ -631,7 +631,7 @@ def run_asm(report, logs):
     size, pos = struct.unpack_from("<II", o, o.index(b".text\0\0\0") + 16)
     c = o[pos:pos+size]
     if c not in (WORK / "c.EFI").read_bytes():
-        bad.append("tramp.S isn't what the image's loader has")
+        bad.append("tramp.S isn't what the C loader has")
     halves = []
     for code in (ours, c):
         cut = code.index(b"\x48\xcb") + 2
@@ -1032,7 +1032,7 @@ def devices(report, disks, entries):
 # The whole system.
 
 class Full:
-    """The image with the Calico C loader in both places the C loader is. With MOCK the loader is
+    """The image with the Calico C loader, just compiled, in both places a loader is. With MOCK the loader is
     started through MockFw.HC. FILES go to C:, the volume the firmware takes first."""
 
     def __init__(self, image, mock=None, files=None):
@@ -1044,8 +1044,7 @@ class Full:
         self.old = self.read(drives[0], "Kernel.BIN.C").replace(b"CALICOS-DEV-USB!", b"CALICOS-DEV-SATA")
         files["Kernel.BIN.C"] = self.old
         for drive in drives:
-            before = self.read(drive, "EFI/BOOT/BOOTX64.EFI")
-            assert before == (WORK / "c.EFI").read_bytes(), "the image has another loader"
+            assert self.read(drive, "EFI/BOOT/BOOTX64.EFI"), "the image has no loader here"
             boot = {"EFI/BOOT/BOOTX64.EFI": (WORK / "calico.EFI").read_bytes()}
             if mock is not None:
                 boot = {"EFI/BOOT/BOOTX64.EFI": (WORK / "mock.EFI").read_bytes(),
@@ -1130,7 +1129,7 @@ def full(report, image, entries, wanted):
 
 
 def build(image):
-    """Compile in CalicOS. Take the C loader and the kernel from the image."""
+    """Compile the Calico C files in CalicOS and the C loader here. The kernel is the image's."""
     here = Path(__file__).parent / "uefi"
     names = {"exittest": "ExitTest.HC", "mock": "MockFw.HC", "forms": "AsmForms.HC"}
     jobs = [("calico", DIR + "Loader.HC", "efi_main"), ("exittest", "::/Temp/ExitTest.HC", "efi_main"),
@@ -1141,8 +1140,8 @@ def build(image):
             sys.exit(f"{name} did not compile ({code}): {log[-1500:]}")
         (WORK / f"{name}.log").write_text(log)
         print("ok   compile", name, "-", check((WORK / f"{name}.EFI").read_bytes()), flush=True)
-    for name, target in (("EFI/BOOT/BOOTX64.EFI", "c.EFI"), ("Kernel.BIN.C", "kernel.bin")):
-        run("mcopy", "-n", "-o", "-i", f"{image}@@{efi_m4.ESP}", f"::/{name}", WORK / target)
+    efi_m4.c_loader(WORK / "c.EFI")
+    run("mcopy", "-n", "-o", "-i", f"{image}@@{efi_m4.ESP}", "::/Kernel.BIN.C", WORK / "kernel.bin")
     (WORK / "image").write_text(str(image))
     (WORK / "guest.raw").unlink(missing_ok=True)
 
@@ -1158,6 +1157,7 @@ def main():
     args = parser.parse_args()
     if args.again == bool(args.image):
         parser.error("give an image or --again")
+    efi_m4.need_clang()
     wanted = args.only.split(",") if args.only else PARTS
     if unknown := set(wanted) - set(PARTS):
         parser.error(f"unknown parts: {unknown}")

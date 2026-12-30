@@ -1,8 +1,8 @@
 # What the kernel is told, and its test
 
 [M5](CALICO-C-UEFI.md#m5-prepare-the-handoff-without-switching-modes) reads the kernel and
-prepares everything it needs to know, in Calico C. Images still start with
-`tools/uefi/loader.c`.
+prepares everything it needs to know, in Calico C. Images start with it since
+[M7](CALICO-C-M7.md).
 
 | File in `src/System/Boot/UEFI` | Contents |
 |---|---|

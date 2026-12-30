@@ -1,8 +1,9 @@
 # Building the x64 EFI loader in Calico C
 
-Design, 29 Dec 2026. Each milestone ends with a test. Keep the current
-[loader](../tools/uefi/loader.c), [definitions](../tools/uefi/efi.h) and
-[trampoline](../tools/uefi/tramp.S) as comparison fixtures through M7.
+Design, 29 Dec 2026. Each milestone ends with a test. M1 to M7 are done: images start with
+[Loader.HC](../src/System/Boot/UEFI/Loader.HC), and a build needs no C compiler. The old
+[C loader](../tools/uefi/loader.c), its [definitions](../tools/uefi/efi.h) and
+[trampoline](../tools/uefi/tramp.S) stay for the comparison tests and `LOADER=c` until M8.
 Follow [Growing Calico C](CALICO-C.md) for compatibility, tests, examples and
 help. Record each compiler change in the [changelog](CALICO-C-CHANGELOG.md).
 
@@ -222,8 +223,11 @@ staging paths to the desktop. Check the recovery kernel after a trial.
 
 ## M7. Break the offline bootstrap cycle
 
-Today tools/build.sh needs BOOTX64.EFI on the ESP before stage 1 can run.
-The running seed compiler also predates the EFI writer. Keep compiler changes
+Done, 30 Dec 2026: [how it works and its tests](CALICO-C-M7.md), [which stage compiles
+what](BUILD.md#which-stage-compiles-what-with-what). This was the plan:
+
+tools/build.sh needed BOOTX64.EFI on the ESP before stage 1 could run.
+The running seed compiler also predated the EFI writer. Keep compiler changes
 buildable in the old dialect. During transition use the current C loader to
 boot once, rebuild the compiler, reboot into it and produce the first tested
 Calico C loader. Promote that loader and matching compiler/kernel together
@@ -262,8 +266,10 @@ graphics and xHCI. On the Mac test locally, never issue USB control transfers
 over SSH. Check visible Apple EFI 1.10 console, low-memory staging, fragmented
 maps, DMA shutdown, graphics, TOSLOAD.TXT and subsequent unattended boot.
 
-**Pass** record results for both machines, retire loader.c, efi.h and tramp.S,
-replace host compilation in tools/build.sh and tools/uefi/build.sh and audit
-add-esp.sh and installer consumers. Update bootstrap/README.md and
-[BUILD.md](BUILD.md), removing clang and lld-link requirements. Repeat the
-network-disabled build without either tool installed and boot the result.
+**Pass** record results for both machines. Then retire loader.c, efi.h, tramp.S,
+splash.h and tools/uefi/build.sh, and with them `LOADER=c` in tools/build.sh. The
+comparison tests efi_m4.py, efi_m5.py and efi_m6.py, test_efi_layout.py and
+check_kernel.py read those files: decide first which of their checks stay, and keep
+the C loader's results they need as fixtures. Audit add-esp.sh. Remove what
+[BUILD.md](BUILD.md) still says about clang and lld. Repeat the network-disabled build
+on a computer with neither tool installed and boot the result.

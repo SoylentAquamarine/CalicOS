@@ -1,18 +1,34 @@
-# Bootstrap binaries
+# Bootstrap files
 
-The Calico C compiler runs only inside CalicOS, so building CalicOS has to start from a compiler
-and kernel that already work. `tools/build.sh` starts these in QEMU and uses them once, to compile
-the real compiler and kernels from `src/` (stage 1); stage 2 then rebuilds everything with those.
+The Calico C compiler runs only inside CalicOS, so building CalicOS has to start from a loader, a kernel
+and a compiler that already work. `tools/build.sh` starts these in QEMU and uses them once, to compile the
+real ones from `src/` (stage 1). Stage 2 then rebuilds everything with those.
 
-| File | What | SHA-256 |
-|---|---|---|
-| `Kernel.BIN.C` | CalicOS kernel, old disk tag TEMPLEOS-ON-USB! (`tools/build.sh` handles both TEMPLEOS-ON- and CALICOS-DEV-) | 21617168ccd7b7cc652a234cb954c833466b6ee8edc807c47377b50c1d2cc88f |
-| `Compiler.BIN` | Calico C compiler (stored unpacked; the build packs it) | bd94da9cb20a2da5186df9d0a3440f7f9f9ed3a1d7f9f531d67e3f68f084b0df |
+| File | What |
+|---|---|
+| `BOOTX64.EFI` | UEFI loader, compiled from `src/System/Boot/UEFI/Loader.HC` by CalicOS |
+| `Kernel.BIN.C` | Kernel, disk tag CALICOS-DEV-USB! |
+| `Compiler.BIN` | Calico C compiler, unpacked (the build packs it) |
+| `SHA256SUMS` | Their hashes, and the source revision. The build stops if a file differs |
 
-Origin: the image built from repo commit 835cae7 (templeos-598fa56) on 29 December 2026, the
-same build `src/` was taken from. Kernel from its EFI partition, compiler from
-`C:/System/Compiler/Compiler.BIN.Z`. Both were compiled from TempleOS 5.03 sources with the
-CalicOS changes of that time.
+All three were compiled by CalicOS from the source of c7e838d, 30 December 2026. Kernel and compiler are from
+that revision's two-stage build. Its stages still started with the C loader, but nothing in these files is
+from it. That CalicOS then compiled the loader, and the image with all three was tested. A build made from
+these files compiles the same loader, byte for byte.
 
-Replace them with a newer build's kernel and compiler only when needed (for example when the
-compiler's source changes in a way the old compiler can't compile), and update this table.
+## Make them again
+
+Only needed when `src/` uses something the bootstrap compiler doesn't have (see
+[BUILD.md](../docs/BUILD.md#which-stage-compiles-what-with-what)), or to check them.
+
+1. Commit, then `tools/build.sh`. Both stages: not with `STAGE2=0`, and never with `KEYS=1`.
+2. Test that image: `tools/qemu/smoke.py`, `tools/tests/efi_vm.py`, `tools/tests/efi_m7.py`.
+3. `python3 tools/loader_file.py promote build/calicos-REV.raw` takes the three files out, checks them and
+   writes `SHA256SUMS`.
+4. `tools/build.sh` again, now from the new files. Commit `bootstrap/` only if that works.
+
+If the seed loader itself is unusable: `LOADER=c tools/build.sh` (needs clang and lld) starts without it, and
+`promote build/calicos-REV-loaderc.raw build/work-REV-loaderc/BOOTX64-stage2.EFI` takes the Calico C loader
+that build compiled.
+
+Each renewal adds up to 270 KB (packed) to the repository for good, so don't do it without a reason.

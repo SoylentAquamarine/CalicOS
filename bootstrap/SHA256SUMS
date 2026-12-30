@@ -1,0 +1,4 @@
+# Built from source revision c7e838d by tools/build.sh. See README.md.
+16800deb09ec6b14a86df561c183fc889f15f3fc24148adbd1f4c0260bbcc5d5  BOOTX64.EFI
+3b66f5f0694aafef482cd5f6d48c804a1bb3b4836432df04021bb6ca96ce9d88  Compiler.BIN
+4d4adf9d619fa307b0dcb78b7394dbdbaac67632ed0d3872e4c370c70a0ad079  Kernel.BIN.C
