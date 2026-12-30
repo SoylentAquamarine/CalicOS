@@ -221,6 +221,7 @@ U0 RawPrint(I64 mS=100,U8 *fmt,...)
   Bool old_raw,old_input_filter;
   PUSHFD
   CLI
+  if (mS) BootReveal;
   old_raw=Raw(ON);
   old_input_filter=LBtr(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
   "%s",buf;
@@ -537,6 +538,7 @@ U0 Dbg2()
   Bool old_win_inhibit,old_waiting_msg,old_single;
   I64 i,old_getstr2;
   U8 buf[200];
+  BootReveal;
   if (dbg.panic) {
     if (IsRaw) {
       i=Fs->rip;
@@ -600,6 +602,7 @@ U0 Fault2(I64 fault_num,I64 fault_err_code)
 //$BK,1$Be careful not to swap-out and ruin the saved context$BK,0$
   Bool was_raw,was_single_user,was_silent,was_in_dbg;
   I64  i,old_raw_flags=text.raw_flags;
+  BootReveal;
   was_single_user=SingleUser(ON);
   if (!IsDbgMode)
     dbg.focus_task=sys_focus_task;

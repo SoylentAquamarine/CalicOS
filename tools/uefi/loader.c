@@ -82,8 +82,28 @@ void *memset(void *d, int v, UINTN n) { memset_(d, v, n); return d; }
 #include "splash.h"
 #define SPLASH_VISIBLE 4
 static volatile int covered;
+static int selecting_video;
 static EFI_EVENT splash_timer;
 static UINT32 ticks;
+
+// Simple Text Input Ex also reports held modifiers on supporting firmware.
+typedef struct { EFI_INPUT_KEY key; UINT32 shift; UINT8 toggle; } KEY_DATA;
+typedef struct {
+  void *reset;
+  EFI_STATUS(EFIAPI *read)(void *, KEY_DATA *);
+} INPUT_EX;
+static INPUT_EX *input_ex;
+static EFI_GUID input_guid = {0xdd9e7534, 0x7762, 0x4698, {0x8c,0x14,0xf5,0x85,0x17,0xa6,0x25,0xaa}};
+
+static int watch_requested(void) {
+  EFI_INPUT_KEY key;
+  if (input_ex) {
+    KEY_DATA data = {0};
+    if (!input_ex->read(input_ex, &data)) return 1;
+    if ((data.shift & 0x80000000) && (data.shift & 3)) return 1;
+  }
+  return !ST->ConIn->ReadKeyStroke(ST->ConIn, &key);
+}
 
 static void reveal(void) {
   if (!covered) return;
@@ -99,8 +119,7 @@ static void reveal(void) {
 }
 
 static void EFIAPI splash_poll(EFI_EVENT event, void *context) {
-  EFI_INPUT_KEY key;
-  if (covered && (++ticks >= 300 || !ST->ConIn->ReadKeyStroke(ST->ConIn, &key)))
+  if (covered && (++ticks >= 300 || watch_requested()))
     reveal();
 }
 
@@ -111,9 +130,15 @@ static UINT32 pixel(UINT32 rgb, UINT32 format) {
 
 static void splash(CALICOS_EFI_INFO *f) {
   UINT32 *fb = (UINT32 *)f->fb, w = f->width, h = f->height, p = f->pitch;
-  if (!f->sig || !fb || p < w || f->fb + (UINT64)p*h*4 > 0x100000000ULL) return;
+  if (!f->sig || !fb || p < w || f->fb >= 0x100000000ULL ||
+      (UINT64)p*h > (0x100000000ULL - f->fb)/4) return;
+  if (BS->HandleProtocol(ST->ConsoleInHandle, &input_guid, (void **)&input_ex)) input_ex = 0;
+  if (watch_requested()) return;
   // EVT_TIMER | EVT_NOTIFY_SIGNAL, TPL_CALLBACK. Leave text visible without a timer.
-  if (BS->CreateEvent(0x80000200, 8, splash_poll, 0, &splash_timer)) return;
+  if (BS->CreateEvent(0x80000200, 8, splash_poll, 0, &splash_timer)) {
+    splash_timer = 0;
+    return;
+  }
   if (BS->SetTimer(splash_timer, 1, 1000000)) return;
   UINT32 scale = h >= 800 && w >= 800 ? 2 : 1;
   UINT32 bg = pixel(0xfff6e7, f->format);
@@ -140,7 +165,7 @@ static void puts_(const char *s) {
   while (*s && i < 254) { if (*s == '\n') b[i++] = '\r'; b[i++] = (CHAR16)*s++; }
   b[i] = 0;
   for (i = 0; b[i] && logn < sizeof(logbuf); i++) logbuf[logn++] = (char)b[i];
-  if (!covered) ST->ConOut->OutputString(ST->ConOut, b);
+  if (!covered && !selecting_video) ST->ConOut->OutputString(ST->ConOut, b);
 }
 static void putdec(UINT64 v) {
   char b[21]; int i = 20;
@@ -628,8 +653,16 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE img, EFI_SYSTEM_TABLE *st) {
   {
     EFI_FILE_PROTOCOL *r = open_root(img);
     read_video(r);
+    selecting_video = mode == 1;
     gop_setup(&inf);
-    if (mode == 1) splash(&inf);
+    selecting_video = 0;
+    if (mode == 1) {
+      splash(&inf);
+      if (!covered) {  // Requested text, or no safe way to cover the display.
+        covered = 1;
+        reveal();
+      }
+    }
     puts_("\nFirmware: ");
     {
       char v[64]; int j;

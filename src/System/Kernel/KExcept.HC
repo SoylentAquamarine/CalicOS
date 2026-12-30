@@ -44,6 +44,7 @@ _extern _SAVE_EXCEPT_REGS U0 SaveExceptRegs(CExcept *t);
 
 U0 PutExcept(Bool catch_it=TRUE)
 {//Print exception msg and catch exception.
+  BootReveal;
   "Except:%c:",Fs->except_ch;
   "%P:%P:%P:%P:%P:%P\n",Fs->except_callers[0],Fs->except_callers[1],
 	Fs->except_callers[2],Fs->except_callers[3],Fs->except_callers[4],

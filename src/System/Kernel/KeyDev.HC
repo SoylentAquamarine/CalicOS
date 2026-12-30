@@ -1,9 +1,27 @@
+I64 boot_used=0,boot_writing=0;
+
+U0 BootRecord(U8 *s)
+{//Keep output before a document scrolls away or the desktop clears it.
+  U8 *dst=boot_screen[2];
+  I64 ch;
+  PUSHFD
+  CLI
+  while (LBts(&boot_writing,0))
+    PAUSE
+  while (boot_used<0x100000 && (ch=*s++))
+    if (ch=='\n' || ch=='\t' || ch>=32)
+      dst[boot_used++]=ch;
+  LBtr(&boot_writing,0);
+  POPFD
+}
+
 U0 PutKey(I64 ch=0,I64 sc=0)
 {//See $LK,"Keyboard Devices",A="HI:Keyboard Devices/System"$.
   CKeyDevEntry *tmpk;
   if (ch||sc) {
     tmpk=keydev.put_key_head.next;
     if (!Bt(&Fs->display_flags,DISPLAYf_SILENT)) {
+      if (boot_screen[1] && ch && ch<256) BootRecord(&ch);
       if (kbd.scan_code & SCF_SCROLL && sys_focus_task==Fs)
 	while (kbd.scan_code & SCF_SCROLL)
 	  Yield; //Wait on SCROLL LOCK Key
@@ -35,6 +53,7 @@ U0 PutS(U8 *st)
   if (!st) return;
   CKeyDevEntry *tmpk=keydev.put_key_head.next;
   if (!Bt(&Fs->display_flags,DISPLAYf_SILENT)) {
+    if (boot_screen[1]) BootRecord(st);
     if (kbd.scan_code & SCF_SCROLL && sys_focus_task==Fs)
       while (kbd.scan_code & SCF_SCROLL)
 	Yield;
