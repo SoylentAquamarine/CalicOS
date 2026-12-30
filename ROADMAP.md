@@ -68,7 +68,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
    - [ ] Tools > Options in every window: background colour, font, font size and so on
    - [x] The "Temple Tools" window doesn't open at start-up
-   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom
+   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (implemented, untested)
    - [ ] Right-click context menus (Steve, 29 Dec)
    - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
    - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; its own help page still says Psalmody
@@ -83,8 +83,8 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] A USB drive icon on the desktop for each drive letter while a stick is in
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
    - [x] A cat on the Start button instead of the temple
-   - [ ] Start to an empty desktop. The CalicOS Tools window opens only when someone opens it
-   - [ ] A splash screen with the two cats and the name, from as early as possible until the desktop is ready
+   - [ ] Start to an empty desktop. The CalicOS Tools window opens only when someone opens it (implemented, untested)
+   - [ ] A splash screen with the two cats and the name, from as early as possible until the desktop is ready (implemented, untested)
 11. [ ] **The ELF environment.** The loader, the C library and the system calls for finished programs, before anything is made into an executable. They use the standard windows. See [docs/PROTECTION.md](docs/PROTECTION.md#steps) and [Running programs written in C](#running-programs-written-in-c).
 12. [ ] **Settings files in `C:/etc`.** All system-wide settings move there from the Home folder, in one format. The old registry goes. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#where-settings-are-stored). After ring 3, so the locks on these files work from the start.
 13. [ ] **Accounts and a login screen.** Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real. See [docs/PROTECTION.md](docs/PROTECTION.md).
