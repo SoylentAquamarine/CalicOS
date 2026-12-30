@@ -95,7 +95,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
    - [ ] Tools > Options in every window: background colour, font, font size and so on
    - [x] Start to an empty desktop: the CalicOS Tools window opens only when someone opens it
-   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (works in QEMU with BIOS start-up; with UEFI it gives way to the text too early)
+   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (works in QEMU with BIOS and UEFI start-up; not yet seen on the HP or the MacBook)
    - [ ] Right-click context menus (Steve, 29 Dec): desktop, icons, title bars and taskbar open in QEMU; window commands and the terminal's own menu work too
    - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
    - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; its own help page still says Psalmody
