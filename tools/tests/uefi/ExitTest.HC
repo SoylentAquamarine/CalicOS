@@ -221,11 +221,11 @@ U0 PutTrace()
 }
 
 U0 PutScreen()
-{//And a new one for the next step.
+{//The first 64 lines. And a new one for the next step.
   CTest *t=TEST;
   CLdrEfiInfo *f=&LDR->inf;
   U64i n=f->pitch;
-  n*=f->height*4;
+  n*=64*4;
   PutBytes(t->screen,n);
   LdrFill(t->screen,0x11,n);
 }

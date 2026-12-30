@@ -185,13 +185,13 @@ TEXT_BACK = ("key-later", "time-out")
 class Vm:
     """One loader start. Ends by itself when the context is left."""
 
-    def __init__(self, name, disk, fd, case):
+    def __init__(self, name, disk, fd, case, reboot=False):
         self.dir = WORK / "vm"
         shutil.rmtree(self.dir, ignore_errors=True)
         self.dir.mkdir()
         self.serial, self.port = self.dir / "serial", self.dir / "port"
         args = ["qemu-system-x86_64", "-name", f"m4-{name}", "-machine", "q35", "-accel", "kvm",
-                "-m", str(case.memory), "-nic", "none", "-display", "none", *case.gpu, "-no-reboot",
+                "-m", str(case.memory), "-nic", "none", "-display", "none", *case.gpu, *(() if reboot else ("-no-reboot",)),
                 "-serial", f"file:{self.serial}", "-debugcon", f"file:{self.port}",
                 "-global", "isa-debugcon.iobase=0xe9",
                 "-monitor", f"unix:{self.dir}/mon,server,nowait",
