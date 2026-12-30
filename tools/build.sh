@@ -150,6 +150,12 @@ qemu_run() {
   for ((i=0;i<mins*12;i++)); do
     sleep 5
     grep -aq "SELFBUILD-DONE" "$W/$label.serial" 2>/dev/null && break
+    # QEMU once sat for 16 minutes in the firmware until something used its monitor: use it now and then.
+    if ((i%6==5)); then
+      python3 -I -c "
+import socket,sys,time; s=socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect(sys.argv[1])
+s.send(b'info status\n'); time.sleep(0.5); s.recv(4096)" "$W/mon.sock" 2>/dev/null || true
+    fi
   done
   echo "screendump $W/$label.ppm" | python3 -I -c "
 import socket,sys; s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.send(sys.stdin.read().encode()+b'\n')
