@@ -299,6 +299,41 @@ CONSOLE = r'''
   SmNeed(!ConValid,"the console did not close");
 '''
 
+# FAT: names that differ only in capitals are one file, also when moving (which copies, then deletes).
+FAT_NAMES = r'''
+  U8 *b;
+  I64 n=0;
+  CDirEntry de;
+  DirMk("C:/Temp/Smoke");
+  DelTree("C:/Temp/Smoke/Fn");
+  DirMk("C:/Temp/Smoke/Fn");
+  FileWrite("C:/Temp/Smoke/Fn/A.DB","one",3);
+  FileWrite("C:/Temp/Smoke/Fn/a.db","two!",4);
+  FileWrite("C:/Temp/Smoke/Fn/Long name.txt","three",5);
+  FileWrite("C:/Temp/Smoke/Fn/LONG NAME.TXT","four",4);
+  Cd("C:/Temp/Smoke/Fn");
+  CDirEntry *l=FilesFind("*"),*e;
+  for (e=l;e;e=e->next)
+    if (!(e->attr&RS_ATTR_DIR)) n++;
+  DirTreeDel(l);
+  Cd("C:/Home");
+  SmNeed(n==2,"%d files instead of 2",n);
+  b=FileRead("c:/temp/smoke/fn/a.Db",&n);
+  SmNeed(b && n==4 && !MemCmp(b,"two!",4),"the second text did not replace the first: %d",n);
+  Free(b);
+  SmNeed(FileFind("C:/Temp/Smoke/Fn/a.db",&de),"not found by other capitals");
+  SmNeed(!StrCmp(de.name,"A.DB"),"the name changed: %s",de.name);
+  Free(de.full_name);
+  SmNeed(!Copy("C:/Temp/Smoke/Fn/A.DB","C:/Temp/Smoke/Fn/a.db"),"copied onto itself");
+  SmNeed(Move("C:/Temp/Smoke/Fn/A.DB","C:/Temp/Smoke/Fn/a.db"),"capitals not changed");
+  SmNeed(FileFind("C:/Temp/Smoke/Fn/A.DB",&de),"the file is gone after changing its capitals");
+  SmNeed(!StrCmp(de.name,"a.db") && de.size==4,"after the change: %s",de.name);
+  Free(de.full_name);
+  SmNeed(!FileFind("C:/Temp/Smoke/Fn/CaseRename.TMP"),"the in-between file is still there");
+  SmNeed(!DirMk("C:/Temp/Smoke/fn"),"a second folder with other capitals");
+  DelTree("C:/Temp/Smoke/Fn");
+'''
+
 EFI_HELLO = r'''
   I64 size=0;
   U8 *exe;

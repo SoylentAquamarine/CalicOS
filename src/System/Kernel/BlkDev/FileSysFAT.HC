@@ -359,8 +359,11 @@ Bool FATDirNext(CDrv *dv,CFATCursor *d,Bool grow=FALSE)
 Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
 	U8 *name,CDirEntry *_res,I64 fuf_flags=0)
 {//$LK,"FUF_JUST_DIRS",A="MN:FUF_JUST_DIRS"$, $LK,"FUF_JUST_FILES",A="MN:FUF_JUST_FILES"$
-  Bool res=FALSE,unlock;
+//FAT keeps capitals but doesn't tell them apart: without an exact match, a name with other
+//capitals is the file. _res has the name as it is on the disk.
+  Bool res=FALSE,unlock,other=FALSE;
   CFATCursor d;
+  CDirEntry other_de;
   CFAT32DirEntry *buf=d.de;
   I64 xsum=0,attr,cur_dir_entry;
   U8 dname[CDIR_FILENAME_LEN],ch;
@@ -394,10 +397,16 @@ Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
 		    !(fuf_flags&FUF_JUST_FILES && attr & RS_ATTR_DIR) &&
 		    FAT32CDirFill(_res,&buf[cur_dir_entry],
 		    dv->fat32_local_time_offset) &&
-		    !StrCmp(dname,_res->name)) {
+		    !StrICmp(dname,_res->name)) {
 		if (dv->root_blks) _res->clus=buf[cur_dir_entry].clus_lo;
-                res=TRUE;
-		goto fff_done;
+		if (!StrCmp(dname,_res->name)) {
+		  res=TRUE;
+		  goto fff_done;
+		}
+		if (!other) {
+		  MemCpy(&other_de,_res,sizeof(CDirEntry));
+		  other=TRUE;
+		}
 	      }
 	    }
 	    MemSet(&long_name,0,sizeof(CDirEntry));
@@ -409,7 +418,11 @@ Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
           cur_dir_entry=0;
         }
       }
-      MemSet(_res,0,sizeof(CDirEntry));
+      if (other) {
+	MemCpy(_res,&other_de,sizeof(CDirEntry));
+	res=TRUE;
+      } else
+	MemSet(_res,0,sizeof(CDirEntry));
 fff_done:
       if (unlock)
 	DrvUnlock(dv);
@@ -547,7 +560,7 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
   CFATCursor d;
   CFAT32DirEntry de[4],*e,sector[16];
   CFAT32DirEntryLong *ld=de;
-  I64 i,j,n,run,blks[4],slots[4],xsum,c,old,alias=0;
+  I64 i,j,n,run,blks[4],slots[4],xsum,c,old,alias=0,other_blk=0,other_slot=0;
   Bool unlock,unlock_break,end,collision,extend,written=FALSE;
   CDirEntry name;
   if (!FAT32DirFill(de,tmpde,&n,dv->fat32_local_time_offset))
@@ -581,9 +594,18 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
               if (xsum!=FATNameXSum(e->name)) MemSet(&name,0,sizeof(CDirEntry));
               if (!(e->attr&RS_ATTR_VOL_ID) &&
                   FAT32CDirFill(&name,e,dv->fat32_local_time_offset) &&
-                  !StrCmp(name.name,tmpde->name)) {
-                //Keep the existing alias, checksum and NT lowercase flags.
-                old=name.clus;
+                  !StrICmp(name.name,tmpde->name)) {
+                if (StrCmp(name.name,tmpde->name)) {
+                  //Other capitals: the same file for FAT, but look for an exact match first.
+                  if (!other_blk) {
+                    other_blk=d.blk;
+                    other_slot=i;
+                  }
+                  goto new_next;
+                }
+new_replace:
+                //Keep the existing name, alias, checksum and NT lowercase flags.
+                old=e->clus_lo+e->clus_hi<<16;
                 if (dv->root_blks) old=e->clus_lo;
                 e->clus_lo=de[n-1].clus_lo;
                 e->clus_hi=de[n-1].clus_hi;
@@ -596,11 +618,18 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
                 written=TRUE;
                 goto new_done;
               }
+new_next:
               MemSet(&name,0,sizeof(CDirEntry));
             }
           }
         }
       } while (!end && FATDirNext(dv,&d));
+      if (other_blk) {
+        d.blk=other_blk;
+        BlkRead(dv,d.de,d.blk,1);
+        e=&d.de[other_slot];
+        goto new_replace;
+      }
       if (collision) {
         if (n==1 || ++alias>999999) {
           FAT32FreeClus(dv,tmpde->clus);
