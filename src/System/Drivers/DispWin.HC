@@ -10,7 +10,7 @@
 //  too, and the loader picks the smallest mode that holds the size asked for.
 //- Apply writes C:/VIDEONEW.TXT and restarts. The loader uses that file once and deletes it.
 //- After the restart DispTrialCheck asks "Keep this screen size?". Yes writes C:/VIDEO.TXT, which
-//  the loader uses from then on. No, or no answer in 15 seconds, restarts with the old size.
+//  the loader uses from then on. No, or no answer in 20 seconds, restarts with the old size.
 //  So a size that leaves the screen dark goes away by itself at the next start.
 //Boot menu 4 and 5 in the loader start with a plain 640x480 picture whatever is saved.
 
@@ -20,10 +20,12 @@
 #define DW_W		448	//Window inside, pixels
 #define DW_H		328
 
+#define DW_HELP	"::/System/Help/Display.DD"
+
 #define DW_STD	12
 I64 dw_std[DW_STD*2]={640,480, 800,600, 1024,768, 1152,864, 1280,720, 1280,800,
 	1280,960, 1280,1024, 1440,900, 1600,900, 1680,1050, 1920,1080};
-I64 dw_n=0,dw_w[DW_MODES],dw_h[DW_MODES],dw_sel=0,dw_cur=0,dw_depth=0,dw_drv=0;
+I64 dw_n=0,dw_w[DW_MODES],dw_h[DW_MODES],dw_sel=0,dw_cur=0;
 U8 dw_msg[80];
 
 U0 DwModeAdd(I64 w,I64 h)
@@ -115,44 +117,32 @@ U0 DwSunken(CDC *dc,I64 x,I64 y,I64 w,I64 h,I64 c=WHITE)
   DwBox(dc,x+2,y+2,w-4,h-4,c);
 }
 
+I64 DwLen(U8 *st)
+{
+  return GrSmoothLen(st,FALSE);
+}
+
+U0 DwText(CDC *dc,I64 x,I64 y,I64 c,U8 *fmt,...)
+{//y is the top of an 8-dot letter; the smooth ones are taller and stand around the same line.
+  U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
+  GrSmooth(dc,x,y-4,st,c,FALSE);
+  Free(st);
+}
+
 U0 DwGroup(CDC *dc,I64 x,I64 y,I64 w,I64 h,U8 *title)
 {//An etched frame with its title on the top line.
   DwBox(dc,x,y,w,h,DKGRAY);
   DwBox(dc,x+1,y+1,w-1,h-1,WHITE);
   DwBox(dc,x+1,y+1,w-3,h-3,DKGRAY);
   DwBox(dc,x+2,y+2,w-4,h-4,LTGRAY);
-  DwBox(dc,x+6,y-4,StrLen(title)*8+4,9,LTGRAY);
-  dc->color=BLACK;
-  GrPrint(dc,x+8,y-4,"%s",title);
-}
-
-U0 DwText(CDC *dc,I64 x,I64 y,I64 c,U8 *fmt,...)
-{
-  U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
-  dc->color=c;
-  GrPrint(dc,x,y,"%s",st);
-  Free(st);
-}
-
-U0 DwDrop(CDC *dc,I64 x,I64 y,I64 w,U8 *text,Bool grey=FALSE)
-{//A drop-down list: text box and arrow button. Clicking it steps to the next choice.
-  DwSunken(dc,x,y,w,20);
-  if (grey)
-    DwText(dc,x+6,y+6,DKGRAY,"%s",text);
-  else
-    DwText(dc,x+6,y+6,BLACK,"%s",text);
-  DwRaised(dc,x+w-18,y+2,16,16);
-  dc->color=BLACK;
-  GrLine(dc,x+w-14,y+8,x+w-7,y+8);
-  GrLine(dc,x+w-13,y+9,x+w-8,y+9);
-  GrLine(dc,x+w-12,y+10,x+w-9,y+10);
-  GrLine(dc,x+w-11,y+11,x+w-10,y+11);
+  DwBox(dc,x+6,y-4,DwLen(title)+4,9,LTGRAY);
+  DwText(dc,x+8,y-4,BLACK,"%s",title);
 }
 
 U0 DwButton(CDC *dc,I64 x,I64 y,U8 *text)
 {
   DwRaised(dc,x,y,76,22);
-  DwText(dc,x+38-StrLen(text)*4,y+7,BLACK,"%s",text);
+  DwText(dc,x+38-DwLen(text)/2,y+7,BLACK,"%s",text);
 }
 
 U0 DwMonitor(CDC *dc,I64 cx,I64 y)
@@ -184,6 +174,7 @@ U8 *DwDrvName()
 U0 DwDraw(CTask *,CDC *dc)
 {
   I64 i,x;
+  U8 *st;
   DwBox(dc,0,0,DW_W,DW_H,LTGRAY);
   DwRaised(dc,4,20,DW_W-8,DW_H-58);
   DwBox(dc,8,4,72,18,LTGRAY);	//The one tab, joined to the page
@@ -195,13 +186,16 @@ U0 DwDraw(CTask *,CDC *dc)
   DwMonitor(dc,DW_W/2,30);
 
   DwGroup(dc,12,160,200,84,"Colours");
-  if (dw_depth)
-    DwDrop(dc,22,176,180,"True colour (32 bit)");
+  if (Gr32On)
+    DwText(dc,22,180,BLACK,"Full colour");
   else
-    DwDrop(dc,22,176,180,"16 colours");
+    DwText(dc,22,180,BLACK,"16 colours");
   for (i=0;i<16;i++)
-    DwBox(dc,24+i*11,206,10,10,i);
-  DwText(dc,22,226,DKGRAY,"True colour: video step 4");
+    DwBox(dc,24+i*11,200,10,10,i);
+  if (Gr32On)
+    DwText(dc,22,222,DKGRAY,"Older programs use these 16");
+  else
+    DwText(dc,22,222,DKGRAY,"Full colour needs a UEFI start");
 
   DwGroup(dc,224,160,212,84,"Screen size");
   DwText(dc,234,174,BLACK,"Less");
@@ -215,20 +209,19 @@ U0 DwDraw(CTask *,CDC *dc)
   x=240;
   if (dw_n>1) x=240+dw_sel*176/(dw_n-1);
   DwRaised(dc,x-4,182,11,20);
-  DwText(dc,330-StrLen("0000 by 0000 pixels")*4,216,BLACK,"%d by %d pixels",
-	dw_w[dw_sel],dw_h[dw_sel]);
+  st=MStrPrint("%d by %d dots",dw_w[dw_sel],dw_h[dw_sel]);
+  DwText(dc,330-DwLen(st)/2,216,BLACK,"%s",st);
+  Free(st);
   if (dw_sel==dw_cur)
     DwText(dc,234,230,DKGRAY,"In use now");
   else
-    DwText(dc,234,230,BLUE,"Apply restarts to try it");
+    DwText(dc,234,230,BLUE,"A new size takes a restart");
 
   DwText(dc,14,256,BLACK,"Display driver:");
-  if (dw_drv)
-    DwDrop(dc,142,250,294,"VGA (old BIOS start only)",TRUE);
-  else
-    DwDrop(dc,142,250,294,DwDrvName);
+  DwText(dc,142,256,BLACK,"%s",DwDrvName);
 
-  DwText(dc,8,DW_H-30,BLUE,"%s",dw_msg);
+  DwText(dc,14,274,BLUE,"%s",dw_msg);
+  DwButton(dc,8,DW_H-30+8,"Help");
   DwButton(dc,DW_W-248,DW_H-30+8,"OK");
   DwButton(dc,DW_W-166,DW_H-30+8,"Cancel");
   DwButton(dc,DW_W-84,DW_H-30+8,"Apply");
@@ -266,23 +259,13 @@ Bool DwClick(I64 x,I64 y)
     }
     if (DW_W-166<=x<DW_W-90) return TRUE; //Cancel
     if (DW_W-84<=x<DW_W-8) DwApply;
-    return FALSE;
-  }
-  if (22<=x<202 && 176<=y<196) {
-    StrCpy(dw_msg,"16 colours for now. True colour comes with video step 4.");
+    if (8<=x<84) WFHelpOpen(StrNew(DW_HELP));
     return FALSE;
   }
   if (230<=x<430 && 178<=y<208 && dw_n>1) {
     dw_sel=ClampI64(((x-240)*(dw_n-1)+88)/176,0,dw_n-1);
     *dw_msg=0;
     return FALSE;
-  }
-  if (142<=x<436 && 250<=y<270) {
-    dw_drv=!dw_drv;
-    if (dw_drv)
-      StrCpy(dw_msg,"VGA needs the old BIOS start. Chip drivers come at step 6.");
-    else
-      *dw_msg=0;
   }
   return FALSE;
 }
@@ -291,9 +274,8 @@ public U0 DispWin()
 {//The Display settings window. Run it in its own window: see DispOpen.
   I64 a1,a2;
   DwModes;
-  dw_depth=0;
-  dw_drv=0;
   *dw_msg=0;
+  ProgHelp(DW_HELP);
   DocClear;
   DocCursor(OFF);
   Fs->draw_it=&DwDraw;
@@ -314,6 +296,7 @@ public U0 DispWin()
     }
   }
 dw_done:
+  ProgHelp;
   Fs->draw_it=NULL;
   DocCursor(ON);
 }
