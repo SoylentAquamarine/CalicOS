@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 01:30)
+## Now (30 Dec 2026, 02:08)
 
 - **The HP's start from the stick wasn't a real test:** the kernel came from the stick, but the system files came from an older CalicOS on a second USB disk. That also caused the Memory crash. See the log. The stick has to be started again with the other USB disk unplugged; ring 3 tests there (item 9) still to do
 - **To fix:** the kernel must use the disk it was started from, also with several USB disks. Today it takes the first one it finds
@@ -10,6 +10,13 @@
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 02:08. Fixed: CalicOS now uses the USB disk it was started from** (0159a7c). New stick written and read back.
+- *Test in QEMU:* an image of 28 December and the new one plugged in together, both port orders, USB 2 and USB 3. The new system files are used each time; the memory report, which crashed before, was seen working in three. The fourth (old disk first, USB 2) started late in that test; ten more starts of it all reached the desktop, in 24 to 28 s
+- *The late start:* 1 of 15. The virtual PC's firmware waited until a key was pressed, before our loader ran. Not a fault of CalicOS as far as we can see; cause unknown
+- *Limit:* two disks with the same build look the same to the kernel; then the first is used. Only one USB disk gets drive letters, so the other isn't shown
+- *Not tested yet:* on the HP itself, and with one USB 2 and one USB 3 disk together
+- *Roadmap merged:* 16a decided by Steve: no application runs in ring 0, no legacy mode, no exceptions
 
 **30 Dec, 01:55. Both USB bugs: one fixed, one being built.**
 - *USB 3 start:* fixed and tested in QEMU with a USB 3 and a USB 2 stick. Not tried on a real USB 3 stick
