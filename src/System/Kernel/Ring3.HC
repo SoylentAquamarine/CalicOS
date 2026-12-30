@@ -510,12 +510,15 @@ U0 R3TaskMain(CR3Proc *p)
   R3CpuInit;
   R3Arm(p);
   R3Go(p);
+  PUSHFD
+  CLI	//A timer tick here could end this task (Kill) with nobody left who knows of p
   R3Disarm;
   Fs->r3_proc=NULL;
   if (p->detached)	//Nobody waits for it: free it here
     R3ProcFree(p);
   else
     p->done=TRUE;
+  POPFD
 }
 
 U0 R3TaskEnded(CTask *task)
