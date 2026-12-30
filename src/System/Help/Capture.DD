@@ -1,0 +1,31 @@
+$WW,1$$FG,5$$TX+CX,"Packet capture"$$FG$
+
+Capture only authorized traffic. Frames can contain passwords and private data. Protect exported files. Use one trusted CPU 0 terminal for the whole session.
+
+$FG,5$Try it on the QEMU lab network$FG$
+
+$FG,2$NetUp;
+Capture(TRUE);
+Ping("10.77.0.2");
+Capture(FALSE);
+CapRep;
+PcapSave("C:/Home/lab.pcap");
+CapClear;$FG$
+
+Capture(TRUE) starts fresh. Capture(FALSE) stops recording and keeps the frames. CapClear wipes the ring and releases ownership. Capture and PcapSave return FALSE on failure. Only the starting task can inspect, change or save a session while that task lives. This is a safeguard between cooperative tasks. Native privileged code can access system memory.
+
+$FG,5$Filters$FG$
+
+$FG,2$Capture(TRUE,"ICMP","10.77.0.2");$FG$
+$FG,2$Capture(TRUE,"DNS"); DNSFlush; DnsLookup("example.org");$FG$
+$FG,2$Capture(TRUE,NULL,NULL,53);$FG$
+
+Optional arguments are protocol (ARP, IP for IPv4, ICMP, UDP, TCP or DNS), dotted IPv4 host and port (1 to 65535). NULL skips protocol or host. Port 0 means any. Host 0.0.0.0 is invalid. All filters must match. Host and port each check either endpoint. DNS means TCP or UDP port 53. The report reads the DNS header when available.
+
+$FG,5$Reading frames$FG$
+
+CapRep(10) shows up to ten recent matches, oldest first. Columns give sequence, Unix seconds, RX or TX, byte count and decode. Time uses the local clock and zone settings at capture start, then elapsed time. Restart capture after setting the clock.
+
+The ring keeps 128 frames of up to 2048 bytes each. RX includes frames delivered by the driver before firewall decisions. Only unfiltered captures include parser rejects. TX means the driver accepted the send. No promiscuous mode. Stop to freeze the list. PcapSave replaces the named file with a classic Ethernet PCAP snapshot without direction tags.
+
+For native readers, CapLast returns the newest sequence (0 when empty, -1 without access). CapRead(seq,&frame) copies a CCapFrame with seq, usec, size, sent and data. FALSE means unavailable. Check size before using data. Use NetPktParse for decoding.
