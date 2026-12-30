@@ -40,7 +40,7 @@ class CLdr
 #define EFI_BSS_SIZE    sizeof(CLdr)
 
 asm {
-        ALIGN   8,0 //The writer can't relocate a pointer that crosses a page
+        ALIGN   8,0
 LDR_SLOT::
         DU64    EFI_BSS;
 // Stop for good. Interrupts stay on, so the firmware's timer keeps running.

@@ -33,7 +33,8 @@ GOOD = [("HelloAsm", "EFI_MAIN", "Hello CalicOS", True, ()),
          ("Hello from HelloWide.HC\r\n",)),
         ("WideTest", "EFI_MAIN", "M3 OK", False,
          ("M3 OK\r\n", "BootCurrent", "\\EFI\\BOOT\\BOOTX64.EFI", "a\0b",
-          "A\u00e9\U0001f600z", "write me"))]
+          "A\u00e9\U0001f600z", "write me")),
+        ("Crossing", "efi_main", "Crossing OK", False, ("Crossing OK\r\n",))]
 BAD = [("BadAbi", "Incompatible efiapi function pointer"), ("Reject", "Undefined"),
        ("BadWide", "Invalid Unicode scalar"), ("BadArray", "needs room for terminator")]
 
@@ -245,6 +246,8 @@ def main():
             continue
         try:
             detail = check(path.read_bytes(), hello, wide)
+            if name == "Crossing" and int(re.search(r"\((\d+) across", detail)[1]) < 7:
+                raise ValueError(f"pointers no longer cross pages: {detail}")
         except ValueError as error:
             report(name, False, f"check_pe: {error}")
             continue

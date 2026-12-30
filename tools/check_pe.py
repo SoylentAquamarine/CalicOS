@@ -131,7 +131,8 @@ def check(data, hello=False, wide=()):
                 require(p+2 == cursor+span, "misplaced ABSOLUTE padding")
             else:
                 site = block + (item & 4095)
-                require(item >> 12 == 10 and site+8 <= block+page and
+                # The 8 bytes may go on in the next page, but not in the next section.
+                require(item >> 12 == 10 and
                         any(v <= site <= v+u-8 for v, _, _, u in sections[:3]),
                         "invalid DIR64 site or type")
                 target = struct.unpack_from("<Q", image, site)[0] - base
@@ -173,7 +174,9 @@ def check(data, hello=False, wide=()):
             ptr = struct.unpack_from("<Q", loaded, rw[0])[0] - address
             require(ptr == ro[0] and loaded[ptr:ptr+len(msg)] == msg and
                     rw[3] == 8 and bss == 1024, "incorrect Hello pointer, text or BSS")
-    return f"AMD64 EFI entry {entry:#x}, {len(sites)} DIR64, {bss} BSS bytes, both rebases OK"
+    crossing = sum(site % page > page - 8 for site in sites)
+    return (f"AMD64 EFI entry {entry:#x}, {len(sites)} DIR64 ({crossing} across pages), "
+            f"{bss} BSS bytes, both rebases OK")
 
 
 if __name__ == "__main__":
