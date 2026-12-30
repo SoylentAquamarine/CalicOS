@@ -74,15 +74,16 @@ def source():
             for name, have in zip(names, (calico, c)):
                 same(f"offset of CKernel.{field}", at[field], name, have)
     same("sizeof(CBinFile)", sizes["CBinFile"], "LDRK_FILE_HDR", calico)
-    for field, name in (("boot_ds", "LDRK_BOOT_DS"), ("boot_cs", "LDRK_BOOT_CS"), ("cs64", "LDRK_CS64")):
+    for field, name in (("boot_ds", "LDRK_BOOT_DS"), ("boot_cs", "LDRK_BOOT_CS"), ("cs32", "LDRK_CS32"),
+                        ("cs64", "LDRK_CS64"), ("ds", "LDRK_DS")):
         same(f"offset of CGDT.{field}", fields["CGDT"][field], name, calico)
     if sizes["CMemE820"] != 20 or numbers["MEM_E820_ENTRIES_NUM"] != calico["LDR_E820_INFO"] + 2:
         bad.append("the E820 table's size has changed")
     for name, ours in (("BOOT_SRC_HARDDRV", "LDR_SRC_HARDDRV"), ("RLF_16BIT", "LDR_RUN_16BIT"),
                        ("RLF_VGA", "LDR_RUN_VGA"), ("BOOT_RAM_BASE", "LDR_KERNEL_AT")):
         same(name, numbers[name], ours, calico)
-    if numbers["BOOT_RAM_LIMIT"] - 0x2000 != calico["LDR_KERNEL_END"]:
-        bad.append("BOOT_RAM_LIMIT has changed")
+    same("BOOT_RAM_LIMIT", numbers["BOOT_RAM_LIMIT"], "LDR_LOW_END", calico)
+    same("BOOT_RAM_LIMIT less 0x2000", numbers["BOOT_RAM_LIMIT"] - 0x2000, "LDR_KERNEL_END", calico)
     # The start of KStart32.HC: ten U64 zeros, then the two bytes the loader sets.
     start = plain((KERNEL / "KStart32.HC").read_text("latin-1"))
     names = re.findall(r'"?(\w+)::\s*(DU\d+)\s+(\S+?);', start.split("SYS_HEAP_INIT_FLAG")[0])

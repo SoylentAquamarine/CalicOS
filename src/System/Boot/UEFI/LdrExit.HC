@@ -3,7 +3,6 @@
 // Order matters. Everything that can fail is done and checked first, with the
 // firmware still there to show a message. LdrExit is the border: after it no
 // firmware call, so no text either, only squares drawn in the framebuffer.
-#define LDR_LOW_END     0x97000 //BOOT_RAM_LIMIT: the kernel's first stack
 #define LDR_STACK_BELOW 0x10000 //How much stack we may use below stack_at
 #define LDR_STACK_ABOVE 0x1000
 #define LDR_EXIT_TRIES  4

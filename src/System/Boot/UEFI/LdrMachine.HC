@@ -5,7 +5,7 @@
 // The compiler can't look into these routines, so it neither moves nor joins
 // what they read and write. They keep to the firmware's calling convention:
 // arguments in RCX and RDX, and only RAX, RCX and RDX change. LDR_CALLS holds
-// their addresses, see LdrState.HC.
+// their addresses, see LdrState.HC. Needs LdrKernel.HH.
 #define LDR_SWITCH_AT   0x1000  //Where LDR_SWITCH runs
 #define LDR_SWITCH_STACK 0x7000 //Its stack, down from here
 
@@ -52,14 +52,14 @@ LDR_SWITCH::
         MOV     ESP,LDR_SWITCH_STACK
         MOV     ESI,EDX         //Kept until the last jump
         LGDT    U32 [RCX]
-        PUSH    0x30            //CGDT.cs32: flat 32-bit code
+        PUSH    LDRK_CS32
         LEA     RAX,U64 [LDR_SWITCH32]
         PUSH    RAX
         REX                     //RETF with 8-byte values
         RETF
 USE32
 LDR_SWITCH32:
-        MOV     AX,0x60         //CGDT.ds: flat data
+        MOV     AX,LDRK_DS
         MOV     DS,AX
         MOV     ES,AX
         MOV     SS,AX
@@ -76,7 +76,7 @@ LDR_SWITCH32:
         MOV_CR4_EAX
         MOV_CR3_EAX
         MOV     ESP,LDR_SWITCH_STACK
-        PUSH    U32 0x20        //CGDT.boot_cs: its base is SYS_KERNEL
+        PUSH    U32 LDRK_BOOT_CS //Its base is SYS_KERNEL
         PUSH    ESI
         RETF
 LDR_SWITCH_END::
