@@ -111,8 +111,8 @@ Calico C programs call the kernel directly and share its memory, so they can't s
 
 1. New C programs start in ring 3 from the first day.
 2. A Calico C library offers the common functions under the same names, but through system calls. A program built against it can run in ring 3.
-3. Programs move over one at a time. What can't move is marked as an old program and needs the Owner's permission.
-4. The Calico C command line, drivers and compiler stay in ring 0 for the longest, perhaps always. That is the TempleOS part of CalicOS.
+3. Programs are changed one at a time. In the end none runs in ring 0 (Steve, 30 December 2026).
+4. The kernel, drivers and compiler stay in ring 0. That is the TempleOS part of CalicOS.
 
 ### Old programs without a legacy mode
 
@@ -133,17 +133,21 @@ Counted in `src/Games` that day, 55 source files:
 
 The other old programs (`src/Programs`, 218 files) are harder: 11 use raw assembler and 4 use hardware ports. Those few are examples of how the machine works, and may never move.
 
-**Until a program has moved:** the ones that come with CalicOS may stay in ring 0. We have read them, they are in this repository, and the system checks that the file is exactly the one we shipped. A changed file, or any other program, doesn't get that. Nobody has to turn anything on, and nothing from outside gets in this way.
+**Decided by Steve, 30 December 2026: no application runs in ring 0, with no exceptions.** We change the programs so they behave on the new system. There is no legacy mode, no second compiler and no list of trusted old programs. The changed games also show what the new platform can do.
 
-Suggested, not decided: what happens to the few that can never move. Keep them on that list, or leave them out of a normal install.
+- Most of the work is in the shared functions, so many games should need few changes of their own. The first two will show how many
+- While the work goes on, a program that hasn't been changed keeps running as it does today. When the games are done, ring 0 is closed to applications. From then on an unchanged program doesn't start, and says why
+- The few that show how the machine works, with assembler or hardware ports, are rewritten to ask the system, or left out. Decide for each one when we get there
+- The source of every original program stays in the repository's history
 
 Order:
 
 1. [ ] The set of functions for drawing, keyboard, mouse, sound and time, in ring 3
 2. [ ] One simple game as the test, for example `TicTacToe.HC`, then a fast one, such as `Talons.HC`
-3. [ ] The list of trusted files, with their checksums
-4. [ ] The rest of the games
-5. [ ] The command line
+3. [ ] The rest of the games
+4. [ ] The other programs
+5. [ ] The command line: what you type runs in ring 3. The Owner can open a ring 0 one for work on the system itself
+6. [ ] Close ring 0 to applications
 
 ### Check later
 
