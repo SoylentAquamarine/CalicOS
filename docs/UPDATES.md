@@ -102,12 +102,34 @@ Whoever can send an update owns the computer. So:
 - [ ] Off means off: CalicOS doesn't even look. Nothing goes out to the network
 - [ ] After the restart it says what happened: updated, or went back and why. The same goes into the log and the [hardware report](drivers/COVERAGE.md#the-hardware-report)
 
+## See what you are getting
+
+Steve, 30 December 2026: the window tells the person which file is new and what it does, and shows its source right there. Few systems can do this. CalicOS can, because nearly everything in it is source code already.
+
+> **CalicOS 0.4.2** is ready. You have 0.4.1. 6 files, 48 KB.
+>
+> | File | What it is | What changed |
+> |---|---|---|
+> | `Drivers/HDA.HC` | Sound on nearly every PC | Switches to headphones when you plug them in |
+> | `Desktop/Classic.HC` | The desktop | The clock no longer jumps |
+>
+> **Update and restart** · Later · Skip this version
+
+- [ ] Click a file: **what it is**, **what changed** and why, and its **source**. The changed lines are marked, old beside new
+- [ ] All of it can be read before anything is installed. The files are fetched and checked first, and are only text until then
+- [ ] The kernel and the compiler travel ready-made, because nothing runs without them. The window shows the source they were made from. Building them again from that source and getting the same file would prove it; whether that works is [not checked yet](BUILD.md)
+- [ ] The history: every version this computer has had, with the same view
+
+**Where the words come from:** *What it is* is one line at the top of each file, which most files need to get. *What changed* is written when the change is made, in plain words, for the person and not for the programmer. `make_update.py` refuses a build when one of the two is missing.
+
+**One click takes the whole version, not one system file.** You can look at each file by itself, but the system files are made to work with each other, and a mix is what crashed the HP. Programs and games can be updated one by one. Someone who wants only one change of the system can still copy that file by hand; the version then says "changed by hand", and the next update puts it back or asks.
+
 ## Order
 
 1. [ ] `tools/make_update.py`: from a finished build, the manifest and the files, signed with the development key. The version number is in the system, and the About page shows it
 2. [ ] The safe swap of kernel and system folder together, with going back. Tested in QEMU by cutting the power at every step
 3. [ ] Fetching from the ThinkStation, and a plain **Update** button. **Now the HP and the MacBook update with one click**
-4. [ ] The whole window, the notes about what is new, the go back button
+4. [ ] The whole window: every file with what it is, what changed and its source; the go back button; the history
 5. [ ] From a USB stick
 6. [ ] Programs and games one at a time
 7. [ ] The release key and the release track
