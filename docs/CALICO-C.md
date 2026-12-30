@@ -2,9 +2,9 @@
 
 Status: plan only, 28 December 2026. Roadmap item 11a.
 
-**Version numbers to settle:** this page and REBRAND.md call the starting point 1.0 and the additions 1.1 and 1.2. The [compiler changelog](CALICO-C-CHANGELOG.md) counts 0.1, 0.2, 0.3. One of the two has to change.
+**Version numbers:** the [compiler changelog](CALICO-C-CHANGELOG.md) decides (Steve, 29 December 2026). 0.1 is the copy of HolyC, and the newest is 0.3. Each addition below takes the next free number when it is finished.
 
- The name and version 1.0 are in [REBRAND.md](../REBRAND.md#calico-c).
+ The name is explained in [REBRAND.md](../REBRAND.md#calico-c).
 
 **Steve's aim:** make Calico C more compatible with C, without letting it lose what it is.
 
@@ -40,7 +40,7 @@ Some differences aren't missing pieces. The same line means something else, with
 
 So Calico C can't simply turn into C. That is why step 3 below is a separate mode.
 
-## Step 1: Calico C 1.1, the small missing pieces
+## Step 1: the small missing pieces
 
 Checked on 28 December 2026: none of the original 526 source files uses `continue`, `enum` or `typedef` as a word, so adding them can't break one.
 
@@ -50,7 +50,7 @@ Checked on 28 December 2026: none of the original 526 source files uses `continu
 - [ ] `const`: accepted, with a warning when something constant is changed
 - [ ] `#include <file>` as well as `"file"`
 
-## Step 2: Calico C 1.2, the larger ones
+## Step 2: the larger ones
 
 - [ ] `typedef`
 - [ ] `#define` with values, such as `#define MAX(a,b)`

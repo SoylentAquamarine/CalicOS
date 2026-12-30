@@ -49,7 +49,7 @@
   commit through this entry (`dbc5185`) changed the two strings above.
   This history does not establish byte identity with an upstream distribution.
 
-0.1 records the fork baseline. The 1.x plans in [Growing Calico C](CALICO-C.md)
+0.1 records the fork baseline. The planned additions in [Growing Calico C](CALICO-C.md)
 and the [EFI target](CALICO-C-UEFI.md) are tracked separately from shipped changes.
 
 ## How to record a change
