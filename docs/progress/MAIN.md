@@ -1,15 +1,20 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 09:15)
+## Now (30 Dec 2026, 09:26)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 10
-- **Being tested:** Calico C 0.8, two compiler repairs (branch `claude/castfix`)
+- **Working on:** readable titles for windows that a program opens (help pages show their command)
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 09:26. Calico C 0.8 merged.** Full build; 20 of 20 checks, compiler repairs, UEFI, M4 49, M5 134, M6 141, M7 11: all passed.
+- *Same code as before:* the compiler built by the old compiler and by the new one is the same file, and so is the loader
+- *For SQLite:* its branch calls its own changes 0.7 and 0.8; they become 0.9 and 0.10 when main goes in. Its converter keeps avoiding the old fault, which does no harm
+- *Slip:* one of the 191 checks expected the wrong answer; corrected
 
 **30 Dec, 09:15. SanDisk written** with `calicos-8a687a2-loaderc` and read back: the same. The logs of its last start on the HP are kept; the start-up log says nothing about Memory.
 
