@@ -124,6 +124,38 @@ Steve, 30 December 2026: the window tells the person which file is new and what 
 
 **One click takes the whole version, not one system file.** You can look at each file by itself, but the system files are made to work with each other, and a mix is what crashed the HP. Programs and games can be updated one by one. Someone who wants only one change of the system can still copy that file by hand; the version then says "changed by hand", and the next update puts it back or asks.
 
+## Making a development update on Linux
+
+Use Python 3 with cryptography and mtools. Supply a separate development Ed25519 seed
+(32 raw bytes outside any checkout) and its trusted public key (32 raw bytes).
+The version and ISO date are explicit. The output directory must be new.
+
+```sh
+python3 tools/make_update.py make build/calicos-REV.raw build/v1 \
+  --version 0.4.1 --date 2026-12-30 --key "$DEV_SEED" --allow-missing-notes
+python3 tools/make_update.py verify build/v1 --public-key "$DEV_PUBLIC"
+```
+
+For the next version add `--previous build/v1/manifest.json` to both commands.
+Keep the adjacent raw Ed25519 `manifest.sig`. It signs the exact sorted JSON bytes,
+including the final newline. The manifest records every managed file in the new
+version. Only entries marked `send` appear under `files/`. The signed `removed`
+map names deletions. With the previous signed manifest, verification also checks
+the base digest, increasing version, deletions and which files should travel.
+Standalone verification checks the signed inventory and shipped bytes only.
+
+System covers C's System tree, kernel and startup files. Programs and Games use
+one part per top-level folder or standalone file. Only use finished, clean builds.
+Use `--loader` on make for a separate loader series, with its own previous manifest.
+The C and EFI loader copies must agree.
+
+Put `// What it is: ...` and `// What changed: ...` in the first two lines
+of the source, or supply `--notes notes.json` with overrides keyed by exact image
+path, e.g. `{"Kernel.BIN.C":{"what":"Kernel","change":"Starts faster"}}`.
+Descriptions are required for all files. Change notes are required for new,
+changed and removed files. Use only `change` for removals. Omit
+`--allow-missing-notes` to enforce these checks.
+
 ## Order
 
 1. [ ] `tools/make_update.py`: from a finished build, the manifest and the files, signed with the development key. The version number is in the system, and the About page shows it
