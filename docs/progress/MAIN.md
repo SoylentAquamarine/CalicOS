@@ -4,10 +4,13 @@
 
 - **Waiting for Steve:** start the HP from the USB stick, without installing. Then ring 3 tests there (item 9)
 - **Waiting for a usage limit:** five Codex jobs resume at 03:15: UEFI loader step M3 (partly done), automatic tests, UDF discs, FAT check, packet viewer
-- **Next here:** the rest of item 10 (standard window), then the new item 10a (video without chip drivers)
+- **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
+- **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 01:32. Roadmap merged again** (7a3d460). New from Steve: 10b finish the renaming, 16a every program in ring 3 without a legacy mode, and a simple fresh install with everything on the network off.
 
 **30 Dec, 01:27. Progress files started.** Steve asked for them. The log begins here; earlier work is in the commit messages.
 
