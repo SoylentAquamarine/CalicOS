@@ -1,7 +1,9 @@
 // The CalicOS UEFI loader in Calico C (docs/CALICO-C-UEFI.md, M4 to M6). It
 // asks, chooses the video mode, shows the picture, reads the kernel, saves
 // \TOSLOAD.TXT, leaves the firmware, tells the kernel what it needs to know and
-// starts it. Images still use the C loader, tools/uefi/loader.c, until M7.
+// starts it. tools/build.sh compiles it into every image as EFI/BOOT/BOOTX64.EFI
+// (docs/BUILD.md). The same source must give the same file: no date or number of
+// the build in here.
 //
 // EfiCompile("::/System/Boot/UEFI/Loader.HC","::/Temp/Loader.EFI","efi_main");
 //

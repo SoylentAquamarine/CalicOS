@@ -1,5 +1,5 @@
 // CalicOS loader, shared part: its variables. Needs LdrKernel.HH.
-// Calico C reference: tools/uefi/loader.c, which images still use.
+// Its model: tools/uefi/loader.c, the C loader that images had before.
 //
 // An EFI project has no global variables, so everything that must survive
 // between functions is in one class, CLdr, in the zero-filled end of .data.

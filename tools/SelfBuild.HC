@@ -1,10 +1,14 @@
 //SelfBuild.HC - the in-system part of the offline build (tools/build.sh). The build copies
 //this file to C:/Temp/SelfBuild.HC; StartOS.HC runs it at start-up. It recompiles the compiler
 //and both kernels from the source on the disk with CalicOS's own installer (BootHDIns: C the
-//standard kernel, D the safe one), installs the boot menu (BootMHDIns), keeps each terminal's
-//text in C:/Logs, reports on COM1 for the build computer, and deletes itself.
+//standard kernel, D the safe one), installs the boot menu (BootMHDIns) and compiles the UEFI
+//loader to C:/Temp/BOOTX64.EFI, where tools/build.sh takes it. It keeps each terminal's text in
+//C:/Logs, reports on COM1 for the build computer, and deletes itself.
+//The running compiler does all this, so stage 1 compiles everything with bootstrap/'s compiler.
 
-I64 sb_step=0;
+#define SB_LOADER	"C:/Temp/BOOTX64.EFI"
+
+I64 sb_step=0,sb_ldr=1;	//sb_ldr: EfiCompile's result, 0 is good
 
 U0 SbSerial(U8 *fmt,...)
 {//Text to COM1; QEMU writes it to a file the build reads.
@@ -22,38 +26,81 @@ U0 SbDone(I64 k)
   sb_step=k;
 }
 
-Bool SbInstall(U8 drv,U8 *answers,I64 k)
-{//BootHDIns(drv) in a terminal of its own, answering the kernel's questions.
-  CTask *t;
-  U8 *cmd,*log,kern[32];
+Bool SbRun(U8 *cmd,U8 *name,I64 k)
+{//Type CMD, which ends with SbDone(K), in a terminal. FALSE if it didn't get that far.
+  CTask *t=User;
+  U8 *log,file[64];
   I64 n=0,size;
-  StrPrint(kern,"%C:/Kernel.BIN.C",drv);
-  Del(kern);
-  t=User;
-  cmd=MStrPrint("BootHDIns('%C');\n%sSbDone(%d);\n",drv,answers,k);
   XTalk(t,cmd);
-  Free(cmd);
   while (sb_step!=k && n++<6000) {	//At most 10 minutes
     Sleep(100);
     if (!(n%300))
-      SbSerial("SELFBUILD-WAIT %C %d s\n",drv,n/10);
+      SbSerial("SELFBUILD-WAIT %s %d s\n",name,n/10);
   }
   Sleep(500);
-  StrPrint(kern,"C:/Logs/SelfBuild%C.DD",drv);
+  StrPrint(file,"C:/Logs/SelfBuild%s.DD",name);
   if (TaskValidate(t) && DocPut(t)) {//The terminal's text, as a file (DocWrite would ask)
     log=DocSave(DocPut(t),&size);
-    FileWrite(kern,log,size);
+    FileWrite(file,log,size);
     Free(log);
   }
   if (TaskValidate(t))
     Kill(t);
+  return sb_step==k;
+}
+
+Bool SbInstall(U8 drv,U8 *answers,I64 k)
+{//BootHDIns(drv) in a terminal of its own, answering the kernel's questions.
+  U8 *cmd,kern[32],name[8];
+  Bool ok;
   StrPrint(kern,"%C:/Kernel.BIN.C",drv);
-  return sb_step==k && FileFind(kern);
+  Del(kern);
+  StrPrint(name,"%C",drv);
+  cmd=MStrPrint("BootHDIns('%C');\n%sSbDone(%d);\n",drv,answers,k);
+  ok=SbRun(cmd,name,k);
+  Free(cmd);
+  return ok && FileFind(kern);
+}
+
+I64 SbCrc(U8 *b,I64 n)
+{//CRC-32 as zlib has it: the build computer checks that it reads the same file.
+  I64 i,j,c=0xFFFFFFFF;
+  for (i=0;i<n;i++) {
+    c^=b[i];
+    for (j=0;j<8;j++)
+      if (c&1)
+        c=(c>>1)^0xEDB88320;
+      else
+        c>>=1;
+  }
+  return c^0xFFFFFFFF;
+}
+
+Bool SbLoader(I64 k)
+{//Compile the UEFI loader and report its size and CRC. An old file must not pass for the new one.
+  U8 *b=NULL;
+  I64 size=0,crc=0;
+  Bool ok=FALSE;
+  sb_ldr=1;
+  if (FileFind(SB_LOADER))
+    Del(SB_LOADER);
+  if (FileFind(SB_LOADER))
+    SbSerial("SELFBUILD-NOTE the old loader can't be deleted\n");
+  else if (SbRun("sb_ldr=EfiCompile(\"C:/System/Boot/UEFI/Loader.HC\",\"C:/Temp/BOOTX64.EFI\",\"efi_main\");\nSbDone(3);\n",
+        "Loader",k) && !sb_ldr && FileFind(SB_LOADER))
+    b=FileRead(SB_LOADER,&size);
+  if (b) {
+    crc=SbCrc(b,size);
+    Free(b);
+    ok=size>0;
+  }
+  SbSerial("SELFBUILD-LOADER %d %d %08X\n",ok,size,crc);
+  return ok;
 }
 
 U0 SelfBuild(I64)
 {
-  Bool c,d,m=FALSE;
+  Bool c,d,m=FALSE,l=FALSE;
   Sleep(3000);
   DirMk("C:/Logs");
   SbSerial("SELFBUILD-START\n");
@@ -75,9 +122,11 @@ U0 SelfBuild(I64)
   if (c && d)
     m=BootMHDIns('C');
   SbSerial("SELFBUILD-MBR %d\n",m);
+  if (m)
+    l=SbLoader(3);
   Del("C:/Temp/SelfBuild.HC");
   Sleep(2000);
-  SbSerial("SELFBUILD-DONE %d\n",c && d && m);
+  SbSerial("SELFBUILD-DONE %d\n",c && d && m && l);
 }
 
 Spawn(&SelfBuild,NULL,"Self build");
