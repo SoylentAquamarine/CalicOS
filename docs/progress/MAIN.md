@@ -1,9 +1,9 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 14:32)
+## Now (30 Dec 2026, 14:40)
 
-- **The installer is repaired in main, but not on the SanDisk.** Don't install from a stick written before now onto a computer with data on it
-- **Being built:** the SanDisk with today's version (Steve said yes). Then Steve starts the HP from it (F9) and opens Start > System > Memory
+- **The SanDisk has today's version** (2bdb34d), with the repaired installer. Older sticks and images have the old installer: not for a computer with data on it
+- **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite, repairs to its file layer
 - **Codex:** two repairs to the order in which folders are written (`codex/fatorder`)
 - **Next here:** safe updates, two folders on C: the record that says which system starts
@@ -12,6 +12,8 @@
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
 ## Log
+
+**30 Dec, 14:40. The SanDisk is written with today's version** (2bdb34d) and reads back the same. Before that, its image passed 24 of 24 start-up checks and UEFI in QEMU. It has the older loader written in C, because the new one hasn't run on real hardware yet.
 
 **30 Dec, 14:32. Steve's decisions:** safe updates use [two folders on C](../UPDATE-SWAP.md); the SanDisk may be erased and written with today's version.
 
