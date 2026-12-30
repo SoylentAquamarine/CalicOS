@@ -396,3 +396,42 @@ public U0 GrSmooth(CDC *dc,I64 x,I64 y,U8 *s,I64 c,Bool bold=TRUE,I64 shadow=-1)
   }
   Free(buf);
 }
+
+public I64 GrSmallLen(U8 *s)
+{//Width of GrSmall text in pixels.
+  return (GrSmoothLen(s,FALSE)*3+3)/4;
+}
+
+public U0 GrSmall(CDC *dc,I64 x,I64 y,U8 *s,I64 c)
+{//Smooth normal letters at three quarters of their size, 15 rows: the date under the clock.
+//Each new pixel covers 4/3 by 4/3 old ones. Counted in thirds, so everything stays whole.
+  I64 i,j,k,n,u,v,sum,pen=0,w=GrSmoothLen(s,FALSE)+34,w2=w*3/4;
+  U64 b;
+  U8 *big,*cov;
+  if (!*s) return;
+  big=CAlloc(w*20);
+  cov=CAlloc(w2+1);
+  for (n=0;s[n];n++) {
+    k=GfGlyph(s[n]);
+    for (j=0;j<20;j++) {
+      b=gf_rows[k*20+j];
+      for (i=pen;b && i<w;i++) {
+	if (b&3>big[j*w+i]) big[j*w+i]=b&3;
+	b>>=2;
+      }
+    }
+    pen+=gf_advance[k];
+  }
+  for (j=0;j<15;j++) {
+    for (i=0;i<w2;i++) {
+      sum=0;
+      for (v=j*4;v<j*4+4;v++)
+	for (u=i*4;u<i*4+4;u++)
+	  sum+=big[v/3*w+u/3];
+      cov[i]=(sum+8)/16;
+    }
+    GrShadeSpan(dc,x,y+j,w2,cov,NULL,c,-1,c==BLACK);
+  }
+  Free(cov);
+  Free(big);
+}

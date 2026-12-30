@@ -220,12 +220,12 @@ U0 CDRound(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
 
 // Taskbar, Windows 95 size (docs/WINDOW-STYLE.md): a 30-pixel bar, 24-pixel buttons 3 from
 // its edges. Everything below uses these, never numbers of its own.
-#define CD_TBH	30
+#define CD_TBH	40	//5 text rows: windows end above it, see WinAreaBot
 #define CD_TB	(GR_HEIGHT-CD_TBH)
-#define CD_TBB	(CD_TB+3)		//Top of the buttons
+#define CD_TBB	(CD_TB+8)		//Top of the buttons
 #define CD_SBX	3			//Start button
 #define CD_SBW	82
-#define CD_TTX	(CD_SBX+CD_SBW+6)	//Task button
+#define CD_TTX	(CD_SBX+CD_SBW+6)	//Task button: only while CalicOS Tools is open
 #define CD_TTW	176
 
 //The Start button's cat: a calico head from branding/calico-cats.png, k black, o brown, w white.
@@ -298,7 +298,7 @@ U8 *CDClockStr()
 //Taskbar buttons, one for each window with the standard frame (src/System/Adam/WinMgr.HC), shown or
 //minimised. A click shows the window again and puts it in front.
 #define CD_TB_N	3
-#define CD_TBX	(CD_TTX+CD_TTW+6)
+#define CD_TBX	(CD_TTX+cdShow*(CD_TTW+6))	//The programs move over for the task button
 #define CD_TBW	88
 CTask *cdTasks[CD_TB_N];
 
@@ -324,13 +324,29 @@ U0 CDTaskBtns(CDC *d)
     }
 }
 
+U8 cdDateTxt[16];
+U8 *CDDateStr()
+{//As in the US and on Windows: "12/30/2026"
+  CDateStruct ds;
+  Date2Struct(&ds,Now);
+  StrPrint(cdDateTxt,"%d/%d/%d",ds.mon,ds.day_of_mon,ds.year);
+  return cdDateTxt;
+}
+
+I64 CDClockW()
+{//The clock box, as wide as "12:59 PM" or the longest date needs
+  return MaxI64(CDWidth("12:59 PM"),GrSmallLen("12/30/2026"))+16;
+}
+
 U0 CDClock(CDC *d)
-{//The clock box, as wide as "12:59 PM" needs, at the right of the taskbar. Local time:
-//the clock is set in the time zone chosen in Settings (NetTime.HC).
-  I64 w=CDWidth("12:59 PM")+16,x=GR_WIDTH-CD_SBX-w;
+{//The time and below it the date, at the right of the taskbar. Local time: the clock is set in
+//the time zone chosen in Settings (NetTime.HC). A click opens Date and time.
+  I64 w=CDClockW,x=GR_WIDTH-CD_SBX-w;
   U8 *t=CDClockStr();
-  CDPanel(d,x,CD_TBB,w,24,TRUE);
-  CDLabel(d,x+w-8-CDWidth(t),CD_TBB+4,t,BLACK);
+  CDPanel(d,x,CD_TB+3,w,34,TRUE);
+  CDLabel(d,x+(w-CDWidth(t))/2,CD_TB+6,t,BLACK);
+  t=CDDateStr;
+  GrSmall(d,x+(w-GrSmallLen(t))/2,CD_TB+21,t,BLACK);
 }
 
 Bool pmOpen=FALSE;
@@ -811,8 +827,10 @@ U0 CDDraw(CTask *task,CDC *d)
   CDRPanel(d,CD_SBX,CD_TBB,CD_SBW,24,cdMenu);
   CDCat(d,CD_SBX+7,CD_TBB+4);
   CDLabel(d,CD_SBX+31,CD_TBB+4,"Start",BLACK);
-  CDPanel(d,CD_TTX,CD_TBB,CD_TTW,24,cdShow);
-  CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",BLACK);
+  if (cdShow) {
+    CDPanel(d,CD_TTX,CD_TBB,CD_TTW,24,cdTop);
+    CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",BLACK);
+  }
   CDTaskBtns(d);
   CDClock(d);
   desktop_drawn=TRUE;
@@ -1040,13 +1058,15 @@ U0 ClassicDesk()
 	}
         else {
           cdMenu=FALSE;
-          if (CD_TTX<=x<CD_TTX+CD_TTW) {//Behind a window: to the front, not away
-            cdShow=!(cdShow && cdTop);
-            cdTop=cdShow;
-          }
           for (i=0;i<CD_TB_N;i++)
             if (CD_TBX+i*(CD_TBW+4)<=x<CD_TBX+i*(CD_TBW+4)+CD_TBW && cdTasks[i])
               WinFrameRestore(cdTasks[i]);
+          if (cdShow && CD_TTX<=x<CD_TTX+CD_TTW) {//Behind a window: to the front, not away
+            cdShow=!cdTop;
+            cdTop=cdShow;
+          }
+          if (x>=GR_WIDTH-CD_SBX-CDClockW)
+            CDOpenT("Date and time","SetClockOpen(0)");
         }
       } else if (cdShow && 551<=x<574 && 87<=y<107)
         cdShow=FALSE;
