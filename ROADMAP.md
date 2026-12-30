@@ -110,7 +110,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] Found 28 Dec: Control Panel > Mouse draws the standard frame, but the settings themselves open as a separate old-style window at the top left, outside it. The program's window must be the standard window itself
    - [x] Each program in its own folder under ::/Programs, with its own help file there, opened from the program window's Help menu (30 December 2026, in QEMU): Budget, Time clock, Vocabulary quiz, Logic designer, Bridge builder, Ship builder, 3D model maker and Calico Music, all in Start > Programs. A program names its page with `ProgHelp`. The games stay in ::/Games and have no help pages yet
    - [x] Found 30 December 2026: the dictionary in the copy of TempleOS we started from was damaged like the pictures (every byte 5 missing), so most definitions were looked up in the wrong place. Restored from the original 5.03 disc, with the Stadium game's background and the tour scripts
-   - [ ] A simple file explorer, like the Windows one (in QEMU: browse, copy, overwrite question, move, delete, rename, folders with subfolders; not yet tried: drag and drop, very large folders)
+   - [ ] A simple file explorer, like the Windows one (in QEMU: browse, copy, overwrite question, move, delete, rename, folders with subfolders, drag and drop onto folders, drives and Up, copying from a CD, a folder of 3,000 files; not yet: dragging between two windows)
    - [x] A USB drive icon on the desktop for each drive letter while a stick is in (29 Dec, in QEMU): at the right edge, gone when the stick is pulled; double-click or right-click opens it
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
    - [x] A cat on the Start button instead of the temple
@@ -132,7 +132,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] `&&` and `||` that stop early everywhere. Today they do so only in conditions: `return p && p->x;` and `ok=a() && b();` always run both sides (measured 30 December 2026; it crashed the new desktop code). The places where it could do harm were rewritten as ifs. It changes what old programs do, so it needs the safety test first
    - [ ] The small missing pieces (step 1 there), then the larger ones (step 2). C mode (step 3) is paused with item 11
    - [ ] [For safety](docs/CALICO-C.md#for-safety): programs say what they need, and arrays that know their length
-   - [ ] The UEFI loader, M4 to M8: see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
+   - [ ] The UEFI loader, M6 to M8 (M4 and M5 done 30 Dec 2026): see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
 11b. [ ] **SQLite in Calico C** (Steve, 29 December 2026). **On hold here: Steve plans and runs this one separately (30 December 2026). Don't start it.** Before anyone trusts it with real data: the storage code review in [File system review](#file-system-review). SQLite translated or rewritten in Calico C, not run as a C program. It must read and write normal SQLite files and give the same answers as the original. Very large, so it goes in small working steps. First one: create a table, insert, select, close and reopen. See [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md).
 11c. [ ] **Calico C programs in ring 3.** Needed because ELF is paused: today only a small hand-written test runs in ring 3. Design how a Calico C program is started there, what it may ask the system for, and its rights to files, network, windows and sound. Includes **permissions**: a program says what it needs, a window asks, an administrator answers (Steve, 30 December 2026; [design](docs/PROTECTION.md#programs-ask-an-administrator-answers)). Guest accounts, the browser and email depend on it. See [docs/PROTECTION.md](docs/PROTECTION.md#moving-old-programs-out-of-ring-0).
 12. [ ] **Settings files in `C:/etc`.** The main files are there since 28 December 2026. Left: one format, one shared set of functions, and a file for every setting. The old registry goes. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#where-settings-are-stored). After ring 3, so the locks on these files work from the start.
@@ -165,7 +165,7 @@ Later still: [separating the processor-specific parts](docs/ARCHITECTURE-SEPARAT
 
 - [ ] Command-line diagnostics: ping, traceroute, DNS lookup, interface and routing status, and active connections.
 - [ ] Graphical Nmap-like network scanner: authorized host discovery, port and service identification, and results display.
-- [ ] Graphical Wireshark-like packet analyzer: live capture, protocol decoding, display filters, and PCAP import/export.
+- [ ] Graphical Wireshark-like packet analyzer: live capture, protocol decoding, display filters, and PCAP import/export. **Works in QEMU, 30 Dec 2026: Start > System > Packet viewer. Not tried on real hardware.**
 - [ ] Snort-like network intrusion detection (IDS): passive traffic inspection, signature/rule matching, alerts, and event logs. Integrate with the existing firewall and system logs; automatic blocking is not required. (Works in QEMU: rules, port scan alert, event file. Repeated SSH failures not yet tried. See IDS.DD.)
 - [ ] Share capture and network diagnostic interfaces; use Calico C for native applications, with appropriate permissions and resource limits. Review third-party licensing before borrowing code; all build inputs must remain repository-contained. (Shared frame ring, capture filters, report and PCAP export work in QEMU, 29 Dec 2026; not tried on real hardware.)
 - [ ] Test on authorized lab networks and document each tool. Priority One remains the mandatory gate before new feature development.
@@ -632,7 +632,8 @@ Steve's updated direction. This section supersedes conflicting scope and priorit
 - [ ] Apple HFS and HFS+: read first, then tested write support, including appropriate journal handling for HFS+.
   - HFS+ and HFSX read-only mounting and fork access work in QEMU on SATA disks. Dirty volumes are refused. See `src/System/Help/Hfs.DD`.
 - [ ] Data CD and DVD reading: ISO 9660 (including common Joliet and Rock Ridge extensions) and UDF. Verify physical optical-drive access as well as disc images. Optical writing is not required by this milestone.
-  - ISO 9660 discs with Rock Ridge or Joliet names read from a SATA drive in QEMU (29 Dec 2026). IDE drives and mounting an image file not tried. UDF remains open.
+  - ISO 9660 discs with Rock Ridge or Joliet names read from a SATA drive in QEMU (29 Dec 2026). IDE drives and mounting an image file not tried.
+  - UDF 1.02 to 2.01 read in QEMU (30 Dec 2026), also discs made by mkudffs and the Linux kernel. Not read: UDF 2.50 and later (Blu-ray), discs written in pieces. A physical disc is still to be tried.
 - **NTFS is out of scope.** Do not implement it under this roadmap.
 
 ### Disk tools
@@ -658,8 +659,8 @@ Steve's direction, 29 Dec 2026. Extend Calico C so CalicOS can build its entire
 - [ ] M1 (works in QEMU, 29 Dec 2026; not tried on real firmware). Emit a freestanding PE32+ application that prints Hello under OVMF.
 - [ ] M2 (works in QEMU, 29 Dec 2026; not tried on real firmware). Support Microsoft x64 entry points and typed firmware calls.
 - [ ] M3 (works in QEMU, 30 Dec 2026; not tried on real firmware). Verify UTF-16 literals, GUIDs and table layouts against firmware.
-- [ ] M4. Port console, menu, files, graphics and boot variables and test before exit.
-- [ ] M5. Prepare the kernel and compare memory maps and handoff bytes.
+- [x] M4. Port console, menu, files, graphics and boot variables and test before exit. Done in QEMU 30 Dec 2026 ([results](docs/CALICO-C-M4.md)).
+- [x] M5. Prepare the kernel and compare memory maps and handoff bytes.
 - [ ] M6. Assemble and test the mode switch and boot the desktop in QEMU.
 - [ ] M7. Build and install the loader in the offline QEMU stages.
 - [ ] M8. Verify HP and Mac parity, retire the C loader and remove clang and lld from the build and build guide.

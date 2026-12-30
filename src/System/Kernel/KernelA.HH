@@ -2715,7 +2715,7 @@ public class CDrv
   //Use $LK,"Drv2Let",A="MN:Drv2Let"$().
   I64	locked_flags;
   U32	dv_signature;
-  U8	drv_let,iso_mode; //0 primary, 1 Joliet, 2 Rock Ridge
+  U8	drv_let,iso_mode; //0 primary, 1 Joliet, 2 Rock Ridge, 3 UDF
   U16	fs_type;
   I64	drv_offset,
 	size,
@@ -2738,6 +2738,7 @@ public class CDrv
   I64 fat_bits,fat_limit,root_blks;
   I64 ext_blocks,ext_inodes,ext_ipg,ext_isize,ext_desc,ext_gdt;
   I64 hfs_blocks;
+  I64 udf_start,udf_len; //UDF partition, in 2048-byte sectors
 };
 
 #define DSK_CACHE_HASH_SIZE	0x2000

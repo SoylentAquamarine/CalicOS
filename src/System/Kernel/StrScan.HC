@@ -53,17 +53,14 @@ ai_cont:
 }
 
 F64 Str2F64(U8 *src,U8 **_end_ptr=NULL)
-{/*String to F64.
-Does not allow more than 18-digits
-before or after the decimal point
-because the numbers before and after
-the decimal point are stored
-in 64-bits.  Use exponentiated forms
-to avoid this.
+{/*String to F64, the nearest one, however many
+digits there are. Above the F64 range the result
+is infinity, below it 0.
 */
-  I64 i,j,k,ch;
+  I64 ch,n=0,cnt=0,e=0,j=0;
+  U32 b[DEC_U32S];	//The digits as one long integer, see $LK,"DecU32s2F64",A="MN:DecU32s2F64"$
   F64 d;
-  Bool neg=FALSE,neg_e=FALSE;
+  Bool neg=FALSE,neg_e=FALSE,point=FALSE,more=FALSE;
 
   ch=*src++;
   while (Bt(char_bmp_white_space,ch))
@@ -82,51 +79,41 @@ to avoid this.
     src++;
     goto a2f_end;
   }
-  i=0;
-  while (TRUE) {
-    if (Bt(char_bmp_dec_numeric,ch))
-      i=i*10+ch-'0';
-    else {
-      if (ch=='.' || ch=='e' || ch=='E')
-	break;
-      d=i;
-      goto a2f_end;
-    }
-    ch=*src++;
-  }
-  if (ch=='.')
-    ch=*src++;
-  k=0;
   while (TRUE) {
     if (Bt(char_bmp_dec_numeric,ch)) {
-      i=i*10+ch-'0';
-      k++;
-    } else {
-      if (ch=='e' || ch=='E')
-	break;
-      d=i*Pow10I64(-k);
-      goto a2f_end;
+      if (cnt<DEC_DIGITS) {
+	if (n=DecMulAdd(b,n,10,ch-'0'))
+	  cnt++;	//Zeros in front don't count
+	if (point)
+	  e--;
+      } else {
+	if (ch!='0')
+	  more=TRUE;
+	if (!point)
+	  e++;
+      }
+    } else if (ch=='.' && !point)
+      point=TRUE;
+    else
+      break;
+    ch=*src++;
+  }
+  if (ch=='e' || ch=='E') {
+    ch=*src++;
+    if (ch=='-') {
+      neg_e=TRUE;
+      ch=*src++;
+    } else if (ch=='+')
+      ch=*src++;
+    while (Bt(char_bmp_dec_numeric,ch)) {
+      if (j<1000000000)	//Don't overflow
+	j=j*10+ch-'0';
+      ch=*src++;
     }
-    ch=*src++;
+    if (neg_e)
+      j=-j;
   }
-  ch=*src++;
-  if (ch=='-') {
-    neg_e=TRUE;
-    ch=*src++;
-  }
-  j=0;
-  while (TRUE) {
-    if (Bt(char_bmp_dec_numeric,ch))
-      j=j*10+ch-'0';
-    else {
-      if (neg_e)
-	d=i*Pow10I64(-j-k);
-      else
-	d=i*Pow10I64(j-k);
-      goto a2f_end;
-    }
-    ch=*src++;
-  }
+  d=DecU32s2F64(b,n,e+j,more);
 a2f_end:
   if (_end_ptr) *_end_ptr=src-1;
   if (neg)

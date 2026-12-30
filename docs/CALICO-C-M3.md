@@ -31,7 +31,7 @@ files, then OVMF runs each good one, which must print its text and return.
 In CalicOS started from the new image:
 
 ```c
-EfiCompile("::/System/Boot/UEFI/Loader.HC","::/Temp/Loader.EFI","efi_main");
+EfiCompile("::/System/Boot/UEFI/HelloWide.HC","::/Temp/HelloW.EFI","efi_main");
 EfiCompile("::/System/Boot/UEFI/WideTest.HC","::/Temp/Wide.EFI");
 EfiCompile("::/System/Boot/UEFI/BadWide.HC","::/Temp/BadWide.EFI");
 EfiCompile("::/System/Boot/UEFI/BadArray.HC","::/Temp/BadArr.EFI");
@@ -42,13 +42,13 @@ array needs room for terminator", and neither writes a file. Extract the files a
 [M2](CALICO-C-M2.md), then:
 
 ```sh
-python3 tools/check_pe.py --wide 'Hello from Loader.HC\r\n' "$work/Loader.EFI"
+python3 tools/check_pe.py --wide 'Hello from HelloWide.HC\r\n' "$work/HelloW.EFI"
 python3 tools/check_pe.py --wide 'M3 OK\r\n' --wide BootCurrent "$work/Wide.EFI"
 ```
 
 `--wide` requires the string in .rdata at an even address, with a RIP-relative LEA to
-it. Run each as `EFI/BOOT/BOOTX64.EFI` with the OVMF command from M2. Loader prints
-"Hello from Loader.HC". WideTest prints "M3 OK", or "M3 FAIL" and the letter of the
+it. Run each as `EFI/BOOT/BOOTX64.EFI` with the OVMF command from M2. HelloWide
+(Loader.HC until M4) prints "Hello from HelloWide.HC". WideTest prints "M3 OK", or "M3 FAIL" and the letter of the
 failed check in [WideTest.HC](../src/System/Boot/UEFI/WideTest.HC): strings and
 arrays, GUID bytes, opening `\EFI\BOOT\BOOTX64.EFI` through LoadedImage and SimpleFS,
 the memory map by its stride, and GetVariable. It expects the 256 MB VM.

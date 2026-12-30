@@ -1,14 +1,58 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 02:08)
+## Now (30 Dec 2026, 04:53)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M4, UDF discs, SQLite step 5. **Being tested:** packet viewer
+- **Running in agents:** UEFI loader step M6, SQLite step 7.
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
-- **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
+- **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages
 
 ## Log
+
+**30 Dec, 05:34. Merged into main: UEFI step M5, the Calico C repairs, drag and drop in Files, and disks that recover from errors.** One build with all of it: 19 of 19 checks, 66 compiler repair checks, 134 loader comparisons for M5 and all UEFI compiler tests pass. The 50 of M4 passed on a build without the disk and compiler repairs. A new image for the stick is being built
+- *NVMe had the same fault as SATA* (one error or 5 slow seconds and the drive is gone). Both repaired
+- *Tried in QEMU with a faulty disk, old and new:* a passing fault, a sector that is always bad, and a disk that needs 57 s for 400 KB. Old: nothing readable after the first fault. New: only the file on the bad sector is refused. Not tried: a disk that stops answering altogether, and real hardware
+
+**30 Dec, 05:18. Calico C repairs finished** (Opus, 66 minutes), read in full by the main session; being built together with M5 and tested before the merge
+- *Decimal numbers are now exact,* also `1.0e+15`: 26,000 numbers compared with Python bit by bit, 0 differences. The only change in existing programs is in their numbers (109 functions)
+- *Tables of functions in compiled files work.* A structure passed by value gives a clear message. Short strings in arrays and unused gaps are filled with zeros
+- *Two builds can now be compared:* every byte that differs between stage 1 and stage 2 is explained
+- *Found, not repaired:* an address as a default argument crashes in compiled files; whole numbers above 64 bits wrap without a message
+
+**30 Dec, 05:18. Fault in the SATA driver found, old and serious:** one failed command, or one that takes over 5 seconds, and the whole disk is gone until the next start. Shown in QEMU with a disk that has one passing fault: after it no file could be read, the undamaged ones included. Probably also the cause of the start-ups that hung at night. Repair written (30 seconds, restart the port, try again), waiting for its build
+
+**30 Dec, 05:15. UEFI step M5 finished** (Opus, 38 minutes); a build with today's main and all tests is running before it is merged. The Calico C loader now reads and checks the kernel and prepares all it is told, compared with the present loader in 126 cases of made-up memory maps and kernels
+- *Found on the way:* our EFI files were always loaded at one fixed address, so moving them had never been tested. Now it is
+- *New safety:* the build stops if the loaders and the kernel disagree about where things are in the kernel
+- *Not known:* how it does with a real MacBook memory map. `TOSLOAD.TXT` from the Mac's disk would help, next time it is on
+- *Mistake:* the main session started the build on a merge with conflicts; stopped and repeated
+- *Step M6 started* (Opus): leaving the firmware and starting the kernel, only in QEMU. Images keep the present loader until M7
+
+**30 Dec, 05:08. Files window: drag and drop, and two faults repaired** (main session, tried by mouse in QEMU; no full build yet)
+- *Drag and drop didn't exist* in the new window, only in the old file manager; the roadmap called it "not yet tried". Now: drag onto a folder, a drive or Up, then choose Move, Copy or Cancel
+- *A double-click closed the window* instead of opening the folder. The window manager turns every double-click into Esc, a TempleOS habit. Repaired in Files and in the Packet Viewer. The first attempt was wrong (the Esc comes when the button goes up, not down)
+- *Nothing could be copied from a CD* or another read-only disc, because the copy also asked for permission to write there
+- *A folder of 3,000 files* opens and scrolls well. Making 3,000 files one by one is very slow, stopped after more than a minute: a point for later
+
+**30 Dec, 04:53. UDF discs and UEFI step M4 merged into main.** One build with both: 19 of 19 checks and all UEFI compiler tests pass. Images still start with the old loader; nothing changes for the HP or the Mac. With this, the five jobs left by Codex are all in main
+
+**30 Dec, 04:49. UDF discs finished** (103 minutes) **and M4 repeated; both are being built with today's main before they are merged**
+- *UDF tested with discs we didn't make ourselves,* the gap the agent named: formatted by the standard Linux tool, filled by the Linux kernel, UDF 1.02, 1.50 and 2.01. 4 discs of 160 files, every checksum right. No real DVD tried
+- *M4 repeated:* 48 of 49 passed. The failure was in the test: it gave the loader 1 second to save its log, too short on a busy PC. Shown by causing the same failure with no wait; now 4 seconds, passes
+- *Limits noticed, not fixed:* at most four SATA disks and CD drives together; a disc image that can't be mounted keeps its place in the list of 26 until restart
+- *Small fix:* the ISO 9660 test script had lost its permission to run
+
+**30 Dec, 04:36. UEFI step M4 finished** (Opus, 52 minutes), being checked before it is merged. The Calico C loader does everything up to handing over to the kernel: menu, start-up picture, screen size, files, boot list. It is compared side by side with the present loader, 49 cases with the same result according to the agent; the main session is repeating them all. Images still start with the present loader
+- *Mistake:* the main session's first repeat was cut off by its own two-minute limit; runs again without one
+- *Fault found in the present loader:* when a screen size to try once can't be deleted, the saved size is ignored for that start. Being fixed in both loaders
+- *Step M5 started* (Opus): memory map and everything the kernel is told, still without starting it
+
+**30 Dec, 04:19. Packet viewer merged into main.** Build with today's main passes 19 of 19 checks. Tried with the mouse by the main session, which the agent hadn't: opened from the Start menu, Start, Stop, Clear, Open, Save, File menu, choosing a packet, filter, taskbar, close. All work. Not on real hardware
+- *Seen while testing:* a long window title ran over the edge of its taskbar button. Fixed: only what fits is shown. Tried in QEMU with wide and narrow letters
+
+**30 Dec, 04:10. Repair job for Calico C started** (Opus, branch `claude/ccfix`). The SQLite language probe showed faults that touch every program: wrong last digits in decimal numbers such as 122.1, `1.0e+15` read as 16, function addresses in tables of compiled files wrong (calling one hangs), a structure passed by value arrives wrong without a message. All old, from TempleOS. Seen in the code by the main session for the first two
+- *Also in this job:* zeros in the compiler's unused gaps, so that two builds of the same source can be compared byte for byte
 
 **30 Dec, 03:58. New image for Steve's stick ready** (main 301eb4d), 19 of 19 automatic checks. The stick isn't in the ThinkStation, so it isn't written yet
 - *The HP's own situation tested in QEMU:* started from a USB 2 stick with the old system on a USB 3 disk beside it, both controller orders. The right disk is used and the memory report works. This closes a gap from 02:08; the HP itself still has to confirm it

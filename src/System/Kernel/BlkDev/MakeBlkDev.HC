@@ -30,6 +30,7 @@ CDirEntry *ExFatFilesFind(CDrv *dv,U8 *mask,I64 flags) {return NULL;}
 U8 *ExFatFileRead(CDrv *dv,U8 *name,I64 *size,I64 *attr) {return NULL;}
 #endif
 #include "DskDirContext"
+#include "FileSysUDF"
 #include "FileSysISO"
 #include "DskFind"
 #include "DskDirB"

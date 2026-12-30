@@ -73,12 +73,16 @@ Bool NVKWaitRdy(I64 want)
   return FALSE;
 }
 
-Bool NVKCmd(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
+#define NVK_OK		0
+#define NVK_ERR		1	//The drive says it can't, and that trying again may help
+#define NVK_NEVER	2	//The same, but trying again won't help
+#define NVK_LATE	3	//No answer, or one that makes no sense
+
+I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
 {
   I64 idx=nvk_pos[q],v;
   U32 *sq=nvk_mem+q*8192+idx*64,*cq=nvk_mem+q*8192+4096+idx*16;
   F64 deadline;
-  if (nvk_failed) return FALSE;
   MemSet(sq,0,64);
   nvk_id=(nvk_id+1)&65535;
   sq[0]=nvk_id<<16|op;
@@ -90,7 +94,10 @@ Bool NVKCmd(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
   sq[12]=c;
   idx=(idx+1)&15;
   NVKDoorbell(q,FALSE,idx);
-  deadline=tS+5;
+  if (q)
+    deadline=tS+30; //As Linux. A drive tidying itself up can be slow
+  else
+    deadline=tS+5;
   do {
     v=cq[3];
     if (v>>16&1==nvk_phase[q]) {
@@ -99,15 +106,60 @@ Bool NVKCmd(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
       if (!idx) nvk_phase[q]^=1;
       if (v&65535!=nvk_id || v>>17 || cq[2]>>16!=q) {
 	"NVMe error q%d op%X status %X\n",q,op,v;
-	nvk_failed=TRUE;
-	return FALSE;
+	if (v&65535!=nvk_id || cq[2]>>16!=q) return NVK_LATE;
+	if (v>>31) return NVK_NEVER; //Its "do not retry" bit
+	return NVK_ERR;
       }
-      return TRUE;
+      return NVK_OK;
     }
     Busy(10);
   } while (tS<deadline);
   "NVMe timeout q%d op%X\n",q,op;
-  nvk_failed=TRUE;
+  return NVK_LATE;
+}
+
+Bool NVKQueues()
+{//(Re)start the controller with empty queues. Keeps the data buffer at nvk_mem+16384.
+  if (NVKRd(0x14)&1) {
+    NVKWr(0x14,0);
+    if (!NVKWaitRdy(0)) return FALSE;
+  }
+  MemSet(nvk_mem,0,16384);
+  nvk_pos[0]=nvk_pos[1]=0;
+  nvk_phase[0]=nvk_phase[1]=1;
+  nvk_id=0;
+  NVKWr(0x0C,0xFFFFFFFF);
+  NVKWr(0x24,0xF000F);
+  NVKWr(0x28,nvk_mem(I64)&0xFFFFFFFF);
+  NVKWr(0x2C,nvk_mem(I64)>>32);
+  NVKWr(0x30,(nvk_mem+4096)(I64)&0xFFFFFFFF);
+  NVKWr(0x34,(nvk_mem+4096)(I64)>>32);
+  NVKWr(0x14,0x460001);
+  return NVKWaitRdy(1);
+}
+
+Bool NVKQueue1()
+{//One pair of queues for reading and writing.
+  if (NVKCmdTry(0,9,0,NULL,7,0) || NVKCmdTry(0,5,0,nvk_mem+12288,0xF0001,1) ||
+	NVKCmdTry(0,1,0,nvk_mem+8192,0xF0001,0x10001)) return FALSE;
+  return TRUE;
+}
+
+Bool NVKCmd(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
+{//A command, tried again after an error. One bad block must not take the whole drive away, so
+ //only a drive that no longer answers is given up (nvk_failed).
+  I64 i,res,late=0;
+  if (nvk_failed) return FALSE;
+  for (i=0;i<3;i++) {
+    res=NVKCmdTry(q,op,ns,buf,a,b,c);
+    if (res==NVK_OK) return TRUE;
+    if (res==NVK_NEVER) return FALSE;
+    if (res==NVK_LATE && (!q || ++late==2 || !NVKQueues || !NVKQueue1)) {
+      "NVMe given up\n";
+      nvk_failed=TRUE;
+      return FALSE;
+    }
+  }
   return FALSE;
 }
 
@@ -176,25 +228,11 @@ Bool NVKStart()
     "NVMe CAP %X %X unsupported\n",cap_hi,cap_lo;
     return FALSE;
   }
-  if (NVKRd(0x14)&1) {
-    NVKWr(0x14,0);
-    if (!NVKWaitRdy(0)) return FALSE;
-  }
   if (!nvk_mem)
     nvk_mem=CAllocAligned(24576,4096);
   MemSet(nvk_mem,0,24576);
-  nvk_pos[0]=nvk_pos[1]=0;
-  nvk_phase[0]=nvk_phase[1]=1;
-  nvk_id=0;
   nvk_failed=FALSE;
-  NVKWr(0x0C,0xFFFFFFFF);
-  NVKWr(0x24,0xF000F);
-  NVKWr(0x28,nvk_mem(I64)&0xFFFFFFFF);
-  NVKWr(0x2C,nvk_mem(I64)>>32);
-  NVKWr(0x30,(nvk_mem+4096)(I64)&0xFFFFFFFF);
-  NVKWr(0x34,(nvk_mem+4096)(I64)>>32);
-  NVKWr(0x14,0x460001);
-  if (!NVKWaitRdy(1)) return FALSE;
+  if (!NVKQueues) return FALSE;
   p=nvk_mem+16384;
   if (!NVKCmd(0,6,0,p,1)) return FALSE;
   MemCpy(nvk_model,p+24,40);
@@ -209,9 +247,7 @@ Bool NVKStart()
     nvk_failed=TRUE;
     return FALSE;
   }
-  if (!NVKCmd(0,9,0,NULL,7,0)) return FALSE;
-  if (!NVKCmd(0,5,0,nvk_mem+12288,0xF0001,1)) return FALSE;
-  if (!NVKCmd(0,1,0,nvk_mem+8192,0xF0001,0x10001)) return FALSE;
+  if (!NVKQueue1) return FALSE;
   "NVMe namespace 1: %d blocks\n",nvk_blks;
   return TRUE;
 }

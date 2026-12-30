@@ -1,6 +1,6 @@
 # Calico C language and compiler changelog
 
-## Calico C 0.6 (30 Dec 2026): a warning for && and || used as values
+## Calico C 0.8 (30 Dec 2026): a warning for && and || used as values
 
 - **What changed.** A new compiler option, `OPTf_WARN_AND_OR_VALUE` (0x14, off by default),
   warns where `&&` or `||` is used as a value: `return p && p->x;` runs both sides. In `if`,
@@ -14,7 +14,7 @@
   [lang.sh](../tools/tests/codegen/lang.sh); help in
   [Options.DD](../src/System/Help/Options.DD).
 
-## Calico C 0.5 (30 Dec 2026): continue
+## Calico C 0.7 (30 Dec 2026): continue
 
 - **What changed.** `continue` is a statement: it goes to the next round of the nearest `for`
   (its step runs first), `while` or `do`. Allowed inside `if`, braces and `switch`; refused
@@ -28,6 +28,62 @@
 - **Test** [Continue.HC](../tools/tests/codegen/Continue.HC), run with
   [lang.sh](../tools/tests/codegen/lang.sh); help in
   [HolyC.DD](../src/System/Help/HolyC.DD).
+
+## Calico C 0.6 (30 Dec 2026): five repairs
+
+Found by the language probe of the SQLite work. [Test](../tools/tests/ccfix_vm.py):
+`python3 tools/tests/ccfix_vm.py IMAGE`, about 30 seconds.
+
+- **Decimal numbers.** A number in source, and `Str2F64`, now give the F64 nearest to the text,
+  ties to even, whatever the length. Before, most were off in the last bits (`122.1`, `1.0e10`),
+  `1.0e+15` was read as 1.0e0 followed by +15, and numbers with 19 or more digits were nonsense
+  (`9223372036854775808.0` gave 0). Exact integer arithmetic in the kernel (`DecU32s2F64`,
+  `KMathB.HC`) does it; the compiler hands the text to `Str2F64`. `Pow10I64` is exact to the last
+  bit too, so printing improves slightly. Too large gives infinity, too small 0. A literal of
+  more than 142 characters is refused.
+- **Tables in files made by Cmp.** Starting values of globals and statics may hold function
+  addresses, bare array names (`tbl[1]={arr}`, `arr+2`, `s.arr`), assembler labels and imported
+  arrays. They are now stored by code that runs when the file is loaded, as `&x` already was.
+  Before, the offset in the file or an address inside the compiler was stored, silently.
+  Imported or not yet compiled functions stay refused ("Can't take addr of extern fun").
+- **Structures by value** are refused, as a parameter and as an argument: "Structures can't be
+  passed by value, use a pointer". Before, 8 bytes arrived. Classes that stand for a number
+  (`CDate`, `U64`) are passed as before. Nothing in `src/` passed one.
+- **Short strings in arrays.** `U8 a[32]="abc"` fills the rest with zeros. Before, it copied
+  whatever lay behind the string. A string longer than the array is cut off, as before.
+- **Gaps** behind functions and static variables in Cmp files are zeros, not heap contents, so
+  the same source gives the same file.
+- **Compatibility.** The machine code of programs is the same except for the numbers. The seed
+  compiler builds the new sources; literals in stage 1 are still the old, inexact ones, since
+  the old compiler reads them. A new compiler on an old kernel works, with the old precision.
+
+## Calico C 0.5 (30 Dec 2026, M5 loader)
+
+- The language is unchanged. Two changes in the EFI writer (`Efi.HC`), nothing outside
+  EfiCompile:
+  - A pointer may cross a 4 KB page. Such a project was refused with "EFI compile or write
+    failed", and any edit could cause it. The relocation is in the block of the pointer's
+    first byte. [Crossing.HC](../src/System/Boot/UEFI/Crossing.HC) has all seven cases.
+  - The preferred image address is 0x140000000 instead of 0x400000. OVMF had 4 MB free, so it
+    never relocated anything, and the loader would have been in memory it has to clear.
+- [Loader.HC](../src/System/Boot/UEFI/Loader.HC) also reads and checks the kernel and prepares
+  what the kernel is told. It still returns to the firmware. Images still use
+  `tools/uefi/loader.c`. [Tests and results](CALICO-C-M5.md).
+- `tools/build.sh` stops if the loaders and the kernel disagree on the kernel's layout
+  ([check_kernel.py](../tools/check_kernel.py)).
+
+## Calico C 0.4, continued (30 Dec 2026, M4 loader): no change to the language or compiler
+
+- The language and the compiler are unchanged. These are additions to the EFI project files.
+- [Loader.HC](../src/System/Boot/UEFI/Loader.HC) and its `Ldr*.HC` modules are the UEFI
+  loader up to the point where it would leave boot services. It returns to the firmware.
+  Images still use `tools/uefi/loader.c`. [Tests and results](CALICO-C-M4.md).
+- The M3 smoke test that had the name Loader.HC is now
+  [HelloWide.HC](../src/System/Boot/UEFI/HelloWide.HC).
+- [Sections.HC](../src/System/Boot/UEFI/Sections.HC) takes the size of the zero-filled
+  part from `EFI_BSS_SIZE`, 1024 if not defined. Existing projects need no change.
+- [EFI.HH](../src/System/Boot/UEFI/EFI.HH) has EFI_NOT_FOUND and the block I/O protocol
+  (`CEfiBlockIo`, `CEfiBlockMedia`, `EFI_GUID_BLOCK_IO`).
 
 ## Calico C 0.4 (30 Dec 2026, M3 EFI preview)
 
