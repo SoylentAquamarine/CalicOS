@@ -26,6 +26,7 @@ CMsStateGlbls	ms,ms_last;
 CKbdStateGlbls	kbd;
 CKeyDevGlbls	keydev;
 CMsHardStateGlbls ms_hard,ms_hard_last;
+I64 ms_l_ups;	//Left button releases so far, counted by the driver: none is missed between frames
 CScrnCastGlbls	scrncast;
 CTextGlbls	text;
 U8 *r3_stubs,*r3_timer_entry;	//Ring 3: the stubs in front of the interrupt handlers

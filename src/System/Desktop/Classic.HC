@@ -354,6 +354,12 @@ U8 *cdInfo[7]={"Calico C command prompt","Browse local drives","Browse game sour
 
 Bool cdRead=FALSE;
 I64 cdLine=0;
+//An icon for each drive on the USB stick, at the right edge while the stick is in
+#define CD_DRVS	6
+#define CD_DRVW	54
+#define CD_DRVX	(GR_WIDTH-CD_DRVW-1)	//Beside the windows, not behind them
+U8 cdDrvLet[CD_DRVS];
+I64 cdDrvN=0,cdDrvPick=-1;	//How many; the chosen one, or -1 when it's one of cdNames
 
 U0 CDBox(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
 {
@@ -458,6 +464,15 @@ U0 CDIcon(CDC *d,I64 x,I64 y,I64 n)
       else CDBox(d,x+15,y+9,6,8,LTRED);
       CDBox(d,x+12,y+26,12,3,DKGRAY);
       CDBox(d,x+7,y+29,22,3,LTGRAY);
+      break;
+    case 9:	//USB stick
+      CDPanel(d,x+11,y,14,10);
+      CDBox(d,x+14,y+4,3,3,BLACK);
+      CDBox(d,x+19,y+4,3,3,BLACK);
+      CDBox(d,x+7,y+10,22,23,BLACK);
+      CDBox(d,x+8,y+11,20,21,BLUE);
+      CDBox(d,x+8,y+11,2,21,LTBLUE);
+      CDBox(d,x+12,y+17,12,9,WHITE);
       break;
     case 5:
       CDPanel(d,x,y,36,32);
@@ -872,24 +887,77 @@ U0 SDDraw(CDC *d)
   CDLabel(d,x+227,y+172,"No",BLACK,FALSE);
 }
 
-Bool cdOldLb=FALSE;
+#define MSG_DESK_CLICK	14	//(x,y). Next after WinMgr.HC's MSG_WIN_CONTEXT
+I64 cdUps=0;		//ms_l_ups when last looked at
 
 U0 CDClickThrough(CTask *task)
-{//While another window has the focus, the window manager sends clicks only to it. A click on
-//a part of the desktop that no window covers (icons, Start, taskbar) is passed to the desktop
-//here, so the desktop stays usable with windows open. (Called 30 times a second.)
-  I64 cx=ms.pos.x/FONT_WIDTH,cy=ms.pos.y/FONT_HEIGHT;
-  if (cdOldLb && !ms.lb && sys_focus_task!=task &&
-	0<=cx<TEXT_COLS && 0<=cy<TEXT_ROWS &&
+{//Clicks on a part of the desktop that no window covers (icons, Start, taskbar) go to the
+//desktop here, whichever window has the focus: the window manager sends them only to that one.
+//The driver counts the clicks, so the second of two quick ones isn't lost between two frames.
+//(Called 30 times a second.)
+  I64 cx=ms.pos.x/FONT_WIDTH,cy=ms.pos.y/FONT_HEIGHT,n=ms_l_ups-cdUps;
+  cdUps+=n;
+  if (n && 0<=cx<TEXT_COLS && 0<=cy<TEXT_ROWS &&
 	gr.win_z_buf[cy*TEXT_COLS+cx]==task->win_z_num)
-    TaskMsg(task,0,MSG_MS_L_UP,ms.pos.x,ms.pos.y,0);
-  cdOldLb=ms.lb;
+    while (n--)
+      TaskMsg(task,0,MSG_DESK_CLICK,ms.pos.x,ms.pos.y,0);
+}
+
+U0 CDOpenT(U8 *title,U8 *cmd)
+{
+  cdTitle=title;
+  CDOpen(cmd);
+  cdTitle=NULL;
+}
+
+U0 CDDrvScan()
+{//Which drive letters are on the USB stick now
+  I64 i,n=0,l=UsbLet;
+  CDrv *dv;
+  CBlkDev *bd;
+  if (l) {
+    bd=blkdev.let_to_drv[l-'A']->bd;
+    for (i=0;i<DRVS_NUM && n<CD_DRVS;i++) {
+      dv=blkdev.let_to_drv[i];
+      if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd)
+        cdDrvLet[n++]='A'+i;
+    }
+  }
+  cdDrvN=n;
+  if (cdDrvPick>=n) cdDrvPick=n-1;
+}
+
+U0 CDDrvOpen(I64 i)
+{
+  U8 *cmd,*title;
+  if (0<=i<cdDrvN) {
+    cmd=MStrPrint("Cd(\"%C:/\");Explorer;",cdDrvLet[i]);
+    title=MStrPrint("USB drive %C:",cdDrvLet[i]);
+    CDOpenT(title,cmd);
+    Free(title);
+    Free(cmd);
+  }
+}
+
+U0 CDDrvDraw(CDC *d)
+{
+  I64 i,y;
+  U8 name[8];
+  CDDrvScan;
+  for (i=0;i<cdDrvN;i++) {
+    y=5+60*i;
+    StrPrint(name,"USB %C:",cdDrvLet[i]);
+    CDIcon(d,CD_DRVX+9,y,9);
+    if (i==cdDrvPick) CDBox(d,CD_DRVX,y+36,CD_DRVW,20,BLUE);
+    CDLabel(d,CD_DRVX+28-CDWidth(name)/2,y+40,name,BLACK);
+    CDLabel(d,CD_DRVX+27-CDWidth(name)/2,y+39,name,WHITE);
+  }
 }
 
 U0 CDDraw(CTask *task,CDC *d)
 {
   I64 i,y;
-  if (wmCtxOpen) cdOldLb=FALSE;
+  if (wmCtxOpen) cdUps=ms_l_ups;
   else CDClickThrough(task);
   if (cdOff) {
     CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,BLACK);
@@ -902,10 +970,11 @@ U0 CDDraw(CTask *task,CDC *d)
   for (i=0;i<7;i++) {
     y=5+60*i;
     CDIcon(d,40,y,i);
-    if (i==cdPick) CDBox(d,4,y+36,108,20,BLUE);
+    if (i==cdPick && cdDrvPick<0) CDBox(d,4,y+36,108,20,BLUE);
     CDLabel(d,59-CDWidth(cdNames[i])/2,y+40,cdNames[i],BLACK);
     CDLabel(d,58-CDWidth(cdNames[i])/2,y+39,cdNames[i],WHITE);
   }
+  CDDrvDraw(d);
   if (cdFramed || cdRead || pmOpen) {
     CDRound(d,124,42,504,367,BLACK);
     CDRound(d,120,38,504,367,WHITE);
@@ -1002,13 +1071,6 @@ U0 CDLaunch()
   }
 }
 
-U0 CDOpenT(U8 *title,U8 *cmd)
-{
-  cdTitle=title;
-  CDOpen(cmd);
-  cdTitle=NULL;
-}
-
 U0 SMRun(I64 m,I64 i)
 {//Start menu: top item m (0-3 have submenus, then item i), else top item m alone.
   U8 *cmd,*t;
@@ -1100,6 +1162,7 @@ U0 SMInput(I64 msg,I64 x,I64 y)
   else {cdMenu=FALSE; smSub=-1;}
 }
 
+#define CD_CTX_DRV	16	//Context menu on a USB drive icon: this plus its number
 I64 CDContextHit(I64 x,I64 y,CTask **button)
 {//-1 is the background. Leave open panels and other controls alone.
   I64 i,l;
@@ -1114,14 +1177,20 @@ I64 CDContextHit(I64 x,I64 y,CTask **button)
   }
   if (cdShow && 164<=x<586 && 81<=y<347) return -2;
   if (x<112 && 5<=y<425) return (y-5)/60;
+  if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y<5+60*cdDrvN) return CD_CTX_DRV+(y-5)/60;
   return -1;
 }
 
 U0 CDContextRun(I64 icon,I64 item)
 {
   if (icon>=0) {
-    cdPick=icon;
-    if (!item) CDLaunch;
+    if (icon>=CD_CTX_DRV) cdDrvPick=icon-CD_CTX_DRV;
+    else {
+      cdPick=icon;
+      cdDrvPick=-1;
+    }
+    if (!item && cdDrvPick>=0) CDDrvOpen(cdDrvPick);
+    else if (!item) CDLaunch;
     else CDOpenT("Context menus","Type(\"::/System/Help/ContextMenus.DD\");DocTop;View;");
   } else if (!item) CDTerm;
   else if (item==1) CDOpenT("Files","FileMgr;");
@@ -1132,6 +1201,7 @@ U0 ClassicDesk()
 {
   I64 x,y,msg,n,i;
   F64 last=-1;
+  cdUps=ms_l_ups;
   SettingsPush;
   AutoComplete;
   WinBorder;
@@ -1145,7 +1215,8 @@ U0 ClassicDesk()
   Fs->draw_it=&CDDraw;
   try {
     while (TRUE) {
-      msg=GetMsg(&x,&y,1<<MSG_KEY_DOWN+1<<MSG_MS_L_UP+1<<MSG_WIN_CONTEXT);
+      msg=GetMsg(&x,&y,1<<MSG_KEY_DOWN+1<<MSG_DESK_CLICK+1<<MSG_WIN_CONTEXT);
+      if (msg==MSG_DESK_CLICK) msg=MSG_MS_L_UP;
       if (cdOff) {
       } else if (cdShut) SDInput(msg,x,y);
       else if (msg==MSG_WIN_CONTEXT) CDContextRun(x,y);
@@ -1167,11 +1238,19 @@ U0 ClassicDesk()
           if (cdMenu) cdMenu=FALSE;	//leave it with Start > Shut Down
           else cdShow=FALSE;
         }
-        if (x==CH_CTRLM) {cdPick=6; CDLaunch;}
+        if (x==CH_CTRLM) {cdPick=6; cdDrvPick=-1; CDLaunch;}
         if (x==CH_SPACE) {cdMenu=TRUE; smHi=-1; smSub=-1; smSubHi=-1;}
-        if (x=='\n' || x==13) CDLaunch;
-        if (y.u8[0]==SC_CURSOR_UP) cdPick=(cdPick+6)%7;
-        if (y.u8[0]==SC_CURSOR_DOWN) cdPick=(cdPick+1)%7;
+        if (cdDrvPick>=0 && !cdShow) {//In the USB drives' column
+          if (x=='\n' || x==13) CDDrvOpen(cdDrvPick);
+          if (y.u8[0]==SC_CURSOR_UP) cdDrvPick=(cdDrvPick+cdDrvN-1)%cdDrvN;
+          if (y.u8[0]==SC_CURSOR_DOWN) cdDrvPick=(cdDrvPick+1)%cdDrvN;
+          if (y.u8[0]==SC_CURSOR_LEFT) cdDrvPick=-1;
+        } else {
+          if (x=='\n' || x==13) CDLaunch;
+          if (y.u8[0]==SC_CURSOR_UP) cdPick=(cdPick+6)%7;
+          if (y.u8[0]==SC_CURSOR_DOWN) cdPick=(cdPick+1)%7;
+          if (y.u8[0]==SC_CURSOR_RIGHT && cdDrvN) cdDrvPick=0;
+        }
       } else if (y>=CD_TB) {
         if (x<CD_SBX+CD_SBW) {
 	  cdMenu=!cdMenu; smHi=-1; smSub=-1; smSubHi=-1; smMx=ms.pos.x; smMy=ms.pos.y;
@@ -1190,9 +1269,23 @@ U0 ClassicDesk()
         CDLaunch;
       } else if (x<112 && 5<=y<425) {
         n=(y-5)/60;
-        if (cdPick==n && tS-last<0.5) CDLaunch;
+        i=cdPick==n && cdDrvPick<0 && tS-last<0.5;
         cdPick=n;
+        cdDrvPick=-1;
         last=tS;
+        if (i) {
+          last=-1;	//A third click doesn't open it again
+          CDLaunch;
+        }
+      } else if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y<5+60*cdDrvN && !cdShow) {
+        n=(y-5)/60;
+        i=cdDrvPick==n && tS-last<0.5;
+        cdDrvPick=n;
+        last=tS;
+        if (i) {
+          last=-1;
+          CDDrvOpen(n);
+        }
       }
       if (cdQuit) break;
     }

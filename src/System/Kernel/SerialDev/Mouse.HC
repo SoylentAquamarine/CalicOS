@@ -203,6 +203,8 @@ U0 MsHardSetPre()
 U0 MsHardSetPost()
 {
   I64 i;
+  if (ms_hard_last.bttns[0] && !ms_hard.bttns[0])
+    ms_l_ups++;
   ms_hard.pos.x=ms_hard.prescale.x*ms_hard.scale.x*ms_grid.x_speed;
   ms_hard.pos.y=ms_hard.prescale.y*ms_hard.scale.y*ms_grid.y_speed;
   ms_hard.pos.z=ms_hard.prescale.z*ms_hard.scale.z*ms_grid.z_speed;

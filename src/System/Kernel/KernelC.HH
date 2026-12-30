@@ -625,6 +625,7 @@ public extern CMsStateGlbls ms;
 public extern CGridGlbls ms_grid;
 public extern CMsHardStateGlbls ms_hard;
 extern CMsHardStateGlbls ms_hard_last;
+extern I64 ms_l_ups;
 extern CMsStateGlbls ms_last;
 
 #help_index "Mouse/Ptr"
