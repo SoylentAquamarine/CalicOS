@@ -226,6 +226,8 @@ U8 NVKNextLet(U8 l)
   return 0;
 }
 
+#include "DskExtMount"
+
 CDrv *NVKDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)
 {
   CDrv *dv=DrvMakeFreeSlot(l);
@@ -284,11 +286,11 @@ I64 NVKMount2()
   bd->RAM_dsk=&NVKXfer;
   bd->bd_signature=BD_SIGNATURE_VAL;
   if (!l) return 0;
-  if (!FATBits(m,nvk_blks) && mbr.signature!=0xAA55) return 0;
   if (FATBits(m,nvk_blks)) {
     NVKDrvAdd(bd,l,0,nvk_blks,0,0);
-    res++;
-  } else
+    return 1;
+  }
+  if (mbr.signature==0xAA55)
     for (i=0;i<4 && l;i++) {
       pt=mbr.p[i].type;
       if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
@@ -301,14 +303,15 @@ I64 NVKMount2()
 	l=NVKNextLet(l+1);
       }
     }
+  res+=ExtMountDisk(bd,&mbr,res);
   if (!res) {
-    "NVMe: no FAT32 or RedSea volume\n";
+    "NVMe: no supported volume\n";
   }
   return res;
 }
 
 public I64 NVKMountAll()
-{//Mount FAT32/RedSea partitions of NVMe namespace 1. C if free, else L.
+{//Mount native volumes first, then read-only ext on namespace 1.
   I64 res=0;
   try
     res=NVKMount2;

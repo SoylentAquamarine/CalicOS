@@ -93,6 +93,7 @@ U0 BootLogSave()
   CHashGlblVar *sv;
   if (!l)	//No stick (a disk install, a VM): the boot drive
     l='C';
+  if (blkdev.drvs[l-'A'].ext_blocks) return; //Read-only USB or boot volume
   s=CAlloc(StrLen(t)+8192+16384+40000);
   CatPrint(s,"%s\nDrives:\n",t);
   for (i=0;i<26;i++) {

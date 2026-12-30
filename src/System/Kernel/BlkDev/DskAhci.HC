@@ -257,22 +257,16 @@ U0 AhciHba(I64 b,I64 dv,I64 f)
 
 CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 pt)
 {
-  CDrv *dv=DrvMakeFreeSlot(l);
+  CDrv *dv;
   CRedSeaBoot br;
+  if (pt==0x83)
+    return ExtDrvAdd(bd,l,offset,size,num);
+  dv=DrvMakeFreeSlot(l);
   dv->bd=bd;
   dv->drv_offset=offset;
   dv->size=size;
   dv->prt_num=num;
   dv->dv_signature=DRV_SIGNATURE_VAL;
-  if (pt==0x83) {
-    if (!ExtInit(dv)) {
-      DskCacheInvalidate(dv);
-      dv->dv_signature=0;
-      return NULL;
-    }
-    "AHCI %C: ext read-only, offset %d size %d\n",l,offset,size;
-    return dv;
-  }
   AhciXfer(a,&br,offset,1,FALSE);
   if (pt==MBR_PT_REDSEA || br.signature==MBR_PT_REDSEA) {
     dv->fs_type=FSt_REDSEA;
@@ -285,8 +279,6 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
   return dv;
 }
 
-//Linux filesystem data (0FC63DAF-8483-4772-8E79-3D69D8477DE4).
-U8 ahci_gpt_linux[16]={0xAF,0x3D,0xC6,0x0F,0x83,0x84,0x72,0x47,0x8E,0x79,0x3D,0x69,0xD8,0x47,0x7D,0xE4};
 //GPT "basic data" partition type (EBD0A0A2-B9E5-4433-87C0-68B6B72699C7), as stored on disk.
 U8 ahci_gpt_basic[16]={0xA2,0xA0,0xD0,0xEB,0xE5,0xB9,0x33,0x44,0x87,0xC0,0x68,0xB6,0xB7,0x26,0x99,0xC7};
 //EFI system partition (C12A7328-F81F-11D2-BA4B-00A0C93EC93B). Mounted only when it is FAT32:
@@ -300,7 +292,7 @@ I64 AhciMountDisk(I64 k)
   CMasterBoot mbr;
   CDrv *dv;
   CBlkDev *bd=NULL;
-  I64 i,pt,res=0,fl,ll;
+  I64 i,pt,res=0,fl,ll,entries;
   U8 l=NVKNextLet(ahci_let0),*g,*e;
   if (a->optical) {
     for (l='T';l<='Z' && blkdev.drvs[l-'A'].dv_signature==DRV_SIGNATURE_VAL;l++);
@@ -371,13 +363,13 @@ I64 AhciMountDisk(I64 k)
   //boots BIOS mode from any disk with real MBR entries): mount its basic data partitions.
   //FAT16 EFI partitions are left alone. The first 16 entries (4 blocks from LBA 2) only.
   if (!res && mbr.p[0].type==0xEE && (g=CAlloc(BLK_SIZE*6))) {
-    if (AhciXfer(a,g,1,5,FALSE) && !MemCmp(g,"EFI PART",8) && *(g+72)(I64 *)==2)
-      for (i=0;i<16 && l;i++) {
+    entries=DiskGptRead(bd,g);
+    for (i=0;i<entries && l;i++) {
 	e=g+BLK_SIZE+i*128;
 	fl=*(e+32)(I64 *);
 	ll=*(e+40)(I64 *);
 	pt=0;
-	if (!MemCmp(e,ahci_gpt_linux,16)) pt=0x83;
+	if (!MemCmp(e,ext_gpt_linux,16)) pt=0x83;
 	if (fl>0 && ll>=fl && ll<a->blks && (pt || !MemCmp(e,ahci_gpt_basic,16) ||
 	      (!MemCmp(e,ahci_gpt_esp,16) && AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
 	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5))) &&
