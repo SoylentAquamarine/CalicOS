@@ -5,7 +5,7 @@ unit. The optional entry defaults to EFI_MAIN. On success it prints exported
 label RVAs, writes the named file and returns zero. Use a fresh output name
 for failure tests because an earlier file can remain.
 
-[Hello.HC](../src/System/Boot/UEFI/Hello.HC) demonstrates the layout.
+[HelloAsm.HC](../src/System/Boot/UEFI/HelloAsm.HC) demonstrates the layout.
 Use top-level x64 asm blocks and compile-time directives. Export the entry
 and the three boundary labels with double colons. Start code at offset zero,
 align EFI_RO and EFI_RW to 4096 with zero fill and reserve zeros from
@@ -19,9 +19,9 @@ arguments for local move, fill and unsigned formatting routines.
 The assembler records references at emission. Page boundaries are already
 fixed when it resolves forward references, so the same RVA bias applies to
 the instruction and its target. The writer consumes CAOT before native
-serialization. The native optimizer only evaluates assembly expressions.
+serialization. In the M1 fixture the native optimizer only evaluates assembly expressions.
 There are no runtime C functions, jump tables or compiler-generated calls
-in this target. As with other assembly, review raw bytes, numeric constants
+in this fixture. As with other assembly, review raw bytes, numeric constants
 and register-indirect calls yourself. This is not a sandbox.
 
 ## Build and run
@@ -47,7 +47,7 @@ qemu-system-x86_64 -machine q35 -accel kvm -smp 2 -m 2048 -nic none \
 In the standard C drive session type each line separately.
 
 ```c
-EfiCompile("::/System/Boot/UEFI/Hello.HC","::/Temp/Hello.EFI");
+EfiCompile("::/System/Boot/UEFI/HelloAsm.HC","::/Temp/Hello.EFI");
 EfiCompile("::/System/Boot/UEFI/Reject.HC","::/Temp/Reject.EFI");
 ```
 

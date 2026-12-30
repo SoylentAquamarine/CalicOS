@@ -27,6 +27,7 @@ CUAsmGlbls	uasm;
 #include "AsmResolve"
 #include "Asm"
 #include "OptLib"
+#include "EfiApi.HC"
 #include "PrsExp"
 #include "PrsVar"
 #include "CMisc"

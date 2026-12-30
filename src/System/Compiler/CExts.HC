@@ -25,13 +25,14 @@ extern CHashClass *PrsClass(
 	CCmpCtrl *cc,I64 keyword,I64 fsp_flags,Bool is_extern);
 extern CHashFun *PrsFunJoin(
 	CCmpCtrl *cc,CHashClass *tmp_return,U8 *name,I64 fsp_flags);
+extern U0 PrsEfiDecl(CCmpCtrl *cc);
 extern I64 PrsKeyWord(CCmpCtrl *cc);
 extern Bool PrsStmt(CCmpCtrl *cc,I64 try_cnt=0,
 	CCodeMisc *lb_break=NULL,I64 cmp_flags=CMPF_PRS_SEMICOLON);
 extern U0 PrsStreamBlk(CCmpCtrl *cc);
 extern CHashClass *PrsType(CCmpCtrl *cc,CHashClass **_tmpc1,
 	I64 *_mode,CMemberLst *tmpm,U8 **_ident,CHashFun **_fun_ptr,
-	CHashExport **_tmpex,CArrayDim *tmpad,I64 fsp_flags);
+	CHashExport **_tmpex,CArrayDim *tmpad,I64 fsp_flags,I64 *_decl_flags=NULL);
 extern I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,
 	CMemberLst **_local_var,CArrayDim **_tmpad,I64 *unary_post_prec);
 extern I64 PrsUnaryTerm(

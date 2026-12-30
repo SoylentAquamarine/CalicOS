@@ -81,6 +81,8 @@ CHashFun *PrsFunJoin(CCmpCtrl *cc,CHashClass *tmp_return,
   } else
     tmpf=NULL;
   if (tmpf) {
+    if (cc->flags&CCF_EFI)
+      LexExcept(cc,"Duplicate EFI function at ");
     tmpf->used_reg_mask=REGG_CLOBBERED+REGG_SAVED+REGG_STK_TMP;
     Free(tmpf->src_link);
     tmpf->src_link=NULL;
@@ -103,7 +105,7 @@ CHashFun *PrsFunJoin(CCmpCtrl *cc,CHashClass *tmp_return,
     else
       tmpf->exe_addr=&UndefinedExtern;
     LBts(&tmpf->flags,Cf_EXTERN);
-    tmpf->flags|=fsp_flags&FSG_FUN_FLAGS1;
+    tmpf->flags|=fsp_flags&(FSG_FUN_FLAGS1|FSF_EFIAPI);
     if (name) //if not fun_ptr
       HashAdd(tmpf,cc->htc.glbl_hash_table);
   }
@@ -113,6 +115,8 @@ CHashFun *PrsFunJoin(CCmpCtrl *cc,CHashClass *tmp_return,
   HashSrcFileSet(cc,tmpf);
   PrsVarLst(cc,tmpf,PRS0_NULL|PRS1_FUN_ARG);
   tmpf->arg_cnt=tmpf->member_cnt;
+  if (tmpf->flags&FSF_EFIAPI)
+    EfiSignature(cc,tmpf);
   if (0<tmpf->arg_cnt<<3<=I16_MAX && !Bt(&tmpf->flags,Ff_DOT_DOT_DOT))
     LBts(&tmpf->flags,Ff_RET1);
   tmpm=tmpf->member_lst_and_root;
@@ -150,6 +154,8 @@ U0 PrsFun(CCmpCtrl *cc,CHashClass *tmp_return,U8 *name,I64 fsp_flags)
   cc->flags&=~CCF_NO_REG_OPT;
   cc->htc.local_var_lst=cc->htc.fun=PrsFunJoin(cc,tmp_return,name,fsp_flags);
 
+  if (cc->flags&CCF_EFI && cc->token!='{')
+    LexExcept(cc,"Expected EFI function body at ");
   COCPush(cc);
   Btr(&cc->flags,CCf_PASS_TRACE_PRESENT);
   COCInit(cc);
@@ -171,7 +177,12 @@ U0 PrsFun(CCmpCtrl *cc,CHashClass *tmp_return,U8 *name,I64 fsp_flags)
   if (cc->flags&CCF_AOT_COMPILE) {
     cc->htc.fun->exe_addr=cc->aotc->rip;
     cc->htc.fun->type|=HTF_EXPORT|HTF_RESOLVE;
+    if (cc->htc.fun->flags&FSF_EFIAPI)
+      EfiInbound(cc,cc->htc.fun);
     r=COCCompile(cc,&size,&cc->htc.fun->dbg_info,NULL);
+    // The adapter can write R9 even when the native body leaves it alone.
+    if (cc->htc.fun->flags&FSF_EFIAPI)
+      cc->htc.fun->clobbered_reg_mask|=REGG_STK_TMP;
     if (r) {
       j=(size+7)>>3;
       for (i=0;i<j;i++)
@@ -221,7 +232,9 @@ U0 PrsGlblVarLst(CCmpCtrl *cc,I64 saved_mode,CHashClass *saved_tmpc,
   Bool has_alias,undef_array_size,is_array;
   while (TRUE) {
     tmpc=PrsType(cc,&saved_tmpc,&saved_mode,NULL,&st,
-	  &tmpf_fun_ptr,&tmpex,&tmpad,fsp_flags);
+	  &tmpf_fun_ptr,&tmpex,&tmpad,fsp_flags,&fsp_flags);
+    if (cc->flags&CCF_EFI && (!st || cc->token!='(' || tmpf_fun_ptr))
+      LexExcept(cc,"Expected EFI function definition at ");
 
     if (!st) return;
     if (tmpad.next)
@@ -453,6 +466,24 @@ U0 PrsGlblVarLst(CCmpCtrl *cc,I64 saved_mode,CHashClass *saved_tmpc,
 	return;
       }
     }
+  }
+}
+
+U0 PrsEfiDecl(CCmpCtrl *cc)
+{//Only project types and definitions. Keep native top-level execution out.
+  I64 k=PrsKeyWord(cc);
+  CHashClass *c=cc->hash_entry;
+  if (k==KW_CLASS || k==KW_UNION) {
+    Lex(cc);
+    PrsClass(cc,k,0,FALSE);
+    if (cc->token!=';')
+      LexExcept(cc,"Missing ';' at ");
+    Lex(cc);
+  } else {
+    if (cc->token!=TK_IDENT || !c || !(c->type&(HTT_CLASS|HTT_INTERNAL_TYPE)))
+      LexExcept(cc,"Expected EFI declaration or asm at ");
+    Lex(cc);
+    PrsGlblVarLst(cc,PRS0_NULL|PRS1_NULL,c,0,0);
   }
 }
 
@@ -920,6 +951,13 @@ Bool PrsStmt(CCmpCtrl *cc,I64 try_cnt=0,
     while (TRUE) {
       while (cc->token==',')
 	Lex(cc);
+      if (cc->flags&CCF_EFI && cc->htc.fun) {
+        i=PrsKeyWord(cc);
+        if (i==KW_TRY || i==KW_ASM || i==KW_STATIC || i==KW_EXTERN ||
+              i==KW_IMPORT || cc->token==TK_IDENT && cc->hash_entry &&
+              cc->hash_entry->type&(HTT_OPCODE|HTT_ASM_KEYWORD))
+          LexExcept(cc,"Unsupported EFI body statement at ");
+      }
       if (cc->token=='{') {
 	Lex(cc);
 	while (cc->token!='}' && cc->token!=TK_EOF)
