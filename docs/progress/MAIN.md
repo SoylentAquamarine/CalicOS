@@ -3,7 +3,8 @@
 ## Now (30 Dec 2026, 16:12)
 
 - **Memory on the HP:** the repair is untested there. The stick was never started, and the HP ran its 28 Dec version when Steve tried it. The update below brings the repair
-- **Asked by Steve:** put the current version on the HP and the MacBook. Being prepared and rehearsed in QEMU
+- **The HP is down since 16:49:** it froze while being updated. Its old system is backed up on its disk. Steve has to start it from the SanDisk; then the update is finished from there
+- **The MacBook runs its old version,** with a checked backup. Its update waits until the cause on the HP is known
 - **Being written by Codex:** the same rules for BIOS start-up (`codex/slotbios`)
 - **Building and testing:** safe updates, start-up loader and kernel together (`codex/slotldr`): the new system is tried once, must report in after two minutes, or the old one comes back
 - **Running in an agent:** SQLite step 12
@@ -12,6 +13,13 @@
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
 ## Log
+
+**30 Dec, 16:52. Updating the HP and the MacBook over the network, asked for by Steve: the HP froze halfway.**
+- *The way:* one checked package over the network, a compared copy of the old system, write every file and read it back, then the new kernel as a try. Settings in `C:/etc` aren't touched
+- *The rehearsal worked,* on two QEMU machines with the same old version: 857 and 859 files right, restarted into the new version, desktop and SSH up, no errors in the log
+- *HP:* 961 old files backed up and compared. Then it stopped answering just after the write step began, before the first new part was fetched. That step starts by deleting files the new version doesn't have, so its old system may be incomplete
+- *My decision, and its price:* I had stopped the watchdog for the writing, so that it couldn't restart the machine halfway. So now nothing restarts it
+- *Found on the way:* the HP has about 37 MB of memory free, in pieces. The package is sent in parts there, and the 26 MB dictionary for word completion stays the old one for now
 
 **30 Dec, 16:30. The Memory crash on the HP is still open.** I closed it at 16:19 on Steve's report without checking the version: the HP had been running the one of 28 Dec from its own disk since about 02:20.
 
