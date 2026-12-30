@@ -106,7 +106,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 - [ ] Graphical Nmap-like network scanner: authorized host discovery, port and service identification, and results display.
 - [ ] Graphical Wireshark-like packet analyzer: live capture, protocol decoding, display filters, and PCAP import/export.
 - [ ] Snort-like network intrusion detection (IDS): passive traffic inspection, signature/rule matching, alerts, and event logs. Integrate with the existing firewall and system logs; automatic blocking is not required.
-- [ ] Share capture and network diagnostic interfaces; use Calico C for native applications, with appropriate permissions and resource limits. Review third-party licensing before borrowing code; all build inputs must remain repository-contained. (Shared frame ring, capture filters, report and PCAP export implemented, untested.)
+- [ ] Share capture and network diagnostic interfaces; use Calico C for native applications, with appropriate permissions and resource limits. Review third-party licensing before borrowing code; all build inputs must remain repository-contained. (Shared frame ring, capture filters, report and PCAP export work in QEMU, 29 Dec 2026; not tried on real hardware.)
 - [ ] Test on authorized lab networks and document each tool. Priority One remains the mandatory gate before new feature development.
 
 ## Hardware, alongside
@@ -152,13 +152,13 @@ Today CalicOS reads and writes RedSea and FAT32, with long file names. The code 
 
 - [ ] **One place to plug in a file system.** Tidy those separate places into one small interface, so each new kind is its own file. RedSea and FAT32 must work exactly as before
 - [ ] **FAT12 and FAT16**: old disks, floppies and small sticks. Small job, because it is close to FAT32
-  - FAT12/16 file operations and formatting implemented, untested in CalicOS. See [image tests](tools/tests/FAT.md).
+  - FAT12/16 file operations and formatting work in QEMU and pass Linux fsck (29 Dec 2026); not tried on real hardware. Copying many small clusters is slow. See [image tests](tools/tests/FAT.md).
 - [ ] **exFAT**: large memory sticks and SD cards. Medium job. Reading first, then writing. Microsoft [publishes the specification](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification). NTFS uses the same partition number (`0x07`), so look inside the partition to tell them apart
 
 **On hold, nice to have**
 
 - [ ] **ext4 and ext3, reading only.** Linux disks. Medium job. A disk that wasn't shut down cleanly may have changes waiting in its [journal](https://docs.kernel.org/filesystems/ext4/journal.html), so either apply them in memory or warn that files may be out of date
-  - AHCI ext2/ext3/ext4 read-only mounting and file access implemented, untested in CalicOS. See `src/System/Help/Ext.DD`.
+  - AHCI ext2, ext3 and ext4 read-only mounting and file access work in QEMU, and writes to ext4 are refused (29 Dec 2026). NVMe and USB not supported yet. See `src/System/Help/Ext.DD`.
 - [ ] **ext4 and ext3, writing.** Large job, because the journal has to be handled correctly. Until then, never write to these disks
 
 **Rules**
@@ -498,13 +498,13 @@ Steve's updated direction. This section supersedes conflicting scope and priorit
 - [ ] ext3 and ext4: required, no longer optional/on hold. Read first, then safe write support including journal handling.
 - [ ] Apple HFS and HFS+: read first, then tested write support, including appropriate journal handling for HFS+.
 - [ ] Data CD and DVD reading: ISO 9660 (including common Joliet and Rock Ridge extensions) and UDF. Verify physical optical-drive access as well as disc images. Optical writing is not required by this milestone.
-  - ISO 9660 images, IDE ATAPI and SATA AHCI reads with Joliet and Rock Ridge names implemented, untested in CalicOS. UDF remains open.
+  - ISO 9660 discs with Rock Ridge or Joliet names read from a SATA drive in QEMU (29 Dec 2026). IDE drives and mounting an image file not tried. UDF remains open.
 - **NTFS is out of scope.** Do not implement it under this roadmap.
 
 ### Disk tools
 
 - [ ] Shared filesystem and block-device interfaces in Calico C, independent of CPU architecture and storage controller; reuse existing working drivers and tools.
-- [ ] Disk manager and mounter: discover devices and partitions, identify filesystem signatures, mount/unmount, safely eject removable media, and show capacity and free space. (Command line implemented, untested.)
+- [ ] Disk manager and mounter: discover devices and partitions, identify filesystem signatures, mount/unmount, safely eject removable media, and show capacity and free space. (Command line works in QEMU for GPT and MBR disks, 29 Dec 2026. Ejecting a USB stick not tried.)
 - [ ] Partition editor: inspect, create and delete partitions using MBR and GPT; protect mounted/system disks and require explicit confirmation for destructive actions.
 - [ ] Formatter: create supported writable filesystems with validated options and clear warnings; never offer unsupported formats.
 - [ ] Disk checker and repair tools: inspect consistency, report errors and offer supported repairs with explicit consent.

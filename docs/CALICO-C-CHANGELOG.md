@@ -11,7 +11,9 @@
   and kernel before using the new command. No seed replacement is needed.
 - [Guest and OVMF test](CALICO-C-M1.md#build-and-run) includes the
   [kernel-call rejection fixture](../src/System/Boot/UEFI/Reject.HC)
-  and [host checker](../tools/check_pe.py). Guest verification is pending.
+  and [host checker](../tools/check_pe.py). On 29 Dec 2026 the compiler running
+  in QEMU produced Hello.EFI, OVMF ran it, and Reject.HC was refused. Not tried
+  on real firmware.
 
 ## Calico C 0.1 (29 Dec 2026): forked from TempleOS 5.03 HolyC
 
