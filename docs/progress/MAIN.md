@@ -1,15 +1,22 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 08:11)
+## Now (30 Dec 2026, 08:17)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-c7e838d`, with the larger text and mouse selection, 19 of 19 checks); and did Memory open on the HP?
 - **Running in agents:** SQLite step 10, UEFI loader step M7 (images start with our own loader)
-- **Being built:** a new stick image from main, with the Tools menu choices, dragging between Files windows and the smooth lettering
+- **Being built and tested:** icons in full colour (branch `claude/icons`). After that a new stick image
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 08:17. My mistake, repaired: the Start menu had no text.** In main from 77c5178 to 9f55981, a few minutes; in no stick image.
+- *Cause:* the new smooth lettering skipped every place with a window over it, also for menus that are drawn in front of the windows
+- *Why it got through:* I never opened the Start menu in my own look, and the 19 checks don't look at it. Found while trying the new icons
+- *Repair:* seen working in QEMU (Start menu, submenu, Shut Down box). Its full build is running with the icons
+- *New check:* `text-in-front`, the 20th. It fails with the fault put back and passes with the repair
+- *Time lost:* the stick image being built had the fault and was stopped. A VM left over from it kept the UEFI job waiting for about two minutes
 
 **30 Dec, 08:11. Smooth lettering merged,** the first use of full colour on the desktop. 19 of 19 checks, UEFI tests passed.
 - *What:* icon names, taskbar, Start menu and window titles mix their edges with what is behind them. On an old BIOS start the edges stay as they were. The font is now shared code: `src/System/Adam/Gr/GrFont.HC`
