@@ -1,75 +1,31 @@
-/*CalicOS runs exclusively in ring 0.
-Ring 0 is part of the $LK,"Charter",A="FI:::/System/Help/Charter.DD"$.
-This demo is for you to play around
-with ring 3.  CalicOS is for
-recreational programming, after all.
+/*CalicOS and its programs run in ring 0.
+A program in ring 3 has only its own
+memory and the system calls the kernel
+gives it.  See $LK,"Ring3.HC",A="FI:::/System/Kernel/Ring3.HC"$.
 
-This redirects the general protection
-fault, switches to ring 3, and generates
-a fault to switch back.
+The first program prints a line with a
+system call and ends with the number 42.
+The second reads kernel memory: a page
+fault (14) ends it, and nothing else.
 */
 
-U8 *old_stk,*new_rip;
+U8 r3d_hello[54]={
+  0x48,0x8D,0x35,0x1D,0,0,0,	//LEA RSI,[text]
+  0xBF,1,0,0,0,			//MOV EDI,1	Output
+  0xBA,18,0,0,0,		//MOV EDX,18	Length
+  0xB8,1,0,0,0,			//MOV EAX,1	Write
+  0x0F,0x05,			//SYSCALL
+  0xBF,42,0,0,0,		//MOV EDI,42
+  0xB8,60,0,0,0,		//MOV EAX,60	Exit
+  0x0F,0x05,			//SYSCALL
+  'h','e','l','l','o',' ','f','r','o','m',' ','r','i','n','g',' ','3','\n'};
 
-asm {
-INT_TO_RING0::	//Set to handle general protection 0xD fault temporarily.
-	INC	U64 [SYS_PROGRESS1]
-	PUSH	U32 CGDT.ds	//STKSEG
-	MOV	RAX,U64 [&old_stk]
-	PUSH	RAX
-	PUSH	U32 0		//FLAGS--interrupts off
-	PUSH	U32 CGDT.cs64
-	MOV	RAX,U64 [&new_rip]
-	PUSH	RAX
-	IRET
-}
+U8 r3d_peek[8]={0x48,0x8B,0x04,0x25,0,0,0x10,0}; //MOV RAX,[0x100000]
 
 U0 Ring3Demo()
 {
-  U8 *old_vect;
-  "Progress1 Before:%X\n",progress1;
-  CLI
-  old_vect=IntEntrySet(0x0D,INT_TO_RING0,IDTET_TRAP,0);
-
-  TSSBusy(Gs->tss->tr_ring3,OFF);
-  SetRAX(Gs->tss->tr_ring3+3);
-  LTR	AX
-
-  asm {
-    MOV	U64 [&old_stk],RSP
-
-    LEA	RAX,[R3_CALLBACK]
-    MOV	U64 [&new_rip],RAX
-
-    MOV	AX,CGDT.ds_ring3+3
-    MOV	DS,AX
-    MOV	ES,AX
-
-    PUSH	U32 CGDT.ds_ring3+3	//STKSEG
-    PUSH	U64 [&old_stk]
-    PUSH	U32 0		//FLAGS--interrupts off
-    PUSH	U32 CGDT.cs64_ring3+3
-    LEA	RAX,[R3_START]
-    PUSH	RAX
-    IRET
-
-    R3_START:
-    INC	U64 [SYS_PROGRESS1]
-    CLI	//This causes general protection fault #13
-
-    R3_CALLBACK:
-    MOV	AX,CGDT.ds
-    MOV	DS,AX
-    MOV	ES,AX
-  }
-
-  TSSBusy(Gs->tss->tr,OFF);
-  SetRAX(Gs->tss->tr);
-  LTR	AX
-
-  IntEntrySet(0x0D,old_vect,IDTET_IRQ,0);
-  STI
-  "Progress1 After :%X\n",progress1;
+  "Result:%d\n",R3Run(r3d_hello,sizeof(r3d_hello));
+  "Result:%d\n",R3Run(r3d_peek,sizeof(r3d_peek));
 }
 
 Ring3Demo;

@@ -28,6 +28,9 @@ CKeyDevGlbls	keydev;
 CMsHardStateGlbls ms_hard,ms_hard_last;
 CScrnCastGlbls	scrncast;
 CTextGlbls	text;
+U8 *r3_stubs,*r3_timer_entry;	//Ring 3: the stubs in front of the interrupt handlers
+CTask **r3_tbuf;		//Who was running at each of the last 1024 ticks, per processor
+I64 r3_tpos[R3_TCPUS];
 I64 gr_width=640,gr_height=480; //The drawing size. See GrSizeInit
 
 U8  *(*fp_getstr2)(I64 flags=0);

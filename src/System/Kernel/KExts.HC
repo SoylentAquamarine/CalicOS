@@ -27,6 +27,9 @@ extern U8 *CatPrint(U8 *_dst,U8 *fmt,...);
 extern Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE);
 extern U0 DbgHelp();
 extern U8 *Define(U8 *dname);
+extern U0 R3Sample();
+extern U0 R3TaskEnded(CTask *task);
+extern U0 R3ProcFree(CR3Proc *p);
 extern I64 DefineMatch(U8 *needle,U8 *haystack_lst_dname,I64 flags=0);
 extern U8 *DefineSub(I64 sub,U8 *dname);
 extern I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,

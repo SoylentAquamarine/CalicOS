@@ -53,6 +53,7 @@
 #include "Job"
 #include "PCIBIOS"
 #include "MultiProc"
+#include "Ring3"
 #include "EdLite"
 #include "BlkDev/MakeBlkDev"
 #include "FunSeg"

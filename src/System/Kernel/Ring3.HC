@@ -1,64 +1,34 @@
-//R3.HC - ring 3 prototype, loaded at run time (docs/PROTECTION.md, steps 2 to 6).
-//Each program runs in a task of its own; several can run at once. Once it works it moves into
-//the kernel.
+//Ring3.HC - programs in ring 3 (docs/PROTECTION.md, steps 2 to 8; docs/ring3/README.md).
+//Each program runs in a task of its own; several can run at once.
 //
 //  Address space: a top-level page table of its own. Entry 0 (the kernel, all of memory, ring 0
-//    only since step 1) is shared; entry 1 (512 GB up) is the program's: code at R3_BASE,
-//    read-only, and a stack at the top of the first 2 MB, writable. Nothing else is open to it.
+//    only) is shared; entry 1 (512 GB up) is the program's: code at R3_BASE, read-only, and a
+//    stack at the top of the first 2 MB, writable. Nothing else is open to it.
 //  System calls: the syscall instruction, Linux x86-64 numbers and registers. write (1) to
-//    fd 1 or 2 and exit (60). Anything else returns -ENOSYS.
-//  Faults in ring 3 (divide, bad instruction, protection, page) end the program, not the system.
-//  Preemption: a timer tick that lands in ring 3 makes the program give up its turn. The kernel's
-//    own timer handler always resumes in ring 0 (it returns through the task switcher), so it is
-//    never allowed to return to ring 3 code directly: it would run the program in ring 0.
+//    fd 1 or 2 and exit (60, 231). Anything else returns -ENOSYS.
+//  Faults in ring 3 end the program, not the system.
+//  Preemption: a timer tick that lands in ring 3 makes the program give up its turn. IRQ_TIMER
+//    always resumes in ring 0 (it returns through the task switcher), so it is never allowed to
+//    return to ring 3 code directly: it would run the program in ring 0.
+//  The end from outside: Kill of its task works at any time. TaskEnd calls R3TaskEnded.
 //
-//syscall and sysret load fixed segment numbers, 8 bytes apart. CalicOS's table spaces entries 16
-//bytes apart and leaves the second half of each empty, so two halves are filled here:
+//syscall and sysret load fixed segment numbers, 8 bytes apart. The segment table spaces entries
+//16 bytes apart and leaves the second half of each empty, so two halves are filled here:
 //  0x48 ring 0 data (syscall: CS 0x40 = cs64, SS 0x48)
 //  0x78 ring 3 code (sysret: SS 0x68+8 = 0x70 = ds_ring3, CS 0x68+16 = 0x78)
-//On entry from ring 3 no register is free, so the user stack pointer is parked for a moment in
-//the running task's CTask.rsp, which holds nothing while a task runs (Yield and the timer fill
-//it when the task is switched out).
 
-#define R3_BASE		0x8000000000	//512 GB: top-level entry 1
-#define R3_SIZE		0x200000	//One page table: 2 MB
-#define R3_STK_PAGES	4
-#define R3_KSTK		0x10000
-#define R3_OUT		4096
-#define R3_US		0x73		//Ring 3 data, as a selector
-#define R3_UC		0x7B		//Ring 3 code
-#define R3_ENOSYS	(-38)
-#define R3_EFAULT	(-14)
-#define R3_EBADF	(-9)
-
-class CR3Proc
-{
-  I64	ret_rsp,kstk_top,cr3,ustk,entry,
-	code,fvec,frip,cr2,stop,done,detached,ticks,calls,out_len;
-  U8	*kstk,*blk;
-  CTask	*task;
-  U8	out[R3_OUT+1];
-};
-
-I64 r3_inited=0,r3_kcr3,r3_old_timer;
-U8 *r3_orig[256],*r3_stubs;	//Each vector's own handler, and the stubs in front of them
-
-//Who was running at each timer tick, per processor: the last 1024 ticks (TaskMgr.HC)
-#define R3_TCPUS	16
 class CR3Cpu	//Per processor, reached through SWAPGS on syscall
 {
   I64	ursp,ktop,pad[6];
 };
-CR3Cpu r3_cpus[R3_TCPUS];
-#define R3_MAXP		64
-I64 r3_tpos[R3_TCPUS];
-CTask *r3_tbuf[R3_TCPUS*1024];
-CR3Proc *r3_procs[R3_MAXP];	//Live ring 3 programs
+CR3Cpu *r3_cpus;		//MP_PROCESSORS_NUM of them
+I64 r3_kcr3;			//The kernel's page tables
+I64 r3_nx;	//No-execute bit for the program's data pages, when the processor has it
 
 U0 R3Sample()
-{//From the timer interrupt
+{//From IRQ_TIMER: note who was running, for the task manager
   I64 c=Gs->num;
-  if (c<R3_TCPUS)
+  if (r3_tbuf && c<R3_TCPUS)
     r3_tbuf[c<<10+(r3_tpos[c]++&1023)]=Fs;
 }
 
@@ -95,6 +65,9 @@ _R3_GO::	//U0 R3Go(CR3Proc *p): into ring 3; returns when the program ends
 	PUSH	R14
 	PUSH	R15
 	MOV	U64 CR3Proc.ret_rsp[RAX],RSP
+	MOV	RCX,U64 CR3Proc.kstk_top[RAX]	//Clean floating point
+	MOV	RCX,U64 40[RCX]
+	FXRSTOR	U64 [RCX]
 	CLI
 	PUSH	U32 R3_US
 	PUSH	U64 CR3Proc.ustk[RAX]
@@ -153,12 +126,12 @@ _extern _R3_RDMSR I64 R3RdMsr(I64 msr);
 _extern _R3_LEAVE U0 R3Leave(CR3Proc *p);
 _extern _R3_GO U0 R3Go(CR3Proc *p);
 _extern _R3_NX_OK I64 R3NxOk();
-I64 r3_nx=0;	//No-execute bit for the program's data pages, when the processor has it
 
 U0 R3Arm(CR3Proc *p)
 {//Before going back to ring 3: its page tables, and its kernel stack for the next entry. Above
-//the stack's top: the task, the processor, the program's own FS base and the processor's
-//scratch block, for entries from ring 3 to set FS and GS back from (R3_FIXBASES).
+//the stack's top, for entries from ring 3 to set things back from (R3_FIXBASES): the task, the
+//processor, the program's own FS base, the processor's scratch block, and (set by R3Spawn) where
+//the program's floating-point state goes and a clean one.
   I64 *top=p->kstk_top,c=Gs->num;
   R3SetCr3(p->cr3);
   Gs->tss->rsp0=top;
@@ -168,11 +141,30 @@ U0 R3Arm(CR3Proc *p)
   r3_cpus[c].ktop=top;
 }
 
+U0 R3Disarm()
+{//This processor: the kernel's own page tables and interrupt stack
+  R3SetCr3(r3_kcr3);
+  Gs->tss->rsp0=Gs->tss->st0(U8 *)+MSize(Gs->tss->st0);
+}
+
+Bool R3UserOk(CR3Proc *p,I64 buf,I64 len,Bool write=FALSE)
+{//Is every byte of it the program's own memory (and writable by it)? A page that isn't there
+//would be a fault in the kernel.
+  I64 i,need=5;	//Present, ring 3
+  if (write) need=7;
+  if (!(0<=len<=R3_SIZE) || buf<R3_BASE || buf>R3_BASE+R3_SIZE-len)
+    return FALSE;
+  if (len)
+    for (i=(buf-R3_BASE)>>12;i<=(buf-R3_BASE+len-1)>>12;i++)
+      if (p->pt[i]&need!=need)
+	return FALSE;
+  return TRUE;
+}
+
 I64 R3Write(CR3Proc *p,I64 fd,I64 buf,I64 len)
-{//Linux write(2), into the program's output. The buffer must lie inside the program's memory.
+{//Linux write(2), into the program's output.
   if (fd!=1 && fd!=2) return R3_EBADF;
-  if (len<0 || len>R3_OUT) return R3_EFAULT;
-  if (buf<R3_BASE || buf+len>R3_BASE+R3_SIZE) return R3_EFAULT;
+  if (len>R3_OUT || !R3UserOk(p,buf,len)) return R3_EFAULT;
   if (p->out_len+len>R3_OUT) len=R3_OUT-p->out_len;
   MemCpy(p->out+p->out_len,buf,len);
   p->out_len+=len;
@@ -182,7 +174,7 @@ I64 R3Write(CR3Proc *p,I64 fd,I64 buf,I64 len)
 
 I64 R3Sys(I64 *f)
 {//f: rax rdx rsi rdi r8 r9 r10 ... as pushed by R3_SYSCALL
-  CR3Proc *p=Fs->user_data;
+  CR3Proc *p=Fs->r3_proc;
   I64 res=R3_ENOSYS;
   p->calls++;
   switch (f[0]) {
@@ -195,7 +187,7 @@ I64 R3Sys(I64 *f)
       R3Leave(p);
   }
   if (p->stop) {
-    p->code=-2;
+    p->code=R3_STOPPED;
     R3Leave(p);
   }
   R3Arm(p);
@@ -204,10 +196,10 @@ I64 R3Sys(I64 *f)
 
 U0 R3Preempt()
 {//A timer tick landed in ring 3: give the others a turn
-  CR3Proc *p=Fs->user_data;
+  CR3Proc *p=Fs->r3_proc;
   p->ticks++;
   if (p->stop) {
-    p->code=-2;
+    p->code=R3_STOPPED;
     R3Leave(p);
   }
   Yield;
@@ -217,6 +209,8 @@ U0 R3Preempt()
 asm {
 //Entries from ring 3 can't trust FS or GS: the program can load either. Each one first sets
 //them back from the slots above the program's kernel stack (see R3Arm), RBX pointing there.
+//The same goes for the floating-point state: with its exceptions turned on or its registers
+//full, an interrupt handler's own arithmetic would fault or go wrong. So it is swapped too.
 R3_FIXBASES::	//RBX=top of the program's kernel stack. Uses RAX RCX RDX.
 	MOV	ECX,0xC0000100		//FS base: keep the program's, set the task's
 	DU8	0x0F,0x32;		//RDMSR
@@ -238,8 +232,15 @@ R3_FIXBASES::	//RBX=top of the program's kernel stack. Uses RAX RCX RDX.
 	MOV	RDX,RAX
 	SHR	RDX,32
 	DU8	0x0F,0x30;
+	MOV	RAX,U64 32[RBX]		//Floating point: keep the program's, set a clean one
+	FXSAVE	U64 [RAX]
+	MOV	RAX,U64 40[RBX]
+	FXRSTOR	U64 [RAX]
 	RET
-R3_USERFS::	//RBX=top of the program's kernel stack: its own FS base back, just before leaving
+R3_USERFS::	//RBX=top of the program's kernel stack: its own FS base and floating point back,
+//just before leaving. Uses RAX RCX RDX.
+	MOV	RAX,U64 32[RBX]
+	FXRSTOR	U64 [RAX]
 	MOV	ECX,0xC0000100
 	MOV	RAX,U64 16[RBX]
 	MOV	RDX,RAX
@@ -295,41 +296,10 @@ R3_SYSCALL::	//syscall lands here: ring 0, interrupts off, still on the program'
 	POP	RSP
 	DU8	0x48,0x0F,0x07;		//SYSRETQ
 
-R3_TIMER::	//Timer tick. From ring 0: note who was running, then the kernel's handler.
+R3_TIMER::	//Timer tick. From ring 0: straight to the kernel's handler.
 	TEST	U8 8[RSP],3
 	JNZ	@@05
-	PUSH	RAX
-	PUSH	RBX
-	PUSH	RCX
-	PUSH	RDX
-	PUSH	RSI
-	PUSH	RDI
-	PUSH	RBP
-	PUSH	R8
-	PUSH	R9
-	PUSH	R10
-	PUSH	R11
-	PUSH	R12
-	PUSH	R13
-	PUSH	R14
-	PUSH	R15
-	CALL	&R3Sample
-	POP	R15
-	POP	R14
-	POP	R13
-	POP	R12
-	POP	R11
-	POP	R10
-	POP	R9
-	POP	R8
-	POP	RBP
-	POP	RDI
-	POP	RSI
-	POP	RDX
-	POP	RCX
-	POP	RBX
-	POP	RAX
-	PUSH	U64 [&r3_old_timer]
+	PUSH	U64 [R3_ORIG+I_TIMER*8]
 	RET
 @@05:
 	PUSH	RAX
@@ -342,37 +312,6 @@ R3_TIMER::	//Timer tick. From ring 0: note who was running, then the kernel's ha
 	POP	RDX
 	POP	RCX
 	POP	RAX
-	PUSH	RAX
-	PUSH	RBX
-	PUSH	RCX
-	PUSH	RDX
-	PUSH	RSI
-	PUSH	RDI
-	PUSH	RBP
-	PUSH	R8
-	PUSH	R9
-	PUSH	R10
-	PUSH	R11
-	PUSH	R12
-	PUSH	R13
-	PUSH	R14
-	PUSH	R15
-	CALL	&R3Sample
-	POP	R15
-	POP	R14
-	POP	R13
-	POP	R12
-	POP	R11
-	POP	R10
-	POP	R9
-	POP	R8
-	POP	RBP
-	POP	RDI
-	POP	RSI
-	POP	RDX
-	POP	RCX
-	POP	RBX
-	POP	RAX
 	PUSH	RAX			//Run the kernel's handler on a ring 0 frame that resumes
 	MOV	RAX,RSP			//at R3_TIMER_BACK, then give up the turn. (Its own return
 	PUSH	U32 CGDT.ds		//goes through the task switcher, in ring 0: never let it
@@ -381,7 +320,7 @@ R3_TIMER::	//Timer tick. From ring 0: note who was running, then the kernel's ha
 	PUSH	U32 CGDT.cs64
 	LEA	RAX,[R3_TIMER_BACK]
 	PUSH	RAX
-	PUSH	U64 [&r3_old_timer]
+	PUSH	U64 [R3_ORIG+I_TIMER*8]
 	RET
 R3_TIMER_BACK::
 	POP	RAX
@@ -450,7 +389,7 @@ R3_ENTRY::	//Every other vector, from ring 3, via its stub: [vector][error code?
 	CMP	RAX,32
 	JB	I8 R3_EXC
 	SHL	RAX,3			//An interrupt: its own handler, on a ring 0 frame
-	MOV	RCX,&r3_orig
+	LEA	RCX,[R3_ORIG]
 	ADD	RAX,RCX
 	MOV	RAX,U64 [RAX]
 	MOV	U64 32[RSP],RAX
@@ -487,7 +426,7 @@ R3_IRQ_BACK::
 R3_EXC::	//A processor exception in ring 3 (RAX=vector, RBX=stack top): end the program
 	XOR	RCX,RCX
 	MOV	RCX,FS:CTask.addr[RCX]
-	MOV	RCX,U64 CTask.user_data[RCX]
+	MOV	RCX,U64 CTask.r3_proc[RCX]
 	MOV	U64 CR3Proc.fvec[RCX],RAX
 	SUB	RBX,40
 	MOV	RDX,U64 [RBX]
@@ -509,110 +448,106 @@ U0 R3CpuInit()
   SetMSR(0xC0000081,0x0068<<48|0x0040<<32);		//STAR
   SetMSR(0xC0000082,R3_SYSCALL);			//LSTAR
   SetMSR(0xC0000084,0x40700);				//FMASK: IF TF DF AC
-  if (Gs->num<R3_TCPUS)
-    SetMSR(0xC0000102,&r3_cpus[Gs->num]);		//KERNEL_GS_BASE, for SWAPGS on syscall
+  SetMSR(0xC0000102,&r3_cpus[Gs->num]);		//KERNEL_GS_BASE, for SWAPGS on syscall
 }
 
 U0 R3StubsInit()
 {//A stub in front of every vector but the NMI and the timer. From ring 0 it jumps straight to
 //the vector's own handler; from ring 3 it pushes the vector number and goes to R3_ENTRY.
-//Vectors set after this (a driver loaded later) are not covered: load this after the drivers.
+//IntEntrySet keeps the stubs in place for handlers set later.
 //  test byte [rsp+8 or 16],3 / jnz +6 / jmp [orig] / push vector / jmp [R3_ENTRY] / orig / entry
   I64 v,e,errs=0x60227D00;	//Exceptions with an error code: 8 10-14 17 21 29 30
-  U8 *b;
-  r3_stubs=MAlloc(256*48,adam_task);
+  U8 *b,*stubs=MAlloc(256*R3_STUB,adam_task);
+  for (v=0;v<256;v++) {
+    b=stubs+v*R3_STUB;
+    e=v<32 && Bt(&errs,v);
+    b[0]=0xF6; b[1]=0x44; b[2]=0x24; b[3]=8+8*e; b[4]=3;
+    b[5]=0x75; b[6]=6;
+    b[7]=0xFF; b[8]=0x25; *(b+9)(U32 *)=R3_STUB_ORIG-13;
+    b[13]=0x68; *(b+14)(U32 *)=v;
+    b[18]=0xFF; b[19]=0x25; *(b+20)(U32 *)=R3_STUB_ORIG+8-24;
+    r3_orig[v]=IntEntryGet(v);
+    *(b+R3_STUB_ORIG)(U64 *)=r3_orig[v];
+    *(b+R3_STUB_ORIG+8)(U64 *)=R3_ENTRY;
+  }
+  r3_timer_entry=R3_TIMER;
+  r3_stubs=stubs;		//From here on IntEntrySet goes through them
   for (v=0;v<256;v++)
-    if (v!=2 && v!=I_TIMER) {
-      b=r3_stubs+v*48;
-      e=v<32 && Bt(&errs,v);
-      b[0]=0xF6; b[1]=0x44; b[2]=0x24; b[3]=8+8*e; b[4]=3;
-      b[5]=0x75; b[6]=6;
-      b[7]=0xFF; b[8]=0x25; *(b+9)(U32 *)=24-13;
-      b[13]=0x68; *(b+14)(U32 *)=v;
-      b[18]=0xFF; b[19]=0x25; *(b+20)(U32 *)=32-24;
-      r3_orig[v]=IntEntryGet(v);
-      *(b+24)(U64 *)=r3_orig[v];
-      *(b+32)(U64 *)=R3_ENTRY;
-      IntEntrySet(v,b);
-    }
+    if (v!=I_NMI)
+      IntEntrySet(v,r3_orig[v]);
 }
 
-Bool R3Init()
-{//Once: the two segment halves, and the fault and timer handlers (shared by all processors)
-  if (r3_inited) return TRUE;
-  r3_kcr3=R3GetCr3&~0xFFF;
-  if (r3_kcr3(I64 *)[1]) {
-    "R3: kernel uses top-level entry 1\n";
-    return FALSE;
+U0 R3Init()
+{//Once, from KMain, before the other processors start: the two segment halves and the stubs.
+//Not in safe mode: there interrupts go straight to their handlers and R3Spawn returns NULL.
+  I64 *kcr3=R3GetCr3&~0xFFF;
+  r3_tbuf=CAlloc(R3_TCPUS*1024*sizeof(CTask *),adam_task);
+  if (sys_boot_blk==3)
+    return;
+  if (kcr3[1]) {
+    "Ring 3: the kernel uses top-level entry 1\n";
+    return;
   }
+  r3_cpus=CAlloc(MP_PROCESSORS_NUM*sizeof(CR3Cpu),adam_task);
   *((&sys_gdt)(U8 *)+0x48)(U64 *)=0x00CF92000000FFFF;	//Ring 0 data
   *((&sys_gdt)(U8 *)+0x78)(U64 *)=0x0020FA0000000000;	//Ring 3 code, 64-bit
   if (R3NxOk) r3_nx=1<<63;
+  r3_kcr3=kcr3;
   R3StubsInit;
-  r3_old_timer=IntEntrySet(I_TIMER,R3_TIMER);
-  r3_inited=1;
-  return TRUE;
 }
 
-U0 R3ProcAdd(CR3Proc *p)
+U0 R3ProcFree(CR3Proc *p)
 {
-  I64 i;
-  for (i=0;i<R3_MAXP;i++)
-    if (!LBts(&r3_procs[i],63)) {	//Bit 63 claims the slot; never set in a real pointer
-      r3_procs[i]=p;
-      return;
-    }
-}
-
-U0 R3ProcDel(CR3Proc *p)
-{
-  I64 i;
-  for (i=0;i<R3_MAXP;i++)
-    if (r3_procs[i]==p)
-      r3_procs[i]=NULL;
-}
-
-CR3Proc *R3ProcFind(CTask *t)
-{//The ring 3 program running in task t, or NULL
-  I64 i;
-  CR3Proc *p;
-  for (i=0;i<R3_MAXP;i++) {
-    p=r3_procs[i];
-    if (p && !Bt(&p,63) && p->task==t)
-      return p;
-  }
-  return NULL;
+  Free(p->kstk);
+  Free(p->blk);
+  Free(p);
 }
 
 U0 R3TaskMain(CR3Proc *p)
 {
-  Fs->user_data=p;
+  Fs->r3_proc=p;
+  p->task=Fs;
   R3CpuInit;
   R3Arm(p);
   R3Go(p);
-  R3SetCr3(r3_kcr3);
-  R3ProcDel(p);
-  Gs->tss->rsp0=Gs->tss->st0(U8 *)+MSize(Gs->tss->st0);
-  if (p->detached) {	//Nobody waits for it: free it here
-    Free(p->kstk);
-    Free(p->blk);
-    Free(p);
-  } else
+  R3Disarm;
+  Fs->r3_proc=NULL;
+  if (p->detached)	//Nobody waits for it: free it here
+    R3ProcFree(p);
+  else
     p->done=TRUE;
 }
 
+U0 R3TaskEnded(CTask *task)
+{//From TaskEnd, interrupts off: a task was ended from outside. If it ran a ring 3 program, this
+//processor may still have the program's page tables loaded and be on its kernel stack, so they
+//are freed later: by TaskDel, or by R3Wait after the same delay.
+  CR3Proc *p=task->r3_proc;
+  if (!p && task->rip==&R3TaskMain)	//Ended before it ever ran: still on its stack
+    p=task->r3_proc=task->rsp(I64 *)[1];
+  if (p) {
+    R3Disarm;
+    if (!p->detached) {
+      task->r3_proc=NULL;
+      p->code=R3_KILLED;
+      p->free_jiffy=cnts.jiffies+DYING_JIFFIES;
+      p->done=TRUE;
+    }
+  }
+}
+
 CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1,Bool detach=FALSE)
-{//Start len bytes of machine code in ring 3, in a new task. R3Wait for its end, unless detached.
+{//Start len bytes of machine code in ring 3, in a new task. NULL if it can't. R3Wait for its
+//end, unless detached: then it may be gone already, so only compare the result with NULL.
   CR3Proc *p;
   I64 *pml4,*pml3,*pml2,*pt,i;
   U8 *pg;
-  if (len<1 || len>0x1000 || !R3Init) return NULL;
+  if (len<1 || len>0x1000 || !r3_stubs) return NULL;
   p=CAlloc(sizeof(CR3Proc),adam_task);
-  //All its pages from one block, 4 KB aligned: 4 tables, code, stack. (Freeing pages from
-  //MAllocAligned faulted in the kernel after a program had run.)
-  p->blk=MAlloc((5+R3_STK_PAGES+1)<<12,adam_task);
+  //All its pages from one block, 4 KB aligned: 4 tables, code, stack, floating point.
+  p->blk=MAlloc((6+R3_STK_PAGES+1)<<12,adam_task);
   pg=(p->blk+0xFFF)&~0xFFF;
-  MemSet(pg,0,(5+R3_STK_PAGES)<<12);
+  MemSet(pg,0,(6+R3_STK_PAGES)<<12);
   pml4=pg;
   pml3=pg+0x1000;
   pml2=pg+0x2000;
@@ -625,42 +560,49 @@ CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1,Bool detach=FALSE)
   pt[0]=(pg+0x4000)(I64)|5;			//Code: present, ring 3, read-only
   for (i=0;i<R3_STK_PAGES;i++)
     pt[511-i]=(pg+(5+i)<<12)(I64)|7|r3_nx;	//Stack: present, writable, ring 3, not code
+  pg+=(5+R3_STK_PAGES)<<12;		//Not open to the program
+  MemCpy(pg+0x800,SYS_FIXED_AREA+offset(CSysFixedArea.init_fpu_mmx),sizeof(CFPU));
+  p->pt=pt;
   p->kstk=MAlloc(R3_KSTK,adam_task);
-  p->kstk_top=(p->kstk+R3_KSTK-32)&~15;	//32 bytes above it for R3Arm's slots
+  p->kstk_top=(p->kstk+R3_KSTK-64)&~15;	//Room above it for R3Arm's slots
   p->kstk_top(I64 *)[2]=0;		//The program's FS base
+  p->kstk_top(I64 *)[4]=pg;		//Its floating-point state
+  p->kstk_top(I64 *)[5]=pg+0x800;	//A clean one
   p->cr3=pml4;
   p->ustk=R3_BASE+R3_SIZE;
   p->entry=R3_BASE;
   p->fvec=-1;
   p->detached=detach;
-  R3ProcAdd(p);			//Before it can start, and so end
-  p->task=Spawn(&R3TaskMain,p,name,cpu);
+  Spawn(&R3TaskMain,p,name,cpu);
+  if (!detach)
+    while (!p->task && !p->done)
+      Yield;
   return p;
 }
 
 U0 R3Stop(CR3Proc *p)
 {//Ends it at its next system call or timer tick
-  p->stop=1;
+  p->stop=TRUE;
 }
 
 I64 R3Wait(CR3Proc *p,I64 ms=0,Bool show=TRUE)
-{//Wait for the end (ms=0: for ever), show its output, free it. Its exit code, -1 after a
-//fault, -2 when stopped, -3 if still running after ms (then it is left running).
+{//Wait for the end (ms=0: for ever), show its output, free it. Its exit code, or R3_FAULTED,
+//R3_STOPPED, R3_KILLED; R3_RUNNING if still running after ms (then it is left running).
   F64 t0=tS;
   I64 res;
-  if (!p) return -1;
+  if (!p) return R3_FAULTED;
   while (!p->done) {
-    if (ms && (tS-t0)*1000>ms) return -3;
+    if (ms && (tS-t0)*1000>ms) return R3_RUNNING;
     Sleep(1);
   }
+  while (cnts.jiffies<p->free_jiffy)
+    Sleep(1);
   if (show && p->out_len)
     "%s",p->out;
   if (show && p->fvec>=0)
-    "R3: program stopped by fault %d at %X (address %X)\n",p->fvec,p->frip,p->cr2;
+    "Ring 3: program stopped by fault %d at %X (address %X)\n",p->fvec,p->frip,p->cr2;
   res=p->code;
-  Free(p->kstk);
-  Free(p->blk);
-  Free(p);
+  R3ProcFree(p);
   return res;
 }
 

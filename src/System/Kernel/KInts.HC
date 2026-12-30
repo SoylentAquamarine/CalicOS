@@ -34,7 +34,8 @@ IRQ_TIMER::  //I_TIMER
 	LOCK
 	INC	U64 CCPU.idle_pt_hits[RDI]
 
-@@05:	MOV	RAX,U64 CCPU.profiler_timer_irq[RDI]
+@@05:	CALL	&R3Sample
+	MOV	RAX,U64 CCPU.profiler_timer_irq[RDI]
 	TEST	RAX,RAX
 	JZ	@@10
 	PUSH	RSI
@@ -92,12 +93,19 @@ INT_FAULT::
 
 INT_FAULT_ERR_CODE_BITMAP::
 	DU32	0x00027D00,0,0,0,0,0,0,0;
+
+	ALIGN	8,OC_NOP
+R3_ORIG::	//Each vector's own handler, behind its ring 3 stub
+	DU64	256 DUP(0);
 }
+_extern R3_ORIG U8 *r3_orig[256];
 
 U8 *IntEntryGet(I64 irq)
 {//Get interrupt vector.
   U8 *res;
   I64 *src;
+  if (r3_stubs && irq!=I_NMI)
+    return r3_orig[irq];
   src=dev.idt(U8 *)+irq*16;
   res(I64).u16[0]=*src(U16 *);
   src(U8 *)+=6;
@@ -110,11 +118,23 @@ U8 *IntEntrySet(I64 irq,U0 (*fp_new_hndlr)(),I64 type=IDTET_IRQ,I64 dpl=0)
 {//Set interrupt vector. See $LK,"IDTET_IRQ",A="MN:IDTET_IRQ"$.
 //See $LK,"::/Programs/Examples/Lectures/InterruptDemo.HC"$.
   //See $LK,"::/Programs/Examples/MultiCore/Interrupts.HC"$.
+//Once ring 3 is set up the table points to a stub (Kernel/Ring3.HC) and the stub to the handler.
+//A trap gate (IDTET_TRAP) goes in the table as it is, without the stub: for experiments only.
   I64 fp=fp_new_hndlr;
   U8 *res,*dst;
   PUSHFD
   CLI
   res=IntEntryGet(irq);
+  if (r3_stubs && irq!=I_NMI) {
+    r3_orig[irq]=fp;
+    if (irq==I_TIMER)
+      fp=r3_timer_entry;
+    else if (type!=IDTET_TRAP) {
+      dst=r3_stubs+irq*R3_STUB;
+      *(dst+R3_STUB_ORIG)(U64 *)=fp;
+      fp=dst;
+    }
+  }
   dst=dev.idt(U8 *)+irq*16;
   *dst(U16 *)++=fp.u16[0];
   *dst(U16 *)++=offset(CGDT.cs64);
@@ -195,7 +215,7 @@ U0 IntInit1()
 U0 IntDevFix(U8 *p)
 {//"MOV EAX,&dev" then "MOV EDX,LAPIC_EOI": put the real &dev in.
   I64 i;
-  for (i=0;i<0x80;i++)
+  for (i=0;i<0x100;i++)
     if (p[i]==0xB8 && p[i+5]==0xBA && *(p+i+6)(U32 *)==LAPIC_EOI) {
       *(p+i+1)(U32 *)=&dev;
       return;

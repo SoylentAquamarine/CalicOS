@@ -14,6 +14,7 @@ extern class CHashFun;
 extern class CHeapCtrl;
 extern class CIntermediateCode;
 extern class CJobCtrl;
+extern class CR3Proc;
 extern class CTask;
 
 #define NULL	0
@@ -3364,6 +3365,7 @@ public class CTask //The Fs segment reg points to current CTask.
   CWinScroll horz_scroll,vert_scroll;
 
   I64	user_data;
+  CR3Proc *r3_proc;	//The ring 3 program it runs, or NULL. New fields only at the end.
 #assert !($$&7)
 };
 
@@ -3917,6 +3919,40 @@ public class CInsReg
   U8	initials[8]	format "$$DA-P,A=\"Your Initials:%s\"$$\n";
   I64	machine_num	format
 			"$$DA-TRM,A=\"This Machine Num (Choose Any):%d\"$$\n";
+};
+
+#help_index ""
+
+#help_index "Ring 3"
+//Programs in ring 3: Kernel/Ring3.HC, docs/PROTECTION.md
+#define R3_BASE		0x8000000000	//512 GB: top-level entry 1
+#define R3_SIZE		0x200000	//One page table: 2 MB
+#define R3_STK_PAGES	4
+#define R3_KSTK		0x10000
+#define R3_OUT		4096
+#define R3_US		0x73		//Ring 3 data, as a selector
+#define R3_UC		0x7B		//Ring 3 code
+#define R3_ENOSYS	(-38)
+#define R3_EFAULT	(-14)
+#define R3_EBADF	(-9)
+#define R3_STUB		48		//Bytes per interrupt stub
+#define R3_STUB_ORIG	24		//In it: the vector's own handler
+#define R3_TCPUS	16		//Processors the task manager's samples cover
+
+//R3Wait's results other than the program's exit code
+#define R3_FAULTED	(-1)
+#define R3_STOPPED	(-2)
+#define R3_RUNNING	(-3)
+#define R3_KILLED	(-4)
+
+public class CR3Proc
+{
+  I64	ret_rsp,kstk_top,cr3,ustk,entry,
+	code,fvec,frip,cr2,stop,done,detached,ticks,calls,out_len,free_jiffy;
+  I64	*pt;
+  U8	*kstk,*blk;
+  CTask	*task;
+  U8	out[R3_OUT+8];
 };
 
 #help_index ""

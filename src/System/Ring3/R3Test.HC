@@ -1,4 +1,5 @@
-//R3Test.HC - programs for the ring 3 prototype (R3.HC), written by hand in machine code.
+//R3Test.HC - test programs for ring 3 (Kernel/Ring3.HC), written by hand in machine code.
+//Adam("#include \"::/System/Ring3/R3Test\""); then R3TestEvery;
 //Each line: what it does, and what R3Run should give back.
 
 //hello: write(1,"hello from ring 3\n",18); exit(42)                      -> prints, 42
@@ -110,4 +111,101 @@ U0 R3TestNx()
 {
   "r3_nx %d\n",r3_nx!=0;
   R3T("stkexec",r3t_stkexec,sizeof(r3t_stkexec),-1);
+}
+
+//write(1,buffer,length); exit(result), the buffer and length filled in: a gap in the program's
+//memory, the end of the stack and past it, an address that wraps around   -> -14 each
+U8 r3t_wr[37]={0xBF,1,0,0,0, 0x48,0xBE,0,0,0,0,0,0,0,0, 0xBA,0,0,0,0, 0xB8,1,0,0,0, 0x0F,0x05,
+	0x48,0x89,0xC7, 0xB8,60,0,0,0, 0x0F,0x05};
+//Every floating-point exception on, count down through timer ticks, then hello -> prints, 42
+U8 r3t_fpbad[70]={0x6A,0, 0x0F,0xAE,0x14,0x24, 0xD9,0x2C,0x24, 0xB9,0,0,0,0x10, 0xE2,0xFE,
+	0x48,0x8D,0x35,0x1D,0,0,0, 0xBF,1,0,0,0, 0xBA,18,0,0,0, 0xB8,1,0,0,0, 0x0F,0x05,
+	0xBF,42,0,0,0, 0xB8,60,0,0,0, 0x0F,0x05,
+	'h','e','l','l','o',' ','f','r','o','m',' ','r','i','n','g',' ','3','\n'};
+//A value in xmm7 survives a system call: exit(its top byte)               -> 18
+U8 r3t_fpkeep[30]={0xB8,0x78,0x56,0x34,0x12, 0x66,0x0F,0x6E,0xF8, 0xB8,0xE7,0x03,0,0, 0x0F,0x05,
+	0x66,0x0F,0x7E,0xFF, 0xC1,0xEF,0x18, 0xB8,60,0,0,0, 0x0F,0x05};
+
+U0 R3TWr(U8 *name,I64 buf,I64 len)
+{
+  *(r3t_wr+7)(I64 *)=buf;
+  *(r3t_wr+16)(U32 *)=len;
+  R3T(name,r3t_wr,sizeof(r3t_wr),-14);
+}
+
+U0 R3TestPtr()
+{
+  R3TWr("gap",R3_BASE+0x100000,5);
+  R3TWr("edge",R3_BASE+0xFFE,5);
+  R3TWr("past",R3_BASE+R3_SIZE-2,5);
+  R3TWr("wrap",0x7FFFFFFFFFFFFFFF,4096);
+  "R3T ptr done\n";
+}
+
+U0 R3TestFp()
+{
+  R3T("fpbad",r3t_fpbad,sizeof(r3t_fpbad),42);
+  R3T("fpkeep",r3t_fpkeep,sizeof(r3t_fpkeep),18);
+  "R3T fp done\n";
+}
+
+U0 R3TestKill()
+{//Endless programs ended from outside, some before they ever ran, on every processor; then new
+//programs in the memory they leave
+  CR3Proc *p[32];
+  I64 i,j,ok=0,mem;
+  for (j=0;j<4;j++) {
+    if (j==1) mem=TaskMemAlloced(adam_task);
+    for (i=0;i<32;i++)
+      p[i]=R3Spawn(r3t_spin,sizeof(r3t_spin),"Spin",i%mp_cnt);
+    Sleep(50);
+    for (i=0;i<32;i++)
+      Kill(p[i]->task,FALSE);
+    for (i=0;i<32;i++)
+      if (R3Wait(p[i],5000)==R3_KILLED) ok++;
+    for (i=0;i<8;i++)
+      if (R3Wait(R3Spawn(r3t_hello,sizeof(r3t_hello),"Hello",i%mp_cnt),5000,FALSE)==42) ok++;
+  }
+  if (ok==4*40)
+    "R3T kill     ok   (Adam's memory %d KB, then %d KB)\n",
+	  mem/1024,TaskMemAlloced(adam_task)/1024;
+  else
+    "R3T kill     FAIL (%d of %d)\n",ok,4*40;
+}
+
+U0 R3TestDetach()
+{//Nobody waits: they free themselves, ended or finished
+  I64 i,n=0;
+  CTask *t,*t0;
+  for (i=0;i<8;i++) {
+    R3Spawn(r3t_hello,sizeof(r3t_hello),"R3Det",Gs->num,TRUE);
+    R3Spawn(r3t_spin,sizeof(r3t_spin),"R3Det",Gs->num,TRUE);
+  }
+  Sleep(50);
+  t0=t=Gs->seth_task;
+  do {
+    if (!StrCmp(t->task_name,"R3Det")) {
+      n++;
+      Kill(t,FALSE);
+    }
+    t=t->next_task;
+  } while (t!=t0);
+  Sleep(1000);
+  if (n==8)
+    "R3T detach   ok\n";
+  else
+    "R3T detach   FAIL (%d left running, want 8)\n",n;
+}
+
+U0 R3TestEvery()
+{
+  R3TestAll;
+  R3TestMore;
+  R3TestHostile;
+  R3TestNx;
+  R3TestPtr;
+  R3TestFp;
+  R3TestKill;
+  R3TestDetach;
+  "R3T every test done\n";
 }

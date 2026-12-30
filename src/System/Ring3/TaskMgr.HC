@@ -1,8 +1,8 @@
-//TaskMgr.HC - task manager (docs/PROTECTION.md, step 7). Needs R3.HC (for the tick samples and
-//the list of ring 3 programs).
+//TaskMgr.HC - task manager (docs/PROTECTION.md, step 7). The tick samples come from the
+//kernel (Kernel/Ring3.HC).
 //Every task on every processor: its processor, name, ring, share of its processor over the last
 //1024 timer ticks, and memory. Up/Down chooses, E ends the chosen task, Esc closes.
-//Ending: a ring 3 program always stops at its next tick or system call. An old ring 0 task is
+//Ending: a ring 3 program always ends at its next tick or system call. An old ring 0 task is
 //asked to end, as Ctrl-Alt-X does; one stuck with interrupts off can't be reached. The system's
 //own tasks (Adam, each processor's main and idle task, the window manager) can't be ended here.
 
@@ -13,7 +13,7 @@ I64 tm_cpu[TM_MAX],tm_n;
 I64 TMShare(CTask *t,I64 c)
 {//Ticks out of the last 1024 on processor c that t was running, in tenths of a percent
   I64 i,n=0;
-  if (c>=R3_TCPUS) return -1;
+  if (c>=R3_TCPUS || !r3_tbuf) return -1;
   for (i=0;i<1024;i++)
     if (r3_tbuf[c<<10+i]==t)
       n++;
@@ -73,7 +73,7 @@ U0 TMDraw(I64 sel)
       sh=TMShare(t,tm_cpu[i]);
       if (i==sel) "$$BG,LTCYAN$$";
       "%2d  %-22s  %d  %3d.%d%%  %6dK",tm_cpu[i],name,
-	  3*(R3ProcFind(t)!=NULL),sh/10,sh%10,TaskMemAlloced(t)/1024;
+	  3*(t->r3_proc!=NULL),sh/10,sh%10,TaskMemAlloced(t)/1024;
       if (i==sel) "$$BG$$";
     }
     "\n";
@@ -83,22 +83,17 @@ U0 TMDraw(I64 sel)
 
 U0 TMEnd(CTask *t)
 {
-  CR3Proc *p;
   if (!TaskValidate(t) || t==Fs || TMSystemTask(t)) {
     Beep;
     return;
   }
-  if (p=R3ProcFind(t))
-    R3Stop(p);
-  else
-    Kill(t,FALSE);
+  Kill(t,FALSE);
 }
 
 public U0 TaskMgr()
 {
   I64 sel=0,ch,sc,i;
   Bool quit=FALSE,redraw;
-  if (!R3Init) return;
   while (!quit) {
     TMCollect;
     if (sel>=tm_n) sel=tm_n-1;

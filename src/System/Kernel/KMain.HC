@@ -201,6 +201,7 @@ U0 KMain()
     }
   }
   LBts(&sys_run_level,RLf_BLKDEV);
+  R3Init;
 
   #exe {
     if (!kernel_cfg->opts[CFG_NO_MP])

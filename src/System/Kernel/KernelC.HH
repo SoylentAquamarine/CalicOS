@@ -672,6 +672,15 @@ public extern U8 *IntEntryGet(I64 irq);
 public extern U8 *IntEntrySet(I64 irq,
 	U0 (*fp_new_hndlr)(),I64 type=IDTET_IRQ,I64 dpl=0);
 
+#help_index "Ring 3"
+public extern CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",
+	I64 cpu=-1,Bool detach=FALSE);
+public extern U0 R3Stop(CR3Proc *p);
+public extern I64 R3Wait(CR3Proc *p,I64 ms=0,Bool show=TRUE);
+public extern I64 R3Run(U8 *code,I64 len);
+extern CTask **r3_tbuf;
+extern I64 r3_nx;
+
 #help_index "ScrnCast;Cmd Line (Typically)"
 public extern Bool ScrnCast(Bool val=ON,Bool just_audio=FALSE,
 	U8 *print_fmt="B:/Temp/%X.GR")

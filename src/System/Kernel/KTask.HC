@@ -436,6 +436,8 @@ CTask *User(U8 *fmt=NULL,...)
 
 U0 TaskDel(CTask *task)
 {//We delay freeing in case lingering ptr to reincarnated.
+  if (task->r3_proc)
+    R3ProcFree(task->r3_proc);
   HeapCtrlDel(task->code_heap);
   if (task->data_heap!=task->code_heap)
     HeapCtrlDel(task->data_heap);
@@ -496,6 +498,8 @@ I64 TaskEnd()
     if (fp_set_std_palette)
       (*fp_set_std_palette)();
   }
+
+  R3TaskEnded(task);
 
   //QueRem
   task->task_signature(I64)=0;

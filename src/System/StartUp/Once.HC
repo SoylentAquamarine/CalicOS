@@ -41,10 +41,9 @@ switch (sys_boot_blk) {
       Adam("ExeFile(\"::/System/StartUp/NetBoot.HC\");");
     catch
       PutExcept;
-    //Ring 3 programs and the task manager (docs/PROTECTION.md). After the drivers and the
-    //network: it puts a stub in front of every interrupt vector already set.
+    //The task manager. Ring 3 itself is in the kernel (Kernel/Ring3.HC).
     try
-      Adam("#include \"::/System/Ring3/R3\";#include \"::/System/Ring3/TaskMgr\";R3Init;");
+      Adam("#include \"::/System/Ring3/TaskMgr\";");
     catch
       PutExcept;
     //USB hot-plug: a stick plugged in gets a drive letter, one pulled out loses it.
