@@ -397,7 +397,8 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
 {//Start cmd in a standard window of its own (a new task): the desktop doesn't wait for it,
 //so the rest of the desktop stays usable. The window has a border, so it gets the standard
 //frame, and scroll bars; it closes when cmd ends.
-  I64 k=cdWinN++%5*2;
+  I64 k=cdWinN++%5*2,
+	r=MinI64(73+k,TEXT_COLS-3);	//Stay on a small screen
   U8 *look;
   cdTop=FALSE;
   if (!title) title=cdTitle;
@@ -408,7 +409,7 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
   try
     User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;%s"
 	  "StrCpy(Fs->task_title,\"%s\");DocClear;%s;Exit;\n",
-	  15+k,73+k,8+k,44+k,look,title,cmd);
+	  15+k,r,8+k,44+k,look,title,cmd);
   catch
     CDErr(cmd);
   Free(look);

@@ -14,10 +14,10 @@
 //through changing what is drawn.
 
 #define PV_MAX		512	//Frames kept, about 1 MB. The oldest makes room.
-#define PV_ROW		10	//Height of a line of text
-#define PV_BODY		38	//Buttons and the input line are above this
-#define PV_HEAD		12	//The list's column names
-#define PV_FOOT		24	//Two status lines
+#define PV_ROW		16	//Height of a line of text
+#define PV_BODY		44	//Buttons and the input line are above this
+#define PV_HEAD		18	//The list's column names
+#define PV_FOOT		36	//Two status lines
 #define PV_SBW		12	//Scroll bar width, and height of its arrows
 #define PV_BTN_W	60
 #define PV_DET_N	64	//Lines of detail
@@ -582,14 +582,14 @@ U0 PvText(CDC *dc,I64 x,I64 y,U8 *s,I64 max,I64 color)
     ch=s[i];
     if (!(32<=ch<=126))
       ch='.';
-    GrPutChar(dc,x+i*FONT_WIDTH,y,ch);
+    GrPutCharTall(dc,x+i*FONT_WIDTH,y,ch);
   }
 }
 
 U0 PvLayout(CTask *task,CPktView *w)
 {//Where the panes are, from the window's size. Also keeps the scroll positions in range.
   I64 ph=task->pix_height,body=ph-PV_BODY-PV_FOOT,lh,dh,hh,i,total,vis;
-  w->layout_ok=task->pix_width>=320 && ph>=170;
+  w->layout_ok=task->pix_width>=320 && ph>=230;
   if (!w->layout_ok)
     return;
   lh=body*45/100;
@@ -597,9 +597,9 @@ U0 PvLayout(CTask *task,CPktView *w)
   hh=body-lh-dh;
   w->lrows=MaxI64(1,(lh-PV_HEAD)/PV_ROW);
   w->dy=PV_BODY+lh;
-  w->drows=MaxI64(1,(dh-4)/PV_ROW);
+  w->drows=MaxI64(1,(dh-3)/PV_ROW);
   w->hy=w->dy+dh;
-  w->hrows=MaxI64(1,(hh-4)/PV_ROW);
+  w->hrows=MaxI64(1,(hh-3)/PV_ROW);
   w->per=8;
   if (task->pix_width-PV_SBW>=73*FONT_WIDTH)
     w->per=16;
@@ -693,7 +693,7 @@ U0 PvDrawList(CDC *dc,CPktView *w,I64 pw)
   WFBox(dc,0,PV_BODY,pw,w->dy-PV_BODY,WHITE);
   WFBox(dc,0,PV_BODY,pw-PV_SBW,PV_HEAD,LTGRAY);
   WFBevel(dc,0,PV_BODY,pw-PV_SBW,PV_HEAD);
-  y=PV_BODY+2;
+  y=PV_BODY+1;
   x=2;
   PvText(dc,x,y,"No.",5,BLACK);		x+=6*FONT_WIDTH;
   if (full) {
@@ -746,7 +746,7 @@ U0 PvDrawHex(CDC *dc,CPktView *w,I64 pw)
     o=(w->top[PVP_HEX]+i)*per;
     if (o>=f->size)
       return;
-    y=w->hy+4+i*PV_ROW;
+    y=w->hy+3+i*PV_ROW;
     StrPrint(st,"%04X",o);
     PvText(dc,4,y,st,4,DKGRAY);
     for (j=0;j<per && o+j<f->size;j++) {
@@ -757,7 +757,7 @@ U0 PvDrawHex(CDC *dc,CPktView *w,I64 pw)
       if (!(32<=ch<=126))
 	ch='.';
       dc->color=BLUE;
-      GrPutChar(dc,4+(7+per*3+per/8+j)*FONT_WIDTH,y,ch);
+      GrPutCharTall(dc,4+(7+per*3+per/8+j)*FONT_WIDTH,y,ch);
     }
   }
 }
@@ -780,21 +780,21 @@ U0 PvDraw(CTask *task,CDC *dc)
     c=BLACK;
     if (i==0 && w->capturing || i==1 && !w->capturing || i==4 && !w->count)
       c=DKGRAY;
-    WFBevel(dc,x,1,PV_BTN_W-4,17);
-    PvText(dc,x+(PV_BTN_W-4-StrLen(pv_button[i])*FONT_WIDTH)/2,6,pv_button[i],5,c);
+    WFBevel(dc,x,1,PV_BTN_W-4,20);
+    PvText(dc,x+(PV_BTN_W-4-StrLen(pv_button[i])*FONT_WIDTH)/2,3,pv_button[i],5,c);
   }
   //The line under the buttons: the filter, or a file name being typed
   label="Filter";
   if (w->mode==PVM_OPEN) label="Open";
   if (w->mode==PVM_SAVE) label="Save as";
   PvText(dc,4,25,label,7,BLACK);
-  WFBox(dc,64,20,pw-66,17,WHITE);
-  WFBevel(dc,64,20,pw-66,17,TRUE);
+  WFBox(dc,64,23,pw-66,20,WHITE);
+  WFBevel(dc,64,23,pw-66,20,TRUE);
   cols=(pw-80)/FONT_WIDTH;
   if (w->mode) {
     n=MaxI64(0,StrLen(w->input)-cols+1);	//Long names: show the end
     PvText(dc,68,25,w->input+n,cols,BLACK);
-    WFBox(dc,68+(StrLen(w->input)-n)*FONT_WIDTH,23,1,11,BLACK);
+    WFBox(dc,68+(StrLen(w->input)-n)*FONT_WIDTH,25,1,16,BLACK);
   } else if (*w->ftext)
     PvText(dc,68,25,w->ftext,cols,BLACK);
   else
@@ -805,11 +805,11 @@ U0 PvDraw(CTask *task,CDC *dc)
   WFBox(dc,0,w->dy,pw,2,DKGRAY);
   WFBox(dc,0,w->dy+2,pw,w->hy-w->dy-2,WHITE);
   for (i=0;i<w->drows && w->top[PVP_DET]+i<w->ndet;i++) {
-    y=w->dy+4+i*PV_ROW;
+    y=w->dy+3+i*PV_ROW;
     PvText(dc,4,y,w->det+(w->top[PVP_DET]+i)*PV_DET_W,(pw-PV_SBW-8)/FONT_WIDTH,BLACK);
   }
   if (!w->sel_seq)
-    PvText(dc,4,w->dy+4,"Choose a packet in the list.",(pw-PV_SBW-8)/FONT_WIDTH,DKGRAY);
+    PvText(dc,4,w->dy+3,"Choose a packet in the list.",(pw-PV_SBW-8)/FONT_WIDTH,DKGRAY);
 
   WFBox(dc,0,w->hy,pw,2,DKGRAY);
   WFBox(dc,0,w->hy+2,pw,ph-PV_FOOT-w->hy-2,WHITE);
@@ -835,11 +835,11 @@ U0 PvDraw(CTask *task,CDC *dc)
     CatPrint(st,", %d missed",w->missed);
   if (w->capturing && !net.up)
     CatPrint(st,"  (network off)");
-  PvText(dc,4,ph-PV_FOOT+3,st,(pw-8)/FONT_WIDTH,BLACK);
+  PvText(dc,4,ph-PV_FOOT+2,st,(pw-8)/FONT_WIDTH,BLACK);
   c=BLACK;
   if (w->err)
     c=RED;
-  PvText(dc,4,ph-PV_FOOT+13,w->msg,(pw-8)/FONT_WIDTH,c);
+  PvText(dc,4,ph-PV_FOOT+18,w->msg,(pw-8)/FONT_WIDTH,c);
 }
 
 //================================ Input
@@ -1027,7 +1027,7 @@ U0 PvClick(CPktView *w,I64 x,I64 y)
   I64 pw=Fs->pix_width,ph=Fs->pix_height,pane,row,i;
   if (!w->layout_ok || !(0<=x<pw && 0<=y<ph))
     return;
-  if (19<=y<PV_BODY) {		//The input line
+  if (22<=y<PV_BODY) {		//The input line
     if (!w->mode)
       PvBegin(w,PVM_FILTER);
     return;
@@ -1036,7 +1036,7 @@ U0 PvClick(CPktView *w,I64 x,I64 y)
     w->mode=PVM_NONE;
     PvMsg(w,"");
   }
-  if (y<19) {
+  if (y<22) {
     i=(x-2)/PV_BTN_W;
     switch (i) {
       case 0: PvStart(w); break;
