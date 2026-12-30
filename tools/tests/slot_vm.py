@@ -59,8 +59,22 @@ def runs(raw, name):
     return data + (int(first) - 2)*b[13], (size + 511)//512
 
 
-def prepare(image, raw, bad):
+def tagged(image, raw):
+    """A copy of the image whose kernels say SATA, as after an install. They stay where they are."""
     shutil.copyfile(image, raw)
+    mark = b"CALICOS-DEV-USB!"
+    data = raw.read_bytes()
+    with raw.open("r+b") as f:
+        for base, count in ((C, 307200), (ESP, 65536)):
+            at = data.find(mark, base*512, (base + count)*512)
+            while at >= 0:
+                f.seek(at)
+                f.write(b"CALICOS-DEV-SATA")
+                at = data.find(mark, at + 16, (base + count)*512)
+
+
+def prepare(image, raw, bad):
+    tagged(image, raw)
     c, esp = f"{raw}@@{C*512}", f"{raw}@@{ESP*512}"
     with tempfile.TemporaryDirectory(dir=raw.parent) as d:
         run("mcopy", "-s", "-Q", "-n", "-i", c, "::/System", d)
@@ -76,23 +90,11 @@ def prepare(image, raw, bad):
             (top / "Desktop/Classic.HC").write_bytes(b"This is no program;\n")
         top.rename(Path(d) / "SystemB")
         run("mcopy", "-s", "-Q", "-i", c, Path(d) / "SystemB", "::/")
-    # The finished image is marked for a USB stick. Here it is a SATA disk, as after an install.
     kernel = run("mtype", "-i", esp, "::/Kernel.BIN.C")
-    if b"CALICOS-DEV-USB!" not in kernel:
+    if b"CALICOS-DEV-SATA" not in kernel:
         raise RuntimeError("the kernel has no mark for its disk")
-    kernel = kernel.replace(b"CALICOS-DEV-USB!", b"CALICOS-DEV-SATA")
     for drive in (c, esp):
         run("mcopy", "-o", "-i", drive, "-", "::/KernelB.BIN.C", data=kernel)
-    # BIOS start-up finds A by block number, so A must stay where it is.
-    with raw.open("r+b") as f:
-        for drive in (c, esp):
-            base = C if drive == c else ESP
-            data = Path(raw).read_bytes()[base*512:(base + (307200 if drive == c else 65536))*512]
-            at = data.find(b"CALICOS-DEV-USB!")
-            while at >= 0:
-                f.seek(base*512 + at)
-                f.write(b"CALICOS-DEV-SATA")
-                at = data.find(b"CALICOS-DEV-USB!", at + 16)
     serial, pair = record(raw)
     pair = list(pair)
     for step in ((sr.INIT, sr.A, b"A"*16), (sr.WANT, sr.B, b"B"*16)):
@@ -112,14 +114,14 @@ def prepare(image, raw, bad):
             f.write(block)
 
 
-def start(raw, folder, seconds, until=None, bios=False):
+def start(raw, folder, seconds, until=None, bios=False, nic="none"):
     """Run for at most SECONDS, or until UNTIL(record, who) is true, looked at from outside."""
     shutil.copyfile(FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
     flash = [] if bios else [
         "-drive", f"if=pflash,format=raw,readonly=on,file={FW}/OVMF_CODE.4m.fd",
         "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd"]
     vm = subprocess.Popen(
-        ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "2048", "-nic", "none",
+        ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "2048", "-nic", nic,
          "-display", "none", "-serial", f"file:{folder}/serial", "-monitor", "stdio", *flash,
          "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={raw}", "-device", "ide-hd,drive=d,bus=ide.0"],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)

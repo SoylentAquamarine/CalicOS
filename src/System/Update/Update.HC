@@ -561,7 +561,8 @@ Bool UpdKernel()
   ok=size==r->size && !MemCmp(sha,r->sha,32);
   if (!ok) UpdFail("The kernel isn't what the list says.");
   for (i=0;i<=size-16;i++)
-    if (b[i]=='C' && !MemCmp(b+i,"CALICOS-DEV-USB!",16)) {
+    //In two pieces: installers change the whole mark wherever they see it, also in this file
+    if (b[i]=='C' && !MemCmp(b+i,"CALICOS-DEV-",12) && !MemCmp(b+i+12,"USB!",4)) {
       MemCpy(b+i,tag,16);
       n++;
     }
