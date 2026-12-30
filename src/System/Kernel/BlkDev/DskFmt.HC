@@ -67,6 +67,8 @@ Bool FATSmallType(CDrv *dv,I64 bits)
   CBlkDev *bd=dv->bd;
   Bool (*xfer)(U8 *buf,I64 blk,I64 cnt,Bool wr);
   I64 i,pt=MBR_PT_FAT12;
+  if (bd->flags&BDF_READ_ONLY && !(bd->flags&BDF_READ_ONLY_OVERRIDE))
+    return FALSE;
   if (!dv->drv_offset) return TRUE;
   if (bits==16) {
     pt=MBR_PT_FAT16c;

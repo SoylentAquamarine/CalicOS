@@ -225,11 +225,16 @@ Bool DirLongNameFill(CDirEntry *tmpde,CFAT32DirEntryLong *de,I64 *xsum)
     *xsum=de->xsum;
   } else if (de->type || de->zero || de->xsum!=*xsum) {
     MemSet(tmpde,0,sizeof(CDirEntry));
-    *xsum=0;
+    *xsum=-1;
     return FALSE;
   }
   i=((de->ord&0x3F)-1)*13;
   if (i<0 || i>=CDIR_FILENAME_LEN-1) {
+    *xsum=-1;
+    return FALSE;
+  }
+  if (i+13>=CDIR_FILENAME_LEN &&
+      ptr[fat_long_name_map[CDIR_FILENAME_LEN-1-i]]) {
     *xsum=-1;
     return FALSE;
   }
@@ -269,12 +274,12 @@ Bool FAT32CDirFill(CDirEntry *tmpde,
 Bool FAT32DirFill(CFAT32DirEntry *de,
 	CDirEntry *tmpde,I64 *_de_cnt,CDate _local_time_offset)
 {//Up to three long-name slots followed by the short entry.
-  I64 de_cnt=0,i,j,l=StrLen(tmpde->name);
+  I64 de_cnt=0,i,j,l,len=StrLen(tmpde->name);
   U8 dname[16],short_name[11],*ptr;
   CFAT32DirEntryLong *ld=de;
   if (!FATNameTo(short_name,tmpde->name)) return FALSE;
   FATFromName(dname,short_name);
-  if (StrCmp(dname,tmpde->name)) de_cnt=(l+12)/13;
+  if (StrCmp(dname,tmpde->name)) de_cnt=(len+12)/13;
   MemSet(de,0,(de_cnt+1)*sizeof(CFAT32DirEntry));
   for (i=0;i<de_cnt;i++) {
     ptr=&ld[i];
@@ -284,7 +289,7 @@ Bool FAT32DirFill(CFAT32DirEntry *de,
     if (!i) ld[i].ord|=0x40;
     for (j=0;j<13;j++) {
       l=(de_cnt-i-1)*13+j;
-      if (l>StrLen(tmpde->name))
+      if (l>len)
         ptr[fat_long_name_map[j]](U16)=0xFFFF;
       else
         ptr[fat_long_name_map[j]]=tmpde->name[l];
@@ -538,7 +543,7 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
   CFAT32DirEntry de[4],*e,sector[16];
   CFAT32DirEntryLong *ld=de;
   I64 i,j,n,run,blks[4],slots[4],xsum,c,old,alias=0;
-  Bool unlock,unlock_break,end,collision,written=FALSE;
+  Bool unlock,unlock_break,end,collision,extend,written=FALSE;
   CDirEntry name;
   if (!FAT32DirFill(de,tmpde,&n,dv->fat32_local_time_offset))
     throw('File');
@@ -549,7 +554,7 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
     do {
       FATDirStart(dv,&d,c);
       run=xsum=0;
-      collision=end=FALSE;
+      extend=collision=end=FALSE;
       MemSet(&name,0,sizeof(CDirEntry));
       do {
         for (i=0;i<16;i++) {
@@ -557,6 +562,7 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
           if (!*e->name) end=TRUE;
           if (end || *e->name==0xE5) {
             if (run<n) {
+              if (end) extend=TRUE;
               blks[run]=d.blk;
               slots[run++]=i;
             }
@@ -613,9 +619,20 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
         PrintErr("FAT root directory full\n");
         goto new_done;
       }
+      extend=TRUE;
       for (i=0;run<n;i++) {
         blks[run]=d.blk;
         slots[run++]=i;
+      }
+    }
+    //Bytes following a zero entry need not be empty. Move the terminator
+    //before making the new slots visible, without growing a full directory.
+    if (extend) {
+      i=slots[n-1]+1;
+      if (i==16 && FATDirNext(dv,&d)) i=0;
+      if (i<16 && *d.de[i].name) {
+        *d.de[i].name=0;
+        BlkWrite(dv,d.de,d.blk,1);
       }
     }
     i=0;

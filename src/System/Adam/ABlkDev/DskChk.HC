@@ -152,12 +152,16 @@ I64 FAT32ChkDskLst(CDrv *dv,CDirEntry *tmpde1,
 U32 *FATBitmap(CDrv *dv)
 {
   I64 i;
-  U32 *map=CAlloc(dv->fat_limit*4);
+  U32 *map=CAlloc(dv->fat_limit*4+BLK_SIZE);
   Bool unlock=DrvLock(dv);
   try {
+    if (dv->fat_bits==32) {
+      BlkRead(dv,map,dv->fat1,(dv->fat_limit*4+BLK_SIZE-1)>>BLK_SIZE_BITS);
+      for (i=2;i<dv->fat_limit;i++) map[i]&=0x0FFFFFFF;
+    } else
+      for (i=2;i<dv->fat_limit;i++)
+        map[i]=FATEntryRead(dv,i);
     map[0]=map[1]=1;
-    for (i=2;i<dv->fat_limit;i++)
-      map[i]=FATEntryRead(dv,i);
     if (unlock) DrvUnlock(dv);
   } catch {
     Free(map);
@@ -203,9 +207,10 @@ I64 FAT32ChkDsk(U8 drv_let,Bool *_fix,Bool *_confirm)
   errs+=FAT32ChkDskLst(dv,FilesFind(files_find_mask,FUF_RECURSE),
 	bits,bits2,size,bpc);
 
-  bits2[1]=0; //See $LK,"FAT32Fmt",A="MN:FAT32Fmt"$()
-  for (i=1;i<size;i++)
-    if (bits2[i]) {
+  for (i=2;i<size;i++)
+    if (bits2[i] && !(dv->fat_bits==12 && bits2[i]==0xFF7) &&
+        !(dv->fat_bits==16 && bits2[i]==0xFFF7) &&
+        !(dv->fat_bits==32 && bits2[i]==0x0FFFFFF7)) {
       PrintWarn("Shouldn't Alloc Clus:%0X\n",i);
       errs++;
       if (ChkDskConfirm(_fix,_confirm))
