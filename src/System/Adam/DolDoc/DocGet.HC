@@ -13,14 +13,44 @@ U0 EdUndoFilter(CDoc *doc)
     DocUnlock(doc);
 }
 
+I64 DocPromptKey(I64 *sc)
+{//Run menu commands in the shell task, outside the window manager's refresh.
+  I64 ch;
+  U8 *dir;
+  CDoc *doc;
+  while (GetMsg(&ch,sc,1<<MSG_KEY_DOWN|1<<MSG_WIN_CONTEXT)==MSG_WIN_CONTEXT) {
+    if (doc=DocPut) {
+      switch (ch) {
+        case 0: ClipCopy(doc); break;
+        case 1: ClipPaste(doc); break;
+        case 2: EdSelAll(doc,TRUE); break;
+        case 3:
+          DocClear(doc);
+          if (dir=DirCur) {
+            "%s",dir;
+            Free(dir);
+          }
+          ">$$PT$$";
+          break;
+      }
+      DocRecalc(doc);
+    }
+  }
+  PutKey(ch,*sc);
+  return ch;
+}
+
 public I64 DocGetKey(I64 *_sc=NULL)
 {//Called by $LK,"View",A="MN:View"$. You probably don't need this.
   I64 ch,sc;
   Bool cont,old_key_desc;
   do {
     old_key_desc=LBtr(&Fs->win_inhibit,WIf_SELF_KEY_DESC);
-    do ch=GetKey(&sc,TRUE);
-    while (sc&SCF_KEY_DESC);
+    do {
+      if (Bt(&Fs->task_flags,TASKf_CMD_LINE_PMT) && !IsDbgMode)
+        ch=DocPromptKey(&sc);
+      else ch=GetKey(&sc,TRUE);
+    } while (sc&SCF_KEY_DESC);
     LBEqu(&Fs->win_inhibit,WIf_SELF_KEY_DESC,old_key_desc);
 
     DocRecalc(DocPut);

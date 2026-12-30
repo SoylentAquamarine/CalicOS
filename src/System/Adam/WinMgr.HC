@@ -235,9 +235,9 @@ I64 WinMgrSleep(Bool flush_msgs=FALSE)
   winmgr.last_refresh_tS=t;
   WinCalcIdles;
 
-  if (flush_msgs)
-    FifoI64Flush(kbd.scan_code_fifo);
-  else if (TaskValidate(sys_focus_task)) {
+  if (flush_msgs) {
+    if (!wmCtxOpen) FifoI64Flush(kbd.scan_code_fifo);
+  } else if (TaskValidate(sys_focus_task)) {
     KbdMsgsQue;
 
     que=TRUE;
@@ -798,6 +798,180 @@ Bool WinKeyNavMenu()
   return FALSE;
 }
 
+//Only WinMgr runs the menu. Keep refreshing all tasks and draw just before the cursor.
+#define WM_CTX_W 160
+#define WM_CTX_ROW 22
+#define MSG_WIN_CONTEXT 13
+I64 wmCtxX,wmCtxY,wmCtxN,wmCtxDisabled,wmCtxPick;
+U8 **wmCtxLabels;
+
+U0 WinContextDraw(CDC *dc)
+{
+  I64 i,y,h=wmCtxN*WM_CTX_ROW+6;
+  if (!wmCtxOpen) return;
+  WFBox(dc,wmCtxX+3,wmCtxY+3,WM_CTX_W,h,BLACK);
+  WFBox(dc,wmCtxX,wmCtxY,WM_CTX_W,h,LTGRAY);
+  WFBevel(dc,wmCtxX,wmCtxY,WM_CTX_W,h);
+  for (i=0;i<wmCtxN;i++) {
+    y=wmCtxY+3+i*WM_CTX_ROW;
+    if (i==wmCtxPick)
+      WFBox(dc,wmCtxX+3,y,WM_CTX_W-6,WM_CTX_ROW,BLUE);
+    if (Bt(&wmCtxDisabled,i)) dc->color=DKGRAY;
+    else if (i==wmCtxPick) dc->color=WHITE;
+    else dc->color=BLACK;
+    WFPrint(dc,wmCtxX+12,y+7,wmCtxLabels[i],17);
+  }
+}
+
+I64 WinContextAt(I64 x,I64 y)
+{
+  I64 i;
+  x-=wmCtxX+3;
+  y-=wmCtxY+3;
+  if (!(0<=x<WM_CTX_W-6 && 0<=y<wmCtxN*WM_CTX_ROW)) return -1;
+  i=y/WM_CTX_ROW;
+  if (Bt(&wmCtxDisabled,i)) return -1;
+  return i;
+}
+
+I64 WinContextMenu(U8 **labels,I64 n,I64 disabled=0)
+{//Called on right press. Consume the opening release and the dismissing click.
+  I64 x=ms.pos.x,y=ms.pos.y,sc,step,i,res=-1;
+  Bool rb=TRUE,done=FALSE;
+  wmCtxLabels=labels;
+  wmCtxN=n;
+  wmCtxDisabled=disabled;
+  wmCtxX=Clamp(x,0,GR_WIDTH-WM_CTX_W-3);
+  wmCtxY=Clamp(y,0,GR_HEIGHT-n*WM_CTX_ROW-9);
+  wmCtxPick=WinContextAt(x,y);
+  wmCtxOpen=TRUE;
+  while (!done) {
+    WinMgrSleep(TRUE);
+    if (x!=ms.pos.x || y!=ms.pos.y) {
+      x=ms.pos.x;
+      y=ms.pos.y;
+      wmCtxPick=WinContextAt(x,y);
+    }
+    if (ms.lb || ms.rb && !rb) {
+      if (ms.lb) res=WinContextAt(x,y);
+      done=TRUE;
+    }
+    rb=ms.rb;
+    while (!done && FifoI64Rem(kbd.scan_code_fifo,&sc))
+      if (!(sc&SCF_KEY_UP)) {
+        sc&=255;
+        if (sc==SC_ESC) done=TRUE;
+        else if (sc==SC_ENTER && wmCtxPick>=0) {
+          res=wmCtxPick;
+          done=TRUE;
+        } else if (sc==SC_CURSOR_UP || sc==SC_CURSOR_DOWN) {
+          step=1;
+          if (sc==SC_CURSOR_UP) step=-1;
+          if (wmCtxPick<0 && step<0) wmCtxPick=0;
+          for (i=0;i<n;i++) {
+            wmCtxPick=(wmCtxPick+n+step)%n;
+            if (!Bt(&wmCtxDisabled,wmCtxPick)) break;
+          }
+          if (i==n) wmCtxPick=-1;
+        }
+      }
+  }
+  while (ms.lb || ms.rb) WinMgrSleep(TRUE);
+  FifoI64Flush(kbd.scan_code_fifo);
+  MemCpy(&ms_last,&ms,sizeof(CMsStateGlbls));
+  MemCpy(&old_ms,&ms,sizeof(CMsStateGlbls));
+  wmCtxOpen=FALSE;
+  return res;
+}
+
+U8 *wmWindowItems[4]={"Restore","Minimise","Maximise","Close"};
+
+U0 WinWindowMenu(CTask *task)
+{
+  I64 i,num=task->task_num,disabled=0;
+  Bool small=WinFrameMinimised(task),big=FALSE;
+  for (i=0;i<WF_MAX_N;i++)
+    if (wf_max_task[i]==task) big=TRUE;
+  if (!small && !big) disabled|=1;
+  if (small) disabled|=2;
+  if (big && !small) disabled|=4;
+  i=WinContextMenu(wmWindowItems,4,disabled);
+  if (i<0 || !TaskValidate(task) || task->task_num!=num) return;
+  if (i==3) WinFrameClick(task,WFH_CLOSE);
+  else if (i==1) WinFrameClick(task,WFH_MIN);
+  else {
+    WinFrameRestore(task);
+    if (i==0 && big && !small || i==2 && !big) WinFrameMax(task);
+    WinFocus(task);
+  }
+}
+
+//The desktop owns its hit testing. Never run desktop code across a menu wait.
+U0 (*wmDeskDraw)(CTask *task,CDC *dc)=NULL;
+I64 (*wmDeskHit)(I64 x,I64 y,CTask **button)=NULL;
+U8 *wmDeskItems[3]={"Terminal","Files","CalicOS Tools"};
+U8 *wmIconItems[2]={"Open","Help"};
+
+Bool WinDesktopMenu(CTask *task)
+{
+  CTask *button=NULL;
+  I64 num=task->task_num,i,icon;
+  if (!wmDeskDraw || task->draw_it!=wmDeskDraw || !wmDeskHit) return FALSE;
+  icon=(*wmDeskHit)(ms.pos.x,ms.pos.y,&button);
+  if (button && TaskValidate(button)) {
+    WinWindowMenu(button);
+    return TRUE;
+  }
+  if (icon< -1) return FALSE;
+  if (icon<0) i=WinContextMenu(wmDeskItems,3);
+  else i=WinContextMenu(wmIconItems,2);
+  if (i>=0 && TaskValidate(task) && task->task_num==num && task->draw_it==wmDeskDraw) {
+    TaskMsg(task,0,MSG_WIN_CONTEXT,icon,i,0);
+  }
+  return TRUE;
+}
+
+U8 *wmTermItems[4]={"Copy","Paste","Select all","Clear"};
+
+Bool WinTerminalMenu(CTask *task)
+{//Only the shell waiting for a command. Keep right-click links and macros.
+  CDoc *doc=DocPut(task);
+  CDocEntry *e;
+  I64 x,y,num=task->task_num,disabled=1,i;
+  Bool unlock,link;
+  if (!doc || doc!=DocDisplay(task) || doc->flags&DOCF_DONT_SHOW ||
+        task->draw_it || task->popup_task || !WinInside(ms.pos.x,ms.pos.y,task))
+    return FALSE;
+  unlock=DocLock(doc);
+  //Recalc can merge text entries, so keep coordinates instead of a pointer.
+  DocRecalc(doc,RECALCF_HAS_CURSOR);
+  x=doc->x;
+  y=doc->y;
+  WinCursorPosSet(task,ms.pos.x,ms.pos.y);
+  e=doc->cur_entry;
+  link=e!=doc && e->de_flags&(DOCEF_LINK|DOCEF_RIGHT_CB|DOCEF_RIGHT_MACRO|DOCEF_RIGHT_EXP);
+  if (!link) {
+    doc->x=x;
+    doc->y=y;
+    DocRecalc(doc,RECALCt_FIND_CURSOR);
+    e=doc->head.next;
+    while (e!=doc && !(e->type&DOCET_SEL)) e=e->next;
+    if (e!=doc) disabled=0;
+    if (!sys_clip_doc || sys_clip_doc->head.next==sys_clip_doc) disabled|=2;
+  }
+  if (unlock) DocUnlock(doc);
+  if (link) {
+    old_ms.rb=TRUE;
+    return TRUE;
+  }
+  WinFocus(task);
+  i=WinContextMenu(wmTermItems,4,disabled);
+  if (i>=0 && TaskValidate(task) && task->task_num==num &&
+        Bt(&task->task_flags,TASKf_CMD_LINE_PMT) && DocPut(task)==doc)
+    TaskMsg(task,0,MSG_WIN_CONTEXT,i,0,0);
+  return TRUE;
+}
+
 U0 WinMgrTask(I64)
 {
   CTask *task=Fs;
@@ -886,6 +1060,18 @@ wmt_start:
 	    goto wmt_start;
 	  }
 	}
+      }
+
+      if (ms.rb && !old_ms.rb && !ms.lb && !(kbd.scan_code&SCF_CTRL) &&
+            WinDesktopMenu(task))
+        goto wmt_start;
+      if (ms.rb && !old_ms.rb && !ms.lb && !(kbd.scan_code&SCF_CTRL) &&
+            has_border && WinFrameHit(task,ms.pos.x,ms.pos.y)==WFH_TITLE &&
+            !Bt(&task->win_inhibit,WIf_SELF_BORDER) &&
+            (!TaskValidate(sys_focus_task) ||
+            !Bt(&sys_focus_task->win_inhibit,WIf_FOCUS_TASK_BORDER))) {
+        WinWindowMenu(task);
+        goto wmt_start;
       }
 
       //grab scroll
@@ -1064,6 +1250,8 @@ wmt_start:
 	    (!TaskValidate(sys_focus_task)||
 	    !Bt(&sys_focus_task->win_inhibit,WIf_FOCUS_TASK_MS_R))) {
 	if (!old_ms.rb && ms.rb) {
+          if (Bt(&task->task_flags,TASKf_CMD_LINE_PMT) && WinTerminalMenu(task))
+            goto wmt_start;
 	  if (WinCursorPosSet(task,ms.pos.x,ms.pos.y)) {
 	    old_ms.rb=TRUE;
 	    goto wmt_start;
@@ -1248,6 +1436,7 @@ wmt_start:
 	}
       }
     } catch {
+      wmCtxOpen=FALSE;
       Beep;
       Fs->catch_except=TRUE;
       task=Fs;

@@ -69,7 +69,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] Tools > Options in every window: background colour, font, font size and so on
    - [x] The "Temple Tools" window doesn't open at start-up
    - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom
-   - [ ] Right-click context menus (Steve, 29 Dec)
+   - [ ] Right-click context menus (Steve, 29 Dec) — implemented, untested
    - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
    - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; its own help page still says Psalmody
    - [x] Control Panel > Display: its page isn't inside its window (same fault as Mouse). Fixed 29 Dec: Control Panel pages open inside their window (in QEMU)
