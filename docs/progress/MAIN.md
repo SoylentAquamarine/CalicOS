@@ -1,17 +1,23 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 13:21)
+## Now (30 Dec 2026, 13:43)
 
 - **Do NOT run the installer on the HP or any computer with data on it** until the repairs below are merged
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory. And: may the SanDisk be erased and written with today's version first?
-- **Building and testing:** repairs to the installer, formatting and copying (branch `claude/install`)
-- **Codex:** repairs to the older disk tools and the start entry in the PC's firmware (`codex/diskfix`)
+- **Testing:** the repaired installer on a disk with a Windows-style layout, side by side with last night's; then SATA, then merge (branch `claude/install`, with Codex's repairs in it)
 - **Running in agents:** SQLite, repairs to its file layer
 - **Next here:** the rest of 10a; 9b step 2 (safe swap); then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB repairs above all. Also open: the installer
 
 ## Log
+
+**30 Dec, 13:43. Codex's repairs to the older disk tools are in the installer branch; the full test ran on both together.** Start-up checks 24 of 24, compiler, UEFI, M5 134, M6 141, M7 11: all passed. M4: 48 of 51.
+- *The three that failed* were the ones about the start entry in the PC's firmware, two of them new. The test demands that our loader does exactly what the old C loader did, and here it is meant to do better. The test now allows that and checks that another system's entry isn't written to. Those three pass
+- *The fault itself:* the loader always took number 0080 in the firmware's list, even if it was another system's. Now it uses its own entry again or takes a free number
+- *Codex's version of that repair was not used:* it also changed how the MacBook starts, which can't be tested now. A smaller one leaves the MacBook's way as it was
+- *Installer, seen in QEMU:* with two NVMe disks it refuses; with one it shows model, serial number and the Windows partitions before asking for YES
+- *Time lost:* the first comparison used an image too old to start properly, and my test script took a pause in the copying for the end and switched the computer off halfway
 
 **30 Dec, 13:21. Codex reviewed the installer and the disk tools: 21 findings it calls certain, 6 of them critical.** I checked five of the critical ones in the source: they are real. Repairs written, not yet tested:
 - *An old Windows partition table stayed on the disk,* main copy and backup: the NVMe installer erased the first block only
