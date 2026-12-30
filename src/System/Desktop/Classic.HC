@@ -815,6 +815,7 @@ U0 CDDraw(CTask *task,CDC *d)
   CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",BLACK);
   CDTaskBtns(d);
   CDClock(d);
+  desktop_drawn=TRUE;
   BootDesktopReady;
 }
 

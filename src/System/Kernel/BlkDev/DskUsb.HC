@@ -1450,19 +1450,29 @@ U0 UsbUnmount()
   usb_let=0;
 }
 
+I64 SlotFlags()
+{//What the UEFI loader chose (docs/UPDATE-SWAP.md): 8 the second system runs, 16 as a try.
+//Bits 3 and 4 of the second word of its handoff, see Boot/UEFI/LdrKernel.HH.
+  U32 *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
+	46*sizeof(CMemE820);
+  if (f[0]!='TEFI') return 0;
+  return f[1]&24;
+}
+
 Bool UsbIsBoot()
 {//Is drive C the disk this kernel was loaded from? Its Kernel.BIN.C must have the compile
 //time of the kernel that runs now, as in BootDVDProbe. Two copies of one build look the same.
   CDrv *dv=&blkdev.drvs['C'-'A'];
   CDirEntry de;
-  U8 *buf;
+  U8 *buf,*name="Kernel.BIN.C";
   Bool res=FALSE;
+  if (SlotFlags&8) name="KernelB.BIN.C";
   if (dv->dv_signature!=DRV_SIGNATURE_VAL || dv->fs_type!=FSt_FAT32)
     return FALSE;
   buf=MAlloc(DVD_BLK_SIZE);
   MemSet(&de,0,sizeof(CDirEntry));
   try {
-    if (FAT32FileFind(dv,dv->root_clus,"Kernel.BIN.C",&de,FUF_JUST_FILES)) {
+    if (FAT32FileFind(dv,dv->root_clus,name,&de,FUF_JUST_FILES)) {
       Free(de.full_name);
       if (de.size>=DVD_BLK_SIZE) {	//A .C file is in one piece
 	BlkRead(dv,buf,Clus2Blk(dv,de.clus),DVD_BLK_SIZE>>BLK_SIZE_BITS);

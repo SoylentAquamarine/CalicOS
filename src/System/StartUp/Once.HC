@@ -24,6 +24,10 @@ try {
   Adam("boot_once_task=0x%X;",Fs);
 } catch
   PutExcept;
+try
+  Adam("#include \"::/System/StartUp/SlotWatch\";SlotWatch;");
+catch
+  PutExcept;
 //Boot menu digit, passed by BootMHD2/BootHD in sys_boot_blk.
 switch (sys_boot_blk) {
   case 2:
@@ -54,6 +58,7 @@ switch (sys_boot_blk) {
     try
       ExeFile("::/System/Desktop/Classic.HC");
     catch {
+      Adam("slot_bad=TRUE;");
       BootDesktopReady;
       "\nThe desktop couldn't start. This is a terminal: type Help; for help.\n";
       PutExcept;

@@ -40,4 +40,5 @@ U8 *ExFatFileRead(CDrv *dv,U8 *name,I64 *size,I64 *attr) {return NULL;}
 #include "DskCDDVD"
 #include "DskFmt"
 #include "DskManage"
+#include "DskSlot"
 #exe {Cd("..");};
