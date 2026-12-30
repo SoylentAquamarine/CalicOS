@@ -44,6 +44,71 @@ Most computers helped for the least work first. The percentages are of all wired
 
 **Our own computers.** Still without a driver: Wi-Fi in the HP (Intel 9260) and the MacBook (Broadcom BCM4322), Bluetooth, FireWire. The HP's sound isn't in [HARDWARE.md](../HARDWARE.md): try it.
 
+## Everything else in a computer
+
+Steve, 30 December 2026: the other hardware too, and which way to go. Counted in the same list. Where a standard exists, one driver covers nearly everything, so the work is in making that one driver good, not in adding more.
+
+| What | Today | What is missing |
+|---|---|---|
+| **Screen** | About every PC with UEFI, through the firmware | Changing the size while running, speed. Chip drivers are on hold |
+| **Disks** | About 94% of the controllers follow a standard we have: AHCI, IDE, NVMe | **Intel's RAID mode**, below. NVMe drives that use 4096-byte blocks |
+| **USB** | All four kinds of controller | USB 3 hubs. What is plugged in counts too: next table |
+| **Sound** | HD Audio, nearly every PC since 2005. The driver starts on any of them | **It picks one output and stays there.** See below. Newer Intel laptops with a separate sound processor need another driver |
+| **Card readers** | Standard SD readers | Realtek's own kind, almost all of the others. Item 10 above |
+| **Keyboard and touchpad** | PS/2 and USB | Touchpads, and some keyboards, on I2C. They need ACPI, below |
+| **Wired network** | 65% | The table above |
+| **Wi-Fi** | 0% | Below |
+
+**1. Intel's RAID mode: most gain for little work.** Many office PCs and laptops, Dell above all, come with the disk in "RAID" or "RST" mode, even with one disk. CalicOS then sees no disk.
+
+- [ ] The older kind (8086:2822, 282A, 2826, about 60% of the RAID controllers seen) is an ordinary AHCI controller under another class number. `DskAhci.HC` looks only for class 01 06 01. Accept these as well. **Reading only at first,** and never write to a disk that belongs to a real RAID set
+- [ ] The newer kind, Intel VMD (8086:9A0B, 467F and others), hides NVMe drives behind a second PCI bus. A small driver of its own; OpenBSD has one (`vmd`). Until then the installer says which firmware setting to change
+
+**2. Sound that comes out of the right place.** On the HD Audio driver we have:
+
+- [ ] Look at every codec and every controller, not the first that answers. The first is often the one for the TV cable
+- [ ] Notice when headphones are plugged in, and switch
+- [ ] Let the person choose the output, in Control Panel > Sound
+- [ ] Microphone and recording
+
+**3. ACPI, the piece under many others.** The firmware's own description of the computer. CalicOS reads only its simple tables. The rest is a small program that has to be interpreted. With it come: proper switch-off, sleep, battery level, the lid, laptop brightness, and where the I2C touchpad is. **For a laptop as the main computer this matters more than any single driver.** Large; the language is documented, and OpenBSD and ACPICA (BSD licence) have interpreters to learn from
+
+**4. USB things, in one go.** A USB device says which class it is, so a driver for a class covers every maker:
+
+| Class | Gives | State |
+|---|---|---|
+| Keyboard, mouse, tablet | | Works |
+| Storage | Sticks, disks | Works |
+| Hub | | USB 2. USB 3 to do |
+| Game controllers (HID) | **The Atari emulator and the games** | To do. Small, because we read HID descriptions already. Xbox controllers have their own way |
+| Network (CDC) | Adapters, and a phone's shared connection | Item 5 above |
+| Sound | Headsets, speakers | Item 7 above |
+| Printer | With the printing system | Later |
+| Camera (UVC) | | Later |
+| Bluetooth adapters | With Bluetooth | Later |
+
+## What stops CalicOS from starting at all
+
+Worth more than any driver, because nothing else can be tried until it starts.
+
+- [ ] **Secure Boot.** Nearly every PC since about 2012 has it, usually switched on, and then it refuses our loader, because it isn't signed by a key the PC knows. **For now: switch it off, or add our key to the computer** ([how that works](https://www.rodsbooks.com/efi-bootloaders/secureboot.html)). The start page for testers has to say how. Getting a signature that every PC accepts means an examination through Microsoft, with [strict rules](https://techcommunity.microsoft.com/blog/hardware-dev-center/updated-microsoft-uefi-signing-requirements/1062916). Not now
+- [ ] **A warning for people with Windows:** changing Secure Boot can make Windows ask for the BitLocker recovery key. They must have that key **before** they change anything
+- [ ] Computers with 32-bit UEFI, some cheap tablets and the oldest Intel Macs. Needs a second loader. Low
+- [ ] Try the stick in many virtual computers at every build: BIOS and UEFI, 1 to 32 processors, 2 GB to 64 GB of memory, with and without each controller
+
+## The order over everything
+
+1. The safety net: experimental mark, hardware report, start without experimental drivers
+2. Instructions for Secure Boot, with the BitLocker warning
+3. Intel's RAID mode, older kind
+4. Realtek 8136, then the other wired cards
+5. Sound: all outputs, headphones
+6. USB network adapters and game controllers
+7. Intel VMD, 2.5 gigabit, card readers
+8. ACPI
+9. Touchpads
+10. Wi-Fi, by itself, beside the others
+
 ## Wi-Fi: a project of its own
 
 Two halves: the radio driver, and everything above it: finding networks, joining, and WPA2 and WPA3 encryption. The second half is written once.

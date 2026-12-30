@@ -186,7 +186,11 @@ Steve, 30 December 2026: drivers for all the hardware we have, and for what most
 
 - [ ] **First the safety net:** the experimental mark, skipping a driver that hung the last start, and the hardware report
 - [ ] Wired network cards: from 65% of the ones seen in the world to about 95%
+- [ ] Disks in Intel's RAID mode, which many office PCs use and where CalicOS now sees no disk
+- [ ] Sound from the right output, headphones, game controllers
 - [ ] USB network adapters, 2.5 gigabit, USB sound, newer touchpads
+- [ ] ACPI, for laptops: battery, sleep, switch-off, and finding the touchpad
+- [ ] Instructions for Secure Boot, which stops our loader on most newer PCs
 - [ ] Wi-Fi, a project of its own, starting with the HP's Intel card
 
 ## VirtualBox hardware sweep
