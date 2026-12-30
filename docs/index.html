@@ -49,8 +49,11 @@ section p,section li{max-width:44rem}
 .state ul{margin:0;padding-left:1.2rem}
 .state li{margin:.45rem 0}
 pre{background:var(--blue);color:#fff;padding:1.1rem 1.3rem;overflow-x:auto;font:1rem/1.5 "Courier New",monospace;max-width:44rem}
+.time{display:grid;grid-template-columns:max-content 1fr;gap:.5rem 1.6rem;margin:1.4rem 0;max-width:44rem}
+.time dt{font-weight:700}
+.time dd{margin:0}
 footer{margin-top:4rem;background:var(--ink);color:#e6e3dd;padding:2.6rem 0 3rem;font-size:.95rem}
-footer .wrap{display:grid;grid-template-columns:auto 1fr;gap:2.4rem;align-items:center}
+footer .wrap{display:grid;grid-template-columns:auto 1fr;gap:2.4rem;align-items:start}
 footer img{width:11rem}
 footer h2{font-size:1.2rem}
 footer p{margin:.5rem 0;max-width:44rem}
@@ -61,6 +64,8 @@ footer a{color:#f0a273}
 .desk .wrap{gap:1.8rem}
 .desk img.logo{width:15rem}
 h1{font-size:1.8rem}
+.time{grid-template-columns:1fr;gap:0}
+.time dd{margin-bottom:.8rem}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -77,7 +82,7 @@ h1{font-size:1.8rem}
 </div></header>
 
 <nav class="bar" aria-label="On this page"><div class="wrap">
-<a href="#idea">The idea</a><a href="#look">Look around</a><a href="#today">What works</a><a href="#source">Read the code</a><a href="#try">Try it</a>
+<a href="#idea">The idea</a><a href="#look">Look around</a><a href="#today">What works</a><a href="#source">Read the code</a><a href="#try">Try it</a><a href="#story">The story</a>
 </div></nav>
 
 <main class="wrap">
@@ -148,14 +153,28 @@ h1{font-size:1.8rem}
 <p>There is no ready-made download yet. We want the installer tested on more real computers first. If you're at home on Linux, you can <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/docs/BUILD.md">build your own stick</a> today with one command.</p>
 <p>The <a href="https://github.com/SoylentAquamarine/CalicOS">whole project is on GitHub</a>. Found a problem, or got it running on something odd? <a href="https://github.com/SoylentAquamarine/CalicOS/issues">Tell us there</a>.</p>
 </section>
+<section id="story">
+<h2>How it came about</h2>
+<p>CalicOS is made by Steve, who decides what it should be and tries it on his own computers, with Claude Code and Codex, two AI coding assistants, which write most of the code and check each other's work.</p>
+<dl class="time">
+<dt>December 24, 2026</dt><dd>The start: reading the TempleOS source and running it in a virtual machine</dd>
+<dt>December 25</dt><dd>The first version of the desktop, and the first network code</dd>
+<dt>December 26</dt><dd>It starts on a modern PC from its own disk, and another computer can log in to it</dd>
+<dt>December 27</dt><dd>It gets its name, and its two cats</dd>
+<dt>December 29</dt><dd>The whole system builds from this project alone, without the internet</dd>
+<dt>December 30</dt><dd>It compiles its own start-up loader. SQLite is at step 11 of 18</dd>
+</dl>
+<p>The day-to-day details are in the <a href="https://github.com/SoylentAquamarine/CalicOS/tree/main/docs/progress">progress notes</a>, mistakes included.</p>
+</section>
 </main>
 
 <footer><div class="wrap">
-<img src="img/calico-cats.png" width="2664" height="2048" loading="lazy" alt="The two CalicOS cats, one awake and one asleep">
+<img src="img/calico-cats.png" width="2664" height="2048" alt="The two CalicOS cats, one awake and one asleep">
 <div>
-<h2>Credits</h2>
-<p>CalicOS grew out of <a href="https://templeos.org/">TempleOS</a> 5.03, which Terry A. Davis wrote on his own and gave to the public domain. Calico C is based on his language, HolyC, and many of the games are his. We started from the <a href="https://github.com/cia-foundation/TempleOS">source kept by the cia-foundation</a>.</p>
-<p>Other people's work we use or are translating is listed in <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/THIRD-PARTY.md">Third-party work</a>. CalicOS is an independent project.</p>
+<h2>Credits: Terry A. Davis and TempleOS</h2>
+<p>CalicOS stands on the work of Terry A. Davis. He spent years writing TempleOS, alone: a complete operating system, with its own language, compiler, graphics and games. Then he gave it to everyone, free, in the public domain. <a href="https://templeos.org/">TempleOS</a> 5.03 is our starting point, and without it there would be no CalicOS.</p>
+<p>Terry's language is called HolyC. We carry it on under the name Calico C, and add what newer programs need. Around his system we're building drivers for today's hardware, a network, a desktop and protection between programs, and we're translating well-known free software, such as the SQLite database, into Calico C. Many of the games are still his.</p>
+<p>We started from the <a href="https://github.com/cia-foundation/TempleOS">source kept by the cia-foundation</a>. Other people's work is listed in <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/THIRD-PARTY.md">Third-party work</a>. CalicOS is an independent project.</p>
 </div>
 </div></footer>
 </body>
