@@ -13,7 +13,7 @@ Started 30 December 2026 on branch `arm64/start`. It follows [ARCHITECTURE-SEPAR
 | 5. Shared programs | Not started |
 
 **Tested:** `tools/arm64/run.sh BASE.raw`, 40 seconds. CalicOS in a virtual PC compiles its own compiler, then two ARM64 programs; QEMU's `virt` board (Cortex-A72) starts them. The language test, `src/System/Arch/Arm64/LangTest.HC`, prints 415 results, the same on both.
-`SysTest.HC` checks the rest: a wanted fault comes back, registers survive, two tasks take turns with `Yield`, three busy ones share the processor by timer with whole and F64 numbers intact. It was checked that the test fails when one register is restored wrongly. The full two-stage x86-64 build of the branch passed too (first version, c813742).
+`SysTest.HC` checks the rest: a wanted fault comes back, registers survive, two tasks take turns with `Yield`, three busy ones share the processor by timer with whole and F64 numbers intact. Two copies with a register restored from the wrong place (D0, and X30 with the return address) fail it, as they should. That only works with QEMU's `one-insn-per-tb=on`: normally QEMU interrupts only between blocks of instructions, and the copy with the wrong D0 passed. The full two-stage x86-64 build of the branch passed too (first version, c813742).
 **Not tested:** any real ARM64 computer, several processors, the `lock` forms with more than one.
 
 ## Using it

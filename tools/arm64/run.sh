@@ -56,12 +56,14 @@ for f in Hello.IMG LangArm.IMG SysTest.IMG LangX86.TXT; do
 done
 [ -n "${bad:-}" ] && exit 1
 
-arm() { timeout "${2:-20}" qemu-system-aarch64 -M virt -cpu cortex-a72 -m 512 -display none -monitor none \
+arm() { timeout "${2:-20}" qemu-system-aarch64 -M virt -cpu cortex-a72 -m 512 -display none -monitor none ${3:-} \
     -serial file:"$OUT/$1.serial" -kernel "$OUT/$1.IMG"; }
 echo "== start on ARM64"
 arm Hello || { echo "Hello didn't switch itself off"; exit 1; }
 cat "$OUT/Hello.serial"
-arm SysTest || echo "SysTest didn't switch itself off"
+# Without one-insn-per-tb QEMU never interrupts the middle of a calculation, and registers
+# that are saved wrongly go unnoticed.
+arm SysTest 30 "-accel tcg,one-insn-per-tb=on" || echo "SysTest didn't switch itself off"
 cat "$OUT/SysTest.serial"
 grep -q "^SYSTEST PASS" "$OUT/SysTest.serial" || sysbad=1
 arm LangArm || echo "LangArm didn't switch itself off"
