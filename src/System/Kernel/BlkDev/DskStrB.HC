@@ -27,6 +27,9 @@ I64 Name2DirClus(CDrv *dv,U8 *dirname)
 	  case FSt_ISO9660:
 	    cont=ISOFileFind(dv,cur_dir_clus,buf2,&de,FUF_JUST_DIRS);
 	    break;
+	  case FSt_EXT:
+	    cont=ExtFileFind(dv,cur_dir_clus,buf2,&de,FUF_JUST_DIRS);
+	    break;
 	  case FSt_FAT32:
 	    cont=FAT32FileFind(dv,cur_dir_clus,buf2,&de,FUF_JUST_DIRS);
 	    break;
@@ -70,6 +73,9 @@ I64 Name2ParentDirClus(CDrv *dv,U8 *dirname)
 	    break;
 	  case FSt_ISO9660:
 	    cont=ISOFileFind(dv,cur_dir_clus,buf2,&de,FUF_JUST_DIRS);
+	    break;
+	  case FSt_EXT:
+	    cont=ExtFileFind(dv,cur_dir_clus,buf2,&de,FUF_JUST_DIRS);
 	    break;
 	  case FSt_FAT32:
 	    cont=FAT32FileFind(dv,cur_dir_clus,buf2,&de,FUF_JUST_DIRS);

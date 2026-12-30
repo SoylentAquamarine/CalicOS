@@ -9,6 +9,9 @@ CDirEntry *FilesFind2(U8 *files_find_mask,I64 fuf_flags)
       break;
     case FSt_ISO9660:
       res=ISOFilesFind(files_find_mask,fuf_flags);
+	    break;
+    case FSt_EXT:
+      res=ExtFilesFind(dv,files_find_mask,fuf_flags);
       break;
     case FSt_FAT32:
       res=FAT32FilesFind(files_find_mask,fuf_flags);
@@ -58,7 +61,7 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 {//$LK,"FUF_JUST_DIRS",A="MN:FUF_JUST_DIRS"$, $LK,"FUF_JUST_FILES",A="MN:FUF_JUST_FILES"$, $LK,"FUF_Z_OR_NOT_Z",A="MN:FUF_Z_OR_NOT_Z"$, $LK,"FUF_SCAN_PARENTS",A="MN:FUF_SCAN_PARENTS"$
 //If you pass _de, you must Free(_de->full_name);
   I64 i,j,cur_dir_clus;
-  U8 *altname,*curname,*full_name=NULL;
+  U8 *altname,*curname,*leaf,*full_name=NULL;
   CDirEntry de;
   CDirContext *dirc;
   Bool res=FALSE,old_silent;
@@ -90,6 +93,9 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 	case FSt_ISO9660:
 	  res=ISOFileFind(dirc->dv,cur_dir_clus,dirc->mask,
 		&de,fuf_flags);
+	    break;
+	case FSt_EXT:
+	  res=ExtFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
 	  break;
 	case FSt_FAT32:
 	  res=FAT32FileFind(dirc->dv,cur_dir_clus,dirc->mask,
@@ -99,14 +105,16 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 	  PrintErr("File System Not Supported\n");
       }
       if (res && _de) {
-        if (dirc->dv->fs_type==FSt_ISO9660)
-          full_name=FileNameAbs(dirc->mask);
-        else
+	leaf=de.name;
+	if (dirc->dv->fs_type==FSt_EXT) leaf=dirc->mask;
+	if (dirc->dv->fs_type==FSt_ISO9660)
+	  full_name=FileNameAbs(dirc->mask);
+	else
 	if (StrCmp(Fs->cur_dir,"/"))
 	  full_name=MStrPrint("%C:%s/%s",
-		Drv2Let(Fs->cur_dv),Fs->cur_dir,de.name);
+		Drv2Let(Fs->cur_dv),Fs->cur_dir,leaf);
 	else
-	  full_name=MStrPrint("%C:/%s",Drv2Let(Fs->cur_dv),de.name);
+	  full_name=MStrPrint("%C:/%s",Drv2Let(Fs->cur_dv),leaf);
       }
       DirContextDel(dirc);
     }
@@ -134,6 +142,9 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 	    res=ISOFileFind(dirc->dv,cur_dir_clus,
 		  dirc->mask,&de,fuf_flags);
 	    break;
+	  case FSt_EXT:
+	    res=ExtFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
+	    break;
 	  case FSt_FAT32:
 	    res=FAT32FileFind(dirc->dv,cur_dir_clus,
 		  dirc->mask,&de,fuf_flags);
@@ -143,15 +154,17 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 	}
       }
       if (res && _de) {
-        if (dirc->dv->fs_type==FSt_ISO9660)
-          full_name=FileNameAbs(dirc->mask);
-        else
+	leaf=de.name;
+	if (dirc->dv->fs_type==FSt_EXT) leaf=dirc->mask;
+	if (dirc->dv->fs_type==FSt_ISO9660)
+	  full_name=FileNameAbs(dirc->mask);
+	else
 	if (StrCmp(Fs->cur_dir,"/"))
 	  full_name=MStrPrint("%C:%s/%s",
-		Drv2Let(Fs->cur_dv),Fs->cur_dir,de.name);
+		Drv2Let(Fs->cur_dv),Fs->cur_dir,leaf);
 	else
 	  full_name=MStrPrint("%C:/%s",
-		Drv2Let(Fs->cur_dv),de.name);
+		Drv2Let(Fs->cur_dv),leaf);
       }
       DirContextDel(dirc);
     }

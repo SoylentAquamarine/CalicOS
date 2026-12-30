@@ -264,6 +264,15 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
   dv->size=size;
   dv->prt_num=num;
   dv->dv_signature=DRV_SIGNATURE_VAL;
+  if (pt==0x83) {
+    if (!ExtInit(dv)) {
+      DskCacheInvalidate(dv);
+      dv->dv_signature=0;
+      return NULL;
+    }
+    "AHCI %C: ext read-only, offset %d size %d\n",l,offset,size;
+    return dv;
+  }
   AhciXfer(a,&br,offset,1,FALSE);
   if (pt==MBR_PT_REDSEA || br.signature==MBR_PT_REDSEA) {
     dv->fs_type=FSt_REDSEA;
@@ -276,6 +285,8 @@ CDrv *AhciDrvAdd(CBlkDev *bd,CAhciDisk *a,U8 l,I64 offset,I64 size,I64 num,I64 p
   return dv;
 }
 
+//Linux filesystem data (0FC63DAF-8483-4772-8E79-3D69D8477DE4).
+U8 ahci_gpt_linux[16]={0xAF,0x3D,0xC6,0x0F,0x83,0x84,0x72,0x47,0x8E,0x79,0x3D,0x69,0xD8,0x47,0x7D,0xE4};
 //GPT "basic data" partition type (EBD0A0A2-B9E5-4433-87C0-68B6B72699C7), as stored on disk.
 U8 ahci_gpt_basic[16]={0xA2,0xA0,0xD0,0xEB,0xE5,0xB9,0x33,0x44,0x87,0xC0,0x68,0xB6,0xB7,0x26,0x99,0xC7};
 //EFI system partition (C12A7328-F81F-11D2-BA4B-00A0C93EC93B). Mounted only when it is FAT32:
@@ -340,15 +351,18 @@ I64 AhciMountDisk(I64 k)
     AhciDrvAdd(bd,a,l,0,a->blks,0,0);
     return 1;
   }
-  if (mbr.signature!=0xAA55) return 0;
+  if (mbr.signature!=0xAA55) {//Maybe an unpartitioned ext disk. Else keep it listed for DiskRep
+    if (AhciDrvAdd(bd,a,l,0,a->blks,0,0x83)) return 1;
+    return 0;
+  }
   for (i=0;i<4 && l;i++) {
     pt=mbr.p[i].type;
-    if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
+    if ((pt==0x83 || pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
           pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
 	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
-	  mbr.p[i].offset+mbr.p[i].size<=a->blks) {
-      AhciDrvAdd(bd,a,l,mbr.p[i].offset,mbr.p[i].size,i,pt);
+	  mbr.p[i].offset+mbr.p[i].size<=a->blks &&
+          AhciDrvAdd(bd,a,l,mbr.p[i].offset,mbr.p[i].size,i,pt)) {
       res++;
       l=NVKNextLet(l+1);
     }
@@ -362,10 +376,12 @@ I64 AhciMountDisk(I64 k)
 	e=g+BLK_SIZE+i*128;
 	fl=*(e+32)(I64 *);
 	ll=*(e+40)(I64 *);
-	if (fl>0 && ll>=fl && ll<a->blks && (!MemCmp(e,ahci_gpt_basic,16) ||
+	pt=0;
+	if (!MemCmp(e,ahci_gpt_linux,16)) pt=0x83;
+	if (fl>0 && ll>=fl && ll<a->blks && (pt || !MemCmp(e,ahci_gpt_basic,16) ||
 	      (!MemCmp(e,ahci_gpt_esp,16) && AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
-	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5)))) {
-	  AhciDrvAdd(bd,a,l,fl,ll-fl+1,i,0);
+	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5))) &&
+              AhciDrvAdd(bd,a,l,fl,ll-fl+1,i,pt)) {
 	  res++;
 	  l=NVKNextLet(l+1);
 	}
@@ -376,7 +392,7 @@ I64 AhciMountDisk(I64 k)
 }
 
 public I64 AhciMountAll()
-{//Start every AHCI controller, mount FAT32/RedSea partitions of its disks.
+{//Start every AHCI controller, mount ext/FAT32/RedSea partitions of its disks.
   I64 b,dv,f,k,res=0;
   if (ahci_started) return 0;	//Once: loaded from SATA, it ran first
   ahci_started=TRUE;

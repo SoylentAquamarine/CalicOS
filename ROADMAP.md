@@ -158,6 +158,7 @@ Today CalicOS reads and writes RedSea and FAT32, with long file names. The code 
 **On hold, nice to have**
 
 - [ ] **ext4 and ext3, reading only.** Linux disks. Medium job. A disk that wasn't shut down cleanly may have changes waiting in its [journal](https://docs.kernel.org/filesystems/ext4/journal.html), so either apply them in memory or warn that files may be out of date
+  - AHCI ext2/ext3/ext4 read-only mounting and file access implemented, untested in CalicOS. See `src/System/Help/Ext.DD`.
 - [ ] **ext4 and ext3, writing.** Large job, because the journal has to be handled correctly. Until then, never write to these disks
 
 **Rules**

@@ -23,7 +23,8 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
   f->file_clus_num=INVALID_CLUS;
   full_name=FileNameAbs(filename);
   f->dv=Let2Drv(*full_name);
-  if (f->dv->fs_type==FSt_ISO9660 && StrOcc(flags,'w')) {
+  if (f->dv->fs_type==FSt_ISO9660 && StrOcc(flags,'w') ||
+	f->dv->ext_blocks && (contiguous || StrOcc(flags,'w') || StrOcc(flags,'+'))) {
     Free(full_name);
     Free(f);
     return NULL;
@@ -43,7 +44,7 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
       if (FileFind(full_name,&f->de,FUF_JUST_FILES)) {
 	Free(full_name);
 	if (contiguous)
-	  f->max_blk=(FSize(f)+BLK_SIZE-1)>>BLK_SIZE_BITS-1;
+	  f->max_blk=((FSize(f)+BLK_SIZE-1)>>BLK_SIZE_BITS)-1;
 	return f;
       }
     } else
@@ -72,7 +73,7 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
   } else {
     if (FileFind(full_name,&f->de,FUF_JUST_FILES)) {
       Free(full_name);
-      f->max_blk=(FSize(f)+BLK_SIZE-1)>>BLK_SIZE_BITS-1;
+      f->max_blk=((FSize(f)+BLK_SIZE-1)>>BLK_SIZE_BITS)-1;
       return f;
     }
   }
@@ -147,6 +148,12 @@ Bool FBlkRead(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
   if (!f || !dv) return FALSE;
   if (blk==FFB_NEXT_BLK)
     blk=f->fblk_num;
+  if (dv->fs_type==FSt_EXT) {
+    if (blk<0 || cnt<=0 || blk>f->max_blk || cnt>f->max_blk-blk+1 ||
+          !ExtRead(dv,c,buf,blk*BLK_SIZE,cnt*BLK_SIZE)) return FALSE;
+    f->fblk_num=blk+cnt;
+    return TRUE;
+  }
   if (blk+cnt-1>f->max_blk)
     return FALSE;
   if (cnt<=0) return TRUE;
