@@ -192,22 +192,24 @@ U0 LdrDmaOff()
 #define LDR_DOG         0xFEB00000
 #define LDR_DOG_SMBUS   0x790B1022 //Device 0:14.0 on computers that have it
 
-U0 LdrDogArm(U64i seconds)
+U64i LdrDogArm(U64i seconds)
 {//Reset the computer in SECONDS, unless the kernel stops it. For \TRYNEW: if
  //the new kernel hangs, the reset leads back to the old one.
   CLdrCalls *calls=LDR->calls;
   U32i v;
   if (LdrPciRead(0,0x14,0,0)!=LDR_DOG_SMBUS)
-    return;
+    return 0;
   v=(*calls->read32)(LDR_DOG);
   if (v==0xFFFFFFFF || v&8)
-    return;
+    return 0;
   (*calls->write32)(LDR_DOG,v); //Clears "fired"
   v=(*calls->read32)(LDR_DOG)&0xFFFFFFF9;
   (*calls->write32)(LDR_DOG,v&0xFFFFFFFE);
   (*calls->write32)(LDR_DOG+4,seconds);
   (*calls->write32)(LDR_DOG,v|1);
   (*calls->write32)(LDR_DOG,v|0x81); //A write of its own, or it won't count
+  v=(*calls->read32)(LDR_DOG);
+  return v!=0xFFFFFFFF && (v&9)==1;
 }
 
 U0 LdrStart(U64i mode,U64i trying)

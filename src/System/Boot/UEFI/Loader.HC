@@ -24,11 +24,12 @@
 #include "::/System/Boot/UEFI/LdrMap.HC"
 #include "::/System/Boot/UEFI/LdrExit.HC"
 
+#include "::/System/Boot/UEFI/LdrSlot.HC"
+
 EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
 {
   CLdr *l=LDR;
   CEfiLoadedImage *self;
-  CEfiFile *kernel;
   CHAR16 *bad;
   CLdrCpu cpu;
   U64i mode,trying,top;
@@ -68,14 +69,7 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
     }
   }
   LdrWho;
-  trying=LdrTryNew;
-  LdrPuts(L"\nLoading kernel...\n");
-  kernel=LdrKernelOpen(trying);
-  if (bad=LdrKernelRead(kernel))
-    LdrFail(bad,l->bad);
-  (*kernel->Close)(kernel);
-  if (bad=LdrKernelCheck(l->kernel_at))
-    LdrFail(bad,l->bad);
+  trying=LdrSlotLoad(mode);
   if (bad=LdrMapAlloc)
     LdrFail(bad,l->bad);
   if (bad=LdrPlacesCheck)
