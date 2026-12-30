@@ -51,9 +51,90 @@ U0 CDPanel(CDC *d,I64 x,I64 y,I64 w,I64 h,Bool down=FALSE)
   CDBox(d,x+2,y+2,w-4,h-4,LTGRAY);
 }
 
+#define CDI_EDGE	0x4A535E	//Outline of the gray machines
+#define CDI_TOP		0xF4F7FA	//Their shading
+#define CDI_BOTTOM	0xAAB4C0
+
+U0 CDScreen(CDC *d,I64 x,I64 y,U32 top,U32 bottom)
+{//A monitor on its foot, 36 x 32.
+  GrShadeBox(d,x,y,36,26,CDI_TOP,CDI_BOTTOM,CDI_EDGE);
+  GrShadeBox(d,x+4,y+4,28,18,top,bottom,0x20262E);
+  Gr32VGrad(d,x+13,y+26,10,3,0x8A94A0,0x6A7480);
+  GrShadeBox(d,x+7,y+29,22,4,CDI_TOP,CDI_BOTTOM,CDI_EDGE);
+}
+
+U0 CDIcon32(CDC *d,I64 x,I64 y,I64 n)
+{//The same icons in full colour.
+  I64 i;
+  switch (n) {
+    case 0:
+      CDScreen(d,x,y,0x2A3440,0x0A0E14);
+      d->color=LTGREEN;
+      GrPrint(d,x+7,y+8,">_");
+      break;
+    case 1:
+      GrIconFolder(d,x,y+3);
+      break;
+    case 2:
+      GrShadeBox(d,x,y+5,36,24,CDI_TOP,CDI_BOTTOM,CDI_EDGE);
+      Gr32VGrad(d,x+4,y+15,13,5,0x4A535E,0x20262E);
+      Gr32VGrad(d,x+8,y+11,5,13,0x4A535E,0x20262E);
+      GrShadeBox(d,x+19,y+16,7,7,0x7FB2FF,0x1D4FC0,0x12307A);
+      GrShadeBox(d,x+26,y+11,7,7,0xFF9A8C,0xC8261A,0x7A120A);
+      break;
+    case 3:
+      GrShadeBox(d,x+10,y+2,22,6,0x5A7CC8,0x24408C,0x182A5C);
+      for (i=0;i<2;i++) {
+	Gr32VGrad(d,x+10+i*18,y+7,4,18,0x24408C,0x182A5C);
+	GrShadeBox(d,x+2+i*18,y+24,12,8,0x8FD8FF,0x2E7FD0,0x182A5C);
+      }
+      break;
+    case 4:
+      GrShadeBox(d,x+5,y,26,33,0xFFFFFF,0xDFE6EE,0x4A535E);
+      Gr32VGrad(d,x+6,y+1,5,31,0x5C92F0,0x1B3F9A);
+      Gr32Rect(d,x+14,y+6,13,2,0x2F62B8);
+      for (i=1;i<5;i++) Gr32Rect(d,x+14,y+6+i*5,13,2,0x9AA6B4);
+      break;
+    case 5:
+      GrShadeBox(d,x,y,36,32,CDI_TOP,CDI_BOTTOM,CDI_EDGE);
+      for (i=0;i<3;i++) {
+	Gr32Rect(d,x+5,y+7+i*8,26,1,0x4A535E);
+	Gr32Rect(d,x+5,y+8+i*8,26,1,0xFFFFFF);
+	GrShadeBox(d,x+7+i*8,y+4+i*8,7,8,0x7FB2FF,0x1D4FC0,0x12307A);
+      }
+      break;
+    case 6:
+      GrShadeBox(d,x,y,36,32,0xFFFFFF,0xDFE6EE,CDI_EDGE);
+      Gr32HGrad(d,x+1,y+1,34,7,0x1B3F9A,0x5C92F0);
+      for (i=0;i<3;i++) {
+	GrShadeBox(d,x+5,y+11+i*6,5,5,0x8FD8FF,0x2E7FD0,0x182A5C);
+	Gr32Rect(d,x+13,y+13+i*6,18,2,0x5C6670);
+      }
+      break;
+    case 7:
+      CDScreen(d,x,y,0x8FD8FF,0x1D6FC0);
+      break;
+    case 8:
+      CDScreen(d,x,y,0x2A3440,0x0A0E14);
+      GrShadeBox(d,x+14,y+8,8,10,0xFF9A8C,0xC8261A,0x7A120A);
+      break;
+    case 9:
+      GrShadeBox(d,x+11,y,14,11,CDI_TOP,CDI_BOTTOM,CDI_EDGE);
+      Gr32Rect(d,x+14,y+4,3,3,0x20262E);
+      Gr32Rect(d,x+19,y+4,3,3,0x20262E);
+      GrShadeBox(d,x+7,y+10,22,23,0x5C92F0,0x1B3F9A,0x12307A);
+      GrShadeBox(d,x+11,y+16,14,11,0xFFFFFF,0xDFE6EE,0x12307A);
+      break;
+  }
+}
+
 U0 CDIcon(CDC *d,I64 x,I64 y,I64 n)
 {
   I64 i;
+  if (Gr32On) {
+    CDIcon32(d,x,y,n);
+    return;
+  }
   switch (n) {
     case 0:
       CDPanel(d,x,y,36,26);
