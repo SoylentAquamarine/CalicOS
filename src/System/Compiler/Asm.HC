@@ -66,6 +66,8 @@ U0 PrsAsmArg(CCmpCtrl *cc,CAsmArg *arg,Bool rel)
 	      Lex(cc);
 	      return;
 	    case REGT_SEG:
+              if (cc->flags&CCF_EFI && cc->aot_depth==1)
+                LexExcept(cc,"EFI segment reference at ");
 	      arg->seg=tmpr->reg_num;
 	      if (Lex(cc)!=':') {
 		arg->just_seg=TRUE;
@@ -271,6 +273,12 @@ Bool AsmStoreNum(CCmpCtrl *cc,CAsmNum2 *num2,I64 cnt,Bool U8_avail)
   I64 i;
   CAOTAbsAddr *tmpa;
 
+  if (cc->flags&CCF_EFI && cc->aot_depth==1) {
+    if (!num2->imm_flag && num2->num.abs_cnts.abs_addres!=1)
+      LexExcept(cc,"EFI relative operand needs a project label at ");
+    if (num2->imm_flag && num2->num.abs_cnts.abs_addres && num2->U8_cnt!=8)
+      LexExcept(cc,"EFI absolute address requires 64 bits at ");
+  }
   if (!num2->imm_flag)
     num2->num.i-=num2->rel;
   for (i=0;i<cnt;i++) {
@@ -923,6 +931,10 @@ U0 PrsAsmBlk(CCmpCtrl *cc,I64 cmp_flags)
     if (cc->token==TK_IDENT && cc->hash_entry) {
       if (cc->hash_entry->type&HTT_ASM_KEYWORD) {
 	i=cc->hash_entry->user_data0;
+        if (cc->flags&CCF_EFI && cc->aot_depth==1 &&
+              (i==AKW_IMPORT || i==AKW_ORG || i==AKW_USE16 ||
+              i==AKW_USE32 || i==AKW_BINFILE))
+          LexExcept(cc,"Unsupported EFI directive at ");
 	Lex(cc); //skip keyword
 	switch (i) {
 	  case AKW_IMPORT:

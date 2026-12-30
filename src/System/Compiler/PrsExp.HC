@@ -1114,6 +1114,34 @@ I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
   return PE_DEREFERENCE;
 }
 
+U0 EfiCheckOperand(CCmpCtrl *cc)
+{//Before folding, allow only a single label and optional integer addend.
+  CIntermediateCode *ic=cc->coc.coc_head.next;
+  if (!cc->abs_cnts.abs_addres) {
+    // No runtime loads, calls or compiler-owned pointers as constants.
+    for (;ic!=&cc->coc.coc_head;ic=ic->next)
+      if (ic->ic_code!=IC_IMM_I64 && !(IC_COM<=ic->ic_code<=IC_UNARY_MINUS) &&
+            !(IC_SHL<=ic->ic_code<=IC_SHR) && !(IC_MUL<=ic->ic_code<=IC_SUB))
+        LexExcept(cc,"Expected EFI integer constant at ");
+    return;
+  }
+  if (cc->abs_cnts.abs_addres!=1)
+    LexExcept(cc,"Expected one EFI label at ");
+  if (cc->flags&CCF_UNRESOLVED) {
+    // Forward labels are the assembler's deferred load of tmpex->val.
+    if (ic->ic_code!=IC_IMM_I64 || ic->next->ic_code!=IC_DEREF)
+      LexExcept(cc,"Invalid EFI forward reference at ");
+    ic=ic->next;
+  } else if (ic->ic_code!=IC_ABS_ADDR)
+    LexExcept(cc,"Invalid EFI reference at ");
+  ic=ic->next;
+  if (ic->ic_code==IC_IMM_I64 &&
+        (ic->next->ic_code==IC_ADD || ic->next->ic_code==IC_SUB))
+    ic=ic->next->next;
+  if (ic!=&cc->coc.coc_head)
+    LexExcept(cc,"Unsupported EFI address expression at ");
+}
+
 U8 *LexExpression2Bin(CCmpCtrl *cc,I64 *_type=NULL)
 {//Compile cc expression. You call the code.
   U8 *res;
@@ -1122,6 +1150,9 @@ U8 *LexExpression2Bin(CCmpCtrl *cc,I64 *_type=NULL)
   COCPush(cc);
   COCInit(cc);
   if (PrsExpression(cc,NULL,FALSE)) {
+    if (cc->flags&CCF_EFI && cc->flags&CCF_ASM_EXPRESSIONS &&
+          cc->aot_depth==1)
+      EfiCheckOperand(cc);
     ICAdd(cc,IC_RETURN_VAL,0,0);
     ICAdd(cc,IC_RET,0,0);
     res=COCCompile(cc,&size,NULL,_type);
