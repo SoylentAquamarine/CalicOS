@@ -71,6 +71,9 @@ MemSet(&net,0,sizeof(CNetState));
 MemSet(net_udp,0,sizeof(CNetUDPSlot)*NET_UDP_NUM);
 U8 net_rx[NET_BUF],net_tx[NET_BUF];
 
+Bool cap_on=FALSE;
+extern U0 CapRecord(CNetPkt *p,U8 *buf,I64 size,Bool sent);
+
 extern U0 NetCfgTick();		//In NetCfg.HC
 extern U0 TCPTick();			//In NetTCP.HC
 extern Bool TCPGot(CNetPkt *p);
@@ -174,6 +177,8 @@ Bool NetSendFrame(U8 *buf,I64 size)
     return FALSE;
   if (!(*net.hw->driver->net_send)(net.hw,buf,size))
     return FALSE;
+  if (cap_on)
+    CapRecord(&p,buf,size,TRUE);
   net.sent++;
   return TRUE;
 }
@@ -342,9 +347,14 @@ Bool NetTake()
   if (!size)
     return FALSE;
   net.got++;
-  if (size<0)
+  if (size<0) {
     net.card_drops++;
-  else if (NetPktParse(&p,net_rx,size)!=NETR_OK)
+    return TRUE;
+  }
+  NetPktParse(&p,net_rx,size);
+  if (cap_on)
+    CapRecord(&p,net_rx,size,FALSE);
+  if (p.reason!=NETR_OK)
     net.refused[p.reason]++;
   else if (p.eth_dst!=net.mac && p.eth_dst!=NET_MAC_ALL)
     net.unwanted++;
