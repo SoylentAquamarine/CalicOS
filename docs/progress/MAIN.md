@@ -5,7 +5,8 @@
 - **The HP and the MacBook run today's version** (b989c44) from their own disks, with their old system in `C:/Backup-28Dec`. Steve opened Memory on the HP: it works
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **Being tested:** the updater (`claude/update`), Settings > Updates: fetch from the ThinkStation, check, fill the second system, **Update** and **Go back**
-- **Being built:** all of the HP's memory below 512 MB (`claude/memory`); no CalicOS Tools button on an empty desktop, and the date under the clock (`claude/desktop`)
+- **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
+- **Being built:** My Computer and the Recycle Bin (`claude/bin`)
 - **Open:** the MacBook's pointer hasn't moved since its last start, see the log. Waiting for Steve to try it while it is recorded
 - **Running in an agent:** SQLite step 12
 - **Next here:** the updater, tested by cutting the power at every step
@@ -14,6 +15,12 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 18:44. Merged: memory, taskbar, cats.** 24 of 24 start-up checks, UEFI start-up and the new memory test pass with all three together, in QEMU. Not yet on the HP or the MacBook.
+- *Memory:* 503 MB instead of 153 MB with the HP's two holes, with 4 GB and 16 GB. The holes stay untouched. Safe mode keeps its 128 MB limit
+- *Taskbar:* CalicOS Tools has a button only while it is open. The date is under the time, the bar is 40 pixels high instead of 30, and a click on the clock opens Date and time. Seen at 640x480. Not looked at on a large screen
+- *Cats:* the planning chat's two-line repair (`fix/cats-stay`). A start-up that fails wasn't tried
+- *Recycle Bin:* a "move" in CalicOS has always been a copy and a delete. The bin needs a real rename, so the kernel gets one, made so that a power cut can't lose the file. Being tested with cut power next
 
 **30 Dec, 18:24. The updater, the HP's memory, and two mice.** Nothing of this is merged yet.
 - *Updater:* a wrongly signed update is refused and nothing changes. A real one fills the second system, about 6 minutes in QEMU. It then stopped at the kernel, and the old system stayed in use: installers change the disk's mark wherever they see it, so they had changed it inside the updater's own source too. Repaired, not tested again yet
