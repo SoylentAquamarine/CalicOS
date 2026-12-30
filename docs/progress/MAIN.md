@@ -1,15 +1,22 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 11:42)
+## Now (30 Dec 2026, 11:49)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 11 (B-trees)
-- **Working on:** 10a, higher resolution: new windows that grow with the screen (written, going into the full test)
+- **Working on:** item 10, a second font (written, in the full test)
 - **Next here:** the rest of 10a, then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer
 
 ## Log
+
+**30 Dec, 11:49. A second font for the larger text: written, in the full test.** Calico Light, drawn for CalicOS, with thin strokes. Tools > Light Letters Everywhere switches every window at once and is kept after a restart (tried in QEMU). One choice for the whole screen: a cell of the text layer has no bit left for a font per window.
+- *Time lost, about 3 minutes, my mistake:* the test disk was a plain build image, which can't start in the virtual machine without a small change
+- *Test script repaired:* it clicked before the pointer had arrived, so some clicks landed elsewhere
+
+**30 Dec, 11:49. Windows that suit a large screen merged.** 22 of 22 checks, UEFI tests.
+- *Not tried:* sizes between 640x480 and 1920x1080, the HP and the MacBook
 
 **30 Dec, 11:42. Windows that suit a large screen: written, not yet in the full test.** At 1920x1080 every new window opened at its 640x480 size in the top left corner. Windows now grow with the screen, up to 113 letters wide; at 640x480 most stay as they were.
 - *Also:* a question opens over the middle of the window that asks. Files stays visible behind its own questions (it went blank before). The help guide has larger letters, and no longer says that Terry's files are unchanged, which stopped being true
