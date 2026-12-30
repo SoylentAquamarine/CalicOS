@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 06:22)
+## Now (30 Dec 2026, 06:24)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-77eda90`, 19 of 19 checks); and did Memory open on the HP?
 - **Running in agents:** UEFI loader step M6, SQLite step 8
@@ -9,6 +9,8 @@
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 06:24. 10a started: full colour checked** in QEMU, with a window in front of it. The desktop also runs at 1024x768 and 1920x1080; times are in docs/VIDEO.md. No code changed
 
 **30 Dec, 06:22. Text can be selected with the mouse** (item 10), in every document window. 19 of 19 checks and the UEFI tests pass; not on real hardware yet.
 - *Tried in QEMU:* both letter sizes, backwards, past the bottom edge (it scrolls), copy, cut, paste, right-click menu
