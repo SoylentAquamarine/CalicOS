@@ -10,6 +10,7 @@
 //What is under the mouse while dragging: a number in items, or
 #define EX_ON_NONE -1
 #define EX_ON_UP -2
+#define EX_ON_HERE -3	//The folder shown in another Files window
 #define EX_ON_DRV -100	//This minus the number of the drive
 
 class CExplorer
@@ -19,7 +20,12 @@ class CExplorer
   I64 count,sel,depth,cols,rows,cw,rh,top,first,drive_rows;
   Bool details,move,writable,reveal;
   I64 drag,drag_x,drag_y,drop; //drag: item pressed plus one, 0 none
+  U8 *drop_dir;		//Dropped on another Files window: the folder there,
+  CTask *drop_task;	//its task and that task's number
+  I64 drop_num;
 };
+
+CTask *ex_drag_task=NULL;	//The Files window something is being dragged from
 
 U8 *ex_labels[10]={"Back","Up","Details","Refresh","Tree",
 		  "Copy","Move","Paste","Rename","Delete"};
@@ -138,11 +144,19 @@ I64 ExDriveAt(CExplorer *w,I64 x,I64 y)
   return -1;
 }
 
+Bool ExDragging(CExplorer *w,I64 x,I64 y)
+{//Has the mouse moved far enough from where an item was pressed?
+  return w->drag && AbsI64(x-w->drag_x)+AbsI64(y-w->drag_y)>=EX_DRAG_MIN;
+}
+
+Bool ExMouseOn(CTask *task,I64 x,I64 y)
+{//Is screen pixel x,y in this window, with no other window over it?
+  return WinInside(x,y,task) && !IsPixCovered0(task,x,y);
+}
+
 I64 ExDropAt(CTask *task,CExplorer *w,I64 x,I64 y)
 {//Where the dragged item would go: a folder, a drive or the Up button.
   I64 i,bw=task->pix_width/5;
-  if (!w->drag || AbsI64(x-w->drag_x)+AbsI64(y-w->drag_y)<EX_DRAG_MIN)
-    return EX_ON_NONE;
   i=ExItemAt(w,x,y);
   if (i>=0) {
     if (i!=w->drag-1 && w->items[i]->attr&RS_ATTR_DIR) return i;
@@ -175,7 +189,10 @@ U0 ExItem(CDC *dc,CExplorer *w,I64 i)
       GrPrint(dc,x+w->cw-200,y+4,"%12d",p->size);
     GrPrint(dc,x+w->cw-92,y+4,"%D",p->datetime);
   } else {
-    if (dir) {
+    if (Gr32On) {
+      if (dir) GrIconFolder(dc,cx-18,y+6);
+      else GrIconSheet(dc,cx-12,y+4,24,31);
+    } else if (dir) {
       WFBox(dc,cx-17,y+8,15,6,BROWN);
       WFBox(dc,cx-17,y+12,34,22,BROWN);
       WFBox(dc,cx-16,y+14,32,18,YELLOW);
@@ -191,6 +208,18 @@ U0 ExItem(CDC *dc,CExplorer *w,I64 i)
     dc->color=ink;
     WFPrint(dc,cx-4*n,y+40,name,n);
   }
+}
+
+U0 ExTag(CDC *dc,CExplorer *w,I64 x,I64 y)
+{//The name of what is dragged from w, beside the mouse.
+  U8 *label;
+  I64 n;
+  if (!w->drag) return;
+  label=StrLastOcc(w->items[w->drag-1]->full_name,"/")+1;
+  n=MinI64(StrLen(label),24);
+  WFBox(dc,x+12,y+12,n*8+8,14,YELLOW);
+  dc->color=BLACK;
+  WFPrint(dc,x+16,y+15,label,n);
 }
 
 U0 ExDraw(CTask *task,CDC *dc)
@@ -211,7 +240,17 @@ U0 ExDraw(CTask *task,CDC *dc)
   mx=ms.pos.x-task->pix_left-task->scroll_x;
   my=ms.pos.y-task->pix_top-task->scroll_y;
   w->drop=EX_ON_NONE;
-  if (ms.lb) w->drop=ExDropAt(task,w,mx,my);
+  if (ms.lb && ExDragging(w,mx,my)) {
+    ex_drag_task=task;
+    if (ExMouseOn(task,ms.pos.x,ms.pos.y))
+      w->drop=ExDropAt(task,w,mx,my);
+  } else if (ex_drag_task==task)
+    ex_drag_task=NULL;
+  else if (ms.lb && ex_drag_task && TaskValidate(ex_drag_task) &&
+	ExMouseOn(task,ms.pos.x,ms.pos.y)) {	//Dragged here from another window
+    w->drop=ExDropAt(task,w,mx,my);
+    if (w->drop==EX_ON_NONE) w->drop=EX_ON_HERE;
+  }
   for (i=0;i<10;i++) {
     x=i%5*bw;
     y=i/5*20;
@@ -246,7 +285,9 @@ U0 ExDraw(CTask *task,CDC *dc)
     if (*w->path==w->drives[i]) dc->color=WHITE;
     GrPrint(dc,x+6,y+4,"%c:",w->drives[i]);
   }
-  WFBox(dc,EX_SIDE,EX_TOP,pw-EX_SIDE,foot-EX_TOP,WHITE);
+  if (w->drop==EX_ON_HERE) i=LTCYAN;
+  else i=WHITE;
+  WFBox(dc,EX_SIDE,EX_TOP,pw-EX_SIDE,foot-EX_TOP,i);
   if (w->details) {
     WFBox(dc,EX_SIDE,EX_TOP,pw-EX_SIDE,16,LTGRAY);
     dc->color=BLACK;
@@ -273,21 +314,62 @@ U0 ExDraw(CTask *task,CDC *dc)
     n=StrLen(buf);
     WFPrint(dc,5+n*8,foot+18,StrLastOcc(p->full_name,"/")+1,(pw-10)/8-n);
   } else GrPrint(dc,5,foot+18,"Empty folder");
-  if (w->drag && ms.lb &&
-	AbsI64(mx-w->drag_x)+AbsI64(my-w->drag_y)>=EX_DRAG_MIN) {
-    label=StrLastOcc(w->items[w->drag-1]->full_name,"/")+1;
-    n=MinI64(StrLen(label),24);
-    WFBox(dc,mx+12,my+12,n*8+8,14,YELLOW);
-    dc->color=BLACK;
-    WFPrint(dc,mx+16,my+15,label,n);
+  if (ms.lb && ExDragging(w,mx,my))
+    ExTag(dc,w,mx,my);
+  else if (w->drop!=EX_ON_NONE && ex_drag_task->draw_it==&ExDraw)	//From another window
+    ExTag(dc,ex_drag_task->user_data,mx,my);
+}
+
+Bool ExOther(CExplorer *w,I64 x,I64 y)
+{//Let go at screen pixel x,y, outside this window. On another Files window? Then set drop_dir
+//to the folder there. The other task can't run meanwhile: interrupts are off.
+  CTask *task;
+  CExplorer *o;
+  I64 i,on,old_flags=GetRFlags;
+  Free(w->drop_dir);
+  w->drop_dir=NULL;
+  CLI
+  task=sys_winmgr_task->last_task;
+  while (task!=sys_winmgr_task && TaskValidate(task)) {
+    if (task!=Fs && task->draw_it==&ExDraw && ExMouseOn(task,x,y) && (o=task->user_data)) {
+      if (!ExTooSmall(task,o)) {
+	on=ExDropAt(task,o,x-task->pix_left-task->scroll_x,y-task->pix_top-task->scroll_y);
+	if (on==EX_ON_UP) {
+	  w->drop_dir=StrNew(o->path);
+	  *StrLastOcc(w->drop_dir,"/")=0;
+	  if (StrLen(w->drop_dir)<3) CatPrint(w->drop_dir,"/"); //As in ExDropped
+	} else if (on<=EX_ON_DRV)
+	  w->drop_dir=MStrPrint("%c:/",o->drives[EX_ON_DRV-on]);
+	else if (on>=0)
+	  w->drop_dir=StrNew(o->items[on]->full_name);
+	else
+	  w->drop_dir=StrNew(o->path);
+	w->drop_task=task;
+	w->drop_num=task->task_num;
+      }
+      break;
+    }
+    task=task->last_task;
   }
+  SetRFlags(old_flags);
+  if (w->drop_dir && !StrCmp(w->drop_dir,w->path)) {	//It is there already
+    Free(w->drop_dir);
+    w->drop_dir=NULL;
+  }
+  return w->drop_dir!=NULL;
 }
 
 I64 ExClick(CExplorer *w,I64 x,I64 y,I64 msg)
 {
   I64 pw=Fs->pix_width,i;
   if (msg==MSG_MS_L_UP) {
-    w->drop=ExDropAt(Fs,w,x,y);
+    w->drop=EX_ON_NONE;
+    if (ExDragging(w,x,y)) {
+      if (ExMouseOn(Fs,x+Fs->pix_left+Fs->scroll_x,y+Fs->pix_top+Fs->scroll_y))
+	w->drop=ExDropAt(Fs,w,x,y);
+      else if (ExOther(w,x+Fs->pix_left+Fs->scroll_x,y+Fs->pix_top+Fs->scroll_y))
+	w->drop=EX_ON_HERE;
+    }
     i=w->drag;
     w->drag=0;
     if (w->drop==EX_ON_NONE) return 0;
@@ -362,11 +444,13 @@ I64 ExKey(CExplorer *w,I64 ch,I64 sc)
 }
 
 U0 ExDropped(CExplorer *w)
-{//Item sel was dropped on w->drop. There is no undo, so ask first.
+{//Item sel was dropped on w->drop, or on drop_dir in another window. There is no undo, so ask first.
   U8 *src=w->items[w->sel]->full_name,*dir,*dst;
   I64 i,on=w->drop;
   CDoc *doc;
-  if (on==EX_ON_UP) {
+  if (on==EX_ON_HERE)
+    dir=StrNew(w->drop_dir);
+  else if (on==EX_ON_UP) {
     dir=StrNew(w->path);
     *StrLastOcc(dir,"/")=0;
     if (StrLen(dir)<3) CatPrint(dir,"/"); //"C:" had the root's slash before
@@ -388,6 +472,9 @@ U0 ExDropped(CExplorer *w)
       dst=FMJoin(dir,StrLastOcc(src,"/")+1);
       FMTransfer(src,dst,i==1);
       Free(dst);
+      if (on==EX_ON_HERE && TaskValidate(w->drop_task) && w->drop_task->task_num==w->drop_num &&
+	    w->drop_task->draw_it==&ExDraw)
+	TaskMsg(w->drop_task,0,MSG_KEY_DOWN,'g',0,0);	//Show it there
     }
   }
   Free(dir);
@@ -567,6 +654,7 @@ public U0 Explorer()
   Fs->win_inhibit=old_inhibit;
   Fs->draw_it=NULL;
   Refresh;
+  if (ex_drag_task==Fs) ex_drag_task=NULL;
   Fs->user_data=old_data;
   Fs->put_doc=put;
   Fs->display_doc=display;
@@ -578,5 +666,6 @@ public U0 Explorer()
   Free(w.items);
   Free(w.path);
   Free(w.clip);
+  Free(w.drop_dir);
   while (w.depth) Free(w.history[--w.depth]);
 }

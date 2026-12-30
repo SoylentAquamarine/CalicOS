@@ -400,6 +400,18 @@ I64 wf_options_what=0;	//WFO_*: what was chosen there
 #define WFO_BACK	0
 #define WFO_TEXT	1
 #define WFO_STANDARD	2
+#define WFO_TALL	3
+#define WFO_KEEP	4
+//How new terminals and help pages look. Saved with Tools > Use for New Windows.
+I64 wf_new_attr=WHITE<<4|BLUE;	//Background and text colour
+Bool wf_new_tall=TRUE;		//Larger text, see WinTall
+
+U8 *WinNewLook()
+{//Calico C text that gives the task running it that look, for User(). Free it.
+  if (wf_new_tall)
+    return MStrPrint("Fs->text_attr=%d;LBts(&Fs->display_flags,DISPLAYf_TALL_TEXT);",wf_new_attr);
+  return MStrPrint("Fs->text_attr=%d;",wf_new_attr);
+}
 
 //Help pages of running programs, for the Help menu (see ProgHelp)
 #define WF_HELP_N	32
@@ -441,8 +453,10 @@ public U0 ProgHelp(U8 *filename=NULL)
 
 U0 WFHelpOpen(U8 *file)
 {//A task of its own: the window manager can't wait. The page gets its own window.
-  User("WinBorder(ON);WinHorz(17,75);WinVert(10,46);Fs->title_src=TTS_LOCKED_CONST;"
-	"StrCpy(Fs->task_title,\"Help\");DocClear;Type(\"%s\");DocTop;View;Exit;\n",file);
+  U8 *look=WinNewLook;
+  User("WinBorder(ON);WinHorz(17,75);WinVert(10,46);Fs->title_src=TTS_LOCKED_CONST;%s"
+	"StrCpy(Fs->task_title,\"Help\");DocClear;Type(\"%s\");DocTop;View;Exit;\n",look,file);
+  Free(look);
   Free(file);
 }
 
@@ -593,9 +607,9 @@ I64 WFRowAt(CTask *task,I64 x,I64 y)
 U0 WinFrameDraw(CTask *task)
 {//Called by GrUpdateTaskWin for each bordered window, 30 times a second.
   CDC *dc;
-  I64 pl,pr,pt,pb,sx,sy,w,h,c,bx,i,y0;
+  I64 pl,pr,pt,pb,sx,sy,w,h,c,bx,i,n,y0;
   I64 old_flags=GetRFlags;
-  U8 st[STR_LEN],top[STR_LEN];
+  U8 st[STR_LEN],top[STR_LEN],tt[STR_LEN];
   pt=task->win_top;	//Room for the frame: on screen, above the desktop's taskbar (4 rows).
   pb=task->win_bottom;
   if (pt<wf_top || pb>TEXT_ROWS-5-wf_bot) {
@@ -653,8 +667,10 @@ U0 WinFrameDraw(CTask *task)
   WFBevel(dc,5,4,18,15);
   for (i=0;i<3;i++)
     WFBox(dc,9,7+i*4,10,2,BLACK);
-  dc->color=WHITE;
-  WFPrint(dc,28,8,task->task_title,(w-28-WF_BTNS_W)/FONT_WIDTH);
+  n=MinI64(STR_LEN-1,GrSmoothFit(task->task_title,w-32-WF_BTNS_W));
+  MemCpy(tt,task->task_title,n);
+  tt[n]=0;
+  GrSmooth(dc,28,4,tt,WHITE);
   for (i=0;i<3;i++) {		//minimise, maximise, close
     bx=w-4-(3-i)*WF_BTN_STEP;
     WFBox(dc,bx,4,WF_BTN_W,WF_BTN_H,LTGRAY);
@@ -1122,6 +1138,14 @@ Bool WMDropFill(CTask *task,I64 row,I64 grp)
     WMDropAdd(WMD_OPTIONS,"Background Colour...");
     if (d=WMDropAdd(WMD_OPTIONS,"Text Colour...")) d->arg1=WFO_TEXT;
     if (d=WMDropAdd(WMD_OPTIONS,"Standard Colours")) d->arg1=WFO_STANDARD;
+    if (DocPut(task) && !task->draw_it) {	//Text it shows itself: see WinTall
+      if (d=WMDropAdd(WMD_OPTIONS,"Larger Text")) {
+	d->arg1=WFO_TALL;
+	d->checked=Bt(&task->display_flags,DISPLAYf_TALL_TEXT);
+      }
+      WMDropAdd(WMD_LINE,"");
+      if (d=WMDropAdd(WMD_OPTIONS,"Use for New Windows")) d->arg1=WFO_KEEP;
+    }
   } else if (grp==WFG_HELP) {
     if (WFHelpFile(task)) {
       WMDropAdd(WMD_HELP,"Help on This Program");
@@ -1248,7 +1272,7 @@ U0 WinFrameMenu(CTask *task,I64 row)
   }
   else if (d->kind==WMD_OPTIONS && wf_options_fp) {
     wf_options_what=d->arg1;
-    Spawn(wf_options_fp,task,"Window colours");
+    Spawn(wf_options_fp,task,"Window options");
   }
 }
 

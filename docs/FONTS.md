@@ -21,7 +21,10 @@ address cells relative to the visible area.
 ## Larger text in the terminal
 
 The desktop's Terminal uses the same font, 8x16. View > Larger Text (Ctrl-E)
-switches a window between 8x16 and the old 8x8 letters. The window's flag is
+switches a window between 8x16 and the old 8x8 letters. So does Tools > Larger
+Text. Tools > Use for New Windows saves the window's size and colours, and new
+terminals and help pages open with them (`WinNewLook()`, `win_colours` and
+`win_large_text` in the settings file). The window's flag is
 `DISPLAYf_TALL_TEXT`. A line of the document takes two rows of the text layer:
 `ATTRF_TALL_TOP` and `ATTRF_TALL_BOTTOM` in each cell say which half to draw.
 While a program draws over its window (`Fs->draw_it`), its document goes back

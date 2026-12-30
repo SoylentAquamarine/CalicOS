@@ -5,12 +5,19 @@ Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 1
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 06:35)
+## Now (30 Dec 2026, 07:47)
 
-- **Step 9 of 18 running** (Sonnet): numbers, printing and memory must give the same results as the original
+- **Step 10 of 18 running** (Sonnet): files and the pager. SQLite reads and writes real database files, and undoes a half-finished change
 - **No database works yet.** The first working `SELECT` comes at step 13
 
 ## Log
+
+**30 Dec, 07:47. Step 9, the basics, finished** (66 minutes). Repeated by the main session with another seed: 13,360 cases, 0 differences from the original.
+- *Numbers and printing:* 7,478 number texts and bit patterns, 2,160 printed lines, all the same
+- *Memory:* 2,524 operations the same, nothing left over at the end. Deepest stack 3 KB of 257 KB
+- *The `42|0` bug* is repaired in all 87 places, and the converter refuses that form from now on
+- *Found in the Calico C compiler, not repaired:* a cast or `->` right after `++` or `--` moves the pointer by the wrong distance, and one form crashes the compiler. CalicOS's own source has no such place
+- *Slip found by the main session:* the saved Runtime.HC was older than the converter's. Made again, compiled and loaded
 
 **30 Dec, 06:35. Step 8, all of it compiles, finished** (51 minutes). Repeated by the main session.
 - *110,249 lines of Calico C* in src/System/Sqlite on the branch, all from the converter; running it again gives exactly the same files

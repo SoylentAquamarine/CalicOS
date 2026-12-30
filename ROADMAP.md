@@ -98,7 +98,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] One window template for everything: title bar with the three buttons, File / Tools / Help menus, status bar
    - [x] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text (30 Dec, in QEMU: letters twice as tall; View > Larger Text or Ctrl-E switches)
    - [x] Selecting text by dragging the mouse, in the terminal, the editor and other documents (30 Dec, in QEMU)
-   - [ ] Tools > Options in every window: background colour, font, font size and so on
+   - [~] Tools > Options in every window: background colour, font, font size and so on. Colours, text size and "Use for New Windows" (kept after a restart) work in QEMU since 30 Dec. Left: a choice of fonts; there is only one, in two sizes
    - [x] Start to an empty desktop: the CalicOS Tools window opens only when someone opens it
    - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (works in QEMU with BIOS and UEFI start-up; not yet seen on the HP or the MacBook)
    - [ ] Right-click context menus (Steve, 29 Dec): desktop, icons, title bars and taskbar open in QEMU; window commands and the terminal's own menu work too
@@ -111,12 +111,12 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] Found 28 Dec: Control Panel > Mouse draws the standard frame, but the settings themselves open as a separate old-style window at the top left, outside it. The program's window must be the standard window itself
    - [x] Each program in its own folder under ::/Programs, with its own help file there, opened from the program window's Help menu (30 December 2026, in QEMU): Budget, Time clock, Vocabulary quiz, Logic designer, Bridge builder, Ship builder, 3D model maker and Calico Music, all in Start > Programs. A program names its page with `ProgHelp`. The games stay in ::/Games and have no help pages yet
    - [x] Found 30 December 2026: the dictionary in the copy of TempleOS we started from was damaged like the pictures (every byte 5 missing), so most definitions were looked up in the wrong place. Restored from the original 5.03 disc, with the Stadium game's background and the tour scripts
-   - [ ] A simple file explorer, like the Windows one (in QEMU: browse, copy, overwrite question, move, delete, rename, folders with subfolders, drag and drop onto folders, drives and Up, copying from a CD, a folder of 3,000 files; not yet: dragging between two windows)
+   - [ ] A simple file explorer, like the Windows one (in QEMU: browse, copy, overwrite question, move, delete, rename, folders with subfolders, drag and drop onto folders, drives and Up, copying from a CD, a folder of 3,000 files, dragging between two Files windows)
    - [x] A USB drive icon on the desktop for each drive letter while a stick is in (29 Dec, in QEMU): at the right edge, gone when the stick is pulled; double-click or right-click opens it
    - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
    - [x] A cat on the Start button instead of the temple
 10a. [ ] **Video, as far as it goes without chip drivers** (Steve, 30 December 2026). Straight after the standard window, because both change the same drawing code. Doom and the Atari emulator need the colours. Steps in [docs/VIDEO.md](docs/VIDEO.md#steps-in-order).
-   - [ ] Full colour: check the test picture that already runs on the MacBook, then use it in the desktop, windows and icons. Old programs keep their 16 colours
+   - [~] Full colour: the test picture is checked, and the lettering of the desktop, taskbar and window titles uses it (30 Dec, in QEMU). So do the icons of the desktop, the Start menu and Files. Left: the icons in Settings and Hardware, and the rest of the windows. Old programs keep their 16 colours
    - [ ] Higher resolution everywhere, the HP included. A size that doesn't work goes back by itself
    - [ ] Faster screen updates: redraw only what changed, and measure it
    - [ ] The Display page in the Control Panel, with its help page. A new size takes a restart, and the page says so
@@ -131,6 +131,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 11a. [ ] **Grow Calico C** (was item 21; moved up on 29 December 2026, because SQLite and most of what follows need it). Old programs keep working exactly as before. One compiler change at a time, each tested by building the compiler with itself. See [docs/CALICO-C.md](docs/CALICO-C.md).
    - [ ] First the safety test: save the machine code of every original program, to compare after each change
    - [ ] `&&` and `||` that stop early everywhere. Today they do so only in conditions: `return p && p->x;` and `ok=a() && b();` always run both sides (measured 30 December 2026; it crashed the new desktop code). The places where it could do harm were rewritten as ifs. It changes what old programs do, so it needs the safety test first
+   - [ ] Repair (found 30 Dec): a cast or `->` right after `++` or `--` steps the pointer by the wrong size, without a warning: `*(p++)(I32 *)`, `(++q)->b`. `*(v[i]+=1)(I32 *)` crashes the compiler. Examples in `tools/tests/sqlite/CastStep.HC` on the SQLite branch
    - [ ] The small missing pieces (step 1 there), then the larger ones (step 2). C mode (step 3) is paused with item 11
    - [ ] [For safety](docs/CALICO-C.md#for-safety): programs say what they need, and arrays that know their length
    - [ ] The UEFI loader, M7 and M8 (M4 to M6 done 30 Dec 2026): see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns

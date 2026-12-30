@@ -1,14 +1,40 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 06:47)
+## Now (30 Dec 2026, 08:26)
 
-- **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-77eda90`, 19 of 19 checks); and did Memory open on the HP?
-- **Running in agents:** SQLite step 9, UEFI loader step M7 (images start with our own loader)
+- **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image (`calicos-c7e838d`, with the larger text and mouse selection, 19 of 19 checks); and did Memory open on the HP?
+- **Running in agents:** SQLite step 10, UEFI loader step M7 (images start with our own loader)
+- **Being built and tested:** a new stick image from main, to replace `calicos-c7e838d`
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 08:26. Icons in full colour merged,** with the Start menu repair in the same build. 20 of 20 checks, UEFI tests passed.
+- *What:* desktop, Start menu, USB stick, and folders and files in Files. Same shapes, shaded. An old BIOS start keeps the 16-colour ones. Code: `src/System/Adam/Gr/GrIcons.HC` and `CDIcon32` in Classic.HC
+- *Cost in QEMU:* a screen update with nothing changed went from about 0.16 to 0.42 ms, of 33 ms. No dots are redrawn on a still desktop
+- *Left:* the icons in Settings and Hardware; the USB stick icon was not looked at
+
+**30 Dec, 08:17. My mistake, repaired: the Start menu had no text.** In main from 77c5178 to 9f55981, a few minutes; in no stick image.
+- *Cause:* the new smooth lettering skipped every place with a window over it, also for menus that are drawn in front of the windows
+- *Why it got through:* I never opened the Start menu in my own look, and the 19 checks don't look at it. Found while trying the new icons
+- *Repair:* seen working in QEMU (Start menu, submenu, Shut Down box). Its full build is running with the icons
+- *New check:* `text-in-front`, the 20th. It fails with the fault put back and passes with the repair
+- *Time lost:* the stick image being built had the fault and was stopped. A VM left over from it kept the UEFI job waiting for about two minutes
+
+**30 Dec, 08:11. Smooth lettering merged,** the first use of full colour on the desktop. 19 of 19 checks, UEFI tests passed.
+- *What:* icon names, taskbar, Start menu and window titles mix their edges with what is behind them. On an old BIOS start the edges stay as they were. The font is now shared code: `src/System/Adam/Gr/GrFont.HC`
+- *Cost:* on a still desktop, 60 updates in a row had no changed full-colour rows
+- *Fault found and fixed:* on UEFI every screen capture was completely black (307,200 of 307,200 dots), because it read a picture that only VGA fills in
+- *Slip:* my first count of changed rows could not have seen any; counted again inside the update
+- *Left:* menus, the bottom line and text inside windows still use the 8x8 font; the bottom line is too low for the smooth one
+
+**30 Dec, 08:05. Dragging between two Files windows merged.** 19 of 19 checks, UEFI tests passed.
+- *By hand in QEMU:* onto the other window, a folder in it, a drive letter in the same window, the desktop (nothing happens), Cancel. A copied file was the same byte for byte. Not tried by hand: Move, and the other window's Up button and drive letters
+- *Slip:* one of my test clicks hit Move here and moved the test VM's System folder. Only a throwaway disk
+
+**30 Dec, 07:05. Tools menu: text size, and choices kept for new windows** (item 10). Colours and size of new terminals and help pages are saved; tried in QEMU with a restart. 19 of 19 checks and the UEFI tests pass. Not in the stick image c7e838d
 
 **30 Dec, 06:47. M6 merged; Calico C is 0.7.** Our own loader starts CalicOS to the desktop in QEMU. On the version combined with main: 19 of 19 checks, compiler repairs, loader tests 134, 141 and 49, all passed. Images still start with the C loader until M7
 
