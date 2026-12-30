@@ -24,7 +24,8 @@ Bool (*l_stor_init)(CUsbDev *d)=NULL; //UsbStorInit, defined after this file
 
 U32 *LAlloc(I64 size,I64 align)
 {
-  return CAllocAligned(size,align);
+//From the code heap, always below 2 GiB: these controllers have 32-bit addresses.
+  return CAllocAligned(size,align,Fs->code_heap);
 }
 
 I64 LPhys(U8 *p)
@@ -55,7 +56,7 @@ U0 ETdSet(U32 *t,U32 *next,I64 pid,U8 *buf,I64 len,I64 tog)
 
 U32 *EQhNew(CUsbLHc *h,CUsbDev *d,I64 ep,I64 mps,Bool ctl,Bool intr)
 {
-  U32 *q=LAlloc(128,64);
+  U32 *q=LAlloc(128,128); //Not across a page
   I64 eps_=2;
   if (d->speed==1) eps_=0;
   if (d->speed==2) eps_=1;
@@ -83,23 +84,36 @@ U32 *EQhNew(CUsbLHc *h,CUsbDev *d,I64 ep,I64 mps,Bool ctl,Bool intr)
   return q;
 }
 
-Bool ERun(U32 *q,U32 *first,U32 *last,F64 secs)
-{//Start a qTD chain on an idle QH and wait for it.
+Bool ERun(CUsbDev *d,U32 *q,U32 *first,U32 *last,F64 secs,Bool bulk=FALSE)
+{//Start a qTD chain on an idle QH and wait for it. bulk: a short packet ends the chain early.
   I64 n=secs*10000;
+  U32 *t;
+  U8 *op=d->lhc->op;
   F64 end=UsbWaitEnd(secs);
   q[6]&=0x80000000; //Keep the data toggle, clear the status
+  q[5]=1;
   q[4]=LPhys(first);
   while (n-->0) {
     if (q[6]&0x40 || last[2]&0x40)
       return FALSE;
     if (!(last[2]&0x80))
       return TRUE;
+    if (bulk)
+      for (t=first;t!=last;t+=16)
+	if (!(t[2]&0x80) && t[2]>>16&0x7FFF)
+	  return TRUE;
     if (!UsbPause(end,&n)) break;
   }
   UsbLog("EHCI transfer timeout, token %08X\n",last[2]);
   usb_l_timeout=TRUE;
+//The controller may be working on it right now: stop its list before changing the queue.
+  XWr(op,0,XRd(op,0)&~0x20);
+  XWait(op,4,0x8000,0,0.05);
   q[4]=1;
+  q[5]=1;
   q[6]&=~0x80;
+  XWr(op,0,XRd(op,0)|0x20);
+  XWait(op,4,0x8000,0x8000,0.05);
   return FALSE;
 }
 
@@ -115,11 +129,12 @@ Bool ECtl(CUsbDev *d,U8 *s,U8 *b,I64 len,Bool in)
   }
   ETdSet(t2,NULL,spid,NULL,0,1);
   ETdSet(t0,nx,2,s,8,0);
-  return ERun(d->q_ctl,t0,t2,3.0);
+  return ERun(d,d->q_ctl,t0,t2,3.0);
 }
 
 Bool EBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
-{//qTDs of 16 KiB: d->buf is 64 KiB aligned.
+{//qTDs of 16 KiB: d->buf is 64 KiB aligned. After a short packet the controller would go on
+//with the next qTD and put the disk's status there as data: e_stop, which never runs, ends it.
   U32 *t,*q=d->q_out;
   I64 i,n=(len+0x3FFF)/0x4000,l,pid=0;
   if (!n) n=1;
@@ -135,8 +150,13 @@ Bool EBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
       ETdSet(t,t+16,pid,buf+i*0x4000,l,0);
     else
       ETdSet(t,NULL,pid,buf+i*0x4000,l,0);
+    if (in) t[1]=LPhys(d->lhc->e_stop);
   }
-  return ERun(q,d->t_pool,d->t_pool+(n-1)*16,5.0);
+  if (!ERun(d,q,d->t_pool,d->t_pool+(n-1)*16,5.0,TRUE))
+    return FALSE;
+  for (i=0;i<n;i++)
+    usb_left+=d->t_pool[i*16+2]>>16&0x7FFF;
+  return TRUE;
 }
 
 U0 EIntrQue(U32 *q,U32 *t,U8 *buf,I64 len)
@@ -194,13 +214,17 @@ Bool EhciInit(CUsbLHc *h)
     UsbLog("EHCI reset failed\n");
     return FALSE;
   }
-  h->async=LAlloc(128,64); //Head of the async ring: never executes
+  h->e_stop=LAlloc(64,64);
+  h->e_stop[0]=1;
+  h->e_stop[1]=1;
+  h->e_stop[2]=0x40; //Halted
+  h->async=LAlloc(128,128); //Head of the async ring: never executes
   h->async[0]=LPhys(h->async)|2;
   h->async[1]=1<<15;
   h->async[4]=1;
   h->async[5]=1;
   h->async[6]=0x40;
-  h->periodic=LAlloc(128,64); //Every frame starts here: never executes
+  h->periodic=LAlloc(128,128); //Every frame starts here: never executes
   h->periodic[0]=1;
   h->periodic[4]=1;
   h->periodic[5]=1;
@@ -341,12 +365,17 @@ Bool OBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
     t=d->t_pool+i*8;
     l=len-i*0x1000;
     if (l>0x1000) l=0x1000;
-    if (i+1<n)
+    if (i+1<n) {
       OTdSet(t,t+8,dp,buf+i*0x1000,l,0);
-    else
+      t[0]&=~(1<<18); //A short packet stops here, or the status would land in the next TD
+    } else
       OTdSet(t,tail,dp,buf+i*0x1000,l,0);
   }
-  return ORun(d->lhc,e,d->t_pool,4,5.0);
+  if (!ORun(d->lhc,e,d->t_pool,4,5.0))
+    return FALSE;
+  if (len && t[1])
+    usb_left=t[3]-t[1]+1;
+  return TRUE;
 }
 
 U0 OIntrQue(U32 *e,U32 *t,U8 *buf,I64 len)
@@ -533,6 +562,9 @@ Bool UBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
   i=UWait(d->lhc->async,t,n,5.0,&sh);
   if (i<0) return FALSE;
   *tg^=i&1;
+  usb_left=len;
+  for (n=0;n<i;n++)
+    usb_left-=(t[n*8+1]+1)&0x7FF;
   return TRUE;
 }
 
@@ -1041,7 +1073,7 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
   d->speed=speed;
   d->tt_hub=tt_hub;
   d->tt_port=tt_port;
-  d->ctl=LAlloc(1024,64);
+  d->ctl=LAlloc(1024,1024);
   LPoolNew(d,L_POOL_CTL);
   d->mps0=8;
   if (speed==3) d->mps0=64;

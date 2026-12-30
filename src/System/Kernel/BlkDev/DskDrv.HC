@@ -1,10 +1,17 @@
 Bool DrvLock(CDrv *dv)
 {//Make this task have exclusive access to drv & BlkDev.
+  CBlkDev *bd;
   DrvChk(dv);
-  BlkDevLock(dv->bd);
+  bd=dv->bd;
+  BlkDevLock(bd);
   if (!Bt(&dv->locked_flags,DVlf_LOCKED) || dv->owning_task!=Fs) {
     while (LBts(&dv->locked_flags,DVlf_LOCKED))
       Yield;
+    if (dv->dv_signature!=DRV_SIGNATURE_VAL || dv->bd!=bd) {//Unplugged while we waited
+      LBtr(&dv->locked_flags,DVlf_LOCKED);
+      BlkDevUnlock(bd);
+      throw('Drv');
+    }
     dv->owning_task=Fs;
     return TRUE;
   } else
@@ -12,8 +19,9 @@ Bool DrvLock(CDrv *dv)
 }
 
 Bool DrvUnlock(CDrv *dv,Bool rst=FALSE)
-{//Release exclusive lock on access to drv & BlkDev.
-  DrvChk(dv);
+{//Release exclusive lock on access to drv & BlkDev. No exception if it is gone, see BlkDevUnlock.
+  if (!DrvChk(dv,FALSE))
+    return FALSE;
   if (Bt(&dv->locked_flags,DVlf_LOCKED) && dv->owning_task==Fs) {
     BlkDevUnlock(dv->bd,rst);
     dv->owning_task=NULL;
