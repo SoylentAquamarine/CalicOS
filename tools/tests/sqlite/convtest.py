@@ -25,13 +25,19 @@ def yardstick(ref, folder):
     if hashlib.sha256(open(src, 'rb').read()).hexdigest() != SHA:
         sys.exit('convtest: not the pinned sqlite3.c')
     lib = os.path.join(folder, 'libyard.so')
+    # static functions the tests call
+    static = ('strHash', 'kahanBabuskaNeumaierStep')
     if os.path.exists(lib):
-        return lib
+        names = subprocess.run(['nm', '-D', '--defined-only', lib], capture_output=True,
+                               text=True, check=True).stdout.split()
+        if all(x in names for x in static):
+            return lib
     os.makedirs(folder, exist_ok=True)
     obj = os.path.join(folder, 'yard.o')
     subprocess.run(['clang', '-c', '-O0', '-fPIC', '-DSQLITE_PRIVATE=', '-o', obj, src]
                    + ['-D' + o for o in OPTIONS], check=True, cwd=folder)
-    subprocess.run(['objcopy', '--globalize-symbol=strHash', obj], check=True)
+    subprocess.run(['objcopy'] + ['--globalize-symbol=' + x for x in static] + [obj],
+                   check=True)
     # With these options the single-file source leaves some functions of left-out features
     # undeclared to the linker (virtual tables, and the OS layer of OS_OTHER). None is called
     # by what is tested: give each the address 0.

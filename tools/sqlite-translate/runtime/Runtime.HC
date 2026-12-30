@@ -74,6 +74,29 @@ U64 SqF64ToU64(F64 f)
   return i+0x8000000000000000;
 }
 
+//---- the x87 control word
+//SQLite expects F64 results rounded to 53 bits, as on the machines it usually runs on.
+//CalicOS starts every task with 64 bits, which differs in the last bit now and then (probe P11,
+//and test basics.py). The kernel keeps the word per task (FXSAVE, Sched.HC), so changing it
+//does not reach other tasks. Every entry into SQLite that may calculate must do
+//
+//    U16 cw=SqFpuEnter; ... SqFpuLeave(cw);
+//
+//and restore it on a throw as well. What can go wrong: a callback into the caller's own code
+//runs at 53 bits, and a missing SqFpuLeave() leaves the task there.
+
+U16 SqFpuEnter()
+{//Round to 53 bits (precision field, bits 8 and 9, = 2). Returns the word to put back.
+  U16 old=Fstcw;
+  Fldcw(old&0xFCFF|0x200);
+  return old;
+}
+
+U0 SqFpuLeave(U16 old)
+{
+  Fldcw(old);
+}
+
 //---- comparing F64 as C does: Calico C finds nan==nan, nan<1, nan>1 and (against a constant) -0.0<0.0 true
 
 I64 SqFNaN(F64 a)
