@@ -11,13 +11,18 @@
 
 ## Log
 
+**30 Dec, 02:00. Both USB bugs: one fixed, one being built.**
+- *USB 3 start:* fixed and tested in QEMU with a USB 3 and a USB 2 stick. Not tried on a real USB 3 stick
+- *The HP's crash is now reproduced in QEMU,* with an image of 28 December on the first USB port and the new one started from the second: same address (DB48), same registers, same warnings
+- *Fix written:* with more than one USB disk, the kernel takes the one whose `Kernel.BIN.C` has its own compile time. That is how the original TempleOS recognised its DVD. Being built, not tested yet
+
 **30 Dec, 01:55. The HP's Memory crash: cause found.** Mixed versions, not a fault in the report or the drive table.
 - *What happened:* the HP has two USB disks: Steve's stick, and a 248 GB USB 3 disk with a CalicOS from 28 December. The loader took the kernel from the stick. The kernel then used the first USB disk it found as C, and that was the other one. So a new kernel ran with old system files, the old Memory report among them
 - *Why it crashed:* the kernel's drive record (`CDrv`) grew from A0 to F0 bytes on 29 December. The old report still stepped through the table by A0. Calculated: it counts two blocks, then takes drive D's partition number, 1, as an address. That is the photo, number for number
 - *How it was found:* the stick came back with no start-up log, only the loader's lines. The HP, back on its own disk, lists the second USB disk, and its `KernelA.HH` has the short record
 - *Correction to the entry below:* the drive table was not damaged
 - *Consequence:* nothing seen on the HP in that start says anything about the new version, except that its kernel starts
-- *Plan:* the kernel looks for the disk whose `Kernel.BIN.C` is the one now running, and uses that one. In Calico C. Test in QEMU with two USB disks, new and old, in both orders. Not started
+- *Plan:* the kernel looks for the disk whose `Kernel.BIN.C` is the one now running, and uses that one. In Calico C. Test in QEMU with two USB disks, new and old, in both orders. Started, see above
 
 
 **30 Dec, 01:45. The HP's Memory crash: place found, cause not yet.** By the main session, from the registers in Steve's photo.
