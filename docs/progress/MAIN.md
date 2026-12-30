@@ -1,15 +1,22 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 11:49)
+## Now (30 Dec 2026, 11:55)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 11 (B-trees)
-- **Working on:** item 10, a second font (written, in the full test)
+- **Working on:** Calico C, a pointer kept in register R12 (repaired, in the full compiler tests)
 - **Next here:** the rest of 10a, then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer
 
 ## Log
+
+**30 Dec, 11:55. Calico C: a pointer in register R12 repaired, in the full test.** Every use of one went to a wrong address; the new test hung the system with the old compiler. R13, which I had suspected too, was right.
+- *Found by the new test:* `++*p` and `--*p` move the pointer instead of changing the value, as in the original TempleOS compiler. Not repaired yet. SQLite's converter already avoids it
+- *A hole in our tests:* the compiler test said "all passed" when it had stopped halfway. It now has to reach its last line
+
+**30 Dec, 11:55. The second font merged.** 22 of 22 checks, UEFI tests.
+- *Not tried:* the HP and the MacBook
 
 **30 Dec, 11:49. A second font for the larger text: written, in the full test.** Calico Light, drawn for CalicOS, with thin strokes. Tools > Light Letters Everywhere switches every window at once and is kept after a restart (tried in QEMU). One choice for the whole screen: a cell of the text layer has no bit left for a font per window.
 - *Time lost, about 3 minutes, my mistake:* the test disk was a plain build image, which can't start in the virtual machine without a small change
