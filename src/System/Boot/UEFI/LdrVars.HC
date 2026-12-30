@@ -263,7 +263,7 @@ U0 LdrBootList()
   part=PathPartition(dev);
   len=PathLen(self->FilePath,1);
   if (!part || !len) {
-    LdrPuts(L"\nBoot entry: no partition path");
+    LdrPuts(L"\nBoot0080: no partition path");
     return;
   }
   n=BootOption(opt,part,self->FilePath,len);
@@ -295,16 +295,20 @@ U0 LdrBootList()
   if (apple)
     cnt=0;
   else if (cnt && ord[0]==num) {
-    LdrPuts(L"\nBootOrder: ours is first already");
+    LdrPuts(L"\nBootOrder: ");
+    LdrPuts(nm+4);
+    LdrPuts(L" is first already");
     return;
   }
   n=BootFirst(ord,cnt,num);
-  if (LdrVarSet(L"BootOrder",2*(n+1),ord))
+  if (LdrVarSet(L"BootOrder",2*(n+1),ord)) {
     LdrPuts(L"\nBootOrder: not saved");
-  else if (n)
-    LdrPuts(L"\nBootOrder: ours first, the others kept");
-  else
-    LdrPuts(L"\nBootOrder: ours only");
+    return;
+  }
+  LdrPuts(L"\nBootOrder: ");
+  LdrPuts(nm+4);
+  if (n)
+    LdrPuts(L" first, the others kept");
 }
 
 U0 LdrAppleClearOne(CHAR16 *name)

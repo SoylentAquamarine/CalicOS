@@ -174,8 +174,19 @@ CASES = {
     "pc-list": Case("2", mock=(0, PC_OLD), want=["Windows Boot Manager", "Gr?b", "(missing)",
                                                  "BootOrder: 0080 first, the others kept"]),
     "pc-empty": Case("2", mock=(0, b""), want=["BootOrder: none", "\nBootOrder: 0080\n"]),
-    "pc-denied": Case("2", mock=(DENY, PC_OLD), want=["Boot0080: not saved",
-                                                     "BootOrder: not saved"]),
+    "pc-denied": Case("2", mock=(DENY, PC_OLD), want=["Boot0080: not saved"],
+                      not_want=["\nBootOrder: 0"]),
+    # 0080 is another system's: it stays, and ours takes the next number.
+    "pc-taken": Case("2", mock=(0, order(0x80, 3) + var("Boot0080", option("Fedora"))
+                                + var("Boot0003", option("Windows Boot Manager"))),
+                     want=["Boot0081: saved CalicOS", "BootOrder: 0081 first, the others kept"],
+                     not_want=["Boot0080: saved"]),
+    # Ours from an earlier install, with another partition: used again, not a second one.
+    "pc-reinstalled": Case("2", mock=(0, order(3, 0x82) + var("Boot0082", option("CalicOS"))
+                                      + var("Boot0080", option("Fedora"))
+                                      + var("Boot0003", option("Windows Boot Manager"))),
+                           want=["Boot0082: saved CalicOS",
+                                 "BootOrder: 0082 first, the others kept"]),
     "pc-unreadable": Case("2", mock=(ORDER_BAD, PC_OLD),
                           want=["BootOrder not readable: left alone"], not_want=["Boot0080:"]),
     "pc-too-many": Case("2", mock=(0, order(*range(65))),
