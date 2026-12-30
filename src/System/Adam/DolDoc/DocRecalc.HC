@@ -1200,6 +1200,8 @@ rc_skip:
 	  i=TEXT_ROWS-1;
 	WinVert(top,i,win_task);
       } else {
+	DocPopUpPlace(doc,win_task,MaxI64(doc->max_x-doc->min_x,28),
+	      (doc->max_y-doc->min_y)*(tall+1)+tall,&left,&top);
 	if (left<1)
 	  left=1;
 	i=left+MaxI64(doc->max_x-doc->min_x,28);	//Room for the title and the menu row

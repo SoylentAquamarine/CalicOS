@@ -219,7 +219,7 @@ public U0 Console()
   else {
     look=WinNewLook;
     con_pos=0;		//Show everything the log still has
-    con_task=User("WinBorder(ON);WinHorz(3,TEXT_COLS-4);WinVert(8,TEXT_ROWS-12);%s"
+    con_task=User("WinBorder(ON);WinSize(3,76,8,48);%s"
 	  "WinTitle(\"Messages and console\");DocClear;\n",look);
     con_num=con_task->task_num;
     con_asked=0;
@@ -240,7 +240,7 @@ U0 CtrlAltTerm(I64)
 {//A terminal with the same look and title as Start > Terminal. Before this file is loaded,
 //the kernel's plain one answers the key.
   U8 *look=WinNewLook;
-  User("WinBorder(ON);%sWinTitle(\"Terminal\");DocClear;"
+  User("WinBorder(ON);WinSize(15,71,4,47);%sWinTitle(\"Terminal\");DocClear;"
 	"Type(\"::/System/Help/Start.DD\");Dir;\n",look);
   Free(look);
 }
