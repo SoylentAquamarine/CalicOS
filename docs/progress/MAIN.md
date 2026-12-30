@@ -5,7 +5,8 @@
 - **The installer is repaired in main, but not on the SanDisk.** Don't install from a stick written before now onto a computer with data on it
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory. And: may the SanDisk be erased and written with today's version first?
 - **Running in agents:** SQLite, repairs to its file layer
-- **Next here:** 9b step 2 (safe swap); the rest of 10a; then the rest of 10b (renaming)
+- **Being designed:** 9b step 2, replacing kernel and system folder together, with going back (branch `claude/swap`). Codex checks the draft before any code is written
+- **Next here:** the rest of 10a; then the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec, today's USB and installer repairs above all
 
