@@ -55,15 +55,15 @@ Planning only. No source changes, repository rename or final logo approval are i
 
 ## Calico C
 
-The language of CalicOS. **Version 1.0 is a direct copy of HolyC as it is in TempleOS 5.03**: only the name is different. What we add later starts at version 1.1, and everything written in HolyC keeps working.
+The language of CalicOS. **Version 0.1 is a direct copy of HolyC as it is in TempleOS 5.03**: only the name is different. What we add gets the next numbers, listed in the [compiler changelog](docs/CALICO-C-CHANGELOG.md) (Steve, 29 December 2026: keep the changelog's numbers), and everything written in HolyC keeps working.
 
 - [x] Change the name in this project: documents, website, comments, the desktop and the SSH greeting (28 December 2026)
 - Review terminology in `src/System/Help` and the compiler directly. Preserve embedded pictures when editing document text.
-- [ ] The compiler can say its version: Calico C 1.0
+- [ ] The compiler can say its version, the same number as the newest entry in the changelog
 - [ ] Change the code names inside the compiler together with the other internal renames, not before
 - [ ] Suggested, not decided: new files end in `.TC`. Files ending in `.HC` go on working without a change. Nothing old is renamed
 - [ ] **Always give credit:** the About page and the language guide say that Calico C is based on HolyC, made by Terry A. Davis for TempleOS. Historical texts and TempleOS's own programs keep the word HolyC
-- [ ] Before version 1.1, write down what HolyC is today and make a test for it, so every addition is checked against the old programs
+- [ ] Before the first language addition, write down what HolyC is today and make a test for it, so every addition is checked against the old programs
 - [ ] What is added, and in which order: [docs/CALICO-C.md](docs/CALICO-C.md)
 - [ ] Each addition gets a page in the guide: what it does, why, and an example
 

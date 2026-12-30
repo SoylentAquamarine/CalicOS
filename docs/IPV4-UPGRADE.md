@@ -1,6 +1,6 @@
 # IPv4 networking upgrade plan
 
-Status: proposed — 29 December 2026. Documentation only; no implementation authorized by this plan.
+Status: approved by Steve, 29 December 2026, as roadmap item 15a. Phase 1 comes before the web browser. Phase 4 stays optional and for later. Not started.
 
 ## Goals and scope
 
