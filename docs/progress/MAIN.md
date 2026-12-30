@@ -3,12 +3,19 @@
 ## Now (30 Dec 2026, 02:08)
 
 - **Waiting for Steve:** did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M3, FAT check, UDF discs, packet viewer, SQLite steps 1 to 4
+- **Running in agents:** UDF discs, packet viewer, SQLite steps 1 to 4. **Next:** UEFI loader step M4, after M3 is merged
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 03:29. Two more agent jobs finished, being tested together before they are merged:** UEFI loader step M3 (Opus, 49 minutes) and the FAT disk checker (Sonnet, 68 minutes). Code of both read by the main session; M3's own 23 tests repeated, all pass
+- *M3:* UTF-16 text and firmware tables in Calico C, for UEFI programs only. Works in QEMU's firmware, never tried on a real PC
+- *Old compiler bug found by M3:* array sizes were also multiplied into a saved register of the calling function. No known harm so far; fixed. ARM64 and SQLite need the fix too
+- *`DiskCheck('C')`:* reads only, 71 test volumes give the expected result, agrees with `fsck.fat`
+- *Found by the checker:* on a freshly built disk, `/etc`, `/Logs` and `/0000Boot` have a wrong '..' entry. Harmless. Most likely from the older starter kernel in `bootstrap/`: today's code does it right. Goes away when that kernel is renewed
+- *Unexplained:* one build stopped in stage 1 at "Uncompressing Dictionary"; the same step passed when repeated
 
 **30 Dec, 03:04. Automatic tests finished and merged:** `python3 tools/qemu/smoke.py IMAGE.raw`, 18 checks in 74 s with two virtual PCs. Files, FAT12/16, ext2/3/4, ISO 9660, disk and memory reports, EFI programs, start from USB 2 and USB 3 sticks. By a Sonnet agent in 40 minutes; code read and run again by the main session
 - *Proof that it finds faults:* the image from before the USB 3 fix fails on USB 3 and passes on USB 2; the fixed image passes both
