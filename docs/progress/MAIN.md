@@ -3,12 +3,15 @@
 ## Now (30 Dec 2026, 02:08)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M4, UDF discs, SQLite step 6, repair of Calico C faults. **Being tested:** packet viewer
+- **Running in agents:** UEFI loader step M4, UDF discs, SQLite step 6, repair of Calico C faults.
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages; drag and drop in Files
 
 ## Log
+
+**30 Dec, 04:19. Packet viewer merged into main.** Build with today's main passes 19 of 19 checks. Tried with the mouse by the main session, which the agent hadn't: opened from the Start menu, Start, Stop, Clear, Open, Save, File menu, choosing a packet, filter, taskbar, close. All work. Not on real hardware
+- *Seen while testing:* a long window title ran over the edge of its taskbar button. Fixed: only what fits is shown. Tried in QEMU with wide and narrow letters
 
 **30 Dec, 04:10. Repair job for Calico C started** (Opus, branch `claude/ccfix`). The SQLite language probe showed faults that touch every program: wrong last digits in decimal numbers such as 122.1, `1.0e+15` read as 16, function addresses in tables of compiled files wrong (calling one hangs), a structure passed by value arrives wrong without a message. All old, from TempleOS. Seen in the code by the main session for the first two
 - *Also in this job:* zeros in the compiler's unused gaps, so that two builds of the same source can be compared byte for byte

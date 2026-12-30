@@ -588,7 +588,7 @@ CTask *cdTasks[CD_TB_N];
 
 U0 CDTaskBtns(CDC *d)
 {
-  I64 j=0,n;
+  I64 j=0,n,w;
   CTask *task=sys_winmgr_task->next_task;
   U8 buf[16];
   MemSet(cdTasks,0,sizeof(cdTasks));
@@ -602,9 +602,11 @@ U0 CDTaskBtns(CDC *d)
     if (task=cdTasks[j]) {
       CDPanel(d,CD_TBX+j*(CD_TBW+4),CD_TBB,CD_TBW,24,task==sys_focus_task);
       n=0;
-      while (n<10 && task->task_title[n]) {
+      w=cdAdvance[CDGlyph(*task->task_title)];
+      while (n<15 && task->task_title[n] && w<=CD_TBW-10) {//As much of the title as fits the button
 	buf[n]=task->task_title[n];
 	n++;
+	w+=cdAdvance[CDGlyph(task->task_title[n])];
       }
       buf[n]=0;
       CDLabel(d,CD_TBX+j*(CD_TBW+4)+6,CD_TBB+4,buf,BLACK,FALSE);
