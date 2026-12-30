@@ -1,0 +1,3 @@
+Calico C functions that replace the converter's version by name: NAME.HC, first line
+//override NAME HASH (16 digits of the SHA-256 of the original function's text).
+None is needed for util, hash, bitvec, random, rowset and utf.

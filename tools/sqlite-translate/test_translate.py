@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Tests of the converter. SQLITE_REF names the reference folder (default
+~/sqlite-work/sqlite-ref); without it the tests that need it are skipped.
+
+The tests hold no piece of C: they name a function of the original and hold the expected
+Calico C (SQLite is public domain). That the output also behaves as the original does is
+tools/tests/sqlite/convtest.py's job.
+"""
+import io, os, sys, unittest
+from contextlib import redirect_stdout
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import ir                                                          # noqa: E402
+import translate                                                   # noqa: E402
+
+REF = os.path.expanduser(os.environ.get('SQLITE_REF', '~/sqlite-work/sqlite-ref'))
+
+# Without their comments. What each shows:
+# strHash: a narrow local that is changed keeps its exact width (noreg).
+# sqlite3HexToInt, pwr10to2: brackets between different kinds of operator.
+# sqlite3Utf8CharLen: (u8*)-1 must stay above every address in a signed comparison.
+EXPECTED = {
+    'strHash': """\
+U32 strHash(U8 *z)
+{
+  U32 noreg h = 0;
+  while (z[0]) {
+    h += 0xdf & *z++;
+    h *= 0x9e3779b1;
+  }
+  return h;
+}""",
+    'sqlite3HexToInt': """\
+U8 sqlite3HexToInt(I32 h)
+{
+  h += 9*(1 & (h >> 6));
+  return h & 0xf;
+}""",
+    'sqlite3VarintLen': """\
+I32 sqlite3VarintLen(U64 v)
+{
+  I64 i;
+  for (i = 1; (v >>= 7) != 0; i++) {
+  }
+  return i;
+}""",
+    'sqlite3AbsInt32': """\
+I32 sqlite3AbsInt32(I32 x)
+{
+  if (x >= 0) {
+    return x;
+  }
+  if (x == -0x80000000) {
+    return 0x7fffffff;
+  }
+  return -x;
+}""",
+    'sqlite3BitvecSize': """\
+U32 sqlite3BitvecSize(CBitvec *p)
+{
+  return p->iSize;
+}""",
+    'pwr10to2': """\
+I32 pwr10to2(I32 p)
+{
+  return (p*108853) >> 15;
+}""",
+    'sqlite3StrIHash': """\
+U8 sqlite3StrIHash(U8 *z)
+{
+  U8 noreg h = 0;
+  if (z == 0) {
+    return 0;
+  }
+  while (z[0]) {
+    h += sqlite3UpperToLower[z[0]];
+    z++;
+  }
+  return h;
+}""",
+    'sqlite3Utf8CharLen': """\
+I32 sqlite3Utf8CharLen(U8 *zIn, I32 nByte)
+{
+  I64 r = 0;
+  U8 *z = zIn;
+  U8 *zTerm;
+  if (nByte >= 0) {
+    zTerm = &z[nByte];
+  } else {
+    zTerm = 0x7FFFFFFFFFFFFFFF;
+  }
+  while (*z != 0 && z < zTerm) {
+    {
+      if (*z++ >= 192) {
+        while ((*z & 192) == 128) {
+          z++;
+        }
+      }
+    }
+    r++;
+  }
+  return r;
+}""",
+}
+
+
+def code(text):
+    """A translated function without comment lines."""
+    return '\n'.join(x for x in text.split('\n') if x.strip() and not x.strip().startswith('//'))
+
+
+def num(n):
+    return ('name', n)
+
+
+def bin_(op, a, b):
+    return ('bin', op, a, b)
+
+
+def to_x(e):
+    return [('expr', ('asg', '=', num('x'), e))]
+
+
+@unittest.skipUnless(os.path.isdir(REF), 'no reference folder (SQLITE_REF)')
+class Reference(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.setrecursionlimit(5000)
+        cls.t = translate.Translation(REF)
+        cls.functions = {c.spelling: (f, c) for f, c in cls.t.functions()}
+
+    def test_expected_text(self):
+        for name, want in EXPECTED.items():
+            with self.subTest(name):
+                self.assertEqual(code(self.t.convert(self.functions[name][1])[0]), want)
+
+    def test_small_files_translate(self):
+        files = {'util.c', 'hash.c', 'bitvec.c', 'random.c', 'rowset.c', 'utf.c'}
+        n = 0
+        for name, (f, c) in self.functions.items():
+            if os.path.basename(f) in files:
+                with self.subTest(name):
+                    self.t.convert(c)           # raises for anything it doesn't know
+                    n += 1
+        self.assertGreater(n, 90)
+
+    def test_whole_source(self):
+        """No tree may differ and the converter may not fail by itself; the count of what
+        it converts may only grow."""
+        out = io.StringIO()
+        with redirect_stdout(out):
+            translate.report(self.t)
+        text = out.getvalue()
+        self.assertNotIn('tree check', text)
+        self.assertNotIn('converter fault', text)
+        total, done = [int(x.split()[0]) for x in text.split('\n')[0].split(', ')[:2]]
+        self.assertEqual(total, 2087)
+        self.assertGreaterEqual(done, 2066)
+
+    def test_changed_original_stops_an_override(self):
+        self.t.overrides['strHash'] = ('0' * 16, '//override strHash\n')
+        try:
+            with self.assertRaises(SystemExit):
+                self.t.convert(self.functions['strHash'][1])
+        finally:
+            del self.t.overrides['strHash']
+
+
+class SelfCheck(unittest.TestCase):
+    """Reading the text back with Calico C's precedence: no reference needed."""
+
+    def check(self, text, expr):
+        return ir.check_body("{ %s }" % text, to_x(expr), ())
+
+    def test_written_text_reads_back(self):
+        a, b, c = num('a'), num('b'), num('c')
+        ops = ('+', '-', '*', '/', '%', '&', '|', '^', '<<', '>>', '<', '==', '!=', '&&', '||')
+        for p in ops:
+            for q in ops:
+                for e in (bin_(p, bin_(q, a, b), c), bin_(p, a, bin_(q, b, c))):
+                    with self.subTest(ir.show(e)):
+                        self.assertIsNone(self.check('x = %s;' % ir.show(e), e))
+
+    def test_c_reading_is_caught(self):
+        a, b, c = num('a'), num('b'), num('c')
+        # In C, a + b & c is (a + b) & c. Calico C takes & first.
+        self.assertIsNotNone(self.check('x = a + b & c;', bin_('&', bin_('+', a, b), c)))
+        self.assertIsNone(self.check('x = a + b & c;', bin_('+', a, bin_('&', b, c))))
+        # ++*p would be *(++p)
+        self.assertIsNotNone(self.check('x = ++*c;', ('un', '++', ('un', '*', c))))
+
+    def test_what_calico_c_reads_otherwise_is_refused(self):
+        e = bin_('<', bin_('<', num('a'), num('b')), num('c'))
+        self.assertIsNotNone(self.check('x = a < b < c;', e))
+
+
+if __name__ == '__main__':
+    unittest.main()

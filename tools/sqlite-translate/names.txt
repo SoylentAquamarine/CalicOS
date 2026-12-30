@@ -1,0 +1,2 @@
+# original struct tag or typedef name, and the Calico C class name it gets
+sqlite3_value CMem
