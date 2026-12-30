@@ -1,15 +1,22 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 11:26)
+## Now (30 Dec 2026, 11:34)
 
 - **Waiting for Steve:** the SanDisk into the HP, start from it (F9), open Start > System > Memory
 - **Running in agents:** SQLite step 10
-- **Working on:** item 10, readable letters in the menu row and the bottom line of every window
+- **Working on:** item 10, a help page for each of the 35 games (in the full test)
 - **Next here:** 10a (video without chip drivers) and the rest of 10b (renaming)
 - **10b has a clash to avoid:** Adam, Seth, RedSea and HolyC are in files that the ARM64 and SQLite branches change too. Best after those are merged, which needs Steve's word
 - **Not tested on real hardware:** everything merged since the evening of 29 Dec. Also open: the installer, most games' help pages
 
 ## Log
+
+**30 Dec, 11:34. Readable letters merged.** 22 of 22 checks, UEFI tests; the Packet Viewer's own test 36 of 36.
+- *Not tried:* the HP and the MacBook, and the BIOS start-up only through the automatic checks
+
+**30 Dec, 11:34. A help page for each of the 35 games: written.** F1 opens the page of the program in front. Games fill the screen and have no menus, so there was no other way to it. All 35 started once in QEMU with their page.
+- *Corrected before it went in:* five pages described the game wrongly at first (written from the menus alone); checked against the source
+- *Time lost:* about 3 minutes, my first round of starting all games closed its own terminal
 
 **30 Dec, 11:26. Readable letters nearly everywhere: written, in the full test.** Smooth letters in the menu row, opened menus, bottom line, Files, Control Panel, About and the desktop's windows. Larger letters in questions, forms, choosers, reports and the Packet Viewer. The Network page shows its menu in its own window.
 - *Found on the way:* a tall chooser and the window frame moved the window back and forth 30 times a second, so the frame was never drawn; the document now stays inside the frame's limits
