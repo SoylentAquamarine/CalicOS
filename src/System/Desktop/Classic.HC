@@ -1112,7 +1112,8 @@ U0 CDTerm()
   cdTop=FALSE;
   try
     User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
-	  "StrCpy(Fs->task_title,\"Terminal\");DocClear;Type(\"::/System/Help/Start.DD\");Dir;\n",15+k,71+k,6+k,46+k);
+	  "StrCpy(Fs->task_title,\"Terminal\");LBts(&Fs->display_flags,DISPLAYf_TALL_TEXT);"
+	  "DocClear;Type(\"::/System/Help/Start.DD\");Dir;\n",15+k,71+k,4+k,47+k);
   catch
     CDErr("Terminal");
 }

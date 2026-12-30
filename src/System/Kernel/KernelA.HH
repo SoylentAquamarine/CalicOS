@@ -891,11 +891,15 @@ public class CHashGlblVar:CHashSrcSym
 
 #help_index "DolDoc"
 //See $LK,"TextBase Layer",A="HI:TextBase Layer"$.
+#define ATTRF_TALL_TOP	0x04000000 //Top half of an 8x16 letter
+#define ATTRF_TALL_BOTTOM 0x08000000
 #define ATTRF_BLINK	0x10000000
 #define ATTRF_INVERT	0x20000000
 #define ATTRF_SEL	0x40000000
 #define ATTRF_UNDERLINE	0x80000000
 
+#define ATTRf_TALL_TOP		26
+#define ATTRf_TALL_BOTTOM	27
 #define ATTRf_BLINK		28
 #define ATTRf_INVERT		29
 #define ATTRf_SEL		30
@@ -3278,6 +3282,7 @@ public class CTaskSettings
 #define DISPLAYf_NO_BORDER		3
 #define DISPLAYf_WIN_ON_TOP		4
 #define DISPLAYf_CHILDREN_NOT_ON_TOP	5
+#define DISPLAYf_TALL_TEXT		6 //8x16 letters. See WinTall().
 
 #define TASK_SIGNATURE_VAL		'TskS'
 #define TASK_NAME_LEN			32

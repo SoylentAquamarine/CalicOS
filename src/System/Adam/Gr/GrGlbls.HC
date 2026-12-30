@@ -9,6 +9,7 @@ public class CGrGlbls
 	*dc2,		//Updated every refresh
 	*dc_cache,
 	*zoomed_dc;
+  U64	*tall_font; //Letters of 8x16 as top and bottom halves, left dot in bit 0.
   U32	*text_base;	//See $LK,"TextBase Layer",A="HI:TextBase Layer"$. (Similar to 0xB8000 but 32 bits)
   U16	*win_z_buf;
 

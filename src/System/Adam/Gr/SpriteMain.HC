@@ -827,7 +827,7 @@ I64 SpriteMainEd(CDoc *doc)
   head=Sprite2SpriteQue(doc_ce->bin_data->data);
   cur_elem_num=QueCnt(head);
   xx=(doc_ce->x+doc_ce->max_col-doc->line_start_col)*FONT_WIDTH;
-  yy=(doc_ce->y-doc->top_line_num)*FONT_HEIGHT;
+  yy=(doc_ce->y-doc->top_line_num)*WinRowHeight(Fs);
 
   while (TRUE) {
     insert_pt=SpriteSetSettings(dc,head,cur_elem_num,xx,yy,

@@ -29,6 +29,7 @@ public _extern C32_EFLAGS U32 c32_eflags;
 public _extern C32_ESI U32 c32_esi;
 
 #help_index "Char/BitMaps"
+extern U8 raw_efi_font[4096]; //8x16, 16 bytes a letter, left dot in bit 7.
 public extern U32 char_bmp_alpha[16],char_bmp_alpha_numeric[16],
 char_bmp_alpha_numeric_no_at[16],	char_bmp_word[16],
 char_bmp_dec_numeric[16],		char_bmp_hex_numeric[16],
