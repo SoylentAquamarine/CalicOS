@@ -229,6 +229,38 @@ TITLE = r'''
   SmNeed(n>5,"the screen was drawn only %d times in a second",n);
 '''
 
+# The desktop's menus are drawn in front of the windows. On 30 Dec 2026 their text was missing,
+# because the smooth lettering skipped every place that has a window over it.
+TEXT_FRONT = r'''
+  I64 i,k,x=(Fs->pix_left+Fs->pix_right)/2,y=(Fs->pix_top+Fs->pix_bottom)/2,n[2];
+  CTask *task=sys_winmgr_task->next_task,*t=NULL;
+  CDC *dc;
+  U8 *old,*b=gr.dc2->body;
+  Refresh(2,TRUE);
+  while (task!=sys_winmgr_task) {
+    if (task!=Fs && Bt(&task->display_flags,DISPLAYf_SHOW) && WinInside(x,y,task) &&
+	  WinInside(x+40,y+16,task) && IsPixCovered0(task,x,y) && IsPixCovered0(task,x+40,y+16))
+      t=task;
+    task=task->next_task;
+  }
+  SmNeed(t!=NULL,"no window behind this one");
+  old=MAlloc(GR_WIDTH*GR_HEIGHT);
+  for (k=0;k<2;k++) {
+    MemCpy(old,b,GR_WIDTH*GR_HEIGHT);
+    dc=DCAlias(gr.dc2,t);
+    if (k) dc->flags|=DCF_ON_TOP;
+    GrSmooth(dc,x-t->pix_left-t->scroll_x,y-t->pix_top-t->scroll_y,"Test",LTRED);
+    DCDel(dc);
+    n[k]=0;
+    for (i=0;i<GR_WIDTH*GR_HEIGHT;i++)
+      if (old[i]!=b[i]) n[k]++;
+    MemCpy(b,old,GR_WIDTH*GR_HEIGHT);
+  }
+  Free(old);
+  SmNeed(!n[0],"covered text was drawn over a window: %d dots",n[0]);
+  SmNeed(n[1]>50,"text in front of the windows is missing: %d dots",n[1]);
+'''
+
 EFI_HELLO = r'''
   I64 size=0;
   U8 *exe;

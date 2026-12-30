@@ -64,6 +64,8 @@ CBGR48 efi_bgr[COLORS_NUM];
 #define TC_MARK	0x80
 public U32 *gr32=NULL;
 U8 *gr32_dirty=NULL;	//Rows of gr32 changed since the last update
+U32 *gr32_shown=NULL;	//What is on the screen. Layers drawn over each other change gr32 in every
+			//frame, but the picture stays the same
 
 extern U8 *MmioMap(I64 phys,I64 size); //Kernel, DskNVMe.HC
 
@@ -81,7 +83,7 @@ U0 EfiFbUpdate()
 //are skipped with one compare (video step 5).
   I64 x,y,i,j,c,y0,y1,x0,x1,pitch=efi_fb->pitch*4;
   U8 *src,*cache=efi_cache,*row;
-  U32 v,*p,*t;
+  U32 v,*p,*t,*shown;
   Bool dirty;
   if (efi_first_frame) {
     efi_first_frame=FALSE;
@@ -107,6 +109,7 @@ U0 EfiFbUpdate()
     dirty=gr32_dirty[y];
     gr32_dirty[y]=0;
     t=gr32+y*GR_WIDTH;
+    shown=gr32_shown+y*GR_WIDTH;
     for (x=0;x<GR_WIDTH;x++) {
       if (!dirty && !(x&7) && *src(U64 *)==*cache(U64 *)) {	//8 unchanged pixels: skip them
 	src+=8;
@@ -116,10 +119,10 @@ U0 EfiFbUpdate()
 	c=*src++;
 	if (c!=TC_MARK)
 	  c&=COLORS_NUM-1;
-	if (*cache!=c || c==TC_MARK && dirty) {
+	if (*cache!=c || c==TC_MARK && t[x]!=shown[x]) {
 	  *cache=c;
 	  if (c==TC_MARK) {
-	    v=t[x];
+	    v=shown[x]=t[x];
 	    if (!efi_fb->format)	//Red, green, blue in memory
 	      v=v>>16&0xFF|v&0xFF00|(v&0xFF)<<16;
 	  } else
@@ -186,6 +189,7 @@ Bool EfiFbInit()
   if (!efi_fb_base) return FALSE;
   efi_cache=MAlloc(GR_WIDTH*GR_HEIGHT);
   gr32=CAlloc(GR_WIDTH*GR_HEIGHT*sizeof(U32));
+  gr32_shown=CAlloc(GR_WIDTH*GR_HEIGHT*sizeof(U32));
   gr32_dirty=CAlloc(GR_HEIGHT);
   EfiFbFlush;
   efi_fb=f;
@@ -244,7 +248,8 @@ U0 Gr32Span(CDC *dc,I64 x,I64 y,I64 w,U32 *cols,U32 rgb)
   I64 i,x1,l=0,r=dc->width-1,t=0,b=dc->height-1,near=-1;
   U8 *p;
   U32 *q,v;
-  Bool scrn=dc->flags&DCF_SCRN_BITMAP && task,on,cov=FALSE,chg=FALSE;
+  Bool scrn=dc->flags&DCF_SCRN_BITMAP && task,on,cov=FALSE,chg=FALSE,
+	under=scrn && !(dc->flags&DCF_ON_TOP);	//Menus of the desktop are in front of windows
   if (scrn) {
     if (!TaskValidate(task) || !Bt(&task->display_flags,DISPLAYf_SHOW))
       return;
@@ -270,7 +275,7 @@ U0 Gr32Span(CDC *dc,I64 x,I64 y,I64 w,U32 *cols,U32 rgb)
       v=*cols++;
     else
       v=rgb;
-    if (scrn && (i==x || !(i&7)))	//Covered by a window above? The same for each text cell.
+    if (under && (i==x || !(i&7)))	//Covered by a window above? The same for each text cell.
       cov=IsPixCovered0(task,i,y);
     if (!cov) {
       if (on) {
@@ -341,7 +346,8 @@ U0 GrShadeSpan(CDC *dc,I64 x,I64 y,I64 w,U8 *cov,U8 *sh,I64 c,I64 sc,Bool gray)
   I64 i,k,m,x0=x,x1,l=0,r=dc->width-1,t=0,b=dc->height-1;
   U8 *p;
   U32 *q,v;
-  Bool scrn=dc->flags&DCF_SCRN_BITMAP && task,on,cov_up=FALSE,first=TRUE,chg=FALSE;
+  Bool scrn=dc->flags&DCF_SCRN_BITMAP && task,on,cov_up=FALSE,first=TRUE,chg=FALSE,
+	under=scrn && !(dc->flags&DCF_ON_TOP);
   if (scrn) {
     if (!TaskValidate(task) || !Bt(&task->display_flags,DISPLAYf_SHOW))
       return;
@@ -359,7 +365,7 @@ U0 GrShadeSpan(CDC *dc,I64 x,I64 y,I64 w,U8 *cov,U8 *sh,I64 c,I64 sc,Bool gray)
   p=dc->body+y*dc->width_internal;
   if (on) q=gr32+y*GR_WIDTH;
   for (i=x;i<=x1;i++) {
-    if (scrn && (first || !(i&7)))
+    if (under && (first || !(i&7)))
       cov_up=IsPixCovered0(task,i,y);
     first=FALSE;
     k=cov[i-x0];

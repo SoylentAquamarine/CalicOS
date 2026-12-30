@@ -8,6 +8,7 @@ Cd(__DIR__);;
 #include "GrAsm"
 #include "GrDisp"
 #include "GrFont"
+#include "GrIcons"
 #include "GrPalette"
 #include "GrDC"
 #include "GrInitB"

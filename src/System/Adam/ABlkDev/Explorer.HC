@@ -189,7 +189,10 @@ U0 ExItem(CDC *dc,CExplorer *w,I64 i)
       GrPrint(dc,x+w->cw-200,y+4,"%12d",p->size);
     GrPrint(dc,x+w->cw-92,y+4,"%D",p->datetime);
   } else {
-    if (dir) {
+    if (Gr32On) {
+      if (dir) GrIconFolder(dc,cx-18,y+6);
+      else GrIconSheet(dc,cx-12,y+4,24,31);
+    } else if (dir) {
       WFBox(dc,cx-17,y+8,15,6,BROWN);
       WFBox(dc,cx-17,y+12,34,22,BROWN);
       WFBox(dc,cx-16,y+14,32,18,YELLOW);
