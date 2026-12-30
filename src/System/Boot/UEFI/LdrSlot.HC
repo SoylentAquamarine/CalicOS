@@ -148,6 +148,7 @@ U64i LdrSlotLoad(U64i mode)
   if (!l->inf.sig)
     why=L"no picture handoff";
   else if (LdrSlotFind(&s)) {
+    l->inf.mode|=LDRm_SLOT_OK;
     which=SlotChoose(s.left,s.right,s.serial);
     plan=SlotBoot(s.left,s.right,s.serial);
     if (!plan)
