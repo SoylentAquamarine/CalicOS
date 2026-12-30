@@ -1,7 +1,7 @@
 # Leaving the firmware and starting the kernel, and its test
 
 With [M6](CALICO-C-UEFI.md#m6-exit-and-enter-core0_32bit_init) the Calico C loader starts CalicOS
-by itself. Images still start with `tools/uefi/loader.c`. Putting the new loader in them is M7.
+by itself. Images start with it since [M7](CALICO-C-M7.md).
 
 | File in `src/System/Boot/UEFI` | Contents |
 |---|---|
@@ -72,7 +72,7 @@ these may differ: the kernel's memory tables, because the two loaders' maps diff
 another encoding.
 
 **Which loader ran?** The image has it twice, on C: and on the EFI partition, and OVMF takes C:'s. The
-test replaces both. When the kernel starts it compares the loader's code in memory with the file, and
+test puts the one it compiled in both places. When the kernel starts it compares the loader's code in memory with the file, and
 the kernel's with the one expected.
 
 30 Dec 2026, image 0c49b4a (full two-stage build): all 141 checks passed in 203 s. While writing the
