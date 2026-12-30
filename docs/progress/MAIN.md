@@ -3,12 +3,19 @@
 ## Now (30 Dec 2026, 04:53)
 
 - **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M5, SQLite step 7, repair of Calico C faults.
+- **Running in agents:** UEFI loader step M6, SQLite step 7, repair of Calico C faults.
 - **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
 - **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
 - **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages
 
 ## Log
+
+**30 Dec, 05:15. UEFI step M5 finished** (Opus, 38 minutes); a build with today's main and all tests is running before it is merged. The Calico C loader now reads and checks the kernel and prepares all it is told, compared with the present loader in 126 cases of made-up memory maps and kernels
+- *Found on the way:* our EFI files were always loaded at one fixed address, so moving them had never been tested. Now it is
+- *New safety:* the build stops if the loaders and the kernel disagree about where things are in the kernel
+- *Not known:* how it does with a real MacBook memory map. `TOSLOAD.TXT` from the Mac's disk would help, next time it is on
+- *Mistake:* the main session started the build on a merge with conflicts; stopped and repeated
+- *Step M6 started* (Opus): leaving the firmware and starting the kernel, only in QEMU. Images keep the present loader until M7
 
 **30 Dec, 05:08. Files window: drag and drop, and two faults repaired** (main session, tried by mouse in QEMU; no full build yet)
 - *Drag and drop didn't exist* in the new window, only in the old file manager; the roadmap called it "not yet tried". Now: drag onto a folder, a drive or Up, then choose Move, Copy or Cancel
