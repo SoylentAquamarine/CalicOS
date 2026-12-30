@@ -349,6 +349,7 @@ U8 * cdLines[111]={
 I64 cdPick=0;
 Bool cdFramed=FALSE,cdPressed=FALSE;
 Bool cdMenu=FALSE,cdShow=FALSE;
+Bool cdTop=FALSE;	//The open panel is in front of the windows (see CDPanelAt)
 U8 *cdNames[7]={"Terminal","Files","Games","Music","Manual","System","Menu"};
 U8 *cdInfo[7]={"Calico C command prompt","Browse local drives","Browse game sources","Open Calico Music","Read the welcome guide","View system resources","Personal Menu"};
 
@@ -676,6 +677,7 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
 //so the rest of the desktop stays usable. The window has a border, so it gets the standard
 //frame, and scroll bars; it closes when cmd ends.
   I64 k=cdWinN++%5*2;
+  cdTop=FALSE;
   if (!title) title=cdTitle;
   if (!title) title=cdNames[cdPick];
   try
@@ -887,6 +889,26 @@ U0 SDDraw(CDC *d)
   CDLabel(d,x+227,y+172,"No",BLACK,FALSE);
 }
 
+//The desktop's own panels (CalicOS Tools, the Personal Menu, the guide) are drawn by the desktop.
+//Opened or clicked, a panel comes in front of the windows and gets the keys; a click elsewhere
+//or a window it opens puts it back behind them.
+
+Bool CDPanelAt(I64 x,I64 y)
+{
+  if (cdFramed || cdRead || pmOpen) return 120<=x<628 && 38<=y<409;
+  return cdShow && 164<=x<586 && 81<=y<347;
+}
+
+Bool CDTopHit(I64 x,I64 y)
+{//The Start menu and Shut Down take every click until they close
+  return cdOff || cdMenu || cdShut || cdTop && CDPanelAt(x,y);
+}
+
+Bool CDTopKeys()
+{
+  return cdOff || cdMenu || cdShut || cdTop && (cdFramed || cdRead || pmOpen || cdShow);
+}
+
 #define MSG_DESK_CLICK	14	//(x,y). Next after WinMgr.HC's MSG_WIN_CONTEXT
 I64 cdUps=0;		//ms_l_ups when last looked at
 
@@ -896,9 +918,14 @@ U0 CDClickThrough(CTask *task)
 //The driver counts the clicks, so the second of two quick ones isn't lost between two frames.
 //(Called 30 times a second.)
   I64 cx=ms.pos.x/FONT_WIDTH,cy=ms.pos.y/FONT_HEIGHT,n=ms_l_ups-cdUps;
+  Bool mine;
   cdUps+=n;
-  if (n && 0<=cx<TEXT_COLS && 0<=cy<TEXT_ROWS &&
-	gr.win_z_buf[cy*TEXT_COLS+cx]==task->win_z_num) {
+  if (!n) return;
+  mine=CDTopHit(ms.pos.x,ms.pos.y) || 0<=cx<TEXT_COLS && 0<=cy<TEXT_ROWS &&
+	gr.win_z_buf[cy*TEXT_COLS+cx]==task->win_z_num;
+  if (!mine || ms.pos.y<CD_TB)
+    cdTop=mine && CDPanelAt(ms.pos.x,ms.pos.y);
+  if (mine) {
     //The window manager waits ms.dbl_time before it sends this click, or a double click, to the
     //window with the focus. By then that can be the window this click opened: drop it.
     if (!ms.lb) ms.left_dbl_time=0;
@@ -958,27 +985,9 @@ U0 CDDrvDraw(CDC *d)
   }
 }
 
-U0 CDDraw(CTask *task,CDC *d)
+U0 CDPanels(CTask *task,CDC *d)
 {
   I64 i,y;
-  if (wmCtxOpen) cdUps=ms_l_ups;
-  else CDClickThrough(task);
-  if (cdOff) {
-    CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,BLACK);
-    CDLabel(d,(GR_WIDTH-CDWidth("It's now safe to turn off"))/2,GR_HEIGHT/2-24,
-	  "It's now safe to turn off",BROWN);
-    CDLabel(d,(GR_WIDTH-CDWidth("your computer."))/2,GR_HEIGHT/2+4,"your computer.",BROWN);
-    return;
-  }
-  CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,CYAN);
-  for (i=0;i<7;i++) {
-    y=5+60*i;
-    CDIcon(d,40,y,i);
-    if (i==cdPick && cdDrvPick<0) CDBox(d,4,y+36,108,20,BLUE);
-    CDLabel(d,59-CDWidth(cdNames[i])/2,y+40,cdNames[i],BLACK);
-    CDLabel(d,58-CDWidth(cdNames[i])/2,y+39,cdNames[i],WHITE);
-  }
-  CDDrvDraw(d);
   if (cdFramed || cdRead || pmOpen) {
     CDRound(d,124,42,504,367,BLACK);
     CDRound(d,120,38,504,367,WHITE);
@@ -1036,6 +1045,38 @@ U0 CDDraw(CTask *task,CDC *d)
     d->color=BLACK;
     GrPrint(d,180,320,"Enter: open    Space: Start    Esc: close");
   }
+}
+
+U0 CDTopDraw(CDC *d)
+{//In front of all the windows
+  if (cdOff) {
+    CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,BLACK);
+    CDLabel(d,(GR_WIDTH-CDWidth("It's now safe to turn off"))/2,GR_HEIGHT/2-24,
+	  "It's now safe to turn off",BROWN);
+    CDLabel(d,(GR_WIDTH-CDWidth("your computer."))/2,GR_HEIGHT/2+4,"your computer.",BROWN);
+    return;
+  }
+  if (cdTop) CDPanels(wmTopTask,d);
+  if (cdMenu) SMDraw(d);
+  if (cdShut) SDDraw(d);
+}
+
+U0 CDDraw(CTask *task,CDC *d)
+{
+  I64 i,y;
+  if (wmCtxOpen) cdUps=ms_l_ups;
+  else CDClickThrough(task);
+  if (cdOff) return;	//CDTopDraw covers everything
+  CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,CYAN);
+  for (i=0;i<7;i++) {
+    y=5+60*i;
+    CDIcon(d,40,y,i);
+    if (i==cdPick && cdDrvPick<0) CDBox(d,4,y+36,108,20,BLUE);
+    CDLabel(d,59-CDWidth(cdNames[i])/2,y+40,cdNames[i],BLACK);
+    CDLabel(d,58-CDWidth(cdNames[i])/2,y+39,cdNames[i],WHITE);
+  }
+  CDDrvDraw(d);
+  if (!cdTop) CDPanels(task,d);
   // The taskbar: Start, the task button and the clock share a 24px face in the 30px bar.
   CDPanel(d,0,CD_TB,GR_WIDTH,CD_TBH);
   CDBox(d,0,CD_TB+1,GR_WIDTH,1,WHITE);
@@ -1046,14 +1087,13 @@ U0 CDDraw(CTask *task,CDC *d)
   CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",BLACK);
   CDTaskBtns(d);
   CDClock(d);
-  if (cdMenu) SMDraw(d);
-  if (cdShut) SDDraw(d);
   BootDesktopReady;
 }
 
 U0 CDTerm()
 {//A terminal in a standard window that leaves the desktop icons free, titled Terminal.
   I64 k=cdWinN++%5*2;
+  cdTop=FALSE;
   try
     User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
 	  "StrCpy(Fs->task_title,\"Terminal\");DocClear;Type(\"::/System/Help/Start.DD\");Dir;\n",15+k,71+k,6+k,46+k);
@@ -1065,12 +1105,12 @@ U0 CDLaunch()
 {
   cdMenu=FALSE;
   switch (cdPick) {
-    case 6: pmOpen=TRUE; break;
+    case 6: pmOpen=TRUE; cdTop=TRUE; break;
     case 0: CDTerm; break;
     case 1: CDOpen("Explorer;"); break;
     case 2: CDOpen("Cd(\"::/Games\");FileMgr;"); break;
     case 3: CDOpen("#include \"::/Programs/CalicoMusic/Run\";"); break;
-    case 4: cdLine=0; cdRead=TRUE; break;
+    case 4: cdLine=0; cdRead=TRUE; cdTop=TRUE; break;
     case 5: CDOpen("CPURep;DrvRep;PressAKey;"); break;
   }
 }
@@ -1099,9 +1139,9 @@ U0 SMRun(I64 m,I64 i)
     default: return;
   }
   if (!StrCmp(cmd,"!user")) CDTerm;
-  else if (!StrCmp(cmd,"!read")) {cdLine=0; cdRead=TRUE;}
-  else if (!StrCmp(cmd,"!tools")) cdShow=TRUE;
-  else if (!StrCmp(cmd,"!pm")) pmOpen=TRUE;
+  else if (!StrCmp(cmd,"!read")) {cdLine=0; cdRead=TRUE; cdTop=TRUE;}
+  else if (!StrCmp(cmd,"!tools")) {cdShow=TRUE; cdTop=TRUE;}
+  else if (!StrCmp(cmd,"!pm")) {pmOpen=TRUE; cdTop=TRUE;}
   else CDOpenT(t,cmd);
 }
 
@@ -1170,7 +1210,7 @@ U0 SMInput(I64 msg,I64 x,I64 y)
 I64 CDContextHit(I64 x,I64 y,CTask **button)
 {//-1 is the background. Leave open panels and other controls alone.
   I64 i,l;
-  if (cdOff || cdShut || cdMenu || cdFramed || pmOpen || cdRead) return -2;
+  if (cdOff || cdShut || cdMenu || CDPanelAt(x,y)) return -2;
   if (y>=CD_TB) {
     if (CD_TBB<=y<CD_TBB+24)
       for (i=0;i<CD_TB_N;i++) {
@@ -1179,7 +1219,6 @@ I64 CDContextHit(I64 x,I64 y,CTask **button)
       }
     return -2;
   }
-  if (cdShow && 164<=x<586 && 81<=y<347) return -2;
   if (x<112 && 5<=y<425) return (y-5)/60;
   if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y<5+60*cdDrvN) return CD_CTX_DRV+(y-5)/60;
   return -1;
@@ -1198,7 +1237,10 @@ U0 CDContextRun(I64 icon,I64 item)
     else CDOpenT("Context menus","Type(\"::/System/Help/ContextMenus.DD\");DocTop;View;");
   } else if (!item) CDTerm;
   else if (item==1) CDOpenT("Files","FileMgr;");
-  else cdShow=TRUE;
+  else {
+    cdShow=TRUE;
+    cdTop=TRUE;
+  }
 }
 
 U0 ClassicDesk()
@@ -1216,6 +1258,10 @@ U0 ClassicDesk()
   Fs->win_inhibit=WIG_TASK_DFT-WIF_SELF_FOCUS-WIF_SELF_BORDER;
   wmDeskHit=&CDContextHit;
   wmDeskDraw=&CDDraw;
+  wmTopTask=Fs;
+  wmTopHit=&CDTopHit;
+  wmTopKeys=&CDTopKeys;
+  wmTopDraw=&CDTopDraw;
   Fs->draw_it=&CDDraw;
   try {
     while (TRUE) {
@@ -1225,8 +1271,8 @@ U0 ClassicDesk()
       } else if (cdShut) SDInput(msg,x,y);
       else if (msg==MSG_WIN_CONTEXT) CDContextRun(x,y);
       else if (cdMenu && (msg==MSG_KEY_DOWN || y<CD_TB)) SMInput(msg,x,y);
-      else if (pmOpen) PMInput(msg,x,y);
-      else if (cdRead) {
+      else if (pmOpen && (msg==MSG_KEY_DOWN || CDPanelAt(x,y))) PMInput(msg,x,y);
+      else if (cdRead && (msg==MSG_KEY_DOWN || CDPanelAt(x,y))) {
         if (msg==MSG_KEY_DOWN) {
           if (x==CH_ESC || x==CH_SHIFT_ESC) cdRead=FALSE;
           if (y.u8[0]==SC_CURSOR_DOWN && cdLine+12<CD_LINES) cdLine++;
@@ -1261,7 +1307,10 @@ U0 ClassicDesk()
 	}
         else {
           cdMenu=FALSE;
-          if (CD_TTX<=x<CD_TTX+CD_TTW) cdShow=!cdShow;
+          if (CD_TTX<=x<CD_TTX+CD_TTW) {//Behind a window: to the front, not away
+            cdShow=!(cdShow && cdTop);
+            cdTop=cdShow;
+          }
           for (i=0;i<CD_TB_N;i++)
             if (CD_TBX+i*(CD_TBW+4)<=x<CD_TBX+i*(CD_TBW+4)+CD_TBW && cdTasks[i])
               WinFrameRestore(cdTasks[i]);
@@ -1297,6 +1346,9 @@ U0 ClassicDesk()
     CDErr("the desktop");
   Fs->draw_it=NULL;
   wmDeskDraw=NULL;
+  wmTopDraw=NULL;
+  wmTopKeys=NULL;
+  wmTopHit=NULL;
   wmDeskHit=NULL;
   SettingsPop;
 }

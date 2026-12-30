@@ -217,6 +217,22 @@ U0 WinCalcIdles()
   }
 }
 
+Bool WinTopKeys()
+{//The desktop has something in front that takes the keys: give them to it, not to the window
+//with the focus.
+  I64 sc;
+  Bool keys=FALSE;
+  if (wmTopKeys) {
+    if (TaskValidate(wmTopTask))
+      keys=(*wmTopKeys)();
+  }
+  if (!keys) return FALSE;
+  while (FifoI64Rem(kbd.scan_code_fifo,&sc))
+    if (!(sc&SCF_KEY_UP))
+      TaskMsg(wmTopTask,0,MSG_KEY_DOWN,ScanCode2Char(sc),sc,0);
+  return TRUE;
+}
+
 I64 WinMgrSleep(Bool flush_msgs=FALSE)
 {
   I64 timeout_val,msg_code=0;
@@ -238,9 +254,9 @@ I64 WinMgrSleep(Bool flush_msgs=FALSE)
   if (flush_msgs) {
     if (!wmCtxOpen) FifoI64Flush(kbd.scan_code_fifo);
   } else if (TaskValidate(sys_focus_task)) {
-    KbdMsgsQue;
+    if (!WinTopKeys) KbdMsgsQue;
 
-    que=TRUE;
+    que=!WinTopAt(ms.pos.x,ms.pos.y);
     if (TaskValidate(sys_focus_task) &&
 	  !Bt(&sys_focus_task->win_inhibit,WIf_FOCUS_TASK_CTRLS)) {
       c=sys_focus_task->next_ctrl;
@@ -1013,6 +1029,7 @@ wmt_start:
 	  break;
       }
       TaskDerivedValsUpdate(Fs,FALSE);
+      if (WinTopAt(ms.pos.x,ms.pos.y)) goto wmt_start;	//The desktop has the mouse
 
       task=Fs->last_task;
       while (TRUE) {

@@ -200,6 +200,24 @@ U0 DrawMs(CDC *dc)
 }
 
 Bool wmCtxOpen=FALSE;
+
+//What the desktop shows in front of the windows: the Start menu, Shut Down, its own panels.
+//It gets the mouse there, and the keys while it wants them, before any window does.
+CTask *wmTopTask=NULL;
+U0 (*wmTopDraw)(CDC *dc)=NULL;
+Bool (*wmTopHit)(I64 x,I64 y)=NULL;
+Bool (*wmTopKeys)()=NULL;
+
+Bool WinTopAt(I64 x,I64 y)
+{//Is pixel (x,y) on something of the desktop's that is in front of the windows?
+  Bool res=FALSE;
+  if (wmTopHit) {
+    if (TaskValidate(wmTopTask))
+      res=(*wmTopHit)(x,y);
+  }
+  return res;
+}
+
 extern U0 WinContextDraw(CDC *dc);
 
 U0 WinFinalUpdate(CDC *dc)
@@ -214,6 +232,7 @@ U0 WinFinalUpdate(CDC *dc)
     DrawMenu(dc);
   else
     sys_cur_submenu_entry=NULL;
+  if (wmTopDraw && TaskValidate(wmTopTask)) (*wmTopDraw)(dc);
   if (wmCtxOpen) WinContextDraw(dc);
   DrawMs(dc);
 }
