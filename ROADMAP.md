@@ -501,7 +501,7 @@ Steve's updated direction. This section supersedes conflicting scope and priorit
 ### Disk tools
 
 - [ ] Shared filesystem and block-device interfaces in Calico C, independent of CPU architecture and storage controller; reuse existing working drivers and tools.
-- [ ] Disk manager and mounter: discover devices and partitions, identify filesystem signatures, mount/unmount, safely eject removable media, and show capacity and free space.
+- [ ] Disk manager and mounter: discover devices and partitions, identify filesystem signatures, mount/unmount, safely eject removable media, and show capacity and free space. (Command line implemented, untested.)
 - [ ] Partition editor: inspect, create and delete partitions using MBR and GPT; protect mounted/system disks and require explicit confirmation for destructive actions.
 - [ ] Formatter: create supported writable filesystems with validated options and clear warnings; never offer unsupported formats.
 - [ ] Disk checker and repair tools: inspect consistency, report errors and offer supported repairs with explicit consent.

@@ -1,0 +1,31 @@
+$WW,1$$FG,5$$TX+CX,"Disk Manager"$$FG$
+
+$LK,"DiskRep",A="MN:DiskRep"$;
+
+Lists the kernel's registered disks, including disks with no drive letter. The report reads media without formatting, mounting or flushing it. Disk numbers are temporary. Check the model, size and partition before each operation, especially after a USB change.
+
+Start, size and free space use 512-byte blocks. A MiB is 2048 blocks. Free space is an on-disk count for supported FAT32 and RedSea volumes. Large tables can take time to scan and pending changes may affect the count. "n/a" means unavailable.
+
+$FG,5$Mounting$FG$
+
+$LK,"Mount",A="MN:Mount"$(2,17);  // Disk 2, GPT entry 17
+Mount(2,0);   // A volume with no partition table
+Mount('L');   // Enable a reserved letter again
+Mount;        // Original interactive setup
+
+Use the numbers printed by DiskRep. MBR primary slots and GPT entries start at 1. Logical partitions start at 5. GPT shows the type GUID and name. Unsupported characters appear as question marks. The primary GPT reader checks bounds, with limits of 16384 entries and 4096 bytes per entry. It does not verify CRCs or recover damaged tables.
+
+Mount returns a letter or zero. New mounts use an available letter from C through S. The kernel supports RedSea and compatible FAT32 volumes. Mounting permits writes. FAT12, FAT16, exFAT, NTFS, ext2/3/4, HFS, HFS+ and ISO9660 are signature reports only. A signature cannot establish filesystem integrity. A CalicOS disc can also contain an accessible RedSea volume.
+
+$FG,5$Removing media$FG$
+
+Close files and stop other tasks using the disk first. Change to a different drive. The commands check the calling task's current drive, the boot drive and drive locks. They cannot detect every open file.
+
+$LK,"Unmount",A="MN:Unmount"$('L');
+DiskRep;
+
+Unmount flushes the selected volume and disables its letter. Other partitions remain available. An ISO file mount closes the image and releases the letter. Use $LK,"MountFile",A="MN:MountFile"$ to open it again.
+
+$LK,"Eject",A="MN:Eject"$('L');
+
+Eject acts on the entire USB storage device or ATAPI disc. It flushes pending data before requesting media removal. Wait for a true result before unplugging. If a device rejects synchronization or ejection, leave it connected. Reconnect a removed USB device to register it again.
