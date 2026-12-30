@@ -161,7 +161,7 @@ def check(data, hello=False, wide=()):
                 "unexpected Hello stub or wrong RIP-relative pointer load")
         require(ordered == [rw[0]], "unexpected Hello relocation sites")
     check_wide(image, text, ro, wide)
-    for address in (0x200000, 0x140000000):
+    for address in (0x200000, 0x240000000):
         loaded = image.copy()
         for site, target in sites.items():
             old, = struct.unpack_from("<Q", loaded, site)

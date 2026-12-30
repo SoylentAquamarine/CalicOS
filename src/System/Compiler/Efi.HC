@@ -1,7 +1,10 @@
 // M1 keeps the assembler's layout. RVA = AOT offset + one header page.
 // Thus all rel32 differences survive, including instructions with trailing
 // immediates. Absolute operands contain target offset plus addend.
-#define EFI_BASE 0x400000
+// The firmware puts an image at its preferred address if that is free. Prefer
+// none that a small computer has: the loader must not be in the first 16 MB,
+// which it clears for the kernel, and relocation gets used and tested.
+#define EFI_BASE 0x140000000
 #define EFI_PAGE 4096
 #define EFI_HDR 512
 
@@ -96,7 +99,7 @@ I64 EfiWrite(CAOT *a,U8 *output,U8 *entry)
   opt[3]=n-bss;
   opt[4]=EFI_PAGE+entry_off;
   opt[5]=EFI_PAGE;
-  opt[6]=EFI_BASE;
+  opt(I64 *)[3]=EFI_BASE; //opt[6] and opt[7]
   opt[8]=EFI_PAGE;
   opt[9]=512;
   opt[14]=rel+CeilU64(bytes,EFI_PAGE);

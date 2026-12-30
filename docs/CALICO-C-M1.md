@@ -71,5 +71,5 @@ grep -aE 'Hello CalicOS|BootManagerMenuApp' "$work/hello.log"
 ```
 
 The checker expects one DIR64, 1024 BSS bytes, and successful loads at
-0x200000 and 0x140000000. OVMF should print Hello CalicOS and return
+0x200000 and 0x240000000. OVMF should print Hello CalicOS and return
 to the boot manager. Close the second VM to inspect the serial log.
