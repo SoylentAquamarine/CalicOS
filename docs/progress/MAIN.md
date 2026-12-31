@@ -1,11 +1,11 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 13:17)
+## Now (31 Dec 2026, 13:25)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
 **Next**
-1. The HP gets this version. The MacBook waits until Steve says they are done with it
+1. The MacBook gets the new version when Steve says they are done with it
 2. The pointer (note 28), in work on its own branch. Then the root of C (26, 27, 29 to 32) and the rest of the notes
 3. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
 4. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
@@ -14,16 +14,23 @@
 
 Atari, the fun programs and chat wait (Steve, 30 Dec).
 
-**The machines: both run 23bc0a6,** updated over the network at 11:40 and 11:45
+**The machines: the HP runs b28e6ba (0.1.2) since 13:19, the MacBook 23bc0a6 (0.1.1) since 11:45**
 - HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
-- SQLite is not on them yet
+- SQLite works on the HP. The MacBook doesn't have it yet
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
+- `C:/Downloads` on the HP also holds `Songs`, `TemplarLetters` and the old `TOSZ` tools, which are not in our source. Delete them with the folder, or keep them somewhere? Until then the folder stays there
 - Both machines: mouse, keyboard, sound, a few games
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 13:25. The HP has the new version, and the pointer needed a second look.**
+- *HP:* updated over the network in half a minute and kept after its trial. It had run for 99 minutes with the same memory in use at the start and at the end: no leak. SQLite made 20,000 rows with an index there in 2.4 seconds
+- *Its start-up log looked two days old.* It isn't: with a stick in the HP the log goes to the stick
+- *Pointer (note 28):* drawn by itself 133 times a second in my first test. Codex then found that the test moved it with a function call, and that a real mouse would still have moved only 30 times a second. Right. Repaired with five smaller points, and the next test uses a real mouse device
+- *A task without memory* now ends and the machine goes on: one that took 1,790 MB on purpose ended, and all of it was free again. A lock it held can stay locked, though. Before, the whole machine stopped
 
 **31 Dec, 13:17. The new windows, the Start key and the cat are in main.**
 - *Tests on this exact build (b28e6ba):* start-up 25 of 25, compiler, memory, SSH shell, ring 3 and the two systems all passed. UEFI, permissions, Files and documents, storage, Recycle Bin and 42 games passed on the build before it, which differs in two small places (the Start menu's first line, the network note)
