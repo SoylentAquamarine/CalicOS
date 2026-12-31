@@ -38,7 +38,7 @@ What any ring 3 program may do, with a person who types in the place of a source
 2. [x] The compiler: keep the names of a window from line to line (`cmp_keep`, `CmpNamesKeep`). Test: `tools/tests/shell_vm.py`, 40 lines
 3. [x] The loop and the window: type, run, print the answer as the ordinary one does (`ans` too), go on after a mistake. An exception, a fault, a missing function or Ctrl-Alt-C ends only its line; the program's memory stays as it was. If even the loop crashes before it gets a line, the window's program ends
 4. [ ] `#include` (works, from the folder it is in and those below), completion, help
-5. [ ] Reading folders and files (works: `Dir`, `Cd`, `Type`, `FileRead`), then changing them. Never `etc`, `ssh` or `Keys.…`, on any drive: keys and passwords are there. It writes only in `~/Ring3/Files/CommandLine` so far
+5. [ ] Reading folders and files (works: `Dir`, `Cd`, `Type`, `FileRead`), then changing them. Never `etc`, `ssh` or `Keys.…`, on any drive: keys and passwords are there. `Copy`, `Move` and `Del` work for one file at a time: the system asks each time, with whole paths, No first. It never asks, and refuses, for the system's folders, `C:/Home` itself, `C:/Programs`, `C:/Games` and other programs' data. `FileWrite` only in `~/Ring3/Files/CommandLine` so far
 6. [ ] The compiler for programs that compile while they run (To The Front): the same modules
 7. [ ] Attack it
 

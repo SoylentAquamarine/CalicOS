@@ -103,4 +103,19 @@ U0 Type(U8 *name)
   }
   Free(show);
 }
+Bool Copy(U8 *from,U8 *to=".")
+{//One file, to a name or into a folder. The system asks you first
+  CR3File io;
+  MemSet(&io,0,sizeof(CR3File));
+  io.buf=to;
+  return R3Sys(R3S_FILE,R3F_COPY,from,&io)==TRUE;
+}
+
+Bool Move(U8 *from,U8 *to)
+{//The same, and the old one goes
+  CR3File io;
+  MemSet(&io,0,sizeof(CR3File));
+  io.buf=to;
+  return R3Sys(R3S_FILE,R3F_MOVE,from,&io)==TRUE;
+}
 ;

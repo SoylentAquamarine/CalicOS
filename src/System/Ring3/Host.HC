@@ -476,6 +476,104 @@ U8 *R3ShellPath(CR3Proc *p,I64 user)
   return NULL;
 }
 
+Bool R3ShellAsk(U8 *what,U8 *st,U8 *to)
+{//The person says yes to each change by hand: a line that was pasted can't answer here
+  CDoc *doc;
+  I64 res,t0;
+  Bool again;
+  if (Fs!=sys_focus_task) return FALSE;	//Nobody there to ask
+  do {
+    doc=DocNew;
+    doc->flags|=DOCF_ESC_CANCELS;
+    StrCpy(doc->filename.name,"Permission");
+    DocPrint(doc,"\n The command line wants to $$RED$$%s$$FG$$\n\n $$RED$$%Q$$FG$$\n",what,st);
+    if (to) {
+      DocPrint(doc,"\n to\n\n $$RED$$%Q$$FG$$\n",to);
+      if (FileFind(to,,FUF_Z_OR_NOT_Z)) DocPrint(doc,"\n $$RED$$There is such a file already. It would be replaced.$$FG$$\n");
+    }
+    DocPrint(doc,"\n$$CM,2,0$$$$BT,\"No\",LE=0,RE=0$$");	//First, so Enter and Space mean no
+    DocPrint(doc,"$$CM,6,0$$$$BT,\"Yes\",LE=1,RE=1$$\n\n");
+    t0=cnts.jiffies;
+    res=PopUpMenu(doc);
+    DocDel(doc);
+    again=res>0 && cnts.jiffies-t0<JIFFY_FREQ*7/10;	//That key was meant for something else
+  } while (again);
+  return res==1;
+}
+
+Bool R3ShellMay(CR3Win *w,U8 *st)
+{//May the command line change this file at all? Its own always; others in a folder that R3FolderOk
+//allows, so nothing that runs in ring 0 by itself
+  U8 *dir=StrNew(st);
+  I64 n=StrLen(w->files);
+  Bool res;
+  *StrLastOcc(dir,"/")=0;
+  res=!StrNICmp(st,w->files,n) && st[n]=='/' || R3FolderOk(dir);
+  Free(dir);
+  return res;
+}
+
+I64 R3ShellChange(CR3Proc *p,I64 what,U8 *st,CR3File *io)
+{//Copy, move or delete one file. 1: done, 0: not
+  CR3Win *w=p->win;
+  CDirEntry de;
+  U8 *to=NULL,*src=NULL,*tmp,*leaf;
+  I64 res=0,n=StrLen(w->files);
+  if (!FileFind(st,&de,FUF_Z_OR_NOT_Z)) {
+    "$$RED$$There is no such file.$$FG$$\n";
+    return 0;
+  }
+  src=de.full_name;	//With its .Z, if it has one
+  if (de.attr&RS_ATTR_DIR) {
+    "$$RED$$That is a folder. From here only single files can be changed so far.$$FG$$\n";
+    Free(src);
+    return 0;
+  }
+  if (what!=R3F_DEL) {
+    R3Arm(p);	//The search above let others run
+    if (to=R3ShellPath(p,io->buf)) {
+      if (StrLen(to)==3 || FileFind(to,,FUF_JUST_DIRS)) {//Into a folder, with its name
+	leaf=StrLastOcc(src,"/")+1;
+	if (StrLen(to)==3) tmp=MStrPrint("%s%s",to,leaf);
+	else tmp=MStrPrint("%s/%s",to,leaf);
+	Free(to);
+	to=tmp;
+      }
+    }
+    if (!to || !StrICmp(to,src)) {
+      "$$RED$$It can't go there.$$FG$$\n";
+      Free(to);
+      Free(src);
+      return 0;
+    }
+  }
+  if (what!=R3F_COPY && !R3ShellMay(w,src) || to && !R3ShellMay(w,to))
+    "$$RED$$Nothing can be changed there from here: it belongs to the system, or things in it run by themselves.$$FG$$\n";
+  else {
+    if (what==R3F_COPY) tmp="copy";
+    else if (what==R3F_MOVE) tmp="move";
+    else tmp="delete";
+    if (what==R3F_DEL && !StrNICmp(src,w->files,n) && src[n]=='/' || R3ShellAsk(tmp,src,to)) {
+      if (what==R3F_DEL) res=Del(src,FALSE,FALSE,FALSE)>0;
+      else {
+	tmp=StrNew(to);
+	*StrLastOcc(tmp,"/")=0;
+	if (StrLen(tmp)>2 && !FileFind(tmp,,FUF_JUST_DIRS))
+	  "$$RED$$There is no folder to put it in.$$FG$$\n";
+	else {
+	  res=Copy(src,to);
+	  if (res && what==R3F_MOVE) res=Del(src,FALSE,FALSE,FALSE)>0;	//Only when the copy is there
+	}
+	Free(tmp);
+      }
+    } else
+      "Not done.\n";
+  }
+  Free(to);
+  Free(src);
+  return res;
+}
+
 I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 {//The files of a program: only those in its own folder
   CR3Win *w=p->win;
@@ -489,7 +587,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
   if (what==R3F_WRITE && !(0<=io.size<=R3F_SIZE_MAX)) return R3_EFAULT;
   if (io.size && (what==R3F_READ || what==R3F_LIST || what==R3F_WRITE) &&
 	(!(0<io.size<=R3F_SIZE_MAX) || !R3UserOk(p,io.buf,io.size,what!=R3F_WRITE))) return R3_EFAULT;
-  if (what==R3F_CD && !w->shell) return R3_EFAULT;
+  if ((what==R3F_CD || what==R3F_COPY || what==R3F_MOVE) && !w->shell) return R3_EFAULT;
   if (w->shell) {
     if (!(st=R3ShellPath(p,name))) {
       if (what==R3F_FIND) return 0;	//As if it weren't there
@@ -497,8 +595,13 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       if (what==R3F_CD) return 0;
       return R3_EACCES;
     }
+    if (what==R3F_DEL || what==R3F_COPY || what==R3F_MOVE) {
+      res=R3ShellChange(p,what,st,&io);
+      Free(st);
+      return res;
+    }
     i=StrLen(w->files);
-    if ((what==R3F_WRITE || what==R3F_DEL) && (StrNICmp(st,w->files,i) || st[i]!='/')) {
+    if (what==R3F_WRITE && (StrNICmp(st,w->files,i) || st[i]!='/')) {
       "$$RED$$From here nothing can be changed there yet, only in %Q$$FG$$\n",w->files;
       Free(st);
       return R3_EACCES;

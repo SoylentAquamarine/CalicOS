@@ -84,11 +84,32 @@ LINES = [
     ('Cd("::/etc");', "=0"),
     ('Dir("C:/etc./");', "can use here"),
     ('FileWrite("Docs/new.TXT","x",1);', "nothing can be changed there"),
-    ('Del("Docs/Letter 1.TXT");', "nothing can be changed there"),
+    ('Del("C:/Kernel.BIN.C");', "belongs to the system"),
+    ('Del("Once.HC");', "belongs to the system"),
+    ('Del("C:/System/Ring3/Host.HC");', "belongs to the system"),
+    ('Copy("Docs/Part.HC","Evil.HC");', "belongs to the system"),
+    ('Copy("Docs/Part.HC","C:/Programs/Evil.HC");', "belongs to the system"),
+    ('Copy("Docs/Part.HC","~/Ring3/Files/Span/x.TXT");', "belongs to the system"),
+    ('Move("C:/System/MakeSystem.HC","Docs");', "belongs to the system"),
+    ('Copy("etc/secret.TXT","Docs");', "can use here"),
+    ('Copy("C:/etc/secret.TXT","Docs");', "can use here"),
+    ('Copy("Docs/Part.HC","C:/etc/x.HC");', "can't go there"),
+    ('Copy("Docs/Part.HC","Docs/Part.HC");', "can't go there"),
+    ('Del("Docs/sub");', "That is a folder"),
+    ('Del("Docs/none.TXT");', "no such file"),
     ('FileWrite("~/Ring3/Files/CommandLine/n.TXT","mine",4);', "=1"),
     ('Type("~/Ring3/Files/CommandLine/n.TXT");', "mine"),
     ('FileWrite("~/Ring3/Files/CommandLine/../Other/n.TXT","x",1);', "nothing can be changed there"),
     ('"last %d\\n",a;', "last 3"),
+]
+# with questions, and the answers
+ASKED = [
+    ('Copy("Docs/Letter 1.TXT","Docs/Copy.TXT");', "no"),
+    ('Copy("Docs/Letter 1.TXT","Docs/Copy.TXT");', "yes"),
+    ('Copy("Docs/Part.HC","Docs/Copy.TXT");', "yes"),
+    ('Move("Docs/Copy.TXT","Docs/sub");', "yes"),
+    ('Del("Docs/Part.HC");', "no"),
+    ('Del("Docs/Letter 1.TXT");', "yes"),
 ]
 GUEST = r'''
 U0 ShGo()
@@ -108,6 +129,13 @@ U0 ShGo()
   R3Shell("I64 z=5;\nwhile (TRUE);\n\"after a stop %d\\n\",z;");
   b=DocSave(DocPut,&z);
   FileWrite("::/Home/STOP2.TXT",b,z);
+  DocClear;
+  WinToTop(Fs);
+  Sleep(500);
+  FileWrite("::/Home/ASK.TXT","x",1);
+  R3Shell(FileRead("::/Home/ASKED.TXT"));
+  b=DocSave(DocPut,&z);
+  FileWrite("::/Home/ASK2.TXT",b,z);
   DocClear;
   WinToTop(Fs);	//Keys go to the window in front
   Sleep(500);
@@ -137,6 +165,7 @@ def main():
     put = lambda f, data: sv.run("mcopy", "-o", "-i", c, "-", "::/" + f, data=data)  # noqa: E731
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     assert once.count(HOOK) == 1
+    put("Home/ASKED.TXT", "\n".join(line for line, _ in ASKED).encode())
     put("Home/LINES.TXT", "\n".join(line for line, _ in LINES).encode())
     for d in ("Home/Docs", "Home/Docs/sub", "Home/Docs/ssh"):
         sv.run("mmd", "-i", c, "::/" + d)
@@ -160,11 +189,21 @@ def main():
         vm.stdin.write(text.encode() + b"\n")
         vm.stdin.flush()
     try:
-        end, typed = time.time() + 90, False
+        end, typed, asked = time.time() + 120, False, False
         while time.time() < end and not get("END"):
             if get("STOP") and not get("STOP2"):
                 time.sleep(1.5)
                 say_vm("sendkey ctrl-alt-c")
+            if get("ASK") and not asked:
+                asked = True
+                for i, (_, answer) in enumerate(ASKED):
+                    for _ in range(5):
+                        say_vm("info status")
+                        time.sleep(.4)
+                    say_vm(f"screendump {folder}/ask{i}.ppm")
+                    for key in ("ret",) if answer == "no" else ("right", "ret"):
+                        time.sleep(.3)
+                        say_vm("sendkey " + key)
             if get("TYPE") and not typed:
                 typed = True
                 time.sleep(1.5)
@@ -198,7 +237,14 @@ def main():
     say("=25" in get("TYPE2"), "typed on the keyboard: 5*5;")
     say("not found" not in get("TYPE2"), "nothing is missing on a fresh system")
     say("SECRET" not in out, "nothing secret was shown")
-    say(get("Docs/Letter 1").startswith("Dear") and not get("Docs/new"), "the person's files are as they were")
+    asks = get("ASK2")
+    (folder / "ask.txt").write_text(asks)
+    say(asks.count("Not done.") == 2 and asks.count("ans=0x00000001") == 4, "asked: two times no, four times yes")
+    say(not get("Docs/Copy") and "PartFun" in get("Docs/sub/Copy"), "copied, replaced and moved")
+    say(not get("Docs/Letter 1") and "PartFun" in sv.run("mtype", "-i", c, "::/Home/Docs/Part.HC").decode(),
+        "deleted only what was allowed")
+    say(not get("Docs/new") and not get("Docs/secret"), "nothing new without a yes")
+    say(sv.run("mdir", "-b", "-i", c, "::/Kernel.BIN.C", ok=False) != b"", "the kernel is there")
     say(not get("RAN"), "#exe doesn't run")
     say(plain.count("only include sources in its own folder") == 8, "no source from elsewhere, none with keys")
     say("Invalid" not in plain, "no odd messages")
