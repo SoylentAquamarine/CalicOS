@@ -16,6 +16,10 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**36. Messages is renamed `dmesg`.** *Steve, 31 Dec 11:25:* "Let's rename that to dmesg." The window under Start > System > Messages, after the Linux command.
+- In the Start menu (`smSys` in `Classic.HC` near line 627), the window's title and taskbar button, the help and the start-up check. Spelled `dmesg`, small letters, as in Linux. Ctrl-Alt-L stays
+- *Suggested:* typing `dmesg` at a prompt works too and shows the log there
+
 **35. Start > Programs is rearranged, all games in one place.** *Steve, 31 Dec 11:22:* "We need to rearrange everything, and there are a lot of games that are not under the games folder." And about Games in the menu: it "gives me a terminal window with all the games in it. I think we need a redesign a little bit." **Don't start yet.** He wants to talk about links (shortcuts) first, as part of the desktop design. A suggestion for the groups is in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu).
 - *Read in the source:* the menu is a fixed list in `Classic.HC` near line 612. Games is `Cd("::/Games");FileMgr;`. `C:/Games` holds 37 or so, and only Solitaire and Minesweeper are in the menu
 - *When you get to the desktop design:* bring Steve your proposal for links and for this menu together, before you build it
