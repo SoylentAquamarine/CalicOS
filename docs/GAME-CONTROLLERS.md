@@ -44,6 +44,6 @@ for (i=0;i<PAD_MAX;i++)
 
 ## How it was tested
 
-`tools/tests/usb_pad.py` pretends to be a controller and plugs into QEMU over the usbredir protocol. Seen on 30 December 2026, stage 1 build: an adapter on USB 3 and UHCI, a gamepad on USB 3, OHCI and UHCI, a double adapter on USB 3; pulling it out and plugging it in again on USB 3. The mouse (a USB tablet) kept working. Not tried: EHCI.
+`tools/tests/usb_pad.py` pretends to be a controller and plugs into QEMU over the usbredir protocol. Seen on 30 December 2026, stage 1 build: an adapter on USB 3 and UHCI, a gamepad on USB 3, OHCI and UHCI, a double adapter on USB 3; pulling it out and plugging it in again on USB 3. The mouse (a USB tablet) kept working. An automatic test, `tools/tests/pad_vm.py`, checks sticks and buttons behind xHCI, UHCI, OHCI and EHCI: all right on 30 December 2026, two-stage build. No real controller yet.
 
 Two faults found on the way. A joystick was taken for a drawing tablet and would have moved the mouse pointer. And OHCI, UHCI and EHCI read only the first 8 bytes of a message, too few for many gamepads.
