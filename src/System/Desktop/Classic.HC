@@ -812,7 +812,7 @@ Bool CDTopKeys(Bool toggle)
   if (toggle && !cdOff && !cdShut) {
     tray_open=-1;
     cdMenu=!cdMenu;
-    smHi=0; smSub=-1; smSubHi=-1;
+    smHi=-1; smSub=-1; smSubHi=-1;
     smMx=ms.pos.x; smMy=ms.pos.y;
   }
   return cdOff || cdMenu || cdShut || tray_open>=0 || cdTop && (cdFramed || cdRead || pmOpen || cdShow);
