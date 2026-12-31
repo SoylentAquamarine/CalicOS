@@ -67,6 +67,8 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Done
 
+**21. Two branches to check and merge.** Done, 30 Dec 23:43, in main: `feat/gamepad` and `feat/old-themes`. Tested behind all four kinds of USB controller, EHCI too (`tools/tests/pad_vm.py`). Left: a real controller, the MacBook with this version, exact text colors in the Terminal.
+
 **19. No more "PRESS A KEY", names instead of codes.** Done, 30 Dec 22:28, in main, seen in QEMU. The reports in Start > System say in plain words what there is; the codes are under Details. No text cursor in them. The installer was tried too. Not tried: the ping.
 
 **12. A taskbar that can move.** Done, 30 Dec 20:49, in main, seen in QEMU: drag an empty part of it to any side, or Control Panel > Taskbar, where it can also be locked. Kept after a restart. Start menu, icons, windows and full-size windows keep clear of it. To be seen on the HP and the MacBook after their next update.

@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 23:15)
+## Now (30 Dec 2026, 23:43)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -13,7 +13,9 @@
 - **In main since 22:42:** its file list at the left, and the output below the code
 - **In main since 22:50:** the music player's first part, sound handed over in pieces, with a repair for HD Audio
 - **In main since 23:15:** files from Atari disks (note 20), waiting for a try with Steve's own images
-- **Being built:** a player for MOD music, with its window
+- **Being built:** a player for MOD music. It plays in QEMU, with list, volume and seeking; not merged yet
+- **In main since 23:43:** USB game controllers (experimental) and the old computers' themes. A real controller still has to be tried
+- **Codex, since 23:36:** SpartaDOS disks in the Atari reader (own worktree), and a read-only review of the controllers and the player
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
@@ -25,6 +27,18 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 23:43. Merged: game controllers and the old computers' themes** (note 21).
+- *Checked:* two-stage build, 25 of 25 start-up checks, UEFI. A new test, `tools/tests/pad_vm.py`, moves a pretended controller and compares what programs see: right behind xHCI, UHCI, OHCI and EHCI
+- *Not tried:* a real controller, and the MacBook's keyboard and trackpad with this version. The USB code changed, so on the MacBook it goes in as a one-time try first
+- *Found by Codex, repair being tested:* every file saved got up to 511 bytes of other memory after its end on the disk. Inherited from TempleOS
+- *Found in the compiler, not repaired yet:* dividing a negative number by a constant power of two rounds down, by a variable toward zero (-5/2 is -3 or -2)
+
+**30 Dec, 23:36. The music player plays; two jobs to Codex.**
+- *Checked:* five songs made at random, with every effect, played by our Calico C and by a second version in Python: every sample equal. 300 damaged songs: no crash, no memory lost. The sound recorded from QEMU's sound card was equal too, with another window open meanwhile. Both versions come from the same description, so a real song still has to be heard
+- *Changed on the way:* in "Choose a folder" and "Choose a file", Enter now chooses and Esc cancels. Before, Esc chose
+- *Time lost:* the new controller test saw nothing for a while. My own mistake: `pi` is the number pi in Calico C, so it can't be a variable's name
+- *The session restarted at 23:33.* Nothing lost. The SQLite test went on by itself; its agent has been told to go on
 
 **30 Dec, 23:15. Merged: files from Atari disks.** 25 of 25 start-up checks, UEFI, and its own test on the finished image. In QEMU only.
 
