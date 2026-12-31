@@ -375,7 +375,7 @@ Described by Steve on 27 December 2026.
 An idea to work out (Steve, 30 December 2026): CalicOS starts very simple, and you turn on what you want. Each thing you can turn on is one module, and always comes in the same shape:
 
 - its own folder, and one small file that says what it is and what it needs
-- its own page in the Control Panel, with an on and off switch
+- its own page in the Control Panel, with an on and off switch. All of them together in one list, **Modules** (Steve)
 - its own list of what it may reach: files, network, sound
 - its own help page
 
@@ -482,6 +482,7 @@ Steve, 30 December 2026: someone puts CalicOS on an older computer and should en
 Steve, 30 December 2026: programs we write ourselves in Calico C, from the start, because that is easier or more fun than converting one. Programs that already have their own item, such as the browser, email and the editor, stay there.
 
 - [ ] **Screen savers, chat over IRC, Solitaire, Minesweeper, the desktop cat, eyes, news and weather:** see [Fun from the first minute](#fun-from-the-first-minute).
+- [ ] **Atari 800, Commodore 64 and Commodore 128 as modules** (Steve, 30 December 2026), each with a switch in the Control Panel. First their disks: open an image like a folder, and copy its files to Documents as ordinary files, without any emulator. Then the computers themselves, in a window. See [docs/OLD-COMPUTERS.md](docs/OLD-COMPUTERS.md)
 - [ ] **Atari 2600 emulator.** CalicOS is taking the place of Steve's Batocera game box, so it should be fun to use. The console is three chips: a small processor (6507), the picture and sound chip (TIA), and a chip with 128 bytes of memory, timers and the joystick ports (RIOT). The best-known emulator, [Stella](https://github.com/stella-emu/stella), is large and in C++, so writing our own is less work than converting it
   1. [ ] The processor, checked with free 6502 test programs
   2. [ ] The picture, drawn line by line at the right moment. This is the hard part: games change the picture while it is being drawn
