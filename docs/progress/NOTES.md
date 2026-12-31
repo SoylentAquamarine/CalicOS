@@ -16,6 +16,17 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**33. The Windows key opens the Start menu, and Terry's menu gets another key.** *Steve, 31 Dec 11:18, on the MacBook:* holding Command shows a menu across the top, the pointer keeps snapping to the top left corner, and it is gone when he lets go. "I want that in the plan, but I don't want to lose Terry's functionality either. So we need a different way to call that. And then we need to document that, like in the help file." Goes with the window work (roadmap 10), no hurry.
+- *Read in the source:* it is `WinKeyNavMenu` in `WinMgr.HC` near line 992, made for the arrow keys: it parks the pointer at 0,0 for as long as the key is down, and letting go picks what is highlighted
+- **The Windows key, Command on a Mac:** pressed and let go alone, it opens the Start menu, and again closes it. Held with another key it does nothing by itself, so shortcuts can come later
+- **Terry's menu, all of it, in another place. Where is open.** *Steve, 11:19:* "I don't want to lose it, but I don't know where to put it, so keep track of it." *An idea, not decided:* **F10**, the key for a window's menu in Windows too. Plain F10 looks free in `DocPutKey.HC`; with Ctrl it is used for AutoComplete
+- **Order:** the Windows key changes only when Terry's menu has its new place and works there. Until then leave both as they are, so it is never out of reach. Ask Steve when you get to the window work
+- *Suggested for the new place:* **it stays open** after the key is let go. Arrows move, Enter picks, Esc closes. The mouse works in it too: move and click, and the pointer isn't moved to the corner
+- **Pushing the mouse to the very top edge** opens it as well (`WinMgr.HC` near line 1650). *Suggested:* that goes, since it gets in the way of the title bar of a maximised window. Not decided, so leave it for now
+- **Help:** `Menus.DD`, the key and mouse pages, `Tips.DD` and the tour where they mention it. Say that it is Terry's menu from TempleOS and what it is good for. Programs that use `MenuPush` keep working as they are
+
+*Seen at the same time, not asked for yet:* the MacBook's trackpad can't right-click. `TpRep` in `DskUsbL.HC` only ever sends the left button. *Suggested:* Control with a click as a right-click on every computer, and two fingers once touch mode works. Steve wants more on the desktop's right-click menu as well, with the Windows 95 look (16b); he'll say what then
+
 **32. All kernel files into `C:/Boot`.** *Steve, 31 Dec 11:09, looking at the root of C on the MacBook:* he sees `Kernel.BIN.C`, `KernelB.BIN.C`, `KernelMain.BIN.C`, an old one, a previous one, "just a lot of kernel files. They can all be moved into the boot so we can't see them come and go from the C drive when we're operating the computer as a user." Part of note 29, do it in the same changeover.
 - **All of them:** both systems' kernels, the one for a single try (`KernelNew.BIN.C`), and every spare copy. No update, build or repair puts a kernel in the root any more, not even for a moment
 - **Small start-up files too, if you agree** *(my suggestion, Steve hasn't got to them yet)*: `TRYNEW`, `VIDEO.TXT`, `VIDEONEW.TXT`, `TOSLOAD.TXT`. They come and go in the same way
