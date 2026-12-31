@@ -727,6 +727,7 @@ U0 LIntrQue(CUsbDev *d,Bool ms)
   U32 *q=d->q_intr,*t=d->t_intr;
   U8 *buf=d->ctl+128;
   I64 len=LIntrLen(d->mps_intr),ep=d->ep_intr,tog=d->tog_intr;
+  if (d->kb_full) len=16;	//Longer than 8 bytes then
   if (ms) {
     q=d->q_ms; t=d->t_ms; buf=d->ctl+192;
     len=LIntrLen(d->mps_ms); ep=d->ep_ms; tog=d->tog_ms;
@@ -746,6 +747,7 @@ I64 LIntrDone(CUsbDev *d,Bool ms)
   U32 *q=d->q_intr,*t=d->t_intr;
   U8 *buf=d->ctl+128;
   I64 len=LIntrLen(d->mps_intr),n;
+  if (d->kb_full) len=16;
   if (ms) {
     q=d->q_ms; t=d->t_ms; buf=d->ctl+192; len=LIntrLen(d->mps_ms);
     if (d->tp_on) {
