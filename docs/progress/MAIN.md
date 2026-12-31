@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 15:22)
+## Now (31 Dec 2026, 15:26)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
@@ -14,7 +14,7 @@
 
 Atari, the fun programs and chat wait (Steve, 30 Dec).
 
-**The machines: both run 8d4e8ff (0.1.5) since about 15:20**
+**The machines: both run 8d4e8ff (0.1.4, build 5) since about 15:20**
 - HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
 - SQLite works on the HP. The MacBook doesn't have it yet
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -28,13 +28,19 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 
 ## Log
 
-**31 Dec, 15:22. 0.1.5 is on both computers: they use their memory above 2 GB.**
+**31 Dec, 15:26. New notes 45 to 54 read, late. Order changed: core first, windows after it.**
+- *My mistakes:* I read the notes only after the update, although the rule is after each step. So I called the new build 0.1.5. It is build 5 of 0.1.4 until it has passed VirtualBox and the hardware tests, its number is right everywhere and it has a change log and an image. The updater on both machines still says 0.1.5
+- *Called off:* the Codex job for the CalicOS Tools window (note 34). Its prompt is kept
+- *Codex instead, from 15:38:* a review of today's memory code, reading only
+- *Next, in this order:* the pointer on the MacBook (50), the number in one place (54), eject (49), the logging design (37), the hardware and VirtualBox tests, and the records that stopped (52)
+
+**31 Dec, 15:22. 0.1.4 build 5 is on both computers: they use their memory above 2 GB.**
 - *HP:* 5619 MB more, beside 1481 below. *MacBook:* 1788 MB more, beside 2046. The disk cache (256 MB) lies there now, and what the system uses below went from 245 to 117 MB on the HP and from 260 to 133 on the MacBook
 - *Ring 3:* up to 4 GB for each program. Proven in QEMU with 1 GB, not tried on the computers yet
 - *Freed memory is joined* when a request would fail
 - *Tests:* 15 of 15 on this build. The build before it failed the games test once: the test read a picture that wasn't written to its end. The test waits for it now
 - *Tools folder (note 27)* is in. The old `C:/Downloads` was deleted from both computers at 15:25 with Steve's yes. CalicOS refused the normal delete over SSH, because the folder is at the top of C; Steve approved the permanent one
-- *Next:* Codex makes CalicOS Tools a real window (note 34), from 15:37 on
+- *Next:* see the entry above; the window job was called off
 
 **31 Dec, 14:59. The MacBook runs 0.1.4 too; ring 3 on high memory; freed memory is joined.**
 - *MacBook:* Steve isn't using it and wants it updated together with the HP, without waiting. Updated over the network, it kept the new version after its trial
