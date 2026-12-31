@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 23:50)
+## Now (30 Dec 2026, 23:53)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -13,7 +13,7 @@
 - **In main since 22:42:** its file list at the left, and the output below the code
 - **In main since 22:50:** the music player's first part, sound handed over in pieces, with a repair for HD Audio
 - **In main since 23:15:** files from Atari disks (note 20), waiting for a try with Steve's own images
-- **Being checked:** the music player for MOD songs, SpartaDOS disks, and the repair for the end of saved files. Built, checks running
+- **In main since 23:53:** the music player for MOD songs, SpartaDOS disks, and the repair for the end of saved files
 - **In main since 23:43:** USB game controllers (experimental) and the old computers' themes. A real controller still has to be tried
 - **Steve, tonight, in this chat: Atari goes to the back, other work first; keep working on SQLite**
 - **Codex:** repair of the compiler's division
@@ -24,11 +24,16 @@
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
 - **SQLite: the first `SELECT` works** (step 13, 22:16), on its own branch. **Running in an agent:** step 14, 5,000 statements from the original's tests
-- **Next here:** the music player (9), then the chat (11), which can use the tabs
+- **Steve: "finish core OS first".** Order: check of the storage code (running), Calico C programs in ring 3, video. The fun programs and Atari wait
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 23:53. Steve: finish the core OS first.** The storage check has started. The music build is merged: 25 of 25 start-up checks, UEFI, and its own music, disk and sound tests, all in QEMU. Not heard on a real machine.
+- *Found by reading, not repaired yet:* old IDE disks: a failed write goes unnoticed, and the disk is never told to empty its own cache. USB sticks: never told either. After a failed write our cache can show what isn't on the disk. Copying over an existing file deletes the old one first, and a copy that fails leaves a file of full size with rubbish in it
+- *Found to be right:* saving a whole file on FAT32 keeps the old one until the new one is complete, also when the disk is full; SATA and NVMe empty their cache after every write
+- *The notes page is no longer watched all the time* (Steve). It is read between steps
 
 **30 Dec, 23:50. Steve: the Atari work goes to the back.** What is done stays. SpartaDOS disks (by Codex) were already finished and go in with the music player. Everything was stopped for a few minutes on Steve's word, then the rest went on.
 - *Kept for later on the ThinkStation, `~/samples`, not in the repository:* over 1,300 real Atari disks from user groups, and 34 MOD songs. The comparison with the real disks was started and stopped, so there is no result yet
