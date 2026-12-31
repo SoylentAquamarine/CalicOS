@@ -8,6 +8,73 @@ U0 SysBadMAlloc(I64 *ptr)
   Panic("Bad MAlloc:",ptr);
 }
 
+CMemBlk *MemBlkMerge(CMemBlk *a,CMemBlk *b)
+{//Two lists sorted by address become one
+  CMemBlk *res=NULL,**tail=&res;
+  while (a && b) {
+    if (a(I64)<b(I64)) {
+      *tail=a;
+      tail=&a->next;
+      a=a->next;
+    } else {
+      *tail=b;
+      tail=&b->next;
+      b=b->next;
+    }
+  }
+  if (a) *tail=a;
+  else *tail=b;
+  return res;
+}
+
+U0 MemPagJoin(CBlkPool *bp)
+{//Free blocks that lie side by side become one. Freed blocks keep their size otherwise, and after a
+//day of small ones gigabytes could be free with no room for a large one. The pool must be locked.
+  CMemBlk *bins[40],*lst,*m,*next;
+  I64 i,j;
+  for (i=0;i<40;i++) bins[i]=NULL;
+  for (j=-1;j<MEM_FREE_PAG_HASH_SIZE+64-MEM_PAG_BITS;j++) {
+    if (j<0) {
+      lst=bp->mem_free_lst;
+      bp->mem_free_lst=NULL;
+    } else if (j<MEM_FREE_PAG_HASH_SIZE) {
+      lst=bp->free_pag_hash[j];
+      bp->free_pag_hash[j]=NULL;
+    } else {
+      lst=bp->free_pag_hash2[j-MEM_FREE_PAG_HASH_SIZE];
+      bp->free_pag_hash2[j-MEM_FREE_PAG_HASH_SIZE]=NULL;
+    }
+    while (lst) {
+      m=lst;
+      lst=m->next;
+      m->next=NULL;
+      for (i=0;bins[i];i++) {//Bin i: a sorted list of 2^i blocks
+	m=MemBlkMerge(bins[i],m);
+	bins[i]=NULL;
+      }
+      bins[i]=m;
+    }
+  }
+  m=NULL;
+  for (i=0;i<40;i++)
+    m=MemBlkMerge(bins[i],m);
+  while (m) {
+    next=m->next;
+    while (next && m(U8 *)+m->pags<<MEM_PAG_BITS==next(U8 *)) {
+      m->pags+=next->pags;
+      next=next->next;
+    }
+    if (m->pags<MEM_FREE_PAG_HASH_SIZE) {
+      m->next=bp->free_pag_hash[m->pags];
+      bp->free_pag_hash[m->pags]=m;
+    } else {
+      m->next=bp->mem_free_lst;
+      bp->mem_free_lst=m;
+    }
+    m=next;
+  }
+}
+
 U8 *MemPagAlloc(I64 pags,CBlkPool *bp=NULL,I64 keep=0)
 {/*Alloc pags from BlkPool. Don't link to task.
 (Linking to a task means they will be freed when the task dies.)
@@ -17,7 +84,8 @@ keep: this many bytes must stay free in the pool, or there is nothing.
 Return: NULL if out of memory.
 */
   CMemBlk *res=NULL,*m;
-  I64 i,j,room;
+  I64 i,i0,j,room;
+  Bool joined=FALSE;
   if (!bp) bp=sys_code_bp;
   if (pags<0 || pags>bp->alloced_u8s>>MEM_PAG_BITS) return NULL;
   PUSHFD
@@ -47,6 +115,7 @@ Return: NULL if out of memory.
       goto at_done;
     }
   }
+  i0=i;
 at_again:
   m=&bp->mem_free_lst;
   while (TRUE) {
@@ -78,6 +147,12 @@ at_again:
 	  res->pags=pags;
 	  goto at_done;
 	}
+      if (!joined && bp->alloced_u8s-bp->used_u8s>=pags<<MEM_PAG_BITS) {
+	joined=TRUE;
+	MemPagJoin(bp);
+	i=i0;
+	goto at_again;
+      }
 at_none:
       pags=0;
       res=NULL; //Out of memory

@@ -226,16 +226,19 @@ U0 R3Map(CR3Proc *p,I64 va,U8 *mem,I64 pages,I64 flags)
 
 I64 R3Mem(CR3Proc *p,I64 size)
 {//More memory for the program: its address there. It gets it all back at its end.
-  I64 pages=(size+0xFFF)>>12,res=R3_HEAP+p->heap;
+  I64 pages=(size+0xFFF)>>12,res=R3_HEAP+p->heap,i,n;
   U8 *b;
   Bool high=FALSE;
   if (!(0<size<=R3_HEAP_MAX-p->heap)) return R3_ENOMEM;
-  //The allocator rounds large requests up, to twice as much at most
-  if (sys_high_bp && sys_high_bp->alloced_u8s-sys_high_bp->used_u8s-pages<<13>=R3_MEM_KEEP) high=TRUE;
+  //Parts of 16 MB: the allocator rounds up to a power of two, and half of a large block was lost
+  if (sys_high_bp && sys_high_bp->alloced_u8s-sys_high_bp->used_u8s-pages<<12-0x2000000>=R3_MEM_KEEP) high=TRUE;
   if (!high && p->heap+pages<<12>R3_HEAP_LOW) return R3_ENOMEM;
   try {
-    b=R3Block(p,pages,high);
-    R3Map(p,res,b,pages,R3_PG_WRITE|r3_nx);
+    for (i=0;i<pages;i+=n) {
+      n=MinI64(pages-i,0xFFF);	//R3Block takes one more
+      b=R3Block(p,n,high);
+      R3Map(p,res+i<<12,b,n,R3_PG_WRITE|r3_nx);
+    }
     p->heap+=pages<<12;
   } catch {
     Fs->catch_except=TRUE;

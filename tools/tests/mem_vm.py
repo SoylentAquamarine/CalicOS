@@ -72,6 +72,15 @@ U0 TestMem(I64)
       Free(q);
     }
   }
+  //All of that was freed in pieces of 4 and 32 MB. One block of 256 MB needs neighbours joined again
+  I64 whole=0;
+  U8 *w=NULL;
+  try w=MAlloc(0x10000000);
+  catch Fs->catch_except=TRUE;
+  if (w) {
+    whole=1;
+    Free(w);
+  }
   //A program in ring 3 asks for 8 pieces of 128 MB, writes each word's address into it and looks again
   CTask *term=User;
   CDoc *doc;
@@ -86,7 +95,7 @@ U0 TestMem(I64)
       wrong=Str2I64(last);
     }
   }
-  st=MStrPrint("%d %d %d %d %d %d %d %d %d %d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved,hmb,hn,hlow,hbad,hc,got,wrong);
+  st=MStrPrint("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved,hmb,hn,hlow,hbad,hc,got,wrong,whole);
   FileWrite("::/Logs/Mem.TXT",st,StrLen(st));
 }
 Spawn(&TestMem,NULL,"TestMem");
@@ -161,14 +170,16 @@ def test(image, name, memory, key, cut):
                 raise RuntimeError(f"the hole at {low:#x} was written to")
     if not said:
         raise RuntimeError("nothing heard from the desktop")
-    drawn, pool, count, past, bad, windows, moved, high_mb, pieces, low_ones, high_bad, cache, r3_got, r3_wrong = map(int, said.split())
-    print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged; {windows} windows for devices, {moved} pages of RAM moved; above 2 GB {high_mb} MB, {pieces} pieces, {low_ones} below, {high_bad} damaged, disk cache at {cache} MB; ring 3 got {r3_got} x 128 MB, {r3_wrong} wrong", flush=True)
+    drawn, pool, count, past, bad, windows, moved, high_mb, pieces, low_ones, high_bad, cache, r3_got, r3_wrong, whole = map(int, said.split())
+    print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged; {windows} windows for devices, {moved} pages of RAM moved; above 2 GB {high_mb} MB, {pieces} pieces, {low_ones} below, {high_bad} damaged, disk cache at {cache} MB; ring 3 got {r3_got} x 128 MB, {r3_wrong} wrong; 256 MB in one block: {whole}", flush=True)
     low, high = (100, 128) if key == "3" else (1900, 2048)
     if moved or not 8 <= windows <= 16:
         raise RuntimeError("device windows and memory overlap")
     wanted = 0 if key == "3" else memory - 2200
     if high_bad or low_ones or high_mb < wanted or (key == "3" and high_mb) or (wanted and (cache < 2048 or pieces*32 < high_mb*0.7)):
         raise RuntimeError("memory above 2 GB is not as it must be")
+    if key == "1" and not whole:
+        raise RuntimeError("freed pieces are not joined again")
     if key == "1" and (r3_wrong or r3_got < (8 if memory > 8000 else 5)):
         raise RuntimeError("a ring 3 program doesn't get the memory above 2 GB")
     if bad or (key == "1" and not drawn) or not low < pool/MB < high or (key == "1" and (count < 300 or cut and not past)):
