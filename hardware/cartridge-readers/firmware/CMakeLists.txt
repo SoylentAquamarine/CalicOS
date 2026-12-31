@@ -1,0 +1,13 @@
+# cmake -B build -DPICO_SDK_PATH=/path/to/pico-sdk && cmake --build build
+cmake_minimum_required(VERSION 3.13)
+include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake OPTIONAL RESULT_VARIABLE found)
+if(NOT found)
+  include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+endif()
+project(cartreader C CXX ASM)
+pico_sdk_init()
+add_executable(cartreader main.c carts.c disk.c)
+target_include_directories(cartreader PRIVATE ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(cartreader pico_stdlib hardware_adc tinyusb_device)
+target_compile_options(cartreader PRIVATE -Wall)
+pico_add_extra_outputs(cartreader)

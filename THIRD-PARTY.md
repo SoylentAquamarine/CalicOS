@@ -7,6 +7,7 @@ Rule: nothing by someone else goes into this project before it has a row here, w
 | What | By | Terms | Where |
 |---|---|---|---|
 | TempleOS 5.03, which all of this runs on | Terry A. Davis | Public domain, by his own statement | Not copied here. We only add to it |
+| Raspberry Pi Pico SDK and TinyUSB, inside the cartridge readers' program file | Raspberry Pi (Trading) Ltd.; hathach (tinyusb.org) | BSD 3-Clause; MIT | [hardware/cartridge-readers](hardware/cartridge-readers/README.md), with [their terms](hardware/cartridge-readers/firmware/LICENSES.txt) |
 
 The drivers, network, settings and help pages were written for this project, from public standards and hardware manuals. No code was copied from other projects.
 

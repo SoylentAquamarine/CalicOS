@@ -82,6 +82,10 @@ There are only three processors behind nearly all of them:
 
 **Make it easy to add one.** A disk or tape format is one small file with three jobs: is this mine, list the names, give me this file. Then people can write one for the computer they miss, which is what a hobby system is for.
 
+## Reading your own cartridges
+
+Drawings for small boxes that read Atari 2600, Commodore 64 and 128, VIC-20 and Atari 400/800/XL/XE cartridges and show up as a USB stick: [hardware/cartridge-readers](../hardware/cartridge-readers/README.md). **Experimental and untested: nobody has built one yet.** (Steve, 30 December 2026)
+
 ## Order
 
 1. Atari disks and files
