@@ -144,7 +144,7 @@ Order:
 
 1. [x] The set of functions for drawing, keyboard, mouse, sound and time, in ring 3 (31 December 2026, [how](ring3/README.md#programs-in-calico-c))
 2. [x] One simple game as the test, for example `TicTacToe.HC`, then a fast one, such as `Talons.HC`
-3. [x] The rest of the games: all 37
+3. [x] The rest of the games: 36 of 37. To The Front compiles its players while it runs, and waits for the compiler in ring 3
 4. [ ] The other programs
 5. [ ] The command line: what you type runs in ring 3. The Owner can open a ring 0 one for work on the system itself
 6. [ ] Close ring 0 to applications
@@ -188,7 +188,7 @@ Decided by Steve, 30 December 2026: a program says what it needs, a window on th
 
 Order:
 
-1. [x] The check itself, in the kernel: no yes, no access (with 11c). So far there is nothing to say yes to: a program has its window, keys, mouse, sound and its own saved settings, and no way to ask for more
+1. [x] The check itself, in the kernel: no yes, no access (with 11c). So far there is nothing to say yes to: a program has its window, keys, mouse, sound and its own saved settings and files, and no way to ask for more
 2. [ ] The lines in the source, and the checksum over all included files
 3. [ ] The window, and the list of answers
 4. [ ] The two levels and passwords, with accounts (13). Until then whoever sits at the machine answers
