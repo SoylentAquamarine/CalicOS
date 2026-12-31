@@ -5,14 +5,19 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (31 Dec 2026, 05:38)
+## Now (31 Dec 2026, 06:27)
 
 - **Steps 15 and 16 of 18 done** and pushed: the planner, damaged files, stops in the middle and full disks
-- **Running** (main session): main is merged into the branch, with the new function that gives back a shortened file's space; a full build and the tests on it
+- Main is merged into the branch. A shortened database gives back its space; the last two tests on it are running
 - **Next:** step 17, the `Sql()` command and its help page
 - Not in `main` yet
 
 ## Log
+
+**31 Dec, 06:27. Main merged, shortened files give back their space.** Full build, 25 of 25 start-up checks, and seven of nine SQLite tests repeated without a difference; two still run.
+- *Mistake:* the change first went into the generated copy in `src/`, not into `tools/sqlite-translate/runtime`, which the tests compile. All tests passed on the old code. It showed only because a delete on a full disk still failed. About 25 minutes lost
+- *New check:* after each statement that didn't fit, every file must hold only the clusters its size needs. It failed on the old code and passes now
+- *Stays a limit:* a large DELETE on a full disk needs room for its journal
 
 **31 Dec, 05:38. Steps 15 and 16 done: the planner, damage, stops, full disks.** By the agent's report, in QEMU:
 - *Planner:* 44,180 query plans equal to the original's

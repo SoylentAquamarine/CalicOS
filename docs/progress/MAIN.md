@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 05:38)
+## Now (31 Dec 2026, 06:27)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -23,11 +23,18 @@
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
-- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; and since 05:12 they can ask to read a folder; next: the command line in ring 3), video. The fun programs and Atari wait
+- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; and since 05:12 they can ask to read a folder; a first command line runs in ring 3 since 06:27; next there: answers, going on after a crash, files), video. The fun programs and Atari wait
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 06:27. A first command line in ring 3, in main.** `R3Shell;` opens it, `exit` ends it. The ordinary one is as it was. In QEMU only, with prepared lines, not typed by hand yet. [Plan](../ring3/COMMAND-LINE.md)
+- *How:* the compiler keeps its names from line to line, and the loader adds each line as a small module to a program that is already running
+- *Works:* variables, functions, classes and defines from earlier lines; a mistake or an exception ends only its line. About 6 ms a line, 0.2 s to open
+- *Not yet:* a fault or Ctrl-Alt-C ends all of it; a sum doesn't print its answer; no files, completion or help; damaged modules not tested
+- *Tests:* 25 of 25 start-up checks, UEFI, compiler, ring 3, all 42 games and programs, and the new `tools/tests/shell_vm.py`. The loader, permission and document tests passed on the build before the last small change
+- *Mistakes and time lost:* one change let every program take the address of an imported function, which a compiler test refuses; it is only for this command line now. One more build
 
 **31 Dec, 05:30. FAT: a file that gets shorter can give back its clusters, in main.** `FAT32ShortenClus`. In QEMU only.
 - *Why:* SQLite's step 16 found that a full disk could stay full, because a shortened database kept its space. SQLite uses the new function once main is merged into its branch
