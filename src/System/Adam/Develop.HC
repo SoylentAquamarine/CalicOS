@@ -186,7 +186,7 @@ U0 DevFilesAgain()
   for (i=0;i<wt_n;i++)
     if (wt[i].plus==WT_DEVELOP && wt[i].dock==WD_LEFT && TaskValidate(wt[i].task)) {
       dev_again=TRUE;
-      TaskMsg(wt[i].task,0,MSG_KEY_DOWN,CH_ESC,0,0);
+      TaskMsg(wt[i].task,0,MSG_KEY_DOWN,CH_SHIFT_ESC,0,0);	//Not CH_ESC: that chooses the line it is on
     }
 }
 
@@ -203,17 +203,17 @@ public U0 DevFiles()
     list=FilesFind(st);
     Free(st);
     doc=DocNew;
-    doc->flags|=DOCF_FORM;
-    if (StrLen(dir)>2) DocPrint(doc,"$$MU,\"[..]\",LE=0$$\n");
+    doc->flags|=DOCF_FORM|DOCF_ESC_CANCELS;
+    if (StrLen(dir)>2) DocPrint(doc,"$$MU,\"[..]\",LE=0,RE=0$$\n");
     for (pass=0;pass<2;pass++) {	//Folders first
       n=0;
       for (de=list;de;de=de->next) {
 	n++;
 	if (*de->name!='.')
 	  if (de->attr&RS_ATTR_DIR) {
-	    if (!pass) DocPrint(doc,"$$MU,\"[%Q]\",LE=%d$$\n",de->name,n);
+	    if (!pass) DocPrint(doc,"$$MU,\"[%Q]\",LE=%d,RE=%d$$\n",de->name,n,n);
 	  } else if (pass)
-	    DocPrint(doc,"$$MU,\"%Q\",LE=%d$$\n",de->name,n);
+	    DocPrint(doc,"$$MU,\"%Q\",LE=%d,RE=%d$$\n",de->name,n,n);
       }
     }
     res=DocMenu(doc);
