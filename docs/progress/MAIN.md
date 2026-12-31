@@ -28,7 +28,7 @@
 - *Fault found by trying it:* folded parts couldn't be opened in these windows at all, by click or key. Repaired
 - *Time lost, about 5 minutes:* a build I stopped had left its virtual machine running, which held up the next build
 
-**30 Dec, 22:32. Development window: unsaved text survives a power cut.** Kept aside every minute, offered at the next start. Seen in QEMU by cutting the power. Ctrl+Z is Undo there now. The real build is running.
+**30 Dec, 22:27. Development window: unsaved text survives a power cut.** Kept aside every minute, offered at the next start. Seen in QEMU by cutting the power. Ctrl+Z is Undo there now. The real build is running.
 - *Fault found by trying it:* the first version wrote "Make Directory" into the middle of the user's program. Repaired before any build
 
 **30 Dec, 22:08. Merged: the development window.** 25 of 25 start-up checks, UEFI, and both games' tests. In QEMU only.
