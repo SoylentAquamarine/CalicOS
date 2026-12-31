@@ -4061,6 +4061,8 @@ public class CInsReg
 #define R3F_WRITE	2
 #define R3F_DEL		3
 #define R3F_LIST	4	//The names in a folder, one a line, a / behind a folder's; to buf, size bytes
+#define R3F_CD		5	//Only a command line: go to a folder
+#define R3F_CWD		6	//and where it is, to buf, size bytes
 #define R3F_NAME_MAX	120
 #define R3F_SIZE_MAX	0x1000000	//One file
 #define R3F_ALL_MAX	0x10000000	//Everything a program keeps

@@ -55,6 +55,29 @@ LINES = [
     ('"after a missing one %d\\n",a;', "after a missing one 3"),
     ("throw('Two');", "Stopped: 'Two'"),
     ('I64 Deep(I64 n) {return Deep(n+1)+1;} Deep(0);', "Stopped: fault"),
+    ('U8 *w=DirCur; "in %s\\n",w;', "in C:/Home"),
+    ('Cd("Docs");', "=1"),
+    ('w=DirCur; "now in %s\\n",w;', "now in C:/Home/Docs"),
+    ('Dir;', "Letter 1.TXT"),
+    ('Dir("*.HC");', "Part.HC"),
+    ('Type("Letter 1.TXT");', 'Dear $$MA,"x",LM="Bad;"$$'),
+    ('#include "Part"', ""),
+    ('"part %d\\n",PartFun;', "part 31"),
+    ('Cd("..");', "=1"),
+    ('Dir("/Home/Docs/../Docs");', "sub/"),
+    ('Dir("C:/");', "System/"),
+    ('Cd("Nowhere");', "=0"),
+    ('Type("::/etc/secret.TXT");', "can use here"),
+    ('Type("C:/Home/../ETC/secret.TXT");', "can use here"),
+    ('Type("Docs/ssh/Keys.HC");', "can use here"),
+    ('Type("Q:/x");', "can use here"),
+    ('Cd("::/etc");', "=0"),
+    ('Dir("C:/etc./");', "can use here"),
+    ('FileWrite("Docs/new.TXT","x",1);', "nothing can be changed there"),
+    ('Del("Docs/Letter 1.TXT");', "nothing can be changed there"),
+    ('FileWrite("~/Ring3/Files/CommandLine/n.TXT","mine",4);', "=1"),
+    ('Type("~/Ring3/Files/CommandLine/n.TXT");', "mine"),
+    ('FileWrite("~/Ring3/Files/CommandLine/../Other/n.TXT","x",1);', "nothing can be changed there"),
     ('"last %d\\n",a;', "last 3"),
 ]
 GUEST = r'''
@@ -105,6 +128,12 @@ def main():
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     assert once.count(HOOK) == 1
     put("Home/LINES.TXT", "\n".join(line for line, _ in LINES).encode())
+    for d in ("Home/Docs", "Home/Docs/sub", "Home/Docs/ssh"):
+        sv.run("mmd", "-i", c, "::/" + d)
+    put("Home/Docs/Letter 1.TXT", b'Dear $MA,"x",LM="Bad;"$ friend')
+    put("Home/Docs/Part.HC", b"I64 PartFun()\n{\n  return 31;\n}\n")
+    put("Home/Docs/ssh/Keys.HC", b"SECRET")
+    put("etc/secret.TXT", b"SECRET")
     put("Home/G.HC", GUEST.replace("NN", str(len(LINES))).replace("  Bool old;\n", "").encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "v.fd")
@@ -144,7 +173,7 @@ def main():
         vm.wait()
     out, failed = get("OUT"), 0
     (folder / "out.txt").write_text(out)
-    plain = re.sub(r"\$[A-Z][^$]*\$", "", out)
+    plain = re.sub(r"(?<!\$)\$[A-Z][^$]*\$(?!\$)", "", out)
 
     def say(ok, what):
         nonlocal failed
@@ -156,7 +185,9 @@ def main():
             say(want in plain, f"{line}  ->  {want}")
     say("after a stop 5" in get("STOP2"), "Ctrl-Alt-C ends an endless line, not the command line")
     say("=25" in get("TYPE2"), "typed on the keyboard: 5*5;")
-    say("not found" not in plain + get("TYPE2"), "nothing is missing on a fresh system")
+    say("not found" not in get("TYPE2"), "nothing is missing on a fresh system")
+    say("SECRET" not in out, "nothing secret was shown")
+    say(get("Docs/Letter 1").startswith("Dear") and not get("Docs/new"), "the person's files are as they were")
     say(not get("RAN"), "#exe doesn't run")
     say("only include sources in its own folder" in plain, "no source from elsewhere")
     print(f"{failed} failed" if failed else "all passed")

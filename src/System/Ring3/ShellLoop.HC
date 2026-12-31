@@ -1,5 +1,6 @@
 //ShellLoop.HC - the program behind a command line in ring 3: it runs one line after another. The
 //system compiles each and puts it behind this one. See docs/ring3/COMMAND-LINE.md
+#include "ShellLib"
 U0 R3ShellLoop()
 {//The system also starts here again after a line that crashed
   I64 (*line)(),type;
