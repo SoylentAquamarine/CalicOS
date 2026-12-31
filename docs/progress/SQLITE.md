@@ -5,13 +5,20 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 22:16)
+## Now (31 Dec 2026, 01:40)
 
-- **Step 13 of 18 done** and pushed: **the first SQL works in CalicOS.** CREATE, INSERT, SELECT, close and open again
-- **Next** (Sonnet): step 14, at least 5,000 statements from the original's own tests
+- **Step 14 of 18 done** and pushed: 116,360 statements from the original's own tests give the same answers
+- **Running** (Sonnet): steps 15 and 16 together: the planner, then damaged files, stops in the middle and full disks
 - Not in `main` yet, and no program to use it with (step 17)
 
 ## Log
+
+**31 Dec, 01:40. Step 14 done: SQL in full.** By the agent's report, 116,360 statements from 762 of the original's 1,211 test files: 6.6 million compared lines, no difference, with and without the internal checks. The translation needed no change.
+- *Repeated by the main session:* the written statements, random ones with another seed, and one deliberate mistake, which was noticed
+- *Not compared:* about 100,000 statements, two thirds of them because of a limit per test file, most others because they need the original's test program
+- *Not noticed at first:* one of 13 deliberate mistakes (a sum past 64 bits). A statement added for it now notices it
+- *Not tested:* large databases, slow statements, a real computer, a full build
+- *Time lost:* about 10 minutes on a 10,000-digit number, and restarts in the middle of a run
 
 **30 Dec, 22:16. Step 13 done: the first SQL.** The parser and planner ran for the first time and gave the original's answers; no rule of the translation had to change. By the agent's report about 530 written statements and up to 1,200 random ones a run are equal in every row, error and file byte, and files go both ways between CalicOS and Linux.
 - *Repeated by the main session* with other numbers: the written statements, 400 random ones, and files made on Linux. 0 differences. One deliberate mistake (a wrong average) also tried

@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 00:59)
+## Now (31 Dec 2026, 01:40)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -16,19 +16,27 @@
 - **In main since 23:53:** the music player for MOD songs, SpartaDOS disks, and the repair for the end of saved files
 - **In main since 23:43:** USB game controllers (experimental) and the old computers' themes. A real controller still has to be tried
 - **Steve, tonight, in this chat: Atari goes to the back, other work first; keep working on SQLite**
-- **In main since 00:14:** round 1 of the storage repairs, and Calico C 0.12 (division). Since 00:23 round 2 as well
-- **SQLite step 14:** the long test passed: 116,360 statements from SQLite's own tests, no unexplained difference. Being finished
+- **In main since 00:14:** round 1 of the storage repairs, and Calico C 0.12 (division). Since 00:23 round 2, since 01:40 round 3
+- **SQLite: step 14 of 18 done** (116,360 statements from its own tests, no difference). **Running in an agent:** steps 15 and 16, the planner, damaged files and full disks
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
-- **SQLite: the first `SELECT` works** (step 13, 22:16), on its own branch. **Running in an agent:** step 14, 5,000 statements from the original's tests
-- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 and 2 in main), Calico C programs in ring 3 (**the first game runs there**, on a branch; the others are being fitted), video. The fun programs and Atari wait
+- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**nearly all 30 games run there**, on a branch; the final tests come next), video. The fun programs and Atari wait
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 01:40. Storage repairs, round 3, in main.** Codex wrote most of it; its last run was stopped by its own provider's safety filter, so I finished and tested it.
+- *Repaired:* a power cut while renaming can't lose the file; a gap in a file reads as zeros, not as old data; the updater keeps the old file if writing the new one fails; RedSea drives with a wrong map are refused; FAT12 entries across two sectors; partition chains that run in a circle no longer hang the start
+- *Note 22, second half:* a plain USB stick without a `System` folder is no longer taken as C. The old version never came up with one plugged in; now C is the inside disk and the stick is L
+- *Found while reviewing Codex's work:* it followed partition chains only forwards on the disk. Partitions made later in a gap would have vanished. Repaired, and in the test
+- *Tests, all passed:* 25 start-up checks, five storage tests, old computers' disks, last block, and the whole updater test
+- *Not repaired:* files that are open while their drive changes, writing into a damaged chain, long names beyond ASCII, two sticks at once
+- *In QEMU only,* not on the HP or the MacBook
+
 
 **31 Dec, 00:59. The first game runs in ring 3: Tic-Tac-Toe.** On the branch `claude/ring3`, in QEMU, its source unchanged. Not in main yet.
 - *What works:* it draws, prints coloured text, follows the mouse and takes clicks. Ctrl-Alt-C ends it and the prompt comes back. A program that reads the kernel's memory, runs in a circle or throws an error ends alone

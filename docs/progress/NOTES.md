@@ -18,7 +18,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **22. Two USB sticks at once.** *Found by the planning chat, 31 Dec, in QEMU.* Low priority, nothing is broken for Steve today. The new [cartridge readers](../../hardware/cartridge-readers/README.md) act as a USB stick, and two things showed:
 - CalicOS keeps one USB disk (`usb_stor` in `DskUsb.HC`). Started from a stick, it never shows a second one
-- An image made for a stick, started from an inside drive with another FAT32 stick plugged in, takes that stick as C and stops at "File not found: System". Better: only take a stick as C if it has a `System` folder
+- An image made for a stick, started from an inside drive with another FAT32 stick plugged in, takes that stick as C and stops at "File not found: System". Better: only take a stick as C if it has a `System` folder. **This part is done, 31 Dec 01:40, in main**
 - The readers themselves need nothing from you: they are drawings, and nobody has built one
 
 **15. Now: update the MacBook and restart it.** *Steve's own words, 30 Dec 19:46, asked for you by name:* "The MacBook, the mouse is still frozen. Can you ask Claude Code to please update the MacBook and reboot it?" This is the answer MAIN.md was waiting for.
