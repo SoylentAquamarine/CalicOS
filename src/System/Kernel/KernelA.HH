@@ -3025,8 +3025,8 @@ public class CKbdStateGlbls
 #help_index "Mouse"
 public class CMsHardStateGlbls
 {
-  CD3I64 pos,		//Position in pixels
-	prescale;
+  CD3I64 pos;		//Position in pixels
+  CD3	prescale;	//With fractions: whole steps times the speed left pixels out
   CD3	scale;
   F64	speed;		//Output: How fast the user is moving it.
   I64	timestamp,	//Output: GetTSC when event.

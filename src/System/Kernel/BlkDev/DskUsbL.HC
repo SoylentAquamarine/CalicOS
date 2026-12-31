@@ -781,7 +781,11 @@ I64 LIntrDone(CUsbDev *d,Bool ms)
 //then 28 bytes a finger (absolute x at 2, y at 4, touch size at 16; y grows upwards).
 #define TP_HEAD		30
 #define TP_FSIZE	28
-#define TP_DIV		4	//Pad units a pixel
+//The pad of the 2009 MacBook Pro has about 91 units a millimeter. A slow finger moves the pointer
+//5 pixels a millimeter, a quick one 23, so a swipe goes across the screen.
+#define TP_SLOW		18.0	//Pad units a pixel, up to 2.3 units a millisecond (25 mm a second)
+#define TP_FAST		4.0	//from 27 units a millisecond (300 mm a second)
+#define TP_START	28	//Units until a finger that was put down, or pressed, moves the pointer
 #define TP_SCROLL	120	//Pad units a wheel step
 
 Bool LTpIs(I64 id)
@@ -811,9 +815,36 @@ I64 TpClamp(I64 v)
   return v;
 }
 
+U0 TpPoint(CUsbDev *d,I64 nf,I64 dx,I64 dy,I64 b)
+{//One finger moves the pointer. tp_fx and tp_fy count what a new finger moved before it starts.
+  I64 t=cnts.jiffies-d->tp_t;
+  F64 v,a,g;
+  d->tp_t=cnts.jiffies;
+  if (nf!=1 || b!=d->tp_b) {	//Lifted, scrolling, or the pad's button: pressing it moves the finger
+    d->tp_b=b;
+    d->tp_fx=d->tp_fy=0;
+    d->tp_v=d->tp_mx=d->tp_my=0;
+    return;
+  }
+  if (AbsI64(d->tp_fx)+AbsI64(d->tp_fy)<TP_START) {
+    d->tp_fx+=dx;
+    d->tp_fy+=dy;
+    return;
+  }
+  t=ClampI64(t,4,50);
+  v=Sqrt(dx*dx+dy*dy)/t;
+  d->tp_v=(d->tp_v+v)/2;
+  g=Clamp((d->tp_v-2.3)/(27-2.3),0,1);	//0 slow, 1 fast
+  a=Clamp(0.4+2*g,0,1);			//A slow finger trembles: take 0.4 of the new and 0.6 of the old
+  d->tp_mx=a*dx+(1-a)*d->tp_mx;
+  d->tp_my=a*dy+(1-a)*d->tp_my;
+  g=1/TP_SLOW+g*(1/TP_FAST-1/TP_SLOW);
+  MsMove(d->tp_mx*g*ms_pad_speed,-d->tp_my*g*ms_pad_speed);	//The pad's y points up
+}
+
 U0 TpRep(CUsbDev *d,U8 *r,I64 n)
 {//One touch report -> a boot mouse report for UsbMsRep.
-  I64 i,nf=0,x=0,y=0,dx=0,dy=0,px,py,dz=0;
+  I64 i,nf=0,x=0,y=0,dx=0,dy=0,dz=0;
   U8 *f,m[4];
   if (n<TP_HEAD) return;
   for (i=TP_HEAD;i+TP_FSIZE<=n;i+=TP_FSIZE) {
@@ -840,19 +871,10 @@ U0 TpRep(CUsbDev *d,U8 *r,I64 n)
     dx=0; dy=0;
   } else
     d->tp_sy=0;
-  d->tp_fx+=dx;
-  d->tp_fy+=dy;
-  px=d->tp_fx/TP_DIV;
-  py=d->tp_fy/TP_DIV;
-  d->tp_fx-=px*TP_DIV;
-  d->tp_fy-=py*TP_DIV;
-  if (!nf) {
-    d->tp_fx=0; d->tp_fy=0;
-  }
   m[0]=0;
   if (r[15]) m[0]=1;
-  m[1]=TpClamp(px);
-  m[2]=TpClamp(-py);	//USB y points down
+  TpPoint(d,nf,dx,dy,m[0]);
+  m[1]=m[2]=0;
   m[3]=TpClamp(-dz);
   UsbMsRep(m,4);
 }

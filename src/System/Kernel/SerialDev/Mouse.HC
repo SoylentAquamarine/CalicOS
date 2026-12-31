@@ -205,18 +205,22 @@ U0 MsHardSetPost()
   I64 i;
   if (ms_hard_last.bttns[0] && !ms_hard.bttns[0])
     ms_l_ups++;
-  ms_hard.pos.x=ms_hard.prescale.x*ms_hard.scale.x*ms_grid.x_speed;
-  ms_hard.pos.y=ms_hard.prescale.y*ms_hard.scale.y*ms_grid.y_speed;
-  ms_hard.pos.z=ms_hard.prescale.z*ms_hard.scale.z*ms_grid.z_speed;
+  ms_hard.pos.x=Round(ms_hard.prescale.x*ms_hard.scale.x*ms_grid.x_speed);
+  ms_hard.pos.y=Round(ms_hard.prescale.y*ms_hard.scale.y*ms_grid.y_speed);
+  ms_hard.pos.z=Round(ms_hard.prescale.z*ms_hard.scale.z*ms_grid.z_speed);
 
-  i=Trunc(ms.scale.x*ms_hard.pos.x/ms_grid.x)*ms_grid.x+ms.offset.x;
+  i=ms.scale.x*ms_hard.pos.x;	//At the edges in steps of the grid only while it is on
+  if (ms_grid.snap) i=Trunc(i/ms_grid.x)*ms_grid.x;
+  i+=ms.offset.x;
 //TODO ms_grid.x_offset?
   if (i<0)
     ms.offset.x-=i;
   else if (i>=gr_width)
     ms.offset.x+=gr_width-1-i;
 
-  i=Trunc(ms.scale.y*ms_hard.pos.y/ms_grid.y)*ms_grid.y+ms.offset.y;
+  i=ms.scale.y*ms_hard.pos.y;
+  if (ms_grid.snap) i=Trunc(i/ms_grid.y)*ms_grid.y;
+  i+=ms.offset.y;
   if (i<0)
     ms.offset.y-=i;
   else if (i>=gr_height)
@@ -326,9 +330,40 @@ U0 VmmPoll()
   }
 }
 
+F64 ms_pad_speed=1;	//A trackpad's own speed, from the Control Panel
+F64 ms_mouse_v=0;	//Steps a millisecond, smoothed
+I64 ms_mouse_t=0;
+
+F64 MsMouseGain(I64 dx,I64 dy)
+{//A mouse's step is one pixel when it moves slowly, up to 2.2 when it moves fast. The speed in
+//the Control Panel comes on top.
+  I64 t=cnts.jiffies-ms_mouse_t;
+  F64 v;
+  ms_mouse_t=cnts.jiffies;
+  if (!dx && !dy) return 1.0;
+  if (t>100) ms_mouse_v=0;	//It stood still
+  t=ClampI64(t,4,50);
+  v=Sqrt(dx*dx+dy*dy)/t;
+  ms_mouse_v=(ms_mouse_v+v)/2;
+  return Clamp(1+(ms_mouse_v-0.5)*0.48,1,2.2);
+}
+
+U0 MsMove(F64 dx,F64 dy)
+{//Move the pointer by pixels and parts of pixels, whatever the mouse's speed is. For trackpads.
+  PUSHFD
+  CLI
+  ms_hard.timestamp=GetTSC;
+  MsHardSetPre;
+  ms_hard.prescale.x+=dx/ms_hard.scale.x/ms_grid.x_speed;
+  ms_hard.prescale.y+=dy/ms_hard.scale.y/ms_grid.y_speed;
+  MsHardSetPost;
+  POPFD
+}
+
 U0 MsHardHndlr()
 {
   I64 i,dx,dy,dz;
+  F64 gain;
   U8 ms_buf[4];
 
   MsHardSetPre;
@@ -363,8 +398,9 @@ U0 MsHardHndlr()
   else
     dz=ms_buf[3]&7;
 
-  ms_hard.prescale.x+=dx;
-  ms_hard.prescale.y+=dy;
+  gain=MsMouseGain(dx,dy);
+  ms_hard.prescale.x+=dx*gain;
+  ms_hard.prescale.y+=dy*gain;
   ms_hard.prescale.z+=dz;
 
   MsHardSetPost;

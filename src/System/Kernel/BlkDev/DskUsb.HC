@@ -70,7 +70,8 @@ class CUsbDev
   I64 id;	//USB vendor<<16 | product
   Bool tp_on;
   U8 *tp_buf;
-  I64 tp_nf,tp_ax,tp_ay,tp_fx,tp_fy,tp_sy;
+  I64 tp_nf,tp_ax,tp_ay,tp_fx,tp_fy,tp_sy,tp_t,tp_b;
+  F64 tp_v,tp_mx,tp_my;	//Speed and movement, smoothed
   I64 tp_tries;	//LTpAgain
   F64 tp_time;
 //The last command of a disk, see UsbScsi:
