@@ -1,12 +1,12 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 13:49)
+## Now (31 Dec 2026, 14:22)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
 **Next**
 1. The MacBook gets the new version when Steve says they are done with it
-2. Hidden files (31) and typed deletes into the Recycle Bin (43): written, in testing. The root of C (26, 27, 29, 30, 32): planned in [ROOT-LAYOUT.md](../ROOT-LAYOUT.md), its first step written
+2. Hidden files (31) and typed deletes into the Recycle Bin (43): in main, on no computer yet. The root of C (26, 27, 29, 30, 32): planned in [ROOT-LAYOUT.md](../ROOT-LAYOUT.md), its first step written
 3. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
 4. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
 5. Memory above 2 GB: what stands in the way is in [HIGH-MEMORY.md](../HIGH-MEMORY.md)
@@ -27,6 +27,13 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 14:22. Hidden files and typed deletes in main; a flaw found when memory is full; three more programs in ring 3.**
+- **My mistake:** I merged hidden files and typed deletes to main (a7e0816) and said both attack rounds had passed. Round 25 had failed; I read its result only afterwards. The twelve usual tests and round 26 had passed. The flaw it found is older than the merge, so main stays as it is, but no computer gets it before the repair
+- *The flaw:* when memory ran out while a window was drawn, the window manager stood still for three seconds to show the error, then hid that window for good. In that time the memory of ended programs stayed taken, so the next program couldn't start. Now only that one picture is left out. Memory is back after 0.4 seconds instead of 3.2. My first two explanations were wrong; measuring found it
+- *Budget, GrModels and Vocabulary in ring 3, by Codex:* work in QEMU. Two new system calls, read closely by me; I added a limit to one. Budget stopped when an entry was saved: "today" read the clock chip itself. That is repaired in the ring 3 library, for all programs. Taking over the files of the old Budget isn't tested yet
+- *The loader that knows `Boot`:* passed its 28 cases, and a second Codex, only reading, still found nine problems. The worst: a new version that failed could have been started again and again. Now one marker file decides for the whole disk, and nothing is mixed. All 32 cases pass. Still on no computer
+- *Next:* one build with all of it, every test, then the HP
 
 **31 Dec, 13:49. The new pointer is in main and on the HP.**
 - *Tests:* all twelve usual ones, and seven attack rounds in a row without a failure since the repair for a full memory
