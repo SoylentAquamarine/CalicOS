@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 04:10)
+## Now (31 Dec 2026, 04:29)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -23,11 +23,15 @@
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
-- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; next: a page to take a yes back, then asking for a person's files), video. The fun programs and Atari wait
+- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; next: asking to read one of a person's folders), video. The fun programs and Atari wait
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 04:29. Settings > Programs, in main.** It lists what programs may always do and takes it back, also for programs that are running. In QEMU only.
+- *Tests:* 25 of 25 start-up checks, UEFI, permissions (asked, always, taken back, asked again), ring 3, documents, all 42 games and programs
+- *Next:* asking to read a folder. Only reading at first: a document a program writes could hold a button that runs in ring 0 when it is clicked
 
 **31 Dec, 04:10. Programs ask before they use the network, in main.** In QEMU only.
 - *In the source:* `#needs network "to fetch the forecast"`. The spelling was still open in the plan; this is the example from it
