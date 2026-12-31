@@ -105,6 +105,24 @@ Bool LexDollar(CCmpCtrl *cc,CDoc *doc,CDocEntry *doc_e)
     return FALSE;
 }
 
+U8 *LexPromptLine(CCmpCtrl *cc)
+{//A command starts here if nothing is open: the last statement ended, or there was none. A line
+//that goes on with a statement or is in a function belongs to that. Adam supplies BinCommand.
+  U8 *line=CmdLinePmt,*cmd;
+  U8 *(*rewrite)(U8 *line,Bool remote);
+  CHashFun *f;
+  if ((!cc->pmt_line || cc->token==';' || cc->token=='}') && !cc->htc.fun &&
+      !(cc->flags&CCF_EXE_BLK) && !IsDbgMode && StrMatch("Del",line)) {
+    f=HashFind("BinCommand",Fs->hash_table,HTT_FUN);
+    if (f && !Bt(&f->flags,Cf_EXTERN) && (rewrite=f->exe_addr) &&
+	(cmd=(*rewrite)(line,FALSE))) {
+      Free(line);
+      return cmd;
+    }
+  }
+  return line;
+}
+
 I64 LexGetChar(CCmpCtrl *cc)
 {//Get one char from stream. Allow put-back one.
   U8 *ptr,*src;
@@ -225,7 +243,7 @@ lgc_start2:
 	} else {
 	  if (cc->flags & CCF_PMT) {
 	    Free(tmpf->buf);
-	    ptr=CmdLinePmt;
+	    ptr=LexPromptLine(cc);
 	    if (StrCmp(ptr,"\n") && !cc->pmt_line++ && !StrCmp(ptr,"?\n") &&
 		cc->flags & CCF_QUESTION_HELP) {
 	      Free(ptr);

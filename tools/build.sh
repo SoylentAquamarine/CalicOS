@@ -155,7 +155,7 @@ rm -f "$W"/?.part
 # goes wrong, and the next step reads the same file. With writethrough on a slow, busy hard disk,
 # stage 1 sometimes stood still at "Uncompressing Dictionary" (30 Dec 2026).
 qemu_run() {
-  local label=$1 mins=$2 i
+  local label=$1 mins=$2 i seen=0
   cp $FW/OVMF_VARS.4m.fd "$W/vars.fd"; rm -f "$W/$label.serial" "$W/mon.sock"
   qemu-system-x86_64 -machine q35 -accel kvm -smp 2 -m 2048 \
     -drive if=pflash,format=raw,readonly=on,file=$FW/OVMF_CODE.4m.fd \
@@ -167,6 +167,14 @@ qemu_run() {
   for ((i=0;i<mins*12;i++)); do
     sleep 5
     grep -aq "SELFBUILD-DONE" "$W/$label.serial" 2>/dev/null && break
+    # Only the desktop is awaited: twice in a row, 5 s apart, is enough. The caller checks it once more.
+    if [ "$label" = test ]; then
+      echo "screendump $W/$label.ppm" | python3 -I -c "
+import socket,sys,time; s=socket.socket(socket.AF_UNIX); s.settimeout(3); s.connect(sys.argv[1])
+s.send(sys.stdin.read().encode()); time.sleep(1)" "$W/mon.sock" 2>/dev/null || true
+      if python3 -I tools/qemu/desktop.py "$W/$label.ppm" >/dev/null 2>&1; then seen=$((seen+1)); else seen=0; fi
+      ((seen>=2)) && break
+    fi
     # QEMU once sat for 16 minutes in the firmware until something used its monitor: use it now and then.
     if ((i%6==5)); then
       python3 -I -c "

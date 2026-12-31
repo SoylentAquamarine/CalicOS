@@ -107,7 +107,7 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
 
 I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
 	Bool del_dir=FALSE,Bool print_msg=TRUE)
-{//Delete files.
+{//Delete files permanently in programs. For typed Del see $LK,"File Utils",A="FI:::/System/Help/FileUtils.DD"$.
   I64 res=0;
   CDirContext *dirc;
   if (dirc=DirContextNew(files_find_mask,make_mask)) {
@@ -152,6 +152,24 @@ public Bool FileUnname(U8 *name)
     DirContextPop(&dirc);
   }
   if (res && FileFind(name)) res=FALSE;
+  return res;
+}
+
+public Bool FileHide(U8 *name,Bool on=TRUE)
+{//Hide a file or folder on a FAT drive, or show it again. Dir and Files leave hidden ones out;
+//everything else finds them by their name as before. FALSE: not found, or not a FAT drive.
+  CDirContext *dirc;
+  Bool res=FALSE;
+  on=ToBool(on);
+  if (!FileFind(name)) return FALSE;
+  if (dirc=DirContextNew(name)) {
+    try {
+      if (dirc->dv->fs_type==FSt_FAT32 && *dirc->mask)
+        res=FAT32Hide(dirc->dv,Fs->cur_dir,dirc->mask,on);
+    } catch
+      DirContextPop(&dirc);
+    DirContextPop(&dirc);
+  }
   return res;
 }
 

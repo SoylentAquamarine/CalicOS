@@ -350,6 +350,7 @@ public extern Bool FileSame(U8 *f1,U8 *f2);
 public extern U8 *FileCaseTmp(U8 *f);
 public extern Bool FileMove(U8 *src,U8 *dst);
 public extern Bool FileUnname(U8 *name);
+public extern Bool FileHide(U8 *name,Bool on=TRUE);
 public extern U8 Drv2Let(CDrv *dv=NULL);
 public extern CDrv *DrvChk(CDrv *dv,Bool except=TRUE);
 public extern U0 DrvDel(CDrv *dv);

@@ -30,6 +30,7 @@ class CExplorer
   U8 *drop_dir;		//Dropped on another Files window: the folder there,
   CTask *drop_task;	//its task and that task's number
   I64 drop_num,place;
+  I64 hidden;	//Files left out of the list
 };
 
 CTask *ex_drag_task=NULL;	//The Files window something is being dragged from
@@ -115,12 +116,29 @@ U0 ExHideBin(CExplorer *w)
       link=&p->next;
 }
 
+public Bool ex_show_hidden=FALSE;	//View > Show hidden files. Kept as the setting show_hidden
+
+I64 ExHidden(CExplorer *w)
+{//Take hidden files and folders out of the list. How many?
+  CDirEntry **link=&w->head,*p;
+  I64 n=0;
+  while (p=*link)
+    if (p->attr&RS_ATTR_HIDDEN) {
+      *link=p->next;
+      DirEntryDel(p);
+      n++;
+    } else
+      link=&p->next;
+  return n;
+}
+
 U0 ExRead(CExplorer *w)
 {
   CDirEntry *p;
   CDrv *dv;
   I64 i,j=0,n=0;
   ExFree(w);
+  w->hidden=0;
   for (i='A';i<='Z';i++) {
     dv=Let2Drv(i,FALSE);
     if (dv && dv->fs_type && !Bt(&dv->fs_type,FStf_DISABLE) &&
@@ -135,6 +153,7 @@ U0 ExRead(CExplorer *w)
     default:
       w->head=FMChildren("*");
       ExHideBin(w);
+      if (!ex_show_hidden) w->hidden=ExHidden(w);
   }
   w->count=LinkedLstCnt(w->head);
   if (w->count) {
@@ -307,6 +326,8 @@ U0 ExItem(CDC *dc,CExplorer *w,I64 i)
     ink=BLACK;
   } else if (w->drop==EX_ON_HERE)
     ink=BLACK;
+  else if (p->attr&RS_ATTR_HIDDEN && w->place!=EX_BIN)
+    ink=TH_GRAY_TEXT;
   if (w->details) {
     dc->color=ink;
     ExText(dc,x+4,y+4,name,w->cw-208);
@@ -439,6 +460,7 @@ U0 ExDraw(CTask *task,CDC *dc)
   WFBevel(dc,0,foot,pw,EX_FOOT,TRUE);
   dc->color=TH_BUTTON_TEXT;
   StrPrint(buf,"%d items",w->count);
+  if (w->hidden) CatPrint(buf,", %d hidden",w->hidden);
   if (!w->place && !w->writable) CatPrint(buf,"  Read only");
   if (w->clip) {
     if (w->move) CatPrint(buf,"  Move ");
@@ -731,6 +753,9 @@ U0 ExCommand(CExplorer *w,I64 key)
   CDirEntry *p=NULL;
   U8 root[4],*dst;
   CEdFileName fn;
+  CHashFun *f;
+  U0 (*put)(U8 *name,I64 val);
+  Bool (*hide)(U8 *name,Bool on);
   if (w->count) p=w->items[w->sel];
   if (w->place && !ExPlaceKey(w,key)) return;
   switch (key) {
@@ -758,6 +783,19 @@ U0 ExCommand(CExplorer *w,I64 key)
       w->reveal=TRUE;
       return;
     case 'g': break;
+    case 'w':	//Show hidden files, or not
+      ex_show_hidden=!ex_show_hidden;
+      if (f=HashFind("SetNumPut",Fs->hash_table,HTT_FUN)) {	//The settings load after Files
+	put=f->exe_addr;
+	(*put)("show_hidden",ex_show_hidden);
+      }
+      break;
+    case 'y':	//Hide it, or show it again
+      if (!p || !FMWriteCheck(w->path)) return;
+      hide=FMKernelFun("FileHide");
+      if (!hide || !(*hide)(p->full_name,!(p->attr&RS_ATTR_HIDDEN)))
+	PopUpOk("Hiding works on FAT drives only.");
+      break;
     case EX_DROP:
       ExDropped(w);
       break;
@@ -867,6 +905,7 @@ U8 *exMenu=
 	"  AdamInclude(,,SC_F5|SCF_SHIFT);"
 	"  NewFolder(,'d');"
 	"  Rename(,,SC_F2);"
+	"  HideOrShow(,'y');"
 	"  Delete(,,SC_DELETE);"
 	"  DeleteForGood(,,SC_DELETE|SCF_SHIFT);"
 	"  PutBack(,'o');"
@@ -883,6 +922,7 @@ U8 *exMenu=
 	"  Up(,CH_BACKSPACE);"
 	"  GoTo(,CH_CTRLL);"
 	"  DetailsOrIcons(,'l');"
+	"  ShowHiddenFiles(,'w');"
 	"  Refresh(,'g');"
 	"  Tree(,'t');"
 	"}"

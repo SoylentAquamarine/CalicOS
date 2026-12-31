@@ -136,7 +136,7 @@ U0 MacInstallRun()
 	  copy_tree_errs,n);
     goto mi_end;
   }
-  StrPrint(cs,"%C:/Kernel.BIN.C",lc);
+  BootFilePath(cs,lc,"Kernel.BIN.C");
   if (!FileFind(cs)) {
     StrPrint(nvi_msg,"FAILED: %d files copied, no %s",n,cs);
     goto mi_end;
@@ -167,7 +167,7 @@ U0 MacInstallRun()
     StrPrint(nvi_msg,"FAILED: no %s",cs2);
     goto mi_end;
   }
-  StrPrint(cs,"%C:/Kernel.BIN.C",lc);
+  BootFilePath(cs,lc,"Kernel.BIN.C");
   nvi_tags=NvITagFile(cs);
   if (nvi_tags<1) {
     StrPrint(nvi_msg,"FAILED: the copied kernel was not marked");

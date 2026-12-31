@@ -361,6 +361,7 @@ U0 SetBasicsInit()
   gr.fp_draw_ms=&SetPtrDraw;
   SetMouseUse;
   SetKbdUse;
+  ex_show_hidden=SetNum("show_hidden",0,0,1);
   SettingAdd("Mouse","Pointer speed, double-click",&SetMousePic,&SetMouseOpen);
   SettingAdd("Keyboard","How fast a held key repeats",&SetKbdPic,&SetKbdOpen);
   SettingAdd("Date and time","Set the clock, summer time",&SetClockPic,&SetClockOpen,&SetClockStatus);

@@ -54,9 +54,30 @@ class Case:
     key: str = "2"
     missing: bool = False
     trynew: bool = False
+    in_boot: str = ""  # letters A B N, T for TRYNEW, V for VIDEO, X for VIDEONEW
+    bad: bytes | None = None  # extra Boot copy of A
+    duplicate: bool = False
+
+
+KB = "KernelB.BIN.C"
+FILES = {"A": m4.K, "B": KB, "N": m4.KN, "T": m4.T, "V": m4.V, "X": m4.VN}
 
 
 CASES = {
+    # Expected entry letter, log and record change on the first start.
+    # Bit 6 follows only the chosen letter. Every Boot layout saves its log there.
+    "all-boot": Case(A, "A", "settled", in_boot="ABV"),
+    "prefer-boot": Case(A, "A", "Kernel from Boot", in_boot="A"),
+    "root-a": Case(A, "A", "settled", in_boot="B"),
+    "boot-b": Case(B, "B", "settled", in_boot="B"),
+    "boot-a": Case(A, "A", "settled", in_boot="A"),
+    "root-b": Case(B, "B", "settled", in_boot="A"),
+    "bad-boot": Case(A, "A", r"Boot\Kernel.BIN.C unavailable, trying root", bad=bytes(8192)),
+    "empty-boot": Case(A, "A", r"Boot\Kernel.BIN.C unavailable, trying root", bad=b""),
+    "boot-marker": Case(A, "N", "TRYNEW: booting", trynew=True, in_boot="T"),
+    "root-marker": Case(A, "N", "TRYNEW: booting", trynew=True, in_boot="N"),
+    "both-markers": Case(A, "N", "TRYNEW: booting", trynew=True, in_boot="ABNTVX", duplicate=True),
+    "boot-fail": Case(WANT, "B", "START verified", sr.START, in_boot="B"),
     "legacy": Case(ZERO, "A", "legacy"),
     "a": Case(A, "A", "settled"),
     "b": Case(B, "B", "settled", trynew=True),
@@ -114,9 +135,24 @@ def disk(raw, name, case, loader, kernel):
         run("mmd", "-i", drive, "::/EFI", "::/EFI/BOOT")
         files = {"EFI/BOOT/BOOTX64.EFI": loader, m4.K: m4.stop_kernel(kernel, b"A")}
         if not case.missing:
-            files["KernelB.BIN.C"] = m4.stop_kernel(kernel, b"B")
+            files[KB] = m4.stop_kernel(kernel, b"B")
         if case.trynew:
             files.update({m4.T: b"1", m4.KN: m4.stop_kernel(kernel, b"N")})
+        if case.in_boot or case.bad is not None:
+            run("mmd", "-i", drive, "::/Boot")
+        if "V" in case.in_boot:
+            files[m4.V] = b"1024x768"
+        if "X" in case.in_boot:
+            files[m4.VN] = b"800x600"
+        for code in case.in_boot:
+            path = FILES[code]
+            files["Boot/" + path] = files.pop(path)
+        if name == "prefer-boot":
+            files[m4.K] = m4.stop_kernel(kernel, b"N")  # valid but wrong root copy
+        if case.bad is not None:
+            files["Boot/" + m4.K] = case.bad
+        if case.duplicate:
+            files.update({m4.T: b"1", m4.VN: b"1024x768"})
         for path, data in files.items():
             run("mcopy", "-i", drive, "-", "::/" + path, data=data)
     overlay = raw.with_suffix(".qcow2")
@@ -129,6 +165,8 @@ class Vm(m4.Vm):
     def __init__(self, folder, name, drives):
         self.dir = folder
         self.serial, self.port = folder / "serial", folder / "port"
+        for old in (self.serial, self.port):    # A second start must not take the first one's menu for its own
+            old.unlink(missing_ok=True)
         fd = folder / "vars.fd"
         shutil.copyfile(m4.FW / "OVMF_VARS.4m.fd", fd)
         args = ["qemu-system-x86_64", "-name", "slotldr-" + name, "-machine", "q35",
@@ -192,6 +230,15 @@ def check(folder, name, loader, kernel):
     drives = [overlay]
     if name == "two":
         drives.append(disk(folder / "other.raw", "other", CASES["reverse"], loader, kernel)[0])
+    check_start(folder, name, case, drives, boot)
+    # The entry stubs never report success. Restart the actual written overlay.
+    if name == "boot-fail":
+        check_start(folder, name, Case(START, "A", "FAIL verified", sr.FAIL, in_boot="B"), drives, boot)
+    if name == "both-markers":
+        check_start(folder, name, Case(A, "A", "settled", in_boot="ABV"), drives, boot)
+
+
+def check_start(folder, name, case, drives, boot):
     with Vm(folder, name, drives) as vm:
         if not vm.wait(40, lambda: m4.menu(vm)):
             raise RuntimeError("no menu " + m4.plain(vm.text())[-300:])
@@ -208,18 +255,29 @@ def check(folder, name, loader, kernel):
         run("qemu-img", "convert", "-O", "raw", path, raw)
         if not i and name != "readonly":
             drive = f"{raw}@@{boot*512}"
-            log = run("mtype", "-i", drive, "::/TOSLOAD.TXT").decode("latin-1")
-            if case.trynew:
-                kept = subprocess.run(["mdir", "-i", drive, "::/TRYNEW"], timeout=5,
-                                      capture_output=True).returncode == 0
-                if kept != (case.kernel != "N"):
-                    errors.append("wrong TRYNEW consumption")
+            sub = "Boot/" if case.in_boot or case.bad is not None else ""
+            log = run("mtype", "-i", drive, "::/" + sub + "TOSLOAD.TXT").decode("latin-1")
+            for prefix in (("", "Boot/") if sub else ("",)):
+                for marker in (m4.T, m4.VN):
+                    path = "::/" + prefix + marker
+                    kept = subprocess.run(["mdir", "-i", drive, path], timeout=5,
+                                          capture_output=True).returncode == 0
+                    pending = marker == m4.T and case.trynew and case.kernel != "N"
+                    if kept != pending:
+                        errors.append("wrong consumption of " + path)
+            if "V" in case.in_boot:
+                trial = "X" in case.in_boot
+                size = "800x600" if trial else "1024x768"
+                if bool(flags & 2) != trial or "Using " + size not in log:
+                    errors.append("wrong video choice, expected " + size)
         expected = REVERSE if i else (step(case.before, case.action) if case.action else case.before)
         if records(raw) != expected:
             errors.append(f"wrong record pair on drive {i}")
     slot = "B" if case.kernel == "B" else "A"
     want = (8 if slot == "B" else 0) | (16 if case.action == sr.START else 0)
-    if letter != case.kernel or sig != 0x49464554 or flags & 24 != want or mode != int(case.key):
+    if case.kernel in case.in_boot:
+        want |= 64
+    if letter != case.kernel or sig != 0x49464554 or flags & 88 != want or mode != int(case.key):
         errors.append(f"kernel {letter}, handoff {sig:#x} {flags:#x}, menu {mode}")
     if case.message not in log or f"Slot {slot}:" not in log:
         errors.append(f"missing log message {case.message!r} in {log[:1500]!r}")
