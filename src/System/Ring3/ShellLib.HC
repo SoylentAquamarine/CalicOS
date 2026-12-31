@@ -45,7 +45,7 @@ U8 *ShShow(U8 *st)
 
 I64 Dir(U8 *files_find_mask="*",Bool full=FALSE)
 {//What is in a folder: Dir; Dir("Music"); Dir("*.HC");
-  U8 *name=files_find_mask,*dir=StrNew(files_find_mask),*mask="*",*list,*st,*end,*full,*show;
+  U8 *name=files_find_mask,*dir=StrNew(files_find_mask),*mask="*",*list,*st,*end,*path,*show;
   I64 n=0;
   CDirEntry de;
   no_warn full;
@@ -63,16 +63,16 @@ I64 Dir(U8 *files_find_mask="*",Bool full=FALSE)
   for (st=list;*st;st=end) {
     for (end=st;*end && *end!='\n';end++);
     if (*end) *end++=0;
-    full=StrNew(st);
-    if (StrLen(full) && full[StrLen(full)-1]=='/') full[StrLen(full)-1]=0;
-    if (ShMatch(full,mask)) {
+    path=StrNew(st);
+    if (StrLen(path) && path[StrLen(path)-1]=='/') path[StrLen(path)-1]=0;
+    if (ShMatch(path,mask)) {
       n++;
-      show=ShShow(full);
-      Free(full);
-      if (*dir && dir[StrLen(dir)-1]!='/') full=MStrPrint("%s/%s",dir,st);
-      else full=MStrPrint("%s%s",dir,st);
-      if (full[StrLen(full)-1]=='/') full[StrLen(full)-1]=0;
-      if (FileFind(full,&de)) {
+      show=ShShow(path);
+      Free(path);
+      if (*dir && dir[StrLen(dir)-1]!='/') path=MStrPrint("%s/%s",dir,st);
+      else path=MStrPrint("%s%s",dir,st);
+      if (path[StrLen(path)-1]=='/') path[StrLen(path)-1]=0;
+      if (FileFind(path,&de)) {
 	if (de.attr&RS_ATTR_DIR) "%D %T            $$BLUE$$%s/$$FG$$\n",de.datetime,de.datetime,show;
 	else "%D %T %10d %s\n",de.datetime,de.datetime,de.size,show;
 	Free(de.full_name);
@@ -80,7 +80,7 @@ I64 Dir(U8 *files_find_mask="*",Bool full=FALSE)
 	"%28s%s\n","",show;
       Free(show);
     }
-    Free(full);
+    Free(path);
   }
   if (!n) "Nothing there.\n";
   Free(list);
