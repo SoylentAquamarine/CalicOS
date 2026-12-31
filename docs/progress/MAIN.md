@@ -33,7 +33,7 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - *Ring 3:* up to 4 GB for each program. Proven in QEMU with 1 GB, not tried on the computers yet
 - *Freed memory is joined* when a request would fail
 - *Tests:* 15 of 15 on this build. The build before it failed the games test once: the test read a picture that wasn't written to its end. The test waits for it now
-- *Tools folder (note 27)* is in. `C:/Downloads` is still on both computers: Songs, TemplarLetters, a ReadMe and the old Linux tool are in it. Steve decides
+- *Tools folder (note 27)* is in. The old `C:/Downloads` was deleted from both computers at 15:25 with Steve's yes. CalicOS refused the normal delete over SSH, because the folder is at the top of C; Steve approved the permanent one
 - *Next:* Codex makes CalicOS Tools a real window (note 34), from 15:37 on
 
 **31 Dec, 14:59. The MacBook runs 0.1.4 too; ring 3 on high memory; freed memory is joined.**

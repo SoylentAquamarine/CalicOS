@@ -284,7 +284,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Done
 
-**27. A Tools folder, and no more Downloads.** Done, 31 Dec 15:22, in main and on both computers. `C:/Tools/Linux` has the tool that unpacks CalicOS files on Linux. **Left for Steve:** the old `C:/Downloads` is still on both computers. It holds `Songs`, `TemplarLetters`, `ReadMe.TXT` and the old Linux tool under its old name. May it be deleted?
+**27. A Tools folder, and no more Downloads.** Done, 31 Dec 15:22, in main and on both computers. `C:/Tools/Linux` has the tool that unpacks CalicOS files on Linux. The old `C:/Downloads` was deleted from both computers for good at 15:25, with Steve's yes.
 
 **28. A pointer that goes where the finger goes.** Done, 31 Dec 13:47, in main and on the HP. A slow finger or mouse moves it one pixel at a time, a quick swipe crosses the screen, and it is drawn about 105 times a second. Mouse and trackpad have a speed each. **Still to try:** Steve on the MacBook (updated 14:58), and a mouse on the HP. The curve may need tuning. **Not finished after all: see note 50.**
 
