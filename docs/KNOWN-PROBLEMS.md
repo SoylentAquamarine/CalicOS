@@ -82,6 +82,13 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **90. Eleven old folders on the HP have a wrong entry for the folder above.** Low.
 - *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged
 
+**91. No sound on the MacBook.** Medium.
+- *Seen:* 31 December, build 7, by the hardware test: the driver (HDA) is loaded, but in three seconds it asked for nothing to play. On the HP the same test passes. A person hasn't listened on either computer yet
+- *Next:* being looked into
+
+**92. Writing files is slow on both computers.** Low.
+- *Measured:* 31 December, build 7, one file of 64 MB. HP: written at 17 MB/s, read at 32. MacBook: written at 5 MB/s, read at 83. Deleting a table of 20,000 rows in SQLite takes 14 s on the MacBook. The disks can do much more. Not looked into yet
+
 **16. A power cut can still cost space, and on some disks more.** Medium.
 - *Measured in QEMU:* files stay whole, but space can be lost that belongs to no file. It happened in 27 of 100 stopped machines (31 December)
 - USB sticks are never told to empty their own memory, because some sticks hang when asked. So a file that was just saved may be missing after a power cut
