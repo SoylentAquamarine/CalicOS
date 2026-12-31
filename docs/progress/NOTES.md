@@ -17,7 +17,9 @@ Everyone can read this file. No passwords, keys, or private things.
 ## Open
 
 **47. Only the core system for now.** *Steve, 31 Dec 15:04:* "Put them on pause. I only want core OS working. For now, everything else can wait." This goes before the other notes here.
-- **The core** is items 1 to 16b on the roadmap, without the ones on hold. Logging (9c) is in it, and so are the notes about the root of C, the windows, the Start menu and typed deletes
+- **Windows aren't core** (15:11): "I don't think that the window work is really core OS. That's GUI. So let's move the window work out of the core OS, please." The order is now: **core, then GUI, then everything else**
+- **GUI, after the core:** the standard window (10), themes (10c), the desktop (14), the Control Panel and CalML (15, 16b), and the notes 25, 34, 35 and 39 and what is left of 33. *The planning chat read "that's GUI" to mean these too, not only item 10.* What is finished stays, and something broken in the GUI is still repaired. A core part that needs something on the screen, such as logging or the login screen, uses what there is today
+- **The core** is items 1 to 16a on the roadmap, without the GUI and the ones on hold. Video (10a) and the pointer stay in it. Logging (9c) is in it, and so are the notes about the root of C and typed deletes
 - **Paused,** he said yes to these three by name: computers that work together (16c), This Computer (16d), the file index (16e)
 - **Also waiting, as "everything else":** the system in memory and video memory as a disk (note 44), more cats and new cat tricks (41, 46), the database window, more small programs, the music player, games, Atari and chat. Nothing that works is taken out, and what is half done is finished or left so that it does no harm
 - Nothing is dropped. When the core works, ask him what comes first
