@@ -27,6 +27,8 @@ SELECT name, people FROM city
 | `.help` | A short list |
 | `.quit` | Close |
 
+A CalicOS terminal takes a typed dollar sign for the start of a command: type two to get one.
+
 The prompt shows when a transaction is open. Closing the shell or its window rolls it back.
 
 `Sql(name,"statements")` runs the text, asks nothing, stops at the first error and returns its result code (0 when all went well).
@@ -64,13 +66,22 @@ Sum;
 
 Nothing of SQLite is loaded at start-up, only the two names `Sql` and `SqlLoad` (`::/System/Sql/Sql.HC`). The first use compiles `::/System/Sqlite/Sqlite.BIN.Z`, and compiles it again when the sources or the kernel have changed. The Adam task then loads it once for everybody. On a system disk that can't be written it is compiled in memory after each start.
 
-LOADFIGURES
+Measured in QEMU/KVM on the ThinkStation, 31 December 2026:
+
+| | |
+|---|---|
+| At start-up | 18 KB in the Adam task; no difference in boot time could be seen (8.1 to 9.2 s, three starts each) |
+| First use: compile and load | about 1.1 to 1.6 s (step 8 measured 4 to 5 s for compile and load on an earlier day) |
+| Later starts: load only | about 0.1 s |
+| Memory once loaded | 1.8 MB, held until restart |
+| `Sqlite.BIN.Z` on the disk | 447 KB |
 
 ## Good to know
 
 - Put many inserts between `BEGIN` and `COMMIT`.
 - Large writes are slow: an `UPDATE` or `DELETE` over a large table, and `VACUUM`, take 10 times as long as on Linux or more.
 - Only FAT disks can be written. Others open read-only.
+- While one statement works without giving a row (a large `count`, a sort, a large `UPDATE`), the other windows can stand still, and Ctrl-Alt-C waits until it is done. A statement that never ends, such as a `count` over a `WITH RECURSIVE` with no limit, needs a restart.
 - A name is at most 29 letters, without `!` and not ending in `.Z`.
 - **FAT has no journal. A power cut can damage more than SQLite can repair**, the directory or the FAT too. Keep copies of what matters. USB and old IDE disks also have no way to empty their write cache. The tests stop virtual machines, which is gentler than a real power cut.
 - "Out of memory" and "database or disk is full" are ordinary errors; the data stays as it was.

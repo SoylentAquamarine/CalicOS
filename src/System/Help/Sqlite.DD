@@ -17,7 +17,7 @@ SELECT * FROM notes;
 .help
 .quit
 $FG$
-The prompt says when a transaction is open. BEGIN opens one; COMMIT saves it and ROLLBACK undoes it. Closing the shell or its window rolls an open one back. Ctrl-Alt-C stops a long list of rows.
+A terminal takes a typed dollar sign for the start of a command: type two to get one. The prompt says when a transaction is open. BEGIN opens one; COMMIT saves it and ROLLBACK undoes it. Closing the shell or its window rolls an open one back. Ctrl-Alt-C stops a long list of rows.
 
 To run statements from a program, asking nothing:
 
@@ -55,6 +55,7 @@ $FG,5$Good to know$FG$
 
 * Put many inserts between BEGIN and COMMIT. One at a time is very slow.
 * Large writes are slow, much slower than on Linux.
+* While one statement works without giving a row (a large count, a sort, a large UPDATE), other windows can stand still, and Ctrl-Alt-C waits. A statement that never ends needs a restart.
 * Databases can be changed only on FAT disks. Elsewhere they open read-only.
 * A name is at most 29 letters, without '!' and not ending in .Z.
 * FAT has no journal of its own. A power cut can damage more than SQLite can repair, the directory or the FAT too. Keep copies of what matters.

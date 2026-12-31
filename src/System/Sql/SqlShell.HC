@@ -16,6 +16,7 @@
 #define SQL_SHOW_MAX	1000	//bytes of one value that are shown
 #define SQL_WIDTH_MAX	40	//widest a column is padded to
 #define SQL_HOLD	100	//rows looked at before the widths are fixed
+#define SQL_HOLD_MS	500	//and the longest they are held back
 #define SQL_COLS_MAX	64	//columns that get padding
 
 U8 *sql_hex="0123456789ABCDEF";
@@ -278,7 +279,7 @@ I64 SqlRows(CSqlShell *sh)
 {//Step through sh->stmt and print what it gives. Returns the last step's result.
   Csqlite3_stmt *st=sh->stmt;
   I64 n=sqlite3_column_count(st),rc,rows=0,i,w,changes=sqlite3_total_changes(sh->db);
-  I64 width[SQL_COLS_MAX];
+  I64 width[SQL_COLS_MAX],yielded=cnts.jiffies,started=cnts.jiffies;
   U8 **held=NULL,**cell,*name;
   Bool printed=FALSE;
   if (n) {
@@ -298,7 +299,11 @@ I64 SqlRows(CSqlShell *sh)
     if (rc!=SQLITE_ROW)
       break;
     rows++;
-    if (rows<=SQL_HOLD) {
+    if (cnts.jiffies>yielded+20) {
+      Yield;			//the windows stay alive, and Ctrl-Alt-C arrives
+      yielded=cnts.jiffies;
+    }
+    if (!printed) {
       for (i=0;i<n;i++) {
 	held[rows*n+i]=SqlCell(st,i);
 	if (i<SQL_COLS_MAX) {
@@ -306,11 +311,11 @@ I64 SqlRows(CSqlShell *sh)
 	  width[i]=MaxI64(width[i],w);
 	}
       }
-    } else {
-      if (!printed) {
-	SqlHeld(held,SQL_HOLD,n,width);
+      if (n && (rows==SQL_HOLD || cnts.jiffies>started+SQL_HOLD_MS)) {
+	SqlHeld(held,rows,n,width);
 	printed=TRUE;
       }
+    } else {
       for (i=0;i<n;i++)
 	cell[i]=SqlCell(st,i);
       SqlRow(cell,n,width);
@@ -318,7 +323,7 @@ I64 SqlRows(CSqlShell *sh)
   }
   if (n) {
     if (!printed && (rows || rc==SQLITE_DONE))
-      SqlHeld(held,MinI64(rows,SQL_HOLD),n,width);
+      SqlHeld(held,rows,n,width);
     else if (!printed)
       for (i=0;i<n;i++)
 	Free(held[i]);

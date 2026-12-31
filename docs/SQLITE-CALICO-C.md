@@ -738,6 +738,19 @@ Every path of the list in `take_tests.PATHS` was taken, among them skip-scan in 
 
 **Not tested:** WAL (not there); a real machine, USB or NVMe; a power cut between disk blocks; journal modes `off` and `memory` under stops (not safe by design); damaged journals through SQL (step 10 did it at the pager); damaged files the original stops on (none of those made were such, so the CalicOS-only run for them never ran); faults during `open` of a connection; several tasks; a full `tools/build.sh`.
 
+### What step 17 changed (for people)
+
+The shell `Sql()`, `SqlLoad`, the help page, the guide ([sqlite/README.md](sqlite/README.md)) and the example. All new code is hand-written and in `src/System/Sql/`, outside the translation; the translation and the converter are unchanged.
+
+- **Loading.** Only the stub `Sql.HC` is compiled at start-up (from `MakeAdam.HC`). The first use compiles `Sqlite.BIN.Z` when it is missing or older than the sources or the kernel (`Sqlite.STAMP`), then the Adam task loads it, so all tasks share one copy and one list of file locks. `MakeSqlite.HC` still loads a private copy; don't use both.
+- **`SqlApi.HH`** declares every public function for all tasks. It is made from the translation by `tools/tests/sqlite/make_api.py`: **run it after running the converter.** The test checks it (`--check`).
+- **`SqlSafe`** doubles dollar signs and writes control characters as `\xNN`. All text from a database goes through it.
+- **A closed window** rolls back through `task_end_cb`, unless the task is inside a call of SQLite; then the journal does it at the next opening.
+- **Seen:** a long `sqlite3_step` never yields, so other tasks of that core get no time (a 2.2 s count: another task ran 0 times), and Ctrl-Alt-C waits for the step. The translation was built with `OMIT_PROGRESS_CALLBACK`; bringing it back and yielding there would be the repair.
+- **`tools/update_notes.json`** had no entry for any file of `System/Sqlite`; added.
+
+**Test:** `python3 -B tools/tests/sqlite/shell.py` (two VMs, one after the other, about 2.5 minutes). `--mutate` puts a deliberate mistake into the shell.
+
 ### A later SQLite version
 
 1. Download, check its hash, change the pin.
