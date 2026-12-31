@@ -393,20 +393,6 @@ U8 *AMAlloc(I64 size)
   return MAlloc(size,adam_task);
 }
 
-U8 *MAllocHigh(I64 size)
-{//Alloc in Adam's heap, above 2 GB if there is room. For large data that only programs and the
-//processor touch: no code, no stack, and nothing a controller reads or writes itself.
-  U8 *res=NULL;
-  if (sys_high_heap)
-    try
-      res=MAlloc(size,sys_high_heap);
-    catch
-      Fs->catch_except=TRUE;
-  if (!res)
-    res=AMAlloc(size);
-  return res;
-}
-
 U8 *CAlloc(I64 size,CTask *mem_task=NULL)
 {//Accepts a $LK,"CTask",A="MN:CTask"$ or $LK,"CHeapCtrl",A="MN:CHeapCtrl"$.  NULL allocs off current task's heap.
   U8 *res=MAlloc(size,mem_task);

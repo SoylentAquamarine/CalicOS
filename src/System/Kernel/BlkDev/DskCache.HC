@@ -1,3 +1,17 @@
+U8 *MAllocHigh(I64 size)
+{//Alloc in Adam's heap, above 2 GB if there is room. For large data that only programs and the
+//processor touch: no code, no stack, and nothing a controller reads or writes itself.
+  U8 *res=NULL;
+  if (sys_high_heap)
+    try
+      res=MAlloc(size,sys_high_heap);
+    catch
+      Fs->catch_except=TRUE;
+  if (!res)
+    res=AMAlloc(size);
+  return res;
+}
+
 I64 DskCacheDft(I64 size_in_U8s)
 {//Size at start-up: memory above 2 GB lies idle otherwise, so a quarter of it, 256 MB at most.
   if (size_in_U8s && sys_high_bp)
