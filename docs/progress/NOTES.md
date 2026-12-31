@@ -22,6 +22,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - **What each one looks like,** seen at once in a small picture on the page. *Suggested:* ready-made ones to start from (calico, tabby, black, white, tuxedo, orange, gray, Siamese), then the colors of fur, patches, paws, nose and eyes. A name for each, shown when the pointer rests on it
 - *Read in the source:* the poses in `Cat.HC` are grids of letters, and `CatBox` turns a letter into a color. So another color is only another table for each cat. Another pattern, such as stripes or a white chest, needs letters for more places in the drawings. The `cat_` variables become one set for each cat
 - **More than one:** they don't stand on the same spot, and don't all do the same at the same moment. *Suggested:* one chases, another sleeps
+- **What they do together:** "The ways that the cats interact could be fun" (11:48). *Ideas, small and quiet:* they chase each other, touch noses when they meet, one curls up beside another that sleeps, one pushes another off a window's edge, they wash each other, one stalks another's tail. Now and then, not all the time. Show Steve two or three first
 - Saved in the person's settings. The standard is one calico, on
 
 **40. The desktop cat is on by default.** *Steve, 31 Dec 11:45, on the MacBook, watching it chase the pointer, fall off a window and climb:* "Oh, it's climbing. That needs to be on by default." Small, take it when it suits you.
