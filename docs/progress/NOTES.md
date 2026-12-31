@@ -29,6 +29,12 @@ Everyone can read this file. No passwords, keys, or private things.
 **53. Side jobs while you wait. A standing rule.** *Steve, 31 Dec 15:20:* "Make it so that it is a little bit more productive, but it doesn't step on its own toes." Your log says that much of the lost time is waiting for builds.
 - **While a build or a test runs, have a side job going.** You choose it, without asking Steve
 - **Two at most** beside the main work. Fewer when the ThinkStation gets slow or the quota runs low: the main work goes first, always. A side job can go to Codex
+- **Until the weekly quota starts again on Friday, 1 January: work hard.** *Steve, 31 Dec 15:22:* 27% of the week is used and it starts again tomorrow. "It needs to work really, really hard." What isn't used by then is lost. So until the reset, the exact time is in your usage display:
+   - **up to four side jobs** instead of two, as long as the ThinkStation keeps up. Most of them should be thinking, reading and writing, because the builds are the narrow place
+   - now is the time for what needs much thought: the logging design, going through the help from beginning to end, a second look at the riskiest code (memory, loader, storage), KNOWN-PROBLEMS.md, tests for what has none
+   - watch the short limit of a few hours too, so that the main work never stands still because of side jobs
+   - don't lower the bar: the same tests, the same rules for merging, nothing outside the core. Better one thing finished than three begun
+   - after the reset, back to two
 - **Not on its own toes:**
    - only the core (note 47), and only files that the main work and the other side job don't touch. When in doubt, it waits
    - its own branch and its own work folder. Its own disk images, ports and names for test machines
