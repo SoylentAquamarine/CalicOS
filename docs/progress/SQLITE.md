@@ -5,13 +5,21 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 20:00)
+## Now (30 Dec 2026, 22:16)
 
-- **Step 12 of 18 done** and pushed: the engine that runs SQL programs
-- **Running** (Sonnet): step 13, the parser and the rest. It brings the first working `SELECT`
-- **No database works yet**
+- **Step 13 of 18 done** and pushed: **the first SQL works in CalicOS.** CREATE, INSERT, SELECT, close and open again
+- **Next** (Sonnet): step 14, at least 5,000 statements from the original's own tests
+- Not in `main` yet, and no program to use it with (step 17)
 
 ## Log
+
+**30 Dec, 22:16. Step 13 done: the first SQL.** The parser and planner ran for the first time and gave the original's answers; no rule of the translation had to change. By the agent's report about 530 written statements and up to 1,200 random ones a run are equal in every row, error and file byte, and files go both ways between CalicOS and Linux.
+- *Repeated by the main session* with other numbers: the written statements, 400 random ones, and files made on Linux. 0 differences. One deliberate mistake (a wrong average) also tried
+- *One difference from the original, on purpose:* a statement nested too deeply is refused ("statement is nested too deeply"), from about 150 `UNION ALL` parts. CalicOS's stack is smaller, and without this check the system hung
+- *Left out, with a plain message:* ALTER TABLE and virtual tables. The single-file original doesn't have them with our options either
+- *Not noticed:* 1 of the agent's 10 deliberate mistakes, a wrong estimate in the planner. More planner tests come in step 15
+- *Not tested:* a full build, a real computer, full disks and damaged files through SQL
+- *Time lost:* one 5-minute hang from that small stack, and about five tries to load the compiled file in a test
 
 **30 Dec, 20:00. Step 12 done: the engine.** The translation needed no change. By the agent's report 7 groups of tests, two sets of random numbers, 0 differences; 168 of 174 instructions ran; 10 of 10 deliberate mistakes noticed.
 - *Repeated by the main session* with other numbers, four of the groups: 0 differences in about 80,000 lines, and one deliberate mistake noticed
