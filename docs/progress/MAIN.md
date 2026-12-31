@@ -1,21 +1,25 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 16:12)
+## Now (30 Dec 2026, 19:17)
 
 - **The HP and the MacBook run today's version** (b989c44) from their own disks, with their old system in `C:/Backup-28Dec`. Steve opened Memory on the HP: it works
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **Being tested:** the updater (`claude/update`), Settings > Updates: fetch from the ThinkStation, check, fill the second system, **Update** and **Go back**
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
-- **Next:** themes
+- **Being built:** themes with all 22 Windows 3.1 schemes (`claude/themes`)
 - **Open:** the MacBook's pointer hasn't moved since its last start. The repair needs an update of the MacBook; a restart would probably help until then. Waiting for Steve
 - **Running in an agent:** SQLite step 12
 - **Next here:** the updater, tested by cutting the power at every step
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
-- **HP memory:** only about 146 MB of it is ever used, see the log. Asked by Steve; worth doing before the Update button
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 19:17. Themes written, first build running.** Nothing tried yet.
+- *How:* one table with the 21 colors. Windows, menus, desktop, Start menu, Files, the Control Panel and Display ask it, in full color. Text windows have only 16 colors, so they take the nearest two
+- *Settings > Themes:* list, sample desktop, Use, Go back, click a part and pick a color, save under your own name. Still to do: patterns, pictures
+- *Updater:* its last test stopped after 23 seconds. My test had started two updates at once and took the second one's refusal for a failure. Repaired, running again
 
 **30 Dec, 19:10. Merged: My Computer, Recycle Bin, Esc, trackpad.** 24 of 24 start-up checks and UEFI start-up pass, in QEMU.
 - *Recycle Bin:* 21 checks of its functions pass (`tools/tests/bin_vm.py`). Every disk write of a deletion was replayed: the file was always complete in its old place or in the bin. In between it has both names; the next start then removes the one in the bin. Drives that aren't FAT have no bin: Files says so and asks
