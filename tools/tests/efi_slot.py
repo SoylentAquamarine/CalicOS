@@ -165,6 +165,8 @@ class Vm(m4.Vm):
     def __init__(self, folder, name, drives):
         self.dir = folder
         self.serial, self.port = folder / "serial", folder / "port"
+        for old in (self.serial, self.port):    # A second start must not take the first one's menu for its own
+            old.unlink(missing_ok=True)
         fd = folder / "vars.fd"
         shutil.copyfile(m4.FW / "OVMF_VARS.4m.fd", fd)
         args = ["qemu-system-x86_64", "-name", "slotldr-" + name, "-machine", "q35",
