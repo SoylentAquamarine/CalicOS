@@ -179,27 +179,44 @@ Bool R3UserOk(CR3Proc *p,I64 buf,I64 len,Bool write=FALSE)
   return TRUE;
 }
 
+U0 R3BlockFree(CR3Proc *p)
+{//The last one
+  CMemBlk *m;
+  PUSHFD
+  CLI	//A task can be ended between any two instructions: the list has to be right at each of them
+  m=p->blks[--p->blk_cnt];
+  if (m(I64)>=0x80000000) MemPagFree(m,sys_high_bp);
+  else MemPagFree(m);
+  POPFD
+}
+
 U8 *R3Block(CR3Proc *p,I64 pages,Bool high=FALSE)
 {//Zeroed whole pages, freed with the program. Never the last of the memory: the system would stop.
 //high: from above 2 GB
-  U8 *b,**list,*mem=adam_task;
+  U8 *b,**list,**old;
+  CMemBlk *m;
   I64 i,n;
   CBlkPool *bp=sys_code_bp;
-  if (high) {
-    bp=sys_high_bp;
-    mem=sys_high_heap;
-  }
-  if (bp->alloced_u8s-bp->used_u8s-pages<<12<R3_MEM_KEEP) throw('OutMem');
+  if (high) bp=sys_high_bp;
   if (p->blk_cnt==p->blk_max) {
-    list=CAlloc((p->blk_max+64)*sizeof(U8 *),adam_task);
-    if (p->blks) MemCpy(list,p->blks,p->blk_cnt*sizeof(U8 *));
-    Free(p->blks);
+    list=CAlloc((p->blk_max+(p->blk_max>>1)+64)*sizeof(U8 *),adam_task);
+    PUSHFD
+    CLI
+    old=p->blks;
+    if (old) MemCpy(list,old,p->blk_cnt*sizeof(U8 *));
     p->blks=list;
-    p->blk_max+=64;
+    p->blk_max+=p->blk_max>>1+64;
+    POPFD
+    Free(old);
   }
-  b=MAlloc((pages+1)<<12,mem);
-  p->blks[p->blk_cnt++]=b;
-  b=(b(I64)+0xFFF)&~0xFFF;
+  PUSHFD
+  CLI
+  //The pool itself keeps the reserve: it knows how much it rounds up, and other processors take some too
+  if (m=MemPagAlloc((pages+1)<<(12-MEM_PAG_BITS),bp,R3_MEM_KEEP))
+    p->blks[p->blk_cnt++]=m;
+  POPFD
+  if (!m) throw('OutMem');
+  b=(m(I64)+sizeof(CMemBlk)+0xFFF)&~0xFFF;
   for (i=0;i<pages<<12;i+=n) {//A gigabyte takes a while: the others get their turn in between
     if (i) Yield;
     n=MinI64(pages<<12-i,0x1000000);
@@ -208,16 +225,22 @@ U8 *R3Block(CR3Proc *p,I64 pages,Bool high=FALSE)
   return b;
 }
 
+I64 *R3Table(CR3Proc *p,I64 va)
+{//The last table on the way to an address. It makes the ones that are missing
+  I64 l,*t=p->cr3,*e;
+  for (l=39;l>12;l-=9) {
+    e=&t[va>>l&511];
+    if (!(*e&1)) *e=R3Block(p,1)(I64)|R3_PG_WRITE;
+    t=*e&0xFFFFFFFFFF000;
+  }
+  return t;
+}
+
 U0 R3Map(CR3Proc *p,I64 va,U8 *mem,I64 pages,I64 flags)
 {//Open whole pages to the program at va
-  I64 l,*t,*e;
+  I64 *t;
   while (pages-->0) {
-    t=p->cr3;
-    for (l=39;l>12;l-=9) {
-      e=&t[va>>l&511];
-      if (!(*e&1)) *e=R3Block(p,1)(I64)|R3_PG_WRITE;
-      t=*e&0xFFFFFFFFFF000;
-    }
+    t=R3Table(p,va);
     t[va>>12&511]=mem(I64)|flags;
     va+=0x1000;
     mem+=0x1000;
@@ -226,7 +249,7 @@ U0 R3Map(CR3Proc *p,I64 va,U8 *mem,I64 pages,I64 flags)
 
 I64 R3Mem(CR3Proc *p,I64 size)
 {//More memory for the program: its address there. It gets it all back at its end.
-  I64 pages=(size+0xFFF)>>12,res=R3_HEAP+p->heap,i,n;
+  I64 pages=(size+0xFFF)>>12,res=R3_HEAP+p->heap,i,n,first=-1,*t;
   U8 *b;
   Bool high=FALSE;
   if (!(0<size<=R3_HEAP_MAX-p->heap)) return R3_ENOMEM;
@@ -234,6 +257,10 @@ I64 R3Mem(CR3Proc *p,I64 size)
   if (sys_high_bp && sys_high_bp->alloced_u8s-sys_high_bp->used_u8s-pages<<12-0x2000000>=R3_MEM_KEEP) high=TRUE;
   if (!high && p->heap+pages<<12>R3_HEAP_LOW) return R3_ENOMEM;
   try {
+    for (i=0;i<pages;i+=512)	//All tables first, then only the memory itself can be refused
+      R3Table(p,res+i<<12);
+    R3Table(p,res+(pages-1)<<12);
+    first=p->blk_cnt;
     for (i=0;i<pages;i+=n) {
       n=MinI64(pages-i,0xFFF);	//R3Block takes one more
       b=R3Block(p,n,high);
@@ -242,6 +269,14 @@ I64 R3Mem(CR3Proc *p,I64 size)
     p->heap+=pages<<12;
   } catch {
     Fs->catch_except=TRUE;
+    if (first>=0) {//All or nothing. The tables stay for the next request
+      for (i=0;i<pages;i++) {
+	t=R3Table(p,res+i<<12);
+	t[(res+i<<12)>>12&511]=0;
+      }
+      R3SetCr3(R3GetCr3);	//The processor forgets them too
+      while (p->blk_cnt>first) R3BlockFree(p);
+    }
     res=R3_ENOMEM;
   }
   return res;
@@ -641,10 +676,8 @@ U0 R3Init()
 
 U0 R3ProcFree(CR3Proc *p)
 {
-  I64 i;
   Free(p->kstk);
-  for (i=0;i<p->blk_cnt;i++)
-    Free(p->blks[i]);
+  while (p->blk_cnt>0) R3BlockFree(p);
   Free(p->blks);
   Free(p->tab);
   HashTableDel(p->syms);

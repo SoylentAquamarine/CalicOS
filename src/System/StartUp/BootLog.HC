@@ -5,6 +5,7 @@
 //where we look after a crash, so it is written as rarely as possible and never by two tasks.
 
 U8 *boot_net_txt=NULL;	//Filled in by NetBoot.HC once the network is loaded
+U8 *boot_tails=NULL;	//The windows' text at the start
 U8 *boot_log_last=NULL;	//What was last written, without the uptime line
 U8 *boot_run_msg=NULL;	//Set by a RunOnce.HC (below): its progress, kept in the log
 U8 *boot_pci_txt=NULL;	//PCI devices, made once: what a new machine needs drivers for
@@ -123,7 +124,13 @@ U0 BootLogSave()
     CatPrint(s,"RunOnce: %s\n",boot_run_msg);
   CatPrint(s,"Start-up output:\n%s\n",startup);
   Free(startup);
-  BootAdamTail(s);
+  //What people type in their windows isn't the log's business. The other windows only while it
+  //starts, before anybody can type
+  if (!boot_tails) {
+    boot_tails=CAlloc(24*1600);
+    BootAdamTail(boot_tails);
+  }
+  CatPrint(s,"%s",boot_tails);
   if (!boot_pci_txt)
     boot_pci_txt=BootPciTxt;
   CatPrint(s,"%s",boot_pci_txt);

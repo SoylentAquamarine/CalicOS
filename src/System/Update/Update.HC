@@ -512,6 +512,7 @@ I64 UpdPruneList(CDirEntry *e)
       st=MStrPrint("System/%s",e->full_name+n);
       //A Mac starts from System/Library/CoreServices/boot.efi. It is in no list
       if (!StrNICmp(st,"System/Library/",15)) found=TRUE;
+      if (!StrNICmp(st,"System/Logs/",12)) found=TRUE;	//Logs stay
       r=upd.rows;
       while (r && !found) {
 	found=!StrICmp(r->path,st);
