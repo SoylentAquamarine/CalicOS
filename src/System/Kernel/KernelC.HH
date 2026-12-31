@@ -641,6 +641,7 @@ public extern CMsStateGlbls ms;
 public extern CPad pads[PAD_MAX];
 public extern CGridGlbls ms_grid;
 public extern CMsHardStateGlbls ms_hard;
+public extern F64 ms_pad_speed;
 extern CMsHardStateGlbls ms_hard_last;
 extern I64 ms_l_ups;
 extern CMsStateGlbls ms_last;
