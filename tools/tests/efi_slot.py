@@ -43,6 +43,8 @@ START = step(WANT, sr.START)
 B = step(START, sr.SUCCESS)
 REVERSE = step(step(B, sr.DROP), sr.WANT, sr.A)
 A_STARTED = step(REVERSE, sr.START)
+A_KNOWN_B = step(A_STARTED, sr.SUCCESS)   # A runs, B is the one before it
+RETIRED = step(B, sr.DROP)                # B runs, A is being overwritten
 STOP = "Kernel B unusable and A is not a settled system"
 LAYOUT = b"CalicOS boot layout 1"
 INVALID = "Boot layout invalid or unreadable"
@@ -61,6 +63,8 @@ class Case:
     marker: bytes | None = None
     duplicate: bool = False
     bad_b: bool = False
+    bad_a: bool = False
+    no_a: bool = False
     video: bool = False
     consumed: bool = False  # second start after both selected requests were deleted
 
@@ -90,6 +94,10 @@ CASES = {
     "pending-a": Case(REVERSE, "", STOP, key="3", missing=True),
     "retired-a": Case(step(B, sr.DROP), "", STOP, bad_b=True),
     "settled-a": Case(B, "A", "falling back to A", bad_b=True),
+    "a-missing-b-known": Case(A_KNOWN_B, "B", "falling back to B", no_a=True),
+    "a-bad-b-known": Case(A_KNOWN_B, "B", "falling back to B", bad_a=True),
+    "a-bad-b-retired": Case(step(A_KNOWN_B, sr.DROP), "", "kernel too short", bad_a=True),
+    "a-bad-safe": Case(A_KNOWN_B, "B", "falling back to B", key="3", bad_a=True),
     "legacy": Case(ZERO, "A", "legacy"),
     "a": Case(A, "A", "settled"),
     "b": Case(B, "B", "settled", trynew=True),
@@ -153,8 +161,8 @@ def disk(raw, name, case, loader, kernel):
             files["Boot/LAYOUT.TXT"] = case.marker
         if name == "boot-file":
             files["Boot"] = b"ordinary file"
-        if name != "missing-boot":
-            files[prefix + m4.K] = m4.stop_kernel(kernel, b"A")
+        if name != "missing-boot" and not case.no_a:
+            files[prefix + m4.K] = b"bad" if case.bad_a else m4.stop_kernel(kernel, b"A")
         if not case.missing:
             files[prefix + KB] = b"bad" if case.bad_b else m4.stop_kernel(kernel, b"B")
         if case.trynew:
