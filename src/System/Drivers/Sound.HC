@@ -25,12 +25,14 @@ CSoundVoice sound_voices[SND_VOICES];
 I16 sound_sine[1024];
 CHwDev *sound_dev=NULL;
 public I64 sound_volume=100;	//0-100, for everything together. Set in SoundWin.HC.
+public Bool sound_mute=FALSE;	//Silent, and the volume stays for later
 public I64 sound_blks=0; //Blocks sent to the card so far
 
 U0 SoundFill(I16 *dst,I64 frames)
 {//Mix all voices into dst. Called from interrupts.
-  I64 i,l,r,s;
+  I64 i,l,r,s,volume=sound_volume;
   CSoundVoice *v;
+  if (sound_mute) volume=0;
   while (frames--) {
     l=r=0;
     v=sound_voices;
@@ -56,8 +58,8 @@ U0 SoundFill(I16 *dst,I64 frames)
 	v->phase=(v->phase+v->step)&0xFFFFFFFF;
       }
     }
-    *dst++=ClampI64((l*sound_volume)/100,-32768,32767);
-    *dst++=ClampI64((r*sound_volume)/100,-32768,32767);
+    *dst++=ClampI64((l*volume)/100,-32768,32767);
+    *dst++=ClampI64((r*volume)/100,-32768,32767);
   }
   sound_blks++;
 }

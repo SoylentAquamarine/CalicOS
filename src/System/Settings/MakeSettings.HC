@@ -4,5 +4,6 @@ Cd(__DIR__);;
 #include "Settings"
 #include "Logo"
 #include "Themes"
+#include "Tray"
 #include "Basics"
 #include "WinOptions"
