@@ -29,6 +29,14 @@ U0 CmpSizeOk(CCmpCtrl *cc,I64 n)
     LexExcept(cc,"Too large for a program in ring 3 at ");
 }
 
+U0 CmpMemOk(CCmpCtrl *cc,I64 need=0)
+{//A source for ring 3 never gets the last of the system's memory: without any, nothing else goes on
+  CBlkPool *bp=sys_data_bp;
+  if (!bp) bp=sys_code_bp;
+  if (Bt(&cc->opts,OPTf_NO_EXE) && bp->alloced_u8s-bp->used_u8s-need<R3_MEM_KEEP)
+    LexExcept(cc,"Too little memory left. Closing this window gives some back. At ");
+}
+
 U0 CmpInitFits(CCmpCtrl *cc,U8 *base,U8 *dst,I64 n)
 {//Starting values are written to a block of memory that begins at base
   if (n<0 || dst<base || dst+n>base+MSize(base))

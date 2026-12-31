@@ -22,7 +22,10 @@ U0 AOTStoreCodeU8(CCmpCtrl *cc,U8 b)
 {
   CAOTCtrl *aotc=cc->aotc;
   CAOTBinBlk *tmpbin;
-  if (aotc->rip>=CMP_R3_MAX) CmpSizeOk(cc,aotc->rip+1);
+  if (!(aotc->rip&0xFFFF)) {
+    CmpSizeOk(cc,aotc->rip+1);
+    CmpMemOk(cc,aotc->rip*3);
+  }
   tmpbin=AOTBlk(aotc,aotc->rip>>AOT_BIN_BLK_BITS);
   tmpbin->body[aotc->rip++ & (AOT_BIN_BLK_SIZE-1)]=b;
   if (aotc->lst) {

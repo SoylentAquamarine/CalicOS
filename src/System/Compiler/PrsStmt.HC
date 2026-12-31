@@ -312,6 +312,7 @@ U0 PrsGlblVarLst(CCmpCtrl *cc,I64 saved_mode,CHashClass *saved_tmpc,
 	j=tmpc->size;
       j*=i;
       CmpSizeOk(cc,j);
+      CmpMemOk(cc,4*j);	//It is copied some times
       has_alias=FALSE;
       tmphg=NULL;
       switch (mode&255) {
@@ -756,12 +757,14 @@ sw_cont:
 		SwapI64(&k_start,&k_end);
 	      if (!(0<=k_end-k_start<=0xFFFF))
 		LexExcept(cc,"switch range error at ");
-	      for (i=k_start;i<=k_end;i++) {
+	      CmpMemOk(cc);
+	      for (i=k_start;TRUE;i++) {
 		tmps=MAlloc(sizeof(CSwitchCase));
 		tmps->label=lb_entry;
 		tmps->val=i;
 		tmps->next=header;
 		header=tmps;
+		if (i==k_end) break;	//It can be the largest number there is
 	      }
 	      k_start=k_end;
 	    } else

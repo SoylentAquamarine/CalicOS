@@ -33,19 +33,20 @@ U0 BlkPoolsInit()
   Bool first=TRUE;
 
   total=BIOSTotalMem;
-  //Capped: 128 MB in safe mode, 512 MB otherwise. Real PCs have holes below that (the HP's
-  //firmware keeps 40 KB at 162 MB). The loops below take the usable ranges and leave the holes.
+  //All memory below 2 GB: code has to be there, and every driver can reach it. Memory above
+  //isn't used yet: older controllers take 32-bit addresses, so each driver has to say what it
+  //needs first. Safe mode: 128 MB. Real PCs have holes (the HP's firmware keeps 40 KB at
+  //162 MB). The loops below take the usable ranges and leave the holes.
   if (sys_boot_blk==3) {
     if (total>0x8000000) total=0x8000000;
-  } else if (total>0x20000000)
-    total=0x20000000;
-
-  if (total<=0x80000000)
-    code_heap_limit=total;
-  else if (total<=0x100000000)
-    code_heap_limit=total/4;
-  else
-    code_heap_limit=0x80000000;
+  } else if (m20->type) {
+    total=0;		//Not the sum: with holes the last address is higher than that
+    for (i=0;m20[i].type;i++)
+      if (m20[i].type==1 && m20[i].base<0x80000000)
+	total=MaxI64(total,MinI64(m20[i].base+m20[i].len,0x80000000));
+  } else if (total>0x80000000)
+    total=0x80000000;
+  code_heap_limit=total;
 
   mem_heap_limit=code_heap_limit-1;
   if (!m20->type)

@@ -180,8 +180,11 @@ Bool R3UserOk(CR3Proc *p,I64 buf,I64 len,Bool write=FALSE)
 }
 
 U8 *R3Block(CR3Proc *p,I64 pages)
-{//Zeroed whole pages, freed with the program
+{//Zeroed whole pages, freed with the program. Never the last of the memory: the system would stop
   U8 *b,**list;
+  CBlkPool *bp=sys_data_bp;
+  if (!bp) bp=sys_code_bp;
+  if (bp->alloced_u8s-bp->used_u8s-pages<<12<R3_MEM_KEEP) throw('OutMem');
   if (p->blk_cnt==p->blk_max) {
     list=CAlloc((p->blk_max+64)*sizeof(U8 *),adam_task);
     if (p->blks) MemCpy(list,p->blks,p->blk_cnt*sizeof(U8 *));

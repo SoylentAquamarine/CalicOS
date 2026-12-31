@@ -27,7 +27,7 @@ Return: NULL if out of memory.
       bp->free_pag_hash[pags]=res->next;
       goto at_done;
     }
-    i=Bsr(MEM_FREE_PAG_HASH_SIZE)+1;
+    i=Bsr(MEM_FREE_PAG_HASH_SIZE-MEM_EXTRA_HASH2_PAGS)-1; //The first with blocks in it, after ++i
   } else {
 //We'll now round-up to a power of two.
     //There is some overhead on allocations and
@@ -42,18 +42,23 @@ Return: NULL if out of memory.
       goto at_done;
     }
   }
+at_again:
   m=&bp->mem_free_lst;
   while (TRUE) {
     if (!(res=m->next)) {
 //We're probably out of luck, but lets search for a
-      //freed larger size block... and, screw-it, return the whole thing.
+      //freed larger size block. It goes back to the list, and the loop above takes
+      //what is needed off its end. The whole block for a small request once left the
+      //system without any memory while 48 MB were free.
       do {
 	if (res=bp->free_pag_hash2[++i]) {
-	  pags=1<<i+MEM_EXTRA_HASH2_PAGS;
 	  bp->free_pag_hash2[i]=res->next;
-	  goto at_done;
+	  res->next=NULL;
+	  m->next=res;
+	  break;
 	}
       } while (i<64-MEM_PAG_BITS-1);
+      if (res) goto at_again;
       pags=0;
       res=NULL; //Out of memory
       goto at_done2;

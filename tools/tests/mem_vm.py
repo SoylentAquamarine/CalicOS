@@ -24,11 +24,11 @@ MB = 1 << 20
 TASK = b"""U0 TestMem(I64)
 {//Fill 3/4 of what is free, in pieces of 4 MB (the allocator rounds up to a power of two), look
 //at every piece, give it back.
-  U8 *a[128],*st;
+  U8 *a[512],*st;
   I64 i,j,n,k=0x400000,bad=0,past=0;
   for (i=0;i<240 && !desktop_drawn;i++) Sleep(500);
   Sleep(3000);
-  n=MinI64(128,(sys_code_bp->alloced_u8s-sys_code_bp->used_u8s)*3/4/(k+0x10000));
+  n=MinI64(512,(sys_code_bp->alloced_u8s-sys_code_bp->used_u8s)*3/4/(k+0x10000));
   for (i=0;i<n;i++) {
     try a[i]=MAlloc(k);
     catch {//Free memory in smaller pieces than we ask for
@@ -40,7 +40,7 @@ TASK = b"""U0 TestMem(I64)
     if (a[i](I64)>0xA20A000) past++;
   }
   for (i=0;i<n;i++) {
-    for (j=0;j<k;j+=511) if (a[i][j]!=i+1) bad++;
+    for (j=0;j<k;j+=511) if (a[i][j]!=(i+1&0xFF)) bad++;
     Free(a[i]);
   }
   st=MStrPrint("%d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad);
@@ -115,8 +115,8 @@ def test(image, name, memory, key, cut):
         raise RuntimeError("nothing heard from the desktop")
     drawn, pool, count, past, bad = map(int, said.split())
     print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged", flush=True)
-    low, high = (100, 128) if key == "3" else (480, 512)
-    if bad or (key == "1" and not drawn) or not low < pool/MB < high or (key == "1" and (count < 60 or cut and not past)):
+    low, high = (100, 128) if key == "3" else (1900, 2048)
+    if bad or (key == "1" and not drawn) or not low < pool/MB < high or (key == "1" and (count < 300 or cut and not past)):
         raise RuntimeError("not as it must be")
 
 
@@ -124,7 +124,7 @@ def main():
     if len(sys.argv) == 2:  # Every case in a process of its own, two at a time
         jobs = [[sys.executable, "-B", __file__, sys.argv[1], n] for n in ("plain-4", "holes-4", "holes-16", "holes-safe")]
         with ThreadPoolExecutor(2) as pool:
-            return int(any(pool.map(lambda job: subprocess.run(job).returncode, jobs)))
+            return int(any(list(pool.map(lambda job: subprocess.run(job).returncode, jobs))))  # list: any() alone drops the rest after a failure
     image, failed = Path(sys.argv[1]).resolve(), 0
     efi_m4.WORK = efi_m6.WORK = ROOT / "build" / f"memvm-{sys.argv[2]}"
     shutil.rmtree(efi_m4.WORK, ignore_errors=True)

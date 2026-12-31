@@ -1,0 +1,65 @@
+//A catch whose own code throws. It goes to the catch outside it, and each catch runs once. Before
+//31 Dec 2026 the inner one was called again and again until the stack had run over.
+I64 cc_in,cc_out,cc_ch;
+
+U0 CcCatch1()
+{
+  cc_in=cc_out=cc_ch=0;
+  try {
+    try
+      throw('First',TRUE);
+    catch {
+      cc_in++;
+      if (cc_in<20) throw('Second',TRUE);
+      Fs->catch_except=TRUE;	//Only in a system without the repair
+    }
+  } catch {
+    cc_out++;
+    cc_ch=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  CfCheck("catch throws: inner",cc_in,1);
+  CfCheck("catch throws: outer",cc_out,1);
+  CfCheck("catch throws: which",cc_ch,'Second');
+}
+
+U0 CcCatch3(I64 n)
+{
+  try
+    throw('A',TRUE);
+  catch
+    if (n&1) throw('B',TRUE);
+    else Fs->catch_except=TRUE;
+}
+
+U0 CcCatch2()
+{//A try inside a catch keeps what it catches, and the task's list is as it was
+  I64 local=1234,n=0;
+  CExcept *was=Fs->last_except;
+  cc_in=cc_out=0;
+  try
+    throw('First',TRUE);
+  catch {
+    try
+      throw('Within',TRUE);
+    catch {
+      cc_in++;
+      Fs->catch_except=TRUE;
+    }
+    cc_out++;
+    Fs->catch_except=TRUE;
+  }
+  CfCheck("try in a catch: inner",cc_in,1);
+  CfCheck("try in a catch: outer",cc_out,1);
+  CfCheck("try in a catch: local",local,1234);
+  for (n=0;n<1000;n++)
+    try
+      CcCatch3(n);
+    catch
+      Fs->catch_except=TRUE;
+  CfCheck("a thousand times",n,1000);
+  CfCheck("nothing left in the list",Fs->last_except==was,TRUE);
+}
+
+CcCatch1;
+CcCatch2;

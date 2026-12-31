@@ -603,6 +603,7 @@ I64 Lex(CCmpCtrl *cc)
   Bool str_done,in_str;
   U8 *fbuf,*buf2,*buf3,buf[STR_LEN];
   cc->last_line_num=cc->lex_include_stk->line_num;
+  CmpMemOk(cc);
   while (TRUE) {
 lex_cont:
     switch [ch=LexGetChar(cc)] {

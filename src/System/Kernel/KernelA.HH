@@ -3183,7 +3183,8 @@ class CExcept
 {
   CExcept *next,*last;
   I64	hndlr_catch,hndlr_untry,
-	rsp,rbp,rflags,rsi,rdi,r10,r11,r12,r13,r14,r15;
+	rsp,rbp,rflags,rsi,rdi,r10,r11,r12,r13,r14,r15,
+	busy;			//Its catch is running
 };
 
 class CFPU
@@ -3997,6 +3998,7 @@ public class CInsReg
 #define R3_DC		(R3_BASE+0x1F000)	//What it draws to unless told otherwise (gr.dc): a constant for the compiler
 #define R3_HEAP		(R3_BASE+R3_SIZE)	//Memory it asked for
 #define R3_HEAP_MAX	0x10000000		//256 MB
+#define R3_MEM_KEEP	0x3000000		//What programs in ring 3 leave for the system: 48 MB
 #define R3_IMG		0xFFFFFFFF80000000	//A compiled program: the top 2 GB, so 32-bit addresses work
 #define R3_IMG_MAX	0x8000000		//128 MB. The program itself: half of it at most
 #define R3_START_PAGES	8			//Calls each of its statements; stands in for what is missing

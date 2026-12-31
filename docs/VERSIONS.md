@@ -1,0 +1,41 @@
+# Version numbers
+
+Steve's rule, 31 December 2026. The version is **0.1.0** now.
+
+| Number | Goes up when |
+|---|---|
+| First: **1**.0.0 | Steve signs off on the first finished version. Until then it stays 0 |
+| Middle: 0.**2**.0 | A milestone is reached: ring 3 finished, or another large step for the system |
+| Last: 0.1.**1** | A smaller version goes to the computers between milestones |
+
+**No new middle number until it passes in every emulator and on all the hardware we have** (Steve, 31 December 2026): QEMU, VirtualBox, the HP and the MacBook today. A new computer or emulator joins this list when we get it. A failed or skipped test means the number doesn't change. Every version below says what it was tested on. The rule for the last number is Claude's suggestion, so the updater can tell versions apart.
+
+## Milestones
+
+| Version | Date | What |
+|---|---|---|
+| 0.1.0 | December 2026 | The first CalicOS of its own: built offline from its own source, desktop, network, SSH, UEFI loader |
+| next | | Candidates: ring 3 for every program, SQLite, all of the memory in use |
+
+## What each version was tested on
+
+*Passed*, *part* (says what is missing), *failed* or *not tested*. Never empty.
+
+| Version, build | Date | QEMU | VirtualBox | HP EliteDesk 705 G4 | MacBook Pro 2009 |
+|---|---|---|---|---|---|
+| 0.1.0, ae37a93 | 31 Dec 2026 | Part. Start-up 25 of 25 and the UEFI compiler tests, on this build. Ring 3, storage, updater and 42 games on 83c3c20, two small repairs earlier. **The ring 3 attack test fails** | Not tested | Part. Updated over the network, kept after its two-minute trial: desktop, disk and network. By hand: not yet | Part. Updated over the network, starts with the new loader. By hand: not yet |
+
+### What a computer has to pass
+
+1. The update arrives over the network and is kept after its trial
+2. Start-up to the desktop, three times, without a stick
+3. Disk: the storage test's files are written, read back and still right after a restart
+4. Network, SSH and the clock
+5. Mouse, keyboard and sound, tried by a person
+6. Ring 3: its test, and three games
+7. Memory: noted at the start and after a day
+
+## Before the first change
+
+- [ ] The number is typed in about ten places. Keep it in one: `calicos_ver` in the kernel, and let the others read it
+- [ ] `HomeSys.HC` has it too. The updater refuses a version that changes this file, because both systems on the disk start with it. So it has to read the number from the kernel first
