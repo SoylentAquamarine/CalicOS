@@ -16,6 +16,13 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**30. No leftovers from Windows.** *Steve, 31 Dec 11:06, looking at C on the MacBook:* there is a `System Volume Information` folder. "Make sure there's no system volume information. Or any relics or carryovers from Windows. We got to have a clean environment."
+- *Where it probably came from, read in the source:* Windows makes that folder on every stick that is plugged into it, and the installers copy the whole stick: `CopyTree("C:/",...)` in `MacInstall.HC` line 133, `NvInstall.HC` line 550, `OSInstall.HC` line 4. Not checked on the MacBook
+- **Installers and updates copy only what is on CalicOS's own list,** not everything they find. The names to refuse are in [ROADMAP.md](../../ROADMAP.md#the-layout), in case one gets in another way
+- **Take it off the MacBook, and look on the HP,** with the next update. Only things with those exact names on CalicOS's own C and D; write what was in them into the progress notes first. Nothing on people's USB sticks: there they belong to Windows
+- A test: a stick with these folders on it, install from it in QEMU, none may arrive. The built image must not have any either
+- **Leftovers inside our own files too:** if you come across old Windows paths or names that serve no purpose, list them for Steve
+
 **29. One System folder with A and B inside, and Boot without zeros.** *Steve, 31 Dec 11:06:* "How about if we name the folder system, and then inside the system folder we have system A and system B?" And `0000Boot` becomes `Boot`: the zeros look "a bit off". Goes with notes 26 and 27; all three change the root, so best done together, once. The layout is in [ROADMAP.md](../../ROADMAP.md#the-layout).
 
 *System:*
