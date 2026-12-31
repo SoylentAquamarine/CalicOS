@@ -45,6 +45,9 @@ Bool LsWord(CLsFilter *f,U8 *w)
     f->lo=Str2I64(w+6);
     if (f->lo<=0) f->lo+=lw_start;
     f->hi=f->lo;
+  } else if (!StrNCmp(w,"starts=",7)) {//The last so many
+    f->hi=lw_start;
+    f->lo=lw_start+1-MaxI64(1,Str2I64(w+7));
   } else if (!StrNCmp(w,"max=",4)) f->max=MaxI64(1,Str2I64(w+4));
   else if (!StrCmp(w,"today")) {
     f->lo=0;
@@ -88,7 +91,7 @@ Bool LsFilter(CLsFilter *f,U8 *what)
       "The log doesn't know this word. It knows the levels error, warning, note, detail and debug;\n";
       "the parts";
       for (w=log_part_names;*w;w+=StrLen(w)+1) " %s",w;
-      ";\nthe files' names; 30m, 2h, 7d, today, 2026-12-31, all; start=-1, start=41; max=5000.\n";
+      ";\nthe files' names; 30m, 2h, 7d, today, 2026-12-31, all; start=-1, start=41, starts=3; max=5000.\n";
     }
   }
   Free(a);
@@ -336,4 +339,103 @@ public U0 dmesg(U8 *what="")
     LsPrint(st);
     Free(st);
   }
+}
+
+//------------------------------- a report for somebody who helps
+
+#define LS_HIDE_MAX	64
+
+I64 LsAddress(U8 *s)
+{//How long is the network address that stands at s? 0: none does
+  I64 i=0,k,n;
+  for (k=0;k<4;k++) {//10.0.0.1
+    n=0;
+    while ('0'<=s[i]<='9') {
+      i++;
+      n++;
+    }
+    if (!(1<=n<=3)) break;
+    if (k<3) {
+      if (s[i]!='.') break;
+      i++;
+    }
+  }
+  if (k==4 && s[i]!='.') return i;
+  if (k==4 && !('0'<=s[i+1]<='9')) return i;	//A full stop behind it
+  for (k=0;k<6;k++) {//A card's: 00:11:22:33:44:55
+    if (!Bt(char_bmp_hex_numeric,s[3*k]) || !Bt(char_bmp_hex_numeric,s[3*k+1])) return 0;
+    if (k<5 && s[3*k+2]!=':' && s[3*k+2]!='-') return 0;
+  }
+  return 17;
+}
+
+U8 *LsHide(U8 *st)
+{//The same text with "address 1", "address 2" for network addresses: the same number, the same address
+  U8 *seen[LS_HIDE_MAX],*res,*d,was=' ';
+  I64 len[LS_HIDE_MAX],num=0,n,i;
+  d=res=MAlloc(3*StrLen(st)+32);
+  while (*st) {
+    n=0;
+    if (!Bt(char_bmp_alpha_numeric,was) && was!='.' && was!=':') n=LsAddress(st);
+    if (n) {
+      for (i=0;i<num;i++)
+	if (len[i]==n && !StrNCmp(seen[i],st,n)) break;
+      if (i==num && num<LS_HIDE_MAX) {
+	seen[num]=st;
+	len[num++]=n;
+      }
+      if (i<LS_HIDE_MAX) StrPrint(d,"address %d",i+1);
+      else StrCpy(d,"address ?");
+      d+=StrLen(d);
+      st+=n;
+      was=' ';
+    } else
+      was=*d++=*st++;
+  }
+  *d=0;
+  return res;
+}
+
+U8 *LsTail(U8 *st,I64 lines)
+{//Where do its last lines begin?
+  U8 *s=st+StrLen(st);
+  while (s>st && lines) {
+    s--;
+    while (s>st && s[-1]!='\n') s--;
+    lines--;
+  }
+  return s;
+}
+
+public U8 *LogReportText()
+{//Version, computer, the last crash, errors and warnings of the last three starts, and the devices. Free it
+  U8 name[80],*crash=NULL,*warn,*all,*res,*pci=NULL,**at;
+  CHashGlblVar *v=HashFind("boot_pci_txt",adam_task->hash_table,HTT_GLBL_VAR);	//BootLog.HC comes later
+  if (v) {
+    at=v->data_addr;
+    pci=*at;
+  }
+  LwName(name,LW_CRASH);
+  if (FileFind(name)) crash=FileRead(name);
+  if (!crash) crash=StrNew("None.\n");
+  if (!pci) pci="Not looked at yet.\n";
+  warn=LogText("warning starts=3 max=300");
+  all=MStrPrint("CalicOS report\n\nVersion %s%s, start %d, running for %d s\n%d processors\n\n"
+	"The last crash, and the lines before it:\n%s\nErrors and warnings, the last three starts:\n%s\n%s",
+	LwExport("calicos_ver"),LwExport("calicos_build"),lw_start,ToI64(tS),mp_cnt,
+	LsTail(crash,45),warn,pci);
+  res=LsHide(all);
+  Free(crash);
+  Free(warn);
+  Free(all);
+  return res;
+}
+
+public U0 LogReport()
+{//What somebody needs who helps. It is only shown: nothing is sent. Network addresses are left out
+  U8 *st=LogReportText;
+  LsPrint(st);
+  Free(st);
+  "\nNothing of this was sent anywhere. To keep it in a file:\n"
+	"U8 *r=LogReportText;FileWrite(\"~/Report.TXT\",r,StrLen(r));Free(r);\n";
 }

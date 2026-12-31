@@ -229,6 +229,12 @@ A week of running, on the HP in debug, comes before it counts as finished.
 | 1 | Done | `log_vm memory` |
 | 2 | Done | `log_vm show` |
 | 3 | Done | `log_vm files` and `log_vm cut` |
+| 4 | Done | `log_vm slots` |
+| 5 | **Waits.** Both systems of a computer need step 4 first. Then only `LOG_DIR` in `LogFiles.HC` changes. The old `C:/Logs` is not deleted by any code | |
+| 6 | RESULT6 | `log_vm crash` and `log_vm crash_uefi`. **Not tried on the HP or the MacBook** |
+| 7 | RESULT7 | `log_vm programs`, and `Log` in `ring3_vm` |
+| 8 | RESULT8 | `log_vm moved` |
+| 9 | RESULT9 | `log_vm moved` |
 
 **Where it is simpler than the design, or different:**
 
@@ -238,6 +244,14 @@ A week of running, on the HP in debug, comes before it counts as finished.
 - **One write can be 32 KB.** The size is looked at before each write, so a file never gets larger than its limit
 - **Free space** is counted, but the count stops early: at 64 MB or 5 percent. Counting everything would take too long on a large disk
 - **`C:/etc/Log.TXT` is made only when somebody changes the setting.** Without it a computer is quiet. The HP and the MacBook need one with the line `all debug`
+- **One Logs folder for A and B.** While B runs, a look for `Logs` inside `SystemB` goes to the one in the real `System`. The updater leaves `System/Logs` alone
+- **A crash record** is 26 KB at most: the last 60 lines, what happened, and the callers' names. A fixed place below 1 MB was tried first: the test machine's firmware clears that memory at a restart. Now it is the first piece of memory the kernel asks for, so the same kernel on the same computer finds it again. After an update to another version it may lie elsewhere. Then there is no record, and nothing breaks. When somebody goes on from the debugger and restarts normally, the record is cleared, because the line is in `Crashes.log` already
+- **Ring 3:** `Log("text %d",n);`. A program without a window that crashes is not in the log yet: its end is handled in `Kernel/Ring3.HC`
+- **Exceptions are a `detail`.** Most are caught and mean nothing. One that nobody catches is a crash. Neither they nor compile errors appear on the main terminal any more
+- **Disk errors of NVMe and SATA** are no longer printed in the window of whoever used the disk
+- **Not moved yet:** the desktop's and the stick tray's messages (`Classic.HC`, `UsbTray.HC`), which still count as part `kernel`; the network's address and time; and `BootLog.TXT`, which goes last
+- **`LogReport;`** shows the report and sends nothing. Network addresses and card addresses become `address 1`. **Not hidden:** task names, and names of files in compile errors
+- **The slider** in the Control Panel isn't there. The setting is `LogSet("debug");`, `LogSet("usb debug");`
 - **Switching off with the Start menu** isn't seen as a clean stop yet. `SDDo` in `Desktop/Classic.HC` must call `LogStop;` first. A restart is seen. Until then the next start says, wrongly, that it wasn't a clean stop, and the last half minute of notes can be missing
 
 ## Questions for Steve
