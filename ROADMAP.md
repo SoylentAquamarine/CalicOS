@@ -197,6 +197,10 @@ Steve, 30 December 2026: drivers for all the hardware we have, and for what most
 - [ ] Instructions for Secure Boot, which stops our loader on most newer PCs
 - [ ] Wi-Fi, a project of its own, starting with the HP's Intel card
 
+## Any virtual machine
+
+- [ ] **CalicOS starts and works in any common virtual machine, with its standard settings** (Steve, 30 December 2026). QEMU and VirtualBox are done. VMware's main drivers exist but were never tried in VMware itself; its sound, free mouse pointer and screen are missing. Hyper-V's newer kind needs a whole set of drivers. Also ready-made files for each program, because not all can start from a stick. Valuable for the beta: see [docs/VIRTUAL-MACHINES.md](docs/VIRTUAL-MACHINES.md)
+
 ## VirtualBox hardware sweep
 
 Can be done in the background. The aim is a broad set of drivers, so CalicOS runs on anything VirtualBox can offer. It also gives us one tested procedure for new hardware, to use again on real machines.
