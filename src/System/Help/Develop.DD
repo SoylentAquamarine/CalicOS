@@ -1,0 +1,35 @@
+$WW,1$$FG,5$$TX+CX,"Development window"$$FG$
+
+Choose Start > Development > Development window, or type $FG,2$Develop;$FG$ in a terminal. It has your files at the left, the code in tabs, and what your program prints below. The files that were open come back the next time.
+
+$FG,5$Your first program$FG$
+
+1. Click + and choose $FG,2$New program$FG$. You get a small example that works.
+2. Press $FG,2$<F5>$FG$. This saves and runs it.
+3. Change something and press $FG,2$<F5>$FG$ again.
+
+The language is $LK,"Calico C",A="FI:::/System/Help/HolyC.DD"$. There are many $LK,"examples",A="FI:::/System/Help/DemoIndex.DD"$.
+
+$FG,5$Mistakes$FG$
+
+If the code has a mistake, the output shows the file and the line as a link. Click it to go there. A program that crashes ends by itself. Your text and the other tabs stay.
+
+$FG,5$Tabs$FG$
+
+$FG,2$+$FG$ opens a new program, a file, a terminal, or the list of files at the left.
+$FG,2$<CTRL-TAB>$FG$ goes to the next tab. The small x closes one.
+
+$FG,5$Keys$FG$
+
+$FG,2$<F5>$FG$      Save and run
+$FG,2$<CTRL-s>$FG$  Save
+$FG,2$<CTRL-z>$FG$  Undo. In other windows undo is $FG,2$<ALT-BACKSPACE>$FG$
+$FG,2$<CTRL-c>$FG$  Copy
+$FG,2$<CTRL-v>$FG$  Paste
+$FG,2$<CTRL-f>$FG$  Find
+$FG,2$<ESC>$FG$     Save and close
+$FG,2$<SHIFT-ESC>$FG$  Close. It asks first if the text isn't saved
+
+$FG,5$If the computer stops$FG$
+
+Text that isn't saved is kept aside every minute. The next time you open the window it offers to give it back.

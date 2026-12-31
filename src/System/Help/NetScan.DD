@@ -2,7 +2,7 @@ $WW,1$$FG,5$$TX+CX,"NetScan observations"$$FG$
 
 Use only on networks you are authorized to test.
 
-After $FG,2$NetUp;$FG$ run these commands on CPU 0. Substitute your own local addresses from $LK,"NetRep",A="FI:::/System/Help/Network.DD"$.
+The network must be on. The desktop does that at each start, or type $FG,2$NetUp;$FG$ Run these commands on CPU 0. Substitute your own local addresses from $LK,"NetRep",A="FI:::/System/Help/Network.DD"$.
 
 $FG,2$NetScan;$FG$  Show local subnet entries in the ARP cache and TCP table.
 $FG,2$NetScan("10.77.0.2");$FG$  Show one peer.

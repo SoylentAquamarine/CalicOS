@@ -1,5 +1,7 @@
 $WW,1$$FG,5$$TX+CX,"Block Chain"$$FG$
 
+$FG,8$Terry A. Davis wrote this page for TempleOS. It keeps his plans and opinions. CalicOS grew out of TempleOS and is different in places: it has a network, USB, full colour, larger screens and programs in ring 3. $FG$$LK,"Features",A="FI:::/System/Help/Features.DD"$$FG,8$ says what CalicOS has.$FG$
+
 There was a technique on the Commodore 64 where disk blocks were chained together with a block pointer at the end of each block.  This is far inferior to having a file allocation table, as in FAT32.
 
 The $LK,"RedSea",A="FI:::/System/Help/RedSea.DD"$ file system does not allow files to grow because it only has an allocation bitmap and not a FAT table.  This "flaw" is by design.  I am intentionally crippling this operating system, making it a toy with the wisdom that this will prevent commercialization and corruption.  The toy spirit of the operating system will be preserved going into the future.  The vision for this operating system was a modern Commodore 64, which was a fun toy.

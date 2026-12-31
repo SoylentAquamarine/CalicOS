@@ -38,4 +38,4 @@ There are no global variables. Put them in a class, define $FG,2$EFI_BSS_SIZE$FG
 
 There $FG,2$USE32$FG$ also shows how to assemble 32-bit code. It lasts until $FG,2$USE64$FG$ or the end of the asm block. Such code can't contain the address of a label, only jumps and calls. Segment registers can be loaded ($FG,2$MOV DS,AX$FG$), but memory through FS or GS, and $FG,2$USE16$FG$, are errors.
 
-$LK,"Loader.HC",A="FL:::/System/Boot/UEFI/Loader.HC,1"$ (entry efi_main) is the CalicOS loader. It shows the menu and the picture, reads the kernel, writes TOSLOAD.TXT, leaves the firmware and starts CalicOS. Installed disks still use the C loader. It changes the computer's boot list, so try it in a virtual machine.
+$LK,"Loader.HC",A="FL:::/System/Boot/UEFI/Loader.HC,1"$ (entry efi_main) is the CalicOS loader. It shows the menu and the picture, reads the kernel, writes TOSLOAD.TXT, leaves the firmware and starts CalicOS. It changes the computer's boot list, so try it in a virtual machine.

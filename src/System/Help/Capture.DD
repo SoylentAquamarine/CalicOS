@@ -4,10 +4,11 @@ Capture only authorized traffic. Frames can contain passwords and private data. 
 
 There is also a window for all of this: the $LK,"Packet Viewer",A="FI:::/System/Help/PacketView.DD"$.
 
+The network is on after a normal start. $FG,2$NetUp;$FG$ turns it on if it is off.
+
 $FG,5$Try it on the QEMU lab network$FG$
 
-$FG,2$NetUp;
-Capture(TRUE);
+$FG,2$Capture(TRUE);
 Ping("10.77.0.2");
 Capture(FALSE);
 CapRep;

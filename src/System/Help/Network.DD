@@ -4,9 +4,11 @@ $FG,4$Use a trusted test network. Diagnostics and DNS queries are unencrypted.$F
 
 $FG,5$Turn it on$FG$
 
-Type $FG,2$NetUp;$FG$ It takes 5 to 20 seconds. Or open Network in $MA-X+PU,"Settings",LM="Settings;\n"$.
+The desktop turns the network on by itself at every start. It takes 5 to 20 seconds. The small icon beside the clock shows how it is: crossed out means no cable. Click it for the address and the settings.
 
-The network is always off after a restart, until you turn it on.
+In safe mode and at the command line the network is off. To turn it on or off by hand, open $MA-X+PU,"Control Panel",LM="Settings;\n"$ > Network, or type $FG,2$NetUp;$FG$ or $FG,2$NetDown;$FG$
+
+With the network on, CalicOS also sets its clock once at each start, if a time server answers.
 
 $FG,5$Diagnostics$FG$
 
@@ -21,7 +23,7 @@ $FG,2$DnsLookup("example.org");$FG$  Look up an IPv4 A record using the cache or
 
 $FG,5$Firewall$FG$
 
-Use $FG,2$FwRep;$FG$ to check drops. In Settings > Firewall, DNS needs $FG,2$allow udp dns 53$FG$. Ping and trace need ICMP to the destination, for example $FG,2$allow icmp gateway$FG$. Intermediate routers also need an ICMP rule for their source address or their replies appear as stars. The defaults already allow the 10.77.0.0/24 test network. Keep any extra rules limited to trusted addresses.
+Use $FG,2$FwRep;$FG$ to check drops. In Control Panel > Firewall, DNS needs $FG,2$allow udp dns 53$FG$. Ping and trace need ICMP to the destination, for example $FG,2$allow icmp gateway$FG$. Intermediate routers also need an ICMP rule for their source address or their replies appear as stars. The defaults already allow the 10.77.0.0/24 test network. Keep any extra rules limited to trusted addresses.
 
 $FG,5$Commands$FG$
 
@@ -40,6 +42,10 @@ $FG,2$NetFetch("test.temple","/",8080);$FG$
   Show a page from a web server as plain text
 $FG,2$TCPRep;$FG$
   Show the open connections
+
+$FG,5$Log in from another computer$FG$
+
+If your CalicOS was made with SSH keys, another computer in the same home network can log in with ssh. It has full control, like a terminal at the keyboard. There are no passwords, only keys. $FG,2$SshRep;$FG$ shows whether it is on and what happened, $FG,2$SshStop;$FG$ turns it off until the next start.
 
 $FG,5$In your own programs$FG$
 

@@ -1,5 +1,31 @@
-$WW,1$$FG,5$$TX+CX,"Upgrading CalicOS"$$FG$
+$WW,1$$FG,5$$TX+CX,"Updates"$$FG$
 
-To upgrade, you generally boot the new CalicOS CD/DVD, install on top of your drive, modify your files and set it to boot your new $FG,2$/Kernel.BIN.C$FG$ by executing $LK,"BootHDIns",A="MN:BootHDIns"$().  Often, your code will have to be modified to work with the new version.  See $LK,"Change Log",A="FI:::/System/Help/ChgLog.DD"$.  You might have to boot an alternate drive or the CD and modify your code until it boots okay.
+Start > Control Panel > Updates shows the version you have, and gets a new one over the network.
 
-See the $LK,"Installing",A="FI:::/System/Help/Install.DD"$ documentation.
+$FG,5$Update$FG$
+
+1. Choose $FG,2$Update now$FG$. CalicOS looks for a newer version. If there is one, it says how many files it has.
+2. It builds the new system beside the one that runs. You can go on working. Nothing in the running system changes.
+3. It asks "Restart now". The new version is tried at the next start.
+
+$FG,5$If the new version doesn't work$FG$
+
+A new version has two minutes to show that it works. If it doesn't, the old one comes back at the next start. If the computer hangs, turn it off and on.
+
+You can also go back yourself: choose $FG,2$Go back to the version before$FG$. It is there when the disk holds a version from before. That version stays on the disk until the next update.
+
+$FG,5$What stays as it is$FG$
+
+Your own files, C:/Home, and your settings in C:/etc. An update changes the system, the programs and the games that came with CalicOS. If you changed one of those files, keep your copy in C:/Home.
+
+$FG,5$Is it safe?$FG$
+
+CalicOS takes only a list that is signed with our key, and checks every file against it. If something is wrong it says so and changes nothing.
+
+$FG,5$When it isn't possible$FG$
+
+$FG,2$"This computer's loader is too old for updates, or it started with BIOS"$FG$  Updates need a start with UEFI. See $LK,"Boot",A="FI:::/System/Help/Boot.DD"$.
+$FG,2$"Another try isn't finished"$FG$  Restart, wait three minutes and try again.
+$FG,2$"The connection broke off"$FG$  Check the $LK,"network",A="FI:::/System/Help/Network.DD"$.
+
+Or start from a stick with the new version and $LK,"install",A="FI:::/System/Help/Install.DD"$ it. That erases the disk.

@@ -132,7 +132,7 @@ $IV,1$----01/04/17 18:06:14----$IV,0$
 
 $IV,1$----01/03/17 12:23:49----$IV,0$
 * $LK,"R",A="MN:R"$("chars_cmp...","char_bmp...");
-* Added chk for $LK,"Profanity",A="FF:::/Programs/Examples/AcctExample/CalicOS/CalicOSMisc.HC,Profanity"$.
+* Added chk for Profanity.
 * Improved $LK,"CalicOSRegen",A="FF:::/Programs/Examples/AcctExample/CalicOS/CalicOSDistro.HC,CalicOSRegen"$.
 * Removed $TX,"TempleOSBooks1.ISO",HTML="http://www.templeos.org/files/TempleOSBooks1.ISO"$ and $TX,"TempleOSBooks2.ISO",HTML="http://www.templeos.org/files/TempleOSBooks2.ISO"$ out of $TX,"TempleOSSup1.ISO",HTML="http://www.templeos.org/TempleOSSup1.ISO"$.
 
