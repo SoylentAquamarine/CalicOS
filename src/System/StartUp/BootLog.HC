@@ -170,7 +170,10 @@ U0 BootLogLater(I64 dummy=0)
       starting=gr_boot[1];
     } else
       Sleep(10000);
-    BootLogSave;
+    try
+      BootLogSave;
+    catch
+      Fs->catch_except=TRUE;	//No memory just now: again in 10 s. It stopped the whole system
   }
 }
 
