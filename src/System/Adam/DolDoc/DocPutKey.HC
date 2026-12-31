@@ -317,7 +317,7 @@ public U0 DocPutKey(CDoc *doc,I64 ch=0,I64 sc=0)
 		      if (st) {
 			if (sc&SCF_SHIFT)
 			  AdamFile(st);
-			else
+			else if (!wt_run_fp || !(*wt_run_fp)(st))
 			  PopUpFile(st);
 			Free(st);
 		      }

@@ -22,6 +22,7 @@ LBts(&sys_run_level,RLf_DOC);
 #include "AHash"
 #include "TaskSettings"
 #include "ABlkDev/Explorer"
+#include "Develop"
 #include "CPURep"
 #include "DevInfo"
 #include "ADefine"

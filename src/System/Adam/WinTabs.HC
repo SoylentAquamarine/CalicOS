@@ -18,8 +18,14 @@ class CWinTab
   I64	num,grp,		//task_num: the address may be used again by another task
 	l,r,t,b;		//Where it was when it last showed
   F64	when;			//and when that was
-  Bool	on,plus,pad[6];		//Showing (or minimised); has a +
+  U8	*file;			//For Develop.HC: the file in it. In Adam's memory
+  Bool	on,plus,pad[6];		//Showing (or minimised); what its + does: WT_*
 };
+#define WT_NO_ADD	0
+#define WT_TERMINAL	1	//The + opens a terminal
+#define WT_DEVELOP	2	//The + offers a new program, a file or a terminal
+U0 (*wt_add_fp)(CTask *with)=NULL;	//Set by Develop.HC
+Bool (*wt_run_fp)(U8 *file)=NULL;	//The same: F5 in the editor. FALSE: not its window
 CWinTab wt[WT_MAX];
 I64 wt_n=0,wt_grp=0;		//The array has no gaps: a tab's place is its order
 
@@ -127,6 +133,7 @@ U0 WTTick()
 	MemCpy(&wt[j],&wt[j+1],sizeof(CWinTab));
       wt_n--;
       SetRFlags(old_flags);
+      Free(gone.file);
       if (gone.on) {
 	k=-1;
 	for (j=0;j<wt_n;j++)
@@ -143,7 +150,7 @@ U0 WTTick()
   }
 }
 
-Bool WTAdd(CTask *task,I64 grp,Bool plus)
+Bool WTAdd(CTask *task,I64 grp,I64 plus)
 {
   CWinTab *w;
   I64 old_flags=GetRFlags;
@@ -164,9 +171,9 @@ Bool WTAdd(CTask *task,I64 grp,Bool plus)
   return res;
 }
 
-public Bool WinTabs()
-{//The current window gets tabs: itself, and a + that opens a terminal beside it.
-  if (!WTAdd(Fs,++wt_grp,TRUE)) return FALSE;
+public Bool WinTabs(I64 kind=WT_TERMINAL)
+{//The current window gets tabs: itself, and a + for more. kind: WT_*
+  if (!WTAdd(Fs,++wt_grp,kind)) return FALSE;
   wt[WTFind(Fs)].on=TRUE;
   return TRUE;
 }
@@ -177,7 +184,7 @@ public Bool WinTabJoin(CTask *with)
   if (!TaskValidate(with) || with==Fs) return FALSE;
   i=WTFind(with);
   if (i<0) {			//It had none
-    if (!WTAdd(with,++wt_grp,FALSE)) return FALSE;
+    if (!WTAdd(with,++wt_grp,WT_NO_ADD)) return FALSE;
     i=WTFind(with);
     wt[i].on=TRUE;
   }

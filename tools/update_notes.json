@@ -392,6 +392,7 @@
   "System/Adam/Ctrls/CtrlsSlider.HC.Z": {"what": "Creates sliders for adjusting settings"},
   "System/Adam/Ctrls/MakeCtrls.HC.Z": {"what": "Loads the tools for buttons and sliders"},
   "System/Adam/DevInfo.HC.Z": {"what": "Looks up names of connected expansion devices"},
+  "System/Adam/Develop.HC": {"what": "A development window with code and output in tabs"},
   "System/Adam/DolDoc/DocBin.HC.Z": {"what": "Finds pictures and other data embedded in documents"},
   "System/Adam/DolDoc/DocChar.HC.Z": {"what": "Handles inserting and deleting letters and lines"},
   "System/Adam/DolDoc/DocClipBoard.HC.Z": {"what": "Manages text copied or cut from documents"},

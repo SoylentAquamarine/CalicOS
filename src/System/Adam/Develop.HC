@@ -1,0 +1,216 @@
+#help_index "Programs;Compiler"
+//Develop.HC - the development window: a terminal, the files you work on and what your program
+//prints, each in a tab (WinTabs.HC). See docs/DEVELOPMENT.md.
+//
+//Every tab is a task of its own. F5 runs the program in the Output tab, so a program that hangs or
+//crashes leaves the code alone; the next F5 ends it first.
+
+#define DEV_LIST	"::/etc/Develop.TXT"	//The files that were open, one on each line
+#define DEV_MAX		8
+U8 *dev_out="*output";		//CWinTab.file of the Output tab
+
+U8 *DevName(U8 *file)
+{//The last part of a path. Not a copy
+  U8 *st=StrLastOcc(file,"/");
+  if (st) return st+1;
+  return file;
+}
+
+I64 DevFind(I64 grp,U8 *file)
+{//The group's tab with that file, or -1
+  I64 i;
+  for (i=0;i<wt_n;i++)
+    if (wt[i].grp==grp && wt[i].file && !StrICmp(wt[i].file,file)) return i;
+  return -1;
+}
+
+U0 DevSave(I64 grp)
+{//Keep the names of the open files for next time
+  I64 i,n=0;
+  U8 *st=CAlloc(DEV_MAX*STR_LEN*2);
+  for (i=0;i<wt_n;i++)
+    if (wt[i].grp==grp && wt[i].file && *wt[i].file!='*' && StrLen(wt[i].file)<STR_LEN && n++<DEV_MAX)
+      CatPrint(st,"%s\n",wt[i].file);
+  try
+    FileWrite(DEV_LIST,st,StrLen(st));
+  catch
+    Fs->catch_except=TRUE;
+  Free(st);
+}
+
+U0 DevLater(I64 grp)
+{//A file was closed. If the whole window goes, its files are those for next time: keep the list.
+  Sleep(1000);
+  if (WTCount(grp)) DevSave(grp);
+}
+
+U0 DevFileSet(U8 *file)
+{//The current tab holds that file; NULL: none
+  I64 i=WTFind(Fs);
+  U8 *old;
+  if (i<0) return;
+  old=wt[i].file;
+  if (file) wt[i].file=AStrNew(file);
+  else wt[i].file=NULL;
+  Free(old);
+}
+
+public U0 DevEdit(U8 *name)
+{//Edit a file in the current tab, or go to the tab that has it already.
+  I64 i=WTFind(Fs),j,grp;
+  U8 *file=FileNameAbs(name);
+  if (i<0)
+    Ed(file);
+  else {
+    grp=wt[i].grp;
+    if ((j=DevFind(grp,file))>=0)
+      WTShow(j);
+    else {
+      WinTitle(DevName(file));
+      DevFileSet(file);
+      DevSave(grp);
+      Ed(file);
+      DevFileSet(NULL);
+      Spawn(&DevLater,grp,"Develop");
+    }
+  }
+  Free(file);
+}
+
+U0 DevTab(CTask *with,U8 *title,U8 *cmd)
+{//A new tab beside task "with" that runs cmd
+  U8 *look=WinNewLook;
+  try
+    User("WinBorder(ON);WinTitle(\"%Q\");%sWinTabJoin(0x%X);DocClear;%s\n",title,look,with,cmd);
+  catch
+    Fs->catch_except=TRUE;
+  Free(look);
+}
+
+U0 DevOpen(CTask *with,U8 *file)
+{
+  U8 *cmd=MStrPrint("DevEdit(\"%Q\");Exit;",file);
+  DevTab(with,DevName(file),cmd);
+  Free(cmd);
+}
+
+U8 *DevNewFile()
+{//Program1.HC, or the first number that is free, with a small example in it. Free the name.
+  I64 i=1;
+  U8 *name=NULL,*st=
+	"//My program. F5 saves and runs it.\n\n"
+	"U0 Hello(I64 times)\n"
+	"{\n"
+	"  I64 i;\n"
+	"  for (i=1;i<=times;i++)\n"
+	"    \"Hello %d\\n\",i;\n"
+	"}\n\n"
+	"Hello(5);\n";
+  do {
+    Free(name);
+    name=MStrPrint("C:/Home/Program%d.HC",i++);
+  } while (FileFind(name));
+  FileWrite(name,st,StrLen(st));
+  return name;
+}
+
+public U0 DevNew()
+{//What the + opens: choose what this tab will be.
+  U8 *file=NULL;
+  switch (PopUpPickLst("New program\0Open a file\0Terminal\0")) {
+    case 0:
+      file=DevNewFile;
+      break;
+    case 1:
+      file=PopUpPickFile("C:/Home");
+      break;
+    case 2:
+      WinTitle("Terminal");
+      DocClear;
+      return;			//To the prompt
+  }
+  if (file && *file) DevEdit(file);
+  Free(file);
+  Exit;
+}
+
+U0 DevAdd(CTask *with)
+{//The + was clicked. A task of its own: the window manager can't wait
+  if (TaskValidate(with)) DevTab(with,"New tab","DevNew;");
+}
+
+public U0 DevOutput()
+{//The current tab is where programs print
+  DevFileSet(dev_out);
+}
+
+class CDevRun
+{
+  CTask *with;
+  U8 *file;
+};
+
+U0 DevRunTask(CDevRun *r)
+{
+  I64 i=WTFind(r->with),j;
+  U8 *cmd;
+  if (i>=0) {
+    if ((j=DevFind(wt[i].grp,dev_out))>=0 && TaskValidate(wt[j].task)) {
+      Kill(wt[j].task,TRUE);		//The last run, which may still be at it
+      Sleep(50);
+    }
+    cmd=MStrPrint("DevOutput;#include \"%Q\";",r->file);
+    DevTab(r->with,"Output",cmd);
+    Free(cmd);
+  }
+  Free(r->file);
+  Free(r);
+}
+
+Bool DevRun(U8 *file)
+{//F5 in the editor. FALSE: not in a development window
+  I64 i=WTFind(Fs);
+  CDevRun *r;
+  if (i<0 || wt[i].plus!=WT_DEVELOP) return FALSE;
+  r=ACAlloc(sizeof(CDevRun));
+  r->with=Fs;
+  r->file=AStrNew(file);
+  Spawn(&DevRunTask,r,"Run");
+  return TRUE;
+}
+
+public U0 DevFirst()
+{//In the terminal of a new window: open the files of last time, or a new program.
+  U8 *st=NULL,*s,*next;
+  I64 n=0;
+  if (FileFind(DEV_LIST) && (st=FileRead(DEV_LIST))) {
+    s=st;
+    while (*s && n<DEV_MAX) {
+      next=s;
+      while (*next && *next!='\n') next++;
+      if (*next) *next++=0;
+      if (*s && FileFind(s)) {
+	DevOpen(Fs,s);
+	n++;
+      }
+      s=next;
+    }
+  }
+  Free(st);
+  if (!n) {
+    st=DevNewFile;
+    DevOpen(Fs,st);
+    Free(st);
+  }
+}
+
+public U0 Develop()
+{//Open the development window.
+  U8 *look=WinNewLook;
+  User("WinBorder(ON);WinTitle(\"Terminal\");%sWinSize(4,76,6,50);WinTabs(%d);DocClear;Cd(\"C:/Home\");DevFirst;\n",
+	look,WT_DEVELOP);
+  Free(look);
+}
+
+wt_add_fp=&DevAdd;
+wt_run_fp=&DevRun;
