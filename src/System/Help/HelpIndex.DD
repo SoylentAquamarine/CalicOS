@@ -37,6 +37,7 @@ $LK,"Reading data CDs and DVDs",A="FI:::/System/Help/ISO9660.DD"$
 $LK,"Ext2, ext3 and ext4 disks",A="FI:::/System/Help/Ext.DD"$
 $LK,"Apple HFS+ and HFSX disks",A="FI:::/System/Help/Hfs.DD"$
 $LK,"exFAT disks (experimental)",A="FI:::/System/Help/ExFat.DD"$
+$LK,"SQLite databases",A="FI:::/System/Help/Sqlite.DD"$
 $LK,"Partition Editor",A="FI:::/System/Help/PartEdit.DD"$
 $LK,"Command Line",A="FI:::/System/Help/CmdLineOverview.DD"$	$MA-X+PU,"Take Tour",LM="User(\"Cd(\\\"::/System/Tests/Tour\\\");;InFile(\\\"Tour\\\");\n\");"$
 $LK,"Demo Index",A="FI:::/System/Help/DemoIndex.DD"$	$MA-X+PU,"Key Map",LM="KeyMap;View;\n"$

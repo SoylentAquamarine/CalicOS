@@ -1559,6 +1559,7 @@ public class CAutoCompleteDictGlbls
 #define OPTf_WARN_PAREN		0x11 //Warn unnecessary parens
 #define OPTf_WARN_DUP_TYPES	0x12 //Warn dup local var type stmts
 #define OPTf_WARN_HEADER_MISMATCH 0x13
+#define OPTf_WARN_AND_OR_VALUE	0x14 //Both sides always run
 #define OPTf_EXTERNS_TO_IMPORTS	0x20
 #define OPTf_KEEP_PRIVATE	0x21
 #define OPTf_NO_REG_VAR		0x22  //Applied to funs, not stmts

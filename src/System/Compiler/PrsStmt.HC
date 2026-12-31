@@ -535,6 +535,11 @@ U0 PrsWhile(CCmpCtrl *cc,I64 try_cnt)
   Lex(cc);
   lb_done=COCMiscNew(cc,CMT_LABEL);
   ICAdd(cc,IC_BR_ZERO,lb_done,0);
+  //A loop's break label also carries what 'continue' needs: begin is the loop's break label
+  //(itself) and dft the label continue jumps to. Only jump tables use these two fields.
+  //A switch copies begin to its own break labels, so continue in a switch finds the loop.
+  lb_done->begin=lb_done;
+  lb_done->dft=lb;		//Test the condition again
   PrsStmt(cc,try_cnt,lb_done);
   ICAdd(cc,IC_JMP,lb,0);
   ICAdd(cc,IC_LABEL,lb_done,0);
@@ -546,7 +551,10 @@ U0 PrsDoWhile(CCmpCtrl *cc,I64 try_cnt)
   lb=COCMiscNew(cc,CMT_LABEL);
   lb_done=COCMiscNew(cc,CMT_LABEL);
   ICAdd(cc,IC_LABEL,lb,0);
+  lb_done->begin=lb_done;	//See PrsWhile
   PrsStmt(cc,try_cnt,lb_done);
+  if (lb_done->dft)		//continue goes to the condition. Made only if used.
+    ICAdd(cc,IC_LABEL,lb_done->dft,0);
   if (PrsKeyWord(cc)!=KW_WHILE)
     LexExcept(cc,"Missing 'while' at");
   if (Lex(cc)!='(')
@@ -594,7 +602,10 @@ U0 PrsFor(CCmpCtrl *cc,I64 try_cnt)
     LexExcept(cc,"Missing ')' at ");
   Lex(cc);
 
+  lb_done->begin=lb_done;	//See PrsWhile
   PrsStmt(cc,try_cnt,lb_done);
+  if (lb_done->dft)		//continue goes to the step, then the condition
+    ICAdd(cc,IC_LABEL,lb_done->dft,0);
   COCAppend(cc,tmpcbh);
   ICAdd(cc,IC_JMP,lb,0);
   ICAdd(cc,IC_LABEL,lb_done,0);
@@ -612,8 +623,8 @@ class CSwitchCase {
   CSubSwitch *ss;
 };
 
-U0 PrsSwitch(CCmpCtrl *cc,I64 try_cnt)
-{
+U0 PrsSwitch(CCmpCtrl *cc,I64 try_cnt,CCodeMisc *lb_break=NULL)
+{//lb_break: the break label around the switch, if any, for 'continue' inside it.
   CSwitchCase *header=NULL,*tmps,*tmps1;	//Leaks on except
   CSubSwitch head,*tmpss;			//Leaks on except
   CCodeMisc *lb_dft,*lb_fwd_case,*mc_jt,*lb_entry,**jmp_table;
@@ -632,6 +643,8 @@ U0 PrsSwitch(CCmpCtrl *cc,I64 try_cnt)
 
   head.last->lb_break=COCMiscNew(cc,CMT_LABEL);
   head.last->lb_break->use_cnt++;
+  if (lb_break)			//continue in a switch goes on with the loop around it
+    head.last->lb_break->begin=lb_break->begin;
   lb_dft=COCMiscNew(cc,CMT_LABEL);
   lb_dft->use_cnt++;
   mc_jt=COCMiscNew(cc,CMT_JMP_TABLE);
@@ -670,6 +683,8 @@ sw_cont:
 	  QueIns(tmpss,head.last);
 	  head.last->lb_break=COCMiscNew(cc,CMT_LABEL);
 	  head.last->lb_break->use_cnt++;
+	  if (lb_break)
+	    head.last->lb_break->begin=lb_break->begin;
 	  lb_fwd_case=COCMiscNew(cc,CMT_LABEL);
 	  tmpi_jmp=ICAdd(cc,IC_JMP,lb_fwd_case,0);
 
@@ -1036,7 +1051,7 @@ Bool PrsStmt(CCmpCtrl *cc,I64 try_cnt=0,
 		      PrsDoWhile(cc,try_cnt);
 		      break;
 		    case KW_SWITCH:
-		      PrsSwitch(cc,try_cnt);
+		      PrsSwitch(cc,try_cnt,lb_break);
 		      break;
 		  end:
 		end:
@@ -1188,6 +1203,16 @@ sm_import:
 		  if (!lb_break)
 		    LexExcept(cc,"'break' not allowed\n");
 		  ICAdd(cc,IC_JMP,lb_break,0);
+		  goto sm_semicolon;
+		case KW_CONTINUE:
+		  Lex(cc);
+		  //Refused where break is, and in a switch with no loop around it.
+		  if (!lb_break || !lb_break->begin)
+		    LexExcept(cc,"'continue' not allowed here at ");
+		  g_lb=lb_break->begin;
+		  if (!g_lb->dft)	//for and do: the label is made at first use
+		    g_lb->dft=COCMiscNew(cc,CMT_LABEL);
+		  ICAdd(cc,IC_JMP,g_lb->dft,0);
 		  goto sm_semicolon;
 		case KW_NO_WARN:
 		  Lex(cc);

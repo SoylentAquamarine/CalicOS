@@ -2,8 +2,6 @@
 
 ## Calico C 0.13 (31 Dec 2026): programs for ring 3
 
-0.10 and 0.11 are kept for the SQLite branch (`continue`, and a warning for `&&` used as a value).
-
 - **`OPTf_HIGH_ADDR`** (0x26): code for the top 2 GB of addresses, where a ring 3 program is loaded. An
   address of 32 bits is extended with its sign there, so tables of `switch` are read that way. The file
   lists places that hold a whole 64-bit address on their own (`IET_ABS_ADDR64`, 26), after
@@ -37,6 +35,35 @@ still uses a logical shift. Floating-point division is unchanged.
 **Compatibility.** For rounding down, use an explicit signed right shift.
 For example, `a>>1` still gives `-3`. [Regression tests](../tools/tests/ccfix/CcDiv.HC)
 run with `tools/tests/ccfix_vm.py`.
+
+## Calico C 0.11 (30 Dec 2026): a warning for && and || used as values
+
+- **What changed.** A new compiler option, `OPTf_WARN_AND_OR_VALUE` (0x14, off by default),
+  warns where `&&` or `||` is used as a value: `return p && p->x;` runs both sides. In `if`,
+  `while` and `for` conditions they stop early as before, and there is no warning.
+- **Why.** Code translated from C expects stopping early everywhere
+  ([plan](SQLITE-CALICO-C.md) 1.3). Changing what the operators do stays a separate item.
+- **Compatibility.** With the option off nothing changes, and it never changes the code made
+  ([safety test](../tools/tests/codegen/run.sh)). No structure or binary format changes. A
+  source that names the option needs the new `KernelA.HH`.
+- **Test** [AndOrWarn.HC](../tools/tests/codegen/AndOrWarn.HC), run with
+  [lang.sh](../tools/tests/codegen/lang.sh); help in
+  [Options.DD](../src/System/Help/Options.DD).
+
+## Calico C 0.10 (30 Dec 2026): continue
+
+- **What changed.** `continue` is a statement: it goes to the next round of the nearest `for`
+  (its step runs first), `while` or `do`. Allowed inside `if`, braces and `switch`; refused
+  where `break` is (`try`, `catch`, `lock`, the shared code after `start:`) and outside loops.
+- **Why.** Reading loops in the SQLite translation need it ([plan](SQLITE-CALICO-C.md) 1.2).
+- **Compatibility.** `continue` is now a keyword. No source in `src/` used the word as a name.
+  Code without it compiles to the same instructions
+  ([safety test](../tools/tests/codegen/run.sh)). Binaries are unchanged. The compiler and
+  kernel sources do not use it, so the bootstrap compiler still builds them; anything that
+  does use it needs a system built from this source.
+- **Test** [Continue.HC](../tools/tests/codegen/Continue.HC), run with
+  [lang.sh](../tools/tests/codegen/lang.sh); help in
+  [HolyC.DD](../src/System/Help/HolyC.DD).
 
 ## Calico C 0.9 (30 Dec 2026): pointers in R12 and R13, and ++*p
 

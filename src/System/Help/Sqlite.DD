@@ -1,0 +1,67 @@
+$WW,1$$FG,5$SQLite databases$FG$
+
+CalicOS has SQLite 3.55.0, translated into Calico C. A database is one file. SQLite is not loaded at start-up: the first use takes a few seconds once, to compile it, and a moment after each restart, to load it.
+
+$FG,5$The shell$FG$
+
+$FG,2$Sql("C:/Home/my.db");$FG$
+
+This opens the file, or makes it. Without a name the database is in memory and is gone when you close it. End each statement with a semicolon; it may go over several lines. Try:
+
+$FG,2$CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, body TEXT);
+INSERT INTO notes(body) VALUES('first note'), ('second
+note, over two lines');
+SELECT * FROM notes;
+.tables
+.schema notes
+.help
+.quit
+$FG$
+A terminal takes a typed dollar sign for the start of a command: type two to get one. The prompt says when a transaction is open. BEGIN opens one; COMMIT saves it and ROLLBACK undoes it. Closing the shell or its window rolls an open one back. Ctrl-Alt-C stops a statement that takes long.
+
+To run statements from a program, asking nothing:
+
+$FG,2$Sql("C:/Home/my.db","CREATE TABLE IF NOT EXISTS t(a); INSERT INTO t VALUES(1); SELECT * FROM t;");$FG$
+
+It stops at the first error and returns its result code, or 0.
+
+$FG,5$From a program$FG$
+
+SqlLoad, on a line of its own, loads SQLite. After it the public functions are there under their own names, so SQLite's documentation applies. Do not declare them yourself.
+
+$FG,2$SqlLoad;
+U0 Count()
+{
+  Csqlite3 *db=NULL;
+  Csqlite3_stmt *st=NULL;
+  if (!sqlite3_open(":memory:",&db) &&
+      !sqlite3_prepare_v2(db,"SELECT 6*7",-1,&st,NULL) &&
+      sqlite3_step(st)==SQLITE_ROW)
+    "%d\n",sqlite3_column_int64(st,0);
+  sqlite3_finalize(st);
+  sqlite3_close(db);
+}
+Count;
+$FG$
+$LK,"A longer example",A="FI:::/Programs/Examples/Sqlite.HC"$.
+
+Text from a database can hold a dollar sign, which starts a command when printed. Print it through SqlSafe(), which returns a copy that is only text. Free it.
+
+Close a database before the task ends. A database belongs to the task that opened it, and only that task may use it. Programs that run behind walls (ring 3) can't use SQLite yet.
+
+For allocation counts, call $FG,2$SqlLoad(FALSE);$FG$ then $FG,2$sqlite3_config(9,1);$FG$ and $FG,2$sqlite3_initialize;$FG$ before anything has used the database since start-up. A program that compiles SQLite itself with #include "::/System/Sqlite/Files" must call SqInitTables first, and must not use Sql() as well.
+
+$FG,5$Good to know$FG$
+
+* Put many inserts between BEGIN and COMMIT. One at a time is very slow.
+* Large writes are slow, much slower than on Linux.
+* Other windows stay alive during a long statement. Ctrl-Alt-C interrupts it: a change it was making is undone, with the whole transaction if one was open. A program gets the Ctrl-Alt-C when the call returns. Another task can do the same with sqlite3_interrupt(db).
+* One database call runs at a time, for all databases together. Another window's database work waits until the statement is done. Don't call SQLite from a task that must not wait, such as the window manager in your DrawIt().
+* Databases can be changed only on FAT disks. Elsewhere they open read-only.
+* A name is at most 29 letters, without '!' and not ending in .Z.
+* FAT has no journal of its own. A power cut can damage more than SQLite can repair, the directory or the FAT too. Keep copies of what matters.
+* "out of memory" and "database or disk is full" are ordinary errors. The data stays as it was.
+* On a full disk even a large DELETE can fail, because its journal needs room. PRAGMA journal_mode=memory; first gets round that. It is not safe: a crash while the DELETE runs damages the database. Say PRAGMA journal_mode=delete; afterwards.
+* There is no ALTER TABLE, no virtual tables (so no full-text search), no JSON functions and no WAL mode.
+* A file made here opens with SQLite on Linux, and the other way round, unless it is in WAL mode: switch that off there first with PRAGMA journal_mode=delete.
+* One program at a time writes. Another one gets "database is locked".
