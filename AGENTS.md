@@ -9,4 +9,4 @@ Edit the OS in src/. Build offline with tools/build.sh from the repository root.
 - Never commit ssh/Keys.HC or share images containing keys.
 - Verify the target before writing disks. A reset alone authorizes no power changes, tests or disk writes. Stop when asked.
 
-Notes from Steve's planning chat are in docs/progress/NOTES.md. The overseeing Claude Code session checks them with tools/notes.sh when it starts and after each step, or keeps tools/notes.sh --wait running in the background. Other agents leave them alone.
+Notes from Steve's planning chat are in docs/progress/NOTES.md. The overseeing Claude Code session checks them with tools/notes.sh when it starts and after each step. It does not keep a timer running for this (Steve, 30 December 2026). Other agents leave them alone.
