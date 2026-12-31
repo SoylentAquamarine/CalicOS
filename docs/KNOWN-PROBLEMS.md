@@ -102,12 +102,21 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **25. Desktop panels don't behave like windows.** Low.
 - CalicOS Tools and the Personal Menu can't be moved or resized, and on a small screen they can lie over a taskbar at the right
 
+**78. Computers with about 500 GB of memory or more lose the walls around programs.** Low.
+- *Found:* 31 December, by Codex, reading. Programs in ring 3 don't start there. We have no such computer. Not repaired on purpose
+
+**79. Joining freed memory stops everything for a moment.** Low.
+- *Measured:* 31 December, in QEMU: 21 to 27 milliseconds for 60,000 pieces. It happens only when a request would fail otherwise
+
+**80. The start-up text says 0.1.0.** Low.
+- One line behind the start-up picture. Its file is shared by both systems of a computer, so an update can't change it yet
+
 ### Seen once
 
 **26. Attack round 30 stopped answering.** 31 December, 15:01, in QEMU, on the build just before build 5 (8e05aad, read from the time of the file).
 - *What happened:* after six of ten groups of broken lines the test got no more answers
 - *What we know:* the test had pressed Ctrl-Alt-C three times. Its last picture shows the system alive, with a working prompt. So the key probably ended the test program itself. That is a guess from the picture
-- **Not in the progress log, and round 30 wasn't repeated.** Rounds 32 to 34 passed on build 5. To do: run `shell_fuzz.py` with seed 30 again
+- Round 30 was repeated on build 6 and passed. The cause stays unknown
 
 **27. Attack round 6 stopped the machine.** 31 December, 11:20, in QEMU, 0.1.1, while memory was filled on purpose. It passed when repeated.
 - *Probably* a background task that got no memory. Two were repaired: the start-up log (2f19c99) and the network's note (b28e6ba). Which one it was isn't proven
@@ -115,7 +124,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **28. The HP froze in the middle of an update.** 30 December, 16:52, with the version of 28 December.
 - *Probably* too little memory: a few MB were free. Not proven. The HP uses all its memory now, and updates go another way
 
-**29. The HP couldn't reach the update server.** 31 December, before 11:45. The next tries went through. Cause unknown; the server's log is kept since then (4e3cfdc)
+**29. The HP couldn't reach the update server.** 31 December, before 11:45. The next tries went through. Seen again at 16:11: the script waited one second for the server, which wasn't ready on a busy computer. Repaired (a6f92b8). Probably the same cause
 
 **30. The stick was missing from the HP's start list.** 30 December, 02:16. It took several tries. Cause unknown
 

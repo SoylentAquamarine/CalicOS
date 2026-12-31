@@ -1,18 +1,16 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 16:04)
+## Now (31 Dec 2026, 16:14)
 
-**In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
+**In short.** The core comes first. The computers run build 5 of 0.1.4. Build 7 is being built and tested. Logging is being built.
 
 **Next**
-1. The MacBook gets the new version when Steve says they are done with it
-2. Hidden files (31) and typed deletes into the Recycle Bin (43): in main and on both computers. The root of C (26, 27, 29, 30, 32): planned in [ROOT-LAYOUT.md](../ROOT-LAYOUT.md), its first step written
-3. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
-4. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
-5. Memory above 2 GB: what stands in the way is in [HIGH-MEMORY.md](../HIGH-MEMORY.md)
-6. Rest of the video work, ARM64 into main, then the renaming (10b)
+1. Build 7 on both computers when all its tests pass: pointer, version, USB eject, memory repairs, help, no typed text in the start-up log
+2. VirtualBox, in a turn of its own, then the hardware tests over the network. After that the number can become 0.1.5
+3. Logging (37), step by step
+4. Rest of ring 3, the root of C, video. Windows and everything else wait
 
-Atari, the fun programs and chat wait (Steve, 30 Dec).
+**Side jobs running:** logging; review of storage, updater and loader; a script for the hardware tests; the last programs into ring 3; Codex reads the changes in build 7
 
 **The machines: both run 8d4e8ff (0.1.4, build 5) since about 15:20**
 - HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
@@ -20,13 +18,22 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
-- The new pointer: try a mouse on the HP. On the MacBook after its update
+- Terry's address, phone number and e-mail in the help, and ten of the essays: take them out?
 - Which things in the root of C should be hidden?
-- `C:/Downloads` on the HP also holds `Songs`, `TemplarLetters` and the old `TOSZ` tools, which are not in our source. Delete them with the folder, or keep them somewhere? Until then the folder stays there
-- Both machines: mouse, keyboard, sound, a few games
+- The new start-up loader on the HP, when it is ready: needs Steve's yes
+- Mouse, keyboard, sound and a few games by hand on both computers
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 16:14. Build 6 passed everything but can't go on the computers. Build 7 takes its place.**
+- *Tests:* build 6 with the memory repairs passed 15 of 15 (rounds 38, 39 and 40). It is in main
+- *Refused twice by the HP, nothing was changed there:*
+   - First "connection refused". Our update script waited one second for its server, which needs longer on a busy computer. It now waits until the server answers. That may also explain the same failure this morning
+   - Then the updater itself said no: build 6 changes `HomeSys.HC`, which both systems of a computer start with. That protection is right. The change was one line of text with the version number
+- *Repair:* the old file is back, and a test now says so before a build. Cost: one full test run
+- *Left:* one line of the start-up text, behind the picture, still says 0.1.0 until each system has its own start-up files
+- *More at once (Steve: "be sure to multitask"):* three new side jobs, see Now
 
 **31 Dec, 16:04. Three side jobs are back: help, download image, API helper.**
 - *Tests:* the first build 6 passed 15 of 15. The build with the memory repairs has passed 9 of 12 so far, three still to come, then three attack rounds. Nothing goes on the computers before that
