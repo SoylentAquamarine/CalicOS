@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 15:38)
+## Now (31 Dec 2026, 15:48)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
@@ -27,6 +27,13 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 15:48. Steve: "yes to logging". Eight faults in the memory code found by Codex.**
+- *Logging (37):* the design is approved. Being built in its own branch, step by step
+- *Privacy, found while designing it:* the start-up log copied the ends of open windows into `C:/Logs/BootLog.TXT`, with what people typed there. Repaired in the build after build 6, not on the computers yet. Until then nobody should pass that file on
+- *Codex's review of today's memory code:* eight faults, seven repaired, not tested yet. The worst: a program ended at the wrong instant could free memory twice; a request that failed halfway kept its memory. One of mine: a joined block of exactly the right size was passed over. The eighth concerns computers with nearly 500 GB of memory only
+- *Build 6 (pointer, version, eject):* tried in QEMU, in the full tests now
+- *VirtualBox:* the test is written, not run yet. It needs the computer without QEMU for about five minutes
 
 **31 Dec, 15:38. Records caught up; attack round 30 had failed and I had missed it.**
 - *My mistake:* rounds 29 to 31 ran on the first memory build. I read 29 and 31 as passed and never looked at 30. It failed: after six of ten groups of lines the machine gave no more answers. The side job for the records found it. Repeated on build 6: passed. The cause isn't known, it stays on the list as seen once
