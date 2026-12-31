@@ -688,6 +688,56 @@ No statement was refused by the stack guard.
 
 **Not tested:** large databases and slow statements (the limits above); rows past the 2,000th of a statement; in these statements, `sqlite3_exec` and binding of values beyond what Tcl variables gave; functions, collations and hooks the Tcl tests register; several connections to different files; multi-statement scripts as one string (they are split); damaged files and full disks as such; a real machine; a full `tools/build.sh`.
 
+### What step 15 changed (EXPLAIN and planner)
+
+**No translation fault was found.** 44,180 EXPLAIN and EXPLAIN QUERY PLAN listings, with their rows, errors and file writes, are the same as the original's. `sqlite_stat4` is not in this build (no `SQLITE_ENABLE_STAT4`), so only `sqlite_stat1` steers the planner.
+
+- **`planner.py`** (new) makes databases with plain, DESC, UNIQUE, partial, expression and collated indexes, asks them about skip-scan, automatic indexes, OR, partial sorts, co-routines, materialized CTEs, LIKE, row values, window functions and joins of up to five tables, first without statistics, then after ANALYZE, then with made-up `sqlite_stat1` rows. `--dry` shows the paths without a VM.
+- **`take_tests.py`** now counts listings and the paths the plans name. `TLib.HC`'s result buffer is 96 MB and a full one is an ERROR: with `--cap 3000` one file (`where8`) filled 32 MB and the rest was dropped without a word.
+
+| Run, 31 December 2026, all the same on both sides | EXPLAIN | QUERY PLAN |
+|---|---|---|
+| `take_tests.py --only 'where\|eqp\|analyze\|skipscan\|join' --cap 3000`: 9,732 statements, 44 files | 12,043 | 6,885 |
+| `planner.py --seed 15 --worlds 24` (asserts) | 7,151 | 5,487 |
+| `planner.py --seed 1501 --worlds 24 --no-asserts` | 7,361 | 5,253 |
+
+Every path of the list in `take_tests.PATHS` was taken, among them skip-scan in 649 plans, automatic index 1,917, multi-index OR 2,506, partial sort 678, expression index 108, RIGHT JOIN 1,563. `take_tests.py` lost 1,118 statements to "rest of a file after: too slow on the yardstick".
+
+**Mistakes put in on purpose: 7 of 7 noticed** by `planner.py --worlds 12`, with the number of statements that differed: `cost` (21; step 13 missed it), `skipscan` (3), `partial` (26), `multior` (3), `unordered` (75), `sortextra` (1), `scancost` (1,569). The thin ones depend on the seed. The build with asserts reads the planner's constants from a table, so these mistakes fit that build only.
+
+### What step 16 changed (damage, stops, full disk)
+
+**No translation fault and no crash or hang was found.** Everything that could be compared with the original is the same: result codes, texts, rows, every call that changes a file or a lock. WAL is not in this version, so only the rollback journal was tried.
+
+- **New commands of `First.HC`** (`Stress.HC`, and `class Original` in `first.py`): stop the machine at the n-th change, let the n-th call of one kind fail, let the n-th allocation fail, open a damaged file. `VfsShim.HC` and `pager.Yard` can now fail a chosen call.
+- **`damage.py`** `cut|io|oom|files` (with the original) and **`full.py`** `full|mem|leak|kill` (CalicOS alone, checked on this PC). `damage.py --quick` takes about 2 minutes a group.
+
+| Run, 31 December 2026 | What | Result |
+|---|---|---|
+| `damage.py cut` | 12 transactions (delete, truncate and persist journals, auto-vacuum, VACUUM, savepoints, two files with a super-journal, statement journal, overflow, WITHOUT ROWID, trigger) stopped at 1,529 changes (all but 210 of one), between two writes and in the middle: 3,058 stops | 3,047 as before, 11 as after, none between |
+| `damage.py io` | 1,526 failed calls: write (IOERR and FULL), read, sync, truncate, delete, size, lock (IOERR and BUSY), unlock, reserved lock, open, access; once or from then on | 1,449 as before, 77 as after |
+| `damage.py oom` | 1,920 failed allocations; the sequence of allocations is the original's | 1,907 as before, 13 as after; 0 allocations held after closing |
+| `damage.py files` (asserts) | 600 damaged files and 600 of 9,384 small `fuzzdata*.db` of the original: integrity_check, reads, writes, DROP, VACUUM | same on both sides; 20,733 SQLITE_CORRUPT, 1,650 NOTADB |
+| `damage.py files --no-asserts --seed 99` | the same with other files, and 48 with a page without cells | same on both sides: 1,248 files, 21,749 CORRUPT, 1,998 NOTADB |
+| `damage.py cut`, `io`, `oom` with `--no-asserts` | the same stops and faults on the build without asserts | the same as the original; 3,047 / 11, 1,449 / 77, 1,893 / 17 (before / after), none between |
+| `full.py full` | a real FAT16 disk of 8 MB: commit until full, one statement too large in four journal modes, free space varied 60 times (52 filled it), VACUUM, CREATE INDEX, two files | SQLITE_FULL and the old data every time; both files open on this PC |
+| `full.py mem` | a VM of 512 MB: huge string, blob, row, `:memory:` database, sort | SQLITE_NOMEM, data intact |
+| `full.py leak` (no asserts) | 101 opens and closes | 0 allocations left, heap does not grow |
+| `full.py kill --kills 100` | the VM killed while committing, 6,407 commits, 83 times with a journal left | every file opens here, ok, whole transactions, no reported commit lost |
+
+**Mistakes put in on purpose:** a hot journal that is not seen (`cut` notices it); a child page without cells that is accepted (`files` did **not** notice it with 160 damaged files; the 48 fixed files were added and it does).
+
+**What a user will meet** (none of it a fault of the translation; the kernel's file system was not changed here):
+
+- **A full disk can stay full.** A shortened file keeps its clusters (section 4), so after `SQLITE_FULL` the database holds them, and even a DELETE gets `SQLITE_FULL` because there is no room for its journal. The way out, tested: `PRAGMA journal_mode=memory`, then delete. To repeat: `full.py full`, part 1.
+- **`fsck.fat` after that** says "File size is 8192 bytes, cluster chain length is > 8192 bytes" for the file that was rolled back.
+- **A killed VM** left the FAT untidy 27 times in 100 (the two FAT copies differ, or a chain is longer than its file says). SQLite's data was whole. FAT32 has no journal; a real power cut is worse than this and was not simulated: the stops of `damage.py cut` are between SQLite's calls, not between the disk blocks of one.
+- Seen by the way: `fsck.fat` reports "Invalid '..' entry" for `/etc`, `/Logs` and `/0000Boot` in the fresh base image too.
+
+**Speed**, translation without asserts in QEMU/KVM with disk flushes ignored, next to this PC's SQLite 3.55.0 (other options, other disk; other jobs ran on the machine): 200,000 rows inserted 1.8 s against 0.35; CREATE INDEX 0.8 / 0.27; count and sum 0.043 / 0.019; GROUP BY 0.21 / 0.06; 50,000 index lookups 0.09 / 0.025; an UPDATE and DELETE over the whole table in one transaction 5.3 / 0.50; VACUUM 5.0 / 0.37. The two that write the journal are the slow ones, 10 to 13 times; where the time goes was not measured.
+
+**Not tested:** WAL (not there); a real machine, USB or NVMe; a power cut between disk blocks; journal modes `off` and `memory` under stops (not safe by design); damaged journals through SQL (step 10 did it at the pager); damaged files the original stops on (none of those made were such, so the CalicOS-only run for them never ran); faults during `open` of a connection; several tasks; a full `tools/build.sh`.
+
 ### A later SQLite version
 
 1. Download, check its hash, change the pin.
