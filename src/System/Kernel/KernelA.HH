@@ -2759,7 +2759,7 @@ public class CDrv
   I64 fat_no_mirror;
 };
 
-#define DSK_CACHE_HASH_SIZE	0x2000
+#define DSK_CACHE_HASH_SIZE	0x10000
 
 class CCacheBlk
 {

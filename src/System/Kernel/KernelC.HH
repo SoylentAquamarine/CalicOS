@@ -404,6 +404,7 @@ extern U0 ATAWriteBlks(CBlkDev *bd,U8 *buf, I64 blk, I64 cnt);
 extern I64 BlkDevAdd(CBlkDev *bd,I64 prt_num=I64_MIN,
 	Bool whole_drv,Bool make_free);
 extern U0 DskCacheInit(I64 size_in_U8s);
+extern I64 DskCacheDft(I64 size_in_U8s);
 public extern U0 DskCacheInvalidate(CDrv *dv);
 public extern I64 MountIDEAuto();
 public extern CBlkDevGlbls blkdev;
@@ -583,6 +584,8 @@ public extern I64 Seed(I64 seed=0,CTask *task=NULL);
 public extern U8 *ACAlloc(I64 size);
 public extern U8 *AMAlloc(I64 size);
 public extern U8 *AMAllocIdent(U8 *src);
+public extern CBlkPool *sys_high_bp; //Memory above 2 GB, or NULL
+public extern U8 *MAllocHigh(I64 size);
 
 #help_index "Memory/BlkPool"
 public extern U0 BlkPoolAdd(CBlkPool *bp,CMemBlk *m,I64 pags);

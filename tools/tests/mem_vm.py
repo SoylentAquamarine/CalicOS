@@ -51,7 +51,23 @@ TASK = b"""U0 TestMem(I64)
   while (wins<64 && (w[wins]=Mem64DevAlloc(&one))) wins++;
   for (i=0;i<top;i+=mem_page_size) if (*MemPageTable(i)&0xFFFFFFE00000!=i) moved++;
   for (i=wins-1;i>=0;i--) Mem64DevFree(w[i],1);
-  st=MStrPrint("%d %d %d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved);
+  //Above 2 GB: nearly all of it, in pieces of 32 MB, each word its own address; then again from the start
+  I64 hn=0,hbad=0,hlow=0,hmb=0,hc=0,*q,*h[600];
+  if (sys_high_bp) {
+    hmb=sys_high_bp->alloced_u8s>>20;
+    hc=blkdev.cache_base(I64)>>20;
+    while (hn<600 && sys_high_bp->alloced_u8s-sys_high_bp->used_u8s>80<<20) {
+      q=h[hn++]=MAllocHigh(0x2000000);
+      if (q(I64)<0x80000000) hlow++;
+      for (i=0;i<0x400000;i+=64) q[i]=&q[i];
+    }
+    for (j=0;j<hn;j++) {
+      q=h[j];
+      for (i=0;i<0x400000;i+=64) if (q[i]!=&q[i]) hbad++;
+      Free(q);
+    }
+  }
+  st=MStrPrint("%d %d %d %d %d %d %d %d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved,hmb,hn,hlow,hbad,hc);
   FileWrite("::/Logs/Mem.TXT",st,StrLen(st));
 }
 Spawn(&TestMem,NULL,"TestMem");
@@ -126,11 +142,14 @@ def test(image, name, memory, key, cut):
                 raise RuntimeError(f"the hole at {low:#x} was written to")
     if not said:
         raise RuntimeError("nothing heard from the desktop")
-    drawn, pool, count, past, bad, windows, moved = map(int, said.split())
-    print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged; {windows} windows for devices, {moved} pages of RAM moved", flush=True)
+    drawn, pool, count, past, bad, windows, moved, high_mb, pieces, low_ones, high_bad, cache = map(int, said.split())
+    print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged; {windows} windows for devices, {moved} pages of RAM moved; above 2 GB {high_mb} MB, {pieces} pieces, {low_ones} below, {high_bad} damaged, disk cache at {cache} MB", flush=True)
     low, high = (100, 128) if key == "3" else (1900, 2048)
     if moved or not 8 <= windows <= 16:
         raise RuntimeError("device windows and memory overlap")
+    wanted = 0 if key == "3" else memory - 2200
+    if high_bad or low_ones or high_mb < wanted or (key == "3" and high_mb) or (wanted and (cache < 2048 or pieces*32 < high_mb*0.7)):
+        raise RuntimeError("memory above 2 GB is not as it must be")
     if bad or (key == "1" and not drawn) or not low < pool/MB < high or (key == "1" and (count < 300 or cut and not past)):
         raise RuntimeError("not as it must be")
 

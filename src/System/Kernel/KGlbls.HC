@@ -33,6 +33,9 @@ U8 *r3_stubs,*r3_timer_entry;	//Ring 3: the stubs in front of the interrupt hand
 CTask **r3_tbuf;		//Who was running at each of the last 1024 ticks, per processor
 I64 r3_tpos[R3_TCPUS];
 I64 (*fp_r3_sys)(CR3Proc *p,I64 *f);	//System calls of programs with a window (Ring3/Host.HC)
+CBlkPool sys_high_pool;	//Memory above 2 GB
+CBlkPool *sys_high_bp=NULL;	//It, or NULL if there is none
+CHeapCtrl *sys_high_heap=NULL;
 I64 gr_width=640,gr_height=480; //The drawing size. See GrSizeInit
 
 U8  *(*fp_getstr2)(I64 flags=0);

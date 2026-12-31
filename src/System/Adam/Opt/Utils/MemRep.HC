@@ -215,6 +215,9 @@ public U0 MemRep()
   } else
     "$$BLACK$$Code/Data Heap\t:%010X/%010X$$FG$$\n",
 	  sys_code_bp->used_u8s,sys_code_bp->alloced_u8s;
+  if (sys_high_bp)
+    "$$BLACK$$Above 2 GB\t:%010X/%010X$$FG$$\n",
+	  sys_high_bp->used_u8s,sys_high_bp->alloced_u8s;
 
   for (i=0;i<mp_cnt;i++) {
     c=&cpu_structs[i];
