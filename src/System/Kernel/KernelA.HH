@@ -4046,7 +4046,7 @@ public class CR3Io	//R3S_FRAME: a picture for the program's window, and what goe
   F64	time;			//tS
   I64	jiffies;
   CDate	now;
-  I64	attr;			//Given: the colors for its text, or 0
+  I64	attr;			//Given: the colors for its text, or 0. Back: the window's
 };
 
 public class CR3Proc

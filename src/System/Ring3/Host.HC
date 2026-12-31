@@ -244,6 +244,7 @@ I64 R3Frame(CR3Proc *p,I64 user)
     MemSet(io.keys,0,sizeof(io.keys));
   io.time=tS;
   io.jiffies=cnts.jiffies;
+  io.attr=Fs->text_attr;
   io.now=Now;
   R3Arm(p);
   MemCpy(user,&io,sizeof(CR3Io));

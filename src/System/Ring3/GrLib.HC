@@ -45,6 +45,7 @@ U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
   r3_io.attr=adam_task->text_attr;
   R3Sys(R3S_FRAME,&r3_io);
   t=adam_task;	//Its other tasks have the same window
+  t->text_attr=r3_io.attr;	//The window's, until the program sets its own
   if (r3_io.win_w) {
     t->pix_right=MinI64(r3_io.win_w,GR_WIDTH)-1;
     t->pix_bottom=MinI64(r3_io.win_h,GR_HEIGHT)-1;
