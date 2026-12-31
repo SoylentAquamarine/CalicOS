@@ -87,7 +87,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Next:* being looked into
 
 **92. Writing files is slow on both computers.** Low.
-- *Measured:* 31 December, build 7, one file of 64 MB. HP: written at 17 MB/s, read at 32. MacBook: written at 5 MB/s, read at 83. Deleting a table of 20,000 rows in SQLite takes 14 s on the MacBook. The disks can do much more. Not looked into yet
+- *Measured:* 31 December, build 7, one file of 64 MB. HP: written at 17 MB/s, read at 32. MacBook: written at 5 MB/s, read at 83. Deleting a table of 20,000 rows in SQLite takes 14 s on the MacBook. The disks can do much more. *Probably:* SATA disks are told to write everything out for good after nearly every single write (seen in QEMU: 1601 times for 1620 writes). Fewer would be faster, but the order protects files in a power cut, so it needs the power cut tests. Being looked into. The HP's NVMe disk goes another way: not explained yet
 
 **16. A power cut can still cost space, and on some disks more.** Medium.
 - *Measured in QEMU:* files stay whole, but space can be lost that belongs to no file. It happened in 27 of 100 stopped machines (31 December)

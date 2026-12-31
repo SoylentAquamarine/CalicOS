@@ -26,6 +26,12 @@
 
 ## Log
 
+**31 Dec, 18:29. VirtualBox passes with build 7: 123 checks, none failed.**
+- *All failures of the first run were the test's own mistakes.* It looked too late for the mouse, closed the menu itself, and took names like BS_ERROR for errors. The stopped list of ring 3 programs was only slow
+- *Why slow:* CalicOS tells the disk to write everything out after nearly every write. That may be why files are written slowly on the real computers too
+- *Honest limit:* on most of these machines VirtualBox skips that writing out, so they say nothing about power cuts. One machine keeps it and passes
+- *Before 0.1.5:* the HP's memory fault, the MacBook's sound, three restarts on both
+
 **31 Dec, 18:23. The Linux laptop is out of the project** (Steve). Nobody connects to it. The plan for Claude over SSH uses the ThinkStation instead. No running job used the laptop.
 
 **31 Dec, 17:47. The hardware tests over the network work, and found a real fault on the HP.**
