@@ -23,7 +23,8 @@ Everyone can read this file. No passwords, keys, or private things.
    - a short scramble: the back legs kick two or three times, then up
    - a swing: it hangs, swings from side to side, scrambles, then up
 - *Suggested:* now and then it doesn't make it, drops back to the taskbar, looks as if nothing happened, and tries again. Seldom, or it gets annoying
-- *Needs new pictures:* crouch, stretched jump, hanging, hanging and swung to each side, back legs kicking (two), pulling up. In the same grids of letters as the others
+- **After every fall it licks its back leg** (14:58): "Anytime the cat falls off of anything, it has to stop and lick its back leg for a few seconds. That's what cats do." Sitting, one back leg stretched up, the head going up and down. Only then does it run after the pointer again. Every fall counts: a missed jump, a window that closes or moves away, the edge of a window. The drop from the sky at the start isn't a fall, and coming down with the Start menu isn't either (*suggested*)
+- *Needs new pictures:* licking its leg (two), crouch, stretched jump, hanging, hanging and swung to each side, back legs kicking (two), pulling up. In the same grids of letters as the others
 - When the window moves or closes while it hangs there, it goes along or falls, as it does today
 - He also likes how it drops in after a restart: "I think that's charming." Keep that
 
