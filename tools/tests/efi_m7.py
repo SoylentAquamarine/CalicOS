@@ -91,7 +91,7 @@ def start(name, disk, kind, loader, drives):
     kernel = loader_file.read(drives[0], "Kernel.BIN.C")
     _, entry = spin(kernel, b"K")
     with efi_m4.Vm(name, disk, new_vars(), c, reboot=True) as vm:
-        if not vm.wait(90, lambda: "in 5 s):" in vm.text()):
+        if not vm.wait(90, lambda: efi_m4.menu(vm)):
             return [f"no menu: {plain(vm.text())[-200:]!r}"]
         gdb = Gdb(vm.dir / "gdb")
         gdb(f"Z1,{0x7C20 + entry:x},1")

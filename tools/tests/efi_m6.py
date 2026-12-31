@@ -709,7 +709,7 @@ LEFTOVER = {"EBX", "EBP", "EDI"}
 
 
 def begin(vm, case):
-    if not vm.wait(60, lambda: "in 5 s):" in vm.text()):
+    if not vm.wait(60, lambda: efi_m4.menu(vm)):
         raise RuntimeError(f"no menu: {plain(vm.text())[-300:]!r}")
     vm.keys(case.keys)
 
@@ -1070,7 +1070,7 @@ class Full:
     def up(self, vm, entry, kernel, staged):
         """From the menu to the desktop. Returns what is wrong."""
         seen = len(vm.text())
-        if not vm.wait(60, lambda: "in 5 s):" in vm.text()[seen:]):
+        if not vm.wait(60, lambda: efi_m4.menu(vm, seen)):
             return [f"no menu: {plain(vm.text())[-200:]!r}"]
         gdb = Gdb(vm.dir / "gdb")
         gdb(f"Z1,{0x7C20 + entry:x},1")
@@ -1137,10 +1137,10 @@ def build(image):
     """Compile the Calico C files in CalicOS and the C loader here. The kernel is the image's."""
     here = Path(__file__).parent / "uefi"
     names = {"exittest": "ExitTest.HC", "mock": "MockFw.HC", "forms": "AsmForms.HC"}
-    jobs = [("calico", DIR + "Loader.HC", "efi_main"), ("exittest", "::/Temp/ExitTest.HC", "efi_main"),
+    jobs = [("calico", "::/Temp/LdrText.HC", "efi_main"), ("exittest", "::/Temp/ExitTest.HC", "efi_main"),
             ("mock", "::/Temp/MockFw.HC", "EFI_MAIN"), ("forms", "::/Temp/AsmForms.HC", "efi_main")]
-    for name, (code, log) in compile_jobs(image, WORK, jobs, [(here / n, f"::/Temp/{n}")
-                                                              for n in names.values()]).items():
+    for name, (code, log) in compile_jobs(image, WORK, jobs, efi_m4.text_loader() +
+                                         [(here / n, f"::/Temp/{n}") for n in names.values()]).items():
         if code != 0:
             sys.exit(f"{name} did not compile ({code}): {log[-1500:]}")
         (WORK / f"{name}.log").write_text(log)

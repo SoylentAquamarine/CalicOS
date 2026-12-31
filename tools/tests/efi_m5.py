@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 from tools import check_kernel  # noqa: E402
 from tools.check_pe import check  # noqa: E402
 from tools.tests import efi_m4  # noqa: E402
-from tools.tests.efi_vm import DIR, FW, compile_jobs, run  # noqa: E402
+from tools.tests.efi_vm import FW, compile_jobs, run  # noqa: E402
 
 WORK = ROOT / "build/vm/efi-m5"
 UEFI = ROOT / "tools/uefi"
@@ -598,10 +598,10 @@ def judge(report, name, case, c, ours):
 def build(image):
     """Compile the Calico C files in CalicOS and the C loader here. The kernel is the image's."""
     here = Path(__file__).parent / "uefi"
-    jobs = [("calico", DIR + "Loader.HC", "efi_main"), ("hand", "::/Temp/HandTest.HC", "efi_main"),
+    jobs = [("calico", "::/Temp/LdrText.HC", "efi_main"), ("hand", "::/Temp/HandTest.HC", "efi_main"),
             ("mock", "::/Temp/MockFw.HC", "EFI_MAIN")]
-    done = compile_jobs(image, WORK, jobs, [(here / n, f"::/Temp/{n}")
-                                            for n in ("HandTest.HC", "MockFw.HC")])
+    done = compile_jobs(image, WORK, jobs, efi_m4.text_loader() +
+                        [(here / n, f"::/Temp/{n}") for n in ("HandTest.HC", "MockFw.HC")])
     for name, (code, log) in done.items():
         if code != 0:
             sys.exit(f"{name} did not compile ({code}): {log[-1500:]}")

@@ -193,7 +193,7 @@ def check(folder, name, loader, kernel):
     if name == "two":
         drives.append(disk(folder / "other.raw", "other", CASES["reverse"], loader, kernel)[0])
     with Vm(folder, name, drives) as vm:
-        if not vm.wait(40, lambda: "in 5 s):" in vm.text()):
+        if not vm.wait(40, lambda: m4.menu(vm)):
             raise RuntimeError("no menu " + m4.plain(vm.text())[-300:])
         vm.keys(case.key)
         if not vm.wait(15, lambda: vm.out().endswith(("A", "B", "N"))):
