@@ -4038,11 +4038,13 @@ public class CR3Io	//R3S_FRAME: a picture for the program's window, and what goe
 	ms_x,ms_y,ms_z;		//The mouse, from the window's corner
   Bool	lb,rb,focus,
 	draws,			//Given: it has a draw_it
-	pad[4];
+	nowait,			//Given: don't wait until the picture is on the screen
+	pad[3];
   U32	keys[8];		//Keys that are down, while its window is in front
   F64	time;			//tS
   I64	jiffies;
   CDate	now;
+  I64	attr;			//Given: the colors for its text, or 0
 };
 
 public class CR3Proc

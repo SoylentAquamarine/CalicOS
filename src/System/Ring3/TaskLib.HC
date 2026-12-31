@@ -57,6 +57,9 @@ U0 R3Time()
 }
 extern U0 Exit();
 
+U0 (*fp_r3_picture)(Bool nowait)=NULL;	//GrLib: shows what the program draws
+I64 r3_picture_at=0;
+
 Bool TaskValidate(CTask *task)
 {
   CTask *t=adam_task;
@@ -79,6 +82,9 @@ U0 R3Next()
   I64 wake;
   R3Time;
   while (TRUE) {
+    //The window manager redraws a window 30 times a second whatever its program does. So here
+    if (fp_r3_picture && cnts.jiffies>=r3_picture_at)
+      (*fp_r3_picture)(TRUE);
     t=me;
     wake=I64_MAX;
     do {
@@ -103,10 +109,8 @@ U0 R3Next()
 U0 Yield()
 {
   Fs->wake_jiffy=0;
-  if (Fs->next_task==Fs)
-    R3Yield;
-  else
-    R3Next;
+  if (Fs->next_task==Fs) R3Yield;
+  R3Next;
 }
 U0 SleepUntil(I64 wake_jiffy)
 {

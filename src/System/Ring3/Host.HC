@@ -21,21 +21,31 @@ U0 R3DrawIt(CTask *task,CDC *dc)
     GrBlot(dc,-task->scroll_x,-task->scroll_y,w->dc);
 }
 
+#define R3_COLORS "BLACK\0BLUE\0GREEN\0CYAN\0RED\0PURPLE\0BROWN\0LTGRAY\0DKGRAY\0LTBLUE\0LTGREEN\0" \
+	"LTCYAN\0LTRED\0LTPURPLE\0YELLOW\0WHITE\0"
 Bool R3Cmd(U8 *st,I64 len)
-{//May a program's text hold this document command? Only colors and the like: others could run code
-  U8 buf[32];
-  I64 i,n=0;
+{//May a program's text hold this document command? Only colors and the like. The document works out
+//what follows a comma as Calico C, in ring 0: only numbers and names of colors may be there
+  U8 buf[32],*w,*next;
+  I64 i,num;
   if (!(0<len<32)) return FALSE;
-  for (i=0;i<len;i++) {
-    if (!('A'<=st[i]<='Z') && !('0'<=st[i]<='9') && st[i]!=',' && st[i]!='+' && st[i]!='-')
-      return FALSE;
-    if (st[i]==',' && !n) n=i;
+  MemCpy(buf,st,len);
+  buf[len]=0;
+  for (w=buf,num=0;w;w=next,num++) {
+    for (next=w;*next && *next!=',';next++);
+    if (*next) *next++=0;
+    else next=NULL;
+    if (!num) {
+      if (LstMatch(w,R3_COLORS "FG\0BG\0FD\0BD\0UL\0IV\0BK\0ID\0WW\0",LMF_EXACT)<0) return FALSE;
+    } else if (LstMatch(w,R3_COLORS,LMF_EXACT)<0) {
+      i=0;
+      if (w[i]=='-') i++;
+      if (!w[i]) return FALSE;
+      for (;w[i];i++)
+	if (!('0'<=w[i]<='9')) return FALSE;
+    }
   }
-  if (!n) n=len;
-  MemCpy(buf,st,n);
-  buf[n]=0;
-  return LstMatch(buf,"BLACK\0BLUE\0GREEN\0CYAN\0RED\0PURPLE\0BROWN\0LTGRAY\0DKGRAY\0LTBLUE\0LTGREEN\0LTCYAN\0"
-	"LTRED\0LTPURPLE\0YELLOW\0WHITE\0FG\0BG\0UL\0IV\0BK\0ID\0")>=0;
+  return TRUE;
 }
 
 U8 *R3Clean(CR3Proc *p,I64 buf,I64 len)
@@ -184,7 +194,7 @@ I64 R3Reg(CR3Proc *p,I64 path,I64 val)
   U8 *st,*txt,*name;
   I64 res=R3_EFAULT;
   if (st=R3Copy(p,path,64)) {
-    if (w->regs && LstMatch(st,w->regs)>=0 && (txt=R3Copy(p,val,1000))) {
+    if (w->regs && LstMatch(st,w->regs,LMF_EXACT)>=0 && (txt=R3Copy(p,val,1000))) {
       name=R3RegFile(st);
       DirMk("~/Ring3");
       if (FileWrite(name,txt,StrLen(txt))) res=0;
@@ -205,6 +215,7 @@ I64 R3Frame(CR3Proc *p,I64 user)
   if (!R3UserOk(p,user,sizeof(CR3Io),TRUE)) return R3_EFAULT;
   MemCpy(&io,user,sizeof(CR3Io));
   p->draws=io.draws!=0;
+  if (0<io.attr<=0xFF) Fs->text_attr=io.attr;
   if (io.buf) {
     if (!(0<io.w<=GR_WIDTH) || !(0<io.h<=GR_HEIGHT) || !(io.w<=io.stride<=0x4000) ||
 	  !R3UserOk(p,io.buf,io.stride*io.h))
@@ -217,7 +228,7 @@ I64 R3Frame(CR3Proc *p,I64 user)
     }
     for (y=0;y<io.h;y++)
       MemCpy(w->dc->body+y*w->dc->width_internal,io.buf+y*io.stride,io.w);
-    Refresh;
+    if (!io.nowait) Refresh;
   }
   io.win_w=Fs->pix_right-Fs->pix_left+1;
   io.win_h=Fs->pix_bottom-Fs->pix_top+1;

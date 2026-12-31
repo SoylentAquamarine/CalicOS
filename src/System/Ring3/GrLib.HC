@@ -42,6 +42,7 @@ U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
   r3_io.w=w;
   r3_io.h=h;
   r3_io.draws=adam_task->draw_it!=NULL;
+  r3_io.attr=adam_task->text_attr;
   R3Sys(R3S_FRAME,&r3_io);
   t=adam_task;	//Its other tasks have the same window
   if (r3_io.win_w) {
@@ -79,12 +80,14 @@ U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
     kbd.down_bitmap[i]=r3_io.keys[i];
 }
 
-U0 Refresh(I64 cnt=1,Bool force=FALSE)
+Bool r3_in_picture=FALSE;
+U0 R3Picture(Bool nowait)
 {//Show what was drawn. The picture that stays (gr.dc) lies over the one draw_it makes each time
   CDC *dc;
   U8 *src,*dst;
   I64 x,y,w,h;
-  no_warn cnt,force;
+  if (r3_in_picture) return;	//draw_it waits for something
+  r3_in_picture=TRUE;
   if (!r3_io.win_w) R3State;	//The first time: how large is the window?
   w=MinI64(r3_io.win_w,GR_WIDTH);
   h=MinI64(r3_io.win_h,GR_HEIGHT);
@@ -103,7 +106,16 @@ U0 Refresh(I64 cnt=1,Bool force=FALSE)
     dc=gr.dc2;
   } else
     dc=gr.dc;
-  R3State(dc->body,dc->width_internal,w,h);
+  r3_io.nowait=nowait;
+  if (w) R3State(dc->body,dc->width_internal,w,h);
+  r3_picture_at=cnts.jiffies+JIFFY_FREQ/30;
+  r3_in_picture=FALSE;
+}
+
+U0 Refresh(I64 cnt=1,Bool force=FALSE)
+{
+  no_warn cnt,force;
+  R3Picture(FALSE);
   if (Fs->next_task!=Fs) Yield;	//The others had to wait
 }
 
@@ -226,6 +238,7 @@ U0 R3GrInit()
   DCFill;
   Fs->next_ode=Fs->last_ode=&Fs->next_ode;
   R3State;
+  if (r3_io.win_w) fp_r3_picture=&R3Picture;
 }
 R3GrInit;
 #include "::/System/Ring3/AppLib"
