@@ -313,6 +313,50 @@ def blocks(out):
     return result
 
 
+# Planner paths, as EXPLAIN QUERY PLAN names them: what shows that a path was taken at all.
+PATHS = (
+    ('full scan', r'^SCAN \S+$'), ('index search', r'^SEARCH .* USING INDEX '),
+    ('covering index', r'COVERING INDEX'), ('rowid search', r'USING INTEGER PRIMARY KEY'),
+    ('automatic index', r'AUTOMATIC'), ('automatic partial index', r'AUTOMATIC PARTIAL'),
+    ('skip-scan', r'ANY\('), ('multi-index OR', r'MULTI-INDEX OR'),
+    ('sort', r'TEMP B-TREE FOR ORDER BY'),
+    ('partial sort', r'TEMP B-TREE FOR (LAST|RIGHT PART)'), ('group by sorter', r'TEMP B-TREE FOR GROUP BY'),
+    ('distinct b-tree', r'TEMP B-TREE FOR (DISTINCT|count\(DISTINCT\))'),
+    ('co-routine', r'^CO-ROUTINE'), ('materialize', r'^MATERIALIZE'), ('bloom filter', r'BLOOM FILTER'),
+    ('right join', r'RIGHT-JOIN'), ('left join', r'LEFT-JOIN'), ('merge compound', r'^MERGE \('),
+    ('compound query', r'^COMPOUND QUERY'), ('list subquery', r'LIST SUBQUERY'),
+    ('scalar subquery', r'SCALAR SUBQUERY'), ('correlated', r'CORRELATED'),
+    ('recursive CTE', r'RECURSIVE STEP'), ('expression index', r'<expr>'),
+    ('index range', r'[<>]\?'), ('reused subquery', r'^REUSE'),
+)
+
+
+def listings(out):
+    """What one side said, as counts: the EXPLAIN and EXPLAIN QUERY PLAN listings that came to
+    an end, and how many plans took each path."""
+    count, seen = collections.Counter(), {}
+    for block in blocks(out).values():
+        for x in block:
+            if x.startswith('tail '):           # what follows is the statement's own answer
+                break
+            if x.startswith('XP '):
+                count['EXPLAIN that fails to prepare'] += 1
+            elif x.startswith('rows '):
+                pending = seen.pop('plan', None)
+                if pending is None:
+                    count['EXPLAIN'] += 1
+                else:
+                    count['EXPLAIN QUERY PLAN'] += 1
+                    for tag in pending:
+                        count['path: ' + tag] += 1
+            elif x.startswith('R '):
+                m = re.fullmatch(r'R i\d+ i\d+ i\d+ t([0-9A-F]+)', x)
+                if m:
+                    detail = bytes.fromhex(m[1]).decode('latin-1')
+                    seen.setdefault('plan', set()).update(t for t, p in PATHS if re.search(p, detail))
+    return count
+
+
 def run_batch(a):
     info = json.load(open(os.path.join(WORK, 'batches.json')))
     lines, names = [], []
@@ -342,7 +386,8 @@ def run_batch(a):
     result = {'batch': a.batch, 'commands': len(lines), 'diffs': [], 'fail': run.fail,
               'rows': sum(1 for x in want if x.startswith('R')),
               'writes': sum(1 for x in want if x.startswith('t w')), 'compared': len(want),
-              'opcodes': getattr(run, 'opcodes', {}), 'ran': bool(got and got[0] is not None)}
+              'opcodes': getattr(run, 'opcodes', {}), 'ran': bool(got and got[0] is not None),
+              'listings': listings(want)}
     serial = glob.glob(os.path.join(run.here, 'vm', '*.serial'))
     if serial:
         said = re.findall(r'cmd (\d+)', open(serial[0], 'rb').read().decode('latin-1'))
@@ -389,6 +434,7 @@ def expected(d):
 def report(a, info, numbers, took):
     total = collections.Counter()
     opcodes, why, open_, broken, consequential = collections.Counter(), collections.Counter(), [], [], 0
+    plans = collections.Counter()
     for i in numbers:
         path = os.path.join(WORK, 'result-%03d.json' % i)
         if not os.path.exists(path):
@@ -398,6 +444,7 @@ def report(a, info, numbers, took):
         for k in ('commands', 'rows', 'writes', 'compared'):
             total[k] += r[k]
         opcodes.update(r['opcodes'])
+        plans.update(r.get('listings', {}))
         if not r['ran']:
             at = r['stopped_at']
             broken.append('batch %d stopped in %s at command %d: %s'
@@ -422,6 +469,8 @@ def report(a, info, numbers, took):
     print('%d batches in %.0f s: %d commands, %d lines compared (%d rows, %d writes)'
           % (len(numbers), took, total['commands'], total['compared'], total['rows'], total['writes']))
     print('%d opcodes ran: %s' % (len(opcodes), ' '.join(sorted(opcodes, key=int))))
+    for k, n in sorted(plans.items()):
+        print('plans %7d  %s' % (n, k))
     for k, n in why.most_common():
         print('explained %6d  %s' % (n, k))
     firsts = [d for d in open_ if not d.get('after')]

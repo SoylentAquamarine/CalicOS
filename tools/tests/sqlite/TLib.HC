@@ -3,7 +3,8 @@
 
 U8 *t_in;		//the rest of the script
 U8 *t_out,*t_end;	//the results
-#define T_OUT_SIZE	0x2000000
+#define T_OUT_SIZE	0x6000000
+Bool t_full=FALSE;	//results dropped: the list is cut off
 
 U0 TStart(U8 *script)
 {
@@ -20,6 +21,9 @@ U0 TOut(U8 *fmt,...)
   if (t_end+n<t_out+T_OUT_SIZE-1) {
     MemCpy(t_end,s,n+1);
     t_end+=n;
+  } else if (!t_full) {
+    t_full=TRUE;
+    "ERROR: the results do not fit in T_OUT_SIZE\n";
   }
   Free(s);
 }
