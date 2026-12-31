@@ -5,11 +5,11 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (31 Dec 2026, 06:27)
+## Now (31 Dec 2026, 06:58)
 
 - **Steps 15 and 16 of 18 done** and pushed: the planner, damaged files, stops in the middle and full disks
-- Main is merged into the branch. A shortened database gives back its space; the last two tests on it are running
-- **Next:** step 17, the `Sql()` command and its help page
+- Main is merged into the branch. A shortened database gives back its space; all nine tests on it passed, pushed
+- **Running** (Sonnet): step 17, the `Sql()` command, its help page, example and guide
 - Not in `main` yet
 
 ## Log
