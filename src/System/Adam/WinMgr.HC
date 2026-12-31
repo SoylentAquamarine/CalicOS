@@ -682,7 +682,7 @@ U0 WFScrollPress(CTask *task)
 //Held down, it goes on until the slider is there.
   CCtrl *c=task->next_ctrl;
   CWinScroll *s=&task->vert_scroll;
-  I64 y,d,n=0,a=WFArrowH(task),num=task->task_num;
+  I64 y,d,way=0,n=0,a=WFArrowH(task),num=task->task_num;
   F64 t=0;
   while (c!=&task->next_ctrl && c->type!=CTRLT_WIN_VSCROLL) c=c->next;
   if (c==&task->next_ctrl) return;
@@ -696,7 +696,8 @@ U0 WFScrollPress(CTask *task)
       else if (y>=task->pix_height-a) d=1;
       else if (y<gr.pan_text_y+c->top-FONT_HEIGHT) d=-MaxI64(1,task->win_height/2);
       else if (y>gr.pan_text_y+c->bottom-FONT_HEIGHT) d=MaxI64(1,task->win_height/2);
-      if (d) {
+      if (!way) way=SignI64(d);
+      if (d*way>0) {			//Not back again when the slider has gone past
 	LBts(&s->flags,WSSf_SET_TO_POS);
 	s->pos=ClampI64(s->pos+d,s->min,MaxI64(s->min,s->max));
       }
