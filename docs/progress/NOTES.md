@@ -16,6 +16,14 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**41. Your own cats.** *Steve, 31 Dec 11:48:* "I don't want to change much about it. The control panel applet for the cat: I want to be able to configure the number of cats, and what they look like. So that people can tune them to their own cats." With the new Control Panel (16b), its own page: Desktop cats.
+- **How the cat behaves stays as it is.** He loves it: the chase, the climbing, the tail, the sleeping with its z's
+- **How many:** from none to a few. *Suggested:* up to 5, so that a slow machine keeps up. Measure it
+- **What each one looks like,** seen at once in a small picture on the page. *Suggested:* ready-made ones to start from (calico, tabby, black, white, tuxedo, orange, gray, Siamese), then the colors of fur, patches, paws, nose and eyes. A name for each, shown when the pointer rests on it
+- *Read in the source:* the poses in `Cat.HC` are grids of letters, and `CatBox` turns a letter into a color. So another color is only another table for each cat. Another pattern, such as stripes or a white chest, needs letters for more places in the drawings. The `cat_` variables become one set for each cat
+- **More than one:** they don't stand on the same spot, and don't all do the same at the same moment. *Suggested:* one chases, another sleeps
+- Saved in the person's settings. The standard is one calico, on
+
 **40. The desktop cat is on by default.** *Steve, 31 Dec 11:45, on the MacBook, watching it chase the pointer, fall off a window and climb:* "Oh, it's climbing. That needs to be on by default." Small, take it when it suits you.
 - On in a new installation, and on the HP and the MacBook. Someone who switched it off keeps it off, also after an update
 - Easy to switch off: Control Panel, and a right-click on the cat
