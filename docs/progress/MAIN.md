@@ -1,13 +1,13 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 21:31)
+## Now (30 Dec 2026, 21:51)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
-- **Being tested:** the start-up menu with a progress bar (note 13); the desktop cat and the eyes (14)
-- **Written, seen in pictures:** a USB stick beside the clock with Eject (16)
-- **Next:** the battery icon (16)
+- **In main since 21:51:** the start-up menu with a progress bar (13), the desktop cat and the eyes (14), a USB stick with Eject and the battery of a Mac beside the clock (16)
+- **Being built:** tabs in the standard window, first for the terminal (17). They work in pictures
+- **Next:** the development window (17), tidier report windows (19)
 - **To tidy, note 19:** names instead of codes in the report windows
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
@@ -20,6 +20,16 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 21:51. Merged: start-up menu, desktop cat, eyes, USB eject, battery.** 25 of 25 start-up checks and UEFI for all of it together, and both games' tests. In QEMU only.
+- *Loader:* M4 51 of 51, M5 134 of 134, M6 141 of 141, starts from SATA, NVMe and USB, and the choice between two systems
+- *Installer:* installs to an empty NVMe and an empty SATA disk, and both start alone. First try of it since "press a key" went away
+- *USB stick:* its icon writes what is left and lets go of the drives, then says it can come out. Tried with a virtual stick. The stick CalicOS runs from has no icon
+- *Battery:* asks Apple's own controller chip, so only on Macs. The way of asking works with QEMU's copy of that chip; the battery's numbers were made up. **Not tried on the MacBook.** Other laptops need ACPI, a large job
+- *Desktop cat:* off until chosen in Control Panel. No purring sound yet
+- *Time lost, about 10 minutes:* the installer test waited for a terminal that Enter no longer opens on the new desktop
+
+**30 Dec, 21:45. Tabs work** (note 17). Each tab is a task of its own in a shared window: one that ends or crashes leaves the others alone. Open with +, close with x, Ctrl+Tab. Seen in pictures; the real build is running.
 
 **30 Dec, 21:31. Merged: Solitaire.** 25 of 25 start-up checks and UEFI. CalicOS checks 1.89 million things about its rules by itself, 0 wrong. Dragging, undo, a new game and the winning animation were seen in pictures.
 
