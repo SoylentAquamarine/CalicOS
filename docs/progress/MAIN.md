@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 15:26)
+## Now (31 Dec 2026, 15:38)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
@@ -27,6 +27,21 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 15:38. Records caught up; attack round 30 had failed and I had missed it.**
+- *My mistake:* rounds 29 to 31 ran on the first memory build. I read 29 and 31 as passed and never looked at 30. It failed: after six of ten groups of lines the machine gave no more answers. The side job for the records found it. Repeated on build 6: passed. The cause isn't known, it stays on the list as seen once
+- *In main:* KNOWN-PROBLEMS.md with 77 entries, the change log, attack rounds 1 to 34, what works on the HP and the MacBook, and a test that notices when a record stops
+- *VirtualBox and QEMU can't run at the same time* on the ThinkStation: they broke each other's machines from about 15:30 to 15:37. VirtualBox gets a turn of its own when the others are done
+- *Pointer, measured in QEMU on build 6:* a slow mouse step is one pixel at every speed setting, it was two at the MacBook's setting. A fast one still goes 132
+- *Codex* reviews the memory code since 15:38
+
+**31 Dec, 15:30. Six side jobs started; pointer, version number and eject being built.**
+- *Steve, in this chat:* side jobs are welcome, there is a lot of quota that would be lost otherwise
+- *Side jobs, each in its own branch, none may merge or touch the computers:* the logging design (37), the records that stopped (52), the help from beginning to end (54), tests in VirtualBox (45), a check for the download image, without uploading (51), a second look at storage, updater and loader
+- *Pointer (50):* a fault found in the source. In mouse mode the slowest step was multiplied by the speed setting. The MacBook's is 2, so the pointer moved two pixels at least. Not proven that this is all: at its start the trackpad was in touch mode, which takes another way. The kernel now keeps the last 1024 movements in memory, so that a real hand's movements can be read afterwards
+- *Version (54):* it stood in eight places of the system, now in one. Until 0.1.5 it says "0.1.4, build 6"
+- *Eject (49):* it said "in use" for every refusal. Now it says the real reason, a stick that doesn't know the eject command counts as safe once everything is written, and the start-up log no longer writes to a stick CalicOS didn't start from
+- None of these three is tested yet
 
 **31 Dec, 15:26. New notes 45 to 54 read, late. Order changed: core first, windows after it.**
 - *My mistakes:* I read the notes only after the update, although the rule is after each step. So I called the new build 0.1.5. It is build 5 of 0.1.4 until it has passed VirtualBox and the hardware tests, its number is right everywhere and it has a change log and an image. The updater on both machines still says 0.1.5

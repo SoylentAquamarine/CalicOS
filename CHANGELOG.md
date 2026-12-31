@@ -1,5 +1,123 @@
 # Changelog
 
+What people who use CalicOS notice, newest on top. How it is written: [docs/VERSIONS.md](docs/VERSIONS.md#the-change-log). Every known fault: [docs/KNOWN-PROBLEMS.md](docs/KNOWN-PROBLEMS.md). Changes to the language: [docs/CALICO-C-CHANGELOG.md](docs/CALICO-C-CHANGELOG.md).
+
+## Coming next
+
+Not a version yet. This runs on our two computers as **build 5 of 0.1.4**, since 31 December 2026. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
+
+**New since 0.1.4**
+- CalicOS uses the memory above 2 GB. On our HP that is 5.6 GB more, on our MacBook 1.8 GB. The disk's cache lies there now, so programs get more room below
+- A program that runs behind walls (ring 3) can use up to 4 GB instead of 256 MB. In QEMU, with 1 GB
+- `C:/Tools`, a folder for tools that belong to CalicOS but run on other systems. The first one unpacks CalicOS files on Linux
+
+**Changed since 0.1.4**
+- In lists, Enter chooses and Esc chooses nothing. Esc used to take the marked line
+
+**Fixed since 0.1.4**
+- A program could be refused a large piece of memory although much more was free. Freed pieces are joined again now
+
+**Removed since 0.1.4**
+- `C:/Downloads`, a leftover from TempleOS. Its Linux tool is in `C:/Tools`
+
+### Draft of the text for 0.1.5
+
+*0.1.5 will be the first version to download, so this text covers everything since 0.1.0. Check it line by line on the day: what was still "in QEMU", and what has come in since.*
+
+**What CalicOS is.** A small operating system for ordinary PCs, with a desktop, that one person can understand. It is built on TempleOS 5.03 by Terry A. Davis. Everything is written in one language, Calico C. The source comes with it, and CalicOS builds itself from it. **It is young. Don't put it on a computer that holds anything you need.**
+
+**What is in it**
+- A desktop with a Start menu, a taskbar, My Computer, a Recycle Bin, a Control Panel with more than 20 color themes, and help pages
+- Files, a terminal, an editor, a development window with tabs, a database (SQLite), a music editor, a player for MOD songs
+- About 40 games and small programs, Solitaire and Minesweeper among them, and a desktop cat
+- Wired network, a firewall that lets nothing in except SSH from your own network, and the time from the internet
+- It starts with UEFI and with the older BIOS, from SATA and NVMe disks and USB sticks, and has an installer
+- It reads disks of other systems: ext2 to ext4, HFS+, ISO 9660 and UDF. In QEMU
+
+**What an update needs from you**
+- Nothing. The new version is tried for two minutes. If the desktop, the disk or the network doesn't work, the old one comes back. A computer without a watchdog may need its power button once, if it stops completely
+
+**New**
+- All of the computer's memory is used, not only 512 MB
+- A database: type `Sql("C:/Home/my.db");`. It has a help page, an example and a guide
+- The Windows key, or Command on a Mac, opens and closes the Start menu. Terry's own menu is on F12
+- Files and folders can be hidden. Files and `Dir` leave them out, and `Dir` says how many there are
+- The desktop cat is there from the start, and rides up on the Start menu. Whoever switched it off keeps it off
+- `C:/Tools`
+
+**Changed**
+- Windows have more room around the words. Scroll bars are twice as wide, with an arrow button at each end, and their size can be set in the Mouse settings
+- The pointer goes one step at a time when you move slowly and crosses the screen when you move fast. It is drawn more often, about 105 times a second in QEMU instead of 30
+- `Del` and `DelTree`, typed by a person, put things in the Recycle Bin. `DelGood` and `DelTreeGood` delete for good. Programs delete as before
+- Budget, GrModels and Vocabulary run behind walls, like nearly all games
+- USB sticks show on the left, under the Recycle Bin
+- In lists, Enter chooses and Esc chooses nothing
+
+**Fixed**
+- The computer no longer stops when an error happens while another one is being handled
+- A program that uses up all memory ends, and the rest goes on
+- When memory was short, the screen stood still for three seconds and a window could disappear for good
+- Large pieces of memory were refused although enough was free
+
+**Removed**
+- `C:/Downloads`
+
+**Security**
+- Broken lines and damaged programs are thrown at the system on purpose, in rounds. What they found is repaired: see [docs/SECURITY-TESTS.md](docs/SECURITY-TESTS.md)
+- **Still: don't run programs from people you don't trust**
+
+**Known problems**
+- The pointer jerks on the MacBook's trackpad when a finger moves slowly. Two fingers don't scroll, and tapping doesn't click
+- Eject can say "In use" when a USB stick isn't in use
+- About shows the wrong version number
+- Only one USB stick is shown at a time
+- What you type at the command line can change the whole system, and so can a click on a button inside a document
+- No Wi-Fi. Sound hasn't been checked on a real computer
+- Not tested in VirtualBox since 27 December
+- The full list: [docs/KNOWN-PROBLEMS.md](docs/KNOWN-PROBLEMS.md)
+
+## 0.1.4 (31 December 2026)
+
+The screen still says 0.1.0.
+
+- **New:** files and folders can be hidden. Budget, GrModels and Vocabulary run behind walls
+- **Changed:** what you delete with a typed command goes to the Recycle Bin
+- **Fixed:** when memory was short, the screen stood still for three seconds and a window could disappear for good.
+- **Known problems:** the pointer jerks at slow speed on the MacBook. Eject can say "In use" for no good reason
+
+## 0.1.3 (31 December 2026)
+
+The screen still says 0.1.0. On the HP only.
+
+- **New:** the trackpad has a speed of its own in the Mouse settings
+- **Changed:** the pointer goes slowly when you do, fast when you do, and is drawn more often
+- **Fixed:** a program that finds no memory ends, instead of stopping the whole computer
+
+## 0.1.2 (31 December 2026)
+
+The screen still says 0.1.0. On the HP only.
+
+- **New:** a database, SQLite. The Windows or Command key opens the Start menu. The cat is there from the start
+- **Changed:** more room in windows and menus, wider scroll bars, USB sticks on the left. Terry's menu moved to F12
+- **Fixed:** the computer could stop when memory was full and the network wanted to say something. An error inside the handling of another error is dealt with properly
+
+## 0.1.1 (31 December 2026)
+
+The screen still says 0.1.0.
+
+- **New:** CalicOS uses all memory below 2 GB: 1,481 MB on the HP and 2,046 MB on the MacBook, instead of 510
+- **Fixed:** an error during another error ran on without end and stopped the computer. A small program could take a large piece of memory it didn't need
+
+## 0.1.0 (December 2026)
+
+The first CalicOS of its own. The number has been in the system since 27 December; the build that was tested under it is from 31 December (ae37a93). There was no change log for these days, so this is only the short of it.
+
+- **New:** the desktop with its Start menu, taskbar, themes and Recycle Bin. The Control Panel, My Computer, tabs, the development window, Solitaire, Minesweeper, the cat. A firewall. An installer. Disks of other systems can be read. Updates over the network that go back by themselves
+- **New:** nearly all games run behind walls (ring 3) and ask before they use the network or read your folders
+- **Changed:** CalicOS builds itself offline from its own source, with its own UEFI loader. The letters are smooth and larger
+- **Fixed:** many faults with disks, USB sticks and power cuts. The larger ones are in [docs/KNOWN-PROBLEMS.md](docs/KNOWN-PROBLEMS.md#closed)
+- **Security:** opening a document can't run code any more
+
 ## 2026-12-26 (evening) — RTL8168 receive fixed, SSH to the HP, TempleOS installed on the NVMe
 
 - RTL8168ep (HP): receive works and SSH reaches the HP in legacy and UEFI mode. The MAC is taken over from the DASH controller in Linux order, with a reset after it. The interrupt status is acknowledged, and receive restarts after "no free entries". PCIe no-snoop is off, and shared rings are flushed from the cache. The boot log has short card diagnostics and is saved every 10 s.
