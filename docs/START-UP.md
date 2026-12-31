@@ -19,7 +19,7 @@ Steve, 30 December 2026: a clear menu, then the cats, then the desktop (later th
 Steve: only if it is easy, "don't spend weeks on that". It is.
 
 - [x] A slim bar under the cats, in the logo's orange, drawn straight on the screen like the picture
-- [x] The bar goes by time: the loader kept how long the last start took (`etc/StartTime.TXT`), and the bar fills in that time. It never goes back, and waits near the end until the desktop is there. Simpler than counting letters, and steadier
+- [x] The bar goes by time: CalicOS keeps how long the last start took (`etc/StartTime.TXT`), and the bar fills in that time. It never goes back, and waits near the end until the desktop is there. Simpler than counting letters, and steadier
 
 ## 3. The menu
 
