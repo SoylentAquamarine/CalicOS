@@ -296,7 +296,10 @@ C:/Users
         Profile.TXT   name, picture and basic preferences
 C:/Logs        start-up log, crash reports
 C:/Temp        emptied at every start
+C:/Backups     one folder for each backup, named by its date
 ```
+
+**The root of the drive stays the same** (Steve, 31 December 2026: "It's just annoying when the root level grows and shrinks through system processes"). The system makes nothing new there while it runs: no backups, no temporary files, no logs. `Backups` is beside `System` and not in it, so an update or a repair of `System` can't damage the way back.
 
 `0000Boot`, `EFI` and the kernel file that the start-up code loads stay where the firmware and loaders expect them.
 
