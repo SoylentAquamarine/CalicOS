@@ -21,6 +21,7 @@ Bool cdBinLook=TRUE;	//Count what is in the bins: at the start, and when a stick
 Bool cdFramed=FALSE,cdPressed=FALSE;
 Bool cdMenu=FALSE,cdShow=FALSE;
 Bool cdTop=FALSE;	//The open panel is in front of the windows (see CDPanelAt)
+I64 cdBarMs=0;	//Taskbar: 1 the button went down on an empty part of it, 2 it is being dragged
 U8 *cdNames[7]={"Terminal","Files","Games","Music","Manual","System","Menu"};
 U8 *cdInfo[7]={"Calico C command prompt","Browse local drives","Browse game sources","Open Calico Music","Read the welcome guide","View system resources","Personal Menu"};
 
@@ -907,7 +908,6 @@ U0 CDTrayTop(CDC *d)
 
 //================================ Dragging the taskbar to another side
 
-I64 cdBarMs=0;		//1: the button went down on an empty part of it. 2: it is being dragged
 I64 cdBarNew=0,cdBarSave=-1;	//Where it would go; to be kept by the desktop's task
 Bool cdBarLb=FALSE;	//The button at the last look
 
