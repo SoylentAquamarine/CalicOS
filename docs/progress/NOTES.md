@@ -28,6 +28,12 @@ Everyone can read this file. No passwords, keys, or private things.
 - **Not covered:** other direct writing to a disk, partitions, or deleting. Where the plan needs that, ask
 - If it fails, stop there and tell him in one or two sentences what to do, one step at a time
 
+**49. A USB stick won't eject: "in use".** *Steve, 31 Dec 15:09.* He clicked Eject beside the clock and it said the stick was in use. He didn't say on which computer. Core (roadmap 9a). Look in that computer's log, don't try it on his stick without telling him.
+- *Read in the source, the cause isn't known:* `UsbTraySave` shows "In use. Close its files first" for **every** refusal of `DiskOffline`, so also when the stick didn't answer, or when it said no to `START STOP UNIT`, which some sticks don't know. `DiskOffline` should say which it was, and the window and the log should tell it
+- **Our own start-up log writes to the stick,** every 10 seconds when something is new (`BootLogLater` in `BootLog.HC`). Whoever ejects the stick should stop that first, and the log goes to C: from then on. With logging (9c) nothing of ours should write to a stick unless CalicOS runs from it
+- After the cache is written, a stick that refuses `START STOP UNIT` can still come out safely. That shouldn't count as a failure
+- If something really has a file open there, say which program, and offer to try again
+
 **46. The cat grabs the edge of a window and pulls itself up.** *Steve, 31 Dec 14:57:* from the taskbar to the bottom of a window, "it doesn't do leaping as well. It should jump and grab with its front legs and sometimes swing and scramble and sometimes get purchase quickly. That is an opportunity to have a little bit of extra animation, to have the cat seeking purchase sometimes and establishing a good foothold other times." For fun, after the bigger work. The rest of the cat stays as it is.
 - **The leap:** a crouch, then a real jump in an arc, front legs stretched out to the window's bottom edge
 - **It holds on with its front paws,** the body hanging below. Then one of these, by chance:
