@@ -331,8 +331,8 @@ dm_restart:
 }
 
 public I64 PopUpMenu(CDoc *doc,I64 dof_flags=0)
-{//Run menu chooser doc in PopUp win task.
-  doc->flags|=DOCF_SIZE_MIN | DOCF_FORM;
+{//Run menu chooser doc in PopUp win task. Enter and Space choose, Esc chooses nothing.
+  doc->flags|=DOCF_SIZE_MIN | DOCF_FORM | DOCF_ESC_CANCELS;
   return PopUpPrint("WinTallNew;DocMenu(0x%X,0x%X);",doc,dof_flags);
 }
 
