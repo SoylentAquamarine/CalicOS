@@ -80,7 +80,7 @@ Steve, 30 December 2026: the other hardware too, and which way to go. Counted in
 | Keyboard, mouse, tablet | | Works |
 | Storage | Sticks, disks | Works |
 | Hub | | USB 2. USB 3 to do |
-| Game controllers (HID) | **The Atari emulator and the games** | To do. Small, because we read HID descriptions already. Xbox controllers have their own way |
+| Game controllers (HID) | **The Atari emulator and the games** | **Written, experimental:** [GAME-CONTROLLERS.md](../GAME-CONTROLLERS.md). Tried in QEMU only. Xbox controllers have their own way |
 | Network (CDC) | Adapters, and a phone's shared connection | Item 5 above |
 | Sound | Headsets, speakers | Item 7 above |
 | Printer | With the printing system | Later |

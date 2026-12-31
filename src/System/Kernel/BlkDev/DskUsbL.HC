@@ -722,6 +722,12 @@ I64 LIntrLen(I64 mps)
   return mps;
 }
 
+I64 LMsLen(CUsbDev *d)
+{//Game controllers and tablets send longer messages than mice. d->ctl has room for 64 there.
+  if (d->ms_abs) return MinI64(d->mps_ms,64);
+  return LIntrLen(d->mps_ms);
+}
+
 U0 LIntrQue(CUsbDev *d,Bool ms)
 {
   U32 *q=d->q_intr,*t=d->t_intr;
@@ -729,7 +735,7 @@ U0 LIntrQue(CUsbDev *d,Bool ms)
   I64 len=LIntrLen(d->mps_intr),ep=d->ep_intr,tog=d->tog_intr;
   if (ms) {
     q=d->q_ms; t=d->t_ms; buf=d->ctl+192;
-    len=LIntrLen(d->mps_ms); ep=d->ep_ms; tog=d->tog_ms;
+    len=LMsLen(d); ep=d->ep_ms; tog=d->tog_ms;
     if (d->tp_on) {
       buf=d->tp_buf; len=TP_LEN;
     }
@@ -747,7 +753,7 @@ I64 LIntrDone(CUsbDev *d,Bool ms)
   U8 *buf=d->ctl+128;
   I64 len=LIntrLen(d->mps_intr),n;
   if (ms) {
-    q=d->q_ms; t=d->t_ms; buf=d->ctl+192; len=LIntrLen(d->mps_ms);
+    q=d->q_ms; t=d->t_ms; buf=d->ctl+192; len=LMsLen(d);
     if (d->tp_on) {
       buf=d->tp_buf; len=TP_LEN;
     }
@@ -947,7 +953,7 @@ U0 LPoll()
 	      LTpAgain(d,n);
 	    }
 	  } else if (d->ms_abs)
-	    UsbTabRep(d->ctl+192,n);
+	    UsbAbsRep(d,d->ctl+192,n);
 	  else if (n>=3)
 	    UsbMsRep(d->ctl+192,n);
 	  LIntrQue(d,TRUE);
@@ -1219,7 +1225,7 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
     LIntrQue(d,FALSE);
   }
   if (d->ep_ms && d->ms_abs && !UsbTabSetup(d,&LCtl)) {
-    UsbLog("USB %d: HID device, not a pointer we know\n",addr);
+    UsbLog("USB %d: HID device, not a pointer or game controller we know\n",addr);
     d->ep_ms=0;
   }
   if (d->ep_ms && !d->ms_abs)
@@ -1228,7 +1234,9 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
     if (!d->ms_abs && !d->tp_on)
       LCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL); //Boot protocol: mice only
     LCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL);
-    if (d->ms_abs)
+    if (d->pad)
+      UsbLog("USB game controller %d\n",addr);
+    else if (d->ms_abs)
       UsbLog("USB tablet %d\n",addr);
     else
       UsbLog("USB mouse %d\n",addr);
