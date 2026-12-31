@@ -16,7 +16,7 @@ It might give you more than you asked for.
 Return: NULL if out of memory.
 */
   CMemBlk *res=NULL,*m;
-  I64 i;
+  I64 i,j;
   if (!bp) bp=sys_code_bp;
   PUSHFD
   CLI
@@ -59,6 +59,15 @@ at_again:
 	}
       } while (i<64-MEM_PAG_BITS-1);
       if (res) goto at_again;
+//Last, freed small blocks of other sizes. 12 MB could be free in them and a small request
+      //still got nothing.
+      for (j=pags+1;j<MEM_FREE_PAG_HASH_SIZE;j++)
+	if (res=bp->free_pag_hash[j]) {
+	  bp->free_pag_hash[j]=res->next;
+	  res->next=NULL;
+	  m->next=res;
+	  goto at_again;
+	}
       pags=0;
       res=NULL; //Out of memory
       goto at_done2;

@@ -319,7 +319,7 @@ U8 *fz_full=NULL;
 U0 FzFull(I64)
 {//Out of memory, by small requests and by large ones: an exception, and everything goes on
   I64 k,n,caught=0,**first,**m;
-  U8 *st;
+  U8 *more[20],*st=StrNew("caught 0",adam_task);	//Before it's full: what this task frees stays in pieces of 300
   for (k=0;k<2;k++) {
     first=NULL;
     n=300;	//A size with the bit that is single-step in the flags
@@ -334,14 +334,22 @@ U0 FzFull(I64)
       Fs->catch_except=TRUE;
       if (Fs->except_ch=='OutMem') caught++;
     }
+    n=0;
+    try	//The last 1/256 is Adam's: it can go on. Twenty blocks of 27,000; without this it got one
+      while (n<20) more[n++]=MAlloc(27000,adam_task);
+    catch {
+      Fs->catch_except=TRUE;
+      caught=-9;
+      n--;
+    }
+    while (n>0) Free(more[--n]);
     while (first) {
       m=*first;
       Free(first);
       first=m;
     }
   }
-  st=MStrPrint("caught %d",caught);
-  st=StrNew(st,adam_task);
+  st[7]='0'+caught;
   fz_full=st;
 }
 U0 FzGo()
