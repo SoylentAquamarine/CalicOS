@@ -1,6 +1,6 @@
 # Sharing between computers: first design
 
-Comes after accounts, because sharing needs people to share with.
+Comes after accounts, because sharing needs people to share with. How two computers find, trust and talk to each other comes first, as [its own item](PARTNERS.md) (16c, Steve, 31 December 2026).
 
 Asked for by Steve on 28 December 2026. Nothing here is built. He asked for a sound way to reach the goal: add another computer by its address, know each other's users, and reach each other's shared files in a limited way.
 

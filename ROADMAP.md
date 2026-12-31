@@ -25,6 +25,7 @@ This page has the order. The details are in these documents. Before starting an 
 | [SQLite in Calico C](docs/SQLITE-PORT.md) | 11b | Last of 18 steps running, on its own branch ([progress](docs/progress/SQLITE.md)) |
 | [Control Panel and settings files](docs/CONTROL-PANEL.md) | 12, 15 | Settings files moved, the rest not started |
 | [CalML and the new Control Panel](docs/CALML.md) | 16b | Planned |
+| [Computers that work together](docs/PARTNERS.md) | 16c | Steve's directive. To be designed |
 | [IPv4 upgrade](docs/IPV4-UPGRADE.md) | 15a | Approved 29 December 2026. Not started |
 | [Development section](docs/DEVELOPMENT.md) | 22 | Plan. The parts made in C wait |
 | [Python in Calico C](docs/PYTHON-INTERPRETER.md) | 22a | Plan |
@@ -160,6 +161,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] The programs in `C:/Programs`. Eyes, Logic, Span, Strut and TimeClock run in ring 3 since 31 December 2026, with a folder of their own for files. Left: Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary
    - [ ] Then ring 0 is closed to applications. One that hasn't been changed by then doesn't start, and says why
 16b. [ ] **The Control Panel in real windows, and CalML** (Steve, 31 December 2026). **The last part of the core system,** before the browser, the development section and the games. A window with large icons like Windows 95, and behind each icon a proper gray window with sliders, check boxes and tabs instead of a text page. The look to aim for is KDE around 2002 in its Windows 95 style. What is in a window is written in a small text language of our own, **CalML**, and the controls only change the text files in `C:/etc`. The RAM disk gets a page too. It brings 10, 12 and 15 together. Plan, language and steps: [docs/CALML.md](docs/CALML.md).
+16c. [ ] **Computers that work together** (Steve, 31 December 2026). At the end of the core system, after 16b. A secure connection first, an app to add another computer by hand, and then a small, fixed set of requests they can send each other, with an API for programs. **A design first, in a thinking session of its own, and Steve's yes before anything is built.** Sharing folders (23) uses it later. See [docs/PARTNERS.md](docs/PARTNERS.md).
 17. [ ] **Web browser**, simple: text, links, pictures. Runs in ring 3 only (11c).
 18. [ ] **Email.** Needs encryption, because it uses passwords.
 19. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
