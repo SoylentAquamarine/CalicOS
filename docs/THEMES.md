@@ -36,3 +36,16 @@ Asked for by Steve, 30 December 2026, and important to him: he loved choosing co
 ## What we don't copy
 
 Colors and their names only. The wallpapers, the pattern drawings and the icons of Windows are Microsoft's artwork: we make our own.
+
+## Themes of the old computers
+
+Steve, 30 December 2026: a theme for each of the [old computers](OLD-COMPUTERS.md), "to make the whole feel seem like that system". The colors are in `Themes.TXT`: Atari 800, Commodore 64, Commodore 128, VIC-20, ZX Spectrum, TRS-80, Tandy 1000. Tried in QEMU, all but the VIC-20 and the ZX Spectrum.
+
+![The seven themes](themes/old-computers.png)
+
+- Made after how each looked when it was switched on: screen, letters, border. The taskbar and buttons have the color of its case. Chosen by us, a little lighter where the real one is hard to read (the Commodore 64's letters)
+- Only the computer's name, to say which one it is. No logos, and no letters or pictures from its ROM
+- [ ] Text windows use the nearest of 16 colors, so the Commodore 64's and 128's letters are gray in the Terminal, not light blue and light green. Give text the theme's exact colors
+- [ ] Letters in the style of each computer: chunky 8 by 8 ones, drawn by us
+- [ ] Switching on a computer in Modules offers its theme, and never changes it unasked
+- [ ] Later: its pointer and its start-up sound, made by us

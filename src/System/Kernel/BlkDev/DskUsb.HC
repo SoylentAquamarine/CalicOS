@@ -54,6 +54,8 @@ class CUsbDev
   U8 last[8];
   I64 rpt_key;
   Bool halted,ms_halted,ms_abs; //ms_abs: a tablet (absolute HID pointer), see UsbTabRep
+  Bool pad;	//A game controller, in place of a tablet: see UsbPad.HC
+  I64 ms_len;	//Room for its messages, xHCI. 0: 8 bytes
   Bool dead;	//A disk that stopped answering, see UsbXfer
   Bool gone;	//Unplugged: the entry is free for the next device, see UsbHotPlug
   I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
@@ -265,7 +267,8 @@ U0 UsbIntrQue(CUsbDev *d)
 
 U0 UsbMsQue(CUsbDev *d)
 {
-  RingPut(&d->ms,(d->ctl+192)(I64)&0xFFFFFFFF,(d->ctl+192)(I64)>>32,8,
+  if (!d->ms_len) d->ms_len=8;
+  RingPut(&d->ms,(d->ctl+192)(I64)&0xFFFFFFFF,(d->ctl+192)(I64)>>32,d->ms_len,
 	1<<10|1<<5);
   XWr(d->hc->db,d->slot*4,d->dci_ms);
 }
@@ -445,12 +448,27 @@ U0 UsbTabRep(U8 *r,I64 n)
   MsSet(x*GR_WIDTH/(usb_tab.x_max+1),y*GR_HEIGHT/(usb_tab.y_max+1),z,b&1,(b>>1)&1);
 }
 
+#include "UsbPad"
+
+U0 UsbAbsRep(CUsbDev *d,U8 *r,I64 n)
+{
+  if (d->pad) PadIn(d,r,n);
+  else UsbTabRep(r,n);
+}
+
 Bool UsbTabSetup(CUsbDev *d,Bool (*ctl)(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf))
-{//Read and parse a tablet's HID report descriptor. FALSE: not a pointer we understand.
+{//Read and parse a HID report descriptor: a game controller's, or else a tablet's. FALSE: neither.
   U8 *b=CAlloc(512);
+  I64 n=256;
   Bool res=FALSE;
-  if ((*ctl)(d,0x81,6,0x2200,d->ms_iface,256,b))
-    res=UsbTabParse(b,256);
+  if ((*ctl)(d,0x81,6,0x2100,d->ms_iface,9,b)) {//Its length. What lies after it isn't ours
+    n=b[7]|b[8]<<8;
+    if (!n || n>512) n=512;
+  }
+  if ((*ctl)(d,0x81,6,0x2200,d->ms_iface,n,b)) {
+    d->pad=PadSetup(d,b,n,ctl);
+    res=d->pad || UsbTabParse(b,n);
+  }
   Free(b);
   return res;
 }
@@ -473,7 +491,7 @@ U0 UsbIntrEvt(CXhci *h,U32 *ev)
     if (d->dci_ms && d->dci_ms==dci) {
       if (cc==1 || cc==13) {
 	if (d->ms_abs)
-	  UsbTabRep(d->ctl+192,8-ev[2]&0xFFFFFF);
+	  UsbAbsRep(d,d->ctl+192,d->ms_len-ev[2]&0xFFFFFF);
 	else
 	  UsbMsRep(d->ctl+192,8-ev[2]&0xFFFFFF);
 	UsbMsQue(d);
@@ -795,6 +813,8 @@ Bool UsbCfgEps(CUsbDev *d,U8 *c,I64 len)
 	  d->dci_intr=dci; r=&d->intr;
 	} else {
 	  d->dci_ms=dci; r=&d->ms;
+	  if (d->ms_abs) d->ms_len=ClampI64(mps,8,64);
+	  else d->ms_len=8;
 	}
 	typ=7; RingInit(r);
 	e=UsbCtx(d,dci); e[2]=r->trb(I64)&0xFFFFFFFF|1;
@@ -1069,6 +1089,7 @@ xf_done:
 U0 UsbSlotFree(CUsbDev *d)
 {//An xHCI device is gone, or never worked: give back its slot (there are few) and its memory.
 //If the controller doesn't confirm, the memory stays its own: it may still write there.
+  PadGone(d);
   CXhci *h=d->hc;
   I64 cc=XCmd(h,0,0,0,10<<10|d->slot<<24); //Disable Slot
   if (cc!=1) {
@@ -1252,7 +1273,7 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
     UsbIntrQue(d);
   }
   if (d->dci_ms && d->ms_abs && !UsbTabSetup(d,&UsbCtl)) {
-    UsbLog("USB port %d: HID device, not a pointer we know\n",port+1);
+    UsbLog("USB port %d: HID device, not a pointer or game controller we know\n",port+1);
     d->dci_ms=0;
   }
   if (d->dci_ms) {
@@ -1260,7 +1281,9 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
       UsbLog("USB port %d: mouse refused boot protocol\n",port+1);
     if (!UsbCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL))
       UsbLog("USB port %d: mouse refused set idle\n",port+1);
-    if (d->ms_abs)
+    if (d->pad)
+      UsbLog("USB game controller on port %d\n",port+1);
+    else if (d->ms_abs)
       UsbLog("USB tablet on port %d\n",port+1);
     else
       UsbLog("USB mouse on port %d\n",port+1);
@@ -1694,7 +1717,8 @@ public U0 UsbNames()
 	  else Print("  Keyboard");
 	  break;
 	case USBK_MS:
-	  if (d->ms_abs) Print("  Tablet or touch screen");
+	  if (d->pad) Print("  Game controller");
+	  else if (d->ms_abs) Print("  Tablet or touch screen");
 	  else Print("  Mouse");
 	  break;
 	default:

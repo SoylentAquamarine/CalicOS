@@ -637,6 +637,7 @@ public extern U0 GridInit();
 public extern U0 MsSet(I64 x=I64_MAX,I64 y=I64_MAX,I64 z=I64_MAX,
 	I64 l=I64_MAX,I64 r=I64_MAX);
 public extern CMsStateGlbls ms;
+public extern CPad pads[PAD_MAX];
 public extern CGridGlbls ms_grid;
 public extern CMsHardStateGlbls ms_hard;
 extern CMsHardStateGlbls ms_hard_last;

@@ -5,6 +5,7 @@ Steve, 30 December 2026: each old computer is a subsystem that can be switched o
 ## Control Panel > Modules
 
 - [ ] One list with a switch for each: **Atari 800**, **Commodore 64**, **Commodore 128**, then the [others](#part-3-the-other-ones-people-miss). Off means not loaded at all, as in [Start simple, switch things on](../ROADMAP.md#start-simple-switch-things-on). Off on a new system
+- [ ] Each has its own [theme](THEMES.md#themes-of-the-old-computers), so the whole system can feel like it (Steve)
 - [ ] Each has **two switches: Disks and files, and The computer itself.** The files need no emulator and no system software from the old maker, so they can be ready much sooner
 
 ## Part 1: disks and files
