@@ -128,8 +128,8 @@ def play(image, out, name, ring0):
             say("mouse_button 0")
         wait(1)
         shot()
-        for _ in range(3):  # BlackDiamond drops an Esc that comes in the same moment as Shift, in ring 0 too
-            say("sendkey shift-esc")
+        for _ in range(2):  # BlackDiamond drops what comes in the same moment as Shift, in ring 0 too: only Esc
+            say("sendkey esc" if name == "BlackDiamond" else "sendkey shift-esc")
             wait(4, lambda: get("END"))
             if get("END") or name == "TicTacToe":
                 break
