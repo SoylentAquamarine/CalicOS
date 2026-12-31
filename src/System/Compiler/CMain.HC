@@ -32,6 +32,59 @@ U8 *LexStmt2Bin(CCmpCtrl *cc,I64 *_type,I64 cmp_flags=0)
   return res;
 }
 
+U0 CmpNamesKeep(CHashTable *table)
+{//The next module of the same program knows these: for it they are imports. Fs->cmp_names is the
+//newest table, the older ones follow. CmpNamesDel frees them.
+  I64 i,j;
+  CHashFun *tmpf;
+  CHashExport *tmpex;
+  U8 *name;
+  for (i=0;i<=table->mask;i++)
+    for (tmpf=table->body[i];tmpf;tmpf=tmpf->next) {
+      name=NULL;
+      if (tmpf->type&HTT_FUN) {
+	if (!Bt(&tmpf->flags,Ff_INTERNAL) && !(tmpf->type&HTF_IMPORT)) {
+	  name=tmpf->str;
+	  if (Bt(&tmpf->flags,Ff__EXTERN))	//The file has only its label's name
+	    for (j=0;j<=table->mask;j++)
+	      for (tmpex=table->body[j];tmpex;tmpex=tmpex->next)
+		if (tmpex->type&HTT_EXPORT_SYS_SYM && tmpex->type&HTF_EXPORT && !(tmpex->type&HTF_IMM) && tmpex->val==tmpf->exe_addr)
+		  name=tmpex->str;
+	  LBts(&tmpf->flags,Cf_EXTERN);
+	}
+      } else if (tmpf->type&HTT_GLBL_VAR) {
+	if (tmpf->type&HTF_EXPORT) {
+	  name=tmpf->str;
+	  tmpf(CHashGlblVar *)->flags|=GVF_IMPORT;
+	}
+      }
+      if (name) {
+	tmpf->type=tmpf->type&~(HTF_EXPORT|HTF_RESOLVE|HTF_UNRESOLVED)|HTF_IMPORT;
+	Free(tmpf->import_name);
+	tmpf->import_name=StrNew(name);
+	tmpf->ie_lst=NULL;
+      }
+    }
+//The labels last: they were needed above
+  for (i=0;i<=table->mask;i++)
+    for (tmpex=table->body[i];tmpex;tmpex=tmpex->next)
+      if (tmpex->type&HTT_EXPORT_SYS_SYM && !(tmpex->type&(HTF_IMM|HTF_IMPORT))) {
+	tmpex->type=tmpex->type&~(HTF_EXPORT|HTF_RESOLVE)|HTF_IMPORT|HTF_UNRESOLVED;
+	tmpex->ie_lst=NULL;
+      }
+  Fs->cmp_names=table;
+}
+
+public U0 CmpNamesDel()
+{
+  CHashTable *t,*t1;
+  for (t=Fs->cmp_names;t && t!=cmp.asm_hash;t=t1) {
+    t1=t->next;
+    HashTableDel(t);
+  }
+  Fs->cmp_names=NULL;
+}
+
 CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
 {
   CAOTCtrl *aotc,*old_aot=cc->aotc;
@@ -64,8 +117,11 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
     cc->htc.glbl_hash_table=HashTableNew(1024);
   if (cc->flags&CCF_AOT_COMPILE) {
     cc->htc.define_hash_table=cc->htc.glbl_hash_table;
-    if (cc->aot_depth<=1)
+    if (cc->aot_depth<=1) {
       cc->htc.glbl_hash_table->next=cmp.asm_hash;
+      if (Fs->cmp_keep && Fs->cmp_names)
+	cc->htc.glbl_hash_table->next=Fs->cmp_names;	//Those go on to asm_hash
+    }
     else
       cc->htc.glbl_hash_table->next=htc->glbl_hash_table;
   } else
@@ -128,7 +184,10 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
     if (map_name)
       MapFileWrite(cc->htc.glbl_hash_table,map_name,mapfile_drv_let);
     HashTableDel(cc->htc.local_hash_table);
-    HashTableDel(cc->htc.glbl_hash_table);
+    if (cc->flags&CCF_AOT_COMPILE && cc->aot_depth==1 && Fs->cmp_keep)
+      CmpNamesKeep(cc->htc.glbl_hash_table);
+    else
+      HashTableDel(cc->htc.glbl_hash_table);
 
     if (!aotc->num_bin_U8s)
       res->buf=NULL;

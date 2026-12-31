@@ -628,6 +628,7 @@ U0 R3ProcFree(CR3Proc *p)
     Free(p->blks[i]);
   Free(p->blks);
   Free(p->tab);
+  HashTableDel(p->syms);
   Free(p);
 }
 
@@ -739,80 +740,99 @@ CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1,Bool detach=FALSE)
   return R3Start(p,name,cpu,detach);
 }
 
-Bool R3Patch(CR3Proc *p,U8 *img,I64 len,U8 *src,U8 *end)
+I64 R3Patch(CR3Proc *p,U8 *img,I64 len,U8 *src,U8 *end,I64 base,Bool more)
 {//The table behind a compiled program: addresses to correct, and where its statements start. The
-//file can hold anything, so nothing outside it or the program's own memory is touched.
-  I64 i,j,type,off,missing=0,at=CeilU64(len,0x1000);
+//file can hold anything, so nothing outside it or the program's own memory is touched. It goes to
+//base. more: it comes to a running program and returns to it. Where it starts, or 0
+  I64 i,j,type,off,missing=0,at=CeilU64(len,0x1000),tab0=p->tab_len;
   U8 *st,*tab=src,*b,*b0,*b1,*m,*m1;
-  p->tab=CAlloc(end-src+1,adam_task);	//For the names of what is missing
-  MemCpy(p->tab,src,end-src);
-  p->tab_len=end-src;
+  CHashExport *ex;
+  b=CAlloc(tab0+end-src+1,adam_task);	//For the names of what is missing
+  if (p->tab) MemCpy(b,p->tab,tab0);
+  MemCpy(b+tab0,src,end-src);
+  Free(p->tab);
+  p->tab=b;
+  p->tab_len=tab0+end-src;
   m=b0=R3Block(p,R3_START_PAGES);	//Half for its statements, half for missing functions
   m1=b=b0+R3_START_PAGES<<11;
   b1=b0+R3_START_PAGES<<12;
   while (TRUE) {
-    if (src>=end) return FALSE;
+    if (src>=end) return 0;
     if (!(type=*src++)) break;
-    if (src+5>end) return FALSE;
+    if (src+5>end) return 0;
     i=*src(U32 *)++;
     st=src;
     while (src<end && *src) src++;
-    if (src++>=end) return FALSE;
+    if (src++>=end) return 0;
     if (IET_REL_I0<=type<=IET_IMM_I64) {
-      if (*st) {//mov edi,where its name is  mov eax,R3S_MISSING  syscall
-	if (b>b1-24) return FALSE;
-	missing=b-b0+R3_IMG+at;
+      if (*st && p->syms && (ex=HashFind(st,p->syms,HTT_EXPORT_SYS_SYM)))
+	missing=ex->val;	//An earlier module has it
+      else if (*st) {//mov edi,where its name is  mov eax,R3S_MISSING  syscall
+	if (b>b1-24) return 0;
+	missing=b-b0+base+at;
 	*b++=0xBF;
-	*b(U32 *)++=st-tab;
+	*b(U32 *)++=tab0+st-tab;
 	*b++=0xB8;
 	*b(U32 *)++=R3S_MISSING;
 	*b(U16 *)++=0x050F;
       } else if (!missing)
-	return FALSE;
+	return 0;
       if (type==IET_REL_I32) {
-	if (i+4>len) return FALSE;
-	*(img+i)(U32 *)=missing-(R3_IMG+i)-4;
+	if (i+4>len) return 0;
+	*(img+i)(U32 *)=missing-(base+i)-4;
       } else if (type==IET_IMM_U32) {
-	if (i+4>len) return FALSE;
+	if (i+4>len) return 0;
 	*(img+i)(U32 *)=missing;
       } else if (type==IET_IMM_I64) {
-	if (i+8>len) return FALSE;
+	if (i+8>len) return 0;
 	*(img+i)(I64 *)=missing;
       } else
-	return FALSE;
+	return 0;
     } else if (type==IET_ABS_ADDR64) {
-      if (src+i*4>end) return FALSE;
+      if (src+i*4>end) return 0;
       for (j=0;j<i;j++) {
 	off=*src(U32 *)++;
-	if (off+8>len) return FALSE;
-	*(img+off)(I64 *)+=R3_IMG;
+	if (off+8>len) return 0;
+	*(img+off)(I64 *)+=base;
       }
     } else if (type==IET_ABS_ADDR) {
-      if (src+i*4>end) return FALSE;
+      if (src+i*4>end) return 0;
       for (j=0;j<i;j++) {
 	off=*src(U32 *)++;
-	if (off+4>len) return FALSE;
-	*(img+off)(U32 *)+=R3_IMG;
+	if (off+4>len) return 0;
+	*(img+off)(U32 *)+=base;
       }
     } else if (type==IET_MAIN) {//mov rax,address  call rax
-      if (i>=len || m>m1-24) return FALSE;
+      if (i>=len || m>m1-24) return 0;
       *m(U16 *)++=0xB848;
-      *m(I64 *)++=R3_IMG+i;
+      *m(I64 *)++=base+i;
       *m(U16 *)++=0xD0FF;
     } else if (!(IET_REL32_EXPORT<=type<=IET_IMM64_EXPORT))
-      return FALSE;
+      return 0;
+    else if (p->syms && *st && type==IET_REL32_EXPORT) {
+      if (i>=len) return 0;	//Only what lies in it
+      ex=CAlloc(sizeof(CHashExport),adam_task);
+      ex->str=StrNew(st,adam_task);
+      ex->type=HTT_EXPORT_SYS_SYM;
+      ex->val=base+i;
+      HashAdd(ex,p->syms);
+    }
   }
-  *m(U16 *)++=0xFF31;		//xor edi,edi  mov eax,60  syscall: exit(0)
-  *m++=0xB8;
-  *m(U32 *)++=60;
-  *m(U16 *)++=0x050F;
-  R3Map(p,R3_IMG+at,b0,R3_START_PAGES,R3_PG_USER);
-  p->entry=R3_IMG+at;
-  return TRUE;
+  if (more)
+    *m=0xC3;			//ret
+  else {
+    *m(U16 *)++=0xFF31;		//xor edi,edi  mov eax,60  syscall: exit(0)
+    *m++=0xB8;
+    *m(U32 *)++=60;
+    *m(U16 *)++=0x050F;
+  }
+  R3Map(p,base+at,b0,R3_START_PAGES,R3_PG_USER);
+  p->img_next=base+at+R3_START_PAGES<<12;
+  return base+at;
 }
 
-CR3Proc *R3Load(U8 *filename)
-{//A program that R3Make compiled, ready to run. NULL if it can't.
+CR3Proc *R3Load(U8 *filename,Bool more=FALSE)
+{//A program that R3Make compiled, ready to run. NULL if it can't. more: R3LoadMore can add to it
   CR3Proc *p=NULL;
   CBinFile *bfh;
   CTask *task;
@@ -827,7 +847,9 @@ CR3Proc *R3Load(U8 *filename)
 	p=R3ProcNew(R3_CSTK_PAGES);
 	img=R3Block(p,(len+0xFFF)>>12);
 	MemCpy(img,bfh(U8 *)+sizeof(CBinFile),len);
-	if (ok=R3Patch(p,img,len,bfh(U8 *)+bfh->patch_table_offset,bfh(U8 *)+size)) {
+	if (more) p->syms=HashTableNew(4096,adam_task);
+	if (p->entry=R3Patch(p,img,len,bfh(U8 *)+bfh->patch_table_offset,bfh(U8 *)+size,R3_IMG,FALSE)) {
+	  ok=TRUE;
 	  //Its variables lie between its functions, so it may write here as well
 	  R3Map(p,R3_IMG,img,(len+0xFFF)>>12,R3_PG_WRITE);
 	  task=R3Block(p,(sizeof(CTask)+0xFFF)>>12);
@@ -850,6 +872,31 @@ CR3Proc *R3Load(U8 *filename)
     return NULL;
   }
   return p;
+}
+
+I64 R3LoadMore(CR3Proc *p,U8 *filename)
+{//Another module for a program that runs, from its own task while the kernel answers it. Where it starts,
+//or 0. It is mapped only when all of it is right. The caller does R3Arm afterwards
+  CBinFile *bfh;
+  U8 *img;
+  I64 size,len,base=p->img_next,res=0;
+  if (!p->syms || !(bfh=FileRead(filename,&size))) return 0;
+  try {
+    if (size>sizeof(CBinFile) && bfh->bin_signature==BIN_SIGNATURE_VAL && bfh->org==INVALID_PTR) {
+      len=bfh->patch_table_offset-sizeof(CBinFile);
+      if (0<len<=size-sizeof(CBinFile) && base+len+(R3_START_PAGES+1)<<12-R3_IMG<=R3_IMG_MAX) {
+	img=R3Block(p,(len+0xFFF)>>12);
+	MemCpy(img,bfh(U8 *)+sizeof(CBinFile),len);
+	if (res=R3Patch(p,img,len,bfh(U8 *)+bfh->patch_table_offset,bfh(U8 *)+size,base,TRUE))
+	  R3Map(p,base,img,(len+0xFFF)>>12,R3_PG_WRITE);
+      }
+    }
+  } catch {
+    Fs->catch_except=TRUE;
+    res=0;
+  }
+  Free(bfh);
+  return res;
 }
 
 CR3Proc *R3SpawnFile(U8 *filename,U8 *name=NULL,I64 cpu=-1,Bool detach=FALSE)

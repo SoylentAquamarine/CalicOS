@@ -878,6 +878,7 @@
   "System/Ring3/Make.HC": {"what": "Compiles a program to run in ring 3"},
   "System/Ring3/NetLib.HC": {"what": "Gives allowed programs in ring 3 the network"},
   "System/Ring3/R3Test.HC": {"what": "Tests how programs run with restricted privileges"},
+  "System/Ring3/ShellLoop.HC": {"what": "Runs each line you type in the ring 3 command line"},
   "System/Ring3/TaskLib.HC": {"what": "Lets a program in ring 3 do several things at once"},
   "System/Ring3/TaskMgr.HC": {"what": "Lists running tasks and lets you end them"},
   "System/Settings/Basics.HC": {"what": "Provides everyday settings including mouse preferences"},

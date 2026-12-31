@@ -64,6 +64,7 @@ public extern CHashClass *OptClassFwd(CHashClass *tmpc);
 public extern I64 PrsKeyWord(CCmpCtrl *cc);
 
 #help_index "Compiler;Cmd Line (Typically)"
+public extern U0 CmpNamesDel();
 extern I64 Cmp(U8 *filename,
 	U8 *map_name=NULL,U8 *out_name=NULL,U8 mapfile_drv_let=0);
 

@@ -703,7 +703,8 @@ extern I64 r3_nx;
 extern I64 (*fp_r3_sys)(CR3Proc *p,I64 *f);
 extern U0 R3Arm(CR3Proc *p);
 extern Bool R3UserOk(CR3Proc *p,I64 buf,I64 len,Bool write=FALSE);
-extern CR3Proc *R3Load(U8 *filename);
+extern CR3Proc *R3Load(U8 *filename,Bool more=FALSE);
+extern I64 R3LoadMore(CR3Proc *p,U8 *filename);
 extern I64 R3Here(CR3Proc *p);
 extern U0 R3ProcFree(CR3Proc *p);
 

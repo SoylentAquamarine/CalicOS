@@ -1,5 +1,7 @@
 # Ring 3
 
+The plan for the command line: [COMMAND-LINE.md](COMMAND-LINE.md).
+
 `src/System/Kernel/Ring3.HC` runs programs in ring 3 (see [docs/PROTECTION.md](../PROTECTION.md)). It began as a
 prototype loaded at start-up and has been part of the kernel since 29 December 2026. It is set up in `KMain`, before the
 other processors start; safe mode leaves it off. `src/System/Ring3/R3Test.HC` holds test programs written by hand in
