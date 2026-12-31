@@ -177,8 +177,8 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - First the review of the storage code that SQLite waits for (11b). It's the first real test of our SQLite, with data that can be made again
 17. [ ] **Web browser**, simple: text, links, pictures. Runs in ring 3 only (11c).
 18. [ ] **Email.** Needs encryption, because it uses passwords.
-19. [ ] **SSH out, and Claude through the laptop.** **Moved up: after logging (9c), before the rest of the core** (Steve, 31 December 2026, 15:30), so that jobs can be handed to a CalicOS machine. Claude Code in a tab of the development window too ([DEVELOPMENT.md](docs/DEVELOPMENT.md)). The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
-20. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
+19. [ ] **SSH out, and Claude through the ThinkStation.** **Moved up: after logging (9c), before the rest of the core** (Steve, 31 December 2026, 15:30), so that jobs can be handed to a CalicOS machine. Claude Code in a tab of the development window too ([DEVELOPMENT.md](docs/DEVELOPMENT.md)). The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
+20. [ ] **Claude directly from CalicOS.** The same tools, without another computer in between. See [Developer platform and AI](#developer-platform-and-ai).
 21. **Grow Calico C:** moved up, now item 11a.
 22. [ ] **The Development section.** An editor for Calico C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. For now only the parts made in Calico C: **first one window with tabs, the terminal one of them, basic but usable** (Steve, 30 December 2026). It can start when the standard window has tabs (10). The languages, emulators and tools made in C wait. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 22a. [ ] **Python in Calico C.** Very large. Best after SQLite, which teaches us how to translate something big. See [docs/PYTHON-INTERPRETER.md](docs/PYTHON-INTERPRETER.md).
@@ -548,16 +548,16 @@ Steve, 30 December 2026: programs we write ourselves in Calico C, from the start
 
 Steve's aim, 27 December 2026: CalicOS is a platform for developers. It should work as a shell for AI development, with AI available inside other programs, SSH connections to other machines, and access to what developers need.
 
-### First: through the laptop
+### First: through the ThinkStation
 
-CalicOS connects by SSH to the Arch laptop. A small script there holds the API key, calls Claude and sends the answer back.
+CalicOS connects by SSH to the ThinkStation (not the Linux laptop: Steve uses that for something else, 31 December 2026). A small script there holds the API key, calls Claude and sends the answer back.
 
 - The API key never reaches CalicOS.
 - It doesn't need the C compiler or TLS. The encryption that SSH needs was already written for our SSH server.
 
 - [ ] **SSH client.** Remember each machine's identity the first time and refuse if it changes. Each machine is on the firewall's list
-- [ ] **A key that can do only one thing.** CalicOS's SSH key on the laptop may only start the Claude script, nothing else. Keys for ordinary logins are separate, and you choose which machines get one
-- [ ] **The script on the laptop**, with a spending limit and a log of what was asked
+- [ ] **A key that can do only one thing.** CalicOS's SSH key on the ThinkStation may only start the Claude script, nothing else. Keys for ordinary logins are separate, and you choose which machines get one
+- [ ] **The script on the ThinkStation**, with a spending limit and a log of what was asked
 
 ### Then: tools on CalicOS
 

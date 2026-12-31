@@ -60,7 +60,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - **When:** nothing that runs now is stopped for it. After logging, before the rest of the core. So note 47 has this one exception. *Suggested:* the SSH client can begin now as a side job, on its own branch
 - **The short way first,** because it needs no TLS and no accounts:
    1. The SSH client in Calico C. Most of the encryption is there in our server. It checks who it talks to, and is attacked like the server
-   2. A small script on the ThinkStation or the laptop, which holds the API key, calls Claude and logs what was asked and spent. The CalicOS machine's SSH key may start only this script. *Changed at 15:31, see the API key below*
+   2. A small script on the ThinkStation, which holds the API key, calls Claude and logs what was asked and spent. The CalicOS machine's SSH key may start only this script. *Changed at 15:31, see the API key below*
    3. `Claude("...")` at the prompt and as a function for programs
    4. Jobs: you hand one over by SSH, it is worked on there, and the answer comes back as a file. First only reading: logs, reports, trying things out. Changes on that machine come later, each with a yes or within a folder made for it
    5. A tab with Claude Code itself, once the terminal can show it

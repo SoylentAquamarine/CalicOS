@@ -26,6 +26,8 @@
 
 ## Log
 
+**31 Dec, 18:23. The Linux laptop is out of the project** (Steve). Nobody connects to it. The plan for Claude over SSH uses the ThinkStation instead. No running job used the laptop.
+
 **31 Dec, 17:47. The hardware tests over the network work, and found a real fault on the HP.**
 - *Passed on the HP with build 7:* processors (8), devices, clock, sound driver, numbers, SQLite, and all file tests
 - *Failed:* memory. A program that takes 384 MB restarted the HP (known problem 89). The file check reports eleven old folders with a harmless wrong entry (90)
