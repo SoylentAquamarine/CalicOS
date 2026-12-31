@@ -40,7 +40,7 @@ TASK = b"""U0 TestMem(I64)
     if (a[i](I64)>0xA20A000) past++;
   }
   for (i=0;i<n;i++) {
-    for (j=0;j<k;j+=511) if (a[i][j]!=(i+1&0xFF)) bad++;
+    for (j=0;j<k;j+=511) if (a[i][j]!=((i+1)&0xFF)) bad++;
     Free(a[i]);
   }
   st=MStrPrint("%d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad);
