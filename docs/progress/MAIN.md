@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 09:44)
+## Now (31 Dec 2026, 10:36)
 
 **In short.** Steve's order is "finish core OS first": storage, then ring 3, then video. Storage repairs are in main. Ring 3 is most of the way. Most of the video work is done and waits for a try on the real machines. Everything since the last machine updates is tested only in QEMU, a simulated PC.
 
@@ -23,17 +23,25 @@
 
 Atari, the fun programs and chat wait (Steve, 30 Dec).
 
-**The machines**
-- **HP:** runs b989c44 from 30 Dec. Its old system is in `C:/Backup-28Dec`
-- **MacBook:** runs c72ca5c from 30 Dec. The pointer works; two-finger scrolling doesn't yet
-- Neither has the ring 3 work, the themes, the updater or today's repairs
+**The machines: both run today's version, ae37a93** (31 Dec, HP since 10:28, MacBook since 10:33)
+- Each has two systems on its disk. A new version is tried once and kept only if desktop, disk and network work for two minutes. Otherwise the old one comes back by itself. The MacBook has no watchdog, so if it hangs completely it needs its power button once
+- Updates go over the network with one command, `tools/push_update.py`. No stick needed
+- Memory: 510 MB used by CalicOS on both, the HP had 160 before. The HP has about 7 GB, so the 512 MB limit is the next thing to remove
+- Old systems and loaders are still on the disks. `C:/Backup-28Dec` and `C:/Backup-30Dec` too
 
-**Waiting for Steve, no hurry, one visit.** None of it is approved yet; Claude asks before writing to either machine
-- MacBook: the new loader on its USB stick, then the kernel with two-finger scrolling (`claude/trackpad2`)
-- HP: update to the current version, then try ring 3 games, sound and video
+**Waiting for Steve, no hurry**
+- Look at both screens: mouse, keyboard, sound, a few games
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 10:36. The HP and the MacBook updated over the network.** Steve asked for it at 09:55: no more switching sticks.
+- *How:* the new system was written beside the running one, every file read back, then a new start-up loader, then one try. Rehearsed first in QEMU with both disk layouts, also with a broken new system: the old one came back by itself in under three minutes
+- *Found by the rehearsal and by looking first:* the updater would have deleted the MacBook's start-up file at the next update; and it refused the HP, whose EFI partition is FAT16. Both repaired before anything was written
+- *Tested:* on the machines only that they start, stay up, and have disk and network. Nobody has tried mouse, keyboard or sound there yet
+- *Memory, Steve asked about a leak:* none visible. The system needs 180 to 195 MB right after starting. The MacBook used 189 MB after 13 hours and 195 MB fresh. One small leak: the SSH server keeps about 5 KB for each connection. A log runs every 10 minutes
+- *Mistakes and time lost:* the HP's previous loader was not backed up, because an old file had the backup's name. A newer one that has started the HP before is kept there instead. A build I stopped left its virtual machine running, which held up all builds for 8 minutes
+- *Attack test:* still fails. Now reduced to six lines: memory nearly full, then a definition that goes in circles
 
 **31 Dec, 09:44. Attack test: three of six new runs still stop the system.** In QEMU only.
 - *Repaired on `claude/ring3`:* with memory full, a small request crashed the whole system instead of giving an error (old kernel bug). Shown before and after
