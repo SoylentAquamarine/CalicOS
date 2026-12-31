@@ -16,6 +16,8 @@ Move("New notes.txt","old.txt");
 Del("old.txt");
 Cd("..");$FG$
 
+Del, typed on a line of its own as here, moves the file to the $LK,"Recycle Bin",A="FI:::/System/Help/FileUtils.DD"$. In a program it deletes for good.
+
 Move copies the file and then deletes the source. Leave room for the copy.
 
 $FG,2$Formatting erases the selected volume$FG$

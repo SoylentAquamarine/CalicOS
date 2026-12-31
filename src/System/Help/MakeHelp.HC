@@ -6,10 +6,11 @@
 //HOW IT WORKS: each page is a DolDoc file (.DD) in this folder. Pages link to each other with a
 //macro that calls Guide(), so they work wherever the folder is.
 //
-//F1 opens Terry's own help page. We don't change his files, so ours are not listed there. The
-//#help_file lines below do put our pages in his searchable index, next to the functions.
+//F1 opens HelpIndex.DD, which links to every page. The #help_file lines below put our pages in the
+//searchable index too, next to the functions.
 //
-//HOW TO ADD A PAGE: write Name.DD here, add a #help_file line below, link to it from Guide.DD.
+//HOW TO ADD A PAGE: write Name.DD here, add a #help_file line below, link to it from Guide.DD
+//and HelpIndex.DD. tools/tests/test_help.py finds links, paths and names that are gone.
 //In a .DD file, a dollar sign begins a command. Write two for a real one.
 
 Cd(__DIR__);;
@@ -24,6 +25,13 @@ Cd(__DIR__);;
 #help_file "Sound"
 #help_index "Devices"
 #help_file "Drivers"
+#help_index "Desktop"
+#help_file "Desktop"
+#help_index "Programs"
+#help_file "Programs"
+#help_file "Develop"
+#help_index "Install"
+#help_file "Upgrade"
 #help_index "Help"
 
 U8 *guide_dir=StrNew(__DIR__);	//Remember where the pages are

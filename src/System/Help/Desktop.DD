@@ -1,0 +1,50 @@
+$WW,1$$FG,5$$TX+CX,"The desktop"$$FG$
+
+$FG,5$Start menu$FG$
+
+Click the cat in the corner, or press the Windows key (Command on a Mac) alone. Use the arrows and $FG,2$<ENTER>$FG$. $FG,2$<ESC>$FG$ or the same key closes it.
+
+$FG,2$Programs$FG$       Games, music, files and more
+$FG,2$Development$FG$    Write programs, see the source of CalicOS
+$FG,2$Control Panel$FG$  All $LK,"settings",A="FI:::/System/Help/Settings.DD"$
+$FG,2$System$FG$         What the computer is doing, and the installer
+$FG,2$Help$FG$           The full help
+$FG,2$Shut Down$FG$      Turn off or restart
+
+$FG,5$On the desktop$FG$
+
+My Computer shows all drives. The Recycle Bin has what you deleted. A USB stick gets an icon while it is plugged in. See $LK,"Files",A="FI:::/System/Help/Explorer.DD"$. Right-click an icon, the background or a window's title for a $LK,"menu",A="FI:::/System/Help/ContextMenus.DD"$.
+
+$FG,5$Taskbar$FG$
+
+Every window has a button there. Drag an empty part of the taskbar to another side of the screen. Start > Control Panel > Taskbar does the same, and locks it.
+
+Click the clock to set the date and time. Beside it are small icons. Each is only there when the thing works on this computer:
+
+$FG,2$Speaker$FG$      Volume and Mute. The mouse wheel works on it too
+$FG,2$Network$FG$      Address and settings. Crossed out: no cable
+$FG,2$USB stick$FG$    Eject, before you pull it out
+$FG,2$Battery$FG$      On Macs. How full it is
+$FG,2$Desktop cat$FG$  Click to send the cat away
+
+$FG,5$Windows$FG$
+
+Drag the title to move a window and its border to change the size. A double-click on the title makes it large. The menus File, Tools and Help are below the title. In a window with text, Tools has $FG,2$Larger Text$FG$ and other colours. $FG,2$Use for New Windows$FG$ keeps your choice.
+
+In Terminal, + opens another tab. $FG,2$<CTRL-TAB>$FG$ goes to the next tab and the small x closes one.
+
+$FG,5$Colours$FG$
+
+Start > Control Panel > Themes has ready colours, also those of old computers. Click one, then Use. You can change single colours and the pattern, and save them under a name of your own.
+
+$FG,5$The cat$FG$
+
+The desktop cat runs after the pointer, climbs onto windows and sleeps. Clicks go through it. Click its icon beside the clock to send it away. Start > Control Panel > Desktop cat brings it back.
+
+$FG,5$When a program doesn't stop$FG$
+
+Start > System > Task manager lists everything that runs. Choose a line with the arrows and press $FG,2$E$FG$ to end it. $FG,2$<CTRL-ALT-x>$FG$ ends the window in front.
+
+$FG,5$When something goes wrong$FG$
+
+Start > System > Messages shows what the system said. Start-up log shows how the last start went.

@@ -1,21 +1,38 @@
-$WW,1$$FG,5$$TX+CX,"Settings"$$FG$
+$WW,1$$FG,5$$TX+CX,"Control Panel"$$FG$
 
-Type $FG,2$Settings;$FG$ or $MA-X+PU,"open it now",LM="Settings;\n"$.
+Choose Start > Control Panel, type $FG,2$Settings;$FG$ or $MA-X+PU,"open it now",LM="Settings;\n"$.
 
 Double-click an icon. Or use the arrows and $FG,2$<ENTER>$FG$. $FG,2$<ESC>$FG$ closes the window.
 
-$FG,2$Mouse$FG$          Pointer speed, and how fast a double-click must be
+$FG,2$Mouse$FG$          Pointer and trackpad speed, how fast a double-click must be, how wide scroll bars are
 $FG,2$Keyboard$FG$       How fast a key repeats when you hold it
-$FG,2$Date and time$FG$  Sets the computer's own clock
-$FG,2$Hardware$FG$       Opens a window with a picture of each device
+$FG,2$Date and time$FG$  The computer's own clock, time zone and summer time
+$FG,2$Themes$FG$         The colours of the desktop and the windows
+$FG,2$Taskbar$FG$        Which side of the screen, and locked in place or not
+$FG,2$Desktop cat$FG$    Call the cat or send it away
+$FG,2$Display$FG$        Screen size and colours
+$FG,2$Hardware$FG$       A window with a picture of each device
+$FG,2$Controllers$FG$    Try a joystick or gamepad. Experimental
 $FG,2$Sound$FG$          Volume, and the beeps of older programs
 $FG,2$Network$FG$        On, off, address, test
+$FG,2$Firewall$FG$       What the network may do
+$FG,2$Updates$FG$        Get a new version, or go back
+$FG,2$Programs$FG$       What you always allowed programs to do
 $FG,2$Help$FG$           These pages
 $FG,2$About$FG$          Version, memory and processors
 
+$FG,5$More about$FG$
+
+$LK,"Desktop: themes, taskbar, cat",A="FI:::/System/Help/Desktop.DD"$
+$LK,"Display",A="FI:::/System/Help/Display.DD"$
+$LK,"Sound",A="FI:::/System/Help/Sound.DD"$
+$LK,"Network and firewall",A="FI:::/System/Help/Network.DD"$
+$LK,"Updates",A="FI:::/System/Help/Upgrade.DD"$
+$LK,"Programs and what they may do",A="FI:::/System/Help/Programs.DD"$
+
 $FG,5$In a menu$FG$
 
-Click a line, or go to it with the arrows and press $FG,2$<SPACE>$FG$.
+Click a line, or go to it with the arrows and press $FG,2$<ENTER>$FG$ or $FG,2$<SPACE>$FG$. $FG,2$<ESC>$FG$ closes the menu and changes nothing.
 
 $FG,5$In the Hardware window$FG$
 

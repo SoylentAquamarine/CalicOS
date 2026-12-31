@@ -495,6 +495,8 @@ System/Help/DbgOverview.DD
 System/Help/Define.DD
 System/Help/Demands.DD
 System/Help/DemoIndex.DD
+System/Help/Desktop.DD
+System/Help/Develop.DD
 System/Help/Directives.DD
 System/Help/DolDoc.DD
 System/Help/DolDocOverview.DD
@@ -536,6 +538,7 @@ System/Help/Pags.DD
 System/Help/PreProcessor.DD
 System/Help/Print.DD
 System/Help/Profiler.DD
+System/Help/Programs.DD
 System/Help/Que.DD
 System/Help/Quirks.DD
 System/Help/RedSea.DD
