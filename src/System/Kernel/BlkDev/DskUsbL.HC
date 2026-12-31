@@ -851,16 +851,29 @@ U0 TpRep(CUsbDev *d,U8 *r,I64 n)
   UsbMsRep(m,4);
 }
 
-Bool LTpMode(CUsbDev *d)
+Bool LTpMode(CUsbDev *d,I64 way)
 {//Touch mode on. A switch the pad gets while it still has a mouse report to deliver is ignored,
 //and it stays a mouse. From mouse mode, a pause and then the switch works (Linux does the same).
-  U8 b[8];
+//way 0: just that. 1: longer pauses. 2 and more: first the keyboard, whose interface takes the
+//switch, and the mouse channel from the boot protocol to their full reports.
+  U8 b[8],r[8];
+  Bool res;
+  I64 wait=2000;
+  if (way) wait=20000;
+  if (way>=2 && !d->kb_full && d->ep_intr) {
+    if (LCtl(d,0x21,0x0B,1,d->iface,0,NULL)) d->kb_full=TRUE;
+    if (d->tb_q) LCtl(d,0x21,0x0B,1,d->tb_if,0,NULL);
+    Busy(wait);
+  }
   if (!LCtl(d,0xA1,1,0x300,0,8,b)) return FALSE;
   b[0]=8;
   if (!LCtl(d,0x21,9,0x300,0,8,b)) return FALSE;
-  Busy(2000);
+  Busy(wait);
   b[0]=1;
-  return LCtl(d,0x21,9,0x300,0,8,b);
+  res=LCtl(d,0x21,9,0x300,0,8,b);
+  if (res && LCtl(d,0xA1,1,0x300,0,8,r))
+    UsbLog("Trackpad: way %d, the pad says %02X %02X %02X %02X\n",way,r[0],r[1],r[2],r[3]);
+  return res;
 }
 
 U0 LTpAgain(CUsbDev *d,I64 n)
@@ -869,7 +882,7 @@ U0 LTpAgain(CUsbDev *d,I64 n)
   if (n>=TP_HEAD) d->tp_tries=0;
   else if (n==8 && d->tp_tries<5 && tS>d->tp_time+1) {
     d->tp_tries++;
-    if (LTpMode(d)) UsbLog("Trackpad: was a mouse, touch mode again\n");
+    if (LTpMode(d,d->tp_tries/2)) UsbLog("Trackpad: was a mouse, touch mode again\n");
     else UsbLog("Trackpad: touch mode refused\n");
     d->tp_time=tS;
   }
@@ -898,7 +911,10 @@ U0 LTpMouse(CUsbDev *d)
   if (n>=3) {
     if (d->tb_n++<3)
       UsbLog("Trackpad: mouse channel, %d bytes: %02X %02X %02X %02X\n",n,r[0],r[1],r[2],r[3]);
-    UsbMsRep(r,n);
+    if (d->kb_full && n>=4 && r[0]==2)	//Full reports start with their number
+      UsbMsRep(r+1,3);
+    else
+      UsbMsRep(r,n);
   }
   LTpMouseQue(d);	//Before the switch: nothing may be left waiting
   if (n>=3) LTpAgain(d,8);
@@ -929,7 +945,10 @@ U0 LPoll()
       if (d->ep_intr) {
 	n=LIntrDone(d,FALSE);
 	if (n!=-1) {
-	  if (n>=8) UsbKbdRep(d,d->ctl+128);
+	  if (d->kb_full) {
+	    if (n>=9 && d->ctl[128]==1) UsbKbdRep(d,d->ctl+129);
+	  } else if (n>=8)
+	    UsbKbdRep(d,d->ctl+128);
 	  LIntrQue(d,FALSE);
 	}
 	if (d->rpt_key && tS>d->rpt_time) {
@@ -1005,7 +1024,7 @@ Bool LTpRaw(CUsbDev *d,U8 *c,I64 len)
     return FALSE;
   }
   UsbLog("Trackpad: mode %02X %02X %02X %02X\n",b[0],b[1],b[2],b[3]);
-  if (!LTpMode(d)) {
+  if (!LTpMode(d,0)) {
     UsbLog("Trackpad: touch mode refused, stays a mouse\n");
     return FALSE;
   }
@@ -1014,6 +1033,7 @@ Bool LTpRaw(CUsbDev *d,U8 *c,I64 len)
     LCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL); //Boot protocol
     LCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL);
     d->tb_q=d->q_ms;
+    d->tb_if=d->ms_iface;
     d->tb_t=LAlloc(64,64);
     d->tb_buf=LAlloc(64,64);
     LTpMouseQue(d);

@@ -77,7 +77,8 @@ class CUsbDev
 //The Apple trackpad's other channel, where it is a plain mouse (LTpMouse, DskUsbL.HC):
   U32 *tb_q,*tb_t;
   U8 *tb_buf;
-  I64 tb_n,tp_n8;	//Mouse messages so far: from there, and on the touch channel
+  I64 tb_if,tb_n,tp_n8;	//Mouse messages so far: from there, and on the touch channel
+  Bool kb_full;	//The keyboard beside the pad sends its full reports: a 1 first (LTpMode)
 };
 
 CXhci *usb_hc=NULL;
