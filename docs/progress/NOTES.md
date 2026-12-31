@@ -16,11 +16,29 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**46. The cat grabs the edge of a window and pulls itself up.** *Steve, 31 Dec 14:57:* from the taskbar to the bottom of a window, "it doesn't do leaping as well. It should jump and grab with its front legs and sometimes swing and scramble and sometimes get purchase quickly. That is an opportunity to have a little bit of extra animation, to have the cat seeking purchase sometimes and establishing a good foothold other times." For fun, after the bigger work. The rest of the cat stays as it is.
+- **The leap:** a crouch, then a real jump in an arc, front legs stretched out to the window's bottom edge
+- **It holds on with its front paws,** the body hanging below. Then one of these, by chance:
+   - a good foothold: up at once
+   - a short scramble: the back legs kick two or three times, then up
+   - a swing: it hangs, swings from side to side, scrambles, then up
+- *Suggested:* now and then it doesn't make it, drops back to the taskbar, looks as if nothing happened, and tries again. Seldom, or it gets annoying
+- **After every fall it licks its back leg** (14:58): "Anytime the cat falls off of anything, it has to stop and lick its back leg for a few seconds. That's what cats do." Sitting, one back leg stretched up, the head going up and down. Only then does it run after the pointer again. Every fall counts: a missed jump, a window that closes or moves away, the edge of a window. The drop from the sky at the start isn't a fall, and coming down with the Start menu isn't either (*suggested*)
+- **It follows into the submenus** (14:59): with Start open the cat stands on the menu, "but as the menu cascades and I go deeper in, the cat doesn't follow me. It would be nice if the cat climbs the start menu to follow the deeper." So each open submenu is a place to stand on too (`CatLift` knows only one today). It walks along the top, climbs or jumps to the next one, up or down, and sits on the edge of the deepest. Going back, it comes back. When a submenu closes under it, it drops to the one below. It never covers the words and never slows the menu down: when someone is quick, it catches up later
+- *Needs new pictures:* licking its leg (two), crouch, stretched jump, hanging, hanging and swung to each side, back legs kicking (two), pulling up. In the same grids of letters as the others
+- When the window moves or closes while it hangs there, it goes along or falls, as it does today
+- He also likes how it drops in after a restart: "I think that's charming." Keep that
+
+**45. Version numbers, and updates while Steve uses a machine.** *Steve, 31 Dec 14:55.*
+- **No version number goes up before the hardware tests are done,** the last number included. 0.1.1 to 0.1.4 stay as they are. The rule, and how builds in between can be named, is in [VERSIONS.md](../VERSIONS.md)
+- For "the hardware tests are done", the HP's and the MacBook's own two-minute trial isn't enough. VirtualBox has not been tested for any version yet. Write a short list of what has to be tried by hand, so that Steve can go through it and say yes
+- **Don't wait because he is using the HP or the MacBook:** "Don't hold back just because I'm touching the HP or the MacBook. It's all for development." Update both together. This is about updates over the network. The new loader and anything that writes a disk directly still need his yes
+
 **44. The system in memory, not now.** *Steve, 31 Dec 12:03:* the start-up builds a RAM disk, copies the system into it and hands over, with CalicoFS on it. The questions are in the [roadmap](../../ROADMAP.md#file-systems). Measure first and bring him the numbers and a short design. *12:06:* he wants it even if it isn't faster, because it gives people control: on, off, size, which parts, and "load everything" from the stick without touching the disk. Needs a RAM disk whose size can be chosen (16b).
 
 **43. A typed delete goes to the Recycle Bin too.** *Steve, 31 Dec 11:55:* today only the Files window uses the bin (`BinThrow` in `RecycleBin.HC`). He was asked whether deleting with a typed command should as well: "Yes, I do. Please add that to the plan in the operating system phase." With the rest of the window and file work (roadmap 10), no hurry.
 
-*In main, 31 Dec 14:22, on the HP since 14:49, not on the MacBook.* `Del` and `DelTree` typed at the prompt or over SSH go to the Recycle Bin, with `*` too. `DelGood` and `DelTreeGood` delete for good, and programs delete as before.
+*In main, 31 Dec 14:22, on the HP since 14:49 and the MacBook since 14:58.* `Del` and `DelTree` typed at the prompt or over SSH go to the Recycle Bin, with `*` too. `DelGood` and `DelTreeGood` delete for good, and programs delete as before.
 
 - **What a person types** (`Del`, `DelTree` at the prompt, over SSH too): into the bin, and one line says so and how to get it back
 - **What a program deletes by itself stays a real delete.** Temporary files, saves, builds and updates would fill the bin and the disk in no time. So the prompt needs its own way in, and `Del` inside a program keeps its meaning. A person's program run with F5 counts as a program
@@ -79,7 +97,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **31. Hidden files and folders.** *Steve, 31 Dec 11:08, looking at the root of C:* "We need to add the concept of hidden files and folders if it's not already in our file system." He wants a root with only folders in it that mean something to him. Goes with note 26.
 
-*In main, 31 Dec 14:22, on the HP since 14:49, not on the MacBook.* The mark, `Dir` and Files work in QEMU. **For Steve:** which things in the root should be hidden? Nothing is hidden by itself yet, except the Recycle Bin's folder.
+*In main, 31 Dec 14:22, on the HP since 14:49 and the MacBook since 14:58.* The mark, `Dir` and Files work in QEMU. **For Steve:** which things in the root should be hidden? Nothing is hidden by itself yet, except the Recycle Bin's folder.
 
 - *Read in the source:* the mark is there already. FAT has it, `RS_ATTR_HIDDEN` in `KernelA.HH`, and the Recycle Bin's folder gets it. Files and `Dir` don't seem to look at it yet
 - **Files:** hidden things aren't shown. View > Show hidden files switches it, is remembered, and then they are drawn paler. Hidden can be set and taken away in a file's right-click menu
@@ -114,25 +132,6 @@ Everyone can read this file. No passwords, keys, or private things.
 - `EFI` keeps its name
 
 *Settled, 11:31:* `C:/Logs` becomes `C:/System/Logs`, see note 37.
-
-**28. A pointer that goes where the finger goes.** *Steve, 31 Dec 11:01, on the MacBook's trackpad:* "The mouse seems to snap to a grid. I don't think the mouse flows freely." "I'm having a little bit of trouble getting the mouse exactly where I want it. I go back and forth over and over." He wants it in the plan. Core system: everything is done with the pointer.
-
-*Built, tested in QEMU and in main, 31 Dec 13:49, on the HP since 13:46.* A slow finger or mouse moves the pointer one pixel at a time, a quick swipe crosses the screen. It is drawn about 105 times a second in between the pictures, instead of 30. Edges, trembling and lost remainders are repaired. Mouse and trackpad have a speed each in the Mouse settings. **Left:** Steve tries it on the MacBook and a mouse on the HP. The curve may need tuning to their hand.
-
-*Read in the source by the planning chat, nothing measured. Please check each before changing it:*
-- **The grid is off** (`ms_grid.snap=FALSE`), so that isn't it. Make sure nothing switches it on
-- **The pointer is drawn only about 30 times a second,** with the windows (`WINMGR_FPS`). So it moves in jumps, longer the faster you go. That may be the "grid". Better: draw the pointer by itself, 60 times a second or more, also while windows are busy
-- **The trackpad is probably far too fast for small movements.** 4 units of the pad are one pixel (`TP_DIV`), whatever the speed. If this pad has about 9,600 units across, as Linux's driver lists for pads of that time, one swipe is 2,400 pixels, on a screen of 1,440
-- **No acceleration:** slow and fast movements count the same. Wanted: slow is fine and exact, fast crosses the screen
-- **Nothing smooths the finger's trembling,** and the first contact counts at once
-- Fast movements are cut off at 127 pixels a report (`TpClamp`), and what is left over is thrown away when the finger lifts
-- At the screen's edges `MsHardSetPost` works in steps of 8, even with the grid off
-
-*Wanted:*
-- Slow movements go pixel by pixel, a quick swipe goes across most of the screen. One curve for trackpads and one for mice, with the fractions of a pixel kept
-- The speed in Control Panel > Mouse still works on top of it. A trackpad and a mouse each have their own speed
-- Games and old programs that read the mouse keep working
-- *Test:* recorded finger movements played into the code in QEMU, slow, fast and trembling. Then Steve tries it on the MacBook, and a mouse on the HP: hit the close button, a scroll bar and one letter at the first try
 
 **27. A Tools folder, and no more Downloads.** *Steve, 31 Dec 10:59:* "Make a root level tools folder and copy the Linux tool and anything else useful into that folder, and then get rid of the downloads folder." Small, no hurry; goes well with note 26.
 - `C:/Tools`, so `src/Tools` in the source. Into it: `src/Downloads/Linux` with `CALICOSZ`, `CALICOSZ.CPP` and `make_calicosz`, which unpack CalicOS files on Linux
@@ -227,6 +226,8 @@ Everyone can read this file. No passwords, keys, or private things.
 - *State (23:15):* in main, seen in QEMU: DOS 2.0, 2.5 and MyDOS. Open an `.atr` in Files, copy one disk or all in the folder to Documents. Left: a try with Steve's own images, SpartaDOS, the Modules page
 
 ## Done
+
+**28. A pointer that goes where the finger goes.** Done, 31 Dec 13:47, in main and on the HP. A slow finger or mouse moves it one pixel at a time, a quick swipe crosses the screen, and it is drawn about 105 times a second. Mouse and trackpad have a speed each. **Still to try:** Steve on the MacBook (updated 14:58), and a mouse on the HP. The curve may need tuning.
 
 **42. The Start menu lifts the cat up.** Done, 31 Dec 13:17, in main. The cat rides up on the menu and comes down when it closes. Seen in pictures from QEMU, not on the machines yet.
 
