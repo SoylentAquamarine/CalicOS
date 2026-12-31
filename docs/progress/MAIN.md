@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 23:08)
+## Now (30 Dec 2026, 23:15)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -12,7 +12,8 @@
 - **In main since 22:35:** Undo on Ctrl+Z and unsaved text kept aside every minute, in the development window (17)
 - **In main since 22:42:** its file list at the left, and the output below the code
 - **In main since 22:50:** the music player's first part, sound handed over in pieces, with a repair for HD Audio
-- **Being built:** files from Atari disks (note 20)
+- **In main since 23:15:** files from Atari disks (note 20), waiting for a try with Steve's own images
+- **Being built:** a player for MOD music, with its window
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
@@ -24,6 +25,8 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 23:15. Merged: files from Atari disks.** 25 of 25 start-up checks, UEFI, and its own test on the finished image. In QEMU only.
 
 **30 Dec, 23:08. Files from Atari disks work in QEMU** (note 20). Open an `.atr` in Files and it shows what is on it; one click copies everything to Documents, or every disk in the folder. Text and BASIC programs also get a copy that can be read today. The full build is running.
 - *Tested with disks made by the test itself:* single, enhanced and double density, MyDOS folders, damage: every byte right. 400 disks and 1,200 BASIC programs damaged at random: no crash, no memory lost
