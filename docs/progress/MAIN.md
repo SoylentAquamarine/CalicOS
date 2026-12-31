@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 14:59)
+## Now (31 Dec 2026, 15:22)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
@@ -14,7 +14,7 @@
 
 Atari, the fun programs and chat wait (Steve, 30 Dec).
 
-**The machines: both run 5520e5d (0.1.4), the HP since 14:49, the MacBook since 14:58**
+**The machines: both run 8d4e8ff (0.1.5) since about 15:20**
 - HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
 - SQLite works on the HP. The MacBook doesn't have it yet
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -27,6 +27,14 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 15:22. 0.1.5 is on both computers: they use their memory above 2 GB.**
+- *HP:* 5619 MB more, beside 1481 below. *MacBook:* 1788 MB more, beside 2046. The disk cache (256 MB) lies there now, and what the system uses below went from 245 to 117 MB on the HP and from 260 to 133 on the MacBook
+- *Ring 3:* up to 4 GB for each program. Proven in QEMU with 1 GB, not tried on the computers yet
+- *Freed memory is joined* when a request would fail
+- *Tests:* 15 of 15 on this build. The build before it failed the games test once: the test read a picture that wasn't written to its end. The test waits for it now
+- *Tools folder (note 27)* is in. `C:/Downloads` is still on both computers: Songs, TemplarLetters, a ReadMe and the old Linux tool are in it. Steve decides
+- *Next:* Codex makes CalicOS Tools a real window (note 34), from 15:37 on
 
 **31 Dec, 14:59. The MacBook runs 0.1.4 too; ring 3 on high memory; freed memory is joined.**
 - *MacBook:* Steve isn't using it and wants it updated together with the HP, without waiting. Updated over the network, it kept the new version after its trial

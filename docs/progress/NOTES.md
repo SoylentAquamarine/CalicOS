@@ -197,13 +197,6 @@ Everyone can read this file. No passwords, keys, or private things.
 
 *Settled, 11:31:* `C:/Logs` becomes `C:/System/Logs`, see note 37.
 
-**27. A Tools folder, and no more Downloads.** *Steve, 31 Dec 10:59:* "Make a root level tools folder and copy the Linux tool and anything else useful into that folder, and then get rid of the downloads folder." Small, no hurry; goes well with note 26.
-- `C:/Tools`, so `src/Tools` in the source. Into it: `src/Downloads/Linux` with `CALICOSZ`, `CALICOSZ.CPP` and `make_calicosz`, which unpack CalicOS files on Linux
-- *Looked at by the planning chat, for you to judge:* `gw` there only prints random words, and `ReadMe.TXT` is about burning a CD and is out of date. Git keeps both
-- Then `src/Downloads` goes, and the old folder on the HP and the MacBook with their next update. Check first that nothing else was put in it there; if there is, ask Steve
-- These name the old folder: `System/Help/CALICOSZ.DD`, `System/Help/Credits.DD` (keep the credit), `Home/DoDistro.HC` and `System/Install/DoDistro.HC` (line 35), `Programs/Examples/AcctExample`, `docs/SOURCE-TREE.md`, `docs/stats.json`, `tools/tests/test_make_update.py`. The updater only manages `System`, `Programs` and `Games`, so it has to learn `Tools`
-- Add `C:/Tools` to the layout in [ROADMAP.md](../../ROADMAP.md#the-layout)
-
 **26. One folder for backups, and a root that stays the same.** *Steve, 31 Dec 10:57, looking at C on the MacBook:* he sees the backups at the top of the drive. "We need a root level folder called backups", with the backups inside it. "It's just annoying when the root level grows and shrinks through system processes." Small; with the next change to the updater.
 - **`C:/Backups/2026-12-28`** and so on, one folder for each. Not inside `C:/System`: an update of `System` must never reach the way back. In the layout in [ROADMAP.md](../../ROADMAP.md#the-layout)
 - Everything that makes a backup uses it from now on: updates, installers, your own scripts
@@ -290,6 +283,8 @@ Everyone can read this file. No passwords, keys, or private things.
 - *State (23:15):* in main, seen in QEMU: DOS 2.0, 2.5 and MyDOS. Open an `.atr` in Files, copy one disk or all in the folder to Documents. Left: a try with Steve's own images, SpartaDOS, the Modules page
 
 ## Done
+
+**27. A Tools folder, and no more Downloads.** Done, 31 Dec 15:22, in main and on both computers. `C:/Tools/Linux` has the tool that unpacks CalicOS files on Linux. **Left for Steve:** the old `C:/Downloads` is still on both computers. It holds `Songs`, `TemplarLetters`, `ReadMe.TXT` and the old Linux tool under its old name. May it be deleted?
 
 **28. A pointer that goes where the finger goes.** Done, 31 Dec 13:47, in main and on the HP. A slow finger or mouse moves it one pixel at a time, a quick swipe crosses the screen, and it is drawn about 105 times a second. Mouse and trackpad have a speed each. **Still to try:** Steve on the MacBook (updated 14:58), and a mouse on the HP. The curve may need tuning. **Not finished after all: see note 50.**
 
