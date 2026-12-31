@@ -19,7 +19,8 @@ SYS_INIT_PAGE_TABLES::
 	ADD	EAX,0x3FFFFFFF
 	ADC	EDX,0
 	AND	EAX,~0x3FFFFFFF
-@@10:	INC	EDX	//Need 4Gig extra for uncached alias up at top of space.
+@@10:	ADD	EDX,5	//4 Gig for the uncached alias at the top of the space, and below it 16 Gig
+//of room for devices above 4 Gig (Mem64DevAlloc). They took it from the RAM's addresses.
 	MOV	[MEM_MAPPED_SPACE],EAX
 	MOV	[MEM_MAPPED_SPACE+4],EDX
 

@@ -4,7 +4,7 @@
 The HP's firmware keeps two small pieces for itself at 162 and 176 MB. Here the memory map the UEFI
 loader gives the kernel gets the same holes just before the kernel starts, and they are filled with a
 pattern. CalicOS must start its desktop, use more than what lies before the first hole, and leave
-the holes alone. With 4 GB and 16 GB, in safe mode, and once without holes. "twice": the map lists the
+the holes alone. Windows for devices above 4 GB must end before the memory does. With 4 GB and 16 GB, in safe mode, and once without holes. "twice": the map lists the
 memory twice and the holes on top of it, as some firmware does. About a minute.
 """
 import shutil
@@ -44,7 +44,14 @@ TASK = b"""U0 TestMem(I64)
     for (j=0;j<k;j+=511) if (a[i][j]!=((i+1)&0xFF)) bad++;
     Free(a[i]);
   }
-  st=MStrPrint("%d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad);
+  //Take every window for devices above 4 GB, then none may be left, and all RAM still be at its own address
+  I64 wins=0,moved=0,one,top=(mem_physical_space(I64)+0x3FFFFFFF)&~0x3FFFFFFF;
+  U8 *w[64];
+  one=1;
+  while (wins<64 && (w[wins]=Mem64DevAlloc(&one))) wins++;
+  for (i=0;i<top;i+=mem_page_size) if (*MemPageTable(i)&0xFFFFFFE00000!=i) moved++;
+  for (i=wins-1;i>=0;i--) Mem64DevFree(w[i],1);
+  st=MStrPrint("%d %d %d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved);
   FileWrite("::/Logs/Mem.TXT",st,StrLen(st));
 }
 Spawn(&TestMem,NULL,"TestMem");
@@ -119,9 +126,11 @@ def test(image, name, memory, key, cut):
                 raise RuntimeError(f"the hole at {low:#x} was written to")
     if not said:
         raise RuntimeError("nothing heard from the desktop")
-    drawn, pool, count, past, bad = map(int, said.split())
-    print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged", flush=True)
+    drawn, pool, count, past, bad, windows, moved = map(int, said.split())
+    print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged; {windows} windows for devices, {moved} pages of RAM moved", flush=True)
     low, high = (100, 128) if key == "3" else (1900, 2048)
+    if moved or not 8 <= windows <= 16:
+        raise RuntimeError("device windows and memory overlap")
     if bad or (key == "1" and not drawn) or not low < pool/MB < high or (key == "1" and (count < 300 or cut and not past)):
         raise RuntimeError("not as it must be")
 

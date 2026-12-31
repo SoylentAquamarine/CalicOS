@@ -106,11 +106,15 @@ U0 Mem32DevFree(U8 *base)
 }
 
 U8 *Mem64DevAlloc(I64 *_pages1Gig)
-{//Alloc 64-bit addr space for device.
+{//Alloc 64-bit addr space for device. NULL if there is no room: what lies below is the RAM's own.
   U8 *a;
-  I64 i=*_pages1Gig,*pte;
+  I64 i=*_pages1Gig,*pte,ram_end=(mem_physical_space(I64)+0x3FFFFFFF)&~0x3FFFFFFF;
   while (LBts(&sys_semas[SEMA_DEV_MEM],0))
     Yield;
+  if (i<1 || dev.mem64_ptr(I64)-i<<30<ram_end) {
+    LBtr(&sys_semas[SEMA_DEV_MEM],0);
+    return NULL;
+  }
   while (i--) {
     a=dev.mem64_ptr-=1<<30;
     do {
