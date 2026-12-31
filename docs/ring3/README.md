@@ -129,6 +129,16 @@ what lies beside its source, but not change it. `Span` and `TimeClock` take over
 A document can hold commands that run in ring 0, and a program could write one. So everything under `~/Ring3/` **opens as plain
 text**, whoever opens it (`DocWalled` in `DocFile.HC`), and a source from there starts in ring 3.
 
+**The network:** a line in the source, `#needs network "to fetch the forecast"`, then `TCPConnect`, `TCPSend`, `TCPRecv`, `TCPClose`,
+`NetLookup` and `TCPError` as in the system. The first time, a window asks: don't allow (ready under Enter), once, or always. `NetAllowed`
+asks at a moment the program chooses. *Always* is written to `C:/etc/allowed.txt` with a checksum of every source the compiler took in, so a
+changed program is asked again. After three times no it isn't asked again until it is started anew, and a program whose window isn't in
+front gets a no. **The firewall still decides where it may go:** a yes doesn't make a rule. The code is `Allow.HC`, the test
+`tools/tests/allow_vm.py`.
+
+Each program has its own name for what it keeps (`R3ProgName`), also for saved settings: those are compiled into it, so a shared file
+would let one program put code into another that is allowed more.
+
 **What a program sees differently:**
 - One processor, number 0 (`mp_cnt` is 1, `Gs` is a copy of its own)
 - `GrPeek` of a dot nobody drew gives the window's color, never `TRANSPARENT`. To ask for that, read the `CDC`'s body

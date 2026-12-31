@@ -1,8 +1,42 @@
 //Make.HC - compile a Calico C program for ring 3 (docs/ring3/README.md)
-U8 *R3RegFile(U8 *path)
-{//Where a program's setting is kept. NULL if the name isn't fit for one
-  U8 *res=MStrPrint("~/Ring3/%s.TXT",path),*st;
-  for (st=res+8;*st;st++)
+U8 *R3ProgName(U8 *src)
+{//A name for what a program keeps, different for every program: C:/Games/Zing.HC is Games-Zing.HC,
+//C:/Programs/Span/Run.HC is Span, the same on a drive D is #D-Span. Free it
+  U8 *abs=FileNameAbs(src),*st,*s,*res;
+  I64 i=0,n;
+  Bool own=FALSE;	//A program with a folder of its own
+  n=StrLen(abs);
+  if (n>2 && !StrICmp(abs+n-2,".Z")) abs[n-=2]=0;
+  if (n>3 && !StrICmp(abs+n-3,".HC")) abs[n-=3]=0;
+  st=StrLastOcc(abs,"/");
+  if (st && StrOcc(abs,'/')>1 && (!StrICmp(st,"/Run") || !StrICmp(st,"/Load"))) {
+    *st=0;
+    own=TRUE;
+  }
+  st=abs+3;
+  if (own && !StrNICmp(st,"Programs/",9)) st+=9;
+  res=CAlloc(3*StrLen(st)+8);
+  if (*abs!='C' && *abs!='c') {
+    StrPrint(res,"#%c-",*abs);
+    i=3;
+  }
+  for (s=st;*s;s++)
+    if ('A'<=*s<='Z' || 'a'<=*s<='z' || '0'<=*s<='9' || *s=='_') res[i++]=*s;
+    else if (*s=='/') res[i++]='-';
+    else {
+      StrPrint(res+i,"#%02X",*s);
+      i+=3;
+    }
+  if (!own) StrCpy(res+i,".HC");
+  Free(abs);
+  return res;
+}
+
+U8 *R3RegFile(U8 *prog,U8 *path)
+{//Where a program's setting is kept. NULL if the name isn't fit for one. It is compiled into the program,
+//so each has its own: one program could otherwise write code that runs as another
+  U8 *res=MStrPrint("~/Ring3/Reg/%s/%s.TXT",prog,path),*st;
+  for (st=res+StrLen(prog)+13;*st;st++)
     if (*st=='/') *st='-';
     else if (!('A'<=*st<='Z') && !('a'<=*st<='z') && !('0'<=*st<='9') && *st!='-' && *st!='_' &&
 	  (*st!='.' || StrCmp(st,".TXT"))) {
@@ -45,7 +79,7 @@ U8 *R3Quoted(U8 **_st)
   return res;
 }
 
-U0 R3RegsScan(U8 *file,U8 **_res,U8 **_paths,I64 depth)
+U0 R3RegsScan(U8 *prog,U8 *file,U8 **_res,U8 **_paths,I64 depth)
 {//One source, then those it includes. *_res: the text of the settings, *_paths: their names, one a line
   U8 *buf,*st,*path,*val,*name,*kept,*tmp,*dir;
   if (depth>8 || !FileFind(file,,FUF_Z_OR_NOT_Z) || !(buf=FileRead(file))) return;
@@ -53,7 +87,7 @@ U0 R3RegsScan(U8 *file,U8 **_res,U8 **_paths,I64 depth)
     st+=7;
     if (path=R3Quoted(&st)) {
       if (val=R3Quoted(&st)) {
-	if (name=R3RegFile(path)) {
+	if (name=R3RegFile(prog,path)) {
 	  if (FileFind(name) && (kept=FileRead(name))) {
 	    Free(val);
 	    val=kept;
@@ -79,7 +113,7 @@ U0 R3RegsScan(U8 *file,U8 **_res,U8 **_paths,I64 depth)
 	if (StrLastOcc(dir,"/")) *StrLastOcc(dir,"/")=0;
 	tmp=MStrPrint("%s/%s",dir,path);
 	name=ExtDft(tmp,"HC.Z");
-	R3RegsScan(name,_res,_paths,depth+1);
+	R3RegsScan(prog,name,_res,_paths,depth+1);
 	Free(name);
 	Free(tmp);
 	Free(dir);
@@ -93,8 +127,9 @@ U0 R3RegsScan(U8 *file,U8 **_res,U8 **_paths,I64 depth)
 U8 *R3Regs(U8 *src,U8 **_paths)
 {//RegDft in a source makes variables that the system keeps from one time to the next. Their text,
 //kept or as given there, goes in front of the program: it is compiled with it, for ring 3 too.
-  U8 *res=StrNew(""),*paths=StrNew(""),*tmp,*st;
-  R3RegsScan(src,&res,&paths,0);
+  U8 *res=StrNew(""),*paths=StrNew(""),*tmp,*st,*prog=R3ProgName(src);
+  R3RegsScan(prog,src,&res,&paths,0);
+  Free(prog);
   if (_paths) {
     tmp=CAlloc(StrLen(paths)+2);	//As a list: a zero after each, two at the end
     StrCpy(tmp,paths);
@@ -106,12 +141,24 @@ U8 *R3Regs(U8 *src,U8 **_paths)
   return res;
 }
 
-public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL)
+U0 R3NotesDel(CCmpNote *n)
+{
+  CCmpNote *n1;
+  for (;n;n=n1) {
+    n1=n->next;
+    Free(n->name);
+    Free(n->text);
+    Free(n);
+  }
+}
+
+public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL,CCmpNote **_notes=NULL)
 {//Compile src, with Ring3/Lib in front, to out (.BIN). The number of errors.
 //The compiler runs in ring 0. OPTf_NO_EXE keeps it from running anything in src while it compiles.
   U8 *abs=FileNameAbs(src),*to=FileNameAbs(out),*prj=MStrPrint("%s.PRJ",to),*regs=R3Regs(abs,_regs),
 	*dir=StrNew(abs),*was=DirCur,*st,*old_dir=Fs->cmp_dir;
   I64 res;
+  CCmpNote *old_notes=Fs->cmp_notes;
   if (StrLastOcc(dir,"/")) *StrLastOcc(dir,"/")=0;
   st=MStrPrint("#exe {Option(OPTf_HIGH_ADDR,ON);Option(OPTf_WARN_HEADER_MISMATCH,OFF);};\n"
 	"#define GR_WIDTH %d\n#define GR_HEIGHT %d\n#include \"::/System/Ring3/Lib\"\n"
@@ -122,6 +169,7 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL)
   FileWrite(prj,st,StrLen(st));
   Cd(dir);	//Its #includes are looked for next to it
   Fs->cmp_dir=dir;
+  Fs->cmp_notes=NULL;
   try
     res=Cmp(prj,,to);
   catch {
@@ -129,6 +177,9 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL)
     res=1;
   }
   Fs->cmp_dir=old_dir;
+  if (_notes) *_notes=Fs->cmp_notes;
+  else R3NotesDel(Fs->cmp_notes);
+  Fs->cmp_notes=old_notes;
   Cd(was);
   Del(prj,FALSE,FALSE,FALSE);
   Free(st);

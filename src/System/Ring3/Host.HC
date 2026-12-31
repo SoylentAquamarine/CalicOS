@@ -5,6 +5,8 @@
 //program is ever called from here, and every address it gives is checked. After anything that may
 //give up the turn, R3Arm comes before its memory is touched: another program's may be in place.
 
+#include "::/System/Network/Ssh/Sha256"
+
 class CR3Win
 {
   CDC	*dc;		//The last picture
@@ -12,6 +14,10 @@ class CR3Win
   U8	*regs;		//The settings it may keep, as a list
   U8	*nums;		//The file with its saved numbers, or NULL
   U8	*files;		//The folder for its files, or NULL
+  U8	*prog;		//Its name
+  CCmpNote *notes;	//What it asks for, and why
+  U8	hash[72];	//Of all its sources
+  I64	allow,noes;	//What it may do, a bit for each. How often the person said no
   U8	*parts;		//Its source's folder, to read from, if the program has it for itself; or NULL
   I64	menus,pushed;
   Bool	sound;		//It left a note on
@@ -224,8 +230,12 @@ I64 R3Reg(CR3Proc *p,I64 path,I64 val)
   I64 res=R3_EFAULT;
   if (st=R3Copy(p,path,64)) {
     if (w->regs && LstMatch(st,w->regs,LMF_EXACT)>=0 && (txt=R3Copy(p,val,1000))) {
-      name=R3RegFile(st);
+      name=R3RegFile(w->prog,st);
       R3DirMk("~/Ring3");
+      R3DirMk("~/Ring3/Reg");
+      *StrLastOcc(name,"/")=0;
+      R3DirMk(name);
+      name[StrLen(name)]='/';
       if (FileWrite(name,txt,StrLen(txt))) res=0;
       Free(name);
       Free(txt);
@@ -237,20 +247,16 @@ I64 R3Reg(CR3Proc *p,I64 path,I64 val)
 
 U8 *R3NumsFile(U8 *src)
 {//The file for the numbers that this program saves with SetNumPut. It can reach no other
-  U8 *abs=FileNameAbs(src),*st,*res;
-  if (StrFind(".HC",abs)) *StrFind(".HC",abs)=0;
-  for (st=abs+3;*st;st++)
-    if (!('A'<=*st<='Z') && !('a'<=*st<='z') && !('0'<=*st<='9')) *st='-';
-  res=MStrPrint("~/Ring3/Num/%s.TXT",abs+3);
-  Free(abs);
+  U8 *prog=R3ProgName(src),*res=MStrPrint("~/Ring3/Num/%s.TXT",prog);
+  Free(prog);
   return res;
 }
 
 U8 *R3NumsOld(U8 *file)
 {//The scores that these two saved among the system's settings, when they still ran in ring 0
   U8 *pre=NULL,*buf,*st,*end,*res=StrNew(""),*tmp;
-  if (StrFind("Games-Solitaire-",file)) pre="sol_";
-  else if (StrFind("Games-Minesweeper-",file)) pre="mines_";
+  if (StrFind("Games-Solitaire.",file)) pre="sol_";
+  else if (StrFind("Games-Minesweeper.",file)) pre="mines_";
   if (pre && FileFind("::/etc/Settings.TXT") && (buf=FileRead("::/etc/Settings.TXT"))) {
     for (st=buf;*st;st=end) {
       for (end=st;*end && *end!='\n';end++);
@@ -296,16 +302,8 @@ I64 R3Nums(CR3Proc *p,I64 user,Bool put)
 
 U8 *R3FilesDir(U8 *src)
 {//A program has one folder for its files, by its own name: Programs/Span/Run has ~/Ring3/Files/Span
-  U8 *abs=FileNameAbs(src),*st,*s,*res;
-  if (StrFind(".HC",abs)) *StrFind(".HC",abs)=0;
-  st=StrLastOcc(abs,"/");
-  if (st && (!StrICmp(st,"/Run") || !StrICmp(st,"/Load"))) *st=0;	//The folder's name
-  if (!StrNICmp(abs+3,"Programs/",9)) st=abs+12;
-  else st=abs+3;
-  for (s=st;*s;s++)
-    if (!('A'<=*s<='Z') && !('a'<=*s<='z') && !('0'<=*s<='9')) *s='-';
-  res=MStrPrint("~/Ring3/Files/%s",st);
-  Free(abs);
+  U8 *prog=R3ProgName(src),*res=MStrPrint("~/Ring3/Files/%s",prog);
+  Free(prog);
   return res;
 }
 
@@ -512,6 +510,8 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
   return res;
 }
 
+#include "::/System/Ring3/Allow"
+
 I64 R3Frame(CR3Proc *p,I64 user)
 {//Show its picture at the next refresh, and tell it about the window and the mouse
   CR3Win *w=p->win;
@@ -669,6 +669,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return cnts.jiffies;
     case R3S_PICK:
       return R3Pick(p,f[3],f[2],f[1]);
+    case R3S_NET:
+      return R3Net(p,f[3],f[2]);
     case R3S_FILE:
       return R3File(p,f[3],f[2],f[1]);
     case R3S_REG:
@@ -787,8 +789,9 @@ public I64 R3App(U8 *src)
   CR3Win *w;
   U0 (*old_draw)(CTask *task,CDC *dc);
   U8 *regs=NULL;
+  CCmpNote *notes=NULL;
   I64 res=R3_FAULTED;
-  if (!R3Make(src,out,&regs)) {
+  if (!R3Make(src,out,&regs,&notes)) {
     p=R3Load(bin);
     if (!p) "It can't start in ring 3: %s\n",src;
   }
@@ -797,6 +800,9 @@ public I64 R3App(U8 *src)
     w=CAlloc(sizeof(CR3Win));
     p->win=w;
     w->regs=regs;
+    w->prog=R3ProgName(src);
+    w->notes=notes;
+    R3Hash(w,src);
     w->nums=R3NumsFile(src);
     w->files=R3FilesDir(src);
     w->parts=R3PartsDir(src);
@@ -809,6 +815,7 @@ public I64 R3App(U8 *src)
     Fs->draw_it=old_draw;
     SettingsPop;
     if (w->sound) Snd;
+    R3NetEnd(Fs);
     ProgHelp;
     if (p->out_len) {
       StrUtil(p->out,SUF_REM_TRAILING);
@@ -821,10 +828,12 @@ public I64 R3App(U8 *src)
     Free(w->nums);
     Free(w->files);
     Free(w->parts);
+    Free(w->prog);
     R3ProcFree(p);
     Free(w);
   }
   Free(regs);
+  R3NotesDel(notes);
   Free(out);
   Free(bin);
   return res;

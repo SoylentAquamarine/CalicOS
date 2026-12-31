@@ -3333,6 +3333,13 @@ class CTaskDying
   I64	wake_jiffy;
 };
 
+public class CCmpNote	//Of a program for ring 3, while it is compiled
+{
+  CCmpNote *next;
+  I64	type,size;	//0: a source, text is all of it. 1: #needs, name is what and text is why
+  U8	*name,*text;
+};
+
 public class CTask //The Fs segment reg points to current CTask.
 {
   CTask *addr; //Self-addressed ptr
@@ -3416,6 +3423,7 @@ public class CTask //The Fs segment reg points to current CTask.
   I64	user_data;
   CR3Proc *r3_proc;	//The ring 3 program it runs, or NULL. New fields only at the end.
   U8	*cmp_dir;	//While it compiles a program for ring 3: the only folder that may use sources of
+  CCmpNote *cmp_notes;	//And what it is made of and asks for, last one first
 #assert !($$&7)
 };
 
@@ -4031,6 +4039,17 @@ public class CInsReg
 #define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
 #define R3S_TIME	0x1009	//The system's jiffies
 #define R3S_PICK	0x1008	//(header,lines,length of the lines): the number of the one chosen, or below 0
+#define R3S_NET		0x100B	//(what,CR3Net *): only with "#needs network" and the person's yes
+#define R3N_ASK		0	//May it? Asks the person now
+#define R3N_LOOKUP	1	//Name in buf: the address
+#define R3N_CONNECT	2	//Name in buf, and port: the connection's number
+#define R3N_SEND	3
+#define R3N_RECV	4	//How many bytes, 0 at the end, R3N_NONE if nothing came in ms
+#define R3N_CLOSE	5
+#define R3N_ERROR	6	//Why it went wrong, in words, to buf (size letters or fewer)
+#define R3N_NONE	-11
+#define R3N_MAX		8	//Connections of one program
+#define R3_EACCES	-13	//Not allowed
 #define R3S_FILE	0x100A	//(what,name,CR3File *): the files in the program's own folder
 #define R3F_FIND	0	//TRUE or FALSE, and its size, date and attributes
 #define R3F_READ	1	//At most size bytes to buf; gives how many
@@ -4072,6 +4091,12 @@ public class CR3Io	//R3S_FRAME: a picture for the program's window, and what goe
   U32	*full;			//Given: 0xRRGGBB of the dots that are 0x80 in buf, or NULL
   I64	theme;			//Another number when the theme's colors changed: see R3W_THEME
   Bool	color;			//The screen shows full color
+};
+
+public class CR3Net	//R3S_NET
+{
+  U8	*buf;
+  I64	size,ms,num,port;
 };
 
 public class CR3File	//R3S_FILE
