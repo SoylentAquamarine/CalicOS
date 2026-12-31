@@ -38,7 +38,7 @@ So the stars, the cats, the shapes and the fire are each written once. The cats 
 
 ## Order
 
-1. [ ] A way for a program to hand sound to the driver in pieces, ahead of time. Needed by everything below
+1. [x] A way for a program to hand sound to the driver in pieces, ahead of time. Needed by everything below. *`SoundStreamNew` in `Drivers/Sound.HC`, tried with four sound cards in QEMU by `tools/tests/stream_vm.py`: every sample arrives*
 2. [ ] Micromod, with the window: play, pause, next, list, volume
 3. [ ] The drawing part, with bars and stars, in the window and as a screen saver
 4. [ ] minimp3 in Calico C. **Calico C has no 32-bit `float`,** which minimp3 uses throughout: use F64. Results can then differ in the last digit, so compare with its test files within a small limit, not bit for bit. Leave its special processor versions out
