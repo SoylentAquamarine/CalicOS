@@ -168,12 +168,17 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
         UsbLock;
         if (usb_stor && !usb_stor->dead)
           ok=UsbScsi(usb_stor,cmd,10,0,FALSE);
-        //Many sticks don't know this command, and answer so. They have nothing waiting to be written
+        //Many sticks don't know this command, and say so (codes 20 and 24). Any other error counts
         if (!ok && usb_stor && !usb_stor->dead && usb_stor->ctl[76]==1) {
           MemSet(cmd,0,16); //REQUEST SENSE
           cmd[0]=3;
           cmd[4]=18;
-          if (UsbScsi(usb_stor,cmd,6,18,TRUE) && usb_stor->buf[2]&15==5) ok=TRUE;	//Illegal request
+          MemSet(usb_stor->buf,0,18);
+          if (UsbScsi(usb_stor,cmd,6,18,TRUE) && usb_stor->left<=4 && usb_stor->buf[0]&0x7F==0x70 &&
+                usb_stor->buf[2]&15==5 && (usb_stor->buf[12]==0x20 || usb_stor->buf[12]==0x24)) {
+            ok=TRUE;
+            UsbLog("USB disk: it doesn't know the flush command\n");
+          }
           MemSet(cmd,0,16);
         }
         if (ok && eject) {
@@ -258,6 +263,7 @@ public Bool DiskOffline(U8 l,Bool eject=FALSE)
         throw('Drv');
     }
     if (ok=DiskSync(bd,eject)) {
+      *disk_why=0;
       if (eject) bd->flags|=BDF_EJECTED;
       for (i=0;i<DRVS_NUM;i++) {
         d=&blkdev.drvs[i];

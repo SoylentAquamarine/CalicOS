@@ -1,4 +1,6 @@
-$WW,1$$FG,5$$TX+CX,"HolyC"$$FG$
+$WW,1$$FG,5$$TX+CX,"Calico C"$$FG$
+
+Calico C is the language of CalicOS. It is based on HolyC, the language Terry A. Davis made for TempleOS. Programs for HolyC run here with few changes or none. File names still end in $FG,2$.HC$FG$.
 
 * See $LK,"::/System/Help/CompilerOverview.DD"$.
 
@@ -219,7 +221,7 @@ $FG$$ID,-2$
 
 * Can't use $FG,2$<>$FG$ with $FG,2$#include$FG$, use $FG,2$""$FG$.
 
-* "$FG,2$$$$FG$" is an escape character.  Two dollar signs signify an ordinary $$.  See $LK,"DolDoc",A="FI:::/System/Help/DolDocOverview.DD"$.  In $FG,2$asm$FG$ or $LK,"HolyC",A="FI:::/System/Help/HolyC.DD"$ code, it also refers to the inst's address or the offset in a $FG,2$class$FG$ definition. 
+* "$FG,2$$$$FG$" is an escape character.  Two dollar signs signify an ordinary $$.  See $LK,"DolDoc",A="FI:::/System/Help/DolDocOverview.DD"$.  In $FG,2$asm$FG$ or Calico C code, it also refers to the inst's address or the offset in a $FG,2$class$FG$ definition. 
 
 * $FG,2$union$FG$ is more like a class, so you don't reference it with a $FG,2$union$FG$ label after you define it.  Some common unions are declared in $LK,"KernelA.HH",A="MN:U16"$ for 1,2,4 and 8 byte objects.  If you place a type in front of a union declaration, that is the type when used by itself.  See $LK,"::/Programs/Examples/SubIntAccess.HC"$. 
 

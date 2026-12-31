@@ -1,5 +1,8 @@
 $WW,1$$FG,5$$TX+CX,"Decisions Making CalicOS Simple"$
 $FG$
+
+$FG,8$Terry A. Davis wrote this page for TempleOS. It keeps his plans and opinions. CalicOS grew out of TempleOS and is different in places: it has a network, USB, full colour, larger screens and programs in ring 3. $FG$$LK,"Features",A="FI:::/System/Help/Features.DD"$$FG,8$ says what CalicOS has.$FG$
+
 Everybody is obsessed, Jedi mind-tricked, by the notion that when you scale-up, it doesn't get bad, it gets worse.  They automatically think things are going to get bigger.  Guess what happens when you scale down?  It doesn't get good, it gets better!
 
 I limited it to 100,000 lines of code, forever!  I never need a linker or make utility and I can use small labels.

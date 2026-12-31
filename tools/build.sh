@@ -259,6 +259,11 @@ mcopy -o -i "$IMG@@$((E_START*512))" "$W/kfinal.bin" ::/Kernel.BIN.C
 mmd -i "$IMG@@$((C_START*512))" ::/EFI ::/EFI/BOOT
 mcopy -i "$IMG@@$((C_START*512))" "$W/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
 # Both copies as they really are in the image. No other loader may be anywhere.
+# What people get: with the notices, and without the logs of this build or anything that was deleted.
+mcopy -o -i "$IMG@@$((C_START*512))" THIRD-PARTY.md ::/System/THIRD-PARTY.md
+mdel -i "$IMG@@$((C_START*512))" "::/Logs/*" 2>/dev/null || true
+mdel -i "$IMG@@$((E_START*512))" ::/TOSLOAD.TXT 2>/dev/null || true
+python3 -I tools/zero_free.py "$IMG" || { echo "the image could not be cleaned: see $W"; exit 1; }
 python3 -I tools/loader_file.py image "$IMG" "$W/BOOTX64.EFI" || { echo "the image is not good: see $W"; exit 1; }
 mv "$IMG" "$OUT/calicos-$NAME.raw"
 echo "== done: $OUT/calicos-$NAME.raw  (screens: $W/*.png)"

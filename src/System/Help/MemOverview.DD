@@ -1,8 +1,10 @@
 $WW,1$$FG,5$$TX+CX,"Memory Overview"$$FG$
 
-Paging is practically not used.  64-bit mode requires paging, however, so it is identity-mapped -- virtual identical to physical.  All tasks on all cores use the same page table map, just as though all addresses are physical addresses.  2Meg or 1Gig page table entries are used.  Nothing swaps to disk.
+Paging is practically not used.  64-bit mode requires paging, however, so it is identity-mapped -- virtual identical to physical.  All ring 0 tasks on all cores use the same page table map, just as though all addresses are physical addresses.  2Meg page table entries are used.  A program in ring 3 has a page table of its own: it can't touch the memory of the system or of other programs.  Nothing swaps to disk.
 
-In CalicOS, the lowest 2Gig of memory is called the $FG,2$code heap$FG$.  CalicOS's compiler always uses 32-bit signed relative JMP & CALL insts because 64-bit CALLs take two insts.  With signed +/- 32-bit values, code can only call a function within 2Gig distance.  Therefore, CalicOS keeps all code in the lowest 2Gig memory addresses including what would normally be called "the kernel".  Two Gig is plenty for code, don't worry.
+In CalicOS, the lowest 2Gig of memory is called the $FG,2$code heap$FG$.  $LK,"MAlloc",A="MN:MAlloc"$() takes its memory there, for code and for data.  CalicOS's compiler always uses 32-bit signed relative JMP & CALL insts because 64-bit CALLs take two insts.  With signed +/- 32-bit values, code can only call a function within 2Gig distance.  Therefore, CalicOS keeps all code in the lowest 2Gig memory addresses including what would normally be called "the kernel".  Two Gig is plenty for code, don't worry.
+
+Memory above 2Gig is a pool of its own, $LK,"sys_high_bp",A="MN:sys_high_bp"$.  You get some only if you ask for it with $LK,"MAllocHigh",A="MN:MAllocHigh"$().  Use it for large data.  Don't use it for code, for stacks or for memory that a device reads or writes by itself.  The disk cache is there, and the memory of $LK,"programs in ring 3",A="FI:::/System/Help/Programs.DD"$, up to 4Gig for each.  If there is no memory above 2Gig, MAllocHigh() takes it from below.  Safe mode uses 128Meg and nothing above 2Gig.
 
 You can create new, independent heaps using $LK,"HeapCtrlInit",A="MN:HeapCtrlInit"$().  Then, use the $LK,"CHeapCtrl",A="MN:CHeapCtrl"$ as the 2nd arg to $LK,"MAlloc",A="MN:MAlloc"$().  See $LK,"HeapLog",A="MN:HeapLog"$() for an example.
 
@@ -10,7 +12,7 @@ Memory alloced by a task will be freed when the task is killed.  The $LK,"Adam T
 
 All of the regular page tables are marked, "cached".  When accessing hardware, however, you need uncached page table.  The lowest 4Gig addresses have an alias to access hardware located toward the top of mapped space, $FG,2$0x$TX,"01AA000000",D="DD_UNCACHED_ALIAS"$$FG$.  See $LK,"dev.uncached_alias",A="FF:::/System/Kernel/KMain.HC,dev.uncached_alias"$.
 
-During an extended powered-on session of CalicOS, in theory, memory will become fragmented, requiring a reboot.  It has never happens to me.
+During an extended powered-on session of CalicOS, in theory, memory will become fragmented, requiring a reboot.  It has never happened to me.
 
 See $LK,"MemRep",A="MN:MemRep"$() and $LK,"::/Programs/Examples/MemDemo.HC"$.
 
@@ -27,29 +29,31 @@ $FG,2$ 0x00$TX,"00097000",D="DD_MP_VECT"$- 0x00$TX,"00097030",D="DD_MP_VECT_END"
 $FG,2$~0x000009F000- 0x000009FFFF$FG$ Extended BIOS data area.
 $FG,2$ 0x00000A0000- 0x00000BFFFF$FG$ VGA graphics mem with alias at $LK,"text",A="MN:text"$.vga_alias.
 $FG,2$ 0x00$TX,"00100000",D="DD_SYS_FIXED_AREA_BASE"$- 0x00$TX,"00101FFF",D="DD_SYS_FIXED_AREA_END"$$FG$ $LK,"CSysFixedArea",A="MN:CSysFixedArea"$ for misc.
-$FG,2$ 0x00$TX,"0010F000",D="DD_MEM_HEAP_BASE"$- 0x00$TX,"7FFFFFFF",D="DD_MEM_HEAP_LIMIT"$$FG$ Code Heap mem.
+$FG,2$ 0x00$TX,"0010F000",D="DD_MEM_HEAP_BASE"$- 0x00$TX,"7FFFFFFF",D="DD_MEM_HEAP_LIMIT"$$FG$ Code Heap mem, as far as there is memory.
 
 $FG,2$ 0x00E0000000- 0x00FFFFFFFF$FG$
-$ID,2$32-bit devices could alloc memory at 0xF0000000 going up, but this is wrong, since some PCs already have devices at 0xF0000000.  No PCI devices are supported, so $LK,"Mem32DevAlloc",A="MN:Mem32DevAlloc"$() flaws are not an issue.
+$ID,2$32-bit devices could alloc memory at 0xF0000000 going up, but this is wrong, since some PCs already have devices at 0xF0000000.  The drivers use the addresses that the firmware gave the devices, so $LK,"Mem32DevAlloc",A="MN:Mem32DevAlloc"$() is not used.
 $ID,-2$
 $FG,2$ 0x0080000000-~0x00DFFFFFFF$FG$
 $FG,2$ 0x0100000000-~0x$TX,"01A9FFFFFF",D="DD_PHYSICAL_SPACE_END"$$FG$
-$ID,2$Data Heap mem.  (The physical memory that exists in this range is data heap.)
+$ID,2$High mem for $LK,"MAllocHigh",A="MN:MAllocHigh"$(), as far as there is memory.
 $ID,-2$
 $FG,2$ 0x$TX,"01AA000000",D="DD_UNCACHED_ALIAS"$- 0x$TX,"02A9FFFFFF",D="DD_MAPPED_SPACE_END"$$FG$
 $ID,2$Uncached alias of first 4Gig.  (For 32-bit device access.)
 $ID,-2$
 $FG,2$             - 0x$TX,"02A9FFFFFF",D="DD_MAPPED_SPACE_END"$$FG$
-$ID,2$64-bit devices are alloced with $LK,"Mem64DevAlloc",A="MN:Mem64DevAlloc"$() counting bwd, but no PCI devices are actually supported$WW,0$.
+$ID,2$64-bit devices are alloced with $LK,"Mem64DevAlloc",A="MN:Mem64DevAlloc"$() counting bwd.$WW,0$
 $ID,-2$
 
 
-$WW,1$* Note: There is a break in the data-heap block pool.  This has no effect except the obvious effect that fragmentation has on contiguous requests.  I can $LK,"MAlloc",A="MN:MAlloc"$() an 8Gig chunk on my 12Gig machine.  I can $LK,"MAlloc",A="MN:MAlloc"$() an 32Gig chunk on my 64Gig machine.  
+$WW,1$* Note: Memory has holes that the firmware keeps for itself or for devices.  A single request must fit between two holes.
 
-* Note: For systems with less than 2Gig RAM, the code and data heap block pools are the same.  For systems with 2-4Gig of RAM, the code heap is 1/4 of the total.  See $LK,"BlkPoolsInit",A="MN:BlkPoolsInit"$().
+* Note: About in the Control Panel shows how much memory is used, below and above 2Gig.  $LK,"BlkPoolsInit",A="MN:BlkPoolsInit"$() shares it out at start-up.
 
 
 $FG,5$$TX+CX,"History"$$FG$
+
+$FG,8$Terry A. Davis wrote this part about TempleOS.$FG$
 
 In 2003, I wanted to make a no-paging ring-0-only 64-bit operating system for super speed with simplicity and full access.  With paging, every memory request requires 5 accesses -- it must access the address itself, 4K, 2Meg, 1Gig, and 512Gig page tables, but the CPU's translation look-aside buffer mostly removes the penalty for using paging.  So, I did not want to use paging, but long mode requires it.  I did the next best thing -- I identity-mapped everything and achieved the simplicity I was after with subtle performance boosts, not wasting time changing address maps.  And, I look forward to the day I command Intel to make an optimized no-paging long mode.
 

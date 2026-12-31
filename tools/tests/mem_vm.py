@@ -205,11 +205,13 @@ def test(image, name, memory, key, cut):
             gdb.run_to(0x7C20 + entry)  # EIP counts from behind the file header of the kernel at 0x7C00
             holes(gdb, name.startswith("twice"))
             gdb.close()
-        said, end = b"", time.time() + 60
+        said, begun = b"", time.time()  # A busy PC once needed more than 60 s
+        end = begun + 240
         while time.time() < end and not said:
             time.sleep(1)
             vm.monitor("info status")  # see slot_vm.start
             said = sv.run("mtype", "-i", c, "::/Logs/Mem.TXT", ok=False)
+        print(f"{name}: the desktop spoke after {time.time() - begun:.0f} s", flush=True)
         for low, high in HOLES if cut else ():
             path = vm.dir / "hole"
             path.unlink(missing_ok=True)

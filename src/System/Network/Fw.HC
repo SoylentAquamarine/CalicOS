@@ -10,7 +10,7 @@
 //
 //RULES are in ::/etc/Firewall.TXT, one a line. The file is read as text and never run:
 //  allow udp dns 53 Look up names
-//  allow tcp 10.0.0.154 8080 Test page on the laptop
+//  allow tcp 10.77.0.154 8080 A test page
 //  allow any 10.77.0.0/24 Private test network
 //protocol: tcp, udp, icmp or any. Address: a number address, a range with /bits, or one of the
 //words dns (our name servers), gateway (our router) or lan (our own network). Port: 1 to 65535,
@@ -389,8 +389,8 @@ Bool FwTestParse()
   bad+=FwParseLine("allow web 10.0.0.5",&r);		//No such protocol
   bad+=FwParseLine("deny tcp 10.0.0.5",&r);		//Only "allow" exists
   bad+=FwParseLine("allow tcp example.com 80",&r);	//Names can be made to point elsewhere
-  bad+=!FwParseLine("allow tcp 10.0.0.154 8080 Test page",&r);
-  bad+=r.port!=8080 || r.ip!=0x0A00009A || StrCmp(r.why,"Test page");
+  bad+=!FwParseLine("allow tcp 10.77.0.154 8080 Test page",&r);
+  bad+=r.port!=8080 || r.ip!=0x0A4D009A || StrCmp(r.why,"Test page");
   return !bad;
 }
 

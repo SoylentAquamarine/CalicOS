@@ -14,7 +14,8 @@ class Version(unittest.TestCase):
         self.assertRegex(version, rb"^\d+\.\d+\.\d+$")
         self.assertRegex(re.search(rb'calicos_build\[16\]="(.*?)"', kernel)[1], rb"^(, build \d+)?$")
         for path in (ROOT / "src").rglob("*"):
-            if path.is_file() and path.suffix in (".HC", ".HH", ".DD"):
+            # HomeSys.HC in the root is shared by both systems of a computer, so it can't change yet (test_root_files.py)
+            if path.is_file() and path.suffix in (".HC", ".HH", ".DD") and path != ROOT / "src/HomeSys.HC":
                 self.assertIsNone(re.search(rb"CalicOS V?\d+\.\d+\.\d+", path.read_bytes()), path)
         for name in ("README.md", "docs/index.html"):
             said = re.findall(rb"[Vv]ersion (\d+\.\d+\.\d+)", (ROOT / name).read_bytes())
