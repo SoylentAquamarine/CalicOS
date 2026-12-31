@@ -70,6 +70,14 @@ U0 NetBootNote()
     Free(old);
 }
 
+U0 NetBootNoteTry()
+{//Memory can be full just now. Uncaught, that stopped the whole machine: the note waits a turn.
+  try
+    NetBootNote;
+  catch
+    Fs->catch_except=TRUE;
+}
+
 U0 NetBootTask(I64 dummy=0)
 {
   Bool time_set=FALSE;
@@ -80,14 +88,14 @@ U0 NetBootTask(I64 dummy=0)
   NetUp;
   if (net_boot_ssh)
     ExePutS("SshStart;");
-  NetBootNote;
+  NetBootNoteTry;
   while (TRUE) {	//Keep the note current: the address may come later. BootLog writes it.
     if (!time_set && time_tries<6 && net.ip) {	//The clock, once, when there is an address
       time_tries++;
       time_set=NetTime(TRUE);
     }
     Sleep(10000);
-    NetBootNote;
+    NetBootNoteTry;
   }
 }
 
