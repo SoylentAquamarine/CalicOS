@@ -147,11 +147,19 @@ U0 Full(U8 l,U8 *fs,I64 big)
   Say(st,Is(N(l,"Photos/In.TXT"),3000,5) && Is(N(l,"Src"),70000,4) && Is(N(l,"Fill0"),1<<20,9));
 }
 U0 Merge(U8 l)
-{//Three neighbours go, the middle one last: their room is one piece again. Not all of Fill0's:
-//the folder grows too
+{//Three neighbours go, the middle one last: their room is one piece again. The folder
+//grows first: in between it would settle between two of them
   I64 i;
   U8 n1[STR_LEN];
   Del(N(l,"Fill0"));
+  for (i=0;i<40;i++) {
+    StrPrint(n1,"%c:/T%d",l,i);
+    Put(n1,1,i);
+  }
+  for (i=0;i<40;i++) {
+    StrPrint(n1,"%c:/T%d",l,i);
+    Del(n1);
+  }
   Put(N(l,"G1"),300000,1);
   Put(N(l,"G2"),300000,2);
   Put(N(l,"G3"),300000,3);
