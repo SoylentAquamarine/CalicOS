@@ -849,6 +849,37 @@ I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
   return res;
 }
 
+Bool R3HelpLine(U8 *line)
+{//Help; and Man("Dir"); typed in a command line: the system opens the page, as it does for F1. Only these
+//words, so a line can't make it open anything else. FALSE: an ordinary line
+  U8 name[64],*st=line,*s;
+  I64 i=0;
+  Bool own,man=FALSE;
+  while (*st==CH_SPACE) st++;
+  if (!StrNCmp(st,"Man(\"",5)) {
+    man=TRUE;
+    for (st+=5;('A'<=*st<='Z' || 'a'<=*st<='z' || '0'<=*st<='9' || *st=='_') && i<63;st++) name[i++]=*st;
+    if (!i || StrNCmp(st,"\")",2)) return FALSE;
+    st+=2;
+  } else if (!StrNCmp(st,"Help",4)) st+=4;
+  else
+    return FALSE;
+  name[i]=0;
+  while (*st==CH_SPACE) st++;
+  if (*st++!=';') return FALSE;
+  while (*st==CH_SPACE) st++;
+  if (*st) return FALSE;
+  if (man) s="Man";
+  else s="Help";
+  if (ShellName(Fs,s)) return FALSE;	//The person made one
+  if (!man) Help;
+  else if (ShellName(Fs,name,&own) && own) "%s was made in this window.\n",name;
+  else if (!HashFind(name,Fs->hash_table,HTT_DEFINE_STR|HTT_GLBL_VAR|HTT_FUN|HTT_CLASS) || !Man(name))
+    "There is nothing about %s.\n",name;
+  else if (!ShellName(Fs,name)) "%s isn't there for lines in ring 3.\n",name;
+  return TRUE;
+}
+
 I64 R3Line(CR3Proc *p)
 {//The next line of a command line that compiles. Where it starts, 0 at the end
   CR3Win *w=p->win;
@@ -874,7 +905,7 @@ I64 R3Line(CR3Proc *p)
     dir=StrNew(w->cwd);
     Fs->cmp_keep=p->kstk;	//See CmpDeep
     i=FALSE;
-    if (!end && *line && !R3MakeLine(line,dir,out)) i=TRUE;
+    if (!end && *line && !R3HelpLine(line) && !R3MakeLine(line,dir,out)) i=TRUE;
     Fs->cmp_keep=TRUE;
     if (i) {
       res=R3LoadMore(p,bin);
