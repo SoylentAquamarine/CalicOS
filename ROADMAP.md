@@ -100,7 +100,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] Selecting text by dragging the mouse, in the terminal, the editor and other documents (30 Dec, in QEMU)
    - [~] Tools > Options in every window: background colour, font, font size and so on. Colours, text size and "Use for New Windows" (kept after a restart) work in QEMU since 30 Dec. Fonts: bold or light letters, one choice for all windows (30 Dec, in QEMU)
    - [x] Start to an empty desktop: the CalicOS Tools window opens only when someone opens it
-   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (works in QEMU with BIOS and UEFI start-up; not yet seen on the HP or the MacBook)
+   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (on the MacBook it goes away after a second and a half; cause found and repaired on a branch). With it a clearer start menu and a small progress bar: [docs/START-UP.md](docs/START-UP.md)
    - [ ] Right-click context menus (Steve, 29 Dec): desktop, icons, title bars and taskbar open in QEMU; window commands and the terminal's own menu work too
    - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
    - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; since 30 Dec its files, functions, menus and help page too
@@ -449,7 +449,7 @@ Sizes were counted on 30 December 2026 and are rough.
 
 ### Fun from the first minute
 
-Steve, 30 December 2026: someone puts CalicOS on an older computer and should enjoy it straight away, also when they don't write programs. Terry's games are the start. Three small things to add, all chosen by Steve, in this order:
+Steve, 30 December 2026: someone puts CalicOS on an older computer and should enjoy it straight away, also when they don't write programs. Terry's games are the start. Small things to add, all chosen by Steve, in about this order:
 
 1. [ ] **Music player** (Micromod for MOD files, minimp3 for people's own MP3s, our own window). Visualizers that are also the screen savers. Plan in [docs/MUSIC-PLAYER.md](docs/MUSIC-PLAYER.md). Play, pause, next, a list, volume, and the notes or a level meter moving with the music. It goes on playing while other windows are used
    - A few songs come with it, **only ones whose makers allow it:** public domain, CC0 or CC BY, with the maker's name in the list. On [The Mod Archive](https://modarchive.org/) most songs don't say, and then they can't come with CalicOS. This [collection](https://computermouth.itch.io/big-mod-music-pack) has 700 that do
@@ -460,12 +460,21 @@ Steve, 30 December 2026: someone puts CalicOS on an older computer and should en
    - Off until someone opens it, and the firewall only opens the one connection it makes
    - What comes in is shown as plain text only. CalicOS documents can hold commands and links that run something, so nothing from the chat may ever be read as one. Test it with damaged and hostile lines
    - Some internet providers' addresses need an account with a password there. Those people have to wait for TLS
+4. [ ] **Solitaire and Minesweeper** (written, Steve, 30 December 2026). The two everybody knows. The rules are free for anyone; the card backs, pictures and sounds of Windows are not, so we draw our own. A calico cat on the back of the cards
+   - Solitaire: drag cards, double-click to put one away, undo, draw one or three, and cards that bounce when you win
+   - Minesweeper: three sizes, right-click for a flag, a clock, best times, and a first click that is always safe
+5. [ ] **The desktop cat** (written, Steve). A small calico, drawn in the style of the logo. It runs after the pointer, climbs onto windows, walks along the top, sits there and purrs, falls asleep, and jumps down, also when its window is closed or moved. Steve had one years ago that did this
+   - Drawn by us from nothing. The old cat programs' pictures aren't copied, and neither is the name Felix, which belongs to others
+   - It never takes a click meant for something else, uses hardly any processor time, and goes away with one click. Purring can be switched off. Off or on at the first start: Steve chooses
+6. [ ] **Eyes that follow the pointer** (written, Steve), like xeyes on the first Linux desktops. An evening's work, and a good first example program
+7. [ ] **News reader, for RSS** (written, Steve: "a very simple thing"). A list of feeds, a list of headlines, and the text. The reading is simple. **Nearly all feeds need a secure connection, so it waits for TLS (16)**. Text and links only: nothing from a feed may run
+8. [ ] **Weather** (written, Steve). Today and the next days for a place you type in. Never look up where someone is without asking. Also waits for TLS
 
 ## Programs to write
 
 Steve, 30 December 2026: programs we write ourselves in Calico C, from the start, because that is easier or more fun than converting one. Programs that already have their own item, such as the browser, email and the editor, stay there.
 
-- [ ] **Screen savers** and **chat over IRC:** see [Fun from the first minute](#fun-from-the-first-minute).
+- [ ] **Screen savers, chat over IRC, Solitaire, Minesweeper, the desktop cat, eyes, news and weather:** see [Fun from the first minute](#fun-from-the-first-minute).
 - [ ] **Atari 2600 emulator.** CalicOS is taking the place of Steve's Batocera game box, so it should be fun to use. The console is three chips: a small processor (6507), the picture and sound chip (TIA), and a chip with 128 bytes of memory, timers and the joystick ports (RIOT). The best-known emulator, [Stella](https://github.com/stella-emu/stella), is large and in C++, so writing our own is less work than converting it
   1. [ ] The processor, checked with free 6502 test programs
   2. [ ] The picture, drawn line by line at the right moment. This is the hard part: games change the picture while it is being drawn
