@@ -26,6 +26,18 @@ F64 cat_last=0,cat_since=0;		//When it last moved; since when it rests
 I64 cat_do=CATD_FALL,cat_dir=1,cat_size=1;
 I64 cat_ms_x=0,cat_ms_y=0;		//The pointer when it fell asleep
 CTask *cat_wall=NULL;			//The window it climbs
+Bool cat_lift=FALSE;			//The Start menu is open: it stands on that too
+I64 cat_lift_l=0,cat_lift_r=0,cat_lift_t=0;
+
+Bool CatLift(I64 l,I64 r,I64 t)
+{//The desktop says where the open Start menu is. TRUE: the cat is on it or on its way up, so it
+//is drawn after the menu.
+  cat_lift=TRUE;
+  cat_lift_l=l;
+  cat_lift_r=r;
+  cat_lift_t=t;
+  return cat_on && l<=cat_x<r && cat_y>=t;
+}
 
 Bool CatPlace(CTask *task,CCatPlace *p)
 {//A window it can climb: with a frame, shown, and room for a cat on top
@@ -69,6 +81,10 @@ I64 CatGround(I64 x,I64 y,CTask **_on=NULL)
     }
     task=task->next_task;
   }
+  if (cat_lift && cat_lift_l<=x<cat_lift_r && y<=cat_lift_t<best) {
+    best=cat_lift_t;
+    on=NULL;
+  }
   if (_on)
     *_on=on;
   return best;
@@ -109,6 +125,18 @@ U0 CatStep(F64 dt)
   CTask *on,*up;
   CCatPlace p;
   Bool climb=FALSE,wall;
+  if (cat_lift && cat_lift_l<=cat_x<cat_lift_r && cat_y>=cat_lift_t) {
+    if (cat_y>cat_lift_t) {		//Up with the menu, in a quarter of a second
+      cat_do=CATD_FALL;
+      cat_vx=cat_vy=0;
+      cat_y-=4*(WinAreaBot*FONT_HEIGHT-cat_lift_t)*dt;
+    }
+    if (cat_y<=cat_lift_t) {		//There it waits: beside the menu it would hide words
+      cat_y=cat_lift_t;
+      CatRest;
+    }
+    return;
+  }
   if (cat_do==CATD_CLIMB) {
     if (!CatPlace(cat_wall,&p)) {
       cat_do=CATD_FALL;			//Closed, or moved to where it can't go
@@ -379,7 +407,7 @@ U0 CatInit()
     t->save=&CatAway;		//No page and no panel: a click calls this
     t->there=&CatThere;
   }
-  CatSet(SetNum("cat",0,0,1));
+  CatSet(SetNum("cat",1,0,1));	//On, but whoever sent it away has a 0 saved
 }
 CatInit;
 SettingAdd("Desktop cat","A small calico that runs after the pointer",&CatPic,&CatOpen,&CatStatus);

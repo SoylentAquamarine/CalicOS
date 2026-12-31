@@ -701,6 +701,10 @@ U0 WinFrameDraw(CTask *task)
   I64 pl,pr,pt,pb,sx,sy,w,h,c,bx,i,n,y0;
   I64 old_flags=GetRFlags;
   U8 st[STR_LEN],top[STR_LEN],tt[STR_LEN];
+  if (task->win_left<=WinAreaLeft+1 && WinAreaRight-wf_rgt<task->win_right<WinAreaRight) {
+    WinHorz(task->win_left,WinAreaRight-wf_rgt,task);	//As wide as the screen: with its scroll bar
+    return;
+  }
   if (desk_side>=2) {	//A taskbar at the side: beside it, not over it
     pl=task->win_left;
     pr=task->win_right;

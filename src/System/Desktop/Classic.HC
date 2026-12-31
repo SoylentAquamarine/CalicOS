@@ -1156,6 +1156,7 @@ U0 CDPanels(CTask *task,CDC *d)
 
 U0 CDTopDraw(CDC *d)
 {//In front of all the windows
+  Bool lift;
   if (cdOff) {
     CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,BLACK);
     CDLabel(d,(GR_WIDTH-CDWidth("It's now safe to turn off"))/2,GR_HEIGHT/2-24,
@@ -1163,9 +1164,12 @@ U0 CDTopDraw(CDC *d)
     CDLabel(d,(GR_WIDTH-CDWidth("your computer."))/2,GR_HEIGHT/2+4,"your computer.",BROWN);
     return;
   }
-  CatDraw(d);
+  cat_lift=FALSE;
+  lift=cdMenu && !desk_side && CatLift(SMX,SMX+SM_W-8,SMTop);
+  if (!lift) CatDraw(d);
   if (cdTop) CDPanels(wmTopTask,d);
   if (cdMenu) SMDraw(d);
+  if (lift) CatDraw(d);
   if (cdShut) SDDraw(d);
   if (!cdMenu && !cdShut) CDTrayTop(d);
   CDBarGhost(d);
