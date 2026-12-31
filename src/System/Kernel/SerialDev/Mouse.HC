@@ -234,6 +234,98 @@ U0 MsHardSetPost()
       }
 }
 
+//VMware's own mouse: the pointer moves freely in and out of the virtual machine's window. VMware,
+//QEMU and others with VMware's "back door" have it. It tells the position (0 to 65535 both ways)
+//and buttons, and also sends a PS/2 packet without meaning each time so that the mouse interrupt
+//comes. The back door is port 0x5658 with a magic number in EAX. A real computer isn't asked.
+#define VMM_MAGIC	0x564D5868
+#define VMM_DATA	39
+#define VMM_STATUS	40
+#define VMM_COMMAND	41
+
+asm {
+_VMM_CALL::
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RSI
+	PUSH	RDI
+	MOV	RAX,VMM_MAGIC
+	MOV	RCX,U64 SF_ARG1[RBP]
+	MOV	RBX,U64 SF_ARG2[RBP]
+	MOV	RDX,0x5658
+	XOR	RSI,RSI
+	XOR	RDI,RDI
+	IN	EAX,DX
+	MOV	RSI,U64 SF_ARG3[RBP]
+	MOV	U32 [RSI],EAX
+	MOV	U32 4[RSI],EBX
+	MOV	U32 8[RSI],ECX
+	MOV	U32 12[RSI],EDX
+	POP	RDI
+	POP	RSI
+	POP	RBP
+	RET1	24
+}
+_extern _VMM_CALL U0 VmmCall(I64 cmd,I64 arg,U32 *res);
+
+Bool vmm_on=FALSE;
+I64 vmm_x=0,vmm_y=0,vmm_time=0,vmm_events=0; //vmm_events: for tests
+
+U0 VmmStart()
+{//After the PS/2 mouse, which it needs for its interrupt
+  U32 r[4];
+  CRAXRBCRCXRDX id;
+  vmm_on=FALSE;
+  CPUId(1,&id);
+  if (!Bt(&id.rcx,31)) return;	//Not in a virtual machine
+  VmmCall(10,~0,r);		//Is there a back door? (Its version)
+  if (r[1]!=VMM_MAGIC) return;
+  VmmCall(VMM_COMMAND,0x45414552,r);	//Turn it on. It answers with its version
+  VmmCall(VMM_STATUS,0,r);
+  if (!(r[0]&0xFFFF) || r[0]>>16==0xFFFF) return;
+  VmmCall(VMM_DATA,1,r);
+  if (r[0]!=0x3442554A) return;
+  VmmCall(VMM_COMMAND,0x53424152,r);	//Positions, please, not movements
+  vmm_x=vmm_y=0;
+  vmm_on=TRUE;
+}
+
+U0 VmmPoll()
+{
+  U32 r[4];
+  I64 n,x,y,z,b,most=64;
+  while (most--) {
+    VmmCall(VMM_STATUS,0,r);
+    if (r[0]>>16==0xFFFF) {	//It lost count. Start again
+      VmmStart;
+      return;
+    }
+    n=r[0]&0xFFFF;
+    if (n<4) return;
+    VmmCall(VMM_DATA,4,r);
+    vmm_events++;
+    vmm_time=GetTSC;
+    b=r[0];
+    x=r[1];
+    y=r[2];
+    z=r[3]&255;
+    if (z>127) z-=256;
+    ms_hard.bttns[2]=b>>3&1;
+    if (b&0x10000) {		//A movement all the same
+      if (x>I32_MAX) x-=0x100000000;
+      if (y>I32_MAX) y-=0x100000000;
+      MsSet(ClampI64(ms.pos.x+x,0,gr_width-1),ClampI64(ms.pos.y+y,0,gr_height-1),
+	    ms.pos.z+z,b>>5&1,b>>4&1);
+    } else if (x!=vmm_x || y!=vmm_y) {
+      vmm_x=x;
+      vmm_y=y;
+      MsSet((ClampI64(x,0,65535)*gr_width)>>16,(ClampI64(y,0,65535)*gr_height)>>16,
+	    ms.pos.z+z,b>>5&1,b>>4&1);
+    } else			//Only a button or the wheel
+      MsSet(,,ms.pos.z+z,b>>5&1,b>>4&1);
+  }
+}
+
 U0 MsHardHndlr()
 {
   I64 i,dx,dy,dz;
@@ -245,6 +337,13 @@ U0 MsHardHndlr()
   for (i=0;i<ms_hard.pkt_size;i++)
     if (!FifoU8Rem(ms_hard.fifo2,&ms_buf[i]))
       ms_buf[i]=0;
+
+  if (vmm_on) {//Its packets have no meaning. Others can still move the pointer, not press
+    if (ms_buf[1]<=1 && !ms_buf[2] && !ms_buf[3] &&
+	  GetTSC<vmm_time+cnts.time_stamp_freq>>2)
+      return;
+    ms_buf[0]=ms_buf[0]&~7|ms_hard.bttns[0]|ms_hard.bttns[1]<<1|ms_hard.bttns[2]<<2;
+  }
 
   ms_hard.bttns[0] = ms_buf[0] & 1;
   ms_hard.bttns[1] = (ms_buf[0] & 2) >> 1;
@@ -308,6 +407,7 @@ Bool MsHardDrvrInstall(I64 dummy=0) //can be spawned
   KbdMsRst;
   ms_hard.install_attempts++;
   ms_hard.installed=ms_hard.evt=i;
+  if (i) VmmStart;
   ms_hard.install_in_progress=FALSE;
   return ms_hard.installed;
 }
@@ -341,6 +441,7 @@ U0 KbdMsHndlr(Bool poll_kbd,Bool poll_ms)
     else {
       while (FifoU8Cnt(kbd.fifo2))
 	KbdHndlr;
+      if (vmm_on && ms_hard.installed) VmmPoll;
       while (FifoU8Cnt(ms_hard.fifo2))
 	if (ms_hard.installed)
 	  MsHardHndlr;
