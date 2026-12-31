@@ -1351,6 +1351,21 @@ U0 CDContextRun(I64 icon,I64 item)
   }
 }
 
+U0 CDBootTime(I64 took)
+{//For the next start's progress bar (BootBarRead in Kernel/Display.HC). Only when it changed by
+//more than a tenth: a USB stick isn't written at every start.
+  U8 *st,buf[32];
+  I64 old=0;
+  if (FileFind("::/etc/StartTime.TXT") && (st=FileRead("::/etc/StartTime.TXT"))) {
+    old=Str2I64(st);
+    Free(st);
+  }
+  if (AbsI64(took-old)*10>old) {
+    StrPrint(buf,"%d\n",took);
+    FileWrite("::/etc/StartTime.TXT",buf,StrLen(buf));
+  }
+}
+
 U0 ClassicDesk()
 {
   I64 x,y,msg,n,i;
@@ -1372,6 +1387,13 @@ U0 ClassicDesk()
   wmTopDraw=&CDTopDraw;
   Fs->draw_it=&CDDraw;
   try {
+    for (i=0;i<100 && !desktop_drawn;i++)
+      Sleep(50);
+    if (boot_took) {
+      i=boot_took;
+      boot_took=0;
+      CDBootTime(i);
+    }
     while (TRUE) {
       if (cdBinLook) {
         cdBinLook=FALSE;

@@ -41,6 +41,6 @@ Today: five small lines at the top left, under technical text about the boot lis
 | Command line | Command line: for experts |
 
 - [ ] The numbers keep their meaning, or the scripts and tests that press them change too
-- [ ] The old BIOS menu gets the same words. It has less room, so plainer looks are fine
+- [x] The old BIOS menu gets the same words. It has less room, so plainer looks are fine
 
 **Finished when** a video of the HP and one of the MacBook show menu, cats, desktop, and nothing else.

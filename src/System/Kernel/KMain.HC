@@ -81,7 +81,8 @@ U0 SysGrInit()
     OutU8(VGAP_IDX,VGAR_MAP_MASK);
     OutU8(VGAP_DATA,0x0F);
     if (gr_width==640 && gr_height==480)
-      MemSet(text.vga_alias,0,gr_width*gr_height>>3);
+      if (!BootEfi)	//Else it is a strip of the start-up picture
+	MemSet(text.vga_alias,0,gr_width*gr_height>>3);
     else //Larger than VGA memory (UEFI only): the raw text planes go to RAM instead
       text.vga_alias=CAlloc(gr_width*gr_height>>3);
     text.raw_scrn_image=CAlloc(gr_width*gr_height/8);
@@ -140,6 +141,18 @@ U0 Reboot()
   SysHlt;
 }
 
+U0 BootBarRead()
+{//The last good start, in thousandths of a second (Desktop/Classic.HC writes it)
+  U8 *st;
+  I64 n;
+  if (!boot_bar_s || !FileFind("::/etc/StartTime.TXT")) return;
+  if (st=FileRead("::/etc/StartTime.TXT")) {
+    n=Str2I64(st);
+    if (1000<=n<=600000) boot_bar_len=n*JIFFY_FREQ/1000;
+    Free(st);
+  }
+}
+
 U0 KMain()
 {//Continued from $LK,"KStart64.HC",A="FF:::/System/Kernel/KStart64.HC,I32 &KMain"$
   CBlkDev *bd;
@@ -185,6 +198,7 @@ U0 KMain()
   "DskChg(':');\n";
   DskChg(':');
   SlotStart;
+  BootBarRead;
   #exe {
     StreamPrint("HomeSet(\"%s\");\n"
 	  "blkdev.ins_base0=%d;blkdev.ins_base1=%d;blkdev.ins_unit =%d;\n",

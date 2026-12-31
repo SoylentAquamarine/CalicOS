@@ -28,9 +28,11 @@ class SplashTest(unittest.TestCase):
         art = (ROOT / 'src/System/Boot/UEFI/SplashArt.HC').read_text()
         self.assertEqual(re.findall(r'0x\w{8}', art), re.findall(r'0x\w{8}', logo))
         rows = re.findall(r'^DU8 (.*);$', art, re.MULTILINE)
-        self.assertEqual(re.findall(r'\d+', ','.join(rows)),
-                         re.findall(r'\d+', prompt.split('=')[1]))
+        letters = re.findall(r'\d+', ','.join(rows))
+        self.assertEqual(letters[:33*16], re.findall(r'\d+', prompt.split('=')[1]))
         font = (ROOT / 'src/System/Kernel/FontBoot.HC').read_text()
         glyphs = bytes(int(x, 16) for x in re.findall(r'0x(..)', font))
         self.assertEqual(bytes(map(int, re.findall(r'\d+', prompt.split('=')[1]))),
                          b''.join(glyphs[c*16:c*16+16] for c in b'press a key to watch the start-up'))
+        # The start menu's letters: space to ~
+        self.assertEqual(bytes(map(int, letters[33*16:])), glyphs[32*16:127*16])

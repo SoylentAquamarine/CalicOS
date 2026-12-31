@@ -36,9 +36,12 @@ if (gr_boot_sym) gr_boot=gr_boot_sym->val;;
 
 public Bool desktop_drawn=FALSE;	//By the desktop itself: BootDesktopReady is also called when it fails
 
+I64 boot_took=0;	//Thousandths of a second to the first desktop, behind the picture all the way
+
 public U0 BootDesktopReady()
 {//Called at the end of the first desktop draw, before the driver presents that frame.
   if (gr_boot[1]) {
+    if (gr_boot[0] && desktop_drawn) boot_took=cnts.jiffies*1000/JIFFY_FREQ;
     gr_boot[1]=0;
     gr_boot[0]=0;
     VGAFlush;

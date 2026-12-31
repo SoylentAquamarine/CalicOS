@@ -41,6 +41,13 @@ U8 *boot_revealed_by=NULL; //Code address that uncovered the text, for finding o
 
 U8 boot_palette[4]={LTGRAY,BLACK,BROWN,WHITE};
 
+Bool BootEfi()
+{//Did the UEFI loader leave a screen to draw on?
+  U32 *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
+	46*sizeof(CMemE820);
+  return f[0]=='TEFI';
+}
+
 U0 BootVga()
 {//Build one plane at a time in the raw console's scratch image.
   U8 *plane=text.raw_scrn_image,*msg="press a key to watch the start-up";
@@ -139,6 +146,42 @@ U0 RawEfiAll()
       RawEfiCell(r,c);
 }
 
+//A bar below the start-up picture: how long this start has taken, of the time the last good one
+//took. Only on the UEFI loader's screen.
+I64 boot_bar_len=10*JIFFY_FREQ,boot_bar_x=0,boot_bar_y=0,boot_bar_s=0,boot_bar_done=0,boot_bar_format=1;
+#define BOOT_BAR_W	240	//As wide as the picture
+#define BOOT_BAR_H	5
+
+U0 BootBarBox(I64 x,I64 n,U32 rgb)
+{//Dots x to x+n-1 of the bar, before enlarging
+  I64 i,s=boot_bar_s;
+  if (!boot_bar_format) rgb=rgb&0xFF00|(rgb&0xFF)<<16|rgb>>16;
+  for (i=0;i<BOOT_BAR_H*s;i++)
+    MemSetU32(raw_efi_fb+(boot_bar_y+i)*raw_efi_pitch+(boot_bar_x+x*s)*4,rgb,n*s);
+}
+
+U0 BootBarInit(I64 w,I64 h,I64 format)
+{//The same places as LdrSplashDraw in Boot/UEFI/LdrSplash.HC
+  boot_bar_format=format;	//1: blue in the low byte, 0: red
+  boot_bar_s=1;
+  if (w>=800 && h>=800) boot_bar_s=2;
+  boot_bar_x=(w-BOOT_BAR_W*boot_bar_s)/2;
+  boot_bar_y=(h+207*boot_bar_s)/2+18*boot_bar_s;
+  BootBarBox(0,BOOT_BAR_W,0xEADCC8);
+}
+
+U0 BootBarTick()
+{//From the timer, a thousand times a second
+  I64 n;
+  if (!boot_bar_s || !boot_screen[0]) return;
+  n=cnts.jiffies*BOOT_BAR_W/boot_bar_len;
+  if (n>BOOT_BAR_W*95/100) n=BOOT_BAR_W*95/100;	//It waits there for the desktop
+  if (n>boot_bar_done) {
+    BootBarBox(boot_bar_done,n-boot_bar_done,0xC8622B);
+    boot_bar_done=n;
+  }
+}
+
 U0 BootReveal()
 {//Usable from the timer, keyboard and debugger without allocation or waiting on Adam.
   if (!boot_screen[0] || !LBtr(&boot_screen[0],0)) return;
@@ -164,7 +207,8 @@ U0 BootScreenInit()
   if (f[0]=='TEFI') {
     if (f[1]&4) {
       boot_screen[0]=1;
-      if (!RawEfiInit) boot_screen[0]=0;
+      if (RawEfiInit) BootBarInit(f[4],f[5],f[7]);
+      else boot_screen[0]=0;
     }
   } else {
     BootVga;
