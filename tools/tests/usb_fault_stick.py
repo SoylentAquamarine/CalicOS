@@ -171,6 +171,7 @@ class Stick:
             # reset cannot count towards the mandatory recovery sequence.
             self.stage = 'cbw'
             self.pending.clear()
+            self.silent = self.flush == 'dead' and self.silent
             if self.recovery:
                 self.halted.update((IN, OUT))
             self.recovery = False
@@ -243,7 +244,15 @@ class Stick:
             self.record('fault=' + rule.name)
             return rule.name
 
-    flush = 'yes'  # 'no': an old stick that doesn't know SYNCHRONIZE CACHE. 'error': its flash failed
+    # What the stick answers to SYNCHRONIZE CACHE: (sense key, code, how often), or a word: hang once and then
+    # live on, or never answer anything again. With -desc in the other of the two formats for sense data.
+    FLUSH = {'yes': None, 'no': (5, 0x20, 0), 'nosense': (0, 0, 0), 'error': (3, 0x0C, 0), 'hardware': (4, 0x44, 0),
+             'attention': (6, 0x29, 1), 'busy': (2, 4, 0), 'aborted': (11, 0x47, 0), 'aborted-once': (11, 0x47, 1),
+             'no-desc': (5, 0x20, 0), 'busy-desc': (2, 4, 0), 'error-desc': (3, 0x11, 0), 'short': (5, 0x20, 0),
+             'hang': 'hang', 'dead': 'dead'}
+    flush = 'yes'
+    flushes = 0
+    silent = False
 
     def fail(self, asc, key=5):
         self.status = 1
@@ -270,6 +279,10 @@ class Stick:
         elif op == 3:
             key, asc = self.sense
             self.data = bytes([112, 0, key, 0, 0, 0, 0, 10, 0, 0, 0, 0, asc, 0, 0, 0, 0, 0])[:cdb[4]]
+            if self.flush.endswith('-desc'):
+                self.data = bytes([114, key, asc, 0, 0, 0, 0, 0])
+            elif self.flush == 'short' and self.flushes:
+                self.data = self.data[:3]
             self.sense = (0, 0)
         elif op == 26:
             self.data = bytes([3, 0, 0, 0])[:cdb[4]]
@@ -296,9 +309,14 @@ class Stick:
                         del self.data[half:]
                     elif self.fault == 'residue-only':
                         self.data[half:] = bytes(half)
-        elif op == 53 and self.flush == 'error':
-            self.fail(0x0C, 3)
-        elif op not in (0, 27, 53) or op == 53 and self.flush == 'no':
+        elif op == 53 and self.FLUSH[self.flush]:
+            self.flushes += 1
+            what = self.FLUSH[self.flush]
+            if isinstance(what, str):
+                self.silent = True
+            elif not what[2] or self.flushes <= what[2]:
+                self.fail(what[1], what[0])
+        elif op not in (0, 27, 53):
             self.fail(0x20)
         # A bogus OUT direction on an inquiry must never reach store().
         if op != 42 and self.length and not flags and not self.status:
@@ -329,6 +347,10 @@ class Stick:
         ep, _, low, _, *high = self.wire.bulk.unpack_from(body)
         length = low + ((high or [0])[0] << 16)
         payload = body[self.wire.bulk.size:]
+        if self.silent:
+            self.pending[ident] = body
+            self.deadline = float('inf')
+            return
         if self.recovery or ep in self.halted or ep not in (IN, OUT):
             return self.reply(ident, body, STALL)
         if self.stage == 'cbw':
@@ -414,7 +436,7 @@ def main():
     parser.add_argument('image')
     parser.add_argument('--speed', choices=['full', 'high'], default='high')
     parser.add_argument('--fault', action='append', type=Fault.parse, default=[], help=', '.join(FAULTS))
-    parser.add_argument('--flush', choices=['yes', 'no', 'error'], default='yes')
+    parser.add_argument('--flush', choices=Stick.FLUSH, default='yes')
     parser.add_argument('--log')
     parser.add_argument('--dump')
     parser.add_argument('--replug-after', type=float)
