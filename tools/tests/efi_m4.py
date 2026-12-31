@@ -5,7 +5,7 @@
   python3 tools/tests/efi_m4.py IMAGE --only video-new,apple       some cases
   python3 tools/tests/efi_m4.py --again                            don't compile again
 
-IMAGE is only read. A first VM compiles Loader.HC, a variant with a short picture
+IMAGE is only read. A first VM compiles Loader.HC, with its text menu, a variant with a short picture
 time-out, and the mock firmware MockFw.HC. The C loader, tools/uefi/loader.c, is compiled on this
 PC (needs clang and lld). Each case then starts the C loader and the Calico C one on equal new disks and OVMF variables, one VM of 256 MB at a time, and
 compares the log, the text on the screen, the files, the boot variables, the firmware calls
@@ -33,7 +33,7 @@ from tools import check_kernel  # noqa: E402
 from tools.check_pe import check  # noqa: E402
 from tools.tests.efi_vm import DIR, FW, compile_jobs, run  # noqa: E402
 
-WORK = ROOT / "build/vm/efi-m4"
+WORK = Path(os.environ.get("EFI_M4_WORK", ROOT / "build/vm/efi-m4"))
 UEFI = ROOT / "src/System/Boot/UEFI"
 ESP = 616448 * 512  # the EFI partition in a built image
 PART = 2048  # first sector of the test disks' partition
@@ -567,14 +567,23 @@ def build(image):
     text = (UEFI / "LdrSplash.HC").read_text()
     assert text.count("l->ticks>=300") == 1
     late.write_text(text.replace("l->ticks>=300", "l->ticks>=20"))
+    # The C loader has no drawn menu. Ours is compared with its text menu, the one for screens it can't
+    # draw on. The drawn one is in every other test that starts an image.
+    plain = WORK / "LdrMenu.HC"
+    text = (UEFI / "LdrMenu.HC").read_text()
+    assert text.count("  if (!LdrMenuScreen) {") == 1
+    plain.write_text(text.replace("  if (!LdrMenuScreen) {", "  if (1) {"))
     project = WORK / "LdrLate.HC"
     text = (UEFI / "Loader.HC").read_text()
-    assert text.count(DIR + "LdrSplash.HC") == 1
+    assert text.count(DIR + "LdrSplash.HC") == text.count(DIR + "LdrMenu.HC") == text.count("  l->quiet=1;") == 1
+    text = text.replace(DIR + "LdrMenu.HC", "::/Temp/LdrMenu.HC").replace("  l->quiet=1;", "")
+    (WORK / "LdrText.HC").write_text(text)
     project.write_text(text.replace(DIR + "LdrSplash.HC", "::/Temp/LdrSplash.HC"))
-    jobs = {"calico": (DIR + "Loader.HC", "efi_main"), "late": ("::/Temp/LdrLate.HC", "efi_main"),
+    jobs = {"calico": ("::/Temp/LdrText.HC", "efi_main"), "late": ("::/Temp/LdrLate.HC", "efi_main"),
             "mock": ("::/Temp/MockFw.HC", "EFI_MAIN")}
     results = compile_jobs(image, WORK, [(n, *j) for n, j in jobs.items()],
                            [(late, "::/Temp/LdrSplash.HC"), (project, "::/Temp/LdrLate.HC"),
+                            (plain, "::/Temp/LdrMenu.HC"), (WORK / "LdrText.HC", "::/Temp/LdrText.HC"),
                             (Path(__file__).parent / "uefi/MockFw.HC", "::/Temp/MockFw.HC")])
     for name, (code, log) in results.items():
         if code != 0:
@@ -590,6 +599,7 @@ def main():
     parser.add_argument("image", type=Path, nargs="?")
     parser.add_argument("--only", help="names of cases, with commas")
     parser.add_argument("--again", action="store_true", help="use the files compiled last time")
+    parser.add_argument("--jobs", type=int, default=1, help="how many cases at the same time")
     args = parser.parse_args()
     if args.again == bool(args.image):
         parser.error("give an image or --again")
@@ -602,6 +612,19 @@ def main():
         WORK.mkdir(parents=True)
         build(args.image.resolve())
     begin, failed = time.time(), 0
+    if args.jobs > 1:  # each with a folder of its own and every so-manieth case
+        parts = []
+        for i in range(args.jobs):
+            if names[i::args.jobs]:
+                work = WORK.with_name(f"{WORK.name}-{i}")
+                shutil.rmtree(work, ignore_errors=True)
+                work.mkdir()
+                for path in (*WORK.glob("*.EFI"), WORK / "kernel.bin"):
+                    shutil.copy(path, work)
+                parts.append(subprocess.Popen(
+                    [sys.executable, "-B", __file__, "--again", "--only", ",".join(names[i::args.jobs])],
+                    env=dict(os.environ, EFI_M4_WORK=str(work))))
+        return any([part.wait() for part in parts])
     loaders = {n: (WORK / f"{n}.EFI").read_bytes() for n in ("c", "calico", "late", "mock")}
     disks = Disks((WORK / "kernel.bin").read_bytes(), loaders)
     for name in names:

@@ -135,9 +135,7 @@ U64i LdrMenu()
   CEfiInputKey key;
   U64i t=0,big=2,at=1,was,waiting=1;
   if (!LdrMenuScreen) {
-    l->quiet=0;
-    l->covered=1;
-    LdrReveal; //What the log has so far, then the menu below it
+    LdrLoud; //What the log has so far, then the menu below it
     return LdrMenuText;
   }
   LdrPuts(LdrMenuWords); //In the log only

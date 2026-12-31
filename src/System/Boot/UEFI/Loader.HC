@@ -58,11 +58,8 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
     else
       mode=1;
   }
-  if (mode!=1) { //These start with the text on the screen
-    l->quiet=0;
-    l->covered=1;
-    LdrReveal;
-  }
+  if (mode!=1)
+    LdrLoud; //These start with the text on the screen
   LdrOpenRoot;
   LdrVideoRead;
   l->quiet=mode==1; //No flash of text before the picture

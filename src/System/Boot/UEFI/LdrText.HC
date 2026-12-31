@@ -96,6 +96,15 @@ U0 LdrTextMode()
   (*out->ClearScreen)(out);
 }
 
+U0 LdrLoud()
+{//What was only logged comes on the screen, and from now on everything does.
+  if (LDR->quiet) {
+    LDR->quiet=0;
+    LDR->covered=1;
+    LdrReveal;
+  }
+}
+
 CHAR16 *LdrMenuWords()
 {
   return L"\nCalicOS (UEFI)\n\n  1. Start CalicOS\n  2. Command line, for experts\n  3. Safe mode, if CalicOS doesn't start\n  4. Safe mode, simple screen\n  5. Simple screen, if the picture is wrong\n\nSelection (Enter = 1, 1 in 5 s): ";
