@@ -34,7 +34,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - After the cache is written, a stick that refuses `START STOP UNIT` can still come out safely. That shouldn't count as a failure
 - If something really has a file open there, say which program, and offer to try again
 
-**50. The pointer jerks when it moves slowly.** *Steve, 31 Dec 15:09, on a machine with 0.1.4:* "The mouse is very jerky at slow speeds. I think it got worse actually. It moves very fast now, and I like that because it was super slow always." So note 28 isn't finished. Core. He was asked which computer it is, and whether with a mouse or the trackpad; look for the answer here.
+**50. The pointer jerks when it moves slowly.** *Steve, 31 Dec 15:09, on a machine with 0.1.4:* "The mouse is very jerky at slow speeds. I think it got worse actually. It moves very fast now, and I like that because it was super slow always." So note 28 isn't finished. Core. **It is the trackpad on the MacBook** (15:11).
 - **Keep the fast part as it is.** Only the slow part changes
 - *To check first, not proven:*
    - **Which way do the movements come in?** The MacBook's trackpad was still in its mouse mode the last time it was looked at. Then the new trackpad curve (`TpPoint`) isn't used at all, and its reports go through `MsHardHndlr` as an ordinary mouse, in whole steps. Log on the MacBook which of the two it is
