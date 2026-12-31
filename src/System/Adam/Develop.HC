@@ -139,9 +139,22 @@ U0 DevAdd(CTask *with)
   if (TaskValidate(with)) DevTab(with,"New tab","DevNew;");
 }
 
-public U0 DevOutput()
-{//The current tab is where programs print
+public U0 DevOutput(U8 *file)
+{//Run a program in the current tab, the one where programs print. A crash ends only the program.
   DevFileSet(dev_out);
+  LBts(&Fs->task_flags,TASKf_CATCH_FAULTS);
+  try
+    ExeFile(file);
+  catch {
+    if (Fs->except_ch=='Fault') {
+      "$$RED$$The program crashed$$FG$$ at %P: %Z\n",crash_rip,crash_num,"ST_INT_NAMES";
+      "It used memory that isn't there, or a wrong pointer. The other tabs are fine.\n";
+    } else if (Fs->except_ch=='DivZero')
+      "$$RED$$The program divided by zero$$FG$$ at %P\n",Fs->except_callers[0];
+    else if (Fs->except_ch!='Compiler')	//The compiler has said what is wrong
+      "$$RED$$The program stopped$$FG$$: %c at %P\n",Fs->except_ch,Fs->except_callers[0];
+    Fs->catch_except=TRUE;
+  }
 }
 
 class CDevRun
@@ -159,7 +172,7 @@ U0 DevRunTask(CDevRun *r)
       Kill(wt[j].task,TRUE);		//The last run, which may still be at it
       Sleep(50);
     }
-    cmd=MStrPrint("DevOutput;#include \"%Q\";",r->file);
+    cmd=MStrPrint("DevOutput(\"%Q\");",r->file);
     DevTab(r->with,"Output",cmd);
     Free(cmd);
   }

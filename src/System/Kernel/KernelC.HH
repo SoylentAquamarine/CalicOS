@@ -183,6 +183,8 @@ extern CBpt *BptFind(U8 *needle_addr,CTask *haystack_task=NULL,Bool rem=FALSE);
 public extern Bool BptR(U8 *addr,CTask *task=NULL,Bool live=TRUE,Bool rem=TRUE);
 public extern Bool BptS(U8 *addr,CTask *task=NULL,Bool live=TRUE);
 public extern Bool DbgMode(Bool val);
+public extern I64 crash_num,crash_addr;	//The last crash that became an exception
+public extern U8 *crash_rip;
 public extern Bool E(U8 *addr,I64 cnt=512,I64 edf_dof_flags=0);
 public extern Bool EdLite(U8 *filename,I64 num=1,I64 edf_dof_flags=0);
 extern Bool EdLiteFileLine(U8 *fl_file_line,I64 edf_dof_flags=0);

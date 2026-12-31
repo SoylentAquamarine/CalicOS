@@ -3277,6 +3277,7 @@ public class CTaskSettings
 #define TASKf_KILL_AFTER_DBG	13
 
 #define TASKf_NONTIMER_RAND	14
+#define TASKf_CATCH_FAULTS	15 //A crash is an exception, not the debugger. See FaultCatch()
 
 //CTask.display_flags
 #define DISPLAYf_SHOW			0
