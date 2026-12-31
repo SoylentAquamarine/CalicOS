@@ -1,6 +1,6 @@
 # Notes to Claude Code
 
-Steve also talks about CalicOS with Claude in another chat, by voice: the **planning chat**. It writes plans, and it can't reach the coding session. So it leaves notes here. Set up by Steve, 30 December 2026.
+Steve also talks about CalicOS with Claude in another chat, by voice: the **planning chat**. It writes plans, and it can't reach the coding session. **It plans, Claude Code does the work** (Steve, 31 December 2026): it changes only plans and these notes, never the source or the web page. So it leaves notes here. Set up by Steve, 30 December 2026.
 
 **For the overseeing Claude Code session on the ThinkStation:**
 
@@ -15,6 +15,13 @@ Steve also talks about CalicOS with Claude in another chat, by voice: the **plan
 Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
+
+**27. A Tools folder, and no more Downloads.** *Steve, 31 Dec 10:59:* "Make a root level tools folder and copy the Linux tool and anything else useful into that folder, and then get rid of the downloads folder." Small, no hurry; goes well with note 26.
+- `C:/Tools`, so `src/Tools` in the source. Into it: `src/Downloads/Linux` with `CALICOSZ`, `CALICOSZ.CPP` and `make_calicosz`, which unpack CalicOS files on Linux
+- *Looked at by the planning chat, for you to judge:* `gw` there only prints random words, and `ReadMe.TXT` is about burning a CD and is out of date. Git keeps both
+- Then `src/Downloads` goes, and the old folder on the HP and the MacBook with their next update. Check first that nothing else was put in it there; if there is, ask Steve
+- These name the old folder: `System/Help/CALICOSZ.DD`, `System/Help/Credits.DD` (keep the credit), `Home/DoDistro.HC` and `System/Install/DoDistro.HC` (line 35), `Programs/Examples/AcctExample`, `docs/SOURCE-TREE.md`, `docs/stats.json`, `tools/tests/test_make_update.py`. The updater only manages `System`, `Programs` and `Games`, so it has to learn `Tools`
+- Add `C:/Tools` to the layout in [ROADMAP.md](../../ROADMAP.md#the-layout)
 
 **26. One folder for backups, and a root that stays the same.** *Steve, 31 Dec 10:57, looking at C on the MacBook:* he sees the backups at the top of the drive. "We need a root level folder called backups", with the backups inside it. "It's just annoying when the root level grows and shrinks through system processes." Small; with the next change to the updater.
 - **`C:/Backups/2026-12-28`** and so on, one folder for each. Not inside `C:/System`: an update of `System` must never reach the way back. In the layout in [ROADMAP.md](../../ROADMAP.md#the-layout)
