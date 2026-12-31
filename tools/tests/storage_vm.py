@@ -133,6 +133,27 @@ U0 Both(U8 l,U8 *fs)
   Say(st,ok);
   Free(b);
 }
+U0 Shorten(U8 l)
+{//Clusters behind the end of a file are given back. That none is lost: fsck, afterwards
+  CDirEntry de;
+  CDrv *dv=Let2Drv(l);
+  I64 n,c,had,more;
+  Bool rest,again;
+  Put(N(l,"Long.TXT"),9000,8);
+  FileFind(N(l,"Long.TXT"),&de);
+  n=(9000+dv->spc*512-1)/(dv->spc*512);
+  c=ClusNumNext(dv,de.clus,n-1);
+  had=ClusNumNext(dv,c,1);
+  more=ClusAlloc(dv,c,30,FALSE);
+  Say("FAT32: thirty clusters too many, for the test",had==INVALID_CLUS && ClusNumNext(dv,c,30)!=INVALID_CLUS);
+  rest=FAT32ShortenClus(dv,de.clus,n);
+  again=FAT32ShortenClus(dv,de.clus,n);
+  Say("FAT32: a file gives back what is behind its end",rest && ClusNumNext(dv,c,1)==INVALID_CLUS && ClusNumNext(dv,more,1)==INVALID_CLUS);
+  Say("FAT32: with nothing behind its end, nothing happens",!again && !FAT32ShortenClus(dv,de.clus,n+5) && !FAT32ShortenClus(dv,de.clus,0));
+  Say("FAT32: and it is whole",Is(N(l,"Long.TXT"),9000,8));
+  Free(de.full_name);
+}
+
 U0 Full(U8 l,U8 *fs,I64 big)
 {//C:/Home/Big.DAT (big bytes) doesn't fit any more
   U8 st[STR_LEN],n1[STR_LEN];
@@ -228,6 +249,7 @@ U0 Main()
   Fmt(r,TRUE,FALSE,FSt_REDSEA);
   Put("C:/Home/Big.DAT",8<<20,8);
   Both(x,"FAT32");
+  Shorten(x);
   Moves(x);
   Pieces(x);
   Full(x,"FAT32",8<<20);

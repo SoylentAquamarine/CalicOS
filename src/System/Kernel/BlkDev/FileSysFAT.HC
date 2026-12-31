@@ -590,6 +590,37 @@ U0 FAT32FreeClus(CDrv *dv,I64 c)
   }
 }
 
+Bool FAT32ShortenClus(CDrv *dv,I64 c,I64 keep)
+{//A file that starts at c keeps its first clusters, the rest is free again. TRUE if there was a rest.
+//First write the smaller size into the file's entry: a power cut in between then leaves a
+//chain that is too long, never a file with a piece missing.
+  I64 next=0;
+  Bool unlock,unlock_break;
+  DrvChk(dv);
+  if (dv->fat_no_mirror || dv->fs_type!=FSt_FAT32 || keep<1) return FALSE;
+  try {
+    unlock_break=BreakLock;
+    unlock=DrvLock(dv);
+    while (--keep && FATDataClus(dv,c))
+      c=FATEntry(dv,c);
+    if (FATDataClus(dv,c)) {
+      next=FATEntry(dv,c);
+      if (FATDataClus(dv,next)) {
+	FATEntry(dv,c,0x0FFFFFFF);
+	DrvFATBlkClean(dv);	//The new end is on the disk before anything is free
+	FAT32FreeClus(dv,next);
+      } else
+	next=0;
+    }
+    if (unlock) DrvUnlock(dv);
+    if (unlock_break) BreakUnlock;
+  } catch {
+    if (unlock) DrvUnlock(dv);
+    if (unlock_break) BreakUnlock;
+  }
+  return next!=0;
+}
+
 I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
 {//Check capacity before touching the chain. Never wrap a contiguous run.
   I64 start,j,i,found=0,first=0,next=0x0FFFFFFF;
