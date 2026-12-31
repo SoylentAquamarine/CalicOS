@@ -33,9 +33,9 @@ public U0 BootHDIns(U8 drv_let=0)
       case BDT_ATA:
       case 6:	//BDT_NVME (defined in the kernel, not visible here): CalicOS's AHCI, NVMe and USB disks (Kernel/BlkDev/DskBlkDev.HC)
 	BootFilePath(path,Drv2Let(dv),KERNEL_BIN_C);
-	Move("/System/Kernel/Kernel.BIN.Z",path);
-	if (!FileFind(path,&de,FUF_JUST_FILES))
-	  "No Kernel.BIN.C\n";
+	if (!Move("/System/Kernel/Kernel.BIN.Z",path) ||
+	      FileFind("/System/Kernel/Kernel.BIN.Z") || !FileFind(path,&de,FUF_JUST_FILES))
+	  "Could not move Kernel.BIN.C\n";
 	else {
 	  Free(de.full_name);
 	  "Modifying partition boot record.\n";

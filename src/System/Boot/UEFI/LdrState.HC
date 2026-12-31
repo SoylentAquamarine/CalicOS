@@ -41,7 +41,9 @@ class CLdr
   CEfiRuntime *rt;
   EFI_HANDLE image;
   CEfiFile *root;       //Root of the loader's own volume, 0 until opened
-  CEfiFile *boot_dir;   //Existing Boot directory, if accessible
+  CEfiFile *boot_dir;   //Only for a verified layout marker
+  U64i no_trials;
+  U64i kernel_base,kernel_pages;
   CEfiTextInEx *key_ex; //Reports held Shift keys, 0 if the firmware can't
   EFI_EVENT timer;      //Runs SplashPoll. Close it before leaving!
   U64i self_lo,self_hi; //This image in memory

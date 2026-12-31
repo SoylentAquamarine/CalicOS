@@ -1480,6 +1480,7 @@ U0 UsbUnmount()
   usb_let=0;
 }
 
+#define BOOT_EARLY_USB 1
 #include "../../Boot/BootPath"
 
 _extern BIOS_SLOT_FLAGS U8 bios_slot_flags;
@@ -1489,11 +1490,8 @@ I64 SlotFlags()
 //UEFI uses the second handoff word. KStart16 saves the same bits from BL.
   U32 *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
 	46*sizeof(CMemE820);
-  //Without GOP the loader copies a zeroed handoff with only the directory
-  //bit set. A live BIOS E820 entry here would have a nonzero type (f[4]).
-  if (!f[0] && f[1]==BOOTm_DIR && !f[4]) return BOOTm_DIR;
   if (f[0]!='TEFI') return bios_slot_flags;
-  return f[1]&(8|16|BOOTm_DIR);
+  return f[1]&(8|16|BOOTm_LAYOUT);
 }
 
 Bool UsbIsBoot()
@@ -1501,29 +1499,20 @@ Bool UsbIsBoot()
 //time of the kernel that runs now, as in BootDVDProbe. Two copies of one build look the same.
   CDrv *dv=&blkdev.drvs['C'-'A'];
   CDirEntry de;
-  U8 *buf,*name="Kernel.BIN.C",path[32],*leaf;
-  I64 flags=SlotFlags,dir=dv->root_clus;
+  U8 *buf,*name="Kernel.BIN.C",path[32];
+  I64 dir;
   Bool res=FALSE;
-  if (flags&8) name="KernelB.BIN.C";
+  if (SlotFlags&8) name="KernelB.BIN.C";
   if (dv->dv_signature!=DRV_SIGNATURE_VAL || dv->fs_type!=FSt_FAT32)
     return FALSE;
-  BootFilePath(path,'C',name,flags&BOOTm_DIR);
-  leaf=StrLastOcc(path,"/");
-  *leaf++=0;
   buf=MAlloc(DVD_BLK_SIZE);
   MemSet(&de,0,sizeof(CDirEntry));
   try {
-    if (flags&BOOTm_DIR) {
-      dir=0;
-      if (FAT32FileFind(dv,dv->root_clus,path+3,&de,FUF_JUST_DIRS)) {
-        dir=de.clus;
-        Free(de.full_name);
-      }
-    }
-    if (dir && FAT32FileFind(dv,dir,leaf,&de,FUF_JUST_FILES)) {
+    BootFilePath(path,'C',name,&dir);
+    if (FAT32FileFind(dv,dir,name,&de,FUF_JUST_FILES)) {
       Free(de.full_name);
-      if (de.size>=DVD_BLK_SIZE) {	//A .C file is in one piece
-	BlkRead(dv,buf,Clus2Blk(dv,de.clus),DVD_BLK_SIZE>>BLK_SIZE_BITS);
+      if (de.size>=DVD_BLK_SIZE &&
+          BlkRead(dv,buf,Clus2Blk(dv,de.clus),DVD_BLK_SIZE>>BLK_SIZE_BITS)) {
 	res=buf(CKernel *)->compile_time==sys_compile_time;
       }
     }
