@@ -32,6 +32,11 @@ CASES = {
     "Sums": (0, "end", "BAD"),
     # these must not compile: the compiler is in ring 0
     "Exe": (-99, "can't have #exe", "result 0"),
+    "Steal": (-99, "only include sources in its own folder", "result 0"),
+    "Steal2": (-99, "only include sources in its own folder", "result 0"),
+    "Steal3": (-99, "can't take in a binary file", "result 0"),
+    "DocCmd": (-99, "a document command it can't have", "result 0"),
+    "DocCmd2": (-99, "a document command it can't have", "result 0"),
     "ConstCall": (-99, "Only a constant can be here", "result 0"),
     "ConstRead": (-99, "Only a constant can be here", "result 0"),
     "ConstAsm": (-99, "Only a constant can be here", "result 0"),

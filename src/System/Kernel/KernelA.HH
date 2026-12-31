@@ -1308,6 +1308,7 @@ class CEdFileName
 #define DOCF_SUPERSCRIPT_MODE	0x400000000
 #define DOCF_SUBSCRIPT_MODE	0x800000000
 #define DOCF_UNDO_DIRTY		0x1000000000
+#define DOCF_WALLED		0x2000000000 //Not trusted: its commands may only hold numbers and texts
 #define DOCF_ESC_CANCELS	0x2000000000 //A question: the Esc key means no, see View
 #define DOCF_PLACED		0x4000000000000000 //A pop-up that is in its place, see DocPopUpPlace
 
@@ -3414,6 +3415,7 @@ public class CTask //The Fs segment reg points to current CTask.
 
   I64	user_data;
   CR3Proc *r3_proc;	//The ring 3 program it runs, or NULL. New fields only at the end.
+  U8	*cmp_dir;	//While it compiles a program for ring 3: the only folder that may use sources of
 #assert !($$&7)
 };
 

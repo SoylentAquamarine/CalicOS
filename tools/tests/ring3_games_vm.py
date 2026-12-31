@@ -25,8 +25,8 @@ FIRST = {"X-Caliber/Run": ("esc",), "Wenceslas": ("esc",)*3,  # Messages, before
          "Programs/TimeClock/Run": ("i", "a", "esc", "o", "esc"),
          "ToTheFront/Run": ("ret",)*3 + ("esc",)}  # Seed, two players, the rules
 MOUSE = {"X-Caliber/Run": ((268, 150), "SpaceWalk is lit: a click on its panel")}
-MAKE = b"res=Cmp(prj,,to);"
-MAKE_MAP = b'res=Cmp(prj,"::/Home/R3MAP",to);'
+MAKE = b"    res=Cmp(prj,,to);"
+MAKE_MAP = b'    res=Cmp(prj,"::/Home/R3MAP",to);'
 GUEST = r'''Adam("U0 R3Watch(CTask *t){while (TaskValidate(t)) Sleep(100);FileWrite(\"::/Home/GONE.TXT\",\"gone\",4);}\n");
 Adam("Spawn(&R3Watch,0x%X,\"Watch\");\n",Fs);
 Sleep(5000);

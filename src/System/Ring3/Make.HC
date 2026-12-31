@@ -110,7 +110,7 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL)
 {//Compile src, with Ring3/Lib in front, to out (.BIN). The number of errors.
 //The compiler runs in ring 0. OPTf_NO_EXE keeps it from running anything in src while it compiles.
   U8 *abs=FileNameAbs(src),*to=FileNameAbs(out),*prj=MStrPrint("%s.PRJ",to),*regs=R3Regs(abs,_regs),
-	*dir=StrNew(abs),*was=DirCur,*st;
+	*dir=StrNew(abs),*was=DirCur,*st,*old_dir=Fs->cmp_dir;
   I64 res;
   if (StrLastOcc(dir,"/")) *StrLastOcc(dir,"/")=0;
   st=MStrPrint("#exe {Option(OPTf_HIGH_ADDR,ON);Option(OPTf_WARN_HEADER_MISMATCH,OFF);};\n"
@@ -121,7 +121,14 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL)
 	"%s#include \"%s\"\n;\n",GR_WIDTH,GR_HEIGHT,dir,abs,Now,Now,regs,abs);
   FileWrite(prj,st,StrLen(st));
   Cd(dir);	//Its #includes are looked for next to it
-  res=Cmp(prj,,to);
+  Fs->cmp_dir=dir;
+  try
+    res=Cmp(prj,,to);
+  catch {
+    Fs->catch_except=TRUE;
+    res=1;
+  }
+  Fs->cmp_dir=old_dir;
   Cd(was);
   Del(prj,FALSE,FALSE,FALSE);
   Free(st);

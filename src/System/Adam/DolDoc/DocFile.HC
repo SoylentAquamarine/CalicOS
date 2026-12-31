@@ -15,6 +15,10 @@ public U0 DocLoad(CDoc *doc,U8 *src2,I64 size)
       tmpb=CAlloc(sizeof(CDocBin),doc->mem_task);
       MemCpy(&tmpb->start,src,offset(CDocBin.end)-offset(CDocBin.start));
       src+=offset(CDocBin.end)-offset(CDocBin.start);
+      if (tmpb->size>src2+size-src) {	//Damaged: more than the file has
+	Free(tmpb);
+	break;
+      }
       tmpb->data=MAlloc(tmpb->size,doc->mem_task);
       if (tmpb->size) {
 	MemCpy(tmpb->data,src,tmpb->size);
