@@ -128,8 +128,11 @@ def play(image, out, name, ring0):
             say("mouse_button 0")
         wait(1)
         shot()
-        say("sendkey shift-esc")
-        wait(8, lambda: get("END"))
+        for _ in range(3):  # BlackDiamond drops an Esc that comes in the same moment as Shift, in ring 0 too
+            say("sendkey shift-esc")
+            wait(4, lambda: get("END"))
+            if get("END") or name == "TicTacToe":
+                break
         if name == "TicTacToe" and not get("END"):  # It never reads a key: its X
             for _ in range(2):  # The first click asks it, the second, two seconds later, ends it
                 for _ in range(40):
