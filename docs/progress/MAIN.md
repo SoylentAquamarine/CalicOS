@@ -26,6 +26,12 @@
 
 ## Log
 
+**31 Dec, 18:51. The SSH client is written (roadmap 19, first piece).** On its own branch, not merged yet.
+- *What it does:* a terminal on another computer, single commands, copying files up to 16 MB, a key of one's own. bash, vim, htop and tmux work in it. The first screen of Claude Code is drawn right; more wasn't tried
+- *Tests in QEMU, one full build:* its own test with 37 kinds of broken answers, our server with OpenSSH, start-up, ring 3, command line: passed
+- *Next:* a security review by Codex, then build 8 or the one after. Not tried on the HP or the MacBook
+- *To know:* the key file has no password. Whoever has the disk can use the key
+
 **31 Dec, 18:29. VirtualBox passes with build 7: 123 checks, none failed.**
 - *All failures of the first run were the test's own mistakes.* It looked too late for the mouse, closed the menu itself, and took names like BS_ERROR for errors. The stopped list of ring 3 programs was only slow
 - *Why slow:* CalicOS tells the disk to write everything out after nearly every write. That may be why files are written slowly on the real computers too
