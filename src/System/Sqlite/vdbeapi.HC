@@ -63,7 +63,7 @@ I32 vdbeSafetyNotNull(CVdbe *p)
 //machine.
 //This routine sets the error code and string returned by
 //sqlite3_errcode(), sqlite3_errmsg() and sqlite3_errmsg16().
-I32 sqlite3_finalize(Csqlite3_stmt *pStmt)
+I32 sqi_sqlite3_finalize(Csqlite3_stmt *pStmt)
 {
   I64 rc;
   if (pStmt == 0) {
@@ -91,7 +91,7 @@ I32 sqlite3_finalize(Csqlite3_stmt *pStmt)
 //the prior execution is returned.
 //This routine sets the error code and string returned by
 //sqlite3_errcode(), sqlite3_errmsg() and sqlite3_errmsg16().
-I32 sqlite3_reset(Csqlite3_stmt *pStmt)
+I32 sqi_sqlite3_reset(Csqlite3_stmt *pStmt)
 {
   I64 rc;
   if (pStmt == 0) {
@@ -620,7 +620,7 @@ restart_step:
       //previous sqlite3_step() returned something other than a SQLITE_LOCKED
       //or SQLITE_BUSY error.
 
-      sqlite3_reset(p(Csqlite3_stmt *));
+      sqi_sqlite3_reset(p(Csqlite3_stmt *));
       //assert( p->eVdbeState==VDBE_READY_STATE );
       goto restart_step;
     }
@@ -676,7 +676,7 @@ end_of_step:
 //This is the top-level implementation of sqlite3_step().  Call
 //sqlite3Step() to do most of the work.  If a schema error occurs,
 //call sqlite3Reprepare() and try again.
-I32 sqlite3_step(Csqlite3_stmt *pStmt)
+I32 sqi_sqlite3_step(Csqlite3_stmt *pStmt)
 {
   I64 rc = SQLITE_OK;  //Result from sqlite3Step()
   CVdbe *v = pStmt(CVdbe *);  //the prepared statement
@@ -709,7 +709,7 @@ I32 sqlite3_step(Csqlite3_stmt *pStmt)
       }
       break;
     }
-    sqlite3_reset(pStmt);
+    sqi_sqlite3_reset(pStmt);
     if (savedPc >= 0) {
       // Setting minWriteFileFormat to 254 is a signal to the OP_Init and
       //OP_Trace opcodes to *not* perform SQLITE_TRACE_STMT because it has

@@ -6435,7 +6435,7 @@ next_tail:
         if (pOp->p1 & 0x0002) {
           db->nAnalysisLimit = pOp->p2;
         }
-        rc = sqlite3_exec(db,pOp->p4.z,0,0,&zErr);
+        rc = sqi_sqlite3_exec(db,pOp->p4.z,0,0,&zErr);
         db->nSqlExec--;
 
         db->mTrace = mTrace;
@@ -6508,7 +6508,7 @@ next_tail:
             initData.rc = SQLITE_OK;
             initData.nInitRow = 0;
             //assert( !db->mallocFailed );
-            rc = sqlite3_exec(db,zSql,sq_fn_sqlite3InitCallback,&initData,0);
+            rc = sqi_sqlite3_exec(db,zSql,sq_fn_sqlite3InitCallback,&initData,0);
             if (rc == SQLITE_OK) {
               rc = initData.rc;
             }

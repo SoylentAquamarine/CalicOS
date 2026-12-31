@@ -169,7 +169,8 @@ def main():
         files = [x for x in FILES if x in want]
     have = set()
     # The complete translation gets the operating system layer: what it defines needs no stand-in.
-    for f in a.have + ([decls.os_layer()] if files == FILES else []):
+    ours = [decls.os_layer()] + [os.path.join(HERE, 'runtime', x) for x in ('Api.HC', 'Omitted.HC')]
+    for f in a.have + (ours if files == FILES else []):
         have.update(re.findall(r'^[A-Za-z_][\w ]*?\**(\w+)\(', open(f).read(), re.M))
     decls.write_unit(t, files, a.out, have)
 

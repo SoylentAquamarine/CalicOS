@@ -149,7 +149,7 @@ I32 sqlite3InitCallback(U8 *pInit, I32 argc_, U8 **argv_, U8 **NotUsed)
       corruptSchema(pData,argv_,0);
     }
     db->init.azInit = sqlite3StdType;  //Any array of string ptrs will do
-    sqlite3_finalize(pStmt);
+    sqi_sqlite3_finalize(pStmt);
   } else if (argv_[1] == 0 || (argv_[4] != 0 && argv_[4][0] != 0)) {
     corruptSchema(pData,argv_,0);
   } else {
@@ -352,7 +352,7 @@ I32 sqlite3InitOne(Csqlite3 *db, I32 iDb, U8 **pzErrMsg, U32 mFlags)
     zSql = sqlite3MPrintf(db,"SELECT*FROM\"%w\".%s %sORDER BY rowid",db->aDb[iDb].zDbSName,
         zSchemaTabName,sq_t2);
 
-    rc = sqlite3_exec(db,zSql,&sqlite3InitCallback,&initData,0);
+    rc = sqi_sqlite3_exec(db,zSql,&sqlite3InitCallback,&initData,0);
 
     if (rc == SQLITE_OK) {
       rc = initData.rc;
@@ -881,7 +881,7 @@ I32 sqlite3Reprepare(CVdbe *p)
 //sqlite3_step().  In the new version, the original SQL text is retained
 //and the statement is automatically recompiled if an schema change
 //occurs.
-I32 sqlite3_prepare(Csqlite3 *db, U8 *zSql, I32 nBytes, Csqlite3_stmt **ppStmt, U8 **pzTail)
+I32 sqi_sqlite3_prepare(Csqlite3 *db, U8 *zSql, I32 nBytes, Csqlite3_stmt **ppStmt, U8 **pzTail)
 {
   I64 rc;
   rc = sqlite3LockAndPrepare(db,zSql,nBytes,0,0,ppStmt,pzTail);
@@ -889,7 +889,7 @@ I32 sqlite3_prepare(Csqlite3 *db, U8 *zSql, I32 nBytes, Csqlite3_stmt **ppStmt, 
   return rc;
 }
 
-I32 sqlite3_prepare_v2(Csqlite3 *db, U8 *zSql, I32 nBytes, Csqlite3_stmt **ppStmt, U8 **pzTail)
+I32 sqi_sqlite3_prepare_v2(Csqlite3 *db, U8 *zSql, I32 nBytes, Csqlite3_stmt **ppStmt, U8 **pzTail)
 {
   I64 rc;
   // EVIDENCE-OF: R-37923-12173 The sqlite3_prepare_v2() interface works
@@ -902,8 +902,8 @@ I32 sqlite3_prepare_v2(Csqlite3 *db, U8 *zSql, I32 nBytes, Csqlite3_stmt **ppStm
   return rc;
 }
 
-I32 sqlite3_prepare_v3(Csqlite3 *db, U8 *zSql, I32 nBytes, U32 prepFlags, Csqlite3_stmt **ppStmt,
-    U8 **pzTail)
+I32 sqi_sqlite3_prepare_v3(Csqlite3 *db, U8 *zSql, I32 nBytes, U32 prepFlags,
+    Csqlite3_stmt **ppStmt, U8 **pzTail)
 {
   I64 rc;
   // EVIDENCE-OF: R-56861-42673 sqlite3_prepare_v3() differs from

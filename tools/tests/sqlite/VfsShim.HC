@@ -13,6 +13,7 @@ class CShim
 Csqlite3_io_methods sh_io;
 Csqlite3_vfs sh_vfs;
 I64 sh_left,sh_torn,sh_dead,sh_trace,sh_ops;
+I64 sh_seed=3;			//what the "random" bytes start from
 
 U0 ShNote(U8 *fmt,...)
 {
@@ -183,7 +184,7 @@ I32 ShRandomness(Csqlite3_vfs *vfs,I32 n,U8 *out)
   I64 i;
   no_warn vfs;
   for (i=0;i<n;i++)
-    out[i]=i*7+3;
+    out[i]=i*7+sh_seed;
   return n;
 }
 

@@ -208,7 +208,7 @@ I32 sqlite3Initialize()
   return rc;
 }
 
-I32 sqlite3_initialize()
+I32 sqi_sqlite3_initialize()
 {
   // If this build does not support writable static data (WSD) natively
   //then we have to invoke the (application-supplied) WSD initialization
@@ -229,7 +229,7 @@ I32 sqlite3_initialize()
 //routine is not threadsafe.  But it is safe to invoke this routine
 //on when SQLite is already shut down.  If SQLite is already shut down
 //when this routine is invoked, then this routine is a harmless no-op.
-I32 sqlite3_shutdown()
+I32 sqi_sqlite3_shutdown()
 {
   if (sqlite3Config.isInit) {
     sqlite3_os_end();
@@ -516,7 +516,7 @@ Csqlite3_mutex *sqlite3_db_mutex(Csqlite3 *db)
 
 //Free up as much memory as we can from the given database
 //connection.
-I32 sqlite3_db_release_memory(Csqlite3 *db)
+I32 sqi_sqlite3_db_release_memory(Csqlite3 *db)
 {
   I64 i;
 
@@ -532,7 +532,7 @@ I32 sqlite3_db_release_memory(Csqlite3 *db)
 
 //Flush any dirty pages in the pager-cache for any attached database
 //to disk.
-I32 sqlite3_db_cacheflush(Csqlite3 *db)
+I32 sqi_sqlite3_db_cacheflush(Csqlite3 *db)
 {
   I64 i;
   I64 rc = SQLITE_OK;
@@ -870,12 +870,12 @@ I32 sqlite3_txn_state(Csqlite3 *db, U8 *zSchema)
 //version forces the connection to become a zombie if there are
 //unclosed resources, and arranges for deallocation when the last
 //prepare statement or sqlite3_backup closes.
-I32 sqlite3_close(Csqlite3 *db)
+I32 sqi_sqlite3_close(Csqlite3 *db)
 {
   return sqlite3Close(db,0);
 }
 
-I32 sqlite3_close_v2(Csqlite3 *db)
+I32 sqi_sqlite3_close_v2(Csqlite3 *db)
 {
   return sqlite3Close(db,1);
 }
@@ -2132,7 +2132,7 @@ opendb_out:
   rc = sqlite3_errcode(db);
   //assert( db!=0 || (rc&0xff)==SQLITE_NOMEM );
   if ((rc & 0xff) == SQLITE_NOMEM) {
-    sqlite3_close(db);
+    sqi_sqlite3_close(db);
     db = 0;
   } else if (rc != SQLITE_OK) {
     db->eOpenState = SQLITE_STATE_SICK;
@@ -2144,12 +2144,12 @@ opendb_out:
 }
 
 //Open a new database handle.
-I32 sqlite3_open(U8 *zFilename, Csqlite3 **ppDb)
+I32 sqi_sqlite3_open(U8 *zFilename, Csqlite3 **ppDb)
 {
   return openDatabase(zFilename,ppDb,SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE,0);
 }
 
-I32 sqlite3_open_v2(U8 *filename, Csqlite3 **ppDb, I32 flags, U8 *zVfs)
+I32 sqi_sqlite3_open_v2(U8 *filename, Csqlite3 **ppDb, I32 flags, U8 *zVfs)
 {
   return openDatabase(filename,ppDb,flags & 0xFFFFFFFF,zVfs);
 }
@@ -2279,7 +2279,7 @@ I32 sqlite3CantopenError(I32 lineno)
 
 //Return meta information about a specific column of a database table.
 //See comment in sqlite3.h (sqlite.h.in) for details.
-I32 sqlite3_table_column_metadata(Csqlite3 *db, U8 *zDbName, U8 *zTableName, U8 *zColumnName,
+I32 sqi_sqlite3_table_column_metadata(Csqlite3 *db, U8 *zDbName, U8 *zTableName, U8 *zColumnName,
     U8 **pzDataType, U8 **pzCollSeq, I32 *pNotNull, I32 *pPrimaryKey, I32 *pAutoinc)
 {
   I64 sq_t1;
@@ -2429,7 +2429,7 @@ I32 sqlite3_extended_result_codes(Csqlite3 *db, I32 onoff)
 }
 
 //Invoke the xFileControl method on a particular database.
-I32 sqlite3_file_control(Csqlite3 *db, U8 *zDbName, I32 op, U8 *pArg)
+I32 sqi_sqlite3_file_control(Csqlite3 *db, U8 *zDbName, I32 op, U8 *pArg)
 {
   I64 rc = SQLITE_ERROR;
   CBtree *pBtree;

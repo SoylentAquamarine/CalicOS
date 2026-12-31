@@ -16,8 +16,8 @@
 //the xCallback() function is called.  pArg becomes the first
 //argument to xCallback().  If xCallback=NULL then no callback
 //is invoked, even for queries.
-I32 sqlite3_exec(Csqlite3 *db, U8 *zSql, I32 (*xCallback)(U8 *p0,I32 p1,U8 **p2,U8 **p3), U8 *pArg,
-    U8 **pzErrMsg)
+I32 sqi_sqlite3_exec(Csqlite3 *db, U8 *zSql, I32 (*xCallback)(U8 *p0,I32 p1,U8 **p2,U8 **p3),
+    U8 *pArg, U8 **pzErrMsg)
 {
   I64 rc = SQLITE_OK;  //Return code
   U8 *zLeftover;  //Tail of unprocessed SQL
@@ -38,7 +38,7 @@ I32 sqlite3_exec(Csqlite3 *db, U8 *zSql, I32 (*xCallback)(U8 *p0,I32 p1,U8 **p2,
     U8 **azVals = 0;
 
     pStmt = 0;
-    rc = sqlite3_prepare_v2(db,zSql,-1,&pStmt,&zLeftover);
+    rc = sqi_sqlite3_prepare_v2(db,zSql,-1,&pStmt,&zLeftover);
     //assert( rc==SQLITE_OK || pStmt==0 );
     if (rc != SQLITE_OK) {
       continue;
@@ -52,7 +52,7 @@ I32 sqlite3_exec(Csqlite3 *db, U8 *zSql, I32 (*xCallback)(U8 *p0,I32 p1,U8 **p2,
 
     while (1) {
       I64 i;
-      rc = sqlite3_step(pStmt);
+      rc = sqi_sqlite3_step(pStmt);
 
       // Invoke the callback function if required
       if (xCallback && (SQLITE_ROW == rc || (SQLITE_DONE == rc && !callbackIsInit &&

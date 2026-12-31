@@ -27,12 +27,12 @@ I32 execSql(Csqlite3 *db, U8 **pzErrMsg, U8 *zSql)
   I64 bSelect;  //True if zSql is a SELECT statement
 
   // printf("SQL: [%s]\n", zSql); fflush(stdout);
-  rc = sqlite3_prepare_v2(db,zSql,-1,&pStmt,0);
+  rc = sqi_sqlite3_prepare_v2(db,zSql,-1,&pStmt,0);
   if (rc != SQLITE_OK) {
     return rc;
   }
   bSelect = sqlite3_strnicmp(zSql,"SELECT",6) == 0;
-  while (SQLITE_ROW == (rc = sqlite3_step(pStmt))) {
+  while (SQLITE_ROW == (rc = sqi_sqlite3_step(pStmt))) {
     U8 *zSubSql = sqlite3_column_text(pStmt,0);
     // The secondary SQL must be one of CREATE TABLE, CREATE INDEX,
     //or INSERT.  Historically there have been attacks that first
@@ -55,7 +55,7 @@ I32 execSql(Csqlite3 *db, U8 **pzErrMsg, U8 *zSql)
   if (rc) {
     sqlite3SetString(pzErrMsg,db,sqlite3_errmsg(db));
   }
-  sqlite3_finalize(pStmt);
+  sqi_sqlite3_finalize(pStmt);
   return rc;
 }
 

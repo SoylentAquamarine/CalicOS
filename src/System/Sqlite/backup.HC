@@ -69,7 +69,8 @@ I32 checkReadTransaction(Csqlite3 *db, CBtree *p)
 //a pointer to the new sqlite3_backup object.
 //If an error occurs, NULL is returned and an error code and error message
 //stored in database handle pDestDb.
-Csqlite3_backup *sqlite3_backup_init(Csqlite3 *pDestDb, U8 *zDestDb, Csqlite3 *pSrcDb, U8 *zSrcDb)
+Csqlite3_backup *sqi_sqlite3_backup_init(Csqlite3 *pDestDb, U8 *zDestDb, Csqlite3 *pSrcDb,
+    U8 *zSrcDb)
 {
   Csqlite3_backup *p;  //Value to return
 
@@ -235,7 +236,7 @@ U0 attachBackupObject(Csqlite3_backup *p)
 }
 
 //Copy nPage pages from the source b-tree to the destination.
-I32 sqlite3_backup_step(Csqlite3_backup *p, I32 nPage)
+I32 sqi_sqlite3_backup_step(Csqlite3_backup *p, I32 nPage)
 {
   I64 rc;
   I64 destMode = 0;  //Destination journal mode
@@ -488,7 +489,7 @@ I32 sqlite3_backup_step(Csqlite3_backup *p, I32 nPage)
 }
 
 //Release all resources associated with an sqlite3_backup* handle.
-I32 sqlite3_backup_finish(Csqlite3_backup *p)
+I32 sqi_sqlite3_backup_finish(Csqlite3_backup *p)
 {
   Csqlite3_backup **pp;  //Ptr to head of pagers backup list
   Csqlite3 *pSrcDb;  //Source database connection
@@ -650,10 +651,10 @@ I32 sqlite3BtreeCopyFile(CBtree *pTo, CBtree *pFrom)
   //within a single call (unless an error occurs). The assert() statement
   //checks this assumption - (p->rc) should be set to either SQLITE_DONE
   //or an error code.
-  sqlite3_backup_step(&b,0x7FFFFFFF);
+  sqi_sqlite3_backup_step(&b,0x7FFFFFFF);
   //assert( b.rc!=SQLITE_OK );
 
-  rc = sqlite3_backup_finish(&b);
+  rc = sqi_sqlite3_backup_finish(&b);
   if (rc == SQLITE_OK) {
     pTo->pBt->btsFlags &= -3;
   } else {

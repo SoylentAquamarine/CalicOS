@@ -849,7 +849,7 @@ I32 sqlite3AnalysisLoad(Csqlite3 *db, I32 iDb)
     if (zSql == 0) {
       rc = SQLITE_NOMEM_BKPT;
     } else {
-      rc = sqlite3_exec(db,zSql,&analysisLoader,&sInfo,0);
+      rc = sqi_sqlite3_exec(db,zSql,&analysisLoader,&sInfo,0);
       sqlite3DbFree(db,zSql);
     }
   }

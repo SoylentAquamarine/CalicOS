@@ -3,7 +3,7 @@
 
 U8 *t_in;		//the rest of the script
 U8 *t_out,*t_end;	//the results
-#define T_OUT_SIZE	0x800000
+#define T_OUT_SIZE	0x2000000
 
 U0 TStart(U8 *script)
 {

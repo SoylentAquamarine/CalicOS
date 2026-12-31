@@ -5,7 +5,7 @@ The invariant everything rests on: the 64-bit value of every converted expressio
 value C gives it (sign or zero extended for its C type). Where Calico C would break that, a
 mask or SqI32() is written. Ranges (neg, bits) keep those away where they can't matter.
 """
-import re
+import os, re
 import struct
 
 from clang.cindex import CursorKind as K, BinaryOperator as BO
@@ -25,6 +25,10 @@ RANK = {'I8': 4, 'U8': 5, 'I16': 6, 'U16': 7, 'I32': 8, 'U32': 9, 'I64': 10, 'P'
         'U64': 11, 'F64': 14}
 UNSIGNED = ('U8', 'U16', 'U32', 'U64')
 # Words Calico C keeps for itself (OpCodes.DD), and names CalicOS has that would get in the way.
+# The functions a program enters the database by: runtime/Api.HC wraps each.
+API = set(re.findall(r'\bsqi_(sqlite3_\w+)', open(os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), 'runtime', 'Api.HC')).read()))
+
 RESERVED = set('''include define union catch class try if else for while extern _extern return
  sizeof _intern do asm goto exe break switch start end case default public offset import
  _import ifdef ifndef ifaot ifjit endif assert reg noreg lastclass no_warn help_index help_file
@@ -219,6 +223,8 @@ class Unit:
                              if c.kind in (K.VAR_DECL, K.FUNCTION_DECL)}
 
     def rename(self, name):
+        if name in API:
+            return 'sqi_' + name        # the public name is runtime/Api.HC's
         if name.startswith('TK_'):
             return 'SQ' + name
         return name + '_' if name in RESERVED else name

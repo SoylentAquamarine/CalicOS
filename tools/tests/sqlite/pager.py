@@ -65,6 +65,8 @@ class File(C.Structure):
 class Yard:
     """The interpreter of Pager.HC, on the original's pager, with files held here."""
 
+    seed = 3                                            # of the VFS's "random" bytes
+
     def __init__(self, lib, files):
         self.L = L = C.CDLL(lib)
         self.files = {k: bytearray(v) for k, v in files.items()}
@@ -261,7 +263,7 @@ class Yard:
             return 0
 
         def randomness(vfs, n, out):
-            C.memmove(out, bytes((i * 7 + 3) & 255 for i in range(n)), n)
+            C.memmove(out, bytes((i * 7 + self.seed) & 255 for i in range(n)), n)
             return n
 
         def sleep(vfs, us):

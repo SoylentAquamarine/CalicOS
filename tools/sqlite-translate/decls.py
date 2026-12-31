@@ -562,6 +562,15 @@ def write_unit(t, files, out, have=()):
                     + '//This file is a copy of tools/sqlite-translate/runtime/os_calicos.HC, which is\n'
                     + '//written by hand: change it there.\n\n' + layer)
         names.append('os_calicos')
+        for name in ('Api', 'Omitted'):
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime',
+                                   name + '.HC')) as f:
+                text = f.read()
+            with open(os.path.join(out, name + '.HC'), 'w') as f:
+                f.write(HEADER % (name + '.HC')
+                        + '//This file is a copy of tools/sqlite-translate/runtime/%s.HC, which is\n'
+                        '//written by hand: change it there.\n\n' % name + text + ';;\n')
+            names.append(name)
 
     # The same list twice: Files.HC compiles everything in memory, Sqlite.PRJ to a file.
     save('Files.HC', ['Cd(__DIR__);;'] + ['#include "%s"' % n for n in names + ['Init']])

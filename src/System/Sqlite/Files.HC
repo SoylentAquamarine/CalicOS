@@ -72,5 +72,7 @@ Cd(__DIR__);;
 #include "json"
 #include "sqlite3"
 #include "os_calicos"
+#include "Api"
+#include "Omitted"
 #include "Init"
 ;;

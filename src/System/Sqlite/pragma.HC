@@ -464,7 +464,7 @@ U0 sqlite3Pragma(CParse *pParse, CToken *pId1, CToken *pId2, CToken *pValue, I32
   aFcntl[2] = zRight;
   aFcntl[3] = 0;
   db->busyHandler.nBusy = 0;
-  rc = sqlite3_file_control(db,zDb,SQLITE_FCNTL_PRAGMA,(&aFcntl[0])(U8 *));
+  rc = sqi_sqlite3_file_control(db,zDb,SQLITE_FCNTL_PRAGMA,(&aFcntl[0])(U8 *));
   if (rc == SQLITE_OK) {
     sqlite3VdbeSetNumCols(v,1);
     sqlite3VdbeSetColName(v,0,COLNAME_NAME,aFcntl[0],SQLITE_TRANSIENT);
@@ -1114,8 +1114,8 @@ U0 sqlite3Pragma(CParse *pParse, CToken *pId1, CToken *pId2, CToken *pValue, I32
               U8 *zSql = sqlite3MPrintf(db,"SELECT*FROM\"%w\"",pTab->zName);
               if (zSql) {
                 Csqlite3_stmt *pDummy = 0;
-                sqlite3_prepare_v3(db,zSql,-1,SQLITE_PREPARE_DONT_LOG,&pDummy,0);
-                sqlite3_finalize(pDummy);
+                sqi_sqlite3_prepare_v3(db,zSql,-1,SQLITE_PREPARE_DONT_LOG,&pDummy,0);
+                sqi_sqlite3_finalize(pDummy);
                 sqlite3DbFree(db,zSql);
               }
               if (db->mallocFailed) {
@@ -2070,7 +2070,7 @@ U0 sqlite3Pragma(CParse *pParse, CToken *pId1, CToken *pId2, CToken *pValue, I32
     //can, by calling sqlite3_db_release_memory().
     case PragTyp_SHRINK_MEMORY:
     {
-      sqlite3_db_release_memory(db);
+      sqi_sqlite3_db_release_memory(db);
       break;
     }
 
