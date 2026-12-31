@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(TOP, 'tools', 'sqlite-translate'))
 from cfront import OPTIONS, SHA                                   # noqa: E402
 
 
-def yardstick(ref, folder):
+def yardstick(ref, folder, more=()):
     """One build, kept. SQLITE_PRIVATE= and objcopy only make the static functions reachable."""
     src = os.path.join(ref, 'sqlite-amalgamation-3550000', 'sqlite3.c')
     if hashlib.sha256(open(src, 'rb').read()).hexdigest() != SHA:
@@ -35,7 +35,8 @@ def yardstick(ref, folder):
     os.makedirs(folder, exist_ok=True)
     obj = os.path.join(folder, 'yard.o')
     subprocess.run(['clang', '-c', '-O0', '-fPIC', '-DSQLITE_PRIVATE=', '-o', obj, src]
-                   + ['-D' + o for o in OPTIONS], check=True, cwd=folder)
+                   + ['-D' + o for o in list(OPTIONS) + list(more)] + (['-g'] if more else []),
+                   check=True, cwd=folder)
     subprocess.run(['objcopy'] + ['--globalize-symbol=' + x for x in static] + [obj],
                    check=True)
     # With these options the single-file source leaves some functions of left-out features
