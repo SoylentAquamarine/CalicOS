@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
 is recorded, then the power goes after each write in turn: every file must be the old or the new one.
 ide: a disk on an old IDE controller fails a write, and must be heard. Run damaged separately for one VM.
+lost: run separately. A disk that says yes and writes nothing: a new system on trial must notice.
 usb: run separately. A USB disk with a cache of its own loses the writes it wasn't told to finish.
 names: run separately. A stick with Russian and Polish names: deleting one folder must not delete others.
 third: run separately for rename, gaps, RedSea allocation and cyclic EBRs.
@@ -990,6 +991,39 @@ def usb(image, folder, say):
         (": " + "; ".join(bad[:3]) if bad else ""))
 
 
+LOST = COMMON + r'''
+Bool (*lost_real)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+Bool LostXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
+{
+  if (wr) return TRUE;
+  return (*lost_real)(buf,blk,cnt,wr);
+}
+CBlkDev *lost_bd=Let2Drv(':')->bd;
+U8 *lost_old;
+Bool lost_ok=FALSE;
+Say("the check of a new system says yes to a good disk",SlotDiskOk);
+lost_real=lost_old=lost_bd->RAM_dsk;
+lost_bd->RAM_dsk=&LostXfer;
+try lost_ok=SlotDiskOk; catch Fs->catch_except=TRUE;
+lost_bd->RAM_dsk=lost_old;
+DskCacheInvalidate(Let2Drv(':'));
+Say("and no to one that writes nothing",!lost_ok);
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def lost(image, folder, say):
+    raw, c = boot_disk(image, folder, LOST)
+    text, _ = vm(folder, sata(raw), 90,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+
+
 def pat(size, seed):
     return bytes(65 + (i//7 + i//512*3 + seed) % 26 for i in range(size))
 
@@ -1047,7 +1081,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")
