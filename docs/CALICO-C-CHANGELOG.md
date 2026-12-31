@@ -1,5 +1,16 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.12
+
+Signed integer `/` and `/=` now round toward zero for constant powers of two, just as
+they do for variable divisors and folded constants. With `I64 a=-5;`, `a/2` is now
+`-2` and `a%2` remains `-1`, so `(a/2)*2+a%2` gives back `a`. Unsigned division
+still uses a logical shift. Floating-point division is unchanged.
+
+**Compatibility.** For rounding down, use an explicit signed right shift.
+For example, `a>>1` still gives `-3`. [Regression tests](../tools/tests/ccfix/CcDiv.HC)
+run with `tools/tests/ccfix_vm.py`.
+
 ## Calico C 0.9 (30 Dec 2026): pointers in R12 and R13, and ++*p
 
 [Tests](../tools/tests/ccfix/CcReg.HC): the same checks with a pointer in R14, R13 and R12, and

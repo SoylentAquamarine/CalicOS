@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Check six compiler repairs in CalicOS (docs/CALICO-C-CHANGELOG.md, "next").
+"""Check compiler repairs in CalicOS (docs/CALICO-C-CHANGELOG.md).
 
   python3 tools/tests/ccfix_vm.py build/calicos-REV.raw
 
 Decimal numbers, addresses in files made by Cmp, structures passed by value, short strings in
-arrays, zeros in gaps, casts after ++ and --. The image's own kernel and compiler are tested, so it must be a finished
+arrays, zeros in gaps, casts after ++ and --, and division by powers of two.
+The image's own kernel and compiler are tested, so it must be a finished
 two-stage build. Works on a copy in build/vm, one VM without network, time limit 150 s (it takes
 about 40). The numbers are compared bit by bit with Python's float(), which is exact.
 Exit 0: all passed.
@@ -23,7 +24,7 @@ sys.path.insert(0, str(ROOT))
 from tools.tests.efi_vm import C_DRIVE, qemu, run  # noqa: E402
 
 LITERALS, STRINGS = 12000, 14000
-SOURCES = ("CcFix.HC", "CcFixA.HC", "CcFixB.HC", "CcStep.HC", "CcReg.HC", "CcAsm.HC")
+SOURCES = ("CcFix.HC", "CcFixA.HC", "CcFixB.HC", "CcStep.HC", "CcReg.HC", "CcAsm.HC", "CcDiv.HC")
 
 GUEST = r'''
 U0 CfSerial(U8 *s)
@@ -113,6 +114,33 @@ def compare(name, texts, path, report):
         f"\n       {t[:60]}: got {g:016X}, want {bits(float(t)):016X}" for t, g in wrong[:5]))
 
 
+def division_cases():
+    # Keep the expression value and the stored result independently observable.
+    for k in range(63):
+        d = 1 << k
+        yield f"""    case {k}:
+      if (x/{d}!=q || x%{d}!=r) return 1;
+      if (7+(v/={d})!=7+q) return 2;
+      if ((a[1]/={d})!=q) return 3;
+      if ((*p/={d})!=q) return 4;
+      if ((-300)/{d}!={-(300 // d)}) return 7;
+      break;
+"""
+
+
+def division_tests():
+    for kind in ("I", "U"):
+        for bits in (8, 16, 32, 64):
+            t = f"{kind}{bits}"
+            yield f"""#define CD_TYPE {t}
+#define CD_WIDE {kind}64
+#define CD_LOW {t}_MIN
+#define CD_HIGH {t}_MAX
+#define CD_LABEL "division {t}"
+#include "C:/Temp/CcDiv.HC";
+"""
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     work = ROOT / "build/vm/ccfix"
@@ -122,10 +150,11 @@ def main():
     lits, strs = numbers(rnd, LITERALS, 130), numbers(rnd, STRINGS, 1000)
     # A minus is no part of a literal, but Str2F64 takes one.
     strs = [("-" + s if i % 7 == 3 else s) for i, s in enumerate(strs)]
+    (work / "CdPowers.HC").write_text("".join(division_cases()))
     (work / "CfNums.HC").write_text(
         f"#define CF_LITS {len(lits)}\n#define CF_STRS {len(strs)}\n"
         f"#define CF_LONG \"1.{'1' * 60}\" \"{'1' * 60}\" \"{'1' * 60}\"\n"
-        "F64 cf_lit[CF_LITS]={\n" + ",\n".join(lits) + "\n};\n")
+        "F64 cf_lit[CF_LITS]={\n" + ",\n".join(lits) + "\n};\n" + "".join(division_tests()))
     (work / "CfStrs.TXT").write_text("\n".join(strs) + "\n")
     (work / "SelfBuild.HC").write_text(GUEST)
 
@@ -137,7 +166,7 @@ def main():
         f.write(tagged)
     drive = f"{disk}@@{C_DRIVE}"
     for path in [ROOT / "tools/tests/ccfix" / n for n in SOURCES] + [
-            work / n for n in ("CfNums.HC", "CfStrs.TXT", "SelfBuild.HC")]:
+            work / n for n in ("CfNums.HC", "CdPowers.HC", "CfStrs.TXT", "SelfBuild.HC")]:
         run("mcopy", "-o", "-i", drive, path, f"::/Temp/{path.name}")
     # cache=unsafe: with writethrough on a busy PC a write can outlast the disk driver's time limit,
     # and start-up then stops with NvIO (seen with older images too).
@@ -163,6 +192,10 @@ def main():
         return path.read_bytes().decode("latin-1") if path.exists() else ""
 
     log = got("CfLog.DD")
+    for kind in ("I", "U"):
+        for width in (8, 16, 32, 64):
+            label = f"division {kind}{width}"
+            report(label + " ran once", log.count("CF ok " + label) == 1)
     compare("1 compiled numbers", lits, work / "CfLit.BIN", report)
     compare("1 Str2F64", strs, work / "CfStr.BIN", report)
     compare("1 powers of ten", [f"1e{i}" for i in range(-308, 309)], work / "CfPow.BIN", report)

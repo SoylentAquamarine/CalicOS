@@ -7,7 +7,8 @@ U16 mon_start_days2[12]={
 
 I64 YearStartDate(I64 year)
 {//32-bit day since AD 0, given year number.
-  I64 y1=year-1,yd4000=y1/4000,yd400=y1/400,yd100=y1/100,yd4=y1/4;
+//Keep the existing leap-day count for year zero and earlier dates.
+  I64 y1=year-1,yd4000=y1/4000,yd400=y1/400,yd100=y1/100,yd4=y1>>2;
   return year*365+yd4-yd100+yd400-yd4000;
 }
 
