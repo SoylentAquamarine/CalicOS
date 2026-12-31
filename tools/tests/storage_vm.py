@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
 is recorded, then the power goes after each write in turn: every file must be the old or the new one.
 ide: a disk on an old IDE controller fails a write, and must be heard. Run damaged separately for one VM.
+names: run separately. A stick with Russian and Polish names: deleting one folder must not delete others.
 third: run separately for rename, gaps, RedSea allocation and cyclic EBRs.
 damaged: malformed folders, chains, FSInfo and a non-mirrored FAT32 volume.
 """
@@ -886,6 +887,90 @@ def third(image, folder, say):
         third_check(extra, log, layout, say)
 
 
+NAMES = COMMON + r'''
+U0 Main()
+{
+  U8 l,x=0,a[STR_LEN],b[STR_LEN];
+  CDirEntry *head,*p;
+  Bool gone=TRUE;
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the stick is found",x);
+  if (!x) return;
+  FileWrite("C:/Home/StGo.TXT","x",1);
+  head=FilesFind(N(x,"*"),FUF_RECURSE);
+  for (p=head;p;p=p->next) CatPrint(so,"     list %s\n",p->full_name);
+  DirTreeDel(head);
+  StrPrint(a,"%c:/Year/%cr.TXT",x,0xE5);
+  StrPrint(b,"%c:/Year2/%cr.TXT",x,0xE5);
+  Say("saving under a name that begins with byte E5",Put(a,650,5));
+  Say("and it is there",Is(a,650,5));
+  Put(N(x,"Year/Plain.TXT"),650,5);
+  Move(N(x,"Year/Plain.TXT"),b);
+  Say("moving to such a name keeps the file",Is(N(x,"Year/Plain.TXT"),650,5) || Is(b,650,5));
+  Say("a file whose name is all ASCII",Is(N(x,"Two/Auk.TXT"),700,1));
+  Say("deleted by its name",Del(N(x,"Two/Auk.TXT"))==1);
+  Say("a folder goes into the Recycle Bin",!BinThrow(N(x,"Trip")));
+  BinRepair(x);
+  head=BinRead(x);
+  for (p=head;p;p=p->next) if (!BinDel(p)) gone=FALSE;
+  Say("and is deleted there for good",gone && head);
+  BinFree(head);
+  Say("a file in the top folder is still there",Is(N(x,"Root.TXT"),800,2));
+  Say("a file in another folder too",Is(N(x,"Keep/In.TXT"),900,3));
+}
+try
+  Main;
+catch {
+  Fs->catch_except=TRUE;
+  Say("no exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def pat(size, seed):
+    return bytes(65 + (i//7 + i//512*3 + seed) % 26 for i in range(size))
+
+
+def foreign(image, folder, say):
+    """A long name is 16-bit letters. The Russian letter Ya is 042F, and 2F alone is a slash."""
+    extra = folder / "extra.raw"
+    test_disk(extra, False)
+    fat = f"{extra}@@{FAT_AT*512}"
+    utf = dict(sv.ENV, LC_ALL="C.UTF-8")
+
+    def tool(*args, data=None):
+        r = subprocess.run([str(a) for a in args], input=data, capture_output=True, env=utf, timeout=30)
+        return r.returncode, r.stdout
+    for d in ("Keep", "Two", "Year", "Year2", "Trip", "Trip/Я", "Trip/Яна", "Trip/плёнка"):
+        assert not tool("mmd", "-i", fat, "::/" + d)[0], d
+    for name, data in (("Root.TXT", pat(800, 2)), ("Keep/In.TXT", pat(900, 3)), ("Two/Łuk.TXT", pat(701, 4)),
+                       ("Two/Auk.TXT", pat(700, 1)), ("Trip/a.TXT", b"a"), ("Trip/Я/b.TXT", b"b"),
+                       ("Trip/Яна/c.TXT", b"c"), ("Trip/плёнка/d.TXT", b"d"), ("Trip/хлеб.TXT", b"e")):
+        assert not tool("mcopy", "-i", fat, "-", "::/" + name, data=data)[0], name
+    raw, c = boot_disk(image, folder, NAMES)
+    text, _ = vm(folder, sata(raw) + sata(extra, "e", 1), 90,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line.startswith("     "):
+            print(line)
+        elif line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+    for name, data in (("Root.TXT", pat(800, 2)), ("Keep/In.TXT", pat(900, 3)), ("Two/Łuk.TXT", pat(701, 4))):
+        say(tool("mtype", "-i", fat, "::/" + name)[1] == data, f"Linux still finds {name}")
+    part = folder / "fat.raw"
+    with extra.open("rb") as f:
+        f.seek(FAT_AT*512)
+        part.write_bytes(f.read(FAT_MB*2048*512))
+    r = subprocess.run(["fsck.fat", "-n", str(part)], capture_output=True, text=True)
+    say(r.returncode == 0, "Linux finds nothing wrong with the drive" +
+        ("" if r.returncode == 0 else ": " + " / ".join(r.stdout.splitlines()[1:8])))
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     names = sys.argv[2:] or ["files", "cut", "ide"]
@@ -903,7 +988,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")
