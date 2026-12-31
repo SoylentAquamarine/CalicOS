@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 20:25)
+## Now (30 Dec 2026, 20:21)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -16,7 +16,7 @@
 
 ## Log
 
-**30 Dec, 20:25. The MacBook is updated; its trackpad is not repaired.** Steve said yes at 20:03.
+**30 Dec, 20:21. The MacBook is updated; its trackpad is not repaired.** Steve said yes at 20:03.
 - *Update:* old system copied to `C:/Backup-30Dec` and compared (1,049 files), 868 new files written and read back right, one restart into the new kernel as a try, up again in 20 seconds. Rehearsed in QEMU first: today's version starts with the older loader too
 - *Steve:* "desktop updated but the mouse is still locked, kb works"
 - *The repair of 19:10 was not enough.* The log shows five switches to touch mode, all accepted, all without effect: the pad goes on sending 8-byte mouse messages. One was read from memory: `02 01 00 00`, a click without movement

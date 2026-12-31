@@ -22,7 +22,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - Save the log from before the restart: the pointer is stuck right now, and that shows why
 - *Suggested to look at afterwards:* does the pointer move (the trackpad repair), do the cats stay until the desktop (13), is the desktop clean (5, 7), is the date under the clock (8). What only he can see, ask him
 - If the rules here or something in the way mean you need to hear it from him directly, ask him at once instead of waiting
-- *State, 20:25:* updated and restarted at 20:17 with Steve's yes; his desktop is right. The mouse is still locked. A second repair is being built; putting it on needs another yes from him
+- *State, 20:21:* updated and restarted at 20:17 with Steve's yes; his desktop is right. The mouse is still locked. A second repair is being built; putting it on needs another yes from him
 
 **18. Any standard virtual machine.** *Steve, 30 Dec 20:01:* all the VMware drivers, and "I want anybody to be able to plug this USB stick into any type of VM and have it function", with standard settings. Plan and order in [VIRTUAL-MACHINES.md](../VIRTUAL-MACHINES.md). ES1371 sound and the free mouse pointer are good side jobs: small, and QEMU can test the pointer. After the MacBook and the desktop work.
 
