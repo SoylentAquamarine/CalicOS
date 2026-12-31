@@ -914,7 +914,9 @@ Bool WinFrameClick(CTask *task,I64 h)
       WTClose(task);
       return TRUE;
     case WFH_TAB_ADD:
-      Spawn(&WTNew,task,"Tab");
+      i=WTFind(task);
+      if (i>=0 && wt[i].plus==WT_DEVELOP && wt_add_fp) Spawn(wt_add_fp,task,"Tab");
+      else Spawn(&WTNew,task,"Tab");
       return TRUE;
     case WFH_SYS:
       TaskMsg(task,0,MSG_KEY_DOWN,CH_CTRLM,0x43200000432,0);

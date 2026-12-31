@@ -597,11 +597,54 @@ U0 Fault3(I64 fault_num,I64 fault_err_code)
   POPFD
 }
 
+public I64 crash_num=0,crash_addr=0;
+public U8 *crash_rip=NULL;
+
+U0 FaultThrow()
+{//A task that crashed goes on here, as if the place of the crash had called it
+  throw('Fault');
+}
+
+Bool HeapBusy(CHeapCtrl *hc)
+{
+  if (!hc) return FALSE;	//Not joined with &&: as a value both sides are worked out
+  return Bt(&hc->locked_flags,HClf_LOCKED);
+}
+
+Bool FaultCatch(I64 num)
+{/*A crash in a task with TASKf_CATCH_FAULTS set, such as a program run from the development
+window: make it an exception, which ends the program and nothing else. Not when the crash came with
+interrupts off or in the middle of changing a heap: then the system itself isn't sound, and the
+debugger is the better place.*/
+  U8 **sp;
+  if (!Bt(&Fs->task_flags,TASKf_CATCH_FAULTS) || Gs->num || IsDbgMode || Fs->dbg_task || Fs->r3_proc)
+    return FALSE;
+  if (num==I_DBG || num==I_BPT || num==I_NMI || num==8 ||	//8: double fault
+	 !Bt(&Fs->rflags,9))
+    return FALSE;
+  if (HeapBusy(Fs->code_heap) || HeapBusy(Fs->data_heap) || HeapBusy(adam_task->code_heap) ||
+	HeapBusy(adam_task->data_heap))
+    return FALSE;
+  crash_addr=0;
+  if (num==I_PAGE_FAULT) {
+    MOV_RAX_CR2
+    crash_addr=GetRAX;
+  }
+  crash_num=num;
+  crash_rip=Fs->rip;
+  sp=Fs->rsp-8;
+  *sp=Fs->rip;		//FaultThrow's return address: the callers in the message start with it
+  Fs->rsp=sp;
+  Fs->rip=&FaultThrow;
+  return TRUE;
+}
+
 U0 Fault2(I64 fault_num,I64 fault_err_code)
 {//Called from $LK,"Fault2",A="FF:::/System/Kernel/KInts.HC,Fault2"$.
 //$BK,1$Be careful not to swap-out and ruin the saved context$BK,0$
   Bool was_raw,was_single_user,was_silent,was_in_dbg;
   I64  i,old_raw_flags=text.raw_flags;
+  if (FaultCatch(fault_num)) return;
   BootReveal;
   was_single_user=SingleUser(ON);
   if (!IsDbgMode)

@@ -617,9 +617,9 @@ U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
   "#include \"::/Programs/Logic/Run\";","#include \"::/Programs/Span/Run\";",
   "#include \"::/Programs/Strut/Run\";","#include \"::/Programs/GrModels/Run\";","#include \"::/Programs/Eyes/Run\";",
   "!read","!tools"};
-U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly demos",
+U8 *smDev[9]={"Development window","Kernel source","Compiler source","Adam source","Demos","Assembly demos",
   "Multicore demos","Startup file","Personal Menu"};
-U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",
+U8 *smDevCmd[9]={"!dev","Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",
   "Cd(\"::/System/Adam\");FileMgr;","Cd(\"::/Programs/Examples\");FileMgr;","Cd(\"::/Programs/Examples/Asm\");FileMgr;",
   "Cd(\"::/Programs/Examples/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
 U8 *smSys[9]={"Task manager","Messages","Processors and drives","Memory","USB devices","Start-up log",
@@ -659,7 +659,7 @@ I64 SMCount(I64 m)
 {
   switch (m) {
     case 0: return SM_PROG_N;
-    case 1: return 8;
+    case 1: return 9;
     case 2: return set_icon_num+1;
     case 3: return 9;
   }
@@ -1251,6 +1251,7 @@ U0 SMRun(I64 m,I64 i)
   if (!StrCmp(cmd,"!user")) CDTerm;
   else if (!StrCmp(cmd,"!read")) {cdLine=0; cdRead=TRUE; cdTop=TRUE;}
   else if (!StrCmp(cmd,"!console")) Console;
+  else if (!StrCmp(cmd,"!dev")) {cdTop=FALSE; Develop;}
   else if (!StrCmp(cmd,"!tools")) {cdShow=TRUE; cdTop=TRUE;}
   else if (!StrCmp(cmd,"!pm")) {pmOpen=TRUE; cdTop=TRUE;}
   else CDOpenT(t,cmd);
