@@ -90,6 +90,28 @@ U0 CcCatch4()
   CfCheck("passes on: local",local,5678);
 }
 
+U0 CcTaken()
+{
+  try
+    throw('First',TRUE);
+  catch {
+    try
+      throw('Within',TRUE);
+    catch
+      Fs->catch_except=TRUE;
+    Fs->catch_except=TRUE;
+  }
+}
+
+U0 CcCatch5()
+{//The caller's variables, which may be in registers
+  I64 reg RSI a=1,reg RDI b=2,reg R10 c=3,reg R11 d=4,reg R12 e=5,reg R13 f=6,reg R14 g=7,reg R15 h=8;
+  CcTaken;
+  a=a+10*b+100*c+1000*d+10000*e+100000*f+1000000*g+10000000*h;
+  CfCheck("registers of the caller",a,87654321);
+}
+
 CcCatch1;
 CcCatch2;
 CcCatch4;
+CcCatch5;

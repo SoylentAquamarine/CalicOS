@@ -20,7 +20,17 @@ _TAKE_EXCEPT::
 	XOR	RAX,RAX
 	MOV	RAX,FS:U64 CTask.last_except[RAX]
 	MOV	RSP,U64 CExcept.rsp[RAX]
-	MOV	RBP,U64 CExcept.rbp[RAX]	//throw() has its own again
+//throw() has used these since the catch came back. A function with a try keeps no variables in
+  //registers, but the ones that called it do.
+	MOV	RBP,U64 CExcept.rbp[RAX]
+	MOV	RSI,U64 CExcept.rsi[RAX]
+	MOV	RDI,U64 CExcept.rdi[RAX]
+	MOV	R10,U64 CExcept.r10[RAX]
+	MOV	R11,U64 CExcept.r11[RAX]
+	MOV	R12,U64 CExcept.r12[RAX]
+	MOV	R13,U64 CExcept.r13[RAX]
+	MOV	R14,U64 CExcept.r14[RAX]
+	MOV	R15,U64 CExcept.r15[RAX]
 	JMP	U64 CExcept.hndlr_untry[RAX]
 
 _SAVE_EXCEPT_REGS::
