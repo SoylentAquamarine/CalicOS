@@ -28,6 +28,8 @@ first.WORK = os.path.join(WORK, 'run')
 
 # Probe limits: what one command, and one file's databases, may cost on the yardstick.
 MAX_SECONDS, MAX_OUTPUT, MAX_FILES = 0.25, 200000, 3000000
+# The yardstick's local time is CalicOS's as installed (Settings: UTC-5, US summer time).
+ZONE = 'EST5EDT,M3.2.0,M11.1.0'
 BATCH_OUTPUT, BATCH_COMMANDS = 9000000, 5000
 
 COMMENTS = re.compile(r'^(?:\s|--[^\n]*\n?|/\*.*?(?:\*/|$)|;)*(?:EXPLAIN\s+(?:QUERY\s+PLAN\s+)?)?', re.S | re.I)
@@ -48,7 +50,7 @@ def file_names(sql, others):
 
     def one(m):
         name = m[2][1:-1] if m[2][0] in '\'"' else m[2]
-        if name in ('', ':memory:'):
+        if name in ('', ':memory:') or sql[m.end():].lstrip().startswith('||'):
             return m[0]
         new = tclsql.FILE_NAMES.get(name)
         if not new:
@@ -94,6 +96,12 @@ def commands_of(path, cap, skipped):
             why = next((why for why, p in STATIC if re.match(p, head, re.I)), None)
             if not why and len(sql) > 100000:
                 why = 'statement longer than 100,000 bytes'
+            if not why and re.match(r'ATTACH\b', head, re.I):
+                # a name bound from a variable: the yardstick's files know no folders
+                values = [tclsql.FILE_NAMES.get(v, v) for v in values]
+                if any(v and v != ':memory:' and not v.startswith('C:/') for v in values) \
+                        and len(values) == 1:
+                    why = 'ATTACH of a relative file name held in a variable'
             if not why:
                 sql = file_names(sql, others)
                 if sql is None:
@@ -161,7 +169,7 @@ def probe(path, lib, seed):
 def filtered(name, groups, lib, seed, skipped):
     """groups without those the yardstick cannot run in our limits. Returns (groups, output).
     What came of a file is kept: the next run probes only files that changed."""
-    key = hashlib.sha256(json.dumps([groups, lib, seed]).encode()).hexdigest()
+    key = hashlib.sha256(json.dumps([groups, lib, seed, ZONE]).encode()).hexdigest()
     kept = os.path.join(WORK, 'cache', key + '.json')
     if os.path.exists(kept):
         keep, size, why, said = json.load(open(kept))
@@ -187,7 +195,7 @@ def probed(name, groups, lib, seed, skipped, said):
         try:
             r = subprocess.run([sys.executable, os.path.abspath(__file__), '--probe', path,
                                 '--lib', lib, '--seed', str(seed)], capture_output=True,
-                               timeout=20, env=dict(os.environ, TZ='UTC'))
+                               timeout=20, env=dict(os.environ, TZ=ZONE))
             out, code = r.stdout, r.returncode
         except subprocess.TimeoutExpired as x:
             out, code = x.stdout or b'', 'timeout'
@@ -318,7 +326,7 @@ def run_batch(a):
     ns = types.SimpleNamespace(group='take%03d' % a.batch, no_asserts=a.no_asserts, cmp=a.cmp,
                                seed=a.seed, mutate=a.mutate, ref=a.ref, yardstick=a.yardstick,
                                seconds=a.seconds)
-    os.environ['TZ'] = 'UTC'
+    os.environ['TZ'] = ZONE
     time.tzset()
     run = first.Run(ns)
     got = []

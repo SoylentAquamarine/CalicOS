@@ -1070,9 +1070,13 @@ class Interp:
         return re.sub(r'%%|%([-+ #0-9.*l]*)([a-zA-Z])', one, fmt)
 
     def c_subst(self, *a):
-        flags, text = set(a[:-1]), a[-1]
-        if flags - {'-nocommands', '-novariables', '-nobackslashes'} or '-nobackslashes' in flags:
-            raise Unresolved('subst')
+        flags, text = set(), a[-1]
+        for f in a[:-1]:                        # Tcl takes them shortened
+            full = next((x for x in ('-nocommands', '-novariables', '-nobackslashes')
+                         if len(f) > 3 and x.startswith(f)), None)
+            if full is None:
+                raise Unresolved('subst')
+            flags.add(full)
         p, _ = parts_of(text, 0, '')
         out = []
         for x in p:
