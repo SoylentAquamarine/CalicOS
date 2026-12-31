@@ -557,19 +557,22 @@ CUpdRow *UpdRow(U8 *path)
   return r;
 }
 
+#include "::/System/Boot/BootPath"
+
 Bool UpdKernelPut(U8 l,U8 *b,I64 size)
 {
-  U8 *name,*c;
+  U8 name[32],*c,*leaf="Kernel.BIN.C";
   I64 size2=0;
   Bool ok;
-  if (upd.target==2) name=MStrPrint("%C:/KernelB.BIN.C",l);
-  else name=MStrPrint("%C:/Kernel.BIN.C",l);
+  if (upd.target==2) leaf="KernelB.BIN.C";
+  //On C only an existing inactive kernel in Boot changes the destination.
+  //A separate EFI volume can still have its own copy in the old place.
+  BootFilePath(name,l,leaf);
   ok=FileWrite(name,b,size)!=0;
   UpdForget(l);
   c=FileRead(name,&size2);
   if (!c || size2!=size || MemCmp(b,c,size)) ok=FALSE;
   Free(c);
-  Free(name);
   return ok;
 }
 

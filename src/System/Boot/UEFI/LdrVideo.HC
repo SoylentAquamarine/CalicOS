@@ -39,27 +39,13 @@ U0 LdrVideoParse(U8 *b)
 U0 LdrVideoRead()
 {
   CLdr *l=LDR;
-  CEfiFile *root=l->root,*f;
   U8 b[32];
-  U64i n=31;
   if (l->video_forced)
     return;
-  if (!(*root->Open)(root,&f,L"\\VIDEONEW.TXT",EFI_FILE_RW,0)) {
-    if ((*f->Read)(f,&n,b))
-      n=0;
-    if (!(*f->Delete)(f))
-      l->want_trial=1;
-  }
-  if (!l->want_trial) {
-    // Also when it is still there: a bad size would be tried forever.
-    n=31;
-    if ((*root->Open)(root,&f,L"\\VIDEO.TXT",EFI_FILE_READ,0))
-      return;
-    if ((*f->Read)(f,&n,b))
-      n=0;
-    (*f->Close)(f);
-  }
-  b[n]=0;
+  if (LdrSmall(L"VIDEONEW.TXT",b,1))
+    l->want_trial=1;
+  else if (!LdrSmall(L"VIDEO.TXT",b,0))
+    return;
   LdrVideoParse(b);
 }
 

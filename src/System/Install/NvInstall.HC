@@ -325,6 +325,8 @@ Bool NvIHasTag(U8 *name)
   return res;
 }
 
+#include "::/System/Boot/BootPath"
+
 U0 NvICheckEfi(CBlkDev *bd,I64 start)
 {//The copied EFI partition must hold what the firmware and the loader look for: identical
 //blocks prove nothing if the stick's own were damaged. Throws if not.
@@ -345,7 +347,7 @@ U0 NvICheckEfi(CBlkDev *bd,I64 start)
 	ok=TRUE;
       Free(b);
     }
-    StrPrint(name,"%C:/Kernel.BIN.C",l);
+    BootFilePath(name,l,"Kernel.BIN.C");
     //The mark can lie across two of the pieces it was copied in
     if (ok && !NvIHasTag(name) && NvITagFile(name))
       nvi_tags++;
@@ -378,7 +380,7 @@ Bool NvIBootRec(U8 l)
   CFAT32Boot br;
   U8 name[32];
   I64 i,size,blk;
-  StrPrint(name,"%C:/Kernel.BIN.C",l);
+  BootFilePath(name,l,"Kernel.BIN.C");
   if (!dv || !(blk=NvIFileBlk(name,&size)))
     return FALSE;
   if (!BlkRead(dv,&br,dv->drv_offset,1))
@@ -556,8 +558,8 @@ U0 NvRelayoutRun()
     StrPrint(nvi_msg,"FAILED: %d files or folders could not be copied (%d were)",i,n);
     goto nvr_end;
   }
-  StrPrint(cs,"%C:/Kernel.BIN.C",lc);
-  StrPrint(ds,"%C:/Kernel.BIN.C",ld);
+  BootFilePath(cs,lc,"Kernel.BIN.C");
+  BootFilePath(ds,ld,"Kernel.BIN.C");
   if (!FileFind(cs) || !FileFind(ds)) {
     StrPrint(nvi_msg,"FAILED: format or copy (%d files copied, no Kernel.BIN.C on %C: or %C:)",
 	  n,lc,ld);
