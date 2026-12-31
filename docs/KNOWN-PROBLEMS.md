@@ -1,0 +1,183 @@
+# Known problems
+
+Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#known-problems-how-it-works). Started on 31 December 2026 from the notes, the logs, the plans and git.
+
+- **A number stays with its problem.** New ones get the next free number. Closed ones move to the lower table and stay there
+- **How bad:** *high* means lost data, a stopped computer or a hole in the protection. *Medium* means something doesn't work, but there is a way around it. *Low* means it is ugly or slow
+- **"Seen once"** means it happened and didn't come back. It isn't repaired, only quiet
+- Times are Eastern, 2026. "The two computers" are the HP and the MacBook. Version names are explained in [VERSIONS.md](VERSIONS.md)
+
+## Open
+
+### On the computers
+
+**1. The pointer jerks when a finger moves slowly.** Medium.
+- *Seen:* 31 December, 15:09, Steve, on the MacBook's trackpad, 0.1.4
+- *What happens:* slow movements jump, fast ones are good
+- *What we know:* the cause isn't found. Not known either: whether the trackpad uses the new pointer curve at all, or still comes in as a plain mouse. The pointer tests in QEMU passed, so they don't notice this
+
+**2. A USB stick can't be taken out: "In use".** Medium.
+- *Seen:* 31 December, 15:09, Steve. On which computer isn't written down. It is a click on Eject beside the clock
+- *What we know, from the source:* the window says "In use" for every refusal, also when the stick doesn't answer or doesn't know the command. Our own start-up log can write to the stick every 10 seconds. Which of these it was isn't known
+
+**3. The system says the wrong version.** Medium.
+- *Seen:* 31 December, 15:21, Steve, on the MacBook: About says 0.1.0 while it runs 0.1.4. The updater on both computers says 0.1.5, and that is wrong too: it is build 5 of 0.1.4
+- *What we know:* the number is typed in several files. `tools/tests/test_version.py` checks that they agree with each other, not that they are right
+
+**4. The trackpad doesn't scroll with two fingers, and tapping doesn't click.** Medium.
+- *Seen:* since 27 December, on the MacBook. Pressing the pad does click
+- *What we know:* the switch to touch mode has no effect on this pad (five tries, 30 December)
+
+**5. A USB stick that stops answering froze the whole HP.** High.
+- *Seen:* 28 December, on the HP, after a restart without switching off
+- *What we know:* repaired in QEMU on 28 December (81ef12f) and again on 30 December with a stick that misbehaves on purpose (fdc2794). Not tried on the HP with a real bad stick, so it stays open
+
+**6. A stick plugged in while the system runs isn't always noticed.** Low.
+- *Where:* behind a USB hub, and on the MacBook. Directly on the HP it works (28 December)
+
+**7. Only one USB stick is shown at a time.** Medium.
+- *Seen:* 31 December, in QEMU, by the planning chat. Started from one stick, a second one doesn't appear. Two disks with the same build of CalicOS can't be told apart, and then the first is used
+
+**8. USB commands sent by a program over SSH froze the MacBook.** High, but only for developers.
+- *Seen:* 29 December. Not repaired: nobody does it any more (rule in [AGENTS.md](../AGENTS.md))
+
+**9. A connection over SSH sometimes takes several tries.** Medium.
+- *Seen:* 28 and 30 December, on both computers. Not looked into yet
+- *Also known:* a session that sends about 1 GB is ended by our side. Connect again
+
+**10. The MacBook has no watchdog.** Medium.
+- A watchdog is a timer that restarts a computer which hangs. If the MacBook stops completely, someone has to press its power button. The HP has one
+
+### Protection
+
+**11. What is typed at the usual command line, and some programs, can do anything.** High.
+- They run in ring 0, the part of the system without walls. Everything in Start > Programs and Games runs behind walls now, except Calico Music, the music player, OldDisks and To The Front
+- **So don't compile or run programs from people you don't trust.** The advice stays until the attack rounds have been clean for a while
+
+**12. A click on a macro in a document runs it with full rights.** High.
+- Opening a document is safe since 31 December (number 66). Clicking on a button inside a stranger's document isn't
+
+**13. A program without walls that goes in circles stops the whole system.** Medium.
+- *Seen:* 30 December, in the development window. Programs in ring 3 can be ended with Ctrl-Alt-C
+
+**14. A task that ends because memory is full can leave something locked.** Medium.
+- *Known since:* 31 December, 13:25, from the source. What it was using at that moment can stay blocked until the next start. Before, the whole machine stopped
+
+**15. The network code has had no full security review.** High until it is done.
+- Skipped for now (Steve, 28 December). The open points for SSH are in [SECURITY-TESTS.md](SECURITY-TESTS.md#hardening-still-to-do)
+
+### Disks and files
+
+**16. A power cut can still cost space, and on some disks more.** Medium.
+- *Measured in QEMU:* files stay whole, but space can be lost that belongs to no file. It happened in 27 of 100 stopped machines (31 December)
+- USB sticks are never told to empty their own memory, because some sticks hang when asked. So a file that was just saved may be missing after a power cut
+
+**17. Not repaired in the storage check.** Medium.
+- Files that are open while their drive changes or another task deletes them; writing into a damaged chain of blocks; long names with letters beyond the English ones
+
+**18. Saving is slow.** Low.
+- *Measured:* 4 MB took 11 seconds on a SATA disk in QEMU (30 December). Before that day it was more than 22. Making 3,000 small files takes more than a minute
+
+**19. The "Zeroing" bar stays on the screen when formatting fails.** Low.
+- *Seen:* 30 December, in QEMU
+
+**20. At most four SATA disks and CD drives together.** Low.
+- Also: a disc image that can't be opened keeps its place in the list of 26 drives until the next start
+
+### Memory and programs
+
+**21. A large request for memory takes up to twice as much as it asks for.** Low.
+- *Known since:* 30 December. It is rounded up to the next power of two, as in TempleOS. Programs in ring 3 get it in parts of 16 MB since build 5, so there it matters less
+
+**22. SQLite's limits.** Medium.
+- Reading is 1.6 to 4 times slower than the original on the same PC, large changes 10 to 13 times. Programs in ring 3 can't use it yet. A large delete on a full disk needs room for its journal. A single value of 100 MB ran out of memory before the memory repairs and wasn't tried again. One wait of 0.6 seconds isn't explained
+- FAT has no journal of its own, so numbers 16 and 17 count for databases too
+
+**23. `&&` and `||` run both sides outside of conditions.** Medium, for programmers.
+- `return p && p->x;` reads `p->x` even when `p` is empty. As in TempleOS. Changing it could change old programs
+
+**24. An address as a default argument crashes in compiled files.** Low, for programmers.
+- *Found:* 30 December. No repair found in git
+
+**25. Desktop panels don't behave like windows.** Low.
+- CalicOS Tools and the Personal Menu can't be moved or resized, and on a small screen they can lie over a taskbar at the right
+
+### Seen once
+
+**26. Attack round 30 stopped answering.** 31 December, 15:01, in QEMU, on the build just before build 5 (8e05aad, read from the time of the file).
+- *What happened:* after six of ten groups of broken lines the test got no more answers
+- *What we know:* the test had pressed Ctrl-Alt-C three times. Its last picture shows the system alive, with a working prompt. So the key probably ended the test program itself. That is a guess from the picture
+- **Not in the progress log, and round 30 wasn't repeated.** Rounds 32 to 34 passed on build 5. To do: run `shell_fuzz.py` with seed 30 again
+
+**27. Attack round 6 stopped the machine.** 31 December, 11:20, in QEMU, 0.1.1, while memory was filled on purpose. It passed when repeated.
+- *Probably* a background task that got no memory. Two were repaired: the start-up log (2f19c99) and the network's note (b28e6ba). Which one it was isn't proven
+
+**28. The HP froze in the middle of an update.** 30 December, 16:52, with the version of 28 December.
+- *Probably* too little memory: a few MB were free. Not proven. The HP uses all its memory now, and updates go another way
+
+**29. The HP couldn't reach the update server.** 31 December, before 11:45. The next tries went through. Cause unknown; the server's log is kept since then (4e3cfdc)
+
+**30. The stick was missing from the HP's start list.** 30 December, 02:16. It took several tries. Cause unknown
+
+**31. The MacBook started anew at about 13:16 on 31 December.** Seen in the memory log only. No note says why. Steve was using it at that time, so it may have been on purpose
+
+**32. A start in QEMU waited for a key before our loader ran.** 30 December, 1 of 15 starts. It looks like QEMU's own firmware
+
+**33. Builds stopped at "Uncompressing Dictionary".** 30 December, about seven times.
+- *Probably* a slow disk under the test machine, or QEMU missing that a disk read had finished. The build no longer forces each write out (94cea97). Not proven
+
+## Not tested
+
+| No. | What | Known since |
+|---|---|---|
+| 34 | VirtualBox: no version from 0.1.0 on. Its devices were last tried on 27 December | 31 Dec |
+| 35 | On both computers with today's version: mouse and keyboard by hand on the HP, sound, games, three restarts in a row, the storage test | 31 Dec |
+| 36 | Whether sound plays on either computer, in any version | 28 Dec |
+| 37 | A program in ring 3 with more than 256 MB, on a real computer | 31 Dec |
+| 38 | The start-up loader that knows the folder `Boot`, on a real computer. In QEMU its 32 cases pass | 31 Dec |
+| 39 | The battery icon on the MacBook, and a card in its card reader | 30 Dec |
+| 40 | Real game controllers, real Atari disks, a real DVD | 30 Dec |
+| 41 | The free mouse pointer in VMware itself, and CalicOS in VMware at all | 30 Dec |
+| 42 | A disk that stops answering altogether | 30 Dec |
+| 43 | Cutting the power in the middle of a whole update | 30 Dec |
+| 44 | The new windows with several themes, the taskbar at the top or the sides, and several USB drives | 31 Dec |
+| 45 | SQLite on the MacBook, with a power cut on a real disk, on USB and on NVMe | 31 Dec |
+| 46 | How CalicOS holds out over many days. The longest noted run is 17 hours (HP, older version) | 31 Dec |
+
+## Closed
+
+*Repaired in* names the commit and the first version that has it. Each commit was looked up in git. *Seen on the computer* says so when more than QEMU has shown it. "No test" means nothing would notice if it came back.
+
+| No. | What was wrong | Seen | Repaired in | What would notice it now |
+|---|---|---|---|---|
+| 47 | An error inside error handling called itself without end and stopped the machine | 31 Dec, attack rounds 3, 5, 6, 12 | dc03483, 0.1.1 | `ccfix_vm.py` (`CcCatch.HC`), `shell_fuzz.py` |
+| 48 | A handled second error made the first one go on in the wrong place. As old as TempleOS | 31 Dec, Codex, reading | 9cae4ae, 197ca47, be4332c, e2b8153, 0.1.2 | `ccfix_vm.py` |
+| 49 | A small request for memory took a whole large block, so memory ran out early | 31 Dec | cdf070e, 0.1.1 | `mem_vm.py` |
+| 50 | One program that took all memory stopped the system | 31 Dec | 90410ad, 0.1.1; aef5320, 0.1.3 | `shell_fuzz.py`, its last two checks |
+| 51 | The network's note stopped the machine when memory was full | 31 Dec, attack round 18 | b28e6ba, 0.1.2 | `shell_fuzz.py`, by chance only |
+| 52 | Short of memory, the screen stood still for 3 seconds and a window disappeared for good | 31 Dec, attack round 25 | 8698c82, 0.1.4 | `shell_fuzz.py`, seed 25 |
+| 53 | Freed memory was never joined, so large requests failed while much was free | 31 Dec | 8e05aad, 75f9f7a, build 5 | `mem_vm.py` |
+| 54 | Only 512 MB of memory was used; on the HP about 150 | 30 Dec, HP | cc40ef5, 0.1.0; 2382c3e, 0.1.1; eef43c4, build 5. Seen on both computers | `mem_vm.py` |
+| 55 | Addresses for devices could cover real memory | 31 Dec, Codex, reading | 054883c, build 5 | `mem_vm.py` |
+| 56 | Esc in a list took the marked line instead of nothing | 31 Dec | 11ebcee, build 5 | No test |
+| 57 | Esc at "Delete for good?" deleted the file | 30 Dec, a test's picture | 5aeb052, 0.1.0 | No test: `bin_vm.py` tests the bin, not this key |
+| 58 | The MacBook's pointer didn't move at all | 30 Dec, Steve | c72ca5c, 0.1.0. Seen on the MacBook, 20:28 | No test: QEMU has no such trackpad |
+| 59 | Start > System > Memory crashed the HP: a new kernel ran with old files from a second USB disk | 30 Dec, Steve | 0159a7c, 0.1.0. Opened on the HP, 30 Dec | `smoke.py` (`memrep`, `cdrv-size`); the two-disk case was tried by hand |
+| 60 | A USB 3 stick the system started from counted as pulled out | 30 Dec | b63788f, 0.1.0 | `smoke.py` (`usb3-c-d`) |
+| 61 | One failed command, and a SATA or NVMe disk was gone until the next start | 30 Dec | 090477a (SATA), 9840bc6 (NVMe), 0.1.0 | No test in the usual set; tried with a faulty disk in QEMU |
+| 62 | USB sticks: wrong data reported as good, programs that ended without a word | 30 Dec, Codex | b35b41c, 684d601, 0.1.0 | `usb_fault_stick.py` |
+| 63 | A copy that was cut off left an empty or broken file | 30 Dec | a66b53e, 197608e, 0.1.0 | `storage_vm.py` |
+| 64 | A power cut could leave folders without a start, or links to free space | 30 Dec | 3b3b73a, 0.1.0 | `power_cut.py` |
+| 65 | Every saved file had up to 511 bytes of other memory behind its end | 30 Dec, Codex | f1865c2, 0.1.0 | `last_block_vm.py` |
+| 66 | Opening a document could run code from it | 31 Dec | 6b3ebe7, 32a8f5d, 0.1.0 | `doc_vm.py` |
+| 67 | A source could read private files, or run code while it was compiled for ring 3 | 31 Dec | 69ab68e, 2a2bdd0, 0.1.0 | `ring3_vm.py`, `shell_vm.py` |
+| 68 | An error message could run code from the source it was about | 31 Dec | 2875b34, 0.1.0 | `shell_vm.py`, `shell_fuzz.py` |
+| 69 | Very deep nesting and impossible sizes made the compiler overwrite memory or hang | 31 Dec | dabd6d7, a3ecd48, 1ea4b47, 0.1.0 | `shell_fuzz.py` |
+| 70 | The installer erased too little, could take the wrong disk, and said "Installed" when files had failed | 30 Dec, Codex | 75f351c, 602fb0b, 0.1.0 | `efi_m7.py` installs; two disks and bad blocks were tried by hand |
+| 71 | The installer didn't compile at all | 30 Dec | fd2be2c, 0.1.0 | `efi_m7.py` |
+| 72 | A line break in a window's title froze the whole screen | 30 Dec | 94cea97, 0.1.0 | `smoke.py` (`window-title`) |
+| 73 | A part of the start-up that didn't compile was silently missing | 30 Dec | ed71cdf, 0.1.0 | `smoke.py` (`start-up-parts`) |
+| 74 | The updater would have deleted the MacBook's start-up file, and refused the HP | 31 Dec, looking first | 5d4c50d, ae37a93, 0.1.0. Both computers updated since | No test: `update_vm.py` has neither case |
+| 75 | X-Caliber sometimes didn't close | 31 Dec | 057050b, 0.1.0 | `ring3_games_vm.py` |
+| 76 | The HP's window manager froze after 300 seconds; it looked like a dead mouse | 28 Dec, HP | 030a3d1, 0.1.0. Mouse seen working, 30 Dec 17:54 | No test: QEMU's timer is another kind |
+| 77 | Compiler: wrong numbers in the last digits, wrong code with a pointer in R12 or R13, wrong rounding of negative divisions | 30 Dec | Calico C 0.6, 0.9 (c5d3891, d527fe7), 0.12 (ef58b20), 0.1.0 | `ccfix_vm.py` |
