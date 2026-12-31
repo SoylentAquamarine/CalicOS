@@ -24,6 +24,7 @@ Steve's rule, 31 December 2026. The version is **0.1.0** now.
 | Version, build | Date | QEMU | VirtualBox | HP EliteDesk 705 G4 | MacBook Pro 2009 |
 |---|---|---|---|---|---|
 | 0.1.0, ae37a93 | 31 Dec 2026 | Part. Start-up 25 of 25 and the UEFI compiler tests, on this build. Ring 3, storage, updater and 42 games on 83c3c20, two small repairs earlier. **The ring 3 attack test fails** | Not tested | Part. Updated over the network, kept after its two-minute trial: desktop, disk and network. By hand: not yet | Part. Updated over the network, starts with the new loader. By hand: not yet |
+| 0.1.1, 23bc0a6 (still says 0.1.0 on the screen) | 31 Dec 2026 | Start-up 25 of 25, compiler, UEFI, two systems, memory with 4 and 16 GB, storage, ring 3, permissions and 42 games: passed. Attack test: 10 of 11 rounds passed. Round 6 stopped once while memory was filled on purpose, and passed when repeated | Not tested | Part. Updated over the network and kept. 1,481 MB of memory instead of 510. By hand: not yet | Part. Updated over the network and kept. 2,046 MB instead of 510. By hand: not yet |
 
 ### What a computer has to pass
 

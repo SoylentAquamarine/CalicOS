@@ -1,39 +1,35 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 11:02)
+## Now (31 Dec 2026, 11:45)
 
-**In short.** Steve's order is "finish core OS first": storage, then ring 3, then video. Storage repairs are in main. Ring 3 is most of the way. Most of the video work is done and waits for a try on the real machines. Everything since the last machine updates is tested only in QEMU, a simulated PC.
-
-**Being worked on now**
-- **Attacking the ring 3 command line.** Thousands of broken lines and damaged program files are fed to it. It found serious old holes in the compiler: a program meant for ring 3 could take over the system just by being compiled. The ones found so far are repaired in main since 09:24
-- **Not finished:** of nine attack runs, six pass and three (3, 5 and 6) still stop the system. A second repair, for running out of memory, is on `claude/ring3` and not in main yet. **Until this is done: don't compile or run programs from people you don't trust**
-- **SQLite,** in an agent: step 18 of 18, the last. See [SQLITE.md](SQLITE.md)
-
-**Done in the last day, in main**
-- Ring 3: 36 of 37 games and five programs run there. Programs ask before they use the network or read a folder, and Settings > Programs takes a yes back
-- A command line in ring 3 (`R3Shell;`): answers, goes on after a crash, and `Dir`, `Cd`, `Type`, `Copy`, `Move`, `Del`. It asks before it changes anything outside its own folder. The ordinary command line is still the usual one
-- Three rounds of storage repairs
-- Earlier: themes, the updater, tabs, the first development window, the music player for MOD songs, USB game controllers (experimental), files from Atari disks
+**In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite is in `main`. The HP and the MacBook got the first two over the network.
 
 **Next**
-1. Find what stops the three attack runs, repair it, merge
-2. Check SQLite's last step, bring in today's repairs, merge it
+1. Steve's new notes, 25 to 36: first more room in the windows and larger scroll bars (25), then the root of C (26, 27, 29 to 32), the pointer (28), and the rest
+2. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
 3. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
-4. Rest of the video work, then ARM64 into main, then the renaming (10b)
+4. Memory above 2 GB: each driver has to say first which addresses it can reach
+5. Rest of the video work, ARM64 into main, then the renaming (10b)
 
 Atari, the fun programs and chat wait (Steve, 30 Dec).
 
-**The machines: both run today's version, ae37a93** (31 Dec, HP since 10:28, MacBook since 10:33)
-- Each has two systems on its disk. A new version is tried once and kept only if desktop, disk and network work for two minutes. Otherwise the old one comes back by itself. The MacBook has no watchdog, so if it hangs completely it needs its power button once
-- Updates go over the network with one command, `tools/push_update.py`. No stick needed
-- Memory: 510 MB used by CalicOS on both, the HP had 160 before. The HP has about 7 GB, so the 512 MB limit is the next thing to remove
-- Old systems and loaders are still on the disks. `C:/Backup-28Dec` and `C:/Backup-30Dec` too
+**The machines: both run 23bc0a6,** updated over the network at 11:40 and 11:45
+- HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
+- SQLite is not on them yet
+- Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
-- Look at both screens: mouse, keyboard, sound, a few games
+- Both machines: mouse, keyboard, sound, a few games
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 11:45. Repairs and memory on both machines, SQLite merged.**
+- *Attack test:* rounds 3, 5, 6, 10 and 11 to 15 no longer crash. Round 6 stopped once: a background task that saves the start-up log needed memory in the moment the test had filled all of it. It catches that now. Programs in ring 3 can't fill it that far
+- *One line went in circles* in ring 3. No crash: Ctrl-Alt-C ends it, and the test now does that
+- *HP update:* three tries. First the update server wasn't reachable, cause unknown, its log is kept from now on. Then the updater refused because a small marker file for MacBooks was missing on the HP. Added, and it went through
+- *Mistake:* I first blamed CalicOS's firewall, after testing the connection with a wrongly written address. The updater opens the port by itself. The extra rule was removed at once
+- *Not tried on the machines:* mouse, keyboard, sound, games
 
 **31 Dec, 11:02. The attack crash found, and the memory limit lifted. Both still being tested, not in main yet.**
 - *The crash:* when the code of a `catch` threw an error itself, the same `catch` was called again, deeper each time, until the stack had run through the page tables. With memory nearly full, a plain error message was enough. Now a second error goes to the next `catch` outside. The crashing lines and all of attack round 12 get through for the first time

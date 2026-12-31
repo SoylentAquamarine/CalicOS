@@ -5,17 +5,16 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (31 Dec 2026, 09:44)
+## Now (31 Dec 2026, 11:45)
 
-- **Step 18 of 18 is running** (Sonnet), the last: a full build, all SQLite tests on it, the final report
-- **Usable on the branch:** `Sql("C:/Home/my.db");`, a help page, an example and a guide. All 186 checks repeated by the main session
-- **A long query froze the other windows.** The agent repaired it at 08:29; Ctrl-Alt-C should stop a query now. Not checked by the main session yet
-- **Main was merged into the branch at 08:52.** This morning's later compiler repairs are not in it yet
-- **Then:** the main session checks this step, above all several windows using a database at once; brings in the newest main; tests; merges into `main`
-- **Speed against the original on the same PC,** before the last repair: reading 1.6 to 4 times slower, large updates and deletes 10 to 13 times slower
-- **Not tested:** the HP and the MacBook. Ring 3 programs can't use it yet
+- **Finished and in `main`.** `Sql("C:/Home/my.db");`, with a help page, an example and a guide
+- Loaded only when a program asks for it. Autocomplete skips its sources too, which had cost about 1 MB at start-up
+- **Speed against the original on the same PC:** reading 1.6 to 4 times slower, large updates and deletes 10 to 13 times slower
+- **Not done:** a try on the HP and the MacBook; ring 3 programs can't use it yet; a value of 100 MB ran out of memory before the memory repairs and wasn't tried again; one wait of 0.6 seconds isn't explained
 
 ## Log
+
+**31 Dec, 11:45. Checked by the main session and merged.** Several windows on one database, 500 random statements with other numbers than the agent's, and the shell's 189 checks passed. A deliberate mistake was noticed. The build with everything together passed the 25 start-up checks, the compiler, ring 3 and command line tests. The shell test failed 6 checks once, when other virtual machines kept the PC busy: it types with fixed waits. Alone it passed, twice.
 
 **31 Dec, 07:30. Step 17 done: something to use it with.** In QEMU only.
 - *The shell:* statements over several lines, tables and columns shown, plain errors. It shows when a transaction is open and undoes it when you leave, also when the window is closed

@@ -198,15 +198,15 @@ Everyone can read this file. No passwords, keys, or private things.
 - *Suggested for the bin, change what doesn't fit:* one hidden folder on each drive, so deleting is only a rename and needs no extra space; a small text list with the old place and the time; two files of the same name must both survive. Shift+Delete deletes for good, after a question. `Del` on the command line and programs keep deleting for good. If a drive can't be written or is too full, say so and ask, never delete silently. Updates and the system's own temporary files don't use the bin
 - Test it with cut power, like the updates: a file must be in the old place or in the bin, never lost
 
-**2. Merging.** *Steve said yes, 30 Dec 17:46.* ARM64 and SQLite may be merged into `main`, each when its tests and the normal start-up checks pass. Then the renaming (10b) can go on.
-
-**1. SQLite at start-up.** *Decided by Steve, 30 Dec 17:46.* It is loaded only when a program asks for it.
+**2. Merging.** *Steve said yes, 30 Dec 17:46.* ARM64 and SQLite may be merged into `main`, each when its tests and the normal start-up checks pass. Then the renaming (10b) can go on. SQLite is in `main` since 31 Dec; ARM64 is left.
 
 **20. Files from Atari disks.** *Steve, 30 Dec 22:41:* he is making images of all his Atari 800XL disks and wants their files in his documents. Plan in [OLD-COMPUTERS.md](../OLD-COMPUTERS.md): Atari, Commodore 64 and 128 as modules. **Only its part 1 for Atari is a good side job now:** it needs nothing else first. The emulators are for later. His images stay private, never in the repository.
 - **At the back since 30 Dec, 23:50** (Steve, in the ThinkStation chat): other work first
 - *State (23:15):* in main, seen in QEMU: DOS 2.0, 2.5 and MyDOS. Open an `.atr` in Files, copy one disk or all in the folder to Documents. Left: a try with Steve's own images, SpartaDOS, the Modules page
 
 ## Done
+
+**1. SQLite at start-up.** Done, 31 Dec 11:45, in main. Loaded only when a program asks for it.
 
 **23. The 90-second timer.** Done, 30 Dec 23:53: stopped, and it won't be started again. Steve had also said it directly in the other chat.
 
