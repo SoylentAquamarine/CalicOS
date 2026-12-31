@@ -1,0 +1,15 @@
+//Make.HC - compile a Calico C program for ring 3 and start it (docs/ring3/README.md)
+public I64 R3Make(U8 *src,U8 *out)
+{//Compile src, with Ring3/Lib in front, to out (.BIN). The number of errors.
+  U8 *abs=FileNameAbs(src),*prj=MStrPrint("%s.PRJ",out),
+	*st=MStrPrint("#exe {Option(OPTf_HIGH_ADDR,ON);};\n#include \"::/System/Ring3/Lib\"\n#include \"%s\"\n;\n",abs);
+  I64 res;
+  FileWrite(prj,st,StrLen(st));
+  res=Cmp(prj,,out);
+  Del(prj,FALSE,FALSE,FALSE);
+  Free(st);
+  Free(prj);
+  Free(abs);
+  return res;
+}
+;

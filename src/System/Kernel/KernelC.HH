@@ -692,6 +692,8 @@ public extern U8 *IntEntrySet(I64 irq,
 #help_index "Ring 3"
 public extern CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",
 	I64 cpu=-1,Bool detach=FALSE);
+public extern CR3Proc *R3SpawnFile(U8 *filename,U8 *name=NULL,
+	I64 cpu=-1,Bool detach=FALSE);
 public extern U0 R3Stop(CR3Proc *p);
 public extern I64 R3Wait(CR3Proc *p,I64 ms=0,Bool show=TRUE);
 public extern I64 R3Run(U8 *code,I64 len);

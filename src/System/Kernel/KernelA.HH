@@ -1564,6 +1564,7 @@ public class CAutoCompleteDictGlbls
 //Disable 10-byte float consts for ã,log2_10,log10_2,loge_2
 #define OPTf_NO_BUILTIN_CONST	0x24 //Applied to funs, not stmts
 #define OPTf_USE_IMM64		0x25 //Not completely implemented
+#define OPTf_HIGH_ADDR		0x26 //AOT code for the top 2 GB of addresses: ring 3 programs
 
 #define OPTF_ECHO		(1<<OPTf_ECHO)
 
@@ -3968,6 +3969,15 @@ public class CInsReg
 #define R3_BASE		0x8000000000	//512 GB: top-level entry 1
 #define R3_SIZE		0x200000	//One page table: 2 MB
 #define R3_STK_PAGES	4
+#define R3_TASK		(R3_BASE+0x10000)	//A compiled program's own copy of its task record
+#define R3_HEAP		(R3_BASE+R3_SIZE)	//Memory it asked for
+#define R3_HEAP_MAX	0x10000000		//256 MB
+#define R3_IMG		0xFFFFFFFF80000000	//A compiled program: the top 2 GB, so 32-bit addresses work
+#define R3_IMG_MAX	0x1000000
+#define R3_START_PAGES	4			//Calls each of its statements
+#define R3_CSTK_PAGES	64			//Its stack: 256 KB
+#define R3_PG_USER	5			//Page flags: present, ring 3
+#define R3_PG_WRITE	7
 #define R3_KSTK		0x10000
 #define R3_OUT		4096
 #define R3_US		0x73		//Ring 3 data, as a selector
@@ -3975,6 +3985,8 @@ public class CInsReg
 #define R3_ENOSYS	(-38)
 #define R3_EFAULT	(-14)
 #define R3_EBADF	(-9)
+#define R3_ENOMEM	(-12)
+#define R3S_MEM		0x1000	//CalicOS's own system calls: memory(bytes) gives its address
 #define R3_STUB		48		//Bytes per interrupt stub
 #define R3_STUB_ORIG	24		//In it: the vector's own handler
 #define R3_TCPUS	16		//Processors the task manager's samples cover
@@ -3993,6 +4005,9 @@ public class CR3Proc
   U8	*kstk,*blk;
   CTask	*task;
   U8	out[R3_OUT+8];
+  //Compiled programs (fields added later stay at the end)
+  U8	**blks;		//Every block of its memory and page tables, freed together
+  I64	blk_cnt,blk_max,heap,main_cnt;
 };
 
 #help_index ""
