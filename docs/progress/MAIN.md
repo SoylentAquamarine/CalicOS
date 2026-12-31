@@ -1,28 +1,59 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 11:45)
+## Now (31 Dec 2026, 13:25)
 
-**In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite is in `main`. The HP and the MacBook got the first two over the network.
+**In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
 **Next**
-1. Steve's new notes, 25 to 36: first more room in the windows and larger scroll bars (25), then the root of C (26, 27, 29 to 32), the pointer (28), and the rest
-2. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
-3. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
-4. Memory above 2 GB: each driver has to say first which addresses it can reach
-5. Rest of the video work, ARM64 into main, then the renaming (10b)
+1. The MacBook gets the new version when Steve says they are done with it
+2. The pointer (note 28), in work on its own branch. Then the root of C (26, 27, 29 to 32) and the rest of the notes
+3. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
+4. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
+5. Memory above 2 GB: what stands in the way is in [HIGH-MEMORY.md](../HIGH-MEMORY.md)
+6. Rest of the video work, ARM64 into main, then the renaming (10b)
 
 Atari, the fun programs and chat wait (Steve, 30 Dec).
 
-**The machines: both run 23bc0a6,** updated over the network at 11:40 and 11:45
+**The machines: the HP runs b28e6ba (0.1.2) since 13:19, the MacBook 23bc0a6 (0.1.1) since 11:45**
 - HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
-- SQLite is not on them yet
+- SQLite works on the HP. The MacBook doesn't have it yet
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
+- `C:/Downloads` on the HP also holds `Songs`, `TemplarLetters` and the old `TOSZ` tools, which are not in our source. Delete them with the folder, or keep them somewhere? Until then the folder stays there
 - Both machines: mouse, keyboard, sound, a few games
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 13:25. The HP has the new version, and the pointer needed a second look.**
+- *HP:* updated over the network in half a minute and kept after its trial. It had run for 99 minutes with the same memory in use at the start and at the end: no leak. SQLite made 20,000 rows with an index there in 2.4 seconds
+- *Its start-up log looked two days old.* It isn't: with a stick in the HP the log goes to the stick
+- *Pointer (note 28):* drawn by itself 133 times a second in my first test. Codex then found that the test moved it with a function call, and that a real mouse would still have moved only 30 times a second. Right. Repaired with five smaller points, and the next test uses a real mouse device
+- *A task without memory* now ends and the machine goes on: one that took 1,790 MB on purpose ended, and all of it was free again. A lock it held can stay locked, though. Before, the whole machine stopped
+
+**31 Dec, 13:17. The new windows, the Start key and the cat are in main.**
+- *Tests on this exact build (b28e6ba):* start-up 25 of 25, compiler, memory, SSH shell, ring 3 and the two systems all passed. UEFI, permissions, Files and documents, storage, Recycle Bin and 42 games passed on the build before it, which differs in two small places (the Start menu's first line, the network note)
+- *Two faults found by the tests, both repaired.* The start-up test failed 25 of 25: the new Start menu opened with its first line already chosen, so the test's key presses landed one line off. Now nothing is chosen, as before
+- *Attack rounds 16 and 17 passed, 18 stopped the machine once and passed when repeated.* Memory was full on purpose, and the network's note could not get any. Nobody caught that, and an uncaught error stops everything. An old fault, and probably what stopped round 6 of 23bc0a6 too, but that is not proven. Repaired for the network note, and shown by filling the memory and calling it. For every other task the general rule is on the pointer branch: a task without memory ends, the machine goes on
+- *The pointer (note 28):* the first half works in QEMU
+- *Mistakes:* one round of tests started before its disk existed, and one test of mine called a function by a name not known yet. About 5 minutes
+
+**31 Dec, 12:42. The windows are through their own checks; everything goes into one build.**
+- *Windows:* tried at 640x480 and 1024x768. Scroll bars in three widths, sizing by the edge and the corner, maximising, Files, the Start menu. Codex reviewed the changes and found nine points, all repaired: two arrangements of docked windows that would have jumped back and forth without end, a held click that scrolled past the pointer, and seven places that still expected the old narrow edge
+- *The cat* rides up on the Start menu, seen in the picture. The next picture showed it asleep in mid-air with the menu closed: my mistake, repaired
+- *The Windows or Command key* (note 33, written by Codex) opens and closes the Start menu. Terry's pull-down menu moved to F12. Compiled for the first time now, not tried yet
+- *The repair of `catch` took four tries.* After the wrong frame came wrong registers, then two saved values that the compiler kept in registers although the file asks it not to. The compiler test caught each of them. Now all thirteen checks pass, tried by compiling the one function inside a running system: 20 seconds instead of a build
+- *Tools folder:* only the new updater goes in now, the folder with the version after it
+- *Time lost:* about 45 minutes with the `catch`, mostly waiting for builds
+
+**31 Dec, 12:17. Windows with more room, and Codex at work again. Nothing of this in main yet.**
+- *Windows (note 25), first pictures at 640x480 and 1280x800:* scroll bars are twice as wide, with a raised slider and an arrow button at each end. Tried in QEMU: one line for a click on an arrow, on and on while held, half a window beside the slider, both ends, dragging. Title bar, menu row, menus, status line and the buttons in Files get their height from the letters. USB icons are on the left under the Recycle Bin
+- *Found in the pictures:* a window opened at full width had half its scroll bar and its close button past the screen's edge. Repaired, not built yet
+- *Also written, not tried yet:* the scroll bar's size in the Mouse settings, the cat on by default (note 40), the cat riding up on the Start menu (note 42)
+- *Codex,* not used since this morning until Steve asked: it reviewed the new memory and error code and found eight points. The most serious is older than CalicOS: a `catch` that handles a second error of its own then went on with the wrong stack frame. Also: the part of memory kept for the system could be used up after all, and memory listed twice by the firmware would have been given out twice. All eight are changed, and tested once the build below is right
+- *Mistake:* my first repair of the `catch` gave the wrong frame to whoever took the error. The compiler test stopped at once, safe mode too. Corrected, being built
+- *Codex, second job:* the Tools folder in place of Downloads (note 27), finished in its own copy. The updaters now on the machines refuse a list that names `Tools`, so they need two updates: first the new updater, then the folder
 
 **31 Dec, 11:45. Repairs and memory on both machines, SQLite merged.**
 - *Attack test:* rounds 3, 5, 6, 10 and 11 to 15 no longer crash. Round 6 stopped once: a background task that saves the start-up log needed memory in the moment the test had filled all of it. It catches that now. Programs in ring 3 can't fill it that far

@@ -69,7 +69,8 @@ U0 DrawCtrls(CTask *task)
 	    PAUSE
 
 	  task->win_left--; //Allow drawing on border
-	  task->win_right++;
+	  if (WinFramed(task)) task->win_right+=wf_rgt;
+	  else task->win_right++;
 	  task->win_top--;
 	  task->win_bottom++;
 	  WinDerivedValsUpdate(task);
@@ -86,7 +87,8 @@ U0 DrawCtrls(CTask *task)
 	    PAUSE
 
 	  task->win_left++;
-	  task->win_right--;
+	  if (WinFramed(task)) task->win_right-=wf_rgt;
+	  else task->win_right--;
 	  task->win_top++;
 	  task->win_bottom--;
 	  WinDerivedValsUpdate(task);
@@ -109,7 +111,7 @@ U0 DrawWinScroll(CDC *dc,CCtrl *c)
 {
   CWinScroll *s=c->state;
 
-  if (th_custom && WinFramed(c->win_task)) {	//A theme: the thumb is a button
+  if (WinFramed(c->win_task) && (th_custom || c->type==CTRLT_WIN_VSCROLL)) {	//The slider is a button
     WFBox(dc,c->left,c->top,c->right-c->left+1,c->bottom-c->top+1,TH_BUTTON);
     WFBevel(dc,c->left,c->top,c->right-c->left+1,c->bottom-c->top+1,ToBool(c->flags&CTRLF_CLICKED));
     return;
@@ -125,6 +127,11 @@ U0 DrawWinScroll(CDC *dc,CCtrl *c)
   else
     dc->color=s->color>>4;
   GrRect(dc,c->left+2,c->top+2,c->right-c->left+1-4,c->bottom-c->top+1-4);
+}
+
+I64 WFSliderH(CTask *task)
+{//The slider: half as high again as it is wide, less in a low window
+  return MinI64(wf_rgt*FONT_WIDTH*3/2,MaxI64(FONT_HEIGHT,(task->pix_height-2*WFArrowH(task))/2));
 }
 
 U0 WinDerivedScrollValsUpdate(CCtrl *c)
@@ -149,6 +156,14 @@ U0 WinDerivedScrollValsUpdate(CCtrl *c)
       c->bottom=c->top+WIN_SCROLL_SIZE-1;
       break;
     case CTRLT_WIN_VSCROLL:
+      if (WinFramed(c->win_task)) {	//Between the arrow buttons
+	c->left  =gr.pan_text_x+FONT_WIDTH+c->win_task->pix_width;
+	c->right =c->left+wf_rgt*FONT_WIDTH-1;
+	c->top   =gr.pan_text_y+FONT_HEIGHT+WFArrowH(c->win_task)+(s->pos-s->min)*
+	      (c->win_task->pix_height-2*WFArrowH(c->win_task)-WFSliderH(c->win_task))/range;
+	c->bottom=c->top+WFSliderH(c->win_task)-1;
+	break;
+      }
       c->left  =gr.pan_text_x+FONT_WIDTH+
 	    (FONT_WIDTH-WIN_SCROLL_SIZE)/2+c->win_task->pix_width;
       c->right =c->left+WIN_SCROLL_SIZE-1;
@@ -181,6 +196,10 @@ U0 LeftClickVWinScroll(CCtrl *c,I64,I64 y,Bool down)
   CTask *task=c->win_task;
   CWinScroll *s=c->state;
   I64 range=task->pix_height+2*WIN_SCROLL_BORDER_BONUS-WIN_SCROLL_SIZE;
+  if (WinFramed(task)) {	//The slider's middle goes to the pointer
+    y-=WFArrowH(task)+WFSliderH(task)/2-WIN_SCROLL_BORDER_BONUS;
+    range=MaxI64(1,task->pix_height-2*WFArrowH(task)-WFSliderH(task));
+  }
   LBts(&s->flags,WSSf_SET_TO_POS);
   s->pos=((y-(FONT_HEIGHT-WIN_SCROLL_BORDER_BONUS))
   *(s->max-s->min+1)+range/2)/range+s->min;

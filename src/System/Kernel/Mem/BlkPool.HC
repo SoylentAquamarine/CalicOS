@@ -26,9 +26,29 @@ U0 BlkPoolInit(CBlkPool *bp,I64 pags)
   BlkPoolAdd(bp,m,num);
 }
 
+U0 BlkPoolAddFree(CMemE820 *m20,I64 n,I64 lo,I64 hi,I64 j=0)
+{//Add lo to hi of usable range n, without what another range has: a reserved one anywhere, or a
+//usable one before n. Some firmware lists the same memory twice.
+  I64 l,h;
+  for (;m20[j].type;j++)
+    if (j!=n && (j<n || m20[j].type!=1)) {
+      l=m20[j].base;
+      h=l+m20[j].len;
+      if (l<hi && lo<h) {
+	if (lo<l) BlkPoolAddFree(m20,n,lo,l,j+1);
+	if (h<hi) BlkPoolAddFree(m20,n,h,hi,j+1);
+	return;
+      }
+    }
+  lo=(lo+MEM_PAG_SIZE-1)&~(MEM_PAG_SIZE-1);
+  hi&=~(MEM_PAG_SIZE-1);
+  if (lo<hi)
+    BlkPoolAdd(sys_code_bp,lo,(hi-lo)>>MEM_PAG_BITS);
+}
+
 U0 BlkPoolsInit()
 {
-  I64 i,total,lo,hi,code_heap_limit;
+  I64 i,total,lo,hi,code_heap_limit,max=0x80000000;
   CMemE820 *m20=MEM_E820;
   Bool first=TRUE;
 
@@ -37,15 +57,14 @@ U0 BlkPoolsInit()
   //isn't used yet: older controllers take 32-bit addresses, so each driver has to say what it
   //needs first. Safe mode: 128 MB. Real PCs have holes (the HP's firmware keeps 40 KB at
   //162 MB). The loops below take the usable ranges and leave the holes.
-  if (sys_boot_blk==3) {
-    if (total>0x8000000) total=0x8000000;
-  } else if (m20->type) {
+  if (sys_boot_blk==3) max=0x8000000;
+  if (m20->type) {
     total=0;		//Not the sum: with holes the last address is higher than that
     for (i=0;m20[i].type;i++)
-      if (m20[i].type==1 && m20[i].base<0x80000000)
-	total=MaxI64(total,MinI64(m20[i].base+m20[i].len,0x80000000));
-  } else if (total>0x80000000)
-    total=0x80000000;
+      if (m20[i].type==1 && m20[i].base<max)
+	total=MaxI64(total,MinI64(m20[i].base+m20[i].len,max));
+  } else if (total>max)
+    total=max;
   code_heap_limit=total;
 
   mem_heap_limit=code_heap_limit-1;
@@ -59,10 +78,8 @@ U0 BlkPoolsInit()
 	hi=m20[i].base+m20[i].len;
 	if (lo<SYS_16MEG_AREA_LIMIT) lo=SYS_16MEG_AREA_LIMIT;
 	if (hi>code_heap_limit) hi=code_heap_limit;
-	lo=(lo+MEM_PAG_SIZE-1)&~(MEM_PAG_SIZE-1);
-	hi&=~(MEM_PAG_SIZE-1);
 	if (lo<hi)
-	  BlkPoolAdd(sys_code_bp,lo,(hi-lo)>>MEM_PAG_BITS);
+	  BlkPoolAddFree(m20,i,lo,hi);
       }
 
   if (code_heap_limit<total) {

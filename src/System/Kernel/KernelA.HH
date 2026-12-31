@@ -3184,7 +3184,7 @@ class CExcept
   CExcept *next,*last;
   I64	hndlr_catch,hndlr_untry,
 	rsp,rbp,rflags,rsi,rdi,r10,r11,r12,r13,r14,r15,
-	busy;			//Its catch is running
+	busy;			//Not 0 while its catch runs: RBP of the throw() that called it
 };
 
 class CFPU
@@ -3571,6 +3571,8 @@ public class CSysFixedArea
 #define SCF_MS_R_DOWN	(1<<SCf_MS_R_DOWN)
 #define SCF_DELETE	(1<<SCf_DELETE)
 #define SCF_INS 	(1<<SCf_INS)
+#define SCF_GUI_TAP	(1<<20) //Solo GUI release in scan_code_fifo
+#define SCF_GUI_HELD	(1<<21) //GUI chord in scan_code_fifo
 #define SCF_NO_SHIFT	(1<<SCf_NO_SHIFT)
 #define SCF_KEY_DESC	(1<<SCf_KEY_DESC)
 

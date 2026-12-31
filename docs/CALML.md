@@ -119,12 +119,28 @@ Extra on any of them: `when=has.trackpad` (only there when it makes sense), `hel
 
 ## The RAM disk page
 
+Later also: running the system from memory, and choosing which parts are kept there (Steve, 31 December 2026). See [File systems](../ROADMAP.md#file-systems) in the roadmap.
+
 Today drive B is 64 MB on every computer, fixed when CalicOS is built (`0x20000` blocks in `tools/SelfBuild.HC` and `OSInstall.HC`). It takes the memory at the start even when it is empty.
 
 - [ ] The kernel makes it before the settings are read. So it has to be made later, or its size has to come from a place the start-up can read that early
 - [ ] Never more than a quarter of the memory CalicOS can use, whatever the file says
 - [ ] Check first what stops working without a drive B, before "Off" is offered
 - [ ] Making it smaller loses what is on it. That is no problem at a restart, and the page says so
+
+### Video memory as a disk
+
+Steve, 31 December 2026: "An area in the configuration for video RAM disk. Just because it's cool and just because we can run it, I want to enable using video RAM as storage." A tab of its own on this page.
+
+It is an old trick on Linux: a graphics card shows its memory to the processor at an address, and what the picture doesn't use can hold files ([how it's done there](https://wiki.archlinux.org/title/Swap_on_video_ram)). No driver for the chip is needed for that part.
+
+- [ ] The tab shows each graphics card, its memory, how much the screen uses, and how much could become a disk. Off until someone switches it on
+- [ ] **A drive of its own,** next to the RAM disk, with CalicoFS on it. Never part of the ordinary memory: no programs, no system
+- [ ] **Not the part the picture uses,** nor what the firmware or a larger screen mode needs. The size of the memory is not always what the address window shows, so test it before use: write, read back, and look for the same memory showing up twice
+- [ ] **Reading is slow.** Writing goes well, reading back can be as slow as 1 to 10 MB a second on Linux. Measure both on this computer and show them on the page. Then it's fun to have and honest
+- [ ] Gone at a restart, and when the screen mode changes it must stay whole or say that it is gone
+- [ ] **What to expect here** *(from the parts list, not tried)*: the MacBook's GeForce 9600M GT has memory of its own, so it is the real test, but it may be asleep while the other chip draws. The HP's Radeon sits in the processor and borrows ordinary memory, so there it gives back what the firmware had set aside. The same for the MacBook's 9400M
+- [ ] First in QEMU, whose video card can be given more memory than the screen needs
 
 ## Steps, in order
 

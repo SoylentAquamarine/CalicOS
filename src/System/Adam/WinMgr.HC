@@ -217,34 +217,34 @@ U0 WinCalcIdles()
   }
 }
 
-Bool WinTopKeys()
-{//The desktop has something in front that takes the keys: give them to it, not to the window
-//with the focus.
-  I64 sc;
-  Bool keys=FALSE;
-  if (wmTopKeys) {
-    if (TaskValidate(wmTopTask))
-      keys=(*wmTopKeys)();
-  }
-  if (!keys) return FALSE;
-  while (FifoI64Rem(kbd.scan_code_fifo,&sc))
-    if (!(sc&SCF_KEY_UP))
-      TaskMsg(wmTopTask,0,MSG_KEY_DOWN,ScanCode2Char(sc),sc,0);
-  return TRUE;
-}
-
 extern Bool WFHelpKey(I64 sc);
 extern Bool WTKey(I64 sc);
 U0 WinKeys()
-{//KbdMsgsQue, but F1 opens the page of a program that has one.
+{//Route each event in order. A GUI release can change who gets the next key.
   I64 sc,code;
-  while (FifoI64Rem(kbd.scan_code_fifo,&sc))
-    if (!WFHelpKey(sc) && !WTKey(sc)) {
+  Bool top,done;	//No continue: the compiler that starts a build is older than that
+  while (FifoI64Rem(kbd.scan_code_fifo,&sc)) {
+    top=done=FALSE;
+    if (wmTopKeys && TaskValidate(wmTopTask)) {
+      top=(*wmTopKeys)(sc&SCF_GUI_TAP!=0);
+      if (sc.u8[0]==SC_GUI) done=TRUE;
+      //Space alone is also a Start shortcut on the desktop.
+      if (sc&SCF_GUI_HELD && (top || sys_focus_task==wmTopTask) &&
+          ScanCode2Char(sc)==CH_SPACE) done=TRUE;
+    }
+    sc&=~(SCF_GUI_TAP|SCF_GUI_HELD);
+    if (done)
+      top=FALSE;
+    else if (top) {
+      if (!(sc&SCF_KEY_UP))
+        TaskMsg(wmTopTask,0,MSG_KEY_DOWN,ScanCode2Char(sc),sc,0);
+    } else if (!WFHelpKey(sc) && !WTKey(sc)) {
       code=MSG_KEY_DOWN;
       if (sc&SCF_KEY_UP) code=MSG_KEY_UP;
       if (sys_focus_task)
 	TaskMsg(sys_focus_task,0,code,ScanCode2Char(sc),sc,0);
     }
+  }
 }
 
 I64 WinMgrSleep(Bool flush_msgs=FALSE)
@@ -268,7 +268,7 @@ I64 WinMgrSleep(Bool flush_msgs=FALSE)
   if (flush_msgs) {
     if (!wmCtxOpen) FifoI64Flush(kbd.scan_code_fifo);
   } else if (TaskValidate(sys_focus_task)) {
-    if (!WinTopKeys) WinKeys;
+    WinKeys;
 
     que=!WinTopAt(ms.pos.x,ms.pos.y);
     if (TaskValidate(sys_focus_task) &&
@@ -391,6 +391,7 @@ I64 wf_h;
 #define WFH_MIN		3
 #define WFH_MAX		4
 #define WFH_CLOSE	5
+#define WFH_SCROLL	8	//the scroll bar beside its slider: the arrows, or a page
 #define WFH_LEFT	9
 #define WFH_RIGHT	10
 #define WFH_BOTTOM	11
@@ -401,10 +402,14 @@ I64 wf_h;
 #define WFH_TAB_ADD	121
 
 #define WF_MAX_N	16
-#define WF_TITLE_H	23	//title bar, pixels from the frame's top; the menu row is below it
-#define WF_MENU_H	16	//a name in the menu row, lit while its menu is open
+//Every height comes from the letters' and some room (Steve, 31 Dec 2026)
+#define WF_LETTER	16	//GrSmooth's letters, from top to bottom
+#define WF_TITLE_H	(WF_LETTER+11)	//title bar, pixels from the frame's top; the menu row is below it
+#define WF_TITLE_Y	(3+(WF_TITLE_H-5-WF_LETTER)/2)	//its letters
+#define WF_MENU_H	(WF_LETTER+4)	//a name in the menu row, lit while its menu is open
 #define WF_BTN_W	21	//minimise, maximise and close buttons
-#define WF_BTN_H	15
+#define WF_BTN_H	(WF_LETTER+1)
+#define WF_BTN_Y	(3+(WF_TITLE_H-5-WF_BTN_H)/2)
 #define WF_BTN_STEP	23
 #define WF_BTNS_W	(3*WF_BTN_STEP)
 CTask *wf_max_task[WF_MAX_N];	//maximised windows and where they were before
@@ -480,9 +485,9 @@ public U0 WinSize(I64 l,I64 r,I64 t,I64 b)
   h=MaxI64(h,MinI64(h*TEXT_ROWS/60,80));
   l+=WinAreaLeft;
   t+=WinAreaTop;
-  if (l+w>WinAreaRight-2) l=MaxI64(WinAreaLeft+1,WinAreaRight-2-w);
+  if (l+w>WinAreaRight-1-wf_rgt) l=MaxI64(WinAreaLeft+1,WinAreaRight-1-wf_rgt-w);
   if (t+h>bottom) t=MaxI64(WinAreaTop+wf_top,bottom-h);
-  WinHorz(l,MinI64(l+w,WinAreaRight-1));
+  WinHorz(l,MinI64(l+w,WinAreaRight-wf_rgt));
   WinVert(t,MinI64(t+h,bottom));
 }
 
@@ -576,6 +581,16 @@ Bool WFHasCtrl(CTask *task,I64 type)
   return FALSE;
 }
 
+Bool WFScrollBar(CTask *task)
+{//Has it a scroll bar in its frame? A program with its own hides that one (PacketView).
+  CCtrl *c=task->next_ctrl;
+  while (c!=&task->next_ctrl) {
+    if (c->type==CTRLT_WIN_VSCROLL) return ToBool(c->flags&CTRLF_SHOW);
+    c=c->next;
+  }
+  return FALSE;
+}
+
 //The menu row: File, the program's own groups (Fs->cur_menu, see MenuPush), Tools and Help.
 //Groups there is no room for are under More.
 #define WF_ROW_N	16
@@ -637,7 +652,7 @@ I64 WFRowAt(CTask *task,I64 x,I64 y)
   x-=task->pix_left-FONT_WIDTH;
   y-=task->pix_top-wf_top*FONT_HEIGHT;
   if (!(WF_TITLE_H<=y<wf_top*FONT_HEIGHT)) return -1;
-  WFRowSet(task,task->pix_right-task->pix_left+1+2*FONT_WIDTH);
+  WFRowSet(task,task->pix_right-task->pix_left+1+(1+wf_rgt)*FONT_WIDTH);
   for (i=0;i<wfRowN;i++)
     if (wfRowX[i]-4<=x<wfRowX[i]+GrSmoothLen(wfRowName[i],FALSE)+8) return i;
   return -1;
@@ -645,21 +660,73 @@ I64 WFRowAt(CTask *task,I64 x,I64 y)
 
 #include "WinTabs"
 
+I64 WFArrowH(CTask *task)
+{//How high the scroll bar's arrow buttons are. None in a window too low for them.
+  I64 h=wf_rgt*FONT_WIDTH;
+  if (task->win_height*FONT_HEIGHT<4*h) return 0;
+  return h;
+}
+
+U0 WFArrow(CDC *dc,I64 x,I64 y,I64 dir)
+{//An arrow button of the scroll bar: up is -1, down 1
+  I64 i,n=wf_rgt*FONT_WIDTH,c=x+n/2-1,k=n/4;
+  WFBox(dc,x,y,n,n,TH_BUTTON);
+  WFBevel(dc,x,y,n,n);
+  for (i=0;i<k;i++)
+    if (dir<0) WFBox(dc,c-i,y+(n-k)/2+i,2*i+2,1,TH_BUTTON_TEXT);
+    else WFBox(dc,c-i,y+(n+k)/2-1-i,2*i+2,1,TH_BUTTON_TEXT);
+}
+
+U0 WFScrollPress(CTask *task)
+{//Pressed on the scroll bar beside the slider: a line for an arrow, half a window between them.
+//Held down, it goes on until the slider is there.
+  CCtrl *c=task->next_ctrl;
+  CWinScroll *s=&task->vert_scroll;
+  I64 y,d,way=0,n=0,a=WFArrowH(task),num=task->task_num;
+  F64 t=0;
+  while (c!=&task->next_ctrl && c->type!=CTRLT_WIN_VSCROLL) c=c->next;
+  if (c==&task->next_ctrl) return;
+  while (ms.lb && TaskValidate(task) && task->task_num==num) {
+    if (tS>=t) {
+      if (c->update_derived_vals)	//Where the slider is by now
+	(*c->update_derived_vals)(c);
+      y=ms.pos.y-task->pix_top;
+      d=0;
+      if (y<a) d=-1;
+      else if (y>=task->pix_height-a) d=1;
+      else if (y<gr.pan_text_y+c->top-FONT_HEIGHT) d=-MaxI64(1,task->win_height/2);
+      else if (y>gr.pan_text_y+c->bottom-FONT_HEIGHT) d=MaxI64(1,task->win_height/2);
+      if (!way) way=SignI64(d);
+      if (d*way>0) {			//Not back again when the slider has gone past
+	LBts(&s->flags,WSSf_SET_TO_POS);
+	s->pos=ClampI64(s->pos+d,s->min,MaxI64(s->min,s->max));
+      }
+      if (n++) t=tS+0.05;
+      else t=tS+0.35;
+    }
+    WinMgrSleep;
+  }
+}
+
 U0 WinFrameDraw(CTask *task)
 {//Called by GrUpdateTaskWin for each bordered window, 30 times a second.
   CDC *dc;
   I64 pl,pr,pt,pb,sx,sy,w,h,c,bx,i,n,y0;
   I64 old_flags=GetRFlags;
   U8 st[STR_LEN],top[STR_LEN],tt[STR_LEN];
+  if (task->win_left<=WinAreaLeft+1 && WinAreaRight-wf_rgt<task->win_right<WinAreaRight) {
+    WinHorz(task->win_left,WinAreaRight-wf_rgt,task);	//As wide as the screen: with its scroll bar
+    return;
+  }
   if (desk_side>=2) {	//A taskbar at the side: beside it, not over it
     pl=task->win_left;
     pr=task->win_right;
     if (desk_side==2 && pl<WinAreaLeft+1) {
-      pr=MinI64(pr+WinAreaLeft+1-pl,WinAreaRight-1);
+      pr=MinI64(pr+WinAreaLeft+1-pl,WinAreaRight-wf_rgt);
       pl=WinAreaLeft+1;
-    } else if (desk_side==3 && pr>WinAreaRight-1) {
-      pl=MaxI64(1,pl-(pr-(WinAreaRight-1)));
-      pr=WinAreaRight-1;
+    } else if (desk_side==3 && pr>WinAreaRight-wf_rgt) {
+      pl=MaxI64(1,pl-(pr-(WinAreaRight-wf_rgt)));
+      pr=WinAreaRight-wf_rgt;
     }
     if (pl!=task->win_left || pr!=task->win_right) {
       WinHorz(pl,pr,task);
@@ -700,7 +767,7 @@ U0 WinFrameDraw(CTask *task)
   sx=task->scroll_x;
   sy=task->scroll_y;
   task->pix_left=pl-FONT_WIDTH;
-  task->pix_right=pr+FONT_WIDTH;
+  task->pix_right=pr+wf_rgt*FONT_WIDTH;
   task->pix_top=pt-wf_top*FONT_HEIGHT;
   task->pix_bottom=pb+wf_bot*FONT_HEIGHT;
   task->scroll_x=0;
@@ -713,20 +780,20 @@ U0 WinFrameDraw(CTask *task)
   else c=TH_BORDER_I;
   WFBox(dc,0,0,w,WF_TITLE_H,c);
   WFBox(dc,0,0,FONT_WIDTH,h,c);
-  WFBox(dc,w-FONT_WIDTH,0,FONT_WIDTH,h,c);
+  WFBox(dc,w-wf_rgt*FONT_WIDTH,0,wf_rgt*FONT_WIDTH,h,c);
   WFBox(dc,3,WF_TITLE_H-1,w-6,wf_top*FONT_HEIGHT-WF_TITLE_H+1,TH_MENU);
   WFBox(dc,0,h-wf_bot*FONT_HEIGHT,w,wf_bot*FONT_HEIGHT,TH_BUTTON);
   WFBevel(dc,0,0,w,h);
-  WFBevel(dc,FONT_WIDTH-1,wf_top*FONT_HEIGHT-1,w-2*FONT_WIDTH+2,
+  WFBevel(dc,FONT_WIDTH-1,wf_top*FONT_HEIGHT-1,w-(1+wf_rgt)*FONT_WIDTH+2,
 	h-(wf_top+wf_bot)*FONT_HEIGHT+2,TRUE);
 
   if (task==sys_focus_task) c=TH_TITLE;
   else c=TH_TITLE_I;
-  WFBox(dc,3,3,w-6,18,c);	//title bar; buttons 21x15 (Steve, 29 Dec: 50% bigger)
-  WFBox(dc,5,4,18,15,TH_BUTTON);	//menu button
-  WFBevel(dc,5,4,18,15);
+  WFBox(dc,3,3,w-6,WF_TITLE_H-5,c);	//title bar
+  WFBox(dc,5,WF_BTN_Y,18,WF_BTN_H,TH_BUTTON);	//menu button
+  WFBevel(dc,5,WF_BTN_Y,18,WF_BTN_H);
   for (i=0;i<3;i++)
-    WFBox(dc,9,7+i*4,10,2,TH_BUTTON_TEXT);
+    WFBox(dc,9,WF_BTN_Y+4+i*4,10,2,TH_BUTTON_TEXT);
   n=MinI64(STR_LEN-1,GrSmoothFit(task->task_title,w-32-WF_BTNS_W));
   MemCpy(tt,task->task_title,n);
   tt[n]=0;
@@ -737,42 +804,46 @@ U0 WinFrameDraw(CTask *task)
     if (task==sys_focus_task) WTDraw(dc,i,w,c,TH_TITLE);
     else WTDraw(dc,i,w,c,TH_TITLE_I);
   } else
-    GrSmooth(dc,28,4,tt,c);
+    GrSmooth(dc,28,WF_TITLE_Y,tt,c);
   for (i=0;i<3;i++) {		//minimise, maximise, close
     bx=w-4-(3-i)*WF_BTN_STEP;
-    WFBox(dc,bx,4,WF_BTN_W,WF_BTN_H,TH_BUTTON);
-    WFBevel(dc,bx,4,WF_BTN_W,WF_BTN_H);
+    WFBox(dc,bx,WF_BTN_Y,WF_BTN_W,WF_BTN_H,TH_BUTTON);
+    WFBevel(dc,bx,WF_BTN_Y,WF_BTN_W,WF_BTN_H);
+    y0=WF_BTN_Y+(WF_BTN_H-15)/2;	//The signs are drawn 15 high
     if (i==0)
-      WFBox(dc,bx+6,14,9,3,TH_BUTTON_TEXT);
+      WFBox(dc,bx+6,y0+10,9,3,TH_BUTTON_TEXT);
     else if (i==1) {
-      WFBox(dc,bx+5,7,11,3,TH_BUTTON_TEXT);
-      WFBox(dc,bx+5,7,1,10,TH_BUTTON_TEXT);
-      WFBox(dc,bx+15,7,1,10,TH_BUTTON_TEXT);
-      WFBox(dc,bx+5,16,11,1,TH_BUTTON_TEXT);
+      WFBox(dc,bx+5,y0+3,11,3,TH_BUTTON_TEXT);
+      WFBox(dc,bx+5,y0+3,1,10,TH_BUTTON_TEXT);
+      WFBox(dc,bx+15,y0+3,1,10,TH_BUTTON_TEXT);
+      WFBox(dc,bx+5,y0+12,11,1,TH_BUTTON_TEXT);
     } else {
       dc->color=ThC(TH_BUTTON_TEXT);
-      GrLine(dc,bx+6,7,bx+14,15);
-      GrLine(dc,bx+7,7,bx+15,15);
-      GrLine(dc,bx+14,7,bx+6,15);
-      GrLine(dc,bx+15,7,bx+7,15);
+      GrLine(dc,bx+6,y0+3,bx+14,y0+11);
+      GrLine(dc,bx+7,y0+3,bx+15,y0+11);
+      GrLine(dc,bx+14,y0+3,bx+6,y0+11);
+      GrLine(dc,bx+15,y0+3,bx+7,y0+11);
     }
   }
   WFRowSet(task,w);		//menu row
   for (i=0;i<wfRowN;i++) {
     if (wmDropN && wmDropTask==task && wmDropI==i) {
-      WFBox(dc,wfRowX[i]-5,WF_TITLE_H-1,GrSmoothLen(wfRowName[i],FALSE)+10,WF_MENU_H,TH_SELECT);
+      WFBox(dc,wfRowX[i]-5,WF_TITLE_H,GrSmoothLen(wfRowName[i],FALSE)+10,WF_MENU_H,TH_SELECT);
       c=TH_SELECT_TEXT;
     } else
       c=TH_MENU_TEXT;
-    GrSmooth(dc,wfRowX[i],WF_TITLE_H-1,wfRowName[i],c,FALSE);
+    GrSmooth(dc,wfRowX[i],WF_TITLE_H+(WF_MENU_H-WF_LETTER)/2,wfRowName[i],c,FALSE);
   }
 
-  if (WFHasCtrl(task,CTRLT_WIN_VSCROLL)) {	//track for CalicOS's scroll thumb
-    WFBox(dc,w-FONT_WIDTH,wf_top*FONT_HEIGHT,FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,TH_SCROLLBAR);
-    WFBevel(dc,w-FONT_WIDTH,wf_top*FONT_HEIGHT,FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,TRUE);
+  if (WFScrollBar(task)) {	//track for CalicOS's scroll thumb
+    WFBox(dc,w-wf_rgt*FONT_WIDTH,wf_top*FONT_HEIGHT,wf_rgt*FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,TH_SCROLLBAR);
+    if (WFArrowH(task)) {
+      WFArrow(dc,w-wf_rgt*FONT_WIDTH,wf_top*FONT_HEIGHT,-1);
+      WFArrow(dc,w-wf_rgt*FONT_WIDTH,h-wf_bot*FONT_HEIGHT-WFArrowH(task),1);
+    }
   }
   y0=h-wf_bot*FONT_HEIGHT;	//status bar
-  WFPrint(dc,16,y0,st,w-40);	//Right of the corner marker
+  WFPrint(dc,16,y0+(wf_bot*FONT_HEIGHT-WF_LETTER)/2,st,w-40);	//Right of the corner marker
 
   DCDel(dc);
   task->pix_left=pl;
@@ -790,14 +861,14 @@ I64 WinFrameHit(CTask *task,I64 x,I64 y)
   if (!WinFramed(task)) return WFH_NONE;
   l=task->pix_left-FONT_WIDTH;
   t=task->pix_top-wf_top*FONT_HEIGHT;
-  w=task->pix_right+FONT_WIDTH-l+1;
+  w=task->pix_right+wf_rgt*FONT_WIDTH-l+1;
   h=task->pix_bottom+wf_bot*FONT_HEIGHT-t+1;
   x-=l;
   y-=t;
   if (!(0<=x<w && 0<=y<h)) return WFH_NONE;
   if (y<WF_TITLE_H) {
-    if (x>=w-4-WF_BTNS_W && 4<=y<4+WF_BTN_H) return WFH_MIN+(x-(w-4-WF_BTNS_W))/WF_BTN_STEP;
-    if (x<24 && 4<=y<4+WF_BTN_H) return WFH_SYS;
+    if (x>=w-4-WF_BTNS_W && WF_BTN_Y<=y<WF_BTN_Y+WF_BTN_H) return WFH_MIN+(x-(w-4-WF_BTNS_W))/WF_BTN_STEP;
+    if (x<24 && WF_BTN_Y<=y<WF_BTN_Y+WF_BTN_H) return WFH_SYS;
     i=WTFind(task);
     if (WTShown(i)) return WTHit(i,x,w);
     return WFH_TITLE;
@@ -812,22 +883,42 @@ I64 WinFrameHit(CTask *task,I64 x,I64 y)
     return WFH_BOTTOM;
   }
   if (x<FONT_WIDTH) return WFH_LEFT;
-  if (x>=w-FONT_WIDTH) return WFH_RIGHT;
+  if (x>=w-wf_rgt*FONT_WIDTH) {
+    if (x<w-3 && WFScrollBar(task)) return WFH_SCROLL;	//The outermost pixels size the window
+    return WFH_RIGHT;
+  }
   return WFH_NONE;
 }
 
 Bool WinFrameInside(I64 x,I64 y,CTask *task)
 {//WinInside, counting the frame's rows.
   if (WinFramed(task) && TaskValidate(task) && Bt(&task->display_flags,DISPLAYf_SHOW))
-    return task->pix_left-FONT_WIDTH<=x<=task->pix_right+FONT_WIDTH &&
+    return task->pix_left-FONT_WIDTH<=x<=task->pix_right+wf_rgt*FONT_WIDTH &&
 	  task->pix_top-wf_top*FONT_HEIGHT<=y<=task->pix_bottom+wf_bot*FONT_HEIGHT;
   return WinInside(x,y,task,FONT_WIDTH);
 }
 
 U0 WinFrameFill(CTask *task)
 {//All of the free part of the screen
-  WinHorz(WinAreaLeft+1,WinAreaRight-1,task);
+  WinHorz(WinAreaLeft+1,WinAreaRight-wf_rgt,task);
   WinVert(WinAreaTop+wf_top,WinAreaBot-wf_bot,task);
+}
+
+U0 WFScrollSet(I64 cols)
+{//How wide the scroll bars are. Windows at the screen's right edge stay on the screen.
+  I64 i,was=wf_rgt;
+  CTask *task=sys_winmgr_task->next_task;
+  if (cols==was) return;
+  wf_rgt=cols;
+  for (i=0;i<WF_MAX_N;i++)
+    if (wf_max_task[i] && TaskValidate(wf_max_task[i]))
+      WinFrameFill(wf_max_task[i]);
+  while (task!=sys_winmgr_task) {
+    if (WinFramed(task) && WinAreaRight-cols<task->win_right<=WinAreaRight-was)
+      WinHorz(task->win_left,WinAreaRight-cols,task);
+    task=task->next_task;
+  }
+  LBts(&sys_semas[SEMA_UPDATE_WIN_Z_BUF],0);
 }
 
 U0 WinFrameMax(CTask *task)
@@ -930,7 +1021,8 @@ Bool WinFrameClick(CTask *task,I64 h)
 Bool WinFrameDrag(CTask *task,I64 h)
 {//Mouse button pressed on part h of the frame: move or size the window while it is held.
 //TRUE if h is a button, which then acts when the mouse button is let go.
-  I64 x=ms.pos_text.x-task->win_left,y=ms.pos_text.y-task->win_top,t,i,wide,high;
+  I64 x=ms.pos_text.x-task->win_left,y=ms.pos_text.y-task->win_top,t,i,wide,high,
+	past_x=ms.pos_text.x-task->win_right,past_y=ms.pos_text.y-task->win_bottom;	//Its edge stays that far
   if (h==WFH_SYS || WFH_MIN<=h<=WFH_CLOSE || h==WFH_TAB_X || h==WFH_TAB_ADD)
     return TRUE;
   i=WTFind(task);
@@ -947,6 +1039,11 @@ Bool WinFrameDrag(CTask *task,I64 h)
       task=wt[t].task;
       wf_dbl_task=NULL;
     }
+  }
+  if (h==WFH_SCROLL) {
+    WinToTop(task);
+    WFScrollPress(task);
+    return FALSE;
   }
   if (h>=WFH_MENU) {//Menus open on the press, not on the release
     WinFrameMenu(task,h-WFH_MENU);
@@ -973,12 +1070,12 @@ Bool WinFrameDrag(CTask *task,I64 h)
       WinHorz(ms.pos_text.x-x,task->win_width-1+ms.pos_text.x-x,task);
       WinVert(t,task->win_height-1+t,task);
     } else if (h==WFH_RIGHT)
-      WinHorz(task->win_left,ms.pos_text.x-1,task);
+      WinHorz(task->win_left,ms.pos_text.x-past_x,task);
     else if (h==WFH_BOTTOM)
-      WinVert(task->win_top,ms.pos_text.y-wf_bot,task);
+      WinVert(task->win_top,ms.pos_text.y-past_y,task);
     else if (h==WFH_SIZE) {
-      WinHorz(task->win_left,ms.pos_text.x-1,task);
-      WinVert(task->win_top,ms.pos_text.y-wf_bot,task);
+      WinHorz(task->win_left,ms.pos_text.x-past_x,task);
+      WinVert(task->win_top,ms.pos_text.y-past_y,task);
     }
     if (i>=0) WTSized(i,task->win_right-task->win_left+1-wide,task->win_bottom-task->win_top+1-high);
     WinMgrSleep;
@@ -986,8 +1083,9 @@ Bool WinFrameDrag(CTask *task,I64 h)
   return FALSE;
 }
 
-wf_top=5;	//title bar 23 dots, menu row 17
-wf_bot=2;	//status bar
+wf_top=(WF_TITLE_H+WF_MENU_H+FONT_HEIGHT)/FONT_HEIGHT;	//title bar and menu row, and a line below them
+wf_bot=(WF_LETTER+4+FONT_HEIGHT-1)/FONT_HEIGHT;	//status bar
+wf_rgt=2;		//scroll bar
 win_frame_fp=&WinFrameDraw;
 
 Bool WinKeyNavMenu()
@@ -997,12 +1095,12 @@ Bool WinKeyNavMenu()
   CMenu *m;
   CMenuEntry *tmpme;
   CTask *focus=MenuTask;
-  if (Bt(kbd.down_bitmap,SC_GUI) && focus && (m=focus->cur_menu)) {
+  if (Bt(kbd.down_bitmap,SC_F12) && focus && (m=focus->cur_menu)) {
     winmgr.show_menu=TRUE;
     sys_cur_submenu_entry=NULL;
     old_pos.x=ms.pos.x; old_pos.y=ms.pos.y;
     ms.pos.x=new_pos.x=ms.pos.y=new_pos.y=0;
-    while (Bt(kbd.down_bitmap,SC_GUI)) {
+    while (Bt(kbd.down_bitmap,SC_F12)) {
       old_key_cnt=kbd.cnt;
       if (Bt(kbd.down_bitmap,SC_CURSOR_LEFT)) {
 	while (Bt(kbd.down_bitmap,SC_CURSOR_LEFT) && kbd.cnt==old_key_cnt)
@@ -1095,7 +1193,7 @@ U8 **wmCtxLabels;
 
 //The lines of the open drop-down menu: copies, as the program can change its menu meanwhile.
 #define WM_DROP_MAX	32
-#define WM_DROP_ROW	18
+#define WM_DROP_ROW	(WF_LETTER+6)
 #define WMD_MSG		0	//Send the program its message
 #define WMD_LINE	1	//A line between two parts
 #define WMD_CLOSE	2
@@ -1266,7 +1364,7 @@ Bool WMDropFill(CTask *task,I64 row,I64 grp)
   wmDropN=0;
   wmCtxPick=-1;
   if (!TaskValidate(task)) return FALSE;
-  first=WFRowSet(task,task->pix_right-task->pix_left+1+2*FONT_WIDTH);
+  first=WFRowSet(task,task->pix_right-task->pix_left+1+(1+wf_rgt)*FONT_WIDTH);
   if (task->cur_menu) m=task->cur_menu->sub;
   if (grp==WFG_FILE) {
     WMDropGroup(MenuSubEntryFind(m,"File"));
@@ -1323,7 +1421,7 @@ Bool WMDropFill(CTask *task,I64 row,I64 grp)
   wmDropW+=52;
   wmDropRow=MinI64(WM_DROP_ROW,(GR_HEIGHT-9)/wmDropN);	//A long menu must fit the screen
   wmDropX=Clamp(task->pix_left-FONT_WIDTH+wfRowX[row]-5,0,GR_WIDTH-wmDropW-3);
-  wmDropY=Clamp(task->pix_top-wf_top*FONT_HEIGHT+WF_TITLE_H+WF_MENU_H-1,0,
+  wmDropY=Clamp(task->pix_top-wf_top*FONT_HEIGHT+WF_TITLE_H+WF_MENU_H,0,
 	GR_HEIGHT-wmDropN*wmDropRow-9);
   return TRUE;
 }

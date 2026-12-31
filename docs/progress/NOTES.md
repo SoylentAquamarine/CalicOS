@@ -16,6 +16,8 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**44. The system in memory, not now.** *Steve, 31 Dec 12:03:* the start-up builds a RAM disk, copies the system into it and hands over, with CalicoFS on it. The questions are in the [roadmap](../../ROADMAP.md#file-systems). Measure first and bring him the numbers and a short design. *12:06:* he wants it even if it isn't faster, because it gives people control: on, off, size, which parts, and "load everything" from the stick without touching the disk. Needs a RAM disk whose size can be chosen (16b).
+
 **43. A typed delete goes to the Recycle Bin too.** *Steve, 31 Dec 11:55:* today only the Files window uses the bin (`BinThrow` in `RecycleBin.HC`). He was asked whether deleting with a typed command should as well: "Yes, I do. Please add that to the plan in the operating system phase." With the rest of the window and file work (roadmap 10), no hurry.
 - **What a person types** (`Del`, `DelTree` at the prompt, over SSH too): into the bin, and one line says so and how to get it back
 - **What a program deletes by itself stays a real delete.** Temporary files, saves, builds and updates would fill the bin and the disk in no time. So the prompt needs its own way in, and `Del` inside a program keeps its meaning. A person's program run with F5 counts as a program
@@ -23,12 +25,6 @@ Everyone can read this file. No passwords, keys, or private things.
 - Claude Code's own scripts over SSH should say which one they mean, so that the bins on the HP and the MacBook don't fill up
 - *Suggested:* the bin gets a limit, a share of the drive, and says when it is large. It never empties itself without a yes
 - The help for `Del` and the page about the bin say what goes where
-
-**42. The Start menu lifts the cat up.** *Steve, 31 Dec 11:53, on the MacBook:* the cat sits on the taskbar above the Start button. He clicks Start, the menu opens, and the cat is hidden behind it. "It doesn't identify with that layer. It would be more fun if it picked the cat up in the air and the cat was on top of the start bar."
-- **The menu lifts it:** when the Start menu opens where the cat is, the cat goes up with it and sits on the menu's top edge. When the menu closes, it falls back to the taskbar, as it does when a window goes away
-- *Read in the source:* `CDTopDraw` in `Classic.HC` draws the cat first and the menu over it, and `Cat.HC` only knows windows as places to stand on (`CatPlace`). So the open menu becomes one more place, and the cat is drawn after it. The submenus too, if that is easy
-- The menu opens at once, so *suggested:* let the cat travel up quickly, in about a quarter of a second, with its climbing or falling picture
-- It never covers the words in the menu, and clicks work as always. With the taskbar at the top, where the menu opens downward, it just steps aside. The same for the calendar and the other small panels at the clock
 
 **41. Your own cats.** *Steve, 31 Dec 11:48:* "I don't want to change much about it. The control panel applet for the cat: I want to be able to configure the number of cats, and what they look like. So that people can tune them to their own cats." With the new Control Panel (16b), its own page: Desktop cats.
 - **How the cat behaves stays as it is.** He loves it: the chase, the climbing, the tail, the sleeping with its z's
@@ -38,12 +34,6 @@ Everyone can read this file. No passwords, keys, or private things.
 - **More than one:** they don't stand on the same spot, and don't all do the same at the same moment. *Suggested:* one chases, another sleeps
 - **What they do together:** "The ways that the cats interact could be fun" (11:48). *Ideas, small and quiet:* they chase each other, touch noses when they meet, one curls up beside another that sleeps, one pushes another off a window's edge, they wash each other, one stalks another's tail. Now and then, not all the time. Show Steve two or three first
 - Saved in the person's settings. The standard is one calico, on
-
-**40. The desktop cat is on by default.** *Steve, 31 Dec 11:45, on the MacBook, watching it chase the pointer, fall off a window and climb:* "Oh, it's climbing. That needs to be on by default." Small, take it when it suits you.
-- On in a new installation, and on the HP and the MacBook. Someone who switched it off keeps it off, also after an update
-- Easy to switch off: Control Panel, and a right-click on the cat
-- It must cost next to nothing when it sleeps, and never get in the way: clicks go through it except on the cat itself, and it stays away in full-screen programs, safe mode and over a question that waits for an answer. Check it together with the attack runs and on a slow machine
-- *He likes the eyes too:* "They work exactly the way they should"
 
 **39. The Start menu's banner reads upward.** *Steve, 31 Dec 11:43:* the word CalicOS in the gray bar at the left of the Start menu is written from top to bottom. "It should be turned left 90 degrees, so that the C is towards the bottom of the screen and read upward." As in Windows 95. At the end of the operating system section, with 16b.
 - *Read in the source:* `banner` in `Classic.HC` near line 714. The whole word is turned as one piece, letters lying on their left side, not upright letters under each other. It starts at the bottom of the bar. Steve remembers that Windows 95 used a ready-made picture for it. If you do that too, it must still grow with the font and the screen (11:44), so make the picture on the spot in the size needed
@@ -74,17 +64,6 @@ Everyone can read this file. No passwords, keys, or private things.
 - **The same for the desktop's two other panels,** the Personal Menu and the guide: they are drawn the same way
 - **Then check all of them:** open every window in CalicOS, take a picture of each, and compare the frame, buttons, menus, scroll bars and status bar. List what isn't standard and repair it. Something that should stay different goes to Steve as a question, not straight on the list
 - Keep the check as a test, so that a new window can't slip through
-
-**33. The Windows key opens the Start menu, and Terry's menu gets another key.** *Steve, 31 Dec 11:18, on the MacBook:* holding Command shows a menu across the top, the pointer keeps snapping to the top left corner, and it is gone when he lets go. "I want that in the plan, but I don't want to lose Terry's functionality either. So we need a different way to call that. And then we need to document that, like in the help file." Goes with the window work (roadmap 10), no hurry.
-- *Read in the source:* it is `WinKeyNavMenu` in `WinMgr.HC` near line 992, made for the arrow keys: it parks the pointer at 0,0 for as long as the key is down, and letting go picks what is highlighted
-- **The Windows key, Command on a Mac:** pressed and let go alone, it opens the Start menu, and again closes it. Held with another key it does nothing by itself, so shortcuts can come later
-- **Terry's menu, all of it, in another place. Where is open.** *Steve, 11:19:* "I don't want to lose it, but I don't know where to put it, so keep track of it." *An idea, not decided:* **F10**, the key for a window's menu in Windows too. Plain F10 looks free in `DocPutKey.HC`; with Ctrl it is used for AutoComplete
-- **Order:** the Windows key changes only when Terry's menu has its new place and works there. Until then leave both as they are, so it is never out of reach. Ask Steve when you get to the window work
-- *Suggested for the new place:* **it stays open** after the key is let go. Arrows move, Enter picks, Esc closes. The mouse works in it too: move and click, and the pointer isn't moved to the corner
-- **Pushing the mouse to the very top edge** opens it as well (`WinMgr.HC` near line 1650). *Suggested:* that goes, since it gets in the way of the title bar of a maximised window. Not decided, so leave it for now
-- **Help:** `Menus.DD`, the key and mouse pages, `Tips.DD` and the tour where they mention it. Say that it is Terry's menu from TempleOS and what it is good for. Programs that use `MenuPush` keep working as they are
-
-*Seen at the same time, not asked for yet:* the MacBook's trackpad can't right-click. `TpRep` in `DskUsbL.HC` only ever sends the left button. *Suggested:* Control with a click as a right-click on every computer, and two fingers once touch mode works. Steve wants more on the desktop's right-click menu as well, with the Windows 95 look (16b); he'll say what then
 
 **32. All kernel files into `C:/Boot`.** *Steve, 31 Dec 11:09, looking at the root of C on the MacBook:* he sees `Kernel.BIN.C`, `KernelB.BIN.C`, `KernelMain.BIN.C`, an old one, a previous one, "just a lot of kernel files. They can all be moved into the boot so we can't see them come and go from the C drive when we're operating the computer as a user." Part of note 29, do it in the same changeover.
 - **All of them:** both systems' kernels, the one for a single try (`KernelNew.BIN.C`), and every spare copy. No update, build or repair puts a kernel in the root any more, not even for a moment
@@ -129,6 +108,8 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **28. A pointer that goes where the finger goes.** *Steve, 31 Dec 11:01, on the MacBook's trackpad:* "The mouse seems to snap to a grid. I don't think the mouse flows freely." "I'm having a little bit of trouble getting the mouse exactly where I want it. I go back and forth over and over." He wants it in the plan. Core system: everything is done with the pointer.
 
+*In work, 31 Dec 13:17:* written on its own branch. The edges, the fractions, a curve each for trackpads and mice, and the trembling are done and tried with played-in movements: a slow finger moves the pointer one pixel at a time. The pointer drawn by itself up to 125 times a second is being built.
+
 *Read in the source by the planning chat, nothing measured. Please check each before changing it:*
 - **The grid is off** (`ms_grid.snap=FALSE`), so that isn't it. Make sure nothing switches it on
 - **The pointer is drawn only about 30 times a second,** with the windows (`WINMGR_FPS`). So it moves in jumps, longer the faster you go. That may be the "grid". Better: draw the pointer by itself, 60 times a second or more, also while windows are busy
@@ -159,6 +140,8 @@ Everyone can read this file. No passwords, keys, or private things.
 - *Found by the planning chat, for you to judge:* `VIDEONEW.TXT` comes and goes in the root, and `TOSLOAD.TXT` and old loaders lie there too. What the start-up loader doesn't need there belongs in `C:/Temp`, `C:/Logs` or `C:/Backups`. `SystemB` and `KernelB.BIN.C` stay where the loader looks for them
 
 **25. More room on the desktop and in the windows.** *Steve, 31 Dec 10:54, looking at a machine with today's version: "make that happen."* He likes where it is ("It's really good for now"), these are touch-ups. One small job, at the next good moment; the attack runs don't have to stop for it.
+
+*Built and in main, 31 Dec 13:17:* everything below, with the scroll bar's size in the Mouse settings. Tried in QEMU at 640x480 and 1024x768. **Left to check:** several themes, the taskbar at the top and the sides, several USB drives, the real machines.
 
 **The rule behind all of it** (*Steve, 10:55*): the letters are the size he likes, and the frame around them is too small. "Everything needs to be scaled around the font size." So don't make the letters smaller. Bars, rows, buttons and menus get their height **from the height of the font plus some room**, worked out in one place and used everywhere, instead of fixed numbers like 23, 16 and 15. Then it also stays right when the letters change size later.
 
@@ -235,6 +218,12 @@ Everyone can read this file. No passwords, keys, or private things.
 - *State (23:15):* in main, seen in QEMU: DOS 2.0, 2.5 and MyDOS. Open an `.atr` in Files, copy one disk or all in the folder to Documents. Left: a try with Steve's own images, SpartaDOS, the Modules page
 
 ## Done
+
+**42. The Start menu lifts the cat up.** Done, 31 Dec 13:17, in main. The cat rides up on the menu and comes down when it closes. Seen in pictures from QEMU, not on the machines yet.
+
+**40. The desktop cat is on by default.** Done, 31 Dec 13:17, in main. Whoever switched it off keeps it off.
+
+**33. The Windows key opens the Start menu, and Terry's menu gets another key.** Done, 31 Dec 13:17, in main. Written by Codex. Tapping Windows or Command opens and closes the Start menu, holding it with another key does not. Terry's menu is on F12. Tried in QEMU with a PS/2 and a USB keyboard, not on a real one yet.
 
 **1. SQLite at start-up.** Done, 31 Dec 11:45, in main. Loaded only when a program asks for it.
 

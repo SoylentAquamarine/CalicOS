@@ -19,3 +19,7 @@ Reuse the existing live USB build and boot paths. Produce a reproducible hybrid 
 One live image, one operating system, minimal deployment logic. Avoid maintaining a second installer OS or a separate package-based installation pipeline. Keep the live image independently useful and retain native Calico C deployment tooling. Study Puppy Linux's frugal deployment model as a reference, without requiring its filesystem layout or Linux dependencies.
 
 Status: design target; implementation and hybrid ISO validation remain pending.
+
+## Loading everything into memory
+
+Steve, 31 December 2026. The live system can copy itself into memory at the start and run from there: no hard disk needed, and one that is there isn't touched. It looks at the memory, suggests what to load and how large the RAM disk should be, and the person can change both before the start goes on. The steps are under [File systems](../ROADMAP.md#file-systems) in the roadmap.
