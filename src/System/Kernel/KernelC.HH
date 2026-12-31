@@ -369,6 +369,7 @@ public extern Bool FATFromName(U8 *dst,U8 *src);
 public extern I64 FATNameXSum(U8 *src);
 public extern Bool DirLongNameFill(CDirEntry *tmpde,CFAT32DirEntryLong *de,I64 *xsum);
 extern U0 FAT32FreeClus(CDrv *dv,I64 c);
+public extern Bool FAT32ShortenClus(CDrv *dv,I64 c,I64 keep);
 public extern CBlkDev *Let2BlkDev(U8 drv_let=0,Bool except=TRUE);
 public extern I64 Let2BlkDevType(U8 drv_let);
 public extern CDrv *Let2Drv(U8 drv_let=0,Bool except=TRUE);
