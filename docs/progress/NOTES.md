@@ -16,6 +16,17 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**46. The cat grabs the edge of a window and pulls itself up.** *Steve, 31 Dec 14:57:* from the taskbar to the bottom of a window, "it doesn't do leaping as well. It should jump and grab with its front legs and sometimes swing and scramble and sometimes get purchase quickly. That is an opportunity to have a little bit of extra animation, to have the cat seeking purchase sometimes and establishing a good foothold other times." For fun, after the bigger work. The rest of the cat stays as it is.
+- **The leap:** a crouch, then a real jump in an arc, front legs stretched out to the window's bottom edge
+- **It holds on with its front paws,** the body hanging below. Then one of these, by chance:
+   - a good foothold: up at once
+   - a short scramble: the back legs kick two or three times, then up
+   - a swing: it hangs, swings from side to side, scrambles, then up
+- *Suggested:* now and then it doesn't make it, drops back to the taskbar, looks as if nothing happened, and tries again. Seldom, or it gets annoying
+- *Needs new pictures:* crouch, stretched jump, hanging, hanging and swung to each side, back legs kicking (two), pulling up. In the same grids of letters as the others
+- When the window moves or closes while it hangs there, it goes along or falls, as it does today
+- He also likes how it drops in after a restart: "I think that's charming." Keep that
+
 **45. Version numbers, and updates while Steve uses a machine.** *Steve, 31 Dec 14:55.*
 - **No version number goes up before the hardware tests are done,** the last number included. 0.1.1 to 0.1.4 stay as they are. The rule, and how builds in between can be named, is in [VERSIONS.md](../VERSIONS.md)
 - For "the hardware tests are done", the HP's and the MacBook's own two-minute trial isn't enough. VirtualBox has not been tested for any version yet. Write a short list of what has to be tried by hand, so that Steve can go through it and say yes
