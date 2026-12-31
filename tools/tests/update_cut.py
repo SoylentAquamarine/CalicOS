@@ -93,7 +93,10 @@ def replay(label, before, log, folder, want, kernel, moments, bad):
     seen, failed = {}, 0
     with log.open("rb") as data, view.open("r+b") as disk:
         for n, e in enumerate(entries):
-            if not e.blocks:
+            if not e.blocks:  # A flush
+                if n in stop:
+                    disk.flush()
+                    failed += look(label, n, view, folder, want, kernel, seen, bad)
                 continue
             data.seek(e.offset)
             piece = data.read(e.blocks*512) if e.write else bytes(e.blocks*512)

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [move]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [move] [loader]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
 is recorded, then the power goes after each write in turn: every file must be the old or the new one.
 ide: a disk on an old IDE controller fails a write, and must be heard. Run damaged separately for one VM.
+loader: run separately. NewSys.HC puts a new start-up loader on C, with a power cut at every write.
 move: run separately. Move and typed copies must not lose anything, hidden files and folders included.
 flush: run separately. A stick that doesn't know the flush command works, one that fails at it is noticed.
 lost: run separately. A disk that says yes and writes nothing: a new system on trial must notice.
@@ -1166,6 +1167,58 @@ def moves(image, folder, say):
     say("END\n" in text, "the program came to its end")
 
 
+LOADER = COMMON + r'''
+#include "C:/Home/NewSys"
+ns_all=1;
+Say("the loader is put in place",NsLoader);
+CatPrint(so,"     %s\nEND\n",ns_msg);
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def loader(image, folder, say):
+    raw, c = boot_disk(image, folder, LOADER)
+    before, view, log = folder / "before.raw", folder / "cut.raw", folder / "writes.log"
+    place = "::/EFI/BOOT/BOOTX64.EFI"
+    old = sv.run("mtype", "-i", c, place)
+    new = b"MZ" + bytes(reversed(old)) + b"new"
+    sv.run("mmd", "-i", c, "::/Temp", ok=False)
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Temp/Loader.NEW", data=new)
+    sv.run("mcopy", "-o", "-i", c, sv.ROOT / "tools/first-update/NewSys.HC", "::/Home/NewSys.HC")
+    shutil.copyfile(raw, before)
+    log.touch()
+    graph = {"driver": "blklogwrites", "node-name": "d", "log-sector-size": 512, "log-super-update-interval": 1,
+             "log": {"driver": "file", "filename": str(log), "cache": {"no-flush": True}},
+             "file": {"driver": "raw", "file": {"driver": "file", "filename": str(raw), "cache": {"no-flush": True}}}}
+    text, _ = vm(folder, ["-blockdev", json.dumps(graph), "-device", "ide-hd,drive=d,bus=ide.0"], 90,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    say("ok   the loader is put in place" in text, "NewSys says: " + text.strip().replace("\n", " / "))
+    say(sv.run("mtype", "-i", c, place, ok=False) == new, "the new loader is on the disk")
+    say(sv.run("mtype", "-i", c, "::/EFI/BOOT/BOOTX64.B4B", ok=False) == old, "and the old one beside it")
+    entries = pc.read_log(log)
+    shutil.copyfile(before, view)
+    seen, bad = {"old": 0, "new": 0}, []
+    with log.open("rb") as data, view.open("r+b") as disk:
+        for n, e in enumerate(entries):
+            if not e.write:
+                continue
+            data.seek(e.offset)
+            piece = data.read(e.blocks*512)
+            for part in ([piece[:e.blocks//2*512]] if e.blocks > 1 else []) + [piece]:
+                disk.seek(e.sector*512)
+                disk.write(part)
+                disk.flush()
+                got = sv.run("mtype", "-i", f"{view}@@{sv.C*512}", place, ok=False)
+                if got in (old, new):
+                    seen["old" if got == old else "new"] += 1
+                else:
+                    bad.append(f"write {n}: {len(got)} bytes")
+    view.unlink()
+    say(not bad and seen["old"] and seen["new"], f"{sum(seen.values()) + len(bad)} power cuts: {seen['old']} times the old loader, "
+        f"{seen['new']} the new one, {len(bad)} neither " + "; ".join(bad[:3]))
+
+
 def pat(size, seed):
     return bytes(65 + (i//7 + i//512*3 + seed) % 26 for i in range(size))
 
@@ -1223,7 +1276,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "move": moves}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "move": moves, "loader": loader}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")
