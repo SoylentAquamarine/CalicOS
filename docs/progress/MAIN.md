@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 15:48)
+## Now (31 Dec 2026, 16:04)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
@@ -27,6 +27,14 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 16:04. Three side jobs are back: help, download image, API helper.**
+- *Tests:* the first build 6 passed 15 of 15. The build with the memory repairs has passed 9 of 12 so far, three still to come, then three attack rounds. Nothing goes on the computers before that
+- *Help:* about 45 pages corrected or rewritten, three new ones, and a test that finds dead links, wrong names and old wording. It goes into build 7. Both welcome texts said things that are no longer true; corrected
+- *Download image:* a check now searches an image for anything that must not be public. No key or password was found, but 35 other things were: logs from the build, a built-in address, the missing licence notices, contents of deleted files. Repaired in a branch, not built or checked again yet. Unused space is now cleared, which also makes the packed image about a quarter smaller (41.5 to 29.7 MB)
+- *Network after starting from a stick:* in QEMU the Intel card stayed off when UEFI had started from USB. A repair is written, not tested yet
+- *Before a public download:* the patent and licence question about exFAT is still open (THIRD-PARTY.md)
+- *API helper (56):* works with pretend answers, 32 tests. It needs the SDK and Steve's key before it can do a real task
 
 **31 Dec, 15:48. Steve: "yes to logging". Eight faults in the memory code found by Codex.**
 - *Logging (37):* the design is approved. Being built in its own branch, step by step
