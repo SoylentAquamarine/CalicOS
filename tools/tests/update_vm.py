@@ -66,7 +66,9 @@ def ask(raw, top, what):
     once = sv.run("mtype", "-i", f"{raw}@@{sv.C*512}", f"::/{top}/StartUp/Once.HC")
     if once.count(sv.MARK) != 1:
         raise RuntimeError("Once.HC has changed: no place for the test")
-    put(raw, f"{top}/StartUp/Once.HC", once.replace(sv.MARK, b'Adam("#include \\"::/Home/TestUpd\\";");\n' + sv.MARK))
+    line = b'Adam("#include \\"::/Home/TestUpd\\";");\n'
+    if line not in once:  # Twice would start two updates at once
+        put(raw, f"{top}/StartUp/Once.HC", once.replace(sv.MARK, line + sv.MARK))
     name = {"update": b"UpdInstall", "back": b"UpdGoBack"}[what]
     put(raw, "Home/TestUpd.HC", TASK % name)
     put(raw, "Home/TestUpd2.HC", b"Cd(\"::/\");\nwhile (!net.ip) Sleep(500);\n" + DO[what])
