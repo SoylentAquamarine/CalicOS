@@ -24,7 +24,6 @@ _YIELD::
 #include "::/System/Kernel/KernelC.HH"
 import U8 *DocSave(CDoc *doc,I64 *_size=NULL);	//import: not here, ends the program when called
 import U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL);
-import I64 FlushMsgs(CTask *task=NULL);
 import U0 Msg(I64 msg_code,I64 arg1,I64 arg2,I64 flags=0);
 import U0 ClassRep(U8 *_d,U8 *class_name=lastclass,
 	I64 max_depth=2,Bool fun=FALSE,I64 offset=0);
@@ -264,4 +263,5 @@ U0 R3LibInit()
     pow10_I64[i+309]=Dec2F64(1,i);
 }
 R3LibInit;
+#include "::/System/Ring3/GrLib"
 ;

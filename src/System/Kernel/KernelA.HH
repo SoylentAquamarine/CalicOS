@@ -3991,6 +3991,18 @@ public class CInsReg
 #define R3_EBADF	(-9)
 #define R3_ENOMEM	(-12)
 #define R3S_MISSING	0x10FF	//In place of a function that isn't there
+#define R3S_FRAME	0x1001	//(CR3Io *)
+#define R3S_MSG		0x1002	//(mask,wait,I64 *args): the message's code
+#define R3S_SND		0x1003	//(note)
+#define R3S_SLEEP	0x1004	//(milliseconds)
+#define R3S_WIN		0x1005	//(what,a,b): see R3W_MAX
+#define R3W_MAX		0
+#define R3W_TITLE	1	//Text
+#define R3W_HORZ	2	//Left and right column
+#define R3W_VERT	3	//Top and bottom row
+#define R3W_BORDER	4	//ON or OFF
+#define R3W_HELP	5	//Its help page, a file, or NULL
+#define R3W_CLEAR	6	//No more text in it
 #define R3S_MEM		0x1000	//CalicOS's own system calls: memory(bytes) gives its address
 #define R3_STUB		48		//Bytes per interrupt stub
 #define R3_STUB_ORIG	24		//In it: the vector's own handler
@@ -4002,6 +4014,20 @@ public class CInsReg
 #define R3_RUNNING	(-3)
 #define R3_KILLED	(-4)
 #define R3_NOT_THERE	(-5)	//Called a function its library doesn't have
+
+public class CR3Io	//R3S_FRAME: a picture for the program's window, and what goes on there
+{
+  U8	*buf;			//One byte a pixel, or NULL: no picture and no waiting
+  I64	stride,w,h;		//Bytes from row to row; the picture's size
+  //Filled in
+  I64	win_w,win_h,		//The window's inside, in pixels
+	ms_x,ms_y,ms_z;		//The mouse, from the window's corner
+  Bool	lb,rb,focus,pad[5];
+  U32	keys[8];		//Keys that are down, while its window is in front
+  F64	time;			//tS
+  I64	jiffies;
+  CDate	now;
+};
 
 public class CR3Proc
 {
@@ -4015,6 +4041,7 @@ public class CR3Proc
   U8	**blks;		//Every block of its memory and page tables, freed together
   I64	blk_cnt,blk_max,heap,tab_len;
   U8	*tab;		//The compiler's table, for the names in it
+  U8	*win;		//It has a window: Ring3/Host.HC answers its calls
 };
 
 #help_index ""

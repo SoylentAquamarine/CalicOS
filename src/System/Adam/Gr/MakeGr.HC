@@ -12,6 +12,7 @@ Cd(__DIR__);;
 #include "GrIcons"
 #include "GrPalette"
 #include "GrDC"
+#include "GrBrush"
 #include "GrInitB"
 #include "GrMath"
 #include "GrScrn"

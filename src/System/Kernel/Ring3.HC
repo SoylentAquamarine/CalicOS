@@ -249,7 +249,14 @@ I64 R3Sys(I64 *f)
   p->calls++;
   switch (f[0]) {
     case 1:
-      res=R3Write(p,f[3],f[2],f[1]);
+      if (p->win && fp_r3_sys)
+	res=(*fp_r3_sys)(p,f);
+      else
+	res=R3Write(p,f[3],f[2],f[1]);
+      break;
+    case 24:	//sched_yield
+      Yield;
+      res=0;
       break;
     case R3S_MISSING:	//It called a function that its library doesn't have
       R3Tell(p,"Not there for programs in ring 3 yet: ");
@@ -265,6 +272,9 @@ I64 R3Sys(I64 *f)
     case 231:	//exit_group
       p->code=f[3];
       R3Leave(p);
+    default:
+      if (p->win && fp_r3_sys)
+	res=(*fp_r3_sys)(p,f);
   }
   if (p->stop) {
     p->code=R3_STOPPED;
@@ -605,6 +615,28 @@ U0 R3TaskMain(CR3Proc *p)
   POPFD
 }
 
+I64 R3Here(CR3Proc *p)
+{//Run a loaded program in this task, for one with a window. Its result; p is still there. Ctrl-Alt-C
+//ends it: that is an exception in this task, whatever it was doing.
+  p->task=Fs;
+  p->detached=TRUE;	//If this task is ended, TaskDel frees p
+  Fs->r3_proc=p;
+  R3CpuInit;
+  try {
+    R3Arm(p);
+    R3Go(p);
+  } catch {
+    p->code=R3_STOPPED;
+    Fs->catch_except=TRUE;
+  }
+  PUSHFD
+  CLI
+  R3Disarm;
+  Fs->r3_proc=NULL;
+  POPFD
+  return p->code;
+}
+
 U0 R3TaskEnded(CTask *task)
 {//From TaskEnd, interrupts off: a task was ended from outside. If it ran a ring 3 program, this
 //processor may still have the program's page tables loaded and be on its kernel stack, so they
@@ -745,8 +777,8 @@ Bool R3Patch(CR3Proc *p,U8 *img,I64 len,U8 *src,U8 *end)
   return TRUE;
 }
 
-CR3Proc *R3SpawnFile(U8 *filename,U8 *name=NULL,I64 cpu=-1,Bool detach=FALSE)
-{//Start a program that R3Make compiled, in ring 3. NULL if it can't. The rest is as in R3Spawn.
+CR3Proc *R3Load(U8 *filename)
+{//A program that R3Make compiled, ready to run. NULL if it can't.
   CR3Proc *p=NULL;
   CBinFile *bfh;
   CTask *task;
@@ -782,6 +814,13 @@ CR3Proc *R3SpawnFile(U8 *filename,U8 *name=NULL,I64 cpu=-1,Bool detach=FALSE)
     if (p) R3ProcFree(p);
     return NULL;
   }
+  return p;
+}
+
+CR3Proc *R3SpawnFile(U8 *filename,U8 *name=NULL,I64 cpu=-1,Bool detach=FALSE)
+{//Start a program that R3Make compiled, in ring 3, without a window. The rest is as in R3Spawn.
+  CR3Proc *p=R3Load(filename);
+  if (!p) return NULL;
   if (!name) name="Ring3";
   return R3Start(p,name,cpu,detach);
 }

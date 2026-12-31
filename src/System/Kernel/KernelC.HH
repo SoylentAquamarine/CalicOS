@@ -699,6 +699,12 @@ public extern I64 R3Wait(CR3Proc *p,I64 ms=0,Bool show=TRUE);
 public extern I64 R3Run(U8 *code,I64 len);
 extern CTask **r3_tbuf;
 extern I64 r3_nx;
+extern I64 (*fp_r3_sys)(CR3Proc *p,I64 *f);
+extern U0 R3Arm(CR3Proc *p);
+extern Bool R3UserOk(CR3Proc *p,I64 buf,I64 len,Bool write=FALSE);
+extern CR3Proc *R3Load(U8 *filename);
+extern I64 R3Here(CR3Proc *p);
+extern U0 R3ProcFree(CR3Proc *p);
 
 #help_index "ScrnCast;Cmd Line (Typically)"
 public extern Bool ScrnCast(Bool val=ON,Bool just_audio=FALSE,

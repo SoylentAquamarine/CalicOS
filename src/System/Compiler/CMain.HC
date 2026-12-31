@@ -444,6 +444,7 @@ I64 Cmp(U8 *filename,U8 *map_name=NULL,U8 *out_name=NULL,U8 mapfile_drv_let=0)
   CAOTAbsAddr *tmpa,*tmpa1;
   CAOTHeapGlblRef *tmphgr,*tmphgr1;
   CAOTHeapGlbl *tmphg,*tmphg1;
+  Bool quiet=FALSE;
 
   fbuf=ExtDft(filename,"PRJ.Z");
   fbuf2=MStrPrint("#include \"%s\"",fbuf);
@@ -452,6 +453,7 @@ I64 Cmp(U8 *filename,U8 *map_name=NULL,U8 *out_name=NULL,U8 mapfile_drv_let=0)
 
   if (tmpaot=CmpBuf(fbuf2,fbuf3,&error_cnt,&warning_cnt,mapfile_drv_let)) {
     aot_U8s=tmpaot->aot_U8s;
+    quiet=tmpaot->high_addr;	//A ring 3 program, compiled each time it starts
     ptr=patch_table;
 //See $LK,"Load",A="MN:Load"$()
     cnt=0;
@@ -595,8 +597,9 @@ I64 Cmp(U8 *filename,U8 *map_name=NULL,U8 *out_name=NULL,U8 mapfile_drv_let=0)
   Free(fbuf);
   Free(fbuf2);
   Free(fbuf3);
-  Print("Errs:%d Warns:%d Code:%X Size:%X\n",
-	error_cnt,warning_cnt,aot_U8s,size);
+  if (!quiet || error_cnt)
+    Print("Errs:%d Warns:%d Code:%X Size:%X\n",
+	  error_cnt,warning_cnt,aot_U8s,size);
   return error_cnt;
 }
 

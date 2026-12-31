@@ -1,0 +1,194 @@
+//GrLib.HC - drawing, mouse, keys and the window for programs in ring 3. The drawing sources are the
+//system's own, compiled into the program. It draws in its own memory; Refresh hands the picture over.
+//Its window begins at 0,0 for it, wherever it is on the screen.
+#define TEXT_ROWS	(GR_HEIGHT/FONT_HEIGHT)
+#define TEXT_COLS	(GR_WIDTH/FONT_WIDTH)
+#include "::/System/Adam/Gr/GrCls"
+#include "::/System/Adam/Gr/Gr.HH"
+import U8 *FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0);
+extern U0 Refresh(I64 cnt=1,Bool force=FALSE);
+extern I64 GrBlot3(CDC *dc,I64 x1,I64 y1,I64 z1,CDC *img);
+extern I64 *Mat4x4New(I64 *src,CTask *mem_task=NULL);
+#include "::/System/Adam/Gr/GrAsm"
+#include "::/System/Adam/Gr/GrDC"
+#include "::/System/Adam/Gr/GrMath"
+#include "::/System/Adam/Gr/GrBitMap"
+#include "::/System/Adam/Gr/GrBrush"
+#include "::/System/Adam/Gr/GrPrimatives"
+#include "::/System/Adam/Gr/GrComposites"
+
+CR3Io r3_io;
+U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
+{//Hand over a picture (and wait for the refresh) or none; then the mouse, the keys and the window
+  I64 i;
+  r3_io.buf=buf;
+  r3_io.stride=stride;
+  r3_io.w=w;
+  r3_io.h=h;
+  R3Sys(R3S_FRAME,&r3_io);
+  Fs->pix_right=MinI64(r3_io.win_w,GR_WIDTH)-1;
+  Fs->pix_bottom=MinI64(r3_io.win_h,GR_HEIGHT)-1;
+  Fs->pix_width=Fs->pix_right+1;
+  Fs->pix_height=Fs->pix_bottom+1;
+  Fs->win_right=Fs->pix_right/FONT_WIDTH;
+  Fs->win_bottom=Fs->pix_bottom/FONT_HEIGHT;
+  Fs->win_width=Fs->win_right+1;
+  Fs->win_height=Fs->win_bottom+1;
+  ms.pos.x=r3_io.ms_x;
+  ms.pos.y=r3_io.ms_y;
+  ms.pos.z=r3_io.ms_z;
+  ms.pos_text.x=ms.pos.x/FONT_WIDTH;
+  ms.pos_text.y=ms.pos.y/FONT_HEIGHT;
+  ms.lb=r3_io.lb;
+  ms.rb=r3_io.rb;
+  cnts.jiffies=r3_io.jiffies;
+  for (i=0;i<8;i++)
+    kbd.down_bitmap[i]=r3_io.keys[i];
+}
+
+U0 Refresh(I64 cnt=1,Bool force=FALSE)
+{//Show what was drawn. The picture that stays (gr.dc) lies over the one draw_it makes each time
+  CDC *dc;
+  U8 *src,*dst;
+  I64 x,y,w,h;
+  no_warn cnt,force;
+  if (!r3_io.win_w) R3State;	//The first time: how large is the window?
+  w=MinI64(r3_io.win_w,GR_WIDTH);
+  h=MinI64(r3_io.win_h,GR_HEIGHT);
+  if (Fs->draw_it) {
+    DCFill(gr.dc2);
+    dc=DCAlias(gr.dc2,Fs);
+    (*Fs->draw_it)(Fs,dc);
+    DCDel(dc);
+    for (y=0;y<h;y++) {
+      src=gr.dc->body+y*gr.dc->width_internal;
+      dst=gr.dc2->body+y*gr.dc2->width_internal;
+      for (x=0;x<w;x++,src++,dst++)
+	if (*src!=TRANSPARENT) *dst=*src;
+    }
+    dc=gr.dc2;
+  } else
+    dc=gr.dc;
+  R3State(dc->body,dc->width_internal,w,h);
+}
+
+I64 ScanMsg(I64 *_arg1=NULL,I64 *_arg2=NULL,I64 mask=~1,CTask *task=NULL)
+{//The next message, or 0
+  I64 a[2],res=R3Sys(R3S_MSG,mask,FALSE,a);
+  no_warn task;
+  if (_arg1) *_arg1=a[0];
+  if (_arg2) *_arg2=a[1];
+  return res;
+}
+I64 GetMsg(I64 *_arg1=NULL,I64 *_arg2=NULL,I64 mask=~1,CTask *task=NULL)
+{//Wait for a message. Its picture goes on meanwhile
+  I64 res;
+  while (!(res=ScanMsg(_arg1,_arg2,mask,task)))
+    Refresh;
+  return res;
+}
+Bool ScanKey(I64 *_ch=NULL,I64 *_scan_code=NULL,Bool echo=FALSE)
+{
+  no_warn echo;
+  return ScanMsg(_ch,_scan_code,1<<MSG_KEY_DOWN)!=0;
+}
+I64 GetKey(I64 *_scan_code=NULL,Bool echo=FALSE,Bool raw_cursor=FALSE)
+{
+  I64 ch;
+  no_warn raw_cursor;
+  GetMsg(&ch,_scan_code,1<<MSG_KEY_DOWN);
+  if (echo) PutChars(ch);
+  return ch;
+}
+I64 FlushMsgs(CTask *task=NULL)
+{
+  I64 n=0;
+  no_warn task;
+  while (ScanMsg) n++;
+  return n;
+}
+
+U0 Sleep(I64 mS)
+{
+  R3Sys(R3S_SLEEP,mS);
+}
+U0 Snd(I8 ona=0)
+{
+  R3Sys(R3S_SND,ona);
+}
+U0 Beep(I8 ona=62,Bool busy=FALSE)
+{
+  no_warn busy;
+  Snd(ona);
+  Sleep(500);
+  Snd;
+  Sleep(200);
+}
+F64 tS()
+{//Seconds since the start
+  R3State;
+  return r3_io.time;
+}
+CDate Now()
+{
+  R3State;
+  return r3_io.now;
+}
+
+U0 WinMax(CTask *task=NULL)
+{
+  no_warn task;
+  R3Sys(R3S_WIN,R3W_MAX);
+  R3State;
+}
+Bool WinHorz(I64 left,I64 right,CTask *task=NULL)
+{
+  Bool res=R3Sys(R3S_WIN,R3W_HORZ,left,right);
+  no_warn task;
+  R3State;
+  return res;
+}
+Bool WinVert(I64 top,I64 bottom,CTask *task=NULL)
+{
+  Bool res=R3Sys(R3S_WIN,R3W_VERT,top,bottom);
+  no_warn task;
+  R3State;
+  return res;
+}
+Bool WinBorder(Bool val=OFF,CTask *task=NULL)
+{
+  Bool res=R3Sys(R3S_WIN,R3W_BORDER,val);
+  no_warn task;
+  R3State;
+  return res;
+}
+U0 ProgHelp(U8 *filename=NULL)
+{//The page for Help on This Program
+  R3Sys(R3S_WIN,R3W_HELP,filename);
+}
+U0 DocClear(CDoc *doc=NULL,Bool clear_holds=FALSE)
+{
+  no_warn doc,clear_holds;
+  R3Sys(R3S_WIN,R3W_CLEAR);
+}
+U0 WinTitle(U8 *st)
+{
+  R3Sys(R3S_WIN,R3W_TITLE,st);
+}
+
+U0 R3GrInit()
+{
+  gr.scrn_zoom=1;
+  gr.to_8_bits	=MAlloc(256*sizeof(I64));
+  gr.to_8_colors=MAlloc(256*sizeof(I64));
+  gr.win_z_buf=CAlloc(TEXT_ROWS*TEXT_COLS*sizeof(U16));
+  GrBrushesInit;
+  gr.dc =DCNew(GR_WIDTH,GR_HEIGHT);
+  gr.dc->flags|=DCF_SCRN_BITMAP|DCF_ON_TOP;
+  gr.dc2=DCNew(GR_WIDTH,GR_HEIGHT);
+  gr.dc2->flags|=DCF_SCRN_BITMAP;
+  DCFill;
+  R3State;
+}
+R3GrInit;
+;
