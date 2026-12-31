@@ -52,6 +52,12 @@ I64 UpdFun(U8 *name)
   return 0;
 }
 
+U0 UpdForget(U8 l)
+{//What is read from this drive next comes from the disk, not from memory. DskChg only does that
+//for removable disks, and changes the current drive.
+  DskCacheInvalidate(Let2Drv(l));
+}
+
 Bool UpdFail(U8 *fmt,...)
 {
   U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
@@ -513,7 +519,7 @@ Bool UpdVerify()
   CUpdRow *r=upd.rows;
   U8 *to;
   Bool ok=TRUE;
-  if (!UpdForget('C')) return FALSE;
+  UpdForget('C');
   while (r && ok) {
     if (to=UpdName(r)) {
       if (!UpdSame(to,r)) ok=UpdFail("%s is wrong on the disk.",to);
@@ -531,16 +537,6 @@ CUpdRow *UpdRow(U8 *path)
   return r;
 }
 
-Bool UpdForget(U8 l)
-{//What is read from this drive next comes from the disk, not from memory. DskChg only does that
-//for removable disks, and changes the current drive.
-  U0 (*forget)(CDrv *dv);
-  forget=UpdFun("DskCacheInvalidate");
-  if (!forget) return FALSE;
-  (*forget)(Let2Drv(l));
-  return TRUE;
-}
-
 Bool UpdKernelPut(U8 l,U8 *b,I64 size)
 {
   U8 *name,*c;
@@ -549,7 +545,7 @@ Bool UpdKernelPut(U8 l,U8 *b,I64 size)
   if (upd.target==2) name=MStrPrint("%C:/KernelB.BIN.C",l);
   else name=MStrPrint("%C:/Kernel.BIN.C",l);
   ok=FileWrite(name,b,size)!=0;
-  if (!UpdForget(l)) ok=FALSE;
+  UpdForget(l);
   c=FileRead(name,&size2);
   if (!c || size2!=size || MemCmp(b,c,size)) ok=FALSE;
   Free(c);
