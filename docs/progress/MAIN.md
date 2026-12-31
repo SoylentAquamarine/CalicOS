@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 05:30)
+## Now (31 Dec 2026, 05:38)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -17,7 +17,7 @@
 - **In main since 23:43:** USB game controllers (experimental) and the old computers' themes. A real controller still has to be tried
 - **Steve, tonight, in this chat: Atari goes to the back, other work first; keep working on SQLite**
 - **In main since 00:14:** round 1 of the storage repairs, and Calico C 0.12 (division). Since 00:23 round 2, since 01:40 round 3
-- **SQLite: step 14 of 18 done** (116,360 statements from its own tests, no difference). Steps 15 and 16 (planner, damaged files, full disks) are finished and being checked again with other numbers before they are pushed
+- **SQLite: step 16 of 18 done** and checked again. Main is merged into its branch and being tested there; then step 17, the `Sql()` command
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
