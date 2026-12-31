@@ -27,7 +27,7 @@ Return: NULL if out of memory.
       bp->free_pag_hash[pags]=res->next;
       goto at_done;
     }
-    i=Bsr(MEM_FREE_PAG_HASH_SIZE)+1;
+    i=Bsr(MEM_FREE_PAG_HASH_SIZE-MEM_EXTRA_HASH2_PAGS)-1; //The first with blocks in it, after ++i
   } else {
 //We'll now round-up to a power of two.
     //There is some overhead on allocations and
