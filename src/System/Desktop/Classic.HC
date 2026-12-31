@@ -476,8 +476,8 @@ U8 *pmSub[24]={
 U8 *pmPath[24]={
   "Welcome","HelpIndex","DemoIndex","::/Programs","~","",
   "::/Programs/Examples/Graphics","::/Programs/Examples/Snd","::/Programs/Examples/DolDoc","::/Programs/Examples/Lectures","::/Games","::/Programs/Examples",
-  "Games/Titanium/Run","Games/BlackDiamond","Games/FlapBat",
-  "Games/Varoom","Games/FlatTops","Games/BomberGolf",
+  "::/Games/Titanium/Run","::/Games/BlackDiamond.HC","::/Games/FlapBat.HC",
+  "::/Games/Varoom.HC","::/Games/FlatTops.HC","::/Games/BomberGolf.HC",
   "::/System/Kernel","::/System/Compiler","::/System/Adam","::/Programs/Examples/Asm","::/Programs/Examples/MultiCore","::/StartOS.HC"};
 U8 pmIcon[24]={4,4,4,1,1,6,1,3,4,4,2,1,2,2,2,2,2,2,1,1,1,0,0,4};
 
@@ -530,7 +530,7 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
   if (!title) title=cdTitle;
   if (!title) title=cdNames[cdPick];
   if (!StrNCmp(cmd,"Type(",5)) look=WinNewLook;	//Text to read. Programs keep their own look.
-  else if (StrNCmp(cmd,"#include",8)) look=StrNew("WinTallNew;");	//Lists and reports
+  else if (StrNCmp(cmd,"#include",8) && StrNCmp(cmd,"R3App",5)) look=StrNew("WinTallNew;");	//Lists and reports
   else look=StrNew("");
   try
     User("WinBorder(ON);WinSize(%d,%d,%d,%d);Fs->title_src=TTS_LOCKED_CONST;%s"
@@ -551,10 +551,12 @@ U0 PMRun()
     t=User;
     TaskMsg(t,0,MSG_KEY_DOWN,CH_CTRLM,0x43200000432,0);
   } else if (pmTab==2) {
+    c=ProgStart(p);	//In ring 3, if it can
     try
-      User("#include \"::/%s\";Exit;\n",p);
+      User("%sExit;\n",c);
     catch
       CDErr(p);
+    Free(c);
   } else {
     if (k<3)
       c=MStrPrint("Type(\"::/System/Help/%s.DD\");DocTop;View",p);
@@ -611,11 +613,11 @@ U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Solitaire","Minesweeper","Mus
   "Logic designer","Bridge builder","Ship builder","3D model maker","Eyes","Welcome guide",
   "CalicOS Tools window"};
 U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
-  "#include \"::/Games/Solitaire/Run\";","#include \"::/Games/Minesweeper/Run\";",
+  "R3App(\"::/Games/Solitaire/Run.HC\");","R3App(\"::/Games/Minesweeper/Run.HC\");",
   "#include \"::/Programs/MusicPlayer/Run\";","#include \"::/Programs/CalicoMusic/Run\";","#include \"::/Programs/Budget/Run\";",
-  "#include \"::/Programs/TimeClock/Run\";","#include \"::/Programs/Vocabulary/Run\";",
-  "#include \"::/Programs/Logic/Run\";","#include \"::/Programs/Span/Run\";",
-  "#include \"::/Programs/Strut/Run\";","#include \"::/Programs/GrModels/Run\";","#include \"::/Programs/Eyes/Run\";",
+  "R3App(\"::/Programs/TimeClock/Run.HC\");","#include \"::/Programs/Vocabulary/Run\";",
+  "R3App(\"::/Programs/Logic/Run.HC\");","R3App(\"::/Programs/Span/Run.HC\");",
+  "R3App(\"::/Programs/Strut/Run.HC\");","#include \"::/Programs/GrModels/Run\";","R3App(\"::/Programs/Eyes/Run.HC\");",
   "!read","!tools"};
 U8 *smDev[9]={"Development window","Kernel source","Compiler source","Adam source","Demos","Assembly demos",
   "Multicore demos","Startup file","Personal Menu"};

@@ -321,7 +321,8 @@ I64 attr); //Plot attrs with len.  30fps in Fs->draw_it() callback.
 public Bool WinTall(CTask *task)
 {//Does the document in this window have 8x16 letters?
 //Not while a program draws over it: those programs count on 8 dots a row.
-  return Bt(&task->display_flags,DISPLAYf_TALL_TEXT) && !task->draw_it;
+  return Bt(&task->display_flags,DISPLAYf_TALL_TEXT) &&
+	(!task->draw_it || task->r3_proc && !task->r3_proc->draws);
 }
 
 public I64 WinRowHeight(CTask *task)

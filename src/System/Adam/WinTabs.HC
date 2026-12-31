@@ -368,14 +368,40 @@ U0 WTNew(CTask *with)
   Free(look);
 }
 
+CTask *wt_asked=NULL;	//The last one asked to end
+I64 wt_asked_num=0,wt_asked_at=0;
+Bool WTDeaf(CTask *task)
+{//Asked to end two seconds ago or more, and it hasn't looked yet: it doesn't read keys
+  CJob *j,*j0=&task->srv_ctrl.next_waiting;
+  Bool res=FALSE;
+  if (task!=wt_asked || task->task_num!=wt_asked_num || task->popup_task ||
+	cnts.jiffies<wt_asked_at+2*JIFFY_FREQ)
+    return FALSE;
+  PUSHFD
+  CLI
+  for (j=j0->next;j!=j0;j=j->next)
+    if (j->job_code==JOBT_MSG && j->msg_code==MSG_KEY_DOWN && j->aux1==CH_SHIFT_ESC)
+      res=TRUE;
+  POPFD
+  return res;
+}
+
 U0 WTClose(CTask *task)
-{//Ask it to end, as its close button would
+{//Ask it to end, as its close button would. Asked again, a program that never looks is ended.
   I64 i=WTFind(task);
   if (!TaskValidate(task)) return;
   if (i>=0 && wt[i].file && *wt[i].file=='*')	//A program being tried: it may never look at a key
     Kill(task,FALSE);
-  else if (DocPut(task))
+  else if (WTDeaf(task))
+    Kill(task,FALSE);
+  else if (DocPut(task)) {
     TaskMsg(task,0,MSG_KEY_DOWN,CH_SHIFT_ESC,0,0);
+    if (task!=wt_asked || task->task_num!=wt_asked_num) {
+      wt_asked=task;
+      wt_asked_num=task->task_num;
+      wt_asked_at=cnts.jiffies;
+    }
+  }
   else
     Kill(task,FALSE);
 }

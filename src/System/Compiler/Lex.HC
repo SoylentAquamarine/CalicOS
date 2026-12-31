@@ -319,14 +319,41 @@ CDoc *LexDocRead(U8 *abs_filename,I64 flags)
   return doc;
 }
 
+Bool LexMayUse(CCmpCtrl *cc,U8 *abs)
+{//A program for ring 3 is made of the sources in its own folder. With any other file, it could read
+//here, while it is compiled, what it can't when it runs
+  U8 *dir=Fs->cmp_dir,*st;
+  I64 n;
+  if (!Bt(&cc->opts,OPTf_NO_EXE)) return TRUE;
+  if (!dir) return FALSE;
+  n=StrLen(dir);
+  if (StrNICmp(abs,dir,n) || abs[n]!='/') return FALSE;
+  if (!StrOcc(dir,'/') && StrOcc(abs+n,'/')>1) return FALSE;	//A source right on the drive: nothing in folders
+  for (st=abs+n;*st;st++)
+    if (*st=='/' && st[1]=='.') return FALSE;
+  st=StrMatch(".H",abs+n);
+  if (!st || StrLen(st)<3 || StrICmp(st+3,"") && StrICmp(st+3,".Z") || !StrOcc("CHch",st[2])) return FALSE;
+  return FileFind(abs,,FUF_Z_OR_NOT_Z);	//FileRead would go on looking in the folders above
+}
+
 I64 cmp_type_flags_src_code[(DOCT_TYPES_NUM+63)/64]={
   1<<DOCT_TEXT|1<<DOCT_TAB|1<<DOCT_INS_BIN|1<<DOCT_INS_BIN_SIZE};
 
 U0 LexAttachDoc(CCmpCtrl *cc,CLexFile *tmpf=NULL,
 	CDoc *doc=NULL,U8 *abs_filename=NULL,CDocEntry *doc_e=NULL,I64 col=0)
 {//Start lexing doc. Give either doc or abs_filename.
-  if (!doc)
-    doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS);
+  CDocEntry *doc_e1;
+  if (!doc) {
+    if (Bt(&cc->opts,OPTf_NO_EXE)) {
+      doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS|DOCF_WALLED);
+      for (doc_e1=doc->head.next;doc_e1!=doc;doc_e1=doc_e1->next)
+	if (doc_e1->type_u8==DOCT_ERROR) {
+	  DocDel(doc);
+	  LexExcept(cc,"A program for ring 3 has a document command it can't have, included at ");
+	}
+    } else
+      doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS);
+  }
   if (!tmpf) {
     LexBackupLastChar(cc);
     tmpf=LexFilePush(cc);
@@ -783,6 +810,10 @@ lex_float_start:
 	    fbuf=ExtDft(cc->cur_str,"HC.Z");
 	    buf2=FileNameAbs(fbuf);
 	    Free(fbuf);
+	    if (!LexMayUse(cc,buf2)) {
+	      Free(buf2);
+	      LexExcept(cc,"A program for ring 3 can only include sources in its own folder, at ");
+	    }
 	    if (Bt(&sys_run_level,RLf_DOC))
 	      LexAttachDoc(cc,,,buf2);
 	    else

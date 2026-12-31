@@ -24,6 +24,7 @@
 #exe {Option(OPTf_KEEP_PRIVATE,OFF);};
 #include "KernelB.HH"
 #include "KExts"
+#include "StrAsm"
 #include "StrA"
 #include "KGlbls"
 #include "KMathB"

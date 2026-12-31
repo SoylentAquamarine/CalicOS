@@ -604,7 +604,7 @@ U0 ICSwitch(CIntermediateCode *tmpi,I64 rip,
 {
   I64 i,j,cnt,min,max,begin,r;
   CCodeMisc *lb;
-  Bool short_jmp;
+  Bool short_jmp,high=Bt(&cc->opts,OPTf_HIGH_ADDR);
   CAOTAbsAddr *tmpa;
   if (!(tmpi->arg1.type&MDF_REG) || tmpi->arg1.reg&7==REG_RSP)
     r=REG_RDX;
@@ -719,6 +719,13 @@ U0 ICSwitch(CIntermediateCode *tmpi,I64 rip,
       cnt=0;
     }
     ICU32(tmpi,0x451CB70F+(r&7)<<27);
+  } else if (high) {//MOVSXD RBX,U32 [table+r*4]: an entry is the low half of an address
+    if (r<8)
+      ICU8(tmpi,0x48);
+    else
+      ICU8(tmpi,0x4A);
+    ICU24(tmpi,0x851C63+(r&7)<<19);
+    cnt=2;
   } else {
     if (r<8)
       cnt=2;
@@ -740,6 +747,8 @@ U0 ICSwitch(CIntermediateCode *tmpi,I64 rip,
 
   if (lb->flags&(CMF_I8_JMP_TABLE|CMF_U8_JMP_TABLE|
 	CMF_I16_JMP_TABLE|CMF_U16_JMP_TABLE)) {
+    if (high)
+      ICU8(tmpi,0x48); //ADD RBX, sign extended
     ICU16(tmpi,0xC381); //ADD EBX,0x12345678
     if (buf && cc->flags&CCF_AOT_COMPILE) {
       tmpa=CAlloc(sizeof(CAOTAbsAddr));

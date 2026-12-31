@@ -214,6 +214,47 @@ U8 *Doc2PlainText(CDoc *doc,CDocEntry *doc_e)
   return buf2;
 }
 
+#define DOC_OK_CMDS "IB\0SP\0LK\0TX\0FG\0BG\0FD\0BD\0SX\0SY\0ID\0UL\0IV\0BK\0WW\0HL\0PB\0MA\0CM\0LM\0TR\0SR\0"
+#define DOC_OK_ARGS "A\0BI\0LM\0T\0LE\0"
+Bool DocCmdOk(U8 *st)
+{//A command in a document that isn't trusted, without its $$. Behind the commas, a document takes
+//Calico C and runs it at once, in ring 0. Here only a number or a text in quotes may be there
+  U8 word[16];
+  I64 i;
+  for (i=0;'A'<=*st<='Z' && i<15;i++) word[i]=*st++;
+  word[i]=0;
+  if (LstMatch(word,DOC_OK_CMDS,LMF_EXACT)<0) {
+    if (DefineMatch(word,"ST_COLORS",LMF_EXACT)<0) return FALSE;
+  }
+  while (*st=='+' || *st=='-') {
+    st++;
+    while ('A'<=*st<='Z' || '0'<=*st<='9') st++;
+  }
+  while (*st==',') {
+    st++;
+    if ('A'<=*st<='Z') {
+      for (i=0;'A'<=*st<='Z' && i<15;i++) word[i]=*st++;
+      word[i]=0;
+      if (*st++!='=' || LstMatch(word,DOC_OK_ARGS,LMF_EXACT)<0) return FALSE;
+    }
+    if (*st=='"') {
+      for (st++;*st && *st!='"';st++)
+	if (*st=='\\')
+	  if (!*++st) return FALSE;
+      if (*st++!='"') return FALSE;
+    } else {
+      if (*st=='-') st++;
+      if (!('0'<=*st<='9')) return FALSE;
+      if (*st=='0' && st[1]=='x') {
+	st+=2;
+	while ('0'<=*st<='9' || 'A'<=*st<='F' || 'a'<=*st<='f') st++;
+      } else
+	while ('0'<=*st<='9') st++;
+    }
+  }
+  return !*st;
+}
+
 CDocEntry *PrsDollarCmd(CDoc *doc,U8 *st)
 {//Uses $LK-UL,"Lex",A="MN:Lex"$() to parse a string and make Doc entries.
   I64 i,j,de_flags,processed_flags,attr=DOC_DFT;
@@ -224,6 +265,9 @@ CDocEntry *PrsDollarCmd(CDoc *doc,U8 *st)
   CHashTable *old_hash_table_lst=cc->htc.hash_table_lst;
   try {
     cc->htc.hash_table_lst=NULL;
+    if (doc->flags&DOCF_WALLED) {
+      if (!DocCmdOk(st)) goto pd_err;	//Before Lex: even that can run something
+    }
     if (Lex(cc)==TK_IDENT) {
       if (tmph=HashFind(cc->cur_str,doldoc.hash,DHT_DOC_CMD|DHT_COLOR)) {
 	if (tmph->type&DHT_DOC_CMD)

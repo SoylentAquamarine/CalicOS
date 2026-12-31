@@ -12,6 +12,8 @@ Cd(__DIR__);;
 #include "GrIcons"
 #include "GrPalette"
 #include "GrDC"
+#include "GrCapture"
+#include "GrBrush"
 #include "GrInitB"
 #include "GrMath"
 #include "GrScrn"
@@ -25,10 +27,12 @@ Cd(__DIR__);;
 #define SPE_CONT	1
 #include "SpriteNew"
 #include "GrSpritePlot"
+#include "GrDocSprite"
 #include "SpriteMesh"
 #include "SpriteBitMap"
 #include "SpriteCode"
 #include "SpriteSideBar"
+#include "SpriteTrans"
 #include "SpriteEd"
 #include "SpriteMain"
 

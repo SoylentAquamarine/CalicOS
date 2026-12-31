@@ -15,7 +15,7 @@ making CSprite by hand.  It uses $LK,"SPT_MESH",A="MN:SPT_MESH"$,
 one of the most complicated.
 */
 
-public U0 Sprite3(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems,
+public U0 Sprite3(CDC *dc=GR_DC,I64 x,I64 y,I64 z,U8 *elems,
 	Bool just_one_elem=FALSE)
 {//Plot a sprite into a CDC.
   CSprite *tmpg=elems-offset(CSprite.start);
@@ -242,7 +242,7 @@ public U0 Sprite3(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems,
 	old_flags&(DCF_SYMMETRY|DCF_TRANSFORMATION);
 }
 
-public U0 Sprite3B(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems)
+public U0 Sprite3B(CDC *dc=GR_DC,I64 x,I64 y,I64 z,U8 *elems)
 {//Plot a sprite into a CDC, post transform xyz translation.
   I64 old_x=dc->x,old_y=dc->y,old_z=dc->z,
 	old_flags=dc->flags&DCF_TRANSFORMATION;
@@ -253,7 +253,7 @@ public U0 Sprite3B(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems)
   dc->flags=dc->flags&~DCF_TRANSFORMATION|old_flags;
 }
 
-public U0 Sprite3Mat4x4B(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems,I64 *m)
+public U0 Sprite3Mat4x4B(CDC *dc=GR_DC,I64 x,I64 y,I64 z,U8 *elems,I64 *m)
 {//Plot rotated by matrix.
   I64 r[16],*old_r=dc->r,new_m[16],
 	old_flags=dc->flags&DCF_TRANSFORMATION;
@@ -266,7 +266,7 @@ public U0 Sprite3Mat4x4B(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems,I64 *m)
   dc->flags=dc->flags&~DCF_TRANSFORMATION|old_flags;
 }
 
-public U0 Sprite3XB(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems,F64 è=0)
+public U0 Sprite3XB(CDC *dc=GR_DC,I64 x,I64 y,I64 z,U8 *elems,F64 è=0)
 {//Plot rotated around X axis.
   I64 r[16];
   Mat4x4IdentEqu(r);
@@ -274,7 +274,7 @@ public U0 Sprite3XB(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems,F64 è=0)
   Sprite3Mat4x4B(dc,x,y,z,elems,r);
 }
 
-public U0 Sprite3YB(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems,F64 ê=0)
+public U0 Sprite3YB(CDC *dc=GR_DC,I64 x,I64 y,I64 z,U8 *elems,F64 ê=0)
 {//Plot rotated around Y axis.
   I64 r[16];
   Mat4x4IdentEqu(r);
@@ -282,7 +282,7 @@ public U0 Sprite3YB(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems,F64 ê=0)
   Sprite3Mat4x4B(dc,x,y,z,elems,r);
 }
 
-public U0 Sprite3ZB(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *elems,F64 é=0)
+public U0 Sprite3ZB(CDC *dc=GR_DC,I64 x,I64 y,I64 z,U8 *elems,F64 é=0)
 {//Plot rotated around Z axis.
   I64 r[16];
   Mat4x4IdentEqu(r);
@@ -431,45 +431,4 @@ public U8 *SpriteInterpolate(F64 t,U8 *elems0,U8 *elems1)
   }
   return res;
 }
-
-#help_index "Graphics/Sprite;DolDoc/Output;StdOut/DolDoc"
-public CDocEntry *DocSprite(CDoc *doc=NULL,U8 *elems,U8 *fmt=NULL)
-{//Put a sprite into a document.  You can, optionally, supply a fmt string
-//for $LK,"DolDoc",A="FI:::/System/Help/DolDocOverview.DD"$ cmd with a %d for the bin_num.
-  I64 size;
-  U8 *st;
-  Bool unlock;
-  CDocEntry *doc_e;
-  CDocBin *tmpb;
-  if (!doc && !(doc=DocPut)) return NULL;
-  unlock=DocLock(doc);
-  size=SpriteSize(elems);
-  tmpb=CAlloc(sizeof(CDocBin),doc->mem_task);
-  tmpb->size=size;
-  tmpb->data=MAlloc(size,doc->mem_task);
-  MemCpy(tmpb->data,elems,size);
-  tmpb->num=doc->cur_bin_num;
-  tmpb->use_cnt=1;
-  QueIns(tmpb,doc->bin_head.last);
-  if (fmt)
-    st=MStrPrint(fmt,doc->cur_bin_num++);
-  else
-    st=MStrPrint("$$SP,\"\",BI=%d$$",doc->cur_bin_num++);
-  doc_e=DocPrint(doc,"%s",st);
-  Free(st);
-  doc_e->bin_data=tmpb;
-  if (doc_e && doc_e->de_flags&DOCEF_TAG && doc_e->tag && *doc_e->tag)
-    tmpb->tag=StrNew(doc_e->tag,doc->mem_task);
-  if (unlock)
-    DocUnlock(doc);
-  return doc_e;
-}
-
-public CDocEntry *Sprite(U8 *elems,U8 *fmt=NULL)
-{//Put sprite to the command-line, $LK,"DocPut",A="MN:DocPut"$.
-//If you set fmt, then include dollars ("$$SP ...$$") and leave %d for num.
-  CDoc *doc;
-  if (doc=DocPut)
-    return DocSprite(doc,elems,fmt);
-  return NULL;
-}
+;

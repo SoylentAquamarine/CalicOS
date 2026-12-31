@@ -920,6 +920,8 @@ U0 PrsBinFile(CCmpCtrl *cc)
   U8 *buf,*st;
   if (cc->token!=TK_STR)
     LexExcept(cc,"Expecting string at ");
+  if (Bt(&cc->opts,OPTf_NO_EXE))
+    LexExcept(cc,"A program for ring 3 can't take in a binary file at ");
   st=ExtDft(cc->cur_str,"BIN");
   buf=FileRead(st,&size);
   Free(st);

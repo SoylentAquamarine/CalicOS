@@ -28,7 +28,7 @@
 #define TH_NUM		22
 #define TH_SAMPLE	TH_NUM	//Added to one of the above: the color in the Themes page's sample
 
-extern I64 GrRect(CDC *dc=gr.dc,I64 x,I64 y,I64 w,I64 h);
+extern I64 GrRect(CDC *dc=GR_DC,I64 x,I64 y,I64 w,I64 h);
 
 U32 th_dft[TH_NUM]={//CalicOS
   0x00AAAA,0xFFFFFF,0xFFFFFF,0x000000,0xAAAAAA,0x000000,0x0000AA,0x555555,0xFFFFFF,0xAAAAAA,

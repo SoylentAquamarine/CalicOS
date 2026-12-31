@@ -287,7 +287,7 @@ U0 PrsGlblVarLst(CCmpCtrl *cc,I64 saved_mode,CHashClass *saved_tmpc,
 	    if (mode&255==PRS0__IMPORT)
 	      tmpf->import_name=StrNew(val);
 	    else
-	      tmpf->import_name=StrNew(st);
+	      tmpf->import_name=StrNew(tmpf->str);	//PrsFunJoin may have freed st
 	  }
 	  return;
 	default:
@@ -449,7 +449,7 @@ U0 PrsGlblVarLst(CCmpCtrl *cc,I64 saved_mode,CHashClass *saved_tmpc,
 	LexPopNoRestore(cc);
       }
       if (has_alias) {
-	if (tmpex(CHashGlblVar *)->use_cnt<2) {
+	if (tmpex(CHashGlblVar *)->use_cnt<2 && !Bt(&cc->opts,OPTf_HIGH_ADDR)) {
 	  PrintWarn("Unused extern '%s'\n",tmpex(CHashGlblVar *)->str);
 	  cc->warning_cnt++;
 	}
@@ -835,8 +835,12 @@ U0 PrsNoWarn(CCmpCtrl *cc)
 
 U0 PrsStreamBlk(CCmpCtrl *cc)
 {
-  CLexHashTableContext *htc=MAlloc(sizeof(CLexHashTableContext));
-  CStreamBlk *tmpe=MAlloc(sizeof(CStreamBlk));
+  CLexHashTableContext *htc;
+  CStreamBlk *tmpe;
+  if (Bt(&cc->opts,OPTf_NO_EXE))
+    LexExcept(cc,"A program for ring 3 can't have #exe at ");
+  htc=MAlloc(sizeof(CLexHashTableContext));
+  tmpe=MAlloc(sizeof(CStreamBlk));
   tmpe->body=StrNew("");
   QueIns(tmpe,cc->last_stream_blk);
   COCPush(cc);

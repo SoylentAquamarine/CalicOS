@@ -54,7 +54,8 @@ kernel, all of them pass in QEMU with BIOS and UEFI start-up (29 December). The 
 |---|---|---|
 | hello | writes a line, exits with 42 | printed, 42 |
 | kread | reads kernel memory | page fault, ended |
-| cli | turns interrupts off | protection fault, ended |
+| cli | turns interrupts off and on (`CLI`, `STI`): both do nothing there | 1, interrupts still on |
+| hlt | stops the processor | protection fault, ended |
 | ud2 | an invalid instruction | ended |
 | div0 | divides by zero | ended |
 | badptr | asks write to print kernel memory | -14 (EFAULT), nothing printed |
@@ -77,6 +78,85 @@ Found on the way: a `$` in a comment hides the rest of a source file (CalicOS fi
 documents, where `$` starts a command). Freeing pages from `MAllocAligned` faulted in the kernel after a program had
 run, so all of a program's pages now come from one block, freed once.
 
+## Programs in Calico C
+
+```
+#include "::/System/Ring3/Make"     (at start-up already)
+#include "::/System/Ring3/Host"
+R3App("C:/Games/TicTacToe.HC");     compile it, run it in ring 3 in this window
+R3Make("Prog.HC","Prog");           compile only: Prog.BIN.Z
+R3SpawnFile("Prog.BIN.Z");          run it without a window; R3Wait as above
+```
+
+An ordinary source, unchanged. `R3Make` puts a library in front of it (`src/System/Ring3/`) and compiles
+both to one file, in about 0.15 s.
+
+| File | What |
+|---|---|
+| `Lib.HC`, `LibSys.HC` | text, math, memory, exceptions: the kernel's own sources, compiled into the program |
+| `GrLib.HC` | drawing (the system's sources again), mouse, keys, the window |
+| `TaskLib.HC` | several tasks inside one program. They take turns when one waits |
+| `AppLib.HC` | sprites, physics, music, menus, choices, saved settings |
+| `Make.HC` | compiles |
+| `Host.HC` | the system's side of a program with a window |
+
+**The system never calls into a program.** It draws in its own memory. `Refresh` runs its `draw_it` there and hands
+over the finished picture; the window manager shows a copy. A program that waits for a key does the same 30 times
+a second, because in ring 0 the window manager redraws it whatever it does.
+
+**36 of the 37 games run here** (not `ToTheFront`: it compiles its players, your own too, while it runs) when started from the Start menu, the menu of games or the file window (`ProgStart` in
+`DocPopUp.HC` decides). What is typed at the prompt still runs in ring 0. Their sources are unchanged but for a few lines:
+`TreeCheckers` and `ToTheFront` (sizes worked out by `#exe` or a function), `Maze` (counted on starting at the screen's second
+row), `FlapBat` (below), and two old mistakes that ring 0 let pass: `KeepAway` read through an empty pointer, and the last two
+bytes of a sprite in `Titanium` were wrong, so drawing it read on into whatever came next.
+
+Of `C:/Programs`, `Eyes`, `Logic`, `Span`, `Strut` and `TimeClock` run here too (`PW_PROGS` in `DocPopUp.HC`). Still in ring 0:
+`Budget`, `CalicoMusic`, `GrModels`, `MusicPlayer`, `OldDisks` and `Vocabulary`.
+
+**A program that doesn't listen** when its X is clicked is ended by a second click, two seconds later or more.
+
+**Full color:** the program has a layer of its own for it and draws there with the system's own sources (`Gr32.HC`, smooth
+letters, the theme's colors). The layer goes over with the picture, and the system copies it where nothing covers the window.
+
+**Its own numbers:** `SetNum` and `SetNumPut` keep them in one file for each program, `~/Ring3/Num/`. It can reach neither the
+system's settings nor another program's.
+
+**Its own files:** `FileRead`, `FileWrite`, `FileFind`, `Del` and `FileNames` (the names in a folder) work in one folder for each
+program, `~/Ring3/Files/NAME/`. What comes before its own name in a path is left out, so `~/Span/Game.DATA` in an old source is a
+file in Span's folder. At most 16 MB a file and 256 MB in all. A program in a folder under `C:/Games` or `C:/Programs` can also read
+what lies beside its source, but not change it. `Span` and `TimeClock` take over their old files the first time.
+
+A document can hold commands that run in ring 0, and a program could write one. So everything under `~/Ring3/` **opens as plain
+text**, whoever opens it (`DocWalled` in `DocFile.HC`), and a source from there starts in ring 3.
+
+**What a program sees differently:**
+- One processor, number 0 (`mp_cnt` is 1, `Gs` is a copy of its own)
+- `GrPeek` of a dot nobody drew gives the window's color, never `TRANSPARENT`. To ask for that, read the `CDC`'s body
+- `__DIR__`, `__FILE__`, `__DATE__` and `__TIME__` are plain text from when it was compiled; `__LINE__` is 0
+- `%Z` knows the lists of colors, days, months and Off/On
+- At most 64 MB of program (`Talons` has 35, nearly all empty tables) and 256 MB of memory it asks for
+
+**What the system checks:**
+- Every address, page by page. After anything that gives up the turn, the program's page tables are put back first
+- *Text for the window:* documents can hold commands that run code. Only colors and the like pass, every other `$` is shown as a letter
+- *Menus:* the menu maker works out what is between the parentheses as Calico C. Only names of keys and messages, numbers and letters may be there
+- *Mouse and keys:* only while its window is in front, and only as seen from its window
+- *Saved settings* (`RegDft`, `RegWrite`): kept in `~/Ring3/`, only under names that the source itself gives to `RegDft`. Their text is compiled into the program, for ring 3, and never runs in the system
+- *Help on This Program:* only pages that came with the system
+
+**The compiler runs in ring 0.** So for these programs `#exe` is refused, and where the compiler works something out itself
+(sizes, `case`, `#if`, default arguments) only constants are allowed. A program is made of the sources in its own folder and below: any other `#include`, and `BINFILE`, is
+refused, or a source could read while it is compiled what the program can't when it runs. A source is also a document, whose
+commands can hold code that runs when it is loaded: here they may only hold numbers and texts (`DocCmdOk` in `DocPlain.HC`).
+**Still open:** opening a stranger's document or source in the editor. Then its commands do run in ring 0, as in TempleOS. See [Calico C 0.13](../CALICO-C-CHANGELOG.md).
+
+A function that isn't there ends the program with "Not there for programs in ring 3 yet: NAME". `R3App` gives the program's
+result, -1 after a fault, -2 when it was stopped (Ctrl-Alt-C), -5 for a missing function.
+
+**Not yet:** files, the network, documents of its own, permissions to ask for (docs/PROTECTION.md). The
+code pages can be written, because a program's variables lie between its functions. Tests: `tools/tests/ring3_vm.py`, and
+`tools/tests/ring3_games_vm.py`, which plays every game and names the function and line of a fault.
+
 ## Task manager
 
 `TaskMgr.HC`, run with `TaskMgr;` in a terminal or from the System menu.
@@ -96,5 +176,3 @@ then the idle task has its own name in the list, and an idle desktop shows it at
 (Intel Core 2), each on the ring 3 step 1 kernel, which both now start on permanently. The task
 manager shows a looping ring 3 program and ends it.
 
-Not yet: a program killed from outside (its pages are kept, not freed, so its
-page tables can't be reused while still loaded). Then into the kernel.

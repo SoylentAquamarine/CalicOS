@@ -281,6 +281,45 @@ public I64 AdamFile(U8 *filename,Bool warn_ext=TRUE)
   return res;
 }
 
+#define PW_PROGS	"Eyes\0Logic\0Span\0Strut\0TimeClock\0"	//Of C:/Programs
+public Bool ProgWalled(U8 *filename)
+{//Does this program run in ring 3, behind walls? All games do but one: ToTheFront compiles its
+//players, your own too, while it runs, and ring 3 has no compiler yet. Other programs still need parts of the system that a program there doesn't have.
+  U8 *abs=FileNameAbs(filename),*st;
+  Bool res=FALSE;
+  if (DocWalled(abs)) {	//Written by a program in ring 3: it must not get out this way
+    res=TRUE;
+    goto pw_done;
+  }
+  if (!StrNICmp(abs,"C:/Programs/",12)) {
+    if (IsDotZ(abs)) abs[StrLen(abs)-2]=0;
+    st=abs+12;
+    if (st=StrFirstOcc(st,"/")) {
+      *st++=0;
+      if ((!StrICmp(st,"Run.HC") || !StrICmp(st,"Run")) && LstMatch(abs+12,PW_PROGS,LMF_EXACT)>=0) res=TRUE;
+    }
+    goto pw_done;
+  }
+  if (StrNICmp(abs,"C:/Games/",9)) goto pw_done;
+  st=abs+9;
+  if (IsDotZ(st)) st[StrLen(st)-2]=0;
+  if (StrOcc(st,'/')) {//A game with a folder of its own
+    if (!StrNICmp(st,"ToTheFront/",11)) goto pw_done;
+    st=StrLastOcc(st,"/")+1;
+    if (!StrICmp(st,"Run.HC") || !StrICmp(st,"Run") || !StrICmp(st,"Stadium.HC")) res=TRUE;
+  } else if ((st=StrLastOcc(st,".")) && !StrICmp(st,".HC"))
+    res=TRUE;
+pw_done:
+  Free(abs);
+  return res;
+}
+
+public U8 *ProgStart(U8 *filename)
+{//The command that runs a program, where it belongs. Free it.
+  if (ProgWalled(filename)) return MStrPrint("R3App(\"%s\");",filename);
+  return MStrPrint("#include \"%s\";",filename);
+}
+
 public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
 	CTask *parent=NULL,CTask **_pu_task=NULL)
 {//$LK,"ExeFile2",A="MN:ExeFile2"$() in $LK,"PopUp",A="MN:PopUp"$ task. Cont as User.
@@ -293,7 +332,10 @@ public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
 	!PopUpCancelOk(ST_WARN_ST "Not .HC File\n\n"))
     okay=FALSE;
   if (okay) {
-    st=MStrPrint(
+    if (ProgWalled(filename))
+      st=MStrPrint("\"$$$$WW+H,1$$$$\";R3App(\"%s\");UserTaskCont;",name);
+    else
+      st=MStrPrint(
 	  "\"$$$$WW+H,1$$$$\";In(\"ExeFile2(\\\"%s\\\",CCF_CMD_LINE);\\n\");"
 	  "UserTaskCont;",
 	  name2);
