@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [move]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
 is recorded, then the power goes after each write in turn: every file must be the old or the new one.
 ide: a disk on an old IDE controller fails a write, and must be heard. Run damaged separately for one VM.
+move: run separately. Move and typed copies must not lose anything, hidden files and folders included.
 flush: run separately. A stick that doesn't know the flush command works, one that fails at it is noticed.
 lost: run separately. A disk that says yes and writes nothing: a new system on trial must notice.
 usb: run separately. A USB disk with a cache of its own loses the writes it wasn't told to finish.
@@ -1084,6 +1085,87 @@ def flush(image, folder, say):
             say("said 0 0" in text, "flush error: saving says that it failed")
 
 
+MOVES = COMMON + r'''
+Bool Hid(U8 *name)
+{
+  CDirEntry de;
+  if (!FileFind(name,&de)) return FALSE;
+  Free(de.full_name);
+  return ToBool(de.attr&RS_ATTR_HIDDEN);
+}
+Bool Mv(U8 *a,U8 *b)
+{
+  Bool r=FALSE;
+  try r=Move(a,b); catch Fs->catch_except=TRUE;
+  return r;
+}
+U0 Tree(U8 *top)
+{
+  U8 st[STR_LEN];
+  DirMk(top);
+  StrPrint(st,"%s/Open.TXT",top); Put(st,500,1);
+  StrPrint(st,"%s/Secret.TXT",top); Put(st,600,2); FileHide(st,TRUE);
+  StrPrint(st,"%s/Dark",top); DirMk(st);
+  StrPrint(st,"%s/Dark/In.TXT",top); Put(st,700,3);
+  StrPrint(st,"%s/Dark/Deep.TXT",top); Put(st,800,4); FileHide(st,TRUE);
+  StrPrint(st,"%s/Dark",top); FileHide(st,TRUE);
+}
+Bool Good(U8 *top)
+{
+  U8 a[STR_LEN],b[STR_LEN],c[STR_LEN],d[STR_LEN],e[STR_LEN];
+  StrPrint(a,"%s/Open.TXT",top); StrPrint(b,"%s/Secret.TXT",top); StrPrint(c,"%s/Dark/In.TXT",top);
+  StrPrint(d,"%s/Dark/Deep.TXT",top); StrPrint(e,"%s/Dark",top);
+  if (Is(a,500,1) && Is(b,600,2) && Is(c,700,3) && Is(d,800,4) && Hid(b) && Hid(d) && Hid(e) &&
+	!Hid(a) && !Hid(c)) return TRUE;
+  return FALSE;
+}
+U0 Main()
+{
+  DirMk("C:/Home/M"); DirMk("C:/Home/M/A"); DirMk("C:/Home/M/B");
+  Put("C:/Home/M/A/x.TXT",900,5); Put("C:/Home/M/A/y.TXT",901,6);
+  Mv("C:/Home/M/A/x.TXT","C:/Home/M/A");
+  Say("moved into the folder it is in, the file is still there",Is("C:/Home/M/A/x.TXT",900,5));
+  Put("C:/Home/M/A/x.TXT",900,5);
+  Mv("C:/Home/M/A/*.TXT","C:/Home/M/A");
+  Say("so are several",Is("C:/Home/M/A/x.TXT",900,5) && Is("C:/Home/M/A/y.TXT",901,6));
+  Put("C:/Home/M/A/x.TXT",900,5); Put("C:/Home/M/A/y.TXT",901,6);
+  Mv("C:/Home/M/A/*.TXT","C:/Home/M/None");
+  Say("several to a folder that isn't there stay",Is("C:/Home/M/A/x.TXT",900,5) && Is("C:/Home/M/A/y.TXT",901,6));
+  Put("C:/Home/M/A/x.TXT",900,5); Put("C:/Home/M/A/y.TXT",901,6);
+  Mv("C:/Home/M/A/*.TXT","C:/Home/M/B");
+  Say("several to another folder arrive",Is("C:/Home/M/B/x.TXT",900,5) && Is("C:/Home/M/B/y.TXT",901,6) &&
+	!FileFind("C:/Home/M/A/x.TXT"));
+  DirMk("C:/Home/M/B/x");
+  Put("C:/Home/M/A/x",300,7);
+  Mv("C:/Home/M/A/x","C:/Home/M/B/x");
+  Say("a file to a folder with its name isn't lost",Is("C:/Home/M/A/x",300,7) || Is("C:/Home/M/B/x/x",300,7));
+  Tree("C:/Home/M/T");
+  Say("the test's own folder is right",Good("C:/Home/M/T"));
+  Say("CopyTree takes hidden ones along",CopyTree("C:/Home/M/T","C:/Home/M/U")==4 && Good("C:/Home/M/U"));
+  Say("Files moves a folder with hidden ones",FMTransfer("C:/Home/M/U","C:/Home/M/V",TRUE) && Good("C:/Home/M/V") &&
+	!FileFind("C:/Home/M/U"));
+  Say("and into the bin",!BinThrow("C:/Home/M/V") && !FileFind("C:/Home/M/V"));
+}
+try Main; catch {
+  Fs->catch_except=TRUE;
+  Say("no exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def moves(image, folder, say):
+    raw, c = boot_disk(image, folder, MOVES)
+    text, _ = vm(folder, sata(raw), 90,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+
+
 def pat(size, seed):
     return bytes(65 + (i//7 + i//512*3 + seed) % 26 for i in range(size))
 
@@ -1141,7 +1223,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "move": moves}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")
