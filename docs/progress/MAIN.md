@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 10:36)
+## Now (31 Dec 2026, 11:02)
 
 **In short.** Steve's order is "finish core OS first": storage, then ring 3, then video. Storage repairs are in main. Ring 3 is most of the way. Most of the video work is done and waits for a try on the real machines. Everything since the last machine updates is tested only in QEMU, a simulated PC.
 
@@ -34,6 +34,13 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 11:02. The attack crash found, and the memory limit lifted. Both still being tested, not in main yet.**
+- *The crash:* when the code of a `catch` threw an error itself, the same `catch` was called again, deeper each time, until the stack had run through the page tables. With memory nearly full, a plain error message was enough. Now a second error goes to the next `catch` outside. The crashing lines and all of attack round 12 get through for the first time
+- *Memory manager:* a small request took a whole large block, so memory ran out while a lot was free. It now takes only its part. The last 1/256 is kept for the main task, because a program that took every byte stopped the whole system (this part is being built)
+- *The limit:* CalicOS uses all memory below 2 GB, 2,034 MB in the test instead of 510. Tested in QEMU with 4 and 16 GB, with the HP's gaps in memory, and in safe mode. Not on the HP or the MacBook yet. Memory above 2 GB comes later: some older controllers can't reach it, so each driver has to be looked at first
+- *SQLite:* checked again here with other numbers. 500 random statements the same as the original, several tasks at once, a deliberate mistake noticed, the shell's 189 checks. Merged with the repairs above it starts and passes the 25 start-up checks
+- *Mistakes:* the memory test compared with a number that no longer fitted in a byte, and my first correction of it did nothing. The SQLite shell test failed 6 checks because other virtual machines were running: it types with fixed waits. Alone it passed
 
 **31 Dec, 10:36. The HP and the MacBook updated over the network.** Steve asked for it at 09:55: no more switching sticks.
 - *How:* the new system was written beside the running one, every file read back, then a new start-up loader, then one try. Rehearsed first in QEMU with both disk layouts, also with a broken new system: the old one came back by itself in under three minutes
