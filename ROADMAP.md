@@ -103,6 +103,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [~] Tools > Options in every window: background colour, font, font size and so on. Colours, text size and "Use for New Windows" (kept after a restart) work in QEMU since 30 Dec. Fonts: bold or light letters, one choice for all windows (30 Dec, in QEMU)
    - [x] Start to an empty desktop: the CalicOS Tools window opens only when someone opens it
    - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (on the MacBook it goes away after a second and a half; cause found and repaired on a branch). With it a clearer start menu and a small progress bar: [docs/START-UP.md](docs/START-UP.md)
+   - [ ] The Windows key (Command on a Mac) opens the Start menu. Terry's pull-down menu, which has that key now, is kept and documented in the help. **Where it goes is still open,** and nothing changes before that is decided (Steve, 31 December 2026)
    - [ ] Right-click context menus (Steve, 29 Dec): desktop, icons, title bars and taskbar open in QEMU; window commands and the terminal's own menu work too
    - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
    - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; since 30 Dec its files, functions, menus and help page too
