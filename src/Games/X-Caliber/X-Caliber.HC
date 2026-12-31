@@ -1480,6 +1480,8 @@ U0 XCaliber()
 	    }
 	    break;
 	}
+	if (msg_code==MSG_KEY_DOWN && (ch==CH_ESC || ch==CH_SHIFT_ESC || ch=='\n'))
+	  break;	//Or the next key, even letting go of SHIFT, takes its place
       }
       AI;
       SolarFlares;

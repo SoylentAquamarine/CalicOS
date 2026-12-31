@@ -16,7 +16,8 @@ from tools.tests import slot_vm as sv  # noqa: E402
 
 HOOK = b"    //USB hot-plug"
 SOURCES = ROOT / "tools/tests/allow"
-KEEP = ("connect", "why", "reply", "after", "other", "kernel", "got")
+KEEP = ("connect", "why", "reply", "after", "other", "kernel", "got", "read", "sub", "names", "write", "over", "del", "beside",
+        "out", "up", "evil")
 # Program, and the keys for each question
 STEPS = [
     ("NoNeed", []), ("Wrong", []),
@@ -27,6 +28,8 @@ STEPS = [
     ("Taken", ["no"]),         # asked again, and the next steps too
     ("Changed", ["no"]),       # one letter in a file it includes
     ("Behind", []),            # its window isn't in front: no question, and no
+    ("Folder", ["no"]), ("Folder", ["always"]), ("Folder", []),
+    ("Evil", []),
 ]
 ANSWER = {"no": ["ret"], "once": ["right", "ret"], "always": ["right", "right", "ret"],
           "page": ["down", "ret", "wait", "ret", "wait", "esc"]}
@@ -45,6 +48,8 @@ def guest():
                        'FileWrite("::/etc/Firewall.TXT",fn,StrLen(fn));FwLoad;')
         if name == "Behind":
             out.append('User; Sleep(1500);')
+        if name == "Folder":
+            out.append('WinToTop(Fs);Sleep(500);')
         out.append(f'DocClear;FileWrite("::/Home/OUT/{i}-start.TXT","x",1);')
         if name == "Page":
             out.append('Copy("::/etc/allowed.txt","::/Home/OUT/BEFORE.TXT");AlwOpen(0);')
@@ -86,10 +91,14 @@ def main():
     put = lambda f, data: sv.run("mcopy", "-o", "-i", c, "-", "::/" + f, data=data)  # noqa: E731
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     assert once.count(HOOK) == 1
-    for name in ("NoNeed", "Wrong", "Again", "Need"):
+    for name in ("NoNeed", "Wrong", "Again", "Need", "Folder", "Evil"):
         text = (SOURCES / f"{name}.HC").read_text().replace("PORT", str(port))
         sv.run("mmd", "-i", c, f"::/Programs/{name}")
         put(f"Programs/{name}/Run.HC", ('#include "Part"\n' + text if name == "Need" else text).encode())
+    for d in ("Home/Music", "Home/Music/sub", "Home/Musical", "Backup-28Dec", "Backup-28Dec/etc"):
+        sv.run("mmd", "-i", c, "::/" + d)
+    for f in ("Home/Music/a song (1)", "Home/Music/sub/b", "Home/Music/top", "Home/Musical/c", "Backup-28Dec/etc/x"):
+        put(f + ".TXT", b"text of " + f[-1].encode())
     put("Programs/Need/Part.HC", b"//one part\n;\n")
     put("Home/G.HC", guest().replace("@PORT@", str(port)).encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
@@ -151,16 +160,25 @@ def main():
     for i, how in ((5, "once"), (6, "always"), (7, "always, the next time")):
         check(kept(i, "reply") == "hello yourself" and kept(i, "after") == "0", f"{how}: it talks to the server")
         check(kept(i, "other") == "-1" and kept(i, "kernel") == "-14", f"{how}: only its own connection and memory")
-    check(get("etc/allowed.txt") == "", "the page takes a yes back")
+    check("network" not in get("etc/allowed.txt"), "the page takes a yes back")
     check(kept(9, "connect") == "-13", "taken back: asked again")
     check(kept(10, "connect") == "-13", "a changed file it includes: asked again")
     check(kept(11, "connect") == "-13", "not in front: no")
+    check(kept(12, "read") == "" and kept(12, "names") == "", "a folder, no: nothing read")
+    for i, how in ((13, "always"), (14, "always, the next time")):
+        check(kept(i, "read") == "text of )" and kept(i, "sub") == "text of b", f"a folder, {how}: read")
+        check(sorted(kept(i, "names").split("\n")) == ["", "a song (1).TXT", "sub/", "top.TXT"], f"a folder, {how}: its names")
+        check([kept(i, k) for k in ("write", "over", "del", "beside", "out", "up")] == ["0"]*6,
+              f"a folder, {how}: no writing, no deleting, nothing beside or above it")
+    check(get("Home/Music/sub/b.TXT") == "text of b", "the person's file is as it was")
+    check(kept(15, "evil") == "0", "the system's folders, Home itself and Ring3 can't be asked for")
     allowed = get("Home/OUT/BEFORE.TXT")
     check(allowed.count("\n") == 1 and allowed.startswith("network ") and allowed.rstrip().endswith("Need"),
           "one line in the list: " + allowed.strip())
     check(heard == [b"hello\n"]*3, f"the server heard {len(heard)} programs")
     for i, (name, _) in enumerate(STEPS):
         (folder / f"{i}-{name}.txt").write_text(kept(i, "screen"))
+    print("     list: " + get("etc/allowed.txt").strip())
     print(f"{failed} failed" if failed else "all passed", "- pictures in", folder)
     return failed
 

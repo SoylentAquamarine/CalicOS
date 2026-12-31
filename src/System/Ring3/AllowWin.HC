@@ -37,9 +37,10 @@ U0 AlwDel(U8 *line)
 
 U8 *AlwShow(U8 *line)
 {//"network CHECKSUM DATE NAME" for people. Free it
-  U8 *what=R3Plain(line,120),*st,*date,*name="?",*res;
+  U8 *what=StrNew(line),*st,*date,*name="?",*res;
   date="";
-  if (st=StrFirstOcc(what," ")) {
+  for (st=what;*st && *st!=' ';st++);
+  if (*st) {
     *st++=0;
     if (st=StrFirstOcc(st," ")) {
       date=++st;
@@ -49,7 +50,11 @@ U8 *AlwShow(U8 *line)
       }
     }
   }
-  res=MStrPrint("%-24s %-9s since %s",name,what,date);
+  for (st=what;*st;st++)
+    if (*st=='*') *st=' ';	//See R3Word
+  st=MStrPrint("%-24s %-9s since %s",name,what,date);
+  res=R3Exact(st);
+  Free(st);
   Free(what);
   return res;
 }

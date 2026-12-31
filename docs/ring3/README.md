@@ -136,6 +136,12 @@ changed program is asked again. After three times no it isn't asked again until 
 front gets a no. **The firewall still decides where it may go:** a yes doesn't make a rule. The code is `Allow.HC`, the test
 `tools/tests/allow_vm.py`.
 
+**A folder of the person's:** `#needs read "~/Music" "to list your songs"`, then `FileFind`, `FileRead` and `FileNames` with the whole
+path (`~/Music/…`). Only reading, and only that folder and those in it. One no is enough until the program is started anew. Nobody is even
+asked for a whole drive, anything on C outside `C:/Home`, `C:/Home` itself, `~/Ring3`, system folders and backups on other drives, or a
+name with `~`, `..` or a dot or blank at its end (FAT has second names for those). Writing isn't there yet: a document that a program
+writes could hold a button that runs in ring 0 when it is clicked.
+
 Each program has its own name for what it keeps (`R3ProgName`), also for saved settings: those are compiled into it, so a shared file
 would let one program put code into another that is allowed more.
 

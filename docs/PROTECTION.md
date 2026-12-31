@@ -189,7 +189,7 @@ Decided by Steve, 30 December 2026: a program says what it needs, a window on th
 Order:
 
 1. [x] The check itself, in the kernel: no yes, no access (with 11c). So far there is nothing to say yes to: a program has its window, keys, mouse, sound and its own saved settings and files, and no way to ask for more
-2. [x] The lines in the source, and the checksum over all included files (31 December 2026). `#needs network "to fetch the forecast"`; the network is the only thing there is to ask for so far
+2. [x] The lines in the source, and the checksum over all included files (31 December 2026). `#needs network "to fetch the forecast"`; and `#needs read "~/Music" "to list your songs"` for one folder and those in it, only to read
 3. [x] The window, and the list of answers in `C:/etc/allowed.txt`. Not yet: the dimmed screen behind the window
 4. [ ] The two levels and passwords, with accounts (13). Until then whoever sits at the machine answers
 5. [x] The page in the Control Panel: Settings > Programs. Taking a yes back also counts for programs that are running. Who said yes comes with accounts
