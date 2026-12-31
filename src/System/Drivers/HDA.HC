@@ -26,6 +26,7 @@
 #define HDA_RIRBWP	0x58	//Bit 15: reset
 #define HDA_RINTCNT	0x5A
 #define HDA_RIRBCTL	0x5C	//Bit 1: run
+#define HDA_RIRBSTS	0x5D	//Write 5 to clear
 #define HDA_RIRBSIZE	0x5E
 //Stream descriptor registers, from the stream's base
 #define SD_CTL		0x00	//Bit 0 reset, bit 1 run, bits 20-23 stream number
@@ -77,6 +78,7 @@ I64 HdaCmd(I64 nid,I64 verb,I64 payload)
   for (i=0;i<1000;i++) {
     if ((HdaRd16(HDA_RIRBWP)&0xFF)!=hda_rirb_rp) {
       hda_rirb_rp=(hda_rirb_rp+1)&0xFF;
+      HdaWr8(HDA_RIRBSTS,5);		//Seen. QEMU's card takes no more commands until then
       return hda_rirb[hda_rirb_rp]&0xFFFFFFFF;
     }
     Busy(10);
@@ -272,7 +274,7 @@ Bool HdaStart(CHwDev *hw)
   HdaWr16(HDA_RINTCNT,1);
   hda_rirb_rp=0;
   HdaWr8(HDA_CORBCTL,2);
-  HdaWr8(HDA_RIRBCTL,2);
+  HdaWr8(HDA_RIRBCTL,3);		//Run, and flag each answer. No interrupt comes: they are off in INTCTL
   if (!HdaCodec())
     return FALSE;
   //First output stream, after the input streams
