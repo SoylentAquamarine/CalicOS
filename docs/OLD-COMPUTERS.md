@@ -9,9 +9,12 @@ Steve, 30 December 2026: each old computer is a subsystem that can be switched o
 
 ## Part 1: disks and files
 
-**State, 30 December 2026: Atari works in QEMU** (`src/Programs/OldDisks`). Open an `.atr` or `.xfd` in Files. DOS 2.0, 2.5 and MyDOS with folders. Copies one disk or every disk in the folder to `C:/Documents`, with a list, `Not copied.TXT`, of what isn't whole. Text and saved BASIC programs get a readable copy beside the exact one. The image is never written to, and nothing in Documents is overwritten. The names follow the image's name. `tools/tests/old_disks_vm.py` compares every byte and opens 400 damaged disks.
+**State, 30 December 2026: Atari works in QEMU** (`src/Programs/OldDisks`). Open an `.atr` or `.xfd` in Files. DOS 2.0, 2.5 and MyDOS with folders. Copies one disk or every disk in the folder to `C:/Documents`, with a list, `Not copied.TXT`, of what isn't whole. Text and saved BASIC programs get a readable copy beside the exact one. The image is never written to, and nothing in Documents is overwritten. The names follow the image's name. `tools/tests/old_disks_vm.py` compares every byte and opens 400 damaged DOS 2 images and 100 damaged SpartaDOS images.
 
-**Not yet:** SpartaDOS (it says so), dragging files out one at a time, the Modules page with its switch, search. **Not tried with a real disk:** the test's disks are made from the same description as the reader, so only Steve's own images can show a misunderstanding.
+- [x] Implemented read-only SpartaDOS 2.x, 3.x and X listing and copying for Atari. The reader follows sector maps for files and folders, fills holes with zeros, skips deleted entries and reports files left open. It ignores timestamps. Limits per image are eight folder levels, 4,096 entries and 64 MiB of expanded data including directories.
+- [ ] Try SpartaDOS with real images. In QEMU every byte is right on disks the test makes: ATR and XFD, 128, 256 and 512-byte sectors, broken maps and folder loops. The test and the reader share assumptions about the [disk layout](https://docs.rs/atari-disk/latest/atari_disk/formats/index.html) and [SpartaDOS X directory flags](https://www.atarimania.com/documents/SpartaDOS-X-Reference-Manual.pdf#page=138).
+
+**Not yet:** dragging files out one at a time, the Modules page with its switch, search. **Not tried with a real disk:** the test's disks are made from the same description as the reader, so only Steve's own images can show a misunderstanding.
 
 **This is what Steve needs first, and it is the small part.** A disk image is one file with a whole floppy in it.
 
