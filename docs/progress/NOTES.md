@@ -16,6 +16,15 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**32. All kernel files into `C:/Boot`.** *Steve, 31 Dec 11:09, looking at the root of C on the MacBook:* he sees `Kernel.BIN.C`, `KernelB.BIN.C`, `KernelMain.BIN.C`, an old one, a previous one, "just a lot of kernel files. They can all be moved into the boot so we can't see them come and go from the C drive when we're operating the computer as a user." Part of note 29, do it in the same changeover.
+- **All of them:** both systems' kernels, the one for a single try (`KernelNew.BIN.C`), and every spare copy. No update, build or repair puts a kernel in the root any more, not even for a moment
+- **Small start-up files too, if you agree** *(my suggestion, Steve hasn't got to them yet)*: `TRYNEW`, `VIDEO.TXT`, `VIDEONEW.TXT`, `TOSLOAD.TXT`. They come and go in the same way
+- **Spare copies made by hand,** like `KernelMain.BIN.C` from before a repair: ask Steve before deleting any. Say which ones are there and what each is for, and suggest how many to keep
+- *Read in the source, please check, there may be more:* the UEFI loader has the names with the root in them (`LdrFiles.HC` lines 59 to 76, and `tools/uefi/loader.c`), the BIOS start and its installers (`BootHDIns.HC`, `BootDVDIns.HC`, `BootMHDIns.HC`), `DskUsb.HC` near line 1498 (it knows its own disk by its `Kernel.BIN.C`), `Update.HC`, `tools/build.sh`, `tools/loader_file.py`, `tools/make_update.py`, `tools/hp/HpUpd.HC`, the `efi_m*` tests. The build also puts a kernel on the small EFI partition
+- `.C` on the end must stay: it means the file is in one piece
+- **Changeover:** a new loader looks in `C:/Boot` first and then in the root, so a computer with the old layout still starts. The old kernels in the root go only when both systems have started from the new place. The watchdog is on for the first try, as always
+- `mach_kernel` isn't one of these. It stays in the root on a Mac, hidden (Steve agreed, 11:08)
+
 **31. Hidden files and folders.** *Steve, 31 Dec 11:08, looking at the root of C:* "We need to add the concept of hidden files and folders if it's not already in our file system." He wants a root with only folders in it that mean something to him. Goes with note 26.
 - *Read in the source:* the mark is there already. FAT has it, `RS_ATTR_HIDDEN` in `KernelA.HH`, and the Recycle Bin's folder gets it. Files and `Dir` don't seem to look at it yet
 - **Files:** hidden things aren't shown. View > Show hidden files switches it, is remembered, and then they are drawn paler. Hidden can be set and taken away in a file's right-click menu
@@ -38,7 +47,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - `C:/System/SystemA` and `C:/System/SystemB`. The update still works the same way: into the one that isn't running, one try, back by itself
 - **Paths don't change.** `C:/System/Kernel/...` means the running one, as today. The rule is in `FileSysFAT.HC` near line 410: it now has to act one level lower, for everything in `C:/System` except `SystemA` and `SystemB` themselves. Listing `C:/System` shows the two folders
 - Also to change: `Update.HC` (lines 691 and 692), `tools/first-update`, `tools/push_update.py`, the installers, the build, a single-system stick or D drive, `docs/UPDATE-SWAP.md`
-- *Read in the source, please check:* the loader finds the systems by `Kernel.BIN.C` and `KernelB.BIN.C` in the root, not by the folders. So those can stay
+- *Read in the source, please check:* the loader finds the systems by `Kernel.BIN.C` and `KernelB.BIN.C` in the root, not by the folders. They move to `C:/Boot`, see note 32
 - **On a Mac, `C:/System/Library/CoreServices` must stay exactly there,** beside `SystemA` and `SystemB`, and `mach_kernel` in the root: the firmware looks for them by name (`MacInstall.HC` near line 149). So the rule above must leave `Library` alone too
 - **The changeover is the risky part.** The old system knows only the old places, and the one to fall back to must stay able to start until the new layout has proven itself. Rehearse it in QEMU with both disk layouts, a failed try and a power cut in the middle, before the HP or the MacBook
 

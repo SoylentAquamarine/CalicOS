@@ -279,7 +279,8 @@ Best done before the new video, window and file system code needs a home, becaus
 Described by Steve on 28 December 2026: about as complicated as Windows 95 or 98, with separate users, and Linux's good ideas where they are simpler. No roaming profiles, no domains.
 
 ```
-C:/Boot        for a start with an old-style BIOS. Was 0000Boot
+C:/Boot        everything the start-up needs: all kernels, and the start for an
+               old-style BIOS. Was 0000Boot
 C:/EFI         for a start with UEFI. The name is fixed by the standard
 C:/System      everything CalicOS needs, twice
     SystemA, SystemB   they take turns: one runs, the other gets the next update. In each:
