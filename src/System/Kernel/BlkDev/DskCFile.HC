@@ -16,6 +16,27 @@ Bool FATOnePiece(CDrv *dv,CDirEntry *de)
   return TRUE;
 }
 
+U0 FZeroAllocation(CDrv *dv,I64 c,I64 blocks)
+{//A preallocated file exposes its whole size, even if the first write
+//is near the end. Follow fragmented FAT chains in whole cluster batches.
+  I64 n;
+  U8 *zeros;
+  if (dv->fs_type==FSt_REDSEA) {
+    BlkWriteZero(dv,c,blocks);
+    return;
+  }
+  zeros=CAlloc(MinI64(blocks,CLUS_RUN_BLKS)*BLK_SIZE);
+  try {
+    while (blocks>0) {
+      n=MinI64(blocks,CLUS_RUN_BLKS);
+      c=ClusBlkWrite(dv,zeros,c,n);
+      blocks-=n;
+    }
+  } catch
+    Free(zeros);
+  Free(zeros);
+}
+
 CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 {//Allows flags "r","w","w+". "c" for contiguous.
 //"s" with "w" and cnt: safe. A file of that name stays until FClose puts the new one in its
@@ -24,6 +45,7 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
   CFile *f=CAlloc(sizeof(CFile));
   CDirContext *dirc;
   U8 *full_name;
+  I64 allocated;
   Bool failed=FALSE,contiguous=StrOcc(flags,'c'),safe=StrOcc(flags,'s') && cnt>0;
 
   f->clus=INVALID_CLUS;
@@ -66,7 +88,7 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 	Free(full_name);
 	if (contiguous && f->dv->fs_type==FSt_FAT32 && !FATOnePiece(f->dv,&f->de))
 	  f->flags&=~FF_CONTIGUOUS;
-	if (contiguous)
+	if (contiguous && f->dv->fs_type!=FSt_REDSEA)
 	  f->max_blk=((FSize(f)+BLK_SIZE-1)>>BLK_SIZE_BITS)-1;
 	return f;
       }
@@ -83,6 +105,16 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 	  f->de.size=cnt<<BLK_SIZE_BITS;
 	  if (f->dv->fs_type==FSt_FAT32 && f->de.size==0x100000000)
 	    f->de.size--;	//Rounded up: one byte less still fits
+          try
+            FZeroAllocation(f->dv,f->de.clus,cnt);
+          catch {
+            if (f->de.clus) {
+              allocated=f->de.clus;
+              f->de.clus=0;
+              if (f->dv->fs_type==FSt_REDSEA) RedSeaFreeClus(f->dv,allocated,cnt);
+              else FAT32FreeClus(f->dv,allocated);
+            }
+          }
           if (!safe) {
             if (!DirNew(dirc->dv,Fs->cur_dir,&f->de,TRUE) &&
                 dirc->dv->fs_type==FSt_FAT32)
@@ -139,9 +171,20 @@ U0 FClose(CFile *f)
 {//Close CFile, updating directory.
   CDirContext *dirc;
   Bool failed=FALSE;
+  CFile *drop;
   if (f) {
     if (f->flags & FF_BUF_DIRTY) {
-      ClusWrite(f->dv,f->clus_buf,f->clus,1);
+      //The last buffered write can fail here. A private allocation is
+      //still safe to discard until directory publication begins.
+      try
+        ClusWrite(f->dv,f->clus_buf,f->clus,1);
+      catch {
+        if (f) {
+          drop=f;
+          f=NULL;
+          FDiscard(drop);
+        }
+      }
       f->flags&=~FF_BUF_DIRTY;
     }
     if (f->flags & FF_NEEDS_WRITE) {
@@ -209,6 +252,9 @@ Bool FBlkRead(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
   if (!f || !dv) return FALSE;
   if (blk==FFB_NEXT_BLK)
     blk=f->fblk_num;
+  //An unbounded RedSea writer can grow, but must never read its neighbour.
+  if (dv->fs_type==FSt_REDSEA &&
+      (blk<0 || cnt<0 || blk>(f->de.size+BLK_SIZE-1)/BLK_SIZE-cnt)) return FALSE;
   if (dv->fs_type==FSt_ISO9660 && dv->iso_mode==3) {
     if (blk<0 || cnt<=0 || blk>f->max_blk || cnt>f->max_blk-blk+1 ||
           !UDFFileBlks(dv,c,buf,blk*BLK_SIZE,cnt*BLK_SIZE)) return FALSE;
@@ -278,18 +324,10 @@ Bool FBlkRead(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
   return TRUE;
 }
 
-Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
+Bool FWriteBlocks(CFile *f,U8 *buf,I64 blk,I64 cnt)
 {//Write [nth,n+cnt) blks of file.
   CDrv *dv=f->dv;
   I64 spc=dv->spc,i,j,c=f->de.clus,c1,n;
-  if (!f || !dv) return FALSE;
-  if (blk==FFB_NEXT_BLK)
-    blk=f->fblk_num;
-  if (blk+cnt-1>f->max_blk)
-    return FALSE;
-  if (!(f->flags & FF_WRITE))
-    return FALSE;
-  if (cnt<=0) return TRUE;
   if (f->flags & FF_CONTIGUOUS) {
     if (c<=0) return FALSE;	//It never got any room: this would be the drive's first block
     BlkWrite(dv,buf,Clus2Blk(dv,c)+blk,cnt);
@@ -376,4 +414,62 @@ Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
   }
   f->fblk_num=blk;
   return TRUE;
+}
+
+U0 FRedSeaGrow(CFile *f,I64 blocks)
+{//An unbounded RedSea handle needs a new contiguous extent. Keep the
+//published one until close. Only an earlier private extent can go now.
+  CDrv *dv=f->dv;
+  I64 old=f->de.clus,n=(f->de.size+BLK_SIZE-1)/BLK_SIZE,
+      c=ClusAlloc(dv,0,blocks,TRUE),i,left=f->de.size%BLK_SIZE;
+  U8 buf[BLK_SIZE];
+  try {
+    for (i=0;i<n;i++) {
+      BlkRead(dv,buf,old+i,1);
+      if (i==n-1 && left) MemSet(buf+left,0,BLK_SIZE-left);
+      BlkWrite(dv,buf,c+i,1);
+    }
+    if (blocks>n) BlkWriteZero(dv,c+n,blocks-n);
+  } catch {
+    if (c) {
+      i=c;
+      c=0;
+      RedSeaFreeClus(dv,i,blocks);
+    }
+  }
+  if (f->flags&FF_NEW_FILE && n) RedSeaFreeClus(dv,old,n);
+  f->flags|=FF_NEW_FILE;
+  f->de.clus=c;
+  f->de.size=blocks*BLK_SIZE;
+}
+
+Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
+{//Fill a gap through the same cache as the caller's data. The old last
+//sector may have a live prefix, even when no whole blocks are skipped.
+  I64 first,left;
+  U8 zero[BLK_SIZE];
+  if (!f || !f->dv || !(f->flags&FF_WRITE)) return FALSE;
+  if (blk==FFB_NEXT_BLK) blk=f->fblk_num;
+  if (!cnt) return TRUE;
+  if (blk<0 || cnt<0 || blk>f->max_blk || cnt-1>f->max_blk-blk) return FALSE;
+  if (f->dv->fs_type==FSt_REDSEA) {
+    if (blk>f->dv->size-cnt) return FALSE;
+    if (blk+cnt>(f->de.size+BLK_SIZE-1)/BLK_SIZE)
+      FRedSeaGrow(f,blk+cnt);
+  } else {
+    if (blk>0x800000-cnt) return FALSE;
+    first=f->de.size/BLK_SIZE;
+    left=f->de.size%BLK_SIZE;
+    if (first<blk) {
+      if (left) {
+        if (!FBlkRead(f,zero,first)) return FALSE;
+        MemSet(zero+left,0,BLK_SIZE-left);
+        if (!FWriteBlocks(f,zero,first++,1)) return FALSE;
+      }
+      MemSet(zero,0,BLK_SIZE);
+      while (first<blk)
+        if (!FWriteBlocks(f,zero,first++,1)) return FALSE;
+    }
+  }
+  return FWriteBlocks(f,buf,blk,cnt);
 }
