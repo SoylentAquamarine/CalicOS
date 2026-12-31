@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
 is recorded, then the power goes after each write in turn: every file must be the old or the new one.
 ide: a disk on an old IDE controller fails a write, and must be heard. Run damaged separately for one VM.
+flush: run separately. A stick that doesn't know the flush command works, one that fails at it is noticed.
 lost: run separately. A disk that says yes and writes nothing: a new system on trial must notice.
 usb: run separately. A USB disk with a cache of its own loses the writes it wasn't told to finish.
 names: run separately. A stick with Russian and Polish names: deleting one folder must not delete others.
@@ -12,6 +13,7 @@ third: run separately for rename, gaps, RedSea allocation and cyclic EBRs.
 damaged: malformed folders, chains, FSInfo and a non-mirrored FAT32 volume.
 """
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -1025,6 +1027,63 @@ def lost(image, folder, say):
     say("END\n" in text, "the program came to its end")
 
 
+FLUSHES = COMMON + r'''
+U0 Main()
+{
+  U8 l,x=0;
+  Bool a,b;
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the stick is found",x);
+  if (!x) return;
+  a=Put(N(x,"One.TXT"),30000,1);
+  b=Put(N(x,"Two.TXT"),30000,2);
+  CatPrint(so,"said %d %d\n",a,b);
+}
+try Main; catch Fs->catch_except=TRUE;
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def flush(image, folder, say):
+    for kind in ("no", "error"):
+        for old in folder.iterdir():
+            old.unlink()
+        extra, log, sock, after = (folder / n for n in ("extra.raw", "stick.log", "s", "after.raw"))
+        test_disk(extra, False)
+        raw, c = boot_disk(image, folder, FLUSHES)
+        stick = []
+
+        def answer():
+            if not stick:
+                stick.append(subprocess.Popen(
+                    [sys.executable, "-B", Path(__file__).with_name("usb_fault_stick.py"), sock.name, extra.name,
+                     "--flush", kind, "--log", log.name, "--dump", after.name], cwd=folder, stderr=subprocess.DEVNULL))
+            return sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1")
+        cwd = os.getcwd()
+        os.chdir(folder)  # A socket's name may have 107 letters at most
+        try:
+            text, _ = vm(folder, sata(raw) + ["-device", "qemu-xhci,id=u", "-chardev", f"socket,id=r,path={sock.name},server=on,wait=off",
+                                              "-device", "usb-redir,chardev=r,bus=u.0"], 90, answer)
+        finally:
+            os.chdir(cwd)
+            for p in stick:
+                p.terminate()
+                p.wait(20)
+        asked = log.read_text().count("SYNCHRONIZE CACHE")
+        say("END\n" in text and "ok   the stick is found" in text, f"flush {kind}: the program came to its end")
+        if kind == "no":
+            say("said 1 1" in text, "flush no: both files are saved")
+            for name, seed in (("One.TXT", 1), ("Two.TXT", 2)):
+                got = sv.run("mtype", "-i", f"{after}@@{FAT_AT*512}", "::/" + name, ok=False)
+                say(got == pat(30000, seed), f"flush no: {name} is right on the stick")
+            say(asked == 1, f"flush no: asked {asked} times")
+        else:
+            say("said 0 0" in text, "flush error: saving says that it failed")
+
+
 def pat(size, seed):
     return bytes(65 + (i//7 + i//512*3 + seed) % 26 for i in range(size))
 
@@ -1082,7 +1141,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")

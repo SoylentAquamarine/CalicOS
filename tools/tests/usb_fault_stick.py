@@ -243,6 +243,8 @@ class Stick:
             self.record('fault=' + rule.name)
             return rule.name
 
+    flush = 'yes'  # 'no': an old stick that doesn't know SYNCHRONIZE CACHE. 'error': its flash failed
+
     def fail(self, asc, key=5):
         self.status = 1
         self.sense = key, asc
@@ -294,7 +296,9 @@ class Stick:
                         del self.data[half:]
                     elif self.fault == 'residue-only':
                         self.data[half:] = bytes(half)
-        elif op not in (0, 27, 53):
+        elif op == 53 and self.flush == 'error':
+            self.fail(0x0C, 3)
+        elif op not in (0, 27, 53) or op == 53 and self.flush == 'no':
             self.fail(0x20)
         # A bogus OUT direction on an inquiry must never reach store().
         if op != 42 and self.length and not flags and not self.status:
@@ -410,6 +414,7 @@ def main():
     parser.add_argument('image')
     parser.add_argument('--speed', choices=['full', 'high'], default='high')
     parser.add_argument('--fault', action='append', type=Fault.parse, default=[], help=', '.join(FAULTS))
+    parser.add_argument('--flush', choices=['yes', 'no', 'error'], default='yes')
     parser.add_argument('--log')
     parser.add_argument('--dump')
     parser.add_argument('--replug-after', type=float)
@@ -428,6 +433,7 @@ def main():
         sock.connect(args.socket)
         log = open(args.log, 'a') if args.log else None
         stick = Stick(image, sock.sendall, args.speed, args.fault, log, args.replug_after)
+        stick.flush = args.flush
         try:
             while not stopping:
                 if select.select([sock], [], [], 0.05)[0]:
