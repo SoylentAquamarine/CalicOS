@@ -16,6 +16,21 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**29. One System folder with A and B inside, and Boot without zeros.** *Steve, 31 Dec 11:06:* "How about if we name the folder system, and then inside the system folder we have system A and system B?" And `0000Boot` becomes `Boot`: the zeros look "a bit off". Goes with notes 26 and 27; all three change the root, so best done together, once. The layout is in [ROADMAP.md](../../ROADMAP.md#the-layout).
+
+*System:*
+- `C:/System/SystemA` and `C:/System/SystemB`. The update still works the same way: into the one that isn't running, one try, back by itself
+- **Paths don't change.** `C:/System/Kernel/...` means the running one, as today. The rule is in `FileSysFAT.HC` near line 410: it now has to act one level lower, for everything in `C:/System` except `SystemA` and `SystemB` themselves. Listing `C:/System` shows the two folders
+- Also to change: `Update.HC` (lines 691 and 692), `tools/first-update`, `tools/push_update.py`, the installers, the build, a single-system stick or D drive, `docs/UPDATE-SWAP.md`
+- *Read in the source, please check:* the loader finds the systems by `Kernel.BIN.C` and `KernelB.BIN.C` in the root, not by the folders. So those can stay
+- **The changeover is the risky part.** The old system knows only the old places, and the one to fall back to must stay able to start until the new layout has proven itself. Rehearse it in QEMU with both disk layouts, a failed try and a power cut in the middle, before the HP or the MacBook
+
+*Boot:*
+- `BOOT_DIR` in `BootMHDIns.HC` and `BootDVDIns.HC`, `NVR_BOOT_DIR` in the installers, the help pages. The BIOS start reads its second part by its place on the disk, so on a computer that has it the start-up must be installed again, not only renamed. Test with BIOS and with UEFI
+- `EFI` keeps its name
+
+*On hold, don't change:* `C:/Logs` stays where it is for now.
+
 **28. A pointer that goes where the finger goes.** *Steve, 31 Dec 11:01, on the MacBook's trackpad:* "The mouse seems to snap to a grid. I don't think the mouse flows freely." "I'm having a little bit of trouble getting the mouse exactly where I want it. I go back and forth over and over." He wants it in the plan. Core system: everything is done with the pointer.
 
 *Read in the source by the planning chat, nothing measured. Please check each before changing it:*
