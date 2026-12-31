@@ -88,18 +88,18 @@ CSqlShell *sql_shells=NULL;
 //---- calls of SQLite. Ctrl-Alt-C never leaves the database half way through something: a
 //statement ends as interrupted, and the break is thrown when the call is over (Runtime.HC).
 
+extern Bool SqApiTurn();	//Api.HC: not a function of SQLite, so not in SqlApi.HH
+
 U0 SqlWait()
 {//Only one task at a time is inside SQLite. Wait for another one here, where Ctrl-Alt-C can
  //end the wait: nothing yields between this and the call that follows.
   I64 t=cnts.jiffies;
   Bool told=FALSE;
-  while (SqApiBusy) {
+  while (SqApiTurn) {
     if (!told && cnts.jiffies>t+JIFFY_FREQ) {
       "Another task's statement is running; waiting. Ctrl-Alt-C gives up.\n";
       told=TRUE;
     }
-    sq_api_waited=cnts.jiffies;
-    Yield;
   }
 }
 

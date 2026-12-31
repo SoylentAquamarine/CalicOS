@@ -48,11 +48,18 @@ Bool SqApiBusy()
       TaskValidate(t) && t->task_num==sq_api_owner_num;
 }
 
+Bool SqApiTurn()
+{//If another task is inside, say that we wait, give it the processor and return TRUE.
+  if (!SqApiBusy)
+    return FALSE;
+  sq_api_waited=cnts.jiffies;
+  Yield;
+  return TRUE;
+}
+
 U0 SqApiWait()
 {//Until no other task is inside. Ctrl-Alt-C ends the wait if the caller didn't lock it.
-  while (SqApiBusy) {
-    sq_api_waited=cnts.jiffies;
-    Yield;
+  while (SqApiTurn) {
   }
 }
 

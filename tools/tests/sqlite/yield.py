@@ -21,7 +21,7 @@ import step10 as S                                                 # noqa: E402
 # name: (file of the translation, old text, new text)
 MUTATIONS = {
     'noyield': ('Runtime.HC', '    Yield;\n    sq_breathe_at', '    sq_breathe_at'),
-    'nowait': ('Api.HC', 'while (SqApiBusy) {', 'while (FALSE) {'),
+    'nowait': ('Api.HC', 'while (SqApiTurn) {', 'while (FALSE) {'),
     'nointr': ('Runtime.HC', '    *flag=1;\n', ''),
     'nohold': ('Api.HC', 'if (sq_api_depth==1 && BreakLock)', 'if (FALSE)'),
     'nofair': ('Api.HC', 'if (cnts.jiffies<sq_api_waited+SQ_WAITER_MS)', 'if (FALSE)'),
