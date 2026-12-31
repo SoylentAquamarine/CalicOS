@@ -116,6 +116,28 @@ U0 DskCacheInvalidate2(CDrv *dv)
   }
 }
 
+U0 DskCacheForget(CDrv *dv,I64 blk,I64 cnt)
+{//A write failed: some of these blocks may be new on the disk and some old. Ask it next time.
+  CCacheBlk *tmpc;
+  if (cnt>blkdev.cache_size>>BLK_SIZE_BITS)
+    DskCacheInvalidate2(dv);
+  else if (blkdev.cache_base) {
+    while (LBts(&sys_semas[SEMA_DSK_CACHE],0))
+      Yield;
+    while (cnt-->0) {
+      if (tmpc=DskCacheFind(dv,blk)) {
+	DskCacheQueRem(tmpc);
+	tmpc->dv=NULL;
+	tmpc->blk=0;
+	tmpc->next_hash=tmpc->last_hash=tmpc;
+	QueIns(tmpc,blkdev.cache_ctrl);	//First to be used again
+      }
+      blk++;
+    }
+    LBtr(&sys_semas[SEMA_DSK_CACHE],0);
+  }
+}
+
 U0 RCache(CDrv *dv,U8 **_buf, I64 *_blk, I64 *_cnt)
 {
   CCacheBlk *tmpc;

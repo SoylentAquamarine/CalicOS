@@ -45,61 +45,64 @@ public U8 *FileCaseTmp(U8 *f)
 
 #define COPY_BUF_BLKS	0x80
 Bool CopySingle(U8 *f1,U8 *f2) //Just one file
-{
-  U8 *buf;
-  I64 cnt,n,size,attr1=FileAttr(f1),attr2=FileAttr(f2),i,j;
-  CFile *in_file=NULL,*out_file=NULL;
-  Bool ok=TRUE;
+{//A file that is already called f2 stays until the copy is complete.
+  U8 *buf,*flags;
+  I64 cnt,n,size,attr1=FileAttr(f1),attr2=FileAttr(f2);
+  CFile *in_file=NULL,*out_file=NULL,*tmpf;
+  Bool ok=FALSE;
   if (FileSame(f1,f2)) //onto self?
     return FALSE;
   if (attr1!=attr2)
     return CopySingleZ(f1,f2);
   buf=MAlloc(COPY_BUF_BLKS<<BLK_SIZE_BITS);
-  if (attr1 & RS_ATTR_CONTIGUOUS)
-    in_file=FOpen(f1,"rc");
-  else
-    in_file=FOpen(f1,"r");
-  if (in_file) {
-    size=FSize(in_file);
-    cnt=(size+BLK_SIZE-1)>>BLK_SIZE_BITS;
-    if (attr2 & RS_ATTR_CONTIGUOUS)
-      out_file=FOpen(f2,"wc",cnt);
-    else
-      out_file=FOpen(f2,"w",cnt);
-    if (out_file) {
-      "Copying %s to %s\n",f1,f2;
-      j=size;
-      while (cnt>0) {
-	if (cnt>COPY_BUF_BLKS) {
-	  n=COPY_BUF_BLKS;
-	  i=n<<BLK_SIZE_BITS;
-	} else {
+  try {
+    flags="r";
+    if (attr1 & RS_ATTR_CONTIGUOUS) flags="rc";
+    if (in_file=FOpen(f1,flags)) {
+      size=FSize(in_file);
+      cnt=(size+BLK_SIZE-1)>>BLK_SIZE_BITS;
+      flags="ws";
+      if (attr2 & RS_ATTR_CONTIGUOUS) flags="wcs";
+      if (out_file=FOpen(f2,flags,cnt)) {
+	"Copying %s to %s\n",f1,f2;
+	ok=TRUE;
+	while (cnt>0 && ok) {
 	  n=cnt;
-	  i=j;
+	  if (n>COPY_BUF_BLKS) n=COPY_BUF_BLKS;
+	  if (!FBlkRead(in_file,buf,FFB_NEXT_BLK,n) || !FBlkWrite(out_file,buf,FFB_NEXT_BLK,n)) {
+	    PrintErr("Not copied, a read or write failed: \"%s\".\n",f1);
+	    ok=FALSE;
+	  }
+	  cnt-=n;
 	}
-	if (!FBlkRead(in_file, buf,FFB_NEXT_BLK,n) || !FBlkWrite(out_file,buf,FFB_NEXT_BLK,n)) {
-	  PrintErr("Not copied, a read or write failed: \"%s\".\n",f1);
-	  ok=FALSE;
-	  break;
-	}
-	cnt-=n;
-	j-=n<<BLK_SIZE_BITS;
-      }
-      out_file->flags|=FF_USE_OLD_DATETIME;
-      out_file->de.datetime=in_file->de.datetime;
-      out_file->de.size=size;
-      out_file->de.attr=FileAttr(f2,in_file->de.attr);
-      FClose(out_file);
-      FClose(in_file);
-      Free(buf);
-      return ok;
+	out_file->flags|=FF_USE_OLD_DATETIME;
+	out_file->de.datetime=in_file->de.datetime;
+	out_file->de.size=size;
+	out_file->de.attr=FileAttr(f2,in_file->de.attr);
+	tmpf=out_file;
+	out_file=NULL;	//Whatever happens in there, it isn't ours any more
+	if (ok) FClose(tmpf);
+	else FDiscard(tmpf);
+      } else
+	PrintErr("File not found: \"%s\".\n",f2);
+      tmpf=in_file;
+      in_file=NULL;
+      FClose(tmpf);
     } else
-      PrintErr("File not found: \"%s\".\n",f2);
-    FClose(in_file);
-  } else
-    PrintErr("File not found: \"%s\".\n",f1);
+      PrintErr("File not found: \"%s\".\n",f1);
+  } catch {//Each only once: an exception in here runs all of this again
+    tmpf=buf(CFile *);
+    buf=NULL;
+    Free(tmpf);
+    tmpf=in_file;
+    in_file=NULL;
+    FClose(tmpf);
+    tmpf=out_file;
+    out_file=NULL;
+    FDiscard(tmpf);
+  }
   Free(buf);
-  return FALSE;
+  return ok;
 }
 
 I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,

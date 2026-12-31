@@ -356,7 +356,7 @@ Bool RedSeaDirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
 {
   CDirEntry *buf,*buf2,*ptr,de2;
   CRedSeaBoot *br;
-  I64 c,ch,i=1,j=0,n=BLK_SIZE/CDIR_SIZE,dir_size,cur_dir_clus;
+  I64 c,ch,i=1,j=0,n=BLK_SIZE/CDIR_SIZE,dir_size,cur_dir_clus,old,old_blks;
   Bool written=FALSE,unlock,unlock_break;
   U8 *tmp,*parent_dir;
   try {
@@ -383,7 +383,7 @@ Bool RedSeaDirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
 	else {
 	  buf2=CAlloc(dir_size+BLK_SIZE);
 	  MemCpy(buf2,buf,dir_size);
-	  RedSeaFreeClus(dv,cur_dir_clus,dir_size>>BLK_SIZE_BITS);
+	  old_blks=dir_size>>BLK_SIZE_BITS;
 	  dir_size+=BLK_SIZE;
 	  c=ClusAlloc(dv,0,dir_size>>BLK_SIZE_BITS,TRUE);
 	  Free(buf);
@@ -417,6 +417,7 @@ Bool RedSeaDirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
 	    Free(tmp);
 	    Free(parent_dir);
 	  }
+	  RedSeaFreeClus(dv,cur_dir_clus,old_blks);	//The folder's old place, last
 	}
 	break;
       } else if (ptr->attr & RS_ATTR_DELETED) {
@@ -427,14 +428,15 @@ Bool RedSeaDirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
 	}
       } else {
 	if (!StrCmp(tmpde->name,ptr->name)) {
-	  if (free_old_chain)
-	    RedSeaFreeClus(dv,ptr->clus,
-		  (ptr->size+BLK_SIZE-1)>>BLK_SIZE_BITS);
+	  old=ptr->clus;
+	  old_blks=(ptr->size+BLK_SIZE-1)>>BLK_SIZE_BITS;
 	  if (!written)
 	    MemCpy(&ptr->start,&tmpde->start,CDIR_SIZE);
 	  else
 	    ptr->attr|=RS_ATTR_DELETED;
 	  BlkWrite(dv,buf(U8 *)+j<<BLK_SIZE_BITS,cur_dir_clus+j,1);
+	  if (free_old_chain && old_blks && old!=tmpde->clus)
+	    RedSeaFreeClus(dv,old,old_blks);
 	  break;
 	}
       }
@@ -523,7 +525,11 @@ I64 RedSeaFileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
   else if (!CFileNameTo(de.name,name))
     PrintErr("Invalid FileName: \"%s\".\n",name);
   else {
-    RedSeaFilesDel(dv,cur_dir,de.name,0,FALSE,FALSE);
+    //The old file stays until the new one is complete: RedSeaDirNew gives its room back.
+    if (RedSeaFileFind(dv,Name2DirClus(dv,cur_dir),de.name,&de,FUF_JUST_DIRS))
+      return 0;
+    MemSet(&de,0,sizeof(CDirEntry));
+    CFileNameTo(de.name,name);
     de.size=size;
     if (blk_cnt=(size+BLK_SIZE-1)>>BLK_SIZE_BITS)
       c=ClusAlloc(dv,0,blk_cnt,TRUE); //Always contiguous
@@ -614,7 +620,12 @@ Bool RedSeaMkDir(CDrv *dv,U8 *cur_dir,U8 *name,I64 entry_cnt)
   Bool unlock_break;
   try {
     unlock_break=BreakLock;
-    c=FileWrite(name,buf,size,0,RS_ATTR_DIR);
+    if (!(c=FileWrite(name,buf,size,0,RS_ATTR_DIR))) {//There is a folder of that name
+      Free(buf);
+      if (unlock_break)
+	BreakUnlock;
+      return FALSE;
+    }
     d_native->attr=RS_ATTR_DIR|RS_ATTR_CONTIGUOUS;
     StrCpy(d_native->name,name);
     d_native->clus=c;

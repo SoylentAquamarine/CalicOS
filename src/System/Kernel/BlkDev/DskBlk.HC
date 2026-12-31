@@ -121,8 +121,10 @@ Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
     }
     if (unlock)
       DrvUnlock(dv);
-  } catch
+  } catch {
+    DskCacheForget(dv,blk,cnt);
     if (unlock)
       DrvUnlock(dv);
+  }
   return res;
 }
