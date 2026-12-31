@@ -132,14 +132,14 @@ public Bool BootMHDIns(U8 drv_let,U8 *drv_lst=NULL)
       StrPrint(menu_ptr,"\n\r\n\rCalicOS Boot Loader\n\r\n\r");
       //BIOS reads every menu offset from the disk containing this MBR.
       _q[1]=_q[2]=dv->drv_offset;
-      CatPrint(menu_ptr,"1. Standard desktop\n\r2. Command line\n\r");
+      CatPrint(menu_ptr,"1. Start CalicOS\n\r2. Command line: for experts\n\r");
       for (i=0;buf[i];i++) {
         p1=Let2Drv(buf[i],FALSE);
         if (p1 && p1!=dv && p1->bd==bd && p1->drv_offset &&
               p1->prt_num==dv->prt_num+1 &&
               (p1->fs_type==FSt_REDSEA || p1->fs_type==FSt_FAT32)) {
           _q[3]=p1->drv_offset;
-          CatPrint(menu_ptr,"3. Safe mode\n\r");
+          CatPrint(menu_ptr,"3. Safe mode: if CalicOS doesn't start\n\r");
           break;
         }
       }

@@ -55,6 +55,7 @@ U0 IntCore0TimerHndlr(CTask *)
   LBtr(&sys_semas[SEMA_SYS_TIMER],0);
   //Slow computers keep the picture. 30 s without any output means start-up is stuck.
   if (boot_screen[0] && cnts.jiffies>=boot_progress+30*JIFFY_FREQ) BootReveal;
+  BootBarTick;
   for (i=1;i<mp_cnt;i++)
     MPInt(I_TIMER,i);
   OutU8(0x20,0x20); //Acknowledge PIC Interrupt
