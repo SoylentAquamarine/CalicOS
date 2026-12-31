@@ -234,11 +234,12 @@ Bool WinTopKeys()
 }
 
 extern Bool WFHelpKey(I64 sc);
+extern Bool WTKey(I64 sc);
 U0 WinKeys()
 {//KbdMsgsQue, but F1 opens the page of a program that has one.
   I64 sc,code;
   while (FifoI64Rem(kbd.scan_code_fifo,&sc))
-    if (!WFHelpKey(sc)) {
+    if (!WFHelpKey(sc) && !WTKey(sc)) {
       code=MSG_KEY_DOWN;
       if (sc&SCF_KEY_UP) code=MSG_KEY_UP;
       if (sys_focus_task)
@@ -394,6 +395,9 @@ I64 wf_h;
 #define WFH_BOTTOM	11
 #define WFH_SIZE	12
 #define WFH_MENU	16	//and up: the names in the menu row, from the left
+#define WFH_TAB		64	//and up: the tabs, see WinTabs.HC
+#define WFH_TAB_X	120
+#define WFH_TAB_ADD	121
 
 #define WF_MAX_N	16
 #define WF_TITLE_H	23	//title bar, pixels from the frame's top; the menu row is below it
@@ -663,6 +667,8 @@ I64 WFRowAt(CTask *task,I64 x,I64 y)
   return -1;
 }
 
+#include "WinTabs"
+
 U0 WinFrameDraw(CTask *task)
 {//Called by GrUpdateTaskWin for each bordered window, 30 times a second.
   CDC *dc;
@@ -750,7 +756,12 @@ U0 WinFrameDraw(CTask *task)
   tt[n]=0;
   if (task==sys_focus_task) c=TH_TITLE_TEXT;
   else c=TH_TITLE_I_TEXT;
-  GrSmooth(dc,28,4,tt,c);
+  i=WTFind(task);
+  if (WTShown(i)) {
+    if (task==sys_focus_task) WTDraw(dc,i,w,c,TH_TITLE);
+    else WTDraw(dc,i,w,c,TH_TITLE_I);
+  } else
+    GrSmooth(dc,28,4,tt,c);
   for (i=0;i<3;i++) {		//minimise, maximise, close
     bx=w-4-(3-i)*WF_BTN_STEP;
     WFBox(dc,bx,4,WF_BTN_W,WF_BTN_H,TH_BUTTON);
@@ -811,6 +822,8 @@ I64 WinFrameHit(CTask *task,I64 x,I64 y)
   if (y<WF_TITLE_H) {
     if (x>=w-4-WF_BTNS_W && 4<=y<4+WF_BTN_H) return WFH_MIN+(x-(w-4-WF_BTNS_W))/WF_BTN_STEP;
     if (x<24 && 4<=y<4+WF_BTN_H) return WFH_SYS;
+    i=WTFind(task);
+    if (WTShown(i)) return WTHit(i,x,w);
     return WFH_TITLE;
   }
   if (y<wf_top*FONT_HEIGHT) {
@@ -895,16 +908,23 @@ U0 WinFrameRestore(CTask *task)
 
 Bool WinFrameClick(CTask *task,I64 h)
 {//A click (button released) on part h of the frame. TRUE if it was used.
-  I64 i,f=-1;
+  I64 i,j,f=-1;
   switch (h) {
+    case WFH_TAB_X:
+      WTClose(task);
+      return TRUE;
+    case WFH_TAB_ADD:
+      Spawn(&WTNew,task,"Tab");
+      return TRUE;
     case WFH_SYS:
       TaskMsg(task,0,MSG_KEY_DOWN,CH_CTRLM,0x43200000432,0);
       return TRUE;
-    case WFH_CLOSE:
-      if (DocPut(task))
-	TaskMsg(task,0,MSG_KEY_DOWN,CH_SHIFT_ESC,0,0);
+    case WFH_CLOSE:	//All its tabs
+      i=WTFind(task);
+      if (i<0) WTClose(task);
       else
-	Kill(task,FALSE);
+	for (j=0;j<wt_n;j++)
+	  if (wt[j].grp==wt[i].grp) WTClose(wt[j].task);
       return TRUE;
     case WFH_MAX:
       WinFrameMax(task);
@@ -925,8 +945,17 @@ Bool WinFrameDrag(CTask *task,I64 h)
 {//Mouse button pressed on part h of the frame: move or size the window while it is held.
 //TRUE if h is a button, which then acts when the mouse button is let go.
   I64 x=ms.pos_text.x-task->win_left,y=ms.pos_text.y-task->win_top,t;
-  if (h==WFH_SYS || WFH_MIN<=h<=WFH_CLOSE)
+  if (h==WFH_SYS || WFH_MIN<=h<=WFH_CLOSE || h==WFH_TAB_X || h==WFH_TAB_ADD)
     return TRUE;
+  if (WFH_TAB<=h<WFH_TAB_X) {//The tab comes up, and the window can be moved by it
+    t=WTNth(wt[WTFind(task)].grp,h-WFH_TAB);
+    h=WFH_TITLE;
+    if (t>=0 && wt[t].task!=task) {
+      WTShow(t);
+      task=wt[t].task;
+      wf_dbl_task=NULL;
+    }
+  }
   if (h>=WFH_MENU) {//Menus open on the press, not on the release
     WinFrameMenu(task,h-WFH_MENU);
     return FALSE;
@@ -1575,6 +1604,7 @@ wmt_start:
 	TaskKillDying;
       WinMgrSleep;
       ConTick;
+      WTTick;
 
       task=Fs->last_task;
       while (TRUE) {
