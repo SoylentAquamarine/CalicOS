@@ -101,8 +101,9 @@ Bool YorN()
 }
 
 I64 PressAKey()
-{//Print "Press a key" and wait for non-zero $LK,"ASCII",A="MN:CH_CTRLA"$ key.
-  "$$BK,1$$PRESS A KEY$$BK,0$$\n";
+{//For programs that go on to a next step. A window that only shows something uses View: it
+//stays until it is closed. Print "Press a key to continue" and wait for non-zero $LK,"ASCII",A="MN:CH_CTRLA"$ key.
+  "Press a key to continue\n";
   return GetChar(,FALSE);
 }
 

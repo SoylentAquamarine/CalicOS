@@ -621,9 +621,9 @@ U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\")
   "Cd(\"::/Programs/Examples/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
 U8 *smSys[9]={"Task manager","Messages","Processors and drives","Memory","USB devices","Start-up log",
   "Network status","Packet viewer","Install CalicOS"};
-U8 *smSysCmd[9]={"TaskMgr;","!console","CPURep;DrvRep;PressAKey;",
-  "MemRep;PressAKey;","UsbRep;PressAKey;","Type(\"::/Logs/BootLog.TXT\");DocTop;View;",
-  "NetRep;ConnRep;PressAKey;","PacketView;","#include \"::/System/Install/Install\";PressAKey;"};
+U8 *smSysCmd[9]={"TaskMgr;","!console","CPURep;DrvRep;ViewOnly;",
+  "MemRep;ViewOnly;","UsbRep;ViewOnly;","Type(\"::/Logs/BootLog.TXT\");ViewOnly;",
+  "NetRep;ConnRep;ViewOnly;","PacketView;","#include \"::/System/Install/Install\";View;"};
 I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
 Bool cdShut=FALSE,cdOff=FALSE,cdQuit=FALSE;
 I64 sdSel=0;
@@ -1207,7 +1207,7 @@ U0 CDLaunch()
     case 2: CDOpen("Cd(\"::/Games\");FileMgr;"); break;
     case 3: CDOpen("#include \"::/Programs/CalicoMusic/Run\";"); break;
     case 4: cdLine=0; cdRead=TRUE; cdTop=TRUE; break;
-    case 5: CDOpen("CPURep;DrvRep;PressAKey;"); break;
+    case 5: CDOpen("CPURep;DrvRep;ViewOnly;"); break;
   }
 }
 
