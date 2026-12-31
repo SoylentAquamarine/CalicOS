@@ -690,7 +690,7 @@ I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 		      else
 			goto pu_new_sys_sym;
 		    }
-		    if (!(tmpf->type&HTF_IMPORT))
+		    if (!(tmpf->type&HTF_IMPORT) || !Fs->cmp_keep)	//Only in lines of the ring 3 command line
 		      LexExcept(cc,"Can't take addr of extern fun");
 		    ICAdd(cc,IC_ADDR_IMPORT,tmpf,cmp.internal_types[RT_PTR]);
 		  } else {
