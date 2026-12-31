@@ -12,6 +12,7 @@ U8 * cdLines[111]={
 #define CD_LINES 111
 // Classic desktop for CalicOS. Run in a fresh terminal.
 #include "::/System/Desktop/UsbTray"
+#include "::/System/Desktop/Reports"
 I64 cdPick=0;		//In CalicOS Tools
 //The icons at the left. Everything else is in the Start menu.
 #define CD_ICONS	2
@@ -624,8 +625,8 @@ U8 *smDevCmd[9]={"!dev","Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Comp
   "Cd(\"::/Programs/Examples/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
 U8 *smSys[9]={"Task manager","Messages","Processors and drives","Memory","USB devices","Start-up log",
   "Network status","Packet viewer","Install CalicOS"};
-U8 *smSysCmd[9]={"TaskMgr;","!console","CPURep;DrvRep;ViewOnly;",
-  "MemRep;ViewOnly;","UsbRep;ViewOnly;","Type(\"::/Logs/BootLog.TXT\");ViewOnly;",
+U8 *smSysCmd[9]={"TaskMgr;","!console","RpComputer;",
+  "RpMemory;","RpUsb;","Type(\"::/Logs/BootLog.TXT\");ViewOnly;",
   "NetRep;ConnRep;ViewOnly;","PacketView;","#include \"::/System/Install/Install\";View;"};
 I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
 Bool cdShut=FALSE,cdOff=FALSE,cdQuit=FALSE;
@@ -1212,7 +1213,7 @@ U0 CDLaunch()
     case 2: CDOpen("Cd(\"::/Games\");FileMgr;"); break;
     case 3: CDOpen("#include \"::/Programs/CalicoMusic/Run\";"); break;
     case 4: cdLine=0; cdRead=TRUE; cdTop=TRUE; break;
-    case 5: CDOpen("CPURep;DrvRep;ViewOnly;"); break;
+    case 5: CDOpen("RpComputer;"); break;
   }
 }
 

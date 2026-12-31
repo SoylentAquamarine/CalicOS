@@ -1673,6 +1673,37 @@ public I64 UsbLet()
   return usb_let;
 }
 
+public U0 UsbNames()
+{//What is attached, in plain words. UsbRep has the numbers.
+  I64 i,n=0;
+  CUsbDev *d;
+  for (i=0;i<usb_dev_cnt;i++) {
+    d=&usb_dev[i];
+    if (!d->gone) {
+      n++;
+      switch (d->kind) {
+	case USBK_STOR:
+	  if (*d->model) Print("  %s: stick or disk, %d MB",d->model,d->blks>>11);
+	  else Print("  Stick or disk, %d MB",d->blks>>11);
+	  break;
+	case USBK_KBD:
+	  if (d->dci_ms || d->ms_iface) Print("  Keyboard, with a mouse or touchpad");
+	  else Print("  Keyboard");
+	  break;
+	case USBK_MS:
+	  if (d->ms_abs) Print("  Tablet or touch screen");
+	  else Print("  Mouse");
+	  break;
+	default:
+	  Print("  Something CalicOS can't use yet");
+      }
+      if (d->dead) Print(" (doesn't answer)");
+      Print("\n");
+    }
+  }
+  if (!n) Print("  None\n");
+}
+
 public U0 UsbRep()
 {//Report USB controllers and devices.
   I64 i;
