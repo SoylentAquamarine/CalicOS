@@ -11,6 +11,7 @@
 //  T            run the next statement twice (sqlite3_reset in between)
 //  C n          use connection n
 //  O            close every connection and open the database again
+//  N            close, say what the database files hold, delete them and open (take_tests.py)
 //
 //Lines that start with "# " are not compared.
 
@@ -310,6 +311,32 @@ U0 FiLateStep()
   }
 }
 
+U0 FiNew()
+{//A new database: first the files as they are now, as their length and hash.
+  U8 *names[3],*data,*journal;
+  I64 i,size;
+  names[0]=FI_DB;
+  names[1]="C:/Temp/Two.db";
+  names[2]="C:/Temp/Copy.db";
+  FiClose;
+  for (i=0;i<3;i++) {
+    data=NULL;
+    size=0;
+    if (FileFind(names[i]))
+      data=FileRead(names[i],&size);
+    if (size)
+      TOut("db %d %d %X\n",i,size,THash(data,size));
+    else
+      TOut("db %d -\n",i);
+    Free(data);
+    Del(names[i],FALSE,FALSE,FALSE);
+    journal=MStrPrint("%s-journal",names[i]);
+    Del(journal,FALSE,FALSE,FALSE);
+    Free(journal);
+  }
+  FiOpen;
+}
+
 I64 FiNow(Csqlite3_vfs *vfs,I64 *out)
 {
   no_warn vfs;
@@ -346,7 +373,8 @@ U0 FiLine(U8 *cmd,U8 *sql)
   else if (cmd[0]=='O') {
     FiClose;
     FiOpen;
-  }
+  } else if (cmd[0]=='N')
+    FiNew;
 }
 
 U0 FiMain()

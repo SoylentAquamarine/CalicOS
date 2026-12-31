@@ -324,6 +324,19 @@ class Original(pager.Yard):
         elif cmd == 'O':
             self.close()
             self.open_()
+        elif cmd == 'N':
+            self.new_()
+
+    def new_(self):
+        """FiNew of First.HC: what the database files hold, then none."""
+        self.close()
+        for i, name in enumerate(FILES):
+            data = bytes(self.files.get(name, b''))
+            self.out.append('db %d %d %X' % (i, len(data), S.fnv(data)) if data
+                            else 'db %d -' % i)
+        self.files.clear()
+        self.locks.clear()
+        self.open_()
 
     def run_all(self, lines):
         cur, high = I(0), I(0)
@@ -539,7 +552,7 @@ class Run:
                 for k in bad[:200]:
                     line = lines[k - 1] if 0 < k <= len(lines) else ''
                     parts = line.split()
-                    sql = bytes.fromhex(parts[1]).decode() if parts and parts[0] in 'SEL' else line
+                    sql = bytes.fromhex(parts[1]).decode(errors='replace') if parts and parts[0] in 'SEL' else line
                     a, b = w.get(k, []), g.get(k, [])
                     i = next((i for i in range(min(len(a), len(b))) if a[i] != b[i]),
                              min(len(a), len(b)))
