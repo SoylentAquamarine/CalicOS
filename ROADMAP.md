@@ -466,7 +466,7 @@ Steve, 30 December 2026: someone puts CalicOS on an older computer and should en
    - Off until someone opens it, and the firewall only opens the one connection it makes
    - What comes in is shown as plain text only. CalicOS documents can hold commands and links that run something, so nothing from the chat may ever be read as one. Test it with damaged and hostile lines
    - Some internet providers' addresses need an account with a password there. Those people have to wait for TLS
-4. [ ] **Solitaire and Minesweeper** (written, Steve, 30 December 2026). The two everybody knows. The rules are free for anyone; the card backs, pictures and sounds of Windows are not, so we draw our own. A calico cat on the back of the cards
+4. [x] **Solitaire and Minesweeper** (written, Steve, 30 December 2026). The two everybody knows. The rules are free for anyone; the card backs, pictures and sounds of Windows are not, so we draw our own. A calico cat on the back of the cards
    - Solitaire: drag cards, double-click to put one away, undo, draw one or three, and cards that bounce when you win
    - Minesweeper: three sizes, right-click for a flag, a clock, best times, and a first click that is always safe
 5. [ ] **The desktop cat** (written, Steve). A small calico, drawn in the style of the logo. It runs after the pointer, climbs onto windows, walks along the top, sits there and purrs, falls asleep, and jumps down, also when its window is closed or moved. Steve had one years ago that did this
