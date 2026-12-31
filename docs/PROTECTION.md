@@ -146,7 +146,7 @@ Order:
 2. [x] One simple game as the test, for example `TicTacToe.HC`, then a fast one, such as `Talons.HC`
 3. [x] The rest of the games: 36 of 37. To The Front compiles its players while it runs, and waits for the compiler in ring 3
 4. [ ] The other programs
-5. [ ] The command line: what you type runs in ring 3. The Owner can open a ring 0 one for work on the system itself
+5. [ ] The command line: what you type runs in ring 3. The Owner can open a ring 0 one for work on the system itself ([plan](ring3/COMMAND-LINE.md))
 6. [ ] Close ring 0 to applications
 
 ### Check later
