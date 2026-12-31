@@ -1,18 +1,18 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 16:42)
+## Now (31 Dec 2026, 17:10)
 
-**In short.** The core comes first. The computers run build 5 of 0.1.4. Build 7 is being built and tested. Logging is being built.
+**In short.** The core comes first. Both computers run build 7 of 0.1.4 since 17:10. Build 8 with the storage repairs is being prepared. Logging is being built.
 
 **Next**
-1. Build 7 on both computers when all its tests pass: pointer, version, USB eject, memory repairs, help, no typed text in the start-up log
+1. Build 8: storage, updater and loader repairs (second round under way), a repair in the ring 3 command line, then the last programs in ring 3
 2. VirtualBox, in a turn of its own, then the hardware tests over the network. After that the number can become 0.1.5
 3. Logging (37), step by step
 4. Rest of ring 3, the root of C, video. Windows and everything else wait
 
 **Side jobs running:** logging; review of storage, updater and loader; a script for the hardware tests; the last programs into ring 3; SSH from CalicOS to other computers (item 19); the rest of SQLite; USB sticks pulled out on older controllers (57). Checked every 5 minutes (Steve, 16:15)
 
-**The machines: both run 8d4e8ff (0.1.4, build 5) since about 15:20**
+**The machines: both run db1b5cb (0.1.4, build 7).** HP since 17:07, MacBook since 17:10
 - HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
 - SQLite works on the HP. The MacBook doesn't have it yet
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +25,14 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 17:10. Build 7 is on both computers.**
+- *Tests on this exact build:* all twelve usual tests, the new constants test, attack rounds 30, 41, 43, 44, 45 and 46
+- *New on the computers:* pointer, version, USB eject, memory repairs, help, no window text in the start-up log, and the hole from round 43 closed. The HP itself says "0.1.4, build 7"
+- *Network after starting from a USB stick:* tried in QEMU with the old and the new build. Old: no driver. New: online
+- *Review of storage, updater and loader:* six faults repaired in its branch. The worst: deleting a folder with certain foreign letters could empty a drive; files on USB sticks could break in a power cut. Codex looked at the repairs and found gaps, so there is a second round before build 8
+- *The new start-up loader:* the review says ready for one try on the HP with Steve there and a stick at hand, with the version from build 8
+- *A fault found on the way:* after some typing mistakes the next line in the ring 3 command line failed. Repaired for build 8
 
 **31 Dec, 16:42. Attack round 43 found a hole in the walls. Build 7 waits for the repair.**
 - *Build 7's tests:* 11 of 12 usual tests and rounds 41 and 42 passed. The memory test with 16 GB ran out of time on an overloaded computer and passed when it ran again. Round 43 failed: the kernel stopped

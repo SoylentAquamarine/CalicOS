@@ -20,10 +20,6 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Seen:* 31 December, 15:09, Steve. On which computer isn't written down. It is a click on Eject beside the clock
 - *What we know, from the source:* the window says "In use" for every refusal, also when the stick doesn't answer or doesn't know the command. Our own start-up log can write to the stick every 10 seconds. Which of these it was isn't known
 
-**3. The system says the wrong version.** Medium.
-- *Seen:* 31 December, 15:21, Steve, on the MacBook: About says 0.1.0 while it runs 0.1.4. The updater on both computers says 0.1.5, and that is wrong too: it is build 5 of 0.1.4
-- *What we know:* the number is typed in several files. `tools/tests/test_version.py` checks that they agree with each other, not that they are right
-
 **4. The trackpad doesn't scroll with two fingers, and tapping doesn't click.** Medium.
 - *Seen:* since 27 December, on the MacBook. Pressing the pad does click
 - *What we know:* the switch to touch mode has no effect on this pad (five tries, 30 December)
@@ -50,10 +46,6 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 ### Protection
 
-**81. A program in ring 3 can stop the system with one line.** High.
-- *Found:* 31 December, 16:38, attack round 43, in QEMU, on build 7. Older builds have it too, also the one on both computers
-- *What we know:* the compiler works out "to the power of" inside the kernel and calls an address from the program's side. Repaired in db1b5cb, not tested yet
-
 **11. What is typed at the usual command line, and some programs, can do anything.** High.
 - They run in ring 0, the part of the system without walls. Everything in Start > Programs and Games runs behind walls now, except Calico Music, the music player, OldDisks and To The Front
 - **So don't compile or run programs from people you don't trust.** The advice stays until the attack rounds have been clean for a while
@@ -71,6 +63,16 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - Skipped for now (Steve, 28 December). The open points for SSH are in [SECURITY-TESTS.md](SECURITY-TESTS.md#hardening-still-to-do)
 
 ### Disks and files
+
+**86. Deleting a folder for good can delete everything on a drive.** High.
+- *Found:* 31 December, by a review. A folder from another system whose name has letters outside of ours, such as the Russian "Я", counted as "/". Two files could also get the same name
+- *Until build 8:* don't delete folders with such names. The repair is written and gets a second round
+
+**87. A power cut can damage a file on a USB stick while it is replaced.** High.
+- *Found:* 31 December, by a review. In 51 of 93 simulated cuts. CalicOS never told the stick to finish writing. Repaired for build 8, second round under way
+
+**88. After some typing mistakes the next line in the ring 3 command line fails.** Low.
+- *Found:* 31 December. Only that program is stopped. Repaired in 0ca99f0 for build 8, not tested yet
 
 **16. A power cut can still cost space, and on some disks more.** Medium.
 - *Measured in QEMU:* files stay whole, but space can be lost that belongs to no file. It happened in 27 of 100 stopped machines (31 December)
@@ -194,3 +196,9 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 75 | X-Caliber sometimes didn't close | 31 Dec | 057050b, 0.1.0 | `ring3_games_vm.py` |
 | 76 | The HP's window manager froze after 300 seconds; it looked like a dead mouse | 28 Dec, HP | 030a3d1, 0.1.0. Mouse seen working, 30 Dec 17:54 | No test: QEMU's timer is another kind |
 | 77 | Compiler: wrong numbers in the last digits, wrong code with a pointer in R12 or R13, wrong rounding of negative divisions | 30 Dec | Calico C 0.6, 0.9 (c5d3891, d527fe7), 0.12 (ef58b20), 0.1.0 | `ccfix_vm.py` |
+| 81 | One line in a ring 3 program stopped the whole system: "to the power of" in a constant called an address from the program's side | 31 Dec, attack round 43 | db1b5cb, build 7 | `shell_fuzz.py --constants`, 1,474 lines |
+| 82 | "Safe to remove" also after some errors of the stick | 31 Dec, Codex, reading | e85d681, build 7 | No test for each kind of error yet |
+| 83 | A stick without a flush command couldn't be ejected: "In use" | 31 Dec, Steve | ce4767a, build 7. Whether it was this at Steve's isn't known | Tried in QEMU by hand |
+| 84 | Freed memory: a program ended at the wrong instant could free it twice; a request that failed halfway kept its part | 31 Dec, Codex, reading | d4b882d, build 7 | `mem_vm.py` tests the second |
+| 85 | What people typed was copied from open windows into the start-up log | 31 Dec, while designing the logs | d4b882d, build 7. Two rarer ways at the very start are still open | No test yet, comes with logging |
+| 3 | About and the start-up said 0.1.0 | 31 Dec, Steve | ce4767a, build 7. One line stays, see 80 | `test_version.py` |
