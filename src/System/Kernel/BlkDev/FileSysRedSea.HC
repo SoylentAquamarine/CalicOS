@@ -533,7 +533,7 @@ I64 RedSeaFileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
     de.attr=attr|RS_ATTR_CONTIGUOUS;
     de.datetime=cdt;
     if (blk_cnt)
-      BlkWrite(dv,buf,c,blk_cnt);
+      ClusFileWrite(dv,buf,c,size);
     RedSeaDirNew(dv,cur_dir,&de,TRUE);
   }
   return c;

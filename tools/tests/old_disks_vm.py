@@ -67,6 +67,50 @@ class Disk:
         return (head if header else b"") + body
 
 
+def word(n):
+    return n.to_bytes(2, "little")
+
+
+def sp_entry(name, start, size, flags=8):
+    stem, _, ext = name.partition(".")
+    return (bytes([flags]) + word(start) + size.to_bytes(3, "little")
+            + stem.encode().ljust(8) + ext.encode().ljust(3) + bytes(6))
+
+
+class Sparta(Disk):
+    """Read-only fixtures. Leave the allocation bitmap all occupied."""
+
+    def __init__(self, ss, full3=False):
+        super().__init__(ss, full3=full3)
+        self.sec[360][0] = 0
+        boot = self.sec[1]
+        boot[6:9] = b"\x4c" + word(0x440 if ss == 512 else 0x3080)
+        boot[9:18] = word(5) + word(self.secs) + word(0) + bytes([1]) + word(4)
+        boot[22:30] = b"TEST    "
+        boot[31:33] = bytes([{128: 128, 256: 0, 512: 1}[ss], 0x21 if ss == 512 else 0x20])
+        self.available = iter(range(32, self.secs, 2))
+
+    def mapped(self, start, data):
+        # Allocate a second map only once the first is full. All-zero blocks are holes.
+        m, pos = start, 4
+        for i in range(0, len(data), self.ss):
+            if pos == self.ss:
+                after = next(self.available)
+                self.sec[m][:2] = word(after)
+                self.sec[after][2:4] = word(m)
+                m, pos = after, 4
+            block = data[i:i + self.ss]
+            if any(block):
+                n = next(self.available)
+                self.sec[m][pos:pos + 2] = word(n)
+                self.sec[n][:len(block)] = block
+            pos += 2
+
+    def directory(self, start, parent, name, entries):
+        header = sp_entry(name, parent, (1 + len(entries)) * 23, 0x28)
+        self.mapped(start, header + b"".join(entries))
+
+
 def basic():
     """10 REM HI / 20 DIM A$(20),B(5) / ... tokenized, and its listing."""
     def num(exp, digits):
@@ -157,6 +201,35 @@ def make():
     d.file(b"OPEN", b"DAT", blob[:300], flag=0x43)
     add("Broken.ATR", d, {"RING.DAT": blob[:750], "LOST.DAT": blob[:375], "OK.DAT": blob[:300], "OPEN.DAT": blob[:300]})
     said += ["Broken: RING.DAT: its sectors go around", "Broken: LOST.DAT: sector", "Broken: OPEN.DAT: was never closed"]
+    for ss in (128, 256, 512):
+        for header in (True, False):
+            d = Sparta(ss, full3=not header)
+            # A hole, a map transition, a partial final sector and a 24-bit length on SDX.
+            data = blob[:ss] + bytes(ss) + (blob * 16)[:ss * (ss // 2 - 3) + 17]
+            d.mapped(7, data)
+            d.mapped(8, text)
+            d.directory(6, 5, "SUB", [sp_entry("NOTE.TXT", 8, len(text), 0x0f)])
+            # Put SUB across a sector boundary. Its parent still says 23 bytes.
+            d.directory(5, 0, "MAIN", [sp_entry("GONE", 65535, 42, 0x10)] * (ss // 23 - 1)
+                        + [sp_entry("SUB", 6, 23, 0x28), sp_entry("BIG.DAT", 7, len(data))])
+            add(f"SP{ss}{'A.ATR' if header else 'X.XFD'}", d,
+                {"BIG.DAT": data, "SUB/NOTE.TXT": text, "SUB/NOTE.TXT.TXT": plain}, header)
+    d = Sparta(128)
+    d.mapped(6, blob)
+    d.sec[6][:2] = word(6)
+    d.mapped(7, blob[:300])
+    d.sec[7][6:8] = word(721)
+    d.mapped(8, blob[:300])
+    d.directory(5, 0, "MAIN", [
+        sp_entry("LOOP", 5, 23, 0x28), sp_entry("RING.DAT", 6, len(blob)),
+        sp_entry("LOST.DAT", 7, 300), sp_entry("OPEN.DAT", 8, 300, 0x88),
+        sp_entry("BAD", 65535, 1), sp_entry("DIR", 9, 23, 0x28)])
+    for m in range(9, 18):
+        d.directory(m, m - 1 if m > 9 else 5, "DIR", [sp_entry("DIR", m + 1, 23, 0x28)])
+    add("SPBAD.ATR", d, {"RING.DAT": blob[:62 * 128], "LOST.DAT": blob[:128], "OPEN.DAT": blob[:300]})
+    said += ["SPBAD: LOOP: bad or repeated", "SPBAD: RING.DAT: sector maps go around",
+             "SPBAD: LOST.DAT: bad data sector", "SPBAD: OPEN.DAT: was never closed",
+             "SPBAD: BAD: missing sector map", "SPBAD: " + "DIR/" * 8 + "DIR: folders too deep"]
     images["GAME.ATR"] = Disk().atr()[:16] + bytes(r.randrange(256) for _ in range(92160))
     images["short.ATR"] = b"\x96\x02abc"
     said += ["GAME.ATR: ", "short.ATR: This isn't"]
@@ -177,7 +250,7 @@ Silent(OFF);
 StrPrint(rt,"disks %%d bad %%d in %%s\n",rn,rbad,w);
 rn=0;
 Seed(5);
-U0 OneFuzz(U8 *name)
+U0 OneFuzz(U8 *name,I64 first=361)
 {
   I64 i,n,size,z;
   U8 *b=FileRead(name,&size);
@@ -186,7 +259,7 @@ U0 OneFuzz(U8 *name)
   n=RandU16%%60+1;
   for (i=0;i<n;i++) {
     if (RandU16&1) b[RandU32%%size]=RandU16;
-    else b[16+360*128+RandU32%%1024]=RandU16;
+    else b[16+(first-1)*128+RandU32%%1024]=RandU16;
   }
   if (!(RandU16%%5)) size=RandU32%%size+1;
   FileWrite("B:/F.ATR",b,size);
@@ -213,6 +286,7 @@ rused=0;
 for (ri=0;ri<%d;ri++) {
   rused-=Fs->data_heap->used_u8s;
   OneFuzz("::/Home/Disks/Single one.ATR");
+  if (!(ri%%4)) OneFuzz("::/Home/Disks/SPBAD.ATR",5);
   BasFuzz;
   BasFuzz;
   BasFuzz;
@@ -270,8 +344,8 @@ def main():
         print("ok  " if ok else "FAIL", what)
 
     print(text.strip() or "nothing written")
-    check(text.startswith(f"disks {len(images) - 1} bad 3 in ::/Documents/Old disks"), "all disks looked at, 3 with faults")
-    check(f"fuzz done {FUZZ} left 0" in text, f"{FUZZ} damaged disks and {FUZZ*3} damaged programs, no memory lost")
+    check(text.startswith(f"disks {len(images) - 1} bad 4 in ::/Documents/Old disks"), "all disks looked at, 4 with faults")
+    check(f"fuzz done {FUZZ} left 0" in text, f"{FUZZ + FUZZ // 4} damaged disks and {FUZZ*3} damaged programs, no memory lost")
     out = folder / "out"
     out.mkdir()
     sv.run("mcopy", "-s", "-n", "-i", c, "::/Documents/Old disks", str(out), ok=False)

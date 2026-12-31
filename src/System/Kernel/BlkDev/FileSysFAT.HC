@@ -833,7 +833,7 @@ I64 FAT32FileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
     if (blk_cnt) {
       if (attr&RS_ATTR_DIR && !(attr&RS_ATTR_COMPRESSED))
         FATDirDots(dv,buf,c,Name2DirClus(dv,cur_dir));
-      ClusBlkWrite(dv,buf,c,blk_cnt);
+      ClusFileWrite(dv,buf,c,size);
     }
     if (!FAT32DirNew(dv,cur_dir,&de,TRUE)) return 0;
   }

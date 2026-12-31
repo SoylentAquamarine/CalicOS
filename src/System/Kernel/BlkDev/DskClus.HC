@@ -145,6 +145,22 @@ I64 ClusWrite(CDrv *dv,U8 *buf,I64 c,I64 cnt)
   return ClusBlkWrite(dv,buf,c,cnt*dv->spc);
 }
 
+U0 ClusFileWrite(CDrv *dv,U8 *buf,I64 c,I64 size)
+{//A whole file's bytes. Disks take whole blocks: the last one is filled up with zeros. Written straight
+//from buf, up to 511 bytes of whatever lies after it in memory would end up on the disk.
+  I64 n=size>>BLK_SIZE_BITS,left=size&(BLK_SIZE-1),blk=c+n;
+  U8 *last;
+  ClusBlkWrite(dv,buf,c,n);
+  if (left) {
+    if (dv->fs_type==FSt_FAT32)
+      blk=Clus2Blk(dv,ClusNumNext(dv,c,n/dv->spc))+n%dv->spc;
+    last=CAlloc(BLK_SIZE);
+    MemCpy(last,buf+(n<<BLK_SIZE_BITS),left);
+    BlkWrite(dv,last,blk,1);
+    Free(last);
+  }
+}
+
 I64 ClusAlloc(CDrv *dv,I64 c=0,I64 cnt=1,Bool contiguous=FALSE)
 {//Alloc clus cnt into chain.
 //c=0 means first clus in chain
