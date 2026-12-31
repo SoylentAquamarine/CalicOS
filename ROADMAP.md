@@ -260,6 +260,7 @@ Today CalicOS reads and writes RedSea and FAT32, with long file names. The code 
    - **The person chooses what goes in,** in a running system too: a list of parts (system, help, dictionary, programs, games), each kept in memory or on the disk, with how much memory it takes and how much is left
    - **From a stick:** the start menu offers "Load everything into memory". It looks at how much memory there is, suggests what fits, and lets people change it. Then CalicOS runs without a hard disk, or without touching the one that is there, and the stick can come out. What isn't saved to a stick or disk is gone after switching off, and it says so. See [the live system](docs/LIVE-ISO-DEPLOYMENT.md)
    - **Older computers** gain the most, because their disks are slow, but they also have the least memory. So the choice by itself must be careful: never so much that programs run short
+   - **Video memory as a disk too,** on a tab of its own, because it's cool (Steve, 12:08). See [CalML](docs/CALML.md#video-memory-as-a-disk)
    - Order: the numbers and a short design first, for Steve to read. Then the setting, the stick, and choosing the parts
 - [ ] **FAT12 and FAT16**: old disks, floppies and small sticks. Small job, because it is close to FAT32
   - FAT12/16 file operations and formatting work in QEMU and pass Linux fsck (29 Dec 2026); not tried on real hardware. Copying many small clusters is slow. See [image tests](tools/tests/FAT.md).
