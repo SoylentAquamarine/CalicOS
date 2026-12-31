@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 07:30)
+## Now (31 Dec 2026, 08:02)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -23,11 +23,19 @@
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
-- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; and since 05:12 they can ask to read a folder; a first command line runs in ring 3 since 06:27; with answers, and it goes on after a crash; next there: files), video. The fun programs and Atari wait
+- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; and since 05:12 they can ask to read a folder; a first command line runs in ring 3 since 06:27; with answers, and it goes on after a crash; and since 08:02 with files; next there: completion and help, then attacking it), video. The fun programs and Atari wait
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 08:02. The command line in ring 3 works with files, in main.** In QEMU only.
+- *Looking:* `Dir`, `Cd`, `Type`, and `#include` from the folder it is in. Never anything in a folder `etc` or `ssh`, or a file `Keys.…`, on any drive
+- *Changing:* `Copy`, `Move` and `Del`, one file at a time. The system asks each time with the whole names, No first; only `Del` in the command line's own folder doesn't ask. System folders, `C:/Home` itself, `C:/Programs`, `C:/Games` and other programs' data are refused without asking. `FileWrite` only in its own folder
+- *Tests:* 85 lines and 8 questions in `tools/tests/shell_vm.py`; start-up 25 of 25, loader, ring 3, storage and permissions on this version. Compiler, documents and all 42 games and programs on the version before the last small changes (copy messages, `Dir`)
+- *Found on the way:* `#include` could have read a key file from the folder one is in (closed before the merge); "Copying …" took a `$` in a file's name for a command (old, repaired)
+- *Mistakes and time lost:* a repaired warning in `Dir` used one name twice, so the command line didn't compile; its test noticed. Two more builds
+- *Left:* whole folders, `Ed`, completion and help
 
 **31 Dec, 06:58. The command line in ring 3 shows answers and goes on after a crash, in main.** In QEMU only.
 - *Works:* `5*5;` prints its answer as the ordinary one does, `ans` too. A fault, endless recursion, a missing function or Ctrl-Alt-C ends only the line; variables stay. Typed with real key presses in the test
