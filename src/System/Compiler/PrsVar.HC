@@ -564,6 +564,7 @@ pvl_restart3:
       i=tmpc2->size*tmpm->dim.total_cnt;
       CmpSizeOk(cc,i);
       CmpSizeOk(cc,tmpc->size);
+      if (mode.u8[1]==PRS1B_STATIC_LOCAL_VAR && i>0) CmpMemOk(cc,4*i);
       switch (mode.u8[1]) {
 	case PRS1B_STATIC_LOCAL_VAR:
 	  if (i<0) {

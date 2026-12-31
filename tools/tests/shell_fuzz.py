@@ -91,6 +91,11 @@ CIR;
 #define CI2 1+CI2
 CI2;
 #define CI3 CI3+1
+switch (1) {case 0x7FFFFFFFFFFFFFFF...0x7FFFFFFFFFFFFFFF: 1;}
+switch (1) {case 0x7FFFFFFFFFFFFF00...0x7FFFFFFFFFFFFFFF: 1;}
+MAlloc(200000000); MAlloc(200000000);
+I64 mm; for (mm=0;mm<100;mm++) MAlloc(10000000);
+I64 w3[6000000]={1}; w3[0];
 CI3;
 union Un {I64 a,b,c,d,e,f,g,h;}; Un un={1,2,3,4,5,6,7,8};
 class Sm {I64 a,b,c; $$=0; U8 d;}; Sm sm={1,2,3,4};
@@ -146,7 +151,7 @@ def made(rng, count):
             else:
                 parts[k] = chr(rng.choice((1, 2, 5, 9, 27, 36, 92, 127, 128, 200, 255)))
             line = "".join(parts)
-        if not SKIP.search(line) and "\n" not in line and line.strip() and "for" not in line:
+        if not SKIP.search(line) and "\n" not in line and line.strip() and not ("for" in line and "for (mm" not in line):
             res.append(line[:20000])
     return res
 
