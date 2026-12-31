@@ -751,6 +751,8 @@ The shell `Sql()`, `SqlLoad`, the help page, the guide ([sqlite/README.md](sqlit
 
 **Test:** `python3 -B tools/tests/sqlite/shell.py` (two VMs, one after the other, about 2.5 minutes). `--mutate` puts a deliberate mistake into the shell.
 
+31 December 2026: 186 checks, none failed. **Mistakes put in on purpose, 5 of 5 noticed:** dollar signs not doubled (24 checks failed), control characters not escaped (the batch job did not reach its end, 93), quotes ignored when looking for `;` (14), no rollback for a closed window (2), no close at all (6). Not run: the built image of a full `tools/build.sh`, a real machine, a system disk that really can't be written (the in-memory way was forced once: 0.7 s, 7.5 MB, shell and example ran).
+
 ### A later SQLite version
 
 1. Download, check its hash, change the pin.
