@@ -68,6 +68,28 @@ An applet appears only when the part behind it works.
 
 A first version exists. To add: Programs and Games filled from their folders, Documents, Control Panel, Find, Help, Run, the user's name, Lock, Log out, Shut down. Right-click the taskbar for its own settings.
 
+**The small icons beside the clock** (Steve, 30 December 2026: "basic stuff"). One rule for all: **an icon is there only when the thing itself works on this computer and is switched on.** Built as a list that a driver or program adds itself to: is it there, its picture, what a click does, and the line shown when the pointer rests on it. No more than these, so it stays tidy:
+
+| Icon | Shown when | Click | When |
+|---|---|---|---|
+| Speaker | A sound card works | Volume, mute | Now |
+| Network, by cable | A network card works. Crossed out when the cable is out | Address, connected or not, network settings | *Suggested.* Now, the network is there |
+| USB stick | A stick or disk is plugged in | Remove it safely, open it | *Suggested.* With safe ejecting |
+| Wi-Fi | A Wi-Fi card works. Bars for the strength | Networks nearby, connect, switch off | With the Wi-Fi driver. Takes the place of the cable icon when it is the one in use |
+| Bluetooth | An adapter works | What is connected, pair, switch off | With Bluetooth |
+| Battery | The computer has one | How full, how long | *Suggested.* With ACPI |
+
+**The speaker beside the clock** (Steve, 30 December 2026: "Only if the sound is enabled"). Not built yet.
+
+- A small speaker to the left of the clock, with more waves when it is louder. `SoundPic` in `SoundWin.HC` already draws one, too large for here
+- **It is there only when CalicOS has a working sound card** (`sound_dev`) and sound is switched on. Otherwise no icon and no gap: the clock's neighbours close up
+- Click: a small upright slider above it, with Mute below. Letting go gives a short tone, so people hear how loud it is. A click elsewhere or Esc closes it. The mouse wheel over the icon works too
+- Double-click opens the Sound page. It is the same volume as there, saved the same way
+- **Muted is not the same as switched off:** muted shows the speaker crossed out, so that it can be clicked again. Mute needs to be new: today's `Mute` stops only the beeps of old programs. It must silence everything and keep the volume for later
+- Its pictures use the theme's colors, and stay clear on all 22
+
+**Bluetooth beside the clock** (Steve, 30 December 2026): the same way, only when it works and is switched on. It comes together with Bluetooth itself, which doesn't exist yet: an icon that does nothing would be worse than none. So build the place beside the clock for **several** icons from the start: each one says whether it is there and what a click does.
+
 **The taskbar on any side** (asked by Steve, 30 December 2026). Today it is fixed at the bottom. Drag an empty part of it to the top, left or right, and it stays there after a restart. Off to the side it is wider than high: buttons under each other, Start on top, clock at the bottom. The Start menu opens away from the edge. Full-size windows, icons and pop-ups use the space that is left, so **one function should give that space** and nothing may work it out for itself. It can be locked, so nobody moves it by accident.
 
 ## Where settings are stored

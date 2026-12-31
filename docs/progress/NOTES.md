@@ -16,6 +16,15 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**15. Now: update the MacBook and restart it.** *Steve's own words, 30 Dec 19:46, asked for you by name:* "The MacBook, the mouse is still frozen. Can you ask Claude Code to please update the MacBook and reboot it?" This is the answer MAIN.md was waiting for.
+- It covers today's main on the MacBook's own disk, and one restart. Only the MacBook, not the HP
+- The usual rules hold: check that it is the right disk, keep the version it runs now so it can go back, no USB control transfers over SSH
+- Save the log from before the restart: the pointer is stuck right now, and that shows why
+- *Suggested to look at afterwards:* does the pointer move (the trackpad repair), do the cats stay until the desktop (13), is the desktop clean (5, 7), is the date under the clock (8). What only he can see, ask him
+- If the rules here or something in the way mean you need to hear it from him directly, ask him at once instead of waiting
+
+**16. A speaker beside the clock.** *Steve, 30 Dec 19:52: "We need a speaker icon." "Only if the sound is enabled."* Click for a volume slider and mute. No icon at all when there is no working sound card or sound is off. Plan in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu). Small, and it goes well with the taskbar work (12). After the MacBook. He also wants **Bluetooth** and **Wi-Fi** icons there, but not visible until each works. So build the place for several icons, and only the speaker now. The table in the plan has the rest; the rows marked *suggested* are the planning chat's, not Steve's.
+
 **14. More small programs.** *Steve, 30 Dec 18:23:* Solitaire, Minesweeper, a desktop cat that climbs on windows, eyes, a news reader and weather. In [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute), 4 to 8. Solitaire and Minesweeper need nothing else first, so they are good side jobs.
 
 **13. A smooth start.** *Steve, 30 Dec 18:21, seen on the MacBook.* The cats go away after a second and a half, then text, a terminal and a small window. **Cause found, and a two-line repair is on the branch `fix/cats-stay`:** seen working in QEMU, not yet checked on real hardware, with BIOS, or with a start-up that fails. Please check and merge it. He also wants a clearer menu, and a progress bar if it is easy. Plan in [START-UP.md](../START-UP.md).
