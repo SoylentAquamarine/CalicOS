@@ -606,6 +606,41 @@ Two HolyC traps cost time, in the test and in the layer: a function declared ahe
 
 Still so: a task killed in the middle of an `xOpen` leaves that half-made node's memory behind; a write that failed on an empty file, followed by a delete, can leave lost clusters; `xAccess` for a missing file now lists its directory, which was not timed.
 
+### What step 13 changed (milestone G, first SQL)
+
+CREATE, INSERT, SELECT, close and reopen work in CalicOS. The parser, the code generator and the planner ran for the first time and behaved as the original in every comparison: **no translation rule had to be changed for a wrong answer.** What was added:
+
+- **The API file (`runtime/Api.HC`).** 20 public functions that can reach a file (open, close, prepare, step, reset, finalize, exec, initialize, shutdown, backup and a few more) set the FPU to 53 bits, take one lock (a task may enter again; a killed task's lock is taken over) and put both back, also on a throw. The translated functions behind them are named `sqi_*`; the converter reads the list from `Api.HC`. A program's callbacks run inside the lock and at 53 bits.
+- **ALTER TABLE and virtual tables (`runtime/Omitted.HC`).** The single-file source keeps their grammar rules but not their functions: the original built with our options jumps to address 0 on either (the yardstick crashed). The translation had 16 stand-ins that printed "Not translated" and threw. Now each statement fails with "ALTER TABLE is not in this version" or "virtual tables are not in this version". There are no stand-ins left.
+- **A stack guard.** Without it, `SELECT ... UNION ALL ...` with 500 terms damaged the heap (the job hung; the screen showed a bad `Free` in a later `MStrPrint`). A compound SELECT costs 1.3 KB of stack a term and a chain of triggers 2.1 KB a trigger, measured; the original allows 500 and 1,000. `sqlite3Select` and `codeRowTrigger` now fail with "statement is nested too deeply" when less than 48 KB is left (`GUARDS` in `decls.py`). About 150 terms or 90 chained triggers fit; that is worked out from these figures, not tried at the edge. Nested FROM clauses and expressions are held by the expression depth limit (100). **This is the one place where a statement the original runs is refused.** The other recursions of the original have no guard; only the statements of `deep` and `left` were measured.
+
+**Testing it:** `tools/tests/sqlite/first.py GROUP` with `First.HC` and `Tasks.HC` (`--seed`, `--no-asserts`, `--cmp` for the file made by `Cmp`, `--mutate NAME`). The yardstick is built with `SQLITE_MAX_EXPR_DEPTH=100` in `~/sqlite-work/yardstick/first` (with `SQLITE_DEBUG`) and `first-noassert`. Compared for every statement: rows and types, column names and declared types, parameter count, result codes, extended codes, error texts and places, the tail, `changes`, `total_changes`, `last_insert_rowid`, autocommit, the EXPLAIN and EXPLAIN QUERY PLAN listings (not of PRAGMAs), every call that changes a file or a lock with a hash of what is written, and at the end the database files byte for byte. Both sides use the same made-up "random" bytes and clock.
+
+| Group | What | Final runs, 30 December 2026: all the same |
+|---|---|---|
+| `sql` | `first.sql`, 530 statements | seeds 3, 11 (`--cmp`), 101 (no asserts), 77 (both). With asserts 31,254 lines, 17,097 rows, 5,778 writes; without 29,402 lines |
+| `random` | statements from a seed | 400 statements with seeds 5, 6, 7 and 1,200 with seeds 8 and 9; up to 155,594 lines a run |
+| `host` | files made by this PC's SQLite 3.55.0, pages of 512, 4096 and 65536, read and changed | seeds 5 and 9 |
+| `deep` | deeply nested statements | with and without asserts |
+| `left` | CalicOS only: 330 statements, left-out ones and ones too deep | with asserts, and without them on the `Cmp` file |
+| `tasks` | CalicOS only: three tasks at once, a call in a call, a throw and a kill inside, the FPU word | with and without asserts |
+
+Every file that CalicOS left passed `PRAGMA integrity_check` on this PC. No compiler warnings. The older tests still pass: `test_translate.py`, `convtest.py`, `tables.py`, `basics.py`, the seven `vdbe.py` groups, the four `btree.py` groups, `pager.py combos`, `os_layer.py` (each once, with asserts).
+
+**Mistakes put in on purpose: 9 of 10 noticed** (OFFSET step, `avg` divisor, scan direction, REPLACE with two conflicts, unary minus, the foreign key counter, no 53 bits, no lock, no stack guard). Not noticed: `cost`, which leaves the IN list's size out of one row estimate of the planner; no plan of these statements changes with it. Two others passed at first (`replace`, and a foreign key counter change on a path nothing ran); statements were added for the first, and the second mistake was moved to the counter's usual path. So step 15 has real work: the plans tested here are not many.
+
+| Measured in QEMU/KVM on the ThinkStation, 30 December 2026 | |
+|---|---|
+| Compile in memory | 0.71 s; holds 7.4 MB |
+| `Cmp` | 0.82 s (disk flushes ignored, `cache=unsafe`); `Sqlite.BIN.Z` 456 KB |
+| Load only | 0.022 s; holds 1.37 MB |
+| Deepest stack of 263,104 bytes | 22,848 for `first.sql`; 170,896 in `deep`; 216,352 in `left`, at the guard |
+| Left after closing and after `sqlite3_shutdown` | no allocation, 0 bytes of the task's heap, no open file; the same after 20 opens and closes |
+
+Opcodes: 162 of 178 ran in these groups. Not run: `ClrSubtype`, `CursorLock`, `CursorUnlock`, `DbLock`, `GetSubtype`, `SetSubtype`, `IFindKey`, `IfEmpty`, `IfNoHope`, `IfSizeBetween`, `IsTrue`, `MaxPgcnt`, `Permutation`, `SeekHit`, `SeekScan`, `Trace`, `VColumn`, `VDestroy` (some ran in step 12's groups).
+
+**Not tested:** `sqlite3_open_v2`, `prepare_v3`, backup, user functions and collations from SQL beyond `tasks`, `sqlite3_interrupt`, damaged files and full disks through SQL, a real machine, and a full `tools/build.sh` with this output.
+
 ### A later SQLite version
 
 1. Download, check its hash, change the pin.

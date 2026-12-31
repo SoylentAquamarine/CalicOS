@@ -11,6 +11,8 @@ sql     first.sql.
 random  statements made from --seed.
 deep    deeply nested statements: how much stack they take.
 host    a file made by this PC's sqlite3 is read and changed in CalicOS.
+left    CalicOS only: what the left-out statements say, and statements nested past the stack.
+tasks   CalicOS only (Tasks.HC): the lock and the FPU word of runtime/Api.HC.
 
 --seed also sets the "random" bytes of the VFS on both sides. --cmp loads the file Cmp made
 (MakeSqlite.HC) instead of compiling in memory. --mutate puts one deliberate mistake into a
@@ -447,7 +449,7 @@ class Run:
                     outputs=[('/Temp/Test.TXT', got_file)] + outs, seconds=a.seconds):
             fail.append('the VM run failed')
         took = time.time() - t0
-        serial = os.path.join(here, 'vm', name + '.serial')
+        serial = os.path.join(S.WORK, 'vm', name + '.serial')
         serial = open(serial, 'rb').read().decode('latin-1') if os.path.exists(serial) else ''
         made = re.search(r'SQ-MADE +([\d.]+)', serial)
         warned = [x for x in S.vm_log(name).split('\n') if 'WARNING' in x]
