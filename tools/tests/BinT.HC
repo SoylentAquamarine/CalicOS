@@ -90,7 +90,7 @@ U0 BinTCommands()
   BinTSay("file function permanent",!FileFind("C:/Home/BinT/ProgramTree") && bin_count==3);
   BinTPut(file,"script");
   BinTPut("C:/Home/BinT/Typed2.TXT","second");
-  BinTSay("SSH mask message",BinTRemote("Del(\"C:/Home/BinT/*.TXT\");","2 of 2"));
+  BinTSay("SSH mask message",BinTRemote("Del(\"C:/Home/BinT/Typed*.TXT\");","2 of 2"));
   BinCount;
   BinTSay("SSH mask",!FileFind(file) && !FileFind("C:/Home/BinT/Typed2.TXT") && bin_count==5);
   BinTPut(file,"script");
