@@ -1383,12 +1383,14 @@ U0 ClassicDesk()
   wmTopDraw=&CDTopDraw;
   Fs->draw_it=&CDDraw;
   try {
+    for (i=0;i<100 && !desktop_drawn;i++)
+      Sleep(50);
+    if (boot_took) {
+      i=boot_took;
+      boot_took=0;
+      CDBootTime(i);
+    }
     while (TRUE) {
-      if (boot_took) {
-        i=boot_took;
-        boot_took=0;
-        CDBootTime(i);
-      }
       if (cdBinLook) {
         cdBinLook=FALSE;
         BinCount(TRUE);
