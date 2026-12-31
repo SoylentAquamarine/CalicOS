@@ -64,7 +64,8 @@ I64 R3AskPerson(CR3Win *w,U8 *what,U8 *why)
 
 U0 R3AllowPut(CR3Win *w,U8 *what)
 {//Write it down
-  U8 *old=FileRead(R3_ALLOWED),*name=R3Plain(w->prog,60),*st;
+  U8 *old=NULL,*name=R3Plain(w->prog,60),*st;
+  if (FileFind(R3_ALLOWED)) old=FileRead(R3_ALLOWED);
   if (!old) old=StrNew("");
   st=MStrPrint("%s%s %s %D %s\n",old,what,w->hash,Now,name);
   FileWrite(R3_ALLOWED,st,StrLen(st));
@@ -75,9 +76,10 @@ U0 R3AllowPut(CR3Win *w,U8 *what)
 
 Bool R3AllowGet(CR3Win *w,U8 *what)
 {//Did someone say always?
-  U8 *all=FileRead(R3_ALLOWED),*line=MStrPrint("%s %s ",what,w->hash),*st;
+  U8 *all=NULL,*line=MStrPrint("%s %s ",what,w->hash),*st;
   I64 n=StrLen(line);
   Bool res=FALSE;
+  if (FileFind(R3_ALLOWED)) all=FileRead(R3_ALLOWED);
   if (all)
     for (st=all;*st;) {
       if (!StrNCmp(st,line,n)) res=TRUE;
@@ -163,7 +165,9 @@ I64 R3Net(CR3Proc *p,I64 what,I64 user)
   I64 i,n,res=R3_EFAULT;
   if (!R3UserOk(p,user,sizeof(CR3Net))) return R3_EFAULT;
   MemCpy(&io,user,sizeof(CR3Net));
-  if (!R3May(p,R3A_NETWORK)) return R3_EACCES;
+  if (what==R3N_ERROR) {	//Only asking why doesn't bother anyone
+    if (!Bt(&p->win(CR3Win *)->allow,R3A_NETWORK)) return R3_EACCES;
+  } else if (!R3May(p,R3A_NETWORK)) return R3_EACCES;
   io.ms=ClampI64(io.ms,0,20000);
   switch (what) {
     case R3N_ASK:
@@ -218,6 +222,17 @@ I64 R3Net(CR3Proc *p,I64 what,I64 user)
 	}
       }
       Free(buf);
+      break;
+    case R3N_ERROR:	//Without a connection of its own: the last one that failed
+      if (!(fw=R3Fun("TCPError"))) st="The network isn't there.";
+      else if (c=R3Conn(io.num)) st=(*fw)(c->h);
+      else st=(*fw)(-1);
+      if (!(0<io.size<=1000)) return R3_EFAULT;
+      R3Arm(p);
+      if (!R3UserOk(p,io.buf,io.size,TRUE)) return R3_EFAULT;
+      for (i=0;i<io.size-1 && st[i];i++) io.buf[i]=st[i];
+      io.buf[i]=0;
+      res=0;
       break;
     case R3N_CLOSE:
       if (!(c=R3Conn(io.num))) return -1;

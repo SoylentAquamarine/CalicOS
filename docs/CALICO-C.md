@@ -65,7 +65,7 @@ Checked on 28 December 2026: none of the original 526 source files uses `continu
 
 Two additions Steve liked on 30 December 2026. They make CalicOS harder to break into, and old programs aren't affected by either.
 
-- [ ] **A program says what it needs**, at the top of its source. The spelling is still to be chosen, for example `#needs network "to fetch the forecast"`. Small for the compiler: it reads the lines, refuses unknown words, and hands the list to the system. The system asks and decides, see [Programs ask, an administrator answers](PROTECTION.md#programs-ask-an-administrator-answers). Goes with roadmap 11c
+- [x] **A program says what it needs**, at the top of its source: `#needs network "to fetch the forecast"` (0.13, 31 December 2026). Small for the compiler: it reads the lines, refuses unknown words, and hands the list to the system. The system asks and decides, see [Programs ask, an administrator answers](PROTECTION.md#programs-ask-an-administrator-answers). Goes with roadmap 11c
 - [ ] **Arrays that know their length.** Today `a[i]` reads or writes anywhere, also outside the array, and most break-ins in C programs start there. In small steps:
   1. where the compiler already knows the size, such as `U8 buf[64]`, a switch makes it check every index. On for programs in ring 3, off for the old ones until they are moved
   2. an array type that carries its length with it, so a function knows how much it was given

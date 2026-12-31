@@ -4046,6 +4046,7 @@ public class CInsReg
 #define R3N_SEND	3
 #define R3N_RECV	4	//How many bytes, 0 at the end, R3N_NONE if nothing came in ms
 #define R3N_CLOSE	5
+#define R3N_ERROR	6	//Why it went wrong, in words, to buf (size letters or fewer)
 #define R3N_NONE	-11
 #define R3N_MAX		8	//Connections of one program
 #define R3_EACCES	-13	//Not allowed

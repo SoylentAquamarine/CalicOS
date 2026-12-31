@@ -53,6 +53,14 @@ I64 TCPRecv(I64 h,U8 *dst,I64 max,I64 ms=30000)
     if (Fs->draw_it) Refresh;
   }
 }
+U8 r3_net_err[128];
+U8 *TCPError(I64 h=-1)
+{//Why it went wrong, in words
+  I64 n=R3NetDo(R3N_ERROR,r3_net_err,128,h);
+  if (n==R3_EACCES) return "This program isn't allowed to use the network.";
+  if (n<0) *r3_net_err=0;
+  return r3_net_err;
+}
 U0 TCPClose(I64 h)
 {
   R3NetDo(R3N_CLOSE,NULL,0,h);

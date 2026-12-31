@@ -510,7 +510,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
   return res;
 }
 
-#include "Allow"
+#include "::/System/Ring3/Allow"
 
 I64 R3Frame(CR3Proc *p,I64 user)
 {//Show its picture at the next refresh, and tell it about the window and the mouse

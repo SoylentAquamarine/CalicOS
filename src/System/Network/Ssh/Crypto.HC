@@ -11,7 +11,7 @@
 //binds tighter than ^, | and +. U64 shifts are done with masks so that the sign never leaks in.
 //Tested against Python's cryptography library: see CryptoTest.HC and tools/ssh-vectors.py.
 
-#include "Sha256"
+#include "::/System/Network/Ssh/Sha256"
 
 U64 sha512_k[80]={
   0x428A2F98D728AE22,0x7137449123EF65CD,0xB5C0FBCFEC4D3B2F,0xE9B5DBA58189DBBC,

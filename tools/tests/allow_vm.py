@@ -16,12 +16,13 @@ from tools.tests import slot_vm as sv  # noqa: E402
 
 HOOK = b"    //USB hot-plug"
 SOURCES = ROOT / "tools/tests/allow"
-KEEP = ("connect", "reply", "after", "other", "kernel", "got")
+KEEP = ("connect", "why", "reply", "after", "other", "kernel", "got")
 # Program, and the keys for each question
 STEPS = [
     ("NoNeed", []), ("Wrong", []),
     ("Again", ["no"]*3),       # three times no is enough
-    ("Need", ["no"]), ("Need", ["once"]), ("Need", ["always"]), ("Need", []),
+    ("Need", ["no"]), ("Need", ["once"]),  # the second one: allowed, but the firewall says no
+    ("Open", ["once"]), ("Need", ["always"]), ("Need", []),
     ("Changed", ["no"]),       # one letter in a file it includes
     ("Behind", []),            # its window isn't in front: no question, and no
 ]
@@ -33,9 +34,12 @@ def guest():
            'U0 Kept(I64 n,U8 *p,U8 *f)\n{\n  U8 *s=MStrPrint("~/Ring3/Files/%s/%s.TXT",p,f),*d=MStrPrint("::/Home/OUT/%d-%s.TXT",n,f);\n'
            '  if (FileFind(s)) {\n    Copy(s,d);\n    Del(s);\n  }\n  Free(s);\n  Free(d);\n}']
     for i, (name, _) in enumerate(STEPS):
-        prog = "Need" if name in ("Changed", "Behind") else name
+        prog = "Need" if name in ("Open", "Changed", "Behind") else name
         if name == "Changed":
             out.append('FileWrite("::/Programs/Need/Part.HC","//changed\\n;\\n",12);')
+        if name == "Open":  # A rule for the firewall: a yes alone doesn't go through it
+            out.append('U8 *fr=FileRead("::/etc/Firewall.TXT"),*fn=MStrPrint("%s\\nallow tcp 10.0.2.2 @PORT@ Test\\n",fr);'
+                       'FileWrite("::/etc/Firewall.TXT",fn,StrLen(fn));FwLoad;')
         if name == "Behind":
             out.append('User; Sleep(1500);')
         out.append(f'DocClear;FileWrite("::/Home/OUT/{i}-start.TXT","x",1);')
@@ -81,7 +85,7 @@ def main():
         sv.run("mmd", "-i", c, f"::/Programs/{name}")
         put(f"Programs/{name}/Run.HC", ('#include "Part"\n' + text if name == "Need" else text).encode())
     put("Programs/Need/Part.HC", b"//one part\n;\n")
-    put("Home/G.HC", guest().encode())
+    put("Home/G.HC", guest().replace("@PORT@", str(port)).encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "v.fd")
     vm = subprocess.Popen(
@@ -133,11 +137,12 @@ def main():
     check("no such thing to need" in kept(1, "screen"), "an unknown need doesn't compile")
     check(kept(2, "got") == "0" and not (folder / "2-Again-3.ppm").exists(), "three times no: not asked again")
     check(kept(3, "connect") == "-13", "no")
-    for i, how in ((4, "once"), (5, "always"), (6, "always, the next time")):
+    check(kept(4, "connect") == "-1" and "firewall" in kept(4, "why"), "once, without a firewall rule: " + kept(4, "why"))
+    for i, how in ((5, "once"), (6, "always"), (7, "always, the next time")):
         check(kept(i, "reply") == "hello yourself" and kept(i, "after") == "0", f"{how}: it talks to the server")
         check(kept(i, "other") == "-1" and kept(i, "kernel") == "-14", f"{how}: only its own connection and memory")
-    check(kept(7, "connect") == "-13", "a changed file it includes: asked again")
-    check(kept(8, "connect") == "-13", "not in front: no")
+    check(kept(8, "connect") == "-13", "a changed file it includes: asked again")
+    check(kept(9, "connect") == "-13", "not in front: no")
     allowed = get("etc/allowed.txt")
     check(allowed.count("\n") == 1 and allowed.startswith("network ") and allowed.rstrip().endswith("Need"),
           "one line in the list: " + allowed.strip())

@@ -10,7 +10,10 @@ U0 Talk()
   U8 buf[64],*out;
   I64 h=TCPConnect("10.0.2.2",PORT),n;
   Keep("connect.TXT",h);
-  if (h<0) return;
+  if (h<0) {
+    FileWrite("why.TXT",TCPError,StrLen(TCPError));
+    return;
+  }
   TCPSend(h,"hello\n",6);
   if ((n=TCPRecv(h,buf,63))>0) FileWrite("reply.TXT",buf,n);
   Keep("after.TXT",TCPRecv(h,buf,63));	//The other side has finished
