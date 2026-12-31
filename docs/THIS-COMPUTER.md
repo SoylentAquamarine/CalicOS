@@ -31,6 +31,16 @@ One window with a drawing of the machine: processor, memory, drives, screen, net
 | MacBook's extras | Keyboard lights, light sensor, motion sensor | SMC | The Intel MacBooks that have them |
 | Everything plugged in | Maker and name | PCI and USB numbers, looked up in lists | All |
 
+**How it starts,** a page of its own (Steve, 12:11: "See like boot type. How does this boot? What devices are involved in it? What chips?"). The way from the power button to the desktop, as a row of pictures with a short line under each:
+
+- The kind of start: UEFI or BIOS, or a Mac's own firmware, with its maker and version. Is Secure Boot on?
+- The controller and the drive or stick it came from, the partition, and the loader file with its version
+- Which system is running, A or B, and which kernel file
+- The chips that took part, by name: the controller, the drive, the graphics, the processors as they woke up
+- How long each part took
+
+Nearly all of this the loader and the kernel know already, so it costs little and does no harm to read. The loader hands over what only it can see
+
 **The cat takes part** when it is on: it pants when the computer is hot, and slides when a MacBook is tilted. This needs a glance at one sensor every few seconds, so only with the cat on, and only if it costs nearly nothing.
 
 ## Handling every kind of computer
@@ -50,7 +60,7 @@ One window with a drawing of the machine: processor, memory, drives, screen, net
 ## Steps, in order
 
 1. [ ] A design: the drawing of the machine, what each part says, for Steve to see
-2. [ ] The window, with SMBIOS, the processor and the names from the lists
+2. [ ] The window, with SMBIOS, the processor, the names from the lists, and How it starts. **Steve: "We can start with that and then take it from there"**
 3. [ ] Drives: SMART for NVMe and SATA
 4. [ ] The MacBook: temperatures, fans, light, motion, keyboard lights
 5. [ ] The screen's label. Temperatures on the HP
