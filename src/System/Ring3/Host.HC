@@ -481,6 +481,14 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	  y=ClampI64(f[2].u16[2],0,59);
 	  WinSize(x,ClampI64(f[2].u16[1],x,79),y,ClampI64(f[2].u16[3],y,59));
 	  return 0;
+	case R3W_ASK:
+	  if (!R3UserOk(p,f[2],R3_ASK_MAX,TRUE)) return R3_EFAULT;
+	  title=GetStr;
+	  if (StrLen(title)>=R3_ASK_MAX) title[R3_ASK_MAX-1]=0;
+	  R3Arm(p);
+	  StrCpy(f[2],title);
+	  Free(title);
+	  return 0;
 	case R3W_NUMS:	 return R3Nums(p,f[2],FALSE);
 	case R3W_NUMS_PUT: return R3Nums(p,f[2],TRUE);
 	case R3W_THEME:

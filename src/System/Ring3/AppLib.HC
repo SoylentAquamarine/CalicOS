@@ -300,4 +300,14 @@ F64 PopUpRangeF64Exp(F64 lo,F64 hi,F64 factor,U8 *fmt="%9.4f",U8 *header=NULL,U8
   for (d=lo;i>0;i--) d*=factor;
   return d;
 }
+U0 DocTop(CDoc *doc=NULL)
+{//The text in its window is the system's, and always shows its end
+  no_warn doc;
+}
+U0 DocBottom(CDoc *doc=NULL)
+{
+  no_warn doc;
+}
+#include "::/System/Ring3/AskLib"
+#include "::/System/Adam/Ctrls/CtrlsBttn"
 ;

@@ -4021,6 +4021,8 @@ public class CInsReg
 #define R3W_NUMS	19	//Its saved numbers, as text, to R3_NUMS_MAX bytes of the program's
 #define R3W_NUMS_PUT	20	//The same, back
 #define R3_NUMS_MAX	2048
+#define R3W_ASK		21	//A line typed by the person, to R3_ASK_MAX bytes of the program's
+#define R3_ASK_MAX	512
 #define R3W_THEME	16	//The theme's colors, TH_NUM of 32 bits, to a place of the program's
 #define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
 #define R3S_TIME	0x1009	//The system's jiffies

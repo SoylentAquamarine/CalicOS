@@ -76,7 +76,8 @@ def play(image, out, name, ring0):
     make = sv.run("mtype", "-i", c, "::/System/Ring3/Make.HC")
     assert once.count(HOOK) == 1 and make.count(MAKE) == 1
     put("System/Ring3/Make.HC", make.replace(MAKE, MAKE_MAP))
-    run = f'#include "C:/Games/{path}"' if ring0 else f'ExePutS(ProgStart("C:/Games/{path}.HC"));'
+    where_at = path if path.startswith("Programs/") else "Games/" + path
+    run = f'#include "C:/{where_at}"' if ring0 else f'ExePutS(ProgStart("C:/{where_at}.HC"));'
     put("Home/G.HC", GUEST.replace("@RUN@", run).encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "v.fd")
@@ -160,7 +161,9 @@ def main():
     ring0 = "--ring0" in sys.argv
     args = [a for a in sys.argv[1:] if a != "--ring0"]
     image = Path(args[0]).resolve()
-    names = args[1:] or sorted(p.stem for p in (ROOT / "src/Games").glob("*.HC"))
+    names = args[1:] or sorted([p.stem for p in (ROOT / "src/Games").glob("*.HC")] +
+                               [f"{p.parent.name}/Run" for p in (ROOT / "src/Games").glob("*/Run.HC")] +
+                               ["Stadium/Stadium"])
     out = ROOT / "build" / ("ring3-games0" if ring0 else "ring3-games")
     out.mkdir(parents=True, exist_ok=True)
     failed = 0

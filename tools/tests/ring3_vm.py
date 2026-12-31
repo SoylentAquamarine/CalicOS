@@ -28,6 +28,7 @@ CASES = {
     "Tasks": (0, "end", "BAD"),
     "Window": (0, "end", "BAD"),
     "Numbers": (0, "end", "BAD"),
+    "Sums": (0, "end", "BAD"),
     # these must not compile: the compiler is in ring 0
     "Exe": (-99, "can't have #exe", "result 0"),
     "ConstCall": (-99, "Only a constant can be here", "result 0"),
