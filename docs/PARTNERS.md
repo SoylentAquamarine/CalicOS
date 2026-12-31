@@ -11,6 +11,7 @@ In his words: "We need more of a paradigm, more of a way that they communicate s
 1. **A secure connection first.** Nothing else happens before it stands
 2. **An app where you add another computer,** by hand: "Adding manually is good enough. We don't need to make it complicated." No searching the network
 3. **An API to understand the environment:** what is the other computer, what does it have, what can it do
+   - Each computer tells its partners what it has to offer: processor, memory, network and storage (Steve, 11:41)
 4. **Commands back and forth,** once they are connected: "We have to figure out how to do whatever it is that things do over the wire"
 5. **A planning phase,** as for [logging](LOGGING.md). He says himself that this is outside what he knows, so explain the choices in plain words, with a recommendation, and few of them
 
@@ -48,7 +49,7 @@ This page adds the layer in between: how two paired computers talk. Sharing fold
 1. **What carries it:** SSH, which we have and which SHARING.md chose, or WireGuard (item 15b)? One of them, not two. Which is simpler for the person, and which has fewer ways in?
 2. **How requests are described,** so that a newer and an older CalicOS understand each other, and one can ask the other what it knows
 3. **The API for programs:** few calls, usable from ring 3. A program never sees the keys, and can only do what the person allowed for it
-4. **Permissions:** per computer and per kind of request. How are they shown so that nobody clicks yes without understanding?
+4. **Permissions:** per computer and per kind of request. Steve thought aloud about putting a partner in a category, up to "full control of my machine", then left it open: is it about the machine or the user? "Hold off and see what this turns into." Bring him a proposal, with what full control would risk. How are they shown so that nobody clicks yes without understanding?
 5. **Hostile partners:** a paired computer that was taken over. Limits on size, number and time of requests, checks on everything that comes in, and nothing in a message is ever run
 6. **Trouble:** the other one is off, asleep, has a new address, was installed again, or the connection breaks in the middle
 7. **The app:** add, see, remove, permissions. Removing locks out at once
