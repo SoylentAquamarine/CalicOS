@@ -117,16 +117,19 @@ U0 E1000DMA(CHwDev *hw,Bool on)
 }
 
 Bool E1000Probe(CHwDev *hw)
-{//Is this a card we can use? Reads only. Changes nothing on the card.
-  I64 lo,hi;
+{//Is this a card we can use? Changes nothing on the card but its memory range, which must be on.
+  I64 lo,hi,cmd;
   if (hw->bar[0]&1 || !(hw->bar[0]&0xFFFFFFF0))
     return FALSE;			//Not a memory range
-  if (!(PCIReadU16(hw->bus,hw->dev,hw->fun,4)&2))
-    return FALSE;			//The BIOS left its memory range switched off
+  cmd=PCIReadU16(hw->bus,hw->dev,hw->fun,4);
+  if (!(cmd&2))				//UEFI leaves it off when it didn't start from this card
+    PCIWriteU16(hw->bus,hw->dev,hw->fun,4,cmd|2);
   lo=E1000Rd(hw,E1K_RAL);
   hi=E1000Rd(hw,E1K_RAH);
-  if (!(hi&0x80000000))
-    return FALSE;			//The card doesn't know its own address
+  if (!(hi&0x80000000) || hi==0xFFFFFFFF) {	//It doesn't know its own address, or doesn't answer
+    if (!(cmd&2)) PCIWriteU16(hw->bus,hw->dev,hw->fun,4,cmd);
+    return FALSE;
+  }
   hw->mac=(EndianU32(lo)<<16)|EndianU16(hi&0xFFFF);
   StrPrint(hw->note,"%02X:%02X:%02X:%02X:%02X:%02X",
 	lo.u8[0],lo.u8[1],lo.u8[2],lo.u8[3],hi.u8[0],hi.u8[1]);
