@@ -3981,7 +3981,7 @@ public class CInsReg
 #define R3_HEAP		(R3_BASE+R3_SIZE)	//Memory it asked for
 #define R3_HEAP_MAX	0x10000000		//256 MB
 #define R3_IMG		0xFFFFFFFF80000000	//A compiled program: the top 2 GB, so 32-bit addresses work
-#define R3_IMG_MAX	0x1000000
+#define R3_IMG_MAX	0x8000000		//128 MB. The program itself: half of it at most
 #define R3_START_PAGES	8			//Calls each of its statements; stands in for what is missing
 #define R3_CSTK_PAGES	64			//Its stack: 256 KB
 #define R3_PG_USER	5			//Page flags: present, ring 3

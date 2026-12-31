@@ -192,9 +192,23 @@ U8 *Define(U8 *dname)
   return NULL;
 }
 U8 *DefineSub(I64 sub,U8 *dname)
-{
-  no_warn sub,dname;
-  return NULL;
+{//%Z in a text: a name from one of the system's lists. These are the ones programs use
+  U8 *st;
+  if (!StrCmp(dname,"ST_COLORS"))
+    st="BLACK\0BLUE\0GREEN\0CYAN\0RED\0PURPLE\0BROWN\0LTGRAY\0DKGRAY\0LTBLUE\0LTGREEN\0"
+	  "LTCYAN\0LTRED\0LTPURPLE\0YELLOW\0WHITE\0";
+  else if (!StrCmp(dname,"ST_RAINBOW_10"))
+    st="BLACK\0BROWN\0RED\0LTRED\0YELLOW\0GREEN\0BLUE\0PURPLE\0LTGRAY\0WHITE\0";
+  else if (!StrCmp(dname,"ST_DAYS_OF_WEEK"))
+    st="Sunday\0Monday\0Tuesday\0Wednesday\0Thursday\0Friday\0Saturday\0";
+  else if (!StrCmp(dname,"ST_MONTHS"))
+    st="January\0February\0March\0April\0May\0June\0July\0August\0September\0October\0"
+	  "November\0December\0";
+  else if (!StrCmp(dname,"ST_OFF_ON"))
+    st="Off\0On\0";
+  else
+    return NULL;
+  return LstSub(sub,st);
 }
 U0 HashDel(CHashSrcSym *tmph)
 {
