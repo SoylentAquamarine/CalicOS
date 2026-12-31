@@ -11,6 +11,7 @@ U8 * cdLines[111]={
 "","CalicOS is free software in the public domain, like TempleOS.","Website: soylentaquamarine.github.io/CalicOS"};
 #define CD_LINES 111
 // Classic desktop for CalicOS. Run in a fresh terminal.
+#include "::/System/Desktop/UsbTray"
 I64 cdPick=0;		//In CalicOS Tools
 //The icons at the left. Everything else is in the Start menu.
 #define CD_ICONS	2
@@ -1027,7 +1028,7 @@ U0 CDDrvScan()
   I64 i,n=0,l=UsbLet;
   CDrv *dv;
   CBlkDev *bd;
-  if (l) {
+  if (l && !UsbEjected(l)) {
     bd=blkdev.let_to_drv[l-'A']->bd;
     for (i=0;i<DRVS_NUM && n<CD_DRVS;i++) {
       dv=blkdev.let_to_drv[i];
