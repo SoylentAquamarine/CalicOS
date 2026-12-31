@@ -16,6 +16,11 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**45. Version numbers, and updates while Steve uses a machine.** *Steve, 31 Dec 14:55.*
+- **No version number goes up before the hardware tests are done,** the last number included. 0.1.1 to 0.1.4 stay as they are. The rule, and how builds in between can be named, is in [VERSIONS.md](../VERSIONS.md)
+- For "the hardware tests are done", the HP's and the MacBook's own two-minute trial isn't enough. VirtualBox has not been tested for any version yet. Write a short list of what has to be tried by hand, so that Steve can go through it and say yes
+- **Don't wait because he is using the HP or the MacBook:** "Don't hold back just because I'm touching the HP or the MacBook. It's all for development." Update both together. This is about updates over the network. The new loader and anything that writes a disk directly still need his yes
+
 **44. The system in memory, not now.** *Steve, 31 Dec 12:03:* the start-up builds a RAM disk, copies the system into it and hands over, with CalicoFS on it. The questions are in the [roadmap](../../ROADMAP.md#file-systems). Measure first and bring him the numbers and a short design. *12:06:* he wants it even if it isn't faster, because it gives people control: on, off, size, which parts, and "load everything" from the stick without touching the disk. Needs a RAM disk whose size can be chosen (16b).
 
 **43. A typed delete goes to the Recycle Bin too.** *Steve, 31 Dec 11:55:* today only the Files window uses the bin (`BinThrow` in `RecycleBin.HC`). He was asked whether deleting with a typed command should as well: "Yes, I do. Please add that to the plan in the operating system phase." With the rest of the window and file work (roadmap 10), no hurry.

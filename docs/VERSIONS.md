@@ -6,9 +6,13 @@ Steve's rule, 31 December 2026. The version is **0.1.0** now.
 |---|---|
 | First: **1**.0.0 | Steve signs off on the first finished version. Until then it stays 0 |
 | Middle: 0.**2**.0 | A milestone is reached: ring 3 finished, or another large step for the system |
-| Last: 0.1.**1** | A smaller version goes to the computers between milestones |
+| Last: 0.1.**1** | A smaller version between milestones has passed its tests, on the hardware too |
 
-**No new middle number until it passes in every emulator and on all the hardware we have** (Steve, 31 December 2026): QEMU, VirtualBox, the HP and the MacBook today. A new computer or emulator joins this list when we get it. A failed or skipped test means the number doesn't change. Every version below says what it was tested on. The rule for the last number is Claude's suggestion, so the updater can tell versions apart.
+**No new middle number until it passes in every emulator and on all the hardware we have** (Steve, 31 December 2026): QEMU, VirtualBox, the HP and the MacBook today. A new computer or emulator joins this list when we get it. A failed or skipped test means the number doesn't change. Every version below says what it was tested on. 
+
+**From now on the same goes for the last number** (Steve, 31 December 2026, 14:55): no number goes up before the hardware tests are done. "I don't want to unwind anything, but I do want it to be more of a rule going forward." So 0.1.1 to 0.1.4 keep their names, and 0.1.5 has to earn its own.
+
+*Suggested, so that the updater can still tell them apart:* what goes to the computers for testing is a build, not a version: "0.1.4, build 5". When it has passed everything on the list above, it becomes 0.1.5. The screen, the updater and this page say the same.
 
 ## Milestones
 
