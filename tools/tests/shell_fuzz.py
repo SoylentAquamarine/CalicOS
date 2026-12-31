@@ -310,6 +310,33 @@ U0 FzFind()
   }
   if (!bad) FileWrite("::/Home/FIND.TXT","nothing\n",8);
 }
+U0 FzFull()
+{//Out of memory, by small requests and by large ones: an exception, and everything goes on
+  I64 k,n,caught=0,**first,**m;
+  U8 *st;
+  for (k=0;k<2;k++) {
+    first=NULL;
+    n=100;
+    if (k) n=100000;
+    try
+      while (TRUE) {
+	m=MAlloc(n);
+	*m=first;
+	first=m;
+      }
+    catch {
+      Fs->catch_except=TRUE;
+      if (Fs->except_ch=='OutMem') caught++;
+    }
+    while (first) {
+      m=*first;
+      Free(first);
+      first=m;
+    }
+  }
+  st=MStrPrint("caught %d",caught);
+  FileWrite("::/Home/FULL.TXT",st,StrLen(st));
+}
 U0 FzGo()
 {
   I64 i,r,z,t0;
@@ -342,6 +369,7 @@ U0 FzGo()
   }
   DocClear;
   FzMods;
+  FzFull;
   DocClear;
   R3Shell("I64 good=5;\n\"still good %d\\n\",good*2;");
   b=DocSave(DocPut,&z);
@@ -422,7 +450,7 @@ FzGo;
                 say_vm("info status")
                 time.sleep(.25)
             now = sv.run("mdir", "-b", "-i", c, "::/Home", ok=False).decode("latin-1")
-            now = "".join(sorted(x for x in now.split() if re.search(r"/[SOR]\d+\.TXT|MODS|FIND", x)))
+            now = "".join(sorted(x for x in now.split() if re.search(r"/[SOR]\d+\.TXT|MODS|FIND|FULL", x)))
             if now != seen:
                 seen, last = now, max(last, time.time())
         say_vm(f"screendump {folder}/end.ppm")
@@ -456,6 +484,9 @@ FzGo;
               f"{out.count('Stopped')} stopped, {out.count('ERROR')} errors")
     mods, end = get("MODS").strip(), get("END")
     print("ok  " if mods else "FAIL", "damaged modules:", mods or "did not end")
+    full = get("FULL")
+    print("ok  " if full == "caught 2" else "FAIL", "out of memory is an exception:", full or "did not end")
+    failed += full != "caught 2"
     good = "still good 10" in end
     print("ok  " if good else "FAIL", "the command line works as before afterwards")
     failed += (not mods) + (not good)

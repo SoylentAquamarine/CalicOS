@@ -87,6 +87,7 @@ _MALLOC::
 	POP	RDX
 	TEST	RAX,RAX
 	JNZ	@@50
+	ADD	RSP,8		//-**** the byte size: POPFD would take it for the flags
 
 //Out of memory
 @@45:	LOCK
