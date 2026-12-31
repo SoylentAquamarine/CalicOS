@@ -62,6 +62,8 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **1. SQLite at start-up.** *Decided by Steve, 30 Dec 17:46.* It is loaded only when a program asks for it.
 
+**20. Files from Atari disks.** *Steve, 30 Dec 22:41:* he is making images of all his Atari 800XL disks and wants their files in his documents. Plan in [OLD-COMPUTERS.md](../OLD-COMPUTERS.md): Atari, Commodore 64 and 128 as modules. **Only its part 1 for Atari is a good side job now:** it needs nothing else first. The emulators are for later. His images stay private, never in the repository.
+
 ## Done
 
 **19. No more "PRESS A KEY", names instead of codes.** Done, 30 Dec 22:28, in main, seen in QEMU. The reports in Start > System say in plain words what there is; the codes are under Details. No text cursor in them. The installer was tried too. Not tried: the ping.

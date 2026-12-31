@@ -94,7 +94,7 @@ Emulators run the original game files directly. Translating each game to Calico 
 | NES | [agnes](https://github.com/kgabis/agnes) | MIT | C, very small | [Nestopia](https://github.com/0ldsk00l/nestopia): far more games, GPL 2, C++ |
 | Super Nintendo | [LakeSnes](https://github.com/angelo-wf/LakeSnes) | MIT | C | Slow, and its author has stopped. [bsnes](https://github.com/bsnes-emu/bsnes): very accurate, GPL 3, C++ |
 | Game Boy, Game Boy Color | [SameBoy](https://github.com/LIJI32/SameBoy) | MIT (Expat), except its iOS and HexFiend folders | C | [Peanut-GB](https://github.com/deltabeard/Peanut-GB): MIT, one file |
-| **Atari 600XL** and other Atari 8-bit | [atari800](https://github.com/atari800/atari800) | GPL 2 | Mostly C | Comes with free replacements for Atari's own system software |
+| **Atari 600XL** and other Atari 8-bit | [atari800](https://github.com/atari800/atari800) | GPL 2 | Mostly C | Comes with free replacements for Atari's own system software. **Since 30 December 2026: written ourselves,** see [OLD-COMPUTERS.md](OLD-COMPUTERS.md) |
 | Commodore 64, VIC-20 | [chips](https://github.com/floooh/chips) | zlib | C | Needs the C64's own system software, which isn't free |
 | Atari 2600 | [Stella](https://github.com/stella-emu/stella) | GPL 2 | C++, large | We write our own in Calico C instead: see [Programs to write](../ROADMAP.md#programs-to-write). Stella is what we compare it with |
 
