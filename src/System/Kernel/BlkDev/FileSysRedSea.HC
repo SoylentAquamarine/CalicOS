@@ -55,29 +55,63 @@ U0 RedSeaFreeLstBuild(CDrv *dv)
       DrvUnlock(dv);
 }
 
-U0 RedSeaInit(CDrv *dv)
+Bool RedSeaExtent(CDrv *dv,I64 c,I64 cnt)
+{//Bit zero describes the last bitmap sector itself.
+  return c>dv->data_area && cnt>0 && c-dv->drv_offset<=dv->size-cnt;
+}
+
+U0 RedSeaMount(CDrv *dv,Bool formatting)
 {
   CRedSeaBoot br;
+  U8 sector[BLK_SIZE];
+  CDirEntry *root=sector-offset(CDirEntry.start);
+  I64 n,i,c;
   Bool unlock;
   try {
     unlock=DrvLock(dv);
     BlkRead(dv,&br,dv->drv_offset,1);
-    if (br.signature!=MBR_PT_REDSEA || br.signature2!=0xAA55)
-      throw('Drv');
-    dv->fs_type=FSt_REDSEA;
+    //Reject a misplaced or short map before treating any data as allocation bits.
+    dv->fs_type=FSt_UNKNOWN;
+    if (br.signature!=MBR_PT_REDSEA || br.signature2!=0xAA55 ||
+        br.drv_offset!=dv->drv_offset || br.sects<3 || br.sects>dv->size ||
+        br.sects-1>dv->bd->max_blk-dv->drv_offset ||
+        br.bitmap_sects!=1+(br.sects-1)/4096)
+      goto rs_mount_done;
     RedSeaFreeFreeLst(dv);
     dv->spc=1;
-    if (br.sects<dv->size)	//Never larger than its partition: a later format would run into
-      dv->size=br.sects;	//the next one
+    dv->size=br.sects;
     dv->data_area=dv->drv_offset+br.bitmap_sects;
     dv->root_clus=br.root_clus;
     dv->fat1=dv->fat2=dv->drv_offset+1;
+    if (!formatting) {
+      if (!RedSeaExtent(dv,br.root_clus,1)) goto rs_mount_done;
+      BlkRead(dv,sector,br.root_clus,1);
+      n=root->size>>BLK_SIZE_BITS;
+      if (!(root->attr&RS_ATTR_DIR) || root->clus!=br.root_clus ||
+          root->size&(BLK_SIZE-1) || !RedSeaExtent(dv,br.root_clus,n))
+        goto rs_mount_done;
+      //The map and root must already be reserved. Never hand either to a file.
+      BlkRead(dv,sector,dv->fat1,1);
+      if (!Bt(sector,0)) goto rs_mount_done;
+      for (i=0;i<n;i++) {
+        c=br.root_clus+i-dv->data_area;
+        if (!i || !(c&4095)) BlkRead(dv,sector,dv->fat1+c/4096,1);
+        if (!Bt(sector,c&4095)) goto rs_mount_done;
+      }
+    }
+    dv->fs_type=FSt_REDSEA;
     DrvFATBlkAlloc(dv);
+rs_mount_done:
     if (unlock)
       DrvUnlock(dv);
   } catch
     if (unlock)
       DrvUnlock(dv);
+}
+
+U0 RedSeaInit(CDrv *dv)
+{
+  RedSeaMount(dv,FALSE);
 }
 
 Bool RedSeaValidate(U8 drv_let)
@@ -94,7 +128,7 @@ Bool RedSeaValidate(U8 drv_let)
 
 U0 RedSeaFmt(U8 drv_let,Bool quick=TRUE)
 {
-  U8 *root_dir;
+  U8 *root_dir,reserved[BLK_SIZE];
   CDirEntry *d_native;
   CRedSeaBoot *br=CAlloc(BLK_SIZE);
   CDrv *dv=Let2Drv(drv_let);
@@ -124,8 +158,12 @@ U0 RedSeaFmt(U8 drv_let,Bool quick=TRUE)
     BlkWriteZero(dv,dv->drv_offset,i);
 
     BlkWrite(dv,br,dv->drv_offset,1);
-    RedSeaInit(dv);
-    ClusAlloc(dv,0,1,FALSE);	//Alloc #1
+    //Reserve bit zero before the allocator sees the new map.
+    MemSet(reserved,0,BLK_SIZE);
+    *reserved=1;
+    BlkWrite(dv,reserved,dv->drv_offset+1,1);
+    RedSeaMount(dv,TRUE);
+    if (dv->fs_type!=FSt_REDSEA) throw('Drv');
 
     root_dir_blks=MaxI64(1,dv->bd->init_root_dir_blks);
     br->root_clus=ClusAlloc(dv,0,root_dir_blks,FALSE);
@@ -279,7 +317,7 @@ U0 RedSeaFreeClus(CDrv *dv,I64 c,I64 cnt)
   CFreeLst *tmpf,*next,*found=NULL;
   Bool unlock,unlock_break;
   DrvChk(dv);
-  if (c<=0 || cnt<=0) return;
+  if (!RedSeaExtent(dv,c,cnt)) return;
   if (dv->fs_type!=FSt_REDSEA)
     PrintErr("Not RedSea Drv\n");
   else
@@ -288,6 +326,13 @@ U0 RedSeaFreeClus(CDrv *dv,I64 c,I64 cnt)
       unlock=DrvLock(dv);
       if (!dv->next_free)
 	RedSeaFreeLstBuild(dv);
+      tmpf=dv->next_free;
+      //Check all ranges before merging either neighbour. A second free must
+      //never put overlapping extents into the list.
+      while (tmpf!=&dv->next_free) {
+        if (tmpf->start<c+cnt && c<tmpf->start+tmpf->size) goto rs_free_done;
+        tmpf=tmpf->next;
+      }
       tmpf=dv->next_free;
       while (tmpf!=&dv->next_free) {//It may close the gap between two
 	next=tmpf->next;
@@ -318,7 +363,7 @@ U0 RedSeaFreeClus(CDrv *dv,I64 c,I64 cnt)
 	c++;
       }
       DrvFATBlkClean(dv);
-
+rs_free_done:
       if (unlock)
 	DrvUnlock(dv);
       if (unlock_break)
@@ -356,6 +401,7 @@ I64 RedSeaAllocClus(CDrv *dv,I64 cnt)
     if (!best_free)
       throw('Drv');
     first=best_free->start;
+    if (!RedSeaExtent(dv,first,cnt)) throw('Drv');
     for (i=0;i<cnt;i++) {
       DrvFATBlkSet(dv,first+i);
       LBts(dv->cur_fat_blk,(first+i-dv->data_area)&(BLK_SIZE<<3-1));

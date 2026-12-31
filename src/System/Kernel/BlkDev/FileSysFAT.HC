@@ -23,7 +23,7 @@ U0 FAT32Init(CDrv *dv)
 {
   CFAT32Boot br32;
   Bool unlock;
-  I64 cnt,f;
+  I64 cnt,f,c;
   try {
     unlock=DrvLock(dv);
     BlkRead(dv,&br32,dv->drv_offset,1);
@@ -51,6 +51,17 @@ U0 FAT32Init(CDrv *dv)
         if (br32.flags&1) dv->fat1=dv->fat2;
       }
       DrvFATBlkAlloc(dv);
+      //Check split words before any ordinary sector flush can copy a torn
+      //half over the intact mirror. Leave a disagreement for disk repair.
+      if (dv->fat_bits==12 && dv->fat1!=dv->fat2) {
+        try {
+          for (c=2;c<dv->fat_limit;c++)
+            if (((c+c/2)&511)==511) FATEntryRead(dv,c);
+        } catch {
+          Fs->catch_except=TRUE;
+          dv->fs_type=FSt_UNKNOWN;
+        }
+      }
       Free(dv->fis);
       dv->fis=AMAlloc(BLK_SIZE);
       MemSet(dv->fis,0,BLK_SIZE);
@@ -417,8 +428,8 @@ U0 SlotName(U8 *dname)
     StrCpy(dname,"SystemB");
 }
 
-Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
-	U8 *name,CDirEntry *_res,I64 fuf_flags=0)
+Bool FATLookup(CDrv *dv,I64 cur_dir_clus,
+        U8 *name,CDirEntry *_res,I64 fuf_flags,I64 *slot)
 {//$LK,"FUF_JUST_DIRS",A="MN:FUF_JUST_DIRS"$, $LK,"FUF_JUST_FILES",A="MN:FUF_JUST_FILES"$
 //FAT keeps capitals but doesn't tell them apart: without an exact match, a name with other
 //capitals is the file. _res has the name as it is on the disk.
@@ -462,6 +473,8 @@ Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
 		    dv->fat32_local_time_offset) &&
 		    !StrICmp(dname,_res->name)) {
 		if (dv->root_blks) _res->clus=buf[cur_dir_entry].clus_lo;
+                if (slot && (!other || !StrCmp(dname,_res->name)))
+                  *slot=(d.blk-dv->drv_offset)*16+cur_dir_entry;
 		if (!StrCmp(dname,_res->name)) {
 		  res=TRUE;
 		  goto fff_done;
@@ -494,6 +507,12 @@ fff_done:
 	DrvUnlock(dv);
   }
   return res;
+}
+
+Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
+        U8 *name,CDirEntry *_res,I64 fuf_flags=0)
+{
+  return FATLookup(dv,cur_dir_clus,name,_res,fuf_flags,NULL);
 }
 
 U8 *FAT32FileRead(CDrv *dv,U8 *cur_dir,U8 *filename,I64 *_size,I64 *_attr)
@@ -637,6 +656,26 @@ I64 FAT32AllocContiguousClus(CDrv *dv,I64 cnt)
   return FATReserve(dv,0,cnt,TRUE);
 }
 
+//During a move each short entry points to the other. Use an impossible
+//creation fraction (valid values are 0..199) and a volume-relative sector.
+//CalicOS normally leaves creation time blank. Modification time stays intact.
+U0 FATMoveMark(CFAT32DirEntry *e,I64 slot)
+{
+  e->CrtTimeTenth=0xE0|(slot&15);
+  e->CrtTime(U32)=slot/16;
+}
+
+Bool FATMoveShared(CDrv *dv,CFAT32DirEntry *e)
+{//Called under the drive lock before deleting, replacing or moving again.
+  CFAT32DirEntry sector[16],*peer;
+  I64 blk=e->CrtTime(U32);
+  if (e->CrtTimeTenth>>4!=14 || blk>=dv->size) return FALSE;
+  BlkRead(dv,sector,dv->drv_offset+blk,1);
+  peer=&sector[e->CrtTimeTenth&15];
+  return *peer->name && *peer->name!=0xE5 && !(peer->attr&RS_ATTR_VOL_ID) &&
+         peer->clus_lo==e->clus_lo && peer->clus_hi==e->clus_hi;
+}
+
 Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool keep=FALSE)
 {//keep: tmpde's clusters belong to a file that exists. Don't free them if this fails.
   CFATCursor d;
@@ -692,6 +731,7 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool 
                   goto new_next;
                 }
 new_replace:
+                if (keep) goto new_done; //Never overwrite a racing destination.
                 if ((e->attr^de[n-1].attr)&RS_ATTR_DIR) {//Never a file for a folder, or the reverse
                   if (!keep && e->clus_lo+e->clus_hi<<16!=tmpde->clus)
                     FAT32FreeClus(dv,tmpde->clus);
@@ -701,6 +741,8 @@ new_replace:
                 //Keep the existing name, alias, checksum and NT lowercase flags.
                 old=e->clus_lo+e->clus_hi<<16;
                 if (dv->root_blks) old=e->clus_lo;
+                if (free_old_chain && old!=tmpde->clus && FATMoveShared(dv,e))
+                  free_old_chain=FALSE;
                 e->clus_lo=de[n-1].clus_lo;
                 e->clus_hi=de[n-1].clus_hi;
                 e->size=de[n-1].size;
@@ -759,12 +801,31 @@ new_next:
     //Bytes following a zero entry need not be empty. Move the terminator
     //before making the new slots visible, without growing a full directory.
     if (extend) {
+      //A long name may expose the next sector before its short entry
+      //is written. Hide stale bytes there while the first sector changes.
+      if (blks[0]!=blks[n-1] && *d.de[0].name) {
+        *d.de[0].name=0;
+        BlkWrite(dv,d.de,d.blk,1);
+      }
       i=slots[n-1]+1;
       if (i==16 && FATDirNext(dv,&d)) i=0;
       if (i<16 && *d.de[i].name) {
         *d.de[i].name=0;
         BlkWrite(dv,d.de,d.blk,1);
       }
+    }
+    if (keep && tmpde->clus) {
+      //Mark the source first. A cut before publication leaves just that
+      //name. Once both are visible, either can safely be removed first.
+      i=tmpde->user_data;
+      j=dv->drv_offset+i/16;
+      BlkRead(dv,sector,j,1);
+      e=&sector[i&15];
+      if (FATMoveShared(dv,e)) goto new_done;
+      tmpde->user_data2=(blks[n-1]-dv->drv_offset)*16+slots[n-1];
+      FATMoveMark(e,tmpde->user_data2);
+      BlkWrite(dv,sector,j,1);
+      FATMoveMark(&de[n-1],i);
     }
     i=0;
     while (i<n) {
@@ -821,7 +882,8 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
           if (*e->name!=0xE5 && *e->name!='.' && !(e->attr&RS_ATTR_VOL_ID) &&
               (del_dir || !(e->attr&RS_ATTR_DIR)) &&
               FAT32CDirFill(&name,e,dv->fat32_local_time_offset) &&
-              FilesFindMatch(name.name,files_find_mask,fuf_flags)) {
+              ((keep && !StrCmp(name.name,files_find_mask)) ||
+               (!keep && FilesFindMatch(name.name,files_find_mask,fuf_flags)))) {
             if (!(e->attr&RS_ATTR_DIR)) res++;
             if (print_msg) "Del %s\n",name.name;
             if (parts>i && last) {
@@ -832,7 +894,7 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
             for (j=0;j<=parts && j<=i;j++) *d.de[i-j].name=0xE5;
             BlkWrite(dv,d.de,d.blk,1);
             if (dv->root_blks) name.clus=e->clus_lo;
-            if (!keep) FAT32FreeClus(dv,name.clus);
+            if (!keep && !FATMoveShared(dv,e)) FAT32FreeClus(dv,name.clus);
           }
           parts=0;
           MemSet(&name,0,sizeof(CDirEntry));

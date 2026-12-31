@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
 is recorded, then the power goes after each write in turn: every file must be the old or the new one.
 ide: a disk on an old IDE controller fails a write, and must be heard. Run damaged separately for one VM.
+third: run separately for rename, gaps, RedSea allocation and cyclic EBRs.
 damaged: malformed folders, chains, FSInfo and a non-mirrored FAT32 volume.
 """
 import json
@@ -174,7 +175,11 @@ U0 Merge(U8 l)
   U8 *b=Pat(1024,1);
   Bool r=FALSE;
   if (f) {
-    r=FBlkWrite(f,b,0,1);
+    //An unbounded handle can now allocate on first write. It still
+    //must never use block zero or grow beyond the volume.
+    r=FBlkWrite(f,b,f->dv->size,1);
+    if (FBlkWrite(f,b,0,1) && (f->de.clus<=f->dv->data_area ||
+          f->de.clus>=f->dv->drv_offset+f->dv->size)) r=TRUE;
     FClose(f);
   }
   Say("RedSea: no write without room",!r);
@@ -637,6 +642,228 @@ def damaged(image, folder, say):
             say(a.read() == b.read(), "non-mirrored partition unchanged")
 
 
+THIRD = COMMON + r'''
+U0 ThirdFiles(U8 l)
+{
+  U8 *old=N(l,"OLD.BIN"),*newname=N(l,"NEW.BIN"),*buf=MAlloc(512);
+  CFile *f;
+  Bool ok;
+  Say("rename",FileMove(old,newname) && !FileFind(old) && FileFind(newname));
+  MemSet(buf,'W',512);
+  f=FOpen(N(l,"GAP.BIN"),"w+");
+  ok=f && FBlkWrite(f,buf,5);
+  if (f) FClose(f);
+  Say("extend past partial sector",ok);
+  f=FOpen(N(l,"PRE.BIN"),"w",6);
+  ok=f && FBlkWrite(f,buf,5);
+  if (f) FClose(f);
+  Say("skip preallocated blocks",ok);
+  Free(buf);
+}
+U0 ThirdMain()
+{
+  CDrv *dv,*red=NULL;
+  CHashExport *h;
+  Bool (*settype)(U8 l,I64 type);
+  U8 l,x=0,r=0;
+  I64 c,a,b;
+  Bool rejected=FALSE;
+  PCIWriteU16(0,1,1,4,PCIReadU16(0,1,1,4)|5);
+  PCIWriteU16(0,1,1,0x40,0x8000);
+  PCIWriteU16(0,1,1,0x42,0x8000);
+  blkdev.first_hd_drv_let='I';
+  MountIDEAuto;
+  for (l='I';l<='L';l++)
+    if ((dv=Let2Drv(l,FALSE)) && dv->bd->type==BDT_ATA) {
+      if (dv->drv_offset==@FAT@ && dv->fs_type==FSt_FAT32) x=l;
+      if (dv->drv_offset==@BAD@ && dv->fs_type==FSt_UNKNOWN) rejected=TRUE;
+      if (dv->drv_offset==@RED@ && dv->fs_type==FSt_REDSEA) {
+        r=l;
+        red=dv;
+      }
+    }
+  Say("invalid RedSea bitmap refused",rejected);
+  Say("primary and logical drives survived EBR cycle",x && r);
+  if (!x || !r) return;
+//The logical volume is one block shorter than its partition. No MBR
+//entry matches, so the format walker must also stop at the cycle.
+  h=HashFind("DrvTypeSet",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (h) {
+    settype=h->val;
+    Say("format walk terminated",!(*settype)(r,FSt_REDSEA));
+  } else Say("format walker available",FALSE);
+  ThirdFiles(x);
+  ThirdFiles(r);
+  Say("delete first side",Del(N(x,"A.BIN"))==1 && FileFind(N(x,"B.BIN")));
+  Say("delete second side",Del(N(x,"D.BIN"))==1 && FileFind(N(x,"C.BIN")));
+//A bogus extent just beyond the end must never enter the free list.
+  RedSeaFreeClus(red,red->drv_offset+red->size,1);
+  c=ClusAlloc(red,0,1,TRUE);
+  RedSeaFreeClus(red,c,1);
+  RedSeaFreeClus(red,c,1);
+  a=ClusAlloc(red,0,1,TRUE);
+  b=ClusAlloc(red,0,1,TRUE);
+  Say("free counted once",a!=b && a>red->data_area && b>red->data_area &&
+      a<red->drv_offset+red->size && b<red->drv_offset+red->size);
+  RedSeaFreeClus(red,a,1);
+  RedSeaFreeClus(red,b,1);
+}
+try
+  ThirdMain;
+catch {
+  Fs->catch_except=TRUE;
+  Say("unexpected exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+BAD_AT = RED_AT + RED_MB*2048
+
+
+def third_disk(path):
+    test_disk(path, False)
+    fat = f"{path}@@{FAT_AT*512}"
+    for name, data in (("OLD", b"O"*512), ("GAP", b"prefix"), ("A", b"A"*512), ("C", b"C"*512)):
+        sv.run("mcopy", "-i", fat, "-", f"::/{name}.BIN", data=data)
+    boot = block_at(path, FAT_AT)
+    table = FAT_AT + int.from_bytes(boot[14:16], "little")
+    root = table + 2*int.from_bytes(boot[36:40], "little")
+    slots = bytearray(block_at(path, root))
+    ebr = RED_AT-1024
+    top = RED_AT+4
+
+    def write(at, data):
+        f.seek(at*512)
+        f.write(data)
+
+    def part(kind, start, size):
+        return struct.pack("<4xB3xII", kind, start, size)
+
+    def red(name, cluster, size=512, attr=0x800):
+        return struct.pack("<H38sqqq", attr, name, cluster, size, 0)
+
+    with path.open("r+b") as f:
+        f.truncate((BAD_AT+8192)*512)
+        # Two interrupted moves. Exercise deletion from both sides independently.
+        for index, letter in enumerate((b"A", b"C")):
+            i = slots.index(letter + b"       BIN")
+            j = (6+index)*32
+            assert not slots[j] and not i % 32
+            slots[j:j+32] = slots[i:i+32]
+            slots[j] += 1
+            for here, peer in ((i, j), (j, i)):
+                struct.pack_into("<BI", slots, here+13, 0xe0+peer//32, root-FAT_AT)
+        slots[5*32] = 0xe5
+        write(root, slots)
+        gap = struct.unpack_from("<H", slots, slots.index(b"GAP     BIN")+26)[0]
+        write(root+gap-2, b"prefix" + b"!"*506)
+        assert struct.unpack_from("<H", slots, 4*32+26)[0] == 7
+        write(root+6, b"!"*(512*128))
+        mbr = bytearray(block_at(path, 0))
+        mbr[462:494] = part(0x88, BAD_AT, 8192) + part(15, ebr, BAD_AT-ebr)
+        write(0, mbr)
+        # The chain goes back on the disk (that is allowed) and only then points to itself.
+        write(ebr, bytes(446) + part(5, 2, 10) + bytes(48) + b"\x55\xaa")
+        write(ebr+2, bytes(446) + part(5, 1, 10) + bytes(48) + b"\x55\xaa")
+        write(ebr+1, bytes(446) + part(0x88, RED_AT-ebr-1, RED_MB*2048)
+              + part(5, 1, 10) + bytes(32) + b"\x55\xaa")
+        write(BAD_AT, struct.pack("<3xB4x5q462xH", 0x88, BAD_AT, 8192, BAD_AT+2, 1, 1, 0xaa55))
+        write(BAD_AT+1, b"\x03" + bytes(511))
+        write(BAD_AT+2, red(b".", BAD_AT+2, 512, 0x810) + red(b"..", BAD_AT+2, 0, 0x810) + bytes(384))
+        write(RED_AT, struct.pack("<3xB4x5q462xH", 0x88, RED_AT, RED_MB*2048-1, top, 3, 1, 0xaa55))
+        write(RED_AT+1, b"\x0f" + bytes(1535))
+        write(top, red(b".", top, 512, 0x810) + red(b"..", top, 0, 0x810)
+              + red(b"OLD.BIN", top+1) + red(b"GAP.BIN", top+2, 6) + bytes(256))
+        write(top+1, b"O"*512 + b"prefix" + b"!"*(512*128-6))
+        write(BAD_AT-1, b"!"*512)
+    return root, table, top
+
+
+def third_check(path, log, layout, say):
+    root, table, top = layout
+    fat = f"{path}@@{FAT_AT*512}"
+
+    def red_files():
+        data = block_at(path, top)
+        result = {}
+        for attr, name, at, size, _ in struct.iter_unpack("<H38sqqq", data):
+            if name[0] and not attr & 0x110:
+                assert top < at < BAD_AT and 0 <= size <= 3072
+                result[name.rstrip(b"\0").decode()] = b"".join(
+                    block_at(path, at+i) for i in range((size+511)//512))[:size]
+        return result
+
+    def read(name):
+        return sv.run("mtype", "-i", fat, "::/" + name, ok=False)
+
+    # Replay each metadata write, including the interval with both FAT names.
+    cuts = {root: 0, top: 0}
+    paired = False
+    with path.open("r+b") as disk, log.open("rb") as data:
+        for entry in pc.read_log(log, path.stat().st_size):
+            if entry.write:
+                data.seek(entry.offset)
+                disk.seek(entry.sector*512)
+                disk.write(data.read(entry.blocks*512))
+                disk.flush()
+                for at in cuts:
+                    if entry.sector <= at < entry.sector+entry.blocks:
+                        cuts[at] += 1
+                        get = read if at == root else red_files().get
+                        names = get("OLD.BIN"), get("NEW.BIN")
+                        assert b"O"*512 in names, (at, cuts[at])
+                        if at == root and all(names):
+                            slots = block_at(path, root)
+                            i, j = (slots.index(n + b"     BIN") for n in (b"OLD", b"NEW"))
+                            for here, peer in ((i, j), (j, i)):
+                                assert struct.unpack_from("<BI", slots, here+13) == (0xe0+peer//32, root-FAT_AT)
+                            paired = True
+    say(paired, "both FAT names carried matching move records")
+    say(all(cuts.values()), f"rename survived {sum(cuts.values())} directory writes")
+    for label, get in (("FAT", read), ("RedSea", red_files().get)):
+        say(not get("OLD.BIN") and get("NEW.BIN") == b"O"*512, label + " renamed bytes")
+        for name, prefix in (("GAP.BIN", b"prefix"), ("PRE.BIN", b"")):
+            say(get(name) == prefix.ljust(5*512, b"\0") + b"W"*512, label + " " + name)
+    slots = block_at(path, root)
+    for name, value in (("B.BIN", b"A"), ("C.BIN", b"C")):
+        pos = slots.index(name[0].encode() + b"       BIN")
+        c = struct.unpack_from("<H", slots, pos+26)[0]
+        link = struct.unpack_from("<I", block_at(path, table), c*4)[0]
+        say(link >= 0xffffff8 and read(name) == value*512, name + " still allocated")
+    say(block_at(path, BAD_AT-1) == b"!"*512, "block after volume unchanged")
+
+
+def third(image, folder, say):
+    work = ROOT / "build/vm"
+    work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="storage-third-", dir=work) as tmp:
+        base = Path(tmp)
+        program = THIRD.replace("@FAT@", str(FAT_AT)).replace("@RED@", str(RED_AT)).replace("@BAD@", str(BAD_AT))
+        raw, _ = boot_disk(image, base, program)
+        shutil.move(base / "vars.fd", folder / "vars.fd")
+        extra, log = base / "extra.raw", base / "writes.log"
+        layout = third_disk(extra)
+        overlay = base / "boot.qcow2"
+        sv.run("qemu-img", "create", "-f", "qcow2", "-F", "raw", "-b", raw, overlay)
+        drives = ["-device", "ahci,id=ah", "-drive", f"id=d,if=none,format=qcow2,cache=unsafe,file={overlay}",
+                  "-device", "ide-hd,drive=d,bus=ah.0,bootindex=1"]
+        drives += pc.qemu_args(extra, base / "extra.qcow2", log, "sata")
+
+        def answer():
+            view = base / "boot.raw"
+            sv.run("qemu-img", "convert", "-U", "-O", "raw", overlay, view)
+            return sv.run("mtype", "-i", f"{view}@@{sv.C*512}", "::/Home/StOut.TXT", ok=False).decode("latin-1")
+
+        text, _ = vm(folder, drives, 45, answer, "pc")
+        for line in text.splitlines():
+            if line != "END":
+                say(line.startswith("ok"), line[5:])
+        say("END\n" in text, "the program came to its end")
+        third_check(extra, log, layout, say)
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     names = sys.argv[2:] or ["files", "cut", "ide"]
@@ -654,7 +881,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")
