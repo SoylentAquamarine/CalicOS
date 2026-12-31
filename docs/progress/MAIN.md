@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 22:35)
+## Now (30 Dec 2026, 22:42)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -10,7 +10,8 @@
 - **In main since 22:08:** the first development window (17)
 - **In main since 22:28:** reports in plain words, codes under Details (19)
 - **In main since 22:35:** Undo on Ctrl+Z and unsaved text kept aside every minute, in the development window (17)
-- **Being built:** its file list at the left, and the output below the code
+- **In main since 22:42:** its file list at the left, and the output below the code
+- **Being built:** the music player's first part, sound handed over in pieces, with a repair for HD Audio
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
@@ -22,6 +23,13 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 22:42. Merged: files at the left, output below the code.** 25 of 25 start-up checks, UEFI, and both games' tests. In QEMU only. Of note 17 only one thing is left: a program that loops forever still stops the system, until ring 3.
+
+**30 Dec, 22:42. First part of the music player: a program can hand over sound in pieces while it plays.** A new test records what the sound card gets: 200,000 samples, every one there and in order, on AC97, ES1370, HD Audio and virtio. The full build is next.
+- *Fault found by it:* HD Audio never played in QEMU, though our lists said "Found". The driver didn't clear a flag that QEMU's card waits for. Repaired. The HP and the MacBook have HD Audio too, but whether they had this problem isn't known
+- *Choice:* our own MOD player instead of a translation of Micromod. The format is small, and borrowed C is paused
+- *A slip of mine:* a branch name was taken, so an edit landed in the main checkout. Moved before anything was committed
 
 **30 Dec, 22:35. Merged: unsaved text kept aside, Ctrl+Z is Undo** (development window). 25 of 25 start-up checks and UEFI. In QEMU only.
 
