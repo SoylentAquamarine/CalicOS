@@ -34,6 +34,16 @@ Everyone can read this file. No passwords, keys, or private things.
 - After the cache is written, a stick that refuses `START STOP UNIT` can still come out safely. That shouldn't count as a failure
 - If something really has a file open there, say which program, and offer to try again
 
+**50. The pointer jerks when it moves slowly.** *Steve, 31 Dec 15:09, on a machine with 0.1.4:* "The mouse is very jerky at slow speeds. I think it got worse actually. It moves very fast now, and I like that because it was super slow always." So note 28 isn't finished. Core. He was asked which computer it is, and whether with a mouse or the trackpad; look for the answer here.
+- **Keep the fast part as it is.** Only the slow part changes
+- *To check first, not proven:*
+   - **Which way do the movements come in?** The MacBook's trackpad was still in its mouse mode the last time it was looked at. Then the new trackpad curve (`TpPoint`) isn't used at all, and its reports go through `MsHardHndlr` as an ordinary mouse, in whole steps. Log on the MacBook which of the two it is
+   - **The speed setting he already had.** The curve multiplies with it (`ms_grid.x_speed`, `ms_hard.scale`). If he turned it up because the pointer was slow before, one slow step is now several pixels. That is jerky when slow and very fast when fast, just as he says
+   - The smoothing for slow fingers takes 0.4 of the new and 0.6 of the old, and `TP_START` holds back the first 28 units. Both can feel like sticking and then jumping
+   - How evenly the reports come and the pictures are drawn on the real machine, not only how many a second
+- **The aim:** a slow movement goes one pixel at a time, whatever the speed setting. So the setting changes the fast end, not the slowest step. A mouse with fine steps can go below 1 for slow movements
+- **Measure it with real movements:** record his slow movements on that machine as numbers, not on the screen, and play them back in QEMU before and after
+
 **46. The cat grabs the edge of a window and pulls itself up.** *Steve, 31 Dec 14:57:* from the taskbar to the bottom of a window, "it doesn't do leaping as well. It should jump and grab with its front legs and sometimes swing and scramble and sometimes get purchase quickly. That is an opportunity to have a little bit of extra animation, to have the cat seeking purchase sometimes and establishing a good foothold other times." For fun, after the bigger work. The rest of the cat stays as it is.
 - **The leap:** a crouch, then a real jump in an arc, front legs stretched out to the window's bottom edge
 - **It holds on with its front paws,** the body hanging below. Then one of these, by chance:
@@ -246,7 +256,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Done
 
-**28. A pointer that goes where the finger goes.** Done, 31 Dec 13:47, in main and on the HP. A slow finger or mouse moves it one pixel at a time, a quick swipe crosses the screen, and it is drawn about 105 times a second. Mouse and trackpad have a speed each. **Still to try:** Steve on the MacBook (updated 14:58), and a mouse on the HP. The curve may need tuning.
+**28. A pointer that goes where the finger goes.** Done, 31 Dec 13:47, in main and on the HP. A slow finger or mouse moves it one pixel at a time, a quick swipe crosses the screen, and it is drawn about 105 times a second. Mouse and trackpad have a speed each. **Still to try:** Steve on the MacBook (updated 14:58), and a mouse on the HP. The curve may need tuning. **Not finished after all: see note 50.**
 
 **42. The Start menu lifts the cat up.** Done, 31 Dec 13:17, in main. The cat rides up on the menu and comes down when it closes. Seen in pictures from QEMU, not on the machines yet.
 
