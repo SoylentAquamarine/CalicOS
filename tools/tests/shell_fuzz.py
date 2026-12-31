@@ -211,6 +211,7 @@ U0 FzMods()
   good=MStrPrint("taken %d refused %d added %d of %d\n",took,no,more,MODS);
   FileWrite("::/Home/MODS.TXT",good,StrLen(good));
 }
+CTask *fz_task=NULL;
 U0 FzSpy(I64)
 {//What every window says, for when it gets stuck
   CTask *t;
@@ -219,6 +220,7 @@ U0 FzSpy(I64)
   I64 z,bp;
   while (TRUE) {
     Sleep(5000);
+    if (TaskValidate(fz_task) && sys_focus_task!=fz_task) WinToTop(fz_task);	//Ctrl-Alt-C goes to the window in front
     o=DocNew;
     DocPrint(o,"%T, %d s\n",Now,cnts.jiffies/JIFFY_FREQ);
     t=Fs->next_task;
@@ -356,6 +358,7 @@ U0 FzGo()
 {
   I64 i,r,z,t0;
   U8 *st,*b;
+  fz_task=Fs;
   Spawn(&FzSpy,NULL,"Spy");
   FzSyms;
   FIND
@@ -467,7 +470,7 @@ FzGo;
         vm.stdin.write(text.encode() + b"\n")
         vm.stdin.flush()
     try:
-        last, seen = time.time() + 40, ""
+        last, seen, keys, pressed = time.time() + 40, "", 0, 0
         while time.time() < last + 40 and not get("END"):  # nothing new for 40 s: it hangs
             for _ in range(4):
                 say_vm("info status")
@@ -475,7 +478,12 @@ FzGo;
             now = sv.run("mdir", "-b", "-i", c, "::/Home", ok=False).decode("latin-1")
             now = "".join(sorted(x for x in now.split() if re.search(r"/[SOR]\d+\.TXT|MODS|FIND|FULL", x)))
             if now != seen:
-                seen, last = now, max(last, time.time())
+                seen, last, keys = now, max(last, time.time()), 0
+            elif seen and keys < 2 and not get(f"R{len(batches)-1}") and time.time() > last + 12 + 10*keys:
+                # A program that goes in circles in ring 3 is no crash, if a person can stop it
+                say_vm("sendkey ctrl-alt-c")
+                keys += 1
+                pressed += 1
         say_vm(f"screendump {folder}/end.ppm")
         if not get("END"):  # where is it? See SYMS.TXT and monitor.txt
             say_vm("info registers -a")
@@ -505,6 +513,8 @@ FzGo;
             continue
         print("ok  " if r else "FAIL", f"batch {i}, {len(lines)} lines: {r or 'did not end'};",
               f"{out.count('Stopped')} stopped, {out.count('ERROR')} errors")
+    if pressed:
+        print(f"     Ctrl-Alt-C pressed {pressed} times: a line went in circles")
     mods, end = get("MODS").strip(), get("END")
     print("ok  " if mods else "FAIL", "damaged modules:", mods or "did not end")
     full = get("FULL")
