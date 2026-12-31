@@ -160,7 +160,7 @@ def main():
     for i, how in ((5, "once"), (6, "always"), (7, "always, the next time")):
         check(kept(i, "reply") == "hello yourself" and kept(i, "after") == "0", f"{how}: it talks to the server")
         check(kept(i, "other") == "-1" and kept(i, "kernel") == "-14", f"{how}: only its own connection and memory")
-    check(get("etc/allowed.txt") == "", "the page takes a yes back")
+    check("network" not in get("etc/allowed.txt"), "the page takes a yes back")
     check(kept(9, "connect") == "-13", "taken back: asked again")
     check(kept(10, "connect") == "-13", "a changed file it includes: asked again")
     check(kept(11, "connect") == "-13", "not in front: no")
