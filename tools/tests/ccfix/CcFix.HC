@@ -161,6 +161,7 @@ Cmp("C:/Temp/CcFixB.HC",,"C:/Temp/CfB.BIN");
 //--------------------------------------------------------------------- 6. steps and casts
 #include "C:/Temp/CcStep.HC";
 #include "C:/Temp/CcAsm.HC";
+#include "C:/Temp/CcCatch.HC";
 "CF ok registers: R14\n";
 #define CR_REG R14
 #include "C:/Temp/CcReg.HC";

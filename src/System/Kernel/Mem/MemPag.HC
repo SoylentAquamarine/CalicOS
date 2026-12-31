@@ -16,7 +16,7 @@ It might give you more than you asked for.
 Return: NULL if out of memory.
 */
   CMemBlk *res=NULL,*m;
-  I64 i;
+  I64 i,j;
   if (!bp) bp=sys_code_bp;
   PUSHFD
   CLI
@@ -27,7 +27,7 @@ Return: NULL if out of memory.
       bp->free_pag_hash[pags]=res->next;
       goto at_done;
     }
-    i=Bsr(MEM_FREE_PAG_HASH_SIZE)+1;
+    i=Bsr(MEM_FREE_PAG_HASH_SIZE-MEM_EXTRA_HASH2_PAGS)-1; //The first with blocks in it, after ++i
   } else {
 //We'll now round-up to a power of two.
     //There is some overhead on allocations and
@@ -42,18 +42,32 @@ Return: NULL if out of memory.
       goto at_done;
     }
   }
+at_again:
   m=&bp->mem_free_lst;
   while (TRUE) {
     if (!(res=m->next)) {
 //We're probably out of luck, but lets search for a
-      //freed larger size block... and, screw-it, return the whole thing.
+      //freed larger size block. It goes back to the list, and the loop above takes
+      //what is needed off its end. The whole block for a small request once left the
+      //system without any memory while 48 MB were free.
       do {
 	if (res=bp->free_pag_hash2[++i]) {
-	  pags=1<<i+MEM_EXTRA_HASH2_PAGS;
 	  bp->free_pag_hash2[i]=res->next;
-	  goto at_done;
+	  res->next=NULL;
+	  m->next=res;
+	  break;
 	}
       } while (i<64-MEM_PAG_BITS-1);
+      if (res) goto at_again;
+//Last, freed small blocks of other sizes. 12 MB could be free in them and a small request
+      //still got nothing.
+      for (j=pags+1;j<MEM_FREE_PAG_HASH_SIZE;j++)
+	if (res=bp->free_pag_hash[j]) {
+	  bp->free_pag_hash[j]=res->next;
+	  res->next=NULL;
+	  m->next=res;
+	  goto at_again;
+	}
       pags=0;
       res=NULL; //Out of memory
       goto at_done2;
@@ -119,6 +133,11 @@ Return: NULL if out of memory.
   CMemBlk *res;
   I64 threshold,cnt,size;
   CMemUnused *uum,**_uum,**_ptr;
+//The last 1/256 is for Adam: once a program had taken every byte, the next thing the system
+  //itself needed was an exception nobody caught, and everything stopped.
+  if (hc->mem_task!=adam_task &&
+	hc->bp->alloced_u8s-hc->bp->used_u8s-pags<<MEM_PAG_BITS<hc->bp->alloced_u8s>>8)
+    return NULL;
   if (res=MemPagAlloc(pags,hc->bp)) {
     QueIns(res,hc->last_mem_blk);
     res->mb_signature=MBS_USED_SIGNATURE_VAL;

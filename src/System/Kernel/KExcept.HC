@@ -71,6 +71,7 @@ U0 SysTry(U8 *catch_start,U8 *untry_start)
   tmpt->rsp=rbp(U8 *)+sizeof(CTryStk);
   tmpt->rbp=*rbp;
   tmpt->rflags=GetRFlags;
+  tmpt->busy=FALSE;
   SaveExceptRegs(tmpt);
   QueIns(tmpt,Fs->last_except);
 }
@@ -99,6 +100,15 @@ U0 throw(I64 ch=0,Bool no_log=FALSE)
 	  Fs->except_callers[4],Fs->except_callers[5],Fs->except_callers[6],
 	  Fs->except_callers[7]);
   while (Fs->next_except!=&Fs->next_except) {
+    tmpt=Fs->last_except;
+    if (tmpt->busy) {
+//The catch's own code threw: on to the one outside it. It was called again and again
+      //once, each time deeper, until the stack ran through the page tables.
+      QueRem(tmpt);
+      Free(tmpt);
+      goto th_next;
+    }
+    tmpt->busy=TRUE;
     TestExcept;
     if (Fs->catch_except)
       TakeExcept;
@@ -106,6 +116,7 @@ U0 throw(I64 ch=0,Bool no_log=FALSE)
     tmpt=Fs->last_except;
     QueRem(tmpt);
     Free(tmpt);
+th_next:
   }
   was_raw=Raw(ON);
   PutExcept(FALSE);
