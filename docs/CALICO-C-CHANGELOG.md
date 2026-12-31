@@ -9,6 +9,8 @@
   lists places that hold a whole 64-bit address on their own (`IET_ABS_ADDR64`, 26), after
   `IET_ABS_ADDR` (20). Files compiled without the option are as before.
 - **`OPTf_NO_EXE`** (0x27): a source can't have `#exe`. The compiler runs in ring 0, so `#exe` would too.
+  It can include only sources (`.HC`, `.HH`) in its own folder and below, no `BINFILE`, and its document commands
+  may hold only numbers and texts.
 - **Only constants where the compiler works something out**, with `OPTf_HIGH_ADDR`: sizes of arrays, `case`,
   `#if`, default arguments. A call, a memory access or a division by zero there is an error instead of
   code that runs in the compiler. The divisor must be a sum of constants that isn't 0 or -1. A starting value of a global that isn't constant is still allowed: the
