@@ -85,6 +85,15 @@ Everyone can read this file. No passwords, keys, or private things.
 - After the cache is written, a stick that refuses `START STOP UNIT` can still come out safely. That shouldn't count as a failure
 - If something really has a file open there, say which program, and offer to try again
 
+**57. The MacBook doesn't notice when a stick is pulled out.** *Steve, 31 Dec 16:16:* "I pulled the USB drive out of the Macintosh and the USB icons didn't disappear from the desktop." Core (9a), not the look of it: the system believes that a disk is there which is gone. After the work that runs now.
+- *Read in the source, fits what he saw:* `UsbHotPlug` in `DskUsb.HC` looks only at xHCI ports. Its own comment says "Not yet: devices plugged into a hub's ports, and EHCI/OHCI/UHCI controllers". The 2009 MacBook has only the older kind, and the notice that a stick doesn't answer (`dead`) doesn't take its letters away
+- **Wanted, on the older controllers and on hubs too:** pulled out, its letters, icons and tray icon are gone within a second or two. Plugged in, it appears, with the first stick or another one. Its cache is thrown away, so that nothing meant for the old stick is ever written to a new one
+- **Pulled out without Eject:** nothing hangs, a program that was using it gets an error, and one line says that it wasn't ejected
+- His keyboard and trackpad hang on the same kind of controller: looking at the ports must not disturb them. No USB control transfers over SSH on the Mac. Test in QEMU with EHCI, OHCI and UHCI and with a hub, pulling in the middle of a write
+- Goes with note 49. Look first whether the stick that wouldn't eject was this one
+
+*Also:* your list of what waits for Steve says that the new start-up loader needs his yes. **He gave it at 15:07, see note 48.** It holds with the conditions there.
+
 **50. The pointer jerks when it moves slowly. NOT NOW: GUI, after the core.** *Steve, 31 Dec 15:32:* "Take away the jerky pointer on the MacBook. It says that that's its main work, and I don't want that to take over." **If you are on it, stop,** push what is there to its branch with a few lines about where it stands, and go back to the core. *Steve, 31 Dec 15:09, on a machine with 0.1.4:* "The mouse is very jerky at slow speeds. I think it got worse actually. It moves very fast now, and I like that because it was super slow always." So note 28 isn't finished. **It is the trackpad on the MacBook** (15:11).
 - **Keep the fast part as it is.** Only the slow part changes
 - *To check first, not proven:*
