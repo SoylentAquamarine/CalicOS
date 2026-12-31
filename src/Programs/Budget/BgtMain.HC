@@ -74,8 +74,8 @@ CBgtEntry *BgtPage(I64 pos,I64 rows)
   I64 i=0,top=pos/rows*rows;
   F64 balance=0;
   DocClear;
-  "$$WW,0$$Budget   %s   n new   Enter edit   c copy   p repeat   t template   Ctrl-Y delete\n"
-  "a accounts   v view   Esc save   Shift-Esc discard\n",view_acct;
+  "$$WW,0$$Budget   %s   n new   Enter edit   c copy   p repeat   t template\n"
+  "Ctrl-Y delete   a accounts   v view   Esc save   Shift-Esc discard\n",view_acct;
   "   Date       From     To       Balance    Amount   Description\n";
   while (e!=&b_head && i<top+rows) {
     if (!StrCmp(view_acct,e->credit)) balance-=e->amount;

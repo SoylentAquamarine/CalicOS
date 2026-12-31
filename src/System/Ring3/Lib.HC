@@ -313,6 +313,11 @@ U0 Panic(U8 *msg=NULL,I64 msg_num=0,Bool panic=TRUE)
 #include "::/System/Kernel/KMathB"
 #include "::/System/Kernel/KDataTypes"
 #include "::/System/Kernel/KDate"
+extern CDate R3Now();
+CDate Now()
+{//KDate's reads the clock itself, which only the system may. Before StrScan: Str2Date("*") is today
+  return R3Now;
+}
 #include "::/System/Kernel/StrPrint"
 #include "::/System/Kernel/KExcept"
 #include "::/System/Kernel/QSort"

@@ -121,6 +121,7 @@ def play(image, out, name, ring0):
 
     shots = []
     restarted = False
+    saved = ""
     turned = False
 
     def shot():
@@ -143,10 +144,9 @@ def play(image, out, name, ring0):
             restarted = "vmprobe" in saved and "42.00" in saved and "fault " not in saved
             wait(3)
         elif path == MODELS:
-            press("ret", "ret")  # Man, default dimensions
+            press("spc", "spc")  # Man, default dimensions. A list takes Space
             for color in (1, 2, 6, 0):
-                press(*(["down"] * color), "ret")
-            press("spc")  # Stop the automatic spin before comparing views
+                press(*(["down"] * color), "spc")
             shot()
             press("right", "right", "right")
         elif path == QUIZ:
@@ -164,7 +164,7 @@ def play(image, out, name, ring0):
         wait(1)
         shot()
         if path == MODELS:
-            press("ret", "ret")  # Insert the mesh, then decline another
+            press("ret", "spc")  # Insert the mesh, then decline another
             wait(3, lambda: get("END"))
         # BlackDiamond drops keys that arrive with Shift, so send only Esc there.
         for _ in range(2):
@@ -214,7 +214,7 @@ def play(image, out, name, ring0):
         pass
     shutil.rmtree(folder)
     (out / f"{name}.txt").write_text(doc)
-    fault = re.search(r"fault (\d+) at (\w+), address (\w+)", doc)
+    fault = re.search(r"fault (\d+) at (\w+), address (\w+)", saved + doc)
     if fault:
         return name, f"{fault[0]}: {where(symbols, int(fault[2], 16))}"
     bad = re.search(r"ERROR:|can't start|Not there for programs[^\n]*", doc)
