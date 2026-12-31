@@ -27,7 +27,21 @@ Steve said yes on 31 December 2026, 15:16: "Let's not advertise that page yet." 
 - **Started once from the uploaded file,** downloaded again, in QEMU with UEFI and BIOS
 - Everything in it may be passed on, and [THIRD-PARTY.md](../THIRD-PARTY.md) is in the image
 
-**No version without its image and its change log** (Steve, 15:17): "Anything that's declared a version, then it has to be released as a downloadable image. I want you to have the change log. List what's in it, any changes, what's fixed in this new version." Starts with 0.1.5. The order: tests passed, change log written, image made and checked, number goes up, release uploaded. If one of them is missing, it stays a build.
+**No version without its image and its change log** (Steve, 15:17): "Anything that's declared a version, then it has to be released as a downloadable image. I want you to have the change log. List what's in it, any changes, what's fixed in this new version." Starts with 0.1.5. The order: tests passed, change log written, numbers, help and documents line up, image made and checked, number goes up, release uploaded. If one of them is missing, it stays a build.
+
+### Everything says the same
+
+Steve, 31 December 2026, 15:21, after Control Panel > About on the MacBook said 0.1.0 while it runs 0.1.4: "When you declare a version, then it has to be up to speed, and all of the numbers and all of the documents and all the help files have to line up right. Make sure that that's one of the things that is verified before it declares a version number."
+
+**So a version isn't declared until this is checked,** on the finished image, by a test that stops the release when something is off:
+
+- **The number, everywhere:** About, the start-up picture and text, the welcome and start pages, the help, the updater, `ssh`, the README and the web page, and the change log. **It is written in one place, and all the others take it from there.** Today it stands by itself in about ten places in the system (`KMain.HC`, `KEnd.HC`, `HomeSys.HC`, `ADefine.HC`, `DskNVMe.HC`, `Start.DD`, `Welcome.DD` and others). While it is a build and not a version, they say that: "0.1.4, build 5"
+- **The help files:** every change that a person can notice changes its help page in the same merge. Before a version, go through the change log line by line: is it in the help, and is it right? The other way round too: does the help describe something that is gone or has another name or key?
+- **Every link in the help opens something,** each menu entry and key named there exists, and nothing calls a thing by its old name
+- **The documents:** README, web page, [HARDWARE.md](HARDWARE.md), [RECORDS.md](RECORDS.md) and what the roadmap calls done
+- **Looked at on both machines after the update,** over the network: a picture of About, and the number read from the running system
+
+TempleOS 5.03 stays where it says what CalicOS is based on.
 
 ### The change log
 
