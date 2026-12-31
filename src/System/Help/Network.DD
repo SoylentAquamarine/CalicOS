@@ -53,7 +53,7 @@ $FG,2$SshMyKey;$FG$
 Your key for logging in. The first time it is made. The line it shows belongs on the other computer.
 
 $FG,2$Ssh("user@address");$FG$
-A terminal there, in this window. $FG,2$exit$FG$ ends it. Ctrl-Alt-C hangs up. Shift-PageUp looks back.
+A terminal there, in this window. $FG,2$exit$FG$ ends it. Ctrl-Alt-C hangs up. Shift and Page Up look back.
 
 $FG,2$SshRun("user@address","ls");$FG$
 One command, and its answer.
