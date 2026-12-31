@@ -33,8 +33,10 @@ It writes `ssh/Keys.HC` (git-ignored, **secret**), which only a `KEYS=1` build c
 | File | What |
 |---|---|
 | `Crypto.HC` | SHA-256, SHA-512, X25519, Ed25519 (after TweetNaCl, public domain), ChaCha20, Poly1305 |
-| `Ssh.HC` | The server: packets, key exchange, login, one session channel, running Calico C |
+| `SshPkt.HC` | Packets: packing, sealing and checking them. The server and the client both use it |
+| `Ssh.HC` | The server: key exchange, login, one session channel, running Calico C |
 | `MakeSsh.HC` | Loads Keys, Crypto and Ssh into Adam. `src/System/StartUp/NetBoot.HC` runs it and starts the server after the network is up |
+| `SshOut.HC`, `SshTerm.HC`, `MakeSshOut.HC` | The client, to work on another computer: see [CLIENT.md](CLIENT.md) |
 | `CryptoTest.HC` | Fixed inputs, results as hex. `tools/ssh-vectors.py` checks them against Python's `cryptography` |
 
 ## Tested (26 December 2026, QEMU)

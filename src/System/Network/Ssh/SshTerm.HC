@@ -173,6 +173,8 @@ I64 VtGlyphOf(I64 u)
     case 0xA8:	 return '"';
     case 0x2039: return '<';
     case 0x2022: return 249;
+    case 0x25BD: return 'v';	//htop's sign for the sorted column
+    case 0x25B3: return '^';
     case 0x3B2:	 return 225;	//Greek beta: the sharp s looks like it
     case 0x20AC: return 'E';
     case 0xA9:	 return 'c';

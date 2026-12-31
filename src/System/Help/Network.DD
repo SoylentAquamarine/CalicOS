@@ -47,6 +47,21 @@ $FG,5$Log in from another computer$FG$
 
 If your CalicOS was made with SSH keys, another computer in the same home network can log in with ssh. It has full control, like a terminal at the keyboard. There are no passwords, only keys. $FG,2$SshRep;$FG$ shows whether it is on and what happened, $FG,2$SshStop;$FG$ turns it off until the next start.
 
+$FG,5$Work on another computer$FG$
+
+$FG,2$SshMyKey;$FG$
+Your key for logging in. The first time it is made. The line it shows belongs on the other computer.
+
+$FG,2$Ssh("user@address");$FG$
+A terminal there, in this window. $FG,2$exit$FG$ ends it. Ctrl-Alt-C hangs up. Shift-PageUp looks back.
+
+$FG,2$SshRun("user@address","ls");$FG$
+One command, and its answer.
+
+$FG,2$SshGet("user@address","there.txt","C:/Home/Here.TXT");$FG$
+$FG,2$SshPut("user@address","C:/Home/Here.TXT","there.txt");$FG$
+Copy a file from there, or to there.
+
 $FG,5$In your own programs$FG$
 
 $FG,2$I64 c=TCPConnect("test.temple",80);$FG$
