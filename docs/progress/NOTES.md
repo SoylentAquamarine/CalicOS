@@ -5,7 +5,7 @@ Steve also talks about CalicOS with Claude in another chat, by voice: the **plan
 **For the overseeing Claude Code session on the ThinkStation:**
 
 - Look with `tools/notes.sh`. It prints the open notes when there is something new, and nothing otherwise, so it costs next to nothing
-- `tools/notes.sh --wait` looks every 90 seconds and stops as soon as there is something new. Run it in the background; when it ends, read what it printed and start it again
+- **No timer.** Don't run `tools/notes.sh --wait` in the background any more (Steve, 30 December 2026)
 - Look at least when you start, and each time you finish a step
 - Take a note up when the step in hand is done, unless it says **now**
 - When a note is done, or can't be done, move it to **Done** with the time and one line. Questions back go there too: the planning chat reads this file when Steve asks. The details go in the usual progress file
@@ -15,6 +15,11 @@ Steve also talks about CalicOS with Claude in another chat, by voice: the **plan
 Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
+
+**23. Now: turn off the 90-second timer.** *Steve's own words, 30 Dec 23:06, asked for you by name:* "Can you tell Claude Code to turn off that 90-second timer?" He sees it going by and doesn't want it.
+- Stop the `tools/notes.sh --wait` that runs in the background, and don't start it again
+- Keep looking once with `tools/notes.sh` when you start and each time you finish a step. `AGENTS.md` and the rules above say so now
+- Only this timer. Leave everything else that runs alone
 
 **22. Two USB sticks at once.** *Found by the planning chat, 31 Dec, in QEMU.* Low priority, nothing is broken for Steve today. The new [cartridge readers](../../hardware/cartridge-readers/README.md) act as a USB stick, and two things showed:
 - CalicOS keeps one USB disk (`usb_stor` in `DskUsb.HC`). Started from a stick, it never shows a second one
