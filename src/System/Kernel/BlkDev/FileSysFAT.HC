@@ -515,6 +515,32 @@ Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
   return FATLookup(dv,cur_dir_clus,name,_res,fuf_flags,NULL);
 }
 
+Bool FAT32Hide(CDrv *dv,U8 *cur_dir,U8 *name,Bool on)
+{//Only this one bit of the entry changes. Not its date either.
+  CDirEntry de;
+  CFAT32DirEntry sector[16],*e;
+  I64 slot,blk,c;
+  Bool res=FALSE,unlock=FALSE;
+  if (dv->fat_no_mirror) return FALSE;
+  try {
+    unlock=DrvLock(dv);
+    c=Name2DirClus(dv,cur_dir);
+    if (FATLookup(dv,c,name,&de,0,&slot)) {
+      blk=dv->drv_offset+slot/16;
+      BlkRead(dv,sector,blk,1);
+      e=&sector[slot&15];
+      if (ToBool(e->attr&RS_ATTR_HIDDEN)!=on) {
+	e->attr^=RS_ATTR_HIDDEN;
+	BlkWrite(dv,sector,blk,1);
+      }
+      res=TRUE;
+    }
+    if (unlock) DrvUnlock(dv);
+  } catch
+    if (unlock) DrvUnlock(dv);
+  return res;
+}
+
 U8 *FAT32FileRead(CDrv *dv,U8 *cur_dir,U8 *filename,I64 *_size,I64 *_attr)
 {
   U8 *buf=NULL;
@@ -777,7 +803,7 @@ new_replace:
                 e->clus_lo=de[n-1].clus_lo;
                 e->clus_hi=de[n-1].clus_hi;
                 e->size=de[n-1].size;
-                e->attr=de[n-1].attr;
+                e->attr=de[n-1].attr|e->attr&RS_ATTR_HIDDEN;	//Saving doesn't show it again: FileHide does
                 e->WrtTime=de[n-1].WrtTime;
                 e->WrtDate=de[n-1].WrtDate;
                 BlkWrite(dv,d.de,d.blk,1);

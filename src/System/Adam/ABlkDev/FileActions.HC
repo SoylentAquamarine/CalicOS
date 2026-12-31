@@ -96,6 +96,26 @@ Bool FMEqualFiles(U8 *src,U8 *dst)
   return ok;
 }
 
+U0 FMHideLike(U8 *src,U8 *dst)
+{//A copied folder is hidden if the first one is. Files take the mark along by themselves.
+  CDirEntry de;
+  Bool (*hide)(U8 *name,Bool on)=FMKernelFun("FileHide");
+  if (!hide || !FileFind(src,&de)) return;
+  Free(de.full_name);
+  if (de.attr&RS_ATTR_HIDDEN) (*hide)(dst,TRUE);
+}
+
+I64 FMHiddenIn(CDirEntry *p)
+{//How many hidden files and folders are in this tree?
+  I64 n=0;
+  while (p) {
+    if (p->attr&RS_ATTR_HIDDEN) n++;
+    n+=FMHiddenIn(p->sub);
+    p=p->next;
+  }
+  return n;
+}
+
 Bool FMCopyEntry(U8 *src,U8 *dst,Bool dir,Bool verify)
 {
   CDirEntry *head,*p;
@@ -109,8 +129,10 @@ Bool FMCopyEntry(U8 *src,U8 *dst,Bool dir,Bool verify)
     if (dir) {
       if (!FMConfirm("Merge into",dst)) return FALSE;
     } else if (!FMConfirm("Overwrite",dst)) return FALSE;
-  } else if (dir && !DirMk(dst))
-    return FALSE;
+  } else if (dir) {
+    if (!DirMk(dst)) return FALSE;
+    FMHideLike(src,dst);
+  }
   if (!dir) {
     if (!CopySingle(src,dst)) return FALSE;
     if (verify) return FMEqualFiles(src,dst);
@@ -211,8 +233,9 @@ Bool FMTransfer(U8 *src,U8 *dst,Bool move)
 U0 FMRemove(U8 *path,Bool dir,Bool for_good=FALSE)
 {//Into the Recycle Bin, or for_good after a question.
   Bool old;
-  I64 why;
-  U8 *verb="Delete for good:";
+  I64 why,n;
+  U8 *verb="Delete for good:",*st;
+  CDirEntry *head;
   if (StrLen(path)<=3 || StrOcc(path,';') || !FMWriteCheck(path)) return;
   if (!FMLeafOK(StrLastOcc(path,"/")+1)) {
     PopUpOk("Unsafe deletion mask.");
@@ -231,13 +254,24 @@ U0 FMRemove(U8 *path,Bool dir,Bool for_good=FALSE)
     if (why==BIN_NO_FAT) verb="This drive has no Recycle Bin. Delete for good:";
     else verb="The Recycle Bin can't take it, is the drive full? Delete for good:";
   }
-  if (FMConfirm(verb,path)) {
+  n=0;
+  if (dir) {
+    st=FMJoin(path,"*");
+    head=FilesFind(st,FUF_RECURSE);
+    n=FMHiddenIn(head);
+    DirTreeDel(head);
+    Free(st);
+  }
+  if (n) st=MStrPrint("Hidden files inside: %d. %s",n,verb);
+  else st=StrNew(verb);
+  if (FMConfirm(st,path)) {
     old=Silent;
     if (dir) DelTree(path);
     else Del(path);
     Silent(old);
     if (FileFind(path)) PopUpOk("Could not remove the entire selection.");
   }
+  Free(st);
 }
 
 U0 FMNameDialog(U8 *dir,CDirEntry *source=NULL)

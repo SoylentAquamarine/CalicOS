@@ -123,6 +123,16 @@ public Bool Move(U8 *f1,U8 *f2)
 
 public I64 copy_tree_errs=0;	//Files and folders the last CopyTree could not copy
 
+U0 TreeHide(U8 *dir)
+{//By name: the build's first stage runs on a kernel without it
+  CHashExport *e=HashFind("FileHide",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  CHashFun *f=HashFind("FileHide",Fs->hash_table,HTT_FUN);
+  Bool (*hide)(U8 *name,Bool on)=NULL;
+  if (e) hide=e->val;
+  else if (f && !Bt(&f->flags,Cf_EXTERN)) hide=f->exe_addr;
+  if (hide) (*hide)(dir,TRUE);
+}
+
 I64 CopyTree2(CDirEntry *tmpde,I64 src_dir_len,I64 dst_dir_len,U8 *dst_dir)
 {
   U8 *st;
@@ -134,6 +144,7 @@ I64 CopyTree2(CDirEntry *tmpde,I64 src_dir_len,I64 dst_dir_len,U8 *dst_dir)
     if (tmpde->attr & RS_ATTR_DIR) {
       if (!DirMk(st,LinkedLstCnt(tmpde->sub)) && !FileFind(st,,FUF_JUST_DIRS))
 	copy_tree_errs++;
+      if (tmpde->attr&RS_ATTR_HIDDEN) TreeHide(st);
       res+=CopyTree2(tmpde->sub,src_dir_len,dst_dir_len,dst_dir);
     } else
       if (CopySingle(tmpde->full_name,st))
