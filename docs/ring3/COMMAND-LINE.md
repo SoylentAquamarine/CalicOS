@@ -1,6 +1,6 @@
 # The command line in ring 3
 
-Plan, 31 December 2026. Nothing of this is built yet. It is step 5 of [Old programs without a legacy mode](../PROTECTION.md#old-programs-without-a-legacy-mode).
+Plan, 31 December 2026. The first two steps work in QEMU: `R3Shell;` opens one, `exit` ends it. It is step 5 of [Old programs without a legacy mode](../PROTECTION.md#old-programs-without-a-legacy-mode).
 
 **What must stay:** you type a line of Calico C and it runs. A variable, a function or a class from one line is there on the next. `#include "File"` works. Up-arrow, completion and help work as now.
 
@@ -34,15 +34,15 @@ What any ring 3 program may do, with a person who types in the place of a source
 
 ## Order
 
-1. [ ] The loader: a second module in a running program, names from the first. Test with two files, and with damaged ones
-2. [ ] The compiler: keep the names of a window from line to line
-3. [ ] The loop and the window: type, run, print, go on after a mistake
+1. [x] The loader: a second module in a running program, names from the first (`R3LoadMore`). Not tested with damaged files yet
+2. [x] The compiler: keep the names of a window from line to line (`cmp_keep`, `CmpNamesKeep`). Test: `tools/tests/shell_vm.py`, 30 lines
+3. [ ] The loop and the window: type, run, print, go on after a mistake. An exception ends only its line; a fault or Ctrl-Alt-C still ends the whole program. A sum doesn't print its answer yet
 4. [ ] `#include`, completion, help
 5. [ ] Reading folders and files, then changing them
 6. [ ] The compiler for programs that compile while they run (To The Front): the same modules
 7. [ ] Attack it
 
-## To find out first
+## Found out
 
-- How long a line takes from Enter to the answer. A program compiles the whole library each time; a line must not
-- Whether the compiler's list of names can be kept whole between two compilations. It belongs to the task that compiles and is thrown away at the end
+- **How long a line takes:** about 6 ms, and 0.2 s to open the window (QEMU on the ThinkStation, 31 December 2026)
+- **The compiler's names** can be kept: each line has its own table in front of the older ones. A function made again is a new one for the lines after it; lines before it go on with the old one
