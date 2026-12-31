@@ -281,6 +281,7 @@ public I64 AdamFile(U8 *filename,Bool warn_ext=TRUE)
   return res;
 }
 
+#define PW_PROGS	"Eyes\0Logic\0Span\0Strut\0TimeClock\0"	//Of C:/Programs
 public Bool ProgWalled(U8 *filename)
 {//Does this program run in ring 3, behind walls? All games do but one: ToTheFront compiles its
 //players, your own too, while it runs, and ring 3 has no compiler yet. Other programs still need parts of the system that a program there doesn't have.
@@ -288,6 +289,15 @@ public Bool ProgWalled(U8 *filename)
   Bool res=FALSE;
   if (DocWalled(abs)) {	//Written by a program in ring 3: it must not get out this way
     res=TRUE;
+    goto pw_done;
+  }
+  if (!StrNICmp(abs,"C:/Programs/",12)) {
+    if (IsDotZ(abs)) abs[StrLen(abs)-2]=0;
+    st=abs+12;
+    if (st=StrFirstOcc(st,"/")) {
+      *st++=0;
+      if ((!StrICmp(st,"Run.HC") || !StrICmp(st,"Run")) && LstMatch(abs+12,PW_PROGS,LMF_EXACT)>=0) res=TRUE;
+    }
     goto pw_done;
   }
   if (StrNICmp(abs,"C:/Games/",9)) goto pw_done;

@@ -746,7 +746,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	  return res;
 	case R3W_ASK:
 	  if (!R3UserOk(p,f[2],R3_ASK_MAX,TRUE)) return R3_EFAULT;
-	  title=GetStr;
+	  title=GetStr(,,f[1]&(GSF_WITH_NEW_LINE|GSF_SHIFT_ESC_EXIT));
+	  if (!title) title=StrNew("");
 	  if (StrLen(title)>=R3_ASK_MAX) title[R3_ASK_MAX-1]=0;
 	  R3Arm(p);
 	  StrCpy(f[2],title);

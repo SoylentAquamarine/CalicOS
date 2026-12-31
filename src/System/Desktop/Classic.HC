@@ -615,9 +615,9 @@ U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Solitaire","Minesweeper","Mus
 U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
   "R3App(\"::/Games/Solitaire/Run.HC\");","R3App(\"::/Games/Minesweeper/Run.HC\");",
   "#include \"::/Programs/MusicPlayer/Run\";","#include \"::/Programs/CalicoMusic/Run\";","#include \"::/Programs/Budget/Run\";",
-  "#include \"::/Programs/TimeClock/Run\";","#include \"::/Programs/Vocabulary/Run\";",
-  "#include \"::/Programs/Logic/Run\";","#include \"::/Programs/Span/Run\";",
-  "#include \"::/Programs/Strut/Run\";","#include \"::/Programs/GrModels/Run\";","#include \"::/Programs/Eyes/Run\";",
+  "R3App(\"::/Programs/TimeClock/Run.HC\");","#include \"::/Programs/Vocabulary/Run\";",
+  "R3App(\"::/Programs/Logic/Run.HC\");","R3App(\"::/Programs/Span/Run.HC\");",
+  "R3App(\"::/Programs/Strut/Run.HC\");","#include \"::/Programs/GrModels/Run\";","R3App(\"::/Programs/Eyes/Run.HC\");",
   "!read","!tools"};
 U8 *smDev[9]={"Development window","Kernel source","Compiler source","Adam source","Demos","Assembly demos",
   "Multicore demos","Startup file","Personal Menu"};

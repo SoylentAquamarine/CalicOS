@@ -1,11 +1,10 @@
 //AskLib.HC - questions with a typed answer, for programs in ring 3. The system does the typing; what it
 //means is worked out here. In ring 0 GetI64 gives the answer to the compiler, which a program can't have.
 U8 *GetStr(U8 *msg=NULL,U8 *dft=NULL,I64 flags=0)
-{//One line typed by the person, or dft if it is empty. Free it
+{//What the person types, or dft if it is empty. One line, or more with GSF_WITH_NEW_LINE. Free it
   U8 *buf=CAlloc(R3_ASK_MAX);
-  no_warn flags;
   if (msg) "" msg,dft;
-  R3Sys(R3S_WIN,R3W_ASK,buf);
+  R3Sys(R3S_WIN,R3W_ASK,buf,flags);
   if (!*buf && dft) {
     Free(buf);
     return StrNew(dft);
@@ -20,6 +19,33 @@ U8 *PopUpFileName(U8 *dft=NULL,I64 dof_flags=0)
   if (R3Sys(R3S_WIN,R3W_FNAME,dft,buf)==TRUE) return buf;
   Free(buf);
   return NULL;
+}
+U8 *PopUpPickFile(U8 *dir=NULL)
+{//Choose one of the program's own files. Free it. Empty if the person doesn't
+  U8 *names,*st,*dst,*line,*res;
+  I64 i;
+  if (!dir) dir="";
+  names=dst=FileNames(dir);
+  for (line=st=names;*st;st++)	//Only files, folders have a / behind them
+    if (*st=='\n') {
+      if (st[-1]!='/')
+	while (line<=st) *dst++=*line++;
+      line=st+1;
+    }
+  *dst=0;
+  i=-1;
+  if (*names) i=R3Pick("Choose a file\n\n",NULL,names);
+  else PopUpOk("There are no files yet.\n");
+  if (i<0) res=StrNew("");
+  else {
+    for (line=names;i;line++)
+      if (*line=='\n') i--;
+    *StrFirstOcc(line,"\n")=0;
+    if (*dir) res=MStrPrint("%s/%s",dir,line);
+    else res=StrNew(line);
+  }
+  Free(names);
+  return res;
 }
 Bool YorN()
 {//Wait for Y or N

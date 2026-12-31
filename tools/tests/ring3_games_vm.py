@@ -22,11 +22,14 @@ from tools.tests import slot_vm as sv  # noqa: E402
 HOOK = b"    //USB hot-plug"
 KEYS = ("spc", "right", "up", "spc")
 FIRST = {"X-Caliber/Run": ("esc",), "Wenceslas": ("esc",)*3,  # Messages, before it starts
+         "Programs/TimeClock/Run": ("i", "a", "esc", "o", "esc"),
          "ToTheFront/Run": ("ret",)*3 + ("esc",)}  # Seed, two players, the rules
 MOUSE = {"X-Caliber/Run": ((268, 150), "SpaceWalk is lit: a click on its panel")}
 MAKE = b"res=Cmp(prj,,to);"
 MAKE_MAP = b'res=Cmp(prj,"::/Home/R3MAP",to);'
-GUEST = r'''Sleep(5000);
+GUEST = r'''Adam("U0 R3Watch(CTask *t){while (TaskValidate(t)) Sleep(100);FileWrite(\"::/Home/GONE.TXT\",\"gone\",4);}\n");
+Adam("Spawn(&R3Watch,0x%X,\"Watch\");\n",Fs);
+Sleep(5000);
 WinToTop(Fs);
 FileWrite("::/Home/RES.TXT","start",5);
 @RUN@
@@ -127,11 +130,25 @@ def play(image, out, name, ring0):
         shot()
         say("sendkey shift-esc")
         wait(8, lambda: get("END"))
-        if name == "TicTacToe" and not get("END"):  # It never reads a key, in ring 0 neither
+        if name == "TicTacToe" and not get("END"):  # It never reads a key: its X
+            for _ in range(2):  # The first click asks it, the second, two seconds later, ends it
+                for _ in range(40):
+                    say("mouse_move 10 -8")
+                    time.sleep(.03)
+                say("mouse_move -16 11")  # From the corner to the X
+                time.sleep(.2)
+                say("mouse_button 1")
+                wait(.5)
+                say("mouse_button 0")
+                wait(3, lambda: get("GONE"))
+        if "Logic" in name and not get("END"):  # It goes on asking, in ring 0 too
             say("sendkey ctrl-alt-c")
             wait(5, lambda: get("END"))
-        ended = bool(get("END"))
+        shot()
+        ended = bool(get("END") or get("GONE"))
         doc, symbols = get("DOC"), get("MAP")
+        files = sv.run("mdir", "-b", "-/", "-i", c, "::/Home/Ring3", ok=False).decode()
+        kept = "TimeClock" not in name or ring0 or "Files/TimeClock/TimeFile.DATA" in files
     finally:
         vm.kill()
         vm.wait()
@@ -139,7 +156,7 @@ def play(image, out, name, ring0):
         from PIL import Image
         pictures = [Image.open(s).convert("RGB") for s in shots]
         w, h = pictures[0].size
-        both = Image.new("RGB", (2*w, h))
+        both = Image.new("RGB", (len(shots)*w, h))
         for i, p in enumerate(pictures):
             both.paste(p, (i*w, 0))
         both.save(out / f"{name}.png")
@@ -155,6 +172,8 @@ def play(image, out, name, ring0):
         return name, bad[0] + " " + doc[bad.end():bad.end()+160].replace("\n", " ")
     if first != "start":
         return name, "not running after 3 s: " + (first or "no answer")
+    if not kept:
+        return name, "its file isn't in its own folder"
     return name, "" if ended else "didn't end after Shift-Esc"
 
 
@@ -164,7 +183,8 @@ def main():
     image = Path(args[0]).resolve()
     names = args[1:] or sorted([p.stem for p in (ROOT / "src/Games").glob("*.HC")] +
                                [f"{p.parent.name}/Run" for p in (ROOT / "src/Games").glob("*/Run.HC")] +
-                               ["Stadium/Stadium"])
+                               ["Stadium/Stadium"] +
+                               [f"Programs/{p}/Run" for p in ("Eyes", "Logic", "Span", "Strut", "TimeClock")])
     out = ROOT / "build" / ("ring3-games0" if ring0 else "ring3-games")
     out.mkdir(parents=True, exist_ok=True)
     failed = 0

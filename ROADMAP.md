@@ -151,7 +151,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - **Decided by Steve, 30 December 2026: we change the programs so they behave. No legacy mode, no list of exceptions.** See [Old programs without a legacy mode](docs/PROTECTION.md#old-programs-without-a-legacy-mode)
    - [ ] The command line runs what you type in ring 3. The Owner can open a ring 0 one, and it looks different
    - [ ] The old games are changed one at a time, and play as before. They are the showcase for the new platform. **36 of the 37 games run in ring 3 in QEMU, 31 December 2026; To The Front compiles its computer players while it runs, so it waits for the compiler in ring 3** ([how](docs/ring3/README.md#programs-in-calico-c)). Not tried on the HP and the MacBook yet
-   - [ ] The programs in `C:/Programs`: they need files and documents of their own, so permissions (11c) come first
+   - [ ] The programs in `C:/Programs`. Eyes, Logic, Span, Strut and TimeClock run in ring 3 since 31 December 2026, with a folder of their own for files. Left: Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary
    - [ ] Then ring 0 is closed to applications. One that hasn't been changed by then doesn't start, and says why
 17. [ ] **Web browser**, simple: text, links, pictures. Runs in ring 3 only (11c).
 18. [ ] **Email.** Needs encryption, because it uses passwords.

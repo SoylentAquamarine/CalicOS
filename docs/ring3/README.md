@@ -110,6 +110,11 @@ a second, because in ring 0 the window manager redraws it whatever it does.
 row), `FlapBat` (below), and two old mistakes that ring 0 let pass: `KeepAway` read through an empty pointer, and the last two
 bytes of a sprite in `Titanium` were wrong, so drawing it read on into whatever came next.
 
+Of `C:/Programs`, `Eyes`, `Logic`, `Span`, `Strut` and `TimeClock` run here too (`PW_PROGS` in `DocPopUp.HC`). Still in ring 0:
+`Budget`, `CalicoMusic`, `GrModels`, `MusicPlayer`, `OldDisks` and `Vocabulary`.
+
+**A program that doesn't listen** when its X is clicked is ended by a second click, two seconds later or more.
+
 **Full color:** the program has a layer of its own for it and draws there with the system's own sources (`Gr32.HC`, smooth
 letters, the theme's colors). The layer goes over with the picture, and the system copies it where nothing covers the window.
 
