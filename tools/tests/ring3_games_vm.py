@@ -71,6 +71,16 @@ def where(text, at):
     return best and f"{best[1]}, {best[2]} line {best[3]}"
 
 
+def whole(path):
+    """Is the picture written to its end? P6, width, height, 255, then three bytes a pixel."""
+    try:
+        data = path.read_bytes()
+        kind, w, h, most = data[:40].split(maxsplit=4)[:4]
+        return kind == b"P6" and len(data) >= int(w)*int(h)*3 + 11
+    except (OSError, ValueError):
+        return False
+
+
 def play(image, out, name, ring0):
     path, name = name, name.replace("/", "-")
     folder = out / name
@@ -128,6 +138,7 @@ def play(image, out, name, ring0):
         shots.append(folder / f"{len(shots)}.ppm")
         say(f"screendump {shots[-1]}")
         wait(.5)
+        wait(20, lambda: whole(shots[-1]))      # On a busy computer it takes longer
     try:
         wait(45, lambda: get("RES"))
         wait(3)

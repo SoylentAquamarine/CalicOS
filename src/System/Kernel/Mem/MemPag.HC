@@ -120,6 +120,9 @@ at_again:
   m=&bp->mem_free_lst;
   while (TRUE) {
     if (!(res=m->next)) {
+      //A large one: join first. Out of a freed 32 MB block comes one of 16 MB, and what is left
+      //of it is a little too small for the next.
+      if (pags>=MEM_FREE_PAG_HASH_SIZE && !joined) goto at_join;
 //We're probably out of luck, but lets search for a
       //freed larger size block. It goes back to the list, and the loop above takes
       //what is needed off its end. The whole block for a small request once left the
@@ -147,6 +150,7 @@ at_again:
 	  res->pags=pags;
 	  goto at_done;
 	}
+at_join:
       if (!joined && bp->alloced_u8s-bp->used_u8s>=pags<<MEM_PAG_BITS) {
 	joined=TRUE;
 	MemPagJoin(bp);
