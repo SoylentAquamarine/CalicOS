@@ -163,7 +163,8 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 23a. [ ] **Live ISO and one installer.** Start CalicOS from a disc or stick, and install from there. Replaces the separate HP and MacBook installers. See [docs/LIVE-ISO-DEPLOYMENT.md](docs/LIVE-ISO-DEPLOYMENT.md).
 24. [ ] **Clean up and speed up.** One shared copy of everything that was written more than once. See [Clean-up](#clean-up).
 
-Later still: [separating the processor-specific parts](docs/ARCHITECTURE-SEPARATION.md) and ARM64. New shared code should avoid x86 assumptions from now on.
+25. [ ] **ARM64, all the way.** Started and parked, see [its progress](docs/progress/ARM64.md) and [separating the processor-specific parts](docs/ARCHITECTURE-SEPARATION.md). Finished means: the desktop, disk, network and sound, on a real ARM computer. New shared code should avoid x86 assumptions from now on.
+26. [ ] **RISC-V, the third processor** (Steve, 30 December 2026). **Only after ARM64 is finished:** one from start to finish, then the other, so that what ARM64 teaches makes this one faster. An open design that anyone may build. The same order as ARM64: the compiler first, compared with x86-64, then the start-up in QEMU, then a real board.
 
 ## Networking tools and security applications (29 December 2026)
 
@@ -650,6 +651,7 @@ Work toward a file integrity checker as system update and driver changes provide
 
 ## Later (Steve, 29 December 2026)
 
+- [ ] **Old DOS games** (Steve, 30 December 2026: back burner). DOS can't run directly on a 64-bit system, so it takes an emulator of an old PC, written in Calico C, with FreeDOS in it
 - [ ] A printing system
 - [ ] Wireless networking (Wi-Fi): see [the driver plan](docs/drivers/COVERAGE.md#wi-fi-a-project-of-its-own). With its icon beside the clock, only once it works (Steve, 30 December 2026)
 - [ ] **Bluetooth** (icon asked for by Steve, 30 December 2026). Nothing of it exists yet, and it is a large job: a driver for the adapter, which is a USB device in most computers, the protocol on top, and a page to pair things. Not needed for the beta
