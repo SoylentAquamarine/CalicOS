@@ -696,6 +696,29 @@ Bool ExOldDisk(U8 *name)
   return FALSE;
 }
 
+public CTask *music_task=NULL;	//The music player's window, if it is open
+public U8 *music_next=NULL;	//A song for it. The player takes it and frees it
+
+Bool ExSong(U8 *name)
+{
+  U8 *ext=StrLastOcc(name,".");
+  if (!ext) return FALSE;
+  return !StrICmp(ext,".MOD");
+}
+
+U0 ExMusic(U8 *file)
+{//Play it in the player that is open, or in a new one
+  U8 *look,*old=music_next;
+  music_next=AStrNew(file);
+  Free(old);
+  if (music_task && TaskValidate(music_task)) WinToTop(music_task);
+  else {
+    look=WinNewLook;
+    User("WinBorder(ON);%sDocClear;#include \"::/Programs/MusicPlayer/Run\"\nExit;\n",look);
+    Free(look);
+  }
+}
+
 U0 ExCommand(CExplorer *w,I64 key)
 {
   CDirEntry *p=NULL;
@@ -758,7 +781,8 @@ U0 ExCommand(CExplorer *w,I64 key)
 	dst=WinNewLook;
 	User("WinBorder(ON);%sDocClear;#include \"::/Programs/OldDisks/Load\"\nOldDisk(\"%Q\");Exit;\n",dst,p->full_name);
 	Free(dst);
-      } else if (!StrNICmp(p->full_name+1,":/Documents/",12)) Plain(p->full_name); //Not made here: $$ is only a letter
+      } else if (ExSong(p->name)) ExMusic(p->full_name);
+      else if (!StrNICmp(p->full_name+1,":/Documents/",12)) Plain(p->full_name); //Not made here: $$ is only a letter
       else Ed(p->full_name);
       break;
     case 'd':
