@@ -1,10 +1,10 @@
 # Logging
 
-**State: a design, 31 December 2026. Nothing is built. It waits for Steve's yes.** Roadmap item 9c.
+**State: approved by Steve, 31 December 2026, 15:45, with all five suggestions. Not built yet.** Roadmap item 9c.
 
 **In short.** Every part of CalicOS writes its messages with one function into memory. One background task writes them to eight text files in `C:/System/Logs`. Errors are on the disk within about a second, the rest within half a minute. The files have fixed limits. What a person types never goes in.
 
-**Steve, only [the five questions](#questions-for-steve) need you.** The rest is how it works, and the long table at the end is for whoever builds it.
+**[The five questions](#questions-for-steve) are answered.** The rest is how it works, and the long table at the end is for whoever builds it.
 
 ## What Steve decided
 
@@ -220,6 +220,8 @@ A week of running, on the HP in debug, comes before it counts as finished.
 **`BootLog.TXT` goes last,** because the menu, the help and our own tests read it. `UpdateNet.TXT` and `UpdateTry.TXT` aren't logs but notes that the updater needs. They move to `C:/Boot` with the root of C, and both places are understood for one version.
 
 ## Questions for Steve
+
+**Answered, 31 December 2026, 15:45: yes to all five suggestions.** Before that he said: "You have to make it robust. As functional as Linux, but it can be your own design. And it has to be out of the way, a back function that we don't have to think about a lot. Just maintain all of the logs." For question 5 the yes holds as it is written: he is asked once more on the day, before the old folder is deleted.
 
 1. **How much does a new computer write by default?** *Suggestion: quiet. The HP and the MacBook: debug, until 1.0*
 2. **Should the log say which programs a person starts?** It helps to find faults, but it is also a diary. *Suggestion: no. Only when a program crashes, is stopped, or asks for something. In debug yes*
