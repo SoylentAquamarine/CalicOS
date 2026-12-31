@@ -206,7 +206,14 @@ Bool wmCtxOpen=FALSE;
 CTask *wmTopTask=NULL;
 U0 (*wmTopDraw)(CDC *dc)=NULL;
 Bool (*wmTopHit)(I64 x,I64 y)=NULL;
-Bool (*wmTopKeys)()=NULL;
+Bool (*wmTopKeys)(Bool toggle)=NULL;
+
+Bool WinTopKeys()
+{
+  if (wmTopKeys && TaskValidate(wmTopTask))
+    return (*wmTopKeys)(FALSE);
+  return FALSE;
+}
 
 Bool WinTopAt(I64 x,I64 y)
 {//Is pixel (x,y) on something of the desktop's that is in front of the windows?
