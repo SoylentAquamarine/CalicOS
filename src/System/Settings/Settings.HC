@@ -11,7 +11,7 @@
 
 #define SETTINGS_FILE	"::/etc/Settings.TXT"
 #define SET_ICON_MAX	24
-#define SET_VAL_MAX	32
+#define SET_VAL_MAX	64
 
 CIcon set_icons[SET_ICON_MAX];
 I64 set_icon_num=0;

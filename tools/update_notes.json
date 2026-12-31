@@ -55,6 +55,8 @@
   "Games/RawHide.HC.Z": {"what": "Ride behind cattle to herd them into a pen"},
   "Games/Rocket.HC.Z": {"what": "Balance a rocket against gravity"},
   "Games/RocketScience.HC.Z": {"what": "Watch a rocket steer itself towards a plane"},
+  "Games/Solitaire/Cards.HC": {"what": "Play Solitaire with cats on the cards"},
+  "Games/Solitaire/Run.HC": {"what": "Find Solitaire in the Start menu"},
   "Games/Squirt.HC.Z": {"what": "Move a nozzle and watch the hose follow"},
   "Games/Stadium/Help.DD": {"what": "Shows how to aim throws in Stadium"},
   "Games/Stadium/Stadium.HC.Z": {"what": "Throw a ball at spectators in the stands"},
