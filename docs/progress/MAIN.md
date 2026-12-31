@@ -1,11 +1,12 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 20:35)
+## Now (30 Dec 2026, 20:49)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
-- **Next:** a taskbar that can move to any side (note 12). Being built: two-finger scrolling for the MacBook
+- **Next:** start-up menu and progress bar (note 13), then small programs (14)
+- **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
@@ -16,6 +17,11 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 20:49. Merged: the taskbar on any side.** 25 of 25 start-up checks and UEFI; with pictures of all four sides, full-size windows, menus, the lock and a restart. In QEMU at 640x480 only.
+- *One place says what is free* (`WinAreaTop`, `Bot`, `Left`, `Right`), so nothing works it out for itself
+- *Not done:* on a small screen the panels of CalicOS Tools and the Personal Menu can lie over a bar at the right. Not tried on a large screen
+- *Time lost:* two builds failed because a name was used before its definition. New `~/quickimg.sh` puts changed start-up sources into a finished image in seconds, so such mistakes show before the five-minute build
 
 **30 Dec, 20:35. Merged: small icons beside the clock.** Speaker with a volume slider and mute, and the wired network. 25 of 25 start-up checks and UEFI, with pictures: with sound, network, a pulled cable, both and neither. In QEMU only.
 - *Room for eight.* A part of the system adds its own icon (`Settings/Tray.HC`), and it shows only while that part works

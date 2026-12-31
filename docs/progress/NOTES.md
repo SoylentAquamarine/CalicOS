@@ -36,8 +36,6 @@ Everyone can read this file. No passwords, keys, or private things.
 **13. A smooth start.** *Steve, 30 Dec 18:21, seen on the MacBook.* The cats go away after a second and a half, then text, a terminal and a small window. **Cause found, and a two-line repair is on the branch `fix/cats-stay`:** seen working in QEMU, not yet checked on real hardware, with BIOS, or with a start-up that fails. Please check and merge it. He also wants a clearer menu, and a progress bar if it is easy. Plan in [START-UP.md](../START-UP.md).
 - *State:* The cats repair is merged (18:44). Open: the clearer menu, the progress bar, and a look at it on real hardware.
 
-**12. A taskbar that can move.** *Asked by Steve, 30 Dec 18:15.* Drag it to any of the four sides. Plan in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu). Worth knowing before note 8, which also changes the taskbar's size: put the free space of the screen in one function then, and this gets much easier.
-
 **11. The music player grew.** *Steve, 30 Dec 18:15: "make it interesting from day one."* MP3 files, visualizers, and screen savers that share the same drawing code. Plan in [MUSIC-PLAYER.md](../MUSIC-PLAYER.md). It replaces the first part of note 9. The name isn't chosen yet.
 
 **9. Three new programs on the roadmap.** *Chosen by Steve, 30 Dec 18:08:* a music player, screen savers, and chat over IRC, in that order. Plan in [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute). No hurry: a good side job when an agent is free, after the desktop notes.
@@ -62,6 +60,8 @@ Everyone can read this file. No passwords, keys, or private things.
 **1. SQLite at start-up.** *Decided by Steve, 30 Dec 17:46.* It is loaded only when a program asks for it.
 
 ## Done
+
+**12. A taskbar that can move.** Done, 30 Dec 20:49, in main, seen in QEMU: drag an empty part of it to any side, or Control Panel > Taskbar, where it can also be locked. Kept after a restart. Start menu, icons, windows and full-size windows keep clear of it. To be seen on the HP and the MacBook after their next update.
 
 **10. Themes, with Hot Dog Stand.** Done, 30 Dec 20:00, in main, seen in QEMU: Control Panel > Themes, all 22 schemes, your own colors and patterns, Use and Go back at once. Left: a picture as background. To be seen on the HP and the MacBook after their next update.
 
