@@ -21,29 +21,37 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
       else
 	curname=altname;
       if (dirc=DirContextNew(curname)) {
-	switch (dirc->dv->fs_type) {
-	  case FSt_REDSEA:
-	    res=RedSeaFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
-	    break;
-	  case FSt_ISO9660:
-	    res=ISOFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
-	    break;
-	  case FSt_EXT:
-	    res=ExtFileRead(dirc->dv,dirc->mask,&size,&attr);
-	    break;
-	  case FSt_HFS:
-	    res=HfsFileRead(dirc->dv,dirc->mask,&size,&attr);
-	    break;
-	  case FSt_EXFAT:
-	    res=ExFatFileRead(dirc->dv,dirc->mask,&size,&attr);
-	    break;
-	  case FSt_FAT32:
-	    res=FAT32FileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
-	    break;
-	  default:
-	    PrintErr("File System Not Supported\n");
+	try {
+	  switch (dirc->dv->fs_type) {
+	    case FSt_REDSEA:
+	      res=RedSeaFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
+	      break;
+	    case FSt_ISO9660:
+	      res=ISOFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
+	      break;
+	    case FSt_EXT:
+	      res=ExtFileRead(dirc->dv,dirc->mask,&size,&attr);
+	      break;
+	    case FSt_HFS:
+	      res=HfsFileRead(dirc->dv,dirc->mask,&size,&attr);
+	      break;
+	    case FSt_EXFAT:
+	      res=ExFatFileRead(dirc->dv,dirc->mask,&size,&attr);
+	      break;
+	    case FSt_FAT32:
+	      res=FAT32FileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
+	      break;
+	    default:
+	      PrintErr("File System Not Supported\n");
+	  }
+	} catch {
+	  if (dirc) {
+	    DirContextPop(&dirc);
+	    Free(absname);
+	    Free(altname);
+	  }
 	}
-	DirContextDel(dirc);
+	DirContextPop(&dirc);
       }
     }
 
@@ -54,32 +62,40 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
       else
 	curname=altname;
       if (dirc=DirContextNew(curname)) {
-	while (!res && StrCmp(Fs->cur_dir,"/")) {
-	  Cd("..");
-	  switch (Fs->cur_dv->fs_type) {
-	    case FSt_REDSEA:
-	      res=RedSeaFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
+	try {
+	  while (!res && StrCmp(Fs->cur_dir,"/")) {
+	    Cd("..");
+	    switch (Fs->cur_dv->fs_type) {
+	      case FSt_REDSEA:
+	        res=RedSeaFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
+	        break;
+	      case FSt_ISO9660:
+	        res=ISOFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
 	      break;
-	    case FSt_ISO9660:
-	      res=ISOFileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
-	    break;
-	    case FSt_EXT:
-	      res=ExtFileRead(dirc->dv,dirc->mask,&size,&attr);
+	      case FSt_EXT:
+	        res=ExtFileRead(dirc->dv,dirc->mask,&size,&attr);
+	        break;
+	      case FSt_HFS:
+	        res=HfsFileRead(dirc->dv,dirc->mask,&size,&attr);
 	      break;
-	    case FSt_HFS:
-	      res=HfsFileRead(dirc->dv,dirc->mask,&size,&attr);
-	    break;
-	    case FSt_EXFAT:
-	      res=ExFatFileRead(dirc->dv,dirc->mask,&size,&attr);
-	      break;
-	    case FSt_FAT32:
-	      res=FAT32FileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
-	      break;
-	    default:
-	      PrintErr("File System Not Supported\n");
+	      case FSt_EXFAT:
+	        res=ExFatFileRead(dirc->dv,dirc->mask,&size,&attr);
+	        break;
+	      case FSt_FAT32:
+	        res=FAT32FileRead(dirc->dv,Fs->cur_dir,dirc->mask,&size,&attr);
+	        break;
+	      default:
+	        PrintErr("File System Not Supported\n");
+	    }
+	  }
+	} catch {
+	  if (dirc) {
+	    DirContextPop(&dirc);
+	    Free(absname);
+	    Free(altname);
 	  }
 	}
-	DirContextDel(dirc);
+	DirContextPop(&dirc);
       }
     }
     if (!res)
@@ -105,44 +121,52 @@ I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
   I64 c=0;
   CHashGeneric *tmph;
   CDirContext *dirc;
-  U8 *fbuf2,*absname=FileNameAbs(filename);
+  U8 *fbuf2=NULL,*absname=FileNameAbs(filename);
   if (dirc=DirContextNew(filename,FALSE,TRUE)) {
     if (DrvReadOnlyFS(dirc->dv)) {
-      DirContextDel(dirc);
+      DirContextPop(&dirc);
       Free(absname);
       return 0;
     }
-    attr=FileAttr(dirc->mask,attr);
-    if (attr&RS_ATTR_COMPRESSED) {
-      fbuf=CompressBuf(fbuf,size);
-      size=fbuf(CArcCompress *)->compressed_size;
-      fbuf2=fbuf;
-    } else
-      fbuf2=NULL;
-    if (!cdt) cdt=Now;
-    switch (dirc->dv->fs_type) {
-      case FSt_REDSEA:
-	c=RedSeaFileWrite(dirc->dv,Fs->cur_dir,dirc->mask,fbuf,size,cdt,attr);
-	break;
-      case FSt_FAT32:
-	c=FAT32FileWrite(dirc->dv,Fs->cur_dir,dirc->mask,fbuf,size,cdt,attr);
-	break;
-      default:
-	PrintErr("File System Not Supported\n");
-    }
-    if (!c)
-      attr&=~RS_ATTR_RESIDENT;	//Not saved: don't keep it in memory as if it were
-    if (tmph=HashFind(absname,adam_task->hash_table,HTT_FILE)) {
-      if (attr & RS_ATTR_RESIDENT) {
-	Free(tmph->user_data0);
-	tmph->user_data0=AMAllocIdent(fbuf);
-	tmph->user_data1=size;
+    try {
+      attr=FileAttr(dirc->mask,attr);
+      if (attr&RS_ATTR_COMPRESSED) {
+        fbuf=CompressBuf(fbuf,size);
+        size=fbuf(CArcCompress *)->compressed_size;
+        fbuf2=fbuf;
       } else
-	HashRemDel(tmph,adam_task->hash_table);
-    } else if (attr & RS_ATTR_RESIDENT)
-      HashGenericAdd(absname,HTT_FILE,AMAllocIdent(fbuf),size,0,adam_task);
+        fbuf2=NULL;
+      if (!cdt) cdt=Now;
+      switch (dirc->dv->fs_type) {
+        case FSt_REDSEA:
+	  c=RedSeaFileWrite(dirc->dv,Fs->cur_dir,dirc->mask,fbuf,size,cdt,attr);
+	  break;
+        case FSt_FAT32:
+	  c=FAT32FileWrite(dirc->dv,Fs->cur_dir,dirc->mask,fbuf,size,cdt,attr);
+	  break;
+        default:
+	  PrintErr("File System Not Supported\n");
+      }
+      if (!c)
+        attr&=~RS_ATTR_RESIDENT;	//Not saved: don't keep it in memory as if it were
+      if (tmph=HashFind(absname,adam_task->hash_table,HTT_FILE)) {
+        if (attr & RS_ATTR_RESIDENT) {
+	  Free(tmph->user_data0);
+	  tmph->user_data0=AMAllocIdent(fbuf);
+	  tmph->user_data1=size;
+        } else
+	  HashRemDel(tmph,adam_task->hash_table);
+      } else if (attr & RS_ATTR_RESIDENT)
+        HashGenericAdd(absname,HTT_FILE,AMAllocIdent(fbuf),size,0,adam_task);
+    } catch {
+      if (dirc) {
+        DirContextPop(&dirc);
+        Free(absname);
+        Free(fbuf2);
+      }
+    }
+    DirContextPop(&dirc);
     Free(fbuf2);
-    DirContextDel(dirc);
   }
   Free(absname);
   return c;

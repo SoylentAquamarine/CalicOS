@@ -19,6 +19,7 @@ I64 FATBits(CFAT32Boot *b,I64 size,I64 *_cnt=NULL)
     bits=32;
   if ((n+2)*bits>f*BLK_SIZE*8) return 0;
   if (bits==32) {
+    if (b->flags&0x80 && (b->flags&15)>=b->copies_of_fat) return 0;
     if (r || b->old_sects_per_fat || !(2<=b->root_clus<n+2)) return 0;
   } else if (!r || r&15 || !b->old_sects_per_fat)
     return 0;
@@ -37,7 +38,7 @@ I64 FATEntry(CDrv *dv,I64 c,I64 val=-1)
 {
   I64 pos,old,word,shift;
   U8 *p;
-  if (!FATDataClus(dv,c)) throw('Drv');
+  if (!FATDataClus(dv,c) || val>=0 && dv->fat_no_mirror) throw('Drv');
   DrvFATBlkSet(dv,c);
   if (dv->fat_bits==32) {
     pos=c&127;

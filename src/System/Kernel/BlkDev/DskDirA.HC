@@ -209,3 +209,13 @@ U0 PutDirLink(U8 *dirname,U8 *full_name=NULL)
     Free(st);
   }
 }
+
+Bool DirOnPath(CDirEntry *parent,I64 first,I64 c)
+{//Compare clusters, not names. The starting folder has no parent entry in this tree.
+  if (first==c) return TRUE;
+  while (parent) {
+    if (parent->clus==c) return TRUE;
+    parent=parent->parent;
+  }
+  return FALSE;
+}

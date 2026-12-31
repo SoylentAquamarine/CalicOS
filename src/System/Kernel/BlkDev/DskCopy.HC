@@ -111,19 +111,23 @@ I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
   I64 res=0;
   CDirContext *dirc;
   if (dirc=DirContextNew(files_find_mask,make_mask)) {
-    switch (dirc->dv->fs_type) {
-      case FSt_REDSEA:
-	res=RedSeaFilesDel(dirc->dv,Fs->cur_dir,dirc->mask,
-	      0,del_dir,print_msg);
-	break;
-      case FSt_FAT32:
-	res=FAT32FilesDel(dirc->dv,Fs->cur_dir,dirc->mask,
-	      0,del_dir,print_msg);
-	break;
-      default:
-	PrintErr("File System Not Supported\n");
+    try {
+      switch (dirc->dv->fs_type) {
+        case FSt_REDSEA:
+	  res=RedSeaFilesDel(dirc->dv,Fs->cur_dir,dirc->mask,
+	        0,del_dir,print_msg);
+	  break;
+        case FSt_FAT32:
+	  res=FAT32FilesDel(dirc->dv,Fs->cur_dir,dirc->mask,
+	        0,del_dir,print_msg);
+	  break;
+        default:
+	  PrintErr("File System Not Supported\n");
+      }
+    } catch {
+      DirContextPop(&dirc);
     }
-    DirContextDel(dirc);
+    DirContextPop(&dirc);
   }
   return res;
 }
@@ -137,11 +141,15 @@ public Bool FileUnname(U8 *name)
   if (!FileFind(name,&de)) return FALSE;
   Free(de.full_name);
   if (dirc=DirContextNew(name)) {
-    if (dirc->dv->fs_type==FSt_FAT32) {
-      FAT32FilesDel(dirc->dv,Fs->cur_dir,de.name,0,TRUE,FALSE,TRUE);
-      res=TRUE;
+    try {
+      if (dirc->dv->fs_type==FSt_FAT32) {
+        FAT32FilesDel(dirc->dv,Fs->cur_dir,de.name,0,TRUE,FALSE,TRUE);
+        res=TRUE;
+      }
+    } catch {
+      DirContextPop(&dirc);
     }
-    DirContextDel(dirc);
+    DirContextPop(&dirc);
   }
   if (res && FileFind(name)) res=FALSE;
   return res;
@@ -164,23 +172,32 @@ public Bool FileMove(U8 *src,U8 *dst)
   else if (*a==*b && !FileFind(b) && FileFind(a,&de)) {
     leaf=StrLastOcc(b,"/")+1;
     if (StrLen(leaf)<CDIR_FILENAME_LEN && FileNameChk(leaf) && (dirc=DirContextNew(b))) {
-      if (dirc->dv->fs_type==FSt_FAT32) {
-	MemSet(de.name,0,CDIR_FILENAME_LEN);
-	StrCpy(de.name,leaf);
-	res=FAT32DirNew(dirc->dv,Fs->cur_dir,&de,FALSE,TRUE);
-	if (res && de.attr&RS_ATTR_DIR) {//".." of a folder names its new parent; the root is 0
-	  parent=Name2DirClus(dirc->dv,Fs->cur_dir);
-	  if (parent==dirc->dv->root_clus) parent=0;
-	  blk=Clus2Blk(dirc->dv,de.clus);
-	  BlkRead(dirc->dv,sector,blk,1);
-	  if (sector[1].name[0]=='.' && sector[1].name[1]=='.') {
-	    sector[1].clus_lo=parent.u16[0];
-	    sector[1].clus_hi=parent.u16[1];
-	    BlkWrite(dirc->dv,sector,blk,1);
+      try {
+        if (dirc->dv->fs_type==FSt_FAT32) {
+	  MemSet(de.name,0,CDIR_FILENAME_LEN);
+	  StrCpy(de.name,leaf);
+	  res=FAT32DirNew(dirc->dv,Fs->cur_dir,&de,FALSE,TRUE);
+	  if (res && de.attr&RS_ATTR_DIR) {//".." of a folder names its new parent; the root is 0
+	    parent=Name2DirClus(dirc->dv,Fs->cur_dir);
+	    if (parent==dirc->dv->root_clus) parent=0;
+	    blk=Clus2Blk(dirc->dv,de.clus);
+	    BlkRead(dirc->dv,sector,blk,1);
+	    if (sector[1].name[0]=='.' && sector[1].name[1]=='.') {
+	      sector[1].clus_lo=parent.u16[0];
+	      sector[1].clus_hi=parent.u16[1];
+	      BlkWrite(dirc->dv,sector,blk,1);
+	    }
 	  }
-	}
+        }
+      } catch {
+        if (dirc) {
+          DirContextPop(&dirc);
+          Free(de.full_name);
+          Free(a);
+          Free(b);
+        }
       }
-      DirContextDel(dirc);
+      DirContextPop(&dirc);
     }
     if (res) res=FileUnname(a);
   }
