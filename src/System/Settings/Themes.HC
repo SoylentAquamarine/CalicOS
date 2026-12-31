@@ -1,9 +1,9 @@
 #help_index "Settings"
-//Themes.HC - Settings > Themes: the colours of the whole system (docs/THEMES.md).
+//Themes.HC - Settings > Themes: the colors of the whole system (docs/THEMES.md).
 //
-//A theme is a name and 21 colours, in a text file that is read and never run: Themes.TXT beside
+//A theme is a name, 22 colors and a pattern, in a text file that is read and never run: Themes.TXT beside
 //this file has those of Windows 3.1, ::/etc/Themes.TXT your own, ::/etc/Theme.TXT the one in use.
-//A colour that is missing or makes no sense is CalicOS's own.
+//A color that is missing or makes no sense is CalicOS's own.
 
 #define TH_OWN_FILE	"::/etc/Themes.TXT"
 #define TH_USE_FILE	"::/etc/Theme.TXT"
@@ -14,34 +14,35 @@ U8 *th_file=NULL;	//Themes.TXT, In the folder of the system that runs
 U8 *th_keys[TH_NUM]={"desktop","workspace","window","window_text","menu","menu_text","title",
   "title_inactive","title_text","border","border_inactive","frame","scrollbar","button",
   "button_shadow","button_text","gray_text","select","select_text","title_inactive_text",
-  "button_light"};
+  "button_light","pattern_color"};
 U8 *th_parts[TH_NUM]={"Desktop","Workspace","Window","Window text","Menu","Menu text",
   "Title of the front window","Title of other windows","Title text","Border of the front window",
   "Border of other windows","Thin dark lines","Scroll bar","Buttons and taskbar","Button shadow",
   "Button text","Gray text","Chosen line","Text of the chosen line","Title text of other windows",
-  "Light edge of buttons"};
+  "Light edge of buttons","Pattern"};
 
 class CTheme
 {
   U8	name[TH_NAME];
   U32	rgb[TH_NUM];
   Bool	own;
+  U64	pat;	//8 rows of 8 dots. 0: none
 };
 
 CTheme th_list[TH_MAX],th_now,th_before;	//In use, and the one before it
 I64 th_n=0;
 
-I64 ThHex(U8 *s)
-{//RRGGBB as a number, -1 if it isn't one
+I64 ThHex(U8 *s,I64 n=6)
+{//n hex digits as a number, -1 if it isn't one
   I64 i,res=0;
-  for (i=0;i<6;i++) {
+  for (i=0;i<n;i++) {
     res<<=4;
     if ('0'<=s[i]<='9') res+=s[i]-'0';
     else if ('A'<=s[i]<='F') res+=s[i]-'A'+10;
     else if ('a'<=s[i]<='f') res+=s[i]-'a'+10;
     else return -1;
   }
-  if ('0'<=s[6]<='9' || 'A'<=s[6]<='Z' || 'a'<=s[6]<='z') return -1;
+  if ('0'<=s[n]<='9' || 'A'<=s[n]<='Z' || 'a'<=s[n]<='z') return -1;
   return res;
 }
 
@@ -74,6 +75,9 @@ I64 ThRead(U8 *file,CTheme *to,I64 max,Bool own)
       while (*e=='_' || 'a'<=*e<='z') e++;
       if (*e=='=') {
 	*e++=0;
+	if (!StrCmp(s,"pattern")) {
+	  if ((v=ThHex(e,8))>=0 && e[8]=='-' && (i=ThHex(e+9,8))>=0) to[n-1].pat=v<<32|i;
+	}
 	v=ThHex(e);
 	for (i=0;i<TH_NUM;i++)
 	  if (v>=0 && !StrCmp(s,th_keys[i])) to[n-1].rgb[i]=v;
@@ -109,16 +113,20 @@ U0 ThWrite(U8 *file,CTheme *t,I64 n,Bool own)
 	Free(st);
 	st=st2;
       }
+      st2=MStrPrint("%spattern=%08X-%08X\n",st,t[j].pat>>32,t[j].pat&0xFFFFFFFF);
+      Free(st);
+      st=st2;
     }
   FileWrite(file,st,StrLen(st));
   Free(st);
 }
 
 U0 ThWork(CTheme *t)
-{//Everything takes these colours now, open windows too. Text windows have 16: the nearest.
+{//Everything takes these colors now, open windows too. Text windows have 16: the nearest.
   I64 attr,ink,old=th_attr;
   CTask *task;
   ThemeSet(t->rgb);
+  th_pat[0]=t->pat;
   if (th_custom) {
     attr=ThC(TH_WINDOW);
     ink=ThC(TH_WINDOW_TEXT);
@@ -156,7 +164,7 @@ U0 ThUse(CTheme *t)
 #define TP_ROWS		15
 #define TP_SX		200	//The sample
 #define TP_SY		8
-#define TP_GX		200	//The colours to choose from
+#define TP_GX		200	//The colors to choose from
 #define TP_GY		276
 #define TP_BOXES	21
 
@@ -179,7 +187,7 @@ I64 tp_txt[TP_TEXTS*3]={19,24,18, 8,49,61, 5,52,79, 5,88,79, 5,124,79, 5,90,98, 
 U8 *tp_words[TP_TEXTS]={"Window behind","Window in front","File","Edit","Help","Open","Copy",
   "Paste","Text in a","window","Yes","3 items"};
 
-//48 colours to choose from, light to dark in columns
+//48 colors to choose from, light to dark in columns
 U32 tp_grid[48]={
   0xFF8080,0xFFFF80,0x80FF80,0x00FF80,0x80FFFF,0x0080FF,0xFF80C0,0xFF80FF,
   0xFFFFFF,0xE0E0E0,0xC0C0C0,0xAAAAAA,0xFFC080,0xC0DCC0,0xA6CAF0,0xFFFBF0,
@@ -187,6 +195,19 @@ U32 tp_grid[48]={
   0x804040,0xFF8040,0x00FF00,0x008080,0x004080,0x8080FF,0x800040,0xFF0080,
   0x800000,0xFF8000,0x008000,0x008040,0x0000FF,0x0000A0,0x800080,0x8000FF,
   0x400000,0x804000,0x004000,0x00AAAA,0x000080,0x000040,0x555555,0x000000};
+
+//Patterns to begin with, our own. The first is none.
+#define TP_PATS		12
+U64 tp_pats[TP_PATS]={0,0x0000001000000000,0x5500AA005500AA00,0x8040201008040201,
+  0x0F0F0F0FF0F0F0F0,0xFF010101FF101010,0x00182442810000FF,0x0066FFFF7E3C1800,
+  0x0010107C10100000,0x003C3C18DB5A2400,0x8142241818244281,0x44AA110011AA4400};
+Bool tp_dots=FALSE;	//The pattern's editor is shown instead of the colors
+
+U0 TpShow()
+{//The sample takes tp's colors
+  ThemeSet(tp.rgb,TRUE);
+  th_pat[1]=tp.pat;
+}
 
 U0 TpButton(CDC *dc,I64 x,I64 y,I64 w,U8 *text,Bool on=TRUE)
 {
@@ -213,17 +234,35 @@ U0 TpDraw(CTask *,CDC *dc)
     WFPrint(dc,14,8+i*16,th_list[i+tp_first].name,172,c);
   }
   WFBevel(dc,TP_SX-1,TP_SY-1,370,242,TRUE);
-  for (i=0;i<TP_BOXES;i++)
+  for (i=0;i<TP_BOXES;i++) {
+    if (i==1) ThPattern(dc,TP_SX,TP_SY,368,240,TRUE);
     WFBox(dc,TP_SX+tp_box[i*5+1],TP_SY+tp_box[i*5+2],tp_box[i*5+3],tp_box[i*5+4],
 	  TH_FIRST+TH_SAMPLE+tp_box[i*5]);
+  }
   for (i=0;i<TP_TEXTS;i++)
     WFPrint(dc,TP_SX+tp_txt[i*3+1],TP_SY+tp_txt[i*3+2],tp_words[i],200,
 	  TH_FIRST+TH_SAMPLE+tp_txt[i*3]);
   WFBox(dc,TP_SX,254,18,16,TH_FIRST+TH_SAMPLE+tp_part);
   WFBevel(dc,TP_SX,254,18,16,TRUE);
-  StrPrint(st,"%s, %06X. Click a part, then a colour.",th_parts[tp_part],tp.rgb[tp_part]);
+  if (tp_dots) StrCpy(st,"Click dots, or take a pattern to begin with.");
+  else StrPrint(st,"%s, %06X. Click a part, then a color.",th_parts[tp_part],tp.rgb[tp_part]);
   WFPrint(dc,TP_SX+24,254,st,344);
-  for (i=0;i<48;i++) {
+  if (tp_dots) {
+    for (i=0;i<64;i++) {
+      c=TH_DESKTOP+TH_SAMPLE;
+      if (Bt(&tp.pat,i/8*8+7-i%8)) c=TH_PATTERN+TH_SAMPLE;
+      WFBox(dc,TP_GX+i%8*8,TP_GY-4+i/8*8,7,7,c);
+    }
+    for (i=0;i<TP_PATS;i++) {
+      x=TP_GX+78+i%6*48;
+      y=TP_GY-4+i/6*32;
+      WFBox(dc,x,y,44,29,TH_FRAME);
+      WFBox(dc,x+1,y+1,42,27,TH_DESKTOP+TH_SAMPLE);
+      th_pat[1]=tp_pats[i];
+      ThPattern(dc,x+1,y+1,42,27,TRUE);
+    }
+    th_pat[1]=tp.pat;
+  } else for (i=0;i<48;i++) {
     x=TP_GX+i%16*23;
     y=TP_GY+i/16*20;
     WFBox(dc,x,y,21,18,TH_FRAME);
@@ -233,7 +272,9 @@ U0 TpDraw(CTask *,CDC *dc)
   TpButton(dc,104,256,88,"Go back",*th_before.name!=0);
   TpButton(dc,8,284,88,"Save as");
   TpButton(dc,104,284,88,"Delete",th_list[tp_sel].own);
-  TpButton(dc,8,312,184,"Close");
+  if (tp_dots) TpButton(dc,8,312,88,"Colors");
+  else TpButton(dc,8,312,88,"Pattern");
+  TpButton(dc,104,312,88,"Close");
 }
 
 U0 TpPick(I64 i)
@@ -243,7 +284,7 @@ U0 TpPick(I64 i)
   if (tp_first>i) tp_first=i;
   if (tp_first<i-TP_ROWS+1) tp_first=i-TP_ROWS+1;
   MemCpy(&tp,&th_list[i],sizeof(CTheme));
-  ThemeSet(tp.rgb,TRUE);
+  TpShow;
 }
 
 I64 TpFind(U8 *name)
@@ -256,7 +297,7 @@ I64 TpFind(U8 *name)
 
 U0 TpSave()
 {
-  U8 *st=PopUpGetStr("A name for these colours:\n"),name[TH_NAME],*s;
+  U8 *st=PopUpGetStr("A name for these colors:\n"),name[TH_NAME],*s;
   I64 i,n=0;
   if (!st) return;
   s=st;
@@ -305,7 +346,7 @@ U0 TpBack()
   ThUse(&th_before);
   if ((i=TpFind(th_now.name))>=0) TpPick(i);
   MemCpy(&tp,&th_now,sizeof(CTheme));	//It may be changed and not saved
-  ThemeSet(tp.rgb,TRUE);
+  TpShow;
 }
 
 Bool TpClick(I64 x,I64 y)
@@ -324,16 +365,29 @@ Bool TpClick(I64 x,I64 y)
       if (b[1]<=x<b[1]+GrSmoothLen(tp_words[i],FALSE) && b[2]<=y<b[2]+16) tp_part=b[0];
     }
   } else if (TP_SX<=x && 254<=y<270) tp_part=(tp_part+1)%TH_NUM;	//Some are too thin to hit
-  else if (TP_GX<=x<TP_GX+16*23 && TP_GY<=y<TP_GY+60) {
+  else if (tp_dots && TP_GX<=x && TP_GY-4<=y<TP_GY+60) {
+    y-=TP_GY-4;
+    x-=TP_GX;
+    if (x<64) {
+      Btc(&tp.pat,y/8*8+7-x/8);
+      tp_part=TH_PATTERN-TH_FIRST;
+    } else if (78<=x<78+6*48) tp.pat=tp_pats[y/32*6+(x-78)/48];
+    TpShow;
+  } else if (TP_GX<=x<TP_GX+16*23 && TP_GY<=y<TP_GY+60) {
     tp.rgb[tp_part]=tp_grid[(y-TP_GY)/20*16+(x-TP_GX)/23];
-    ThemeSet(tp.rgb,TRUE);
+    TpShow;
   } else if (256<=y<278) {
     if (8<=x<96) ThUse(&tp);
     else if (104<=x<192) TpBack;
   } else if (284<=y<306) {
     if (8<=x<96) TpSave;
     else if (104<=x<192) TpDel;
-  } else if (312<=y<334 && 8<=x<192) return TRUE;
+  } else if (312<=y<334) {
+    if (8<=x<96) {
+      tp_dots=!tp_dots;
+      if (tp_dots) tp_part=TH_PATTERN-TH_FIRST;	//Its color is on the other side
+    } else if (104<=x<192) return TRUE;
+  }
   return FALSE;
 }
 
@@ -341,14 +395,15 @@ U0 ThemesOpen(I64)
 {
   I64 a1,a2,i;
   Bool quit=FALSE;
-  WinHorz(Fs->win_left,Fs->win_left+TP_W/8-1);
+  a1=MaxI64(1,MinI64(Fs->win_left,TEXT_COLS-2-TP_W/8));
+  WinHorz(a1,a1+TP_W/8-1);
   WinVert(Fs->win_top,Fs->win_top+TP_H/8-1);
   ThLoad;
   tp_first=0;
   if ((i=TpFind(th_now.name))<0) i=0;
   TpPick(i);
   MemCpy(&tp,&th_now,sizeof(CTheme));
-  ThemeSet(tp.rgb,TRUE);
+  TpShow;
   DocClear;
   DocCursor(OFF);
   Fs->draw_it=&TpDraw;
@@ -376,7 +431,7 @@ U0 ThemesOpen(I64)
 }
 
 U0 ThemesPic(CDC *dc,I64 x,I64 y,I64)
-{//Three cards of colours, one over the other
+{//Three cards of colors, one over the other
   IcwBox(dc,x+6,y+2,30,24,BLACK);
   IcwBox(dc,x+7,y+3,28,22,CYAN);
   IcwBox(dc,x+17,y+8,30,24,BLACK);
@@ -400,6 +455,6 @@ U0 ThemesInit()
   MemSet(&th_before,0,sizeof(CTheme));
   ThRead(TH_USE_FILE,&th_now,1,FALSE);
   ThWork(&th_now);
-  SettingAdd("Themes","The colours of the desktop and the windows",&ThemesPic,&ThemesOpen,&ThemesStatus);
+  SettingAdd("Themes","The colors of the desktop and the windows",&ThemesPic,&ThemesOpen,&ThemesStatus);
 }
 ThemesInit;

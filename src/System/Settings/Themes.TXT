@@ -1,4 +1,4 @@
-# Colour schemes for Settings > Themes: names and colours only, RRGGBB. Read as text, never run.
+# Color schemes for Settings > Themes: names and colors only, RRGGBB. Read as text, never run.
 # Values: Microsoft support article Q102976, from the Windows NT 3.1 Resource Kit. It writes them
 # as BBGGRR and does not name the places; the order was worked out and checked by drawing them.
 # Two values there have eight digits (10E0E0E0); taken here as E0E0E0.

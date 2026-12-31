@@ -860,6 +860,7 @@ U0 CDDraw(CTask *task,CDC *d)
   else CDClickThrough(task);
   if (cdOff) return;	//CDTopDraw covers everything
   CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,TH_DESKTOP);
+  ThPattern(d,0,0,GR_WIDTH,GR_HEIGHT);
   for (i=0;i<CD_ICONS;i++) {
     y=5+60*i;
     if (!i) CDIcon(d,40,y,7);	//A monitor

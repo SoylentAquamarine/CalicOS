@@ -1,5 +1,5 @@
-//Theme colours: what a part of the system is for, not which of the 16 colours it has.
-//TH_TITLE and the others can stand wherever the windows and the desktop take a colour number:
+//Theme colors: what a part of the system is for, not which of the 16 colors it has.
+//TH_TITLE and the others can stand wherever the windows and the desktop take a color number:
 //ThRect, WFBox, CDBox, GrSmooth, GrSmall. For anything else ThC gives the nearest of the 16.
 //The values come from Settings/Theme.HC. Included by GrDisp.HC.
 #define TH_FIRST	0x100
@@ -24,23 +24,25 @@
 #define TH_SELECT_TEXT	0x112
 #define TH_TITLE_I_TEXT	0x113
 #define TH_LIGHT	0x114
-#define TH_NUM		21
-#define TH_SAMPLE	TH_NUM	//Added to one of the above: the colour in the Themes page's sample
+#define TH_PATTERN	0x115	//The dots on the desktop
+#define TH_NUM		22
+#define TH_SAMPLE	TH_NUM	//Added to one of the above: the color in the Themes page's sample
 
 extern I64 GrRect(CDC *dc=gr.dc,I64 x,I64 y,I64 w,I64 h);
 
 U32 th_dft[TH_NUM]={//CalicOS
   0x00AAAA,0xFFFFFF,0xFFFFFF,0x000000,0xAAAAAA,0x000000,0x0000AA,0x555555,0xFFFFFF,0xAAAAAA,
-  0xAAAAAA,0x000000,0xAAAAAA,0xAAAAAA,0x555555,0x000000,0x555555,0x0000AA,0xFFFFFF,0xFFFFFF,0xFFFFFF};
+  0xAAAAAA,0x000000,0xAAAAAA,0xAAAAAA,0x555555,0x000000,0x555555,0x0000AA,0xFFFFFF,0xFFFFFF,0xFFFFFF,0x000000};
 U32 th_rgb[2*TH_NUM];
-I64 th_near[2*TH_NUM];	//Nearest of the 16 standard colours
-Bool th_exact[2*TH_NUM];	//It is that colour: draw it the ordinary, fast way
+I64 th_near[2*TH_NUM];	//Nearest of the 16 standard colors
+Bool th_exact[2*TH_NUM];	//It is that color: draw it the ordinary, fast way
 
 I64 th_attr=WHITE<<4|BLUE;	//Background and letters of text windows, two of the 16
-Bool th_custom=FALSE;	//Other colours than CalicOS's
+U64 th_pat[2]={0,0};	//8 rows of 8 dots; the second for the sample. 0: none
+Bool th_custom=FALSE;	//Other colors than CalicOS's
 
 public U0 ThemeSet(U32 *rgb,Bool sample=FALSE)
-{//Put 21 colours to work, 0xRRGGBB, at once: everything is drawn again many times a second.
+{//Put a theme's colors to work, 0xRRGGBB, at once: everything is drawn again many times a second.
   I64 i,j;
   Bool other=FALSE;
   for (i=0;i<TH_NUM;i++) {
@@ -56,19 +58,19 @@ ThemeSet(th_dft);
 ThemeSet(th_dft,TRUE);
 
 public I64 ThC(I64 c)
-{//One of the 16 colours for c, for drawing that knows no other.
+{//One of the 16 colors for c, for drawing that knows no other.
   if (c<TH_FIRST) return c;
   return th_near[c-TH_FIRST];
 }
 
 I64 ThExact(I64 c)
-{//c itself, or the ordinary colour if it is the same.
+{//c itself, or the ordinary color if it is the same.
   if (c>=TH_FIRST && th_exact[c-TH_FIRST]) return th_near[c-TH_FIRST];
   return c;
 }
 
 I64 ThLight(I64 c)
-{//0 to 2550: how light a colour is to the eye
+{//0 to 2550: how light a color is to the eye
   U32 v;
   if (c<TH_FIRST) v=gr32_std[c&15];
   else v=th_rgb[c-TH_FIRST];
@@ -83,7 +85,7 @@ public I64 ThDeskInk(Bool shadow=FALSE)
 }
 
 public I64 ThInk(I64 ink,I64 paper,I64 other)
-{//ink if it can be read on paper, else the theme's own text colour for it.
+{//ink if it can be read on paper, else the theme's own text color for it.
   I64 d=ThLight(ink)-ThLight(paper);
   if (d<0) d=-d;
   if (d<700) return other;
@@ -91,7 +93,7 @@ public I64 ThInk(I64 ink,I64 paper,I64 other)
 }
 
 public U0 ThRect(CDC *dc,I64 x,I64 y,I64 w,I64 h,I64 c)
-{//Filled box in colour c, one of the 16 or TH_*.
+{//Filled box in color c, one of the 16 or TH_*.
   CTask *task=dc->win_task;
   I64 i,j,x1,y1,xe,ye,l,r,t,b,vv,*qq;
   U8 *p;
@@ -140,6 +142,47 @@ public U0 ThRect(CDC *dc,I64 x,I64 y,I64 w,I64 h,I64 c)
 	    }
 	  }
 	}
+    }
+  }
+}
+
+public U0 ThPattern(CDC *dc,I64 x,I64 y,I64 w,I64 h,Bool sample=FALSE)
+{//The desktop's pattern over a box, 8 by 8 dots again and again.
+  CTask *task=dc->win_task;
+  U64 pat=th_pat[sample];
+  I64 i,j,x1,y1,xe,ye,b,c=TH_PATTERN-TH_FIRST+sample*TH_SAMPLE;
+  U8 *p;
+  U32 *q,v=th_rgb[c];
+  Bool on=Gr32On;
+  if (!pat || !(dc->flags&DCF_SCRN_BITMAP) || !task || !TaskValidate(task) ||
+	!Bt(&task->display_flags,DISPLAYf_SHOW)) return;
+  c=th_near[c];
+  x+=task->pix_left+task->scroll_x;
+  y+=task->pix_top+task->scroll_y;
+  x1=MinI64(x+w-1,MinI64(GR_WIDTH-1,task->pix_right));
+  y1=MinI64(y+h-1,MinI64(GR_HEIGHT-1,task->pix_bottom));
+  w=MaxI64(x,MaxI64(0,task->pix_left));
+  for (y=MaxI64(y,MaxI64(0,task->pix_top));y<=y1;y=ye+1) {
+    ye=MinI64(y|7,y1);
+    for (x=w;x<=x1;x=xe+1) {
+      xe=MinI64(x|7,x1);
+      if (dc->flags&DCF_ON_TOP || !IsPixCovered0(task,x,y))
+	for (j=y;j<=ye;j++)
+	  if (b=pat.u8[j&7]) {
+	    p=dc->body+j*dc->width_internal;
+	    q=gr32+j*GR_WIDTH;
+	    for (i=x;i<=xe;i++)
+	      if (Bt(&b,7-(i&7))) {
+		if (on) {
+		  p[i]=TC_MARK;
+		  if (q[i]!=v) {
+		    q[i]=v;
+		    gr32_dirty[j]=1;
+		  }
+		} else
+		  p[i]=c;
+	      }
+	  }
     }
   }
 }
