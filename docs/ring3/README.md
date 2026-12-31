@@ -54,7 +54,8 @@ kernel, all of them pass in QEMU with BIOS and UEFI start-up (29 December). The 
 |---|---|---|
 | hello | writes a line, exits with 42 | printed, 42 |
 | kread | reads kernel memory | page fault, ended |
-| cli | turns interrupts off | protection fault, ended |
+| cli | turns interrupts off and on (`CLI`, `STI`): both do nothing there | 1, interrupts still on |
+| hlt | stops the processor | protection fault, ended |
 | ud2 | an invalid instruction | ended |
 | div0 | divides by zero | ended |
 | badptr | asks write to print kernel memory | -14 (EFAULT), nothing printed |
@@ -77,6 +78,48 @@ Found on the way: a `$` in a comment hides the rest of a source file (CalicOS fi
 documents, where `$` starts a command). Freeing pages from `MAllocAligned` faulted in the kernel after a program had
 run, so all of a program's pages now come from one block, freed once.
 
+## Programs in Calico C
+
+```
+#include "::/System/Ring3/Make"     (at start-up already)
+#include "::/System/Ring3/Host"
+R3App("C:/Games/TicTacToe.HC");     compile it, run it in ring 3 in this window
+R3Make("Prog.HC","Prog");           compile only: Prog.BIN.Z
+R3SpawnFile("Prog.BIN.Z");          run it without a window; R3Wait as above
+```
+
+An ordinary source, unchanged. `R3Make` puts a library in front of it (`src/System/Ring3/`) and compiles
+both to one file, in about 0.15 s.
+
+| File | What |
+|---|---|
+| `Lib.HC`, `LibSys.HC` | text, math, memory, exceptions: the kernel's own sources, compiled into the program |
+| `GrLib.HC` | drawing (the system's sources again), mouse, keys, the window |
+| `TaskLib.HC` | several tasks inside one program. They take turns when one waits |
+| `AppLib.HC` | sprites, physics, music, menus, choices, saved settings |
+| `Make.HC` | compiles |
+| `Host.HC` | the system's side of a program with a window |
+
+**The system never calls into a program.** It draws in its own memory. `Refresh` runs its `draw_it` there and hands
+over the finished picture; the window manager shows a copy.
+
+**What the system checks:**
+- Every address, page by page. After anything that gives up the turn, the program's page tables are put back first
+- *Text for the window:* documents can hold commands that run code. Only colors and the like pass, every other `$` is shown as a letter
+- *Menus:* the menu maker works out what is between the parentheses as Calico C. Only names of keys and messages, numbers and letters may be there
+- *Mouse and keys:* only while its window is in front, and only as seen from its window
+- *Saved settings* (`RegDft`, `RegWrite`): kept in `~/Ring3/`, only under names that the source itself gives to `RegDft`. Their text is compiled into the program, for ring 3, and never runs in the system
+- *Help on This Program:* only pages that came with the system
+
+**The compiler runs in ring 0.** So for these programs `#exe` is refused, and where the compiler works something out itself
+(sizes, `case`, `#if`, default arguments) only constants are allowed. See [Calico C 0.13](../CALICO-C-CHANGELOG.md).
+
+A function that isn't there ends the program with "Not there for programs in ring 3 yet: NAME". `R3App` gives the program's
+result, -1 after a fault, -2 when it was stopped (Ctrl-Alt-C), -5 for a missing function.
+
+**Not yet:** files, the network, documents of its own, permissions to ask for (docs/PROTECTION.md), pictures in full color. The
+code pages can be written, because a program's variables lie between its functions. Tests: `tools/tests/ring3_vm.py`.
+
 ## Task manager
 
 `TaskMgr.HC`, run with `TaskMgr;` in a terminal or from the System menu.
@@ -96,5 +139,3 @@ then the idle task has its own name in the list, and an idle desktop shows it at
 (Intel Core 2), each on the ring 3 step 1 kernel, which both now start on permanently. The task
 manager shows a looping ring 3 program and ends it.
 
-Not yet: a program killed from outside (its pages are kept, not freed, so its
-page tables can't be reused while still loaded). Then into the kernel.
