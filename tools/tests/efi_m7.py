@@ -149,7 +149,9 @@ def install(image, kind):
         if not vm.wait(120, lambda: desktop(vm)):
             return target, ["the stick did not start"]
         time.sleep(6)
-        type_("\n")
+        for name in ("spc", "down", "right", "ret"):  # Start > Programs > Terminal
+            vm.monitor("sendkey " + name)
+            time.sleep(0.5)
         time.sleep(5)
         type_('#include "::/System/Install/Install";\n')
         time.sleep(15)
