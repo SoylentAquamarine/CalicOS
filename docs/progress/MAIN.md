@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 08:55)
+## Now (31 Dec 2026, 09:24)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -28,6 +28,10 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 09:24. The repairs of those holes are in main.** In QEMU only.
+- *Passed:* the full build, start-up 25 of 25, all compiler and loader tests, ring 3, permissions, documents, all 42 games and programs
+- *Attack test:* seeds 1, 2 and 4 passed. **Seed 3 still stops the system** at one of its broken lines; being looked for now. So the advice about programs from people you don't trust stays
 
 **31 Dec, 08:55. Attacking the ring 3 command line found real holes; repaired on `claude/ring3`, the full tests are running.** Not in main yet. Until then: don't compile or run programs from people you don't trust.
 - *The worst:* a text with a document command in a source ran in ring 0 when the compiler reported an error there. Proven with a harmless file. It concerns every program for ring 3, not only the command line
