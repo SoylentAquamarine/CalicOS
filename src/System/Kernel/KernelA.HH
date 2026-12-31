@@ -4014,6 +4014,8 @@ public class CInsReg
 #define R3W_OK		13	//A message with an OK button
 #define R3W_MOUSE	14	//Move the pointer, inside its window
 #define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
+#define R3S_TIME	0x1009	//The system's jiffies
+#define R3S_PICK	0x1008	//(header,lines,length of the lines): the number of the one chosen, or below 0
 #define R3S_FS		0x1007	//(task record): its other task goes on
 #define R3S_MEM		0x1000	//CalicOS's own system calls: memory(bytes) gives its address
 #define R3_STUB		48		//Bytes per interrupt stub

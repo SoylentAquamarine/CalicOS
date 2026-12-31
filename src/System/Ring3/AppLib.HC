@@ -39,7 +39,7 @@ U0 SndRst()
 Bool Blink(F64 Hz=2.5)
 {//TRUE, then FALSE, then TRUE, so many times a second
   if (!Hz) return 0;
-  R3State;
+  R3Time;
   return ToI64(cnts.jiffies*2*Hz/JIFFY_FREQ)&1;
 }
 I64 ScanChar()
@@ -75,6 +75,16 @@ Bool DocCursor(Bool show=OFF,CDoc *doc=NULL)
 {
   no_warn doc;
   return R3Sys(R3S_WIN,R3W_CURSOR,show);
+}
+Bool DocScroll(Bool show=OFF,CDoc *doc=NULL)
+{//A window has its scroll bars when it needs them
+  no_warn show,doc;
+  return TRUE;
+}
+U0 TaskDerivedValsUpdate(CTask *task=NULL,Bool update_z_buf=TRUE)
+{//How large is the window now?
+  no_warn task,update_z_buf;
+  R3State;
 }
 Bool AutoComplete(Bool val=OFF)
 {
@@ -149,5 +159,88 @@ Bool RegWrite(U8 *path,U8 *fmt,...)
   Bool res=!R3Sys(R3S_REG,path,st);
   Free(st);
   return res;
+}
+
+//Letters at fixed places. Only inside draw_it: they go into the picture made each time
+Bool TextChar(CTask *task,Bool allow_border=FALSE,I64 x,I64 y,I64 d)
+{//d: the letter, and above it the letter's color and the background's
+  CDC *dc=gr.dc2;
+  no_warn task,allow_border;
+  if (!(0<=x<=Fs->win_right) || !(0<=y<=Fs->win_bottom)) return FALSE;
+  dc->color=d>>12&15;
+  GrRect(dc,x*FONT_WIDTH,y*FONT_HEIGHT,FONT_WIDTH,FONT_HEIGHT);
+  dc->color=d>>8&15;
+  GrPutChar(dc,x*FONT_WIDTH,y*FONT_HEIGHT,d&255);
+  return TRUE;
+}
+Bool TextLenStr(CTask *task,I64 x,I64 y,I64 len,I64 attr,U8 *s)
+{
+  I64 i;
+  for (i=0;i<len;i++)
+    TextChar(task,FALSE,x+i,y,attr&~255|s[i]);
+  return TRUE;
+}
+Bool TextLenAttrStr(CTask *task,I64 x,I64 y,I64 len,U32 *_attr)
+{
+  I64 i;
+  for (i=0;i<len;i++)
+    TextChar(task,FALSE,x+i,y,_attr[i]);
+  return TRUE;
+}
+Bool TextLenAttr(CTask *task,I64 x,I64 y,I64 len,I64 attr)
+{
+  I64 i;
+  for (i=0;i<len;i++)
+    TextChar(task,FALSE,x+i,y,attr);
+  return TRUE;
+}
+U0 TextPrint(CTask *task,I64 x,I64 y,I64 attr,U8 *fmt,...)
+{
+  U8 *buf=StrPrintJoin(NULL,fmt,argc,argv);
+  TextLenStr(task,x,y,StrLen(buf),attr<<8,buf);
+  Free(buf);
+}
+
+I64 R3Pick(U8 *header,U8 *footer,U8 *lines)
+{//Which line was chosen, or below 0
+  U8 *st;
+  I64 res;
+  if (!header) header="";
+  if (!footer) footer="";
+  st=MStrPrint("%s%s",header,footer);
+  res=R3Sys(R3S_PICK,st,lines,StrLen(lines));
+  Free(st);
+  return res;
+}
+I64 PopUpRangeI64(I64 lo,I64 hi,I64 step=1,U8 *header=NULL,U8 *footer=NULL)
+{//Choose a number
+  U8 *st=MAlloc(24*501),*dst=st;
+  I64 i,n=0;
+  *st=0;
+  for (i=lo;i<=hi && n<500;i+=step,n++) {
+    StrPrint(dst,"%d\n",i);
+    dst+=StrLen(dst);
+  }
+  i=R3Pick(header,footer,st);
+  Free(st);
+  if (i<0) return i;
+  return lo+i*step;
+}
+F64 PopUpRangeF64Exp(F64 lo,F64 hi,F64 factor,U8 *fmt="%9.4f",U8 *header=NULL,U8 *footer=NULL)
+{
+  U8 *st=MAlloc(80*501),*dst=st;
+  I64 i,n=0;
+  F64 d;
+  *st=0;
+  for (d=lo;d<=hi && n<500;d*=factor,n++) {
+    StrPrint(dst,fmt,d);
+    CatPrint(dst,"\n");
+    dst+=StrLen(dst);
+  }
+  i=R3Pick(header,footer,st);
+  Free(st);
+  if (i<0) return i;
+  for (d=lo;i>0;i--) d*=factor;
+  return d;
 }
 ;

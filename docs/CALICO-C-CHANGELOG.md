@@ -1,5 +1,22 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.13 (31 Dec 2026): programs for ring 3
+
+0.10 and 0.11 are kept for the SQLite branch (`continue`, and a warning for `&&` used as a value).
+
+- **`OPTf_HIGH_ADDR`** (0x26): code for the top 2 GB of addresses, where a ring 3 program is loaded. An
+  address of 32 bits is extended with its sign there, so tables of `switch` are read that way. The file
+  lists places that hold a whole 64-bit address on their own (`IET_ABS_ADDR64`, 26), after
+  `IET_ABS_ADDR` (20). Files compiled without the option are as before.
+- **`OPTf_NO_EXE`** (0x27): a source can't have `#exe`. The compiler runs in ring 0, so `#exe` would too.
+- **Only constants where the compiler works something out**, with `OPTf_HIGH_ADDR`: sizes of arrays, `case`,
+  `#if`, default arguments. A call, a memory access or a division by zero there is an error instead of
+  code that runs in the compiler. A starting value of a global that isn't constant is still allowed: the
+  program works it out when it starts.
+- **Sprites in tables**, `U8 *imgs[2]={<1>,<2>};`, work in a program compiled to a file. That was "Missing
+  expression". In memory it always worked.
+- **Compatibility:** ordinary sources and binaries don't change. Tests: `tools/tests/ring3_vm.py`.
+
 ## Calico C 0.12
 
 Signed integer `/` and `/=` now round toward zero for constant powers of two, just as

@@ -36,7 +36,7 @@ CMsStateGlbls ms;
 CKbdStateGlbls kbd;
 CCntsGlbls cnts;
 CTextGlbls text;
-CTask *sys_winmgr_task;
+CTask *sys_winmgr_task,*sys_task_being_scrn_updated;
 #include "::/System/Kernel/FontStd"
 asm {
 _R3_SYS::	//Linux's registers: number RAX, then RDI RSI RDX

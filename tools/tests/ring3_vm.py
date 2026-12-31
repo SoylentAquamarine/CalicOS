@@ -23,6 +23,14 @@ CASES = {
     "Loop": (-2, "loop", "BAD"),
     "Absent": (-5, "DocSave", "after"),
     "Throw": (1, "Oops", "after"),
+    "Values": (0, "end", "BAD"),
+    "Tasks": (0, "end", "BAD"),
+    # these must not compile: the compiler is in ring 0
+    "Exe": (-99, "not started", "after"),
+    "ConstCall": (-99, "not started", "after"),
+    "ConstRead": (-99, "not started", "after"),
+    "ConstAsm": (-99, "not started", "after"),
+    "ConstDiv": (-99, "not started", "after"),
 }
 RUN = '''#include "::/System/Ring3/Make"
 U0 R3One(U8 *n)
@@ -124,6 +132,7 @@ def main():
         say(ok, f"{n}: {' / '.join(out.split(chr(10))[:2])}")
         if not ok:
             print("     " + out.replace("\n", "\n     "))
+    say(sv.run("mtype", "-i", c, "::/Home/R3/RING0.TXT", ok=False) == b"", "nothing of a program ran in the compiler")
     old = sv.run("mtype", "-i", c, "::/Home/R3/OLD.TXT", ok=False).decode("latin-1")
     (folder / "OLD.TXT").write_text(old)
     say(done and "every test done" in old and "FAIL" not in old, f"machine code: {len(re.findall(' ok ', old))} tests")

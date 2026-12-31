@@ -8,8 +8,10 @@ U8 r3t_hello[54]={0x48,0x8D,0x35,0x1D,0,0,0, 0xBF,1,0,0,0, 0xBA,18,0,0,0, 0xB8,1
 	'h','e','l','l','o',' ','f','r','o','m',' ','r','i','n','g',' ','3','\n'};
 //read kernel memory: mov rax,[0x100000]                                  -> fault 14
 U8 r3t_kread[8]={0x48,0x8B,0x04,0x25,0x00,0x00,0x10,0x00};
-//cli (ring 0 only)                                                       -> fault 13
-U8 r3t_cli[1]={0xFA};
+//cli; sti; cli do nothing: pushfq; pop rdi; exit(the interrupt flag)      -> 1, still on
+U8 r3t_cli[18]={0xFA,0xFB,0xFA, 0x9C,0x5F, 0xC1,0xEF,9, 0x83,0xE7,1, 0xB8,60,0,0,0, 0x0F,0x05};
+//hlt (ring 0 only)                                                       -> fault 13
+U8 r3t_hlt[1]={0xF4};
 //ud2                                                                     -> fault 6
 U8 r3t_ud2[2]={0x0F,0x0B};
 //xor ecx,ecx; div ecx                                                    -> fault 0
@@ -35,7 +37,8 @@ U0 R3TestAll()
 {
   R3T("hello",r3t_hello,sizeof(r3t_hello),42);
   R3T("kread",r3t_kread,sizeof(r3t_kread),-1);
-  R3T("cli",r3t_cli,sizeof(r3t_cli),-1);
+  R3T("cli",r3t_cli,sizeof(r3t_cli),1);
+  R3T("hlt",r3t_hlt,sizeof(r3t_hlt),-1);
   R3T("ud2",r3t_ud2,sizeof(r3t_ud2),-1);
   R3T("div0",r3t_div0,sizeof(r3t_div0),-1);
   R3T("badptr",r3t_badptr,sizeof(r3t_badptr),-14);

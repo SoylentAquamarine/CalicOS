@@ -282,6 +282,12 @@ I64 R3Sys(I64 *f)
     default:
       if (p->win && fp_r3_sys)
 	res=(*fp_r3_sys)(p,f);
+      else if (f[0]==R3S_TIME)
+	res=cnts.jiffies;
+      else if (f[0]==R3S_SLEEP) {
+	if (f[3]>0) Sleep(MinI64(f[3],1000));
+	res=0;
+      }
   }
   if (p->stop) {
     p->code=R3_STOPPED;

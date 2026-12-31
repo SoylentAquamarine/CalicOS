@@ -141,6 +141,10 @@ U0 Beep(I8 ona=62,Bool busy=FALSE)
 F64 tS()
 {//Seconds since the start
   R3State;
+  if (!r3_io.win_w) {	//No window
+    R3Time;
+    return ToF64(cnts.jiffies)/JIFFY_FREQ;
+  }
   return r3_io.time;
 }
 CDate Now()

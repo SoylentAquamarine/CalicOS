@@ -279,6 +279,41 @@ Bool R3Help(CR3Proc *p,I64 user)
   return TRUE;
 }
 
+I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
+{//Choose one of its lines
+  U8 *head=R3Copy(p,header,4096),*st,*line,*end;
+  CDoc *doc;
+  I64 i=0,res=R3_EFAULT;
+  if (head) {
+    i=StrLen(head);
+    Free(head);
+    head=R3Clean(p,header,i);
+    i=0;
+  }
+  if (head && 0<len<=0x8000) {
+    st=CAlloc(len+1);
+    R3Arm(p);
+    if (R3UserOk(p,lines,len)) {
+      MemCpy(st,lines,len);
+      doc=DocNew;
+      DocPrint(doc,"%s",head);
+      DocPrint(doc,"$$LTBLUE$$");
+      for (line=st;*line && i<500;line=end) {
+	for (end=line;*end && *end!='\n';end++)
+	  if (*end<CH_SPACE || *end=='"' || *end=='$$') *end=CH_SPACE;
+	if (*end) *end++=0;
+	DocPrint(doc,"$$MU,\"%s\",LE=%d$$\n",line,i++);
+      }
+      res=PopUpMenu(doc);
+      DocDel(doc);
+      if (!(0<=res<i)) res=-1;
+    }
+    Free(st);
+  }
+  Free(head);
+  return res;
+}
+
 I64 R3HostSys(CR3Proc *p,I64 *f)
 {//The system calls of a program with a window. f[0]: number, f[3] f[2] f[1]: what it gave
   CR3Win *w=p->win;
@@ -292,6 +327,10 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return R3Frame(p,f[3]);
     case R3S_MSG:
       return R3GetMsg(p,f[3],f[2],f[1]);
+    case R3S_TIME:
+      return cnts.jiffies;
+    case R3S_PICK:
+      return R3Pick(p,f[3],f[2],f[1]);
     case R3S_REG:
       return R3Reg(p,f[3],f[2]);
     case R3S_SND:
@@ -299,7 +338,7 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       Snd(f[3]);
       return 0;
     case R3S_SLEEP:
-      if (f[3]>0) Sleep(MinI64(f[3],3600000));
+      if (f[3]>0) Sleep(MinI64(f[3],1000));
       return 0;
     case R3S_WIN:
       switch (f[3]) {

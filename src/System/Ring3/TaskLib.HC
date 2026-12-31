@@ -51,7 +51,10 @@ _R3_SWITCH::	//(from,to): keep this task's registers on its stack, go on with th
 	RET1	16
 }
 _extern _R3_SWITCH U0 R3Switch(CTask *from,CTask *to);
-extern U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0);
+U0 R3Time()
+{
+  cnts.jiffies=R3Sys(R3S_TIME);
+}
 extern U0 Exit();
 
 Bool TaskValidate(CTask *task)
@@ -74,7 +77,7 @@ U0 R3Next()
 {//The next task that has something to do, perhaps this one again
   CTask *t,*me=Fs;
   I64 wake;
-  R3State;
+  R3Time;
   while (TRUE) {
     t=me;
     wake=I64_MAX;
@@ -93,7 +96,7 @@ U0 R3Next()
       if (!Bt(&t->task_flags,TASKf_SUSPENDED)) wake=MinI64(wake,t->wake_jiffy);
     } while (t!=me);
     R3Sys(R3S_SLEEP,ClampI64((wake-cnts.jiffies)*1000/JIFFY_FREQ,1,50));
-    R3State;
+    R3Time;
   }
 }
 
@@ -115,7 +118,7 @@ U0 Sleep(I64 mS)
   if (mS<=0)
     Yield;
   else {
-    R3State;
+    R3Time;
     SleepUntil(cnts.jiffies+mS*JIFFY_FREQ/1000);
   }
 }
@@ -173,7 +176,7 @@ U0 Exit()
     t=t->next_task;
     if (t==me->next_task) {
       R3Sys(R3S_SLEEP,1);
-      R3State;
+      R3Time;
     }
   }
   R3Switch(me,t);
