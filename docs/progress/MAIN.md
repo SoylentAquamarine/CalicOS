@@ -1,12 +1,12 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 20:21)
+## Now (30 Dec 2026, 20:28)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
 - **Being built:** small icons beside the clock, the speaker first (`claude/tray`)
-- **The MacBook runs today's version** (main of 20:00, from its own disk, updated 20:17 with Steve's yes). Desktop fine, keyboard works. **The trackpad is still stuck;** the cause is probably found, a repair is being built
+- **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
 - **Running in an agent:** SQLite step 13, the first `SELECT`
@@ -15,6 +15,11 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 20:28. The MacBook's pointer moves again.** New kernel installed with Steve's second yes, restarted 20:27. The pointer moved across the screen while Steve tried it. 25 of 25 start-up checks and UEFI in QEMU, which has no such trackpad. In main.
+- *The cause was right:* a message was waiting on the mouse channel. Read now, and the movements come from there
+- *Not solved:* the switch to touch mode still has no effect, even with nothing waiting. After five tries the pad stays a plain mouse: moving and pressing, no two-finger scrolling
+- *Going back:* `C:/KernelMain.BIN.C` is the kernel from before this repair
 
 **30 Dec, 20:21. The MacBook is updated; its trackpad is not repaired.** Steve said yes at 20:03.
 - *Update:* old system copied to `C:/Backup-30Dec` and compared (1,049 files), 868 new files written and read back right, one restart into the new kernel as a try, up again in 20 seconds. Rehearsed in QEMU first: today's version starts with the older loader too
