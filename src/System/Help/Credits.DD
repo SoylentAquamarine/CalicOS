@@ -42,7 +42,7 @@ I, $FG,2$Terry A. Davis$FG$, wrote all of TempleOS over the past $TX,"13.9",D="D
 
 *) I hired an artist, Cody Rigby, for $$3,000 worth of pixel art.
 
-*) Erik van der Karbargenbok wrote /Downloads shell scripts -- gw.
+*) Erik van der Karbargenbok wrote the original gw shell script.
 
 *) The random number generator is from Donald Knuth in the wikipedia entry for $TX,"Linear_congruential_generator",HTML="http://en.wikipedia.org/wiki/Linear_congruential_generator"$.
 
