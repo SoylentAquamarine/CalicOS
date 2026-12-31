@@ -411,6 +411,8 @@ Bool FATDirNext(CDrv *dv,CFATCursor *d,Bool grow=FALSE)
 //runs, the name System in C's root folder means SystemB, for everything that looks a name
 //up: paths, Cd and #include. SystemA always means the real folder System, for the updater.
 //A list of the root folder shows the names as they are on the disk.
+//There is one Logs folder, in the real folder System, for both: the log of a failed trial of B
+//must be there when A is back (docs/LOGGING.md). So Logs in SystemB means that one while B runs.
 CDrv *slot_dv=NULL;	//The drive with the two systems, NULL if there is only one
 Bool slot_b=FALSE;	//B is the one that runs
 
@@ -426,6 +428,19 @@ U0 SlotName(U8 *dname)
     StrCpy(dname,"System");
   else if (slot_b && !StrICmp(dname,"System"))
     StrCpy(dname,"SystemB");
+}
+
+extern Bool FATLookup(CDrv *dv,I64 cur_dir_clus,
+        U8 *name,CDirEntry *_res,I64 fuf_flags,I64 *slot);
+
+I64 SlotLogs(I64 cur_dir_clus)
+{//Logs is looked for in a folder of slot_dv while B runs. In which folder is it?
+  CDirEntry de;
+  if (FATLookup(slot_dv,slot_dv->root_clus,"SystemB",&de,FUF_JUST_DIRS,NULL) &&
+	de.clus==cur_dir_clus &&
+	FATLookup(slot_dv,slot_dv->root_clus,"SystemA",&de,FUF_JUST_DIRS,NULL))
+    return de.clus;
+  return cur_dir_clus;
 }
 
 Bool FATLookup(CDrv *dv,I64 cur_dir_clus,
@@ -452,6 +467,8 @@ Bool FATLookup(CDrv *dv,I64 cur_dir_clus,
   else {
     if (slot_dv && dv==slot_dv && cur_dir_clus==dv->root_clus)
       SlotName(dname);
+    else if (slot_b && dv==slot_dv && !StrICmp(dname,"Logs"))
+      cur_dir_clus=SlotLogs(cur_dir_clus);
     try {
       unlock=DrvLock(dv);
       FATDirStart(dv,&d,cur_dir_clus);
