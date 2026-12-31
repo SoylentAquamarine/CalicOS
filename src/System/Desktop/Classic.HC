@@ -11,6 +11,7 @@ U8 * cdLines[111]={
 "","CalicOS is free software in the public domain, like TempleOS.","Website: soylentaquamarine.github.io/CalicOS"};
 #define CD_LINES 111
 // Classic desktop for CalicOS. Run in a fresh terminal.
+#include "::/System/Desktop/UsbTray"
 I64 cdPick=0;		//In CalicOS Tools
 //The icons at the left. Everything else is in the Start menu.
 #define CD_ICONS	2
@@ -605,16 +606,17 @@ U0 PMInput(I64 msg,I64 x,I64 y)
 U8 *smNames[SM_N]={"Programs","Development","Control Panel","System","Help","Terminal",
   "Shut Down..."};
 U8 smIcons[SM_N]={1,6,5,7,4,0,8};
-#define SM_PROG_N	15
+#define SM_PROG_N	16
 U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Solitaire","Minesweeper","Music","Budget","Time clock","Vocabulary quiz",
-  "Logic designer","Bridge builder","Ship builder","3D model maker","Welcome guide",
+  "Logic designer","Bridge builder","Ship builder","3D model maker","Eyes","Welcome guide",
   "CalicOS Tools window"};
 U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
   "#include \"::/Games/Solitaire/Run\";","#include \"::/Games/Minesweeper/Run\";",
   "#include \"::/Programs/CalicoMusic/Run\";","#include \"::/Programs/Budget/Run\";",
   "#include \"::/Programs/TimeClock/Run\";","#include \"::/Programs/Vocabulary/Run\";",
   "#include \"::/Programs/Logic/Run\";","#include \"::/Programs/Span/Run\";",
-  "#include \"::/Programs/Strut/Run\";","#include \"::/Programs/GrModels/Run\";","!read","!tools"};
+  "#include \"::/Programs/Strut/Run\";","#include \"::/Programs/GrModels/Run\";","#include \"::/Programs/Eyes/Run\";",
+  "!read","!tools"};
 U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly demos",
   "Multicore demos","Startup file","Personal Menu"};
 U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",
@@ -1010,6 +1012,7 @@ U0 CDTrayClick(I64 i)
     cdTrayLast=-1;
     tray_open=-1;
     if (tray[i].cmd) CDOpenT(tray[i].title,tray[i].cmd);
+    else if (tray[i].save) (*tray[i].save)();
   } else {
     cdTrayLast=tS;
     if (tray_open==i) tray_open=-1;
@@ -1025,7 +1028,7 @@ U0 CDDrvScan()
   I64 i,n=0,l=UsbLet;
   CDrv *dv;
   CBlkDev *bd;
-  if (l) {
+  if (l && !UsbEjected(l)) {
     bd=blkdev.let_to_drv[l-'A']->bd;
     for (i=0;i<DRVS_NUM && n<CD_DRVS;i++) {
       dv=blkdev.let_to_drv[i];
@@ -1142,6 +1145,7 @@ U0 CDTopDraw(CDC *d)
     CDLabel(d,(GR_WIDTH-CDWidth("your computer."))/2,GR_HEIGHT/2+4,"your computer.",BROWN);
     return;
   }
+  CatDraw(d);
   if (cdTop) CDPanels(wmTopTask,d);
   if (cdMenu) SMDraw(d);
   if (cdShut) SDDraw(d);
@@ -1348,6 +1352,21 @@ U0 CDContextRun(I64 icon,I64 item)
   }
 }
 
+U0 CDBootTime(I64 took)
+{//For the next start's progress bar (BootBarRead in Kernel/Display.HC). Only when it changed by
+//more than a tenth: a USB stick isn't written at every start.
+  U8 *st,buf[32];
+  I64 old=0;
+  if (FileFind("::/etc/StartTime.TXT") && (st=FileRead("::/etc/StartTime.TXT"))) {
+    old=Str2I64(st);
+    Free(st);
+  }
+  if (AbsI64(took-old)*10>old) {
+    StrPrint(buf,"%d\n",took);
+    FileWrite("::/etc/StartTime.TXT",buf,StrLen(buf));
+  }
+}
+
 U0 ClassicDesk()
 {
   I64 x,y,msg,n,i;
@@ -1369,6 +1388,13 @@ U0 ClassicDesk()
   wmTopDraw=&CDTopDraw;
   Fs->draw_it=&CDDraw;
   try {
+    for (i=0;i<100 && !desktop_drawn;i++)
+      Sleep(50);
+    if (boot_took) {
+      i=boot_took;
+      boot_took=0;
+      CDBootTime(i);
+    }
     while (TRUE) {
       if (cdBinLook) {
         cdBinLook=FALSE;

@@ -1660,6 +1660,14 @@ public U8 *UsbLogTxt()
   return usb_log;
 }
 
+public Bool UsbMaker(I64 vendor)
+{//Is a device of this maker attached? (Not yet for those on xHCI: their numbers aren't kept.)
+  I64 i;
+  for (i=0;i<usb_dev_cnt;i++)
+    if (!usb_dev[i].gone && usb_dev[i].id>>16==vendor) return TRUE;
+  return FALSE;
+}
+
 public I64 UsbLet()
 {//Drive letter of the USB stick's first partition, 0 if none.
   return usb_let;

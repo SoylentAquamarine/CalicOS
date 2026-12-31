@@ -466,6 +466,7 @@ public extern Bool DiskRead(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt=1);
 public extern U8 *DiskBus(CBlkDev *bd,U8 *model);
 public extern U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type);
 public extern Bool DiskOffline(U8 l,Bool eject=FALSE);
+public extern Bool UsbMaker(I64 vendor);
 public extern Bool DrvEnable(U8 drv_let,Bool val);
 
 #help_index "Install;File/Cmd Line (Typically);Cmd Line (Typically);"
