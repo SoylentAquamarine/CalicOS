@@ -54,15 +54,17 @@ class UpdateTests(unittest.TestCase):
         self.args.previous = first / update.MANIFEST
         self.args.directory = self.root / "delta"
         del self.tree["Games/A/File.HC"]
+        self.tree["Tools/Linux/CALICOSZ"] = b"tool"
         self.tree["System/New"] = b"new"
         self.tree["Programs/B/File.HC"] = b"edit"
         with self.assertRaisesRegex(ValueError, "increase"):
             self.make()
         self.args.version = "1.0.1"
         doc = self.make()
+        self.assertEqual(doc["files"]["Tools/Linux/CALICOSZ"]["part"], "Tools/Linux")
         self.assertEqual(doc["removed"], {"Games/A/File.HC": ""})
         self.assertEqual({p for p, r in doc["files"].items() if r["send"]},
-                         {"System/New", "Programs/B/File.HC"})
+                         {"System/New", "Programs/B/File.HC", "Tools/Linux/CALICOSZ"})
         update.verify(self.args.directory, self.public, self.args.previous)
         self.assertFalse((self.args.directory / "files/Kernel.BIN.C").exists())
         (first / update.SIGNATURE).write_bytes(b"bad")
@@ -144,15 +146,16 @@ class UpdateTests(unittest.TestCase):
             self.make()
 
     def test_fat_selection_and_secret_refusal(self):
-        listing = sorted(update.REQUIRED | {update.LOADER, "etc/config", "Home/a",
+        managed = update.REQUIRED | {"Tools/Linux/CALICOSZ", "Tools/Linux/make_calicosz"}
+        listing = sorted(managed | {update.LOADER, "etc/config", "Home/a",
                                             "Logs/a", "Users/a", "Temp/x", "Downloads/x"})
         def fake(command, image, sector, names):
             if command == "mdir":
                 return "".join("::/" + p + "\n" for p in listing).encode()
-            self.assertIn(names[0][3:], update.REQUIRED | {update.LOADER})
+            self.assertIn(names[0][3:], managed | {update.LOADER})
             return b"body"
         with patch.object(update, "mtools", side_effect=fake):
-            self.assertEqual(set(dict(update.image_files(Path(__file__), False))), update.REQUIRED)
+            self.assertEqual(set(dict(update.image_files(Path(__file__), False))), managed)
             self.assertEqual(dict(update.image_files(Path(__file__), True)), {update.LOADER: b"body"})
             listing.append("ETC/Ssh/KEYS.hc")
             with self.assertRaisesRegex(ValueError, "SSH keys"):
