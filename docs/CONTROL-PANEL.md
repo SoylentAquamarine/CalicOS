@@ -78,7 +78,7 @@ A first version exists. To add: Programs and Games filled from their folders, Do
 | Group | In it |
 |---|---|
 | Accessories | Terminal, Files, Time clock, Budget, Eyes |
-| Games | Every game by its proper name, Solitaire and Minesweeper first. In smaller groups if the list doesn't fit the screen |
+| Games, an entry of its own below Programs | Every game by its proper name, Solitaire and Minesweeper first. In smaller groups if the list doesn't fit the screen |
 | Music | Music player, Calico Music |
 | Design | Logic designer, Bridge builder, Ship builder, 3D model maker |
 | Learning | Vocabulary quiz, Welcome guide, and the pieces in the games folder that are demonstrations and not games |

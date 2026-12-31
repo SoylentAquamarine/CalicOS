@@ -16,8 +16,14 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**40. The desktop cat is on by default.** *Steve, 31 Dec 11:45, on the MacBook, watching it chase the pointer, fall off a window and climb:* "Oh, it's climbing. That needs to be on by default." Small, take it when it suits you.
+- On in a new installation, and on the HP and the MacBook. Someone who switched it off keeps it off, also after an update
+- Easy to switch off: Control Panel, and a right-click on the cat
+- It must cost next to nothing when it sleeps, and never get in the way: clicks go through it except on the cat itself, and it stays away in full-screen programs, safe mode and over a question that waits for an answer. Check it together with the attack runs and on a slow machine
+- *He likes the eyes too:* "They work exactly the way they should"
+
 **39. The Start menu's banner reads upward.** *Steve, 31 Dec 11:43:* the word CalicOS in the gray bar at the left of the Start menu is written from top to bottom. "It should be turned left 90 degrees, so that the C is towards the bottom of the screen and read upward." As in Windows 95. At the end of the operating system section, with 16b.
-- *Read in the source:* `banner` in `Classic.HC` near line 714. The whole word is turned as one piece, letters lying on their left side, not upright letters under each other. It starts at the bottom of the bar
+- *Read in the source:* `banner` in `Classic.HC` near line 714. The whole word is turned as one piece, letters lying on their left side, not upright letters under each other. It starts at the bottom of the bar. Steve remembers that Windows 95 used a ready-made picture for it. If you do that too, it must still grow with the font and the screen (11:44), so make the picture on the spot in the size needed
 - Smooth letters like the rest, in the theme's colors, and it must fit when the menu is short, with larger text and with the taskbar at the top or a side
 
 *Good news from the MacBook, 11:42:* the start-up picture, the progress bar and "press any key" work there. Steve: "It's perfect. It couldn't have worked better. I'm very pleased with this." The cats going away too early was on the HP; he hasn't looked there again yet.
@@ -37,6 +43,7 @@ Everyone can read this file. No passwords, keys, or private things.
 **35. Start > Programs is rearranged, all games in one place.** *Steve, 31 Dec 11:22:* "We need to rearrange everything, and there are a lot of games that are not under the games folder." And about Games in the menu: it "gives me a terminal window with all the games in it. I think we need a redesign a little bit." **Don't start yet.** He wants to talk about links (shortcuts) first, as part of the desktop design. A suggestion for the groups is in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu).
 - *Read in the source:* the menu is a fixed list in `Classic.HC` near line 612. Games is `Cd("::/Games");FileMgr;`. `C:/Games` holds 37 or so, and only Solitaire and Minesweeper are in the menu
 - *When you get to the desktop design:* bring Steve your proposal for links and for this menu together, before you build it
+- *11:45:* "There's a Programs folder, and then underneath that is Development. I think we should have a Games folder under Programs." Read by the planning chat as: **Games is an entry of its own in the Start menu, between Programs and Development.** Show him that in the proposal
 
 **34. CalicOS Tools gets the standard window, and every window is checked.** *Steve, 31 Dec 11:22, on the MacBook:* "The CalicOS tools window doesn't have the same controls as the other windows. We need to double check that all windows are standardized. Well, not all, but most, where there's probably an exception list. But we gotta take that window off the exception list and get it standard controls." With the window work (roadmap 10). The list is in [WINDOW-STYLE.md](../WINDOW-STYLE.md#the-list-of-exceptions).
 - *Read in the source:* it isn't a window. The desktop draws it (`CDPanels` in `Classic.HC` near line 1121), with one button, at a fixed place and in fixed sizes. So it can't be moved, resized or maximised, and has no menus
