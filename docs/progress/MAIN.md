@@ -1,11 +1,11 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 12:17)
+## Now (31 Dec 2026, 12:42)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite is in `main`. The HP and the MacBook got the first two over the network.
 
 **Next**
-1. Steve's new notes: more room in the windows and larger scroll bars (25), the cat on by default and on the Start menu (40, 42) are written and being built and tested. Then the root of C (26, 27, 29 to 32), the pointer (28), and the rest
+1. Steve's new notes: more room in the windows and larger scroll bars (25), the cat on by default and on the Start menu (40, 42), the Windows key (33). All written, in one build that gets the usual tests before it goes into main. Then the root of C (26, 27, 29 to 32), the pointer (28), and the rest
 2. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
 3. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
 4. Memory above 2 GB: each driver has to say first which addresses it can reach
@@ -23,6 +23,14 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 12:42. The windows are through their own checks; everything goes into one build.**
+- *Windows:* tried at 640x480 and 1024x768. Scroll bars in three widths, sizing by the edge and the corner, maximising, Files, the Start menu. Codex reviewed the changes and found nine points, all repaired: two arrangements of docked windows that would have jumped back and forth without end, a held click that scrolled past the pointer, and seven places that still expected the old narrow edge
+- *The cat* rides up on the Start menu, seen in the picture. The next picture showed it asleep in mid-air with the menu closed: my mistake, repaired
+- *The Windows or Command key* (note 33, written by Codex) opens and closes the Start menu. Terry's pull-down menu moved to F12. Compiled for the first time now, not tried yet
+- *The repair of `catch` took four tries.* After the wrong frame came wrong registers, then two saved values that the compiler kept in registers although the file asks it not to. The compiler test caught each of them. Now all thirteen checks pass, tried by compiling the one function inside a running system: 20 seconds instead of a build
+- *Tools folder:* only the new updater goes in now, the folder with the version after it
+- *Time lost:* about 45 minutes with the `catch`, mostly waiting for builds
 
 **31 Dec, 12:17. Windows with more room, and Codex at work again. Nothing of this in main yet.**
 - *Windows (note 25), first pictures at 640x480 and 1280x800:* scroll bars are twice as wide, with a raised slider and an arrow button at each end. Tried in QEMU: one line for a click on an arrow, on and on while held, half a window beside the slider, both ends, dragging. Title bar, menu row, menus, status line and the buttons in Files get their height from the letters. USB icons are on the left under the Recycle Bin
