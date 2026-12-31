@@ -1,11 +1,11 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 11:45)
+## Now (31 Dec 2026, 12:17)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite is in `main`. The HP and the MacBook got the first two over the network.
 
 **Next**
-1. Steve's new notes, 25 to 36: first more room in the windows and larger scroll bars (25), then the root of C (26, 27, 29 to 32), the pointer (28), and the rest
+1. Steve's new notes: more room in the windows and larger scroll bars (25), the cat on by default and on the Start menu (40, 42) are written and being built and tested. Then the root of C (26, 27, 29 to 32), the pointer (28), and the rest
 2. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
 3. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
 4. Memory above 2 GB: each driver has to say first which addresses it can reach
@@ -23,6 +23,14 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 12:17. Windows with more room, and Codex at work again. Nothing of this in main yet.**
+- *Windows (note 25), first pictures at 640x480 and 1280x800:* scroll bars are twice as wide, with a raised slider and an arrow button at each end. Tried in QEMU: one line for a click on an arrow, on and on while held, half a window beside the slider, both ends, dragging. Title bar, menu row, menus, status line and the buttons in Files get their height from the letters. USB icons are on the left under the Recycle Bin
+- *Found in the pictures:* a window opened at full width had half its scroll bar and its close button past the screen's edge. Repaired, not built yet
+- *Also written, not tried yet:* the scroll bar's size in the Mouse settings, the cat on by default (note 40), the cat riding up on the Start menu (note 42)
+- *Codex,* not used since this morning until Steve asked: it reviewed the new memory and error code and found eight points. The most serious is older than CalicOS: a `catch` that handles a second error of its own then went on with the wrong stack frame. Also: the part of memory kept for the system could be used up after all, and memory listed twice by the firmware would have been given out twice. All eight are changed, and tested once the build below is right
+- *Mistake:* my first repair of the `catch` gave the wrong frame to whoever took the error. The compiler test stopped at once, safe mode too. Corrected, being built
+- *Codex, second job:* the Tools folder in place of Downloads (note 27), finished in its own copy. The updaters now on the machines refuse a list that names `Tools`, so they need two updates: first the new updater, then the folder
 
 **31 Dec, 11:45. Repairs and memory on both machines, SQLite merged.**
 - *Attack test:* rounds 3, 5, 6, 10 and 11 to 15 no longer crash. Round 6 stopped once: a background task that saves the start-up log needed memory in the moment the test had filled all of it. It catches that now. Programs in ring 3 can't fill it that far
