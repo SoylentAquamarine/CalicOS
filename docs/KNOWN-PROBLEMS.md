@@ -50,6 +50,10 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 ### Protection
 
+**81. A program in ring 3 can stop the system with one line.** High.
+- *Found:* 31 December, 16:38, attack round 43, in QEMU, on build 7. Older builds have it too, also the one on both computers
+- *What we know:* the compiler works out "to the power of" inside the kernel and calls an address from the program's side. Repaired in db1b5cb, not tested yet
+
 **11. What is typed at the usual command line, and some programs, can do anything.** High.
 - They run in ring 0, the part of the system without walls. Everything in Start > Programs and Games runs behind walls now, except Calico Music, the music player, OldDisks and To The Front
 - **So don't compile or run programs from people you don't trust.** The advice stays until the attack rounds have been clean for a while

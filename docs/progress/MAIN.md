@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 16:20)
+## Now (31 Dec 2026, 16:42)
 
 **In short.** The core comes first. The computers run build 5 of 0.1.4. Build 7 is being built and tested. Logging is being built.
 
@@ -25,6 +25,14 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 16:42. Attack round 43 found a hole in the walls. Build 7 waits for the repair.**
+- *Build 7's tests:* 11 of 12 usual tests and rounds 41 and 42 passed. The memory test with 16 GB ran out of time on an overloaded computer and passed when it ran again. Round 43 failed: the kernel stopped
+- *Cause, seen in the registers and repeated with one line:* the compiler works out constants itself, inside the kernel. A check lets only plain sums through, and "to the power of" was among them by mistake. It isn't a sum but a call, and for a program in ring 3 the address of that call comes from the program's side
+- *How bad:* one short line in a program stopped the whole system. Somebody who knows how could perhaps do more. Both computers have this fault now. **Don't run programs from people you don't trust,** as before
+- *Repair:* powers are left to the program itself. Building now, not tested yet. A new test tries every operator and function in every place where the compiler works out a constant, 1,474 lines, instead of waiting for luck
+- *Not the cause of round 30 this afternoon:* the same lines passed when repeated. That one stays open
+- *Overload:* seven side jobs with a machine each were too many. They share three places now
 
 **31 Dec, 16:20. Codex read build 7 before it was built: ten finds, most repaired.**
 - "Safe to remove" came up after some errors too. Now only when the stick has written everything, or says that it doesn't know the command
