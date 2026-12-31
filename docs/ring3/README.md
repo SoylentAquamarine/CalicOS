@@ -148,7 +148,9 @@ text**, whoever opens it (`DocWalled` in `DocFile.HC`), and a source from there 
 (sizes, `case`, `#if`, default arguments) only constants are allowed. A program is made of the sources in its own folder and below: any other `#include`, and `BINFILE`, is
 refused, or a source could read while it is compiled what the program can't when it runs. A source is also a document, whose
 commands can hold code that runs when it is loaded: here they may only hold numbers and texts (`DocCmdOk` in `DocPlain.HC`).
-**Still open:** opening a stranger's document or source in the editor. Then its commands do run in ring 0, as in TempleOS. See [Calico C 0.13](../CALICO-C-CHANGELOG.md).
+The same rule holds for **every document read from a file**, in the editor too, so looking at one runs nothing
+(`tools/tests/doc_vm.py`). What the system prints itself may still use names. A macro in a document (`LM`) runs when someone clicks it,
+in ring 0. See [Calico C 0.13](../CALICO-C-CHANGELOG.md).
 
 A function that isn't there ends the program with "Not there for programs in ring 3 yet: NAME". `R3App` gives the program's
 result, -1 after a fault, -2 when it was stopped (Ctrl-Alt-C), -5 for a missing function.

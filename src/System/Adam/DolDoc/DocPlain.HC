@@ -214,16 +214,17 @@ U8 *Doc2PlainText(CDoc *doc,CDocEntry *doc_e)
   return buf2;
 }
 
-#define DOC_OK_CMDS "IB\0SP\0LK\0TX\0FG\0BG\0FD\0BD\0SX\0SY\0ID\0UL\0IV\0BK\0WW\0HL\0PB\0MA\0CM\0LM\0TR\0SR\0"
-#define DOC_OK_ARGS "A\0BI\0LM\0T\0LE\0"
+#define DOC_OK_ARGS "T\0LEN\0A\0HTML\0LE\0LM\0RE\0RM\0BI\0BP\0SX\0SY\0SCX\0D\0"
 Bool DocCmdOk(U8 *st)
-{//A command in a document that isn't trusted, without its $$. Behind the commas, a document takes
-//Calico C and runs it at once, in ring 0. Here only a number or a text in quotes may be there
+{//A command in a document from a file, without its $$. Behind the commas, a document takes Calico C
+//and runs it at once, in ring 0. From a file only a number, a text in quotes or a color may be there.
+//No addresses of data (D is only a text), and no types for them (RT, U)
   U8 word[16];
   I64 i;
+  Bool data;
   for (i=0;'A'<=*st<='Z' && i<15;i++) word[i]=*st++;
   word[i]=0;
-  if (LstMatch(word,DOC_OK_CMDS,LMF_EXACT)<0) {
+  if (DefineMatch(word,"ST_DOC_CMDS",LMF_EXACT)<0) {
     if (DefineMatch(word,"ST_COLORS",LMF_EXACT)<0) return FALSE;
   }
   while (*st=='+' || *st=='-') {
@@ -232,10 +233,18 @@ Bool DocCmdOk(U8 *st)
   }
   while (*st==',') {
     st++;
+    data=FALSE;
+    while (*st==' ' || *st=='\n' || *st=='\t') st++;
     if ('A'<=*st<='Z') {
       for (i=0;'A'<=*st<='Z' && i<15;i++) word[i]=*st++;
       word[i]=0;
-      if (*st++!='=' || LstMatch(word,DOC_OK_ARGS,LMF_EXACT)<0) return FALSE;
+      if (*st!='=') {
+	if (DefineMatch(word,"ST_COLORS",LMF_EXACT)<0) return FALSE;
+	goto dc_next;
+      }
+      st++;
+      if (LstMatch(word,DOC_OK_ARGS,LMF_EXACT)<0) return FALSE;
+      data=!StrCmp(word,"D");
     }
     if (*st=='"') {
       for (st++;*st && *st!='"';st++)
@@ -243,7 +252,8 @@ Bool DocCmdOk(U8 *st)
 	  if (!*++st) return FALSE;
       if (*st++!='"') return FALSE;
     } else {
-      if (*st=='-') st++;
+      if (data) return FALSE;
+      if (*st=='-' || *st=='+') st++;
       if (!('0'<=*st<='9')) return FALSE;
       if (*st=='0' && st[1]=='x') {
 	st+=2;
@@ -251,6 +261,8 @@ Bool DocCmdOk(U8 *st)
       } else
 	while ('0'<=*st<='9') st++;
     }
+dc_next:
+    while (*st==' ' || *st=='\n' || *st=='\t') st++;
   }
   return !*st;
 }

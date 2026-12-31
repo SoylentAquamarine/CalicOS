@@ -58,7 +58,9 @@ public CDoc *DocRead(U8 *name=NULL,I64 flags=0)
   StrCpy(doc->filename.name,name2);
   if (src=FileRead(name2,&size,&doc->file_attr)) {
     if (dirc=DirContextNew(name2)) {
+      doc->flags|=DOCF_WALLED;	//Nothing in a file may run because someone looks at it
       DocLoad(doc,src,size);
+      doc->flags&=~DOCF_WALLED;
       DirContextDel(dirc);
     }
     Free(src);
