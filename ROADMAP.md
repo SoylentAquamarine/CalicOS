@@ -645,7 +645,7 @@ Work toward a file integrity checker as system update and driver changes provide
 ## Later (Steve, 29 December 2026)
 
 - [ ] A printing system
-- [ ] Wireless networking (Wi-Fi): see [the driver plan](docs/drivers/COVERAGE.md#wi-fi-a-project-of-its-own)
+- [ ] Wireless networking (Wi-Fi): see [the driver plan](docs/drivers/COVERAGE.md#wi-fi-a-project-of-its-own). With its icon beside the clock, only once it works (Steve, 30 December 2026)
 - [ ] **Bluetooth** (icon asked for by Steve, 30 December 2026). Nothing of it exists yet, and it is a large job: a driver for the adapter, which is a USB device in most computers, the protocol on top, and a page to pair things. Not needed for the beta
   - [ ] First step: find the adapter, switch it on, and list what is nearby. The MacBook's (05AC:8213) is a good first one. Many newer ones, Intel's among them, first need a firmware file from the maker, the same question as with Wi-Fi
   - [ ] Then keyboards and mice, then game controllers. Headphones last: sound over Bluetooth is a job of its own
