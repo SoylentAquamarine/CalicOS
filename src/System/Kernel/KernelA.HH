@@ -3337,6 +3337,7 @@ public class CCmpNote	//Of a program for ring 3, while it is compiled
 {
   CCmpNote *next;
   I64	type,size;	//0: a source, text is all of it. 1: #needs, name is what and text is why
+  Bool	okay,pad[7];	//The person said yes
   U8	*name,*text;
 };
 

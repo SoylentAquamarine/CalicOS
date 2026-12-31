@@ -18,7 +18,7 @@ class CR3Win
   CCmpNote *notes;	//What it asks for, and why
   U8	hash[72];	//Of all its sources
   I64	gen;
-  I64	allow,noes;	//What it may do, a bit for each. How often the person said no
+  I64	noes;	//How often the person said no
   U8	*parts;		//Its source's folder, to read from, if the program has it for itself; or NULL
   I64	menus,pushed;
   Bool	sound;		//It left a note on
@@ -376,6 +376,8 @@ U8 *R3FileName(CR3Proc *p,I64 user)
   return res;
 }
 
+#include "::/System/Ring3/Allow"
+
 I64 R3TreeSize(CDirEntry *de)
 {
   I64 res=0;
@@ -433,17 +435,24 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
   CDirEntry de,*list,*d;
   U8 *st,*buf,*mask;
   I64 res=R3_EFAULT,i,size;
-  Bool found;
+  Bool found,said;
   if (!w->files || !R3UserOk(p,user,sizeof(CR3File),TRUE)) return R3_EFAULT;
   MemCpy(&io,user,sizeof(CR3File));
   if (what==R3F_WRITE && !(0<=io.size<=R3F_SIZE_MAX)) return R3_EFAULT;
   if (io.size && (what==R3F_READ || what==R3F_LIST || what==R3F_WRITE) &&
 	(!(0<io.size<=R3F_SIZE_MAX) || !R3UserOk(p,io.buf,io.size,what!=R3F_WRITE))) return R3_EFAULT;
-  if (!(st=R3FileName(p,name))) return R3_EFAULT;
+  st=R3FolderName(p,name,&said);
+  if (said) {//In a folder of the person's: only to read
+    if (!st) return R3_EACCES;
+    if (what==R3F_WRITE || what==R3F_DEL) {
+      Free(st);
+      return R3_EACCES;
+    }
+  } else if (!(st=R3FileName(p,name))) return R3_EFAULT;
   R3FilesNew(w);
   MemSet(&de,0,sizeof(CDirEntry));
   if (found=FileFind(st,&de,FUF_Z_OR_NOT_Z)) Free(de.full_name);
-  else if ((what==R3F_FIND || what==R3F_READ) && (buf=R3PartName(p,name))) {
+  else if (!said && (what==R3F_FIND || what==R3F_READ) && (buf=R3PartName(p,name))) {
     if (found=FileFind(buf,&de,FUF_Z_OR_NOT_Z)) {
       Free(de.full_name);
       Free(st);
@@ -510,8 +519,6 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
   Free(st);
   return res;
 }
-
-#include "::/System/Ring3/Allow"
 
 I64 R3Frame(CR3Proc *p,I64 user)
 {//Show its picture at the next refresh, and tell it about the window and the mouse

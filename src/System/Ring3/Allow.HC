@@ -3,8 +3,6 @@
 //first time it wants it, the system asks the person. A yes belongs to exactly these sources: the
 //compiler hands over everything it took in, and the checksum of all that is what is written down.
 #define R3_ALLOWED	"::/etc/allowed.txt"	//what checksum date program
-#define R3_NEEDS	"network\0"		//As in Lex.HC
-#define R3A_NETWORK	0
 #define R3_NOES_MAX	3
 I64 r3_allow_gen=0;	//Goes up when someone takes a yes back
 
@@ -40,7 +38,7 @@ U8 *R3Plain(U8 *st,I64 max)
 
 I64 R3AskPerson(CR3Win *w,U8 *what,U8 *why)
 {//0 no, 1 this time, 2 always
-  U8 *name=R3Plain(w->prog,40),*reason=R3Plain(why,100);
+  U8 *name=R3Plain(w->prog,40),*reason=R3Plain(why,100),*thing;
   CDoc *doc;
   I64 res,t0;
   Bool again;
@@ -48,7 +46,12 @@ I64 R3AskPerson(CR3Win *w,U8 *what,U8 *why)
     doc=DocNew;
     doc->flags|=DOCF_ESC_CANCELS;
     StrCpy(doc->filename.name,"Permission");
-    DocPrint(doc,"\n $$RED$$%s$$FG$$ wants to use the $$RED$$%s$$FG$$.\n\n It says: %s\n\n",name,what,reason);
+    if (!StrNCmp(what,"read ",5)) {
+      thing=R3Plain(what+5,60);
+      DocPrint(doc,"\n $$RED$$%s$$FG$$ wants to read your folder\n $$RED$$%s$$FG$$\n and the folders in it.\n\n It says: %s\n\n",name,thing,reason);
+      Free(thing);
+    } else
+      DocPrint(doc,"\n $$RED$$%s$$FG$$ wants to use the $$RED$$%s$$FG$$.\n\n It says: %s\n\n",name,what,reason);
     DocPrint(doc,"$$CM,2,1$$$$BT,\"Don't allow\",LE=0,RE=0$$");	//First, so Enter and Space mean no
     DocPrint(doc,"$$CM,4,0$$$$BT,\"Allow once\",LE=1,RE=1$$");
     DocPrint(doc,"$$CM,4,0$$$$BT,\"Always allow\",LE=2,RE=2$$\n\n");
@@ -63,12 +66,21 @@ I64 R3AskPerson(CR3Win *w,U8 *what,U8 *why)
   return res;
 }
 
+U8 *R3Word(U8 *what)
+{//As one word for the list: a * for each blank. No file's name can have one. Free it
+  U8 *res=StrNew(what),*st;
+  for (st=res;*st;st++)
+    if (*st==' ') *st='*';
+  return res;
+}
+
 U0 R3AllowPut(CR3Win *w,U8 *what)
 {//Write it down
-  U8 *old=NULL,*name=R3Plain(w->prog,60),*st;
+  U8 *old=NULL,*name=R3Plain(w->prog,60),*st,*word=R3Word(what);
   if (FileFind(R3_ALLOWED)) old=FileRead(R3_ALLOWED);
   if (!old) old=StrNew("");
-  st=MStrPrint("%s%s %s %D %s\n",old,what,w->hash,Now,name);
+  st=MStrPrint("%s%s %s %D %s\n",old,word,w->hash,Now,name);
+  Free(word);
   FileWrite(R3_ALLOWED,st,StrLen(st));
   Free(st);
   Free(name);
@@ -77,7 +89,7 @@ U0 R3AllowPut(CR3Win *w,U8 *what)
 
 Bool R3AllowGet(CR3Win *w,U8 *what)
 {//Did someone say always?
-  U8 *all=NULL,*line=MStrPrint("%s %s ",what,w->hash),*st;
+  U8 *all=NULL,*word=R3Word(what),*line=MStrPrint("%s %s ",word,w->hash),*st;
   I64 n=StrLen(line);
   Bool res=FALSE;
   if (FileFind(R3_ALLOWED)) all=FileRead(R3_ALLOWED);
@@ -88,34 +100,114 @@ Bool R3AllowGet(CR3Win *w,U8 *what)
       if (*st) st++;
     }
   Free(all);
+  Free(word);
   Free(line);
   return res;
 }
 
-Bool R3May(CR3Proc *p,I64 num)
-{//May it? Asks if nobody has answered yet. Afterwards its memory needs R3Arm
-  CR3Win *w=p->win;
+CCmpNote *R3Need(CR3Win *w,U8 *what)
+{//The line in its source, or NULL. Forgets every yes when someone took one back
   CCmpNote *n;
-  U8 *what=LstSub(num,R3_NEEDS);
-  I64 res;
   if (w->gen!=r3_allow_gen) {
     w->gen=r3_allow_gen;
-    w->allow=0;
+    for (n=w->notes;n;n=n->next) n->okay=FALSE;
   }
-  if (Bt(&w->allow,num)) return TRUE;
   for (n=w->notes;n && !(n->type==1 && !StrCmp(n->name,what));n=n->next);
+  return n;
+}
+
+Bool R3May(CR3Proc *p,CCmpNote *n)
+{//May it? Asks if nobody has answered yet. Afterwards its memory needs R3Arm
+  CR3Win *w=p->win;
+  I64 res;
   if (!n) return FALSE;			//Its source doesn't say so
-  if (!R3AllowGet(w,what)) {
+  if (n->okay) return TRUE;
+  if (!R3AllowGet(w,n->name)) {
     if (w->noes>=R3_NOES_MAX || Fs!=sys_focus_task) return FALSE;	//Nobody there to ask
-    res=R3AskPerson(w,what,n->text);
+    res=R3AskPerson(w,n->name,n->text);
     if (!res) {
       w->noes++;
       return FALSE;
     }
-    if (res==2) R3AllowPut(w,what);
+    if (res==2) R3AllowPut(w,n->name);
   }
-  Bts(&w->allow,num);
+  n->okay=TRUE;
   return TRUE;
+}
+
+//================================ A person's folders, to read
+Bool R3PathOk(U8 *s)
+{//As R3NameOk, but with every letter a file can have. No ~: FAT has a short name with one for long names
+  U8 *s1;
+  for (s1=s;*s1;s1++) {
+    if (*s1!='/' && (*s1=='~' || !Bt(char_bmp_filename,*s1))) return FALSE;
+    if (*s1=='.' && (s1==s || s1[-1]=='/')) return FALSE;
+    if (*s1=='/' && (s1==s || s1[1]=='/')) return FALSE;
+  }
+  return TRUE;
+}
+
+Bool R3FolderOk(U8 *abs)
+{//May a program ask for this one at all? Not a whole drive, not what the system or another CalicOS keeps,
+//not C:/Home itself: files right in there run in ring 0 at the start. FAT tells no A from a
+  U8 *st=abs+3,*end;
+  I64 n;
+  if (StrLen(abs)<4 || abs[1]!=':' || abs[2]!='/' || !R3PathOk(st)) return FALSE;
+  end=StrFirstOcc(st,"/");
+  n=StrLen(st);
+  if (end) n=end-st;
+  if (n==4 && !StrNICmp(st,"Home",4)) {
+    if (!end) return FALSE;
+    st=end+1;
+    if (!StrNICmp(st,"Ring3",5) && (!st[5] || st[5]=='/')) return FALSE;
+    return *st!=0;
+  }
+  if (!StrNICmp(abs,"C:",2)) return FALSE;	//Everything else on C is the system's
+  if (n==6 && !StrNICmp(st,"System",6) || n==3 && (!StrNICmp(st,"etc",3) || !StrNICmp(st,"EFI",3)) ||
+	n==4 && (!StrNICmp(st,"Boot",4) || !StrNICmp(st,"Logs",4)) || n>=6 && !StrNICmp(st,"Backup",6)) return FALSE;
+  return TRUE;
+}
+
+U8 *R3FolderAbs(U8 *st)
+{//~/Music as C:/Home/Music. Works on the text alone, so nothing on the disk can change it. NULL if it isn't fit
+  U8 *res;
+  I64 n;
+  if (!StrNCmp(st,"~/",2)) res=MStrPrint("C:/Home/%s",st+2);
+  else if (!StrNCmp(st,"::/",3)) res=MStrPrint("C:/%s",st+3);
+  else if (('A'<=*st<='Z' || 'a'<=*st<='z') && st[1]==':' && st[2]=='/') res=StrNew(st);
+  else return NULL;
+  if ('a'<=*res<='z') *res-=0x20;
+  n=StrLen(res);
+  if (n>3 && res[n-1]=='/') res[n-1]=0;
+  if (R3FolderOk(res)) return res;
+  Free(res);
+  return NULL;
+}
+
+U8 *R3FolderName(CR3Proc *p,I64 user,Bool *_said)
+{//Where a file is, if it lies in a folder that its source names and the person allows. NULL if not.
+//*_said: its source names the folder, whatever the person said
+  CR3Win *w=p->win;
+  CCmpNote *n;
+  U8 *st,*abs,*dir,*res=NULL;
+  I64 len;
+  *_said=FALSE;
+  if (!(st=R3Copy(p,user,R3F_NAME_MAX))) return NULL;
+  if (abs=R3FolderAbs(st)) {
+    for (n=w->notes;n && !*_said;n=n->next)
+      if (n->type==1 && !StrNCmp(n->name,"read ",5) && (dir=R3FolderAbs(n->name+5))) {
+	len=StrLen(dir);
+	if (!StrNICmp(abs,dir,len) && (!abs[len] || abs[len]=='/')) {
+	  *_said=TRUE;
+	  R3Need(w,n->name);	//In case it was taken back
+	  if (R3May(p,n)) res=StrNew(abs);
+	}
+	Free(dir);
+      }
+    Free(abs);
+  }
+  Free(st);
+  return res;
 }
 
 #include "::/System/Ring3/AllowWin"
@@ -163,6 +255,7 @@ I64 R3Net(CR3Proc *p,I64 what,I64 user)
 {
   CR3Net io;
   CR3Conn *c;
+  CCmpNote *need;
   I64 (*fl)(U8 *name,I64 *_reason);
   I64 (*fc)(U8 *name,I64 port,I64 ms);
   I64 (*fd)(I64 h,U8 *data,I64 len,I64 ms);
@@ -173,8 +266,8 @@ I64 R3Net(CR3Proc *p,I64 what,I64 user)
   if (!R3UserOk(p,user,sizeof(CR3Net))) return R3_EFAULT;
   MemCpy(&io,user,sizeof(CR3Net));
   if (what==R3N_ERROR) {	//Only asking why doesn't bother anyone
-    if (!Bt(&p->win(CR3Win *)->allow,R3A_NETWORK)) return R3_EACCES;
-  } else if (!R3May(p,R3A_NETWORK)) return R3_EACCES;
+    if (!(need=R3Need(p->win,"network")) || !need->okay) return R3_EACCES;
+  } else if (!R3May(p,R3Need(p->win,"network"))) return R3_EACCES;
   io.ms=ClampI64(io.ms,0,20000);
   switch (what) {
     case R3N_ASK:
