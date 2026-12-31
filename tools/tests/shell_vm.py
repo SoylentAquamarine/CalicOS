@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The command line in ring 3: python3 -B tools/tests/shell_vm.py IMAGE
+"""The command line in ring 3: python3 -B tools/tests/shell_vm.py IMAGE [--src]
+--src: the files in SRC from this checkout instead of the image's.
 Runs LINES one after another in one ring 3 program, in QEMU: each must know what the ones before it made.
 """
 import re
@@ -14,6 +15,8 @@ sys.path.insert(0, str(ROOT))
 from tools.tests import slot_vm as sv  # noqa: E402
 
 HOOK = b"    //USB hot-plug"
+SRC = ("System/Adam/AutoComplete/ACFill.HC", "System/Adam/AutoComplete/ACTask.HC", "System/Ring3/Host.HC",
+       "System/Ring3/ShellLib.HC", "System/Ring3/ShellLoop.HC")
 # a line, and what must be in the text afterwards ("" for nothing to look for)
 LINES = [
     ('"first %d\\n",2+3;', "first 5"),
@@ -111,6 +114,12 @@ LINES = [
     ('5 "key\x01\x04\x16";', "key..."),
     ('"keys %c%c%c%c.\\n",1,4,22,13;', "keys ..."),
     ('"$$WW,FileWrite(\\"::/Home/RAN5.TXT\\",\\"ran\\",3)$$\\n";', "WW,FileWrite"),
+    # help: only these two forms are the system's, the rest is an ordinary line
+    ('Man("Nope");', "There is nothing about Nope."),
+    ('Man("Four");', "Four was made in this window."),
+    ('Man("Four"); "both\\n";', "Not there for programs in ring 3 yet: Man"),
+    ('Man("::/etc/secret.TXT");', "Not there for programs in ring 3 yet: Man"),
+    ('Man("$$WW,FileWrite(1)$$");', "Not there for programs in ring 3 yet: Man"),
     ('"last %d\\n",a;', "last 3"),
 ]
 # with questions, and the answers
@@ -125,6 +134,29 @@ ASKED = [
     ('Del("Docs/Letter 1.TXT");', "yes"),
 ]
 GUEST = r'''
+U0 ShOffer(I64)
+{//What the completion window offers for these words. The last time counts
+  U8 name[STR_LEN],*st,*tmp;
+  I64 i;
+  Fs->task_end_cb=NULL;
+  while (TRUE) {
+    if (ac.cur_word && (!StrCmp(ac.cur_word,"Twiz") || !StrCmp(ac.cur_word,"DocC") || !StrCmp(ac.cur_word,"DocP"))) {
+      StrPrint(name,"::/Home/AC%s.TXT",ac.cur_word);
+      if (ac.num_fillins) {
+	st=StrNew("");
+	for (i=0;i<ac.num_fillins;i++) {
+	  tmp=MStrPrint("%s[%s]",st,ac.fillin_matches[i]->str);
+	  Free(st);
+	  st=tmp;
+	}
+	FileWrite(name,st,StrLen(st));
+	Free(st);
+      }
+    }
+    Sleep(50);
+  }
+}
+
 U0 ShGo()
 {
   U8 *t=FileRead("::/Home/LINES.TXT"),*b;
@@ -152,6 +184,9 @@ U0 ShGo()
   DocClear;
   WinToTop(Fs);	//Keys go to the window in front
   Sleep(500);
+  AutoComplete(ON);
+  WinToTop(Fs);
+  Spawn(&ShOffer,NULL,"Offer");
   FileWrite("::/Home/TYPE.TXT","x",1);
   R3Shell;
   b=DocSave(DocPut,&z);
@@ -176,6 +211,10 @@ def main():
     c = f"{raw}@@{sv.C*512}"
     get = lambda f: sv.run("mtype", "-i", c, f"::/Home/{f}.TXT", ok=False).decode("latin-1")  # noqa: E731
     put = lambda f, data: sv.run("mcopy", "-o", "-i", c, "-", "::/" + f, data=data)  # noqa: E731
+    if "--src" in sys.argv:
+        for f in SRC:
+            sv.run("mdel", "-i", c, f"::/{f}.Z", ok=False)
+            sv.run("mcopy", "-o", "-i", c, ROOT / "src" / f, "::/" + f)
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     assert once.count(HOOK) == 1
     put("Home/ASKED.TXT", "\n".join(line for line, _ in ASKED).encode())
@@ -203,7 +242,7 @@ def main():
         vm.stdin.write(text.encode() + b"\n")
         vm.stdin.flush()
     try:
-        end, typed, asked = time.time() + 150, False, False
+        end, typed, asked = time.time() + 200, False, False
         while time.time() < end and not get("END"):
             if get("STOP") and not get("STOP2"):
                 time.sleep(1.5)
@@ -221,12 +260,28 @@ def main():
             if get("TYPE") and not typed:
                 typed = True
                 time.sleep(1.5)
-                for key in "i shift-8 6 semicolon ret 5 shift-8 5 semicolon ret".split()[5:] + ["e", "x", "i", "t", "ret"]:
-                    say_vm("sendkey " + key)
-                    time.sleep(.25)
-                    if key == "ret":
-                        time.sleep(1)
+                word = lambda w: ["shift-" + ch.lower() if ch.isupper() else ch for ch in w]  # noqa: E731
+                clear = ["backspace"]*4
+                keys = (["5", "shift-8", "5", "semicolon", "ret"]
+                        + word("I64") + ["spc"] + word("Twizzle") + ["equal", "7", "7", "semicolon", "ret"]
+                        + word("Twiz") + ["WAIT", "ctrl-f1", "semicolon", "ret"]  # completed: its value
+                        + word("DocC") + ["WAIT"] + clear + word("DocP") + ["WAIT"] + clear
+                        + word("Man") + ["shift-9", "shift-apostrophe"] + word("Dir")
+                        + ["shift-apostrophe", "shift-0", "semicolon", "ret", "WAIT", "esc", "WAIT"]
+                        + word("Help") + ["semicolon", "ret", "WAIT", "esc", "WAIT"]
+                        + word("exit") + ["ret"])
+                for key in keys:
+                    if key == "WAIT":
+                        for _ in range(8):
+                            say_vm("info status")
+                            time.sleep(.25)
                         say_vm(f"screendump {folder}/typed.ppm")
+                        time.sleep(1)
+                        shots = len(list(folder.glob("typed?*.ppm")))
+                        (folder / "typed.ppm").replace(folder / f"typed{shots}.ppm")
+                    else:
+                        say_vm("sendkey " + key)
+                        time.sleep(1 if key == "ret" else .25)
             for _ in range(2):  # QEMU on this PC misses finished disk reads unless it is spoken to
                 say_vm("info status")
                 time.sleep(.25)
@@ -249,10 +304,18 @@ def main():
             say(want in plain, f"{line}  ->  {want}")
     say("after a stop 5" in get("STOP2"), "Ctrl-Alt-C ends an endless line, not the command line")
     say("=25" in get("TYPE2"), "typed on the keyboard: 5*5;")
+    say("ans=0x0000004D=77" in get("TYPE2"), "Ctrl-F1 completes a name typed in this window")
+    say(get("ACTwiz").startswith("[Twizzle]"), "completion offers it first: " + get("ACTwiz"))
+    say("[DocClear]" in get("ACDocC"), "it offers what a program has: " + get("ACDocC"))
+    say("[DocPrint]" not in get("ACDocP") and "[DocPut]" not in get("ACDocP"),
+        "and not what is only in the system: " + get("ACDocP"))
+    say('Man("Dir");' in get("TYPE2") and "Help;" in get("TYPE2") and "yet:" not in get("TYPE2"),
+        "Man and Help open their pages")
     say("not found" not in get("TYPE2"), "nothing is missing on a fresh system")
     say("SECRET" not in out, "nothing secret was shown")
     asks = get("ASK2")
     (folder / "ask.txt").write_text(asks)
+    (folder / "typed.txt").write_text(get("TYPE2"))
     say(asks.count("Not done.") == 2 and asks.count("ans=0x00000001") == 6, "asked: two times no, six times yes")
     say(not get("Docs/Copy") and "PartFun" in get("Docs/sub/Copy"), "copied, replaced and moved")
     say(not get("Docs/Letter 1") and "PartFun" in sv.run("mtype", "-i", c, "::/Home/Docs/Part.HC").decode(),

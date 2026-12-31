@@ -37,7 +37,10 @@ What any ring 3 program may do, with a person who types in the place of a source
 1. [x] The loader: a second module in a running program, names from the first (`R3LoadMore`). Not tested with damaged files yet
 2. [x] The compiler: keep the names of a window from line to line (`cmp_keep`, `CmpNamesKeep`). Test: `tools/tests/shell_vm.py`, 40 lines
 3. [x] The loop and the window: type, run, print the answer as the ordinary one does (`ans` too), go on after a mistake. An exception, a fault, a missing function or Ctrl-Alt-C ends only its line; the program's memory stays as it was. If even the loop crashes before it gets a line, the window's program ends
-4. [ ] `#include` (works, from the folder it is in and those below), completion, help
+4. [x] `#include` works, from the folder it is in and those below. **Completion** offers the names made in the window first, then the
+   system's, but not functions that a program in ring 3 doesn't have. **Help:** F1 as everywhere; `Help;` and `Man("Dir");`, alone on
+   a line, open the page or the source. The system reads these two itself (`R3HelpLine` in `Host.HC`): a program can't open them.
+   For a name that only the system has, `Man` says so. Tested in QEMU (`tools/tests/shell_vm.py`)
 5. [ ] Reading folders and files (works: `Dir`, `Cd`, `Type`, `FileRead`), then changing them. Never `etc`, `ssh` or `Keys.…`, on any drive: keys and passwords are there. `Copy`, `Move` and `Del` work for one file at a time: the system asks each time, with whole paths, No first. It never asks, and refuses, for the system's folders, `C:/Home` itself, `C:/Programs`, `C:/Games` and other programs' data. `FileWrite` only in `~/Ring3/Files/CommandLine` so far
 6. [ ] The compiler for programs that compile while they run (To The Front): the same modules
 7. [ ] Attack it
