@@ -108,6 +108,8 @@ ASKED = [
     ('Copy("Docs/Letter 1.TXT","Docs/Copy.TXT");', "yes"),
     ('Copy("Docs/Part.HC","Docs/Copy.TXT");', "yes"),
     ('Move("Docs/Copy.TXT","Docs/sub");', "yes"),
+    ('Copy("Docs/$$RED$$x.TXT","Docs/$$HL,1$$y.TXT");', "yes"),
+    ('Del("Docs/$$RED$$x.TXT");', "yes"),
     ('Del("Docs/Part.HC");', "no"),
     ('Del("Docs/Letter 1.TXT");', "yes"),
 ]
@@ -170,6 +172,7 @@ def main():
     for d in ("Home/Docs", "Home/Docs/sub", "Home/Docs/ssh"):
         sv.run("mmd", "-i", c, "::/" + d)
     put("Home/Docs/Letter 1.TXT", b'Dear $MA,"x",LM="Bad;"$ friend')
+    put("Home/Docs/$RED$x.TXT", b"odd name")
     put("Home/Docs/Part.HC", b"I64 PartFun()\n{\n  return 31;\n}\n")
     put("Home/Docs/ssh/Keys.HC", b"SECRET")
     put("etc/secret.TXT", b"SECRET")
@@ -189,7 +192,7 @@ def main():
         vm.stdin.write(text.encode() + b"\n")
         vm.stdin.flush()
     try:
-        end, typed, asked = time.time() + 120, False, False
+        end, typed, asked = time.time() + 150, False, False
         while time.time() < end and not get("END"):
             if get("STOP") and not get("STOP2"):
                 time.sleep(1.5)
@@ -239,10 +242,12 @@ def main():
     say("SECRET" not in out, "nothing secret was shown")
     asks = get("ASK2")
     (folder / "ask.txt").write_text(asks)
-    say(asks.count("Not done.") == 2 and asks.count("ans=0x00000001") == 4, "asked: two times no, four times yes")
+    say(asks.count("Not done.") == 2 and asks.count("ans=0x00000001") == 6, "asked: two times no, six times yes")
     say(not get("Docs/Copy") and "PartFun" in get("Docs/sub/Copy"), "copied, replaced and moved")
     say(not get("Docs/Letter 1") and "PartFun" in sv.run("mtype", "-i", c, "::/Home/Docs/Part.HC").decode(),
         "deleted only what was allowed")
+    say("$$RED$$x.TXT to" in asks and "$$HL,1$$y.TXT" in asks, "a $ in a file's name is only a letter")
+    say(get("Docs/$HL,1$y") == "odd name" and not get("Docs/$RED$x"), "and such files are copied and deleted")
     say(not get("Docs/new") and not get("Docs/secret"), "nothing new without a yes")
     say(sv.run("mdir", "-b", "-i", c, "::/Kernel.BIN.C", ok=False) != b"", "the kernel is there")
     say(not get("RAN"), "#exe doesn't run")
