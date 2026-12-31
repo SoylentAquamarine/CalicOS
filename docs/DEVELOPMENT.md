@@ -10,7 +10,26 @@ Status: plan only, 27 December 2026. Its place in the order is in [ROADMAP.md](.
 
 A **Development** folder on the desktop and in the Start menu, with an icon for each installed tool. As with the Control Panel, an icon appears only when the tool behind it works.
 
-### One editor window for everything (IDE)
+### First version: one window with tabs
+
+Steve, 30 December 2026: an integrated development environment where one of the tabs is the terminal. "Basic but usable." Not built yet. All in Calico C, and nearly every part of it is in CalicOS already. The work is putting them in one window.
+
+- [ ] **Tabs along the top.** The **Terminal** is always the first one, a real one, the same as the Terminal program. Next to it a tab for each open file, and Help. A star on the tab means not saved. Ctrl+Tab goes to the next one, a small x closes one, and + opens a file or another terminal
+- [ ] **Files on the left:** the folder you are working in. Double-click opens a tab. It can be hidden
+- [ ] **The code** in the editor CalicOS has, with colors and auto-complete. Line numbers, find, undo, and the usual keys: Ctrl+S, Ctrl+C, Ctrl+V, Ctrl+Z, Ctrl+F. Today's editor uses some of these for other things, so decide which win in this window
+- [ ] **Run (F5)** saves and runs the program. What it prints comes in **Messages** below the code, and drawing programs get their own window. **Stop** ends it
+- [ ] **A mistake in the code is one click away:** Messages shows file and line, and a click goes there. The compiler gives both already
+- [ ] **A program that crashes must not take the window with it,** or the work in the other tabs. So it always runs as its own task, and in ring 3 as soon as programs can (11c, 16a). Unsaved work is kept aside every minute
+- [ ] **New > Program** starts with a small working example, not an empty page
+- [ ] It opens with the files from last time. In the [themes'](THEMES.md) colors
+
+**The tabs themselves are a part of the standard window** ([WINDOW-STYLE.md](WINDOW-STYLE.md)), made once: the chat program uses the same ones.
+
+**Not in the first version:** Claude (a tab or side panel, when 20 is there), Git, other languages, a debugger with buttons. The old debugger keeps working from the Terminal tab.
+
+**Finished when** someone can write a small game in it, make a mistake, find it, repair it, run it, crash it, and lose nothing. Then it is good enough to write the next CalicOS programs in.
+
+### Later: one editor window for everything (IDE)
 
 Built with the shared toolkit.
 

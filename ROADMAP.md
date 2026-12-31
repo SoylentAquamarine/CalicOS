@@ -157,7 +157,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 19. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
 20. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
 21. **Grow Calico C:** moved up, now item 11a.
-22. [ ] **The Development section.** An editor for Calico C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. For now only the parts made in Calico C: the editor first. The languages, emulators and tools made in C wait. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+22. [ ] **The Development section.** An editor for Calico C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. For now only the parts made in Calico C: **first one window with tabs, the terminal one of them, basic but usable** (Steve, 30 December 2026). It can start when the standard window has tabs (10). The languages, emulators and tools made in C wait. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 22a. [ ] **Python in Calico C.** Very large. Best after SQLite, which teaches us how to translate something big. See [docs/PYTHON-INTERPRETER.md](docs/PYTHON-INTERPRETER.md).
 23. [ ] **Networking: sharing between computers.** Add another CalicOS computer by its address, see its people, and share chosen folders with chosen people. Passwords stay where they are. Needs accounts (13) and the SSH client (19). See [docs/SHARING.md](docs/SHARING.md).
 23a. [ ] **Live ISO and one installer.** Start CalicOS from a disc or stick, and install from there. Replaces the separate HP and MacBook installers. See [docs/LIVE-ISO-DEPLOYMENT.md](docs/LIVE-ISO-DEPLOYMENT.md).
@@ -409,6 +409,8 @@ Steve wants CalicOS to be able to use more existing software. Calico C is its ow
 - [ ] Keep [THIRD-PARTY.md](THIRD-PARTY.md) up to date: every borrowed piece, its licence, and what it asks
 
 ## Programs to convert
+
+**No announcements yet** (Steve, 30 December 2026): nothing is posted about a converted program until it has been tested hard and the system around it is ready.
 
 Steve, 30 December 2026: one list of the well-loved free programs we want in Calico C, to go through one at a time. Each one brings something useful, and a finished port is worth posting on that project's own forum, which brings people to CalicOS.
 
