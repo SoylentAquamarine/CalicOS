@@ -98,8 +98,11 @@ U0 throw(I64 ch=0,Bool no_log=FALSE)
 {//ch can be up to 8 chars like $LK,"PutChars",A="MN:PutChars"$().
 //In the catcher, fetch ch from Fs->except_ch.
   CExcept *tmpt=Fs->last_except;
-  Bool was_raw,old_catch=Fs->catch_except;
-  I64 i,old_ch=Fs->except_ch;
+  Bool was_raw;
+  I64 i;
+  //In memory: the option above doesn't keep the compiler from using registers, and a catch comes
+  //back with others in them
+  I64 noreg old_ch=Fs->except_ch,noreg old_catch=Fs->catch_except;
   U8 *old_callers[TASK_EXCEPT_CALLERS];
   MemCpy(old_callers,Fs->except_callers,sizeof(U8 *)*TASK_EXCEPT_CALLERS);
   Fs->except_ch=ch;
