@@ -145,6 +145,9 @@ class Original(pager.Yard):
             f = getattr(L, name)
             f.restype, f.argtypes = res, args
         L.sqlite3_config(I(9), I(1))            # MEMSTATUS, as First.HC
+        self.oom, self.oom_sticky = -1, 0
+        if 'C:/Temp/Oom.TXT' in files:
+            self.mem_hook()
         L.sqlite3MallocInit()
         L.sqlite3RegisterBuiltinFunctions()
         L.sqlite3_randomness(0, None)
@@ -158,6 +161,61 @@ class Original(pager.Yard):
             self.out.append(out)
             return 0
         self.callback = C.CFUNCTYPE(I, P, I, C.POINTER(P), C.POINTER(P))(callback)
+
+    # ------------------------------------------------------------ step 16 (Stress.HC)
+    def mem_hook(self):
+        MALLOC, REALLOC = C.CFUNCTYPE(P, I), C.CFUNCTYPE(P, P, I)
+
+        class Methods(C.Structure):
+            _fields_ = [(n, P) for n in ('xMalloc', 'xFree', 'xRealloc', 'xSize', 'xRoundup',
+                                         'xInit', 'xShutdown', 'pAppData')]
+        real, wrap = Methods(), Methods()
+        self.L.sqlite3_config(I(5), C.byref(real))
+        C.memmove(C.byref(wrap), C.byref(real), C.sizeof(Methods))
+        malloc, realloc = MALLOC(real.xMalloc), REALLOC(real.xRealloc)
+
+        def fail():
+            if self.oom < 0:
+                return False
+            if self.oom:
+                self.oom -= 1
+                return False
+            if not self.oom_sticky:
+                self.oom = -1
+            return True
+        a = MALLOC(lambda n: None if fail() else malloc(n))
+        b = REALLOC(lambda p, n: None if fail() else realloc(p, n))
+        wrap.xMalloc, wrap.xRealloc = C.cast(a, P), C.cast(b, P)
+        self.hooks = (a, b, wrap)
+        self.L.sqlite3_config(I(4), C.byref(wrap))
+
+    def extra(self, w):
+        cmd = w[0]
+        if cmd == 'K':
+            self.left, self.torn = int(w[1]), int(w[2])
+        elif cmd == 'V':
+            self.close()
+            self.out.append('cut %d' % self.dead)
+            cur, high = I(0), I(0)
+            self.L.sqlite3_status(9, C.byref(cur), C.byref(high), 0)
+            self.out.append('held %d' % cur.value)
+            self.dead, self.torn, self.left = False, 0, -1
+            self.open_()
+        elif cmd == 'J':
+            self.fkind, self.fn, self.frc, self.fsticky = w[1], int(w[2]), int(w[3]), int(w[4])
+        elif cmd == 'M':
+            self.oom, self.oom_sticky = int(w[1]), int(w[2])
+        elif cmd == 'G':
+            self.close()
+            self.files.pop(DB, None)
+            self.files.pop(DB + '-journal', None)
+            self.locks.clear()
+            self.files[DB] = bytearray(self.files[w[1]])
+            self.open_()
+        elif cmd == 'A':
+            cur, high = I(0), I(0)
+            self.L.sqlite3_status(9, C.byref(cur), C.byref(high), 0)
+            self.out.append('held %d' % cur.value)
 
     # ------------------------------------------------------------ values
     def bytes_(self, p, n):
@@ -334,6 +392,8 @@ class Original(pager.Yard):
             self.open_()
         elif cmd == 'N':
             self.new_()
+        else:
+            self.extra(w)
 
     def new_(self):
         """FiNew of First.HC: what the database files hold, then none."""
@@ -445,7 +505,8 @@ class Run:
         self.out = out
         self.base = S.guest_base(out)
         disk = '%s@@%d' % (self.base, S.PART)
-        S.run('mcopy', '-o', '-i', disk, os.path.join(HERE, 'First.HC'), '::/Temp/First.HC')
+        for f in ('First.HC', 'Stress.HC'):
+            S.run('mcopy', '-o', '-i', disk, os.path.join(HERE, f), '::/Temp/' + f)
         self.fail = []
 
     def guest(self, lines, initial, copy_out):

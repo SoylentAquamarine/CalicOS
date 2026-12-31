@@ -344,6 +344,8 @@ I64 FiNow(Csqlite3_vfs *vfs,I64 *out)
   return 0;
 }
 
+#include "C:/Temp/Stress"
+
 U0 FiLine(U8 *cmd,U8 *sql)
 {
   I64 len,rc;
@@ -375,6 +377,8 @@ U0 FiLine(U8 *cmd,U8 *sql)
     FiOpen;
   } else if (cmd[0]=='N')
     FiNew;
+  else
+    FiExtra(cmd);
 }
 
 U0 FiMain()
@@ -384,6 +388,8 @@ U0 FiMain()
   CTaskStk *stk=Fs->stk;
   I32 cur=0,high=0;
   F64 t0;
+  if (FileFind("C:/Temp/Oom.TXT"))
+    FiMemHook;
   i=sqlite3_initialize;
   if (FileFind("C:/Temp/Seed.TXT"))
     sh_seed=Str2I64(FileRead("C:/Temp/Seed.TXT"));

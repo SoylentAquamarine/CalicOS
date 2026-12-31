@@ -14,6 +14,7 @@ Csqlite3_io_methods sh_io;
 Csqlite3_vfs sh_vfs;
 I64 sh_left,sh_torn,sh_dead,sh_trace,sh_ops;
 I64 sh_seed=3;			//what the "random" bytes start from
+I64 sh_fkind,sh_fn=-1,sh_frc,sh_fsticky;	//one kind of call that fails (Stress.HC)
 
 U0 ShNote(U8 *fmt,...)
 {
@@ -40,6 +41,19 @@ Bool ShAlive()
   return TRUE;
 }
 
+I64 ShFault(I64 kind)
+{//The result code this call is to fail with, or 0.
+  if (sh_fn<0 || kind!=sh_fkind)
+    return 0;
+  if (sh_fn) {
+    sh_fn--;
+    return 0;
+  }
+  if (!sh_fsticky)
+    sh_fn=-1;
+  return sh_frc;
+}
+
 I32 ShClose(Csqlite3_file *f)
 {
   CShim *s=f(CShim *);
@@ -53,6 +67,8 @@ I32 ShClose(Csqlite3_file *f)
 I32 ShRead(Csqlite3_file *f,U8 *buf,I32 amt,I64 pos)
 {
   CShim *s=f(CShim *);
+  if (ShFault('r'))
+    return sh_frc;
   return s->real->pMethods->xRead(s->real,buf,amt,pos);
 }
 
@@ -60,6 +76,8 @@ I32 ShWrite(Csqlite3_file *f,U8 *buf,I32 amt,I64 pos)
 {
   CShim *s=f(CShim *);
   Bool was=sh_dead;
+  if (ShFault('w'))
+    return sh_frc;
   if (!ShAlive) {
     if (!was && sh_torn && amt>1)	//the machine stopped in the middle of this write
       s->real->pMethods->xWrite(s->real,buf,amt/2,pos);
@@ -72,6 +90,8 @@ I32 ShWrite(Csqlite3_file *f,U8 *buf,I32 amt,I64 pos)
 I32 ShTruncate(Csqlite3_file *f,I64 size)
 {
   CShim *s=f(CShim *);
+  if (ShFault('t'))
+    return sh_frc;
   if (!ShAlive)
     return SQLITE_IOERR_TRUNCATE;
   ShNote("t %c %d",s->kind,size);
@@ -81,6 +101,8 @@ I32 ShTruncate(Csqlite3_file *f,I64 size)
 I32 ShSync(Csqlite3_file *f,I32 flags)
 {
   CShim *s=f(CShim *);
+  if (ShFault('s'))
+    return sh_frc;
   if (!ShAlive)
     return SQLITE_IOERR_FSYNC;
   ShNote("s %c %d",s->kind,flags);
@@ -90,13 +112,18 @@ I32 ShSync(Csqlite3_file *f,I32 flags)
 I32 ShFileSize(Csqlite3_file *f,I64 *size)
 {
   CShim *s=f(CShim *);
+  if (ShFault('z'))
+    return sh_frc;
   return s->real->pMethods->xFileSize(s->real,size);
 }
 
 I32 ShLock(Csqlite3_file *f,I32 level)
 {
   CShim *s=f(CShim *);
-  I64 rc=s->real->pMethods->xLock(s->real,level);
+  I64 rc;
+  if (ShFault('l'))
+    return sh_frc;
+  rc=s->real->pMethods->xLock(s->real,level);
   ShNote("l %c %d %d",s->kind,level,rc);
   return rc;
 }
@@ -104,7 +131,10 @@ I32 ShLock(Csqlite3_file *f,I32 level)
 I32 ShUnlock(Csqlite3_file *f,I32 level)
 {
   CShim *s=f(CShim *);
-  I64 rc=s->real->pMethods->xUnlock(s->real,level);
+  I64 rc;
+  if (ShFault('u'))
+    return sh_frc;
+  rc=s->real->pMethods->xUnlock(s->real,level);
   ShNote("u %c %d %d",s->kind,level,rc);
   return rc;
 }
@@ -112,6 +142,8 @@ I32 ShUnlock(Csqlite3_file *f,I32 level)
 I32 ShCheck(Csqlite3_file *f,I32 *res)
 {
   CShim *s=f(CShim *);
+  if (ShFault('k'))
+    return sh_frc;
   return s->real->pMethods->xCheckReservedLock(s->real,res);
 }
 
@@ -148,6 +180,8 @@ I32 ShOpen(Csqlite3_vfs *vfs,U8 *name,Csqlite3_file *f,I32 flags,I32 *out)
     s->kind='J';
   if (sh_dead && flags&SQLITE_OPEN_CREATE && s->kind!='D')
     return SQLITE_CANTOPEN;
+  if (ShFault('o'))
+    return sh_frc;
   rc=sq_os_vfs.xOpen(&sq_os_vfs,name,s->real,flags,out);
   ShNote("o %c %X %d",s->kind,flags,rc);
   if (s->real->pMethods)
@@ -158,6 +192,8 @@ I32 ShOpen(Csqlite3_vfs *vfs,U8 *name,Csqlite3_file *f,I32 flags,I32 *out)
 I32 ShDelete(Csqlite3_vfs *vfs,U8 *name,I32 dir_sync)
 {
   no_warn vfs;
+  if (ShFault('d'))
+    return sh_frc;
   if (!ShAlive)
     return SQLITE_IOERR_DELETE;
   ShNote("d %s %d",name,dir_sync);
@@ -168,6 +204,8 @@ I32 ShAccess(Csqlite3_vfs *vfs,U8 *name,I32 flags,I32 *res)
 {
   I64 rc;
   no_warn vfs;
+  if (ShFault('a'))
+    return sh_frc;
   rc=sq_os_vfs.xAccess(&sq_os_vfs,name,flags,res);
   ShNote("a %s %d",name,*res);
   return rc;
@@ -190,7 +228,7 @@ I32 ShRandomness(Csqlite3_vfs *vfs,I32 n,U8 *out)
 
 U0 ShInit()
 {
-  sh_left=-1;
+  sh_left=sh_fn=-1;
   sh_torn=sh_dead=sh_ops=0;
   sh_trace=TRUE;
   MemSet(&sh_io,0,sizeof(Csqlite3_io_methods));

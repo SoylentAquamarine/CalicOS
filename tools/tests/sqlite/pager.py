@@ -75,6 +75,7 @@ class Yard:
         self.locks = {}                                 # name: the layer's lock state
         self.readonly = set()                           # drive letters
         self.left, self.torn, self.dead, self.trace = -1, 0, False, True
+        self.fkind, self.fn, self.frc, self.fsticky = '', -1, 0, 0    # a call that fails
         self.pagers = {}
         self.snap = {}                                  # name of a snapshot: {file: bytes}
         for n, res, args in (
@@ -112,6 +113,17 @@ class Yard:
         if self.trace:
             self.out.append('t ' + text)
 
+    def fault(self, kind):
+        """The result code this call is to fail with, or 0 (VfsShim.HC: ShFault)."""
+        if self.fn < 0 or kind != self.fkind:
+            return 0
+        if self.fn:
+            self.fn -= 1
+            return 0
+        if not self.fsticky:
+            self.fn = -1
+        return self.frc
+
     def alive(self):
         if self.dead:
             return False
@@ -144,6 +156,9 @@ class Yard:
             return 0
 
         def read(p, buf, amt, pos):
+            rc = self.fault('r')
+            if rc:
+                return rc
             d = self.files.get(info(p)['name'], bytearray())
             got = bytes(d[pos:pos + amt])
             C.memmove(buf, got + bytes(amt - len(got)), amt)
@@ -156,6 +171,9 @@ class Yard:
             d[pos:pos + len(data)] = data
 
         def write(p, buf, amt, pos):
+            rc = self.fault('w')
+            if rc:
+                return rc
             h = info(p)
             data, was = C.string_at(buf, amt), self.dead
             if not self.alive():
@@ -167,6 +185,9 @@ class Yard:
             return 0
 
         def truncate(p, size):
+            rc = self.fault('t')
+            if rc:
+                return rc
             h = info(p)
             if not self.alive():
                 return 1546
@@ -179,28 +200,43 @@ class Yard:
             return 0
 
         def sync(p, flags):
+            rc = self.fault('s')
+            if rc:
+                return rc
             if not self.alive():
                 return 1034
             self.note('s %s %d' % (info(p)['kind'], flags))
             return 0
 
         def filesize(p, out):
+            rc = self.fault('z')
+            if rc:
+                return rc
             out[0] = len(self.files.get(info(p)['name'], b''))
             return 0
 
         def lock(p, level):
+            rc = self.fault('l')
+            if rc:
+                return rc
             h = info(p)
             rc = self.lock(h, level)
             self.note('l %s %d %d' % (h['kind'], level, rc))
             return rc
 
         def unlock(p, level):
+            rc = self.fault('u')
+            if rc:
+                return rc
             h = info(p)
             self.unlock(h, level)
             self.note('u %s %d %d' % (h['kind'], level, 0))
             return 0
 
         def check(p, res):
+            rc = self.fault('k')
+            if rc:
+                return rc
             n = self.locks.get(info(p)['name'])
             res[0] = int(bool(n and (n['reserved'] or n['pending'] or n['exclusive'])))
             return 0
@@ -222,6 +258,9 @@ class Yard:
             kind = 'D' if flags & 0x100 else 'J' if flags & 0x800 else '?'
             if self.dead and flags & 4 and kind != 'D':
                 return 14
+            rc = self.fault('o')
+            if rc:
+                return rc
             ro = name[0] in self.readonly
             missing = name not in self.files
             if missing and (not flags & 4 or ro or '/nodir/' in name):
@@ -239,6 +278,9 @@ class Yard:
             return 0
 
         def delete(vfs, name, dirsync):
+            rc = self.fault('d')
+            if rc:
+                return rc
             name = C.string_at(name).decode()
             if not self.alive():
                 return 2570
@@ -250,6 +292,9 @@ class Yard:
             return 0
 
         def access(vfs, name, flags, res):
+            rc = self.fault('a')
+            if rc:
+                return rc
             name = C.string_at(name).decode()
             found = name in self.files
             res[0] = int(found and (len(self.files[name]) > 0 if flags == 0 else
