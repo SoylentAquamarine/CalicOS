@@ -12,7 +12,6 @@ U8 * cdLines[111]={
 #define CD_LINES 111
 // Classic desktop for CalicOS. Run in a fresh terminal.
 #include "::/System/Desktop/UsbTray"
-#include "::/System/Desktop/Reports"
 I64 cdPick=0;		//In CalicOS Tools
 //The icons at the left. Everything else is in the Start menu.
 #define CD_ICONS	2

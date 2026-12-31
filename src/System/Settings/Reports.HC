@@ -1,4 +1,4 @@
-//Reports.HC - what this computer has, in plain words, for Start > System. Loaded by Classic.HC.
+//Reports.HC - what this computer has, in plain words, for Start > System.
 //The full technical report is under Details in each window: click it to open.
 
 U0 RpDetails()
@@ -144,7 +144,10 @@ public U0 RpMemory()
 	}
 	size[k]=s;
 	st=names+k*STR_LEN;
-	if (*task->task_title) MemCpy(st,task->task_title,STR_LEN-1);
+	if (task==adam_task) StrCpy(st,"CalicOS itself");
+	else if (task==wmTopTask) StrCpy(st,"Desktop");
+	else if (task==cpu_structs[i].seth_task) StrPrint(st,"Processor core %d",i+1);
+	else if (*task->task_title) MemCpy(st,task->task_title,STR_LEN-1);
 	else MemCpy(st,task->task_name,TASK_NAME_LEN);
 	st[STR_LEN-1]=0;
 	if (n<64) n++;
