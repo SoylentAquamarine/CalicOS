@@ -51,7 +51,7 @@ class Group:
 
 
 GROUPS = {
-    'disks': Group([('c-files', checks.FILES_C), ('fat12-files', checks.FAT12),
+    'disks': Group([('start-up-parts', checks.STARTUP), ('c-files', checks.FILES_C), ('fat12-files', checks.FAT12),
                     ('fat16-files', checks.FAT16), ('iso9660', checks.ISO),
                     ('diskrep', checks.DISKREP)], fixtures=('fat', 'iso')),
     'ext': Group([('ext2', checks.EXT2), ('ext3', checks.EXT3), ('ext4', checks.EXT4),
