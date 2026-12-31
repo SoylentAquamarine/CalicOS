@@ -113,7 +113,8 @@ row), `FlapBat` (below), and two old mistakes that ring 0 let pass: `KeepAway` r
 bytes of a sprite in `Titanium` were wrong, so drawing it read on into whatever came next.
 
 `PW_PROGS` in `DocPopUp.HC` starts Budget, Eyes, GrModels, Logic, Span, Strut, TimeClock and Vocabulary in ring 3.
-CalicoMusic, MusicPlayer and OldDisks still run in ring 0.
+CalicoMusic, MusicPlayer and OldDisks still run in ring 0: [the list, and why](STILL-RING-0.md).
+When Budget, GrModels or Vocabulary is started with `#include`, its `Run.HC` calls `R3App` itself, so it ends up in ring 3 too.
 
 Two operations of `R3S_WIN` support these programs. `DictRecord` (R3W_DICT) gets one word and its tagged strings
 from the unpacked system dictionary. `DocMesh` (R3W_MESH) puts one mesh in the document for cutting and pasting.
