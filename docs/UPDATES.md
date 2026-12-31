@@ -146,8 +146,13 @@ map names deletions. With the previous signed manifest, verification also checks
 the base digest, increasing version, deletions and which files should travel.
 Standalone verification checks the signed inventory and shipped bytes only.
 
-System covers C's System tree, kernel and startup files. Programs and Games use
+System covers C's System tree, kernel and startup files. Programs, Games and Tools use
 one part per top-level folder or standalone file. Only use finished, clean builds.
+Older updaters reject the entire list if it includes a Tools path. First ship a
+signed full update containing the new updater without Tools files. Boot that
+version before applying the next signed full update with Tools included.
+Keep the intermediate version available for machines that missed it.
+
 Use `--loader` on make for a separate loader series, with its own previous manifest.
 The C and EFI loader copies must agree.
 

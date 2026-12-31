@@ -226,6 +226,11 @@ Bool UpdRootFile(U8 *path)
 	!StrCmp(st,"Once.HC") || !StrCmp(st,"StartOS.HC") || !StrCmp(st,"mach_kernel");
 }
 
+Bool UpdSharedPath(U8 *path)
+{
+  return !StrNCmp(path,"Programs/",9) || !StrNCmp(path,"Games/",6) || !StrNCmp(path,"Tools/",6);
+}
+
 Bool UpdPathOk(U8 *path)
 {//Only places that belong to the system, and no way out of them.
   U8 *s=path,prev='/';
@@ -237,8 +242,8 @@ Bool UpdPathOk(U8 *path)
     prev=*s++;
   }
   if (prev=='/' || prev=='.' || prev==' ') return FALSE;
-  return !StrNCmp(path,"System/",7) || !StrNCmp(path,"Programs/",9) ||
-	!StrNCmp(path,"Games/",6) || !StrCmp(path,"Kernel.BIN.C") || UpdRootFile(path);
+  return !StrNCmp(path,"System/",7) || UpdSharedPath(path) ||
+	!StrCmp(path,"Kernel.BIN.C") || UpdRootFile(path);
 }
 
 U0 UpdRowsFree()
@@ -607,12 +612,12 @@ Bool UpdKernel()
 }
 
 Bool UpdShared()
-{//Programs and games are the same for both systems. Each new one is complete in Temp first.
+{//Programs, games and tools are the same for both systems. Each new one is complete in Temp first.
   CUpdRow *r=upd.rows;
   U8 *to;
   Bool ok=TRUE;
   while (r && ok) {
-    if (!StrNCmp(r->path,"Programs/",9) || !StrNCmp(r->path,"Games/",6)) {
+    if (UpdSharedPath(r->path)) {
       to=MStrPrint("C:/%s",r->path);
       if (UpdSame(to,r)) upd.kept++;
       else {

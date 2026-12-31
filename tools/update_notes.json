@@ -989,5 +989,8 @@
   "System/Tests/Tour/TourC.IN.Z": {"what": "Concludes the tour by running the automatic tests"},
   "System/Update/MakeUpdate.HC": {"what": "Loads the updater after the network and settings"},
   "System/Update/Update.HC": {"what": "Fetches a new version and builds it beside the running one"},
+  "Tools/Linux/CALICOSZ": {"what": "Unpacks a compressed CalicOS file on Linux"},
+  "Tools/Linux/CALICOSZ.CPP": {"what": "Provides the C++ source for the Linux decompressor"},
+  "Tools/Linux/make_calicosz": {"what": "Builds the CALICOSZ utility on Linux"},
   "mach_kernel": {"what": "Provides a file required for startup on Macs"}
 }

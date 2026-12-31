@@ -2,7 +2,7 @@
 
 `src/` is the whole operating system as source: every file of an installed CalicOS disk, laid
 out exactly as on a machine's C: drive (`System/`, `Programs/`, `Games/`, `Home/`, `etc/`,
-`Downloads/`, and the start-up files at the top). Edit the system here. The offline build
+`Tools/`, and the start-up files at the top). Edit the system here. The offline build
 (ROADMAP priority one) makes a bootable disk from it and nothing else.
 
 ## How it is stored
