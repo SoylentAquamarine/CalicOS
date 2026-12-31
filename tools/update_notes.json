@@ -971,6 +971,7 @@
   "System/Sqlite/whereexpr.HC": {"what": "SQLite part: sorts out the conditions after WHERE"},
   "System/Sqlite/window.HC": {"what": "SQLite part: does window functions"},
   "System/StartUp/BootLog.HC": {"what": "Saves startup messages for later inspection"},
+  "System/StartUp/LogFiles.HC": {"what": "Writes the messages of every part of CalicOS to files"},
   "System/StartUp/NetBoot.HC": {"what": "Starts networking and enables SSH when keys are present"},
   "System/StartUp/Once.HC": {"what": "Moves older personal settings to their new location"},
   "System/StartUp/SlotWatch.HC": {"what": "Goes back to the old system if a new one fails"},

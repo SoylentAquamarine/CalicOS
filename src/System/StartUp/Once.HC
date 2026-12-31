@@ -19,6 +19,14 @@ Adam("public extern U0 UsbRep();public extern U0 NVKRep();"
       "public extern U8 *UsbLogTxt();public extern I64 UsbLet();"
       "public extern U8 *SysLogTxt();"); //System log. SysLog itself is declared in DocBin.HC
 
+//The log's files and its commands. The build's first stage runs on a kernel without this log. LogFold: a
+//name that is in no header, those that are can no longer be found this way.
+if (HashFind("LogFold",adam_task->hash_table,HTT_EXPORT_SYS_SYM))
+  try
+    Adam("#include \"::/System/StartUp/LogFiles\";");
+  catch
+    PutExcept;
+
 try
   Adam("ExeFile(\"::/System/StartUp/BootLog.HC\");");
 catch

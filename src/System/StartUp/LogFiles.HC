@@ -1,0 +1,624 @@
+//The log's files (docs/LOGGING.md). LogPut (Kernel/Log.HC) keeps every message in memory. The task
+//"Log" here writes them to eight text files. Nobody else writes them, so nobody else ever waits.
+//Runs in the Adam task (Once.HC), in safe mode too. LogShow.HC reads the files.
+
+#define LOG_DIR		"::/Logs"	//The one place where it is said. See "Building it" in LOGGING.md
+#define LW_FILES	8
+#define LW_BUF		0x8000	//Lines for one file that wait for the disk
+#define LW_LINE		(LOG_TEXT+160)
+#define LW_FILE_SIZE	0x80000	//A file grows to this, in debug to twice as much
+#define LW_KEEP		3	//Older ones that stay: Storage.1.log is the newest of them. In debug 7
+#define LW_KEEP_MAX	7
+#define LW_DAYS_FILE	30
+#define LW_DAYS		90	//Older files are deleted
+#define LW_URGENT	10	//Errors are written at once this often in a minute, then with the rest
+#define LW_ROOM		0x20000	//Blocks: with less than 64 MB free the log saves room
+
+U8 *lw_names="System\0Devices\0Storage\0Network\0Security\0Updates\0Programs\0Crashes\0";
+U8 lw_part_file[LP_NUM]={0,0,0,0,0,0,0, 1,1,1,1,1,1, 2,2,2,2,2,2, 3,3,3, 4,4,4,4, 5,5,5, 6,6,6, 7};
+
+class CLogFile
+{
+  U8	*buf;
+  I64	len,lines,	//Waiting in buf
+	size,		//On the disk, -1: not looked yet
+	hour,left;	//Bytes in this hour, and lines that were too many
+  CDate	first;		//The oldest line's time, 0: not known
+};
+
+CLogFile *lw_file=CAlloc(LW_FILES*sizeof(CLogFile));
+CLogPos *lw_pos=CAlloc(sizeof(CLogPos));
+CLogLine *lw_l=CAlloc(sizeof(CLogLine));
+U8 *lw_line=CAlloc(LW_LINE);
+I64 lw_start=0,		//Which start this is, counted since the logs began
+    lw_limit=LW_FILE_SIZE,
+    lw_lost=0,lw_seen_urgent=0,lw_urgents=0,lw_clock_us=0,lw_writes=0,lw_every=0;
+CDate lw_clock=0;
+F64 lw_next=0,lw_retry=0,lw_minute=0,lw_hour=0,lw_room_at=20;
+Bool lw_bad=FALSE,	//The last write failed
+     lw_full=FALSE,	//The disk is nearly full: only errors and warnings
+     lw_off=FALSE,	//Nothing can be written here, a CD for example
+     lw_stopped=FALSE;	//"Clean stop" has been written
+U8 *lw_was=NULL;	//How the start before this one ended
+
+I64 LwFmt(U8 *dst,I64 size,U8 *fmt,...)
+{
+  return LogFmt(dst,size,fmt,argc,argv);
+}
+
+U8 *LwExport(U8 *name)
+{//A function or value of the kernel that is in no header
+  CHashExport *e=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (e) return e->val;
+  return NULL;
+}
+
+Bool LwClockOk(CDate cdt)
+{
+  CDateStruct ds;
+  Date2Struct(&ds,cdt);
+  return 2026<=ds.year<2100;
+}
+
+CDate LwDate(I64 us,I64 now_us,CDate now)
+{//When was that, by the clock as it is set now?
+  return now-(now_us-us)/1000*CDATE_FREQ/1000;
+}
+
+I64 LwLine(U8 *dst,CLogLine *l,I64 start,CDate cdt)
+{//One line as it stands in the files. LW_LINE bytes are enough. Its length comes back
+  CDateStruct ds;
+  I64 n;
+  if (LwClockOk(cdt)) {
+    Date2Struct(&ds,cdt+local_time_offset);
+    n=LwFmt(dst,LW_LINE,"%04d-%02d-%02d %02d:%02d:%02d",ds.year,ds.mon,ds.day_of_mon,ds.hour,ds.min,ds.sec);
+  } else
+    n=LwFmt(dst,LW_LINE,"---------- --------");
+  return n+LwFmt(dst+n,LW_LINE-n," %d %d.%03d %d %z %z %s %s\n",start,l->us/1000000,l->us/1000%1000,l->num,
+	l->level,log_level_names,l->part,log_part_names,l->task,l->text);
+}
+
+U0 LwName(U8 *dst,I64 i,I64 k=0)
+{//File i, k: 0 the one that grows, 1 the one before it
+  if (k) StrPrint(dst,"%s/%z.%d.log",LOG_DIR,i,lw_names,k);
+  else StrPrint(dst,"%s/%z.log",LOG_DIR,i,lw_names);
+}
+
+//------------------------------- the setting
+
+Bool LogSetWord(U8 *part,U8 *level)
+{//"all" or a part; quiet, verbose, debug, or default for a part
+  I64 p=-1,l=-1;
+  if (!StrICmp(level,"quiet")) l=LL_NOTE;
+  else if (!StrICmp(level,"verbose")) l=LL_DETAIL;
+  else if (!StrICmp(level,"debug")) l=LL_DEBUG;
+  if (!StrICmp(part,"serial")) {
+    log_serial=!StrICmp(level,"on");
+    return TRUE;
+  }
+  if (!StrICmp(part,"all")) {
+    if (l<0) return FALSE;
+    log_level=l;
+    return TRUE;
+  }
+  p=LstMatch(part,log_part_names,LMF_EXACT);
+  if (p<0 || l<0 && StrICmp(level,"default")) return FALSE;
+  log_part_level[p]=l+1;	//0: like all others
+  return TRUE;
+}
+
+U0 LogSetRead()
+{//etc/Log.TXT, a line for each: "all quiet", "usb debug". Without the file: quiet
+  U8 *txt=NULL,*st,*a,*b;
+  log_level=LL_NOTE;
+  try {
+    if (FileFind("::/etc/Log.TXT")) txt=FileRead("::/etc/Log.TXT");
+    if (st=txt)
+      while (*st) {
+	a=st;
+	while (*st && *st!='\n') {
+	  if (*st=='\r' || *st=='\t') *st=CH_SPACE;
+	  st++;
+	}
+	if (*st) *st++=0;
+	while (*a==CH_SPACE) a++;
+	b=a;
+	while (*b && *b!=CH_SPACE) b++;
+	while (*b==CH_SPACE) *b++=0;
+	if (StrFirstOcc(b," ")) *StrFirstOcc(b," ")=0;
+	if (*a && *a!='#' && !LogSetWord(a,b))
+	  LogPut(LP_SETTINGS,LL_WARNING,"etc/Log.TXT has a line that means nothing here");
+      }
+  } catch
+    Fs->catch_except=TRUE;
+  Free(txt);
+  if (sys_boot_blk==2 || sys_boot_blk==3) log_level=LL_DEBUG;	//Command line, safe mode: always
+}
+
+public Bool LogSet(U8 *st)
+{//How much goes in the log's files: LogSet("quiet"); LogSet("verbose"); LogSet("debug");
+//One part alone: LogSet("usb debug"); LogSet("usb default"); It counts at once and stays.
+  U8 *a=StrNew(st),*b,*txt=CAlloc(4096),*names="?\0?\0quiet\0verbose\0debug\0";
+  I64 i;
+  Bool ok;
+  if (b=StrFirstOcc(a," ")) {
+    *b++=0;
+    ok=LogSetWord(a,b);
+  } else
+    ok=LogSetWord("all",a);
+  if (ok) {
+    CatPrint(txt,"#How much goes in the log: quiet, verbose or debug. See LogSet\nall %z\n",log_level,names);
+    for (i=0;i<LP_NUM;i++)
+      if (log_part_level[i])
+	CatPrint(txt,"%z %z\n",i,log_part_names,log_part_level[i]-1,names);
+    if (log_serial) CatPrint(txt,"serial on\n");
+    FileWrite("::/etc/Log.TXT",txt,StrLen(txt));
+    LogPut(LP_SETTINGS,LL_NOTE,"The log's setting: %s",st);
+  } else
+    "Say quiet, verbose or debug. For one part: \"usb debug\" or \"usb default\".\n";
+  Free(a);
+  Free(txt);
+  return ok;
+}
+
+//------------------------------- the disk
+
+Bool LwAppend(U8 *name,U8 *src,I64 n,I64 *_size)
+{//Add n bytes at the end of a file. Only the last piece of it and its size are written.
+  CFile *f=NULL,*g;
+  U0 (*discard)(CFile *f);
+  U8 *m=NULL;
+  I64 size,b,k;
+  Bool ok=FALSE;
+  try {
+    if (f=FOpen(name,"w+")) {
+      size=f->de.size;
+      b=size/BLK_SIZE;
+      k=size%BLK_SIZE;
+      m=CAlloc(k+n+BLK_SIZE);
+      if (!k || FBlkRead(f,m,b,1)) {
+	MemCpy(m+k,src,n);
+	if (FBlkWrite(f,m,b,(k+n+BLK_SIZE-1)/BLK_SIZE)) {
+	  f->de.size=size+n;
+	  f->flags|=FF_NEEDS_WRITE;
+	  g=f;
+	  f=NULL;	//FClose frees it, also when it fails
+	  FClose(g);
+	  ok=TRUE;
+	  *_size=size+n;
+	}
+      }
+    }
+  } catch
+    Fs->catch_except=TRUE;
+  if (f) {
+    discard=LwExport("FDiscard");
+    try
+      if (discard) (*discard)(f);
+    catch
+      Fs->catch_except=TRUE;
+  }
+  Free(m);
+  return ok;
+}
+
+CDate LwFirst(U8 *name)
+{//The time of a file's first line, 0: none
+  U8 buf[BLK_SIZE+1];
+  CFile *f;
+  CDate res=0;
+  CDateStruct ds;
+  if (f=FOpen(name,"r")) {
+    if (f->de.size>=20 && FBlkRead(f,buf,0,1)) {
+      buf[BLK_SIZE]=0;
+      if ('0'<=*buf<='9' && buf[4]=='-' && buf[7]=='-') {
+	MemSet(&ds,0,sizeof(CDateStruct));
+	ds.year=Str2I64(buf);
+	ds.mon=Str2I64(buf+5);
+	ds.day_of_mon=Str2I64(buf+8);
+	if (1<=ds.mon<=12 && 1<=ds.day_of_mon<=31) res=Struct2Date(&ds);
+      }
+    }
+    FClose(f);
+  }
+  return res;
+}
+
+I64 LwKeep()
+{
+  if (log_level>=LL_DEBUG) return LW_KEEP_MAX;
+  return LW_KEEP;
+}
+
+I64 LwLimit()
+{
+  if (log_level>=LL_DEBUG) return 2*lw_limit;
+  return lw_limit;
+}
+
+U0 LwDel(U8 *name)
+{
+  if (FileFind(name)) Del(name,FALSE,FALSE,FALSE);
+}
+
+Bool LwTurn(I64 i,Bool old_go=FALSE)
+{//File i is full: it becomes .1, the older ones move up, the oldest goes. old_go: all older ones go
+  U8 a[80],b[80];
+  I64 k,keep=LwKeep;
+  for (k=LW_KEEP_MAX;k>=keep || k>0 && old_go;k--) {
+    LwName(a,i,k);
+    LwDel(a);
+  }
+  if (old_go) return TRUE;
+  for (k=keep-1;k>=0;k--) {
+    LwName(a,i,k);
+    LwName(b,i,k+1);
+    if (FileFind(a) && !FileMove(a,b)) return FALSE;
+  }
+  lw_file[i].size=0;
+  lw_file[i].first=0;
+  return TRUE;
+}
+
+U0 LwOld()
+{//Files that nobody wrote in for 90 days
+  U8 a[80];
+  I64 i,k;
+  CDirEntry de;
+  if (LwClockOk(Now))
+    for (i=0;i<LW_FILES;i++)
+      for (k=1;k<=LW_KEEP_MAX;k++) {
+	LwName(a,i,k);
+	if (FileFind(a,&de)) {
+	  Free(de.full_name);
+	  if (LwClockOk(de.datetime) && Now-de.datetime>LW_DAYS<<32) LwDel(a);
+	}
+      }
+}
+
+U0 LwRoomLook()
+{//Is the disk nearly full? Then the older files go first. Then only errors and warnings are written
+  CDrv *dv=Let2Drv(':',FALSE);
+  I64 i,need=LW_ROOM;
+  Bool was=lw_full;
+  if (dv) {
+    need=MinI64(need,dv->size/20);
+    lw_full=!DrvRoom(':',need);
+    if (lw_full && !was) {
+      for (i=0;i<LW_FILES;i++) LwTurn(i,TRUE);
+      lw_full=!DrvRoom(':',need);
+    }
+    if (lw_full && !was)
+      LogPut(LP_LOG,LL_WARNING,"The disk is nearly full: only errors and warnings are written in the log");
+    if (!lw_full && was) LogPut(LP_LOG,LL_NOTE,"There is room on the disk again");
+  }
+}
+
+Bool LwSync()
+{//The disk writes out its own memory too: a power cut can't take an error's line
+  Bool (*sync)(CBlkDev *bd,Bool eject);
+  Bool unlock=FALSE,ok=FALSE;
+  CBlkDev *bd=Let2BlkDev(':',FALSE);
+  sync=LwExport("DiskSync");
+  if (bd && sync)
+    try {
+      unlock=BlkDevLock(bd);
+      ok=(*sync)(bd,FALSE);
+    } catch
+      Fs->catch_except=TRUE;
+  if (unlock) BlkDevUnlock(bd);
+  return ok;
+}
+
+//------------------------------- the start's number
+
+I64 LwLastStart()
+{//From the last line of System.log
+  U8 a[80],*b=CAlloc(3*BLK_SIZE+1),*st;
+  CFile *f;
+  I64 res=0,n,blk;
+  LwName(a,0);
+  if (FileFind(a) && (f=FOpen(a,"r"))) {
+    n=f->de.size;
+    blk=MaxI64(0,n/BLK_SIZE-1);
+    if (n && FBlkRead(f,b,blk,(n+BLK_SIZE-1)/BLK_SIZE-blk)) {
+      n-=blk*BLK_SIZE;
+      if (n && b[n-1]=='\n') n--;
+      b[n]=0;
+      while (n && b[n-1]!='\n') n--;
+      st=b+n;
+      if (StrLen(st)>20) res=Str2I64(st+20);
+    }
+    FClose(f);
+  }
+  Free(b);
+  return res;
+}
+
+Bool LwState(U8 *word)
+{//Start.TXT: "41 running", and after a clean stop "41 stopped"
+  U8 *st=MStrPrint("%d %s\n",lw_start,word);
+  Bool ok=FileWrite(LOG_DIR "/Start.TXT",st,StrLen(st))!=0;
+  Free(st);
+  return ok;
+}
+
+U0 LwStartRead()
+{
+  U8 *st=NULL,*s;
+  if (!FileFind(LOG_DIR)) DirMk(LOG_DIR);
+  if (FileFind(LOG_DIR "/Start.TXT") && (st=FileRead(LOG_DIR "/Start.TXT"))) {
+    lw_start=Str2I64(st,10,&s);
+    if (StrFind("stopped",s)) lw_was="stopped";
+    else lw_was="running";
+    Free(st);
+  }
+  lw_start=ClampI64(MaxI64(lw_start,LwLastStart),0,1000000000)+1;
+  if (!LwState("running")) lw_bad=TRUE;
+}
+
+U0 LwStartSay()
+{
+  I64 (*flags)();
+  I64 f=0;
+  U8 *how="normal",*sys="A";
+  flags=LwExport("SlotFlags");
+  if (flags) f=(*flags)();
+  if (f&8) sys="B";
+  if (sys_boot_blk==2) how="command line";
+  else if (sys_boot_blk==3) how="safe mode";
+  else if (f&16) how="trying a new system";
+  LogPut(LP_START,LL_NOTE,"Start %d: CalicOS %s%s, system %s, %s, %d processors",lw_start,
+	LwExport("calicos_ver"),LwExport("calicos_build"),sys,how,mp_cnt);
+  if (lw_was && !StrCmp(lw_was,"running"))
+    LogPut(LP_START,LL_WARNING,"The start before this one ended without a clean stop: a crash, a power cut or the power button");
+}
+
+U0 LwReadMe()
+{
+  U8 *st=
+	"The logs of CalicOS\n\n"
+	"Each line: date, time, number of the start, seconds since that start, number of the line in\n"
+	"that start, level, part, task, and the text. The first eight words never contain a space.\n"
+	"Start and line number give the true order, also between the files and when the clock was wrong.\n\n"
+	"Levels: error, warning, note, detail, debug.\n\n"
+	"System.log    start, kernel, memory, clock, settings, the log itself\n"
+	"Devices.log   USB, mouse, keyboard, screen, sound, battery\n"
+	"Storage.log   disks and file systems\n"
+	"Network.log   network cards, addresses, names, connections\n"
+	"Security.log  logins over SSH, firewall, alerts, a yes or no to a program's request\n"
+	"Updates.log   updates and installing\n"
+	"Programs.log  desktop, compiler, programs\n"
+	"Crashes.log   crashes\n\n"
+	"Storage.1.log is the file before Storage.log, .2 the one before that.\n"
+	"At the prompt: LogShow; or LogShow(\"usb warning 1h\"); and dmesg; for the lines in memory.\n"
+	"How much is written: LogSet(\"quiet\"); LogSet(\"verbose\"); LogSet(\"debug\");\n",*old=NULL;
+  if (FileFind(LOG_DIR "/ReadMe.TXT")) old=FileRead(LOG_DIR "/ReadMe.TXT");
+  if (!old || StrCmp(old,st)) FileWrite(LOG_DIR "/ReadMe.TXT",st,StrLen(st));
+  Free(old);
+}
+
+//------------------------------- from memory to the files
+
+Bool LwGather(I64 now_us,CDate now)
+{//Lines from memory, each to its file's space. FALSE: a space is full, write first
+  I64 i,n,most;
+  CLogFile *f;
+  while (TRUE) {
+    for (i=0;i<LW_FILES;i++)
+      if (lw_file[i].len>LW_BUF-LW_LINE) return FALSE;
+    if (!LogNext(lw_pos,lw_l)) return TRUE;
+    if (!lw_l->memory && LogWants(lw_l->part,lw_l->level) && (!lw_full || lw_l->level<=LL_WARNING)) {
+      f=&lw_file[lw_part_file[lw_l->part]];
+      n=LwLine(lw_line,lw_l,lw_start,LwDate(lw_l->us,now_us,now));
+      most=4*LwLimit;	//In an hour: even a part that never stops wears no disk out
+      if (lw_l->level<=LL_WARNING) most+=LwLimit;	//It mustn't hide the errors
+      if (f->hour+n>most) f->left++;
+      else {
+	MemCpy(f->buf+f->len,lw_line,n);
+	f->len+=n;
+	f->hour+=n;
+	f->lines++;
+      }
+    }
+  }
+}
+
+Bool LwPut(I64 i,CDate now)
+{//One file's lines to the disk
+  CLogFile *f=&lw_file[i];
+  U8 name[80];
+  CDirEntry de;
+  if (!f->len) return TRUE;
+  LwName(name,i);
+  if (f->size<0) {
+    f->size=0;
+    if (FileFind(name,&de)) {
+      Free(de.full_name);
+      f->size=de.size;
+      f->first=LwFirst(name);
+    }
+  }
+  if (f->size && (f->size+f->len>LwLimit ||
+	f->first && LwClockOk(now) && now-f->first>LW_DAYS_FILE<<32))
+    if (!LwTurn(i)) return FALSE;
+  if (!f->first && LwClockOk(now)) f->first=now;
+  if (!LwAppend(name,f->buf,f->len,&f->size)) {
+    f->size=-1;
+    return FALSE;
+  }
+  f->len=f->lines=0;
+  lw_writes++;
+  return TRUE;
+}
+
+Bool LwWrite()
+{//Everything there is. FALSE: the disk doesn't take it. The lines stay, in memory
+  I64 i,n=0,us;
+  CDate now;
+  Bool all=FALSE,ok=TRUE;
+  while (!all && ok && n++<64) {
+    us=LogTime;
+    now=Now;
+    all=LwGather(us,now);
+    log_writer=Fs;	//What goes wrong from here on isn't for the files
+    for (i=0;i<LW_FILES && ok;i++) {
+      try
+	ok=LwPut(i,now);
+      catch {
+	Fs->catch_except=TRUE;
+	lw_file[i].size=-1;
+	ok=FALSE;
+      }
+    }
+    log_writer=NULL;
+  }
+  if (!ok) {
+    lw_retry=tS+60;
+    if (!lw_bad) LogPut(LP_LOG,LL_WARNING,"The log can't be written to the disk. Its lines stay in memory, tried again each minute");
+    lw_bad=TRUE;
+  } else {
+    if (lw_bad) LogPut(LP_LOG,LL_NOTE,"The log is written to the disk again");
+    lw_bad=FALSE;
+    if (lw_pos->lost>lw_lost) {
+      LogPut(LP_LOG,LL_WARNING,"%d lines were replaced in memory before they could be written",lw_pos->lost-lw_lost);
+      lw_lost=lw_pos->lost;
+    }
+  }
+  return ok;
+}
+
+U0 LwClockLook()
+{//Has somebody set the clock?
+  I64 us=LogTime,d;
+  CDate now=Now;
+  if (lw_clock) {
+    d=(now-lw_clock)/CDATE_FREQ-(us-lw_clock_us)/1000000;
+    if (AbsI64(d)>5) LogPut(LP_CLOCK,LL_NOTE,"The clock was set: %d seconds",d);
+  }
+  lw_clock=now;
+  lw_clock_us=us;
+}
+
+U0 LwStop()
+{//The computer stops. Everything out, and a line that it was no crash
+  if (lw_writes) {
+    LogPut(LP_START,LL_NOTE,"Clean stop");
+    LwWrite;
+    try {
+      LwState("stopped");
+      LwSync;
+    } catch
+      Fs->catch_except=TRUE;
+    lw_stopped=TRUE;
+  }
+  log_stop=0;
+}
+
+U0 LwHour()
+{
+  I64 i;
+  U8 name[16];
+  for (i=0;i<LW_FILES;i++) {
+    lw_file[i].hour=0;
+    if (lw_file[i].left) {
+      StrPrint(name,"%z",i,lw_names);
+      LogPut(LP_LOG,LL_WARNING,"%s.log: %d lines left out, too much for one hour",name,lw_file[i].left);
+      lw_file[i].left=0;
+    }
+  }
+}
+
+U0 LwTick()
+{
+  Bool urgent=FALSE,due=FALSE;
+  if (log_stop) LwStop;
+  else {
+    if (tS>lw_minute) {
+      lw_minute=tS+60;
+      lw_urgents=0;
+    }
+    if (lw_bad) due=tS>lw_retry;
+    else {
+      if (log_urgent!=lw_seen_urgent && lw_urgents<LW_URGENT) urgent=TRUE;
+      due=urgent || log_num!=lw_pos->num && tS>lw_next;
+    }
+    if (due) {
+      if (urgent) lw_urgents++;
+      lw_seen_urgent=log_urgent;
+      LwClockLook;
+      if (lw_stopped) {//It was going to stop, and still runs
+	lw_stopped=FALSE;
+	LwState("running");
+      }
+      if (LwWrite && urgent) LwSync;
+      lw_next=tS+lw_every;
+      if (!lw_every) {
+	lw_next=tS+30;
+	if (log_level>=LL_DEBUG) lw_next=tS+5;
+	if (UsbLet && UsbLet==blkdev.boot_drv_let) lw_next=tS+60;	//A stick
+      }
+    }
+    if (tS>lw_hour) {
+      lw_hour=tS+3600;
+      LwHour;
+    }
+    if (tS>lw_room_at && !lw_bad) {
+      lw_room_at=tS+600;
+      LwRoomLook;
+      LwOld;
+    }
+  }
+}
+
+U0 LwTask(I64)
+{
+  I64 ticks=0;
+  log_task=Fs;
+  Sleep(1500);		//Let the start go first
+  try {
+    if (!DrvIsWritable(':')) lw_off=TRUE;
+    else LwStartRead;
+  } catch {
+    Fs->catch_except=TRUE;
+    lw_bad=TRUE;
+    lw_retry=tS+60;
+  }
+  LwStartSay;
+  if (lw_off) LogPut(LP_LOG,LL_NOTE,"This disk can't be written: the log stays in memory");
+  else
+    try
+      LwReadMe;
+    catch
+      Fs->catch_except=TRUE;
+  lw_next=tS+5;
+  while (TRUE) {
+    Sleep(200);
+    if (!(ticks++&3)) LogTick;
+    if (lw_off) {
+      lw_pos->num=log_num;
+      log_stop=0;
+    } else
+      try
+	LwTick;
+      catch {
+	Fs->catch_except=TRUE;	//No memory just now, or a disk that went away: again later
+	log_writer=NULL;
+	lw_bad=TRUE;
+	lw_retry=tS+60;
+      }
+  }
+}
+
+U0 LwInit()
+{
+  I64 i;
+  for (i=0;i<LW_FILES;i++) {
+    lw_file[i].buf=MAlloc(LW_BUF);
+    lw_file[i].size=-1;
+  }
+  LogSetRead;
+  if (!FileFind("::/Temp/SelfBuild.HC"))	//A finished system starts without the build's own logs
+    Spawn(&LwTask,NULL,"Log");
+}
+LwInit;
