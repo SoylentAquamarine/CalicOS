@@ -42,7 +42,7 @@ LINES = [
     ('try throw(\'In\'); catch {Fs->catch_except=TRUE; "twelfth\\n";}', "twelfth"),
     ('"thirteenth %5.3f %d\\n",Sqrt(2.0)`2.0,ToI64(Sin(0.0));', "thirteenth 2.000 0"),
     ('#exe {FileWrite("::/Home/RAN.TXT","ran",3);}', ""),
-    ('#include "::/Home/G";', ""),
+    ('#include "::/System/Ring3/Host";', ""),
     ('for (a=0;a<3;a++) "%d,",a; "\\n";', "0,1,2,"),
     ('I64 big[10000]; big[9999]=5; "fourteenth %d\\n",big[9999]+big[0];', "fourteenth 5"),
     ('2+3;', "ans=0x00000005=5"),
@@ -67,6 +67,16 @@ LINES = [
     ('Dir("/Home/Docs/../Docs");', "sub/"),
     ('Dir("C:/");', "System/"),
     ('Cd("Nowhere");', "=0"),
+    ('Cd("C:/");', "=1"),
+    ('#include "etc/Secret"', "only include sources"),
+    ('#include "Etc/Secret.HC"', "only include sources"),
+    ('#include "Home/Docs/ssh/Keys"', "only include sources"),
+    ('#include "Home/../etc/Secret"', "only include sources"),
+    ('#include "C:/etc/Secret"', "only include sources"),
+    ('Cd("~/Docs");', "=1"),
+    ('#include "ssh/Keys"', "only include sources"),
+    ('#include "SSH/keys.hc"', "only include sources"),
+    ('Cd("~");', "=1"),
     ('Type("::/etc/secret.TXT");', "can use here"),
     ('Type("C:/Home/../ETC/secret.TXT");', "can use here"),
     ('Type("Docs/ssh/Keys.HC");', "can use here"),
@@ -134,6 +144,7 @@ def main():
     put("Home/Docs/Part.HC", b"I64 PartFun()\n{\n  return 31;\n}\n")
     put("Home/Docs/ssh/Keys.HC", b"SECRET")
     put("etc/secret.TXT", b"SECRET")
+    put("etc/Secret.HC", b"SECRET")
     put("Home/G.HC", GUEST.replace("NN", str(len(LINES))).replace("  Bool old;\n", "").encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "v.fd")
@@ -189,7 +200,8 @@ def main():
     say("SECRET" not in out, "nothing secret was shown")
     say(get("Docs/Letter 1").startswith("Dear") and not get("Docs/new"), "the person's files are as they were")
     say(not get("RAN"), "#exe doesn't run")
-    say("only include sources in its own folder" in plain, "no source from elsewhere")
+    say(plain.count("only include sources in its own folder") == 8, "no source from elsewhere, none with keys")
+    say("Invalid" not in plain, "no odd messages")
     print(f"{failed} failed" if failed else "all passed")
     return failed
 

@@ -492,8 +492,9 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
   if (what==R3F_CD && !w->shell) return R3_EFAULT;
   if (w->shell) {
     if (!(st=R3ShellPath(p,name))) {
+      if (what==R3F_FIND) return 0;	//As if it weren't there
       "$$RED$$That isn't a file or folder you can use here.$$FG$$\n";
-      if (what==R3F_CD || what==R3F_FIND) return 0;	//As if it weren't there
+      if (what==R3F_CD) return 0;
       return R3_EACCES;
     }
     i=StrLen(w->files);
@@ -514,7 +515,8 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
   } else if (!w->shell && !(st=R3FileName(p,name))) return R3_EFAULT;
   R3FilesNew(w);
   MemSet(&de,0,sizeof(CDirEntry));
-  if (found=FileFind(st,&de,FUF_Z_OR_NOT_Z)) Free(de.full_name);
+  if (st[StrLen(st)-1]=='/') found=FALSE;	//A whole drive
+  else if (found=FileFind(st,&de,FUF_Z_OR_NOT_Z)) Free(de.full_name);
   else if (!said && !w->shell && (what==R3F_FIND || what==R3F_READ) && (buf=R3PartName(p,name))) {
     if (found=FileFind(buf,&de,FUF_Z_OR_NOT_Z)) {
       Free(de.full_name);

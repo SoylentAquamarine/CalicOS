@@ -1,6 +1,6 @@
 # The command line in ring 3
 
-Plan, 31 December 2026. The first three steps work in QEMU: `R3Shell;` opens one, `exit` ends it. It is step 5 of [Old programs without a legacy mode](../PROTECTION.md#old-programs-without-a-legacy-mode).
+Plan, 31 December 2026. The first three steps and reading files work in QEMU: `R3Shell;` opens one, `exit` ends it. It is step 5 of [Old programs without a legacy mode](../PROTECTION.md#old-programs-without-a-legacy-mode).
 
 **What must stay:** you type a line of Calico C and it runs. A variable, a function or a class from one line is there on the next. `#include "File"` works. Up-arrow, completion and help work as now.
 
@@ -37,8 +37,8 @@ What any ring 3 program may do, with a person who types in the place of a source
 1. [x] The loader: a second module in a running program, names from the first (`R3LoadMore`). Not tested with damaged files yet
 2. [x] The compiler: keep the names of a window from line to line (`cmp_keep`, `CmpNamesKeep`). Test: `tools/tests/shell_vm.py`, 40 lines
 3. [x] The loop and the window: type, run, print the answer as the ordinary one does (`ans` too), go on after a mistake. An exception, a fault, a missing function or Ctrl-Alt-C ends only its line; the program's memory stays as it was. If even the loop crashes before it gets a line, the window's program ends
-4. [ ] `#include`, completion, help
-5. [ ] Reading folders and files, then changing them
+4. [ ] `#include` (works, from the folder it is in and those below), completion, help
+5. [ ] Reading folders and files (works: `Dir`, `Cd`, `Type`, `FileRead`), then changing them. Never `etc`, `ssh` or `Keys.…`, on any drive: keys and passwords are there. It writes only in `~/Ring3/Files/CommandLine` so far
 6. [ ] The compiler for programs that compile while they run (To The Front): the same modules
 7. [ ] Attack it
 
