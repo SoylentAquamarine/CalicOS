@@ -68,16 +68,16 @@ An applet appears only when the part behind it works.
 
 A first version exists. To add: Programs and Games filled from their folders, Documents, Control Panel, Find, Help, Run, the user's name, Lock, Log out, Shut down. Right-click the taskbar for its own settings.
 
-**The small icons beside the clock** (Steve, 30 December 2026: "basic stuff"). One rule for all: **an icon is there only when the thing itself works on this computer and is switched on.** Built as a list that a driver or program adds itself to: is it there, its picture, what a click does, and the line shown when the pointer rests on it. No more than these, so it stays tidy:
+**The small icons beside the clock** (Steve, 30 December 2026: "basic stuff"). One rule for all: **an icon is there only when the thing itself works on this computer and is switched on.** Built as a list that a driver or program adds itself to: is it there, its picture, what a click does, and the line shown when the pointer rests on it. No more than these, so it stays tidy. All six chosen by Steve, who wants it to "look cool out of the box": so one hand draws them all, as one set in the style of the desktop icons, sharp at 640x480 and on a large screen:
 
 | Icon | Shown when | Click | When |
 |---|---|---|---|
 | Speaker | A sound card works | Volume, mute | Now |
-| Network, by cable | A network card works. Crossed out when the cable is out | Address, connected or not, network settings | *Suggested.* Now, the network is there |
-| USB stick | A stick or disk is plugged in | Remove it safely, open it | *Suggested.* With safe ejecting |
+| Network, by cable | A network card works. Crossed out when the cable is out | Address, connected or not, network settings | Now |
+| USB stick | A stick or disk is plugged in | Remove it safely, open it | With safe ejecting |
 | Wi-Fi | A Wi-Fi card works. Bars for the strength | Networks nearby, connect, switch off | With the Wi-Fi driver. Takes the place of the cable icon when it is the one in use |
 | Bluetooth | An adapter works | What is connected, pair, switch off | With Bluetooth |
-| Battery | The computer has one | How full, how long | *Suggested.* With ACPI |
+| Battery | The computer has one | How full, how long | With ACPI |
 
 **The speaker beside the clock** (Steve, 30 December 2026: "Only if the sound is enabled"). Not built yet.
 
