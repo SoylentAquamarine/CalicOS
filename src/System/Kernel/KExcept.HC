@@ -87,8 +87,10 @@ U0 throw(I64 ch=0,Bool no_log=FALSE)
 {//ch can be up to 8 chars like $LK,"PutChars",A="MN:PutChars"$().
 //In the catcher, fetch ch from Fs->except_ch.
   CExcept *tmpt=Fs->last_except;
-  Bool was_raw;
-  I64 i;
+  Bool was_raw,old_catch=Fs->catch_except;
+  I64 i,old_ch=Fs->except_ch;
+  U8 *old_callers[TASK_EXCEPT_CALLERS];
+  MemCpy(old_callers,Fs->except_callers,sizeof(U8 *)*TASK_EXCEPT_CALLERS);
   Fs->except_ch=ch;
   for (i=0;i<TASK_EXCEPT_CALLERS;i++)
     Fs->except_callers[i]=Caller(i+1);
@@ -108,11 +110,21 @@ U0 throw(I64 ch=0,Bool no_log=FALSE)
       Free(tmpt);
       goto th_next;
     }
-    tmpt->busy=TRUE;
-    TestExcept;
-    if (Fs->catch_except)
+    tmpt->busy=GetRBP;
+    TestExcept;		//Comes back with the catch's RBP
+    SetRBP(Fs->last_except->busy);	//This throw's own: the catch may have had one inside
+    if (Fs->catch_except) {
+      //Taken by a try inside a catch: that catch goes on with its own exception
+      tmpt=Fs->last_except->last;
+      while (tmpt!=&Fs->next_except && !tmpt->busy)
+	tmpt=tmpt->last;
+      if (tmpt!=&Fs->next_except) {
+	Fs->except_ch=old_ch;
+	Fs->catch_except=old_catch;
+	MemCpy(Fs->except_callers,old_callers,sizeof(U8 *)*TASK_EXCEPT_CALLERS);
+      }
       TakeExcept;
-    SetRBP(Fs->except_rbp);
+    }
     tmpt=Fs->last_except;
     QueRem(tmpt);
     Free(tmpt);

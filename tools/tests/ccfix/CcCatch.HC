@@ -61,5 +61,35 @@ U0 CcCatch2()
   CfCheck("nothing left in the list",Fs->last_except==was,TRUE);
 }
 
+U0 CcCatch4()
+{//A catch that handled one of its own and then passes on what it came for: the outer catch gets
+//the first one, and the inner one's TRUE doesn't count for it
+  I64 local=5678;
+  cc_in=cc_out=cc_ch=0;
+  try {
+    try
+      throw('First',TRUE);
+    catch {
+      try
+	throw('Within',TRUE);
+      catch {
+	cc_in++;
+	Fs->catch_except=TRUE;
+      }
+      if (Fs->except_ch=='First') cc_in+=10;
+    }
+    cc_in+=100;		//Never here: the first catch didn't take it
+  } catch {
+    cc_out++;
+    cc_ch=Fs->except_ch;
+    Fs->catch_except=TRUE;
+  }
+  CfCheck("passes on: inner",cc_in,11);
+  CfCheck("passes on: outer",cc_out,1);
+  CfCheck("passes on: which",cc_ch,'First');
+  CfCheck("passes on: local",local,5678);
+}
+
 CcCatch1;
 CcCatch2;
+CcCatch4;

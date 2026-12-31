@@ -4,7 +4,8 @@
 The HP's firmware keeps two small pieces for itself at 162 and 176 MB. Here the memory map the UEFI
 loader gives the kernel gets the same holes just before the kernel starts, and they are filled with a
 pattern. CalicOS must start its desktop, use more than what lies before the first hole, and leave
-the holes alone. With 4 GB and 16 GB, in safe mode, and once without holes. About a minute.
+the holes alone. With 4 GB and 16 GB, in safe mode, and once without holes. "twice": the map lists the
+memory twice and the holes on top of it, as some firmware does. About a minute.
 """
 import shutil
 import struct
@@ -50,8 +51,8 @@ Spawn(&TestMem,NULL,"TestMem");
 """
 
 
-def holes(gdb):
-    """Cut HOLES out of the usable ranges, as the firmware's map would have them."""
+def holes(gdb, twice):
+    """Cut HOLES out of the usable ranges, as the firmware's map would have them. twice: overlapping."""
     raw = bytes.fromhex(gdb(f"m{TABLE:x},{SIZE*COUNT:x}"))
     ranges = []
     for i in range(COUNT):
@@ -62,6 +63,9 @@ def holes(gdb):
     for low, high in HOLES:
         i = next(i for i, (a, b, kind) in enumerate(ranges) if kind == 1 and a < low and high < b)
         a, b, _ = ranges[i]
+        if twice:
+            ranges += [(a, b, 1), (low, high, 4)]
+            continue
         ranges[i:i + 1] = [(a, low, 1), (low, high, 4), (high, b, 1)]
     if len(ranges) >= COUNT:
         raise RuntimeError("the memory map is full")
@@ -97,7 +101,7 @@ def test(image, name, memory, key, cut):
         if cut:
             gdb = efi_m6.Gdb(vm.dir / "gdb")
             gdb.run_to(0x7C20 + entry)  # EIP counts from behind the file header of the kernel at 0x7C00
-            holes(gdb)
+            holes(gdb, name.startswith("twice"))
             gdb.close()
         said, end = b"", time.time() + 60
         while time.time() < end and not said:
@@ -122,7 +126,7 @@ def test(image, name, memory, key, cut):
 
 def main():
     if len(sys.argv) == 2:  # Every case in a process of its own, two at a time
-        jobs = [[sys.executable, "-B", __file__, sys.argv[1], n] for n in ("plain-4", "holes-4", "holes-16", "holes-safe")]
+        jobs = [[sys.executable, "-B", __file__, sys.argv[1], n] for n in ("plain-4", "holes-4", "holes-16", "holes-safe", "twice-4")]
         with ThreadPoolExecutor(2) as pool:
             return int(any(list(pool.map(lambda job: subprocess.run(job).returncode, jobs))))  # list: any() alone drops the rest after a failure
     image, failed = Path(sys.argv[1]).resolve(), 0
@@ -130,7 +134,8 @@ def main():
     shutil.rmtree(efi_m4.WORK, ignore_errors=True)
     efi_m4.WORK.mkdir(parents=True)
     for name, memory, key, cut in (("plain-4", 4096, "1", False), ("holes-4", 4096, "1", True),
-                                   ("holes-16", 16384, "1", True), ("holes-safe", 4096, "3", True)):
+                                   ("holes-16", 16384, "1", True), ("holes-safe", 4096, "3", True),
+                                   ("twice-4", 4096, "1", True)):
         if name != sys.argv[2]:
             continue
         try:

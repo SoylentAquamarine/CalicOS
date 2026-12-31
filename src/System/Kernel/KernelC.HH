@@ -586,7 +586,7 @@ public extern U8 *AMAllocIdent(U8 *src);
 #help_index "Memory/BlkPool"
 public extern U0 BlkPoolAdd(CBlkPool *bp,CMemBlk *m,I64 pags);
 public extern U0 BlkPoolInit(CBlkPool *bp,I64 pags);
-public extern U8 *MemPagAlloc(I64 pags,CBlkPool *bp=NULL);
+public extern U8 *MemPagAlloc(I64 pags,CBlkPool *bp=NULL,I64 keep=0);
 public extern U0 MemPagFree(CMemBlk *m,CBlkPool *bp=NULL);
 
 #help_index "Memory/Heap"
