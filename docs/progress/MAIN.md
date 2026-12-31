@@ -1,12 +1,14 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 21:20)
+## Now (30 Dec 2026, 21:57)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
-- **Being tested:** the start-up menu with a progress bar (note 13), and Solitaire (14)
-- **Next:** the other small programs (14), icons for USB sticks and the battery (16)
+- **In main since 21:51:** the start-up menu with a progress bar (13), the desktop cat and the eyes (14), a USB stick with Eject and the battery of a Mac beside the clock (16)
+- **In main since 21:57:** tabs in the standard window, first for the terminal (17)
+- **Being written:** the development window (17). New program, F5, output in its own tab, and mistakes as links work in pictures. A program that really crashes still stops the whole system
+- **Next:** tidier report windows (19)
 - **To tidy, note 19:** names instead of codes in the report windows
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
@@ -19,6 +21,26 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 21:57. Merged: tabs in the standard window.** 25 of 25 start-up checks and UEFI. The Terminal has them: + opens another, x closes one, Ctrl+Tab goes to the next.
+- *Corrected:* the entry of 21:45 said a crash in one tab leaves the others alone. Tried, and wrong: a real crash (a forbidden memory access) stops everything in the debugger. Only ordinary errors stay in their tab
+
+**30 Dec, 21:51. Merged: start-up menu, desktop cat, eyes, USB eject, battery.** 25 of 25 start-up checks and UEFI for all of it together, and both games' tests. In QEMU only.
+- *Loader:* M4 51 of 51, M5 134 of 134, M6 141 of 141, starts from SATA, NVMe and USB, and the choice between two systems
+- *Installer:* installs to an empty NVMe and an empty SATA disk, and both start alone. First try of it since "press a key" went away
+- *USB stick:* its icon writes what is left and lets go of the drives, then says it can come out. Tried with a virtual stick. The stick CalicOS runs from has no icon
+- *Battery:* asks Apple's own controller chip, so only on Macs. The way of asking works with QEMU's copy of that chip; the battery's numbers were made up. **Not tried on the MacBook.** Other laptops need ACPI, a large job
+- *Desktop cat:* off until chosen in Control Panel. No purring sound yet
+- *Time lost, about 10 minutes:* the installer test waited for a terminal that Enter no longer opens on the new desktop
+
+**30 Dec, 21:45. Tabs work** (note 17). Each tab is a task of its own in a shared window: one that ends or crashes leaves the others alone. Open with +, close with x, Ctrl+Tab. Seen in pictures; the real build is running.
+
+**30 Dec, 21:31. Merged: Solitaire.** 25 of 25 start-up checks and UEFI. CalicOS checks 1.89 million things about its rules by itself, 0 wrong. Dragging, undo, a new game and the winning animation were seen in pictures.
+
+**30 Dec, 21:31. The start-up menu waits for its last loader tests.** The build and all checks pass. Four older loader tests still waited for the menu as text and reported "no menu"; they now recognize the drawn one too. Starts from SATA, USB and NVMe pass since then.
+- *A mistake of mine:* I had not run these older tests until after calling the menu finished
+
+**30 Dec, 21:29. Written: the cat, the eyes, the USB stick icon.** The cat sits, sleeps, runs, climbs windows and falls off when one closes; it is off until chosen. The eyes are also a short example program. The stick's icon writes what is left, then says when it can come out. Pictures from QEMU only so far.
 
 **30 Dec, 21:18. Merged: Minesweeper, and report windows without PRESS A KEY.** 25 of 25 start-up checks and UEFI. Minesweeper is in Start > Programs: three sizes, a flag with the right button, best times, and a cat that reacts.
 - *Tested by playing:* CalicOS plays 900 games by itself and checks about 480,000 things, `tools/tests/games_vm.py`

@@ -23,7 +23,7 @@ Steve, 30 December 2026: an integrated development environment where one of the 
 - [ ] **New > Program** starts with a small working example, not an empty page
 - [ ] It opens with the files from last time. In the [themes'](THEMES.md) colors
 
-**The tabs themselves are a part of the standard window** ([WINDOW-STYLE.md](WINDOW-STYLE.md)), made once: the chat program uses the same ones. **Built, 30 December 2026** (`Adam/WinTabs.HC`), first for the terminal: + for another one, x to close, Ctrl+Tab for the next. Each tab is a task of its own, so one that crashes leaves the others alone. `WinTabs()` gives a window tabs; `WinTabJoin()` puts a program beside another.
+**The tabs themselves are a part of the standard window** ([WINDOW-STYLE.md](WINDOW-STYLE.md)), made once: the chat program uses the same ones. **Built, 30 December 2026** (`Adam/WinTabs.HC`), first for the terminal: + for another one, x to close, Ctrl+Tab for the next. Each tab is a task of its own: one that ends, or stops on an ordinary error, leaves the others alone. **A real crash (a forbidden memory access) still stops everything in the debugger;** that is the next thing to solve here. `WinTabs()` gives a window tabs; `WinTabJoin()` puts a program beside another.
 
 **Not in the first version:** Claude (a tab or side panel, when 20 is there), Git, other languages, a debugger with buttons. The old debugger keeps working from the Terminal tab.
 
