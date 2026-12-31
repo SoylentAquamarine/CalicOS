@@ -1,15 +1,16 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 12:42)
+## Now (31 Dec 2026, 13:17)
 
-**In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite is in `main`. The HP and the MacBook got the first two over the network.
+**In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
 **Next**
-1. Steve's new notes: more room in the windows and larger scroll bars (25), the cat on by default and on the Start menu (40, 42), the Windows key (33). All written, in one build that gets the usual tests before it goes into main. Then the root of C (26, 27, 29 to 32), the pointer (28), and the rest
-2. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
-3. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
-4. Memory above 2 GB: each driver has to say first which addresses it can reach
-5. Rest of the video work, ARM64 into main, then the renaming (10b)
+1. The HP gets this version. The MacBook waits until Steve says they are done with it
+2. The pointer (note 28), in work on its own branch. Then the root of C (26, 27, 29 to 32) and the rest of the notes
+3. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
+4. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
+5. Memory above 2 GB: what stands in the way is in [HIGH-MEMORY.md](../HIGH-MEMORY.md)
+6. Rest of the video work, ARM64 into main, then the renaming (10b)
 
 Atari, the fun programs and chat wait (Steve, 30 Dec).
 
@@ -23,6 +24,13 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 13:17. The new windows, the Start key and the cat are in main.**
+- *Tests on this exact build (b28e6ba):* start-up 25 of 25, compiler, memory, SSH shell, ring 3 and the two systems all passed. UEFI, permissions, Files and documents, storage, Recycle Bin and 42 games passed on the build before it, which differs in two small places (the Start menu's first line, the network note)
+- *Two faults found by the tests, both repaired.* The start-up test failed 25 of 25: the new Start menu opened with its first line already chosen, so the test's key presses landed one line off. Now nothing is chosen, as before
+- *Attack rounds 16 and 17 passed, 18 stopped the machine once and passed when repeated.* Memory was full on purpose, and the network's note could not get any. Nobody caught that, and an uncaught error stops everything. An old fault, and probably what stopped round 6 of 23bc0a6 too, but that is not proven. Repaired for the network note, and shown by filling the memory and calling it. For every other task the general rule is on the pointer branch: a task without memory ends, the machine goes on
+- *The pointer (note 28):* the first half works in QEMU
+- *Mistakes:* one round of tests started before its disk existed, and one test of mine called a function by a name not known yet. About 5 minutes
 
 **31 Dec, 12:42. The windows are through their own checks; everything goes into one build.**
 - *Windows:* tried at 640x480 and 1024x768. Scroll bars in three widths, sizing by the edge and the corner, maximising, Files, the Start menu. Codex reviewed the changes and found nine points, all repaired: two arrangements of docked windows that would have jumped back and forth without end, a held click that scrolled past the pointer, and seven places that still expected the old narrow edge
