@@ -44,6 +44,14 @@ MUTATIONS = {
     'unary': ('parse.HC', '(SQTK_UPLUS - SQTK_PLUS)', '(SQTK_UPLUS - SQTK_PLUS + 1)'),
     'fkcount': ('fkey.HC', 'sqlite3VdbeAddOp2(v,OP_FkCounter,pFKey->isDeferred,nIncr);',
                 'sqlite3VdbeAddOp2(v,OP_FkCounter,pFKey->isDeferred,0);', 2),
+    # for take_tests.py (step 14)
+    'sumover': ('func.HC', '          p->ovrfl = 1;', '          p->ovrfl = 0;'),
+    'likebound': ('whereexpr.HC', 'zNew[iTo - 1]++;', 'zNew[iTo - 1]+=2;'),
+    'autoindex': ('where.HC', 'pNew->rSetup = rLogSize + rSize;', 'pNew->rSetup = rLogSize + rSize + 40;'),
+    'sortcost': ('where.HC', '      rSortCost += 6;', '      rSortCost += 60;'),
+    'winapp': ('window.HC', 'sqlite3VdbeAddOp2(v,OP_AddImm,pWin->regApp + 1 - bInverse,1);',
+               'sqlite3VdbeAddOp2(v,OP_AddImm,pWin->regApp + 1 - bInverse,2);'),
+    'windesc': ('window.HC', '      op = OP_Le;\n', '      op = OP_Lt;\n'),
     # these three are for the groups tasks and left
     'fpu': ('Api.HC', 'return SqFpuEnter;', 'return Fstcw;'),
     'lock': ('Api.HC', 'while (sq_api_depth && ', 'while (FALSE && '),
