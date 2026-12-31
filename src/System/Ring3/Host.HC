@@ -121,7 +121,10 @@ U8 *R3Clean(CR3Proc *p,I64 buf,I64 len)
 	}
       }
     } else {
-      if (st[i]) *d++=st[i];
+      if (st[i]>=CH_SHIFT_SPACE && st[i]!=127 || st[i]=='\t' || st[i]=='\n' || st[i]=='\r' || st[i]==CH_BACKSPACE)
+	*d++=st[i];
+      else if (st[i])
+	*d++='.';	//As keys, those are Save As, File Manager and so on
       i++;
     }
   }
