@@ -12,6 +12,15 @@ U8 *GetStr(U8 *msg=NULL,U8 *dft=NULL,I64 flags=0)
   }
   return buf;
 }
+U8 *PopUpFileName(U8 *dft=NULL,I64 dof_flags=0)
+{//Let the person choose a file's name. NULL if they don't. It ends up in the program's own folder
+  U8 *buf=CAlloc(R3_ASK_MAX);
+  no_warn dof_flags;
+  if (!dft) dft="";
+  if (R3Sys(R3S_WIN,R3W_FNAME,dft,buf)==TRUE) return buf;
+  Free(buf);
+  return NULL;
+}
 Bool YorN()
 {//Wait for Y or N
   I64 ch;
@@ -151,5 +160,53 @@ F64 GetF64(U8 *msg=NULL,F64 dft=0,F64 lo=F64_MIN,F64 hi=F64_MAX)
     Free(st);
     if (okay && lo<=res<=hi) return res;
   }
+}
+U8 *PopUpGetStr(U8 *header=NULL)
+{//Ask in a small window. Free it
+  U8 *buf=CAlloc(R3_ASK_MAX);
+  if (!header) header="";
+  R3Sys(R3S_WIN,R3W_ASKPOP,header,buf);
+  return buf;
+}
+F64 PopUpGetF64(U8 *msg,F64 dft,F64 lo=F64_MIN,F64 hi=F64_MAX)
+{//Ask for a number in a small window
+  U8 *q=MStrPrint(msg,dft),*st;
+  F64 res;
+  Bool okay=FALSE;
+  while (!okay) {
+    st=PopUpGetStr(q);
+    if (*st) {
+      if (okay=R3Sum(st,&res))
+	if (!(lo<=res<=hi)) okay=FALSE;
+    } else {
+      res=dft;
+      okay=TRUE;
+    }
+    Free(st);
+  }
+  Free(q);
+  return res;
+}
+I64 PopUpGetI64(U8 *msg,I64 dft,I64 lo=I64_MIN,I64 hi=I64_MAX)
+{//Ask for a whole number in a small window
+  U8 *q=MStrPrint(msg,dft),*st;
+  F64 d;
+  I64 res;
+  Bool okay=FALSE;
+  while (!okay) {
+    st=PopUpGetStr(q);
+    if (*st) {
+      if (okay=R3Sum(st,&d)) {
+	res=d;
+	if (!(lo<=res<=hi)) okay=FALSE;
+      }
+    } else {
+      res=dft;
+      okay=TRUE;
+    }
+    Free(st);
+  }
+  Free(q);
+  return res;
 }
 ;

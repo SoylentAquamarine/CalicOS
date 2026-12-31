@@ -4023,10 +4023,21 @@ public class CInsReg
 #define R3_NUMS_MAX	2048
 #define R3W_ASK		21	//A line typed by the person, to R3_ASK_MAX bytes of the program's
 #define R3_ASK_MAX	512
+#define R3W_ASKPOP	23	//R3W_ASK in a small window of its own; with the question
+#define R3W_FNAME	22	//A file's name: the one offered, to R3_ASK_MAX bytes of the program's
 #define R3W_THEME	16	//The theme's colors, TH_NUM of 32 bits, to a place of the program's
 #define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
 #define R3S_TIME	0x1009	//The system's jiffies
 #define R3S_PICK	0x1008	//(header,lines,length of the lines): the number of the one chosen, or below 0
+#define R3S_FILE	0x100A	//(what,name,CR3File *): the files in the program's own folder
+#define R3F_FIND	0	//TRUE or FALSE, and its size, date and attributes
+#define R3F_READ	1	//At most size bytes to buf; gives how many
+#define R3F_WRITE	2
+#define R3F_DEL		3
+#define R3F_LIST	4	//The names in a folder, one a line, a / behind a folder's; to buf, size bytes
+#define R3F_NAME_MAX	120
+#define R3F_SIZE_MAX	0x1000000	//One file
+#define R3F_ALL_MAX	0x10000000	//Everything a program keeps
 #define R3S_FS		0x1007	//(task record): its other task goes on
 #define R3S_MEM		0x1000	//CalicOS's own system calls: memory(bytes) gives its address
 #define R3_STUB		48		//Bytes per interrupt stub
@@ -4059,6 +4070,13 @@ public class CR3Io	//R3S_FRAME: a picture for the program's window, and what goe
   U32	*full;			//Given: 0xRRGGBB of the dots that are 0x80 in buf, or NULL
   I64	theme;			//Another number when the theme's colors changed: see R3W_THEME
   Bool	color;			//The screen shows full color
+};
+
+public class CR3File	//R3S_FILE
+{
+  U8	*buf;
+  I64	size,attr;
+  CDate	date;
 };
 
 public class CR3Proc

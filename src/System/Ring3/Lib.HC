@@ -23,7 +23,6 @@ _YIELD::
 #include "::/System/Kernel/KHashA"
 #include "::/System/Kernel/KernelC.HH"
 import U8 *DocSave(CDoc *doc,I64 *_size=NULL);	//import: not here, ends the program when called
-import U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL);
 import U0 Msg(I64 msg_code,I64 arg1,I64 arg2,I64 flags=0);
 import U0 ClassRep(U8 *_d,U8 *class_name=lastclass,
 	I64 max_depth=2,Bool fun=FALSE,I64 offset=0);
@@ -186,9 +185,42 @@ U0 TaskRstAwaitingMsg(CTask *task=NULL)
 U0 GetOutOfDollar()
 {
 }
+class CR3Define
+{
+  CR3Define *next;
+  U8 *name,*val;
+};
+CR3Define *r3_defines=NULL;	//The program's own
+U0 DefineLoad(U8 *dname,U8 *st)
+{//A text, or a list, under a name
+  CR3Define *d;
+  for (d=r3_defines;d && StrCmp(d->name,dname);d=d->next);
+  if (d) Free(d->val);
+  else {
+    d=CAlloc(sizeof(CR3Define));
+    d->name=StrNew(dname);
+    d->next=r3_defines;
+    r3_defines=d;
+  }
+  d->val=StrNew(st);
+}
+U0 DefineLstLoad(U8 *dname,U8 *lst)
+{//lst: names with a zero after each, and one more at the end
+  CR3Define *d;
+  U8 *st=lst;
+  while (*st) st+=StrLen(st)+1;
+  DefineLoad(dname,"");
+  for (d=r3_defines;StrCmp(d->name,dname);d=d->next);
+  Free(d->val);
+  d->val=CAlloc(st-lst+2);
+  MemCpy(d->val,lst,st-lst);
+}
 U8 *Define(U8 *dname)
-{//The system's lists that programs use. NULL for another
+{//The program's own, or one of the system's lists that programs use. NULL for another
   U8 *st;
+  CR3Define *d;
+  for (d=r3_defines;d;d=d->next)
+    if (!StrCmp(d->name,dname)) return d->val;
   if (!StrCmp(dname,"ST_COLORS"))
     st="BLACK\0BLUE\0GREEN\0CYAN\0RED\0PURPLE\0BROWN\0LTGRAY\0DKGRAY\0LTBLUE\0LTGREEN\0"
 	  "LTCYAN\0LTRED\0LTPURPLE\0YELLOW\0WHITE\0";
@@ -276,6 +308,8 @@ U0 Panic(U8 *msg=NULL,I64 msg_num=0,Bool panic=TRUE)
 #include "::/System/Kernel/KExcept"
 #include "::/System/Kernel/QSort"
 #include "::/System/Kernel/StrScan"
+#include "::/System/Ring3/FileLib"
+#include "::/System/Kernel/Compress"
 #include "::/System/Kernel/SerialDev/KbdTables"
 
 U0 PutS(U8 *st)

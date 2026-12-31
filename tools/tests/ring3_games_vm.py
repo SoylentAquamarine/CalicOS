@@ -21,7 +21,8 @@ from tools.tests import slot_vm as sv  # noqa: E402
 
 HOOK = b"    //USB hot-plug"
 KEYS = ("spc", "right", "up", "spc")
-FIRST = {"X-Caliber/Run": ("esc",)}  # A message, before it starts
+FIRST = {"X-Caliber/Run": ("esc",), "Wenceslas": ("esc",)*3,  # Messages, before it starts
+         "ToTheFront/Run": ("ret",)*3 + ("esc",)}  # Seed, two players, the rules
 MOUSE = {"X-Caliber/Run": ((268, 150), "SpaceWalk is lit: a click on its panel")}
 MAKE = b"res=Cmp(prj,,to);"
 MAKE_MAP = b'res=Cmp(prj,"::/Home/R3MAP",to);'

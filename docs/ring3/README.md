@@ -104,7 +104,7 @@ both to one file, in about 0.15 s.
 over the finished picture; the window manager shows a copy. A program that waits for a key does the same 30 times
 a second, because in ring 0 the window manager redraws it whatever it does.
 
-**All 37 games run here** when started from the Start menu, the menu of games or the file window (`ProgStart` in
+**36 of the 37 games run here** (not `ToTheFront`: it compiles its players, your own too, while it runs) when started from the Start menu, the menu of games or the file window (`ProgStart` in
 `DocPopUp.HC` decides). What is typed at the prompt still runs in ring 0. Their sources are unchanged but for a few lines:
 `TreeCheckers` and `ToTheFront` (sizes worked out by `#exe` or a function), `Maze` (counted on starting at the screen's second
 row), `FlapBat` (below), and two old mistakes that ring 0 let pass: `KeepAway` read through an empty pointer, and the last two
@@ -115,6 +115,14 @@ letters, the theme's colors). The layer goes over with the picture, and the syst
 
 **Its own numbers:** `SetNum` and `SetNumPut` keep them in one file for each program, `~/Ring3/Num/`. It can reach neither the
 system's settings nor another program's.
+
+**Its own files:** `FileRead`, `FileWrite`, `FileFind`, `Del` and `FileNames` (the names in a folder) work in one folder for each
+program, `~/Ring3/Files/NAME/`. What comes before its own name in a path is left out, so `~/Span/Game.DATA` in an old source is a
+file in Span's folder. At most 16 MB a file and 256 MB in all. A program in a folder under `C:/Games` or `C:/Programs` can also read
+what lies beside its source, but not change it. `Span` and `TimeClock` take over their old files the first time.
+
+A document can hold commands that run in ring 0, and a program could write one. So everything under `~/Ring3/` **opens as plain
+text**, whoever opens it (`DocWalled` in `DocFile.HC`), and a source from there starts in ring 3.
 
 **What a program sees differently:**
 - One processor, number 0 (`mp_cnt` is 1, `Gs` is a copy of its own)

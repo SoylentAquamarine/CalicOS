@@ -11,9 +11,18 @@ class CR3Win
   U32	*full;		//The full color of its dots that are TC_MARK, or NULL
   U8	*regs;		//The settings it may keep, as a list
   U8	*nums;		//The file with its saved numbers, or NULL
+  U8	*files;		//The folder for its files, or NULL
+  U8	*parts;		//Its source's folder, to read from, if the program has it for itself; or NULL
   I64	menus,pushed;
   Bool	sound;		//It left a note on
 };
+
+U0 R3DirMk(U8 *name)
+{//Without a word about it in the program's window
+  Bool old=Silent;
+  DirMk(name);
+  Silent(old);
+}
 
 U0 R3DrawIt(CTask *task,CDC *dc)
 {//The window manager wants the window's contents
@@ -43,6 +52,11 @@ Bool R3Cmd(U8 *st,I64 len)
 //what follows a comma as Calico C, in ring 0: only numbers and names of colors may be there
   U8 buf[32],*w,*next;
   I64 i,num;
+  if (8<len<64 && !StrNCmp(st,"TX+CX,\"",7) && st[len-1]=='"') {//A line in the middle: only plain letters
+    for (i=7;i<len-1;i++)
+      if (!('A'<=st[i]<='Z') && !('a'<=st[i]<='z') && !('0'<=st[i]<='9') && st[i]!=' ') return FALSE;
+    return TRUE;
+  }
   if (!(0<len<32)) return FALSE;
   MemCpy(buf,st,len);
   buf[len]=0;
@@ -211,7 +225,7 @@ I64 R3Reg(CR3Proc *p,I64 path,I64 val)
   if (st=R3Copy(p,path,64)) {
     if (w->regs && LstMatch(st,w->regs,LMF_EXACT)>=0 && (txt=R3Copy(p,val,1000))) {
       name=R3RegFile(st);
-      DirMk("~/Ring3");
+      R3DirMk("~/Ring3");
       if (FileWrite(name,txt,StrLen(txt))) res=0;
       Free(name);
       Free(txt);
@@ -263,8 +277,8 @@ I64 R3Nums(CR3Proc *p,I64 user,Bool put)
     for (s=st;*s;s++)
       if (!('A'<=*s<='Z') && !('a'<=*s<='z') && !('0'<=*s<='9') && *s!='_' && *s!='-' && *s!='=' && *s!='\n') break;
     if (!*s) {
-      DirMk("~/Ring3");
-      DirMk("~/Ring3/Num");
+      R3DirMk("~/Ring3");
+      R3DirMk("~/Ring3/Num");
       if (FileWrite(w->nums,st,StrLen(st))) res=0;
     }
   } else {
@@ -275,6 +289,224 @@ I64 R3Nums(CR3Proc *p,I64 user,Bool put)
       StrCpy(user,st);
       res=0;
     }
+  }
+  Free(st);
+  return res;
+}
+
+U8 *R3FilesDir(U8 *src)
+{//A program has one folder for its files, by its own name: Programs/Span/Run has ~/Ring3/Files/Span
+  U8 *abs=FileNameAbs(src),*st,*s,*res;
+  if (StrFind(".HC",abs)) *StrFind(".HC",abs)=0;
+  st=StrLastOcc(abs,"/");
+  if (st && (!StrICmp(st,"/Run") || !StrICmp(st,"/Load"))) *st=0;	//The folder's name
+  if (!StrNICmp(abs+3,"Programs/",9)) st=abs+12;
+  else st=abs+3;
+  for (s=st;*s;s++)
+    if (!('A'<=*s<='Z') && !('a'<=*s<='z') && !('0'<=*s<='9')) *s='-';
+  res=MStrPrint("~/Ring3/Files/%s",st);
+  Free(abs);
+  return res;
+}
+
+U8 *R3PartsDir(U8 *src)
+{//A program in a folder of its own may read what lies beside its source: Games/Stadium has a picture
+  U8 *abs=FileNameAbs(src),*st=StrLastOcc(abs,"/"),*s;
+  *st=0;
+  if (!StrNICmp(abs+1,":/Games/",8)) s=abs+9;
+  else if (!StrNICmp(abs+1,":/Programs/",11)) s=abs+12;
+  else s=NULL;
+  if (s && *s) {
+    s=StrNew(abs);
+    Free(abs);
+    return s;
+  }
+  Free(abs);
+  return NULL;
+}
+
+Bool R3NameOk(U8 *s)
+{//Letters, digits and _ - . space, folders between /. No . or .. or hidden names, nothing empty
+  U8 *s1;
+  for (s1=s;*s1;s1++) {
+    if (!('A'<=*s1<='Z') && !('a'<=*s1<='z') && !('0'<=*s1<='9') && *s1!='_' && *s1!='-' && *s1!=' ' &&
+	  *s1!='.' && *s1!='/') return FALSE;
+    if (*s1=='.' && (s1==s || s1[-1]=='/')) return FALSE;
+    if (*s1=='/' && (s1==s || s1[1]=='/')) return FALSE;
+  }
+  return TRUE;
+}
+
+U8 *R3PartName(CR3Proc *p,I64 user)
+{//The same name beside its source, or NULL. Only to read
+  CR3Win *w=p->win;
+  U8 *st,*s,*res=NULL;
+  I64 n;
+  if (!w->parts || !(st=R3Copy(p,user,R3F_NAME_MAX))) return NULL;
+  s=st;
+  n=StrLen(w->parts);
+  if (!StrNICmp(s,w->parts,n) && s[n]=='/') s+=n+1;
+  if (*s && R3NameOk(s)) res=MStrPrint("%s/%s",w->parts,s);
+  Free(st);
+  return res;
+}
+
+U8 *R3FileName(CR3Proc *p,I64 user)
+{//Where a file of the program's really is. It may write ~/Span/Game.DATA or C:/Home/Span/Game.DATA:
+//everything in front of the first folder goes, and so does its own name. NULL if it isn't fit
+  CR3Win *w=p->win;
+  U8 *st=R3Copy(p,user,R3F_NAME_MAX),*s,*s1,*own,*res=NULL;
+  I64 n;
+  if (!st) return NULL;
+  s=st;
+  if (*s=='~') s++;
+  else if (*s && s[1]==':') s+=2;
+  while (*s=='/') s++;
+  if (!StrNICmp(s,"Home/",5)) s+=5;
+  own=StrLastOcc(w->files,"/")+1;
+  n=StrLen(own);
+  if (!StrNICmp(s,own,n) && (!s[n] || s[n]=='/')) s+=n;
+  while (*s=='/') s++;
+  if (R3NameOk(s)) {
+    s1=s+StrLen(s);
+    if (s1>s && s1[-1]=='/') s1[-1]=0;
+    if (*s) res=MStrPrint("%s/%s",w->files,s);
+    else res=StrNew(w->files);
+  }
+  Free(st);
+  return res;
+}
+
+I64 R3TreeSize(CDirEntry *de)
+{
+  I64 res=0;
+  for (;de;de=de->next)
+    if (de->attr&RS_ATTR_DIR) res+=R3TreeSize(de->sub);
+    else res+=de->size;
+  return res;
+}
+
+I64 R3FilesSize(CR3Win *w)
+{//How much it keeps already
+  CDirEntry *de;
+  U8 *mask;
+  I64 res;
+  if (!FileFind(w->files,,FUF_JUST_DIRS)) return 0;
+  mask=MStrPrint("%s/*",w->files);
+  de=FilesFind(mask,FUF_RECURSE);
+  res=R3TreeSize(de);
+  DirTreeDel(de);
+  Free(mask);
+  return res;
+}
+
+U0 R3FilesNew(CR3Win *w)
+{//Its folder. The first time it takes over what the program kept in ring 0, in ~/NAME
+  U8 *old;
+  if (FileFind(w->files,,FUF_JUST_DIRS)) return;
+  R3DirMk("~/Ring3");
+  R3DirMk("~/Ring3/Files");
+  R3DirMk(w->files);
+  old=StrLastOcc(w->files,"/")+1;
+  if (!StrICmp(old,"Span") || !StrICmp(old,"TimeClock")) {
+    old=MStrPrint("~/%s",old);
+    if (FileFind(old,,FUF_JUST_DIRS)) CopyTree(old,w->files);
+    Free(old);
+  }
+}
+
+U0 R3DirsMk(CR3Win *w,U8 *name)
+{//The folders on the way to a file of its own
+  U8 *st=StrNew(name),*s;
+  for (s=st+StrLen(w->files)+1;*s;s++)
+    if (*s=='/') {
+      *s=0;
+      if (!FileFind(st,,FUF_JUST_DIRS)) R3DirMk(st);
+      *s='/';
+    }
+  Free(st);
+}
+
+I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
+{//The files of a program: only those in its own folder
+  CR3Win *w=p->win;
+  CR3File io;
+  CDirEntry de,*list,*d;
+  U8 *st,*buf,*mask;
+  I64 res=R3_EFAULT,i,size;
+  Bool found;
+  if (!w->files || !R3UserOk(p,user,sizeof(CR3File),TRUE)) return R3_EFAULT;
+  MemCpy(&io,user,sizeof(CR3File));
+  if (what==R3F_WRITE && !(0<=io.size<=R3F_SIZE_MAX)) return R3_EFAULT;
+  if (io.size && (what==R3F_READ || what==R3F_LIST || what==R3F_WRITE) &&
+	(!(0<io.size<=R3F_SIZE_MAX) || !R3UserOk(p,io.buf,io.size,what!=R3F_WRITE))) return R3_EFAULT;
+  if (!(st=R3FileName(p,name))) return R3_EFAULT;
+  R3FilesNew(w);
+  MemSet(&de,0,sizeof(CDirEntry));
+  if (found=FileFind(st,&de,FUF_Z_OR_NOT_Z)) Free(de.full_name);
+  else if ((what==R3F_FIND || what==R3F_READ) && (buf=R3PartName(p,name))) {
+    if (found=FileFind(buf,&de,FUF_Z_OR_NOT_Z)) {
+      Free(de.full_name);
+      Free(st);
+      st=buf;
+    } else
+      Free(buf);
+  }
+  switch (what) {
+    case R3F_FIND:
+      io.size=de.size;
+      io.attr=de.attr;
+      io.date=de.datetime;
+      R3Arm(p);
+      MemCpy(user,&io,sizeof(CR3File));
+      res=found;
+      break;
+    case R3F_READ:	//FileRead alone would go on looking in the folders above
+      res=-1;
+      if (found && !(de.attr&RS_ATTR_DIR) && (buf=FileRead(st,&size))) {
+	res=size;
+	R3Arm(p);
+	if (io.size) MemCpy(io.buf,buf,MinI64(size,io.size));
+	Free(buf);
+      }
+      break;
+    case R3F_WRITE:
+      res=0;
+      if (st[StrLen(w->files)] && !(found && de.attr&RS_ATTR_DIR) && R3FilesSize(w)+io.size<=R3F_ALL_MAX) {
+	R3DirsMk(w,st);
+	buf=MAlloc(io.size+1);
+	R3Arm(p);
+	MemCpy(buf,io.buf,io.size);
+	res=FileWrite(st,buf,io.size)!=0;
+	Free(buf);
+      }
+      break;
+    case R3F_DEL:
+      res=0;
+      if (found && !(de.attr&RS_ATTR_DIR)) res=Del(st,FALSE,FALSE,FALSE);
+      break;
+    case R3F_LIST:
+      res=0;
+      if (io.size && FileFind(st,,FUF_JUST_DIRS)) {
+	mask=MStrPrint("%s/*",st);
+	list=FilesFind(mask);
+	Free(mask);
+	buf=CAlloc(io.size);
+	for (d=list;d;d=d->next)
+	  if (*d->name!='.') {
+	    i=StrLen(d->name);
+	    if (res+i+3>io.size) break;
+	    StrCpy(buf+res,d->name);
+	    res+=i;
+	    if (d->attr&RS_ATTR_DIR) buf[res++]='/';
+	    buf[res++]='\n';
+	  }
+	DirTreeDel(list);
+	R3Arm(p);
+	MemCpy(io.buf,buf,res+1);
+	Free(buf);
+      }
+      break;
   }
   Free(st);
   return res;
@@ -423,7 +655,7 @@ I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
 I64 R3HostSys(CR3Proc *p,I64 *f)
 {//The system calls of a program with a window. f[0]: number, f[3] f[2] f[1]: what it gave
   CR3Win *w=p->win;
-  U8 st[64],*title;
+  U8 st[64],*title,*name;
   I64 res,once,x,y;
   switch (f[0]) {
     case 1:
@@ -437,6 +669,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return cnts.jiffies;
     case R3S_PICK:
       return R3Pick(p,f[3],f[2],f[1]);
+    case R3S_FILE:
+      return R3File(p,f[3],f[2],f[1]);
     case R3S_REG:
       return R3Reg(p,f[3],f[2]);
     case R3S_SND:
@@ -481,6 +715,35 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	  y=ClampI64(f[2].u16[2],0,59);
 	  WinSize(x,ClampI64(f[2].u16[1],x,79),y,ClampI64(f[2].u16[3],y,59));
 	  return 0;
+	case R3W_ASKPOP:
+	  if (!R3UserOk(p,f[1],R3_ASK_MAX,TRUE) || !(name=R3Copy(p,f[2],1000))) return R3_EFAULT;
+	  title=R3Clean(p,f[2],StrLen(name));
+	  Free(name);
+	  if (!title) return R3_EFAULT;
+	  name=PopUpGetStr(title);
+	  Free(title);
+	  if (!name) return FALSE;
+	  StrUtil(name,SUF_REM_TRAILING);
+	  if (StrLen(name)>=R3_ASK_MAX) name[R3_ASK_MAX-1]=0;
+	  R3Arm(p);
+	  StrCpy(f[1],name);
+	  Free(name);
+	  return TRUE;
+	case R3W_FNAME:
+	  if (!R3UserOk(p,f[1],R3_ASK_MAX,TRUE) || !(title=R3Copy(p,f[2],R3F_NAME_MAX))) return R3_EFAULT;
+	  for (x=0;title[x];x++)
+	    if (!('A'<=title[x]<='Z') && !('a'<=title[x]<='z') && !('0'<=title[x]<='9') &&
+		  !StrOcc("~/:._- ",title[x])) title[x]='-';
+	  name=PopUpFileName(title);
+	  Free(title);
+	  res=FALSE;
+	  R3Arm(p);
+	  if (name && StrLen(name)<R3_ASK_MAX) {
+	    StrCpy(f[1],name);
+	    res=TRUE;
+	  }
+	  Free(name);
+	  return res;
 	case R3W_ASK:
 	  if (!R3UserOk(p,f[2],R3_ASK_MAX,TRUE)) return R3_EFAULT;
 	  title=GetStr;
@@ -534,6 +797,8 @@ public I64 R3App(U8 *src)
     p->win=w;
     w->regs=regs;
     w->nums=R3NumsFile(src);
+    w->files=R3FilesDir(src);
+    w->parts=R3PartsDir(src);
     SettingsPush;	//However it ends, the window is as it was
     old_draw=Fs->draw_it;
     Fs->draw_it=&R3DrawIt;
@@ -544,13 +809,17 @@ public I64 R3App(U8 *src)
     SettingsPop;
     if (w->sound) Snd;
     ProgHelp;
-    if (p->out_len)
-      "$$RED$$%Q$$FG$$",p->out;
+    if (p->out_len) {
+      StrUtil(p->out,SUF_REM_TRAILING);
+      "$$RED$$%Q$$FG$$\n",p->out;
+    }
     if (p->fvec>=0)
       "$$RED$$The program was stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
     DCDel(w->dc);
     Free(w->full);
     Free(w->nums);
+    Free(w->files);
+    Free(w->parts);
     R3ProcFree(p);
     Free(w);
   }

@@ -282,14 +282,19 @@ public I64 AdamFile(U8 *filename,Bool warn_ext=TRUE)
 }
 
 public Bool ProgWalled(U8 *filename)
-{//Does this program run in ring 3, behind walls? All games do. Other
-//programs still need parts of the system that a program there doesn't have.
+{//Does this program run in ring 3, behind walls? All games do but one: ToTheFront compiles its
+//players, your own too, while it runs, and ring 3 has no compiler yet. Other programs still need parts of the system that a program there doesn't have.
   U8 *abs=FileNameAbs(filename),*st;
   Bool res=FALSE;
+  if (DocWalled(abs)) {	//Written by a program in ring 3: it must not get out this way
+    res=TRUE;
+    goto pw_done;
+  }
   if (StrNICmp(abs,"C:/Games/",9)) goto pw_done;
   st=abs+9;
   if (IsDotZ(st)) st[StrLen(st)-2]=0;
   if (StrOcc(st,'/')) {//A game with a folder of its own
+    if (!StrNICmp(st,"ToTheFront/",11)) goto pw_done;
     st=StrLastOcc(st,"/")+1;
     if (!StrICmp(st,"Run.HC") || !StrICmp(st,"Run") || !StrICmp(st,"Stadium.HC")) res=TRUE;
   } else if ((st=StrLastOcc(st,".")) && !StrICmp(st,".HC"))
