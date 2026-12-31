@@ -38,7 +38,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **43. A typed delete goes to the Recycle Bin too.** *Steve, 31 Dec 11:55:* today only the Files window uses the bin (`BinThrow` in `RecycleBin.HC`). He was asked whether deleting with a typed command should as well: "Yes, I do. Please add that to the plan in the operating system phase." With the rest of the window and file work (roadmap 10), no hurry.
 
-*In main, 31 Dec 14:22, on the HP since 14:49, not on the MacBook.* `Del` and `DelTree` typed at the prompt or over SSH go to the Recycle Bin, with `*` too. `DelGood` and `DelTreeGood` delete for good, and programs delete as before.
+*In main, 31 Dec 14:22, on the HP since 14:49 and the MacBook since 14:58.* `Del` and `DelTree` typed at the prompt or over SSH go to the Recycle Bin, with `*` too. `DelGood` and `DelTreeGood` delete for good, and programs delete as before.
 
 - **What a person types** (`Del`, `DelTree` at the prompt, over SSH too): into the bin, and one line says so and how to get it back
 - **What a program deletes by itself stays a real delete.** Temporary files, saves, builds and updates would fill the bin and the disk in no time. So the prompt needs its own way in, and `Del` inside a program keeps its meaning. A person's program run with F5 counts as a program
@@ -97,7 +97,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **31. Hidden files and folders.** *Steve, 31 Dec 11:08, looking at the root of C:* "We need to add the concept of hidden files and folders if it's not already in our file system." He wants a root with only folders in it that mean something to him. Goes with note 26.
 
-*In main, 31 Dec 14:22, on the HP since 14:49, not on the MacBook.* The mark, `Dir` and Files work in QEMU. **For Steve:** which things in the root should be hidden? Nothing is hidden by itself yet, except the Recycle Bin's folder.
+*In main, 31 Dec 14:22, on the HP since 14:49 and the MacBook since 14:58.* The mark, `Dir` and Files work in QEMU. **For Steve:** which things in the root should be hidden? Nothing is hidden by itself yet, except the Recycle Bin's folder.
 
 - *Read in the source:* the mark is there already. FAT has it, `RS_ATTR_HIDDEN` in `KernelA.HH`, and the Recycle Bin's folder gets it. Files and `Dir` don't seem to look at it yet
 - **Files:** hidden things aren't shown. View > Show hidden files switches it, is remembered, and then they are drawn paler. Hidden can be set and taken away in a file's right-click menu
@@ -227,7 +227,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Done
 
-**28. A pointer that goes where the finger goes.** Done, 31 Dec 13:47, in main and on the HP. A slow finger or mouse moves it one pixel at a time, a quick swipe crosses the screen, and it is drawn about 105 times a second. Mouse and trackpad have a speed each. **Still to try:** Steve on the MacBook after its update, and a mouse on the HP. The curve may need tuning.
+**28. A pointer that goes where the finger goes.** Done, 31 Dec 13:47, in main and on the HP. A slow finger or mouse moves it one pixel at a time, a quick swipe crosses the screen, and it is drawn about 105 times a second. Mouse and trackpad have a speed each. **Still to try:** Steve on the MacBook (updated 14:58), and a mouse on the HP. The curve may need tuning.
 
 **42. The Start menu lifts the cat up.** Done, 31 Dec 13:17, in main. The cat rides up on the menu and comes down when it closes. Seen in pictures from QEMU, not on the machines yet.
 

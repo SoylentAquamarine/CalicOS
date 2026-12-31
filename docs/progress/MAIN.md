@@ -1,12 +1,12 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 14:49)
+## Now (31 Dec 2026, 14:59)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
 **Next**
 1. The MacBook gets the new version when Steve says they are done with it
-2. Hidden files (31) and typed deletes into the Recycle Bin (43): in main and on the HP. The root of C (26, 27, 29, 30, 32): planned in [ROOT-LAYOUT.md](../ROOT-LAYOUT.md), its first step written
+2. Hidden files (31) and typed deletes into the Recycle Bin (43): in main and on both computers. The root of C (26, 27, 29, 30, 32): planned in [ROOT-LAYOUT.md](../ROOT-LAYOUT.md), its first step written
 3. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
 4. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
 5. Memory above 2 GB: what stands in the way is in [HIGH-MEMORY.md](../HIGH-MEMORY.md)
@@ -14,7 +14,7 @@
 
 Atari, the fun programs and chat wait (Steve, 30 Dec).
 
-**The machines: the HP runs 5520e5d (0.1.4) since 14:49, the MacBook 23bc0a6 (0.1.1) since 11:45**
+**The machines: both run 5520e5d (0.1.4), the HP since 14:49, the MacBook since 14:58**
 - HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
 - SQLite works on the HP. The MacBook doesn't have it yet
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -27,6 +27,12 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 14:59. The MacBook runs 0.1.4 too; ring 3 on high memory; freed memory is joined.**
+- *MacBook:* Steve isn't using it and wants it updated together with the HP, without waiting. Updated over the network, it kept the new version after its trial
+- *Ring 3 (building, not proven yet):* a program's memory comes from above 2 GB, up to 4 GB for each instead of 256 MB
+- *A weakness found by the test for that:* freed memory was never joined again. After many small pieces, gigabytes could be free and one large request was still refused. That is how TempleOS did it. Now neighbours are joined when a request would fail. Being built
+- *Large requests* went up to a power of two: 128 MB took 256. Ring 3 now takes them in parts of 16 MB
 
 **31 Dec, 14:49. 0.1.4 is on the HP; memory above 2 GB works in QEMU.**
 - *In main and on the HP:* hidden files, typed deletes into the Recycle Bin, Budget, GrModels and Vocabulary in ring 3, and no more standstill when memory is full. 15 of 15 tests passed, round 25 included
