@@ -402,7 +402,7 @@ U0 PlayerPick(U8 *dirname,I64 player)
       player_direct[player]=PartFun("PlayerDirect");
       if (!player_indirect[player] || !player_move[player] || !player_direct[player]) okay=FALSE;
     }
-    if (!okay) PopUpOk("This player can't be used. The window behind this one says why, if it couldn't be compiled.\n"
+    if (!okay) PopUpOk("This player can't be used. If it couldn't be compiled,\nthe window behind this one says why.\n\n"
 	  "A player needs PlayerIndirect, PlayerMove and PlayerDirect.\n");
     Free(st);
   } while (!okay);
