@@ -10,7 +10,7 @@ Steve, 30 December 2026: a clear menu, then the cats, then the desktop (later th
 
 - [ ] The repair is on the branch **`fix/cats-stay`**, two lines. In QEMU with UEFI the cats then stay until the desktop. **Still to check:** the MacBook and the HP, a BIOS start, and that a start-up that really fails still shows its error
 - [ ] On the MacBook, read `boot_revealed_by` before and after: there could be a second cause there, such as the keyboard
-- [ ] A thin black strip appears along the top edge of the picture when the kernel takes over
+- [x] A thin black strip appears along the top edge of the picture when the kernel takes over
 - [ ] The compiler warnings themselves: 57 at each start in QEMU. Repair them, or keep them for the log. Fewer also means a faster start
 - [ ] A key still shows the text, for when something is wrong. It scrolls past fast because it is a lot of text: everything is in the log afterwards
 
@@ -18,19 +18,18 @@ Steve, 30 December 2026: a clear menu, then the cats, then the desktop (later th
 
 Steve: only if it is easy, "don't spend weeks on that". It is.
 
-- [ ] A slim bar under the cats, in the logo's orange, drawn straight on the screen like the picture
-- [ ] `BootRecord` already counts every letter of start-up text. Keep the total from the last good start: the bar is the count divided by that total. It never goes back, and waits at 95% until the desktop is there
-- [ ] If this takes more than a day, leave it out
+- [x] A slim bar under the cats, in the logo's orange, drawn straight on the screen like the picture
+- [x] The bar goes by time: the loader kept how long the last start took (`etc/StartTime.TXT`), and the bar fills in that time. It never goes back, and waits near the end until the desktop is there. Simpler than counting letters, and steadier
 
 ## 3. The menu
 
 Today: five small lines at the top left, under technical text about the boot list.
 
-- [ ] Clear the screen first. The boot list goes to the log only
-- [ ] Large letters in the middle of the screen, on the same cream background as the cats, so that nothing flashes when they follow. The loader can draw letters already, for the line under the cats
-- [ ] Arrow keys and Enter, and the numbers still work. The chosen line is clearly marked
-- [ ] A visible countdown: "Starting CalicOS in 5". Any arrow key stops it
-- [ ] Words that say what each choice is for:
+- [x] Clear the screen first. The boot list goes to the log only
+- [x] Large letters in the middle of the screen, on the same cream background as the cats, so that nothing flashes when they follow. The loader can draw letters already, for the line under the cats
+- [x] Arrow keys and Enter, and the numbers still work. The chosen line is clearly marked
+- [x] A visible countdown: "Starting CalicOS in 5". Any arrow key stops it
+- [x] Words that say what each choice is for:
 
 | Now | Then |
 |---|---|
@@ -40,7 +39,9 @@ Today: five small lines at the top left, under technical text about the boot lis
 | Safe mode, plain 640x480 screen | Safe mode with a simple screen |
 | Command line | Command line: for experts |
 
-- [ ] The numbers keep their meaning, or the scripts and tests that press them change too
+- [x] The numbers keep their meaning, or the scripts and tests that press them change too
 - [x] The old BIOS menu gets the same words. It has less room, so plainer looks are fine
+
+**State, 30 December 2026:** built and tested in QEMU. Not yet seen on a real computer; the HP and the MacBook need the new loader first.
 
 **Finished when** a video of the HP and one of the MacBook show menu, cats, desktop, and nothing else.
