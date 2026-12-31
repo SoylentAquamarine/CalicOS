@@ -16,6 +16,10 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**35. Start > Programs is rearranged, all games in one place.** *Steve, 31 Dec 11:22:* "We need to rearrange everything, and there are a lot of games that are not under the games folder." And about Games in the menu: it "gives me a terminal window with all the games in it. I think we need a redesign a little bit." **Don't start yet.** He wants to talk about links (shortcuts) first, as part of the desktop design. A suggestion for the groups is in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu).
+- *Read in the source:* the menu is a fixed list in `Classic.HC` near line 612. Games is `Cd("::/Games");FileMgr;`. `C:/Games` holds 37 or so, and only Solitaire and Minesweeper are in the menu
+- *When you get to the desktop design:* bring Steve your proposal for links and for this menu together, before you build it
+
 **34. CalicOS Tools gets the standard window, and every window is checked.** *Steve, 31 Dec 11:22, on the MacBook:* "The CalicOS tools window doesn't have the same controls as the other windows. We need to double check that all windows are standardized. Well, not all, but most, where there's probably an exception list. But we gotta take that window off the exception list and get it standard controls." With the window work (roadmap 10). The list is in [WINDOW-STYLE.md](../WINDOW-STYLE.md#the-list-of-exceptions).
 - *Read in the source:* it isn't a window. The desktop draws it (`CDPanels` in `Classic.HC` near line 1121), with one button, at a fixed place and in fixed sizes. So it can't be moved, resized or maximised, and has no menus
 - **Make it a real window** with the standard frame: three buttons, menu row, status bar, moving, resizing, its own button on the taskbar like the rest. What it opens stays the same, and so do the keys (arrows, Enter, Esc). Sizes come from the font (note 25)
