@@ -646,7 +646,12 @@ Work toward a file integrity checker as system update and driver changes provide
 
 - [ ] A printing system
 - [ ] Wireless networking (Wi-Fi): see [the driver plan](docs/drivers/COVERAGE.md#wi-fi-a-project-of-its-own)
-- [ ] Bluetooth
+- [ ] **Bluetooth** (icon asked for by Steve, 30 December 2026). Nothing of it exists yet, and it is a large job: a driver for the adapter, which is a USB device in most computers, the protocol on top, and a page to pair things. Not needed for the beta
+  - [ ] First step: find the adapter, switch it on, and list what is nearby. The MacBook's (05AC:8213) is a good first one. Many newer ones, Intel's among them, first need a firmware file from the maker, the same question as with Wi-Fi
+  - [ ] Then keyboards and mice, then game controllers. Headphones last: sound over Bluetooth is a job of its own
+  - [ ] **Written by us from the published standard.** BTstack, the best-known small one, is free only for non-commercial use, so it doesn't fit. Apache NimBLE is Apache-licensed, but only for Low Energy: many keyboards, mice and headphones are the older kind
+  - [ ] **The icon beside the clock:** only when there is a working adapter and it is switched on, like the speaker. Click: what is connected, pair something new, switch off. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#the-start-menu)
+  - [ ] The official logo and name are trademarks for member companies with tested products. So draw our own picture, and look at the rules on the name before anything is released
 
 
 ## Disk and filesystem support (29 December 2026)
