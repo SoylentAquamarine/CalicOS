@@ -33,11 +33,11 @@ VMware gives each machine some of these. Its own device numbers start with 15AD.
 | Sound: HD Audio (1977) | `HDA.HC` takes any maker's. Not tried |
 | **Sound: Ensoniq ES1371** (1274:1371) | **Missing.** `ES1370.HC` is for its older relative. FreeBSD's `es137x.c` covers both. Small job |
 | **Screen: SVGA II** (0405, 0406) | Works through the firmware's screen. Its own driver would add new sizes without a restart, and faster updates |
-| **Mouse without capturing it** (`vmmouse`) | Works as an ordinary mouse. The pointer moving freely in and out of the window is missing. It needs a change in the PS/2 code |
+| **Mouse without capturing it** (`vmmouse`) | In, 30 December 2026: `Kernel/SerialDev/Mouse.HC`. Tried in QEMU, which imitates it; VMware itself still to try |
 | Old vmxnet (0720), VMCI, shared RDMA | Leave out |
 
 - [ ] **ES1371 sound**
-- [ ] **Free mouse pointer** (`vmmouse`). QEMU imitates it with `-machine vmport=on`, so it can be tested
+- [x] **Free mouse pointer** (`vmmouse`), 30 December 2026, tried in QEMU, not yet in VMware. QEMU imitates it with `-machine vmport=on`, so it can be tested
 - [ ] **SVGA II screen.** VMware published how it works, and its register file is under GPL 2 **or MIT**: we use it under MIT. QEMU and VirtualBox have the same screen, so one driver serves three programs. **Chip drivers are on hold ([VIDEO.md](VIDEO.md)): this one is for virtual machines only, and Steve asked for it with "all of the VMware drivers"**
 - [ ] A start in VMware itself, with its standard choices. It is free to use since November 2024
 
