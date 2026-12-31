@@ -18,6 +18,8 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **25. More room on the desktop and in the windows.** *Steve, 31 Dec 10:54, looking at a machine with today's version: "make that happen."* He likes where it is ("It's really good for now"), these are touch-ups. One small job, at the next good moment; the attack runs don't have to stop for it.
 
+**The rule behind all of it** (*Steve, 10:55*): the letters are the size he likes, and the frame around them is too small. "Everything needs to be scaled around the font size." So don't make the letters smaller. Bars, rows, buttons and menus get their height **from the height of the font plus some room**, worked out in one place and used everywhere, instead of fixed numbers like 23, 16 and 15. Then it also stays right when the letters change size later.
+
 *The desktop:*
 - **USB icons on the left, under the Recycle Bin.** Today they are at the right edge (`CD_DRVX` in `Classic.HC`)
 - **15 pixels free above the icons and 15 at the edge,** and a little more space between them. "Not drastically"
@@ -28,8 +30,9 @@ Everyone can read this file. No passwords, keys, or private things.
 - **Their size is a setting** he can change in the Control Panel. The text setting and a simple choice now; the real control comes with [CalML](../CALML.md)
 - **Title bar:** the blue a couple of pixels higher and lower around the name (`WF_TITLE_H`)
 - **Menu row:** a couple more gray pixels above File, Edit, View
+- **The opened menus too,** the Start menu and right-click menus included: each line needs room above and below its words
 - **Bottom line:** crowded, and it cuts off a few pixels of the letters. That is a mistake, not only taste
-- **Buttons in Files** (Back, Up, Details, Refresh, Tree): the letters are the wrong size and need room above and below. Only that: the buttons themselves are rethought with the new look (roadmap 16b), so don't redesign them now
+- **Buttons in Files** (Back, Up, Details, Refresh, Tree): the letters don't fit them. Make the buttons fit the letters, with room above and below. Only that: the buttons themselves are rethought with the new look (roadmap 16b), so don't redesign them now
 
 *Check:* 640x480 and the MacBook's and the HP's own sizes, maximised windows, several themes, the terminal, games in windows. What the scroll bar and the bars take must not cover the text beside them. Pictures before and after in the progress notes, then Steve looks on the real machines.
 
