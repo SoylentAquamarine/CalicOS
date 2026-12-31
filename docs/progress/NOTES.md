@@ -16,6 +16,23 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**25. More room on the desktop and in the windows.** *Steve, 31 Dec 10:54, looking at a machine with today's version: "make that happen."* He likes where it is ("It's really good for now"), these are touch-ups. One small job, at the next good moment; the attack runs don't have to stop for it.
+
+*The desktop:*
+- **USB icons on the left, under the Recycle Bin.** Today they are at the right edge (`CD_DRVX` in `Classic.HC`)
+- **15 pixels free above the icons and 15 at the edge,** and a little more space between them. "Not drastically"
+- Still right with the taskbar at the top or the left, and with several USB drives at 640x480
+
+*Every window, My Computer as the example:*
+- **Scroll bars: much larger.** "Oh my gosh, it's small." Today as wide as one letter, 8 pixels (`WinMgr.HC`, near line 771). He wants a more obvious, well-defined slider button. *Suggested:* 16 pixels like Windows 95, raised, with an arrow button at each end
+- **Their size is a setting** he can change in the Control Panel. The text setting and a simple choice now; the real control comes with [CalML](../CALML.md)
+- **Title bar:** the blue a couple of pixels higher and lower around the name (`WF_TITLE_H`)
+- **Menu row:** a couple more gray pixels above File, Edit, View
+- **Bottom line:** crowded, and it cuts off a few pixels of the letters. That is a mistake, not only taste
+- **Buttons in Files** (Back, Up, Details, Refresh, Tree): the letters are the wrong size and need room above and below. Only that: the buttons themselves are rethought with the new look (roadmap 16b), so don't redesign them now
+
+*Check:* 640x480 and the MacBook's and the HP's own sizes, maximised windows, several themes, the terminal, games in windows. What the scroll bar and the bars take must not cover the text beside them. Pictures before and after in the progress notes, then Steve looks on the real machines.
+
 **24. The web page's testing section, last part.** The section is in `docs/index.html` on the ThinkStation since 31 Dec. Left: when the compiler's holes are all repaired, update its last paragraph ("And yes, it finds things"). Web page changes come as notes here
 
 **22. Two USB sticks at once.** *Found by the planning chat, 31 Dec, in QEMU.* Low priority, nothing is broken for Steve today. The new [cartridge readers](../../hardware/cartridge-readers/README.md) act as a USB stick, and two things showed:
