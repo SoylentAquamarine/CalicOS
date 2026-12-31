@@ -411,16 +411,10 @@ class Run:
         S.run('mcopy', '-o', '-i', disk, os.path.join(HERE, 'First.HC'), '::/Temp/First.HC')
         self.fail = []
 
-    def compare(self, lines, initial=None):
-        """Run the command lines on both sides. Returns the files CalicOS left, by name."""
+    def guest(self, lines, initial, copy_out):
+        """Run the command lines in CalicOS. Returns the lines that are compared (None: no
+        results) and leaves the files of copy_out in the run's folder."""
         a, here, fail = self.a, self.here, self.fail
-        initial = initial or {}
-        lib = os.path.join(here, 'liboriginal.so')     # its own globals: the PRNG, the heap
-        shutil.copy(self.lib, lib)
-        o = Original(lib, initial, a.seed)
-        o.run_all(lines)
-        want = o.out
-        open(os.path.join(here, 'Want.TXT'), 'w').write('\n'.join(want) + '\n')
         open(os.path.join(here, 'Ops.TXT'), 'w').write('\n'.join(lines) + '\n')
         open(os.path.join(here, 'Seed.TXT'), 'w').write('%d' % a.seed)
         job = os.path.join(here, 'Job.HC')
@@ -432,7 +426,7 @@ class Run:
             open(p, 'wb').write(data)
             inputs.append((p, name[2:]))
         got_file = os.path.join(here, 'Test.TXT')
-        outs = [(n[2:], os.path.join(here, 'out-' + n.split('/')[-1])) for n in FILES if n in o.files]
+        outs = [(n[2:], os.path.join(here, 'out-' + n.split('/')[-1])) for n in copy_out]
         name = 's13-' + self.tag[:28]
         t0 = time.time()
         if not S.vm(name, self.base, job, inputs=inputs,
@@ -449,7 +443,7 @@ class Run:
             print(S.vm_log(name)[-3000:])
             print(serial[-600:])
             fail.append('no results (see %s/vm)' % here)
-            return {}
+            return None
         got = open(got_file, 'rb').read().decode('latin-1').split('\n')[:-1]
         if not (got and got.pop().startswith('END ')):
             fail.append('the results are cut off')
@@ -464,6 +458,21 @@ class Run:
         got = [x for x in got if not x.startswith('# ')]
         print('CalicOS: compiled and set up in %s s; VM %.0f s' % (made[1] if made else '?', took))
         self.opcodes = {int(k): int(v) for k, v in (p.split(':') for p in opcodes.split())}
+        return got
+
+    def compare(self, lines, initial=None):
+        """Run the command lines on both sides. Returns the files CalicOS left, by name."""
+        a, here, fail = self.a, self.here, self.fail
+        initial = initial or {}
+        lib = os.path.join(here, 'liboriginal.so')     # its own globals: the PRNG, the heap
+        shutil.copy(self.lib, lib)
+        o = Original(lib, initial, a.seed)
+        o.run_all(lines)
+        want = o.out
+        open(os.path.join(here, 'Want.TXT'), 'w').write('\n'.join(want) + '\n')
+        got = self.guest(lines, initial, [n for n in FILES if n in o.files])
+        if got is None:
+            return {}
         bad = self.differences(want, got, lines)
         traced = [x for x in want if x.startswith('t ')]
         print('%d commands; %d lines compared (%d rows, %d VFS calls, %d writes): %d commands '
@@ -562,6 +571,351 @@ def group_sql(run):
     run.fail += host_check(files)
 
 
+# ---------------------------------------------------------------- random statements
+
+COLS = ('a', 'b', 'c', 'd')
+
+
+class Maker:
+    """Statements from a seed, over three tables. Many fail: that is compared too."""
+
+    def __init__(self, seed):
+        self.r = random.Random(seed)
+
+    def value(self):
+        r = self.r
+        return r.choice((
+            'NULL', '0', '1', '-1', str(r.randrange(-1000, 1000)), str(r.randrange(10)),
+            '9223372036854775807', '-9223372036854775808', '4294967296',
+            '%d.%d' % (r.randrange(-99, 99), r.randrange(1000)), '1e%d' % r.randrange(-20, 20),
+            "'%s'" % ''.join(r.choice('abAB %_1.e-') for _ in range(r.randrange(6))),
+            "x'%s'" % ''.join(r.choice('0123456789ABCDEF') * 2 for _ in range(r.randrange(4)))))
+
+    def expr(self, names, depth=0):
+        r = self.r
+        if depth > 2 or r.random() < 0.3:
+            return r.choice(names) if names and r.random() < 0.65 else self.value()
+        e = lambda: self.expr(names, depth + 1)
+        k = r.randrange(13)
+        if k == 0:
+            return '(%s %s %s)' % (e(), r.choice(('+', '-', '*', '/', '%', '||', '&', '|', '<<', '>>')), e())
+        if k == 1:
+            return '(%s %s %s)' % (e(), r.choice(('=', '<>', '<', '<=', '>', '>=', 'IS', 'IS NOT')), e())
+        if k == 2:
+            return '(%s %s %s)' % (e(), r.choice(('AND', 'OR')), e())
+        if k == 3:
+            return 'CASE WHEN %s THEN %s ELSE %s END' % (e(), e(), e())
+        if k == 4:
+            return 'CAST(%s AS %s)' % (e(), r.choice(('INTEGER', 'REAL', 'TEXT', 'BLOB', 'NUMERIC')))
+        if k == 5:
+            f = r.choice(('abs', 'length', 'upper', 'lower', 'typeof', 'quote', 'hex', 'round',
+                          'trim', 'sign', 'unicode', 'octet_length', 'likely'))
+            return '%s(%s)' % (f, e())
+        if k == 6:
+            f = r.choice(('coalesce', 'ifnull', 'nullif', 'instr', 'max', 'min', 'round', 'substr'))
+            return '%s(%s, %s)' % (f, e(), e())
+        if k == 7:
+            return '%s %sIN (%s, %s, %s)' % (e(), r.choice(('', 'NOT ')), e(), e(), e())
+        if k == 8:
+            return '%s BETWEEN %s AND %s' % (e(), e(), e())
+        if k == 9:
+            return '%s %s %s' % (e(), r.choice(('LIKE', 'GLOB', 'NOT LIKE')), e())
+        if k == 10:
+            return 'printf(%s, %s)' % (r.choice(("'%d'", "'%.3f'", "'%!.15g'", "'%s|%q'", "'%08.2e'")), e())
+        if k == 11:
+            return '(SELECT %s FROM t2 WHERE t2.a=%s LIMIT 1)' % (r.choice(COLS), e())
+        return r.choice(('- %s', 'NOT %s', '~ %s', '%s IS NULL', '%s NOT NULL',
+                         '%s COLLATE NOCASE')) % e()
+
+    def where(self, names):
+        r = self.r
+        if r.random() < 0.3:
+            return ''
+        if r.random() < 0.5:
+            return ' WHERE %s %s %s' % (r.choice(names), r.choice(('=', '<', '>', '<=', '>=')), self.value())
+        return ' WHERE ' + self.expr(names)
+
+    def select(self, depth=0):
+        r = self.r
+        t = r.choice(('t1', 't2', 't3'))
+        names = list(COLS)
+        src = t
+        if r.random() < 0.3:
+            u = r.choice(('t1', 't2', 't3'))
+            names = ['x.' + c for c in COLS] + ['y.' + c for c in COLS]
+            src = '%s x %s %s y ON x.%s=y.%s' % (t, r.choice(('JOIN', 'LEFT JOIN', 'RIGHT JOIN',
+                                                             'FULL JOIN', 'CROSS JOIN')), u,
+                                               r.choice(COLS), r.choice(COLS))
+        kind = r.randrange(5)
+        if kind == 0:
+            g = r.choice(names)
+            return ('SELECT %s, count(*), count(%s), min(%s), max(%s), total(%s), '
+                    'group_concat(%s) FROM %s%s GROUP BY 1%s ORDER BY 1'
+                    % (g, r.choice(names), r.choice(names), r.choice(names), r.choice(names),
+                       r.choice(names), src, self.where(names),
+                       r.choice(('', ' HAVING count(*)>1'))))
+        if kind == 1:
+            win = 'PARTITION BY %s ORDER BY %s, %s' % tuple(r.choice(names) for _ in range(3))
+            f = r.choice(('row_number()', 'rank()', 'dense_rank()', 'count(*)', 'ntile(3)',
+                          'lag(%s)' % r.choice(names), 'max(%s)' % r.choice(names),
+                          'first_value(%s)' % r.choice(names), 'cume_dist()'))
+            frame = r.choice(('', ' ROWS BETWEEN 2 PRECEDING AND 1 FOLLOWING',
+                              ' GROUPS CURRENT ROW EXCLUDE GROUP',
+                              ' RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW'))
+            return 'SELECT %s, %s OVER (%s%s) FROM %s%s' % (r.choice(names), f, win, frame, src,
+                                                          self.where(names))
+        if kind == 2 and depth < 1:
+            return '%s %s %s' % (
+                'SELECT a, b FROM %s%s' % (t, self.where(list(COLS))),
+                r.choice(('UNION', 'UNION ALL', 'INTERSECT', 'EXCEPT')),
+                'SELECT c, d FROM %s%s ORDER BY 1, 2' % (r.choice(('t1', 't2', 't3')),
+                                                       self.where(list(COLS))))
+        cols = ', '.join(self.expr(names) for _ in range(r.randrange(1, 4)))
+        order = ''
+        if r.random() < 0.6:
+            order = ' ORDER BY %s%s, %s' % (r.choice(names), r.choice(('', ' DESC', ' NULLS LAST')),
+                                            r.choice(names))
+            if r.random() < 0.4:
+                order += ' LIMIT %d OFFSET %d' % (r.randrange(8), r.randrange(4))
+        return 'SELECT %s%s FROM %s%s%s' % (r.choice(('', 'DISTINCT ')), cols, src,
+                                          self.where(names), order)
+
+    def statements(self, count):
+        r = self.r
+        out = ['CREATE TABLE t1(a INTEGER PRIMARY KEY, b, c TEXT, d REAL)',
+               'CREATE TABLE t2(a INT, b TEXT COLLATE NOCASE, c NUMERIC, d BLOB, UNIQUE(a, b))',
+               'CREATE TABLE t3(a, b, c, d, PRIMARY KEY(a, b)) WITHOUT ROWID',
+               'CREATE INDEX t1b ON t1(b, c)', 'CREATE INDEX t2c ON t2(c DESC) WHERE c NOT NULL',
+               'CREATE INDEX t3d ON t3(d, c)']
+        for t in ('t1', 't2', 't3'):
+            for i in range(25):
+                vals = [self.value() for _ in COLS]
+                vals[0] = str(i) if i % 5 else vals[0]
+                out.append('INSERT OR IGNORE INTO %s VALUES(%s)' % (t, ', '.join(vals)))
+        while len(out) < count:
+            k = r.random()
+            t = r.choice(('t1', 't2', 't3'))
+            if k < 0.62:
+                out.append(self.select())
+            elif k < 0.70:
+                out.append('INSERT %sINTO %s VALUES(%s)%s' % (
+                    r.choice(('', 'OR IGNORE ', 'OR REPLACE ', 'OR FAIL ')), t,
+                    ', '.join(self.value() for _ in COLS),
+                    r.choice(('', ' RETURNING *', ''))))
+            elif k < 0.73:
+                out.append('INSERT INTO %s SELECT * FROM %s WHERE true ON CONFLICT DO %s' % (
+                    t, r.choice(('t1', 't2', 't3')),
+                    r.choice(('NOTHING', 'UPDATE SET d=excluded.d'))))
+            elif k < 0.81:
+                out.append('UPDATE %s%s SET %s=%s%s' % (
+                    r.choice(('', 'OR IGNORE ', 'OR REPLACE ')), t, r.choice(COLS),
+                    self.expr(list(COLS)), self.where(list(COLS))))
+            elif k < 0.86:
+                out.append('DELETE FROM %s%s' % (t, self.where(list(COLS))))
+            elif k < 0.93:
+                out.append(r.choice(('BEGIN', 'COMMIT', 'ROLLBACK', 'SAVEPOINT s', 'RELEASE s',
+                                     'ROLLBACK TO s')))
+            elif k < 0.95:
+                out.append(r.choice(('ANALYZE', 'REINDEX', 'VACUUM', 'PRAGMA integrity_check')))
+            elif k < 0.97:
+                out.append(r.choice(('DROP INDEX t1b', 'CREATE INDEX t1b ON t1(b, c)',
+                                     'DROP INDEX t2c', 'CREATE INDEX t2e ON t2(length(b), a)')))
+            else:
+                out.append('WITH RECURSIVE g(x) AS (SELECT %d UNION ALL SELECT x+1 FROM g WHERE x<%d) '
+                           'INSERT OR IGNORE INTO %s SELECT x, x%%7, printf(\'%%.*c\', x%%%d, \'q\'), '
+                           'x/3.0 FROM g' % (r.randrange(50, 100), r.randrange(150, 500), t,
+                                           r.randrange(1, 900)))
+        out.append('PRAGMA integrity_check')
+        return out
+
+
+def group_random(run):
+    items = Maker(run.a.seed).statements(run.a.count)
+    files = run.compare(ops_of(items))
+    run.fail += host_check(files)
+
+
+# ---------------------------------------------------------------- deep statements
+
+def chain(n):
+    """n tables, each with a trigger that inserts into the next: compiled by recursion."""
+    return ['CREATE TABLE c%d(a)' % i for i in range(n + 1)] + [
+        'CREATE TRIGGER g%d AFTER INSERT ON c%d BEGIN INSERT INTO c%d VALUES(new.a+1); END'
+        % (i, i, i + 1) for i in range(n)] + ['INSERT INTO c0 VALUES(1)', 'SELECT a FROM c%d' % n]
+
+
+def deep_items():
+    n = 99
+    items = ['CREATE TABLE t(a INTEGER PRIMARY KEY, b)', 'INSERT INTO t VALUES(1,2),(2,3),(3,4)']
+    items += [
+        'SELECT ' + '(' * 500 + '1' + ')' * 500,
+        'SELECT ' + '1+' * n + '1',
+        'SELECT ' + '1+' * (n + 1) + '1',
+        'SELECT ' + 'abs(' * 90 + 'a' + ')' * 90 + ' FROM t',
+        'SELECT ' + 'CASE WHEN a THEN ' * 80 + 'a' + ' END' * 80 + ' FROM t',
+        'SELECT ' + '(SELECT ' * 40 + 'max(a) FROM t' + ')' * 40,
+        'SELECT * FROM ' + '(SELECT * FROM ' * 40 + 't' + ')' * 40,
+        'SELECT a FROM t WHERE a IN ' + '(SELECT a FROM t WHERE a IN ' * 30 + '(1,2)' + ')' * 30,
+        ' UNION ALL '.join(['SELECT a FROM t'] * 120),
+        ' UNION ALL '.join(['SELECT 1'] * 501),
+        ' UNION '.join('SELECT %d' % i for i in range(100)),
+        'SELECT * FROM ' + '(SELECT * FROM ' * 60 + 't' + ' LIMIT 9)' * 60,
+        'VALUES' + ','.join('(%d)' % i for i in range(600)),
+        'SELECT * FROM t WHERE ' + ' OR '.join('a=%d' % i for i in range(90)),
+        'SELECT * FROM t WHERE ' + ' AND '.join('b<>%d' % (i + 9) for i in range(90)),
+        'CREATE VIEW v0 AS SELECT * FROM t']
+    items += ['CREATE VIEW v%d AS SELECT * FROM v%d WHERE a>0' % (i, i - 1) for i in range(1, 31)]
+    items += ['SELECT * FROM v30',
+              'CREATE TABLE r(n)', 'PRAGMA recursive_triggers=ON',
+              'CREATE TRIGGER r_t AFTER INSERT ON r WHEN new.n<999 BEGIN INSERT INTO r VALUES(new.n+1); END',
+              'INSERT INTO r VALUES(1)', 'SELECT count(*), max(n) FROM r']
+    items += chain(40)
+    # a chain of foreign keys that all cascade
+    items += ['PRAGMA foreign_keys=ON', 'CREATE TABLE f(a INTEGER PRIMARY KEY, p REFERENCES f ON DELETE CASCADE)',
+              'WITH RECURSIVE g(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM g WHERE x<900) '
+              'INSERT INTO f SELECT x, nullif(x-1,0) FROM g',
+              'DELETE FROM f WHERE a=1', 'SELECT count(*) FROM f', 'VACUUM', 'PRAGMA integrity_check']
+    return items
+
+
+def group_deep(run):
+    items = deep_items()
+    files = run.compare(ops_of(items))
+    run.fail += host_check(files)
+
+
+# ---------------------------------------------------------------- a file made on this PC
+
+def host_file(path, page, seed):
+    if os.path.exists(path):
+        os.remove(path)
+    r = random.Random(seed)
+    db = sqlite3.connect(path)
+    db.execute('PRAGMA page_size=%d' % page)
+    db.execute('PRAGMA auto_vacuum=%d' % (seed % 2))
+    db.executescript("""
+        CREATE TABLE dept(id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE);
+        CREATE TABLE emp(id INTEGER PRIMARY KEY AUTOINCREMENT, dept INT REFERENCES dept,
+            name TEXT, pay REAL, photo BLOB, extra AS (upper(name)) STORED);
+        CREATE INDEX emp_dept ON emp(dept, pay DESC);
+        CREATE INDEX emp_low ON emp(lower(name)) WHERE pay>50;
+        CREATE TABLE kv(k TEXT, n INT, v, PRIMARY KEY(k, n)) WITHOUT ROWID;
+        CREATE VIEW rich AS SELECT name, pay FROM emp WHERE pay>500;
+        CREATE TABLE log(what TEXT);
+        CREATE TRIGGER emp_ad AFTER DELETE ON emp BEGIN INSERT INTO log VALUES(old.name); END;
+        INSERT INTO dept VALUES(1,'Sales'),(2,'Kitchen'),(3,'Ops');
+    """)
+    for i in range(1500):
+        db.execute('INSERT INTO emp(dept,name,pay,photo) VALUES(?,?,?,?)',
+                   (1 + i % 3, 'n%d-%s' % (i, 'x' * r.randrange(30)), r.randrange(100000) / 100,
+                    bytes(r.randrange(256) for _ in range(r.randrange(6000 if i % 97 == 0 else 40)))))
+        db.execute('INSERT OR IGNORE INTO kv VALUES(?,?,?)',
+                   ('k%d' % r.randrange(40), r.randrange(100), r.random()))
+    db.execute('DELETE FROM emp WHERE id%11=0')
+    db.execute('ANALYZE')
+    db.commit()
+    db.close()
+    return open(path, 'rb').read()
+
+
+HOST_STATEMENTS = [
+    'SELECT type, name, tbl_name, rootpage, sql FROM sqlite_schema ORDER BY rowid',
+    'PRAGMA integrity_check', 'PRAGMA page_size', 'PRAGMA page_count', 'PRAGMA freelist_count',
+    'SELECT * FROM sqlite_stat1 ORDER BY 1, 2', 'SELECT * FROM emp', 'SELECT * FROM kv',
+    'SELECT * FROM log', 'SELECT * FROM rich ORDER BY pay, name LIMIT 20',
+    'SELECT d.name, count(*), sum(pay) FROM emp JOIN dept d ON d.id=dept GROUP BY 1 ORDER BY 1',
+    "SELECT name FROM emp WHERE lower(name)>'n5' AND pay>50 ORDER BY lower(name) LIMIT 9",
+    'SELECT name, pay FROM emp WHERE dept=2 ORDER BY pay DESC LIMIT 9',
+    "INSERT INTO emp(dept,name,pay) VALUES(1,'from CalicOS',12.5) RETURNING *",
+    'UPDATE emp SET pay=pay+1 WHERE dept=3', 'DELETE FROM emp WHERE id%7=0',
+    'CREATE TABLE made_here AS SELECT * FROM kv WHERE n<50',
+    'CREATE INDEX made_here_i ON made_here(v)', 'DELETE FROM kv WHERE n>20',
+    'SELECT * FROM sqlite_sequence', 'PRAGMA integrity_check', 'VACUUM', 'PRAGMA integrity_check',
+    'SELECT count(*), sum(pay) FROM emp']
+
+
+def group_host(run):
+    for page in (512, 4096, 65536):
+        print('-- a file of this PC with pages of %d' % page)
+        data = host_file(os.path.join(run.here, 'made.db'), page, run.a.seed + page // 512)
+        sub = os.path.join(run.here, 'p%d' % page)
+        os.makedirs(sub)
+        here, run.here = run.here, sub
+        shutil.copytree(os.path.join(here, 'out'), os.path.join(sub, 'out'))
+        files = run.compare(ops_of(HOST_STATEMENTS), {DB: data})
+        run.fail += host_check(files)
+        run.here = here
+
+
+# ---------------------------------------------------------------- what only CalicOS answers
+
+NO_ALTER = 'ALTER TABLE is not in this version'
+NO_VTAB = 'virtual tables are not in this version'
+TOO_DEEP = 'statement is nested too deeply'
+
+
+def left_items():
+    """(statement, the error it must give or None). The original with these options has no
+    functions behind ALTER and virtual tables, and its stack has no 256 KB end."""
+    schema = 'SELECT sql FROM sqlite_schema ORDER BY rowid'
+    items = [('CREATE TABLE t(a INTEGER PRIMARY KEY, b)', None),
+             ('INSERT INTO t VALUES(1,2),(2,3)', None)]
+    items += [(x, NO_ALTER) for x in (
+        'ALTER TABLE t RENAME TO u', 'ALTER TABLE t RENAME COLUMN b TO c',
+        'ALTER TABLE t RENAME b TO c', 'ALTER TABLE t ADD COLUMN z',
+        'ALTER TABLE t ADD z INT DEFAULT (1+2) CHECK(z>0) REFERENCES t NOT NULL',
+        'ALTER TABLE t DROP COLUMN b', 'ALTER TABLE nosuch DROP b',
+        'ALTER TABLE t ALTER COLUMN b SET NOT NULL', 'ALTER TABLE t ALTER b DROP NOT NULL',
+        'ALTER TABLE t ADD CONSTRAINT k CHECK(a>0 AND b<9)', 'ALTER TABLE t ADD CHECK(a IN (1,2,3))',
+        'ALTER TABLE t DROP CONSTRAINT k')]
+    items += [(x, NO_VTAB) for x in (
+        'CREATE VIRTUAL TABLE v USING fts5(x)', "CREATE VIRTUAL TABLE IF NOT EXISTS main.v "
+        "USING rtree(id, x0, x1, +name TEXT DEFAULT 'a(b)')", 'CREATE VIRTUAL TABLE v USING m')]
+    items += [("SELECT json('{}')", 'no such function: json'),
+              (' UNION ALL '.join(['SELECT a FROM t'] * 100), None),
+              (' UNION ALL '.join(['SELECT a FROM t'] * 500), TOO_DEEP),
+              (' UNION '.join(['SELECT b FROM t'] * 300), None),
+              ('SELECT * FROM ' + '(SELECT * FROM ' * 400 + 't' + ' LIMIT 9)' * 400,
+               'VIEWs and/or subqueries nested too deep'),
+              ('CREATE VIEW deepest AS ' + ' UNION ALL '.join(['SELECT a FROM t'] * 400), None),
+              ('SELECT count(*) FROM deepest',
+               'Expression tree is too large (maximum depth 100)')]
+    items += [(x, None) for x in chain(150)[:-2]]
+    items += [('INSERT INTO c0 VALUES(1)', TOO_DEEP), ('SELECT count(*) FROM c0', None),
+              ('PRAGMA integrity_check', None), (schema, None), ('SELECT * FROM t', None)]
+    return items
+
+
+def group_left(run):
+    items = left_items()
+    lines = ops_of([x for x, _ in items])
+    got = run.guest(lines, {}, [DB])
+    if got is None:
+        return
+    blocks, at = {}, 0
+    for x in got:
+        if x.startswith('say '):
+            at = int(x.split()[1])
+        blocks.setdefault(at, []).append(x)
+    wrong = 0
+    for n, (sql, error) in enumerate(items, 1):
+        said = blocks.get(n, [])
+        # the statement's own answers, not its EXPLAIN's
+        start = next((i for i, x in enumerate(said) if x.startswith('tail ')), len(said))
+        errors = [x.split()[-1] for x in said[start:]
+                  if re.match(r'(P|D) ', x) and x.split()[1] not in ('0', '101')]
+        errors = [bytes.fromhex(x).decode() for x in errors]
+        if errors[:1] != ([error] if error else []) or start == len(said):
+            wrong += 1
+            print('  %s\n     want %s, got %s' % (sql[:100], error, errors[:1] or said[-3:]))
+    print('left: %d statements, %d answered otherwise' % (len(items), wrong))
+    if wrong:
+        run.fail.append('%d statements answered otherwise' % wrong)
+    if 'allocs 0' not in got:
+        run.fail.append('allocations left: %s' % [x for x in got if x.startswith('allocs')])
+    run.fail += host_check({DB: os.path.join(run.here, 'out-F.db')})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('group', choices=sorted(GROUPS))
@@ -596,7 +950,7 @@ def main():
     sys.exit(1 if run.fail else 0)
 
 
-GROUPS = {'sql': group_sql}
+GROUPS = {'sql': group_sql, 'random': group_random, 'deep': group_deep, 'host': group_host, 'left': group_left}
 
 if __name__ == '__main__':
     main()

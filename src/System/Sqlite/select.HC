@@ -6936,6 +6936,10 @@ I32 sqlite3CopySortOrder(CExprList *p1, CExprList *p2)
 // *  Internal self-checks                                 tag-select-1000
 I32 sqlite3Select(CParse *pParse, CSelect *p, CSelectDest *pDest)
 {
+  if (SqStackLow) {
+    sqlite3ErrorMsg(pParse,SQ_TOO_DEEP);
+    return 1;
+  }
   U8 *sq_t1;
   CSelect *sq_t2;
   I64 sq_t3;

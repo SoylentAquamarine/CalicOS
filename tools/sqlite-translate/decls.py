@@ -418,6 +418,11 @@ def late_addresses(texts, names):
     return sorted(taken)
 
 
+# The functions the code generator recurses through, and what each returns when the task's
+# stack is nearly used up (runtime/Runtime.HC, SqStackLow).
+GUARDS = {'sqlite3Select': 1, 'codeRowTrigger': 0}
+
+
 def os_layer():
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), 'runtime', 'os_calicos.HC')
 
@@ -435,6 +440,12 @@ def write_unit(t, files, out, have=()):
             continue
         try:
             text, override = t.convert(c)
+            if c.spelling in GUARDS:
+                head, brace, body = text.partition('\n{\n')
+                assert brace and '*pParse' in head, c.spelling
+                text = (head + brace + '  if (SqStackLow) {\n'
+                        '    sqlite3ErrorMsg(pParse,SQ_TOO_DEEP);\n'
+                        '    return %d;\n  }\n' % GUARDS[c.spelling] + body)
             texts[where].append(text)
             names_of[where].append(unit.rename(c.spelling))
             translated.add(unit.rename(c.spelling))

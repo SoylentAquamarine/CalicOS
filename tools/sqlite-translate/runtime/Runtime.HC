@@ -332,4 +332,21 @@ U0 SqStub(U8 *name)
   "Not translated: %s\n",name;
   throw('SqStub');
 }
+
+//---- the stack
+
+//A task's stack is 256 KB and nothing guards its end: what goes past it damages the heap. The
+//code generator calls itself for each term of a compound SELECT (1.3 KB each) and for each
+//trigger that fires another (2.1 KB), and the original allows 500 and 1,000 of them. So the
+//two functions on those paths ask first (the converter puts the question in: decls.py,
+//GUARDS). SELECTs nested in FROM clauses are held by the limit on expression depth (100).
+#define SQ_STACK_MARGIN	0xC000		//one more level and everything below it
+#define SQ_TOO_DEEP	"statement is nested too deeply"
+
+I64 SqStackLow()
+{
+  CTaskStk *stk=Fs->stk;
+  U8 *base=&stk->stk_base,*sp=GetRSP;
+  return base<=sp && sp<base+stk->stk_size && sp-base<SQ_STACK_MARGIN;
+}
 ;;

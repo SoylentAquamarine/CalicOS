@@ -1120,6 +1120,10 @@ U0 transferParseError(CParse *pTo, CParse *pFrom)
 //implementing trigger pTrigger with ON CONFLICT policy orconf.
 CTriggerPrg *codeRowTrigger(CParse *pParse, CTrigger *pTrigger, CTable *pTab, I32 orconf)
 {
+  if (SqStackLow) {
+    sqlite3ErrorMsg(pParse,SQ_TOO_DEEP);
+    return 0;
+  }
   CParse *pTop;  //Top level Parse object
   Csqlite3 *db = pParse->db;  //Database handle
   CTriggerPrg *pPrg;  //Value to return
