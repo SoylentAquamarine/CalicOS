@@ -47,6 +47,18 @@ Everyone can read this file. No passwords, keys, or private things.
 - **Finish one before the next.** No heap of half-done branches. What doesn't work after a fair try is written down and dropped
 - Write in the log what you chose, why, and whether it saved time or cost some. If it costs more than it brings, do less of it
 
+**55. Claude on CalicOS, moved up.** *Steve, 31 Dec 15:30:* "If we get that running sooner, then Claude Code on the ThinkStation could hand off some tasks to CalicOS to accomplish through its own Claude API connection. Prioritize that because that helps get more work done. Don't supersede anything that's being worked on currently. But that's a higher one."
+- **When:** nothing that runs now is stopped for it. After logging, before the rest of the core. So note 47 has this one exception. *Suggested:* the SSH client can begin now as a side job, on its own branch
+- **The short way first,** because it needs no TLS and no accounts:
+   1. The SSH client in Calico C. Most of the encryption is there in our server. It checks who it talks to, and is attacked like the server
+   2. A small script on the ThinkStation or the laptop, which holds the API key, calls Claude and logs what was asked and spent. The CalicOS machine's SSH key may start only this script. The key never reaches CalicOS
+   3. `Claude("...")` at the prompt and as a function for programs
+   4. Jobs: you hand one over by SSH, it is worked on there, and the answer comes back as a file. First only reading: logs, reports, trying things out. Changes on that machine come later, each with a yes or within a folder made for it
+   5. A tab with Claude Code itself, once the terminal can show it
+- Directly, without another computer in between, waits for TLS (16)
+- **Before the first call Steve decides:** which API key, and a limit for each day in dollars. The API is billed apart from his subscription. Prepare everything up to there with a pretend answer, so that nothing waits for him. Never look for a key in his other projects
+- *An honest word from the planning chat:* this doesn't give more tokens, and the narrow place today is the builds. What it gives is work done on the machine itself. Measure whether it helps
+
 **48. The changed start-up loader: Steve says yes.** *Steve, 31 Dec 15:07.* He was asked: is it okay to install the changed loader, for the new places in the root of C, once it passes its tests, on one machine first? He knows that a machine whose loader fails has to be started from the thumb drive. "Yes, please."
 - **What the yes covers:** the loader that knows `Boot` (d93d313 and what follows from it), when all its tests have passed on the exact build that goes out. First one machine, *suggested the HP, because it has the watchdog.* The other one only after the first has started with it several times, from off too, and with both systems
 - **Before it:** keep a copy of the loader that works now, on the disk and on the ThinkStation, and make sure that a stick is ready that starts that machine
