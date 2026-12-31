@@ -371,6 +371,8 @@ U32 Gr32At(I64 c,U32 full)
 }
 
 U8 gr_shade_grays[4]={WHITE,LTGRAY,DKGRAY,BLACK};
+#include "GrTheme"
+
 U0 GrShadeSpan(CDC *dc,I64 x,I64 y,I64 w,U8 *cov,U8 *sh,I64 c,I64 sc,Bool gray)
 {//One row of smooth text (GrFont.HC). cov: how much of each pixel colour c covers, 0 to 3.
 //sh: the same for the shadow in colour sc, or NULL. gray: without full colour, use the grays.
@@ -378,6 +380,8 @@ U0 GrShadeSpan(CDC *dc,I64 x,I64 y,I64 w,U8 *cov,U8 *sh,I64 c,I64 sc,Bool gray)
   I64 i,k,m,x0=x,x1,l=0,r=dc->width-1,t=0,b=dc->height-1;
   U8 *p;
   U32 *q,v;
+  U32 crgb=0,srgb=0;	//Theme colours, see GrTheme.HC
+  Bool ct=FALSE,st=FALSE;
   Bool scrn=dc->flags&DCF_SCRN_BITMAP && task,on,cov_up=FALSE,first=TRUE,chg=FALSE,
 	under=scrn && !(dc->flags&DCF_ON_TOP);
   if (scrn) {
@@ -394,6 +398,24 @@ U0 GrShadeSpan(CDC *dc,I64 x,I64 y,I64 w,U8 *cov,U8 *sh,I64 c,I64 sc,Bool gray)
   x1=MinI64(x+w-1,r);
   x=MaxI64(x,l);
   on=scrn && Gr32On;
+  c=ThExact(c);
+  if (c>=TH_FIRST) {
+    ct=on;
+    crgb=th_rgb[c-TH_FIRST];
+    c=ThC(c);
+  }
+  if (sh) {
+    sc=ThExact(sc);
+    if (sc>=TH_FIRST) {
+      st=on;
+      srgb=th_rgb[sc-TH_FIRST];
+      sc=ThC(sc);
+    }
+  }
+  if (on) {
+    if (!ct) crgb=Gr32At(c,0);
+    if (sh && !st) srgb=Gr32At(sc,0);
+  }
   p=dc->body+y*dc->width_internal;
   if (on) q=gr32+y*GR_WIDTH;
   for (i=x;i<=x1;i++) {
@@ -404,14 +426,14 @@ U0 GrShadeSpan(CDC *dc,I64 x,I64 y,I64 w,U8 *cov,U8 *sh,I64 c,I64 sc,Bool gray)
     m=0;
     if (sh) m=sh[i-x0];
     if (!cov_up && (k || m)) {
-      if (k==3)
+      if (k==3 && !ct)
 	p[i]=c;
-      else if (!k && m==3)
+      else if (!k && m==3 && !st)
 	p[i]=sc;
       else if (on) {
 	v=Gr32At(p[i],q[i]);
-	if (m) v=Gr32Mix(v,Gr32At(sc,0),m,3);
-	if (k) v=Gr32Mix(v,Gr32At(c,0),k,3);
+	if (m) v=Gr32Mix(v,srgb,m,3);
+	if (k) v=Gr32Mix(v,crgb,k,3);
 	p[i]=TC_MARK;
 	if (q[i]!=v) {
 	  q[i]=v;

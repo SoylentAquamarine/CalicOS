@@ -109,6 +109,11 @@ U0 DrawWinScroll(CDC *dc,CCtrl *c)
 {
   CWinScroll *s=c->state;
 
+  if (th_custom && WinFramed(c->win_task)) {	//A theme: the thumb is a button
+    WFBox(dc,c->left,c->top,c->right-c->left+1,c->bottom-c->top+1,TH_BUTTON);
+    WFBevel(dc,c->left,c->top,c->right-c->left+1,c->bottom-c->top+1,ToBool(c->flags&CTRLF_CLICKED));
+    return;
+  }
   if (c->flags&CTRLF_CLICKED)
     dc->color=s->color>>4;
   else

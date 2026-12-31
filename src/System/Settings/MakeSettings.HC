@@ -3,5 +3,6 @@ Cd(__DIR__);;
 #include "IconWin"
 #include "Settings"
 #include "Logo"
+#include "Themes"
 #include "Basics"
 #include "WinOptions"

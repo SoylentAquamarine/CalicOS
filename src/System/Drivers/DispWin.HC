@@ -96,24 +96,23 @@ U0 DwModes()
 //************************************ Drawing
 U0 DwBox(CDC *dc,I64 x,I64 y,I64 w,I64 h,I64 c)
 {
-  dc->color=c;
-  GrRect(dc,x,y,w,h);
+  ThRect(dc,x,y,w,h,c);
 }
 
 U0 DwRaised(CDC *dc,I64 x,I64 y,I64 w,I64 h)
 {//A Windows 95 button face: light top-left, dark bottom-right.
-  DwBox(dc,x,y,w,h,BLACK);
-  DwBox(dc,x,y,w-1,h-1,WHITE);
-  DwBox(dc,x+1,y+1,w-2,h-2,DKGRAY);
-  DwBox(dc,x+1,y+1,w-3,h-3,LTGRAY);
+  DwBox(dc,x,y,w,h,TH_FRAME);
+  DwBox(dc,x,y,w-1,h-1,TH_LIGHT);
+  DwBox(dc,x+1,y+1,w-2,h-2,TH_SHADOW);
+  DwBox(dc,x+1,y+1,w-3,h-3,TH_BUTTON);
 }
 
-U0 DwSunken(CDC *dc,I64 x,I64 y,I64 w,I64 h,I64 c=WHITE)
+U0 DwSunken(CDC *dc,I64 x,I64 y,I64 w,I64 h,I64 c=TH_WINDOW)
 {//A text box or list: dark top-left, light bottom-right.
-  DwBox(dc,x,y,w,h,WHITE);
-  DwBox(dc,x,y,w-1,h-1,DKGRAY);
-  DwBox(dc,x+1,y+1,w-2,h-2,LTGRAY);
-  DwBox(dc,x+1,y+1,w-3,h-3,BLACK);
+  DwBox(dc,x,y,w,h,TH_LIGHT);
+  DwBox(dc,x,y,w-1,h-1,TH_SHADOW);
+  DwBox(dc,x+1,y+1,w-2,h-2,TH_BUTTON);
+  DwBox(dc,x+1,y+1,w-3,h-3,TH_FRAME);
   DwBox(dc,x+2,y+2,w-4,h-4,c);
 }
 
@@ -131,18 +130,18 @@ U0 DwText(CDC *dc,I64 x,I64 y,I64 c,U8 *fmt,...)
 
 U0 DwGroup(CDC *dc,I64 x,I64 y,I64 w,I64 h,U8 *title)
 {//An etched frame with its title on the top line.
-  DwBox(dc,x,y,w,h,DKGRAY);
-  DwBox(dc,x+1,y+1,w-1,h-1,WHITE);
-  DwBox(dc,x+1,y+1,w-3,h-3,DKGRAY);
-  DwBox(dc,x+2,y+2,w-4,h-4,LTGRAY);
-  DwBox(dc,x+6,y-4,DwLen(title)+4,9,LTGRAY);
-  DwText(dc,x+8,y-4,BLACK,"%s",title);
+  DwBox(dc,x,y,w,h,TH_SHADOW);
+  DwBox(dc,x+1,y+1,w-1,h-1,TH_LIGHT);
+  DwBox(dc,x+1,y+1,w-3,h-3,TH_SHADOW);
+  DwBox(dc,x+2,y+2,w-4,h-4,TH_BUTTON);
+  DwBox(dc,x+6,y-4,DwLen(title)+4,9,TH_BUTTON);
+  DwText(dc,x+8,y-4,TH_BUTTON_TEXT,"%s",title);
 }
 
 U0 DwButton(CDC *dc,I64 x,I64 y,U8 *text)
 {
   DwRaised(dc,x,y,76,22);
-  DwText(dc,x+38-DwLen(text)/2,y+7,BLACK,"%s",text);
+  DwText(dc,x+38-DwLen(text)/2,y+7,TH_BUTTON_TEXT,"%s",text);
 }
 
 U0 DwMonitor(CDC *dc,I64 cx,I64 y)
@@ -175,52 +174,52 @@ U0 DwDraw(CTask *,CDC *dc)
 {
   I64 i,x;
   U8 *st;
-  DwBox(dc,0,0,DW_W,DW_H,LTGRAY);
+  DwBox(dc,0,0,DW_W,DW_H,TH_BUTTON);
   DwRaised(dc,4,20,DW_W-8,DW_H-58);
-  DwBox(dc,8,4,72,18,LTGRAY);	//The one tab, joined to the page
-  DwBox(dc,8,4,72,1,WHITE);
-  DwBox(dc,8,4,1,17,WHITE);
-  DwBox(dc,79,5,1,16,DKGRAY);
-  DwText(dc,12,9,BLACK,"Settings");
-  DwBox(dc,9,20,70,2,LTGRAY);
+  DwBox(dc,8,4,72,18,TH_BUTTON);	//The one tab, joined to the page
+  DwBox(dc,8,4,72,1,TH_LIGHT);
+  DwBox(dc,8,4,1,17,TH_LIGHT);
+  DwBox(dc,79,5,1,16,TH_SHADOW);
+  DwText(dc,12,9,TH_BUTTON_TEXT,"Settings");
+  DwBox(dc,9,20,70,2,TH_BUTTON);
   DwMonitor(dc,DW_W/2,30);
 
   DwGroup(dc,12,160,200,92,"Colours");
   if (Gr32On)
-    DwText(dc,22,180,BLACK,"Full colour");
+    DwText(dc,22,180,TH_BUTTON_TEXT,"Full colour");
   else
-    DwText(dc,22,180,BLACK,"16 colours");
+    DwText(dc,22,180,TH_BUTTON_TEXT,"16 colours");
   for (i=0;i<16;i++)
     DwBox(dc,24+i*11,200,10,10,i);
   if (Gr32On)
-    DwText(dc,22,222,DKGRAY,"For older programs");
+    DwText(dc,22,222,TH_GRAY_TEXT,"For older programs");
   else
-    DwText(dc,22,222,DKGRAY,"Full colour: start with UEFI");
+    DwText(dc,22,222,TH_GRAY_TEXT,"Full colour: start with UEFI");
 
   DwGroup(dc,224,160,212,92,"Screen size");
-  DwText(dc,234,174,BLACK,"Less");
-  DwText(dc,392,174,BLACK,"More");
-  DwSunken(dc,240,196,180,4,LTGRAY);
+  DwText(dc,234,174,TH_BUTTON_TEXT,"Less");
+  DwText(dc,392,174,TH_BUTTON_TEXT,"More");
+  DwSunken(dc,240,196,180,4,TH_BUTTON);
   for (i=0;i<dw_n;i++) {
     x=240;
     if (dw_n>1) x=240+i*176/(dw_n-1);
-    DwBox(dc,x+1,210,1,4,BLACK);
+    DwBox(dc,x+1,210,1,4,TH_BUTTON_TEXT);
   }
   x=240;
   if (dw_n>1) x=240+dw_sel*176/(dw_n-1);
   DwRaised(dc,x-4,188,11,20);
   st=MStrPrint("%d by %d dots",dw_w[dw_sel],dw_h[dw_sel]);
-  DwText(dc,330-DwLen(st)/2,222,BLACK,"%s",st);
+  DwText(dc,330-DwLen(st)/2,222,TH_BUTTON_TEXT,"%s",st);
   Free(st);
   if (dw_sel==dw_cur)
-    DwText(dc,234,238,DKGRAY,"In use now");
+    DwText(dc,234,238,TH_GRAY_TEXT,"In use now");
   else
-    DwText(dc,234,238,BLUE,"A new size takes a restart");
+    DwText(dc,234,238,ThInk(BLUE,TH_BUTTON,TH_BUTTON_TEXT),"A new size takes a restart");
 
-  DwText(dc,14,262,BLACK,"Display driver:");
-  DwText(dc,142,262,BLACK,"%s",DwDrvName);
+  DwText(dc,14,262,TH_BUTTON_TEXT,"Display driver:");
+  DwText(dc,142,262,TH_BUTTON_TEXT,"%s",DwDrvName);
 
-  DwText(dc,14,278,BLUE,"%s",dw_msg);
+  DwText(dc,14,278,ThInk(BLUE,TH_BUTTON,TH_BUTTON_TEXT),"%s",dw_msg);
   DwButton(dc,8,DW_H-30+8,"Help");
   DwButton(dc,DW_W-248,DW_H-30+8,"OK");
   DwButton(dc,DW_W-166,DW_H-30+8,"Cancel");
