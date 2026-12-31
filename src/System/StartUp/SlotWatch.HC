@@ -11,6 +11,19 @@ I64 SlotFun(U8 *name)
   return 0;
 }
 
+I64 slot_net=1;	//Our address. The network is loaded later, so it is looked at by ExePutS.
+
+Bool SlotNetOk()
+{//Only if the updater noted that the network worked before.
+  if (!FileFind("::/Logs/UpdateNet.TXT")) return TRUE;
+  slot_net=0;
+  try
+    ExePutS("slot_net=net.up && net.ip;");
+  catch
+    Fs->catch_except=TRUE;
+  return slot_net!=0;
+}
+
 Bool SlotDiskOk()
 {
   U8 *b,*txt=MStrPrint("Try of a new system, %D %T\n",Now,Now);
@@ -45,7 +58,9 @@ U0 SlotWatchTask(I64)
   while (tS<end) Sleep(500);
   if (slot_bad || !desktop_drawn) why="the desktop didn't start";
   else if (!SlotDiskOk) why="the disk can't be written";
+  else if (!SlotNetOk) why="the network worked before and doesn't now";
   if (!why && (*verdict)(TRUE)) {
+    if (FileFind("::/Logs/UpdateNet.TXT")) Del("::/Logs/UpdateNet.TXT");
     SlotDogStop;
     SysLog("Update: the new system works and stays\n");
     return;

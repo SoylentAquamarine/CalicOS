@@ -84,7 +84,7 @@ Whoever can send an update owns the computer. So:
 - [ ] A spare key is built in as well, for when the first is lost or stolen
 - [ ] An older version isn't accepted as an update, so nobody can bring back a hole we closed. The go back button uses only the copy that is already on the disk
 - [ ] The manifest has a date. If nothing new was seen for a long time, the window says so, because someone may be holding updates back
-- [ ] Nothing larger than the manifest says is fetched, so a false server can't fill the disk
+- [x] Nothing larger than the manifest says is fetched, so a false server can't fill the disk
 - [ ] Checked against the known [attacks on update systems](https://theupdateframework.io/security/)
 - [ ] The updater fetches as text and data. Nothing in an update runs before it is checked
 - [ ] The TPM hears of the new version before the restart ([encryption](ENCRYPTION.md#things-to-watch))
@@ -93,7 +93,7 @@ Whoever can send an update owns the computer. So:
 
 - [ ] The version now, the version before, when it was last looked for
 - [ ] **Look for updates**, what is new in plain words, the size, **Update and restart**
-- [ ] Go back to the version before
+- [x] Go back to the version before
 - [ ] Where from: ThinkStation, stick, GitHub. Which track
 - [ ] **A setting for updating by itself** (Steve, 30 December 2026), which only an administrator can change:
   - **Off: only when I click.** This is what a new CalicOS starts with
@@ -161,8 +161,8 @@ changed and removed files. Use only `change` for removals. Omit
 ## Order
 
 1. [ ] (the tool is done, 30 December 2026; the *what it is* lines too; left: the version in the system and on the About page, and the *what changed* lines) `tools/make_update.py`: from a finished build, the manifest and the files, signed with the development key. The version number is in the system, and the About page shows it
-2. [ ] The safe swap of kernel and system folder together, with going back. Tested in QEMU by cutting the power at every step
-3. [ ] Fetching from the ThinkStation, and a plain **Update** button. **Now the HP and the MacBook update with one click**
+2. [ ] The safe swap of kernel and system folder together, with going back. Works in QEMU with UEFI (30 December 2026). Left: cutting the power at every step of a whole update, BIOS start-up, and the files in the root of C (`StartOS.HC`, `Once.HC`, `Home*.HC`), which both systems still share. If one of those is new, the updater refuses and says to install from a stick
+3. [ ] (works in QEMU, 30 December 2026: `tools/update_server.py` on the ThinkStation, Control Panel > Updates; not on the HP or the MacBook yet, which need the new loader once) Fetching from the ThinkStation, and a plain **Update** button. **Now the HP and the MacBook update with one click**
 4. [ ] The whole window: every file with what it is, what changed and its source; the go back button; the history
 5. [ ] From a USB stick
 6. [ ] Programs and games one at a time
