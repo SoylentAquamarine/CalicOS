@@ -18,6 +18,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **37. Logging: a design first, then build it.** *Steve, 31 Dec 11:31:* "I need a planning phase. I need Claude Code to plan it. Come up with which parts of the system write to which logs. Don't let logs fill up. Don't let crashes happen. Keep track of everything." His whole directive and the questions to answer are in [LOGGING.md](../LOGGING.md), roadmap item 9c.
 - **When:** "Don't interrupt anything that it's working on now, but sneak logging in there higher up." So after the attack runs, SQLite's merge and the rest of ring 3, **before** the rest of the video work
+- **Debug mode is for you, now.** Steve wants the highest level to be useful to Claude while it builds CalicOS. Put in it what you would have needed for this week's faults
 - **A thinking session of its own** makes the design. No code until Steve has read it and said yes
 - **`C:/Logs` moves to `C:/System/Logs`.** This settles what was on hold in note 29. It belongs to neither system: the rule that shows A or B under `C:/System` must leave `Logs` alone, as it does `Library` on a Mac, and an update never touches it. The move can go with the changeover in note 29
 
