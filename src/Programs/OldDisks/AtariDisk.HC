@@ -8,6 +8,7 @@
 
 #define AT_NONE		0	//No files that we can find
 #define AT_DOS2		1
+#define AT_SPARTA	2
 #define AT_FILE_MAX	0x1000000
 
 class CAtFile
@@ -28,7 +29,7 @@ class CAtDisk
 	ss,secs,full3,		//Sector size; how many; are the first three as long as the others?
 	kind;
   CAtFile *files,*last;
-  I64	n,bad;
+  I64	n,bad,entries,room;	//Bound the list and expansion of sparse files
   U8	*seen,			//One bit a sector, for chains that bite their tail
 	*dirs;			//The same for folders
   U8	why[128];		//When it can't be read
@@ -194,6 +195,148 @@ U0 AtReadDos2(CAtDisk *d,I64 dir,U8 *path,I64 depth)
   }
 }
 
+I64 AtSpSize(U8 *e)
+{//Three bytes, little endian
+  return AtW(e+3)+e[5]*65536;
+}
+
+U8 *AtSpSec(CAtDisk *d,I64 n)
+{//Neither maps nor data can use the boot sectors.
+  I64 len;
+  if (n<=3) return NULL;
+  return AtSec(d,n,&len);
+}
+
+U0 AtSpRead(CAtDisk *d,CAtFile *f)
+{//SpartaDOS X Reference Manual, Technical Information. Directories are files too.
+//Use the directory's own length: the parent can still say 23 after it grows.
+  I64 n=f->start,prev=0,i,k,take,size=f->count;
+  U8 *map,*s;
+  if (f->dir) {
+    if (!(map=AtSpSec(d,n)) || !(s=AtSpSec(d,AtW(map+4)))) {
+      StrCpy(f->err,"missing directory header");
+      return;
+    }
+    size=AtSpSize(s);
+    if (size<23 || size%23 || size>d->secs*d->ss) {
+      StrCpy(f->err,"bad directory length");
+      return;
+    }
+  }
+  //The list keeps all file data until the window closes. Even one tiny image
+  //could claim thousands of 16 MB files. Charge the whole allocation up front.
+  if (size>d->room) {
+    StrCpy(f->err,"too much data on this disk");
+    return;
+  }
+  d->room-=size;
+  f->data=CAlloc(size+1);
+  MemSet(d->seen,0,d->secs/8+1);
+  while (n || f->size<size) {
+    if (!(map=AtSpSec(d,n))) {
+      StrPrint(f->err,"missing sector map %d",n);
+      return;
+    }
+    if (Bts(d->seen,n)) {
+      StrPrint(f->err,"sector maps go around in a circle at %d",n);
+      return;
+    }
+    if (AtW(map+2)!=prev) {
+      StrPrint(f->err,"bad previous link in map %d",n);
+      return;
+    }
+    for (i=4;i<d->ss && f->size<size;i+=2) {
+      take=size-f->size;
+      if (take>d->ss) take=d->ss;
+      k=AtW(map+i);
+      if (k) { //Zero is a hole. CAlloc already filled it.
+        if (!(s=AtSpSec(d,k))) {
+          StrPrint(f->err,"bad data sector %d",k);
+          return;
+        }
+        MemCpy(f->data+f->size,s,take);
+      }
+      f->size+=take;
+    }
+    prev=n;
+    n=AtW(map);
+    if (n && f->size==size) {
+      StrCpy(f->err,"sector map continues past the end");
+      return;
+    }
+  }
+}
+
+U0 AtSpDir(CAtDisk *d,CAtFile *folder,U8 *path,I64 depth)
+{//Finish reading the map before descending: d->seen is shared by all reads.
+  I64 i,flag;
+  CAtFile *f;
+  U8 *e,*st;
+  if (depth>8 || StrLen(path)+16>=STR_LEN) {
+    StrCpy(folder->err,"folders too deep");
+    return;
+  }
+  if (folder->start<4 || folder->start>d->secs || Bts(d->dirs,folder->start)) {
+    StrCpy(folder->err,"bad or repeated directory map");
+    return;
+  }
+  AtSpRead(d,folder);
+  for (i=23;i+23<=folder->size;i+=23) {
+    e=folder->data+i;
+    flag=*e;
+    if (!flag) break;
+    if (flag&8 && !(flag&0x10)) { //In use and not deleted
+      if (d->entries>=4096) {
+        StrCpy(folder->err,"too many directory entries");
+        break;
+      }
+      d->entries++;
+      f=CAlloc(sizeof(CAtFile));
+      f->flag=flag;
+      f->start=AtW(e+1);
+      f->count=AtSpSize(e);
+      StrCpy(f->path,path);
+      AtName(f->name,e+6);
+      if (flag&0x20) {
+        f->dir=TRUE;
+        AtAdd(d,f);
+        st=MStrPrint("%s%s/",path,f->name);
+        AtSpDir(d,f,st,depth+1);
+        Free(st);
+        if (*f->err) d->bad++;
+      } else {
+        AtSpRead(d,f);
+        if (flag&0x80 && !*f->err) StrCpy(f->err,"was never closed: the end may be missing");
+        AtAdd(d,f);
+      }
+    }
+  }
+  Free(folder->data);
+  folder->data=NULL;
+}
+
+U0 AtSpOpen(CAtDisk *d,U8 *s)
+{
+  CAtFile root;
+  I64 total=AtW(s+11);
+  if (total<5 || total>d->secs) {
+    StrCpy(d->why,"Bad SpartaDOS sector count.");
+    return;
+  }
+  d->secs=total;
+  d->room=4*AT_FILE_MAX;
+  MemSet(&root,0,sizeof(CAtFile));
+  root.dir=TRUE;
+  root.start=AtW(s+9);
+  AtSpDir(d,&root,"",0);
+  if (*root.err) {
+    StrPrint(d->why,"SpartaDOS main directory: %s",root.err);
+    d->bad++;
+    if (!d->files) return;
+  }
+  d->kind=AT_SPARTA;
+}
+
 U0 AtDel(CAtDisk *d)
 {
   CAtFile *f,*next;
@@ -232,7 +375,8 @@ Bool AtDirLooks(CAtDisk *d)
 CAtDisk *AtOpen(U8 *file)
 {//Always gives a disk; kind AT_NONE and why when there is nothing to read. End with AtDel().
   CAtDisk *d=CAlloc(sizeof(CAtDisk));
-  I64 body,len;
+  I64 body,ss;
+  Bool sparta;
   U8 *s;
   d->buf=FileRead(file,&d->size);
   if (!d->buf) {
@@ -247,7 +391,26 @@ CAtDisk *AtOpen(U8 *file)
     if (d->size>=183936) d->ss=256;	//.XFD doesn't say
   }
   body=d->size-d->off;
-  if (d->ss!=128 && d->ss!=256 || body<d->ss*3 || d->size>AT_FILE_MAX) {
+  if (body<384 || d->size>AT_FILE_MAX) {
+    StrCpy(d->why,"This isn't an Atari disk image that CalicOS knows.");
+    return d;
+  }
+  s=d->buf+d->off;
+  //The jump in a 512-byte boot sector goes to 0440 instead of 3080.
+  sparta=s[7]==0x80;
+  if (s[7]==0x40 && s[8]==4 && s[31]==1 && s[32]==0x21) sparta=TRUE;
+  if (sparta) {
+    ss=256;
+    if (s[31]==128) ss=128;
+    else if (s[31]==1) ss=512;
+    else if (s[31]) ss=0;
+    if (!ss || (d->off && d->ss!=ss)) {
+      StrCpy(d->why,"Bad SpartaDOS sector size.");
+      return d;
+    }
+    d->ss=ss;
+  }
+  if ((!sparta && d->ss!=128 && d->ss!=256) || body<d->ss*3) {
     StrCpy(d->why,"This isn't an Atari disk image that CalicOS knows.");
     return d;
   }
@@ -256,9 +419,7 @@ CAtDisk *AtOpen(U8 *file)
   else d->secs=body/d->ss;
   d->seen=CAlloc(d->secs/8+9);
   d->dirs=CAlloc(d->secs/8+9);
-  s=AtSec(d,1,&len);
-  if (s[7]==0x80)
-    StrCpy(d->why,"This looks like a SpartaDOS disk. CalicOS can't read those yet.");
+  if (sparta) AtSpOpen(d,s);
   else if (AtDirLooks(d)) {
     d->kind=AT_DOS2;
     AtReadDos2(d,361,"",0);
