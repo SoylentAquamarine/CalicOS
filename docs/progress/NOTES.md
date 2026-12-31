@@ -16,6 +16,14 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**43. A typed delete goes to the Recycle Bin too.** *Steve, 31 Dec 11:55:* today only the Files window uses the bin (`BinThrow` in `RecycleBin.HC`). He was asked whether deleting with a typed command should as well: "Yes, I do. Please add that to the plan in the operating system phase." With the rest of the window and file work (roadmap 10), no hurry.
+- **What a person types** (`Del`, `DelTree` at the prompt, over SSH too): into the bin, and one line says so and how to get it back
+- **What a program deletes by itself stays a real delete.** Temporary files, saves, builds and updates would fill the bin and the disk in no time. So the prompt needs its own way in, and `Del` inside a program keeps its meaning. A person's program run with F5 counts as a program
+- *Suggested:* a way to delete for good on purpose (an extra word or flag), with the question first for a whole folder. Where a drive has no bin, it asks, as Files does
+- Claude Code's own scripts over SSH should say which one they mean, so that the bins on the HP and the MacBook don't fill up
+- *Suggested:* the bin gets a limit, a share of the drive, and says when it is large. It never empties itself without a yes
+- The help for `Del` and the page about the bin say what goes where
+
 **42. The Start menu lifts the cat up.** *Steve, 31 Dec 11:53, on the MacBook:* the cat sits on the taskbar above the Start button. He clicks Start, the menu opens, and the cat is hidden behind it. "It doesn't identify with that layer. It would be more fun if it picked the cat up in the air and the cat was on top of the start bar."
 - **The menu lifts it:** when the Start menu opens where the cat is, the cat goes up with it and sits on the menu's top edge. When the menu closes, it falls back to the taskbar, as it does when a window goes away
 - *Read in the source:* `CDTopDraw` in `Classic.HC` draws the cat first and the menu over it, and `Cat.HC` only knows windows as places to stand on (`CatPlace`). So the open menu becomes one more place, and the cat is drawn after it. The submenus too, if that is easy
