@@ -35,6 +35,7 @@ This page has the order. The details are in these documents. Before starting an 
 | [Live ISO and installing](docs/LIVE-ISO-DEPLOYMENT.md) | 23a | Plan |
 | [Separating the processor-specific parts, ARM64](docs/ARCHITECTURE-SEPARATION.md), [editions](MULTI_ARCHITECTURE.md) | After 24 | Proposed |
 | [Drivers](docs/drivers/PLAN.md), [what works on which machine](docs/HARDWARE.md), [VirtualBox](docs/VBOX-SWEEP.md) and [QEMU](docs/QEMU-SWEEP.md) results | Alongside | Kept up to date |
+| [What we keep track of](docs/RECORDS.md) | All | Rule for everything |
 | [Goals](GOALS.md), [names](REBRAND.md), [other people's work](THIRD-PARTY.md) | All | Rules for everything |
 
 ## Priority One: Self-Contained Offline Build (29 December 2026)

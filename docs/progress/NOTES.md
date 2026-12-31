@@ -50,6 +50,12 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **51. A stick image to download for each version.** *Steve, 31 Dec 15:16:* yes, on GitHub's Releases page, and "let's not advertise that page yet." From the first version that passes under the new rule. What goes in, and what is checked before an upload, is in [VERSIONS.md](../VERSIONS.md#an-image-to-download-for-each-version). *15:17:* every version from 0.1.5 on comes with its image and a change log, or it isn't a version. **You keep the change log:** start its "Coming next" part now, and add to it with every merge that people can notice. How it should read is in the same place. **No keys and nothing of Steve's in it, ever.** An upload can't be taken back once someone has it.
 
+**52. Nothing gets lost: one list of all our records.** *Steve, 31 Dec 15:18:* "I don't want to miss anything as we move forward. If we log everything, we can go back and fix it. But if we don't know, then we miss it." The list is [RECORDS.md](../RECORDS.md). It takes a little time now and saves more later, so between two builds is a good moment.
+- **Start KNOWN-PROBLEMS.md** with what is known today: go through these notes, the log and the plans. The jerky trackpad, the stick that won't eject and the attack rounds that failed belong in it
+- **Catch up the ones that stopped:** the change log, SECURITY-TESTS.md with the rounds since 29 December, and HARDWARE.md with what works on the HP and the MacBook now
+- **A line of numbers for each version:** start-up time, memory in use after the start, size of the image, and a few speeds, on both machines and in QEMU
+- Keep the raw results of every full test run
+
 **46. The cat grabs the edge of a window and pulls itself up.** *Steve, 31 Dec 14:57:* from the taskbar to the bottom of a window, "it doesn't do leaping as well. It should jump and grab with its front legs and sometimes swing and scramble and sometimes get purchase quickly. That is an opportunity to have a little bit of extra animation, to have the cat seeking purchase sometimes and establishing a good foothold other times." For fun, after the bigger work. The rest of the cat stays as it is.
 - **The leap:** a crouch, then a real jump in an arc, front legs stretched out to the window's bottom edge
 - **It holds on with its front paws,** the body hanging below. Then one of these, by chance:
