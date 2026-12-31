@@ -599,7 +599,6 @@ System/Kernel/BlkDev/FileSysFAT.HC
 System/Kernel/BlkDev/FileSysISO.HC
 System/Kernel/BlkDev/FileSysRedSea.HC
 System/Kernel/BlkDev/MakeBlkDev.HC
-System/Kernel/BlkDev/SysLog.HC
 System/Kernel/Compress.HC
 System/Kernel/Display.HC
 System/Kernel/EdLite.HC

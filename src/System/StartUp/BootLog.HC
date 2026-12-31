@@ -1,11 +1,11 @@
 //Boot log: runs in the Adam task (via Once.HC) so the writer task lives on.
-//Writes USB log, drives and mouse state to Logs/BootLog.TXT on the USB stick, else on C:
+//Writes USB log, drives, mouse state and the start-up text (never what is in a window: people
+//type there) to Logs/BootLog.TXT on the USB stick, else on C:
 //only (never the NVMe): at boot, then every 10 s, but only when something changed.
 //After boot the BootLog task is the only writer: FAT32 has no journal, and the stick is
 //where we look after a crash, so it is written as rarely as possible and never by two tasks.
 
 U8 *boot_net_txt=NULL;	//Filled in by NetBoot.HC once the network is loaded
-U8 *boot_tails=NULL;	//The windows' text at the start
 U8 *boot_log_last=NULL;	//What was last written, without the uptime line
 U8 *boot_run_msg=NULL;	//Set by a RunOnce.HC (below): its progress, kept in the log
 U8 *boot_pci_txt=NULL;	//PCI devices, made once: what a new machine needs drivers for
@@ -52,40 +52,6 @@ U8 *BootPciTxt()
   return s;
 }
 
-CTask *boot_once_task=NULL;	//The boot shell that runs Once.HC (Once.HC sets it)
-
-U0 BootDocTail(U8 *s,U8 *title,CTask *task)
-{//The end of a task's text: errors from loading the drivers and network land there.
-  I64 n,i,j;
-  U8 *d;
-  if (!task || !TaskValidate(task) || !task->put_doc)
-    return;
-  try {
-    d=DocSave(task->put_doc,&n);
-    i=n-1500;
-    if (i<0) i=0;
-    CatPrint(s,"%s says:\n",title);
-    j=StrLen(s);
-    for (;i<n;i++)
-      if (d[i]=='\n' || d[i]>=32 && d[i]<127)
-	s[j++]=d[i];
-    s[j++]='\n';
-    s[j]=0;
-    Free(d);
-  } catch
-    Fs->catch_except=TRUE;
-}
-
-U0 BootAdamTail(U8 *s)
-{//Every task's window (at most 20): Adam first, then the boot shell and the rest.
-  CTask *t=adam_task;
-  I64 k=0;
-  do {
-    BootDocTail(s,t->task_name,t);
-    t=t->next_task;
-  } while (t!=adam_task && ++k<20);
-}
-
 U0 BootLogSave()
 {
   I64 i,l=UsbLet;
@@ -104,7 +70,7 @@ U0 BootLogSave()
     MemCpy(startup,gr_boot[2],i);
   } else
     startup=StrNew("");
-  s=CAlloc(StrLen(startup)+StrLen(t)+8192+16384+40000);
+  s=CAlloc(StrLen(startup)+StrLen(t)+8192+16384);
   CatPrint(s,"%s\nDrives:\n",t);
   for (i=0;i<26;i++) {
     dv=&blkdev.drvs[i];
@@ -124,13 +90,6 @@ U0 BootLogSave()
     CatPrint(s,"RunOnce: %s\n",boot_run_msg);
   CatPrint(s,"Start-up output:\n%s\n",startup);
   Free(startup);
-  //What people type in their windows isn't the log's business. The other windows only while it
-  //starts, before anybody can type
-  if (!boot_tails) {
-    boot_tails=CAlloc(24*1600);
-    BootAdamTail(boot_tails);
-  }
-  CatPrint(s,"%s",boot_tails);
   if (!boot_pci_txt)
     boot_pci_txt=BootPciTxt;
   CatPrint(s,"%s",boot_pci_txt);

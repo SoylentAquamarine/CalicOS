@@ -19,10 +19,9 @@ Adam("public extern U0 UsbRep();public extern U0 NVKRep();"
       "public extern U8 *UsbLogTxt();public extern I64 UsbLet();"
       "public extern U8 *SysLogTxt();"); //System log. SysLog itself is declared in DocBin.HC
 
-try {
+try
   Adam("ExeFile(\"::/System/StartUp/BootLog.HC\");");
-  Adam("boot_once_task=0x%X;",Fs);
-} catch
+catch
   PutExcept;
 try
   Adam("#include \"::/System/StartUp/SlotWatch\";SlotWatch;");

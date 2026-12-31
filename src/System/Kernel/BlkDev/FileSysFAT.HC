@@ -647,6 +647,32 @@ Bool FAT32ShortenClus(CDrv *dv,I64 c,I64 keep)
   return next!=0;
 }
 
+public Bool DrvRoom(U8 drv_let,I64 blks)
+{//Are this many blocks free? It stops counting when there are enough: on most drives after a moment.
+//A full, large drive takes long, so the drive is free for others in between. TRUE: also if it can't tell.
+  CDrv *dv=Let2Drv(drv_let,FALSE);
+  I64 i=2,j,n;
+  Bool unlock;
+  if (!dv || dv->fs_type!=FSt_FAT32) return TRUE;
+  blks=(blks+dv->spc-1)/dv->spc;
+  j=dv->fis->most_recently_alloced+1;
+  while (i<dv->fat_limit && blks>0) {
+    unlock=FALSE;
+    try {
+      unlock=DrvLock(dv);
+      for (n=0;n<4096 && i<dv->fat_limit && blks>0;n++) {
+	if (!FATDataClus(dv,j)) j=2;
+	if (!FATEntry(dv,j++)) blks--;
+	i++;
+      }
+      if (unlock) DrvUnlock(dv);
+    } catch
+      if (unlock) DrvUnlock(dv);
+    Yield;
+  }
+  return blks<=0;
+}
+
 I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
 {//Check capacity before touching the chain. Never wrap a contiguous run.
   I64 start,j,i,found=0,first=0,next=0x0FFFFFFF;

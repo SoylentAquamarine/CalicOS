@@ -58,6 +58,7 @@
 #include "EdLite"
 #include "BlkDev/MakeBlkDev"
 #include "FunSeg"
+#include "Log"
 #include "KMain"
 
 #exe {KCfgDel(kernel_cfg);};

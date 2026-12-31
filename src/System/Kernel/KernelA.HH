@@ -4112,6 +4112,66 @@ public class CR3Io	//R3S_FRAME: a picture for the program's window, and what goe
   Bool	color;			//The screen shows full color
 };
 
+#help_index "Info;Debugging/Log"
+//The log. See $LK,"LogPut",A="MN:LogPut"$ and docs/LOGGING.md
+#define LL_ERROR	0	//Something failed
+#define LL_WARNING	1	//It went on, but something is wrong
+#define LL_NOTE		2	//Rare and important: start, update, login, a drive in or out
+#define LL_DETAIL	3	//What was found and chosen
+#define LL_DEBUG	4	//For building CalicOS. Skipped at once unless the setting asks for it
+#define LL_NUM		5
+//Who writes. log_part_names in Kernel/Log.HC and lf_part_file in StartUp/LogFiles.HC have the same order
+#define LP_LOADER	0
+#define LP_START	1
+#define LP_KERNEL	2
+#define LP_MEMORY	3
+#define LP_CLOCK	4
+#define LP_SETTINGS	5
+#define LP_LOG		6
+#define LP_USB		7
+#define LP_MOUSE	8
+#define LP_KEYBOARD	9
+#define LP_SCREEN	10
+#define LP_SOUND	11
+#define LP_BATTERY	12
+#define LP_NVME		13
+#define LP_SATA		14
+#define LP_IDE		15
+#define LP_FILES	16
+#define LP_PARTITION	17
+#define LP_EJECT	18
+#define LP_NETCARD	19
+#define LP_NET		20
+#define LP_NAMES	21
+#define LP_SSH		22
+#define LP_FIREWALL	23
+#define LP_INTRUSION	24
+#define LP_PERMISSION	25
+#define LP_UPDATE	26
+#define LP_TRIAL	27
+#define LP_INSTALL	28
+#define LP_DESKTOP	29
+#define LP_COMPILER	30
+#define LP_PROGRAM	31	//Only ring 3 programs, by their system call
+#define LP_CRASH	32
+#define LP_NUM		33
+#define LOGF_MEMORY	0x80	//With the level in memory: never in a file
+#define LOG_TEXT	400	//Letters in a line, at most
+#define LOGR_FIRST	0
+#define LOGR_NEW	1
+#define LOGR_PROG	2
+#define LOG_RINGS	3
+public class CLogLine
+{
+  I64	num,us;		//Its number in this start; microseconds since the start
+  I64	part,level,len,memory;	//memory: about the log's own disk. Not for the files
+  U8	task[TASK_NAME_LEN],text[LOG_TEXT+8];
+};
+public class CLogPos	//How far somebody has read. All 0: from the first line
+{
+  I64	num,lost,gen,at[LOG_RINGS];
+};
+
 public class CR3Net	//R3S_NET
 {
   U8	*buf;

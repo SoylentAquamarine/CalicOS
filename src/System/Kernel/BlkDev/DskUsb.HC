@@ -98,18 +98,17 @@ I64 usb_log_len=0,usb_let=0;
 
 U0 UsbLog(U8 *fmt,...)
 {
-  U8 *buf=StrPrintJoin(NULL,fmt,argc,argv);
-  I64 n=StrLen(buf);
-  if (!usb_log) usb_log=CAlloc(USB_LOG_SIZE);
-  if (usb_log_len+n<USB_LOG_SIZE-1) {
+  U8 buf[LOG_TEXT+8];
+  I64 n=LogFmt(buf,LOG_TEXT+1,fmt,argc,argv);
+  if (!usb_log && GetRFlags&RFLAGG_NORMAL) usb_log=CAlloc(USB_LOG_SIZE);	//Not in an interrupt
+  if (usb_log && usb_log_len+n<USB_LOG_SIZE-1) {
     MemCpy(usb_log+usb_log_len,buf,n);
     usb_log_len+=n;
     usb_log[usb_log_len]=0;
   }
   if (usb_raw) //Start-up only. Afterwards the system log, never the window in front: on the
     RawPrint(0,"%s",buf); //Mac a pulled stick filled the desktop with I/O errors.
-  SysLog("%s",buf);
-  Free(buf);
+  LogPutTxt(LP_USB,LL_DETAIL,Fs->task_name,buf,n);
 }
 
 //HID usage to PS/2 set 1 scan code. 0x100 means an 0xE0 prefix.
