@@ -177,7 +177,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - First the review of the storage code that SQLite waits for (11b). It's the first real test of our SQLite, with data that can be made again
 17. [ ] **Web browser**, simple: text, links, pictures. Runs in ring 3 only (11c).
 18. [ ] **Email.** Needs encryption, because it uses passwords.
-19. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
+19. [ ] **SSH out, and Claude through the laptop.** Claude Code in a tab of the development window too ([DEVELOPMENT.md](docs/DEVELOPMENT.md)). The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
 20. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
 21. **Grow Calico C:** moved up, now item 11a.
 22. [ ] **The Development section.** An editor for Calico C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. For now only the parts made in Calico C: **first one window with tabs, the terminal one of them, basic but usable** (Steve, 30 December 2026). It can start when the standard window has tabs (10). The languages, emulators and tools made in C wait. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
