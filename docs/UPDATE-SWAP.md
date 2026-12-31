@@ -182,6 +182,8 @@ at-most-once boot under that additional fault.
 
 ## How the loader finds everything
 
+**To change** (Steve, 31 December 2026): both go into one folder, `C:/System/SystemA` and `C:/System/SystemB`. Note 29 in [the notes](progress/NOTES.md). Until then:
+
 A is `C:/System` and B is `C:/SystemB`. While B runs, the name `System` in C's root folder means `SystemB`, for every path, `Cd` and `#include`. `SystemA` always means the real folder `System`. A list of C's root folder shows the names as they are on the disk.
 
 **The kernels** are on the loader's own volume: `Kernel.BIN.C` for A, `KernelB.BIN.C` for B. The loader reads them there already.

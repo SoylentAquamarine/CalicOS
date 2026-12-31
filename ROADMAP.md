@@ -279,11 +279,14 @@ Best done before the new video, window and file system code needs a home, becaus
 Described by Steve on 28 December 2026: about as complicated as Windows 95 or 98, with separate users, and Linux's good ideas where they are simpler. No roaming profiles, no domains.
 
 ```
-C:/System      everything CalicOS needs
-    Kernel, Compiler
-    Drivers, Network
-    Libraries     common code that everything else calls
-    Help
+C:/Boot        for a start with an old-style BIOS. Was 0000Boot
+C:/EFI         for a start with UEFI. The name is fixed by the standard
+C:/System      everything CalicOS needs, twice
+    SystemA, SystemB   they take turns: one runs, the other gets the next update. In each:
+        Kernel, Compiler
+        Drivers, Network
+        Libraries     common code that everything else calls
+        Help
 C:/etc         system-wide settings, text files only, as on Linux. Locked: see docs/CONTROL-PANEL.md
 C:/Programs    one folder for each program
 C:/Games       one folder for each game
@@ -302,7 +305,7 @@ C:/Backups     one folder for each backup, named by its date
 
 **The root of the drive stays the same** (Steve, 31 December 2026: "It's just annoying when the root level grows and shrinks through system processes"). The system makes nothing new there while it runs: no backups, no temporary files, no logs. `Backups` is beside `System` and not in it, so an update or a repair of `System` can't damage the way back.
 
-`0000Boot`, `EFI` and the kernel file that the start-up code loads stay where the firmware and loaders expect them.
+**`C:/System/...` in a path still means the system that is running,** so no program has to know which of the two it is (Steve's idea, 31 December 2026, to keep the root tidy; not built yet, see [the notes](docs/progress/NOTES.md)). `EFI` and the kernel files that the start-up code loads stay where the firmware and loaders expect them.
 
 **`C:/System/Libraries`** (Steve, 28 December 2026) is the one place for common code. It is called Libraries and not Shared, because each person has a `Shared` folder for files.
 
