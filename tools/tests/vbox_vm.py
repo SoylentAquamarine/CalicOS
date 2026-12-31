@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """A built image in VirtualBox: python3 -B tools/tests/vbox_vm.py build/calicos-REV.raw [names] [--prepare] [--keep]
 
-Seven machines without a window, two at a time, about five minutes (see MACHINES). Each starts a copy of the image;
+Seven machines without a window, two at a time, about three and a half minutes (see MACHINES). Each starts a copy of the image;
 CalicOS runs checks in it and writes the results to its disk, which are read after the machine is off. The
 mouse and the keyboard are moved and typed from outside. --prepare only makes the disks and starts nothing;
 the next run with the same image uses them. --keep leaves the disks. Logs and pictures: build/vbox/NAME.
 
 VirtualBox and QEMU with KVM can't share this computer: with a qemu-system process running it stops with exit
 code 3, also when one turns up in between. Exit code 0: all passed, 1: something failed, 2: no set-up.
+
+A disk of the test is a file, and CalicOS tells the disk to write everything out after each write. VirtualBox then
+waits for the real disk under the file, 0.05 s and more each time on one with turning plates. So all machines but
+"uefi-one" have VirtualBox leave that out (IgnoreFlushAsync); the line "disk-write" says how long 700 KB took.
+times.txt: when each line of the serial port came, in seconds.
 
 The machines have a VirtualBox folder of their own (build/vbox/home), so the settings and machines of the person
 who runs this are not touched. Network: only NAT. Sound goes nowhere. All machines are called calicos-agent-NAME.
@@ -47,7 +52,7 @@ MACHINES = {
     "bios-sata": ("bios", "sata", 2048, 1, "off and on", {"nic": "Am79C973", "sound": "ac97"}),
     "uefi-nvme": ("efi64", "nvme", 2048, 4, "off and on", {}),
     "bios-4g": ("bios", "sata", 4096, 4, None, {}),
-    "uefi-one": ("efi64", "sata", 2048, 1, None, {"nic": "virtio", "sound": "ac97"}),
+    "uefi-one": ("efi64", "sata", 2048, 1, None, {"nic": "virtio", "sound": "ac97", "flush": True}),
     # The image as it is, as a USB stick, with a USB keyboard and mouse
     "uefi-usb": ("efi64", "usb", 2048, 2, None, {}),
     "bios-nvme": ("bios", "nvme", 2048, 2, None, {}),
@@ -60,14 +65,14 @@ other_vm = threading.Event()
 
 # Loaded in the Adam task while the system starts. The results also go to a file, whole each time.
 BEGIN = checks.PRELUDE.replace("U0 SmSerial(", '''U8 *sm_log=CAlloc(65536),*sm_file="C:/Home/VBox/Log1.TXT";
-Bool sm_again=FALSE;
+Bool sm_again=FALSE,sm_hold=FALSE;	//sm_hold: not to the file now, that can take seconds
 if (FileFind("C:/Home/VBox/Keep.BIN")) {
   sm_again=TRUE;
   sm_file="C:/Home/VBox/Log2.TXT";
 }
 U0 SmSerial(''', 1).replace("  Free(b);\n}", '''  if (StrLen(sm_log)+StrLen(b)<65000) CatPrint(sm_log,"%s",b);
   Free(b);
-  FileWrite(sm_file,sm_log,StrLen(sm_log));
+  if (!sm_hold) FileWrite(sm_file,sm_log,StrLen(sm_log));
 }''', 1) + r'''
 U0 VbSay(U8 *name,Bool ok,U8 *why)
 {
@@ -80,6 +85,12 @@ U0 VbSave(U8 *name,U8 *st)
   FileWrite(f,st,StrLen(st));
   Free(f);
 }
+U0 VbDone()
+{//The host switches off when it reads SAVED, so the results must be on the disk before
+  SmSerial("SMOKE|DONE\n");
+  sm_hold=TRUE;
+  SmSerial("VBOX|SAVED\n");
+}
 U0 VbKept()
 {
   SmBytes("C:/Home/VBox/Keep.BIN",700000,5);
@@ -88,6 +99,7 @@ U0 VbMain(I64)
 {
   I64 i,x,y;
   Bool moved=FALSE,down=FALSE,typed=FALSE;
+  F64 t0;
   U8 *st;
   for (i=0;i<1000 && !desktop_drawn;i++) Sleep(100);
   Sleep(2500);
@@ -99,15 +111,17 @@ U0 VbMain(I64)
   VbSave("Adam",st);
   Free(st);
   VbSay("desktop-says-ready",desktop_drawn,"not drawn");
+  x=ms.pos.x;	//Before the host is told: it begins at once
+  y=ms.pos.y;
+  sm_hold=!sm_again;
   SmSerial("VBOX|DESKTOP\n");
   if (sm_again) {
     SmRun("kept-after-restart",&VbKept);
-    SmSerial("SMOKE|DONE\n");
+    VbDone;
     return;
   }
-  x=ms.pos.x;
-  y=ms.pos.y;
-  for (i=0;i<4500 && !typed;i++) {	//The host moves the mouse, clicks and types now
+  t0=tS;
+  for (i=0;tS-t0<45 && !typed;i++) {	//The host moves the mouse, clicks and types now
     if (AbsI64(ms.pos.x-x)>20 && AbsI64(ms.pos.y-y)>20) moved=TRUE;
     if (ms.lb && !down) {
       down=TRUE;
@@ -116,6 +130,8 @@ U0 VbMain(I64)
     if (!(i%50)) typed=FileFind("C:/Home/VBox/Typed.TXT");
     Sleep(10);
   }
+  sm_hold=FALSE;
+  SmSerial("VBOX|LOOKED|%d times in %d ms, pointer from %d,%d to %d,%d\n",i,ToI64((tS-t0)*1000),x,y,ms.pos.x,ms.pos.y);
   VbSay("mouse-moves",moved,"the pointer stayed where it was");
   VbSay("mouse-button",down,"no click arrived");
   VbSay("keyboard",typed,"what was typed into a terminal didn't arrive");
@@ -171,7 +187,7 @@ MEMORY = r'''
   if (sys_high_bp) high=sys_high_bp->alloced_u8s>>20;
   SmSerial("VBOX|MEM|%d %d\n",sys_code_bp->alloced_u8s>>20,high);
 '''
-KEEP = 'SmPut("C:/Home/VBox/Keep.BIN",700000,5);\n  SmBytes("C:/Home/VBox/Keep.BIN",700000,5);'
+KEEP = 'F64 t0=tS;\n  SmPut("C:/Home/VBox/Keep.BIN",700000,5);\n  SmSerial("VBOX|DISK|700 KB in %d ms\\n",ToI64((tS-t0)*1000));\n  SmBytes("C:/Home/VBox/Keep.BIN",700000,5);'
 FULL = [("efi-hello", checks.EFI_HELLO), ("efi-reject", checks.EFI_REJECT), ("window-title", checks.TITLE),
         ("text-in-front", checks.TEXT_FRONT), ("console", checks.CONSOLE), ("fat-names", checks.FAT_NAMES),
         ("fat-read-fails", checks.FAT_READ_FAILS), ("percent-names", checks.PERCENT_NAMES),
@@ -200,9 +216,9 @@ def guest_run(name):
     if full:
         out.append('#include "::/System/Ring3/R3Test"\nR3TestEvery;\nU8 *r3_txt=DocSave(DocPut);\n'
                    'FileWrite("::/Home/R3/OLD.TXT",r3_txt,StrLen(r3_txt));\nSmSerial("VBOX|MEMTEST\\n");\n'
-                   '#include "::/Home/TestMem"\nI64 vb_i;\n'
+                   'Adam("#include \\"::/Home/TestMem\\";");\nI64 vb_i;\n'
                    'for (vb_i=0;vb_i<120 && !FileFind("::/Logs/Mem.TXT");vb_i++) Sleep(500);\nSleep(500);\n')
-    out.append('SmSerial("SMOKE|DONE\\n");\n')
+    out.append("VbDone;\n")
     if MACHINES[name][4] == "Reboot":
         out.append("Sleep(1500);\nReboot;\n")
     return "".join(out) + ";\n"
@@ -291,9 +307,14 @@ class Machine:
         vbox("storagectl", self.name, "--name", "Disk", *kind)
         vbox("storageattach", self.name, "--storagectl", "Disk", "--port", 0, "--device", 0, "--type", "hdd",
              "--medium", vdi)
+        if disk != "usb" and not extra.get("flush"):
+            device = {"sata": "ahci", "nvme": "nvme"}[disk]
+            for kind in ("IgnoreFlush", "IgnoreFlushAsync"):    # VirtualBox itself leaves out only the first
+                vbox("setextradata", self.name, f"VBoxInternal/Devices/{device}/0/LUN#0/Config/{kind}", 1)
 
     def start(self):
         self.starts += 1
+        self.began, self.noted = time.monotonic(), 0
         self.port = self.folder / f"serial{self.starts}.txt"
         self.port.unlink(missing_ok=True)
         vbox("modifyvm", self.name, "--uart1", "0x3F8", 4, "--uart-mode1", "file", self.port)
@@ -349,24 +370,36 @@ class Machine:
 
     def remove(self):
         self.off()
+        for log in (self.folder / "vm").glob("*/Logs/VBox.log"):
+            shutil.copyfile(log, self.folder / "VBox.log")
+        # First the disk out of the machine: --delete deletes what is in it, and C: is still to be checked
+        vbox("storageattach", self.name, "--storagectl", "Disk", "--port", 0, "--device", 0, "--type", "hdd",
+             "--medium", "none")
+        vbox("closemedium", "disk", self.vdi, ok=False)
         vbox("unregistervm", self.name, "--delete")
 
 
 def wait(vm, seconds, text, times=1, quiet=None):
     """'' once TEXT came over the serial port, else why not. quiet: seconds without anything new."""
     began = changed = looked = time.monotonic()
-    size = 0
+    size = vm.noted
     while True:
         said = vm.serial()
-        if said.count(text) >= times:
-            return ""
         now = time.monotonic()
         if len(said) != size:
+            with (vm.folder / "times.txt").open("a", encoding="latin-1") as f:
+                f.writelines(f"{now - vm.began:6.1f} {line}\n" for line in said[size:].splitlines() if "|" in line)
             size, changed = len(said), now
+            vm.noted = size
+        if said.count(text) >= times:
+            return ""
         if stop.is_set():
             return "interrupted"
-        if now - began > seconds or quiet and now - changed > quiet:
-            return f"nothing more came after {now - began:.0f} s"
+        last = ([x for x in said.splitlines() if "|" in x] or ["nothing"])[-1][:80]
+        if quiet and now - changed > quiet:
+            return f"it stands still: nothing came for {quiet} s after '{last}'"
+        if now - began > seconds:
+            return f"not finished after {seconds} s; the last line came {now - changed:.0f} s before: '{last}'"
         if now - looked > 3:
             looked = now
             if qemu_runs():
@@ -380,7 +413,8 @@ def wait(vm, seconds, text, times=1, quiet=None):
 
 def by_hand(vm):
     """Click Start with the mouse, choose Terminal with the keys, type a command. '' or why the mouse can't be tried."""
-    why = vm.mouse(*["-90 60 0"]*8, *["10 -5 0"]*4, *["0 0 1"]*8, "0 0 0")
+    # Fast into the corner, a rest, then slowly: a slow step is one pixel, a fast one more, and the button is small
+    why = vm.mouse(*["-90 60 0"]*10, *["0 0 0"]*15, *["2 -1 0"]*15, *["0 0 0"]*5, *["0 0 1"]*8, "0 0 0")
     if not why:
         wait(vm, 4, "VBOX|CLICK")
     time.sleep(0.7)
@@ -394,6 +428,32 @@ def by_hand(vm):
     return why
 
 
+def start_up_errors(text):
+    """The lines that report an error. Not one: a name with ERROR in it (BS_ERROR), and the place that the compiler
+    adds to a warning: LexWarn writes it with AdamErr, so 'ERROR: file,line' and nothing else follows the warning."""
+    place = re.compile(r"(WARNING:.*?)(?:\$[A-Z]+(?:,\d+)?\$)*ERROR:(?:\$[A-Z]+(?:,\d+)?\$)*\s*[A-Z:]*:?/[^\s,$]+,\d+\s*$")
+    return [x for x in text.splitlines()
+            if re.search(r"Compile error|(?<![A-Za-z_])ERROR(?![A-Za-z_])|Except:|FAILED|Fault", place.sub(r"\1", x))]
+
+
+def memory_filled(said, memory):
+    """The numbers of mem_vm.py's task, with the limits mem_vm.py has for 4 GB."""
+    got = [int(x) for x in said.split()]
+    if len(got) != 20:
+        return "FAIL", f"{len(got)} numbers and not 20" if got else "no result"
+    drawn, pool, count, past, bad, windows, moved, high, pieces, below, high_bad, cache, r3, r3_bad, whole, \
+        back, again, over, lost, join_us = got
+    wrong = [what for what, is_so in (
+        ("no desktop", not drawn), ("too few pieces", count < 300), ("damaged below 2 GB", bad),
+        ("size below 2 GB", not 1900 < pool >> 20 < 2048), ("windows for devices", not 8 <= windows <= 16),
+        ("memory moved", moved), ("too little above 2 GB", high < memory - 2200 or pieces*32 < high*0.7),
+        ("pieces in the wrong half", below), ("damaged above 2 GB", high_bad), ("place of the disk cache", cache < 2048),
+        ("ring 3 got too little", r3 < 8), ("damaged in ring 3", r3_bad), ("freed pieces not joined", not whole),
+        ("a refused request isn't given back", (back, again, over) != (1, 1, 1) or lost > 8)) if is_so]
+    text = f"{pool >> 20} + {high} MB, {bad + high_bad} damaged, {windows} windows, ring 3 got {r3} x 128 MB, joining {join_us} us"
+    return "FAIL" if wrong else "PASS", (", ".join(wrong) + ": " if wrong else "") + text
+
+
 def judge(vm, name, rows):
     """What the guest wrote to its disk. The machine is off."""
     _, _, memory, _, again, extra = MACHINES[name]
@@ -402,11 +462,12 @@ def judge(vm, name, rows):
     results, info = {}, {}
     for text in log:
         results.update(smoke.parse(text)[1])
-        info.update(m.groups() for m in re.finditer(r"^VBOX\|(NET|SOUND|MEM)\|(.*)$", text, re.M))
+        info.update(m.groups() for m in re.finditer(r"^VBOX\|(NET|SOUND|MEM|DISK|LOOKED)\|(.*)$", text, re.M))
     names = ["desktop-says-ready", "mouse-moves", "mouse-button", "keyboard"] + [n for n, _ in guest_checks(name)]
     for n in names + ["kept-after-restart"]*bool(again):
         ok, why = results.get(n, (False, "no result"))
-        detail = {"network": info.get("NET", ""), "sound": info.get("SOUND", "")}.get(n, "")
+        detail = {"network": info.get("NET", ""), "sound": info.get("SOUND", ""), "disk-write": info.get("DISK", ""),
+                  "mouse-moves": info.get("LOOKED", "")}.get(n, "")
         if n == "memory-size" and ok:
             low, high = map(int, info["MEM"].split())
             ok = low >= memory*0.4 if memory < 4096 else low >= 1800 and high >= 1000
@@ -417,7 +478,7 @@ def judge(vm, name, rows):
         rows.append(("disk-from-outside", "PASS" if whole else "FAIL", "" if whole else "Keep.BIN is wrong"))
     said = b"\n".join(vm.read(DIR + f"{kind}{i}.TXT") for i in (1, 2) for kind in ("Sys", "Boot", "Adam"))
     (vm.folder / "startup.txt").write_bytes(said)
-    bad = [x for x in said.decode("latin-1").splitlines() if re.search(r"Compile error|ERROR|Except:|FAILED|Fault", x)]
+    bad = start_up_errors(said.decode("latin-1"))
     rows.append(("no-start-up-errors", "FAIL" if bad or len(said) < 1000 else "PASS",
                  bad[0].strip()[:150] if bad else "" if len(said) >= 1000 else "the start-up output is missing"))
     wrong, cases = [], list(ring3_vm.CASES) if extra.get("full") else SOME_R3
@@ -435,16 +496,7 @@ def judge(vm, name, rows):
         (vm.folder / "ring3-machine-code.txt").write_text(old)
         rows.append(("ring3-machine-code", "PASS" if "every test done" in old and "FAIL" not in old else "FAIL",
                      f"{old.count(' ok ')} tests"))
-        got = [int(x) for x in vm.read("::/Logs/Mem.TXT").split()]
-        if len(got) != 15:
-            rows.append(("memory-filled", "FAIL", "no result"))
-            return
-        # The limits of mem_vm.py
-        drawn, pool, count, past, bad, windows, moved, high, pieces, below, high_bad, cache, r3, r3_bad, whole = got
-        ok = drawn and count >= 300 and not (bad or moved or below or high_bad or r3_bad) and 8 <= windows <= 16 \
-            and high >= memory - 2200 and cache >= 2048 and pieces*32 >= high*0.7 and r3 >= 8 and whole
-        rows.append(("memory-filled", "PASS" if ok else "FAIL",
-                     f"{pool >> 20} + {high} MB, {bad + high_bad} damaged, {windows} windows, ring 3 got {r3} x 128 MB"))
+        rows.append(("memory-filled", *memory_filled(vm.read("::/Logs/Mem.TXT"), memory)))
 
 
 def test(image, name, folder, results):
@@ -471,17 +523,17 @@ def test(image, name, folder, results):
             return
         rows.append(("desktop-picture", "PASS" if im and is_desktop(im) else "FAIL", "" if im else "no picture"))
         cant = by_hand(vm)
-        why = wait(vm, 170, "SMOKE|DONE", quiet=70)
+        why = wait(vm, 170, "VBOX|SAVED", quiet=70)
         if why:
             vm.picture("end")
             rows.append(("checks-finished", "FAIL", why))
         elif again:
             if again == "Reboot":
-                why = wait(vm, 100, "SMOKE|DONE", 2)
+                why = wait(vm, 100, "VBOX|SAVED", 2)
             else:
                 vm.off()
                 vm.start()
-                why = wait(vm, 100, "SMOKE|DONE")
+                why = wait(vm, 100, "VBOX|SAVED")
             im = vm.picture("desktop-again")
             rows.append((f"restart ({again})", "FAIL" if why or not im or not is_desktop(im) else "PASS", why))
         vm.off()
@@ -510,7 +562,9 @@ def fat_errors(path, start):
         g.write(f.read(307200*512))
     r = subprocess.run(["fsck.fat", "-n", str(part)], capture_output=True, text=True)
     part.unlink()
-    return "" if not r.returncode else " / ".join(r.stdout.splitlines()[1:4])
+    # The boot sector's copy differs in the built image too, and that alone isn't an error for fsck.fat
+    said = re.sub(r"There are differences between boot sector.*?Not automatically fixing this\.\n", "", r.stdout, flags=re.S)
+    return "" if not r.returncode else " / ".join(said.splitlines()[1:6]) or "fsck.fat found something"
 
 
 def clean():
@@ -600,6 +654,7 @@ def main():
                 print(f"FAIL {name}: the file system on C: {why}")
             elif len(rows) > 1:
                 rows.append(("file-system", "PASS", ""))
+                print(f"PASS {name}: the file system on C:")
     finally:
         if not prepare:
             if "--keep" not in flags:
