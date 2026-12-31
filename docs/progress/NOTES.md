@@ -22,7 +22,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - Save the log from before the restart: the pointer is stuck right now, and that shows why
 - *Suggested to look at afterwards:* does the pointer move (the trackpad repair), do the cats stay until the desktop (13), is the desktop clean (5, 7), is the date under the clock (8). What only he can see, ask him
 - If the rules here or something in the way mean you need to hear it from him directly, ask him at once instead of waiting
-- *State, 20:28:* updated 20:17, trackpad repaired 20:27, both with Steve's yes in this chat. The pointer moves; waiting for his word on clicks and on the cats at start-up. Two-finger scrolling doesn't work yet
+- *State, 20:30:* updated 20:17, trackpad repaired 20:27. Steve: "mouse clicks ok i never saw splash screen". No cats because the MacBook still has the start-up loader of 28 Dec, from before there was a picture. The new loader has never run on Apple's firmware, so first a try from the stick; waiting for Steve's yes. Two-finger scrolling: next kernel tries three ways
 
 **18. Any standard virtual machine.** *Steve, 30 Dec 20:01:* all the VMware drivers, and "I want anybody to be able to plug this USB stick into any type of VM and have it function", with standard settings. Plan and order in [VIRTUAL-MACHINES.md](../VIRTUAL-MACHINES.md). ES1371 sound and the free mouse pointer are good side jobs: small, and QEMU can test the pointer. After the MacBook and the desktop work.
 

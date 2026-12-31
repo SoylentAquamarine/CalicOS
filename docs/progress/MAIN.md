@@ -16,6 +16,9 @@
 
 ## Log
 
+**30 Dec, 20:30. MacBook: clicks work; no cats at start-up** (Steve). The loader draws the cats, and the MacBook's is from 28 Dec 05:14, before the picture was added on 29 Dec. **Update now** needs the new loader as well. If a new loader fails, the MacBook doesn't start, so it gets tried from a stick first.
+- *A mistake caught before it ran:* the next trackpad version would have cut the keyboard's messages short and killed the keyboard
+
 **30 Dec, 20:28. The MacBook's pointer moves again.** New kernel installed with Steve's second yes, restarted 20:27. The pointer moved across the screen while Steve tried it. 25 of 25 start-up checks and UEFI in QEMU, which has no such trackpad. In main.
 - *The cause was right:* a message was waiting on the mouse channel. Read now, and the movements come from there
 - *Not solved:* the switch to touch mode still has no effect, even with nothing waiting. After five tries the pad stays a plain mouse: moving and pressing, no two-finger scrolling
