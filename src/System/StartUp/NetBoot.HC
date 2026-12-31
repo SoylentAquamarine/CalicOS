@@ -17,6 +17,11 @@ try	//Settings > Updates. After SSH, which loads the same arithmetic.
 catch
   Fs->catch_except=TRUE;
 
+try	//The SSH client: Ssh("user@address"); After the two above
+  ExeFile("::/System/Network/Ssh/MakeSshOut.HC");
+catch
+  Fs->catch_except=TRUE;
+
 U8 *boot_net_first="Network: starting\n";
 
 U0 NetBootNote()
