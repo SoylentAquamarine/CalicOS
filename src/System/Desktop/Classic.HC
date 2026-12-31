@@ -1171,7 +1171,9 @@ U0 CDTopDraw(CDC *d)
     return;
   }
   cat_lift=FALSE;
-  lift=cdMenu && !desk_side && CatLift(SMX,SMX+SM_W-8,SMTop);
+  lift=FALSE;
+  if (cdMenu && !desk_side)	//In an assignment both sides of && would run
+    lift=CatLift(SMX,SMX+SM_W-8,SMTop);
   if (!lift) CatDraw(d);
   if (cdTop) CDPanels(wmTopTask,d);
   if (cdMenu) SMDraw(d);
