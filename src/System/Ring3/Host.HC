@@ -871,7 +871,8 @@ I64 R3Line(CR3Proc *p)
     Fs->cmp_type=RT_I0;
     dir=StrNew(w->cwd);
     Fs->cmp_keep=p->kstk;	//See CmpDeep
-    i=!end && *line && !R3MakeLine(line,dir,out);
+    i=FALSE;
+    if (!end && *line && !R3MakeLine(line,dir,out)) i=TRUE;	//As a value && would be a plain "and"
     Fs->cmp_keep=TRUE;
     if (i) {
       res=R3LoadMore(p,bin);

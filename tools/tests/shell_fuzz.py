@@ -86,6 +86,29 @@ Rec(50);
 #include "Part"
 return 5;
 break;
+#define CIR CIR
+CIR;
+#define CI2 1+CI2
+CI2;
+#define CI3 CI3+1
+CI3;
+union Un {I64 a,b,c,d,e,f,g,h;}; Un un={1,2,3,4,5,6,7,8};
+class Sm {I64 a,b,c; $$=0; U8 d;}; Sm sm={1,2,3,4};
+class Lg {$$=5000; }; Lg lg=5;
+class Ng {$$=-5000; I64 x;}; Ng ng={5};
+I64 wr[0x2000000000000000][8]={1,2,3,4,5,6,7,8};
+I64 w2[4000000000000];
+class Wc {U8 x[0x4000000000000000]; U8 y[0x4000000000000000];}; Wc wc[4]={1,2,3};
+U8 st5[3]="longer than three";
+I64 ar3[2]={1,2,3,4,5,6,7,8,9};
+extern class Ca; class Cb:Ca {I64 x;}; class Ca:Cb {I64 y;}; Ca ca; ca.zz;
+class Cs:Cs {I64 y;}; Cs cs; cs.zz;
+switch (1) {case 0...0x7FFFFFFFFFFFFFFF: 1;}
+switch (1) {case -9223372036854775807...9223372036854775807: 1;}
+asm {ALIGN 0x100000000000,0}
+asm {DU8 0x100000000000 DUP(0);}
+Uses(Uses(Uses(Uses(Uses(1)))));
+{{{{{{{{{{1;}}}}}}}}}}
 '''.strip().splitlines()
 SKIP = re.compile(r"Del\(|Copy\(|Move\(|FileWrite|while|goto|\bdo\b|exit|Sleep|Get|Press|Deep|Again", re.I)
 TOKENS = """( ) [ ] { } ; , . -> :: : = == += ++ -- & && | || ^ ! ~ * / % ` << >> < > ... " ' \\ # $$ @ ? 0 1 -1 5 0x7FFFFFFF
@@ -119,12 +142,12 @@ def made(rng, count):
             elif how == 6:
                 parts += [" "] + re.findall(r"\w+|\s+|[^\w\s]", rng.choice(base))
             elif how == 7:
-                parts.insert(k, rng.choice("([{*&-!~") * rng.choice((3, 40, 300)))
+                parts.insert(k, rng.choice(("(", "[", "{", "*", "&", "-", "!", "~", "Uses(", "if (1) ", "{{", "sizeof(", "one.next->", "I64 (*", "((", "1+(", "union {")) * rng.choice((3, 40, 300, 3000)))
             else:
                 parts[k] = chr(rng.choice((1, 2, 5, 9, 27, 36, 92, 127, 128, 200, 255)))
             line = "".join(parts)
         if not SKIP.search(line) and "\n" not in line and line.strip() and "for" not in line:
-            res.append(line[:1500])
+            res.append(line[:20000])
     return res
 
 

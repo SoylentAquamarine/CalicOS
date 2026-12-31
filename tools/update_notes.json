@@ -554,6 +554,7 @@
   "System/Compiler/BackLib.HC.Z": {"what": "Writes individual pieces of the finished machine instructions"},
   "System/Compiler/CExcept.HC.Z": {"what": "Shows which part of a program caused a compilation error"},
   "System/Compiler/CExts.HC.Z": {"what": "Connects the compiler to document and system tools"},
+  "System/Compiler/CGuard.HC": {"what": "Keeps odd source text from overwriting memory while it is compiled"},
   "System/Compiler/CHash.HC.Z": {"what": "Records where named parts of a program end up"},
   "System/Compiler/CInit.HC.Z": {"what": "Sets up the types of data Calico C recognises"},
   "System/Compiler/CMain.HC.Z": {"what": "Turns Calico C statements into runnable instructions"},
