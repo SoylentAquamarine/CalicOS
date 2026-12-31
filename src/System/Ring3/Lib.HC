@@ -34,6 +34,7 @@ CDate local_time_offset;
 CTask *adam_task;
 CMsStateGlbls ms;
 CKbdStateGlbls kbd;
+CCPU r3_cpu;	//Gs in a program: it sees one processor, number 0
 CCntsGlbls cnts;
 CTextGlbls text;
 CTask *sys_winmgr_task,*sys_task_being_scrn_updated;

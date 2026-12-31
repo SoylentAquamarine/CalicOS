@@ -81,16 +81,15 @@ U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
 }
 
 Bool r3_in_picture=FALSE;
-U0 R3TextBase(CDC *dc)
-{//Letters that draw_it put in gr.text_base. Like the system: used once, then cleared
+U0 R3TextBase(CDC *dc,I64 empty)
+{//Letters that draw_it put in gr.text_base. A cell that is still empty was left alone
   U32 *src=gr.text_base;
   I64 row,col,ch,c=dc->color;
   U8 st[2];
   st[1]=0;
   for (row=0;row<TEXT_ROWS;row++)
     for (col=0;col<TEXT_COLS;col++,src++)
-      if (ch=*src) {
-	*src=0;
+      if ((ch=*src)!=empty) {
 	if (ch&ATTRF_INVERT) ch=ch&0xFF|(ch>>8&15)<<12|(ch>>12&15)<<8;
 	dc->color=ch>>12&15;
 	GrRect(dc,col*FONT_WIDTH,row*FONT_HEIGHT,FONT_WIDTH,FONT_HEIGHT);
@@ -105,7 +104,7 @@ U0 R3Picture(Bool nowait)
 {//Show what was drawn. The picture that stays (gr.dc) lies over the one draw_it makes each time
   CDC *dc;
   U8 *src,*dst;
-  I64 x,y,w,h;
+  I64 x,y,w,h,bg=adam_task->text_attr>>4&15,empty=bg<<12;
   if (r3_in_picture) return;	//draw_it waits for something
   r3_in_picture=TRUE;
   if (!r3_io.win_w) R3State;	//The first time: how large is the window?
@@ -113,16 +112,18 @@ U0 R3Picture(Bool nowait)
   h=MinI64(r3_io.win_h,GR_HEIGHT);
   if (fp_r3_odes) (*fp_r3_odes)();
   if (adam_task->draw_it) {
-    DCFill(gr.dc2);
+    DCFill(gr.dc2,bg);	//A game may look at what is there: the window's color, as in the system
+    MemSetU32(gr.text_base,empty,TEXT_ROWS*TEXT_COLS);
     dc=DCAlias(gr.dc2,adam_task);
     (*adam_task->draw_it)(adam_task,dc);
-    R3TextBase(dc);
+    R3TextBase(dc,empty);
     DCDel(dc);
     for (y=0;y<h;y++) {
       src=gr.dc->body+y*gr.dc->width_internal;
       dst=gr.dc2->body+y*gr.dc2->width_internal;
       for (x=0;x<w;x++,src++,dst++)
 	if (*src!=TRANSPARENT) *dst=*src;
+	else if (*dst==bg) *dst=TRANSPARENT;	//The window's text shows through
     }
     dc=gr.dc2;
   } else
