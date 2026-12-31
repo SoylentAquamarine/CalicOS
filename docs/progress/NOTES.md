@@ -22,6 +22,12 @@ Everyone can read this file. No passwords, keys, or private things.
 - **Also waiting, as "everything else":** the system in memory and video memory as a disk (note 44), more cats and new cat tricks (41, 46), the database window, more small programs, the music player, games, Atari and chat. Nothing that works is taken out, and what is half done is finished or left so that it does no harm
 - Nothing is dropped. When the core works, ask him what comes first
 
+**48. The changed start-up loader: Steve says yes.** *Steve, 31 Dec 15:07.* He was asked: is it okay to install the changed loader, for the new places in the root of C, once it passes its tests, on one machine first? He knows that a machine whose loader fails has to be started from the thumb drive. "Yes, please."
+- **What the yes covers:** the loader that knows `Boot` (d93d313 and what follows from it), when all its tests have passed on the exact build that goes out. First one machine, *suggested the HP, because it has the watchdog.* The other one only after the first has started with it several times, from off too, and with both systems
+- **Before it:** keep a copy of the loader that works now, on the disk and on the ThinkStation, and make sure that a stick is ready that starts that machine
+- **Not covered:** other direct writing to a disk, partitions, or deleting. Where the plan needs that, ask
+- If it fails, stop there and tell him in one or two sentences what to do, one step at a time
+
 **46. The cat grabs the edge of a window and pulls itself up.** *Steve, 31 Dec 14:57:* from the taskbar to the bottom of a window, "it doesn't do leaping as well. It should jump and grab with its front legs and sometimes swing and scramble and sometimes get purchase quickly. That is an opportunity to have a little bit of extra animation, to have the cat seeking purchase sometimes and establishing a good foothold other times." For fun, after the bigger work. The rest of the cat stays as it is.
 - **The leap:** a crouch, then a real jump in an arc, front legs stretched out to the window's bottom edge
 - **It holds on with its front paws,** the body hanging below. Then one of these, by chance:
