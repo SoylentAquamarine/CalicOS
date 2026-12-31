@@ -4,6 +4,8 @@ Steve's direction, 28 December 2026: everyday basics like Windows 95 or KDE. A S
 
 Built with the shared toolkit, in the [standard window](WINDOW-STYLE.md).
 
+**Since 31 December 2026: how the pages look and how they are made is in [CALML.md](CALML.md).** Where the two differ, that one counts.
+
 ## Order
 
 Steve's order, 28 December 2026. Each step needs the one before it:
@@ -58,6 +60,7 @@ When Steve is happy with this one, the others follow its pattern.
 | Programs | What is installed, remove |
 | Disks | Space, check, format |
 | Task manager | Programs, services, cores, memory |
+| RAM disk | How large drive B is, or off ([CALML.md](CALML.md#the-ram-disk-page)) |
 | Hardware | Every device and its driver |
 | Power | Restart, switch off, sleep later |
 | About | Version, memory, processor |

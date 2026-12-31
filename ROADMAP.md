@@ -23,6 +23,7 @@ This page has the order. The details are in these documents. Before starting an 
 | [UEFI loader in Calico C](docs/CALICO-C-UEFI.md), its tests [M1](docs/CALICO-C-M1.md), [M2](docs/CALICO-C-M2.md) and [M3](docs/CALICO-C-M3.md), [compiler changelog](docs/CALICO-C-CHANGELOG.md) | 11a | M1 to M3 work in QEMU |
 | [SQLite in Calico C](docs/SQLITE-PORT.md) | 11b | Last of 18 steps running, on its own branch ([progress](docs/progress/SQLITE.md)) |
 | [Control Panel and settings files](docs/CONTROL-PANEL.md) | 12, 15 | Settings files moved, the rest not started |
+| [CalML and the new Control Panel](docs/CALML.md) | 16b | Planned |
 | [IPv4 upgrade](docs/IPV4-UPGRADE.md) | 15a | Approved 29 December 2026. Not started |
 | [Development section](docs/DEVELOPMENT.md) | 22 | Plan. The parts made in C wait |
 | [Python in Calico C](docs/PYTHON-INTERPRETER.md) | 22a | Plan |
@@ -144,7 +145,8 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 13. [ ] **Accounts and a login screen.** Two levels, administrator and user (Steve, 30 December 2026). Accounts are kept in text files in `C:/etc` and managed in [Control Panel > Users](docs/PROTECTION.md#managing-the-accounts). Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real (11c). The encryption for the store must be in Calico C too: Monocypher, named in the plan, is C. See [docs/PROTECTION.md](docs/PROTECTION.md).
 13a. [ ] **Drive encryption, TPM and key backup** (Steve, 30 December 2026). USB sticks first, the start-up drive last. A TPM driver, tested in QEMU with a software TPM. A Control Panel page. The keys can be backed up on an encrypted USB stick. Shares its password code with accounts (13); sticks can start before the login screen is done. Simple at first. See [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
 14. [ ] **The desktop.** The biggest part, and where Steve wants to work hands-on, so the foundations above come first. See [The desktop we want](#the-desktop-we-want) and [docs/VIDEO.md](docs/VIDEO.md).
-15. [ ] **Control Panel applets.** A window with real controls for every setting that is in `C:/etc`, all listed in the Control Panel. The mouse first. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md).
+15. [ ] **Control Panel applets. How they are made, and when: see 16b.** A window with real controls for every setting that is in `C:/etc`, all listed in the Control Panel. The mouse first. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md).
+15c. [ ] **A pointer that goes where the finger goes** (Steve, 31 December 2026: "I go back and forth over and over"). Drawn by itself and at least 60 times a second, exact when slow, quick when fast, for trackpads and mice. **Part of the core system, before 16b.** Details in [the notes](docs/progress/NOTES.md).
 15a. [ ] **IPv4 upgrade.** Approved by Steve, 29 December 2026. Phase 1 (broken-up packets, limits on memory) is done before the browser (17). Phases 2 and 3 follow. Phase 4 stays optional and for later, except WireGuard, which is its own item (15b). **Changed by Steve, 30 December 2026: it starts with translating [lwIP](docs/IPV4-UPGRADE.md#translating-lwip) into Calico C, in place of our own TCP**, and every packet reader is tested with millions of damaged packets. See [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md).
 15b. [ ] **WireGuard, a VPN** (Steve, 30 December 2026), in Calico C, off until someone turns it on. After phase 1 of the IPv4 upgrade; phases 2 and 3 aren't needed for it, because it runs over UDP. A modern, small VPN protocol, and most of its encryption is already in our SSH server. It needs no TLS. Steps in [docs/IPV4-UPGRADE.md](docs/IPV4-UPGRADE.md#wireguard).
 16. [ ] **Encryption (TLS)**, in Calico C, because borrowed C is paused. The browser, email and Claude directly from CalicOS (17, 18, 20) need it. **Its design needs Steve's yes.** Suggested: translate a small, proven library instead of inventing one, reuse the encryption already written for our SSH server, and have it reviewed and attacked before it carries a password. Candidates to translate are in [THIRD-PARTY.md](THIRD-PARTY.md).
@@ -154,6 +156,7 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] The old games are changed one at a time, and play as before. They are the showcase for the new platform. **36 of the 37 games run in ring 3 in QEMU, 31 December 2026; To The Front compiles its computer players while it runs, so it waits for the compiler in ring 3** ([how](docs/ring3/README.md#programs-in-calico-c)). Not tried on the HP and the MacBook yet
    - [ ] The programs in `C:/Programs`. Eyes, Logic, Span, Strut and TimeClock run in ring 3 since 31 December 2026, with a folder of their own for files. Left: Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary
    - [ ] Then ring 0 is closed to applications. One that hasn't been changed by then doesn't start, and says why
+16b. [ ] **The Control Panel in real windows, and CalML** (Steve, 31 December 2026). **The last part of the core system,** before the browser, the development section and the games. A window with large icons like Windows 95, and behind each icon a proper gray window with sliders, check boxes and tabs instead of a text page. The look to aim for is KDE around 2002 in its Windows 95 style. What is in a window is written in a small text language of our own, **CalML**, and the controls only change the text files in `C:/etc`. The RAM disk gets a page too. It brings 10, 12 and 15 together. Plan, language and steps: [docs/CALML.md](docs/CALML.md).
 17. [ ] **Web browser**, simple: text, links, pictures. Runs in ring 3 only (11c).
 18. [ ] **Email.** Needs encryption, because it uses passwords.
 19. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
@@ -294,7 +297,10 @@ C:/Users
         Profile.TXT   name, picture and basic preferences
 C:/Logs        start-up log, crash reports
 C:/Temp        emptied at every start
+C:/Backups     one folder for each backup, named by its date
 ```
+
+**The root of the drive stays the same** (Steve, 31 December 2026: "It's just annoying when the root level grows and shrinks through system processes"). The system makes nothing new there while it runs: no backups, no temporary files, no logs. `Backups` is beside `System` and not in it, so an update or a repair of `System` can't damage the way back.
 
 `0000Boot`, `EFI` and the kernel file that the start-up code loads stay where the firmware and loaders expect them.
 

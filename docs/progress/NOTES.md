@@ -1,6 +1,6 @@
 # Notes to Claude Code
 
-Steve also talks about CalicOS with Claude in another chat, by voice: the **planning chat**. It writes plans, and it can't reach the coding session. So it leaves notes here. Set up by Steve, 30 December 2026.
+Steve also talks about CalicOS with Claude in another chat, by voice: the **planning chat**. It writes plans, and it can't reach the coding session. **It plans, Claude Code does the work** (Steve, 31 December 2026): it changes only plans and these notes, never the source or the web page. So it leaves notes here. Set up by Steve, 30 December 2026.
 
 **For the overseeing Claude Code session on the ThinkStation:**
 
@@ -15,6 +15,57 @@ Steve also talks about CalicOS with Claude in another chat, by voice: the **plan
 Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
+
+**28. A pointer that goes where the finger goes.** *Steve, 31 Dec 11:01, on the MacBook's trackpad:* "The mouse seems to snap to a grid. I don't think the mouse flows freely." "I'm having a little bit of trouble getting the mouse exactly where I want it. I go back and forth over and over." He wants it in the plan. Core system: everything is done with the pointer.
+
+*Read in the source by the planning chat, nothing measured. Please check each before changing it:*
+- **The grid is off** (`ms_grid.snap=FALSE`), so that isn't it. Make sure nothing switches it on
+- **The pointer is drawn only about 30 times a second,** with the windows (`WINMGR_FPS`). So it moves in jumps, longer the faster you go. That may be the "grid". Better: draw the pointer by itself, 60 times a second or more, also while windows are busy
+- **The trackpad is probably far too fast for small movements.** 4 units of the pad are one pixel (`TP_DIV`), whatever the speed. If this pad has about 9,600 units across, as Linux's driver lists for pads of that time, one swipe is 2,400 pixels, on a screen of 1,440
+- **No acceleration:** slow and fast movements count the same. Wanted: slow is fine and exact, fast crosses the screen
+- **Nothing smooths the finger's trembling,** and the first contact counts at once
+- Fast movements are cut off at 127 pixels a report (`TpClamp`), and what is left over is thrown away when the finger lifts
+- At the screen's edges `MsHardSetPost` works in steps of 8, even with the grid off
+
+*Wanted:*
+- Slow movements go pixel by pixel, a quick swipe goes across most of the screen. One curve for trackpads and one for mice, with the fractions of a pixel kept
+- The speed in Control Panel > Mouse still works on top of it. A trackpad and a mouse each have their own speed
+- Games and old programs that read the mouse keep working
+- *Test:* recorded finger movements played into the code in QEMU, slow, fast and trembling. Then Steve tries it on the MacBook, and a mouse on the HP: hit the close button, a scroll bar and one letter at the first try
+
+**27. A Tools folder, and no more Downloads.** *Steve, 31 Dec 10:59:* "Make a root level tools folder and copy the Linux tool and anything else useful into that folder, and then get rid of the downloads folder." Small, no hurry; goes well with note 26.
+- `C:/Tools`, so `src/Tools` in the source. Into it: `src/Downloads/Linux` with `CALICOSZ`, `CALICOSZ.CPP` and `make_calicosz`, which unpack CalicOS files on Linux
+- *Looked at by the planning chat, for you to judge:* `gw` there only prints random words, and `ReadMe.TXT` is about burning a CD and is out of date. Git keeps both
+- Then `src/Downloads` goes, and the old folder on the HP and the MacBook with their next update. Check first that nothing else was put in it there; if there is, ask Steve
+- These name the old folder: `System/Help/CALICOSZ.DD`, `System/Help/Credits.DD` (keep the credit), `Home/DoDistro.HC` and `System/Install/DoDistro.HC` (line 35), `Programs/Examples/AcctExample`, `docs/SOURCE-TREE.md`, `docs/stats.json`, `tools/tests/test_make_update.py`. The updater only manages `System`, `Programs` and `Games`, so it has to learn `Tools`
+- Add `C:/Tools` to the layout in [ROADMAP.md](../../ROADMAP.md#the-layout)
+
+**26. One folder for backups, and a root that stays the same.** *Steve, 31 Dec 10:57, looking at C on the MacBook:* he sees the backups at the top of the drive. "We need a root level folder called backups", with the backups inside it. "It's just annoying when the root level grows and shrinks through system processes." Small; with the next change to the updater.
+- **`C:/Backups/2026-12-28`** and so on, one folder for each. Not inside `C:/System`: an update of `System` must never reach the way back. In the layout in [ROADMAP.md](../../ROADMAP.md#the-layout)
+- Everything that makes a backup uses it from now on: updates, installers, your own scripts
+- On the HP and the MacBook, move `Backup-28Dec` and `Backup-30Dec` in there with the next update: a rename on the same drive, nothing deleted, checked before and after
+- A backup never contains `Backups`. Programs in ring 3 can't read it, even after a yes: old `etc` and `ssh` folders are in there. `tools/tests/allow/Evil.HC` tests the old name, so change it along
+- *Found by the planning chat, for you to judge:* `VIDEONEW.TXT` comes and goes in the root, and `TOSLOAD.TXT` and old loaders lie there too. What the start-up loader doesn't need there belongs in `C:/Temp`, `C:/Logs` or `C:/Backups`. `SystemB` and `KernelB.BIN.C` stay where the loader looks for them
+
+**25. More room on the desktop and in the windows.** *Steve, 31 Dec 10:54, looking at a machine with today's version: "make that happen."* He likes where it is ("It's really good for now"), these are touch-ups. One small job, at the next good moment; the attack runs don't have to stop for it.
+
+**The rule behind all of it** (*Steve, 10:55*): the letters are the size he likes, and the frame around them is too small. "Everything needs to be scaled around the font size." So don't make the letters smaller. Bars, rows, buttons and menus get their height **from the height of the font plus some room**, worked out in one place and used everywhere, instead of fixed numbers like 23, 16 and 15. Then it also stays right when the letters change size later.
+
+*The desktop:*
+- **USB icons on the left, under the Recycle Bin.** Today they are at the right edge (`CD_DRVX` in `Classic.HC`)
+- **15 pixels free above the icons and 15 at the edge,** and a little more space between them. "Not drastically"
+- Still right with the taskbar at the top or the left, and with several USB drives at 640x480
+
+*Every window, My Computer as the example:*
+- **Scroll bars: much larger.** "Oh my gosh, it's small." Today as wide as one letter, 8 pixels (`WinMgr.HC`, near line 771). He wants a more obvious, well-defined slider button. *Suggested:* 16 pixels like Windows 95, raised, with an arrow button at each end
+- **Their size is a setting** he can change in the Control Panel. The text setting and a simple choice now; the real control comes with [CalML](../CALML.md)
+- **Title bar:** the blue a couple of pixels higher and lower around the name (`WF_TITLE_H`)
+- **Menu row:** a couple more gray pixels above File, Edit, View
+- **The opened menus too,** the Start menu and right-click menus included: each line needs room above and below its words
+- **Bottom line:** crowded, and it cuts off a few pixels of the letters. That is a mistake, not only taste
+- **Buttons in Files** (Back, Up, Details, Refresh, Tree): the letters don't fit them. Make the buttons fit the letters, with room above and below. Only that: the buttons themselves are rethought with the new look (roadmap 16b), so don't redesign them now
+
+*Check:* 640x480 and the MacBook's and the HP's own sizes, maximised windows, several themes, the terminal, games in windows. What the scroll bar and the bars take must not cover the text beside them. Pictures before and after in the progress notes, then Steve looks on the real machines.
 
 **24. The web page's testing section, last part.** The section is in `docs/index.html` on the ThinkStation since 31 Dec. Left: when the compiler's holes are all repaired, update its last paragraph ("And yes, it finds things"). Web page changes come as notes here
 
