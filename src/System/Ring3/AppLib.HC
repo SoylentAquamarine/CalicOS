@@ -63,11 +63,12 @@ I64 PressAKey()
   return GetChar(,FALSE);
 }
 U0 MsSet(I64 x=I64_MAX,I64 y=I64_MAX,I64 z=I64_MAX,I64 l=I64_MAX,I64 r=I64_MAX)
-{//Move the pointer, inside the window
-  no_warn z,l,r;
+{//Move the pointer, inside the window; z is the wheel
+  no_warn l,r;
   if (x==I64_MAX) x=ms.pos.x;
   if (y==I64_MAX) y=ms.pos.y;
-  R3Sys(R3S_WIN,R3W_MOUSE,x,y);
+  if (z==I64_MAX) z=ms.pos.z;
+  R3Sys(R3S_WIN,R3W_MOUSE,(x&0xFFFF)|(y&0xFFFF)<<16,z);
   R3State;
 }
 

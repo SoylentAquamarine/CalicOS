@@ -824,6 +824,7 @@
   "System/Kernel/QSort.HC.Z": {"what": "Sorts lists of numbers and other items"},
   "System/Kernel/Ring3.HC": {"what": "Runs programs with restricted processor privileges"},
   "System/Kernel/Sched.HC.Z": {"what": "Shares processor time among waiting tasks"},
+  "System/Kernel/SerialDev/KbdTables.HC": {"what": "Tables of keys and the letters they give"},
   "System/Kernel/SerialDev/Keyboard.HC.Z": {"what": "Handles keyboard input and repeated keys"},
   "System/Kernel/SerialDev/MakeSerialDev.HC.Z": {"what": "Loads keyboard, mouse and input handling tools"},
   "System/Kernel/SerialDev/Message.HC.Z": {"what": "Filters input and delivers messages to waiting programs"},

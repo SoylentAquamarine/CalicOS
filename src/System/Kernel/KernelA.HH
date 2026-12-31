@@ -2095,6 +2095,8 @@ class CAOTCtrl
   I64	seg_size;
   Bool	lst;
   CEfiLiteral *efi_literals;
+  CAOTBinBlk *last_blk;	//The one used last, and its number: AOTBlk
+  I64	last_blk_num;
 };
 
 //Tokens

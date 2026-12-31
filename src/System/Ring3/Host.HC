@@ -382,8 +382,9 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	  return res;
 	case R3W_MOUSE:
 	  if (Fs==sys_focus_task)
-	    MsSet(Fs->pix_left+ClampI64(f[2],0,Fs->pix_right-Fs->pix_left),
-		  Fs->pix_top+ClampI64(f[1],0,Fs->pix_bottom-Fs->pix_top));
+	    MsSet(Fs->pix_left+ClampI64(f[2].i16[0],0,Fs->pix_right-Fs->pix_left),
+		  Fs->pix_top+ClampI64(f[2].i16[1],0,Fs->pix_bottom-Fs->pix_top),
+		  ClampI64(f[1],-10000,10000));
 	  return 0;
 	case R3W_HORZ:	 return WinHorz(ClampI64(f[2],0,TEXT_COLS-1),ClampI64(f[1],0,TEXT_COLS-1));
 	case R3W_VERT:	 return WinVert(ClampI64(f[2],0,TEXT_ROWS-1),ClampI64(f[1],0,TEXT_ROWS-1));

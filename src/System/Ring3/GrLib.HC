@@ -81,6 +81,26 @@ U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
 }
 
 Bool r3_in_picture=FALSE;
+U0 R3TextBase(CDC *dc)
+{//Letters that draw_it put in gr.text_base. Like the system: used once, then cleared
+  U32 *src=gr.text_base;
+  I64 row,col,ch,c=dc->color;
+  U8 st[2];
+  st[1]=0;
+  for (row=0;row<TEXT_ROWS;row++)
+    for (col=0;col<TEXT_COLS;col++,src++)
+      if (ch=*src) {
+	*src=0;
+	if (ch&ATTRF_INVERT) ch=ch&0xFF|(ch>>8&15)<<12|(ch>>12&15)<<8;
+	dc->color=ch>>12&15;
+	GrRect(dc,col*FONT_WIDTH,row*FONT_HEIGHT,FONT_WIDTH,FONT_HEIGHT);
+	dc->color=ch>>8&15;
+	st[0]=ch;
+	if (st[0]>CH_SPACE) GrPrint(dc,col*FONT_WIDTH,row*FONT_HEIGHT,"%s",st);
+      }
+  dc->color=c;
+}
+
 U0 R3Picture(Bool nowait)
 {//Show what was drawn. The picture that stays (gr.dc) lies over the one draw_it makes each time
   CDC *dc;
@@ -96,6 +116,7 @@ U0 R3Picture(Bool nowait)
     DCFill(gr.dc2);
     dc=DCAlias(gr.dc2,adam_task);
     (*adam_task->draw_it)(adam_task,dc);
+    R3TextBase(dc);
     DCDel(dc);
     for (y=0;y<h;y++) {
       src=gr.dc->body+y*gr.dc->width_internal;
@@ -229,6 +250,7 @@ U0 R3GrInit()
   gr.to_8_bits	=MAlloc(256*sizeof(I64));
   gr.to_8_colors=MAlloc(256*sizeof(I64));
   gr.win_z_buf=CAlloc(TEXT_ROWS*TEXT_COLS*sizeof(U16));
+  gr.text_base=CAlloc(TEXT_ROWS*TEXT_COLS*sizeof(U32));
   GrBrushesInit;
   gr.dc=R3_DC;
   MemCpy(gr.dc,DCNew(GR_WIDTH,GR_HEIGHT),sizeof(CDC));

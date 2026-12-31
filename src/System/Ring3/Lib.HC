@@ -240,6 +240,7 @@ U0 Panic(U8 *msg=NULL,I64 msg_num=0,Bool panic=TRUE)
 #include "::/System/Kernel/StrPrint"
 #include "::/System/Kernel/KExcept"
 #include "::/System/Kernel/QSort"
+#include "::/System/Kernel/SerialDev/KbdTables"
 
 U0 PutS(U8 *st)
 {
@@ -247,9 +248,9 @@ U0 PutS(U8 *st)
 }
 U0 PutChars(U64 ch)
 {//Up to 8 letters
-  U8 buf[9];
-  *buf(U64 *)=ch;
-  buf[8]=0;
+  U64 buf[2];
+  buf[0]=ch;
+  buf[1]=0;
   R3Puts(buf);
 }
 U0 Print(U8 *fmt,...)
