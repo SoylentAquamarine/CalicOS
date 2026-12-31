@@ -109,6 +109,7 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
     } else
       PrsStmt(cc,,,cmp_flags);
     AOTGlblsResolve(cc,res);
+    res->high_addr=Bt(&cc->opts,OPTf_HIGH_ADDR);
   } catch {
     if (Fs->except_ch=='Compiler' && !(cmp_flags&CMPF_ASM_BLK)) {
       LexPutPos(cc);
@@ -435,7 +436,7 @@ U0 CmpFixUpAOTAsm(CCmpCtrl *cc,CAOT *tmpaot)
 I64 Cmp(U8 *filename,U8 *map_name=NULL,U8 *out_name=NULL,U8 mapfile_drv_let=0)
 {//AOT Compile HC or PRJ file a and output BIN file. Returns err_cnt.
   U8 *ptr,*fbuf=NULL,*fbuf2=NULL,*fbuf3=NULL,
-	*patch_table=MAlloc(0x20000);
+	*patch_table=MAlloc(0x80000);
   CAOT *tmpaot;
   I64 i,cnt,size=0,error_cnt=0,warning_cnt=0,aot_U8s=0;
   CBinFile *bfh;
@@ -460,7 +461,22 @@ I64 Cmp(U8 *filename,U8 *map_name=NULL,U8 *out_name=NULL,U8 mapfile_drv_let=0)
 	cnt++;
       tmpa=tmpa->next;
     }
-    if (cnt) {
+    if (tmpaot->high_addr && cnt) {//Above 4 GB it matters how long an address is
+      for (i=0;i<2;i++) {
+	cnt=0;
+	for (tmpa=tmpaot->abss;tmpa;tmpa=tmpa->next)
+	  if (!(tmpa->type&IEF_IMM_NOT_REL) && (tmpa->type==AAT_ADD_U64)==i) cnt++;
+	if (cnt) {
+	  if (i) *ptr++=IET_ABS_ADDR64;
+	  else   *ptr++=IET_ABS_ADDR;
+	  *ptr(U32 *)++=cnt;
+	  *ptr++=0;
+	  for (tmpa=tmpaot->abss;tmpa;tmpa=tmpa->next)
+	    if (!(tmpa->type&IEF_IMM_NOT_REL) && (tmpa->type==AAT_ADD_U64)==i) *ptr(U32 *)++=tmpa->rip;
+	}
+      }
+      LinkedLstDel(tmpaot->abss);
+    } else if (cnt) {
       *ptr++=IET_ABS_ADDR;
       *ptr(U32 *)++=cnt;
       *ptr++=0;

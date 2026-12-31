@@ -426,6 +426,7 @@ class CPatchTableAbsAddr
 #define IET_DATA_HEAP		23
 #define IET_ZEROED_DATA_HEAP	24 //Not really used
 #define IET_MAIN		25
+#define IET_ABS_ADDR64		26 //Ring 3 programs: like IET_ABS_ADDR, 64-bit addresses
 
 #help_index "Boot"
 class CKernel
@@ -2026,6 +2027,7 @@ class CAOT
   CAOTImportExport *next_ie,*last_ie;
   CAOTAbsAddr *abss;
   CAOTHeapGlbl *heap_glbls;
+  Bool high_addr; //OPTf_HIGH_ADDR: $LK,"Cmp",A="MN:Cmp"$() lists 64-bit addresses apart
 };
 
 class CStreamBlk
@@ -3976,7 +3978,7 @@ public class CInsReg
 #define R3_HEAP_MAX	0x10000000		//256 MB
 #define R3_IMG		0xFFFFFFFF80000000	//A compiled program: the top 2 GB, so 32-bit addresses work
 #define R3_IMG_MAX	0x1000000
-#define R3_START_PAGES	4			//Calls each of its statements
+#define R3_START_PAGES	8			//Calls each of its statements; stands in for what is missing
 #define R3_CSTK_PAGES	64			//Its stack: 256 KB
 #define R3_PG_USER	5			//Page flags: present, ring 3
 #define R3_PG_WRITE	7
@@ -3988,6 +3990,7 @@ public class CInsReg
 #define R3_EFAULT	(-14)
 #define R3_EBADF	(-9)
 #define R3_ENOMEM	(-12)
+#define R3S_MISSING	0x10FF	//In place of a function that isn't there
 #define R3S_MEM		0x1000	//CalicOS's own system calls: memory(bytes) gives its address
 #define R3_STUB		48		//Bytes per interrupt stub
 #define R3_STUB_ORIG	24		//In it: the vector's own handler
@@ -3998,6 +4001,7 @@ public class CInsReg
 #define R3_STOPPED	(-2)
 #define R3_RUNNING	(-3)
 #define R3_KILLED	(-4)
+#define R3_NOT_THERE	(-5)	//Called a function its library doesn't have
 
 public class CR3Proc
 {
@@ -4009,7 +4013,8 @@ public class CR3Proc
   U8	out[R3_OUT+8];
   //Compiled programs (fields added later stay at the end)
   U8	**blks;		//Every block of its memory and page tables, freed together
-  I64	blk_cnt,blk_max,heap,main_cnt;
+  I64	blk_cnt,blk_max,heap,tab_len;
+  U8	*tab;		//The compiler's table, for the names in it
 };
 
 #help_index ""

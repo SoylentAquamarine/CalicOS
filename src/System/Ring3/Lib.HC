@@ -19,17 +19,22 @@ _MSIZE2::
 _YIELD::
 	JMP	I32 &R3Yield
 }
-extern U0 Print(U8 *fmt,...);
-extern U0 PutChars(U64 ch);
-extern U0 PutS(U8 *st);
-extern U0 throw(I64 ch=0,Bool no_log=FALSE);
-extern I64 GetS(U8 *buf,I64 size,Bool allow_ext=TRUE);
-extern U8 *CatPrint(U8 *_dst,U8 *fmt,...);
-extern U8 *StrPrint(U8 *dst,U8 *fmt,...);
-extern U8 *MStrPrint(U8 *fmt,...);
-#include "::/System/Kernel/StrA"
+#include "::/System/Kernel/StrAsm"
 #include "::/System/Kernel/KHashA"
 #include "::/System/Kernel/KernelC.HH"
+import U8 *DocSave(CDoc *doc,I64 *_size=NULL);	//import: not here, ends the program when called
+import U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL);
+import I64 FlushMsgs(CTask *task=NULL);
+import U0 Msg(I64 msg_code,I64 arg1,I64 arg2,I64 flags=0);
+import U0 ClassRep(U8 *_d,U8 *class_name=lastclass,
+	I64 max_depth=2,Bool fun=FALSE,I64 offset=0);
+//The kernel's variables that the sources below and programs use
+F64 *pow10_I64;
+CDate local_time_offset;
+CTask *adam_task;
+CMsStateGlbls ms;
+CKbdStateGlbls kbd;
+CCntsGlbls cnts;
 asm {
 _R3_SYS::	//Linux's registers: number RAX, then RDI RSI RDX
 	PUSH	RBP
@@ -139,6 +144,64 @@ I64 R3MSize(U8 *a)
   return m->size;
 }
 
+U8 *CAlloc(I64 size,CTask *mem_task=NULL)
+{
+  U8 *a=MAlloc(size,mem_task);
+  MemSet(a,0,size);
+  return a;
+}
+U8 *MAllocIdent(U8 *src,CTask *mem_task=NULL)
+{
+  U8 *a;
+  if (!src) return NULL;
+  a=MAlloc(MSize(src),mem_task);
+  MemCpy(a,src,MSize(src));
+  return a;
+}
+U8 *StrNew(U8 *buf,CTask *mem_task=NULL)
+{
+  U8 *a;
+  if (!buf) buf="";
+  a=MAlloc(StrLen(buf)+1,mem_task);
+  StrCpy(a,buf);
+  return a;
+}
+
+#include "::/System/Kernel/StrA"
+//What the sources below also call. A program has no drives to release and no names of the system's.
+U0 DrvsRelease()
+{
+}
+U0 BlkDevsRelease()
+{
+}
+U0 TaskRstAwaitingMsg(CTask *task=NULL)
+{
+  no_warn task;
+}
+U0 GetOutOfDollar()
+{
+}
+U8 *Define(U8 *dname)
+{
+  no_warn dname;
+  return NULL;
+}
+U8 *DefineSub(I64 sub,U8 *dname)
+{
+  no_warn sub,dname;
+  return NULL;
+}
+U0 HashDel(CHashSrcSym *tmph)
+{
+  Free(tmph->str);
+  Free(tmph);
+}
+U0 StrPrintFunSeg(U8 *buf,I64 addr,I64 field_len,I64 flags)
+{//An address as a number: a program has no table of names
+  no_warn field_len,flags;
+  *StrPrintHex(buf,addr,16)=0;
+}
 U0 AdamLog(U8 *fmt,...)
 {//The exceptions' log
   no_warn fmt,argc,argv;
@@ -170,6 +233,7 @@ U0 Panic(U8 *msg=NULL,I64 msg_num=0,Bool panic=TRUE)
 
 #include "::/System/Kernel/KMathB"
 #include "::/System/Kernel/KDataTypes"
+#include "::/System/Kernel/KDate"
 #include "::/System/Kernel/StrPrint"
 #include "::/System/Kernel/KExcept"
 #include "::/System/Kernel/QSort"
@@ -191,4 +255,13 @@ U0 Print(U8 *fmt,...)
   R3Puts(st);
   Free(st);
 }
+U0 R3LibInit()
+{
+  I64 i;
+  adam_task=Fs;
+  pow10_I64=MAlloc(sizeof(F64)*(308+308+2));
+  for (i=-308;i<309;i++)
+    pow10_I64[i+309]=Dec2F64(1,i);
+}
+R3LibInit;
 ;

@@ -235,6 +235,13 @@ I64 R3Write(CR3Proc *p,I64 fd,I64 buf,I64 len)
   return len;
 }
 
+U0 R3Tell(CR3Proc *p,U8 *st)
+{//The system's own words in the program's output
+  while (*st && p->out_len<R3_OUT)
+    p->out[p->out_len++]=*st++;
+  p->out[p->out_len]=0;
+}
+
 I64 R3Sys(I64 *f)
 {//f: rax rdx rsi rdi r8 r9 r10 ... as pushed by R3_SYSCALL
   CR3Proc *p=Fs->r3_proc;
@@ -244,6 +251,13 @@ I64 R3Sys(I64 *f)
     case 1:
       res=R3Write(p,f[3],f[2],f[1]);
       break;
+    case R3S_MISSING:	//It called a function that its library doesn't have
+      R3Tell(p,"Not there for programs in ring 3 yet: ");
+      if (0<=f[3]<p->tab_len)
+	R3Tell(p,p->tab+f[3]);
+      R3Tell(p,"\n");
+      p->code=R3_NOT_THERE;
+      R3Leave(p);
     case R3S_MEM:
       res=R3Mem(p,f[3]);
       break;
@@ -569,6 +583,7 @@ U0 R3ProcFree(CR3Proc *p)
   for (i=0;i<p->blk_cnt;i++)
     Free(p->blks[i]);
   Free(p->blks);
+  Free(p->tab);
   Free(p);
 }
 
@@ -661,8 +676,14 @@ CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1,Bool detach=FALSE)
 Bool R3Patch(CR3Proc *p,U8 *img,I64 len,U8 *src,U8 *end)
 {//The table behind a compiled program: addresses to correct, and where its statements start. The
 //file can hold anything, so nothing outside it or the program's own memory is touched.
-  I64 i,j,type,off,mains=0,at=CeilU64(len,0x1000);
-  U8 *st,*b=R3Block(p,R3_START_PAGES),*b0=b;
+  I64 i,j,type,off,missing=0,at=CeilU64(len,0x1000);
+  U8 *st,*tab=src,*b,*b0,*b1,*m,*m1;
+  p->tab=CAlloc(end-src+1,adam_task);	//For the names of what is missing
+  MemCpy(p->tab,src,end-src);
+  p->tab_len=end-src;
+  m=b0=R3Block(p,R3_START_PAGES);	//Half for its statements, half for missing functions
+  m1=b=b0+R3_START_PAGES<<11;
+  b1=b0+R3_START_PAGES<<12;
   while (TRUE) {
     if (src>=end) return FALSE;
     if (!(type=*src++)) break;
@@ -672,8 +693,34 @@ Bool R3Patch(CR3Proc *p,U8 *img,I64 len,U8 *src,U8 *end)
     while (src<end && *src) src++;
     if (src++>=end) return FALSE;
     if (IET_REL_I0<=type<=IET_IMM_I64) {
-      "Not there for programs in ring 3: %s\n",st;
-      return FALSE;
+      if (*st) {//mov edi,where its name is  mov eax,R3S_MISSING  syscall
+	if (b>b1-24) return FALSE;
+	missing=b-b0+R3_IMG+at;
+	*b++=0xBF;
+	*b(U32 *)++=st-tab;
+	*b++=0xB8;
+	*b(U32 *)++=R3S_MISSING;
+	*b(U16 *)++=0x050F;
+      } else if (!missing)
+	return FALSE;
+      if (type==IET_REL_I32) {
+	if (i+4>len) return FALSE;
+	*(img+i)(U32 *)=missing-(R3_IMG+i)-4;
+      } else if (type==IET_IMM_U32) {
+	if (i+4>len) return FALSE;
+	*(img+i)(U32 *)=missing;
+      } else if (type==IET_IMM_I64) {
+	if (i+8>len) return FALSE;
+	*(img+i)(I64 *)=missing;
+      } else
+	return FALSE;
+    } else if (type==IET_ABS_ADDR64) {
+      if (src+i*4>end) return FALSE;
+      for (j=0;j<i;j++) {
+	off=*src(U32 *)++;
+	if (off+8>len) return FALSE;
+	*(img+off)(I64 *)+=R3_IMG;
+      }
     } else if (type==IET_ABS_ADDR) {
       if (src+i*4>end) return FALSE;
       for (j=0;j<i;j++) {
@@ -682,17 +729,17 @@ Bool R3Patch(CR3Proc *p,U8 *img,I64 len,U8 *src,U8 *end)
 	*(img+off)(U32 *)+=R3_IMG;
       }
     } else if (type==IET_MAIN) {//mov rax,address  call rax
-      if (i>=len || ++mains>R3_START_PAGES<<12/12-1) return FALSE;
-      *b(U16 *)++=0xB848;
-      *b(I64 *)++=R3_IMG+i;
-      *b(U16 *)++=0xD0FF;
+      if (i>=len || m>m1-24) return FALSE;
+      *m(U16 *)++=0xB848;
+      *m(I64 *)++=R3_IMG+i;
+      *m(U16 *)++=0xD0FF;
     } else if (!(IET_REL32_EXPORT<=type<=IET_IMM64_EXPORT))
       return FALSE;
   }
-  *b(U16 *)++=0xFF31;		//xor edi,edi  mov eax,60  syscall: exit(0)
-  *b++=0xB8;
-  *b(U32 *)++=60;
-  *b(U16 *)++=0x050F;
+  *m(U16 *)++=0xFF31;		//xor edi,edi  mov eax,60  syscall: exit(0)
+  *m++=0xB8;
+  *m(U32 *)++=60;
+  *m(U16 *)++=0x050F;
   R3Map(p,R3_IMG+at,b0,R3_START_PAGES,R3_PG_USER);
   p->entry=R3_IMG+at;
   return TRUE;

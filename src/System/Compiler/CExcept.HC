@@ -108,6 +108,7 @@ U0 UndefinedExtern()
 
 U0 UnusedExternWarning(CCmpCtrl *cc,CHashClass *tmpc)
 {
+  if (Bt(&cc->opts,OPTf_HIGH_ADDR)) return; //A ring 3 program's library defines what the headers declare
   PrintWarn("Unused extern '%s'\n",tmpc->str);
   cc->warning_cnt++;
 }

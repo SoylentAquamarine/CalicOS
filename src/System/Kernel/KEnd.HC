@@ -44,7 +44,7 @@ U0 SysGlblsInit()
     StreamPrint("#exe{Option(OPTf_WARN_PAREN,ON);}");
   };
 
-  pow10_I64=CAlloc(sizeof(F64)*(308+308+1));
+  pow10_I64=CAlloc(sizeof(F64)*(308+308+2));
   for (i=-308;i<309;i++)
     pow10_I64[i+309]=Dec2F64(1,i); //Pow10(i) is off in the last bits
 

@@ -823,6 +823,7 @@
   "System/Kernel/SerialDev/MakeSerialDev.HC.Z": {"what": "Loads keyboard, mouse and input handling tools"},
   "System/Kernel/SerialDev/Message.HC.Z": {"what": "Filters input and delivers messages to waiting programs"},
   "System/Kernel/SerialDev/Mouse.HC.Z": {"what": "Tracks mouse movement and adjusts pointer position"},
+  "System/Kernel/StrAsm.HC.Z": {"what": "Compares and copies text"},
   "System/Kernel/StrA.HC.Z": {"what": "Formats numbers and matches names against patterns"},
   "System/Kernel/StrB.HC.Z": {"what": "Converts tabs to spaces and adjusts indentation"},
   "System/Kernel/StrPrint.HC.Z": {"what": "Writes formatted messages and warnings"},
