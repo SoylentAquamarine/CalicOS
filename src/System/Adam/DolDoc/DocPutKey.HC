@@ -635,6 +635,8 @@ public U0 DocPutKey(CDoc *doc,I64 ch=0,I64 sc=0)
 	  } else {
 	    if (sc&SCF_KEY_DESC)
 	      KeyDescSet("Dol /Inverted Text On");
+	    else if (WTDevelop)		//Where people write programs it is Undo, as elsewhere
+	      DocUndoRestore(doc);
 	    else
 	      DocPrint(doc,"$$IV,1$$");
 	  }

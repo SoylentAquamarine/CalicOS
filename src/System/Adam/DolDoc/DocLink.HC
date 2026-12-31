@@ -173,6 +173,7 @@ Bool DocFileEd(I64 _type,U8 *filename,
 	  doc->filename.dirc=DirContextNew(doc->filename.name);
 	else
 	  doc->filename.dirc=NULL;
+	if (wt_keep_fp && !(LK_DOC<=_type<=LK_DOC_LINE)) (*wt_keep_fp)(doc,FALSE);
 dfe_again:
 	if (DocEd(doc,edf_dof_flags|DOF_DONT_HOME)) {
 	  DocLock(doc);
@@ -190,6 +191,7 @@ dfe_again:
 	  if (ask<0) goto dfe_again;
 	  if (ask) DocWrite(doc);
 	}
+	if (wt_keep_fp && !(LK_DOC<=_type<=LK_DOC_LINE)) (*wt_keep_fp)(doc,TRUE);
 	DirContextDel(doc->filename.dirc);
       }
       if (!(LK_DOC<=_type<=LK_DOC_LINE))
