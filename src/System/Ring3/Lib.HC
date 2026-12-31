@@ -187,12 +187,7 @@ U0 GetOutOfDollar()
 {
 }
 U8 *Define(U8 *dname)
-{
-  no_warn dname;
-  return NULL;
-}
-U8 *DefineSub(I64 sub,U8 *dname)
-{//%Z in a text: a name from one of the system's lists. These are the ones programs use
+{//The system's lists that programs use. NULL for another
   U8 *st;
   if (!StrCmp(dname,"ST_COLORS"))
     st="BLACK\0BLUE\0GREEN\0CYAN\0RED\0PURPLE\0BROWN\0LTGRAY\0DKGRAY\0LTBLUE\0LTGREEN\0"
@@ -208,7 +203,32 @@ U8 *DefineSub(I64 sub,U8 *dname)
     st="Off\0On\0";
   else
     return NULL;
+  return st;
+}
+U8 *DefineSub(I64 sub,U8 *dname)
+{//%Z in a text: a name from one of those lists
+  U8 *st=Define(dname);
+  if (!st) return NULL;
   return LstSub(sub,st);
+}
+I64 DefineMatch(U8 *needle,U8 *haystack_lst_dname,I64 flags=0)
+{
+  U8 *st=Define(haystack_lst_dname);
+  if (!st) return -1;
+  return LstMatch(needle,st,flags);
+}
+Bool IsRaw()
+{
+  return FALSE;
+}
+U8 *MStrUtil(U8 *src,I64 flags,F64 indent_scale_factor=0)
+{//StrUtil on a copy. Free it
+  U8 *dst=StrNew(src),*res;
+  no_warn indent_scale_factor;
+  StrUtil(dst,flags);
+  res=StrNew(dst);
+  Free(dst);
+  return res;
 }
 U0 HashDel(CHashSrcSym *tmph)
 {
