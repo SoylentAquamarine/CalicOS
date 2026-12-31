@@ -85,6 +85,11 @@ U0 LexExcept(CCmpCtrl *cc,U8 *str=NULL)
     "Note: Still in boot phase.\n";
   }
   if (str) PrintErr(str);
+  //A part that doesn't load at start-up shows this nowhere else. What is typed isn't logged.
+  if (str && cc->lex_include_stk && cc->lex_include_stk->full_name &&
+	StrOcc(cc->lex_include_stk->full_name,'/'))
+    SysLog("Compile error: %s%s,%d\n",str,cc->lex_include_stk->full_name,
+	  cc->lex_include_stk->line_num);
   if (!IsRaw)
     AdamErr("Task:%08X %s\n",Fs,str);
   LexPutPos(cc);

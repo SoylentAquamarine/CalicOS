@@ -112,6 +112,23 @@ U8 *SmScreen()
 }
 '''
 
+# Every start-up part must have compiled: one that doesn't is only missing, and the desktop comes up
+# without it. The second half makes sure that an error would have been seen.
+STARTUP = r'''
+  U8 *st=SysLogTxt,*p,*bad="I64 SmokeBad() {return no_such_name;}\n";
+  SmNeed(!StrMatch("Compile error",st),"a start-up part doesn't compile, see the system log");
+  Free(st);
+  FileWrite("C:/Temp/SmokeBad.HC",bad,StrLen(bad));
+  try
+    ExeFile("C:/Temp/SmokeBad.HC");
+  catch
+    Fs->catch_except=TRUE;
+  st=SysLogTxt;
+  p=StrMatch("SmokeBad.HC",st);
+  Free(st);
+  SmNeed(p!=NULL,"a compile error isn't in the system log");
+'''
+
 FILES_C = 'SmFileOps("C:/Temp/Smoke");'
 
 # The fixture is tools/tests/make_fat_images.sh's fat-mbr.img: one FAT12 and three FAT16.
