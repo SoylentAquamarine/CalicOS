@@ -115,25 +115,6 @@ Everyone can read this file. No passwords, keys, or private things.
 
 *Settled, 11:31:* `C:/Logs` becomes `C:/System/Logs`, see note 37.
 
-**28. A pointer that goes where the finger goes.** *Steve, 31 Dec 11:01, on the MacBook's trackpad:* "The mouse seems to snap to a grid. I don't think the mouse flows freely." "I'm having a little bit of trouble getting the mouse exactly where I want it. I go back and forth over and over." He wants it in the plan. Core system: everything is done with the pointer.
-
-*Built, tested in QEMU and in main, 31 Dec 13:49, on the HP since 13:46.* A slow finger or mouse moves the pointer one pixel at a time, a quick swipe crosses the screen. It is drawn about 105 times a second in between the pictures, instead of 30. Edges, trembling and lost remainders are repaired. Mouse and trackpad have a speed each in the Mouse settings. **Left:** Steve tries it on the MacBook and a mouse on the HP. The curve may need tuning to their hand.
-
-*Read in the source by the planning chat, nothing measured. Please check each before changing it:*
-- **The grid is off** (`ms_grid.snap=FALSE`), so that isn't it. Make sure nothing switches it on
-- **The pointer is drawn only about 30 times a second,** with the windows (`WINMGR_FPS`). So it moves in jumps, longer the faster you go. That may be the "grid". Better: draw the pointer by itself, 60 times a second or more, also while windows are busy
-- **The trackpad is probably far too fast for small movements.** 4 units of the pad are one pixel (`TP_DIV`), whatever the speed. If this pad has about 9,600 units across, as Linux's driver lists for pads of that time, one swipe is 2,400 pixels, on a screen of 1,440
-- **No acceleration:** slow and fast movements count the same. Wanted: slow is fine and exact, fast crosses the screen
-- **Nothing smooths the finger's trembling,** and the first contact counts at once
-- Fast movements are cut off at 127 pixels a report (`TpClamp`), and what is left over is thrown away when the finger lifts
-- At the screen's edges `MsHardSetPost` works in steps of 8, even with the grid off
-
-*Wanted:*
-- Slow movements go pixel by pixel, a quick swipe goes across most of the screen. One curve for trackpads and one for mice, with the fractions of a pixel kept
-- The speed in Control Panel > Mouse still works on top of it. A trackpad and a mouse each have their own speed
-- Games and old programs that read the mouse keep working
-- *Test:* recorded finger movements played into the code in QEMU, slow, fast and trembling. Then Steve tries it on the MacBook, and a mouse on the HP: hit the close button, a scroll bar and one letter at the first try
-
 **27. A Tools folder, and no more Downloads.** *Steve, 31 Dec 10:59:* "Make a root level tools folder and copy the Linux tool and anything else useful into that folder, and then get rid of the downloads folder." Small, no hurry; goes well with note 26.
 - `C:/Tools`, so `src/Tools` in the source. Into it: `src/Downloads/Linux` with `CALICOSZ`, `CALICOSZ.CPP` and `make_calicosz`, which unpack CalicOS files on Linux
 - *Looked at by the planning chat, for you to judge:* `gw` there only prints random words, and `ReadMe.TXT` is about burning a CD and is out of date. Git keeps both
@@ -227,6 +208,8 @@ Everyone can read this file. No passwords, keys, or private things.
 - *State (23:15):* in main, seen in QEMU: DOS 2.0, 2.5 and MyDOS. Open an `.atr` in Files, copy one disk or all in the folder to Documents. Left: a try with Steve's own images, SpartaDOS, the Modules page
 
 ## Done
+
+**28. A pointer that goes where the finger goes.** Done, 31 Dec 13:47, in main and on the HP. A slow finger or mouse moves it one pixel at a time, a quick swipe crosses the screen, and it is drawn about 105 times a second. Mouse and trackpad have a speed each. **Still to try:** Steve on the MacBook after its update, and a mouse on the HP. The curve may need tuning.
 
 **42. The Start menu lifts the cat up.** Done, 31 Dec 13:17, in main. The cat rides up on the menu and comes down when it closes. Seen in pictures from QEMU, not on the machines yet.
 
