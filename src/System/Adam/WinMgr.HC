@@ -909,6 +909,14 @@ U0 WinFrameRestore(CTask *task)
 Bool WinFrameClick(CTask *task,I64 h)
 {//A click (button released) on part h of the frame. TRUE if it was used.
   I64 i,j,f=-1;
+  i=WTFind(task);
+  if (i>=0 && wt[i].dock) {	//Attached to another window: only its close button is its own
+    if (h==WFH_CLOSE) {
+      WTClose(task);
+      return TRUE;
+    }
+    if ((h==WFH_MIN || h==WFH_MAX) && (i=WTMain(i))>=0) task=wt[i].task;
+  }
   switch (h) {
     case WFH_TAB_X:
       WTClose(task);
@@ -946,9 +954,15 @@ Bool WinFrameClick(CTask *task,I64 h)
 Bool WinFrameDrag(CTask *task,I64 h)
 {//Mouse button pressed on part h of the frame: move or size the window while it is held.
 //TRUE if h is a button, which then acts when the mouse button is let go.
-  I64 x=ms.pos_text.x-task->win_left,y=ms.pos_text.y-task->win_top,t;
+  I64 x=ms.pos_text.x-task->win_left,y=ms.pos_text.y-task->win_top,t,i,wide,high;
   if (h==WFH_SYS || WFH_MIN<=h<=WFH_CLOSE || h==WFH_TAB_X || h==WFH_TAB_ADD)
     return TRUE;
+  i=WTFind(task);
+  if (i>=0 && wt[i].dock && (h==WFH_TITLE || h==WFH_LEFT) && (i=WTMain(i))>=0) {//Moves all of it
+    task=wt[i].task;
+    x=ms.pos_text.x-task->win_left;
+    y=ms.pos_text.y-task->win_top;
+  }
   if (WFH_TAB<=h<WFH_TAB_X) {//The tab comes up, and the window can be moved by it
     t=WTNth(wt[WTFind(task)].grp,h-WFH_TAB);
     h=WFH_TITLE;
@@ -973,7 +987,10 @@ Bool WinFrameDrag(CTask *task,I64 h)
     wf_dbl_t=tS;
   }
   WinToTop(task);
+  i=WTFind(task);
   while (ms.lb && TaskValidate(task)) {
+    wide=task->win_right-task->win_left+1;
+    high=task->win_bottom-task->win_top+1;
     if (h==WFH_TITLE || h==WFH_LEFT) {
       t=ms.pos_text.y-y;
       if (t<wf_top) t=wf_top;
@@ -987,6 +1004,7 @@ Bool WinFrameDrag(CTask *task,I64 h)
       WinHorz(task->win_left,ms.pos_text.x-1,task);
       WinVert(task->win_top,ms.pos_text.y-wf_bot,task);
     }
+    if (i>=0) WTSized(i,task->win_right-task->win_left+1-wide,task->win_bottom-task->win_top+1-high);
     WinMgrSleep;
   }
   return FALSE;

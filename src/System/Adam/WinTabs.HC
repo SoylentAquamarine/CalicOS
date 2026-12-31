@@ -6,6 +6,9 @@
 //
 //WinTabs() gives the current window tabs, with a + for another terminal. WinTabJoin() puts the
 //current window beside another one.
+//
+//WinDock() attaches the current window to the left edge of another one, or below it. It has no
+//tab: it moves, hides and closes with that window, whichever of its tabs shows.
 
 #define WT_MAX		32	//Tabs, in all windows together
 #define WT_W		140	//A tab's width at most; they get narrower to fit
@@ -19,8 +22,13 @@ class CWinTab
 	l,r,t,b;		//Where it was when it last showed
   F64	when;			//and when that was
   U8	*file;			//For Develop.HC: the file in it. In Adam's memory
-  Bool	on,plus,pad[6];		//Showing (or minimised); what its + does: WT_*
+  Bool	on,plus,		//Showing (or minimised); what its + does: WT_*
+	dock,pad;		//Not a tab but attached: WD_*
+  I32	size;			//of a dock: columns at the left, rows below
 };
+#define WD_TAB		0
+#define WD_LEFT		1
+#define WD_BELOW	2
 #define WT_NO_ADD	0
 #define WT_TERMINAL	1	//The + opens a terminal
 #define WT_DEVELOP	2	//The + offers a new program, a file or a terminal
@@ -45,11 +53,18 @@ Bool WTDevelop()
   return FALSE;
 }
 
+public Bool WinDocked(CTask *task)
+{//Attached to another window? Then the taskbar leaves it out.
+  I64 i=WTFind(task);
+  if (i<0 || !wt[i].dock) return FALSE;
+  return TRUE;
+}
+
 I64 WTCount(I64 grp)
 {
   I64 i,n=0;
   for (i=0;i<wt_n;i++)
-    if (wt[i].grp==grp) n++;
+    if (wt[i].grp==grp && !wt[i].dock) n++;
   return n;
 }
 
@@ -57,7 +72,25 @@ I64 WTNth(I64 grp,I64 n)
 {//The group's tab n, from the left. -1: none
   I64 i;
   for (i=0;i<wt_n;i++)
-    if (wt[i].grp==grp && !n--) return i;
+    if (wt[i].grp==grp && !wt[i].dock && !n--) return i;
+  return -1;
+}
+
+I64 WTMain(I64 i)
+{//The tab that shows in the window that i is a tab or a dock of. -1: none left
+  I64 j,k=-1;
+  if (i<0 || !wt[i].dock) return i;
+  for (j=0;j<wt_n;j++)
+    if (wt[j].grp==wt[i].grp && !wt[j].dock)
+      if (k<0 || wt[j].on && !wt[k].on || wt[j].on==wt[k].on && wt[j].when>wt[k].when) k=j;
+  return k;
+}
+
+I64 WTDockFind(I64 grp,I64 side,I64 not_i=-1)
+{
+  I64 j;
+  for (j=0;j<wt_n;j++)
+    if (j!=not_i && wt[j].grp==grp && wt[j].dock==side) return j;
   return -1;
 }
 
@@ -74,11 +107,12 @@ U0 WTShow(I64 i)
 {//Show tab i, in the place of the one that shows now
   CTask *task;
   I64 j,k;
+  if (0<=i<wt_n) i=WTMain(i);
   if (!(0<=i<wt_n)) return;
   task=wt[i].task;
   if (!TaskValidate(task)) return;
   for (j=0;j<wt_n;j++)
-    if (j!=i && wt[j].grp==wt[i].grp && wt[j].on) {
+    if (j!=i && wt[j].grp==wt[i].grp && !wt[j].dock && wt[j].on) {
       wt[j].on=FALSE;
       if (TaskValidate(wt[j].task)) {
 	WTPlace(j);
@@ -105,6 +139,8 @@ U0 WTShow(I64 i)
 U0 WTStep(I64 i,I64 step)
 {//The tab beside tab i, around the ends
   I64 k=0,g=wt[i].grp,n=WTCount(g);
+  i=WTMain(i);
+  if (i<0) return;
   while (WTNth(g,k)!=i) k++;
   WTShow(WTNth(g,(k+step+n)%n));
 }
@@ -117,6 +153,94 @@ Bool WTMinimised(CTask *task)
   return FALSE;
 }
 
+U0 WTSet(CTask *task,I64 l,I64 r,I64 t,I64 b)
+{
+  if (task->win_left!=l || task->win_right!=r) WinHorz(l,r,task);
+  if (task->win_top!=t || task->win_bottom!=b) WinVert(t,b,task);
+}
+
+U0 WTDocks(I64 i)
+{//Put the docks of the window that tab i shows in at its edges, and make room for them on the screen
+  I64 k,l,r,t,b,dl=WTDockFind(wt[i].grp,WD_LEFT),db=WTDockFind(wt[i].grp,WD_BELOW),wl=0,hb=0;
+  CTask *task=wt[i].task;
+  Bool shows,big=FALSE;
+  if (dl<0 && db<0) return;
+  shows=Bt(&task->display_flags,DISPLAYf_SHOW);
+  if (shows) {
+    if (dl>=0) wl=wt[dl].size+2;	//With its frame
+    if (db>=0) hb=wt[db].size+wf_top+wf_bot;
+    l=task->win_left;
+    r=task->win_right;
+    t=task->win_top;
+    b=task->win_bottom;
+    for (k=0;k<WF_MAX_N;k++)
+      if (wf_max_task[k]==task) big=TRUE;
+    if (big) {				//As WinFrameFill
+      l=WinAreaLeft+1+wl;
+      r=WinAreaRight-1;
+      t=WinAreaTop+wf_top;
+      b=WinAreaBot-wf_bot-hb;
+    } else {
+      if (wl && l-1-wl<WinAreaLeft) l=WinAreaLeft+1+wl;
+      if (r<l+20) r=l+20;
+      if (hb && b+wf_bot+hb>WinAreaBot) b=WinAreaBot-wf_bot-hb;
+      if (b<t+3) b=t+3;
+    }
+    WTSet(task,l,r,t,b);
+    if (db>=0) WTSet(wt[db].task,l,r,b+wf_bot+1+wf_top,b+hb);
+    if (dl>=0) WTSet(wt[dl].task,l-1-wl,l-3,t,b+hb);
+  }
+  for (k=0;k<wt_n;k++)
+    if (wt[k].grp==wt[i].grp && wt[k].dock && TaskValidate(wt[k].task) &&
+	  shows!=Bt(&wt[k].task->display_flags,DISPLAYf_SHOW)) {
+      LBEqu(&wt[k].task->display_flags,DISPLAYf_SHOW,shows);
+      LBts(&sys_semas[SEMA_UPDATE_WIN_Z_BUF],0);
+    }
+}
+
+U0 WTRoom(I64 grp,I64 side,I64 size)
+{//The window gives up room to a dock, or gets it back: size<0
+  I64 i,k;
+  CTask *task;
+  for (i=0;i<wt_n;i++)
+    if (wt[i].grp==grp && !wt[i].dock && wt[i].on && TaskValidate(task=wt[i].task)) {
+      for (k=0;k<WF_MAX_N;k++)
+	if (wf_max_task[k]==task) return;	//WTDocks does it
+      if (side==WD_LEFT) WinHorz(task->win_left+size+2*SignI64(size),task->win_right,task);
+      else WinVert(task->win_top,task->win_bottom-size-(wf_top+wf_bot)*SignI64(size),task);
+    }
+}
+
+U0 WTSized(I64 i,I64 dw,I64 dh)
+{//Tab or dock i was dragged that much larger: the edge between a window and its dock moves
+  I64 j;
+  if (wt[i].dock==WD_LEFT) wt[i].size=ClampI64(wt[i].size+dw,10,50);
+  else if (wt[i].dock==WD_BELOW) wt[i].size=ClampI64(wt[i].size+dh,3,40);
+  else if (dh && (j=WTDockFind(wt[i].grp,WD_BELOW))>=0) wt[j].size=ClampI64(wt[j].size-dh,3,40);
+  j=WTMain(i);
+  if (wt[i].dock==WD_LEFT && j>=0 && dw)
+    WinHorz(wt[j].task->win_left+dw,wt[j].task->win_right,wt[j].task);
+  if (j>=0) WTDocks(j);
+}
+
+CTask *wt_front=NULL;
+
+U0 WTRaise()
+{//The window or a dock came to the front: the others with it
+  CTask *front=sys_focus_task;
+  I64 i,j;
+  if (front==wt_front) return;
+  wt_front=front;
+  i=WTFind(front);
+  if (i<0) return;
+  if (WTDockFind(wt[i].grp,WD_LEFT)<0 && WTDockFind(wt[i].grp,WD_BELOW)<0) return;
+  for (j=0;j<wt_n;j++)
+    if (j!=i && wt[j].grp==wt[i].grp && TaskValidate(wt[j].task) &&
+	  Bt(&wt[j].task->display_flags,DISPLAYf_SHOW))
+      WinToTop(wt[j].task,FALSE);
+  WinToTop(front);
+}
+
 U0 WTTick()
 {//Once for each picture, in the window manager. A tab whose task is gone leaves; if it showed, the
 //one used before it takes its place.
@@ -127,7 +251,16 @@ U0 WTTick()
     live=FALSE;
     if (TaskValidate(wt[i].task))
       if (wt[i].task->task_num==wt[i].num) live=TRUE;
-    if (live) {
+    if (live && wt[i].dock) {
+      if (WTMain(i)<0) TaskMsg(wt[i].task,0,MSG_KEY_DOWN,CH_SHIFT_ESC,0,0); //Its window is gone
+      else if (wt[i].task->draw_it && wt[i].dock==WD_BELOW) {	//It draws: a tab has more room
+	k=wt[i].size;
+	wt[i].dock=WD_TAB;
+	if (WTDockFind(wt[i].grp,WD_BELOW)<0) WTRoom(wt[i].grp,WD_BELOW,-k);
+	WTShow(i);
+      }
+      i++;
+    } else if (live) {
       shows=Bt(&wt[i].task->display_flags,DISPLAYf_SHOW);
       if (shows && !wt[i].on) WTShow(i);	//Something else brought it up
       else if (shows) WTPlace(i);
@@ -142,10 +275,12 @@ U0 WTTick()
       wt_n--;
       SetRFlags(old_flags);
       Free(gone.file);
-      if (gone.on) {
+      if (gone.dock) {
+	if (WTDockFind(gone.grp,gone.dock)<0) WTRoom(gone.grp,gone.dock,-gone.size);
+      } else if (gone.on) {
 	k=-1;
 	for (j=0;j<wt_n;j++)
-	  if (wt[j].grp==gone.grp && (k<0 || wt[j].when>wt[k].when)) k=j;
+	  if (wt[j].grp==gone.grp && !wt[j].dock && (k<0 || wt[j].when>wt[k].when)) k=j;
 	if (k>=0) {
 	  wt[k].l=gone.l;
 	  wt[k].r=gone.r;
@@ -156,9 +291,12 @@ U0 WTTick()
       }
     }
   }
+  for (i=0;i<wt_n;i++)
+    if (!wt[i].dock && wt[i].on && TaskValidate(wt[i].task)) WTDocks(i);
+  WTRaise;
 }
 
-Bool WTAdd(CTask *task,I64 grp,I64 plus)
+Bool WTAdd(CTask *task,I64 grp,I64 plus,I64 dock=WD_TAB,I64 size=0)
 {
   CWinTab *w;
   I64 old_flags=GetRFlags;
@@ -171,6 +309,8 @@ Bool WTAdd(CTask *task,I64 grp,I64 plus)
     w->num=task->task_num;
     w->grp=grp;
     w->plus=plus;
+    w->dock=dock;
+    w->size=size;
     w->when=tS;
     WTPlace(wt_n++);
     res=TRUE;
@@ -201,6 +341,18 @@ public Bool WinTabJoin(CTask *with)
   return TRUE;
 }
 
+public Bool WinDock(CTask *with,I64 side,I64 size)
+{//The current window is attached to the window of task "with": WD_LEFT, size columns wide, or
+//WD_BELOW, size rows high.
+  I64 i;
+  Bool room;
+  if (!TaskValidate(with) || with==Fs || (i=WTFind(with))<0) return FALSE;
+  room=WTDockFind(wt[i].grp,side)<0;	//Else it takes the place of the one that is there
+  if (!WTAdd(Fs,wt[i].grp,wt[i].plus,side,size)) return FALSE;
+  if (room) WTRoom(wt[i].grp,side,size);
+  return TRUE;
+}
+
 U0 WTNew(CTask *with)
 {//A task of its own: the window manager can't wait. Another terminal, in the same folder.
   U8 *look=WinNewLook,*dir=NULL;
@@ -218,8 +370,11 @@ U0 WTNew(CTask *with)
 
 U0 WTClose(CTask *task)
 {//Ask it to end, as its close button would
+  I64 i=WTFind(task);
   if (!TaskValidate(task)) return;
-  if (DocPut(task))
+  if (i>=0 && wt[i].file && *wt[i].file=='*')	//A program being tried: it may never look at a key
+    Kill(task,FALSE);
+  else if (DocPut(task))
     TaskMsg(task,0,MSG_KEY_DOWN,CH_SHIFT_ESC,0,0);
   else
     Kill(task,FALSE);
@@ -232,7 +387,7 @@ I64 WTWidth(I64 i,I64 w)
 
 Bool WTShown(I64 i)
 {//Are there tabs to draw?
-  if (i<0) return FALSE;
+  if (i<0 || wt[i].dock) return FALSE;
   if (wt[i].plus) return TRUE;
   return WTCount(wt[i].grp)>1;
 }
