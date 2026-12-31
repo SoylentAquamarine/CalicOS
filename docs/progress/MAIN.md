@@ -1,13 +1,13 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 22:02)
+## Now (30 Dec 2026, 22:08)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
 - **In main since 21:51:** the start-up menu with a progress bar (13), the desktop cat and the eyes (14), a USB stick with Eject and the battery of a Mac beside the clock (16)
 - **In main since 21:57:** tabs in the standard window, first for the terminal (17)
-- **Being tested:** the development window (17): the full build with all checks is running
+- **In main since 22:08:** the first development window (17)
 - **Next:** tidier report windows (19)
 - **To tidy, note 19:** names instead of codes in the report windows
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
@@ -21,6 +21,8 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 22:08. Merged: the development window.** 25 of 25 start-up checks, UEFI, and both games' tests. In QEMU only.
 
 **30 Dec, 22:02. The development window works in pictures** (note 17). Start > Development. New program with an example, F5 runs it in an Output tab, a mistake is a link to its line, and the open files come back next time.
 - *A crash ends only the program* that crashed, with a line in red; the other tabs go on. That took a small change in the kernel's crash handler, and holds for programs run from this window only
