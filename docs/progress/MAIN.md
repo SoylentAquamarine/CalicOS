@@ -6,8 +6,9 @@
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **Being tested:** the updater (`claude/update`), Settings > Updates: fetch from the ThinkStation, check, fill the second system, **Update** and **Go back**
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
-- **Being built:** My Computer and the Recycle Bin (`claude/bin`)
-- **Open:** the MacBook's pointer hasn't moved since its last start, see the log. Waiting for Steve to try it while it is recorded
+- **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
+- **Next:** themes
+- **Open:** the MacBook's pointer hasn't moved since its last start. The repair needs an update of the MacBook; a restart would probably help until then. Waiting for Steve
 - **Running in an agent:** SQLite step 12
 - **Next here:** the updater, tested by cutting the power at every step
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
@@ -15,6 +16,13 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 19:10. Merged: My Computer, Recycle Bin, Esc, trackpad.** 24 of 24 start-up checks and UEFI start-up pass, in QEMU.
+- *Recycle Bin:* 21 checks of its functions pass (`tools/tests/bin_vm.py`). Every disk write of a deletion was replayed: the file was always complete in its old place or in the bin. In between it has both names; the next start then removes the one in the bin. Drives that aren't FAT have no bin: Files says so and asks
+- *Esc deleted:* at OKAY/CANCEL and YES/NO, Esc chose the first button, so Esc at "Delete for good?" deleted the file. Found in a picture of a test. Esc now means Cancel there and at Move/Copy after dragging. Enter still chooses the marked button
+- *Trackpad:* Apple's pads ignore the switch to touch mode while they still have a mouse message to deliver. The MacBook's one 8-byte message fits. Linux repaired the same fault in 2026 (https://lkml.org/lkml/2026/2/13/374). Ours now goes by way of mouse mode, and again when mouse messages come. Not proven on the MacBook
+- *Updater:* two more faults found by its test: it stood on a drive letter it had just given back, and its last check read memory instead of the disk. Then my repair didn't compile, and the start-up checks didn't notice. A check for that is still to be written. Being tested again
+- *Mistakes and time lost:* the bin's first build refused every file (a kernel function looked up the wrong way), one build. The start-up checks failed once because they opened the Terminal icon, which is gone on purpose. Two updater tests, about 15 minutes, to the compile error
 
 **30 Dec, 18:44. Merged: memory, taskbar, cats.** 24 of 24 start-up checks, UEFI start-up and the new memory test pass with all three together, in QEMU. Not yet on the HP or the MacBook.
 - *Memory:* 503 MB instead of 153 MB with the HP's two holes, with 4 GB and 16 GB. The holes stay untouched. Safe mode keeps its 128 MB limit

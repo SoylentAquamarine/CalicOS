@@ -30,7 +30,7 @@ Everyone can read this file. No passwords, keys, or private things.
 **9. Three new programs on the roadmap.** *Chosen by Steve, 30 Dec 18:08:* a music player, screen savers, and chat over IRC, in that order. Plan in [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute). No hurry: a good side job when an agent is free, after the desktop notes.
 
 **8. The date under the clock.** *Steve, 30 Dec 18:05.* He likes the clock and wants the date with it, as on his Windows laptop: the time on the first line, the date below it.
-- *State:* In main (18:44), seen at 640x480; a large screen and midnight are still to be looked at. `WinAreaBot` is the one function for the space above the taskbar.
+- *State:* In main (18:44), seen at 640x480; midnight too; a large screen is still to be looked at. `WinAreaBot` is the one function for the space above the taskbar.
 - The date in much smaller letters, not bold. The time stays as it is
 - The taskbar may get a little taller, "just a tad", so that both fit. Everything that uses the taskbar's height moves with it: windows made full size, the Start menu, the taskbar buttons, the USB icons, where a click counts
 - The date as in the US, 12/30/2026, unless the Date and time setting says otherwise. The space must fit the longest one
@@ -46,6 +46,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - Done means: after a start nothing is open, and the taskbar has only Start and the clock. Check it on the HP and the MacBook, not only in QEMU
 
 **5. A cleaner desktop.** *Decided by Steve, 30 Dec 17:50.*
+- *State:* In main (19:10), done in QEMU, cut power included. To be looked at on the HP and the MacBook after their next update.
 - Take away the seven icons on the left (Terminal, Files, Games, Music, Manual, System, Menu). Checked in `Classic.HC`: everything they open is in the Start menu too, Menu also with Ctrl+M
 - In their place: **My Computer** and a **Recycle Bin**
 - **My Computer** (Steve, 30 Dec 17:53: "nothing fancy, just function"): the file explorer we have, opened one level above the drives. Each drive is an icon with its letter and name. Double-click goes into it, and from there it is the normal Files window. **Up** from the top of a drive comes back to My Computer. Nothing else in it: no Control Panel, no extra panels. The same window and code as Files, not a second program
