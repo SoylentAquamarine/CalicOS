@@ -158,7 +158,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - Builds on [SHARING.md](../SHARING.md), don't plan the pairing twice
 - A thinking session of its own, like logging. No code before Steve's yes
 
-**37. Logging: a design first, then build it.** *Steve, 31 Dec 11:31:* "I need a planning phase. I need Claude Code to plan it. Come up with which parts of the system write to which logs. Don't let logs fill up. Don't let crashes happen. Keep track of everything." His whole directive and the questions to answer are in [LOGGING.md](../LOGGING.md), roadmap item 9c.
+**37. Logging: a design first, then build it.** **The design is approved, 31 Dec 15:45, with all five suggestions. Build it,** in the steps of the design, after the memory work and beginning with step 0: typed text must not get into the start-up log. Steve doesn't want to think about it: ask him only before deleting the old folder. *What stood here before:* *Steve, 31 Dec 11:31:* "I need a planning phase. I need Claude Code to plan it. Come up with which parts of the system write to which logs. Don't let logs fill up. Don't let crashes happen. Keep track of everything." His whole directive and the questions to answer are in [LOGGING.md](../LOGGING.md), roadmap item 9c.
 - **When:** "Don't interrupt anything that it's working on now, but sneak logging in there higher up." *Changed at 15:11:* straight after the memory work, before the rest of ring 3
 - **Debug mode is for you, now.** Steve wants the highest level to be useful to Claude while it builds CalicOS. Put in it what you would have needed for this week's faults
 - **A thinking session of its own** makes the design. No code until Steve has read it and said yes
