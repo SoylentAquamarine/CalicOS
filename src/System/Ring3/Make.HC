@@ -1,7 +1,7 @@
 //Make.HC - compile a Calico C program for ring 3 (docs/ring3/README.md)
 U8 *R3ProgName(U8 *src)
 {//A name for what a program keeps, different for every program: C:/Games/Zing.HC is Games-Zing.HC,
-//C:/Programs/Span/Run.HC is Span, the same on a drive D is D=Span. Free it
+//C:/Programs/Span/Run.HC is Span, the same on a drive D is #D-Span. Free it
   U8 *abs=FileNameAbs(src),*st,*s,*res;
   I64 i=0,n;
   Bool own=FALSE;	//A program with a folder of its own
@@ -17,14 +17,14 @@ U8 *R3ProgName(U8 *src)
   if (own && !StrNICmp(st,"Programs/",9)) st+=9;
   res=CAlloc(3*StrLen(st)+8);
   if (*abs!='C' && *abs!='c') {
-    res[i++]=*abs;
-    res[i++]='=';
+    StrPrint(res,"#%c-",*abs);
+    i=3;
   }
   for (s=st;*s;s++)
     if ('A'<=*s<='Z' || 'a'<=*s<='z' || '0'<=*s<='9' || *s=='_') res[i++]=*s;
     else if (*s=='/') res[i++]='-';
     else {
-      StrPrint(res+i,"+%02X",*s);
+      StrPrint(res+i,"#%02X",*s);
       i+=3;
     }
   if (!own) StrCpy(res+i,".HC");
