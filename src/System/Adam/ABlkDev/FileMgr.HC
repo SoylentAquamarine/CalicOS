@@ -398,6 +398,20 @@ U0 FMCopy(CDoc *doc)
     DocUnlock(doc2);
 }
 
+U0 FMHideShow(CDoc *doc)
+{//Hide the file or folder the cursor is on, or show it again
+  CDocEntry *doc_ce=doc->cur_entry;
+  CDirEntry *p,de;
+  Bool (*hide)(U8 *name,Bool on);
+  hide=FMKernelFun("FileHide");
+  if (!hide || doc_ce==doc || !(p=doc_ce->user_data)) return;
+  if (doc_ce->type_u8!=DOCT_MENU_VAL && doc_ce->type_u8!=DOCT_TREE) return;
+  if (StrLen(p->full_name)<=3 || !FileFind(p->full_name,&de)) return;
+  Free(de.full_name);
+  if (!(*hide)(p->full_name,!(de.attr&RS_ATTR_HIDDEN)))
+    PopUpOk("Hiding works on FAT drives only.");
+}
+
 #define FMR_INCLUDE		0
 #define FMR_ADAM_INCLUDE	1
 #define FMR_DELETE		2
@@ -412,6 +426,7 @@ U0 FMCopy(CDoc *doc)
 #define FMR_MAKE_REDSEA_ISO_C	11
 #define FMR_BURN_ISO		12
 #define FMR_HELP		13
+#define FMR_HIDE		14
 
 I64 PopUpFMRight(U8 *header=NULL,U8 *footer=NULL)
 {
@@ -427,6 +442,7 @@ I64 PopUpFMRight(U8 *header=NULL,U8 *footer=NULL)
 	"$$CM+LX,1,3 $$$$BT,\"PASTE CLIP FILES        \",LE=FMR_PASTE$$"
 	"$$CM+LX,29,0$$$$BT,\"CHANGE DISK(MOUNT IT)   \",LE=FMR_CHG_DSK$$"
 	"$$CM+LX,1,3 $$$$BT,\"FORMAT                  \",LE=FMR_FORMAT$$"
+	"$$CM+LX,29,0$$$$BT,\"HIDE OR SHOW            \",LE=FMR_HIDE$$"
 	"$$CM+LX,1,3 $$$$BT,\"MOUNT ISO.C FILE        \","
 	"LE=FMR_MOUNT_REDSEA_ISO_C$$"
 	"$$CM+LX,29,0$$$$BT,\"UNMOUNT                 \",LE=FMR_UNMOUNT$$"
@@ -481,6 +497,9 @@ U0 FMRightClick()
       break;
     case FMR_BURN_ISO:
       Msg(MSG_KEY_DOWN,'B',0);
+      break;
+    case FMR_HIDE:
+      Msg(MSG_KEY_DOWN,'y',0);
       break;
     case FMR_HELP:
       Msg(MSG_KEY_DOWN,CH_CTRLM,0x43200000432);
@@ -633,6 +652,9 @@ public U8 *FileMgr(I64 mode=FM_NORMAL,CTask *mem_task=NULL,
 	      break;
 	    case 'm':
 	      FMMakeISO(doc);
+	      break;
+	    case 'y':
+	      FMHideShow(doc);
 	      break;
 	    case 'B':
 	      FMBurnISO(doc);

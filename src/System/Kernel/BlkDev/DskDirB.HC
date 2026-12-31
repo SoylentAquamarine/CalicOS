@@ -110,11 +110,14 @@ Bool IsDir(U8 *dir_name)
 }
 
 I64 Dir(U8 *files_find_mask,Bool full)
-{//List directory.
+{//List directory. Hidden files are only counted, unless full, or files_find_mask is a name
+//without * and ?.
   CDirEntry *tmpde1=NULL,*tmpde2;
   U8 *st,*display;
   CDateStruct ds;
-  I64 csize=0xFFFF,c=0xFFFF,res=0;
+  I64 csize=0xFFFF,c=0xFFFF,res=0,hidden=0;
+  Bool all=full;
+  if (!StrOcc(files_find_mask,'*') && !StrOcc(files_find_mask,'?')) all=TRUE;
   tmpde1=FilesFind(files_find_mask);
   if (!(st=DirCur))
     PrintErr("Invalid Drive\n");
@@ -146,6 +149,10 @@ I64 Dir(U8 *files_find_mask,Bool full)
       while (tmpde1) {
 	tmpde2=tmpde1->next;
 	res++;
+	if (tmpde1->attr&RS_ATTR_HIDDEN && !all) {
+	  hidden++;
+	  goto dir_next;
+	}
 	if (full)
 	  "%D %T %0*tX %0*tX ",tmpde1->datetime,tmpde1->datetime,
 		csize,tmpde1->size,c,tmpde1->clus;
@@ -166,9 +173,11 @@ I64 Dir(U8 *files_find_mask,Bool full)
 	else
 	  PutFileLink(display,tmpde1->full_name);
 	'\n';
+dir_next:
 	DirEntryDel(tmpde1);
 	tmpde1=tmpde2;
       }
+      if (hidden) "%d hidden. Dir(\"*\",TRUE); shows them.\n",hidden;
     } else
       "No matching entries\n";
     Free(st);

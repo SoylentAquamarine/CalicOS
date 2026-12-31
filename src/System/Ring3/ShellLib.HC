@@ -46,9 +46,8 @@ U8 *ShShow(U8 *st)
 I64 Dir(U8 *files_find_mask="*",Bool full=FALSE)
 {//What is in a folder: Dir; Dir("Music"); Dir("*.HC");
   U8 *name=files_find_mask,*dir=StrNew(files_find_mask),*mask="*",*list,*st,*end,*path,*show;
-  I64 n=0;
+  I64 n=0,hidden=0;
   CDirEntry de;
-  no_warn full;
   if (!StrCmp(name,"*")) *dir=0;
   if (StrOcc(name,'*') || StrOcc(name,'?')) {
     if (st=StrLastOcc(dir,"/")) {
@@ -73,7 +72,8 @@ I64 Dir(U8 *files_find_mask="*",Bool full=FALSE)
       else path=MStrPrint("%s%s",dir,st);
       if (path[StrLen(path)-1]=='/') path[StrLen(path)-1]=0;
       if (FileFind(path,&de)) {
-	if (de.attr&RS_ATTR_DIR) "%D %T            $$BLUE$$%s/$$FG$$\n",de.datetime,de.datetime,show;
+	if (de.attr&RS_ATTR_HIDDEN && !full) hidden++;
+	else if (de.attr&RS_ATTR_DIR) "%D %T            $$BLUE$$%s/$$FG$$\n",de.datetime,de.datetime,show;
 	else "%D %T %10d %s\n",de.datetime,de.datetime,de.size,show;
 	Free(de.full_name);
       } else
@@ -82,6 +82,7 @@ I64 Dir(U8 *files_find_mask="*",Bool full=FALSE)
     }
     Free(path);
   }
+  if (hidden) "%d hidden. Dir(\"*\",TRUE); shows them.\n",hidden;
   if (!n) "Nothing there.\n";
   Free(list);
   Free(dir);

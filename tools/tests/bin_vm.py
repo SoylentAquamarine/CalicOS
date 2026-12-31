@@ -18,6 +18,16 @@ from tools.tests import power_cut as pc, slot_vm as sv  # noqa: E402
 OLD, BIN, SIZE = "::/Home/BinT/Cut.TXT", "::/RecycleBin", 299999
 
 
+def ssh_runner(source):
+    """Exercise the image's SshRun and output hooks without keys or a network.
+    Substitute only the channel sink and give the test its own symbols.
+    """
+    hooks = source[source.index(b"U0 SshCapChar("):source.index(b"Bool SshChanSend(")]
+    run = source[source.index(b"I64 SshRun("):source.index(b"U0 SshPrompt(")]
+    return (hooks + run).replace(b"CSsh *", b"U8 *").replace(b"Ssh", b"BinTSsh").replace(
+        b"ssh_", b"bint_ssh_").replace(b"SSH_CAP_MAX", b"4096")
+
+
 def inject(raw, task):
     c = f"{raw}@@{sv.C*512}"
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
@@ -25,6 +35,9 @@ def inject(raw, task):
         raise RuntimeError("Once.HC has changed: no place for the test")
     sv.run("mcopy", "-o", "-i", c, "-", "::/System/StartUp/Once.HC",
            data=once.replace(sv.MARK, b'Adam("#include \\"::/Home/BinT\\";");\n' + sv.MARK))
+    if task:
+        source = sv.run("mtype", "-i", c, "::/System/Network/Ssh/Ssh.HC")
+        task = task.replace(b"// SSH_RUNNER", ssh_runner(source))
     sv.run("mcopy", "-o", "-i", c, "-", "::/Home/BinT.HC", data=task)
 
 
@@ -49,7 +62,7 @@ def record(raw, folder):
                 f.seek(max(0, seen - 64))
                 new = f.read()
             seen += max(0, len(new) - 64)
-            done = b"BINT    TXT" in new
+            done = b"BINTEND TXT" in new
         time.sleep(1)
         vm.stdin.write(f"screendump {folder}/end.ppm\nquit\n".encode())
         vm.stdin.flush()
@@ -101,10 +114,11 @@ def main():
                 if b"BINDONE TXT" in data:
                     stages.append("done")
     c = f"{raw}@@{sv.C*512}"
-    said = sv.run("mtype", "-i", c, "::/Logs/BinT.TXT", ok=False).decode(errors="replace")
+    said = sv.run("mtype", "-i", c, "::/Logs/BinTEnd.TXT", ok=False).decode(errors="replace")
     print(said)
     print("the deleted file, as (old place, bin):", stages, f"{bad} moments without it")
-    failed = "BAD" in said or said.count("ok ") < 18 or bad or stages[-2:] != [(False, True), "done"]
+    failed = ("BAD" in said or "ok typed deletes complete" not in said or
+              said.count("ok ") < 18 or bad or stages[-2:] != [(False, True), "done"])
     if both.exists():
         b = f"{both}@@{sv.C*512}"
         inject(both, b"")

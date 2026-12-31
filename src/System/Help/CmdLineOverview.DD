@@ -2,6 +2,8 @@ $WW,1$$FG,5$$TX+CX,"Command Line Overview"$$FG$
 
 The cmd line feeds into the $LK,"HolyC",A="FI:::/System/Help/HolyC.DD"$ compiler line-by-line as you type.  A stmt outside a function executes immediately.  Remember to add a semicolon.$WW,1$
 
+To move a file to the Recycle Bin, type $FG,2$Del("old.txt");$FG$ by itself. For a whole folder use $FG,2$DelTree("work");$FG$. In a program both delete for good. See $LK,"File Utils",A="FI:::/System/Help/FileUtils.DD"$ for the exact command forms and permanent deletion.
+
 Look-up the function headers with $FG,2$AutoComplete$FG$ by hitting $FG,2$<CTRL-SHIFT-F1>$FG$ after typing the first few letters.
 
 $LK,"Click Here",A="MN:Dir"$ to see the directory cmd header.  It accepts default args from C++.
