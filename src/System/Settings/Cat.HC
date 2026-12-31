@@ -75,7 +75,8 @@ I64 CatGround(I64 x,I64 y,CTask **_on=NULL)
 }
 
 CTask *CatLedge(I64 x,I64 y,CTask *not)
-{//The window to climb for a pointer at x,y: its top edge is near it and higher than the cat.
+{//The window to climb for a pointer at x,y: it is in it or near its top edge, which is higher than
+//the cat.
   CTask *task=sys_winmgr_task->next_task,*best=NULL;
   CCatPlace p;
   I64 d,least=CAT_NOTHING;
@@ -83,7 +84,7 @@ CTask *CatLedge(I64 x,I64 y,CTask *not)
     if (task!=not && CatPlace(task,&p) && p.t<cat_y-20*cat_size && p.l-30<=x<p.r+30 &&
 	  !CatHidden(task,ClampI64(x,p.l,p.r-1),p.t)) {
       d=AbsI64(p.t-y);
-      if (d<least && d<AbsI64(cat_y-y)) {
+      if (d<least && (p.t<=y<p.b || d<AbsI64(cat_y-y))) {	//Or the pointer is in that window
 	least=d;
 	best=task;
       }
