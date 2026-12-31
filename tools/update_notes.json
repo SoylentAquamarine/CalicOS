@@ -841,6 +841,7 @@
   "System/Settings/Settings.HC": {"what": "Organises settings and remembers your choices"},
   "System/Settings/Themes.HC": {"what": "Lets you choose and make colour themes"},
   "System/Settings/Themes.TXT": {"what": "Holds the colour themes to choose from"},
+  "System/Settings/Tray.HC": {"what": "Shows the small icons beside the clock"},
   "System/Settings/WinOptions.HC": {"what": "Adds window options to the Tools menu"},
   "System/StartUp/BootLog.HC": {"what": "Saves startup messages for later inspection"},
   "System/StartUp/NetBoot.HC": {"what": "Starts networking and enables SSH when keys are present"},
