@@ -16,6 +16,17 @@ Steve's rule, 31 December 2026. The version is **0.1.0** now.
 
 **Claude Code does the testing, on the hardware too, over the network. Steve isn't part of it** (15:02).
 
+## An image to download for each version
+
+Steve said yes on 31 December 2026, 15:16: "Let's not advertise that page yet." Part of 0.1, from the first version that passes its tests under the rule above (0.1.5).
+
+- **Where:** the Releases page of this repository on GitHub, one release for each version, marked as a pre-release while we are at 0. The older ones stay there, so there are versions to go back to. No page of our own is needed
+- **Not advertised:** no link from the web page, the README or anywhere else, and no posts, until Steve says so. Anyone who looks at the repository on GitHub can still find it
+- **What:** the stick image, compressed, its SHA-256 checksum, the exact commit, what it was tested on, what is known not to work, and how to write it to a stick (Rufus, Etcher, `dd`). In plain words: it is young, it erases the stick, and it doesn't touch the computer's own disk unless someone installs it
+- **Clean, checked before every upload:** built from a fresh copy without `KEYS=1`. Then the finished image is searched: no SSH keys, no `Keys.HC`, no passwords, no Wi-Fi or network names and addresses of ours, no logs, no files of Steve's, no Atari disks. SSH is off, or each copy makes its own keys at its first start. The same key in every copy would be a hole
+- **Started once from the uploaded file,** downloaded again, in QEMU with UEFI and BIOS
+- Everything in it may be passed on, and [THIRD-PARTY.md](../THIRD-PARTY.md) is in the image
+
 ## Planned for 0.2
 
 Steve, 31 December 2026, 15:13: "For version 0.2. Let's plan 0.2 things. And let's move WireGuard and drive encryption into that." 0.1 is the core that works. This list is only a plan, and starts after that.

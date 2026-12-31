@@ -48,6 +48,8 @@ Everyone can read this file. No passwords, keys, or private things.
 - **The aim:** a slow movement goes one pixel at a time, whatever the speed setting. So the setting changes the fast end, not the slowest step. A mouse with fine steps can go below 1 for slow movements
 - **Measure it with real movements:** record his slow movements on that machine as numbers, not on the screen, and play them back in QEMU before and after
 
+**51. A stick image to download for each version.** *Steve, 31 Dec 15:16:* yes, on GitHub's Releases page, and "let's not advertise that page yet." From the first version that passes under the new rule. What goes in, and what is checked before an upload, is in [VERSIONS.md](../VERSIONS.md#an-image-to-download-for-each-version). **No keys and nothing of Steve's in it, ever.** An upload can't be taken back once someone has it.
+
 **46. The cat grabs the edge of a window and pulls itself up.** *Steve, 31 Dec 14:57:* from the taskbar to the bottom of a window, "it doesn't do leaping as well. It should jump and grab with its front legs and sometimes swing and scramble and sometimes get purchase quickly. That is an opportunity to have a little bit of extra animation, to have the cat seeking purchase sometimes and establishing a good foothold other times." For fun, after the bigger work. The rest of the cat stays as it is.
 - **The leap:** a crouch, then a real jump in an arc, front legs stretched out to the window's bottom edge
 - **It holds on with its front paws,** the body hanging below. Then one of these, by chance:
