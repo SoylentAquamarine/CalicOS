@@ -1,0 +1,488 @@
+#!/usr/bin/env python3
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide]
+
+files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
+fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
+is recorded, then the power goes after each write in turn: every file must be the old or the new one.
+ide: a disk on an old IDE controller fails a write, and must be heard. All three at once, 1 to 2 minutes.
+"""
+import json
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools.tests import power_cut as pc, slot_vm as sv  # noqa: E402
+
+AFTER = b"    //USB hot-plug"
+FAT_AT, FAT_MB, RED_AT, RED_MB = 2048, 40, 2048 + 41*2048, 6
+OLD, NEW = b"o"*20001, b"N"*33003
+
+COMMON = r'''
+U8 *so=CAlloc(65536);
+I64 sbad=0;
+U0 Say(U8 *what,Bool ok)
+{
+  if (ok) CatPrint(so,"ok   %s\n",what);
+  else {
+    CatPrint(so,"FAIL %s\n",what);
+    sbad++;
+  }
+}
+U8 *Pat(I64 size,I64 seed)
+{
+  I64 i;
+  U8 *b=MAlloc(size+8);
+  for (i=0;i<size;i++) b[i]='A'+(i/7+i/512*3+seed)%26;
+  return b;
+}
+Bool Put(U8 *name,I64 size,I64 seed)
+{//FALSE also when it throws
+  U8 *b=Pat(size,seed);
+  I64 c=0;
+  try
+    c=FileWrite(name,b,size);
+  catch
+    Fs->catch_except=TRUE;
+  Free(b);
+  return ToBool(c);
+}
+Bool Is(U8 *name,I64 size,I64 seed)
+{
+  U8 *b=Pat(size,seed),*r=NULL;
+  I64 n=-1;
+  Bool ok=FALSE;
+  if (FileFind(name,,FUF_JUST_FILES) && (r=FileRead(name,&n)) && n==size && !MemCmp(b,r,size)) ok=TRUE;
+  Free(b);
+  Free(r);
+  return ok;
+}
+Bool Cp(U8 *a,U8 *b)
+{
+  Bool ok=FALSE;
+  try
+    ok=Copy(a,b);
+  catch
+    Fs->catch_except=TRUE;
+  return ok;
+}
+U8 *N(U8 let,U8 *rest)
+{
+  return MStrPrint("%c:/%s",let,rest);
+}
+'''
+
+FILES = COMMON + r'''
+U0 Both(U8 l,U8 *fs)
+{//The same on FAT32 and RedSea
+  U8 st[STR_LEN],n1[STR_LEN];
+  CFile *f;
+  I64 i,ok;
+  U8 *b=Pat(1024,1);
+  DirMk(N(l,"Photos"));
+  Put(N(l,"Photos/In.TXT"),3000,5);
+  StrPrint(st,"%s: a file doesn't replace a folder (whole file)",fs);
+  Say(st,!Put(N(l,"Photos"),600,1) && Is(N(l,"Photos/In.TXT"),3000,5));
+  f=FOpen(N(l,"Photos"),"w",1);
+  StrPrint(st,"%s: a file doesn't replace a folder (opened)",fs);
+  Say(st,!f && Is(N(l,"Photos/In.TXT"),3000,5));
+  if (f) FClose(f);
+  Put(N(l,"Plain"),700,2);
+  try
+    DirMk(N(l,"Plain"));
+  catch
+    Fs->catch_except=TRUE;
+  StrPrint(st,"%s: a folder doesn't replace a file",fs);
+  Say(st,Is(N(l,"Plain"),700,2));
+  f=FOpen(N(l,"ThisNameIsMuchTooLongForCalicOSAndWouldRunOverWhatIsBehindIt.TXT"),"w",1);
+  StrPrint(st,"%s: a name that is too long",fs);
+  Say(st,!f);
+  if (f) FClose(f);
+  Put(N(l,"A"),100,3);
+  Put(N(l,"A1.TXT"),100,3);
+  Del(N(l,"A*.TXT"));
+  StrPrint(st,"%s: A*.TXT deletes A1.TXT and not A",fs);
+  Say(st,Is(N(l,"A"),100,3) && !FileFind(N(l,"A1.TXT")));
+  Put(N(l,"Src"),70000,4);
+  Put(N(l,"Dst"),5000,6);
+  StrPrint(st,"%s: copy onto a file",fs);
+  Say(st,Cp(N(l,"Src"),N(l,"Dst")) && Is(N(l,"Dst"),70000,4) && Is(N(l,"Src"),70000,4));
+  Put(N(l,"Dst"),0,6);
+  Cp(N(l,"Dst"),N(l,"Empty"));
+  StrPrint(st,"%s: an empty file, saved and copied",fs);
+  Say(st,FileFind(N(l,"Dst")) && FileFind(N(l,"Empty")));
+  DirMk(N(l,"Many"));
+  ok=TRUE;
+  for (i=0;i<60;i++) {
+    StrPrint(n1,"%c:/Many/File%d.TXT",l,i);
+    Put(n1,900+i,i);
+  }
+  for (i=0;i<60;i++) {
+    StrPrint(n1,"%c:/Many/File%d.TXT",l,i);
+    if (!Is(n1,900+i,i)) ok=FALSE;
+  }
+  StrPrint(st,"%s: 60 files in one folder",fs);
+  Say(st,ok);
+  Free(b);
+}
+U0 Full(U8 l,U8 *fs,I64 big)
+{//C:/Home/Big.DAT (big bytes) doesn't fit any more
+  U8 st[STR_LEN],n1[STR_LEN];
+  I64 i=0,step=1<<20;
+  Put(N(l,"Keep"),40000,7);
+  while (step>=512) {//Fill it to the last block
+    StrPrint(n1,"%c:/Fill%d",l,i++);
+    if (!Put(n1,step,9)) step>>=1;
+    if (i>200) step=0;
+  }
+  StrPrint(st,"%s: full, save a larger file: the old one stays",fs);
+  Say(st,!Put(N(l,"Keep"),big,8) && Is(N(l,"Keep"),40000,7));
+  StrPrint(st,"%s: full, copy onto it: the old one stays",fs);
+  Say(st,!Cp("C:/Home/Big.DAT",N(l,"Keep")) && Is(N(l,"Keep"),40000,7));
+  StrPrint(st,"%s: full, the others are whole",fs);
+  Say(st,Is(N(l,"Photos/In.TXT"),3000,5) && Is(N(l,"Src"),70000,4) && Is(N(l,"Fill0"),1<<20,9));
+}
+U0 Merge(U8 l)
+{//Three neighbours go, the middle one last: their room is one piece again. Not all of Fill0's:
+//the folder grows too
+  I64 i;
+  U8 n1[STR_LEN];
+  Del(N(l,"Fill0"));
+  Put(N(l,"G1"),300000,1);
+  Put(N(l,"G2"),300000,2);
+  Put(N(l,"G3"),300000,3);
+  Del(N(l,"G1"));
+  Del(N(l,"G3"));
+  Del(N(l,"G2"));
+  Say("RedSea: room next to room becomes one piece",Put(N(l,"G"),880000,4) && Is(N(l,"G"),880000,4));
+  CFile *f=FOpen(N(l,"NoRoom"),"w");
+  U8 *b=Pat(1024,1);
+  Bool r=FALSE;
+  if (f) {
+    r=FBlkWrite(f,b,0,1);
+    FClose(f);
+  }
+  Say("RedSea: no write without room",!r);
+  Free(b);
+}
+U0 Pieces(U8 l)
+{//Two files that grow in turns, so that neither is in one piece
+  CFile *f=FOpen(N(l,"P1.BIN.C"),"w"),*g=FOpen(N(l,"P2.DAT"),"w");
+  U8 *a=Pat(20*4096,11),*b=Pat(20*4096,12),*r=MAlloc(20*4096);
+  I64 i;
+  Bool ok=FALSE;
+  for (i=0;i<20;i++) {
+    FBlkWrite(f,a+i*4096,i*8,8);
+    FBlkWrite(g,b+i*4096,i*8,8);
+  }
+  FClose(f);
+  FClose(g);
+  if (f=FOpen(N(l,"P1.BIN.C"),"rc")) {
+    ok=FBlkRead(f,r,0,160) && !MemCmp(a,r,20*4096);
+    FClose(f);
+  }
+  Say("FAT32: a .C file in pieces is read right",ok);
+  Say("FAT32: and copied right",Cp(N(l,"P1.BIN.C"),N(l,"P3.BIN.C")) && Is(N(l,"P3.BIN.C"),20*4096,11) &&
+	Is(N(l,"P2.DAT"),20*4096,12));
+}
+U0 Moves(U8 l)
+{
+  DirMk(N(l,"M"));
+  DirMk(N(l,"M/B"));
+  Put(N(l,"M/B/In.TXT"),800,3);
+  Bool r=FileMove(N(l,"M"),N(l,"M/B/M"));
+  Say("FAT32: a folder doesn't go into itself",!r && Is(N(l,"M/B/In.TXT"),800,3));
+  Say("FAT32: an ordinary move",FileMove(N(l,"M"),N(l,"Photos/M2")) && Is(N(l,"Photos/M2/B/In.TXT"),800,3) &&
+	!FileFind(N(l,"M")));
+}
+U0 Main()
+{
+  U8 l,x=0,r=0;
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE)) {
+      if (FileFind(N(l,"FATMARK.TXT"))) x=l;
+      if (FileFind(N(l,"REDMARK.TXT"))) r=l;
+    }
+  Say("both test drives found",x && r);
+  if (!x || !r) return;
+  Fmt(r,TRUE,FALSE,FSt_REDSEA);
+  Put("C:/Home/Big.DAT",8<<20,8);
+  Both(x,"FAT32");
+  Moves(x);
+  Pieces(x);
+  Full(x,"FAT32",8<<20);
+  Both(r,"RedSea");
+  Full(r,"RedSea",8<<20);
+  Merge(r);
+}
+try
+  Main;
+catch {
+  Fs->catch_except=TRUE;
+  Say("no exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+CUT = COMMON + r'''
+Put("C:/Home/StGo.TXT",9,1);
+U8 *cb=MAlloc(40000);
+MemSet(cb,'N',40000);
+FileWrite("C:/Home/StA.DAT",cb,33003);
+Cp("C:/Home/StNew.DAT","C:/Home/StB.DAT");
+Cp("C:/Home/StNew.BIN.C","C:/Home/StC.BIN.C");
+StrPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,4);
+;
+'''
+
+IDE = COMMON + r'''
+U0 Main()
+{
+  U8 l,x=0,*b=MAlloc(1024);
+  Bool threw=FALSE;
+  CDrv *dv;
+  I64 blk=%d;
+//The firmware leaves this controller off, as nothing starts from it. Then its disks from I: up.
+  PCIWriteU16(0,1,1,4,PCIReadU16(0,1,1,4)|5);
+  PCIWriteU16(0,1,1,0x40,0x8000);
+  PCIWriteU16(0,1,1,0x42,0x8000);
+  blkdev.first_hd_drv_let='I';
+  MountIDEAuto;
+  for (l='A';l<='S';l++)
+    if (Let2Drv(l,FALSE) && l!='C' && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the IDE disk is found",x);
+  if (!x) return;
+  dv=Let2Drv(x);
+  Say("it is an IDE disk",dv->bd->type==BDT_ATA);
+  Say("saving works",Put(N(x,"Good.DAT"),50000,3) && Is(N(x,"Good.DAT"),50000,3));
+  BlkRead(dv,b,blk,1);
+  Say("the bad block reads",*b=='o');
+  MemSet(b,'N',512);
+  try
+    BlkWrite(dv,b,blk,1);
+  catch {
+    threw=TRUE;
+    Fs->catch_except=TRUE;
+  }
+  Say("a write that fails is heard",threw);
+  MemSet(b,0,512);
+  BlkRead(dv,b,blk,1);
+  Say("and what is read afterwards is what is on the disk",*b=='o');
+  Say("saving still works",Put(N(x,"Good2.DAT"),50000,4) && Is(N(x,"Good2.DAT"),50000,4));
+}
+try
+  Main;
+catch {
+  Fs->catch_except=TRUE;
+  Say("no exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def boot_disk(image, folder, program):
+    raw = folder / "disk.raw"
+    sv.tagged(image, raw)
+    c = f"{raw}@@{sv.C*512}"
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/St.HC", data=program.encode())
+    once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
+    assert once.count(AFTER) == 1, "Once.HC has changed: no place for the test"
+    sv.run("mcopy", "-o", "-i", c, "-", "::/System/StartUp/Once.HC",
+           data=once.replace(AFTER, b'User("#include \\"::/Home/St\\";\\n");\n' + AFTER))
+    shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
+    return raw, c
+
+
+def test_disk(path, red):
+    with path.open("wb") as f:
+        f.truncate((RED_AT + RED_MB*2048 + 2048)*512)
+    lines = f"start={FAT_AT}, size={FAT_MB*2048}, type=c\n"
+    if red:
+        lines += f"start={RED_AT}, size={RED_MB*2048}, type=c\n"
+    subprocess.run(["sfdisk", "-q", str(path)], input=("label: dos\n" + lines).encode(), check=True)
+    for at, mb, mark, on in ((FAT_AT, FAT_MB, "FATMARK.TXT", True), (RED_AT, RED_MB, "REDMARK.TXT", red)):
+        if on:
+            bits = ["-F", "32", "-s", "1"] if at == FAT_AT else ["-F", "12"]
+            sv.run("mkfs.fat", *bits, f"--offset={at}", path, mb*1024)
+            sv.run("mcopy", "-i", f"{path}@@{at*512}", "-", "::/" + mark, data=b"x")
+
+
+def vm(folder, drives, seconds, answer, machine="q35"):
+    """Start, wait for StOut.TXT to end, stop. Returns (text, last answer of 'info blockstats')."""
+    log = (folder / "monitor.txt").open("wb")
+    p = subprocess.Popen(
+        ["qemu-system-x86_64", "-name", "storage-" + folder.name, "-machine", machine, "-accel", "kvm", "-smp", "2",
+         "-m", "2048", "-nic", "none", "-display", "none", "-monitor", "stdio",
+         "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
+         "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd", *drives],
+        stdin=subprocess.PIPE, stdout=log, stderr=log)
+
+    def say(t):
+        p.stdin.write(t.encode() + b"\n")
+        p.stdin.flush()
+    text = ""
+    try:
+        end = time.time() + seconds
+        while time.time() < end and "END\n" not in text and p.poll() is None:
+            for _ in range(8):
+                say("info status")  # see slot_vm.start
+                time.sleep(0.25)
+            text = answer()
+        say(f"screendump {folder}/end.ppm")
+        say("info blockstats")
+        time.sleep(1.5)
+        say("quit")
+        p.wait(10)
+    except (BrokenPipeError, subprocess.TimeoutExpired):
+        pass
+    finally:
+        p.kill()
+        p.wait()
+        log.close()
+    return text, (folder / "monitor.txt").read_text(errors="replace")
+
+
+def sata(raw, name="d", port=0):
+    return ["-drive", f"id={name},if=none,format=raw,cache=unsafe,file={raw}", "-device", f"ide-hd,drive={name},bus=ide.{port}"]
+
+
+def files(image, folder, say):
+    raw, c = boot_disk(image, folder, FILES)
+    extra = folder / "extra.raw"
+    test_disk(extra, True)
+    text, _ = vm(folder, sata(raw) + sata(extra, "e", 1), 150,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+    part = folder / "fat.raw"
+    with extra.open("rb") as f:
+        f.seek(FAT_AT*512)
+        part.write_bytes(f.read(FAT_MB*2048*512))
+    r = subprocess.run(["fsck.fat", "-n", str(part)], capture_output=True, text=True)
+    (folder / "fsck.txt").write_text(r.stdout + r.stderr)
+    say(r.returncode == 0, "FAT32: Linux finds nothing wrong with the drive" +
+        ("" if r.returncode == 0 else ": " + " / ".join(r.stdout.splitlines()[1:6])))
+
+
+def cut(image, folder, say):
+    raw, c = boot_disk(image, folder, CUT)
+    for name, data in (("StA.DAT", OLD), ("StB.DAT", OLD), ("StC.BIN.C", OLD), ("StNew.DAT", NEW), ("StNew.BIN.C", NEW)):
+        sv.run("mcopy", "-o", "-i", c, "-", "::/Home/" + name, data=data)
+    log, overlay = folder / "writes.log", folder / "top.qcow2"
+    drives = pc.qemu_args(raw, overlay, log, "sata")
+    end = time.time() + 45  # The overlay can't be read while it is in use: look for the text in the log
+    text, _ = vm(folder, drives, 60, lambda: "END\n" if time.time() > end else "")
+    entries = pc.read_log(log, raw.stat().st_size)
+    disk = raw.open("r+b")
+    data = log.open("rb")
+    seen, bad, cuts, going = {n: set() for n in ("StA.DAT", "StB.DAT", "StC.BIN.C")}, [], 0, False
+    lo = sv.C*512
+    for k, e in enumerate(entries):
+        if e.flags & (pc.DISCARD | pc.MARK) or not e.blocks:
+            continue
+        data.seek(e.offset)
+        block = data.read(e.blocks*pc.BLOCK)
+        disk.seek(e.sector*pc.BLOCK)
+        disk.write(block)
+        disk.flush()
+        if not going:
+            going = b"STGO" in block.upper()
+            if not going:
+                continue
+        cuts += 1
+        for name, was in seen.items():
+            got = sv.run("mtype", "-i", c, "::/Home/" + name, ok=False)
+            state = "old" if got == OLD else "new" if got == NEW else "bad"
+            if state == "bad":
+                bad.append(f"{name} after write {k}: {len(got)} bytes")
+            was.add(state)
+        if b"END\n" in block[:8]:
+            break
+    disk.close()
+    data.close()
+    assert lo
+    say(cuts > 10, f"{cuts} places to cut the power")
+    for name, was in seen.items():
+        say(was == {"old", "new"}, f"{name}: {' and '.join(sorted(was))}" + "".join("\n       " + b for b in bad if b.startswith(name))[:400])
+
+
+def ide(image, folder, say):
+    extra = folder / "extra.raw"
+    test_disk(extra, False)
+    c2 = f"{extra}@@{FAT_AT*512}"
+    sv.run("mcopy", "-i", c2, "-", "::/Bad.DAT", data=b"o"*512)
+    where = next(i for i in range(FAT_AT, FAT_AT + FAT_MB*2048)
+                 if extra.open("rb").seek(i*512) >= 0 and block_at(extra, i) == b"o"*512)
+    raw, c = boot_disk(image, folder, IDE.replace("%d;", f"{where};", 1))
+    cfg = folder / "errors.txt"
+    cfg.write_text(f'[inject-error]\nevent = "none"\niotype = "write"\nerrno = "5"\nsector = "{where}"\n')
+    graph = {"driver": "blkdebug", "node-name": "bad", "config": str(cfg),
+             "image": {"driver": "raw", "file": {"driver": "file", "filename": str(extra)}}}
+    drives = ["-device", "ahci,id=ah", "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={raw}",
+              "-device", "ide-hd,drive=d,bus=ah.0,bootindex=1",
+              "-blockdev", json.dumps(graph), "-device", "ide-hd,drive=bad,bus=ide.0,unit=0"]
+    text, monitor = vm(folder, drives, 90,
+                       lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"), "pc")
+    for line in text.splitlines():
+        if line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+    # The counters of the drive without a name: ours is the only -blockdev
+    lines, n = monitor.splitlines(), -1
+    for i, line in enumerate(lines):
+        if line.startswith(": idle_time"):
+            n = max([n] + [int(x.split()[1]) for x in lines[i:i+6] if x.startswith("Flush:")])
+    say(n > 0, f"the disk was told to empty its cache {n} times")
+
+
+def block_at(path, n):
+    with path.open("rb") as f:
+        f.seek(n*512)
+        return f.read(512)
+
+
+def main():
+    image = Path(sys.argv[1]).resolve()
+    names = sys.argv[2:] or ["files", "cut", "ide"]
+    failed, lock = [], threading.Lock()
+
+    def go(name):
+        lines = []
+
+        def say(ok, what):
+            lines.append(("ok   " if ok else "FAIL ") + f"{name}: {what}")
+            if not ok:
+                failed.append(what)
+        folder = ROOT / "build/storage" / image.stem / name
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        begun = time.time()
+        try:
+            {"files": files, "cut": cut, "ide": ide}[name](image, folder, say)
+        except Exception as x:  # noqa: BLE001
+            say(False, repr(x))
+        lines.append(f"     {name}: {time.time() - begun:.0f} s")
+        with lock:
+            print("\n".join(lines), flush=True)
+    threads = [threading.Thread(target=go, args=(n,)) for n in names]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    print(f"{len(failed)} failed" if failed else "all passed")
+    sys.exit(bool(failed))
+
+
+if __name__ == "__main__":
+    main()

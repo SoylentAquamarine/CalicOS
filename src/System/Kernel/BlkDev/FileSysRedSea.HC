@@ -540,9 +540,9 @@ I64 RedSeaFileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
     PrintErr("Invalid FileName: \"%s\".\n",name);
   else {
     //The old file stays until the new one is complete: RedSeaDirNew gives its room back.
-    if (RedSeaFileFind(dv,Name2DirClus(dv,cur_dir),de.name,&de,FUF_JUST_DIRS))
+    if (RedSeaFileFind(dv,Name2DirClus(dv,cur_dir),name,&de,FUF_JUST_DIRS))
       return 0;
-    if (attr&RS_ATTR_DIR && RedSeaFileFind(dv,Name2DirClus(dv,cur_dir),de.name,&de))
+    if (attr&RS_ATTR_DIR && RedSeaFileFind(dv,Name2DirClus(dv,cur_dir),name,&de))
       return 0;
     MemSet(&de,0,sizeof(CDirEntry));
     CFileNameTo(de.name,name);
@@ -556,7 +556,7 @@ I64 RedSeaFileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
     de.datetime=cdt;
     if (blk_cnt)
       ClusFileWrite(dv,buf,c,size);
-    RedSeaDirNew(dv,cur_dir,&de,TRUE);
+    if (!RedSeaDirNew(dv,cur_dir,&de,TRUE)) return 0;
   }
   return c;
 }
