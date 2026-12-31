@@ -20,6 +20,7 @@ _TAKE_EXCEPT::
 	XOR	RAX,RAX
 	MOV	RAX,FS:U64 CTask.last_except[RAX]
 	MOV	RSP,U64 CExcept.rsp[RAX]
+	MOV	RBP,U64 CExcept.rbp[RAX]	//throw() has its own again
 	JMP	U64 CExcept.hndlr_untry[RAX]
 
 _SAVE_EXCEPT_REGS::

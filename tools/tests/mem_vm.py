@@ -112,7 +112,9 @@ def test(image, name, memory, key, cut):
             path = vm.dir / "hole"
             path.unlink(missing_ok=True)
             vm.monitor(f'pmemsave {low:#x} {high-low} "{path}"')
-            time.sleep(0.5)
+            until = time.time() + 10  # A busy PC takes a moment
+            while time.time() < until and not (path.exists() and path.stat().st_size == high - low):
+                time.sleep(0.1)
             if path.read_bytes() != b"\xa5"*(high - low):
                 raise RuntimeError(f"the hole at {low:#x} was written to")
     if not said:
