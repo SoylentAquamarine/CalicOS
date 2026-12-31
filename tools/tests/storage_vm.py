@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
 is recorded, then the power goes after each write in turn: every file must be the old or the new one.
 ide: a disk on an old IDE controller fails a write, and must be heard. Run damaged separately for one VM.
+usb: run separately. A USB disk with a cache of its own loses the writes it wasn't told to finish.
 names: run separately. A stick with Russian and Polish names: deleting one folder must not delete others.
 third: run separately for rename, gaps, RedSea allocation and cyclic EBRs.
 damaged: malformed folders, chains, FSInfo and a non-mirrored FAT32 volume.
@@ -931,6 +932,64 @@ FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
 '''
 
 
+USB = COMMON + r'''
+U0 Main()
+{
+  U8 l,x=0,*b=MAlloc(40000);
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the USB disk is found",x);
+  if (!x) return;
+  MemSet(b,'N',40000);
+  FileWrite(N(x,"StGo.TXT"),"STGO",4);
+  FileWrite(N(x,"StA.DAT"),b,33003);
+  Say("copied",Cp("C:/Home/StNew.DAT",N(x,"StB.DAT")));
+  FileWrite(N(x,"StEnd.TXT"),"END",3);
+}
+try
+  Main;
+catch {
+  Fs->catch_except=TRUE;
+  Say("no exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def usb(image, folder, say):
+    extra, log = folder / "extra.raw", folder / "writes.log"
+    test_disk(extra, False)
+    for name in ("StA.DAT", "StB.DAT"):
+        sv.run("mcopy", "-i", f"{extra}@@{FAT_AT*512}", "-", "::/" + name, data=OLD)
+    raw, c = boot_disk(image, folder, USB)
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/StNew.DAT", data=NEW)
+    drives = sata(raw) + pc.qemu_args(extra, folder / "top.qcow2", log, "usb")
+    text, _ = vm(folder, drives, 90,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+    entries = pc.read_log(log, extra.stat().st_size)
+    say(any(e.flags & pc.FLUSH for e in entries),
+        f"{sum(e.flags & pc.FLUSH for e in entries)} flushes after {sum(bool(e.write) for e in entries)} writes")
+    bad, cuts, view = [], 0, folder / "cut.raw"
+    for n in range(1, len(entries) + 1):
+        for seed in range(3):
+            view.unlink(missing_ok=True)
+            pc.make(extra, log, entries, pc.Cut(n), view, seed)
+            cuts += 1
+            for name in ("StA.DAT", "StB.DAT"):
+                got = sv.run("mtype", "-i", f"{view}@@{FAT_AT*512}", "::/" + name, ok=False)
+                if got not in (OLD, NEW):
+                    bad.append(f"{name} after write {n}, {len(got)} bytes")
+    view.unlink(missing_ok=True)
+    say(not bad, f"{cuts} power cuts, {len(bad)} times a file was neither the old nor the new one" +
+        (": " + "; ".join(bad[:3]) if bad else ""))
+
+
 def pat(size, seed):
     return bytes(65 + (i//7 + i//512*3 + seed) % 26 for i in range(size))
 
@@ -988,7 +1047,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")
