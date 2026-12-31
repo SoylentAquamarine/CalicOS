@@ -13,6 +13,7 @@ The machines have a VirtualBox folder of their own (build/vbox/home), so the set
 who runs this are not touched. Network: only NAT. Sound goes nowhere. All machines are called calicos-agent-NAME.
 """
 import fcntl
+import hashlib
 import os
 import re
 import shutil
@@ -547,15 +548,16 @@ def main():
     for s in (signal.SIGINT, signal.SIGTERM):
         signal.signal(s, lambda *_: stop.set())
     clean()
-    # Disks made earlier count only for the same image, the same test and the same choice of machines
-    source = [image, *(Path(__file__).parent / f for f in ("vbox_vm.py", "ring3_vm.py", "mem_vm.py", "slot_vm.py")),
-              ROOT / "tools/qemu/smoke_checks.py", *(Path(__file__).parent / "ring3").glob("*.HC")]
-    stamp = "\n".join(f"{p} {p.stat().st_size} {p.stat().st_mtime_ns}" for p in source)
+    # Disks made earlier count only for the same image and the same checks
+    cases = b"".join((ROOT / f"tools/tests/ring3/{n}.HC").read_bytes() for n in ring3_vm.CASES)
+    same = f"{image} {image.stat().st_size} {image.stat().st_mtime_ns} "
     results, began = {}, time.monotonic()
     try:
         for name in names:
             folder = WORK / name
             ready = folder / "ready"
+            text = "\0".join((*MACHINES[name][:2], BEGIN, NET, SOUND, guest_run(name))).encode("latin-1")
+            stamp = same + hashlib.sha256(text + mem_vm.TASK + cases).hexdigest()
             if ready.exists() and ready.read_text() == stamp and (folder / "disk.vdi").exists():
                 ready.unlink()      # one run only: the checks change the disk
                 if prepare:
@@ -568,6 +570,9 @@ def main():
             make_disk(image, name, folder)
             if prepare:
                 ready.write_text(stamp)
+        if prepare and stop.is_set():
+            print("interrupted: not every disk is ready", file=sys.stderr)
+            return 1
         if prepare:
             print(f"{len(names)} disks are ready, {time.monotonic() - began:.0f} s")
             return 0
