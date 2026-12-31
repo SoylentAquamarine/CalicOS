@@ -4,7 +4,7 @@
 #define EX_SIDE 64
 #define EX_BTN	(WF_LETTER+8)	//A row of buttons: the letters and room above and below
 #define EX_TOP	(3*EX_BTN)
-#define EX_FOOT 32
+#define EX_FOOT	(2*WF_LETTER+6)
 #define EX_HISTORY 32
 #define EX_DRAG_MIN 8	//Pixels the mouse moves before a press is a drag
 #define EX_DROP 0x1000	//Command: something was dropped on w->drop
@@ -445,19 +445,19 @@ U0 ExDraw(CTask *task,CDC *dc)
     else CatPrint(buf,"  Copy ");
     CatPrint(buf,"%s",StrLastOcc(w->clip,"/")+1);
   }
-  ExText(dc,5,foot+5,buf,pw-10);
+  ExText(dc,5,foot+6,buf,pw-10);
   if (w->count) {
     p=w->items[w->sel];
     if (w->place==EX_COMPUTER) *buf=0;
     else if (w->place==EX_BIN) StrCpy(buf,"Was  ");
     else StrPrint(buf,"%d bytes  ",p->size);
-    ExText(dc,5,foot+18,buf);
+    ExText(dc,5,foot+6+WF_LETTER,buf);
     n=GrSmoothLen(buf,FALSE);
     label=ExName(w,p);
     if (w->place==EX_BIN) label=p->user_data;
-    ExText(dc,5+n,foot+18,label,pw-10-n);
-  } else if (w->place==EX_BIN) ExText(dc,5,foot+18,"The Recycle Bin is empty");
-  else ExText(dc,5,foot+18,"Empty folder");
+    ExText(dc,5+n,foot+6+WF_LETTER,label,pw-10-n);
+  } else if (w->place==EX_BIN) ExText(dc,5,foot+6+WF_LETTER,"The Recycle Bin is empty");
+  else ExText(dc,5,foot+6+WF_LETTER,"Empty folder");
   if (ms.lb && ExDragging(w,mx,my))
     ExTag(dc,w,mx,my);
   else if (w->drop!=EX_ON_NONE && ex_drag_task->draw_it==&ExDraw)	//From another window

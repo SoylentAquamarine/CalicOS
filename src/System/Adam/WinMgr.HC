@@ -581,6 +581,16 @@ Bool WFHasCtrl(CTask *task,I64 type)
   return FALSE;
 }
 
+Bool WFScrollBar(CTask *task)
+{//Has it a scroll bar in its frame? A program with its own hides that one (PacketView).
+  CCtrl *c=task->next_ctrl;
+  while (c!=&task->next_ctrl) {
+    if (c->type==CTRLT_WIN_VSCROLL) return ToBool(c->flags&CTRLF_SHOW);
+    c=c->next;
+  }
+  return FALSE;
+}
+
 //The menu row: File, the program's own groups (Fs->cur_menu, see MenuPush), Tools and Help.
 //Groups there is no room for are under More.
 #define WF_ROW_N	16
@@ -678,12 +688,14 @@ U0 WFScrollPress(CTask *task)
   if (c==&task->next_ctrl) return;
   while (ms.lb && TaskValidate(task) && task->task_num==num) {
     if (tS>=t) {
+      if (c->update_derived_vals)	//Where the slider is by now
+	(*c->update_derived_vals)(c);
       y=ms.pos.y-task->pix_top;
       d=0;
       if (y<a) d=-1;
       else if (y>=task->pix_height-a) d=1;
-      else if (ms.pos.y<c->scrn_top) d=-MaxI64(1,task->win_height/2);
-      else if (ms.pos.y>c->scrn_bottom) d=MaxI64(1,task->win_height/2);
+      else if (y<gr.pan_text_y+c->top-FONT_HEIGHT) d=-MaxI64(1,task->win_height/2);
+      else if (y>gr.pan_text_y+c->bottom-FONT_HEIGHT) d=MaxI64(1,task->win_height/2);
       if (d) {
 	LBts(&s->flags,WSSf_SET_TO_POS);
 	s->pos=ClampI64(s->pos+d,s->min,MaxI64(s->min,s->max));
@@ -822,7 +834,7 @@ U0 WinFrameDraw(CTask *task)
     GrSmooth(dc,wfRowX[i],WF_TITLE_H+(WF_MENU_H-WF_LETTER)/2,wfRowName[i],c,FALSE);
   }
 
-  if (WFHasCtrl(task,CTRLT_WIN_VSCROLL)) {	//track for CalicOS's scroll thumb
+  if (WFScrollBar(task)) {	//track for CalicOS's scroll thumb
     WFBox(dc,w-wf_rgt*FONT_WIDTH,wf_top*FONT_HEIGHT,wf_rgt*FONT_WIDTH,h-(wf_top+wf_bot)*FONT_HEIGHT,TH_SCROLLBAR);
     if (WFArrowH(task)) {
       WFArrow(dc,w-wf_rgt*FONT_WIDTH,wf_top*FONT_HEIGHT,-1);
@@ -871,7 +883,7 @@ I64 WinFrameHit(CTask *task,I64 x,I64 y)
   }
   if (x<FONT_WIDTH) return WFH_LEFT;
   if (x>=w-wf_rgt*FONT_WIDTH) {
-    if (x<w-3 && WFHasCtrl(task,CTRLT_WIN_VSCROLL)) return WFH_SCROLL;	//The outermost pixels size the window
+    if (x<w-3 && WFScrollBar(task)) return WFH_SCROLL;	//The outermost pixels size the window
     return WFH_RIGHT;
   }
   return WFH_NONE;
@@ -889,6 +901,23 @@ U0 WinFrameFill(CTask *task)
 {//All of the free part of the screen
   WinHorz(WinAreaLeft+1,WinAreaRight-wf_rgt,task);
   WinVert(WinAreaTop+wf_top,WinAreaBot-wf_bot,task);
+}
+
+U0 WFScrollSet(I64 cols)
+{//How wide the scroll bars are. Windows at the screen's right edge stay on the screen.
+  I64 i,was=wf_rgt;
+  CTask *task=sys_winmgr_task->next_task;
+  if (cols==was) return;
+  wf_rgt=cols;
+  for (i=0;i<WF_MAX_N;i++)
+    if (wf_max_task[i] && TaskValidate(wf_max_task[i]))
+      WinFrameFill(wf_max_task[i]);
+  while (task!=sys_winmgr_task) {
+    if (WinFramed(task) && WinAreaRight-cols<task->win_right<=WinAreaRight-was)
+      WinHorz(task->win_left,WinAreaRight-cols,task);
+    task=task->next_task;
+  }
+  LBts(&sys_semas[SEMA_UPDATE_WIN_Z_BUF],0);
 }
 
 U0 WinFrameMax(CTask *task)
@@ -991,7 +1020,8 @@ Bool WinFrameClick(CTask *task,I64 h)
 Bool WinFrameDrag(CTask *task,I64 h)
 {//Mouse button pressed on part h of the frame: move or size the window while it is held.
 //TRUE if h is a button, which then acts when the mouse button is let go.
-  I64 x=ms.pos_text.x-task->win_left,y=ms.pos_text.y-task->win_top,t,i,wide,high;
+  I64 x=ms.pos_text.x-task->win_left,y=ms.pos_text.y-task->win_top,t,i,wide,high,
+	past_x=ms.pos_text.x-task->win_right,past_y=ms.pos_text.y-task->win_bottom;	//Its edge stays that far
   if (h==WFH_SYS || WFH_MIN<=h<=WFH_CLOSE || h==WFH_TAB_X || h==WFH_TAB_ADD)
     return TRUE;
   i=WTFind(task);
@@ -1039,12 +1069,12 @@ Bool WinFrameDrag(CTask *task,I64 h)
       WinHorz(ms.pos_text.x-x,task->win_width-1+ms.pos_text.x-x,task);
       WinVert(t,task->win_height-1+t,task);
     } else if (h==WFH_RIGHT)
-      WinHorz(task->win_left,ms.pos_text.x-wf_rgt,task);
+      WinHorz(task->win_left,ms.pos_text.x-past_x,task);
     else if (h==WFH_BOTTOM)
-      WinVert(task->win_top,ms.pos_text.y-wf_bot,task);
+      WinVert(task->win_top,ms.pos_text.y-past_y,task);
     else if (h==WFH_SIZE) {
-      WinHorz(task->win_left,ms.pos_text.x-wf_rgt,task);
-      WinVert(task->win_top,ms.pos_text.y-wf_bot,task);
+      WinHorz(task->win_left,ms.pos_text.x-past_x,task);
+      WinVert(task->win_top,ms.pos_text.y-past_y,task);
     }
     if (i>=0) WTSized(i,task->win_right-task->win_left+1-wide,task->win_bottom-task->win_top+1-high);
     WinMgrSleep;

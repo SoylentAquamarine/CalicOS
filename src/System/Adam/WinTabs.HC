@@ -169,6 +169,8 @@ U0 WTDocks(I64 i)
   if (shows) {
     if (dl>=0) wl=wt[dl].size+1+wf_rgt;	//With its frame
     if (db>=0) hb=wt[db].size+wf_top+wf_bot;
+    wl=MinI64(wl,WinAreaRight-wf_rgt-20-WinAreaLeft-1);	//The window keeps 21 columns and 4 rows,
+    hb=MinI64(hb,WinAreaBot-wf_bot-3-WinAreaTop-wf_top);	//else WinFrameDraw moves it back each time
     l=task->win_left;
     r=task->win_right;
     t=task->win_top;
@@ -182,9 +184,15 @@ U0 WTDocks(I64 i)
       b=WinAreaBot-wf_bot-hb;
     } else {
       if (wl && l-1-wl<WinAreaLeft) l=WinAreaLeft+1+wl;
-      if (r<l+20) r=l+20;
+      if (r<l+20) {
+	r=MaxI64(WinAreaLeft+21+wl,MinI64(l+20,WinAreaRight-wf_rgt));
+	l=r-20;
+      }
       if (hb && b+wf_bot+hb>WinAreaBot) b=WinAreaBot-wf_bot-hb;
-      if (b<t+3) b=t+3;
+      if (b<t+3) {
+	b=MinI64(t+3,WinAreaBot-wf_bot-hb);
+	t=b-3;
+      }
     }
     WTSet(task,l,r,t,b);
     if (db>=0) WTSet(wt[db].task,l,r,b+wf_bot+1+wf_top,b+hb);
@@ -206,7 +214,7 @@ U0 WTRoom(I64 grp,I64 side,I64 size)
     if (wt[i].grp==grp && !wt[i].dock && wt[i].on && TaskValidate(task=wt[i].task)) {
       for (k=0;k<WF_MAX_N;k++)
 	if (wf_max_task[k]==task) return;	//WTDocks does it
-      if (side==WD_LEFT) WinHorz(task->win_left+size+2*SignI64(size),task->win_right,task);
+      if (side==WD_LEFT) WinHorz(task->win_left+size+(1+wf_rgt)*SignI64(size),task->win_right,task);
       else WinVert(task->win_top,task->win_bottom-size-(wf_top+wf_bot)*SignI64(size),task);
     }
 }

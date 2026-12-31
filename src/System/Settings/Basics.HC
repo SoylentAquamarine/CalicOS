@@ -12,7 +12,7 @@ U0 SetMouseUse()
   set_ms_speed=SetNum("mouse_speed",10,1,25);	//Tenths. 10 is normal.
   set_ms_dbl=SetNum("double_click",350,150,1500);	//Thousandths of a second
   set_scroll=SetNum("scroll_bar",2,1,3);	//Columns of 8 pixels
-  wf_rgt=set_scroll;
+  WFScrollSet(set_scroll);
   ms_hard.scale.x=set_ms_speed/10.0;
   ms_hard.scale.y=set_ms_speed/10.0;
   ms_hard.prescale.x=ms_hard.pos.x/ms_hard.scale.x/ms_grid.x_speed;	//Keep the pointer in place
