@@ -1,11 +1,12 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 20:28)
+## Now (30 Dec 2026, 20:35)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
-- **Being built:** small icons beside the clock, the speaker first (`claude/tray`)
+- **Next:** a taskbar that can move to any side (note 12). Being built: two-finger scrolling for the MacBook
+- **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
@@ -15,6 +16,12 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 20:35. Merged: small icons beside the clock.** Speaker with a volume slider and mute, and the wired network. 25 of 25 start-up checks and UEFI, with pictures: with sound, network, a pulled cable, both and neither. In QEMU only.
+- *Room for eight.* A part of the system adds its own icon (`Settings/Tray.HC`), and it shows only while that part works
+- *Repaired on the way:* the network report no longer knew whether the cable was in
+- *Not tried:* the wheel over the speaker, and whether sound really stops when muted (QEMU has no loudspeaker here)
+- *Loader for the MacBook:* the new one also starts a system as old as the one on the MacBook's stick (QEMU)
 
 **30 Dec, 20:30. MacBook: clicks work; no cats at start-up** (Steve). The loader draws the cats, and the MacBook's is from 28 Dec 05:14, before the picture was added on 29 Dec. **Update now** needs the new loader as well. If a new loader fails, the MacBook doesn't start, so it gets tried from a stick first.
 - *A mistake caught before it ran:* the next trackpad version would have cut the keyboard's messages short and killed the keyboard
