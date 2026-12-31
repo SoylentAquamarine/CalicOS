@@ -49,6 +49,8 @@
   "Games/KeepAway/Run.HC.Z": {"what": "Starts a game of Keep Away"},
   "Games/MassSpring.HC.Z": {"what": "Build moving structures from weights and springs"},
   "Games/Maze.HC.Z": {"what": "Draw walls and watch the computer solve your maze"},
+  "Games/Minesweeper/Mines.HC": {"what": "Find the mines without stepping on one"},
+  "Games/Minesweeper/Run.HC": {"what": "Find Minesweeper in the Start menu"},
   "Games/RainDrops.HC.Z": {"what": "Open gates to guide falling rain"},
   "Games/RawHide.HC.Z": {"what": "Ride behind cattle to herd them into a pen"},
   "Games/Rocket.HC.Z": {"what": "Balance a rocket against gravity"},

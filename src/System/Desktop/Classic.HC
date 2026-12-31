@@ -605,11 +605,11 @@ U0 PMInput(I64 msg,I64 x,I64 y)
 U8 *smNames[SM_N]={"Programs","Development","Control Panel","System","Help","Terminal",
   "Shut Down..."};
 U8 smIcons[SM_N]={1,6,5,7,4,0,8};
-#define SM_PROG_N	13
-U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Music","Budget","Time clock","Vocabulary quiz",
+#define SM_PROG_N	14
+U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Minesweeper","Music","Budget","Time clock","Vocabulary quiz",
   "Logic designer","Bridge builder","Ship builder","3D model maker","Welcome guide",
   "CalicOS Tools window"};
-U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
+U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;","#include \"::/Games/Minesweeper/Run\";",
   "#include \"::/Programs/CalicoMusic/Run\";","#include \"::/Programs/Budget/Run\";",
   "#include \"::/Programs/TimeClock/Run\";","#include \"::/Programs/Vocabulary/Run\";",
   "#include \"::/Programs/Logic/Run\";","#include \"::/Programs/Span/Run\";",
@@ -621,9 +621,9 @@ U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\")
   "Cd(\"::/Programs/Examples/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
 U8 *smSys[9]={"Task manager","Messages","Processors and drives","Memory","USB devices","Start-up log",
   "Network status","Packet viewer","Install CalicOS"};
-U8 *smSysCmd[9]={"TaskMgr;","!console","CPURep;DrvRep;PressAKey;",
-  "MemRep;PressAKey;","UsbRep;PressAKey;","Type(\"::/Logs/BootLog.TXT\");DocTop;View;",
-  "NetRep;ConnRep;PressAKey;","PacketView;","#include \"::/System/Install/Install\";PressAKey;"};
+U8 *smSysCmd[9]={"TaskMgr;","!console","CPURep;DrvRep;ViewOnly;",
+  "MemRep;ViewOnly;","UsbRep;ViewOnly;","Type(\"::/Logs/BootLog.TXT\");ViewOnly;",
+  "NetRep;ConnRep;ViewOnly;","PacketView;","#include \"::/System/Install/Install\";View;"};
 I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
 Bool cdShut=FALSE,cdOff=FALSE,cdQuit=FALSE;
 I64 sdSel=0;
@@ -1207,7 +1207,7 @@ U0 CDLaunch()
     case 2: CDOpen("Cd(\"::/Games\");FileMgr;"); break;
     case 3: CDOpen("#include \"::/Programs/CalicoMusic/Run\";"); break;
     case 4: cdLine=0; cdRead=TRUE; cdTop=TRUE; break;
-    case 5: CDOpen("CPURep;DrvRep;PressAKey;"); break;
+    case 5: CDOpen("CPURep;DrvRep;ViewOnly;"); break;
   }
 }
 

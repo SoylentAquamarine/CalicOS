@@ -59,7 +59,7 @@ U0 NetCardSetup(CHwDev *hw)
 	break;
       case 5:				//The gateway is the nearest machine that should answer
 	if (net.gate)
-	  PopUpPrint("WinTallNew;WinTitle(\"Network\");NetPing(\"%s\");\"\n\";PressAKey;",NetIPSt(st,net.gate));
+	  PopUpPrint("WinTallNew;WinTitle(\"Network\");NetPing(\"%s\");ViewOnly;",NetIPSt(st,net.gate));
 	else
 	  PopUpOk("There is no gateway to test with.");
 	break;
