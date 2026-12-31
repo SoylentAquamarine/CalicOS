@@ -2245,7 +2245,8 @@ public class CCmpCtrl
   CPrsStk *ps;
   CAOTCtrl *aotc;
   I64	aot_depth,pmt_line,
-	define_cnt;	//How often a #define was put in
+	define_cnt,	//How often a #define was put in
+	deep;		//Nested too deeply: said so already
 #assert !($$&7)
 };
 

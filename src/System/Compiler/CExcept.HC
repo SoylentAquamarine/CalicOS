@@ -109,6 +109,14 @@ U0 LexWarn(CCmpCtrl *cc,U8 *str=NULL)
 
 U0 LexExcept(CCmpCtrl *cc,U8 *str=NULL)
 {//Print err msg, $LK,"LexPutPos",A="MN:LexPutPos"$() and throw exception.
+  if (cc->deep || CmpStkLeft<CMP_STK_SAY) {//Down there is no room to say more. CmpJoin shows where it was
+    if (!cc->deep) {
+      cc->deep=TRUE;
+      "Nested too deeply\n";
+    }
+    cc->error_cnt++;
+    throw('Compiler');
+  }
   if (!Bt(&sys_run_level,RLf_ADAM_SERVER)) {
     Raw(ON);
     "Note: Still in boot phase.\n";
