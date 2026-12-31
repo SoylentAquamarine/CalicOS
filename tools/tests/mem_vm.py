@@ -24,11 +24,11 @@ MB = 1 << 20
 TASK = b"""U0 TestMem(I64)
 {//Fill 3/4 of what is free, in pieces of 4 MB (the allocator rounds up to a power of two), look
 //at every piece, give it back.
-  U8 *a[128],*st;
+  U8 *a[512],*st;
   I64 i,j,n,k=0x400000,bad=0,past=0;
   for (i=0;i<240 && !desktop_drawn;i++) Sleep(500);
   Sleep(3000);
-  n=MinI64(128,(sys_code_bp->alloced_u8s-sys_code_bp->used_u8s)*3/4/(k+0x10000));
+  n=MinI64(512,(sys_code_bp->alloced_u8s-sys_code_bp->used_u8s)*3/4/(k+0x10000));
   for (i=0;i<n;i++) {
     try a[i]=MAlloc(k);
     catch {//Free memory in smaller pieces than we ask for
@@ -115,8 +115,8 @@ def test(image, name, memory, key, cut):
         raise RuntimeError("nothing heard from the desktop")
     drawn, pool, count, past, bad = map(int, said.split())
     print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged", flush=True)
-    low, high = (100, 128) if key == "3" else (480, 512)
-    if bad or (key == "1" and not drawn) or not low < pool/MB < high or (key == "1" and (count < 60 or cut and not past)):
+    low, high = (100, 128) if key == "3" else (1900, 2048)
+    if bad or (key == "1" and not drawn) or not low < pool/MB < high or (key == "1" and (count < 300 or cut and not past)):
         raise RuntimeError("not as it must be")
 
 
