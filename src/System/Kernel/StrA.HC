@@ -654,10 +654,9 @@ Bool WildMatch(U8 *test_str,U8 *wild_str)
   U8 *fall_back_src=NULL,*fall_back_wild=NULL;
   while (TRUE) {
     if (!(ch1=*test_str++)) {
-      if (*wild_str && *wild_str!='*')
-	return FALSE;
-      else
-	return TRUE;
+      while (*wild_str=='*')
+	wild_str++;
+      return !*wild_str;	//"A*.TXT" isn't A
     } else {
       if (!(ch2=*wild_str++))
 	return FALSE;

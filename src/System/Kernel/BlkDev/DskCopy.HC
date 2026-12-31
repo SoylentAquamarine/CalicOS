@@ -155,10 +155,13 @@ public Bool FileMove(U8 *src,U8 *dst)
   CFAT32DirEntry sector[16];
   CDirContext *dirc;
   CDirEntry de;
-  I64 parent,blk;
+  I64 parent,blk,n=StrLen(a);
   Bool res=FALSE;
   de.full_name=NULL;
-  if (*a==*b && !FileFind(b) && FileFind(a,&de)) {
+//Into itself: nothing would lead to the folder any more.
+  if (!StrNICmp(a,b,n) && b[n]=='/')
+    PrintErr("A folder can't go into itself: \"%s\".\n",a);
+  else if (*a==*b && !FileFind(b) && FileFind(a,&de)) {
     leaf=StrLastOcc(b,"/")+1;
     if (StrLen(leaf)<CDIR_FILENAME_LEN && FileNameChk(leaf) && (dirc=DirContextNew(b))) {
       if (dirc->dv->fs_type==FSt_FAT32) {

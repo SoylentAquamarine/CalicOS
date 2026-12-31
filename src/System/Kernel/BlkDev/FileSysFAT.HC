@@ -612,10 +612,15 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool 
   CFAT32DirEntry de[4],*e,sector[16];
   CFAT32DirEntryLong *ld=de;
   I64 i,j,n,run,blks[4],slots[4],xsum,c,old,alias=0,other_blk=0,other_slot=0;
-  Bool unlock,unlock_break,end,collision,extend,written=FALSE;
+  Bool unlock,unlock_break,end,collision,extend,written=FALSE,own=FALSE;
   CDirEntry name;
   if (!FAT32DirFill(de,tmpde,&n,dv->fat32_local_time_offset))
     throw('File');
+  if (!(tmpde->attr&RS_ATTR_DIR) && tmpde->size>0xFFFFFFFF) {
+    if (!keep) FAT32FreeClus(dv,tmpde->clus);
+    PrintErr("Too large for FAT: 4 GB or more\n");
+    return FALSE;
+  }
   try {
     unlock_break=BreakLock;
     unlock=DrvLock(dv);
@@ -655,6 +660,12 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool 
                   goto new_next;
                 }
 new_replace:
+                if ((e->attr^de[n-1].attr)&RS_ATTR_DIR) {//Never a file for a folder, or the reverse
+                  if (!keep && e->clus_lo+e->clus_hi<<16!=tmpde->clus)
+                    FAT32FreeClus(dv,tmpde->clus);
+                  PrintErr("A folder or file of that name is there already\n");
+                  goto new_done;
+                }
                 //Keep the existing name, alias, checksum and NT lowercase flags.
                 old=e->clus_lo+e->clus_hi<<16;
                 if (dv->root_blks) old=e->clus_lo;
@@ -699,11 +710,14 @@ new_next:
       }
     } while (collision);
     if (run<n) {
+      own=!keep;	//The folder can't grow on a full disk: give the file's room back
       if (!FATDirNext(dv,&d,TRUE)) {
+        own=FALSE;
         if (!keep) FAT32FreeClus(dv,tmpde->clus);
         PrintErr("FAT root directory full\n");
         goto new_done;
       }
+      own=FALSE;
       extend=TRUE;
       for (i=0;run<n;i++) {
         blks[run]=d.blk;
@@ -735,6 +749,10 @@ new_done:
     if (unlock) DrvUnlock(dv);
     if (unlock_break) BreakUnlock;
   } catch {
+    if (own) {
+      own=FALSE;	//Once: an exception in here runs it again
+      FAT32FreeClus(dv,tmpde->clus);
+    }
     if (unlock) DrvUnlock(dv);
     if (unlock_break) BreakUnlock;
   }
@@ -833,7 +851,13 @@ I64 FAT32FileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
     if (blk_cnt) {
       if (attr&RS_ATTR_DIR && !(attr&RS_ATTR_COMPRESSED))
         FATDirDots(dv,buf,c,Name2DirClus(dv,cur_dir));
-      ClusFileWrite(dv,buf,c,size);
+      try
+        ClusFileWrite(dv,buf,c,size);
+      catch
+        if (de.clus) {//Once: an exception in here runs it again
+          de.clus=0;
+          FAT32FreeClus(dv,c);
+        }
     }
     if (!FAT32DirNew(dv,cur_dir,&de,TRUE)) return 0;
   }

@@ -252,10 +252,10 @@ Bool RedSeaCd(U8 *name,I64 cur_dir_clus)
 
 U0 RedSeaFreeClus(CDrv *dv,I64 c,I64 cnt)
 {
-  CFreeLst *tmpf;
-  Bool found=FALSE,unlock,unlock_break;
+  CFreeLst *tmpf,*next,*found=NULL;
+  Bool unlock,unlock_break;
   DrvChk(dv);
-  if (!c) return;
+  if (c<=0 || cnt<=0) return;
   if (dv->fs_type!=FSt_REDSEA)
     PrintErr("Not RedSea Drv\n");
   else
@@ -265,16 +265,21 @@ U0 RedSeaFreeClus(CDrv *dv,I64 c,I64 cnt)
       if (!dv->next_free)
 	RedSeaFreeLstBuild(dv);
       tmpf=dv->next_free;
-      while (!found && tmpf!=&dv->next_free) {
-	if (tmpf->start+tmpf->size==c) {
-	  tmpf->size+=cnt;
-	  found=TRUE;
-	} else if (c+cnt==tmpf->start) {
-	  tmpf->size+=cnt;
-	  tmpf->start=c;
-	  found=TRUE;
+      while (tmpf!=&dv->next_free) {//It may close the gap between two
+	next=tmpf->next;
+	if (tmpf->start+tmpf->size==c || c+cnt==tmpf->start) {
+	  if (found) {
+	    if (tmpf->start<found->start) found->start=tmpf->start;
+	    found->size+=tmpf->size;
+	    QueRem(tmpf);
+	    Free(tmpf);
+	  } else {
+	    if (tmpf->start>c) tmpf->start=c;
+	    tmpf->size+=cnt;
+	    found=tmpf;
+	  }
 	}
-	tmpf=tmpf->next;
+	tmpf=next;
       }
       if (!found) {
 	tmpf=AMAlloc(sizeof(CFreeLst));
@@ -356,8 +361,8 @@ Bool RedSeaDirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
 {
   CDirEntry *buf,*buf2,*ptr,de2;
   CRedSeaBoot *br;
-  I64 c,ch,i=1,j=0,n=BLK_SIZE/CDIR_SIZE,dir_size,cur_dir_clus,old,old_blks;
-  Bool written=FALSE,unlock,unlock_break;
+  I64 c,ch,i=1,j=0,n=BLK_SIZE/CDIR_SIZE,dir_size,cur_dir_clus,old,old_blks,k;
+  Bool res=FALSE,unlock,unlock_break;
   U8 *tmp,*parent_dir;
   try {
     unlock_break=BreakLock;
@@ -374,10 +379,32 @@ Bool RedSeaDirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
     dir_size=ptr->size;
     ptr=buf(U8 *)-offset(CDirEntry.start)+CDIR_SIZE;
     Free(buf2);
+//First whether the name is there: then its own entry changes, in one write.
+    for (k=1;k<dir_size/CDIR_SIZE && *ptr->name;k++) {
+      if (!(ptr->attr & RS_ATTR_DELETED) && !StrCmp(tmpde->name,ptr->name)) {
+	if ((ptr->attr^tmpde->attr)&RS_ATTR_DIR) {
+	  PrintErr("A folder or file of that name is there already\n");
+	  if (free_old_chain && ptr->clus!=tmpde->clus)
+	    RedSeaFreeClus(dv,tmpde->clus,(tmpde->size+BLK_SIZE-1)>>BLK_SIZE_BITS);
+	} else {
+	  old=ptr->clus;
+	  old_blks=(ptr->size+BLK_SIZE-1)>>BLK_SIZE_BITS;
+	  MemCpy(&ptr->start,&tmpde->start,CDIR_SIZE);
+	  j=k/n;
+	  BlkWrite(dv,buf(U8 *)+j<<BLK_SIZE_BITS,cur_dir_clus+j,1);
+	  if (free_old_chain && old!=tmpde->clus)
+	    RedSeaFreeClus(dv,old,old_blks);
+	  res=TRUE;
+	}
+	goto rs_done;
+      }
+      ptr(U8 *)+=CDIR_SIZE;
+    }
+    if (k>=dir_size/CDIR_SIZE) throw('Drv');	//No end: a damaged folder
+    ptr=buf(U8 *)-offset(CDirEntry.start)+CDIR_SIZE;
     while (TRUE) {
       if (!(ch=*ptr->name)) {
-	if (!written)
-	  MemCpy(&ptr->start,&tmpde->start,CDIR_SIZE);
+	MemCpy(&ptr->start,&tmpde->start,CDIR_SIZE);
 	if ((i+1)*CDIR_SIZE+j<<BLK_SIZE_BITS<dir_size)
 	  BlkWrite(dv,buf(U8 *)+j<<BLK_SIZE_BITS,cur_dir_clus+j,1);
 	else {
@@ -421,24 +448,9 @@ Bool RedSeaDirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
 	}
 	break;
       } else if (ptr->attr & RS_ATTR_DELETED) {
-	if (!written) {
-	  MemCpy(&ptr->start,&tmpde->start,CDIR_SIZE);
-	  BlkWrite(dv,buf(U8 *)+j<<BLK_SIZE_BITS,cur_dir_clus+j,1);
-	  written=TRUE;
-	}
-      } else {
-	if (!StrCmp(tmpde->name,ptr->name)) {
-	  old=ptr->clus;
-	  old_blks=(ptr->size+BLK_SIZE-1)>>BLK_SIZE_BITS;
-	  if (!written)
-	    MemCpy(&ptr->start,&tmpde->start,CDIR_SIZE);
-	  else
-	    ptr->attr|=RS_ATTR_DELETED;
-	  BlkWrite(dv,buf(U8 *)+j<<BLK_SIZE_BITS,cur_dir_clus+j,1);
-	  if (free_old_chain && old_blks && old!=tmpde->clus)
-	    RedSeaFreeClus(dv,old,old_blks);
-	  break;
-	}
+	MemCpy(&ptr->start,&tmpde->start,CDIR_SIZE);
+	BlkWrite(dv,buf(U8 *)+j<<BLK_SIZE_BITS,cur_dir_clus+j,1);
+	break;
       }
       ptr(U8 *)+=CDIR_SIZE;
       if (++i>=n) {
@@ -446,6 +458,8 @@ Bool RedSeaDirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
 	i=0;
       }
     }
+    res=TRUE;
+rs_done:
     Free(buf);
     if (unlock)
       DrvUnlock(dv);
@@ -457,7 +471,7 @@ Bool RedSeaDirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
     if (unlock_break)
       BreakUnlock;
   }
-  return FALSE;
+  return res;
 }
 
 I64 RedSeaFilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
@@ -527,6 +541,8 @@ I64 RedSeaFileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
   else {
     //The old file stays until the new one is complete: RedSeaDirNew gives its room back.
     if (RedSeaFileFind(dv,Name2DirClus(dv,cur_dir),de.name,&de,FUF_JUST_DIRS))
+      return 0;
+    if (attr&RS_ATTR_DIR && RedSeaFileFind(dv,Name2DirClus(dv,cur_dir),de.name,&de))
       return 0;
     MemSet(&de,0,sizeof(CDirEntry));
     CFileNameTo(de.name,name);
@@ -611,26 +627,27 @@ CDirEntry *RedSeaFilesFind(U8 *files_find_mask,I64 fuf_flags,
 }
 
 Bool RedSeaMkDir(CDrv *dv,U8 *cur_dir,U8 *name,I64 entry_cnt)
-{//entry_cnt is for preallocating dir blks.
-  I64	c,cur_dir_clus=Name2DirClus(dv,cur_dir),
+{//entry_cnt is for preallocating dir blks. The folder is complete before it gets its name.
+  I64	c=0,cur_dir_clus=Name2DirClus(dv,cur_dir),
 	size=CeilU64((entry_cnt+3)<<6,BLK_SIZE);
 #assert CDIR_SIZE==64
-  U8 *buf=CAlloc(size);
-  CDirEntry *d_native=buf-offset(CDirEntry.start);
-  Bool unlock_break;
+  U8 *buf;
+  CDirEntry *d_native,de;
+  Bool res=FALSE,unlock_break;
+  MemSet(&de,0,sizeof(CDirEntry));
+  if (!CFileNameTo(de.name,name) || RedSeaFileFind(dv,cur_dir_clus,name,&de))
+    return FALSE;
+  buf=CAlloc(size);
   try {
     unlock_break=BreakLock;
-    if (!(c=FileWrite(name,buf,size,0,RS_ATTR_DIR))) {//There is a folder of that name
-      Free(buf);
-      if (unlock_break)
-	BreakUnlock;
-      return FALSE;
-    }
-    d_native->attr=RS_ATTR_DIR|RS_ATTR_CONTIGUOUS;
-    StrCpy(d_native->name,name);
-    d_native->clus=c;
-    d_native->size=size;
-    d_native->datetime=Now;
+    MemSet(&de,0,sizeof(CDirEntry));
+    CFileNameTo(de.name,name);
+    de.attr=RS_ATTR_DIR|RS_ATTR_CONTIGUOUS;
+    de.size=size;
+    de.datetime=Now;
+    de.clus=c=ClusAlloc(dv,0,size>>BLK_SIZE_BITS,TRUE);
+    d_native=buf-offset(CDirEntry.start);
+    MemCpy(&d_native->start,&de.start,CDIR_SIZE);
     d_native(U8 *)+=CDIR_SIZE;
 
     d_native->attr=RS_ATTR_DIR|RS_ATTR_CONTIGUOUS;
@@ -639,13 +656,14 @@ Bool RedSeaMkDir(CDrv *dv,U8 *cur_dir,U8 *name,I64 entry_cnt)
     d_native->name[2]=0;
     d_native->clus=cur_dir_clus;
     d_native->size=0;
-    d_native->datetime=Now;
-    BlkWrite(dv,buf,c,1);
-    Free(buf);
+    d_native->datetime=de.datetime;
+    ClusBlkWrite(dv,buf,c,size>>BLK_SIZE_BITS);
+    res=RedSeaDirNew(dv,cur_dir,&de,FALSE);
     if (unlock_break)
       BreakUnlock;
   } catch
     if (unlock_break)
       BreakUnlock;
-  return TRUE;
+  Free(buf);
+  return res;
 }

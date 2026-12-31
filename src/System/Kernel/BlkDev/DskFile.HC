@@ -130,6 +130,8 @@ I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
       default:
 	PrintErr("File System Not Supported\n");
     }
+    if (!c)
+      attr&=~RS_ATTR_RESIDENT;	//Not saved: don't keep it in memory as if it were
     if (tmph=HashFind(absname,adam_task->hash_table,HTT_FILE)) {
       if (attr & RS_ATTR_RESIDENT) {
 	Free(tmph->user_data0);

@@ -6,6 +6,16 @@ I64 FSize(CFile *f)
     return 0;
 }
 
+Bool FATOnePiece(CDrv *dv,CDirEntry *de)
+{//Do a FAT file's clusters lie one after the other? Its name (.C) only says they should.
+  I64 c=de->clus,n=(de->size+dv->spc<<BLK_SIZE_BITS-1)/(dv->spc<<BLK_SIZE_BITS);
+  while (--n>0) {
+    if (ClusNumNext(dv,c)!=c+1) return FALSE;
+    c++;
+  }
+  return TRUE;
+}
+
 CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 {//Allows flags "r","w","w+". "c" for contiguous.
 //"s" with "w" and cnt: safe. A file of that name stays until FClose puts the new one in its
@@ -41,7 +51,9 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
   }
   if (f->dv->fs_type!=FSt_EXFAT)
     f->clus_buf=CAlloc(f->dv->spc<<BLK_SIZE_BITS);
-  if (StrOcc(flags,'w') && FileFind(full_name,,FUF_JUST_DIRS)) {//A file must not take a folder's place
+//Before anything is deleted: a name that can't be, or a folder's.
+  if (StrOcc(flags,'w') && (!FileNameChk(StrLastOcc(full_name,"/")+1) ||
+	FileFind(full_name,,FUF_JUST_DIRS))) {
     Free(f->clus_buf);
     Free(full_name);
     Free(f);
@@ -52,6 +64,8 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
     if (StrOcc(flags,'+')) {
       if (FileFind(full_name,&f->de,FUF_JUST_FILES)) {
 	Free(full_name);
+	if (contiguous && f->dv->fs_type==FSt_FAT32 && !FATOnePiece(f->dv,&f->de))
+	  f->flags&=~FF_CONTIGUOUS;
 	if (contiguous)
 	  f->max_blk=((FSize(f)+BLK_SIZE-1)>>BLK_SIZE_BITS)-1;
 	return f;
@@ -66,6 +80,8 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 	f->de.clus=ClusAlloc(f->dv,0,
 	      (cnt+f->dv->spc-1)/f->dv->spc,contiguous);
 	f->de.size=cnt<<BLK_SIZE_BITS;
+	if (f->dv->fs_type==FSt_FAT32 && f->de.size==0x100000000)
+	  f->de.size--;	//Rounded up: one byte less still fits
 	if (safe) {
 	  DirContextDel(dirc);
 	  return f;
@@ -86,6 +102,8 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
   } else {
     if (FileFind(full_name,&f->de,FUF_JUST_FILES)) {
       Free(full_name);
+      if (contiguous && f->dv->fs_type==FSt_FAT32 && !FATOnePiece(f->dv,&f->de))
+	f->flags&=~FF_CONTIGUOUS;
       f->max_blk=((FSize(f)+BLK_SIZE-1)>>BLK_SIZE_BITS)-1;
       return f;
     }
@@ -262,6 +280,7 @@ Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
     return FALSE;
   if (cnt<=0) return TRUE;
   if (f->flags & FF_CONTIGUOUS) {
+    if (c<=0) return FALSE;	//It never got any room: this would be the drive's first block
     BlkWrite(dv,buf,Clus2Blk(dv,c)+blk,cnt);
     blk+=cnt;
   } else {
