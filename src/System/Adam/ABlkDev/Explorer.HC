@@ -687,6 +687,15 @@ Bool ExPlaceKey(CExplorer *w,I64 key)
   return FALSE;
 }
 
+Bool ExOldDisk(U8 *name)
+{//An Atari's floppy, as one file. Its reader is loaded only when one is opened
+  U8 *ext=StrLastOcc(name,".");
+  if (!ext) return FALSE;
+  if (!StrICmp(ext,".ATR")) return TRUE;
+  if (!StrICmp(ext,".XFD")) return TRUE;
+  return FALSE;
+}
+
 U0 ExCommand(CExplorer *w,I64 key)
 {
   CDirEntry *p=NULL;
@@ -745,6 +754,11 @@ U0 ExCommand(CExplorer *w,I64 key)
       if (key=='i') PopUpFile(p->full_name);
       else if (key=='j') AdamFile(p->full_name);
       else if (key==CH_SHIFT_SPACE) Plain(p->full_name);
+      else if (ExOldDisk(p->name)) {
+	dst=WinNewLook;
+	User("WinBorder(ON);%sDocClear;#include \"::/Programs/OldDisks/Load\"\nOldDisk(\"%Q\");Exit;\n",dst,p->full_name);
+	Free(dst);
+      } else if (!StrNICmp(p->full_name+1,":/Documents/",12)) Plain(p->full_name); //Not made here: $$ is only a letter
       else Ed(p->full_name);
       break;
     case 'd':
