@@ -857,5 +857,7 @@
   "System/Tests/Tour/TourA.IN.Z": {"what": "Introduces tools for examining a program’s instructions"},
   "System/Tests/Tour/TourB.IN.Z": {"what": "Displays a working menu at the command prompt"},
   "System/Tests/Tour/TourC.IN.Z": {"what": "Concludes the tour by running the automatic tests"},
+  "System/Update/MakeUpdate.HC": {"what": "Loads the updater after the network and settings"},
+  "System/Update/Update.HC": {"what": "Fetches a new version and builds it beside the running one"},
   "mach_kernel": {"what": "Provides a file required for startup on Macs"}
 }

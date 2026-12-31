@@ -12,6 +12,11 @@ if (FileFind("::/etc/ssh/Keys.HC")) {
     Fs->catch_except=TRUE;
 }
 
+try	//Settings > Updates. After SSH, which loads the same arithmetic.
+  ExeFile("::/System/Update/MakeUpdate.HC");
+catch
+  Fs->catch_except=TRUE;
+
 U8 *boot_net_first="Network: starting\n";
 
 U0 NetBootNote()
