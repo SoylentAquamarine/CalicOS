@@ -302,6 +302,19 @@ U0 LexIncludeStr(CCmpCtrl *cc,U8 *abs_filename,U8 *src,Bool actual_file)
   tmpf->buf=tmpf->buf_ptr=tmpf->line_start=cc->cur_buf_ptr=src;
 }
 
+U0 LexNote(I64 type,U8 *name,U8 *text,I64 size)
+{//Remember what a program for ring 3 is made of, and what it asks for
+  CCmpNote *n=CAlloc(sizeof(CCmpNote));
+  n->type=type;
+  n->size=size;
+  n->name=StrNew(name);
+  n->text=MAlloc(size+1);
+  MemCpy(n->text,text,size);
+  n->text[size]=0;
+  n->next=Fs->cmp_notes;
+  Fs->cmp_notes=n;
+}
+
 CDoc *LexDocRead(U8 *abs_filename,I64 flags)
 {
   CDoc *doc=DocNew(abs_filename);
@@ -314,6 +327,7 @@ CDoc *LexDocRead(U8 *abs_filename,I64 flags)
     src=CAlloc(1);
     size=0;
   }
+  if (flags&DOCF_WALLED) LexNote(0,abs_filename,src,size);
   DocLoad(doc,src,size);
   Free(src);
   return doc;
@@ -799,6 +813,18 @@ lex_float_start:
 	}
 	if (Lex(cc)!=TK_IDENT)	//skip '#'
 	  goto lex_end;
+	if (!StrCmp(cc->cur_str,"needs")) {//#needs network "why": what a program asks to be allowed
+	  if (Lex(cc)!=TK_IDENT || LstMatch(cc->cur_str,"network\0",LMF_EXACT)<0)
+	    LexExcept(cc,"There is no such thing to need: ");
+	  fbuf=StrNew(cc->cur_str);
+	  if (Lex(cc)!=TK_STR) {
+	    Free(fbuf);
+	    LexExcept(cc,"#needs wants the reason in quotes at ");
+	  }
+	  if (Bt(&cc->opts,OPTf_NO_EXE)) LexNote(1,fbuf,cc->cur_str,StrLen(cc->cur_str));
+	  Free(fbuf);
+	  break;
+	}
 	if (!(tmph=cc->hash_entry))
 	  goto lex_end;
 	if (!(tmph->type & HTT_KEYWORD))

@@ -101,7 +101,7 @@ def main():
             sv.run("mdel", "-i", c, f"::/System/Ring3/{f.name}.Z", ok=False)
             sv.run("mcopy", "-o", "-i", c, str(f), "::/System/Ring3/")
     run = RUN + "".join(f'R3One("{n}");\n' for n in CASES)
-    run += ('CDoc *r3_doc=DocRead("~/Ring3/Files/Home-R3-Files/Evil.DD");\n'
+    run += ('CDoc *r3_doc=DocRead("~/Ring3/Files/Home-R3-Files.HC/Evil.DD");\n'
             'if (r3_doc->flags&DOCF_PLAIN_TEXT && r3_doc->head.next!=r3_doc && ProgWalled("~/Ring3/Files/X/Y.HC") && !ProgWalled("~/Y.HC")) FileWrite("::/Home/R3/PLAIN.TXT","yes",3);\n')
     run += 'FileWrite("::/Home/R3/DONE1.TXT","done",4);\n#include "::/System/Ring3/R3Test"\nR3TestEvery;\n'
     run += 'U8 *r3_txt=DocSave(DocPut);\nFileWrite("::/Home/R3/OLD.TXT",r3_txt,StrLen(r3_txt));\n'
@@ -154,7 +154,7 @@ def main():
     say(sv.run("mtype", "-i", c, "::/Home/R3/RING0.TXT", ok=False) == b"", "nothing of a program ran in the compiler")
     say(sv.run("mtype", "-i", c, "::/Home/R3/PLAIN.TXT", ok=False) == b"yes", "a program's file opens as plain text")
     there = sv.run("mdir", "-b", "-/", "-i", c, "::/Home/Ring3", ok=False).decode()
-    say("Files/Home-R3-Files/one/two/b.DATA" in there and "k.DATA" not in there, "its files are in its own folder")
+    say("Files/Home-R3-Files.HC/one/two/b.DATA" in there and "k.DATA" not in there, "its files are in its own folder")
     old = sv.run("mtype", "-i", c, "::/Home/R3/OLD.TXT", ok=False).decode("latin-1")
     (folder / "OLD.TXT").write_text(old)
     say(done and "every test done" in old and "FAIL" not in old, f"machine code: {len(re.findall(' ok ', old))} tests")

@@ -309,5 +309,6 @@ U0 DocBottom(CDoc *doc=NULL)
   no_warn doc;
 }
 #include "::/System/Ring3/AskLib"
+#include "::/System/Ring3/NetLib"
 #include "::/System/Adam/Ctrls/CtrlsBttn"
 ;
