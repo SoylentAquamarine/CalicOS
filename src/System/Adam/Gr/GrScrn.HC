@@ -21,7 +21,7 @@ U0 GrUpdateTaskODEs(CTask *task)
 
 U0 GrUpdateTaskWin(CTask *task)
 { //Draw a win.  Only Core0 tasks have a win.
-  CDC *noreg dc=NULL;		//noreg: also right after an exception
+  CDC noreg *dc=NULL;		//noreg: also right after an exception
   CDoc *doc;
   CD3I64 saved_scroll,old_scroll;
   old_scroll.x=task->scroll_x;
