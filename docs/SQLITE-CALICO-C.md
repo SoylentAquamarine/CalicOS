@@ -641,6 +641,53 @@ Opcodes: 162 of 178 ran in these groups. Not run: `ClrSubtype`, `CursorLock`, `C
 
 **Not tested:** `sqlite3_open_v2`, `prepare_v3`, backup, user functions and collations from SQL beyond `tasks`, `sqlite3_interrupt`, damaged files and full disks through SQL, a real machine, and a full `tools/build.sh` with this output.
 
+### What step 14 changed (SQL in full)
+
+116,360 statements from 762 of the original's 1,211 `test/*.test` files give the same results in CalicOS as on the yardstick. **No translation fault was found: the converter, the runtime files and the overrides are unchanged.**
+
+- **`take_tests.py`** takes the statements out, runs each test file alone on the yardstick, drops what can't be compared, and runs the rest in 38 VMs, two at a time. **`tclsql.py`** is enough of Tcl (no Tcl is installed): variables, loops, procs, `if`, `ifcapable`, `expr`, strings, lists. Nothing of the tests runs; what needs a result or a test command is skipped. Extracted SQL goes to `build/sq/s14` only.
+- **New command `N`** (First.HC, first.py): close, write length and hash of the three database files, delete them. So the files are compared after each test file, not only at the end.
+- **Compared:** everything `first.py` compares, the EXPLAIN and EXPLAIN QUERY PLAN listings of every statement except PRAGMAs included. So step 15 is largely covered already.
+
+| Runs, 30 and 31 December 2026 | Result |
+|---|---|
+| With asserts, compiled in memory | 140,981 commands, 6,636,252 lines (4,307,196 rows, 412,873 writes): no difference. 29 minutes |
+| Without asserts, the file made by `Cmp` | the same 38 batches: no difference |
+| Older groups of `first.py`: `sql` (with the new statements), `random`, `host`, `deep`, `left`, `tasks` | passed, each once, with asserts |
+
+10,880 of the 116,360 statements end in an error on both sides (9 percent); 5,092 of those are "no such function", mostly functions the Tcl tests add themselves.
+
+**Opcodes:** not run by anything: `DbLock`, `GetSubtype`, `SetSubtype`, `Trace`, `VColumn`, `VDestroy`.
+
+**Differences seen, all faults of the test, not of the translation:**
+
+| What differed | Cause, and what was done |
+|---|---|
+| `ATTACH ':mem' \|\| 'ory:'` | The test had renamed half of an expression to a file name. Fixed |
+| `'localtime'` and `'utc'` | CalicOS uses its time zone setting (UTC-5, US summer time as installed). The yardstick now runs with the same zone, so `osLocaltime` of `overrides/` is compared too |
+| `ATTACH $uri` with a relative name | CalicOS makes the full path, the yardstick's files in memory have none. Such statements are skipped (29) |
+
+No statement was refused by the stack guard.
+
+**Skipped** (the counts are of places that would have run SQL, loops counted each round, so they are rough):
+
+| Why | Count |
+|---|---|
+| Past the cap of 1,000 commands for one file | 67,776 |
+| Needs a result, a variable or a command only Tcl with the original's test harness has (`if`, loops, unknown commands) | about 28,800 |
+| A connection to another database file | 3,753 |
+| `ifcapable`: a feature we leave out | 1,115 |
+| Rest of a file after the yardstick got too slow (0.25 s a command), ran too long or made more than 3 MB of files | 1,429, and 79 single commands |
+| `do_eqp_test` (its SQL does run and its plan is compared) | 372 |
+| Virtual tables (ALTER TABLE statements are dropped too) | 37 |
+| Debugging and heap limit PRAGMAs, over 100,000 bytes, too many attached files, printing too much | under 100 |
+
+**The original itself stops on two statements** (dropped): `ATTACH` of a 9,000 character URI (failed assert), and a schema naming a virtual table (jumps to address 0). CalicOS gives "malformed database schema (h) - virtual tables are not in this version" for the second and the file can be repaired; that is now in `left`. The first was not tried in CalicOS.
+
+**Mistakes put in on purpose** (`take_tests.py --stop-at-first --mutate NAME`): `offset`, `avg`, `reverse`, `replace`, `unary`, `fkcount`, `likebound`, `autoindex`, `winapp`, `windesc`, `sortcost` and `cost` (which step 13 missed) were noticed. `sumover` (a `sum()` past 64 bits gives a number, not "integer overflow") was **not** noticed by the original's statements; statements added to `first.sql` notice it.
+
+**Not tested:** large databases and slow statements (the limits above); rows past the 2,000th of a statement; `sqlite3_exec`, binding of values beyond what Tcl variables gave; functions, collations and hooks the Tcl tests register; several connections to different files; multi-statement scripts as one string (they are split); damaged files and full disks as such; a real machine; a full `tools/build.sh`.
+
 ### A later SQLite version
 
 1. Download, check its hash, change the pin.

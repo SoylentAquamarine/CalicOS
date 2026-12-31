@@ -48,7 +48,7 @@ MUTATIONS = {
     'sumover': ('func.HC', '          p->ovrfl = 1;', '          p->ovrfl = 0;'),
     'likebound': ('whereexpr.HC', 'zNew[iTo - 1]++;', 'zNew[iTo - 1]+=2;'),
     'autoindex': ('where.HC', 'pNew->rSetup = rLogSize + rSize;', 'pNew->rSetup = rLogSize + rSize + 40;'),
-    'sortcost': ('where.HC', '      rSortCost += 6;', '      rSortCost += 60;'),
+    'sortcost': ('where.HC', 'rSortCost = nRow + nCol;', 'rSortCost = nRow + nCol + 40;'),
     'winapp': ('window.HC', 'sqlite3VdbeAddOp2(v,OP_AddImm,pWin->regApp + 1 - bInverse,1);',
                'sqlite3VdbeAddOp2(v,OP_AddImm,pWin->regApp + 1 - bInverse,2);'),
     'windesc': ('window.HC', '      op = OP_Le;\n', '      op = OP_Lt;\n'),
@@ -908,6 +908,14 @@ def left_items():
     items += [(x, NO_VTAB) for x in (
         'CREATE VIRTUAL TABLE v USING fts5(x)', "CREATE VIRTUAL TABLE IF NOT EXISTS main.v "
         "USING rtree(id, x0, x1, +name TEXT DEFAULT 'a(b)')", 'CREATE VIRTUAL TABLE v USING m')]
+    # a file whose schema names a virtual table (the original built so jumps to address 0:
+    # step 14 met this in autoinc.test): an error, not a crash, and the file can be repaired
+    items += [('CREATE TABLE h(x)', None), ('PRAGMA writable_schema=ON', None),
+              ("UPDATE sqlite_schema SET sql='CREATE VIRTUAL TABLE h USING m' WHERE name='h'", None),
+              ('PRAGMA writable_schema=RESET', None), ('SELECT * FROM h', 'malformed database schema (h) - ' + NO_VTAB),
+              ('PRAGMA writable_schema=ON', None),
+              ("UPDATE sqlite_schema SET sql='CREATE TABLE h(x)' WHERE name='h'", None),
+              ('PRAGMA writable_schema=RESET', None), ('SELECT * FROM h', None)]
     items += [("SELECT json('{}')", 'no such function: json'),
               (' UNION ALL '.join(['SELECT a FROM t'] * 100), None),
               (' UNION ALL '.join(['SELECT a FROM t'] * 500), TOO_DEEP),

@@ -613,3 +613,16 @@ CREATE TABLE makes_it_stale(x)
 DROP TABLE makes_it_stale
 SELECT last_insert_rowid(), changes()
 PRAGMA integrity_check
+
+-- ---------------------------------------------------------------- sums past 64 bits
+-- added in step 14: the mistake "sumover" went unnoticed by the original's statements
+.conn 0
+CREATE TABLE ov(x)
+INSERT INTO ov VALUES(9223372036854775807),(1),(-1),(5),(-9223372036854775807)
+SELECT sum(x) FROM ov
+SELECT total(x), avg(x) FROM ov
+SELECT sum(x) FROM ov WHERE rowid<3
+SELECT sum(x) OVER (ORDER BY rowid ROWS 1 PRECEDING) FROM ov
+SELECT sum(x) OVER (ORDER BY rowid ROWS BETWEEN CURRENT ROW AND 2 FOLLOWING) FROM ov
+DROP TABLE ov
+PRAGMA integrity_check
