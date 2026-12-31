@@ -16,6 +16,13 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**34. CalicOS Tools gets the standard window, and every window is checked.** *Steve, 31 Dec 11:22, on the MacBook:* "The CalicOS tools window doesn't have the same controls as the other windows. We need to double check that all windows are standardized. Well, not all, but most, where there's probably an exception list. But we gotta take that window off the exception list and get it standard controls." With the window work (roadmap 10). The list is in [WINDOW-STYLE.md](../WINDOW-STYLE.md#the-list-of-exceptions).
+- *Read in the source:* it isn't a window. The desktop draws it (`CDPanels` in `Classic.HC` near line 1121), with one button, at a fixed place and in fixed sizes. So it can't be moved, resized or maximised, and has no menus
+- **Make it a real window** with the standard frame: three buttons, menu row, status bar, moving, resizing, its own button on the taskbar like the rest. What it opens stays the same, and so do the keys (arrows, Enter, Esc). Sizes come from the font (note 25)
+- **The same for the desktop's two other panels,** the Personal Menu and the guide: they are drawn the same way
+- **Then check all of them:** open every window in CalicOS, take a picture of each, and compare the frame, buttons, menus, scroll bars and status bar. List what isn't standard and repair it. Something that should stay different goes to Steve as a question, not straight on the list
+- Keep the check as a test, so that a new window can't slip through
+
 **33. The Windows key opens the Start menu, and Terry's menu gets another key.** *Steve, 31 Dec 11:18, on the MacBook:* holding Command shows a menu across the top, the pointer keeps snapping to the top left corner, and it is gone when he lets go. "I want that in the plan, but I don't want to lose Terry's functionality either. So we need a different way to call that. And then we need to document that, like in the help file." Goes with the window work (roadmap 10), no hurry.
 - *Read in the source:* it is `WinKeyNavMenu` in `WinMgr.HC` near line 992, made for the arrow keys: it parks the pointer at 0,0 for as long as the key is down, and letting go picks what is highlighted
 - **The Windows key, Command on a Mac:** pressed and let go alone, it opens the Start menu, and again closes it. Held with another key it does nothing by itself, so shortcuts can come later
