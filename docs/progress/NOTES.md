@@ -23,6 +23,8 @@ Everyone can read this file. No passwords, keys, or private things.
 - *Suggested to look at afterwards:* does the pointer move (the trackpad repair), do the cats stay until the desktop (13), is the desktop clean (5, 7), is the date under the clock (8). What only he can see, ask him
 - If the rules here or something in the way mean you need to hear it from him directly, ask him at once instead of waiting
 
+**17. A development window with tabs.** *Steve, 30 Dec 19:57:* an IDE, "basic but usable", with the terminal as one of the tabs. Plan in [DEVELOPMENT.md](../DEVELOPMENT.md#first-version-one-window-with-tabs). Not now: it needs tabs in the standard window first. The chat program needs them too, so make them once.
+
 **16. A speaker beside the clock.** *Steve, 30 Dec 19:52: "We need a speaker icon." "Only if the sound is enabled."* Click for a volume slider and mute. No icon at all when there is no working sound card or sound is off. Plan in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu). Small, and it goes well with the taskbar work (12). After the MacBook. He also wants **Bluetooth** and **Wi-Fi** icons there, but not visible until each works. So build the place for several icons, and now the **speaker** and the **wired network**; the **USB stick** with safe ejecting, the **battery** with ACPI (all chosen by Steve, 19:54). *"I want it to look cool out of the box":* draw the six as one matching set.
 
 **14. More small programs.** *Steve, 30 Dec 18:23:* Solitaire, Minesweeper, a desktop cat that climbs on windows, eyes, a news reader and weather. In [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute), 4 to 8. Solitaire and Minesweeper need nothing else first, so they are good side jobs.
