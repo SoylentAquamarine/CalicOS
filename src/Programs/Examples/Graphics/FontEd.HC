@@ -130,8 +130,9 @@ U0 FontEd()
 	    break;
 	  } //fall through
 	case MSG_MS_MOVE:
-	  k=((arg2-BLOW_UP_CHAR_Y)/FONT_HEIGHT)*FONT_WIDTH+
-		(arg1-BLOW_UP_CHAR_X)/FONT_WIDTH;
+	  //A drag just above or left of the grid must not round into cell zero.
+	  k=((arg2-BLOW_UP_CHAR_Y)>>3)*FONT_WIDTH+
+		((arg1-BLOW_UP_CHAR_X)>>3);
 	  if (0<=k<FONT_WIDTH*FONT_HEIGHT) {
 	    if (ms.lb||msg_code==MSG_MS_L_DOWN)
 	      Bts(&text.font[cur_ch],k);

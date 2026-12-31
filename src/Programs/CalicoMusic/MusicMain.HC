@@ -125,7 +125,8 @@ U0 PsmLeftClickPickNoteBox(I64 duration)
       tmpn1=PsmFindNote(arg1-PSM_NOTE_SPACING/2,arg2);
     tmpn=CAlloc(sizeof(PsmNote));
     tmpn->type=PSMT_NOTE;
-    arg2=arg2/4-15;
+    //Keep four pixels per pitch even when dragging above the staff.
+    arg2=(arg2>>2)-15;
     n=arg2%7;
     o=4+arg2/-7;
     if (n<0) {
@@ -196,7 +197,7 @@ U0 PsmLeftClickStaffPtr(I64 x,I64 y)
 	  }
 	} else {
 move_note:
-	  arg2=arg2/4-15;
+	  arg2=(arg2>>2)-15;
 	  n=arg2%7;
 	  o=4+arg2/-7;
 	  if (n<0) {

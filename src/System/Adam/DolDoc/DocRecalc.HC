@@ -1255,7 +1255,7 @@ rc_skip:
 	x=0;
 	y=0;
       } else {
-	x=scroll_x/FONT_WIDTH;
+	x=scroll_x>>3; //Floor partial negative columns as for the cursor below.
 	y=scroll_y/row_height;
       }
       if (doc->top_line_num-y+height-1>doc->max_y)
@@ -1281,7 +1281,7 @@ rc_skip:
   }
   if (recalc_flags&RECALCG_MASK==RECALCt_TO_SCRN &&
 	recalc_flags&RECALCF_HAS_CURSOR) {
-    x=doc->x-doc->line_start_col+left +scroll_x/FONT_WIDTH;
+    x=doc->x-doc->line_start_col+left+(scroll_x>>3);
     y=(doc->y-doc->top_line_num+scroll_y/row_height)*(tall+1)+top;
     if (!(doc->flags&DOCF_HIDE_CURSOR))
       for (i=0;i<=tall;i++,y++)

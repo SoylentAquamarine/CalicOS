@@ -426,7 +426,8 @@ args.
 		tmpi_push=tmpi1;
 		OptSetNOP1(tmpi2);
 		OptSetNOP1(tmpi);
-	      } else if (Bsf(i)==Bsr(i)) {
+	      } else if (is_unsigned && Bsf(i)==Bsr(i)) {
+//Signed division needs a bias before SAR. Leave it for ICDiv.
 		tmpi->ic_flags|=tmpi2->ic_flags;
 		tmpi->ic_data=Bsf(i);
 		tmpi->ic_code=IC_SHR_CONST;
@@ -841,7 +842,7 @@ args.
 	    break;
 	  case IC_DIV_EQU:
 	    if (tmpi2->ic_code==IC_IMM_I64 && tmpc->raw_type!=RT_F64 &&
-		  tmpc2->raw_type!=RT_F64 &&
+		  tmpc2->raw_type!=RT_F64 && (tmpc->raw_type&RTF_UNSIGNED) &&
 		  (i=tmpi2->ic_data) && Bsf(i)==Bsr(i)) {
 	      tmpi2->ic_data=Bsf(i);
 	      tmpi->ic_code=IC_SHR_EQU;
