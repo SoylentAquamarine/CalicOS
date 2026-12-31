@@ -73,16 +73,24 @@ Bool UpdFail(U8 *fmt,...)
 
 U0 UpdAddr()
 {
-  U8 *b,*s;
-  I64 n=0;
+  U8 *b,*s,st[32];
+  I64 n=0,port=8770;
   *upd.host=0;
-  upd.port=8770;
+  upd.port=port;
   if (!FileFind(UPD_ADDR_FILE) || !(b=FileRead(UPD_ADDR_FILE))) return;
   s=b;
-  while (n<31 && ('0'<=*s<='9' || *s=='.')) upd.host[n++]=*s++;
-  upd.host[n]=0;
-  while (*s==' ') s++;
-  if ('1'<=*s<='9') upd.port=Str2I64(s);
+  while (n<31 && ('0'<=*s<='9' || *s=='.')) st[n++]=*s++;
+  st[n]=0;
+  if (*s==' ') {
+    while (*s==' ') s++;
+    port=0;
+    while ('0'<=*s<='9' && port<=0xFFFF) port=port*10+*s++-'0';
+  }
+  while (*s==' ' || *s=='\r' || *s=='\n') s++;
+  if (n && !*s && 1<=port<=0xFFFF) {	//All of it must make sense, or none counts
+    StrCpy(upd.host,st);
+    upd.port=port;
+  }
   Free(b);
 }
 

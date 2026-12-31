@@ -121,6 +121,8 @@ Bool E1000Probe(CHwDev *hw)
   I64 lo,hi,cmd;
   if (hw->bar[0]&1 || !(hw->bar[0]&0xFFFFFFF0))
     return FALSE;			//Not a memory range
+  if ((hw->bar[0]&6)==4 && hw->bar[1])
+    return FALSE;			//Above 4 GB: E1000Rd can't reach it
   cmd=PCIReadU16(hw->bus,hw->dev,hw->fun,4);
   if (!(cmd&2))				//UEFI leaves it off when it didn't start from this card
     PCIWriteU16(hw->bus,hw->dev,hw->fun,4,cmd|2);
