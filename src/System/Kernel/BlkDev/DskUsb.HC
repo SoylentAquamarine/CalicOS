@@ -74,6 +74,10 @@ class CUsbDev
 //The last command of a disk, see UsbScsi:
   I64 left;	//Bytes of its data that never went over the cable
   I64 residue;	//Bytes the disk itself says it didn't deliver or store
+//The Apple trackpad's other channel, where it is a plain mouse (LTpMouse, DskUsbL.HC):
+  U32 *tb_q,*tb_t;
+  U8 *tb_buf;
+  I64 tb_n,tp_n8;	//Mouse messages so far: from there, and on the touch channel
 };
 
 CXhci *usb_hc=NULL;

@@ -875,6 +875,50 @@ U0 LTpAgain(CUsbDev *d,I64 n)
   }
 }
 
+#define TB_LEN		8
+U0 LTpMouseQue(CUsbDev *d)
+{
+  if (d->lhc->type==LHC_EHCI)
+    EIntrQue(d->tb_q,d->tb_t,d->tb_buf,TB_LEN);
+  else
+    OIntrQue(d->tb_q,d->tb_t,d->tb_buf,TB_LEN);
+}
+
+U0 LTpMouse(CUsbDev *d)
+{//The pad's mouse channel must be read in touch mode too. One mouse message left waiting there and
+//the pad ignores every switch to touch mode; until a switch works, the movements come there.
+  I64 n;
+  U8 *r=d->tb_buf;
+  if (!d->tb_q) return;
+  if (d->lhc->type==LHC_EHCI)
+    n=EIntrDone(d->tb_t,TB_LEN);
+  else
+    n=OIntrDone(d->tb_q,d->tb_t,r,TB_LEN);
+  if (n==-1) return;
+  if (n>=3) {
+    if (d->tb_n++<3)
+      UsbLog("Trackpad: mouse channel, %d bytes: %02X %02X %02X %02X\n",n,r[0],r[1],r[2],r[3]);
+    UsbMsRep(r,n);
+  }
+  LTpMouseQue(d);	//Before the switch: nothing may be left waiting
+  if (n>=3) LTpAgain(d,8);
+}
+
+U0 LTpMsRep(CUsbDev *d,U8 *r)
+{//A mouse message on the touch channel: 2, buttons, x, y. The movement only counts while the mouse
+//channel is silent, or it would count twice.
+  U8 m[4];
+  if (d->tp_n8++<3)
+    UsbLog("Trackpad: touch channel, 8 bytes: %02X %02X %02X %02X\n",r[0],r[1],r[2],r[3]);
+  if (r[0]!=2) return;
+  m[0]=r[1]&7;
+  m[1]=0; m[2]=0; m[3]=0;
+  if (!d->tb_n) {
+    m[1]=r[2]; m[2]=r[3];
+  }
+  UsbMsRep(m,4);
+}
+
 U0 LPoll()
 {//From UsbPoll, under usb_lock: keyboard and mouse reports, key repeat.
   I64 i,n;
@@ -898,6 +942,7 @@ U0 LPoll()
 	if (n!=-1) {
 	  if (d->tp_on) {
 	    if (n>=0) {
+	      if (n==8) LTpMsRep(d,d->tp_buf);
 	      TpRep(d,d->tp_buf,n);
 	      LTpAgain(d,n);
 	    }
@@ -907,6 +952,7 @@ U0 LPoll()
 	    UsbMsRep(d->ctl+192,n);
 	  LIntrQue(d,TRUE);
 	}
+	if (d->tp_on) LTpMouse(d);
       }
     }
   }
@@ -964,6 +1010,14 @@ Bool LTpRaw(CUsbDev *d,U8 *c,I64 len)
     return FALSE;
   }
   d->tp_buf=LAlloc(TP_LEN,TP_LEN);
+  if (d->q_ms && d->ep_ms!=ep) {//Go on reading the mouse channel, see LTpMouse
+    LCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL); //Boot protocol
+    LCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL);
+    d->tb_q=d->q_ms;
+    d->tb_t=LAlloc(64,64);
+    d->tb_buf=LAlloc(64,64);
+    LTpMouseQue(d);
+  }
   d->ms_iface=tp_if;
   d->ep_ms=ep;			//From now on read the touch endpoint instead of the mouse one
   d->mps_ms=mps;
