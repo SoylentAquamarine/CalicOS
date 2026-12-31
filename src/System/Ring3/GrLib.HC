@@ -35,6 +35,7 @@ U0 (*fp_r3_odes)()=NULL;	//AppLib: what moves by itself
 #include "::/System/Ring3/TaskLib"
 U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
 {//Hand over a picture (and wait for the refresh) or none; then the mouse, the keys and the window
+  CTask *t;
   I64 i;
   r3_io.buf=buf;
   r3_io.stride=stride;
@@ -42,14 +43,30 @@ U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
   r3_io.h=h;
   r3_io.draws=adam_task->draw_it!=NULL;
   R3Sys(R3S_FRAME,&r3_io);
-  Fs->pix_right=MinI64(r3_io.win_w,GR_WIDTH)-1;
-  Fs->pix_bottom=MinI64(r3_io.win_h,GR_HEIGHT)-1;
-  Fs->pix_width=Fs->pix_right+1;
-  Fs->pix_height=Fs->pix_bottom+1;
-  Fs->win_right=Fs->pix_right/FONT_WIDTH;
-  Fs->win_bottom=Fs->pix_bottom/FONT_HEIGHT;
-  Fs->win_width=Fs->win_right+1;
-  Fs->win_height=Fs->win_bottom+1;
+  t=adam_task;	//Its other tasks have the same window
+  if (r3_io.win_w) {
+    t->pix_right=MinI64(r3_io.win_w,GR_WIDTH)-1;
+    t->pix_bottom=MinI64(r3_io.win_h,GR_HEIGHT)-1;
+  } else {	//No window: the whole picture
+    t->pix_right=GR_WIDTH-1;
+    t->pix_bottom=GR_HEIGHT-1;
+  }
+  t->pix_width=t->pix_right+1;
+  t->pix_height=t->pix_bottom+1;
+  t->win_right=t->pix_right/FONT_WIDTH;
+  t->win_bottom=t->pix_bottom/FONT_HEIGHT;
+  t->win_width=t->win_right+1;
+  t->win_height=t->win_bottom+1;
+  if (Fs!=t) {
+    Fs->pix_right=t->pix_right;
+    Fs->pix_bottom=t->pix_bottom;
+    Fs->pix_width=t->pix_width;
+    Fs->pix_height=t->pix_height;
+    Fs->win_right=t->win_right;
+    Fs->win_bottom=t->win_bottom;
+    Fs->win_width=t->win_width;
+    Fs->win_height=t->win_height;
+  }
   ms.pos.x=r3_io.ms_x;
   ms.pos.y=r3_io.ms_y;
   ms.pos.z=r3_io.ms_z;
