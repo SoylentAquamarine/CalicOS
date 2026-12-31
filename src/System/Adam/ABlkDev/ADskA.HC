@@ -127,7 +127,8 @@ U0 TreeHide(U8 *dir)
 {//By name: the build's first stage runs on a kernel without it
   CHashExport *e=HashFind("FileHide",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   CHashFun *f=HashFind("FileHide",Fs->hash_table,HTT_FUN);
-  Bool (*hide)(U8 *name,Bool on)=NULL;
+  Bool (*hide)(U8 *name,Bool on);
+  hide=NULL;
   if (e) hide=e->val;
   else if (f && !Bt(&f->flags,Cf_EXTERN)) hide=f->exe_addr;
   if (hide) (*hide)(dir,TRUE);

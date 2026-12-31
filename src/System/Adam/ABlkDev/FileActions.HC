@@ -99,7 +99,8 @@ Bool FMEqualFiles(U8 *src,U8 *dst)
 U0 FMHideLike(U8 *src,U8 *dst)
 {//A copied folder is hidden if the first one is. Files take the mark along by themselves.
   CDirEntry de;
-  Bool (*hide)(U8 *name,Bool on)=FMKernelFun("FileHide");
+  Bool (*hide)(U8 *name,Bool on);
+  hide=FMKernelFun("FileHide");
   if (!hide || !FileFind(src,&de)) return;
   Free(de.full_name);
   if (de.attr&RS_ATTR_HIDDEN) (*hide)(dst,TRUE);

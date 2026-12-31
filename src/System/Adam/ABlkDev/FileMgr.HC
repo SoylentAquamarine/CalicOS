@@ -402,7 +402,8 @@ U0 FMHideShow(CDoc *doc)
 {//Hide the file or folder the cursor is on, or show it again
   CDocEntry *doc_ce=doc->cur_entry;
   CDirEntry *p,de;
-  Bool (*hide)(U8 *name,Bool on)=FMKernelFun("FileHide");
+  Bool (*hide)(U8 *name,Bool on);
+  hide=FMKernelFun("FileHide");
   if (!hide || doc_ce==doc || !(p=doc_ce->user_data)) return;
   if (doc_ce->type_u8!=DOCT_MENU_VAL && doc_ce->type_u8!=DOCT_TREE) return;
   if (StrLen(p->full_name)<=3 || !FileFind(p->full_name,&de)) return;
