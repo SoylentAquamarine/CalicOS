@@ -57,7 +57,7 @@ Sum;
 
 - `SqlLoad` stands on a line of its own. After it the functions and constants are declared for every task; don't declare them again.
 - Print text from a database only through `SqlSafe`. A dollar sign in printed text starts a command in CalicOS.
-- A database belongs to the task that opened it. Close it before the task ends.
+- A database belongs to the task that opened it, and only that task may use it (one exception: `sqlite3_interrupt`). Close it before the task ends.
 - Programs in ring 3 can't use SQLite yet.
 - For allocation counts: `SqlLoad(FALSE); sqlite3_config(9,1); sqlite3_initialize;` before anything has used the database since start-up.
 - To compile SQLite into one program instead: `#include "::/System/Sqlite/Files"`, then `SqInitTables;`. Don't also use `SqlLoad` there: two copies don't see each other's locks.
@@ -81,7 +81,9 @@ Measured in QEMU/KVM on the ThinkStation, 31 December 2026:
 - Put many inserts between `BEGIN` and `COMMIT`.
 - Large writes are slow: an `UPDATE` or `DELETE` over a large table, and `VACUUM`, take 10 times as long as on Linux or more.
 - Only FAT disks can be written. Others open read-only.
-- While one statement works without giving a row (a large `count`, a sort, a large `UPDATE`), the other windows can stand still, and Ctrl-Alt-C waits until it is done. A statement that never ends, such as a `count` over a `WITH RECURSIVE` with no limit, needs a restart.
+- Other windows stay alive during a long statement. It gives the processor away about every 10 ms. Single steps inside it that don't can still be felt: a big sort or `replace()` over megabytes, about 0.1 s.
+- Ctrl-Alt-C interrupts the statement (`SQLITE_INTERRUPT`); a change it was making is undone, with the whole transaction if one was open. A program gets the Ctrl-Alt-C as an exception when the call returns. Another task can call `sqlite3_interrupt(db)`. One huge function call, such as a `LIKE` with many `%` over a long text, is only interrupted when it is done.
+- One database call runs at a time, for all databases together. Another task's database work waits until the statement is done. In the shell, Ctrl-Alt-C gives up such a wait. Don't call SQLite from a task that must not wait, such as the window manager in a `DrawIt()` of yours.
 - A name is at most 29 letters, without `!` and not ending in `.Z`.
 - **FAT has no journal. A power cut can damage more than SQLite can repair**, the directory or the FAT too. Keep copies of what matters. USB and old IDE disks also have no way to empty their write cache. The tests stop virtual machines, which is gentler than a real power cut.
 - "Out of memory" and "database or disk is full" are ordinary errors; the data stays as it was.

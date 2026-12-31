@@ -383,7 +383,7 @@ SQLite's grammar is turned into tables by its own tool, lemon. We don't run or t
 
 **Memory.** `mem1.HC` uses `MAlloc`, `Free` and `MSize`. Memory belongs to the task that asked for it, so a database belongs to the task that opened it. Its end is not noticed by SQLite: the shell and the guide say "close first". The file layer notices it for itself: the files and locks of a task that ended without closing are given back (below). SQLite's own memory of that task is gone with it, so nothing else may still use that database's pointers. When memory runs out `MAlloc` throws `'OutMem'` **(checked)**: catch it in `mem1.HC` and return NULL, as the original expects. Limit the page cache with the original's `cache_size`.
 
-**Threads.** None (`THREADSAFE=0`), and all mutex calls disappear. One database is used by one task. Two tasks may not even use two different databases at the same time while they share global data (random numbers, the page cache's free list): one lock around each public function, waiting with `Yield`. That lock is ours, in the API file, which does not exist yet (step 13). The file layer has a lock of its own, below it, because the pager can be called without that file.
+**Threads.** None (`THREADSAFE=0`), and all mutex calls disappear (but see "Long statements": the lock is now what makes yielding safe). One database is used by one task. Two tasks may not even use two different databases at the same time while they share global data (random numbers, the page cache's free list): one lock around each public function, waiting with `Yield`. That lock is ours, in the API file, which does not exist yet (step 13). The file layer has a lock of its own, below it, because the pager can be called without that file.
 
 **Files: `os_calicos.HC`, new code,** about 900 lines, in the shape of the original's own small example `test_demovfs.c`, with the lock and access rules of `os_unix.c`. It is in `tools/sqlite-translate/runtime/`; the converter copies it into the output. It does not use `FOpen`: it reads and writes through `ClusAlloc`, `ClusNumNext`, `Clus2Blk`, `BlkRead`, `BlkWrite` and `DirNew` (step 10).
 
@@ -746,12 +746,45 @@ The shell `Sql()`, `SqlLoad`, the help page, the guide ([sqlite/README.md](sqlit
 - **`SqlApi.HH`** declares every public function for all tasks. It is made from the translation by `tools/tests/sqlite/make_api.py`: **run it after running the converter.** The test checks it (`--check`).
 - **`SqlSafe`** doubles dollar signs and writes control characters as `\xNN`. All text from a database goes through it.
 - **A closed window** rolls back through `task_end_cb`, unless the task is inside a call of SQLite; then the journal does it at the next opening.
-- **Seen:** a long `sqlite3_step` never yields, so other tasks of that core get no time (a 2.2 s count: another task ran 0 times), and Ctrl-Alt-C waits for the step. The translation was built with `OMIT_PROGRESS_CALLBACK`; bringing it back and yielding there would be the repair.
+- **Seen:** a long `sqlite3_step` never yielded (a 2.2 s count: another task ran 0 times). Repaired: see "Long statements" below.
 - **`tools/update_notes.json`** had no entry for any file of `System/Sqlite`; added.
 
 **Test:** `python3 -B tools/tests/sqlite/shell.py` (two VMs, one after the other, about 2.5 minutes). `--mutate` puts a deliberate mistake into the shell.
 
 31 December 2026: 186 checks, none failed. **Mistakes put in on purpose, 5 of 5 noticed:** dollar signs not doubled (24 checks failed), control characters not escaped (the batch job did not reach its end, 93), quotes ignored when looking for `;` (14), no rollback for a closed window (2), no close at all (6). Not run: the built image of a full `tools/build.sh`, a real machine, a system disk that really can't be written (the in-memory way was forced once: 0.7 s, 7.5 MB, shell and example ran).
+
+### Long statements (31 December 2026)
+
+Until now one `sqlite3_step` never gave up the processor: other windows stood still, Ctrl-Alt-C waited, and an endless statement needed a restart.
+
+**What yields.** The original reads `db->u1.isInterrupted` in 9 places (once a loop in the engine, and in the parser, the planner, `count` and `integrity_check`). The converter turns each into `SqInterrupted()` (`runtime/Runtime.HC`), which yields when 10 ms have passed (`cfront.py`, `yielding`; it stops if the count changes in a new version). `sqlite3_progress_handler` stays left out: this needs no change to the yardstick, covers every connection, and a program can't replace it.
+
+**Is this build thread safe? No,** and it does not need to be. `THREADSAFE=0` leaves SQLite without locks of its own; until now only one task got in because of the lock of `Api.HC` and because little yielded. **The lock stays held while a statement yields:** one database call at a time, for all connections. Giving it up in the middle of a step would let a second task into the allocator, the page cache, the random numbers and the file layer, and each would need checking. So other windows get the processor, but their *database* work waits. A task that leaves the lock while another asks for it yields once, so a task calling in a loop does not starve the others.
+
+Functions outside the lock (bind, column, errmsg, malloc, mprintf, randomness, `sqlite3_interrupt`) can now run while another task's statement is half way. They never yield themselves and, except for `sqlite3_interrupt`, work on their caller's own objects. **One connection belongs to one task**, as before, and it now matters more: memory allocated while another task runs a statement dies with that task (a test of mine did this by mistake and got "Bad Free" at `sqlite3_close`). `sqlite3_initialize` returns at once when it has been done, so `SqlLoad` does not wait for another window.
+
+**Ctrl-Alt-C.** The outermost call holds it (`BreakLock`). `SqInterrupted()` sees it waiting and sets the interrupt flag, so the statement ends the original's own way, with `SQLITE_INTERRUPT`; the break is thrown when the call returns. The kernel drops the lock at the first press, and the FAT functions that write lock and unlock it themselves, so `SqBreakHold` takes it again after each yield and before each of those calls. A second press with no yield in between still breaks through: the way out of a callback that never ends. The shell waits for another task's statement where Ctrl-Alt-C can end the wait.
+
+**A task killed in a step** leaves the lock to the next task, and its files and file locks to the file layer (step 11). The journal undoes what it was writing.
+
+| `yield.py gap`, without asserts, QEMU/KVM, host's disk flushes ignored | Statement | Longest wait of another task, before / after |
+|---|---|---|
+| `count` over 2,000,000 generated rows | 1.6 s | 1,600 / 12 ms |
+| sort in memory, 200,000 rows | 0.65 s | 660 / 73 ms |
+| 200,000 inserts in one statement | 2.4 to 3 s | 114 / 11 ms |
+| `CREATE INDEX` | 2 s | 123 / 109 ms |
+| `GROUP BY` | 0.2 s | 139 / 72 ms |
+| `integrity_check`, `UPDATE`, `VACUUM`, `DELETE` | up to 10 s | 3 to 21 / 4 to 21 ms |
+| `BEGIN; DELETE half; ROLLBACK` | 30 s | 180 / 209 ms |
+| one function over megabytes (`hex(zeroblob())`, `replace`) | 0.1 s | the whole time, both |
+
+The waits of about 0.1 to 0.2 s left are in a disk write or in one instruction; more places to yield were not put in. Three tasks writing plain files, without SQLite, made another wait 75 ms; with SQLite up to 630 ms was seen once in `yield.py tasks`, cause not found.
+
+**Cost,** medians of six runs before and after with nothing else asking for the processor: 200,000 `step`+`reset` of a trivial statement 81 to 96 ms (19%, about 40 ns a call that takes the lock), the 2,000,000-row `count` 1.55 to 1.69 s (9%), the `ROLLBACK` 29 to 33 s (11%), in-memory sort 6%. The other statements differ by less than one run does from the next (inserts alone ran from 2.4 to 3.8 s). With other windows drawing meanwhile, a statement also shares the processor with them, as it should.
+
+**Testing it:** `tools/tests/sqlite/yield.py gap|speed|tasks`. `tasks` (`Yield.HC`): the screen and another task during a long statement; two and three tasks on their own files and on one; calls outside the lock; `sqlite3_interrupt`; Ctrl-Alt-C set the way the scheduler sets it, with and without the caller's `BreakLock`; tasks killed while reading, writing and waiting. `shell.py` presses the real keys. **Mistakes put in on purpose, 6 of 6 noticed:** no yield, no waiting for the lock, no interrupt on Ctrl-Alt-C, no `BreakLock`, no turn for the waiter, a dead task keeps the lock (the last as a hang).
+
+**Known limits.** Another task's database work waits for a long statement. `sqlite3_busy_timeout` does not help inside one system: the sleeping task holds the lock the other one needs to finish (so since step 13). A user's `sqlite3_exec` callback that itself locks and unlocks Ctrl-Alt-C (file or print functions can) may be broken out of in the middle. A step of one huge function (a `LIKE` with many `%` over long text) is neither yielded nor interrupted until it ends. Only the first core was tried.
 
 ### A later SQLite version
 
