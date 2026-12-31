@@ -25,8 +25,8 @@ This page has the order. The details are in these documents. Before starting an 
 | [SQLite in Calico C](docs/SQLITE-PORT.md) | 11b | Last of 18 steps running, on its own branch ([progress](docs/progress/SQLITE.md)) |
 | [Control Panel and settings files](docs/CONTROL-PANEL.md) | 12, 15 | Settings files moved, the rest not started |
 | [CalML and the new Control Panel](docs/CALML.md) | 16b | Planned |
-| [Computers that work together](docs/PARTNERS.md) | 16c | Steve's directive. To be designed |
-| [This Computer](docs/THIS-COMPUTER.md) | 16d | Ideas agreed. To be designed |
+| [Computers that work together](docs/PARTNERS.md) | 16c | Paused until the core works |
+| [This Computer](docs/THIS-COMPUTER.md) | 16d | Paused until the core works |
 | [IPv4 upgrade](docs/IPV4-UPGRADE.md) | 15a | Approved 29 December 2026. Not started |
 | [A window for databases](docs/DATABASE-PROGRAM.md) | Programs to write | Plan. After the core and the games |
 | [Development section](docs/DEVELOPMENT.md) | 22 | Plan. The parts made in C wait |
@@ -166,9 +166,9 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] Then ring 0 is closed to applications. One that hasn't been changed by then doesn't start, and says why
 16b. [ ] **The Control Panel in real windows, and CalML** (Steve, 31 December 2026). **The last part of the core system,** before the browser, the development section and the games. A window with large icons like Windows 95, and behind each icon a proper gray window with sliders, check boxes and tabs instead of a text page. The look to aim for is KDE around 2002 in its Windows 95 style. What is in a window is written in a small text language of our own, **CalML**, and the controls only change the text files in `C:/etc`. The RAM disk gets a page too. It brings 10, 12 and 15 together. Plan, language and steps: [docs/CALML.md](docs/CALML.md).
    - [ ] The word CalicOS in the Start menu's gray bar is turned to read from bottom to top, as in Windows 95 (Steve, 31 December 2026)
-16c. [ ] **Computers that work together** (Steve, 31 December 2026). At the end of the core system, after 16b. A secure connection first, an app to add another computer by hand, and then a small, fixed set of requests they can send each other, with an API for programs. **A design first, in a thinking session of its own, and Steve's yes before anything is built.** Sharing folders (23) uses it later. See [docs/PARTNERS.md](docs/PARTNERS.md).
-16d. [ ] **This Computer** (Steve, 31 December 2026). One window with a drawing of the machine: click a part, and it tells about itself. Temperatures, fans, wear of the drives, who made the memory, the MacBook's sensors. Asks only while it is open. See [docs/THIS-COMPUTER.md](docs/THIS-COMPUTER.md).
-16e. [ ] **An index of all files, with SQLite, and quick search** (Steve, 31 December 2026: "That is certainly one of the operating system level things to add"). Type a few letters in the Start menu or in Files, and matching files and programs appear at once.
+16c. [ ] **Computers that work together** (Steve, 31 December 2026). **PAUSED until the core works** (Steve, 31 December 2026, 15:04). A secure connection first, an app to add another computer by hand, and then a small, fixed set of requests they can send each other, with an API for programs. **A design first, in a thinking session of its own, and Steve's yes before anything is built.** Sharing folders (23) uses it later. See [docs/PARTNERS.md](docs/PARTNERS.md).
+16d. [ ] **This Computer** (Steve, 31 December 2026). **PAUSED until the core works** (Steve, 31 December 2026, 15:04). One window with a drawing of the machine: click a part, and it tells about itself. Temperatures, fans, wear of the drives, who made the memory, the MacBook's sensors. Asks only while it is open. See [docs/THIS-COMPUTER.md](docs/THIS-COMPUTER.md).
+16e. [ ] **An index of all files, with SQLite, and quick search** (Steve, 31 December 2026: "That is certainly one of the operating system level things to add"). **PAUSED until the core works** (Steve, 31 December 2026, 15:04). Type a few letters in the Start menu or in Files, and matching files and programs appear at once.
    - One index for each drive: name, folder, size, date. The names first, what is inside the files later if it's wanted
    - The system's own file functions tell it about each change, so it stays right without searching the disk again and again. A drive changed on another computer is looked through once, in the background, and slowly
    - **Only a helper.** Files never depend on it. Damaged or deleted, it is made again by itself. It may never slow down saving a file, or lose one
@@ -258,7 +258,7 @@ Today CalicOS reads and writes RedSea and FAT32, with long file names. The code 
 **First**
 
 - [ ] **One place to plug in a file system.** Tidy those separate places into one small interface, so each new kind is its own file. RedSea and FAT32 must work exactly as before
-- [ ] **Run the system from memory** (Steve, 31 December 2026: "Let's explore that. You get the boot process to build the RAM disk and hand off"). At start-up the system's files are copied to a RAM disk, and CalicOS runs from there, as Puppy Linux does.
+- [ ] **PAUSED until the core works. Run the system from memory** (Steve, 31 December 2026: "Let's explore that. You get the boot process to build the RAM disk and hand off"). At start-up the system's files are copied to a RAM disk, and CalicOS runs from there, as Puppy Linux does.
    - **It fits:** the whole source is about 39 MB, 26 of it the dictionary. The RAM disk already uses CalicoFS (RedSea), Terry's own file system, so it would get a real job again: files in one piece, simple and quick, and nothing to lose in a power cut
    - **Only the system goes there.** Settings, logs, programs, games and people's own files stay on the disk, and so does everything that is saved
    - **It is a setting** (Steve, 12:04: "It has to be a configurable thing"): off, or on with its size, in the Control Panel beside the RAM disk
