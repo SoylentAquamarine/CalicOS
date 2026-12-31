@@ -16,11 +16,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
-**24. The web page's testing section: get it into the local copy.** *Steve, 31 Dec 09:51:* "Put the testing section in the local source so it goes everywhere."
-- The planning chat added a section, "We try hard to break it", to `docs/index.html` and merged it on GitHub. That was the wrong way round for Steve: he wants changes made in the source on the ThinkStation, and going out from there
-- Please bring `main` from GitHub into the checkout on the ThinkStation, look that the section is in `docs/index.html` there, and keep it. If you have changes of your own in that file, keep both
-- From now on the planning chat leaves a note here for web page changes and doesn't edit the page itself
-- When the compiler's holes are all repaired, please update the last paragraph of that section ("And yes, it finds things")
+**24. The web page's testing section, last part.** The section is in `docs/index.html` on the ThinkStation since 31 Dec. Left: when the compiler's holes are all repaired, update its last paragraph ("And yes, it finds things"). Web page changes come as notes here
 
 **22. Two USB sticks at once.** *Found by the planning chat, 31 Dec, in QEMU.* Low priority, nothing is broken for Steve today. The new [cartridge readers](../../hardware/cartridge-readers/README.md) act as a USB stick, and two things showed:
 - CalicOS keeps one USB disk (`usb_stor` in `DskUsb.HC`). Started from a stick, it never shows a second one
