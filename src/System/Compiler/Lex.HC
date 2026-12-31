@@ -347,7 +347,7 @@ U0 LexAttachDoc(CCmpCtrl *cc,CLexFile *tmpf=NULL,
     if (Bt(&cc->opts,OPTf_NO_EXE)) {
       doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS|DOCF_WALLED);
       for (doc_e1=doc->head.next;doc_e1!=doc;doc_e1=doc_e1->next)
-	if (doc_e1->type_u8==DOCT_ERROR) {
+	if (doc_e1->type_u8==DOCT_ERROR || doc_e1->de_flags&DOCEF_BIN_PTR_LINK) {	//BP takes a picture from another file
 	  DocDel(doc);
 	  LexExcept(cc,"A program for ring 3 has a document command it can't have, included at ");
 	}

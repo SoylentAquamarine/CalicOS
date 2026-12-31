@@ -144,6 +144,7 @@ U0 DevKeepDoc(CDoc *doc,Bool closed)
 	  flags=doc->flags;
 	  DocRst(doc,TRUE);
 	  doc->flags=flags&~DOCF_NO_CURSOR;
+	  doc->flags|=DOCF_WALLED;
 	  DocLoad(doc,buf,size);
 	  doc->flags=flags|DOCF_UNDO_DIRTY;	//Not saved yet
 	  DocUnlock(doc);
