@@ -1,6 +1,6 @@
 Bool DrvTypeSet(U8 drv_let,I64 type=FSt_REDSEA)
 {//Very dangerous
-  I64 i,j,ext_base,offset,cur_type;
+  I64 i,j,ext_base,offset,cur_type,seen[EBR_MAX],seen_cnt=0;
   CMasterBoot mbr;
   CBlkDev *bd;
   CDrv *dv=Let2Drv(drv_let);
@@ -48,13 +48,7 @@ Bool DrvTypeSet(U8 drv_let,I64 type=FSt_REDSEA)
 	}
 	if (j<0)
 	  break;
-	if (!mbr.p[j].offset)
-	  break;
-	if (ext_base==INVALID_CLUS) {
-	  offset=mbr.p[j].offset;
-	  ext_base=offset;
-	} else
-	  offset=mbr.p[j].offset+ext_base;
+	if (!NextEBR(bd,&offset,&ext_base,mbr.p[j].offset,seen,&seen_cnt)) break;
       }
       break;
   }

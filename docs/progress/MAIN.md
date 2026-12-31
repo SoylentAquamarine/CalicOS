@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 00:23)
+## Now (31 Dec 2026, 00:59)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -24,11 +24,19 @@
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
 - **SQLite: the first `SELECT` works** (step 13, 22:16), on its own branch. **Running in an agent:** step 14, 5,000 statements from the original's tests
-- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 and 2 in main), Calico C programs in ring 3 (being written), video. The fun programs and Atari wait
+- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 and 2 in main), Calico C programs in ring 3 (**the first game runs there**, on a branch; the others are being fitted), video. The fun programs and Atari wait
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 00:59. The first game runs in ring 3: Tic-Tac-Toe.** On the branch `claude/ring3`, in QEMU, its source unchanged. Not in main yet.
+- *What works:* it draws, prints coloured text, follows the mouse and takes clicks. Ctrl-Alt-C ends it and the prompt comes back. A program that reads the kernel's memory, runs in a circle or throws an error ends alone
+- *How:* the drawing functions are the system's own sources, compiled into the program. It draws in its own memory and hands the finished picture over; the system never calls into the program. Its text may hold colours but no other commands, because those could run code in the kernel. Compiling takes about 0.15 s
+- *The other games:* 17 of the 30 compile unchanged with the new library (sprites, physics, music, menus, several tasks, best scores); nine more wait for a compiler change that is being built. None of these has been run yet
+- *A hole found while doing this:* the compiler itself runs in the kernel, and a source can have parts that run while it is compiled. For ring 3 programs that is now refused; being built, not tested yet
+- *Also found:* the close button does nothing in a game that never reads keys, in ring 0 as well. A second click will end such a program
+- *Next:* run every game, then a full test before it goes into main
 
 **31 Dec, 00:23. Storage repairs, round 2, are in main.** Written by Codex, read and tested here, in QEMU.
 - *Damaged drives:* a folder or file whose chain runs in a circle is refused instead of being read for ever; a folder that contains itself no longer makes a search endless; sizes that can't be true are checked before memory is asked for; a FAT32 drive whose second table is switched off is read-only

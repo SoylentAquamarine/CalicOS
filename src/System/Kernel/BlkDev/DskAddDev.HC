@@ -24,11 +24,29 @@ U0 BlkDevLockFwdingSet(CBlkDev *bd)
   }
 }
 
+#define EBR_MAX	64
+Bool NextEBR(CBlkDev *bd,I64 *current,I64 *base,I64 link,I64 *seen,I64 *cnt)
+{//The next table in a chain of extended partitions. The first link is from the start of the disk,
+//the others from the first table. A chain may go back on the disk (a partition made later in a gap),
+//but a table that was seen before means a circle. seen has room for EBR_MAX.
+  I64 next=link,i;
+  if (!link) return FALSE;
+  if (*base==INVALID_CLUS) *base=link;
+  else next+=*base;
+  if (next>bd->max_blk || *cnt>=EBR_MAX) return FALSE;
+  for (i=0;i<*cnt;i++)
+    if (seen[i]==next) return FALSE;
+  seen[*cnt]=next;
+  *cnt=*cnt+1;
+  *current=next;
+  return TRUE;
+}
+
 I64 BlkDevAdd(CBlkDev *bd,I64 prt_num=I64_MIN,
 	Bool whole_drv,Bool make_free)
 {//It will mount just one partition of prt_num>=0.
 //When repartitioing whole drive, whole_drv=TRUE.
-  I64 i,j,ext_base,offset,res=0,num=0;
+  I64 i,j,ext_base,offset,res=0,num=0,seen[EBR_MAX],seen_cnt=0;
   CDrv *dv;
   CRedSeaBoot br;
   CMasterBoot mbr;
@@ -163,13 +181,7 @@ I64 BlkDevAdd(CBlkDev *bd,I64 prt_num=I64_MIN,
 	    break;
 	  if (j<0)
 	    break;
-	  if (!mbr.p[j].offset)
-	    break;
-	  if (ext_base==INVALID_CLUS) {
-	    offset=mbr.p[j].offset;
-	    ext_base=offset;
-	  } else
-	    offset=mbr.p[j].offset+ext_base;
+	  if (!NextEBR(bd,&offset,&ext_base,mbr.p[j].offset,seen,&seen_cnt)) break;
 	}
       }
       break;
@@ -291,6 +303,9 @@ U0 BlkDevsInitAll()
   UsbMountAll; //Otherwise the stick we booted from takes C and D
   if (sys_boot_blk!=3 && !BootOnNVMe)
     NVKMountAll;
-  if (sys_boot_blk!=3)
-    AhciMountAll; //SATA disks: letters from L up
+  if (sys_boot_blk!=3) {
+    //An untagged internal image may still need C after a data stick moved to L.
+    if (blkdev.drvs['C'-'A'].dv_signature!=DRV_SIGNATURE_VAL) ahci_let0='C';
+    AhciMountAll;
+  }
 }

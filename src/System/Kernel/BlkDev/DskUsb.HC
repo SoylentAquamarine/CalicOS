@@ -1522,11 +1522,28 @@ is mounted in turn until UsbIsBoot says yes: another disk's system files would b
 version than this kernel, which ends in crashes that make no sense (HP, 30 Dec 2026).
 If none fits, the first disk is used, as before.*/
   CUsbDev *first=usb_stor,*d;
+  CDrv *dv=&blkdev.drvs['C'-'A'];
+  CDirEntry de;
+  Bool system=FALSE;
   I64 i,n=0,res=UsbMountStor('C');
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
     if (d->kind==USBK_STOR && !d->gone && d!=first)
       n++;
+  }
+  if (first && !n && res && dv->fs_type==FSt_FAT32 && dv->fat_bits==32) {
+    try {
+      if (FAT32FileFind(dv,dv->root_clus,"System",&de,FUF_JUST_DIRS)) {
+        Free(de.full_name);
+        system=TRUE;
+      }
+    } catch
+      Fs->catch_except=TRUE;
+    if (!system) {
+      UsbUnmount;
+      usb_stor=first;
+      return UsbMountStor(NVKNextLet('L'));
+    }
   }
   if (!first || !n || UsbIsBoot)
     return res;
@@ -1553,6 +1570,7 @@ I64 UsbMount2()
 //The stick boots us, so it is C (and D) unless a disk already is.
   if (blkdev.drvs['C'-'A'].dv_signature==DRV_SIGNATURE_VAL)
     return UsbMountStor(NVKNextLet('L'));
+//An ordinary data stick must leave C available to the internal disk.
   return UsbMountBoot;
 }
 

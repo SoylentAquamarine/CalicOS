@@ -155,53 +155,88 @@ public Bool FileUnname(U8 *name)
   return res;
 }
 
+Bool RedSeaRename(CDrv *dv,I64 dir,U8 *old,U8 *leaf)
+{//The fixed-size name fits in the original sector even on a full drive.
+  I64 size,i;
+  CDirEntry *buf=RedSeaDirRead(dv,dir,&size),*e=buf(U8 *)-offset(CDirEntry.start);
+  Bool ok=FALSE;
+  try {
+    for (i=0;i<size/CDIR_SIZE && *e->name;i++) {
+      if (i>=2 && !(e->attr&RS_ATTR_DELETED) && !StrCmp(e->name,old)) {
+        CFileNameTo(e->name,leaf);
+        i=i*CDIR_SIZE/BLK_SIZE;
+        BlkWrite(dv,buf(U8 *)+i*BLK_SIZE,dir+i,1);
+        ok=TRUE;
+        break;
+      }
+      e(U8 *)+=CDIR_SIZE;
+    }
+  } catch
+    Free(buf);
+  Free(buf);
+  return ok;
+}
+
 public Bool FileMove(U8 *src,U8 *dst)
-{//Move or rename a file or folder on one FAT drive without copying it. dst must not exist.
-//The new name is written before the old one goes: after a power cut the file has its old name,
-//its new one, or both with the same first cluster. Then FileUnname one of them.
-  U8 *a=FileNameAbs(src),*b=FileNameAbs(dst),*leaf;
-  CFAT32DirEntry sector[16];
-  CDirContext *dirc;
+{//One drive, unused destination. RedSea supports renames within one folder.
+  U8 *a=FileNameAbs(src),*b=FileNameAbs(dst),*leaf=StrLastOcc(b,"/")+1,
+     *old=StrLastOcc(a,"/")+1,*dir=StrNew(a+2);
+  CFAT32DirEntry sector[16],*e;
+  CDirContext *dirc=NULL;
   CDirEntry de;
-  I64 parent,blk,n=StrLen(a);
-  Bool res=FALSE;
-  de.full_name=NULL;
-//Into itself: nothing would lead to the folder any more.
-  if (!StrNICmp(a,b,n) && b[n]=='/')
-    PrintErr("A folder can't go into itself: \"%s\".\n",a);
-  else if (*a==*b && !FileFind(b) && FileFind(a,&de)) {
-    leaf=StrLastOcc(b,"/")+1;
-    if (StrLen(leaf)<CDIR_FILENAME_LEN && FileNameChk(leaf) && (dirc=DirContextNew(b))) {
-      try {
-        if (dirc->dv->fs_type==FSt_FAT32) {
-	  MemSet(de.name,0,CDIR_FILENAME_LEN);
-	  StrCpy(de.name,leaf);
-	  res=FAT32DirNew(dirc->dv,Fs->cur_dir,&de,FALSE,TRUE);
-	  if (res && de.attr&RS_ATTR_DIR) {//".." of a folder names its new parent; the root is 0
-	    parent=Name2DirClus(dirc->dv,Fs->cur_dir);
-	    if (parent==dirc->dv->root_clus) parent=0;
-	    blk=Clus2Blk(dirc->dv,de.clus);
-	    BlkRead(dirc->dv,sector,blk,1);
-	    if (sector[1].name[0]=='.' && sector[1].name[1]=='.') {
-	      sector[1].clus_lo=parent.u16[0];
-	      sector[1].clus_hi=parent.u16[1];
-	      BlkWrite(dirc->dv,sector,blk,1);
-	    }
-	  }
-        }
-      } catch {
-        if (dirc) {
-          DirContextPop(&dirc);
-          Free(de.full_name);
-          Free(a);
-          Free(b);
+  CDrv *dv;
+  I64 parent,blk,n=StrLen(a),from;
+  Bool res=FALSE,unlock=FALSE;
+  StrLastRem(dir,"/");
+  if (*a==*b && FileNameChk(leaf) && StrCmp(leaf,".") && StrCmp(leaf,"..") &&
+      StrCmp(old,".") && StrCmp(old,"..") && *old && !StrOcc(a,';') && !StrOcc(b,';') &&
+      (StrNICmp(a,b,n) || b[n]!='/') && (dirc=DirContextNew(b))) {
+    dv=dirc->dv;
+    try {
+      unlock=DrvLock(dv);
+      if (!FileFind(b)) {
+        from=Name2DirClus(dv,dir);
+        parent=Name2DirClus(dv,Fs->cur_dir);
+        if (from && parent && dv->fs_type==FSt_REDSEA && from==parent)
+          res=RedSeaRename(dv,from,old,leaf);
+        if (from && parent && dv->fs_type==FSt_FAT32 &&
+            FATLookup(dv,from,old,&de,0,&n)) {
+          de.user_data=n; //Source short slot, relative to the volume.
+          CFileNameTo(de.name,leaf);
+          res=FAT32DirNew(dv,Fs->cur_dir,&de,FALSE,TRUE);
+          if (res && de.attr&RS_ATTR_DIR) {
+            if (parent==dv->root_clus) parent=0;
+            blk=Clus2Blk(dv,de.clus);
+            BlkRead(dv,sector,blk,1);
+            if (sector[1].name[0]=='.' && sector[1].name[1]=='.') {
+              sector[1].clus_lo=parent.u16[0];
+              sector[1].clus_hi=parent.u16[1];
+              BlkWrite(dv,sector,blk,1);
+            }
+          }
+          if (res) res=FileUnname(a);
+          if (res && de.clus) {
+            //The source is gone. Restore the normal blank creation fields.
+            blk=dv->drv_offset+de.user_data2/16;
+            BlkRead(dv,sector,blk,1);
+            e=&sector[de.user_data2&15];
+            e->CrtTimeTenth=0;
+            e->CrtTime(U32)=0;
+            BlkWrite(dv,sector,blk,1);
+          }
         }
       }
+      if (unlock) DrvUnlock(dv);
+    } catch {
+      if (unlock) DrvUnlock(dv);
       DirContextPop(&dirc);
+      Free(dir);
+      Free(a);
+      Free(b);
     }
-    if (res) res=FileUnname(a);
+    DirContextPop(&dirc);
   }
-  Free(de.full_name);
+  Free(dir);
   Free(a);
   Free(b);
   return res;

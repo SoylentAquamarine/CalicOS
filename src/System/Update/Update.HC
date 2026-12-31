@@ -402,11 +402,14 @@ U8 *UpdUrl(U8 *path)
 Bool UpdPut(U8 *from,U8 *to,CUpdRow *r)
 {//Write "to", from another file here or, with from NULL, from the server. Checked on the way.
   CUpdIn in;
-  CFile *f,*g=NULL;
+  CFile *f=NULL,*g=NULL;
+  U0 (*discard)(CFile *file);
   CSha256 c;
   U8 sha[32],*path;
   I64 left=r->size,k,blks;
   Bool ok=TRUE;
+  discard=UpdFun("FDiscard");
+  if (!discard) return UpdFail("This kernel cannot safely replace files.");
   if (from) {
     if (!(g=FOpen(from,"r"))) return FALSE;
   } else {
@@ -420,26 +423,36 @@ Bool UpdPut(U8 *from,U8 *to,CUpdRow *r)
     }
   }
   UpdDirs(to);
-  if (!(f=FOpen(to,"w"))) ok=UpdFail("%s can't be written.",to);
-  Sha256Init(&c);
-  while (ok && left>0) {
-    k=MinI64(left,UPD_CHUNK);
-    blks=(k+BLK_SIZE-1)>>BLK_SIZE_BITS;
-    MemSet(upd.chunk+(blks-1)*BLK_SIZE,0,BLK_SIZE);
-    if (from) ok=FBlkRead(g,upd.chunk,,blks);
-    else ok=UpdTake(&in,upd.chunk,k);
-    Sha256Upd(&c,upd.chunk,k);
-    if (ok && !FBlkWrite(f,upd.chunk,,blks)) ok=UpdFail("%s can't be written.",to);
-    left-=k;
-  }
-  if (f) {
-    f->de.size=r->size;
-    FClose(f);
+  //Only publish a complete, verified transfer. A zero count disables safe preallocation.
+  try {
+    if (left && !(f=FOpen(to,"ws",(left+BLK_SIZE-1)>>BLK_SIZE_BITS))) ok=UpdFail("%s can't be written.",to);
+    Sha256Init(&c);
+    while (ok && left>0) {
+      k=MinI64(left,UPD_CHUNK);
+      blks=(k+BLK_SIZE-1)>>BLK_SIZE_BITS;
+      MemSet(upd.chunk+(blks-1)*BLK_SIZE,0,BLK_SIZE);
+      if (from) ok=FBlkRead(g,upd.chunk,,blks);
+      else ok=UpdTake(&in,upd.chunk,k);
+      Sha256Upd(&c,upd.chunk,k);
+      if (ok && !FBlkWrite(f,upd.chunk,,blks)) ok=UpdFail("%s can't be written.",to);
+      left-=k;
+    }
+    Sha256Fin(&c,sha);
+    if (ok && MemCmp(sha,r->sha,32)) ok=UpdFail("%s isn't what the list says.",r->path);
+    if (ok && !r->size) ok=ToBool(FileWrite(to,upd.chunk,0));
+  } catch {
+    Fs->catch_except=TRUE;
+    ok=FALSE;
   }
   if (from) FClose(g);
   else UpdClose(&in);
-  Sha256Fin(&c,sha);
-  if (ok && MemCmp(sha,r->sha,32)) ok=UpdFail("%s isn't what the list says.",r->path);
+  if (f) {
+    if (ok) {
+      f->de.size=r->size;
+      FClose(f);
+    } else
+      (*discard)(f);
+  }
   return ok;
 }
 
