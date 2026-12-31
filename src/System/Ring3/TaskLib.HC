@@ -208,6 +208,7 @@ CTask *Spawn(U0 (*fp_addr)(U8 *data),U8 *data=NULL,U8 *task_name=NULL,I64 target
   c->addr=c;
   c->next_except=c->last_except=&c->next_except;
   c->next_ode=c->last_ode=&c->next_ode;
+  QueInit(&c->next_ctrl);
   c->last_ode_time=0;
   c->task_flags=0;
   c->wake_jiffy=0;

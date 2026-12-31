@@ -282,14 +282,21 @@ public I64 AdamFile(U8 *filename,Bool warn_ext=TRUE)
 }
 
 public Bool ProgWalled(U8 *filename)
-{//Does this program run in ring 3, behind walls? The games that are one file in C:/Games do. The
-//others still need parts of the system that a program there doesn't have.
-  U8 *abs=FileNameAbs(filename),*st=abs+9;
+{//Does this program run in ring 3, behind walls? Nearly everything in C:/Games does. Other
+//programs still need parts of the system that a program there doesn't have.
+  U8 *abs=FileNameAbs(filename),*st;
   Bool res=FALSE;
-  if (!StrNICmp(abs,"C:/Games/",9) && !StrOcc(st,'/')) {
-    if (IsDotZ(st)) st[StrLen(st)-2]=0;
-    if ((st=StrLastOcc(st,".")) && !StrICmp(st,".HC")) res=TRUE;
-  }
+  if (StrNICmp(abs,"C:/Games/",9)) goto pw_done;
+  st=abs+9;
+  //These two draw in full color, which a program in ring 3 can't yet
+  if (!StrNICmp(st,"Solitaire/",10) || !StrNICmp(st,"Minesweeper/",12)) goto pw_done;
+  if (IsDotZ(st)) st[StrLen(st)-2]=0;
+  if (StrOcc(st,'/')) {//A game with a folder of its own
+    st=StrLastOcc(st,"/")+1;
+    if (!StrICmp(st,"Run.HC") || !StrICmp(st,"Run")) res=TRUE;
+  } else if ((st=StrLastOcc(st,".")) && !StrICmp(st,".HC"))
+    res=TRUE;
+pw_done:
   Free(abs);
   return res;
 }

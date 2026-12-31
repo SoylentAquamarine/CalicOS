@@ -92,6 +92,11 @@ Bool AutoComplete(Bool val=OFF)
 {
   return R3Sys(R3S_WIN,R3W_WORDS,val);
 }
+Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE)
+{//For the #includes behind it. Those were found when it was compiled
+  no_warn dirname,make_dirs;
+  return TRUE;
+}
 CMenu *MenuPush(U8 *st)
 {
   R3Sys(R3S_WIN,R3W_MENU,st);
@@ -117,6 +122,12 @@ Bool PopUpOk(U8 *header=NULL,U8 *footer=NULL)
   res=R3Sys(R3S_WIN,R3W_OK,st,StrLen(st));
   Free(st);
   return res;
+}
+Bool OneTimePopUp(U8 *_flags,I64 flag_num,U8 *msg)
+{//A message, until its box "Do not show this msg again" is ticked
+  if (Bt(_flags,flag_num) || R3Sys(R3S_WIN,R3W_ONCE,msg,StrLen(msg))!=TRUE) return FALSE;
+  LBts(_flags,flag_num);
+  return TRUE;
 }
 
 CTaskSettings *SettingsPush(CTask *task=NULL,I64 flags=0)

@@ -4015,6 +4015,7 @@ public class CInsReg
 #define R3W_MENU_POP	12
 #define R3W_OK		13	//A message with an OK button
 #define R3W_MOUSE	14	//Move the pointer, inside its window
+#define R3W_ONCE	15	//A message with a box to tick: not again
 #define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
 #define R3S_TIME	0x1009	//The system's jiffies
 #define R3S_PICK	0x1008	//(header,lines,length of the lines): the number of the one chosen, or below 0

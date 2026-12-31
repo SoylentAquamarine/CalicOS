@@ -33,6 +33,64 @@ Bool Option(I64 num,Bool val)
 CR3Io r3_io;
 U0 (*fp_r3_odes)()=NULL;	//AppLib: what moves by itself
 #include "::/System/Ring3/TaskLib"
+Bool r3_ctrl_busy=FALSE,r3_was_lb=FALSE,r3_was_rb=FALSE;
+CCtrl *r3_ctrl_l=NULL,*r3_ctrl_r=NULL;	//The buttons went down on these
+I64 r3_was_z=0;
+CCtrl *R3CtrlAt(CCtrl *it=NULL)
+{//The control under the mouse, or 'it' if it's still there
+  CCtrl *c,*head=&adam_task->next_ctrl;
+  for (c=head->next;c!=head;c=c->next)
+    if (it) {
+      if (c==it) return c;
+    } else if (c->flags&CTRLF_SHOW) {
+      if (c->inside_ctrl) {
+	if ((*c->inside_ctrl)(c,ms.pos.x,ms.pos.y)) return c;
+      } else if (c->scrn_left<=ms.pos.x<=c->scrn_right && c->scrn_top<=ms.pos.y<=c->scrn_bottom)
+	return c;
+    }
+  return NULL;
+}
+U0 R3Ctrls()
+{//The program's own controls in its window: where they are, and clicks on them, as WinMgr does it
+  CCtrl *c,*head=&adam_task->next_ctrl;
+  Bool first;
+  if (r3_ctrl_busy) return;
+  r3_ctrl_busy=TRUE;
+  for (c=head->next;c!=head;c=c->next) {
+    if (c->update_derived_vals) (*c->update_derived_vals)(c);
+    c->scrn_left=c->left;
+    c->scrn_right=c->right;
+    c->scrn_top=c->top;
+    c->scrn_bottom=c->bottom;
+  }
+  first=ms.lb && !r3_was_lb;
+  if (first) r3_ctrl_l=R3CtrlAt;
+  else if (r3_ctrl_l) r3_ctrl_l=R3CtrlAt(r3_ctrl_l);
+  r3_was_lb=ms.lb;
+  if (c=r3_ctrl_l) {
+    if (!ms.lb) r3_ctrl_l=NULL;
+    if (c->left_click && (first || !ms.lb || c->flags&CTRLF_CAPTURE_LEFT_MS))
+      (*c->left_click)(c,ms.pos.x,ms.pos.y,ms.lb);
+  }
+  first=ms.rb && !r3_was_rb;
+  if (first) r3_ctrl_r=R3CtrlAt;
+  else if (r3_ctrl_r) r3_ctrl_r=R3CtrlAt(r3_ctrl_r);
+  r3_was_rb=ms.rb;
+  if (c=r3_ctrl_r) {
+    if (!ms.rb) r3_ctrl_r=NULL;
+    if (c->right_click && (first || !ms.rb || c->flags&CTRLF_CAPTURE_RIGHT_MS))
+      (*c->right_click)(c,ms.pos.x,ms.pos.y,ms.rb);
+  }
+  if (r3_was_z!=ms.pos.z) {
+    for (c=head->next;c!=head;c=c->next)
+      if (c->wheel_chg) {
+	(*c->wheel_chg)(c,ms.pos.z-r3_was_z);
+	break;
+      }
+    r3_was_z=ms.pos.z;
+  }
+  r3_ctrl_busy=FALSE;
+}
 U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
 {//Hand over a picture (and wait for the refresh) or none; then the mouse, the keys and the window
   CTask *t;
@@ -79,6 +137,7 @@ U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
   cnts.jiffies=r3_io.jiffies;
   for (i=0;i<8;i++)
     kbd.down_bitmap[i]=r3_io.keys[i];
+  R3Ctrls;
 }
 
 I64 R3Peek(CDC *dc=GR_DC,I64 x,I64 y)
@@ -113,6 +172,7 @@ U0 R3TextBase(CDC *dc,I64 empty)
 U0 R3Picture(Bool nowait)
 {//Show what was drawn. The picture that stays (gr.dc) lies over the one draw_it makes each time
   CDC *dc;
+  CCtrl *c,*head=&adam_task->next_ctrl;
   U8 *src,*dst;
   I64 x,y,w,h,empty=(adam_task->text_attr>>4&15)<<12;
   if (r3_in_picture) return;	//draw_it waits for something
@@ -121,19 +181,25 @@ U0 R3Picture(Bool nowait)
   w=MinI64(r3_io.win_w,GR_WIDTH);
   h=MinI64(r3_io.win_h,GR_HEIGHT);
   if (fp_r3_odes) (*fp_r3_odes)();
-  if (adam_task->draw_it) {
+  if (adam_task->draw_it || head->next!=head) {
     DCFill(gr.dc2);
     dc=DCAlias(gr.dc2,adam_task);
     if (r3_text_empty==empty) R3TextBase(dc,empty);
     r3_text_empty=empty;
     MemSetU32(gr.text_base,empty,TEXT_ROWS*TEXT_COLS);
-    (*adam_task->draw_it)(adam_task,dc);
+    if (adam_task->draw_it) (*adam_task->draw_it)(adam_task,dc);
     DCDel(dc);
     for (y=0;y<h;y++) {
       src=gr.dc->body+y*gr.dc->width_internal;
       dst=gr.dc2->body+y*gr.dc2->width_internal;
       for (x=0;x<w;x++,src++,dst++)
 	if (*src!=TRANSPARENT) *dst=*src;
+    }
+    if (head->next!=head) {//Its controls lie over everything
+      dc=DCAlias(gr.dc2,adam_task);
+      for (c=head->next;c!=head;c=c->next)
+	if (c->flags&CTRLF_SHOW && c->draw_it) (*c->draw_it)(dc,c);
+      DCDel(dc);
     }
     dc=gr.dc2;
   } else

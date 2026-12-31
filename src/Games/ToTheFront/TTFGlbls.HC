@@ -2,34 +2,34 @@
 #define UNITS_NUM		32	//Change this, if you like.
 #define HEX_SIDE		11
 
-U0 InitDefines()
-{
-  DefinePrint("MAP_HEIGHT","%d",(GR_HEIGHT-FONT_HEIGHT*2)*MAP_WIDTH/GR_WIDTH);
-  DefinePrint("DCOS",	   "%12.9f",	HEX_SIDE*Cos(60.0/180*ã));
-  DefinePrint("DSIN",	   "%12.9f",	HEX_SIDE*Sin(60.0/180*ã));
-  DefinePrint("HEX_RADIUS","%12.9f",	HEX_SIDE*Sin(60.0/180*ã)+0.01); //Slop
-} InitDefines;
+//The sizes are plain sums of constants, so a program for ring 3 can have tables of them
+#define MAP_HEIGHT		((GR_HEIGHT-FONT_HEIGHT*2)*MAP_WIDTH/GR_WIDTH)
+#define DCOS			(HEX_SIDE*0.5)			//Cos of 60 degrees
+#define DSIN			(HEX_SIDE*0.866025403784)	//Sin of 60 degrees
+#define HEX_RADIUS		(DSIN+0.01) //Slop
+#define MAP_COLS		ToI64((MAP_WIDTH-DCOS)/(2*HEX_SIDE+2*DCOS))
+#define MAP_ROWS		(ToI64((MAP_HEIGHT-DSIN)/DSIN)&~1)
 
-I64	map_cols=(MAP_WIDTH-DCOS)/(2*HEX_SIDE+2*DCOS),
-	map_rows=ToI64((MAP_HEIGHT-DSIN)/DSIN)&~1,
+I64	map_cols=MAP_COLS,
+	map_rows=MAP_ROWS,
 	map_width=map_cols*(2*HEX_SIDE+2*DCOS)+DCOS,
 	map_height=map_rows*DSIN+DSIN+1,
 	x0,y0;
 
 CDC	*map_dc;
-U8	terrain[map_rows][map_cols];
+U8	terrain[MAP_ROWS][MAP_COLS];
 
 //Centers of hexes
 class Pt
 {
   F64 x,y;
 };
-Pt	hex_centers[map_rows][map_cols];
+Pt	hex_centers[MAP_ROWS][MAP_COLS];
 
 I64	show_vis_row,show_vis_col;
-Bool	roads[map_rows][map_cols],
-	rivers[map_rows][map_cols],
-	vis_map[map_rows][map_cols];
+Bool	roads[MAP_ROWS][MAP_COLS],
+	rivers[MAP_ROWS][MAP_COLS],
+	vis_map[MAP_ROWS][MAP_COLS];
 
 //Other options for PLAINS are WHITE or YELLOW
 #define PLAINS		LTGREEN

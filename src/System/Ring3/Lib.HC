@@ -278,6 +278,7 @@ U0 R3LibInit()
 {
   I64 i,j;
   adam_task=sys_winmgr_task=Fs->next_task=Fs->last_task=Fs;
+  QueInit(&Fs->next_ctrl);
   text.font=sys_font_std;
   text.rows=GR_HEIGHT/FONT_HEIGHT;
   text.cols=GR_WIDTH/FONT_WIDTH;

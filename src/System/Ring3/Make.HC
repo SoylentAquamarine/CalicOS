@@ -32,14 +32,24 @@ U8 *R3Quoted(U8 **_st)
   *dst=0;
   if (*st) st++;
   *_st=st;
+  while (*st==CH_SPACE || *st=='\t' || *st=='\n') st++;
+  if (*st=='"') {//Strings one after another are one string
+    *_st=st;
+    if (st=R3Quoted(_st)) {
+      dst=MStrPrint("%s%s",res,st);
+      Free(res);
+      Free(st);
+      res=dst;
+    }
+  }
   return res;
 }
 
-U8 *R3Regs(U8 *src,U8 **_paths)
-{//RegDft in a source makes variables that the system keeps from one time to the next. Their text,
-//kept or as given there, goes in front of the program: it is compiled with it, for ring 3 too.
-  U8 *buf=FileRead(src),*st=buf,*path,*val,*name,*kept,*res=StrNew(""),*tmp,*paths=StrNew("");
-  while (st && (st=StrMatch("RegDft(",st))) {
+U0 R3RegsScan(U8 *file,U8 **_res,U8 **_paths,I64 depth)
+{//One source, then those it includes. *_res: the text of the settings, *_paths: their names, one a line
+  U8 *buf,*st,*path,*val,*name,*kept,*tmp,*dir;
+  if (depth>8 || !FileFind(file,,FUF_Z_OR_NOT_Z) || !(buf=FileRead(file))) return;
+  for (st=buf;st=StrMatch("RegDft(",st);) {
     st+=7;
     if (path=R3Quoted(&st)) {
       if (val=R3Quoted(&st)) {
@@ -48,12 +58,12 @@ U8 *R3Regs(U8 *src,U8 **_paths)
 	    Free(val);
 	    val=kept;
 	  }
-	  tmp=MStrPrint("%s%s\n",res,val);
-	  Free(res);
-	  res=tmp;
-	  tmp=MStrPrint("%s%s\n",paths,path);
-	  Free(paths);
-	  paths=tmp;
+	  tmp=MStrPrint("%s%s\n",*_res,val);
+	  Free(*_res);
+	  *_res=tmp;
+	  tmp=MStrPrint("%s%s\n",*_paths,path);
+	  Free(*_paths);
+	  *_paths=tmp;
 	  Free(name);
 	}
 	Free(val);
@@ -61,7 +71,30 @@ U8 *R3Regs(U8 *src,U8 **_paths)
       Free(path);
     }
   }
+  for (st=buf;st=StrMatch("#include",st);) {
+    st+=8;
+    if (path=R3Quoted(&st)) {
+      if (*path!=':' && *path!='/' && *path!='~' && path[1]!=':') {//Its own parts only, not the system's
+	dir=StrNew(file);
+	if (StrLastOcc(dir,"/")) *StrLastOcc(dir,"/")=0;
+	tmp=MStrPrint("%s/%s",dir,path);
+	name=ExtDft(tmp,"HC.Z");
+	R3RegsScan(name,_res,_paths,depth+1);
+	Free(name);
+	Free(tmp);
+	Free(dir);
+      }
+      Free(path);
+    }
+  }
   Free(buf);
+}
+
+U8 *R3Regs(U8 *src,U8 **_paths)
+{//RegDft in a source makes variables that the system keeps from one time to the next. Their text,
+//kept or as given there, goes in front of the program: it is compiled with it, for ring 3 too.
+  U8 *res=StrNew(""),*paths=StrNew(""),*tmp,*st;
+  R3RegsScan(src,&res,&paths,0);
   if (_paths) {
     tmp=CAlloc(StrLen(paths)+2);	//As a list: a zero after each, two at the end
     StrCpy(tmp,paths);
@@ -76,8 +109,8 @@ U8 *R3Regs(U8 *src,U8 **_paths)
 public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL)
 {//Compile src, with Ring3/Lib in front, to out (.BIN). The number of errors.
 //The compiler runs in ring 0. OPTf_NO_EXE keeps it from running anything in src while it compiles.
-  U8 *abs=FileNameAbs(src),*prj=MStrPrint("%s.PRJ",out),*regs=R3Regs(abs,_regs),
-	*dir=StrNew(abs),*st;
+  U8 *abs=FileNameAbs(src),*to=FileNameAbs(out),*prj=MStrPrint("%s.PRJ",to),*regs=R3Regs(abs,_regs),
+	*dir=StrNew(abs),*was=DirCur,*st;
   I64 res;
   if (StrLastOcc(dir,"/")) *StrLastOcc(dir,"/")=0;
   st=MStrPrint("#exe {Option(OPTf_HIGH_ADDR,ON);Option(OPTf_WARN_HEADER_MISMATCH,OFF);};\n"
@@ -87,9 +120,13 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL)
 	"#define __DATE__ \"%D\"\n#define __TIME__ \"%T\"\n#define mp_cnt 1\n#define Gs (&r3_cpu)\n#define GrPeek R3Peek\n"	//Those are #exe in the system
 	"%s#include \"%s\"\n;\n",GR_WIDTH,GR_HEIGHT,dir,abs,Now,Now,regs,abs);
   FileWrite(prj,st,StrLen(st));
-  res=Cmp(prj,,out);
+  Cd(dir);	//Its #includes are looked for next to it
+  res=Cmp(prj,,to);
+  Cd(was);
   Del(prj,FALSE,FALSE,FALSE);
   Free(st);
+  Free(was);
+  Free(to);
   Free(dir);
   Free(regs);
   Free(prj);

@@ -330,7 +330,7 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 {//The system calls of a program with a window. f[0]: number, f[3] f[2] f[1]: what it gave
   CR3Win *w=p->win;
   U8 st[64],*title;
-  I64 res;
+  I64 res,once;
   switch (f[0]) {
     case 1:
       if (f[3]!=1 && f[3]!=2) return R3_EBADF;
@@ -379,6 +379,12 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	case R3W_OK:
 	  if (!(title=R3Clean(p,f[2],f[1]))) return R3_EFAULT;
 	  res=PopUpOk(title);
+	  Free(title);
+	  return res;
+	case R3W_ONCE:
+	  if (!(title=R3Clean(p,f[2],f[1]))) return R3_EFAULT;
+	  once=0;
+	  res=OneTimePopUp(&once,0,title);
 	  Free(title);
 	  return res;
 	case R3W_MOUSE:

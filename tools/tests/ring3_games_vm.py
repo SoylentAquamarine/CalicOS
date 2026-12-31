@@ -21,8 +21,10 @@ from tools.tests import slot_vm as sv  # noqa: E402
 
 HOOK = b"    //USB hot-plug"
 KEYS = ("spc", "right", "up", "spc")
-MAKE = b"res=Cmp(prj,,out);"
-MAKE_MAP = b'res=Cmp(prj,"::/Home/R3MAP",out);'
+FIRST = {"X-Caliber/Run": ("esc",)}  # A message, before it starts
+MOUSE = {"X-Caliber/Run": ((268, 150), "SpaceWalk is lit: a click on its panel")}
+MAKE = b"res=Cmp(prj,,to);"
+MAKE_MAP = b'res=Cmp(prj,"::/Home/R3MAP",to);'
 GUEST = r'''Sleep(5000);
 WinToTop(Fs);
 FileWrite("::/Home/RES.TXT","start",5);
@@ -61,6 +63,7 @@ def where(text, at):
 
 
 def play(image, out, name, ring0):
+    path, name = name, name.replace("/", "-")
     folder = out / name
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -73,7 +76,7 @@ def play(image, out, name, ring0):
     make = sv.run("mtype", "-i", c, "::/System/Ring3/Make.HC")
     assert once.count(HOOK) == 1 and make.count(MAKE) == 1
     put("System/Ring3/Make.HC", make.replace(MAKE, MAKE_MAP))
-    run = f'#include "C:/Games/{name}"' if ring0 else f'ExePutS(ProgStart("C:/Games/{name}.HC"));'
+    run = f'#include "C:/Games/{path}"' if ring0 else f'ExePutS(ProgStart("C:/Games/{path}.HC"));'
     put("Home/G.HC", GUEST.replace("@RUN@", run).encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "v.fd")
@@ -107,9 +110,17 @@ def play(image, out, name, ring0):
         wait(3)
         shot()
         first = get("RES")
-        for key in KEYS:
+        for key in FIRST.get(path, ()) + KEYS:
             say("sendkey " + key)
             wait(.5)
+        if path in MOUSE:
+            (x, y), _ = MOUSE[path]
+            for _ in range(10):
+                say(f"mouse_move {x//10} {y//10}")
+                time.sleep(.05)
+            say("mouse_button 1")
+            wait(.5)
+            say("mouse_button 0")
         wait(1)
         shot()
         say("sendkey shift-esc")
@@ -133,6 +144,7 @@ def play(image, out, name, ring0):
     except ImportError:
         pass
     shutil.rmtree(folder)
+    (out / f"{name}.txt").write_text(doc)
     fault = re.search(r"fault (\d+) at (\w+), address (\w+)", doc)
     if fault:
         return name, f"{fault[0]}: {where(symbols, int(fault[2], 16))}"
