@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 23:53)
+## Now (31 Dec 2026, 00:14)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -16,7 +16,7 @@
 - **In main since 23:53:** the music player for MOD songs, SpartaDOS disks, and the repair for the end of saved files
 - **In main since 23:43:** USB game controllers (experimental) and the old computers' themes. A real controller still has to be tried
 - **Steve, tonight, in this chat: Atari goes to the back, other work first; keep working on SQLite**
-- **Codex:** repair of the compiler's division
+- **In main since 00:14:** round 1 of the storage repairs, and Calico C 0.12 (division). Round 2 of the storage repairs is being built and tested
 - **SQLite step 14:** the long test passed: 116,360 statements from SQLite's own tests, no unexplained difference. Being finished
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
@@ -24,11 +24,21 @@
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
 - **SQLite: the first `SELECT` works** (step 13, 22:16), on its own branch. **Running in an agent:** step 14, 5,000 statements from the original's tests
-- **Steve: "finish core OS first".** Order: check of the storage code (running), Calico C programs in ring 3, video. The fun programs and Atari wait
+- **Steve: "finish core OS first".** Order: check of the storage code (round 1 in main, round 2 in test), Calico C programs in ring 3 (design begun), video. The fun programs and Atari wait
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 00:14. Storage repairs, round 1, and the compiler's division are in main.** All in QEMU, nothing on the HP or the MacBook yet.
+- *What was wrong, shown on the system from before:* cutting the power during a copy over an existing file often left it at 0 bytes or full of rubbish. A file could take the place of a folder with the same name. A long name crashed the program. An old IDE disk that failed to write wasn't noticed, and was never told to empty its cache
+- *Now:* a copy or save keeps the old file until the new one is complete. After 33 power cuts at different moments each file was the old or the new one, whole. IDE write errors are noticed and tried again. `A*.TXT` no longer also means a file named `A`
+- *Tests:* 25 of 25 start-up checks, UEFI, and storage (files, power cuts, IDE), last block, Recycle Bin. The new test is `tools/tests/storage_vm.py`
+- *Left out on purpose:* USB sticks are still not told to empty their cache, since asking can hang some sticks
+- *Time lost, about 20 minutes:* one storage check failed twice because of the test, not the code. A growing folder landed between the files that were meant to lie side by side
+- *Calico C 0.12:* `-7/4` now gives -1 like other divisions, instead of -2. Every compiler and UEFI test passed (m4 to m7, ccfix)
+- *Codex's second round:* nested drive locks, damaged FAT32 and RedSea drives, folders that contain themselves. Read through, now being built
+- *Ring 3, first finding:* ordinary programs keep addresses in 32 bits in only two places, strings and `switch` tables. If a program is loaded in the top 2 GB of its own address space, only `switch` needs a change in the compiler
 
 **30 Dec, 23:53. Steve: finish the core OS first.** The storage check has started. The music build is merged: 25 of 25 start-up checks, UEFI, and its own music, disk and sound tests, all in QEMU. Not heard on a real machine.
 - *Found by reading, not repaired yet:* old IDE disks: a failed write goes unnoticed, and the disk is never told to empty its own cache. USB sticks: never told either. After a failed write our cache can show what isn't on the disk. Copying over an existing file deletes the old one first, and a copy that fails leaves a file of full size with rubbish in it
