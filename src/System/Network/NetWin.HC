@@ -131,10 +131,10 @@ U0 NetTrayLook()
   if (tS-net_tray_looked<2 && tS>=net_tray_looked) return;
   net_tray_looked=tS;
   net_tray_cable=TRUE;	//Some drivers can't tell
-  if (net.hw->driver->status) {
+  if (net.hw->driver->net_status) {
     *st=0;
-    (*net.hw->driver->status)(net.hw,st);
-    if (StrMatch("link down",st)) net_tray_cable=FALSE;
+    (*net.hw->driver->net_status)(net.hw,st);
+    if (StrMatch("link down",st) || StrMatch("no link",st) || StrMatch("no cable",st)) net_tray_cable=FALSE;
   }
 }
 
@@ -181,6 +181,8 @@ U0 NetWinInit()
   CHwDriver *d=hw_driver_head.next;
   while (d!=&hw_driver_head) {
     if (d->net_start) {
+      if (d->status!=&NetCardStatus)
+	d->net_status=d->status;
       d->status=&NetCardStatus;
       d->setup=&NetCardSetup;
     }

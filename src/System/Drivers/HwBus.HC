@@ -41,6 +41,7 @@ public class CHwDriver
   U0	(*net_stop)(CHwDev *hw);
   Bool	(*net_send)(CHwDev *hw,U8 *buf,I64 size);
   I64	(*net_recv)(CHwDev *hw,U8 *dst,I64 max);	//Size, 0 for none, -1 for thrown away
+  U0	(*net_status)(CHwDev *hw,U8 *st);	//The driver's own status: speed, cable. NetWin.HC keeps it here
 };
 
 CHwDev hw_dev_head;
