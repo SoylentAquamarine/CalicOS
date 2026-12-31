@@ -7,6 +7,12 @@
 #define EX_HISTORY 32
 #define EX_DRAG_MIN 8	//Pixels the mouse moves before a press is a drag
 #define EX_DROP 0x1000	//Command: something was dropped on w->drop
+#define EX_FOR_GOOD 0x1001	//Command: Shift+Delete
+//Places that aren't folders, in w->place. w->path is then one of the names below.
+#define EX_COMPUTER 1	//One level above the drives
+#define EX_BIN 2
+#define EX_COMPUTER_NAME "My Computer"
+#define EX_BIN_NAME "Recycle Bin"
 //What is under the mouse while dragging: a number in items, or
 #define EX_ON_NONE -1
 #define EX_ON_UP -2
@@ -22,7 +28,7 @@ class CExplorer
   I64 drag,drag_x,drag_y,drop; //drag: item pressed plus one, 0 none
   U8 *drop_dir;		//Dropped on another Files window: the folder there,
   CTask *drop_task;	//its task and that task's number
-  I64 drop_num;
+  I64 drop_num,place;
 };
 
 CTask *ex_drag_task=NULL;	//The Files window something is being dragged from
@@ -30,17 +36,105 @@ CTask *ex_drag_task=NULL;	//The Files window something is being dragged from
 U8 *ex_labels[10]={"Back","Up","Details","Refresh","Tree",
 		  "Copy","Move","Paste","Rename","Delete"};
 U8 *ex_keys="bulgtcxvr-";
+U8 *ex_bin_labels[10]={"Back","Up","Details","Refresh","",
+		  "Put back","","Empty","","Delete"};
+
+I64 ExPlace(U8 *path)
+{
+  if (!StrICmp(path,EX_COMPUTER_NAME)) return EX_COMPUTER;
+  if (!StrICmp(path,EX_BIN_NAME)) return EX_BIN;
+  return 0;
+}
+
+U8 *ExName(CExplorer *w,CDirEntry *p)
+{
+  if (w->place) return p->name;	//A drive, or what it was called before it was deleted
+  return StrLastOcc(p->full_name,"/")+1;
+}
+
+U0 ExFree(CExplorer *w)
+{
+  if (w->place==EX_BIN) BinFree(w->head);
+  else DirTreeDel(w->head);
+  Free(w->items);
+  w->head=NULL;
+  w->items=NULL;
+  w->count=0;
+}
+
+CDirEntry *ExDrives(U8 *drives)
+{//The drives as folders, for My Computer.
+  CDirEntry *head=NULL,**link=&head,*p;
+  CDrv *dv;
+  I64 i,usb=0,(*usb_let)();
+  CBlkDev *bd=NULL;
+  U8 *kind;
+  if (usb_let=FMKernelFun("UsbLet")) usb=(*usb_let)();	//Declared by Once.HC only
+  if (usb) {
+    dv=Let2Drv(usb);
+    bd=dv->bd;
+  }
+  for (i=0;drives[i];i++) {
+    dv=Let2Drv(drives[i]);
+    kind="Disk";
+    if (dv->bd==bd) kind="USB";
+    else if (dv->bd->type==BDT_RAM) kind="RAM";
+    else if (dv->fs_type==FSt_ISO9660) kind="CD";
+    p=CAlloc(sizeof(CDirEntry));
+    p->attr=RS_ATTR_DIR;
+    p->full_name=MStrPrint("%c:/",drives[i]);
+    StrPrint(p->name,"%s %c:",kind,drives[i]);
+    *link=p;
+    link=&p->next;
+  }
+  return head;
+}
+
+CDirEntry *ExBins(U8 *drives)
+{//What is in the bins of all the drives.
+  CDirEntry *head=NULL,**link=&head,*p;
+  I64 i;
+  for (i=0;drives[i];i++) {
+    if (BinHas(drives[i])) BinRepair(drives[i]);
+    *link=BinRead(drives[i]);
+    while (p=*link) link=&p->next;
+  }
+  return head;
+}
+
+U0 ExHideBin(CExplorer *w)
+{//The bin's folder at the top of a drive isn't for browsing.
+  CDirEntry **link=&w->head,*p;
+  if (StrLen(w->path)>3) return;
+  while (p=*link)
+    if (!StrICmp(p->name,BIN_DIR)) {
+      *link=p->next;
+      DirEntryDel(p);
+    } else
+      link=&p->next;
+}
 
 U0 ExRead(CExplorer *w)
 {
   CDirEntry *p;
   CDrv *dv;
   I64 i,j=0,n=0;
-  DirTreeDel(w->head);
-  Free(w->items);
-  w->head=NULL;
-  w->items=NULL;
-  w->head=FMChildren("*");
+  ExFree(w);
+  for (i='A';i<='Z';i++) {
+    dv=Let2Drv(i,FALSE);
+    if (dv && dv->fs_type && !Bt(&dv->fs_type,FStf_DISABLE) &&
+	  dv->fs_type!=FSt_UNKNOWN && dv->fs_type!=FSt_NTFS)
+      w->drives[n++]=i;
+  }
+  w->drives[n]=0;
+  w->place=ExPlace(w->path);
+  switch (w->place) {
+    case EX_COMPUTER: w->head=ExDrives(w->drives); break;
+    case EX_BIN: w->head=ExBins(w->drives); break;
+    default:
+      w->head=FMChildren("*");
+      ExHideBin(w);
+  }
   w->count=LinkedLstCnt(w->head);
   if (w->count) {
     w->items=MAlloc(w->count*sizeof(CDirEntry *));
@@ -52,14 +146,8 @@ U0 ExRead(CExplorer *w)
   w->sel=MaxI64(0,MinI64(w->sel,w->count-1));
   w->drag=0;
   w->reveal=TRUE;
-  w->writable=FMCanWrite(w->path);
-  for (i='A';i<='Z';i++) {
-    dv=Let2Drv(i,FALSE);
-    if (dv && dv->fs_type && !Bt(&dv->fs_type,FStf_DISABLE) &&
-	  dv->fs_type!=FSt_UNKNOWN && dv->fs_type!=FSt_NTFS)
-      w->drives[n++]=i;
-  }
-  w->drives[n]=0;
+  w->writable=FALSE;
+  if (!w->place) w->writable=FMCanWrite(w->path);
 }
 
 U0 ExGo(CExplorer *w,U8 *path,Bool back=FALSE)
@@ -67,12 +155,16 @@ U0 ExGo(CExplorer *w,U8 *path,Bool back=FALSE)
   U8 *next;
   I64 i;
   if (!path || !*path) return;
-  if ((path[1]==':' && !Let2Drv(*path,FALSE)) || !Cd(path)) {
-    Cd(w->path);
+  if (!ExPlace(path) && ((path[1]==':' && !Let2Drv(*path,FALSE)) || !Cd(path))) {
+    if (!w->place) Cd(w->path);
     PopUpOk("Folder unavailable.");
     return;
   }
-  next=DirCur;
+  switch (ExPlace(path)) {
+    case EX_COMPUTER: next=StrNew(EX_COMPUTER_NAME); break;
+    case EX_BIN: next=StrNew(EX_BIN_NAME); break;
+    default: next=DirCur;
+  }
   if (StrCmp(next,w->path)) {
     if (back) {
       Free(w->history[--w->depth]);
@@ -158,13 +250,13 @@ I64 ExDropAt(CTask *task,CExplorer *w,I64 x,I64 y)
 {//Where the dragged item would go: a folder, a drive or the Up button.
   I64 i,bw=task->pix_width/5;
   i=ExItemAt(w,x,y);
-  if (i>=0) {
+  if (i>=0 && w->place!=EX_BIN) {
     if (i!=w->drag-1 && w->items[i]->attr&RS_ATTR_DIR) return i;
     return EX_ON_NONE;
   }
   i=ExDriveAt(w,x,y);
   if (i>=0) return EX_ON_DRV-i;
-  if (0<=y<20 && bw<=x<2*bw && StrLen(w->path)>3) return EX_ON_UP;
+  if (0<=y<20 && bw<=x<2*bw && !w->place && StrLen(w->path)>3) return EX_ON_UP;
   return EX_ON_NONE;
 }
 
@@ -173,10 +265,35 @@ U0 ExText(CDC *dc,I64 x,I64 y,U8 *s,I64 max_w=2000)
   WFPrint(dc,x,y-4,s,max_w,dc->color&15);
 }
 
+U0 ExDriveIcon(CDC *dc,I64 x,I64 y,I64 kind)
+{//A drive, 36 by 26: a box with a slot and a light. kind: first letter of ExDrives' word.
+  I64 light=LTGREEN;
+  WFBox(dc,x,y+4,36,22,BLACK);
+  WFBox(dc,x+1,y+5,34,20,LTGRAY);
+  WFBevel(dc,x+1,y+5,34,20);
+  if (kind=='U') light=LTBLUE;
+  if (kind=='C') {
+    WFBox(dc,x+5,y+10,26,3,DKGRAY);
+    WFBox(dc,x+5,y+13,26,2,WHITE);
+  } else
+    WFBox(dc,x+5,y+11,26,2,BLACK);
+  WFBox(dc,x+26,y+18,5,3,light);
+}
+
+Bool ExGrey(CExplorer *w,I64 i)
+{//Does button i do nothing now?
+  if (!i && !w->depth) return TRUE;
+  switch (w->place) {
+    case EX_COMPUTER: return i==1 || i>3;
+    case EX_BIN: return i>4 && !w->count;
+  }
+  return i>=5 && ((i!=5 && !w->writable) || (i==7 && !w->clip) || (i!=7 && !w->count));
+}
+
 U0 ExItem(CDC *dc,CExplorer *w,I64 i)
 {
   CDirEntry *p=w->items[i];
-  U8 *name=StrLastOcc(p->full_name,"/")+1;
+  U8 *name=ExName(w,p);
   I64 x=EX_SIDE+i%w->cols*w->cw,y=w->top+(i/w->cols-w->first)*w->rh,
 	cx=x+w->cw/2,n=MinI64(GrSmoothLen(name,FALSE),w->cw-6),ink=BLACK;
   Bool dir=ToBool(p->attr&RS_ATTR_DIR);
@@ -189,16 +306,21 @@ U0 ExItem(CDC *dc,CExplorer *w,I64 i)
   if (w->details) {
     dc->color=ink;
     ExText(dc,x+4,y+4,name,w->cw-208);
-    if (dir)
+    if (w->place==EX_COMPUTER)
+      ExText(dc,x+w->cw-200,y+4,"Drive");
+    else if (dir)
       ExText(dc,x+w->cw-200,y+4,"Folder");
     else {
       StrPrint(st,"%d",p->size);	//Under each other: right-aligned
       ExText(dc,x+w->cw-104-GrSmoothLen(st,FALSE),y+4,st);
     }
-    StrPrint(st,"%D",p->datetime);
-    ExText(dc,x+w->cw-92,y+4,st);
+    if (w->place!=EX_COMPUTER) {
+      StrPrint(st,"%D",p->datetime);
+      ExText(dc,x+w->cw-92,y+4,st);
+    }
   } else {
-    if (Gr32On) {
+    if (w->place==EX_COMPUTER) ExDriveIcon(dc,cx-18,y+6,*p->name);
+    else if (Gr32On) {
       if (dir) GrIconFolder(dc,cx-18,y+6);
       else GrIconSheet(dc,cx-12,y+4,24,31);
     } else if (dir) {
@@ -224,7 +346,7 @@ U0 ExTag(CDC *dc,CExplorer *w,I64 x,I64 y)
   U8 *label;
   I64 n;
   if (!w->drag) return;
-  label=StrLastOcc(w->items[w->drag-1]->full_name,"/")+1;
+  label=ExName(w,w->items[w->drag-1]);
   n=MinI64(GrSmoothLen(label,FALSE),200);
   WFBox(dc,x+12,y+10,n+8,18,YELLOW);
   dc->color=BLACK;
@@ -258,17 +380,17 @@ U0 ExDraw(CTask *task,CDC *dc)
   else if (ms.lb && ex_drag_task && TaskValidate(ex_drag_task) &&
 	ExMouseOn(task,ms.pos.x,ms.pos.y)) {	//Dragged here from another window
     w->drop=ExDropAt(task,w,mx,my);
-    if (w->drop==EX_ON_NONE) w->drop=EX_ON_HERE;
+    if (w->drop==EX_ON_NONE && !w->place) w->drop=EX_ON_HERE;
   }
   for (i=0;i<10;i++) {
     x=i%5*bw;
     y=i/5*20;
     label=ex_labels[i];
+    if (w->place==EX_BIN) label=ex_bin_labels[i];
     if (i==2 && w->details) label="Icons";
     WFBevel(dc,x,y,bw,19,i==1 && w->drop==EX_ON_UP);
     dc->color=BLACK;
-    if ((!i && !w->depth) || (i>=5 && ((i!=5 && !w->writable) ||
-	  (i==7 && !w->clip) || (i!=7 && !w->count)))) dc->color=DKGRAY;
+    if (ExGrey(w,i)) dc->color=DKGRAY;
     ExText(dc,x+bw/2-GrSmoothLen(label,FALSE)/2,y+5,label);
   }
   WFBevel(dc,0,40,EX_SIDE,19);
@@ -286,13 +408,13 @@ U0 ExDraw(CTask *task,CDC *dc)
     x=i/w->drive_rows*30;
     y=EX_TOP+16+i%w->drive_rows*16;
     dc->color=BLACK;
-    if (*w->path==w->drives[i]) {
+    if (!w->place && *w->path==w->drives[i]) {
       WFBox(dc,x,y,30,16,BLUE);
       dc->color=WHITE;
     } else if (w->drop==EX_ON_DRV-i)
       WFBox(dc,x,y,30,16,LTCYAN);
     dc->color=BLACK;
-    if (*w->path==w->drives[i]) dc->color=WHITE;
+    if (!w->place && *w->path==w->drives[i]) dc->color=WHITE;
     StrPrint(buf,"%c:",w->drives[i]);
     ExText(dc,x+6,y+4,buf);
   }
@@ -304,14 +426,15 @@ U0 ExDraw(CTask *task,CDC *dc)
     dc->color=BLACK;
     ExText(dc,EX_SIDE+4,EX_TOP+4,"Name");
     ExText(dc,pw-104-GrSmoothLen("Size (bytes)",FALSE),EX_TOP+4,"Size (bytes)");
-    ExText(dc,pw-92,EX_TOP+4,"Date");
+    if (w->place==EX_BIN) ExText(dc,pw-92,EX_TOP+4,"Deleted");
+    else ExText(dc,pw-92,EX_TOP+4,"Date");
   }
   for (i=w->first*w->cols;i<MinI64(w->count,(w->first+w->rows)*w->cols);i++)
     ExItem(dc,w,i);
   WFBevel(dc,0,foot,pw,EX_FOOT,TRUE);
   dc->color=BLACK;
   StrPrint(buf,"%d items",w->count);
-  if (!w->writable) CatPrint(buf,"  Read only");
+  if (!w->place && !w->writable) CatPrint(buf,"  Read only");
   if (w->clip) {
     if (w->move) CatPrint(buf,"  Move ");
     else CatPrint(buf,"  Copy ");
@@ -320,11 +443,16 @@ U0 ExDraw(CTask *task,CDC *dc)
   ExText(dc,5,foot+5,buf,pw-10);
   if (w->count) {
     p=w->items[w->sel];
-    StrPrint(buf,"%d bytes  ",p->size);
+    if (w->place==EX_COMPUTER) *buf=0;
+    else if (w->place==EX_BIN) StrCpy(buf,"Was  ");
+    else StrPrint(buf,"%d bytes  ",p->size);
     ExText(dc,5,foot+18,buf);
     n=GrSmoothLen(buf,FALSE);
-    ExText(dc,5+n,foot+18,StrLastOcc(p->full_name,"/")+1,pw-10-n);
-  } else ExText(dc,5,foot+18,"Empty folder");
+    label=ExName(w,p);
+    if (w->place==EX_BIN) label=p->user_data;
+    ExText(dc,5+n,foot+18,label,pw-10-n);
+  } else if (w->place==EX_BIN) ExText(dc,5,foot+18,"The Recycle Bin is empty");
+  else ExText(dc,5,foot+18,"Empty folder");
   if (ms.lb && ExDragging(w,mx,my))
     ExTag(dc,w,mx,my);
   else if (w->drop!=EX_ON_NONE && ex_drag_task->draw_it==&ExDraw)	//From another window
@@ -353,7 +481,7 @@ Bool ExOther(CExplorer *w,I64 x,I64 y)
 	  w->drop_dir=MStrPrint("%c:/",o->drives[EX_ON_DRV-on]);
 	else if (on>=0)
 	  w->drop_dir=StrNew(o->items[on]->full_name);
-	else
+	else if (!o->place)
 	  w->drop_dir=StrNew(o->path);
 	w->drop_task=task;
 	w->drop_num=task->task_num;
@@ -390,7 +518,19 @@ I64 ExClick(CExplorer *w,I64 x,I64 y,I64 msg)
   w->drag=0;
   if (ExTooSmall(Fs,w) || x<0 || x>=pw || y<0 || y>=Fs->pix_height-EX_FOOT) return 0;
   if (y<40) {
-    if (x<5*(pw/5)) return ex_keys[y/20*5+x/(pw/5)];
+    if (x<5*(pw/5)) {
+      i=y/20*5+x/(pw/5);
+      if (ExGrey(w,i)) {
+	if (w->place) return 0;	//In a folder the command says why not
+      }
+      if (w->place==EX_BIN)
+	switch (i) {
+	  case 4: case 6: case 8: return 0;
+	  case 5: return 'o';
+	  case 7: return 'e';
+	}
+      return ex_keys[i];
+    }
   } else if (y<EX_TOP) {
     if (x<EX_SIDE) return 'd';
     return 'a';
@@ -401,7 +541,7 @@ I64 ExClick(CExplorer *w,I64 x,I64 y,I64 msg)
     i=ExItemAt(w,x,y);
     if (i>=0) {
       w->sel=i;
-      if (msg==MSG_MS_L_DOWN) {
+      if (msg==MSG_MS_L_DOWN && !w->place) {
 	w->drag_x=x;
 	w->drag_y=y;
 	w->drag=i+1;
@@ -424,7 +564,9 @@ I64 ExKey(CExplorer *w,I64 ch,I64 sc)
     case SC_F5:
       if (sc&SCF_SHIFT) return 'j';
       return 'i';
-    case SC_DELETE: return '-';
+    case SC_DELETE:
+      if (sc&SCF_SHIFT) return EX_FOR_GOOD;
+      return '-';
     case SC_INS:
       if (sc&SCF_SHIFT) return 'v';
       if (sc&SCF_CTRL) return 'c';
@@ -472,6 +614,7 @@ U0 ExDropped(CExplorer *w)
   if (FMWriteCheck(dir)) {
     doc=DocNew;
     StrCpy(doc->filename.name,"Drop");
+    doc->flags|=DOCF_ESC_CANCELS;
     DocPrint(doc,"%$$Q\nto %$$Q\n\n",StrLastOcc(src,"/")+1,dir);
     if (w->writable)
       DocPrint(doc,"  $$BT,\"MOVE HERE\",LE=1,RE=1$$\n\n\n");
@@ -514,7 +657,30 @@ U0 ExDropClicks()
 
 Bool ExKeeps(I64 key)
 {//Commands that ask in a window of their own. Files stays visible behind it.
-  return key=='-' || key=='v' || key=='x' || key==EX_DROP;
+  return key=='-' || key=='v' || key=='x' || key==EX_DROP || key==EX_FOR_GOOD ||
+	key=='o' || key=='e';
+}
+
+Bool ExPlaceKey(CExplorer *w,I64 key)
+{//Commands that mean something where there is no folder.
+  switch (key) {
+    case 'A'...'Z':
+    case 'a':
+    case 'b':
+    case 'u':
+    case 'l':
+    case 'g':
+    case 'h':
+    case CH_CTRLM:
+    case CH_SPACE:
+      return TRUE;
+    case '-':
+    case 'o':
+    case 'e':
+    case EX_FOR_GOOD:
+      return w->place==EX_BIN;
+  }
+  return FALSE;
 }
 
 U0 ExCommand(CExplorer *w,I64 key)
@@ -523,6 +689,7 @@ U0 ExCommand(CExplorer *w,I64 key)
   U8 root[4],*dst;
   CEdFileName fn;
   if (w->count) p=w->items[w->sel];
+  if (w->place && !ExPlaceKey(w,key)) return;
   switch (key) {
     case 'A'...'Z':
       if (!StrOcc(w->drives,key)) return;
@@ -539,7 +706,9 @@ U0 ExCommand(CExplorer *w,I64 key)
       if (w->depth) ExGo(w,w->history[w->depth-1],TRUE);
       return;
     case 'u':
-      ExGo(w,"..");
+      if (w->place==EX_COMPUTER) return;
+      if (w->place || StrLen(w->path)<=3) ExGo(w,EX_COMPUTER_NAME);
+      else ExGo(w,"..");
       return;
     case 'l':
       w->details=!w->details;
@@ -581,7 +750,32 @@ U0 ExCommand(CExplorer *w,I64 key)
       if (p) FMNameDialog(w->path,p);
       break;
     case '-':
-      if (p) FMRemove(p->full_name,ToBool(p->attr&RS_ATTR_DIR));
+      if (!p) return;
+      if (w->place==EX_BIN) {
+	if (FMConfirm("Delete for good:",p->name)) {
+	  if (!BinDel(p)) PopUpOk("Could not delete all of it.");
+	  BinListSave(*p->full_name);
+	  BinCount;
+	}
+      } else
+	FMRemove(p->full_name,ToBool(p->attr&RS_ATTR_DIR));
+      break;
+    case EX_FOR_GOOD:
+      if (!p) return;
+      if (w->place==EX_BIN) {
+	ExCommand(w,'-');
+	return;
+      }
+      FMRemove(p->full_name,ToBool(p->attr&RS_ATTR_DIR),TRUE);
+      break;
+    case 'o':	//Put back
+      if (w->place!=EX_BIN || !p) return;
+      BinBack(p);
+      break;
+    case 'e':	//Empty
+      if (w->place!=EX_BIN || !p) return;
+      StrPrint(root,"%d",MinI64(w->count,999));
+      if (FMConfirm("Empty the Recycle Bin for good? Items:",root)) BinEmpty;
       break;
     case 'c':
     case 'x':
@@ -609,7 +803,7 @@ U0 ExCommand(CExplorer *w,I64 key)
     default: return;
   }
   ExStill;
-  if (!Cd(w->path)) {
+  if (!w->place && !Cd(w->path)) {
     Free(w->path);
     w->path=DirCur;
   }
@@ -625,6 +819,9 @@ U8 *exMenu=
 	"  NewFolder(,'d');"
 	"  Rename(,,SC_F2);"
 	"  Delete(,,SC_DELETE);"
+	"  DeleteForGood(,,SC_DELETE|SCF_SHIFT);"
+	"  PutBack(,'o');"
+	"  EmptyRecycleBin(,'e');"
 	"  Exit(,CH_ESC);"
 	"}"
 	"Edit {"
@@ -644,8 +841,9 @@ U8 *exMenu=
 	"  Help(,,SC_F1);"
 	"}";
 
-public U0 Explorer()
+public U0 Explorer(U8 *path=NULL)
 {//Desktop Files. Keep FileMgr available for its tree, menus and picker modes.
+//path: a folder, "My Computer" or "Recycle Bin". Without it, the current folder.
   CExplorer w;
   I64 a,b,msg,key,old_data=Fs->user_data,old_inhibit=Fs->win_inhibit;
   CDoc *doc=DocNew,*put=DocPut,*display=DocDisplay;
@@ -655,7 +853,12 @@ public U0 Explorer()
   AutoComplete;
   doc->parent_doc=put;
   Fs->put_doc=Fs->display_doc=doc;
+  if (path && !ExPlace(path)) Cd(path);
   w.path=DirCur;
+  if (path && ExPlace(path)) {
+    Free(w.path);
+    w.path=StrNew(path);
+  }
   try {
     ExRead(&w);
     while (TRUE) {
@@ -682,6 +885,7 @@ public U0 Explorer()
       Fs->win_inhibit=old_inhibit;
       Fs->user_data=old_data;
       if (key==CH_ESC || key==CH_SHIFT_ESC) break;
+      if (key==CH_SPACE && w.place==EX_BIN) key='o';	//Opening one: offer to put it back
       if (ExKeeps(key)) {
 	w.drag=0;
 	Fs->user_data=&w;
@@ -713,8 +917,7 @@ public U0 Explorer()
   Fs->cur_menu=menu;
   MenuPop;
   DocDel(doc);
-  DirTreeDel(w.head);
-  Free(w.items);
+  ExFree(&w);
   Free(w.path);
   Free(w.clip);
   Free(w.drop_dir);

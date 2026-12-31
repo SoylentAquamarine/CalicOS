@@ -1307,6 +1307,7 @@ class CEdFileName
 #define DOCF_SUPERSCRIPT_MODE	0x400000000
 #define DOCF_SUBSCRIPT_MODE	0x800000000
 #define DOCF_UNDO_DIRTY		0x1000000000
+#define DOCF_ESC_CANCELS	0x2000000000 //A question: the Esc key means no, see View
 #define DOCF_PLACED		0x4000000000000000 //A pop-up that is in its place, see DocPopUpPlace
 
 #define DOCf_PLAIN_TEXT 	0
@@ -1346,6 +1347,7 @@ class CEdFileName
 #define DOCf_SUPERSCRIPT_MODE	34
 #define DOCf_SUBSCRIPT_MODE	35
 #define DOCf_UNDO_DIRTY		36
+#define DOCf_ESC_CANCELS	37
 
 //locked flags
 #define DOClf_LOCKED		0

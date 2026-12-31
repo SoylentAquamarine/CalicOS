@@ -3,7 +3,7 @@ $WW,1$$FG,5$$TX+CX,"Right-click menus"$$FG$
 Right-click to open a menu at the pointer. Move over a command and left-click it, or use Up and Down and press Enter. The blue line shows your choice. Grey commands are unavailable. Press Esc or click outside to cancel.
 
 $FG,5$Desktop$FG$
-Right-click the background to open Terminal, Files or CalicOS Tools. Right-click an icon and choose Open to launch it or Help to read this page.
+Right-click the background to open Terminal, Files or CalicOS Tools. Right-click My Computer, the Recycle Bin or a USB drive and choose Open to open it or Help to read this page.
 
 $FG,5$Windows$FG$
 Right-click a window's title or its taskbar button. Minimise hides the window. Restore brings it back. Maximise fills the space above the taskbar. Choose Restore on a maximised window to return to its earlier size. Close works like the window's X button.
