@@ -144,6 +144,16 @@ U0 throw(I64 ch=0,Bool no_log=FALSE)
     Free(tmpt);
 th_next:
   }
+  if (ch=='OutMem' && Bt(&sys_run_level,RLf_ADAM_SERVER) && Fs!=adam_task &&
+	Fs!=sys_winmgr_task && Fs!=Gs->seth_task && Fs!=Gs->idle_task &&
+	GetRFlags&RFLAGG_NORMAL) {
+    //A program or background task found no memory. It ends, the machine goes on: this used to stop
+    //everything. Its own memory is free again then. Those above can't be done without.
+    AdamLog("Out of memory: task \"%s\" ended\n",Fs->task_name);
+    DrvsRelease();
+    BlkDevsRelease();
+    Exit;
+  }
   was_raw=Raw(ON);
   PutExcept(FALSE);
   Panic("Unhandled Exception");

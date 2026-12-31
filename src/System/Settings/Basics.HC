@@ -357,6 +357,7 @@ U0 SetPtrDraw(CDC *dc,I64 x,I64 y)
 
 U0 SetBasicsInit()
 {
+  wm_ptr_usual=&SetPtrDraw;
   gr.fp_draw_ms=&SetPtrDraw;
   SetMouseUse;
   SetKbdUse;

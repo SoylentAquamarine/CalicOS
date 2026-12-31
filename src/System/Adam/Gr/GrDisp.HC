@@ -15,6 +15,7 @@ public class CDispDrv
   U0 (*flush)(); //The next update redraws every pixel
   U0 (*pal_set)(I64 color_num,CBGR48 bgr48); //NULL: VGA's own palette code
   CBGR48 (*pal_get)(I64 color_num);
+  U0 (*rows)(I64 r0,I64 r1); //Show rows r0 up to r1-1 of gr.dc2 now. NULL: only whole pictures
 };
 public CDispDrv disp_fb,disp_vga,*disp_drv=NULL;
 
@@ -94,13 +95,13 @@ I64 EfiFbSame(I64 *_src,I64 *_cache,I64 n,I64 marks)
   return i;
 }
 
-U0 EfiFbUpdate()
-{//8-bit gr.dc2 -> 32-bit framebuffer, enlarged to fill the screen (shape kept) and centred.
+U0 EfiFbRows(I64 r0,I64 r1)
+{//Rows r0 to r1-1: 8-bit gr.dc2 -> 32-bit framebuffer, enlarged to fill the screen (shape kept) and centred.
 //Each drawing pixel covers screen columns efi_cx[x]..efi_cx[x+1]-1 and rows
 //efi_ry[y]..efi_ry[y+1]-1. Only pixels that changed since the last update are written, and 8 unchanged pixels
 //are skipped with one compare (video step 5).
   I64 x,y,i,j,c,y0,y1,x0,x1,pitch=efi_fb->pitch*4,marks;
-  U8 *src,*cache=efi_cache,*row;
+  U8 *src,*cache=efi_cache+r0*GR_WIDTH,*row;
   U32 v,*p,*t,*shown;
   I64 *a,*b;	//Two full-colour pixels at a time
   Bool dirty,same;
@@ -120,7 +121,7 @@ U0 EfiFbUpdate()
   }
   if (LBtr(&sys_semas[SEMA_FLUSH_VGA_IMAGE],0))
     EfiFbFlush;
-  for (y=0;y<GR_HEIGHT;y++) {
+  for (y=r0;y<r1;y++) {
     src=gr.dc2->body+y*gr.dc2->width_internal;
     y0=efi_ry[y];
     y1=efi_ry[y+1];
@@ -174,6 +175,11 @@ U0 EfiFbUpdate()
       }
     }
   }
+}
+
+U0 EfiFbUpdate()
+{
+  EfiFbRows(0,GR_HEIGHT);
 }
 
 U0 EfiFbFit(I64 sw,I64 sh)
@@ -232,6 +238,7 @@ Bool EfiFbInit()
   disp_fb.width=f->width;
   disp_fb.height=f->height;
   disp_fb.update=&EfiFbUpdate;
+  disp_fb.rows=&EfiFbRows;
   disp_fb.flush=&EfiFbFlush;
   disp_fb.pal_set=&EfiFbPalSet;
   disp_fb.pal_get=&EfiFbPalGet;
