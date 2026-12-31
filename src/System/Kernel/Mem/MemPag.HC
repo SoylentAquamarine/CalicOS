@@ -124,6 +124,11 @@ Return: NULL if out of memory.
   CMemBlk *res;
   I64 threshold,cnt,size;
   CMemUnused *uum,**_uum,**_ptr;
+//The last 1/256 is for Adam: once a program had taken every byte, the next thing the system
+  //itself needed was an exception nobody caught, and everything stopped.
+  if (hc->mem_task!=adam_task &&
+	hc->bp->alloced_u8s-hc->bp->used_u8s-pags<<MEM_PAG_BITS<hc->bp->alloced_u8s>>8)
+    return NULL;
   if (res=MemPagAlloc(pags,hc->bp)) {
     QueIns(res,hc->last_mem_blk);
     res->mb_signature=MBS_USED_SIGNATURE_VAL;
