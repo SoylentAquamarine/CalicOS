@@ -402,6 +402,7 @@ def main():
     ap.add_argument("--lines", type=int, default=250)
     ap.add_argument("--mods", type=int, default=2000)
     ap.add_argument("--file", help="run the lines of this file as the only batch")
+    ap.add_argument("--gdb", action="store_true", help="let a debugger in on port 1239")
     ap.add_argument("--find", action="store_true", help="first compile only, and look for damaged memory")
     ap.add_argument("--split", action="store_true", help="with --file: every line by itself")
     a = ap.parse_args()
@@ -448,6 +449,7 @@ FzGo;
     vm = subprocess.Popen(
         ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "2048", "-nic", "none",
          "-display", "none", "-monitor", "stdio",
+         *(["-gdb", "tcp:127.0.0.1:1239"] if a.gdb else []),
          "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
          "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/v.fd",
          "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={raw}", "-device", "ide-hd,drive=d,bus=ide.0"],
