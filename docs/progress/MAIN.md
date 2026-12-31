@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 03:09)
+## Now (31 Dec 2026, 03:24)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -23,11 +23,18 @@
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
-- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; next: permissions, and strangers' documents in the editor), video. The fun programs and Atari wait
+- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; next: programs that ask for permission), video. The fun programs and Atari wait
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 03:24. Opening a document can't run code any more, in main.** In QEMU only.
+- *What was wrong, shown on the build before:* the values in a document's commands are Calico C, and ran in ring 0 as soon as the document was opened. TempleOS works that way
+- *Now:* in anything read from a file they can only be numbers, texts and colors. All 877 documents and sources that come with CalicOS open as before, none of their commands refused. What the system prints itself may still use names
+- *Still so:* a macro in a document runs in ring 0 when someone clicks it
+- *Tests:* 25 of 25 start-up checks, UEFI, the new `tools/tests/doc_vm.py`, ring 3, compiler, old computers' disks, all 42 games and programs
+- *Next:* a program says what it needs, and the system asks (11c)
 
 **31 Dec, 03:09. Ring 3 is in main: 36 of 37 games, and Eyes, Logic, Span, Strut and TimeClock.** Started from the Start menu, the menu of games or the file window. All in QEMU, nothing on the HP or the MacBook.
 - *New for programs there:* full color, saved scores, controls, typed answers, and a folder of their own for files (`~/Ring3/Files/NAME`). They reach no other files, except to read what lies beside their source. What they save opens as plain text
