@@ -136,11 +136,8 @@ Bool SolCanPut(CSol *s,I64 from,I64 at,I64 to)
       return SolRank(c)==12;
     return d&SO_UP && SolRank(d)==SolRank(c)+1 && (SolSuit(c)^SolSuit(d))&1;
   }
-  if (to>=SO_HOME && at==p->n-1) {
-    if (!q->n)
-      return !SolRank(c);
-    return SolSuit(d)==SolSuit(c) && SolRank(c)==SolRank(d)+1;
-  }
+  if (to==SO_HOME+SolSuit(c) && at==p->n-1)	//Each suit has its own place
+    return SolRank(c)==q->n;
   return FALSE;
 }
 
@@ -429,10 +426,16 @@ I64 SolAt(CSol *s,CSolPlace *g,I64 x,I64 y,I64 *_i)
 
 I64 SolDrop(CSol *s,CSolPlace *g,I64 x,I64 y)
 {//The best pile for the dragged card with its corner at x,y. -1: none.
-  I64 pile,cx,cy,over,w,h,best=-1,most=0;
+  I64 pile,cx,cy,over,w,h,i,best=-1,most=0;
   for (pile=SO_HOME;pile<SO_PILES;pile++)
     if (SolCanPut(s,s->from,s->at,pile)) {
       SolSpot(s,g,pile,MaxI64(0,s->t.p[pile].n-1),&cx,&cy);
+      if (pile<SO_ROW)			//Dropped on another suit's place: it is meant for its own
+	for (i=0;i<4;i++) {
+	  SolSpot(s,g,SO_HOME+i,0,&over,&cy);
+	  if (AbsI64(x-over)<AbsI64(x-cx))
+	    cx=over;
+	}
       w=g->w-AbsI64(x-cx);
       h=g->h-AbsI64(y-cy);
       if (pile>=SO_ROW && y>cy)		//Anywhere below a row counts too
