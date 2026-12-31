@@ -48,7 +48,7 @@ extern U8 *ExtDft(U8 *filename,U8 *extension);
 extern I64 FAT32AllocClus(CDrv *dv,I64 c,I64 cnt);
 extern I64 FAT32AllocContiguousClus(CDrv *dv,I64 cnt);
 extern Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,
-	Bool free_old_chain);
+	Bool free_old_chain,Bool keep=FALSE);
 extern Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,U8 *name,
 	CDirEntry *_res,I64 fuf_flags=0);
 extern Bool HfsInit(CDrv *dv);
@@ -77,6 +77,7 @@ extern Bool ISOInit(CDrv *dv,I64 blk);
 extern Bool IsDbgMode();
 extern Bool IsDir(U8 *dir_name);
 extern Bool IsRaw();
+extern U0 SysLog(U8 *fmt,...);
 extern U0 JobCtrlInit(CJobCtrl *ctrl);
 extern U0 JobDel(CJob *tmpc);
 extern U0 JobQueDel(CJob *head);

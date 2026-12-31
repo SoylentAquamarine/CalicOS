@@ -29,7 +29,7 @@ CCmpCtrl *CmpCtrlNew(U8 *buf=NULL,I64 flags=0,U8 *filename=NULL)
 {//MAlloc and Init CCmpCtrl.
 //Frees buf in $LK,"CmpCtrlDel",A="MN:CmpCtrlDel"$ unless $LK,"CCF_DONT_FREE_BUF",A="MN:CCF_DONT_FREE_BUF"$ flag is set.
   //FileName is for error reporting.  If files are #included,
-  //new names are used.  See $LK,"Psalmody CmpCtrlNew",A="FF:::/Programs/CalicoMusic/PsalmodyFile.HC,CmpCtrlNew"$.
+  //new names are used.  See $LK,"Calico Music CmpCtrlNew",A="FF:::/Programs/CalicoMusic/MusicFile.HC,CmpCtrlNew"$.
   CCmpCtrl *cc=CAlloc(sizeof(CCmpCtrl));
   CLexFile *tmpf;
   QueInit(cc);
@@ -302,6 +302,19 @@ U0 LexIncludeStr(CCmpCtrl *cc,U8 *abs_filename,U8 *src,Bool actual_file)
   tmpf->buf=tmpf->buf_ptr=tmpf->line_start=cc->cur_buf_ptr=src;
 }
 
+U0 LexNote(I64 type,U8 *name,U8 *text,I64 size)
+{//Remember what a program for ring 3 is made of, and what it asks for
+  CCmpNote *n=CAlloc(sizeof(CCmpNote));
+  n->type=type;
+  n->size=size;
+  n->name=StrNew(name);
+  n->text=MAlloc(size+1);
+  MemCpy(n->text,text,size);
+  n->text[size]=0;
+  n->next=Fs->cmp_notes;
+  Fs->cmp_notes=n;
+}
+
 CDoc *LexDocRead(U8 *abs_filename,I64 flags)
 {
   CDoc *doc=DocNew(abs_filename);
@@ -314,9 +327,27 @@ CDoc *LexDocRead(U8 *abs_filename,I64 flags)
     src=CAlloc(1);
     size=0;
   }
+  if (flags&DOCF_WALLED) LexNote(0,abs_filename,src,size);
   DocLoad(doc,src,size);
   Free(src);
   return doc;
+}
+
+Bool LexMayUse(CCmpCtrl *cc,U8 *abs)
+{//A program for ring 3 is made of the sources in its own folder. With any other file, it could read
+//here, while it is compiled, what it can't when it runs
+  U8 *dir=Fs->cmp_dir,*st;
+  I64 n;
+  if (!Bt(&cc->opts,OPTf_NO_EXE)) return TRUE;
+  if (!dir) return FALSE;
+  n=StrLen(dir);
+  if (StrNICmp(abs,dir,n) || abs[n]!='/') return FALSE;
+  if (!StrOcc(dir,'/') && StrOcc(abs+n,'/')>1) return FALSE;	//A source right on the drive: nothing in folders
+  for (st=abs+n;*st;st++)
+    if (*st=='/' && st[1]=='.') return FALSE;
+  st=StrMatch(".H",abs+n);
+  if (!st || StrLen(st)<3 || StrICmp(st+3,"") && StrICmp(st+3,".Z") || !StrOcc("CHch",st[2])) return FALSE;
+  return FileFind(abs,,FUF_Z_OR_NOT_Z);	//FileRead would go on looking in the folders above
 }
 
 I64 cmp_type_flags_src_code[(DOCT_TYPES_NUM+63)/64]={
@@ -325,8 +356,18 @@ I64 cmp_type_flags_src_code[(DOCT_TYPES_NUM+63)/64]={
 U0 LexAttachDoc(CCmpCtrl *cc,CLexFile *tmpf=NULL,
 	CDoc *doc=NULL,U8 *abs_filename=NULL,CDocEntry *doc_e=NULL,I64 col=0)
 {//Start lexing doc. Give either doc or abs_filename.
-  if (!doc)
-    doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS);
+  CDocEntry *doc_e1;
+  if (!doc) {
+    if (Bt(&cc->opts,OPTf_NO_EXE)) {
+      doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS|DOCF_WALLED);
+      for (doc_e1=doc->head.next;doc_e1!=doc;doc_e1=doc_e1->next)
+	if (doc_e1->type_u8==DOCT_ERROR || doc_e1->de_flags&DOCEF_BIN_PTR_LINK) {	//BP takes a picture from another file
+	  DocDel(doc);
+	  LexExcept(cc,"A program for ring 3 has a document command it can't have, included at ");
+	}
+    } else
+      doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS);
+  }
   if (!tmpf) {
     LexBackupLastChar(cc);
     tmpf=LexFilePush(cc);
@@ -772,6 +813,27 @@ lex_float_start:
 	}
 	if (Lex(cc)!=TK_IDENT)	//skip '#'
 	  goto lex_end;
+	if (!StrCmp(cc->cur_str,"needs")) {//#needs network "why": what a program asks to be allowed
+	  if (Lex(cc)!=TK_IDENT || LstMatch(cc->cur_str,"network\0read\0",LMF_EXACT)<0)
+	    LexExcept(cc,"There is no such thing to need: ");
+	  fbuf=StrNew(cc->cur_str);
+	  if (!StrCmp(fbuf,"read")) {//#needs read "~/Music" "why"
+	    if (Lex(cc)!=TK_STR) {
+	      Free(fbuf);
+	      LexExcept(cc,"#needs read wants a folder in quotes at ");
+	    }
+	    buf2=MStrPrint("read %s",cc->cur_str);
+	    Free(fbuf);
+	    fbuf=buf2;
+	  }
+	  if (Lex(cc)!=TK_STR) {
+	    Free(fbuf);
+	    LexExcept(cc,"#needs wants the reason in quotes at ");
+	  }
+	  if (Bt(&cc->opts,OPTf_NO_EXE)) LexNote(1,fbuf,cc->cur_str,StrLen(cc->cur_str));
+	  Free(fbuf);
+	  break;
+	}
 	if (!(tmph=cc->hash_entry))
 	  goto lex_end;
 	if (!(tmph->type & HTT_KEYWORD))
@@ -783,6 +845,10 @@ lex_float_start:
 	    fbuf=ExtDft(cc->cur_str,"HC.Z");
 	    buf2=FileNameAbs(fbuf);
 	    Free(fbuf);
+	    if (!LexMayUse(cc,buf2)) {
+	      Free(buf2);
+	      LexExcept(cc,"A program for ring 3 can only include sources in its own folder, at ");
+	    }
 	    if (Bt(&sys_run_level,RLf_DOC))
 	      LexAttachDoc(cc,,,buf2);
 	    else

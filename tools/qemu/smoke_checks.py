@@ -112,6 +112,23 @@ U8 *SmScreen()
 }
 '''
 
+# Every start-up part must have compiled: one that doesn't is only missing, and the desktop comes up
+# without it. The second half makes sure that an error would have been seen.
+STARTUP = r'''
+  U8 *st=SysLogTxt,*p,*bad="I64 SmokeBad() {return no_such_name;}\n";
+  SmNeed(!StrMatch("Compile error",st),"a start-up part doesn't compile, see the system log");
+  Free(st);
+  FileWrite("C:/Temp/SmokeBad.HC",bad,StrLen(bad));
+  try
+    ExeFile("C:/Temp/SmokeBad.HC");
+  catch
+    Fs->catch_except=TRUE;
+  st=SysLogTxt;
+  p=StrMatch("SmokeBad.HC",st);
+  Free(st);
+  SmNeed(p!=NULL,"a compile error isn't in the system log");
+'''
+
 FILES_C = 'SmFileOps("C:/Temp/Smoke");'
 
 # The fixture is tools/tests/make_fat_images.sh's fat-mbr.img: one FAT12 and three FAT16.
@@ -227,6 +244,153 @@ TITLE = r'''
   MemCpy(Fs->task_title,old,STR_LEN);
   Fs->title_src=src;
   SmNeed(n>5,"the screen was drawn only %d times in a second",n);
+'''
+
+# The desktop's menus are drawn in front of the windows. On 30 Dec 2026 their text was missing,
+# because the smooth lettering skipped every place that has a window over it.
+TEXT_FRONT = r'''
+  I64 i,k,x=(Fs->pix_left+Fs->pix_right)/2,y=(Fs->pix_top+Fs->pix_bottom)/2,n[2];
+  CTask *task=sys_winmgr_task->next_task,*t=NULL;
+  CDC *dc;
+  U8 *old,*b=gr.dc2->body;
+  Refresh(2,TRUE);
+  while (task!=sys_winmgr_task) {
+    if (task!=Fs && Bt(&task->display_flags,DISPLAYf_SHOW) && WinInside(x,y,task) &&
+	  WinInside(x+40,y+16,task) && IsPixCovered0(task,x,y) && IsPixCovered0(task,x+40,y+16))
+      t=task;
+    task=task->next_task;
+  }
+  SmNeed(t!=NULL,"no window behind this one");
+  old=MAlloc(GR_WIDTH*GR_HEIGHT);
+  for (k=0;k<2;k++) {
+    MemCpy(old,b,GR_WIDTH*GR_HEIGHT);
+    dc=DCAlias(gr.dc2,t);
+    if (k) dc->flags|=DCF_ON_TOP;
+    GrSmooth(dc,x-t->pix_left-t->scroll_x,y-t->pix_top-t->scroll_y,"Test",LTRED);
+    DCDel(dc);
+    n[k]=0;
+    for (i=0;i<GR_WIDTH*GR_HEIGHT;i++)
+      if (old[i]!=b[i]) n[k]++;
+    MemCpy(b,old,GR_WIDTH*GR_HEIGHT);
+  }
+  Free(old);
+  SmNeed(!n[0],"covered text was drawn over a window: %d dots",n[0]);
+  SmNeed(n[1]>50,"text in front of the windows is missing: %d dots",n[1]);
+'''
+
+# The console: old and new system messages, above a line that is being typed, which stays whole.
+CONSOLE = r'''
+  I64 i,n1=0,n2=0,pos=0,last=0,typed=0;
+  U8 *st,*t,*typing="1234+";
+  CDoc *doc;
+  CDocEntry *e;
+  SysLog("SmokeOld $$ 1\n");
+  Console;
+  SmNeed(ConValid,"the console did not open");
+  Sleep(1500);
+  for (i=0;typing[i];i++)
+    TaskMsg(con_task,0,MSG_KEY_DOWN,typing[i],0,0);
+  Sleep(500);
+  SysLog("SmokeNew $$ %d\n",2);
+  Sleep(2000);
+  TaskMsg(con_task,0,MSG_KEY_DOWN,'1',0,0);
+  TaskMsg(con_task,0,MSG_KEY_DOWN,CH_SPACE,0,0);
+  Sleep(500);
+  doc=DocPut(con_task);
+  SmNeed(doc!=NULL,"the console has no document");
+  DocLock(doc);
+  for (e=doc->head.next;e!=doc;e=e->next) {
+    pos++;
+    if (e->de_flags&DOCEF_TAG && e->tag) {
+      if (StrMatch("SmokeOld $$ 1",e->tag)) {n1++; last=pos;}
+      if (StrMatch("SmokeNew $$ 2",e->tag)) {n2++; last=pos;}
+      if (StrMatch("1234+1",e->tag)) typed=pos;
+    }
+  }
+  DocUnlock(doc);
+  SmNeed(n1==1,"the old message is there %d times",n1);
+  SmNeed(n2==1,"the new message is there %d times",n2);
+  SmNeed(typed>last,"the typed line is not below the messages: %d",typed-last);
+  Console;
+  Kill(con_task);
+  SmNeed(!ConValid,"the console did not close");
+'''
+
+# FAT: names that differ only in capitals are one file, also when moving (which copies, then deletes).
+FAT_NAMES = r'''
+  U8 *b;
+  I64 n=0;
+  CDirEntry de;
+  DirMk("C:/Temp/Smoke");
+  DelTree("C:/Temp/Smoke/Fn");
+  DirMk("C:/Temp/Smoke/Fn");
+  FileWrite("C:/Temp/Smoke/Fn/A.DB","one",3);
+  FileWrite("C:/Temp/Smoke/Fn/a.db","two!",4);
+  FileWrite("C:/Temp/Smoke/Fn/Long name.txt","three",5);
+  FileWrite("C:/Temp/Smoke/Fn/LONG NAME.TXT","four",4);
+  Cd("C:/Temp/Smoke/Fn");
+  CDirEntry *l=FilesFind("*"),*e;
+  for (e=l;e;e=e->next)
+    if (!(e->attr&RS_ATTR_DIR)) n++;
+  DirTreeDel(l);
+  Cd("C:/Home");
+  SmNeed(n==2,"%d files instead of 2",n);
+  b=FileRead("c:/temp/smoke/fn/a.Db",&n);
+  SmNeed(b && n==4 && !MemCmp(b,"two!",4),"the second text did not replace the first: %d",n);
+  Free(b);
+  SmNeed(FileFind("C:/Temp/Smoke/Fn/a.db",&de),"not found by other capitals");
+  SmNeed(!StrCmp(de.name,"A.DB"),"the name changed: %s",de.name);
+  Free(de.full_name);
+  SmNeed(!Copy("C:/Temp/Smoke/Fn/A.DB","C:/Temp/Smoke/Fn/a.db"),"copied onto itself");
+  SmNeed(Move("C:/Temp/Smoke/Fn/A.DB","C:/Temp/Smoke/Fn/a.db"),"capitals not changed");
+  SmNeed(FileFind("C:/Temp/Smoke/Fn/A.DB",&de),"the file is gone after changing its capitals");
+  SmNeed(!StrCmp(de.name,"a.db") && de.size==4,"after the change: %s",de.name);
+  Free(de.full_name);
+  SmNeed(!FileFind("C:/Temp/Smoke/Fn/CaseRename.TMP"),"the in-between file is still there");
+  SmNeed(!DirMk("C:/Temp/Smoke/fn"),"a second folder with other capitals");
+  DelTree("C:/Temp/Smoke/Fn");
+'''
+
+# A read of the FAT that fails must not leave the old block under the new block's number: clusters
+# in use would be given out again. The FAT is moved out of the disk for one read.
+FAT_READ_FAILS = r'''
+  CDrv *dv=Let2Drv('C');
+  I64 old,want=256,threw=FALSE,a=0,b=0;
+  //Two clusters whose entries are at the same place in FAT blocks 1 and 2, and differ
+  while (want<384 && a==b) {
+    want++;
+    a=ClusNumNext(dv,want);
+    b=ClusNumNext(dv,want-128);		//leaves block 1 in memory
+  }
+  SmNeed(a!=b,"blocks 1 and 2 of the FAT are the same up to %d",want);
+  old=dv->fat1;
+  dv->fat1=0x7FFFFFFF0000;
+  try
+    ClusNumNext(dv,want);
+  catch {
+    threw=TRUE;
+    Fs->catch_except=TRUE;
+  }
+  dv->fat1=old;
+  SmNeed(threw,"the read did not fail, so nothing was tested%d",0);
+  b=ClusNumNext(dv,want);
+  SmNeed(a==b,"after a failed read the old block is used: %X",b);
+'''
+
+# A % in a file name is only a %.
+PERCENT_NAMES = r'''
+  U8 *st;
+  CDirEntry de;
+  DirMk("C:/Temp/Smoke");
+  st=FileNameAbs("C:/Temp/Smoke/a%%%%b%%d.txt");
+  SmNeed(!StrCmp(st,"C:/Temp/Smoke/a%%%%b%%d.txt"),"full name: %s",st);
+  Free(st);
+  FileWrite("C:/Temp/Smoke/a%%%%b.txt","one",3);
+  FileWrite("C:/Temp/Smoke/a%%b.txt","three",5);
+  SmNeed(FileFind("C:/Temp/Smoke/a%%%%b.txt",&de) && de.size==3,"size %d instead of 3",de.size);
+  Free(de.full_name);
+  Del("C:/Temp/Smoke/a%%%%b.txt");
+  Del("C:/Temp/Smoke/a%%b.txt");
 '''
 
 EFI_HELLO = r'''

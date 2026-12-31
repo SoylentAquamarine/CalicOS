@@ -149,7 +149,8 @@ pe_check_binary_ops2:
 	} else {
 	  tmpi=cc->coc.coc_head.last;
 	  tmpc=tmpi->ic_class;
-	  if (stk_op.u16[0]==IC_DEREF && tmpc->ptr_stars_cnt)
+	  if ((stk_op.u16[0]==IC_DEREF || stk_op.u16[0]==IC_PP_ ||
+		stk_op.u16[0]==IC_MM_) && tmpc->ptr_stars_cnt)
 	    tmpc--;
 	  else if (stk_op.u16[0]==IC_ADDR) {
 	    cc->abs_cnts.c_addres++;
@@ -661,6 +662,8 @@ I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
   *paren_prec=PREC_NULL;
   switch (cc->token) {
     start:
+      if (cc->flags&(CCF_PREINC|CCF_PREDEC) && cc->token!='*')
+	LexExcept(cc,"Invalid lval at ");	//++!x: there is nothing to step
       if (PREC_UNARY_PRE>*max_prec)
 	*max_prec=PREC_UNARY_PRE;
       *unary_pre_prec=PREC_UNARY_PRE;
@@ -731,6 +734,14 @@ I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 	i=IC_ADDR;
 	break;
     end:
+      if (i==IC_DEREF && cc->flags&(CCF_PREINC|CCF_PREDEC)) {
+	//++*p steps what p points to. The step used to wait for the variable, and moved p.
+	if (cc->flags&CCF_PREDEC)
+	  i=IC_MM_;
+	else
+	  i=IC_PP_;
+	cc->flags&=~(CCF_PREINC|CCF_PREDEC);
+      }
       PrsPush(ps,tmpc);
       PrsPush(ps,PREC_UNARY_PRE<<16+i);
       return PE_UNARY_TERM2;
@@ -1034,6 +1045,20 @@ pu_export_sys_sym:
   LexExcept(cc,"Missing expression at ");
 }
 
+Bool PrsIsStep(CIntermediateCode *tmpi)
+{//Its class is the size of the step, so a cast or "->" after it must leave the class alone.
+  switch (tmpi->ic_code) {
+    case IC__PP:
+    case IC__MM:
+    case IC_PP_:
+    case IC_MM_:
+    case IC_ADD_EQU:
+    case IC_SUB_EQU:
+      return TRUE;
+  }
+  return FALSE;
+}
+
 I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 	CArrayDim **_tmpad,I64 *unary_post_prec)
 {
@@ -1044,7 +1069,7 @@ I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
   CArrayDim *tmpad1,tmpad2;
   CCodeMisc *cm;
   I64 mode,old_flags;
-  Bool was_paren=Btr(&cc->flags,CCf_PAREN);
+  Bool was_paren=Btr(&cc->flags,CCf_PAREN),step=FALSE;
 
   *_local_var=NULL;
   switch (cc->token) {
@@ -1057,6 +1082,8 @@ I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
       tmpi=cc->coc.coc_head.last;
       if (!(cc->flags & (CCF_RAX | CCF_ARRAY)))
 	ICAdd(cc,IC_DEREF+PREC_UNARY_PRE<<16,0,tmpi->ic_class-1);
+      else if (PrsIsStep(tmpi))
+	step=TRUE;
       else
 	tmpi->ic_class--;
 
@@ -1064,6 +1091,8 @@ I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
       if (!*unary_post_prec)
 	*unary_post_prec=PREC_TERM;
       tmpc=cc->coc.coc_head.last->ic_class;
+      if (step)
+	tmpc--;
       if ((!tmpc->ptr_stars_cnt || cc->flags & CCF_ARRAY) && cc->token=='.')
 	LexExcept(cc,"Must be address, not value ");
       if (!(cc->flags & CCF_RAX))
@@ -1126,7 +1155,10 @@ I64 PrsUnaryModifier(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
       if (!(cc->flags&(CCF_RAX|CCF_ARRAY)))
 	tmpc++;
       tmpi=cc->coc.coc_head.last;
-      tmpi->ic_class=tmpc;
+      if (PrsIsStep(tmpi))
+	was_paren=TRUE;		//The cast stays an instruction of its own
+      else
+	tmpi->ic_class=tmpc;
       ICAdd(cc,IC_HOLYC_TYPECAST,was_paren,tmpc);
       if (cc->token!=')')
 	LexExcept(cc,"Missing ')' at ");
@@ -1232,6 +1264,98 @@ U0 EfiCheckConst(CCmpCtrl *cc)
       LexExcept(cc,"UTF-16 string is not a constant at ");
 }
 
+#define R3C_DEPTH	32
+#define R3C_UNKNOWN	0
+#define R3C_INT		1
+#define R3C_FLOAT	2
+Bool R3DivOk(CIntermediateCode *ic,CIntermediateCode *head)
+{//May the division at ic be run in the compiler? The code is in postfix order: work out the numbers
+//before it. A division of whole numbers by zero (or by -1, the smallest number) is a fault; one of
+//F64 isn't. With anything but plain sums in the expression the answer is no: a pointer behind
+//the division would change what IC_SIZEOF is.
+  I64 v[R3C_DEPTH],k[R3C_DEPTH],n=0,code,a,b;
+  Bool ok=FALSE;
+  CIntermediateCode *t;
+  for (t=head->next;t!=head;t=t->next) {
+    code=t->ic_code;
+    if (t==ic) {
+      if (n<2) return FALSE;
+      if (k[n-1]==R3C_FLOAT || k[n-2]==R3C_FLOAT) ok=TRUE;
+      else if (k[n-1]==R3C_INT && v[n-1] && v[n-1]!=-1) ok=TRUE;
+      else return FALSE;
+    }
+    if (code==IC_IMM_I64 || code==IC_IMM_F64 || code==IC_SIZEOF) {
+      if (n==R3C_DEPTH) return FALSE;
+      v[n]=t->ic_data;
+      k[n]=R3C_INT;
+      if (code==IC_IMM_F64) k[n]=R3C_FLOAT;
+      if (code==IC_SIZEOF) v[n]=1;	//The parser puts "times the size" before a + in case of a pointer
+      n++;
+    } else if (code==IC_UNARY_MINUS || code==IC_COM) {
+      if (n<1) return FALSE;
+      if (code==IC_COM) v[n-1]=~v[n-1];
+      else v[n-1]=-v[n-1];
+    } else if (code==IC_TO_I64 || code==IC_TO_BOOL) {
+      if (n<1) return FALSE;
+      if (k[n-1]!=R3C_INT || code==IC_TO_BOOL) k[n-1]=R3C_UNKNOWN;
+    } else if (code==IC_TO_F64) {
+      if (n<1) return FALSE;
+      k[n-1]=R3C_FLOAT;
+    } else if (code==IC_MUL || code==IC_ADD || code==IC_SUB || code==IC_DIV || code==IC_MOD ||
+	  code==IC_SHL || code==IC_SHR || code==IC_AND || code==IC_OR || code==IC_XOR) {
+      if (n<2) return FALSE;
+      n--;
+      a=v[n-1];
+      b=v[n];
+      if (k[n-1]==R3C_FLOAT || k[n]==R3C_FLOAT) k[n-1]=R3C_FLOAT;
+      else if (k[n-1]==R3C_INT && k[n]==R3C_INT) {
+	if (code==IC_MUL) v[n-1]=a*b;
+	else if (code==IC_ADD) v[n-1]=a+b;
+	else if (code==IC_SUB) v[n-1]=a-b;
+	else if (code==IC_SHL) v[n-1]=a<<b;
+	else if (code==IC_AND) v[n-1]=a&b;
+	else if (code==IC_OR)  v[n-1]=a|b;
+	else if (code==IC_XOR) v[n-1]=a^b;
+	else k[n-1]=R3C_UNKNOWN;	//Depends on the signs: not needed for a divisor
+      } else
+	k[n-1]=R3C_UNKNOWN;
+    } else if (code!=IC_NOP1 && code!=IC_NOP2 && code!=IC_END_EXP && code!=IC_CALL_START &&
+	  code!=IC_CALL_END && code!=IC_CALL_END2)
+      return FALSE;
+  }
+  return ok;
+}
+
+U0 R3CheckConst(CCmpCtrl *cc)
+{//LexExpression2Bin's code runs now, in ring 0, but a program for ring 3 may be anyone's. So only
+//numbers, text and sums: nothing that reads or writes memory, calls or divides by zero.
+  CIntermediateCode *ic=cc->coc.coc_head.next;
+  I64 code;
+  if (cc->flags&CCF_ASM_EXPRESSIONS) {
+    if (!Bt(&cc->opts,OPTf_NO_EXE)) return;	//The library's
+    //A label that comes later is read from the assembler's own table, once
+    if (cc->flags&CCF_UNRESOLVED && ic->ic_code==IC_IMM_I64 && ic->next->ic_code==IC_DEREF)
+      ic=ic->next->next;
+  }
+  for (;ic!=&cc->coc.coc_head;ic=ic->next) {
+    code=ic->ic_code;
+    if (code==IC_DIV || code==IC_MOD) {
+      if (!R3DivOk(ic,&cc->coc.coc_head)) break;
+    } else if (!(IC_IMM_I64<=code<=IC_ADDR_IMPORT) && !(IC_TO_I64<=code<=IC_HOLYC_TYPECAST) &&
+	  !(IC_COM<=code<=IC_UNARY_MINUS) && !(IC_SHL<=code<=IC_XOR_XOR) &&
+	  !(IC_ABS_I64<=code<=IC_MAX_U64) && !(IC_SQR_I64<=code<=IC_ATAN) &&
+	  code!=IC_NOP1 && code!=IC_NOP2 && code!=IC_END_EXP && code!=IC_SIZEOF && code!=IC_TYPE &&
+	  !(IC_CALL_START<=code<=IC_CALL_END2))	//Around ToI64 and the like; a real call is IC_CALL
+      break;
+  }
+  if (ic!=&cc->coc.coc_head) {
+    if (cc->flags&CCF_NO_ABSS)
+      cc->flags|=CCF_NOT_CONST;	//PrsVarInit doesn't run it then: the program does, when it starts
+    else
+      LexExcept(cc,"Only a constant can be here in a program for ring 3, at ");
+  }
+}
+
 U8 *LexExpression2Bin(CCmpCtrl *cc,I64 *_type=NULL)
 {//Compile cc expression. You call the code.
   U8 *res;
@@ -1240,6 +1364,8 @@ U8 *LexExpression2Bin(CCmpCtrl *cc,I64 *_type=NULL)
   COCPush(cc);
   COCInit(cc);
   if (PrsExpression(cc,NULL,FALSE)) {
+    if (Bt(&cc->opts,OPTf_HIGH_ADDR))
+      R3CheckConst(cc);
     if (cc->flags&CCF_EFI)
       EfiCheckConst(cc);
     if (cc->flags&CCF_EFI && cc->flags&CCF_ASM_EXPRESSIONS &&

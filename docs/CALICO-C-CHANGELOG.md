@@ -1,6 +1,42 @@
 # Calico C language and compiler changelog
 
-## Calico C 0.8 (30 Dec 2026): a warning for && and || used as values
+## Calico C 0.13 (31 Dec 2026): programs for ring 3
+
+- **`OPTf_HIGH_ADDR`** (0x26): code for the top 2 GB of addresses, where a ring 3 program is loaded. An
+  address of 32 bits is extended with its sign there, so tables of `switch` are read that way. The file
+  lists places that hold a whole 64-bit address on their own (`IET_ABS_ADDR64`, 26), after
+  `IET_ABS_ADDR` (20). Files compiled without the option are as before.
+- **`OPTf_NO_EXE`** (0x27): a source can't have `#exe`. The compiler runs in ring 0, so `#exe` would too.
+  It can include only sources (`.HC`, `.HH`) in its own folder and below, no `BINFILE`, and its document commands
+  may hold only numbers and texts.
+- **`#needs network "why"`** and **`#needs read "~/Music" "why"`**: what a program asks to be allowed, and the reason the person gets to read. A word that isn't on the
+  list is an error. In a program for ring 0 it does nothing. The compiler hands the system every source it took in, for a checksum.
+- **Only constants where the compiler works something out**, with `OPTf_HIGH_ADDR`: sizes of arrays, `case`,
+  `#if`, default arguments. A call, a memory access or a division by zero there is an error instead of
+  code that runs in the compiler. The divisor must be a sum of constants that isn't 0 or -1. A starting value of a global that isn't constant is still allowed: the
+  program works it out when it starts.
+- **Sprites in tables**, `U8 *imgs[2]={<1>,<2>};`, work in a program compiled to a file. That was "Missing
+  expression". In memory it always worked.
+- **A call to a function that is declared but nowhere defined** was compiled to a jump to a wrong address, without a word,
+  in every file made by `Cmp`. A program for ring 3 now ends there, with the function's name; for other files there is a
+  warning.
+- **`import` after `extern`** of the same function read its name after it was freed, so the file could list another name.
+- **Large tables compile fast.** Compiling to a file looked for its place in the output from the start for
+  every byte. `Talons`, with 35 MB of tables, took minutes.
+- **Compatibility:** ordinary sources and binaries don't change. Tests: `tools/tests/ring3_vm.py`.
+
+## Calico C 0.12
+
+Signed integer `/` and `/=` now round toward zero for constant powers of two, just as
+they do for variable divisors and folded constants. With `I64 a=-5;`, `a/2` is now
+`-2` and `a%2` remains `-1`, so `(a/2)*2+a%2` gives back `a`. Unsigned division
+still uses a logical shift. Floating-point division is unchanged.
+
+**Compatibility.** For rounding down, use an explicit signed right shift.
+For example, `a>>1` still gives `-3`. [Regression tests](../tools/tests/ccfix/CcDiv.HC)
+run with `tools/tests/ccfix_vm.py`.
+
+## Calico C 0.11 (30 Dec 2026): a warning for && and || used as values
 
 - **What changed.** A new compiler option, `OPTf_WARN_AND_OR_VALUE` (0x14, off by default),
   warns where `&&` or `||` is used as a value: `return p && p->x;` runs both sides. In `if`,
@@ -14,7 +50,7 @@
   [lang.sh](../tools/tests/codegen/lang.sh); help in
   [Options.DD](../src/System/Help/Options.DD).
 
-## Calico C 0.7 (30 Dec 2026): continue
+## Calico C 0.10 (30 Dec 2026): continue
 
 - **What changed.** `continue` is a statement: it goes to the next round of the nearest `for`
   (its step runs first), `while` or `do`. Allowed inside `if`, braces and `switch`; refused
@@ -28,6 +64,50 @@
 - **Test** [Continue.HC](../tools/tests/codegen/Continue.HC), run with
   [lang.sh](../tools/tests/codegen/lang.sh); help in
   [HolyC.DD](../src/System/Help/HolyC.DD).
+
+## Calico C 0.9 (30 Dec 2026): pointers in R12 and R13, and ++*p
+
+[Tests](../tools/tests/ccfix/CcReg.HC): the same checks with a pointer in R14, R13 and R12, and
+[the assembler's addresses](../tools/tests/ccfix/CcAsm.HC) byte by byte.
+
+- **A pointer kept in R12** (`I64 reg R12 *p`) now works. Every read and write through it used
+  another address, without a warning; the system usually hung. `[R12]`, like `[RSP]`, needs one
+  more byte (SIB) than the other registers, and `ICModr1` left it out.
+- **`x=*p==7` with p in R12 or R13**: a compare used as a value had an address encoder of its
+  own (`ICCmp`), wrong for both registers. It uses the common one now. Found in a review by Codex.
+- **`++*p` and `--*p`** change the value p points to, as in C. They were compiled as `*++p` and
+  `*--p`: the pointer moved and the value stayed, without a warning. The original TempleOS
+  compiler does that. `*++p` is what it was. **Compatibility:** a program that counted on the
+  old meaning needs `*++p`; none was found in `src/`. `++*f()` steps what the result points to.
+- **`++!*p`, `++-*p`, `++~*p` and `++&*p`** are refused ("Invalid lval"): there is nothing to step.
+- **Assembler:** with R12 or RSP as the first of two registers the base was lost: `[R12+RCX]`
+  became `[RCX]`, `[R12+RCX*8]` became `[RSP+RCX*8]`. `[R12*8]` was wrong too. RSP with a scale
+  is refused; no processor has it.
+
+## Calico C 0.8 (30 Dec 2026): steps and casts
+
+Found by the SQLite work. [Test](../tools/tests/ccfix/CcStep.HC), part of `tools/tests/ccfix_vm.py`.
+
+- **A cast or `->` right after `++`, `--`, `+=` or `-=`** no longer changes how far the pointer
+  moves. With `I64 *p`, `*(p++)(I32 *)` moved 4 bytes and `(p++)(I64)` moved 1; both now move 8.
+  `(++q)->b` moved 1 byte and `(q++)->a` the size of the member; both now move by the size of
+  the class. There was no warning. The cast wrote its type on the step itself, and "step, then
+  load" was joined into one instruction that steps by the size of what it loads. The joined
+  instruction is now used only when the two sizes agree.
+- **`v[i]+=1` with an array of pointers** crashed the compiler, also as a statement of its own,
+  and so did `-=`, `pp[i]+=1` and the like. The step's size was looked up in the address, which
+  had lost its class. The original TempleOS source has the same line.
+- **Compatibility.** Programs that were right stay right. A program that counted on the wrong
+  step needs a change; none was found in `src/`.
+
+## Calico C 0.7 (30 Dec 2026, M6 loader)
+
+- In EfiCompile projects the assembler accepts `USE32`, up to the end of the asm block or
+  `USE64`, and segment registers as operands (`MOV DS,AX`). Both were refused. Memory through a
+  segment register (`FS:[0]`), `USE16` and a label's address in 32 bits are still errors.
+  Nothing changes outside EfiCompile (`Asm.HC`).
+- [Loader.HC](../src/System/Boot/UEFI/Loader.HC) leaves the firmware and starts CalicOS. It no
+  longer returns. Images still use `tools/uefi/loader.c`. [Tests and results](CALICO-C-M6.md).
 
 ## Calico C 0.6 (30 Dec 2026): five repairs
 

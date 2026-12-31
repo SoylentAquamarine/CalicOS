@@ -462,43 +462,60 @@ Bool ATARBlks(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
   return TRUE;
 }
 
-U0 ATAWriteBlks(CBlkDev *bd,U8 *buf, I64 blk, I64 cnt)
-{//For low level disk access.
-//Use BlkWrite() instead.
-  I64 i,U32s_avail,sects_avail,retries=3;
+Bool ATAWriteTry(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt)
+{//One write command. FALSE: the disk didn't take the data, said it failed, or doesn't answer.
+  I64 i;
   F64 timeout;
-  Bool unlock=BlkDevLock(bd);
-retry:
   ATABlkSel(bd,blk,cnt);
   if (bd->flags&BDF_EXT_SIZE)
     ATACmd(bd,ATA_WRITE_MULTI_EXT);
   else
     ATACmd(bd,ATA_WRITE_MULTI);
   bd->flags|=BDF_LAST_WAS_WRITE;
-  while (cnt>0) {
+  while (cnt-->0) {
     timeout=tS+1.0;
     while (TRUE) {
       i=InU8(bd->base0+ATAR0_STAT);
-      if (!(i & ATAS_DRDY)||!(i & ATAS_DRQ)) {
-	Yield;
-      } else
-	break;
-      if (/* i&ATAS_ERR||*/ tS>timeout) {
-	if (retries--) {
-	  ATAWaitNotBUSY(bd,0);
-	  goto retry;
-	} else
-	  throw('BlkDev');
-      }
+      if (!(i&ATAS_BSY) && i&ATAS_DRDY && i&ATAS_DRQ) break;
+      if (tS>timeout) return FALSE;
+      Yield;
     }
-    sects_avail=1;
-    U32s_avail=sects_avail<<BLK_SIZE_BITS>>2;
-    RepOutU32(buf,U32s_avail,bd->base0+ATAR0_DATA);
-    buf+=U32s_avail<<2;
-    cnt-=sects_avail;
-    retries=3;
+    RepOutU32(buf,BLK_SIZE>>2,bd->base0+ATAR0_DATA);
+    buf+=BLK_SIZE;
   }
-  ATAWaitNotBUSY(bd,0);
+//Only now does the disk say whether it worked. A disk that was asleep takes long.
+  PortNop;
+  if (!ATAWaitNotBUSY(bd,tS+30)) return FALSE;
+  return !(InU8(bd->base0+ATAR0_STAT)&(ATAS_ERR|ATAS_DF));
+}
+
+U0 ATAWriteBlks(CBlkDev *bd,U8 *buf, I64 blk, I64 cnt)
+{//For low level disk access.
+//Use BlkWrite() instead.
+  I64 tries=4;
+  Bool unlock=BlkDevLock(bd);
+  while (!ATAWriteTry(bd,buf,blk,cnt))
+    if (!--tries || !ATAWaitNotBUSY(bd,tS+30))
+      throw('BlkDev');
+  if (unlock) BlkDevUnlock(bd);
+}
+
+#define ATA_FLUSH	0xE7
+#define ATA_FLUSH_EXT	0xEA
+#define ATAE_ABRT	0x04	//In the error register: no such command
+
+U0 ATAFlush(CBlkDev *bd)
+{//Have the disk write down what it still keeps in its own memory. Old disks don't know the
+//command, and have nothing to write down.
+  Bool unlock=BlkDevLock(bd);
+  ATABlkSel(bd,0,0);
+  if (bd->flags&BDF_EXT_SIZE)
+    ATACmd(bd,ATA_FLUSH_EXT);
+  else
+    ATACmd(bd,ATA_FLUSH);
+  if (!ATAWaitNotBUSY(bd,tS+30) || InU8(bd->base0+ATAR0_STAT)&ATAS_DF ||
+	InU8(bd->base0+ATAR0_STAT)&ATAS_ERR && !(InU8(bd->base0+ATAR0_FEAT)&ATAE_ABRT))
+    throw('BlkDev');
   if (unlock) BlkDevUnlock(bd);
 }
 
@@ -607,6 +624,7 @@ Bool ATAWBlks(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
     ATAPISync(bd);
 //    ATAPIStartStop(bd,0,FALSE);
     if (unlock) BlkDevUnlock(bd);
-  }
+  } else
+    ATAFlush(bd);
   return TRUE;
 }

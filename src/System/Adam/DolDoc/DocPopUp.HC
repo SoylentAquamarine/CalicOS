@@ -1,7 +1,7 @@
 #help_index "DolDoc/Output;StdOut/DolDoc"
 public CTask *PopUpViewDoc(CDoc *doc,I64 dof_flags=0)
 {//Pass doc to PopUp win task for viewing.
-  U8 *buf=MStrPrint("DocEd(0x%X,0x%X);",doc,dof_flags);
+  U8 *buf=MStrPrint("WinTallNew;DocEd(0x%X,0x%X);",doc,dof_flags);
   CTask *task=Spawn(&SrvCmdLine,NULL,"View",,Fs);
   TaskExe(task,NULL,buf,1<<JOBf_EXIT_ON_COMPLETE|1<<JOBf_FREE_ON_COMPLETE);
   Free(buf);
@@ -15,7 +15,7 @@ public CTask *PopUpViewPrint(U8 *fmt,...)
   CDoc *doc=DocNew(,task);
   DocPrint(doc,buf);
   Free(buf);
-  buf=MStrPrint("DocEd(0x%X);",doc);
+  buf=MStrPrint("WinTallNew;DocEd(0x%X);",doc);
   TaskExe(task,NULL,buf,1<<JOBf_EXIT_ON_COMPLETE|1<<JOBf_FREE_ON_COMPLETE);
   Free(buf);
   return task;
@@ -26,10 +26,10 @@ public U8 *PopUpPickFile(U8 *dir=NULL)
 {//Filename chooser.  Uses $LK,"FileMgr",A="MN:FileMgr"$().
   U8 *res,*st,*st2;
   if (dir)
-    st=MStrPrint("Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",dir);
+    st=MStrPrint("WinTallNew;WinTitle(\"Choose a File: Enter\");Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",dir);
   else {
     st2=DirCur;
-    st=MStrPrint("Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",st2);
+    st=MStrPrint("WinTallNew;WinTitle(\"Choose a File: Enter\");Cd(\"%Q\");FileMgr(FM_PICK_FILE,Fs->parent_task);",st2);
     Free(st2);
   }
   res=PopUp(st,Fs);
@@ -41,10 +41,10 @@ public U8 *PopUpPickDir(U8 *dir=NULL)
 {//File dir name chooser.  Uses $LK,"FileMgr",A="MN:FileMgr"$().
   U8 *res,*st,*st2;
   if (dir)
-    st=MStrPrint("Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",dir);
+    st=MStrPrint("WinTallNew;WinTitle(\"Choose a Folder: Enter\");Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",dir);
   else {
     st2=DirCur;
-    st=MStrPrint("Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",st2);
+    st=MStrPrint("WinTallNew;WinTitle(\"Choose a Folder: Enter\");Cd(\"%Q\");FileMgr(FM_PICK_DIR,Fs->parent_task);",st2);
     Free(st2);
   }
   res=PopUp(st,Fs);
@@ -67,7 +67,7 @@ public U8 *FileNameForm(U8 *dft=NULL,I64 dof_flags=0,CTask *mem_task=NULL)
 
 public U8 *PopUpFileName(U8 *dft=NULL,I64 dof_flags=0)
 {//Filename chooser. Uses form, not $LK,"FileMgr",A="MN:FileMgr"$().
-  U8 *st=MStrPrint("FileNameForm(\"%Q\",0x%X,Fs->parent_task);",
+  U8 *st=MStrPrint("WinTallNew;FileNameForm(\"%Q\",0x%X,Fs->parent_task);",
 	dft,dof_flags|DOF_SIZE_MIN),*res=PopUp(st,Fs);
   Free(st);
   return res;
@@ -131,6 +131,7 @@ public I64 PopUp2(U8 *b1,I64 n1,U8 *b2,I64 n2,U8 *header=NULL,U8 *footer=NULL)
 {//Make PopUp win task with two bttns.
   I64 i,l1=StrLen(b1),l2=StrLen(b2),y;
   CDoc *doc=DocNew;
+  doc->flags|=DOCF_ESC_CANCELS;
   StrCpy(doc->filename.name,"Question");	//The window title
   if (header) {
     DocPrint(doc,"%s",header);
@@ -175,7 +176,7 @@ U8 *PopUpGetStr2(U8 *header,CTask *mem_task)
 
 public U8 *PopUpGetStr(U8 *header=NULL)
 {//Prompt for text str in PopUp win task.
-  U8 *st=MStrPrint("PopUpGetStr2(0x%X,0x%X);",header,Fs),
+  U8 *st=MStrPrint("WinTallNew;WinTitle(\"Question\");PopUpGetStr2(0x%X,0x%X);",header,Fs),
 	*res=PopUp(st,Fs);
   Free(st);
   return res;
@@ -183,7 +184,7 @@ public U8 *PopUpGetStr(U8 *header=NULL)
 
 public I64 PopUpGetI64(U8 *msg,I64 dft,I64 lo=I64_MIN,I64 hi=I64_MAX)
 {//Prompt for I64 text expression in PopUp win task.
-  U8 *st=MStrPrint("GetI64(0x%X,0x%X,0x%X,0x%X);",msg,dft,lo,hi);
+  U8 *st=MStrPrint("WinTallNew;WinTitle(\"Question\");GetI64(0x%X,0x%X,0x%X,0x%X);",msg,dft,lo,hi);
   I64 res=PopUp(st,Fs);
   Free(st);
   return res;
@@ -191,7 +192,7 @@ public I64 PopUpGetI64(U8 *msg,I64 dft,I64 lo=I64_MIN,I64 hi=I64_MAX)
 
 public F64 PopUpGetF64(U8 *msg,F64 dft,F64 lo=F64_MIN,F64 hi=F64_MAX)
 {//Prompt for F64 text expression in PopUp win task.
-  U8 *st=MStrPrint("GetF64(0x%X,0x%X(F64),0x%X(F64),0x%X(F64));",msg,dft,lo,hi);
+  U8 *st=MStrPrint("WinTallNew;WinTitle(\"Question\");GetF64(0x%X,0x%X(F64),0x%X(F64),0x%X(F64));",msg,dft,lo,hi);
   F64 res=PopUp(st,Fs)(F64);
   Free(st);
   return res;
@@ -280,6 +281,45 @@ public I64 AdamFile(U8 *filename,Bool warn_ext=TRUE)
   return res;
 }
 
+#define PW_PROGS	"Eyes\0Logic\0Span\0Strut\0TimeClock\0"	//Of C:/Programs
+public Bool ProgWalled(U8 *filename)
+{//Does this program run in ring 3, behind walls? All games do but one: ToTheFront compiles its
+//players, your own too, while it runs, and ring 3 has no compiler yet. Other programs still need parts of the system that a program there doesn't have.
+  U8 *abs=FileNameAbs(filename),*st;
+  Bool res=FALSE;
+  if (DocWalled(abs)) {	//Written by a program in ring 3: it must not get out this way
+    res=TRUE;
+    goto pw_done;
+  }
+  if (!StrNICmp(abs,"C:/Programs/",12)) {
+    if (IsDotZ(abs)) abs[StrLen(abs)-2]=0;
+    st=abs+12;
+    if (st=StrFirstOcc(st,"/")) {
+      *st++=0;
+      if ((!StrICmp(st,"Run.HC") || !StrICmp(st,"Run")) && LstMatch(abs+12,PW_PROGS,LMF_EXACT)>=0) res=TRUE;
+    }
+    goto pw_done;
+  }
+  if (StrNICmp(abs,"C:/Games/",9)) goto pw_done;
+  st=abs+9;
+  if (IsDotZ(st)) st[StrLen(st)-2]=0;
+  if (StrOcc(st,'/')) {//A game with a folder of its own
+    if (!StrNICmp(st,"ToTheFront/",11)) goto pw_done;
+    st=StrLastOcc(st,"/")+1;
+    if (!StrICmp(st,"Run.HC") || !StrICmp(st,"Run") || !StrICmp(st,"Stadium.HC")) res=TRUE;
+  } else if ((st=StrLastOcc(st,".")) && !StrICmp(st,".HC"))
+    res=TRUE;
+pw_done:
+  Free(abs);
+  return res;
+}
+
+public U8 *ProgStart(U8 *filename)
+{//The command that runs a program, where it belongs. Free it.
+  if (ProgWalled(filename)) return MStrPrint("R3App(\"%s\");",filename);
+  return MStrPrint("#include \"%s\";",filename);
+}
+
 public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
 	CTask *parent=NULL,CTask **_pu_task=NULL)
 {//$LK,"ExeFile2",A="MN:ExeFile2"$() in $LK,"PopUp",A="MN:PopUp"$ task. Cont as User.
@@ -292,7 +332,10 @@ public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
 	!PopUpCancelOk(ST_WARN_ST "Not .HC File\n\n"))
     okay=FALSE;
   if (okay) {
-    st=MStrPrint(
+    if (ProgWalled(filename))
+      st=MStrPrint("\"$$$$WW+H,1$$$$\";R3App(\"%s\");UserTaskCont;",name);
+    else
+      st=MStrPrint(
 	  "\"$$$$WW+H,1$$$$\";In(\"ExeFile2(\\\"%s\\\",CCF_CMD_LINE);\\n\");"
 	  "UserTaskCont;",
 	  name2);

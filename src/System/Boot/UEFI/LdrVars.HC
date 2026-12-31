@@ -10,8 +10,12 @@
 // reset (Cmd-Option-P-R at power-on).
 //
 // Any other PC keeps its owner's list: started from a removable disk nothing
-// is changed, else 0080 goes first and all others stay behind it in order.
+// is changed, else our entry goes first and all others stay behind it in order.
+// Ours is the one called "CalicOS", or a new one with a free number from 0080 up:
+// 0080 may belong to another system.
 #define BOOT_OUR_NUM    0x80
+#define BOOT_NUM_LAST   0xBF
+#define BOOT_NUM_NONE   0x10000
 #define BOOT_OPT_MAX    600
 #define BOOT_ORDER_MAX  64
 #define VAR_ATTR        7 //Kept in NVRAM, for boot services and later
@@ -77,18 +81,18 @@ U64i BootOption(U8 *opt,U8 *part,U8 *file,U64i file_len)
   return n;
 }
 
-U64i BootFirst(U16i *ord,U64i cnt)
-{//Take 0080 out of the list, if it is there, and put it first. Returns the
+U64i BootFirst(U16i *ord,U64i cnt,U64i num)
+{//Take entry NUM out of the list, if it is there, and put it first. Returns the
  //number of other entries. ORD needs room for one more.
   U64i i,k=0;
   for (i=0;i<cnt;i++)
-    if (ord[i]!=BOOT_OUR_NUM) {
+    if (ord[i]!=num) {
       ord[k]=ord[i];
       k++;
     }
   for (i=k;i;i--)
     ord[i]=ord[i-1];
-  ord[0]=BOOT_OUR_NUM;
+  ord[0]=num;
   return k;
 }
 
@@ -130,14 +134,14 @@ U64i LdrIsApple()
   return 1;
 }
 
-U64i LdrIsRemovable(EFI_HANDLE dev)
-{
+U64i LdrIsFixed(EFI_HANDLE dev)
+{//Is it surely a built-in disk? If the firmware can't say, no: then its list is left alone.
   CEfiBlockIo *io;
   if ((*LDR->bs->HandleProtocol)(dev,EFI_GUID_BLOCK_IO,&io))
     return 0;
   if (!io || !io->Media)
     return 0;
-  return io->Media->RemovableMedia!=0;
+  return io->Media->RemovableMedia==0;
 }
 
 U64i LdrVarGet(CHAR16 *name,U64i *size,U8 *buf)
@@ -187,14 +191,43 @@ U0 LdrBootShow(U16i *ord,U64i cnt)
   }
 }
 
+U64i LdrBootNumber(U16i *ord,U64i cnt,U8 *opt,U64i n)
+{//The number for our entry on a PC: the one that is just right already, else one
+ //called "CalicOS" (from an earlier install), else a free one.
+  CHAR16 nm[9];
+  U8 old[BOOT_OPT_MAX];
+  U64i i,num,len,status,ours=BOOT_NUM_NONE,unused=BOOT_NUM_NONE;
+  for (i=0;i<cnt+BOOT_NUM_LAST-BOOT_OUR_NUM+1;i++) {
+    if (i<cnt)
+      num=ord[i];
+    else
+      num=BOOT_OUR_NUM+i-cnt;
+    BootName(nm,num);
+    len=BOOT_OPT_MAX;
+    status=LdrVarGet(nm,&len,old);
+    if (!status) {
+      if (len==n)
+        if (BytesSame(old,opt,n))
+          return num;
+      if (ours==BOOT_NUM_NONE && len>22) //Attributes, length, then the name
+        if (BytesSame(old+6,L"CalicOS",16))
+          ours=num;
+    } else if (status==EFI_NOT_FOUND && i>=cnt && unused==BOOT_NUM_NONE)
+      unused=num;
+  }
+  if (ours!=BOOT_NUM_NONE)
+    return ours;
+  return unused;
+}
+
 U0 LdrBootList()
-{//Make Boot0080 start this loader and put it in BootOrder, by the rules above.
+{//Make an entry that starts this loader and put it in BootOrder, by the rules above.
   CLdr *l=LDR;
   CEfiLoadedImage *self;
   CHAR16 nm[9];
   U16i ord[BOOT_ORDER_MAX+1];
   U8 opt[BOOT_OPT_MAX],old[BOOT_OPT_MAX],*dev,*part;
-  U64i n,len,cnt=0,got,apple=LdrIsApple,same=0;
+  U64i n,len,cnt=0,got,apple=LdrIsApple,same=0,num=BOOT_OUR_NUM;
   if (!l->rt)
     return;
   n=2;
@@ -216,7 +249,7 @@ U0 LdrBootList()
   if (!self->FilePath)
     return;
   if (!apple) {
-    if (LdrIsRemovable(self->DeviceHandle)) {
+    if (!LdrIsFixed(self->DeviceHandle)) {
       LdrPuts(L"\nRemovable disk: boot list left alone");
       return;
     }
@@ -237,30 +270,45 @@ U0 LdrBootList()
   if (!n)
     return;
   // Write only what differs: NVRAM is flash and wears out.
-  BootName(nm,BOOT_OUR_NUM);
+  if (!apple) {
+    num=LdrBootNumber(ord,cnt,opt,n);
+    if (num==BOOT_NUM_NONE) {
+      LdrPuts(L"\nBoot entry: no free number");
+      return;
+    }
+  }
+  BootName(nm,num);
   len=BOOT_OPT_MAX;
   if (!LdrVarGet(nm,&len,old))
     if (len==n)
       same=BytesSame(opt,old,n);
+  LdrPuts(L"\n");
+  LdrPuts(nm);
   if (same)
-    LdrPuts(L"\nBoot0080: already CalicOS");
-  else if (LdrVarSet(nm,n,opt))
-    LdrPuts(L"\nBoot0080: not saved");
-  else
-    LdrPuts(L"\nBoot0080: saved CalicOS");
+    LdrPuts(L": already CalicOS");
+  else if (LdrVarSet(nm,n,opt)) {
+    LdrPuts(L": not saved");
+    if (!apple) //Never put first what isn't there, or is somebody else's
+      return;
+  } else
+    LdrPuts(L": saved CalicOS");
   if (apple)
     cnt=0;
-  else if (cnt && ord[0]==BOOT_OUR_NUM) {
-    LdrPuts(L"\nBootOrder: 0080 is first already");
+  else if (cnt && ord[0]==num) {
+    LdrPuts(L"\nBootOrder: ");
+    LdrPuts(nm+4);
+    LdrPuts(L" is first already");
     return;
   }
-  n=BootFirst(ord,cnt);
-  if (LdrVarSet(L"BootOrder",2*(n+1),ord))
+  n=BootFirst(ord,cnt,num);
+  if (LdrVarSet(L"BootOrder",2*(n+1),ord)) {
     LdrPuts(L"\nBootOrder: not saved");
-  else if (n)
-    LdrPuts(L"\nBootOrder: 0080 first, the others kept");
-  else
-    LdrPuts(L"\nBootOrder: 0080");
+    return;
+  }
+  LdrPuts(L"\nBootOrder: ");
+  LdrPuts(nm+4);
+  if (n)
+    LdrPuts(L" first, the others kept");
 }
 
 U0 LdrAppleClearOne(CHAR16 *name)

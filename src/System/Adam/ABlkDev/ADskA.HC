@@ -93,6 +93,27 @@ public Bool Copy(U8 *src_files_find_mask,U8 *dst_files_find_mask=".")
 
 public Bool Move(U8 *f1,U8 *f2)
 {//Move files from one location to another or rename.
+  U8 *tmp,*n1=StrLastOcc(f1,"/:"),*n2=StrLastOcc(f2,"/:");
+  Bool res=FALSE;
+  if (n1) n1++; else n1=f1;
+  if (n2) n2++; else n2=f2;
+//The names first: the build's first stage moves the new kernel into place while it still runs
+//the seed kernel, which may not have FileSame yet.
+  if (!StrICmp(n1,n2) && FileSame(f1,f2)) {
+    if (!StrCmp(f1,f2)) return FALSE;
+//Only the capitals change. For FAT it's one file, so go by way of another name.
+    tmp=FileCaseTmp(f1);
+    if (!FileFind(tmp) && Copy(f1,tmp) && FileFind(tmp)) {
+      Del(f1);
+      if (Copy(tmp,f2) && FileFind(f2)) {
+	Del(tmp);
+	res=TRUE;
+      } else
+	PrintErr("The file is now called \"%s\".\n",tmp);
+    }
+    Free(tmp);
+    return res;
+  }
   if (Copy(f1,f2)) {
     Del(f1);
     return TRUE;
@@ -100,20 +121,25 @@ public Bool Move(U8 *f1,U8 *f2)
   return FALSE;
 }
 
+public I64 copy_tree_errs=0;	//Files and folders the last CopyTree could not copy
+
 I64 CopyTree2(CDirEntry *tmpde,I64 src_dir_len,I64 dst_dir_len,U8 *dst_dir)
 {
   U8 *st;
-  I64 res=1;
+  I64 res=0;
   while (tmpde) {
     st=MAlloc(StrLen(tmpde->full_name)+dst_dir_len+2);
     MemCpy(st,dst_dir,dst_dir_len);
     StrCpy(st+dst_dir_len,tmpde->full_name+src_dir_len);
     if (tmpde->attr & RS_ATTR_DIR) {
-      DirMk(st,LinkedLstCnt(tmpde->sub));
+      if (!DirMk(st,LinkedLstCnt(tmpde->sub)) && !FileFind(st,,FUF_JUST_DIRS))
+	copy_tree_errs++;
       res+=CopyTree2(tmpde->sub,src_dir_len,dst_dir_len,dst_dir);
     } else
       if (CopySingle(tmpde->full_name,st))
 	res++;
+      else
+	copy_tree_errs++;
     Free(st);
     tmpde=tmpde->next;
   }
@@ -122,12 +148,13 @@ I64 CopyTree2(CDirEntry *tmpde,I64 src_dir_len,I64 dst_dir_len,U8 *dst_dir)
 public I64 CopyTree(U8 *src_files_find_mask,U8 *dst_files_find_mask,
 	Bool no_mask=TRUE)
 {//Copy directory tree.
-//Returns the count of copied files (not dirs).
+//Returns the count of copied files (not dirs). copy_tree_errs says how many could not be.
   CDirContext *dirc;
   CDirEntry *tmpde=NULL;
   I64 res=0,i1,i2;
   U8 *st1,*st2;
 
+  copy_tree_errs=0;
   st1=DirNameAbs(src_files_find_mask);
   st2=DirNameAbs(dst_files_find_mask);
   i1=StrLen(st1);

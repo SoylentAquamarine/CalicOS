@@ -1,14 +1,538 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 04:53)
+## Now (31 Dec 2026, 05:30)
 
-- **Waiting for Steve:** the SanDisk back in the ThinkStation, for the new image; and did Memory open on the HP, and with one or both USB disks plugged in?
-- **Running in agents:** UEFI loader step M6, SQLite step 7.
-- **Next here:** the rest of item 10 (standard window), then the new items 10a (video without chip drivers) and 10b (finish the renaming)
-- **10b has a clash to avoid:** it changes compiler and help files that the ARM64, SQLite and UEFI jobs are changing now. Plan: the parts no branch touches first, the rest when those are merged. Merging needs Steve's word
-- **Not tested:** ring 3 and the new windows on the HP and the MacBook; the installer; most games' help pages
+- **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
+- **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
+- **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
+- **In main since 21:51:** the start-up menu with a progress bar (13), the desktop cat and the eyes (14), a USB stick with Eject and the battery of a Mac beside the clock (16)
+- **In main since 21:57:** tabs in the standard window, first for the terminal (17)
+- **In main since 22:08:** the first development window (17)
+- **In main since 22:28:** reports in plain words, codes under Details (19)
+- **In main since 22:35:** Undo on Ctrl+Z and unsaved text kept aside every minute, in the development window (17)
+- **In main since 22:42:** its file list at the left, and the output below the code
+- **In main since 22:50:** the music player's first part, sound handed over in pieces, with a repair for HD Audio
+- **In main since 23:15:** files from Atari disks (note 20), waiting for a try with Steve's own images
+- **In main since 23:53:** the music player for MOD songs, SpartaDOS disks, and the repair for the end of saved files
+- **In main since 23:43:** USB game controllers (experimental) and the old computers' themes. A real controller still has to be tried
+- **Steve, tonight, in this chat: Atari goes to the back, other work first; keep working on SQLite**
+- **In main since 00:14:** round 1 of the storage repairs, and Calico C 0.12 (division). Since 00:23 round 2, since 01:40 round 3
+- **SQLite: step 14 of 18 done** (116,360 statements from its own tests, no difference). Steps 15 and 16 (planner, damaged files, full disks) are finished and being checked again with other numbers before they are pushed
+- **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
+- **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
+- **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
+- **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
+- **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
+- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; and since 05:12 they can ask to read a folder; next: the command line in ring 3), video. The fun programs and Atari wait
+- **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
+- **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 05:30. FAT: a file that gets shorter can give back its clusters, in main.** `FAT32ShortenClus`. In QEMU only.
+- *Why:* SQLite's step 16 found that a full disk could stay full, because a shortened database kept its space. SQLite uses the new function once main is merged into its branch
+- *Tests:* four new checks and Linux's disk check afterwards, all storage tests, 25 of 25 start-up checks, UEFI, permissions, ring 3, and all 42 games and programs (X-Caliber too)
+
+**31 Dec, 05:12. Programs can ask to read a folder, in main.** In QEMU only.
+- *In the source:* `#needs read "~/Music" "to list your songs"`. Only that folder and those in it, only reading; the window shows the whole path; one no is enough until the program starts anew
+- *Nobody is even asked* for the system's folders, `C:/Home` itself, `~/Ring3`, whole drives, or names that FAT could read as another one (`~`, a dot or blank at the end)
+- *Tests:* the full compiler and loader tests, 25 of 25 start-up checks, permissions, ring 3, documents, 41 of 42 games and programs. The one was X-Caliber
+- *X-Caliber:* it sometimes didn't close (3 of 8 times), also on the image from before this change. It read all waiting keys at once and the next one took the place of Esc. Repaired: 8 of 8. Only that game was run again after it
+- *Mistakes and time lost:* the first version asked again for every file, and left the `~` out of the name it showed; one build
+
+**31 Dec, 04:29. Settings > Programs, in main.** It lists what programs may always do and takes it back, also for programs that are running. In QEMU only.
+- *Tests:* 25 of 25 start-up checks, UEFI, permissions (asked, always, taken back, asked again), ring 3, documents, all 42 games and programs
+- *Next:* asking to read a folder. Only reading at first: a document a program writes could hold a button that runs in ring 0 when it is clicked
+
+**31 Dec, 04:10. Programs ask before they use the network, in main.** In QEMU only.
+- *In the source:* `#needs network "to fetch the forecast"`. The spelling was still open in the plan; this is the example from it
+- *The window:* don't allow (ready under Enter), once, or always. *Always* goes to `C:/etc/allowed.txt` with a checksum of every source of the program, so a changed program is asked again. After three times no it isn't asked again until it starts anew
+- *The firewall still decides where a program may go.* A yes makes no rule; the program is told why it can't connect
+- *Closed on the way:* saved settings are compiled into a program, and two programs could share a file of them, so one could have put code into another that is allowed more. Each program now has its own
+- *Left:* the dimmed screen behind the window, the page in the Control Panel, a person's files, administrators (with accounts)
+- *Tests:* 25 of 25 start-up checks, UEFI, compiler, documents, ring 3, the whole updater test, all 42 games and programs, and the new `tools/tests/allow_vm.py`
+- *Mistakes and time lost:* asking why a connection failed brought the question up a second time; X-Caliber broke because I used a letter that isn't allowed in file names; two includes without their full path cost one build. All repaired before the merge
+
+**31 Dec, 03:34. A mistake of mine from an hour ago, repaired in main.** The new mark for documents from files used the same bit as "Esc means Cancel" in three question windows. Those use only plain numbers, so nothing was seen to go wrong. Start-up checks, UEFI, documents and ring 3 passed again.
+- *Being built:* programs that ask for permission, with the network as the first thing to ask for (branch `claude/ring3`)
+
+**31 Dec, 03:24. Opening a document can't run code any more, in main.** In QEMU only.
+- *What was wrong, shown on the build before:* the values in a document's commands are Calico C, and ran in ring 0 as soon as the document was opened. TempleOS works that way
+- *Now:* in anything read from a file they can only be numbers, texts and colors. All 877 documents and sources that come with CalicOS open as before, none of their commands refused. What the system prints itself may still use names
+- *Still so:* a macro in a document runs in ring 0 when someone clicks it
+- *Tests:* 25 of 25 start-up checks, UEFI, the new `tools/tests/doc_vm.py`, ring 3, compiler, old computers' disks, all 42 games and programs
+- *Next:* a program says what it needs, and the system asks (11c)
+
+**31 Dec, 03:09. Ring 3 is in main: 36 of 37 games, and Eyes, Logic, Span, Strut and TimeClock.** Started from the Start menu, the menu of games or the file window. All in QEMU, nothing on the HP or the MacBook.
+- *New for programs there:* full color, saved scores, controls, typed answers, and a folder of their own for files (`~/Ring3/Files/NAME`). They reach no other files, except to read what lies beside their source. What they save opens as plain text
+- *Not there yet:* To The Front, because it compiles its computer players while it runs, and Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary. What is typed at the prompt is still ring 0
+- *Two holes found and closed:* a source could include any other source while it was compiled, even the SSH keys; and a command hidden in a source ran in ring 0 as soon as it was loaded for compiling. Both are in the test now
+- *Still open:* opening a stranger's document in the editor runs its hidden commands in ring 0, as in TempleOS. Shown with a test; the repair is written and works in a first try, and goes in after a full build
+- *Old mistakes found on the way:* KeepAway read through an empty pointer; a sprite in Titanium had two wrong bytes at its end (also in the original TempleOS); the compiler said nothing when a file called a function that is nowhere; a second click on the X now ends a program that doesn't listen
+- *Tests on one build:* 25 of 25 start-up checks, UEFI, all compiler and loader tests, storage (files), Recycle Bin, 27 ring 3 checks, all 42 games and programs
+- *Mistakes and time lost:* I had written "all 37 games" before they had all run; corrected. A full test was stopped halfway because the holes needed a compiler change. BlackDiamond seemed not to close: the test pressed Shift and Esc in the same instant and the game drops that, in ring 0 too
+
+**31 Dec, 01:40. Storage repairs, round 3, in main.** Codex wrote most of it; its last run was stopped by its own provider's safety filter, so I finished and tested it.
+- *Repaired:* a power cut while renaming can't lose the file; a gap in a file reads as zeros, not as old data; the updater keeps the old file if writing the new one fails; RedSea drives with a wrong map are refused; FAT12 entries across two sectors; partition chains that run in a circle no longer hang the start
+- *Note 22, second half:* a plain USB stick without a `System` folder is no longer taken as C. The old version never came up with one plugged in; now C is the inside disk and the stick is L
+- *Found while reviewing Codex's work:* it followed partition chains only forwards on the disk. Partitions made later in a gap would have vanished. Repaired, and in the test
+- *Tests, all passed:* 25 start-up checks, five storage tests, old computers' disks, last block, and the whole updater test
+- *Not repaired:* files that are open while their drive changes, writing into a damaged chain, long names beyond ASCII, two sticks at once
+- *In QEMU only,* not on the HP or the MacBook
+
+
+**31 Dec, 00:59. The first game runs in ring 3: Tic-Tac-Toe.** On the branch `claude/ring3`, in QEMU, its source unchanged. Not in main yet.
+- *What works:* it draws, prints coloured text, follows the mouse and takes clicks. Ctrl-Alt-C ends it and the prompt comes back. A program that reads the kernel's memory, runs in a circle or throws an error ends alone
+- *How:* the drawing functions are the system's own sources, compiled into the program. It draws in its own memory and hands the finished picture over; the system never calls into the program. Its text may hold colours but no other commands, because those could run code in the kernel. Compiling takes about 0.15 s
+- *The other games:* 17 of the 30 compile unchanged with the new library (sprites, physics, music, menus, several tasks, best scores); nine more wait for a compiler change that is being built. None of these has been run yet
+- *A hole found while doing this:* the compiler itself runs in the kernel, and a source can have parts that run while it is compiled. For ring 3 programs that is now refused; being built, not tested yet
+- *Also found:* the close button does nothing in a game that never reads keys, in ring 0 as well. A second click will end such a program
+- *Next:* run every game, then a full test before it goes into main
+
+**31 Dec, 00:23. Storage repairs, round 2, are in main.** Written by Codex, read and tested here, in QEMU.
+- *Damaged drives:* a folder or file whose chain runs in a circle is refused instead of being read for ever; a folder that contains itself no longer makes a search endless; sizes that can't be true are checked before memory is asked for; a FAT32 drive whose second table is switched off is read-only
+- *After an error* the program is back in the folder it was in, and the drive is free again
+- *Tests on one build with everything in main:* 25 of 25 start-up checks, UEFI, storage (files, power cuts, IDE, damaged drives), old disks, last block, Recycle Bin
+- *Left on the list:* files that another task deletes while they are open, a power cut while renaming, the updater's own writing, RedSea's map of used blocks, long names with letters beyond ASCII. Also note 22: a second stick, and a stick without a System folder taken as C
+- *Ring 3:* a compiled program and the kernel's own text, math and memory sources now go into one ring 3 program. Not run yet
+
+**31 Dec, 00:14. Storage repairs, round 1, and the compiler's division are in main.** All in QEMU, nothing on the HP or the MacBook yet.
+- *What was wrong, shown on the system from before:* cutting the power during a copy over an existing file often left it at 0 bytes or full of rubbish. A file could take the place of a folder with the same name. A long name crashed the program. An old IDE disk that failed to write wasn't noticed, and was never told to empty its cache
+- *Now:* a copy or save keeps the old file until the new one is complete. After 33 power cuts at different moments each file was the old or the new one, whole. IDE write errors are noticed and tried again. `A*.TXT` no longer also means a file named `A`
+- *Tests:* 25 of 25 start-up checks, UEFI, and storage (files, power cuts, IDE), last block, Recycle Bin. The new test is `tools/tests/storage_vm.py`
+- *Left out on purpose:* USB sticks are still not told to empty their cache, since asking can hang some sticks
+- *Time lost, about 20 minutes:* one storage check failed twice because of the test, not the code. A growing folder landed between the files that were meant to lie side by side
+- *Calico C 0.12:* `-7/4` now gives -1 like other divisions, instead of -2. Every compiler and UEFI test passed (m4 to m7, ccfix)
+- *Codex's second round:* nested drive locks, damaged FAT32 and RedSea drives, folders that contain themselves. Read through, now being built
+- *Ring 3, first finding:* ordinary programs keep addresses in 32 bits in only two places, strings and `switch` tables. If a program is loaded in the top 2 GB of its own address space, only `switch` needs a change in the compiler
+
+**30 Dec, 23:53. Steve: finish the core OS first.** The storage check has started. The music build is merged: 25 of 25 start-up checks, UEFI, and its own music, disk and sound tests, all in QEMU. Not heard on a real machine.
+- *Found by reading, not repaired yet:* old IDE disks: a failed write goes unnoticed, and the disk is never told to empty its own cache. USB sticks: never told either. After a failed write our cache can show what isn't on the disk. Copying over an existing file deletes the old one first, and a copy that fails leaves a file of full size with rubbish in it
+- *Found to be right:* saving a whole file on FAT32 keeps the old one until the new one is complete, also when the disk is full; SATA and NVMe empty their cache after every write
+- *The notes page is no longer watched all the time* (Steve). It is read between steps
+
+**30 Dec, 23:50. Steve: the Atari work goes to the back.** What is done stays. SpartaDOS disks (by Codex) were already finished and go in with the music player. Everything was stopped for a few minutes on Steve's word, then the rest went on.
+- *Kept for later on the ThinkStation, `~/samples`, not in the repository:* over 1,300 real Atari disks from user groups, and 34 MOD songs. The comparison with the real disks was started and stopped, so there is no result yet
+- *Codex's check of the music player:* about a dozen real mistakes, nearly all repaired
+
+**30 Dec, 23:43. Merged: game controllers and the old computers' themes** (note 21).
+- *Checked:* two-stage build, 25 of 25 start-up checks, UEFI. A new test, `tools/tests/pad_vm.py`, moves a pretended controller and compares what programs see: right behind xHCI, UHCI, OHCI and EHCI
+- *Not tried:* a real controller, and the MacBook's keyboard and trackpad with this version. The USB code changed, so on the MacBook it goes in as a one-time try first
+- *Found by Codex, repair being tested:* every file saved got up to 511 bytes of other memory after its end on the disk. Inherited from TempleOS
+- *Found in the compiler, not repaired yet:* dividing a negative number by a constant power of two rounds down, by a variable toward zero (-5/2 is -3 or -2)
+
+**30 Dec, 23:36. The music player plays; two jobs to Codex.**
+- *Checked:* five songs made at random, with every effect, played by our Calico C and by a second version in Python: every sample equal. 300 damaged songs: no crash, no memory lost. The sound recorded from QEMU's sound card was equal too, with another window open meanwhile. Both versions come from the same description, so a real song still has to be heard
+- *Changed on the way:* in "Choose a folder" and "Choose a file", Enter now chooses and Esc cancels. Before, Esc chose
+- *Time lost:* the new controller test saw nothing for a while. My own mistake: `pi` is the number pi in Calico C, so it can't be a variable's name
+- *The session restarted at 23:33.* Nothing lost. The SQLite test went on by itself; its agent has been told to go on
+
+**30 Dec, 23:15. Merged: files from Atari disks.** 25 of 25 start-up checks, UEFI, and its own test on the finished image. In QEMU only.
+
+**30 Dec, 23:08. Files from Atari disks work in QEMU** (note 20). Open an `.atr` in Files and it shows what is on it; one click copies everything to Documents, or every disk in the folder. Text and BASIC programs also get a copy that can be read today. The full build is running.
+- *Tested with disks made by the test itself:* single, enhanced and double density, MyDOS folders, damage: every byte right. 400 disks and 1,200 BASIC programs damaged at random: no crash, no memory lost
+- *Not tested with a real disk.* The test's disks come from the same description as the reader, so a misunderstanding would not show. Steve's own images decide
+- *An outside check was not possible:* I had wanted to compare with two existing Atari tools. Building downloaded programs here was refused by the permission system, so they were removed unused
+- *Not yet:* SpartaDOS disks (it says so), and the Modules page
+- *Fault of tonight, repaired in the same build:* after a new program, the development window's file list could jump one folder up
+
+**30 Dec, 22:50. Merged: sound in pieces, and HD Audio plays in QEMU.** 25 of 25 start-up checks, UEFI, and the sound test on four cards.
+
+**30 Dec, 22:42. Merged: files at the left, output below the code.** 25 of 25 start-up checks, UEFI, and both games' tests. In QEMU only. Of note 17 only one thing is left: a program that loops forever still stops the system, until ring 3.
+
+**30 Dec, 22:42. First part of the music player: a program can hand over sound in pieces while it plays.** A new test records what the sound card gets: 200,000 samples, every one there and in order, on AC97, ES1370, HD Audio and virtio. The full build is next.
+- *Fault found by it:* HD Audio never played in QEMU, though our lists said "Found". The driver didn't clear a flag that QEMU's card waits for. Repaired. The HP and the MacBook have HD Audio too, but whether they had this problem isn't known
+- *Choice:* our own MOD player instead of a translation of Micromod. The format is small, and borrowed C is paused
+- *A slip of mine:* a branch name was taken, so an edit landed in the main checkout. Moved before anything was committed
+
+**30 Dec, 22:35. Merged: unsaved text kept aside, Ctrl+Z is Undo** (development window). 25 of 25 start-up checks and UEFI. In QEMU only.
+
+**30 Dec, 22:35. Files at the left and output below the code work in pictures** (note 17). They are attached to the window: they move, hide, and close with it, and give their room back when closed. A program that draws gets a tab of its own. The full build is running.
+- *Fault found by trying it:* closing the window left a waiting program behind. Its tab is now ended
+
+**30 Dec, 22:28. Merged: reports in plain words** (note 19). 25 of 25 start-up checks and UEFI. In QEMU only.
+- *Processors and drives, Memory, USB devices* say what there is: the processor's name, each disk with its drives and sizes, who uses most memory, "Keyboard", "Mouse", a stick's name. The old report is folded under **Details**, and the old commands work as before in a terminal
+- *No text cursor* in reports any more
+- *Fault found by trying it:* folded parts couldn't be opened in these windows at all, by click or key. Repaired
+- *Time lost, about 5 minutes:* a build I stopped had left its virtual machine running, which held up the next build
+
+**30 Dec, 22:27. Development window: unsaved text survives a power cut.** Kept aside every minute, offered at the next start. Seen in QEMU by cutting the power. Ctrl+Z is Undo there now. The real build is running.
+- *Fault found by trying it:* the first version wrote "Make Directory" into the middle of the user's program. Repaired before any build
+
+**30 Dec, 22:08. Merged: the development window.** 25 of 25 start-up checks, UEFI, and both games' tests. In QEMU only.
+
+**30 Dec, 22:02. The development window works in pictures** (note 17). Start > Development. New program with an example, F5 runs it in an Output tab, a mistake is a link to its line, and the open files come back next time.
+- *A crash ends only the program* that crashed, with a line in red; the other tabs go on. That took a small change in the kernel's crash handler, and holds for programs run from this window only
+- *Closing any editor window with unsaved text now asks first.* Until now the X dropped it without a word
+- *Not solved:* a program that loops forever without waiting still stops the whole system. That needs ring 3
+- *Not yet:* files at the left, code and output side by side, the usual keys
+
+**30 Dec, 21:57. Merged: tabs in the standard window.** 25 of 25 start-up checks and UEFI. The Terminal has them: + opens another, x closes one, Ctrl+Tab goes to the next.
+- *Corrected:* the entry of 21:45 said a crash in one tab leaves the others alone. Tried, and wrong: a real crash (a forbidden memory access) stops everything in the debugger. Only ordinary errors stay in their tab
+
+**30 Dec, 21:51. Merged: start-up menu, desktop cat, eyes, USB eject, battery.** 25 of 25 start-up checks and UEFI for all of it together, and both games' tests. In QEMU only.
+- *Loader:* M4 51 of 51, M5 134 of 134, M6 141 of 141, starts from SATA, NVMe and USB, and the choice between two systems
+- *Installer:* installs to an empty NVMe and an empty SATA disk, and both start alone. First try of it since "press a key" went away
+- *USB stick:* its icon writes what is left and lets go of the drives, then says it can come out. Tried with a virtual stick. The stick CalicOS runs from has no icon
+- *Battery:* asks Apple's own controller chip, so only on Macs. The way of asking works with QEMU's copy of that chip; the battery's numbers were made up. **Not tried on the MacBook.** Other laptops need ACPI, a large job
+- *Desktop cat:* off until chosen in Control Panel. No purring sound yet
+- *Time lost, about 10 minutes:* the installer test waited for a terminal that Enter no longer opens on the new desktop
+
+**30 Dec, 21:45. Tabs work** (note 17). Each tab is a task of its own in a shared window: one that ends or crashes leaves the others alone. Open with +, close with x, Ctrl+Tab. Seen in pictures; the real build is running.
+
+**30 Dec, 21:31. Merged: Solitaire.** 25 of 25 start-up checks and UEFI. CalicOS checks 1.89 million things about its rules by itself, 0 wrong. Dragging, undo, a new game and the winning animation were seen in pictures.
+
+**30 Dec, 21:31. The start-up menu waits for its last loader tests.** The build and all checks pass. Four older loader tests still waited for the menu as text and reported "no menu"; they now recognize the drawn one too. Starts from SATA, USB and NVMe pass since then.
+- *A mistake of mine:* I had not run these older tests until after calling the menu finished
+
+**30 Dec, 21:29. Written: the cat, the eyes, the USB stick icon.** The cat sits, sleeps, runs, climbs windows and falls off when one closes; it is off until chosen. The eyes are also a short example program. The stick's icon writes what is left, then says when it can come out. Pictures from QEMU only so far.
+
+**30 Dec, 21:18. Merged: Minesweeper, and report windows without PRESS A KEY.** 25 of 25 start-up checks and UEFI. Minesweeper is in Start > Programs: three sizes, a flag with the right button, best times, and a cat that reacts.
+- *Tested by playing:* CalicOS plays 900 games by itself and checks about 480,000 things, `tools/tests/games_vm.py`
+- *Time lost, about 10 minutes:* the test was started before the settings were loaded. The compiler calls an unknown name "Invalid lval", which hides the reason. The test now shows the system messages when it fails
+
+**30 Dec, 21:06. Merged: VMware's free mouse pointer.** The pointer goes in and out of the virtual machine's window without being caught. QEMU has the same device: the pointer lands exactly where it should, and click, right click and double click work. 25 of 25 and UEFI. Not tried in VMware itself. A real computer is never asked for it.
+
+**30 Dec, 21:17. The start-up menu's loader passes all 51 cases** of the comparison with the old C loader. Large letters on the cats' background, arrow keys, a visible countdown, and an orange bar that fills in the time the last start took. The last full build is running.
+- *Found on the way:* the black strip above the cats was the kernel clearing the memory of an old VGA screen. Gone
+- *Learned:* a `switch` can't be used in UEFI programs. The compiler refused without a reason; it now says why
+- *Time lost, about 8 minutes:* that comparison waited for the old menu and ran into its time limit. It now compares the text menu, and runs three cases at once
+
+**30 Dec, 20:49. Merged: the taskbar on any side.** 25 of 25 start-up checks and UEFI; with pictures of all four sides, full-size windows, menus, the lock and a restart. In QEMU at 640x480 only.
+- *One place says what is free* (`WinAreaTop`, `Bot`, `Left`, `Right`), so nothing works it out for itself
+- *Not done:* on a small screen the panels of CalicOS Tools and the Personal Menu can lie over a bar at the right. Not tried on a large screen
+- *Time lost:* two builds failed because a name was used before its definition. New `~/quickimg.sh` puts changed start-up sources into a finished image in seconds, so such mistakes show before the five-minute build
+
+**30 Dec, 20:35. Merged: small icons beside the clock.** Speaker with a volume slider and mute, and the wired network. 25 of 25 start-up checks and UEFI, with pictures: with sound, network, a pulled cable, both and neither. In QEMU only.
+- *Room for eight.* A part of the system adds its own icon (`Settings/Tray.HC`), and it shows only while that part works
+- *Repaired on the way:* the network report no longer knew whether the cable was in
+- *Not tried:* the wheel over the speaker, and whether sound really stops when muted (QEMU has no loudspeaker here)
+- *Loader for the MacBook:* the new one also starts a system as old as the one on the MacBook's stick (QEMU)
+
+**30 Dec, 20:30. MacBook: clicks work; no cats at start-up** (Steve). The loader draws the cats, and the MacBook's is from 28 Dec 05:14, before the picture was added on 29 Dec. **Update now** needs the new loader as well. If a new loader fails, the MacBook doesn't start, so it gets tried from a stick first.
+- *A mistake caught before it ran:* the next trackpad version would have cut the keyboard's messages short and killed the keyboard
+
+**30 Dec, 20:28. The MacBook's pointer moves again.** New kernel installed with Steve's second yes, restarted 20:27. The pointer moved across the screen while Steve tried it. 25 of 25 start-up checks and UEFI in QEMU, which has no such trackpad. In main.
+- *The cause was right:* a message was waiting on the mouse channel. Read now, and the movements come from there
+- *Not solved:* the switch to touch mode still has no effect, even with nothing waiting. After five tries the pad stays a plain mouse: moving and pressing, no two-finger scrolling
+- *Going back:* `C:/KernelMain.BIN.C` is the kernel from before this repair
+
+**30 Dec, 20:21. The MacBook is updated; its trackpad is not repaired.** Steve said yes at 20:03.
+- *Update:* old system copied to `C:/Backup-30Dec` and compared (1,049 files), 868 new files written and read back right, one restart into the new kernel as a try, up again in 20 seconds. Rehearsed in QEMU first: today's version starts with the older loader too
+- *Steve:* "desktop updated but the mouse is still locked, kb works"
+- *The repair of 19:10 was not enough.* The log shows five switches to touch mode, all accepted, all without effect: the pad goes on sending 8-byte mouse messages. One was read from memory: `02 01 00 00`, a click without movement
+- *Probable cause:* the pad has a second channel for mouse messages. After our switch nobody reads that one, so a message is left waiting there, and a pad with a waiting message ignores the switch. *New repair,* branch `claude/trackpad2`: read both channels, so the pointer moves in either mode. Not proven until it runs on the MacBook
+- *Time lost:* the package tool didn't know the disk mark of a stick image; and I put unpacked files on the rehearsal disk under packed names, so its first start failed
+
+**30 Dec, 20:00. Merged: themes, and the updater.** With both in one build: 25 of 25 start-up checks, UEFI start-up, and the updater's whole test (a false key refused, A to B, B to A, Go back, every file compared). All in QEMU.
+- *Updater, not done:* BIOS start-up, power cuts during a whole update, new files in the root of C. The HP and the MacBook need the new loader once first
+- *SQLite step 12 repeated here* with other random numbers: 0 differences in about 80,000 result lines, and a deliberate mistake was noticed
+
+**30 Dec, 19:39. Merged: compile errors are noticed.** A start-up part that doesn't compile was silently missing. The compiler now writes file and line to the system log (Start > System > Messages), and a new start-up check fails on it. 25 of 25 pass.
+- *Themes, seen in pictures:* Hot Dog Stand, Fluorescent, LCD Reversed. Use and Go back work at once. The first build had red file names on red, a page too wide for 640 dots, and a name question that only took Esc; all three repaired. 30 frames a second at 1920x1080, as before
+- *Themes, limits:* the inside of Hardware, Sound, Network and Firewall keeps its own colors where it draws them itself. No picture as background yet
+- *Date under the clock (note 8):* looked at on 1920x1080, fine
+- *Updater:* about 3 minutes for an update in QEMU, which fetches a few files and copies the rest
+
+**30 Dec, 19:17. Themes written, first build running.** Nothing tried yet.
+- *How:* one table with the 21 colors. Windows, menus, desktop, Start menu, Files, the Control Panel and Display ask it, in full color. Text windows have only 16 colors, so they take the nearest two
+- *Settings > Themes:* list, sample desktop, Use, Go back, click a part and pick a color, save under your own name. Still to do: patterns, pictures
+- *Updater:* its last test stopped after 23 seconds. My test had started two updates at once and took the second one's refusal for a failure. Repaired, running again
+
+**30 Dec, 19:10. Merged: My Computer, Recycle Bin, Esc, trackpad.** 24 of 24 start-up checks and UEFI start-up pass, in QEMU.
+- *Recycle Bin:* 21 checks of its functions pass (`tools/tests/bin_vm.py`). Every disk write of a deletion was replayed: the file was always complete in its old place or in the bin. In between it has both names; the next start then removes the one in the bin. Drives that aren't FAT have no bin: Files says so and asks
+- *Esc deleted:* at OKAY/CANCEL and YES/NO, Esc chose the first button, so Esc at "Delete for good?" deleted the file. Found in a picture of a test. Esc now means Cancel there and at Move/Copy after dragging. Enter still chooses the marked button
+- *Trackpad:* Apple's pads ignore the switch to touch mode while they still have a mouse message to deliver. The MacBook's one 8-byte message fits. Linux repaired the same fault in 2026 (https://lkml.org/lkml/2026/2/13/374). Ours now goes by way of mouse mode, and again when mouse messages come. Not proven on the MacBook
+- *Updater:* two more faults found by its test: it stood on a drive letter it had just given back, and its last check read memory instead of the disk. Then my repair didn't compile, and the start-up checks didn't notice. A check for that is still to be written. Being tested again
+- *Mistakes and time lost:* the bin's first build refused every file (a kernel function looked up the wrong way), one build. The start-up checks failed once because they opened the Terminal icon, which is gone on purpose. Two updater tests, about 15 minutes, to the compile error
+
+**30 Dec, 18:44. Merged: memory, taskbar, cats.** 24 of 24 start-up checks, UEFI start-up and the new memory test pass with all three together, in QEMU. Not yet on the HP or the MacBook.
+- *Memory:* 503 MB instead of 153 MB with the HP's two holes, with 4 GB and 16 GB. The holes stay untouched. Safe mode keeps its 128 MB limit
+- *Taskbar:* CalicOS Tools has a button only while it is open. The date is under the time, the bar is 40 pixels high instead of 30, and a click on the clock opens Date and time. Seen at 640x480. Not looked at on a large screen
+- *Cats:* the planning chat's two-line repair (`fix/cats-stay`). A start-up that fails wasn't tried
+- *Recycle Bin:* a "move" in CalicOS has always been a copy and a delete. The bin needs a real rename, so the kernel gets one, made so that a power cut can't lose the file. Being tested with cut power next
+
+**30 Dec, 18:24. The updater, the HP's memory, and two mice.** Nothing of this is merged yet.
+- *Updater:* a wrongly signed update is refused and nothing changes. A real one fills the second system, about 6 minutes in QEMU. It then stopped at the kernel, and the old system stayed in use: installers change the disk's mark wherever they see it, so they had changed it inside the updater's own source too. Repaired, not tested again yet
+- *Time lost on it:* four runs, about 25 minutes, to mistakes in my test: a key kept in the repository, the network asked for before it was loaded, a file spoiled that the running desktop needs, and too short a limit
+- *HP memory:* the planning chat's cause is right. A new test (`tools/tests/mem_vm.py`) puts the HP's two holes in the memory map. The old kernel gets 153 MB of 4 GB there, and of 16 GB. The repair is written and being built. The 512 MB limit stays for now
+- *Found on the way:* a request for memory over about 1 MB is rounded up to the next power of two (from TempleOS). The 37 MB package that failed on the HP this afternoon needed 64 MB in one piece. Not changed yet
+- *HP mouse:* works. Recorded while Steve moved it at 17:54: every movement arrived. Before that none had come since the start at about 17:00, so probably nobody had touched it. I first called it the same fault as the Mac's, and once read the wrong USB controller; both were wrong
+- *MacBook trackpad:* found at start-up, one short message, then nothing. Whether anyone moved a finger while it was recorded isn't known. Not repaired
+
+**30 Dec, about 17:50. Why the HP has so little memory free. Traced in the source by the planning chat, not tested.** It isn't the disk.
+- *The cause:* `BlkPoolsInit` (`Kernel/Mem/BlkPool.HC`) uses only the one usable piece of memory that holds the 16 MB mark, and never more than 512 MB. On the HP that piece ends at 0x0A200000 (162 MB), where the firmware keeps a small ACPI area (Linux's list in `docs/hp-hardware/nic-dmesg-iomem.txt`). So CalicOS gets 16 MB to 162 MB, about 146 MB, and none of the rest
+- *The next usable piece is right behind it:* 0x0B020000 to 0x4968BFFF, about 998 MB
+- *What to do:* let `total` run to the limit and leave the holes to the loop below it, which already takes only usable pieces. Then raise the 512 MB limit in steps. Find out first why the limit was made: something may still assume one unbroken piece, such as the page tables, the swap of low memory, or code that must stay below 2 GB
+- *Test:* QEMU with a memory hole at 162 MB, 4 GB and 16 GB, safe mode, and the same for BIOS. Then the HP, as a try. The MacBook has another map: look at what it gets as well
+- *Also:* show used, usable and installed memory in Start > System, so this is seen the next time
+
+**30 Dec, 17:43. A new version can now be tried and goes back by itself.** Merged, for UEFI and BIOS start-up. Nothing uses it until the updater exists.
+- *Four whole tries in QEMU, all right:* a good new system reports in after two minutes, stays and starts again; with the power cut during the try, the old one comes back; one with a broken desktop restarts into the old one by itself, after about two and a half minutes. With UEFI and with BIOS
+- *Also passed:* 16 loader cases, 27 BIOS cases, 24 start-up checks, and all older loader tests (134, 141, 51 and 11). 13 of the 141 had failed first, because the loader now checks that the watchdog really runs. The test expects that now
+- *The random hangs explained:* QEMU 11.2 on this PC sometimes misses that a disk read has finished. My two earlier explanations, the firmware and the PC's slow disk, were wrong. The test nudges QEMU now; without that 7 of 16 starts stood still, with it none
+- *Not tested:* real hardware, the watchdog during a try (QEMU has none of AMD's), and two maps for BIOS that can share a sector on some disks
+- *The BIOS part:* Codex wrote it, I reviewed and tested it
+
+**30 Dec, 17:15. Background tasks no longer print over the desktop.** Steve saw "Make Directory" lines on the MacBook during its update.
+- *The cause:* the kernel took every task without a window for the text screen of the start-up, so one line from it covered the whole desktop
+- *Now* such lines go to the system log (Start > System > Messages), whole lines, even when two tasks print at once. The debugger still uses the screen
+- *Checked:* reproduced before, gone after; 24 of 24 start-up checks and UEFI; its own test, `tools/tests/BgLogT.HC`
+
+**30 Dec, 17:05. The HP and the MacBook run today's version** from their own disks, and both came back after a normal restart, in about 20 seconds.
+- *Memory on the HP opens* on the repaired version, started from the SanDisk (Steve). That crash is closed, this time on the right version
+- *The HP was finished from the stick:* 857 files written to its own disk and read back. *The MacBook:* 859 files. No wrong ones
+- *Why the HP crashed is not proven.* It had deleted 54 old files and stopped before fetching the first part. The likely reason is memory: only a few MB were free after the backup. The text on its screen wasn't written down
+- *Changed for the MacBook:* write first, delete old files last
+- *Not updated:* the start-up loaders, on both; the dictionary for word completion, on the HP
+- *Seen again:* a connection to either machine sometimes takes several tries. Not looked into yet
+- *Lesson for the Update button:* it must need little memory, delete last, and the HP has only about 37 MB free
+
+**30 Dec, 16:52. Updating the HP and the MacBook over the network, asked for by Steve: the HP froze halfway.**
+- *The way:* one checked package over the network, a compared copy of the old system, write every file and read it back, then the new kernel as a try. Settings in `C:/etc` aren't touched
+- *The rehearsal worked,* on two QEMU machines with the same old version: 857 and 859 files right, restarted into the new version, desktop and SSH up, no errors in the log
+- *HP:* 961 old files backed up and compared. Then it stopped answering just after the write step began, before the first new part was fetched. That step starts by deleting files the new version doesn't have, so its old system may be incomplete
+- *My decision, and its price:* I had stopped the watchdog for the writing, so that it couldn't restart the machine halfway. So now nothing restarts it
+- *Found on the way:* the HP has about 37 MB of memory free, in pieces. The package is sent in parts there, and the 26 MB dictionary for word completion stays the old one for now
+
+**30 Dec, 16:30. The Memory crash on the HP is still open.** I closed it at 16:19 on Steve's report without checking the version: the HP had been running the one of 28 Dec from its own disk since about 02:20.
+
+**30 Dec, 16:12. The start-up loader for safe updates passes its 16 cases** in QEMU: old computers without a record, a damaged or half-written record, a missing kernel, a read-only stick, a second disk with a record of its own. Codex wrote it, up to its usage limit; I reviewed, repaired and ran it. Not merged yet.
+- *Added by me:* on a computer whose firmware gives no picture data, the kernel can't be told which system was chosen, so the loader always takes the old one there
+- *The whole try, loader and kernel together, failed twice, through my mistakes:* the test disk was marked as a USB stick, the watcher program didn't compile, and the test's marker line came after the desktop, where it never ran. Repaired, running again
+- *QEMU's own UEFI firmware hangs in about one start of five* (7 of 36), before our loader is even loaded. The test now resets those starts and says so. Some earlier unexplained test failures may have been this
+- *Time lost:* about 45 minutes
+
+**30 Dec, 15:27. The power-cut run is complete:** every moment of a full system copy, 10,983 in all, with the repaired write order. No folder without a start, no link to free space, no damaged file table. What can stay behind: lost space, the two copies of the file table differing for a moment, a piece of a file name. In QEMU, SATA.
+
+**30 Dec, 15:20. Folder repairs and the record for safe updates merged.** 24 of 24 start-up checks and UEFI.
+- *Power cuts during a full system copy, repeated:* up to write 8,032 every moment, and 2,746 moments on a disk that loses unfinished writes. Neither fault came back. The rest of the full run is still to do: it hit my time limit
+- *Codex's repair was too large:* it wrote every growing file along a new way. Three small changes were enough
+- *The record* says which of two systems starts. The Calico C code and a Python version gave the same answers in 3,000 cases, damaged and half-written records included. No computer uses it yet
+- *Changed from Codex's version:* power lost during the very first write sent the computer to the rescue copy; now it starts as usual
+
+**30 Dec, 14:40. The SanDisk is written with today's version** (2bdb34d) and reads back the same. Before that, its image passed 24 of 24 start-up checks and UEFI in QEMU. It has the older loader written in C, because the new one hasn't run on real hardware yet.
+
+**30 Dec, 14:32. Steve's decisions:** safe updates use [two folders on C](../UPDATE-SWAP.md); the SanDisk may be erased and written with today's version.
+
+**30 Dec, 14:32. Saving and reading files is faster.** Whole files went to the disk one cluster at a time; now up to 64 KB at once. 4 MB on a SATA disk in QEMU: 11 seconds instead of more than 22 (I stopped waiting). Checked from outside CalicOS: every byte right, file system in order. 24 of 24 start-up checks and UEFI. 11 seconds is still slow: to be looked at.
+
+**30 Dec, 14:29. What a power cut does to C, measured: 4,166 cuts.** Codex wrote the tool (`tools/tests/power_cut.py`). It records every write CalicOS makes in QEMU and rebuilds the disk as it was at any moment; a checker then looks at C.
+- *Saving, replacing and deleting files (1,865 cuts):* no file damaged
+- *Copying the whole system folder (2,301 cuts):* everything damaged was in the unfinished copy
+- *So the advice for safe updates changes:* two folders on C instead of two partitions, and nobody has to install again
+- *Two real faults found:* a new folder is listed before its contents are written, and a growing folder can be linked to space that isn't reserved yet
+- *Also found:* whole files are read and written one cluster at a time. Being changed to up to 64 KB
+- *Also found:* a fresh image has 8 lost clusters (16 KB) from the build. Harmless
+- *Time lost:* my checker called the start code in the boot sector a fault, so two full runs were useless. I should have stopped when the untouched image failed
+
+**30 Dec, 14:10. Safe updates: the first design is dropped, before any code.** Codex reviewed it and I checked its main points in the source. The idea was to rename the new system into place. But CalicOS can't rename a folder, the UEFI loader reads its kernel from another partition, and without the system folder the repair code can't run. The [new design](../UPDATE-SWAP.md) keeps two systems side by side, and a small record says which one starts.
+
+**30 Dec, 14:05. Installer repairs merged.** Tested in QEMU on a 40 GB disk with a Windows-style layout:
+
+| | Installer until today | Repaired |
+|---|---|---|
+| Old Windows partition table | both copies left on the disk | both gone |
+| Shown before YES | "Everything on that disk will be erased" | model, serial number, what is on it |
+| NVMe disk starts on its own | not tested | UEFI and BIOS |
+| SATA disk starts on its own | not tested | UEFI |
+| Two NVMe disks | not tested | refuses |
+| A block that can't be written, in a file or in the file table | not tested | stops and says so |
+
+- *The files on the new disk* are the same as on the stick: 875 on C, 865 on D. The old installer said 1885, because it counted folders too
+- *The version merged:* 24 of 24 start-up checks and all 51 loader cases. The compiler, UEFI, M5, M6 and M7 tests ran on the build before it, which differs only in the spaces after a disk's name and in a test
+- *Not tested:* real hardware; a stick swapped while "Format?" is on the screen; the older disk tools' repairs (old ATA partitioner, letters after deleting a partition, a second disk's boot menu) beyond compiling and the normal tests
+- *Left over:* the "Zeroing" bar stays on the screen when formatting fails
+- *A wrong alarm of mine:* the first bad-block test hit a block that nothing used, so "Installed" was right
+
+**30 Dec, 13:43. Codex's repairs to the older disk tools are in the installer branch; the full test ran on both together.** Start-up checks 24 of 24, compiler, UEFI, M5 134, M6 141, M7 11: all passed. M4: 48 of 51.
+- *The three that failed* were the ones about the start entry in the PC's firmware, two of them new. The test demands that our loader does exactly what the old C loader did, and here it is meant to do better. The test now allows that and checks that another system's entry isn't written to. Those three pass
+- *The fault itself:* the loader always took number 0080 in the firmware's list, even if it was another system's. Now it uses its own entry again or takes a free number
+- *Codex's version of that repair was not used:* it also changed how the MacBook starts, which can't be tested now. A smaller one leaves the MacBook's way as it was
+- *Installer, seen in QEMU:* with two NVMe disks it refuses; with one it shows model, serial number and the Windows partitions before asking for YES
+- *Time lost:* the first comparison used an image too old to start properly, and my test script took a pause in the copying for the end and switched the computer off halfway
+
+**30 Dec, 13:21. Codex reviewed the installer and the disk tools: 21 findings it calls certain, 6 of them critical.** I checked five of the critical ones in the source: they are real. Repairs written, not yet tested:
+- *An old Windows partition table stayed on the disk,* main copy and backup: the NVMe installer erased the first block only
+- *With two NVMe disks* nobody could tell which one would be erased. Now: refused. The disk's model, serial number and present contents are shown before the question
+- *A stick swapped while "Format?" was on the screen:* the new stick was formatted
+- *The older raw copy command* (`NvInstall`) could overwrite the disk CalicOS was running from, without asking
+- *A damaged file system could claim to be larger than its partition,* and a format would then run into the next one
+- *"Installed" was reported* although files had failed to copy
+- *Not seen by our tests,* because those always installed onto empty disks
+
+**30 Dec, 13:13. USB repairs merged, tested with a stick that misbehaves on purpose.** Codex wrote the stick (`tools/tests/usb_fault_stick.py`): 12 faults, such as half the data, a wrong status, no answer for 5 seconds, or pulled out halfway. On the HP's controller type:
+
+| | Before | Now |
+|---|---|---|
+| Every byte right | 2 | 11 |
+| The program gets an error | 6 | 1 (pulled out: as it should) |
+| Wrong data, reported as success | 3 | 0 |
+| The program dies without a message | 1 | 0 |
+
+- *The same 12 on the MacBook's two controller types:* all right. Large transfers on all four types: all right
+- *Also:* 24 of 24 start-up checks, UEFI, ring 3 tests, 21 times in and out
+- *Two more faults found on the way:* the start log is written every 10 seconds, and a stick pulled out at that moment stopped the whole system in the debugger. And an error while a drive was being removed repeated itself without end
+- *A test that was too kind:* it read the file back from CalicOS's own cache, so a damaged block on the stick went unnoticed. It now checks the stick itself
+- *Not tested:* real hardware; the ring 3 repair (a program ended at the very moment it finishes) has no test of its own
+- *Noticed:* a stick with small clusters is read one block at a time, which is slow on the older controllers (9 seconds for 1.5 MB in QEMU, against 0.2 with large clusters)
+
+**30 Dec, 12:38. The About page shows the build** ("CalicOS V0.1.0, build ..."), and a check makes sure every file with the version number says the same. Merged after 24 of 24 checks and UEFI, in QEMU.
+
+**30 Dec, 12:38. Codex reviewed ring 3 and the USB disk driver: 19 findings, 10 of them certain.** I checked the serious ones in the source. The repairs are written, not yet tested:
+- *Wrong data taken for good:* if a stick sent less than asked and still reported success, the rest came from an earlier read
+- *After a timeout,* the late answer could be taken for the answer to the next command. The disk and the driver could also stay out of step; now the driver resets the connection
+- *Unplugging:* the controller's places (16 at most) and about 130 KB of memory were not always given back
+- *Older controllers (MacBook):* after a short packet, the disk's status could land in the data. Codex had this one the wrong way round, but the fault is there
+- *Ring 3:* a program ended from outside at the very moment it finished could leave its caller waiting for ever
+- *Left alone:* the page tables stay those of the last ring 3 program until the next one runs. That works, because the kernel's part is the same in all of them, but docs/PROTECTION.md says otherwise
+
+**30 Dec, 12:31. Calico C 0.9 and the repairs after Codex's reviews merged.** Compiler: 22 of 22 checks, UEFI, M4 49, M5 134, M6 141, M7, and the compiler built by itself is the same file. The repairs: their own full build, 22 of 22 and UEFI.
+- *Two new start-up checks,* now 24: a failed read of the FAT, and `%` in file names. Both fail on the system without the repairs
+- *A test that proved nothing, caught in time:* my first version of the FAT check passed on the faulty system too, because it compared two empty places
+- *Tried by hand in QEMU:* keys typed right after Ctrl-X. *Not tried:* F1 in a second program, renaming on a RedSea disk, a question taller than the screen
+- *For SQLite:* its branch calls its own language changes 0.7 and 0.8; they become 0.10 and 0.11 when main goes in
+
+**30 Dec, 12:24. A line for each of the 854 files that says what it is, merged** (9b, written by Codex). For the update window. They are in one file, `tools/update_notes.json`, not at the top of each source file as first planned.
+- *Checked by Claude:* about 90 lines read, the doubtful ones compared with the file; two corrected. The rest is unread
+
+**30 Dec, 12:17. Codex reviewed today's window code and the file system: repaired, in the full test.**
+- *Kernel:* after a failed read of the FAT, the old block passed for the new one, so clusters in use could be given out again
+- *Kernel:* a `%` in a file name was taken as a formatting command: `a%%b` became `a%b`
+- *Files:* keys typed right after Ctrl-X were lost (my change of this morning). Changing only the capitals of a name was refused on RedSea disks
+- *Also:* F1 in a second program within a second did nothing; Ctrl-Alt-L read memory of a task that didn't exist; a question taller than the screen could not be moved
+- *Left alone:* two possible races, which need several processors drawing at once
+
+**30 Dec, 12:14. Calico C 0.9 grew after a review by Codex, and is in the full test again.** The first version had passed every test, with these holes left:
+- *Wrong code:* `x=*p==7` with the pointer in R12 or R13. I had written that R13 was right; it wasn't. The new test hangs the old compiler for both registers
+- *Wrong code in the assembler:* `[R12+RCX]` lost its first register
+- *Also repaired:* `++*p` and `--*p`; and `++!*p`, which means nothing, is refused now
+- *Lesson:* passing tests said nothing about the compares, because no test had one used as a value
+
+**30 Dec, 12:14. The tool that packs updates merged** (`tools/make_update.py`, first step of 9b, written by Codex). It turns a finished build into a signed update with only the changed files.
+- *Checked by Claude:* its 8 tests; two real builds, where 5 of 854 files travel (680 KB instead of 33 MB); the same input gives the same bytes; a damaged file and an image with keys are refused
+- *Left in this step:* the version in the system and on the About page, and the "what it is" line, which all 854 files lack
+
+**30 Dec, 11:55. Calico C: a pointer in register R12 repaired, in the full test.** Every use of one went to a wrong address; the new test hung the system with the old compiler. R13, which I had suspected too, was right.
+- *Found by the new test:* `++*p` and `--*p` move the pointer instead of changing the value, as in the original TempleOS compiler. Not repaired yet. SQLite's converter already avoids it
+- *A hole in our tests:* the compiler test said "all passed" when it had stopped halfway. It now has to reach its last line
+
+**30 Dec, 11:55. The second font merged.** 22 of 22 checks, UEFI tests.
+- *Not tried:* the HP and the MacBook
+
+**30 Dec, 11:49. A second font for the larger text: written, in the full test.** Calico Light, drawn for CalicOS, with thin strokes. Tools > Light Letters Everywhere switches every window at once and is kept after a restart (tried in QEMU). One choice for the whole screen: a cell of the text layer has no bit left for a font per window.
+- *Time lost, about 3 minutes, my mistake:* the test disk was a plain build image, which can't start in the virtual machine without a small change
+- *Test script repaired:* it clicked before the pointer had arrived, so some clicks landed elsewhere
+
+**30 Dec, 11:49. Windows that suit a large screen merged.** 22 of 22 checks, UEFI tests.
+- *Not tried:* sizes between 640x480 and 1920x1080, the HP and the MacBook
+
+**30 Dec, 11:42. Windows that suit a large screen: written, not yet in the full test.** At 1920x1080 every new window opened at its 640x480 size in the top left corner. Windows now grow with the screen, up to 113 letters wide; at 640x480 most stay as they were.
+- *Also:* a question opens over the middle of the window that asks. Files stays visible behind its own questions (it went blank before). The help guide has larger letters, and no longer says that Terry's files are unchanged, which stopped being true
+- *Looked at in QEMU so far:* Files, terminal, questions, one file deleted, and the guide, at 640x480; Files, terminal and a message at 1920x1080
+
+**30 Dec, 11:42. Help pages for the games merged.** 22 of 22 checks, UEFI tests.
+- *Not tried:* the HP and the MacBook
+
+**30 Dec, 11:34. Readable letters merged.** 22 of 22 checks, UEFI tests; the Packet Viewer's own test 36 of 36.
+- *Not tried:* the HP and the MacBook, and the BIOS start-up only through the automatic checks
+
+**30 Dec, 11:34. A help page for each of the 35 games: written.** F1 opens the page of the program in front. Games fill the screen and have no menus, so there was no other way to it. All 35 started once in QEMU with their page.
+- *Corrected before it went in:* five pages described the game wrongly at first (written from the menus alone); checked against the source
+- *Time lost:* about 3 minutes, my first round of starting all games closed its own terminal
+
+**30 Dec, 11:26. Readable letters nearly everywhere: written, in the full test.** Smooth letters in the menu row, opened menus, bottom line, Files, Control Panel, About and the desktop's windows. Larger letters in questions, forms, choosers, reports and the Packet Viewer. The Network page shows its menu in its own window.
+- *Found on the way:* a tall chooser and the window frame moved the window back and forth 30 times a second, so the frame was never drawn; the document now stays inside the frame's limits
+- *My mistake, caught before merging:* the first half passed all its tests with a bug in it. In the Display question a click on Yes or No would have missed, because it still counted 8-dot rows. No automatic check clicks there. Repaired, both answers clicked in QEMU
+- *Time lost:* about 5 minutes, a build stopped because I had changed files under it
+
+**30 Dec, 11:05. Display page merged.** Smooth lettering, today's facts instead of "comes later", a Help button and a help page. 22 of 22 checks, UEFI tests.
+- *Tried in QEMU:* 800x600 chosen, restarted and kept; a 960x640 trial nobody answered went back to 800x600 by itself, about 40 seconds with the restart
+- *Not tried:* the HP and the MacBook
+
+**30 Dec, 10:52. Faster screen updates merged.** A frame with nothing changing: 1.1 to 0.6 ms at 640x480, 3.6 to 1.7 ms at 1920x1080 (QEMU; not yet measured on the HP or MacBook). 22 of 22 checks, UEFI tests. Table in docs/VIDEO.md.
+- *How it was checked:* after each action the screen was compared with a forced full redraw; only the blinking cursor differed
+- *Ctrl-Alt-T* opens the same terminal as the Start menu, no longer an "Unnamed Task" with small letters
+- *Found:* the compiler accepts a pointer in register R12 (`reg R12 *p`) but then makes wrong code, without a word. On the list for Calico C
+- *Little gain:* throwaway test disks no longer wait for this PC's disk: 386 to 369 s for the longest test
+
+**30 Dec, 10:36. File names that differ only in capitals are one file on FAT; merged.** `A.DB` and `a.db` could stand side by side in one folder, which other systems can't handle. Opening, saving, moving and renaming now treat them as one. 22 of 22 checks (new: `fat-names`), UEFI tests; Linux found the disk undamaged after renaming a file and a full folder.
+- *The trap:* a rename copies and then deletes, so `a.txt` to `A.txt` would have deleted the only copy. It goes by way of a temporary name now, and the copy is checked first
+- *Unchanged:* `Del` still wants the exact capitals. Two such files already on a disk stay two until one is renamed to something else
+- *Reported by the SQLite job but no fault:* `Del("!a")` deletes nothing; the wrong `..` entries came from the older seed kernel and are gone from today's images
+- *Time lost, about 20 minutes, my mistake:* `Move` called a kernel function that the seed kernel doesn't have, so the build hung; then my stopped build still held the build lock
+
+**30 Dec, 10:03. Hidden console merged.** Start > System > Messages, or Ctrl-Alt-L (again to hide). System messages appear above the line being typed as they arrive, and it is a full terminal. New start-up check `console`: 21 of 21 passed, UEFI tests too. In QEMU only.
+- *Not covered:* text that programs print straight to the start-up task's own window still goes there, not to the console
+- *Slip:* the new check had a mistake that stopped its whole group once; repaired
+
+**30 Dec, 09:35. Readable window titles merged.** Help pages, network messages, the firewall report and the display question showed their raw command as title. New function `WinTitle()`. 20 of 20 checks, UEFI tests passed; looked at the help and firewall windows only.
+
+**30 Dec, 09:26. Calico C 0.8 merged.** Full build; 20 of 20 checks, compiler repairs, UEFI, M4 49, M5 134, M6 141, M7 11: all passed.
+- *Same code as before:* the compiler built by the old compiler and by the new one is the same file, and so is the loader
+- *For SQLite:* its branch calls its own changes 0.7 and 0.8; they become 0.9 and 0.10 when main goes in. Its converter keeps avoiding the old fault, which does no harm
+- *Slip:* one of the 191 checks expected the wrong answer; corrected
+
+**30 Dec, 09:15. SanDisk written** with `calicos-8a687a2-loaderc` and read back: the same. The logs of its last start on the HP are kept; the start-up log says nothing about Memory.
+
+**30 Dec, 09:15. Calico C 0.8 written, full tests running.** The step after `++` and `--` with a cast or `->`, and a second fault found by its test: `v[i]+=1` crashed the compiler when `v` is an array of pointers.
+
+**30 Dec, 08:56. New stick image ready:** `calicos-8a687a2-loaderc`, old C loader. 20 of 20 checks, UEFI tests passed, and it installs to an empty NVMe disk in QEMU. Holds this computer's SSH keys: not to be shared.
+
+**30 Dec, 08:49. M7 and the Settings window merged.** Tested together: 20 of 20 checks, UEFI tests, M4 49, M5 134, M6 141, M7 11, all passed.
+- *M7:* a normal build makes our UEFI loader inside CalicOS, without clang and lld. Both stages gave the same 103,936 bytes. `LOADER=c` still makes an image with the old C loader
+- *Installer:* repaired; installs to an empty NVMe and an empty SATA disk in QEMU, and both disks start alone
+- *Not tested:* the new loader on real hardware (M8). It needs the HP and the MacBook, with a good stick at hand
+- *Tidied, with Steve's yes:* 14 old disk images from `~/images`, 29 GB
+
+**30 Dec, 08:29. M7 handed in; its tests are being repeated here.**
+- *Found on the way:* **the installer in main does not compile** (its variable `ans` is also a system macro), so installing from any stick image so far may fail. Repaired in M7's branch, where an install to an empty NVMe and an empty SATA disk works in QEMU
+- *So:* I stopped the stick image being built from main. The next one gets the repair
+
+**30 Dec, 08:29. Settings and Hardware, in QEMU:** shaded pictures, smooth names, the shared drawing code and a scroll bar. "About" was cut off at the bottom with no way to reach it.
+
+**30 Dec, 08:26. Icons in full colour merged,** with the Start menu repair in the same build. 20 of 20 checks, UEFI tests passed.
+- *What:* desktop, Start menu, USB stick, and folders and files in Files. Same shapes, shaded. An old BIOS start keeps the 16-colour ones. Code: `src/System/Adam/Gr/GrIcons.HC` and `CDIcon32` in Classic.HC
+- *Cost in QEMU:* a screen update with nothing changed went from about 0.16 to 0.42 ms, of 33 ms. No dots are redrawn on a still desktop
+- *Left:* the icons in Settings and Hardware; the USB stick icon was not looked at
+
+**30 Dec, 08:17. My mistake, repaired: the Start menu had no text.** In main from 77c5178 to 9f55981, a few minutes; in no stick image.
+- *Cause:* the new smooth lettering skipped every place with a window over it, also for menus that are drawn in front of the windows
+- *Why it got through:* I never opened the Start menu in my own look, and the 19 checks don't look at it. Found while trying the new icons
+- *Repair:* seen working in QEMU (Start menu, submenu, Shut Down box). Its full build is running with the icons
+- *New check:* `text-in-front`, the 20th. It fails with the fault put back and passes with the repair
+- *Time lost:* the stick image being built had the fault and was stopped. A VM left over from it kept the UEFI job waiting for about two minutes
+
+**30 Dec, 08:11. Smooth lettering merged,** the first use of full colour on the desktop. 19 of 19 checks, UEFI tests passed.
+- *What:* icon names, taskbar, Start menu and window titles mix their edges with what is behind them. On an old BIOS start the edges stay as they were. The font is now shared code: `src/System/Adam/Gr/GrFont.HC`
+- *Cost:* on a still desktop, 60 updates in a row had no changed full-colour rows
+- *Fault found and fixed:* on UEFI every screen capture was completely black (307,200 of 307,200 dots), because it read a picture that only VGA fills in
+- *Slip:* my first count of changed rows could not have seen any; counted again inside the update
+- *Left:* menus, the bottom line and text inside windows still use the 8x8 font; the bottom line is too low for the smooth one
+
+**30 Dec, 08:05. Dragging between two Files windows merged.** 19 of 19 checks, UEFI tests passed.
+- *By hand in QEMU:* onto the other window, a folder in it, a drive letter in the same window, the desktop (nothing happens), Cancel. A copied file was the same byte for byte. Not tried by hand: Move, and the other window's Up button and drive letters
+- *Slip:* one of my test clicks hit Move here and moved the test VM's System folder. Only a throwaway disk
+
+**30 Dec, 07:05. Tools menu: text size, and choices kept for new windows** (item 10). Colours and size of new terminals and help pages are saved; tried in QEMU with a restart. 19 of 19 checks and the UEFI tests pass. Not in the stick image c7e838d
+
+**30 Dec, 06:47. M6 merged; Calico C is 0.7.** Our own loader starts CalicOS to the desktop in QEMU. On the version combined with main: 19 of 19 checks, compiler repairs, loader tests 134, 141 and 49, all passed. Images still start with the C loader until M7
+
+**30 Dec, 06:35. M6 finished by its agent** (75 minutes): the Calico C loader starts CalicOS to the desktop in QEMU. Reviewed; not merged until the tests on the combined version pass. Not tried on the HP or the MacBook
+
+**30 Dec, 06:24. 10a started: full colour checked** in QEMU, with a window in front of it. The desktop also runs at 1024x768 and 1920x1080; times are in docs/VIDEO.md. No code changed
+
+**30 Dec, 06:22. Text can be selected with the mouse** (item 10), in every document window. 19 of 19 checks and the UEFI tests pass; not on real hardware yet.
+- *Tried in QEMU:* both letter sizes, backwards, past the bottom edge (it scrolls), copy, cut, paste, right-click menu
+- *Mistake on the way:* the first version swallowed plain clicks, so links no longer opened. Found by comparing with the older image, repaired before merging
+
+**30 Dec, 06:04. The terminal has larger text** (item 10): 8x16 letters from our own start-up font, two rows of the old 8x8 grid for each line.
+- *Tried in QEMU:* listings, editor, clicking, pictures, pop-up, the game Varoom. 19 of 19 checks and the UEFI tests pass. Not on real hardware yet
+- *Programs that draw over their window* keep the small letters, so their layout doesn't shift
+- *Found:* dragging the mouse doesn't select text, in either size
+
+**30 Dec, 05:47. New image for the stick ready,** with everything merged tonight: 19 of 19 checks
+**30 Dec, 05:47. Psalmody is Calico Music everywhere** (first part of 10b): 5 files, the functions, menus and help. Songs in the old folder are copied by the install script. Tried in QEMU: editor, jukebox, copying
 
 **30 Dec, 05:34. Merged into main: UEFI step M5, the Calico C repairs, drag and drop in Files, and disks that recover from errors.** One build with all of it: 19 of 19 checks, 66 compiler repair checks, 134 loader comparisons for M5 and all UEFI compiler tests pass. The 50 of M4 passed on a build without the disk and compiler repairs. A new image for the stick is being built
 - *NVMe had the same fault as SATA* (one error or 5 slow seconds and the drive is gone). Both repaired

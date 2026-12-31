@@ -118,7 +118,7 @@ U8 *SpanRead()
   DirMk("~/Span");
   Silent(old_silent);
   if (name=PopUpPickFile("~/Span")) {
-    src=FileRead(name);
+    if (*name) src=FileRead(name);	//Empty: cancelled
     Free(name);
   }
   return src;

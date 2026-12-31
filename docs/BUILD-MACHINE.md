@@ -8,7 +8,7 @@ Work locally as `steve` in `~/Projects/CalicOS` or a separate Git worktree. Run 
 
 ## Set-up and tuning (28 December 2026)
 
-- Up to date (`pacman -Syu`). VirtualBox 7.2 with DKMS modules, QEMU, clang/lld (boot loader),
+- Up to date (`pacman -Syu`). VirtualBox 7.2 with DKMS modules, QEMU, clang/lld (the old C loader, for tests),
   dosfstools, mtools, xorriso, socat, and everyday tools (htop, tmux, git, jq, ripgrep, ncdu...).
 - Processor: performance governor (`cpupower`, at every start).
 - Disk: BFQ scheduler for spinning disks, root mounted `noatime`. Its head parking can't be

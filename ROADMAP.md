@@ -96,33 +96,35 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [x] Text that changes goes in the window's status bar (30 Dec: line, column, undo count and the like; the title no longer scrolls there, and an open file's name is in the title bar)
    - **Rule (Steve, 29 Dec): nothing is lost when a program moves from the old TempleOS window to the new one.** The terminal keeps everything: links in the text, sprites, menus, autocomplete, Ctrl and function keys, scrolling, editing. Moving a program means wrapping the old window, not rewriting it
    - [x] One window template for everything: title bar with the three buttons, File / Tools / Help menus, status bar
-   - [ ] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text
-   - [ ] Tools > Options in every window: background colour, font, font size and so on
+   - [x] The terminal (Start > Programs > Terminal) opens in that standard window, with larger, more normal text (30 Dec, in QEMU: letters twice as tall; View > Larger Text or Ctrl-E switches)
+   - [x] Selecting text by dragging the mouse, in the terminal, the editor and other documents (30 Dec, in QEMU)
+   - [~] Tools > Options in every window: background colour, font, font size and so on. Colours, text size and "Use for New Windows" (kept after a restart) work in QEMU since 30 Dec. Fonts: bold or light letters, one choice for all windows (30 Dec, in QEMU)
    - [x] Start to an empty desktop: the CalicOS Tools window opens only when someone opens it
-   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (works in QEMU with BIOS and UEFI start-up; not yet seen on the HP or the MacBook)
+   - [ ] Splash screen: the two cats and the CalicOS logo, shown as early as possible and covering everything until the desktop is up, with "press a key to watch the start-up" at the bottom (on the MacBook it goes away after a second and a half; cause found and repaired on a branch). With it a clearer start menu and a small progress bar: [docs/START-UP.md](docs/START-UP.md)
    - [ ] Right-click context menus (Steve, 29 Dec): desktop, icons, title bars and taskbar open in QEMU; window commands and the terminal's own menu work too
    - [x] Scroll bars in the standard window, for every window whose content can scroll (Steve, 29 Dec)
-   - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; its own help page still says Psalmody
+   - [x] Rename Psalmody to "Calico Music" (Steve, 29 Dec): the folder is Programs/CalicoMusic and the desktop says Calico Music; since 30 Dec its files, functions, menus and help page too
    - [x] Control Panel > Display: its page isn't inside its window (same fault as Mouse). Fixed 29 Dec: Control Panel pages open inside their window (in QEMU)
    - [x] **Found 29 Dec: 39 TempleOS files have broken pictures** (sprites) in the cia-foundation/TempleOS copy we build from: bytes are missing in the data after the text. The Music shortcut (Psalmody), most games, the graphics demos, AMouse and the help index are hit. Repair them from the original TempleOS 5.03 ISO (RedSea inside, so read it with TempleOS in a VM). Missing pictures now go to the system log instead of freezing the machine for 3 s each
    - [~] Standard frame on every window (src/System/Adam/WinMgr.HC): title bar with menu, minimise, maximise and close; File / Tools / Help row; status bar with what CalicOS wrote in its border; scroll bar on every window showing a document; windows kept on screen. Desktop windows open as their own tasks, so the desktop stays usable, and each gets a taskbar button (which also brings back a minimised window). Works in QEMU. The Tools menu sets background and text colour (works in QEMU). Terminal opens in a titled standard window beside the icons. Real drop-down menus: File, the program's own menus (from `MenuPush`), Tools and Help, with More when the window is narrow (works in QEMU, 30 December 2026). The Start menu, Shut Down and the desktop's own panels open in front of windows. Still to do: larger text
    - [x] Esc on the desktop must not close the desktop (it drops to the bare terminal); leaving the desktop only from Start
    - [x] Found 28 Dec: Control Panel > Mouse draws the standard frame, but the settings themselves open as a separate old-style window at the top left, outside it. The program's window must be the standard window itself
-   - [x] Each program in its own folder under ::/Programs, with its own help file there, opened from the program window's Help menu (30 December 2026, in QEMU): Budget, Time clock, Vocabulary quiz, Logic designer, Bridge builder, Ship builder, 3D model maker and Calico Music, all in Start > Programs. A program names its page with `ProgHelp`. The games stay in ::/Games and have no help pages yet
+   - [x] Each program in its own folder under ::/Programs, with its own help file there, opened from the program window's Help menu (30 December 2026, in QEMU): Budget, Time clock, Vocabulary quiz, Logic designer, Bridge builder, Ship builder, 3D model maker and Calico Music, all in Start > Programs. A program names its page with `ProgHelp`. The games stay in ::/Games; each of the 35 has a help page too, opened with F1 (in QEMU)
    - [x] Found 30 December 2026: the dictionary in the copy of TempleOS we started from was damaged like the pictures (every byte 5 missing), so most definitions were looked up in the wrong place. Restored from the original 5.03 disc, with the Stadium game's background and the tour scripts
-   - [ ] A simple file explorer, like the Windows one (in QEMU: browse, copy, overwrite question, move, delete, rename, folders with subfolders, drag and drop onto folders, drives and Up, copying from a CD, a folder of 3,000 files; not yet: dragging between two windows)
+   - [ ] A simple file explorer, like the Windows one (in QEMU: browse, copy, overwrite question, move, delete, rename, folders with subfolders, drag and drop onto folders, drives and Up, copying from a CD, a folder of 3,000 files, dragging between two Files windows)
    - [x] A USB drive icon on the desktop for each drive letter while a stick is in (29 Dec, in QEMU): at the right edge, gone when the stick is pulled; double-click or right-click opens it
-   - [ ] A hidden console: a place for messages and a prompt that isn't the desktop (the system log is its first half, Start > System > Messages)
+   - [x] A hidden console: a place for messages and a prompt that isn't the desktop (30 Dec, in QEMU): Start > System > Messages or Ctrl-Alt-L, new messages appear as they come
    - [x] A cat on the Start button instead of the temple
 10a. [ ] **Video, as far as it goes without chip drivers** (Steve, 30 December 2026). Straight after the standard window, because both change the same drawing code. Doom and the Atari emulator need the colours. Steps in [docs/VIDEO.md](docs/VIDEO.md#steps-in-order).
-   - [ ] Full colour: check the test picture that already runs on the MacBook, then use it in the desktop, windows and icons. Old programs keep their 16 colours
+   - [~] Full colour: the test picture is checked, and the lettering of the desktop, taskbar and window titles uses it (30 Dec, in QEMU). So do the icons of the desktop, the Start menu and Files. Settings and Hardware too. Left: the rest of the windows. Old programs keep their 16 colours
    - [ ] Higher resolution everywhere, the HP included. A size that doesn't work goes back by itself
-   - [ ] Faster screen updates: redraw only what changed, and measure it
-   - [ ] The Display page in the Control Panel, with its help page. A new size takes a restart, and the page says so
+   - [~] Faster screen updates: redraw only what changed, and measure it. 30 Dec, in QEMU: a quiet frame takes about half the time (1.7 ms at 1920x1080). Left: measure on the HP and the MacBook
+   - [x] The Display page in the Control Panel, with its help page (30 Dec, in QEMU). A new size takes a restart, and the page says so. A size nobody confirms goes back by itself
+10c. [ ] **Themes** (Steve, 30 December 2026, important to him). A page in the Control Panel with all 22 Windows 3.1 color schemes, Hot Dog Stand included, and a way to make your own. The colors are ready in the repository. The work is replacing the fixed colors everywhere by one table. Can go before 10b. See [docs/THEMES.md](docs/THEMES.md).
 10b. [ ] **Finish the renaming** (Steve, 30 December 2026). The names are decided in [REBRAND.md](REBRAND.md#approved-terminology-decisions); the work inside the source is mostly still to do. Here, before Calico C grows (11a), because later every new file makes it bigger. Do it while no other branch is changing the same files, or merge those first.
    - [ ] **HolyC → Calico C, and its compiler is the Calico C compiler.** 122 places left in 41 source files on 30 December, mostly help pages and comments. The help page `HolyC.DD` becomes `CalicoC.DD`, with every link to it. This is the easy one: do it first
    - [ ] The compiler says its name and version, the same number as the changelog
-   - [ ] Then, one name at a time: Adam → init (360 places in 119 files), Seth → kworker (27 in 7), RedSea → CalicoFS (190 in 58), and the leftovers of Psalmody → Calico Music (210 in 19). The numbers and labels written on disks don't change
+   - [ ] Then, one name at a time: Adam → init (360 places in 119 files), Seth → kworker (27 in 7), RedSea → CalicoFS (190 in 58). Psalmody → Calico Music is done (30 Dec). The numbers and labels written on disks don't change
    - [ ] What is left of the God features comes out, as decided (185 places in 24 files, not all of them in the features themselves)
    - The credit stays: the About page and the language guide say Calico C is based on HolyC, made by Terry A. Davis for TempleOS. Files ending in `.HC` keep that ending
    - After each name: the system builds itself, starts, and the old programs still compile
@@ -130,11 +132,13 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 11a. [ ] **Grow Calico C** (was item 21; moved up on 29 December 2026, because SQLite and most of what follows need it). Old programs keep working exactly as before. One compiler change at a time, each tested by building the compiler with itself. See [docs/CALICO-C.md](docs/CALICO-C.md).
    - [ ] First the safety test: save the machine code of every original program, to compare after each change
    - [ ] `&&` and `||` that stop early everywhere. Today they do so only in conditions: `return p && p->x;` and `ok=a() && b();` always run both sides (measured 30 December 2026; it crashed the new desktop code). The places where it could do harm were rewritten as ifs. It changes what old programs do, so it needs the safety test first
+   - [x] Repaired 30 Dec (0.8): a cast or `->` right after `++` or `--` stepped the pointer by the wrong size, and `v[i]+=1` with an array of pointers crashed the compiler
    - [ ] The small missing pieces (step 1 there), then the larger ones (step 2). C mode (step 3) is paused with item 11
+   - [ ] Found 30 Dec: `reg R12` or `reg R13` on a pointer is accepted, but `reg R12 *p` makes wrong code without a warning. It should be an error
    - [ ] [For safety](docs/CALICO-C.md#for-safety): programs say what they need, and arrays that know their length
-   - [ ] The UEFI loader, M6 to M8 (M4 and M5 done 30 Dec 2026): see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
+   - [ ] The UEFI loader, M8 (M4 to M7 done 30 Dec 2026): see [Calico C language](#calico-c-language). It changes the same compiler, so the two take turns
 11b. [ ] **SQLite in Calico C** (Steve, 29 December 2026). **On hold here: Steve plans and runs this one separately (30 December 2026). Don't start it.** Before anyone trusts it with real data: the storage code review in [File system review](#file-system-review). SQLite translated or rewritten in Calico C, not run as a C program. It must read and write normal SQLite files and give the same answers as the original. Very large, so it goes in small working steps. First one: create a table, insert, select, close and reopen. See [docs/SQLITE-PORT.md](docs/SQLITE-PORT.md).
-11c. [ ] **Calico C programs in ring 3.** Needed because ELF is paused: today only a small hand-written test runs in ring 3. Design how a Calico C program is started there, what it may ask the system for, and its rights to files, network, windows and sound. Includes **permissions**: a program says what it needs, a window asks, an administrator answers (Steve, 30 December 2026; [design](docs/PROTECTION.md#programs-ask-an-administrator-answers)). Guest accounts, the browser and email depend on it. See [docs/PROTECTION.md](docs/PROTECTION.md#moving-old-programs-out-of-ring-0).
+11c. [ ] **Calico C programs in ring 3.** **Works since 31 December 2026: windows, full color, mouse, keys, sound, saved scores and a folder of its own for files. It can ask for the network, and the person answers. Settings > Programs shows what is allowed and takes it back. It can also ask to read one of a person's folders. Left: asking to write there.** Needed because ELF is paused. Design how a Calico C program is started there, what it may ask the system for, and its rights to files, network, windows and sound. Includes **permissions**: a program says what it needs, a window asks, an administrator answers (Steve, 30 December 2026; [design](docs/PROTECTION.md#programs-ask-an-administrator-answers)). Guest accounts, the browser and email depend on it. See [docs/PROTECTION.md](docs/PROTECTION.md#moving-old-programs-out-of-ring-0).
 12. [ ] **Settings files in `C:/etc`.** The main files are there since 28 December 2026. Left: one format, one shared set of functions, and a file for every setting. The old registry goes. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#where-settings-are-stored). After ring 3, so the locks on these files work from the start.
 13. [ ] **Accounts and a login screen.** Two levels, administrator and user (Steve, 30 December 2026). Accounts are kept in text files in `C:/etc` and managed in [Control Panel > Users](docs/PROTECTION.md#managing-the-accounts). Start at a login screen, with an encrypted store for each person. A limited Guest comes last, because it needs ring 3 to be real (11c). The encryption for the store must be in Calico C too: Monocypher, named in the plan, is C. See [docs/PROTECTION.md](docs/PROTECTION.md).
 13a. [ ] **Drive encryption, TPM and key backup** (Steve, 30 December 2026). USB sticks first, the start-up drive last. A TPM driver, tested in QEMU with a software TPM. A Control Panel page. The keys can be backed up on an encrypted USB stick. Shares its password code with accounts (13); sticks can start before the login screen is done. Simple at first. See [docs/ENCRYPTION.md](docs/ENCRYPTION.md).
@@ -146,20 +150,22 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
 16a. [ ] **Every program in ring 3, the old games too** (Steve, 30 December 2026). Today every old program, and everything typed at the prompt, runs in ring 0 and can change the whole system. After this **no application runs in ring 0**, ours included: only the kernel, the drivers and the compiler. It needs 11c, windows and sound from ring 3, and accounts (13) first. It belongs before the browser, which brings in things from strangers.
    - **Decided by Steve, 30 December 2026: we change the programs so they behave. No legacy mode, no list of exceptions.** See [Old programs without a legacy mode](docs/PROTECTION.md#old-programs-without-a-legacy-mode)
    - [ ] The command line runs what you type in ring 3. The Owner can open a ring 0 one, and it looks different
-   - [ ] The old games are changed one at a time, and play as before. They are the showcase for the new platform
+   - [ ] The old games are changed one at a time, and play as before. They are the showcase for the new platform. **36 of the 37 games run in ring 3 in QEMU, 31 December 2026; To The Front compiles its computer players while it runs, so it waits for the compiler in ring 3** ([how](docs/ring3/README.md#programs-in-calico-c)). Not tried on the HP and the MacBook yet
+   - [ ] The programs in `C:/Programs`. Eyes, Logic, Span, Strut and TimeClock run in ring 3 since 31 December 2026, with a folder of their own for files. Left: Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary
    - [ ] Then ring 0 is closed to applications. One that hasn't been changed by then doesn't start, and says why
 17. [ ] **Web browser**, simple: text, links, pictures. Runs in ring 3 only (11c).
 18. [ ] **Email.** Needs encryption, because it uses passwords.
 19. [ ] **SSH out, and Claude through the laptop.** The first AI step. Steve moved it down on 27 December 2026: finishing touches. It needs no TLS and no C compiler. See [Developer platform and AI](#developer-platform-and-ai).
 20. [ ] **Claude directly from CalicOS.** The same tools, without the laptop in between. See [Developer platform and AI](#developer-platform-and-ai).
 21. **Grow Calico C:** moved up, now item 11a.
-22. [ ] **The Development section.** An editor for Calico C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. For now only the parts made in Calico C: the editor first. The languages, emulators and tools made in C wait. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+22. [ ] **The Development section.** An editor for Calico C and contemporary languages with Claude beside it, game making, and emulators. Free software wherever possible. For now only the parts made in Calico C: **first one window with tabs, the terminal one of them, basic but usable** (Steve, 30 December 2026). It can start when the standard window has tabs (10). The languages, emulators and tools made in C wait. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 22a. [ ] **Python in Calico C.** Very large. Best after SQLite, which teaches us how to translate something big. See [docs/PYTHON-INTERPRETER.md](docs/PYTHON-INTERPRETER.md).
 23. [ ] **Networking: sharing between computers.** Add another CalicOS computer by its address, see its people, and share chosen folders with chosen people. Passwords stay where they are. Needs accounts (13) and the SSH client (19). See [docs/SHARING.md](docs/SHARING.md).
 23a. [ ] **Live ISO and one installer.** Start CalicOS from a disc or stick, and install from there. Replaces the separate HP and MacBook installers. See [docs/LIVE-ISO-DEPLOYMENT.md](docs/LIVE-ISO-DEPLOYMENT.md).
 24. [ ] **Clean up and speed up.** One shared copy of everything that was written more than once. See [Clean-up](#clean-up).
 
-Later still: [separating the processor-specific parts](docs/ARCHITECTURE-SEPARATION.md) and ARM64. New shared code should avoid x86 assumptions from now on.
+25. [ ] **ARM64, all the way.** Started and parked, see [its progress](docs/progress/ARM64.md) and [separating the processor-specific parts](docs/ARCHITECTURE-SEPARATION.md). Finished means: the desktop, disk, network and sound, on a real ARM computer. New shared code should avoid x86 assumptions from now on.
+26. [ ] **RISC-V, the third processor** (Steve, 30 December 2026). **Only after ARM64 is finished:** one from start to finish, then the other, so that what ARM64 teaches makes this one faster. An open design that anyone may build. The same order as ARM64: the compiler first, compared with x86-64, then the start-up in QEMU, then a real board.
 
 ## Networking tools and security applications (29 December 2026)
 
@@ -192,6 +198,10 @@ Steve, 30 December 2026: drivers for all the hardware we have, and for what most
 - [ ] ACPI, for laptops: battery, sleep, switch-off, and finding the touchpad
 - [ ] Instructions for Secure Boot, which stops our loader on most newer PCs
 - [ ] Wi-Fi, a project of its own, starting with the HP's Intel card
+
+## Any virtual machine
+
+- [ ] **CalicOS starts and works in any common virtual machine, with its standard settings** (Steve, 30 December 2026). QEMU and VirtualBox are done. VMware's main drivers exist but were never tried in VMware itself; its sound, free mouse pointer and screen are missing. Hyper-V's newer kind needs a whole set of drivers. Also ready-made files for each program, because not all can start from a stick. Valuable for the beta: see [docs/VIRTUAL-MACHINES.md](docs/VIRTUAL-MACHINES.md)
 
 ## VirtualBox hardware sweep
 
@@ -366,7 +376,7 @@ Described by Steve on 27 December 2026.
 An idea to work out (Steve, 30 December 2026): CalicOS starts very simple, and you turn on what you want. Each thing you can turn on is one module, and always comes in the same shape:
 
 - its own folder, and one small file that says what it is and what it needs
-- its own page in the Control Panel, with an on and off switch
+- its own page in the Control Panel, with an on and off switch. All of them together in one list, **Modules** (Steve)
 - its own list of what it may reach: files, network, sound
 - its own help page
 
@@ -406,6 +416,8 @@ Steve wants CalicOS to be able to use more existing software. Calico C is its ow
 
 ## Programs to convert
 
+**No announcements yet** (Steve, 30 December 2026): nothing is posted about a converted program until it has been tested hard and the system around it is ready.
+
 Steve, 30 December 2026: one list of the well-loved free programs we want in Calico C, to go through one at a time. Each one brings something useful, and a finished port is worth posting on that project's own forum, which brings people to CalicOS.
 
 Converted means translated or rewritten in Calico C. Borrowed C stays paused. We never claim these programs as ours.
@@ -420,7 +432,9 @@ Converted means translated or rewritten in Calico C. Borrowed C stays paused. We
 
 | | Program | What it gives us | Size in C | Licence | Needs first |
 |---|---|---|---|---|---|
-| [ ] | **[Lua](https://github.com/lua/lua)** | A small, well-liked scripting language, used inside many games. The smallest here, so a good one to learn on | About 30,000 lines | MIT | The Calico C additions (11a) |
+| [ ] | **[Micromod](https://github.com/martincameron/micromod)**, chosen by Steve, 30 December 2026 | **A music player** for MOD files, the lively computer music of the Amiga days. See [Fun from the first minute](#fun-from-the-first-minute) | **669 lines.** Its bigger brother IBXM, for XM and S3M files, 1,958 | BSD 3-clause | A way for a program to hand sound to the driver. A good first conversion |
+| [ ] | **[minimp3](https://github.com/lieff/minimp3)** | **MP3 files** in the music player. See [docs/MUSIC-PLAYER.md](docs/MUSIC-PLAYER.md) | 1,957 lines, a good part of it special processor versions we leave out | CC0, public domain | Micromod and the player's window. F64 in place of `float` |
+| [ ] | **[Lua](https://github.com/lua/lua)** | A small, well-liked scripting language, used inside many games | About 30,000 lines | MIT | The Calico C additions (11a) |
 | [ ] | **Doom**, from [doomgeneric](https://github.com/ozkl/doomgeneric) | The classic. People notice when Doom runs on something new. Made for moving: five functions for the screen, keys and timing. Sound is separate and harder | About 73,000 lines, several versions of the screen and sound code included | GPL 2 | Video, sound |
 | [ ] | **[ClassiCube](https://github.com/ClassiCube/ClassiCube)** | A block-building game that works like Minecraft from 2009. It can draw without a graphics card, and its authors wrote a guide for moving it | About 74,000 lines, code for other systems included | BSD 3-clause | Doom, as practice. Network for playing together |
 | [ ] | **[BearSSL](https://bearssl.org/)** | Secure connections, for the browser and email. It is one candidate for item 16, which needs Steve's yes | Not counted yet | MIT | The decision in item 16. Also a list of trusted certificate authorities, and the right time |
@@ -441,10 +455,35 @@ Sizes were counted on 30 December 2026 and are rough.
 - Run the original on Linux and ours on CalicOS with the same input, and compare
 - Tell the original project when it works, before posting about it anywhere else
 
+### Fun from the first minute
+
+Steve, 30 December 2026: someone puts CalicOS on an older computer and should enjoy it straight away, also when they don't write programs. Terry's games are the start. Small things to add, all chosen by Steve, in about this order:
+
+1. [ ] **Music player** (Micromod for MOD files, minimp3 for people's own MP3s, our own window). Visualizers that are also the screen savers. Plan in [docs/MUSIC-PLAYER.md](docs/MUSIC-PLAYER.md). Play, pause, next, a list, volume, and the notes or a level meter moving with the music. It goes on playing while other windows are used
+   - A few songs come with it, **only ones whose makers allow it:** public domain, CC0 or CC BY, with the maker's name in the list. On [The Mod Archive](https://modarchive.org/) most songs don't say, and then they can't come with CalicOS. This [collection](https://computermouth.itch.io/big-mod-music-pack) has 700 that do
+   - Compare our output with the original's `mod2wav`: the same song must give the same samples
+2. [ ] **Screen savers** (written), which move with the music when some is playing. A handful, small and in full color: stars, the two cats wandering about, bouncing shapes, a fire. Choose one, and after how many minutes, in Control Panel > Display. Any key or mouse move ends it at once. It must not slow down anything that is running
+3. [ ] **Chat, over IRC** (written). Real people from the first evening. A window with channels, names and a line to type in. **It should look like its own program, not like a part of the operating system** (Steve, 30 December 2026; he first wanted it the other way round): its own name, icon and look, opened from Start > Programs. One chat window with tabs, a tab for each channel or person, and later one for Claude (20), when there is TLS. [Libera.Chat still takes plain connections](https://libera.chat/guides/connect), so it doesn't have to wait for TLS (16)
+   - Without TLS everybody on the way can read along. It says so at the first start, and **it takes no password until TLS is there**
+   - Off until someone opens it, and the firewall only opens the one connection it makes
+   - What comes in is shown as plain text only. CalicOS documents can hold commands and links that run something, so nothing from the chat may ever be read as one. Test it with damaged and hostile lines
+   - Some internet providers' addresses need an account with a password there. Those people have to wait for TLS
+4. [x] **Solitaire and Minesweeper** (written, Steve, 30 December 2026). The two everybody knows. The rules are free for anyone; the card backs, pictures and sounds of Windows are not, so we draw our own. A calico cat on the back of the cards
+   - Solitaire: drag cards, double-click to put one away, undo, draw one or three, and cards that bounce when you win
+   - Minesweeper: three sizes, right-click for a flag, a clock, best times, and a first click that is always safe
+5. [ ] **The desktop cat** (written, Steve). A small calico, drawn in the style of the logo. It runs after the pointer, climbs onto windows, walks along the top, sits there and purrs, falls asleep, and jumps down, also when its window is closed or moved. Steve had one years ago that did this
+   - Drawn by us from nothing. The old cat programs' pictures aren't copied, and neither is the name Felix, which belongs to others
+   - It never takes a click meant for something else, uses hardly any processor time, and goes away with one click. Purring can be switched off. Off or on at the first start: Steve chooses
+6. [ ] **Eyes that follow the pointer** (written, Steve), like xeyes on the first Linux desktops. An evening's work, and a good first example program
+7. [ ] **News reader, for RSS** (written, Steve: "a very simple thing"). A list of feeds, a list of headlines, and the text. The reading is simple. **Nearly all feeds need a secure connection, so it waits for TLS (16)**. Text and links only: nothing from a feed may run
+8. [ ] **Weather** (written, Steve). Today and the next days for a place you type in. Never look up where someone is without asking. Also waits for TLS
+
 ## Programs to write
 
 Steve, 30 December 2026: programs we write ourselves in Calico C, from the start, because that is easier or more fun than converting one. Programs that already have their own item, such as the browser, email and the editor, stay there.
 
+- [ ] **Screen savers, chat over IRC, Solitaire, Minesweeper, the desktop cat, eyes, news and weather:** see [Fun from the first minute](#fun-from-the-first-minute).
+- [ ] **Atari 800, Commodore 64 and Commodore 128 as modules** (Steve, 30 December 2026), each with a switch in the Control Panel. First their disks: open an image like a folder, and copy its files to Documents as ordinary files, without any emulator. Then the computers themselves, in a window. Later the ZX Spectrum, TRS-80, Tandy 1000 and others people miss, files first, and kept simple. See [docs/OLD-COMPUTERS.md](docs/OLD-COMPUTERS.md)
 - [ ] **Atari 2600 emulator.** CalicOS is taking the place of Steve's Batocera game box, so it should be fun to use. The console is three chips: a small processor (6507), the picture and sound chip (TIA), and a chip with 128 bytes of memory, timers and the joystick ports (RIOT). The best-known emulator, [Stella](https://github.com/stella-emu/stella), is large and in C++, so writing our own is less work than converting it
   1. [ ] The processor, checked with free 6502 test programs
   2. [ ] The picture, drawn line by line at the right moment. This is the hard part: games change the picture while it is being drawn
@@ -614,9 +653,15 @@ Work toward a file integrity checker as system update and driver changes provide
 
 ## Later (Steve, 29 December 2026)
 
+- [ ] **Old DOS games** (Steve, 30 December 2026: back burner). DOS can't run directly on a 64-bit system, so it takes an emulator of an old PC, written in Calico C, with FreeDOS in it
 - [ ] A printing system
-- [ ] Wireless networking (Wi-Fi): see [the driver plan](docs/drivers/COVERAGE.md#wi-fi-a-project-of-its-own)
-- [ ] Bluetooth
+- [ ] Wireless networking (Wi-Fi): see [the driver plan](docs/drivers/COVERAGE.md#wi-fi-a-project-of-its-own). With its icon beside the clock, only once it works (Steve, 30 December 2026)
+- [ ] **Bluetooth** (icon asked for by Steve, 30 December 2026). Nothing of it exists yet, and it is a large job: a driver for the adapter, which is a USB device in most computers, the protocol on top, and a page to pair things. Not needed for the beta
+  - [ ] First step: find the adapter, switch it on, and list what is nearby. The MacBook's (05AC:8213) is a good first one. Many newer ones, Intel's among them, first need a firmware file from the maker, the same question as with Wi-Fi
+  - [ ] Then keyboards and mice, then game controllers. Headphones last: sound over Bluetooth is a job of its own
+  - [ ] **Written by us from the published standard.** BTstack, the best-known small one, is free only for non-commercial use, so it doesn't fit. Apache NimBLE is Apache-licensed, but only for Low Energy: many keyboards, mice and headphones are the older kind
+  - [ ] **The icon beside the clock:** only when there is a working adapter and it is switched on, like the speaker. Click: what is connected, pair something new, switch off. See [docs/CONTROL-PANEL.md](docs/CONTROL-PANEL.md#the-start-menu)
+  - [ ] The official logo and name are trademarks for member companies with tested products. So draw our own picture, and look at the rules on the name before anything is released
 
 
 ## Disk and filesystem support (29 December 2026)
@@ -661,6 +706,6 @@ Steve's direction, 29 Dec 2026. Extend Calico C so CalicOS can build its entire
 - [ ] M3 (works in QEMU, 30 Dec 2026; not tried on real firmware). Verify UTF-16 literals, GUIDs and table layouts against firmware.
 - [x] M4. Port console, menu, files, graphics and boot variables and test before exit. Done in QEMU 30 Dec 2026 ([results](docs/CALICO-C-M4.md)).
 - [x] M5. Prepare the kernel and compare memory maps and handoff bytes.
-- [ ] M6. Assemble and test the mode switch and boot the desktop in QEMU.
-- [ ] M7. Build and install the loader in the offline QEMU stages.
+- [x] M6. Assemble and test the mode switch and boot the desktop in QEMU (30 Dec 2026, [details](docs/CALICO-C-M6.md)). Not yet on the HP or the MacBook.
+- [x] M7. Build and install the loader in the offline QEMU stages. (30 Dec 2026, [results](docs/CALICO-C-M7.md))
 - [ ] M8. Verify HP and Mac parity, retire the C loader and remove clang and lld from the build and build guide.

@@ -18,7 +18,30 @@ the newest output as the 60-row buffer fills and scrolls. At 1280×800 this
 gives 80×25 cells of 16×32 pixels. The debugger register panel and EdLite
 address cells relative to the visible area.
 
-## Calico Boot license (0BSD)
+## Larger text in the terminal
+
+The desktop's Terminal uses the same font, 8x16. View > Larger Text (Ctrl-E)
+switches a window between 8x16 and the old 8x8 letters. So does Tools > Larger
+Text. Tools > Use for New Windows saves the window's size and colours, and new
+terminals and help pages open with them (`WinNewLook()`, `win_colours` and
+`win_large_text` in the settings file). The window's flag is
+`DISPLAYf_TALL_TEXT`. A line of the document takes two rows of the text layer:
+`ATTRF_TALL_TOP` and `ATTRF_TALL_BOTTOM` in each cell say which half to draw.
+While a program draws over its window (`Fs->draw_it`), its document goes back
+to 8x8, because such programs count on 8 dots a row. See `WinTall()`.
+
+## Light letters
+
+Calico Light is a second 8x16 font of our own, with strokes one dot wide, drawn for
+CalicOS on 30 December 2026. `tools/fonts/CalicoLight.bdf` has printable ASCII (32-126);
+all other characters come from Calico Boot. Tools > Light Letters Everywhere changes
+between the two in every window with larger text at once, and keeps the choice
+(`light_letters` in the settings file). It is one choice for the whole screen because a
+cell of the text layer has no bit left to name a font. The function is `GrTallFont()`,
+the table `src/System/Adam/Gr/FontLight.HC`, made by the same script. Start-up text and
+the debugger always use Calico Boot.
+
+## Calico Boot and Calico Light license (0BSD)
 
 Copyright (C) 2026 CalicOS contributors
 

@@ -105,8 +105,72 @@ CKeyDevEntry *KeyDevAdd(Bool (*fp_put_key)(I64 ch,I64 sc),
   return tmpk1;
 }
 
+#define BG_LINE_SIZE	256
+U8 bg_line[BG_LINE_SIZE];	//A line being put together for the log
+I64 bg_len=0,bg_lock=0;
+CTask *bg_task=NULL;	//whose line it is
+
+Bool KDBackground()
+{//A task without a window, while the desktop is there. Its output goes to the system log: on the
+//raw screen it would cover the whole desktop. The debugger still uses the screen.
+  if (!Bt(&sys_run_level,RLf_ADAM_SERVER) || IsDbgMode) return FALSE;
+  if (Fs->put_doc || Fs->display_doc) return FALSE;
+  return TRUE;
+}
+
+U0 KDLogLine(U8 *src,I64 n)
+{//Without DolDoc's commands ($$FG,4$$ and so on); $$$$ is a real dollar.
+  U8 buf[BG_LINE_SIZE+1];
+  I64 i,k=0;
+  Bool in=FALSE;
+  for (i=0;i<n;i++) {
+    if (src[i]=='$$') {
+      if (!in && i+1<n && src[i+1]=='$$') {
+	buf[k++]='$$';
+	i++;
+      } else
+	in=!in;
+    } else if (!in)
+      buf[k++]=src[i];
+  }
+  buf[k]=0;
+  if (k) SysLog("%s\n",buf);
+}
+
+U0 KDLogChar(I64 ch)
+{//Whole lines, so that two tasks don't mix theirs. A line that is cut off by another task's
+//output, or is too long, goes to the log as it is.
+  U8 buf[2][BG_LINE_SIZE];
+  I64 n[2],i;
+  n[0]=n[1]=0;
+  PUSHFD
+  CLI	//Also called in interrupts: never wait for a lock our own CPU holds
+  while (LBts(&bg_lock,0))
+    PAUSE
+  if (bg_len && (bg_task!=Fs || bg_len>=BG_LINE_SIZE-1)) {
+    MemCpy(buf[0],bg_line,bg_len);
+    n[0]=bg_len;
+    bg_len=0;
+  }
+  bg_task=Fs;
+  if (ch=='\n') {
+    MemCpy(buf[1],bg_line,bg_len);
+    n[1]=bg_len;
+    bg_len=0;
+  } else if (ch>=32 && ch<256 || ch=='\t')
+    bg_line[bg_len++]=ch;
+  LBtr(&bg_lock,0);
+  POPFD
+  for (i=0;i<2;i++)	//SysLog allocates: not under the lock
+    if (n[i]) KDLogLine(buf[i],n[i]);
+}
+
 Bool KDRawPutKey(I64 ch,I64)
 {
+  if (KDBackground) {
+    KDLogChar(ch);
+    return TRUE;
+  }
   if (IsRaw) {
     RawPutChar(ch);
     return TRUE;
@@ -117,6 +181,11 @@ Bool KDRawPutKey(I64 ch,I64)
 Bool KDRawPutS(U8 *st)
 {
   I64 ch;
+  if (KDBackground) {
+    while (ch=*st++)
+      KDLogChar(ch);
+    return TRUE;
+  }
   if (IsRaw) {
     while (ch=*st++)
       RawPutChar(ch);

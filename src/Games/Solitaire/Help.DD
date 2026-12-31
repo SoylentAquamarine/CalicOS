@@ -1,0 +1,19 @@
+$WW,1$$FG,5$$TX+CX,"Solitaire"$$FG$
+
+Put all the cards away at the top right: each suit from ace to king.
+
+$FG,5$The rows$FG$
+A card may lie on one that is one higher and has the other color: a red 6 on a black 7. Cards that lie in order move together. Only a king goes on an empty place.
+
+$FG,5$Mouse$FG$
+$FG,2$Drag$FG$ Move a card and those on it
+$FG,2$Click the pile at the top left$FG$ Turn over the next card, or three
+$FG,2$Double-click$FG$ Put a card away
+$FG,2$Right-click$FG$ Put away all that can go
+
+$FG,5$Keys$FG$
+$FG,2$Space$FG$ Next card
+$FG,2$U$FG$ Undo, as often as you like
+$FG,2$A$FG$ Put away all that can go
+$FG,2$N$FG$ New game
+$FG,2$Esc$FG$ Close

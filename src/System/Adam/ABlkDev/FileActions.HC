@@ -1,6 +1,17 @@
 //Shared by the tree manager and Files. Both pass absolute paths.
 //Only conditions stop at the first && or || that decides: a stored or returned one runs both
 //sides. So the checks here that guard something are written as ifs.
+I64 FMKernelFun(U8 *name)
+{//Address of a kernel function that the build's first stage may not have yet: it runs on the seed
+//kernel. 0 if so. A function that is declared somewhere is a function, else only an address.
+  CHashExport *e=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  CHashFun *f;
+  if (e) return e->val;
+  f=HashFind(name,Fs->hash_table,HTT_FUN);
+  if (f && !Bt(&f->flags,Cf_EXTERN)) return f->exe_addr;
+  return 0;
+}
+
 Bool FMCanWrite(U8 *path)
 {
   CDrv *dv=Let2Drv(*path,FALSE);
@@ -149,15 +160,39 @@ Bool FMRemoveCopied(U8 *src,U8 *dst,Bool dir)
   return !FileFind(src);
 }
 
+Bool FMInside(U8 *src,U8 *dst)
+{//Is dst src itself, or something in it? On FAT whatever the capitals, elsewhere only exactly.
+  I64 n=StrLen(src);
+  U8 *st;
+  Bool res=FALSE;
+  if (StrLen(dst)>=n && (!dst[n] || dst[n]=='/')) {
+    st=StrNew(dst);
+    st[n]=0;
+    res=!StrCmp(src,st) || FileSame(src,st);
+    Free(st);
+  }
+  return res;
+}
+
 Bool FMTransfer(U8 *src,U8 *dst,Bool move)
 {
   I64 n=StrLen(src);
+  U8 *tmp;
   Bool ok,dir,old;
+  if (move && FileSame(src,dst) && StrCmp(src,dst)) {
+//Only the capitals change. For FAT it's one file, so go by way of another name.
+    tmp=FileCaseTmp(src);
+    ok=FALSE;
+    if (FileFind(tmp)) PopUpOk("Choose a different name.");
+    else if (FMTransfer(src,tmp,TRUE)) ok=FMTransfer(tmp,dst,TRUE);
+    Free(tmp);
+    return ok;
+  }
   if (move && !FMWriteCheck(src)) return FALSE;	//Copying from a CD is fine
   if (!FMWriteCheck(dst)) return FALSE;
   if (n<=3 || StrOcc(src,';') || StrOcc(dst,';') || !FMLeafOK(StrLastOcc(src,"/")+1) ||
 	!FMLeafOK(StrLastOcc(dst,"/")+1) || !FileFind(src) ||
-	(!StrNCmp(src,dst,n) && (!dst[n] || dst[n]=='/'))) {
+	FMInside(src,dst)) {
     PopUpOk("Choose a different name or destination outside the source.");
     return FALSE;
   }
@@ -171,9 +206,13 @@ Bool FMTransfer(U8 *src,U8 *dst,Bool move)
   return ok;
 }
 
-U0 FMRemove(U8 *path,Bool dir)
-{
+#include "RecycleBin"
+
+U0 FMRemove(U8 *path,Bool dir,Bool for_good=FALSE)
+{//Into the Recycle Bin, or for_good after a question.
   Bool old;
+  I64 why;
+  U8 *verb="Delete for good:";
   if (StrLen(path)<=3 || StrOcc(path,';') || !FMWriteCheck(path)) return;
   if (!FMLeafOK(StrLastOcc(path,"/")+1)) {
     PopUpOk("Unsafe deletion mask.");
@@ -183,7 +222,16 @@ U0 FMRemove(U8 *path,Bool dir)
     PopUpOk("Selection changed. Refresh and select again.");
     return;
   }
-  if (FMConfirm("Delete",path)) {
+  if (StrLen(path)>=3+StrLen(BIN_DIR) && !StrNICmp(path+3,BIN_DIR,StrLen(BIN_DIR)))
+    for_good=TRUE;	//It is in the bin, or is the bin
+  if (!for_good) {
+    if (BinSystem(path) && !FMConfirm("The system may need this. Delete",path)) return;
+    why=BinThrow(path);
+    if (why==BIN_OK) return;
+    if (why==BIN_NO_FAT) verb="This drive has no Recycle Bin. Delete for good:";
+    else verb="The Recycle Bin can't take it, is the drive full? Delete for good:";
+  }
+  if (FMConfirm(verb,path)) {
     old=Silent;
     if (dir) DelTree(path);
     else Del(path);

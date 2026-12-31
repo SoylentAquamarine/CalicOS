@@ -40,6 +40,44 @@ U0 DocDelToEntry(CDoc *doc,CDocEntry *clear_entry,Bool clear_holds)
   }
 }
 
+//A document's letters. tall: each line is two rows of the text layer, see ATTRF_TALL_TOP.
+U0 DocTextChar(CTask *task,Bool tall,Bool border,I64 x,I64 y,I64 d)
+{
+  if (tall) {
+    TextChar(task,border,x,2*y,d&~ATTRF_UNDERLINE|ATTRF_TALL_TOP);
+    TextChar(task,border,x,2*y+1,d|ATTRF_TALL_BOTTOM);
+  } else
+    TextChar(task,border,x,y,d);
+}
+
+U0 DocTextLenStr(CTask *task,Bool tall,I64 x,I64 y,I64 len,I64 attr,U8 *s)
+{
+  if (tall) {
+    TextLenStr(task,x,2*y,len,attr&~ATTRF_UNDERLINE|ATTRF_TALL_TOP,s);
+    TextLenStr(task,x,2*y+1,len,attr|ATTRF_TALL_BOTTOM,s);
+  } else
+    TextLenStr(task,x,y,len,attr,s);
+}
+
+U0 DocTextLenAttrStr(CTask *task,Bool tall,I64 x,I64 y,I64 len,U32 *_attr)
+{
+  I64 i;
+  if (tall)
+    for (i=0;i<len;i++)
+      DocTextChar(task,TRUE,FALSE,x+i,y,_attr[i]);
+  else
+    TextLenAttrStr(task,x,y,len,_attr);
+}
+
+U0 DocTextLenAttr(CTask *task,Bool tall,I64 x,I64 y,I64 len,I64 attr)
+{
+  if (tall) {
+    TextLenAttr(task,x,2*y,len,attr);
+    TextLenAttr(task,x,2*y+1,len,attr);
+  } else
+    TextLenAttr(task,x,y,len,attr);
+}
+
 U0 DocBorderLstDraw(CDoc *doc)
 {
   CTask *win_task=doc->win_task;
@@ -99,7 +137,7 @@ public U0 DocCenter(CDoc *doc=NULL,I64 recalc_flags=RECALCt_NORMAL)
   task=doc->win_task;
   DocRecalc(doc,recalc_flags);
   if (!(doc->flags&DOCF_BORDER_DOC))
-    doc->top_line_num=doc->y-(task->win_height+1)>>1;
+    doc->top_line_num=doc->y-(task->win_height*FONT_HEIGHT/WinRowHeight(task)+1)>>1;
   if (unlock)
     DocUnlock(doc);
 }
@@ -218,4 +256,21 @@ U0 DocUpdateTaskDocs(CTask *task)
     DocRecalc(doc,RECALCt_TO_SCRN);
     WinScrollRestore(task,&saved_scroll);
   }
+}
+
+U0 DocPopUpPlace(CDoc *doc,CTask *task,I64 w,I64 h,I64 *_left,I64 *_top)
+{//A question or chooser that is as large as its text opens over the middle of the window that
+//asks. The size settles in a few rounds. From then on it stays where it is, or is dragged to.
+  CTask *p=task->parent_task;
+  I64 l,t;
+  if (doc->flags&DOCF_PLACED || !WinFramed(task) || !TaskValidate(p) || p->popup_task!=task)
+    return;
+  w=MinI64(w,WinAreaRight-WinAreaLeft-2);	//DocRecalc cuts it off there too, else it's never in its place
+  h=MinI64(h,WinAreaBot-wf_bot-wf_top-WinAreaTop);
+  l=ClampI64((p->win_left+p->win_right-w)/2,WinAreaLeft+1,MaxI64(WinAreaLeft+1,WinAreaRight-1-w));
+  t=ClampI64((p->win_top+p->win_bottom-h)/2,WinAreaTop+wf_top,MaxI64(WinAreaTop+wf_top,WinAreaBot-wf_bot-h));
+  if (l==task->win_left && t==task->win_top && task->win_right==l+w && task->win_bottom==t+h)
+    doc->flags|=DOCF_PLACED;
+  *_left=l;
+  *_top=t;
 }

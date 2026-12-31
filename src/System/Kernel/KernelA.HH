@@ -426,6 +426,7 @@ class CPatchTableAbsAddr
 #define IET_DATA_HEAP		23
 #define IET_ZEROED_DATA_HEAP	24 //Not really used
 #define IET_MAIN		25
+#define IET_ABS_ADDR64		26 //Ring 3 programs: like IET_ABS_ADDR, 64-bit addresses
 
 #help_index "Boot"
 class CKernel
@@ -891,11 +892,15 @@ public class CHashGlblVar:CHashSrcSym
 
 #help_index "DolDoc"
 //See $LK,"TextBase Layer",A="HI:TextBase Layer"$.
+#define ATTRF_TALL_TOP	0x04000000 //Top half of an 8x16 letter
+#define ATTRF_TALL_BOTTOM 0x08000000
 #define ATTRF_BLINK	0x10000000
 #define ATTRF_INVERT	0x20000000
 #define ATTRF_SEL	0x40000000
 #define ATTRF_UNDERLINE	0x80000000
 
+#define ATTRf_TALL_TOP		26
+#define ATTRf_TALL_BOTTOM	27
 #define ATTRf_BLINK		28
 #define ATTRf_INVERT		29
 #define ATTRf_SEL		30
@@ -1303,6 +1308,9 @@ class CEdFileName
 #define DOCF_SUPERSCRIPT_MODE	0x400000000
 #define DOCF_SUBSCRIPT_MODE	0x800000000
 #define DOCF_UNDO_DIRTY		0x1000000000
+#define DOCF_WALLED		0x4000000000 //Not trusted: its commands may only hold numbers and texts
+#define DOCF_ESC_CANCELS	0x2000000000 //A question: the Esc key means no, see View
+#define DOCF_PLACED		0x4000000000000000 //A pop-up that is in its place, see DocPopUpPlace
 
 #define DOCf_PLAIN_TEXT 	0
 #define DOCf_PLAIN_TEXT_TABS	1 //has '\t', not DOCT_TAB
@@ -1341,6 +1349,7 @@ class CEdFileName
 #define DOCf_SUPERSCRIPT_MODE	34
 #define DOCf_SUBSCRIPT_MODE	35
 #define DOCf_UNDO_DIRTY		36
+#define DOCf_ESC_CANCELS	37
 
 //locked flags
 #define DOClf_LOCKED		0
@@ -1558,6 +1567,8 @@ public class CAutoCompleteDictGlbls
 //Disable 10-byte float consts for ã,log2_10,log10_2,loge_2
 #define OPTf_NO_BUILTIN_CONST	0x24 //Applied to funs, not stmts
 #define OPTf_USE_IMM64		0x25 //Not completely implemented
+#define OPTf_NO_EXE		0x27 //Its source may not run anything while it is compiled: no #exe
+#define OPTf_HIGH_ADDR		0x26 //AOT code for the top 2 GB of addresses: ring 3 programs
 
 #define OPTF_ECHO		(1<<OPTf_ECHO)
 
@@ -2019,6 +2030,7 @@ class CAOT
   CAOTImportExport *next_ie,*last_ie;
   CAOTAbsAddr *abss;
   CAOTHeapGlbl *heap_glbls;
+  Bool high_addr; //OPTf_HIGH_ADDR: $LK,"Cmp",A="MN:Cmp"$() lists 64-bit addresses apart
 };
 
 class CStreamBlk
@@ -2085,6 +2097,8 @@ class CAOTCtrl
   I64	seg_size;
   Bool	lst;
   CEfiLiteral *efi_literals;
+  CAOTBinBlk *last_blk;	//The one used last, and its number: AOTBlk
+  I64	last_blk_num;
 };
 
 //Tokens
@@ -2664,6 +2678,7 @@ public class CBlkDev
   CTask *owning_task;
   F64	last_time;
   U32	max_reads,max_writes;
+  I64 drv_locks; //Distinct drives holding this controller
 };
 
 //Drive locked_flags
@@ -2739,6 +2754,7 @@ public class CDrv
   I64 ext_blocks,ext_inodes,ext_ipg,ext_isize,ext_desc,ext_gdt;
   I64 hfs_blocks;
   I64 udf_start,udf_len; //UDF partition, in 2048-byte sectors
+  I64 fat_no_mirror;
 };
 
 #define DSK_CACHE_HASH_SIZE	0x2000
@@ -3046,6 +3062,25 @@ public class CMsStateGlbls
 	right_down_sent;//Private
 };
 
+#define PAD_MAX		8
+#define PAD_AXES	8
+#define PADF_UP		1
+#define PADF_DOWN	2
+#define PADF_LEFT	4
+#define PADF_RIGHT	8
+public class CPad
+{//A USB game controller, see UsbPad.HC. pads[0] to pads[PAD_MAX-1]; only those with "on" count.
+  Bool	on,has_hat;
+  I64	id;		//USB vendor<<16|product
+  U8	name[32];
+  I64	axes,		//Which axes it has: bit 0 is ax[0]
+	ax[PAD_AXES],	//X,Y,Z,Rx,Ry,Rz,slider,dial: -32768 to 32767. Left and up are negative
+	btn_n,btns,	//How many buttons, and which are down: bit 0 is button 1
+	hat,		//-1 or 0 to 7: up is 0, then clockwise
+	dir,		//PADF_: the stick or the cross, whichever is used. Enough for most games
+	msgs;		//Messages so far
+};
+
 public class CGridGlbls
 {
   Bool	snap	format "$$CB,\"Snap Grid\"$$\n",
@@ -3271,6 +3306,7 @@ public class CTaskSettings
 #define TASKf_KILL_AFTER_DBG	13
 
 #define TASKf_NONTIMER_RAND	14
+#define TASKf_CATCH_FAULTS	15 //A crash is an exception, not the debugger. See FaultCatch()
 
 //CTask.display_flags
 #define DISPLAYf_SHOW			0
@@ -3279,6 +3315,7 @@ public class CTaskSettings
 #define DISPLAYf_NO_BORDER		3
 #define DISPLAYf_WIN_ON_TOP		4
 #define DISPLAYf_CHILDREN_NOT_ON_TOP	5
+#define DISPLAYf_TALL_TEXT		6 //8x16 letters. See WinTall().
 
 #define TASK_SIGNATURE_VAL		'TskS'
 #define TASK_NAME_LEN			32
@@ -3295,6 +3332,14 @@ class CTaskDying
 {
   CTask *next,*last;
   I64	wake_jiffy;
+};
+
+public class CCmpNote	//Of a program for ring 3, while it is compiled
+{
+  CCmpNote *next;
+  I64	type,size;	//0: a source, text is all of it. 1: #needs, name is what and text is why
+  Bool	okay,no,pad[6];	//The person said yes, or no
+  U8	*name,*text;
 };
 
 public class CTask //The Fs segment reg points to current CTask.
@@ -3379,6 +3424,8 @@ public class CTask //The Fs segment reg points to current CTask.
 
   I64	user_data;
   CR3Proc *r3_proc;	//The ring 3 program it runs, or NULL. New fields only at the end.
+  U8	*cmp_dir;	//While it compiles a program for ring 3: the only folder that may use sources of
+  CCmpNote *cmp_notes;	//And what it is made of and asks for, last one first
 #assert !($$&7)
 };
 
@@ -3880,7 +3927,7 @@ public class CDbgGlbls
 #define ARf_FLOODFILL			0
 #define ARf_CSPRITE_INS_CLIP		1
 #define ARf_PLANAR_SYMMETRY		2
-#define ARf_PSALMODY_JUKEBOX		3
+#define ARf_MUSIC_JUKEBOX		3
 #define ARf_MESH_ED			4
 #define ARf_CSPRITE_PTS_RECTANGLES	5
 #define ARf_MANAGE_SLIDER		6
@@ -3941,6 +3988,16 @@ public class CInsReg
 #define R3_BASE		0x8000000000	//512 GB: top-level entry 1
 #define R3_SIZE		0x200000	//One page table: 2 MB
 #define R3_STK_PAGES	4
+#define R3_TASK		(R3_BASE+0x10000)	//A compiled program's own copy of its task record
+#define R3_DC		(R3_BASE+0x1F000)	//What it draws to unless told otherwise (gr.dc): a constant for the compiler
+#define R3_HEAP		(R3_BASE+R3_SIZE)	//Memory it asked for
+#define R3_HEAP_MAX	0x10000000		//256 MB
+#define R3_IMG		0xFFFFFFFF80000000	//A compiled program: the top 2 GB, so 32-bit addresses work
+#define R3_IMG_MAX	0x8000000		//128 MB. The program itself: half of it at most
+#define R3_START_PAGES	8			//Calls each of its statements; stands in for what is missing
+#define R3_CSTK_PAGES	64			//Its stack: 256 KB
+#define R3_PG_USER	5			//Page flags: present, ring 3
+#define R3_PG_WRITE	7
 #define R3_KSTK		0x10000
 #define R3_OUT		4096
 #define R3_US		0x73		//Ring 3 data, as a selector
@@ -3948,6 +4005,64 @@ public class CInsReg
 #define R3_ENOSYS	(-38)
 #define R3_EFAULT	(-14)
 #define R3_EBADF	(-9)
+#define R3_ENOMEM	(-12)
+#define R3S_MISSING	0x10FF	//In place of a function that isn't there
+#define R3S_FRAME	0x1001	//(CR3Io *)
+#define R3S_MSG		0x1002	//(mask,wait,I64 *args): the message's code
+#define R3S_SND		0x1003	//(note)
+#define R3S_SLEEP	0x1004	//(milliseconds)
+#define R3S_WIN		0x1005	//(what,a,b): see R3W_MAX
+#define R3W_MAX		0
+#define R3W_TITLE	1	//Text
+#define R3W_HORZ	2	//Left and right column
+#define R3W_VERT	3	//Top and bottom row
+#define R3W_BORDER	4	//ON or OFF
+#define R3W_HELP	5	//Its help page, a file, or NULL
+#define R3W_CLEAR	6	//No more text in it
+#define R3W_CURSOR	7	//ON or OFF
+#define R3W_WORDS	8	//The AutoComplete window: ON or OFF
+#define R3W_PUSH	9	//Keep the window's settings
+#define R3W_POP		10
+#define R3W_MENU	11	//A menu, as text
+#define R3W_MENU_POP	12
+#define R3W_OK		13	//A message with an OK button
+#define R3W_MOUSE	14	//Move the pointer, inside its window
+#define R3W_ONCE	15	//A message with a box to tick: not again
+#define R3W_TALL	17	//The larger letters, if new windows have them
+#define R3W_SIZE	18	//WinSize: left, right, top, bottom, 16 bits each
+#define R3W_NUMS	19	//Its saved numbers, as text, to R3_NUMS_MAX bytes of the program's
+#define R3W_NUMS_PUT	20	//The same, back
+#define R3_NUMS_MAX	2048
+#define R3W_ASK		21	//A line typed by the person, to R3_ASK_MAX bytes of the program's
+#define R3_ASK_MAX	512
+#define R3W_ASKPOP	23	//R3W_ASK in a small window of its own; with the question
+#define R3W_FNAME	22	//A file's name: the one offered, to R3_ASK_MAX bytes of the program's
+#define R3W_THEME	16	//The theme's colors, TH_NUM of 32 bits, to a place of the program's
+#define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
+#define R3S_TIME	0x1009	//The system's jiffies
+#define R3S_PICK	0x1008	//(header,lines,length of the lines): the number of the one chosen, or below 0
+#define R3S_NET		0x100B	//(what,CR3Net *): only with "#needs network" and the person's yes
+#define R3N_ASK		0	//May it? Asks the person now
+#define R3N_LOOKUP	1	//Name in buf: the address
+#define R3N_CONNECT	2	//Name in buf, and port: the connection's number
+#define R3N_SEND	3
+#define R3N_RECV	4	//How many bytes, 0 at the end, R3N_NONE if nothing came in ms
+#define R3N_CLOSE	5
+#define R3N_ERROR	6	//Why it went wrong, in words, to buf (size letters or fewer)
+#define R3N_NONE	-11
+#define R3N_MAX		8	//Connections of one program
+#define R3_EACCES	-13	//Not allowed
+#define R3S_FILE	0x100A	//(what,name,CR3File *): the files in the program's own folder
+#define R3F_FIND	0	//TRUE or FALSE, and its size, date and attributes
+#define R3F_READ	1	//At most size bytes to buf; gives how many
+#define R3F_WRITE	2
+#define R3F_DEL		3
+#define R3F_LIST	4	//The names in a folder, one a line, a / behind a folder's; to buf, size bytes
+#define R3F_NAME_MAX	120
+#define R3F_SIZE_MAX	0x1000000	//One file
+#define R3F_ALL_MAX	0x10000000	//Everything a program keeps
+#define R3S_FS		0x1007	//(task record): its other task goes on
+#define R3S_MEM		0x1000	//CalicOS's own system calls: memory(bytes) gives its address
 #define R3_STUB		48		//Bytes per interrupt stub
 #define R3_STUB_ORIG	24		//In it: the vector's own handler
 #define R3_TCPUS	16		//Processors the task manager's samples cover
@@ -3957,6 +4072,41 @@ public class CInsReg
 #define R3_STOPPED	(-2)
 #define R3_RUNNING	(-3)
 #define R3_KILLED	(-4)
+#define R3_NOT_THERE	(-5)	//Called a function its library doesn't have
+
+public class CR3Io	//R3S_FRAME: a picture for the program's window, and what goes on there
+{
+  U8	*buf;			//One byte a pixel, or NULL: no picture and no waiting
+  I64	stride,w,h;		//Bytes from row to row; the picture's size
+  //Filled in
+  I64	win_w,win_h,		//The window's inside, in pixels
+	ms_x,ms_y,ms_z;		//The mouse, from the window's corner
+  Bool	lb,rb,focus,
+	draws,			//Given: it has a draw_it
+	nowait,			//Given: don't wait until the picture is on the screen
+	pad[3];
+  U32	keys[8];		//Keys that are down, while its window is in front
+  F64	time;			//tS
+  I64	jiffies;
+  CDate	now;
+  I64	attr;			//Given: the colors for its text, or 0. Back: the window's
+  U32	*full;			//Given: 0xRRGGBB of the dots that are 0x80 in buf, or NULL
+  I64	theme;			//Another number when the theme's colors changed: see R3W_THEME
+  Bool	color;			//The screen shows full color
+};
+
+public class CR3Net	//R3S_NET
+{
+  U8	*buf;
+  I64	size,ms,num,port;
+};
+
+public class CR3File	//R3S_FILE
+{
+  U8	*buf;
+  I64	size,attr;
+  CDate	date;
+};
 
 public class CR3Proc
 {
@@ -3966,6 +4116,12 @@ public class CR3Proc
   U8	*kstk,*blk;
   CTask	*task;
   U8	out[R3_OUT+8];
+  //Compiled programs (fields added later stay at the end)
+  U8	**blks;		//Every block of its memory and page tables, freed together
+  I64	blk_cnt,blk_max,heap,tab_len;
+  U8	*tab;		//The compiler's table, for the names in it
+  U8	*win;		//It has a window: Ring3/Host.HC answers its calls
+  Bool	draws;		//It has a draw_it: small text, as in other windows that have one
 };
 
 #help_index ""

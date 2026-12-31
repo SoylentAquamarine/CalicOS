@@ -51,14 +51,19 @@ class Group:
 
 
 GROUPS = {
-    'disks': Group([('c-files', checks.FILES_C), ('fat12-files', checks.FAT12),
+    'disks': Group([('start-up-parts', checks.STARTUP), ('c-files', checks.FILES_C), ('fat12-files', checks.FAT12),
                     ('fat16-files', checks.FAT16), ('iso9660', checks.ISO),
                     ('diskrep', checks.DISKREP)], fixtures=('fat', 'iso')),
     'ext': Group([('ext2', checks.EXT2), ('ext3', checks.EXT3), ('ext4', checks.EXT4),
                   ('memrep', checks.MEMREP), ('drvrep', checks.DRVREP),
                   ('cdrv-size', checks.CDRV_SIZE), ('efi-hello', checks.EFI_HELLO),
                   ('efi-reject', checks.EFI_REJECT),
-                  ('window-title', checks.TITLE)], fixtures=('ext',)),
+                  ('window-title', checks.TITLE),
+                  ('text-in-front', checks.TEXT_FRONT),
+                  ('console', checks.CONSOLE),
+                  ('fat-names', checks.FAT_NAMES),
+                  ('fat-read-fails', checks.FAT_READ_FAILS),
+                  ('percent-names', checks.PERCENT_NAMES)], fixtures=('ext',)),
     'usb3': Group([('usb3-c-d', checks.USB_DRIVES),
                    ('usb3-speed', checks.USB_SPEED.replace('SPEED', '4'))], usb=3),
     'usb2': Group([('usb2-c-d', checks.USB_DRIVES),
@@ -309,7 +314,9 @@ def watch(vm, group, opt):
     if why:
         return {}, None, why + ' waiting for the desktop'
     time.sleep(5)          # USB drives must still be there 5 s after the desktop is up
-    vm.type('\n')          # opens the selected Terminal icon
+    for k in ('spc', 'down', 'up', 'up', 'ret'):   # Start > Terminal: the first, then round to the last but one
+        vm.monitor('sendkey ' + k)
+        time.sleep(0.3)
     time.sleep(4)
     vm.type('#include "%s:/S.HC"\n' % ('L' if group.usb else 'E'))
     why = wait_for(30, vm, lambda: parse(vm.serial())[0])
@@ -342,22 +349,24 @@ def run_group(name, image, work, opt):
     disks, vm = {}, None
     try:
         boot = overlay(image, out, sata=not group.usb)
-        args = ['-drive', 'id=boot,if=none,format=qcow2,file=%s' % boot]
+        # cache=unsafe: CalicOS flushes the disk after every write, and QEMU would push each one out
+        # to this PC's disk. These disks are thrown away.
+        args = ['-drive', 'id=boot,if=none,format=qcow2,cache=unsafe,file=%s' % boot]
         if group.usb:
             shutil.copy(opt.firmware / 'OVMF_VARS.4m.fd', out / 'vars.fd')
             args += ['-drive', 'if=pflash,format=raw,readonly=on,file=%s'
                      % (opt.firmware / 'OVMF_CODE.4m.fd'),
-                     '-drive', 'if=pflash,format=raw,file=%s' % (out / 'vars.fd'),
+                     '-drive', 'if=pflash,format=raw,cache=unsafe,file=%s' % (out / 'vars.fd'),
                      # p3=0: a controller without SuperSpeed ports, so the stick runs at USB 2
                      '-device', 'qemu-xhci,id=xhci' + (',p3=0' if group.usb == 2 else ''),
                      '-device', 'usb-storage,bus=xhci.0,drive=boot,bootindex=1']
         else:
             args += ['-device', 'ide-hd,drive=boot,bus=ide.0']
-        args += ['-drive', 'id=script,if=none,format=raw,file=%s' % script_disk(out, group),
+        args += ['-drive', 'id=script,if=none,format=raw,cache=unsafe,file=%s' % script_disk(out, group),
                  '-device', 'ide-hd,drive=script,bus=ide.1']
         for port, kind in enumerate(group.fixtures, 2):
             disks[kind] = fixture(kind, out)
-            args += ['-drive', 'id=%s,if=none,format=raw,file=%s%s'
+            args += ['-drive', 'id=%s,if=none,format=raw,cache=unsafe,file=%s%s'
                      % (kind, disks[kind], ',readonly=on' if kind == 'iso' else ''),
                      '-device', '%s,drive=%s,bus=ide.%d'
                      % ('ide-cd' if kind == 'iso' else 'ide-hd', kind, port)]

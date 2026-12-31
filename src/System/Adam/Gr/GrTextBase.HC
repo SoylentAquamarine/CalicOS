@@ -318,6 +318,21 @@ I64 len,U32 *_attr); //Plot attr str with len.	30fps in Fs->draw_it() callback.
 public _extern _TEXT_LEN_ATTR Bool TextLenAttr(CTask *task,I64 x,I64 y,I64 len,
 I64 attr); //Plot attrs with len.  30fps in Fs->draw_it() callback.
 
+public Bool WinTall(CTask *task)
+{//Does the document in this window have 8x16 letters?
+//Not while a program draws over it: those programs count on 8 dots a row.
+  return Bt(&task->display_flags,DISPLAYf_TALL_TEXT) &&
+	(!task->draw_it || task->r3_proc && !task->r3_proc->draws);
+}
+
+public I64 WinRowHeight(CTask *task)
+{//Dots from one line of the document to the next.
+  if (WinTall(task))
+    return FONT_HEIGHT*2;
+  else
+    return FONT_HEIGHT;
+}
+
 public U0 TextPrint(CTask *task,I64 x,I64 y,I64 attr,U8 *fmt,...)
 {//Plot chars. 30fps in Fs->draw_it() callback.
 //You probably want $LK,"GrPrint",A="MN:GrPrint"$() or just $LK,"Print",A="MN:Print"$().

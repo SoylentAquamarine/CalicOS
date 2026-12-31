@@ -5,18 +5,19 @@
   python3 tools/tests/efi_m4.py IMAGE --only video-new,apple       some cases
   python3 tools/tests/efi_m4.py --again                            don't compile again
 
-IMAGE is only read. A first VM compiles Loader.HC, a variant with a short picture
-time-out, and the mock firmware MockFw.HC. Each case then starts the image's own C loader
-and the Calico C one on equal new disks and OVMF variables, one VM of 256 MB at a time, and
+IMAGE is only read. A first VM compiles Loader.HC, with its text menu, a variant with a short picture
+time-out, and the mock firmware MockFw.HC. The C loader, tools/uefi/loader.c, is compiled on this
+PC (needs clang and lld). Each case then starts the C loader and the Calico C one on equal new disks and OVMF variables, one VM of 256 MB at a time, and
 compares the log, the text on the screen, the files, the boot variables, the firmware calls
 and what the kernel would get. Exit 0: all passed.
 
-The C loader runs unchanged. Its kernel is the image's, with the 32-bit entry replaced by
-"write a letter to port 0xE9 and stop", so the handoff can be read from memory. The Calico C
-loader stops before M6, so the C log is compared up to "Loading kernel...". What the
-kernel is told is compared by efi_m5.py.
+Both loaders run unchanged. Their kernel is the image's, with the 32-bit entry replaced by
+"write a letter to port 0xE9 and stop", so the handoff can be read from memory. The logs are
+compared up to "Loading kernel...", as the memory maps differ a little. What the kernel is
+told is compared by efi_m5.py, and how it is started by efi_m6.py.
 """
 import argparse
+import io
 import os
 from pathlib import Path
 import re
@@ -27,20 +28,39 @@ import subprocess
 import sys
 import time
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from tools import check_kernel  # noqa: E402
 from tools.check_pe import check  # noqa: E402
 from tools.tests.efi_vm import DIR, FW, compile_jobs, run  # noqa: E402
 
-WORK = ROOT / "build/vm/efi-m4"
+WORK = Path(os.environ.get("EFI_M4_WORK", ROOT / "build/vm/efi-m4"))
+UEFI = ROOT / "src/System/Boot/UEFI"
 ESP = 616448 * 512  # the EFI partition in a built image
 PART = 2048  # first sector of the test disks' partition
 SECTORS = 65536
 GLOBAL = bytes.fromhex("61dfe48bca93d211aa0d00e098032b8c")
 APPLE = bytes.fromhex("1061437c2aabbb4ba880fe41995c9f82")
-A, DENY, ORDER_BAD, CONCTL, GOP, LOW = 1, 2, 4, 8, 16, 32  # MOCKm_ in MockFw.HC
+A, DENY, ORDER_BAD, CONCTL, GOP, LOW, SLOW, DIRTY = (1 << i for i in range(8))  # MOCKm_ in MockFw.HC
+STALE = 256  # times the number of ExitBootServices calls that come too late
 DIRECTORY = "directory"  # one with a file in it: opens for writing, can't be deleted
 LOCKED = "locked"  # a file with the read-only attribute
+
+
+def need_clang():
+    """Say it before the test starts, not in the middle of it."""
+    missing = [t for t in ("clang", "lld-link") if not shutil.which(t)]
+    if missing:
+        sys.exit(f"NOT RUN: this test compares with the old C loader and needs clang and lld to compile it. "
+                 f"Missing: {', '.join(missing)}. (A normal build of CalicOS doesn't need them.)")
+
+
+def c_loader(path):
+    """Compile the C loader. Images don't have it any more, except with LOADER=c."""
+    need_clang()
+    run("bash", ROOT / "tools/uefi/build.sh", path)
 
 
 def wide(text):
@@ -73,11 +93,17 @@ class Case:
 
     def __init__(self, keys="1", files=None, disk="fixed", gpu=("-vga", "std"), mock=None,
                  want=(), wait=None, starts=1, picture=False, later=None, not_want=(),
-                 gone=(), kept=(), dump=0):
+                 gone=(), kept=(), dump=0, extra=(), memory=256,
+                 newer=None):
         self.keys, self.files, self.disk, self.gpu, self.mock = keys, files or {}, disk, gpu, mock
         self.want, self.starts, self.picture, self.later = want, starts, picture, later
         self.not_want, self.gone, self.kept = not_want, gone, kept
         self.dump = dump  # bytes to read of what the kernel gets, for efi_m5.py
+        self.extra, self.memory = extra, memory  # for QEMU
+        # Where the Calico C loader is meant to do better than the old one (30 Dec 2026: another
+        # system's Boot0080): what it must not write to the variables. Only the kernel's
+        # handoff is then compared.
+        self.newer = newer
 
 
 V, VN, T, KN, K = "VIDEO.TXT", "VIDEONEW.TXT", "TRYNEW", "KernelNew.BIN.C", "Kernel.BIN.C"
@@ -156,8 +182,20 @@ CASES = {
     "pc-list": Case("2", mock=(0, PC_OLD), want=["Windows Boot Manager", "Gr?b", "(missing)",
                                                  "BootOrder: 0080 first, the others kept"]),
     "pc-empty": Case("2", mock=(0, b""), want=["BootOrder: none", "\nBootOrder: 0080\n"]),
-    "pc-denied": Case("2", mock=(DENY, PC_OLD), want=["Boot0080: not saved",
-                                                     "BootOrder: not saved"]),
+    "pc-denied": Case("2", mock=(DENY, PC_OLD), want=["Boot0080: not saved"],
+                      not_want=["\nBootOrder: 0"], newer=["SET BootOrder"]),
+    # 0080 is another system's: it stays, and ours takes the next number.
+    "pc-taken": Case("2", mock=(0, order(0x80, 3) + var("Boot0080", option("Fedora"))
+                                + var("Boot0003", option("Windows Boot Manager"))),
+                     want=["Boot0081: saved CalicOS", "BootOrder: 0081 first, the others kept"],
+                     not_want=["Boot0080: saved"], newer=["SET Boot0080"]),
+    # Ours from an earlier install, with another partition: used again, not a second one.
+    "pc-reinstalled": Case("2", mock=(0, order(3, 0x82) + var("Boot0082", option("CalicOS"))
+                                      + var("Boot0080", option("Fedora"))
+                                      + var("Boot0003", option("Windows Boot Manager"))),
+                           want=["Boot0082: saved CalicOS",
+                                 "BootOrder: 0082 first, the others kept"],
+                           newer=["SET Boot0080", "SET Boot0081"]),
     "pc-unreadable": Case("2", mock=(ORDER_BAD, PC_OLD),
                           want=["BootOrder not readable: left alone"], not_want=["Boot0080:"]),
     "pc-too-many": Case("2", mock=(0, order(*range(65))),
@@ -168,38 +206,40 @@ CASES = {
                               "Using 800x600", "format 0"]),
     "gop-unusable": Case("2", disk="removable", mock=(GOP, b""),
                          want=["GOP mode not usable."]),
-    # The Calico C loader alone.
-    "key-later": Case("1", disk="removable", later="x"),
-    "time-out": Case("1", disk="removable", later=""),
-    "returns": Case("2", disk="removable"),
+    # The picture goes away while a slow disk keeps the loader busy for 3 s.
+    "key-later": Case("1", disk="removable", mock=(SLOW, b""), later="x"),
+    "time-out": Case("1", disk="removable", mock=(SLOW, b"")),
 }
 # What each start of the two-start cases must have in its log.
 FIRST = {"second-start": ["Boot0080: saved CalicOS", "BootOrder: 0080 first"],
          "video-new": ["Using 800x600"], "try-new": ["TRYNEW: booting"]}
-ALONE = ("key-later", "time-out", "returns")
+TEXT_BACK = ("key-later", "time-out")
 
 
 class Vm:
     """One loader start. Ends by itself when the context is left."""
 
-    def __init__(self, name, disk, fd, case):
+    def __init__(self, name, disk, fd, case, reboot=False):
         self.dir = WORK / "vm"
         shutil.rmtree(self.dir, ignore_errors=True)
         self.dir.mkdir()
         self.serial, self.port = self.dir / "serial", self.dir / "port"
         args = ["qemu-system-x86_64", "-name", f"m4-{name}", "-machine", "q35", "-accel", "kvm",
-                "-m", "256", "-nic", "none", "-display", "none", *case.gpu, "-no-reboot",
+                "-m", str(case.memory), "-nic", "none", "-display", "none", *case.gpu, *(() if reboot else ("-no-reboot",)),
                 "-serial", f"file:{self.serial}", "-debugcon", f"file:{self.port}",
                 "-global", "isa-debugcon.iobase=0xe9",
                 "-monitor", f"unix:{self.dir}/mon,server,nowait",
                 "-drive", f"if=pflash,format=raw,readonly=on,file={FW}/OVMF_CODE.4m.fd",
-                "-drive", f"if=pflash,format=raw,file={fd}"]
+                "-drive", f"if=pflash,format=raw,cache=unsafe,file={fd}"]
         ro = ",readonly=on" if case.disk == "readonly" else ""
-        args += ["-drive", f"id=d0,if=none,format=raw,cache=writethrough,file={disk}{ro}"]
-        if case.disk in ("removable", "readonly"):
+        args += ["-drive", f"id=d0,if=none,format=raw,cache=unsafe,file={disk}{ro}"]
+        if case.disk == "nvme":
+            args += ["-device", "nvme,serial=calicos,drive=d0"]
+        elif case.disk in ("removable", "readonly"):
             args += ["-device", "qemu-xhci", "-device", "usb-storage,drive=d0,removable=on"]
         else:
             args += ["-device", "ide-hd,drive=d0,bus=ide.0"]
+        args += case.extra
         self.process = subprocess.Popen(args, env=dict(os.environ, TMPDIR=str(self.dir)))
         self.used = time.time()
 
@@ -333,7 +373,7 @@ class Disks:
             flags, records = case.mock
             files["EFI/BOOT/BOOTX64.EFI"] = self.loaders["mock"]
             files["LOADER.EFI"] = self.loaders[loader]
-            files["MOCK.BIN"] = bytes([flags]) + records + bytes(2)
+            files["MOCK.BIN"] = bytes([flags & 255, flags >> 8]) + records + bytes(2)
         run("mmd", "-i", drive, "::/EFI", "::/EFI/BOOT")
         for name, data in files.items():
             if data is None:
@@ -368,63 +408,74 @@ class Disks:
                 for p in sorted(out.rglob("*")) if p.is_file()}
 
 
-def start(vm, case, calico, name):
+def loader_state(vm, log):
+    """The Calico C loader's variables, read after it has left: field -> number, and the map."""
+    base = int(re.search(r"Loader at 0x(\w+)", log)[1], 16)
+    image = (WORK / "calico.EFI").read_bytes()
+    at = image.index(b".data\0\0\0")
+    data, = struct.unpack_from("<I", image, at + 12)
+    source = "".join((UEFI / n).read_text() for n in ("LdrKernel.HH", "LdrState.HC", "EFI.HH"))
+    text = check_kernel.plain(source)
+    sizes = dict(check_kernel.SIZES, U64i=8, U32i=4, U16i=2, UINTN=8, EFI_HANDLE=8, EFI_EVENT=8)
+    for name in ("CLdrE820", "CLdrEfiInfo", "CLdr"):
+        fields, sizes[name] = check_kernel.layout(text, name, sizes, check_kernel.defines(text))
+    raw = vm.memory(base + data + 8, sizes["CLdr"])  # EFI_BSS, behind one pointer
+    state = {n: struct.unpack_from("<Q", raw, fields[n])[0] for n in (
+        "self_lo", "self_hi", "stack_at", "kernel_size", "kernel_at", "staged", "entry", "map",
+        "map_cap", "map_size", "map_stride", "low_top", "tables")}
+    if state["self_lo"] != base:
+        raise RuntimeError("the loader's variables aren't where the test looks")
+    return state, vm.memory(state["map"], state["map_size"])
+
+
+def menu(vm, seen=0):
+    """Is the start menu there? As text, after SEEN characters, or drawn: orange lines on cream."""
+    if "in 5 s):" in vm.text()[seen:]:
+        return True
+    raw = vm.screen()
+    if not raw:
+        return False
+    try:
+        im = Image.open(io.BytesIO(raw)).convert("RGB")
+    except OSError:  # not all of it written yet
+        return False
+    colors = {im.getpixel((x, y)) for x in (4, im.width // 2) for y in range(0, im.height, 4)}
+    return {(255, 246, 231), (240, 160, 80)} <= colors
+
+
+def start(vm, case, calico):
     """Drive one start until the loader has finished. Returns what was seen."""
     seen = {"screens": []}
-    if not vm.wait(60, lambda: "in 5 s):" in vm.text()):
+    if not vm.wait(60, lambda: menu(vm)):
         raise RuntimeError(f"no menu: {plain(vm.text())[-300:]!r}")
     if case.keys:
         vm.keys(case.keys)
-    if calico:
-        def ready():
-            text = vm.text()
-            if case.picture and "M5 END" not in text:
-                seen["screens"].append(vm.screen())
-            return "Halted." in text or "Back to the firmware" in text
-    else:
-        def ready():
-            return "Halted." in vm.text() or re.search("[KN]$", vm.out())
     if case.later:
         time.sleep(1)
         vm.keys(case.later)
-    if not vm.wait(20, ready):
+    if not vm.wait(20, lambda: "Halted." in vm.text() or re.search("[KN]$", vm.out())):
         raise RuntimeError(f"did not finish: {plain(vm.text())[-300:]!r} {vm.out()[-200:]!r}")
+    drive = Disks.drive(WORK / "disk.raw", case)
     if "Halted." in vm.text():
         # It saves the log after that word. On a busy PC that can take a while.
-        drive, end = Disks.drive(WORK / "disk.raw", case), time.time() + 10
+        end = time.time() + 10
         while (b"Halted." not in mtools("mtype", "-i", drive, "::/TOSLOAD.TXT").stdout
                and time.time() < end):
             time.sleep(0.2)
         time.sleep(0.5)
     text = plain(vm.text())
-    if name == "returns" and not vm.wait(20, lambda: "BootManagerMenuApp" in vm.text()):
-        raise RuntimeError("no return to the firmware")
-    if calico:
-        m = re.search(r"M5 END menu (\d) new (\d) size (\d+) info((?:\s+0x\w{16}){5})", text)
-        if m:
-            info = b"".join(struct.pack("<Q", int(x, 16)) for x in m[4].split())
-            seen["handoff"] = int(m[1]), int(m[2]), info
-            seen["size"] = int(m[3])
-        m = re.search(r"kernel (0x\w+) entry (0x\w+) copy (0x\w+) map (0x\w+)"
-                      r" size (\d+) stride (\d+)", re.sub(r"\s+", " ", text))
-        if case.dump and m:  # it waits for 3 s
-            seen["at"], seen["entry"], copy, at = (int(x, 16) for x in m.groups()[:4])
-            seen["stride"] = int(m[6])
-            seen["copy"] = vm.memory(copy, seen["size"])
-            seen["map"] = vm.memory(at, int(m[5]))
-        text = text.split("\nM5 END")[0]
-        seen["port"] = vm.out()
-    else:
-        letter = vm.out()[-1:]
-        seen["port"] = vm.out()
-        if letter in ("K", "N") and "Halted." not in text:
-            seen["port"] = vm.out()[:-1]
-            low = vm.memory(0x7C00, case.dump or 1200)
-            seen["handoff"] = (struct.unpack_from("<I", low, 40)[0], int(letter == "N"),
-                               low[988:1028])
-            seen["low"] = low
-            if case.picture:
-                seen["screens"].append(vm.screen())
+    letter = vm.out()[-1:]
+    seen["port"] = vm.out()
+    if letter in ("K", "N") and "Halted." not in text:
+        seen["port"] = vm.out()[:-1]
+        low = vm.memory(0x7C00, case.dump or 1200)
+        seen["handoff"] = (struct.unpack_from("<I", low, 40)[0], int(letter == "N"), low[988:1028])
+        seen["low"] = low
+        if case.picture:
+            seen["screens"].append(vm.screen())
+        if case.dump and calico:
+            log = mtools("mtype", "-i", drive, "::/TOSLOAD.TXT").stdout.decode("latin-1")
+            seen["state"], seen["map"] = loader_state(vm, log)
     seen["text"] = same_places(text)
     return seen
 
@@ -438,7 +489,7 @@ def play(name, case, disks, loader):
     res = []
     for _ in range(case.starts):
         with Vm(f"{name}-{loader}", disk, fd, case) as vm:
-            seen = start(vm, case, loader != "c", name)
+            seen = start(vm, case, loader != "c")
         files = disks.files(disk, case)
         log = files.pop("TOSLOAD.TXT", None)
         seen["log"] = None if log is None else same_places(log.decode("latin-1"))
@@ -461,14 +512,16 @@ def compare(name, case, c, ours):
     """Return a list of differences."""
     bad = []
     for n, (a, b) in enumerate(zip(c, ours), 1):
-        for part in ("log", "text"):
+        if case.newer is not None:
+            bad += [f"start {n}: wrote {w!r}" for w in case.newer if w in b["port"]]
+        for part in ("log", "text") if case.newer is None else ():
             x, y = until_kernel(a[part]), until_kernel(b[part])
             if x != y:
                 at = next((i for i, (p, q) in enumerate(zip(x or "", y or "")) if p != q),
                           min(len(x or ""), len(y or "")))
                 bad.append(f"start {n} {part}: C {(x or '')[at-20:at+80]!r}, "
                            f"Calico C {(y or '')[at-20:at+80]!r}")
-        for part in ("files", "vars", "port"):
+        for part in ("files", "vars", "port") if case.newer is None else ():
             if a[part] != b[part]:
                 x, y = a[part], b[part]
                 if isinstance(x, dict):
@@ -483,8 +536,8 @@ def compare(name, case, c, ours):
             colours = {a["screens"][0][i:i+3] for i in range(100, 60000, 3)} if a["screens"] else ()
             if len(a["screens"]) != 1 or len(a["screens"][0]) < 640*480*3 or not colours:
                 bad.append(f"start {n}: no picture from the C loader")
-            elif a["screens"][0] not in b["screens"]:
-                bad.append(f"start {n}: none of {len(b['screens'])} screens is the C loader's")
+            elif a["screens"] != b["screens"]:
+                bad.append(f"start {n}: the picture is not the C loader's")
             if not (a.get("handoff") and a["handoff"][2][4] & 4):
                 bad.append(f"start {n}: the C loader had no picture up")
     return bad
@@ -517,39 +570,53 @@ def expect(name, case, ours):
     return bad
 
 
-def alone(name, seen):
-    """Checks without a C counterpart."""
+def text_back(seen):
     text = seen["text"]
-    if name == "returns":
-        return []
     # The picture went away while the loader still ran: the whole log is shown.
-    if "Using 640x480" not in text or "Loading kernel..." not in text or "low_top" not in text:
+    if ("Using 640x480" not in text or "Loading kernel..." not in text or "low_top" not in text
+            or not seen.get("handoff")):
         return [f"the text did not come back: {text[-300:]!r}"]
     return ["the picture bit is still set"] if seen["handoff"][2][4] & 4 else []
 
 
+def text_loader():
+    """Loader.HC with the text menu, for comparing with the C loader, which has no drawn one.
+    Returns the files to put in the image; the project is ::/Temp/LdrText.HC. The drawn menu is in
+    efi_m7 and in every other test that starts an image."""
+    plain = WORK / "LdrMenu.HC"
+    text = (UEFI / "LdrMenu.HC").read_text()
+    assert text.count("  if (!LdrMenuScreen) {") == 1
+    plain.write_text(text.replace("  if (!LdrMenuScreen) {", "  if (1) {"))
+    text = (UEFI / "Loader.HC").read_text()
+    assert text.count(DIR + "LdrMenu.HC") == text.count("  l->quiet=1;") == 1
+    text = text.replace(DIR + "LdrMenu.HC", "::/Temp/LdrMenu.HC").replace("  l->quiet=1;", "")
+    (WORK / "LdrText.HC").write_text(text)
+    return [(plain, "::/Temp/LdrMenu.HC"), (WORK / "LdrText.HC", "::/Temp/LdrText.HC")]
+
+
 def build(image):
-    """Compile in CalicOS, take the C loader and the kernel from the image."""
-    uefi = ROOT / "src/System/Boot/UEFI"
+    """Compile the Calico C files in CalicOS and the C loader here. The kernel is the image's."""
     late = WORK / "LdrSplash.HC"
-    text = (uefi / "LdrSplash.HC").read_text()
+    text = (UEFI / "LdrSplash.HC").read_text()
     assert text.count("l->ticks>=300") == 1
     late.write_text(text.replace("l->ticks>=300", "l->ticks>=20"))
+    files = text_loader()
     project = WORK / "LdrLate.HC"
-    text = (uefi / "Loader.HC").read_text()
+    text = (WORK / "LdrText.HC").read_text()
     assert text.count(DIR + "LdrSplash.HC") == 1
     project.write_text(text.replace(DIR + "LdrSplash.HC", "::/Temp/LdrSplash.HC"))
-    jobs = {"calico": (DIR + "Loader.HC", "efi_main"), "late": ("::/Temp/LdrLate.HC", "efi_main"),
+    jobs = {"calico": ("::/Temp/LdrText.HC", "efi_main"), "late": ("::/Temp/LdrLate.HC", "efi_main"),
             "mock": ("::/Temp/MockFw.HC", "EFI_MAIN")}
     results = compile_jobs(image, WORK, [(n, *j) for n, j in jobs.items()],
                            [(late, "::/Temp/LdrSplash.HC"), (project, "::/Temp/LdrLate.HC"),
+                            *files,
                             (Path(__file__).parent / "uefi/MockFw.HC", "::/Temp/MockFw.HC")])
     for name, (code, log) in results.items():
         if code != 0:
             sys.exit(f"{name} did not compile ({code}): {log[-1500:]}")
         print("ok   compile", name, "-", check((WORK / f"{name}.EFI").read_bytes()), flush=True)
-    for name, target in (("EFI/BOOT/BOOTX64.EFI", "c.EFI"), (K, "kernel.bin")):
-        run("mcopy", "-n", "-o", "-i", f"{image}@@{ESP}", f"::/{name}", WORK / target)
+    c_loader(WORK / "c.EFI")
+    run("mcopy", "-n", "-o", "-i", f"{image}@@{ESP}", f"::/{K}", WORK / "kernel.bin")
 
 
 def main():
@@ -558,6 +625,7 @@ def main():
     parser.add_argument("image", type=Path, nargs="?")
     parser.add_argument("--only", help="names of cases, with commas")
     parser.add_argument("--again", action="store_true", help="use the files compiled last time")
+    parser.add_argument("--jobs", type=int, default=1, help="how many cases at the same time")
     args = parser.parse_args()
     if args.again == bool(args.image):
         parser.error("give an image or --again")
@@ -565,23 +633,38 @@ def main():
     if unknown := set(names) - set(CASES):
         parser.error(f"unknown cases: {unknown}")
     if not args.again:
+        need_clang()
         shutil.rmtree(WORK, ignore_errors=True)
         WORK.mkdir(parents=True)
         build(args.image.resolve())
     begin, failed = time.time(), 0
+    if args.jobs > 1:  # each with a folder of its own and every so-manieth case
+        parts = []
+        for i in range(args.jobs):
+            if names[i::args.jobs]:
+                work = WORK.with_name(f"{WORK.name}-{i}")
+                shutil.rmtree(work, ignore_errors=True)
+                work.mkdir()
+                for path in (*WORK.glob("*.EFI"), WORK / "kernel.bin"):
+                    shutil.copy(path, work)
+                parts.append(subprocess.Popen(
+                    [sys.executable, "-B", __file__, "--again", "--only", ",".join(names[i::args.jobs])],
+                    env=dict(os.environ, EFI_M4_WORK=str(work))))
+        return any([part.wait() for part in parts])
     loaders = {n: (WORK / f"{n}.EFI").read_bytes() for n in ("c", "calico", "late", "mock")}
     disks = Disks((WORK / "kernel.bin").read_bytes(), loaders)
     for name in names:
         case = CASES[name]
         try:
-            if name in ALONE:
-                ours = play(name, case, disks, "late" if name == "time-out" else "calico")
-                bad = alone(name, ours[0])
+            if name == "time-out":  # after 2 s, so there is no C counterpart
+                ours, bad = play(name, case, disks, "late"), []
             else:
                 c = play(name, case, disks, "c")
                 ours = play(name, case, disks, "calico")
                 bad = compare(name, case, c, ours)
             bad += expect(name, case, ours)
+            if name in TEXT_BACK:
+                bad += text_back(ours[0])
         except RuntimeError as error:
             bad = [str(error)]
         failed += bool(bad)

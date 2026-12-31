@@ -12,7 +12,7 @@ out exactly as on a machine's C: drive (`System/`, `Programs/`, `Games/`, `Home/
   which writes exactly what TempleOS writes.
 - Not stored, because the build makes them: `Kernel.BIN.C`, `0000Boot/`, the compiler binary
   and the symbol maps (`System/Compiler/Compiler.BIN`, `*.MAP`), `EFI/` and the Mac's
-  `boot.efi` (the loader, built from `tools/uefi/`).
+  `boot.efi` (the loader, compiled from `src/System/Boot/UEFI`).
 - Not stored, because each machine has its own: `Logs/`, `Temp/`, `Home/Registry.HC`,
   `etc/Settings.TXT`, `etc/Network.TXT`, `etc/Firewall.TXT` (made at first start).
 - Never stored: `etc/ssh/Keys.HC`, the SSH keys. Only a KEYS=1 build includes it

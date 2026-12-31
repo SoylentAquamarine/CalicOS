@@ -3,22 +3,25 @@
 #
 #   tools/build.sh                 # result: $OUT/calicos-<rev>.raw (default OUT=build/)
 #
-# Inputs, all in the repository: src/ (the system), bootstrap/ (a kernel and compiler to start
-# the compiler with), tools/uefi/ (the UEFI loader), tools/SelfBuild.HC, tools/calicos_compress.py.
+#   LOADER=c tools/build.sh        # calicos-<rev>-loaderc.raw, with the old C loader (needs clang, lld)
+#
+# Inputs, all in the repository: src/ (the system, with its UEFI loader), bootstrap/ (a loader,
+# kernel and compiler to start with), tools/SelfBuild.HC, tools/calicos_compress.py.
 # Host tools (docs/BUILD.md): bash, python3, mtools, dosfstools (mkfs.fat), qemu-system-x86_64,
-# OVMF (edk2), clang and lld. No network is used; QEMU runs with no network card.
+# OVMF (edk2). No network is used; QEMU runs with no network card.
 #
 # Steps:
-#  1. Build the UEFI loader (clang).
+#  1. Check the bootstrap files' hashes.
 #  2. Make the disk: an MBR with C (FAT32), D (FAT32) and an EFI partition, as the HP and the
 #     MacBook have it. Copy src/ to C and D, packing the files src/PACKED.TXT names. Put the
-#     bootstrap compiler on C and D, the bootstrap kernel and the loader on the EFI partition.
+#     bootstrap compiler on C and D, the bootstrap kernel and loader on the EFI partition.
 #  3. Start the disk in QEMU. C:/Temp/SelfBuild.HC (from tools/) recompiles the compiler and
-#     both kernels from src/ with the system's own installer, installs the boot menu, and
-#     reports on the serial port.
-#  4. Stage 2: start the kernel and compiler just built, and build everything again with them,
-#     so the result comes from the source, not from the bootstrap binaries.
-#  5. Put the new kernel on the EFI partition, start the finished disk, and check the desktop.
+#     both kernels from src/ with the system's own installer, installs the boot menu, compiles
+#     the UEFI loader, and reports on the serial port. The loader and kernel go on the EFI partition.
+#  4. Stage 2: start the loader, kernel and compiler just built, and build everything again with
+#     them, so the result comes from the source, not from the bootstrap binaries.
+#  5. Start the finished disk and check the desktop. Put the loader on C too, and read every copy
+#     back from the finished image.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if git rev-parse --git-dir >/dev/null 2>&1; then
@@ -28,17 +31,24 @@ else
   REV=${REV:-src}  # a copy without git history: set REV= to name the build
 fi
 OUT=${OUT:-$PWD/build}
-W=$OUT/work-$REV
+LOADER=${LOADER:-calico}
+case $LOADER in
+  calico) NAME=$REV ;;
+  c) NAME=$REV-loaderc ;;
+  *) echo "LOADER must be calico (default) or c, not '$LOADER'"; exit 1 ;;
+esac
+W=$OUT/work-$NAME
 FW=${FW:-/usr/share/edk2/x64}
 STAGE2=${STAGE2:-1}
 IMG=$W/disk.raw
 export MTOOLS_SKIP_CHECK=1
 
-for t in python3 mcopy mmd mkfs.fat qemu-system-x86_64 clang lld-link; do
+for t in python3 mcopy mmd mkfs.fat qemu-system-x86_64; do
   command -v $t >/dev/null || { echo "missing host tool: $t (see docs/BUILD.md)"; exit 1; }
 done
 [ -f $FW/OVMF_CODE.4m.fd ] || { echo "missing OVMF in $FW (see docs/BUILD.md)"; exit 1; }
-rm -rf "$W"; mkdir -p "$W"
+# Also the last result with this name, so that a failed build can't leave an old image to be used.
+rm -rf "$W" "$OUT/calicos-$NAME.raw"; mkdir -p "$W"
 echo "== CalicOS $REV: building in $W"
 
 # Partitions, in 512-byte sectors (the layout of the disks on the HP and the MacBook)
@@ -48,14 +58,16 @@ C_START=63;     C_SIZE=307200
 D_START=307326; D_SIZE=307200
 E_START=616448; E_SIZE=65536
 
-echo "== 1. UEFI loader"
+echo "== 1. bootstrap files"
 # The loader writes into the kernel at fixed places. Stop here if the sources don't agree on them.
 python3 -I tools/check_kernel.py
-clang -target x86_64-unknown-windows -ffreestanding -fno-stack-protector -fshort-wchar \
-  -mno-red-zone -mno-stack-arg-probe -fno-builtin -O2 -nostdlib \
-  -fuse-ld=lld-link -Wl,-subsystem:efi_application -Wl,-entry:efi_main -Wl,/Brepro \
-  -o "$W/BOOTX64.EFI" tools/uefi/loader.c tools/uefi/tramp.S 2>"$W/loader.log" \
-  || { cat "$W/loader.log"; exit 1; }
+python3 -I tools/loader_file.py seed $LOADER
+if [ $LOADER = c ]; then
+  bash tools/uefi/build.sh "$W/BOOTX64.EFI" || { echo "the C loader did not compile"; exit 1; }
+  echo "   LOADER=c: this image and its stages start with the old C loader"
+else
+  cp bootstrap/BOOTX64.EFI "$W/BOOTX64.EFI"
+fi
 
 echo "== 2. disk"
 # The tree as it goes on the disk: packed where src/PACKED.TXT says, the revision stamped in,
@@ -180,23 +192,47 @@ new_kernel_on_esp() { # the kernel the last stage built, tagged for QEMU's SATA 
   mcopy -o -i "$IMG@@$((E_START*512))" "$W/knew-sata.bin" ::/Kernel.BIN.C
 }
 
+failed() { # LABEL: why a stage failed, as far as it is known
+  if grep -aq "SELFBUILD-LOADER 0" "$W/$1.serial"; then
+    mcopy -n -o -i "$IMG@@$((C_START*512))" ::/Logs/SelfBuildLoader.DD "$W/$1-loader.DD" || true
+    echo "ERROR: CalicOS could not compile the UEFI loader (src/System/Boot/UEFI/Loader.HC):"
+    # The errors, without the text's colour codes. A link's text is the file and line.
+    grep -a "ERROR" "$W/$1-loader.DD" | head -5 | sed -E 's/\$LK,"([^"]*)"[^$]*\$/\1/g; s/\$[^$]*\$//g' || true
+  fi
+  echo "$1 failed: see $W ($1.png, $1.serial, C:/Logs/SelfBuild*.DD). No image was made."
+  exit 1
+}
+
+new_loader() { # LABEL: check the loader that stage compiled, and start with it from now on
+  python3 -I tools/loader_file.py take "$IMG" "$W/$1.serial" "$W/BOOTX64-$1.EFI" \
+    || { echo "$1: no good loader. No image was made."; exit 1; }
+  [ $LOADER = calico ] || return 0
+  cp "$W/BOOTX64-$1.EFI" "$W/BOOTX64.EFI"
+  python3 -I tools/loader_file.py esp "$IMG" "$W/BOOTX64.EFI"
+}
+
 echo "== 3. stage 1: the bootstrap kernel and compiler build the system from src/"
+python3 -I tools/loader_file.py clear "$IMG"
 qemu_run stage1 25
-grep -aq "SELFBUILD-DONE 1" "$W/stage1.serial" || { echo "stage 1 failed: see $W (stage1.png, C:/Logs/SelfBuild*.DD)"; exit 1; }
+grep -aq "SELFBUILD-DONE 1" "$W/stage1.serial" || failed stage1
 mcopy -n -i "$IMG@@$((C_START*512))" ::/System/Compiler/Compiler.BIN.Z "$W/compiler1.Z"
 mcopy -n -i "$IMG@@$((C_START*512))" ::/Kernel.BIN.C "$W/kernel1.bin"
 new_kernel_on_esp
+new_loader stage1
 
 if [ "$STAGE2" = 1 ]; then
   echo "== 4. stage 2: the system just built builds itself again"
   mcopy -i "$IMG@@$((C_START*512))" tools/SelfBuild.HC ::/Temp/SelfBuild.HC
+  python3 -I tools/loader_file.py clear "$IMG"
   qemu_run stage2 25
-  grep -aq "SELFBUILD-DONE 1" "$W/stage2.serial" || { echo "stage 2 failed: see $W"; exit 1; }
+  grep -aq "SELFBUILD-DONE 1" "$W/stage2.serial" || failed stage2
   mcopy -n -i "$IMG@@$((C_START*512))" ::/System/Compiler/Compiler.BIN.Z "$W/compiler2.Z"
   mcopy -n -i "$IMG@@$((C_START*512))" ::/Kernel.BIN.C "$W/kernel2.bin"
   cmp -s "$W/compiler1.Z" "$W/compiler2.Z" && echo "compiler: stage 2 = stage 1" || echo "compiler: stage 2 differs from stage 1"
   cmp -s "$W/kernel1.bin" "$W/kernel2.bin" && echo "kernel: stage 2 = stage 1" || echo "kernel: stage 2 differs from stage 1"
   new_kernel_on_esp
+  new_loader stage2
+  cmp -s "$W/BOOTX64-stage1.EFI" "$W/BOOTX64-stage2.EFI" && echo "loader: stage 2 = stage 1" || echo "loader: stage 2 differs from stage 1"
 fi
 
 echo "== 5. start the finished disk"
@@ -214,5 +250,7 @@ mcopy -o -i "$IMG@@$((E_START*512))" "$W/kfinal.bin" ::/Kernel.BIN.C
 # it there, where the self-build had not yet made a kernel.
 mmd -i "$IMG@@$((C_START*512))" ::/EFI ::/EFI/BOOT
 mcopy -i "$IMG@@$((C_START*512))" "$W/BOOTX64.EFI" ::/EFI/BOOT/BOOTX64.EFI
-mv "$IMG" "$OUT/calicos-$REV.raw"
-echo "== done: $OUT/calicos-$REV.raw  (screens: $W/*.png)"
+# Both copies as they really are in the image. No other loader may be anywhere.
+python3 -I tools/loader_file.py image "$IMG" "$W/BOOTX64.EFI" || { echo "the image is not good: see $W"; exit 1; }
+mv "$IMG" "$OUT/calicos-$NAME.raw"
+echo "== done: $OUT/calicos-$NAME.raw  (screens: $W/*.png)"

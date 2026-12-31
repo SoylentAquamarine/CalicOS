@@ -1,338 +1,3 @@
-U8 cdAdvance[190]={
-4,4,6,9,9,14,11,4,5,5,6,9,
-4,5,4,4,9,9,9,9,9,9,9,9,
-9,9,4,4,9,9,9,9,16,11,11,12,
-12,11,10,12,12,4,8,11,9,13,12,12,
-11,12,12,11,10,12,11,15,11,11,10,4,
-4,4,8,9,5,9,9,8,9,9,4,9,
-9,4,4,8,4,13,9,9,9,9,5,8,
-4,9,8,12,8,8,8,5,4,5,9,4,
-5,8,9,9,14,12,4,5,5,6,9,4,
-5,4,4,9,9,9,9,9,9,9,9,9,
-9,5,5,9,9,9,10,16,12,12,12,12,
-11,10,12,12,4,9,12,10,13,12,12,11,
-12,12,11,10,12,11,15,11,11,10,5,4,
-5,9,9,5,9,10,9,10,9,5,10,10,
-4,4,9,4,14,10,10,10,10,6,9,5,
-10,9,12,9,9,8,6,4,6,9};
-U64 cdRows[3800]={
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,224,
-224,224,224,224,208,208,208,208,0,224,224,0,
-0,0,0,0,0,0,0,3380,3380,3380,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,197376,148224,98880,1048568,49536,49344,37056,37056,786428,
-12384,12384,9264,0,0,0,0,0,0,0,3072,130944,
-494768,3124,3124,3568,28544,261120,478208,723968,723968,232568,114656,3072,
-0,0,0,0,0,0,0,13634528,11541620,3418164,1845300,662644,
-216032,198361088,477155328,674525184,674506752,477105408,198183680,0,0,0,0,0,
-0,0,0,0,130304,231232,213824,185152,32512,1576912,1846448,963636,
-512052,774320,8224656,0,0,0,0,0,0,0,0,116,
-112,48,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,3584,1856,704,208,224,
-176,176,176,176,176,224,208,704,1856,3584,0,0,
-0,0,0,56,176,464,704,896,1856,1856,1792,1856,
-1856,896,704,464,176,56,0,0,0,0,0,576,
-4676,16376,1984,2768,3168,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,1024,7168,7168,
-7168,786420,7168,7168,7168,1024,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,224,224,192,144,0,0,0,0,0,0,0,
-0,0,0,0,0,0,3060,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,224,224,0,0,0,0,0,
-0,0,0,1792,832,896,640,448,208,160,176,112,
-52,40,28,0,0,0,0,0,0,0,0,32640,
-119248,229552,213108,475188,475188,475188,475188,213108,229552,119248,32576,0,
-0,0,0,0,0,0,0,11776,11984,11344,11264,11264,
-11264,11264,11264,11264,11264,11264,262128,0,0,0,0,0,
-0,0,0,49024,184800,229552,229376,180224,118784,29696,7680,1920,
-464,176,262132,0,0,0,0,0,0,0,0,49024,
-184800,229488,229376,124160,48640,180224,212992,475136,229492,184816,49024,0,
-0,0,0,0,0,0,0,61440,63488,60672,60160,58240,
-57808,57520,57396,786424,57344,57344,57344,0,0,0,0,0,
-0,0,0,196576,176,176,176,49072,184752,229376,475136,475136,
-229376,184496,32656,0,0,0,0,0,0,0,0,48960,
-185024,82080,112,48752,184820,229556,475248,213168,229600,185040,48960,0,
-0,0,0,0,0,0,0,262132,229376,118784,40960,29696,
-10240,7168,3328,2560,2816,1792,1792,0,0,0,0,0,
-0,0,0,49024,184800,229552,229552,119264,49024,184800,213104,475252,
-229488,184800,49024,0,0,0,0,0,0,0,0,32640,
-123360,180400,229492,213108,229552,250336,241536,229376,180304,57824,28544,0,
-0,0,0,0,0,0,0,0,0,0,224,224,
-0,0,0,0,0,224,224,0,0,0,0,0,
-0,0,0,0,0,0,224,224,0,0,0,0,
-0,224,224,192,144,0,0,0,0,0,0,0,
-0,0,671744,456960,7136,180,7136,456960,671744,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,786420,
-0,0,0,786420,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,116,7136,456704,737280,456704,7136,
-116,0,0,0,0,0,0,0,0,0,0,49024,
-184800,475248,475152,212992,184320,46080,11264,3584,0,3584,3584,0,
-0,0,0,0,0,0,0,50302976,507623424,939526912,1936688000,2481053888,
-3535811792,3519031456,2429560928,1893738656,954759328,197910736,640,126885632,29352960,0,0,0,
-0,0,0,30720,64512,122112,183040,231232,459648,721600,1048528,1835168,
-2621552,3407924,11534396,0,0,0,0,0,0,0,0,196576,
-999648,852192,917728,497120,524256,1900768,2883808,3670240,2883808,1966304,458720,0,
-0,0,0,0,0,0,0,785664,8193920,11534800,176,176,
-116,116,176,240,10486224,7932800,785664,0,0,0,0,0,
-0,0,0,196576,1982688,3670240,11534560,11534560,14680288,15728864,11534560,7602400,
-3932384,1982688,196576,0,0,0,0,0,0,0,0,3145696,
-224,224,224,349664,2097120,224,224,224,224,224,4194272,0,
-0,0,0,0,0,0,0,2097120,224,224,224,224,
-224,1048544,224,224,224,224,224,0,0,0,0,0,
-0,0,0,1834240,7931776,10486224,176,176,116,33505396,29360304,29360368,
-30409168,12127104,1833216,0,0,0,0,0,0,0,0,7602400,
-7602400,7602400,7602400,7951840,8388576,7602400,7602400,7602400,7602400,7602400,7602400,0,
-0,0,0,0,0,0,0,224,224,224,224,224,
-224,224,224,224,224,224,224,0,0,0,0,0,
-0,0,0,65280,57344,57344,57344,57344,57344,57344,57344,57344,
-45112,29876,8144,0,0,0,0,0,0,0,0,2949344,
-737504,184544,45280,15584,12000,31712,61664,245984,737504,1966304,7864544,0,
-0,0,0,0,0,0,0,224,224,224,224,224,
-224,224,224,224,224,224,524256,0,0,0,0,0,
-0,0,0,62915296,63964128,61867936,61868960,58199712,57416864,55323808,55456928,55275680,
-54763680,54775968,54640800,0,0,0,0,0,0,0,0,7340512,
-7341024,7343008,7343520,7351456,7369888,7397536,7454880,7569568,8061088,8192160,8126624,0,
-0,0,0,0,0,0,0,785664,7931776,15729120,30408880,46137456,
-46137460,46137460,46137520,30408880,15729104,7931776,785664,0,0,0,0,0,
-0,0,0,524256,1966304,2883808,3670240,2883808,1966304,524256,224,224,
-224,224,224,0,0,0,0,0,0,0,0,785664,
-7931776,15729120,30408880,46137456,46137460,46137460,46137520,30408880,15729104,7931776,785664,180224,
-491520,8257536,0,0,0,0,0,786400,3997920,7602400,7602400,7602400,
-2949344,786400,229600,721120,1900768,3932384,11796704,0,0,0,0,0,
-0,0,0,458304,1983184,1573088,224,720,114496,1025024,2949120,3670016,
-3932336,1982944,458560,0,0,0,0,0,0,0,0,2097144,
-11264,11264,11264,11264,11264,11264,11264,11264,11264,11264,11264,0,
-0,0,0,0,0,0,0,7602416,7602416,7602416,7602416,7602416,
-7602416,7602416,7602416,7602400,3670480,1968064,458240,0,0,0,0,0,
-0,0,0,7602236,3670132,2883760,1900768,917968,721600,476032,231168,117504,
-56576,48128,30720,0,0,0,0,0,0,0,0,3758571580,
-2953543736,1947123828,874365104,942461152,740860128,489992656,225473216,242235264,195046208,131084032,62922496,0,
-0,0,0,0,0,0,0,2883760,917968,476032,183040,60672,
-47104,64512,122368,231232,721600,1900768,3670132,0,0,0,0,0,
-0,0,0,3670132,1900768,721600,231232,122368,64512,30720,13312,13312,
-13312,13312,13312,0,0,0,0,0,0,0,0,1048560,
-737280,245760,122880,46080,15360,7680,2880,960,480,176,2097144,0,
-0,0,0,0,0,0,0,2032,176,176,176,176,
-176,176,176,176,176,176,176,176,176,2032,0,0,
-0,0,0,28,40,52,112,176,160,208,448,704,
-896,832,1792,0,0,0,0,0,0,0,0,508,
-448,448,448,448,448,448,448,448,448,448,448,448,
-448,508,0,0,0,0,0,3904,7872,14544,28832,41012,
-114728,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,1048573,0,0,0,0,240,448,
-832,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,32640,119008,
-180224,180224,196496,180656,180340,255156,1007584,0,0,0,0,0,
-0,0,0,176,176,176,48816,185072,229616,475312,475312,475312,
-229616,185072,48816,0,0,0,0,0,0,0,0,0,
-0,0,32640,119264,112,116,116,116,176,119264,49024,0,
-0,0,0,0,0,0,0,229376,229376,229376,241536,254448,
-245872,229492,229492,229492,245872,254448,241600,0,0,0,0,0,
-0,0,0,0,0,0,49024,184800,229552,213108,524276,116,
-176,164320,49024,0,0,0,0,0,0,0,0,3008,
-224,224,3068,224,224,224,224,224,224,224,224,0,
-0,0,0,0,0,0,0,0,0,0,241536,254448,
-245872,229492,229428,229492,245876,254448,237520,163856,119264,32640,0,0,
-0,0,0,176,176,176,48816,185072,229616,229552,229552,229552,
-229552,229552,229552,0,0,0,0,0,0,0,0,176,
-0,0,176,176,176,176,176,176,176,176,176,0,
-0,0,0,0,0,0,0,176,0,0,176,176,
-176,176,176,176,176,176,176,176,112,61,0,0,
-0,0,0,176,176,176,118960,46256,11440,4016,4080,11760,
-29872,57520,180400,0,0,0,0,0,0,0,0,176,
-176,176,176,176,176,176,176,176,176,176,176,0,
-0,0,0,0,0,0,0,0,0,0,33078960,59171312,
-121815216,117620912,117555376,117555376,117555376,117555376,117555376,0,0,0,0,0,
-0,0,0,0,0,0,48752,185072,229616,229552,229552,229552,
-229552,229552,229552,0,0,0,0,0,0,0,0,0,
-0,0,49024,184800,229552,475252,475252,475252,229552,184800,49024,0,
-0,0,0,0,0,0,0,0,0,0,48816,184816,
-229616,475312,475312,475312,229616,185072,48816,176,176,176,0,0,
-0,0,0,0,0,0,241536,254448,245872,229492,229492,229492,
-245872,254448,241600,229376,229376,229376,0,0,0,0,0,0,
-0,0,3760,1776,240,176,176,176,176,176,176,0,
-0,0,0,0,0,0,0,0,0,0,32720,57520,
-16500,1776,32640,123904,114704,118900,32720,0,0,0,0,0,
-0,0,0,0,144,160,2044,176,176,176,176,176,
-176,224,2000,0,0,0,0,0,0,0,0,0,
-0,0,229552,229552,229552,229552,229552,229552,245936,254176,241616,0,
-0,0,0,0,0,0,0,0,0,0,229420,180280,
-53360,41136,28880,13760,10880,8000,3840,0,0,0,0,0,
-0,0,0,0,0,0,46182444,30471208,13690932,10591344,7507120,3362208,
-3607248,3082176,1967040,0,0,0,0,0,0,0,0,0,
-0,0,118900,45280,13760,8000,3840,12160,30160,57520,180280,0,
-0,0,0,0,0,0,0,0,0,0,229420,180276,
-53424,41184,28880,14016,11136,8000,3840,2816,896,504,0,0,
-0,0,0,0,0,0,65520,45056,14336,7424,2816,896,
-464,176,131060,0,0,0,0,0,0,0,0,3904,
-704,448,448,448,448,224,124,224,448,448,448,448,
-704,3904,0,0,0,0,0,224,224,224,224,224,
-224,224,224,224,224,224,224,224,224,224,0,0,
-0,0,0,188,464,448,448,448,448,896,3840,896,
-448,448,448,448,464,188,0,0,0,0,0,0,
-0,0,0,0,264160,601380,516100,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,992,992,976,720,720,720,720,720,720,
-0,992,992,0,0,0,0,0,0,0,0,47600,
-47344,30960,30960,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,214784,164672,181056,786420,53696,
-53696,41168,524280,28832,13488,13424,14448,0,0,0,0,0,
-0,0,3072,114576,262128,515572,3252,3828,114656,261696,777216,740352,
-773304,262132,114576,3072,1024,0,0,0,0,0,0,30411744,
-11546036,3685496,2964536,998520,199716276,494324688,741924864,1010332672,741882880,494148864,199232256,0,
-0,0,0,0,0,0,0,195840,524032,740160,494336,130816,
-2637696,3964640,3011824,2089204,6279664,16777184,16301952,0,0,0,0,0,
-0,0,0,240,240,240,240,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,3904,
-3008,976,736,496,240,244,244,244,240,496,736,976,
-3008,3904,0,0,0,0,0,184,240,736,976,1984,
-1984,2944,2944,2944,1984,1984,976,736,240,184,0,0,
-0,0,0,896,6036,16380,3040,7920,7264,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,1024,11520,11520,11520,786420,786420,11520,11520,11520,1024,0,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,496,496,448,224,0,0,0,
-0,0,0,0,0,0,0,0,0,0,3060,3060,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,496,496,0,
-0,0,0,0,0,0,0,1920,960,960,720,720,
-480,240,240,180,180,120,124,0,0,0,0,0,
-0,0,0,32640,131024,254704,250100,508148,508148,508148,508148,250096,
-254704,131024,32576,0,0,0,0,0,0,0,0,15872,
-16320,15856,15648,15616,15616,15616,15616,15616,15616,786416,786416,0,
-0,0,0,0,0,0,0,49024,196592,254452,249856,253952,
-128000,48384,12096,2000,752,524276,524280,0,0,0,0,0,
-0,0,0,49024,196592,254452,249856,253952,130560,48896,255232,507904,
-512500,262132,49040,0,0,0,0,0,0,0,0,128000,
-130048,130560,129856,127872,127696,127216,127096,1048572,1048572,126976,126976,0,
-0,0,0,0,0,0,0,262128,262128,496,240,48880,
-262128,512416,507904,507904,516596,196592,49024,0,0,0,0,0,
-0,0,0,48960,196560,189168,240,48884,196596,254452,508148,508148,
-254704,196560,48960,0,0,0,0,0,0,0,0,524276,
-524276,249856,126976,62464,31744,15616,12032,3904,3904,2944,2944,0,
-0,0,0,0,0,0,0,49024,196576,254448,250100,254448,
-131024,131024,512500,508152,512500,262128,49024,0,0,0,0,0,
-0,0,0,32640,131040,254452,246004,508148,516596,524272,520064,245760,
-188912,131056,32640,0,0,0,0,0,0,0,0,0,
-0,0,992,992,0,0,0,0,0,992,992,0,
-0,0,0,0,0,0,0,0,0,0,992,992,
-0,0,0,0,0,992,992,640,464,0,0,0,
-0,0,0,0,0,655360,779264,114560,3060,180,3060,114560,
-779264,655360,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,786420,786420,0,786420,786420,0,0,0,
-0,0,0,0,0,0,0,0,0,100,3060,114576,
-783360,753664,783360,114560,3060,100,0,0,0,0,0,0,
-0,0,0,114560,524256,770544,999424,753664,512000,128000,31744,11776,
-0,11776,11776,0,0,0,0,0,0,0,0,29331456,
-188840960,738200320,917471872,2985615568,2715825312,2697996400,2699046000,1890593904,884223088,750598320,198697184,704,
-60038976,29358080,0,0,0,0,0,130048,195584,257280,515840,757504,
-985984,2033600,3145664,4194272,8127216,12059120,15991032,0,0,0,0,0,
-0,0,0,786416,4194288,4063728,8192496,4063728,2097136,3145712,12386800,16253424,
-12386800,8388592,1834992,0,0,0,0,0,0,0,0,785920,
-4194240,12389344,11797232,500,244,244,500,11797232,12389344,4194176,785664,0,
-0,0,0,0,0,0,0,458736,2097136,4145648,12321264,16253424,
-16253424,16253424,12059120,12321264,4145648,2097136,458736,0,0,0,0,0,
-0,0,0,4194288,4194288,496,496,496,2097136,2097136,496,496,
-496,4194288,4194288,0,0,0,0,0,0,0,0,2097136,
-2097136,496,496,496,1048560,1048560,496,496,496,496,496,0,
-0,0,0,0,0,0,0,1834240,12582848,12127200,752,500,
-244,50282740,50282996,48235248,49613792,16777152,1834240,0,0,0,0,0,
-0,0,0,12321264,12321264,12321264,12321264,12321264,12582896,12582896,12321264,12321264,
-12321264,12321264,12321264,0,0,0,0,0,0,0,0,496,
-496,496,496,496,496,496,496,496,496,496,496,0,
-0,0,0,0,0,0,0,261632,261632,253952,253952,253952,
-253952,253952,253952,253952,192760,131060,32720,0,0,0,0,0,
-0,0,0,12386800,3080688,770544,258544,65008,49136,131056,516848,1032688,
-3097072,8192496,16253424,0,0,0,0,0,0,0,0,496,
-496,496,496,496,496,496,496,496,496,2097136,2097136,0,
-0,0,0,0,0,0,0,133171184,133434352,133697520,133963504,132919024,
-132988400,130956528,131037424,130807024,130543856,130277616,130207984,0,0,0,0,0,
-0,0,0,12059632,12061680,12062704,12070640,12074480,12105968,12120304,12247280,12304624,
-12550384,12517616,12452080,0,0,0,0,0,0,0,0,785664,
-8388480,16583648,32768752,49283572,65011956,48234740,49283572,32768752,16583648,8388480,785664,0,
-0,0,0,0,0,0,0,524272,3145712,4129264,3998192,3998192,
-4129264,2097136,524272,496,496,496,496,0,0,0,0,0,
-0,0,0,785664,8388480,16583648,32768752,49283572,65011956,65011956,49283572,32768752,
-16583648,8388544,1834496,516096,12566528,12468224,0,0,0,0,0,1834992,
-8388592,12386800,12059120,12386800,4194288,786416,1016304,2048496,4063728,8192496,16253424,0,
-0,0,0,0,0,0,0,524096,2097120,3097328,496,7152,
-458704,2095360,4145152,3997696,4063732,2097136,458624,0,0,0,0,0,
-0,0,0,3145724,3145724,15616,15616,15616,15616,15616,15616,15616,
-15616,15616,15616,0,0,0,0,0,0,0,0,12059120,
-12059120,12059120,12059120,12059120,12059120,12059120,12321264,12321520,8275936,3145680,523776,0,
-0,0,0,0,0,0,0,8126648,3997940,3015152,2032352,984016,
-738240,493440,248640,188160,126464,64768,48128,0,0,0,0,0,
-0,0,0,4094673084,4162830520,3156201716,2083447028,1010688496,1027404512,779678432,515422160,263486400,
-267403200,200294272,132132672,0,0,0,0,0,0,0,0,4063732,
-2032608,1017792,515904,196352,64768,130560,257856,773056,1000400,3080944,8192248,0,
-0,0,0,0,0,0,0,8192248,3080944,1000400,773056,257856,
-130560,64512,48128,48128,48128,48128,48128,0,0,0,0,0,
-0,0,0,1048560,1048560,770048,253952,62464,32000,12032,3968,2000,
-496,2097144,2097144,0,0,0,0,0,0,0,0,8176,
-240,240,240,240,240,240,240,240,240,240,240,240,
-240,8176,0,0,0,0,0,60,120,180,180,240,
-240,480,736,720,960,960,1920,0,0,0,0,0,
-0,0,0,3068,2944,2944,2944,2944,2944,2944,2944,2944,
-2944,2944,2944,2944,2944,3068,0,0,0,0,0,32512,
-47936,62336,185024,246240,491760,983160,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,1048573,0,0,0,
-0,0,244,720,1856,0,0,0,0,0,0,0,
-0,0,0,0,0,0,0,0,0,0,0,0,
-0,0,49024,196576,254368,249856,262096,262132,254200,1048564,1018848,0,
-0,0,0,0,0,0,0,496,496,496,195056,786416,
-1034224,1000176,999920,999920,1034224,524272,195056,0,0,0,0,0,
-0,0,0,0,0,0,49024,262112,512752,244,244,244,
-512752,262112,49024,0,0,0,0,0,0,0,0,753664,
-753664,753664,765824,786400,774896,753908,753908,753908,774896,786400,765824,0,
-0,0,0,0,0,0,0,0,0,0,49024,196576,
-250352,518900,524276,436980,250352,196576,49024,0,0,0,0,0,
-0,0,0,8064,8144,992,8184,8184,736,736,736,736,
-736,736,736,0,0,0,0,0,0,0,0,0,
-0,0,765824,786400,774896,753908,753908,753908,774896,786400,765824,774464,
-262112,114560,0,0,0,0,0,496,496,496,195056,524272,
-772080,1016560,999920,999920,999920,999920,999920,0,0,0,0,0,
-0,0,0,496,496,0,496,496,496,496,496,496,
-496,496,496,0,0,0,0,0,0,0,0,496,
-496,0,496,496,496,496,496,496,496,496,496,496,
-509,189,0,0,0,0,0,496,496,496,512496,127472,
-47600,16368,32752,64240,193008,250352,770544,0,0,0,0,0,
-0,0,0,496,496,496,496,496,496,496,496,496,
-496,496,496,0,0,0,0,0,0,0,0,0,
-0,0,132250096,268173296,256889840,520602352,520602096,520602096,520602096,520602096,520602096,0,
-0,0,0,0,0,0,0,0,0,0,195056,524272,
-772080,1016560,999920,999920,999920,999920,999920,0,0,0,0,0,
-0,0,0,0,0,0,130880,524256,1032944,999668,2048244,999668,
-1037040,524256,114496,0,0,0,0,0,0,0,0,0,
-0,0,195056,786416,1034224,1000176,999920,999920,1034224,524272,195056,496,
-496,496,0,0,0,0,0,0,0,0,765824,786400,
-774896,753908,753908,753908,774896,786400,765824,753664,753664,753664,0,0,
-0,0,0,0,0,0,15856,16368,2032,752,496,496,
-496,496,496,0,0,0,0,0,0,0,0,0,
-0,0,49024,196592,250096,7152,131024,255232,508148,262128,49040,0,
-0,0,0,0,0,0,0,0,704,736,4092,4092,
-752,752,752,752,736,8160,4048,0,0,0,0,0,
-0,0,0,0,0,0,754160,754160,754160,754160,754160,754160,
-774896,786400,745344,0,0,0,0,0,0,0,0,0,
-0,0,753852,508152,250096,188912,127712,63424,48064,32576,16128,0,
-0,0,0,0,0,0,0,0,0,0,126021692,63173752,
-63158456,47676596,32206064,15408608,16650208,12455888,8195008,0,0,0,0,0,
-0,0,0,0,0,0,508148,189152,64448,32576,16128,49024,
-128976,254448,770296,0,0,0,0,0,0,0,0,0,
-0,0,753848,508148,250352,189152,127952,63424,48000,32512,15872,12096,
-4084,2036,0,0,0,0,0,0,0,0,65520,65520,
-48128,15872,3904,2000,752,196596,196596,0,0,0,0,0,
-0,0,0,16192,3008,960,960,960,960,992,252,992,
-960,960,960,960,3008,16192,0,0,0,0,0,496,
-496,496,496,496,496,496,496,496,496,496,496,496,
-496,496,496,0,0,0,0,504,976,1984,1984,1984,
-1984,2944,16128,2944,1984,1984,1984,1984,976,504,0,0,
-0,0,0,0,0,0,0,264160,602100,1047844,516100,0,
-0,0,0,0,0,0,0,0};
 U8 * cdLines[111]={
 "CalicOS is a 64-bit operating system for recreational","programming. It is based on TempleOS 5.03, written by Terry A.","Davis and released into the public domain. CalicOS keeps","what made TempleOS special -- one language everywhere, a","whole system small enough to read -- and adds what it needs to","run on today's computers and networks.","","Specifications","Version CalicOS 0.1.0, based on TempleOS 5.03","Processor x86_64 (64-bit Intel or AMD), one or more cores","Memory 512 MB or more; one address space, identity mapped","Language Calico C (based on HolyC): the command line, the",
 "programs and the system itself are all Calico C, compiled to","native x86_64 code","Starting UEFI or BIOS. Boot menu: standard desktop, command","line, safe mode, plain 640x480 screen","Screen 640x480 with 16 colours; a CalicOS display driver for","larger screens is being built","Disks SATA (AHCI), NVMe, IDE, USB sticks, SD cards,","MegaRAID, LSI, BusLogic, VMware pvscsi, virtio","File systems FAT32 and RedSea","USB USB 1.1, 2 and 3: keyboards, mice, tablets and memory","sticks, also behind hubs. Sticks can be plugged in and pulled","out while running",
@@ -346,10 +11,18 @@ U8 * cdLines[111]={
 "","CalicOS is free software in the public domain, like TempleOS.","Website: soylentaquamarine.github.io/CalicOS"};
 #define CD_LINES 111
 // Classic desktop for CalicOS. Run in a fresh terminal.
-I64 cdPick=0;
+#include "::/System/Desktop/UsbTray"
+I64 cdPick=0;		//In CalicOS Tools
+//The icons at the left. Everything else is in the Start menu.
+#define CD_ICONS	2
+#define CD_ICONY	(5+60*CD_ICONS)	//Below them
+I64 cdIcon=-1;		//The chosen one, -1 none
+U8 *cdIconNames[CD_ICONS]={"My Computer","Recycle Bin"};
+Bool cdBinLook=TRUE;	//Count what is in the bins: at the start, and when a stick comes or goes
 Bool cdFramed=FALSE,cdPressed=FALSE;
 Bool cdMenu=FALSE,cdShow=FALSE;
 Bool cdTop=FALSE;	//The open panel is in front of the windows (see CDPanelAt)
+I64 cdBarMs=0;	//Taskbar: 1 the button went down on an empty part of it, 2 it is being dragged
 U8 *cdNames[7]={"Terminal","Files","Games","Music","Manual","System","Menu"};
 U8 *cdInfo[7]={"Calico C command prompt","Browse local drives","Browse game sources","Open Calico Music","Read the welcome guide","View system resources","Personal Menu"};
 
@@ -358,67 +31,159 @@ I64 cdLine=0;
 //An icon for each drive on the USB stick, at the right edge while the stick is in
 #define CD_DRVS	6
 #define CD_DRVW	54
-#define CD_DRVX	(GR_WIDTH-CD_DRVW-1)	//Beside the windows, not behind them
+#define CD_DRVX	(GR_WIDTH-CD_DRVW-1-(desk_side==3)*CD_TBSW)	//Beside the windows, not behind them
+#define CD_TBH	40	//The taskbar's height: DESK_BAR_ROWS
+#define CD_TBSW	112	//and its width at the left or right: DESK_BAR_COLS
+I64 CDDeskX()
+{//The icons keep clear of the taskbar
+  if (desk_side==2) return CD_TBSW;
+  return 0;
+}
+I64 CDDeskY()
+{
+  if (desk_side==1) return CD_TBH;
+  return 0;
+}
 U8 cdDrvLet[CD_DRVS];
-I64 cdDrvN=0,cdDrvPick=-1;	//How many; the chosen one, or -1 when it's one of cdNames
+I64 cdDrvN=0,cdDrvPick=-1;	//How many; the chosen one, or -1
 
 U0 CDBox(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
-{
-  d->color=c;
-  GrRect(d,x,y,w,h);
-}
-
-I64 CDGlyph(I64 ch)
-{//Place of a character in cdRows and cdAdvance, which hold ASCII 32 to 126 only. Anything else
-//shows as a space. Without this a line break in a window's title (typing 1+1; and Enter in a new
-//terminal) read outside the table, and CDLabel looped forever: the whole screen stood still.
-  if (ch<32 || ch>126) return 0;
-  return ch-32;
+{//c: one of the 16 colours or a theme colour, Adam/Gr/GrTheme.HC
+  ThRect(d,x,y,w,h,c);
 }
 
 I64 CDWidth(U8 *s)
 {
-  I64 w=0;
-  while (*s) w+=cdAdvance[CDGlyph(*s++)+95];
-  return w;
+  return GrSmoothLen(s);
 }
 
-U8 cdShades[4]={15,7,8,0};
 U0 CDLabel(CDC *d,I64 x,I64 y,U8 *s,I64 c,Bool bold=TRUE)
-{
-  I64 i,j,k,b,v;
-
-  d->color=c;
-  while (*s) {
-    k=CDGlyph(*s++)+95*bold;
-    for (j=0;j<20;j++) {
-      b=cdRows[k*20+j];
-      i=0;
-      while (b) {
-        v=b&3;
-        if (!bold && c==BLACK && v) {
-          d->color=cdShades[v];
-          GrPlot(d,x+i-1,y+j-2);
-        } else if (v>=2) GrPlot(d,x+i-1,y+j-2);
-        b=b>>2;
-        i++;
-      }
-    }
-    x+=cdAdvance[k];
-  }
+{//The lettering itself is in Adam/Gr/GrFont.HC.
+  GrSmooth(d,x,y,s,c,bold);
 }
 
 U0 CDPanel(CDC *d,I64 x,I64 y,I64 w,I64 h,Bool down=FALSE)
 {
-  CDBox(d,x,y,w,h,BLACK+down*(WHITE-BLACK));
-  CDBox(d,x,y,w-1,h-1,WHITE+down*(DKGRAY-WHITE));
-  CDBox(d,x+1,y+1,w-2,h-2,DKGRAY+down*(LTGRAY-DKGRAY));
-  CDBox(d,x+2,y+2,w-4,h-4,LTGRAY);
+  if (down) {
+    CDBox(d,x,y,w,h,TH_LIGHT);
+    CDBox(d,x,y,w-1,h-1,TH_SHADOW);
+  } else {
+    CDBox(d,x,y,w,h,TH_FRAME);
+    CDBox(d,x,y,w-1,h-1,TH_LIGHT);
+    CDBox(d,x+1,y+1,w-2,h-2,TH_SHADOW);
+  }
+  CDBox(d,x+2-down,y+2-down,w-4+2*down,h-4+2*down,TH_BUTTON);
+}
+
+#define CDI_EDGE	0x4A535E	//Outline of the gray machines
+#define CDI_TOP		0xF4F7FA	//Their shading
+#define CDI_BOTTOM	0xAAB4C0
+
+U0 CDScreen(CDC *d,I64 x,I64 y,U32 top,U32 bottom)
+{//A monitor on its foot, 36 x 32.
+  GrShadeBox(d,x,y,36,26,CDI_TOP,CDI_BOTTOM,CDI_EDGE);
+  GrShadeBox(d,x+4,y+4,28,18,top,bottom,0x20262E);
+  Gr32VGrad(d,x+13,y+26,10,3,0x8A94A0,0x6A7480);
+  GrShadeBox(d,x+7,y+29,22,4,CDI_TOP,CDI_BOTTOM,CDI_EDGE);
+}
+
+U0 CDIcon32(CDC *d,I64 x,I64 y,I64 n)
+{//The same icons in full colour.
+  I64 i;
+  switch (n) {
+    case 0:
+      CDScreen(d,x,y,0x2A3440,0x0A0E14);
+      d->color=LTGREEN;
+      GrPrint(d,x+7,y+8,">_");
+      break;
+    case 1:
+      GrIconFolder(d,x,y+3);
+      break;
+    case 2:
+      GrShadeBox(d,x,y+5,36,24,CDI_TOP,CDI_BOTTOM,CDI_EDGE);
+      Gr32VGrad(d,x+4,y+15,13,5,0x4A535E,0x20262E);
+      Gr32VGrad(d,x+8,y+11,5,13,0x4A535E,0x20262E);
+      GrShadeBox(d,x+19,y+16,7,7,0x7FB2FF,0x1D4FC0,0x12307A);
+      GrShadeBox(d,x+26,y+11,7,7,0xFF9A8C,0xC8261A,0x7A120A);
+      break;
+    case 3:
+      GrShadeBox(d,x+10,y+2,22,6,0x5A7CC8,0x24408C,0x182A5C);
+      for (i=0;i<2;i++) {
+	Gr32VGrad(d,x+10+i*18,y+7,4,18,0x24408C,0x182A5C);
+	GrShadeBox(d,x+2+i*18,y+24,12,8,0x8FD8FF,0x2E7FD0,0x182A5C);
+      }
+      break;
+    case 4:
+      GrShadeBox(d,x+5,y,26,33,0xFFFFFF,0xDFE6EE,0x4A535E);
+      Gr32VGrad(d,x+6,y+1,5,31,0x5C92F0,0x1B3F9A);
+      Gr32Rect(d,x+14,y+6,13,2,0x2F62B8);
+      for (i=1;i<5;i++) Gr32Rect(d,x+14,y+6+i*5,13,2,0x9AA6B4);
+      break;
+    case 5:
+      GrShadeBox(d,x,y,36,32,CDI_TOP,CDI_BOTTOM,CDI_EDGE);
+      for (i=0;i<3;i++) {
+	Gr32Rect(d,x+5,y+7+i*8,26,1,0x4A535E);
+	Gr32Rect(d,x+5,y+8+i*8,26,1,0xFFFFFF);
+	GrShadeBox(d,x+7+i*8,y+4+i*8,7,8,0x7FB2FF,0x1D4FC0,0x12307A);
+      }
+      break;
+    case 6:
+      GrShadeBox(d,x,y,36,32,0xFFFFFF,0xDFE6EE,CDI_EDGE);
+      Gr32HGrad(d,x+1,y+1,34,7,0x1B3F9A,0x5C92F0);
+      for (i=0;i<3;i++) {
+	GrShadeBox(d,x+5,y+11+i*6,5,5,0x8FD8FF,0x2E7FD0,0x182A5C);
+	Gr32Rect(d,x+13,y+13+i*6,18,2,0x5C6670);
+      }
+      break;
+    case 7:
+      CDScreen(d,x,y,0x8FD8FF,0x1D6FC0);
+      break;
+    case 8:
+      CDScreen(d,x,y,0x2A3440,0x0A0E14);
+      GrShadeBox(d,x+14,y+8,8,10,0xFF9A8C,0xC8261A,0x7A120A);
+      break;
+    case 9:
+      GrShadeBox(d,x+11,y,14,11,CDI_TOP,CDI_BOTTOM,CDI_EDGE);
+      Gr32Rect(d,x+14,y+4,3,3,0x20262E);
+      Gr32Rect(d,x+19,y+4,3,3,0x20262E);
+      GrShadeBox(d,x+7,y+10,22,23,0x5C92F0,0x1B3F9A,0x12307A);
+      GrShadeBox(d,x+11,y+16,14,11,0xFFFFFF,0xDFE6EE,0x12307A);
+      break;
+  }
+}
+
+U0 CDBinIcon(CDC *d,I64 x,I64 y,Bool full)
+{//A bin with ribs, 26 wide and 32 high; full: paper looks out of it.
+  I64 i;
+  if (full) {
+    CDBox(d,x+8,y,9,10,BLACK);
+    CDBox(d,x+9,y+1,7,9,WHITE);
+    CDBox(d,x+16,y+2,10,8,BLACK);
+    CDBox(d,x+17,y+3,8,7,YELLOW);
+  }
+  for (i=0;i<24;i++) {//Narrower at the bottom
+    CDBox(d,x+5+i/8,y+9+i,26-i/8*2,1,BLACK);
+    CDBox(d,x+6+i/8,y+9+i,24-i/8*2,1,LTGRAY);
+    CDBox(d,x+7+i/8,y+9+i,3,1,WHITE);
+    CDBox(d,x+27-i/8,y+9+i,2,1,DKGRAY);
+  }
+  for (i=0;i<3;i++) CDBox(d,x+13+i*5,y+13,2,17,DKGRAY);
+  CDBox(d,x+7,y+32,22,1,BLACK);
+  CDBox(d,x+3,y+7,30,4,BLACK);
+  CDBox(d,x+4,y+8,28,2,WHITE);
 }
 
 U0 CDIcon(CDC *d,I64 x,I64 y,I64 n)
 {
   I64 i;
+  if (n==10) {
+    CDBinIcon(d,x,y,bin_count>0);
+    return;
+  }
+  if (Gr32On) {
+    CDIcon32(d,x,y,n);
+    return;
+  }
   switch (n) {
     case 0:
       CDPanel(d,x,y,36,26);
@@ -504,13 +269,41 @@ U0 CDRound(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
 
 // Taskbar, Windows 95 size (docs/WINDOW-STYLE.md): a 30-pixel bar, 24-pixel buttons 3 from
 // its edges. Everything below uses these, never numbers of its own.
-#define CD_TBH	30
-#define CD_TB	(GR_HEIGHT-CD_TBH)
-#define CD_TBB	(CD_TB+3)		//Top of the buttons
-#define CD_SBX	3			//Start button
-#define CD_SBW	82
-#define CD_TTX	(CD_SBX+CD_SBW+6)	//Task button
-#define CD_TTW	176
+//It can be at any side (desk_side, see WinAreaTop in Adam/Gr/GrInitB.HC). At the left or right it is
+//a column: Start on top, the windows' buttons under each other, the clock at the bottom.
+I64 CDBarX()
+{
+  if (desk_side==3) return GR_WIDTH-CD_TBSW;
+  return 0;
+}
+I64 CDBarY()
+{
+  if (!desk_side) return GR_HEIGHT-CD_TBH;
+  return 0;
+}
+I64 CDBarW()
+{
+  if (desk_side>=2) return CD_TBSW;
+  return GR_WIDTH;
+}
+I64 CDBarH()
+{
+  if (desk_side>=2) return GR_HEIGHT;
+  return CD_TBH;
+}
+Bool CDOnBar(I64 x,I64 y)
+{
+  return CDBarX<=x<CDBarX+CDBarW && CDBarY<=y<CDBarY+CDBarH;
+}
+#define CD_TBB	(CDBarY+8)		//Top of the Start button
+#define CD_SBX	(CDBarX+3)
+I64 CDBtnW(I64 w)
+{//A button's width: w along the bar, all of it in a column
+  if (desk_side>=2) return CD_TBSW-6;
+  return w;
+}
+#define CD_SBW	(CDBtnW(82))
+#define CD_TTW	(CDBtnW(176))	//Task button: only while CalicOS Tools is open
 
 //The Start button's cat: a calico head from branding/calico-cats.png, k black, o brown, w white.
 U8 *cdCat[17]={
@@ -551,16 +344,16 @@ U0 CDCat(CDC *d,I64 x,I64 y)
 U0 CDRPanel(CDC *d,I64 x,I64 y,I64 w,I64 h,Bool down=FALSE)
 {//CDPanel with the slightly rounded corners of CDRound: the Start button.
   if (down) {
-    CDRound(d,x,y,w,h,WHITE);
-    CDRound(d,x,y,w-1,h-1,BLACK);
-    CDRound(d,x+1,y+1,w-2,h-2,LTGRAY);
-    CDRound(d,x+1,y+1,w-3,h-3,DKGRAY);
-    CDRound(d,x+2,y+2,w-4,h-4,LTGRAY);
+    CDRound(d,x,y,w,h,TH_LIGHT);
+    CDRound(d,x,y,w-1,h-1,TH_FRAME);
+    CDRound(d,x+1,y+1,w-2,h-2,TH_BUTTON);
+    CDRound(d,x+1,y+1,w-3,h-3,TH_SHADOW);
+    CDRound(d,x+2,y+2,w-4,h-4,TH_BUTTON);
   } else {
-    CDRound(d,x,y,w,h,BLACK);
-    CDRound(d,x,y,w-1,h-1,WHITE);
-    CDRound(d,x+1,y+1,w-2,h-2,DKGRAY);
-    CDRound(d,x+1,y+1,w-3,h-3,LTGRAY);
+    CDRound(d,x,y,w,h,TH_FRAME);
+    CDRound(d,x,y,w-1,h-1,TH_LIGHT);
+    CDRound(d,x+1,y+1,w-2,h-2,TH_SHADOW);
+    CDRound(d,x+1,y+1,w-3,h-3,TH_BUTTON);
   }
 }
 
@@ -582,44 +375,89 @@ U8 *CDClockStr()
 //Taskbar buttons, one for each window with the standard frame (src/System/Adam/WinMgr.HC), shown or
 //minimised. A click shows the window again and puts it in front.
 #define CD_TB_N	3
-#define CD_TBX	(CD_TTX+CD_TTW+6)
-#define CD_TBW	88
+#define CD_TBW	(CDBtnW(88))
+I64 CDTTX()
+{
+  if (desk_side>=2) return CD_SBX;
+  return CD_SBX+CD_SBW+6;
+}
+I64 CDTTY()
+{
+  if (desk_side>=2) return CD_TBB+32;
+  return CD_TBB;
+}
+I64 CDBtnX(I64 j)
+{//The programs move over for the task button
+  if (desk_side>=2) return CD_SBX;
+  return CDTTX+cdShow*(CD_TTW+6)+j*(CD_TBW+4);
+}
+I64 CDBtnY(I64 j)
+{
+  if (desk_side>=2) return CDTTY+(cdShow+j)*28;
+  return CD_TBB;
+}
+Bool CDBtnAt(I64 j,I64 x,I64 y)
+{
+  return CDBtnX(j)<=x<CDBtnX(j)+CD_TBW && CDBtnY(j)<=y<CDBtnY(j)+24;
+}
 CTask *cdTasks[CD_TB_N];
 
 U0 CDTaskBtns(CDC *d)
 {
-  I64 j=0,n,w;
+  I64 j=0,n;
   CTask *task=sys_winmgr_task->next_task;
   U8 buf[16];
   MemSet(cdTasks,0,sizeof(cdTasks));
   while (task!=sys_winmgr_task && j<CD_TB_N) {
     if (TaskValidate(task) && task!=Fs && task!=adam_task && !Bt(&task->display_flags,DISPLAYf_NO_BORDER) &&
-	  (Bt(&task->display_flags,DISPLAYf_SHOW) || WinFrameMinimised(task)))
+	  (Bt(&task->display_flags,DISPLAYf_SHOW) || WinFrameMinimised(task)) && !WinDocked(task))
       cdTasks[j++]=task;
     task=task->next_task;
   }
   for (j=0;j<CD_TB_N;j++)
     if (task=cdTasks[j]) {
-      CDPanel(d,CD_TBX+j*(CD_TBW+4),CD_TBB,CD_TBW,24,task==sys_focus_task);
-      n=0;
-      w=cdAdvance[CDGlyph(*task->task_title)];
-      while (n<15 && task->task_title[n] && w<=CD_TBW-10) {//As much of the title as fits the button
-	buf[n]=task->task_title[n];
-	n++;
-	w+=cdAdvance[CDGlyph(task->task_title[n])];
-      }
+      CDPanel(d,CDBtnX(j),CDBtnY(j),CD_TBW,24,task==sys_focus_task);
+      n=MinI64(15,GrSmoothFit(task->task_title,CD_TBW-10,FALSE));	//What fits the button
+      MemCpy(buf,task->task_title,n);
       buf[n]=0;
-      CDLabel(d,CD_TBX+j*(CD_TBW+4)+6,CD_TBB+4,buf,BLACK,FALSE);
+      CDLabel(d,CDBtnX(j)+6,CDBtnY(j)+4,buf,TH_BUTTON_TEXT,FALSE);
     }
 }
 
+U8 cdDateTxt[16];
+U8 *CDDateStr()
+{//As in the US and on Windows: "12/30/2026"
+  CDateStruct ds;
+  Date2Struct(&ds,Now);
+  StrPrint(cdDateTxt,"%d/%d/%d",ds.mon,ds.day_of_mon,ds.year);
+  return cdDateTxt;
+}
+
+I64 CDClockW()
+{//The clock box, as wide as "12:59 PM" or the longest date needs
+  return MaxI64(CDWidth("12:59 PM"),GrSmallLen("12/30/2026"))+16;
+}
+
+I64 CDClockX()
+{
+  if (desk_side>=2) return CDBarX+(CD_TBSW-CDClockW)/2;
+  return GR_WIDTH-3-CDClockW;
+}
+I64 CDClockY()
+{
+  if (desk_side>=2) return GR_HEIGHT-37;
+  return CDBarY+3;
+}
+
 U0 CDClock(CDC *d)
-{//The clock box, as wide as "12:59 PM" needs, at the right of the taskbar. Local time:
-//the clock is set in the time zone chosen in Settings (NetTime.HC).
-  I64 w=CDWidth("12:59 PM")+16,x=GR_WIDTH-CD_SBX-w;
+{//The time and below it the date, at the end of the taskbar. Local time: the clock is set in
+//the time zone chosen in Settings (NetTime.HC). A click opens Date and time.
+  I64 w=CDClockW,x=CDClockX,y=CDClockY;
   U8 *t=CDClockStr();
-  CDPanel(d,x,CD_TBB,w,24,TRUE);
-  CDLabel(d,x+w-8-CDWidth(t),CD_TBB+4,t,BLACK);
+  CDPanel(d,x,y,w,34,TRUE);
+  CDLabel(d,x+(w-CDWidth(t))/2,y+3,t,TH_BUTTON_TEXT);
+  t=CDDateStr;
+  GrSmall(d,x+(w-GrSmallLen(t))/2,y+18,t,TH_BUTTON_TEXT);
 }
 
 Bool pmOpen=FALSE;
@@ -638,8 +476,8 @@ U8 *pmSub[24]={
 U8 *pmPath[24]={
   "Welcome","HelpIndex","DemoIndex","::/Programs","~","",
   "::/Programs/Examples/Graphics","::/Programs/Examples/Snd","::/Programs/Examples/DolDoc","::/Programs/Examples/Lectures","::/Games","::/Programs/Examples",
-  "Games/Titanium/Run","Games/BlackDiamond","Games/FlapBat",
-  "Games/Varoom","Games/FlatTops","Games/BomberGolf",
+  "::/Games/Titanium/Run","::/Games/BlackDiamond.HC","::/Games/FlapBat.HC",
+  "::/Games/Varoom.HC","::/Games/FlatTops.HC","::/Games/BomberGolf.HC",
   "::/System/Kernel","::/System/Compiler","::/System/Adam","::/Programs/Examples/Asm","::/Programs/Examples/MultiCore","::/StartOS.HC"};
 U8 pmIcon[24]={4,4,4,1,1,6,1,3,4,4,2,1,2,2,2,2,2,2,1,1,1,0,0,4};
 
@@ -649,27 +487,27 @@ U0 PMDraw(CDC *d)
   for (i=0;i<4;i++) {
     x=140+116*i;
     if (pmTab==i) {
-      CDRound(d,x,84,112,30,BLUE);
-      c=WHITE;
-    } else c=BLACK;
+      CDRound(d,x,84,112,30,TH_SELECT);
+      c=TH_SELECT_TEXT;
+    } else c=TH_WINDOW_TEXT;
     CDLabel(d,x+56-CDWidth(pmTabs[i])/2,91,pmTabs[i],c);
   }
-  CDBox(d,142,121,460,1,LTGRAY);
+  CDBox(d,142,121,460,1,TH_SHADOW);
   for (i=0;i<6;i++) {
     k=pmTab*6+i;
     x=141+i%2*234;
     y=132+i/2*81;
-    CDRound(d,x,y,226,73,LTGRAY);
-    CDRound(d,x+1,y+1,224,71,WHITE);
+    CDRound(d,x,y,226,73,TH_SHADOW);
+    CDRound(d,x+1,y+1,224,71,TH_WINDOW);
     CDIcon(d,x+10,y+20,pmIcon[k]);
     if (pmItem==i) {
-      CDRound(d,x+52,y+9,166,26,BLUE);
-      c=WHITE;
-    } else c=BLACK;
+      CDRound(d,x+52,y+9,166,26,TH_SELECT);
+      c=TH_SELECT_TEXT;
+    } else c=TH_WINDOW_TEXT;
     CDLabel(d,x+58,y+14,pmTitle[k],c);
-    CDLabel(d,x+58,y+41,pmSub[k],BLACK,FALSE);
+    CDLabel(d,x+58,y+41,pmSub[k],TH_WINDOW_TEXT,FALSE);
   }
-  CDLabel(d,142,384,"Tab: category     Arrows: select     Enter: open     Esc: back",BLACK,FALSE);
+  CDLabel(d,142,384,"Tab: category     Arrows: select     Enter: open     Esc: back",TH_BUTTON_TEXT,FALSE);
 }
 
 U0 CDErr(U8 *what)
@@ -687,15 +525,20 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
 //so the rest of the desktop stays usable. The window has a border, so it gets the standard
 //frame, and scroll bars; it closes when cmd ends.
   I64 k=cdWinN++%5*2;
+  U8 *look;
   cdTop=FALSE;
   if (!title) title=cdTitle;
   if (!title) title=cdNames[cdPick];
+  if (!StrNCmp(cmd,"Type(",5)) look=WinNewLook;	//Text to read. Programs keep their own look.
+  else if (StrNCmp(cmd,"#include",8) && StrNCmp(cmd,"R3App",5)) look=StrNew("WinTallNew;");	//Lists and reports
+  else look=StrNew("");
   try
-    User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
+    User("WinBorder(ON);WinSize(%d,%d,%d,%d);Fs->title_src=TTS_LOCKED_CONST;%s"
 	  "StrCpy(Fs->task_title,\"%s\");DocClear;%s;Exit;\n",
-	  15+k,73+k,8+k,44+k,title,cmd);
+	  15+k,73+k,8+k,44+k,look,title,cmd);
   catch
     CDErr(cmd);
+  Free(look);
 }
 
 U0 PMRun()
@@ -708,10 +551,12 @@ U0 PMRun()
     t=User;
     TaskMsg(t,0,MSG_KEY_DOWN,CH_CTRLM,0x43200000432,0);
   } else if (pmTab==2) {
+    c=ProgStart(p);	//In ring 3, if it can
     try
-      User("#include \"::/%s\";Exit;\n",p);
+      User("%sExit;\n",c);
     catch
       CDErr(p);
+    Free(c);
   } else {
     if (k<3)
       c=MStrPrint("Type(\"::/System/Help/%s.DD\");DocTop;View",p);
@@ -758,41 +603,65 @@ U0 PMInput(I64 msg,I64 x,I64 y)
 #define SM_ROW	40
 #define SM_N	7
 #define SM_H	(SM_N*SM_ROW+8+6)
-#define SM_SROW	26
+#define SM_SROW	25
 #define SM_SW	232
 U8 *smNames[SM_N]={"Programs","Development","Control Panel","System","Help","Terminal",
   "Shut Down..."};
 U8 smIcons[SM_N]={1,6,5,7,4,0,8};
-#define SM_PROG_N	13
-U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Music","Budget","Time clock","Vocabulary quiz",
-  "Logic designer","Bridge builder","Ship builder","3D model maker","Welcome guide",
+#define SM_PROG_N	17
+U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Solitaire","Minesweeper","Music player","Calico Music","Budget","Time clock","Vocabulary quiz",
+  "Logic designer","Bridge builder","Ship builder","3D model maker","Eyes","Welcome guide",
   "CalicOS Tools window"};
 U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
-  "#include \"::/Programs/CalicoMusic/Run\";","#include \"::/Programs/Budget/Run\";",
-  "#include \"::/Programs/TimeClock/Run\";","#include \"::/Programs/Vocabulary/Run\";",
-  "#include \"::/Programs/Logic/Run\";","#include \"::/Programs/Span/Run\";",
-  "#include \"::/Programs/Strut/Run\";","#include \"::/Programs/GrModels/Run\";","!read","!tools"};
-U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly demos",
+  "R3App(\"::/Games/Solitaire/Run.HC\");","R3App(\"::/Games/Minesweeper/Run.HC\");",
+  "#include \"::/Programs/MusicPlayer/Run\";","#include \"::/Programs/CalicoMusic/Run\";","#include \"::/Programs/Budget/Run\";",
+  "R3App(\"::/Programs/TimeClock/Run.HC\");","#include \"::/Programs/Vocabulary/Run\";",
+  "R3App(\"::/Programs/Logic/Run.HC\");","R3App(\"::/Programs/Span/Run.HC\");",
+  "R3App(\"::/Programs/Strut/Run.HC\");","#include \"::/Programs/GrModels/Run\";","R3App(\"::/Programs/Eyes/Run.HC\");",
+  "!read","!tools"};
+U8 *smDev[9]={"Development window","Kernel source","Compiler source","Adam source","Demos","Assembly demos",
   "Multicore demos","Startup file","Personal Menu"};
-U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",
+U8 *smDevCmd[9]={"!dev","Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",
   "Cd(\"::/System/Adam\");FileMgr;","Cd(\"::/Programs/Examples\");FileMgr;","Cd(\"::/Programs/Examples/Asm\");FileMgr;",
   "Cd(\"::/Programs/Examples/MultiCore\");FileMgr;","Type(\"::/StartOS.HC\");DocTop;View;","!pm"};
 U8 *smSys[9]={"Task manager","Messages","Processors and drives","Memory","USB devices","Start-up log",
   "Network status","Packet viewer","Install CalicOS"};
-U8 *smSysCmd[9]={"TaskMgr;","U8 *m=SysLogTxt;PutS(m);Free(m);DocTop;View;","CPURep;DrvRep;PressAKey;",
-  "MemRep;PressAKey;","UsbRep;PressAKey;","Type(\"::/Logs/BootLog.TXT\");DocTop;View;",
-  "NetRep;ConnRep;PressAKey;","PacketView;","#include \"::/System/Install/Install\";PressAKey;"};
+U8 *smSysCmd[9]={"TaskMgr;","!console","RpComputer;",
+  "RpMemory;","RpUsb;","Type(\"::/Logs/BootLog.TXT\");ViewOnly;",
+  "NetRep;ConnRep;ViewOnly;","PacketView;","#include \"::/System/Install/Install\";View;"};
 I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
 Bool cdShut=FALSE,cdOff=FALSE,cdQuit=FALSE;
 I64 sdSel=0;
 
-I64 SMTop() {return CD_TB-SM_H;}
+//The Start menu opens away from the taskbar's edge
+I64 SMTop()
+{
+  if (!desk_side) return CDBarY-SM_H;
+  if (desk_side==1) return CD_TBH;
+  return 2;
+}
+I64 SMBot()
+{
+  if (!desk_side) return CDBarY;
+  return GR_HEIGHT;
+}
+I64 SMX()
+{//Added to every x of the menu
+  if (desk_side==2) return CD_TBSW;
+  if (desk_side==3) return GR_WIDTH-CD_TBSW-SM_W-4;
+  return 0;
+}
+I64 SMSubX()
+{
+  if (desk_side==3) return SMX+5-SM_SW;	//No room at the right
+  return SMX+SM_W-1;
+}
 I64 SMItemY(I64 i) {return SMTop+3+i*SM_ROW+(i==SM_N-1)*8;}
 I64 SMCount(I64 m)
 {
   switch (m) {
     case 0: return SM_PROG_N;
-    case 1: return 8;
+    case 1: return 9;
     case 2: return set_icon_num+1;
     case 3: return 9;
   }
@@ -811,7 +680,7 @@ U8 *SMName(I64 m,I64 i)
 I64 SMSubY()
 {
   I64 y=SMItemY(smSub)-3,h=SMCount(smSub)*SM_SROW+6;
-  if (y+h>CD_TB) y=CD_TB-h;
+  if (y+h>SMBot) y=SMBot-h;
   if (y<0) y=0;
   return y;
 }
@@ -821,12 +690,12 @@ I64 SMAt(I64 x,I64 y,I64 *_sub)
   *_sub=-1;
   if (smSub>=0) {
     sy=SMSubY;
-    if (SM_W-1<=x<SM_W-1+SM_SW && sy+3<=y<sy+3+SMCount(smSub)*SM_SROW) {
+    if (SMSubX<=x<SMSubX+SM_SW && sy+3<=y<sy+3+SMCount(smSub)*SM_SROW) {
       *_sub=(y-sy-3)/SM_SROW;
       return smSub;
     }
   }
-  if (2<=x<2+SM_W)
+  if (SMX+2<=x<SMX+2+SM_W)
     for (i=0;i<SM_N;i++)
       if (SMItemY(i)<=y<SMItemY(i)+SM_ROW)
 	return i;
@@ -841,7 +710,7 @@ U0 SMArrow(CDC *d,I64 x,I64 y,I64 c)
 
 U0 SMDraw(CDC *d)
 {
-  I64 i,j,y,t=SMTop,n,c,sub;
+  I64 i,j,y,t=SMTop,n,c,sub,x=SMX;
   U8 *banner="CalicOS";
   if (ms.pos.x!=smMx || ms.pos.y!=smMy) {	//Hovering opens a submenu, as in Windows 95
     smMx=ms.pos.x; smMy=ms.pos.y;
@@ -856,29 +725,32 @@ U0 SMDraw(CDC *d)
 	smSub=-1;
     }
   }
-  CDPanel(d,2,t,SM_W,SM_H);
-  CDBox(d,5,t+3,24,SM_H-6,DKGRAY);
-  d->color=WHITE;
+  CDPanel(d,x+2,t,SM_W,SM_H);
+  CDBox(d,x+4,t+2,SM_W-4,SM_H-4,TH_MENU);
+  CDBox(d,x+5,t+3,24,SM_H-6,TH_SHADOW);
+  d->color=ThC(TH_LIGHT);
   n=StrLen(banner);
   for (j=0;j<n;j++)
-    GrPrint(d,13,t+SM_H-14-(n-1-j)*11,"%c",banner[j]);
+    GrPrint(d,x+13,t+SM_H-14-(n-1-j)*11,"%c",banner[j]);
   for (i=0;i<SM_N;i++) {
     y=SMItemY(i);
-    c=BLACK;
-    if (i==smHi) {CDBox(d,31,y,SM_W-32,SM_ROW,BLUE); c=WHITE;}
-    CDIcon(d,36,y+4,smIcons[i]);
-    CDLabel(d,80,y+12,smNames[i],c,FALSE);
-    if (i<4) SMArrow(d,SM_W-14,y+16,c);
+    c=TH_MENU_TEXT;
+    if (i==smHi) {CDBox(d,x+31,y,SM_W-32,SM_ROW,TH_SELECT); c=TH_SELECT_TEXT;}
+    CDIcon(d,x+36,y+4,smIcons[i]);
+    CDLabel(d,x+80,y+12,smNames[i],c,FALSE);
+    if (i<4) SMArrow(d,x+SM_W-14,y+16,c);
   }
-  CDBox(d,32,SMItemY(SM_N-1)-5,SM_W-34,1,DKGRAY);
-  CDBox(d,32,SMItemY(SM_N-1)-4,SM_W-34,1,WHITE);
+  CDBox(d,x+32,SMItemY(SM_N-1)-5,SM_W-34,1,TH_SHADOW);
+  CDBox(d,x+32,SMItemY(SM_N-1)-4,SM_W-34,1,TH_LIGHT);
   if (smSub>=0) {
     y=SMSubY; n=SMCount(smSub);
-    CDPanel(d,SM_W-1,y,SM_SW,n*SM_SROW+6);
+    x=SMSubX;
+    CDPanel(d,x,y,SM_SW,n*SM_SROW+6);
+    CDBox(d,x+2,y+2,SM_SW-4,n*SM_SROW+2,TH_MENU);
     for (j=0;j<n;j++) {
-      c=BLACK;
-      if (j==smSubHi) {CDBox(d,SM_W+2,y+3+j*SM_SROW,SM_SW-6,SM_SROW,BLUE); c=WHITE;}
-      CDLabel(d,SM_W+14,y+8+j*SM_SROW,SMName(smSub,j),c,FALSE);
+      c=TH_MENU_TEXT;
+      if (j==smSubHi) {CDBox(d,x+3,y+3+j*SM_SROW,SM_SW-6,SM_SROW,TH_SELECT); c=TH_SELECT_TEXT;}
+      CDLabel(d,x+15,y+8+j*SM_SROW,SMName(smSub,j),c,FALSE);
     }
   }
 }
@@ -887,22 +759,22 @@ U8 *sdOpt[3]={"Shut down the computer","Restart the computer",
   "Close the desktop and use the terminal"};
 U0 SDDraw(CDC *d)
 {//"Shut Down CalicOS", as in Windows 95
-  I64 i,x=(GR_WIDTH-380)/2,y=(CD_TB-210)/2;
+  I64 i,x=(GR_WIDTH-380)/2,y=(GR_HEIGHT-CD_TBH-210)/2;
   CDPanel(d,x,y,380,210);
-  CDBox(d,x+3,y+3,374,22,BLUE);
-  CDLabel(d,x+9,y+6,"Shut Down CalicOS",WHITE);
+  CDBox(d,x+3,y+3,374,22,TH_TITLE);
+  CDLabel(d,x+9,y+6,"Shut Down CalicOS",TH_TITLE_TEXT);
   CDIcon(d,x+16,y+40,8);
-  CDLabel(d,x+66,y+40,"Are you sure you want to:",BLACK,FALSE);
+  CDLabel(d,x+66,y+40,"Are you sure you want to:",TH_BUTTON_TEXT,FALSE);
   for (i=0;i<3;i++) {
-    CDBox(d,x+66,y+72+i*26,13,13,DKGRAY);
-    CDBox(d,x+67,y+73+i*26,11,11,WHITE);
-    if (i==sdSel) CDBox(d,x+70,y+76+i*26,5,5,BLACK);
-    CDLabel(d,x+88,y+69+i*26,sdOpt[i],BLACK,FALSE);
+    CDBox(d,x+66,y+72+i*26,13,13,TH_SHADOW);
+    CDBox(d,x+67,y+73+i*26,11,11,TH_WINDOW);
+    if (i==sdSel) CDBox(d,x+70,y+76+i*26,5,5,TH_WINDOW_TEXT);
+    CDLabel(d,x+88,y+69+i*26,sdOpt[i],TH_BUTTON_TEXT,FALSE);
   }
   CDPanel(d,x+104,y+166,80,28);
-  CDLabel(d,x+132,y+172,"Yes",BLACK,FALSE);
+  CDLabel(d,x+132,y+172,"Yes",TH_BUTTON_TEXT,FALSE);
   CDPanel(d,x+196,y+166,80,28);
-  CDLabel(d,x+227,y+172,"No",BLACK,FALSE);
+  CDLabel(d,x+227,y+172,"No",TH_BUTTON_TEXT,FALSE);
 }
 
 //The desktop's own panels (CalicOS Tools, the Personal Menu, the guide) are drawn by the desktop.
@@ -917,16 +789,187 @@ Bool CDPanelAt(I64 x,I64 y)
 
 Bool CDTopHit(I64 x,I64 y)
 {//The Start menu and Shut Down take every click until they close
-  return cdOff || cdMenu || cdShut || cdTop && CDPanelAt(x,y);
+  return cdOff || cdMenu || cdShut || tray_open>=0 || cdBarMs==2 || cdTop && CDPanelAt(x,y);
 }
 
 Bool CDTopKeys()
 {
-  return cdOff || cdMenu || cdShut || cdTop && (cdFramed || cdRead || pmOpen || cdShow);
+  return cdOff || cdMenu || cdShut || tray_open>=0 || cdTop && (cdFramed || cdRead || pmOpen || cdShow);
 }
 
 #define MSG_DESK_CLICK	14	//(x,y). Next after WinMgr.HC's MSG_WIN_CONTEXT
 I64 cdUps=0;		//ms_l_ups when last looked at
+
+//================================ The small icons beside the clock (Settings/Tray.HC)
+
+I64 cdTrayPtr=-1,cdTrayZ=0,cdTraySave=-1;	//Icon under the pointer; the wheel; whose save() to call
+F64 cdTraySince=0;
+Bool cdTrayMs=FALSE;		//The button went down in the panel and is still down
+Bool cdTrayWas=FALSE;		//The same, until that click is dealt with: letting go belongs to it
+
+U0 CDTrayXY(I64 k,I64 *_x,I64 *_y)
+{//Where the picture of icon k is: left of the clock, or in rows of four above it
+  I64 i,n=0;
+  if (desk_side<2) {
+    *_x=TrayLeft(k,CDClockX-4)+3;
+    *_y=CDBarY+12;
+  } else {
+    for (i=0;i<k;i++)
+      if (TrayThere(i)) n++;
+    *_x=CDBarX+CD_TBSW-8-(n%4+1)*TRAY_W+3;
+    *_y=CDClockY-22-n/4*24;
+  }
+}
+
+I64 CDTrayAt(I64 px,I64 py)
+{//The icon there, or -1
+  I64 i,x,y;
+  for (i=0;i<tray_num;i++)
+    if (TrayThere(i)) {
+      CDTrayXY(i,&x,&y);
+      if (x-3<=px<x-3+TRAY_W && y-4<=py<y+20) return i;
+    }
+  return -1;
+}
+
+U0 CDTrayPanelXY(I64 *_x,I64 *_y)
+{
+  CTrayIcon *t=&tray[tray_open];
+  I64 x,y;
+  CDTrayXY(tray_open,&x,&y);
+  x=MinI64(x-3+TRAY_W/2-t->pw/2,GR_WIDTH-t->pw-2);
+  y=MinI64(y,GR_HEIGHT-t->ph-2);
+  switch (desk_side) {
+    case 0: y=CDBarY-t->ph-2; break;
+    case 1: y=CD_TBH+2; break;
+    case 2: x=CD_TBSW+2; break;
+    case 3: x=CDBarX-t->pw-2; break;
+  }
+  *_x=x;
+  *_y=y;
+}
+
+Bool CDTrayIn(I64 x,I64 y)
+{//In the open panel?
+  I64 px,py;
+  if (tray_open<0) return FALSE;
+  CDTrayPanelXY(&px,&py);
+  return px<=x<px+tray[tray_open].pw && py<=y<py+tray[tray_open].ph;
+}
+
+U0 CDTrayDraw(CDC *d)
+{//The icons, on the taskbar
+  I64 i,x,y,on=-1;
+  for (i=0;i<tray_num;i++)
+    if (TrayThere(i)) {
+      CDTrayXY(i,&x,&y);
+      (*tray[i].pic)(d,x,y);
+    }
+  if (!cdMenu && !cdShut) on=CDTrayAt(ms.pos.x,ms.pos.y);
+  if (on>=0 && on==cdTrayPtr && ms.pos.z!=cdTrayZ && tray[on].wheel) {
+    (*tray[on].wheel)(ms.pos.z-cdTrayZ);
+    cdTraySave=on;
+    TaskMsg(wmTopTask,0,MSG_KEY_DOWN,0,0,0);	//Wakes the desktop's task
+  }
+  if (on!=cdTrayPtr) cdTraySince=tS;
+  cdTrayPtr=on;
+  cdTrayZ=ms.pos.z;
+}
+
+U0 CDTrayTop(CDC *d)
+{//The open panel, or the line about the icon the pointer rests on
+  I64 x,y,w;
+  U8 st[64];
+  CTrayIcon *t;
+  if (tray_open>=0 && !TrayThere(tray_open)) tray_open=-1;
+  if (tray_open>=0) {
+    t=&tray[tray_open];
+    CDTrayPanelXY(&x,&y);
+    if (!ms.lb) cdTrayMs=FALSE;
+    else if (cdTrayMs) (*t->panel_ms)(ms.pos.x-x,ms.pos.y-y,FALSE);
+    else if (CDTrayIn(ms.pos.x,ms.pos.y)) {
+      cdTrayMs=cdTrayWas=TRUE;
+      (*t->panel_ms)(ms.pos.x-x,ms.pos.y-y,TRUE);
+    }
+    CDPanel(d,x,y,t->pw,t->ph);
+    (*t->panel_draw)(d,x,y);
+  } else if (cdTrayPtr>=0 && tS-cdTraySince>0.7 && TrayThere(cdTrayPtr) && tray[cdTrayPtr].tip) {
+    *st=0;
+    (*tray[cdTrayPtr].tip)(st);
+    w=GrSmoothLen(st,FALSE)+10;
+    x=MinI64(ms.pos.x,GR_WIDTH-w-2);
+    y=MinI64(ms.pos.y,GR_HEIGHT-21);
+    switch (desk_side) {
+      case 0: y=CDBarY-22; break;
+      case 1: y=CD_TBH+22; break;	//Clear of the pointer
+      case 2: x=CD_TBSW+2; break;
+      case 3: x=CDBarX-w-2; break;
+    }
+    CDBox(d,x,y,w,19,BLACK);
+    CDBox(d,x+1,y+1,w-2,17,WHITE);
+    CDLabel(d,x+5,y+2,st,BLACK,FALSE);
+  }
+}
+
+//================================ Dragging the taskbar to another side
+
+I64 cdBarNew=0,cdBarSave=-1;	//Where it would go; to be kept by the desktop's task
+Bool cdBarLb=FALSE;	//The button at the last look
+
+Bool CDBarFree(I64 x,I64 y)
+{//An empty part of the taskbar?
+  I64 j;
+  if (!CDOnBar(x,y) || CDTrayAt(x,y)>=0) return FALSE;
+  if (CD_SBX<=x<CD_SBX+CD_SBW && CD_TBB<=y<CD_TBB+24) return FALSE;
+  if (CDClockX<=x<CDClockX+CDClockW && CDClockY<=y<CDClockY+34) return FALSE;
+  if (cdShow && CDTTX<=x<CDTTX+CD_TTW && CDTTY<=y<CDTTY+24) return FALSE;
+  for (j=0;j<CD_TB_N;j++)
+    if (cdTasks[j] && CDBtnAt(j,x,y)) return FALSE;
+  return TRUE;
+}
+
+U0 CDBarDrag()
+{//Called 30 times a second. Letting go: CDClickThrough
+  I64 x=ms.pos.x,y=ms.pos.y,l,r,t,b;
+  if (!ms.lb) {
+    if (cdBarMs==1) cdBarMs=0;
+  } else if (!cdBarLb && !bar_lock && !cdMenu && !cdShut && !cdOff && tray_open<0 && CDBarFree(x,y))
+    cdBarMs=1;
+  cdBarLb=ms.lb;
+  if (cdBarMs==1 && !CDOnBar(x,y)) cdBarMs=2;
+  if (cdBarMs==2) {//The nearest side, in thousandths of the screen
+    l=x*1000/GR_WIDTH; r=1000-l;
+    t=y*1000/GR_HEIGHT; b=1000-t;
+    cdBarNew=0;
+    if (t<b) {
+      cdBarNew=1;
+      b=t;
+    }
+    if (l<b) {
+      cdBarNew=2;
+      b=l;
+    }
+    if (r<b) cdBarNew=3;
+  }
+}
+
+U0 CDBarGhost(CDC *d)
+{//An outline of where it would go
+  I64 x=0,y=0,w=GR_WIDTH,h=GR_HEIGHT;
+  if (cdBarMs!=2) return;
+  if (cdBarNew<2) h=CD_TBH;
+  else w=CD_TBSW;
+  if (!cdBarNew) y=GR_HEIGHT-h;
+  if (cdBarNew==3) x=GR_WIDTH-w;
+  CDBox(d,x,y,w,3,BLACK);
+  CDBox(d,x,y+h-3,w,3,BLACK);
+  CDBox(d,x,y,3,h,BLACK);
+  CDBox(d,x+w-3,y,3,h,BLACK);
+  CDBox(d,x+1,y+1,w-2,1,WHITE);
+  CDBox(d,x+1,y+h-2,w-2,1,WHITE);
+  CDBox(d,x+1,y+1,1,h-2,WHITE);
+  CDBox(d,x+w-2,y+1,1,h-2,WHITE);
+}
 
 U0 CDClickThrough(CTask *task)
 {//Clicks on a part of the desktop that no window covers (icons, Start, taskbar) go to the
@@ -937,9 +980,16 @@ U0 CDClickThrough(CTask *task)
   Bool mine;
   cdUps+=n;
   if (!n) return;
+  if (cdBarMs==2) {//The taskbar was dropped: not a click on what is there
+    cdBarMs=0;
+    cdBarSave=cdBarNew;
+    ms.left_dbl_time=0;
+    TaskMsg(task,0,MSG_KEY_DOWN,0,0,0);	//Wakes the desktop's task
+    return;
+  }
   mine=CDTopHit(ms.pos.x,ms.pos.y) || 0<=cx<TEXT_COLS && 0<=cy<TEXT_ROWS &&
 	gr.win_z_buf[cy*TEXT_COLS+cx]==task->win_z_num;
-  if (!mine || ms.pos.y<CD_TB)
+  if (!mine || !CDOnBar(ms.pos.x,ms.pos.y))
     cdTop=mine && CDPanelAt(ms.pos.x,ms.pos.y);
   if (mine) {
     //The window manager waits ms.dbl_time before it sends this click, or a double click, to the
@@ -957,18 +1007,40 @@ U0 CDOpenT(U8 *title,U8 *cmd)
   cdTitle=NULL;
 }
 
+F64 cdTrayLast=-1;
+U0 CDTrayClick(I64 i)
+{//A click on icon i: its panel, or its page. The second of a double-click: its page.
+  if (tS-cdTrayLast<0.5 || !tray[i].pw) {
+    cdTrayLast=-1;
+    tray_open=-1;
+    if (tray[i].cmd) CDOpenT(tray[i].title,tray[i].cmd);
+    else if (tray[i].save) (*tray[i].save)();
+  } else {
+    cdTrayLast=tS;
+    if (tray_open==i) tray_open=-1;
+    else {
+      cdTrayMs=FALSE;
+      tray_open=i;
+    }
+  }
+}
+
 U0 CDDrvScan()
 {//Which drive letters are on the USB stick now
   I64 i,n=0,l=UsbLet;
   CDrv *dv;
   CBlkDev *bd;
-  if (l) {
+  if (l && !UsbEjected(l)) {
     bd=blkdev.let_to_drv[l-'A']->bd;
     for (i=0;i<DRVS_NUM && n<CD_DRVS;i++) {
       dv=blkdev.let_to_drv[i];
       if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd)
         cdDrvLet[n++]='A'+i;
     }
+  }
+  if (n!=cdDrvN) {//Its bin comes or goes with a stick. The desktop's task looks, not the screen's.
+    cdBinLook=TRUE;
+    TaskMsg(wmTopTask,0,MSG_KEY_DOWN,0,0,0);
   }
   cdDrvN=n;
   if (cdDrvPick>=n) cdDrvPick=n-1;
@@ -986,18 +1058,24 @@ U0 CDDrvOpen(I64 i)
   }
 }
 
+U0 CDName(CDC *d,I64 x,I64 y,U8 *s,Bool chosen)
+{//The name below an icon, centred on x.
+  x-=CDWidth(s)/2;
+  if (chosen) GrSmooth(d,x,y,s,TH_SELECT_TEXT);
+  else GrSmooth(d,x,y,s,ThDeskInk,,ThDeskInk(TRUE));
+}
+
 U0 CDDrvDraw(CDC *d)
 {
   I64 i,y;
   U8 name[8];
   CDDrvScan;
   for (i=0;i<cdDrvN;i++) {
-    y=5+60*i;
+    y=CDDeskY+5+60*i;
     StrPrint(name,"USB %C:",cdDrvLet[i]);
     CDIcon(d,CD_DRVX+9,y,9);
-    if (i==cdDrvPick) CDBox(d,CD_DRVX,y+36,CD_DRVW,20,BLUE);
-    CDLabel(d,CD_DRVX+28-CDWidth(name)/2,y+40,name,BLACK);
-    CDLabel(d,CD_DRVX+27-CDWidth(name)/2,y+39,name,WHITE);
+    if (i==cdDrvPick) CDBox(d,CD_DRVX,y+36,CD_DRVW,20,TH_SELECT);
+    CDName(d,CD_DRVX+27,y+39,name,i==cdDrvPick);
   }
 }
 
@@ -1005,33 +1083,32 @@ U0 CDPanels(CTask *task,CDC *d)
 {
   I64 i,y;
   if (cdFramed || cdRead || pmOpen) {
-    CDRound(d,124,42,504,367,BLACK);
-    CDRound(d,120,38,504,367,WHITE);
-    CDRound(d,122,40,502,365,DKGRAY);
-    CDRound(d,122,40,500,363,LTGRAY);
-    CDRound(d,125,43,494,27,BLUE);
-    if (pmOpen && cdFramed) CDLabel(d,136,49,pmTitle[pmTab*6+pmItem],WHITE);
-    else if (pmOpen) CDLabel(d,136,49,"Personal Menu",WHITE);
-    else if (cdTitle) CDLabel(d,136,49,cdTitle,WHITE);
-    else CDLabel(d,136,49,cdNames[cdPick],WHITE);
+    CDRound(d,124,42,504,367,TH_FRAME);
+    CDRound(d,120,38,504,367,TH_LIGHT);
+    CDRound(d,122,40,502,365,TH_SHADOW);
+    CDRound(d,122,40,500,363,TH_BUTTON);
+    CDRound(d,125,43,494,27,TH_TITLE);
+    if (pmOpen && cdFramed) CDLabel(d,136,49,pmTitle[pmTab*6+pmItem],TH_TITLE_TEXT);
+    else if (pmOpen) CDLabel(d,136,49,"Personal Menu",TH_TITLE_TEXT);
+    else if (cdTitle) CDLabel(d,136,49,cdTitle,TH_TITLE_TEXT);
+    else CDLabel(d,136,49,cdNames[cdPick],TH_TITLE_TEXT);
     CDPanel(d,591,46,23,21,cdPressed);
-    CDLabel(d,597,49,"X",BLACK);
+    CDLabel(d,597,49,"X",TH_BUTTON_TEXT);
     CDPanel(d,130,74,484,308,TRUE);
-    CDBox(d,132,76,480,304,WHITE);
+    CDBox(d,132,76,480,304,TH_WINDOW);
     if (pmOpen && !cdFramed) PMDraw(d);
     else if (cdRead) {
-      CDLabel(d,145,85,"Welcome to CalicOS",BLUE);
-      CDBox(d,145,106,452,1,LTGRAY);
+      CDLabel(d,145,85,"Welcome to CalicOS",TH_WINDOW_TEXT);
+      CDBox(d,145,106,452,1,TH_SHADOW);
       for (i=0;i<12 && i+cdLine<CD_LINES;i++)
-        CDLabel(d,145,113+i*22,cdLines[cdLine+i],BLACK,FALSE);
-      d->color=BLACK;
-      GrPrint(d,136,389,"Arrows: scroll   Enter: original   Esc: close");
+        CDLabel(d,145,113+i*22,cdLines[cdLine+i],TH_WINDOW_TEXT,FALSE);
+      CDLabel(d,136,385,"Arrows: scroll   Enter: original   Esc: close",TH_BUTTON_TEXT,FALSE);
     } else {
-    d->color=BLACK;
-    if (pmOpen) GrPrint(d,136,389,"Personal Menu  /  %s",pmTabs[pmTab]);
-    else if (cdTitle) GrPrint(d,136,389,"CalicOS  /  %s",cdTitle);
-    else GrPrint(d,136,389,"CalicOS  /  %s",cdInfo[cdPick]);
-    GrPrint(d,520,389,"Esc: close");
+    CDLabel(d,136,385,"CalicOS  /",TH_BUTTON_TEXT,FALSE);
+    if (pmOpen) CDLabel(d,210,385,pmTabs[pmTab],TH_BUTTON_TEXT,FALSE);
+    else if (cdTitle) CDLabel(d,210,385,cdTitle,TH_BUTTON_TEXT,FALSE);
+    else CDLabel(d,210,385,cdInfo[cdPick],TH_BUTTON_TEXT,FALSE);
+    CDLabel(d,534,385,"Esc: close",TH_BUTTON_TEXT,FALSE);
     }
     if (cdFramed && ms.lb)
       cdPressed=591<=ms.pos.x<614 && 46<=ms.pos.y<67;
@@ -1041,25 +1118,23 @@ U0 CDPanels(CTask *task,CDC *d)
         TaskMsg(task->popup_task,0,MSG_KEY_DOWN,CH_ESC,0,0);
     }
   } else if (cdShow) {
-    CDRound(d,168,85,418,262,BLACK);
-    CDRound(d,164,81,418,262,DKGRAY);
-    CDRound(d,164,81,416,260,WHITE);
-    CDRound(d,166,83,414,258,LTGRAY);
-    CDRound(d,168,85,410,24,BLUE);
-    CDLabel(d,176,90,"CalicOS Tools",WHITE);
+    CDRound(d,168,85,418,262,TH_FRAME);
+    CDRound(d,164,81,418,262,TH_SHADOW);
+    CDRound(d,164,81,416,260,TH_LIGHT);
+    CDRound(d,166,83,414,258,TH_BUTTON);
+    CDRound(d,168,85,410,24,TH_TITLE);
+    CDLabel(d,176,90,"CalicOS Tools",TH_TITLE_TEXT);
     CDPanel(d,551,87,23,20);
-    CDBox(d,556,101,12,2,BLACK);
+    CDBox(d,556,101,12,2,TH_BUTTON_TEXT);
     CDPanel(d,174,119,398,186,TRUE);
-    CDBox(d,176,121,394,182,WHITE);
+    CDBox(d,176,121,394,182,TH_WINDOW);
     for (i=0;i<6;i++) {
       y=122+i*30;
-      if (i==cdPick) CDBox(d,177,y,392,29,BLUE);
-      CDLabel(d,186,y+7,cdNames[i],(i==cdPick)*WHITE);
-      d->color=(i==cdPick)*WHITE;
-      CDLabel(d,304,y+7,cdInfo[i],(i==cdPick)*WHITE,FALSE);
+      if (i==cdPick) CDBox(d,177,y,392,29,TH_SELECT);
+      CDLabel(d,186,y+7,cdNames[i],TH_WINDOW_TEXT+(i==cdPick)*(TH_SELECT_TEXT-TH_WINDOW_TEXT));
+      CDLabel(d,304,y+7,cdInfo[i],TH_WINDOW_TEXT+(i==cdPick)*(TH_SELECT_TEXT-TH_WINDOW_TEXT),FALSE);
     }
-    d->color=BLACK;
-    GrPrint(d,180,320,"Enter: open    Space: Start    Esc: close");
+    CDLabel(d,180,314,"Enter: open    Space: Start    Esc: close",TH_BUTTON_TEXT,FALSE);
   }
 }
 
@@ -1072,49 +1147,61 @@ U0 CDTopDraw(CDC *d)
     CDLabel(d,(GR_WIDTH-CDWidth("your computer."))/2,GR_HEIGHT/2+4,"your computer.",BROWN);
     return;
   }
+  CatDraw(d);
   if (cdTop) CDPanels(wmTopTask,d);
   if (cdMenu) SMDraw(d);
   if (cdShut) SDDraw(d);
+  if (!cdMenu && !cdShut) CDTrayTop(d);
+  CDBarGhost(d);
 }
 
 U0 CDDraw(CTask *task,CDC *d)
 {
-  I64 i,y;
+  I64 i,y,x=CDDeskX,w=CDBarW,h=CDBarH;
+  CDBarDrag;
   if (wmCtxOpen) cdUps=ms_l_ups;
   else CDClickThrough(task);
   if (cdOff) return;	//CDTopDraw covers everything
-  CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,CYAN);
-  for (i=0;i<7;i++) {
-    y=5+60*i;
-    CDIcon(d,40,y,i);
-    if (i==cdPick && cdDrvPick<0) CDBox(d,4,y+36,108,20,BLUE);
-    CDLabel(d,59-CDWidth(cdNames[i])/2,y+40,cdNames[i],BLACK);
-    CDLabel(d,58-CDWidth(cdNames[i])/2,y+39,cdNames[i],WHITE);
+  CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,TH_DESKTOP);
+  ThPattern(d,0,0,GR_WIDTH,GR_HEIGHT);
+  for (i=0;i<CD_ICONS;i++) {
+    y=CDDeskY+5+60*i;
+    if (!i) CDIcon(d,x+40,y,7);	//A monitor
+    else CDIcon(d,x+40,y,10);
+    if (i==cdIcon && cdDrvPick<0) CDBox(d,x+4,y+36,108,20,TH_SELECT);
+    CDName(d,x+58,y+39,cdIconNames[i],i==cdIcon && cdDrvPick<0);
   }
   CDDrvDraw(d);
   if (!cdTop) CDPanels(task,d);
   // The taskbar: Start, the task button and the clock share a 24px face in the 30px bar.
-  CDPanel(d,0,CD_TB,GR_WIDTH,CD_TBH);
-  CDBox(d,0,CD_TB+1,GR_WIDTH,1,WHITE);
+  CDPanel(d,CDBarX,CDBarY,w,h);
+  CDBox(d,CDBarX,CDBarY+1,w,1,TH_LIGHT);
   CDRPanel(d,CD_SBX,CD_TBB,CD_SBW,24,cdMenu);
   CDCat(d,CD_SBX+7,CD_TBB+4);
-  CDLabel(d,CD_SBX+31,CD_TBB+4,"Start",BLACK);
-  CDPanel(d,CD_TTX,CD_TBB,CD_TTW,24,cdShow);
-  CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",BLACK);
+  CDLabel(d,CD_SBX+31,CD_TBB+4,"Start",TH_BUTTON_TEXT);
+  if (cdShow) {
+    CDPanel(d,CDTTX,CDTTY,CD_TTW,24,cdTop);
+    CDLabel(d,CDTTX+4,CDTTY+4,"CalicOS Tools",TH_BUTTON_TEXT);
+  }
   CDTaskBtns(d);
+  CDTrayDraw(d);
   CDClock(d);
+  desktop_drawn=TRUE;
   BootDesktopReady;
 }
 
 U0 CDTerm()
 {//A terminal in a standard window that leaves the desktop icons free, titled Terminal.
   I64 k=cdWinN++%5*2;
+  U8 *look=WinNewLook;
   cdTop=FALSE;
   try
-    User("WinBorder(ON);WinHorz(%d,%d);WinVert(%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
-	  "StrCpy(Fs->task_title,\"Terminal\");DocClear;Type(\"::/System/Help/Start.DD\");Dir;\n",15+k,71+k,6+k,46+k);
+    User("WinBorder(ON);WinSize(%d,%d,%d,%d);Fs->title_src=TTS_LOCKED_CONST;"
+	  "StrCpy(Fs->task_title,\"Terminal\");%sWinTabs;"
+	  "DocClear;Type(\"::/System/Help/Start.DD\");Dir;\n",15+k,71+k,4+k,47+k,look);
   catch
     CDErr("Terminal");
+  Free(look);
 }
 
 U0 CDLaunch()
@@ -1127,7 +1214,16 @@ U0 CDLaunch()
     case 2: CDOpen("Cd(\"::/Games\");FileMgr;"); break;
     case 3: CDOpen("#include \"::/Programs/CalicoMusic/Run\";"); break;
     case 4: cdLine=0; cdRead=TRUE; cdTop=TRUE; break;
-    case 5: CDOpen("CPURep;DrvRep;PressAKey;"); break;
+    case 5: CDOpen("RpComputer;"); break;
+  }
+}
+
+U0 CDIconOpen()
+{
+  cdMenu=FALSE;
+  switch (cdIcon) {
+    case 0: CDOpenT("My Computer","Explorer(\"My Computer\");"); break;
+    case 1: CDOpenT("Recycle Bin","Explorer(\"Recycle Bin\");"); break;
   }
 }
 
@@ -1149,13 +1245,15 @@ U0 SMRun(I64 m,I64 i)
     case 0: cmd=smProgCmd[i]; t=smProg[i]; break;
     case 1: cmd=smDevCmd[i]; t=smDev[i]; break;
     case 3: cmd=smSysCmd[i]; t=smSys[i]; break;
-    case 4: CDOpenT("Help","Guide;"); return;
+    case 4: CDOpenT("Help","Type(\"::/System/Help/Guide.DD\");DocTop;View;"); return;
     case 5: CDTerm; return;
     case 6: cdShut=TRUE; sdSel=0; return;
     default: return;
   }
   if (!StrCmp(cmd,"!user")) CDTerm;
   else if (!StrCmp(cmd,"!read")) {cdLine=0; cdRead=TRUE; cdTop=TRUE;}
+  else if (!StrCmp(cmd,"!console")) Console;
+  else if (!StrCmp(cmd,"!dev")) {cdTop=FALSE; Develop;}
   else if (!StrCmp(cmd,"!tools")) {cdShow=TRUE; cdTop=TRUE;}
   else if (!StrCmp(cmd,"!pm")) {pmOpen=TRUE; cdTop=TRUE;}
   else CDOpenT(t,cmd);
@@ -1173,7 +1271,7 @@ U0 SDDo()
 
 U0 SDInput(I64 msg,I64 x,I64 y)
 {
-  I64 x0=(GR_WIDTH-380)/2,y0=(CD_TB-210)/2;
+  I64 x0=(GR_WIDTH-380)/2,y0=(GR_HEIGHT-CD_TBH-210)/2;
   if (msg==MSG_KEY_DOWN) {
     if (x==CH_ESC || x==CH_SHIFT_ESC) cdShut=FALSE;
     else if (x=='\n' || x==13) SDDo;
@@ -1225,17 +1323,15 @@ U0 SMInput(I64 msg,I64 x,I64 y)
 #define CD_CTX_DRV	16	//Context menu on a USB drive icon: this plus its number
 I64 CDContextHit(I64 x,I64 y,CTask **button)
 {//-1 is the background. Leave open panels and other controls alone.
-  I64 i,l;
+  I64 i;
   if (cdOff || cdShut || cdMenu || CDPanelAt(x,y)) return -2;
-  if (y>=CD_TB) {
-    if (CD_TBB<=y<CD_TBB+24)
-      for (i=0;i<CD_TB_N;i++) {
-        l=CD_TBX+i*(CD_TBW+4);
-        if (l<=x<l+CD_TBW) *button=cdTasks[i];
-      }
+  if (CDOnBar(x,y)) {
+    for (i=0;i<CD_TB_N;i++)
+      if (CDBtnAt(i,x,y)) *button=cdTasks[i];
     return -2;
   }
-  if (x<112 && 5<=y<425) return (y-5)/60;
+  y-=CDDeskY;
+  if (CDDeskX<=x<CDDeskX+112 && 5<=y<CD_ICONY) return (y-5)/60;
   if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y<5+60*cdDrvN) return CD_CTX_DRV+(y-5)/60;
   return -1;
 }
@@ -1245,17 +1341,32 @@ U0 CDContextRun(I64 icon,I64 item)
   if (icon>=0) {
     if (icon>=CD_CTX_DRV) cdDrvPick=icon-CD_CTX_DRV;
     else {
-      cdPick=icon;
+      cdIcon=icon;
       cdDrvPick=-1;
     }
     if (!item && cdDrvPick>=0) CDDrvOpen(cdDrvPick);
-    else if (!item) CDLaunch;
+    else if (!item) CDIconOpen;
     else CDOpenT("Context menus","Type(\"::/System/Help/ContextMenus.DD\");DocTop;View;");
   } else if (!item) CDTerm;
   else if (item==1) CDOpenT("Files","FileMgr;");
   else {
     cdShow=TRUE;
     cdTop=TRUE;
+  }
+}
+
+U0 CDBootTime(I64 took)
+{//For the next start's progress bar (BootBarRead in Kernel/Display.HC). Only when it changed by
+//more than a tenth: a USB stick isn't written at every start.
+  U8 *st,buf[32];
+  I64 old=0;
+  if (FileFind("::/etc/StartTime.TXT") && (st=FileRead("::/etc/StartTime.TXT"))) {
+    old=Str2I64(st);
+    Free(st);
+  }
+  if (AbsI64(took-old)*10>old) {
+    StrPrint(buf,"%d\n",took);
+    FileWrite("::/etc/StartTime.TXT",buf,StrLen(buf));
   }
 }
 
@@ -1280,13 +1391,40 @@ U0 ClassicDesk()
   wmTopDraw=&CDTopDraw;
   Fs->draw_it=&CDDraw;
   try {
+    for (i=0;i<100 && !desktop_drawn;i++)
+      Sleep(50);
+    if (boot_took) {
+      i=boot_took;
+      boot_took=0;
+      CDBootTime(i);
+    }
     while (TRUE) {
+      if (cdBinLook) {
+        cdBinLook=FALSE;
+        BinCount(TRUE);
+      }
+      if ((i=cdTraySave)>=0) {
+        cdTraySave=-1;
+        if (tray[i].save) (*tray[i].save)();
+      }
+      if ((i=cdBarSave)>=0) {
+        cdBarSave=-1;
+        SetNumPut("taskbar",i);
+        BarUse;
+      }
       msg=GetMsg(&x,&y,1<<MSG_KEY_DOWN+1<<MSG_DESK_CLICK+1<<MSG_WIN_CONTEXT);
       if (msg==MSG_DESK_CLICK) msg=MSG_MS_L_UP;
       if (cdOff) {
       } else if (cdShut) SDInput(msg,x,y);
       else if (msg==MSG_WIN_CONTEXT) CDContextRun(x,y);
-      else if (cdMenu && (msg==MSG_KEY_DOWN || y<CD_TB)) SMInput(msg,x,y);
+      else if (tray_open>=0 && (msg==MSG_KEY_DOWN || !CDOnBar(x,y) || cdTrayWas)) {
+        if (msg==MSG_KEY_DOWN) {
+          if (x==CH_ESC || x==CH_SHIFT_ESC) tray_open=-1;
+        } else if (cdTrayWas || CDTrayIn(x,y)) {
+          if (tray[tray_open].save) (*tray[tray_open].save)();
+        } else tray_open=-1;
+        cdTrayWas=FALSE;
+      } else if (cdMenu && (msg==MSG_KEY_DOWN || !CDOnBar(x,y))) SMInput(msg,x,y);
       else if (pmOpen && (msg==MSG_KEY_DOWN || CDPanelAt(x,y))) PMInput(msg,x,y);
       else if (cdRead && (msg==MSG_KEY_DOWN || CDPanelAt(x,y))) {
         if (msg==MSG_KEY_DOWN) {
@@ -1304,7 +1442,7 @@ U0 ClassicDesk()
           if (cdMenu) cdMenu=FALSE;	//leave it with Start > Shut Down
           else cdShow=FALSE;
         }
-        if (x==CH_CTRLM) {cdPick=6; cdDrvPick=-1; CDLaunch;}
+        if (x==CH_CTRLM) {pmOpen=TRUE; cdTop=TRUE;}
         if (x==CH_SPACE) {cdMenu=TRUE; smHi=-1; smSub=-1; smSubHi=-1;}
         if (cdDrvPick>=0 && !cdShow) {//In the USB drives' column
           if (x=='\n' || x==13) CDDrvOpen(cdDrvPick);
@@ -1312,42 +1450,52 @@ U0 ClassicDesk()
           if (y.u8[0]==SC_CURSOR_DOWN) cdDrvPick=(cdDrvPick+1)%cdDrvN;
           if (y.u8[0]==SC_CURSOR_LEFT) cdDrvPick=-1;
         } else {
-          if (x=='\n' || x==13) CDLaunch;
-          if (y.u8[0]==SC_CURSOR_UP) cdPick=(cdPick+6)%7;
-          if (y.u8[0]==SC_CURSOR_DOWN) cdPick=(cdPick+1)%7;
-          if (y.u8[0]==SC_CURSOR_RIGHT && cdDrvN) cdDrvPick=0;
+          if (cdShow) {
+            if (x=='\n' || x==13) CDLaunch;
+            if (y.u8[0]==SC_CURSOR_UP) cdPick=(cdPick+5)%6;
+            if (y.u8[0]==SC_CURSOR_DOWN) cdPick=(cdPick+1)%6;
+          } else {
+            if (x=='\n' || x==13) CDIconOpen;
+            if (y.u8[0]==SC_CURSOR_UP) cdIcon=(MaxI64(0,cdIcon)+CD_ICONS-1)%CD_ICONS;
+            if (y.u8[0]==SC_CURSOR_DOWN) cdIcon=(cdIcon+1)%CD_ICONS;
+            if (y.u8[0]==SC_CURSOR_RIGHT && cdDrvN) cdDrvPick=0;
+          }
         }
-      } else if (y>=CD_TB) {
-        if (x<CD_SBX+CD_SBW) {
+      } else if (CDOnBar(x,y)) {
+        if (x<CD_SBX+CD_SBW && y<CD_TBB+32) {
 	  cdMenu=!cdMenu; smHi=-1; smSub=-1; smSubHi=-1; smMx=ms.pos.x; smMy=ms.pos.y;
 	}
         else {
           cdMenu=FALSE;
-          if (CD_TTX<=x<CD_TTX+CD_TTW) {//Behind a window: to the front, not away
-            cdShow=!(cdShow && cdTop);
+          for (i=0;i<CD_TB_N;i++)
+            if (CDBtnAt(i,x,y) && cdTasks[i])
+              WinFrameRestore(cdTasks[i]);
+          if (cdShow && CDTTX<=x<CDTTX+CD_TTW && CDTTY<=y<CDTTY+24) {//Behind a window: to the front, not away
+            cdShow=!cdTop;
             cdTop=cdShow;
           }
-          for (i=0;i<CD_TB_N;i++)
-            if (CD_TBX+i*(CD_TBW+4)<=x<CD_TBX+i*(CD_TBW+4)+CD_TBW && cdTasks[i])
-              WinFrameRestore(cdTasks[i]);
+          if (CDClockX<=x && CDClockY<=y)
+            CDOpenT("Date and time","SetClockOpen(0)");
+          if ((i=CDTrayAt(x,y))>=0) CDTrayClick(i);
+          else tray_open=-1;
         }
       } else if (cdShow && 551<=x<574 && 87<=y<107)
         cdShow=FALSE;
       else if (cdShow && 177<=x<569 && 122<=y<302) {
         cdPick=(y-122)/30;
         CDLaunch;
-      } else if (x<112 && 5<=y<425) {
-        n=(y-5)/60;
-        i=cdPick==n && cdDrvPick<0 && tS-last<0.5;
-        cdPick=n;
+      } else if (CDDeskX<=x<CDDeskX+112 && 5<=y-CDDeskY<CD_ICONY && !cdShow) {
+        n=(y-CDDeskY-5)/60;
+        i=cdIcon==n && cdDrvPick<0 && tS-last<0.5;
+        cdIcon=n;
         cdDrvPick=-1;
         last=tS;
         if (i) {
           last=-1;	//A third click doesn't open it again
-          CDLaunch;
+          CDIconOpen;
         }
-      } else if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y<5+60*cdDrvN && !cdShow) {
-        n=(y-5)/60;
+      } else if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y-CDDeskY<5+60*cdDrvN && !cdShow) {
+        n=(y-CDDeskY-5)/60;
         i=cdDrvPick==n && tS-last<0.5;
         cdDrvPick=n;
         last=tS;

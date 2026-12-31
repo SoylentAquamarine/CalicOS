@@ -116,7 +116,7 @@ U8 *Mem64DevAlloc(I64 *_pages1Gig)
     do {
       pte=MemPageTable(a);
       *pte=*pte&~0x18 |0x11; //Uncached and present
-      InvlPg(dev.mem64_ptr);
+      InvlPg(a);
       a+=mem_page_size;
     } while (a-dev.mem64_ptr<1<<30);
   }

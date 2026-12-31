@@ -11,7 +11,7 @@
 
 #define SETTINGS_FILE	"::/etc/Settings.TXT"
 #define SET_ICON_MAX	24
-#define SET_VAL_MAX	32
+#define SET_VAL_MAX	64
 
 CIcon set_icons[SET_ICON_MAX];
 I64 set_icon_num=0;
@@ -155,6 +155,7 @@ public I64 SetMenuRun(CDoc *doc)
   I64 res;
   DocPrint(doc,"\nClick, or arrows and SPACE.\n");
   doc->flags|=DOCF_FORM;
+  WinTallNew;
   res=DocMenu(doc);	//In this window, not a pop-up
   DocDel(doc);
   if (res<0)				//SHIFT-ESC

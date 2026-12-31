@@ -1,0 +1,11 @@
+$WW,1$$FG,5$$TX+CX,"Varoom"$$FG$
+
+A car race: get round the track as fast as you can. The best time is kept.
+
+$FG,5$Keys$FG$
+
+$FG,2$Up$FG$            accelerate
+$FG,2$Down$FG$          brake
+$FG,2$Left, Right$FG$   steer
+$FG,2$Enter$FG$         start again
+$FG,2$Esc$FG$           close the game

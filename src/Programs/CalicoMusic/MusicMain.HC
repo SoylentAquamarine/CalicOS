@@ -125,7 +125,8 @@ U0 PsmLeftClickPickNoteBox(I64 duration)
       tmpn1=PsmFindNote(arg1-PSM_NOTE_SPACING/2,arg2);
     tmpn=CAlloc(sizeof(PsmNote));
     tmpn->type=PSMT_NOTE;
-    arg2=arg2/4-15;
+    //Keep four pixels per pitch even when dragging above the staff.
+    arg2=(arg2>>2)-15;
     n=arg2%7;
     o=4+arg2/-7;
     if (n<0) {
@@ -196,7 +197,7 @@ U0 PsmLeftClickStaffPtr(I64 x,I64 y)
 	  }
 	} else {
 move_note:
-	  arg2=arg2/4-15;
+	  arg2=(arg2>>2)-15;
 	  n=arg2%7;
 	  o=4+arg2/-7;
 	  if (n<0) {
@@ -347,7 +348,7 @@ U0 PsmPopMode()
 #define PSMF_CD		1
 #define PSMF_INCOMPLETE	2
 
-U0 Psalmody(U8 *dirname="~/Psalmody")
+U0 CalicoMusic(U8 *dirname="~/CalicoMusic")
 {
   Bool was_playing,is_null=TRUE,was_null=TRUE;
   I64 arg1,arg2,msg_code=0,col,ona=0,last_ona=0,
@@ -461,7 +462,12 @@ mo_got_msg:
 	  switch (arg1) {
 	    case PSMF_CD:
 	      st2=dirname;
-	      if (dirname=PopUpPickDir) {
+	      dirname=PopUpPickDir;
+	      if (dirname && !*dirname) {	//Cancelled
+		Free(dirname);
+		dirname=NULL;
+	      }
+	      if (dirname) {
 		Free(st2);
 		Free(filename);
 		filename=NULL;
@@ -568,11 +574,11 @@ mo_got_msg:
 		break;
 	      case CH_CTRLO:
 		PsmPopMode;
-		RegOneTimePopUp(ARf_PSALMODY_JUKEBOX,
+		RegOneTimePopUp(ARf_MUSIC_JUKEBOX,
 		      "Sel a song and preview it.\n"
-		      "$$GREEN$$<SHIFT-ESC>$$FG$$ to load it into Psalmody.\n\n"
+		      "$$GREEN$$<SHIFT-ESC>$$FG$$ to load it into Calico Music.\n\n"
 		      ST_WARN_ST " Graphics and other embelishments\n"
-		      "will be lost because Psalmody can't\n"
+		      "will be lost because Calico Music can't\n"
 		      "parse HolyC programs completely.\n");
 		Free(filename);
 		filename=NULL;

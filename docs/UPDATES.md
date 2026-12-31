@@ -84,7 +84,7 @@ Whoever can send an update owns the computer. So:
 - [ ] A spare key is built in as well, for when the first is lost or stolen
 - [ ] An older version isn't accepted as an update, so nobody can bring back a hole we closed. The go back button uses only the copy that is already on the disk
 - [ ] The manifest has a date. If nothing new was seen for a long time, the window says so, because someone may be holding updates back
-- [ ] Nothing larger than the manifest says is fetched, so a false server can't fill the disk
+- [x] Nothing larger than the manifest says is fetched, so a false server can't fill the disk
 - [ ] Checked against the known [attacks on update systems](https://theupdateframework.io/security/)
 - [ ] The updater fetches as text and data. Nothing in an update runs before it is checked
 - [ ] The TPM hears of the new version before the restart ([encryption](ENCRYPTION.md#things-to-watch))
@@ -93,7 +93,7 @@ Whoever can send an update owns the computer. So:
 
 - [ ] The version now, the version before, when it was last looked for
 - [ ] **Look for updates**, what is new in plain words, the size, **Update and restart**
-- [ ] Go back to the version before
+- [x] Go back to the version before
 - [ ] Where from: ThinkStation, stick, GitHub. Which track
 - [ ] **A setting for updating by itself** (Steve, 30 December 2026), which only an administrator can change:
   - **Off: only when I click.** This is what a new CalicOS starts with
@@ -122,13 +122,47 @@ Steve, 30 December 2026: the window tells the person which file is new and what 
 
 **Where the words come from:** *What it is* is one line at the top of each file, which most files need to get. *What changed* is written when the change is made, in plain words, for the person and not for the programmer. `make_update.py` refuses a build when one of the two is missing.
 
+**Since 30 December 2026** the *what it is* lines are in `tools/update_notes.json`, all 854 of them, instead of at the top of each file: no source file had to change for it. A new file needs a line there; `tools/tests/test_update_notes.py` fails when one is missing. Pass it with `--notes`. *What changed* still has to be written for each update.
+
 **One click takes the whole version, not one system file.** You can look at each file by itself, but the system files are made to work with each other, and a mix is what crashed the HP. Programs and games can be updated one by one. Someone who wants only one change of the system can still copy that file by hand; the version then says "changed by hand", and the next update puts it back or asks.
+
+## Making a development update on Linux
+
+Use Python 3 with cryptography and mtools. Supply a separate development Ed25519 seed
+(32 raw bytes outside any checkout) and its trusted public key (32 raw bytes).
+The version and ISO date are explicit. The output directory must be new.
+
+```sh
+python3 tools/make_update.py make build/calicos-REV.raw build/v1 \
+  --version 0.4.1 --date 2026-12-30 --key "$DEV_SEED" --allow-missing-notes
+python3 tools/make_update.py verify build/v1 --public-key "$DEV_PUBLIC"
+```
+
+For the next version add `--previous build/v1/manifest.json` to both commands.
+Keep the adjacent raw Ed25519 `manifest.sig`. It signs the exact sorted JSON bytes,
+including the final newline. The manifest records every managed file in the new
+version. Only entries marked `send` appear under `files/`. The signed `removed`
+map names deletions. With the previous signed manifest, verification also checks
+the base digest, increasing version, deletions and which files should travel.
+Standalone verification checks the signed inventory and shipped bytes only.
+
+System covers C's System tree, kernel and startup files. Programs and Games use
+one part per top-level folder or standalone file. Only use finished, clean builds.
+Use `--loader` on make for a separate loader series, with its own previous manifest.
+The C and EFI loader copies must agree.
+
+Put `// What it is: ...` and `// What changed: ...` in the first two lines
+of the source, or supply `--notes notes.json` with overrides keyed by exact image
+path, e.g. `{"Kernel.BIN.C":{"what":"Kernel","change":"Starts faster"}}`.
+Descriptions are required for all files. Change notes are required for new,
+changed and removed files. Use only `change` for removals. Omit
+`--allow-missing-notes` to enforce these checks.
 
 ## Order
 
-1. [ ] `tools/make_update.py`: from a finished build, the manifest and the files, signed with the development key. The version number is in the system, and the About page shows it
-2. [ ] The safe swap of kernel and system folder together, with going back. Tested in QEMU by cutting the power at every step
-3. [ ] Fetching from the ThinkStation, and a plain **Update** button. **Now the HP and the MacBook update with one click**
+1. [ ] (the tool is done, 30 December 2026; the *what it is* lines too; left: the version in the system and on the About page, and the *what changed* lines) `tools/make_update.py`: from a finished build, the manifest and the files, signed with the development key. The version number is in the system, and the About page shows it
+2. [ ] The safe swap of kernel and system folder together, with going back. Works in QEMU with UEFI (30 December 2026). Left: cutting the power at every step of a whole update, BIOS start-up, and the files in the root of C (`StartOS.HC`, `Once.HC`, `Home*.HC`), which both systems still share. If one of those is new, the updater refuses and says to install from a stick
+3. [ ] (works in QEMU, 30 December 2026: `tools/update_server.py` on the ThinkStation, Control Panel > Updates; not on the HP or the MacBook yet, which need the new loader once) Fetching from the ThinkStation, and a plain **Update** button. **Now the HP and the MacBook update with one click**
 4. [ ] The whole window: every file with what it is, what changed and its source; the go back button; the history
 5. [ ] From a USB stick
 6. [ ] Programs and games one at a time

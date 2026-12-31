@@ -255,6 +255,73 @@ U0 GrUpdateTextBG()
   }
 }
 
+U0 GrThemeText()
+{//Text windows have 16 colors. In those that follow the theme, letters that can't be read on the
+//theme's window color get its text color, and the window color is the true one, not the nearest.
+//Called when the backgrounds are drawn and the letters not yet.
+  CTask *task;
+  I64 row,col,r1,c1,i,j,k,a,w1=gr.dc2->width_internal,*d,*q,vv,bg=th_attr>>4&15;
+  U32 *src;
+  U8 ink[256];
+  Bool on,blink_flag=Blink;
+  if (!th_custom) return;
+  for (a=0;a<256;a++) {
+    ink[a]=a;
+    if (a>>4==bg && ThInk(a&15,bg,-1)<0) ink[a]=th_attr;
+  }
+  vv=th_rgb[TH_WINDOW-TH_FIRST];
+  vv|=vv<<32;
+  on=Gr32On && !th_exact[TH_WINDOW-TH_FIRST] && !gr.pan_text_x && !gr.pan_text_y &&
+	!gr.hide_col && !gr.hide_row;
+  task=sys_winmgr_task->next_task;
+  while (task!=sys_winmgr_task && TaskValidate(task)) {
+    if (task->text_attr==th_attr && Bt(&task->display_flags,DISPLAYf_SHOW)) {
+      r1=MinI64(task->win_bottom,TEXT_ROWS-1);
+      c1=MinI64(task->win_right,TEXT_COLS-1);
+      for (row=MaxI64(task->win_top,0);row<=r1;row++)
+	for (col=MaxI64(task->win_left,0);col<=c1;col++) {
+	  i=row*TEXT_COLS+col;
+	  if (gr.win_z_buf[i]==task->win_z_num) {
+	    src=gr.text_base+i;
+	    a=*src;
+	    a.u8[1]=ink[a.u8[1]];
+	    *src=a;
+	    if (on && a.u8[1]>>4==bg && !(a&(ATTRF_SEL|ATTRF_INVERT)) &&
+		  !(a&ATTRF_BLINK && blink_flag)) {
+	      for (j=row*8;j<row*8+8;j++) {
+		d=gr.dc2->body+j*w1+col*8;
+		*d=0x8080808080808080;	//TC_MARK 8 times
+		q=gr32+j*GR_WIDTH+col*8;
+		for (k=0;k<4;k++)
+		  if (q[k]!=vv) {
+		    q[k]=vv;
+		    gr32_dirty[j]=1;
+		  }
+	      }
+	    }
+	  }
+	}
+    }
+    task=task->next_task;
+  }
+}
+
+U0 GrTallHalf(I64 ch,I64 *dst,I64 w1)
+{//One half of an 8x16 letter onto gr.dc2. ch: see GrRopEquU8NoClipping.
+  I64 i,m,c=gr.to_8_colors[ch.u8[1]];
+  U64 b=gr.tall_font[(ch&0xFF)<<1+Bt(&ch,ATTRf_TALL_BOTTOM)];
+  if (Bt(&ch,ATTRf_UNDERLINE))
+    b|=0xFF00000000000000;
+  if (b)
+    for (i=0;i<8;i++) {
+      if (m=b.u8[i]) {
+	m=gr.to_8_bits[m];
+	*dst=*dst&~m|c&m;
+      }
+      dst(U8 *)+=w1;
+    }
+}
+
 U0 GrUpdateTextFG()
 {//See $LK,"TextBase Layer",A="HI:TextBase Layer"$.
   U32 *src=gr.text_base;
@@ -303,9 +370,15 @@ U0 GrUpdateTextFG()
 	i>>=5;
 	if (i&0x10) i|=~0x1F;
 	i=w1*i+j;
-	if (dst_start<=dst(U8 *)+i<dst_end)
-	  GrRopEquU8NoClipping(cur_ch&(ATTRF_UNDERLINE+0xFFF),dst(U8 *)+i,w1);
-      } else
+	if (dst_start<=dst(U8 *)+i<dst_end) {
+	  if (cur_ch&(ATTRF_TALL_TOP|ATTRF_TALL_BOTTOM))
+	    GrTallHalf(cur_ch,dst(U8 *)+i,w1);
+	  else
+	    GrRopEquU8NoClipping(cur_ch&(ATTRF_UNDERLINE+0xFFF),dst(U8 *)+i,w1);
+	}
+      } else if (cur_ch&(ATTRF_TALL_TOP|ATTRF_TALL_BOTTOM))
+	GrTallHalf(cur_ch,dst,w1);
+      else
 	GrRopEquU8NoClipping(cur_ch&(ATTRF_UNDERLINE+0xFFF),dst,w1);
       dst(U8 *)+=8;
     }
@@ -315,15 +388,18 @@ U0 GrUpdateTextFG()
 }
 
 U0 DCBlotColor8(CDC *dc,CDC *img)
-{
-  U8  *src=img->body,*b0=dc->body;
-  I64 j,k,d0=img->width_internal*img->height;
-  for (k=0;k<d0;k++) {
-    j=*src++;
-    if (j!=TRANSPARENT)
-      *b0++=j;
-    else
-      b0++;
+{//Lay img over dc. Nearly all of it is see-through: 8 such dots at a time.
+  I64 reg RSI *src=img->body,reg RDI *dst=dc->body,j,k,
+	reg R12 n=img->width_internal*img->height>>3;	//Widths are whole letters: 8 dots
+  while (n--) {
+    if (*src!=-1)	//8 times TRANSPARENT
+      for (k=0;k<8;k++) {
+	j=src->u8[k];
+	if (j!=TRANSPARENT)
+	  dst->u8[k]=j;
+      }
+    src++;
+    dst++;
   }
 }
 
@@ -413,6 +489,7 @@ U0 GrUpdateScrn()
     GrUpdateTasks;
   else {
     GrUpdateTextBG;
+    GrThemeText;
     GrUpdateTextFG;
     GrUpdateTasks;
     DCBlotColor8(gr.dc2,gr.dc);

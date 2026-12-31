@@ -21,35 +21,73 @@ A Linux computer with these packages (Arch names; other distributions have the s
 | mkfs.fat | dosfstools | making the partitions |
 | qemu-system-x86_64 with KVM | qemu-full (or qemu-base) | running the system while it compiles itself |
 | OVMF | edk2-ovmf | UEFI firmware for QEMU (`/usr/share/edk2/x64`; set `FW=` if elsewhere) |
-| clang, lld-link | clang, lld | the UEFI loader (`tools/uefi/loader.c`) |
 
-Nothing else is downloaded or read from outside the repository.
+Nothing else is downloaded or read from outside the repository. No C compiler is needed: the
+[UEFI loader](CALICO-C-M7.md) is compiled by CalicOS too. Only `LOADER=c` and three comparison tests
+(`tools/tests/efi_m4.py`, `efi_m5.py`, `efi_m6.py`) need clang and lld. They say so if those are missing.
 
 ## What the build does
 
-1. Compiles the UEFI loader with clang.
+1. Checks the files in `bootstrap/` against their hashes.
 2. Makes the disk on the host: MBR, C and D (FAT32) and an EFI partition, the layout the HP and
    the MacBook use. Copies `src/` to C and D, packing the files `src/PACKED.TXT` names
-   (`tools/calicos_compress.py`, byte-identical to TempleOS's packing). Adds the bootstrap compiler
-   and kernel from `bootstrap/`.
+   (`tools/calicos_compress.py`, byte-identical to TempleOS's packing). Adds the bootstrap loader,
+   compiler and kernel from `bootstrap/`.
 3. **Stage 1:** starts the disk in QEMU (no network card). At start-up the system runs
    `C:/Temp/SelfBuild.HC` (`tools/SelfBuild.HC`): it recompiles the compiler and both kernels
    (C standard, D safe mode) from the source on the disk with its own installer, installs the
-   boot menu, and reports on the serial port.
-4. **Stage 2:** starts the kernel and compiler built in stage 1, which build everything again.
+   boot menu, compiles the UEFI loader, and reports on the serial port. The build takes the loader
+   out, checks it and puts it on the EFI partition with the new kernel.
+4. **Stage 2:** starts the loader, kernel and compiler built in stage 1, which build everything again.
    So the finished system comes from `src/`, not from the bootstrap binaries.
-5. Starts the finished disk and checks that the desktop appears (`tools/qemu/desktop.py`).
+5. Starts the finished disk and checks that the desktop appears (`tools/qemu/desktop.py`). Then puts
+   the loader on C: too, where the installers take it, and reads every copy back from the image.
+
+`STAGE2=0` leaves step 4 out: quicker, and good enough to try a change. `OUT=` is the folder for the
+result, `REV=` names a build without git.
 
 Work files and screenshots are in `build/work-<revision>/`; each stage's compile output is in
-the image's `C:/Logs/SelfBuildC.DD` and `SelfBuildD.DD`.
+the image's `C:/Logs/SelfBuildC.DD`, `SelfBuildD.DD` and `SelfBuildLoader.DD`. A build that fails
+leaves no image in `build/`, not even an older one with the same name.
 
 ## Why there is a bootstrap
 
 Calico C is compiled by the Calico C compiler, which runs only inside CalicOS. So a build has
-to start from a compiler that already works: `bootstrap/Compiler.BIN` and
-`bootstrap/Kernel.BIN.C`, made by CalicOS's own build (see `bootstrap/README.md`). The build
-replaces both with ones compiled from `src/`. Updating the bootstrap is only needed when the
-compiler changes in a way the old one can't compile.
+to start from a compiler that already works, and a kernel and UEFI loader to start it with:
+`bootstrap/Compiler.BIN`, `Kernel.BIN.C` and `BOOTX64.EFI`, made by CalicOS's own build (see
+[bootstrap/README.md](../bootstrap/README.md)). The build replaces all three with ones compiled from
+`src/`, and stops if one of them isn't the file `bootstrap/SHA256SUMS` names.
+
+## Which stage compiles what with what
+
+| | Started by | Compiler that runs | It compiles |
+|---|---|---|---|
+| Stage 1 | loader and kernel from `bootstrap/` | the one from `bootstrap/` | compiler 1, kernels 1, loader 1 |
+| Stage 2 | loader 1, kernel 1 | compiler 1 | compiler 2, kernels 2, loader 2 |
+| Image | loader 2, kernel 2 | compiler 2 | |
+| Image with `STAGE2=0` | loader 1, kernel 1 | compiler 1 | |
+
+**You change the loader** (`src/System/Boot/UEFI`): nothing else to do. Stage 1 compiles it with the
+bootstrap compiler and stage 2 already starts with it. A mistake that doesn't compile stops the build in
+stage 1. One that compiles but doesn't start stops it in stage 2, or with `STAGE2=0` in step 5.
+
+**You change the compiler:** compiler 1 has your change but was made by the bootstrap compiler. It
+compiles for the first time in stage 2. So test compiler changes with a full build: with `STAGE2=0` the
+image's kernel and loader still come from the bootstrap compiler.
+
+**The loader needs something the bootstrap compiler doesn't have:** stage 1 stops with "CalicOS could not
+compile the UEFI loader". The same goes for the kernel and the compiler. Do it in two steps: first change
+only the compiler, build, test, and renew `bootstrap/` from that image. Then change the loader.
+
+**Never another loader.** If the loader doesn't compile, is cut off or old, or an image has a different one
+in either place, the build stops. It doesn't take the seed or the C loader instead.
+
+## The old C loader
+
+`LOADER=c tools/build.sh` makes `build/calicos-REV-loaderc.raw`, an image with `tools/uefi/loader.c`. Its
+stages start with that loader too, so it also works without a usable `bootstrap/BOOTX64.EFI`. The Calico C loader
+is still compiled and checked, and left in the work folder as `BOOTX64-stage2.EFI`. This stays until the
+new loader has run on the HP and the MacBook ([M8](CALICO-C-UEFI.md#m8-hardware-parity-and-retirement)).
 
 ## Automatic tests
 
@@ -82,6 +120,10 @@ and a screenshot of a failed group stay in `build/smoke/GROUP/`.
 The script goes to the VM on a second FAT disk and only its `#include` line is typed. To add a
 check, write its body in `tools/qemu/smoke_checks.py` and list it in a group in `smoke.py`.
 A check that faults into the debugger shows as `TIMEOUT`; the rest of its group is `NOT RUN`.
+
+`python3 tools/tests/efi_m7.py build/calicos-REV.raw` starts the image with UEFI from SATA, NVMe and USB,
+installs it to an empty NVMe and an empty SATA disk, starts those, and checks in memory each time which
+loader ran. [More](CALICO-C-M7.md).
 
 ## SSH keys
 

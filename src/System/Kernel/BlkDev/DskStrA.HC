@@ -189,7 +189,7 @@ U8 *FileNameAbs(U8 *_filename,I64 fuf_flags=0)
   StrCpy(res,buf_dir);
   if (res[StrLen(res)-1]!='/')
     CatPrint(res,"/");
-  CatPrint(res,buf_file);
+  StrCpy(res+StrLen(res),buf_file);	//Not CatPrint: a % in the name is only a %
   Free(buf_file);
   Free(buf_dir);
   Free(free_filename);

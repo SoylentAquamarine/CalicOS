@@ -283,8 +283,8 @@ public U0 NetRep()
     return;
   }
   "Network ON   %s\n",net.hw->driver->name;
-  if (net.hw->driver->status)
-    (*net.hw->driver->status)(net.hw,status);
+  if (net.hw->driver->net_status)
+    (*net.hw->driver->net_status)(net.hw,status);
   else
     StrPrint(status,"%s, link unknown",net.hw->note);
   "%-13ts%s\n","MAC",status;

@@ -1,0 +1,19 @@
+$WW,1$$FG,5$$TX+CX,"Music"$$FG$
+
+Plays MOD songs, made for the Amiga and with trackers. Open one in Files, or add songs and folders to the list. The list is kept for the next time. The music goes on while you use other windows.
+
+$FG,5$Mouse$FG$
+$FG,2$Double-click a song$FG$ Play it
+$FG,2$Drag the bar under the time$FG$ Go to another place in the song
+$FG,2$Drag the wedge$FG$ Volume of the music
+
+$FG,5$Keys$FG$
+$FG,2$Space$FG$ Play, or pause
+$FG,2$Enter$FG$ Play the chosen song
+$FG,2$P, N$FG$ Song before, next song
+$FG,2$Left, right$FG$ Ten seconds back or on
+$FG,2$+, -$FG$ Volume
+$FG,2$R$FG$ Start over after the last song
+$FG,2$A, F$FG$ Add a song, add a folder
+$FG,2$Delete$FG$ Take the song off the list. The file stays
+$FG,2$Esc$FG$ Close

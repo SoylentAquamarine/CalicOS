@@ -159,4 +159,6 @@ ha_done:
   SettingsPop;
 }
 
+ProgHelp(__DIR__ "/Help/Halogen.DD");
 Halogen;
+ProgHelp;

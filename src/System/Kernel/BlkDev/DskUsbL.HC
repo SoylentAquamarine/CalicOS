@@ -24,7 +24,8 @@ Bool (*l_stor_init)(CUsbDev *d)=NULL; //UsbStorInit, defined after this file
 
 U32 *LAlloc(I64 size,I64 align)
 {
-  return CAllocAligned(size,align);
+//From the code heap, always below 2 GiB: these controllers have 32-bit addresses.
+  return CAllocAligned(size,align,Fs->code_heap);
 }
 
 I64 LPhys(U8 *p)
@@ -55,7 +56,7 @@ U0 ETdSet(U32 *t,U32 *next,I64 pid,U8 *buf,I64 len,I64 tog)
 
 U32 *EQhNew(CUsbLHc *h,CUsbDev *d,I64 ep,I64 mps,Bool ctl,Bool intr)
 {
-  U32 *q=LAlloc(128,64);
+  U32 *q=LAlloc(128,128); //Not across a page
   I64 eps_=2;
   if (d->speed==1) eps_=0;
   if (d->speed==2) eps_=1;
@@ -83,23 +84,36 @@ U32 *EQhNew(CUsbLHc *h,CUsbDev *d,I64 ep,I64 mps,Bool ctl,Bool intr)
   return q;
 }
 
-Bool ERun(U32 *q,U32 *first,U32 *last,F64 secs)
-{//Start a qTD chain on an idle QH and wait for it.
+Bool ERun(CUsbDev *d,U32 *q,U32 *first,U32 *last,F64 secs,Bool bulk=FALSE)
+{//Start a qTD chain on an idle QH and wait for it. bulk: a short packet ends the chain early.
   I64 n=secs*10000;
+  U32 *t;
+  U8 *op=d->lhc->op;
   F64 end=UsbWaitEnd(secs);
   q[6]&=0x80000000; //Keep the data toggle, clear the status
+  q[5]=1;
   q[4]=LPhys(first);
   while (n-->0) {
     if (q[6]&0x40 || last[2]&0x40)
       return FALSE;
     if (!(last[2]&0x80))
       return TRUE;
+    if (bulk)
+      for (t=first;t!=last;t+=16)
+	if (!(t[2]&0x80) && t[2]>>16&0x7FFF)
+	  return TRUE;
     if (!UsbPause(end,&n)) break;
   }
   UsbLog("EHCI transfer timeout, token %08X\n",last[2]);
   usb_l_timeout=TRUE;
+//The controller may be working on it right now: stop its list before changing the queue.
+  XWr(op,0,XRd(op,0)&~0x20);
+  XWait(op,4,0x8000,0,0.05);
   q[4]=1;
+  q[5]=1;
   q[6]&=~0x80;
+  XWr(op,0,XRd(op,0)|0x20);
+  XWait(op,4,0x8000,0x8000,0.05);
   return FALSE;
 }
 
@@ -115,11 +129,12 @@ Bool ECtl(CUsbDev *d,U8 *s,U8 *b,I64 len,Bool in)
   }
   ETdSet(t2,NULL,spid,NULL,0,1);
   ETdSet(t0,nx,2,s,8,0);
-  return ERun(d->q_ctl,t0,t2,3.0);
+  return ERun(d,d->q_ctl,t0,t2,3.0);
 }
 
 Bool EBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
-{//qTDs of 16 KiB: d->buf is 64 KiB aligned.
+{//qTDs of 16 KiB: d->buf is 64 KiB aligned. After a short packet the controller would go on
+//with the next qTD and put the disk's status there as data: e_stop, which never runs, ends it.
   U32 *t,*q=d->q_out;
   I64 i,n=(len+0x3FFF)/0x4000,l,pid=0;
   if (!n) n=1;
@@ -135,8 +150,13 @@ Bool EBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
       ETdSet(t,t+16,pid,buf+i*0x4000,l,0);
     else
       ETdSet(t,NULL,pid,buf+i*0x4000,l,0);
+    if (in) t[1]=LPhys(d->lhc->e_stop);
   }
-  return ERun(q,d->t_pool,d->t_pool+(n-1)*16,5.0);
+  if (!ERun(d,q,d->t_pool,d->t_pool+(n-1)*16,5.0,TRUE))
+    return FALSE;
+  for (i=0;i<n;i++)
+    usb_left+=d->t_pool[i*16+2]>>16&0x7FFF;
+  return TRUE;
 }
 
 U0 EIntrQue(U32 *q,U32 *t,U8 *buf,I64 len)
@@ -194,13 +214,17 @@ Bool EhciInit(CUsbLHc *h)
     UsbLog("EHCI reset failed\n");
     return FALSE;
   }
-  h->async=LAlloc(128,64); //Head of the async ring: never executes
+  h->e_stop=LAlloc(64,64);
+  h->e_stop[0]=1;
+  h->e_stop[1]=1;
+  h->e_stop[2]=0x40; //Halted
+  h->async=LAlloc(128,128); //Head of the async ring: never executes
   h->async[0]=LPhys(h->async)|2;
   h->async[1]=1<<15;
   h->async[4]=1;
   h->async[5]=1;
   h->async[6]=0x40;
-  h->periodic=LAlloc(128,64); //Every frame starts here: never executes
+  h->periodic=LAlloc(128,128); //Every frame starts here: never executes
   h->periodic[0]=1;
   h->periodic[4]=1;
   h->periodic[5]=1;
@@ -341,12 +365,17 @@ Bool OBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
     t=d->t_pool+i*8;
     l=len-i*0x1000;
     if (l>0x1000) l=0x1000;
-    if (i+1<n)
+    if (i+1<n) {
       OTdSet(t,t+8,dp,buf+i*0x1000,l,0);
-    else
+      t[0]&=~(1<<18); //A short packet stops here, or the status would land in the next TD
+    } else
       OTdSet(t,tail,dp,buf+i*0x1000,l,0);
   }
-  return ORun(d->lhc,e,d->t_pool,4,5.0);
+  if (!ORun(d->lhc,e,d->t_pool,4,5.0))
+    return FALSE;
+  if (len && t[1])
+    usb_left=t[3]-t[1]+1;
+  return TRUE;
 }
 
 U0 OIntrQue(U32 *e,U32 *t,U8 *buf,I64 len)
@@ -533,6 +562,9 @@ Bool UBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
   i=UWait(d->lhc->async,t,n,5.0,&sh);
   if (i<0) return FALSE;
   *tg^=i&1;
+  usb_left=len;
+  for (n=0;n<i;n++)
+    usb_left-=(t[n*8+1]+1)&0x7FF;
   return TRUE;
 }
 
@@ -690,6 +722,12 @@ I64 LIntrLen(I64 mps)
   return mps;
 }
 
+I64 LMsLen(CUsbDev *d)
+{//Game controllers and tablets send longer messages than mice. d->ctl has room for 64 there.
+  if (d->ms_abs) return MinI64(d->mps_ms,64);
+  return LIntrLen(d->mps_ms);
+}
+
 U0 LIntrQue(CUsbDev *d,Bool ms)
 {
   U32 *q=d->q_intr,*t=d->t_intr;
@@ -697,7 +735,7 @@ U0 LIntrQue(CUsbDev *d,Bool ms)
   I64 len=LIntrLen(d->mps_intr),ep=d->ep_intr,tog=d->tog_intr;
   if (ms) {
     q=d->q_ms; t=d->t_ms; buf=d->ctl+192;
-    len=LIntrLen(d->mps_ms); ep=d->ep_ms; tog=d->tog_ms;
+    len=LMsLen(d); ep=d->ep_ms; tog=d->tog_ms;
     if (d->tp_on) {
       buf=d->tp_buf; len=TP_LEN;
     }
@@ -715,7 +753,7 @@ I64 LIntrDone(CUsbDev *d,Bool ms)
   U8 *buf=d->ctl+128;
   I64 len=LIntrLen(d->mps_intr),n;
   if (ms) {
-    q=d->q_ms; t=d->t_ms; buf=d->ctl+192; len=LIntrLen(d->mps_ms);
+    q=d->q_ms; t=d->t_ms; buf=d->ctl+192; len=LMsLen(d);
     if (d->tp_on) {
       buf=d->tp_buf; len=TP_LEN;
     }
@@ -819,6 +857,74 @@ U0 TpRep(CUsbDev *d,U8 *r,I64 n)
   UsbMsRep(m,4);
 }
 
+Bool LTpMode(CUsbDev *d)
+{//Touch mode on. A switch the pad gets while it still has a mouse report to deliver is ignored,
+//and it stays a mouse. From mouse mode, a pause and then the switch works (Linux does the same).
+  U8 b[8];
+  if (!LCtl(d,0xA1,1,0x300,0,8,b)) return FALSE;
+  b[0]=8;
+  if (!LCtl(d,0x21,9,0x300,0,8,b)) return FALSE;
+  Busy(2000);
+  b[0]=1;
+  return LCtl(d,0x21,9,0x300,0,8,b);
+}
+
+U0 LTpAgain(CUsbDev *d,I64 n)
+{//Every report has n bytes; 8 is a mouse report, so the pad isn't in touch mode. Switch again, at
+//most once a second. After five in a row that didn't help, leave it: a failed one takes seconds.
+  if (n>=TP_HEAD) d->tp_tries=0;
+  else if (n==8 && d->tp_tries<5 && tS>d->tp_time+1) {
+    d->tp_tries++;
+    if (LTpMode(d)) UsbLog("Trackpad: was a mouse, touch mode again\n");
+    else UsbLog("Trackpad: touch mode refused\n");
+    d->tp_time=tS;
+  }
+}
+
+#define TB_LEN		8
+U0 LTpMouseQue(CUsbDev *d)
+{
+  if (d->lhc->type==LHC_EHCI)
+    EIntrQue(d->tb_q,d->tb_t,d->tb_buf,TB_LEN);
+  else
+    OIntrQue(d->tb_q,d->tb_t,d->tb_buf,TB_LEN);
+}
+
+U0 LTpMouse(CUsbDev *d)
+{//The pad's mouse channel must be read in touch mode too. One mouse message left waiting there and
+//the pad ignores every switch to touch mode; until a switch works, the movements come there.
+  I64 n;
+  U8 *r=d->tb_buf;
+  if (!d->tb_q) return;
+  if (d->lhc->type==LHC_EHCI)
+    n=EIntrDone(d->tb_t,TB_LEN);
+  else
+    n=OIntrDone(d->tb_q,d->tb_t,r,TB_LEN);
+  if (n==-1) return;
+  if (n>=3) {
+    if (d->tb_n++<3)
+      UsbLog("Trackpad: mouse channel, %d bytes: %02X %02X %02X %02X\n",n,r[0],r[1],r[2],r[3]);
+    UsbMsRep(r,n);
+  }
+  LTpMouseQue(d);	//Before the switch: nothing may be left waiting
+  if (n>=3) LTpAgain(d,8);
+}
+
+U0 LTpMsRep(CUsbDev *d,U8 *r)
+{//A mouse message on the touch channel: 2, buttons, x, y. The movement only counts while the mouse
+//channel is silent, or it would count twice.
+  U8 m[4];
+  if (d->tp_n8++<3)
+    UsbLog("Trackpad: touch channel, 8 bytes: %02X %02X %02X %02X\n",r[0],r[1],r[2],r[3]);
+  if (r[0]!=2) return;
+  m[0]=r[1]&7;
+  m[1]=0; m[2]=0; m[3]=0;
+  if (!d->tb_n) {
+    m[1]=r[2]; m[2]=r[3];
+  }
+  UsbMsRep(m,4);
+}
+
 U0 LPoll()
 {//From UsbPoll, under usb_lock: keyboard and mouse reports, key repeat.
   I64 i,n;
@@ -841,13 +947,18 @@ U0 LPoll()
 	n=LIntrDone(d,TRUE);
 	if (n!=-1) {
 	  if (d->tp_on) {
-	    if (n>=0) TpRep(d,d->tp_buf,n);
+	    if (n>=0) {
+	      if (n==8) LTpMsRep(d,d->tp_buf);
+	      TpRep(d,d->tp_buf,n);
+	      LTpAgain(d,n);
+	    }
 	  } else if (d->ms_abs)
-	    UsbTabRep(d->ctl+192,n);
+	    UsbAbsRep(d,d->ctl+192,n);
 	  else if (n>=3)
 	    UsbMsRep(d->ctl+192,n);
 	  LIntrQue(d,TRUE);
 	}
+	if (d->tp_on) LTpMouse(d);
       }
     }
   }
@@ -900,12 +1011,19 @@ Bool LTpRaw(CUsbDev *d,U8 *c,I64 len)
     return FALSE;
   }
   UsbLog("Trackpad: mode %02X %02X %02X %02X\n",b[0],b[1],b[2],b[3]);
-  b[0]=1;
-  if (!LCtl(d,0x21,9,0x300,0,8,b)) {
+  if (!LTpMode(d)) {
     UsbLog("Trackpad: touch mode refused, stays a mouse\n");
     return FALSE;
   }
   d->tp_buf=LAlloc(TP_LEN,TP_LEN);
+  if (d->q_ms && d->ep_ms!=ep) {//Go on reading the mouse channel, see LTpMouse
+    LCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL); //Boot protocol
+    LCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL);
+    d->tb_q=d->q_ms;
+    d->tb_t=LAlloc(64,64);
+    d->tb_buf=LAlloc(64,64);
+    LTpMouseQue(d);
+  }
   d->ms_iface=tp_if;
   d->ep_ms=ep;			//From now on read the touch endpoint instead of the mouse one
   d->mps_ms=mps;
@@ -1041,7 +1159,7 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
   d->speed=speed;
   d->tt_hub=tt_hub;
   d->tt_port=tt_port;
-  d->ctl=LAlloc(1024,64);
+  d->ctl=LAlloc(1024,1024);
   LPoolNew(d,L_POOL_CTL);
   d->mps0=8;
   if (speed==3) d->mps0=64;
@@ -1107,7 +1225,7 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
     LIntrQue(d,FALSE);
   }
   if (d->ep_ms && d->ms_abs && !UsbTabSetup(d,&LCtl)) {
-    UsbLog("USB %d: HID device, not a pointer we know\n",addr);
+    UsbLog("USB %d: HID device, not a pointer or game controller we know\n",addr);
     d->ep_ms=0;
   }
   if (d->ep_ms && !d->ms_abs)
@@ -1116,7 +1234,9 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
     if (!d->ms_abs && !d->tp_on)
       LCtl(d,0x21,0x0B,0,d->ms_iface,0,NULL); //Boot protocol: mice only
     LCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL);
-    if (d->ms_abs)
+    if (d->pad)
+      UsbLog("USB game controller %d\n",addr);
+    else if (d->ms_abs)
       UsbLog("USB tablet %d\n",addr);
     else
       UsbLog("USB mouse %d\n",addr);

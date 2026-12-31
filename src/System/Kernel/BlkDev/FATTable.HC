@@ -19,6 +19,7 @@ I64 FATBits(CFAT32Boot *b,I64 size,I64 *_cnt=NULL)
     bits=32;
   if ((n+2)*bits>f*BLK_SIZE*8) return 0;
   if (bits==32) {
+    if (b->flags&0x80 && (b->flags&15)>=b->copies_of_fat) return 0;
     if (r || b->old_sects_per_fat || !(2<=b->root_clus<n+2)) return 0;
   } else if (!r || r&15 || !b->old_sects_per_fat)
     return 0;
@@ -31,13 +32,39 @@ Bool FATDataClus(CDrv *dv,I64 c)
   return 2<=c<dv->fat_limit;
 }
 
+I64 FAT12Split(CDrv *dv,I64 shift,I64 val)
+{//Byte 511 and byte 0 of the following sector form one packed word.
+//Keep the two sectors together through each copy. A cut inside one copy
+//can still tear the word. Refuse a mismatched link instead of following it.
+  U8 pair[2*BLK_SIZE],mirror[2*BLK_SIZE];
+  I64 blk=dv->cur_fat_blk_num,old,word;
+  DrvFATBlkClean(dv);
+  BlkRead(dv,pair,dv->fat1+blk,2);
+  word=pair[511](U16);
+  old=(word>>shift)&0xFFF;
+  if (dv->fat1!=dv->fat2) {
+    BlkRead(dv,mirror,dv->fat2+blk,2);
+    if (((mirror[511](U16)>>shift)&0xFFF)!=old) throw('Drv');
+  }
+  if (val>=0) {
+    pair[511](U16)=(word&~(0xFFF<<shift))|((val&0xFFF)<<shift);
+    dv->cur_fat_blk_num=-1; //Even on an error, reload before using either half.
+    BlkWrite(dv,pair,dv->fat1+blk,2);
+    if (dv->fat1!=dv->fat2) {
+      mirror[511](U16)=(mirror[511](U16)&~(0xFFF<<shift))|((val&0xFFF)<<shift);
+      BlkWrite(dv,mirror,dv->fat2+blk,2);
+    }
+  }
+  return old;
+}
+
 //Caller holds the drive lock. -1 reads, other values replace the entry.
 //FAT12 shares a nibble with its neighbour and can cross a cache boundary.
 I64 FATEntry(CDrv *dv,I64 c,I64 val=-1)
 {
   I64 pos,old,word,shift;
   U8 *p;
-  if (!FATDataClus(dv,c)) throw('Drv');
+  if (!FATDataClus(dv,c) || val>=0 && dv->fat_no_mirror) throw('Drv');
   DrvFATBlkSet(dv,c);
   if (dv->fat_bits==32) {
     pos=c&127;
@@ -60,16 +87,11 @@ I64 FATEntry(CDrv *dv,I64 c,I64 val=-1)
   }
   pos=(c+c/2)&511;
   shift=(c&1)*4;
-  word=p[pos];
-  if (pos==511) DrvFATBlkSet(dv,c+1);
-  word|=p[(pos+1)&511]<<8;
+  if (pos==511) return FAT12Split(dv,shift,val);
+  word=p[pos](U16);
   old=(word>>shift)&0xFFF;
   if (val>=0) {
-    word=(word&~(0xFFF<<shift))|((val&0xFFF)<<shift);
-    p[(pos+1)&511]=word>>8;
-    LBts(&dv->fat_blk_dirty,0);
-    if (pos==511) DrvFATBlkSet(dv,c);
-    p[pos]=word;
+    p[pos](U16)=(word&~(0xFFF<<shift))|((val&0xFFF)<<shift);
     LBts(&dv->fat_blk_dirty,0);
   }
   return old;

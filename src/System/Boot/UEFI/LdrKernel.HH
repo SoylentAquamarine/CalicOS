@@ -6,7 +6,8 @@
 // project can't include. tools/check_kernel.py compares them on each build.
 #define LDR_LOW_AT              0x1000  //First byte the kernel's start needs
 #define LDR_KERNEL_AT           0x7C00  //BOOT_RAM_BASE
-#define LDR_KERNEL_END          0x95000 //0x97000 less 0x2000 headroom
+#define LDR_KERNEL_END          0x95000 //LDR_LOW_END less 0x2000 headroom
+#define LDR_LOW_END             0x97000 //BOOT_RAM_LIMIT, the kernel's first stack
 #define LDR_LOW_CLEAR           0x100000  //The kernel wants zeros from here
 #define LDR_LOW_CLEAR_END       0x1000000 //at most up to here
 
@@ -26,7 +27,9 @@
 #define LDRK_GDT                1056
 #define LDRK_BOOT_DS            0x10 //Selectors
 #define LDRK_BOOT_CS            0x20
+#define LDRK_CS32               0x30 //Flat, for the way down from 64 bits
 #define LDRK_CS64               0x40
+#define LDRK_DS                 0x60 //Flat
 #define LDRK_CS64_VAL           0x00209A0000000000 //Never patched: a mark
 
 // KStart32.HC begins, aligned to 8, with ten U64 MEM_ variables that are 0 in
@@ -39,6 +42,11 @@
 // before them is the zero that ends the table.
 #define LDR_E820_MAX            45
 #define LDR_E820_INFO           46
+// CLdrEfiInfo.mode, also copied when GOP is absent (sig zero).
+// Bits 0..2 remain video flags. Older loaders imply A and no slot trial.
+#define LDRm_SLOT_B             8
+#define LDRm_SLOT_TRY           16
+#define LDRm_SLOT_OK            32 //This loader follows the record, and could read it
 #define LDR_RANGES              256  //Ranges taken from the firmware's map
 
 #define LDR_SRC_HARDDRV         3    //BOOT_SRC_HARDDRV

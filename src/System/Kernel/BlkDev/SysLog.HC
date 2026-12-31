@@ -1,10 +1,11 @@
 //CalicOS system log: messages from drivers and services go here, not onto whatever window is
 //in front. The last SYSLOG_SIZE bytes are kept in memory, oldest dropped first; each line
-//starts with the seconds since start-up. Shown by Start > System > Messages (SysLogTxt).
+//starts with the seconds since start-up. Shown by Start > System > Messages (Console).
 #define SYSLOG_SIZE	0x10000
 
 U8 *syslog_buf=NULL;
-I64 syslog_len=0,syslog_lock=0;
+I64 syslog_len=0,syslog_lock=0,
+	syslog_total=0;	//bytes logged since start-up, dropped ones included
 
 U0 SysLogLock()
 {//Interrupts off on this CPU while the lock is held, and spin, never Yield: SysLog is also
@@ -39,6 +40,7 @@ public U0 SysLog(U8 *fmt,...)
   MemCpy(syslog_buf+syslog_len,line,n);
   syslog_len+=n;
   syslog_buf[syslog_len]=0;
+  syslog_total+=n;
   LBtr(&syslog_lock,0);
   POPFD
   Free(nb);
@@ -54,6 +56,29 @@ public U8 *SysLogTxt()
   SysLogLock;
   if (syslog_buf)
     MemCpy(res,syslog_buf,syslog_len+1);
+  LBtr(&syslog_lock,0);
+  POPFD
+  return res;
+}
+
+public I64 SysLogTotal()
+{//Bytes logged since start-up. Larger than before: there are new messages.
+  return syslog_total;
+}
+
+public U8 *SysLogSince(I64 *_pos)
+{//What was logged after position *_pos (0: everything still kept), a copy: Free it after.
+//*_pos becomes the position after it.
+  I64 i;
+  U8 *res=CAlloc(SYSLOG_SIZE+1); //Allocate outside the lock
+  PUSHFD
+  CLI
+  SysLogLock;
+  i=*_pos-(syslog_total-syslog_len);
+  if (i<0) i=0;	//Older ones were dropped
+  if (syslog_buf && i<syslog_len)
+    MemCpy(res,syslog_buf+i,syslog_len-i+1);
+  *_pos=syslog_total;
   LBtr(&syslog_lock,0);
   POPFD
   return res;

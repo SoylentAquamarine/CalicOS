@@ -6,7 +6,7 @@ U32 text[TEXT_ROWS][TEXT_COLS];
 
 U0 DrawIt(CTask *task,CDC *)
 { //$LK,"gr.text_base",A="MN:CGrGlbls"$ gets clear 30fps, so we must use our own permanent text array.
-  MemCpy(gr.text_base+TEXT_COLS,text,(TEXT_ROWS-1)*TEXT_COLS*sizeof(U32));
+  MemCpy(gr.text_base+task->win_top*TEXT_COLS,text,(TEXT_ROWS-1)*TEXT_COLS*sizeof(U32));
 
   // You can copy it this way, if you like:
   //  I64 i,j;
@@ -91,8 +91,9 @@ U0 Maze()
     do {
       MemSet(text,0,sizeof(text));
       while (!(ch=ScanChar)) {
-	x=ms.pos_text.x-Fs->win_left-Fs->scroll_x/FONT_WIDTH;
-	y=ms.pos_text.y-Fs->win_top-Fs->scroll_y/FONT_HEIGHT;
+	//Match text cells even when scrolled a few pixels left or up.
+	x=ms.pos_text.x-Fs->win_left-(Fs->scroll_x>>3);
+	y=ms.pos_text.y-Fs->win_top-(Fs->scroll_y>>3);
 	if (ms.lb&&!winmgr.grab_scroll)
 	  text[y][x]=CH_SPACE+ATTRF_INVERT+ATTR;
 	if (ms.rb&&!winmgr.grab_scroll) {
@@ -109,4 +110,6 @@ U0 Maze()
   SettingsPop;
 }
 
+ProgHelp(__DIR__ "/Help/Maze.DD");
 Maze;
+ProgHelp;

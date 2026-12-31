@@ -1,7 +1,7 @@
 #help_index "Graphics"
 
 Option(OPTf_WARN_HEADER_MISMATCH,OFF);
-public Bool GrPlot0(CDC *dc=gr.dc,I64 x,I64 y)
+public Bool GrPlot0(CDC *dc=GR_DC,I64 x,I64 y)
 {//2D. No clipping or transformation or thick.
   U8 *dst;
   I32 *db;
@@ -61,14 +61,14 @@ public Bool GrPlot0(CDC *dc=gr.dc,I64 x,I64 y)
 }
 Option(OPTf_WARN_HEADER_MISMATCH,ON);
 
-public I64 GrPeek0(CDC *dc=gr.dc,I64 x,I64 y)
+public I64 GrPeek0(CDC *dc=GR_DC,I64 x,I64 y)
 {//2D. No clipping or transformation.
   return dc->body[dc->width_internal*y+x];
 }
 
 #help_index "Graphics;Graphics/Device Contexts"
 
-public I64 GrBlot(CDC *dc=gr.dc,I64 x,I64 y,CDC *img)
+public I64 GrBlot(CDC *dc=GR_DC,I64 x,I64 y,CDC *img)
 {//2D. Clipping but not transformation..
   I64 i,j,k,k1,kk,kk1,w1,h1,w2,h2,dist,
 	leading_pixels,leading_pixel_mask,whole_I64s,
@@ -614,7 +614,7 @@ U8 *GrBitMap1ToBitMap8(U8 *dst,U8 *src,I64 src_size,I64 bkcolor)
   return dst;
 }
 
-public CDC *DCExt(CDC *dc=gr.dc,I64 x1,I64 y1,I64 x2,I64 y2,
+public CDC *DCExt(CDC *dc=GR_DC,I64 x1,I64 y1,I64 x2,I64 y2,
 	CTask *task=NULL)
 {//Extract new device context rect from device context.
   CDC *res;
@@ -690,8 +690,8 @@ df_done:
 
 #help_index "Graphics/Char;Char/Graphics"
 
-public I64 GrPutChar(CDC *dc=gr.dc,I64 x,I64 y,U8 ch)
-{//2D. Clipping but not transformation.
+public I64 GrPutChar(CDC *dc=GR_DC,I64 x,I64 y,U8 ch,U64 *glyph=NULL)
+{//2D. Clipping but not transformation. glyph: 8x8 dots to draw instead of ch.
   U8 reg *src,reg *dst,*font_ptr;
   I64 i,m,leading_pixels,trailing_pixels,leading_pixel_mask,trailing_pixel_mask,
 	j,k1,kk1,w1,h1,w2,h2,reg bit_shift,reg color_mask,dist;
@@ -757,7 +757,10 @@ public I64 GrPutChar(CDC *dc=gr.dc,I64 x,I64 y,U8 ch)
       leading_pixel_mask|=trailing_pixel_mask;
       trailing_pixels=0;
     }
-    font_ptr=&text.font(U8 *)[FONT_HEIGHT*ch+h1];
+    if (glyph)
+      font_ptr=glyph(U8 *)+h1;
+    else
+      font_ptr=&text.font(U8 *)[FONT_HEIGHT*ch+h1];
     if (color.c0.rop==ROPB_COLLISION) {
       m=w1&(FONT_WIDTH-1);
 #assert FONT_WIDTH==8
@@ -910,7 +913,13 @@ public I64 GrPutChar(CDC *dc=gr.dc,I64 x,I64 y,U8 ch)
     return 0;
 }
 
-I64 GrPutS(CDC *dc=gr.dc,I64 x,I64 y,U8 *_s)
+public U0 GrPutCharTall(CDC *dc=GR_DC,I64 x,I64 y,U8 ch)
+{//A letter of 8x16 dots, as in windows with Larger Text.
+  GrPutChar(dc,x,y,ch,&gr.tall_font[ch*2]);
+  GrPutChar(dc,x,y+FONT_HEIGHT,ch,&gr.tall_font[ch*2+1]);
+}
+
+I64 GrPutS(CDC *dc=GR_DC,I64 x,I64 y,U8 *_s)
 {//Use $LK,"GrPrint",A="MN:GrPrint"$()
   I64 x0,sx=0,sy=0,res;
   if (!_s) return 0;
@@ -947,7 +956,7 @@ I64 GrPutS(CDC *dc=gr.dc,I64 x,I64 y,U8 *_s)
   return res;
 }
 
-I64 GrVPutS(CDC *dc=gr.dc,I64 x,I64 y,U8 *_s)
+I64 GrVPutS(CDC *dc=GR_DC,I64 x,I64 y,U8 *_s)
 {//Vertical Text.  Use $LK,"GrVPrint",A="MN:GrVPrint"$()
   I64 y0,sx=0,sy=0,res;
   U8 buf[2];
@@ -986,7 +995,7 @@ I64 GrVPutS(CDC *dc=gr.dc,I64 x,I64 y,U8 *_s)
   return res;
 }
 
-public I64 GrPrint(CDC *dc=gr.dc,I64 x,I64 y,U8 *fmt,...)
+public I64 GrPrint(CDC *dc=GR_DC,I64 x,I64 y,U8 *fmt,...)
 {//2D. Clipping but not transformation.
   I64 res;
   U8 *buf=StrPrintJoin(NULL,fmt,argc,argv);
@@ -995,7 +1004,7 @@ public I64 GrPrint(CDC *dc=gr.dc,I64 x,I64 y,U8 *fmt,...)
   return res;
 }
 
-public I64 GrVPrint(CDC *dc=gr.dc,I64 x,I64 y,U8 *fmt,...)
+public I64 GrVPrint(CDC *dc=GR_DC,I64 x,I64 y,U8 *fmt,...)
 {//2D. Vertical text. Clipping but not transformation.
   I64 res;
   U8 *buf=StrPrintJoin(NULL,fmt,argc,argv);
@@ -1005,7 +1014,7 @@ public I64 GrVPrint(CDC *dc=gr.dc,I64 x,I64 y,U8 *fmt,...)
 }
 
 #help_index "Graphics"
-public I64 GrRect(CDC *dc=gr.dc,I64 x,I64 y,I64 w,I64 h)
+public I64 GrRect(CDC *dc=GR_DC,I64 x,I64 y,I64 w,I64 h)
 {//2D. Width Height. Clipping but not transformation.
 //Returns cnt of pixs changed.
   I64 i,res=0,j,k1,kk1,w1,h1,w2,h2,dist,
@@ -1715,7 +1724,7 @@ gr_done:
   return 0;
 }
 
-public I64 GrHLine(CDC *dc=gr.dc,I64 x1,I64 x2,I64 y,I64 z1=0,I64 z2=0)
+public I64 GrHLine(CDC *dc=GR_DC,I64 x1,I64 x2,I64 y,I64 z1=0,I64 z2=0)
 {//3D. No transformation or thick.
 //Returns cnt of pixs changed
   //Uses $LK,"fixed-point",A="FI:::/Programs/Examples/Lectures/FixedPoint.HC"$.
@@ -1884,7 +1893,7 @@ gr_done:
   return res;
 }
 
-public I64 GrVLine(CDC *dc=gr.dc,I64 x,I64 y1,I64 y2,I64 z1=0,I64 z2=0)
+public I64 GrVLine(CDC *dc=GR_DC,I64 x,I64 y1,I64 y2,I64 z1=0,I64 z2=0)
 {//3D. No transformation or thick.
 //Returns cnt of pixs changed
   //Uses $LK,"fixed-point",A="FI:::/Programs/Examples/Lectures/FixedPoint.HC"$.

@@ -2,71 +2,10 @@
 
 U0 GrSetUpTables()
 {
-  CDC *dc;
-  I64 i,j,k,l,m,x,y,rr;
+  I64 i,j,k,l,m;
   U8 *dst;
 
-  k=0;
-  for (i=0;i<256;i++)
-    for (j=0;j<8;j++)
-      if (Bt(&i,j))
-	gr.to_8_bits(U8 *)[k++]=0xFF;
-      else
-	gr.to_8_bits(U8 *)[k++]=0x00;
-  k=0;
-  for (i=0;i<256;i++)
-    for (j=0;j<8;j++)
-      gr.to_8_colors(U8 *)[k++]=i;
-
-  for (i=0;i<GR_PEN_BRUSHES_NUM;i++) {
-    k=i+1;
-
-    rr=k*k;
-    for (y=1;y<k;y++)
-      for (x=1;x<k;x++)
-	if (SqrI64(y*2-k)+SqrI64(x*2-k)<rr) {
-	  if (x-1-i>>1<gr.circle_lo[i][i-y])
-	    gr.circle_lo[i][i-y]=x-1-i>>1;
-	  if (x-1-i>>1>gr.circle_hi[i][i-y])
-	    gr.circle_hi[i][i-y]=x-1-i>>1;
-	}
-
-    dc=DCNew(i,i);
-    gr.pen_brushes[i]=dc;
-    dc->color=COLOR_MONO;
-    rr=k*k;
-    for (y=1;y<k;y++)
-      for (x=1;x<k;x++)
-	if (SqrI64(y*2-k)+SqrI64(x*2-k)<rr)
-	  GrPlot0(dc,x-1,y-1);
-
-    dc=DCNew(i,i);
-    gr.collision_pen_brushes[i]=dc;
-    dc->color=COLOR_INVALID;//Want color that never occurs.
-    rr=k*k;
-    for (y=1;y<k;y++)
-      for (x=1;x<k;x++)
-	if (SqrI64(y*2-k)+SqrI64(x*2-k)<rr)
-	  GrPlot0(dc,x-1,y-1);
-
-    dc=DCNew(i,i);
-    gr.even_pen_brushes[i]=dc;
-    dc->color=COLOR_MONO;
-    rr=k*k;
-    for (y=1;y<k;y++)
-      for (x=1;x<k;x++)
-	if (!(((x-1)^(y-1))&1) && SqrI64(y*2-k)+SqrI64(x*2-k)<rr)
-	  GrPlot0(dc,x-1,y-1);
-
-    dc=DCNew(i,i);
-    gr.odd_pen_brushes[i]=dc;
-    dc->color=COLOR_MONO;
-    rr=k*k;
-    for (y=1;y<k;y++)
-      for (x=1;x<k;x++)
-	if (((x-1)^(y-1))&1 && SqrI64(y*2-k)+SqrI64(x*2-k)<rr)
-	  GrPlot0(dc,x-1,y-1);
-  }
+  GrBrushesInit;
   if (!Bt(&sys_run_level,RLf_VGA)) { //if text mode
     MemSet(text.vga_text_alias,0,TEXT_ROWS*TEXT_COLS*sizeof(U16));
     MemSet(gr.vga_text_cache,0,TEXT_ROWS*TEXT_COLS*sizeof(U16));
@@ -96,6 +35,32 @@ U0 GrSetUpTables()
 #help_index "Graphics/Scrn;Windows"
 
 I64 wf_top=0,wf_bot=0;	//CalicOS: rows of window frame above and below (src/System/Adam/WinMgr.HC)
+
+//The part of the screen that the taskbar (Desktop/Classic.HC) leaves free. Everything that places
+//a window asks here: first and last text row and column a window with its frame may use.
+#define DESK_BAR_ROWS	5
+#define DESK_BAR_COLS	14
+public I64 desk_side=0;	//The taskbar is at the 0 bottom, 1 top, 2 left, 3 right. Set by WinAreaSet
+public I64 WinAreaTop()
+{
+  if (desk_side==1) return DESK_BAR_ROWS;
+  return 0;
+}
+public I64 WinAreaBot()
+{
+  if (!desk_side) return TEXT_ROWS-1-DESK_BAR_ROWS;
+  return TEXT_ROWS-1;
+}
+public I64 WinAreaLeft()
+{
+  if (desk_side==2) return DESK_BAR_COLS;
+  return 0;
+}
+public I64 WinAreaRight()
+{
+  if (desk_side==3) return TEXT_COLS-1-DESK_BAR_COLS;
+  return TEXT_COLS-1;
+}
 U0 (*win_frame_fp)(CTask *task)=NULL;
 U0 WinZBufFill(CTask *task)
 {//Not public
@@ -172,8 +137,21 @@ public U0 WinZBufUpdate()
 }
 
 #help_index "Graphics"
+public U0 GrTallFont(Bool light=FALSE)
+{//Choose the letters of 8x16 dots, for every window: the kernel's bold ones, or light ones.
+  I64 i;
+  U8 *src;
+  for (i=0;i<4096*8;i++) {	//The fonts have the left dot in bit 7, the screen in bit 0.
+    src=&raw_efi_font[i>>3];
+    if (light && 32*16<=i>>3<127*16)	//Only these are drawn; lines and the rest are shared
+      src=&gr_font_light[i>>3-32*16];
+    LBEqu(gr.tall_font,i,*src>>(7-i&7)&1);
+  }
+}
+
 U0 GrInit2()
 {
+  I64 i;
   MemSet(&gr,0,sizeof(CGrGlbls));
   gr.sprite_hash=HashTableNew(512);
   HashDefineLstAdd("ST_SPRITE_ELEM_CODES",SPHT_ELEM_CODE,gr.sprite_hash);
@@ -185,6 +163,9 @@ U0 GrInit2()
 
   gr.to_8_bits	=MAlloc(256*sizeof(I64));
   gr.to_8_colors=MAlloc(256*sizeof(I64));
+
+  gr.tall_font	=CAlloc(512*sizeof(U64));
+  GrTallFont;
 
   gr.text_base=CAlloc(TEXT_ROWS*TEXT_COLS*sizeof(U32));
   gr.vga_text_cache=MAlloc(TEXT_ROWS*TEXT_COLS*sizeof(U16));

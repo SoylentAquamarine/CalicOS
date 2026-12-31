@@ -1,19 +1,27 @@
+CAOTBinBlk *AOTBlk(CAOTCtrl *aotc,I64 num)
+{//Block num of the output, made if it isn't there. From the last one used on: a program with
+//megabytes of tables took minutes when every byte was looked for from the start.
+  CAOTBinBlk *res=aotc->last_blk;
+  I64 i=aotc->last_blk_num;
+  if (!res || num<i) {
+    res=aotc->bin;
+    i=0;
+  }
+  while (i<num) {
+    if (!res->next)
+      res->next=CAlloc(sizeof(CAOTBinBlk));
+    res=res->next;
+    i++;
+  }
+  aotc->last_blk=res;
+  aotc->last_blk_num=num;
+  return res;
+}
+
 U0 AOTStoreCodeU8(CCmpCtrl *cc,U8 b)
 {
   CAOTCtrl *aotc=cc->aotc;
-  I64 i=aotc->rip>>AOT_BIN_BLK_BITS;
-  CAOTBinBlk *tmpbin=aotc->bin;
-  while (i--)
-    if (!(tmpbin=tmpbin->next)) {
-      i=aotc->rip>>AOT_BIN_BLK_BITS+1;
-      tmpbin=&aotc->bin;
-      while (i--) {
-	if (!tmpbin->next)
-	  tmpbin->next=CAlloc(sizeof(CAOTBinBlk));
-	tmpbin=tmpbin->next;
-      }
-      break;
-    }
+  CAOTBinBlk *tmpbin=AOTBlk(aotc,aotc->rip>>AOT_BIN_BLK_BITS);
   tmpbin->body[aotc->rip++ & (AOT_BIN_BLK_SIZE-1)]=b;
   if (aotc->lst) {
     if (aotc->lst_col>=24) {
@@ -37,18 +45,7 @@ U0 AOTStoreCodeU32(CCmpCtrl *cc,U32 d)
     for (i=0;i<sizeof(U32);i++)
       AOTStoreCodeU8(cc,d.u8[i]);
   else {
-    tmpbin=aotc->bin;
-    while (i--)
-      if (!(tmpbin=tmpbin->next)) {
-	i=aotc->rip>>AOT_BIN_BLK_BITS+1;
-	tmpbin=&aotc->bin;
-	while (i--) {
-	  if (!tmpbin->next)
-	    tmpbin->next=CAlloc(sizeof(CAOTBinBlk));
-	  tmpbin=tmpbin->next;
-	}
-	break;
-      }
+    tmpbin=AOTBlk(aotc,i);
     _d=tmpbin->body+ aotc->rip&(AOT_BIN_BLK_SIZE-1);
     *_d=d;
     aotc->rip+=sizeof(U32);
@@ -75,18 +72,7 @@ U0 AOTStoreCodeU64(CCmpCtrl *cc,U64 q)
     for (i=0;i<sizeof(I64);i++)
       AOTStoreCodeU8(cc,q.u8[i]);
   else {
-    tmpbin=aotc->bin;
-    while (i--)
-      if (!(tmpbin=tmpbin->next)) {
-	i=aotc->rip>>AOT_BIN_BLK_BITS+1;
-	tmpbin=&aotc->bin;
-	while (i--) {
-	  if (!tmpbin->next)
-	    tmpbin->next=CAlloc(sizeof(CAOTBinBlk));
-	  tmpbin=tmpbin->next;
-	}
-	break;
-      }
+    tmpbin=AOTBlk(aotc,i);
     _q=tmpbin->body+ aotc->rip&(AOT_BIN_BLK_SIZE-1);
     *_q=q;
     aotc->rip+=sizeof(I64);
@@ -107,17 +93,9 @@ U0 AOTStoreCodeU8At(CCmpCtrl *cc,I64 rip,...)
 {
   CAOTCtrl *aotc=cc->aotc;
   CAOTBinBlk *tmpbin;
-  I64 i,j;
+  I64 j;
   for (j=0;j<argc;j++) {
-    i=rip>>AOT_BIN_BLK_BITS+1;
-    tmpbin=&aotc->bin;
-    while (i--) {
-      if (!tmpbin->next) {
-	tmpbin->next=CAlloc(sizeof(CAOTBinBlk));
-	tmpbin->next->next=NULL;
-      }
-      tmpbin=tmpbin->next;
-    }
+    tmpbin=AOTBlk(aotc,rip>>AOT_BIN_BLK_BITS);
     tmpbin->body[rip++ & (AOT_BIN_BLK_SIZE-1)]=argv[j];
   }
   if (rip>aotc->num_bin_U8s)

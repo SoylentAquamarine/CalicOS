@@ -1,0 +1,11 @@
+$WW,1$$FG,5$$TX+CX,"Bomber Golf"$$FG$
+
+Fly the bomber and hit every target with as few key presses as you can, as in golf. The best round is kept.
+
+$FG,5$Keys$FG$
+
+$FG,2$Left, Right$FG$   turn
+$FG,2$Up, Down$FG$      faster, slower
+$FG,2$Space$FG$         drop a bomb
+$FG,2$Enter$FG$         start again
+$FG,2$Esc$FG$           close the game

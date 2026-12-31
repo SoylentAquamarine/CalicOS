@@ -1,0 +1,12 @@
+$WW,1$$FG,5$$TX+CX,"Rocket"$$FG$
+
+Fly a rocket against its weight, without tipping over.
+
+$FG,5$Keys$FG$
+
+$FG,2$Up$FG$            both engines
+$FG,2$Left, Right$FG$   push up and to that side
+$FG,2$Enter$FG$         start again
+$FG,2$Esc$FG$           close the game
+
+Hold a key as long as you want the push.

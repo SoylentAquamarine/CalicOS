@@ -636,8 +636,8 @@ static void mark(CALICOS_EFI_INFO *f, UINT32 slot, UINT32 rgb) {
 
 static UINT32 menu(void) {
   EFI_INPUT_KEY key; int t;
-  puts_("\nCalicOS (UEFI)\n\n  1. Standard desktop\n  2. Command line\n  3. Safe mode\n"
-        "  4. Safe mode, plain 640x480 screen\n  5. Standard desktop, 640x480 screen\n\n"
+  puts_("\nCalicOS (UEFI)\n\n  1. Start CalicOS\n  2. Command line, for experts\n  3. Safe mode, if CalicOS doesn't start\n"
+        "  4. Safe mode, simple screen\n  5. Simple screen, if the picture is wrong\n\n"
         "Selection (Enter = 1, 1 in 5 s): ");
   for (t = 0; t < 500; t++) {
     if (!ST->ConIn->ReadKeyStroke(ST->ConIn, &key)) {

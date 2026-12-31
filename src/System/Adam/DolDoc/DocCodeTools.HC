@@ -611,7 +611,7 @@ U0 EdChSC(CDoc *doc)
 {
   I64 ch,sc;
   U8 buf[STR_LEN];
-  StrPrint(buf,"EdPopUpChSC(%d,%d);",&ch,&sc);
+  StrPrint(buf,"WinTallNew;WinTitle(\"Question\");EdPopUpChSC(%d,%d);",&ch,&sc);
   PopUp(buf,Fs);
   if (ch==CH_BACKSPACE)
     DocPrint(doc,"CH_BACKSPACE,0x%X",sc);

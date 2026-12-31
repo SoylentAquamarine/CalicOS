@@ -87,11 +87,11 @@ Programs/CalicoMusic/Install.HC
 Programs/CalicoMusic/JukeBox.HC
 Programs/CalicoMusic/JukePuppet.HC
 Programs/CalicoMusic/Load.HC
-Programs/CalicoMusic/Psalmody.HC
-Programs/CalicoMusic/PsalmodyCtrls.HC
-Programs/CalicoMusic/PsalmodyDraw.HC
-Programs/CalicoMusic/PsalmodyFile.HC
-Programs/CalicoMusic/PsalmodyMain.HC
+Programs/CalicoMusic/Music.HC
+Programs/CalicoMusic/MusicCtrls.HC
+Programs/CalicoMusic/MusicDraw.HC
+Programs/CalicoMusic/MusicFile.HC
+Programs/CalicoMusic/MusicMain.HC
 Programs/CalicoMusic/Run.HC
 Programs/Examples/AcctExample/HomeKeyPlugIns.HC
 Programs/Examples/AcctExample/HomeLocalize.HC

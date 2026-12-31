@@ -2,10 +2,41 @@
 
 public Bool View()
 {//Go live for user interaction until <ESC> or <SHIFT-ESC>.
-  I64 ch;
-  do ch=DocGetKey;
+  I64 ch,sc=0;
+  CDoc *doc;
+  do ch=DocGetKey(&sc);
   while (ch!=CH_ESC && ch!=CH_SHIFT_ESC);
+//A chosen button sends CH_ESC too, but without a key's code.
+  if (ch==CH_ESC && sc.u8[0]==SC_ESC && (doc=DocDisplay) && doc->flags&DOCF_ESC_CANCELS)
+    return FALSE;
   return ch==CH_ESC;
+}
+
+public Bool ViewOnly()
+{//Like $LK,"View",A="MN:View"$, for a report: stays until <ESC> or its window is closed, and nothing can be typed
+//into it. Moving, copying, finding, links and folded parts work.
+  I64 ch,sc=0,k;
+  CDoc *doc;
+  Bool old=DocCursor;	//Nothing to type, so no blinking cursor
+  DocTop;
+  while (TRUE) {
+    ch=GetKey(&sc);
+    if (ch==CH_ESC || ch==CH_SHIFT_ESC) {
+      DocCursor(old);
+      return ch==CH_ESC;
+    }
+    k=sc.u8[0];
+    if (!ch && (k==SC_CURSOR_UP || k==SC_CURSOR_DOWN || k==SC_CURSOR_LEFT || k==SC_CURSOR_RIGHT ||
+	  k==SC_PAGE_UP || k==SC_PAGE_DOWN || k==SC_HOME || k==SC_END) || ch==CH_CTRLC || ch==CH_CTRLF)
+      PutKey(ch,sc);
+    else if ((ch==CH_SPACE || ch=='\n') && (doc=DocPut) && doc->cur_entry!=doc &&
+	  (doc->cur_entry->de_flags&DOCEF_LINK || doc->cur_entry->type_u8==DOCT_TREE)) {
+      if (doc->cur_entry->type_u8==DOCT_TREE)
+	PutKey(CH_SPACE);		//Opens and closes a folded part
+      else
+	PutKey(ch,sc);
+    }
+  }
 }
 
 #help_index "DolDoc"
@@ -263,7 +294,7 @@ public Bool Plain(U8 *filename,I64 edf_dof_flags=0)
 #help_index "DolDoc;Job/Exe;Task/Job/Exe"
 public I64 PopUpEd(U8 *filename,CTask *parent=NULL,CTask **_pu_task=NULL)
 {//Create PopUp win task and edit a doc.
-  U8 *st=MStrPrint("Ed(\"%Q\");",filename);
+  U8 *st=MStrPrint("WinTallNew;Ed(\"%Q\");",filename);
   I64 res=PopUp(st,parent,_pu_task);
   Free(st);
   return res;

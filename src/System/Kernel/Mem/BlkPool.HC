@@ -33,13 +33,8 @@ U0 BlkPoolsInit()
   Bool first=TRUE;
 
   total=BIOSTotalMem;
-  //Use only the one usable E820 range that holds 16 MB, capped:
-  //128 MB in safe mode, 512 MB otherwise. Real PCs have holes above it.
-  for (i=0;m20[i].type;i++)
-    if (m20[i].type==1 && m20[i].base<=SYS_16MEG_AREA_LIMIT &&
-	  m20[i].base+m20[i].len>SYS_16MEG_AREA_LIMIT &&
-	  m20[i].base+m20[i].len<total)
-      total=m20[i].base+m20[i].len;
+  //Capped: 128 MB in safe mode, 512 MB otherwise. Real PCs have holes below that (the HP's
+  //firmware keeps 40 KB at 162 MB). The loops below take the usable ranges and leave the holes.
   if (sys_boot_blk==3) {
     if (total>0x8000000) total=0x8000000;
   } else if (total>0x20000000)

@@ -170,4 +170,6 @@ U0 Whap()
   MenuPop;
 }
 
+ProgHelp(__DIR__ "/Help/Whap.DD");
 Whap;
+ProgHelp;

@@ -19,7 +19,8 @@ U0 LdrLogSave()
 
 U0 LdrFail(CHAR16 *msg,U64i v)
 {//Say what went wrong, save the log and stop. Never returns.
-  CLdrCalls *calls=LDR_CALLS;
+  CLdrCalls *calls=LDR->calls;
+  LdrLoud;
   LdrReveal;
   LdrPuts(L"\nCalicOS UEFI loader: ");
   LdrPuts(msg);
@@ -44,6 +45,7 @@ U0 LdrOpenRoot()
   if (s=(*fs->OpenVolume)(fs,&root))
     LdrFail(L"cannot open volume",s);
   l->root=root;
+  l->volume=self->DeviceHandle;
 }
 
 U64i LdrTryNew()
@@ -63,7 +65,7 @@ U64i LdrTryNew()
   return 1;
 }
 
-CEfiFile *LdrKernelOpen(U64i trying)
+CEfiFile *LdrKernelOpen(U64i trying,U64i slot_b,U64i optional)
 {//Open the kernel and check that it fits. LdrKernelRead reads it.
   CLdr *l=LDR;
   CEfiFile *root=l->root,*f;
@@ -72,11 +74,26 @@ CEfiFile *LdrKernelOpen(U64i trying)
   CEfiFileInfo *fi=info;
   if (trying)
     name=L"\\KernelNew.BIN.C";
-  if (s=(*root->Open)(root,&f,name,EFI_FILE_READ,0))
+  if (slot_b)
+    name=L"\\KernelB.BIN.C";
+  if (s=(*root->Open)(root,&f,name,EFI_FILE_READ,0)) {
+    if (optional)
+      return 0;
     LdrFail(L"no kernel file",s);
-  if (s=(*f->GetInfo)(f,EFI_GUID_FILE_INFO,&n,info))
+  }
+  if (s=(*f->GetInfo)(f,EFI_GUID_FILE_INFO,&n,info)) {
+    if (optional) {
+      (*f->Close)(f);
+      return 0;
+    }
     LdrFail(L"file info",s);
+  }
   l->kernel_size=fi->FileSize;
+  if (optional && (fi->Attribute&16 || !l->kernel_size ||
+        l->kernel_size>LDR_KERNEL_END-LDR_KERNEL_AT)) {
+    (*f->Close)(f);
+    return 0;
+  }
   // Compared this way round, a huge size can't wrap.
   if (l->kernel_size>LDR_KERNEL_END-LDR_KERNEL_AT)
     LdrFail(L"kernel too big",l->kernel_size);

@@ -7,6 +7,11 @@ Bool BlkDevLock(CBlkDev *bd)
   if (!Bt(&bd->locked_flags,BDlf_LOCKED) || bd->owning_task!=Fs) {
     while (LBts(&bd->locked_flags,BDlf_LOCKED))
       Yield;
+    if (bd->bd_signature!=BD_SIGNATURE_VAL) {//Unplugged while we waited
+      LBtr(&bd->locked_flags,BDlf_LOCKED);
+      throw('BlkDev');
+    }
+    bd->drv_locks=0;
     bd->owning_task=Fs;
     return TRUE;
   } else
@@ -14,8 +19,10 @@ Bool BlkDevLock(CBlkDev *bd)
 }
 
 Bool BlkDevUnlock(CBlkDev *bd,Bool rst=FALSE)
-{//Release exclusive lock on access to BlkDev.
-  BlkDevChk(bd);
+{//Release exclusive lock on access to BlkDev. No exception if it is gone (a stick pulled out):
+//this is called from catch blocks, and an exception there runs the same catch block again.
+  if (!BlkDevChk(bd,FALSE))
+    return FALSE;
   while (bd->lock_fwding)
     bd=bd->lock_fwding; //If two blkdevs on same controller, use just one lock
   if (Bt(&bd->locked_flags,BDlf_LOCKED) && bd->owning_task==Fs) {

@@ -33,6 +33,7 @@ Cd(__DIR__);;
 #include "BusLogic"
 #include "HwWin"
 #include "SoundWin"
+#include "Battery"
 #include "DispWin"
 #include "../Help/MakeHelp"
 Cd(__DIR__);;

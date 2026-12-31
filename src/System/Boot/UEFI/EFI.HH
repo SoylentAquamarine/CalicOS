@@ -91,8 +91,10 @@ class CEfiBoot
         *UninstallProtocolInterface;
   EFI_STATUS efiapi (*HandleProtocol)(EFI_HANDLE handle,CEfiGuid *guid,
         U8 **interface);
-  U8 *Reserved,*RegisterProtocolNotify,*LocateHandle,*LocateDevicePath,
-        *InstallConfigurationTable,*LoadImage,*StartImage,*Exit,*UnloadImage;
+  U8 *Reserved,*RegisterProtocolNotify,*LocateHandle;
+  EFI_STATUS efiapi (*LocateDevicePath)(CEfiGuid *protocol,U8 **path,
+        EFI_HANDLE *device);
+  U8 *InstallConfigurationTable,*LoadImage,*StartImage,*Exit,*UnloadImage;
   EFI_STATUS efiapi (*ExitBootServices)(EFI_HANDLE image,UINTN key);
   U8 *GetNextMonotonicCount;
   EFI_STATUS efiapi (*Stall)(UINTN microseconds);
@@ -207,6 +209,36 @@ class CEfiBlockIo
   U64i Revision;
   CEfiBlockMedia *Media;
 };
+
+// Full views for raw disk access. Keep the short views above for the
+// C loader layout checks and callers that only ask about removable media.
+class CEfiDiskMedia:CEfiBlockMedia
+{
+  U8 MediaPresent,LogicalPartition,ReadOnly,WriteCaching,pad[3];
+  U32i BlockSize,IoAlign,pad2;
+  U64i LastBlock;
+};
+
+class CEfiDiskIo:CEfiBlockIo
+{
+  EFI_STATUS efiapi (*Reset)(CEfiDiskIo *self,U8 extended);
+  EFI_STATUS efiapi (*ReadBlocks)(CEfiDiskIo *self,U32i id,U64i lba,
+        UINTN size,U8 *buf);
+  EFI_STATUS efiapi (*WriteBlocks)(CEfiDiskIo *self,U32i id,U64i lba,
+        UINTN size,U8 *buf);
+  EFI_STATUS efiapi (*FlushBlocks)(CEfiDiskIo *self);
+};
+
+U0 EfiBlockLayout()
+{
+  #assert offset(CEfiDiskMedia.BlockSize)==12;
+  #assert offset(CEfiDiskMedia.IoAlign)==16;
+  #assert offset(CEfiDiskMedia.LastBlock)==24;
+  #assert offset(CEfiDiskIo.Reset)==16;
+  #assert offset(CEfiDiskIo.ReadBlocks)==24;
+  #assert offset(CEfiDiskIo.WriteBlocks)==32;
+  #assert offset(CEfiDiskIo.FlushBlocks)==40;
+}
 
 class CEfiConsoleControl
 {//Apple EFI 1.10 only.

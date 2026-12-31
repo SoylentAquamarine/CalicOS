@@ -166,4 +166,6 @@ ms_done: //Don't goto out of try
   MenuPop;
 }
 
+ProgHelp(__DIR__ "/Help/MassSpring.DD");
 MassSpringDemo;
+ProgHelp;

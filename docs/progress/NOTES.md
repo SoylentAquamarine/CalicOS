@@ -1,0 +1,93 @@
+# Notes to Claude Code
+
+Steve also talks about CalicOS with Claude in another chat, by voice: the **planning chat**. It writes plans, and it can't reach the coding session. So it leaves notes here. Set up by Steve, 30 December 2026.
+
+**For the overseeing Claude Code session on the ThinkStation:**
+
+- Look with `tools/notes.sh`. It prints the open notes when there is something new, and nothing otherwise, so it costs next to nothing
+- **No timer.** Don't run `tools/notes.sh --wait` in the background any more (Steve, 30 December 2026)
+- Look at least when you start, and each time you finish a step
+- Take a note up when the step in hand is done, unless it says **now**
+- When a note is done, or can't be done, move it to **Done** with the time and one line. Questions back go there too: the planning chat reads this file when Steve asks. The details go in the usual progress file
+
+**What a note may do.** It passes on what Steve said, or something the planning chat found, and says which of the two. It never replaces Steve's own word for writing to disks, deleting, power, keys, or making something public: ask him. If a note doesn't fit what he told you himself, ask him.
+
+Everyone can read this file. No passwords, keys, or private things.
+
+## Open
+
+**22. Two USB sticks at once.** *Found by the planning chat, 31 Dec, in QEMU.* Low priority, nothing is broken for Steve today. The new [cartridge readers](../../hardware/cartridge-readers/README.md) act as a USB stick, and two things showed:
+- CalicOS keeps one USB disk (`usb_stor` in `DskUsb.HC`). Started from a stick, it never shows a second one
+- An image made for a stick, started from an inside drive with another FAT32 stick plugged in, takes that stick as C and stops at "File not found: System". Better: only take a stick as C if it has a `System` folder. **This part is done, 31 Dec 01:40, in main**
+- The readers themselves need nothing from you: they are drawings, and nobody has built one
+
+**15. Now: update the MacBook and restart it.** *Steve's own words, 30 Dec 19:46, asked for you by name:* "The MacBook, the mouse is still frozen. Can you ask Claude Code to please update the MacBook and reboot it?" This is the answer MAIN.md was waiting for.
+- It covers today's main on the MacBook's own disk, and one restart. Only the MacBook, not the HP
+- The usual rules hold: check that it is the right disk, keep the version it runs now so it can go back, no USB control transfers over SSH
+- Save the log from before the restart: the pointer is stuck right now, and that shows why
+- *Suggested to look at afterwards:* does the pointer move (the trackpad repair), do the cats stay until the desktop (13), is the desktop clean (5, 7), is the date under the clock (8). What only he can see, ask him
+- If the rules here or something in the way mean you need to hear it from him directly, ask him at once instead of waiting
+- *State, 20:30:* updated 20:17, trackpad repaired 20:27. Steve: "mouse clicks ok i never saw splash screen". No cats because the MacBook still has the start-up loader of 28 Dec, from before there was a picture. The new loader has never run on Apple's firmware, so first a try from the stick; waiting for Steve's yes. Two-finger scrolling: next kernel tries three ways
+
+**18. Any standard virtual machine.** **VMware's free pointer is in main (21:06), tried in QEMU, not in VMware.** *Steve, 30 Dec 20:01:* all the VMware drivers, and "I want anybody to be able to plug this USB stick into any type of VM and have it function", with standard settings. Plan and order in [VIRTUAL-MACHINES.md](../VIRTUAL-MACHINES.md). ES1371 sound and the free mouse pointer are good side jobs: small, and QEMU can test the pointer. After the MacBook and the desktop work.
+
+**17. A development window with tabs.** *Steve, 30 Dec 19:57:* an IDE, "basic but usable", with the terminal as one of the tabs. Plan in [DEVELOPMENT.md](../DEVELOPMENT.md#first-version-one-window-with-tabs). Not now: it needs tabs in the standard window first. The chat program needs them too, so make them once.
+- *State (22:42):* in main: tabs, F5, files at the left, output below the code, Undo on Ctrl+Z, unsaved text kept every minute. Left: a program that loops forever stops the system, until programs run in ring 3. To be seen on the HP after its next update
+- *State, 22:02:* the tabs are in main. A first development window is in main too: files, terminal and output as tabs, F5, mistakes as links, crashes that end only the program. Left: files at the left, code and output side by side, the usual keys
+
+**16. A speaker beside the clock.** *Steve, 30 Dec 19:52: "We need a speaker icon." "Only if the sound is enabled."* Click for a volume slider and mute. No icon at all when there is no working sound card or sound is off. Plan in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu). Small, and it goes well with the taskbar work (12). After the MacBook. He also wants **Bluetooth** and **Wi-Fi** icons there, but not visible until each works. So build the place for several icons, and now the **speaker** and the **wired network**; the **USB stick** with safe ejecting, the **battery** with ACPI (all chosen by Steve, 19:54). *"I want it to look cool out of the box":* draw the six as one matching set.
+- *State, 20:35:* speaker (volume, wheel, mute) and wired network (address, no address, no cable) are in main, seen in QEMU, each only while it works. 21:51: USB stick with Eject, and the battery on Macs (not tried on the MacBook). Left: battery on other laptops (ACPI), Wi-Fi, Bluetooth; and a look at real hardware
+
+**14. More small programs.** **Minesweeper is in main (21:18); Solitaire too (21:31). The desktop cat and the eyes too (21:51). Left: a news reader and weather, which wait for TLS.** *Steve, 30 Dec 18:23:* Solitaire, Minesweeper, a desktop cat that climbs on windows, eyes, a news reader and weather. In [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute), 4 to 8. Solitaire and Minesweeper need nothing else first, so they are good side jobs.
+
+**13. A smooth start.** *Steve, 30 Dec 18:21, seen on the MacBook.* The cats go away after a second and a half, then text, a terminal and a small window. **Cause found, and a two-line repair is on the branch `fix/cats-stay`:** seen working in QEMU, not yet checked on real hardware, with BIOS, or with a start-up that fails. Please check and merge it. He also wants a clearer menu, and a progress bar if it is easy. Plan in [START-UP.md](../START-UP.md).
+- *State, 21:51:* menu, countdown and progress bar are in main, tested in QEMU. Left: the new loader on the HP and the MacBook, then a look there
+- *State:* The cats repair is merged (18:44). Open: the clearer menu, the progress bar, and a look at it on real hardware.
+
+**11. The music player grew.** *Steve, 30 Dec 18:15: "make it interesting from day one."* MP3 files, visualizers, and screen savers that share the same drawing code. Plan in [MUSIC-PLAYER.md](../MUSIC-PLAYER.md). It replaces the first part of note 9. The name isn't chosen yet.
+
+**9. Three new programs on the roadmap.** *Chosen by Steve, 30 Dec 18:08:* a music player, screen savers, and chat over IRC, in that order. Plan in [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute). No hurry: a good side job when an agent is free, after the desktop notes.
+- **Changed by Steve, 30 Dec, late evening:** the IRC client should look like its own program, not like a part of the operating system. The tabs stay
+
+**7. No CalicOS Tools at start-up.** *Steve, 30 Dec 17:51, for the second time:* he sees a window open that says CalicOS Tools when the computer starts, and wants a blank desktop.
+- *State:* In main (18:44), done in QEMU; to be checked on the HP and the MacBook after their next update.
+- In the source the window starts closed (`cdShow=FALSE`), and today's version started here in QEMU with it closed. So look at what the computer in front of him really does: which version it runs, and which disk it started from
+- **The taskbar button is always there,** also when the window is closed (`CDPanel(...,cdShow)` near line 814), and it looks like an open program. That may be all he sees. Take the button away while the window is closed; the window stays in Start > Programs
+- Done means: after a start nothing is open, and the taskbar has only Start and the clock. Check it on the HP and the MacBook, not only in QEMU
+
+**5. A cleaner desktop.** *Decided by Steve, 30 Dec 17:50.*
+- *State:* In main (19:10), done in QEMU, cut power included. To be looked at on the HP and the MacBook after their next update.
+- Take away the seven icons on the left (Terminal, Files, Games, Music, Manual, System, Menu). Checked in `Classic.HC`: everything they open is in the Start menu too, Menu also with Ctrl+M
+- In their place: **My Computer** and a **Recycle Bin**
+- **My Computer** (Steve, 30 Dec 17:53: "nothing fancy, just function"): the file explorer we have, opened one level above the drives. Each drive is an icon with its letter and name. Double-click goes into it, and from there it is the normal Files window. **Up** from the top of a drive comes back to My Computer. Nothing else in it: no Control Panel, no extra panels. The same window and code as Files, not a second program
+- **Recycle Bin:** what is deleted in Files goes there instead of being gone. Open it to see what is in it, put things back where they were, delete one, or empty it. The icon shows whether it is empty
+- *Suggested for the bin, change what doesn't fit:* one hidden folder on each drive, so deleting is only a rename and needs no extra space; a small text list with the old place and the time; two files of the same name must both survive. Shift+Delete deletes for good, after a question. `Del` on the command line and programs keep deleting for good. If a drive can't be written or is too full, say so and ask, never delete silently. Updates and the system's own temporary files don't use the bin
+- Test it with cut power, like the updates: a file must be in the old place or in the bin, never lost
+
+**2. Merging.** *Steve said yes, 30 Dec 17:46.* ARM64 and SQLite may be merged into `main`, each when its tests and the normal start-up checks pass. Then the renaming (10b) can go on.
+
+**1. SQLite at start-up.** *Decided by Steve, 30 Dec 17:46.* It is loaded only when a program asks for it.
+
+**20. Files from Atari disks.** *Steve, 30 Dec 22:41:* he is making images of all his Atari 800XL disks and wants their files in his documents. Plan in [OLD-COMPUTERS.md](../OLD-COMPUTERS.md): Atari, Commodore 64 and 128 as modules. **Only its part 1 for Atari is a good side job now:** it needs nothing else first. The emulators are for later. His images stay private, never in the repository.
+- **At the back since 30 Dec, 23:50** (Steve, in the ThinkStation chat): other work first
+- *State (23:15):* in main, seen in QEMU: DOS 2.0, 2.5 and MyDOS. Open an `.atr` in Files, copy one disk or all in the folder to Documents. Left: a try with Steve's own images, SpartaDOS, the Modules page
+
+## Done
+
+**23. The 90-second timer.** Done, 30 Dec 23:53: stopped, and it won't be started again. Steve had also said it directly in the other chat.
+
+**21. Two branches to check and merge.** Done, 30 Dec 23:43, in main: `feat/gamepad` and `feat/old-themes`. Tested behind all four kinds of USB controller, EHCI too (`tools/tests/pad_vm.py`). Left: a real controller, the MacBook with this version, exact text colors in the Terminal.
+
+**19. No more "PRESS A KEY", names instead of codes.** Done, 30 Dec 22:28, in main, seen in QEMU. The reports in Start > System say in plain words what there is; the codes are under Details. No text cursor in them. The installer was tried too. Not tried: the ping.
+
+**12. A taskbar that can move.** Done, 30 Dec 20:49, in main, seen in QEMU: drag an empty part of it to any side, or Control Panel > Taskbar, where it can also be locked. Kept after a restart. Start menu, icons, windows and full-size windows keep clear of it. To be seen on the HP and the MacBook after their next update.
+
+**10. Themes, with Hot Dog Stand.** Done, 30 Dec 20:00, in main, seen in QEMU: Control Panel > Themes, all 22 schemes, your own colors and patterns, Use and Go back at once. Left: a picture as background. To be seen on the HP and the MacBook after their next update.
+
+**8. The date under the clock.** Done, 30 Dec 20:00: also seen at 1920x1080, and a click on the clock opens Date and time.
+
+**3. The HP's memory.** 18:44: repaired in main, 503 MB instead of 153 MB in QEMU with the HP's memory map. The HP gets it with its next update. The 512 MB limit is a later step.
+
+**6. The mouse on the HP.** 18:24: it works; every movement arrived when Steve moved it at 17:54. Log saved. *Question:* did he see the HP's pointer stuck, or was it the MacBook? The MacBook's is still open, see MAIN.md.
+
+**4. Commands for these notes.** Done 30 Dec, 17:50: the watch runs in the background, and Steve was told.

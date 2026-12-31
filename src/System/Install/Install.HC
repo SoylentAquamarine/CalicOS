@@ -1,5 +1,5 @@
 //Install.HC - install CalicOS from the USB stick it is running from onto this computer's
-//internal disk. Start > System > Install CalicOS, or:  #include "::/System/Install/Install"
+//internal disk. Start > System > Install CalicOS, or:  #include "::/System/Install/Install";
 //
 //It finds the internal disks the kernel's own drivers know and offers each:
 //  NVMe  NvRelayout (NvInstall.HC): MBR with C 27 GB, D 1 GB (safe mode), a 32 MB EFI
@@ -12,11 +12,41 @@
 #include "::/System/Install/NvInstall"
 #include "::/System/Install/MacInstall"
 
+U0 InsShow(U8 *what,CBlkDev *bd,I64 blks,U8 *serial=NULL)
+{//The disk that would be erased: which one it is and what is on it now.
+  U8 model[41];
+  I64 i;
+  *model=0;
+  if (bd) {
+    DiskBus(bd,model);
+    for (i=0;model[i];i++)
+      model[i]=DiskChar(model[i]);
+    while (i && model[i-1]==' ')	//Disks fill their name up with spaces
+      model[--i]=0;
+  }
+  "\n$$RED$$This disk would be erased:$$FG$$ %s disk, %d GB, %s",what,blks>>21,model;
+  if (serial && *serial) {
+    " serial number ";
+    for (i=0;serial[i];i++)
+      "%c",DiskChar(serial[i]);
+  }
+  "\nOn it now (sizes in blocks, 2048 are 1 MB):\n";
+  if (!bd)
+    "  not known: CalicOS can't read it\n";
+  else
+    try
+      DiskScan(bd,-1,blks);
+    catch {
+      Fs->catch_except=TRUE;
+      "  can't be read\n";
+    }
+}
+
 U0 CalicInstall()
 {
   I64 nv=0,sata=0,nsata=0,ch;
   CBlkDev *stick=NULL;
-  U8 *ans;
+  U8 *reply;
   if (nvi_usb)
     stick=NvIFind(nvi_usb);
   "\n$$WW,1$$$$BLUE$$Install CalicOS$$FG$$\n\n";
@@ -32,6 +62,10 @@ U0 CalicInstall()
   if (nsata==1 && nvi_ahci_blks)
     sata=(*nvi_ahci_blks)(0);
   "Internal disks:\n";
+  if (nv>0 && NvIManyNVMe) {
+    "  (more than one NVMe disk: the installer can only use a computer's only NVMe disk)\n";
+    nv=0;
+  }
   if (nv>0)
     "  $$GREEN$$N$$FG$$  NVMe disk, %d GB: C 27 GB, D 1 GB (safe mode), EFI, and the rest as a "
 	  "data drive. Starts from BIOS or UEFI.\n",nv>>21;
@@ -52,14 +86,19 @@ U0 CalicInstall()
       return;
     }
   } while (!(ch=='N' && nv>0) && !(ch=='S' && sata>0));
-  "%c\n\n$$RED$$Everything on that disk will be erased.$$FG$$\n",ch;
-  ans=GetStr("Type YES to install: ");
-  if (StrCmp(ans,"YES")) {
-    Free(ans);
+  "%c\n",ch;
+  if (ch=='N')
+    InsShow("NVMe",NvIFind(nvi_nvk),nv,NvISym("nvk_serial"));
+  else
+    InsShow("SATA",NvIFind(nvi_ahci0),sata);
+  "\n$$RED$$Everything on that disk will be erased, Windows or Linux included.$$FG$$\n";
+  reply=GetStr("Type YES to install: ");
+  if (StrCmp(reply,"YES")) {
+    Free(reply);
     "Cancelled. Nothing was changed.\n";
     return;
   }
-  Free(ans);
+  Free(reply);
   if (ch=='N')
     NvRelayout;
   else
@@ -74,8 +113,14 @@ U0 CalicInstall()
     "$$GREEN$$Installed.$$FG$$ Shut down, remove the stick and start the computer. On a Mac "
 	  "that ran macOS, hold Cmd+Option+P+R at power-on once to reset its start-up disk.\n";
   else
-    "$$RED$$The install did not finish.$$FG$$ The stick still starts; the internal disk "
-	  "has no partition table.\n";
+  {
+    "$$RED$$The install did not finish.$$FG$$ The stick still starts. ";
+    if (nvi_erased)
+      "The internal disk was already being erased: what was on it is lost, and it can't start "
+	    "the computer until an install finishes.\n";
+    else
+      "Nothing was changed on the internal disk.\n";
+  }
 }
 
 CalicInstall;

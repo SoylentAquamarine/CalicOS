@@ -1,0 +1,9 @@
+$WW,1$$FG,5$$TX+CX,"Tree Checkers"$$FG$
+
+A board game for two people. It asks for a size first. Each side is a tree of linked pieces. Drag a piece onto the middle of an enemy link: that piece falls, and so does every piece that hung on it. Kings can't be taken. The top left corner says whose turn it is.
+
+$FG,5$Keys$FG$
+
+$FG,2$Left button$FG$   drag a piece
+$FG,2$Enter$FG$         start again
+$FG,2$Esc$FG$           close the game

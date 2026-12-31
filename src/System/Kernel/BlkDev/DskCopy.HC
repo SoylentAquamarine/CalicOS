@@ -19,64 +19,90 @@ Bool CopySingleZ(U8 *f1,U8 *f2) //Just one file
   return FALSE;
 }
 
+public Bool FileSame(U8 *f1,U8 *f2)
+{//Do two names mean the same file? On FAT, names that differ only in capitals do.
+//Whoever copies and then deletes the original must ask this first.
+  U8 *a=FileNameAbs(f1),*b=FileNameAbs(f2);
+  CDrv *dv;
+  Bool res=FALSE;
+  if (!StrCmp(a,b))
+    res=TRUE;
+  else if (!StrICmp(a,b) && (dv=Let2Drv(*a,FALSE)) && dv->fs_type==FSt_FAT32)
+    res=TRUE;
+  Free(a);
+  Free(b);
+  return res;
+}
+
+public U8 *FileCaseTmp(U8 *f)
+{//The name to go by when only the capitals of f change: in the same folder. Free it.
+  U8 *a=FileNameAbs(f),*res;
+  StrLastRem(a,"/");
+  res=MStrPrint("%s/CaseRename.TMP",a);
+  Free(a);
+  return res;
+}
+
 #define COPY_BUF_BLKS	0x80
 Bool CopySingle(U8 *f1,U8 *f2) //Just one file
-{
-  U8 *absf1=FileNameAbs(f1),*absf2=FileNameAbs(f2),*buf;
-  I64 cnt,n,size,attr1=FileAttr(f1),attr2=FileAttr(f2),i,j;
-  CFile *in_file=NULL,*out_file=NULL;
-  if (!StrCmp(absf1,absf2)) {//onto self?
-    Free(absf1);
-    Free(absf2);
+{//A file that is already called f2 stays until the copy is complete.
+  U8 *buf,*flags;
+  I64 cnt,n,size,attr1=FileAttr(f1),attr2=FileAttr(f2);
+  CFile *in_file=NULL,*out_file=NULL,*tmpf;
+  Bool ok=FALSE;
+  if (FileSame(f1,f2)) //onto self?
     return FALSE;
-  }
-  Free(absf1);
-  Free(absf2);
   if (attr1!=attr2)
     return CopySingleZ(f1,f2);
   buf=MAlloc(COPY_BUF_BLKS<<BLK_SIZE_BITS);
-  if (attr1 & RS_ATTR_CONTIGUOUS)
-    in_file=FOpen(f1,"rc");
-  else
-    in_file=FOpen(f1,"r");
-  if (in_file) {
-    size=FSize(in_file);
-    cnt=(size+BLK_SIZE-1)>>BLK_SIZE_BITS;
-    if (attr2 & RS_ATTR_CONTIGUOUS)
-      out_file=FOpen(f2,"wc",cnt);
-    else
-      out_file=FOpen(f2,"w",cnt);
-    if (out_file) {
-      "Copying %s to %s\n",f1,f2;
-      j=size;
-      while (cnt>0) {
-	if (cnt>COPY_BUF_BLKS) {
-	  n=COPY_BUF_BLKS;
-	  i=n<<BLK_SIZE_BITS;
-	} else {
+  try {
+    flags="r";
+    if (attr1 & RS_ATTR_CONTIGUOUS) flags="rc";
+    if (in_file=FOpen(f1,flags)) {
+      size=FSize(in_file);
+      cnt=(size+BLK_SIZE-1)>>BLK_SIZE_BITS;
+      flags="ws";
+      if (attr2 & RS_ATTR_CONTIGUOUS) flags="wcs";
+      if (out_file=FOpen(f2,flags,cnt)) {
+	"Copying %s to %s\n",f1,f2;
+	ok=TRUE;
+	while (cnt>0 && ok) {
 	  n=cnt;
-	  i=j;
+	  if (n>COPY_BUF_BLKS) n=COPY_BUF_BLKS;
+	  if (!FBlkRead(in_file,buf,FFB_NEXT_BLK,n) || !FBlkWrite(out_file,buf,FFB_NEXT_BLK,n)) {
+	    PrintErr("Not copied, a read or write failed: \"%s\".\n",f1);
+	    ok=FALSE;
+	  }
+	  cnt-=n;
 	}
-	FBlkRead(in_file, buf,FFB_NEXT_BLK,n);
-	FBlkWrite(out_file,buf,FFB_NEXT_BLK,n);
-	cnt-=n;
-	j-=n<<BLK_SIZE_BITS;
-      }
-      out_file->flags|=FF_USE_OLD_DATETIME;
-      out_file->de.datetime=in_file->de.datetime;
-      out_file->de.size=size;
-      out_file->de.attr=FileAttr(f2,in_file->de.attr);
-      FClose(out_file);
-      FClose(in_file);
-      Free(buf);
-      return TRUE;
+	out_file->flags|=FF_USE_OLD_DATETIME;
+	out_file->de.datetime=in_file->de.datetime;
+	out_file->de.size=size;
+	out_file->de.attr=FileAttr(f2,in_file->de.attr);
+	tmpf=out_file;
+	out_file=NULL;	//Whatever happens in there, it isn't ours any more
+	if (ok) FClose(tmpf);
+	else FDiscard(tmpf);
+      } else
+	PrintErr("File not found: \"%s\".\n",f2);
+      tmpf=in_file;
+      in_file=NULL;
+      FClose(tmpf);
     } else
-      PrintErr("File not found: \"%s\".\n",f2);
-    FClose(in_file);
-  } else
-    PrintErr("File not found: \"%s\".\n",f1);
+      PrintErr("File not found: \"%s\".\n",f1);
+  } catch {//Each only once: an exception in here runs all of this again
+    tmpf=buf(CFile *);
+    buf=NULL;
+    Free(tmpf);
+    tmpf=in_file;
+    in_file=NULL;
+    FClose(tmpf);
+    tmpf=out_file;
+    out_file=NULL;
+    FDiscard(tmpf);
+  }
   Free(buf);
-  return FALSE;
+  return ok;
 }
 
 I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
@@ -85,19 +111,133 @@ I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
   I64 res=0;
   CDirContext *dirc;
   if (dirc=DirContextNew(files_find_mask,make_mask)) {
-    switch (dirc->dv->fs_type) {
-      case FSt_REDSEA:
-	res=RedSeaFilesDel(dirc->dv,Fs->cur_dir,dirc->mask,
-	      0,del_dir,print_msg);
-	break;
-      case FSt_FAT32:
-	res=FAT32FilesDel(dirc->dv,Fs->cur_dir,dirc->mask,
-	      0,del_dir,print_msg);
-	break;
-      default:
-	PrintErr("File System Not Supported\n");
+    try {
+      switch (dirc->dv->fs_type) {
+        case FSt_REDSEA:
+	  res=RedSeaFilesDel(dirc->dv,Fs->cur_dir,dirc->mask,
+	        0,del_dir,print_msg);
+	  break;
+        case FSt_FAT32:
+	  res=FAT32FilesDel(dirc->dv,Fs->cur_dir,dirc->mask,
+	        0,del_dir,print_msg);
+	  break;
+        default:
+	  PrintErr("File System Not Supported\n");
+      }
+    } catch {
+      DirContextPop(&dirc);
     }
-    DirContextDel(dirc);
+    DirContextPop(&dirc);
   }
+  return res;
+}
+
+public Bool FileUnname(U8 *name)
+{//Remove a file's or folder's name from a FAT drive and leave its clusters alone, because another
+//name has them. To delete a file use Del.
+  CDirContext *dirc;
+  CDirEntry de;
+  Bool res=FALSE;
+  if (!FileFind(name,&de)) return FALSE;
+  Free(de.full_name);
+  if (dirc=DirContextNew(name)) {
+    try {
+      if (dirc->dv->fs_type==FSt_FAT32) {
+        FAT32FilesDel(dirc->dv,Fs->cur_dir,de.name,0,TRUE,FALSE,TRUE);
+        res=TRUE;
+      }
+    } catch {
+      DirContextPop(&dirc);
+    }
+    DirContextPop(&dirc);
+  }
+  if (res && FileFind(name)) res=FALSE;
+  return res;
+}
+
+Bool RedSeaRename(CDrv *dv,I64 dir,U8 *old,U8 *leaf)
+{//The fixed-size name fits in the original sector even on a full drive.
+  I64 size,i;
+  CDirEntry *buf=RedSeaDirRead(dv,dir,&size),*e=buf(U8 *)-offset(CDirEntry.start);
+  Bool ok=FALSE;
+  try {
+    for (i=0;i<size/CDIR_SIZE && *e->name;i++) {
+      if (i>=2 && !(e->attr&RS_ATTR_DELETED) && !StrCmp(e->name,old)) {
+        CFileNameTo(e->name,leaf);
+        i=i*CDIR_SIZE/BLK_SIZE;
+        BlkWrite(dv,buf(U8 *)+i*BLK_SIZE,dir+i,1);
+        ok=TRUE;
+        break;
+      }
+      e(U8 *)+=CDIR_SIZE;
+    }
+  } catch
+    Free(buf);
+  Free(buf);
+  return ok;
+}
+
+public Bool FileMove(U8 *src,U8 *dst)
+{//One drive, unused destination. RedSea supports renames within one folder.
+  U8 *a=FileNameAbs(src),*b=FileNameAbs(dst),*leaf=StrLastOcc(b,"/")+1,
+     *old=StrLastOcc(a,"/")+1,*dir=StrNew(a+2);
+  CFAT32DirEntry sector[16],*e;
+  CDirContext *dirc=NULL;
+  CDirEntry de;
+  CDrv *dv;
+  I64 parent,blk,n=StrLen(a),from;
+  Bool res=FALSE,unlock=FALSE;
+  StrLastRem(dir,"/");
+  if (*a==*b && FileNameChk(leaf) && StrCmp(leaf,".") && StrCmp(leaf,"..") &&
+      StrCmp(old,".") && StrCmp(old,"..") && *old && !StrOcc(a,';') && !StrOcc(b,';') &&
+      (StrNICmp(a,b,n) || b[n]!='/') && (dirc=DirContextNew(b))) {
+    dv=dirc->dv;
+    try {
+      unlock=DrvLock(dv);
+      if (!FileFind(b)) {
+        from=Name2DirClus(dv,dir);
+        parent=Name2DirClus(dv,Fs->cur_dir);
+        if (from && parent && dv->fs_type==FSt_REDSEA && from==parent)
+          res=RedSeaRename(dv,from,old,leaf);
+        if (from && parent && dv->fs_type==FSt_FAT32 &&
+            FATLookup(dv,from,old,&de,0,&n)) {
+          de.user_data=n; //Source short slot, relative to the volume.
+          CFileNameTo(de.name,leaf);
+          res=FAT32DirNew(dv,Fs->cur_dir,&de,FALSE,TRUE);
+          if (res && de.attr&RS_ATTR_DIR) {
+            if (parent==dv->root_clus) parent=0;
+            blk=Clus2Blk(dv,de.clus);
+            BlkRead(dv,sector,blk,1);
+            if (sector[1].name[0]=='.' && sector[1].name[1]=='.') {
+              sector[1].clus_lo=parent.u16[0];
+              sector[1].clus_hi=parent.u16[1];
+              BlkWrite(dv,sector,blk,1);
+            }
+          }
+          if (res) res=FileUnname(a);
+          if (res && de.clus) {
+            //The source is gone. Restore the normal blank creation fields.
+            blk=dv->drv_offset+de.user_data2/16;
+            BlkRead(dv,sector,blk,1);
+            e=&sector[de.user_data2&15];
+            e->CrtTimeTenth=0;
+            e->CrtTime(U32)=0;
+            BlkWrite(dv,sector,blk,1);
+          }
+        }
+      }
+      if (unlock) DrvUnlock(dv);
+    } catch {
+      if (unlock) DrvUnlock(dv);
+      DirContextPop(&dirc);
+      Free(dir);
+      Free(a);
+      Free(b);
+    }
+    DirContextPop(&dirc);
+  }
+  Free(dir);
+  Free(a);
+  Free(b);
   return res;
 }

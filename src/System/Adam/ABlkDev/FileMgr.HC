@@ -209,11 +209,11 @@ U0 FMRebuildDoc(CDoc **_doc,CDirEntry **_head,I64 mode)
 	    "$$LK,\"Click for Help\",A=\"FI:::/System/Help/FileMgr.DD\"$$\n\n");
       break;
     case FM_PICK_FILE:
-      DocPrint(doc,"$$PURPLE$$Pick file and press <ESC>\n\n");
+      DocPrint(doc,"$$PURPLE$$Choose a file and press <Enter>. <Esc>: cancel\n\n");
       doc->flags|=DOCF_SIZE_MIN;
       break;
     case FM_PICK_DIR:
-      DocPrint(doc,"$$PURPLE$$Pick directory and press <ESC>\n\n");
+      DocPrint(doc,"$$PURPLE$$Choose a folder and press <Enter>. <Esc>: cancel\n\n");
       doc->flags|=DOCF_SIZE_MIN;
       break;
   }
@@ -303,6 +303,7 @@ U0 FMUnmount(CDoc *doc)
 
 U0 FMFmtDrv(CDoc *doc)
 {
+  I64 id;
   CDocEntry *doc_ce=doc->cur_entry;
   CDirEntry *tmpde;
   U8 *st=NULL;
@@ -314,10 +315,15 @@ U0 FMFmtDrv(CDoc *doc)
     while (tmpde->parent)
       tmpde=tmpde->parent;
     st=MStrPrint("Format Drive '%c'?\nAre You Sure?\n",*tmpde->full_name);
+    id=DrvId(*tmpde->full_name);
     if (FMWriteCheck(tmpde->full_name) && PopUpCancelOk(st)) {
-      Silent;
-      Fmt(*tmpde->full_name,,FALSE);
-      Silent(OFF);
+      if (id!=DrvId(*tmpde->full_name))	//The stick was swapped meanwhile
+	PopUpOk("Another disk has this drive letter now.\nNothing was formatted.\n");
+      else {
+	Silent;
+	Fmt(*tmpde->full_name,,FALSE);
+	Silent(OFF);
+      }
     }
   }
   Free(st);
@@ -589,6 +595,13 @@ public U8 *FileMgr(I64 mode=FM_NORMAL,CTask *mem_task=NULL,
 	if (sc.u8[0]==SC_DELETE && !(sc&(SCF_SHIFT|SCF_CTRL)))
 	  ch=CH_CTRLY;
 	if (ch && sc&SCF_ALT) goto fm_regular_key;
+	if (mode!=FM_NORMAL) {	//Enter chooses, Esc doesn't. A double-click comes as Esc without a key
+	  if (ch=='\n') {
+	    ch=CH_ESC;
+	    sc=0;
+	  } else if (ch==CH_ESC && sc.u8[0]==SC_ESC)
+	    ch=CH_SHIFT_ESC;
+	}
 	switch (ch) {
 	  case '\n':
 	    DocUnlock(doc);

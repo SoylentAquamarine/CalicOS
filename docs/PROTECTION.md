@@ -142,9 +142,9 @@ The other old programs (`src/Programs`, 218 files) are harder: 11 use raw assemb
 
 Order:
 
-1. [ ] The set of functions for drawing, keyboard, mouse, sound and time, in ring 3
-2. [ ] One simple game as the test, for example `TicTacToe.HC`, then a fast one, such as `Talons.HC`
-3. [ ] The rest of the games
+1. [x] The set of functions for drawing, keyboard, mouse, sound and time, in ring 3 (31 December 2026, [how](ring3/README.md#programs-in-calico-c))
+2. [x] One simple game as the test, for example `TicTacToe.HC`, then a fast one, such as `Talons.HC`
+3. [x] The rest of the games: 36 of 37. To The Front compiles its players while it runs, and waits for the compiler in ring 3
 4. [ ] The other programs
 5. [ ] The command line: what you type runs in ring 3. The Owner can open a ring 0 one for work on the system itself
 6. [ ] Close ring 0 to applications
@@ -188,11 +188,11 @@ Decided by Steve, 30 December 2026: a program says what it needs, a window on th
 
 Order:
 
-1. [ ] The check itself, in the kernel: no yes, no access (with 11c)
-2. [ ] The lines in the source, and the checksum over all included files
-3. [ ] The window, and the list of answers
+1. [x] The check itself, in the kernel: no yes, no access (with 11c). So far there is nothing to say yes to: a program has its window, keys, mouse, sound and its own saved settings and files, and no way to ask for more
+2. [x] The lines in the source, and the checksum over all included files (31 December 2026). `#needs network "to fetch the forecast"`; and `#needs read "~/Music" "to list your songs"` for one folder and those in it, only to read
+3. [x] The window, and the list of answers in `C:/etc/allowed.txt`. Not yet: the dimmed screen behind the window
 4. [ ] The two levels and passwords, with accounts (13). Until then whoever sits at the machine answers
-5. [ ] The page in the Control Panel
+5. [x] The page in the Control Panel: Settings > Programs. Taking a yes back also counts for programs that are running. Who said yes comes with accounts
 6. [ ] Attack it: a false window, a changed file, a program that asks a hundred times (after three times no, it isn't asked again until it is started anew)
 
 ## Part 2: Accounts

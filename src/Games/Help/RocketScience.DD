@@ -1,0 +1,9 @@
+$WW,1$$FG,5$$TX+CX,"Rocket Science"$$FG$
+
+A demonstration of steering: a rocket finds its own way to the plane by turning its nozzle. At the start it asks how strongly to work against spinning. Try other numbers.
+
+$FG,5$Keys$FG$
+
+$FG,2$Space$FG$   launch
+$FG,2$Enter$FG$   start again
+$FG,2$Esc$FG$     close the game

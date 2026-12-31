@@ -208,3 +208,40 @@ I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
     '\n';
   return res;
 }
+
+#help_index "Windows"
+public U0 Console()
+{//Messages and console: a terminal of its own that shows what drivers and services report,
+//as it happens. Opens it, or brings it to the front. Start > System > Messages.
+  U8 *look;
+  if (ConValid)
+    WinFrameRestore(con_task);
+  else {
+    look=WinNewLook;
+    con_pos=0;		//Show everything the log still has
+    con_task=User("WinBorder(ON);WinSize(3,76,8,48);%s"
+	  "WinTitle(\"Messages and console\");DocClear;\n",look);
+    con_num=con_task->task_num;
+    con_asked=0;
+    Free(look);
+  }
+}
+
+U0 CtrlAltL(I64)
+{//Show the console, or hide it when it's in front.
+  if (ConValid && sys_focus_task==con_task && !WinFrameMinimised(con_task))
+    WinFrameClick(con_task,WFH_MIN);
+  else
+    Console;
+}
+CtrlAltCBSet('L',&CtrlAltL,"Cmd /Messages and Console");
+
+U0 CtrlAltTerm(I64)
+{//A terminal with the same look and title as Start > Terminal. Before this file is loaded,
+//the kernel's plain one answers the key.
+  U8 *look=WinNewLook;
+  User("WinBorder(ON);WinSize(15,71,4,47);%sWinTitle(\"Terminal\");DocClear;"
+	"Type(\"::/System/Help/Start.DD\");Dir;\n",look);
+  Free(look);
+}
+CtrlAltCBSet('T',&CtrlAltTerm,"Cmd /Terminal Window");

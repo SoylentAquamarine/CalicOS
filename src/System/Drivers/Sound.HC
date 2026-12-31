@@ -10,6 +10,17 @@
 #define SND_SINE		1
 #define SND_SQUARE	2
 #define SND_PCM		3	//Recorded sound: signed 16-bit, stereo, SND_RATE
+#define SND_STREAM	4	//The same, handed over in pieces while it plays
+
+public class CSoundStream
+{//The program only changes in, the interrupt only changes out: no lock is needed
+  I16	*ring;
+  I64	size,		//in frames, a power of two
+	in,out,		//Frames put in and played since the start
+	gaps;		//Times the card found it empty while playing
+  I64	voice;
+  Bool	pause,ending,dry,pad[5];	//ending: empty is the end, not a gap
+};
 
 public class CSoundVoice
 {
@@ -19,18 +30,26 @@ public class CSoundVoice
   I16	*pcm;
   I64	pos,frames;
   Bool	loop;
+  CSoundStream *stream;
 };
 
 CSoundVoice sound_voices[SND_VOICES];
 I16 sound_sine[1024];
 CHwDev *sound_dev=NULL;
 public I64 sound_volume=100;	//0-100, for everything together. Set in SoundWin.HC.
+public Bool sound_mute=FALSE;	//Silent, and the volume stays for later
 public I64 sound_blks=0; //Blocks sent to the card so far
+
+#define SND_RECENT	4096		//frames, a power of two
+I16 *sound_recent=ACAlloc(SND_RECENT*4);	//What was sent to the card last, before the volume
+I64 sound_recent_n=0;
 
 U0 SoundFill(I16 *dst,I64 frames)
 {//Mix all voices into dst. Called from interrupts.
-  I64 i,l,r,s;
+  I64 i,l,r,s,volume=sound_volume;
   CSoundVoice *v;
+  CSoundStream *t;
+  if (sound_mute) volume=0;
   while (frames--) {
     l=r=0;
     v=sound_voices;
@@ -43,6 +62,19 @@ U0 SoundFill(I16 *dst,I64 frames)
 	  if (!v->loop)
 	    v->type=SND_OFF;
 	}
+      } else if (v->type==SND_STREAM) {
+	t=v->stream;
+	if (!t->pause)
+	  if (t->out<t->in) {
+	    s=t->out&(t->size-1);
+	    l+=(t->ring[s*2]*v->vol)>>8;
+	    r+=(t->ring[s*2+1]*v->vol)>>8;
+	    t->out++;
+	    t->dry=FALSE;
+	  } else if (!t->dry) {
+	    t->dry=TRUE;
+	    if (t->out && !t->ending) t->gaps++;
+	  }
       } else if (v->type) {
 	if (v->type==SND_SINE)
 	  s=sound_sine[v->phase>>22];
@@ -56,8 +88,11 @@ U0 SoundFill(I16 *dst,I64 frames)
 	v->phase=(v->phase+v->step)&0xFFFFFFFF;
       }
     }
-    *dst++=ClampI64((l*sound_volume)/100,-32768,32767);
-    *dst++=ClampI64((r*sound_volume)/100,-32768,32767);
+    s=(sound_recent_n++&(SND_RECENT-1))*2;
+    sound_recent[s]=ClampI64(l,-32768,32767);
+    sound_recent[s+1]=ClampI64(r,-32768,32767);
+    *dst++=ClampI64((l*volume)/100,-32768,32767);
+    *dst++=ClampI64((r*volume)/100,-32768,32767);
   }
   sound_blks++;
 }
@@ -99,6 +134,80 @@ public I64 SoundPlay(I16 *pcm,I64 frames,Bool loop=FALSE,I64 vol=256)
     v->type=SND_PCM;
   }
   return i;
+}
+
+public CSoundStream *SoundStreamNew(I64 frames=32768,I64 vol=256)
+{//For sound that is made or read while it plays. Fill it with SoundPut(), end with SoundStreamDel().
+//frames: how much fits, a power of two. NULL: all voices are busy.
+  I64 i,flags;
+  CSoundStream *t;
+  if (frames<1024 || frames&(frames-1)) return NULL;
+  t=ACAlloc(sizeof(CSoundStream));
+  t->ring=ACAlloc(frames*4);
+  t->size=frames;
+  flags=GetRFlags;
+  CLI
+  i=SoundVoiceFree;
+  if (i>=0) {
+    t->voice=i;
+    sound_voices[i].stream=t;
+    sound_voices[i].vol=vol;
+    sound_voices[i].type=SND_STREAM;
+  }
+  SetRFlags(flags);
+  if (i<0) {
+    Free(t->ring);
+    Free(t);
+    return NULL;
+  }
+  return t;
+}
+
+public I64 SoundRoom(CSoundStream *t)
+{//How many frames can be put in now
+  return t->size-(t->in-t->out);
+}
+
+public I64 SoundPut(CSoundStream *t,I16 *pcm,I64 frames)
+{//Add sound: signed 16-bit, left and right, 44100 a second. Returns how many frames fitted.
+  I64 n=MinI64(frames,SoundRoom(t)),i=t->in&(t->size-1),first=MinI64(n,t->size-i);
+  if (n<=0) return 0;
+  MemCpy(t->ring+i*2,pcm,first*4);
+  MemCpy(t->ring,pcm+first*2,(n-first)*4);
+  t->in+=n;			//Last: from here the interrupt may play it
+  return n;
+}
+
+public U0 SoundFlush(CSoundStream *t)
+{//Throw away what hasn't been played, for another song or place
+  I64 flags=GetRFlags;
+  CLI
+  t->out=t->in;
+  t->dry=TRUE;			//Not a gap
+  SetRFlags(flags);
+}
+
+public U0 SoundStreamDel(CSoundStream *t)
+{
+  I64 flags;
+  CSoundVoice *v;
+  if (!t) return;
+  v=&sound_voices[t->voice];
+  flags=GetRFlags;
+  CLI
+  if (v->type==SND_STREAM && v->stream==t) v->type=SND_OFF; //SoundOff() may have given it away
+  SetRFlags(flags);
+  Free(t->ring);
+  Free(t);
+}
+
+public I64 SoundRecent(I16 *dst,I64 frames)
+{//Copy the last frames sent to the card, for pictures that move with the music.
+  I64 i,j=sound_recent_n-frames;
+  if (frames>SND_RECENT || j<0) return 0;
+  for (i=0;i<frames;i++,j++)
+    dst(U32 *)[i]=sound_recent(U32 *)[j&(SND_RECENT-1)];
+  return frames;
 }
 
 public U0 SoundOff(I64 voice=-1)

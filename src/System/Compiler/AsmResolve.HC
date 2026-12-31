@@ -183,6 +183,28 @@ U0 AOTGlblsResolve(CCmpCtrl *cc,CAOT *tmpaot)
 	  tmpie->src_link=StrNew(tmpex->src_link);
 	  QueIns(tmpie,tmpaot->last_ie);
 	}
+      } else if (tmpex->type&HTT_FUN) {//Declared and called, but never defined
+	tmpf=tmpex;
+	if ((tmpeu=tmpf->ext_lst) && Bt(&tmpf->flags,Cf_EXTERN)) {
+	  if (Bt(&cc->opts,OPTf_HIGH_ADDR)) {//The loader ends the program there, with this name
+	    label=tmpf->str;
+	    while (tmpeu) {
+	      tmpeu8=tmpeu->next;
+	      tmpie=CAlloc(sizeof(CAOTImportExport));
+	      tmpie->type=IET_REL_I32;
+	      tmpie->rip=tmpeu->rip;
+	      if (label) tmpie->str=StrNew(label);
+	      label=NULL;	//Once: those behind it are the same
+	      QueIns(tmpie,tmpaot->last_ie);
+	      Free(tmpeu);
+	      tmpeu=tmpeu8;
+	    }
+	    tmpf->ext_lst=NULL;
+	  } else {
+	    PrintWarn("Called but never defined: '%s'\n",tmpf->str);
+	    cc->warning_cnt++;
+	  }
+	}
       }
       tmpex=tmpex->next;
     }

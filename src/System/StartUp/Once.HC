@@ -24,6 +24,10 @@ try {
   Adam("boot_once_task=0x%X;",Fs);
 } catch
   PutExcept;
+try
+  Adam("#include \"::/System/StartUp/SlotWatch\";SlotWatch;");
+catch
+  PutExcept;
 //Boot menu digit, passed by BootMHD2/BootHD in sys_boot_blk.
 switch (sys_boot_blk) {
   case 2:
@@ -43,7 +47,7 @@ switch (sys_boot_blk) {
       PutExcept;
     //The task manager. Ring 3 itself is in the kernel (Kernel/Ring3.HC).
     try
-      Adam("#include \"::/System/Ring3/TaskMgr\";");
+      Adam("#include \"::/System/Ring3/TaskMgr\";#include \"::/System/Ring3/Make\";#include \"::/System/Ring3/Host\";");
     catch
       PutExcept;
     //USB hot-plug: a stick plugged in gets a drive letter, one pulled out loses it.
@@ -54,6 +58,7 @@ switch (sys_boot_blk) {
     try
       ExeFile("::/System/Desktop/Classic.HC");
     catch {
+      Adam("slot_bad=TRUE;");
       BootDesktopReady;
       "\nThe desktop couldn't start. This is a terminal: type Help; for help.\n";
       PutExcept;

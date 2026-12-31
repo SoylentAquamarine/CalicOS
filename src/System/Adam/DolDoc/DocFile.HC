@@ -15,6 +15,10 @@ public U0 DocLoad(CDoc *doc,U8 *src2,I64 size)
       tmpb=CAlloc(sizeof(CDocBin),doc->mem_task);
       MemCpy(&tmpb->start,src,offset(CDocBin.end)-offset(CDocBin.start));
       src+=offset(CDocBin.end)-offset(CDocBin.start);
+      if (tmpb->size>src2+size-src) {	//Damaged: more than the file has
+	Free(tmpb);
+	break;
+      }
       tmpb->data=MAlloc(tmpb->size,doc->mem_task);
       if (tmpb->size) {
 	MemCpy(tmpb->data,src,tmpb->size);
@@ -32,6 +36,15 @@ public U0 DocLoad(CDoc *doc,U8 *src2,I64 size)
     DocUnlock(doc);
 }
 
+Bool DocWalled(U8 *name)
+{//A file that a program in ring 3 may have written. A document can hold commands that run in ring 0,
+//so these are shown as plain text, whoever opens them
+  U8 *dir=FileNameAbs("~/Ring3/");
+  Bool res=!StrNICmp(name,dir,StrLen(dir));
+  Free(dir);
+  return res;
+}
+
 public CDoc *DocRead(U8 *name=NULL,I64 flags=0)
 {//Fetch doc from disk. See $LK,"flags",A="MN:DOCF_PLAIN_TEXT"$.
   CDoc *doc=DocNew;
@@ -41,10 +54,13 @@ public CDoc *DocRead(U8 *name=NULL,I64 flags=0)
   if (!name) name=blkdev.tmp_filename;
   doc->flags|=flags;
   name2=FileNameAbs(name);
+  if (DocWalled(name2) && !(doc->flags&DOCF_PLAIN_TEXT_TABS)) doc->flags=doc->flags&~DOCF_DBL_DOLLARS|DOCF_PLAIN_TEXT;
   StrCpy(doc->filename.name,name2);
   if (src=FileRead(name2,&size,&doc->file_attr)) {
     if (dirc=DirContextNew(name2)) {
+      doc->flags|=DOCF_WALLED;	//Nothing in a file may run because someone looks at it
       DocLoad(doc,src,size);
+      doc->flags&=~DOCF_WALLED;
       DirContextDel(dirc);
     }
     Free(src);

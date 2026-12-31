@@ -23,7 +23,7 @@ U0 FAT32Init(CDrv *dv)
 {
   CFAT32Boot br32;
   Bool unlock;
-  I64 cnt,f;
+  I64 cnt,f,c;
   try {
     unlock=DrvLock(dv);
     BlkRead(dv,&br32,dv->drv_offset,1);
@@ -44,7 +44,24 @@ U0 FAT32Init(CDrv *dv)
       dv->data_area=dv->fat2+f+dv->root_blks-2*dv->spc;
       dv->root_clus=1; //In-memory fixed root, never a data cluster.
       dv->file_system_info_sect=0;
+//With mirroring disabled only the selected copy is authoritative.
+      dv->fat_no_mirror=0;
+      if (dv->fat_bits==32 && br32.flags&0x80) {
+        dv->fat_no_mirror=TRUE;
+        if (br32.flags&1) dv->fat1=dv->fat2;
+      }
       DrvFATBlkAlloc(dv);
+      //Check split words before any ordinary sector flush can copy a torn
+      //half over the intact mirror. Leave a disagreement for disk repair.
+      if (dv->fat_bits==12 && dv->fat1!=dv->fat2) {
+        try {
+          for (c=2;c<dv->fat_limit;c++)
+            if (((c+c/2)&511)==511) FATEntryRead(dv,c);
+        } catch {
+          Fs->catch_except=TRUE;
+          dv->fs_type=FSt_UNKNOWN;
+        }
+      }
       Free(dv->fis);
       dv->fis=AMAlloc(BLK_SIZE);
       MemSet(dv->fis,0,BLK_SIZE);
@@ -53,6 +70,12 @@ U0 FAT32Init(CDrv *dv)
         if (0<br32.file_system_info_sect<br32.reserved_sects) {
           dv->file_system_info_sect=dv->drv_offset+br32.file_system_info_sect;
           BlkRead(dv,dv->fis,dv->file_system_info_sect,1);
+//Never overwrite a reserved sector just because the BPB points to it.
+          if (dv->fis->signature1!=0x41615252 || dv->fis->signature2!=0x61417272 ||
+                dv->fis->signature3!=0xAA550000) {
+            dv->file_system_info_sect=0;
+            MemSet(dv->fis,0,BLK_SIZE);
+          }
         }
       }
     }
@@ -315,22 +338,46 @@ Bool FAT32DirFill(CFAT32DirEntry *de,
   return TRUE;
 }
 
+I64 FATReadAhead(CDrv *dv,I64 fast,I64 next)
+{//Two links for each one read. A meeting before end of chain means a loop.
+  if (fast!=INVALID_CLUS) {
+    fast=ClusNumNext(dv,fast,2);
+    if (fast!=INVALID_CLUS && fast==next) throw('Drv');
+  }
+  return fast;
+}
+
 //One sector at a time, including the last (possibly full) sector of a
 //fixed root. Only subdirectories and the FAT32 root can extend a chain.
 class CFATCursor
 {
-  I64 c,blk,left,remaining;
+  I64 c,blk,left,remaining,fast;
   CFAT32DirEntry de[16];
 };
 
 U0 FATDirStart(CDrv *dv,CFATCursor *d,I64 c)
 {
-  d->c=c;
+  d->fast=d->c=c;
   d->blk=Clus2Blk(dv,c);
   d->left=dv->spc;
   if (c==1) d->left=dv->root_blks;
   d->remaining=dv->fat_limit;
   BlkRead(dv,d->de,d->blk,1);
+}
+
+U0 FATDirDots(CDrv *dv,CFAT32DirEntry *buf,I64 first,I64 parent)
+{//Both entries must be in the initial write. The root parent is encoded as zero.
+  CDirEntry de;
+  MemSet(&de,0,sizeof(CDirEntry));
+  de.attr=RS_ATTR_DIR;
+  de.datetime=Now;
+  *de.name='.';
+  de.clus=first;
+  FAT32DirFill(buf,&de,NULL,dv->fat32_local_time_offset);
+  de.name[1]='.';
+  if (parent==dv->root_clus) parent=0;
+  de.clus=parent;
+  FAT32DirFill(&buf[1],&de,NULL,dv->fat32_local_time_offset);
 }
 
 Bool FATDirNext(CDrv *dv,CFATCursor *d,Bool grow=FALSE)
@@ -343,10 +390,14 @@ Bool FATDirNext(CDrv *dv,CFATCursor *d,Bool grow=FALSE)
     if (d->c==1) return FALSE;
     if (--d->remaining<=0) throw('Drv');
     c=ClusNumNext(dv,d->c);
+    d->fast=FATReadAhead(dv,d->fast,c);
     if (c==INVALID_CLUS) {
       if (!grow) return FALSE;
-      c=ClusAlloc(dv,d->c,1);
+//Empty it before it's linked, or a power cut leaves old data in the folder.
+      c=ClusAlloc(dv,0,1);
       BlkWriteZero(dv,Clus2Blk(dv,c),dv->spc);
+      FATEntry(dv,d->c,c);
+      DrvFATBlkClean(dv);
     }
     d->c=c;
     d->blk=Clus2Blk(dv,c);
@@ -356,11 +407,35 @@ Bool FATDirNext(CDrv *dv,CFATCursor *d,Bool grow=FALSE)
   return TRUE;
 }
 
-Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
-	U8 *name,CDirEntry *_res,I64 fuf_flags=0)
+//Two systems on C (docs/UPDATE-SWAP.md): folder System is A, folder SystemB is B. While B
+//runs, the name System in C's root folder means SystemB, for everything that looks a name
+//up: paths, Cd and #include. SystemA always means the real folder System, for the updater.
+//A list of the root folder shows the names as they are on the disk.
+CDrv *slot_dv=NULL;	//The drive with the two systems, NULL if there is only one
+Bool slot_b=FALSE;	//B is the one that runs
+
+U0 SlotUse(U8 drv_let,Bool b)
+{//From here on DRV_LET's System is A, or B.
+  slot_b=b;
+  slot_dv=Let2Drv(drv_let);
+}
+
+U0 SlotName(U8 *dname)
+{//DNAME is looked for in slot_dv's root folder.
+  if (!StrICmp(dname,"SystemA"))
+    StrCpy(dname,"System");
+  else if (slot_b && !StrICmp(dname,"System"))
+    StrCpy(dname,"SystemB");
+}
+
+Bool FATLookup(CDrv *dv,I64 cur_dir_clus,
+        U8 *name,CDirEntry *_res,I64 fuf_flags,I64 *slot)
 {//$LK,"FUF_JUST_DIRS",A="MN:FUF_JUST_DIRS"$, $LK,"FUF_JUST_FILES",A="MN:FUF_JUST_FILES"$
-  Bool res=FALSE,unlock;
+//FAT keeps capitals but doesn't tell them apart: without an exact match, a name with other
+//capitals is the file. _res has the name as it is on the disk.
+  Bool res=FALSE,unlock,other=FALSE;
   CFATCursor d;
+  CDirEntry other_de;
   CFAT32DirEntry *buf=d.de;
   I64 xsum=0,attr,cur_dir_entry;
   U8 dname[CDIR_FILENAME_LEN],ch;
@@ -374,7 +449,9 @@ Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
     PrintErr("Not FAT Drv\n");
   else if (!CFileNameTo(dname,name))
     PrintErr("Invalid FileName: \"%s\".\n",name);
-  else
+  else {
+    if (slot_dv && dv==slot_dv && cur_dir_clus==dv->root_clus)
+      SlotName(dname);
     try {
       unlock=DrvLock(dv);
       FATDirStart(dv,&d,cur_dir_clus);
@@ -394,10 +471,18 @@ Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
 		    !(fuf_flags&FUF_JUST_FILES && attr & RS_ATTR_DIR) &&
 		    FAT32CDirFill(_res,&buf[cur_dir_entry],
 		    dv->fat32_local_time_offset) &&
-		    !StrCmp(dname,_res->name)) {
+		    !StrICmp(dname,_res->name)) {
 		if (dv->root_blks) _res->clus=buf[cur_dir_entry].clus_lo;
-                res=TRUE;
-		goto fff_done;
+                if (slot && (!other || !StrCmp(dname,_res->name)))
+                  *slot=(d.blk-dv->drv_offset)*16+cur_dir_entry;
+		if (!StrCmp(dname,_res->name)) {
+		  res=TRUE;
+		  goto fff_done;
+		}
+		if (!other) {
+		  MemCpy(&other_de,_res,sizeof(CDirEntry));
+		  other=TRUE;
+		}
 	      }
 	    }
 	    MemSet(&long_name,0,sizeof(CDirEntry));
@@ -409,21 +494,33 @@ Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
           cur_dir_entry=0;
         }
       }
-      MemSet(_res,0,sizeof(CDirEntry));
+      if (other) {
+	MemCpy(_res,&other_de,sizeof(CDirEntry));
+	res=TRUE;
+      } else
+	MemSet(_res,0,sizeof(CDirEntry));
 fff_done:
       if (unlock)
 	DrvUnlock(dv);
     } catch
       if (unlock)
 	DrvUnlock(dv);
+  }
   return res;
+}
+
+Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,
+        U8 *name,CDirEntry *_res,I64 fuf_flags=0)
+{
+  return FATLookup(dv,cur_dir_clus,name,_res,fuf_flags,NULL);
 }
 
 U8 *FAT32FileRead(CDrv *dv,U8 *cur_dir,U8 *filename,I64 *_size,I64 *_attr)
 {
   U8 *buf=NULL;
   CDirEntry de;
-  I64 c,blk_cnt,cur_dir_clus;
+  I64 c,blk_cnt,cur_dir_clus,fast,left;
+  Bool unlock=FALSE;
   DrvChk(dv);
   *_size=0;
   *_attr=0;
@@ -431,23 +528,29 @@ U8 *FAT32FileRead(CDrv *dv,U8 *cur_dir,U8 *filename,I64 *_size,I64 *_attr)
     PrintErr("Not FAT Drv\n");
   else
     try {
-      DrvLock(dv);
+      unlock=DrvLock(dv);
       cur_dir_clus=Name2DirClus(dv,cur_dir);
       if (FAT32FileFind(dv,cur_dir_clus,filename,&de,FUF_JUST_FILES)) {
 	blk_cnt=(de.size+BLK_SIZE-1)>>BLK_SIZE_BITS;
-	buf=MAlloc(blk_cnt<<BLK_SIZE_BITS+1);
-	c=de.clus;
-	if (!(0<c<0x0FFFFFF8))
-	  c=0x0FFFFFFF;
-	else
-	  c=ClusBlkRead(dv,buf,c,blk_cnt);
+//Validate before allocating from an untrusted size. Empty files need no cluster.
+        if (blk_cnt>(dv->fat_limit-2)*dv->spc) throw('Drv');
+        fast=c=de.clus;
+        for (left=blk_cnt;left>0;left-=dv->spc) {
+          if (!FATDataClus(dv,c)) throw('Drv');
+          c=ClusNumNext(dv,c);
+          fast=FATReadAhead(dv,fast,c);
+        }
+        buf=MAlloc((blk_cnt<<BLK_SIZE_BITS)+1);
+        if (blk_cnt) ClusBlkRead(dv,buf,de.clus,blk_cnt);
 	buf[de.size]=0; //Terminate
 	*_size=de.size;
 	*_attr=FileAttr(de.name,de.attr);
       }
-      DrvUnlock(dv);
-    } catch
-      DrvUnlock(dv);
+      if (unlock) DrvUnlock(dv);
+    } catch {
+      if (unlock) DrvUnlock(dv);
+      Free(buf);
+    }
   return buf;
 }
 
@@ -467,6 +570,7 @@ U0 FAT32FreeClus(CDrv *dv,I64 c)
 {
   Bool unlock,unlock_break;
   DrvChk(dv);
+  if (dv->fat_no_mirror) return;
   if (dv->fs_type!=FSt_FAT32 || !FATDataClus(dv,c)) return;
   try {
     unlock_break=BreakLock;
@@ -486,11 +590,46 @@ U0 FAT32FreeClus(CDrv *dv,I64 c)
   }
 }
 
+Bool FAT32ShortenClus(CDrv *dv,I64 c,I64 keep)
+{//A file that starts at c keeps its first clusters, the rest is free again. TRUE if there was a rest.
+//First write the smaller size into the file's entry: a power cut in between then leaves a
+//chain that is too long, never a file with a piece missing.
+  I64 next=0;
+  Bool unlock,unlock_break;
+  DrvChk(dv);
+  if (dv->fat_no_mirror || dv->fs_type!=FSt_FAT32 || keep<1) return FALSE;
+  try {
+    unlock_break=BreakLock;
+    unlock=DrvLock(dv);
+    while (--keep && FATDataClus(dv,c))
+      c=FATEntry(dv,c);
+    if (FATDataClus(dv,c)) {
+      next=FATEntry(dv,c);
+      if (FATDataClus(dv,next)) {
+	FATEntry(dv,c,0x0FFFFFFF);
+	DrvFATBlkClean(dv);	//The new end is on the disk before anything is free
+	FAT32FreeClus(dv,next);
+      } else
+	next=0;
+    }
+    if (unlock) DrvUnlock(dv);
+    if (unlock_break) BreakUnlock;
+  } catch {
+    if (unlock) DrvUnlock(dv);
+    if (unlock_break) BreakUnlock;
+  }
+  return next!=0;
+}
+
 I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
 {//Check capacity before touching the chain. Never wrap a contiguous run.
-  I64 start,j,i,found=0,first=0;
+  I64 start,j,i,found=0,first=0,next=0x0FFFFFFF;
+  U32 *chain;
   Bool unlock,unlock_break;
+  if (dv->fat_no_mirror) throw('Drv');
   if (cnt<=0) return 0x0FFFFFFF;
+  if (cnt>dv->fat_limit-2) throw('Drv');
+  chain=MAlloc(cnt*sizeof(U32));
   try {
     unlock_break=BreakLock;
     unlock=DrvLock(dv);
@@ -508,18 +647,22 @@ I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
     if (found<cnt) throw('Drv');
     if (contiguous) start=j-cnt;
     j=start;
-    while (cnt) {
-      if (!FATEntry(dv,j)) {
-        if (!first) first=j;
-        if (c) FATEntry(dv,c,j);
-        c=j;
-        cnt--;
-      }
+    i=0;
+    while (i<cnt) {
+      if (!FATEntry(dv,j))
+        chain[i++]=j;
       if (++j==dv->fat_limit) j=2;
     }
-    FATEntry(dv,c,0x0FFFFFFF);
+    first=chain[0];
+//Backwards, and the old end last. The FAT goes to the disk sector by sector, so
+//the other way round a power cut can leave a link to a cluster that is still free.
+    for (i=cnt-1;i>=0;i--) {
+      FATEntry(dv,chain[i],next);
+      next=chain[i];
+    }
+    if (c) FATEntry(dv,c,first);
     DrvFATBlkClean(dv);
-    dv->fis->most_recently_alloced=c;
+    dv->fis->most_recently_alloced=chain[cnt-1];
     dv->fis->free_clus=-1;
     if (dv->file_system_info_sect)
       BlkWrite(dv,dv->fis,dv->file_system_info_sect,1);
@@ -528,7 +671,9 @@ I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
   } catch {
     if (unlock) DrvUnlock(dv);
     if (unlock_break) BreakUnlock;
+    Free(chain);
   }
+  Free(chain);
   return first;
 }
 
@@ -542,16 +687,42 @@ I64 FAT32AllocContiguousClus(CDrv *dv,I64 cnt)
   return FATReserve(dv,0,cnt,TRUE);
 }
 
-Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
+//During a move each short entry points to the other. Use an impossible
+//creation fraction (valid values are 0..199) and a volume-relative sector.
+//CalicOS normally leaves creation time blank. Modification time stays intact.
+U0 FATMoveMark(CFAT32DirEntry *e,I64 slot)
 {
+  e->CrtTimeTenth=0xE0|(slot&15);
+  e->CrtTime(U32)=slot/16;
+}
+
+Bool FATMoveShared(CDrv *dv,CFAT32DirEntry *e)
+{//Called under the drive lock before deleting, replacing or moving again.
+  CFAT32DirEntry sector[16],*peer;
+  I64 blk=e->CrtTime(U32);
+  if (e->CrtTimeTenth>>4!=14 || blk>=dv->size) return FALSE;
+  BlkRead(dv,sector,dv->drv_offset+blk,1);
+  peer=&sector[e->CrtTimeTenth&15];
+  return *peer->name && *peer->name!=0xE5 && !(peer->attr&RS_ATTR_VOL_ID) &&
+         peer->clus_lo==e->clus_lo && peer->clus_hi==e->clus_hi;
+}
+
+Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool keep=FALSE)
+{//keep: tmpde's clusters belong to a file that exists. Don't free them if this fails.
   CFATCursor d;
   CFAT32DirEntry de[4],*e,sector[16];
   CFAT32DirEntryLong *ld=de;
-  I64 i,j,n,run,blks[4],slots[4],xsum,c,old,alias=0;
-  Bool unlock,unlock_break,end,collision,extend,written=FALSE;
+  I64 i,j,n,run,blks[4],slots[4],xsum,c,old,alias=0,other_blk=0,other_slot=0;
+  Bool unlock,unlock_break,end,collision,extend,written=FALSE,own=FALSE;
   CDirEntry name;
+  if (dv->fat_no_mirror) return FALSE;
   if (!FAT32DirFill(de,tmpde,&n,dv->fat32_local_time_offset))
     throw('File');
+  if (!(tmpde->attr&RS_ATTR_DIR) && tmpde->size>0xFFFFFFFF) {
+    if (!keep) FAT32FreeClus(dv,tmpde->clus);
+    PrintErr("Too large for FAT: 4 GB or more\n");
+    return FALSE;
+  }
   try {
     unlock_break=BreakLock;
     unlock=DrvLock(dv);
@@ -581,10 +752,28 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
               if (xsum!=FATNameXSum(e->name)) MemSet(&name,0,sizeof(CDirEntry));
               if (!(e->attr&RS_ATTR_VOL_ID) &&
                   FAT32CDirFill(&name,e,dv->fat32_local_time_offset) &&
-                  !StrCmp(name.name,tmpde->name)) {
-                //Keep the existing alias, checksum and NT lowercase flags.
-                old=name.clus;
+                  !StrICmp(name.name,tmpde->name)) {
+                if (StrCmp(name.name,tmpde->name)) {
+                  //Other capitals: the same file for FAT, but look for an exact match first.
+                  if (!other_blk) {
+                    other_blk=d.blk;
+                    other_slot=i;
+                  }
+                  goto new_next;
+                }
+new_replace:
+                if (keep) goto new_done; //Never overwrite a racing destination.
+                if ((e->attr^de[n-1].attr)&RS_ATTR_DIR) {//Never a file for a folder, or the reverse
+                  if (!keep && e->clus_lo+e->clus_hi<<16!=tmpde->clus)
+                    FAT32FreeClus(dv,tmpde->clus);
+                  PrintErr("A folder or file of that name is there already\n");
+                  goto new_done;
+                }
+                //Keep the existing name, alias, checksum and NT lowercase flags.
+                old=e->clus_lo+e->clus_hi<<16;
                 if (dv->root_blks) old=e->clus_lo;
+                if (free_old_chain && old!=tmpde->clus && FATMoveShared(dv,e))
+                  free_old_chain=FALSE;
                 e->clus_lo=de[n-1].clus_lo;
                 e->clus_hi=de[n-1].clus_hi;
                 e->size=de[n-1].size;
@@ -596,14 +785,21 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
                 written=TRUE;
                 goto new_done;
               }
+new_next:
               MemSet(&name,0,sizeof(CDirEntry));
             }
           }
         }
       } while (!end && FATDirNext(dv,&d));
+      if (other_blk) {
+        d.blk=other_blk;
+        BlkRead(dv,d.de,d.blk,1);
+        e=&d.de[other_slot];
+        goto new_replace;
+      }
       if (collision) {
         if (n==1 || ++alias>999999) {
-          FAT32FreeClus(dv,tmpde->clus);
+          if (!keep) FAT32FreeClus(dv,tmpde->clus);
           PrintErr("Short name already in use\n");
           goto new_done;
         }
@@ -619,11 +815,14 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
       }
     } while (collision);
     if (run<n) {
+      own=!keep;	//The folder can't grow on a full disk: give the file's room back
       if (!FATDirNext(dv,&d,TRUE)) {
-        FAT32FreeClus(dv,tmpde->clus);
+        own=FALSE;
+        if (!keep) FAT32FreeClus(dv,tmpde->clus);
         PrintErr("FAT root directory full\n");
         goto new_done;
       }
+      own=FALSE;
       extend=TRUE;
       for (i=0;run<n;i++) {
         blks[run]=d.blk;
@@ -633,12 +832,31 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
     //Bytes following a zero entry need not be empty. Move the terminator
     //before making the new slots visible, without growing a full directory.
     if (extend) {
+      //A long name may expose the next sector before its short entry
+      //is written. Hide stale bytes there while the first sector changes.
+      if (blks[0]!=blks[n-1] && *d.de[0].name) {
+        *d.de[0].name=0;
+        BlkWrite(dv,d.de,d.blk,1);
+      }
       i=slots[n-1]+1;
       if (i==16 && FATDirNext(dv,&d)) i=0;
       if (i<16 && *d.de[i].name) {
         *d.de[i].name=0;
         BlkWrite(dv,d.de,d.blk,1);
       }
+    }
+    if (keep && tmpde->clus) {
+      //Mark the source first. A cut before publication leaves just that
+      //name. Once both are visible, either can safely be removed first.
+      i=tmpde->user_data;
+      j=dv->drv_offset+i/16;
+      BlkRead(dv,sector,j,1);
+      e=&sector[i&15];
+      if (FATMoveShared(dv,e)) goto new_done;
+      tmpde->user_data2=(blks[n-1]-dv->drv_offset)*16+slots[n-1];
+      FATMoveMark(e,tmpde->user_data2);
+      BlkWrite(dv,sector,j,1);
+      FATMoveMark(&de[n-1],i);
     }
     i=0;
     while (i<n) {
@@ -655,6 +873,10 @@ new_done:
     if (unlock) DrvUnlock(dv);
     if (unlock_break) BreakUnlock;
   } catch {
+    if (own) {
+      own=FALSE;	//Once: an exception in here runs it again
+      FAT32FreeClus(dv,tmpde->clus);
+    }
     if (unlock) DrvUnlock(dv);
     if (unlock_break) BreakUnlock;
   }
@@ -662,13 +884,14 @@ new_done:
 }
 
 I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
-                     Bool del_dir,Bool print_msg)
-{
+                     Bool del_dir,Bool print_msg,Bool keep=FALSE)
+{//keep: remove only the names. Another entry has the clusters now.
   CFATCursor d;
   CFAT32DirEntry *e,prev[16];
   I64 i,j,res=0,xsum=0,last=0,parts=0;
   Bool unlock_break,unlock;
   CDirEntry name;
+  if (dv->fat_no_mirror) return 0;
   MemSet(&name,0,sizeof(CDirEntry));
   try {
     unlock_break=BreakLock;
@@ -690,7 +913,8 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
           if (*e->name!=0xE5 && *e->name!='.' && !(e->attr&RS_ATTR_VOL_ID) &&
               (del_dir || !(e->attr&RS_ATTR_DIR)) &&
               FAT32CDirFill(&name,e,dv->fat32_local_time_offset) &&
-              FilesFindMatch(name.name,files_find_mask,fuf_flags)) {
+              ((keep && !StrCmp(name.name,files_find_mask)) ||
+               (!keep && FilesFindMatch(name.name,files_find_mask,fuf_flags)))) {
             if (!(e->attr&RS_ATTR_DIR)) res++;
             if (print_msg) "Del %s\n",name.name;
             if (parts>i && last) {
@@ -701,7 +925,7 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
             for (j=0;j<=parts && j<=i;j++) *d.de[i-j].name=0xE5;
             BlkWrite(dv,d.de,d.blk,1);
             if (dv->root_blks) name.clus=e->clus_lo;
-            FAT32FreeClus(dv,name.clus);
+            if (!keep && !FATMoveShared(dv,e)) FAT32FreeClus(dv,name.clus);
           }
           parts=0;
           MemSet(&name,0,sizeof(CDirEntry));
@@ -725,6 +949,7 @@ I64 FAT32FileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
   CDirEntry de;
   I64 c=0,blk_cnt;
   Bool contiguous;
+  if (dv->fat_no_mirror) return 0;
   MemSet(&de,0,sizeof(CDirEntry));
   if (size<0) size=0;
   if (dv->fs_type!=FSt_FAT32)
@@ -750,16 +975,26 @@ I64 FAT32FileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
     else de.clus=0;
     de.attr=attr;
     de.datetime=cdt;
-    if (blk_cnt)
-      ClusBlkWrite(dv,buf,c,blk_cnt);
+    if (blk_cnt) {
+      if (attr&RS_ATTR_DIR && !(attr&RS_ATTR_COMPRESSED))
+        FATDirDots(dv,buf,c,Name2DirClus(dv,cur_dir));
+      try
+        ClusFileWrite(dv,buf,c,size);
+      catch
+        if (de.clus) {//Once: an exception in here runs it again
+          de.clus=0;
+          FAT32FreeClus(dv,c);
+        }
+    }
     if (!FAT32DirNew(dv,cur_dir,&de,TRUE)) return 0;
   }
   return c;
 }
 
 CDirEntry *FAT32FilesFind(U8 *files_find_mask,
-	I64 fuf_flags,CDirEntry *parent=NULL,I64 *_dir_size=NULL)
+	I64 fuf_flags,CDirEntry *parent=NULL,I64 *_dir_size=NULL,I64 first=0)
 {
+  Bool unlock=FALSE;
   CDrv *dv=Fs->cur_dv;
   CFATCursor d;
   CFAT32DirEntry *buf=d.de;
@@ -771,8 +1006,9 @@ CDirEntry *FAT32FilesFind(U8 *files_find_mask,
     throw('FUF');
   try {
     MemSet(&long_name,0,sizeof(CDirEntry));
-    DrvLock(dv);
+    unlock=DrvLock(dv);
     cur_dir_clus=Name2DirClus(dv,Fs->cur_dir);
+    if (!parent) first=cur_dir_clus;
     FATDirStart(dv,&d,cur_dir_clus);
     dir_size+=BLK_SIZE;
     cur_dir_entry=0;
@@ -797,14 +1033,17 @@ CDirEntry *FAT32FilesFind(U8 *files_find_mask,
 		tmpde->next=res;
 		res=tmpde;
 		tmpde->full_name=DirNameAbs(tmpde->name);
-		DrvUnlock(dv);
-		if (Cd(tmpde->name)) {
+		if (unlock) {
+		  unlock=FALSE;
+		  DrvUnlock(dv);
+		}
+		if (!DirOnPath(parent,first,tmpde->clus) && Cd(tmpde->name)) {
 		  tmpde->sub=FAT32FilesFind(files_find_mask,fuf_flags,
-			tmpde,&sub_dir_size);
+			tmpde,&sub_dir_size,first);
 		  tmpde->size=sub_dir_size;
 		  Cd("..");
 		}
-		DrvLock(dv);
+		unlock=DrvLock(dv);
 	      } else {
 		tmpde->full_name=FileNameAbs(tmpde->name);
 		if ((attr&RS_ATTR_DIR || !Bt(&fuf_flags,FUf_JUST_DIRS)) &&
@@ -830,9 +1069,9 @@ CDirEntry *FAT32FilesFind(U8 *files_find_mask,
         dir_size+=BLK_SIZE;
       }
     }
-    DrvUnlock(dv);
+    if (unlock) DrvUnlock(dv);
   } catch
-    DrvUnlock(dv);
+    if (unlock) DrvUnlock(dv);
   if (_dir_size)
     *_dir_size=dir_size;
   return res;
@@ -840,47 +1079,18 @@ CDirEntry *FAT32FilesFind(U8 *files_find_mask,
 
 Bool FAT32MkDir(CDrv *dv,U8 *cur_dir,U8 *name,I64 entry_cnt)
 {
-  I64 c,cur_dir_clus=Name2DirClus(dv,cur_dir),
-//Rough estimate of size
-	size=CeilU64((entry_cnt+2)<<FAT32_ENTRIES_BITS,dv->spc<<BLK_SIZE_BITS);
+  I64 c,size=CeilU64((entry_cnt+2)<<FAT32_ENTRIES_BITS,dv->spc<<BLK_SIZE_BITS);
   U8 *buf=CAlloc(size);
-  CDirEntry d_native;
-  CFAT32DirEntry *dFAT=buf;
-  Bool unlock_break;
-
+  Bool unlock_break=FALSE;
   try {
     unlock_break=BreakLock;
-    c=FileWrite(name,buf,size,0,RS_ATTR_DIR);
-    if (!c) {
-      Free(buf);
-      if (unlock_break) BreakUnlock;
-      return FALSE;
-    }
-    MemSet(&d_native,0,sizeof(CDirEntry));
-    d_native.attr=RS_ATTR_DIR;
-    *d_native.name='.';
-    d_native.name[1]=0;
-    d_native.clus=c;
-    d_native.size=0;
-    d_native.datetime=Now;
-    FAT32DirFill(dFAT,&d_native,NULL,dv->fat32_local_time_offset);
-    dFAT++;
-
-    MemSet(&d_native,0,sizeof(CDirEntry));
-    d_native.attr=RS_ATTR_DIR;
-    *d_native.name='.';
-    d_native.name[1]='.';
-    d_native.name[2]=0;
-    if (cur_dir_clus!=dv->root_clus) d_native.clus=cur_dir_clus;
-    d_native.size=0;
-    d_native.datetime=Now;
-    FAT32DirFill(dFAT,&d_native,NULL,dv->fat32_local_time_offset);
-    ClusWrite(dv,buf,c,1);
+    //A directory named with a compression suffix still needs raw slots.
+    c=FAT32FileWrite(dv,cur_dir,name,buf,size,Now,RS_ATTR_DIR);
+    if (unlock_break) BreakUnlock;
+  } catch {
+    if (unlock_break) BreakUnlock;
     Free(buf);
-    if (unlock_break)
-      BreakUnlock;
-  } catch
-    if (unlock_break)
-      BreakUnlock;
-  return TRUE;
+  }
+  Free(buf);
+  return ToBool(c);
 }

@@ -1,10 +1,22 @@
 Bool DrvLock(CDrv *dv)
 {//Make this task have exclusive access to drv & BlkDev.
+  CBlkDev *bd,*ctrl;
+  Bool acquired;
   DrvChk(dv);
-  BlkDevLock(dv->bd);
+  bd=dv->bd;
+  acquired=BlkDevLock(bd);
   if (!Bt(&dv->locked_flags,DVlf_LOCKED) || dv->owning_task!=Fs) {
     while (LBts(&dv->locked_flags,DVlf_LOCKED))
       Yield;
+    if (dv->dv_signature!=DRV_SIGNATURE_VAL || dv->bd!=bd) {//Unplugged while we waited
+      LBtr(&dv->locked_flags,DVlf_LOCKED);
+      if (acquired) BlkDevUnlock(bd);
+      throw('Drv');
+    }
+//Count only distinct drives. A direct outer BlkDevLock keeps its own release.
+    ctrl=bd;
+    while (ctrl->lock_fwding) ctrl=ctrl->lock_fwding;
+    if (acquired || ctrl->drv_locks) ctrl->drv_locks++;
     dv->owning_task=Fs;
     return TRUE;
   } else
@@ -12,12 +24,17 @@ Bool DrvLock(CDrv *dv)
 }
 
 Bool DrvUnlock(CDrv *dv,Bool rst=FALSE)
-{//Release exclusive lock on access to drv & BlkDev.
-  DrvChk(dv);
+{//Release exclusive lock on access to drv & BlkDev. No exception if it is gone, see BlkDevUnlock.
+  CBlkDev *ctrl;
+  if (!DrvChk(dv,FALSE))
+    return FALSE;
   if (Bt(&dv->locked_flags,DVlf_LOCKED) && dv->owning_task==Fs) {
-    BlkDevUnlock(dv->bd,rst);
+    ctrl=dv->bd;
+    while (ctrl->lock_fwding) ctrl=ctrl->lock_fwding;
     dv->owning_task=NULL;
     LBtr(&dv->locked_flags,DVlf_LOCKED);
+    if (ctrl->owning_task==Fs && ctrl->drv_locks && !--ctrl->drv_locks)
+      BlkDevUnlock(ctrl,rst);
     Yield; //Prevent deadlock
     return TRUE;
   } else
@@ -35,6 +52,20 @@ U0 DrvsRelease()
   }
 }
 
+I64 drv_ids[DRVS_NUM],drv_id_last=0;
+
+public I64 DrvId(U8 drv_let=0)
+{//A number for what is behind a drive letter now, 0 if nothing. When a stick is swapped the
+//letter stays and this changes: compare it before and after asking somebody a question.
+  I64 i;
+  CDrv *dv=Let2Drv(drv_let,FALSE);
+  if (dv)
+    for (i=0;i<DRVS_NUM;i++)
+      if (dv==&blkdev.drvs[i])
+	return drv_ids[i];
+  return 0;
+}
+
 CDrv *DrvMakeFreeSlot(U8 drv_let)
 {//Make a slot free for a new drv, like during $LK,"Mount",A="MN:Mount"$().
 //!!! drv_let is not a $LK,"remapped",A="MN:DrvMap"$ drv.
@@ -45,6 +76,7 @@ CDrv *DrvMakeFreeSlot(U8 drv_let)
   res=&blkdev.drvs[i];
   MemSet(res,0,sizeof(CDrv));
   res->drv_let='A'+i;
+  drv_ids[i]=++drv_id_last;
   return res;
 }
 
@@ -131,11 +163,14 @@ U0 DrvFATBlkSet(CDrv *dv,I64 c,I64 fat_sel=3)
   }
   if (fat_blk_num!=dv->cur_fat_blk_num) {
     DrvFATBlkClean(dv,fat_sel);
-    dv->cur_fat_blk_num=fat_blk_num;
+    //No block's number until the read worked. If it throws, the old block must not pass for the
+    //new one: the next file would get clusters that are in use.
+    dv->cur_fat_blk_num=-1;
     if (fat_sel==3 || !fat_sel)
-      BlkRead(dv,dv->cur_fat_blk,dv->fat1+dv->cur_fat_blk_num,1);
+      BlkRead(dv,dv->cur_fat_blk,dv->fat1+fat_blk_num,1);
     else
-      BlkRead(dv,dv->cur_fat_blk,dv->fat2+dv->cur_fat_blk_num,1);
+      BlkRead(dv,dv->cur_fat_blk,dv->fat2+fat_blk_num,1);
+    dv->cur_fat_blk_num=fat_blk_num;
   }
 }
 
@@ -205,7 +240,7 @@ CDrv *Let2Drv(U8 drv_let=0,Bool except=TRUE)
 
 Bool DrvReadOnlyFS(CDrv *dv)
 {
-  return dv->ext_blocks || dv->hfs_blocks ||
+  return (dv->fs_type==FSt_FAT32 && dv->fat_no_mirror) || dv->ext_blocks || dv->hfs_blocks ||
 	(dv->fs_type&FSG_TYPE_MASK)==FSt_EXFAT;
 }
 
@@ -267,6 +302,13 @@ Bool DrvMap(U8 drv_let,CDrv *dv)
     return FALSE;
 }
 
+U0 CurDirSet(U8 *path)
+{//If allocation throws, a directory context still needs the old pointer to be valid.
+  U8 *copy=StrNew(path);
+  Free(Fs->cur_dir);
+  Fs->cur_dir=copy;
+}
+
 Bool Drv(U8 drv_let)
 {//Change drive.  You can set drive with $LK,"Cd",A="MN:Cd"$() as well.
   CDrv *dv=Let2Drv(drv_let);
@@ -281,8 +323,7 @@ Bool Drv(U8 drv_let)
       BlkDevInit(bd);
   }
   Fs->cur_dv=dv;
-  Free(Fs->cur_dir);
-  Fs->cur_dir=StrNew("/");
+  CurDirSet("/");
   switch (dv->fs_type) {
     case FSt_REDSEA:
     case FSt_ISO9660:

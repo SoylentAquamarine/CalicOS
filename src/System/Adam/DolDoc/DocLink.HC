@@ -54,10 +54,40 @@ public U8 *DocEntryLink(CDoc *doc,CDocEntry *doc_e)
   return NULL;
 }
 
+extern I64 PopUp2(U8 *b1,I64 n1,U8 *b2,I64 n2,U8 *header=NULL,U8 *footer=NULL);
+
+Bool DocUnsaved(CDoc *doc)
+{//Was it changed, and is it different from the file?
+  I64 size,size2=0;
+  U8 *buf,*old;
+  Bool res=TRUE;
+  if (!doc->undo_cnt && !(doc->flags&DOCF_UNDO_DIRTY)) return FALSE;
+  if (doc->filename.name[0]=='A' && doc->filename.name[2]==':') return FALSE;
+  buf=DocSave(doc,&size);
+  if (old=FileRead(doc->filename.name,&size2)) {
+    if (size==size2 && !MemCmp(buf,old,size)) res=FALSE;
+    Free(old);
+  }
+  Free(buf);
+  return res;
+}
+
+I64 DocSaveAsk(CDoc *doc)
+{//1: save. 0: don't. Below 0: go on editing
+  U8 *name=StrLastOcc(doc->filename.name,"/"),*st;
+  I64 res;
+  if (name) name++;
+  else name=doc->filename.name;
+  st=MStrPrint("\n Save the changes in %s?\n",name);
+  res=PopUp2("Save",1,"Don't save",0,st);
+  Free(st);
+  return res;
+}
+
 Bool DocFileEd(I64 _type,U8 *filename,
 	U8 *needle_str,I64 *_num,I64 edf_dof_flags)
 {
-  I64 type=_type,flags=0,old_border_src=Fs->border_src;
+  I64 type=_type,flags=0,old_border_src=Fs->border_src,ask;
   CDocEntry *doc_e;
   CDoc *doc;
   Bool old_silent=Bt(&Fs->display_flags,DISPLAYf_SILENT),
@@ -143,6 +173,8 @@ Bool DocFileEd(I64 _type,U8 *filename,
 	  doc->filename.dirc=DirContextNew(doc->filename.name);
 	else
 	  doc->filename.dirc=NULL;
+	if (wt_keep_fp && !(LK_DOC<=_type<=LK_DOC_LINE)) (*wt_keep_fp)(doc,FALSE);
+dfe_again:
 	if (DocEd(doc,edf_dof_flags|DOF_DONT_HOME)) {
 	  DocLock(doc);
 	  doc_e=doc->cur_entry;
@@ -154,7 +186,12 @@ Bool DocFileEd(I64 _type,U8 *filename,
 	    if (edf_dof_flags&EDF_WAS_WRITE)
 	      res=TRUE;
 	  }
+	} else if (!(LK_DOC<=_type<=LK_DOC_LINE) && DocUnsaved(doc)) {//Closed with X
+	  ask=DocSaveAsk(doc);
+	  if (ask<0) goto dfe_again;
+	  if (ask) DocWrite(doc);
 	}
+	if (wt_keep_fp && !(LK_DOC<=_type<=LK_DOC_LINE)) (*wt_keep_fp)(doc,TRUE);
 	DirContextDel(doc->filename.dirc);
       }
       if (!(LK_DOC<=_type<=LK_DOC_LINE))

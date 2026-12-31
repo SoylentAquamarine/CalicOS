@@ -1,4 +1,4 @@
-//CcFix.HC - checks of five compiler repairs, run in CalicOS by tools/tests/ccfix_vm.py.
+//CcFix.HC - checks of six compiler repairs, run in CalicOS by tools/tests/ccfix_vm.py.
 //Prints "CF ok name" or "CF BAD name ..." and leaves files in C:/Temp for the host.
 
 I64 cf_bad=0;
@@ -120,6 +120,10 @@ U0 CfRefuse(U8 *name,U8 *src)
   ran=ExePrint("%s;7654321;",src);
   "\nCFEND %d\n",ran==7654321;
 }
+//++ and -- need something to step
+CfRefuse("step of !*p","I64 CfS1(I64 *p) {return ++!*p;}");
+CfRefuse("step of -*p","I64 CfS2(I64 *p) {return ++-*p;}");
+CfRefuse("step of &*p","I64 *CfS3(I64 *p) {return --&*p;}");
 CfRefuse("parameter","I64 CfV1(CCf3 s) {return s.b;}");
 CfRefuse("second parameter","I64 CfV2(I64 i,CCf3 s) {return s.b+i;}");
 CfRefuse("extern","extern I64 CfV3(CCf3 s);");
@@ -153,4 +157,17 @@ Load("C:/Temp/CfA1.BIN");
 "CFREF imported function\n";
 Cmp("C:/Temp/CcFixB.HC",,"C:/Temp/CfB.BIN");
 "\nCFEND 0\n";
+
+//--------------------------------------------------------------------- 6. steps and casts
+#include "C:/Temp/CcStep.HC";
+#include "C:/Temp/CcAsm.HC";
+"CF ok registers: R14\n";
+#define CR_REG R14
+#include "C:/Temp/CcReg.HC";
+"CF ok registers: R13\n";
+#define CR_REG R13
+#include "C:/Temp/CcReg.HC";
+"CF ok registers: R12\n";
+#define CR_REG R12
+#include "C:/Temp/CcReg.HC";
 "CF bad %d\n",cf_bad;

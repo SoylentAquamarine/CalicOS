@@ -29,6 +29,7 @@ public _extern C32_EFLAGS U32 c32_eflags;
 public _extern C32_ESI U32 c32_esi;
 
 #help_index "Char/BitMaps"
+extern U8 raw_efi_font[4096]; //8x16, 16 bytes a letter, left dot in bit 7.
 public extern U32 char_bmp_alpha[16],char_bmp_alpha_numeric[16],
 char_bmp_alpha_numeric_no_at[16],	char_bmp_word[16],
 char_bmp_dec_numeric[16],		char_bmp_hex_numeric[16],
@@ -182,6 +183,8 @@ extern CBpt *BptFind(U8 *needle_addr,CTask *haystack_task=NULL,Bool rem=FALSE);
 public extern Bool BptR(U8 *addr,CTask *task=NULL,Bool live=TRUE,Bool rem=TRUE);
 public extern Bool BptS(U8 *addr,CTask *task=NULL,Bool live=TRUE);
 public extern Bool DbgMode(Bool val);
+public extern I64 crash_num,crash_addr;	//The last crash that became an exception
+public extern U8 *crash_rip;
 public extern Bool E(U8 *addr,I64 cnt=512,I64 edf_dof_flags=0);
 public extern Bool EdLite(U8 *filename,I64 num=1,I64 edf_dof_flags=0);
 extern Bool EdLiteFileLine(U8 *fl_file_line,I64 edf_dof_flags=0);
@@ -343,11 +346,16 @@ public extern I64 ClusNumNext(CDrv *dv,I64 c,I64 cnt=1);
 public extern I64 ClusRead(CDrv *dv,U8 *buf,I64 c,I64 cnt);
 public extern I64 ClusWrite(CDrv *dv,U8 *buf,I64 c,I64 cnt);
 extern Bool CopySingle(U8 *f1,U8 *f2); //Just one file
+public extern Bool FileSame(U8 *f1,U8 *f2);
+public extern U8 *FileCaseTmp(U8 *f);
+public extern Bool FileMove(U8 *src,U8 *dst);
+public extern Bool FileUnname(U8 *name);
 public extern U8 Drv2Let(CDrv *dv=NULL);
 public extern CDrv *DrvChk(CDrv *dv,Bool except=TRUE);
 public extern U0 DrvDel(CDrv *dv);
 public extern Bool DrvLock(CDrv *dv);
 public extern CDrv *DrvMakeFreeSlot(U8 drv_let);
+public extern I64 DrvId(U8 drv_let=0);
 public extern U8 *DrvModelNum(U8 drv_let=0);
 public extern U8 DrvNextFreeLet(U8 first_drv_let='C');
 public extern U8 *DrvSerialNum(U8 drv_let=0);
@@ -361,6 +369,7 @@ public extern Bool FATFromName(U8 *dst,U8 *src);
 public extern I64 FATNameXSum(U8 *src);
 public extern Bool DirLongNameFill(CDirEntry *tmpde,CFAT32DirEntryLong *de,I64 *xsum);
 extern U0 FAT32FreeClus(CDrv *dv,I64 c);
+public extern Bool FAT32ShortenClus(CDrv *dv,I64 c,I64 keep);
 public extern CBlkDev *Let2BlkDev(U8 drv_let=0,Bool except=TRUE);
 public extern I64 Let2BlkDevType(U8 drv_let);
 public extern CDrv *Let2Drv(U8 drv_let=0,Bool except=TRUE);
@@ -460,6 +469,8 @@ public extern Bool DiskRead(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt=1);
 public extern U8 *DiskBus(CBlkDev *bd,U8 *model);
 public extern U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type);
 public extern Bool DiskOffline(U8 l,Bool eject=FALSE);
+public extern Bool UsbMaker(I64 vendor);
+public extern U0 UsbNames();
 public extern Bool DrvEnable(U8 drv_let,Bool val);
 
 #help_index "Install;File/Cmd Line (Typically);Cmd Line (Typically);"
@@ -627,6 +638,7 @@ public extern U0 GridInit();
 public extern U0 MsSet(I64 x=I64_MAX,I64 y=I64_MAX,I64 z=I64_MAX,
 	I64 l=I64_MAX,I64 r=I64_MAX);
 public extern CMsStateGlbls ms;
+public extern CPad pads[PAD_MAX];
 public extern CGridGlbls ms_grid;
 public extern CMsHardStateGlbls ms_hard;
 extern CMsHardStateGlbls ms_hard_last;
@@ -681,11 +693,19 @@ public extern U8 *IntEntrySet(I64 irq,
 #help_index "Ring 3"
 public extern CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",
 	I64 cpu=-1,Bool detach=FALSE);
+public extern CR3Proc *R3SpawnFile(U8 *filename,U8 *name=NULL,
+	I64 cpu=-1,Bool detach=FALSE);
 public extern U0 R3Stop(CR3Proc *p);
 public extern I64 R3Wait(CR3Proc *p,I64 ms=0,Bool show=TRUE);
 public extern I64 R3Run(U8 *code,I64 len);
 extern CTask **r3_tbuf;
 extern I64 r3_nx;
+extern I64 (*fp_r3_sys)(CR3Proc *p,I64 *f);
+extern U0 R3Arm(CR3Proc *p);
+extern Bool R3UserOk(CR3Proc *p,I64 buf,I64 len,Bool write=FALSE);
+extern CR3Proc *R3Load(U8 *filename);
+extern I64 R3Here(CR3Proc *p);
+extern U0 R3ProcFree(CR3Proc *p);
 
 #help_index "ScrnCast;Cmd Line (Typically)"
 public extern Bool ScrnCast(Bool val=ON,Bool just_audio=FALSE,

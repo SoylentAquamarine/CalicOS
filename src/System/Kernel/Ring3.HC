@@ -60,6 +60,8 @@ _R3_GO::	//U0 R3Go(CR3Proc *p): into ring 3; returns when the program ends
 	PUSH	RBX
 	PUSH	RSI
 	PUSH	RDI
+	PUSH	R10		//Calico C keeps variables there as well
+	PUSH	R11
 	PUSH	R12
 	PUSH	R13
 	PUSH	R14
@@ -74,9 +76,11 @@ _R3_GO::	//U0 R3Go(CR3Proc *p): into ring 3; returns when the program ends
 	PUSH	U32 0x202
 	PUSH	U32 R3_UC
 	PUSH	U64 CR3Proc.entry[RAX]
-	MOV	ECX,0xC0000100		//Its FS base starts at 0
-	XOR	EAX,EAX
-	XOR	EDX,EDX
+	MOV	RAX,U64 CR3Proc.kstk_top[RAX]	//Its FS base: 0, or its task record
+	MOV	RAX,U64 16[RAX]
+	MOV	RDX,RAX
+	SHR	RDX,32
+	MOV	ECX,0xC0000100
 	DU8	0x0F,0x30;		//WRMSR
 	XOR	RAX,RAX			//Nothing of the kernel's in its registers
 	XOR	RBX,RBX
@@ -99,6 +103,8 @@ _R3_BACK::
 	POP	R14
 	POP	R13
 	POP	R12
+	POP	R11
+	POP	R10
 	POP	RDI
 	POP	RSI
 	POP	RBX
@@ -147,18 +153,79 @@ U0 R3Disarm()
   Gs->tss->rsp0=Gs->tss->st0(U8 *)+MSize(Gs->tss->st0);
 }
 
+I64 R3Page(CR3Proc *p,I64 va)
+{//The page table entry of an address, 0 if the program can't reach it
+  I64 l,e,*t=p->cr3;
+  for (l=39;l>=12;l-=9) {
+    e=t[va>>l&511];
+    if (e&R3_PG_USER!=R3_PG_USER) return 0;	//The kernel's are closed to ring 3
+    t=e&0xFFFFFFFFFF000;
+  }
+  return e;
+}
+
 Bool R3UserOk(CR3Proc *p,I64 buf,I64 len,Bool write=FALSE)
 {//Is every byte of it the program's own memory (and writable by it)? A page that isn't there
 //would be a fault in the kernel.
-  I64 i,need=5;	//Present, ring 3
-  if (write) need=7;
-  if (!(0<=len<=R3_SIZE) || buf<R3_BASE || buf>R3_BASE+R3_SIZE-len)
+  I64 va,need=R3_PG_USER,img=R3_IMG;
+  if (write) need=R3_PG_WRITE;
+  if (!(0<=len<=R3_HEAP_MAX)) return FALSE;
+  if (!(R3_BASE<=buf<=R3_HEAP+R3_HEAP_MAX-len) && !(img<=buf<=img+R3_IMG_MAX-len))
     return FALSE;
   if (len)
-    for (i=(buf-R3_BASE)>>12;i<=(buf-R3_BASE+len-1)>>12;i++)
-      if (p->pt[i]&need!=need)
+    for (va=buf&~0xFFF;va<buf+len;va+=0x1000)
+      if (R3Page(p,va)&need!=need)
 	return FALSE;
   return TRUE;
+}
+
+U8 *R3Block(CR3Proc *p,I64 pages)
+{//Zeroed whole pages, freed with the program
+  U8 *b,**list;
+  if (p->blk_cnt==p->blk_max) {
+    list=CAlloc((p->blk_max+64)*sizeof(U8 *),adam_task);
+    if (p->blks) MemCpy(list,p->blks,p->blk_cnt*sizeof(U8 *));
+    Free(p->blks);
+    p->blks=list;
+    p->blk_max+=64;
+  }
+  b=MAlloc((pages+1)<<12,adam_task);
+  p->blks[p->blk_cnt++]=b;
+  b=(b(I64)+0xFFF)&~0xFFF;
+  MemSet(b,0,pages<<12);
+  return b;
+}
+
+U0 R3Map(CR3Proc *p,I64 va,U8 *mem,I64 pages,I64 flags)
+{//Open whole pages to the program at va
+  I64 l,*t,*e;
+  while (pages-->0) {
+    t=p->cr3;
+    for (l=39;l>12;l-=9) {
+      e=&t[va>>l&511];
+      if (!(*e&1)) *e=R3Block(p,1)(I64)|R3_PG_WRITE;
+      t=*e&0xFFFFFFFFFF000;
+    }
+    t[va>>12&511]=mem(I64)|flags;
+    va+=0x1000;
+    mem+=0x1000;
+  }
+}
+
+I64 R3Mem(CR3Proc *p,I64 size)
+{//More memory for the program: its address there. It gets it all back at its end.
+  I64 pages=(size+0xFFF)>>12,res=R3_HEAP+p->heap;
+  U8 *b;
+  if (!(0<size<=R3_HEAP_MAX-p->heap)) return R3_ENOMEM;
+  try {
+    b=R3Block(p,pages);
+    R3Map(p,res,b,pages,R3_PG_WRITE|r3_nx);
+    p->heap+=pages<<12;
+  } catch {
+    Fs->catch_except=TRUE;
+    res=R3_ENOMEM;
+  }
+  return res;
 }
 
 I64 R3Write(CR3Proc *p,I64 fd,I64 buf,I64 len)
@@ -172,6 +239,13 @@ I64 R3Write(CR3Proc *p,I64 fd,I64 buf,I64 len)
   return len;
 }
 
+U0 R3Tell(CR3Proc *p,U8 *st)
+{//The system's own words in the program's output
+  while (*st && p->out_len<R3_OUT)
+    p->out[p->out_len++]=*st++;
+  p->out[p->out_len]=0;
+}
+
 I64 R3Sys(I64 *f)
 {//f: rax rdx rsi rdi r8 r9 r10 ... as pushed by R3_SYSCALL
   CR3Proc *p=Fs->r3_proc;
@@ -179,12 +253,45 @@ I64 R3Sys(I64 *f)
   p->calls++;
   switch (f[0]) {
     case 1:
-      res=R3Write(p,f[3],f[2],f[1]);
+      if (p->win && fp_r3_sys)
+	res=(*fp_r3_sys)(p,f);
+      else
+	res=R3Write(p,f[3],f[2],f[1]);
+      break;
+    case 24:	//sched_yield
+      Yield;
+      res=0;
+      break;
+    case R3S_MISSING:	//It called a function that its library doesn't have
+      R3Tell(p,"Not there for programs in ring 3 yet: ");
+      if (0<=f[3]<p->tab_len)
+	R3Tell(p,p->tab+f[3]);
+      R3Tell(p,"\n");
+      p->code=R3_NOT_THERE;
+      R3Leave(p);
+    case R3S_FS:
+      if (R3UserOk(p,f[3],sizeof(CTask),TRUE)) {
+	p->kstk_top(I64 *)[2]=f[3];
+	res=0;
+      } else
+	res=R3_EFAULT;
+      break;
+    case R3S_MEM:
+      res=R3Mem(p,f[3]);
       break;
     case 60:
     case 231:	//exit_group
       p->code=f[3];
       R3Leave(p);
+    default:
+      if (p->win && fp_r3_sys)
+	res=(*fp_r3_sys)(p,f);
+      else if (f[0]==R3S_TIME)
+	res=cnts.jiffies;
+      else if (f[0]==R3S_SLEEP) {
+	if (f[3]>0) Sleep(MinI64(f[3],1000));
+	res=0;
+      }
   }
   if (p->stop) {
     p->code=R3_STOPPED;
@@ -424,6 +531,23 @@ R3_IRQ_BACK::
 	IRET
 
 R3_EXC::	//A processor exception in ring 3 (RAX=vector, RBX=stack top): end the program
+	CMP	RAX,13		//CLI and STI do nothing there: its tasks take turns by themselves
+	JNE	@@15
+	MOV	RDX,U64 -40[RBX]
+	MOV	AL,U8 [RDX]
+	CMP	AL,0xFA
+	JE	@@10
+	CMP	AL,0xFB
+	JNE	@@15
+@@10:	INC	U64 -40[RBX]
+	CALL	R3_USERFS
+	POP	RBX
+	POP	RDX
+	POP	RCX
+	POP	RAX
+	ADD	RSP,16
+	IRET
+@@15:	MOV	RAX,U64 32[RSP]
 	XOR	RCX,RCX
 	MOV	RCX,FS:CTask.addr[RCX]
 	MOV	RCX,U64 CTask.r3_proc[RCX]
@@ -484,8 +608,8 @@ U0 R3Init()
   r3_tbuf=CAlloc(R3_TCPUS*1024*sizeof(CTask *),adam_task);
   if (sys_boot_blk==3)
     return;
-  if (kcr3[1]) {
-    "Ring 3: the kernel uses top-level entry 1\n";
+  if (kcr3[1] || kcr3[511]) {
+    "Ring 3: the kernel uses top-level entry 1 or 511\n";
     return;
   }
   r3_cpus=CAlloc(MP_PROCESSORS_NUM*sizeof(CR3Cpu),adam_task);
@@ -498,8 +622,12 @@ U0 R3Init()
 
 U0 R3ProcFree(CR3Proc *p)
 {
+  I64 i;
   Free(p->kstk);
-  Free(p->blk);
+  for (i=0;i<p->blk_cnt;i++)
+    Free(p->blks[i]);
+  Free(p->blks);
+  Free(p->tab);
   Free(p);
 }
 
@@ -510,12 +638,37 @@ U0 R3TaskMain(CR3Proc *p)
   R3CpuInit;
   R3Arm(p);
   R3Go(p);
+  PUSHFD
+  CLI	//A timer tick here could end this task (Kill) with nobody left who knows of p
   R3Disarm;
   Fs->r3_proc=NULL;
   if (p->detached)	//Nobody waits for it: free it here
     R3ProcFree(p);
   else
     p->done=TRUE;
+  POPFD
+}
+
+I64 R3Here(CR3Proc *p)
+{//Run a loaded program in this task, for one with a window. Its result; p is still there. Ctrl-Alt-C
+//ends it: that is an exception in this task, whatever it was doing.
+  p->task=Fs;
+  p->detached=TRUE;	//If this task is ended, TaskDel frees p
+  Fs->r3_proc=p;
+  R3CpuInit;
+  try {
+    R3Arm(p);
+    R3Go(p);
+  } catch {
+    p->code=R3_STOPPED;
+    Fs->catch_except=TRUE;
+  }
+  PUSHFD
+  CLI
+  R3Disarm;
+  Fs->r3_proc=NULL;
+  POPFD
+  return p->code;
 }
 
 U0 R3TaskEnded(CTask *task)
@@ -536,48 +689,175 @@ U0 R3TaskEnded(CTask *task)
   }
 }
 
-CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1,Bool detach=FALSE)
-{//Start len bytes of machine code in ring 3, in a new task. NULL if it can't. R3Wait for its
-//end, unless detached: then it may be gone already, so only compare the result with NULL.
-  CR3Proc *p;
-  I64 *pml4,*pml3,*pml2,*pt,i;
+CR3Proc *R3ProcNew(I64 stk_pages)
+{//A program's address space with nothing but a stack, and what the kernel keeps for it
+  CR3Proc *p=CAlloc(sizeof(CR3Proc),adam_task);
   U8 *pg;
-  if (len<1 || len>0x1000 || !r3_stubs) return NULL;
-  p=CAlloc(sizeof(CR3Proc),adam_task);
-  //All its pages from one block, 4 KB aligned: 4 tables, code, stack, floating point.
-  p->blk=MAlloc((6+R3_STK_PAGES+1)<<12,adam_task);
-  pg=(p->blk+0xFFF)&~0xFFF;
-  MemSet(pg,0,(6+R3_STK_PAGES)<<12);
-  pml4=pg;
-  pml3=pg+0x1000;
-  pml2=pg+0x2000;
-  pt=pg+0x3000;
-  MemCpy(pml4,r3_kcr3(U8 *),0x1000);
-  pml4[1]=pml3(I64)|7;
-  pml3[0]=pml2(I64)|7;
-  pml2[0]=pt(I64)|7;
-  MemCpy(pg+0x4000,code,len);
-  pt[0]=(pg+0x4000)(I64)|5;			//Code: present, ring 3, read-only
-  for (i=0;i<R3_STK_PAGES;i++)
-    pt[511-i]=(pg+(5+i)<<12)(I64)|7|r3_nx;	//Stack: present, writable, ring 3, not code
-  pg+=(5+R3_STK_PAGES)<<12;		//Not open to the program
-  MemCpy(pg+0x800,SYS_FIXED_AREA+offset(CSysFixedArea.init_fpu_mmx),sizeof(CFPU));
-  p->pt=pt;
-  p->kstk=MAlloc(R3_KSTK,adam_task);
-  p->kstk_top=(p->kstk+R3_KSTK-64)&~15;	//Room above it for R3Arm's slots
-  p->kstk_top(I64 *)[2]=0;		//The program's FS base
-  p->kstk_top(I64 *)[4]=pg;		//Its floating-point state
-  p->kstk_top(I64 *)[5]=pg+0x800;	//A clean one
-  p->cr3=pml4;
-  p->ustk=R3_BASE+R3_SIZE;
-  p->entry=R3_BASE;
-  p->fvec=-1;
+  try {
+    p->cr3=R3Block(p,1);
+    MemCpy(p->cr3,r3_kcr3,0x1000);
+    R3Map(p,R3_BASE+R3_SIZE-stk_pages<<12,R3Block(p,stk_pages),stk_pages,R3_PG_WRITE|r3_nx);
+    pg=R3Block(p,1);			//Not open to the program
+    MemCpy(pg+0x800,SYS_FIXED_AREA+offset(CSysFixedArea.init_fpu_mmx),sizeof(CFPU));
+    p->kstk=MAlloc(R3_KSTK,adam_task);
+    p->kstk_top=(p->kstk+R3_KSTK-64)&~15;	//Room above it for R3Arm's slots
+    p->kstk_top(I64 *)[2]=0;		//The program's FS base
+    p->kstk_top(I64 *)[4]=pg;		//Its floating-point state
+    p->kstk_top(I64 *)[5]=pg+0x800;	//A clean one
+    p->ustk=R3_BASE+R3_SIZE;
+    p->fvec=-1;
+  } catch {
+    if (p) {
+      R3ProcFree(p);
+      p=NULL;
+    }
+  }
+  return p;
+}
+
+CR3Proc *R3Start(CR3Proc *p,U8 *name,I64 cpu,Bool detach)
+{
   p->detached=detach;
   Spawn(&R3TaskMain,p,name,cpu);
   if (!detach)
     while (!p->task && !p->done)
       Yield;
   return p;
+}
+
+CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1,Bool detach=FALSE)
+{//Start len bytes of machine code in ring 3, in a new task. NULL if it can't. R3Wait for its
+//end, unless detached: then it may be gone already, so only compare the result with NULL.
+  CR3Proc *p;
+  U8 *pg;
+  if (len<1 || len>0x1000 || !r3_stubs) return NULL;
+  p=R3ProcNew(R3_STK_PAGES);
+  pg=R3Block(p,1);
+  MemCpy(pg,code,len);
+  R3Map(p,R3_BASE,pg,1,R3_PG_USER);	//Read-only
+  p->entry=R3_BASE;
+  return R3Start(p,name,cpu,detach);
+}
+
+Bool R3Patch(CR3Proc *p,U8 *img,I64 len,U8 *src,U8 *end)
+{//The table behind a compiled program: addresses to correct, and where its statements start. The
+//file can hold anything, so nothing outside it or the program's own memory is touched.
+  I64 i,j,type,off,missing=0,at=CeilU64(len,0x1000);
+  U8 *st,*tab=src,*b,*b0,*b1,*m,*m1;
+  p->tab=CAlloc(end-src+1,adam_task);	//For the names of what is missing
+  MemCpy(p->tab,src,end-src);
+  p->tab_len=end-src;
+  m=b0=R3Block(p,R3_START_PAGES);	//Half for its statements, half for missing functions
+  m1=b=b0+R3_START_PAGES<<11;
+  b1=b0+R3_START_PAGES<<12;
+  while (TRUE) {
+    if (src>=end) return FALSE;
+    if (!(type=*src++)) break;
+    if (src+5>end) return FALSE;
+    i=*src(U32 *)++;
+    st=src;
+    while (src<end && *src) src++;
+    if (src++>=end) return FALSE;
+    if (IET_REL_I0<=type<=IET_IMM_I64) {
+      if (*st) {//mov edi,where its name is  mov eax,R3S_MISSING  syscall
+	if (b>b1-24) return FALSE;
+	missing=b-b0+R3_IMG+at;
+	*b++=0xBF;
+	*b(U32 *)++=st-tab;
+	*b++=0xB8;
+	*b(U32 *)++=R3S_MISSING;
+	*b(U16 *)++=0x050F;
+      } else if (!missing)
+	return FALSE;
+      if (type==IET_REL_I32) {
+	if (i+4>len) return FALSE;
+	*(img+i)(U32 *)=missing-(R3_IMG+i)-4;
+      } else if (type==IET_IMM_U32) {
+	if (i+4>len) return FALSE;
+	*(img+i)(U32 *)=missing;
+      } else if (type==IET_IMM_I64) {
+	if (i+8>len) return FALSE;
+	*(img+i)(I64 *)=missing;
+      } else
+	return FALSE;
+    } else if (type==IET_ABS_ADDR64) {
+      if (src+i*4>end) return FALSE;
+      for (j=0;j<i;j++) {
+	off=*src(U32 *)++;
+	if (off+8>len) return FALSE;
+	*(img+off)(I64 *)+=R3_IMG;
+      }
+    } else if (type==IET_ABS_ADDR) {
+      if (src+i*4>end) return FALSE;
+      for (j=0;j<i;j++) {
+	off=*src(U32 *)++;
+	if (off+4>len) return FALSE;
+	*(img+off)(U32 *)+=R3_IMG;
+      }
+    } else if (type==IET_MAIN) {//mov rax,address  call rax
+      if (i>=len || m>m1-24) return FALSE;
+      *m(U16 *)++=0xB848;
+      *m(I64 *)++=R3_IMG+i;
+      *m(U16 *)++=0xD0FF;
+    } else if (!(IET_REL32_EXPORT<=type<=IET_IMM64_EXPORT))
+      return FALSE;
+  }
+  *m(U16 *)++=0xFF31;		//xor edi,edi  mov eax,60  syscall: exit(0)
+  *m++=0xB8;
+  *m(U32 *)++=60;
+  *m(U16 *)++=0x050F;
+  R3Map(p,R3_IMG+at,b0,R3_START_PAGES,R3_PG_USER);
+  p->entry=R3_IMG+at;
+  return TRUE;
+}
+
+CR3Proc *R3Load(U8 *filename)
+{//A program that R3Make compiled, ready to run. NULL if it can't.
+  CR3Proc *p=NULL;
+  CBinFile *bfh;
+  CTask *task;
+  U8 *img;
+  I64 size,len;
+  Bool ok=FALSE;
+  if (!r3_stubs || !(bfh=FileRead(filename,&size))) return NULL;
+  try {
+    if (size>sizeof(CBinFile) && bfh->bin_signature==BIN_SIGNATURE_VAL && bfh->org==INVALID_PTR) {
+      len=bfh->patch_table_offset-sizeof(CBinFile);
+      if (0<len<=size-sizeof(CBinFile) && len<=R3_IMG_MAX/2) {
+	p=R3ProcNew(R3_CSTK_PAGES);
+	img=R3Block(p,(len+0xFFF)>>12);
+	MemCpy(img,bfh(U8 *)+sizeof(CBinFile),len);
+	if (ok=R3Patch(p,img,len,bfh(U8 *)+bfh->patch_table_offset,bfh(U8 *)+size)) {
+	  //Its variables lie between its functions, so it may write here as well
+	  R3Map(p,R3_IMG,img,(len+0xFFF)>>12,R3_PG_WRITE);
+	  task=R3Block(p,(sizeof(CTask)+0xFFF)>>12);
+	  R3Map(p,R3_TASK,task,(sizeof(CTask)+0xFFF)>>12,R3_PG_WRITE|r3_nx);
+	  R3Map(p,R3_DC,R3Block(p,1),1,R3_PG_WRITE|r3_nx);
+	  task->addr=R3_TASK;
+	  task->task_signature=TASK_SIGNATURE_VAL;
+	  task->next_except=task->last_except=R3_TASK+offset(CTask.next_except);
+	  p->kstk_top(I64 *)[2]=R3_TASK;
+	}
+      }
+    }
+  } catch {
+    Fs->catch_except=TRUE;
+    ok=FALSE;
+  }
+  Free(bfh);
+  if (!ok) {
+    if (p) R3ProcFree(p);
+    return NULL;
+  }
+  return p;
+}
+
+CR3Proc *R3SpawnFile(U8 *filename,U8 *name=NULL,I64 cpu=-1,Bool detach=FALSE)
+{//Start a program that R3Make compiled, in ring 3, without a window. The rest is as in R3Spawn.
+  CR3Proc *p=R3Load(filename);
+  if (!p) return NULL;
+  if (!name) name="Ring3";
+  return R3Start(p,name,cpu,detach);
 }
 
 U0 R3Stop(CR3Proc *p)

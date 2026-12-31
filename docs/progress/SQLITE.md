@@ -1,17 +1,86 @@
 # Progress: SQLite in Calico C
 
-Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 11a it needs. Plan: `docs/SQLITE-CALICO-C.md` on that branch.
+Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `docs/SQLITE-CALICO-C.md` on that branch.
 
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 05:08)
+## Now (31 Dec 2026, 01:40)
 
-- **Step 7 of 18 running** (Sonnet): the converter for everything
-- **Then step 8:** the whole translation must compile in CalicOS
-- **No database code exists yet.** The first working `SELECT` comes at step 13
+- **Step 14 of 18 done** and pushed: 116,360 statements from the original's own tests give the same answers
+- **Running** (Sonnet): steps 15 and 16 together: the planner, then damaged files, stops in the middle and full disks
+- Not in `main` yet, and no program to use it with (step 17)
 
 ## Log
+
+**31 Dec, 01:40. Step 14 done: SQL in full.** By the agent's report, 116,360 statements from 762 of the original's 1,211 test files: 6.6 million compared lines, no difference, with and without the internal checks. The translation needed no change.
+- *Repeated by the main session:* the written statements, random ones with another seed, and one deliberate mistake, which was noticed
+- *Not compared:* about 100,000 statements, two thirds of them because of a limit per test file, most others because they need the original's test program
+- *Not noticed at first:* one of 13 deliberate mistakes (a sum past 64 bits). A statement added for it now notices it
+- *Not tested:* large databases, slow statements, a real computer, a full build
+- *Time lost:* about 10 minutes on a 10,000-digit number, and restarts in the middle of a run
+
+**30 Dec, 22:16. Step 13 done: the first SQL.** The parser and planner ran for the first time and gave the original's answers; no rule of the translation had to change. By the agent's report about 530 written statements and up to 1,200 random ones a run are equal in every row, error and file byte, and files go both ways between CalicOS and Linux.
+- *Repeated by the main session* with other numbers: the written statements, 400 random ones, and files made on Linux. 0 differences. One deliberate mistake (a wrong average) also tried
+- *One difference from the original, on purpose:* a statement nested too deeply is refused ("statement is nested too deeply"), from about 150 `UNION ALL` parts. CalicOS's stack is smaller, and without this check the system hung
+- *Left out, with a plain message:* ALTER TABLE and virtual tables. The single-file original doesn't have them with our options either
+- *Not noticed:* 1 of the agent's 10 deliberate mistakes, a wrong estimate in the planner. More planner tests come in step 15
+- *Not tested:* a full build, a real computer, full disks and damaged files through SQL
+- *Time lost:* one 5-minute hang from that small stack, and about five tries to load the compiled file in a test
+
+**30 Dec, 20:00. Step 12 done: the engine.** The translation needed no change. By the agent's report 7 groups of tests, two sets of random numbers, 0 differences; 168 of 174 instructions ran; 10 of 10 deliberate mistakes noticed.
+- *Repeated by the main session* with other numbers, four of the groups: 0 differences in about 80,000 lines, and one deliberate mistake noticed
+- *Not run:* the tests of earlier steps after a small change to a shared helper, a full build, faults such as full memory
+- *Missing:* the notes on this step in the plan. The agent's edit was blocked, because its draft gave final results while the last run was still going
+- *Time lost:* a list in a test that was too short looked like a hang
+
+**30 Dec, 16:12. The seven faults in the file layer were real and are repaired,** by the agent's report (6 hours, with the stronger tests). Each fault was first shown on the old version, then gone on the new one. Not repeated by the main session.
+- *Two tasks at once:* opening the same file gave two separate records of it, and two readers could get each other's bytes. The layer has its own lock now
+- *Stronger tests:* 16 fixed damaged files in every run, and backups of files that change during the copy. All 11 deliberate mistakes are now noticed with both sets of random numbers that had let one through
+- *Not run for these changes:* the full build and start-up checks, and the tests of the basics and the converter
+- *Left:* a task killed in the middle of opening a file leaves some memory behind; a failed first write to an empty file, then a delete, can lose disk space
+
+**30 Dec, 12:31. Step 11 repeated by the main session with other random numbers: 0 differences** in 56,000 result lines, 9 files made on Linux, 48 damaged files, and 20,000 rows at three page sizes.
+- *A weak test found:* one of two deliberate mistakes I tried went unnoticed with my numbers, though the agent's numbers had caught it. The test with damaged files gets fixed cases as well
+- *Not repeated:* the converter's own tests, which need more than the 100 seconds I gave them
+
+**30 Dec, 12:17. A review by Codex found faults in step 10's file layer, which had passed all its tests.** They show when a disk write fails or a task is killed at the wrong moment.
+- *Confirmed in the source:* after a failed write of the directory entry, a second try reports success although the file on disk kept its old length. A rollback journal could come back to life that way
+- *Being checked by the agent:* memory of a killed task still in use, read-only files that accept writes, a delete that fails halfway, two tasks opening one file at once
+- *Two were in CalicOS itself* and are being repaired on main: a failed read of the FAT could lead to clusters in use being given out again, and a `%` in a file name was read as a command
+- *Lesson:* the tests killed the VM and counted differences, but never made a single disk write fail
+
+**30 Dec, 12:17. Step 11 finished, by the agent's report** (2 hours): tables and indexes are stored as the original stores them.
+- *Its tests:* about 80,000 result lines, 9 files made on Linux, 48 damaged files and 20,000 rows at each page size, with no difference from the original; 12 of 12 deliberate mistakes noticed
+- *Slow:* 20,000 rows with pages of 512 bytes take 19 s; with the usual 4096 bytes 4 s
+- *Not tested:* real hardware, disk full, two connections on one file
+
+**30 Dec, 10:02. Step 10 done, checked and pushed; step 11 started.** SQLite reads and writes real database files on CalicOS's FAT disks, and undoes a half-finished change.
+- *By the agent (2 hours):* 0 differences from the original in results, file calls and written bytes, at four page sizes and five journal modes; 30 of 30 real VM kills recovered; 12 of 12 deliberate mistakes noticed
+- *Repeated by me with other random numbers:* files on C: and NVMe, names and locks, 9,378 page commands, 12 journals from the host, 339 simulated stops, errors 28 of 28, 12 VM kills, and the converter's 34,441 cases: 0 differences
+- *Not safe against a power cut:* FAT has no journal, and USB and old IDE disks can't be told to finish writing
+- *Found in CalicOS, not repaired:* a file can't be cut shorter from outside the kernel; `Del` treats a name that starts with `!` as "all except"; making `A.DB` beside `a.db` would damage a FAT folder; `/etc`, `/Logs` and `/0000Boot` have a wrong `..` entry in our images
+- *Slip of mine:* my first test on C: couldn't start, because Git doesn't record the run permission here; repaired for `vm.sh`
+
+
+**30 Dec, 07:47. Step 9, the basics, finished** (66 minutes). Repeated by the main session with another seed: 13,360 cases, 0 differences from the original.
+- *Numbers and printing:* 7,478 number texts and bit patterns, 2,160 printed lines, all the same
+- *Memory:* 2,524 operations the same, nothing left over at the end. Deepest stack 3 KB of 257 KB
+- *The `42|0` bug* is repaired in all 87 places, and the converter refuses that form from now on
+- *Found in the Calico C compiler, not repaired:* a cast or `->` right after `++` or `--` moves the pointer by the wrong distance, and one form crashes the compiler. CalicOS's own source has no such place
+- *Slip found by the main session:* the saved Runtime.HC was older than the converter's. Made again, compiled and loaded
+
+**30 Dec, 06:35. Step 8, all of it compiles, finished** (51 minutes). Repeated by the main session.
+- *110,249 lines of Calico C* in src/System/Sqlite on the branch, all from the converter; running it again gives exactly the same files
+- *Compiling* takes 0.7 s in memory; loading the finished file 0.1 s
+- *Bug found while checking:* two numbers in one printed line came out as `42|0`. In Calico C a cast around `p++` changes how far the pointer moves (4 bytes or 1, not 8). About 87 lines have that form. The converter must avoid it: first task of step 9
+
+**30 Dec, 05:47. Step 7, the converter for everything, finished** (37 minutes).
+- *All 2,087 functions* translate and pass the self-check, one by hand (the local time)
+- *The 166 tables* were compared with the original inside CalicOS: 13,725 values, 0 unexpected differences; repeated by the main session
+- *Two arrays would have been too small* in CalicOS, a memory fault that is hard to find later; the converter now works out the size
+- *It doesn't compile as it is:* three kinds of error, tried by hand in a copy, after that it does. That is step 8
+- *The branch now has the repaired Calico C in it.* `continue` is Calico C 0.7 there, the `&&` warning 0.8
 
 **30 Dec, 05:08. Step 6, the converter part 1, finished** (47 minutes) and repeated by the main session with other random numbers: 34,441 comparisons with the original, 0 differences.
 - *Works:* text, numbers, hashing, bit sets, random numbers, row sets, translated by the converter without any hand-written replacement
@@ -41,7 +110,7 @@ Branch `sqlite/calico-c` (not on GitHub yet). Roadmap item 11b and the part of 1
 - *Estimate:* 18 to 22 runs of the coding agent, then 5 or 6 for the later parts. To be corrected after step 8
 - *Trial:* a small converter got through 1,112 of 2,087 functions. Its output was read, not compiled. The first try silently lost every `!`, `*`, `&` and `~`, so the real one must read its own output back and compare
 - *Largest risk:* one function of 8,839 lines, far larger than anything in CalicOS. A made-up one of that size is tested first, in step 5
-- *Open question for Steve:* load SQLite at every start? Default no: only when a program asks for it
+- *Answered by Steve, 30 Dec:* SQLite is loaded only when a program asks for it, not at every start
 
 **30 Dec, about 01:25. Decision by Steve: translate the original**, bytecode engine included, as `docs/SQLITE-PORT.md` says. The planner and the main session had recommended writing it fresh: about 15,000 to 20,000 lines instead of about 105,000. Consequence: much more work, and the first `SELECT` comes later, but the behaviour is the original's.
 

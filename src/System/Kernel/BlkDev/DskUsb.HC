@@ -39,6 +39,7 @@ class CUsbLHc
   I64 type,bus,pdev,fun,ports,io,next_addr,ncc;
   U8 *op;
   U32 *frames,*async,*periodic,*hcca,*ctl_ed,*bulk_ed,*intr_ed;
+  U32 *e_stop;	//EHCI: where a short packet ends the queue, see EBulk
 };
 
 class CUsbDev
@@ -53,6 +54,8 @@ class CUsbDev
   U8 last[8];
   I64 rpt_key;
   Bool halted,ms_halted,ms_abs; //ms_abs: a tablet (absolute HID pointer), see UsbTabRep
+  Bool pad;	//A game controller, in place of a tablet: see UsbPad.HC
+  I64 ms_len;	//Room for its messages, xHCI. 0: 8 bytes
   Bool dead;	//A disk that stopped answering, see UsbXfer
   Bool gone;	//Unplugged: the entry is free for the next device, see UsbHotPlug
   I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
@@ -68,12 +71,23 @@ class CUsbDev
   Bool tp_on;
   U8 *tp_buf;
   I64 tp_nf,tp_ax,tp_ay,tp_fx,tp_fy,tp_sy;
+  I64 tp_tries;	//LTpAgain
+  F64 tp_time;
+//The last command of a disk, see UsbScsi:
+  I64 left;	//Bytes of its data that never went over the cable
+  I64 residue;	//Bytes the disk itself says it didn't deliver or store
+//The Apple trackpad's other channel, where it is a plain mouse (LTpMouse, DskUsbL.HC):
+  U32 *tb_q,*tb_t;
+  U8 *tb_buf;
+  I64 tb_n,tp_n8;	//Mouse messages so far: from there, and on the touch channel
 };
 
 CXhci *usb_hc=NULL;
 CUsbDev *usb_dev=NULL,*usb_stor=NULL;
 I64 usb_hc_cnt=0,usb_dev_cnt=0,usb_lock=0,usb_lock_n=0;
 CTask *usb_lock_task=NULL; //UsbLock nests: the hot-plug task holds it while a disk it mounts reads
+I64 usb_left=0;		//Bytes the last bulk transfer was short of
+I64 usb_stor_gen=0;	//Goes up when the disk is unplugged, see UsbXfer
 I64 usb_ep_resets=0;	//For the log: how often an endpoint had to be restarted
 U32 usb_ev[4];
 Bool usb_raw=FALSE; //During boot: print straight to the screen
@@ -139,7 +153,7 @@ Bool XWait(U8 *p,I64 off,I64 mask,I64 want,F64 secs)
 U0 RingInit(CUsbRing *r)
 {
   U32 *l;
-  r->trb=CAllocAligned(USB_TRBS*16,64);
+  r->trb=CAllocAligned(USB_TRBS*16,1024); //A ring may not cross a 64 KiB boundary
   r->idx=0;
   r->cyc=1;
   l=r->trb+(USB_TRBS-1)*4;
@@ -253,7 +267,8 @@ U0 UsbIntrQue(CUsbDev *d)
 
 U0 UsbMsQue(CUsbDev *d)
 {
-  RingPut(&d->ms,(d->ctl+192)(I64)&0xFFFFFFFF,(d->ctl+192)(I64)>>32,8,
+  if (!d->ms_len) d->ms_len=8;
+  RingPut(&d->ms,(d->ctl+192)(I64)&0xFFFFFFFF,(d->ctl+192)(I64)>>32,d->ms_len,
 	1<<10|1<<5);
   XWr(d->hc->db,d->slot*4,d->dci_ms);
 }
@@ -433,12 +448,27 @@ U0 UsbTabRep(U8 *r,I64 n)
   MsSet(x*GR_WIDTH/(usb_tab.x_max+1),y*GR_HEIGHT/(usb_tab.y_max+1),z,b&1,(b>>1)&1);
 }
 
+#include "UsbPad"
+
+U0 UsbAbsRep(CUsbDev *d,U8 *r,I64 n)
+{
+  if (d->pad) PadIn(d,r,n);
+  else UsbTabRep(r,n);
+}
+
 Bool UsbTabSetup(CUsbDev *d,Bool (*ctl)(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf))
-{//Read and parse a tablet's HID report descriptor. FALSE: not a pointer we understand.
+{//Read and parse a HID report descriptor: a game controller's, or else a tablet's. FALSE: neither.
   U8 *b=CAlloc(512);
+  I64 n=256;
   Bool res=FALSE;
-  if ((*ctl)(d,0x81,6,0x2200,d->ms_iface,256,b))
-    res=UsbTabParse(b,256);
+  if ((*ctl)(d,0x81,6,0x2100,d->ms_iface,9,b)) {//Its length. What lies after it isn't ours
+    n=b[7]|b[8]<<8;
+    if (!n || n>512) n=512;
+  }
+  if ((*ctl)(d,0x81,6,0x2200,d->ms_iface,n,b)) {
+    d->pad=PadSetup(d,b,n,ctl);
+    res=d->pad || UsbTabParse(b,n);
+  }
   Free(b);
   return res;
 }
@@ -455,20 +485,20 @@ U0 UsbIntrEvt(CXhci *h,U32 *ev)
 	UsbKbdRep(d,d->ctl+128);
 	UsbIntrQue(d);
       } else
-	d->halted=TRUE; //UsbPoll resets it
+	d->halted=1+(cc==6); //UsbPoll resets it. 2: a stall
       return;
     }
     if (d->dci_ms && d->dci_ms==dci) {
       if (cc==1 || cc==13) {
 	if (d->ms_abs)
-	  UsbTabRep(d->ctl+192,8-ev[2]&0xFFFFFF);
+	  UsbAbsRep(d,d->ctl+192,d->ms_len-ev[2]&0xFFFFFF);
 	else
 	  UsbMsRep(d->ctl+192,8-ev[2]&0xFFFFFF);
 	UsbMsQue(d);
       } else {
 	if (!d->ms_halted && usb_ep_resets<8)
 	  UsbLog("USB port %d: mouse transfer error, code %d\n",d->port+1,cc);
-	d->ms_halted=TRUE;
+	d->ms_halted=1+(cc==6);
       }
       return;
     }
@@ -522,23 +552,28 @@ Bool UsbPause(F64 end,I64 *_n)
 
 Bool usb_l_timeout=FALSE; //Set by the EHCI/OHCI/UHCI waits, read by LBulk
 
-Bool EvtWait(CXhci *h,I64 type,I64 slot,I64 dci,F64 secs)
-{//Wait for one event. Keyboard reports that arrive meanwhile are handled.
+Bool EvtWait(CXhci *h,I64 type,I64 slot,I64 dci,F64 secs,I64 first,I64 last,
+	I64 port=-1)
+{//Wait for the event of a TRB from first to last. Keyboard reports that arrive meanwhile are
+//handled. The late answer to something given up earlier is dropped: it isn't this one's.
+//port: the root port the device is on. Nothing more comes from there once it is unplugged.
   I64 n=secs*10000;
   F64 end=UsbWaitEnd(secs);
   U32 *e;
-  I64 ty;
+  I64 ty,a;
   while (n-->0) {
     while (e=EvtNext(h)) {
       MemCpy(usb_ev,e,16);
       EvtPop(h);
       ty=usb_ev[3]>>10&63;
-      if (ty==type && (type==33 ||
+      a=usb_ev[0]|usb_ev[1]<<32;
+      if (ty==type && first<=a<=last && (type==33 ||
 	    (usb_ev[3]>>24==slot && usb_ev[3]>>16&31==dci)))
 	return TRUE;
       if (ty==32)
 	UsbIntrEvt(h,usb_ev);
     }
+    if (port>=0 && !(XRd(h->op,0x400+port*0x10)&1)) break;
     if (!UsbPause(end,&n)) break;
   }
   return FALSE;
@@ -546,9 +581,10 @@ Bool EvtWait(CXhci *h,I64 type,I64 slot,I64 dci,F64 secs)
 
 I64 XCmd(CXhci *h,I64 d0,I64 d1,I64 d2,I64 d3)
 {//Returns the completion code, -1 on timeout.
+  I64 a=(h->cmd.trb+h->cmd.idx*4)(I64);
   RingPut(&h->cmd,d0,d1,d2,d3);
   XWr(h->db,0,0);
-  if (!EvtWait(h,33,0,0,2.0)) {
+  if (!EvtWait(h,33,0,0,2.0,a,a)) {
     UsbLog("USB command %d timeout\n",d3>>10&63);
     return -1;
   }
@@ -567,11 +603,20 @@ U0 UsbEpReset(CUsbDev *d,I64 dci,CUsbRing *r)
     UsbLog("USB port %d: endpoint %d restarted, reset %d, dequeue %d\n",d->port+1,dci,a,b);
 }
 
+U0 XEpSkip(CUsbDev *d,I64 dci,CUsbRing *r)
+{//A transfer that timed out is still on the ring: stop the endpoint and move its ring past it,
+//or the next transfer queues behind it and every one after that times out too.
+  CXhci *h=d->hc;
+  XCmd(h,0,0,0,15<<10|dci<<16|d->slot<<24); //Stop Endpoint
+  XCmd(h,(r->trb+r->idx*4)(I64)&0xFFFFFFFF|r->cyc,
+	(r->trb+r->idx*4)(I64)>>32,0,16<<10|dci<<16|d->slot<<24); //Set TR Dequeue Pointer
+}
+
 Bool XUsbCtl(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf)
 {//xHCI control transfer on endpoint 0. len<=512.
   CXhci *h=d->hc;
   U8 *b=d->ctl+512;
-  I64 trt=0,dir=0,sdir=1<<16,cc;
+  I64 trt=0,dir=0,sdir=1<<16,cc,first,last;
   if (len) {
     if (rt&0x80) {
       trt=3;
@@ -583,16 +628,20 @@ Bool XUsbCtl(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf)
     }
   }
   RingRoom(&d->ep0,3);
+  first=(d->ep0.trb+d->ep0.idx*4)(I64);
   RingPut(&d->ep0,rt|req<<8|val<<16,idx|len<<16,8,1<<6|2<<10|trt<<16);
   if (len)
     RingPut(&d->ep0,b(I64)&0xFFFFFFFF,b(I64)>>32,len,3<<10|dir);
+  last=(d->ep0.trb+d->ep0.idx*4)(I64);
   RingPut(&d->ep0,0,0,0,4<<10|1<<5|sdir);
   XWr(h->db,d->slot*4,1);
-  if (!EvtWait(h,32,d->slot,1,3.0))
+  if (!EvtWait(h,32,d->slot,1,3.0,first,last,d->port)) {
+    XEpSkip(d,1,&d->ep0);
     return FALSE;
+  }
   cc=usb_ev[2]>>24;
-  if (cc!=1 && cc!=13) {
-    if (cc==6) UsbEpReset(d,1,&d->ep0);
+  if (cc!=1 && cc!=13) {//Not only a stall stops the endpoint: babble and lost packets do too
+    UsbEpReset(d,1,&d->ep0);
     return FALSE;
   }
   if (len && rt&0x80)
@@ -660,11 +709,11 @@ Bool XhciInit(CXhci *h)
     return FALSE;
   }
   XWr(h->op,0x38,h->slots);
-  h->dcbaa=CAllocAligned(2048,64);
+  h->dcbaa=CAllocAligned(2048,4096); //This, the next and the contexts: within one page
   v=XRd(h->cap,8);
   n=(v>>27&31)|(v>>21&31)<<5;
   if (n) {
-    sp=CAllocAligned(n*8,64);
+    sp=CAllocAligned(n*8,4096);
     for (i=0;i<n;i++)
       sp[i]=CAllocAligned(4096,4096)(I64);
     h->dcbaa[0]=sp(I64);
@@ -672,7 +721,7 @@ Bool XhciInit(CXhci *h)
   XWr64(h->op,0x30,h->dcbaa(I64));
   RingInit(&h->cmd);
   XWr64(h->op,0x18,h->cmd.trb(I64)|1);
-  h->evt=CAllocAligned(USB_TRBS*16,64);
+  h->evt=CAllocAligned(USB_TRBS*16,1024);
   h->evt_idx=0;
   h->evt_cyc=1;
   h->erst=CAllocAligned(64,64);
@@ -764,6 +813,8 @@ Bool UsbCfgEps(CUsbDev *d,U8 *c,I64 len)
 	  d->dci_intr=dci; r=&d->intr;
 	} else {
 	  d->dci_ms=dci; r=&d->ms;
+	  if (d->ms_abs) d->ms_len=ClampI64(mps,8,64);
+	  else d->ms_len=8;
 	}
 	typ=7; RingInit(r);
 	e=UsbCtx(d,dci); e[2]=r->trb(I64)&0xFFFFFFFF|1;
@@ -808,34 +859,32 @@ Bool XUsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
 {
   CXhci *h=d->hc;
   CUsbRing *r=&d->bout;
-  I64 dci=d->dci_out,cc;
+  I64 dci=d->dci_out,cc,a;
   if (in) {
     r=&d->bin;
     dci=d->dci_in;
   }
+  a=(r->trb+r->idx*4)(I64);
   RingPut(r,buf(I64)&0xFFFFFFFF,buf(I64)>>32,len,1<<10|1<<5);
   XWr(h->db,d->slot*4,dci);
-  if (!EvtWait(h,32,d->slot,dci,3.0)) {
-//The transfer is still on the ring: stop the endpoint and move its ring past it, or the next
-//transfer queues behind it and every one after that times out too.
+  if (!EvtWait(h,32,d->slot,dci,3.0,a,a,d->port)) {
     UsbLog("USB bulk timeout\n");
-    XCmd(h,0,0,0,15<<10|dci<<16|d->slot<<24); //Stop Endpoint
-    XCmd(h,(r->trb+r->idx*4)(I64)&0xFFFFFFFF|r->cyc,
-	  (r->trb+r->idx*4)(I64)>>32,0,16<<10|dci<<16|d->slot<<24); //Set TR Dequeue Pointer
+    XEpSkip(d,dci,r);
     d->timeouts++;
     return FALSE;
   }
   d->timeouts=0;
   cc=usb_ev[2]>>24;
-  if (cc==1 || cc==13)
+  if (cc==1 || cc==13) {
+    usb_left=usb_ev[2]&0xFFFFFF;
     return TRUE;
-  if (cc==6) {//Stall: clear it on both sides
-    UsbEpReset(d,dci,r);
-    if (in)
-      XUsbCtl(d,2,1,0,d->ep_in,0,NULL);
-    else
-      XUsbCtl(d,2,1,0,d->ep_out,0,NULL);
   }
+//A stall, babble or lost packets: the endpoint stands still. Clear it on both sides.
+  UsbEpReset(d,dci,r);
+  if (in)
+    XUsbCtl(d,2,1,0,d->ep_in,0,NULL);
+  else
+    XUsbCtl(d,2,1,0,d->ep_out,0,NULL);
   return FALSE;
 }
 
@@ -849,14 +898,57 @@ Bool UsbCtl(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf)
 }
 
 Bool UsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
-{//Bulk transfer, any controller. len<=64 KiB.
+{//Bulk transfer, any controller. len<=64 KiB. A short one is no error: see usb_left.
+  usb_left=0;
   if (d->lhc)
     return LBulk(d,in,buf,len);
   return XUsbBulk(d,in,buf,len);
 }
 
+U0 XStorRenew(CUsbDev *d)
+{//Both bulk endpoints of a disk from the start: packets count from 0 again on our side too.
+//Only taking an endpoint out and putting it back does that when it isn't halted.
+  U32 *ic=d->in_ctx,*e;
+  I64 i,m=1<<d->dci_in|1<<d->dci_out,dci=d->dci_in,a;
+  CUsbRing *r=&d->bin;
+  for (i=0;i<2;i++) {
+    XCmd(d->hc,0,0,0,15<<10|dci<<16|d->slot<<24); //Stop Endpoint
+    a=(r->trb+r->idx*4)(I64);
+    e=UsbCtx(d,dci);
+    e[2]=a&0xFFFFFFFF|r->cyc;
+    e[3]=a>>32;
+    dci=d->dci_out;
+    r=&d->bout;
+  }
+  ic[0]=m;
+  ic[1]=m|1;
+  if (XCmd(d->hc,d->in_ctx(I64)&0xFFFFFFFF,d->in_ctx(I64)>>32,0,
+	12<<10|d->slot<<24)!=1)		//Configure Endpoint
+    UsbLog("USB disk: endpoints not renewed\n");
+  ic[0]=0;
+}
+
+U0 UsbStorReset(CUsbDev *d)
+{//The disk and we no longer agree where in a command we are: "reset recovery" of the bulk-only
+//transport. Without it a disk may refuse every command from here on.
+  if (d->hc && !(XRd(d->hc->op,0x400+d->port*0x10)&1))
+    return;				//Unplugged: nobody there to answer
+  UsbLog("USB disk: transport reset\n");
+  if (!UsbCtl(d,0x21,0xFF,0,d->iface,0,NULL))
+    return;
+  if (d->lhc) {
+    LHaltClear(d,TRUE);
+    LHaltClear(d,FALSE);
+  } else {
+    XUsbCtl(d,2,1,0,d->ep_in,0,NULL);
+    XUsbCtl(d,2,1,0,d->ep_out,0,NULL);
+    XStorRenew(d);
+  }
+}
+
 Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in)
-{//One bulk-only transport command. Data goes through d->buf (64 KiB).
+{//One bulk-only transport command. Data goes through d->buf (64 KiB). TRUE: the disk says it
+//went well. Whether all of the data came is in d->left and d->residue.
   U8 *c=d->ctl,*w=d->ctl+64;
   U32 *cw=c,*ww=w;
   MemSet(c,0,128);
@@ -866,13 +958,31 @@ Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in)
   if (in) c[12]=0x80;
   c[14]=cl;
   MemCpy(c+15,cdb,cl);
+  d->left=0;
+  d->residue=0;
   if (!UsbBulk(d,FALSE,c,31))
-    return FALSE;
-  if (len && !UsbBulk(d,in,d->buf,len) && d->timeouts)
-    return FALSE; //A stall still sends the CSW; a timeout doesn't
-  if (!UsbBulk(d,TRUE,w,13) && (d->timeouts || !UsbBulk(d,TRUE,w,13)))
-    return FALSE;
-  return ww[0]==0x53425355 && ww[1]==d->tag && !w[12];
+    goto us_reset;
+  if (len) {
+    if (UsbBulk(d,in,d->buf,len))
+      d->left=usb_left;
+    else {
+      d->left=len;
+      if (d->timeouts) goto us_reset; //A stall still sends the CSW; a timeout doesn't
+    }
+  }
+  if (!UsbBulk(d,TRUE,w,13)) {
+    if (d->timeouts || !UsbBulk(d,TRUE,w,13)) goto us_reset;
+  } else if (usb_left==13) {//Some disks send an empty packet first
+    if (!UsbBulk(d,TRUE,w,13)) goto us_reset;
+  }
+//All 13 bytes, for this command, and not "phase error" (2)
+  if (usb_left || ww[0]!=0x53425355 || ww[1]!=d->tag || w[12]>1)
+    goto us_reset;
+  d->residue=ww[2];
+  return !w[12];
+us_reset:
+  UsbStorReset(d);
+  return FALSE;
 }
 
 I64 UsbBE32(U8 *p)
@@ -884,7 +994,10 @@ Bool UsbStorInit(CUsbDev *d)
 {
   U8 cdb[16];
   I64 i;
-  d->buf=CAllocAligned(65536,65536);
+  if (d->lhc)
+    d->buf=LAlloc(65536,65536);
+  else
+    d->buf=CAllocAligned(65536,65536);
   MemSet(cdb,0,16);
   cdb[0]=0x12; cdb[4]=36; //INQUIRY
   MemSet(d->model,0,25);
@@ -902,11 +1015,15 @@ Bool UsbStorInit(CUsbDev *d)
   }
   MemSet(cdb,0,16);
   cdb[0]=0x25; //READ CAPACITY(10)
-  if (!UsbScsi(d,cdb,10,8,TRUE) && !UsbScsi(d,cdb,10,8,TRUE)) {
+  if ((!UsbScsi(d,cdb,10,8,TRUE) || d->left) && (!UsbScsi(d,cdb,10,8,TRUE) || d->left)) {
     UsbLog("USB disk: no capacity\n");
     return FALSE;
   }
   d->blks=UsbBE32(d->buf)+1;
+  if (UsbBE32(d->buf)==0xFFFFFFFF) {//Our commands can't reach further, and its end is unknown
+    UsbLog("USB disk: over 2 TB, unsupported\n");
+    return FALSE;
+  }
   if (UsbBE32(d->buf+4)!=BLK_SIZE) {
     UsbLog("USB disk: block size %d unsupported\n",UsbBE32(d->buf+4));
     return FALSE;
@@ -917,13 +1034,20 @@ Bool UsbStorInit(CUsbDev *d)
 
 public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
 {//Block transport for the USB disk. Called under the BlkDev lock.
-  CUsbDev *d=usb_stor;
+  CUsbDev *d;
   U8 cdb[16];
-  I64 n,tries;
+  I64 n,tries,gen=usb_stor_gen;
   Bool res=TRUE;
-  if (!d || d->dead || blk<0 || cnt<0 || blk+cnt>d->blks)
+  if (!usb_stor)
     return FALSE;
   UsbLock;
+//While we waited for the lock the disk may have been pulled out and another put in: this
+//block isn't for that one.
+  d=usb_stor;
+  if (gen!=usb_stor_gen || !d || d->dead || blk<0 || cnt<0 || blk+cnt>d->blks) {
+    UsbUnlock;
+    return FALSE;
+  }
   while (cnt>0) {
     n=cnt;
     if (n>128) n=128;
@@ -936,9 +1060,11 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     cdb[2]=blk>>24; cdb[3]=blk>>16; cdb[4]=blk>>8; cdb[5]=blk;
     cdb[7]=n>>8; cdb[8]=n;
     tries=3;
-    while (!UsbScsi(d,cdb,10,n<<BLK_SIZE_BITS,!wr))
+//Less data than asked for is an error, also when the disk calls it a success: the rest of
+//d->buf is still from an earlier read.
+    while (!UsbScsi(d,cdb,10,n<<BLK_SIZE_BITS,!wr) || d->left || d->residue)
       if (!--tries || d->timeouts>=2) {
-	UsbLog("USB disk I/O error at %d\n",blk);
+	UsbLog("USB disk I/O error at %d (missing %d, disk says %d)\n",blk,d->left,d->residue);
 	if (d->timeouts || ++d->io_errs>=3) {
 //Not answering, or failing every time (a pulled stick on EHCI/OHCI gives errors, not
 //timeouts): give up on it, so each read fails at once instead of trying and logging again.
@@ -958,6 +1084,28 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
 xf_done:
   UsbUnlock;
   return res;
+}
+
+U0 UsbSlotFree(CUsbDev *d)
+{//An xHCI device is gone, or never worked: give back its slot (there are few) and its memory.
+//If the controller doesn't confirm, the memory stays its own: it may still write there.
+  PadGone(d);
+  CXhci *h=d->hc;
+  I64 cc=XCmd(h,0,0,0,10<<10|d->slot<<24); //Disable Slot
+  if (cc!=1) {
+    UsbLog("USB port %d: slot %d not given back, code %d\n",d->port+1,d->slot,cc);
+    return;
+  }
+  h->dcbaa[d->slot]=0;
+  Free(d->in_ctx);   d->in_ctx=NULL;
+  Free(d->out_ctx);  d->out_ctx=NULL;
+  Free(d->ctl);      d->ctl=NULL;
+  Free(d->buf);      d->buf=NULL;
+  Free(d->ep0.trb);  d->ep0.trb=NULL;
+  Free(d->bin.trb);  d->bin.trb=NULL;
+  Free(d->bout.trb); d->bout.trb=NULL;
+  Free(d->intr.trb); d->intr.trb=NULL;
+  Free(d->ms.trb);   d->ms.trb=NULL;
 }
 
 I64 XHubSetup(CUsbDev *d)
@@ -1043,9 +1191,9 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
   d->x_tier=tier;
   d->x_tt_slot=tt_slot;
   d->x_tt_port=tt_port;
-  d->in_ctx=CAllocAligned(33*h->csz,64);
-  d->out_ctx=CAllocAligned(32*h->csz,64);
-  d->ctl=CAllocAligned(1024,64);
+  d->in_ctx=CAllocAligned(33*h->csz,4096);
+  d->out_ctx=CAllocAligned(32*h->csz,4096);
+  d->ctl=CAllocAligned(1024,1024);
   h->dcbaa[d->slot]=d->out_ctx(I64);
   RingInit(&d->ep0);
   switch (speed) {
@@ -1068,12 +1216,12 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
   if (XCmd(h,d->in_ctx(I64)&0xFFFFFFFF,d->in_ctx(I64)>>32,0,
 	11<<10|d->slot<<24)!=1) {
     UsbLog("USB port %d: address failed\n",port+1);
-    return FALSE;
+    goto ua_fail;
   }
   Busy(10000);
   if (!UsbCtl(d,0x80,6,0x100,0,8,desc)) {
     UsbLog("USB port %d: no descriptor\n",port+1);
-    return FALSE;
+    goto ua_fail;
   }
   if (speed<3 && desc[7] && desc[7]!=mps) {//Full speed: fix EP0 size
     mps=desc[7];
@@ -1085,17 +1233,17 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
   }
   UsbLog("USB port %d: class %d, EP0 %d bytes\n",port+1,desc[4],desc[7]);
   hub=desc[4]==9;
-  if (!UsbCtl(d,0x80,6,0x200,0,9,desc)) return FALSE;
+  if (!UsbCtl(d,0x80,6,0x200,0,9,desc)) goto ua_fail;
   len=desc[2]|desc[3]<<8;
   if (len>512) len=512;
-  if (!UsbCtl(d,0x80,6,0x200,0,len,desc)) return FALSE;
+  if (!UsbCtl(d,0x80,6,0x200,0,len,desc)) goto ua_fail;
   d->cfg=desc[5];
   if (hub) {
     if (tier>=5 || speed>3) {	//The route has room for 5 hubs
       UsbLog("USB port %d: a USB 3 hub, or more than 5 hubs deep: not supported yet\n",port+1);
-      return FALSE;
+      goto ua_fail;
     }
-    if (!(i=XHubSetup(d))) return FALSE;
+    if (!(i=XHubSetup(d))) goto ua_fail;
     d->gone=FALSE;
     if (!reuse) usb_dev_cnt++;
     len=i;
@@ -1112,10 +1260,10 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
   }
   if (!UsbCfgEps(d,desc,len)) {
     UsbLog("USB port %d: not a disk, keyboard or mouse\n",port+1);
-    return FALSE;
+    goto ua_fail;
   }
   UsbLog("USB port %d: kind %d, set config\n",port+1,d->kind);
-  if (!UsbCtl(d,0,9,d->cfg,0,0,NULL)) return FALSE;
+  if (!UsbCtl(d,0,9,d->cfg,0,0,NULL)) goto ua_fail;
   d->gone=FALSE;
   if (!reuse) usb_dev_cnt++;
   if (d->dci_intr) {
@@ -1125,7 +1273,7 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
     UsbIntrQue(d);
   }
   if (d->dci_ms && d->ms_abs && !UsbTabSetup(d,&UsbCtl)) {
-    UsbLog("USB port %d: HID device, not a pointer we know\n",port+1);
+    UsbLog("USB port %d: HID device, not a pointer or game controller we know\n",port+1);
     d->dci_ms=0;
   }
   if (d->dci_ms) {
@@ -1133,7 +1281,9 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
       UsbLog("USB port %d: mouse refused boot protocol\n",port+1);
     if (!UsbCtl(d,0x21,0x0A,0,d->ms_iface,0,NULL))
       UsbLog("USB port %d: mouse refused set idle\n",port+1);
-    if (d->ms_abs)
+    if (d->pad)
+      UsbLog("USB game controller on port %d\n",port+1);
+    else if (d->ms_abs)
       UsbLog("USB tablet on port %d\n",port+1);
     else
       UsbLog("USB mouse on port %d\n",port+1);
@@ -1144,11 +1294,22 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
       usb_stor=d;
   }
   return TRUE;
+ua_fail:
+  UsbSlotFree(d);
+  return FALSE;
+}
+
+U0 UsbStallClear(CUsbDev *d,I64 dci)
+{//A keyboard or mouse that stalled goes on stalling until it is told to stop. If it doesn't
+//even answer that three times, leave it: each time takes seconds.
+  if (d->timeouts<3 && !XUsbCtl(d,2,1,0,dci>>1|0x80,0,NULL))
+    d->timeouts++;
 }
 
 public U0 UsbPoll()
 {//Called often from KbdMsHndlr: keyboard reports and key repeat.
   I64 i;
+  Bool stall;
   U32 *e;
   CXhci *h;
   CUsbDev *d;
@@ -1165,13 +1326,17 @@ public U0 UsbPoll()
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
     if (d->dci_intr && d->halted) {
+      stall=d->halted==2;
       d->halted=FALSE;
       UsbEpReset(d,d->dci_intr,&d->intr);
+      if (stall) UsbStallClear(d,d->dci_intr);
       UsbIntrQue(d);
     }
     if (d->dci_ms && d->ms_halted) {
+      stall=d->ms_halted==2;
       d->ms_halted=FALSE;
       UsbEpReset(d,d->dci_ms,&d->ms);
+      if (stall) UsbStallClear(d,d->dci_ms);
       UsbMsQue(d);
     }
     if (d->dci_intr && d->rpt_key && tS>d->rpt_time) {
@@ -1225,8 +1390,13 @@ CDrv *UsbDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)
   dv->size=size;
   dv->prt_num=num;
   dv->dv_signature=DRV_SIGNATURE_VAL;
-  UsbXfer(&br,offset,1,FALSE);
-  if (pt==MBR_PT_REDSEA || br.signature==MBR_PT_REDSEA) {
+  if (!UsbXfer(&br,offset,1,FALSE)) {
+    dv->dv_signature=0;
+    UsbLog("USB %C: its first block can't be read, not mounted\n",l);
+    return NULL;
+  }
+  no_warn pt;	//What is on it counts, not the type: Fmt to FAT32 leaves that alone
+  if (br.signature==MBR_PT_REDSEA) {
     dv->fs_type=FSt_REDSEA;
     RedSeaInit(dv);
   } else {
@@ -1262,8 +1432,9 @@ I64 UsbMountStor(U8 l)
   bd->bd_signature=BD_SIGNATURE_VAL;
   if (!l) return 0;
   if (FATBits(&mbr,blks)) {
+    if (!UsbDrvAdd(bd,l,0,blks,0,0))
+      return 0;
     usb_let=l;
-    UsbDrvAdd(bd,l,0,blks,0,0);
     return 1;
   }
   for (i=0;mbr.signature==0xAA55 && i<4 && l;i++) {
@@ -1273,9 +1444,10 @@ I64 UsbMountStor(U8 l)
 	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
 	  mbr.p[i].offset+mbr.p[i].size<=blks) {
-      UsbDrvAdd(bd,l,mbr.p[i].offset,mbr.p[i].size,i,pt);
-      res++;
-      l=NVKNextLet(l+1);
+      if (UsbDrvAdd(bd,l,mbr.p[i].offset,mbr.p[i].size,i,pt)) {
+	res++;
+	l=NVKNextLet(l+1);
+      }
     }
   }
   res+=ExtMountDisk(bd,&mbr,res);
@@ -1307,19 +1479,31 @@ U0 UsbUnmount()
   usb_let=0;
 }
 
+_extern BIOS_SLOT_FLAGS U8 bios_slot_flags;
+
+I64 SlotFlags()
+{//What the loader chose (docs/UPDATE-SWAP.md): 8 the second system runs, 16 as a try.
+//UEFI uses the second handoff word. KStart16 saves the same bits from BL.
+  U32 *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
+	46*sizeof(CMemE820);
+  if (f[0]!='TEFI') return bios_slot_flags;
+  return f[1]&24;
+}
+
 Bool UsbIsBoot()
 {//Is drive C the disk this kernel was loaded from? Its Kernel.BIN.C must have the compile
 //time of the kernel that runs now, as in BootDVDProbe. Two copies of one build look the same.
   CDrv *dv=&blkdev.drvs['C'-'A'];
   CDirEntry de;
-  U8 *buf;
+  U8 *buf,*name="Kernel.BIN.C";
   Bool res=FALSE;
+  if (SlotFlags&8) name="KernelB.BIN.C";
   if (dv->dv_signature!=DRV_SIGNATURE_VAL || dv->fs_type!=FSt_FAT32)
     return FALSE;
   buf=MAlloc(DVD_BLK_SIZE);
   MemSet(&de,0,sizeof(CDirEntry));
   try {
-    if (FAT32FileFind(dv,dv->root_clus,"Kernel.BIN.C",&de,FUF_JUST_FILES)) {
+    if (FAT32FileFind(dv,dv->root_clus,name,&de,FUF_JUST_FILES)) {
       Free(de.full_name);
       if (de.size>=DVD_BLK_SIZE) {	//A .C file is in one piece
 	BlkRead(dv,buf,Clus2Blk(dv,de.clus),DVD_BLK_SIZE>>BLK_SIZE_BITS);
@@ -1338,11 +1522,28 @@ is mounted in turn until UsbIsBoot says yes: another disk's system files would b
 version than this kernel, which ends in crashes that make no sense (HP, 30 Dec 2026).
 If none fits, the first disk is used, as before.*/
   CUsbDev *first=usb_stor,*d;
+  CDrv *dv=&blkdev.drvs['C'-'A'];
+  CDirEntry de;
+  Bool system=FALSE;
   I64 i,n=0,res=UsbMountStor('C');
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
     if (d->kind==USBK_STOR && !d->gone && d!=first)
       n++;
+  }
+  if (first && !n && res && dv->fs_type==FSt_FAT32 && dv->fat_bits==32) {
+    try {
+      if (FAT32FileFind(dv,dv->root_clus,"System",&de,FUF_JUST_DIRS)) {
+        Free(de.full_name);
+        system=TRUE;
+      }
+    } catch
+      Fs->catch_except=TRUE;
+    if (!system) {
+      UsbUnmount;
+      usb_stor=first;
+      return UsbMountStor(NVKNextLet('L'));
+    }
   }
   if (!first || !n || UsbIsBoot)
     return res;
@@ -1369,6 +1570,7 @@ I64 UsbMount2()
 //The stick boots us, so it is C (and D) unless a disk already is.
   if (blkdev.drvs['C'-'A'].dv_signature==DRV_SIGNATURE_VAL)
     return UsbMountStor(NVKNextLet('L'));
+//An ordinary data stick must leave C available to the internal disk.
   return UsbMountBoot;
 }
 
@@ -1384,12 +1586,39 @@ U0 UsbGone(CXhci *h,I64 port)
       d->dci_intr=0; //UsbPoll and UsbIntrEvt leave it alone now
       d->dci_ms=0;
       d->rpt_key=0;
-      XCmd(h,0,0,0,10<<10|d->slot<<24); //Disable Slot
-      h->dcbaa[d->slot]=0;
-      if (d==usb_stor)
+      if (d==usb_stor) {
+	usb_stor_gen++;
 	UsbUnmount;
+      }
+      UsbSlotFree(d);
     }
   }
+}
+
+U0 UsbQuiet(CXhci *h,I64 port)
+{//Before the devices on a port are removed: whoever is busy with the disk there gets an error
+//at once and lets go of it, instead of finding its drive gone halfway. UsbLock is held once.
+  I64 i;
+  CUsbDev *d;
+  CBlkDev *bd;
+  F64 end=tS+5;
+  Bool stor=FALSE;
+  for (i=0;i<usb_dev_cnt;i++) {
+    d=&usb_dev[i];
+    if (!d->gone && d->hc==h && d->port==port) {
+      d->dead=TRUE;
+      if (d==usb_stor) stor=TRUE;
+    }
+  }
+  if (!stor) return;
+  UsbUnlock;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    bd=&blkdev.blkdevs[i];
+    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer)
+      while (Bt(&bd->locked_flags,BDlf_LOCKED) && tS<end)
+	Sleep(1);
+  }
+  UsbLock;
 }
 
 public U0 UsbHotPlug()
@@ -1415,7 +1644,9 @@ public U0 UsbHotPlug()
 	}
 	if (here) {//Also when it is back already: a quick swap is one change
 	  UsbLog("USB port %d: unplugged\n",p+1);
+	  UsbQuiet(h,p);
 	  UsbGone(h,p);
+	  v=XRd(h->op,off);
 	}
 	if (v&1) {
 	  UsbLog("USB port %d: plugged in\n",p+1);
@@ -1470,9 +1701,52 @@ public U8 *UsbLogTxt()
   return usb_log;
 }
 
+public Bool UsbMaker(I64 vendor)
+{//Is a device of this maker attached? (Not yet for those on xHCI: their numbers aren't kept.)
+  I64 i;
+  for (i=0;i<usb_dev_cnt;i++)
+    if (!usb_dev[i].gone && usb_dev[i].id>>16==vendor) return TRUE;
+  return FALSE;
+}
+
 public I64 UsbLet()
 {//Drive letter of the USB stick's first partition, 0 if none.
   return usb_let;
+}
+
+public U0 UsbNames()
+{//What is attached, in plain words. UsbRep has the numbers.
+  I64 i,n=0;
+  CUsbDev *d;
+  U8 *st;
+  for (i=0;i<usb_dev_cnt;i++) {
+    d=&usb_dev[i];
+    if (!d->gone) {
+      n++;
+      switch (d->kind) {
+	case USBK_STOR:
+	  st=MStrUtil(d->model,SUF_REM_LEADING|SUF_REM_TRAILING|SUF_SINGLE_SPACE);
+	  if (*st) Print("  %s: stick or disk, %d MB",st,d->blks*BLK_SIZE/1000000);
+	  else Print("  Stick or disk, %d MB",d->blks*BLK_SIZE/1000000);
+	  Free(st);
+	  break;
+	case USBK_KBD:
+	  if (d->dci_ms || d->ms_iface) Print("  Keyboard, with a mouse or touchpad");
+	  else Print("  Keyboard");
+	  break;
+	case USBK_MS:
+	  if (d->pad) Print("  Game controller");
+	  else if (d->ms_abs) Print("  Tablet or touch screen");
+	  else Print("  Mouse");
+	  break;
+	default:
+	  Print("  Something CalicOS can't use yet");
+      }
+      if (d->dead) Print(" (doesn't answer)");
+      Print("\n");
+    }
+  }
+  if (!n) Print("  None\n");
 }
 
 public U0 UsbRep()

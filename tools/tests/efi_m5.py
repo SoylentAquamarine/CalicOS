@@ -11,8 +11,8 @@ The Calico C side: HandTest.HC, the loader's own LdrKernel.HC and LdrMap.HC with
 firmware answers, compiled in CalicOS and run under OVMF. Both get the same file of cases
 (kernels, memory maps, refused allocations) and must leave the same bytes.
 
-Then both real loaders start under OVMF. The map the Calico C loader used is read from its
-memory and given to the C side. Exit 0: all passed.
+Then both real loaders start under OVMF, and the kernel stops at its first instruction. The map
+the Calico C loader used is read from its memory and given to the C side. Exit 0: all passed.
 """
 import argparse
 from pathlib import Path
@@ -29,7 +29,7 @@ sys.path.insert(0, str(ROOT))
 from tools import check_kernel  # noqa: E402
 from tools.check_pe import check  # noqa: E402
 from tools.tests import efi_m4  # noqa: E402
-from tools.tests.efi_vm import DIR, FW, compile_jobs, run  # noqa: E402
+from tools.tests.efi_vm import FW, compile_jobs, run  # noqa: E402
 
 WORK = ROOT / "build/vm/efi-m5"
 UEFI = ROOT / "tools/uefi"
@@ -596,18 +596,18 @@ def judge(report, name, case, c, ours):
 
 
 def build(image):
-    """Compile in CalicOS. Take the C loader and the kernel from the image."""
+    """Compile the Calico C files in CalicOS and the C loader here. The kernel is the image's."""
     here = Path(__file__).parent / "uefi"
-    jobs = [("calico", DIR + "Loader.HC", "efi_main"), ("hand", "::/Temp/HandTest.HC", "efi_main"),
+    jobs = [("calico", "::/Temp/LdrText.HC", "efi_main"), ("hand", "::/Temp/HandTest.HC", "efi_main"),
             ("mock", "::/Temp/MockFw.HC", "EFI_MAIN")]
-    done = compile_jobs(image, WORK, jobs, [(here / n, f"::/Temp/{n}")
-                                            for n in ("HandTest.HC", "MockFw.HC")])
+    done = compile_jobs(image, WORK, jobs, efi_m4.text_loader() +
+                        [(here / n, f"::/Temp/{n}") for n in ("HandTest.HC", "MockFw.HC")])
     for name, (code, log) in done.items():
         if code != 0:
             sys.exit(f"{name} did not compile ({code}): {log[-1500:]}")
         print("ok   compile", name, "-", check((WORK / f"{name}.EFI").read_bytes()), flush=True)
-    for name, target in (("EFI/BOOT/BOOTX64.EFI", "c.EFI"), ("Kernel.BIN.C", "kernel.bin")):
-        run("mcopy", "-n", "-o", "-i", f"{image}@@{efi_m4.ESP}", f"::/{name}", WORK / target)
+    efi_m4.c_loader(WORK / "c.EFI")
+    run("mcopy", "-n", "-o", "-i", f"{image}@@{efi_m4.ESP}", "::/Kernel.BIN.C", WORK / "kernel.bin")
 
 
 def run_calico(wanted):
@@ -658,34 +658,34 @@ def live(program, report):
             continue
         bad = efi_m4.compare(name, case, [c], [ours]) + efi_m4.expect(name, case, [ours])
         staged = name == "live-staged"
-        if (not c.get("low")) or not ours.get("copy"):
+        if not c.get("low") or not ours.get("state"):
             report(name, bad + ["nothing to read from memory"])
             continue
-        # The C loader's kernel in place against our copy. Their maps differ a little. The
-        # computer set the "accessed" bit of the three segments the C loader used on its way.
-        copy = bytearray(ours["copy"])
-        for selector in (0x20, 0x30, 0x60):
-            copy[1056+selector+5] |= 1
-        at = [i for i in range(max(len(copy), len(c["low"]))) if c["low"][i:i+1] != copy[i:i+1]
+        # Both kernels where they run, stopped at their first instruction. The maps differ a little.
+        kernel, mine, state = disks.kernels[b"N" if ours["handoff"][1] else b"K"], ours["low"], ours["state"]
+        at = [i for i in range(len(mine)) if c["low"][i] != mine[i]
               and not 64 <= i < INFO and not PHYS <= i < PHYS + 8]
         if at:
             bad.append(f"the kernel in memory differs outside the memory tables, at {at[:9]}")
-        if (ours["at"] != 0x7C00) != staged or staged and not 0x1000000 <= ours["at"] < 1 << 32:
-            bad.append(f"the kernel was read to {ours['at']:#x}")
+        if state["staged"] != staged or (state["kernel_at"] != 0x7C00) != staged:
+            bad.append(f"the kernel was read to {state['kernel_at']:#x}")
         # The very map our loader used, through the C loader's functions.
-        kernel = disks.kernels[b"N" if ours["handoff"][1] else b"K"]
-        again = Case(kernel, (ours["stride"], ours["map"]), ours["handoff"][0],
-                     low=NOT_FOUND if staged else 0, high_at=ours["at"])
+        again = Case(kernel, (state["map_stride"], ours["map"]), ours["handoff"][0],
+                     low=NOT_FOUND if staged else 0, high_at=state["kernel_at"])
         again.info = ours["handoff"][2]
         r = run_c(program, {name: again}, "live")[name]
-        if r["fail"] or r["kernel"] != ours["copy"]:
+        want = bytearray(r.get("kernel", b""))
+        # The computer set the "accessed" bit of the three segments used on the way.
+        for selector in (0x20, 0x30, 0x60) if want else ():
+            want[1056+selector+5] |= 1
+        if r["fail"] or want != mine:
             bad.append(f"C's result for the same map differs {r['fail']}")
-        elif r["entry"] != ours["entry"]:
-            bad.append(f"entry: C {r['entry']:#x}, Calico C {ours['entry']:#x}")
+        elif r["entry"] != state["entry"]:
+            bad.append(f"entry: C {r['entry']:#x}, Calico C {state['entry']:#x}")
         else:
-            entries = len(ours["map"]) // ours["stride"]
-            name += (f" - {entries} map entries of {ours['stride']} bytes, {r['ranges']} ranges, kernel "
-                     f"read to {ours['at']:#x}")
+            entries = len(ours["map"]) // state["map_stride"]
+            name += (f" - {entries} map entries of {state['map_stride']} bytes, {r['ranges']} ranges, "
+                     f"kernel read to {state['kernel_at']:#x}")
         report(name, bad)
 
 
@@ -698,6 +698,7 @@ def main():
     args = parser.parse_args()
     if args.again + args.host + bool(args.image) != 1:
         parser.error("give an image, --again or --host")
+    efi_m4.need_clang()
     efi_m4.WORK = WORK
     if args.image:
         shutil.rmtree(WORK, ignore_errors=True)

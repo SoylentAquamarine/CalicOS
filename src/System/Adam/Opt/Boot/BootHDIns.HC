@@ -26,7 +26,7 @@ public U0 BootHDIns(U8 drv_let=0)
       throw;
     dv=Fs->cur_dv;
     MakeAll;
-    switch (Let2BlkDevType(dv->drv_let)) {
+    switch (dv->bd->type) { //Callback disks can occupy ISO letters.
       case BDT_RAM:
       case BDT_ATA:
       case 6:	//BDT_NVME (defined in the kernel, not visible here): CalicOS's AHCI, NVMe and USB disks (Kernel/BlkDev/DskBlkDev.HC)
