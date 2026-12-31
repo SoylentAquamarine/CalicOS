@@ -274,11 +274,19 @@ Bool DirLongNameFill(CDirEntry *tmpde,CFAT32DirEntryLong *de,I64 *xsum)
     if (!(tmpde->name[i]=ptr[fat_long_name_map[i%13]])) return TRUE; //0xFFFF filler follows
     if (i%13==12) return TRUE;
   }
-  if (ptr[fat_long_name_map[i%13]]) {//Too long for CDirEntry: use the short name
+  if (ptr[fat_long_name_map[i%13]] || ptr[fat_long_name_map[i%13]+1]) {//Too long for CDirEntry: use the short name
     MemSet(tmpde,0,sizeof(CDirEntry));
     *xsum=-1;
     return FALSE;
   }
+  return TRUE;
+}
+
+Bool FATNameSafe(U8 *st)
+{//A name from the disk. "/" and ".." would lead to another folder, "~" to Home, and Cd drops
+//spaces at both ends: deleting such a folder would delete another one.
+  if (!FileNameChk(st) || !StrCmp(st,".") || !StrCmp(st,"..") || !StrCmp(st,"~") || *st==CH_SPACE ||
+	st[StrLen(st)-1]==CH_SPACE) return FALSE;
   return TRUE;
 }
 
@@ -287,10 +295,12 @@ Bool FAT32CDirFill(CDirEntry *tmpde,
 {
   Bool res,ext=FALSE;
   U8 *ptr;
+  if (*tmpde->name && !FATNameSafe(tmpde->name)) MemSet(tmpde->name,0,CDIR_FILENAME_LEN); //Use the short one
   if (*tmpde->name)
     res=TRUE;
   else {
     res=FATFromName(tmpde->name,de->name);
+    if (!StrCmp(tmpde->name,"~")) StrCpy(tmpde->name,"(tilde) ~"); //9 letters: no other file's short name
     //Windows, Linux and mtools keep an all-lowercase short name ("etc", "readme.txt") as
     //capitals plus a flag: 0x08 lowercase name, 0x10 lowercase extension.
     if (de->NTres&0x18)
@@ -923,7 +933,8 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
 {//keep: remove only the names. Another entry has the clusters now.
   CFATCursor d;
   CFAT32DirEntry *e,prev[16];
-  I64 i,j,res=0,xsum=0,sum=0,last=0,parts=0;
+  CFAT32DirEntryLong *le;
+  I64 i,j,k,res=0,xsum=0,sum=0,last=0,last2=0,parts=0,all=0;
   Bool unlock_break,unlock;
   CDirEntry name;
   if (dv->fat_no_mirror) return 0;
@@ -937,15 +948,20 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
         e=&d.de[i];
         if (!*e->name) goto del_done;
         if (*e->name!=0xE5 && (e->attr&RS_ATTR_LONG_NAME_MASK)==RS_ATTR_LONG_NAME) {
-          if (*e->name&0x40) {
+//Also of a long name we can't show: its parts go too. They count only if none is missing.
+          le=e;
+          if (le->ord&0x40) {
+            parts=1;
+            all=le->ord&0x3F;
+            sum=le->xsum;
+          } else if (parts && le->xsum==sum && le->ord==all-parts)
+            parts++;
+          else
             parts=0;
-            sum=e(CFAT32DirEntryLong *)->xsum;	//Also of a long name we can't show: its parts go too
-          }
-          parts++;
           DirLongNameFill(&name,e,&xsum);
         } else {
           if (xsum!=FATNameXSum(e->name)) MemSet(&name,0,sizeof(CDirEntry));
-          if (sum!=FATNameXSum(e->name)) parts=0;
+          if (parts!=all || parts>20 || sum!=FATNameXSum(e->name)) parts=0;
           if (*e->name!=0xE5 && *e->name!='.' && !(e->attr&RS_ATTR_VOL_ID) &&
               (del_dir || !(e->attr&RS_ATTR_DIR)) &&
               FAT32CDirFill(&name,e,dv->fat32_local_time_offset) &&
@@ -953,9 +969,15 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
                (!keep && FilesFindMatch(name.name,files_find_mask,fuf_flags)))) {
             if (!(e->attr&RS_ATTR_DIR)) res++;
             if (print_msg) "Del %s\n",name.name;
-            if (parts>i && last) {
+            k=parts-i;	//So many lie in the sectors before: 20 parts can reach over two
+            if (k>16 && last2) {
+              BlkRead(dv,prev,last2,1);
+              for (j=1;j<=k-16;j++) *prev[16-j].name=0xE5;
+              BlkWrite(dv,prev,last2,1);
+            }
+            if (k>0 && last) {
               BlkRead(dv,prev,last,1);
-              for (j=1;j<=parts-i && j<=16;j++) *prev[16-j].name=0xE5;
+              for (j=1;j<=k && j<=16;j++) *prev[16-j].name=0xE5;
               BlkWrite(dv,prev,last,1);
             }
             for (j=0;j<=parts && j<=i;j++) *d.de[i-j].name=0xE5;
@@ -967,6 +989,7 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
           MemSet(&name,0,sizeof(CDirEntry));
         }
       }
+      last2=last;
       last=d.blk;
     } while (FATDirNext(dv,&d));
 del_done:
@@ -1027,6 +1050,11 @@ I64 FAT32FileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
   return c;
 }
 
+Bool FATDots(U8 *name)
+{//The folder itself or the one above, not one called ".git"
+  return !StrCmp(name,".") || !StrCmp(name,"..");
+}
+
 CDirEntry *FAT32FilesFind(U8 *files_find_mask,
 	I64 fuf_flags,CDirEntry *parent=NULL,I64 *_dir_size=NULL,I64 first=0)
 {
@@ -1065,7 +1093,7 @@ CDirEntry *FAT32FilesFind(U8 *files_find_mask,
 	      if (dv->root_blks) tmpde->clus=buf[cur_dir_entry].clus_lo;
               tmpde->parent=parent;
 	      if (Bt(&fuf_flags,FUf_RECURSE) && attr&RS_ATTR_DIR &&
-		    *tmpde->name!='.') {
+		    !FATDots(tmpde->name)) {
 		tmpde->next=res;
 		res=tmpde;
 		tmpde->full_name=DirNameAbs(tmpde->name);
@@ -1084,7 +1112,7 @@ CDirEntry *FAT32FilesFind(U8 *files_find_mask,
 		tmpde->full_name=FileNameAbs(tmpde->name);
 		if ((attr&RS_ATTR_DIR || !Bt(&fuf_flags,FUf_JUST_DIRS)) &&
 		      !(Bt(&fuf_flags,FUf_RECURSE) &&
-		      *tmpde->name=='.' && attr&RS_ATTR_DIR) &&
+		      FATDots(tmpde->name) && attr&RS_ATTR_DIR) &&
 		      FilesFindMatch(tmpde->full_name,files_find_mask,
 		      fuf_flags)) {
 		  tmpde->next=res;
