@@ -157,9 +157,18 @@ U64i LdrSlotLoad(U64i mode)
   l->inf.mode|=LDRm_LAYOUT;
   // The kernel believes the handoff's flags only next to LDR_SIG. Without it
   // it would take A's folder for B's kernel, and that mix crashes.
-  if (!l->inf.sig)
+  if (!l->inf.sig) {
     why=L"no picture handoff";
-  else if (LdrSlotFind(&s)) {
+    // B can't run then. Nor may A, if an update has begun to overwrite it.
+    if (LdrSlotFind(&s)) {
+      which=SlotChoose(s.left,s.right,s.serial);
+      p=s.left;
+      if (which==SR_RIGHT)
+        p=s.right;
+      if ((which==SR_LEFT || which==SR_RIGHT) && !SlotKnown(p,SR_A))
+        LdrFail(L"No picture for B, and A is not a whole system",which);
+    }
+  } else if (LdrSlotFind(&s)) {
     l->inf.mode|=LDRm_SLOT_OK;
     which=SlotChoose(s.left,s.right,s.serial);
     plan=SlotBoot(s.left,s.right,s.serial);

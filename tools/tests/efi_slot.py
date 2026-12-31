@@ -98,6 +98,7 @@ CASES = {
     "a-bad-b-known": Case(A_KNOWN_B, "B", "falling back to B", bad_a=True),
     "a-bad-b-retired": Case(step(A_KNOWN_B, sr.DROP), "", "kernel too short", bad_a=True),
     "a-bad-safe": Case(A_KNOWN_B, "B", "falling back to B", key="3", bad_a=True),
+    "no-picture-retired": Case(RETIRED, "", "No picture for B, and A is not a whole system"),
     "legacy": Case(ZERO, "A", "legacy"),
     "a": Case(A, "A", "settled"),
     "b": Case(B, "B", "settled", trynew=True),
@@ -207,6 +208,8 @@ class Vm(m4.Vm):
                 "-monitor", "stdio",
                 "-drive", f"if=pflash,format=raw,readonly=on,file={m4.FW}/OVMF_CODE.4m.fd",
                 "-drive", f"if=pflash,format=raw,file={fd}"]
+        if name == "no-picture-retired":
+            args += ["-vga", "none"]
         for i, path in enumerate(drives):
             ro = name == "readonly"
             args += ["-drive", f"id=d{i},if=none,format=qcow2,file={path}" +
