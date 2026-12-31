@@ -1,4 +1,11 @@
-U0 BgtDataRead()
+Bool BgtStringsOk(CBgtEntry *e,U8 **s,I64 n)
+{
+  if (e->credit_idx>n || e->debit_idx>n || e->desc_idx>n || e->type==BE_TEMPLATE_COPY) return FALSE;
+  if (!s[e->credit_idx] || !s[e->debit_idx] || !s[e->desc_idx]) return FALSE;
+  return TRUE;
+}
+
+Bool BgtDataRead()
 {
   CBgtEntry	*tmpb;
   CBgtTemplate	*tmpt;
@@ -14,11 +21,16 @@ U0 BgtDataRead()
   QueInit(&t_head);
   t_head.b.date=Now;
 
-  if (ptr=b=FileRead(bgt_data_file,&size)) {
+  b=NULL;
+  if (!s) return FALSE;
+  if (bgt_data_file) {
+    if (!(ptr=b=FileRead(bgt_data_file,&size)) || size<16) return FALSE;
     cnt=*ptr(I64 *)++;
+    if (!(0<=cnt<=(size-16)/BE_SIZE)) return FALSE;
     for (i=0;i<cnt;i++) {
       tmpb=CAlloc(sizeof(CBgtEntry));
       MemCpy(&tmpb->start,ptr,BE_SIZE);
+      if (!BgtStringsOk(tmpb,s,max_num)) return FALSE;
       tmpb->credit=StrNew(s[tmpb->credit_idx]);
       tmpb->debit =StrNew(s[tmpb->debit_idx]);
       tmpb->desc  =StrNew(s[tmpb->desc_idx]);
@@ -27,12 +39,16 @@ U0 BgtDataRead()
     }
 
     cnt=*ptr(I64 *)++;
+    if (cnt<0 || cnt!=(size-(ptr-b))/(BT_SIZE+BE_SIZE) || ptr-b+cnt*(BT_SIZE+BE_SIZE)!=size) return FALSE;
     for (i=0;i<cnt;i++) {
       tmpt=CAlloc(sizeof(CBgtTemplate));
       MemCpy(&tmpt->start,ptr,BT_SIZE);
       ptr+=BT_SIZE;
       MemCpy(&tmpt->b.start,ptr,BE_SIZE);
       ptr+=BE_SIZE;
+      if (!BgtStringsOk(&tmpt->b,s,max_num) || tmpt->start_date[15] || tmpt->end_date[15] ||
+	  !(BT_INTERVAL<=tmpt->type<=BT_ANNUAL) ||
+	  tmpt->type==BT_INTERVAL && !(0.000000001<=tmpt->period<=1000000)) return FALSE;
       tmpt->b.credit=StrNew(s[tmpt->b.credit_idx]);
       tmpt->b.debit =StrNew(s[tmpt->b.debit_idx]);
       tmpt->b.desc  =StrNew(s[tmpt->b.desc_idx]);
@@ -44,9 +60,10 @@ U0 BgtDataRead()
   Free(b);
 
   BgtAcctsUpdate;
+  return TRUE;
 }
 
-U0 BgtDataWrite()
+Bool BgtDataWrite()
 {
   I64 i,num=0,size,cnt1,cnt2;
   CHashTable	*table=HashTableNew(1024);
@@ -84,7 +101,7 @@ U0 BgtDataWrite()
     cnt2++;
     tmpt=tmpt->next;
   }
-  StrFileWrite(bgt_string_file,table);
+  Bool ok=StrFileWrite(bgt_string_file,table);
   StrFileDel(table);
 
   size=sizeof(I64)*2+cnt1*BE_SIZE+cnt2*(BT_SIZE+BE_SIZE);
@@ -112,8 +129,9 @@ U0 BgtDataWrite()
     tmpt=tmpt->next;
   }
 
-  FileWrite(bgt_data_file,buf,size);
+  if (ok) ok=FileWrite(bgt_data_file,buf,size);
   Free(buf);
+  return ok;
 }
 
 U0 BgtDel()

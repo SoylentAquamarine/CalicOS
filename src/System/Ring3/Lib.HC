@@ -262,6 +262,15 @@ U8 *MStrUtil(U8 *src,I64 flags,F64 indent_scale_factor=0)
   Free(dst);
   return res;
 }
+CHashTable *HashTableNew(I64 size,CTask *mem_task=NULL)
+{//New hash table, power-of-two in size.
+  CHashTable *table;
+  table=CAlloc(sizeof(CHashTable),mem_task);
+  table->body=CAlloc(size<<3,mem_task);
+  table->mask=size-1;
+  return table;
+}
+
 U0 HashDel(CHashSrcSym *tmph)
 {
   Free(tmph->str);

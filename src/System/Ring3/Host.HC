@@ -7,6 +7,7 @@
 
 #include "::/System/Network/Ssh/Sha256"
 
+#define R3_MESHES_MAX	256
 class CR3Win
 {
   CDC	*dc;		//The last picture
@@ -25,6 +26,7 @@ class CR3Win
   U8	*lines;		//A command line: what is still to run when it isn't typed, or NULL
   U8	*cwd;		//A command line: the folder it is in
   Bool	shell,ran;	//ran: it got a line since it started
+  I64	meshes;		//How many models it put into its window
 };
 
 U0 R3DirMk(U8 *name)
@@ -927,6 +929,72 @@ Bool R3Again(CR3Proc *p,I64 res)
   return TRUE;
 }
 
+I64 R3Dict(CR3Proc *p,I64 user,I64 index)
+{//The unpacked system dictionary. No file name or text from the caller.
+  U8 *s,*end,*record,*word;
+  I64 size=0;
+  if (!R3UserOk(p,user,2*ACD_BLK_SIZE+1,TRUE)) return R3_EFAULT;
+  if (!FileFind(ACD_DEF_FILENAME) || !acd.num_words) return 0;
+  index=index(U32)%acd.num_words;
+  s=acd.word_lst;
+  end=s+acd.word_lst_size;
+  do {
+    if (s>=end || *s!=ACD_WORD_CHAR) return 0;
+    word=++s;
+    while (s<end && *s) s++;
+    if (s+3>end) return 0;
+    s+=3;	//Terminator and two-byte block number
+  } while (index--);
+  if (!(record=ACDDefsGet(word,&size))) return 0;
+  R3Arm(p);
+  if (0<size<=2*ACD_BLK_SIZE+1 && R3UserOk(p,user,size,TRUE))
+    MemCpy(user,record,size);
+  else
+    size=R3_EFAULT;
+  Free(record);
+  return size;
+}
+
+Bool R3MeshOk(U8 *buf,I64 size)
+{//Only a single mesh followed immediately by END. Check the private copy.
+  CSpriteMeshU8s *mesh=buf;
+  I64 i,j,n=mesh->vertex_cnt,t=mesh->tri_cnt;
+  CD3I32 *v=mesh->u;
+  CMeshTri *tri;
+  if (*buf!=SPT_MESH || !(0<n<=1024) || !(0<t<=1024) ||
+      size!=sizeof(CSpriteMeshU8s)+n*sizeof(CD3I32)+t*sizeof(CMeshTri)+1 ||
+      buf[size-1]!=SPT_END) return FALSE;
+  for (i=0;i<n;i++)
+    if (!(-4096<=v[i].x<=4096) || !(-4096<=v[i].y<=4096) || !(-4096<=v[i].z<=4096)) return FALSE;
+  tri=&v[n];
+  for (i=0;i<t;i++) {
+    if (tri[i].color&~(ROPF_TWO_SIDED|ROPF_HALF_RANGE_COLOR|15)) return FALSE;
+    for (j=0;j<3;j++)
+      if (!(0<=tri[i].nums[j]<n)) return FALSE;
+  }
+  return TRUE;
+}
+
+I64 R3Mesh(CR3Proc *p,I64 user,I64 size)
+{
+  U8 *buf;
+  I64 res=R3_EFAULT;
+  CR3Win *w=p->win;
+  if (!(sizeof(CSpriteMeshU8s)<size<=0x8000)) return res;
+  if (w->meshes>=R3_MESHES_MAX) return FALSE;	//They stay in the system's memory until it ends
+  buf=MAlloc(size);
+  R3Arm(p);
+  if (R3UserOk(p,user,size)) {
+    MemCpy(buf,user,size);
+    if (R3MeshOk(buf,size) && Sprite(buf,"\t\t$$SP,\"<1>\",BI=%d$$")) {
+      w->meshes++;
+      res=TRUE;
+    }
+  }
+  Free(buf);
+  return res;
+}
+
 I64 R3HostSys(CR3Proc *p,I64 *f)
 {//The system calls of a program with a window. f[0]: number, f[3] f[2] f[1]: what it gave
   CR3Win *w=p->win;
@@ -963,6 +1031,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return 0;
     case R3S_WIN:
       switch (f[3]) {
+	case R3W_DICT: return R3Dict(p,f[2],f[1]);
+	case R3W_MESH: return R3Mesh(p,f[2],f[1]);
 	case R3W_MAX:	 WinMax; return 0;
 	case R3W_TITLE:	 R3Str(p,f[2],st,64); WinTitle(st); return 0;
 	case R3W_HELP:	 return R3Help(p,f[2]);

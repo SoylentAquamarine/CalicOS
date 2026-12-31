@@ -1,48 +1,63 @@
-#define SFT_GENERIC	1
+#define SFT_GENERIC 1
 
-public U8 **StrFileRead(U8 *name,I64 *_max_num=NULL,
-	U8 **_colors=NULL,Bool no_nums=FALSE)
+//Old DD files use foreground commands and doubled dollar signs. New files are plain lines.
+U8 **StrFileRead(U8 *name,I64 *_max_num,U8 **_colors=NULL,Bool accounts=FALSE)
 {
-  CDoc		*doc=DocRead(name,DOCF_DBL_DOLLARS|DOCF_NO_CURSOR);
-  CDocEntry	*doc_e=doc->head.next;
-  I64		i,max_num=0;
-  U8		*ptr,**res,*colors;
-
-  while (doc_e!=doc) {
-    if (doc_e->type_u8==DOCT_TEXT) {
-      if (no_nums)
-	i=++max_num;
-      else {
-	i=Str2I64(doc_e->tag,,&ptr);
-	if (i>max_num) max_num=i;
-	if (*ptr==',') ptr++;
-	ptr=StrNew(ptr);
-	Free(doc_e->tag);
-	doc_e->tag=ptr;
+  I64 i,n=0,color=BLACK;
+  U8 *buf,*s,*line,*p,*dst,**res,*colors,*cmd;
+  I64 c;
+  *_max_num=0;
+  if (!name) return CAlloc(sizeof(U8 *));
+  if (!(buf=FileRead(name))) return NULL;
+  n=StrOcc(buf,'\n')+1;
+  res=CAlloc((n+1)*sizeof(U8 *));
+  colors=CAlloc(n+1);
+  s=buf;
+  while (*s) {
+    line=s;
+    while (*s && *s!='\n') s++;
+    if (*s) *s++=0;
+    if (!*line) continue;
+    if (!bgt_slot) {
+      dst=p=line;
+      while (*p) {
+	if (*p==CH_CURSOR || *p==13) p++;
+	else if (*p!='$$') *dst++=*p++;
+	else if (p[1]=='$$') {
+	  *dst++='$$';
+	  p+=2;
+	} else {
+	  cmd=++p;
+	  while (*p && *p!='$$') p++;
+	  if (!*p) return NULL;
+	  *p++=0;
+	  if (!StrNCmp(cmd,"FG,",3)) cmd+=3;
+	  if (!StrCmp(cmd,"FG")) color=BLACK;
+	  else if ('0'<=*cmd<='9') color=Str2I64(cmd)&15;
+	  else if ((c=DefineMatch(cmd,"ST_COLORS",LMF_EXACT))>=0) color=c;
+	}
       }
-      doc_e->user_data=i;
+      *dst=0;
+      if (!*line) continue;
     }
-    doc_e=doc_e->next;
-  }
-
-  res=CAlloc(sizeof(U8 *)*(max_num+1));
-  colors=CAlloc(sizeof(U8)*(max_num+1));
-  doc_e=doc->head.next;
-  while (doc_e!=doc) {
-    if (doc_e->type_u8==DOCT_TEXT && 0<=doc_e->user_data<=max_num) {
-      res[doc_e->user_data]=doc_e->tag;
-      doc_e->tag=NULL;
-      colors[doc_e->user_data]=doc_e->type.u8[1]&15;
+    if (accounts) {
+      i=*_max_num+1;
+      if (bgt_slot) {
+	color=Str2I64(line,,&line);
+	if (*line++!=',') return NULL;
+      }
+    } else {
+      i=Str2I64(line,,&line);
+      if (*line++!=',') return NULL;
     }
-    doc_e=doc_e->next;
+    if (!(0<=i<=n) || res[i] || StrLen(line)>=512) return NULL;
+    res[i]=StrNew(line);
+    colors[i]=color&15;
+    if (i>*_max_num) *_max_num=i;
   }
-
-  DocDel(doc);
-  if (_max_num) *_max_num=max_num;
-  if (_colors)
-    *_colors=colors;
-  else
-    Free(colors);
+  Free(buf);
+  if (_colors) *_colors=colors;
+  else Free(colors);
   return res;
 }
 
@@ -76,41 +91,35 @@ I64 StrEntriesCompare(CHashGeneric *h1,CHashGeneric *h2)
   return h1->user_data0-h2->user_data0;
 }
 
-public U0 StrFileWrite(U8 *name,CHashTable *table,Bool no_nums=FALSE)
+Bool StrFileWrite(U8 *name,CHashTable *table,Bool accounts=FALSE)
 {
-  I64 i,j,cnt,color=BLACK;
-  CDoc *doc=DocNew(name);
-  CHashGeneric *tmph,**a;
-  if (table) {
-    cnt=0;	//Count Strings
-    for (i=0;i<=table->mask;i++)
-      cnt+=LinkedLstCnt(table->body[i]);
-    a=MAlloc(cnt*sizeof(CHashGeneric *));
-    j=0;	//Load Strings
-    for (i=0;i<=table->mask;i++) {
-      tmph=table->body[i];
-      while (tmph) {
-	a[j++]=tmph;
-	tmph=tmph->next;
-      }
+  I64 i,n=0,size=1,value;
+  CHashGeneric *h,**a;
+  U8 *buf,*dst;
+  Bool ok;
+  for (i=0;i<=table->mask;i++)
+    for (h=table->body[i];h;h=h->next) {
+      size+=StrLen(h->str)+24;
+      n++;
     }
-    QSortI64(a,cnt,&StrEntriesCompare);
-    for (i=0;i<cnt;i++) {
-      tmph=a[i];
-      if (tmph->user_data1&15!=color) {
-	DocPrint(doc,"$$FG,%d$$",tmph->user_data1&15);
-	color=tmph->user_data1&15;
-      }
-      if (no_nums)
-	DocPrint(doc,"%s\n",tmph->str);
-      else
-	DocPrint(doc,"%d,%s\n",tmph->user_data0,tmph->str);
-    }
-    Free(a);
+  a=CAlloc(n*sizeof(CHashGeneric *));
+  n=0;
+  for (i=0;i<=table->mask;i++)
+    for (h=table->body[i];h;h=h->next) a[n++]=h;
+  QSortI64(a,n,&StrEntriesCompare);
+  dst=buf=CAlloc(size);
+  for (i=0;i<n;i++) {
+    h=a[i];
+    value=h->user_data0;
+    if (accounts) value=h->user_data1&15;
+    StrPrint(dst,"%d,%s\n",value,h->str);
+    dst+=StrLen(dst);
   }
-  doc->flags|=DOCF_NO_CURSOR;
-  DocWrite(doc);
-  DocDel(doc);
+  if (dst==buf) *dst++='\n';
+  ok=FileWrite(name,buf,dst-buf);
+  Free(buf);
+  Free(a);
+  return ok;
 }
 
 public U0 StrFileDel(CHashTable *table)

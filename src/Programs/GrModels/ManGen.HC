@@ -1,8 +1,5 @@
 //Makes a mesh man.
 
-#define VERTICES_NUM	1024
-#define TRIS_NUM	1024
-
 class Man
 {
   I32 vertex_cnt;
@@ -227,6 +224,32 @@ U8 *Man2CSprite()
   return res;
 }
 
+Bool ManSizes(ManDefineStruct *md)
+{
+  F64 *values=md;
+  U8 *lines=CAlloc(4096),*names,*q;
+  I64 i;
+  while (TRUE) {
+    StrCpy(lines,"Choose colors and draw\n");
+    names="Head Radius\0Torso Length\0Arm Length\0Hand Length\0"
+	"Leg Length\0Foot Length\0Torso Width\0Torso Depth\0"
+	"Arm Radius\0Hand Radius\0Leg Radius\0Foot Radius\0"
+	"R.Shoulder Front/Back Angle\0L.Shoulder Front/Back Angle\0R.Hip Front/Back Angle\0L.Hip Front/Back Angle\0"
+	"R.Shoulder Side Angle\0L.Shoulder Side Angle\0R.Hip Side Angle\0L.Hip Side Angle\0"
+	"R.Elbow Angle\0L.Elbow Angle\0R.Knee Angle\0L.Knee Angle\0"
+	"R.Wrist Angle\0L.Wrist Angle\0R.Ankle Angle\0L.Ankle Angle\0";
+    for (i=0;i<28;i++)
+      StrPrint(lines+StrLen(lines),"%s  %.3f\n",LstSub(i,names),values[i]);
+    i=R3Pick("Man dimensions and angles\n",NULL,lines);
+    if (i<=0) break;
+    q=MStrPrint("%s (%%.3f): ",LstSub(i-1,names));
+    values[i-1]=PopUpGetF64(q,values[i-1],-4096,4096);
+    Free(q);
+  }
+  Free(lines);
+  return i==0;
+}
+
 public U8 *ManGen()
 {
   U8 *res;
@@ -235,7 +258,7 @@ public U8 *ManGen()
   MDInit(&md1);
 
   while (TRUE) {
-    if (!DocForm(&md1))
+    if (!ManSizes(&md1))
       return NULL;
     MemCpy(&md2,&md1,sizeof(ManDefineStruct));
     MDCorrect(&md2);
@@ -306,12 +329,12 @@ public U8 *ManGen()
 	  md2.l_hip_a2,0,md2.l_ankle_a,&x,&y,&z);
 
     res=Man2CSprite;
-    "%h7c",'\n';
-    Sprite(res,"\t\t$$SP,\"<1>\",BI=%d$$");
-    "%h7c",'\n';
     Free(m);
-    "Do another";
-    if (YorN)
+    if (!ModelPreview(res)) {
+      Free(res);
+      return NULL;
+    }
+    if (R3Pick("Do another?\n",NULL,"No\nYes\n")==1)
       Free(res);
     else
       break;

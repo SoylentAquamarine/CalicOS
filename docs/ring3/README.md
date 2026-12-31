@@ -112,8 +112,13 @@ a second, because in ring 0 the window manager redraws it whatever it does.
 row), `FlapBat` (below), and two old mistakes that ring 0 let pass: `KeepAway` read through an empty pointer, and the last two
 bytes of a sprite in `Titanium` were wrong, so drawing it read on into whatever came next.
 
-Of `C:/Programs`, `Eyes`, `Logic`, `Span`, `Strut` and `TimeClock` run here too (`PW_PROGS` in `DocPopUp.HC`). Still in ring 0:
-`Budget`, `CalicoMusic`, `GrModels`, `MusicPlayer`, `OldDisks` and `Vocabulary`.
+`PW_PROGS` in `DocPopUp.HC` starts Budget, Eyes, GrModels, Logic, Span, Strut, TimeClock and Vocabulary in ring 3.
+CalicoMusic, MusicPlayer and OldDisks still run in ring 0.
+
+Two operations of `R3S_WIN` support these programs. `DictRecord` (R3W_DICT) gets one word and its tagged strings
+from the unpacked system dictionary. `DocMesh` (R3W_MESH) puts one mesh in the document for cutting and pasting.
+The host checks a private copy for exact size, vertex and triangle counts, coordinates, indices, lighting flags and
+the final END byte. The program supplies no document command.
 
 **A program that doesn't listen** when its X is clicked is ended by a second click, two seconds later or more.
 
@@ -127,6 +132,8 @@ system's settings nor another program's.
 program, `~/Ring3/Files/NAME/`. What comes before its own name in a path is left out, so `~/Span/Game.DATA` in an old source is a
 file in Span's folder. At most 16 MB a file and 256 MB in all. A program in a folder under `C:/Games` or `C:/Programs` can also read
 what lies beside its source, but not change it. `Span` and `TimeClock` take over their old files the first time.
+Budget asks for permission to read `~/Budget` until its first save. It alternates between A and B under
+`~/Ring3/Files/Budget`, writing Current after the accounts, strings and binary ledger.
 
 A document can hold commands that run in ring 0, and a program could write one. So everything under `~/Ring3/` **opens as plain
 text**, whoever opens it (`DocWalled` in `DocFile.HC`), and a source from there starts in ring 3.

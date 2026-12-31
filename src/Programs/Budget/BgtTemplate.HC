@@ -166,17 +166,22 @@ CBgtTemplate *BgtTemplatePmt(CBgtTemplate *dft_t=NULL,CBgtEntry *dft_b=NULL)
       StrCpy(&t.start_date,"[");
     StrCpy(&t.end_date,"]");
   }
-  while (TRUE)
-    if (PopUpForm(&t) && ((t.type==BT_INTERVAL && t.period>0) ||
-	  t.type>BT_INTERVAL)) {
-      if (tmpb=BgtEntryPmt(dft_b)) {
-	tmpt=CAlloc(sizeof(CBgtTemplate));
-	MemCpy(&tmpt->start,&t.start,BT_SIZE);
-	MemCpy(&tmpt->b,tmpb,sizeof(CBgtEntry));
-	Free(tmpb);
-	return tmpt;
-      }
-    } else
-      break;
-  return NULL;
+  I64 choice;
+  U8 *prompt=MStrPrint("Repeat (currently %Z)\n",t.type,"ST_BGT_TEMPLATE_TYPES");
+  choice=R3Pick(prompt,NULL,"Keep current interval\nInterval in days\nMonthly\nBimonthly\nSemiannual\nAnnual\n");
+  Free(prompt);
+  if (choice<0) return NULL;
+  if (choice) t.type=choice;
+  DocClear;
+  if (!BgtField("Start",t.start_date,16) || !BgtField("End",t.end_date,16)) return NULL;
+  if (t.type==BT_INTERVAL) {
+    if (!t.period) t.period=7;
+    t.period=GetF64("Days [%.2f]: ",t.period,0.000001,1000000);
+  }
+  if (!(tmpb=BgtEntryPmt(dft_b))) return NULL;
+  tmpt=CAlloc(sizeof(CBgtTemplate));
+  MemCpy(&tmpt->start,&t.start,BT_SIZE);
+  MemCpy(&tmpt->b,tmpb,sizeof(CBgtEntry));
+  Free(tmpb);
+  return tmpt;
 }

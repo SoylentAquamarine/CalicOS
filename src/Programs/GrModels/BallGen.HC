@@ -1,8 +1,5 @@
 //Makes a mesh ball.
 
-#define VERTICES_NUM	1024
-#define TRIS_NUM	1024
-
 class Ball
 {
   I32 vertex_cnt;
@@ -32,7 +29,7 @@ U0 BDCorrect(BallDefineStruct *bd)
   bd->n_lattitude=(bd->n_lattitude+1)/2;
 }
 
-I64 AddVertex(BallDefineStruct *,I64 x,I64 y,I64 z)
+I64 BallVertex(BallDefineStruct *,I64 x,I64 y,I64 z)
 {
   I64 i;
   for (i=0;i<b->vertex_cnt;i++)
@@ -45,7 +42,7 @@ I64 AddVertex(BallDefineStruct *,I64 x,I64 y,I64 z)
   return i;
 }
 
-I64 AddTri(BallDefineStruct *,I64 c,I64 n0,I64 n1,I64 n2)
+I64 BallTri(BallDefineStruct *,I64 c,I64 n0,I64 n1,I64 n2)
 {
   I64 res=b->tri_cnt++;
   b->t[res].color=c;
@@ -73,6 +70,25 @@ U8 *Ball2CSprite()
   return res;
 }
 
+Bool BallSizes(BallDefineStruct *bd)
+{
+  I64 i;
+  U8 lines[256];
+  while (TRUE) {
+    StrPrint(lines,"Choose color and draw\nRadius %.3f\nLongitude faces %d\nLatitude rings %d\n",
+	  bd->radius,bd->n_longitude,bd->n_lattitude);
+    i=R3Pick("Ball\n",NULL,lines);
+    if (i<0) return FALSE;
+    if (!i) {
+      if (((bd->n_longitude+1)/2)*((bd->n_lattitude+1)/2)<=TRIS_NUM/4) return TRUE;
+      PopUpOk("Too many faces for 1024 triangles.");
+    }
+    if (i==1) bd->radius=PopUpGetF64("Radius (%.3f): ",bd->radius,0,4096);
+    if (i==2) bd->n_longitude=PopUpGetI64("Faces (%d): ",bd->n_longitude,1,512);
+    if (i==3) bd->n_lattitude=PopUpGetI64("Rings (%d): ",bd->n_lattitude,1,512);
+  }
+}
+
 public U8 *BallGen()
 {
   U8 *res;
@@ -83,7 +99,7 @@ public U8 *BallGen()
   BDInit(&bd1);
 
   while (TRUE) {
-    if (!DocForm(&bd1))
+    if (!BallSizes(&bd1))
       return NULL;
     MemCpy(&bd2,&bd1,sizeof(BallDefineStruct));
     BDCorrect(&bd2);
@@ -103,23 +119,23 @@ public U8 *BallGen()
       z1=r*Sin( j   *d_a1);
       z2=r*Sin((j+1)*d_a1);
       for (i=0;i<m;i++) {
-	p1=AddVertex(&bd2,r1*Cos((2*i  +j)*d_a2),r1*Sin((2*i  +j)*d_a2),z1);
-	p2=AddVertex(&bd2,r1*Cos((2*i+2+j)*d_a2),r1*Sin((2*i+2+j)*d_a2),z1);
-	p3=AddVertex(&bd2,r2*Cos((2*i+1+j)*d_a2),r2*Sin((2*i+1+j)*d_a2),z2);
-	p4=AddVertex(&bd2,r2*Cos((2*i+3+j)*d_a2),r2*Sin((2*i+3+j)*d_a2),z2);
-	AddTri(&bd2,c,p1,p2,p3);
-	AddTri(&bd2,c,p3,p2,p4);
+	p1=BallVertex(&bd2,r1*Cos((2*i  +j)*d_a2),r1*Sin((2*i  +j)*d_a2),z1);
+	p2=BallVertex(&bd2,r1*Cos((2*i+2+j)*d_a2),r1*Sin((2*i+2+j)*d_a2),z1);
+	p3=BallVertex(&bd2,r2*Cos((2*i+1+j)*d_a2),r2*Sin((2*i+1+j)*d_a2),z2);
+	p4=BallVertex(&bd2,r2*Cos((2*i+3+j)*d_a2),r2*Sin((2*i+3+j)*d_a2),z2);
+	BallTri(&bd2,c,p1,p2,p3);
+	BallTri(&bd2,c,p3,p2,p4);
       }
     }
 
     res=Ball2CSprite;
-    "%h7c",'\n';
-    Sprite(res,"\t\t$$SP,\"<1>\",BI=%d$$");
-    "%h7c",'\n';
-    "Vertices:%d\n",b->vertex_cnt;
     Free(b);
-    "Do another";
-    if (YorN)
+    if (!ModelPreview(res)) {
+      Free(res);
+      return NULL;
+    }
+    "Vertices:%d\n",res(CSpriteMeshU8s *)->vertex_cnt;
+    if (R3Pick("Do another?\n",NULL,"No\nYes\n")==1)
       Free(res);
     else
       break;

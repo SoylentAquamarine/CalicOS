@@ -8,6 +8,12 @@ U8 *ExtDft(U8 *filename,U8 *extension)
   if (StrOcc(st,'.')) return StrNew(filename);
   return MStrPrint("%s.%s",filename,extension);
 }
+I64 FileStatus(U8 *filename)
+{//As FileFind, but a negative result distinguishes refused access from a missing file.
+  CR3File io;
+  MemSet(&io,0,sizeof(CR3File));
+  return R3Sys(R3S_FILE,R3F_FIND,filename,&io);
+}
 Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
 {//Is there such a file, or folder? If you pass _de, you must Free(_de->full_name)
   CR3File io;
