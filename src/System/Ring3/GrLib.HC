@@ -6,12 +6,24 @@
 #include "::/System/Adam/Gr/GrCls"
 #include "::/System/Adam/Gr/Gr.HH"
 import U8 *FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0);
+import I64 Gr32Near(U32 rgb);
 extern U0 Refresh(I64 cnt=1,Bool force=FALSE);
 extern I64 GrBlot3(CDC *dc,I64 x1,I64 y1,I64 z1,CDC *img);
 extern I64 *Mat4x4New(I64 *src,CTask *mem_task=NULL);
+#include "::/System/Adam/Gr/GrPalStd"
+U0 GrPaletteGet(CBGR48 *bgr48)
+{//The screen's colors are the system's: a program gets the usual ones
+  MemCpy(bgr48,gr_palette_std,COLORS_NUM*sizeof(CBGR48));
+}
 #include "::/System/Adam/Gr/GrAsm"
 #include "::/System/Adam/Gr/GrDC"
 #include "::/System/Adam/Gr/GrMath"
+Bool Option(I64 num,Bool val)
+{//The drawing files set compiler options for the system. Here R3Make did, before them
+  no_warn num,val;
+  return FALSE;
+}
+#include "::/System/Adam/AMath"
 #include "::/System/Adam/Gr/GrBitMap"
 #include "::/System/Adam/Gr/GrBrush"
 #include "::/System/Adam/Gr/GrPrimatives"

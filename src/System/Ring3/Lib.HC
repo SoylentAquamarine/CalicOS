@@ -29,11 +29,15 @@ import U0 ClassRep(U8 *_d,U8 *class_name=lastclass,
 	I64 max_depth=2,Bool fun=FALSE,I64 offset=0);
 //The kernel's variables that the sources below and programs use
 F64 *pow10_I64;
+U8 *rev_bits_table,*set_bits_table;
 CDate local_time_offset;
 CTask *adam_task;
 CMsStateGlbls ms;
 CKbdStateGlbls kbd;
 CCntsGlbls cnts;
+CTextGlbls text;
+CTask *sys_winmgr_task;
+#include "::/System/Kernel/FontStd"
 asm {
 _R3_SYS::	//Linux's registers: number RAX, then RDI RSI RDX
 	PUSH	RBP
@@ -256,8 +260,18 @@ U0 Print(U8 *fmt,...)
 }
 U0 R3LibInit()
 {
-  I64 i;
-  adam_task=Fs;
+  I64 i,j;
+  adam_task=sys_winmgr_task=Fs->next_task=Fs->last_task=Fs;
+  text.font=sys_font_std;
+  text.rows=GR_HEIGHT/FONT_HEIGHT;
+  text.cols=GR_WIDTH/FONT_WIDTH;
+  rev_bits_table=CAlloc(256);	//As KMain does it
+  set_bits_table=CAlloc(256);
+  for (i=0;i<256;i++)
+    for (j=0;j<8;j++) {
+      if (Bt(&i,7-j)) LBts(rev_bits_table+i,j);
+      if (Bt(&i,j)) set_bits_table[i]++;
+    }
   pow10_I64=MAlloc(sizeof(F64)*(308+308+2));
   for (i=-308;i<309;i++)
     pow10_I64[i+309]=Dec2F64(1,i);

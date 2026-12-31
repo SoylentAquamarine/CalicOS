@@ -449,7 +449,7 @@ U0 PrsGlblVarLst(CCmpCtrl *cc,I64 saved_mode,CHashClass *saved_tmpc,
 	LexPopNoRestore(cc);
       }
       if (has_alias) {
-	if (tmpex(CHashGlblVar *)->use_cnt<2) {
+	if (tmpex(CHashGlblVar *)->use_cnt<2 && !Bt(&cc->opts,OPTf_HIGH_ADDR)) {
 	  PrintWarn("Unused extern '%s'\n",tmpex(CHashGlblVar *)->str);
 	  cc->warning_cnt++;
 	}
