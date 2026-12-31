@@ -16,6 +16,12 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**19. No more "PRESS A KEY" in windows.** *Steve, 30 Dec 20:53, seen in USB devices on the MacBook:* the windows have their own controls now, so that text goes, "just where it's overkill". **Written, on the branch `fix/press-a-key`:** please run the usual checks and merge.
+- The wait behind the text kept the window open, so it couldn't simply be taken out. The new `ViewOnly()` keeps a report open until Esc or the X, and nothing can be typed into it
+- Tried in QEMU: USB devices, Memory, Processors and drives, Network status, Start-up log. **Not tried:** the firewall report, the ping, About, the updater's window, the installer
+- Kept on purpose: the crash screen, the start-up text, and games and examples that go on to a next step. Those now say "Press a key to continue", without flashing
+- *Steve:* "we're going to redesign these windows anyway. That's just the first step." Next, touch up what is **inside** them. *Suggested by the planning chat:* names instead of codes, such as "USB stick, 349 MB" in place of `port 1 speed 4 slot 1 kind 1`, with the codes under Details; and no blinking text cursor in a report
+
 **15. Now: update the MacBook and restart it.** *Steve's own words, 30 Dec 19:46, asked for you by name:* "The MacBook, the mouse is still frozen. Can you ask Claude Code to please update the MacBook and reboot it?" This is the answer MAIN.md was waiting for.
 - It covers today's main on the MacBook's own disk, and one restart. Only the MacBook, not the HP
 - The usual rules hold: check that it is the right disk, keep the version it runs now so it can go back, no USB control transfers over SSH
