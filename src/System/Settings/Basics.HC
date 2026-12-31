@@ -280,6 +280,14 @@ U8 *SetAboutVer()
   return "?";
 }
 
+U8 *SetAboutBuild()
+{//", build 6" between versions
+  CHashExport *e=HashFind("calicos_build",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (e)
+    return e->val;
+  return "";
+}
+
 U8 *SetAboutRev()
 {//Which build this is: "KREV-abc1234" in the kernel, put there by tools/build.sh.
   CHashExport *e=HashFind("kernel_rev",Fs->hash_table,HTT_EXPORT_SYS_SYM);
@@ -309,7 +317,7 @@ U0 SetAboutDraw(CTask *task,CDC *dc)
   dc->color=BLUE;
   GrRect(dc,0,0,w,task->pix_height);
   LogoDraw(dc,logo_big,LOGO_W,LOGO_H,(w-LOGO_W)/2,8);
-  SetAboutText(dc,w,y,WHITE,"CalicOS V%s, build %s",SetAboutVer,SetAboutRev);
+  SetAboutText(dc,w,y,WHITE,"CalicOS V%s%s (%s)",SetAboutVer,SetAboutBuild,SetAboutRev);
   SetAboutText(dc,w,y+20,LTCYAN,"Based on TempleOS V%5.3f by Terry A. Davis",sys_os_version);
   SetAboutText(dc,w,y+36,LTCYAN,"(public domain, 2003-2017)");
   SetAboutText(dc,w,y+58,WHITE,"%d processors, %d of %d MB used, up %d min",

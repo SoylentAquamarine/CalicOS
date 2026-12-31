@@ -272,12 +272,12 @@ _FREE::
 	JMP	I32 _SYS_HLT
 
 @@25:	MOV	RAX,U64 CMemUsed.size[RSI]
-	SUB	U64 CHeapCtrl.used_u8s[RDX],RAX
 	CLI
 @@30:	LOCK
 	BTS	U32 CHeapCtrl.locked_flags[RDX],HClf_LOCKED
 	PAUSE
 	JC	@@30
+	SUB	U64 CHeapCtrl.used_u8s[RDX],RAX	//With the lock: two processors at once lost one of them
 #if _CFG_HEAP_DBG
 //QueRem
 	MOV	RDX,U64 CMemUsed.next[RSI]

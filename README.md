@@ -19,7 +19,7 @@ A complete system that one person can understand: a Start menu, windows, files, 
 
 ## Where it stands
 
-Version 0.1.0. It is young and changes every day, so **don't put it on a computer that holds anything you need.**
+Version 0.1.4. It is young and changes every day, so **don't put it on a computer that holds anything you need.**
 
 | | |
 |---|---|

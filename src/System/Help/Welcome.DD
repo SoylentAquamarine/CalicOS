@@ -3,7 +3,7 @@ $WW,1$$FG,5$$TX+CX,"Welcome to CalicOS"$$FG$
 CalicOS is a 64-bit operating system for recreational programming. It is based on TempleOS 5.03, written by Terry A. Davis and released into the public domain. CalicOS keeps what made TempleOS special -- one language everywhere, a whole system small enough to read -- and adds what it needs to run on today's computers and networks.
 
 $FG,5$Specifications$FG$
-$ID,2$$FG,2$Version$FG$	CalicOS 0.1.0, based on TempleOS 5.03
+$ID,2$$FG,2$Version$FG$	$TX,"CalicOS",D="DD_OS_NAME_VERSION"$, based on TempleOS 5.03
 $FG,2$Processor$FG$	x86_64 (64-bit Intel or AMD), one or more cores
 $FG,2$Memory$FG$	512 MB or more; one address space, identity mapped
 $FG,2$Language$FG$	Calico C (based on HolyC): the command line, the programs and the system itself are all Calico C, compiled to native x86_64 code

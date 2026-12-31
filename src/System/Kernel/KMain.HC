@@ -179,8 +179,8 @@ U0 KMain()
   //Before this point use $LK,"Snd",A="MN:Snd"$() and $LK,"Busy",A="MN:Busy"$()
   //to debug.  After this point, use $LK,"RawPrint",A="MN:RawPrint"$()
   LBts(&sys_run_level,RLf_RAW);
-  "CalicOS V0.1.0, based on TempleOS V%5.3f\t%D %T\n\n",
-	sys_os_version,sys_compile_time,sys_compile_time;
+  "CalicOS V%s%s, based on TempleOS V%5.3f\t%D %T\n\n",
+	calicos_ver,calicos_build,sys_os_version,sys_compile_time,sys_compile_time;
 
   TimersInit;
   if (BIOSTotalMem<ToI64(0.95*MEM_MIN_MEG*0x100000))

@@ -91,7 +91,7 @@ U8 *R3MAlloc(I64 size,CTask *mem_task)
   no_warn mem_task;
   I64 i=0,n=16,need;
   CR3Mem *m,**prev;
-  if (size<0) throw('OutMem');
+  if (!(0<=size<=R3_HEAP_MAX-64)) throw('OutMem');	//Near the largest number, rounding up made it negative
   while (i<8 && n<size) {
     n<<=1;
     i++;
