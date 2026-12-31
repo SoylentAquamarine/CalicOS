@@ -45,7 +45,8 @@ def system_classes():
     """Class and union names CalicOS has: ours must not collide with them."""
     taken = set()
     for dp, _, files in os.walk(os.path.join(TOP, 'src')):
-        if 'Sqlite' in dp:
+        # Ours: the translation, and the hand-written declarations of it in System/Sql.
+        if os.path.basename(dp) in ('Sqlite', 'Sql'):
             continue
         for f in files:
             if f.endswith(('.HH', '.HC')):
