@@ -92,17 +92,7 @@ U0 BootLogSave()
   U8 *startup=NULL;
   CDrv *dv;
   CHashGlblVar *sv;
-  if (l && l!='C') {	//A stick we didn't start from: only if it has a Logs folder already.
-    dir=MStrPrint("%c:/Logs",l);	//Never write to somebody's own stick unasked.
-    try {
-      if (!FileFind(dir,,FUF_JUST_DIRS))
-	l=0;
-    } catch {	//Pulled out while we look: that stopped the whole system in the debugger
-      Fs->catch_except=TRUE;
-      l=0;
-    }
-    Free(dir);
-  }
+  if (l!=blkdev.boot_drv_let) l=0;	//A stick we didn't start from: it must be free to eject
   if (!l)	//No stick (a disk install, a VM): the boot drive
     l='C';
   if (blkdev.drvs[l-'A'].ext_blocks || blkdev.drvs[l-'A'].hfs_blocks) return; //Read-only USB or boot volume

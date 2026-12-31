@@ -335,11 +335,30 @@ F64 ms_mouse_d=0;	//Steps since ms_mouse_t
 F64 ms_mouse_v=0;	//Steps a millisecond, smoothed
 I64 ms_mouse_t=0;
 
+//The last 1024 movements, 8 numbers each: time, 1 a mouse or 2 a trackpad, what it said (x and y, in
+//hundredths), where the pointer was then (x, y), 0, 0. To see how a real hand moves it: tools/pointer_log.py
+public I32 *ms_rec=NULL;
+public I64 ms_rec_cnt=0;
+
+U0 MsRec(I64 kind,F64 dx,F64 dy)
+{
+  I32 *r;
+  if (!ms_rec || !dx && !dy) return;
+  r=ms_rec+(ms_rec_cnt++&1023)*8;
+  r[0]=cnts.jiffies;
+  r[1]=kind;
+  r[2]=dx*100;
+  r[3]=dy*100;
+  r[4]=ms_hard.pos.x+ms.offset.x;
+  r[5]=ms_hard.pos.y+ms.offset.y;
+}
+
 F64 MsMouseGain(I64 dx,I64 dy)
-{//A mouse's step is one pixel when it moves slowly, up to 2.2 when it moves fast. The speed in
-//the Control Panel comes on top. Reports come here several at a time, so the speed is taken over
+{//A mouse's step is one pixel when it moves slowly, whatever the speed in the Control Panel, and
+//2.2 times that speed when it moves fast. With the speed at 2 the slowest step was two pixels. Reports come here several at a time, so the speed is taken over
 //all that came since the last look at least 8 milliseconds ago.
   I64 t=cnts.jiffies-ms_mouse_t;
+  F64 slow=ms_hard.scale.x*ms_grid.x_speed;
   if (t>100) ms_mouse_v=ms_mouse_d=0;	//It stood still
   if (t>=8) {
     ms_mouse_v=(ms_mouse_v+ms_mouse_d/MinI64(t,50))/2;
@@ -347,7 +366,9 @@ F64 MsMouseGain(I64 dx,I64 dy)
     ms_mouse_t=cnts.jiffies;
   }
   ms_mouse_d+=Sqrt(dx*dx+dy*dy);
-  return Clamp(1+(ms_mouse_v-0.5)*0.48,1,2.2);
+  if (slow>1) slow=1/slow;	//Undoes the speed
+  else slow=1;
+  return slow+(2.2-slow)*Clamp((ms_mouse_v-0.5)/2.5,0,1);
 }
 
 U0 MsMove(F64 dx,F64 dy)
@@ -359,6 +380,7 @@ U0 MsMove(F64 dx,F64 dy)
   ms_hard.prescale.x+=dx/ms_hard.scale.x/ms_grid.x_speed;
   ms_hard.prescale.y+=dy/ms_hard.scale.y/ms_grid.y_speed;
   MsHardSetPost;
+  MsRec(2,dx,dy);
   POPFD
 }
 
@@ -406,6 +428,7 @@ U0 MsHardHndlr()
   ms_hard.prescale.z+=dz;
 
   MsHardSetPost;
+  MsRec(1,dx,dy);
 }
 
 U0 MsHardSet(I64 x,I64 y,I64 z,I64 l,I64 r)
@@ -499,6 +522,7 @@ U0 KbdMsInit()
   MemSet(&ms_hard,0,sizeof(CMsHardStateGlbls));
   ms_hard.fifo=FifoU8New(8);
   ms_hard.fifo2=FifoU8New(0x1000);
+  if (!ms_rec) ms_rec=CAlloc(1024*8*sizeof(I32));
   ms_hard.scale.x=0.5;
   ms_hard.scale.y=0.5;
   ms_hard.scale.z=1.0;

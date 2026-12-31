@@ -142,7 +142,7 @@ U0 MakeStdDistro()
   StdDistroPrep;
   RedSeaISO(CALICOS_ISO_NAME,CALICOS_DISTRO_DIR,CALICOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
   DefinePrint("DD_CALICOSCD_SIZE",
-	"Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
+	"Download $TX,"CalicOS",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
 	0.1*(10*Size(CALICOS_ISO_NAME,"+s")/1024/1024));
   Drv('C');
 }
@@ -173,7 +173,7 @@ U0 MakeLiteDistro()
   LiteDistroPrep;
   RedSeaISO(CALICOS_ISO_NAME,CALICOS_DISTRO_DIR,CALICOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
   DefinePrint("DD_CALICOSCD_SIZE",
-	"Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
+	"Download $TX,"CalicOS",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
 	0.1*(10*Size(CALICOS_ISO_NAME,"+s")/1024/1024));
   Drv('C');
 }
@@ -199,7 +199,7 @@ U0 MakeDbgDistro()
   DbgDistroPrep;
   RedSeaISO(CALICOS_ISO_NAME,CALICOS_DISTRO_DIR,CALICOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
   DefinePrint("DD_CALICOS_DBG_SIZE",
-	"Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - Debug Distro (%0.1fMB)",
+	"Download $TX,"CalicOS",D="DD_OS_NAME_VERSION"$ - Debug Distro (%0.1fMB)",
 	0.1*(10*Size(CALICOS_ISO_NAME,"+s")/1024/1024));
   Drv('C');
 }
@@ -223,7 +223,7 @@ U0 MakeStaffDistro()
   StaffDistroPrep;
   RedSeaISO(CALICOS_ISO_NAME,CALICOS_DISTRO_DIR,CALICOS_DISTRO_DIR BOOT_DIR_KERNEL_BIN_C);
   DefinePrint("DD_CALICOS_STAFF_SIZE",
-	"Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - T.S. Company Internal Distro (%0.1fMB)",
+	"Download $TX,"CalicOS",D="DD_OS_NAME_VERSION"$ - T.S. Company Internal Distro (%0.1fMB)",
 	0.1*(10*Size(CALICOS_ISO_NAME,"+s")/1024/1024));
   Drv('C');
 }
@@ -260,7 +260,7 @@ U0 UpdateISODocDefines()
 {
   try {
     DefinePrint("DD_CALICOSCD_SIZE",
-	  "Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
+	  "Download $TX,"CalicOS",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
 	  0.1*(10*Size("D:/Tools/CALICOS_Distro.ISO","+s")/1024/1024));
     DefinePrint("DD_CALICOSCD_K_SIZE",
 	  "%dKB",Size("D:/Tools/CALICOS_Distro.ISO","+s")/1024);

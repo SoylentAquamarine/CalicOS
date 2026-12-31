@@ -1,10 +1,17 @@
 #help_index "Define;Char/Define"
 
+U8 *SysExportSt(U8 *name)
+{//A string of the kernel's. Looked up: the first build runs on a kernel that may not have it
+  CHashExport *e=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (e) return e->val;
+  return "";
+}
+
 U0 LoadDocDefines()
 {
   CBinFile *bfh=mem_boot_base-sizeof(CBinFile);
 
-  DefinePrint("DD_OS_NAME_VERSION","CalicOS V0.1.0");
+  DefinePrint("DD_OS_NAME_VERSION","CalicOS V%s%s",SysExportSt("calicos_ver"),SysExportSt("calicos_build"));
   DefinePrint("DD_CALICOS_AGE","%0.1f",
 	(Now-Str2Date("8/1/2003"))/ToF64(1<<32)/CDATE_YEAR_DAYS);
 

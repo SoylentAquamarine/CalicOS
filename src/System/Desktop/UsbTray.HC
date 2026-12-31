@@ -3,7 +3,7 @@
 //The icon is there while a stick is, but not for the one CalicOS runs from. Click it, then Eject:
 //what still waits is written, the drives go, and it says when the stick can come out.
 
-#define UST_W		200
+#define UST_W		260
 #define UST_H		84
 
 #define UST_NONE	0
@@ -93,7 +93,7 @@ U0 UsbTrayPanel(CDC *dc,I64 x,I64 y)
   WFPrint(dc,x+10,y+8,st,UST_W-20);
   if (out) say="You can take it out now";
   else if (ust_state==UST_ASKED) say="Writing what is left...";
-  else if (ust_state==UST_BUSY) say="In use. Close its files first";
+  else if (ust_state==UST_BUSY) say=disk_why;
   WFPrint(dc,x+10,y+UST_H-22,say,UST_W-20);
   if (out || ust_state==UST_ASKED) c=TH_GRAY_TEXT;
   ThRect(dc,x+10,y+30,70,24,TH_BUTTON);
@@ -112,16 +112,23 @@ U0 UsbTrayMs(I64 x,I64 y,Bool first)
 U0 UsbTraySave()
 {//In the desktop's task, after the click
   Bool ok=FALSE;
+  I64 i;
   if (ust_state!=UST_ASKED) return;
   try {
-    if (ust_let && ust_let==UsbLet) ok=DiskOffline(ust_let,TRUE);
+    for (i=0;i<10 && !ok;i++) {//Someone may be reading it just now: that is over in a moment
+      if (i) Sleep(200);
+      if (ust_let && ust_let==UsbLet) ok=DiskOffline(ust_let,TRUE);
+      if (!ok && StrNCmp(disk_why,"In use by",9)) break;
+    }
   } catch
     Fs->catch_except=TRUE;
   if (ok) {
     ust_state=UST_OUT;
     SysLog("USB stick %C: ejected\n",ust_let);
-  } else
+  } else {
     ust_state=UST_BUSY;
+    SysLog("USB stick %C: not ejected: %s\n",ust_let,disk_why);
+  }
 }
 
 U0 UsbTrayInit()
