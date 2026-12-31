@@ -79,6 +79,8 @@ extern Bool IsDir(U8 *dir_name);
 extern Bool IsRaw();
 extern U0 SysLog(U8 *fmt,...);
 extern U0 LogStop();
+extern U0 LogCrash(I64 num);
+extern U0 LogCrashNames(I64 num);
 extern U0 LogPut(I64 part,I64 level,U8 *fmt,...);
 extern I64 LogFmt(U8 *dst,I64 size,U8 *fmt,I64 argc,I64 *argv);
 extern U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len);

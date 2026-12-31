@@ -5,6 +5,8 @@
 #define LOG_DIR		"::/Logs"	//The one place where it is said. See "Building it" in LOGGING.md
 #define LW_FILES	8
 #define LW_BUF		0x8000	//Lines for one file that wait for the disk
+#define LW_CRASH	(LW_FILES-1)	//Crashes.log: its space is three times as large, for the lines before a crash
+#define LW_BEFORE	40	//So many
 #define LW_LINE		(LOG_TEXT+160)
 #define LW_FILE_SIZE	0x80000	//A file grows to this, in debug to twice as much
 #define LW_KEEP		3	//Older ones that stay: Storage.1.log is the newest of them. In debug 7
@@ -32,6 +34,7 @@ CLogLine *lw_l=CAlloc(sizeof(CLogLine));
 U8 *lw_line=CAlloc(LW_LINE);
 I64 lw_start=0,		//Which start this is, counted since the logs began
     lw_limit=LW_FILE_SIZE,
+    lw_told=0,		//The last line that Crashes.log has
     lw_lost=0,lw_seen_urgent=0,lw_urgents=0,lw_clock_us=0,lw_writes=0,lw_every=0;
 CDate lw_clock=0;
 F64 lw_next=0,lw_retry=0,lw_minute=0,lw_hour=0,lw_room_at=20;
@@ -354,6 +357,7 @@ U0 LwStartRead()
     Free(st);
   }
   lw_start=ClampI64(MaxI64(lw_start,LwLastStart),0,1000000000)+1;
+  log_start=lw_start;	//For a crash record
   if (!LwState("running")) lw_bad=TRUE;
 }
 
@@ -400,6 +404,42 @@ U0 LwReadMe()
 
 //------------------------------- from memory to the files
 
+U0 LwCrashLines(I64 num,I64 now_us,CDate now)
+{//What came before a crash, also what the setting leaves out elsewhere
+  CLogPos *pos=CAlloc(sizeof(CLogPos));
+  CLogFile *f=&lw_file[LW_CRASH];
+  pos->num=MaxI64(lw_told,num-LW_BEFORE-1);
+  while (pos->num<num-1 && f->len<3*LW_BUF-2*LW_LINE && LogNext(pos,lw_l))
+    if (pos->num<num && !lw_l->memory) {
+      f->len+=LwLine(f->buf+f->len,lw_l,lw_start,LwDate(lw_l->us,now_us,now));
+      f->lines++;
+    }
+  lw_told=num;
+  Free(pos);
+}
+
+U0 LwCrashOld()
+{//The start before this one crashed and left a record in memory: see LogCrash in Kernel/Log.HC
+  CLogCrash *h=log_crash_old;
+  CLogRec *rec=h+1;
+  CLogFile *f=&lw_file[LW_CRASH];
+  if (log_crash_found==1) {
+    while (rec(U8 *)<h(U8 *)+h->size && f->len<3*LW_BUF-2*LW_LINE) {
+      lw_l->num=rec->num;
+      lw_l->us=rec->us;
+      lw_l->part=rec->part;
+      lw_l->level=rec->level&~LOGF_MEMORY;
+      StrCpy(lw_l->task,rec->task);
+      StrCpy(lw_l->text,rec->text);
+      f->len+=LwLine(f->buf+f->len,lw_l,h->start,LwDate(rec->us,h->clock_us,h->clock));
+      f->lines++;
+      rec=rec(U8 *)+rec->size;
+    }
+    LogPut(LP_START,LL_WARNING,"The start before this one left the record of a crash. It is in Crashes.log");
+  } else if (log_crash_found==2)
+    LogPut(LP_START,LL_WARNING,"The start before this one left the record of a crash, but it was damaged");
+}
+
 Bool LwGather(I64 now_us,CDate now)
 {//Lines from memory, each to its file's space. FALSE: a space is full, write first
   I64 i,n,most;
@@ -409,6 +449,13 @@ Bool LwGather(I64 now_us,CDate now)
       if (lw_file[i].len>LW_BUF-LW_LINE) return FALSE;
     if (!LogNext(lw_pos,lw_l)) return TRUE;
     if (!lw_l->memory && LogWants(lw_l->part,lw_l->level) && (!lw_full || lw_l->level<=LL_WARNING)) {
+      i=lw_l->num;
+      if (lw_l->part==LP_CRASH && i>lw_told) {
+	LwCrashLines(i,now_us,now);
+	lw_pos->num=i-1;	//This line once more: lw_l has another now
+	MemSet(lw_pos->at,0,sizeof(I64)*LOG_RINGS);
+	LogNext(lw_pos,lw_l);
+      }
       f=&lw_file[lw_part_file[lw_l->part]];
       n=LwLine(lw_line,lw_l,lw_start,LwDate(lw_l->us,now_us,now));
       most=4*LwLimit;	//In an hour: even a part that never stops wears no disk out
@@ -496,7 +543,8 @@ U0 LwClockLook()
     d=(now-lw_clock)/CDATE_FREQ-(us-lw_clock_us)/1000000;
     if (AbsI64(d)>5) LogPut(LP_CLOCK,LL_NOTE,"The clock was set: %d seconds",d);
   }
-  lw_clock=now;
+  log_clock=lw_clock=now;
+  log_clock_us=us;
   lw_clock_us=us;
 }
 
@@ -512,7 +560,8 @@ U0 LwStop()
       Fs->catch_except=TRUE;
     lw_stopped=TRUE;
   }
-  log_stop=0;
+  if (lw_bad) log_stop=-1;	//Not everything is on the disk: a crash record stays
+  else log_stop=0;
 }
 
 U0 LwHour()
@@ -532,7 +581,7 @@ U0 LwHour()
 U0 LwTick()
 {
   Bool urgent=FALSE,due=FALSE;
-  if (log_stop) LwStop;
+  if (log_stop>0) LwStop;
   else {
     if (tS>lw_minute) {
       lw_minute=tS+60;
@@ -585,6 +634,8 @@ U0 LwTask(I64)
     lw_retry=tS+60;
   }
   LwStartSay;
+  LwCrashOld;
+  LwClockLook;
   if (lw_off) LogPut(LP_LOG,LL_NOTE,"This disk can't be written: the log stays in memory");
   else
     try
@@ -614,7 +665,8 @@ U0 LwInit()
 {
   I64 i;
   for (i=0;i<LW_FILES;i++) {
-    lw_file[i].buf=MAlloc(LW_BUF);
+    if (i==LW_CRASH) lw_file[i].buf=MAlloc(3*LW_BUF);
+    else lw_file[i].buf=MAlloc(LW_BUF);
     lw_file[i].size=-1;
   }
   LogSetRead;

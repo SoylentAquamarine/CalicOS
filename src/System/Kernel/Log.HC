@@ -16,15 +16,6 @@
 #define LOG_FOLD	10000000	//Microseconds in which the same text again is only counted
 #define LOG_FOLD_MAX	3600000000
 
-class CLogRec	//A line in memory. size is a multiple of 8. len 0xFFFF: nothing, up to the end of the space
-{
-  U32	size;
-  U16	len;
-  U8	part,level;
-  I64	num,us;
-  U8	task[TASK_NAME_LEN],text[8];
-};
-
 class CLogRing	//head and tail count bytes since the start. Lines are at tail and later
 {
   U8	*buf;
@@ -53,7 +44,7 @@ I64 log_urgent=0;		//Goes up with each error and warning: LogFiles.HC writes tho
 CTask *log_writer=NULL;	//The task that writes the files, while it uses the disk: what goes wrong
 			//there stays in memory. Else each fault would cause the next write
 CTask *log_task=NULL;		//It, always
-I64 log_stop=0;		//1: everything to the disk now, the computer stops. The task sets it to 0
+I64 log_stop=0;		//1: everything to the disk now, the computer stops. The task sets it to 0, or -1 if it can't
 I64 log_level=LL_DEBUG;		//The setting. Everything, until it has been read
 U8 log_part_level[LP_NUM];	//0: as log_level. Else the level+1, for this part alone
 Bool log_serial=FALSE;		//Each line to the first serial port too: only for test machines
@@ -616,15 +607,141 @@ ln_again:
   return res!=NULL;
 }
 
+//------------------------------- a crash
+
+I64 log_start=0,log_clock_us=0;	//Which start this is, and the clock at one moment: from LogFiles.HC
+CDate log_clock=0;
+CLogCrash *log_crash_old=NULL;	//What the start before this one left, for LogFiles.HC
+I64 log_crash_found=0;		//1: a good one. 2: one that is damaged
+I64 log_crashing=0,log_crash_us=0;
+//Its place. LogInit asks for it when nothing else runs yet, so the same kernel on the same computer gets
+//the same one at each start. A fixed one below 1 MB doesn't work: firmware clears that at a restart
+CLogCrash *log_crash_at=NULL;
+CLogRec *log_crash_last;
+
+I64 LogSum(CLogCrash *h)
+{//Of everything behind the first three fields
+  I64 i,n=h->size/8,*p=h,sum=h->size;
+  for (i=3;i<n;i++)
+    sum=(sum^p[i])*0x100000001B3;
+  return sum;
+}
+
+Bool LogRecOk(CLogRec *rec)
+{//Another processor may have stopped in the middle of one
+  return offset(CLogRec.text)<rec->size<=offset(CLogRec.text)+LOG_TEXT+16 && !(rec->size&7) &&
+	rec->len<rec->size-offset(CLogRec.text) && rec->part<LP_NUM;
+}
+
+U0 LogCrashSay(U8 *fmt,...)
+{//One more line at the record's end
+  CLogCrash *h=log_crash_at;
+  CLogRec *rec=h(U8 *)+h->size;
+  I64 n;
+  if (h->size>LOG_CRASH_SIZE-0x400) return;
+  n=LogFmt(rec->text,LOG_TEXT+1,fmt,argc,argv);
+  rec->len=n;
+  rec->size=(offset(CLogRec.text)+n+8)&~7;
+  rec->part=LP_CRASH;
+  rec->level=LL_ERROR;
+  rec->us=log_crash_us;
+  rec->num=log_num+(++h->cnt);
+  LogTask(rec->task,Fs->task_name);
+  h->size+=rec->size;
+  h->sum=LogSum(h);
+}
+
+U0 LogCrash(I64 num)
+{//The system stops here, or the debugger opens. Disks can't be trusted now, so nothing is written to one:
+//what happened and the last lines go to a place in memory that is kept for this. The next start looks there. No lock
+//is waited for, and no memory asked for. num: the fault, or I_DBG for Panic.
+  CLogCrash *h=log_crash_at;
+  CLogRing *r;
+  CLogRec *rec,*last[LOG_CRASH_LINES];
+  I64 i,at,us,first,steps,size=sizeof(CLogCrash);
+  if (LBts(&log_crashing,0)) return;	//A crash in here
+  us=cnts.jiffies*(1000000/JIFFY_FREQ);
+  if (cnts.HPET_freq) us=LogTime;	//Without it, reading the time takes a lock
+  if (h && (!log_crash_us || us-log_crash_us>2000000)) {//Else: the first processor tells of the
+    log_crash_us=us;						//same crash on another
+    h->mark=0;
+    MemSet(last,0,sizeof(I64)*LOG_CRASH_LINES);
+    first=log_num-LOG_CRASH_LINES+1;
+    for (i=0;i<LOG_RINGS;i++) {
+      r=&log_rings[i];
+      at=r->tail;
+      for (steps=0;at<r->head && steps<20000;steps++) {
+	rec=r->buf+at%r->size;
+	if (rec->len==0xFFFF && 8<=rec->size<=r->size) at+=rec->size;
+	else if (!LogRecOk(rec)) at=r->head;
+	else {
+	  //Not log_num: another processor may still add lines
+	  if (first<=rec->num<first+LOG_CRASH_LINES) last[rec->num-first]=rec;
+	  at+=rec->size;
+	}
+      }
+    }
+    for (i=0;i<LOG_CRASH_LINES;i++)
+      if (last[i]) {
+	MemCpy(h(U8 *)+size,last[i],last[i]->size);
+	size+=last[i]->size;
+      }
+    h->size=size;
+    h->cnt=0;
+    h->start=log_start;
+    h->clock=log_clock;
+    h->clock_us=log_clock_us;
+    h->mark=LOG_CRASH_MARK;
+    if (num==I_DBG) LogCrashSay("The system stopped: %s %c",dbg.msg,Fs->except_ch);
+    else LogCrashSay("Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
+    WBINVD	//Out of the processor's own memory
+    //Also as a line like all others: from the debugger the system can go on
+    if (num==I_DBG) LogPut(LP_CRASH,LL_ERROR,"The system stopped: %s %c",dbg.msg,Fs->except_ch);
+    else LogPut(LP_CRASH,LL_ERROR,"Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
+  }
+  LBtr(&log_crashing,0);
+}
+
+U0 LogCrashNames(I64 num)
+{//Later, when the screen has it already: the places' names. Looking for them could crash too
+  CLogCrash *h=log_crash_at;
+  U8 *a[6];
+  I64 i;
+  if (!h) return;
+  if (h->mark!=LOG_CRASH_MARK || h->cnt!=1 || LBts(&log_crashing,0)) return;
+  for (i=0;i<6;i++)
+    if (num==I_DBG && Fs->except_ch) a[i]=Fs->except_callers[i];	//Of the exception nobody caught
+    else a[i]=TaskCaller(Fs,i,TRUE);
+  LogCrashSay("in %p, called from %p, %p, %p, %p, %p",a[0],a[1],a[2],a[3],a[4],a[5]);
+  WBINVD
+  LBtr(&log_crashing,0);
+}
+
+U0 LogCrashLook()
+{//At the start: did the one before leave a record?
+  CLogCrash *h=log_crash_at;
+  if (h->mark==LOG_CRASH_MARK) {
+    if (sizeof(CLogCrash)<h->size<=LOG_CRASH_SIZE && !(h->size&7) && h->sum==LogSum(h)) {
+      log_crash_old=AMAlloc(h->size);
+      MemCpy(log_crash_old,h,h->size);
+      log_crash_found=1;
+    } else
+      log_crash_found=2;
+    h->mark=0;
+  }
+}
+
 U0 LogInit()
 {//Once, as soon as there is memory. Without it the lines stay in the small space in the kernel
   CLogRing old,*r=&log_rings[LOGR_FIRST];
   U8 *m=NULL;
   I64 at;
   CLogRec *rec;
-  try
+  try {
+    log_crash_at=MAlloc(LOG_CRASH_SIZE);	//Not cleared: see above
+    LogCrashLook;
     m=CAlloc(LOG_FIRST_SIZE+LOG_NEW_SIZE+LOG_PROG_SIZE);
-  catch
+  } catch
     Fs->catch_except=TRUE;
   if (sys_boot_blk==2 || sys_boot_blk==3) log_level=LL_DEBUG;	//Command line, safe mode
   if (!m) return;
@@ -656,11 +773,16 @@ public U0 LogStop()
 {//Before a restart or switching off: the log goes to the disk, with a line that this was no crash.
 //At most 3 seconds, and only if the system still works.
   I64 end=cnts.jiffies+3*JIFFY_FREQ;
+  CLogCrash *h=log_crash_at;
   if (!log_task || log_task==Fs || IsDbgMode || !(GetRFlags&RFLAGG_NORMAL)) return;
   if (!TaskValidate(log_task)) return;
   log_stop=1;
-  while (log_stop && cnts.jiffies<end)
+  while (log_stop>0 && cnts.jiffies<end)
     Sleep(5);
+  if (!log_stop && h) {//After a crash the system went on, and Crashes.log has it
+    h->mark=0;
+    WBINVD
+  }
 }
 
 //------------------------------- the names from before: SysLog and its readers

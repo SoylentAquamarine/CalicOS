@@ -642,9 +642,12 @@ debugger is the better place.*/
 U0 Fault2(I64 fault_num,I64 fault_err_code)
 {//Called from $LK,"Fault2",A="FF:::/System/Kernel/KInts.HC,Fault2"$.
 //$BK,1$Be careful not to swap-out and ruin the saved context$BK,0$
-  Bool was_raw,was_single_user,was_silent,was_in_dbg;
+  Bool was_raw,was_single_user,was_silent,was_in_dbg,crashed;
   I64  i,old_raw_flags=text.raw_flags;
   if (FaultCatch(fault_num)) return;
+  crashed=!Fs->dbg_task && !IsDbgMode && fault_num!=I_BPT && fault_num!=I_SINGLE_STEP &&
+	(fault_num!=I_DBG || dbg.panic);
+  if (crashed) LogCrash(fault_num);
   BootReveal;
   was_single_user=SingleUser(ON);
   if (!IsDbgMode)
@@ -672,6 +675,7 @@ U0 Fault2(I64 fault_num,I64 fault_err_code)
       i=GetRAX;
       "Fault Addr:%08X:%p\n",i,i;
     }
+    if (crashed) LogCrashNames(fault_num);
     Fault3(fault_num,fault_err_code);
     DbgMode(was_in_dbg);
     Silent(was_silent);

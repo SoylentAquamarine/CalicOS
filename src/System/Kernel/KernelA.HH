@@ -4167,6 +4167,23 @@ public class CLogLine
   I64	part,level,len,memory;	//memory: about the log's own disk. Not for the files
   U8	task[TASK_NAME_LEN],text[LOG_TEXT+8];
 };
+//The crash record: this, then the last lines as they are in memory, then the crash itself
+#define LOG_CRASH_SIZE	0x10000
+#define LOG_CRASH_MARK	'CalCrash'
+#define LOG_CRASH_LINES	60
+class CLogCrash
+{
+  I64	mark,size,sum,cnt,start,clock_us;	//start and the clock: as LogFiles.HC knew them
+  CDate	clock;
+};
+class CLogRec	//A line in memory. size is a multiple of 8. len 0xFFFF: nothing, up to the end of the space
+{
+  U32	size;
+  U16	len;
+  U8	part,level;
+  I64	num,us;
+  U8	task[TASK_NAME_LEN],text[8];
+};
 public class CLogPos	//How far somebody has read. All 0: from the first line
 {
   I64	num,lost,gen,at[LOG_RINGS];
