@@ -29,4 +29,5 @@ LBts(&sys_run_level,RLf_DOC);
 #include "WallPaper"
 #include "AMouse"
 #include "Host"
+#include "::/System/Sql/Sql"	//only the names; SQLite loads when first used
 Cd("..");;
