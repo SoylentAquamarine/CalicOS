@@ -841,6 +841,8 @@
   "System/Ring3/R3Test.HC": {"what": "Tests how programs run with restricted privileges"},
   "System/Ring3/TaskMgr.HC": {"what": "Lists running tasks and lets you end them"},
   "System/Settings/Basics.HC": {"what": "Provides everyday settings including mouse preferences"},
+  "System/Settings/Cat.HC": {"what": "A small calico that runs after the pointer"},
+  "System/Settings/CatArt.HC": {"what": "The desktop cat's poses"},
   "System/Settings/IconWin.HC": {"what": "Displays clickable pictures for choosing settings"},
   "System/Settings/Logo.HC": {"what": "Supplies the CalicOS logo for Settings"},
   "System/Settings/MakeSettings.HC": {"what": "Loads the settings windows and their controls"},

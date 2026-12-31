@@ -1010,6 +1010,7 @@ U0 CDTrayClick(I64 i)
     cdTrayLast=-1;
     tray_open=-1;
     if (tray[i].cmd) CDOpenT(tray[i].title,tray[i].cmd);
+    else if (tray[i].save) (*tray[i].save)();
   } else {
     cdTrayLast=tS;
     if (tray_open==i) tray_open=-1;
@@ -1142,6 +1143,7 @@ U0 CDTopDraw(CDC *d)
     CDLabel(d,(GR_WIDTH-CDWidth("your computer."))/2,GR_HEIGHT/2+4,"your computer.",BROWN);
     return;
   }
+  CatDraw(d);
   if (cdTop) CDPanels(wmTopTask,d);
   if (cdMenu) SMDraw(d);
   if (cdShut) SDDraw(d);
