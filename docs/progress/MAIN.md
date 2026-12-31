@@ -39,7 +39,7 @@ Atari, the fun programs and chat wait (Steve, 30 Dec).
 - *How:* the new system was written beside the running one, every file read back, then a new start-up loader, then one try. Rehearsed first in QEMU with both disk layouts, also with a broken new system: the old one came back by itself in under three minutes
 - *Found by the rehearsal and by looking first:* the updater would have deleted the MacBook's start-up file at the next update; and it refused the HP, whose EFI partition is FAT16. Both repaired before anything was written
 - *Tested:* on the machines only that they start, stay up, and have disk and network. Nobody has tried mouse, keyboard or sound there yet
-- *Memory, Steve asked about a leak:* none visible. The system needs 180 to 195 MB right after starting. The MacBook used 189 MB after 13 hours and 195 MB fresh. One small leak: the SSH server keeps about 5 KB for each connection. A log runs every 10 minutes
+- *Memory, Steve asked about a leak:* none visible. The system needs 180 to 195 MB right after starting. The MacBook used 189 MB after 13 hours and 195 MB fresh. A log runs every 10 minutes. (Corrected 10:41: the 5 KB for each SSH connection first noted here came from the measuring script, which defines three functions each time. A plain connection leaves 56 bytes)
 - *Mistakes and time lost:* the HP's previous loader was not backed up, because an old file had the backup's name. A newer one that has started the HP before is kept there instead. A build I stopped left its virtual machine running, which held up all builds for 8 minutes
 - *Attack test:* still fails. Now reduced to six lines: memory nearly full, then a definition that goes in circles
 
