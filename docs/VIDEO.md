@@ -2,7 +2,7 @@
 
 Status, 29 December 2026: partly built, see the steps. The rest is roadmap item 10a, after the standard window.
 
-**Decided by Steve, 30 December 2026:** get as far as possible without drivers for particular graphics chips. Step 6 and all chip drivers are on hold. We keep the screen the firmware sets up: full resolution and full colour, but a new size takes a restart, and the processor does the drawing. The windows and desktop come after the other foundations. See the order in [ROADMAP.md](../ROADMAP.md).
+**Decided by Steve, 30 December 2026:** get as far as possible without drivers for particular graphics chips. Step 6 and all chip drivers are on hold. One exception since then: VMware's virtual screen, which QEMU and VirtualBox have too, see [VIRTUAL-MACHINES.md](VIRTUAL-MACHINES.md). We keep the screen the firmware sets up: full resolution and full colour, but a new size takes a restart, and the processor does the drawing. The windows and desktop come after the other foundations. See the order in [ROADMAP.md](../ROADMAP.md).
 
 **Goal:** a sharper, larger desktop with proper windows, on both the HP and the 2009 MacBook Pro. Get the most out of one simple driver that works on both before writing one for a particular graphics chip.
 
