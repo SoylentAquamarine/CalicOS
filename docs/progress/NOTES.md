@@ -30,6 +30,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - **Paths don't change.** `C:/System/Kernel/...` means the running one, as today. The rule is in `FileSysFAT.HC` near line 410: it now has to act one level lower, for everything in `C:/System` except `SystemA` and `SystemB` themselves. Listing `C:/System` shows the two folders
 - Also to change: `Update.HC` (lines 691 and 692), `tools/first-update`, `tools/push_update.py`, the installers, the build, a single-system stick or D drive, `docs/UPDATE-SWAP.md`
 - *Read in the source, please check:* the loader finds the systems by `Kernel.BIN.C` and `KernelB.BIN.C` in the root, not by the folders. So those can stay
+- **On a Mac, `C:/System/Library/CoreServices` must stay exactly there,** beside `SystemA` and `SystemB`, and `mach_kernel` in the root: the firmware looks for them by name (`MacInstall.HC` near line 149). So the rule above must leave `Library` alone too
 - **The changeover is the risky part.** The old system knows only the old places, and the one to fall back to must stay able to start until the new layout has proven itself. Rehearse it in QEMU with both disk layouts, a failed try and a power cut in the middle, before the HP or the MacBook
 
 *Boot:*
