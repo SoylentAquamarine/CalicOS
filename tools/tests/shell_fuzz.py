@@ -310,13 +310,14 @@ U0 FzFind()
   }
   if (!bad) FileWrite("::/Home/FIND.TXT","nothing\n",8);
 }
-U0 FzFull()
+U8 *fz_full=NULL;
+U0 FzFull(I64)
 {//Out of memory, by small requests and by large ones: an exception, and everything goes on
   I64 k,n,caught=0,**first,**m;
   U8 *st;
   for (k=0;k<2;k++) {
     first=NULL;
-    n=100;
+    n=300;	//A size with the bit that is single-step in the flags
     if (k) n=100000;
     try
       while (TRUE) {
@@ -335,7 +336,8 @@ U0 FzFull()
     }
   }
   st=MStrPrint("caught %d",caught);
-  FileWrite("::/Home/FULL.TXT",st,StrLen(st));
+  st=StrNew(st,adam_task);
+  fz_full=st;
 }
 U0 FzGo()
 {
@@ -369,7 +371,13 @@ U0 FzGo()
   }
   DocClear;
   FzMods;
-  FzFull;
+  {
+    CTask *full=Spawn(&FzFull,NULL,"Full");	//Its memory goes back when it ends
+    I64 n=0;
+    while (TaskValidate(full) && n++<2000) Sleep(10);
+    Sleep(500);
+    if (fz_full) FileWrite("::/Home/FULL.TXT",fz_full,StrLen(fz_full));
+  }
   DocClear;
   R3Shell("I64 good=5;\n\"still good %d\\n\",good*2;");
   b=DocSave(DocPut,&z);
