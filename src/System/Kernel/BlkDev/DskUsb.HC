@@ -1677,14 +1677,17 @@ public U0 UsbNames()
 {//What is attached, in plain words. UsbRep has the numbers.
   I64 i,n=0;
   CUsbDev *d;
+  U8 *st;
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
     if (!d->gone) {
       n++;
       switch (d->kind) {
 	case USBK_STOR:
-	  if (*d->model) Print("  %s: stick or disk, %d MB",d->model,d->blks>>11);
-	  else Print("  Stick or disk, %d MB",d->blks>>11);
+	  st=MStrUtil(d->model,SUF_REM_LEADING|SUF_REM_TRAILING|SUF_SINGLE_SPACE);
+	  if (*st) Print("  %s: stick or disk, %d MB",st,d->blks*BLK_SIZE/1000000);
+	  else Print("  Stick or disk, %d MB",d->blks*BLK_SIZE/1000000);
+	  Free(st);
 	  break;
 	case USBK_KBD:
 	  if (d->dci_ms || d->ms_iface) Print("  Keyboard, with a mouse or touchpad");
