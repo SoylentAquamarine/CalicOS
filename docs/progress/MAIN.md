@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 05:12)
+## Now (31 Dec 2026, 05:30)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -28,6 +28,10 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 05:30. FAT: a file that gets shorter can give back its clusters, in main.** `FAT32ShortenClus`. In QEMU only.
+- *Why:* SQLite's step 16 found that a full disk could stay full, because a shortened database kept its space. SQLite uses the new function once main is merged into its branch
+- *Tests:* four new checks and Linux's disk check afterwards, all storage tests, 25 of 25 start-up checks, UEFI, permissions, ring 3, and all 42 games and programs (X-Caliber too)
 
 **31 Dec, 05:12. Programs can ask to read a folder, in main.** In QEMU only.
 - *In the source:* `#needs read "~/Music" "to list your songs"`. Only that folder and those in it, only reading; the window shows the whole path; one no is enough until the program starts anew
