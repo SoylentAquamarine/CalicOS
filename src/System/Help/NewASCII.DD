@@ -1,5 +1,7 @@
 $WW,1$$FG,5$$TX+CX,"New ASCII"$$FG$
 
+$FG,8$Terry A. Davis wrote this page for TempleOS. It keeps his plans and opinions. CalicOS grew out of TempleOS and is different in places: it has a network, USB, full colour, larger screens and programs in ring 3. $FG$$LK,"Features",A="FI:::/System/Help/Features.DD"$$FG,8$ says what CalicOS has.$FG$
+
 
 We want to use one set for ASCII, ScanCodes and ScreenCodes.
 

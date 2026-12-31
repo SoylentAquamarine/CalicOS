@@ -1,47 +1,42 @@
 $WW,1$$FG,5$$TX+CX,"Installing CalicOS"$$FG$
 
-Burn a CD with software that supports ISO files.  Then, boot it.  It's a live CD, so you can look around with or without installing.
+CalicOS starts from a USB stick. You can look around first and install later, or never.
 
-Dual booting with another operating system is the best way to use CalicOS.  I only use it in a virtual machine because it won't boot natively on my machine, though.  For native dual booting, you need a partition for CalicOS.  Windows often comes with a restore disk that does not allow repartitioning.  I recommend connecting a spare additional hard drive and using the $FG,2$BIOS$FG$ to select which drive to boot.
+$FG,4$Installing erases the whole disk$FG$, with Windows or Linux and all files on it. Save what you want to keep. CalicOS can't share a disk with another system.
 
-The $LK,"::/System/Install/OSInstall.HC"$ script will automate much of this.  It runs if you boot the CD/DVD-ROM.
+$FG,5$Install$FG$
 
-See $LK,"Boot.DD",A="FI:::/System/Help/Boot.DD"$ for an overview of booting.  See $LK,"Requirements",A="FI:::/System/Help/Requirements.DD"$ for supported hardware.
+1. Start the computer from the CalicOS stick. Most computers have a key for the boot menu at power-on. Pick the stick there.
+2. Choose Start > System > Install CalicOS.
+3. It lists the disks it can use. Press $FG,2$N$FG$ for the NVMe disk or $FG,2$S$FG$ for the SATA disk. $FG,2$<ESC>$FG$ stops here.
+4. It shows the disk that would be erased and what is on it now. Read this. Type $FG,2$YES$FG$ to go on. Anything else stops, and nothing is changed.
+5. Wait for "Installed." Shut down, take the stick out and start the computer.
 
-Two CalicOS partitions are highly recommended, so you can boot to a back-up and fix the primary when you work on it.  Odds are, you only need a couple gigabytes for your CalicOS partitions.
+On a Mac that ran macOS, hold Cmd+Option+P+R at power-on once. This resets its start-up disk.
 
-1)
-$ID,2$$LK,"Mount",A="MN:Mount"$() use if the drive is partitioned.
-$ID,2$This command mounts a drive making it accessible.  For simplicity, sel $FG,2$'C'$FG$ as the first drive letter for your hard drive.  The first partition will be $FG,2$'C'$FG$, second, $FG,2$'D'$FG$, etc.  CalicOS needs 3 numbers to utilize a hard drive -- base0, base1, and unit.  When you enter a hexadecimal number, do it like in $FG,2$C$FG$ with a $FG,2$0x$FG$ prefix.  If the probe was successful, you can just enter the number in the probe box instead of base0.
-$ID,-2$
-$LK,"DskPrt",A="MN:DskPrt"$($FG,2$'C'$FG$) use if drive is not partitioned
+$FG,5$What you get$FG$
 
-$ID,2$This will perform a special $LK,"Mount",A="MN:Mount"$() automatically.
+$FG,2$NVMe disk$FG$  C with 27 GB, D with 1 GB as a spare for safe mode, and the rest as a data drive. Starts from BIOS or UEFI.
+$FG,2$SATA disk$FG$  One drive C with 20 GB. Starts from UEFI, also on Macs.
 
-$BK,1$WARNING:$BK,0$  This command erases everything on a hard drive.  It repartitions a whole drive and formats the partitions$FG$.  This command should be skipped if you already have your hard drive partitioned.
+$FG,5$When it doesn't work$FG$
 
+$FG,2$"CalicOS is not running from a USB stick here"$FG$  The installer runs only from the stick.
+$FG,2$"more than one NVMe disk"$FG$ or $FG,2$"SATA disks"$FG$  It can only use the computer's only disk of a kind. Unplug the other one, or choose the other kind.
+$FG,2$"The install did not finish"$FG$  The stick still starts. The page says whether the disk was already being erased.
 
-$BK,1$WARNING:$BK,0$  This command doesn't play well with other operating systems.  You'll need to do a $LK,"BootMHDZero",A="MN:BootMHDZero"$() to restore your drive to a state where other operating systems can partition it.
-$ID,-2$
-$ID,-2$2) $LK,"Fmt",A="MN:Fmt"$($FG,2$'D'$FG$,$FG,2$TRUE,FALSE,FSt_FAT32$FG$)
-$ID,2$This command formats a drive with $FG,2$FAT32$FG$ or the $LK,"RedSea",A="FI:::/System/Help/RedSea.DD"$ file system type.  Use the drive letter of the partition in place of $FG,2$'D'$FG$.
+See $LK,"Requirements",A="FI:::/System/Help/Requirements.DD"$ for the hardware and $LK,"Boot.DD",A="FI:::/System/Help/Boot.DD"$ for how a computer starts. For new versions later, see $LK,"Updates",A="FI:::/System/Help/Upgrade.DD"$.
 
-$BK,1$WARNING:$BK,0$  If you are upgrading, be sure not to lose the file, $FG,2$/0000Boot/OldMBR.BIN.C$FG$.
+$FG,5$By hand, for experts$FG$
 
-$ID,-2$3) $LK,"CopyTree",A="MN:CopyTree"$($FG,2$"T:/"$FG$,$FG,2$"D:/"$FG$)
-$ID,2$This command is used to copy files onto a hard drive partition from the CD/DVD.  Use the drive letter of the partition in place of $FG,2$'D'$FG$.
+The older way is for ATA (IDE) disks, as many virtual machines have them. The $LK,"::/System/Install/OSInstall.HC"$ script does these steps for you.
 
-$ID,-2$4) $LK,"BootHDIns",A="MN:BootHDIns"$($FG,2$'D'$FG$)
-$ID,2$This command recompiles the source code on a drive and writes to the $UL,1$drive's$UL,0$ boot record.  You'll need to reenter the $LK,"Mount",A="MN:Mount"$ information so it can be stored in the kernel.
+1) $LK,"Mount",A="MN:Mount"$() makes a drive usable that already has partitions. $LK,"DskPrt",A="MN:DskPrt"$($FG,2$'C'$FG$) makes new partitions. $FG,4$It erases the whole drive.$FG$
+2) $LK,"Fmt",A="MN:Fmt"$($FG,2$'D'$FG$,$FG,2$TRUE,FALSE,FSt_FAT32$FG$) formats a drive. $FG,4$It erases that drive.$FG$
+3) $LK,"CopyTree",A="MN:CopyTree"$($FG,2$"T:/"$FG$,$FG,2$"D:/"$FG$) copies the files. Use your own letters.
+4) $LK,"BootHDIns",A="MN:BootHDIns"$($FG,2$'D'$FG$) makes the kernel again and writes the drive's boot record.
+5) $LK,"BootMHDIns",A="MN:BootMHDIns"$($FG,2$'D'$FG$) writes a boot loader to the start of the disk. The old one is kept in $FG,2$/0000Boot/OldMBR.BIN.C$FG$. Don't lose that file. $LK,"BootMHDZero",A="MN:BootMHDZero"$() clears the start of a disk, so that other systems can divide it again.
 
-$ID,-2$5) Use Linux's Grub or CalicOS' $LK,"BootMHDIns",A="MN:BootMHDIns"$($FG,2$'D'$FG$)
-$ID,2$
-The $LK,"BootMHDIns",A="MN:BootMHDIns"$() command places a boot loader on a drive.  It saves the old master boot record to $FG,2$/0000Boot/OldMBR.BIN.C$FG$ and replaces it.  When you boot, you will have the option of booting the old master boot record.  This command can be skipped if you already have a boot loader.  Be sure not to lose the copy of the old boot record, like if you reformat the drive.
-
-Delete $FG,2$/0000Boot/OldMBR.BIN.C$FG$ if you want to get a fresh copy of a mbr, like if installing from your own custom CD containing it's own $FG,2$/0000Boot/OldMBR.BIN.C$FG$ onto a system with a non-CalicOS boot loader.
-
-If you have anti-virus software, it might object to having a different master boot record.
-$ID,-2$
 $FG,8$
 * "Windows" is a trademark owned by MicroSoft Corp.
 * "Linux" is a trademark owned by Linus Torvalds.

@@ -1343,6 +1343,7 @@ U0 R3CheckConst(CCmpCtrl *cc)
   }
   for (;ic!=&cc->coc.coc_head;ic=ic->next) {
     code=ic->ic_code;
+    if (code==IC_POWER) break;	//A call: SYS_POW is the program's own here, not the kernel's
     if (code==IC_DIV || code==IC_MOD) {
       if (!R3DivOk(ic,&cc->coc.coc_head)) break;
     } else if (!(IC_IMM_I64<=code<=IC_ADDR_IMPORT) && !(IC_TO_I64<=code<=IC_HOLYC_TYPECAST) &&

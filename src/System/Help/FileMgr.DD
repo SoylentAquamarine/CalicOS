@@ -4,7 +4,7 @@ $FG,2$<SHIFT CURSOR>$FG$
 $ID,2$Select files.
 $ID,-2$
 $FG,2$<CTRL-y> or <DEL>$FG$
-$ID,2$Delete file or tree.
+$ID,2$Move file or tree to the $LK,"Recycle Bin",A="FI:::/System/Help/Explorer.DD"$.  On a drive that isn't FAT it asks, then deletes for good.
 $ID,-2$
 $FG,2$<CTRL-c> or <CTRL-INS>$FG$
 $ID,2$Copy select files to clip.

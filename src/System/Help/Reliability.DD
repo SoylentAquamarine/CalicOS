@@ -1,5 +1,7 @@
 $WW,1$$FG,5$$TX+CX,"RedSea Reliability"$$FG$
 
+$FG,8$Terry A. Davis wrote this page for TempleOS. It keeps his plans and opinions. CalicOS grew out of TempleOS and is different in places: it has a network, USB, full colour, larger screens and programs in ring 3. $FG$$LK,"Features",A="FI:::/System/Help/Features.DD"$$FG,8$ says what CalicOS has.$FG$
+
 CalicOS is like the 1040EZ tax form compared to the full 1040 form.  Obviously, it is simpler.  If you allow mission creep, pretty soon the 1040EZ looks just like the 1040 and the messed-up 1040EZ has no purpose.
 
 The Commodore 64 had a file system that was simple enough for peers in my generation to enjoy the thrill of knowing exactly what is going on at the hardware level and writing fun projects to access it.

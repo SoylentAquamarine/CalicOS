@@ -1,5 +1,8 @@
 $WW,1$$FG,5$$TX+CX,"Cut Corners"$
 $FG$
+
+$FG,8$Terry A. Davis wrote this page for TempleOS. It keeps his plans and opinions. CalicOS grew out of TempleOS and is different in places: it has a network, USB, full colour, larger screens and programs in ring 3. $FG$$LK,"Features",A="FI:::/System/Help/Features.DD"$$FG,8$ says what CalicOS has.$FG$
+
 There are a few places where I cut corners in the interest of not junking-up code.  This is part of the CalicOS mentality.  I try not to let stupid legacy compatibility issues enter and junk-up CalicOS.
 
 * I made my type-casting operator post-fix because it makes the compiler way cleaner.
