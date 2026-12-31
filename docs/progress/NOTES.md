@@ -19,6 +19,9 @@ Everyone can read this file. No passwords, keys, or private things.
 **44. The system in memory, not now.** *Steve, 31 Dec 12:03:* the start-up builds a RAM disk, copies the system into it and hands over, with CalicoFS on it. The questions are in the [roadmap](../../ROADMAP.md#file-systems). Measure first and bring him the numbers and a short design. *12:06:* he wants it even if it isn't faster, because it gives people control: on, off, size, which parts, and "load everything" from the stick without touching the disk. Needs a RAM disk whose size can be chosen (16b).
 
 **43. A typed delete goes to the Recycle Bin too.** *Steve, 31 Dec 11:55:* today only the Files window uses the bin (`BinThrow` in `RecycleBin.HC`). He was asked whether deleting with a typed command should as well: "Yes, I do. Please add that to the plan in the operating system phase." With the rest of the window and file work (roadmap 10), no hurry.
+
+*Written by Codex, in testing, 31 Dec 13:49.*
+
 - **What a person types** (`Del`, `DelTree` at the prompt, over SSH too): into the bin, and one line says so and how to get it back
 - **What a program deletes by itself stays a real delete.** Temporary files, saves, builds and updates would fill the bin and the disk in no time. So the prompt needs its own way in, and `Del` inside a program keeps its meaning. A person's program run with F5 counts as a program
 - *Suggested:* a way to delete for good on purpose (an extra word or flag), with the question first for a whole folder. Where a drive has no bin, it asks, as Files does
@@ -75,6 +78,9 @@ Everyone can read this file. No passwords, keys, or private things.
 - `mach_kernel` isn't one of these. It stays in the root on a Mac, hidden (Steve agreed, 11:08)
 
 **31. Hidden files and folders.** *Steve, 31 Dec 11:08, looking at the root of C:* "We need to add the concept of hidden files and folders if it's not already in our file system." He wants a root with only folders in it that mean something to him. Goes with note 26.
+
+*Written, in testing, 31 Dec 13:49.* The mark, `Dir` and Files work in QEMU. **For Steve:** which things in the root should be hidden? Nothing is hidden by itself yet, except the Recycle Bin's folder.
+
 - *Read in the source:* the mark is there already. FAT has it, `RS_ATTR_HIDDEN` in `KernelA.HH`, and the Recycle Bin's folder gets it. Files and `Dir` don't seem to look at it yet
 - **Files:** hidden things aren't shown. View > Show hidden files switches it, is remembered, and then they are drawn paler. Hidden can be set and taken away in a file's right-click menu
 - **`Dir`** leaves them out too and says how many ("3 hidden"), with a way to list them
@@ -92,6 +98,9 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **29. One System folder with A and B inside, and Boot without zeros.** *Steve, 31 Dec 11:06:* "How about if we name the folder system, and then inside the system folder we have system A and system B?" And `0000Boot` becomes `Boot`: the zeros look "a bit off". Goes with notes 26 and 27; all three change the root, so best done together, once. The layout is in [ROADMAP.md](../../ROADMAP.md#the-layout).
 
+*Plan in [ROOT-LAYOUT.md](../ROOT-LAYOUT.md), 31 Dec 13:49. First step, a loader that understands both places, is written by Codex and being built. Nothing has moved.*
+
+
 *System:*
 - `C:/System/SystemA` and `C:/System/SystemB`. The update still works the same way: into the one that isn't running, one try, back by itself
 - **Paths don't change.** `C:/System/Kernel/...` means the running one, as today. The rule is in `FileSysFAT.HC` near line 410: it now has to act one level lower, for everything in `C:/System` except `SystemA` and `SystemB` themselves. Listing `C:/System` shows the two folders
@@ -108,7 +117,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **28. A pointer that goes where the finger goes.** *Steve, 31 Dec 11:01, on the MacBook's trackpad:* "The mouse seems to snap to a grid. I don't think the mouse flows freely." "I'm having a little bit of trouble getting the mouse exactly where I want it. I go back and forth over and over." He wants it in the plan. Core system: everything is done with the pointer.
 
-*In work, 31 Dec 13:17:* written on its own branch. The edges, the fractions, a curve each for trackpads and mice, and the trembling are done and tried with played-in movements: a slow finger moves the pointer one pixel at a time. The pointer drawn by itself up to 125 times a second is being built.
+*Built, tested in QEMU and in main, 31 Dec 13:49, on the HP since 13:46.* A slow finger or mouse moves the pointer one pixel at a time, a quick swipe crosses the screen. It is drawn about 105 times a second in between the pictures, instead of 30. Edges, trembling and lost remainders are repaired. Mouse and trackpad have a speed each in the Mouse settings. **Left:** Steve tries it on the MacBook and a mouse on the HP. The curve may need tuning to their hand.
 
 *Read in the source by the planning chat, nothing measured. Please check each before changing it:*
 - **The grid is off** (`ms_grid.snap=FALSE`), so that isn't it. Make sure nothing switches it on

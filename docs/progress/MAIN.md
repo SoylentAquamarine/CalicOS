@@ -1,12 +1,12 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 13:25)
+## Now (31 Dec 2026, 13:49)
 
 **In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
 
 **Next**
 1. The MacBook gets the new version when Steve says they are done with it
-2. The pointer (note 28), in work on its own branch. Then the root of C (26, 27, 29 to 32) and the rest of the notes
+2. Hidden files (31) and typed deletes into the Recycle Bin (43): written, in testing. The root of C (26, 27, 29, 30, 32): planned in [ROOT-LAYOUT.md](../ROOT-LAYOUT.md), its first step written
 3. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
 4. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
 5. Memory above 2 GB: what stands in the way is in [HIGH-MEMORY.md](../HIGH-MEMORY.md)
@@ -14,17 +14,27 @@
 
 Atari, the fun programs and chat wait (Steve, 30 Dec).
 
-**The machines: the HP runs b28e6ba (0.1.2) since 13:19, the MacBook 23bc0a6 (0.1.1) since 11:45**
+**The machines: the HP runs 99044fe (0.1.3) since 13:46, the MacBook 23bc0a6 (0.1.1) since 11:45**
 - HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
 - SQLite works on the HP. The MacBook doesn't have it yet
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
+- The new pointer: try a mouse on the HP. On the MacBook after its update
+- Which things in the root of C should be hidden?
 - `C:/Downloads` on the HP also holds `Songs`, `TemplarLetters` and the old `TOSZ` tools, which are not in our source. Delete them with the folder, or keep them somewhere? Until then the folder stays there
 - Both machines: mouse, keyboard, sound, a few games
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 13:49. The new pointer is in main and on the HP.**
+- *Tests:* all twelve usual ones, and seven attack rounds in a row without a failure since the repair for a full memory
+- *With real mouse devices in QEMU:* about 105 pointer positions a second instead of 30
+- *Hidden files (note 31):* 22 checks pass. A hidden file stays hidden when it is saved, copied or renamed
+- *Typed deletes (note 43), by Codex:* work at the prompt and over SSH. My probe found that after a declaration on the line before, a typed delete was still permanent. Corrected, being built
+- *The root of C:* the change happens in three versions, the loader first. Codex wrote that first step. It goes to a machine only with Steve's yes, since a failing loader needs the stick
+- *Time lost:* about 12 minutes. A mistake of mine stopped a build, a leftover of it blocked the next one, and a merge collided with a third. There is a script now that stops a build completely. The build itself is about a minute and a half shorter: its last step waited a fixed two minutes for a desktop that is up after 20 seconds
 
 **31 Dec, 13:25. The HP has the new version, and the pointer needed a second look.**
 - *HP:* updated over the network in half a minute and kept after its trial. It had run for 99 minutes with the same memory in use at the start and at the end: no leak. SQLite made 20,000 rows with an index there in 2.4 seconds
