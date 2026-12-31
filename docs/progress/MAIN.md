@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 16:14)
+## Now (31 Dec 2026, 16:20)
 
 **In short.** The core comes first. The computers run build 5 of 0.1.4. Build 7 is being built and tested. Logging is being built.
 
@@ -10,7 +10,7 @@
 3. Logging (37), step by step
 4. Rest of ring 3, the root of C, video. Windows and everything else wait
 
-**Side jobs running:** logging; review of storage, updater and loader; a script for the hardware tests; the last programs into ring 3; Codex reads the changes in build 7
+**Side jobs running:** logging; review of storage, updater and loader; a script for the hardware tests; the last programs into ring 3; SSH from CalicOS to other computers (item 19); the rest of SQLite; USB sticks pulled out on older controllers (57). Checked every 5 minutes (Steve, 16:15)
 
 **The machines: both run 8d4e8ff (0.1.4, build 5) since about 15:20**
 - HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
@@ -25,6 +25,13 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 16:20. Codex read build 7 before it was built: ten finds, most repaired.**
+- "Safe to remove" came up after some errors too. Now only when the stick has written everything, or says that it doesn't know the command
+- The new tool that clears unused space in our images could have damaged a faulty image. It checks everything first now, with a test for 12 kinds of damage
+- A damaged address file for updates was half read. It is ignored now
+- Two more ways for typed text into the start-up log, right at the start: given to the logging job
+- Left as they are: a program stopped at one exact moment loses a little memory; at less than normal speed a slow step is under one pixel
 
 **31 Dec, 16:14. Build 6 passed everything but can't go on the computers. Build 7 takes its place.**
 - *Tests:* build 6 with the memory repairs passed 15 of 15 (rounds 38, 39 and 40). It is in main
