@@ -410,7 +410,7 @@ U0 CDTaskBtns(CDC *d)
   MemSet(cdTasks,0,sizeof(cdTasks));
   while (task!=sys_winmgr_task && j<CD_TB_N) {
     if (TaskValidate(task) && task!=Fs && task!=adam_task && !Bt(&task->display_flags,DISPLAYf_NO_BORDER) &&
-	  (Bt(&task->display_flags,DISPLAYf_SHOW) || WinFrameMinimised(task)))
+	  (Bt(&task->display_flags,DISPLAYf_SHOW) || WinFrameMinimised(task)) && !WinDocked(task))
       cdTasks[j++]=task;
     task=task->next_task;
   }

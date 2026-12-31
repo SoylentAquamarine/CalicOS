@@ -7,6 +7,7 @@
 
 #define DEV_LIST	"::/etc/Develop.TXT"	//The files that were open, one on each line
 #define DEV_MAX		8
+#define DEV_HIDE	"*no file list"		//A line in it: the list at the left was closed
 U8 *dev_out="*output";		//CWinTab.file of the Output tab
 
 U8 *DevName(U8 *file)
@@ -28,6 +29,7 @@ U0 DevSave(I64 grp)
 {//Keep the names of the open files for next time
   I64 i,n=0;
   U8 *st=CAlloc(DEV_MAX*STR_LEN*2);
+  if (WTDockFind(grp,WD_LEFT)<0) CatPrint(st,"%s\n",DEV_HIDE);
   for (i=0;i<wt_n;i++)
     if (wt[i].grp==grp && wt[i].file && *wt[i].file!='*' && StrLen(wt[i].file)<STR_LEN && n++<DEV_MAX)
       CatPrint(st,"%s\n",wt[i].file);
@@ -158,11 +160,12 @@ U0 DevKeepDoc(CDoc *doc,Bool closed)
   Free(name);
 }
 
-U0 DevTab(CTask *with,U8 *title,U8 *cmd)
-{//A new tab beside task "with" that runs cmd
+U0 DevTab(CTask *with,U8 *title,U8 *cmd,I64 dock=WD_TAB,I64 size=0)
+{//A new tab beside task "with" that runs cmd, or a dock
   U8 *look=WinNewLook;
   try
-    User("WinBorder(ON);WinTitle(\"%Q\");%sWinTabJoin(0x%X);DocClear;%s\n",title,look,with,cmd);
+    if (dock) User("WinBorder(ON);WinTitle(\"%Q\");%sWinDock(0x%X,%d,%d);DocClear;%s\n",title,look,with,dock,size,cmd);
+    else User("WinBorder(ON);WinTitle(\"%Q\");%sWinTabJoin(0x%X);DocClear;%s\n",title,look,with,cmd);
   catch
     Fs->catch_except=TRUE;
   Free(look);
@@ -173,6 +176,80 @@ U0 DevOpen(CTask *with,U8 *file)
   U8 *cmd=MStrPrint("DevEdit(\"%Q\");Exit;",file);
   DevTab(with,DevName(file),cmd);
   Free(cmd);
+}
+
+Bool dev_again=FALSE;		//The file lists look at the disk again
+
+U0 DevFilesAgain()
+{
+  I64 i;
+  for (i=0;i<wt_n;i++)
+    if (wt[i].plus==WT_DEVELOP && wt[i].dock==WD_LEFT && TaskValidate(wt[i].task)) {
+      dev_again=TRUE;
+      TaskMsg(wt[i].task,0,MSG_KEY_DOWN,CH_ESC,0,0);
+    }
+}
+
+public U0 DevFiles()
+{//The list at the left: a click opens a file in a tab, or goes into a folder.
+  U8 *dir=StrNew("C:/Home"),*st;
+  CDoc *doc;
+  CDirEntry *list,*de,*pick;
+  I64 i,n,res,pass;
+  while (TRUE) {
+    WinTitle(DevName(dir));
+    dev_again=FALSE;
+    st=MStrPrint("%s/*",dir);
+    list=FilesFind(st);
+    Free(st);
+    doc=DocNew;
+    doc->flags|=DOCF_FORM;
+    if (StrLen(dir)>2) DocPrint(doc,"$$MU,\"[..]\",LE=0$$\n");
+    for (pass=0;pass<2;pass++) {	//Folders first
+      n=0;
+      for (de=list;de;de=de->next) {
+	n++;
+	if (*de->name!='.')
+	  if (de->attr&RS_ATTR_DIR) {
+	    if (!pass) DocPrint(doc,"$$MU,\"[%Q]\",LE=%d$$\n",de->name,n);
+	  } else if (pass)
+	    DocPrint(doc,"$$MU,\"%Q\",LE=%d$$\n",de->name,n);
+      }
+    }
+    res=DocMenu(doc);
+    DocDel(doc);
+    pick=NULL;
+    n=0;
+    for (de=list;de;de=de->next)
+      if (++n==res) pick=de;
+    if (!res) {				//One folder up
+      if (st=StrLastOcc(dir,"/")) *st=0;
+    } else if (pick) {
+      if (pick->attr&RS_ATTR_DIR) {
+	st=MStrPrint("%s/%s",dir,pick->name);
+	Free(dir);
+	dir=st;
+      } else {
+	st=MStrPrint("%s/%s",dir,pick->name);
+	i=WTMain(WTFind(Fs));
+	if (i>=0) DevOpen(wt[i].task,st);
+	Free(st);
+      }
+    } else if (!dev_again) {		//Closed
+      DirTreeDel(list);
+      break;
+    }
+    DirTreeDel(list);
+  }
+  Free(dir);
+  i=WTFind(Fs);
+  if (i>=0) Spawn(&DevLater,wt[i].grp,"Develop");
+}
+
+U0 DevShowFiles(CTask *with)
+{
+  I64 i=WTFind(with);
+  if (i>=0 && WTDockFind(wt[i].grp,WD_LEFT)<0) DevTab(with,"Files","DevFiles;Exit;",WD_LEFT,17);
 }
 
 U8 *DevNewFile()
@@ -192,13 +269,14 @@ U8 *DevNewFile()
     name=MStrPrint("C:/Home/Program%d.HC",i++);
   } while (FileFind(name));
   FileWrite(name,st,StrLen(st));
+  DevFilesAgain;
   return name;
 }
 
 public U0 DevNew()
 {//What the + opens: choose what this tab will be.
   U8 *file=NULL;
-  switch (PopUpPickLst("New program\0Open a file\0Terminal\0")) {
+  switch (PopUpPickLst("New program\0Open a file\0Terminal\0List of files at the left\0")) {
     case 0:
       file=DevNewFile;
       break;
@@ -209,6 +287,9 @@ public U0 DevNew()
       WinTitle("Terminal");
       DocClear;
       return;			//To the prompt
+    case 3:
+      DevShowFiles(Fs);
+      break;
   }
   if (file && *file) DevEdit(file);
   Free(file);
@@ -254,7 +335,7 @@ U0 DevRunTask(CDevRun *r)
       Sleep(50);
     }
     cmd=MStrPrint("DevOutput(\"%Q\");",r->file);
-    DevTab(r->with,"Output",cmd);
+    DevTab(r->with,"Output",cmd,WD_BELOW,9);	//Below the code. If it draws, it gets a tab
     Free(cmd);
   }
   Free(r->file);
@@ -277,13 +358,15 @@ public U0 DevFirst()
 {//In the terminal of a new window: open the files of last time, or a new program.
   U8 *st=NULL,*s,*next;
   I64 n=0;
+  Bool files=TRUE;
   if (FileFind(DEV_LIST) && (st=FileRead(DEV_LIST))) {
     s=st;
     while (*s && n<DEV_MAX) {
       next=s;
       while (*next && *next!='\n') next++;
       if (*next) *next++=0;
-      if (*s && FileFind(s)) {
+      if (!StrCmp(s,DEV_HIDE)) files=FALSE;
+      else if (*s && FileFind(s)) {
 	DevOpen(Fs,s);
 	n++;
       }
@@ -296,6 +379,7 @@ public U0 DevFirst()
     DevOpen(Fs,st);
     Free(st);
   }
+  if (files) DevShowFiles(Fs);
 }
 
 public U0 Develop()
