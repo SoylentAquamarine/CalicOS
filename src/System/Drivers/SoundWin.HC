@@ -113,7 +113,7 @@ U0 SndTrayTip(U8 *st)
   else StrPrint(st,"Sound: %d%%",sound_volume);
 }
 
-#define STP_W	56
+#define STP_W	64
 #define STP_H	150
 #define STP_Y	26	//The slider's track, 100 dots: one for each percent
 U0 SndTrayPanel(CDC *dc,I64 x,I64 y)
