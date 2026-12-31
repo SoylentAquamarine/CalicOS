@@ -462,7 +462,12 @@ mo_got_msg:
 	  switch (arg1) {
 	    case PSMF_CD:
 	      st2=dirname;
-	      if (dirname=PopUpPickDir) {
+	      dirname=PopUpPickDir;
+	      if (dirname && !*dirname) {	//Cancelled
+		Free(dirname);
+		dirname=NULL;
+	      }
+	      if (dirname) {
 		Free(st2);
 		Free(filename);
 		filename=NULL;

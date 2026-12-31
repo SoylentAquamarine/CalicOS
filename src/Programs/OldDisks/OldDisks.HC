@@ -66,11 +66,12 @@ U8 *ODCopy(CAtDisk *d,U8 *docs,U8 *file,CAtOut *log)
   ODBase(name,file);
   dir=ODFree(docs,name);
   DirMk(dir);
+  if (*d->why) ODLog(log,name,NULL,d->why);
   for (f=d->files;f;f=f->next) {
     st=MStrPrint("%s/%s%s",dir,f->path,f->name);
+    if (*f->err) ODLog(log,name,f,f->err);
     if (f->dir) DirMk(st);
     else {
-      if (*f->err) ODLog(log,name,f,f->err);
       if (!f->size) ODLog(log,name,f,"empty, not copied");
       else if (!FileWrite(st,f->data,f->size)) ODLog(log,name,f,"could not be written. Is the disk full?");
       if (text=ODReadable(f,&size)) {
@@ -175,6 +176,7 @@ public U0 OldDisk(U8 *file)
     doc->flags|=DOCF_FORM|DOCF_ESC_CANCELS;
     if (d->kind) {
       DocPrint(doc,"Atari disk, %d files",d->n);
+      if (*d->why) DocPrint(doc,"\n%s",d->why);
       if (d->bad) DocPrint(doc,", $$RED$$%d not whole$$FG$$",d->bad);
       DocPrint(doc,"\n\n$$MU,\"Copy everything to Documents\",LE=%d,RE=%d$$\n",OD_COPY,OD_COPY);
     } else
@@ -183,8 +185,11 @@ public U0 OldDisk(U8 *file)
     i=0;
     for (f=d->files;f;f=f->next) {
       i++;
-      if (f->dir) DocPrint(doc,"  %s%s/\n",f->path,f->name);
-      else {
+      if (f->dir) {
+        DocPrint(doc,"  %s%s/",f->path,f->name);
+        if (*f->err) DocPrint(doc,"  $$RED$$%s$$FG$$",f->err);
+        DocPrint(doc,"\n");
+      } else {
 	DocPrint(doc,"$$MU,\"%s%s\",LE=%d,RE=%d$$  %d bytes",f->path,f->name,i,i,f->size);
 	if (*f->err) DocPrint(doc,"  $$RED$$%s$$FG$$",f->err);
 	DocPrint(doc,"\n");

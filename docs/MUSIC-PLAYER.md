@@ -1,6 +1,6 @@
 # The music player
 
-Steve, 30 December 2026: people should be able to bring their own MP3 files, play them and watch visualizers from day one, and the screen savers could work together with the player. "Don't get us in trouble, but make it interesting." Not built yet.
+Steve, 30 December 2026: people should be able to bring their own MP3 files, play them and watch visualizers from day one, and the screen savers could work together with the player. "Don't get us in trouble, but make it interesting." **State, 30 December 2026:** MOD songs play in QEMU (`src/Programs/MusicPlayer`). MP3 and pictures come next.
 
 **The name is open.** Steve likes FTWamp; WAMP was considered too. Use "Music" until he chooses.
 
@@ -30,7 +30,7 @@ So the stars, the cats, the shapes and the fire are each written once. The cats 
 | Part | For | Licence | Size |
 |---|---|---|---|
 | [minimp3](https://github.com/lieff/minimp3) | MP3 | CC0, public domain | One file, 1,957 lines, the special processor versions included |
-| [Micromod](https://github.com/martincameron/micromod) | MOD | BSD 3-clause | 669 lines |
+| Our own, `Mod.HC` | MOD | Public domain, as CalicOS | About 500 lines |
 
 - **MP3 is free to use:** the owners [ended their licensing](https://www.iis.fraunhofer.de/en/ff/amm/prod/audiocodec/audiocodecs/mp3.html) on 23 April 2017, when the known patents had run out
 - **Nothing from XMMS,** which is GPL, and nothing from Winamp: not its code, its pictures, its skins or its name. The code that Winamp's owner showed in 2024 had its own strict licence, so don't look at it either
@@ -39,7 +39,7 @@ So the stars, the cats, the shapes and the fire are each written once. The cats 
 ## Order
 
 1. [x] A way for a program to hand sound to the driver in pieces, ahead of time. Needed by everything below. *`SoundStreamNew` in `Drivers/Sound.HC`, tried with four sound cards in QEMU by `tools/tests/stream_vm.py`: every sample arrives*
-2. [ ] Micromod, with the window: play, pause, next, list, volume
+2. [x] MOD songs, with the window: play, pause, next, list, volume, going to another place. *Our own player in Calico C, not Micromod, because borrowed code waits. `tools/tests/mod_vm.py` compares every sample with a second version in Python. Both come from one description of the format, so real songs still have to be listened to. Known differences from the Amiga: no filter switch (E0), no smooth/step switch (E3), no inverted loop (EF); a song that jumps back to an earlier place ends there*
 3. [ ] The drawing part, with bars and stars, in the window and as a screen saver
 4. [ ] minimp3 in Calico C. **Calico C has no 32-bit `float`,** which minimp3 uses throughout: use F64. Results can then differ in the last digit, so compare with its test files within a small limit, not bit for bit. Leave its special processor versions out
 5. [ ] Reading songs in pieces, not whole, because of the [HP's memory](progress/NOTES.md)
