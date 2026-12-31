@@ -14,21 +14,28 @@ public Bool View()
 
 public Bool ViewOnly()
 {//Like $LK,"View",A="MN:View"$, for a report: stays until <ESC> or its window is closed, and nothing can be typed
-//into it. Moving, copying, finding and links work.
+//into it. Moving, copying, finding, links and folded parts work.
   I64 ch,sc=0,k;
   CDoc *doc;
+  Bool old=DocCursor;	//Nothing to type, so no blinking cursor
   DocTop;
   while (TRUE) {
     ch=GetKey(&sc);
-    if (ch==CH_ESC || ch==CH_SHIFT_ESC)
+    if (ch==CH_ESC || ch==CH_SHIFT_ESC) {
+      DocCursor(old);
       return ch==CH_ESC;
+    }
     k=sc.u8[0];
     if (!ch && (k==SC_CURSOR_UP || k==SC_CURSOR_DOWN || k==SC_CURSOR_LEFT || k==SC_CURSOR_RIGHT ||
 	  k==SC_PAGE_UP || k==SC_PAGE_DOWN || k==SC_HOME || k==SC_END) || ch==CH_CTRLC || ch==CH_CTRLF)
       PutKey(ch,sc);
     else if ((ch==CH_SPACE || ch=='\n') && (doc=DocPut) && doc->cur_entry!=doc &&
-	  doc->cur_entry->de_flags&DOCEF_LINK)
-      PutKey(ch,sc);
+	  (doc->cur_entry->de_flags&DOCEF_LINK || doc->cur_entry->type_u8==DOCT_TREE)) {
+      if (doc->cur_entry->type_u8==DOCT_TREE)
+	PutKey(CH_SPACE);		//Opens and closes a folded part
+      else
+	PutKey(ch,sc);
+    }
   }
 }
 

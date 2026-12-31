@@ -853,6 +853,7 @@
   "System/Settings/IconWin.HC": {"what": "Displays clickable pictures for choosing settings"},
   "System/Settings/Logo.HC": {"what": "Supplies the CalicOS logo for Settings"},
   "System/Settings/MakeSettings.HC": {"what": "Loads the settings windows and their controls"},
+  "System/Settings/Reports.HC": {"what": "Computer, memory and USB reports in plain words"},
   "System/Settings/Settings.HC": {"what": "Organises settings and remembers your choices"},
   "System/Settings/Themes.HC": {"what": "Lets you choose and make colour themes"},
   "System/Settings/Themes.TXT": {"what": "Holds the colour themes to choose from"},

@@ -9,3 +9,4 @@ Cd(__DIR__);;
 #include "WinOptions"
 #include "CatArt"
 #include "Cat"
+#include "Reports"
