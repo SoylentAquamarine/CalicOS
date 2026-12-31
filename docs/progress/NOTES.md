@@ -16,6 +16,15 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**31. Hidden files and folders.** *Steve, 31 Dec 11:08, looking at the root of C:* "We need to add the concept of hidden files and folders if it's not already in our file system." He wants a root with only folders in it that mean something to him. Goes with note 26.
+- *Read in the source:* the mark is there already. FAT has it, `RS_ATTR_HIDDEN` in `KernelA.HH`, and the Recycle Bin's folder gets it. Files and `Dir` don't seem to look at it yet
+- **Files:** hidden things aren't shown. View > Show hidden files switches it, is remembered, and then they are drawn paler. Hidden can be set and taken away in a file's right-click menu
+- **`Dir`** leaves them out too and says how many ("3 hidden"), with a way to list them
+- **Nothing gets lost by it:** copying, moving or deleting a folder takes its hidden files along, and says so when deleting. The mark survives saving, copying and an update. Programs and the start-up find a hidden file by its name as always
+- *Suggested to hide, Steve hasn't chosen yet:* `Boot`, `EFI`, the kernel files, `mach_kernel`, `RecycleBin`. Not `System`: that people can read it is the point of CalicOS
+- `mach_kernel` is only needed on a Mac, so other computers don't have to have it
+- Check that the start-up on all three ways (UEFI, BIOS, the MacBook's firmware) still finds its files when they are marked
+
 **30. No leftovers from Windows.** *Steve, 31 Dec 11:06, looking at C on the MacBook:* there is a `System Volume Information` folder. "Make sure there's no system volume information. Or any relics or carryovers from Windows. We got to have a clean environment."
 - *Where it probably came from, read in the source:* Windows makes that folder on every stick that is plugged into it, and the installers copy the whole stick: `CopyTree("C:/",...)` in `MacInstall.HC` line 133, `NvInstall.HC` line 550, `OSInstall.HC` line 4. Not checked on the MacBook
 - **Installers and updates copy only what is on CalicOS's own list,** not everything they find. The names to refuse are in [ROADMAP.md](../../ROADMAP.md#the-layout), in case one gets in another way
