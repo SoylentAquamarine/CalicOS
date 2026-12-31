@@ -605,16 +605,17 @@ U0 PMInput(I64 msg,I64 x,I64 y)
 U8 *smNames[SM_N]={"Programs","Development","Control Panel","System","Help","Terminal",
   "Shut Down..."};
 U8 smIcons[SM_N]={1,6,5,7,4,0,8};
-#define SM_PROG_N	15
+#define SM_PROG_N	16
 U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Solitaire","Minesweeper","Music","Budget","Time clock","Vocabulary quiz",
-  "Logic designer","Bridge builder","Ship builder","3D model maker","Welcome guide",
+  "Logic designer","Bridge builder","Ship builder","3D model maker","Eyes","Welcome guide",
   "CalicOS Tools window"};
 U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
   "#include \"::/Games/Solitaire/Run\";","#include \"::/Games/Minesweeper/Run\";",
   "#include \"::/Programs/CalicoMusic/Run\";","#include \"::/Programs/Budget/Run\";",
   "#include \"::/Programs/TimeClock/Run\";","#include \"::/Programs/Vocabulary/Run\";",
   "#include \"::/Programs/Logic/Run\";","#include \"::/Programs/Span/Run\";",
-  "#include \"::/Programs/Strut/Run\";","#include \"::/Programs/GrModels/Run\";","!read","!tools"};
+  "#include \"::/Programs/Strut/Run\";","#include \"::/Programs/GrModels/Run\";","#include \"::/Programs/Eyes/Run\";",
+  "!read","!tools"};
 U8 *smDev[8]={"Kernel source","Compiler source","Adam source","Demos","Assembly demos",
   "Multicore demos","Startup file","Personal Menu"};
 U8 *smDevCmd[8]={"Cd(\"::/System/Kernel\");FileMgr;","Cd(\"::/System/Compiler\");FileMgr;",

@@ -319,6 +319,8 @@
   "Programs/Examples/WebLogDemo/access_170606.log.Z": {"what": "Sample website visits from 5 June 2017"},
   "Programs/Examples/WebLogDemo/access_170622.log.Z": {"what": "Sample website visits from 22 June 2017"},
   "Programs/Examples/WordSearch.HC.Z": {"what": "Compares two ways of searching for words"},
+  "Programs/Eyes/Eyes.HC": {"what": "Two eyes that follow the pointer"},
+  "Programs/Eyes/Run.HC": {"what": "Find Eyes in the Start menu"},
   "Programs/GrModels/BallGen.HC.Z": {"what": "Builds a three-dimensional model of a ball"},
   "Programs/GrModels/Help.DD": {"what": "Explains how to make three-dimensional models"},
   "Programs/GrModels/Load.HC.Z": {"what": "Prepares the ball and figure modelling tools"},
