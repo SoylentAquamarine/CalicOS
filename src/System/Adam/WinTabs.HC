@@ -167,7 +167,7 @@ U0 WTDocks(I64 i)
   if (dl<0 && db<0) return;
   shows=Bt(&task->display_flags,DISPLAYf_SHOW);
   if (shows) {
-    if (dl>=0) wl=wt[dl].size+2;	//With its frame
+    if (dl>=0) wl=wt[dl].size+1+wf_rgt;	//With its frame
     if (db>=0) hb=wt[db].size+wf_top+wf_bot;
     l=task->win_left;
     r=task->win_right;
@@ -177,7 +177,7 @@ U0 WTDocks(I64 i)
       if (wf_max_task[k]==task) big=TRUE;
     if (big) {				//As WinFrameFill
       l=WinAreaLeft+1+wl;
-      r=WinAreaRight-1;
+      r=WinAreaRight-wf_rgt;
       t=WinAreaTop+wf_top;
       b=WinAreaBot-wf_bot-hb;
     } else {
@@ -188,7 +188,7 @@ U0 WTDocks(I64 i)
     }
     WTSet(task,l,r,t,b);
     if (db>=0) WTSet(wt[db].task,l,r,b+wf_bot+1+wf_top,b+hb);
-    if (dl>=0) WTSet(wt[dl].task,l-1-wl,l-3,t,b+hb);
+    if (dl>=0) WTSet(wt[dl].task,l-1-wl,l-2-wf_rgt,t,b+hb);
   }
   for (k=0;k<wt_n;k++)
     if (wt[k].grp==wt[i].grp && wt[k].dock && TaskValidate(wt[k].task) &&
@@ -427,33 +427,33 @@ U0 WTDraw(CDC *dc,I64 i,I64 w,I64 text,I64 back)
     x=WT_X+k*tw;
     room=tw-12;
     if (j==i) {
-      WFBox(dc,x,3,tw-2,18,TH_BUTTON);
+      WFBox(dc,x,3,tw-2,WF_TITLE_H-5,TH_BUTTON);
       WFBox(dc,x,3,tw-2,1,TH_LIGHT);
-      WFBox(dc,x,3,1,18,TH_LIGHT);
-      WFBox(dc,x+tw-3,4,1,17,TH_SHADOW);
+      WFBox(dc,x,3,1,WF_TITLE_H-5,TH_LIGHT);
+      WFBox(dc,x+tw-3,4,1,WF_TITLE_H-6,TH_SHADOW);
       c=TH_BUTTON_TEXT;
       if (tw>=56) {			//Its x
 	room-=14;
 	dc->color=ThC(TH_BUTTON_TEXT);
-	GrLine(dc,x+tw-15,8,x+tw-8,15);
-	GrLine(dc,x+tw-8,8,x+tw-15,15);
+	GrLine(dc,x+tw-15,WF_TITLE_Y+4,x+tw-8,WF_TITLE_Y+11);
+	GrLine(dc,x+tw-8,WF_TITLE_Y+4,x+tw-15,WF_TITLE_Y+11);
       }
     } else {
-      WFBox(dc,x,5,tw-2,16,back);
-      WFBox(dc,x+tw-3,7,1,11,text);
+      WFBox(dc,x,5,tw-2,WF_TITLE_H-7,back);
+      WFBox(dc,x+tw-3,8,1,WF_TITLE_H-15,text);
       c=text;
     }
     if (TaskValidate(wt[j].task) && room>8) {
       MemCpy(st,wt[j].task->task_title,STR_LEN);
       st[STR_LEN-1]=0;
       st[GrSmoothFit(st,room)]=0;
-      GrSmooth(dc,x+6,4,st,c);
+      GrSmooth(dc,x+6,WF_TITLE_Y,st,c);
     }
   }
   if (wt[i].plus) {
     x=WT_X+n*tw+4;
-    WFBox(dc,x+2,11,10,2,text);
-    WFBox(dc,x+6,7,2,10,text);
+    WFBox(dc,x+2,WF_TITLE_Y+7,10,2,text);
+    WFBox(dc,x+6,WF_TITLE_Y+3,2,10,text);
   }
 }
 

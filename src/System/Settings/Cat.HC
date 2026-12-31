@@ -34,7 +34,7 @@ Bool CatPlace(CTask *task,CCatPlace *p)
   if (!WinFramed(task))
     return FALSE;
   p->l=(task->win_left-1)*FONT_WIDTH;
-  p->r=(task->win_right+2)*FONT_WIDTH;
+  p->r=(task->win_right+1+wf_rgt)*FONT_WIDTH;
   p->t=(task->win_top-wf_top)*FONT_HEIGHT;
   p->b=(task->win_bottom+1+wf_bot)*FONT_HEIGHT;
   return p->t>=WinAreaTop*FONT_HEIGHT+20*cat_size;

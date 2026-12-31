@@ -2,7 +2,8 @@
 //Files uses the standard task frame and its vertical scroll control.
 //Only the Files task does disk I/O. WinMgr draws a snapshot of one directory.
 #define EX_SIDE 64
-#define EX_TOP 60
+#define EX_BTN	(WF_LETTER+8)	//A row of buttons: the letters and room above and below
+#define EX_TOP	(3*EX_BTN)
 #define EX_FOOT 32
 #define EX_HISTORY 32
 #define EX_DRAG_MIN 8	//Pixels the mouse moves before a press is a drag
@@ -256,7 +257,7 @@ I64 ExDropAt(CTask *task,CExplorer *w,I64 x,I64 y)
   }
   i=ExDriveAt(w,x,y);
   if (i>=0) return EX_ON_DRV-i;
-  if (0<=y<20 && bw<=x<2*bw && !w->place && StrLen(w->path)>3) return EX_ON_UP;
+  if (0<=y<EX_BTN && bw<=x<2*bw && !w->place && StrLen(w->path)>3) return EX_ON_UP;
   return EX_ON_NONE;
 }
 
@@ -387,25 +388,25 @@ U0 ExDraw(CTask *task,CDC *dc)
   }
   for (i=0;i<10;i++) {
     x=i%5*bw;
-    y=i/5*20;
+    y=i/5*EX_BTN;
     label=ex_labels[i];
     if (w->place==EX_BIN) label=ex_bin_labels[i];
     if (i==2 && w->details) label="Icons";
-    WFBevel(dc,x,y,bw,19,i==1 && w->drop==EX_ON_UP);
+    WFBevel(dc,x,y,bw,EX_BTN-1,i==1 && w->drop==EX_ON_UP);
     dc->color=TH_BUTTON_TEXT;
     if (ExGrey(w,i)) dc->color=TH_GRAY_TEXT;
-    ExText(dc,x+bw/2-GrSmoothLen(label,FALSE)/2,y+5,label);
+    ExText(dc,x+bw/2-GrSmoothLen(label,FALSE)/2,y+(EX_BTN-1-WF_LETTER)/2+4,label);
   }
-  WFBevel(dc,0,40,EX_SIDE,19);
+  WFBevel(dc,0,2*EX_BTN,EX_SIDE,EX_BTN-1);
   dc->color=TH_BUTTON_TEXT;
   if (!w->writable) dc->color=TH_GRAY_TEXT;
-  ExText(dc,4,45,"New dir");
-  WFBox(dc,EX_SIDE,40,pw-EX_SIDE,19,TH_WINDOW);
-  WFBevel(dc,EX_SIDE,40,pw-EX_SIDE,19,TRUE);
+  ExText(dc,4,2*EX_BTN+(EX_BTN-1-WF_LETTER)/2+4,"New dir");
+  WFBox(dc,EX_SIDE,2*EX_BTN,pw-EX_SIDE,EX_BTN-1,TH_WINDOW);
+  WFBevel(dc,EX_SIDE,2*EX_BTN,pw-EX_SIDE,EX_BTN-1,TRUE);
   dc->color=TH_WINDOW_TEXT;
   label=w->path;	//The end of a long path is what matters
   while (*label && GrSmoothLen(label,FALSE)>pw-EX_SIDE-10) label++;
-  ExText(dc,EX_SIDE+5,45,label);
+  ExText(dc,EX_SIDE+5,2*EX_BTN+(EX_BTN-1-WF_LETTER)/2+4,label);
   dc->color=TH_BUTTON_TEXT;
   ExText(dc,4,EX_TOP+4,"Drives");
   for (i=0;w->drives[i];i++) {
@@ -521,9 +522,9 @@ I64 ExClick(CExplorer *w,I64 x,I64 y,I64 msg)
   }
   w->drag=0;
   if (ExTooSmall(Fs,w) || x<0 || x>=pw || y<0 || y>=Fs->pix_height-EX_FOOT) return 0;
-  if (y<40) {
+  if (y<2*EX_BTN) {
     if (x<5*(pw/5)) {
-      i=y/20*5+x/(pw/5);
+      i=y/EX_BTN*5+x/(pw/5);
       if (ExGrey(w,i)) {
 	if (w->place) return 0;	//In a folder the command says why not
       }

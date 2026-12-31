@@ -15,7 +15,6 @@ U8 * cdLines[111]={
 I64 cdPick=0;		//In CalicOS Tools
 //The icons at the left. Everything else is in the Start menu.
 #define CD_ICONS	2
-#define CD_ICONY	(5+60*CD_ICONS)	//Below them
 I64 cdIcon=-1;		//The chosen one, -1 none
 U8 *cdIconNames[CD_ICONS]={"My Computer","Recycle Bin"};
 Bool cdBinLook=TRUE;	//Count what is in the bins: at the start, and when a stick comes or goes
@@ -28,10 +27,8 @@ U8 *cdInfo[7]={"Calico C command prompt","Browse local drives","Browse game sour
 
 Bool cdRead=FALSE;
 I64 cdLine=0;
-//An icon for each drive on the USB stick, at the right edge while the stick is in
+//An icon for each drive on a USB stick, below the others while the stick is in
 #define CD_DRVS	6
-#define CD_DRVW	54
-#define CD_DRVX	(GR_WIDTH-CD_DRVW-1-(desk_side==3)*CD_TBSW)	//Beside the windows, not behind them
 #define CD_TBH	40	//The taskbar's height: DESK_BAR_ROWS
 #define CD_TBSW	112	//and its width at the left or right: DESK_BAR_COLS
 I64 CDDeskX()
@@ -44,8 +41,26 @@ I64 CDDeskY()
   if (desk_side==1) return CD_TBH;
   return 0;
 }
+//The desktop's icons go down the left side: My Computer, the Recycle Bin, then a USB drive each.
+//15 pixels stay free above and beside them (Steve, 31 Dec 2026). Full: another column.
+#define CD_FREE	15
+#define CD_STEP	66	//From one icon to the next
+#define CD_SPOTW	108	//The name's box
+I64 CDSpots()
+{//How many fit below each other, above a taskbar at the bottom
+  return MaxI64(CD_ICONS,(GR_HEIGHT-CD_TBH-CD_FREE)/CD_STEP);
+}
+I64 CDSpotX(I64 n) {return CDDeskX+CD_FREE+n/CDSpots()*(CD_SPOTW+4);}
+I64 CDSpotY(I64 n) {return CDDeskY+CD_FREE+n%CDSpots()*CD_STEP;}
 U8 cdDrvLet[CD_DRVS];
 I64 cdDrvN=0,cdDrvPick=-1;	//How many; the chosen one, or -1
+I64 CDSpotAt(I64 x,I64 y)
+{//The icon at (x,y): 0 to CD_ICONS-1, then the USB drives. -1: none
+  I64 n;
+  for (n=0;n<CD_ICONS+cdDrvN;n++)
+    if (0<=x-CDSpotX(n)<CD_SPOTW && 0<=y-CDSpotY(n)<58) return n;
+  return -1;
+}
 
 U0 CDBox(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
 {//c: one of the 16 colours or a theme colour, Adam/Gr/GrTheme.HC
@@ -1067,15 +1082,16 @@ U0 CDName(CDC *d,I64 x,I64 y,U8 *s,Bool chosen)
 
 U0 CDDrvDraw(CDC *d)
 {
-  I64 i,y;
+  I64 i,x,y;
   U8 name[8];
   CDDrvScan;
   for (i=0;i<cdDrvN;i++) {
-    y=CDDeskY+5+60*i;
+    x=CDSpotX(CD_ICONS+i);
+    y=CDSpotY(CD_ICONS+i);
     StrPrint(name,"USB %C:",cdDrvLet[i]);
-    CDIcon(d,CD_DRVX+9,y,9);
-    if (i==cdDrvPick) CDBox(d,CD_DRVX,y+36,CD_DRVW,20,TH_SELECT);
-    CDName(d,CD_DRVX+27,y+39,name,i==cdDrvPick);
+    CDIcon(d,x+36,y,9);
+    if (i==cdDrvPick) CDBox(d,x,y+36,CD_SPOTW,20,TH_SELECT);
+    CDName(d,x+54,y+39,name,i==cdDrvPick);
   }
 }
 
@@ -1157,7 +1173,7 @@ U0 CDTopDraw(CDC *d)
 
 U0 CDDraw(CTask *task,CDC *d)
 {
-  I64 i,y,x=CDDeskX,w=CDBarW,h=CDBarH;
+  I64 i,y,x,w=CDBarW,h=CDBarH;
   CDBarDrag;
   if (wmCtxOpen) cdUps=ms_l_ups;
   else CDClickThrough(task);
@@ -1165,11 +1181,12 @@ U0 CDDraw(CTask *task,CDC *d)
   CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,TH_DESKTOP);
   ThPattern(d,0,0,GR_WIDTH,GR_HEIGHT);
   for (i=0;i<CD_ICONS;i++) {
-    y=CDDeskY+5+60*i;
-    if (!i) CDIcon(d,x+40,y,7);	//A monitor
-    else CDIcon(d,x+40,y,10);
-    if (i==cdIcon && cdDrvPick<0) CDBox(d,x+4,y+36,108,20,TH_SELECT);
-    CDName(d,x+58,y+39,cdIconNames[i],i==cdIcon && cdDrvPick<0);
+    x=CDSpotX(i);
+    y=CDSpotY(i);
+    if (!i) CDIcon(d,x+36,y,7);	//A monitor
+    else CDIcon(d,x+36,y,10);
+    if (i==cdIcon && cdDrvPick<0) CDBox(d,x,y+36,CD_SPOTW,20,TH_SELECT);
+    CDName(d,x+54,y+39,cdIconNames[i],i==cdIcon && cdDrvPick<0);
   }
   CDDrvDraw(d);
   if (!cdTop) CDPanels(task,d);
@@ -1330,10 +1347,9 @@ I64 CDContextHit(I64 x,I64 y,CTask **button)
       if (CDBtnAt(i,x,y)) *button=cdTasks[i];
     return -2;
   }
-  y-=CDDeskY;
-  if (CDDeskX<=x<CDDeskX+112 && 5<=y<CD_ICONY) return (y-5)/60;
-  if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y<5+60*cdDrvN) return CD_CTX_DRV+(y-5)/60;
-  return -1;
+  i=CDSpotAt(x,y);
+  if (i>=CD_ICONS) return CD_CTX_DRV+i-CD_ICONS;
+  return i;
 }
 
 U0 CDContextRun(I64 icon,I64 item)
@@ -1446,9 +1462,11 @@ U0 ClassicDesk()
         if (x==CH_SPACE) {cdMenu=TRUE; smHi=-1; smSub=-1; smSubHi=-1;}
         if (cdDrvPick>=0 && !cdShow) {//In the USB drives' column
           if (x=='\n' || x==13) CDDrvOpen(cdDrvPick);
-          if (y.u8[0]==SC_CURSOR_UP) cdDrvPick=(cdDrvPick+cdDrvN-1)%cdDrvN;
-          if (y.u8[0]==SC_CURSOR_DOWN) cdDrvPick=(cdDrvPick+1)%cdDrvN;
-          if (y.u8[0]==SC_CURSOR_LEFT) cdDrvPick=-1;
+          if (y.u8[0]==SC_CURSOR_UP && --cdDrvPick<0) cdIcon=CD_ICONS-1;
+          if (y.u8[0]==SC_CURSOR_DOWN && ++cdDrvPick>=cdDrvN) {
+            cdDrvPick=-1;
+            cdIcon=0;
+          }
         } else {
           if (cdShow) {
             if (x=='\n' || x==13) CDLaunch;
@@ -1456,9 +1474,13 @@ U0 ClassicDesk()
             if (y.u8[0]==SC_CURSOR_DOWN) cdPick=(cdPick+1)%6;
           } else {
             if (x=='\n' || x==13) CDIconOpen;
-            if (y.u8[0]==SC_CURSOR_UP) cdIcon=(MaxI64(0,cdIcon)+CD_ICONS-1)%CD_ICONS;
-            if (y.u8[0]==SC_CURSOR_DOWN) cdIcon=(cdIcon+1)%CD_ICONS;
-            if (y.u8[0]==SC_CURSOR_RIGHT && cdDrvN) cdDrvPick=0;
+            if (y.u8[0]==SC_CURSOR_UP) {
+              if (cdIcon<=0 && cdDrvN) cdDrvPick=cdDrvN-1;
+              else cdIcon=(MaxI64(0,cdIcon)+CD_ICONS-1)%CD_ICONS;
+            } else if (y.u8[0]==SC_CURSOR_DOWN) {
+              if (cdIcon==CD_ICONS-1 && cdDrvN) cdDrvPick=0;
+              else cdIcon=(cdIcon+1)%CD_ICONS;
+            }
           }
         }
       } else if (CDOnBar(x,y)) {
@@ -1484,8 +1506,8 @@ U0 ClassicDesk()
       else if (cdShow && 177<=x<569 && 122<=y<302) {
         cdPick=(y-122)/30;
         CDLaunch;
-      } else if (CDDeskX<=x<CDDeskX+112 && 5<=y-CDDeskY<CD_ICONY && !cdShow) {
-        n=(y-CDDeskY-5)/60;
+      } else if (0<=CDSpotAt(x,y)<CD_ICONS && !cdShow) {
+        n=CDSpotAt(x,y);
         i=cdIcon==n && cdDrvPick<0 && tS-last<0.5;
         cdIcon=n;
         cdDrvPick=-1;
@@ -1494,8 +1516,8 @@ U0 ClassicDesk()
           last=-1;	//A third click doesn't open it again
           CDIconOpen;
         }
-      } else if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y-CDDeskY<5+60*cdDrvN && !cdShow) {
-        n=(y-CDDeskY-5)/60;
+      } else if (CDSpotAt(x,y)>=CD_ICONS && !cdShow) {
+        n=CDSpotAt(x,y)-CD_ICONS;
         i=cdDrvPick==n && tS-last<0.5;
         cdDrvPick=n;
         last=tS;
