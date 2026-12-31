@@ -7,7 +7,8 @@ $FG,2$<F1>$FG$		Help
 $FG,2$<CTRL-m>$FG$	Personal Menu
 $FG,2$<ESC>$FG$		Save  & Exit
 $FG,2$<SHIFT-ESC>$FG$	Abort & Exit
-$FG,2$<WINDOWS KEY>$FG$	Pull-down Menu
+$FG,2$<WINDOWS / COMMAND>$FG$  Tap alone for Start. Tap again or press Esc to close.
+$FG,2$<F12>$FG$		Hold for the pull-down menu. Use arrows and release to select.
 Other keys: $MA-X+PU,"Key Map",LM="KeyMap;View;\n"$
 $ID,-2$$TR,"Mouse Ctrls"$
 $ID,2$$FG,2$Right-Click$FG$	Right-click menu

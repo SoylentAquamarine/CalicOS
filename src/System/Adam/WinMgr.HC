@@ -217,34 +217,32 @@ U0 WinCalcIdles()
   }
 }
 
-Bool WinTopKeys()
-{//The desktop has something in front that takes the keys: give them to it, not to the window
-//with the focus.
-  I64 sc;
-  Bool keys=FALSE;
-  if (wmTopKeys) {
-    if (TaskValidate(wmTopTask))
-      keys=(*wmTopKeys)();
-  }
-  if (!keys) return FALSE;
-  while (FifoI64Rem(kbd.scan_code_fifo,&sc))
-    if (!(sc&SCF_KEY_UP))
-      TaskMsg(wmTopTask,0,MSG_KEY_DOWN,ScanCode2Char(sc),sc,0);
-  return TRUE;
-}
-
 extern Bool WFHelpKey(I64 sc);
 extern Bool WTKey(I64 sc);
 U0 WinKeys()
-{//KbdMsgsQue, but F1 opens the page of a program that has one.
+{//Route each event in order. A GUI release can change who gets the next key.
   I64 sc,code;
-  while (FifoI64Rem(kbd.scan_code_fifo,&sc))
-    if (!WFHelpKey(sc) && !WTKey(sc)) {
+  Bool top;
+  while (FifoI64Rem(kbd.scan_code_fifo,&sc)) {
+    top=FALSE;
+    if (wmTopKeys && TaskValidate(wmTopTask)) {
+      top=(*wmTopKeys)(sc&SCF_GUI_TAP!=0);
+      if (sc.u8[0]==SC_GUI) continue;
+      //Space alone is also a Start shortcut on the desktop.
+      if (sc&SCF_GUI_HELD && (top || sys_focus_task==wmTopTask) &&
+          ScanCode2Char(sc)==CH_SPACE) continue;
+    }
+    sc&=~(SCF_GUI_TAP|SCF_GUI_HELD);
+    if (top) {
+      if (!(sc&SCF_KEY_UP))
+        TaskMsg(wmTopTask,0,MSG_KEY_DOWN,ScanCode2Char(sc),sc,0);
+    } else if (!WFHelpKey(sc) && !WTKey(sc)) {
       code=MSG_KEY_DOWN;
       if (sc&SCF_KEY_UP) code=MSG_KEY_UP;
       if (sys_focus_task)
 	TaskMsg(sys_focus_task,0,code,ScanCode2Char(sc),sc,0);
     }
+  }
 }
 
 I64 WinMgrSleep(Bool flush_msgs=FALSE)
@@ -268,7 +266,7 @@ I64 WinMgrSleep(Bool flush_msgs=FALSE)
   if (flush_msgs) {
     if (!wmCtxOpen) FifoI64Flush(kbd.scan_code_fifo);
   } else if (TaskValidate(sys_focus_task)) {
-    if (!WinTopKeys) WinKeys;
+    WinKeys;
 
     que=!WinTopAt(ms.pos.x,ms.pos.y);
     if (TaskValidate(sys_focus_task) &&
@@ -1095,12 +1093,12 @@ Bool WinKeyNavMenu()
   CMenu *m;
   CMenuEntry *tmpme;
   CTask *focus=MenuTask;
-  if (Bt(kbd.down_bitmap,SC_GUI) && focus && (m=focus->cur_menu)) {
+  if (Bt(kbd.down_bitmap,SC_F12) && focus && (m=focus->cur_menu)) {
     winmgr.show_menu=TRUE;
     sys_cur_submenu_entry=NULL;
     old_pos.x=ms.pos.x; old_pos.y=ms.pos.y;
     ms.pos.x=new_pos.x=ms.pos.y=new_pos.y=0;
-    while (Bt(kbd.down_bitmap,SC_GUI)) {
+    while (Bt(kbd.down_bitmap,SC_F12)) {
       old_key_cnt=kbd.cnt;
       if (Bt(kbd.down_bitmap,SC_CURSOR_LEFT)) {
 	while (Bt(kbd.down_bitmap,SC_CURSOR_LEFT) && kbd.cnt==old_key_cnt)

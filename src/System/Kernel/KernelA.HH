@@ -3571,6 +3571,8 @@ public class CSysFixedArea
 #define SCF_MS_R_DOWN	(1<<SCf_MS_R_DOWN)
 #define SCF_DELETE	(1<<SCf_DELETE)
 #define SCF_INS 	(1<<SCf_INS)
+#define SCF_GUI_TAP	(1<<20) //Solo GUI release in scan_code_fifo
+#define SCF_GUI_HELD	(1<<21) //GUI chord in scan_code_fifo
 #define SCF_NO_SHIFT	(1<<SCf_NO_SHIFT)
 #define SCF_KEY_DESC	(1<<SCf_KEY_DESC)
 

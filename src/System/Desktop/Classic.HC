@@ -4,7 +4,7 @@ U8 * cdLines[111]={
 "Network Intel (8255x, E1000 family, 82576, I350, I210), Realtek","RTL8139 and RTL8168, NE2000, DEC Tulip, NVIDIA nForce,","AMD PCnet, VMware vmxnet3, virtio. Automatic addresses,","name lookups, ping, TCP, a firewall","Remote use SSH server written in Calico C, key-only login","Sound Sound Blaster 16, Ensoniq AudioPCI, AC97, Intel HD","Audio, virtio sound","Messages A system log for drivers and services: Start > System","> Messages","Tested on HP EliteDesk 705 G4 (NVMe), MacBook Pro 2009,","VirtualBox, QEMU","",
 "What it is like","","CalicOS is a kayak, not a Titanic. Programs run with full access","to the machine, so a mistake can crash it -- and you restart in","seconds. Without layers of protection the whole system stays","small and fast, and you can read and change any part of it.","Work on separating programs from the system (ring 3) has","begun.","","The command line feeds straight into the Calico C compiler,","line by line. There is no separate shell language: Dir; lists files,","Ed(\"file.HC\"); edits one, and #include \"file\" loads and runs a",
 "program. Statements outside functions run at once, so a","program is simply a file whose last line calls its main function.","","Everything is compiled to native code when it is loaded.","Starting up compiles much of the system from source, which","takes a few seconds. There are no object files and normally no","executables.","","Tasks, processes and threads are the same thing: a task. Each","task can have one window, and tasks can have child tasks with","windows. The Adam task is the parent of all tasks; what is","declared in Adam is visible to every program.",
-"","Using it","","The desktop has a Start menu (the cat at the bottom left), a","taskbar with a clock, and shortcuts down the left side.","Double-click a shortcut, or move with the arrow keys and press","Enter. Space opens Start; Esc closes what is open.","","Start > Control Panel holds the settings: mouse, keyboard, date","and time, display, sound, network and firewall. Start > System","shows the task manager, the system log, processors and drives,","memory and USB devices.",
+"","Using it","","The desktop has a Start menu (the cat at the bottom left), a","taskbar with a clock, and shortcuts down the left side.","Double-click a shortcut, or move with the arrow keys and press","Enter. Tap Windows or Command for Start. Esc closes it.","","Start > Control Panel holds the settings: mouse, keyboard, date","and time, display, sound, network and firewall. Start > System","shows the task manager, the system log, processors and drives,","memory and USB devices.",
 "","In a terminal:","Left-click a file name in a Dir; listing to edit it; right-click to run it.","F5 runs the file you are editing; Esc saves and closes; Shift-Esc","closes without saving.","Ctrl-m opens your Personal Menu.","F1 opens help.","Ctrl-t shows the formatting commands in a document.","Ctrl-r draws or edits a picture in a document.","Ctrl-d opens the file manager.","Alt-m maximises a window; Alt-v and Alt-h tile windows.","Ctrl-Alt-t opens a new terminal; Ctrl-Alt-n goes to the next",
 "window; Ctrl-Alt-x closes one.","","Find() searches files, and can replace text across many files.","While browsing code, the AutoComplete window looks things","up as you type; Ctrl-Shift-F1 jumps to where a name is defined,","and Shift-Esc goes back.","","Files and folders","/Home your own files and start-up scripts. Back it up with","CopyTree().","/Programs programs, each in its own folder","/Games games",
 "/System the system: kernel, compiler, Adam, drivers, network,","settings, help","/etc settings files","","File names ending in .Z are compressed and uncompressed","automatically. If a file isn't found, the name with or without .Z is","tried, and then the parent folders.","","Where to go next","","Help & Index, Demo Index, Calico C, and the CalicOS Guide.","Look in /Programs and /Games for ideas.",
@@ -807,8 +807,14 @@ Bool CDTopHit(I64 x,I64 y)
   return cdOff || cdMenu || cdShut || tray_open>=0 || cdBarMs==2 || cdTop && CDPanelAt(x,y);
 }
 
-Bool CDTopKeys()
+Bool CDTopKeys(Bool toggle)
 {
+  if (toggle && !cdOff && !cdShut) {
+    tray_open=-1;
+    cdMenu=!cdMenu;
+    smHi=0; smSub=-1; smSubHi=-1;
+    smMx=ms.pos.x; smMy=ms.pos.y;
+  }
   return cdOff || cdMenu || cdShut || tray_open>=0 || cdTop && (cdFramed || cdRead || pmOpen || cdShow);
 }
 
@@ -1310,7 +1316,7 @@ U0 SMInput(I64 msg,I64 x,I64 y)
   I64 i,sub,n;
   if (msg==MSG_KEY_DOWN) {
     if (x==CH_ESC || x==CH_SHIFT_ESC || x==CH_SPACE) {
-      if (smSubHi>=0 && x!=CH_SPACE) {smSubHi=-1; smSub=-1;}
+      if (smSubHi>=0 && x!=CH_SPACE) {smSubHi=-1; smSub=-1;}	//Back from a submenu first
       else cdMenu=FALSE;
     } else if (x=='\n' || x==13) {
       if (smSub>=0 && smSubHi>=0) SMRun(smSub,smSubHi);
@@ -1463,7 +1469,7 @@ U0 ClassicDesk()
           else cdShow=FALSE;
         }
         if (x==CH_CTRLM) {pmOpen=TRUE; cdTop=TRUE;}
-        if (x==CH_SPACE) {cdMenu=TRUE; smHi=-1; smSub=-1; smSubHi=-1;}
+        if (x==CH_SPACE) CDTopKeys(TRUE);
         if (cdDrvPick>=0 && !cdShow) {//In the USB drives' column
           if (x=='\n' || x==13) CDDrvOpen(cdDrvPick);
           if (y.u8[0]==SC_CURSOR_UP && --cdDrvPick<0) cdIcon=CD_ICONS-1;
