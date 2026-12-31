@@ -22,9 +22,12 @@ CASES = {
     "Peek": (-1, "before", "after"),
     "Loop": (-2, "loop", "BAD"),
     "Absent": (-5, "DocSave", "after"),
+    "Absent2": (-5, "EdLite", "after"),
     "Throw": (1, "Oops", "after"),
     "Values": (0, "end", "BAD"),
     "Tasks": (0, "end", "BAD"),
+    "Window": (0, "end", "BAD"),
+    "Numbers": (0, "end", "BAD"),
     # these must not compile: the compiler is in ring 0
     "Exe": (-99, "can't have #exe", "result 0"),
     "ConstCall": (-99, "Only a constant can be here", "result 0"),
@@ -33,8 +36,7 @@ CASES = {
     "ConstDiv": (-99, "Only a constant can be here", "result 0"),
     "ConstZero": (-99, "Only a constant can be here", "result 0"),
 }
-RUN = '''#include "::/System/Ring3/Make"
-U0 R3One(U8 *n)
+RUN = '''U0 R3One(U8 *n)
 {
   U8 src[STR_LEN],out[STR_LEN],bin[STR_LEN],*b,*txt=NULL;
   CR3Proc *p;
@@ -43,7 +45,9 @@ U0 R3One(U8 *n)
   StrPrint(out,"::/Home/R3/%s",n);
   StrPrint(bin,"::/Home/R3/%s.BIN.Z",n);
   DocClear;
-  if (!R3Make(src,out)) {
+  if (!StrCmp(n,"Window"))	//In a window of the system
+    res=R3App(src);
+  else if (!R3Make(src,out)) {
     if (b=FileRead(bin,&size)) {
       StrPrint(src,"::/Home/R3/%s.RAW",n);
       FileWrite(src,b,size);

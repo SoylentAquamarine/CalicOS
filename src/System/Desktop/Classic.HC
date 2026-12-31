@@ -530,7 +530,7 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
   if (!title) title=cdTitle;
   if (!title) title=cdNames[cdPick];
   if (!StrNCmp(cmd,"Type(",5)) look=WinNewLook;	//Text to read. Programs keep their own look.
-  else if (StrNCmp(cmd,"#include",8)) look=StrNew("WinTallNew;");	//Lists and reports
+  else if (StrNCmp(cmd,"#include",8) && StrNCmp(cmd,"R3App",5)) look=StrNew("WinTallNew;");	//Lists and reports
   else look=StrNew("");
   try
     User("WinBorder(ON);WinSize(%d,%d,%d,%d);Fs->title_src=TTS_LOCKED_CONST;%s"
@@ -613,7 +613,7 @@ U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Solitaire","Minesweeper","Mus
   "Logic designer","Bridge builder","Ship builder","3D model maker","Eyes","Welcome guide",
   "CalicOS Tools window"};
 U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
-  "#include \"::/Games/Solitaire/Run\";","#include \"::/Games/Minesweeper/Run\";",
+  "R3App(\"::/Games/Solitaire/Run.HC\");","R3App(\"::/Games/Minesweeper/Run.HC\");",
   "#include \"::/Programs/MusicPlayer/Run\";","#include \"::/Programs/CalicoMusic/Run\";","#include \"::/Programs/Budget/Run\";",
   "#include \"::/Programs/TimeClock/Run\";","#include \"::/Programs/Vocabulary/Run\";",
   "#include \"::/Programs/Logic/Run\";","#include \"::/Programs/Span/Run\";",

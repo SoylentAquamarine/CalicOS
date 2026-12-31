@@ -255,6 +255,7 @@ U0 Panic(U8 *msg=NULL,I64 msg_num=0,Bool panic=TRUE)
 #include "::/System/Kernel/StrPrint"
 #include "::/System/Kernel/KExcept"
 #include "::/System/Kernel/QSort"
+#include "::/System/Kernel/StrScan"
 #include "::/System/Kernel/SerialDev/KbdTables"
 
 U0 PutS(U8 *st)

@@ -4016,6 +4016,12 @@ public class CInsReg
 #define R3W_OK		13	//A message with an OK button
 #define R3W_MOUSE	14	//Move the pointer, inside its window
 #define R3W_ONCE	15	//A message with a box to tick: not again
+#define R3W_TALL	17	//The larger letters, if new windows have them
+#define R3W_SIZE	18	//WinSize: left, right, top, bottom, 16 bits each
+#define R3W_NUMS	19	//Its saved numbers, as text, to R3_NUMS_MAX bytes of the program's
+#define R3W_NUMS_PUT	20	//The same, back
+#define R3_NUMS_MAX	2048
+#define R3W_THEME	16	//The theme's colors, TH_NUM of 32 bits, to a place of the program's
 #define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
 #define R3S_TIME	0x1009	//The system's jiffies
 #define R3S_PICK	0x1008	//(header,lines,length of the lines): the number of the one chosen, or below 0
@@ -4048,6 +4054,9 @@ public class CR3Io	//R3S_FRAME: a picture for the program's window, and what goe
   I64	jiffies;
   CDate	now;
   I64	attr;			//Given: the colors for its text, or 0. Back: the window's
+  U32	*full;			//Given: 0xRRGGBB of the dots that are 0x80 in buf, or NULL
+  I64	theme;			//Another number when the theme's colors changed: see R3W_THEME
+  Bool	color;			//The screen shows full color
 };
 
 public class CR3Proc

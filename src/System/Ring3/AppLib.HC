@@ -123,6 +123,44 @@ Bool PopUpOk(U8 *header=NULL,U8 *footer=NULL)
   Free(st);
   return res;
 }
+U8 *r3_nums=NULL;	//Its saved numbers: "name=number", one a line
+U8 *R3NumFind(U8 *name)
+{//The line of this number, or NULL
+  U8 *st;
+  I64 n=StrLen(name);
+  if (!r3_nums) {
+    r3_nums=CAlloc(R3_NUMS_MAX);
+    R3Sys(R3S_WIN,R3W_NUMS,r3_nums);
+  }
+  for (st=r3_nums;*st;) {
+    if (!StrNCmp(st,name,n) && st[n]=='=') return st;
+    while (*st && *st!='\n') st++;
+    if (*st) st++;
+  }
+  return NULL;
+}
+I64 SetNum(U8 *name,I64 dft,I64 lo=I64_MIN,I64 hi=I64_MAX)
+{//A saved number, or dft if there is none or it is outside lo to hi. They are the program's own
+  U8 *st=R3NumFind(name);
+  I64 i;
+  if (!st) return dft;
+  i=Str2I64(st+StrLen(name)+1);
+  if (lo<=i<=hi) return i;
+  return dft;
+}
+U0 SetNumPut(U8 *name,I64 val)
+{//Change a number and save them all
+  U8 *st=R3NumFind(name),*end,*buf;
+  if (st) {
+    for (end=st;*end && *end!='\n';end++);
+    if (*end) end++;
+    StrCpy(st,end);
+  }
+  buf=MStrPrint("%s%s=%d\n",r3_nums,name,val);
+  if (StrLen(buf)<R3_NUMS_MAX) StrCpy(r3_nums,buf);
+  Free(buf);
+  R3Sys(R3S_WIN,R3W_NUMS_PUT,r3_nums);
+}
 Bool OneTimePopUp(U8 *_flags,I64 flag_num,U8 *msg)
 {//A message, until its box "Do not show this msg again" is ticked
   if (Bt(_flags,flag_num) || R3Sys(R3S_WIN,R3W_ONCE,msg,StrLen(msg))!=TRUE) return FALSE;

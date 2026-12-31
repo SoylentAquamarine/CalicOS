@@ -7,7 +7,6 @@
 #define GR_DC	R3_DC
 #include "::/System/Adam/Gr/Gr.HH"
 import U8 *FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0);
-import I64 Gr32Near(U32 rgb);
 extern U0 Refresh(I64 cnt=1,Bool force=FALSE);
 extern I64 GrBlot3(CDC *dc,I64 x1,I64 y1,I64 z1,CDC *img);
 extern I64 *Mat4x4New(I64 *src,CTask *mem_task=NULL);
@@ -31,6 +30,31 @@ Bool Option(I64 num,Bool val)
 #include "::/System/Adam/Gr/GrComposites"
 
 CR3Io r3_io;
+//Full color: the program has a layer of its own, and the system's sources draw in it
+#define TC_MARK	0x80
+U32 *gr32=NULL;		//Made when something is drawn in it
+U8 *gr32_dirty=NULL;
+CBGR48 efi_bgr[COLORS_NUM];
+Bool Gr32On()
+{//Does the screen show full color?
+  if (!r3_io.color) return FALSE;
+  if (!gr32) {
+    GrPaletteGet(efi_bgr);
+    gr32_dirty=CAlloc(GR_HEIGHT);
+    gr32=CAlloc(GR_WIDTH*GR_HEIGHT*sizeof(U32));
+  }
+  return TRUE;
+}
+Bool IsPixCovered0(CTask *task,I64 x,I64 y)
+{//The system looks after what lies over its window
+  no_warn task,x,y;
+  return FALSE;
+}
+#include "::/System/Adam/Gr/Gr32"
+#include "::/System/Adam/Gr/GrFont"
+#include "::/System/Adam/Gr/GrBox"
+I64 r3_theme=0;
+U32 r3_colors[TH_NUM];
 U0 (*fp_r3_odes)()=NULL;	//AppLib: what moves by itself
 #include "::/System/Ring3/TaskLib"
 Bool r3_ctrl_busy=FALSE,r3_was_lb=FALSE,r3_was_rb=FALSE;
@@ -99,9 +123,15 @@ U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
   r3_io.stride=stride;
   r3_io.w=w;
   r3_io.h=h;
+  r3_io.full=gr32;
   r3_io.draws=adam_task->draw_it!=NULL;
   r3_io.attr=adam_task->text_attr;
   R3Sys(R3S_FRAME,&r3_io);
+  if (r3_theme!=r3_io.theme) {
+    r3_theme=r3_io.theme;
+    R3Sys(R3S_WIN,R3W_THEME,r3_colors);
+    ThemeSet(r3_colors);
+  }
   t=adam_task;	//Its other tasks have the same window
   t->text_attr=r3_io.attr;	//The window's, until the program sets its own
   if (r3_io.win_w) {
@@ -311,6 +341,15 @@ U0 ProgHelp(U8 *filename=NULL)
 {//The page for Help on This Program
   R3Sys(R3S_WIN,R3W_HELP,filename);
 }
+U0 WinTallNew()
+{
+  R3Sys(R3S_WIN,R3W_TALL);
+}
+U0 WinSize(I64 l,I64 r,I64 t,I64 b)
+{
+  R3Sys(R3S_WIN,R3W_SIZE,l&0xFFFF|(r&0xFFFF)<<16|(t&0xFFFF)<<32|b<<48);
+  R3State;
+}
 U0 DocClear(CDoc *doc=NULL,Bool clear_holds=FALSE)
 {
   no_warn doc,clear_holds;
@@ -336,6 +375,7 @@ U0 R3GrInit()
   gr.dc2->flags|=DCF_SCRN_BITMAP;
   DCFill;
   Fs->next_ode=Fs->last_ode=&Fs->next_ode;
+  LBts(&Fs->display_flags,DISPLAYf_SHOW);
   R3State;
   if (r3_io.win_w) fp_r3_picture=&R3Picture;
 }

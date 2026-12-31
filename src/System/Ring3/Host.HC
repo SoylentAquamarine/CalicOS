@@ -8,7 +8,9 @@
 class CR3Win
 {
   CDC	*dc;		//The last picture
+  U32	*full;		//The full color of its dots that are TC_MARK, or NULL
   U8	*regs;		//The settings it may keep, as a list
+  U8	*nums;		//The file with its saved numbers, or NULL
   I64	menus,pushed;
   Bool	sound;		//It left a note on
 };
@@ -17,8 +19,21 @@ U0 R3DrawIt(CTask *task,CDC *dc)
 {//The window manager wants the window's contents
   CR3Proc *p=task->r3_proc;
   CR3Win *w;
-  if (p && (w=p->win) && w->dc)
+  U8 *src;
+  I64 x,y,x1;
+  if (p && (w=p->win) && w->dc) {
     GrBlot(dc,-task->scroll_x,-task->scroll_y,w->dc);
+    if (w->full)
+      for (y=0;y<w->dc->height;y++) {
+	src=w->dc->body+y*w->dc->width_internal;
+	for (x=0;x<w->dc->width;x=x1) {
+	  while (x<w->dc->width && src[x]!=TC_MARK) x++;
+	  for (x1=x;x1<w->dc->width && src[x1]==TC_MARK;x1++);
+	  if (x1>x)
+	    Gr32Span(dc,x-task->scroll_x,y-task->scroll_y,x1-x,w->full+y*w->dc->width+x,0);
+	}
+      }
+  }
 }
 
 #define R3_COLORS "BLACK\0BLUE\0GREEN\0CYAN\0RED\0PURPLE\0BROWN\0LTGRAY\0DKGRAY\0LTBLUE\0LTGREEN\0" \
@@ -206,28 +221,104 @@ I64 R3Reg(CR3Proc *p,I64 path,I64 val)
   return res;
 }
 
+U8 *R3NumsFile(U8 *src)
+{//The file for the numbers that this program saves with SetNumPut. It can reach no other
+  U8 *abs=FileNameAbs(src),*st,*res;
+  if (StrFind(".HC",abs)) *StrFind(".HC",abs)=0;
+  for (st=abs+3;*st;st++)
+    if (!('A'<=*st<='Z') && !('a'<=*st<='z') && !('0'<=*st<='9')) *st='-';
+  res=MStrPrint("~/Ring3/Num/%s.TXT",abs+3);
+  Free(abs);
+  return res;
+}
+
+U8 *R3NumsOld(U8 *file)
+{//The scores that these two saved among the system's settings, when they still ran in ring 0
+  U8 *pre=NULL,*buf,*st,*end,*res=StrNew(""),*tmp;
+  if (StrFind("Games-Solitaire-",file)) pre="sol_";
+  else if (StrFind("Games-Minesweeper-",file)) pre="mines_";
+  if (pre && FileFind("::/etc/Settings.TXT") && (buf=FileRead("::/etc/Settings.TXT"))) {
+    for (st=buf;*st;st=end) {
+      for (end=st;*end && *end!='\n';end++);
+      if (*end) *end++=0;
+      if (!StrNCmp(st,pre,StrLen(pre))) {
+	tmp=MStrPrint("%s%s\n",res,st);
+	Free(res);
+	res=tmp;
+      }
+    }
+    Free(buf);
+  }
+  return res;
+}
+
+I64 R3Nums(CR3Proc *p,I64 user,Bool put)
+{//The numbers it saves: "name=number", one a line. It works with them itself
+  CR3Win *w=p->win;
+  U8 *st,*s;
+  I64 res=R3_EFAULT;
+  if (!w->nums) return R3_EFAULT;
+  if (put) {
+    if (!(st=R3Copy(p,user,R3_NUMS_MAX))) return R3_EFAULT;
+    for (s=st;*s;s++)
+      if (!('A'<=*s<='Z') && !('a'<=*s<='z') && !('0'<=*s<='9') && *s!='_' && *s!='-' && *s!='=' && *s!='\n') break;
+    if (!*s) {
+      DirMk("~/Ring3");
+      DirMk("~/Ring3/Num");
+      if (FileWrite(w->nums,st,StrLen(st))) res=0;
+    }
+  } else {
+    if (!FileFind(w->nums) || !(st=FileRead(w->nums))) st=R3NumsOld(w->nums);
+    if (StrLen(st)>=R3_NUMS_MAX) st[R3_NUMS_MAX-1]=0;
+    R3Arm(p);
+    if (R3UserOk(p,user,R3_NUMS_MAX,TRUE)) {
+      StrCpy(user,st);
+      res=0;
+    }
+  }
+  Free(st);
+  return res;
+}
+
 I64 R3Frame(CR3Proc *p,I64 user)
 {//Show its picture at the next refresh, and tell it about the window and the mouse
   CR3Win *w=p->win;
   CR3Io io;
   CDC *dc;
-  I64 y;
+  U8 *row;
+  U32 *full;
+  I64 x,y;
   if (!R3UserOk(p,user,sizeof(CR3Io),TRUE)) return R3_EFAULT;
   MemCpy(&io,user,sizeof(CR3Io));
   p->draws=io.draws!=0;
   if (0<io.attr<=0xFF) Fs->text_attr=io.attr;
   if (io.buf) {
     if (!(0<io.w<=GR_WIDTH) || !(0<io.h<=GR_HEIGHT) || !(io.w<=io.stride<=0x4000) ||
-	  !R3UserOk(p,io.buf,io.stride*io.h))
+	  !R3UserOk(p,io.buf,io.stride*io.h) ||
+	  io.full && !R3UserOk(p,io.full,GR_WIDTH*sizeof(U32)*io.h))
       return R3_EFAULT;
     if (!w->dc || w->dc->width!=io.w || w->dc->height!=io.h) {
       dc=DCNew(io.w,io.h);
+      full=w->full;
+      w->full=NULL;
+      Free(full);
       DCDel(w->dc);
       w->dc=dc;
       R3Arm(p);
     }
-    for (y=0;y<io.h;y++)
-      MemCpy(w->dc->body+y*w->dc->width_internal,io.buf+y*io.stride,io.w);
+    if (io.full && !w->full) {
+      w->full=CAlloc(io.w*io.h*sizeof(U32));
+      R3Arm(p);
+    }
+    for (y=0;y<io.h;y++) {
+      row=w->dc->body+y*w->dc->width_internal;
+      MemCpy(row,io.buf+y*io.stride,io.w);
+      if (io.full)
+	MemCpy(w->full+y*io.w,io.full+y*GR_WIDTH,io.w*sizeof(U32));
+      else if (!w->full)
+	for (x=0;x<io.w;x++)	//It would show what was on the screen there before
+	  if (row[x]==TC_MARK) row[x]=BLACK;
+    }
     if (!io.nowait) Refresh;
   }
   io.win_w=Fs->pix_right-Fs->pix_left+1;
@@ -246,6 +337,9 @@ I64 R3Frame(CR3Proc *p,I64 user)
   io.jiffies=cnts.jiffies;
   io.attr=Fs->text_attr;
   io.now=Now;
+  io.color=Gr32On;
+  for (x=y=0;x<TH_NUM;x++) y=y*31+th_rgb[x];
+  io.theme=y;
   R3Arm(p);
   MemCpy(user,&io,sizeof(CR3Io));
   return 0;
@@ -330,7 +424,7 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 {//The system calls of a program with a window. f[0]: number, f[3] f[2] f[1]: what it gave
   CR3Win *w=p->win;
   U8 st[64],*title;
-  I64 res,once;
+  I64 res,once,x,y;
   switch (f[0]) {
     case 1:
       if (f[3]!=1 && f[3]!=2) return R3_EBADF;
@@ -381,6 +475,18 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	  res=PopUpOk(title);
 	  Free(title);
 	  return res;
+	case R3W_TALL:	 WinTallNew; return 0;
+	case R3W_SIZE:
+	  x=ClampI64(f[2].u16[0],0,79);
+	  y=ClampI64(f[2].u16[2],0,59);
+	  WinSize(x,ClampI64(f[2].u16[1],x,79),y,ClampI64(f[2].u16[3],y,59));
+	  return 0;
+	case R3W_NUMS:	 return R3Nums(p,f[2],FALSE);
+	case R3W_NUMS_PUT: return R3Nums(p,f[2],TRUE);
+	case R3W_THEME:
+	  if (!R3UserOk(p,f[2],TH_NUM*sizeof(U32),TRUE)) return R3_EFAULT;
+	  MemCpy(f[2],th_rgb,TH_NUM*sizeof(U32));
+	  return 0;
 	case R3W_ONCE:
 	  if (!(title=R3Clean(p,f[2],f[1]))) return R3_EFAULT;
 	  once=0;
@@ -419,6 +525,7 @@ public I64 R3App(U8 *src)
     w=CAlloc(sizeof(CR3Win));
     p->win=w;
     w->regs=regs;
+    w->nums=R3NumsFile(src);
     SettingsPush;	//However it ends, the window is as it was
     old_draw=Fs->draw_it;
     Fs->draw_it=&R3DrawIt;
@@ -434,6 +541,8 @@ public I64 R3App(U8 *src)
     if (p->fvec>=0)
       "$$RED$$The program was stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
     DCDel(w->dc);
+    Free(w->full);
+    Free(w->nums);
     R3ProcFree(p);
     Free(w);
   }
