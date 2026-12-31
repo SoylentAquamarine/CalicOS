@@ -690,12 +690,15 @@ I64 PrsUnaryTerm(CCmpCtrl *cc,CPrsStk *ps,CMemberLst **_local_var,
 		      else
 			goto pu_new_sys_sym;
 		    }
-		    LexExcept(cc,"Can't take addr of extern fun");
+		    if (!(tmpf->type&HTF_IMPORT))
+		      LexExcept(cc,"Can't take addr of extern fun");
+		    ICAdd(cc,IC_ADDR_IMPORT,tmpf,cmp.internal_types[RT_PTR]);
+		  } else {
+		    cc->abs_cnts.externs++;
+		    ICAdd(cc,IC_IMM_I64,
+			  &tmpf->exe_addr,cmp.internal_types[RT_PTR]);
+		    ICAdd(cc,IC_DEREF,0,cmp.internal_types[RT_PTR]);
 		  }
-		  cc->abs_cnts.externs++;
-		  ICAdd(cc,IC_IMM_I64,
-			&tmpf->exe_addr,cmp.internal_types[RT_PTR]);
-		  ICAdd(cc,IC_DEREF,0,cmp.internal_types[RT_PTR]);
 		} else {
 		  if (cc->flags&CCF_AOT_COMPILE) {
 		    ICAdd(cc,IC_ABS_ADDR,

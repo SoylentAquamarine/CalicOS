@@ -89,6 +89,7 @@ U0 AOTGlblsResolve(CCmpCtrl *cc,CAOT *tmpaot)
   U8 *label;
   Bool undefined;
   CExternUsage *tmpeu,*tmpeu8;
+  CHashTable *table;
 
   while (tmpu) {
     label=NULL;
@@ -133,6 +134,22 @@ U0 AOTGlblsResolve(CCmpCtrl *cc,CAOT *tmpaot)
     Free(tmpu);
     tmpu=tmpu1;
   }
+
+  if (cc->flags&CCF_AOT_COMPILE && cc->aot_depth==1 && Fs->cmp_keep)	//Names from modules before this one
+    for (table=cc->htc.glbl_hash_table->next;table && table!=cmp.asm_hash;table=table->next)
+      for (i=0;i<=table->mask;i++)
+	for (tmpex=table->body[i];tmpex;tmpex=tmpex->next)
+	  if (tmpex->type&HTF_IMPORT && (tmpie=tmpex->ie_lst)) {
+	    if (tmpex->import_name)
+	      tmpie->str=StrNew(tmpex->import_name);
+	    else
+	      tmpie->str=StrNew(tmpex->str);
+	    do {
+	      tmpie1=tmpie->next;
+	      QueIns(tmpie,tmpaot->last_ie);
+	    } while (tmpie=tmpie1);
+	    tmpex->ie_lst=NULL;
+	  }
 
   for (i=0;i<=cc->htc.glbl_hash_table->mask;i++) {
     tmpex=cc->htc.glbl_hash_table->body[i];

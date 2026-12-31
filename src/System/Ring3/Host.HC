@@ -22,6 +22,8 @@ class CR3Win
   U8	*parts;		//Its source's folder, to read from, if the program has it for itself; or NULL
   I64	menus,pushed;
   Bool	sound;		//It left a note on
+  U8	*lines;		//A command line: what is still to run when it isn't typed, or NULL
+  Bool	shell;
 };
 
 U0 R3DirMk(U8 *name)
@@ -660,6 +662,37 @@ I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
   return res;
 }
 
+I64 R3Line(CR3Proc *p)
+{//The next line of a command line that compiles. Where it starts, 0 at the end
+  CR3Win *w=p->win;
+  U8 *line,*st,*out=MStrPrint("~/R3_%X_L",Fs),*bin=MStrPrint("%s.BIN.Z",out),*dir=FileNameAbs("~/Ring3/Files");
+  I64 res=0;
+  Bool end=FALSE;
+  do {
+    if (w->lines) {
+      line=StrNew(w->lines);
+      if (st=StrFirstOcc(line,"\n")) {
+	*st=0;
+	StrCpy(w->lines,w->lines+StrLen(line)+1);
+      } else
+	*w->lines=0;
+      end=!*line;
+    } else {
+      line=GetStr("$$BLUE$$Ring 3>$$FG$$");
+      end=!StrCmp(line,"exit");
+    }
+    if (!end && *line && !R3MakeLine(line,dir,out)) {
+      if (!(res=R3LoadMore(p,bin))) "$$RED$$There is no room for it.$$FG$$\n";
+      Del(bin,FALSE,FALSE,FALSE);
+    }
+    Free(line);
+  } while (!res && !end);
+  Free(dir);
+  Free(out);
+  Free(bin);
+  return res;
+}
+
 I64 R3HostSys(CR3Proc *p,I64 *f)
 {//The system calls of a program with a window. f[0]: number, f[3] f[2] f[1]: what it gave
   CR3Win *w=p->win;
@@ -669,6 +702,9 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
     case 1:
       if (f[3]!=1 && f[3]!=2) return R3_EBADF;
       return R3Text(p,f[2],f[1]);
+    case R3S_LINE:
+      if (!w->shell) return 0;
+      return R3Line(p);
     case R3S_FRAME:
       return R3Frame(p,f[3]);
     case R3S_MSG:
@@ -790,8 +826,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 }
 fp_r3_sys=&R3HostSys;
 
-public I64 R3App(U8 *src)
-{//Compile a Calico C program and run it in ring 3, in this window. Its result, or R3_FAULTED.
+public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
+{//Compile a Calico C program and run it in ring 3, in this window. Its result, or R3_FAULTED. shell: see R3Shell
   U8 *out=MStrPrint("~/R3_%X",Fs),*bin=MStrPrint("%s.BIN.Z",out);
   CR3Proc *p=NULL;
   CR3Win *w;
@@ -799,8 +835,9 @@ public I64 R3App(U8 *src)
   U8 *regs=NULL;
   CCmpNote *notes=NULL;
   I64 res=R3_FAULTED;
+  Fs->cmp_keep=shell;
   if (!R3Make(src,out,&regs,&notes)) {
-    p=R3Load(bin);
+    p=R3Load(bin,shell);
     if (!p) "It can't start in ring 3: %s\n",src;
   }
   Del(bin,FALSE,FALSE,FALSE);
@@ -808,6 +845,8 @@ public I64 R3App(U8 *src)
     w=CAlloc(sizeof(CR3Win));
     p->win=w;
     w->regs=regs;
+    w->shell=shell;
+    if (lines) w->lines=StrNew(lines);
     w->prog=R3ProgName(src);
     w->notes=notes;
     R3Hash(w,src);
@@ -834,6 +873,7 @@ public I64 R3App(U8 *src)
       "$$RED$$The program was stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
     DCDel(w->dc);
     Free(w->full);
+    Free(w->lines);
     Free(w->nums);
     Free(w->files);
     Free(w->parts);
@@ -841,10 +881,18 @@ public I64 R3App(U8 *src)
     R3ProcFree(p);
     Free(w);
   }
+  if (shell) {
+    CmpNamesDel;
+    Fs->cmp_keep=FALSE;
+  }
   Free(regs);
   R3NotesDel(notes);
   Free(out);
   Free(bin);
   return res;
+}
+public I64 R3Shell(U8 *lines=NULL)
+{//A command line in ring 3, until "exit". With lines: runs those, one after another
+  return R3App("::/System/Ring3/ShellLoop.HC",TRUE,lines);
 }
 ;
