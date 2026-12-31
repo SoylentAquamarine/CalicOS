@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 03:24)
+## Now (31 Dec 2026, 03:34)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -28,6 +28,9 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 03:34. A mistake of mine from an hour ago, repaired in main.** The new mark for documents from files used the same bit as "Esc means Cancel" in three question windows. Those use only plain numbers, so nothing was seen to go wrong. Start-up checks, UEFI, documents and ring 3 passed again.
+- *Being built:* programs that ask for permission, with the network as the first thing to ask for (branch `claude/ring3`)
 
 **31 Dec, 03:24. Opening a document can't run code any more, in main.** In QEMU only.
 - *What was wrong, shown on the build before:* the values in a document's commands are Calico C, and ran in ring 0 as soon as the document was opened. TempleOS works that way
