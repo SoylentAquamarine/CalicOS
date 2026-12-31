@@ -17,7 +17,7 @@ class CModSmp
 
 class CModCh
 {
-  CModSmp *smp;
+  CModSmp *smp,*ins;	//What sounds, and what the next note will use
   I64	pos,step,		//In the recording, and how far each time: 32 bits after the point
 	period,target,		//target: where effect 3 slides to
 	vol,out_vol,pan,	//out_vol: with tremolo. pan: 0 left, 256 right
@@ -27,7 +27,7 @@ class CModCh
 	loop_row,loop_n,	//E6
 	note,eff,num,		//This row
 	fine;
-  Bool	on,pad[7];
+  Bool	on,first,pad[6];	//first: before its first turn around the loop
 };
 
 class CMod
@@ -38,7 +38,7 @@ class CMod
   I64	chs,songs,pats,		//Channels; patterns in the song; different ones in the file
 	low,high,		//Limits of the period
 	order,row,tick,speed,bpm,
-	left,			//Frames until the next tick
+	left,rest,		//Frames until the next tick, and what doesn't make a whole frame
 	jump_order,jump_row,	//-1: none
 	delay,			//EE: the row again
 	frames;			//Made so far
@@ -81,7 +81,7 @@ U0 ModStart(CMod *m)
     if (i&3==0 || i&3==3) m->ch[i].pan=64;	//The Amiga: 1 and 4 left, 2 and 3 right. Not so far here
     else m->ch[i].pan=192;
   MemSet(m->seen,0,1024);
-  m->order=m->row=m->tick=m->left=m->delay=m->frames=0;
+  m->order=m->row=m->tick=m->left=m->rest=m->delay=m->frames=0;
   m->speed=6;
   m->bpm=125;
   m->jump_order=m->jump_row=-1;
@@ -161,13 +161,23 @@ U0 ModStep(CModCh *c,I64 period)
 
 U0 ModNote(CMod *m,CModCh *c)
 {//Start the recording at this row's note
-  if (!c->note || !c->smp) return;
-  c->period=ClampI64(ModTuned(c->note,c->fine),m->low,m->high);
+  if (!c->note || !c->ins) return;
+  c->smp=c->ins;
+  c->period=MaxI64(1,ModTuned(c->note,c->fine));	//The limits are only for sliding
   c->pos=0;
+  c->first=TRUE;
   if (c->eff==9) c->pos=(c->offset*256)<<32;
   c->on=TRUE;
   if (c->vib_wave<4) c->vib_pos=0;
   if (c->trem_wave<4) c->trem_pos=0;
+}
+
+U0 ModAgain(CModCh *c)
+{//E9: the same recording from its beginning
+  if (c->smp) {
+    c->pos=0;
+    c->on=c->first=TRUE;
+  }
 }
 
 I64 ModWave(I64 wave,I64 pos)
@@ -182,6 +192,13 @@ I64 ModWave(I64 wave,I64 pos)
     v=255;
   if (pos>=32) return -v;
   return v;
+}
+
+I64 ModPart(I64 v,I64 shift)
+{//v divided by a power of two, toward zero. (Calico C's / rounds down when the divisor is a constant
+//power of two, and toward zero when it is a variable.)
+  if (v<0) return -(-v>>shift);
+  return v>>shift;
 }
 
 U0 ModSlideVol(CModCh *c,I64 num)
@@ -227,6 +244,9 @@ U0 ModExtra(CMod *m,CModCh *c,I64 k,I64 n)
     case 7:
       c->trem_wave=n;
       break;
+    case 9:
+      if (n && !c->note) ModAgain(c);
+      break;
     case 8:
       c->pan=n*17;
       break;
@@ -266,14 +286,14 @@ U0 ModRow(CMod *m)
       s=c->note=c->eff=c->num=0;
     n=c->num;
     if (1<=s<=31) {
-      c->smp=&m->smp[s];
-      c->vol=c->smp->vol;
-      c->fine=c->smp->fine;
+      c->ins=&m->smp[s];
+      c->vol=c->ins->vol;
+      c->fine=c->ins->fine;
     }
     if (c->eff==9 && n) c->offset=n;
     if (c->eff==14 && n>>4==5) c->fine=n&15;
     if (c->eff==3 || c->eff==5) {
-      if (c->note) c->target=ClampI64(ModTuned(c->note,c->fine),m->low,m->high);
+      if (c->note) c->target=MaxI64(1,ModTuned(c->note,c->fine));
       if (c->eff==3 && n) c->slide=n;
       if (!c->on) ModNote(m,c);			//Nothing to slide from
     } else if (!(c->eff==14 && n>>4==13 && n&15))	//ED: later
@@ -292,7 +312,7 @@ U0 ModRow(CMod *m)
 	break;
       case 11:
 	m->jump_order=n;
-	if (m->jump_row<0) m->jump_row=0;
+	m->jump_row=0;
 	break;
       case 12:
 	c->vol=MinI64(64,n);
@@ -308,13 +328,17 @@ U0 ModRow(CMod *m)
       case 15:
 	if (n>=32) m->bpm=n;
 	else if (n) m->speed=n;
+	else {				//F00: the end
+	  m->jump_order=m->songs;
+	  m->jump_row=0;
+	}
 	break;
     }
   }
 }
 
 U0 ModEffects(CMod *m,CModCh *c)
-{//Ticks 1 and on
+{//Ticks 1 and on, and tick 0 of a row that EE plays again
   I64 n=c->num;
   switch (c->eff) {
     case 1:
@@ -330,24 +354,15 @@ U0 ModEffects(CMod *m,CModCh *c)
       ModSlideTo(c);
       ModSlideVol(c,n);
       break;
-    case 4:
-      c->vib_pos=(c->vib_pos+c->vib_speed)&63;
-      break;
     case 6:
-      c->vib_pos=(c->vib_pos+c->vib_speed)&63;
-      ModSlideVol(c,n);
-      break;
-    case 7:
-      c->trem_pos=(c->trem_pos+c->trem_speed)&63;
-      break;
     case 10:
       ModSlideVol(c,n);
       break;
     case 14:
       if (n>>4==9 && n&15) {
-	if (m->tick%(n&15)==0) c->pos=0;
+	if (m->tick%(n&15)==0) ModAgain(c);
       } else if (n>>4==12 && m->tick==n&15) c->vol=0;
-      else if (n>>4==13 && m->tick==n&15) ModNote(m,c);
+      else if (n>>4==13 && n&15 && m->tick==n&15) ModNote(m,c);
       break;
   }
 }
@@ -356,10 +371,12 @@ U0 ModTick(CMod *m)
 {//The next tick: a new row, or the effects of this one
   I64 i,per;
   CModCh *c;
-  if (!m->tick && !m->delay) ModRow(m);
-  else
-    for (i=0;i<m->chs;i++)
-      if (m->tick) ModEffects(m,&m->ch[i]);
+  Bool moving=TRUE;			//Not at a row's first tick
+  if (!m->tick && !m->delay) {
+    ModRow(m);
+    moving=FALSE;
+  } else
+    for (i=0;i<m->chs;i++) ModEffects(m,&m->ch[i]);
   if (m->end) return;
   for (i=0;i<m->chs;i++) {
     c=&m->ch[i];
@@ -368,13 +385,18 @@ U0 ModTick(CMod *m)
     if (!c->eff && c->num) {			//Three notes in turn sound as a chord
       if (m->tick%3==1) per=(per*mod_semi[c->num>>4])>>16;
       else if (m->tick%3==2) per=(per*mod_semi[c->num&15])>>16;
-    } else if (c->eff==4 || c->eff==6)
-      per+=(ModWave(c->vib_wave,c->vib_pos)*c->vib_depth)>>7;
-    else if (c->eff==7)
-      c->out_vol=ClampI64(c->vol+((ModWave(c->trem_wave,c->trem_pos)*c->trem_depth)>>6),0,64);
+    } else if (moving && (c->eff==4 || c->eff==6)) {
+      per+=ModPart(ModWave(c->vib_wave,c->vib_pos)*c->vib_depth,7);
+      c->vib_pos=(c->vib_pos+c->vib_speed)&63;
+    } else if (moving && c->eff==7) {
+      c->out_vol=ClampI64(c->vol+ModPart(ModWave(c->trem_wave,c->trem_pos)*c->trem_depth,6),0,64);
+      c->trem_pos=(c->trem_pos+c->trem_speed)&63;
+    }
     ModStep(c,per);
   }
-  m->left=110250/m->bpm;			//The beat: 125 is 50 ticks a second
+  m->rest+=SND_RATE*5/2;		//The beat: 125 is 50 ticks a second
+  m->left=m->rest/m->bpm;
+  m->rest%=m->bpm;
   if (++m->tick>=m->speed) {
     m->tick=0;
     if (m->delay && --m->delay) return;		//The same row for another turn
@@ -390,13 +412,37 @@ U0 ModTick(CMod *m)
   }
 }
 
+I64 ModEndOf(CModCh *c)
+{//Where the recording turns back or ends. One that repeats from its start is first heard whole
+  CModSmp *s=c->smp;
+  if (!s->loop_len || c->first && !s->loop) return s->len;
+  return s->loop+s->loop_len;
+}
+
+U0 ModSkip(CModCh *c,I64 n)
+{//What ModAdd does, without the sound: for going to another place in the song
+  CModSmp *s=c->smp;
+  I64 i,end;
+  if (!c->on || !s || !c->step || n<1) return;
+  end=ModEndOf(c);
+  i=(c->pos+c->step*(n-1))>>32;		//The last one that would be heard
+  c->pos+=c->step*n;
+  if (i>=end) {
+    if (!s->loop_len) c->on=FALSE;
+    else {
+      i=c->pos>>32;
+      c->pos=((s->loop+(i-end)%s->loop_len)<<32)+(c->pos&0xFFFFFFFF);
+      c->first=FALSE;
+    }
+  }
+}
+
 U0 ModAdd(CModCh *c,I64 *mix,I64 n)
 {//Add n frames of one channel to mix: left, right, ...
   CModSmp *s=c->smp;
   I64 i,v,next,end,vol_l=c->out_vol*(256-c->pan),vol_r=c->out_vol*c->pan;
   if (!c->on || !s || !c->step) return;
-  if (s->loop_len) end=s->loop+s->loop_len;
-  else end=s->len;
+  end=ModEndOf(c);
   while (n-->0) {
     i=c->pos>>32;
     if (i>=end) {
@@ -404,7 +450,9 @@ U0 ModAdd(CModCh *c,I64 *mix,I64 n)
 	c->on=FALSE;
 	return;
       }
-      i=s->loop+(i-s->loop)%s->loop_len;
+      i=s->loop+(i-end)%s->loop_len;
+      c->first=FALSE;
+      end=s->loop+s->loop_len;
       c->pos=(i<<32)+(c->pos&0xFFFFFFFF);
     }
     v=s->data[i];
@@ -439,7 +487,7 @@ I64 ModMake(CMod *m,I16 *dst,I64 frames)
       for (i=0;i<m->chs;i++) ModAdd(&m->ch[i],mod_mix,n);
       for (i=0;i<n*2;i++) *dst++=ClampI64((mod_mix[i]*gain)>>24,-32768,32767);
     } else
-      for (i=0;i<m->chs;i++) m->ch[i].pos+=m->ch[i].step*n;
+      for (i=0;i<m->chs;i++) ModSkip(&m->ch[i],n);
     done+=n;
     m->left-=n;
     m->frames+=n;

@@ -697,7 +697,7 @@ Bool ExOldDisk(U8 *name)
 }
 
 public CTask *music_task=NULL;	//The music player's window, if it is open
-public U8 *music_next=NULL;	//A song for it. The player takes it and frees it
+public U8 *music_next=NULL;	//Songs for it, one a line. The player takes them and frees this
 
 Bool ExSong(U8 *name)
 {
@@ -709,8 +709,14 @@ Bool ExSong(U8 *name)
 U0 ExMusic(U8 *file)
 {//Play it in the player that is open, or in a new one
   U8 *look,*old=music_next;
-  music_next=AStrNew(file);
-  Free(old);
+  if (old) {			//It hasn't taken the last one yet
+    music_next=MStrPrint("%s\n%s",old,file);
+    look=music_next;
+    music_next=AStrNew(look);
+    Free(look);
+    Free(old);
+  } else
+    music_next=AStrNew(file);
   if (music_task && TaskValidate(music_task)) WinToTop(music_task);
   else {
     look=WinNewLook;

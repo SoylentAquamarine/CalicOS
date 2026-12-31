@@ -33,7 +33,8 @@ def clamp(v, a, b):
 
 class Ch:
     def __init__(self, pan):
-        self.smp = None
+        self.smp = self.ins = None
+        self.first = False
         self.pos = self.step = self.period = self.target = self.vol = self.out = self.slide = self.offset = 0
         self.vp = self.vs = self.vd = self.vw = self.tp = self.ts = self.td = self.tw = 0
         self.lrow = self.ln = self.note = self.eff = self.num = self.fine = 0
@@ -58,15 +59,16 @@ class Song:
         pers = [(b[k] & 15)*256 + b[k+1] for k in range(1084, 1084 + pats*256*chs, 4)]
         self.lo, self.hi = (28, 3424) if any(p and not 113 <= p <= 856 for p in pers) else (113, 856)
         self.ch = [Ch(64 if i % 4 in (0, 3) else 192) for i in range(chs)]
-        self.order = self.row = self.tick = self.left = self.delay = 0
+        self.order = self.row = self.tick = self.left = self.delay = self.rest = 0
         self.speed, self.bpm, self.jo, self.jr, self.end, self.seen = 6, 125, -1, -1, False, set()
 
     def tuned(self, note, fine):
-        return clamp((note*FINE[fine] + 32768) >> 16, self.lo, self.hi)
+        return max(1, (note*FINE[fine] + 32768) >> 16)
 
     def play(self, c):
-        if not c.note or not c.smp:
+        if not c.note or not c.ins:
             return
+        c.smp, c.first = c.ins, True
         c.period = self.tuned(c.note, c.fine)
         c.pos = c.offset*256 << 32 if c.eff == 9 else 0
         c.on = True
@@ -74,6 +76,11 @@ class Song:
             c.vp = 0
         if c.tw < 4:
             c.tp = 0
+
+    @staticmethod
+    def again(c):
+        if c.smp:
+            c.pos, c.on, c.first = 0, True, True
 
     @staticmethod
     def wave(w, pos):
@@ -105,8 +112,8 @@ class Song:
             s, c.note, c.eff, c.num = (p[0] & 0xF0) + (p[2] >> 4), (p[0] & 15)*256 + p[1], p[2] & 15, p[3]
             n, hi, lo = c.num, c.num >> 4, c.num & 15
             if 1 <= s <= 31:
-                c.smp = self.smp[s]
-                c.fine, c.vol = c.smp[3], c.smp[4]
+                c.ins = self.smp[s]
+                c.fine, c.vol = c.ins[3], c.ins[4]
             if c.eff == 9 and n:
                 c.offset = n
             if c.eff == 14 and hi == 5:
@@ -127,7 +134,7 @@ class Song:
             elif c.eff == 8:
                 c.pan = min(256, n + (n >> 7))
             elif c.eff == 11:
-                self.jo, self.jr = n, max(self.jr, 0)
+                self.jo, self.jr = n, 0
             elif c.eff == 12:
                 c.vol = min(64, n)
             elif c.eff == 13:
@@ -136,8 +143,10 @@ class Song:
                 self.jr = hi*10 + lo if hi*10 + lo < 64 else 0
             elif c.eff == 14:
                 self.extra(c, hi, lo)
-            elif c.eff == 15 and n:
-                if n >= 32:
+            elif c.eff == 15:
+                if not n:
+                    self.jo, self.jr = self.songs, 0
+                elif n >= 32:
                     self.bpm = n
                 else:
                     self.speed = n
@@ -159,6 +168,8 @@ class Song:
                     self.seen -= {self.order*64 + r for r in range(c.lrow, self.row + 1)}
         elif k == 7:
             c.tw = n
+        elif k == 9 and n and not c.note:
+            self.again(c)
         elif k == 8:
             c.pan = n*17
         elif k == 10:
@@ -178,26 +189,22 @@ class Song:
             c.period = min(self.hi, c.period + n)
         if e in (3, 5):
             self.glide(c)
-        if e in (4, 6):
-            c.vp = c.vp + c.vs & 63
-        if e == 7:
-            c.tp = c.tp + c.ts & 63
         if e in (5, 6, 10):
             self.volume(c, n)
         if e == 14:
             hi, lo = n >> 4, n & 15
             if hi == 9 and lo:
                 if self.tick % lo == 0:
-                    c.pos = 0
+                    self.again(c)
             elif hi == 12 and self.tick == lo:
                 c.vol = 0
-            elif hi == 13 and self.tick == lo:
+            elif hi == 13 and lo and self.tick == lo:
                 self.play(c)
 
     def next_tick(self):
-        if self.tick == 0:
-            if not self.delay:
-                self.read_row()
+        fresh = self.tick == 0 and not self.delay
+        if fresh:
+            self.read_row()
         else:
             for c in self.ch:
                 self.effects(c)
@@ -209,12 +216,14 @@ class Song:
                 t = self.tick % 3
                 if t:
                     per = per*SEMI[c.num >> 4 if t == 1 else c.num & 15] >> 16
-            elif c.eff in (4, 6):
-                per += self.wave(c.vw, c.vp)*c.vd >> 7
-            elif c.eff == 7:
-                c.out = clamp(c.vol + (self.wave(c.tw, c.tp)*c.td >> 6), 0, 64)
+            elif c.eff in (4, 6) and not fresh:
+                per += int(self.wave(c.vw, c.vp)*c.vd/128)
+                c.vp = c.vp + c.vs & 63
+            elif c.eff == 7 and not fresh:
+                c.out = clamp(c.vol + int(self.wave(c.tw, c.tp)*c.td/64), 0, 64)
+                c.tp = c.tp + c.ts & 63
             c.step = (3546895 << 32)//per//44100 if per > 0 else 0
-        self.left = 110250//self.bpm
+        self.left, self.rest = divmod(self.rest + 110250, self.bpm)
         self.tick += 1
         if self.tick >= self.speed:
             self.tick = 0
@@ -246,14 +255,16 @@ class Song:
                 if not c.on or not c.smp or not c.step:
                     continue
                 data, loop, ll = c.smp[:3]
-                end, vl, vr = loop + ll if ll else len(data), c.out*(256 - c.pan), c.out*c.pan
+                end = loop + ll if ll and (loop or not c.first) else len(data)
+                vl, vr = c.out*(256 - c.pan), c.out*c.pan
                 for k in range(0, n*2, 2):
                     i = c.pos >> 32
                     if i >= end:
                         if not ll:
                             c.on = False
                             break
-                        i = loop + (i - loop) % ll
+                        i, c.first = loop + (i - end) % ll, False
+                        end = loop + ll
                         c.pos = (i << 32) + (c.pos & 0xFFFFFFFF)
                     nxt = data[i+1] if i + 1 < end else data[loop] if ll else 0
                     v = data[i]*256 + ((nxt - data[i])*(c.pos >> 17 & 0x7FFF) >> 7)
@@ -281,11 +292,12 @@ def song(r, chs, tag, wide=False):
     for _ in range(pats*64*chs):
         s = r.randrange(1, 32) if r.random() < .3 else 0
         per = r.choice((113, 170, 214, 254, 302, 428, 508, 640, 856) + ((57, 1712) if wide else ())) if s or r.random() < .1 else 0
+        s = s or (r.randrange(1, 32) if r.random() < .03 else 0)  # A recording without a note: for the next one
         eff, num = (r.randrange(16), r.randrange(256)) if r.random() < .6 else (0, 0)
         if eff == 11 or eff == 13 and r.random() < .95:
             eff = 0
         if eff == 15:
-            num = r.choice((3, 4, 6, 7, 90, 125, 140, 200))
+            num = r.choice((3, 4, 6, 7, 90, 125, 140, 200)) if r.random() < .99 else 0
         if eff in (1, 2, 3):
             num &= 15
         if eff == 14 and num >> 4 in (6, 14):
@@ -298,7 +310,7 @@ PROGRAM = r'''
 #include "::/Programs/MusicPlayer/Mod";
 U8 rt[4096];
 I64 ri,rn,rz,rused=0,rlen;
-I16 *rb=CAlloc(%d*4+4);
+I16 *rb=CAlloc(%d*4+4),*rk=CAlloc(%d*4+4);
 U8 *rs,name[STR_LEN];
 CMod *rm;
 F64 r0;
@@ -318,6 +330,12 @@ for (ri=0;ri<5;ri++) {
   CatPrint(rt,"song %%d %%d %%d %%s ms %%d\n",ri,rlen,rn,rm->title,ToI64((tS-r0)*1000));
   StrPrint(name,"::/Home/S%%d.PCM",ri);
   FileWrite(name,rb,rn*4);
+  rz=rn/3;				//Going to a place must sound like playing up to it
+  ModStart(rm);
+  ModMake(rm,NULL,rz);
+  rn=ModMake(rm,rk,rn-rz);
+  if (MemCmp(rk,rb+rz*2,rn*4)) CatPrint(rt,"seek %%d differs\n",ri);
+  else CatPrint(rt,"seek %%d equal %%d\n",ri,rn);
   ModDel(rm);
   Free(rs);
 }
@@ -351,11 +369,11 @@ for (ri=0;ri<%d;ri++) {
 CatPrint(rt,"fuzz done %%d left %%d played %%d\n",ri,rused,rn);
 FileWrite("::/Home/ModT.TXT",rt,StrLen(rt));
 ;
-''' % (44100*SECONDS, 44100*SECONDS, 44100*SECONDS, FUZZ)
+''' % (44100*SECONDS, 44100*SECONDS, 44100*SECONDS, 44100*SECONDS, FUZZ)
 
 
 def main():
-    image, folder = Path(sys.argv[1]).resolve(), ROOT / "build/modvm"
+    image, folder = Path(sys.argv[1]).resolve(), ROOT / f"build/modvm-{sys.argv[2] if len(sys.argv) > 2 else 1}"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     raw = folder / "disk.raw"
@@ -397,6 +415,9 @@ def main():
     print(text.strip() or "nothing written")
     bad = f"fuzz done {FUZZ} left 0" not in text
     print("FAIL" if bad else "ok  ", f"{FUZZ} damaged songs, no memory lost")
+    seeks = text.count(" equal ")
+    bad += seeks != len(songs)
+    print("ok  " if seeks == len(songs) else "FAIL", f"going to another place: {seeks} of {len(songs)} right")
     for i, (data, chs) in enumerate(songs):
         want = Song(data, chs).make(44100*SECONDS)
         got = array("h", sv.run("mtype", "-i", c, f"::/Home/S{i}.PCM", ok=False))
