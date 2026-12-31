@@ -331,20 +331,22 @@ U0 VmmPoll()
 }
 
 F64 ms_pad_speed=1;	//A trackpad's own speed, from the Control Panel
+F64 ms_mouse_d=0;	//Steps since ms_mouse_t
 F64 ms_mouse_v=0;	//Steps a millisecond, smoothed
 I64 ms_mouse_t=0;
 
 F64 MsMouseGain(I64 dx,I64 dy)
 {//A mouse's step is one pixel when it moves slowly, up to 2.2 when it moves fast. The speed in
-//the Control Panel comes on top.
+//the Control Panel comes on top. Reports come here several at a time, so the speed is taken over
+//all that came since the last look at least 8 milliseconds ago.
   I64 t=cnts.jiffies-ms_mouse_t;
-  F64 v;
-  ms_mouse_t=cnts.jiffies;
-  if (!dx && !dy) return 1.0;
-  if (t>100) ms_mouse_v=0;	//It stood still
-  t=ClampI64(t,4,50);
-  v=Sqrt(dx*dx+dy*dy)/t;
-  ms_mouse_v=(ms_mouse_v+v)/2;
+  if (t>100) ms_mouse_v=ms_mouse_d=0;	//It stood still
+  if (t>=8) {
+    ms_mouse_v=(ms_mouse_v+ms_mouse_d/MinI64(t,50))/2;
+    ms_mouse_d=0;
+    ms_mouse_t=cnts.jiffies;
+  }
+  ms_mouse_d+=Sqrt(dx*dx+dy*dy);
   return Clamp(1+(ms_mouse_v-0.5)*0.48,1,2.2);
 }
 
