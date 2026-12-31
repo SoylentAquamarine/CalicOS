@@ -22,17 +22,58 @@ U0 YdCheck(Bool ok,U8 *what)
   SqSerial("YD %d %s\n",ok,what);
 }
 
+//What ran while the ticker waited longest: 1000 times a second the timer notes the running
+//function and its callers. yield.py adds the lines "W" up.
+#define YD_DEPTH	20
+#define YD_RING		4096
+I64 yd_ring[YD_RING*YD_DEPTH],yd_ring_in=0,yd_worst=0,yd_worst_cnt=0,*yd_worst_buf=NULL;
+
+U0 YdTick(CTask *task)
+{//In the timer interrupt.
+  I64 k,*p=&yd_ring[(yd_ring_in%YD_RING)*YD_DEPTH];
+  for (k=0;k<YD_DEPTH;k++)
+    p[k]=TaskCaller(task,k,TRUE);
+  yd_ring_in++;
+}
+
+U0 YdWorst(I64 from,I64 gap)
+{//Keep the samples since number from.
+  I64 i,n=yd_ring_in-from;
+  if (n>YD_RING)
+    n=YD_RING;
+  yd_worst=gap;
+  yd_worst_cnt=n;
+  for (i=0;i<n;i++)
+    MemCpy(yd_worst_buf+i*YD_DEPTH,&yd_ring[((yd_ring_in-n+i)%YD_RING)*YD_DEPTH],YD_DEPTH*8);
+}
+
+U0 YdWorstShow()
+{
+  I64 i,k,a;
+  TOut("# the longest wait, %d ms, had %d timer ticks\n",yd_worst,yd_worst_cnt);
+  for (i=0;i<yd_worst_cnt;i++) {
+    TOut("W");
+    for (k=0;k<YD_DEPTH && (a=yd_worst_buf[i*YD_DEPTH+k]);k++)
+      TOut(" %p",a);
+    TOut("\n");
+  }
+  yd_worst=yd_worst_cnt=0;
+}
+
 U0 YdTicker(U8 *)
 {//A task that has nothing to do with the database.
-  I64 last=cnts.jiffies,now;
+  I64 last=cnts.jiffies,now,from=yd_ring_in;
   while (!yd_stop) {
     Yield;
     now=cnts.jiffies;
     if (now-last>yd_gap) {
       yd_gap=now-last;
       yd_gap_phase=yd_phase;
+      if (yd_gap>yd_worst && yd_gap>40)
+	YdWorst(from,yd_gap);
     }
     last=now;
+    from=yd_ring_in;
     yd_turns++;
   }
   yd_ended=1;
@@ -448,19 +489,41 @@ U0 YdKillWaiter()
   sqlite3_close(db2);
 }
 
+U0 YdFinish()
+{
+  yd_stop=1;
+  YdWait(&yd_ended,1,1000);
+  Gs->profiler_timer_irq=NULL;
+  if (yd_worst_cnt)
+    YdWorstShow;
+  TOut("# bad %d\nEND\n",yd_bad);
+  TSave("C:/Temp/Test.TXT");
+}
+
 U0 YdMain()
 {
   CSqNode *n;
-  I64 open=0;
+  I64 open=0,i;
   sqlite3_config(9,1);
   sqlite3_initialize;
   TStart("C:/Temp/Ops.TXT");
+  yd_worst_buf=MAlloc(YD_RING*YD_DEPTH*8);
+  Gs->profiler_timer_irq=&YdTick;
   Spawn(&YdTicker,NULL,"SqTicker",,Fs);
+  if (StrFind("wait",t_in)) {	//yield.py wait: only this, many times
+    for (i=0;i<12;i++) {
+      YdSeveral(3,FALSE);
+      YdSeveral(3,TRUE);
+    }
+    YdFinish;
+    return;
+  }
   YdAlive;
   YdSeveral(2,FALSE);
   YdSeveral(3,FALSE);
   YdSeveral(2,TRUE);
   YdSeveral(3,TRUE);
+  YdWorstShow;
   YdUnlocked;
   YdInterrupt;
   YdBreak("a count, caller holds the lock",YD_ENDLESS,TRUE,200);
@@ -481,10 +544,7 @@ U0 YdMain()
   }
   TOut("# files the layer holds open: %d\n",open);
   YdCheck(!open,"no file stays open");
-  yd_stop=1;
-  YdWait(&yd_ended,1,1000);
-  TOut("# bad %d\nEND\n",yd_bad);
-  TSave("C:/Temp/Test.TXT");
+  YdFinish;
 }
 
 SqInitTables;

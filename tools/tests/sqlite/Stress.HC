@@ -2,8 +2,8 @@
 //the file layer or the allocator fail, and put a damaged file in the database's place.
 //The original's side of each is in first.py (class Original), and both must say the same.
 //
-//  K n torn          the machine stops at the n-th change to the disk from here (torn: in the
-//                    middle of that write)
+//  K n torn power    the machine stops at the n-th change to the disk from here (torn: in the
+//                    middle of that write; power 1: what the layer held back is lost, Power.HC)
 //  V                 the machine is on again: close what was open, open again
 //  J kind n rc s     the n-th call of one kind (r w t s z l u k o d a) returns rc; s=1: and
 //                    every one after it. n=-1: no fault
@@ -59,12 +59,18 @@ U0 FiExtra(U8 *cmd)
     case 'K':
       sh_left=TNum;
       sh_torn=TNum;
+      sh_power=NULL;
+      if (TNum)
+	sh_power=&PwCut;
       break;
     case 'V':
       FiClose;
       sqlite3_status(9,&cur,&high,0);
       TOut("cut %d\nheld %d\n",sh_dead,cur);	//with everything closed
       sh_dead=sh_torn=FALSE;
+      if (sh_power)
+	TOut("# lost %d\n",sq_t_lost);
+      sh_power=NULL;
       sh_left=-1;
       FiOpen;
       break;

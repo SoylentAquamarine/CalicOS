@@ -4,11 +4,12 @@
 Everything goes into build/sq/s10 of the worktree. A test makes a folder of files to put into
 the guest, runs one job with vm.sh and reads what came back.
 """
-import os, re, shutil, struct, subprocess, sys
+import hashlib, os, re, shutil, struct, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 WORK = os.path.join(TOP, 'build', 'sq', 's10')
+VMS = os.environ.get('SQ_VMS') or os.path.join(WORK, 'vm')      # /dev/shm/...: the machine's disk in memory
 BASE = os.path.join(TOP, 'build', 'sq', 'base.raw')
 PART = 63 * 512                                 # C: in the image
 ENV = dict(os.environ, MTOOLS_SKIP_CHECK='1')
@@ -21,12 +22,29 @@ def run(*cmd, **kw):
 
 
 def translate(ref, asserts=True):
-    """A fresh translation with live asserts in build/sq/s10/out."""
+    """A fresh translation with live asserts in build/sq/s10/out. The same converter, runtime files
+    and original give the same result, so it is kept in build/sq/made and copied next time."""
     out = os.path.join(WORK, 'out')
     shutil.rmtree(out, ignore_errors=True)
-    run(sys.executable, os.path.join(TOP, 'tools', 'sqlite-translate', 'translate.py'),
-        '--ref', os.path.expanduser(ref), '--out', out, *(['--asserts'] if asserts else []),
-        stdout=subprocess.DEVNULL)
+    ref, conv = os.path.expanduser(ref), os.path.join(TOP, 'tools', 'sqlite-translate')
+    h = hashlib.sha256(repr((ref, asserts)).encode())
+    for folder, dirs, files in sorted(os.walk(conv)):
+        for f in sorted(files):
+            if not f.endswith('.pyc'):
+                h.update(f.encode() + b'\0' + open(os.path.join(folder, f), 'rb').read())
+    for folder, dirs, files in sorted(os.walk(ref)):
+        if 'sqlite3.c' in files:
+            h.update(open(os.path.join(folder, 'sqlite3.c'), 'rb').read())
+    kept = os.path.join(TOP, 'build', 'sq', 'made', h.hexdigest()[:24])
+    if not os.path.isdir(kept):
+        fresh = '%s.%d' % (kept, os.getpid())
+        run(sys.executable, os.path.join(conv, 'translate.py'), '--ref', ref, '--out', fresh,
+            *(['--asserts'] if asserts else []), stdout=subprocess.DEVNULL)
+        try:
+            os.rename(fresh, kept)
+        except OSError:                         # another test was quicker
+            shutil.rmtree(fresh)
+    shutil.copytree(kept, out)
     return out
 
 
@@ -59,18 +77,18 @@ def vm(name, base, job, inputs=(), outputs=(), seconds=120, qemu=(), stop=None, 
     cmd += ['-t', str(seconds)]
     # cache=unsafe: the guest flushes after every write, which would cost a host fsync each.
     # A VM that is killed loses nothing QEMU was given, with either setting.
-    env = dict(ENV, SQ_WORK=os.path.join(WORK, 'vm'), SQ_CACHE='unsafe')
+    env = dict(ENV, SQ_WORK=VMS, SQ_CACHE='unsafe')
     r = subprocess.run(cmd, env=env, capture_output=quiet, text=True)
     return r.returncode == 0
 
 
 def vm_disk(name):
-    return '%s@@%d' % (os.path.join(WORK, 'vm', name + '.raw'), PART)
+    return '%s@@%d' % (os.path.join(VMS, name + '.raw'), PART)
 
 
 def vm_log(name):
     """The job's terminal text, printable characters only."""
-    path = os.path.join(WORK, 'vm', name + '.job')
+    path = os.path.join(VMS, name + '.job')
     if not os.path.exists(path):
         return ''
     data = open(path, 'rb').read().decode('latin-1')
@@ -78,7 +96,7 @@ def vm_log(name):
 
 
 def drop_vm(name):
-    img = os.path.join(WORK, 'vm', name + '.raw')
+    img = os.path.join(VMS, name + '.raw')
     if os.path.exists(img):
         os.remove(img)
 

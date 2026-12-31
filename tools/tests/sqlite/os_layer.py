@@ -21,12 +21,22 @@ MUTATIONS = {
     # name: (text in os_calicos.HC, what it becomes)
     'size-not-written': ('    try\n      SqOsEntry(n);\t\t//after the data', '    try\n      no_warn need;\t\t//after the data'),
     'no-zero-fill-read': ('    MemSet(buf+got,0,amt-got);\n', ''),
-    'no-zero-fill-gap': ('    SqOsZero(n,n->size,pos);\n', '    no_warn need;\n'),
+    'no-zero-fill-gap': ('    SqOsZero(n,n->dsize,pos);\n', '    no_warn need;\n'),
     'tail-block-not-read': ('    SqOsOneBlock(n,n->bounce,pos/BLK_SIZE,FALSE);\n    if (wr) {\n      MemCpy(n->bounce,buf,len);',
                             '    if (!wr)\n      SqOsOneBlock(n,n->bounce,pos/BLK_SIZE,FALSE);\n    if (wr) {\n      MemCpy(n->bounce,buf,len);'),
     'lock-not-released': ('  if (n->reserved==me)\n    n->reserved=NULL;\n', ''),
     'two-writers': ('  if (n->reserved && n->reserved!=me || ', '  if ('),
     'node-leak': ('  Free(n->clus);\n  Free(n->full);\n', '  Free(n->full);\n'),
+    # the writes held back
+    'held-not-read': ('      MemCpy(buf+(from-pos),n->hold+(from-n->hold_pos),to-from);', '      no_warn end;'),
+    'sync-forgets': ('    rc=SqOsFlush(p->node);\n  catch\n    rc=SqOsErr(SQLITE_IOERR_FSYNC);',
+                     '    rc=SQLITE_OK;\n  catch\n    rc=SqOsErr(SQLITE_IOERR_FSYNC);'),
+    'order-lost': ('  CSqNode *h=sq_os_held;\n  I64 rc=SQLITE_OK;\n',
+                   '  CSqNode *h=sq_os_held;\n  I64 rc=SQLITE_OK;\n  if (h) return rc;\n'),
+    'delete-first': ('  if (!temp)\n    rc=', '  if (FALSE)\n    rc='),
+    'unlock-keeps': ('  if (p->lock>SQLITE_LOCK_SHARED)\n', '  if (FALSE)\n'),
+    'killed-loses': ('    try\n      rc=SqOsFlush(n);', '    try\n      rc=SQLITE_OK;'),
+    'hold-not-cut': ('\tn->hold_len=size-n->hold_pos;', '\tn->hold_len=old_hold;'),
     'empty-file-exists': ('    return de.size>0;', '    return TRUE;'),
 }
 
@@ -63,7 +73,8 @@ def add_switches(out):
 
 
 def fault_case(group):
-    """(script, the lines it must print). Faults 1 to 7 of the review of os_calicos.HC."""
+    """(script, the lines it must print). Faults 1 to 7 of the review of os_calicos.HC; 8 is
+    what the layer holds back in memory, and when it must be on the disk."""
     script, want = [], []
 
     def add(cmd, *result):
@@ -77,10 +88,12 @@ def fault_case(group):
         add('O 0 %d %s/g.db' % (rw, d), '0 2')
         add('W 0 0 100 5', '0')
         add('FAILENTRY 1')
-        add('W 0 0 700 5', '778')
-        rd(0, 100)
-        add('W 0 0 700 5', '0')
+        add('W 0 0 700 5', '0')                  # held back: the error comes with the sync
+        add('Y 0', '1034')
+        add('DS %s/g.db' % d, '0')
+        add('RC 0 0 700 5', '0 1')
         add('Y 0', '0')
+        add('DS %s/g.db' % d, '700')
         add('C 0', '0')
         add('O 0 %d %s/g.db' % (rw, d), '0 2')
         rd(0, 700)
@@ -97,6 +110,7 @@ def fault_case(group):
         for n, size in (('z', 0), ('s', 100)):
             add('O 0 %d %s/%s.db' % (rw, d, n), '0 2')
             add('W 0 0 40000 5', '0')
+            add('Y 0', '0')
             add('FAILENTRY 1')
             add('T 0 %d' % size, '1546')
             rd(0, 40000)
@@ -259,6 +273,115 @@ def fault_case(group):
         add('A 0 %s/Case.db-journal' % d, '0 0')
         add('A 0 %s/CASE.DB-JOURNAL' % d, '0 0')
         add('C 0', '0')
+    elif group == 8:    # writes held back in memory
+        db, jr, tmp = d + '/v.db', d + '/v.db-journal', d + '/v.tmp'
+
+        def disk(name, size):
+            add('DS ' + name, str(size))
+        add('O 0 %d %s' % (rw, db), '0 2')
+        add('O 1 %d %s' % (0x806, jr), '0 2')
+        add('WA 1 0 1000 5', '0')
+        disk(jr, 0)
+        rd(1, 1000)
+        add('A 0 ' + jr, '0 1')                  # it exists, though the disk has no byte of it
+        add('RC 1 0 1000 5', '0 1')
+        add('WA 0 0 1500 5', '0')                 # another file changes: the older write goes first
+        disk(jr, 1000)
+        disk(db, 0)
+        add('Y 1', '0')
+        disk(db, 0)
+        add('Y 0', '0')
+        disk(db, 1500)
+        add('WA 0 1400 600 5', '0')
+        add('RC 0 0 2000 5', '0 1')              # partly from the disk, partly from memory
+        add('RC 0 1990 10 5', '0 1')
+        disk(db, 1500)
+        add('O 2 %d %s' % (rw | 8, tmp), '0 2')  # temporary: does not count for the order
+        add('WA 2 0 3000 5', '0')
+        disk(db, 1500)
+        disk(tmp, 0)
+        add('RC 2 0 3000 5', '0 1')
+        add('FAILENTRY 1')                       # the journal must not go before the change is there
+        add('D ' + jr, '778')
+        add('A 0 ' + jr, '0 1')
+        add('D ' + jr, '0')
+        add('A 0 ' + jr, '0 0')
+        disk(db, 2000)
+        add('C 1', '0')
+        add('C 2', '0')
+        disk(tmp, -1)
+        for level in (1, 2, 4):
+            add('L 0 %d' % level, '0')
+        add('WA 0 2000 100 5', '0')
+        disk(db, 2000)
+        add('U 0 1', '0')
+        disk(db, 2100)
+        add('WA 0 2100 200000 5', '0')            # too large to hold back
+        disk(db, 202100)
+        add('T 0 2100', '0')
+        add('WA 0 2100 100 5', '0')
+        add('C 0', '0')
+        disk(db, 2200)
+        add('SPAWN 0')                           # a task killed with something held back
+        add('IN 0 O 1 %d %s' % (rw, db), '0 2')
+        add('IN 0 WA 1 2200 100 5', '0')
+        add('KILL 0')
+        add('DROP 1')
+        disk(db, 2200)
+        add('O 0 %d %s' % (rw, db), '0 2')
+        disk(db, 2300)
+        add('RC 0 0 2300 5', '0 1')
+        add('WA 0 2300 500 5', '0')               # shortened in the middle of what is held back
+        add('T 0 2500', '0')
+        rd(0, 2500)
+        add('RC 0 0 2500 5', '0 1')
+        add('Y 0', '0')
+        disk(db, 2500)
+        add('WA 0 2500 500 5', '0')               # and before it
+        add('T 0 1000', '0')
+        disk(db, 1000)
+        rd(0, 1000)
+        add('WA 0 1000 100 5', '0')
+        add('FAILENTRY 1')
+        add('Y 0', '1034')                       # kept, and tried again
+        add('RC 0 0 1100 5', '0 1')
+        add('Y 0', '0')
+        disk(db, 1100)
+        # a failure stops the files of the same database, and no others
+        add('O 1 %d %s' % (0x806, jr), '0 2')
+        add('O 2 %d %s/w.db' % (rw, d), '0 2')
+        add('WA 1 0 100 5', '0')
+        add('FAILENTRY 1')
+        add('WA 0 1100 100 5', '778')
+        rd(0, 1100)
+        add('WA 0 1100 100 5', '0')
+        disk(jr, 100)
+        add('FAILENTRY 1')
+        add('WA 2 0 100 5', '0')
+        disk(db, 1100)
+        add('RC 0 0 1200 5', '0 1')
+        add('Y 2', '0')
+        disk(d + '/w.db', 100)
+        disk(db, 1100)
+        add('Y 0', '0')                          # its own sync tries again
+        disk(db, 1200)
+        # a journal that failed while another database wrote still goes before its database
+        add('WA 1 100 100 5', '0')
+        add('FAILENTRY 1')
+        add('WA 2 100 100 5', '0')
+        add('Y 2', '0')
+        disk(jr, 100)
+        add('FAILENTRY 1')
+        add('WA 0 1200 100 5', '778')
+        disk(jr, 100)
+        add('WA 0 1200 100 5', '0')
+        disk(jr, 200)
+        add('Y 0', '0')
+        disk(db, 1300)
+        add('C 1', '0')
+        add('C 2', '0')
+        add('C 0', '0')
+        add('N', '0')
     return script, want
 
 
@@ -575,14 +698,14 @@ def main():
     ap.add_argument('--drive', choices=('c', 'sata', 'fat16', 'nvme'), default='c')
     ap.add_argument('--api', action='store_true')
     ap.add_argument('--mutate', choices=sorted(MUTATIONS))
-    ap.add_argument('--faults', type=int, choices=range(1, 8))
+    ap.add_argument('--faults', type=int, choices=range(1, 9))
     ap.add_argument('--seconds', type=int, default=400)
     a = ap.parse_args()
     out = S.translate(a.ref)
-    if a.mutate:
-        mutate(out, a.mutate)
     if a.faults:
         add_switches(out)
+    if a.mutate:
+        mutate(out, a.mutate)
     base = S.guest_base(out)
     here = os.path.join(S.WORK, 'os')
     os.makedirs(here, exist_ok=True)

@@ -461,7 +461,9 @@ def job_text(out, cmp):
             node_class(out) + ['extern CSqNode *sq_os_nodes;', 'extern Csqlite3_vfs sq_os_vfs;']
     else:
         head += ['#include "C:/Temp/Sq/Files"', 'SqInitTables;', 'F64 fi_made=tS-fi_t;']
-    head += ['#include "C:/Temp/TLib"', '#include "C:/Temp/VfsShim"',
+    power = ['extern I64 SqOsFlush(CSqNode *n);', 'extern CSqNode *sq_os_held;'] if cmp else []
+    head += ['#include "C:/Temp/TLib"', '#include "C:/Temp/VfsShim"', 'I64 sq_t_lost=0;'] + power + [
+             '#include "C:/Temp/Power"',
              'I64 FiFiles()', '{//Files the operating system layer holds open.',
              '  CSqNode *n=sq_os_nodes;', '  I64 count=0;', '  while (n) {', '    count++;',
              '    n=n->next;', '  }', '  return count;', '}',
@@ -505,7 +507,7 @@ class Run:
         self.out = out
         self.base = S.guest_base(out)
         disk = '%s@@%d' % (self.base, S.PART)
-        for f in ('First.HC', 'Stress.HC'):
+        for f in ('First.HC', 'Stress.HC', 'Power.HC'):
             S.run('mcopy', '-o', '-i', disk, os.path.join(HERE, f), '::/Temp/' + f)
         self.fail = []
 
