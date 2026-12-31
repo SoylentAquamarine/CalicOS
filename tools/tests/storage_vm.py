@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
 is recorded, then the power goes after each write in turn: every file must be the old or the new one.
-ide: a disk on an old IDE controller fails a write, and must be heard. All three at once, 1 to 2 minutes.
+ide: a disk on an old IDE controller fails a write, and must be heard. Run damaged separately for one VM.
+damaged: malformed folders, chains, FSInfo and a non-mirrored FAT32 volume.
 """
 import json
 import shutil
+import struct
 import subprocess
+import tempfile
 import sys
 import threading
 import time
@@ -452,6 +455,180 @@ def block_at(path, n):
         return f.read(512)
 
 
+DAMAGED = COMMON + r'''
+U0 BadRead(U8 *path)
+{
+  CDrv *dv=Fs->cur_dv;
+  U8 *before=StrNew(Fs->cur_dir),*b=NULL;
+  Bool rejected=FALSE;
+  try
+    b=FileRead(path);
+  catch {
+    Fs->catch_except=TRUE;
+    rejected=TRUE;
+  }
+  Say(path,rejected && !b && Fs->cur_dv==dv && !StrCmp(before,Fs->cur_dir));
+  Free(before);
+  Free(b);
+}
+
+U0 CheckSelfLink(U8 *path)
+{
+  CDirEntry *tree=FilesFind(path,FUF_RECURSE),*de=tree;
+  while (de && StrICmp(de->name,"SELF")) de=de->next;
+  if (de && !de->sub) Say(path,TRUE);
+  else Say(path,FALSE);
+  DirTreeDel(tree);
+}
+
+U0 Main()
+{
+  U8 l,x=0,r=0,y=0;
+  CDrv *a,*b;
+  Bool one,two,held;
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE)) {
+      if (FileFind(N(l,"FATMARK.TXT"))) x=l;
+      if (FileFind(N(l,"REDMARK.TXT"))) r=l;
+      if (FileFind(N(l,"ROMARK.TXT"))) y=l;
+    }
+  Say("three partitions found",x && r && y);
+  if (!x || !r || !y) return;
+  a=Let2Drv(x);
+  b=Let2Drv(r);
+  one=DrvLock(a);
+  two=DrvLock(b);
+  if (two) DrvUnlock(b);
+  held=!BlkDevLock(a->bd);
+  if (!held) BlkDevUnlock(a->bd);
+  if (one) DrvUnlock(a);
+  Say("controller stays locked",one && two && held);
+  held=BlkDevLock(a->bd);
+  if (held) BlkDevUnlock(a->bd);
+  Say("last drive releases controller",held);
+  BadRead(N(x,"NONE.BIN"));
+  BadRead(N(x,"LOOP.BIN"));
+  BadRead(N(x,"RING/ABSENT"));
+  CheckSelfLink(N(x,"TREE/*"));
+  Say("write with bad FSInfo",Put(N(x,"WRITE.BIN"),800,3));
+  Say("read active FAT",Is(N(y,"ACTIVE.BIN"),800,5));
+  Say("non-mirrored FAT read only",!DrvIsWritable(y));
+  Say("read-only write refused",!Put(N(y,"WRITE.BIN"),800,4));
+  CheckSelfLink(N(r,"TREE/*"));
+  Say("last slot visible",FileFind(N(r,"TREE/LAST")));
+  Say("no end mark",!FileFind(N(r,"TREE/ABSENT")) && !Del(N(r,"TREE/ABSENT")));
+  BadRead(N(r,"ZERO/ABSENT"));
+  BadRead(N(r,"ODD/ABSENT"));
+  BadRead(N(r,"PAST/ABSENT"));
+}
+try
+  Main;
+catch {
+  Fs->catch_except=TRUE;
+  Say("unexpected exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def damage(path):
+    test_disk(path, True)
+    ro = RED_AT + (RED_MB+1)*2048
+    boot = block_at(path, FAT_AT)
+    fat = FAT_AT + int.from_bytes(boot[14:16], "little")
+    span = int.from_bytes(boot[36:40], "little")
+    root = fat + 2*span
+    info = FAT_AT + int.from_bytes(boot[48:50], "little")
+    assert boot[13] == 1 and boot[16] == 2 and int.from_bytes(boot[44:48], "little") == 2
+
+    def write(at, data, offset=0):
+        f.seek(at*512 + offset)
+        f.write(data)
+
+    def entry(name, cluster, size=0, attr=16):
+        return struct.pack("<11sB12xHHI", name.ljust(11), attr, 0x5821, cluster, size)
+
+    def red(name, cluster, size=512, attr=0x810):
+        return struct.pack("<H38sqqq", attr, name, cluster, size, 0)
+
+    with path.open("r+b") as f:
+        # Third partition is a clean FAT copy with only its second table active.
+        write(0, b"\x88", 446+16+4)
+        write(0, struct.pack("<4xB3xII", 12, ro, FAT_MB*2048), 446+32)
+        f.seek(FAT_AT*512)
+        write(ro, f.read(FAT_MB*2048*512))
+        write(ro, b"\x81\0", 40)
+        write(ro+root-FAT_AT, b"ROMARK  TXT")
+        # Only the active table links the two blocks of ACTIVE.BIN.
+        write(ro+root-FAT_AT, entry(b"ACTIVE  BIN", 20, 800, 32), 32)
+        write(ro+fat+span-FAT_AT, struct.pack("<II", 21, 0x0fffffff), 20*4)
+        write(ro+root+18-FAT_AT, bytes(65+(i//7+i//512*3+5)%26 for i in range(800)))
+        write(info, b"BAD!", 484)
+        # Preserve mtools' marker and use free clusters far beyond it.
+        slots = block_at(path, root)
+        pos = next(i for i in range(0, 512, 32) if not slots[i])
+        write(root, entry(b"NONE    BIN", 0, 16, 32) + entry(b"LOOP    BIN", 20, 2048, 32)
+              + entry(b"TREE", 22) + entry(b"RING", 23), pos)
+        for table in (fat, fat+span):
+            write(table, struct.pack("<4I", 21, 20, 0x0fffffff, 23), 20*4)
+        write(root+20, entry(b"SELF", 22))
+        write(root+21, (b"\xe5" + bytes(31))*16)
+
+        # RedSea stores absolute block numbers. One root and four single-block folders.
+        top = RED_AT+4
+        write(RED_AT, struct.pack("<3xB4x5q462xH", 0x88, RED_AT, RED_MB*2048, top, 3, 1, 0xaa55))
+        write(RED_AT+1, b"\x3f" + bytes(1535))
+        write(top, red(b".", top) + red(b"..", top, 0) + red(b"REDMARK.TXT", 0, 0, 0x800)
+              + b"".join(red(n, top+i) for i, n in enumerate((b"TREE", b"ZERO", b"ODD", b"PAST"), 1))
+              + bytes(64))
+        write(top+1, red(b"TREE", top+1) + red(b"..", top, 0) + red(b"SELF", top+1)
+              + red(b"X", 0, 0, 0x100)*4 + red(b"LAST", 0, 0, 0x800))
+        for i, size in enumerate((0, 513, RED_MB*2048*512), 2):
+            write(top+i, red(b".", top+i, size) + bytes(448))
+    return info, ro
+
+
+def damaged(image, folder, say):
+    work = ROOT / "build/vm"
+    work.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="storage-", dir=work) as tmp:
+        raw, _ = boot_disk(image, Path(tmp), DAMAGED)
+        shutil.move(Path(tmp) / "vars.fd", folder / "vars.fd")
+        extra = Path(tmp) / "extra.raw"
+        info, ro = damage(extra)
+        before = block_at(extra, info)
+        drives = []
+        for port, base in enumerate((raw, extra)):
+            overlay = Path(tmp) / f"{port}.qcow2"
+            sv.run("qemu-img", "create", "-f", "qcow2", "-F", "raw", "-b", base, overlay)
+            args = sata(overlay, "de"[port], port)
+            args[1] = args[1].replace("format=raw", "format=qcow2")
+            drives.extend(args)
+
+        def snapshot(port):
+            out = Path(tmp) / "view.raw"
+            sv.run("qemu-img", "convert", "-U", "-O", "raw", Path(tmp) / f"{port}.qcow2", out)
+            return out
+
+        def answer():
+            return sv.run("mtype", "-i", f"{snapshot(0)}@@{sv.C*512}",
+                          "::/Home/StOut.TXT", ok=False).decode("latin-1")
+
+        text, _ = vm(folder, drives, 48, answer)
+        for line in text.splitlines():
+            if line != "END":
+                say(line.startswith("ok"), line[5:])
+        say("END\n" in text, "the program came to its end")
+        view = snapshot(1)
+        say(block_at(view, info) == before, "invalid FSInfo untouched")
+        with extra.open("rb") as a, view.open("rb") as b:
+            a.seek(ro*512)
+            b.seek(ro*512)
+            say(a.read() == b.read(), "non-mirrored partition unchanged")
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     names = sys.argv[2:] or ["files", "cut", "ide"]
@@ -469,7 +646,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")

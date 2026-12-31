@@ -1,20 +1,28 @@
 U0 DskCacheInit(I64 size_in_U8s)
 {
-  CCacheBlk *tmpc;
+  CCacheBlk *tmpc,*ctrl=NULL,*base=NULL,**table=NULL;
   I64 i,cnt;
 
+//Allocation can throw. Leave the old cache live and the semaphore free.
+  if (size_in_U8s>=0x2000)
+    try {
+      ctrl=ACAlloc(offset(CCacheBlk.body));
+      base=AMAlloc(size_in_U8s);
+      table=AMAlloc(DSK_CACHE_HASH_SIZE*sizeof(U8 *)*2);
+    } catch {
+      Free(base);
+      Free(ctrl);
+    }
   while (LBts(&sys_semas[SEMA_DSK_CACHE],0))
     Yield;
   Free(blkdev.cache_ctrl);
   Free(blkdev.cache_base);
   Free(blkdev.cache_hash_table);
-  if (size_in_U8s<0x2000) {
-    blkdev.cache_ctrl=NULL;
-    blkdev.cache_base=NULL;
-    blkdev.cache_hash_table=NULL;
-  } else {
-    blkdev.cache_ctrl=ACAlloc(offset(CCacheBlk.body));
-    blkdev.cache_base=AMAlloc(size_in_U8s);
+  blkdev.cache_ctrl=ctrl;
+  blkdev.cache_base=base;
+  blkdev.cache_hash_table=table;
+  blkdev.cache_size=0;
+  if (base) {
     QueInit(blkdev.cache_ctrl);
 
     cnt=MSize(blkdev.cache_base)/sizeof(CCacheBlk);
@@ -27,7 +35,6 @@ U0 DskCacheInit(I64 size_in_U8s)
       tmpc->blk=0;
     }
 
-    blkdev.cache_hash_table=AMAlloc(DSK_CACHE_HASH_SIZE*sizeof(U8 *)*2);
     for (i=0;i<DSK_CACHE_HASH_SIZE;i++) {
       tmpc=blkdev.cache_hash_table(U8 *)+i*sizeof(U8 *)*2
 	    -offset(CCacheBlk.next_hash);

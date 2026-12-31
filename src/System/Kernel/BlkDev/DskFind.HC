@@ -56,8 +56,12 @@ $LK,"DirTreeDel",A="MN:DirTreeDel"$() or $LK,"DirTreeDel2",A="MN:DirTreeDel2"$()
       return NULL;
     }
   } else if (dirc=DirContextNew(files_find_mask,TRUE)) {
-    res=FilesFind2(dirc->mask,fuf_flags);
-    DirContextDel(dirc);
+    try {
+      res=FilesFind2(dirc->mask,fuf_flags);
+    } catch {
+      DirContextPop(&dirc);
+    }
+    DirContextPop(&dirc);
   } else
     return NULL;
   return res;
@@ -86,50 +90,56 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
     else
       curname=altname;
     old_silent=Silent;
-    if (!(dirc=DirContextNew(curname)))
+    try
+      dirc=DirContextNew(curname);
+    catch
       Silent(old_silent);
-    else {
-      Silent(old_silent);
-      cur_dir_clus=Name2DirClus(dirc->dv,Fs->cur_dir);
-      switch (dirc->dv->fs_type) {
-	case FSt_REDSEA:
-	  res=RedSeaFileFind(dirc->dv,cur_dir_clus,dirc->mask,
-		&de,fuf_flags);
-	  break;
-	case FSt_ISO9660:
-	  res=ISOFileFind(dirc->dv,cur_dir_clus,dirc->mask,
-		&de,fuf_flags);
+    Silent(old_silent);
+    if (dirc) {
+      try {
+        cur_dir_clus=Name2DirClus(dirc->dv,Fs->cur_dir);
+        switch (dirc->dv->fs_type) {
+	  case FSt_REDSEA:
+	    res=RedSeaFileFind(dirc->dv,cur_dir_clus,dirc->mask,
+		  &de,fuf_flags);
 	    break;
-	case FSt_EXT:
-	  res=ExtFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
-	  break;
-	case FSt_HFS:
-	  res=HfsFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
+	  case FSt_ISO9660:
+	    res=ISOFileFind(dirc->dv,cur_dir_clus,dirc->mask,
+		  &de,fuf_flags);
+	      break;
+	  case FSt_EXT:
+	    res=ExtFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
 	    break;
-	case FSt_EXFAT:
-	  res=ExFatFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
-	  break;
-	case FSt_FAT32:
-	  res=FAT32FileFind(dirc->dv,cur_dir_clus,dirc->mask,
-		&de,fuf_flags);
-	  break;
-	default:
-	  PrintErr("File System Not Supported\n");
+	  case FSt_HFS:
+	    res=HfsFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
+	      break;
+	  case FSt_EXFAT:
+	    res=ExFatFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
+	    break;
+	  case FSt_FAT32:
+	    res=FAT32FileFind(dirc->dv,cur_dir_clus,dirc->mask,
+		  &de,fuf_flags);
+	    break;
+	  default:
+	    PrintErr("File System Not Supported\n");
+        }
+        if (res && _de) {
+	  leaf=de.name;
+	  if (dirc->dv->fs_type==FSt_EXT || dirc->dv->fs_type==FSt_HFS ||
+	        dirc->dv->fs_type==FSt_EXFAT) leaf=dirc->mask;
+	  if (dirc->dv->fs_type==FSt_ISO9660)
+	    full_name=FileNameAbs(dirc->mask);
+	  else
+	  if (StrCmp(Fs->cur_dir,"/"))
+	    full_name=MStrPrint("%C:%s/%s",
+		  Drv2Let(Fs->cur_dv),Fs->cur_dir,leaf);
+	  else
+	    full_name=MStrPrint("%C:/%s",Drv2Let(Fs->cur_dv),leaf);
+        }
+      } catch {
+        DirContextPop(&dirc);
       }
-      if (res && _de) {
-	leaf=de.name;
-	if (dirc->dv->fs_type==FSt_EXT || dirc->dv->fs_type==FSt_HFS ||
-	      dirc->dv->fs_type==FSt_EXFAT) leaf=dirc->mask;
-	if (dirc->dv->fs_type==FSt_ISO9660)
-	  full_name=FileNameAbs(dirc->mask);
-	else
-	if (StrCmp(Fs->cur_dir,"/"))
-	  full_name=MStrPrint("%C:%s/%s",
-		Drv2Let(Fs->cur_dv),Fs->cur_dir,leaf);
-	else
-	  full_name=MStrPrint("%C:/%s",Drv2Let(Fs->cur_dv),leaf);
-      }
-      DirContextDel(dirc);
+      DirContextPop(&dirc);
     }
   }
   for (i=0;i<j && !res && fuf_flags&FUF_SCAN_PARENTS;i++) {
@@ -138,55 +148,61 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
     else
       curname=altname;
     old_silent=Silent;
-    if (!(dirc=DirContextNew(curname)))
+    try
+      dirc=DirContextNew(curname);
+    catch
       Silent(old_silent);
-    else {
-      Silent(old_silent);
-      cur_dir_clus=Name2DirClus(dirc->dv,Fs->cur_dir);
-      while (!res && StrCmp(Fs->cur_dir,"/")) {
-	Cd("..");
-	cur_dir_clus=Name2DirClus(dirc->dv,Fs->cur_dir);
-	switch (dirc->dv->fs_type) {
-	  case FSt_REDSEA:
-	    res=RedSeaFileFind(dirc->dv,cur_dir_clus,
-		  dirc->mask,&de,fuf_flags);
-	    break;
-	  case FSt_ISO9660:
-	    res=ISOFileFind(dirc->dv,cur_dir_clus,
-		  dirc->mask,&de,fuf_flags);
-	    break;
-	  case FSt_EXT:
-	    res=ExtFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
-	    break;
-	  case FSt_HFS:
-	    res=HfsFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
-	    break;
-	  case FSt_EXFAT:
-	    res=ExFatFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
-	    break;
-	  case FSt_FAT32:
-	    res=FAT32FileFind(dirc->dv,cur_dir_clus,
-		  dirc->mask,&de,fuf_flags);
-	    break;
-	  default:
-	    PrintErr("File System Not Supported\n");
-	}
+    Silent(old_silent);
+    if (dirc) {
+      try {
+        cur_dir_clus=Name2DirClus(dirc->dv,Fs->cur_dir);
+        while (!res && StrCmp(Fs->cur_dir,"/")) {
+	  Cd("..");
+	  cur_dir_clus=Name2DirClus(dirc->dv,Fs->cur_dir);
+	  switch (dirc->dv->fs_type) {
+	    case FSt_REDSEA:
+	      res=RedSeaFileFind(dirc->dv,cur_dir_clus,
+		    dirc->mask,&de,fuf_flags);
+	      break;
+	    case FSt_ISO9660:
+	      res=ISOFileFind(dirc->dv,cur_dir_clus,
+		    dirc->mask,&de,fuf_flags);
+	      break;
+	    case FSt_EXT:
+	      res=ExtFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
+	      break;
+	    case FSt_HFS:
+	      res=HfsFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
+	      break;
+	    case FSt_EXFAT:
+	      res=ExFatFileFind(dirc->dv,cur_dir_clus,dirc->mask,&de,fuf_flags);
+	      break;
+	    case FSt_FAT32:
+	      res=FAT32FileFind(dirc->dv,cur_dir_clus,
+		    dirc->mask,&de,fuf_flags);
+	      break;
+	    default:
+	      PrintErr("File System Not Supported\n");
+	  }
+        }
+        if (res && _de) {
+	  leaf=de.name;
+	  if (dirc->dv->fs_type==FSt_EXT || dirc->dv->fs_type==FSt_HFS ||
+	        dirc->dv->fs_type==FSt_EXFAT) leaf=dirc->mask;
+	  if (dirc->dv->fs_type==FSt_ISO9660)
+	    full_name=FileNameAbs(dirc->mask);
+	  else
+	  if (StrCmp(Fs->cur_dir,"/"))
+	    full_name=MStrPrint("%C:%s/%s",
+		  Drv2Let(Fs->cur_dv),Fs->cur_dir,leaf);
+	  else
+	    full_name=MStrPrint("%C:/%s",
+		  Drv2Let(Fs->cur_dv),leaf);
+        }
+      } catch {
+        DirContextPop(&dirc);
       }
-      if (res && _de) {
-	leaf=de.name;
-	if (dirc->dv->fs_type==FSt_EXT || dirc->dv->fs_type==FSt_HFS ||
-	      dirc->dv->fs_type==FSt_EXFAT) leaf=dirc->mask;
-	if (dirc->dv->fs_type==FSt_ISO9660)
-	  full_name=FileNameAbs(dirc->mask);
-	else
-	if (StrCmp(Fs->cur_dir,"/"))
-	  full_name=MStrPrint("%C:%s/%s",
-		Drv2Let(Fs->cur_dv),Fs->cur_dir,leaf);
-	else
-	  full_name=MStrPrint("%C:/%s",
-		Drv2Let(Fs->cur_dv),leaf);
-      }
-      DirContextDel(dirc);
+      DirContextPop(&dirc);
     }
   }
   if (_de) {
