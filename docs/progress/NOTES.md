@@ -18,6 +18,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **47. Only the core system for now.** *Steve, 31 Dec 15:04:* "Put them on pause. I only want core OS working. For now, everything else can wait." This goes before the other notes here.
 - **Windows aren't core** (15:11): "I don't think that the window work is really core OS. That's GUI. So let's move the window work out of the core OS, please." The order is now: **core, then GUI, then everything else**
+- **Logging comes straight after the memory work** (15:11): "The logging should probably happen after the memory." Before the rest of ring 3, the root of C and video. The design first (note 37)
 - **GUI, after the core:** the standard window (10), themes (10c), the desktop (14), the Control Panel and CalML (15, 16b), and the notes 25, 34, 35 and 39 and what is left of 33. *The planning chat read "that's GUI" to mean these too, not only item 10.* What is finished stays, and something broken in the GUI is still repaired. A core part that needs something on the screen, such as logging or the login screen, uses what there is today
 - **The core** is items 1 to 16a on the roadmap, without the GUI and the ones on hold. Video (10a) and the pointer stay in it. Logging (9c) is in it, and so are the notes about the root of C and typed deletes
 - **Paused,** he said yes to these three by name: computers that work together (16c), This Computer (16d), the file index (16e)
@@ -98,7 +99,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - A thinking session of its own, like logging. No code before Steve's yes
 
 **37. Logging: a design first, then build it.** *Steve, 31 Dec 11:31:* "I need a planning phase. I need Claude Code to plan it. Come up with which parts of the system write to which logs. Don't let logs fill up. Don't let crashes happen. Keep track of everything." His whole directive and the questions to answer are in [LOGGING.md](../LOGGING.md), roadmap item 9c.
-- **When:** "Don't interrupt anything that it's working on now, but sneak logging in there higher up." So after the attack runs, SQLite's merge and the rest of ring 3, **before** the rest of the video work
+- **When:** "Don't interrupt anything that it's working on now, but sneak logging in there higher up." *Changed at 15:11:* straight after the memory work, before the rest of ring 3
 - **Debug mode is for you, now.** Steve wants the highest level to be useful to Claude while it builds CalicOS. Put in it what you would have needed for this week's faults
 - **A thinking session of its own** makes the design. No code until Steve has read it and said yes
 - **`C:/Logs` moves to `C:/System/Logs`.** This settles what was on hold in note 29. It belongs to neither system: the rule that shows A or B under `C:/System` must leave `Logs` alone, as it does `Library` on a Mac, and an update never touches it. The move can go with the changeover in note 29
