@@ -40,7 +40,7 @@ U0 SysGlblsInit()
   #exe {
     StreamPrint("blkdev.boot_drv_let='%C';",kernel_cfg->boot_drv_let);
     StreamPrint("#exe{Option(OPTf_WARN_PAREN,OFF);}");
-    StreamPrint("DskCacheInit(%s);",kernel_cfg->dsk_cache_size_exp);
+    StreamPrint("DskCacheInit(DskCacheDft(%s));",kernel_cfg->dsk_cache_size_exp);
     StreamPrint("#exe{Option(OPTf_WARN_PAREN,ON);}");
   };
 

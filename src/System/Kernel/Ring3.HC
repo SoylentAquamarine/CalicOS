@@ -179,11 +179,16 @@ Bool R3UserOk(CR3Proc *p,I64 buf,I64 len,Bool write=FALSE)
   return TRUE;
 }
 
-U8 *R3Block(CR3Proc *p,I64 pages)
-{//Zeroed whole pages, freed with the program. Never the last of the memory: the system would stop
-  U8 *b,**list;
-  CBlkPool *bp=sys_data_bp;
-  if (!bp) bp=sys_code_bp;
+U8 *R3Block(CR3Proc *p,I64 pages,Bool high=FALSE)
+{//Zeroed whole pages, freed with the program. Never the last of the memory: the system would stop.
+//high: from above 2 GB
+  U8 *b,**list,*mem=adam_task;
+  I64 i,n;
+  CBlkPool *bp=sys_code_bp;
+  if (high) {
+    bp=sys_high_bp;
+    mem=sys_high_heap;
+  }
   if (bp->alloced_u8s-bp->used_u8s-pages<<12<R3_MEM_KEEP) throw('OutMem');
   if (p->blk_cnt==p->blk_max) {
     list=CAlloc((p->blk_max+64)*sizeof(U8 *),adam_task);
@@ -192,10 +197,14 @@ U8 *R3Block(CR3Proc *p,I64 pages)
     p->blks=list;
     p->blk_max+=64;
   }
-  b=MAlloc((pages+1)<<12,adam_task);
+  b=MAlloc((pages+1)<<12,mem);
   p->blks[p->blk_cnt++]=b;
   b=(b(I64)+0xFFF)&~0xFFF;
-  MemSet(b,0,pages<<12);
+  for (i=0;i<pages<<12;i+=n) {//A gigabyte takes a while: the others get their turn in between
+    if (i) Yield;
+    n=MinI64(pages<<12-i,0x1000000);
+    MemSet(b+i,0,n);
+  }
   return b;
 }
 
@@ -217,12 +226,19 @@ U0 R3Map(CR3Proc *p,I64 va,U8 *mem,I64 pages,I64 flags)
 
 I64 R3Mem(CR3Proc *p,I64 size)
 {//More memory for the program: its address there. It gets it all back at its end.
-  I64 pages=(size+0xFFF)>>12,res=R3_HEAP+p->heap;
+  I64 pages=(size+0xFFF)>>12,res=R3_HEAP+p->heap,i,n;
   U8 *b;
+  Bool high=FALSE;
   if (!(0<size<=R3_HEAP_MAX-p->heap)) return R3_ENOMEM;
+  //Parts of 16 MB: the allocator rounds up to a power of two, and half of a large block was lost
+  if (sys_high_bp && sys_high_bp->alloced_u8s-sys_high_bp->used_u8s-pages<<12-0x2000000>=R3_MEM_KEEP) high=TRUE;
+  if (!high && p->heap+pages<<12>R3_HEAP_LOW) return R3_ENOMEM;
   try {
-    b=R3Block(p,pages);
-    R3Map(p,res,b,pages,R3_PG_WRITE|r3_nx);
+    for (i=0;i<pages;i+=n) {
+      n=MinI64(pages-i,0xFFF);	//R3Block takes one more
+      b=R3Block(p,n,high);
+      R3Map(p,res+i<<12,b,n,R3_PG_WRITE|r3_nx);
+    }
     p->heap+=pages<<12;
   } catch {
     Fs->catch_except=TRUE;

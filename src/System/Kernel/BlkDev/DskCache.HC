@@ -1,3 +1,24 @@
+U8 *MAllocHigh(I64 size)
+{//Alloc in Adam's heap, above 2 GB if there is room. For large data that only programs and the
+//processor touch: no code, no stack, and nothing a controller reads or writes itself.
+  U8 *res=NULL;
+  if (sys_high_heap)
+    try
+      res=MAlloc(size,sys_high_heap);
+    catch
+      Fs->catch_except=TRUE;
+  if (!res)
+    res=AMAlloc(size);
+  return res;
+}
+
+I64 DskCacheDft(I64 size_in_U8s)
+{//Size at start-up: memory above 2 GB lies idle otherwise, so a quarter of it, 256 MB at most.
+  if (size_in_U8s && sys_high_bp)
+    size_in_U8s=MaxI64(size_in_U8s,MinI64(sys_high_bp->alloced_u8s/4,0x10000000));
+  return size_in_U8s;
+}
+
 U0 DskCacheInit(I64 size_in_U8s)
 {
   CCacheBlk *tmpc,*ctrl=NULL,*base=NULL,**table=NULL;
@@ -7,7 +28,7 @@ U0 DskCacheInit(I64 size_in_U8s)
   if (size_in_U8s>=0x2000)
     try {
       ctrl=ACAlloc(offset(CCacheBlk.body));
-      base=AMAlloc(size_in_U8s);
+      base=MAllocHigh(size_in_U8s);	//Drivers copy: none gives a controller this address
       table=AMAlloc(DSK_CACHE_HASH_SIZE*sizeof(U8 *)*2);
     } catch {
       Free(base);

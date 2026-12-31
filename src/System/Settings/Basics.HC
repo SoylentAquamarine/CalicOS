@@ -302,9 +302,9 @@ U0 SetAboutText(CDC *dc,I64 w,I64 y,I64 color,U8 *fmt,...)
 U0 SetAboutDraw(CTask *task,CDC *dc)
 {//The logo, the version and where CalicOS comes from.
   I64 w=task->pix_width,y=8+LOGO_H+12,used=sys_code_bp->used_u8s,all=sys_code_bp->alloced_u8s;
-  if (sys_data_bp) {			//Only computers with more than 2 GB have a second pool
-    used+=sys_data_bp->used_u8s;
-    all+=sys_data_bp->alloced_u8s;
+  if (sys_high_bp) {			//Only computers with more than 2 GB have a second pool
+    used+=sys_high_bp->used_u8s;
+    all+=sys_high_bp->alloced_u8s;
   }
   dc->color=BLUE;
   GrRect(dc,0,0,w,task->pix_height);

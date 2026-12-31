@@ -24,7 +24,7 @@ def managed_paths():
     paths = GENERATED.copy()
     for file in SRC.rglob("*"):
         name = file.relative_to(SRC).as_posix()
-        if not file.is_file() or not (name.startswith(("Games/", "Programs/", "System/"))
+        if not file.is_file() or not (name.startswith(("Games/", "Programs/", "System/", "Tools/"))
                                       or name.removesuffix(".Z") in STARTUP):
             continue
         # ACInit.HC unpacks the dictionary on the writable drive at startup.

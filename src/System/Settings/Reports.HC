@@ -123,6 +123,10 @@ public U0 RpMemory()
     used+=sys_data_bp->used_u8s;
     all+=sys_data_bp->alloced_u8s;
   }
+  if (sys_high_bp) {
+    used+=sys_high_bp->used_u8s;
+    all+=sys_high_bp->alloced_u8s;
+  }
   "$$PURPLE$$Memory for CalicOS$$FG$$\n  ";
   RpMem(all);
   ", of which ";

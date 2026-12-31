@@ -159,7 +159,7 @@ would let one program put code into another that is allowed more.
 - `GrPeek` of a dot nobody drew gives the window's color, never `TRANSPARENT`. To ask for that, read the `CDC`'s body
 - `__DIR__`, `__FILE__`, `__DATE__` and `__TIME__` are plain text from when it was compiled; `__LINE__` is 0
 - `%Z` knows the lists of colors, days, months and Off/On
-- At most 64 MB of program (`Talons` has 35, nearly all empty tables) and 256 MB of memory it asks for
+- At most 64 MB of program (`Talons` has 35, nearly all empty tables) and 4 GB of memory it asks for, from the memory above 2 GB. On a computer without that, 256 MB
 
 **What the system checks:**
 - Every address, page by page. After anything that gives up the turn, the program's page tables are put back first

@@ -261,9 +261,9 @@ U0 UpdateISODocDefines()
   try {
     DefinePrint("DD_CALICOSCD_SIZE",
 	  "Download $TX,"CalicOS V0.1.0",D="DD_OS_NAME_VERSION"$ - Standard Distro (%0.1fMB)",
-	  0.1*(10*Size("D:/Downloads/CALICOS_Distro.ISO","+s")/1024/1024));
+	  0.1*(10*Size("D:/Tools/CALICOS_Distro.ISO","+s")/1024/1024));
     DefinePrint("DD_CALICOSCD_K_SIZE",
-	  "%dKB",Size("D:/Downloads/CALICOS_Distro.ISO","+s")/1024);
+	  "%dKB",Size("D:/Tools/CALICOS_Distro.ISO","+s")/1024);
   } catch
     Fs->catch_except=TRUE;
 }
@@ -310,34 +310,34 @@ U0 CalicOSRegen2()
   CalicOSProgress("Make Standard Distro ISO");
   MakeStdDistro;
   DocClear;
-  Move(CALICOS_ISO_NAME,"D:/Downloads/CALICOS_Distro.ISO");
+  Move(CALICOS_ISO_NAME,"D:/Tools/CALICOS_Distro.ISO");
 
   CalicOSProgress("Make Supplemental1 ISO");
-  RedSeaISO("D:/Downloads/TOS_Supplemental1","C:/Home/Sup1");
+  RedSeaISO("D:/Tools/TOS_Supplemental1","C:/Home/Sup1");
 
   CalicOSProgress("Make Supplemental2 ISO");
-  RedSeaISO("D:/Downloads/TOS_Supplemental2","C:/Home/Sup2");
+  RedSeaISO("D:/Tools/TOS_Supplemental2","C:/Home/Sup2");
 
   CalicOSProgress("Make Supplemental3 ISO");
-  RedSeaISO("D:/Downloads/TOS_Supplemental3","C:/Home/Sup3");
+  RedSeaISO("D:/Tools/TOS_Supplemental3","C:/Home/Sup3");
 
 #if MAKE_LITE
   CalicOSProgress("Make Lite Distro ISO");
   MakeLiteDistro;
   DocClear;
-  Move(CALICOS_ISO_NAME,"D:/Downloads/CALICOS_Lite.ISO");
+  Move(CALICOS_ISO_NAME,"D:/Tools/CALICOS_Lite.ISO");
 #endif
 #if MAKE_DBG
   CalicOSProgress("Make Dbg Distro ISO");
   MakeDbgDistro;
   DocClear;
-  Move(CALICOS_ISO_NAME,"D:/Downloads/CALICOS_Dbg.ISO");
+  Move(CALICOS_ISO_NAME,"D:/Tools/CALICOS_Dbg.ISO");
 #endif
 #if MAKE_STAFF
   CalicOSProgress("Make Staff Distro ISO");
   MakeStaffDistro;
   DocClear;
-  Move(CALICOS_ISO_NAME,"D:/Downloads/CALICOS_Staff.ISO");
+  Move(CALICOS_ISO_NAME,"D:/Tools/CALICOS_Staff.ISO");
 #endif
 
   UpdateISODocDefines;
@@ -375,8 +375,8 @@ public U0 CalicOSPreRegen()
   CopyTree("D:/Home/Sup1/Sup1Bin","C:/Home/Sup1/Sup1Bin");
   Copy("D:/Home/Sup1/Sup1CodeScraps/Comm/TOSSocket*",
 	"C:/Home/Sup1/Sup1CodeScraps/Comm");
-  DelTree("C:/Downloads/Linux");
-  CopyTree("D:/Downloads/Linux","C:/Downloads/Linux");
+  DelTree("C:/Tools/Linux");
+  CopyTree("D:/Tools/Linux","C:/Tools/Linux");
 }
 
 public U0 CalicOSRegen()

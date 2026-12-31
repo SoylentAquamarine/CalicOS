@@ -322,6 +322,7 @@ C:/System      everything CalicOS needs, twice
 C:/etc         system-wide settings, text files only, as on Linux. Locked: see docs/CONTROL-PANEL.md
 C:/Programs    one folder for each program
 C:/Games       one folder for each game
+C:/Tools       programs for other computers, such as the Linux one that unpacks CalicOS files
 C:/Users
     Default    the template. A new user starts as a copy of it
     Steve
