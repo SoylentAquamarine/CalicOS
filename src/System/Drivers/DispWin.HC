@@ -61,8 +61,10 @@ I64 DwScrH()
 U0 DwModes()
 {//Read the loader's list: "GOP modes (current 2): 640x480/1 800x600/1 ...". /0 and /1 are
 //the pixel layouts the kernel can draw into; others are left out.
-  U8 path[32],*f=FileRead(BootFilePath(path,'C',"TOSLOAD.TXT")),*p;
+  U8 path[32],*f,*p;
   I64 i,w,h,fmt;
+  BootFilePath(path,'C',"TOSLOAD.TXT");
+  f=BootRead(path);
   dw_n=0;
   if (f && efi_fb) {
     p=StrMatch("GOP modes",f);
@@ -232,7 +234,6 @@ U0 DwDraw(CTask *,CDC *dc)
 Bool DwApply()
 {//TRUE if it is restarting.
   U8 st[32],path[32];
-  I64 place=-1;
   if (dw_sel==dw_cur) {
     StrCpy(dw_msg,"Nothing to change.");
     return FALSE;
@@ -242,8 +243,11 @@ Bool DwApply()
     return FALSE;
   }
   StrPrint(st,"%dx%d\n",dw_w[dw_sel],dw_h[dw_sel]);
-  if (efi_fb && efi_fb->mode&BOOTm_DIR && FileFind("C:/Boot",,FUF_JUST_DIRS)) place=1;
-  FileWrite(BootFilePath(path,'C',"VIDEONEW.TXT",place),st,StrLen(st));
+  BootFilePath(path,'C',"VIDEONEW.TXT");
+  if (!FileWrite(path,st,StrLen(st))) {
+    StrCpy(dw_msg,"Could not save the trial size.");
+    return FALSE;
+  }
   if (PopUpNoYes("Restart now to try the new screen size?\n\n"
 	"If the screen stays dark, wait: it goes back\nto the old size by itself.\n")) {
     Reboot;
@@ -362,12 +366,12 @@ I64 DwKeep()
 U0 DwTrialTask(I64)
 {
   U8 st[32],path[32];
-  I64 place=-1;
   Sleep(4000); //Let the desktop come up first
   if (PopUp("WinTallNew;WinTitle(\"Display\");DwKeep;",Fs)==1) {
     StrPrint(st,"%dx%d\n",DwScrW,DwScrH);
-    if (efi_fb && efi_fb->mode&BOOTm_DIR && FileFind("C:/Boot",,FUF_JUST_DIRS)) place=1;
-    FileWrite(BootFilePath(path,'C',"VIDEO.TXT",place),st,StrLen(st));
+    BootFilePath(path,'C',"VIDEO.TXT");
+    if (!FileWrite(path,st,StrLen(st)))
+      PopUpOk("Could not save the screen size.");
   } else
     Reboot;
 }

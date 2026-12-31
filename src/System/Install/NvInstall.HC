@@ -292,17 +292,19 @@ CDrv *NvIDrv(CBlkDev *bd,U8 l,I64 start,I64 size,I64 num)
   return dv;
 }
 
+#include "::/System/Boot/BootPath"
+
 I64 NvITagFile(U8 *name)
 {//Mark one kernel file. Returns tags changed, 0 if the changed file isn't on the disk.
   I64 size,n,size2=0;
-  U8 *b=FileRead(name,&size),*c;
+  U8 *b=BootRead(name,&size),*c;
   if (!b)
     return 0;
   if (n=NvITag(b,size)) {
     if (!FileWrite(name,b,size))
       n=0;
     else {
-      c=FileRead(name,&size2);
+      c=BootRead(name,&size2);
       if (!c || size2!=size || MemCmp(b,c,size))
 	n=0;
       Free(c);
@@ -315,7 +317,7 @@ I64 NvITagFile(U8 *name)
 Bool NvIHasTag(U8 *name)
 {//Does this kernel file say it belongs to the new disk?
   I64 i,size=0;
-  U8 *b=FileRead(name,&size);
+  U8 *b=BootRead(name,&size);
   Bool res=FALSE;
   if (b)
     for (i=0;i<=size-NVI_TAG_LEN;i++)
@@ -325,7 +327,22 @@ Bool NvIHasTag(U8 *name)
   return res;
 }
 
-#include "::/System/Boot/BootPath"
+Bool NvIMarkKernels(U8 l)
+{//The target volume chooses one directory for A and any B or test kernel.
+  U8 path[32],*leaf;
+  I64 i;
+  BootFilePath(path,l,"Kernel.BIN.C");
+  leaf=StrLastOcc(path,"/")+1;
+  for (i=0;i<3;i++) {
+    if (i==1) StrCpy(leaf,"KernelB.BIN.C");
+    if (i==2) StrCpy(leaf,"KernelNew.BIN.C");
+    if (!i || FileFind(path,,FUF_JUST_FILES)) {
+      if (!NvIHasTag(path) && !NvITagFile(path)) return FALSE;
+      nvi_tags++;
+    }
+  }
+  return TRUE;
+}
 
 U0 NvICheckEfi(CBlkDev *bd,I64 start)
 {//The copied EFI partition must hold what the firmware and the loader look for: identical
@@ -347,12 +364,7 @@ U0 NvICheckEfi(CBlkDev *bd,I64 start)
 	ok=TRUE;
       Free(b);
     }
-    BootFilePath(name,l,"Kernel.BIN.C");
-    //The mark can lie across two of the pieces it was copied in
-    if (ok && !NvIHasTag(name) && NvITagFile(name))
-      nvi_tags++;
-    if (ok && !NvIHasTag(name))
-      ok=FALSE;
+    if (ok) ok=NvIMarkKernels(l);
   }
   DskCacheInvalidate(dv);
   DrvDel(dv);
@@ -558,16 +570,9 @@ U0 NvRelayoutRun()
     StrPrint(nvi_msg,"FAILED: %d files or folders could not be copied (%d were)",i,n);
     goto nvr_end;
   }
-  BootFilePath(cs,lc,"Kernel.BIN.C");
-  BootFilePath(ds,ld,"Kernel.BIN.C");
-  if (!FileFind(cs) || !FileFind(ds)) {
-    StrPrint(nvi_msg,"FAILED: format or copy (%d files copied, no Kernel.BIN.C on %C: or %C:)",
-	  n,lc,ld);
-    goto nvr_end;
-  }
-  nvi_tags=NvITagFile(cs)+NvITagFile(ds);
-  if (nvi_tags<2) {
-    StrPrint(nvi_msg,"FAILED: only %d of the 2 copied kernels marked",nvi_tags);
+  nvi_tags=0;
+  if (!NvIMarkKernels(lc) || !NvIMarkKernels(ld)) {
+    StrPrint(nvi_msg,"FAILED: missing or unmarked kernel on %C: or %C:",lc,ld);
     goto nvr_end;
   }
   //3. Legacy boot chain. Boot records after the kernels are marked: marking rewrites them.
@@ -592,7 +597,6 @@ U0 NvRelayoutRun()
     BlkDevLock(src);
     i=(*nvi_usb)(buf,efi_src+nvi_done,NVI_CHUNK,FALSE);
     BlkDevUnlock(src);
-    nvi_tags+=NvITag(buf,NVI_CHUNK*BLK_SIZE);
     BlkDevLock(bd);
     if (i)
       i=(*nvi_dst)(buf,e0+nvi_done,NVI_CHUNK,TRUE);
@@ -604,10 +608,6 @@ U0 NvRelayoutRun()
       goto nvr_end;
     }
     nvi_checked+=NVI_CHUNK;
-  }
-  if (nvi_tags<3) {
-    StrPrint(nvi_msg,"FAILED: only %d of 3 kernels marked (%d files copied)",nvi_tags,n);
-    goto nvr_end;
   }
   StrPrint(nvi_msg,"checking the EFI partition");
   NvICheckEfi(bd,e0);

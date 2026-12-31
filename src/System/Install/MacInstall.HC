@@ -167,9 +167,8 @@ U0 MacInstallRun()
     StrPrint(nvi_msg,"FAILED: no %s",cs2);
     goto mi_end;
   }
-  BootFilePath(cs,lc,"Kernel.BIN.C");
-  nvi_tags=NvITagFile(cs);
-  if (nvi_tags<1) {
+  nvi_tags=0;
+  if (!NvIMarkKernels(lc)) {
     StrPrint(nvi_msg,"FAILED: the copied kernel was not marked");
     goto mi_end;
   }
