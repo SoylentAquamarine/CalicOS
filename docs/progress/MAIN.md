@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 22:42)
+## Now (30 Dec 2026, 23:08)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -11,7 +11,8 @@
 - **In main since 22:28:** reports in plain words, codes under Details (19)
 - **In main since 22:35:** Undo on Ctrl+Z and unsaved text kept aside every minute, in the development window (17)
 - **In main since 22:42:** its file list at the left, and the output below the code
-- **Being built:** the music player's first part, sound handed over in pieces, with a repair for HD Audio
+- **In main since 22:50:** the music player's first part, sound handed over in pieces, with a repair for HD Audio
+- **Being built:** files from Atari disks (note 20)
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
@@ -23,6 +24,15 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 23:08. Files from Atari disks work in QEMU** (note 20). Open an `.atr` in Files and it shows what is on it; one click copies everything to Documents, or every disk in the folder. Text and BASIC programs also get a copy that can be read today. The full build is running.
+- *Tested with disks made by the test itself:* single, enhanced and double density, MyDOS folders, damage: every byte right. 400 disks and 1,200 BASIC programs damaged at random: no crash, no memory lost
+- *Not tested with a real disk.* The test's disks come from the same description as the reader, so a misunderstanding would not show. Steve's own images decide
+- *An outside check was not possible:* I had wanted to compare with two existing Atari tools. Building downloaded programs here was refused by the permission system, so they were removed unused
+- *Not yet:* SpartaDOS disks (it says so), and the Modules page
+- *Fault of tonight, repaired in the same build:* after a new program, the development window's file list could jump one folder up
+
+**30 Dec, 22:50. Merged: sound in pieces, and HD Audio plays in QEMU.** 25 of 25 start-up checks, UEFI, and the sound test on four cards.
 
 **30 Dec, 22:42. Merged: files at the left, output below the code.** 25 of 25 start-up checks, UEFI, and both games' tests. In QEMU only. Of note 17 only one thing is left: a program that loops forever still stops the system, until ring 3.
 
