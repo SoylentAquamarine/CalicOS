@@ -25,6 +25,7 @@ class CWinTab
 #define WT_TERMINAL	1	//The + opens a terminal
 #define WT_DEVELOP	2	//The + offers a new program, a file or a terminal
 U0 (*wt_add_fp)(CTask *with)=NULL;	//Set by Develop.HC
+U0 (*wt_keep_fp)(CDoc *doc,Bool closed)=NULL;	//The same: the editor opened or closed a file
 Bool (*wt_run_fp)(U8 *file)=NULL;	//The same: F5 in the editor. FALSE: not its window
 CWinTab wt[WT_MAX];
 I64 wt_n=0,wt_grp=0;		//The array has no gaps: a tab's place is its order
@@ -35,6 +36,13 @@ I64 WTFind(CTask *task)
   for (i=0;i<wt_n;i++)
     if (wt[i].task==task && wt[i].num==task->task_num) return i;
   return -1;
+}
+
+Bool WTDevelop()
+{//Is this task a tab of a development window?
+  I64 i=WTFind(Fs);
+  if (i>=0 && wt[i].plus==WT_DEVELOP) return TRUE;
+  return FALSE;
 }
 
 I64 WTCount(I64 grp)

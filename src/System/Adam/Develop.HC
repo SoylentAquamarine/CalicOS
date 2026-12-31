@@ -77,6 +77,87 @@ public U0 DevEdit(U8 *name)
   Free(file);
 }
 
+//Unsaved text is kept aside every minute, for when the system stops before it was saved.
+#define DEV_KEEP	"::/etc/Develop"
+CTask *dev_keeper=NULL;
+
+U8 *DevKeepName()
+{//Where this tab's text is kept aside. NULL: this tab has no file. Free it.
+  I64 i=WTFind(Fs);
+  if (i<0 || wt[i].plus!=WT_DEVELOP || !wt[i].file || *wt[i].file=='*') return NULL;
+  return MStrPrint(DEV_KEEP "/%08X.TXT",HashStr(wt[i].file)&0xFFFFFFFF);
+}
+
+public U0 DevKeepNow()
+{//Runs in the tab's own task, sent by DevKeeper. What it prints would land in the text: silent.
+  CDoc *doc=DocPut;
+  U8 *name,*buf;
+  I64 size;
+  Bool old=Silent;
+  try {
+    if (doc && doc->desc=='Edit' && (name=DevKeepName)) {
+      if (DocUnsaved(doc)) {
+	if (!FileFind(DEV_KEEP,,FUF_JUST_DIRS)) DirMk(DEV_KEEP);
+	buf=DocSave(doc,&size);
+	FileWrite(name,buf,size);
+	Free(buf);
+      } else if (FileFind(name))
+	Del(name,,,FALSE);
+      Free(name);
+    }
+  } catch
+    Fs->catch_except=TRUE;		//A full disk, for example: try again in a minute
+  Silent(old);
+}
+
+U0 DevKeeper(I64)
+{//One for all development windows; ends with the last
+  I64 i,n;
+  do {
+    Sleep(60000);
+    n=0;
+    for (i=0;i<wt_n;i++)
+      if (wt[i].plus==WT_DEVELOP) {
+	n++;
+	if (wt[i].file && *wt[i].file!='*')
+	  TaskExe(wt[i].task,NULL,"DevKeepNow;",1<<JOBf_FREE_ON_COMPLETE);
+      }
+  } while (n);
+  dev_keeper=NULL;
+}
+
+U0 DevKeepDoc(CDoc *doc,Bool closed)
+{//The editor opened a file, or closed it after asking about unsaved text
+  U8 *name=DevKeepName,*buf,*old,*st;
+  I64 size=0,size2=0,flags,i;
+  if (!name) return;
+  if (FileFind(name)) {
+    if (!closed && (buf=FileRead(name,&size))) {
+      old=FileRead(doc->filename.name,&size2);
+      if (!old || size!=size2 || MemCmp(buf,old,size)) {
+	i=WTFind(Fs);
+	st=MStrPrint("\n %s has changes that were not saved\n when CalicOS stopped.\n",DevName(wt[i].file));
+	if (PopUp2("Get them back",1,"Forget them",0,st)) {
+	  DocLock(doc);
+	  flags=doc->flags;
+	  DocRst(doc,TRUE);
+	  doc->flags=flags&~DOCF_NO_CURSOR;
+	  DocLoad(doc,buf,size);
+	  doc->flags=flags|DOCF_UNDO_DIRTY;	//Not saved yet
+	  DocUnlock(doc);
+	  Free(st); Free(old); Free(buf); Free(name);
+	  return;			//Stays aside until it is saved
+	}
+	Free(st);
+      }
+      Free(old);
+      Free(buf);
+    }
+    Del(name,,,FALSE);
+  }
+  Free(name);
+}
+
 U0 DevTab(CTask *with,U8 *title,U8 *cmd)
 {//A new tab beside task "with" that runs cmd
   U8 *look=WinNewLook;
@@ -220,6 +301,7 @@ public U0 DevFirst()
 public U0 Develop()
 {//Open the development window.
   U8 *look=WinNewLook;
+  if (!TaskValidate(dev_keeper)) dev_keeper=Spawn(&DevKeeper,,"Develop");
   User("WinBorder(ON);WinTitle(\"Terminal\");%sWinSize(4,76,6,50);WinTabs(%d);DocClear;Cd(\"C:/Home\");DevFirst;\n",
 	look,WT_DEVELOP);
   Free(look);
@@ -227,3 +309,4 @@ public U0 Develop()
 
 wt_add_fp=&DevAdd;
 wt_run_fp=&DevRun;
+wt_keep_fp=&DevKeepDoc;
