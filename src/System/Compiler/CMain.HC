@@ -92,6 +92,7 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
   U8 *buf;
   CAOTBinBlk *tmpbin;
   CAOTImportExport *tmpie;
+  I64 type;
   Bool okay=TRUE;
   CLexHashTableContext *htc=MAlloc(sizeof(CLexHashTableContext));
   CAOT *res=CAlloc(sizeof(CAOT)),*parent;
@@ -152,8 +153,9 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
         LexExcept(cc,"L strings need EFI_RO, ALIGN and EFI_RW after them at ");
     } else if (cc->flags&CCF_AOT_COMPILE) {
       while (cc->token!=TK_EOF) {
-	buf=LexStmt2Bin(cc,NULL,cmp_flags);
+	buf=LexStmt2Bin(cc,&type,cmp_flags);
 	if (buf!=INVALID_PTR) {
+	  if (Fs->cmp_keep && cc->aot_depth==1) Fs->cmp_type=type;
 	  tmpie=CAlloc(sizeof(CAOTImportExport));
 	  tmpie->type=IET_MAIN;
 	  tmpie->rip=buf;

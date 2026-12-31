@@ -3426,7 +3426,8 @@ public class CTask //The Fs segment reg points to current CTask.
   U8	*cmp_dir;	//While it compiles a program for ring 3: the only folder that may use sources of
   CCmpNote *cmp_notes;	//And what it is made of and asks for, last one first
   CHashTable *cmp_names;	//Names from the modules before this one, for the command line in ring 3
-  I64	cmp_keep;	//Keep the names of what is compiled to a file, and use those
+  I64	cmp_keep,	//Keep the names of what is compiled to a file, and use those
+	cmp_type;	//RT_ type of its last statement
 #assert !($$&7)
 };
 
@@ -4052,7 +4053,7 @@ public class CInsReg
 #define R3N_ERROR	6	//Why it went wrong, in words, to buf (size letters or fewer)
 #define R3N_NONE	-11
 #define R3N_MAX		8	//Connections of one program
-#define R3S_LINE	0x100C	//(): compile and load the next line. Where it starts, or 0 at the end
+#define R3S_LINE	0x100C	//(0): compile and load the next line. Where it starts, or 0 at the end. (1): its answer's type
 #define R3_EACCES	-13	//Not allowed
 #define R3S_FILE	0x100A	//(what,name,CR3File *): the files in the program's own folder
 #define R3F_FIND	0	//TRUE or FALSE, and its size, date and attributes

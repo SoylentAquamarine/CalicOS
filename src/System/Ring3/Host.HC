@@ -23,7 +23,7 @@ class CR3Win
   I64	menus,pushed;
   Bool	sound;		//It left a note on
   U8	*lines;		//A command line: what is still to run when it isn't typed, or NULL
-  Bool	shell;
+  Bool	shell,ran;	//ran: it got a line since it started
 };
 
 U0 R3DirMk(U8 *name)
@@ -681,8 +681,10 @@ I64 R3Line(CR3Proc *p)
       line=GetStr("$$BLUE$$Ring 3>$$FG$$");
       end=!StrCmp(line,"exit");
     }
+    Fs->cmp_type=RT_I0;
     if (!end && *line && !R3MakeLine(line,dir,out)) {
-      if (!(res=R3LoadMore(p,bin))) "$$RED$$There is no room for it.$$FG$$\n";
+      if (res=R3LoadMore(p,bin)) w->ran=TRUE;
+      else "$$RED$$There is no room for it.$$FG$$\n";
       Del(bin,FALSE,FALSE,FALSE);
     }
     Free(line);
@@ -691,6 +693,44 @@ I64 R3Line(CR3Proc *p)
   Free(out);
   Free(bin);
   return res;
+}
+
+Bool R3Again(CR3Proc *p,I64 res)
+{//A line of a command line crashed or was stopped: its program begins its loop again, with its memory
+//as it is. FALSE if it can't: not even the loop runs any more, or it isn't that
+  CR3Win *w=p->win;
+  CHashExport *ex;
+  if (!w->shell || !(ex=HashFind("R3ShellLoop",p->syms,HTT_EXPORT_SYS_SYM))) return FALSE;
+  if (p->fvec>=0) {
+    if (!w->ran) return FALSE;
+    "$$RED$$Stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
+  } else if (res==R3_NOT_THERE) {
+    if (p->out_len) {
+      StrUtil(p->out,SUF_REM_TRAILING);
+      "$$RED$$%Q$$FG$$\n",p->out;
+    }
+  } else if (res==R3_STOPPED)
+    "$$RED$$Stopped.$$FG$$\n";
+  else
+    return FALSE;
+  DCDel(w->dc);
+  w->dc=NULL;
+  Free(w->full);
+  w->full=NULL;
+  p->draws=FALSE;
+  while (w->menus>0) {
+    MenuPop;
+    w->menus--;
+  }
+  if (w->sound) Snd;
+  w->sound=w->ran=FALSE;
+  p->fvec=-1;
+  p->code=p->cr2=p->frip=p->stop=p->done=p->out_len=0;
+  p->out[0]=0;
+  p->kstk_top(I64 *)[2]=R3_TASK;
+  MemCpy(p->kstk_top(I64 *)[4],p->kstk_top(I64 *)[5],sizeof(CFPU));
+  p->entry=ex->val;
+  return TRUE;
 }
 
 I64 R3HostSys(CR3Proc *p,I64 *f)
@@ -704,6 +744,7 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return R3Text(p,f[2],f[1]);
     case R3S_LINE:
       if (!w->shell) return 0;
+      if (f[3]) return Fs->cmp_type;
       return R3Line(p);
     case R3S_FRAME:
       return R3Frame(p,f[3]);
@@ -857,7 +898,8 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
     SettingsPush;	//However it ends, the window is as it was
     old_draw=Fs->draw_it;
     Fs->draw_it=&R3DrawIt;
-    res=R3Here(p);
+    do res=R3Here(p);
+    while (R3Again(p,res));
     while (w->menus--) MenuPop;
     while (w->pushed--) SettingsPop;
     Fs->draw_it=old_draw;
