@@ -280,7 +280,7 @@ U0 MinesCount(CDC *dc,I64 x,I64 n)
 
 I64 MinesSizeX(I64 i)
 {//The size buttons at the bottom
-  return 6+i*62;
+  return 6+i*70;
 }
 
 U0 MinesField(CDC *dc,CMines *m,I64 i,I64 x,I64 y,I64 c)
@@ -355,24 +355,26 @@ U0 MinesDraw(CTask *task,CDC *dc)
   for (i=0;i<m->w*m->h;i++)
     MinesField(dc,m,i,x+i%m->w*c,y+i/m->w*c,c);
   for (i=0;i<3;i++) {
-    WFBevel(dc,MinesSizeX(i),ph-26,58,22,i==m->size);
-    WFPrint(dc,MinesSizeX(i)+(58-GrSmoothLen(mn_names[i],FALSE))/2,ph-23,mn_names[i],58);
+    WFBevel(dc,MinesSizeX(i),ph-26,66,22,i==m->size);
+    WFPrint(dc,MinesSizeX(i)+(66-GrSmoothLen(mn_names[i],FALSE))/2,ph-23,mn_names[i],66);
   }
   *st=0;
   if (m->best)
     StrPrint(st,"Best %d s",m->best);
-  WFPrint(dc,196,ph-23,st,MaxI64(0,pw-200),TH_GRAY_TEXT);
+  WFPrint(dc,222,ph-23,st,MaxI64(0,pw-226),TH_GRAY_TEXT);
 }
 
 U0 MinesStart(CMines *m,I64 size,Bool place=TRUE)
 {//A new game. place: also give the window the size for it.
-  I64 cols,rows,c=20;
+  I64 cols,rows,c=24;
   MinesNew(m,size);
   m->best=SetNum(mn_best[size],0,0,999);
   if (place) {
+    if (size==1)
+      c=20;
     if (size==2)
       c=18;
-    cols=MaxI64(mn_w[size]*c+16,280)/8;
+    cols=MaxI64(mn_w[size]*c+16,310)/8;
     rows=(mn_h[size]*c+MN_HEAD+MN_FOOT+12)/8;
     WinSize((78-cols)/2,(78-cols)/2+cols,MaxI64(3,(52-rows)/2),MaxI64(3,(52-rows)/2)+rows);
     SetNumPut("mines_size",size);
@@ -420,7 +422,7 @@ public U0 Minesweeper()
 	  y=a2-Fs->pix_height+26;
 	  if (0<=y<22)
 	    for (i=0;i<3;i++)
-	      if (0<=a1-MinesSizeX(i)<58) {
+	      if (0<=a1-MinesSizeX(i)<66) {
 		MinesStart(m,i);
 		break;
 	      }
