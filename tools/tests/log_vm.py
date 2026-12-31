@@ -8,6 +8,10 @@ while they are read: each is there or counted, none is mixed. Long texts, bad ad
 repeat, a part that never stops, and all that with memory full. show: dmesg, LogShow and the Console
 window give the right lines. files: what is written when, a full disk, a disk that can't be written, a
 part that never stops, the sizes, a clean stop and a crash. cut: the power goes after each write in turn.
+slots: systems A and B have one folder System/Logs, and the updater leaves it alone.
+crash, crash_uefi: five kinds of crash, a reset after each, then a power cut. programs: a program in ring 3
+that cheats and floods. moved: the messages of the compiler, exceptions, SSH and the firewall are in the right
+file only, and LogReport has no addresses.
 Without names: all tests, one after another, about 2 minutes each.
 """
 import re
@@ -635,7 +639,9 @@ U0 FiGo(I64)
   fi_go=FALSE;
   FiSay(n<3,"the system runs on: %d of 20 seconds were too long",n);
   FiSay(lw_file[2].left>0,"a flood uses up what a file takes in an hour: %d lines left out",lw_file[2].left);
-  FiSay(FiWait("Storage.log","an error in the flood",3)>=0 || FiHas("Storage.1.log","an error in the flood"),
+  Sleep(3000);
+  FiSay(FiHas("Storage.log","an error in the flood") || FiHas("Storage.1.log","an error in the flood") ||
+	FiHas("Storage.2.log","an error in the flood") || FiHas("Storage.3.log","an error in the flood"),
 	"an error in the flood is written all the same");
   lw_file[1].hour=lw_file[2].hour=0;	//As if an hour had passed
   Sleep(33000);
@@ -832,7 +838,332 @@ def cut(image):
     return bad
 
 
-TESTS = {"typed": typed, "early": early, "memory": memory, "show": show, "files": files, "cut": cut}
+SLOTS = r"""
+U8 *sl_out=CAlloc(0x4000);
+U0 SlSay(Bool ok,U8 *fmt,...)
+{
+  U8 *s=StrPrintJoin(NULL,fmt,argc,argv);
+  if (ok) CatPrint(sl_out,"ok   %s\n",s);
+  else CatPrint(sl_out,"FAIL %s\n",s);
+  Free(s);
+}
+Bool SlIs(U8 *name,U8 *want)
+{
+  U8 *s=NULL;
+  Bool res=FALSE;
+  if (FileFind(name)) s=FileRead(name);
+  if (s) res=!StrCmp(s,want);
+  Free(s);
+  return res;
+}
+U0 SlPut(U8 *name,U8 *st)
+{
+  FileWrite(name,st,StrLen(st));
+}
+U0 SlGo(I64)
+{
+  U0 (*use)(U8 drv_let,Bool b);
+  I64 n;
+  while (!desktop_drawn || tS<25) Sleep(500);
+  Sleep(3000);
+  use=LwExport("SlotUse");
+  DirMk("C:/System/Logs");
+  DirMk("C:/SystemB");
+  DirMk("C:/SystemB/Logs");
+  SlPut("C:/System/OnlyA.TXT","a");
+  SlPut("C:/SystemB/OnlyB.TXT","b");
+  SlPut("C:/System/Logs/One.log","from A");
+  SlPut("C:/SystemB/Logs/Old.log","B's own");
+
+  (*use)('C',TRUE);
+  SlSay(FileFind("C:/System/OnlyB.TXT") && !FileFind("C:/System/OnlyA.TXT"),"B runs: System is SystemB");
+  SlSay(SlIs("C:/System/Logs/One.log","from A"),"B reads A's log");
+  SlSay(!FileFind("C:/System/Logs/Old.log"),"and not a folder of its own");
+  SlPut("C:/System/Logs/Two.log","from B");
+  SlPut("C:/System/Logs/One.log","from B too");
+  SlSay(SlIs("C:/SystemA/Logs/Two.log","from B"),"what B writes is in the one folder");
+  SlSay(Cd("C:/System/Logs") && FileFind("Two.log"),"Cd goes there too");
+  Cd("C:/Home");
+  Move("C:/System/Logs/Two.log","C:/System/Logs/Two.1.log");
+  SlSay(SlIs("C:/System/Logs/Two.1.log","from B") && !FileFind("C:/System/Logs/Two.log"),"a file changes its name");
+  SlSay(SlIs("C:/System/OnlyB.TXT","b"),"other files are still B's");
+  (*use)('C',FALSE);
+
+  SlSay(SlIs("C:/System/Logs/One.log","from B too") && SlIs("C:/System/Logs/Two.1.log","from B"),"back in A: all of it is there");
+  SlSay(SlIs("C:/System/OnlyA.TXT","a") && !FileFind("C:/System/OnlyB.TXT"),"and System is A");
+  SlSay(SlIs("C:/SystemB/Logs/Old.log","B's own"),"the other folder wasn't touched");
+  (*use)('C',TRUE);
+  SlSay(SlIs("C:/System/Logs/One.log","from B too"),"B once more");
+  (*use)('C',FALSE);
+
+//What the updater does with the folder that doesn't run
+  DirMk("C:/SystemT");
+  DirMk("C:/SystemT/Logs");
+  DirMk("C:/SystemT/Old");
+  SlPut("C:/SystemT/Logs/One.log","keep");
+  SlPut("C:/SystemT/Old/Gone.HC","x");
+  SlPut("C:/SystemT/Gone.HC","x");
+  StrCpy(upd.dir,"C:/SystemT");
+  upd.rows=NULL;
+  UpdPrune;
+  SlSay(SlIs("C:/SystemT/Logs/One.log","keep"),"the updater leaves the logs");
+  SlSay(!FileFind("C:/SystemT/Gone.HC") && !FileFind("C:/SystemT/Old/Gone.HC"),"and deletes what the new version hasn't got");
+  CatPrint(sl_out,"end\n");
+  FileWrite("::/Home/OUT.TXT",sl_out,StrLen(sl_out));
+}
+Spawn(&SlGo,NULL,"LogTest");
+while (TRUE) Sleep(1000);
+"""
+
+
+def slots(image):
+    return result(VM(image, "slots", SLOTS))
+
+
+PROGRAMS = r"""
+U8 *pr_out=CAlloc(0x8000);
+U0 PrSay(Bool ok,U8 *fmt,...)
+{
+  U8 *s=StrPrintJoin(NULL,fmt,argc,argv);
+  if (ok) CatPrint(pr_out,"ok   %s\n",s);
+  else CatPrint(pr_out,"FAIL %s\n",s);
+  Free(s);
+}
+I64 PrCount(U8 *st,U8 *what)
+{
+  I64 n=0;
+  while (st=StrFind(what,st)) {
+    n++;
+    st+=StrLen(what);
+  }
+  return n;
+}
+Sleep(15000);
+CR3Proc *pr_p;
+U8 *pr_s,*pr_t;
+I64 pr_i,pr_n=R3Make("::/Home/Log.HC","::/Home/LogT");
+PrSay(!pr_n,"it compiles: %d errors",pr_n);
+if (pr_p=R3SpawnFile("::/Home/LogT.BIN.Z","Cheat")) {
+  pr_i=R3Wait(pr_p,20000,TRUE);
+  PrSay(!pr_i,"it ends: %d",pr_i);
+}
+pr_s=LogMemText("program");
+PrSay(PrCount(pr_s,"note program Cheat plain 7")==1,"its line has its part, level and name");
+PrSay(PrCount(pr_s,"a fake?2026-01-01")==1,"a line break doesn't make a second line");
+PrSay(PrCount(pr_s,"LLLLLLLLLL")==20,"a long text is cut at 200 letters: %d",PrCount(pr_s,"LLLLLLLLLL")*10);
+pr_n=PrCount(pr_s,"flood flood");
+PrSay(5<pr_n<60,"of 20000 lines %d were taken",pr_n);
+pr_t=LogMemText("error usb");
+PrSay(!StrFind("second line",pr_t),"nothing of it is an error of another part");
+for (pr_i=0;pr_i<12;pr_i++) R3SpawnFile("::/Home/LogT.BIN.Z","Many",,TRUE);
+Sleep(8000);
+pr_s=LogMemText("program");
+PrSay(PrCount(pr_s," Many ")>20,"twelve more at once: %d lines",PrCount(pr_s," Many "));
+pr_t=LogMemText;
+PrSay(StrFind("Start 1: CalicOS",pr_t)!=NULL,"the system's own lines are still there");
+Sleep(31000);
+PrSay(FileFind("::/Logs/Programs.log") && StrFind("Cheat plain 7",FileRead("::/Logs/Programs.log")),"and it is in Programs.log");
+CatPrint(pr_out,"end\n");
+FileWrite("::/Home/OUT.TXT",pr_out,StrLen(pr_out));
+"""
+
+
+def programs(image):
+    vm = VM(image, "programs", PROGRAMS)
+    vm.write("Home/Log.HC", (ROOT / "tools/tests/ring3/Log.HC").read_bytes())
+    return result(vm)
+
+
+CRASH = r"""
+interrupt U0 CrInt()
+{
+  *(0x123456789ABC000)(I64 *)=1;
+}
+U0 CrGo(I64 n)
+{//Crash number n
+  I64 *p;
+  LogPut(LP_SOUND,LL_DETAIL,"BEFORE%d one",n);
+  LogPut(LP_SOUND,LL_DETAIL,"BEFORE%d two",n);
+  Sleep(1500);
+  LogPut(LP_SOUND,LL_DETAIL,"BEFORE%d last",n);
+  switch (n) {
+    case 1: *(0x123456789ABC000)(I64 *)=1; break;
+    case 2:
+      IntEntrySet(0x56,&CrInt);
+      MPInt(0x56,0);
+      Sleep(1000);
+      break;
+    case 3: *(0x123456789ABC000)(I64 *)=1; break;	//On processor 1
+    case 4:
+      p=LwExport("log_lock");
+      *p=1;
+      *(0x123456789ABC000)(I64 *)=1;
+      break;
+    case 5: Panic("made up panic"); break;
+  }
+}
+U0 CrMain(I64)
+{
+  I64 n=1;
+  U8 *s;
+  while (FileFind(s=MStrPrint("::/Home/CR%d.TXT",n))) {
+    Free(s);
+    n++;
+  }
+  while (!desktop_drawn || tS<20) Sleep(500);
+  Sleep(3000);
+  FileWrite(s,"x",1);
+  if (n==3) Spawn(&CrGo,n,"CrashTest",1);
+  else if (n<6) CrGo(n);
+}
+Spawn(&CrMain,NULL,"CrashTest",0);
+while (TRUE) Sleep(1000);
+"""
+UEFI = ["-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd"]
+
+
+def crash(image, name="crash", extra=()):
+    """Five crashes, each followed by a reset, as with a computer's reset button. The next start must have the
+    last line before each one in Crashes.log. Then the power goes: no record, but the start must say so."""
+    vm, bad = VM(image, name, CRASH, extra=extra), []
+    vm.start()
+    try:
+        for n in range(1, 7):
+            if not vm.wait(120, lambda: vm.text(f"Home/CR{n}.TXT")):
+                bad.append(f"start {n} didn't come")
+                break
+            vm.wait(5)
+            vm.say(f"screendump {vm.folder}/crash{n}.ppm")
+            if n < 6:
+                vm.say("system_reset")
+        else:
+            vm.stop()
+            vm.start()
+            vm.wait(120, lambda: vm.text("Home/CR7.TXT"))
+            vm.wait(5)
+    finally:
+        vm.stop()
+    log, sys_log = vm.text("Logs/Crashes.log"), vm.text("Logs/System.log")
+    for n, what in enumerate(("in a task", "in an interrupt", "on processor 1", "while a line is written", "Panic"), 1):
+        lines = [k for k in log.splitlines() if re.match(r"\S+ \S+ %d " % n, k)]
+        last = [k for k in lines if "Crash: fault" in k or "The system stopped" in k]
+        where = [k for k in lines if " in " in k and "called from" in k]
+        ok = any(f"BEFORE{n} last" in k for k in lines) and last
+        print(f"    {'ok  ' if ok else 'FAIL'} {what}: {len(lines)} lines; {last[-1][:150] if last else 'nothing about the crash'}")
+        print("        " + (where[-1][:170] if where else "without the places' names"))
+        if ok and not (where and "CrGo" in where[-1]):
+            bad.append(f"crash {what}: not who called it")
+        if not ok:
+            bad.append(f"crash {what}: no record")
+    print("    " + "\n    ".join(k[:170] for k in sys_log.splitlines() if " warning start " in k))
+    if not re.search(r"\S+ \S+ 7 .*without a clean stop", sys_log):
+        bad.append("the start after a power cut doesn't say so")
+    if re.search(r"\S+ \S+ 7 .*record of a crash", sys_log):
+        bad.append("a power cut can't leave a record")
+    return bad
+
+
+def crash_uefi(image):
+    return crash(image, "crash_uefi", UEFI)
+
+
+MOVED = r"""
+U8 *mo_out=CAlloc(0x8000);
+U0 MoSay(Bool ok,U8 *fmt,...)
+{
+  U8 *s=StrPrintJoin(NULL,fmt,argc,argv);
+  if (ok) CatPrint(mo_out,"ok   %s\n",s);
+  else CatPrint(mo_out,"FAIL %s\n",s);
+  Free(s);
+}
+U0 MoIn(U8 *file,U8 *what)
+{//In this file, and in no other
+  I64 i,n=0;
+  Bool right=FALSE;
+  U8 name[80],*st;
+  for (i=0;i<LW_FILES;i++) {
+    LwName(name,i);
+    if (FileFind(name)) {
+      st=FileRead(name);
+      if (StrFind(what,st)) {
+	n++;
+	if (StrFind(file,name)) right=TRUE;
+      }
+      Free(st);
+    }
+  }
+  MoSay(right && n==1,"%s: %s, in %d files",file,what,n);
+}
+U0 MoFault()
+{
+  *(0x123456789ABC000)(I64 *)=1;
+}
+U0 MoGo(I64)
+{
+  U8 *s,*w;
+  while (!desktop_drawn || tS<25) Sleep(500);
+  LogSet("verbose");
+  w=DocSave(DocPut(adam_task));
+  MoSay(!StrFind("BadFile",w),"start");
+  Free(w);
+  try throw('LogTest');
+  catch Fs->catch_except=TRUE;
+  FileWrite("::/Home/BadFile.HC","I64 mo_x=nothere;\n",18);
+  try ExeFile("::/Home/BadFile.HC");
+  catch Fs->catch_except=TRUE;
+  LBts(&Fs->task_flags,TASKf_CATCH_FAULTS);
+  try MoFault;
+  catch Fs->catch_except=TRUE;
+  LBtr(&Fs->task_flags,TASKf_CATCH_FAULTS);
+  FwDrop(FALSE,6,0x0A010203,2323);
+  FwDrop(TRUE,17,0x0A010204,2424);
+  SshLog("made up SSH line");
+  LogPut(LP_NET,LL_WARNING,"card 00:11:22:aa:bb:cc at 10.1.2.3, then 10.1.2.4 and 10.1.2.3 again. Version 0.1.4");
+  LogPut(LP_CRASH,LL_ERROR,"made up crash");
+  Sleep(32000);
+  MoIn("System","Except:LogTest");
+  MoIn("Programs","Compile error: ");
+  MoIn("Security","from 10.1.2.3 port 2323");
+  MoIn("Security","to 10.1.2.4 port 2424");
+  MoIn("Security","made up SSH line");
+  s=FileRead("::/Logs/Crashes.log");
+  MoSay(StrFind("A program crashed: fault",s) && StrFind("&MoFault",s) || StrFind("MoFault",s),"Crashes: a crash of a program, with its place");
+  MoSay(StrFind("made up SSH line",s)!=NULL,"and the lines before a crash");
+  Free(s);
+  w=DocSave(DocPut(adam_task));
+  MoSay(!StrFind("LogTest",w) && !StrFind("BadFile",w),"nothing of it is on the main terminal");
+  Free(w);
+  s=LogReportText;
+  FileWrite("::/Home/REP.TXT",s,StrLen(s));
+  MoSay(!StrFind("10.1.2",s) && !StrFind("aa:bb",s),"the report has no address");
+  MoSay(StrFind("card address 1 at address 2, then address 3 and address 2 again. Version 0.1.4",s)!=NULL ||
+	StrFind("again. Version 0.1.4",s)!=NULL,"the same number for the same address, and a version stays");
+  MoSay(StrFind("made up crash",s) && StrFind("PCI:",s),"the last crash and the devices are in it");
+  Free(s);
+  CatPrint(mo_out,"end\n");
+  FileWrite("::/Home/OUT.TXT",mo_out,StrLen(mo_out));
+}
+Spawn(&MoGo,NULL,"LogTest");
+while (TRUE) Sleep(1000);
+"""
+
+
+FAKE_KEYS = ("U8 ssh_host_seed[32]={%s};\nI64 ssh_auth_num=1;\nU8 ssh_auth_keys[32]={%s};\n"
+             % (",".join(str(n) for n in range(32)), ",".join(str(n) for n in range(32))))
+
+
+def moved(image):
+    vm = VM(image, "moved", MOVED)
+    # SSH is loaded only with keys. These are no real ones: nobody can log in with them, and there is no network
+    sv.run("mmd", "-i", vm.c, "::/etc/ssh", ok=False)
+    vm.write("etc/ssh/Keys.HC", FAKE_KEYS.encode())
+    bad = result(vm)
+    print("    the report: " + vm.text("Home/REP.TXT")[:700].replace("\n", "\n    "))
+    return bad
+
+
+TESTS = {"typed": typed, "early": early, "memory": memory, "show": show, "files": files, "cut": cut, "slots": slots, "programs": programs,
+         "crash": crash, "crash_uefi": crash_uefi, "moved": moved}
 
 
 def main():

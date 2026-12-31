@@ -787,6 +787,41 @@ public U0 LogStop()
 
 //------------------------------- the names from before: SysLog and its readers
 
+I64 LogProgram(CR3Proc *p,U8 *text,I64 len)
+{//A program in ring 3 says something: always part "program" and level "note", with the name that the
+//system gave its task. 20 lines at once, then 5 a second, and 64 KB until it ends. All programs
+//together have the limit of a part, see LogWants. 1: taken. 0: left out
+  I64 us=LogTime,n;
+  U8 st[80];
+  if (!p->log_us) {
+    p->log_us=us;
+    p->log_may=20;
+  }
+  n=(us-p->log_us)/200000;
+  if (n>0) {
+    p->log_us+=n*200000;
+    p->log_may=MinI64(20,p->log_may+n);
+  }
+  if (p->log_len>=0x10000) return 0;	//It was told below
+  if (p->log_may<1) {
+    p->log_left++;
+    return 0;
+  }
+  p->log_may--;
+  if (p->log_left) {
+    n=LogFmtF(st,80,"%d lines left out, they came too fast",p->log_left);
+    p->log_left=0;
+    LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,st,n);
+  }
+  p->log_len+=len+1;
+  LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,text,len);
+  if (p->log_len>=0x10000) {
+    n=LogFmtF(st,80,"This program has written 64 KB. The rest is left out");
+    LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,st,n);
+  }
+  return 1;
+}
+
 public U0 SysLog(U8 *fmt,...)
 {//For what has no part and level yet
   U8 text[LOG_TEXT+8];

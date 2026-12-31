@@ -476,6 +476,10 @@ U8 *R3ShellPath(CR3Proc *p,I64 user)
     }
   }
   Free(in);
+  //The log isn't for programs: LogShow; is the way to read it
+  s=res+3;
+  if (!StrNICmp(s,"System",6) && (e=StrFirstOcc(s,"/"))) s=e+1;
+  if (!StrNICmp(s,"Logs",4) && (!s[4] || s[4]=='/')) ok=FALSE;
   if (ok) return res;
   Free(res);
   return NULL;

@@ -343,6 +343,12 @@ U0 Print(U8 *fmt,...)
   R3Puts(st);
   Free(st);
 }
+U0 Log(U8 *fmt,...)
+{//A line in the system's log: LogShow("program"); shows it. At most 200 letters, 20 lines at once, then 5 a second
+  U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
+  R3Sys(R3S_LOG,st,StrLen(st));
+  Free(st);
+}
 U0 R3LibInit()
 {
   I64 i,j;

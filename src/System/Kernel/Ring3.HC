@@ -303,7 +303,8 @@ U0 R3Tell(CR3Proc *p,U8 *st)
 I64 R3Sys(I64 *f)
 {//f: rax rdx rsi rdi r8 r9 r10 ... as pushed by R3_SYSCALL
   CR3Proc *p=Fs->r3_proc;
-  I64 res=R3_ENOSYS;
+  I64 res=R3_ENOSYS,i;
+  U8 log_txt[LOG_PROG_TEXT+8];
   p->calls++;
   switch (f[0]) {
     case 1:
@@ -332,6 +333,14 @@ I64 R3Sys(I64 *f)
       break;
     case R3S_MEM:
       res=R3Mem(p,f[3]);
+      break;
+    case R3S_LOG:
+      i=ClampI64(f[2],0,LOG_PROG_TEXT);
+      if (R3UserOk(p,f[3],i)) {
+	MemCpy(log_txt,f[3],i);
+	res=LogProgram(p,log_txt,i);
+      } else
+	res=R3_EFAULT;
       break;
     case 60:
     case 231:	//exit_group

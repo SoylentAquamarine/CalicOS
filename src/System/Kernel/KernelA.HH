@@ -4065,6 +4065,7 @@ public class CInsReg
 #define R3N_MAX		8	//Connections of one program
 #define R3S_LINE	0x100C	//(0): compile and load the next line. Where it starts, or 0 at the end. (1): its answer's type
 #define R3_EACCES	-13	//Not allowed
+#define R3S_LOG		0x100D	//(text,length): a line in the log, see LogProgram
 #define R3S_FILE	0x100A	//(what,name,CR3File *): the files in the program's own folder
 #define R3F_FIND	0	//TRUE or FALSE, and its size, date and attributes
 #define R3F_READ	1	//At most size bytes to buf; gives how many
@@ -4156,6 +4157,7 @@ public class CR3Io	//R3S_FRAME: a picture for the program's window, and what goe
 #define LP_CRASH	32
 #define LP_NUM		33
 #define LOGF_MEMORY	0x80	//With the level in memory: never in a file
+#define LOG_PROG_TEXT	200	//A line of a ring 3 program
 #define LOG_TEXT	400	//Letters in a line, at most
 #define LOGR_FIRST	0
 #define LOGR_NEW	1
@@ -4219,6 +4221,7 @@ public class CR3Proc
   Bool	pad[7];
   CHashTable *syms;	//The names it offers to modules that come later, or NULL
   I64	img_next;	//Where the next one goes
+  I64	log_us,log_may,log_len,log_left;	//LogProgram: how much it may still say
 };
 
 #help_index ""
