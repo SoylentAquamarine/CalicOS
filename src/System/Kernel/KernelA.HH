@@ -3999,7 +3999,8 @@ public class CInsReg
 #define R3_TASK		(R3_BASE+0x10000)	//A compiled program's own copy of its task record
 #define R3_DC		(R3_BASE+0x1F000)	//What it draws to unless told otherwise (gr.dc): a constant for the compiler
 #define R3_HEAP		(R3_BASE+R3_SIZE)	//Memory it asked for
-#define R3_HEAP_MAX	0x10000000		//256 MB
+#define R3_HEAP_MAX	0x100000000		//4 GB, but only from memory above 2 GB;
+#define R3_HEAP_LOW	0x10000000		//256 MB where there is none
 #define R3_MEM_KEEP	0x3000000		//What programs in ring 3 leave for the system: 48 MB
 #define R3_IMG		0xFFFFFFFF80000000	//A compiled program: the top 2 GB, so 32-bit addresses work
 #define R3_IMG_MAX	0x8000000		//128 MB. The program itself: half of it at most
