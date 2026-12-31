@@ -876,7 +876,7 @@ CR3Proc *R3Load(U8 *filename,Bool more=FALSE)
 
 I64 R3LoadMore(CR3Proc *p,U8 *filename)
 {//Another module for a program that runs, from its own task while the kernel answers it. Where it starts,
-//or 0. It is mapped only when all of it is right. The caller does R3Arm afterwards
+//0 if it doesn't fit, -1 if it is empty. It is mapped only when all of it is right. The caller does R3Arm afterwards
   CBinFile *bfh;
   U8 *img;
   I64 size,len,base=p->img_next,res=0;
@@ -884,7 +884,8 @@ I64 R3LoadMore(CR3Proc *p,U8 *filename)
   try {
     if (size>sizeof(CBinFile) && bfh->bin_signature==BIN_SIGNATURE_VAL && bfh->org==INVALID_PTR) {
       len=bfh->patch_table_offset-sizeof(CBinFile);
-      if (0<len<=size-sizeof(CBinFile) && base+len+(R3_START_PAGES+1)<<12-R3_IMG<=R3_IMG_MAX) {
+      if (!len) res=-1;
+      else if (0<len<=size-sizeof(CBinFile) && base+len+(R3_START_PAGES+1)<<12-R3_IMG<=R3_IMG_MAX) {
 	img=R3Block(p,(len+0xFFF)>>12);
 	MemCpy(img,bfh(U8 *)+sizeof(CBinFile),len);
 	if (res=R3Patch(p,img,len,bfh(U8 *)+bfh->patch_table_offset,bfh(U8 *)+size,base,TRUE))

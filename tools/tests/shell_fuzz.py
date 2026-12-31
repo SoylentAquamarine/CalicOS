@@ -129,6 +129,7 @@ def made(rng, count):
 
 
 GUEST = r'''
+U8 *fz_bad;
 U0 FzMods()
 {//Good modules with some bytes changed: refused, or taken; never a crash here
   U8 *good,*bad,*prog;
@@ -216,11 +217,83 @@ U0 FzSpy(I64)
     DocDel(o);
   }
 }
+U0 FzSyms()
+{
+  CHashTable *t=adam_task->hash_table;
+  CHashExport *e;
+  CDoc *o=DocNew;
+  U8 *b;
+  I64 i,z;
+  while (t) {
+    for (i=0;i<=t->mask;i++)
+      for (e=t->body[i];e;e=e->next)
+	if (e->type&HTT_EXPORT_SYS_SYM) DocPrint(o,"%X %s\n",e->val,e->str);
+    t=t->next;
+  }
+  b=DocSave(o,&z);
+  FileWrite("::/Home/SYMS.TXT",b,z);
+  Free(b);
+  DocDel(o);
+}
+I64 FzHeap(CHeapCtrl *hc)
+{//Are the lists of free memory whole? 0, or what is wrong
+  I64 i,n,res=0;
+  CMemUnused *m;
+  if (hc->hc_signature!=HEAP_CTRL_SIGNATURE_VAL) return 1;
+  PUSHFD
+  CLI
+  while (LBts(&hc->locked_flags,HClf_LOCKED)) PAUSE
+  for (i=0;i<MEM_HEAP_HASH_SIZE/8 && !res;i++)
+    for (m=hc->heap_hash[i],n=0;m && !res;m=m->next,n++) {
+      if (m(I64)&7 || !(0x100000<=m(I64)<0x80000000)) res=0x1000000+i;
+      else if (m->size!=i*8) res=0x2000000+i;
+      else if (n>1000000) res=0x3000000+i;	//In a circle: freed twice
+      if (res) fz_bad=m;
+    }
+  for (m=hc->malloc_free_lst,n=0;m && !res;m=m->next,n++) {
+    if (m(I64)&7 || !(0x100000<=m(I64)<0x80000000)) res=0x4000000;
+    else if (n>1000000) res=0x5000000;
+  }
+  LBtr(&hc->locked_flags,HClf_LOCKED);
+  POPFD
+  return res;
+}
+U0 FzFind()
+{//Only compiles the lines, and looks at the memory after each
+  U8 *b,*st,*end,*t;
+  I64 i,n=0,bad=0;
+  U8 *regs=NULL;
+  CCmpNote *notes=NULL;
+  for (i=0;i<BATCHES && !bad;i++) {
+    Fs->cmp_keep=TRUE;
+    R3Make("::/System/Ring3/ShellLoop","~/FzP",&regs,&notes);
+    st=MStrPrint("::/Home/L%d.TXT",i);
+    b=FileRead(st);
+    for (st=b,n=0;*st && !bad;st=end,n++) {
+      for (end=st;*end && *end!='\n';end++);
+      if (*end) *end++=0;
+      Fs->cmp_type=RT_I0;
+      R3MakeLine(st,"C:/Home","~/FzL");
+      if ((bad=FzHeap(Fs->data_heap)) || (bad=FzHeap(Fs->code_heap)) || (bad=FzHeap(adam_task->data_heap))) {
+	t=MStrPrint("batch %d line %d: %X at %X (%X %X)\n%s\n",i,n,bad,fz_bad,
+	      *fz_bad(I64 *),fz_bad(I64 *)[1],st);
+	FileWrite("::/Home/FIND.TXT",t,StrLen(t));
+      }
+      if (n%40==39) DocClear;
+    }
+    CmpNamesDel;
+    Fs->cmp_keep=FALSE;
+    if (!bad && (bad=FzHeap(Fs->data_heap))) FileWrite("::/Home/FIND.TXT","CmpNamesDel\n",12);
+  }
+  if (!bad) FileWrite("::/Home/FIND.TXT","nothing\n",8);
+}
 U0 FzGo()
 {
   I64 i,r,z,t0;
   U8 *st,*b;
   Spawn(&FzSpy,NULL,"Spy");
+  FzSyms;
+  FIND
   for (i=0;i<BATCHES;i++) {
     st=MStrPrint("::/Home/L%d.TXT",i);
     b=FileRead(st);
@@ -265,6 +338,7 @@ def main():
     ap.add_argument("--lines", type=int, default=250)
     ap.add_argument("--mods", type=int, default=2000)
     ap.add_argument("--file", help="run the lines of this file as the only batch")
+    ap.add_argument("--find", action="store_true", help="first compile only, and look for damaged memory")
     ap.add_argument("--split", action="store_true", help="with --file: every line by itself")
     a = ap.parse_args()
     folder = ROOT / f"build/fuzz-{a.seed}"
@@ -286,7 +360,7 @@ def main():
         put(f"Home/L{i}.TXT", text)
         (folder / f"L{i}.txt").write_bytes(text)
     put("Home/Part.HC", b"I64 PartFun()\n{\n  return 31;\n}\n")
-    guest = GUEST.replace("BATCHES", str(len(batches))).replace("SEED", str(a.seed)).replace("MODS;", f"{a.mods};")
+    guest = GUEST.replace("BATCHES", str(len(batches))).replace("SEED", str(a.seed)).replace("MODS;", f"{a.mods};").replace("  FIND\n", "  FzFind;\n" if a.find else "")
     guest = guest.replace(",MODS)", f",{a.mods})")
     guest, start = guest.split("WinToTop(Fs);\nFzGo;")
     put("Home/G.HC", (guest + ";\n").encode())
@@ -313,7 +387,7 @@ FzGo;
          "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
          "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/v.fd",
          "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={raw}", "-device", "ide-hd,drive=d,bus=ide.0"],
-        stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+        stdin=subprocess.PIPE, stdout=(folder / "monitor.txt").open("wb"))
 
     def say_vm(text):
         vm.stdin.write(text.encode() + b"\n")
@@ -325,15 +399,24 @@ FzGo;
                 say_vm("info status")
                 time.sleep(.25)
             now = sv.run("mdir", "-b", "-i", c, "::/Home", ok=False).decode("latin-1")
-            now = "".join(sorted(x for x in now.split() if re.search(r"/[SOR]\d+\.TXT|MODS", x)))
+            now = "".join(sorted(x for x in now.split() if re.search(r"/[SOR]\d+\.TXT|MODS|FIND", x)))
             if now != seen:
                 seen, last = now, max(last, time.time())
         say_vm(f"screendump {folder}/end.ppm")
+        if not get("END"):  # where is it? See SYMS.TXT and monitor.txt
+            say_vm("info registers -a")
+            for cpu in "01":
+                for what in ("info registers", "x /160gx $rsp"):
+                    say_vm("cpu " + cpu)
+                    say_vm(what)
+            time.sleep(1)
         time.sleep(1)
     finally:
         vm.kill()
         vm.wait()
     failed = 0
+    if a.find:
+        print("damaged memory:", get("FIND") or "didn't end")
     (folder / "spy.txt").write_text(get("SPY"), "latin-1")
     if not get("S0"):
         print("The test itself didn't start:", get("PRE")[-1500:])

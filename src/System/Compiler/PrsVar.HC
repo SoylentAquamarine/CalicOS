@@ -10,6 +10,7 @@ U0 PrsVarInit(CCmpCtrl *cc,U8 **_dst,CHashClass *tmpc,CArrayDim *tmpad,
   CAOTImportExport *tmpie;
   Bool is_str;
 
+  CmpDeep(cc);
   tmpc=OptClassFwd(tmpc);
   if (tmpm=tmpc->member_lst_and_root) {
     if (cc->token!='{')
@@ -46,6 +47,7 @@ U0 PrsVarInit(CCmpCtrl *cc,U8 **_dst,CHashClass *tmpc,CArrayDim *tmpad,
       } else
 	machine_code=LexExtStr(cc,&i);
       if (pass==2) {
+	CmpInitFits(cc,*_base,dst,sizeof(U8 *));
 	tmpa=CAlloc(sizeof(CAOTAbsAddr));
 	tmpa->next=aotc->abss;
 	tmpa->type=AAT_ADD_U64;
@@ -67,6 +69,7 @@ U0 PrsVarInit(CCmpCtrl *cc,U8 **_dst,CHashClass *tmpc,CArrayDim *tmpad,
 	cc->flags=cc->flags&~CCF_NO_ABSS|CCF_AOT_COMPILE;
 	Free(machine_code);
 	if (pass==2) {
+	  CmpInitFits(cc,*_base,dst,tmpc->size);
 	  MemSet(dst,0,tmpc->size);
 	  LexPopRestore(cc);
 	  Lex(cc);
@@ -101,6 +104,9 @@ U0 PrsVarInit(CCmpCtrl *cc,U8 **_dst,CHashClass *tmpc,CArrayDim *tmpad,
 	LexPopNoRestore(cc);
 	if (!machine_code)
 	  throw('Compiler');
+	CmpInitFits(cc,*_base,dst,tmpc->size);
+	if (tmpc->size>8)	//A class without members: there is no such value
+	  LexExcept(cc,"Can't have a starting value at ");
 	r=Call(machine_code);
 	if (!(cc->flags & CCF_HAS_MISC_DATA)||pass==1)
 	  Free(machine_code);
@@ -154,6 +160,7 @@ U0 PrsVarInit2(CCmpCtrl *cc,U8 **_dst,CHashClass *tmpc,
       } else {
 	if (i>tmpad1->cnt)
 	  i=tmpad1->cnt;	//Cut off without a final 0, as ever
+	CmpInitFits(cc,*_base,*_dst,tmpad1->cnt);
 	MemCpy(*_dst,st,i);
 	MemSet(*_dst+i,0,tmpad1->cnt-i);
 	*_dst+=tmpad1->cnt;
@@ -271,12 +278,14 @@ U0 PrsArrayDims(CCmpCtrl *cc,I64 mode,CArrayDim *dim)
       else {
 	if ((j=LexExpressionI64(cc))<0)
 	  LexExcept(cc,"Invalid array size at ");
+	CmpSizeOk(cc,j);
       }
       tmpad=MAlloc(sizeof(CArrayDim));
       tmpad->next=NULL;
       tmpad1=dim; //Was &dim: that multiplied a saved reg of the caller by j.
       do {
 	tmpad1->total_cnt*=j;
+	CmpSizeOk(cc,tmpad1->total_cnt);
 	if (!tmpad1->next) {
 	  tmpad1->next=tmpad;
 	  break;
@@ -301,6 +310,7 @@ CHashClass *PrsType(CCmpCtrl *cc,CHashClass **_tmpc1,
   CHashFun *fun_ptr=NULL;
   CHashExport *tmpex=NULL;
 
+  CmpDeep(cc);
   pt_start:
   if (!tmpc1 || !(tmpc1->type & (HTT_CLASS|HTT_INTERNAL_TYPE)))
     LexExcept(cc,"Invalid class at ");
@@ -434,6 +444,7 @@ U0 PrsVarLst(CCmpCtrl *cc,CHashClass *tmpc,I64 mode,I64 union_base=0)
   CMemberLstMeta *tmp_meta;
   U8 *machine_code;
   Bool undef_array_size,first;
+  CmpDeep(cc);
   cc->flags|=CCF_DONT_MAKE_RES;
   if (mode.u8[1]==PRS1B_CLASS)
     cc->flags|=CCF_CLASS_DOL_OFFSET;
@@ -452,6 +463,7 @@ U0 PrsVarLst(CCmpCtrl *cc,CHashClass *tmpc,I64 mode,I64 union_base=0)
 	LexExcept(cc,"Expecting '=' at ");
       Lex(cc); //skip =
       cc->class_dol_offset=LexExpression(cc);
+      CmpSizeOk(cc,cc->class_dol_offset);
       if (-cc->class_dol_offset>tmpc->neg_offset)
 	tmpc->neg_offset=-cc->class_dol_offset;
       if (mode&PRSF_UNION)
@@ -550,6 +562,8 @@ pvl_restart3:
 
       tmpc2=tmpm->member_class;
       i=tmpc2->size*tmpm->dim.total_cnt;
+      CmpSizeOk(cc,i);
+      CmpSizeOk(cc,tmpc->size);
       switch (mode.u8[1]) {
 	case PRS1B_STATIC_LOCAL_VAR:
 	  if (i<0) {

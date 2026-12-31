@@ -16,6 +16,7 @@
 CCmpGlbls	cmp;
 #include "CInit"
 #include "CExcept"
+#include "CGuard"
 #include "LexLib"
 #include "Lex"
 CUAsmGlbls	uasm;

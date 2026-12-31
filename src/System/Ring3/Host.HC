@@ -851,7 +851,7 @@ I64 R3Line(CR3Proc *p)
 {//The next line of a command line that compiles. Where it starts, 0 at the end
   CR3Win *w=p->win;
   U8 *line,*st,*out=MStrPrint("~/R3_%X_L",Fs),*bin=MStrPrint("%s.BIN.Z",out),*dir,*pmt;
-  I64 res=0;
+  I64 res=0,i;
   Bool end=FALSE;
   do {
     if (w->lines) {
@@ -870,9 +870,14 @@ I64 R3Line(CR3Proc *p)
     }
     Fs->cmp_type=RT_I0;
     dir=StrNew(w->cwd);
-    if (!end && *line && !R3MakeLine(line,dir,out)) {
-      if (res=R3LoadMore(p,bin)) w->ran=TRUE;
-      else "$$RED$$There is no room for it.$$FG$$\n";
+    Fs->cmp_keep=p->kstk;	//See CmpDeep
+    i=!end && *line && !R3MakeLine(line,dir,out);
+    Fs->cmp_keep=TRUE;
+    if (i) {
+      res=R3LoadMore(p,bin);
+      if (res>0) w->ran=TRUE;
+      else if (!res) "$$RED$$There is no room for it.$$FG$$\n";
+      else res=0;		//Nothing to run in it, only a #define
       Del(bin,FALSE,FALSE,FALSE);
     }
     Free(line);
