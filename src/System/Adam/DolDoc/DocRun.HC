@@ -8,7 +8,7 @@ public I64 DocEntryRun(CDoc *doc,CDocEntry *doc_e,
   I64 res=DOCM_CANCEL,has_action=FALSE;
   CHashDefineStr *tmph;
   DocLock(doc);
-  if (ch=='\n' && doc->desc=='Menu' && !(doc_e->de_flags&(DOCEF_LINK|DOCEF_RIGHT_EXP|DOCEF_RIGHT_CB|
+  if (ch=='\n' && doc->flags&DOCF_FORM && !(doc_e->de_flags&(DOCEF_LINK|DOCEF_RIGHT_EXP|DOCEF_RIGHT_CB|
 	DOCEF_RIGHT_MACRO)))
     ch=CH_SPACE;	//In a list, Enter chooses too
   if (!exited) {
