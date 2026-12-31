@@ -25,7 +25,7 @@ The files are grouped in **parts**:
 
 **Why the system is one part, drivers included:** a new kernel with old system files crashed the HP on 30 December (the [Memory page](progress/MAIN.md)). The parts call each other directly and are compiled together at start-up, so a mix of versions can break anything. Because only changed files travel, one part doesn't mean a big download: fixing one driver sends one driver.
 
-**Never touched by an update:** `C:/etc`, `C:/Users`, `C:/Home`, `C:/Logs`, and what programs store.
+**Never touched by an update:** `C:/etc`, `C:/Users`, `C:/Home`, the logs (`C:/Logs`, later `C:/System/Logs`), and what programs store.
 
 ## How it is put in place
 

@@ -69,6 +69,18 @@ The frame, title bar and buttons are drawn in **one place**, by the window manag
 - [ ] Old programs and games get the standard frame too. What they draw inside stays theirs
 - [ ] **Then remove the old border code**, and check that nothing uses it
 
+### The list of exceptions
+
+Steve, 31 December 2026: most windows are standard, and the few that aren't are on a list. **A window that isn't on this list and doesn't have the standard frame and controls is a mistake.** A new exception needs Steve's yes.
+
+*A first list, for Steve to confirm:*
+- The desktop itself, the taskbar, the Start menu and opened menus: they aren't windows
+- The start-up picture, the shut-down screen and screen savers
+- A program while it is full screen
+- The plain crash window
+
+**Not on the list: CalicOS Tools.** It was the template, but it is a picture the desktop draws, not a real window, so it never got the controls the others have. It becomes a real standard window.
+
 **Finished when** a test opens every window in CalicOS, takes a picture of each, and none has the old style.
 
 If a borrowed program brings its own toolkit, its theme is made to match this page, not the other way round.

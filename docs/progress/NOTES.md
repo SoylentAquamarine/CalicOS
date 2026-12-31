@@ -1,6 +1,6 @@
 # Notes to Claude Code
 
-Steve also talks about CalicOS with Claude in another chat, by voice: the **planning chat**. It writes plans, and it can't reach the coding session. So it leaves notes here. Set up by Steve, 30 December 2026.
+Steve also talks about CalicOS with Claude in another chat, by voice: the **planning chat**. It writes plans, and it can't reach the coding session. **It plans, Claude Code does the work** (Steve, 31 December 2026): it changes only plans and these notes, never the source or the web page. So it leaves notes here. Set up by Steve, 30 December 2026.
 
 **For the overseeing Claude Code session on the ThinkStation:**
 
@@ -15,6 +15,128 @@ Steve also talks about CalicOS with Claude in another chat, by voice: the **plan
 Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
+
+**37. Logging: a design first, then build it.** *Steve, 31 Dec 11:31:* "I need a planning phase. I need Claude Code to plan it. Come up with which parts of the system write to which logs. Don't let logs fill up. Don't let crashes happen. Keep track of everything." His whole directive and the questions to answer are in [LOGGING.md](../LOGGING.md), roadmap item 9c.
+- **When:** "Don't interrupt anything that it's working on now, but sneak logging in there higher up." So after the attack runs, SQLite's merge and the rest of ring 3, **before** the rest of the video work
+- **Debug mode is for you, now.** Steve wants the highest level to be useful to Claude while it builds CalicOS. Put in it what you would have needed for this week's faults
+- **A thinking session of its own** makes the design. No code until Steve has read it and said yes
+- **`C:/Logs` moves to `C:/System/Logs`.** This settles what was on hold in note 29. It belongs to neither system: the rule that shows A or B under `C:/System` must leave `Logs` alone, as it does `Library` on a Mac, and an update never touches it. The move can go with the changeover in note 29
+
+**36. The Messages window is named Console.** *Steve, 31 Dec 11:31.* This replaces what stood here before, `dmesg` as the window's name (11:25). `dmesg` is the text you read; **Console** is the window: a terminal with everything since the start, live, and you can type in it. Part of the logging work, note 37. Ctrl-Alt-L stays.
+
+**35. Start > Programs is rearranged, all games in one place.** *Steve, 31 Dec 11:22:* "We need to rearrange everything, and there are a lot of games that are not under the games folder." And about Games in the menu: it "gives me a terminal window with all the games in it. I think we need a redesign a little bit." **Don't start yet.** He wants to talk about links (shortcuts) first, as part of the desktop design. A suggestion for the groups is in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu).
+- *Read in the source:* the menu is a fixed list in `Classic.HC` near line 612. Games is `Cd("::/Games");FileMgr;`. `C:/Games` holds 37 or so, and only Solitaire and Minesweeper are in the menu
+- *When you get to the desktop design:* bring Steve your proposal for links and for this menu together, before you build it
+
+**34. CalicOS Tools gets the standard window, and every window is checked.** *Steve, 31 Dec 11:22, on the MacBook:* "The CalicOS tools window doesn't have the same controls as the other windows. We need to double check that all windows are standardized. Well, not all, but most, where there's probably an exception list. But we gotta take that window off the exception list and get it standard controls." With the window work (roadmap 10). The list is in [WINDOW-STYLE.md](../WINDOW-STYLE.md#the-list-of-exceptions).
+- *Read in the source:* it isn't a window. The desktop draws it (`CDPanels` in `Classic.HC` near line 1121), with one button, at a fixed place and in fixed sizes. So it can't be moved, resized or maximised, and has no menus
+- **Make it a real window** with the standard frame: three buttons, menu row, status bar, moving, resizing, its own button on the taskbar like the rest. What it opens stays the same, and so do the keys (arrows, Enter, Esc). Sizes come from the font (note 25)
+- **The same for the desktop's two other panels,** the Personal Menu and the guide: they are drawn the same way
+- **Then check all of them:** open every window in CalicOS, take a picture of each, and compare the frame, buttons, menus, scroll bars and status bar. List what isn't standard and repair it. Something that should stay different goes to Steve as a question, not straight on the list
+- Keep the check as a test, so that a new window can't slip through
+
+**33. The Windows key opens the Start menu, and Terry's menu gets another key.** *Steve, 31 Dec 11:18, on the MacBook:* holding Command shows a menu across the top, the pointer keeps snapping to the top left corner, and it is gone when he lets go. "I want that in the plan, but I don't want to lose Terry's functionality either. So we need a different way to call that. And then we need to document that, like in the help file." Goes with the window work (roadmap 10), no hurry.
+- *Read in the source:* it is `WinKeyNavMenu` in `WinMgr.HC` near line 992, made for the arrow keys: it parks the pointer at 0,0 for as long as the key is down, and letting go picks what is highlighted
+- **The Windows key, Command on a Mac:** pressed and let go alone, it opens the Start menu, and again closes it. Held with another key it does nothing by itself, so shortcuts can come later
+- **Terry's menu, all of it, in another place. Where is open.** *Steve, 11:19:* "I don't want to lose it, but I don't know where to put it, so keep track of it." *An idea, not decided:* **F10**, the key for a window's menu in Windows too. Plain F10 looks free in `DocPutKey.HC`; with Ctrl it is used for AutoComplete
+- **Order:** the Windows key changes only when Terry's menu has its new place and works there. Until then leave both as they are, so it is never out of reach. Ask Steve when you get to the window work
+- *Suggested for the new place:* **it stays open** after the key is let go. Arrows move, Enter picks, Esc closes. The mouse works in it too: move and click, and the pointer isn't moved to the corner
+- **Pushing the mouse to the very top edge** opens it as well (`WinMgr.HC` near line 1650). *Suggested:* that goes, since it gets in the way of the title bar of a maximised window. Not decided, so leave it for now
+- **Help:** `Menus.DD`, the key and mouse pages, `Tips.DD` and the tour where they mention it. Say that it is Terry's menu from TempleOS and what it is good for. Programs that use `MenuPush` keep working as they are
+
+*Seen at the same time, not asked for yet:* the MacBook's trackpad can't right-click. `TpRep` in `DskUsbL.HC` only ever sends the left button. *Suggested:* Control with a click as a right-click on every computer, and two fingers once touch mode works. Steve wants more on the desktop's right-click menu as well, with the Windows 95 look (16b); he'll say what then
+
+**32. All kernel files into `C:/Boot`.** *Steve, 31 Dec 11:09, looking at the root of C on the MacBook:* he sees `Kernel.BIN.C`, `KernelB.BIN.C`, `KernelMain.BIN.C`, an old one, a previous one, "just a lot of kernel files. They can all be moved into the boot so we can't see them come and go from the C drive when we're operating the computer as a user." Part of note 29, do it in the same changeover.
+- **All of them:** both systems' kernels, the one for a single try (`KernelNew.BIN.C`), and every spare copy. No update, build or repair puts a kernel in the root any more, not even for a moment
+- **Small start-up files too, if you agree** *(my suggestion, Steve hasn't got to them yet)*: `TRYNEW`, `VIDEO.TXT`, `VIDEONEW.TXT`, `TOSLOAD.TXT`. They come and go in the same way
+- **Spare copies made by hand,** like `KernelMain.BIN.C` from before a repair: ask Steve before deleting any. Say which ones are there and what each is for, and suggest how many to keep
+- *Read in the source, please check, there may be more:* the UEFI loader has the names with the root in them (`LdrFiles.HC` lines 59 to 76, and `tools/uefi/loader.c`), the BIOS start and its installers (`BootHDIns.HC`, `BootDVDIns.HC`, `BootMHDIns.HC`), `DskUsb.HC` near line 1498 (it knows its own disk by its `Kernel.BIN.C`), `Update.HC`, `tools/build.sh`, `tools/loader_file.py`, `tools/make_update.py`, `tools/hp/HpUpd.HC`, the `efi_m*` tests. The build also puts a kernel on the small EFI partition
+- `.C` on the end must stay: it means the file is in one piece
+- **Changeover:** a new loader looks in `C:/Boot` first and then in the root, so a computer with the old layout still starts. The old kernels in the root go only when both systems have started from the new place. The watchdog is on for the first try, as always
+- `mach_kernel` isn't one of these. It stays in the root on a Mac, hidden (Steve agreed, 11:08)
+
+**31. Hidden files and folders.** *Steve, 31 Dec 11:08, looking at the root of C:* "We need to add the concept of hidden files and folders if it's not already in our file system." He wants a root with only folders in it that mean something to him. Goes with note 26.
+- *Read in the source:* the mark is there already. FAT has it, `RS_ATTR_HIDDEN` in `KernelA.HH`, and the Recycle Bin's folder gets it. Files and `Dir` don't seem to look at it yet
+- **Files:** hidden things aren't shown. View > Show hidden files switches it, is remembered, and then they are drawn paler. Hidden can be set and taken away in a file's right-click menu
+- **`Dir`** leaves them out too and says how many ("3 hidden"), with a way to list them
+- **Nothing gets lost by it:** copying, moving or deleting a folder takes its hidden files along, and says so when deleting. The mark survives saving, copying and an update. Programs and the start-up find a hidden file by its name as always
+- *Suggested to hide, Steve hasn't chosen yet:* `Boot`, `EFI`, the kernel files, `mach_kernel`, `RecycleBin`. Not `System`: that people can read it is the point of CalicOS
+- `mach_kernel` is only needed on a Mac, so other computers don't have to have it
+- Check that the start-up on all three ways (UEFI, BIOS, the MacBook's firmware) still finds its files when they are marked
+
+**30. No leftovers from Windows.** *Steve, 31 Dec 11:06, looking at C on the MacBook:* there is a `System Volume Information` folder. "Make sure there's no system volume information. Or any relics or carryovers from Windows. We got to have a clean environment."
+- *Where it probably came from, read in the source:* Windows makes that folder on every stick that is plugged into it, and the installers copy the whole stick: `CopyTree("C:/",...)` in `MacInstall.HC` line 133, `NvInstall.HC` line 550, `OSInstall.HC` line 4. Not checked on the MacBook
+- **Installers and updates copy only what is on CalicOS's own list,** not everything they find. The names to refuse are in [ROADMAP.md](../../ROADMAP.md#the-layout), in case one gets in another way
+- **Take it off the MacBook, and look on the HP,** with the next update. Only things with those exact names on CalicOS's own C and D; write what was in them into the progress notes first. Nothing on people's USB sticks: there they belong to Windows
+- A test: a stick with these folders on it, install from it in QEMU, none may arrive. The built image must not have any either
+- **Leftovers inside our own files too:** if you come across old Windows paths or names that serve no purpose, list them for Steve
+
+**29. One System folder with A and B inside, and Boot without zeros.** *Steve, 31 Dec 11:06:* "How about if we name the folder system, and then inside the system folder we have system A and system B?" And `0000Boot` becomes `Boot`: the zeros look "a bit off". Goes with notes 26 and 27; all three change the root, so best done together, once. The layout is in [ROADMAP.md](../../ROADMAP.md#the-layout).
+
+*System:*
+- `C:/System/SystemA` and `C:/System/SystemB`. The update still works the same way: into the one that isn't running, one try, back by itself
+- **Paths don't change.** `C:/System/Kernel/...` means the running one, as today. The rule is in `FileSysFAT.HC` near line 410: it now has to act one level lower, for everything in `C:/System` except `SystemA` and `SystemB` themselves. Listing `C:/System` shows the two folders
+- Also to change: `Update.HC` (lines 691 and 692), `tools/first-update`, `tools/push_update.py`, the installers, the build, a single-system stick or D drive, `docs/UPDATE-SWAP.md`
+- *Read in the source, please check:* the loader finds the systems by `Kernel.BIN.C` and `KernelB.BIN.C` in the root, not by the folders. They move to `C:/Boot`, see note 32
+- **On a Mac, `C:/System/Library/CoreServices` must stay exactly there,** beside `SystemA` and `SystemB`, and `mach_kernel` in the root: the firmware looks for them by name (`MacInstall.HC` near line 149). So the rule above must leave `Library` alone too
+- **The changeover is the risky part.** The old system knows only the old places, and the one to fall back to must stay able to start until the new layout has proven itself. Rehearse it in QEMU with both disk layouts, a failed try and a power cut in the middle, before the HP or the MacBook
+
+*Boot:*
+- `BOOT_DIR` in `BootMHDIns.HC` and `BootDVDIns.HC`, `NVR_BOOT_DIR` in the installers, the help pages. The BIOS start reads its second part by its place on the disk, so on a computer that has it the start-up must be installed again, not only renamed. Test with BIOS and with UEFI
+- `EFI` keeps its name
+
+*Settled, 11:31:* `C:/Logs` becomes `C:/System/Logs`, see note 37.
+
+**28. A pointer that goes where the finger goes.** *Steve, 31 Dec 11:01, on the MacBook's trackpad:* "The mouse seems to snap to a grid. I don't think the mouse flows freely." "I'm having a little bit of trouble getting the mouse exactly where I want it. I go back and forth over and over." He wants it in the plan. Core system: everything is done with the pointer.
+
+*Read in the source by the planning chat, nothing measured. Please check each before changing it:*
+- **The grid is off** (`ms_grid.snap=FALSE`), so that isn't it. Make sure nothing switches it on
+- **The pointer is drawn only about 30 times a second,** with the windows (`WINMGR_FPS`). So it moves in jumps, longer the faster you go. That may be the "grid". Better: draw the pointer by itself, 60 times a second or more, also while windows are busy
+- **The trackpad is probably far too fast for small movements.** 4 units of the pad are one pixel (`TP_DIV`), whatever the speed. If this pad has about 9,600 units across, as Linux's driver lists for pads of that time, one swipe is 2,400 pixels, on a screen of 1,440
+- **No acceleration:** slow and fast movements count the same. Wanted: slow is fine and exact, fast crosses the screen
+- **Nothing smooths the finger's trembling,** and the first contact counts at once
+- Fast movements are cut off at 127 pixels a report (`TpClamp`), and what is left over is thrown away when the finger lifts
+- At the screen's edges `MsHardSetPost` works in steps of 8, even with the grid off
+
+*Wanted:*
+- Slow movements go pixel by pixel, a quick swipe goes across most of the screen. One curve for trackpads and one for mice, with the fractions of a pixel kept
+- The speed in Control Panel > Mouse still works on top of it. A trackpad and a mouse each have their own speed
+- Games and old programs that read the mouse keep working
+- *Test:* recorded finger movements played into the code in QEMU, slow, fast and trembling. Then Steve tries it on the MacBook, and a mouse on the HP: hit the close button, a scroll bar and one letter at the first try
+
+**27. A Tools folder, and no more Downloads.** *Steve, 31 Dec 10:59:* "Make a root level tools folder and copy the Linux tool and anything else useful into that folder, and then get rid of the downloads folder." Small, no hurry; goes well with note 26.
+- `C:/Tools`, so `src/Tools` in the source. Into it: `src/Downloads/Linux` with `CALICOSZ`, `CALICOSZ.CPP` and `make_calicosz`, which unpack CalicOS files on Linux
+- *Looked at by the planning chat, for you to judge:* `gw` there only prints random words, and `ReadMe.TXT` is about burning a CD and is out of date. Git keeps both
+- Then `src/Downloads` goes, and the old folder on the HP and the MacBook with their next update. Check first that nothing else was put in it there; if there is, ask Steve
+- These name the old folder: `System/Help/CALICOSZ.DD`, `System/Help/Credits.DD` (keep the credit), `Home/DoDistro.HC` and `System/Install/DoDistro.HC` (line 35), `Programs/Examples/AcctExample`, `docs/SOURCE-TREE.md`, `docs/stats.json`, `tools/tests/test_make_update.py`. The updater only manages `System`, `Programs` and `Games`, so it has to learn `Tools`
+- Add `C:/Tools` to the layout in [ROADMAP.md](../../ROADMAP.md#the-layout)
+
+**26. One folder for backups, and a root that stays the same.** *Steve, 31 Dec 10:57, looking at C on the MacBook:* he sees the backups at the top of the drive. "We need a root level folder called backups", with the backups inside it. "It's just annoying when the root level grows and shrinks through system processes." Small; with the next change to the updater.
+- **`C:/Backups/2026-12-28`** and so on, one folder for each. Not inside `C:/System`: an update of `System` must never reach the way back. In the layout in [ROADMAP.md](../../ROADMAP.md#the-layout)
+- Everything that makes a backup uses it from now on: updates, installers, your own scripts
+- On the HP and the MacBook, move `Backup-28Dec` and `Backup-30Dec` in there with the next update: a rename on the same drive, nothing deleted, checked before and after
+- A backup never contains `Backups`. Programs in ring 3 can't read it, even after a yes: old `etc` and `ssh` folders are in there. `tools/tests/allow/Evil.HC` tests the old name, so change it along
+- *Found by the planning chat, for you to judge:* `VIDEONEW.TXT` comes and goes in the root, and `TOSLOAD.TXT` and old loaders lie there too. What the start-up loader doesn't need there belongs in `C:/Temp`, `C:/Logs` or `C:/Backups`. `SystemB` and `KernelB.BIN.C` stay where the loader looks for them
+
+**25. More room on the desktop and in the windows.** *Steve, 31 Dec 10:54, looking at a machine with today's version: "make that happen."* He likes where it is ("It's really good for now"), these are touch-ups. One small job, at the next good moment; the attack runs don't have to stop for it.
+
+**The rule behind all of it** (*Steve, 10:55*): the letters are the size he likes, and the frame around them is too small. "Everything needs to be scaled around the font size." So don't make the letters smaller. Bars, rows, buttons and menus get their height **from the height of the font plus some room**, worked out in one place and used everywhere, instead of fixed numbers like 23, 16 and 15. Then it also stays right when the letters change size later.
+
+*The desktop:*
+- **USB icons on the left, under the Recycle Bin.** Today they are at the right edge (`CD_DRVX` in `Classic.HC`)
+- **15 pixels free above the icons and 15 at the edge,** and a little more space between them. "Not drastically"
+- Still right with the taskbar at the top or the left, and with several USB drives at 640x480
+
+*Every window, My Computer as the example:*
+- **Scroll bars: much larger.** "Oh my gosh, it's small." Today as wide as one letter, 8 pixels (`WinMgr.HC`, near line 771). He wants a more obvious, well-defined slider button. *Suggested:* 16 pixels like Windows 95, raised, with an arrow button at each end
+- **Their size is a setting** he can change in the Control Panel. The text setting and a simple choice now; the real control comes with [CalML](../CALML.md)
+- **Title bar:** the blue a couple of pixels higher and lower around the name (`WF_TITLE_H`)
+- **Menu row:** a couple more gray pixels above File, Edit, View
+- **The opened menus too,** the Start menu and right-click menus included: each line needs room above and below its words
+- **Bottom line:** crowded, and it cuts off a few pixels of the letters. That is a mistake, not only taste
+- **Buttons in Files** (Back, Up, Details, Refresh, Tree): the letters don't fit them. Make the buttons fit the letters, with room above and below. Only that: the buttons themselves are rethought with the new look (roadmap 16b), so don't redesign them now
+
+*Check:* 640x480 and the MacBook's and the HP's own sizes, maximised windows, several themes, the terminal, games in windows. What the scroll bar and the bars take must not cover the text beside them. Pictures before and after in the progress notes, then Steve looks on the real machines.
 
 **24. The web page's testing section, last part.** The section is in `docs/index.html` on the ThinkStation since 31 Dec. Left: when the compiler's holes are all repaired, update its last paragraph ("And yes, it finds things"). Web page changes come as notes here
 

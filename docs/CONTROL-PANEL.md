@@ -4,6 +4,8 @@ Steve's direction, 28 December 2026: everyday basics like Windows 95 or KDE. A S
 
 Built with the shared toolkit, in the [standard window](WINDOW-STYLE.md).
 
+**Since 31 December 2026: how the pages look and how they are made is in [CALML.md](CALML.md).** Where the two differ, that one counts.
+
 ## Order
 
 Steve's order, 28 December 2026. Each step needs the one before it:
@@ -58,6 +60,7 @@ When Steve is happy with this one, the others follow its pattern.
 | Programs | What is installed, remove |
 | Disks | Space, check, format |
 | Task manager | Programs, services, cores, memory |
+| RAM disk | How large drive B is, or off ([CALML.md](CALML.md#the-ram-disk-page)) |
 | Hardware | Every device and its driver |
 | Power | Restart, switch off, sleep later |
 | About | Version, memory, processor |
@@ -67,6 +70,20 @@ An applet appears only when the part behind it works.
 ## The Start menu
 
 A first version exists. To add: Programs and Games filled from their folders, Documents, Control Panel, Find, Help, Run, the user's name, Lock, Log out, Shut down. Right-click the taskbar for its own settings.
+
+**Programs is to be rearranged** (Steve, 31 December 2026). Today it is one long list of 17, Solitaire and Minesweeper stand beside the tools, and Games opens a list of files instead of a menu. It becomes groups that open to the side, and every game is inside Games, started with one click.
+
+*A suggestion for the groups, for Steve to change:*
+
+| Group | In it |
+|---|---|
+| Accessories | Terminal, Files, Time clock, Budget, Eyes |
+| Games | Every game by its proper name, Solitaire and Minesweeper first. In smaller groups if the list doesn't fit the screen |
+| Music | Music player, Calico Music |
+| Design | Logic designer, Bridge builder, Ship builder, 3D model maker |
+| Learning | Vocabulary quiz, Welcome guide, and the pieces in the games folder that are demonstrations and not games |
+
+The menu is made of links in folders, one folder for each group, as in Windows 95: a program that is installed adds its link, one that is removed takes it away, and a person can rearrange their own. What a link is comes with the desktop design; Steve wants to talk about that first.
 
 **The small icons beside the clock** (Steve, 30 December 2026: "basic stuff"). One rule for all: **an icon is there only when the thing itself works on this computer and is switched on.** Built as a list that a driver or program adds itself to: is it there, its picture, what a click does, and the line shown when the pointer rests on it. No more than these, so it stays tidy. All six chosen by Steve, who wants it to "look cool out of the box": so one hand draws them all, as one set in the style of the desktop icons, sharp at 640x480 and on a large screen:
 

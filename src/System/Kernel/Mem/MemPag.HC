@@ -16,7 +16,7 @@ It might give you more than you asked for.
 Return: NULL if out of memory.
 */
   CMemBlk *res=NULL,*m;
-  I64 i;
+  I64 i,j;
   if (!bp) bp=sys_code_bp;
   PUSHFD
   CLI
@@ -59,6 +59,15 @@ at_again:
 	}
       } while (i<64-MEM_PAG_BITS-1);
       if (res) goto at_again;
+//Last, freed small blocks of other sizes. 12 MB could be free in them and a small request
+      //still got nothing.
+      for (j=pags+1;j<MEM_FREE_PAG_HASH_SIZE;j++)
+	if (res=bp->free_pag_hash[j]) {
+	  bp->free_pag_hash[j]=res->next;
+	  res->next=NULL;
+	  m->next=res;
+	  goto at_again;
+	}
       pags=0;
       res=NULL; //Out of memory
       goto at_done2;
@@ -124,6 +133,11 @@ Return: NULL if out of memory.
   CMemBlk *res;
   I64 threshold,cnt,size;
   CMemUnused *uum,**_uum,**_ptr;
+//The last 1/256 is for Adam: once a program had taken every byte, the next thing the system
+  //itself needed was an exception nobody caught, and everything stopped.
+  if (hc->mem_task!=adam_task &&
+	hc->bp->alloced_u8s-hc->bp->used_u8s-pags<<MEM_PAG_BITS<hc->bp->alloced_u8s>>8)
+    return NULL;
   if (res=MemPagAlloc(pags,hc->bp)) {
     QueIns(res,hc->last_mem_blk);
     res->mb_signature=MBS_USED_SIGNATURE_VAL;
