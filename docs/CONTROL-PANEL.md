@@ -77,7 +77,7 @@ A first version exists. To add: Programs and Games filled from their folders, Do
 | USB stick | A stick or disk is plugged in | Remove it safely, open it | With safe ejecting |
 | Wi-Fi | A Wi-Fi card works. Bars for the strength | Networks nearby, connect, switch off | With the Wi-Fi driver. Takes the place of the cable icon when it is the one in use |
 | Bluetooth | An adapter works | What is connected, pair, switch off | With Bluetooth |
-| Battery | The computer has one | How full, how long | With ACPI |
+| Battery | The computer has one | How full, how long | Macs: written, not tried on one. Others: with ACPI |
 
 **The speaker beside the clock** (Steve, 30 December 2026: "Only if the sound is enabled"). Not built yet.
 
