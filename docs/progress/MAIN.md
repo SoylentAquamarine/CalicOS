@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 04:29)
+## Now (31 Dec 2026, 05:12)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -17,17 +17,24 @@
 - **In main since 23:43:** USB game controllers (experimental) and the old computers' themes. A real controller still has to be tried
 - **Steve, tonight, in this chat: Atari goes to the back, other work first; keep working on SQLite**
 - **In main since 00:14:** round 1 of the storage repairs, and Calico C 0.12 (division). Since 00:23 round 2, since 01:40 round 3
-- **SQLite: step 14 of 18 done** (116,360 statements from its own tests, no difference). **Running in an agent:** steps 15 and 16, the planner, damaged files and full disks
+- **SQLite: step 14 of 18 done** (116,360 statements from its own tests, no difference). Steps 15 and 16 (planner, damaged files, full disks) are finished and being checked again with other numbers before they are pushed
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
-- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; next: asking to read one of a person's folders), video. The fun programs and Atari wait
+- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; and since 05:12 they can ask to read a folder; next: the command line in ring 3), video. The fun programs and Atari wait
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 05:12. Programs can ask to read a folder, in main.** In QEMU only.
+- *In the source:* `#needs read "~/Music" "to list your songs"`. Only that folder and those in it, only reading; the window shows the whole path; one no is enough until the program starts anew
+- *Nobody is even asked* for the system's folders, `C:/Home` itself, `~/Ring3`, whole drives, or names that FAT could read as another one (`~`, a dot or blank at the end)
+- *Tests:* the full compiler and loader tests, 25 of 25 start-up checks, permissions, ring 3, documents, 41 of 42 games and programs. The one was X-Caliber
+- *X-Caliber:* it sometimes didn't close (3 of 8 times), also on the image from before this change. It read all waiting keys at once and the next one took the place of Esc. Repaired: 8 of 8. Only that game was run again after it
+- *Mistakes and time lost:* the first version asked again for every file, and left the `~` out of the name it showed; one build
 
 **31 Dec, 04:29. Settings > Programs, in main.** It lists what programs may always do and takes it back, also for programs that are running. In QEMU only.
 - *Tests:* 25 of 25 start-up checks, UEFI, permissions (asked, always, taken back, asked again), ring 3, documents, all 42 games and programs
