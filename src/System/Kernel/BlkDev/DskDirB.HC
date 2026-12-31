@@ -26,8 +26,7 @@ Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE)
     dirname+=2;
   }
   if (*dirname=='/' || !*dirname || !Fs->cur_dir) {
-    Free(Fs->cur_dir);
-    Fs->cur_dir=StrNew("/");
+    CurDirSet("/");
     if (*dirname=='/')
       dirname++;
   }
@@ -78,8 +77,7 @@ Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE)
 	  res=FALSE;
       }
       if (!res && make_dirs) {
-	Free(Fs->cur_dir);
-	Fs->cur_dir=StrNew(new_cur_dir);
+	CurDirSet(new_cur_dir);
 	res=DirMk(buf);
       }
       if (res) {
@@ -89,8 +87,7 @@ Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE)
       }
     }
   }
-  Free(Fs->cur_dir);
-  Fs->cur_dir=StrNew(new_cur_dir);
+  CurDirSet(new_cur_dir);
   Free(buf);
   Free(chg_to_buf);
   Free(new_cur_dir);

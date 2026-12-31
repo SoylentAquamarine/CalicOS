@@ -2671,6 +2671,7 @@ public class CBlkDev
   CTask *owning_task;
   F64	last_time;
   U32	max_reads,max_writes;
+  I64 drv_locks; //Distinct drives holding this controller
 };
 
 //Drive locked_flags
@@ -2746,6 +2747,7 @@ public class CDrv
   I64 ext_blocks,ext_inodes,ext_ipg,ext_isize,ext_desc,ext_gdt;
   I64 hfs_blocks;
   I64 udf_start,udf_len; //UDF partition, in 2048-byte sectors
+  I64 fat_no_mirror;
 };
 
 #define DSK_CACHE_HASH_SIZE	0x2000

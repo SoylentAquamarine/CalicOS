@@ -16,11 +16,6 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
-**23. Now: turn off the 90-second timer.** *Steve's own words, 30 Dec 23:06, asked for you by name:* "Can you tell Claude Code to turn off that 90-second timer?" He sees it going by and doesn't want it.
-- Stop the `tools/notes.sh --wait` that runs in the background, and don't start it again
-- Keep looking once with `tools/notes.sh` when you start and each time you finish a step. `AGENTS.md` and the rules above say so now
-- Only this timer. Leave everything else that runs alone
-
 **22. Two USB sticks at once.** *Found by the planning chat, 31 Dec, in QEMU.* Low priority, nothing is broken for Steve today. The new [cartridge readers](../../hardware/cartridge-readers/README.md) act as a USB stick, and two things showed:
 - CalicOS keeps one USB disk (`usb_stor` in `DskUsb.HC`). Started from a stick, it never shows a second one
 - An image made for a stick, started from an inside drive with another FAT32 stick plugged in, takes that stick as C and stops at "File not found: System". Better: only take a stick as C if it has a `System` folder
@@ -78,6 +73,8 @@ Everyone can read this file. No passwords, keys, or private things.
 - *State (23:15):* in main, seen in QEMU: DOS 2.0, 2.5 and MyDOS. Open an `.atr` in Files, copy one disk or all in the folder to Documents. Left: a try with Steve's own images, SpartaDOS, the Modules page
 
 ## Done
+
+**23. The 90-second timer.** Done, 30 Dec 23:53: stopped, and it won't be started again. Steve had also said it directly in the other chat.
 
 **21. Two branches to check and merge.** Done, 30 Dec 23:43, in main: `feat/gamepad` and `feat/old-themes`. Tested behind all four kinds of USB controller, EHCI too (`tools/tests/pad_vm.py`). Left: a real controller, the MacBook with this version, exact text colors in the Terminal.
 

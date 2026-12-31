@@ -11,6 +11,7 @@ Bool BlkDevLock(CBlkDev *bd)
       LBtr(&bd->locked_flags,BDlf_LOCKED);
       throw('BlkDev');
     }
+    bd->drv_locks=0;
     bd->owning_task=Fs;
     return TRUE;
   } else
