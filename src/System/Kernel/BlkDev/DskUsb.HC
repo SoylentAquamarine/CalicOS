@@ -57,6 +57,7 @@ class CUsbDev
   Bool pad;	//A game controller, in place of a tablet: see UsbPad.HC
   I64 ms_len;	//Room for its messages, xHCI. 0: 8 bytes
   Bool dead;	//A disk that stopped answering, see UsbXfer
+  Bool no_sync;	//A disk that doesn't know the flush command, see UsbFlush
   Bool gone;	//Unplugged: the entry is free for the next device, see UsbHotPlug
   I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
   I64 io_errs;	//Failed UsbXfer calls in a row
@@ -1033,6 +1034,32 @@ Bool UsbStorInit(CUsbDev *d)
   return TRUE;
 }
 
+Bool UsbFlush(CUsbDev *d)
+{//Have the disk write down what it still keeps in its own memory, as the SATA and NVMe drivers do
+//after each write: else a power cut loses writes in any order. Many sticks don't know the command
+//and have nothing to write down, so only a real write error (sense key 3 or 4) counts.
+  U8 cdb[16];
+  I64 key=0;
+  if (d->no_sync) return TRUE;
+  MemSet(cdb,0,16);
+  cdb[0]=0x35; //SYNCHRONIZE CACHE(10)
+  if (UsbScsi(d,cdb,10,0,FALSE)) return TRUE;
+  if (!d->timeouts) {
+    MemSet(cdb,0,16);
+    cdb[0]=3; cdb[4]=18; //REQUEST SENSE
+    if (UsbScsi(d,cdb,6,18,TRUE) && d->left<=15)
+      key=d->buf[2]&15;
+  }
+  if (key==3 || key==4) {
+    UsbLog("USB disk: flush failed, sense key %d\n",key);
+    return FALSE;
+  }
+  UsbLog("USB disk: no flush command, sense key %d\n",key);
+  d->no_sync=TRUE;
+  d->timeouts=0;
+  return TRUE;
+}
+
 public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
 {//Block transport for the USB disk. Called under the BlkDev lock.
   CUsbDev *d;
@@ -1082,6 +1109,7 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
+  if (wr) res=UsbFlush(d);
 xf_done:
   UsbUnlock;
   return res;

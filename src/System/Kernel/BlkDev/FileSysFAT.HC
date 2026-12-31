@@ -199,6 +199,7 @@ Bool FATNameTo(U8 *dst,U8 *src)
   }
   for (i=0;i<11;i++)
     if (StrOcc("+,;=[]",dst[i])) dst[i]='_';
+  if (*dst==0xE5) *dst=5;	//E5 in the first place means deleted. FAT's rule: write 05
   return TRUE;
 }
 
@@ -219,6 +220,7 @@ Bool FATFromName(U8 *dst,U8 *src)
   for (j=7;j>=0 && src[j]==CH_SPACE;j--);
   for(i=0;i<=j;i++)
     dst[k++]=src[i];
+  if (*src==5) *dst=0xE5;
   for (j=10;j>=8 && src[j]==CH_SPACE;j--);
   if (*src!='.' && j!=7)
     dst[k++]='.';
@@ -262,6 +264,13 @@ Bool DirLongNameFill(CDirEntry *tmpde,CFAT32DirEntryLong *de,I64 *xsum)
     return FALSE;
   }
   for (;i<CDIR_FILENAME_LEN-1;i++) {
+//A letter has 16 bits, ours have 8. Cut to 8, a Russian name can become "/" or that of another
+//file, and deleting it deletes what isn't meant. Use the short name.
+    if (ptr[fat_long_name_map[i%13]+1]) {
+      MemSet(tmpde,0,sizeof(CDirEntry));
+      *xsum=-1;
+      return FALSE;
+    }
     if (!(tmpde->name[i]=ptr[fat_long_name_map[i%13]])) return TRUE; //0xFFFF filler follows
     if (i%13==12) return TRUE;
   }
@@ -914,7 +923,7 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
 {//keep: remove only the names. Another entry has the clusters now.
   CFATCursor d;
   CFAT32DirEntry *e,prev[16];
-  I64 i,j,res=0,xsum=0,last=0,parts=0;
+  I64 i,j,res=0,xsum=0,sum=0,last=0,parts=0;
   Bool unlock_break,unlock;
   CDirEntry name;
   if (dv->fat_no_mirror) return 0;
@@ -928,14 +937,15 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
         e=&d.de[i];
         if (!*e->name) goto del_done;
         if (*e->name!=0xE5 && (e->attr&RS_ATTR_LONG_NAME_MASK)==RS_ATTR_LONG_NAME) {
-          if (*e->name&0x40) parts=0;
+          if (*e->name&0x40) {
+            parts=0;
+            sum=e(CFAT32DirEntryLong *)->xsum;	//Also of a long name we can't show: its parts go too
+          }
           parts++;
           DirLongNameFill(&name,e,&xsum);
         } else {
-          if (xsum!=FATNameXSum(e->name)) {
-            MemSet(&name,0,sizeof(CDirEntry));
-            parts=0;
-          }
+          if (xsum!=FATNameXSum(e->name)) MemSet(&name,0,sizeof(CDirEntry));
+          if (sum!=FATNameXSum(e->name)) parts=0;
           if (*e->name!=0xE5 && *e->name!='.' && !(e->attr&RS_ATTR_VOL_ID) &&
               (del_dir || !(e->attr&RS_ATTR_DIR)) &&
               FAT32CDirFill(&name,e,dv->fat32_local_time_offset) &&

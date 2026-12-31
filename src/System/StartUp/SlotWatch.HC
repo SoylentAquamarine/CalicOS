@@ -30,7 +30,7 @@ Bool SlotDiskOk()
   Bool res=FALSE;
   try {
     FileWrite("::/Logs/UpdateTry.TXT",txt,StrLen(txt));
-    DskChg(':');	//Read it from the disk, not from memory
+    DskCacheInvalidate(Let2Drv(':'));	//Read it from the disk. DskChg does that only for sticks
     b=FileRead("::/Logs/UpdateTry.TXT");
     if (b && !StrCmp(b,txt)) res=TRUE;
     Free(b);

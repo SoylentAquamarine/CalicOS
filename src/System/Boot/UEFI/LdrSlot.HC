@@ -153,13 +153,22 @@ U64i LdrSlotLoad(U64i mode)
   CEfiFile *f;
   CHAR16 *why=L"record unavailable",*bad;
   U8 *p;
-  U64i slot=SR_A,which,plan,busy=0,trying=0,trial=0,allow_a=0;
+  U64i slot=SR_A,which,plan,busy=0,trying=0,trial=0,allow_a=0,allow_b=0;
   l->inf.mode|=LDRm_LAYOUT;
   // The kernel believes the handoff's flags only next to LDR_SIG. Without it
   // it would take A's folder for B's kernel, and that mix crashes.
-  if (!l->inf.sig)
+  if (!l->inf.sig) {
     why=L"no picture handoff";
-  else if (LdrSlotFind(&s)) {
+    // B can't run then. Nor may A, if an update has begun to overwrite it.
+    if (LdrSlotFind(&s)) {
+      which=SlotChoose(s.left,s.right,s.serial);
+      p=s.left;
+      if (which==SR_RIGHT)
+        p=s.right;
+      if ((which==SR_LEFT || which==SR_RIGHT) && !SlotKnown(p,SR_A))
+        LdrFail(L"No picture for B, and A is not a whole system",which);
+    }
+  } else if (LdrSlotFind(&s)) {
     l->inf.mode|=LDRm_SLOT_OK;
     which=SlotChoose(s.left,s.right,s.serial);
     plan=SlotBoot(s.left,s.right,s.serial);
@@ -174,6 +183,8 @@ U64i LdrSlotLoad(U64i mode)
       //Snapshot before START or FAIL can replace the record buffers.
       if (p[SR_OFF_STATE]==SR_SETTLED && SlotKnown(p,SR_A))
         allow_a=1;
+      if (p[SR_OFF_STATE]==SR_SETTLED && SlotKnown(p,SR_B))
+        allow_b=1;
       slot=plan;
       why=L"settled";
       if (plan&SR_MARK) {
@@ -209,7 +220,9 @@ U64i LdrSlotLoad(U64i mode)
     trying=LdrTryNew;
   LdrPuts(L"\nLoading kernel...\n");
   if (!(l->inf.mode&LDRm_SLOT_TRY)) {
-    f=LdrKernelOpen(trying,slot==SR_B,slot==SR_B);
+    if (trying)
+      allow_b=0;
+    f=LdrKernelOpen(trying,slot==SR_B,slot==SR_B || allow_b);
     bad=0;
     if (f)
       bad=LdrSlotKernel(f);
@@ -219,6 +232,12 @@ U64i LdrSlotLoad(U64i mode)
       LdrPuts(L"Active KernelB.BIN.C unavailable, falling back to A\n");
       slot=SR_A;
       f=LdrKernelOpen(0,0,0);
+      bad=LdrSlotKernel(f);
+    } else if (allow_b && (!f || bad)) {
+      // B is whole too: the record forgets it before anything of it is changed.
+      LdrPuts(L"Active Kernel.BIN.C unavailable, falling back to B\n");
+      slot=SR_B;
+      f=LdrKernelOpen(0,1,0);
       bad=LdrSlotKernel(f);
     }
     if (bad)
