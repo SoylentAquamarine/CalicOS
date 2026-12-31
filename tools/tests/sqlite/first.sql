@@ -367,6 +367,13 @@ INSERT INTO chi2 VALUES(4)
 DELETE FROM par WHERE id=4
 PRAGMA foreign_key_list(chi)
 PRAGMA foreign_key_check
+CREATE TABLE orphan(x INT REFERENCES missing DEFERRABLE INITIALLY DEFERRED)
+PRAGMA foreign_keys=OFF
+INSERT INTO orphan VALUES(1),(NULL)
+PRAGMA foreign_keys=ON
+BEGIN
+DROP TABLE orphan
+COMMIT
 PRAGMA foreign_keys=OFF
 INSERT INTO chi VALUES(30,77,'q77',88)
 PRAGMA foreign_key_check
@@ -441,6 +448,58 @@ PRAGMA nosuch_pragma=1
 PRAGMA optimize
 PRAGMA shrink_memory
 PRAGMA hard_heap_limit
+
+-- ---------------------------------------------------------------- several conflicts at once
+CREATE TABLE rp(a UNIQUE ON CONFLICT REPLACE, b UNIQUE ON CONFLICT ABORT, c INTEGER, PRIMARY KEY(c) ON CONFLICT REPLACE)
+INSERT INTO rp VALUES(1,1,1),(2,2,2),(3,3,3)
+INSERT INTO rp VALUES(1,2,9)
+INSERT INTO rp VALUES(1,4,2)
+CREATE TABLE rq(a UNIQUE ON CONFLICT ABORT, b UNIQUE ON CONFLICT REPLACE)
+INSERT INTO rq VALUES(1,1),(2,2)
+INSERT INTO rq VALUES(1,2)
+INSERT INTO rq VALUES(3,2)
+UPDATE rq SET a=1, b=2 WHERE a=3
+SELECT rowid, * FROM rp
+SELECT rowid, * FROM rq
+-- ---------------------------------------------------------------- planner: which index, which order
+CREATE TABLE pl(a INT, b INT, c INT, d INT, e TEXT)
+CREATE INDEX pl_ad ON pl(a, d)
+CREATE INDEX pl_bc ON pl(b, c)
+CREATE INDEX pl_c ON pl(c)
+CREATE TABLE pm(x INTEGER PRIMARY KEY, y INT, z INT)
+CREATE INDEX pm_y ON pm(y)
+WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<600)
+    INSERT INTO pl SELECT i%50, i%7, i%97, i, 'e'||i FROM n
+INSERT INTO pm SELECT d, a, c FROM pl WHERE d<80
+SELECT e FROM pl WHERE a IN (1,2,3,4,5,6,7,8) AND b=3
+SELECT e FROM pl WHERE a=4 AND b IN (1,2,3)
+SELECT e FROM pl WHERE a IN (1,2) AND c IN (3,4,5,6,7,8,9,10,11,12,13,14)
+SELECT e FROM pl WHERE b=1 AND c>90 ORDER BY a
+SELECT e FROM pl WHERE a=1 OR c=2 ORDER BY d
+SELECT count(*) FROM pl WHERE b IN (SELECT y FROM pm WHERE z<10) AND c=5
+SELECT count(*) FROM pl, pm WHERE pl.a=pm.y AND pm.z=7
+SELECT count(*) FROM pm, pl WHERE pl.d=pm.x AND pl.b=2
+SELECT pl.a, count(*) FROM pl JOIN pm ON pl.c=pm.z WHERE pm.y IN (1,2,3) GROUP BY pl.a
+SELECT e FROM pl WHERE (a,d) IN (VALUES(1,1),(2,2))
+SELECT e FROM pl WHERE a BETWEEN 3 AND 4 AND likely(b=1)
+SELECT min(d), max(d) FROM pl WHERE a=7
+SELECT DISTINCT b FROM pl ORDER BY b DESC
+SELECT a FROM pl WHERE e LIKE 'e1%' LIMIT 3
+ANALYZE
+SELECT e FROM pl WHERE a IN (1,2,3,4,5,6,7,8) AND b=3
+SELECT e FROM pl WHERE a=4 AND b IN (1,2,3)
+SELECT e FROM pl WHERE a IN (1,2) AND c IN (3,4,5,6,7,8,9,10,11,12,13,14)
+SELECT e FROM pl WHERE b=1 AND c>90 ORDER BY a
+SELECT e FROM pl WHERE a=1 OR c=2 ORDER BY d
+SELECT count(*) FROM pl WHERE b IN (SELECT y FROM pm WHERE z<10) AND c=5
+SELECT count(*) FROM pl, pm WHERE pl.a=pm.y AND pm.z=7
+SELECT count(*) FROM pm, pl WHERE pl.d=pm.x AND pl.b=2
+SELECT pl.a, count(*) FROM pl JOIN pm ON pl.c=pm.z WHERE pm.y IN (1,2,3) GROUP BY pl.a
+SELECT e FROM pl WHERE (a,d) IN (VALUES(1,1),(2,2))
+SELECT e FROM pl WHERE a BETWEEN 3 AND 4 AND likely(b=1)
+SELECT min(d), max(d) FROM pl WHERE a=7
+SELECT DISTINCT b FROM pl ORDER BY b DESC
+SELECT a FROM pl WHERE e LIKE 'e1%' LIMIT 3
 
 -- ---------------------------------------------------------------- analyze, reindex, drop, vacuum
 ANALYZE

@@ -32,6 +32,20 @@ P, I, L64 = C.c_void_p, C.c_int, C.c_longlong
 
 MUTATIONS = {
     # name: (file, text in the translation, what it becomes[, how often it is there])
+    'offset': ('select.HC', 'sqlite3VdbeAddOp3(v,OP_IfPos,iOffset,iContinue,1);',
+               'sqlite3VdbeAddOp3(v,OP_IfPos,iOffset,iContinue,2);'),
+    'avg': ('func.HC', 'r/ToF64(p->cnt)', 'r/ToF64(p->cnt+1)'),
+    'cost': ('where.HC', 'pNew->nOut += nInMul + nIn;', 'pNew->nOut += nInMul;'),
+    'reverse': ('wherecode.HC', 'bRev = (pWInfo->revMask >> iLevel) & 1;', 'bRev = 0;'),
+    'replace': ('insert.HC', 'if (onError == OE_Replace && onError != (overrideError | 0) && pTab->pIndex) {',
+                'if (onError == OE_Fail && onError != (overrideError | 0) && pTab->pIndex) {'),
+    'unary': ('parse.HC', '(SQTK_UPLUS - SQTK_PLUS)', '(SQTK_UPLUS - SQTK_PLUS + 1)'),
+    'fkcount': ('fkey.HC', 'sqlite3VdbeAddOp2(v,OP_FkCounter,pFKey->isDeferred,nIncr);',
+                'sqlite3VdbeAddOp2(v,OP_FkCounter,pFKey->isDeferred,0);', 2),
+    # these three are for the groups tasks and left
+    'fpu': ('Api.HC', 'return SqFpuEnter;', 'return Fstcw;'),
+    'lock': ('Api.HC', 'while (sq_api_depth && ', 'while (FALSE && '),
+    'guard': ('Runtime.HC', 'sp-base<SQ_STACK_MARGIN', 'sp-base<0'),
 }
 
 
@@ -916,6 +930,32 @@ def group_left(run):
     run.fail += host_check({DB: os.path.join(run.here, 'out-F.db')})
 
 
+# ---------------------------------------------------------------- tasks (runtime/Api.HC)
+
+def group_tasks(run):
+    here, fail = run.here, run.fail
+    ops = os.path.join(here, 'Ops.TXT')
+    open(ops, 'w').write('\n')
+    got_file = os.path.join(here, 'Test.TXT')
+    dbs = ['Task0.db', 'Task1.db', 'Task2.db']
+    name = 's13-' + run.tag[:28]
+    if not S.vm(name, run.base, os.path.join(HERE, 'Tasks.HC'), inputs=[(ops, '/Temp/Ops.TXT')],
+                outputs=[('/Temp/Test.TXT', got_file)]
+                + [('/Temp/' + d, os.path.join(here, d)) for d in dbs], seconds=run.a.seconds):
+        fail.append('the VM run failed')
+    if not os.path.exists(got_file):
+        print(S.vm_log(name)[-3000:])
+        fail.append('no results')
+        return
+    got = open(got_file).read().split('\n')
+    print('\n'.join(got))
+    if 'END' not in got or not any(x == '# bad 0 overlaps 0' for x in got):
+        fail.append('wrong answers')
+    fail += [x for x in got if x.startswith('FAIL')]
+    fail += host_check({d: os.path.join(here, d) for d in dbs
+                        if os.path.exists(os.path.join(here, d))})
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('group', choices=sorted(GROUPS))
@@ -950,7 +990,7 @@ def main():
     sys.exit(1 if run.fail else 0)
 
 
-GROUPS = {'sql': group_sql, 'random': group_random, 'deep': group_deep, 'host': group_host, 'left': group_left}
+GROUPS = {'sql': group_sql, 'random': group_random, 'deep': group_deep, 'host': group_host, 'left': group_left, 'tasks': group_tasks}
 
 if __name__ == '__main__':
     main()
