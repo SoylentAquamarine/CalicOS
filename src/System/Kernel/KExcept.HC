@@ -20,6 +20,17 @@ _TAKE_EXCEPT::
 	XOR	RAX,RAX
 	MOV	RAX,FS:U64 CTask.last_except[RAX]
 	MOV	RSP,U64 CExcept.rsp[RAX]
+//throw() has used these since the catch came back. A function with a try keeps no variables in
+  //registers, but the ones that called it do.
+	MOV	RBP,U64 CExcept.rbp[RAX]
+	MOV	RSI,U64 CExcept.rsi[RAX]
+	MOV	RDI,U64 CExcept.rdi[RAX]
+	MOV	R10,U64 CExcept.r10[RAX]
+	MOV	R11,U64 CExcept.r11[RAX]
+	MOV	R12,U64 CExcept.r12[RAX]
+	MOV	R13,U64 CExcept.r13[RAX]
+	MOV	R14,U64 CExcept.r14[RAX]
+	MOV	R15,U64 CExcept.r15[RAX]
 	JMP	U64 CExcept.hndlr_untry[RAX]
 
 _SAVE_EXCEPT_REGS::
@@ -89,6 +100,11 @@ U0 throw(I64 ch=0,Bool no_log=FALSE)
   CExcept *tmpt=Fs->last_except;
   Bool was_raw;
   I64 i;
+  //In memory: the option above doesn't keep the compiler from using registers, and a catch comes
+  //back with others in them
+  I64 noreg old_ch=Fs->except_ch,noreg old_catch=Fs->catch_except;
+  U8 *old_callers[TASK_EXCEPT_CALLERS];
+  MemCpy(old_callers,Fs->except_callers,sizeof(U8 *)*TASK_EXCEPT_CALLERS);
   Fs->except_ch=ch;
   for (i=0;i<TASK_EXCEPT_CALLERS;i++)
     Fs->except_callers[i]=Caller(i+1);
@@ -108,11 +124,21 @@ U0 throw(I64 ch=0,Bool no_log=FALSE)
       Free(tmpt);
       goto th_next;
     }
-    tmpt->busy=TRUE;
-    TestExcept;
-    if (Fs->catch_except)
+    tmpt->busy=GetRBP;
+    TestExcept;		//Comes back with the catch's RBP
+    SetRBP(Fs->last_except->busy);	//This throw's own: the catch may have had one inside
+    if (Fs->catch_except) {
+      //Taken by a try inside a catch: that catch goes on with its own exception
+      tmpt=Fs->last_except->last;
+      while (tmpt!=&Fs->next_except && !tmpt->busy)
+	tmpt=tmpt->last;
+      if (tmpt!=&Fs->next_except) {
+	Fs->except_ch=old_ch;
+	Fs->catch_except=old_catch;
+	MemCpy(Fs->except_callers,old_callers,sizeof(U8 *)*TASK_EXCEPT_CALLERS);
+      }
       TakeExcept;
-    SetRBP(Fs->except_rbp);
+    }
     tmpt=Fs->last_except;
     QueRem(tmpt);
     Free(tmpt);

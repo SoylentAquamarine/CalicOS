@@ -8,21 +8,25 @@ U0 SysBadMAlloc(I64 *ptr)
   Panic("Bad MAlloc:",ptr);
 }
 
-U8 *MemPagAlloc(I64 pags,CBlkPool *bp=NULL)
+U8 *MemPagAlloc(I64 pags,CBlkPool *bp=NULL,I64 keep=0)
 {/*Alloc pags from BlkPool. Don't link to task.
 (Linking to a task means they will be freed when the task dies.)
 It might give you more than you asked for.
+keep: this many bytes must stay free in the pool, or there is nothing.
 
 Return: NULL if out of memory.
 */
   CMemBlk *res=NULL,*m;
-  I64 i,j;
+  I64 i,j,room;
   if (!bp) bp=sys_code_bp;
+  if (pags<0 || pags>bp->alloced_u8s>>MEM_PAG_BITS) return NULL;
   PUSHFD
   CLI
   while (LBts(&bp->locked_flags,BPlf_LOCKED))
     PAUSE
+  room=(bp->alloced_u8s-bp->used_u8s-keep)>>MEM_PAG_BITS;	//With the lock: another CPU takes some too
   if (pags<MEM_FREE_PAG_HASH_SIZE) {
+    if (keep && pags>room) goto at_none;
     if (res=bp->free_pag_hash[pags]) {
       bp->free_pag_hash[pags]=res->next;
       goto at_done;
@@ -37,7 +41,8 @@ Return: NULL if out of memory.
     pags-=MEM_EXTRA_HASH2_PAGS;
     i=Bsr(pags)+1;
     pags=1<<i+MEM_EXTRA_HASH2_PAGS;
-    if (res=bp->free_pag_hash2[i]) {
+    if (keep && pags>room) goto at_none;	//What is really taken, after rounding up
+    if ((res=bp->free_pag_hash2[i]) && (!keep || res->pags<=room)) {
       bp->free_pag_hash2[i]=res->next;
       goto at_done;
     }
@@ -64,10 +69,16 @@ at_again:
       for (j=pags+1;j<MEM_FREE_PAG_HASH_SIZE;j++)
 	if (res=bp->free_pag_hash[j]) {
 	  bp->free_pag_hash[j]=res->next;
-	  res->next=NULL;
-	  m->next=res;
-	  goto at_again;
+	  //The rest is a small block again, not one more to pass in the list above
+	  i=j-pags;
+	  res->pags=i;
+	  res->next=bp->free_pag_hash[i];
+	  bp->free_pag_hash[i]=res;
+	  res(U8 *)+=i<<MEM_PAG_BITS;
+	  res->pags=pags;
+	  goto at_done;
 	}
+at_none:
       pags=0;
       res=NULL; //Out of memory
       goto at_done2;
@@ -135,10 +146,9 @@ Return: NULL if out of memory.
   CMemUnused *uum,**_uum,**_ptr;
 //The last 1/256 is for Adam: once a program had taken every byte, the next thing the system
   //itself needed was an exception nobody caught, and everything stopped.
-  if (hc->mem_task!=adam_task &&
-	hc->bp->alloced_u8s-hc->bp->used_u8s-pags<<MEM_PAG_BITS<hc->bp->alloced_u8s>>8)
-    return NULL;
-  if (res=MemPagAlloc(pags,hc->bp)) {
+  cnt=0;
+  if (hc->mem_task!=adam_task) cnt=hc->bp->alloced_u8s>>8;
+  if (res=MemPagAlloc(pags,hc->bp,cnt)) {
     QueIns(res,hc->last_mem_blk);
     res->mb_signature=MBS_USED_SIGNATURE_VAL;
     hc->alloced_u8s+=res->pags<<MEM_PAG_BITS;

@@ -3184,7 +3184,7 @@ class CExcept
   CExcept *next,*last;
   I64	hndlr_catch,hndlr_untry,
 	rsp,rbp,rflags,rsi,rdi,r10,r11,r12,r13,r14,r15,
-	busy;			//Its catch is running
+	busy;			//Not 0 while its catch runs: RBP of the throw() that called it
 };
 
 class CFPU
