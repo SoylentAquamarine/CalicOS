@@ -4073,6 +4073,15 @@ public class CInsReg
 #define R3P_LOAD	1	//Compile one and put it behind the program: where its statements start, 0 if it's no use
 #define R3P_FUN		2	//Where a function or variable of the last one is, or 0
 #define R3_PARTS_MAX	64	//In one run
+#define R3S_SOUND	0x100F	//(what,a,b): its one sound stream. Ring3/Stream.HC
+#define R3O_OPEN	0	//(frames that fit)
+#define R3O_PUT		1	//(samples,frames): how many fitted
+#define R3O_STATE	2	//(CR3Sound *)
+#define R3O_FLUSH	3
+#define R3O_PAUSE	4	//(on)
+#define R3O_LAST	5	//(on): running empty is the end, not a gap
+#define R3O_VOL		6	//(0-256)
+#define R3O_CLOSE	7
 #define R3S_FILE	0x100A	//(what,name,CR3File *): the files in the program's own folder
 #define R3F_FIND	0	//TRUE or FALSE, and its size, date and attributes
 #define R3F_READ	1	//At most size bytes to buf; gives how many
@@ -4124,6 +4133,12 @@ public class CR3Net	//R3S_NET
 {
   U8	*buf;
   I64	size,ms,num,port;
+};
+
+public class CR3Sound	//R3S_SOUND
+{
+  I64	in,out,size,gaps;	//Frames, see CSoundStream
+  Bool	here,card,pad[6];	//here: it still has its place in the mixer
 };
 
 public class CR3File	//R3S_FILE

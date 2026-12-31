@@ -336,6 +336,7 @@ U0 DocBottom(CDoc *doc=NULL)
 }
 #include "::/System/Ring3/AskLib"
 #include "::/System/Ring3/NetLib"
+#include "::/System/Ring3/SoundLib"
 #include "::/System/Adam/Ctrls/CtrlsBttn"
 ;
 

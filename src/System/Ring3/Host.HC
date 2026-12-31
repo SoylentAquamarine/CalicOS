@@ -1054,6 +1054,7 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
   CR3Win *w=p->win;
   U8 st[64],*title,*name;
   I64 res,once,x,y;
+  I64 (*fs)(CR3Proc *p,I64 what,I64 a,I64 b);
   switch (f[0]) {
     case 1:
       if (f[3]!=1 && f[3]!=2) return R3_EBADF;
@@ -1072,6 +1073,9 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return R3Pick(p,f[3],f[2],f[1]);
     case R3S_NET:
       return R3Net(p,f[3],f[2]);
+    case R3S_SOUND:	//In Stream.HC, which needs the drivers
+      if (!(fs=R3Fun("R3Sound"))) return R3_ENOSYS;
+      return (*fs)(p,f[3],f[2],f[1]);
     case R3S_PART:
       return R3Part(p,f[3],f[2],f[1]);
     case R3S_FILE:
@@ -1201,6 +1205,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
   CR3Proc *p=NULL;
   CR3Win *w;
   U0 (*old_draw)(CTask *task,CDC *dc);
+  U0 (*fe)(CTask *task);
   U8 *regs=NULL;
   CCmpNote *notes=NULL;
   I64 res=R3_FAULTED;
@@ -1241,6 +1246,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
     SettingsPop;
     if (w->sound) Snd;
     R3NetEnd(Fs);
+    if (fe=R3Fun("R3SoundEnd")) (*fe)(Fs);
     ProgHelp;
     if (p->out_len) {
       StrUtil(p->out,SUF_REM_TRAILING);

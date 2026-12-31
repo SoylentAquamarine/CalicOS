@@ -889,6 +889,8 @@
   "System/Ring3/R3Test.HC": {"what": "Tests how programs run with restricted privileges"},
   "System/Ring3/ShellLib.HC": {"what": "Lets the ring 3 command line look at your files and folders"},
   "System/Ring3/ShellLoop.HC": {"what": "Runs each line you type in the ring 3 command line"},
+  "System/Ring3/SoundLib.HC": {"what": "Gives programs in ring 3 sound that is made while it plays"},
+  "System/Ring3/Stream.HC": {"what": "Plays the sound that a program in ring 3 makes"},
   "System/Ring3/TaskLib.HC": {"what": "Lets a program in ring 3 do several things at once"},
   "System/Ring3/TaskMgr.HC": {"what": "Lists running tasks and lets you end them"},
   "System/Settings/Basics.HC": {"what": "Provides everyday settings including mouse preferences"},

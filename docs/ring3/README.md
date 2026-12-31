@@ -183,6 +183,26 @@ looks only in the last one.
 **Limits:** 64 in one run, 1 MB for a source, 8 MB for all those beside the program. A part stays until the program ends, and then
 everything of it goes. The code is `Parts.HC`, the test `tools/tests/parts_vm.py`.
 
+### Sound that is made while it plays
+
+Music and film hand over their sound in pieces, with the functions the system has too:
+
+```
+CSoundStream *t=SoundStreamNew;         NULL: too many programs are playing
+SoundPut(t,samples,frames);             how many fitted. 16-bit, left and right, 44100 a second
+SoundRoom(t)  SoundGet(t)               how much fits now; t->in and t->out brought up to date
+SoundFlush(t)  SoundPause(t,TRUE)  SoundVol(t,0-256)  SoundLast(t)
+SoundStreamDel(t);
+```
+
+- Nobody is asked, as for beeps. One stream for a program, so there is no number that could be another program's. A new one ends the old one
+- Four at a time for all programs. The mixer has eight places, and the other four stay for the system
+- The samples are copied into the system's memory, up to 1.5 seconds. Only that is played
+- When the program ends, the stream goes. When its task is ended from outside, the mixer notices it with the next block and is silent. The memory
+  (at most 1 MB for all four) is given back when the next program opens a stream or ends
+
+The code is `Stream.HC` and `SoundLib.HC`, the test `tools/tests/ring3_sound_vm.py`.
+
 Each program has its own name for what it keeps (`R3ProgName`), also for saved settings: those are compiled into it, so a shared file
 would let one program put code into another that is allowed more.
 
