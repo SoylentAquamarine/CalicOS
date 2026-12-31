@@ -94,6 +94,8 @@ def main():
     sv.tagged(Path(args[0]).resolve(), raw)
     c = f"{raw}@@{sv.C*512}"
     sv.run("mmd", "-i", c, "::/Home/R3")
+    sv.run("mmd", "-i", c, "::/etc/ssh", ok=False)       # Files.HC tries to read it
+    sv.run("mcopy", "-o", "-i", c, "-", "::/etc/ssh/UserKey.TXT", data=b"SECRET")
     for n in CASES:
         sv.run("mcopy", "-o", "-i", c, str(ROOT / f"tools/tests/ring3/{n}.HC"), "::/Home/R3/")
     if "--lib" in sys.argv:

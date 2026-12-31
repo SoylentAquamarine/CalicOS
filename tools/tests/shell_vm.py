@@ -79,6 +79,7 @@ LINES = [
     ('Cd("~");', "=1"),
     ('Type("::/etc/secret.TXT");', "can use here"),
     ('Type("C:/Home/../ETC/secret.TXT");', "can use here"),
+    ('Type("C:/etc/ssh/UserKey.TXT");', "can use here"),
     ('Type("Docs/ssh/Keys.HC");', "can use here"),
     ('Type("Q:/x");', "can use here"),
     ('Cd("::/etc");', "=0"),
@@ -187,6 +188,8 @@ def main():
     put("Home/Docs/Part.HC", b"I64 PartFun()\n{\n  return 31;\n}\n")
     put("Home/Docs/ssh/Keys.HC", b"SECRET")
     put("etc/secret.TXT", b"SECRET")
+    sv.run("mmd", "-i", c, "::/etc/ssh", ok=False)
+    put("etc/ssh/UserKey.TXT", b"SECRET")
     put("etc/Secret.HC", b"SECRET")
     put("Home/G.HC", GUEST.replace("NN", str(len(LINES))).replace("  Bool old;\n", "").encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))

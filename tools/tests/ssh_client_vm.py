@@ -1,0 +1,649 @@
+#!/usr/bin/env python3
+"""The SSH client in QEMU: python3 -B tools/tests/ssh_client_vm.py IMAGE [--inject] [--only PART,...] [--weak]
+
+Two servers on this computer's loopback: a real OpenSSH with keys made for this run (build/ssh_client), and
+ssh_bad_server.py, which breaks the rules in many ways. The system's sshd and ~/.ssh are not used.
+The screen is compared with tmux, which reads the same bytes. Parts: key, bad, run, copy, screen, term, end.
+--inject: put this worktree's SSH files into the copy of the image. --weak: a processor without RDRAND.
+"""
+import argparse
+import getpass
+import random
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools.tests import ssh_bad_server as bad  # noqa: E402
+from tools.tests.ssh_guest import Guest  # noqa: E402
+
+DUMP = r'''
+U8 *VtDump(CVt *v)
+{//The screen as text. Letters as in our font, pictures of our own as "?"
+  I64 x,y,c;
+  U8 *res,*d;
+  if (!v) return StrNew("no screen");
+  d=res=MAlloc((v->cols+1)*v->rows+1);
+  for (y=0;y<v->rows;y++) {
+    for (x=0;x<v->cols;x++) {
+      c=VtGet(v,x,y)&0xFFF;
+      if (c>255 || c<32) c='?';
+      *d++=c;
+    }
+    *d++='\n';
+  }
+  *d=0;
+  return res;
+}
+CVt *VtTest(U8 *file,I64 cols,I64 rows)
+{
+  I64 n;
+  U8 *b=FileRead(file,&n);
+  CVt *v=VtNew(cols,rows,TRUE);
+  VtFeed(v,b,n);
+  VtPaint(v);
+  Free(b);
+  return v;
+}
+'''
+
+
+class Tests:
+    def __init__(self, args):
+        self.folder = ROOT / "build/ssh_client"
+        shutil.rmtree(self.folder, ignore_errors=True)
+        self.folder.mkdir(parents=True)
+        self.failed = 0
+        self.bad = bad.Server()
+        self.sshd_start()
+        self.streams = self.screens_make()
+        extra = [(f"Home/V{i}.BIN", data) for i, (_, data, _, _, _) in enumerate(self.streams)]
+        self.big = random.Random(5).randbytes(700001)
+        extra.append(("Home/Big.BIN", self.big))
+        t = time.time()
+        self.g = Guest(args.image.resolve(), self.folder, args.inject, "qemu64" if args.weak else "host", extra)
+        print(f"the guest is ready after {time.time()-t:.0f} s")
+        self.weak = args.weak
+        self.claude = shutil.which("claude") if args.claude else None
+        self.me = f"{getpass.getuser()}@10.0.2.2:{self.port}"
+        self.them = f"guest@10.0.2.2:{self.bad.port}"
+        self.g.ask(DUMP)
+        self.rules = self.g.num("fw.rule_num")
+
+    def say(self, ok, what, more=""):
+        self.failed += not ok
+        print("ok  " if ok else "FAIL", what, ("" if ok else str(more)[-700:]), flush=True)
+
+    # ---- the servers
+
+    def sshd_start(self, more=""):
+        d = self.folder / "sshd"
+        d.mkdir(exist_ok=True)
+        d.chmod(0o700)
+        if not (d / "host").exists():
+            subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", d / "host"], check=True)
+            (d / "authorized").touch(0o600)
+            import socket
+            with socket.create_server(("127.0.0.1", 0)) as s:
+                self.port = s.getsockname()[1]
+        (d / "conf").write_text(
+            f"{more}\nListenAddress 127.0.0.1\nHostKey {d}/host\nAuthorizedKeysFile {d}/authorized\nPidFile {d}/pid\n"
+            "UsePAM no\nStrictModes no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n"
+            f"AllowUsers {getpass.getuser()}\nLogLevel VERBOSE\n")
+        self.sshd = subprocess.Popen(["/usr/bin/sshd", "-f", d / "conf", "-D", "-e", "-p", str(self.port)],
+                                     stderr=(d / "log").open("ab"))
+        time.sleep(0.5)
+
+    def sshd_again(self, more=""):
+        self.sshd.terminate()
+        self.sshd.wait()
+        self.sshd_start(more)
+
+    # ---- help
+
+    def press(self, *keys, after=1.0):
+        """Keys pressed while the window's task is busy."""
+        def go():
+            for k in keys:
+                time.sleep(after)
+                self.g.key(k)
+        threading.Thread(target=go, daemon=True).start()
+
+    def run(self, who, command, seconds=60):
+        command = command.replace("\\", "\\\\").replace('"', '\\"').replace("$", "$$")
+        return self.g.do(f'"code %d\\n",SshRun("{who}","{command}");', seconds)
+
+    def forget(self):
+        self.g.do(f'SshForget("10.0.2.2:{self.bad.port}");')
+
+    def clean(self, what):
+        """Nothing of a connection may stay."""
+        got = self.g.ask('rb=MStrPrint("%d %d",fw.rule_num,sshc_all!=NULL);')
+        self.say(got == f"{self.rules} 0", f"{what}: the firewall's rule is gone, and the connection", got)
+
+    # ---- the parts
+
+    def part_key(self):
+        if self.weak:
+            o = self.run(self.me, "ls")
+            self.say("Make your key first" in o, "a poor generator and no key: no connection", o)
+        self.press("n")
+        o = self.g.do("SshMyKey;")
+        self.say("Make one" in o and "ssh-ed25519" not in o, "a no makes no key", o)
+        self.press("y")
+        if self.weak:
+            threading.Timer(3, lambda: self.g.key(*("asdfjklg"*9), pause=0.06)).start()
+        o = self.g.do("SshMyKey;")
+        m = re.search(r"ssh-ed25519 (\S{68}) calicos", o)
+        self.say(bool(m), "a yes makes a key", o)
+        self.say(("60 letters" in o) == self.weak, "typing is asked for only without RDRAND", o)
+        self.line = m.group(0)
+        (self.folder / "pub").write_text(self.line + "\n")
+        r = subprocess.run(["ssh-keygen", "-lf", self.folder / "pub"], capture_output=True, text=True)
+        self.say(r.stdout.split()[1] in o, "OpenSSH reads the key and has the same fingerprint", r)
+        self.say(self.line in self.g.do("SshMyKey;"), "it stays the same key")
+
+    def part_first(self):
+        """The first visit, a no, a yes, and a key that isn't known there"""
+        fp = subprocess.run(["ssh-keygen", "-lf", self.folder / "sshd/host.pub"], capture_output=True, text=True)
+        self.press("n")
+        o = self.run(self.me, "echo one")
+        self.say(fp.stdout.split()[1] in o, "the first visit shows the right fingerprint", o)
+        self.say("Not connected" in o and "code -1" in o, "a no: no connection", o)
+        self.press("y")
+        o = self.run(self.me, "echo one")
+        self.say("doesn't let" in o and "code -1" in o, "a key that isn't known there is refused, and told so", o)
+        (self.folder / "sshd/authorized").write_text(self.line + "\n")
+        o = self.run(self.me, "echo one")
+        self.say("one\n" in o and "code 0" in o and "first visit" not in o, "then it logs in, without asking again", o)
+        self.clean("after a login")
+
+    def part_run(self):
+        o = self.run(self.me, "echo out; echo err >&2; exit 7")
+        self.say("out\n" in o and "err\n" in o and "code 7" in o, "both outputs and the exit code", o)
+        o = self.run(self.me, "echo 'costs $5'; printf '\\033[31mred\\033[0m \\342\\224\\200\\n'")
+        self.say("costs $$5" in o and "red \xc4" in o, "a dollar sign, colours left out, a line drawn", o)
+        t = time.time()
+        o = self.run(self.me, "seq 60000 | tail -n 20000 | tail -c 60000")
+        self.say("60000\n" in o and "code 0" in o, f"60 KB of text in {time.time()-t:.1f} s", o[-300:])
+        o = self.run(self.me, "kill -9 $$")
+        self.say("signal KILL" in o, "a program that is killed", o)
+        o = self.run("nobody2@10.0.2.2:%d" % self.port, "ls")
+        self.say("doesn't let nobody2 in" in o, "another user is refused", o)
+        for who, want in (("a b@x", "Write it"), ("-x@y", "Write it"), ("a@b:0", "Write it"), ("a@b:99999", "Write it"),
+                          ("a@", "Write it"), ("a@b$$c", "Write it"), ("a@10.0.2.2:1", "port 1:"),
+                          ("a@nowhere.invalid", "can't be found")):
+            o = self.run(who, "ls")
+            self.say(want in o and "code -1" in o, f"the address {who}", o)
+        self.clean("after wrong addresses")
+        self.sshd_again("RekeyLimit 200K\nLogLevel DEBUG1")
+        t = time.time()
+        o = self.run(self.me, "head -c 3000000 /dev/zero | tr '\\0' x | fold -w 100 | md5sum; seq 200000 | tail -c 900000", 120)
+        n = (self.folder / "sshd/log").read_text().count("rekeying")
+        self.say("200000\n" in o and "code 0" in o and n > 3, f"new keys every 200 KB, 900 KB of text in {time.time()-t:.1f} s ({n} lines about it in its log)",
+                 o[-300:])
+        self.sshd_again()
+        # Ctrl-Alt-C
+        self.press("ctrl-alt-c", after=3)
+        t = time.time()
+        o = self.run(self.me, "sleep 50")
+        self.say("Stopped." in o and time.time() - t < 20, "Ctrl-Alt-C stops waiting", o)
+        self.clean("after Ctrl-Alt-C")
+        # the rules are read again
+        threading.Timer(3, lambda: self.g.ask("FwLoad;")).start()
+        o = self.run(self.me, "sleep 50")
+        self.say("rules were read again" in o, "FwLoad in between ends the connection, with the reason", o)
+        # another host key
+        d = self.folder / "sshd"
+        (d / "host").rename(d / "host.old")
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", d / "host"], check=True, input=b"y\n",
+                       stdout=subprocess.DEVNULL)
+        self.sshd_again()
+        o = self.run(self.me, "echo reached")
+        self.say("CHANGED" in o and "STOP" in o and "reached\n" not in o and "code -1" in o,
+                 "a changed host key: refused, and said clearly", o)
+        (d / "host").unlink()
+        (d / "host.old").rename(d / "host")
+        self.sshd_again()
+        self.say("reached\n" in self.run(self.me, "echo reached"), "the old key again: it works again")
+        self.g.do('U8 *kh=FileRead("::/etc/ssh/KnownHosts.TXT");FileWrite("::/Home/Kh.TXT",kh,StrLen(kh));'
+                  f'kh[StrLen("[10.0.2.2]:{self.port} ssh-ed25519 ")+5]=\' \';kh[StrLen(kh)-3]=0;'
+                  'FileWrite("::/etc/ssh/KnownHosts.TXT",kh,StrLen(kh));')
+        o = self.run(self.me, "echo reached")
+        self.say("list of known computers is damaged" in o and "reached\n" not in o, "a damaged list: refused", o)
+        self.g.do('Copy("::/Home/Kh.TXT","::/etc/ssh/KnownHosts.TXT");')
+
+    def part_bad(self):
+        b = self.bad
+        b.fault = "good"
+        self.press("y")
+        o = self.run(self.them, "test")
+        self.say("answer to test" in o and "code 5" in o, "the test's own server, when it is good", o + str(b.error))
+        self.say(b.last.key_ok, "the client's signature is right")
+        for name, want in bad.FAULTS:
+            b.fault = name
+            t = time.time()
+            o = self.run(self.them, "test", 120)
+            self.say(want in o and "code -1" in o and time.time() - t < 45, f"{name}: refused in {time.time()-t:.1f} s",
+                     o[-400:] + str(b.error))
+        self.clean("after all of them")
+        for name in ("silence", "a packet that stops halfway"):
+            b.fault = name
+            t = time.time()
+            o = self.run(self.them, "test", 120)
+            self.say("stopped in the middle" in o and "code -1" in o, f"{name}: given up after {time.time()-t:.0f} s", o)
+        b.fault = "a window past 32 bits"
+        o = self.run(self.them, "test")
+        self.say("still here" in o and "code 0" in o, "a window past 32 bits is cut", o)
+        b.fault = "new keys often"
+        o = self.run(self.them, "test")
+        self.say(all(f"part {i}\n" in o for i in range(12)) and "code 0" in o, "new keys 12 times", o)
+        for name in ("commands for the document", "a banner with commands", "hangs up with commands"):
+            b.fault = name
+            o = self.run(self.them, "test")
+            if name == "commands for the document":
+                self.say("$$WW,FileWrite" in o and "$$5 %s %d %n" in o and "code 3" in o, "commands are shown as text", o)
+        self.say(self.g.num('FileFind("::/Home/EVIL.TXT")!=0') == 0, "and nothing of it was run")
+        for name, want in (("a file without a size", "no size"), ("a file of 99 GB", "too large"),
+                           ("a file with more", "more than"), ("a file with less", "didn't arrive whole")):
+            b.fault = name
+            o = self.g.do(f'"got %d\\n",SshGet("{self.them}","x","C:/Home/Bad.TXT");')
+            self.say(want in o and "got 0" in o, f"{name}: refused", o)
+        self.say(self.g.num('FileFind("::/Home/Bad.TXT")!=0') == 0, "and no file was written")
+        # a password
+        b.fault = "password only"
+        words = ["wrong", "", bad.PASSWORD.decode()]
+
+        def typing():
+            for w in words:
+                time.sleep(2)
+                for c in w:
+                    self.g.key({"$": "shift-4"}.get(c) or key_of(c))
+                self.g.key("ret")
+        threading.Thread(target=typing, daemon=True).start()
+        o = self.run(self.them, "test")
+        self.say("answer to test" in o and b.last.password == bad.PASSWORD, "a password, right the third time", o)
+        self.say("wrong" not in o and "pass$" not in o, "it isn't shown", o)
+        self.say(self.g.num('StrMatch("wrong",SysLogTxt)!=0') == 0, "or logged")
+        self.press("esc", after=2)
+        o = self.run(self.them, "test")
+        self.say("Not logged in" in o, "Esc leaves the question", o)
+        b.fault = "good"
+        o = self.g.do(f'SshForget("10.0.2.2:{b.port}");SshForget("10.0.2.2:{b.port}");')
+        self.say("is forgotten" in o and "wasn't known" in o, "SshForget", o)
+        self.say(b"10.0.2.2" in self.g.ask('rb=FileRead("::/etc/ssh/KnownHosts.TXT");').encode("latin-1"),
+                 "the other computer is still known")
+
+    def part_copy(self):
+        d = self.folder / "files"
+        d.mkdir(exist_ok=True)
+        t = time.time()
+        o = self.g.do(f'"put %d\\n",SshPut("{self.me}","C:/Home/Big.BIN","{d}/it\'s big $$HOME");', 120)
+        there = d / "it's big $HOME"
+        self.say("put 1" in o and there.exists() and there.read_bytes() == self.big,
+                 f"700 KB to there in {time.time()-t:.1f} s, with an odd name", o)
+        self.say(len(list(d.iterdir())) == 1, "nothing else stays there", list(d.iterdir()))
+        there.write_bytes(self.big[::-1])
+        there.chmod(0o750)
+        t = time.time()
+        o = self.g.do(f'"get %d\\n",SshGet("{self.me}","{d}/it\'s big $$HOME","C:/Home/Back.BIN");', 120)
+        same = self.g.do('I64 cz,cy,ci,cb=0;U8 *ca=FileRead("C:/Home/Big.BIN",&cz),*cc=FileRead("C:/Home/Back.BIN",&cy);'
+                         'if (cz!=cy) cb=1; else for (ci=0;ci<cz;ci++) if (ca[ci]!=cc[cz-1-ci]) cb++;"differ %d\\n",cb;')
+        self.say("get 1" in o and "differ 0" in same, f"700 KB from there in {time.time()-t:.1f} s", o + same)
+        self.g.do(f'SshPut("{self.me}","C:/Home/Kh.TXT","{d}/it\'s big $$HOME");')
+        self.say(there.stat().st_mode & 0o777 == 0o750, "a replaced file keeps its permissions")
+        (d / "empty").touch()
+        o = self.g.do(f'"get %d\\n",SshGet("{self.me}","{d}/empty","C:/Home/Empty.BIN");')
+        self.say("get 1" in o, "an empty file", o)
+        o = self.g.do(f'"get %d\\n",SshGet("{self.me}","{d}/none","C:/Home/None.BIN");')
+        self.say("get 0" in o and "No such file" in o, "a file that isn't there", o)
+        self.press("n")
+        o = self.g.do(f'"get %d\\n",SshGet("{self.me}","{d}/empty","C:/Home/Back.BIN");')
+        self.say("Replace it" in o and "get 0" in o, "a file that is here already: a no keeps it", o)
+        o = self.g.do(f'"put %d\\n",SshPut("{self.me}","C:/Home/Big.BIN","/proc/x");')
+        self.say("put 0" in o, "a place where nothing can be written", o)
+        o = self.g.do(f'"put %d\\n",SshPut("{self.me}","C:/Home/Nothing.BIN","{d}/n");')
+        self.say("put 0" in o and "no file" in o, "no such file here", o)
+        self.clean("after copying")
+
+    # ---- the screen, compared with tmux
+
+    def screens_make(self):
+        res = [("letters, wrapping, tabs", b"abc\tdef\r\n" + b"0123456789"*17 + b"\r\nx\x08y\x07z\r\n", 80, 24, None),
+               ("lines and accents", "┌──┬──┐\r\n│é │ü │\r\n╞══╪══╡\r\n└──┴──┘ ½ ± ░▒▓█ α\r\n".encode(), 80, 24, None),
+               # Here tmux and xterm differ. These follow xterm.
+               ("the old line set", b"\x1b(0lqqk\r\nx  x\r\nmqqj\x1b(B ok\x0e\x1b)0qq\x0f\r\n", 80, 24,
+                "┌──┐\n│  │\n└──┘ ok──"),
+               ("lines are only deleted inside the scrolling part", b"a\r\nb\r\nc\r\nd\x1b[3;4r\x1b[2;1H\x1b[M\x1b[3;1H\x1b[MX",
+                80, 24, "a\nb\nX"),
+               ("after a deleted line the cursor is at the left", b"a\r\nbcd\x1b[MX", 80, 24, "a\nX"),
+               ("places counted from the scrolling part", b"\x1b[3;5r\x1b[?6h\x1b[HX\x1b[2;3HY\x1b[99;1HZ\x1b[?6l\x1b[HA", 80, 24,
+                "A\n\nX\n  Y\nZ"),
+               ("back from the last column", b"x"*80 + b"\bA\r\n" + b"y"*80 + b"\x1b[DB\r\n" + b"z"*80 + b"C", 80, 24,
+                "x"*78 + "Ax\n" + "y"*78 + "By\n" + "z"*80 + "\nC"),
+               ("letters that push others on", b"world\r\nzz\x1b[H\x1b[4hhello \x1b[1;80HAB\x1b[4l", 80, 24,
+                "hello world" + " "*68 + "A\nBzz"),
+               ("more blanks than the line has", b"abcdef\x1b[1;3H\x1b[9999@X", 80, 24, "abX")]
+        for seed in range(12):
+            res.append((f"random commands {seed}", b"".join(self.noise(seed)), 80, 24, None))
+        return res
+
+    def noise(self, seed):
+        r = random.Random(seed)
+        n = lambda m: r.choice(("", str(r.randint(0, m)), str(r.randint(0, m)), "9999"))  # noqa: E731
+        out = []
+        for _ in range(900):
+            k = r.random()
+            if k < .45:
+                out.append("".join(r.choice("abcdefgh XYZ0123") for _ in range(r.randint(1, 30))))
+            elif k < .55:
+                out.append(r.choice(("\r\n", "\n", "\r", "\b", "\t", "\x1bM", "\x1bD", "\x1bE")))
+            elif k < .65:
+                out.append(f"\x1b[{n(26)};{n(85)}H")
+            elif k < .70:
+                a = r.randint(1, 20)
+                out.append(f"\x1b[{a};{r.randint(a+1, 24)}r")
+            elif k < .72:
+                out.append("\x1b[r")
+            elif k < .75:
+                out.append(f"\x1b[{r.choice((0, 1, 31, 42, 7, 27, '38;5;120', '48;2;10;20;200', '1;4;93'))}m")
+            elif k < .77:
+                out.append(r.choice(("\x1b7", "\x1b8")))
+            elif k < .82:
+                out.append(f"\x1b[{r.choice(('', '0', '1', '2'))}{r.choice('JK')}")
+            elif k < .87:                                # tmux and xterm agree inside the scrolling part only
+                a = r.randint(1, 20)
+                b = r.randint(a+1, 24)
+                out.append(f"\x1b[{a};{b}r\x1b[{r.randint(a, b)};{r.randint(1, 80)}H\x1b[{n(12)}{r.choice('LM')}\r")
+            elif k < .89:
+                out.append(f"\x1b[{r.randint(1, 12)}@")
+            else:
+                out.append(f"\x1b[{n(12)}{r.choice('ABCDEFGdPXST')}")
+        # After a letter in the last column, tmux counts from one place further right than xterm
+        return [(f"\x1b[{r.randint(1, 80)}G" if part[-1] in "\bABCDEFdPX@JK" else "").encode() + part.encode() for part in out]
+
+    def tmux(self, data, cols, rows):
+        """The same bytes on tmux's screen, as text."""
+        f = self.folder / "stream"
+        f.write_bytes(data)
+        t = ["tmux", "-L", "calicos-test", "-f", "/dev/null"]
+        subprocess.run([*t, "-u", "new-session", "-d", "-x", str(cols), "-y", str(rows),
+                        f"stty raw -echo; cat '{f}'; printf '\\033]2;finished\\007'; sleep 100"], check=True)
+        try:
+            subprocess.run([*t, "set", "-g", "status", "off"], check=True)
+            for _ in range(100):
+                time.sleep(.05)
+                title = subprocess.run([*t, "display", "-p", "#{pane_title} #{pane_width}x#{pane_height}"],
+                                       capture_output=True, text=True).stdout
+                if title.startswith("finished"):
+                    break
+            return title.strip(), subprocess.run([*t, "capture-pane", "-p"], capture_output=True, text=True).stdout
+        finally:
+            subprocess.run([*t, "kill-server"], capture_output=True)
+
+    def part_screen(self):
+        for i, (name, data, cols, rows, known) in enumerate(self.streams):
+            title, want = (f"finished {cols}x{rows}", known) if known else self.tmux(data, cols, rows)
+            got = self.g.ask(f'CVt *v{i}=VtTest("::/Home/V{i}.BIN",{cols},{rows});rb=VtDump(v{i});VtDel(v{i});')
+            a = [line.rstrip() for line in got.encode("latin-1").decode("cp437").splitlines()]
+            b = [line.rstrip() for line in want.expandtabs(8).splitlines()]
+            b += [""]*(rows - len(b))
+            wrong = [(y, p, q) for y, (p, q) in enumerate(zip(a, b)) if p != q]
+            self.say(title == f"finished {cols}x{rows}" and len(a) == rows and not wrong, f"{'screen' if known else 'as in tmux'}: {name}",
+                     (title, wrong[:3]))
+        self.bad.play = lambda p: (p.data(b"\x1b[Hx" + b"\x1b[9999b\x1b[9999L\x1b[9999S"*30000),
+                                   p.data(b"\x1bcquiet"), time.sleep(3), p.end())
+        self.bad.fault = "play"
+        self.press("y")
+        self.g.order(f'"code %d\\n",Ssh("{self.them}");')
+        time.sleep(3)
+        slow, t, seen = 0, time.time(), ""
+        while time.time() - t < 60 and "quiet" not in seen:
+            t1 = time.time()
+            seen = self.screen()
+            slow = max(slow, time.time() - t1)
+            time.sleep(.1)
+        self.g.answer(0, 60)
+        self.say("quiet" in seen and slow < 2, f"90000 commands that are much work: {time.time()-t:.0f} s, the rest of "
+                 f"CalicOS waited at most {slow:.1f} s")
+        # what no program sends on purpose
+        r = random.Random(99)
+        start = [b"\x1b[", b"\x1b]", b"\x1bP", b"\x1b(", b"\x1b[?", b"\xf0", b"\xe2\x94", b"\x1b[38:2:", b"\x1b[;;;;"]
+        junk = b"".join(r.choice(start) + bytes(r.choice(b"0123456789;:?>!$ hlmrHJKLMPXSTbncu@ABCDdg\x07\x1b\x18\x9b\xff")
+                                                for _ in range(r.randint(0, 40))) for _ in range(30000))
+        self.bad.play = lambda p: (p.data(junk), p.data(b"\x1bc\x1b[2J\x1b[Hquiet"), time.sleep(3), p.end())
+        self.bad.fault = "play"
+        self.press("y")
+        t = time.time()
+        self.g.order(f'"code %d\\n",Ssh("{self.them}");')
+        seen = ""
+        while time.time() - t < 90 and "quiet" not in seen:
+            time.sleep(1)
+            seen = self.g.ask("rb=NULL;if (sshc_all) rb=VtDump(sshc_all->vt);")
+        o = self.g.answer(0, 60)
+        self.say("quiet" in seen and "code 0" in o, f"{len(junk)>>10} KB of nonsense in {time.time()-t:.0f} s: still well",
+                 o + seen[:300])
+        self.bad.fault, self.bad.play = "good", None
+
+    # ---- the terminal
+
+    def screen(self):
+        return self.g.ask("rb=NULL;if (sshc_all) rb=VtDump(sshc_all->vt);")
+
+    def until(self, what, seconds=15):
+        t = time.time()
+        s = ""
+        while time.time() - t < seconds:
+            s = self.screen()
+            if what in s:
+                return s
+            time.sleep(.3)
+        return s
+
+    def part_term(self):
+        g = self.g
+        g.order(f'"code %d\\n",Ssh("{self.me}");')
+        self.until("$", 20)
+        self.typed("exec bash --norc --noprofile")
+        time.sleep(1)
+        self.typed("PS1='ready$ '; clear")
+        s = self.until("ready$")
+        self.say("ready$" in s, "a shell in the window", s[:300])
+        self.typed("stty size; echo $TERM; stty -a | grep -o 'erase = ..'; echo a_$((6*7))")
+        s = self.until("a_42")
+        size = g.ask('rb=MStrPrint("%d %d",sshc_all->vt->rows,sshc_all->vt->cols);')
+        self.say(f"\n{size} " in s and "xterm-256color" in s and "erase = ^?" in s, f"the window's size is told: {size}", s[:900])
+        g.shot("shell")
+        g.type("echo wrong")
+        g.key("ctrl-a", "ctrl-k")
+        self.typed("echo 'left'")
+        s = self.until("left\n")
+        g.type("echo ac")
+        g.key("left")
+        g.type("b")
+        g.key("right", "d", "backspace", "ret")
+        s = self.until("\nabc ")
+        self.say("\nabc " in s, "arrows, Backspace, Ctrl keys", s[:900])
+        self.typed("sleep 100")
+        time.sleep(1)
+        g.key("ctrl-c")
+        self.typed("echo go_$((1+1))")
+        self.say("go_2" in self.until("go_2"), "Ctrl-C stops a program there")
+        self.typed("yes")
+        time.sleep(2)
+        g.key("ctrl-c")
+        t = time.time()
+        time.sleep(1)
+        self.typed("clear; echo st_$((1+1))op")
+        self.say("st_2op" in self.until("st_2op", 20), f"Ctrl-C stops a flood of lines, seen after {time.time()-t:.0f} s")
+        # full-screen programs
+        self.typed("seq 500 > /tmp/calicos-ssh-test; less /tmp/calicos-ssh-test")
+        s = self.until("calicos-ssh-test ")
+        g.key("spc")
+        time.sleep(1)
+        g.key("shift-g")
+        s = self.until("500 ")
+        self.say("\n500 " in s and "(END)" in s, "less: Space, G", s[-400:])
+        g.key("pgup")
+        time.sleep(1)
+        s = self.screen()
+        self.say("\n500 " not in s, "less: PageUp", s[-400:])
+        g.shot("less")
+        g.key("q")
+        self.typed("top -d 1")
+        s = self.until("load average")
+        time.sleep(2)
+        g.shot("top")
+        s = self.screen()
+        self.say("load average" in s and "PID" in s and "%CPU" in s, "top", s[:300])
+        g.key("q")
+        time.sleep(.5)
+        self.typed("vim -u NONE /tmp/calicos-ssh-test")
+        self.until("500L")
+        g.key("i")
+        g.type("hello ")
+        g.key("esc")
+        time.sleep(1.2)
+        g.key("down", "down", "d", "d")
+        time.sleep(.5)
+        s = self.screen()
+        self.say("hello 1 " in s and "\n3 " not in s and "\n4 " in s, "vim: typing, Esc, arrows, dd", s[:400])
+        g.shot("vim")
+        g.type(":wq")
+        g.key("ret")
+        time.sleep(.5)
+        self.typed("clear; head -n 3 /tmp/calicos-ssh-test; rm /tmp/calicos-ssh-test")
+        s = self.until("hello 1")
+        self.say("hello 1 " in s and "\n4 " in s, "and what vim saved", s[:300])
+        self.typed("python3 -c \"import curses as c;c.wrapper(lambda s:(s.box(),s.addstr(3,3,str(s.getmaxyx())),"
+                   "[s.addstr(5,3,str(s.getch())+'  ') for i in range(4)]))\"")
+        self.until("(", 10)
+        time.sleep(1)
+        g.key("f5")
+        time.sleep(.6)
+        s1 = self.screen()
+        g.key("home")
+        time.sleep(.6)
+        s2 = self.screen()
+        self.say(" 269 " in s1 and " 262 " in s2 and s1[0] == "\xda", "curses: a frame, F5, Home", s1[:500])
+        g.shot("curses")
+        g.key("a", "a")
+        if shutil.which("htop"):
+            self.typed("htop")
+            s = self.until("F10Quit")
+            time.sleep(1.5)
+            self.say("PID" in s and "F1Help" in s, "htop", s[:900])
+            g.shot("htop")
+            g.key("f10")
+            time.sleep(.5)
+        self.typed("clear; tmux -L calicos-test2 -f /dev/null new -s calicos")
+        self.until("[calicos]")
+        g.key("ctrl-b", "shift-apostrophe")     # two halves
+        time.sleep(1.5)
+        self.typed("echo half_$((1+1))")
+        s = self.until("half_2")
+        self.say("half_2" in s and "[calicos]" in s and "\xc4"*20 in s, "tmux, in two halves", s)
+        g.shot("tmux")
+        self.typed("tmux kill-server")
+        self.until("exited")
+        if self.claude:                         # only its first screen: with no settings it can do nothing yet
+            self.typed(f"clear; cd {self.folder}/files; CLAUDE_CONFIG_DIR={self.folder}/claude {self.claude}")
+            self.until("elcome", 40)
+            time.sleep(6)
+            g.shot("claude")
+            g.key("ctrl-c", "ctrl-c", pause=.3)
+            time.sleep(3)
+            g.key("ctrl-c", "ctrl-c", pause=.3)
+            time.sleep(1)
+            print("note see claude.ppm")
+        # another size
+        self.typed("clear")
+        g.ask("CTask *tt=sshc_all->task;WinHorz(tt->win_left,tt->win_left+49,tt);WinVert(tt->win_top,tt->win_top+19,tt);")
+        time.sleep(1)
+        self.typed("clear; stty size; tput cols")
+        s = self.until("50")
+        self.say("\n10 50 " in "\n" + s, "a smaller window: the size is told again", s[:300])
+        self.typed("seq 300")
+        self.until("300 ")
+        g.key("shift-pgup")
+        time.sleep(.5)
+        self.say(g.num("sshc_all->vt->view") == 9, "Shift-PageUp looks back")
+        g.shot("back")
+        self.typed("exit")
+        o = g.answer(0, 20)
+        self.say("closed" in o and "code 0" in o, "exit ends it", o)
+        self.clean("after the terminal")
+        # hanging up
+        g.order(f'"code %d\\n",Ssh("{self.me}",TRUE);')
+        self.until("$", 20)
+        size = g.ask('rb=MStrPrint("%d %d",sshc_all->vt->rows,sshc_all->vt->cols);')
+        self.say(size == "30 80", f"without a frame: {size}", size)
+        g.shot("whole")
+        g.key("ctrl-alt-c")
+        o = g.answer(0, 20)
+        self.say("Stopped" in o and "closed" in o, "Ctrl-Alt-C hangs up", o)
+        self.clean("after hanging up")
+        g.shot("after")
+
+    def typed(self, text):
+        for c in text:
+            self.g.key(key_of(c), pause=0.03)
+        self.g.key("ret")
+        time.sleep(.3)
+
+    def part_end(self):
+        """The window is closed while connected"""
+        self.g.order(f'Ssh("{self.me}");')
+        self.until("$", 20)
+        self.g.ask("Kill(sshc_all->task,FALSE);Sleep(1500);")
+        self.clean("the window was closed")
+        self.g.shot("closed")
+        time.sleep(1)
+        log = (self.folder / "sshd/log").read_text()
+        self.say(log.count("Starting session: shell") >= 1, "the other computer saw it")
+        no_key = self.g.log()
+        self.say("CalicOS-SSH-key" not in no_key, "the log has no key")
+        self.say("Compile error" not in no_key and "xcept:" not in no_key.replace("Except:Break", ""), "no errors in the log",
+                 no_key[-600:])
+
+
+def key_of(c):
+    from tools.qtype import key
+    return {"$": "shift-4", "^": "shift-6", "@": "shift-2", "|": "shift-backslash", "~": "shift-grave_accent",
+            "`": "grave_accent", "?": "shift-slash"}.get(c) or key(c)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("image", type=Path)
+    p.add_argument("--inject", action="store_true")
+    p.add_argument("--weak", action="store_true")
+    p.add_argument("--claude", action="store_true", help="also take a picture of Claude Code's first screen")
+    p.add_argument("--only", default="run,bad,copy,screen,term,end")
+    args = p.parse_args()
+    t = Tests(args)
+    began = time.time()
+    try:
+        t.part_key()
+        t.part_first()
+        for part in args.only.split(","):
+            print("----", part)
+            getattr(t, "part_" + part)()
+    except Exception:
+        t.g.shot("trouble")
+        raise
+    finally:
+        t.g.stop()
+        t.sshd.terminate()
+        (t.folder / "disk.raw").unlink(missing_ok=True)
+    print(f"{time.time()-began:.0f} s;", f"{t.failed} failed" if t.failed else "all passed")
+    return bool(t.failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
