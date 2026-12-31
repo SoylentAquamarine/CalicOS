@@ -305,6 +305,8 @@ C:/Backups     one folder for each backup, named by its date
 
 **The root of the drive stays the same** (Steve, 31 December 2026: "It's just annoying when the root level grows and shrinks through system processes"). The system makes nothing new there while it runs: no backups, no temporary files, no logs. `Backups` is beside `System` and not in it, so an update or a repair of `System` can't damage the way back.
 
+**Hidden files and folders** (Steve, 31 December 2026). A file or folder can be marked as hidden, and then Files doesn't show it unless you ask. For what has to be in the root and is no use to look at. Hidden is only for tidiness, not for safety: it never replaces a lock or a permission, and nothing may be a secret only because it is hidden.
+
 **Nothing from another operating system on a CalicOS disk** (Steve, 31 December 2026: "We got to have a clean environment"). No `System Volume Information`, `$RECYCLE.BIN`, `Thumbs.db` or `desktop.ini` from Windows, no `.DS_Store`, `.Trashes`, `.fseventsd` or `.Spotlight-V100` from a Mac, no `lost+found` or `.Trash-1000` from Linux. The installers copy only what belongs to CalicOS.
 
 **`C:/System/...` in a path still means the system that is running,** so no program has to know which of the two it is (Steve's idea, 31 December 2026, to keep the root tidy; not built yet, see [the notes](docs/progress/NOTES.md)). `EFI` and the kernel files that the start-up code loads stay where the firmware and loaders expect them.
