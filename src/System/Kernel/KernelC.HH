@@ -470,6 +470,7 @@ public extern Bool DiskTableWrite(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt,U8 *check)
 public extern Bool DiskRead(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt=1);
 public extern U8 *DiskBus(CBlkDev *bd,U8 *model);
 public extern U8 DiskAttach(CBlkDev *bd,I64 num,I64 start,I64 size,I64 type);
+public extern U8 disk_why[80];
 public extern Bool DiskOffline(U8 l,Bool eject=FALSE);
 public extern Bool UsbMaker(I64 vendor);
 public extern U0 UsbNames();
@@ -645,6 +646,8 @@ public extern CMsStateGlbls ms;
 public extern CPad pads[PAD_MAX];
 public extern CGridGlbls ms_grid;
 public extern CMsHardStateGlbls ms_hard;
+public extern I32 *ms_rec;
+public extern I64 ms_rec_cnt;
 public extern F64 ms_pad_speed;
 extern CMsHardStateGlbls ms_hard_last;
 extern I64 ms_l_ups;

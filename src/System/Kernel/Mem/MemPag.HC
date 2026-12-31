@@ -27,6 +27,8 @@ CMemBlk *MemBlkMerge(CMemBlk *a,CMemBlk *b)
   return res;
 }
 
+I64 mem_frees[2]={1,1},mem_joins[2]={0,0};	//Below 2 GB and above: blocks given back, and how many at the last join
+
 U0 MemPagJoin(CBlkPool *bp)
 {//Free blocks that lie side by side become one. Freed blocks keep their size otherwise, and after a
 //day of small ones gigabytes could be free with no room for a large one. The pool must be locked.
@@ -84,9 +86,10 @@ keep: this many bytes must stay free in the pool, or there is nothing.
 Return: NULL if out of memory.
 */
   CMemBlk *res=NULL,*m;
-  I64 i,i0,j,room;
+  I64 i,i0,j,room,hi=0;
   Bool joined=FALSE;
   if (!bp) bp=sys_code_bp;
+  if (bp==sys_high_bp) hi=1;
   if (pags<0 || pags>bp->alloced_u8s>>MEM_PAG_BITS) return NULL;
   PUSHFD
   CLI
@@ -122,7 +125,8 @@ at_again:
     if (!(res=m->next)) {
       //A large one: join first. Out of a freed 32 MB block comes one of 16 MB, and what is left
       //of it is a little too small for the next.
-      if (pags>=MEM_FREE_PAG_HASH_SIZE && !joined) goto at_join;
+      if (pags>=MEM_FREE_PAG_HASH_SIZE && !joined && mem_joins[hi]!=mem_frees[hi] &&
+	    bp->alloced_u8s-bp->used_u8s>=pags<<MEM_PAG_BITS) goto at_join;
 //We're probably out of luck, but lets search for a
       //freed larger size block. It goes back to the list, and the loop above takes
       //what is needed off its end. The whole block for a small request once left the
@@ -151,9 +155,15 @@ at_again:
 	  goto at_done;
 	}
 at_join:
-      if (!joined && bp->alloced_u8s-bp->used_u8s>=pags<<MEM_PAG_BITS) {
+      //Not again until something was given back: it sorts all free blocks, with interrupts off
+      if (!joined && mem_joins[hi]!=mem_frees[hi] && bp->alloced_u8s-bp->used_u8s>=pags<<MEM_PAG_BITS) {
 	joined=TRUE;
+	mem_joins[hi]=mem_frees[hi];
 	MemPagJoin(bp);
+	if (pags<MEM_FREE_PAG_HASH_SIZE && (res=bp->free_pag_hash[pags])) {//Just the right size
+	  bp->free_pag_hash[pags]=res->next;
+	  goto at_done;
+	}
 	i=i0;
 	goto at_again;
       }
@@ -196,6 +206,8 @@ U0 MemPagFree(CMemBlk *m,CBlkPool *bp=NULL)
     pags=m->pags;
     m->mb_signature=MBS_UNUSED_SIGNATURE_VAL;
     bp->used_u8s-=pags<<MEM_PAG_BITS;
+    if (bp==sys_high_bp) mem_frees[1]++;
+    else mem_frees[0]++;
     if (pags<MEM_FREE_PAG_HASH_SIZE) {
       m->next=bp->free_pag_hash[pags];
       bp->free_pag_hash[pags]=m;

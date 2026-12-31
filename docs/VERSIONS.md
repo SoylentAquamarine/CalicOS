@@ -1,6 +1,6 @@
 # Version numbers
 
-Steve's rule, 31 December 2026. The version is **0.1.4** now, and the machines run build 5 of it.
+Steve's rule, 31 December 2026. The version is **0.1.4** now, and the machines run build 7 of it.
 
 | Number | Goes up when |
 |---|---|
@@ -86,6 +86,7 @@ Steve, 31 December 2026, 15:13: "For version 0.2. Let's plan 0.2 things. And let
 | 0.1.3, 99044fe (still says 0.1.0 on the screen) | 31 Dec 2026 | All twelve usual tests on this exact build: start-up 25 of 25, compiler, memory, SSH shell, UEFI, ring 3, permissions, documents, storage, two systems, 42 games, Recycle Bin: passed. Attack test: rounds 22 to 24 passed, 18 to 21 on the build before. Pointer: played-in finger movements, PS/2 and USB mouse devices | Not tested | Part. Updated over the network at 13:46 and kept after its trial: desktop, disk, network, SSH. Not yet: three restarts, storage test, mouse, keyboard, sound, games | Not tested: waits until Steve is done with it |
 | 0.1.4, 5520e5d (still says 0.1.0 on the screen) | 31 Dec 2026 | All twelve usual tests on this exact build passed: start-up 25 of 25, compiler, memory, SSH shell, UEFI, ring 3, permissions, documents, storage, the loader's 32 cases, games and programs, Recycle Bin. Attack rounds 25, 27 and 28 passed | Not tested | Part. Updated over the network at 14:49 and kept after its trial: desktop, disk, network, SSH. The loader on it is still the old one. Not yet: three restarts, storage test, mouse, keyboard, sound, games | Part. Updated over the network at 14:58 and kept after its trial: desktop, disk, network, SSH. The loader on it is still the old one. Not yet: three restarts, storage test, trackpad, keyboard, sound, games |
 | 0.1.4, build 5 (8d4e8ff; not 0.1.5 yet: the updater on the machines says 0.1.5, the screen 0.1.0) | 31 Dec 2026 | All twelve usual tests on this exact build passed, memory with 4 and 16 GB included. Attack rounds 32, 33 and 34 passed | Not tested | Part. Updated over the network and kept after its trial: desktop, disk, network, SSH. 5619 MB above 2 GB in use as a pool, the disk cache lies there. Not yet: a ring 3 program with more than 256 MB, three restarts, storage test, mouse, keyboard, sound, games | Part. The same as the HP, with 1788 MB above 2 GB. Not yet: the same list, with the trackpad |
+| 0.1.4, build 7 (db1b5cb) | 31 Dec 2026 | All twelve usual tests on this exact build passed, memory with 4 and 16 GB included, and every operator in constants for ring 3. Attack rounds 30, 41, 43, 44, 45 and 46 passed. Build 6 was never installed: it changed a file that both systems of a computer share | Not tested | Part. Updated over the network and kept after its trial: desktop, disk, network, SSH. Says its own version right. Not yet: the hardware tests | Part. Updated and kept after its trial, the same checks. Not yet: the hardware tests, the pointer with a real finger |
 
 ### What a computer has to pass
 

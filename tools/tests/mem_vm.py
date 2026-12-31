@@ -27,6 +27,37 @@ TASK = b"""U8 *big_line="I64 rn=0,ri,rj,rb=0,rend=0,*rq,*rp[8];\\n"
 	" if (!rend) {rq=rp[rn++];for (ri=0;ri<0x1000000;ri+=512) rq[ri]=&rq[ri];}}\\n"
 	"for (rj=0;rj<rn;rj++) {rq=rp[rj];for (ri=0;ri<0x1000000;ri+=512) if (rq[ri]!=&rq[ri]) rb++;}\\n"
 	"\\"R3GOT %d %d\\\\n\\",rn,rb;";
+U8 *rb_line="I64 rx=0;try MAlloc(200<<20); catch {Fs->catch_except=TRUE;rx=1;}\\n"
+	"I64 *rz=NULL;try rz=MAlloc(24<<20); catch {Fs->catch_except=TRUE;}\\n"
+	"I64 ry=0;try MAlloc(0x7FFFFFFFFFFFFFF8); catch {Fs->catch_except=TRUE;ry=1;}\\n"
+	"if (rz) {rz[0]=7;rz[0x2FFFFF]=8;}\\n\\"R3BACK %d %d %d\\\\n\\",rx,rz!=NULL,ry;";
+I64 DocNum(CTask *t,U8 *word,I64 *b=NULL,I64 *c=NULL)
+{//The numbers after the last "word" in a task's window, -1: not there
+  U8 *all=DocSave(DocPut(t)),*at=all,*last=NULL;
+  I64 res=-1;
+  while (at=StrFind(word,at)) last=at+=StrLen(word);
+  if (last) {
+    res=Str2I64(last,,&last);
+    if (b) *b=Str2I64(last,,&last);
+    if (c) *c=Str2I64(last);
+  }
+  return res;
+}
+I64 TestJoin()
+{//Free all in pieces of 5 KB, only every second one first: how long does joining take? In microseconds
+  I64 n=60000,i;
+  F64 t;
+  CMemBlk **m=MAlloc(n*8),*b;
+  for (i=0;i<n;i++) m[i]=MemPagAlloc(10);
+  for (i=0;i<n;i+=2) MemPagFree(m[i]);
+  for (i=1;i<n;i+=2) MemPagFree(m[i]);
+  Free(m);
+  t=tS;
+  b=MemPagAlloc(sys_code_bp->alloced_u8s>>10);	//Half of all: only when joined, if at all
+  t=tS-t;
+  if (b) MemPagFree(b);
+  return t*1000000;
+}
 U0 TestMem(I64)
 {//Fill 3/4 of what is free, in pieces of 4 MB (the allocator rounds up to a power of two), look
 //at every piece, give it back.
@@ -95,7 +126,27 @@ U0 TestMem(I64)
       wrong=Str2I64(last);
     }
   }
-  st=MStrPrint("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved,hmb,hn,hlow,hbad,hc,got,wrong,whole);
+  //A request that fails halfway gives all of it back: 200 MB with less than that free, above and below
+  I64 back=-1,again=-1,over=-1,lost=0,join_us=0,tn=0,k0;
+  CMemBlk *take[400];
+  if (sys_high_bp && sys_high_bp->alloced_u8s<3<<30) {
+    join_us=TestJoin;
+    while (tn<200 && sys_high_bp->alloced_u8s-sys_high_bp->used_u8s>96<<20)
+      if (!(take[tn]=MemPagAlloc(0x7FF0,sys_high_bp))) break;
+      else tn++;
+    k0=tn;
+    while (tn<400 && sys_code_bp->alloced_u8s-sys_code_bp->used_u8s>160<<20)
+      if (!(take[tn]=MemPagAlloc(0x7FF0))) break;
+      else tn++;
+    lost=sys_code_bp->used_u8s;
+    XTalkWait(term,"R3Shell(rb_line);\\n");
+    back=DocNum(term,"R3BACK ",&again,&over);
+    Sleep(1500);
+    lost=(sys_code_bp->used_u8s-lost)>>20;
+    while (tn>k0) MemPagFree(take[--tn]);
+    while (tn>0) MemPagFree(take[--tn],sys_high_bp);
+  }
+  st=MStrPrint("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved,hmb,hn,hlow,hbad,hc,got,wrong,whole,back,again,over,lost,join_us);
   FileWrite("::/Logs/Mem.TXT",st,StrLen(st));
 }
 Spawn(&TestMem,NULL,"TestMem");
@@ -154,11 +205,13 @@ def test(image, name, memory, key, cut):
             gdb.run_to(0x7C20 + entry)  # EIP counts from behind the file header of the kernel at 0x7C00
             holes(gdb, name.startswith("twice"))
             gdb.close()
-        said, end = b"", time.time() + 60
+        said, begun = b"", time.time()  # A busy PC once needed more than 60 s
+        end = begun + 240
         while time.time() < end and not said:
             time.sleep(1)
             vm.monitor("info status")  # see slot_vm.start
             said = sv.run("mtype", "-i", c, "::/Logs/Mem.TXT", ok=False)
+        print(f"{name}: the desktop spoke after {time.time() - begun:.0f} s", flush=True)
         for low, high in HOLES if cut else ():
             path = vm.dir / "hole"
             path.unlink(missing_ok=True)
@@ -170,14 +223,17 @@ def test(image, name, memory, key, cut):
                 raise RuntimeError(f"the hole at {low:#x} was written to")
     if not said:
         raise RuntimeError("nothing heard from the desktop")
-    drawn, pool, count, past, bad, windows, moved, high_mb, pieces, low_ones, high_bad, cache, r3_got, r3_wrong, whole = map(int, said.split())
-    print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged; {windows} windows for devices, {moved} pages of RAM moved; above 2 GB {high_mb} MB, {pieces} pieces, {low_ones} below, {high_bad} damaged, disk cache at {cache} MB; ring 3 got {r3_got} x 128 MB, {r3_wrong} wrong; 256 MB in one block: {whole}", flush=True)
+    drawn, pool, count, past, bad, windows, moved, high_mb, pieces, low_ones, high_bad, cache, r3_got, r3_wrong, whole, back, again, over, lost, join_us = map(int, said.split())
+    print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged; {windows} windows for devices, {moved} pages of RAM moved; above 2 GB {high_mb} MB, {pieces} pieces, {low_ones} below, {high_bad} damaged, disk cache at {cache} MB; ring 3 got {r3_got} x 128 MB, {r3_wrong} wrong; 256 MB in one block: {whole}; "
+          f"refused {back}, then 24 MB {again}, huge refused {over}, {lost} MB not back, joining {join_us} us", flush=True)
     low, high = (100, 128) if key == "3" else (1900, 2048)
     if moved or not 8 <= windows <= 16:
         raise RuntimeError("device windows and memory overlap")
     wanted = 0 if key == "3" else memory - 2200
     if high_bad or low_ones or high_mb < wanted or (key == "3" and high_mb) or (wanted and (cache < 2048 or pieces*32 < high_mb*0.7)):
         raise RuntimeError("memory above 2 GB is not as it must be")
+    if key == "1" and memory < 8000 and ((back, again, over) != (1, 1, 1) or lost > 8):
+        raise RuntimeError("a request that fails halfway isn't given back")
     if key == "1" and not whole:
         raise RuntimeError("freed pieces are not joined again")
     if key == "1" and (r3_wrong or r3_got < 8):

@@ -39,6 +39,12 @@ Built with the shared toolkit.
 - [ ] Calico C first, with what CalicOS already has: running code at once, auto-complete, jump to the source, debugger, profiler, sprites inside the code, and the built-in x86 assembler
 - [ ] Other languages plug in with a small description each: how to colour it, run it and read its errors
 - [ ] Claude can explain, write and fix code. It shows each change and waits for a yes
+- [ ] **Claude Code in it too** (Steve, 31 December 2026, 15:30): "That thing we talked about, the IDE, that can call through the API keys, that can call Claude Code." Two ways, side by side:
+  - **Claude Code itself, in a tab.** It is a program for Linux, macOS and Windows and doesn't run on CalicOS. So it runs on the ThinkStation or the laptop, and the tab shows it over SSH. That needs the SSH client (19) and a terminal that understands what such programs send: colors, moving the cursor, a changing size. The same tab then shows any other program on another machine
+  - **Our own panel,** which asks Claude through the API with a key (19 first through the laptop, 20 directly). It works on the files that are open
+  - The key can be typed into CalicOS and stays on that machine (Steve, 15:31). It isn't encrypted on the drive before 0.2, and the page says so. It's never in the image, an update, a log or the repository
+  - **Handing over jobs** (15:30): "Claude Code on the ThinkStation could hand off some tasks to CalicOS to accomplish through its own Claude API connection." Good for what is best done on the machine itself: look into a fault where it happens, try a program, read its logs, and report back. The jobs come through the fixed requests of [PARTNERS.md](PARTNERS.md), a job has a limit on time and money, and what it may change needs a yes there
+  - The API costs money for each use, apart from the subscription that Claude Code can use. The panel shows what was spent, and there is a limit
 - [ ] Git: see changes, commit, get and send
 
 Calico C is CalicOS's name for HolyC, Terry A. Davis's language. Version 0.1 is a direct copy of it. See [REBRAND.md](../REBRAND.md#calico-c).

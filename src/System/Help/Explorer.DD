@@ -5,11 +5,15 @@ Open $FG,2$My Computer$FG$ on the desktop, choose Files in the Start menu, or ru
 $FG,5$Finding a file$FG$
 Click a drive letter or type its uppercase letter. Click the address line or press Ctrl-L to edit the folder path. Try ::/System/Help. Esc accepts a form and Shift-Esc cancels it.
 
-Folders come first. Click an item to see its name and size below the item count. Double-click or press Enter or Space to open it. Files open in the editor. Shift-Space opens plain text. Shift-Esc leaves the editor without saving.
+Folders come first. Click an item to see its name and size below the item count. Double-click or press Enter or Space to open it. Files open in the editor. Shift-Space opens plain text. In the editor Esc saves and closes. Shift-Esc closes, and asks first if something isn't saved.
 
 Use the arrows, Home, End, Page Up and Page Down to select an item. Turn the wheel or drag the scroll thumb to browse. Details (l) shows names, sizes in bytes and dates. Icons (l) switches back. Refresh (g) reads the folder again.
 
 Up (Backspace or Alt-Up) goes to the parent, and from the top of a drive to My Computer, which shows all the drives. Back (b or Alt-Left) retraces the last 32 folder changes. Esc closes Files.
+
+Music files (.MOD) open in the Music player. Disk images of old Atari computers (.ATR and .XFD) open like a folder. From there you can read their texts and BASIC programs, or copy the files to C:/Documents. The image itself is never changed.
+
+A USB stick gets its own icon on the desktop. Before you pull it out, click the stick beside the clock and choose Eject. Wait for "You can take it out now".
 
 $FG,5$Changing files$FG$
 New dir (d) creates a folder here. Rename (r or F2) takes a single new name. On FAT drives A.TXT and a.txt are the same file, but you can change its capitals. Delete (Del or Ctrl-Y) puts the selected file or folder in the Recycle Bin. Shift-Del deletes it for good, after a question. A drive that isn't FAT has no Recycle Bin: Files says so and asks.

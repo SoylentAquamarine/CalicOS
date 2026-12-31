@@ -4,7 +4,7 @@ A window that shows the network frames this computer sends and receives, or the 
 
 Capture only networks you are allowed to watch. Frames can contain passwords and private data, and so can the files you save.
 
-The network must be on to capture: type $FG,2$NetUp;$FG$ in a terminal. The viewer sees only what this computer already receives. The card is not put in promiscuous mode.
+The network must be on to capture. The desktop does that at each start, or type $FG,2$NetUp;$FG$ in a terminal. The viewer sees only what this computer already receives. The card is not put in promiscuous mode.
 
 $FG,5$Using it$FG$
 Start (F5) begins a new capture and empties the list. Stop (F6) ends it and keeps the frames. Clear (F7) empties the list.

@@ -1,6 +1,6 @@
 $WW,1$$FG,5$$TX+CX,"Tips"$$FG$
 
-* Turn-off or reboot ($FG,2$<CTRL-ALT-DEL>$FG$) at any time, except during disk writes.  Writes are not cached. 
+* Start > Shut Down turns the computer off or restarts it.  $FG,2$<CTRL-ALT-DEL>$FG$ restarts at once.  Don't do it during disk writes.  Before you pull out a USB stick, click its icon beside the clock and choose Eject.
 
 * Use $LK,"Seed",A="MN:Seed"$() and the cmd line to switch $LK,"Rand",A="MN:Rand"$() to non-timer mode and replay games you like.
 
@@ -8,30 +8,30 @@ $WW,1$$FG,5$$TX+CX,"Tips"$$FG$
 
 * See $MA-X+PU,"Key Map",LM="KeyMap;View;\n"$ for a list of defined keys.  Define your own keys in $LK,"MyPutKey",A="MN:MyPutKey"$().  See $LK,"Keyboard Devices",A="HI:Keyboard Devices/System"$.
 
-* $FG,2$<ALT-m>$FG$ maximizes a window.  $FG,2$<ALT-SHIFT-w>$FG$ closes AutoComplete.  $FG,2$<ALT-w>$FG$ brings back AutoComplete.  $FG,2$<ALT-v>$FG$ vertically tiles windows.  $FG,2$<ALT-h>$FG$ horizontally tiles windows.  The $FG,2$ALT$FG$ keys are defined in $LK,"~/HomeKeyPlugIns.HC"$.  You can customize them.
+* $FG,2$<ALT-m>$FG$ maximizes a window.  $FG,2$<ALT-SHIFT-a>$FG$ closes AutoComplete.  $FG,2$<ALT-a>$FG$ brings back AutoComplete.  $FG,2$<ALT-v>$FG$ vertically tiles windows.  $FG,2$<ALT-h>$FG$ horizontally tiles windows.  The $FG,2$ALT$FG$ keys are defined in $LK,"~/HomeKeyPlugIns.HC"$.  You can customize them.
 
-* If you make changes to CalicOS files in your $FG,2$/Home$FG$ directory, generally you reboot to make them take effect.  (You don't compile anything.)  You should have two CalicOS partitions on your hard drive because a syntax error in a start-up file will make the partition unbootable.  Boot to the second partition or boot to a standard CalicOS CD/DVD and use $LK,"Mount",A="MN:Mount"$() to mount your hard drive.
+* If you make changes to CalicOS files in your $FG,2$/Home$FG$ directory, generally you reboot to make them take effect.  (You don't compile anything.)  A syntax error in a start-up file can keep CalicOS from starting.  Then start with 2, Command line, or 3, Safe mode, in the $LK,"start menu of the loader",A="FI:::/System/Help/Boot.DD"$, or from a CalicOS USB stick, and repair the file.
 
 * I copy my files to a mirrored ident partition, periodically with $LK,"CopyTree",A="MN:CopyTree"$() commands in scripts.  I do merge commands with a menu entry like this:
-$FG,2$Merge(\"C:/*\",\"D:/*\",\"+r+d\");$FG$ to check my changes.
+$FG,2$Merge("C:/*","D:/*","+r+d");$FG$ to check my changes.
 
 * $FG,2$<CTRL-m>$FG$ at the cmd line to access your PersonalMenu.  Place macros there with $FG,2$<CTRL-l>$FG$, or icon-like sprites with $FG,2$<CTRL-r>$FG$.  Use the $FG,2$Pop-Up$FG$ option on macros to $LK,"Spawn",A="MN:Spawn"$() a task to run a file.  It dies when it is finished.  This returns mem to the system.  Be sure to press $FG,2$<CTRL-s>$FG$ to save your macro/menu area after making changes.
 
 * You can use $FG,2$ans$FG$ in cmd line expressions.  It holds the res the last cmd line operation.  You can use the cmd prompt as a calculator by just entering expressions like $FG,2$1+2*3;$FG$.  $FG,2$F64$FG$ ress can be accessed with $FG,2$ansf$FG$.
 
-* Use the PullDown menu at the top of the scrn to learn commands, or for finding the keyboard controls to games.
+* The menus of a window, File, Tools and Help, show its commands.  In a game, $FG,2$<F1>$FG$ shows its keys.  $FG,2$<F12>$FG$ opens the older pull-down menu at the top of the scrn.
 
-* You can adjust the mouse movement rate by setting global vars in your start-up file.  See $LK,"mouse scale",A="FF:~/HomeLocalize.HC,ms_hard.scale"$.
+* Mouse and trackpad speed: Start > Control Panel > Mouse.
 
-* You can set your local time zone by setting the $LK,"local_time_offset",A="MN:local_time_offset"$ global var in a start-up file.  It's units are $LK,"CDATE_FREQ",A="MN:CDATE_FREQ"$.  See $LK,"local time",A="FF:~/HomeLocalize.HC,local_time"$.
+* Time zone and summer time: Start > Control Panel > Date and time.  In a program the zone is in $LK,"local_time_offset",A="MN:local_time_offset"$, in units of $LK,"CDATE_FREQ",A="MN:CDATE_FREQ"$.
 
-* $FG,2$<CTRL-SHIFT-L>$FG$ in the editor to reindent a $LK,"HolyC",A="FI:::/System/Help/HolyC.DD"$ function or renumber an asm routine's local labels.
+* $FG,2$<CTRL-SHIFT-L>$FG$ in the editor to reindent a $LK,"Calico C",A="FI:::/System/Help/HolyC.DD"$ function or renumber an asm routine's local labels.
 
 * You can use $FG,2$filter_lines$FG$ in the editor text search form ($FG,2$<CTRL-f>$FG$) to temporarily display just lines near each match.  A value of $FG,2$filter lines$FG$ set to $FG,2$5$FG$ will display lines within 5 lines of matches.  Then, you can do another find to a different string and achieve a $FG,2$AND$FG$ search.  When finished, press $FG,2$<ESC>$FG$.
  
-* You can recompile and reinstall the kernel with $LK,"BootHDIns",A="MN:BootHDIns"$().  You'll probably want to make a function for recompiling that uses the $LK,"In",A="MN:In"$() function to answer the cfg questions.  See my technique $LK,"Cfg Strs",A="FL:::/Programs/Examples/AcctExample/CalicOS/CalicOSCfg.HC,1"$, $LK,"Update Funs",A="FL:::/Programs/Examples/AcctExample/CalicOS/CalicOSDistro.HC,1"$.
+* On ATA (IDE) disks you can recompile and reinstall the kernel with $LK,"BootHDIns",A="MN:BootHDIns"$().  You'll probably want to make a function for recompiling that uses the $LK,"In",A="MN:In"$() function to answer the cfg questions.  See my technique $LK,"Cfg Strs",A="FL:::/Programs/Examples/AcctExample/CalicOS/CalicOSCfg.HC,1"$, $LK,"Update Funs",A="FL:::/Programs/Examples/AcctExample/CalicOS/CalicOSDistro.HC,1"$.
 
-* $LK,"Scale2Mem",A="MN:Scale2Mem"$(min,max,limit=2*1024*1024*1024) can be used for cfg questions when recompiling.  The $LK,"BootHDIns",A="MN:BootHDIns"$() cfg prompts accept expressions, not just numbers.  The dft disk cache is $FG,2$Scale2Mem(0x80000,0x8000000)$FG$.
+* $LK,"Scale2Mem",A="MN:Scale2Mem"$(min,max,limit=2*1024*1024*1024) can be used for cfg questions when recompiling.  The $LK,"BootHDIns",A="MN:BootHDIns"$() cfg prompts accept expressions, not just numbers.  The dft disk cache is $FG,2$Scale2Mem(0x80000,0x8000000)$FG$.  With memory above 2Gig the cache is larger: a quarter of that memory, 256Meg at most.
 
 * You can permanently disable $FG,2$AutoComplete$FG$ commenting-out $LK,"ACInit",A="FF:/Home/HomeSys.HC,ACInit"$() in $LK,"~/HomeSys.HC",A="FF:/Home/HomeSys.HC,ACInit"$.
 
@@ -93,7 +93,7 @@ $FG,2$Merge(\"C:/*\",\"D:/*\",\"+r+d\");$FG$ to check my changes.
 
 * You can access the word under the cursor at $LK,"ac.cur_word",A="MN:CAutoCompleteGlbls"$.
 
-* You can reactivate $FG,2$AutoComplete$FG$ after closing it by pressing $FG,2$<CTRL-Fun Key>$FG$ or $FG,2$<ALT-w>$FG$ if you have it defined.
+* You can reactivate $FG,2$AutoComplete$FG$ after closing it by pressing $FG,2$<ALT-a>$FG$.
 
 * $FG,2$<CTRL-SHIFT-T>$FG$ to toggle to/from plain text just the $LK,"CDoc",A="MN:CDoc"$ cmd under the cursor.  See $LK,"::/Programs/Examples/DolDoc/TextDemo.HC"$.
  
@@ -111,7 +111,7 @@ $FG,2$Merge(\"C:/*\",\"D:/*\",\"+r+d\");$FG$ to check my changes.
 
 * $LK,"GrFloodFill",A="MN:GrFloodFill"$() is slow.  $LK,"GrRect",A="MN:GrRect"$() is fast.
 
-* You can customize the $FG,2$wallpaper$FG$.  See $LK,"::/Programs/Examples/Graphics/WallPaperFish.HC"$.
+* Colours and patterns of the desktop: Start > Control Panel > Themes.  A program can draw the $FG,2$wallpaper$FG$ itself.  See $LK,"::/Programs/Examples/Graphics/WallPaperFish.HC"$.
 
 * Your RAM disks will not be reformated when you reboot if the memory location has not changed and it finds the disk intacted.
 
@@ -145,7 +145,7 @@ $FG,2$Merge(\"C:/*\",\"D:/*\",\"+r+d\");$FG$ to check my changes.
 
 * With $FG,2$start$FG$/$FG,2$end$FG$, common trailing code is fast.  Common leading code is slow.$FG$
 
-* The first line of the $MA-X+PU,"Calico Music",LM="#include \"::/Programs/CalicoMusic/Run\"\n"$ $LK,"HolyC",A="FI:::/System/Help/HolyC.DD"$ song files is a comment with a category recognized by $LK,"JukeBox",A="FF:::/Programs/CalicoMusic/JukeBox.HC,JukeBox"$().  The categories are $FG,2$"no nothing"$FG$, $FG,2$"has words"$FG$, $FG,2$"has graphics"$FG$, or $FG,2$"special"$FG$.  The third character in the song comment is a digit rating number, shown in $LK,"JukeBox",A="FF:::/Programs/CalicoMusic/JukeBox.HC,JukeBox"$().  You can set the song rating in $LK,"JukeBox",A="FF:::/Programs/CalicoMusic/JukeBox.HC,JukeBox"$() by pressing $FG,2$0$FG$-$FG,2$9$FG$.  You can press $FG,2$<DEL>$FG$ to delete songs.
+* The first line of the $MA-X+PU,"Calico Music",LM="#include \"::/Programs/CalicoMusic/Run\"\n"$ $LK,"Calico C",A="FI:::/System/Help/HolyC.DD"$ song files is a comment with a category recognized by $LK,"JukeBox",A="FF:::/Programs/CalicoMusic/JukeBox.HC,JukeBox"$().  The categories are $FG,2$"no nothing"$FG$, $FG,2$"has words"$FG$, $FG,2$"has graphics"$FG$, or $FG,2$"special"$FG$.  The third character in the song comment is a digit rating number, shown in $LK,"JukeBox",A="FF:::/Programs/CalicoMusic/JukeBox.HC,JukeBox"$().  You can set the song rating in $LK,"JukeBox",A="FF:::/Programs/CalicoMusic/JukeBox.HC,JukeBox"$() by pressing $FG,2$0$FG$-$FG,2$9$FG$.  $FG,2$<DEL>$FG$ deletes the file of a song for good.
 
 $FG,8$
 * "Linux" is a trademark owned by Linus Torvalds.

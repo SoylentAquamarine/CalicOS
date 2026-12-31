@@ -3,14 +3,14 @@ $WW,1$$FG,5$$TX+CX,"Welcome to CalicOS"$$FG$
 CalicOS is a 64-bit operating system for recreational programming. It is based on TempleOS 5.03, written by Terry A. Davis and released into the public domain. CalicOS keeps what made TempleOS special -- one language everywhere, a whole system small enough to read -- and adds what it needs to run on today's computers and networks.
 
 $FG,5$Specifications$FG$
-$ID,2$$FG,2$Version$FG$	CalicOS 0.1.0, based on TempleOS 5.03
+$ID,2$$FG,2$Version$FG$	$TX,"CalicOS",D="DD_OS_NAME_VERSION"$, based on TempleOS 5.03
 $FG,2$Processor$FG$	x86_64 (64-bit Intel or AMD), one or more cores
-$FG,2$Memory$FG$	512 MB or more; one address space, identity mapped
+$FG,2$Memory$FG$	512 MB or more
 $FG,2$Language$FG$	Calico C (based on HolyC): the command line, the programs and the system itself are all Calico C, compiled to native x86_64 code
 $FG,2$Starting$FG$	UEFI or BIOS. Boot menu: standard desktop, command line, safe mode, plain 640x480 screen
-$FG,2$Screen$FG$	640x480 with 16 colours; a CalicOS display driver for larger screens is being built
+$FG,2$Screen$FG$	started with UEFI: full colour, up to 1920 by 1200. Started with BIOS: 640x480 with 16 colours
 $FG,2$Disks$FG$	SATA (AHCI), NVMe, IDE, USB sticks, SD cards, MegaRAID, LSI, BusLogic, VMware pvscsi, virtio
-$FG,2$File systems$FG$	FAT32 and RedSea
+$FG,2$File systems$FG$	FAT32, FAT16, FAT12 and RedSea. To read only: ISO 9660, UDF, ext2 to ext4 and HFS+
 $FG,2$USB$FG$	USB 1.1, 2 and 3: keyboards, mice, tablets and memory sticks, also behind hubs. Sticks can be plugged in and pulled out while running
 $FG,2$Network$FG$	Intel (8255x, E1000 family, 82576, I350, I210), Realtek RTL8139 and RTL8168, NE2000, DEC Tulip, NVIDIA nForce, AMD PCnet, VMware vmxnet3, virtio. Automatic addresses, name lookups, ping, TCP, a firewall
 $FG,2$Remote use$FG$	SSH server written in Calico C, key-only login
@@ -20,7 +20,7 @@ $FG,2$Tested on$FG$	HP EliteDesk 705 G4 (NVMe), MacBook Pro 2009, VirtualBox, QE
 $ID,-2$
 $FG,5$What it is like$FG$
 
-CalicOS is a kayak, not a Titanic. Programs run with full access to the machine, so a mistake can crash it -- and you restart in seconds. Without layers of protection the whole system stays small and fast, and you can read and change any part of it. Work on separating programs from the system (ring 3) has begun.
+CalicOS is small, so you can read and change any part of it. Games and most programs run apart from the system: if one crashes, the rest goes on, and it asks before it uses the network or your folders. See $LK,"Programs",A="FI:::/System/Help/Programs.DD"$. The system itself and what you type in a terminal have full access to the machine. A mistake there can stop it, and you restart in seconds.
 
 The command line feeds straight into the Calico C compiler, line by line. There is no separate shell language: $FG,2$Dir;$FG$ lists files, $FG,2$Ed("file.HC");$FG$ edits one, and $FG,2$#include "file"$FG$ loads and runs a program. Statements outside functions run at once, so a program is simply a file whose last line calls its main function.
 
@@ -30,7 +30,7 @@ Tasks, processes and threads are the same thing: a task. Each task can have one 
 
 $FG,5$Using it$FG$
 
-The desktop has a Start menu (the cat at the bottom left), a taskbar with a clock, and shortcuts down the left side. Double-click a shortcut, or move with the arrow keys and press $FG,2$Enter$FG$. $FG,2$Space$FG$ opens Start; $FG,2$Esc$FG$ closes what is open.
+The desktop has a Start menu (the cat at the bottom left), a taskbar with a clock, and on the left My Computer, the Recycle Bin and your USB sticks. Double-click one, or move with the arrow keys and press $FG,2$Enter$FG$. $FG,2$Space$FG$ opens Start; $FG,2$Esc$FG$ closes what is open.
 
 Start > Control Panel holds the settings: mouse, keyboard, date and time, display, sound, network and firewall. Start > System shows the task manager, the system log, processors and drives, memory and USB devices.
 
@@ -52,6 +52,7 @@ $ID,2$$FG,2$/Home$FG$	your own files and start-up scripts. Back it up with $LK,"
 $FG,2$/Programs$FG$	programs, each in its own folder
 $FG,2$/Games$FG$	games
 $FG,2$/System$FG$	the system: kernel, compiler, Adam, drivers, network, settings, help
+$FG,2$/Tools$FG$	small tools for use on other systems, such as Linux
 $FG,2$/etc$FG$	settings files
 $ID,-2$
 File names ending in $FG,2$.Z$FG$ are compressed and uncompressed automatically. If a file isn't found, the name with or without $FG,2$.Z$FG$ is tried, and then the parent folders.

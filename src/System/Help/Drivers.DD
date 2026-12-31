@@ -33,7 +33,7 @@ $FG,2$net_start, net_stop, net_send, net_recv$FG$
 
 $FG,5$Every function we added$FG$
 
-Terry's index lists them with a short explanation. Click one to see its source. Try $FG,2$Who("+p",,"Network");$FG$ or "Settings", "Devices" or "Sound" in place of "Network".
+The help index lists them with a short explanation. Click one to see its source. Try $FG,2$Who("+p",,"Network");$FG$ or "Settings", "Devices" or "Sound" in place of "Network".
 
 $FG,5$Rules we learned$FG$
 

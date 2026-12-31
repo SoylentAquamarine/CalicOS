@@ -2,7 +2,7 @@ $WW,1$$FG,5$Reading Linux ext2, ext3 and ext4 disks$FG$
 
 Attach a SATA (AHCI), NVMe (namespace 1) or USB storage disk before boot. CalicOS looks for a filesystem on a whole disk without an MBR signature, on primary MBR Linux partitions (type 83 hex), and on Linux filesystem data partitions in the first 16 standard GPT entries. Use 512-byte logical sectors and 1, 2 or 4 KiB filesystem blocks.
 
-On NVMe and USB, FAT and RedSea volumes keep their letters. Linux volumes take free letters from L through S. Only one USB storage device is supported. Boot logging skips a read-only ext target.
+On NVMe and USB, FAT and RedSea volumes keep their letters. Linux volumes take free letters from L through S. Boot logging skips a read-only ext target.
 
 Run $FG,2$DrvRep;$FG$ and look for EXT. Substitute its letter for E below.
 

@@ -1,6 +1,8 @@
 $WW,1$$FG,5$$TX+CX,"Sound"$$FG$
 
-Up to 8 sounds can play at once, on a Sound Blaster 16 or an AC97 card. Set the volume in $MA-X+PU,"Settings",LM="Settings;\n"$.
+Up to 8 sounds can play at once, on an Intel HD Audio, AC97, Sound Blaster 16, ES1370 or virtio card.
+
+Click the speaker beside the clock for the volume and for Mute. The mouse wheel over it works too. The speaker is only there when a sound card works. More is in $MA-X+PU,"Control Panel",LM="Settings;\n"$ > Sound.
 
 Older programs still beep through the PC speaker, as Terry wrote them. You can turn those beeps off in the same place.
 
@@ -23,4 +25,4 @@ The same, over and over.
 
 $FG,5$When you hear nothing$FG$
 
-Open $MA-X+PU,"Hardware",LM="Hardware;\n"$. Is there a sound card, and does it say "works"? Then check the volume in Settings.
+Open $MA-X+PU,"Hardware",LM="Hardware;\n"$. Is there a sound card, and does it say "works"? Then look at the speaker beside the clock: crossed out means muted. Then check the volume.

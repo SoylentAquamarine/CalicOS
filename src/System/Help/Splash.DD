@@ -1,9 +1,11 @@
 $WW,1$$FG,5$$TX+CX,"Watching CalicOS start"$$FG$
 
+First comes the $LK,"start menu of the loader",A="FI:::/System/Help/Boot.DD"$, for five seconds. Press Enter to go on at once.
+
 On a standard start the two cats stay on screen until the desktop is drawn. Press any key while the cats are visible to watch the start-up messages. Holding Shift also works once the keyboard is active. The picture stays off for the rest of that start.
 
 An error brings the messages back, and so does 30 seconds without any new message. A slow computer keeps the picture. The UEFI loader has its own 30-second timer. Command line and safe mode skip the picture.
 
 To read the messages later, choose Start > System > Start-up log. On a USB start look in Logs/BootLog.TXT on the stick. On a disk start look in C:/Logs/BootLog.TXT. The UEFI loader keeps its own report in TOSLOAD.TXT on the EFI partition.
 
-The desktop starts with CalicOS Tools closed. Click CalicOS Tools on the taskbar, or choose Start > Programs > CalicOS Tools window. From the desktop keyboard press Space, Down, Right, Up and Enter. Press Esc to close Tools.
+The desktop starts with CalicOS Tools closed. Choose Start > Programs > CalicOS Tools window. While Tools is open it has a button on the taskbar. From the desktop keyboard press Space, Down, Right, Up and Enter. Press Esc to close Tools.

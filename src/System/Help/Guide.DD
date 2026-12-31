@@ -2,8 +2,13 @@ $WW,1$$FG,5$$TX+CX,"CalicOS help"$$FG$
 
 CalicOS grew out of TempleOS 5.03 by Terry A. Davis. These pages are about the parts it added.
 
-$MA-X+PU,"Settings",LM="Guide(\"Settings\");\n"$  Mouse, keyboard, clock, sound and more
-$MA-X+PU,"Network",LM="Guide(\"Network\");\n"$   Turn it on, get an address, solve problems
+$LK,"Desktop",A="FI:::/System/Help/Desktop.DD"$   Start menu, taskbar, windows, themes
+$LK,"Files",A="FI:::/System/Help/Explorer.DD"$     Folders, Recycle Bin, hidden files, USB sticks
+$LK,"Programs",A="FI:::/System/Help/Programs.DD"$  What programs may do, and when they ask
+$LK,"Updates",A="FI:::/System/Help/Upgrade.DD"$   Get a new version, or go back
+$LK,"Develop",A="FI:::/System/Help/Develop.DD"$   Write programs in the development window
+$MA-X+PU,"Settings",LM="Guide(\"Settings\");\n"$  Everything in the Control Panel
+$MA-X+PU,"Network",LM="Guide(\"Network\");\n"$   Address, commands, firewall, solve problems
 $MA-X+PU,"Display",LM="Guide(\"Display\");\n"$   Screen size and colours
 $MA-X+PU,"Sound",LM="Guide(\"Sound\");\n"$     Volume, and sound in your own programs
 $MA-X+PU,"Drivers",LM="Guide(\"Drivers\");\n"$   For programmers: support a new device
@@ -19,4 +24,6 @@ $FG,2$Guide;$FG$     These pages
 
 $FG,5$Good to know$FG$
 
-In a CalicOS menu, $FG,2$<ESC>$FG$ chooses the line that is marked. That is why Close is always the first line in our menus.
+In a menu, $FG,2$<ENTER>$FG$ or $FG,2$<SPACE>$FG$ chooses the marked line. $FG,2$<ESC>$FG$ closes the menu and chooses nothing.
+
+In the editor it is different: $FG,2$<ESC>$FG$ saves and closes, $FG,2$<SHIFT-ESC>$FG$ closes, and asks first if something isn't saved.

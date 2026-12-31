@@ -154,6 +154,8 @@ Bool DiskAhci(CBlkDev *bd)
   return FALSE;
 }
 
+public U8 disk_why[80]="";	//Why DiskOffline said no, for people
+
 Bool DiskSync(CBlkDev *bd,Bool eject)
 {
   U8 cmd[16];
@@ -166,10 +168,23 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
         UsbLock;
         if (usb_stor && !usb_stor->dead)
           ok=UsbScsi(usb_stor,cmd,10,0,FALSE);
+        //Many sticks don't know this command, and say so (codes 20 and 24). Any other error counts
+        if (!ok && usb_stor && !usb_stor->dead && usb_stor->ctl[76]==1) {
+          MemSet(cmd,0,16); //REQUEST SENSE
+          cmd[0]=3;
+          cmd[4]=18;
+          MemSet(usb_stor->buf,0,18);
+          if (UsbScsi(usb_stor,cmd,6,18,TRUE) && usb_stor->left<=4 && usb_stor->buf[0]&0x7F==0x70 &&
+                usb_stor->buf[2]&15==5 && (usb_stor->buf[12]==0x20 || usb_stor->buf[12]==0x24)) {
+            ok=TRUE;
+            UsbLog("USB disk: it doesn't know the flush command\n");
+          }
+          MemSet(cmd,0,16);
+        }
         if (ok && eject) {
-          cmd[0]=0x1B; //START STOP UNIT, LoEj
+          cmd[0]=0x1B; //START STOP UNIT, LoEj. All is written, so a stick that says no may come out too
           cmd[4]=2;
-          ok=UsbScsi(usb_stor,cmd,6,0,FALSE);
+          if (!UsbScsi(usb_stor,cmd,6,0,FALSE)) UsbLog("USB disk: it doesn't know eject\n");
         }
         UsbUnlock;
         return ok;
@@ -202,22 +217,32 @@ public Bool DiskOffline(U8 l,Bool eject=FALSE)
   CBlkDev *bd;
   I64 i;
   Bool ok=FALSE;
+  StrCpy(disk_why,"It isn't there any more");
   if (!dv) return FALSE;
   bd=dv->bd;
   if (bd->flags&BDF_EJECTED) return FALSE;
+  StrCpy(disk_why,"This drive can't be ejected");
   if (eject && bd->type!=BDT_ATAPI &&
         (bd->type!=BDT_NVME || bd->RAM_dsk!=&UsbXfer))
     return FALSE;
   for (i=0;i<DRVS_NUM;i++) {
     d=&blkdev.drvs[i];
     if (d->dv_signature==DRV_SIGNATURE_VAL && d->bd==bd && (eject || d==dv) &&
-          (d==Fs->cur_dv || Drv2Let(d)==blkdev.boot_drv_let || d->owning_task))
+          (d==Fs->cur_dv || Drv2Let(d)==blkdev.boot_drv_let || d->owning_task)) {
+      if (Drv2Let(d)==blkdev.boot_drv_let) StrCpy(disk_why,"CalicOS runs from it");
+      else if (d->owning_task && TaskValidate(d->owning_task))
+        StrPrint(disk_why,"In use by %.40s",d->owning_task->task_name);
+      else StrCpy(disk_why,"A folder on it is open here");
       return FALSE;
+    }
   }
   for (i=0;i<BLKDEVS_NUM;i++)
     if (blkdev.blkdevs[i].bd_signature==BD_SIGNATURE_VAL &&
-          blkdev.blkdevs[i].lock_fwding==bd && blkdev.blkdevs[i].file_dsk)
+          blkdev.blkdevs[i].lock_fwding==bd && blkdev.blkdevs[i].file_dsk) {
+      StrCpy(disk_why,"A disk image on it is mounted");
       return FALSE;
+    }
+  StrCpy(disk_why,"It doesn't answer. Don't pull it yet");
   if (!BlkDevLock(bd)) return FALSE;
   try {
     for (i=0;i<DRVS_NUM;i++) {
@@ -238,6 +263,7 @@ public Bool DiskOffline(U8 l,Bool eject=FALSE)
         throw('Drv');
     }
     if (ok=DiskSync(bd,eject)) {
+      *disk_why=0;
       if (eject) bd->flags|=BDF_EJECTED;
       for (i=0;i<DRVS_NUM;i++) {
         d=&blkdev.drvs[i];

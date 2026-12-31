@@ -12,10 +12,10 @@
 
 #define UPD_CHUNK	0x10000
 #define UPD_LIST_MAX	0x200000
-#define UPD_ADDR_FILE	"::/etc/Update.TXT"	//"10.0.0.13 8770"
+#define UPD_ADDR_FILE	"::/etc/Update.TXT"	//"192.0.2.10 8770": where to look. None is built in
 #define UPD_NET_FILE	"::/Logs/UpdateNet.TXT"	//The network worked before: SlotWatch looks again
 
-//The public half of the development key. The other half stays on the ThinkStation.
+//The public half of the development key. The other half is secret.
 U8 upd_key[32]={
   0x4D,0x3E,0x45,0xBE,0x8D,0xD6,0x0E,0x40,0x49,0x60,0xC1,0x19,0xF6,0x14,0x64,0x6B,
   0x6C,0x85,0xC6,0xFD,0x84,0xA1,0xDB,0xAE,0xA9,0x07,0xF8,0xF3,0x78,0x59,0xE0,0xC1};
@@ -73,16 +73,24 @@ Bool UpdFail(U8 *fmt,...)
 
 U0 UpdAddr()
 {
-  U8 *b,*s;
-  I64 n=0;
-  StrCpy(upd.host,"10.0.0.13");
-  upd.port=8770;
+  U8 *b,*s,st[32];
+  I64 n=0,port=8770;
+  *upd.host=0;
+  upd.port=port;
   if (!FileFind(UPD_ADDR_FILE) || !(b=FileRead(UPD_ADDR_FILE))) return;
   s=b;
-  while (n<31 && ('0'<=*s<='9' || *s=='.')) upd.host[n++]=*s++;
-  upd.host[n]=0;
-  while (*s==' ') s++;
-  if ('1'<=*s<='9') upd.port=Str2I64(s);
+  while (n<31 && ('0'<=*s<='9' || *s=='.')) st[n++]=*s++;
+  st[n]=0;
+  if (*s==' ') {
+    while (*s==' ') s++;
+    port=0;
+    while ('0'<=*s<='9' && port<=0xFFFF) port=port*10+*s++-'0';
+  }
+  while (*s==' ' || *s=='\r' || *s=='\n') s++;
+  if (n && !*s && 1<=port<=0xFFFF) {	//All of it must make sense, or none counts
+    StrCpy(upd.host,st);
+    upd.port=port;
+  }
   Free(b);
 }
 
@@ -100,6 +108,9 @@ Bool UpdOpen(CUpdIn *in,U8 *path)
   I64 n;
   MemSet(in,0,sizeof(CUpdIn));
   in->left=-1;
+  in->c=-1;
+  if (!*upd.host)
+    return UpdFail("No update server is set. Its address belongs in %s.",UPD_ADDR_FILE);
   if ((in->c=TCPConnect(upd.host,upd.port))<0)
     return UpdFail("%s:%d: %s",upd.host,upd.port,TCPError);
   in->buf=CAlloc(4097);
@@ -512,6 +523,7 @@ I64 UpdPruneList(CDirEntry *e)
       st=MStrPrint("System/%s",e->full_name+n);
       //A Mac starts from System/Library/CoreServices/boot.efi. It is in no list
       if (!StrNICmp(st,"System/Library/",15)) found=TRUE;
+      if (!StrNICmp(st,"System/Logs/",12)) found=TRUE;	//Logs stay
       r=upd.rows;
       while (r && !found) {
 	found=!StrICmp(r->path,st);
@@ -707,7 +719,7 @@ Bool UpdGo()
   if (!active) return FALSE;
   if (which!=2 && (rec[22] || rec[20]!=active))
     return UpdFail("Another try isn't finished. Restart, wait three minutes, then try again.");
-  "Looking for a new version on %s...\n",upd.host;
+  if (*upd.host) "Looking for a new version on %s...\n",upd.host;
   if (!UpdLook) return FALSE;
   if (which!=2 && !MemCmp(UpdBuildId(rec,active),upd.id,16)) {
     "You have the newest version, %s of %s.\n",upd.version,upd.date;

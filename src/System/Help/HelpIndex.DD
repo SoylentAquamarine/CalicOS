@@ -2,10 +2,10 @@ $WW,1$$FG,5$$TX+CX,"Help"$$FG$
 
 $WW+H,1$$TR,"Keyboard Ctrls"$
 $ID,2$$FG,2$<SPACE>$FG$	Left-Click
-$FG,2$<ENTER>$FG$	Right-Click
-$FG,2$<F1>$FG$		Help
+$FG,2$<ENTER>$FG$	Right-Click. In a list: choose
+$FG,2$<F1>$FG$		Help. In a game or program: its own page
 $FG,2$<CTRL-m>$FG$	Personal Menu
-$FG,2$<ESC>$FG$		Save  & Exit
+$FG,2$<ESC>$FG$		Save  & Exit. In a list or question: cancel
 $FG,2$<SHIFT-ESC>$FG$	Abort & Exit
 $FG,2$<WINDOWS / COMMAND>$FG$  Tap alone for Start. Tap again or press Esc to close.
 $FG,2$<F12>$FG$		Hold for the pull-down menu. Use arrows and release to select.
@@ -23,7 +23,13 @@ $FG,2$<CTRL-ALT-z>$FG$	Zoom scrn on Mouse
 $FG,2$<CTRL-ALT-Z>$FG$	Unzoom scrn on Mouse
 $ID,-2$
 $LK,"Welcome",A="FI:::/System/Help/Welcome.DD"$		$LK,"About CalicOS",A="FI:::/System/Help/AboutCalicOS.DD"$
-$LK,"Network diagnostics",A="FI:::/System/Help/Network.DD"$
+$LK,"The desktop",A="FI:::/System/Help/Desktop.DD"$
+$LK,"Control Panel",A="FI:::/System/Help/Settings.DD"$
+$LK,"Programs and what they may do",A="FI:::/System/Help/Programs.DD"$
+$LK,"Development window",A="FI:::/System/Help/Develop.DD"$
+$LK,"Updates",A="FI:::/System/Help/Upgrade.DD"$		$LK,"Installing",A="FI:::/System/Help/Install.DD"$
+$LK,"Display",A="FI:::/System/Help/Display.DD"$		$LK,"Sound",A="FI:::/System/Help/Sound.DD"$
+$LK,"Network",A="FI:::/System/Help/Network.DD"$
 $LK,"Intrusion detection",A="FI:::/System/Help/IDS.DD"$
 $LK,"Watching CalicOS start",A="FI:::/System/Help/Splash.DD"$
 $LK,"NetScan observations",A="FI:::/System/Help/NetScan.DD"$
@@ -45,9 +51,10 @@ $LK,"Demo Index",A="FI:::/System/Help/DemoIndex.DD"$	$MA-X+PU,"Key Map",LM="KeyM
 $LK,"Features",A="FI:::/System/Help/Features.DD"$	$LK,"Requirements",A="FI:::/System/Help/Requirements.DD"$
 $LK,"Charter",A="FI:::/System/Help/Charter.DD"$		$LK,"Strategic Decisions",A="FI:::/System/Help/Strategy.DD"$
 $LK,"F.A.Q.",A="FI:::/System/Help/FAQ.DD"$		$LK,"Glossary",A="FI:::/System/Help/Glossary.DD"$
-$LK,"HolyC",A="FI:::/System/Help/HolyC.DD"$  		$LK,"Compiler Index",A="FI:::/System/Help/CompilerOverview.DD"$
+$LK,"Calico C",A="FI:::/System/Help/HolyC.DD"$  		$LK,"Compiler Index",A="FI:::/System/Help/CompilerOverview.DD"$
 $LK,"Why Not More?",A="FI:::/System/Help/WhyNotMore.DD"$	$LK,"Demands",A="FI:::/System/Help/Demands.DD"$
 $LK,"The Std CalicOS PC",A="FI:::/System/Help/StdCalicOSPC.DD"$
+$LK,"TempleOS change log",A="FI:::/System/Help/ChgLog.DD"$
 	
 $TR,"User Help"$
 $ID,2$
@@ -58,7 +65,7 @@ $LK,"Tips",A="FI:::/System/Help/Tips.DD"$
 $LK,"Quirks",A="FI:::/System/Help/Quirks.DD"$
 $LK,"Directory Structure",A="FF:::/System/Help/GuideLines.DD,Directory Structure"$
 
-$SP,"",BI=1$	This bttn on the wall paper
+$SP,"",BI=1$	This bttn on the older wall paper
 	starts a terminal window.
 
 $TR,"DolDoc"$
@@ -72,16 +79,17 @@ $ID,2$* Prepare a directory with the files you wish to burn.
 
 * See $LK,"Making a Distro ISO",A="FI:::/System/Install/DoDistro.HC"$.
 $ID,-2$$ID,-2$$TR,"Admin Help"$
-$ID,2$Use $LK,"Mount",A="MN:Mount"$() to mount disk drives, perhaps, if you are booted to a LiveCD.
+$ID,2$Use $LK,"Mount",A="MN:Mount"$() to mount disk drives, perhaps, if you are booted from a USB stick or CD.
 
-You recompile the kernel with $LK,"BootHDIns",A="MN:BootHDIns"$(), and specify which drives should be mounted at boot.  See $LK,"::/System/Install/DoDistro.HC"$.
+On ATA (IDE) disks you recompile the kernel with $LK,"BootHDIns",A="MN:BootHDIns"$(), and specify which drives should be mounted at boot.  See $LK,"::/System/Install/DoDistro.HC"$.
 
 $LK,"Installing",A="FI:::/System/Help/Install.DD"$
+$LK,"Drivers",A="FI:::/System/Help/Drivers.DD"$
 
 $LK,"::/StartOS.HC"$ the CalicOS equivalent of the $FG,2$AUTOEXEC.BAT$FG$.  It is run at start-up by the $LK,"Adam Task",A="FF:::/System/Kernel/KMain.HC,\"StartOS"$.
 $ID,-2$$TR,"Programmer help"$
 $ID,2$$LK,"Guidelines",A="FI:::/System/Help/GuideLines.DD"$
-$LK,"HolyC",A="FI:::/System/Help/HolyC.DD"$
+$LK,"Calico C",A="FI:::/System/Help/HolyC.DD"$
 $LK,"Graphics",A="FI:::/System/Help/GraphicsOverview.DD"$
 $LK,"DolDoc Documents",A="FI:::/Programs/Examples/DolDoc/FileRead.HC"$
 $LK,"Lectures/AndNotMod.HC",A="FI:::/Programs/Examples/Lectures/AndNotMod.HC"$
@@ -136,7 +144,7 @@ $LK,"Graphics Overview",A="FI:::/System/Help/GraphicsOverview.DD"$
 $LK,"Graphics Routines",A="HI:Graphics"$
 $LK,"Hash",A="HI:Hash"$
 $LK,"Help System",A="HI:Help System"$
-$LK,"HolyC",A="FI:::/System/Help/HolyC.DD"$
+$LK,"Calico C",A="FI:::/System/Help/HolyC.DD"$
 $LK,"InFile",A="HI:InFile"$
 $LK,"Info",A="HI:Info"$
 $LK,"Install",A="HI:Install"$

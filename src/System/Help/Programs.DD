@@ -1,0 +1,40 @@
+$WW,1$$FG,5$$TX+CX,"Programs and what they may do"$$FG$
+
+Games and most programs run apart from the system, in $FG,2$ring 3$FG$. The processor makes sure that such a program can use only its own memory. If it crashes, the rest goes on. It can save its own files in C:/Home/Ring3, and nothing else.
+
+$FG,5$When a program asks$FG$
+
+Some programs need more: the network, or a folder of yours. Then a window opens. It names the program, what it wants, and the reason that the program gives.
+
+$FG,2$Don't allow$FG$   The program goes on without it. Enter and Space choose this
+$FG,2$Allow once$FG$    Until the program ends
+$FG,2$Always allow$FG$  It won't ask again
+
+Allow it only if you know why the program needs it. A reason is what the maker of the program wrote. CalicOS can't check it.
+
+"Always" is for exactly this program. If one of its files changes, it asks again.
+
+$FG,5$Take it back$FG$
+
+Start > Control Panel > Programs lists what you always allowed. Choose a line to take it back.
+
+$FG,5$What a program never gets$FG$
+
+A whole drive, the settings, the system's own folders or keys.
+
+$FG,5$What still runs with full access$FG$
+
+The system itself, everything you type in Terminal, everything you start with F5 or #include, the Music player, and some older programs. They can read and change everything. Run only what you trust.
+
+$FG,5$A safer command line$FG$
+
+$FG,2$R3Shell;$FG$ in a terminal opens a command line in ring 3. It can look at files, and asks before it copies, moves or deletes one. $FG,2$exit$FG$ ends it.
+
+$FG,5$For programmers$FG$
+
+$FG,2$R3App("C:/Home/My.HC");$FG$ runs a program in ring 3. Its source says what it needs:
+
+$FG,2$#needs network "to fetch the weather"
+#needs read "~/Music" "to play your songs"$FG$
+
+The text is the reason that people read. A program may use only sources in its own folder and below.
