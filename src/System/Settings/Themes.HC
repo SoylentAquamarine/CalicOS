@@ -295,11 +295,28 @@ I64 TpFind(U8 *name)
   return -1;
 }
 
+I64 TpAsk(U8 *buf)
+{//Runs in a small window of its own. Enter ends it, Esc leaves buf empty.
+  U8 *st;
+  WinHorz(TEXT_COLS/2-20,TEXT_COLS/2+20);
+  WinVert(TEXT_ROWS/2-8,TEXT_ROWS/2+2);
+  WinToTop;
+  WinFocus;
+  "A name for these colors, then Enter.\n\n";
+  if (st=GetStr("Name: ")) {
+    MemCpy(buf,st,MinI64(StrLen(st)+1,79));
+    Free(st);
+  }
+  return 0;
+}
+
 U0 TpSave()
 {
-  U8 *st=PopUpGetStr("A name for these colors:\n"),name[TH_NAME],*s;
+  U8 st[80],name[TH_NAME],*s=MStrPrint("WinTallNew;WinTitle(\"Save as\");TpAsk(0x%X);",st);
   I64 i,n=0;
-  if (!st) return;
+  MemSet(st,0,80);
+  PopUp(s,Fs);
+  Free(s);
   s=st;
   while (*s && n<TH_NAME-1) {
     if ('0'<=*s<='9' || 'A'<=*s<='Z' || 'a'<=*s<='z' || *s=='-' || *s==' ' && n) name[n++]=*s;
@@ -307,7 +324,6 @@ U0 TpSave()
   }
   while (n && name[n-1]==' ') n--;
   name[n]=0;
-  Free(st);
   if (!n) return;
   i=TpFind(name);
   if (i>=0 && !th_list[i].own) {
