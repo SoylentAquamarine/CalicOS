@@ -1,5 +1,5 @@
 //Starting values: constant, worked out when the program starts, text, a table; default arguments
-I64 n=6*7,len=StrLen("abcd"),a[3*2+1],b[4096/(7*7)+100%(2<<3|1)],c[ToI64(9.0/(1-1.5))+20];
+I64 n=6*7,len=StrLen("abcd"),a[3*2+1],c[ToI64(9.0/(2-0.5))+100/7+3],b[4096/(7*7)+100%(2<<3|1)];
 U8 *words[3]={"one","two","three"};
 F64 half=1.0/2;
 I64 size=4096/(7*7)+100%(2<<3|1);

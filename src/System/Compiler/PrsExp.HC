@@ -1271,20 +1271,36 @@ U0 EfiCheckConst(CCmpCtrl *cc)
 Bool R3DivOk(CIntermediateCode *ic,CIntermediateCode *head)
 {//May the division at ic be run in the compiler? The code is in postfix order: work out the numbers
 //before it. A division of whole numbers by zero (or by -1, the smallest number) is a fault; one of
-//F64 isn't. Behind anything but plain sums the numbers aren't known, and the answer is no.
+//F64 isn't. With anything but plain sums in the expression the answer is no: a pointer behind
+//the division would change what IC_SIZEOF is.
   I64 v[R3C_DEPTH],k[R3C_DEPTH],n=0,code,a,b;
+  Bool ok=FALSE;
   CIntermediateCode *t;
-  for (t=head->next;t!=ic;t=t->next) {
+  for (t=head->next;t!=head;t=t->next) {
     code=t->ic_code;
-    if (code==IC_IMM_I64 || code==IC_IMM_F64) {
+    if (t==ic) {
+      if (n<2) return FALSE;
+      if (k[n-1]==R3C_FLOAT || k[n-2]==R3C_FLOAT) ok=TRUE;
+      else if (k[n-1]==R3C_INT && v[n-1] && v[n-1]!=-1) ok=TRUE;
+      else return FALSE;
+    }
+    if (code==IC_IMM_I64 || code==IC_IMM_F64 || code==IC_SIZEOF) {
       if (n==R3C_DEPTH) return FALSE;
       v[n]=t->ic_data;
-      if (code==IC_IMM_I64) k[n++]=R3C_INT;
-      else k[n++]=R3C_FLOAT;
+      k[n]=R3C_INT;
+      if (code==IC_IMM_F64) k[n]=R3C_FLOAT;
+      if (code==IC_SIZEOF) v[n]=1;	//The parser puts "times the size" before a + in case of a pointer
+      n++;
     } else if (code==IC_UNARY_MINUS || code==IC_COM) {
       if (n<1) return FALSE;
       if (code==IC_COM) v[n-1]=~v[n-1];
       else v[n-1]=-v[n-1];
+    } else if (code==IC_TO_I64 || code==IC_TO_BOOL) {
+      if (n<1) return FALSE;
+      if (k[n-1]!=R3C_INT || code==IC_TO_BOOL) k[n-1]=R3C_UNKNOWN;
+    } else if (code==IC_TO_F64) {
+      if (n<1) return FALSE;
+      k[n-1]=R3C_FLOAT;
     } else if (code==IC_MUL || code==IC_ADD || code==IC_SUB || code==IC_DIV || code==IC_MOD ||
 	  code==IC_SHL || code==IC_SHR || code==IC_AND || code==IC_OR || code==IC_XOR) {
       if (n<2) return FALSE;
@@ -1303,12 +1319,11 @@ Bool R3DivOk(CIntermediateCode *ic,CIntermediateCode *head)
 	else k[n-1]=R3C_UNKNOWN;	//Depends on the signs: not needed for a divisor
       } else
 	k[n-1]=R3C_UNKNOWN;
-    } else if (code!=IC_NOP1 && code!=IC_NOP2 && code!=IC_END_EXP)
+    } else if (code!=IC_NOP1 && code!=IC_NOP2 && code!=IC_END_EXP && code!=IC_CALL_START &&
+	  code!=IC_CALL_END && code!=IC_CALL_END2)
       return FALSE;
   }
-  if (n<2) return FALSE;
-  if (k[n-1]==R3C_FLOAT || k[n-2]==R3C_FLOAT) return TRUE;
-  return k[n-1]==R3C_INT && v[n-1] && v[n-1]!=-1;
+  return ok;
 }
 
 U0 R3CheckConst(CCmpCtrl *cc)
@@ -1329,7 +1344,8 @@ U0 R3CheckConst(CCmpCtrl *cc)
     } else if (!(IC_IMM_I64<=code<=IC_ADDR_IMPORT) && !(IC_TO_I64<=code<=IC_HOLYC_TYPECAST) &&
 	  !(IC_COM<=code<=IC_UNARY_MINUS) && !(IC_SHL<=code<=IC_XOR_XOR) &&
 	  !(IC_ABS_I64<=code<=IC_MAX_U64) && !(IC_SQR_I64<=code<=IC_ATAN) &&
-	  code!=IC_NOP1 && code!=IC_NOP2 && code!=IC_END_EXP && code!=IC_SIZEOF && code!=IC_TYPE)
+	  code!=IC_NOP1 && code!=IC_NOP2 && code!=IC_END_EXP && code!=IC_SIZEOF && code!=IC_TYPE &&
+	  !(IC_CALL_START<=code<=IC_CALL_END2))	//Around ToI64 and the like; a real call is IC_CALL
       break;
   }
   if (ic!=&cc->coc.coc_head) {

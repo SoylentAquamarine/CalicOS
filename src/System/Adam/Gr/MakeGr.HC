@@ -32,6 +32,7 @@ Cd(__DIR__);;
 #include "SpriteBitMap"
 #include "SpriteCode"
 #include "SpriteSideBar"
+#include "SpriteTrans"
 #include "SpriteEd"
 #include "SpriteMain"
 

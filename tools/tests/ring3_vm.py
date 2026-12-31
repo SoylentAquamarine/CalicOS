@@ -31,6 +31,7 @@ CASES = {
     "ConstRead": (-99, "Only a constant can be here", "result 0"),
     "ConstAsm": (-99, "Only a constant can be here", "result 0"),
     "ConstDiv": (-99, "Only a constant can be here", "result 0"),
+    "ConstZero": (-99, "Only a constant can be here", "result 0"),
 }
 RUN = '''#include "::/System/Ring3/Make"
 U0 R3One(U8 *n)

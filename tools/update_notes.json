@@ -466,6 +466,7 @@
   "System/Adam/Gr/SpriteMesh.HC.Z": {"what": "Lets you edit three-dimensional models made of triangles"},
   "System/Adam/Gr/SpriteNew.HC.Z": {"what": "Creates and selects parts of a drawing"},
   "System/Adam/Gr/SpriteSideBar.HC.Z": {"what": "Shows drawing tools in the picture editor sidebar"},
+  "System/Adam/Gr/SpriteTrans.HC": {"what": "Turns, stretches and mirrors small pictures"},
   "System/Adam/Host.HC.Z": {"what": "Helps switch discs or choose a disc image"},
   "System/Adam/InFile.HC.Z": {"what": "Replays keyboard and mouse actions from a file"},
   "System/Adam/InsReg.HC.Z": {"what": "Records installation details in local settings"},

@@ -3,6 +3,7 @@
 import U8 *Color2Str(U8 *buf,CColorROPU32 c);
 #include "::/System/Adam/Gr/SpriteNew"
 #include "::/System/Adam/Gr/GrSpritePlot"
+#include "::/System/Adam/Gr/SpriteTrans"
 
 CWinMgrGlbls winmgr;
 winmgr.fps=WINMGR_FPS;
