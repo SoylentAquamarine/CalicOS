@@ -70,11 +70,11 @@ Measured in QEMU/KVM on the ThinkStation, 31 December 2026:
 
 | | |
 |---|---|
-| At start-up | 18 KB in the Adam task; no difference in boot time could be seen (8.1 to 9.2 s, three starts each) |
+| At start-up | 13 KB in the Adam task, and 1 MB more for word completion, which reads the sources; no difference in boot time could be seen (10.6 to 11.0 s with and without, three starts each) |
 | First use: compile and load | about 1.1 to 1.6 s (step 8 measured 4 to 5 s for compile and load on an earlier day) |
 | Later starts: load only | about 0.1 s |
 | Memory once loaded | 1.8 MB, held until restart |
-| `Sqlite.BIN.Z` on the disk | 447 KB |
+| `Sqlite.BIN.Z` on the disk | 457 KB; the sources 3.8 MB on C: and on D: each |
 
 ## Good to know
 

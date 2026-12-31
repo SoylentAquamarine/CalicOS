@@ -786,6 +786,46 @@ The waits of about 0.1 to 0.2 s left are in a disk write or in one instruction; 
 
 **Known limits.** Another task's database work waits for a long statement. `sqlite3_busy_timeout` does not help inside one system: the sleeping task holds the lock the other one needs to finish (so since step 13). A user's `sqlite3_exec` callback that itself locks and unlocks Ctrl-Alt-C (file or print functions can) may be broken out of in the middle. A step of one huge function (a `LIKE` with many `%` over long text) is neither yielded nor interrupted until it ends. Only the first core was tried.
 
+### Step 18: the report (31 December 2026)
+
+**What works.** SQLite 3.55.0 in Calico C: the shell `Sql()`, `SqlLoad` for programs, database files that move both ways between CalicOS and Linux, everything of SQLite except the left-out list. In the comparisons with the original (steps 13 to 16) no wrong answer is left. Long statements leave other windows alive and can be interrupted. `main` (with its command line in ring 3) is merged; no conflicts.
+
+**Left out:** `ALTER TABLE`, virtual tables (and full-text search), JSON, WAL, UTF-16, loadable extensions, shared cache, progress handler, authorizer, trace, incremental blobs, serialize, `get_table`, `complete`. Programs in ring 3 can't use SQLite.
+
+**Checked on the full build.** `buildtest.sh`: the build's 25 start-up checks and the UEFI compiler tests passed (`smoke 0, efi 0`), twice: after the merge, and after the repair below.
+
+| On that build, seed 3112 unless said | Result |
+|---|---|
+| `shell.py` (sources in the image packed as .Z) | **first build: failed**, the shell did not compile (`sq_api_waited` unknown to it). Repaired; second build 189 checks, 0 failed |
+| `first.py sql`, `random`, `tasks` | passed (556 and 401 commands, 0 differ); again with seed 4217 on the repaired tree |
+| `yield.py tasks` | passed; with the lock's wait taken out it fails, as it should |
+| `planner.py` | 2,604 commands, 0 differ |
+| `damage.py --quick cut`, `io`, `oom`, `files` | 0 differ, 0 broken: 96 stops, 486 failed calls, 96 failed allocations, 66 files |
+| `full.py full`, `mem`, `leak`, `kill --kills 15` | passed (698 and 40 checks; 101 opens without growth; 1,065 commits found, 2 volumes `fsck.fat` remarks on) |
+| `pager.py crash`, `errors`; `os_layer.py` | passed |
+| `ccfix_vm.py`, `shell_vm.py`, `ring3_vm.py` | all passed |
+
+The runs from `first.py` to `os_layer.py` were on the first build's base image and translate the sources afresh; the repair changed only how the shell waits.
+
+**Start-up, size, memory** (three starts each, QEMU/KVM; "without" is the same image with the stub's `#include` and `System/Sqlite`, `System/Sql` removed):
+
+| | With | Without |
+|---|---|---|
+| To the first job after start-up, host's clock | 10.94, 10.99, 10.94 s | 10.64, 11.04, 10.69 s |
+| Adam task's memory after start-up | 165,459,944 bytes | 164,379,192 (1,080,752 less) |
+| Used on C: (and the same files on D:) | | 3,977,216 bytes less |
+| `sqlite3_open` known after start-up | no | no |
+
+Nothing of SQLite is loaded at start-up except the stub, which is about 13 KB. **But the other 1 MB is SQLite too:** `HomeSys.HC` calls `ACInit("/*")`, which reads every text file on the disk for word completion, so the translation's sources are read and their words kept. With `ACInit("/*;!*/System/Sqlite/*")` the Adam task needs 1,009,648 bytes less. Not changed here: it is the system's start-up. No difference in time could be told from the noise (about 0.4 s).
+
+The image file keeps its size. The first use compiles `Sqlite.BIN.Z` (457 KB) in 1.1 to 1.6 s (step 17); a later load took 0.1 s; loaded, it holds 1.8 MB.
+
+**Speed** next to this PC's SQLite: step 16. Cost of yielding: "Long statements".
+
+**Known limits,** besides those under "Long statements": no protection from a power cut (FAT has no journal; USB and old IDE disks can't be flushed); large writes 10 times slower than on Linux or more; a `ROLLBACK` of 100,000 deleted rows takes 30 s; a statement nested very deeply is refused; `fsck.fat` may remark on clusters after a killed machine.
+
+**Not tested:** a real machine, USB, NVMe under load; a real power cut; a second core; WAL (not there); Ctrl-Alt-C from a real keyboard in a program that is not the shell (set as the scheduler sets it instead); `sqlite3_busy_timeout` with a second task; user callbacks that run long or lock Ctrl-Alt-C themselves; more than three tasks; `damage.py`, `full.py` without `--quick` on the final tree.
+
 ### A later SQLite version
 
 1. Download, check its hash, change the pin.
