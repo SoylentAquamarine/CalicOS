@@ -77,15 +77,20 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL)
 {//Compile src, with Ring3/Lib in front, to out (.BIN). The number of errors.
 //The compiler runs in ring 0. OPTf_NO_EXE keeps it from running anything in src while it compiles.
   U8 *abs=FileNameAbs(src),*prj=MStrPrint("%s.PRJ",out),*regs=R3Regs(abs,_regs),
-	*st=MStrPrint("#exe {Option(OPTf_HIGH_ADDR,ON);Option(OPTf_WARN_HEADER_MISMATCH,OFF);};\n"
+	*dir=StrNew(abs),*st;
+  I64 res;
+  if (StrLastOcc(dir,"/")) *StrLastOcc(dir,"/")=0;
+  st=MStrPrint("#exe {Option(OPTf_HIGH_ADDR,ON);Option(OPTf_WARN_HEADER_MISMATCH,OFF);};\n"
 	"#define GR_WIDTH %d\n#define GR_HEIGHT %d\n#include \"::/System/Ring3/Lib\"\n"
 	"#exe {Option(OPTf_WARN_HEADER_MISMATCH,ON);Option(OPTf_NO_EXE,ON);};\n"
-	"%s#include \"%s\"\n;\n",GR_WIDTH,GR_HEIGHT,regs,abs);
-  I64 res;
+	"#define __DIR__ \"%s\"\n#define __FILE__ \"%s\"\n#define __LINE__ 0\n#define __CMD_LINE__ 1\n"
+	"#define __DATE__ \"%D\"\n#define __TIME__ \"%T\"\n#define mp_cnt 1\n"	//Those are #exe in the system
+	"%s#include \"%s\"\n;\n",GR_WIDTH,GR_HEIGHT,dir,abs,Now,Now,regs,abs);
   FileWrite(prj,st,StrLen(st));
   res=Cmp(prj,,out);
   Del(prj,FALSE,FALSE,FALSE);
   Free(st);
+  Free(dir);
   Free(regs);
   Free(prj);
   Free(abs);

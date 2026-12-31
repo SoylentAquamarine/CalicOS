@@ -95,6 +95,12 @@ CMenu *MenuPush(U8 *st)
   R3Sys(R3S_WIN,R3W_MENU,st);
   return NULL;
 }
+CMenuEntry r3_menu_entry;
+CMenuEntry *MenuEntryFind(CMenu *haystack_menu,U8 *needle_full_name)
+{//The menu is the system's: a mark set here doesn't show yet
+  no_warn haystack_menu,needle_full_name;
+  return &r3_menu_entry;
+}
 U0 MenuPop()
 {
   R3Sys(R3S_WIN,R3W_MENU_POP);

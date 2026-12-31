@@ -60,6 +60,8 @@ _R3_GO::	//U0 R3Go(CR3Proc *p): into ring 3; returns when the program ends
 	PUSH	RBX
 	PUSH	RSI
 	PUSH	RDI
+	PUSH	R10		//Calico C keeps variables there as well
+	PUSH	R11
 	PUSH	R12
 	PUSH	R13
 	PUSH	R14
@@ -101,6 +103,8 @@ _R3_BACK::
 	POP	R14
 	POP	R13
 	POP	R12
+	POP	R11
+	POP	R10
 	POP	RDI
 	POP	RSI
 	POP	RBX
