@@ -16,9 +16,13 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
-**36. Messages is renamed `dmesg`.** *Steve, 31 Dec 11:25:* "Let's rename that to dmesg." The window under Start > System > Messages, after the Linux command.
-- In the Start menu (`smSys` in `Classic.HC` near line 627), the window's title and taskbar button, the help and the start-up check. Spelled `dmesg`, small letters, as in Linux. Ctrl-Alt-L stays
-- *Suggested:* typing `dmesg` at a prompt works too and shows the log there
+**37. Logging: a design first, then build it.** *Steve, 31 Dec 11:31:* "I need a planning phase. I need Claude Code to plan it. Come up with which parts of the system write to which logs. Don't let logs fill up. Don't let crashes happen. Keep track of everything." His whole directive and the questions to answer are in [LOGGING.md](../LOGGING.md), roadmap item 9c.
+- **When:** "Don't interrupt anything that it's working on now, but sneak logging in there higher up." So after the attack runs, SQLite's merge and the rest of ring 3, **before** the rest of the video work
+- **Debug mode is for you, now.** Steve wants the highest level to be useful to Claude while it builds CalicOS. Put in it what you would have needed for this week's faults
+- **A thinking session of its own** makes the design. No code until Steve has read it and said yes
+- **`C:/Logs` moves to `C:/System/Logs`.** This settles what was on hold in note 29. It belongs to neither system: the rule that shows A or B under `C:/System` must leave `Logs` alone, as it does `Library` on a Mac, and an update never touches it. The move can go with the changeover in note 29
+
+**36. The Messages window is named Console.** *Steve, 31 Dec 11:31.* This replaces what stood here before, `dmesg` as the window's name (11:25). `dmesg` is the text you read; **Console** is the window: a terminal with everything since the start, live, and you can type in it. Part of the logging work, note 37. Ctrl-Alt-L stays.
 
 **35. Start > Programs is rearranged, all games in one place.** *Steve, 31 Dec 11:22:* "We need to rearrange everything, and there are a lot of games that are not under the games folder." And about Games in the menu: it "gives me a terminal window with all the games in it. I think we need a redesign a little bit." **Don't start yet.** He wants to talk about links (shortcuts) first, as part of the desktop design. A suggestion for the groups is in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu).
 - *Read in the source:* the menu is a fixed list in `Classic.HC` near line 612. Games is `Cd("::/Games");FileMgr;`. `C:/Games` holds 37 or so, and only Solitaire and Minesweeper are in the menu
@@ -81,7 +85,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - `BOOT_DIR` in `BootMHDIns.HC` and `BootDVDIns.HC`, `NVR_BOOT_DIR` in the installers, the help pages. The BIOS start reads its second part by its place on the disk, so on a computer that has it the start-up must be installed again, not only renamed. Test with BIOS and with UEFI
 - `EFI` keeps its name
 
-*On hold, don't change:* `C:/Logs` stays where it is for now.
+*Settled, 11:31:* `C:/Logs` becomes `C:/System/Logs`, see note 37.
 
 **28. A pointer that goes where the finger goes.** *Steve, 31 Dec 11:01, on the MacBook's trackpad:* "The mouse seems to snap to a grid. I don't think the mouse flows freely." "I'm having a little bit of trouble getting the mouse exactly where I want it. I go back and forth over and over." He wants it in the plan. Core system: everything is done with the pointer.
 
