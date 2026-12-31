@@ -34,9 +34,8 @@ U8 cdDrvLet[CD_DRVS];
 I64 cdDrvN=0,cdDrvPick=-1;	//How many; the chosen one, or -1
 
 U0 CDBox(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
-{
-  d->color=c;
-  GrRect(d,x,y,w,h);
+{//c: one of the 16 colours or a theme colour, Adam/Gr/GrTheme.HC
+  ThRect(d,x,y,w,h,c);
 }
 
 I64 CDWidth(U8 *s)
@@ -51,10 +50,15 @@ U0 CDLabel(CDC *d,I64 x,I64 y,U8 *s,I64 c,Bool bold=TRUE)
 
 U0 CDPanel(CDC *d,I64 x,I64 y,I64 w,I64 h,Bool down=FALSE)
 {
-  CDBox(d,x,y,w,h,BLACK+down*(WHITE-BLACK));
-  CDBox(d,x,y,w-1,h-1,WHITE+down*(DKGRAY-WHITE));
-  CDBox(d,x+1,y+1,w-2,h-2,DKGRAY+down*(LTGRAY-DKGRAY));
-  CDBox(d,x+2,y+2,w-4,h-4,LTGRAY);
+  if (down) {
+    CDBox(d,x,y,w,h,TH_LIGHT);
+    CDBox(d,x,y,w-1,h-1,TH_SHADOW);
+  } else {
+    CDBox(d,x,y,w,h,TH_FRAME);
+    CDBox(d,x,y,w-1,h-1,TH_LIGHT);
+    CDBox(d,x+1,y+1,w-2,h-2,TH_SHADOW);
+  }
+  CDBox(d,x+2-down,y+2-down,w-4+2*down,h-4+2*down,TH_BUTTON);
 }
 
 #define CDI_EDGE	0x4A535E	//Outline of the gray machines
@@ -298,16 +302,16 @@ U0 CDCat(CDC *d,I64 x,I64 y)
 U0 CDRPanel(CDC *d,I64 x,I64 y,I64 w,I64 h,Bool down=FALSE)
 {//CDPanel with the slightly rounded corners of CDRound: the Start button.
   if (down) {
-    CDRound(d,x,y,w,h,WHITE);
-    CDRound(d,x,y,w-1,h-1,BLACK);
-    CDRound(d,x+1,y+1,w-2,h-2,LTGRAY);
-    CDRound(d,x+1,y+1,w-3,h-3,DKGRAY);
-    CDRound(d,x+2,y+2,w-4,h-4,LTGRAY);
+    CDRound(d,x,y,w,h,TH_LIGHT);
+    CDRound(d,x,y,w-1,h-1,TH_FRAME);
+    CDRound(d,x+1,y+1,w-2,h-2,TH_BUTTON);
+    CDRound(d,x+1,y+1,w-3,h-3,TH_SHADOW);
+    CDRound(d,x+2,y+2,w-4,h-4,TH_BUTTON);
   } else {
-    CDRound(d,x,y,w,h,BLACK);
-    CDRound(d,x,y,w-1,h-1,WHITE);
-    CDRound(d,x+1,y+1,w-2,h-2,DKGRAY);
-    CDRound(d,x+1,y+1,w-3,h-3,LTGRAY);
+    CDRound(d,x,y,w,h,TH_FRAME);
+    CDRound(d,x,y,w-1,h-1,TH_LIGHT);
+    CDRound(d,x+1,y+1,w-2,h-2,TH_SHADOW);
+    CDRound(d,x+1,y+1,w-3,h-3,TH_BUTTON);
   }
 }
 
@@ -351,7 +355,7 @@ U0 CDTaskBtns(CDC *d)
       n=MinI64(15,GrSmoothFit(task->task_title,CD_TBW-10,FALSE));	//What fits the button
       MemCpy(buf,task->task_title,n);
       buf[n]=0;
-      CDLabel(d,CD_TBX+j*(CD_TBW+4)+6,CD_TBB+4,buf,BLACK,FALSE);
+      CDLabel(d,CD_TBX+j*(CD_TBW+4)+6,CD_TBB+4,buf,TH_BUTTON_TEXT,FALSE);
     }
 }
 
@@ -375,9 +379,9 @@ U0 CDClock(CDC *d)
   I64 w=CDClockW,x=GR_WIDTH-CD_SBX-w;
   U8 *t=CDClockStr();
   CDPanel(d,x,CD_TB+3,w,34,TRUE);
-  CDLabel(d,x+(w-CDWidth(t))/2,CD_TB+6,t,BLACK);
+  CDLabel(d,x+(w-CDWidth(t))/2,CD_TB+6,t,TH_BUTTON_TEXT);
   t=CDDateStr;
-  GrSmall(d,x+(w-GrSmallLen(t))/2,CD_TB+21,t,BLACK);
+  GrSmall(d,x+(w-GrSmallLen(t))/2,CD_TB+21,t,TH_BUTTON_TEXT);
 }
 
 Bool pmOpen=FALSE;
@@ -407,27 +411,27 @@ U0 PMDraw(CDC *d)
   for (i=0;i<4;i++) {
     x=140+116*i;
     if (pmTab==i) {
-      CDRound(d,x,84,112,30,BLUE);
-      c=WHITE;
-    } else c=BLACK;
+      CDRound(d,x,84,112,30,TH_SELECT);
+      c=TH_SELECT_TEXT;
+    } else c=TH_WINDOW_TEXT;
     CDLabel(d,x+56-CDWidth(pmTabs[i])/2,91,pmTabs[i],c);
   }
-  CDBox(d,142,121,460,1,LTGRAY);
+  CDBox(d,142,121,460,1,TH_SHADOW);
   for (i=0;i<6;i++) {
     k=pmTab*6+i;
     x=141+i%2*234;
     y=132+i/2*81;
-    CDRound(d,x,y,226,73,LTGRAY);
-    CDRound(d,x+1,y+1,224,71,WHITE);
+    CDRound(d,x,y,226,73,TH_SHADOW);
+    CDRound(d,x+1,y+1,224,71,TH_WINDOW);
     CDIcon(d,x+10,y+20,pmIcon[k]);
     if (pmItem==i) {
-      CDRound(d,x+52,y+9,166,26,BLUE);
-      c=WHITE;
-    } else c=BLACK;
+      CDRound(d,x+52,y+9,166,26,TH_SELECT);
+      c=TH_SELECT_TEXT;
+    } else c=TH_WINDOW_TEXT;
     CDLabel(d,x+58,y+14,pmTitle[k],c);
-    CDLabel(d,x+58,y+41,pmSub[k],BLACK,FALSE);
+    CDLabel(d,x+58,y+41,pmSub[k],TH_WINDOW_TEXT,FALSE);
   }
-  CDLabel(d,142,384,"Tab: category     Arrows: select     Enter: open     Esc: back",BLACK,FALSE);
+  CDLabel(d,142,384,"Tab: category     Arrows: select     Enter: open     Esc: back",TH_BUTTON_TEXT,FALSE);
 }
 
 U0 CDErr(U8 *what)
@@ -620,27 +624,29 @@ U0 SMDraw(CDC *d)
     }
   }
   CDPanel(d,2,t,SM_W,SM_H);
-  CDBox(d,5,t+3,24,SM_H-6,DKGRAY);
-  d->color=WHITE;
+  CDBox(d,4,t+2,SM_W-4,SM_H-4,TH_MENU);
+  CDBox(d,5,t+3,24,SM_H-6,TH_SHADOW);
+  d->color=ThC(TH_LIGHT);
   n=StrLen(banner);
   for (j=0;j<n;j++)
     GrPrint(d,13,t+SM_H-14-(n-1-j)*11,"%c",banner[j]);
   for (i=0;i<SM_N;i++) {
     y=SMItemY(i);
-    c=BLACK;
-    if (i==smHi) {CDBox(d,31,y,SM_W-32,SM_ROW,BLUE); c=WHITE;}
+    c=TH_MENU_TEXT;
+    if (i==smHi) {CDBox(d,31,y,SM_W-32,SM_ROW,TH_SELECT); c=TH_SELECT_TEXT;}
     CDIcon(d,36,y+4,smIcons[i]);
     CDLabel(d,80,y+12,smNames[i],c,FALSE);
     if (i<4) SMArrow(d,SM_W-14,y+16,c);
   }
-  CDBox(d,32,SMItemY(SM_N-1)-5,SM_W-34,1,DKGRAY);
-  CDBox(d,32,SMItemY(SM_N-1)-4,SM_W-34,1,WHITE);
+  CDBox(d,32,SMItemY(SM_N-1)-5,SM_W-34,1,TH_SHADOW);
+  CDBox(d,32,SMItemY(SM_N-1)-4,SM_W-34,1,TH_LIGHT);
   if (smSub>=0) {
     y=SMSubY; n=SMCount(smSub);
     CDPanel(d,SM_W-1,y,SM_SW,n*SM_SROW+6);
+    CDBox(d,SM_W+1,y+2,SM_SW-4,n*SM_SROW+2,TH_MENU);
     for (j=0;j<n;j++) {
-      c=BLACK;
-      if (j==smSubHi) {CDBox(d,SM_W+2,y+3+j*SM_SROW,SM_SW-6,SM_SROW,BLUE); c=WHITE;}
+      c=TH_MENU_TEXT;
+      if (j==smSubHi) {CDBox(d,SM_W+2,y+3+j*SM_SROW,SM_SW-6,SM_SROW,TH_SELECT); c=TH_SELECT_TEXT;}
       CDLabel(d,SM_W+14,y+8+j*SM_SROW,SMName(smSub,j),c,FALSE);
     }
   }
@@ -652,20 +658,20 @@ U0 SDDraw(CDC *d)
 {//"Shut Down CalicOS", as in Windows 95
   I64 i,x=(GR_WIDTH-380)/2,y=(CD_TB-210)/2;
   CDPanel(d,x,y,380,210);
-  CDBox(d,x+3,y+3,374,22,BLUE);
-  CDLabel(d,x+9,y+6,"Shut Down CalicOS",WHITE);
+  CDBox(d,x+3,y+3,374,22,TH_TITLE);
+  CDLabel(d,x+9,y+6,"Shut Down CalicOS",TH_TITLE_TEXT);
   CDIcon(d,x+16,y+40,8);
-  CDLabel(d,x+66,y+40,"Are you sure you want to:",BLACK,FALSE);
+  CDLabel(d,x+66,y+40,"Are you sure you want to:",TH_BUTTON_TEXT,FALSE);
   for (i=0;i<3;i++) {
-    CDBox(d,x+66,y+72+i*26,13,13,DKGRAY);
-    CDBox(d,x+67,y+73+i*26,11,11,WHITE);
-    if (i==sdSel) CDBox(d,x+70,y+76+i*26,5,5,BLACK);
-    CDLabel(d,x+88,y+69+i*26,sdOpt[i],BLACK,FALSE);
+    CDBox(d,x+66,y+72+i*26,13,13,TH_SHADOW);
+    CDBox(d,x+67,y+73+i*26,11,11,TH_WINDOW);
+    if (i==sdSel) CDBox(d,x+70,y+76+i*26,5,5,TH_WINDOW_TEXT);
+    CDLabel(d,x+88,y+69+i*26,sdOpt[i],TH_BUTTON_TEXT,FALSE);
   }
   CDPanel(d,x+104,y+166,80,28);
-  CDLabel(d,x+132,y+172,"Yes",BLACK,FALSE);
+  CDLabel(d,x+132,y+172,"Yes",TH_BUTTON_TEXT,FALSE);
   CDPanel(d,x+196,y+166,80,28);
-  CDLabel(d,x+227,y+172,"No",BLACK,FALSE);
+  CDLabel(d,x+227,y+172,"No",TH_BUTTON_TEXT,FALSE);
 }
 
 //The desktop's own panels (CalicOS Tools, the Personal Menu, the guide) are drawn by the desktop.
@@ -753,6 +759,13 @@ U0 CDDrvOpen(I64 i)
   }
 }
 
+U0 CDName(CDC *d,I64 x,I64 y,U8 *s,Bool chosen)
+{//The name below an icon, centred on x.
+  x-=CDWidth(s)/2;
+  if (chosen) GrSmooth(d,x,y,s,TH_SELECT_TEXT);
+  else GrSmooth(d,x,y,s,ThDeskInk,,ThDeskInk(TRUE));
+}
+
 U0 CDDrvDraw(CDC *d)
 {
   I64 i,y;
@@ -762,8 +775,8 @@ U0 CDDrvDraw(CDC *d)
     y=5+60*i;
     StrPrint(name,"USB %C:",cdDrvLet[i]);
     CDIcon(d,CD_DRVX+9,y,9);
-    if (i==cdDrvPick) CDBox(d,CD_DRVX,y+36,CD_DRVW,20,BLUE);
-    GrSmooth(d,CD_DRVX+27-CDWidth(name)/2,y+39,name,WHITE,,BLACK);
+    if (i==cdDrvPick) CDBox(d,CD_DRVX,y+36,CD_DRVW,20,TH_SELECT);
+    CDName(d,CD_DRVX+27,y+39,name,i==cdDrvPick);
   }
 }
 
@@ -771,32 +784,32 @@ U0 CDPanels(CTask *task,CDC *d)
 {
   I64 i,y;
   if (cdFramed || cdRead || pmOpen) {
-    CDRound(d,124,42,504,367,BLACK);
-    CDRound(d,120,38,504,367,WHITE);
-    CDRound(d,122,40,502,365,DKGRAY);
-    CDRound(d,122,40,500,363,LTGRAY);
-    CDRound(d,125,43,494,27,BLUE);
-    if (pmOpen && cdFramed) CDLabel(d,136,49,pmTitle[pmTab*6+pmItem],WHITE);
-    else if (pmOpen) CDLabel(d,136,49,"Personal Menu",WHITE);
-    else if (cdTitle) CDLabel(d,136,49,cdTitle,WHITE);
-    else CDLabel(d,136,49,cdNames[cdPick],WHITE);
+    CDRound(d,124,42,504,367,TH_FRAME);
+    CDRound(d,120,38,504,367,TH_LIGHT);
+    CDRound(d,122,40,502,365,TH_SHADOW);
+    CDRound(d,122,40,500,363,TH_BUTTON);
+    CDRound(d,125,43,494,27,TH_TITLE);
+    if (pmOpen && cdFramed) CDLabel(d,136,49,pmTitle[pmTab*6+pmItem],TH_TITLE_TEXT);
+    else if (pmOpen) CDLabel(d,136,49,"Personal Menu",TH_TITLE_TEXT);
+    else if (cdTitle) CDLabel(d,136,49,cdTitle,TH_TITLE_TEXT);
+    else CDLabel(d,136,49,cdNames[cdPick],TH_TITLE_TEXT);
     CDPanel(d,591,46,23,21,cdPressed);
-    CDLabel(d,597,49,"X",BLACK);
+    CDLabel(d,597,49,"X",TH_BUTTON_TEXT);
     CDPanel(d,130,74,484,308,TRUE);
-    CDBox(d,132,76,480,304,WHITE);
+    CDBox(d,132,76,480,304,TH_WINDOW);
     if (pmOpen && !cdFramed) PMDraw(d);
     else if (cdRead) {
-      CDLabel(d,145,85,"Welcome to CalicOS",BLUE);
-      CDBox(d,145,106,452,1,LTGRAY);
+      CDLabel(d,145,85,"Welcome to CalicOS",TH_WINDOW_TEXT);
+      CDBox(d,145,106,452,1,TH_SHADOW);
       for (i=0;i<12 && i+cdLine<CD_LINES;i++)
-        CDLabel(d,145,113+i*22,cdLines[cdLine+i],BLACK,FALSE);
-      CDLabel(d,136,385,"Arrows: scroll   Enter: original   Esc: close",BLACK,FALSE);
+        CDLabel(d,145,113+i*22,cdLines[cdLine+i],TH_WINDOW_TEXT,FALSE);
+      CDLabel(d,136,385,"Arrows: scroll   Enter: original   Esc: close",TH_BUTTON_TEXT,FALSE);
     } else {
-    CDLabel(d,136,385,"CalicOS  /",BLACK,FALSE);
-    if (pmOpen) CDLabel(d,210,385,pmTabs[pmTab],BLACK,FALSE);
-    else if (cdTitle) CDLabel(d,210,385,cdTitle,BLACK,FALSE);
-    else CDLabel(d,210,385,cdInfo[cdPick],BLACK,FALSE);
-    CDLabel(d,534,385,"Esc: close",BLACK,FALSE);
+    CDLabel(d,136,385,"CalicOS  /",TH_BUTTON_TEXT,FALSE);
+    if (pmOpen) CDLabel(d,210,385,pmTabs[pmTab],TH_BUTTON_TEXT,FALSE);
+    else if (cdTitle) CDLabel(d,210,385,cdTitle,TH_BUTTON_TEXT,FALSE);
+    else CDLabel(d,210,385,cdInfo[cdPick],TH_BUTTON_TEXT,FALSE);
+    CDLabel(d,534,385,"Esc: close",TH_BUTTON_TEXT,FALSE);
     }
     if (cdFramed && ms.lb)
       cdPressed=591<=ms.pos.x<614 && 46<=ms.pos.y<67;
@@ -806,24 +819,23 @@ U0 CDPanels(CTask *task,CDC *d)
         TaskMsg(task->popup_task,0,MSG_KEY_DOWN,CH_ESC,0,0);
     }
   } else if (cdShow) {
-    CDRound(d,168,85,418,262,BLACK);
-    CDRound(d,164,81,418,262,DKGRAY);
-    CDRound(d,164,81,416,260,WHITE);
-    CDRound(d,166,83,414,258,LTGRAY);
-    CDRound(d,168,85,410,24,BLUE);
-    CDLabel(d,176,90,"CalicOS Tools",WHITE);
+    CDRound(d,168,85,418,262,TH_FRAME);
+    CDRound(d,164,81,418,262,TH_SHADOW);
+    CDRound(d,164,81,416,260,TH_LIGHT);
+    CDRound(d,166,83,414,258,TH_BUTTON);
+    CDRound(d,168,85,410,24,TH_TITLE);
+    CDLabel(d,176,90,"CalicOS Tools",TH_TITLE_TEXT);
     CDPanel(d,551,87,23,20);
-    CDBox(d,556,101,12,2,BLACK);
+    CDBox(d,556,101,12,2,TH_BUTTON_TEXT);
     CDPanel(d,174,119,398,186,TRUE);
-    CDBox(d,176,121,394,182,WHITE);
+    CDBox(d,176,121,394,182,TH_WINDOW);
     for (i=0;i<6;i++) {
       y=122+i*30;
-      if (i==cdPick) CDBox(d,177,y,392,29,BLUE);
-      CDLabel(d,186,y+7,cdNames[i],(i==cdPick)*WHITE);
-      d->color=(i==cdPick)*WHITE;
-      CDLabel(d,304,y+7,cdInfo[i],(i==cdPick)*WHITE,FALSE);
+      if (i==cdPick) CDBox(d,177,y,392,29,TH_SELECT);
+      CDLabel(d,186,y+7,cdNames[i],TH_WINDOW_TEXT+(i==cdPick)*(TH_SELECT_TEXT-TH_WINDOW_TEXT));
+      CDLabel(d,304,y+7,cdInfo[i],TH_WINDOW_TEXT+(i==cdPick)*(TH_SELECT_TEXT-TH_WINDOW_TEXT),FALSE);
     }
-    CDLabel(d,180,314,"Enter: open    Space: Start    Esc: close",BLACK,FALSE);
+    CDLabel(d,180,314,"Enter: open    Space: Start    Esc: close",TH_BUTTON_TEXT,FALSE);
   }
 }
 
@@ -847,25 +859,25 @@ U0 CDDraw(CTask *task,CDC *d)
   if (wmCtxOpen) cdUps=ms_l_ups;
   else CDClickThrough(task);
   if (cdOff) return;	//CDTopDraw covers everything
-  CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,CYAN);
+  CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,TH_DESKTOP);
   for (i=0;i<CD_ICONS;i++) {
     y=5+60*i;
     if (!i) CDIcon(d,40,y,7);	//A monitor
     else CDIcon(d,40,y,10);
-    if (i==cdIcon && cdDrvPick<0) CDBox(d,4,y+36,108,20,BLUE);
-    GrSmooth(d,58-CDWidth(cdIconNames[i])/2,y+39,cdIconNames[i],WHITE,,BLACK);
+    if (i==cdIcon && cdDrvPick<0) CDBox(d,4,y+36,108,20,TH_SELECT);
+    CDName(d,58,y+39,cdIconNames[i],i==cdIcon && cdDrvPick<0);
   }
   CDDrvDraw(d);
   if (!cdTop) CDPanels(task,d);
   // The taskbar: Start, the task button and the clock share a 24px face in the 30px bar.
   CDPanel(d,0,CD_TB,GR_WIDTH,CD_TBH);
-  CDBox(d,0,CD_TB+1,GR_WIDTH,1,WHITE);
+  CDBox(d,0,CD_TB+1,GR_WIDTH,1,TH_LIGHT);
   CDRPanel(d,CD_SBX,CD_TBB,CD_SBW,24,cdMenu);
   CDCat(d,CD_SBX+7,CD_TBB+4);
-  CDLabel(d,CD_SBX+31,CD_TBB+4,"Start",BLACK);
+  CDLabel(d,CD_SBX+31,CD_TBB+4,"Start",TH_BUTTON_TEXT);
   if (cdShow) {
     CDPanel(d,CD_TTX,CD_TBB,CD_TTW,24,cdTop);
-    CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",BLACK);
+    CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",TH_BUTTON_TEXT);
   }
   CDTaskBtns(d);
   CDClock(d);

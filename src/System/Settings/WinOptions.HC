@@ -9,7 +9,7 @@ U0 WinOptions(U8 *data)
   CTask *t=data;
   I64 c,what=wf_options_what;
   if (what==WFO_STANDARD) {
-    if (TaskValidate(t)) t->text_attr=WHITE<<4|BLUE;
+    if (TaskValidate(t)) t->text_attr=th_attr;
     return;
   }
   if (what==WFO_TALL) {
@@ -38,7 +38,7 @@ U0 WinOptions(U8 *data)
     else t->text_attr=(t->text_attr&0x0F)|(c<<4);
   }
 }
-wf_new_attr=SetNum("win_colours",WHITE<<4|BLUE,0,255);
+wf_new_attr=SetNum("win_colours",th_attr,0,255);
 wf_new_tall=SetNum("win_large_text",TRUE,0,1);
 if (wf_light=SetNum("light_letters",FALSE,0,1))
   GrTallFont(TRUE);

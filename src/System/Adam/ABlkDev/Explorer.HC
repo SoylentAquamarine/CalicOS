@@ -262,7 +262,7 @@ I64 ExDropAt(CTask *task,CExplorer *w,I64 x,I64 y)
 
 U0 ExText(CDC *dc,I64 x,I64 y,U8 *s,I64 max_w=2000)
 {//Smooth text in dc->color, cut off after max_w dots. y: where an 8-dot letter would start.
-  WFPrint(dc,x,y-4,s,max_w,dc->color&15);
+  WFPrint(dc,x,y-4,s,max_w,dc->color&0x1FF);
 }
 
 U0 ExDriveIcon(CDC *dc,I64 x,I64 y,I64 kind)
@@ -295,14 +295,17 @@ U0 ExItem(CDC *dc,CExplorer *w,I64 i)
   CDirEntry *p=w->items[i];
   U8 *name=ExName(w,p);
   I64 x=EX_SIDE+i%w->cols*w->cw,y=w->top+(i/w->cols-w->first)*w->rh,
-	cx=x+w->cw/2,n=MinI64(GrSmoothLen(name,FALSE),w->cw-6),ink=BLACK;
+	cx=x+w->cw/2,n=MinI64(GrSmoothLen(name,FALSE),w->cw-6),ink=TH_WINDOW_TEXT;
   Bool dir=ToBool(p->attr&RS_ATTR_DIR);
   U8 st[64];
   if (i==w->sel) {
-    WFBox(dc,x,y,w->cw,w->rh,BLUE);
-    ink=WHITE;
-  } else if (i==w->drop)
+    WFBox(dc,x,y,w->cw,w->rh,TH_SELECT);
+    ink=TH_SELECT_TEXT;
+  } else if (i==w->drop) {
     WFBox(dc,x,y,w->cw,w->rh,LTCYAN);
+    ink=BLACK;
+  } else if (w->drop==EX_ON_HERE)
+    ink=BLACK;
   if (w->details) {
     dc->color=ink;
     ExText(dc,x+4,y+4,name,w->cw-208);
@@ -361,9 +364,9 @@ U0 ExDraw(CTask *task,CDC *dc)
   U8 *label,buf[STR_LEN];
   CDirEntry *p;
   if (!w) return;
-  WFBox(dc,0,0,pw,task->pix_height,LTGRAY);
+  WFBox(dc,0,0,pw,task->pix_height,TH_BUTTON);
   if (ExTooSmall(task,w)) {
-    dc->color=BLACK;
+    dc->color=TH_BUTTON_TEXT;
     ExText(dc,4,4,"Enlarge Files");
     return;
   }
@@ -389,41 +392,42 @@ U0 ExDraw(CTask *task,CDC *dc)
     if (w->place==EX_BIN) label=ex_bin_labels[i];
     if (i==2 && w->details) label="Icons";
     WFBevel(dc,x,y,bw,19,i==1 && w->drop==EX_ON_UP);
-    dc->color=BLACK;
-    if (ExGrey(w,i)) dc->color=DKGRAY;
+    dc->color=TH_BUTTON_TEXT;
+    if (ExGrey(w,i)) dc->color=TH_GRAY_TEXT;
     ExText(dc,x+bw/2-GrSmoothLen(label,FALSE)/2,y+5,label);
   }
   WFBevel(dc,0,40,EX_SIDE,19);
-  dc->color=BLACK;
-  if (!w->writable) dc->color=DKGRAY;
+  dc->color=TH_BUTTON_TEXT;
+  if (!w->writable) dc->color=TH_GRAY_TEXT;
   ExText(dc,4,45,"New dir");
-  WFBox(dc,EX_SIDE,40,pw-EX_SIDE,19,WHITE);
+  WFBox(dc,EX_SIDE,40,pw-EX_SIDE,19,TH_WINDOW);
   WFBevel(dc,EX_SIDE,40,pw-EX_SIDE,19,TRUE);
-  dc->color=BLACK;
+  dc->color=TH_WINDOW_TEXT;
   label=w->path;	//The end of a long path is what matters
   while (*label && GrSmoothLen(label,FALSE)>pw-EX_SIDE-10) label++;
   ExText(dc,EX_SIDE+5,45,label);
+  dc->color=TH_BUTTON_TEXT;
   ExText(dc,4,EX_TOP+4,"Drives");
   for (i=0;w->drives[i];i++) {
     x=i/w->drive_rows*30;
     y=EX_TOP+16+i%w->drive_rows*16;
-    dc->color=BLACK;
+    dc->color=TH_BUTTON_TEXT;
     if (!w->place && *w->path==w->drives[i]) {
-      WFBox(dc,x,y,30,16,BLUE);
-      dc->color=WHITE;
-    } else if (w->drop==EX_ON_DRV-i)
+      WFBox(dc,x,y,30,16,TH_SELECT);
+      dc->color=TH_SELECT_TEXT;
+    } else if (w->drop==EX_ON_DRV-i) {
       WFBox(dc,x,y,30,16,LTCYAN);
-    dc->color=BLACK;
-    if (!w->place && *w->path==w->drives[i]) dc->color=WHITE;
+      dc->color=BLACK;
+    }
     StrPrint(buf,"%c:",w->drives[i]);
     ExText(dc,x+6,y+4,buf);
   }
   if (w->drop==EX_ON_HERE) i=LTCYAN;
-  else i=WHITE;
+  else i=TH_WINDOW;
   WFBox(dc,EX_SIDE,EX_TOP,pw-EX_SIDE,foot-EX_TOP,i);
   if (w->details) {
-    WFBox(dc,EX_SIDE,EX_TOP,pw-EX_SIDE,16,LTGRAY);
-    dc->color=BLACK;
+    WFBox(dc,EX_SIDE,EX_TOP,pw-EX_SIDE,16,TH_BUTTON);
+    dc->color=TH_BUTTON_TEXT;
     ExText(dc,EX_SIDE+4,EX_TOP+4,"Name");
     ExText(dc,pw-104-GrSmoothLen("Size (bytes)",FALSE),EX_TOP+4,"Size (bytes)");
     if (w->place==EX_BIN) ExText(dc,pw-92,EX_TOP+4,"Deleted");
@@ -432,7 +436,7 @@ U0 ExDraw(CTask *task,CDC *dc)
   for (i=w->first*w->cols;i<MinI64(w->count,(w->first+w->rows)*w->cols);i++)
     ExItem(dc,w,i);
   WFBevel(dc,0,foot,pw,EX_FOOT,TRUE);
-  dc->color=BLACK;
+  dc->color=TH_BUTTON_TEXT;
   StrPrint(buf,"%d items",w->count);
   if (!w->place && !w->writable) CatPrint(buf,"  Read only");
   if (w->clip) {

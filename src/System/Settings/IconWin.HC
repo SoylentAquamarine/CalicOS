@@ -79,38 +79,43 @@ U0 IcwDraw(CTask *task,CDC *dc)
 {
   CIconWin *w=task->user_data;
   CIcon *c;
-  I64 i,x,y,pw=task->pix_width,ph=task->pix_height,left;
+  I64 i,x,y,pw=task->pix_width,ph=task->pix_height,left,ink,paper;
   U8 st[64];
   if (!w)
     return;
   IcwLayout(task,w);
   left=IcwLeft(task,w);
-  IcwBox(dc,0,0,pw,ph,WHITE);
-  IcwBox(dc,0,0,pw,ICW_HEAD-4,BLUE);
-  GrSmooth(dc,8,2,w->title,WHITE);
+  IcwBox(dc,0,0,pw,ph,TH_WINDOW);
+  IcwBox(dc,0,0,pw,ICW_HEAD-4,TH_TITLE);
+  GrSmooth(dc,8,2,w->title,TH_TITLE_TEXT);
   for (i=w->first*w->cols;i<w->num;i++) {
     c=&w->icons[i];
     x=left+(i%w->cols)*ICW_W;
     y=ICW_HEAD+(i/w->cols-w->first)*ICW_H;
     if (i==w->sel) {
-      IcwBox(dc,x+3,y,ICW_W-6,ICW_H-4,BLUE);
-      IcwBox(dc,x+5,y+2,ICW_W-10,ICW_H-8,LTGRAY);
+      IcwBox(dc,x+3,y,ICW_W-6,ICW_H-4,TH_SELECT);
+      IcwBox(dc,x+5,y+2,ICW_W-10,ICW_H-8,TH_BUTTON);
+      ink=TH_BUTTON_TEXT;
+      paper=TH_BUTTON;
+    } else {
+      ink=TH_WINDOW_TEXT;
+      paper=TH_WINDOW;
     }
     icw_shade=Gr32On;
     (*c->pic)(dc,x+(ICW_W-64)/2,y+8,c->data);
     icw_shade=FALSE;
-    IcwText(dc,x,y+54,c->name,BLACK);
+    IcwText(dc,x,y+54,c->name,ink);
     if (c->status) {
       *st=0;
       (*c->status)(st,c->data);
-      IcwText(dc,x,y+70,st,BLUE);
+      IcwText(dc,x,y+70,st,ThInk(BLUE,paper,ink));
     }
   }
-  WFBox(dc,0,ph-ICW_FOOT,pw,ICW_FOOT,LTGRAY);
+  WFBox(dc,0,ph-ICW_FOOT,pw,ICW_FOOT,TH_BUTTON);
   WFBevel(dc,0,ph-ICW_FOOT,pw,ICW_FOOT);
   if (0<=w->sel<w->num && w->icons[w->sel].info)
     WFPrint(dc,6,ph-ICW_FOOT+2,w->icons[w->sel].info,pw-12);
-  WFPrint(dc,6,ph-ICW_FOOT+18,"Double-click: open   Esc: close",pw-12,DKGRAY);
+  WFPrint(dc,6,ph-ICW_FOOT+18,"Double-click: open   Esc: close",pw-12,TH_GRAY_TEXT);
 }
 
 U0 IcwOpen(CIconWin *w)

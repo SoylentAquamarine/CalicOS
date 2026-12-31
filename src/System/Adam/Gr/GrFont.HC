@@ -370,6 +370,7 @@ public U0 GrSmooth(CDC *dc,I64 x,I64 y,U8 *s,I64 c,Bool bold=TRUE,I64 shadow=-1)
   U64 b;
   U8 *buf,*cov,*old,*t,*sh;
   if (!*s) return;
+  c=ThExact(c);
   buf=MAlloc(2*w+2);
   cov=buf+1;		//One byte before each row, for the shadow's step to the right
   old=cov+w+1;
@@ -409,6 +410,7 @@ public U0 GrSmall(CDC *dc,I64 x,I64 y,U8 *s,I64 c)
   U64 b;
   U8 *big,*cov;
   if (!*s) return;
+  c=ThExact(c);
   big=CAlloc(w*20);
   cov=CAlloc(w2+1);
   for (n=0;s[n];n++) {
