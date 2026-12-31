@@ -163,6 +163,9 @@ U8 SlotEfiMount()
       if (dv->fs_type==FSt_FAT32) return l;
       DskCacheInvalidate(dv);
       DrvDel(dv);
+      //The HP has an old FAT16 one, and its firmware starts the loader on C. The caller knows
+      //that the loader that ran follows the record (SlotLoaderOk), and only C's can be that new
+      if (FileFind("::/EFI/BOOT/BOOTX64.EFI")) return blkdev.boot_drv_let;
       return 0;
     }
   return 0;

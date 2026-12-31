@@ -91,6 +91,11 @@ CIR;
 #define CI2 1+CI2
 CI2;
 #define CI3 CI3+1
+switch (1) {case 0x7FFFFFFFFFFFFFFF...0x7FFFFFFFFFFFFFFF: 1;}
+switch (1) {case 0x7FFFFFFFFFFFFF00...0x7FFFFFFFFFFFFFFF: 1;}
+MAlloc(200000000); MAlloc(200000000);
+I64 mm; for (mm=0;mm<100;mm++) MAlloc(10000000);
+I64 w3[6000000]={1}; w3[0];
 CI3;
 union Un {I64 a,b,c,d,e,f,g,h;}; Un un={1,2,3,4,5,6,7,8};
 class Sm {I64 a,b,c; $$=0; U8 d;}; Sm sm={1,2,3,4};
@@ -146,7 +151,7 @@ def made(rng, count):
             else:
                 parts[k] = chr(rng.choice((1, 2, 5, 9, 27, 36, 92, 127, 128, 200, 255)))
             line = "".join(parts)
-        if not SKIP.search(line) and "\n" not in line and line.strip() and "for" not in line:
+        if not SKIP.search(line) and "\n" not in line and line.strip() and not ("for" in line and "for (mm" not in line):
             res.append(line[:20000])
     return res
 
@@ -310,6 +315,35 @@ U0 FzFind()
   }
   if (!bad) FileWrite("::/Home/FIND.TXT","nothing\n",8);
 }
+U8 *fz_full=NULL;
+U0 FzFull(I64)
+{//Out of memory, by small requests and by large ones: an exception, and everything goes on
+  I64 k,n,caught=0,**first,**m;
+  U8 *st;
+  for (k=0;k<2;k++) {
+    first=NULL;
+    n=300;	//A size with the bit that is single-step in the flags
+    if (k) n=100000;
+    try
+      while (TRUE) {
+	m=MAlloc(n);
+	*m=first;
+	first=m;
+      }
+    catch {
+      Fs->catch_except=TRUE;
+      if (Fs->except_ch=='OutMem') caught++;
+    }
+    while (first) {
+      m=*first;
+      Free(first);
+      first=m;
+    }
+  }
+  st=MStrPrint("caught %d",caught);
+  st=StrNew(st,adam_task);
+  fz_full=st;
+}
 U0 FzGo()
 {
   I64 i,r,z,t0;
@@ -342,6 +376,13 @@ U0 FzGo()
   }
   DocClear;
   FzMods;
+  {
+    CTask *full=Spawn(&FzFull,NULL,"Full");	//Its memory goes back when it ends
+    I64 n=0;
+    while (TaskValidate(full) && n++<2000) Sleep(10);
+    Sleep(500);
+    if (fz_full) FileWrite("::/Home/FULL.TXT",fz_full,StrLen(fz_full));
+  }
   DocClear;
   R3Shell("I64 good=5;\n\"still good %d\\n\",good*2;");
   b=DocSave(DocPut,&z);
@@ -361,6 +402,7 @@ def main():
     ap.add_argument("--lines", type=int, default=250)
     ap.add_argument("--mods", type=int, default=2000)
     ap.add_argument("--file", help="run the lines of this file as the only batch")
+    ap.add_argument("--gdb", action="store_true", help="let a debugger in on port 1239")
     ap.add_argument("--find", action="store_true", help="first compile only, and look for damaged memory")
     ap.add_argument("--split", action="store_true", help="with --file: every line by itself")
     a = ap.parse_args()
@@ -407,6 +449,7 @@ FzGo;
     vm = subprocess.Popen(
         ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "2048", "-nic", "none",
          "-display", "none", "-monitor", "stdio",
+         *(["-gdb", "tcp:127.0.0.1:1239"] if a.gdb else []),
          "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
          "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/v.fd",
          "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={raw}", "-device", "ide-hd,drive=d,bus=ide.0"],
@@ -422,7 +465,7 @@ FzGo;
                 say_vm("info status")
                 time.sleep(.25)
             now = sv.run("mdir", "-b", "-i", c, "::/Home", ok=False).decode("latin-1")
-            now = "".join(sorted(x for x in now.split() if re.search(r"/[SOR]\d+\.TXT|MODS|FIND", x)))
+            now = "".join(sorted(x for x in now.split() if re.search(r"/[SOR]\d+\.TXT|MODS|FIND|FULL", x)))
             if now != seen:
                 seen, last = now, max(last, time.time())
         say_vm(f"screendump {folder}/end.ppm")
@@ -456,6 +499,9 @@ FzGo;
               f"{out.count('Stopped')} stopped, {out.count('ERROR')} errors")
     mods, end = get("MODS").strip(), get("END")
     print("ok  " if mods else "FAIL", "damaged modules:", mods or "did not end")
+    full = get("FULL")
+    print("ok  " if full == "caught 2" else "FAIL", "out of memory is an exception:", full or "did not end")
+    failed += full != "caught 2"
     good = "still good 10" in end
     print("ok  " if good else "FAIL", "the command line works as before afterwards")
     failed += (not mods) + (not good)
