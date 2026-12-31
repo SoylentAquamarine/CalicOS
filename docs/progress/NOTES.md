@@ -16,6 +16,13 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**26. One folder for backups, and a root that stays the same.** *Steve, 31 Dec 10:57, looking at C on the MacBook:* he sees the backups at the top of the drive. "We need a root level folder called backups", with the backups inside it. "It's just annoying when the root level grows and shrinks through system processes." Small; with the next change to the updater.
+- **`C:/Backups/2026-12-28`** and so on, one folder for each. Not inside `C:/System`: an update of `System` must never reach the way back. In the layout in [ROADMAP.md](../../ROADMAP.md#the-layout)
+- Everything that makes a backup uses it from now on: updates, installers, your own scripts
+- On the HP and the MacBook, move `Backup-28Dec` and `Backup-30Dec` in there with the next update: a rename on the same drive, nothing deleted, checked before and after
+- A backup never contains `Backups`. Programs in ring 3 can't read it, even after a yes: old `etc` and `ssh` folders are in there. `tools/tests/allow/Evil.HC` tests the old name, so change it along
+- *Found by the planning chat, for you to judge:* `VIDEONEW.TXT` comes and goes in the root, and `TOSLOAD.TXT` and old loaders lie there too. What the start-up loader doesn't need there belongs in `C:/Temp`, `C:/Logs` or `C:/Backups`. `SystemB` and `KernelB.BIN.C` stay where the loader looks for them
+
 **25. More room on the desktop and in the windows.** *Steve, 31 Dec 10:54, looking at a machine with today's version: "make that happen."* He likes where it is ("It's really good for now"), these are touch-ups. One small job, at the next good moment; the attack runs don't have to stop for it.
 
 **The rule behind all of it** (*Steve, 10:55*): the letters are the size he likes, and the frame around them is too small. "Everything needs to be scaled around the font size." So don't make the letters smaller. Bars, rows, buttons and menus get their height **from the height of the font plus some room**, worked out in one place and used everywhere, instead of fixed numbers like 23, 16 and 15. Then it also stays right when the letters change size later.
