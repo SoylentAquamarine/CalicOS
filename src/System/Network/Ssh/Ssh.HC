@@ -681,13 +681,15 @@ Bool SshChanSend(CSsh *s,U8 *d,I64 n)
 I64 SshRun(CSsh *s,U8 *code)
 {//Run one piece of Calico C and send back what it printed. 0 if it went well.
   I64 res=0;
-  U8 *cap=MAlloc(SSH_CAP_MAX+16);
+  U8 *cap=MAlloc(SSH_CAP_MAX+16),*cmd=NULL;
   ssh_cap_len=0;
   ssh_cap_dollar=0;
   ssh_cap=cap;
-  try
-    ExePutS(code);
-  catch {
+  try {
+    cmd=BinCommand(code,TRUE);
+    if (cmd) ExePutS(cmd);
+    else ExePutS(code);
+  } catch {
     Fs->catch_except=TRUE;
     ssh_cap=NULL;
     cap[ssh_cap_len]=0;
@@ -696,6 +698,7 @@ I64 SshRun(CSsh *s,U8 *code)
     res=1;
   }
   ssh_cap=NULL;
+  Free(cmd);
   cap[ssh_cap_len]=0;
   if (StrMatch("ERROR:",cap))	//The compiler reports its errors without an exception
     res=1;

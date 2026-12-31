@@ -34,6 +34,99 @@ CDirEntry *BinTGet(CDirEntry *head,U8 *was,I64 skip=0)
   return NULL;
 }
 
+CTask *bint_ssh_task=NULL;
+U8 *bint_ssh_cap=NULL,*bint_reply=NULL;
+I64 bint_ssh_cap_len,bint_ssh_cap_dollar;
+
+Bool BinTSshChanSend(U8 *s,U8 *d,I64 n)
+{
+  no_warn s,n;
+  Free(bint_reply);
+  bint_reply=StrNew(d);
+  return TRUE;
+}
+
+// SSH_RUNNER
+
+Bool BinTRemote(U8 *code,U8 *expect,I64 status=0)
+{
+  I64 rc;
+  CKeyDevEntry *hook=KeyDevAdd(&BinTSshPutKey,&BinTSshPutS,0x10000002,FALSE);
+  bint_ssh_task=Fs;
+  rc=BinTSshRun(NULL,code);
+  bint_ssh_task=NULL;
+  KeyDevRem(hook);
+  if (rc==status && bint_reply && (!*expect || StrMatch(expect,bint_reply))) return TRUE;
+  return FALSE;
+}
+
+U0 BinTCommands()
+{
+  CTask *term=User;
+  CBlkDev *bd;
+  CDrv *dv;
+  U8 *file="C:/Home/BinT/Typed.TXT",*sub="C:/Home/BinT/Tree/Child.TXT";
+  BinTPut(file,"local");
+  XTalkWait(term,"I64 bint_dummy;\n");
+  XTalkWait(term,"Del(\"C:/Home/BinT/Typed.TXT\");\n");
+  BinTSay("typed file",!FileFind(file) && BinTIs("C:/RecycleBin/1-Typed.TXT","local"));
+  DirMk("C:/Home/BinT/Tree");
+  BinTPut(sub,"child");
+  XTalkWait(term,"DelTree(\"C:/Home/BinT/Tree\");\n");
+  BinTSay("typed folder",!FileFind(sub) && BinTIs("C:/RecycleBin/2-Tree/Child.TXT","child"));
+  BinTPut(file,"remote");
+  BinTSay("SSH restore message",BinTRemote(" Del (\"C:/Home/BinT/Typed.TXT\");","Put back"));
+  BinTSay("SSH file",!FileFind(file) && BinTIs("C:/RecycleBin/3-Typed.TXT","remote"));
+  BinTPut(file,"program");
+  BinTPut("C:/Home/BinT/Prog.HC","Del(\"C:/Home/BinT/Typed.TXT\");\n");
+  XTalkWait(term,"#include \"C:/Home/BinT/Prog.HC\";\n");
+  BinCount;
+  BinTSay("file program permanent",!FileFind(file) && bin_count==3);
+  DirMk("C:/Home/BinT/ProgramTree");
+  BinTPut("C:/Home/BinT/ProgramTree/A.TXT","child");
+  BinTPut("C:/Home/BinT/Prog.HC","U0 BinTDrop()\n{\nDelTree(\"C:/Home/BinT/ProgramTree\");\n}\nBinTDrop;\n");
+  XTalkWait(term,"ExeFile(\"C:/Home/BinT/Prog.HC\");\n");
+  BinCount;
+  BinTSay("file function permanent",!FileFind("C:/Home/BinT/ProgramTree") && bin_count==3);
+  BinTPut(file,"script");
+  BinTPut("C:/Home/BinT/Typed2.TXT","second");
+  BinTSay("SSH mask message",BinTRemote("Del(\"C:/Home/BinT/*.TXT\");","2 of 2"));
+  BinCount;
+  BinTSay("SSH mask",!FileFind(file) && !FileFind("C:/Home/BinT/Typed2.TXT") && bin_count==5);
+  BinTPut(file,"script");
+  BinTSay("SSH program",BinTRemote("Del(\"C:/Home/BinT/Typed.TXT\");\"finished\";","finished"));
+  BinCount;
+  BinTSay("SSH program permanent",!FileFind(file) && bin_count==5);
+  DirMk("C:/Home/BinT/Tree");
+  BinTPut(sub,"keep");
+  XTalkWait(term,"DelTreeGood(\"C:/Home/BinT/Tree\");\nn");
+  BinTSay("folder declined",BinTIs(sub,"keep"));
+  XTalkWait(term,"DelTreeGood(\"C:/Home/BinT/Tree\");\ny");
+  BinCount;
+  BinTSay("folder confirmed",!FileFind("C:/Home/BinT/Tree") && bin_count==5);
+  if (!Let2Drv('B',FALSE)) {
+    bd=BlkDevNextFreeSlot('B',BDT_RAM);
+    bd->max_blk=8191;
+    bd->drv_offset=128;
+    BlkDevAdd(bd,,FALSE,FALSE);
+  }
+  if ((dv=Let2Drv('B',FALSE)) && dv->bd->type==BDT_RAM && !BinDrive('B')) {
+    BinTPut("B:/Test.TXT","keep");
+    BinTSay("SSH no bin",BinTRemote("Del(\"B:/Test.TXT\");","DelGood",1) &&
+	  BinTIs("B:/Test.TXT","keep"));
+    XTalkWait(term,"Del(\"B:/Test.TXT\");\nn");
+    BinTSay("no bin declined",BinTIs("B:/Test.TXT","keep"));
+    XTalkWait(term,"Del(\"B:/Test.TXT\");\ny");
+    BinTSay("no bin confirmed",!FileFind("B:/Test.TXT"));
+    BinTPut("B:/Test.TXT","remove");
+    BinTSay("SSH explicit permanent",BinTRemote("DelGood(\"B:/Test.TXT\");","",0) &&
+	  !FileFind("B:/Test.TXT"));
+  } else BinTSay("RedSea RAM drive",FALSE);
+  Kill(term);
+  BinEmpty;
+  BinTSay("typed deletes complete",!bin_count);
+}
+
 U0 BinTest(I64)
 {
   CDirEntry *head,*p;
@@ -91,6 +184,7 @@ U0 BinTest(I64)
     BinTSay("emptied",!bin_count && !FileFind("C:/RecycleBin/2-A.TXT") && !FileFind("D:/RecycleBin/1-BinT.TXT"));
     BinTSay("system asks",BinSystem("C:/System/Kernel") && BinSystem("C:/Home") &&
 	  !BinSystem("C:/Home/x.TXT"));
+    BinTCommands;
     BinTPut("C:/Home/BinT/Cut.TXT",big);
     BinTPut("C:/Logs/BinReady.TXT","x");
     BinThrow("C:/Home/BinT/Cut.TXT");
@@ -100,6 +194,6 @@ U0 BinTest(I64)
     Fs->catch_except=TRUE;
     BinTSay("no exception",FALSE);
   }
-  BinTPut("C:/Logs/BinT.TXT",bint_log);
+  BinTPut("C:/Logs/BinTEnd.TXT",bint_log);
 }
 Spawn(&BinTest,NULL,"BinTest");

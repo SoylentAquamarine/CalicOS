@@ -1295,7 +1295,7 @@ U0 DoFPrintF()
   PostMsgWait(task,MSG_KEY_DOWN_UP,CH_ESC,0);
   XTalkWait(task,"Type(\"~/DemoFPrintF.DD.Z\");\n");
   PostMsgWait(task,MSG_KEY_DOWN_UP,CH_CTRLO,0);
-  XTalkWait(task,"Del(\"~/DemoFPrintF.DD*\");\n");
+  XTalkWait(task,"Del(\"~/DemoFPrintF.DD*\",FALSE);\n");
   Sleep(500);
   DeathWait(&task,TRUE);
 }

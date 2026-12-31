@@ -1,4 +1,4 @@
-//The Recycle Bin: what is deleted in Files. Included by FileActions.HC.
+//The Recycle Bin: deletions from Files and standalone commands. Included by FileActions.HC.
 //Each FAT drive has a hidden folder RecycleBin. A deleted file or folder is only renamed into it,
 //as "12-Letter.DD", so it needs no space, and two of the same name both stay. List.TXT has a line
 //for each: number, time as a number, time to read | where it was. The line is written first.
@@ -303,5 +303,177 @@ Bool BinSystem(U8 *path)
   if (*path==*sys && StrOcc(path,'/')==1) res=TRUE;	//At the top of its drive
   if (!StrNICmp(path,sys,n) && (!path[n] || path[n]=='/')) res=TRUE;
   Free(sys);
+  return res;
+}
+
+U0 BinDeletePath(Bool remote,Bool tree,Bool good,U8 *path,U8 *safe)
+{//One exact name. Never hand a mask to the permanent delete functions here.
+  U8 *how="DelGood";
+  I64 why,n=StrLen(BIN_DIR);
+  Bool ask=tree;
+  if (tree) how="DelTreeGood";
+  if (StrLen(path)<=3 || StrFirstOcc(path,";*?") ||
+        !FMLeafOK(StrLastOcc(path,"/")+1)) {
+    "ERROR: Give one exact file or folder name.\n";
+    return;
+  }
+  if (!StrNICmp(path+3,BIN_DIR,n) && (!path[3+n] || path[3+n]=='/')) {
+    "ERROR: Use the Recycle Bin window to remove items from it.\n";
+    return;
+  }
+  if (!FileFind(path) || tree!=ToBool(FileFind(path,,FUF_JUST_DIRS))) {
+    "ERROR: Check the name. Use Del for a file or DelTree for a folder.\n";
+    return;
+  }
+  if (!good) {
+    if (!BinDrive(*path)) why=BIN_NO_FAT;
+    else {
+      if (BinSystem(path)) {
+        if (remote) {
+          "ERROR: System path needs confirmation. Use the local prompt.\n";
+          return;
+        }
+        "The system may need %s. Move to the Recycle Bin ",safe;
+        if (!YorN) return;
+      }
+      why=BinThrow(path);
+    }
+    if (why==BIN_OK) {
+      "%s is in the Recycle Bin. Choose Put back to restore it.\n",safe;
+      return;
+    }
+    if (why==BIN_NO_FAT) "This drive has no Recycle Bin. ";
+    else "The Recycle Bin could not take this item. ";
+    if (remote) {
+      "ERROR: Use %s with the same name to delete for good.\n",how;
+      return;
+    }
+    ask=TRUE;
+  }
+  if (ask && !remote) {
+    "Delete %s for good ",safe;
+    if (!YorN) return;
+  }
+  if (!FMCanWrite(path)) "ERROR: Drive is not writable.\n";
+  else {
+    if (tree) DelTree(path);
+    else Del(path);
+    if (FileFind(path)) "ERROR: Could not delete everything requested.\n";
+  }
+}
+
+U0 BinDeleteMask(Bool remote,Bool good,U8 *mask,U8 *safe)
+{//Del("*.TXT"): every file that matches. Folders stay, as with Del in a program.
+  CDirEntry *head,*p;
+  I64 n=0,done=0,why=BIN_OK,len=StrLen(BIN_DIR);
+  if (StrOcc(mask,';')) {
+    "ERROR: Give one name, * and ? are allowed.\n";
+    return;
+  }
+  if (!StrNICmp(mask+3,BIN_DIR,len) && mask[3+len]=='/') {
+    "ERROR: Use the Recycle Bin window to remove items from it.\n";
+    return;
+  }
+  head=FilesFind(mask,FUF_JUST_FILES);
+  for (p=head;p;p=p->next) {
+    n++;
+    if (BinSystem(p->full_name)) why=BIN_FAILED;
+  }
+  if (!n) "ERROR: No matching files.\n";
+  else if (why!=BIN_OK && remote)
+    "ERROR: System files need confirmation. Use the local prompt.\n";
+  else {
+    if (why!=BIN_OK) {
+      "The system may need some of these %d files. Delete %s ",n,safe;
+      if (YorN) why=BIN_OK;
+    }
+    if (why==BIN_OK && !good) {
+      if (!BinDrive(*mask)) why=BIN_NO_FAT;
+      for (p=head;p && why==BIN_OK;p=p->next) {
+	why=BinThrow(p->full_name);
+	if (why==BIN_OK) done++;
+      }
+      if (done) "%d of %d files are in the Recycle Bin. Choose Put back to restore them.\n",done,n;
+      if (why!=BIN_OK) {
+	if (why==BIN_NO_FAT) "This drive has no Recycle Bin. ";
+	else "The Recycle Bin could not take the rest. ";
+	if (remote) "ERROR: Use DelGood with the same name to delete for good.\n";
+	else {
+	  "Delete %d files for good ",n-done;
+	  if (YorN) Del(mask);
+	}
+      }
+    } else if (why==BIN_OK) {
+      if (FMCanWrite(mask)) Del(mask);
+      else "ERROR: Drive is not writable.\n";
+    }
+  }
+  DirTreeDel(head);
+}
+
+public U0 BinDelete(Bool remote,Bool tree,Bool good,U8 *name)
+{
+  U8 *path=FileNameAbs(name),*safe;
+  *path=ToUpper(*path);
+  safe=MStrUtil(path,SUF_SAFE_DOLLAR);
+  try {
+    if (!tree && StrFirstOcc(path,"*?"))
+      BinDeleteMask(remote,good,path,safe);
+    else
+      BinDeletePath(remote,tree,good,path,safe);
+  } catch {
+    Free(safe);
+    Free(path);
+  }
+  Free(safe);
+  Free(path);
+}
+
+U8 *BinSkipSpace(U8 *s)
+{
+  while (*s && Bt(char_bmp_white_space,*s)) s++;
+  return s;
+}
+
+public U8 *BinCommand(U8 *line,Bool remote)
+{//Return replacement source or NULL. Only a complete, single call with one literal.
+ //Leave the literal to the compiler so quoting and escapes have their usual meaning.
+  U8 *s=BinSkipSpace(line),*literal,*end,*arg,*res;
+  Bool tree=FALSE,good=FALSE;
+  if (StrNCmp(s,"Del",3)) return NULL;
+  s+=3;
+  if (!StrNCmp(s,"Tree",4)) {
+    tree=TRUE;
+    s+=4;
+  }
+  if (!StrNCmp(s,"Good",4)) {
+    good=TRUE;
+    s+=4;
+  }
+  s=BinSkipSpace(s);
+  if (*s!='(') return NULL;
+  literal=s=BinSkipSpace(s+1);
+  if (*s!='"') return NULL;
+  s++;
+  while (*s && *s!='"') {
+    if (*s=='\\' && s[1]) s++;
+    s++;
+  }
+  if (!*s) return NULL;
+  end=s+1;
+  s=BinSkipSpace(end);
+  if (*s!=')') return NULL;
+  s=BinSkipSpace(s+1);
+  if (*s!=';') return NULL;
+  while (*s==';') s=BinSkipSpace(s+1); //CmdLinePmt adds a lookahead semicolon.
+  if (*s) {
+    if (s[0]!='/' || s[1]!='/') return NULL;
+    s=StrFirstOcc(s,"\r\n");
+    if (s && *BinSkipSpace(s)) return NULL;
+  }
+  arg=StrNew(literal);
+  arg[end-literal]=0;
+  res=MStrPrint("BinDelete(%d,%d,%d,%s);;\n",remote,tree,good,arg);
+  Free(arg);
   return res;
 }
