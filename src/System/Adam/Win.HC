@@ -235,6 +235,7 @@ extern U0 WinContextDraw(CDC *dc);
 #define WM_PTR_MS	8	//Milliseconds between two looks at the mouse
 public U0 (*wm_ptr_usual)(CDC *dc,I64 x,I64 y)=NULL;
 U8 wm_ptr_under[WM_PTR_W*WM_PTR_H];
+I64 wm_ptr_frame=-1;	//The picture it was kept from, see winmgr.updates
 I64 wm_ptr_x=0,wm_ptr_y=0,wm_ptr_w=0,wm_ptr_h=0;	//The place kept. wm_ptr_h 0: none
 public I64 wm_ptr_moves=0;	//How often it moved by itself
 
@@ -243,6 +244,7 @@ Bool WinPtrUsual()
   if (!wm_ptr_usual || gr.fp_draw_ms!=wm_ptr_usual) return FALSE;
   if (!ms.show || !ms_hard.installed || winmgr.grab_scroll) return FALSE;
   if (!Bt(&sys_run_level,RLf_VGA) || gr_boot[0]) return FALSE;
+  if (ms_grid.snap || gr.scrn_zoom!=1) return FALSE;
   return disp_drv->rows!=NULL;
 }
 
@@ -260,10 +262,20 @@ U0 WinPtrKeep(I64 x,I64 y)
 
 U0 WinPtrMove()
 {//Between two pictures, by the window manager only.
-  I64 i,x=ms.pos.x,y=ms.pos.y,r0,r1;
+  I64 i,x,y,r0,r1;
   CDC *dc;
-  if (!wm_ptr_h || x==wm_ptr_x && y==wm_ptr_y) return;
-  if (!WinPtrUsual) return;
+  //A program can switch the last step of a picture off to hide the pointer: then none was kept
+  if (!wm_ptr_h || wm_ptr_frame!=winmgr.updates || !WinPtrUsual) return;
+  x=ms.pos.x;
+  y=ms.pos.y;
+  if (ms_hard.evt) {	//Moved since: WinMsUpdate takes it over with the next picture, buttons too
+    x=ToI64(ms.scale.x*ms_hard.pos.x)+ms.offset.x;
+    y=ToI64(ms.scale.y*ms_hard.pos.y)+ms.offset.y;
+  }
+  x=ClampI64(x,0,GR_WIDTH-1);
+  y=ClampI64(y,0,GR_HEIGHT-1);
+  if (x==wm_ptr_x && y==wm_ptr_y) return;
+  LBts(&sys_semas[SEMA_REFRESH_IN_PROGRESS],0);
   for (i=0;i<wm_ptr_h;i++)
     MemCpy(gr.dc2->body+(wm_ptr_y+i)*gr.dc2->width_internal+wm_ptr_x,
 	  wm_ptr_under+i*WM_PTR_W,wm_ptr_w);
@@ -279,15 +291,26 @@ U0 WinPtrMove()
     (*disp_drv->rows)(r0,r1);
   } else
     (*disp_drv->rows)(MinI64(r0,wm_ptr_y),MaxI64(r1,wm_ptr_y+wm_ptr_h));
+  LBtr(&sys_semas[SEMA_REFRESH_IN_PROGRESS],0);
   wm_ptr_moves++;
 }
 
 U0 WinPtrSleep(I64 until)
 {//Until the next picture is due, look after the pointer.
-  while (cnts.jiffies<until) {
-    SleepUntil(MinI64(until,cnts.jiffies+WM_PTR_MS));
-    if (cnts.jiffies<until) WinPtrMove;
+  I64 t;
+  if (!WinPtrUsual) {
+    SleepUntil(until);
+    return;
   }
+  do {
+    t=MinI64(until,cnts.jiffies+WM_PTR_MS);
+    SleepUntil(t);
+    if (cnts.jiffies<t) return;	//Woken early: Refresh wants a picture now
+    if (t<until) {
+      if (ms_hard.install_attempts) KbdMsHndlr(FALSE,TRUE);
+      WinPtrMove;
+    }
+  } while (t<until);
 }
 
 U0 WinFinalUpdate(CDC *dc)
@@ -310,6 +333,7 @@ U0 WinFinalUpdate(CDC *dc)
     x=ms.pos.x;
     y=ms.pos.y;
     WinPtrKeep(x,y);
+    wm_ptr_frame=winmgr.updates+1;	//Counted after it is shown
     (*wm_ptr_usual)(dc,x,y);
   } else
     DrawMs(dc);

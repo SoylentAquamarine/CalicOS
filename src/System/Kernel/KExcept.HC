@@ -94,6 +94,10 @@ U0 SysUntry()
   Free(tmpt);
 }
 
+CTask *except_logging=NULL;	//The task whose exception is being logged
+I64 out_mem_ended=0;		//Tasks that ended because there was no memory
+U8 out_mem_last[TASK_NAME_LEN];	//The last one's name
+
 U0 throw(I64 ch=0,Bool no_log=FALSE)
 {//ch can be up to 8 chars like $LK,"PutChars",A="MN:PutChars"$().
 //In the catcher, fetch ch from Fs->except_ch.
@@ -110,11 +114,15 @@ U0 throw(I64 ch=0,Bool no_log=FALSE)
     Fs->except_callers[i]=Caller(i+1);
   Fs->except_rbp=GetRBP;
   Fs->catch_except=FALSE;
-  if (!no_log)
+  if (!no_log && except_logging!=Fs) {
+    except_logging=Fs;	//The log needs memory too: no log of its own error, on and on
     AdamLog("Except:%c:%p:%p:%p:%p:%p:%p\n",ch,Fs->except_callers[0],
 	  Fs->except_callers[1],Fs->except_callers[2],Fs->except_callers[3],
 	  Fs->except_callers[4],Fs->except_callers[5],Fs->except_callers[6],
 	  Fs->except_callers[7]);
+    except_logging=NULL;
+  } else if (except_logging==Fs)
+    except_logging=NULL;	//This one may be caught: later ones are logged again
   while (Fs->next_except!=&Fs->next_except) {
     tmpt=Fs->last_except;
     if (tmpt->busy) {
@@ -149,7 +157,8 @@ th_next:
 	GetRFlags&RFLAGG_NORMAL) {
     //A program or background task found no memory. It ends, the machine goes on: this used to stop
     //everything. Its own memory is free again then. Those above can't be done without.
-    AdamLog("Out of memory: task \"%s\" ended\n",Fs->task_name);
+    out_mem_ended++;	//Noted without asking for memory. See out_mem_last
+    MemCpy(out_mem_last,Fs->task_name,TASK_NAME_LEN);
     DrvsRelease();
     BlkDevsRelease();
     Exit;

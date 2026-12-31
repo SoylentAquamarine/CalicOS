@@ -817,7 +817,7 @@ I64 TpClamp(I64 v)
 
 U0 TpPoint(CUsbDev *d,I64 nf,I64 dx,I64 dy,I64 b)
 {//One finger moves the pointer. tp_fx and tp_fy count what a new finger moved before it starts.
-  I64 t=cnts.jiffies-d->tp_t;
+  I64 n,t=cnts.jiffies-d->tp_t;
   F64 v,a,g;
   d->tp_t=cnts.jiffies;
   if (nf!=1 || b!=d->tp_b) {	//Lifted, scrolling, or the pad's button: pressing it moves the finger
@@ -829,7 +829,10 @@ U0 TpPoint(CUsbDev *d,I64 nf,I64 dx,I64 dy,I64 b)
   if (AbsI64(d->tp_fx)+AbsI64(d->tp_fy)<TP_START) {
     d->tp_fx+=dx;
     d->tp_fy+=dy;
-    return;
+    n=AbsI64(d->tp_fx)+AbsI64(d->tp_fy);
+    if (n<TP_START) return;
+    dx=d->tp_fx*(n-TP_START)/n;	//What goes beyond it counts at once
+    dy=d->tp_fy*(n-TP_START)/n;
   }
   t=ClampI64(t,4,50);
   v=Sqrt(dx*dx+dy*dy)/t;
