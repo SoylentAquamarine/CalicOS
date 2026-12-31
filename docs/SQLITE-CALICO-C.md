@@ -807,6 +807,8 @@ The waits of about 0.1 to 0.2 s left are in a disk write or in one instruction; 
 
 The runs from `first.py` to `os_layer.py` were on the first build's base image and translate the sources afresh; the repair changed only how the shell waits.
 
+**Main moved again** (the compiler now checks its limits); merged a second time without conflicts. Full build `smoke 0, efi 0`, then on that image `shell.py` (189 checks, 0 failed), `first.py sql`, `random`, `tasks` with seed 5120, `yield.py tasks`, `shell_vm.py`, `ring3_vm.py` and `ccfix_vm.py`: all passed. The other rows above and the figures below are from the builds before it.
+
 **Start-up, size, memory** (three starts each, QEMU/KVM; "without" is the same image with the stub's `#include` and `System/Sqlite`, `System/Sql` removed):
 
 | | With | Without |
