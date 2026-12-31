@@ -1,0 +1,17 @@
+$WW,1$$FG,5$$TX+CX,"Minesweeper"$$FG$
+
+Open every square that has no mine. A number tells how many mines touch that square. The first square you open is always safe.
+
+$FG,5$Mouse$FG$
+$FG,2$Click$FG$ Open a square
+$FG,2$Right-click$FG$ Flag a mine, or take the flag away
+$FG,2$Click an open number$FG$ When it has all its flags: open the other squares around it
+$FG,2$Click the cat$FG$ New game
+
+$FG,5$Keys$FG$
+$FG,2$Arrow keys$FG$ Choose a square
+$FG,2$Space$FG$ Open it
+$FG,2$F$FG$ Flag it
+$FG,2$N$FG$ New game
+$FG,2$1, 2, 3$FG$ Small, medium, large
+$FG,2$Esc$FG$ Close

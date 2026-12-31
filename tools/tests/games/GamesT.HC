@@ -27,4 +27,6 @@ U0 GameTEnd(U8 *name)
 
 #include "::/Home/MinesTest"
 GameTEnd("Minesweeper");;
+#include "::/Home/CardsTest"
+GameTEnd("Solitaire");;
 FileWrite("::/Home/GamesT.TXT",gamet_log,StrLen(gamet_log));;
