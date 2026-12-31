@@ -28,6 +28,7 @@ This page has the order. The details are in these documents. Before starting an 
 | [Computers that work together](docs/PARTNERS.md) | 16c | Steve's directive. To be designed |
 | [This Computer](docs/THIS-COMPUTER.md) | 16d | Ideas agreed. To be designed |
 | [IPv4 upgrade](docs/IPV4-UPGRADE.md) | 15a | Approved 29 December 2026. Not started |
+| [A window for databases](docs/DATABASE-PROGRAM.md) | Programs to write | Plan. After the core and the games |
 | [Development section](docs/DEVELOPMENT.md) | 22 | Plan. The parts made in C wait |
 | [Python in Calico C](docs/PYTHON-INTERPRETER.md) | 22a | Plan |
 | [Sharing between computers](docs/SHARING.md) | 23 | Plan |
@@ -527,6 +528,7 @@ Steve, 30 December 2026: someone puts CalicOS on an older computer and should en
 Steve, 30 December 2026: programs we write ourselves in Calico C, from the start, because that is easier or more fun than converting one. Programs that already have their own item, such as the browser, email and the editor, stay there.
 
 - [ ] **Screen savers, chat over IRC, Solitaire, Minesweeper, the desktop cat, eyes, news and weather:** see [Fun from the first minute](#fun-from-the-first-minute).
+- [ ] **A window for databases, for our SQLite** (Steve, 31 December 2026: "Make it nice, make it robust, make it do the standard features"). After the core system and the games. Look at tables like a spreadsheet, change them, run SQL, bring in and take out CSV. Needs the controls of 16b. See [docs/DATABASE-PROGRAM.md](docs/DATABASE-PROGRAM.md)
 - [ ] **Atari 800, Commodore 64 and Commodore 128 as modules** (Steve, 30 December 2026), each with a switch in the Control Panel. First their disks: open an image like a folder, and copy its files to Documents as ordinary files, without any emulator. Then the computers themselves, in a window. Later the ZX Spectrum, TRS-80, Tandy 1000 and others people miss, files first, and kept simple. See [docs/OLD-COMPUTERS.md](docs/OLD-COMPUTERS.md)
 - [ ] **Atari 2600 emulator.** CalicOS is taking the place of Steve's Batocera game box, so it should be fun to use. The console is three chips: a small processor (6507), the picture and sound chip (TIA), and a chip with 128 bytes of memory, timers and the joystick ports (RIOT). The best-known emulator, [Stella](https://github.com/stella-emu/stella), is large and in C++, so writing our own is less work than converting it
   1. [ ] The processor, checked with free 6502 test programs
