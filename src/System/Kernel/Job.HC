@@ -432,8 +432,17 @@ U0 AdamLog(U8 *fmt,...)
 
 U0 AdamErr(U8 *fmt,...)
 {//Display red blinking Err text in adam_task.
-  U8 *buf=StrPrintJoin(NULL,fmt,argc,argv),
-	*st=MStrPrint(ST_ERR_ST "%s",buf);
+  U8 *buf=StrPrintJoin(NULL,fmt,argc,argv),*st,*src,*dst;
+  dst=MAlloc(StrLen(buf)*2+1);
+  st=dst;
+  for (src=buf;*src;src++) {//A $$ in a file's name isn't a command
+    if (*src=='$$') *dst++='$$';
+    *dst++=*src;
+  }
+  *dst=0;
+  Free(buf);
+  buf=st;
+  st=MStrPrint(ST_ERR_ST "%s",buf);
   if (Fs==adam_task)
     "%s",st;
   else if (!IsSingleUser)

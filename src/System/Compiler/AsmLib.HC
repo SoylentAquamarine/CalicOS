@@ -21,7 +21,9 @@ CAOTBinBlk *AOTBlk(CAOTCtrl *aotc,I64 num)
 U0 AOTStoreCodeU8(CCmpCtrl *cc,U8 b)
 {
   CAOTCtrl *aotc=cc->aotc;
-  CAOTBinBlk *tmpbin=AOTBlk(aotc,aotc->rip>>AOT_BIN_BLK_BITS);
+  CAOTBinBlk *tmpbin;
+  if (aotc->rip>=CMP_R3_MAX) CmpSizeOk(cc,aotc->rip+1);
+  tmpbin=AOTBlk(aotc,aotc->rip>>AOT_BIN_BLK_BITS);
   tmpbin->body[aotc->rip++ & (AOT_BIN_BLK_SIZE-1)]=b;
   if (aotc->lst) {
     if (aotc->lst_col>=24) {

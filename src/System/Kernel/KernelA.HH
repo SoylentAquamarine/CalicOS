@@ -2244,7 +2244,9 @@ public class CCmpCtrl
   CCodeCtrl coc;
   CPrsStk *ps;
   CAOTCtrl *aotc;
-  I64	aot_depth,pmt_line;
+  I64	aot_depth,pmt_line,
+	define_cnt,	//How often a #define was put in
+	deep;		//Nested too deeply: said so already
 #assert !($$&7)
 };
 
@@ -4000,7 +4002,7 @@ public class CInsReg
 #define R3_CSTK_PAGES	64			//Its stack: 256 KB
 #define R3_PG_USER	5			//Page flags: present, ring 3
 #define R3_PG_WRITE	7
-#define R3_KSTK		0x10000
+#define R3_KSTK		0x40000	//As large as a window's: the ring 3 command line compiles on it
 #define R3_OUT		4096
 #define R3_US		0x73		//Ring 3 data, as a selector
 #define R3_UC		0x7B		//Ring 3 code

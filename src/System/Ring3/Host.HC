@@ -121,7 +121,10 @@ U8 *R3Clean(CR3Proc *p,I64 buf,I64 len)
 	}
       }
     } else {
-      if (st[i]) *d++=st[i];
+      if (st[i]>=CH_SHIFT_SPACE && st[i]!=127 || st[i]=='\t' || st[i]=='\n' || st[i]=='\r' || st[i]==CH_BACKSPACE)
+	*d++=st[i];
+      else if (st[i])
+	*d++='.';	//As keys, those are Save As, File Manager and so on
       i++;
     }
   }
@@ -848,7 +851,7 @@ I64 R3Line(CR3Proc *p)
 {//The next line of a command line that compiles. Where it starts, 0 at the end
   CR3Win *w=p->win;
   U8 *line,*st,*out=MStrPrint("~/R3_%X_L",Fs),*bin=MStrPrint("%s.BIN.Z",out),*dir,*pmt;
-  I64 res=0;
+  I64 res=0,i;
   Bool end=FALSE;
   do {
     if (w->lines) {
@@ -867,9 +870,15 @@ I64 R3Line(CR3Proc *p)
     }
     Fs->cmp_type=RT_I0;
     dir=StrNew(w->cwd);
-    if (!end && *line && !R3MakeLine(line,dir,out)) {
-      if (res=R3LoadMore(p,bin)) w->ran=TRUE;
-      else "$$RED$$There is no room for it.$$FG$$\n";
+    Fs->cmp_keep=p->kstk;	//See CmpDeep
+    i=FALSE;
+    if (!end && *line && !R3MakeLine(line,dir,out)) i=TRUE;
+    Fs->cmp_keep=TRUE;
+    if (i) {
+      res=R3LoadMore(p,bin);
+      if (res && res!=-1) w->ran=TRUE;	//An address up there is below 0
+      else if (!res) "$$RED$$There is no room for it.$$FG$$\n";
+      else res=0;		//Nothing to run in it, only a #define
       Del(bin,FALSE,FALSE,FALSE);
     }
     Free(line);

@@ -170,9 +170,9 @@ U0 PutFileLink(U8 *filename,U8 *full_name=NULL,I64 line=0,Bool plain_text=FALSE)
 //LK_DOC,LK_DOC_ANCHOR,LK_DOC_FIND,LK_DOC_LINE
     if (filename[0]=='A'&&filename[2]==':') {
       if (line) //See $LK,"SpriteEdText",A="MN:SpriteEdText"$()
-	"$$LK,\"%s,%04d\",A=\"AL:%s,%d\"$$",filename+3,line,filename+3,line;
+	"$$LK,\"%$$Q,%04d\",A=\"AL:%$$Q,%d\"$$",filename+3,line,filename+3,line;
       else
-	"$$LK,\"%s\",A=\"AI:%s\"$$",filename+3,filename+3;
+	"$$LK,\"%$$Q\",A=\"AI:%$$Q\"$$",filename+3,filename+3;
     } else {
       if (!full_name)
 	full_name=st=FileNameAbs(filename);
@@ -180,14 +180,14 @@ U0 PutFileLink(U8 *filename,U8 *full_name=NULL,I64 line=0,Bool plain_text=FALSE)
 	st=NULL;
       if (plain_text) {
 	if (line)
-	  "$$LK,\"%s,%04d\",A=\"PL:%s,%d\"$$",filename,line,full_name,line;
+	  "$$LK,\"%$$Q,%04d\",A=\"PL:%$$Q,%d\"$$",filename,line,full_name,line;
 	else
-	  "$$LK,\"%s\",A=\"PI:%s\"$$",filename,full_name;
+	  "$$LK,\"%$$Q\",A=\"PI:%$$Q\"$$",filename,full_name;
       } else {
 	if (line)
-	  "$$LK,\"%s,%04d\",A=\"FL:%s,%d\"$$",filename,line,full_name,line;
+	  "$$LK,\"%$$Q,%04d\",A=\"FL:%$$Q,%d\"$$",filename,line,full_name,line;
 	else
-	  "$$LK,\"%s\",A=\"FI:%s\"$$",filename,full_name;
+	  "$$LK,\"%$$Q\",A=\"FI:%$$Q\"$$",filename,full_name;
       }
       Free(st);
     }

@@ -163,6 +163,10 @@ public U0 DocPrintPartial(CDoc *doc=NULL,U8 *fmt,...)
   if (!doc && !(doc=DocPut))
     return;
   buf=StrPrintJoin(NULL,fmt,argc,argv);
+//Printed text isn't typed: as keys, these are Save As, Paste, File Manager and so on
+  for (ptr=buf;ch=*ptr;ptr++)
+    if (ch<CH_SPACE && ch!='\t' && ch!='\n' && ch!='\r' && ch!=CH_BACKSPACE && ch!=CH_SHIFT_SPACE)
+      *ptr='.';
   ptr=buf;
   if (doc->user_put_s && (*doc->user_put_s)(doc,doc->user_put_data,buf)) {
     Free(buf);

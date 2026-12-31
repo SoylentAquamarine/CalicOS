@@ -876,7 +876,7 @@ CR3Proc *R3Load(U8 *filename,Bool more=FALSE)
 
 I64 R3LoadMore(CR3Proc *p,U8 *filename)
 {//Another module for a program that runs, from its own task while the kernel answers it. Where it starts,
-//or 0. It is mapped only when all of it is right. The caller does R3Arm afterwards
+//0 if it doesn't fit, -1 if it is empty. It is mapped only when all of it is right. The caller does R3Arm afterwards
   CBinFile *bfh;
   U8 *img;
   I64 size,len,base=p->img_next,res=0;
@@ -884,7 +884,8 @@ I64 R3LoadMore(CR3Proc *p,U8 *filename)
   try {
     if (size>sizeof(CBinFile) && bfh->bin_signature==BIN_SIGNATURE_VAL && bfh->org==INVALID_PTR) {
       len=bfh->patch_table_offset-sizeof(CBinFile);
-      if (0<len<=size-sizeof(CBinFile) && base+len+(R3_START_PAGES+1)<<12-R3_IMG<=R3_IMG_MAX) {
+      if (!len) res=-1;
+      else if (0<len<=size-sizeof(CBinFile) && base+len+(R3_START_PAGES+1)<<12-R3_IMG<=R3_IMG_MAX) {
 	img=R3Block(p,(len+0xFFF)>>12);
 	MemCpy(img,bfh(U8 *)+sizeof(CBinFile),len);
 	if (res=R3Patch(p,img,len,bfh(U8 *)+bfh->patch_table_offset,bfh(U8 *)+size,base,TRUE))
@@ -916,7 +917,7 @@ I64 R3Wait(CR3Proc *p,I64 ms=0,Bool show=TRUE)
 {//Wait for the end (ms=0: for ever), show its output, free it. Its exit code, or R3_FAULTED,
 //R3_STOPPED, R3_KILLED; R3_RUNNING if still running after ms (then it is left running).
   F64 t0=tS;
-  I64 res;
+  I64 res,i,ch;
   if (!p) return R3_FAULTED;
   while (!p->done) {
     if (ms && (tS-t0)*1000>ms) return R3_RUNNING;
@@ -924,8 +925,13 @@ I64 R3Wait(CR3Proc *p,I64 ms=0,Bool show=TRUE)
   }
   while (cnts.jiffies<p->free_jiffy)
     Sleep(1);
-  if (show && p->out_len)
-    "%s",p->out;
+  if (show)
+    for (i=0;i<p->out_len;i++) {
+      ch=p->out[i];
+      if (ch=='$$' && !IsRaw) "$$$$";	//Its text, not commands for the document
+      else if (ch=='\n' || ch=='\t' || ch>=CH_SPACE && ch!=127) "%c",ch;
+      else "%c",'.';
+    }
   if (show && p->fvec>=0)
     "Ring 3: program stopped by fault %d at %X (address %X)\n",p->fvec,p->frip,p->cr2;
   res=p->code;
