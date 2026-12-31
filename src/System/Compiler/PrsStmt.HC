@@ -835,8 +835,12 @@ U0 PrsNoWarn(CCmpCtrl *cc)
 
 U0 PrsStreamBlk(CCmpCtrl *cc)
 {
-  CLexHashTableContext *htc=MAlloc(sizeof(CLexHashTableContext));
-  CStreamBlk *tmpe=MAlloc(sizeof(CStreamBlk));
+  CLexHashTableContext *htc;
+  CStreamBlk *tmpe;
+  if (Bt(&cc->opts,OPTf_NO_EXE))
+    LexExcept(cc,"A program for ring 3 can't have #exe at ");
+  htc=MAlloc(sizeof(CLexHashTableContext));
+  tmpe=MAlloc(sizeof(CStreamBlk));
   tmpe->body=StrNew("");
   QueIns(tmpe,cc->last_stream_blk);
   COCPush(cc);

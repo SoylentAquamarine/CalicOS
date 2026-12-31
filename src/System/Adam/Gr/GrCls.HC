@@ -40,4 +40,5 @@ public class CGrGlbls
   Bool	continuous_scroll,
 	hide_row,hide_col;
 } gr;
+#define GR_DC	gr.dc	//What drawing goes to unless told otherwise. A constant in ring 3
 ;

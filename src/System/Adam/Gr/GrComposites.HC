@@ -1,5 +1,5 @@
 #help_index "Graphics"
-public I64 GrFillPoly3(CDC *dc=gr.dc,I64 n,CD3I32 *poly)
+public I64 GrFillPoly3(CDC *dc=GR_DC,I64 n,CD3I32 *poly)
 {//3D. Must be convex.
 //Returns cnt of pixs changed
   CD3I32 tri[3];
@@ -65,14 +65,14 @@ public I64 GrFillPoly3(CDC *dc=gr.dc,I64 n,CD3I32 *poly)
   return res;
 }
 
-public I64 GrRectB(CDC *dc=gr.dc,I64 x1,I64 y1,I64 x2,I64 y2)
+public I64 GrRectB(CDC *dc=GR_DC,I64 x1,I64 y1,I64 x2,I64 y2)
 {//2D. Two point. Clipping but not transformation.
   if (x2<x1) SwapI64(&x1,&x2);
   if (y2<y1) SwapI64(&y1,&y2);
   return GrRect(dc,x1,y1,x2-x1+1,y2-y1+1);
 }
 
-public I64 GrRect3(CDC *dc=gr.dc,I64 x,I64 y,I64 z,I64 w,I64 h)
+public I64 GrRect3(CDC *dc=GR_DC,I64 x,I64 y,I64 z,I64 w,I64 h)
 {//3D. Width Height. Clipping and transformation.
   CD3I32 poly[4];
   poly[0].x=x;
@@ -90,7 +90,7 @@ public I64 GrRect3(CDC *dc=gr.dc,I64 x,I64 y,I64 z,I64 w,I64 h)
   return GrFillPoly3(dc,4,poly);
 }
 
-public U0 GrBorder(CDC *dc=gr.dc,I64 x1,I64 y1,I64 x2,I64 y2,
+public U0 GrBorder(CDC *dc=GR_DC,I64 x1,I64 y1,I64 x2,I64 y2,
 	I64 step=1,I64 start=0)
 {//2D. Transformation with thick.
 //Can be used with ROPF_DITHER+WHITE<<16+BLACK for dotted rect.
@@ -100,7 +100,7 @@ public U0 GrBorder(CDC *dc=gr.dc,I64 x1,I64 y1,I64 x2,I64 y2,
   GrLine3(dc,x1,y2,0,x1,y1,0,step,start);
 }
 
-public Bool GrArrow3(CDC *dc=gr.dc,I64 x1,I64 y1,I64 z1,
+public Bool GrArrow3(CDC *dc=GR_DC,I64 x1,I64 y1,I64 z1,
 	I64 x2,I64 y2,I64 z2,F64 w=2.75,I64 step=1,I64 start=0)
 {//3D. Transformation with thick.
   I64 _x1,_y1,_z1,_x2,_y2,_z2,dx,dy;
@@ -149,7 +149,7 @@ gr_done:
 }
 
 #help_index "Graphics/Char;Char/Graphics"
-public Bool GrTextBox3(CDC *dc=gr.dc,I64 x1,I64 y1,I64 z1,U8 *s,I64 border=2)
+public Bool GrTextBox3(CDC *dc=GR_DC,I64 x1,I64 y1,I64 z1,U8 *s,I64 border=2)
 {//3D. Transformation. DCF_SYMMETRY is silly.
   U8 *ptr;
   I64 ch,res,w,w_max,h;
@@ -180,7 +180,7 @@ public Bool GrTextBox3(CDC *dc=gr.dc,I64 x1,I64 y1,I64 z1,U8 *s,I64 border=2)
 
 #define DIAMOND_SLOPE_MAX	2.75
 
-public Bool GrTextDiamond3(CDC *dc=gr.dc,
+public Bool GrTextDiamond3(CDC *dc=GR_DC,
 	I64 x1,I64 y1,I64 z1,U8 *_s,I64 border=2)
 {//3D. Transformation. DCF_SYMMETRY is silly.
   Bool first=TRUE;
@@ -246,7 +246,7 @@ public Bool GrTextDiamond3(CDC *dc=gr.dc,
 }
 
 #help_index "Graphics/Mesh"
-public I64 Gr3Mesh(CDC *dc=gr.dc,I64 vertex_cnt,CD3I32 *p,
+public I64 Gr3Mesh(CDC *dc=GR_DC,I64 vertex_cnt,CD3I32 *p,
 	I64 tri_cnt,CMeshTri *tri)
 {//Returns cnt of pixs changed.
   CColorROPU32 old_color=dc->color;
@@ -322,7 +322,7 @@ public U0 DrawWaitMs(CDC *dc,I64 x,I64 y)
 }
 
 #help_index "Graphics/GR Files;Graphics/Scrn"
-public Bool GRScrnCaptureRead(U8 *filename,CDC *dc=gr.dc,I64 x=0,I64 y=0)
+public Bool GRScrnCaptureRead(U8 *filename,CDC *dc=GR_DC,I64 x=0,I64 y=0)
 {//GrBlot CalicOS GR File to dc,x,y.
   CDC *dc2;
   if (dc2=GRRead(filename)) {

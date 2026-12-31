@@ -1565,6 +1565,7 @@ public class CAutoCompleteDictGlbls
 //Disable 10-byte float consts for ã,log2_10,log10_2,loge_2
 #define OPTf_NO_BUILTIN_CONST	0x24 //Applied to funs, not stmts
 #define OPTf_USE_IMM64		0x25 //Not completely implemented
+#define OPTf_NO_EXE		0x27 //Its source may not run anything while it is compiled: no #exe
 #define OPTf_HIGH_ADDR		0x26 //AOT code for the top 2 GB of addresses: ring 3 programs
 
 #define OPTF_ECHO		(1<<OPTf_ECHO)
@@ -3974,6 +3975,7 @@ public class CInsReg
 #define R3_SIZE		0x200000	//One page table: 2 MB
 #define R3_STK_PAGES	4
 #define R3_TASK		(R3_BASE+0x10000)	//A compiled program's own copy of its task record
+#define R3_DC		(R3_BASE+0x1F000)	//What it draws to unless told otherwise (gr.dc): a constant for the compiler
 #define R3_HEAP		(R3_BASE+R3_SIZE)	//Memory it asked for
 #define R3_HEAP_MAX	0x10000000		//256 MB
 #define R3_IMG		0xFFFFFFFF80000000	//A compiled program: the top 2 GB, so 32-bit addresses work
@@ -4003,6 +4005,16 @@ public class CInsReg
 #define R3W_BORDER	4	//ON or OFF
 #define R3W_HELP	5	//Its help page, a file, or NULL
 #define R3W_CLEAR	6	//No more text in it
+#define R3W_CURSOR	7	//ON or OFF
+#define R3W_WORDS	8	//The AutoComplete window: ON or OFF
+#define R3W_PUSH	9	//Keep the window's settings
+#define R3W_POP		10
+#define R3W_MENU	11	//A menu, as text
+#define R3W_MENU_POP	12
+#define R3W_OK		13	//A message with an OK button
+#define R3W_MOUSE	14	//Move the pointer, inside its window
+#define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
+#define R3S_FS		0x1007	//(task record): its other task goes on
 #define R3S_MEM		0x1000	//CalicOS's own system calls: memory(bytes) gives its address
 #define R3_STUB		48		//Bytes per interrupt stub
 #define R3_STUB_ORIG	24		//In it: the vector's own handler
@@ -4022,7 +4034,9 @@ public class CR3Io	//R3S_FRAME: a picture for the program's window, and what goe
   //Filled in
   I64	win_w,win_h,		//The window's inside, in pixels
 	ms_x,ms_y,ms_z;		//The mouse, from the window's corner
-  Bool	lb,rb,focus,pad[5];
+  Bool	lb,rb,focus,
+	draws,			//Given: it has a draw_it
+	pad[4];
   U32	keys[8];		//Keys that are down, while its window is in front
   F64	time;			//tS
   I64	jiffies;
@@ -4042,6 +4056,7 @@ public class CR3Proc
   I64	blk_cnt,blk_max,heap,tab_len;
   U8	*tab;		//The compiler's table, for the names in it
   U8	*win;		//It has a window: Ring3/Host.HC answers its calls
+  Bool	draws;		//It has a draw_it: small text, as in other windows that have one
 };
 
 #help_index ""

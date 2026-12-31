@@ -31,13 +31,20 @@ U0 PrsVarInit(CCmpCtrl *cc,U8 **_dst,CHashClass *tmpc,CArrayDim *tmpad,
   } else {
     if (tmpc->ptr_stars_cnt==1 &&
 	  ((tmpc-1)->raw_type==RT_I8 || (tmpc-1)->raw_type==RT_U8) &&
-	  !tmpad && cc->token==TK_STR)
+	  !tmpad && (cc->token==TK_STR ||
+	  cc->token==TK_INS_BIN && cc->flags&CCF_AOT_COMPILE))
       is_str=TRUE;
     else
       is_str=FALSE;
     if (cc->flags&CCF_AOT_COMPILE && is_str) {
       LexPopNoRestore(cc);
-      machine_code=LexExtStr(cc,&i);
+      if (cc->token==TK_INS_BIN) {//A sprite, or other data in the document
+	machine_code=cc->cur_str;
+	i=cc->cur_str_len;
+	cc->cur_str=NULL;
+	Lex(cc);
+      } else
+	machine_code=LexExtStr(cc,&i);
       if (pass==2) {
 	tmpa=CAlloc(sizeof(CAOTAbsAddr));
 	tmpa->next=aotc->abss;

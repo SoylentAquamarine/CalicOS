@@ -265,6 +265,13 @@ I64 R3Sys(I64 *f)
       R3Tell(p,"\n");
       p->code=R3_NOT_THERE;
       R3Leave(p);
+    case R3S_FS:
+      if (R3UserOk(p,f[3],sizeof(CTask),TRUE)) {
+	p->kstk_top(I64 *)[2]=f[3];
+	res=0;
+      } else
+	res=R3_EFAULT;
+      break;
     case R3S_MEM:
       res=R3Mem(p,f[3]);
       break;
@@ -514,6 +521,23 @@ R3_IRQ_BACK::
 	IRET
 
 R3_EXC::	//A processor exception in ring 3 (RAX=vector, RBX=stack top): end the program
+	CMP	RAX,13		//CLI and STI do nothing there: its tasks take turns by themselves
+	JNE	@@15
+	MOV	RDX,U64 -40[RBX]
+	MOV	AL,U8 [RDX]
+	CMP	AL,0xFA
+	JE	@@10
+	CMP	AL,0xFB
+	JNE	@@15
+@@10:	INC	U64 -40[RBX]
+	CALL	R3_USERFS
+	POP	RBX
+	POP	RDX
+	POP	RCX
+	POP	RAX
+	ADD	RSP,16
+	IRET
+@@15:	MOV	RAX,U64 32[RSP]
 	XOR	RCX,RCX
 	MOV	RCX,FS:CTask.addr[RCX]
 	MOV	RCX,U64 CTask.r3_proc[RCX]
@@ -798,6 +822,7 @@ CR3Proc *R3Load(U8 *filename)
 	  R3Map(p,R3_IMG,img,(len+0xFFF)>>12,R3_PG_WRITE);
 	  task=R3Block(p,(sizeof(CTask)+0xFFF)>>12);
 	  R3Map(p,R3_TASK,task,(sizeof(CTask)+0xFFF)>>12,R3_PG_WRITE|r3_nx);
+	  R3Map(p,R3_DC,R3Block(p,1),1,R3_PG_WRITE|r3_nx);
 	  task->addr=R3_TASK;
 	  task->task_signature=TASK_SIGNATURE_VAL;
 	  task->next_except=task->last_except=R3_TASK+offset(CTask.next_except);

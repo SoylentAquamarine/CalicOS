@@ -160,7 +160,7 @@ public I64 *Mat4x4Scale(I64 *m,F64 s)
   return m;
 }
 
-public U0 DCThickScale(CDC *dc=gr.dc)
+public U0 DCThickScale(CDC *dc=GR_DC)
 {//Scale device context's thick by norm of transformation.
   I64 d;
   if (dc->flags&DCF_TRANSFORMATION) {
@@ -191,7 +191,7 @@ public I64 *Mat4x4TranslationAdd(I64 *r,I64 x,I64 y,I64 z)
   return r;
 }
 
-public Bool DCSymmetrySet(CDC *dc=gr.dc,I64 x1,I64 y1,I64 x2,I64 y2)
+public Bool DCSymmetrySet(CDC *dc=GR_DC,I64 x1,I64 y1,I64 x2,I64 y2)
 {//2D. Set device context's symmetry.
   F64 d;
   if (y1==y2 && x1==x2)
@@ -213,7 +213,7 @@ public Bool DCSymmetrySet(CDC *dc=gr.dc,I64 x1,I64 y1,I64 x2,I64 y2)
   return TRUE;
 }
 
-public Bool DCSymmetry3Set(CDC *dc=gr.dc,I64 x1,I64 y1,I64 z1,
+public Bool DCSymmetry3Set(CDC *dc=GR_DC,I64 x1,I64 y1,I64 z1,
 	I64 x2,I64 y2,I64 z2,I64 x3,I64 y3,I64 z3)
 {//3D. Set device context's symmetry.
   F64 d,x,y,z,xx,yy,zz;

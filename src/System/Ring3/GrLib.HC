@@ -4,6 +4,7 @@
 #define TEXT_ROWS	(GR_HEIGHT/FONT_HEIGHT)
 #define TEXT_COLS	(GR_WIDTH/FONT_WIDTH)
 #include "::/System/Adam/Gr/GrCls"
+#define GR_DC	R3_DC
 #include "::/System/Adam/Gr/Gr.HH"
 import U8 *FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0);
 import I64 Gr32Near(U32 rgb);
@@ -30,6 +31,8 @@ Bool Option(I64 num,Bool val)
 #include "::/System/Adam/Gr/GrComposites"
 
 CR3Io r3_io;
+U0 (*fp_r3_odes)()=NULL;	//AppLib: what moves by itself
+#include "::/System/Ring3/TaskLib"
 U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
 {//Hand over a picture (and wait for the refresh) or none; then the mouse, the keys and the window
   I64 i;
@@ -37,6 +40,7 @@ U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
   r3_io.stride=stride;
   r3_io.w=w;
   r3_io.h=h;
+  r3_io.draws=adam_task->draw_it!=NULL;
   R3Sys(R3S_FRAME,&r3_io);
   Fs->pix_right=MinI64(r3_io.win_w,GR_WIDTH)-1;
   Fs->pix_bottom=MinI64(r3_io.win_h,GR_HEIGHT)-1;
@@ -67,10 +71,11 @@ U0 Refresh(I64 cnt=1,Bool force=FALSE)
   if (!r3_io.win_w) R3State;	//The first time: how large is the window?
   w=MinI64(r3_io.win_w,GR_WIDTH);
   h=MinI64(r3_io.win_h,GR_HEIGHT);
-  if (Fs->draw_it) {
+  if (fp_r3_odes) (*fp_r3_odes)();
+  if (adam_task->draw_it) {
     DCFill(gr.dc2);
-    dc=DCAlias(gr.dc2,Fs);
-    (*Fs->draw_it)(Fs,dc);
+    dc=DCAlias(gr.dc2,adam_task);
+    (*adam_task->draw_it)(adam_task,dc);
     DCDel(dc);
     for (y=0;y<h;y++) {
       src=gr.dc->body+y*gr.dc->width_internal;
@@ -82,6 +87,7 @@ U0 Refresh(I64 cnt=1,Bool force=FALSE)
   } else
     dc=gr.dc;
   R3State(dc->body,dc->width_internal,w,h);
+  if (Fs->next_task!=Fs) Yield;	//The others had to wait
 }
 
 I64 ScanMsg(I64 *_arg1=NULL,I64 *_arg2=NULL,I64 mask=~1,CTask *task=NULL)
@@ -120,10 +126,6 @@ I64 FlushMsgs(CTask *task=NULL)
   return n;
 }
 
-U0 Sleep(I64 mS)
-{
-  R3Sys(R3S_SLEEP,mS);
-}
 U0 Snd(I8 ona=0)
 {
   R3Sys(R3S_SND,ona);
@@ -195,12 +197,15 @@ U0 R3GrInit()
   gr.to_8_colors=MAlloc(256*sizeof(I64));
   gr.win_z_buf=CAlloc(TEXT_ROWS*TEXT_COLS*sizeof(U16));
   GrBrushesInit;
-  gr.dc =DCNew(GR_WIDTH,GR_HEIGHT);
+  gr.dc=R3_DC;
+  MemCpy(gr.dc,DCNew(GR_WIDTH,GR_HEIGHT),sizeof(CDC));
   gr.dc->flags|=DCF_SCRN_BITMAP|DCF_ON_TOP;
   gr.dc2=DCNew(GR_WIDTH,GR_HEIGHT);
   gr.dc2->flags|=DCF_SCRN_BITMAP;
   DCFill;
+  Fs->next_ode=Fs->last_ode=&Fs->next_ode;
   R3State;
 }
 R3GrInit;
+#include "::/System/Ring3/AppLib"
 ;

@@ -1,6 +1,6 @@
 #help_index "Graphics"
 
-public Bool GrClamp(CDC *dc=gr.dc,I64 *left,I64 *top,I64 *right,I64 *bottom,
+public Bool GrClamp(CDC *dc=GR_DC,I64 *left,I64 *top,I64 *right,I64 *bottom,
 	I64 width=0,I64 height=0)
 {//Returns scrn, not window coordinates.
   CTask *win_task;
@@ -30,7 +30,7 @@ public Bool GrClamp(CDC *dc=gr.dc,I64 *left,I64 *top,I64 *right,I64 *bottom,
   return *left<=*right && *top<=*bottom;
 }
 
-Bool DCClipLine(CDC *dc=gr.dc,I64 *x1,I64 *y1,I64 *x2,I64 *y2,
+Bool DCClipLine(CDC *dc=GR_DC,I64 *x1,I64 *y1,I64 *x2,I64 *y2,
 	I64 width=0,I64 height=0)
 {//Also converts window to scrn coordinates
   I64 left,top,right,bottom;
@@ -48,7 +48,7 @@ Bool DCClipLine(CDC *dc=gr.dc,I64 *x1,I64 *y1,I64 *x2,I64 *y2,
     return FALSE;
 }
 
-public Bool GrPlot(CDC *dc=gr.dc,I64 x,I64 y)
+public Bool GrPlot(CDC *dc=GR_DC,I64 x,I64 y)
 {//2D. Clipping but No transformation or thick.
   I32 *db=dc->depth_buf;
   CTask *win_task;
@@ -78,7 +78,7 @@ public Bool GrPlot(CDC *dc=gr.dc,I64 x,I64 y)
   return TRUE;
 }
 
-Bool GrPlot1(CDC *dc=gr.dc,I64 x,I64 y)
+Bool GrPlot1(CDC *dc=GR_DC,I64 x,I64 y)
 {//Clipping but No transformation or thick, called with db_z set
   CTask *win_task;
   CColorROPU32 old_color;
@@ -108,7 +108,7 @@ Bool GrPlot1(CDC *dc=gr.dc,I64 x,I64 y)
   return TRUE;
 }
 
-public I64 GrPeek(CDC *dc=gr.dc,I64 x,I64 y)
+public I64 GrPeek(CDC *dc=GR_DC,I64 x,I64 y)
 {//2D. Clipping but no transformation.
 //Returns pix color or -1 if off-scrn or covered.
   CTask *win_task;
@@ -236,7 +236,7 @@ I64 GrFloodFillRay(CDC *dc,I64 x,I64 y,I64 z,I32 *db)
   return res;
 }
 
-public I64 GrFloodFill(CDC *dc=gr.dc,I64 x,I64 y,
+public I64 GrFloodFill(CDC *dc=GR_DC,I64 x,I64 y,
 	Bool not_color=FALSE,I64 z=0,I32 *db=NULL)
 {//2D. Ignore z and db.
 //not_color=TRUE means fill up to everything which is not the current color.
@@ -274,7 +274,7 @@ ff_done:
   return res;
 }
 
-I64 GrFillSemiCircle(CDC *dc=gr.dc,I64 cx,I64 cy,I64 z=0,I64 diameter,I64 n)
+I64 GrFillSemiCircle(CDC *dc=GR_DC,I64 cx,I64 cy,I64 z=0,I64 diameter,I64 n)
 {//2D. Clipping but not transformation.
   I64 res=0,i,k,r=diameter>>1,rr;
   if (diameter>=1)
@@ -387,7 +387,7 @@ I64 GrFillSemiCircle(CDC *dc=gr.dc,I64 cx,I64 cy,I64 z=0,I64 diameter,I64 n)
   return res;
 }
 
-public I64 GrFillCircle(CDC *dc=gr.dc,I64 cx,I64 cy,I64 z=0,I64 diameter)
+public I64 GrFillCircle(CDC *dc=GR_DC,I64 cx,I64 cy,I64 z=0,I64 diameter)
 {//2D. Clipping but not transformation.
   I64 res=0,i,k,r=diameter>>1,rr;
   if (diameter>=1) {
@@ -409,7 +409,7 @@ public I64 GrFillCircle(CDC *dc=gr.dc,I64 cx,I64 cy,I64 z=0,I64 diameter)
   return res;
 }
 
-public Bool GrPlot3B(CDC *dc=gr.dc,I64 x,I64 y,I64 z)
+public Bool GrPlot3B(CDC *dc=GR_DC,I64 x,I64 y,I64 z)
 {//3D. Clipping and transformation but no thick.
   I64 _x,_y,_z;
   Bool was_transform=FALSE,was_symmetry=FALSE;
@@ -438,7 +438,7 @@ gr_done:
   return TRUE;
 }
 
-public Bool GrPlot3(CDC *dc=gr.dc,I64 x,I64 y,I64 z)
+public Bool GrPlot3(CDC *dc=GR_DC,I64 x,I64 y,I64 z)
 {//3D. Clipping and transformation and thick.
   I64 _x,_y,_z,w,dist;
   CColorROPU32 old_color=dc->color;
@@ -565,7 +565,7 @@ Bool GrLinePlot(CDC *dc,I64 x,I64 y,I64 z)
   return TRUE;
 }
 
-public Bool GrLine(CDC *dc=gr.dc,I64 x1,I64 y1,I64 x2,I64 y2,
+public Bool GrLine(CDC *dc=GR_DC,I64 x1,I64 y1,I64 x2,I64 y2,
 	I64 step=1,I64 start=0)
 {//2D. Clipping but not transformation.
   Bool res=FALSE;
@@ -580,7 +580,7 @@ public Bool GrLine(CDC *dc=gr.dc,I64 x1,I64 y1,I64 x2,I64 y2,
   return res;
 }
 
-public Bool GrCircle(CDC *dc=gr.dc,I64 cx,I64 cy,I64 radius,
+public Bool GrCircle(CDC *dc=GR_DC,I64 cx,I64 cy,I64 radius,
   I64 step=1,F64 start_radians=0,F64 len_radians=2*ã)
 {//2D. Clipping but not transformation.
   Bool res;
@@ -591,7 +591,7 @@ public Bool GrCircle(CDC *dc=gr.dc,I64 cx,I64 cy,I64 radius,
   return res;
 }
 
-public Bool GrEllipse(CDC *dc=gr.dc,
+public Bool GrEllipse(CDC *dc=GR_DC,
 		I64 cx,I64 cy,
 		I64 x_radius,I64 y_radius,
 		F64 rot_angle=0,
@@ -608,7 +608,7 @@ public Bool GrEllipse(CDC *dc=gr.dc,
   return res;
 }
 
-public Bool GrRegPoly(CDC *dc=gr.dc,
+public Bool GrRegPoly(CDC *dc=GR_DC,
 		I64 cx,I64 cy,
 		I64 x_radius,I64 y_radius,I64 sides,
 		F64 rot_angle=0,
@@ -625,27 +625,27 @@ public Bool GrRegPoly(CDC *dc=gr.dc,
   return res;
 }
 
-public Bool Gr2Bezier(CDC *dc=gr.dc,CD3I32 *ctrl)
+public Bool Gr2Bezier(CDC *dc=GR_DC,CD3I32 *ctrl)
 {//2nd order. Clipping but no transform or thick.
   return Bezier2(dc,ctrl,&GrLinePlot);
 }
 
-public Bool Gr3Bezier(CDC *dc=gr.dc,CD3I32 *ctrl)
+public Bool Gr3Bezier(CDC *dc=GR_DC,CD3I32 *ctrl)
 {//3rd order. Clipping but no transform or thick.
   return Bezier3(dc,ctrl,&GrLinePlot);
 }
 
-public Bool Gr2BSpline(CDC *dc=gr.dc,CD3I32 *ctrl,I64 cnt,Bool closed=FALSE)
+public Bool Gr2BSpline(CDC *dc=GR_DC,CD3I32 *ctrl,I64 cnt,Bool closed=FALSE)
 {//2nd order. Clipping but no transform or thick.
   return BSpline2(dc,ctrl,cnt,&GrLinePlot,closed);
 }
 
-public Bool Gr3BSpline(CDC *dc=gr.dc,CD3I32 *ctrl,I64 cnt,Bool closed=FALSE)
+public Bool Gr3BSpline(CDC *dc=GR_DC,CD3I32 *ctrl,I64 cnt,Bool closed=FALSE)
 {//3rd order. Clipping but no transform or thick.
   return BSpline3(dc,ctrl,cnt,&GrLinePlot,closed);
 }
 
-I64 GrLineFat3(CDC *dc=gr.dc,I64 x1,I64 y1,I64 z1,I64 x2,I64 y2,I64 z2,
+I64 GrLineFat3(CDC *dc=GR_DC,I64 x1,I64 y1,I64 z1,I64 x2,I64 y2,I64 z2,
 	I64 width,I64 start=0)
 {//Step through line segment calling callback.
 //Uses $LK,"fixed-point",A="FI:::/Programs/Examples/Lectures/FixedPoint.HC"$.
@@ -767,7 +767,7 @@ I64 GrLineFat3(CDC *dc=gr.dc,I64 x1,I64 y1,I64 z1,I64 x2,I64 y2,I64 z2,
   return res;
 }
 
-public Bool GrLine3(CDC *dc=gr.dc,I64 x1,I64 y1,I64 z1,I64 x2,I64 y2,I64 z2,
+public Bool GrLine3(CDC *dc=GR_DC,I64 x1,I64 y1,I64 z1,I64 x2,I64 y2,I64 z2,
 	I64 step=1,I64 start=0)
 {//3D. Transformation with thick.
   I64 _x1,_y1,_z1,_x2,_y2,_z2;
@@ -818,14 +818,14 @@ gr_done:
 
 #help_index "Graphics/Char;Char/Graphics"
 
-public Bool GrPutChar3(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 ch)
+public Bool GrPutChar3(CDC *dc=GR_DC,I64 x,I64 y,I64 z,U8 ch)
 {//3D. Transformation. DCF_SYMMETRY is silly.
   if (dc->flags & DCF_TRANSFORMATION)
     (*dc->transform)(dc,&x,&y,&z);
   return GrPutChar(dc,x,y,ch);
 }
 
-public I64 GrPrint3(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *fmt,...)
+public I64 GrPrint3(CDC *dc=GR_DC,I64 x,I64 y,I64 z,U8 *fmt,...)
 {//3D. Transformation. DCF_SYMMETRY is silly.
   U8 *buf=StrPrintJoin(NULL,fmt,argc,argv);
   I64 res;
@@ -836,7 +836,7 @@ public I64 GrPrint3(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *fmt,...)
   return res;
 }
 
-public I64 GrVPrint3(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *fmt,...)
+public I64 GrVPrint3(CDC *dc=GR_DC,I64 x,I64 y,I64 z,U8 *fmt,...)
 {//3D. Vertical text. Transformation. DCF_SYMMETRY is silly.
   U8 *buf=StrPrintJoin(NULL,fmt,argc,argv);
   I64 res;
@@ -849,7 +849,7 @@ public I64 GrVPrint3(CDC *dc=gr.dc,I64 x,I64 y,I64 z,U8 *fmt,...)
 
 #help_index "Graphics"
 
-public Bool GrEllipse3(CDC *dc=gr.dc,
+public Bool GrEllipse3(CDC *dc=GR_DC,
 		I64 cx,I64 cy,I64 cz,
 		I64 x_radius,I64 y_radius,
 		F64 rot_angle=0,
@@ -903,7 +903,7 @@ public Bool GrEllipse3(CDC *dc=gr.dc,
   return res;
 }
 
-public Bool GrCircle3(CDC *dc=gr.dc,I64 cx,I64 cy,I64 cz,I64 radius,
+public Bool GrCircle3(CDC *dc=GR_DC,I64 cx,I64 cy,I64 cz,I64 radius,
   I64 step=1,F64 start_radians=0,F64 len_radians=2*ã)
 {//3D. Transformation with thick.
   if (dc->flags & DCF_TRANSFORMATION)
@@ -914,7 +914,7 @@ public Bool GrCircle3(CDC *dc=gr.dc,I64 cx,I64 cy,I64 cz,I64 radius,
 	  start_radians,len_radians);
 }
 
-public Bool GrRegPoly3(CDC *dc=gr.dc,
+public Bool GrRegPoly3(CDC *dc=GR_DC,
 		I64 cx,I64 cy,I64 cz,
 		I64 x_radius,I64 y_radius,I64 sides,
 		F64 rot_angle=0,
@@ -969,7 +969,7 @@ public Bool GrRegPoly3(CDC *dc=gr.dc,
   return res;
 }
 
-public I64 GrFloodFill3(CDC *dc=gr.dc,I64 x1,I64 y1,I64 z1,Bool not_color=FALSE)
+public I64 GrFloodFill3(CDC *dc=GR_DC,I64 x1,I64 y1,I64 z1,Bool not_color=FALSE)
 {//3D. Transformation.
 //not_color=TRUE means fill up to everything which is not the current color.
   //not_color=FALSE means fill all parts equ to the color under the point.
@@ -997,7 +997,7 @@ gr_done:
 #help_index "Graphics;Graphics/Device Contexts"
 
 Option(OPTf_WARN_HEADER_MISMATCH,OFF);
-public I64 GrBlot3(CDC *dc=gr.dc,I64 x1,I64 y1,I64 z1,CDC *img)
+public I64 GrBlot3(CDC *dc=GR_DC,I64 x1,I64 y1,I64 z1,CDC *img)
 {//3D. Clipping and transformation.
   CColorROPU32 old_color=dc->color;
   I64  color,reg i,j,w=img->width,h=img->height,
@@ -1214,7 +1214,7 @@ Option(OPTf_WARN_HEADER_MISMATCH,ON);
 
 #help_index "Graphics"
 
-public Bool Gr2Bezier3(CDC *dc=gr.dc,CD3I32 *ctrl)
+public Bool Gr2Bezier3(CDC *dc=GR_DC,CD3I32 *ctrl)
 {//2nd order. Clipping and transform and thick.
   Bool res=FALSE;
   I64 i,x,y,z,
@@ -1259,7 +1259,7 @@ gr_done:
   return res;
 }
 
-public Bool Gr3Bezier3(CDC *dc=gr.dc,CD3I32 *ctrl)
+public Bool Gr3Bezier3(CDC *dc=GR_DC,CD3I32 *ctrl)
 {//3rd order. Clipping and transform and thick.
   Bool res=FALSE;
   I64 i,x,y,z,
@@ -1304,7 +1304,7 @@ gr_done:
   return res;
 }
 
-public I64 Gr2BSpline3(CDC *dc=gr.dc,CD3I32 *ctrl,I64 cnt,Bool closed=FALSE)
+public I64 Gr2BSpline3(CDC *dc=GR_DC,CD3I32 *ctrl,I64 cnt,Bool closed=FALSE)
 {//2nd order. Clipping and transform and thick.
   Bool res=FALSE;
   I64 i,x,y,z,
@@ -1349,7 +1349,7 @@ gr_done:
   return res;
 }
 
-public Bool Gr3BSpline3(CDC *dc=gr.dc,CD3I32 *ctrl,I64 cnt,Bool closed=FALSE)
+public Bool Gr3BSpline3(CDC *dc=GR_DC,CD3I32 *ctrl,I64 cnt,Bool closed=FALSE)
 {//3rd order. Clipping and transform and thick.
   Bool res=FALSE;
   I64 i,x,y,z,
@@ -1394,7 +1394,7 @@ gr_done:
   return res;
 }
 
-public I64 GrFillTri0(CDC *dc=gr.dc,CD3I32 *p1,CD3I32 *p2,CD3I32 *p4)
+public I64 GrFillTri0(CDC *dc=GR_DC,CD3I32 *p1,CD3I32 *p2,CD3I32 *p4)
 {//3D. Returns cnt of pixs changed
   I64 x1,x2,y1,y2,z1,z2,dx1,dy1,dz1,dx2,dy2,dz2,res=0,i,min,max;
   CTask *win_task;

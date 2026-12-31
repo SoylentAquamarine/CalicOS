@@ -27,6 +27,7 @@ Cd(__DIR__);;
 #define SPE_CONT	1
 #include "SpriteNew"
 #include "GrSpritePlot"
+#include "GrDocSprite"
 #include "SpriteMesh"
 #include "SpriteBitMap"
 #include "SpriteCode"

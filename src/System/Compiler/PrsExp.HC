@@ -1264,6 +1264,37 @@ U0 EfiCheckConst(CCmpCtrl *cc)
       LexExcept(cc,"UTF-16 string is not a constant at ");
 }
 
+U0 R3CheckConst(CCmpCtrl *cc)
+{//LexExpression2Bin's code runs now, in ring 0, but a program for ring 3 may be anyone's. So only
+//numbers, text and sums: nothing that reads or writes memory, calls or divides by zero.
+  CIntermediateCode *ic=cc->coc.coc_head.next,*last;
+  I64 code;
+  if (cc->flags&CCF_ASM_EXPRESSIONS) {
+    if (!Bt(&cc->opts,OPTf_NO_EXE)) return;	//The library's
+    //A label that comes later is read from the assembler's own table, once
+    if (cc->flags&CCF_UNRESOLVED && ic->ic_code==IC_IMM_I64 && ic->next->ic_code==IC_DEREF)
+      ic=ic->next->next;
+  }
+  for (;ic!=&cc->coc.coc_head;ic=ic->next) {
+    code=ic->ic_code;
+    if (code==IC_DIV || code==IC_MOD) {
+      last=ic->last;
+      if ((last->ic_code!=IC_IMM_I64 && last->ic_code!=IC_IMM_F64) || last->ic_data<=0)
+	break;
+    } else if (!(IC_IMM_I64<=code<=IC_ADDR_IMPORT) && !(IC_TO_I64<=code<=IC_HOLYC_TYPECAST) &&
+	  !(IC_COM<=code<=IC_UNARY_MINUS) && !(IC_SHL<=code<=IC_XOR_XOR) &&
+	  !(IC_ABS_I64<=code<=IC_MAX_U64) && !(IC_SQR_I64<=code<=IC_ATAN) &&
+	  code!=IC_NOP1 && code!=IC_NOP2 && code!=IC_END_EXP && code!=IC_SIZEOF && code!=IC_TYPE)
+      break;
+  }
+  if (ic!=&cc->coc.coc_head) {
+    if (cc->flags&CCF_NO_ABSS)
+      cc->flags|=CCF_NOT_CONST;	//PrsVarInit doesn't run it then: the program does, when it starts
+    else
+      LexExcept(cc,"Only a constant can be here in a program for ring 3, at ");
+  }
+}
+
 U8 *LexExpression2Bin(CCmpCtrl *cc,I64 *_type=NULL)
 {//Compile cc expression. You call the code.
   U8 *res;
@@ -1272,6 +1303,8 @@ U8 *LexExpression2Bin(CCmpCtrl *cc,I64 *_type=NULL)
   COCPush(cc);
   COCInit(cc);
   if (PrsExpression(cc,NULL,FALSE)) {
+    if (Bt(&cc->opts,OPTf_HIGH_ADDR))
+      R3CheckConst(cc);
     if (cc->flags&CCF_EFI)
       EfiCheckConst(cc);
     if (cc->flags&CCF_EFI && cc->flags&CCF_ASM_EXPRESSIONS &&

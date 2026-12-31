@@ -1914,10 +1914,7 @@ wmt_start:
 	      old_ms.lb=FALSE;
 	      goto wmt_start;
 	    } else if (task->win_right-2<=ms.pos_text.x<=task->win_right) {
-	      if (DocPut(task))
-		TaskMsg(task,0,MSG_KEY_DOWN,CH_SHIFT_ESC,0,0);
-	      else
-		Kill(task,FALSE);
+	      WTClose(task);
 	      old_ms.lb=FALSE;
 	      goto wmt_start;
 	    }

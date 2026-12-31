@@ -8,6 +8,8 @@
 class CR3Win
 {
   CDC	*dc;		//The last picture
+  U8	*regs;		//The settings it may keep, as a list
+  I64	menus,pushed;
   Bool	sound;		//It left a note on
 };
 
@@ -36,18 +38,18 @@ Bool R3Cmd(U8 *st,I64 len)
 	"LTRED\0LTPURPLE\0YELLOW\0WHITE\0FG\0BG\0UL\0IV\0BK\0ID\0")>=0;
 }
 
-I64 R3Text(CR3Proc *p,I64 buf,I64 len)
-{//Its text, into the window
+U8 *R3Clean(CR3Proc *p,I64 buf,I64 len)
+{//A copy of its text that a document can take: only colors as commands. NULL if it isn't its own
   U8 *st,*dst,*d;
   I64 i=0,j;
-  if (!(0<=len<=0x10000)) return R3_EFAULT;
+  if (!(0<=len<=0x10000)) return NULL;
   st=MAlloc(len+1);
   dst=d=MAlloc(len*2+1);
   R3Arm(p);
   if (!R3UserOk(p,buf,len)) {
     Free(st);
     Free(dst);
-    return R3_EFAULT;
+    return NULL;
   }
   MemCpy(st,buf,len);
   st[len]=0;
@@ -75,10 +77,123 @@ I64 R3Text(CR3Proc *p,I64 buf,I64 len)
     }
   }
   *d=0;
-  "%s",dst;
   Free(st);
-  Free(dst);
+  return dst;
+}
+
+I64 R3Text(CR3Proc *p,I64 buf,I64 len)
+{//Its text, into the window
+  U8 *st=R3Clean(p,buf,len);
+  if (!st) return R3_EFAULT;
+  "%s",st;
+  Free(st);
   return len;
+}
+
+U8 *R3Copy(CR3Proc *p,I64 user,I64 max)
+{//Text of its own that ends with a zero, max letters or fewer. NULL if it isn't
+  U8 *st=MAlloc(max+1);
+  I64 i=0;
+  R3Arm(p);
+  while (i<max && R3UserOk(p,user+i,1)) {
+    if (!(st[i]=*(user+i)(U8 *))) return st;
+    i++;
+  }
+  Free(st);
+  return NULL;
+}
+
+Bool R3MenuOk(U8 *st)
+{//The menu's maker works out what is between the parentheses as Calico C, in ring 0. Only names of
+//keys and messages, numbers and letters may be there
+  U8 *w;
+  I64 n,depth=0;
+  Bool in=FALSE;
+  while (*st) {
+    if ('A'<=*st<='Z' || 'a'<=*st<='z' || *st=='_') {
+      w=st;
+      while ('A'<=*st<='Z' || 'a'<=*st<='z' || *st=='_' || '0'<=*st<='9') st++;
+      n=st-w;
+      if (n>31) return FALSE;
+      if (in && StrNCmp(w,"MSG_",4) && StrNCmp(w,"SC_",3) && StrNCmp(w,"SCF_",4) &&
+	    StrNCmp(w,"CH_",3))
+	return FALSE;
+    } else if ('0'<=*st<='9') {
+      if (!in) return FALSE;
+      while ('0'<=*st<='9' || 'A'<=*st<='F' || 'a'<=*st<='f' || *st=='x') st++;
+    } else if (*st=='\'') {//A letter as a number
+      if (!in || !st[1]) return FALSE;
+      if (st[1]=='\\') st++;
+      if (!st[1] || st[2]!='\'') return FALSE;
+      st+=3;
+    } else {
+      switch (*st++) {
+	case CH_SPACE:
+	case '\n':
+	case '\t':
+	  break;
+	case '(':
+	  if (in) return FALSE;
+	  in=TRUE;
+	  break;
+	case ')':
+	  if (!in) return FALSE;
+	  in=FALSE;
+	  break;
+	case '{':
+	  if (in || ++depth>4) return FALSE;
+	  break;
+	case '}':
+	  if (in || --depth<0) return FALSE;
+	  break;
+	case ';':
+	  if (in) return FALSE;
+	  break;
+	case ',':
+	case '+':
+	case '-':
+	case '|':
+	  if (!in) return FALSE;
+	  break;
+	default:
+	  return FALSE;
+      }
+    }
+  }
+  return !in && !depth;
+}
+
+I64 R3Menu(CR3Proc *p,I64 user)
+{
+  CR3Win *w=p->win;
+  U8 *st;
+  I64 res=R3_EFAULT;
+  if (w->menus<8 && (st=R3Copy(p,user,4096))) {
+    if (R3MenuOk(st) && MenuPush(st)) {
+      w->menus++;
+      res=0;
+    }
+    Free(st);
+  }
+  return res;
+}
+
+I64 R3Reg(CR3Proc *p,I64 path,I64 val)
+{//Keep a setting, such as a best score. R3Make puts it in front of the program the next time
+  CR3Win *w=p->win;
+  U8 *st,*txt,*name;
+  I64 res=R3_EFAULT;
+  if (st=R3Copy(p,path,64)) {
+    if (w->regs && LstMatch(st,w->regs)>=0 && (txt=R3Copy(p,val,1000))) {
+      name=R3RegFile(st);
+      DirMk("~/Ring3");
+      if (FileWrite(name,txt,StrLen(txt))) res=0;
+      Free(name);
+      Free(txt);
+    }
+    Free(st);
+  }
+  return res;
 }
 
 I64 R3Frame(CR3Proc *p,I64 user)
@@ -89,6 +204,7 @@ I64 R3Frame(CR3Proc *p,I64 user)
   I64 y;
   if (!R3UserOk(p,user,sizeof(CR3Io),TRUE)) return R3_EFAULT;
   MemCpy(&io,user,sizeof(CR3Io));
+  p->draws=io.draws!=0;
   if (io.buf) {
     if (!(0<io.w<=GR_WIDTH) || !(0<io.h<=GR_HEIGHT) || !(io.w<=io.stride<=0x4000) ||
 	  !R3UserOk(p,io.buf,io.stride*io.h))
@@ -166,7 +282,8 @@ Bool R3Help(CR3Proc *p,I64 user)
 I64 R3HostSys(CR3Proc *p,I64 *f)
 {//The system calls of a program with a window. f[0]: number, f[3] f[2] f[1]: what it gave
   CR3Win *w=p->win;
-  U8 st[64];
+  U8 st[64],*title;
+  I64 res;
   switch (f[0]) {
     case 1:
       if (f[3]!=1 && f[3]!=2) return R3_EBADF;
@@ -175,6 +292,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return R3Frame(p,f[3]);
     case R3S_MSG:
       return R3GetMsg(p,f[3],f[2],f[1]);
+    case R3S_REG:
+      return R3Reg(p,f[3],f[2]);
     case R3S_SND:
       w->sound=f[3]!=0;
       Snd(f[3]);
@@ -188,6 +307,34 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	case R3W_TITLE:	 R3Str(p,f[2],st,64); WinTitle(st); return 0;
 	case R3W_HELP:	 return R3Help(p,f[2]);
 	case R3W_CLEAR:	 DocClear; return 0;
+	case R3W_CURSOR: return DocCursor(f[2]!=0);
+	case R3W_WORDS:	 return AutoComplete(f[2]!=0);
+	case R3W_PUSH:
+	  if (w->pushed>=8) return R3_EFAULT;
+	  SettingsPush;
+	  w->pushed++;
+	  return 0;
+	case R3W_POP:
+	  if (!w->pushed) return R3_EFAULT;
+	  SettingsPop;
+	  w->pushed--;
+	  return 0;
+	case R3W_MENU:	 return R3Menu(p,f[2]);
+	case R3W_MENU_POP:
+	  if (!w->menus) return R3_EFAULT;
+	  MenuPop;
+	  w->menus--;
+	  return 0;
+	case R3W_OK:
+	  if (!(title=R3Clean(p,f[2],f[1]))) return R3_EFAULT;
+	  res=PopUpOk(title);
+	  Free(title);
+	  return res;
+	case R3W_MOUSE:
+	  if (Fs==sys_focus_task)
+	    MsSet(Fs->pix_left+ClampI64(f[2],0,Fs->pix_right-Fs->pix_left),
+		  Fs->pix_top+ClampI64(f[1],0,Fs->pix_bottom-Fs->pix_top));
+	  return 0;
 	case R3W_HORZ:	 return WinHorz(ClampI64(f[2],0,TEXT_COLS-1),ClampI64(f[1],0,TEXT_COLS-1));
 	case R3W_VERT:	 return WinVert(ClampI64(f[2],0,TEXT_ROWS-1),ClampI64(f[1],0,TEXT_ROWS-1));
 	case R3W_BORDER: return WinBorder(f[2]!=0);
@@ -203,8 +350,9 @@ public I64 R3App(U8 *src)
   CR3Proc *p=NULL;
   CR3Win *w;
   U0 (*old_draw)(CTask *task,CDC *dc);
+  U8 *regs=NULL;
   I64 res=R3_FAULTED;
-  if (!R3Make(src,out)) {
+  if (!R3Make(src,out,&regs)) {
     p=R3Load(bin);
     if (!p) "It can't start in ring 3: %s\n",src;
   }
@@ -212,10 +360,15 @@ public I64 R3App(U8 *src)
   if (p) {
     w=CAlloc(sizeof(CR3Win));
     p->win=w;
+    w->regs=regs;
+    SettingsPush;	//However it ends, the window is as it was
     old_draw=Fs->draw_it;
     Fs->draw_it=&R3DrawIt;
     res=R3Here(p);
+    while (w->menus--) MenuPop;
+    while (w->pushed--) SettingsPop;
     Fs->draw_it=old_draw;
+    SettingsPop;
     if (w->sound) Snd;
     ProgHelp;
     if (p->out_len)
@@ -226,6 +379,7 @@ public I64 R3App(U8 *src)
     R3ProcFree(p);
     Free(w);
   }
+  Free(regs);
   Free(out);
   Free(bin);
   return res;
