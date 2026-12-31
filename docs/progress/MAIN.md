@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 22:28)
+## Now (30 Dec 2026, 22:35)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -9,18 +9,24 @@
 - **In main since 21:57:** tabs in the standard window, first for the terminal (17)
 - **In main since 22:08:** the first development window (17)
 - **In main since 22:28:** reports in plain words, codes under Details (19)
-- **Being built:** Undo on Ctrl+Z and unsaved text kept aside every minute, in the development window (17)
+- **In main since 22:35:** Undo on Ctrl+Z and unsaved text kept aside every minute, in the development window (17)
+- **Being built:** its file list at the left, and the output below the code
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
 - **SQLite: the first `SELECT` works** (step 13, 22:16), on its own branch. **Running in an agent:** step 14, 5,000 statements from the original's tests
-- **Next here:** the file list at the left of the development window, and code and output side by side
+- **Next here:** the music player (9), then the chat (11), which can use the tabs
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 22:35. Merged: unsaved text kept aside, Ctrl+Z is Undo** (development window). 25 of 25 start-up checks and UEFI. In QEMU only.
+
+**30 Dec, 22:35. Files at the left and output below the code work in pictures** (note 17). They are attached to the window: they move, hide, and close with it, and give their room back when closed. A program that draws gets a tab of its own. The full build is running.
+- *Fault found by trying it:* closing the window left a waiting program behind. Its tab is now ended
 
 **30 Dec, 22:28. Merged: reports in plain words** (note 19). 25 of 25 start-up checks and UEFI. In QEMU only.
 - *Processors and drives, Memory, USB devices* say what there is: the processor's name, each disk with its drives and sizes, who uses most memory, "Keyboard", "Mouse", a stick's name. The old report is folded under **Details**, and the old commands work as before in a terminal
