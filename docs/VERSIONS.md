@@ -16,6 +16,17 @@ Steve's rule, 31 December 2026. The version is **0.1.0** now.
 
 **Claude Code does the testing, on the hardware too, over the network. Steve isn't part of it** (15:02).
 
+## Planned for 0.2
+
+Steve, 31 December 2026, 15:13: "For version 0.2. Let's plan 0.2 things. And let's move WireGuard and drive encryption into that." 0.1 is the core that works. This list is only a plan, and starts after that.
+
+- [ ] Drive encryption, TPM and key backup ([ENCRYPTION.md](ENCRYPTION.md), roadmap 13a)
+- [ ] WireGuard ([IPV4-UPGRADE.md](IPV4-UPGRADE.md#wireguard), roadmap 15b)
+
+*Steve hasn't said yet whether the GUI, and what was paused on the same day, belong to 0.2 or later.*
+
+*This changes the table above:* there, "ring 3 finished" was an example of what makes 0.2.0. It isn't one any more, because ring 3 is part of the core, and so of 0.1.
+
 ## Milestones
 
 | Version | Date | What |
