@@ -30,7 +30,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - **While a build or a test runs, have a side job going.** You choose it, without asking Steve
 - **Two at most** beside the main work. Fewer when the ThinkStation gets slow or the quota runs low: the main work goes first, always. A side job can go to Codex
 - **Until the weekly quota starts again on Friday, 1 January: work hard.** *Steve, 31 Dec 15:22:* 27% of the week is used and it starts again tomorrow. "It needs to work really, really hard." What isn't used by then is lost. So until the reset, the exact time is in your usage display:
-   - **up to four side jobs** instead of two, as long as the ThinkStation keeps up. Most of them should be thinking, reading and writing, because the builds are the narrow place
+   - *And at 15:22:* "Tell it to push as hard as it can. Multitask. Don't step on its own toes, but get some processing done. Burn tokens." So until the reset there is **no fixed limit on side jobs.** As many as the ThinkStation, the short limit and your own overview can carry, with helpers of your own where that is faster. The rules under *Not on its own toes* stay as they are. Most of them should be thinking, reading and writing, because the builds are the narrow place
    - now is the time for what needs much thought: the logging design, going through the help from beginning to end, a second look at the riskiest code (memory, loader, storage), KNOWN-PROBLEMS.md, tests for what has none
    - watch the short limit of a few hours too, so that the main work never stands still because of side jobs
    - don't lower the bar: the same tests, the same rules for merging, nothing outside the core. Better one thing finished than three begun
