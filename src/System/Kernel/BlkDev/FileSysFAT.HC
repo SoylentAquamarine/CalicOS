@@ -199,6 +199,7 @@ Bool FATNameTo(U8 *dst,U8 *src)
   }
   for (i=0;i<11;i++)
     if (StrOcc("+,;=[]",dst[i])) dst[i]='_';
+  if (*dst==0xE5) *dst=5;	//E5 in the first place means deleted. FAT's rule: write 05
   return TRUE;
 }
 
@@ -219,6 +220,7 @@ Bool FATFromName(U8 *dst,U8 *src)
   for (j=7;j>=0 && src[j]==CH_SPACE;j--);
   for(i=0;i<=j;i++)
     dst[k++]=src[i];
+  if (*src==5) *dst=0xE5;
   for (j=10;j>=8 && src[j]==CH_SPACE;j--);
   if (*src!='.' && j!=7)
     dst[k++]='.';
