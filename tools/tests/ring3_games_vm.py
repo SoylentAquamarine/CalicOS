@@ -19,7 +19,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+from redsea_extract import expand  # noqa: E402
 from tools.tests import slot_vm as sv  # noqa: E402
 
 BUDGET = "Programs/Budget/Run"
@@ -124,6 +125,8 @@ def play(image, out, name, ring0, src):
         for f in (f"{path}.HC.Z", f"{path}.HC"):
             if source := sv.run("mtype", "-i", c, "::/" + f, ok=False):
                 break
+        if f.endswith(".Z"):  # a build packs it
+            source = expand(source)
         assert source.count(b"ProgHelp;\n#endif") == 1, "Run.HC has changed: no place for the walls"
         sv.run("mdel", "-i", c, f"::/{f}")
         put(path + ".HC", source.replace(b"ProgHelp;\n#endif", b"ProgHelp;\n" + WALLS.encode() + b"#endif"))
