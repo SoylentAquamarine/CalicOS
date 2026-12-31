@@ -43,11 +43,13 @@ U8 *ShShow(U8 *st)
   return res;
 }
 
-U0 Dir(U8 *name="")
+I64 Dir(U8 *files_find_mask="*",Bool full=FALSE)
 {//What is in a folder: Dir; Dir("Music"); Dir("*.HC");
-  U8 *dir=StrNew(name),*mask="*",*list,*st,*end,*full,*show;
+  U8 *name=files_find_mask,*dir=StrNew(files_find_mask),*mask="*",*list,*st,*end,*full,*show;
   I64 n=0;
   CDirEntry de;
+  no_warn full;
+  if (!StrCmp(name,"*")) *dir=0;
   if (StrOcc(name,'*') || StrOcc(name,'?')) {
     if (st=StrLastOcc(dir,"/")) {
       mask=StrNew(st+1);
@@ -83,6 +85,7 @@ U0 Dir(U8 *name="")
   if (!n) "Nothing there.\n";
   Free(list);
   Free(dir);
+  return n;
 }
 
 U0 Type(U8 *name)

@@ -247,7 +247,7 @@ def main():
     say(sv.run("mdir", "-b", "-i", c, "::/Kernel.BIN.C", ok=False) != b"", "the kernel is there")
     say(not get("RAN"), "#exe doesn't run")
     say(plain.count("only include sources in its own folder") == 8, "no source from elsewhere, none with keys")
-    say("Invalid" not in plain, "no odd messages")
+    say("Invalid" not in plain and "WARNING" not in plain + get("ASK2") + get("TYPE2"), "no odd messages or warnings")
     print(f"{failed} failed" if failed else "all passed")
     return failed
 
