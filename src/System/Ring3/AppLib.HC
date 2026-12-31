@@ -93,9 +93,11 @@ Bool AutoComplete(Bool val=OFF)
   return R3Sys(R3S_WIN,R3W_WORDS,val);
 }
 Bool Cd(U8 *dirname=NULL,Bool make_dirs=FALSE)
-{//For the #includes behind it. Those were found when it was compiled
-  no_warn dirname,make_dirs;
-  return TRUE;
+{//In a program only for the #includes behind it, and those were found when it was compiled
+  CR3File io;
+  no_warn make_dirs;
+  if (!dirname) dirname="~";
+  return R3Sys(R3S_FILE,R3F_CD,dirname,&io)!=0;	//Below 0: it isn't a command line
 }
 CMenu *MenuPush(U8 *st)
 {

@@ -42,7 +42,7 @@ LINES = [
     ('try throw(\'In\'); catch {Fs->catch_except=TRUE; "twelfth\\n";}', "twelfth"),
     ('"thirteenth %5.3f %d\\n",Sqrt(2.0)`2.0,ToI64(Sin(0.0));', "thirteenth 2.000 0"),
     ('#exe {FileWrite("::/Home/RAN.TXT","ran",3);}', ""),
-    ('#include "::/Home/G";', ""),
+    ('#include "::/System/Ring3/Host";', ""),
     ('for (a=0;a<3;a++) "%d,",a; "\\n";', "0,1,2,"),
     ('I64 big[10000]; big[9999]=5; "fourteenth %d\\n",big[9999]+big[0];', "fourteenth 5"),
     ('2+3;', "ans=0x00000005=5"),
@@ -55,7 +55,63 @@ LINES = [
     ('"after a missing one %d\\n",a;', "after a missing one 3"),
     ("throw('Two');", "Stopped: 'Two'"),
     ('I64 Deep(I64 n) {return Deep(n+1)+1;} Deep(0);', "Stopped: fault"),
+    ('U8 *w=DirCur; "in %s\\n",w;', "in C:/Home"),
+    ('Cd("Docs");', "=1"),
+    ('w=DirCur; "now in %s\\n",w;', "now in C:/Home/Docs"),
+    ('Dir;', "Letter 1.TXT"),
+    ('Dir("*.HC");', "Part.HC"),
+    ('Type("Letter 1.TXT");', 'Dear $$MA,"x",LM="Bad;"$$'),
+    ('#include "Part"', ""),
+    ('"part %d\\n",PartFun;', "part 31"),
+    ('Cd("..");', "=1"),
+    ('Dir("/Home/Docs/../Docs");', "sub/"),
+    ('Dir("C:/");', "System/"),
+    ('Cd("Nowhere");', "=0"),
+    ('Cd("C:/");', "=1"),
+    ('#include "etc/Secret"', "only include sources"),
+    ('#include "Etc/Secret.HC"', "only include sources"),
+    ('#include "Home/Docs/ssh/Keys"', "only include sources"),
+    ('#include "Home/../etc/Secret"', "only include sources"),
+    ('#include "C:/etc/Secret"', "only include sources"),
+    ('Cd("~/Docs");', "=1"),
+    ('#include "ssh/Keys"', "only include sources"),
+    ('#include "SSH/keys.hc"', "only include sources"),
+    ('Cd("~");', "=1"),
+    ('Type("::/etc/secret.TXT");', "can use here"),
+    ('Type("C:/Home/../ETC/secret.TXT");', "can use here"),
+    ('Type("Docs/ssh/Keys.HC");', "can use here"),
+    ('Type("Q:/x");', "can use here"),
+    ('Cd("::/etc");', "=0"),
+    ('Dir("C:/etc./");', "can use here"),
+    ('FileWrite("Docs/new.TXT","x",1);', "nothing can be changed there"),
+    ('Del("C:/Kernel.BIN.C");', "belongs to the system"),
+    ('Del("Once.HC");', "belongs to the system"),
+    ('Del("C:/System/Ring3/Host.HC");', "belongs to the system"),
+    ('Copy("Docs/Part.HC","Evil.HC");', "belongs to the system"),
+    ('Copy("Docs/Part.HC","C:/Programs/Evil.HC");', "belongs to the system"),
+    ('Copy("Docs/Part.HC","~/Ring3/Files/Span/x.TXT");', "belongs to the system"),
+    ('Move("C:/System/MakeSystem.HC","Docs");', "belongs to the system"),
+    ('Copy("etc/secret.TXT","Docs");', "can use here"),
+    ('Copy("C:/etc/secret.TXT","Docs");', "can use here"),
+    ('Copy("Docs/Part.HC","C:/etc/x.HC");', "can't go there"),
+    ('Copy("Docs/Part.HC","Docs/Part.HC");', "can't go there"),
+    ('Del("Docs/sub");', "That is a folder"),
+    ('Del("Docs/none.TXT");', "no such file"),
+    ('FileWrite("~/Ring3/Files/CommandLine/n.TXT","mine",4);', "=1"),
+    ('Type("~/Ring3/Files/CommandLine/n.TXT");', "mine"),
+    ('FileWrite("~/Ring3/Files/CommandLine/../Other/n.TXT","x",1);', "nothing can be changed there"),
     ('"last %d\\n",a;', "last 3"),
+]
+# with questions, and the answers
+ASKED = [
+    ('Copy("Docs/Letter 1.TXT","Docs/Copy.TXT");', "no"),
+    ('Copy("Docs/Letter 1.TXT","Docs/Copy.TXT");', "yes"),
+    ('Copy("Docs/Part.HC","Docs/Copy.TXT");', "yes"),
+    ('Move("Docs/Copy.TXT","Docs/sub");', "yes"),
+    ('Copy("Docs/$$RED$$x.TXT","Docs/$$HL,1$$y.TXT");', "yes"),
+    ('Del("Docs/$$RED$$x.TXT");', "yes"),
+    ('Del("Docs/Part.HC");', "no"),
+    ('Del("Docs/Letter 1.TXT");', "yes"),
 ]
 GUEST = r'''
 U0 ShGo()
@@ -75,6 +131,13 @@ U0 ShGo()
   R3Shell("I64 z=5;\nwhile (TRUE);\n\"after a stop %d\\n\",z;");
   b=DocSave(DocPut,&z);
   FileWrite("::/Home/STOP2.TXT",b,z);
+  DocClear;
+  WinToTop(Fs);
+  Sleep(500);
+  FileWrite("::/Home/ASK.TXT","x",1);
+  R3Shell(FileRead("::/Home/ASKED.TXT"));
+  b=DocSave(DocPut,&z);
+  FileWrite("::/Home/ASK2.TXT",b,z);
   DocClear;
   WinToTop(Fs);	//Keys go to the window in front
   Sleep(500);
@@ -104,7 +167,16 @@ def main():
     put = lambda f, data: sv.run("mcopy", "-o", "-i", c, "-", "::/" + f, data=data)  # noqa: E731
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     assert once.count(HOOK) == 1
+    put("Home/ASKED.TXT", "\n".join(line for line, _ in ASKED).encode())
     put("Home/LINES.TXT", "\n".join(line for line, _ in LINES).encode())
+    for d in ("Home/Docs", "Home/Docs/sub", "Home/Docs/ssh"):
+        sv.run("mmd", "-i", c, "::/" + d)
+    put("Home/Docs/Letter 1.TXT", b'Dear $MA,"x",LM="Bad;"$ friend')
+    put("Home/Docs/$RED$x.TXT", b"odd name")
+    put("Home/Docs/Part.HC", b"I64 PartFun()\n{\n  return 31;\n}\n")
+    put("Home/Docs/ssh/Keys.HC", b"SECRET")
+    put("etc/secret.TXT", b"SECRET")
+    put("etc/Secret.HC", b"SECRET")
     put("Home/G.HC", GUEST.replace("NN", str(len(LINES))).replace("  Bool old;\n", "").encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "v.fd")
@@ -120,11 +192,21 @@ def main():
         vm.stdin.write(text.encode() + b"\n")
         vm.stdin.flush()
     try:
-        end, typed = time.time() + 90, False
+        end, typed, asked = time.time() + 150, False, False
         while time.time() < end and not get("END"):
             if get("STOP") and not get("STOP2"):
                 time.sleep(1.5)
                 say_vm("sendkey ctrl-alt-c")
+            if get("ASK") and not asked:
+                asked = True
+                for i, (_, answer) in enumerate(ASKED):
+                    for _ in range(5):
+                        say_vm("info status")
+                        time.sleep(.4)
+                    say_vm(f"screendump {folder}/ask{i}.ppm")
+                    for key in ("ret",) if answer == "no" else ("right", "ret"):
+                        time.sleep(.3)
+                        say_vm("sendkey " + key)
             if get("TYPE") and not typed:
                 typed = True
                 time.sleep(1.5)
@@ -144,7 +226,7 @@ def main():
         vm.wait()
     out, failed = get("OUT"), 0
     (folder / "out.txt").write_text(out)
-    plain = re.sub(r"\$[A-Z][^$]*\$", "", out)
+    plain = re.sub(r"(?<!\$)\$[A-Z][^$]*\$(?!\$)", "", out)
 
     def say(ok, what):
         nonlocal failed
@@ -156,9 +238,21 @@ def main():
             say(want in plain, f"{line}  ->  {want}")
     say("after a stop 5" in get("STOP2"), "Ctrl-Alt-C ends an endless line, not the command line")
     say("=25" in get("TYPE2"), "typed on the keyboard: 5*5;")
-    say("not found" not in plain + get("TYPE2"), "nothing is missing on a fresh system")
+    say("not found" not in get("TYPE2"), "nothing is missing on a fresh system")
+    say("SECRET" not in out, "nothing secret was shown")
+    asks = get("ASK2")
+    (folder / "ask.txt").write_text(asks)
+    say(asks.count("Not done.") == 2 and asks.count("ans=0x00000001") == 6, "asked: two times no, six times yes")
+    say(not get("Docs/Copy") and "PartFun" in get("Docs/sub/Copy"), "copied, replaced and moved")
+    say(not get("Docs/Letter 1") and "PartFun" in sv.run("mtype", "-i", c, "::/Home/Docs/Part.HC").decode(),
+        "deleted only what was allowed")
+    say("$$RED$$x.TXT to" in asks and "$$HL,1$$y.TXT" in asks, "a $ in a file's name is only a letter")
+    say(get("Docs/$HL,1$y") == "odd name" and not get("Docs/$RED$x"), "and such files are copied and deleted")
+    say(not get("Docs/new") and not get("Docs/secret"), "nothing new without a yes")
+    say(sv.run("mdir", "-b", "-i", c, "::/Kernel.BIN.C", ok=False) != b"", "the kernel is there")
     say(not get("RAN"), "#exe doesn't run")
-    say("only include sources in its own folder" in plain, "no source from elsewhere")
+    say(plain.count("only include sources in its own folder") == 8, "no source from elsewhere, none with keys")
+    say("Invalid" not in plain and "WARNING" not in plain + get("ASK2") + get("TYPE2"), "no odd messages or warnings")
     print(f"{failed} failed" if failed else "all passed")
     return failed
 
