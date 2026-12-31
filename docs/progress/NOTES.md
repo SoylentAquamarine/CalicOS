@@ -16,12 +16,6 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
-**19. No more "PRESS A KEY" in windows.** *Steve, 30 Dec 20:53, seen in USB devices on the MacBook:* the windows have their own controls now, so that text goes, "just where it's overkill". **Written, on the branch `fix/press-a-key`:** please run the usual checks and merge.
-- The wait behind the text kept the window open, so it couldn't simply be taken out. The new `ViewOnly()` keeps a report open until Esc or the X, and nothing can be typed into it
-- Tried in QEMU: USB devices, Memory, Processors and drives, Network status, Start-up log. **Not tried:** the firewall report, the ping, About, the updater's window, the installer
-- Kept on purpose: the crash screen, the start-up text, and games and examples that go on to a next step. Those now say "Press a key to continue", without flashing
-- *Steve:* "we're going to redesign these windows anyway. That's just the first step." Next, touch up what is **inside** them. *Suggested by the planning chat:* names instead of codes, such as "USB stick, 349 MB" in place of `port 1 speed 4 slot 1 kind 1`, with the codes under Details; and no blinking text cursor in a report
-
 **15. Now: update the MacBook and restart it.** *Steve's own words, 30 Dec 19:46, asked for you by name:* "The MacBook, the mouse is still frozen. Can you ask Claude Code to please update the MacBook and reboot it?" This is the answer MAIN.md was waiting for.
 - It covers today's main on the MacBook's own disk, and one restart. Only the MacBook, not the HP
 - The usual rules hold: check that it is the right disk, keep the version it runs now so it can go back, no USB control transfers over SSH
@@ -30,14 +24,14 @@ Everyone can read this file. No passwords, keys, or private things.
 - If the rules here or something in the way mean you need to hear it from him directly, ask him at once instead of waiting
 - *State, 20:30:* updated 20:17, trackpad repaired 20:27. Steve: "mouse clicks ok i never saw splash screen". No cats because the MacBook still has the start-up loader of 28 Dec, from before there was a picture. The new loader has never run on Apple's firmware, so first a try from the stick; waiting for Steve's yes. Two-finger scrolling: next kernel tries three ways
 
-**18. Any standard virtual machine.** *Steve, 30 Dec 20:01:* all the VMware drivers, and "I want anybody to be able to plug this USB stick into any type of VM and have it function", with standard settings. Plan and order in [VIRTUAL-MACHINES.md](../VIRTUAL-MACHINES.md). ES1371 sound and the free mouse pointer are good side jobs: small, and QEMU can test the pointer. After the MacBook and the desktop work.
+**18. Any standard virtual machine.** **VMware's free pointer is in main (21:06), tried in QEMU, not in VMware.** *Steve, 30 Dec 20:01:* all the VMware drivers, and "I want anybody to be able to plug this USB stick into any type of VM and have it function", with standard settings. Plan and order in [VIRTUAL-MACHINES.md](../VIRTUAL-MACHINES.md). ES1371 sound and the free mouse pointer are good side jobs: small, and QEMU can test the pointer. After the MacBook and the desktop work.
 
 **17. A development window with tabs.** *Steve, 30 Dec 19:57:* an IDE, "basic but usable", with the terminal as one of the tabs. Plan in [DEVELOPMENT.md](../DEVELOPMENT.md#first-version-one-window-with-tabs). Not now: it needs tabs in the standard window first. The chat program needs them too, so make them once.
 
 **16. A speaker beside the clock.** *Steve, 30 Dec 19:52: "We need a speaker icon." "Only if the sound is enabled."* Click for a volume slider and mute. No icon at all when there is no working sound card or sound is off. Plan in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu). Small, and it goes well with the taskbar work (12). After the MacBook. He also wants **Bluetooth** and **Wi-Fi** icons there, but not visible until each works. So build the place for several icons, and now the **speaker** and the **wired network**; the **USB stick** with safe ejecting, the **battery** with ACPI (all chosen by Steve, 19:54). *"I want it to look cool out of the box":* draw the six as one matching set.
 - *State, 20:35:* speaker (volume, wheel, mute) and wired network (address, no address, no cable) are in main, seen in QEMU, each only while it works. Left: USB stick with safe ejecting, battery, Wi-Fi, Bluetooth; and a look at real hardware
 
-**14. More small programs.** *Steve, 30 Dec 18:23:* Solitaire, Minesweeper, a desktop cat that climbs on windows, eyes, a news reader and weather. In [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute), 4 to 8. Solitaire and Minesweeper need nothing else first, so they are good side jobs.
+**14. More small programs.** **Minesweeper is in main (21:18); Solitaire is written and being tested.** *Steve, 30 Dec 18:23:* Solitaire, Minesweeper, a desktop cat that climbs on windows, eyes, a news reader and weather. In [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute), 4 to 8. Solitaire and Minesweeper need nothing else first, so they are good side jobs.
 
 **13. A smooth start.** *Steve, 30 Dec 18:21, seen on the MacBook.* The cats go away after a second and a half, then text, a terminal and a small window. **Cause found, and a two-line repair is on the branch `fix/cats-stay`:** seen working in QEMU, not yet checked on real hardware, with BIOS, or with a start-up that fails. Please check and merge it. He also wants a clearer menu, and a progress bar if it is easy. Plan in [START-UP.md](../START-UP.md).
 - *State:* The cats repair is merged (18:44). Open: the clearer menu, the progress bar, and a look at it on real hardware.
@@ -67,6 +61,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Done
 
+- **19, no more "PRESS A KEY"** (21:18): `fix/press-a-key` checked and merged. 25 of 25 and UEFI; also looked at the firewall report, About, Network and the updater's window, which were untried. Not tried: the ping and the installer. The rest of the wish, names instead of codes in these windows, is still to do
 **12. A taskbar that can move.** Done, 30 Dec 20:49, in main, seen in QEMU: drag an empty part of it to any side, or Control Panel > Taskbar, where it can also be locked. Kept after a restart. Start menu, icons, windows and full-size windows keep clear of it. To be seen on the HP and the MacBook after their next update.
 
 **10. Themes, with Hot Dog Stand.** Done, 30 Dec 20:00, in main, seen in QEMU: Control Panel > Themes, all 22 schemes, your own colors and patterns, Use and Go back at once. Left: a picture as background. To be seen on the HP and the MacBook after their next update.
