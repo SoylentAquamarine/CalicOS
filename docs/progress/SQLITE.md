@@ -5,13 +5,19 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (30 Dec 2026, 16:12)
+## Now (30 Dec 2026, 20:00)
 
-- **Step 11 of 18 done**, with the repaired file layer; pushed
-- **Running** (Sonnet): step 12, the engine that runs SQL programs
-- **No database works yet.** The first working `SELECT` comes at step 13
+- **Step 12 of 18 done** and pushed: the engine that runs SQL programs
+- **Running** (Sonnet): step 13, the parser and the rest. It brings the first working `SELECT`
+- **No database works yet**
 
 ## Log
+
+**30 Dec, 20:00. Step 12 done: the engine.** The translation needed no change. By the agent's report 7 groups of tests, two sets of random numbers, 0 differences; 168 of 174 instructions ran; 10 of 10 deliberate mistakes noticed.
+- *Repeated by the main session* with other numbers, four of the groups: 0 differences in about 80,000 lines, and one deliberate mistake noticed
+- *Not run:* the tests of earlier steps after a small change to a shared helper, a full build, faults such as full memory
+- *Missing:* the notes on this step in the plan. The agent's edit was blocked, because its draft gave final results while the last run was still going
+- *Time lost:* a list in a test that was too short looked like a hang
 
 **30 Dec, 16:12. The seven faults in the file layer were real and are repaired,** by the agent's report (6 hours, with the stronger tests). Each fault was first shown on the old version, then gone on the new one. Not repeated by the main session.
 - *Two tasks at once:* opening the same file gave two separate records of it, and two readers could get each other's bytes. The layer has its own lock now

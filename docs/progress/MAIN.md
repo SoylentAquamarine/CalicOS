@@ -1,20 +1,25 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 19:39)
+## Now (30 Dec 2026, 20:00)
 
 - **The HP and the MacBook run today's version** (b989c44) from their own disks, with their old system in `C:/Backup-28Dec`. Steve opened Memory on the HP: it works
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
-- **The updater works in QEMU:** update A to B, B to A, and Go back, each file compared. With today's main in it, start-up checks and record tests pass; its own whole test is running once more, then it is merged
+- **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
+- **Being built:** small icons beside the clock, the speaker first (`claude/tray`)
+- **MacBook:** ready to be updated, waiting for Steve's yes in this chat
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
-- **Themes work in QEMU,** with all 22 Windows 3.1 schemes, patterns and your own colors. Last build and checks running, then merged
 - **Open:** the MacBook's pointer hasn't moved since its last start. The repair needs an update of the MacBook; a restart would probably help until then. Waiting for Steve
-- **SQLite step 12** is finished by its agent and being repeated here with other random numbers
+- **Running in an agent:** SQLite step 13, the first `SELECT`
 - **Next here:** the updater, tested by cutting the power at every step
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 20:00. Merged: themes, and the updater.** With both in one build: 25 of 25 start-up checks, UEFI start-up, and the updater's whole test (a false key refused, A to B, B to A, Go back, every file compared). All in QEMU.
+- *Updater, not done:* BIOS start-up, power cuts during a whole update, new files in the root of C. The HP and the MacBook need the new loader once first
+- *SQLite step 12 repeated here* with other random numbers: 0 differences in about 80,000 result lines, and a deliberate mistake was noticed
 
 **30 Dec, 19:39. Merged: compile errors are noticed.** A start-up part that doesn't compile was silently missing. The compiler now writes file and line to the system log (Start > System > Messages), and a new start-up check fails on it. 25 of 25 pass.
 - *Themes, seen in pictures:* Hot Dog Stand, Fluorescent, LCD Reversed. Use and Go back work at once. The first build had red file names on red, a page too wide for 640 dots, and a name question that only took Esc; all three repaired. 30 frames a second at 1920x1080, as before

@@ -22,10 +22,12 @@ Everyone can read this file. No passwords, keys, or private things.
 - Save the log from before the restart: the pointer is stuck right now, and that shows why
 - *Suggested to look at afterwards:* does the pointer move (the trackpad repair), do the cats stay until the desktop (13), is the desktop clean (5, 7), is the date under the clock (8). What only he can see, ask him
 - If the rules here or something in the way mean you need to hear it from him directly, ask him at once instead of waiting
+- *State, 20:00:* the log from before is saved and the version is ready. Writing to the disk and restarting need Steve's own word in this chat (the rule at the top): asked at 19:50, no answer yet
 
 **17. A development window with tabs.** *Steve, 30 Dec 19:57:* an IDE, "basic but usable", with the terminal as one of the tabs. Plan in [DEVELOPMENT.md](../DEVELOPMENT.md#first-version-one-window-with-tabs). Not now: it needs tabs in the standard window first. The chat program needs them too, so make them once.
 
 **16. A speaker beside the clock.** *Steve, 30 Dec 19:52: "We need a speaker icon." "Only if the sound is enabled."* Click for a volume slider and mute. No icon at all when there is no working sound card or sound is off. Plan in [CONTROL-PANEL.md](../CONTROL-PANEL.md#the-start-menu). Small, and it goes well with the taskbar work (12). After the MacBook. He also wants **Bluetooth** and **Wi-Fi** icons there, but not visible until each works. So build the place for several icons, and now the **speaker** and the **wired network**; the **USB stick** with safe ejecting, the **battery** with ACPI (all chosen by Steve, 19:54). *"I want it to look cool out of the box":* draw the six as one matching set.
+- *State, 20:00:* the place for the icons and the speaker are built on `claude/tray`, not tested yet; the wired network next
 
 **14. More small programs.** *Steve, 30 Dec 18:23:* Solitaire, Minesweeper, a desktop cat that climbs on windows, eyes, a news reader and weather. In [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute), 4 to 8. Solitaire and Minesweeper need nothing else first, so they are good side jobs.
 
@@ -36,19 +38,7 @@ Everyone can read this file. No passwords, keys, or private things.
 
 **11. The music player grew.** *Steve, 30 Dec 18:15: "make it interesting from day one."* MP3 files, visualizers, and screen savers that share the same drawing code. Plan in [MUSIC-PLAYER.md](../MUSIC-PLAYER.md). It replaces the first part of note 9. The name isn't chosen yet.
 
-**10. Themes, with Hot Dog Stand.** *Steve, 30 Dec 18:10: "This is pretty important to me."* A Themes page in the Control Panel with all the Windows 3.1 color schemes. Plan in [THEMES.md](../THEMES.md); the 22 schemes are ready as a text file in `docs/themes/windows31.txt`, with a picture of how each should look. Suggested: after the desktop notes (5, 7, 8), before the renaming, because all of these change `Classic.HC`.
-
 **9. Three new programs on the roadmap.** *Chosen by Steve, 30 Dec 18:08:* a music player, screen savers, and chat over IRC, in that order. Plan in [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute). No hurry: a good side job when an agent is free, after the desktop notes.
-
-**8. The date under the clock.** *Steve, 30 Dec 18:05.* He likes the clock and wants the date with it, as on his Windows laptop: the time on the first line, the date below it.
-- *State:* In main (18:44), seen at 640x480; midnight too; a large screen is still to be looked at. `WinAreaBot` is the one function for the space above the taskbar.
-- The date in much smaller letters, not bold. The time stays as it is
-- The taskbar may get a little taller, "just a tad", so that both fit. Everything that uses the taskbar's height moves with it: windows made full size, the Start menu, the taskbar buttons, the USB icons, where a click counts
-- The date as in the US, 12/30/2026, unless the Date and time setting says otherwise. The space must fit the longest one
-- It changes at midnight by itself
-- **Clicking the clock opens Date and time** (Steve, 18:06), the same page as in the Control Panel, not a second one. Both the time and the date can be set there
-- No quick launch: the Start menu is enough (Steve, 18:06)
-- Try it at 640x480 and on a large screen: the small letters must stay readable
 
 **7. No CalicOS Tools at start-up.** *Steve, 30 Dec 17:51, for the second time:* he sees a window open that says CalicOS Tools when the computer starts, and wants a blank desktop.
 - *State:* In main (18:44), done in QEMU; to be checked on the HP and the MacBook after their next update.
@@ -70,6 +60,10 @@ Everyone can read this file. No passwords, keys, or private things.
 **1. SQLite at start-up.** *Decided by Steve, 30 Dec 17:46.* It is loaded only when a program asks for it.
 
 ## Done
+
+**10. Themes, with Hot Dog Stand.** Done, 30 Dec 20:00, in main, seen in QEMU: Control Panel > Themes, all 22 schemes, your own colors and patterns, Use and Go back at once. Left: a picture as background. To be seen on the HP and the MacBook after their next update.
+
+**8. The date under the clock.** Done, 30 Dec 20:00: also seen at 1920x1080, and a click on the clock opens Date and time.
 
 **3. The HP's memory.** 18:44: repaired in main, 503 MB instead of 153 MB in QEMU with the HP's memory map. The HP gets it with its next update. The 512 MB limit is a later step.
 
