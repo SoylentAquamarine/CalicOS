@@ -15,6 +15,10 @@
   program works it out when it starts.
 - **Sprites in tables**, `U8 *imgs[2]={<1>,<2>};`, work in a program compiled to a file. That was "Missing
   expression". In memory it always worked.
+- **A call to a function that is declared but nowhere defined** was compiled to a jump to a wrong address, without a word,
+  in every file made by `Cmp`. A program for ring 3 now ends there, with the function's name; for other files there is a
+  warning.
+- **`import` after `extern`** of the same function read its name after it was freed, so the file could list another name.
 - **Large tables compile fast.** Compiling to a file looked for its place in the output from the start for
   every byte. `Talons`, with 35 MB of tables, took minutes.
 - **Compatibility:** ordinary sources and binaries don't change. Tests: `tools/tests/ring3_vm.py`.

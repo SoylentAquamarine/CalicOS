@@ -104,10 +104,17 @@ both to one file, in about 0.15 s.
 over the finished picture; the window manager shows a copy. A program that waits for a key does the same 30 times
 a second, because in ring 0 the window manager redraws it whatever it does.
 
-**Started from** the Start menu, the menu of games and the file window, the games that are one file in `C:/Games` run
-here (`ProgStart` in `DocPopUp.HC` decides). A game in a folder of its own, and what is typed at the prompt, still runs in
-ring 0. **All 30 one-file games work.** Their sources are unchanged but for three lines: `TreeCheckers` (a size worked out by
-`#exe`), `Maze` (counted on starting at the screen's second row) and `FlapBat` (below).
+**All 37 games run here** when started from the Start menu, the menu of games or the file window (`ProgStart` in
+`DocPopUp.HC` decides). What is typed at the prompt still runs in ring 0. Their sources are unchanged but for a few lines:
+`TreeCheckers` and `ToTheFront` (sizes worked out by `#exe` or a function), `Maze` (counted on starting at the screen's second
+row), `FlapBat` (below), and two old mistakes that ring 0 let pass: `KeepAway` read through an empty pointer, and the last two
+bytes of a sprite in `Titanium` were wrong, so drawing it read on into whatever came next.
+
+**Full color:** the program has a layer of its own for it and draws there with the system's own sources (`Gr32.HC`, smooth
+letters, the theme's colors). The layer goes over with the picture, and the system copies it where nothing covers the window.
+
+**Its own numbers:** `SetNum` and `SetNumPut` keep them in one file for each program, `~/Ring3/Num/`. It can reach neither the
+system's settings nor another program's.
 
 **What a program sees differently:**
 - One processor, number 0 (`mp_cnt` is 1, `Gs` is a copy of its own)
@@ -130,7 +137,7 @@ ring 0. **All 30 one-file games work.** Their sources are unchanged but for thre
 A function that isn't there ends the program with "Not there for programs in ring 3 yet: NAME". `R3App` gives the program's
 result, -1 after a fault, -2 when it was stopped (Ctrl-Alt-C), -5 for a missing function.
 
-**Not yet:** files, the network, documents of its own, permissions to ask for (docs/PROTECTION.md), pictures in full color. The
+**Not yet:** files, the network, documents of its own, permissions to ask for (docs/PROTECTION.md). The
 code pages can be written, because a program's variables lie between its functions. Tests: `tools/tests/ring3_vm.py`, and
 `tools/tests/ring3_games_vm.py`, which plays every game and names the function and line of a fault.
 

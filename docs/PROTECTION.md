@@ -144,7 +144,7 @@ Order:
 
 1. [x] The set of functions for drawing, keyboard, mouse, sound and time, in ring 3 (31 December 2026, [how](ring3/README.md#programs-in-calico-c))
 2. [x] One simple game as the test, for example `TicTacToe.HC`, then a fast one, such as `Talons.HC`
-3. [ ] The rest of the games. The 30 that are one file are done; left are those in folders of their own (Titanium, X-Caliber, Stadium, ToTheFront, KeepAway, Minesweeper, Solitaire)
+3. [x] The rest of the games: all 37
 4. [ ] The other programs
 5. [ ] The command line: what you type runs in ring 3. The Owner can open a ring 0 one for work on the system itself
 6. [ ] Close ring 0 to applications
