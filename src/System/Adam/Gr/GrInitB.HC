@@ -97,9 +97,30 @@ U0 GrSetUpTables()
 
 I64 wf_top=0,wf_bot=0;	//CalicOS: rows of window frame above and below (src/System/Adam/WinMgr.HC)
 
+//The part of the screen that the taskbar (Desktop/Classic.HC) leaves free. Everything that places
+//a window asks here: first and last text row and column a window with its frame may use.
+#define DESK_BAR_ROWS	5
+#define DESK_BAR_COLS	14
+public I64 desk_side=0;	//The taskbar is at the 0 bottom, 1 top, 2 left, 3 right. Set by WinAreaSet
+public I64 WinAreaTop()
+{
+  if (desk_side==1) return DESK_BAR_ROWS;
+  return 0;
+}
 public I64 WinAreaBot()
-{//Last text row a window and its frame may use. Below it is the taskbar (Desktop/Classic.HC).
-  return TEXT_ROWS-6;
+{
+  if (!desk_side) return TEXT_ROWS-1-DESK_BAR_ROWS;
+  return TEXT_ROWS-1;
+}
+public I64 WinAreaLeft()
+{
+  if (desk_side==2) return DESK_BAR_COLS;
+  return 0;
+}
+public I64 WinAreaRight()
+{
+  if (desk_side==3) return TEXT_COLS-1-DESK_BAR_COLS;
+  return TEXT_COLS-1;
 }
 U0 (*win_frame_fp)(CTask *task)=NULL;
 U0 WinZBufFill(CTask *task)

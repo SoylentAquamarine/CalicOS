@@ -21,6 +21,7 @@ Bool cdBinLook=TRUE;	//Count what is in the bins: at the start, and when a stick
 Bool cdFramed=FALSE,cdPressed=FALSE;
 Bool cdMenu=FALSE,cdShow=FALSE;
 Bool cdTop=FALSE;	//The open panel is in front of the windows (see CDPanelAt)
+I64 cdBarMs=0;	//Taskbar: 1 the button went down on an empty part of it, 2 it is being dragged
 U8 *cdNames[7]={"Terminal","Files","Games","Music","Manual","System","Menu"};
 U8 *cdInfo[7]={"Calico C command prompt","Browse local drives","Browse game sources","Open Calico Music","Read the welcome guide","View system resources","Personal Menu"};
 
@@ -29,7 +30,19 @@ I64 cdLine=0;
 //An icon for each drive on the USB stick, at the right edge while the stick is in
 #define CD_DRVS	6
 #define CD_DRVW	54
-#define CD_DRVX	(GR_WIDTH-CD_DRVW-1)	//Beside the windows, not behind them
+#define CD_DRVX	(GR_WIDTH-CD_DRVW-1-(desk_side==3)*CD_TBSW)	//Beside the windows, not behind them
+#define CD_TBH	40	//The taskbar's height: DESK_BAR_ROWS
+#define CD_TBSW	112	//and its width at the left or right: DESK_BAR_COLS
+I64 CDDeskX()
+{//The icons keep clear of the taskbar
+  if (desk_side==2) return CD_TBSW;
+  return 0;
+}
+I64 CDDeskY()
+{
+  if (desk_side==1) return CD_TBH;
+  return 0;
+}
 U8 cdDrvLet[CD_DRVS];
 I64 cdDrvN=0,cdDrvPick=-1;	//How many; the chosen one, or -1
 
@@ -255,13 +268,41 @@ U0 CDRound(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
 
 // Taskbar, Windows 95 size (docs/WINDOW-STYLE.md): a 30-pixel bar, 24-pixel buttons 3 from
 // its edges. Everything below uses these, never numbers of its own.
-#define CD_TBH	40	//5 text rows: windows end above it, see WinAreaBot
-#define CD_TB	(GR_HEIGHT-CD_TBH)
-#define CD_TBB	(CD_TB+8)		//Top of the buttons
-#define CD_SBX	3			//Start button
-#define CD_SBW	82
-#define CD_TTX	(CD_SBX+CD_SBW+6)	//Task button: only while CalicOS Tools is open
-#define CD_TTW	176
+//It can be at any side (desk_side, see WinAreaTop in Adam/Gr/GrInitB.HC). At the left or right it is
+//a column: Start on top, the windows' buttons under each other, the clock at the bottom.
+I64 CDBarX()
+{
+  if (desk_side==3) return GR_WIDTH-CD_TBSW;
+  return 0;
+}
+I64 CDBarY()
+{
+  if (!desk_side) return GR_HEIGHT-CD_TBH;
+  return 0;
+}
+I64 CDBarW()
+{
+  if (desk_side>=2) return CD_TBSW;
+  return GR_WIDTH;
+}
+I64 CDBarH()
+{
+  if (desk_side>=2) return GR_HEIGHT;
+  return CD_TBH;
+}
+Bool CDOnBar(I64 x,I64 y)
+{
+  return CDBarX<=x<CDBarX+CDBarW && CDBarY<=y<CDBarY+CDBarH;
+}
+#define CD_TBB	(CDBarY+8)		//Top of the Start button
+#define CD_SBX	(CDBarX+3)
+I64 CDBtnW(I64 w)
+{//A button's width: w along the bar, all of it in a column
+  if (desk_side>=2) return CD_TBSW-6;
+  return w;
+}
+#define CD_SBW	(CDBtnW(82))
+#define CD_TTW	(CDBtnW(176))	//Task button: only while CalicOS Tools is open
 
 //The Start button's cat: a calico head from branding/calico-cats.png, k black, o brown, w white.
 U8 *cdCat[17]={
@@ -333,8 +374,31 @@ U8 *CDClockStr()
 //Taskbar buttons, one for each window with the standard frame (src/System/Adam/WinMgr.HC), shown or
 //minimised. A click shows the window again and puts it in front.
 #define CD_TB_N	3
-#define CD_TBX	(CD_TTX+cdShow*(CD_TTW+6))	//The programs move over for the task button
-#define CD_TBW	88
+#define CD_TBW	(CDBtnW(88))
+I64 CDTTX()
+{
+  if (desk_side>=2) return CD_SBX;
+  return CD_SBX+CD_SBW+6;
+}
+I64 CDTTY()
+{
+  if (desk_side>=2) return CD_TBB+32;
+  return CD_TBB;
+}
+I64 CDBtnX(I64 j)
+{//The programs move over for the task button
+  if (desk_side>=2) return CD_SBX;
+  return CDTTX+cdShow*(CD_TTW+6)+j*(CD_TBW+4);
+}
+I64 CDBtnY(I64 j)
+{
+  if (desk_side>=2) return CDTTY+(cdShow+j)*28;
+  return CD_TBB;
+}
+Bool CDBtnAt(I64 j,I64 x,I64 y)
+{
+  return CDBtnX(j)<=x<CDBtnX(j)+CD_TBW && CDBtnY(j)<=y<CDBtnY(j)+24;
+}
 CTask *cdTasks[CD_TB_N];
 
 U0 CDTaskBtns(CDC *d)
@@ -351,11 +415,11 @@ U0 CDTaskBtns(CDC *d)
   }
   for (j=0;j<CD_TB_N;j++)
     if (task=cdTasks[j]) {
-      CDPanel(d,CD_TBX+j*(CD_TBW+4),CD_TBB,CD_TBW,24,task==sys_focus_task);
+      CDPanel(d,CDBtnX(j),CDBtnY(j),CD_TBW,24,task==sys_focus_task);
       n=MinI64(15,GrSmoothFit(task->task_title,CD_TBW-10,FALSE));	//What fits the button
       MemCpy(buf,task->task_title,n);
       buf[n]=0;
-      CDLabel(d,CD_TBX+j*(CD_TBW+4)+6,CD_TBB+4,buf,TH_BUTTON_TEXT,FALSE);
+      CDLabel(d,CDBtnX(j)+6,CDBtnY(j)+4,buf,TH_BUTTON_TEXT,FALSE);
     }
 }
 
@@ -373,15 +437,26 @@ I64 CDClockW()
   return MaxI64(CDWidth("12:59 PM"),GrSmallLen("12/30/2026"))+16;
 }
 
+I64 CDClockX()
+{
+  if (desk_side>=2) return CDBarX+(CD_TBSW-CDClockW)/2;
+  return GR_WIDTH-3-CDClockW;
+}
+I64 CDClockY()
+{
+  if (desk_side>=2) return GR_HEIGHT-37;
+  return CDBarY+3;
+}
+
 U0 CDClock(CDC *d)
-{//The time and below it the date, at the right of the taskbar. Local time: the clock is set in
+{//The time and below it the date, at the end of the taskbar. Local time: the clock is set in
 //the time zone chosen in Settings (NetTime.HC). A click opens Date and time.
-  I64 w=CDClockW,x=GR_WIDTH-CD_SBX-w;
+  I64 w=CDClockW,x=CDClockX,y=CDClockY;
   U8 *t=CDClockStr();
-  CDPanel(d,x,CD_TB+3,w,34,TRUE);
-  CDLabel(d,x+(w-CDWidth(t))/2,CD_TB+6,t,TH_BUTTON_TEXT);
+  CDPanel(d,x,y,w,34,TRUE);
+  CDLabel(d,x+(w-CDWidth(t))/2,y+3,t,TH_BUTTON_TEXT);
   t=CDDateStr;
-  GrSmall(d,x+(w-GrSmallLen(t))/2,CD_TB+21,t,TH_BUTTON_TEXT);
+  GrSmall(d,x+(w-GrSmallLen(t))/2,y+18,t,TH_BUTTON_TEXT);
 }
 
 Bool pmOpen=FALSE;
@@ -553,7 +628,29 @@ I64 smHi=-1,smSub=-1,smSubHi=-1,smMx=-1,smMy=-1;
 Bool cdShut=FALSE,cdOff=FALSE,cdQuit=FALSE;
 I64 sdSel=0;
 
-I64 SMTop() {return CD_TB-SM_H;}
+//The Start menu opens away from the taskbar's edge
+I64 SMTop()
+{
+  if (!desk_side) return CDBarY-SM_H;
+  if (desk_side==1) return CD_TBH;
+  return 2;
+}
+I64 SMBot()
+{
+  if (!desk_side) return CDBarY;
+  return GR_HEIGHT;
+}
+I64 SMX()
+{//Added to every x of the menu
+  if (desk_side==2) return CD_TBSW;
+  if (desk_side==3) return GR_WIDTH-CD_TBSW-SM_W-4;
+  return 0;
+}
+I64 SMSubX()
+{
+  if (desk_side==3) return SMX+5-SM_SW;	//No room at the right
+  return SMX+SM_W-1;
+}
 I64 SMItemY(I64 i) {return SMTop+3+i*SM_ROW+(i==SM_N-1)*8;}
 I64 SMCount(I64 m)
 {
@@ -578,7 +675,7 @@ U8 *SMName(I64 m,I64 i)
 I64 SMSubY()
 {
   I64 y=SMItemY(smSub)-3,h=SMCount(smSub)*SM_SROW+6;
-  if (y+h>CD_TB) y=CD_TB-h;
+  if (y+h>SMBot) y=SMBot-h;
   if (y<0) y=0;
   return y;
 }
@@ -588,12 +685,12 @@ I64 SMAt(I64 x,I64 y,I64 *_sub)
   *_sub=-1;
   if (smSub>=0) {
     sy=SMSubY;
-    if (SM_W-1<=x<SM_W-1+SM_SW && sy+3<=y<sy+3+SMCount(smSub)*SM_SROW) {
+    if (SMSubX<=x<SMSubX+SM_SW && sy+3<=y<sy+3+SMCount(smSub)*SM_SROW) {
       *_sub=(y-sy-3)/SM_SROW;
       return smSub;
     }
   }
-  if (2<=x<2+SM_W)
+  if (SMX+2<=x<SMX+2+SM_W)
     for (i=0;i<SM_N;i++)
       if (SMItemY(i)<=y<SMItemY(i)+SM_ROW)
 	return i;
@@ -608,7 +705,7 @@ U0 SMArrow(CDC *d,I64 x,I64 y,I64 c)
 
 U0 SMDraw(CDC *d)
 {
-  I64 i,j,y,t=SMTop,n,c,sub;
+  I64 i,j,y,t=SMTop,n,c,sub,x=SMX;
   U8 *banner="CalicOS";
   if (ms.pos.x!=smMx || ms.pos.y!=smMy) {	//Hovering opens a submenu, as in Windows 95
     smMx=ms.pos.x; smMy=ms.pos.y;
@@ -623,31 +720,32 @@ U0 SMDraw(CDC *d)
 	smSub=-1;
     }
   }
-  CDPanel(d,2,t,SM_W,SM_H);
-  CDBox(d,4,t+2,SM_W-4,SM_H-4,TH_MENU);
-  CDBox(d,5,t+3,24,SM_H-6,TH_SHADOW);
+  CDPanel(d,x+2,t,SM_W,SM_H);
+  CDBox(d,x+4,t+2,SM_W-4,SM_H-4,TH_MENU);
+  CDBox(d,x+5,t+3,24,SM_H-6,TH_SHADOW);
   d->color=ThC(TH_LIGHT);
   n=StrLen(banner);
   for (j=0;j<n;j++)
-    GrPrint(d,13,t+SM_H-14-(n-1-j)*11,"%c",banner[j]);
+    GrPrint(d,x+13,t+SM_H-14-(n-1-j)*11,"%c",banner[j]);
   for (i=0;i<SM_N;i++) {
     y=SMItemY(i);
     c=TH_MENU_TEXT;
-    if (i==smHi) {CDBox(d,31,y,SM_W-32,SM_ROW,TH_SELECT); c=TH_SELECT_TEXT;}
-    CDIcon(d,36,y+4,smIcons[i]);
-    CDLabel(d,80,y+12,smNames[i],c,FALSE);
-    if (i<4) SMArrow(d,SM_W-14,y+16,c);
+    if (i==smHi) {CDBox(d,x+31,y,SM_W-32,SM_ROW,TH_SELECT); c=TH_SELECT_TEXT;}
+    CDIcon(d,x+36,y+4,smIcons[i]);
+    CDLabel(d,x+80,y+12,smNames[i],c,FALSE);
+    if (i<4) SMArrow(d,x+SM_W-14,y+16,c);
   }
-  CDBox(d,32,SMItemY(SM_N-1)-5,SM_W-34,1,TH_SHADOW);
-  CDBox(d,32,SMItemY(SM_N-1)-4,SM_W-34,1,TH_LIGHT);
+  CDBox(d,x+32,SMItemY(SM_N-1)-5,SM_W-34,1,TH_SHADOW);
+  CDBox(d,x+32,SMItemY(SM_N-1)-4,SM_W-34,1,TH_LIGHT);
   if (smSub>=0) {
     y=SMSubY; n=SMCount(smSub);
-    CDPanel(d,SM_W-1,y,SM_SW,n*SM_SROW+6);
-    CDBox(d,SM_W+1,y+2,SM_SW-4,n*SM_SROW+2,TH_MENU);
+    x=SMSubX;
+    CDPanel(d,x,y,SM_SW,n*SM_SROW+6);
+    CDBox(d,x+2,y+2,SM_SW-4,n*SM_SROW+2,TH_MENU);
     for (j=0;j<n;j++) {
       c=TH_MENU_TEXT;
-      if (j==smSubHi) {CDBox(d,SM_W+2,y+3+j*SM_SROW,SM_SW-6,SM_SROW,TH_SELECT); c=TH_SELECT_TEXT;}
-      CDLabel(d,SM_W+14,y+8+j*SM_SROW,SMName(smSub,j),c,FALSE);
+      if (j==smSubHi) {CDBox(d,x+3,y+3+j*SM_SROW,SM_SW-6,SM_SROW,TH_SELECT); c=TH_SELECT_TEXT;}
+      CDLabel(d,x+15,y+8+j*SM_SROW,SMName(smSub,j),c,FALSE);
     }
   }
 }
@@ -656,7 +754,7 @@ U8 *sdOpt[3]={"Shut down the computer","Restart the computer",
   "Close the desktop and use the terminal"};
 U0 SDDraw(CDC *d)
 {//"Shut Down CalicOS", as in Windows 95
-  I64 i,x=(GR_WIDTH-380)/2,y=(CD_TB-210)/2;
+  I64 i,x=(GR_WIDTH-380)/2,y=(GR_HEIGHT-CD_TBH-210)/2;
   CDPanel(d,x,y,380,210);
   CDBox(d,x+3,y+3,374,22,TH_TITLE);
   CDLabel(d,x+9,y+6,"Shut Down CalicOS",TH_TITLE_TEXT);
@@ -686,7 +784,7 @@ Bool CDPanelAt(I64 x,I64 y)
 
 Bool CDTopHit(I64 x,I64 y)
 {//The Start menu and Shut Down take every click until they close
-  return cdOff || cdMenu || cdShut || tray_open>=0 || cdTop && CDPanelAt(x,y);
+  return cdOff || cdMenu || cdShut || tray_open>=0 || cdBarMs==2 || cdTop && CDPanelAt(x,y);
 }
 
 Bool CDTopKeys()
@@ -704,16 +802,46 @@ F64 cdTraySince=0;
 Bool cdTrayMs=FALSE;		//The button went down in the panel and is still down
 Bool cdTrayWas=FALSE;		//The same, until that click is dealt with: letting go belongs to it
 
-I64 CDTrayRight()
-{
-  return GR_WIDTH-CD_SBX-CDClockW-4;
+U0 CDTrayXY(I64 k,I64 *_x,I64 *_y)
+{//Where the picture of icon k is: left of the clock, or in rows of four above it
+  I64 i,n=0;
+  if (desk_side<2) {
+    *_x=TrayLeft(k,CDClockX-4)+3;
+    *_y=CDBarY+12;
+  } else {
+    for (i=0;i<k;i++)
+      if (TrayThere(i)) n++;
+    *_x=CDBarX+CD_TBSW-8-(n%4+1)*TRAY_W+3;
+    *_y=CDClockY-22-n/4*24;
+  }
+}
+
+I64 CDTrayAt(I64 px,I64 py)
+{//The icon there, or -1
+  I64 i,x,y;
+  for (i=0;i<tray_num;i++)
+    if (TrayThere(i)) {
+      CDTrayXY(i,&x,&y);
+      if (x-3<=px<x-3+TRAY_W && y-4<=py<y+20) return i;
+    }
+  return -1;
 }
 
 U0 CDTrayPanelXY(I64 *_x,I64 *_y)
 {
   CTrayIcon *t=&tray[tray_open];
-  *_x=MinI64(TrayLeft(tray_open,CDTrayRight)+TRAY_W/2-t->pw/2,GR_WIDTH-t->pw-2);
-  *_y=CD_TB-t->ph-2;
+  I64 x,y;
+  CDTrayXY(tray_open,&x,&y);
+  x=MinI64(x-3+TRAY_W/2-t->pw/2,GR_WIDTH-t->pw-2);
+  y=MinI64(y,GR_HEIGHT-t->ph-2);
+  switch (desk_side) {
+    case 0: y=CDBarY-t->ph-2; break;
+    case 1: y=CD_TBH+2; break;
+    case 2: x=CD_TBSW+2; break;
+    case 3: x=CDBarX-t->pw-2; break;
+  }
+  *_x=x;
+  *_y=y;
 }
 
 Bool CDTrayIn(I64 x,I64 y)
@@ -726,10 +854,13 @@ Bool CDTrayIn(I64 x,I64 y)
 
 U0 CDTrayDraw(CDC *d)
 {//The icons, on the taskbar
-  I64 i,on=-1;
+  I64 i,x,y,on=-1;
   for (i=0;i<tray_num;i++)
-    if (TrayThere(i)) (*tray[i].pic)(d,TrayLeft(i,CDTrayRight)+3,CD_TB+12);
-  if (ms.pos.y>=CD_TB && !cdMenu && !cdShut) on=TrayAt(ms.pos.x,CDTrayRight);
+    if (TrayThere(i)) {
+      CDTrayXY(i,&x,&y);
+      (*tray[i].pic)(d,x,y);
+    }
+  if (!cdMenu && !cdShut) on=CDTrayAt(ms.pos.x,ms.pos.y);
   if (on>=0 && on==cdTrayPtr && ms.pos.z!=cdTrayZ && tray[on].wheel) {
     (*tray[on].wheel)(ms.pos.z-cdTrayZ);
     cdTraySave=on;
@@ -762,10 +893,77 @@ U0 CDTrayTop(CDC *d)
     (*tray[cdTrayPtr].tip)(st);
     w=GrSmoothLen(st,FALSE)+10;
     x=MinI64(ms.pos.x,GR_WIDTH-w-2);
-    CDBox(d,x,CD_TB-22,w,19,BLACK);
-    CDBox(d,x+1,CD_TB-21,w-2,17,WHITE);
-    CDLabel(d,x+5,CD_TB-20,st,BLACK,FALSE);
+    y=MinI64(ms.pos.y,GR_HEIGHT-21);
+    switch (desk_side) {
+      case 0: y=CDBarY-22; break;
+      case 1: y=CD_TBH+22; break;	//Clear of the pointer
+      case 2: x=CD_TBSW+2; break;
+      case 3: x=CDBarX-w-2; break;
+    }
+    CDBox(d,x,y,w,19,BLACK);
+    CDBox(d,x+1,y+1,w-2,17,WHITE);
+    CDLabel(d,x+5,y+2,st,BLACK,FALSE);
   }
+}
+
+//================================ Dragging the taskbar to another side
+
+I64 cdBarNew=0,cdBarSave=-1;	//Where it would go; to be kept by the desktop's task
+Bool cdBarLb=FALSE;	//The button at the last look
+
+Bool CDBarFree(I64 x,I64 y)
+{//An empty part of the taskbar?
+  I64 j;
+  if (!CDOnBar(x,y) || CDTrayAt(x,y)>=0) return FALSE;
+  if (CD_SBX<=x<CD_SBX+CD_SBW && CD_TBB<=y<CD_TBB+24) return FALSE;
+  if (CDClockX<=x<CDClockX+CDClockW && CDClockY<=y<CDClockY+34) return FALSE;
+  if (cdShow && CDTTX<=x<CDTTX+CD_TTW && CDTTY<=y<CDTTY+24) return FALSE;
+  for (j=0;j<CD_TB_N;j++)
+    if (cdTasks[j] && CDBtnAt(j,x,y)) return FALSE;
+  return TRUE;
+}
+
+U0 CDBarDrag()
+{//Called 30 times a second. Letting go: CDClickThrough
+  I64 x=ms.pos.x,y=ms.pos.y,l,r,t,b;
+  if (!ms.lb) {
+    if (cdBarMs==1) cdBarMs=0;
+  } else if (!cdBarLb && !bar_lock && !cdMenu && !cdShut && !cdOff && tray_open<0 && CDBarFree(x,y))
+    cdBarMs=1;
+  cdBarLb=ms.lb;
+  if (cdBarMs==1 && !CDOnBar(x,y)) cdBarMs=2;
+  if (cdBarMs==2) {//The nearest side, in thousandths of the screen
+    l=x*1000/GR_WIDTH; r=1000-l;
+    t=y*1000/GR_HEIGHT; b=1000-t;
+    cdBarNew=0;
+    if (t<b) {
+      cdBarNew=1;
+      b=t;
+    }
+    if (l<b) {
+      cdBarNew=2;
+      b=l;
+    }
+    if (r<b) cdBarNew=3;
+  }
+}
+
+U0 CDBarGhost(CDC *d)
+{//An outline of where it would go
+  I64 x=0,y=0,w=GR_WIDTH,h=GR_HEIGHT;
+  if (cdBarMs!=2) return;
+  if (cdBarNew<2) h=CD_TBH;
+  else w=CD_TBSW;
+  if (!cdBarNew) y=GR_HEIGHT-h;
+  if (cdBarNew==3) x=GR_WIDTH-w;
+  CDBox(d,x,y,w,3,BLACK);
+  CDBox(d,x,y+h-3,w,3,BLACK);
+  CDBox(d,x,y,3,h,BLACK);
+  CDBox(d,x+w-3,y,3,h,BLACK);
+  CDBox(d,x+1,y+1,w-2,1,WHITE);
+  CDBox(d,x+1,y+h-2,w-2,1,WHITE);
+  CDBox(d,x+1,y+1,1,h-2,WHITE);
+  CDBox(d,x+w-2,y+1,1,h-2,WHITE);
 }
 
 U0 CDClickThrough(CTask *task)
@@ -777,9 +975,16 @@ U0 CDClickThrough(CTask *task)
   Bool mine;
   cdUps+=n;
   if (!n) return;
+  if (cdBarMs==2) {//The taskbar was dropped: not a click on what is there
+    cdBarMs=0;
+    cdBarSave=cdBarNew;
+    ms.left_dbl_time=0;
+    TaskMsg(task,0,MSG_KEY_DOWN,0,0,0);	//Wakes the desktop's task
+    return;
+  }
   mine=CDTopHit(ms.pos.x,ms.pos.y) || 0<=cx<TEXT_COLS && 0<=cy<TEXT_ROWS &&
 	gr.win_z_buf[cy*TEXT_COLS+cx]==task->win_z_num;
-  if (!mine || ms.pos.y<CD_TB)
+  if (!mine || !CDOnBar(ms.pos.x,ms.pos.y))
     cdTop=mine && CDPanelAt(ms.pos.x,ms.pos.y);
   if (mine) {
     //The window manager waits ms.dbl_time before it sends this click, or a double click, to the
@@ -860,7 +1065,7 @@ U0 CDDrvDraw(CDC *d)
   U8 name[8];
   CDDrvScan;
   for (i=0;i<cdDrvN;i++) {
-    y=5+60*i;
+    y=CDDeskY+5+60*i;
     StrPrint(name,"USB %C:",cdDrvLet[i]);
     CDIcon(d,CD_DRVX+9,y,9);
     if (i==cdDrvPick) CDBox(d,CD_DRVX,y+36,CD_DRVW,20,TH_SELECT);
@@ -940,34 +1145,36 @@ U0 CDTopDraw(CDC *d)
   if (cdMenu) SMDraw(d);
   if (cdShut) SDDraw(d);
   if (!cdMenu && !cdShut) CDTrayTop(d);
+  CDBarGhost(d);
 }
 
 U0 CDDraw(CTask *task,CDC *d)
 {
-  I64 i,y;
+  I64 i,y,x=CDDeskX,w=CDBarW,h=CDBarH;
+  CDBarDrag;
   if (wmCtxOpen) cdUps=ms_l_ups;
   else CDClickThrough(task);
   if (cdOff) return;	//CDTopDraw covers everything
   CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,TH_DESKTOP);
   ThPattern(d,0,0,GR_WIDTH,GR_HEIGHT);
   for (i=0;i<CD_ICONS;i++) {
-    y=5+60*i;
-    if (!i) CDIcon(d,40,y,7);	//A monitor
-    else CDIcon(d,40,y,10);
-    if (i==cdIcon && cdDrvPick<0) CDBox(d,4,y+36,108,20,TH_SELECT);
-    CDName(d,58,y+39,cdIconNames[i],i==cdIcon && cdDrvPick<0);
+    y=CDDeskY+5+60*i;
+    if (!i) CDIcon(d,x+40,y,7);	//A monitor
+    else CDIcon(d,x+40,y,10);
+    if (i==cdIcon && cdDrvPick<0) CDBox(d,x+4,y+36,108,20,TH_SELECT);
+    CDName(d,x+58,y+39,cdIconNames[i],i==cdIcon && cdDrvPick<0);
   }
   CDDrvDraw(d);
   if (!cdTop) CDPanels(task,d);
   // The taskbar: Start, the task button and the clock share a 24px face in the 30px bar.
-  CDPanel(d,0,CD_TB,GR_WIDTH,CD_TBH);
-  CDBox(d,0,CD_TB+1,GR_WIDTH,1,TH_LIGHT);
+  CDPanel(d,CDBarX,CDBarY,w,h);
+  CDBox(d,CDBarX,CDBarY+1,w,1,TH_LIGHT);
   CDRPanel(d,CD_SBX,CD_TBB,CD_SBW,24,cdMenu);
   CDCat(d,CD_SBX+7,CD_TBB+4);
   CDLabel(d,CD_SBX+31,CD_TBB+4,"Start",TH_BUTTON_TEXT);
   if (cdShow) {
-    CDPanel(d,CD_TTX,CD_TBB,CD_TTW,24,cdTop);
-    CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",TH_BUTTON_TEXT);
+    CDPanel(d,CDTTX,CDTTY,CD_TTW,24,cdTop);
+    CDLabel(d,CDTTX+4,CDTTY+4,"CalicOS Tools",TH_BUTTON_TEXT);
   }
   CDTaskBtns(d);
   CDTrayDraw(d);
@@ -1056,7 +1263,7 @@ U0 SDDo()
 
 U0 SDInput(I64 msg,I64 x,I64 y)
 {
-  I64 x0=(GR_WIDTH-380)/2,y0=(CD_TB-210)/2;
+  I64 x0=(GR_WIDTH-380)/2,y0=(GR_HEIGHT-CD_TBH-210)/2;
   if (msg==MSG_KEY_DOWN) {
     if (x==CH_ESC || x==CH_SHIFT_ESC) cdShut=FALSE;
     else if (x=='\n' || x==13) SDDo;
@@ -1108,17 +1315,15 @@ U0 SMInput(I64 msg,I64 x,I64 y)
 #define CD_CTX_DRV	16	//Context menu on a USB drive icon: this plus its number
 I64 CDContextHit(I64 x,I64 y,CTask **button)
 {//-1 is the background. Leave open panels and other controls alone.
-  I64 i,l;
+  I64 i;
   if (cdOff || cdShut || cdMenu || CDPanelAt(x,y)) return -2;
-  if (y>=CD_TB) {
-    if (CD_TBB<=y<CD_TBB+24)
-      for (i=0;i<CD_TB_N;i++) {
-        l=CD_TBX+i*(CD_TBW+4);
-        if (l<=x<l+CD_TBW) *button=cdTasks[i];
-      }
+  if (CDOnBar(x,y)) {
+    for (i=0;i<CD_TB_N;i++)
+      if (CDBtnAt(i,x,y)) *button=cdTasks[i];
     return -2;
   }
-  if (x<112 && 5<=y<CD_ICONY) return (y-5)/60;
+  y-=CDDeskY;
+  if (CDDeskX<=x<CDDeskX+112 && 5<=y<CD_ICONY) return (y-5)/60;
   if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y<5+60*cdDrvN) return CD_CTX_DRV+(y-5)/60;
   return -1;
 }
@@ -1172,19 +1377,24 @@ U0 ClassicDesk()
         cdTraySave=-1;
         if (tray[i].save) (*tray[i].save)();
       }
+      if ((i=cdBarSave)>=0) {
+        cdBarSave=-1;
+        SetNumPut("taskbar",i);
+        BarUse;
+      }
       msg=GetMsg(&x,&y,1<<MSG_KEY_DOWN+1<<MSG_DESK_CLICK+1<<MSG_WIN_CONTEXT);
       if (msg==MSG_DESK_CLICK) msg=MSG_MS_L_UP;
       if (cdOff) {
       } else if (cdShut) SDInput(msg,x,y);
       else if (msg==MSG_WIN_CONTEXT) CDContextRun(x,y);
-      else if (tray_open>=0 && (msg==MSG_KEY_DOWN || y<CD_TB || cdTrayWas)) {
+      else if (tray_open>=0 && (msg==MSG_KEY_DOWN || !CDOnBar(x,y) || cdTrayWas)) {
         if (msg==MSG_KEY_DOWN) {
           if (x==CH_ESC || x==CH_SHIFT_ESC) tray_open=-1;
         } else if (cdTrayWas || CDTrayIn(x,y)) {
           if (tray[tray_open].save) (*tray[tray_open].save)();
         } else tray_open=-1;
         cdTrayWas=FALSE;
-      } else if (cdMenu && (msg==MSG_KEY_DOWN || y<CD_TB)) SMInput(msg,x,y);
+      } else if (cdMenu && (msg==MSG_KEY_DOWN || !CDOnBar(x,y))) SMInput(msg,x,y);
       else if (pmOpen && (msg==MSG_KEY_DOWN || CDPanelAt(x,y))) PMInput(msg,x,y);
       else if (cdRead && (msg==MSG_KEY_DOWN || CDPanelAt(x,y))) {
         if (msg==MSG_KEY_DOWN) {
@@ -1221,22 +1431,22 @@ U0 ClassicDesk()
             if (y.u8[0]==SC_CURSOR_RIGHT && cdDrvN) cdDrvPick=0;
           }
         }
-      } else if (y>=CD_TB) {
-        if (x<CD_SBX+CD_SBW) {
+      } else if (CDOnBar(x,y)) {
+        if (x<CD_SBX+CD_SBW && y<CD_TBB+32) {
 	  cdMenu=!cdMenu; smHi=-1; smSub=-1; smSubHi=-1; smMx=ms.pos.x; smMy=ms.pos.y;
 	}
         else {
           cdMenu=FALSE;
           for (i=0;i<CD_TB_N;i++)
-            if (CD_TBX+i*(CD_TBW+4)<=x<CD_TBX+i*(CD_TBW+4)+CD_TBW && cdTasks[i])
+            if (CDBtnAt(i,x,y) && cdTasks[i])
               WinFrameRestore(cdTasks[i]);
-          if (cdShow && CD_TTX<=x<CD_TTX+CD_TTW) {//Behind a window: to the front, not away
+          if (cdShow && CDTTX<=x<CDTTX+CD_TTW && CDTTY<=y<CDTTY+24) {//Behind a window: to the front, not away
             cdShow=!cdTop;
             cdTop=cdShow;
           }
-          if (x>=GR_WIDTH-CD_SBX-CDClockW)
+          if (CDClockX<=x && CDClockY<=y)
             CDOpenT("Date and time","SetClockOpen(0)");
-          if ((i=TrayAt(x,CDTrayRight))>=0) CDTrayClick(i);
+          if ((i=CDTrayAt(x,y))>=0) CDTrayClick(i);
           else tray_open=-1;
         }
       } else if (cdShow && 551<=x<574 && 87<=y<107)
@@ -1244,8 +1454,8 @@ U0 ClassicDesk()
       else if (cdShow && 177<=x<569 && 122<=y<302) {
         cdPick=(y-122)/30;
         CDLaunch;
-      } else if (x<112 && 5<=y<CD_ICONY && !cdShow) {
-        n=(y-5)/60;
+      } else if (CDDeskX<=x<CDDeskX+112 && 5<=y-CDDeskY<CD_ICONY && !cdShow) {
+        n=(y-CDDeskY-5)/60;
         i=cdIcon==n && cdDrvPick<0 && tS-last<0.5;
         cdIcon=n;
         cdDrvPick=-1;
@@ -1254,8 +1464,8 @@ U0 ClassicDesk()
           last=-1;	//A third click doesn't open it again
           CDIconOpen;
         }
-      } else if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y<5+60*cdDrvN && !cdShow) {
-        n=(y-5)/60;
+      } else if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y-CDDeskY<5+60*cdDrvN && !cdShow) {
+        n=(y-CDDeskY-5)/60;
         i=cdDrvPick==n && tS-last<0.5;
         cdDrvPick=n;
         last=tS;

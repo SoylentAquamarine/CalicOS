@@ -60,10 +60,52 @@ I64 TrayLeft(I64 k,I64 right)
   return right;
 }
 
-I64 TrayAt(I64 x,I64 right)
-{//Which icon is at x, or -1
-  I64 i;
-  for (i=0;i<tray_num;i++)
-    if (TrayThere(i) && TrayLeft(i,right)<=x<TrayLeft(i,right)+TRAY_W) return i;
-  return -1;
+//================================ Taskbar: which side of the screen
+
+Bool bar_lock=FALSE;	//It can't be dragged
+U8 *bar_sides[4]={"bottom","top","left","right"};
+
+U0 BarUse()
+{
+  bar_lock=SetNum("taskbar_lock",0,0,1);
+  WinAreaSet(SetNum("taskbar",0,0,3));
 }
+
+U0 BarPic(CDC *dc,I64 x,I64 y,I64)
+{//A small screen with its taskbar
+  IcwBox(dc,x+4,y+2,56,38,BLACK);
+  IcwBox(dc,x+5,y+3,54,36,CYAN);
+  switch (desk_side) {
+    case 0: IcwBox(dc,x+5,y+32,54,7,LTGRAY); break;
+    case 1: IcwBox(dc,x+5,y+3,54,7,LTGRAY); break;
+    case 2: IcwBox(dc,x+5,y+3,12,36,LTGRAY); break;
+    case 3: IcwBox(dc,x+47,y+3,12,36,LTGRAY); break;
+  }
+}
+
+U0 BarStatus(U8 *st,I64)
+{
+  StrCpy(st,bar_sides[desk_side]);
+}
+
+U0 BarOpen(I64)
+{
+  CDoc *doc;
+  I64 choice;
+  U8 *st;
+  do {
+    st="no";
+    if (bar_lock) st="yes";
+    doc=SetMenu("Taskbar","Side of the screen  %s\nLocked in place     %s\n\n"
+	  "Or drag an empty part of it to another side.\n",bar_sides[desk_side],st);
+    DocPrint(doc,"$$MU,\"Bottom\",LE=1$$\n$$MU,\"Top\",LE=2$$\n$$MU,\"Left\",LE=3$$\n"
+	  "$$MU,\"Right\",LE=4$$\n$$MU,\"Lock it, or not\",LE=5$$\n");
+    choice=SetMenuRun(doc);
+    if (1<=choice<=4) SetNumPut("taskbar",choice-1);
+    if (choice==5) SetNumPut("taskbar_lock",!bar_lock);
+    if (choice>0) BarUse;
+  } while (choice>0);
+}
+
+BarUse;
+SettingAdd("Taskbar","Which side of the screen, lock it",&BarPic,&BarOpen,&BarStatus);

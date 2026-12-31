@@ -473,9 +473,11 @@ public U0 WinSize(I64 l,I64 r,I64 t,I64 b)
   I64 w=r-l,h=b-t,bottom=WinAreaBot-wf_bot;
   w=MaxI64(w,MinI64(w*TEXT_COLS/80,112));
   h=MaxI64(h,MinI64(h*TEXT_ROWS/60,80));
-  if (l+w>TEXT_COLS-3) l=MaxI64(1,TEXT_COLS-3-w);
-  if (t+h>bottom) t=MaxI64(wf_top,bottom-h);
-  WinHorz(l,MinI64(l+w,TEXT_COLS-2));
+  l+=WinAreaLeft;
+  t+=WinAreaTop;
+  if (l+w>WinAreaRight-2) l=MaxI64(WinAreaLeft+1,WinAreaRight-2-w);
+  if (t+h>bottom) t=MaxI64(WinAreaTop+wf_top,bottom-h);
+  WinHorz(l,MinI64(l+w,WinAreaRight-1));
   WinVert(t,MinI64(t+h,bottom));
 }
 
@@ -667,17 +669,33 @@ U0 WinFrameDraw(CTask *task)
   I64 pl,pr,pt,pb,sx,sy,w,h,c,bx,i,n,y0;
   I64 old_flags=GetRFlags;
   U8 st[STR_LEN],top[STR_LEN],tt[STR_LEN];
-  pt=task->win_top;	//Room for the frame: on screen, above the desktop's taskbar (4 rows).
+  if (desk_side>=2) {	//A taskbar at the side: beside it, not over it
+    pl=task->win_left;
+    pr=task->win_right;
+    if (desk_side==2 && pl<WinAreaLeft+1) {
+      pr=MinI64(pr+WinAreaLeft+1-pl,WinAreaRight-1);
+      pl=WinAreaLeft+1;
+    } else if (desk_side==3 && pr>WinAreaRight-1) {
+      pl=MaxI64(1,pl-(pr-(WinAreaRight-1)));
+      pr=WinAreaRight-1;
+    }
+    if (pl!=task->win_left || pr!=task->win_right) {
+      WinHorz(pl,pr,task);
+      return;	//drawn at the new place next time
+    }
+  }
+  n=WinAreaTop+wf_top;
+  pt=task->win_top;	//Room for the frame: on screen, clear of the desktop's taskbar
   pb=task->win_bottom;
-  if (pt<wf_top || pb>WinAreaBot-wf_bot) {
-    if (pt<wf_top) {
-      pb+=wf_top-pt;
-      pt=wf_top;
+  if (pt<n || pb>WinAreaBot-wf_bot) {
+    if (pt<n) {
+      pb+=n-pt;
+      pt=n;
     }
     if (pb>WinAreaBot-wf_bot) {
       pt-=pb-(WinAreaBot-wf_bot);
       pb=WinAreaBot-wf_bot;
-      if (pt<wf_top) pt=wf_top;
+      if (pt<n) pt=n;
     }
     WinVert(pt,pb,task);
     return;	//drawn at the new place next time
@@ -817,8 +835,14 @@ Bool WinFrameInside(I64 x,I64 y,CTask *task)
   return WinInside(x,y,task,FONT_WIDTH);
 }
 
+U0 WinFrameFill(CTask *task)
+{//All of the free part of the screen
+  WinHorz(WinAreaLeft+1,WinAreaRight-1,task);
+  WinVert(WinAreaTop+wf_top,WinAreaBot-wf_bot,task);
+}
+
 U0 WinFrameMax(CTask *task)
-{//Maximise, or put back. The desktop's taskbar is the bottom 4 rows.
+{//Maximise, or put back. The taskbar stays free.
   I64 i,f=-1;
   for (i=0;i<WF_MAX_N;i++)
     if (wf_max_task[i]==task) f=i;
@@ -835,10 +859,18 @@ U0 WinFrameMax(CTask *task)
     wf_max_r[f]=task->win_right;
     wf_max_t[f]=task->win_top;
     wf_max_b[f]=task->win_bottom;
-    WinHorz(1,TEXT_COLS-2,task);
-    WinVert(wf_top,WinAreaBot-wf_bot,task);
+    WinFrameFill(task);
   }
   WinToTop(task);
+}
+
+public U0 WinAreaSet(I64 side)
+{//The taskbar goes to another side of the screen. Full-size windows follow; WinFrameDraw moves
+//others only when they would cover it.
+  I64 i;
+  desk_side=side;
+  for (i=0;i<WF_MAX_N;i++)
+    if (wf_max_task[i] && TaskValidate(wf_max_task[i])) WinFrameFill(wf_max_task[i]);
 }
 
 Bool WinFrameMinimised(CTask *task)
