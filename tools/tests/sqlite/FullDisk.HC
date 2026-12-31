@@ -36,6 +36,22 @@ U0 FdFresh(Csqlite3 **db,I64 page,U8 *mode)
   Free(s);
 }
 
+U0 FdChain(U8 *name,U8 *what)
+{//The file holds as many clusters as its size needs, no more.
+  CDirEntry de;
+  CDrv *dv=Let2Drv(*name);
+  I64 c,n=0,need;
+  if (!FileFind(name,&de))
+    return;
+  Free(de.full_name);
+  need=(de.size+dv->spc*512-1)/(dv->spc*512);
+  for (c=de.clus;2<=c && c<dv->fat_limit && n<100000;c=ClusNumNext(dv,c,1))
+    n++;
+  FuCheck(n==need,what);
+  if (n!=need)
+    TOut("  %s: %d bytes, %d clusters, needs %d (%s)\n",name,de.size,n,need,what);
+}
+
 U0 FdAfter(Csqlite3 **db,I64 want,U8 *what,I64 rc)
 {//After a statement that did not fit: the error, the old data, on this connection and a new one.
   FuCheck(rc==SQLITE_FULL,what);
@@ -46,6 +62,7 @@ U0 FdAfter(Csqlite3 **db,I64 want,U8 *what,I64 rc)
   FuCheck(FuSound(*db),what);
   FuCheck(FuState(*db)==want,what);
   FuCheck(!sqlite3_close(*db),"close");
+  FdChain(FD_DB,what);
   FuCheck(!sqlite3_open(FD_DB,db),"open again");
   FuCheck(FuSound(*db),what);
   FuCheck(FuState(*db)==want,what);
@@ -77,9 +94,9 @@ U0 FdMain()
   } while (!rc && commits<100);
   TOut("filled after %d commits\n",commits-1);
   FdAfter(&db,want,"commit until full",rc);
-  //rows deleted leave room inside the file. A DELETE needs a journal first, and the clusters the
-  //failed statement took stay with the database (the kernel can't shorten a file): there may be
-  //no room for one. Then the journal in memory is the way out.
+  //rows deleted leave room inside the file. A DELETE needs a journal first, for every page it changes:
+  //a small one fits, for a large one there may be no room. Then the journal in memory is the way out.
+  FuCheck(!FuExec(db,"DELETE FROM t WHERE a=5"),"delete one row on a full disk");	//A small journal fits
   rc=FuExec(db,"DELETE FROM t WHERE a%2");
   TOut("delete on the full disk: %d\n",rc);
   FuCheck(rc==SQLITE_OK || rc==SQLITE_FULL,"delete on a full disk");
@@ -152,6 +169,8 @@ U0 FdMain()
   FuCheck(FuState(db)==want,"two: data");
   FuCheck(FuNum(db,"SELECT count(*) FROM two.u")==0,"two: rows");
   FuCheck(!sqlite3_close(db),"close");
+  FdChain(FD_DB,"two: main");
+  FdChain("E:/two.db","two: second");
 }
 
 TStart("C:/Temp/Ops.TXT");

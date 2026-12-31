@@ -405,7 +405,7 @@ Names: at most 29 letters for a database (37 for its journal), no `.Z`, and no `
 
 **What the file layer cannot do (kernel work, each a separate job; ask first):**
 
-- **A real truncate.** The kernel can free a whole chain (`FAT32FreeClus`) but has no `extern` for `FATEntry`, which would end a chain in the middle. So a shortened file keeps its clusters. Worst case: after `SQLITE_FULL` the rolled back database holds the whole disk until it is deleted (or emptied). `fsck.fat` reports "File size is ... cluster chain length is ...".
+- **A real truncate** (31 December 2026). A shortened file gives back the clusters behind its new end, with the kernel's `FAT32ShortenClus`, after its smaller size is on the disk. Until then it kept them, and a full disk stayed full.
 - **A flush for USB and ATA PIO.**
 - **One write for size and data.** FAT has no journal of its own: **nothing here is safe against a power cut**, whatever `synchronous` says. A cut while a file grows or is deleted can leave lost clusters or a damaged FAT or directory.
 - **Locks between programs.** Two programs that each load SQLite have two lists.
@@ -579,7 +579,7 @@ The output is in `src/System/Sqlite/` (65 files, 110,249 lines, 3.8 MB). It comp
   - `BTREE_SAVEPOSITION` on insert: no seek result for a table; for other trees the cursor is already on the entry.
   - `sqlite3BtreeIsEmpty` only on a cursor that is not on a row.
   - `sqlite3VdbeAllocUnpackedRecord` and `RecordUnpack` leave `default_rc` and `eqSeen` as they were.
-- **A shorter file keeps its clusters** also when auto-vacuum shrinks a database, as section 4 says for truncating.
+- **A shorter file gives back its clusters** also when auto-vacuum shrinks a database (section 4).
 - **Speed with small pages:** the cache counts pages, so 2,000 pages of 512 bytes are 1 MB and nearly every page of a large insert is written by itself.
 
 | Measured in QEMU/KVM on the ThinkStation, 30 December 2026 | 512 | 4096 (full auto-vacuum) | 65536 |
@@ -729,7 +729,7 @@ Every path of the list in `take_tests.PATHS` was taken, among them skip-scan in 
 
 **What a user will meet** (none of it a fault of the translation; the kernel's file system was not changed here):
 
-- **A full disk can stay full.** A shortened file keeps its clusters (section 4), so after `SQLITE_FULL` the database holds them, and even a DELETE gets `SQLITE_FULL` because there is no room for its journal. The way out, tested: `PRAGMA journal_mode=memory`, then delete. To repeat: `full.py full`, part 1.
+- **A full disk stayed full.** A shortened file kept its clusters. Repaired on 31 December 2026 (section 4): `full.py full` checks after each failed statement that the files hold only the clusters they need, and that deleting one row works. A large DELETE can still get `SQLITE_FULL`, because its journal needs room for every page it changes. The way out, tested: `PRAGMA journal_mode=memory`, then delete.
 - **`fsck.fat` after that** says "File size is 8192 bytes, cluster chain length is > 8192 bytes" for the file that was rolled back.
 - **A killed VM** left the FAT untidy 27 times in 100 (the two FAT copies differ, or a chain is longer than its file says). SQLite's data was whole. FAT32 has no journal; a real power cut is worse than this and was not simulated: the stops of `damage.py cut` are between SQLite's calls, not between the disk blocks of one.
 - Seen by the way: `fsck.fat` reports "Invalid '..' entry" for `/etc`, `/Logs` and `/0000Boot` in the fresh base image too.

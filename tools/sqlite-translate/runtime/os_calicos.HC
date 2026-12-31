@@ -10,9 +10,8 @@
 //    nothing left to do. USB and old IDE disks have no flush: see the limits below.
 //  - The directory entry (size, first cluster) is written as soon as the size changes, after
 //    the data. A program that is killed loses nothing it wrote.
-//  - Shortening a file keeps its clusters (only the size becomes smaller); they are used again
-//    when the file grows, and freed when it becomes empty or is deleted. A real truncate
-//    needs a kernel function that can end a cluster chain (FATEntry has no extern).
+//  - Shortening a file gives back the clusters behind its new end, after its smaller size is on
+//    the disk (FAT32ShortenClus).
 //  - Only FAT32/16/12 can be written. RedSea, exFAT, ext, HFS+, ISO and read-only disks are
 //    opened read-only.
 //  - Locks are a list in memory: they work between the connections of one loaded SQLite, not
@@ -338,7 +337,7 @@ I64 SqOsResize(CSqNode *n,U8 *buf,I64 amt,I64 pos)
 I64 SqOsTruncateTo(CSqNode *n,I64 size)
 {//If the directory entry can't be written, memory keeps what the disk has: a retry must not
  //report success while the old journal is still there.
-  I64 old_size=n->size,old_clus,old_nclus;
+  I64 old_size=n->size,old_clus,old_nclus,keep;
   if (size>n->size)
     return SqOsResize(n,NULL,0,size);
   if (size<n->size) {
@@ -356,8 +355,15 @@ I64 SqOsTruncateTo(CSqNode *n,I64 size)
       n->de.clus=old_clus;
       n->nclus=old_nclus;
     }
-    if (!size && old_clus)
-      FAT32FreeClus(n->dv,old_clus);
+    if (!size) {
+      if (old_clus)
+	FAT32FreeClus(n->dv,old_clus);
+    } else {//What is behind the new end is free again. The list first: if this fails, they are only lost
+      keep=SqOsClusters(n,size);
+      if (keep<n->nclus)
+	n->nclus=keep;
+      FAT32ShortenClus(n->dv,n->de.clus,keep);
+    }
   }
   return SQLITE_OK;
 }

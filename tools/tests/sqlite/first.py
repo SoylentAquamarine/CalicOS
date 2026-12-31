@@ -467,7 +467,7 @@ def job_text(out, cmp):
              '    n=n->next;', '  }', '  return count;', '}',
              'U0 FiOpcodes()', '{', '  I64 i;', '  for (i=0;i<256;i++)', '    if (sq_opc[i])',
              '      TOut(" %d:%d",i,sq_opc[i]);', '}',
-             '#include "C:/Temp/First"', 'sqlite3_config(9,1);', 'FiMain;',
+             'MemSet(sq_opc,0,256*8);', '#include "C:/Temp/First"', 'sqlite3_config(9,1);', 'FiMain;',
              'SqSerial("SQ-MADE %6.2f\\n",fi_made);']
     return '\n'.join(head) + '\n'
 
