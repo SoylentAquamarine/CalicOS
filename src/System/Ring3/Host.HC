@@ -27,6 +27,10 @@ class CR3Win
   U8	*cwd;		//A command line: the folder it is in
   Bool	shell,ran;	//ran: it got a line since it started
   I64	meshes;		//How many models it put into its window
+  Bool	held,		//It was allowed something in this run, even if that was taken back
+	strange,	//It took a source from outside its own folder: nothing more is allowed. See Parts.HC
+	reading;	//The person reads the text: its picture is out of the way
+  I64	loaded,part,part_end;	//Sources that came later; where the last one lies
 };
 
 U0 R3DirMk(U8 *name)
@@ -42,7 +46,7 @@ U0 R3DrawIt(CTask *task,CDC *dc)
   CR3Win *w;
   U8 *src;
   I64 x,y,x1;
-  if (p && (w=p->win) && w->dc) {
+  if (p && (w=p->win) && w->dc && !w->reading) {
     GrBlot(dc,-task->scroll_x,-task->scroll_y,w->dc);
     if (w->full)
       for (y=0;y<w->dc->height;y++) {
@@ -237,6 +241,7 @@ I64 R3Reg(CR3Proc *p,I64 path,I64 val)
   CR3Win *w=p->win;
   U8 *st,*txt,*name;
   I64 res=R3_EFAULT;
+  if (w->strange) return R3_EACCES;	//It is compiled into the program next time: a source from elsewhere could stay in it
   if (st=R3Copy(p,path,64)) {
     if (w->regs && LstMatch(st,w->regs,LMF_EXACT)>=0 && (txt=R3Copy(p,val,1000))) {
       name=R3RegFile(w->prog,st);
@@ -385,6 +390,7 @@ U8 *R3FileName(CR3Proc *p,I64 user)
 }
 
 #include "::/System/Ring3/Allow"
+#include "::/System/Ring3/Parts"
 
 I64 R3TreeSize(CDirEntry *de)
 {
@@ -814,6 +820,23 @@ Bool R3Help(CR3Proc *p,I64 user)
   return TRUE;
 }
 
+U8 *R3AskNum2(U8 *header,CTask *mem_task)
+{//In the small window
+  U8 *st,*res;
+  "%s",header;
+  st=GetStr;
+  res=StrNew(st,mem_task);
+  Free(st);
+  return res;
+}
+
+U8 *R3AskNum(U8 *header)
+{//As PopUpGetStr, but Enter ends it, as it does where the system asks for a number
+  U8 *st=MStrPrint("WinTallNew;WinTitle(\"Question\");R3AskNum2(0x%X,0x%X);",header,Fs),*res=PopUp(st,Fs);
+  Free(st);
+  return res;
+}
+
 I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
 {//Choose one of its lines
   U8 *head=R3Copy(p,header,4096),*st,*line,*end;
@@ -1049,6 +1072,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return R3Pick(p,f[3],f[2],f[1]);
     case R3S_NET:
       return R3Net(p,f[3],f[2]);
+    case R3S_PART:
+      return R3Part(p,f[3],f[2],f[1]);
     case R3S_FILE:
       return R3File(p,f[3],f[2],f[1]);
     case R3S_REG:
@@ -1092,17 +1117,25 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	  Free(title);
 	  return res;
 	case R3W_TALL:	 WinTallNew; return 0;
+	case R3W_VIEW:
+	  w->reading=TRUE;
+	  Msg(MSG_KEY_DOWN,0,SC_END);	//The end first: it is the newest
+	  res=ViewOnly;
+	  w->reading=FALSE;
+	  return res;
 	case R3W_SIZE:
 	  x=ClampI64(f[2].u16[0],0,79);
 	  y=ClampI64(f[2].u16[2],0,59);
 	  WinSize(x,ClampI64(f[2].u16[1],x,79),y,ClampI64(f[2].u16[3],y,59));
 	  return 0;
 	case R3W_ASKPOP:
+	case R3W_ASKNUM:
 	  if (!R3UserOk(p,f[1],R3_ASK_MAX,TRUE) || !(name=R3Copy(p,f[2],1000))) return R3_EFAULT;
 	  title=R3Clean(p,f[2],StrLen(name));
 	  Free(name);
 	  if (!title) return R3_EFAULT;
-	  name=PopUpGetStr(title);
+	  if (f[3]==R3W_ASKNUM) name=R3AskNum(title);
+	  else name=PopUpGetStr(title);
 	  Free(title);
 	  if (!name) return FALSE;
 	  StrUtil(name,SUF_REM_TRAILING);
@@ -1171,9 +1204,11 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
   U8 *regs=NULL;
   CCmpNote *notes=NULL;
   I64 res=R3_FAULTED;
-  Fs->cmp_keep=shell;
+  Bool more=shell || R3PartsWanted(src);	//Can sources come behind it?
+  R3TmpClean;
+  Fs->cmp_keep=more;
   if (!R3Make(src,out,&regs,&notes)) {
-    p=R3Load(bin,shell);
+    p=R3Load(bin,more);
     if (!p) "It can't start in ring 3: %s\n",src;
   }
   Del(bin,FALSE,FALSE,FALSE);
@@ -1185,7 +1220,6 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
     if (lines) w->lines=StrNew(lines);
     w->prog=R3ProgName(src);
     w->notes=notes;
-    R3Hash(w,src);
     w->gen=r3_allow_gen;
     w->nums=R3NumsFile(src);
     if (shell) {
@@ -1194,6 +1228,8 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
     } else
       w->files=R3FilesDir(src);
     w->parts=R3PartsDir(src);
+    R3PartsTake(w);
+    R3Hash(w,src);
     SettingsPush;	//However it ends, the window is as it was
     old_draw=Fs->draw_it;
     Fs->draw_it=&R3DrawIt;
@@ -1223,7 +1259,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
     R3ProcFree(p);
     Free(w);
   }
-  if (shell) {
+  if (more) {
     CmpNamesDel;
     Fs->cmp_keep=FALSE;
   }

@@ -26,13 +26,14 @@ from tools.tests import slot_vm as sv  # noqa: E402
 BUDGET = "Programs/Budget/Run"
 MODELS = "Programs/GrModels/Run"
 QUIZ = "Programs/Vocabulary/Run"
-SRC = ("System/Ring3/Host.HC", "System/Adam/AutoComplete/ACFill.HC", "System/Adam/AutoComplete/ACTask.HC")
+SRC = (*(f"System/Ring3/{f.name}" for f in sorted((ROOT / "src/System/Ring3").glob("*.HC"))),
+       "System/Kernel/KernelA.HH", "System/Adam/AutoComplete/ACFill.HC", "System/Adam/AutoComplete/ACTask.HC")
 PORTS = (BUDGET, MODELS, QUIZ)
 HOOK = b"    //USB hot-plug"
 KEYS = ("spc", "right", "up", "spc")
 FIRST = {"X-Caliber/Run": ("esc",), "Wenceslas": ("esc",)*3,  # Messages, before it starts
          "Programs/TimeClock/Run": ("i", "a", "esc", "o", "esc"),
-         "ToTheFront/Run": ("ret",)*3 + ("esc",)}  # Seed, two players, the rules
+         "ToTheFront/Run": ("ret", "wait", "ret", "wait", "ret", "wait", "esc")}  # Seed, two players, the rules
 MOUSE = {"X-Caliber/Run": ((268, 150), "SpaceWalk is lit: a click on its panel")}
 MAKE = b"    res=Cmp(prj,,to);"
 MAKE_MAP = b'    res=Cmp(prj,"::/Home/R3MAP",to);'
@@ -170,8 +171,11 @@ def play(image, out, name, ring0, src):
 
     def press(*keys):
         for key in keys:
-            say("sendkey " + key)
-            wait(.5)
+            if key == "wait":  # For a player that is compiled
+                wait(2)
+            else:
+                say("sendkey " + key)
+                wait(.5)
 
     shots = []
     restarted = False

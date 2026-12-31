@@ -176,6 +176,13 @@ I64 R3Peek(CDC *dc=GR_DC,I64 x,I64 y)
   return c;
 }
 
+#include "::/System/Adam/Gr/ProgressBars"
+U0 ProgressBarsRst(U8 *path=NULL)
+{//None any more
+  no_warn path;
+  MemSet(sys_progresses,0,sizeof(sys_progresses));
+}
+
 Bool r3_in_picture=FALSE;
 I64 r3_text_empty=-1;	//What an empty cell of gr.text_base is; -1: not filled yet
 U0 R3TextBase(CDC *dc,I64 empty)
@@ -224,6 +231,9 @@ U0 R3Picture(Bool nowait)
       for (x=0;x<w;x++,src++,dst++)
 	if (*src!=TRANSPARENT) *dst=*src;
     }
+    dc=DCAlias(gr.dc2,adam_task);
+    DrawProgressBars(dc);
+    DCDel(dc);
     if (head->next!=head) {//Its controls lie over everything
       dc=DCAlias(gr.dc2,adam_task);
       for (c=head->next;c!=head;c=c->next)
@@ -282,8 +292,10 @@ I64 FlushMsgs(CTask *task=NULL)
   return n;
 }
 
+CScrnCastGlbls scrncast;	//Only ona, its note that sounds: some wait for the end of it
 U0 Snd(I8 ona=0)
 {
+  scrncast.ona=ona;
   R3Sys(R3S_SND,ona);
 }
 U0 Beep(I8 ona=62,Bool busy=FALSE)

@@ -367,50 +367,48 @@ U0 CleanUp()
   QueDel(&indirect_head,TRUE);
 }
 
+U8 *PlayerNames(U8 *old,U8 *dir,U8 *names)
+{//One a line, with the folder in front
+  U8 *st,*end,*res=old,*tmp;
+  for (st=names;*st;st=end) {
+    for (end=st;*end && *end!='\n';end++);
+    if (*end) *end++=0;
+    tmp=MStrPrint("%s%s%s\n",res,dir,st);
+    Free(res);
+    res=tmp;
+  }
+  return res;
+}
+
 U0 PlayerPick(U8 *dirname,I64 player)
 {
-  I64 i=0;
-  U8 *st;
-  CDirEntry *tmpde,*tmpde1,*tmpde2;
-  CDoc *doc=DocNew;
-  Bool *old_silent=Silent;
-  st=MStrPrint("%s/*.HC*",dirname);
-  tmpde=FilesFind(st);
-  Free(st);
-  tmpde2=FilesFind("~/ToTheFront/*.HC*");
-  tmpde1=tmpde;
-  Silent(old_silent);
-
-  DocPrint(doc,"Player %d Type\n\n$$LTBLUE$$",player+1);
-  while (tmpde1) {
-    if (!(i++&3))
-      DocPrint(doc,"\n");
-    st=StrNew(tmpde1->name);
-    FileExtRem(st);
-    tmpde1->user_data=DocPrint(doc,"$$MU-UL,\"%-10ts\",LE=%d$$ ",st,tmpde1);
+  I64 i;
+  U8 *st,*names,*files,*head=MStrPrint("Player %d Type\n\n",player+1);
+  Bool okay;
+  names=PartNames(dirname);
+  files=MStrPrint("%s/",dirname);
+  files=PlayerNames(StrNew(""),files,names);
+  names=PlayerNames(PlayerNames(StrNew(""),"",PartNames(dirname)),"",PartNames("~/ToTheFront"));
+  files=PlayerNames(files,"~/ToTheFront/",PartNames("~/ToTheFront"));
+  do {
+    while ((i=R3Pick(head,"Create your own AI in ~/ToTheFront.\n\n",names))<0);
+    for (st=files;i;st++)
+      if (*st=='\n') i--;
+    st=StrNew(st);
+    *StrFirstOcc(st,"\n")=0;
+    if (okay=PartLoad(st)) {
+      player_indirect[player]=PartFun("PlayerIndirect");
+      player_move[player]=PartFun("PlayerMove");
+      player_direct[player]=PartFun("PlayerDirect");
+      if (!player_indirect[player] || !player_move[player] || !player_direct[player]) okay=FALSE;
+    }
+    if (!okay) PopUpOk("This player can't be used. The window behind this one says why, if it couldn't be compiled.\n"
+	  "A player needs PlayerIndirect, PlayerMove and PlayerDirect.\n");
     Free(st);
-    tmpde1=tmpde1->next;
-  }
-  tmpde1=tmpde2;
-  while (tmpde1) {
-    if (!(i++&3))
-      DocPrint(doc,"\n");
-    st=StrNew(tmpde1->name);
-    FileExtRem(st);
-    tmpde1->user_data=DocPrint(doc,"$$MU-UL,\"%-10ts\",LE=%d$$ ",st,tmpde1);
-    Free(st);
-    tmpde1=tmpde1->next;
-  }
-  DocPrint(doc,"\n\n\n$$FG$$Create your own AI in ~/ToTheFront.");
-  while ((tmpde1=PopUpMenu(doc))<=0);
-  ExeFile(tmpde1->full_name);
-  DocDel(doc);
-  DirTreeDel(tmpde);
-  DirTreeDel(tmpde2);
-  ExePrint("player_indirect[%d]=&PlayerIndirect;"
-	"player_move[%d]=&PlayerMove;"
-	"player_direct[%d]=&PlayerDirect;",
-	player,player,player);
+  } while (!okay);
+  Free(names);
+  Free(files);
+  Free(head);
 }
         L         ÿÿÿÿüÿÿÿ          úÿÿÿ      üÿÿÿúÿÿÿþÿÿÿ   
            øÿÿÿ              üÿÿÿüÿÿÿ          

@@ -42,7 +42,7 @@ What any ring 3 program may do, with a person who types in the place of a source
    a line, open the page or the source. The system reads these two itself (`R3HelpLine` in `Host.HC`): a program can't open them.
    For a name that only the system has, `Man` says so. Tested in QEMU (`tools/tests/shell_vm.py`)
 5. [ ] Reading folders and files (works: `Dir`, `Cd`, `Type`, `FileRead`), then changing them. Never `etc`, `ssh` or `Keys.…`, on any drive: keys and passwords are there. `Copy`, `Move` and `Del` work for one file at a time: the system asks each time, with whole paths, No first. It never asks, and refuses, for the system's folders, `C:/Home` itself, `C:/Programs`, `C:/Games` and other programs' data. `FileWrite` only in `~/Ring3/Files/CommandLine` so far
-6. [ ] The compiler for programs that compile while they run (To The Front): the same modules
+6. [x] The compiler for programs that compile while they run (To The Front): the same modules ([how](README.md#more-sources-while-it-runs))
 7. [ ] Attack it
 
 ## Found out
