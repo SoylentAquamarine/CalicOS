@@ -476,8 +476,8 @@ U8 *pmSub[24]={
 U8 *pmPath[24]={
   "Welcome","HelpIndex","DemoIndex","::/Programs","~","",
   "::/Programs/Examples/Graphics","::/Programs/Examples/Snd","::/Programs/Examples/DolDoc","::/Programs/Examples/Lectures","::/Games","::/Programs/Examples",
-  "Games/Titanium/Run","Games/BlackDiamond","Games/FlapBat",
-  "Games/Varoom","Games/FlatTops","Games/BomberGolf",
+  "::/Games/Titanium/Run","::/Games/BlackDiamond.HC","::/Games/FlapBat.HC",
+  "::/Games/Varoom.HC","::/Games/FlatTops.HC","::/Games/BomberGolf.HC",
   "::/System/Kernel","::/System/Compiler","::/System/Adam","::/Programs/Examples/Asm","::/Programs/Examples/MultiCore","::/StartOS.HC"};
 U8 pmIcon[24]={4,4,4,1,1,6,1,3,4,4,2,1,2,2,2,2,2,2,1,1,1,0,0,4};
 
@@ -551,10 +551,12 @@ U0 PMRun()
     t=User;
     TaskMsg(t,0,MSG_KEY_DOWN,CH_CTRLM,0x43200000432,0);
   } else if (pmTab==2) {
+    c=ProgStart(p);	//In ring 3, if it can
     try
-      User("#include \"::/%s\";Exit;\n",p);
+      User("%sExit;\n",c);
     catch
       CDErr(p);
+    Free(c);
   } else {
     if (k<3)
       c=MStrPrint("Type(\"::/System/Help/%s.DD\");DocTop;View",p);

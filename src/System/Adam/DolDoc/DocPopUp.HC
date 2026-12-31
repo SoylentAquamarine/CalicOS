@@ -281,6 +281,25 @@ public I64 AdamFile(U8 *filename,Bool warn_ext=TRUE)
   return res;
 }
 
+public Bool ProgWalled(U8 *filename)
+{//Does this program run in ring 3, behind walls? The games that are one file in C:/Games do. The
+//others still need parts of the system that a program there doesn't have.
+  U8 *abs=FileNameAbs(filename),*st=abs+9;
+  Bool res=FALSE;
+  if (!StrNICmp(abs,"C:/Games/",9) && !StrOcc(st,'/')) {
+    if (IsDotZ(st)) st[StrLen(st)-2]=0;
+    if ((st=StrLastOcc(st,".")) && !StrICmp(st,".HC")) res=TRUE;
+  }
+  Free(abs);
+  return res;
+}
+
+public U8 *ProgStart(U8 *filename)
+{//The command that runs a program, where it belongs. Free it.
+  if (ProgWalled(filename)) return MStrPrint("R3App(\"%s\");",filename);
+  return MStrPrint("#include \"%s\";",filename);
+}
+
 public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
 	CTask *parent=NULL,CTask **_pu_task=NULL)
 {//$LK,"ExeFile2",A="MN:ExeFile2"$() in $LK,"PopUp",A="MN:PopUp"$ task. Cont as User.
@@ -293,7 +312,10 @@ public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
 	!PopUpCancelOk(ST_WARN_ST "Not .HC File\n\n"))
     okay=FALSE;
   if (okay) {
-    st=MStrPrint(
+    if (ProgWalled(filename))
+      st=MStrPrint("\"$$$$WW+H,1$$$$\";R3App(\"%s\");UserTaskCont;",name);
+    else
+      st=MStrPrint(
 	  "\"$$$$WW+H,1$$$$\";In(\"ExeFile2(\\\"%s\\\",CCF_CMD_LINE);\\n\");"
 	  "UserTaskCont;",
 	  name2);
