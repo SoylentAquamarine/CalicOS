@@ -106,13 +106,13 @@ Bool LexDollar(CCmpCtrl *cc,CDoc *doc,CDocEntry *doc_e)
 }
 
 U8 *LexPromptLine(CCmpCtrl *cc)
-{//Only the base prompt asks for input. A continuation still belongs to the
- //statement being compiled. Adam supplies the optional command after startup.
+{//A command starts here if nothing is open: the last statement ended, or there was none. A line
+//that goes on with a statement or is in a function belongs to that. Adam supplies BinCommand.
   U8 *line=CmdLinePmt,*cmd;
   U8 *(*rewrite)(U8 *line,Bool remote);
   CHashFun *f;
-  if (!cc->pmt_line && !cc->htc.fun && !(cc->flags&CCF_EXE_BLK) &&
-      !IsDbgMode && StrMatch("Del",line)) {
+  if ((!cc->pmt_line || cc->token==';' || cc->token=='}') && !cc->htc.fun &&
+      !(cc->flags&CCF_EXE_BLK) && !IsDbgMode && StrMatch("Del",line)) {
     f=HashFind("BinCommand",Fs->hash_table,HTT_FUN);
     if (f && !Bt(&f->flags,Cf_EXTERN) && (rewrite=f->exe_addr) &&
 	(cmd=(*rewrite)(line,FALSE))) {
