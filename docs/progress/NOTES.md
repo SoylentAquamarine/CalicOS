@@ -5,7 +5,7 @@ Steve also talks about CalicOS with Claude in another chat, by voice: the **plan
 **For the overseeing Claude Code session on the ThinkStation:**
 
 - Look with `tools/notes.sh`. It prints the open notes when there is something new, and nothing otherwise, so it costs next to nothing
-- `tools/notes.sh --wait` looks every 90 seconds and stops as soon as there is something new. Run it in the background; when it ends, read what it printed and start it again
+- **No timer.** Don't run `tools/notes.sh --wait` in the background any more (Steve, 30 December 2026)
 - Look at least when you start, and each time you finish a step
 - Take a note up when the step in hand is done, unless it says **now**
 - When a note is done, or can't be done, move it to **Done** with the time and one line. Questions back go there too: the planning chat reads this file when Steve asks. The details go in the usual progress file
@@ -15,6 +15,16 @@ Steve also talks about CalicOS with Claude in another chat, by voice: the **plan
 Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
+
+**23. Now: turn off the 90-second timer.** *Steve's own words, 30 Dec 23:06, asked for you by name:* "Can you tell Claude Code to turn off that 90-second timer?" He sees it going by and doesn't want it.
+- Stop the `tools/notes.sh --wait` that runs in the background, and don't start it again
+- Keep looking once with `tools/notes.sh` when you start and each time you finish a step. `AGENTS.md` and the rules above say so now
+- Only this timer. Leave everything else that runs alone
+
+**22. Two USB sticks at once.** *Found by the planning chat, 31 Dec, in QEMU.* Low priority, nothing is broken for Steve today. The new [cartridge readers](../../hardware/cartridge-readers/README.md) act as a USB stick, and two things showed:
+- CalicOS keeps one USB disk (`usb_stor` in `DskUsb.HC`). Started from a stick, it never shows a second one
+- An image made for a stick, started from an inside drive with another FAT32 stick plugged in, takes that stick as C and stops at "File not found: System". Better: only take a stick as C if it has a `System` folder
+- The readers themselves need nothing from you: they are drawings, and nobody has built one
 
 **15. Now: update the MacBook and restart it.** *Steve's own words, 30 Dec 19:46, asked for you by name:* "The MacBook, the mouse is still frozen. Can you ask Claude Code to please update the MacBook and reboot it?" This is the answer MAIN.md was waiting for.
 - It covers today's main on the MacBook's own disk, and one restart. Only the MacBook, not the HP
@@ -42,6 +52,7 @@ Everyone can read this file. No passwords, keys, or private things.
 **11. The music player grew.** *Steve, 30 Dec 18:15: "make it interesting from day one."* MP3 files, visualizers, and screen savers that share the same drawing code. Plan in [MUSIC-PLAYER.md](../MUSIC-PLAYER.md). It replaces the first part of note 9. The name isn't chosen yet.
 
 **9. Three new programs on the roadmap.** *Chosen by Steve, 30 Dec 18:08:* a music player, screen savers, and chat over IRC, in that order. Plan in [ROADMAP.md, Fun from the first minute](../../ROADMAP.md#fun-from-the-first-minute). No hurry: a good side job when an agent is free, after the desktop notes.
+- **Changed by Steve, 30 Dec, late evening:** the IRC client should look like its own program, not like a part of the operating system. The tabs stay
 
 **7. No CalicOS Tools at start-up.** *Steve, 30 Dec 17:51, for the second time:* he sees a window open that says CalicOS Tools when the computer starts, and wants a blank desktop.
 - *State:* In main (18:44), done in QEMU; to be checked on the HP and the MacBook after their next update.
