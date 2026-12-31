@@ -45,6 +45,16 @@ LINES = [
     ('#include "::/Home/G";', ""),
     ('for (a=0;a<3;a++) "%d,",a; "\\n";', "0,1,2,"),
     ('I64 big[10000]; big[9999]=5; "fourteenth %d\\n",big[9999]+big[0];', "fourteenth 5"),
+    ('2+3;', "ans=0x00000005=5"),
+    ('ans*2;', "=10"),
+    ('2.5*3;', "ansf="),
+    ('Twice(4);', "=800"),
+    ('*(0x1000)(I64 *)=1;', "Stopped: fault 14"),
+    ('"after a fault %d %s\\n",a,st;', "after a fault 3 kept"),
+    ('DocSave(NULL);', "Not there for programs in ring 3 yet: DocSave"),
+    ('"after a missing one %d\\n",a;', "after a missing one 3"),
+    ("throw('Two');", "Stopped: 'Two'"),
+    ('I64 Deep(I64 n) {return Deep(n+1)+1;} Deep(0);', "Stopped: fault"),
     ('"last %d\\n",a;', "last 3"),
 ]
 GUEST = r'''
@@ -58,6 +68,20 @@ U0 ShGo()
   k=cnts.jiffies-t0;
   b=DocSave(DocPut,&z);
   FileWrite("::/Home/OUT.TXT",b,z);
+  DocClear;
+  WinToTop(Fs);	//Keys go to the window in front
+  Sleep(500);
+  FileWrite("::/Home/STOP.TXT","x",1);
+  R3Shell("I64 z=5;\nwhile (TRUE);\n\"after a stop %d\\n\",z;");
+  b=DocSave(DocPut,&z);
+  FileWrite("::/Home/STOP2.TXT",b,z);
+  DocClear;
+  WinToTop(Fs);	//Keys go to the window in front
+  Sleep(500);
+  FileWrite("::/Home/TYPE.TXT","x",1);
+  R3Shell;
+  b=DocSave(DocPut,&z);
+  FileWrite("::/Home/TYPE2.TXT",b,z);
   t0=cnts.jiffies;
   R3Shell("I64 q;");
   t=MStrPrint("result %d, %d lines in %d ms, one in %d ms\n",r,NN,k*1000/JIFFY_FREQ,(cnts.jiffies-t0)*1000/JIFFY_FREQ);
@@ -96,8 +120,20 @@ def main():
         vm.stdin.write(text.encode() + b"\n")
         vm.stdin.flush()
     try:
-        end = time.time() + 90
+        end, typed = time.time() + 90, False
         while time.time() < end and not get("END"):
+            if get("STOP") and not get("STOP2"):
+                time.sleep(1.5)
+                say_vm("sendkey ctrl-alt-c")
+            if get("TYPE") and not typed:
+                typed = True
+                time.sleep(1.5)
+                for key in "i shift-8 6 semicolon ret 5 shift-8 5 semicolon ret".split()[5:] + ["e", "x", "i", "t", "ret"]:
+                    say_vm("sendkey " + key)
+                    time.sleep(.25)
+                    if key == "ret":
+                        time.sleep(1)
+                        say_vm(f"screendump {folder}/typed.ppm")
             for _ in range(2):  # QEMU on this PC misses finished disk reads unless it is spoken to
                 say_vm("info status")
                 time.sleep(.25)
@@ -118,6 +154,9 @@ def main():
     for line, want in LINES:
         if want:
             say(want in plain, f"{line}  ->  {want}")
+    say("after a stop 5" in get("STOP2"), "Ctrl-Alt-C ends an endless line, not the command line")
+    say("=25" in get("TYPE2"), "typed on the keyboard: 5*5;")
+    say("not found" not in plain + get("TYPE2"), "nothing is missing on a fresh system")
     say(not get("RAN"), "#exe doesn't run")
     say("only include sources in its own folder" in plain, "no source from elsewhere")
     print(f"{failed} failed" if failed else "all passed")
