@@ -935,6 +935,8 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
 }
 public I64 R3Shell(U8 *lines=NULL)
 {//A command line in ring 3, until "exit". With lines: runs those, one after another
+  R3DirMk("~/Ring3");
+  R3DirMk("~/Ring3/Files");	//Its #includes are looked for there
   return R3App("::/System/Ring3/ShellLoop.HC",TRUE,lines);
 }
 ;

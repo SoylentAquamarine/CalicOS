@@ -69,11 +69,15 @@ U0 ShGo()
   b=DocSave(DocPut,&z);
   FileWrite("::/Home/OUT.TXT",b,z);
   DocClear;
+  WinToTop(Fs);	//Keys go to the window in front
+  Sleep(500);
   FileWrite("::/Home/STOP.TXT","x",1);
   R3Shell("I64 z=5;\nwhile (TRUE);\n\"after a stop %d\\n\",z;");
   b=DocSave(DocPut,&z);
   FileWrite("::/Home/STOP2.TXT",b,z);
   DocClear;
+  WinToTop(Fs);	//Keys go to the window in front
+  Sleep(500);
   FileWrite("::/Home/TYPE.TXT","x",1);
   R3Shell;
   b=DocSave(DocPut,&z);
@@ -152,6 +156,7 @@ def main():
             say(want in plain, f"{line}  ->  {want}")
     say("after a stop 5" in get("STOP2"), "Ctrl-Alt-C ends an endless line, not the command line")
     say("=25" in get("TYPE2"), "typed on the keyboard: 5*5;")
+    say("not found" not in plain + get("TYPE2"), "nothing is missing on a fresh system")
     say(not get("RAN"), "#exe doesn't run")
     say("only include sources in its own folder" in plain, "no source from elsewhere")
     print(f"{failed} failed" if failed else "all passed")
