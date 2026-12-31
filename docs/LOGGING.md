@@ -1,6 +1,6 @@
 # Logging
 
-**State: approved by Steve, 31 December 2026, 15:45, with all five suggestions. Not built yet.** Roadmap item 9c.
+**State: approved by Steve, 31 December 2026, 15:45, with all five suggestions. Steps 0 to 3 are built and tested in QEMU, see [As built](#as-built). Not on the HP or the MacBook yet.** Roadmap item 9c.
 
 **In short.** Every part of CalicOS writes its messages with one function into memory. One background task writes them to eight text files in `C:/System/Logs`. Errors are on the disk within about a second, the rest within half a minute. The files have fixed limits. What a person types never goes in.
 
@@ -218,6 +218,27 @@ A week of running, on the HP in debug, comes before it counts as finished.
 **Order inside step 8,** the ones that hide most first: exceptions and compile errors (`AdamLog`, `AdamErr`), NVMe and SATA, ring 3 crashes, SSH, firewall and intrusion alerts, updates, network, the start-up log with its list of devices, then what is left. Each old message gets a part and a level when it moves. Until then `SysLog` counts as part `kernel`, level `detail`, `UsbLog` as `usb`.
 
 **`BootLog.TXT` goes last,** because the menu, the help and our own tests read it. `UpdateNet.TXT` and `UpdateTry.TXT` aren't logs but notes that the updater needs. They move to `C:/Boot` with the root of C, and both places are understood for one version.
+
+## As built
+
+*31 December 2026. The kernel's part is `Kernel/Log.HC`, the files `StartUp/LogFiles.HC`, reading `StartUp/LogShow.HC`, the test `tools/tests/log_vm.py`.*
+
+| Step | State | What was seen in QEMU |
+|---|---|---|
+| 0 | Done | `log_vm typed`: a word typed in a terminal is in no file of `C:/Logs` and not in the log's memory. `log_vm early`: the same for an answer typed while the system still starts |
+| 1 | Done | `log_vm memory` |
+| 2 | Done | `log_vm show` |
+| 3 | Done | `log_vm files` and `log_vm cut` |
+
+**Where it is simpler than the design, or different:**
+
+- **The start-up text ends with the first key.** It is recorded only until a person presses a key that a program could get. Before, an answer to a question during the start could have been recorded together with the text around it. Pressing a key to watch the start doesn't count, that key goes to no program
+- **`LogText` instead of `LogRead`.** `LogText("usb 1h")` gives the lines as one text. The Console window uses `SysLogSince`, which existed already: the lines after number N
+- **The hourly limit.** A file takes at most four times its size limit in an hour, then the rest is only counted. Errors and warnings may use one limit more, so a part that never stops can't hide them. The design had no such limit. Without it a fault that never stops would write all day
+- **One write can be 32 KB.** The size is looked at before each write, so a file never gets larger than its limit
+- **Free space** is counted, but the count stops early: at 64 MB or 5 percent. Counting everything would take too long on a large disk
+- **`C:/etc/Log.TXT` is made only when somebody changes the setting.** Without it a computer is quiet. The HP and the MacBook need one with the line `all debug`
+- **Switching off with the Start menu** isn't seen as a clean stop yet. `SDDo` in `Desktop/Classic.HC` must call `LogStop;` first. A restart is seen. Until then the next start says, wrongly, that it wasn't a clean stop, and the last half minute of notes can be missing
 
 ## Questions for Steve
 

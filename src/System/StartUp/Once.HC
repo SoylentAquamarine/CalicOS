@@ -23,7 +23,7 @@ Adam("public extern U0 UsbRep();public extern U0 NVKRep();"
 //name that is in no header, those that are can no longer be found this way.
 if (HashFind("LogFold",adam_task->hash_table,HTT_EXPORT_SYS_SYM))
   try
-    Adam("#include \"::/System/StartUp/LogFiles\";");
+    Adam("#include \"::/System/StartUp/LogFiles\";#include \"::/System/StartUp/LogShow\";");
   catch
     PutExcept;
 
