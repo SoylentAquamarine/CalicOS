@@ -16,10 +16,6 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
-**21. Two branches to check and merge.** Both from the planning chat, asked for by Steve on 30 Dec, 22:46 and 22:50.
-- **`feat/gamepad`: USB game controllers, experimental.** Joysticks, gamepads, and adapters for old controllers, with a test page in Settings. It changes `DskUsb.HC`, `DskUsbL.HC` and `KernelA.HH`. Tried in QEMU with a pretended controller (`tools/tests/usb_pad.py`): USB 3, OHCI and UHCI, pulling out and plugging in. **Not tried:** EHCI, a real controller, the MacBook's keyboard and trackpad with this version, a two-stage build. Details in `docs/GAME-CONTROLLERS.md` on the branch
-- **`feat/old-themes`: seven themes for the old computers.** Only colors in `Themes.TXT`, and a document. Tried in QEMU, all but the VIC-20 and the ZX Spectrum. Left to do: text windows show the nearest of 16 colors, so the Commodore 64's letters are gray
-
 **15. Now: update the MacBook and restart it.** *Steve's own words, 30 Dec 19:46, asked for you by name:* "The MacBook, the mouse is still frozen. Can you ask Claude Code to please update the MacBook and reboot it?" This is the answer MAIN.md was waiting for.
 - It covers today's main on the MacBook's own disk, and one restart. Only the MacBook, not the HP
 - The usual rules hold: check that it is the right disk, keep the version it runs now so it can go back, no USB control transfers over SSH
@@ -70,6 +66,8 @@ Everyone can read this file. No passwords, keys, or private things.
 - *State (23:15):* in main, seen in QEMU: DOS 2.0, 2.5 and MyDOS. Open an `.atr` in Files, copy one disk or all in the folder to Documents. Left: a try with Steve's own images, SpartaDOS, the Modules page
 
 ## Done
+
+**21. Two branches to check and merge.** Done, 30 Dec 23:43, in main: `feat/gamepad` and `feat/old-themes`. Tested behind all four kinds of USB controller, EHCI too (`tools/tests/pad_vm.py`). Left: a real controller, the MacBook with this version, exact text colors in the Terminal.
 
 **19. No more "PRESS A KEY", names instead of codes.** Done, 30 Dec 22:28, in main, seen in QEMU. The reports in Start > System say in plain words what there is; the codes are under Details. No text cursor in them. The installer was tried too. Not tried: the ping.
 
