@@ -222,18 +222,20 @@ extern Bool WTKey(I64 sc);
 U0 WinKeys()
 {//Route each event in order. A GUI release can change who gets the next key.
   I64 sc,code;
-  Bool top;
+  Bool top,done;	//No continue: the compiler that starts a build is older than that
   while (FifoI64Rem(kbd.scan_code_fifo,&sc)) {
-    top=FALSE;
+    top=done=FALSE;
     if (wmTopKeys && TaskValidate(wmTopTask)) {
       top=(*wmTopKeys)(sc&SCF_GUI_TAP!=0);
-      if (sc.u8[0]==SC_GUI) continue;
+      if (sc.u8[0]==SC_GUI) done=TRUE;
       //Space alone is also a Start shortcut on the desktop.
       if (sc&SCF_GUI_HELD && (top || sys_focus_task==wmTopTask) &&
-          ScanCode2Char(sc)==CH_SPACE) continue;
+          ScanCode2Char(sc)==CH_SPACE) done=TRUE;
     }
     sc&=~(SCF_GUI_TAP|SCF_GUI_HELD);
-    if (top) {
+    if (done)
+      top=FALSE;
+    else if (top) {
       if (!(sc&SCF_KEY_UP))
         TaskMsg(wmTopTask,0,MSG_KEY_DOWN,ScanCode2Char(sc),sc,0);
     } else if (!WFHelpKey(sc) && !WTKey(sc)) {
