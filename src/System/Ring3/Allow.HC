@@ -36,19 +36,79 @@ U8 *R3Plain(U8 *st,I64 max)
   return res;
 }
 
+Bool R3PathOk(U8 *s)
+{//As R3NameOk, but with every letter a file can have. No ~: FAT has a short name with one for long names
+  U8 *s1;
+  for (s1=s;*s1;s1++) {
+    if (*s1!='/' && (*s1=='~' || !Bt(char_bmp_filename,*s1))) return FALSE;
+    if (*s1=='.' && (s1==s || s1[-1]=='/')) return FALSE;
+    if (*s1=='/' && (s1==s || s1[1]=='/')) return FALSE;
+    if ((*s1==' ' || *s1=='.') && (!s1[1] || s1[1]=='/')) return FALSE;	//FAT drops these: "Ring3." is Ring3
+  }
+  return TRUE;
+}
+
+Bool R3FolderOk(U8 *abs)
+{//May a program ask for this one at all? Not a whole drive, not what the system or another CalicOS keeps,
+//not C:/Home itself: files right in there run in ring 0 at the start. FAT tells no A from a
+  U8 *st=abs+3,*end;
+  I64 n;
+  if (StrLen(abs)<4 || abs[1]!=':' || abs[2]!='/' || !R3PathOk(st)) return FALSE;
+  end=StrFirstOcc(st,"/");
+  n=StrLen(st);
+  if (end) n=end-st;
+  if (n==4 && !StrNICmp(st,"Home",4)) {
+    if (!end) return FALSE;
+    st=end+1;
+    if (!StrNICmp(st,"Ring3",5) && (!st[5] || st[5]=='/')) return FALSE;
+    return *st!=0;
+  }
+  if (!StrNICmp(abs,"C:",2)) return FALSE;	//Everything else on C is the system's
+  if (n==6 && !StrNICmp(st,"System",6) || n==3 && (!StrNICmp(st,"etc",3) || !StrNICmp(st,"EFI",3)) ||
+	n==4 && (!StrNICmp(st,"Boot",4) || !StrNICmp(st,"Logs",4)) || n>=6 && !StrNICmp(st,"Backup",6)) return FALSE;
+  return TRUE;
+}
+
+U8 *R3FolderAbs(U8 *st)
+{//~/Music as C:/Home/Music. Works on the text alone, so nothing on the disk can change it. NULL if it isn't fit
+  U8 *res;
+  I64 n;
+  if (!StrNCmp(st,"~/",2)) res=MStrPrint("C:/Home/%s",st+2);
+  else if (!StrNCmp(st,"::/",3)) res=MStrPrint("C:/%s",st+3);
+  else if (('A'<=*st<='Z' || 'a'<=*st<='z') && st[1]==':' && st[2]=='/') res=StrNew(st);
+  else return NULL;
+  if ('a'<=*res<='z') *res-=0x20;
+  n=StrLen(res);
+  if (n>3 && res[n-1]=='/') res[n-1]=0;
+  if (StrLen(res)<=R3F_NAME_MAX && R3FolderOk(res)) return res;
+  Free(res);
+  return NULL;
+}
+
+U8 *R3Exact(U8 *st)
+{//Every letter as it is, for print with %Q: a folder must look like what it is. Free it
+  U8 *res=StrNew(st),*s;
+  for (s=res;*s;s++)
+    if (*s<' ' || *s==127) *s='?';
+  return res;
+}
+
 I64 R3AskPerson(CR3Win *w,U8 *what,U8 *why)
 {//0 no, 1 this time, 2 always
   U8 *name=R3Plain(w->prog,40),*reason=R3Plain(why,100),*thing;
   CDoc *doc;
-  I64 res,t0;
+  I64 res=0,t0;
   Bool again;
   do {
     doc=DocNew;
     doc->flags|=DOCF_ESC_CANCELS;
     StrCpy(doc->filename.name,"Permission");
     if (!StrNCmp(what,"read ",5)) {
-      thing=R3Plain(what+5,60);
-      DocPrint(doc,"\n $$RED$$%s$$FG$$ wants to read your folder\n $$RED$$%s$$FG$$\n and the folders in it.\n\n It says: %s\n\n",name,thing,reason);
+      if (!(thing=R3FolderAbs(what+5))) {
+	DocDel(doc);
+	break;		//Not fit: a no
+      }
+      DocPrint(doc,"\n $$RED$$%s$$FG$$ wants to read your folder\n $$RED$$%Q$$FG$$\n and the folders in it.\n\n It says: %s\n\n",name,thing,reason);
       Free(thing);
     } else
       DocPrint(doc,"\n $$RED$$%s$$FG$$ wants to use the $$RED$$%s$$FG$$.\n\n It says: %s\n\n",name,what,reason);
@@ -122,11 +182,13 @@ Bool R3May(CR3Proc *p,CCmpNote *n)
   I64 res;
   if (!n) return FALSE;			//Its source doesn't say so
   if (n->okay) return TRUE;
+  if (n->no) return FALSE;
   if (!R3AllowGet(w,n->name)) {
     if (w->noes>=R3_NOES_MAX || Fs!=sys_focus_task) return FALSE;	//Nobody there to ask
     res=R3AskPerson(w,n->name,n->text);
     if (!res) {
       w->noes++;
+      if (!StrNCmp(n->name,"read ",5)) n->no=TRUE;	//It would ask again for every file
       return FALSE;
     }
     if (res==2) R3AllowPut(w,n->name);
@@ -136,54 +198,6 @@ Bool R3May(CR3Proc *p,CCmpNote *n)
 }
 
 //================================ A person's folders, to read
-Bool R3PathOk(U8 *s)
-{//As R3NameOk, but with every letter a file can have. No ~: FAT has a short name with one for long names
-  U8 *s1;
-  for (s1=s;*s1;s1++) {
-    if (*s1!='/' && (*s1=='~' || !Bt(char_bmp_filename,*s1))) return FALSE;
-    if (*s1=='.' && (s1==s || s1[-1]=='/')) return FALSE;
-    if (*s1=='/' && (s1==s || s1[1]=='/')) return FALSE;
-  }
-  return TRUE;
-}
-
-Bool R3FolderOk(U8 *abs)
-{//May a program ask for this one at all? Not a whole drive, not what the system or another CalicOS keeps,
-//not C:/Home itself: files right in there run in ring 0 at the start. FAT tells no A from a
-  U8 *st=abs+3,*end;
-  I64 n;
-  if (StrLen(abs)<4 || abs[1]!=':' || abs[2]!='/' || !R3PathOk(st)) return FALSE;
-  end=StrFirstOcc(st,"/");
-  n=StrLen(st);
-  if (end) n=end-st;
-  if (n==4 && !StrNICmp(st,"Home",4)) {
-    if (!end) return FALSE;
-    st=end+1;
-    if (!StrNICmp(st,"Ring3",5) && (!st[5] || st[5]=='/')) return FALSE;
-    return *st!=0;
-  }
-  if (!StrNICmp(abs,"C:",2)) return FALSE;	//Everything else on C is the system's
-  if (n==6 && !StrNICmp(st,"System",6) || n==3 && (!StrNICmp(st,"etc",3) || !StrNICmp(st,"EFI",3)) ||
-	n==4 && (!StrNICmp(st,"Boot",4) || !StrNICmp(st,"Logs",4)) || n>=6 && !StrNICmp(st,"Backup",6)) return FALSE;
-  return TRUE;
-}
-
-U8 *R3FolderAbs(U8 *st)
-{//~/Music as C:/Home/Music. Works on the text alone, so nothing on the disk can change it. NULL if it isn't fit
-  U8 *res;
-  I64 n;
-  if (!StrNCmp(st,"~/",2)) res=MStrPrint("C:/Home/%s",st+2);
-  else if (!StrNCmp(st,"::/",3)) res=MStrPrint("C:/%s",st+3);
-  else if (('A'<=*st<='Z' || 'a'<=*st<='z') && st[1]==':' && st[2]=='/') res=StrNew(st);
-  else return NULL;
-  if ('a'<=*res<='z') *res-=0x20;
-  n=StrLen(res);
-  if (n>3 && res[n-1]=='/') res[n-1]=0;
-  if (R3FolderOk(res)) return res;
-  Free(res);
-  return NULL;
-}
-
 U8 *R3FolderName(CR3Proc *p,I64 user,Bool *_said)
 {//Where a file is, if it lies in a folder that its source names and the person allows. NULL if not.
 //*_said: its source names the folder, whatever the person said

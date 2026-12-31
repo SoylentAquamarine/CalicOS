@@ -53,7 +53,7 @@ U8 *AlwShow(U8 *line)
   for (st=what;*st;st++)
     if (*st=='*') *st=' ';	//See R3Word
   st=MStrPrint("%-24s %-9s since %s",name,what,date);
-  res=R3Plain(st,200);
+  res=R3Exact(st);
   Free(st);
   Free(what);
   return res;
