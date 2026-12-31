@@ -16,6 +16,12 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**47. Only the core system for now.** *Steve, 31 Dec 15:04:* "Put them on pause. I only want core OS working. For now, everything else can wait." This goes before the other notes here.
+- **The core** is items 1 to 16b on the roadmap, without the ones on hold. Logging (9c) is in it, and so are the notes about the root of C, the windows, the Start menu and typed deletes
+- **Paused,** he said yes to these three by name: computers that work together (16c), This Computer (16d), the file index (16e)
+- **Also waiting, as "everything else":** the system in memory and video memory as a disk (note 44), more cats and new cat tricks (41, 46), the database window, more small programs, the music player, games, Atari and chat. Nothing that works is taken out, and what is half done is finished or left so that it does no harm
+- Nothing is dropped. When the core works, ask him what comes first
+
 **46. The cat grabs the edge of a window and pulls itself up.** *Steve, 31 Dec 14:57:* from the taskbar to the bottom of a window, "it doesn't do leaping as well. It should jump and grab with its front legs and sometimes swing and scramble and sometimes get purchase quickly. That is an opportunity to have a little bit of extra animation, to have the cat seeking purchase sometimes and establishing a good foothold other times." For fun, after the bigger work. The rest of the cat stays as it is.
 - **The leap:** a crouch, then a real jump in an arc, front legs stretched out to the window's bottom edge
 - **It holds on with its front paws,** the body hanging below. Then one of these, by chance:
