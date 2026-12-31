@@ -107,7 +107,7 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
 
 I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
 	Bool del_dir=FALSE,Bool print_msg=TRUE)
-{//Delete files.
+{//Delete files permanently in programs. For typed Del see $LK,"File Utils",A="FI:::/System/Help/FileUtils.DD"$.
   I64 res=0;
   CDirContext *dirc;
   if (dirc=DirContextNew(files_find_mask,make_mask)) {

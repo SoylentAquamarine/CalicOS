@@ -21,16 +21,16 @@ Dir;
 Type("hello.txt");
 Type("Long Name Across Sectors.txt");
 Copy("subdir/chain.bin","CHECK.BIN");
-Del("subdir/chain.bin");
+Del("subdir/chain.bin",FALSE);
 DirMk("work");
 Cd("work");
 FileWrite("New notes.txt","hello",5);
 FileWrite("New notes.txt","again",5);
 Move("New notes.txt","old.txt");
 Type("old.txt");
-Del("old.txt");
+Del("old.txt",FALSE);
 Cd("..");
-Del("Long Name Across Sectors.txt");
+Del("Long Name Across Sectors.txt",FALSE);
 Dir;
 ```
 

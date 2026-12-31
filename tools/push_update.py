@@ -37,7 +37,7 @@ START = r'''FileWrite("::/etc/Update.TXT","%s",%d);
 U0 PuGo(I64)
 {
   U8 *st;
-  Del("::/Logs/Push.TXT");
+  Del("::/Logs/Push.TXT",FALSE);  // Permanent cleanup, including on older hosts.
   if (UpdInstall) st=StrNew("ready"); else st=MStrPrint("no: %%s",upd.err);
   FileWrite("::/Logs/Push.TXT",st,StrLen(st));
   Free(st);

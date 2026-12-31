@@ -336,6 +336,10 @@ I64 ExeCmdLine(CCmpCtrl *cc)
 	  MemCpy(ptr2,ptr,STR_LEN-1);
     }
     cc->flags&=~CCF_HAS_MISC_DATA;
+    //A declaration can leave the prompt's extra semicolon without generating
+    //machine code. Reading past it starts fresh input too.
+    if (cc->token==';' && cc->flags&CCF_PMT && !(cc->flags&CCF_EXE_BLK))
+      cc->pmt_line=0;
     machine_code=LexStmt2Bin(cc,&type);
     if (machine_code!=INVALID_PTR) {
       if (!(cc->flags&CCF_JUST_LOAD)) {

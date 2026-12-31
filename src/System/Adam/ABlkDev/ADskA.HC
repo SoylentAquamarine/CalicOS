@@ -230,7 +230,7 @@ I64 DelTreeFiles(CDirEntry *tmpde1)
   return res;
 }
 public I64 DelTree(U8 *files_find_mask,U8 *fu_flags=NULL)
-{//Delete directory tree.
+{//Delete directory tree permanently in programs. For typed DelTree see $LK,"File Utils",A="FI:::/System/Help/FileUtils.DD"$.
   I64 res=0,fuf_flags=0;
   ScanFlags(&fuf_flags,Define("ST_FILE_UTIL_FLAGS"),"+r");
   ScanFlags(&fuf_flags,Define("ST_FILE_UTIL_FLAGS"),fu_flags);
