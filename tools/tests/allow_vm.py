@@ -23,10 +23,13 @@ STEPS = [
     ("Again", ["no"]*3),       # three times no is enough
     ("Need", ["no"]), ("Need", ["once"]),  # the second one: allowed, but the firewall says no
     ("Open", ["once"]), ("Need", ["always"]), ("Need", []),
+    ("Page", ["page"]),        # Settings > Programs: taken back
+    ("Taken", ["no"]),         # asked again, and the next steps too
     ("Changed", ["no"]),       # one letter in a file it includes
     ("Behind", []),            # its window isn't in front: no question, and no
 ]
-ANSWER = {"no": ["ret"], "once": ["right", "ret"], "always": ["right", "right", "ret"]}
+ANSWER = {"no": ["ret"], "once": ["right", "ret"], "always": ["right", "right", "ret"],
+          "page": ["down", "ret", "wait", "ret", "wait", "esc"]}
 
 
 def guest():
@@ -34,7 +37,7 @@ def guest():
            'U0 Kept(I64 n,U8 *p,U8 *f)\n{\n  U8 *s=MStrPrint("~/Ring3/Files/%s/%s.TXT",p,f),*d=MStrPrint("::/Home/OUT/%d-%s.TXT",n,f);\n'
            '  if (FileFind(s)) {\n    Copy(s,d);\n    Del(s);\n  }\n  Free(s);\n  Free(d);\n}']
     for i, (name, _) in enumerate(STEPS):
-        prog = "Need" if name in ("Open", "Changed", "Behind") else name
+        prog = "Need" if name in ("Open", "Taken", "Changed", "Behind") else name
         if name == "Changed":
             out.append('FileWrite("::/Programs/Need/Part.HC","//changed\\n;\\n",12);')
         if name == "Open":  # A rule for the firewall: a yes alone doesn't go through it
@@ -43,7 +46,10 @@ def guest():
         if name == "Behind":
             out.append('User; Sleep(1500);')
         out.append(f'DocClear;FileWrite("::/Home/OUT/{i}-start.TXT","x",1);')
-        out.append(f'R3App("::/Programs/{prog}/Run.HC");')
+        if name == "Page":
+            out.append('Copy("::/etc/allowed.txt","::/Home/OUT/BEFORE.TXT");AlwOpen(0);')
+        else:
+            out.append(f'R3App("::/Programs/{prog}/Run.HC");')
         out.append(f'{{CDoc *d{i}=DocPut;I64 z{i};U8 *t{i}=DocSave(d{i},&z{i});FileWrite("::/Home/OUT/{i}-screen.TXT",t{i},z{i});}}')
         out += [f'Kept({i},"{prog}","{f}");' for f in KEEP]
         out.append(f'FileWrite("::/Home/OUT/{i}-end.TXT","x",1);')
@@ -115,7 +121,11 @@ def main():
                 wait(2.5)
                 say(f"screendump {folder}/{i}-{name}-{n}.ppm")
                 for key in ANSWER[answer]:
-                    say("sendkey " + key)
+                    if key == "wait":
+                        wait(1.5)
+                        say(f"screendump {folder}/{i}-{name}-{n}{key}{time.time():.0f}.ppm")
+                    else:
+                        say("sendkey " + key)
                     time.sleep(.3)
             if not wait(12, lambda: get(f"Home/OUT/{i}-end.TXT")):
                 say(f"screendump {folder}/{i}-{name}-stuck.ppm")
@@ -141,9 +151,11 @@ def main():
     for i, how in ((5, "once"), (6, "always"), (7, "always, the next time")):
         check(kept(i, "reply") == "hello yourself" and kept(i, "after") == "0", f"{how}: it talks to the server")
         check(kept(i, "other") == "-1" and kept(i, "kernel") == "-14", f"{how}: only its own connection and memory")
-    check(kept(8, "connect") == "-13", "a changed file it includes: asked again")
-    check(kept(9, "connect") == "-13", "not in front: no")
-    allowed = get("etc/allowed.txt")
+    check(get("etc/allowed.txt") == "", "the page takes a yes back")
+    check(kept(9, "connect") == "-13", "taken back: asked again")
+    check(kept(10, "connect") == "-13", "a changed file it includes: asked again")
+    check(kept(11, "connect") == "-13", "not in front: no")
+    allowed = get("Home/OUT/BEFORE.TXT")
     check(allowed.count("\n") == 1 and allowed.startswith("network ") and allowed.rstrip().endswith("Need"),
           "one line in the list: " + allowed.strip())
     check(heard == [b"hello\n"]*3, f"the server heard {len(heard)} programs")

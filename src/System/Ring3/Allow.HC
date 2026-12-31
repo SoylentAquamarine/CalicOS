@@ -6,6 +6,7 @@
 #define R3_NEEDS	"network\0"		//As in Lex.HC
 #define R3A_NETWORK	0
 #define R3_NOES_MAX	3
+I64 r3_allow_gen=0;	//Goes up when someone takes a yes back
 
 U0 R3Hash(CR3Win *w,U8 *src)
 {//The checksum of all sources, with their names from the program's folder on
@@ -97,6 +98,10 @@ Bool R3May(CR3Proc *p,I64 num)
   CCmpNote *n;
   U8 *what=LstSub(num,R3_NEEDS);
   I64 res;
+  if (w->gen!=r3_allow_gen) {
+    w->gen=r3_allow_gen;
+    w->allow=0;
+  }
   if (Bt(&w->allow,num)) return TRUE;
   for (n=w->notes;n && !(n->type==1 && !StrCmp(n->name,what));n=n->next);
   if (!n) return FALSE;			//Its source doesn't say so
@@ -112,6 +117,8 @@ Bool R3May(CR3Proc *p,I64 num)
   Bts(&w->allow,num);
   return TRUE;
 }
+
+#include "::/System/Ring3/AllowWin"
 
 //================================ The network
 //Its functions are looked for by name: without the network, ring 3 still works.
