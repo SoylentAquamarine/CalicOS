@@ -1002,6 +1002,7 @@ CBlkDev *lost_bd=Let2Drv(':')->bd;
 U8 *lost_old;
 Bool lost_ok=FALSE;
 Say("the check of a new system says yes to a good disk",SlotDiskOk);
+Sleep(2100);	//The text has the time in it: it must differ from the one already there
 lost_real=lost_old=lost_bd->RAM_dsk;
 lost_bd->RAM_dsk=&LostXfer;
 try lost_ok=SlotDiskOk; catch Fs->catch_except=TRUE;
