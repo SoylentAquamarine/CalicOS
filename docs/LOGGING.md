@@ -21,7 +21,12 @@ Roadmap item 9c.
 - "Logical and make sense for the structure of the operating system so that we capture everything"
 
 **One setting for all logs in the Control Panel**
-- Quiet, verbose and debug
+- A slider: quiet, verbose and debug
+
+**Debug is for building CalicOS, now**
+- "The highest level, debug mode, that should be something that's useful for Claude now while it's doing the development" (Steve, 31 December 2026, 11:31)
+- So the coding session is debug's first user. It decides what it would have needed to find this week's faults: the attack runs that stop the system, the trackpad, the USB sticks, builds that hang. That goes in debug
+- Debug is on in the test runs and on the HP and the MacBook while CalicOS is being built, and the logs are fetched over the network. Someone who installs CalicOS gets a quieter setting
 
 **Always**
 - "Don't let logs fill up. Don't let crashes happen. Keep track of everything"
