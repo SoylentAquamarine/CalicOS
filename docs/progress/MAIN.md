@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 08:02)
+## Now (31 Dec 2026, 08:55)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -28,6 +28,14 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 08:55. Attacking the ring 3 command line found real holes; repaired on `claude/ring3`, the full tests are running.** Not in main yet. Until then: don't compile or run programs from people you don't trust.
+- *The worst:* a text with a document command in a source ran in ring 0 when the compiler reported an error there. Proven with a harmless file. It concerns every program for ring 3, not only the command line
+- *Memory:* a few hundred `(` in a row, too many starting values for a `union`, or sizes that wrap around overwrote the system's memory. Very deep nesting ran off the stack
+- *Hangs:* `#define A A`, a class that is its own base
+- *Keys:* control characters in printed text acted as key presses (Save As, File Manager)
+- *Now:* ordinary error messages. About 4,850 broken lines and 4,000 damaged modules in QEMU, no crash. New test: `tools/tests/shell_fuzz.py`
+- *Mistakes and time lost:* the first repair for deep nesting nested deeper itself, to print its message; an address above 2 GB counted as negative, so no line ran for two builds; the test itself didn't start at first
 
 **31 Dec, 08:02. The command line in ring 3 works with files, in main.** In QEMU only.
 - *Looking:* `Dir`, `Cd`, `Type`, and `#include` from the folder it is in. Never anything in a folder `etc` or `ssh`, or a file `Keys.…`, on any drive
