@@ -7,6 +7,7 @@ Cd(__DIR__);;
 #include "Tray"
 #include "Basics"
 #include "WinOptions"
+#include "PadWin"
 #include "CatArt"
 #include "Cat"
 #include "Reports"

@@ -3052,6 +3052,25 @@ public class CMsStateGlbls
 	right_down_sent;//Private
 };
 
+#define PAD_MAX		8
+#define PAD_AXES	8
+#define PADF_UP		1
+#define PADF_DOWN	2
+#define PADF_LEFT	4
+#define PADF_RIGHT	8
+public class CPad
+{//A USB game controller, see UsbPad.HC. pads[0] to pads[PAD_MAX-1]; only those with "on" count.
+  Bool	on,has_hat;
+  I64	id;		//USB vendor<<16|product
+  U8	name[32];
+  I64	axes,		//Which axes it has: bit 0 is ax[0]
+	ax[PAD_AXES],	//X,Y,Z,Rx,Ry,Rz,slider,dial: -32768 to 32767. Left and up are negative
+	btn_n,btns,	//How many buttons, and which are down: bit 0 is button 1
+	hat,		//-1 or 0 to 7: up is 0, then clockwise
+	dir,		//PADF_: the stick or the cross, whichever is used. Enough for most games
+	msgs;		//Messages so far
+};
+
 public class CGridGlbls
 {
   Bool	snap	format "$$CB,\"Snap Grid\"$$\n",
