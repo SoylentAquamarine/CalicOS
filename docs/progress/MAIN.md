@@ -26,6 +26,13 @@
 
 ## Log
 
+**31 Dec, 17:47. The hardware tests over the network work, and found a real fault on the HP.**
+- *Passed on the HP with build 7:* processors (8), devices, clock, sound driver, numbers, SQLite, and all file tests
+- *Failed:* memory. A program that takes 384 MB restarted the HP (known problem 89). The file check reports eleven old folders with a harmless wrong entry (90)
+- *Not run:* the three restarts. The MacBook gets everything except the memory test
+- *VirtualBox, first run since 27 December:* CalicOS starts from BIOS and UEFI, from SATA, NVMe and USB. Not a pass yet: a side job is finding out which failures are the test's own
+- *What this means:* 0.1.5 waits for the memory fault
+
 **31 Dec, 17:10. Build 7 is on both computers.**
 - *Tests on this exact build:* all twelve usual tests, the new constants test, attack rounds 30, 41, 43, 44, 45 and 46
 - *New on the computers:* pointer, version, USB eject, memory repairs, help, no window text in the start-up log, and the hole from round 43 closed. The HP itself says "0.1.4, build 7"

@@ -74,6 +74,14 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **88. After some typing mistakes the next line in the ring 3 command line fails.** Low.
 - *Found:* 31 December. Only that program is stopped. Repaired in 0ca99f0 for build 8, not tested yet
 
+**89. A program that uses several hundred MB restarts the HP.** High.
+- *Seen:* 31 December, 17:42, build 7, once: the hardware test for memory. A ring 3 program asks for 384 MB, which come from the memory above 2 GB. The HP was back by itself a minute later. No files were damaged
+- *What we know:* the HP's own record of its last reset has the bit for an error reported by the memory hardware. It wasn't the watchdog. In QEMU the same test passes. Which address caused it isn't known yet
+- *Until it is repaired:* no memory test on the MacBook, which has no watchdog
+
+**90. Eleven old folders on the HP have a wrong entry for the folder above.** Low.
+- *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged
+
 **16. A power cut can still cost space, and on some disks more.** Medium.
 - *Measured in QEMU:* files stay whole, but space can be lost that belongs to no file. It happened in 27 of 100 stopped machines (31 December)
 - USB sticks are never told to empty their own memory, because some sticks hang when asked. So a file that was just saved may be missing after a power cut
