@@ -258,6 +258,7 @@ public Bool DiskOffline(U8 l,Bool eject=FALSE)
         throw('Drv');
     }
     if (ok=DiskSync(bd,eject)) {
+      *disk_why=0;
       if (eject) bd->flags|=BDF_EJECTED;
       for (i=0;i<DRVS_NUM;i++) {
         d=&blkdev.drvs[i];
