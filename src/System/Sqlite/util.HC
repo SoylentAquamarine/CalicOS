@@ -202,7 +202,7 @@ U0 sqlite3ErrorWithMsg(Csqlite3 *db, I32 err_code, U8 *zFormat, ...)
 U0 sqlite3ProgressCheck(CParse *p)
 {
   Csqlite3 *db = p->db;
-  if (db->u1.isInterrupted) {
+  if (SqInterrupted(&db->u1.isInterrupted)) {
     p->nErr++;
     p->rc = SQLITE_INTERRUPT;
   }

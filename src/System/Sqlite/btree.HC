@@ -8838,7 +8838,7 @@ I32 sqlite3BtreeCount(Csqlite3 *db, CBtCursor *pCur, I64 *pnEntry)
 
   // Unless an error occurs, the following loop runs one iteration for each
   //page in the B-Tree structure (not including overflow pages).
-  while (rc == SQLITE_OK && !db->u1.isInterrupted) {
+  while (rc == SQLITE_OK && !SqInterrupted(&db->u1.isInterrupted)) {
     I64 iIdx;  //Index of child node in parent
     CMemPage *pPage;  //Current page of the b-tree
 
@@ -8912,7 +8912,7 @@ U0 checkOom(CIntegrityCk *pCheck, I32 rc)
 U0 checkProgress(CIntegrityCk *pCheck)
 {
   Csqlite3 *db = pCheck->db;
-  if (db->u1.isInterrupted) {
+  if (SqInterrupted(&db->u1.isInterrupted)) {
     pCheck->rc = SQLITE_INTERRUPT;
     pCheck->nErr++;
     pCheck->mxErr = 0;

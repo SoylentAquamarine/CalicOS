@@ -80,12 +80,28 @@ class CSqlShell
   I64 len,cap;
   I64 err;			//first result code that was not OK
   Bool script,quit,quoted;	//quoted: buf ends inside quotes or a comment
+  Bool was_in;			//a transaction was open before this statement
 };
 
 CSqlShell *sql_shells=NULL;
 
-//---- calls of SQLite. Ctrl-Alt-C waits until the call is over, so it never leaves the
-//database half way through something.
+//---- calls of SQLite. Ctrl-Alt-C never leaves the database half way through something: a
+//statement ends as interrupted, and the break is thrown when the call is over (Runtime.HC).
+
+U0 SqlWait()
+{//Only one task at a time is inside SQLite. Wait for another one here, where Ctrl-Alt-C can
+ //end the wait: nothing yields between this and the call that follows.
+  I64 t=cnts.jiffies;
+  Bool told=FALSE;
+  while (SqApiBusy) {
+    if (!told && cnts.jiffies>t+JIFFY_FREQ) {
+      "Another task's statement is running; waiting. Ctrl-Alt-C gives up.\n";
+      told=TRUE;
+    }
+    sq_api_waited=cnts.jiffies;
+    Yield;
+  }
+}
 
 U0 SqlIn(CSqlShell *sh)
 {
@@ -119,6 +135,8 @@ U0 SqlClose(CSqlShell *sh,Bool say)
     sqlite3_finalize(sh->stmt);
     sh->stmt=NULL;
   }
+  //A Ctrl-Alt-C still waiting would interrupt the ROLLBACK, and we are closing anyway.
+  LBtr(&Fs->task_flags,TASKf_PENDING_BREAK);
   if (!sqlite3_get_autocommit(sh->db)) {
     if (sqlite3_exec(sh->db,"ROLLBACK",NULL,NULL,NULL))
       "The open transaction could not be rolled back here; the next opening does it.\n";
@@ -293,6 +311,7 @@ I64 SqlRows(CSqlShell *sh)
     cell=CAlloc(n*sizeof(U8 *));
   }
   while (TRUE) {
+    SqlWait;
     SqlIn(sh);
     rc=sqlite3_step(st);
     SqlOut(sh);
@@ -412,8 +431,9 @@ U0 SqlRun(CSqlShell *sh)
 	p="";			//only blanks and comments were left
       break;
     }
-    was_in=!sqlite3_get_autocommit(sh->db);
+    was_in=sh->was_in=!sqlite3_get_autocommit(sh->db);
     tail=NULL;
+    SqlWait;
     SqlIn(sh);
     rc=sqlite3_prepare_v2(sh->db,p,-1,&sh->stmt,&tail);
     SqlOut(sh);
@@ -461,13 +481,15 @@ U0 SqlHelp()
   ".help            this\n"
   ".quit            close (Shift-Esc ends the window too)\n"
   "Changes are saved at once unless you said BEGIN; then COMMIT; saves them.\n"
-  "Ctrl-Alt-C stops a long list of rows.\n";
+  "Ctrl-Alt-C stops a statement that takes long.\n";
 }
 
 I64 SqlList(CSqlShell *sh,U8 *sql,U8 *arg,U8 *end)
 {//Print the one column of a query, a line each with end behind. Returns how many, -1 for an
 //error.
   I64 rc,n=0;
+  sh->was_in=!sqlite3_get_autocommit(sh->db);
+  SqlWait;
   SqlIn(sh);
   rc=sqlite3_prepare_v2(sh->db,sql,-1,&sh->stmt,NULL);
   SqlOut(sh);
@@ -475,6 +497,7 @@ I64 SqlList(CSqlShell *sh,U8 *sql,U8 *arg,U8 *end)
     if (arg)
       sqlite3_bind_text(sh->stmt,1,arg,-1,SQLITE_TRANSIENT);
     while (TRUE) {
+      SqlWait;
       SqlIn(sh);
       rc=sqlite3_step(sh->stmt);
       SqlOut(sh);
@@ -618,6 +641,9 @@ U0 SqlAsk(CSqlShell *sh)
 	SqlOut(sh);
 	sh->len=sh->buf[0]=0;
 	sh->quoted=FALSE;
+	if (sh->was_in && sqlite3_get_autocommit(sh->db))
+	  "The whole transaction was rolled back.\n";
+	sh->was_in=FALSE;
       }
     }
     Free(line);
@@ -642,6 +668,7 @@ I64 SqlShellRun(U8 *name,U8 *statements)
   sh->script=statements!=NULL;
   sh->cap=256;
   sh->buf=CAlloc(sh->cap);
+  SqlWait;
   rc=sqlite3_open(full,&sh->db);
   if (rc) {
     "Can't open ";

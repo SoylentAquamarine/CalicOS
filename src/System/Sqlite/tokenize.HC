@@ -486,7 +486,7 @@ I32 sqlite3RunParser(CParse *pParse, U8 *zSql)
       //      );
 
       // SQLITE_OMIT_WINDOWFUNC
-      if (db->u1.isInterrupted) {
+      if (SqInterrupted(&db->u1.isInterrupted)) {
         pParse->rc = SQLITE_INTERRUPT;
         pParse->nErr++;
         break;

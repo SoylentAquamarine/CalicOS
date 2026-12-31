@@ -1495,7 +1495,7 @@ I32 sqlite3VdbeList(CVdbe *p)
 
   if (rc == SQLITE_OK) {
     pOp = aOp + i;
-    if (db->u1.isInterrupted) {
+    if (SqInterrupted(&db->u1.isInterrupted)) {
       p->rc = SQLITE_INTERRUPT;
       rc = SQLITE_ERROR;
       sqlite3VdbeError(p,sqlite3ErrStr(p->rc));

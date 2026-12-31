@@ -38,6 +38,7 @@ LIBC = {'memcpy': 'SqMemCpy', 'memmove': 'SqMemMove', 'memset': 'SqMemSet', 'mem
         'strlen': 'SqStrLen', 'strcmp': 'SqStrCmp', 'strncmp': 'SqStrNCmp',
         'strchr': 'SqStrChr', 'strrchr': 'SqStrRChr', 'strcspn': 'SqStrCSpn',
         'strspn': 'SqStrSpn', 'printf': 'SqPrintf', 'SqAssert': 'SqAssert',
+        'SqInterrupted': 'SqInterrupted', 'SqBreathe': 'SqBreathe',
         'malloc': 'SqMalloc', 'free': 'SqFree', 'realloc': 'SqRealloc', 'fabs': 'SqFAbs',
         '__builtin_signbit': 'SqSignBit',
         # only in the original's debugging output, which --asserts brings in

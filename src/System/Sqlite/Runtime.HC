@@ -346,6 +346,51 @@ U0 SqStub(U8 *name)
   throw('SqStub');
 }
 
+//---- a long statement lets the other tasks run
+//CalicOS tasks give the processor away themselves. The converter turns the original's every
+//look at the interrupt flag into SqInterrupted(): the engine looks once a loop, the parser, the
+//planner and integrity_check now and then. Loops that never look have SqBreathe() put in
+//(cfront.py, BREATHE). At most once in SQ_BREATHE_MS the task yields there.
+//
+//This happens inside the lock of Api.HC, so no other task gets into a locked part of SQLite
+//meanwhile: it only gets the processor. sqlite3_progress_handler stays left out.
+//
+//Ctrl-Alt-C: Api.HC holds it back (BreakLock) while a call is under way. SqInterrupted() sees
+//it waiting and interrupts the statement, as sqlite3_interrupt() would; it is thrown when the
+//call returns. The kernel drops the lock at the first press, so it is taken again here, or a
+//FAT call inside SQLite would throw it half way. A second press with nothing yielding in
+//between breaks through, which is the way out of a callback that never ends.
+
+#define SQ_BREATHE_MS	10
+
+I64 sq_breathe_at=0;
+I64 sq_api_depth=0;		//calls under way (Api.HC)
+
+U0 SqBreakHold()
+{//A Ctrl-Alt-C is waiting: keep it waiting.
+  if (sq_api_depth && Bt(&Fs->task_flags,TASKf_PENDING_BREAK))
+    BreakLock;
+}
+
+U0 SqBreathe()
+{
+  if (cnts.jiffies>=sq_breathe_at) {
+    Yield;
+    sq_breathe_at=cnts.jiffies+SQ_BREATHE_MS*JIFFY_FREQ/1000;
+    SqBreakHold;
+  }
+}
+
+I32 SqInterrupted(I32 *flag)
+{//Where the original reads db->u1.isInterrupted.
+  SqBreathe;
+  if (Bt(&Fs->task_flags,TASKf_PENDING_BREAK)) {
+    SqBreakHold;
+    *flag=1;
+  }
+  return *flag;
+}
+
 //---- the stack
 
 //A task's stack is 256 KB and nothing guards its end: what goes past it damages the heap. The

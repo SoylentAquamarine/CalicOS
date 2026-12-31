@@ -36,12 +36,40 @@ PATCHES = {
                  '#define va_end(ap) ((void)0)',
                  '#define va_copy(a,b) ((a)[0]=(b)[0])'],
 }
+# Long statements (runtime/Runtime.HC): the original's reads of the interrupt flag become calls
+# that also give the processor away. Not the one in sqlite3_is_interrupted(), which any task may
+# call at any time. Each text must be there this often: a new version is looked at again.
+INTERRUPT_OLD = b'AtomicLoad(&db->u1.isInterrupted)'
+INTERRUPT_NEW = b'SqInterrupted(&db->u1.isInterrupted)'
+INTERRUPT_KEEP = b'return AtomicLoad(&db->u1.isInterrupted)!=0;'
+INTERRUPT_COUNT = 9
+# (the text of one line, how often): SqBreathe() goes in front of it, in loops that can run
+# long without reading the flag.
+BREATHE = []
+DECLARE = b'int SqInterrupted(volatile int*); void SqBreathe(void);'
 ASSERT_PATCH = ['#undef assert', 'void SqAssert(int,const char*);',
                 '#define assert(X) SqAssert((X)!=0,#X)']
 
 
 class Unsupported(Exception):
     """Something the converter has no rule for. Never guess: the function is reported."""
+
+
+def yielding(src):
+    """The source with the places where a long statement yields."""
+    def need(what, have, want):
+        if have != want:
+            sys.exit('translate: %r is there %d times, not %d' % (what, have, want))
+    need(INTERRUPT_KEEP, src.count(INTERRUPT_KEEP), 1)
+    parts = src.split(INTERRUPT_KEEP)
+    need(INTERRUPT_OLD, sum(p.count(INTERRUPT_OLD) for p in parts), INTERRUPT_COUNT)
+    src = INTERRUPT_KEEP.join(p.replace(INTERRUPT_OLD, INTERRUPT_NEW) for p in parts)
+    for line, times in BREATHE:
+        need(line, src.count(line), times)
+        indent = line[:len(line) - len(line.lstrip())]
+        src = src.replace(line, indent + b'SqBreathe(); ' + line[len(indent):])
+    # On the first line, not a line of its own: line numbers are in error codes and names.
+    return DECLARE + b' ' + src
 
 
 class Front:
@@ -54,7 +82,7 @@ class Front:
         if asserts:
             patches['assert.h'] = ASSERT_PATCH
         out = []
-        for line in raw.split(b'\n'):
+        for line in yielding(raw).split(b'\n'):
             out.append(line)
             m = re.match(rb'\s*#\s*include\s*<(\w+\.h)>', line)
             if m and m[1].decode() in patches:

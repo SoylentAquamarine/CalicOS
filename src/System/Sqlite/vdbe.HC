@@ -557,7 +557,7 @@ I32 sqlite3VdbeExec(CVdbe *p)
   p->iCurrentTime = 0;
   //assert( p->explain==0 );
   db->busyHandler.nBusy = 0;
-  if (db->u1.isInterrupted) {
+  if (SqInterrupted(&db->u1.isInterrupted)) {
     goto abort_due_to_interrupt;
   }
 
@@ -606,7 +606,7 @@ jump_to_p2_and_check_for_interrupt:
         //checks on every opcode.  This helps sqlite3_step() to run about 1.5%
         //faster according to "valgrind --tool=cachegrind"
 check_for_interrupt:
-        if (db->u1.isInterrupted) {
+        if (SqInterrupted(&db->u1.isInterrupted)) {
           goto abort_due_to_interrupt;
         }
 
@@ -7937,7 +7937,7 @@ no_mem:
   // Jump to here if the sqlite3_interrupt() API sets the interrupt
   //flag.
 abort_due_to_interrupt:
-  //assert( AtomicLoad(&db->u1.isInterrupted) );
+  //assert( SqInterrupted(&db->u1.isInterrupted) );
   rc = SQLITE_INTERRUPT;
   goto abort_due_to_error;
 

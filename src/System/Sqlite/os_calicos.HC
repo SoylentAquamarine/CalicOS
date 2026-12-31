@@ -36,6 +36,9 @@
 //  - Tasks: one lock of the layer's own lets one task at a time into the methods that touch
 //    files or locks. A task that ends or is killed without closing has its handles closed and
 //    its locks given back when another task next opens, deletes or locks a file.
+//
+//  - Ctrl-Alt-C: the FAT functions that write lock it themselves and unlock it again, which
+//    would throw a waiting one from inside. SqBreakHold stands before each of them.
 //  - Names are found without regard to capitals, as FAT does: the database's, the journal's.
 //
 //What can go wrong besides: another program that deletes or rewrites an open database.
@@ -101,6 +104,7 @@ U0 SqOsEnter()
  //cluster lists and bounce blocks are shared. A task may enter again. A task that was killed
  //inside does not leave the layer shut.
   Bool in=FALSE;
+  SqBreakHold;
   while (!in) {
     while (LBts(&sq_os_guard,0))
       Yield;
@@ -127,6 +131,9 @@ U0 SqOsLeave()
 I64 SqOsErr(I64 rc)
 {//In a catch: the exception stops here. What SQLite is told.
   Fs->catch_except=TRUE;
+  //A Ctrl-Alt-C that got through to a FAT call: the method fails, the break is not lost.
+  if (Fs->except_ch=='Break')
+    LBts(&Fs->task_flags,TASKf_PENDING_BREAK);
   if (Fs->except_ch=='OutMem')
     return SQLITE_IOERR_NOMEM;
   return rc;
@@ -168,6 +175,7 @@ I64 SqOsGrow(CSqNode *n,I64 need)
   if (n->nclus)
     c=n->clus[n->nclus-1];
   try {
+    SqBreakHold;
     first=ClusAlloc(n->dv,c,need-n->nclus,FALSE);
   } catch {
     if (Fs->except_ch=='Drv')
@@ -289,6 +297,7 @@ U0 SqOsEntry(CSqNode *n)
   n->de.size=n->size;
   n->de.datetime=Now;
   try {
+    SqBreakHold;
     ok=DirNew(d->dv,Fs->cur_dir,&n->de,FALSE);
   } catch
     DirContextDel(d);
@@ -375,6 +384,7 @@ I64 SqOsTruncateTo(CSqNode *n,I64 size)
       keep=SqOsClusters(n,size);
       if (keep<n->nclus)
 	n->nclus=keep;
+      SqBreakHold;
       FAT32ShortenClus(n->dv,n->de.clus,keep);
     }
   }
@@ -671,6 +681,7 @@ I64 SqOsDeleteIt(U8 *name)
   Free(de.full_name);
   n=SqOsFindNode(full);
   try {
+    SqBreakHold;
     if (Del(full,FALSE,FALSE,FALSE)<1)
       failed=TRUE;
   } catch {

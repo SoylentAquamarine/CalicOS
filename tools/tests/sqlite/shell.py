@@ -271,6 +271,18 @@ def typist(b):
             time.sleep(1)
             monitor(name, ['sendkey ctrl-alt-c'])
             time.sleep(3)
+            # A statement that never gives a row, and one that writes in a transaction.
+            endless = "WITH RECURSIVE g(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM g) "
+            type_text(name, endless + "SELECT count(*) FROM g;\n")
+            time.sleep(2)
+            monitor(name, ['sendkey ctrl-alt-c'])
+            time.sleep(2)
+            type_text(name, "BEGIN;\nINSERT INTO q VALUES('gone');\n"
+                      "INSERT INTO q " + endless + "SELECT x FROM g;\n")
+            time.sleep(2)
+            monitor(name, ['sendkey ctrl-alt-c'])
+            time.sleep(3)
+            type_text(name, "SELECT count(*) AS left FROM q;\n")
             type_text(name, "SELECT 'alive' AS still;\n"
                       "SELECT * FROM nowhere; SELECT 'skipped';\n"
                       "BEGIN;\n"
@@ -482,6 +494,9 @@ def keys(img, b):
                  'sql (transaction open)> ', 'A transaction is still open',
                  'kept\nlost\n(2 rows)\n', 'The open transaction was rolled back'):
         has(t, part, 'typed')
+    check(t.count('\nStopped.\n') == 3, '%d statements stopped, not 3' % t.count('\nStopped.\n'))
+    has(t, 'The whole transaction was rolled back.', 'Ctrl-Alt-C in a transaction')
+    has(t, 'left\n----\n1\n', 'the rows after it')
     check('\nskipped\n' not in t, 'the rest of a line ran after an error')
     is_('quit_journal', 0)
     t = shown(out('after.DD'), 'after quit')
