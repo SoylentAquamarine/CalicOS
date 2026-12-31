@@ -101,7 +101,20 @@ both to one file, in about 0.15 s.
 | `Host.HC` | the system's side of a program with a window |
 
 **The system never calls into a program.** It draws in its own memory. `Refresh` runs its `draw_it` there and hands
-over the finished picture; the window manager shows a copy.
+over the finished picture; the window manager shows a copy. A program that waits for a key does the same 30 times
+a second, because in ring 0 the window manager redraws it whatever it does.
+
+**Started from** the Start menu, the menu of games and the file window, the games that are one file in `C:/Games` run
+here (`ProgStart` in `DocPopUp.HC` decides). A game in a folder of its own, and what is typed at the prompt, still runs in
+ring 0. **All 30 one-file games work.** Their sources are unchanged but for three lines: `TreeCheckers` (a size worked out by
+`#exe`), `Maze` (counted on starting at the screen's second row) and `FlapBat` (below).
+
+**What a program sees differently:**
+- One processor, number 0 (`mp_cnt` is 1, `Gs` is a copy of its own)
+- `GrPeek` of a dot nobody drew gives the window's color, never `TRANSPARENT`. To ask for that, read the `CDC`'s body
+- `__DIR__`, `__FILE__`, `__DATE__` and `__TIME__` are plain text from when it was compiled; `__LINE__` is 0
+- `%Z` knows the lists of colors, days, months and Off/On
+- At most 64 MB of program (`Talons` has 35, nearly all empty tables) and 256 MB of memory it asks for
 
 **What the system checks:**
 - Every address, page by page. After anything that gives up the turn, the program's page tables are put back first
@@ -118,7 +131,8 @@ A function that isn't there ends the program with "Not there for programs in rin
 result, -1 after a fault, -2 when it was stopped (Ctrl-Alt-C), -5 for a missing function.
 
 **Not yet:** files, the network, documents of its own, permissions to ask for (docs/PROTECTION.md), pictures in full color. The
-code pages can be written, because a program's variables lie between its functions. Tests: `tools/tests/ring3_vm.py`.
+code pages can be written, because a program's variables lie between its functions. Tests: `tools/tests/ring3_vm.py`, and
+`tools/tests/ring3_games_vm.py`, which plays every game and names the function and line of a fault.
 
 ## Task manager
 

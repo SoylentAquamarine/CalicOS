@@ -11,10 +11,12 @@
 - **`OPTf_NO_EXE`** (0x27): a source can't have `#exe`. The compiler runs in ring 0, so `#exe` would too.
 - **Only constants where the compiler works something out**, with `OPTf_HIGH_ADDR`: sizes of arrays, `case`,
   `#if`, default arguments. A call, a memory access or a division by zero there is an error instead of
-  code that runs in the compiler. A starting value of a global that isn't constant is still allowed: the
+  code that runs in the compiler. The divisor must be a sum of constants that isn't 0 or -1. A starting value of a global that isn't constant is still allowed: the
   program works it out when it starts.
 - **Sprites in tables**, `U8 *imgs[2]={<1>,<2>};`, work in a program compiled to a file. That was "Missing
   expression". In memory it always worked.
+- **Large tables compile fast.** Compiling to a file looked for its place in the output from the start for
+  every byte. `Talons`, with 35 MB of tables, took minutes.
 - **Compatibility:** ordinary sources and binaries don't change. Tests: `tools/tests/ring3_vm.py`.
 
 ## Calico C 0.12
