@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 19:44)
+## Now (30 Dec 2026, 19:39)
 
 - **The HP and the MacBook run today's version** (b989c44) from their own disks, with their old system in `C:/Backup-28Dec`. Steve opened Memory on the HP: it works
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -16,7 +16,7 @@
 
 ## Log
 
-**30 Dec, 19:44. Merged: compile errors are noticed.** A start-up part that doesn't compile was silently missing. The compiler now writes file and line to the system log (Start > System > Messages), and a new start-up check fails on it. 25 of 25 pass.
+**30 Dec, 19:39. Merged: compile errors are noticed.** A start-up part that doesn't compile was silently missing. The compiler now writes file and line to the system log (Start > System > Messages), and a new start-up check fails on it. 25 of 25 pass.
 - *Themes, seen in pictures:* Hot Dog Stand, Fluorescent, LCD Reversed. Use and Go back work at once. The first build had red file names on red, a page too wide for 640 dots, and a name question that only took Esc; all three repaired. 30 frames a second at 1920x1080, as before
 - *Themes, limits:* the inside of Hardware, Sound, Network and Firewall keeps its own colors where it draws them itself. No picture as background yet
 - *Date under the clock (note 8):* looked at on 1920x1080, fine
