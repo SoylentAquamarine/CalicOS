@@ -20,7 +20,7 @@ U0 VocabQuiz()
   U8 *right_word,*words[4];
   if (!acd.num_words || !FileFind(ACD_DEF_FILENAME)) {
     "Uncompressed dictionary not present.\n";
-    PressAKey;
+    View;
     return;
   }
   do {

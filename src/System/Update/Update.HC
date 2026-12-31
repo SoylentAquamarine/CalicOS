@@ -774,7 +774,7 @@ U0 UpdRunWin()
 	  "Restart now";
     if (YorN) Reboot;
   } else
-    PressAKey;
+    View;
 }
 
 U0 UpdOpenWin(I64)

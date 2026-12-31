@@ -12,6 +12,26 @@ public Bool View()
   return ch==CH_ESC;
 }
 
+public Bool ViewOnly()
+{//Like $LK,"View",A="MN:View"$, for a report: stays until <ESC> or its window is closed, and nothing can be typed
+//into it. Moving, copying, finding and links work.
+  I64 ch,sc=0,k;
+  CDoc *doc;
+  DocTop;
+  while (TRUE) {
+    ch=GetKey(&sc);
+    if (ch==CH_ESC || ch==CH_SHIFT_ESC)
+      return ch==CH_ESC;
+    k=sc.u8[0];
+    if (!ch && (k==SC_CURSOR_UP || k==SC_CURSOR_DOWN || k==SC_CURSOR_LEFT || k==SC_CURSOR_RIGHT ||
+	  k==SC_PAGE_UP || k==SC_PAGE_DOWN || k==SC_HOME || k==SC_END) || ch==CH_CTRLC || ch==CH_CTRLF)
+      PutKey(ch,sc);
+    else if ((ch==CH_SPACE || ch=='\n') && (doc=DocPut) && doc->cur_entry!=doc &&
+	  doc->cur_entry->de_flags&DOCEF_LINK)
+      PutKey(ch,sc);
+  }
+}
+
 #help_index "DolDoc"
 U8 *EdOverStrikeCB(CDoc *,CDocEntry *doc_e,CTask *mem_task)
 {

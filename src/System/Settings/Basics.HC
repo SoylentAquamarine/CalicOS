@@ -302,7 +302,6 @@ U0 SetAboutDraw(CTask *task,CDC *dc)
   SetAboutText(dc,w,y+36,LTCYAN,"(public domain, 2003-2017)");
   SetAboutText(dc,w,y+58,WHITE,"%d processors, %d of %d MB used, up %d min",
 	mp_cnt,used>>20,all>>20,ToI64(tS/60));
-  SetAboutText(dc,w,y+80,YELLOW,"Press any key");
 }
 
 U0 SetAboutOpen(I64)
