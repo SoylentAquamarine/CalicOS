@@ -30,7 +30,7 @@ VMware gives each machine some of these. Its own device numbers start with 15AD.
 | Disk: LSI Logic, LSI SAS, BusLogic, IDE | Have |
 | Disk: AHCI (07E0), NVMe (07F0) | Have: ours take any maker's. VMware's not tried |
 | USB: UHCI, EHCI, xHCI (0774, 0770, 0778, 0779) | Have, VMware's not tried |
-| Sound: HD Audio (1977) | `HDA.HC` takes any maker's. Not tried |
+| Sound: HD Audio (1977) | `HDA.HC` takes any maker's. Plays in QEMU (intel-hda) since 30 December; not tried in VMware |
 | **Sound: Ensoniq ES1371** (1274:1371) | **Missing.** `ES1370.HC` is for its older relative. FreeBSD's `es137x.c` covers both. Small job |
 | **Screen: SVGA II** (0405, 0406) | Works through the firmware's screen. Its own driver would add new sizes without a restart, and faster updates |
 | **Mouse without capturing it** (`vmmouse`) | In, 30 December 2026: `Kernel/SerialDev/Mouse.HC`. Tried in QEMU, which imitates it; VMware itself still to try |
