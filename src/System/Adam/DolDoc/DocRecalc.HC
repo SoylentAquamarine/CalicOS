@@ -1202,17 +1202,17 @@ rc_skip:
       } else {
 	DocPopUpPlace(doc,win_task,MaxI64(doc->max_x-doc->min_x,28),
 	      (doc->max_y-doc->min_y)*(tall+1)+tall,&left,&top);
-	if (left<1)
-	  left=1;
+	if (left<WinAreaLeft+1)
+	  left=WinAreaLeft+1;
 	i=left+MaxI64(doc->max_x-doc->min_x,28);	//Room for the title and the menu row
-	if (i>TEXT_COLS-2)
-	  i=TEXT_COLS-2;
+	if (i>WinAreaRight-1)
+	  i=WinAreaRight-1;
 	WinHorz(left,i,win_task);
 	i=(doc->max_y-doc->min_y)*(tall+1)+tall;
 	if (WinFramed(win_task)) {//Stay where WinFrameDraw allows it, or it moves the window
 	  j=WinAreaBot-wf_bot;		//back and never gets to draw the frame.
 	  if (top+i>j) top=j-i;
-	  if (top<wf_top) top=wf_top;
+	  if (top<WinAreaTop+wf_top) top=WinAreaTop+wf_top;
 	} else
 	  j=TEXT_ROWS-2;
 	if (top<1)
