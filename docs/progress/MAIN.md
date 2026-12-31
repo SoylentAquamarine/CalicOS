@@ -1,13 +1,13 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 21:57)
+## Now (30 Dec 2026, 22:02)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
 - **In main since 21:51:** the start-up menu with a progress bar (13), the desktop cat and the eyes (14), a USB stick with Eject and the battery of a Mac beside the clock (16)
 - **In main since 21:57:** tabs in the standard window, first for the terminal (17)
-- **Being written:** the development window (17). New program, F5, output in its own tab, and mistakes as links work in pictures. A program that really crashes still stops the whole system
+- **Being tested:** the development window (17): the full build with all checks is running
 - **Next:** tidier report windows (19)
 - **To tidy, note 19:** names instead of codes in the report windows
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
@@ -21,6 +21,12 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 22:02. The development window works in pictures** (note 17). Start > Development. New program with an example, F5 runs it in an Output tab, a mistake is a link to its line, and the open files come back next time.
+- *A crash ends only the program* that crashed, with a line in red; the other tabs go on. That took a small change in the kernel's crash handler, and holds for programs run from this window only
+- *Closing any editor window with unsaved text now asks first.* Until now the X dropped it without a word
+- *Not solved:* a program that loops forever without waiting still stops the whole system. That needs ring 3
+- *Not yet:* files at the left, code and output side by side, the usual keys
 
 **30 Dec, 21:57. Merged: tabs in the standard window.** 25 of 25 start-up checks and UEFI. The Terminal has them: + opens another, x closes one, Ctrl+Tab goes to the next.
 - *Corrected:* the entry of 21:45 said a crash in one tab leaves the others alone. Tried, and wrong: a real crash (a forbidden memory access) stops everything in the debugger. Only ordinary errors stay in their tab
