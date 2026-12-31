@@ -686,7 +686,7 @@ No statement was refused by the stack guard.
 
 **Mistakes put in on purpose** (`take_tests.py --stop-at-first --mutate NAME`): `offset`, `avg`, `reverse`, `replace`, `unary`, `fkcount`, `likebound`, `autoindex`, `winapp`, `windesc`, `sortcost` and `cost` (which step 13 missed) were noticed. `sumover` (a `sum()` past 64 bits gives a number, not "integer overflow") was **not** noticed by the original's statements; statements added to `first.sql` notice it.
 
-**Not tested:** large databases and slow statements (the limits above); rows past the 2,000th of a statement; `sqlite3_exec`, binding of values beyond what Tcl variables gave; functions, collations and hooks the Tcl tests register; several connections to different files; multi-statement scripts as one string (they are split); damaged files and full disks as such; a real machine; a full `tools/build.sh`.
+**Not tested:** large databases and slow statements (the limits above); rows past the 2,000th of a statement; in these statements, `sqlite3_exec` and binding of values beyond what Tcl variables gave; functions, collations and hooks the Tcl tests register; several connections to different files; multi-statement scripts as one string (they are split); damaged files and full disks as such; a real machine; a full `tools/build.sh`.
 
 ### A later SQLite version
 
