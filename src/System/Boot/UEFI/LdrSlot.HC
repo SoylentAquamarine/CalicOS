@@ -8,6 +8,7 @@ class CLdrSlot
   U64i base;
   U32i id,serial;
   U8 *left,*right,*out;
+  U64i lone; //Only one copy could be read
 };
 
 U64i LdrSlotRead(CLdrSlot *s,U64i at,U8 *buf)
@@ -96,9 +97,20 @@ U64i LdrSlotFind(CLdrSlot *s)
     return 0;
   s->base=base;
   s->serial=*(b+67)(U32i *);
-  if (!LdrSlotRead(s,base+SR_FIRST,s->left))
-    return 0;
-  return LdrSlotRead(s,base+SR_SECOND,s->right);
+  // One copy is enough. Fill the other with what is neither valid nor empty.
+  s->lone=0;
+  n=2;
+  if (!LdrSlotRead(s,base+SR_FIRST,s->left)) {
+    s->lone=1;
+    n--;
+    for (size=0;size<SR_SIZE;size++) s->left[size]=0xFF;
+  }
+  if (!LdrSlotRead(s,base+SR_SECOND,s->right)) {
+    s->lone=1;
+    n--;
+    for (size=0;size<SR_SIZE;size++) s->right[size]=0xFF;
+  }
+  return n;
 }
 
 U64i LdrSlotWrite(CLdrSlot *s,U64i action)
@@ -165,8 +177,13 @@ U64i LdrSlotLoad(U64i mode)
       p=s.left;
       if (which==SR_RIGHT)
         p=s.right;
-      if ((which==SR_LEFT || which==SR_RIGHT) && !SlotKnown(p,SR_A))
-        LdrFail(L"No picture for B, and A is not a whole system",which);
+      if (which==SR_LEFT || which==SR_RIGHT) {
+        if (p[SR_OFF_ACTIVE]!=SR_A && (s.lone ||
+              p[SR_OFF_STATE]!=SR_SETTLED || !SlotKnown(p,SR_A)))
+          LdrFail(L"No picture for B, and A is not a settled system",which);
+        if (s.lone || p[SR_OFF_STATE]!=SR_SETTLED)
+          busy=1;
+      }
     }
   } else if (LdrSlotFind(&s)) {
     l->inf.mode|=LDRm_SLOT_OK;
@@ -176,7 +193,17 @@ U64i LdrSlotLoad(U64i mode)
       why=L"damaged record";
     else if (which==SR_LEGACY)
       why=L"legacy";
-    else {
+    else if (s.lone) {
+      // The other copy may be the newer one. The active system of this one is
+      // whole in any case. But no try, which may have failed already, no other
+      // system, which may be half overwritten, and no writing.
+      p=s.left;
+      if (which==SR_RIGHT)
+        p=s.right;
+      slot=p[SR_OFF_ACTIVE];
+      busy=1;
+      why=L"one copy of the record can't be read";
+    } else {
       p=s.left;
       if (which==SR_RIGHT)
         p=s.right;
