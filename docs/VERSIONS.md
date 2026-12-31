@@ -27,6 +27,21 @@ Steve said yes on 31 December 2026, 15:16: "Let's not advertise that page yet." 
 - **Started once from the uploaded file,** downloaded again, in QEMU with UEFI and BIOS
 - Everything in it may be passed on, and [THIRD-PARTY.md](../THIRD-PARTY.md) is in the image
 
+**No version without its image and its change log** (Steve, 15:17): "Anything that's declared a version, then it has to be released as a downloadable image. I want you to have the change log. List what's in it, any changes, what's fixed in this new version." Starts with 0.1.5. The order: tests passed, change log written, image made and checked, number goes up, release uploaded. If one of them is missing, it stays a build.
+
+### The change log
+
+[CHANGELOG.md](../CHANGELOG.md) stopped on 26 December and is taken up again. It is for people who use CalicOS, so in plain words, what they notice and not how it was made:
+
+- The newest on top. Each version with its date and these parts, only the ones that have something in them: **New, Changed, Fixed, Removed, Security, Known problems**
+- At the very top a part **Coming next**. Every merge into `main` that a person can notice adds its line there, in the same merge. So nothing has to be remembered on the day of the release
+- A fix says what went wrong for the person: "The pointer no longer jumps when you move it slowly", not "TpPoint rounding"
+- **Known problems** is honest and stays until they are fixed
+- What an update needs from the person, if anything, stands first
+- The release page shows the same text, with one or two pictures of what is new. The full list of changes since the version before is linked
+
+**For 0.1.5, once:** the text covers everything since 0.1.0, because it is the first one people can download: first what CalicOS is and what is in it, then the changes, with a short entry for each of 0.1.1 to 0.1.4. The old entries stay below, as they are.
+
 ## Planned for 0.2
 
 Steve, 31 December 2026, 15:13: "For version 0.2. Let's plan 0.2 things. And let's move WireGuard and drive encryption into that." 0.1 is the core that works. This list is only a plan, and starts after that.
