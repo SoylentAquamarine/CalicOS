@@ -43,7 +43,7 @@ public U8 *ACDDefGet(U8 *st,I64 def_num=1)
   return res;
 }
 
-public U8 *ACDDefsGet(U8 *st)
+public U8 *ACDDefsGet(U8 *st,I64 *_size=NULL)
 {//MAlloc str with all dict definitions of word.
   CFile *f;
   CHashGeneric *tmph;
@@ -53,26 +53,32 @@ public U8 *ACDDefsGet(U8 *st)
   Free(st2);
   if (tmph) {
     if (f=FOpen(ACD_DEF_FILENAME,"r")) {
-      buf=MAlloc(ACD_BLK_SIZE*2+1);
-      buf[ACD_BLK_SIZE*2]=0; //terminate
-      FBlkRead(f,buf,tmph->user_data0*ACD_BLK_SIZE/BLK_SIZE,
-	    ACD_BLK_SIZE*2/BLK_SIZE);
+      I64 start=tmph->user_data0*ACD_BLK_SIZE;
+      I64 bytes=MinI64(f->de.size-start,ACD_BLK_SIZE*2);
+      buf=CAlloc(ACD_BLK_SIZE*2+1);
+      if (bytes<=0 || !FBlkRead(f,buf,start/BLK_SIZE,(bytes+BLK_SIZE-1)/BLK_SIZE)) {
+	FClose(f);
+	Free(buf);
+	return NULL;
+      }
       FClose(f);
+      buf[bytes]=0;
       in_ptr=buf;
-      while (in_ptr<buf+ACD_BLK_SIZE*2) {
-	while (*in_ptr!=ACD_WORD_CHAR && in_ptr<buf+ACD_BLK_SIZE*2)
+      while (in_ptr<buf+bytes) {
+	while (*in_ptr!=ACD_WORD_CHAR && in_ptr<buf+bytes)
 	  in_ptr++;
 	if (*in_ptr++==ACD_WORD_CHAR) {
 	  if (!StrICmp(st,in_ptr)) {
 	    in_ptr2=in_ptr;
 	    in_ptr--;
 	    while (*in_ptr2!=ACD_WORD_CHAR
-		  && in_ptr2<buf+ACD_BLK_SIZE*2) {
+		  && in_ptr2<buf+bytes) {
 	      in_ptr2++;
 	    }
 	    res=MAlloc(in_ptr2+1-in_ptr);
 	    MemCpy(res,in_ptr,in_ptr2-in_ptr);
 	    res[in_ptr2-in_ptr]=ACD_END_CHAR;
+	    if (_size) *_size=in_ptr2+1-in_ptr;
 	    break;
 	  }
 	}

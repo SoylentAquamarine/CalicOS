@@ -8,29 +8,36 @@ CHAR16 *LdrKernelRead(CEfiFile *f)
  //to a buffer above 16 MB (l->staged). l->kernel_at is the place.
   CLdr *l=LDR;
   U64i at=LDR_LOW_AT,n=l->kernel_size,s;
+  U64i pages=(LDR_KERNEL_AT+n-LDR_LOW_AT+0xFFF)>>12;
+  l->kernel_pages=0;
   l->staged=0;
   l->kernel_at=LDR_KERNEL_AT;
   // From 0x1000: the code that switches modes and a stack go there too.
   if (s=(*l->bs->AllocatePages)(EFI_ALLOCATE_ADDRESS,EFI_LOADER_DATA,
-        (LDR_KERNEL_AT+n-LDR_LOW_AT+0xFFF)>>12,&at)) {
+        pages,&at)) {
     // Apple's firmware keeps data there until ExitBootServices. The kernel is
     // moved down after that.
     LdrPuts(L"Low memory 0x1000.. in use ");
     LdrPutHex(s);
     LdrPuts(L": kernel goes there after exit.\n");
+    pages=(n+0xFFF)>>12;
     at=0xFFFFFFFF; //At most: below 4 GB
     if (s=(*l->bs->AllocatePages)(EFI_ALLOCATE_MAX,EFI_LOADER_DATA,
-          (n+0xFFF)>>12,&at)) {
+          pages,&at)) {
       l->bad=s;
       return L"kernel buffer";
     }
+    l->staged=1;
+    l->kernel_at=at;
+  }
+  l->kernel_base=at;
+  l->kernel_pages=pages;
+  if (l->staged) {
     // Below 16 MB it would be cleared before it is moved.
     if (at<LDR_LOW_CLEAR_END || at+n>0x100000000) {
       l->bad=at;
       return L"kernel buffer in low 16 MB";
     }
-    l->staged=1;
-    l->kernel_at=at;
   }
   if ((s=(*f->Read)(f,&n,l->kernel_at)) || n!=l->kernel_size) {
     l->bad=s;

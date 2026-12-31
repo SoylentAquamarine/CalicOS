@@ -1,8 +1,9 @@
 $WW,1$$FG,5$$TX+CX,"Budget"$$FG$
 
-Keeps your accounts: each entry moves an amount from one account to another on a date. Start it from Start > Programs, or run #include "::/Programs/Budget/Run"; in a terminal.
+Keeps your accounts: each entry moves an amount from one account to another on a date. Start it from Start > Programs. On first use, allow reading ~/Budget to bring over old files. Saving an empty budget after declining ends automatic import. Your originals stay in place.
 
 $FG,5$Entries$FG$
+Use the arrows, Page Up, Page Down, Home and End to select an entry. In a text field Enter keeps the value, - clears it and ! cancels. Prefix literal text with = to enter these characters. Leave an account blank to choose from the list. In templates [ and ] stand for the first and last dates.
 $FG,2$n$FG$ New entry
 $FG,2$Enter$FG$ Change the entry under the cursor
 $FG,2$c$FG$ Copy it
@@ -12,7 +13,7 @@ $FG,2$t$FG$ New template, for entries that return
 
 $FG,5$Accounts$FG$
 $FG,2$v$FG$ Choose which account to view
-$FG,2$a$FG$ Names and colours of the accounts. To delete an account, edit Accts.DD.Z in ~/Budget.
+$FG,2$a$FG$ Add, rename or recolour an account, or delete an unused one. Renaming updates the entries too.
 
 $FG,5$Closing$FG$
-$FG,2$Esc$FG$ saves and closes. $FG,2$Shift-Esc$FG$ closes without saving. The data is in ~/Budget: copy that folder to keep a backup.
+$FG,2$Esc$FG$ saves and closes. $FG,2$Shift-Esc$FG$ closes without saving. The data is in ~/Ring3/Files/Budget. To keep both saves and the Current marker, back up the whole folder.

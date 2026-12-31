@@ -314,3 +314,43 @@ U0 DocBottom(CDoc *doc=NULL)
 #include "::/System/Ring3/NetLib"
 #include "::/System/Adam/Ctrls/CtrlsBttn"
 ;
+
+U8 *DictRecord(I64 index)
+{//One word and all its tagged strings. Leave an extra terminator at the block boundary.
+  U8 *buf=CAlloc(2*ACD_BLK_SIZE+2);
+  if (R3Sys(R3S_WIN,R3W_DICT,buf,index)>0) return buf;
+  Free(buf);
+  return NULL;
+}
+
+Bool DocMesh(CSpriteMeshU8s *mesh)
+{//Put a copyable mesh in the window's document
+  I64 size=sizeof(CSpriteMeshU8s)+mesh->vertex_cnt*sizeof(CD3I32)+mesh->tri_cnt*sizeof(CMeshTri)+1;
+  return R3Sys(R3S_WIN,R3W_MESH,mesh,size)==TRUE;
+}
+
+I64 PopUpColorLighting(U8 *header=NULL)
+{
+  I64 i,j,k;
+  U8 *lines=CAlloc(4096),*side,*range;
+  for (j=0;j<4;j++) {
+    side="Single";
+    if (j&1) side="Double";
+    range="Full";
+    k=8;
+    if (j&2) {
+      range="Half";
+      k=16;
+    }
+    for (i=0;i<k;i++)
+      StrPrint(lines+StrLen(lines),"%s-sided %s-range %Z\n",side,range,i,"ST_COLORS");
+  }
+  i=R3Pick(header,"Choose lighting and color\n",lines);
+  Free(lines);
+  if (i<0) return -1;
+  if (i<8) return i;
+  if (i<16) return ROPF_TWO_SIDED+i-8;
+  if (i<32) return ROPF_HALF_RANGE_COLOR+i-16;
+  return ROPF_TWO_SIDED+ROPF_HALF_RANGE_COLOR+i-32;
+}
+;

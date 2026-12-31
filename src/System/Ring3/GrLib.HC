@@ -303,8 +303,8 @@ F64 tS()
   }
   return r3_io.time;
 }
-CDate Now()
-{
+CDate R3Now()
+{//Lib.HC: Now
   R3State;
   return r3_io.now;
 }

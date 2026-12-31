@@ -1,12 +1,13 @@
 #help_index "Finance"
 
 Cd(__DIR__);;
-#include "BgtStrs"
 #include "Budget"
+#include "BgtStrs"
 #include "BgtAccts"
 #include "BgtEntry"
 #include "BgtTemplate"
 #include "BgtFile"
+#include "Install"
 #include "BgtMain"
 
 #help_index ""

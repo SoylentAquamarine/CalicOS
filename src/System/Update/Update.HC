@@ -557,19 +557,20 @@ CUpdRow *UpdRow(U8 *path)
   return r;
 }
 
+#include "::/System/Boot/BootPath"
+
 Bool UpdKernelPut(U8 l,U8 *b,I64 size)
 {
-  U8 *name,*c;
+  U8 name[32],*c,*leaf="Kernel.BIN.C";
   I64 size2=0;
   Bool ok;
-  if (upd.target==2) name=MStrPrint("%C:/KernelB.BIN.C",l);
-  else name=MStrPrint("%C:/Kernel.BIN.C",l);
+  if (upd.target==2) leaf="KernelB.BIN.C";
+  BootFilePath(name,l,leaf);
   ok=FileWrite(name,b,size)!=0;
   UpdForget(l);
-  c=FileRead(name,&size2);
+  c=BootRead(name,&size2);
   if (!c || size2!=size || MemCmp(b,c,size)) ok=FALSE;
   Free(c);
-  Free(name);
   return ok;
 }
 
@@ -650,6 +651,27 @@ Bool UpdRootsSame()
 
 //================================ Update and Go back
 
+Bool UpdLayoutOk()
+{//Before even initializing or retiring a slot, check both destinations.
+  U8 path[32],l,(*mount)();
+  U0 (*done)(U8 l);
+  Bool marked;
+  mount=UpdFun("SlotEfiMount");
+  done=UpdFun("SlotEfiDone");
+  if (!mount || !done || !(l=(*mount)()))
+    return UpdFail("The loader's partition wasn't found.");
+  try {
+    marked=BootFilePath(path,'C',"Kernel.BIN.C");
+    if (!marked && l!='C') marked=BootFilePath(path,l,"Kernel.BIN.C");
+  } catch {
+    (*done)(l);
+    throw;
+  }
+  (*done)(l);
+  if (marked) return UpdFail("Install a loader that understands Boot layout 1 first.");
+  return TRUE;
+}
+
 I64 UpdRecord(U8 *rec,I64 *_active)
 {//What the disk says. Returns SlotInfo's answer. _active 0: updates aren't possible here.
   I64 (*info)(U8 *rec),(*flags)(),which;
@@ -664,6 +686,7 @@ I64 UpdRecord(U8 *rec,I64 *_active)
   }
   which=(*info)(rec);
   if (!(*loader)()) UpdFail("This computer's loader is too old for updates, or it started with BIOS.");
+  else if (!((*flags)()&BOOTm_LAYOUT) && !UpdLayoutOk) return -1;
   else if (which<0) UpdFail("This disk has no room for the record of two systems.");
   else if (which==3) UpdFail("The record of the two systems is damaged.");
   else {
@@ -762,9 +785,13 @@ public Bool UpdInstall()
 public Bool UpdGoBack()
 {//The next start takes the version from before. The one that runs stays, to return to.
   Bool (*act)(I64 action,I64 slot,U8 *id);
+  U8 rec[512];
+  I64 active;
+  if (upd.busy) return FALSE;
   *upd.err=0;
+  UpdRecord(rec,&active);
   act=UpdFun("SlotDo");
-  if (act && !upd.busy && (*act)(6,0,NULL)) {
+  if (active && act && (*act)(6,0,NULL)) {
     SysLog("Update: going back to the version before\n");
     return TRUE;
   }

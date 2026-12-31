@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Every one-file game in ring 3: python3 -B tools/tests/ring3_games_vm.py build/calicos-REV.raw [GAME ...]
+"""Games and programs in ring 3: python3 -B tools/tests/ring3_games_vm.py build/calicos-REV.raw [GAME ...]
 
 Three at a time, each in a virtual machine of its own: start it as the Start menu does (ProgStart), press
-some keys, take two pictures, then Shift-Esc. It must compile, show a picture, not fault, and end. About 20 s
-for three, 4 minutes for all. The pictures are in build/ring3-games/NAME.png: look at them, a program can't.
-For a fault: the function and line, from the compiler's map. --ring0 runs them as before, to compare.
+some keys, take pictures, then Shift-Esc. It must compile, show a picture, not fault, and end. About 20 s
+for three, 4 minutes for all. The pictures are in build/ring3-games/NAME.png: inspect them too.
+GrModels needs Pillow to check the turn. --ring0 skips the three programs using ring 3 library calls.
+A fault report includes the function and line from the compiler's map.
 """
 import re
 import shutil
@@ -19,6 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.tests import slot_vm as sv  # noqa: E402
 
+BUDGET = "Programs/Budget/Run"
+MODELS = "Programs/GrModels/Run"
+QUIZ = "Programs/Vocabulary/Run"
+PORTS = (BUDGET, MODELS, QUIZ)
 HOOK = b"    //USB hot-plug"
 KEYS = ("spc", "right", "up", "spc")
 FIRST = {"X-Caliber/Run": ("esc",), "Wenceslas": ("esc",)*3,  # Messages, before it starts
@@ -82,6 +87,11 @@ def play(image, out, name, ring0):
     put("System/Ring3/Make.HC", make.replace(MAKE, MAKE_MAP, 1))
     where_at = path if path.startswith("Programs/") else "Games/" + path
     run = f'#include "C:/{where_at}"' if ring0 else f'ExePutS(ProgStart("C:/{where_at}.HC"));'
+    if path in PORTS:
+        run = f'if (!ProgWalled("C:/{where_at}.HC")) "ERROR: outside ring 3";\n' + run
+    if path == BUDGET:
+        run += ('\nU8 *saved=DocSave(DocPut);\nFileWrite("::/Home/AGAIN.TXT",saved,StrLen(saved));'
+                '\nFree(saved);\nDocClear;\n' + run)
     put("Home/G.HC", GUEST.replace("@RUN@", run).encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "v.fd")
@@ -104,7 +114,15 @@ def play(image, out, name, ring0):
                 say("info status")
                 time.sleep(.25)
 
+    def press(*keys):
+        for key in keys:
+            say("sendkey " + key)
+            wait(.5)
+
     shots = []
+    restarted = False
+    saved = ""
+    turned = False
 
     def shot():
         shots.append(folder / f"{len(shots)}.ppm")
@@ -115,9 +133,26 @@ def play(image, out, name, ring0):
         wait(3)
         shot()
         first = get("RES")
-        for key in FIRST.get(path, ()) + KEYS:
-            say("sendkey " + key)
-            wait(.5)
+        if path == BUDGET:
+            press("right", "ret")  # Allow once, even on a fresh disk with no old folder
+            wait(1)
+            press("n", "ret", "4", "2", "ret", *"bank", "ret", *"cash", "ret", *"vmprobe", "ret")
+            shot()
+            press("esc")
+            wait(12, lambda: get("AGAIN"))
+            saved = get("AGAIN")
+            restarted = "vmprobe" in saved and "42.00" in saved and "fault " not in saved
+            wait(3)
+        elif path == MODELS:
+            press("spc", "spc")  # Man, default dimensions. A list takes Space
+            for color in (1, 2, 6, 0):
+                press(*(["down"] * color), "spc")
+            shot()
+            press("right", "right", "right")
+        elif path == QUIZ:
+            press("1")
+        else:
+            press(*FIRST.get(path, ()), *KEYS)
         if path in MOUSE:
             (x, y), _ = MOUSE[path]
             for _ in range(10):
@@ -128,7 +163,13 @@ def play(image, out, name, ring0):
             say("mouse_button 0")
         wait(1)
         shot()
-        for _ in range(2):  # BlackDiamond drops what comes in the same moment as Shift, in ring 0 too: only Esc
+        if path == MODELS:
+            press("ret", "spc")  # Insert the mesh, then decline another
+            wait(3, lambda: get("END"))
+        # BlackDiamond drops keys that arrive with Shift, so send only Esc there.
+        for _ in range(2):
+            if get("END"):
+                break
             say("sendkey esc" if name == "BlackDiamond" else "sendkey shift-esc")
             wait(4, lambda: get("END"))
             if get("END") or name == "TicTacToe":
@@ -159,6 +200,12 @@ def play(image, out, name, ring0):
         from PIL import Image
         pictures = [Image.open(s).convert("RGB") for s in shots]
         w, h = pictures[0].size
+        if path == MODELS:
+            from PIL import ImageChops
+            box = (w//2-68, h//2-100, w//2+68, h//2+52)
+            before, after = [p.crop(box) for p in pictures[1:3]]
+            diff = ImageChops.difference(before, after).convert("L")
+            turned = sum(diff.histogram()[1:]) > 150
         both = Image.new("RGB", (len(shots)*w, h))
         for i, p in enumerate(pictures):
             both.paste(p, (i*w, 0))
@@ -167,7 +214,7 @@ def play(image, out, name, ring0):
         pass
     shutil.rmtree(folder)
     (out / f"{name}.txt").write_text(doc)
-    fault = re.search(r"fault (\d+) at (\w+), address (\w+)", doc)
+    fault = re.search(r"fault (\d+) at (\w+), address (\w+)", saved + doc)
     if fault:
         return name, f"{fault[0]}: {where(symbols, int(fault[2], 16))}"
     bad = re.search(r"ERROR:|can't start|Not there for programs[^\n]*", doc)
@@ -175,6 +222,15 @@ def play(image, out, name, ring0):
         return name, bad[0] + " " + doc[bad.end():bad.end()+160].replace("\n", " ")
     if first != "start":
         return name, "not running after 3 s: " + (first or "no answer")
+    if path == BUDGET:
+        if not restarted or "vmprobe" not in doc or "42.00" not in doc:
+            return name, "saved transfer missing after restart"
+        if "files/budget/a/bgt.data" not in files.lower():
+            return name, "no private Budget data"
+    if path == MODELS and (not turned or "BI=" not in doc):
+        return name, "model did not turn or insert a sprite (requires Pillow)"
+    if path == QUIZ and not re.search(r"Word: [^\n]+\n(?:Correct|Incorrect)", doc.replace("\x05", "")):
+        return name, "missing quiz word or graded answer"
     if not kept:
         return name, "its file isn't in its own folder"
     return name, "" if ended else "didn't end after Shift-Esc"
@@ -188,6 +244,10 @@ def main():
                                [f"{p.parent.name}/Run" for p in (ROOT / "src/Games").glob("*/Run.HC")] +
                                ["Stadium/Stadium"] +
                                [f"Programs/{p}/Run" for p in ("Eyes", "Logic", "Span", "Strut", "TimeClock")])
+    if ring0 and any(p in PORTS for p in names):
+        sys.exit("Budget, GrModels and Vocabulary require the ring 3 library")
+    if not args[1:] and not ring0:
+        names.extend(PORTS)
     out = ROOT / "build" / ("ring3-games0" if ring0 else "ring3-games")
     out.mkdir(parents=True, exist_ok=True)
     failed = 0

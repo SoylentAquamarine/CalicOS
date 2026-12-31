@@ -18,6 +18,7 @@ extern Bool DocCursor(Bool show=OFF,CDoc *doc=NULL);
 extern U0 DocD(U8 *buf,I64 cnt=0x80);
 extern U0 DocDataFmt(CDoc *doc,CDocEntry *doc_e,I64 d=DOCM_CANCEL);
 extern U0 DocDel(CDoc *doc);
+extern CDoc *DocBorder(CTask *task=NULL);
 extern CDoc *DocDisplay(CTask *task=NULL);
 extern U0 DocDump(CDoc *doc,I64 uS_delay=0);
 extern CDocEntry *DocEntryCopy(CDoc *doc,CDocEntry *doc_e);

@@ -6,19 +6,27 @@ U0 GrUpdateTaskODEs(CTask *task)
   try
     ODEsUpdate(task);
   catch {
-    LBts(&task->win_inhibit,WIf_SELF_ODE);
-    "Exception in WinMgr: Update Task ODEs\n";
-    PutExcept;
-    Sleep(3000);
-    VGAFlush;
+    if (Fs->except_ch=='OutMem')
+      Fs->catch_except=TRUE;
+    else {
+      LBts(&task->win_inhibit,WIf_SELF_ODE);
+      "Exception in WinMgr: Update Task ODEs\n";
+      PutExcept;
+      Sleep(3000);
+      VGAFlush;
+    }
   }
   sys_task_being_scrn_updated=NULL;
 }
 
 U0 GrUpdateTaskWin(CTask *task)
 { //Draw a win.  Only Core0 tasks have a win.
-  CDC *dc;
-  CD3I64 saved_scroll;
+  CDC noreg *dc=NULL;		//noreg: also right after an exception
+  CDoc *doc;
+  CD3I64 saved_scroll,old_scroll;
+  old_scroll.x=task->scroll_x;
+  old_scroll.y=task->scroll_y;
+  old_scroll.z=task->scroll_z;
   sys_task_being_scrn_updated=task;
   try {
     if (!Bt(&task->display_flags,DISPLAYf_NO_BORDER))
@@ -36,6 +44,7 @@ U0 GrUpdateTaskWin(CTask *task)
 	dc=DCAlias(gr.dc2,task);
 	(*task->draw_it)(task,dc);
 	DCDel(dc);
+	dc=NULL;
       }
       if (win_frame_fp && task!=sys_winmgr_task && TaskValidate(task) &&
 	    !Bt(&task->display_flags,DISPLAYf_NO_BORDER))
@@ -47,7 +56,17 @@ U0 GrUpdateTaskWin(CTask *task)
       }
     }
   } catch {
-    if (task!=Fs && TaskValidate(task)) {
+    if (Fs->except_ch=='OutMem') {
+      //Only this picture is left out. Hiding the window or waiting would be wrong: what an ended
+      //task had comes back through this very task, and the next picture finds room again.
+      Fs->catch_except=TRUE;
+      if (TaskValidate(task)) {
+	WinScrollRestore(task,&old_scroll);
+	if (doc=DocDisplay(task)) DocUnlock(doc);	//Only what this task holds
+	if (doc=DocBorder(task)) DocUnlock(doc);
+      }
+      DCDel(dc);
+    } else if (task!=Fs && TaskValidate(task)) {
       LBtr(&task->display_flags,DISPLAYf_SHOW);
       "Exception in WinMgr: Update Task Win\n";
       PutExcept;
@@ -86,8 +105,12 @@ U0 GrUpdateTasks()
       } while (task!=task1);
     }
   } catch {
-    PutExcept(FALSE);
-    Dbg("Exception in WinMgr");
+    if (Fs->except_ch=='OutMem')
+      Fs->catch_except=TRUE;
+    else {
+      PutExcept(FALSE);
+      Dbg("Exception in WinMgr");
+    }
   }
   winmgr.last_ode_time=winmgr.ode_time;
   ode_alloced_factor=LowPass1(0.1,ode_alloced_factor,

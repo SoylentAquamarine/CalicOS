@@ -262,6 +262,15 @@ U8 *MStrUtil(U8 *src,I64 flags,F64 indent_scale_factor=0)
   Free(dst);
   return res;
 }
+CHashTable *HashTableNew(I64 size,CTask *mem_task=NULL)
+{//New hash table, power-of-two in size.
+  CHashTable *table;
+  table=CAlloc(sizeof(CHashTable),mem_task);
+  table->body=CAlloc(size<<3,mem_task);
+  table->mask=size-1;
+  return table;
+}
+
 U0 HashDel(CHashSrcSym *tmph)
 {
   Free(tmph->str);
@@ -304,6 +313,11 @@ U0 Panic(U8 *msg=NULL,I64 msg_num=0,Bool panic=TRUE)
 #include "::/System/Kernel/KMathB"
 #include "::/System/Kernel/KDataTypes"
 #include "::/System/Kernel/KDate"
+extern CDate R3Now();
+CDate Now()
+{//KDate's reads the clock itself, which only the system may. Before StrScan: Str2Date("*") is today
+  return R3Now;
+}
 #include "::/System/Kernel/StrPrint"
 #include "::/System/Kernel/KExcept"
 #include "::/System/Kernel/QSort"

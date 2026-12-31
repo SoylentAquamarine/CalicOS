@@ -6,13 +6,15 @@
 //- "Screen size" is the size CalicOS draws at. The display driver enlarges it to fill the screen,
 //  as a flat screen does, so the slider offers the usual sizes up to the screen's own.
 //- Only the firmware can change the screen's own mode, and only before CalicOS starts. The UEFI
-//  loader writes the modes it offers into C:/TOSLOAD.TXT ("GOP modes"); those are on the slider
+//  loader writes the modes it offers into TOSLOAD.TXT ("GOP modes"); those are on the slider
 //  too, and the loader picks the smallest mode that holds the size asked for.
-//- Apply writes C:/VIDEONEW.TXT and restarts. The loader uses that file once and deletes it.
-//- After the restart DispTrialCheck asks "Keep this screen size?". Yes writes C:/VIDEO.TXT, which
+//- Apply writes VIDEONEW.TXT and restarts. The loader uses that file once and deletes it.
+//- After the restart DispTrialCheck asks "Keep this screen size?". Yes writes VIDEO.TXT, which
 //  the loader uses from then on. No, or no answer in 20 seconds, restarts with the old size.
 //  So a size that leaves the screen dark goes away by itself at the next start.
 //Boot menu 4 and 5 in the loader start with a plain 640x480 picture whatever is saved.
+
+#include "::/System/Boot/BootPath"
 
 #define DW_MODES	32
 #define DW_MAX_W	1920	//GrSizeInit in the kernel draws at most this size
@@ -59,8 +61,10 @@ I64 DwScrH()
 U0 DwModes()
 {//Read the loader's list: "GOP modes (current 2): 640x480/1 800x600/1 ...". /0 and /1 are
 //the pixel layouts the kernel can draw into; others are left out.
-  U8 *f=FileRead("C:/TOSLOAD.TXT"),*p;
+  U8 path[32],*f,*p;
   I64 i,w,h,fmt;
+  BootFilePath(path,'C',"TOSLOAD.TXT");
+  f=BootRead(path);
   dw_n=0;
   if (f && efi_fb) {
     p=StrMatch("GOP modes",f);
@@ -229,7 +233,7 @@ U0 DwDraw(CTask *,CDC *dc)
 //************************************ Choices
 Bool DwApply()
 {//TRUE if it is restarting.
-  U8 st[32];
+  U8 st[32],path[32];
   if (dw_sel==dw_cur) {
     StrCpy(dw_msg,"Nothing to change.");
     return FALSE;
@@ -239,7 +243,11 @@ Bool DwApply()
     return FALSE;
   }
   StrPrint(st,"%dx%d\n",dw_w[dw_sel],dw_h[dw_sel]);
-  FileWrite("C:/VIDEONEW.TXT",st,StrLen(st));
+  BootFilePath(path,'C',"VIDEONEW.TXT");
+  if (!FileWrite(path,st,StrLen(st))) {
+    StrCpy(dw_msg,"Could not save the trial size.");
+    return FALSE;
+  }
   if (PopUpNoYes("Restart now to try the new screen size?\n\n"
 	"If the screen stays dark, wait: it goes back\nto the old size by itself.\n")) {
     Reboot;
@@ -357,17 +365,19 @@ I64 DwKeep()
 
 U0 DwTrialTask(I64)
 {
-  U8 st[32];
+  U8 st[32],path[32];
   Sleep(4000); //Let the desktop come up first
   if (PopUp("WinTallNew;WinTitle(\"Display\");DwKeep;",Fs)==1) {
     StrPrint(st,"%dx%d\n",DwScrW,DwScrH);
-    FileWrite("C:/VIDEO.TXT",st,StrLen(st));
+    BootFilePath(path,'C',"VIDEO.TXT");
+    if (!FileWrite(path,st,StrLen(st)))
+      PopUpOk("Could not save the screen size.");
   } else
     Reboot;
 }
 
 U0 DispTrialCheck()
-{//The loader marks a size from C:/VIDEONEW.TXT as on trial (mode bit 1).
+{//The loader marks a size from VIDEONEW.TXT as on trial (mode bit 1).
   if (efi_fb && efi_fb->mode&2)
     Spawn(&DwTrialTask,NULL,"Display trial");
 }

@@ -1,3 +1,4 @@
+I64 bgt_slot;
 U8 *bgt_string_file;
 U8 *bgt_accts_file;
 U8 *bgt_data_file;
@@ -23,7 +24,6 @@ class CBgtEntry
 
   U8 *credit,*debit,*desc;
   CBgtTemplate *template;
-  CDocEntry *doc_e;
 } b_head;
 #define BE_SIZE	(offset(CBgtEntry.end)-offset(CBgtEntry.start))
 

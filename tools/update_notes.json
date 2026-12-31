@@ -513,6 +513,7 @@
   "System/Adam/Win.HC.Z": {"what": "Manages window positions and draws progress bars"},
   "System/Adam/WinMgr.HC.Z": {"what": "Refreshes the desktop and routes input to windows"},
   "System/Adam/WinTabs.HC": {"what": "Tabs in a window, first for the terminal"},
+  "System/Boot/BootPath.HC": {"what": "Finds the start-up files in C:/Boot or in the root of C"},
   "System/Boot/SlotRec.HC": {"what": "Chooses which system to start after an update"},
   "System/Boot/UEFI/BadAbi.HC": {"what": "Checks that incompatible startup commands are rejected"},
   "System/Boot/UEFI/BadArray.HC": {"what": "Checks that text too long for its space is rejected"},

@@ -1,188 +1,112 @@
-extern U0 BgtRegen();
-
-Bool BgtPutKey(CDoc *doc,U8 *,I64 ch,I64 sc)
-{//ch=ASCII; sc=scan_code
-  no_warn sc;
-  CBgtEntry *tmpb,*tmpb1;
-  CBgtTemplate *tmpt,*tmpt1;
-  CDocEntry *doc_ce;
-  U8 *st;
-  switch (ch) {
-    case '\n':
-      if ((doc_ce=doc->cur_entry) && doc_ce!=doc &&
-	    doc_ce->type_u8==DOCT_MENU_VAL) {
-	tmpb=doc_ce->user_data;
-	if (tmpt=tmpb->template) {
-	  if (tmpt1=BgtTemplatePmt(tmpt)) {
-	    QueRem(tmpt);
-	    BgtTemplatePurge(tmpt);
-	    BgtEntryDel2(&tmpt->b);
-	    Free(tmpt);
-	    QueIns(tmpt1,t_head.last);
-	    BgtTemplateExpand(tmpt1);
-	    BgtRegen;
-	  }
-	} else {
-	  if (tmpb1=BgtEntryPmt(tmpb)) {
-	    QueRem(tmpb);
-	    BgtEntryDel(tmpb);
-	    BgtIns(tmpb1);
-	    BgtRegen;
-	  }
-	}
-      }
-      return TRUE;
-    case CH_CTRLY:
-      if ((doc_ce=doc->cur_entry) && doc_ce!=doc &&
-	    doc_ce->type_u8==DOCT_MENU_VAL) {
-	tmpb=doc_ce->user_data;
-	if (tmpt=tmpb->template) {
-	  QueRem(tmpt);
-	  BgtTemplateDel(tmpt);
-	} else {
-	  QueRem(tmpb);
-	  BgtEntryDel(tmpb);
-	}
-	BgtRegen;
-      }
-      return TRUE;
-    case 'a':
-      PopUpOk(	"Set the name and color of your accounts.\n"
-	    "To delete accounts, manually edit\n"
-	    "$$GREEN$$~/Budget/Accts.DD.Z$$FG$$.");
-      if (PopUpEd(bgt_accts_file,Fs)) {
-	BgtAcctsRead;
-	BgtRegen;
-      }
-      return TRUE;
-    case 'v':
-      if ((st=BgtPopUpAcct("View Acct\n\n",view_acct))>=0) {
-	StrCpy(view_acct,st);
-	BgtRegen;
-      }
-      return TRUE;
-    case 'n':
-      if (tmpb1=BgtEntryPmt) {
-	BgtIns(tmpb1);
-	BgtRegen;
-      }
-      return TRUE;
-    case 't':
-      if (tmpt1=BgtTemplatePmt) {
-	QueIns(tmpt1,t_head.last);
-	BgtTemplateExpand(tmpt1);
-	BgtRegen;
-      }
-      return TRUE;
-    case 'c':
-      if ((doc_ce=doc->cur_entry) && doc_ce!=doc &&
-	    doc_ce->type_u8==DOCT_MENU_VAL)
-	tmpb=doc_ce->user_data;
-      else
-	tmpb=NULL;
-      if (tmpb1=BgtEntryPmt(tmpb)) {
-	BgtIns(tmpb1);
-	BgtRegen;
-      }
-      return TRUE;
-    case 'p':
-      if ((doc_ce=doc->cur_entry) && doc_ce!=doc &&
-	    doc_ce->type_u8==DOCT_MENU_VAL) {
-	tmpb=doc_ce->user_data;
-	if (tmpt1=BgtTemplatePmt(,tmpb)) {
-	  BgtTemplateExpand(tmpt1,TRUE);
-	  BgtTemplateDel(tmpt1);
-	  BgtRegen;
-	}
-      }
-      return TRUE;
+U0 BgtRename(CBgtEntry *e,U8 *old,U8 *name)
+{
+  if (!StrCmp(e->credit,old)) {
+    Free(e->credit);
+    e->credit=StrNew(name);
   }
-  return FALSE;
+  if (!StrCmp(e->debit,old)) {
+    Free(e->debit);
+    e->debit=StrNew(name);
+  }
 }
 
-U0 BgtRegen()
+U0 BgtAccounts()
 {
-  I64 timeout_jiffy,c,color=COLOR_INVALID;
+  I64 action,color,i;
+  U8 *old=NULL,*name=NULL;
+  CHashTable *table;
+  CHashGeneric *h;
+  CBgtEntry *e;
+  CBgtTemplate *t;
+  action=R3Pick("Accounts\n",NULL,"Rename or recolor\nAdd\nDelete unused account\n");
+  if (action<0) return;
+  if (action!=1 && !(old=BgtPopUpAcct("Choose account\n"))) return;
+  if (action==2) {
+    for (e=b_head.next;e!=&b_head;e=e->next)
+      if (!StrCmp(e->credit,old) || !StrCmp(e->debit,old)) {
+	PopUpOk("An entry uses this account.");
+	return;
+      }
+    for (t=t_head.next;t!=&t_head;t=t->next)
+      if (!StrCmp(t->b.credit,old) || !StrCmp(t->b.debit,old)) {
+	PopUpOk("A template uses this account.");
+	return;
+      }
+  } else {
+    name=PopUpGetStr("Name (empty keeps the current name)");
+    if (!*name) {
+      Free(name);
+      if (!old) return;
+      name=StrNew(old);
+    }
+    color=R3Pick("Account color\n",NULL,"Black\nBlue\nGreen\nCyan\nRed\nPurple\nBrown\nLight gray\n"
+	"Dark gray\nLight blue\nLight green\nLight cyan\nLight red\nLight purple\nYellow\nWhite\n");
+    if (color<0) {
+      Free(name);
+      return;
+    }
+    if (old) {
+      if (!StrCmp(old,view_acct)) StrCpy(view_acct,name);
+      for (e=b_head.next;e!=&b_head;e=e->next)
+	if (!e->template) BgtRename(e,old,name);
+      for (t=t_head.next;t!=&t_head;t=t->next) {
+	BgtTemplatePurge(t);
+	BgtRename(&t->b,old,name);
+	BgtTemplateExpand(t);
+      }
+    }
+  }
+  table=accts_table;
+  accts_table=HashTableNew(512);
+  accts_table_strs=0;
+  for (i=0;i<=table->mask;i++)
+    for (h=table->body[i];h;h=h->next)
+      if (h->str!=old) StrFileAdd(h->str,&accts_table_strs,accts_table,h->user_data1);
+  if (name) StrFileAdd(name,&accts_table_strs,accts_table,color);
+  BgtAcctsUpdate;
+  StrFileDel(table);
+  Free(name);
+}
+
+CBgtEntry *BgtPage(I64 pos,I64 rows)
+{
+  CBgtEntry *e=b_head.next,*selected=NULL;
+  I64 i=0,top=pos/rows*rows;
   F64 balance=0;
-  CDoc *doc,*pdoc,*ddoc;
-  CDocEntry *doc_ce;
-  CBgtEntry *tmpb=b_head.next,*tmpb_ce;
-  doc=DocNew;
-  doc->flags|=DOCF_FORM;
-  while (tmpb!=&b_head) {
-    if (!StrCmp(view_acct,tmpb->credit))
-      balance-=tmpb->amount;
-    if (!StrCmp(view_acct,tmpb->debit))
-      balance+=tmpb->amount;
-    c=BgtAcctColor(tmpb->credit);
-    if (c!=color) {
-      color=c;
-      DocPrint(doc,"$$FG,%d$$",color);
+  DocClear;
+  "$$WW,0$$Budget   %s   n new   Enter edit   c copy   p repeat   t template\n"
+  "Ctrl-Y delete   a accounts   v view   Esc save   Shift-Esc discard\n",view_acct;
+  "   Date       From     To       Balance    Amount   Description\n";
+  while (e!=&b_head && i<top+rows) {
+    if (!StrCmp(view_acct,e->credit)) balance-=e->amount;
+    if (!StrCmp(view_acct,e->debit)) balance+=e->amount;
+    if (i>=top) {
+      if (i==pos) {
+	selected=e;
+	"> ";
+      } else "  ";
+      "$$FG,%d$$%D %8ts %8ts %10.2f %9.2f %s$$FG$$\n",
+	BgtAcctColor(e->credit),e->date,e->credit,e->debit,balance,e->amount,e->desc;
     }
-    tmpb->doc_e=DocPrint(doc,
-	  "$$MU-UL,\"%D %8ts %8ts:%8.2f %8.2f:%$$Q\",U=0x%X$$\n",
-	  tmpb->date,tmpb->credit,tmpb->debit,balance,
-	  tmpb->amount,tmpb->desc,tmpb);
-    tmpb=tmpb->next;
+    i++;
+    e=e->next;
   }
-  DocRecalc(doc);
-
-  if (pdoc=Fs->put_doc) {
-    DocLock(pdoc);
-//Now, we want to preserve old position in doc, using ugly brute force.
-    //It's tricky -- can't use old line num because of editor filters.
-
-    //The price we pay for using the standard document editor is this kludge.
-    //When I originally wrote my budget program, I did not have separate budget
-    //and line entries, so we never had to resync.
-
-    doc_ce=pdoc->cur_entry;
-    timeout_jiffy=cnts.jiffies+JIFFY_FREQ; //Max one second.
-    while (doc_ce!=pdoc && cnts.jiffies<timeout_jiffy) {
-      while (doc_ce->type_u8!=DOCT_MENU_VAL || !(tmpb_ce=doc_ce->user_data)) {
-	doc_ce=doc_ce->next;
-	if (doc_ce==pdoc) goto br_cont;
-      }
-      tmpb=b_head.next;
-      while (tmpb!=&b_head) {
-	if (tmpb==tmpb_ce) {
-	  doc->cur_entry=tmpb->doc_e;
-	  doc->cur_col=0;
-	  DocCenter(doc);
-	  goto br_cont;
-	}
-	tmpb=tmpb->next;
-      }
-      doc_ce=doc_ce->next;
-    }
-  }
-
-  br_cont:
-  ddoc=Fs->display_doc;
-  Fs->put_doc	 =doc;
-  Fs->display_doc=doc;
-  DocDel(pdoc);
-  if (pdoc!=ddoc)
-    DocDel(ddoc);
-  doc->user_put_key=&BgtPutKey;
+  return selected;
 }
 
-U0 Budget(U8 *dirname="~/Budget")
+U0 Budget()
 {
-  CDoc *pdoc,*ddoc,*old_put,*old_display;
-
-  Cd(dirname);
-  bgt_string_file	=FileNameAbs("Strs.DD.Z");
-  bgt_accts_file	=FileNameAbs("Accts.DD.Z");
-  bgt_data_file		=FileNameAbs("Bgt.DATA.Z");
-
-  BgtAcctsRead;
-  BgtDataRead;
+  CBgtEntry *e,*new_entry,*it;
+  CBgtTemplate *t,*old;
+  I64 pos=0,ch,sc,count,rows,msg;
+  U8 *st;
+  if (!BgtOpen || !BgtAcctsRead || !BgtDataRead) {
+    PopUpOk("Budget closed without saving. Check access and the account, string and data files.");
+    return;
+  }
   CBgtTemplatesExpand;
-  SettingsPush; //See $LK,"SettingsPush",A="MN:SettingsPush"$
-  AutoComplete;
-  WinBorder(ON);	//The standard frame, with the program's menus
   WinMax;
+  WinBorder(ON);
   MenuPush(
 	"File {"
 	"  Abort(,CH_SHIFT_ESC);"
@@ -202,29 +126,82 @@ U0 Budget(U8 *dirname="~/Budget")
 	"}"
 	);
   StrCpy(view_acct,"BANK");
-  DocMax;
-  old_put	 =Fs->put_doc;
-  old_display	 =Fs->display_doc;
-  Fs->put_doc	 =NULL;
-  Fs->display_doc=NULL;
-  BgtRegen;
-  try
-    if (View) {
-      BgtDataWrite;
-      BgtAcctsWrite;
+  while (TRUE) {
+    count=0;
+    for (it=b_head.next;it!=&b_head;it=it->next) count++;
+    pos=ClampI64(pos,0,MaxI64(count-1,0));
+    rows=MaxI64(1,Fs->pix_height/FONT_HEIGHT-6);
+    e=BgtPage(pos,rows);
+    msg=GetMsg(&ch,&sc,1<<MSG_KEY_DOWN|1<<MSG_MS_L_DOWN);
+    if (msg==MSG_MS_L_DOWN) {
+      if (3<=sc/FONT_HEIGHT<rows+3) pos=pos/rows*rows+sc/FONT_HEIGHT-3;
+      continue;
     }
-  catch
-    PutExcept;
-
-  pdoc=Fs->put_doc;
-  ddoc=Fs->display_doc;
-  Fs->put_doc	 =old_put;
-  Fs->display_doc=old_display;
-  DocDel(pdoc);
-  if (pdoc!=ddoc)
-    DocDel(ddoc);
-
-  SettingsPop;
+    if (ch==CH_SHIFT_ESC) break;
+    if (ch==CH_ESC) {
+      if (BgtSave) break;
+      PopUpOk("Could not save. Check free space and try again.");
+      continue;
+    }
+    switch (sc.u8[0]) {
+      case SC_CURSOR_UP: pos--; continue;
+      case SC_CURSOR_DOWN: pos++; continue;
+      case SC_PAGE_UP: pos-=rows; continue;
+      case SC_PAGE_DOWN: pos+=rows; continue;
+      case SC_HOME: pos=0; continue;
+      case SC_END: pos=count-1; continue;
+    }
+    old=NULL;
+    if (e) old=e->template;
+    new_entry=NULL;
+    switch (ch) {
+      case 'a': BgtAccounts; break;
+      case 'v':
+	if (st=BgtPopUpAcct("View account\n",view_acct)) StrCpy(view_acct,st);
+	break;
+      case CH_CTRLY:
+	if (old) {
+	  QueRem(old);
+	  BgtTemplateDel(old);
+	} else if (e) {
+	  QueRem(e);
+	  BgtEntryDel(e);
+	}
+	break;
+      case 'p':
+	if (e && (t=BgtTemplatePmt(,e))) {
+	  BgtTemplateExpand(t,TRUE);
+	  BgtTemplateDel(t);
+	}
+	break;
+      case 't':
+	if (t=BgtTemplatePmt) {
+	  QueIns(t,t_head.last);
+	  BgtTemplateExpand(t);
+	}
+	break;
+      case '\n':
+	if (old) {
+	  if (t=BgtTemplatePmt(old)) {
+	    QueRem(old);
+	    BgtTemplateDel(old);
+	    QueIns(t,t_head.last);
+	    BgtTemplateExpand(t);
+	  }
+	} else if (e && (new_entry=BgtEntryPmt(e))) {
+	  QueRem(e);
+	  BgtEntryDel(e);
+	}
+	break;
+      case 'c': new_entry=BgtEntryPmt(e); break;
+      case 'n': new_entry=BgtEntryPmt; break;
+    }
+    if (new_entry) {
+      BgtIns(new_entry);
+      pos=0;
+      for (it=b_head.next;it!=new_entry;it=it->next) pos++;
+    }
+  }
   BgtDel;
   MenuPop;
 }

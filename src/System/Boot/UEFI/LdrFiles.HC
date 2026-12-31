@@ -2,15 +2,28 @@
 #define EFI_FILE_RW             3
 #define EFI_FILE_CREATE         0x8000000000000003 //Create, read and write
 
+U64i LdrOpen(CEfiFile **f,CHAR16 *name,U64i mode)
+{//All callers supply absolute names. Strip the leading slash only in Boot.
+  CEfiFile *dir=LDR->boot_dir;
+  if (dir)
+    name++;
+  else
+    dir=LDR->root;
+  return (*dir->Open)(dir,f,name,mode,0);
+}
+
 U0 LdrLogSave()
-{//Write the log to \TOSLOAD.TXT. Errors don't matter: it is only a help.
+{//Write TOSLOAD.TXT in the selected directory. Errors don't matter: it is only a help.
   CLdr *l=LDR;
-  CEfiFile *root=l->root,*f;
-  U64i n=l->log_len;
-  if (root) {
-    if (!(*root->Open)(root,&f,L"\\TOSLOAD.TXT",EFI_FILE_RW,0))
-      (*f->Delete)(f); //Closes it too. A longer old log must not show through
-    if (!(*root->Open)(root,&f,L"\\TOSLOAD.TXT",EFI_FILE_CREATE,0)) {
+  CEfiFile *f;
+  U64i n=l->log_len,s;
+  if (l->root) {
+    s=LdrOpen(&f,L"\\TOSLOAD.TXT",EFI_FILE_RW);
+    if (!s) {
+      if ((*f->Delete)(f)) return;
+    } else if (s!=EFI_NOT_FOUND)
+      return;
+    if (!LdrOpen(&f,L"\\TOSLOAD.TXT",EFI_FILE_CREATE)) {
       (*f->Write)(f,&n,l->log);
       (*f->Close)(f);
     }
@@ -31,13 +44,33 @@ U0 LdrFail(CHAR16 *msg,U64i v)
   (*calls->halt)();
 }
 
+U64i LdrLayout(CEfiFile *f)
+{//Exactly the first line, terminated by EOF, LF or CRLF.
+  CHAR16 *line=L"CalicOS boot layout 1";
+  U8 b[23];
+  U64i info[64],n=sizeof(info),i;
+  CEfiFileInfo *fi=info;
+  if ((*f->GetInfo)(f,EFI_GUID_FILE_INFO,&n,info) || fi->Attribute&16 ||
+        fi->FileSize<21)
+    return 0;
+  n=sizeof(b);
+  if ((*f->Read)(f,&n,b) || n<21 || (n<sizeof(b) && n!=fi->FileSize))
+    return 0;
+  for (i=0;i<21;i++)
+    if (b[i]!=line[i]) return 0;
+  if (n==21 || b[21]==10) return 1;
+  if (n==23 && b[21]==13 && b[22]==10) return 1;
+  return 0;
+}
+
 U0 LdrOpenRoot()
 {
   CLdr *l=LDR;
   CEfiLoadedImage *self;
   CEfiFileSystem *fs;
-  CEfiFile *root;
-  U64i s;
+  CEfiFile *root,*dir,*f;
+  U64i s,info[64],n=sizeof(info),ok;
+  CEfiFileInfo *fi=info;
   if (s=(*l->bs->HandleProtocol)(l->image,EFI_GUID_LOADED_IMAGE,&self))
     LdrFail(L"no loaded image",s);
   if (s=(*l->bs->HandleProtocol)(self->DeviceHandle,EFI_GUID_SIMPLE_FS,&fs))
@@ -46,29 +79,61 @@ U0 LdrOpenRoot()
     LdrFail(L"cannot open volume",s);
   l->root=root;
   l->volume=self->DeviceHandle;
+  s=(*root->Open)(root,&dir,L"\\Boot",EFI_FILE_READ,0);
+  if (s==EFI_NOT_FOUND) return;
+  if (!s) {
+    if (!(*dir->GetInfo)(dir,EFI_GUID_FILE_INFO,&n,info)) {
+      if (!(fi->Attribute&16)) {
+        (*dir->Close)(dir); //An ordinary file cannot hold a marker
+        return;
+      }
+      s=(*dir->Open)(dir,&f,L"LAYOUT.TXT",EFI_FILE_READ,0);
+      if (s==EFI_NOT_FOUND) {
+        (*dir->Close)(dir);
+        return;
+      }
+      if (!s) {
+        ok=LdrLayout(f);
+        (*f->Close)(f);
+        if (ok) {
+          l->boot_dir=dir;
+          return;
+        }
+      }
+    }
+    (*dir->Close)(dir);
+  }
+  l->no_trials=1;
+  LdrPuts(L"\nBoot layout invalid or unreadable, using root without trials\n");
 }
 
 U64i LdrTryNew()
 {//Try once: 1 if \TRYNEW was there and is now gone, and there is a new kernel.
  //If it can't be deleted don't try, or a kernel that hangs would do so forever.
-  CEfiFile *root=LDR->root,*f;
-  if ((*root->Open)(root,&f,L"\\TRYNEW",EFI_FILE_RW,0))
+  CEfiFile *f;
+  if (LdrOpen(&f,L"\\TRYNEW",EFI_FILE_RW))
     return 0;
   if ((*f->Delete)(f)) //Nonzero also for the warning "not deleted"
     return 0;
-  if ((*root->Open)(root,&f,L"\\KernelNew.BIN.C",EFI_FILE_READ,0)) {
-    LdrPuts(L"\nTRYNEW but no \\KernelNew.BIN.C\n");
+  if (LdrOpen(&f,L"\\KernelNew.BIN.C",EFI_FILE_READ)) {
+    if (LDR->boot_dir)
+      LdrPuts(L"\nTRYNEW but no \\Boot\\KernelNew.BIN.C\n");
+    else
+      LdrPuts(L"\nTRYNEW but no \\KernelNew.BIN.C\n");
     return 0;
   }
   (*f->Close)(f);
-  LdrPuts(L"\nTRYNEW: booting \\KernelNew.BIN.C once, watchdog armed\n");
+  if (LDR->boot_dir)
+    LdrPuts(L"\nTRYNEW: booting \\Boot\\KernelNew.BIN.C once, watchdog armed\n");
+  else
+    LdrPuts(L"\nTRYNEW: booting \\KernelNew.BIN.C once, watchdog armed\n");
   return 1;
 }
 
 CEfiFile *LdrKernelOpen(U64i trying,U64i slot_b,U64i optional)
 {//Open the kernel and check that it fits. LdrKernelRead reads it.
   CLdr *l=LDR;
-  CEfiFile *root=l->root,*f;
+  CEfiFile *f;
   CHAR16 *name=L"\\Kernel.BIN.C";
   U64i info[64],n=sizeof(info),s;
   CEfiFileInfo *fi=info;
@@ -76,7 +141,7 @@ CEfiFile *LdrKernelOpen(U64i trying,U64i slot_b,U64i optional)
     name=L"\\KernelNew.BIN.C";
   if (slot_b)
     name=L"\\KernelB.BIN.C";
-  if (s=(*root->Open)(root,&f,name,EFI_FILE_READ,0)) {
+  if (s=LdrOpen(&f,name,EFI_FILE_READ)) {
     if (optional)
       return 0;
     LdrFail(L"no kernel file",s);

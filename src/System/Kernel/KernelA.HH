@@ -4021,6 +4021,8 @@ public class CInsReg
 #define R3S_SND		0x1003	//(note)
 #define R3S_SLEEP	0x1004	//(milliseconds)
 #define R3S_WIN		0x1005	//(what,a,b): see R3W_MAX
+#define R3W_DICT	24	//One dictionary record, buffer of 2*ACD_BLK_SIZE+1 and word number
+#define R3W_MESH	25	//One mesh for the document, address and exact byte count
 #define R3W_MAX		0
 #define R3W_TITLE	1	//Text
 #define R3W_HORZ	2	//Left and right column

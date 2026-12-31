@@ -124,14 +124,25 @@ U64i LdrSlotWrite(CLdrSlot *s,U64i action)
   return SlotChoose(l,r,serial)==which;
 }
 
+U0 LdrKernelDrop()
+{
+  CLdr *l=LDR;
+  if (l->kernel_pages) {
+    (*l->bs->FreePages)(l->kernel_base,l->kernel_pages);
+    l->kernel_pages=0;
+  }
+}
+
 CHAR16 *LdrSlotKernel(CEfiFile *f)
 {
   CLdr *l=LDR;
   CHAR16 *bad=LdrKernelRead(f);
   (*f->Close)(f);
+  if (!bad)
+    bad=LdrKernelCheck(l->kernel_at);
   if (bad)
-    return bad;
-  return LdrKernelCheck(l->kernel_at);
+    LdrKernelDrop;
+  return bad;
 }
 
 U64i LdrSlotLoad(U64i mode)
@@ -142,7 +153,8 @@ U64i LdrSlotLoad(U64i mode)
   CEfiFile *f;
   CHAR16 *why=L"record unavailable",*bad;
   U8 *p;
-  U64i slot=SR_A,which,plan,busy=0,trying=0,trial=0;
+  U64i slot=SR_A,which,plan,busy=0,trying=0,trial=0,allow_a=0;
+  l->inf.mode|=LDRm_LAYOUT;
   // The kernel believes the handoff's flags only next to LDR_SIG. Without it
   // it would take A's folder for B's kernel, and that mix crashes.
   if (!l->inf.sig)
@@ -159,25 +171,30 @@ U64i LdrSlotLoad(U64i mode)
       p=s.left;
       if (which==SR_RIGHT)
         p=s.right;
+      //Snapshot before START or FAIL can replace the record buffers.
+      if (p[SR_OFF_STATE]==SR_SETTLED && SlotKnown(p,SR_A))
+        allow_a=1;
       slot=plan;
       why=L"settled";
       if (plan&SR_MARK) {
         busy=1;
         slot=p[SR_OFF_ACTIVE];
         why=L"try pending in safe mode";
-        if (mode==1 || mode==2) {
+        if (l->no_trials)
+          why=L"try pending, layout error";
+        else if (mode==1 || mode==2) {
           trial=plan&~SR_MARK;
           f=LdrKernelOpen(0,trial==SR_B,1);
           why=L"trial kernel unavailable";
-          // Read and validate before consuming the try. On failure the
-          // normal read allocates fresh pages (staging if low RAM is taken).
+          // Read and validate before consuming the try.
           if (f && !LdrSlotKernel(f)) {
             why=L"START not verified";
             if (LdrSlotWrite(&s,SR_START)) {
               slot=trial;
               l->inf.mode|=LDRm_SLOT_TRY;
               why=L"START verified";
-            }
+            } else
+              LdrKernelDrop;
           }
         }
       } else if (p[SR_OFF_STATE]==SR_STARTED) {
@@ -188,19 +205,27 @@ U64i LdrSlotLoad(U64i mode)
       }
     }
   }
-  if (!busy && slot==SR_A)
+  if (!l->no_trials && !busy && slot==SR_A)
     trying=LdrTryNew;
   LdrPuts(L"\nLoading kernel...\n");
   if (!(l->inf.mode&LDRm_SLOT_TRY)) {
     f=LdrKernelOpen(trying,slot==SR_B,slot==SR_B);
-    if (!f) {
+    bad=0;
+    if (f)
+      bad=LdrSlotKernel(f);
+    if (slot==SR_B && (!f || bad)) {
+      if (!allow_a)
+        LdrFail(L"Kernel B unusable and A is not a settled system",slot);
       LdrPuts(L"Active KernelB.BIN.C unavailable, falling back to A\n");
       slot=SR_A;
       f=LdrKernelOpen(0,0,0);
+      bad=LdrSlotKernel(f);
     }
-    if (bad=LdrSlotKernel(f))
+    if (bad)
       LdrFail(bad,l->bad);
   }
+  if (l->boot_dir)
+    LdrPuts(L"Kernel from Boot\n");
   if (slot==SR_B) {
     l->inf.mode|=LDRm_SLOT_B;
     LdrPuts(L"Slot B: ");
