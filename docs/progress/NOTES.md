@@ -33,7 +33,8 @@ Everyone can read this file. No passwords, keys, or private things.
    - *And at 15:22:* "Tell it to push as hard as it can. Multitask. Don't step on its own toes, but get some processing done. Burn tokens." So until the reset there is **no fixed limit on side jobs.** As many as the ThinkStation, the short limit and your own overview can carry, with helpers of your own where that is faster. The rules under *Not on its own toes* stay as they are. Most of them should be thinking, reading and writing, because the builds are the narrow place
    - now is the time for what needs much thought: the logging design, going through the help from beginning to end, a second look at the riskiest code (memory, loader, storage), KNOWN-PROBLEMS.md, tests for what has none
    - watch the short limit of a few hours too, so that the main work never stands still because of side jobs
-   - don't lower the bar: the same tests, the same rules for merging, nothing outside the core. Better one thing finished than three begun
+   - **The core first, but don't let quota go to waste** (15:26): "We want to focus on operating system, but if we're at a standstill on OS and we can burn some tokens doing other stuff, let's do that. We really need to maximize, but prioritize also." So until the reset, and only when no core job is left that can run beside the others: first the GUI (10, 14, 16b), beginning with designs, the shared controls and their tests; then what was paused, designs before code. As soon as a core job can go on, it goes first. Version 0.2 isn't started. It stays on branches and doesn't go into a build that is tested for a version
+   - don't lower the bar: the same tests, the same rules for merging. Better one thing finished than three begun
    - after the reset, back to two
 - **Not on its own toes:**
    - only the core (note 47), and only files that the main work and the other side job don't touch. When in doubt, it waits
