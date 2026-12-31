@@ -15,6 +15,7 @@
 #include "CExts"
 CCmpGlbls	cmp;
 #include "CInit"
+#include "CGuard"
 #include "CExcept"
 #include "LexLib"
 #include "Lex"

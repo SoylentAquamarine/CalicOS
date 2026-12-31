@@ -174,6 +174,7 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL,CCmpNote **_notes=NULL)
     res=Cmp(prj,,to);
   catch {
     Fs->catch_except=TRUE;
+    "$$RED$$It couldn't be compiled: %c$$FG$$\n",Fs->except_ch;	//OutMem and the like
     res=1;
   }
   Fs->cmp_dir=old_dir;
@@ -206,6 +207,7 @@ public I64 R3MakeLine(U8 *line,U8 *dir,U8 *out)
     res=Cmp(prj,,to);
   catch {
     Fs->catch_except=TRUE;
+    "$$RED$$It couldn't be compiled: %c$$FG$$\n",Fs->except_ch;	//OutMem and the like
     res=1;
   }
   Fs->cmp_dir=old_dir;

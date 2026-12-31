@@ -1,33 +1,57 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 08:02)
+## Now (31 Dec 2026, 09:44)
 
-- **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
-- **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
-- **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
-- **In main since 21:51:** the start-up menu with a progress bar (13), the desktop cat and the eyes (14), a USB stick with Eject and the battery of a Mac beside the clock (16)
-- **In main since 21:57:** tabs in the standard window, first for the terminal (17)
-- **In main since 22:08:** the first development window (17)
-- **In main since 22:28:** reports in plain words, codes under Details (19)
-- **In main since 22:35:** Undo on Ctrl+Z and unsaved text kept aside every minute, in the development window (17)
-- **In main since 22:42:** its file list at the left, and the output below the code
-- **In main since 22:50:** the music player's first part, sound handed over in pieces, with a repair for HD Audio
-- **In main since 23:15:** files from Atari disks (note 20), waiting for a try with Steve's own images
-- **In main since 23:53:** the music player for MOD songs, SpartaDOS disks, and the repair for the end of saved files
-- **In main since 23:43:** USB game controllers (experimental) and the old computers' themes. A real controller still has to be tried
-- **Steve, tonight, in this chat: Atari goes to the back, other work first; keep working on SQLite**
-- **In main since 00:14:** round 1 of the storage repairs, and Calico C 0.12 (division). Since 00:23 round 2, since 01:40 round 3
-- **SQLite: step 17 of 18 done**, the `Sql()` command. **Running in an agent:** long queries must not freeze other windows, then step 18, the full build and report
-- **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
-- **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
-- **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
-- **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
-- **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
-- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; and since 05:12 they can ask to read a folder; a first command line runs in ring 3 since 06:27; with answers, and it goes on after a crash; and since 08:02 with files; next there: completion and help, then attacking it), video. The fun programs and Atari wait
-- **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
-- **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
+**In short.** Steve's order is "finish core OS first": storage, then ring 3, then video. Storage repairs are in main. Ring 3 is most of the way. Most of the video work is done and waits for a try on the real machines. Everything since the last machine updates is tested only in QEMU, a simulated PC.
+
+**Being worked on now**
+- **Attacking the ring 3 command line.** Thousands of broken lines and damaged program files are fed to it. It found serious old holes in the compiler: a program meant for ring 3 could take over the system just by being compiled. The ones found so far are repaired in main since 09:24
+- **Not finished:** of nine attack runs, six pass and three (3, 5 and 6) still stop the system. A second repair, for running out of memory, is on `claude/ring3` and not in main yet. **Until this is done: don't compile or run programs from people you don't trust**
+- **SQLite,** in an agent: step 18 of 18, the last. See [SQLITE.md](SQLITE.md)
+
+**Done in the last day, in main**
+- Ring 3: 36 of 37 games and five programs run there. Programs ask before they use the network or read a folder, and Settings > Programs takes a yes back
+- A command line in ring 3 (`R3Shell;`): answers, goes on after a crash, and `Dir`, `Cd`, `Type`, `Copy`, `Move`, `Del`. It asks before it changes anything outside its own folder. The ordinary command line is still the usual one
+- Three rounds of storage repairs
+- Earlier: themes, the updater, tabs, the first development window, the music player for MOD songs, USB game controllers (experimental), files from Atari disks
+
+**Next**
+1. Find what stops the three attack runs, repair it, merge
+2. Check SQLite's last step, bring in today's repairs, merge it
+3. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
+4. Rest of the video work, then ARM64 into main, then the renaming (10b)
+
+Atari, the fun programs and chat wait (Steve, 30 Dec).
+
+**The machines**
+- **HP:** runs b989c44 from 30 Dec. Its old system is in `C:/Backup-28Dec`
+- **MacBook:** runs c72ca5c from 30 Dec. The pointer works; two-finger scrolling doesn't yet
+- Neither has the ring 3 work, the themes, the updater or today's repairs
+
+**Waiting for Steve, no hurry, one visit.** None of it is approved yet; Claude asks before writing to either machine
+- MacBook: the new loader on its USB stick, then the kernel with two-finger scrolling (`claude/trackpad2`)
+- HP: update to the current version, then try ring 3 games, sound and video
+- A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 09:44. Attack test: three of six new runs still stop the system.** In QEMU only.
+- *Repaired on `claude/ring3`:* with memory full, a small request crashed the whole system instead of giving an error (old kernel bug). Shown before and after
+- *Runs on that version:* 7, 8 and 9 pass; 3, 5 and 6 stop. Run 3 was expected to pass with this repair and doesn't, so there is another cause
+- *Usual tests on it:* command line, start-up 25 of 25, loader, compiler, ring 3 and storage passed; the games are still running
+- *Decided:* not merged until the cause is known
+
+**31 Dec, 09:24. The repairs of those holes are in main.** In QEMU only.
+- *Passed:* the full build, start-up 25 of 25, all compiler and loader tests, ring 3, permissions, documents, all 42 games and programs
+- *Attack test:* seeds 1, 2 and 4 passed. **Seed 3 still stops the system** at one of its broken lines; being looked for now. So the advice about programs from people you don't trust stays
+
+**31 Dec, 08:55. Attacking the ring 3 command line found real holes; repaired on `claude/ring3`, the full tests are running.** Not in main yet. Until then: don't compile or run programs from people you don't trust.
+- *The worst:* a text with a document command in a source ran in ring 0 when the compiler reported an error there. Proven with a harmless file. It concerns every program for ring 3, not only the command line
+- *Memory:* a few hundred `(` in a row, too many starting values for a `union`, or sizes that wrap around overwrote the system's memory. Very deep nesting ran off the stack
+- *Hangs:* `#define A A`, a class that is its own base
+- *Keys:* control characters in printed text acted as key presses (Save As, File Manager)
+- *Now:* ordinary error messages. About 4,850 broken lines and 4,000 damaged modules in QEMU, no crash. New test: `tools/tests/shell_fuzz.py`
+- *Mistakes and time lost:* the first repair for deep nesting nested deeper itself, to print its message; an address above 2 GB counted as negative, so no line ran for two builds; the test itself didn't start at first
 
 **31 Dec, 08:02. The command line in ring 3 works with files, in main.** In QEMU only.
 - *Looking:* `Dir`, `Cd`, `Type`, and `#include` from the folder it is in. Never anything in a folder `etc` or `ssh`, or a file `Keys.…`, on any drive

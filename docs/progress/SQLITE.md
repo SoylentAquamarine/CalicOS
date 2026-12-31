@@ -5,11 +5,15 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (31 Dec 2026, 07:30)
+## Now (31 Dec 2026, 09:44)
 
-- **Step 17 of 18 done** and pushed: `Sql("C:/Home/my.db");`, a help page, an example and a guide
-- **Running** (Sonnet): a long query must not freeze the other windows; then step 18: main merged once more, a full build, all tests on it, the final report
-- Not in `main` yet. It goes there when these pass
+- **Step 18 of 18 is running** (Sonnet), the last: a full build, all SQLite tests on it, the final report
+- **Usable on the branch:** `Sql("C:/Home/my.db");`, a help page, an example and a guide. All 186 checks repeated by the main session
+- **A long query froze the other windows.** The agent repaired it at 08:29; Ctrl-Alt-C should stop a query now. Not checked by the main session yet
+- **Main was merged into the branch at 08:52.** This morning's later compiler repairs are not in it yet
+- **Then:** the main session checks this step, above all several windows using a database at once; brings in the newest main; tests; merges into `main`
+- **Speed against the original on the same PC,** before the last repair: reading 1.6 to 4 times slower, large updates and deletes 10 to 13 times slower
+- **Not tested:** the HP and the MacBook. Ring 3 programs can't use it yet
 
 ## Log
 

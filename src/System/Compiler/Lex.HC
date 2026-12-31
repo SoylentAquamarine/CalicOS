@@ -5,7 +5,8 @@ CLexFile *LexFilePush(CCmpCtrl *cc)
     res->depth=res->next->depth+1;
   else
     res->depth=-1; //Include depth starts with -1.
-  return cc->lex_include_stk=res;
+  cc->lex_include_stk=res;
+  return res;
 }
 
 CLexFile *LexFilePop(CCmpCtrl *cc)
@@ -292,8 +293,11 @@ U8 *LexFirstRem(CCmpCtrl *cc,U8 *marker,I64 _len=NULL)
 
 U0 LexIncludeStr(CCmpCtrl *cc,U8 *abs_filename,U8 *src,Bool actual_file)
 {
+  CLexFile *tmpf;
+  if (cc->lex_include_stk->depth>200)
+    LexExcept(cc,"Too many files in each other at ");
   LexBackupLastChar(cc);
-  CLexFile *tmpf=LexFilePush(cc);
+  tmpf=LexFilePush(cc);
   if (actual_file)
     tmpf->full_name=StrNew(abs_filename);
   else
@@ -594,7 +598,7 @@ U0 LexF64(CCmpCtrl *cc,U8 *buf,I64 n,I64 ch)
 
 I64 Lex(CCmpCtrl *cc)
 {//Fetch next token.
-  I64 i,j,k,l,ch;
+  I64 i,j,k,l,ch,defines=0;
   CHash *tmph;
   Bool str_done,in_str;
   U8 *fbuf,*buf2,*buf3,buf[STR_LEN];
@@ -660,6 +664,8 @@ lex_ident:
 	else
 	  j=0;
 	if (j & HTT_DEFINE_STR && !(cc->flags & CCF_NO_DEFINES)) {
+	  if (++defines>1000 || ++cc->define_cnt>CMP_R3_DEFINES && Bt(&cc->opts,OPTf_NO_EXE))
+	    LexExcept(cc,"A #define that goes in circles at ");
 	  LexIncludeStr(cc,
 		tmph->str,StrNew(tmph(CHashDefineStr *)->data),FALSE);
 	  cc->lex_include_stk->flags|=LFSF_DEFINE;

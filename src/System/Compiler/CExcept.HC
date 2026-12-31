@@ -1,8 +1,34 @@
+U8 *LexPlain(U8 *st,I64 len)
+{//Text from a source, fit to print. A $$ there would begin a document command, and those are worked
+//out in ring 0: a program for ring 3 could run anything by having an error in it. Free it
+  U8 *res=MAlloc(len*2+1),*d=res;
+  I64 i;
+  for (i=0;i<len && st[i];i++)
+    if (st[i]=='$$') {
+      *d++='$$';
+      if (!IsRaw) *d++='$$';
+    } else if (st[i]<CH_SPACE && st[i]!='\t' && st[i]!='\n' || st[i]==127)
+      *d++='.';		//Printed, those are keys: Ctrl-A is Save As
+    else
+      *d++=st[i];
+  *d=0;
+  return res;
+}
+
 U0 LexPutToken(CCmpCtrl *cc)
 {//Print cur token to StdOut. (Crude)
+  U8 *st;
   '"';
-  if (cc->token==TK_IDENT || cc->token==TK_STR)
-    "%s",cc->cur_str;
+  if (cc->token==TK_IDENT || cc->token==TK_STR) {
+    if (cc->cur_str) {
+      st=LexPlain(cc->cur_str,StrLen(cc->cur_str));
+      "%s",st;
+      Free(st);
+    }
+  } else if (cc->token=='$$') {
+    if (IsRaw) '$$';
+    else "$$$$";
+  }
   else if (cc->token==TK_I64)
     "INT:%X",cc->cur_i64;
   else if (cc->token==TK_CHAR_CONST)
@@ -21,8 +47,8 @@ U0 LexPutToken(CCmpCtrl *cc)
 
 U8 *LexPutLine(CCmpCtrl *cc,U8 *start)
 {//Print cur pos to end of line to StdOut.
-  I64 ch;
-  U8 *ptr;
+  I64 ch,n=0;
+  U8 *ptr,*st;
   if (!start) return NULL;
   if (cc->lex_include_stk->flags&LFSF_DOC)
     return DocPutLine(cc->lex_include_stk->doc,start);
@@ -38,9 +64,12 @@ U8 *LexPutLine(CCmpCtrl *cc,U8 *start)
 	  ptr++;
 	break;
       }
-      '' ch;
+      n++;
     }
     if (!ch) ptr--;
+    st=LexPlain(start,n);
+    "%s",st;
+    Free(st);
     '\n';
     return ptr;
   }
@@ -70,7 +99,7 @@ U0 LexWarn(CCmpCtrl *cc,U8 *str=NULL)
     if (IsRaw)
       "%s\n",cc->htc.fun->src_link;
     else {
-      "$$LK,\"%s\"$$\n",cc->htc.fun->src_link;
+      "$$LK,\"%$$Q\"$$\n",cc->htc.fun->src_link;
       AdamErr("%s\n",cc->htc.fun->src_link);
     }
   } else
@@ -80,6 +109,14 @@ U0 LexWarn(CCmpCtrl *cc,U8 *str=NULL)
 
 U0 LexExcept(CCmpCtrl *cc,U8 *str=NULL)
 {//Print err msg, $LK,"LexPutPos",A="MN:LexPutPos"$() and throw exception.
+  if (cc->deep || CmpStkLeft<CMP_STK_SAY) {//Down there is no room to say more. CmpJoin shows where it was
+    if (!cc->deep) {
+      cc->deep=TRUE;
+      "Nested too deeply\n";
+    }
+    cc->error_cnt++;
+    throw('Compiler');
+  }
   if (!Bt(&sys_run_level,RLf_ADAM_SERVER)) {
     Raw(ON);
     "Note: Still in boot phase.\n";

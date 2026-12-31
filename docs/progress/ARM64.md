@@ -4,8 +4,9 @@ Branch `arm64/start`. Design, audit and limits: `docs/ARM64.md` on that branch. 
 
 **Rules from Steve (30 Dec):** own worktree, follow the architecture separation plan, Calico C only (no C, no ELF), test in QEMU, stay off main, the roadmap and files other jobs use.
 
-## Now (30 Dec 2026, 01:33)
+## Now (31 Dec 2026, 09:44)
 
+- **Paused** since 30 December, behind the core OS work. Nothing below has changed since then. Steve allows the merge into `main` once its tests and the start-up checks pass
 - **Works, in QEMU:** CalicOS's own compiler makes ARM64 programs; serial port, MMU, exceptions, interrupts, timer, memory size from the board, and tasks that the timer switches. The language test gives the same 415 results as on x86-64
 - **x86-64 is unharmed:** the full two-stage build of the first version (c813742) passed and reached the desktop. The compiler hasn't changed since
 - **Next:** the kernel's own memory and task code, compiled for both processors. That starts phase 3 (splitting shared from x86-64 code) and changes kernel files, so it has to be timed around the other jobs

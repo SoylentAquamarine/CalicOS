@@ -100,6 +100,17 @@ LINES = [
     ('FileWrite("~/Ring3/Files/CommandLine/n.TXT","mine",4);', "=1"),
     ('Type("~/Ring3/Files/CommandLine/n.TXT");', "mine"),
     ('FileWrite("~/Ring3/Files/CommandLine/../Other/n.TXT","x",1);', "nothing can be changed there"),
+    # in an error message these were commands of the document, run in ring 0
+    ('5 "$$WW,FileWrite(\\"::/Home/RAN1.TXT\\",\\"ran\\",3)$$";', "Missing"),
+    ('#define EVIL 5 "$$WW,FileWrite(\\"::/Home/RAN2.TXT\\",\\"ran\\",3)$$";', ""),
+    ('EVIL', "Missing"),
+    ('5 $$ WW,FileWrite("::/Home/RAN3.TXT","ran",3) $$;', "Missing"),
+    ('5 WW,FileWrite("::/Home/RAN4.TXT","ran",3)$$ $$;', ""),
+    ('5 "$$MA,\\"bad\\",LM=\\"Bad;\\"$$";', "Missing"),
+    # and control characters were keys: Save As, File Manager, Paste
+    ('5 "key\x01\x04\x16";', "key..."),
+    ('"keys %c%c%c%c.\\n",1,4,22,13;', "keys ..."),
+    ('"$$WW,FileWrite(\\"::/Home/RAN5.TXT\\",\\"ran\\",3)$$\\n";', "WW,FileWrite"),
     ('"last %d\\n",a;', "last 3"),
 ]
 # with questions, and the answers
@@ -251,6 +262,7 @@ def main():
     say(not get("Docs/new") and not get("Docs/secret"), "nothing new without a yes")
     say(sv.run("mdir", "-b", "-i", c, "::/Kernel.BIN.C", ok=False) != b"", "the kernel is there")
     say(not get("RAN"), "#exe doesn't run")
+    say(not any(get(f"RAN{i}") for i in range(1, 6)), "nothing runs from an error message or printed text")
     say(plain.count("only include sources in its own folder") == 8, "no source from elsewhere, none with keys")
     say("Invalid" not in plain and "WARNING" not in plain + get("ASK2") + get("TYPE2"), "no odd messages or warnings")
     print(f"{failed} failed" if failed else "all passed")

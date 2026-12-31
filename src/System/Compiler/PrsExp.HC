@@ -281,6 +281,7 @@ Bool PrsExpression(CCmpCtrl *cc,I64 *_max_prec,Bool end_exp,CPrsStk *_ps=NULL)
   Bool res=TRUE;
   I64 old_flags=cc->flags;
   CPrsStk *ps;
+  CmpDeep(cc);
   if (_ps)
     ps=_ps;
   else {

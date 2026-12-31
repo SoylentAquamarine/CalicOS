@@ -1,6 +1,6 @@
 CHashClass *PrsClass(CCmpCtrl *cc,I64 keyword,I64 fsp_flags,Bool is_extern)
 {
-  CHashClass *tmpc,*base_class;
+  CHashClass *tmpc,*base_class,*tmpb;
   if (cc->token!=TK_IDENT)
     LexExcept(cc,"Expecting identifier at ");
   if (is_extern) {
@@ -47,6 +47,9 @@ CHashClass *PrsClass(CCmpCtrl *cc,I64 keyword,I64 fsp_flags,Bool is_extern)
 	LexExcept(cc,"Invalid class at ");
       if (Lex(cc)==',')
 	LexExcept(cc,"Only one base class allowed at this time at ");
+      for (tmpb=base_class;tmpb;tmpb=tmpb->base_class)
+	if (tmpb==tmpc)
+	  LexExcept(cc,"A class can't be its own base at ");
       tmpc->base_class=base_class;
       tmpc->size+=base_class->size;
     }
@@ -55,6 +58,7 @@ CHashClass *PrsClass(CCmpCtrl *cc,I64 keyword,I64 fsp_flags,Bool is_extern)
     else
       PrsVarLst(cc,tmpc,PRS0_NULL|PRS1_CLASS);
     tmpc->size+=tmpc->neg_offset;
+    CmpSizeOk(cc,tmpc->size);
   }
   return tmpc;
 }
@@ -307,6 +311,7 @@ U0 PrsGlblVarLst(CCmpCtrl *cc,I64 saved_mode,CHashClass *saved_tmpc,
       else
 	j=tmpc->size;
       j*=i;
+      CmpSizeOk(cc,j);
       has_alias=FALSE;
       tmphg=NULL;
       switch (mode&255) {
@@ -749,6 +754,8 @@ sw_cont:
 	      if (k_end>hi) hi=k_end;
 	      if (k_start>k_end)
 		SwapI64(&k_start,&k_end);
+	      if (!(0<=k_end-k_start<=0xFFFF))
+		LexExcept(cc,"switch range error at ");
 	      for (i=k_start;i<=k_end;i++) {
 		tmps=MAlloc(sizeof(CSwitchCase));
 		tmps->label=lb_entry;
@@ -960,6 +967,7 @@ Bool PrsStmt(CCmpCtrl *cc,I64 try_cnt=0,
   U8 *import_name;
   CHashFun *tmp_untry;
   CAOT *tmpaot;
+  CmpDeep(cc);
   if (cmp_flags&CMPF_ONE_ASM_INS) {
     if (cc->flags&CCF_AOT_COMPILE || cc->aot_depth)
       PrsAsmBlk(cc,CMPF_ONE_ASM_INS);

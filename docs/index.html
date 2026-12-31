@@ -83,7 +83,7 @@ h1{font-size:1.8rem}
 </div></header>
 
 <nav class="bar" aria-label="On this page"><div class="wrap">
-<a href="#idea">The idea</a><a href="#look">Look around</a><a href="#today">What works</a><a href="#source">Read the code</a><a href="#try">Try it</a><a href="#story">The story</a>
+<a href="#idea">The idea</a><a href="#look">Look around</a><a href="#today">What works</a><a href="#break">How we test</a><a href="#source">Read the code</a><a href="#try">Try it</a><a href="#story">The story</a>
 </div></nav>
 
 <main class="wrap">
@@ -141,6 +141,22 @@ h1{font-size:1.8rem}
 <p>Every step is in the <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/ROADMAP.md">roadmap</a>, and the <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/docs/HARDWARE.md">hardware list</a> says what was tested on which computer.</p>
 </section>
 
+<section id="break">
+<h2>We try hard to break it</h2>
+<p>Before a change goes in, CalicOS is started again and again in an emulator, a pretend PC, and put through tests. When a test finds that something stopped working, it gets repaired first.</p>
+<div class="state">
+<div><h3>Did the change break something else?</h3>
+<p>That's called regression testing. The big changes go through 25 start-up checks and a run of all 42 games and programs, to see that what worked yesterday still works.</p></div>
+<div><h3>Pulling the plug</h3>
+<p>Cutting the power while a file was being copied used to leave it empty or full of rubbish. After the repair we pulled the pretend plug 33 times, and every file was whole: the old one or the new one.</p></div>
+<div><h3>Typing nonsense at it, on purpose</h3>
+<p>That's called fuzzing. A script types thousands of scrambled lines at the command line and feeds it damaged programs. CalicOS should complain politely and carry on.</p></div>
+<div><h3>And yes, it finds things</h3>
+<p>On December 31 the nonsense turned up serious old holes in the compiler. Several are repaired and we're still hunting, so for now, don't run programs from people you don't trust.</p></div>
+</div>
+<p>You can read <a href="https://github.com/SoylentAquamarine/CalicOS/tree/main/tools/tests">the tests themselves</a>, and the <a href="https://github.com/SoylentAquamarine/CalicOS/blob/main/docs/progress/MAIN.md">log</a> of what passed, what failed and what we got wrong.</p>
+</section>
+
 <section id="source">
 <h2>You can read all of it</h2>
 <p>Terry A. Davis wrote TempleOS so that one person could read and understand all of it, and we want to keep that. The kernel, the drivers, the desktop and the games are written in one language, which he invented, and the source comes with the system. The command line is the compiler: type a line of code and it runs.</p>
@@ -165,6 +181,7 @@ h1{font-size:1.8rem}
 <dt>December 27</dt><dd>It gets its name, and its two cats</dd>
 <dt>December 29</dt><dd>The whole system builds from this project alone, without the internet</dd>
 <dt>December 30</dt><dd>It compiles its own start-up loader. SQLite is at step 11 of 18</dd>
+<dt>December 31</dt><dd>Most of the games run walled off from the system, and we start attacking it on purpose</dd>
 </dl>
 <p>The day-to-day details are in the <a href="https://github.com/SoylentAquamarine/CalicOS/tree/main/docs/progress">progress notes</a>, mistakes included.</p>
 </section>
