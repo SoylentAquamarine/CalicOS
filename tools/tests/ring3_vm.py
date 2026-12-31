@@ -26,11 +26,11 @@ CASES = {
     "Values": (0, "end", "BAD"),
     "Tasks": (0, "end", "BAD"),
     # these must not compile: the compiler is in ring 0
-    "Exe": (-99, "not started", "after"),
-    "ConstCall": (-99, "not started", "after"),
-    "ConstRead": (-99, "not started", "after"),
-    "ConstAsm": (-99, "not started", "after"),
-    "ConstDiv": (-99, "not started", "after"),
+    "Exe": (-99, "can't have #exe", "result 0"),
+    "ConstCall": (-99, "Only a constant can be here", "result 0"),
+    "ConstRead": (-99, "Only a constant can be here", "result 0"),
+    "ConstAsm": (-99, "Only a constant can be here", "result 0"),
+    "ConstDiv": (-99, "Only a constant can be here", "result 0"),
 }
 RUN = '''#include "::/System/Ring3/Make"
 U0 R3One(U8 *n)
@@ -41,6 +41,7 @@ U0 R3One(U8 *n)
   StrPrint(src,"::/Home/R3/%s.HC",n);
   StrPrint(out,"::/Home/R3/%s",n);
   StrPrint(bin,"::/Home/R3/%s.BIN.Z",n);
+  DocClear;
   if (!R3Make(src,out)) {
     if (b=FileRead(bin,&size)) {
       StrPrint(src,"::/Home/R3/%s.RAW",n);
@@ -58,7 +59,11 @@ U0 R3One(U8 *n)
       res=R3Wait(p,2000,FALSE);
     }
   }
-  if (!txt) txt=StrNew("not started\\n");
+  if (!txt) {
+    b=DocSave(DocPut);
+    txt=MStrPrint("not started\\n%s",b);
+    Free(b);
+  }
   b=MStrPrint("result %d\\n%s",res,txt);
   StrPrint(src,"::/Home/R3/%s.TXT",n);
   FileWrite(src,b,StrLen(b));
