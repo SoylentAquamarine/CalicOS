@@ -116,14 +116,21 @@ def main():
         subprocess.run([sys.executable, "-B", ROOT / "tools/make_update.py", "make", a.image, f"{d}/update", "--key", a.key,
                         "--version", a.version, "--date", datetime.date.today().isoformat(), "--allow-missing-notes"],
                        check=True)
+        log = open(Path.home() / "upd/push-server.txt", "w")  # Its errors once went nowhere, and "refused" was all we knew
         server = subprocess.Popen([sys.executable, "-B", ROOT / "tools/update_server.py", f"{d}/update",
-                                   "--address", a.address, "--port", str(a.port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                   "--address", a.address, "--port", str(a.port)], stdout=log, stderr=log)
+        time.sleep(1)
+        if server.poll() is not None:
+            print(f"the update server didn't start, see {log.name}")
+            return 1
         try:
             for h in a.hosts:
                 if why := update(h, a.address, a.port):
                     print(f"{h}: FAILED, {why}. The others were not touched.")
                     return 1
         finally:
+            if server.poll() is not None:
+                print(f"the update server had stopped by itself, see {log.name}")
             server.kill()
             server.wait()
     print("all updated")
