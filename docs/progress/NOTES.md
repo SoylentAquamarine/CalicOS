@@ -16,6 +16,8 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**44. To explore, not now: the system in memory.** *Steve, 31 Dec 12:03:* the start-up builds a RAM disk, copies the system into it and hands over, with CalicoFS on it. The questions are in the [roadmap](../../ROADMAP.md#file-systems). Measure first and bring him the numbers. Needs a RAM disk whose size can be chosen (16b).
+
 **43. A typed delete goes to the Recycle Bin too.** *Steve, 31 Dec 11:55:* today only the Files window uses the bin (`BinThrow` in `RecycleBin.HC`). He was asked whether deleting with a typed command should as well: "Yes, I do. Please add that to the plan in the operating system phase." With the rest of the window and file work (roadmap 10), no hurry.
 - **What a person types** (`Del`, `DelTree` at the prompt, over SSH too): into the bin, and one line says so and how to get it back
 - **What a program deletes by itself stays a real delete.** Temporary files, saves, builds and updates would fill the bin and the disk in no time. So the prompt needs its own way in, and `Del` inside a program keeps its meaning. A person's program run with F5 counts as a program

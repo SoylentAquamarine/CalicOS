@@ -249,6 +249,12 @@ Today CalicOS reads and writes RedSea and FAT32, with long file names. The code 
 **First**
 
 - [ ] **One place to plug in a file system.** Tidy those separate places into one small interface, so each new kind is its own file. RedSea and FAT32 must work exactly as before
+- [ ] **To explore: run the system from memory** (Steve, 31 December 2026: "Let's explore that. You get the boot process to build the RAM disk and hand off"). At start-up the system's files are copied to a RAM disk, and CalicOS runs from there, as Puppy Linux does.
+   - **It fits:** the whole source is about 39 MB, 26 of it the dictionary. The RAM disk already uses CalicoFS (RedSea), Terry's own file system, so it would get a real job again: files in one piece, simple and quick, and nothing to lose in a power cut
+   - **Only the system goes there.** Settings, logs, programs, games and people's own files stay on the disk, and so does everything that is saved
+   - **Measure first,** in QEMU, on the HP, on the MacBook and from a slow stick: how long the start takes, and opening help, programs and the compiler, with and without. Files that were read are kept in memory already, so on a fast disk the gain may be small. From a stick it is probably large, and the stick could come out
+   - *To answer:* what happens to a change in `C:/System`, does it go to both? An update still goes to the disk, into the system that isn't running. A computer with little memory leaves it out by itself, and so does safe mode. The folders must look the same either way
+   - Result: a page with the numbers and a recommendation for Steve, before it is built
 - [ ] **FAT12 and FAT16**: old disks, floppies and small sticks. Small job, because it is close to FAT32
   - FAT12/16 file operations and formatting work in QEMU and pass Linux fsck (29 Dec 2026); not tried on real hardware. Copying many small clusters is slow. See [image tests](tools/tests/FAT.md).
 - [ ] **exFAT** (experimental reader works in QEMU, switched off by default: `EXFAT_ENABLE` in KernelA.HH, until its licensing question is settled): large memory sticks and SD cards. Medium job. Reading first, then writing. Microsoft [publishes the specification](https://learn.microsoft.com/en-us/windows/win32/fileio/exfat-specification). NTFS uses the same partition number (`0x07`), so look inside the partition to tell them apart
