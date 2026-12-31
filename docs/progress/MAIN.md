@@ -1,11 +1,13 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 20:49)
+## Now (30 Dec 2026, 21:20)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
 - **In main since 20:00: themes and the updater,** tested together in QEMU. Neither is on the HP or the MacBook
-- **Next:** start-up menu and progress bar (note 13), then small programs (14)
+- **Being tested:** the start-up menu with a progress bar (note 13), and Solitaire (14)
+- **Next:** the other small programs (14), icons for USB sticks and the battery (16)
+- **To tidy, note 19:** names instead of codes in the report windows
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
@@ -17,6 +19,17 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 21:18. Merged: Minesweeper, and report windows without PRESS A KEY.** 25 of 25 start-up checks and UEFI. Minesweeper is in Start > Programs: three sizes, a flag with the right button, best times, and a cat that reacts.
+- *Tested by playing:* CalicOS plays 900 games by itself and checks about 480,000 things, `tools/tests/games_vm.py`
+- *Time lost, about 10 minutes:* the test was started before the settings were loaded. The compiler calls an unknown name "Invalid lval", which hides the reason. The test now shows the system messages when it fails
+
+**30 Dec, 21:06. Merged: VMware's free mouse pointer.** The pointer goes in and out of the virtual machine's window without being caught. QEMU has the same device: the pointer lands exactly where it should, and click, right click and double click work. 25 of 25 and UEFI. Not tried in VMware itself. A real computer is never asked for it.
+
+**30 Dec, 21:17. The start-up menu's loader passes all 51 cases** of the comparison with the old C loader. Large letters on the cats' background, arrow keys, a visible countdown, and an orange bar that fills in the time the last start took. The last full build is running.
+- *Found on the way:* the black strip above the cats was the kernel clearing the memory of an old VGA screen. Gone
+- *Learned:* a `switch` can't be used in UEFI programs. The compiler refused without a reason; it now says why
+- *Time lost, about 8 minutes:* that comparison waited for the old menu and ran into its time limit. It now compares the text menu, and runs three cases at once
 
 **30 Dec, 20:49. Merged: the taskbar on any side.** 25 of 25 start-up checks and UEFI; with pictures of all four sides, full-size windows, menus, the lock and a restart. In QEMU at 640x480 only.
 - *One place says what is free* (`WinAreaTop`, `Bot`, `Left`, `Right`), so nothing works it out for itself
