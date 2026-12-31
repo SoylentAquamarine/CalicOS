@@ -360,6 +360,7 @@
   "System/Adam/ABlkDev/Mount.HC.Z": {"what": "Connects a drive so you can use its files"},
   "System/Adam/ABlkDev/PartEdit.HC": {"what": "Edits the partition layout on modern disks"},
   "System/Adam/ABlkDev/PrtDsk.HC.Z": {"what": "Offers the PrtDsk command for dividing a disk"},
+  "System/Adam/ABlkDev/RecycleBin.HC": {"what": "Keeps deleted files until the Recycle Bin is emptied"},
   "System/Adam/ADbg.HC.Z": {"what": "Shows details of a paused program’s data"},
   "System/Adam/ADefine.HC.Z": {"what": "Keeps version details in documents up to date"},
   "System/Adam/AExts.HC.Z": {"what": "Makes desktop services available to other system tools"},

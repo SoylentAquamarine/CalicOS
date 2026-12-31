@@ -1,16 +1,53 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 16:12)
+## Now (30 Dec 2026, 19:17)
 
 - **The HP and the MacBook run today's version** (b989c44) from their own disks, with their old system in `C:/Backup-28Dec`. Steve opened Memory on the HP: it works
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
-- **Being written:** the updater itself (`claude/update`): fetch from the ThinkStation, check, fill the second system, **Update** and **Go back**
+- **Being tested:** the updater (`claude/update`), Settings > Updates: fetch from the ThinkStation, check, fill the second system, **Update** and **Go back**
+- **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
+- **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
+- **Being built:** themes with all 22 Windows 3.1 schemes (`claude/themes`)
+- **Open:** the MacBook's pointer hasn't moved since its last start. The repair needs an update of the MacBook; a restart would probably help until then. Waiting for Steve
 - **Running in an agent:** SQLite step 12
 - **Next here:** the updater, tested by cutting the power at every step
-- **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. That needs Steve's word
+- **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 19:17. Themes written, first build running.** Nothing tried yet.
+- *How:* one table with the 21 colors. Windows, menus, desktop, Start menu, Files, the Control Panel and Display ask it, in full color. Text windows have only 16 colors, so they take the nearest two
+- *Settings > Themes:* list, sample desktop, Use, Go back, click a part and pick a color, save under your own name. Still to do: patterns, pictures
+- *Updater:* its last test stopped after 23 seconds. My test had started two updates at once and took the second one's refusal for a failure. Repaired, running again
+
+**30 Dec, 19:10. Merged: My Computer, Recycle Bin, Esc, trackpad.** 24 of 24 start-up checks and UEFI start-up pass, in QEMU.
+- *Recycle Bin:* 21 checks of its functions pass (`tools/tests/bin_vm.py`). Every disk write of a deletion was replayed: the file was always complete in its old place or in the bin. In between it has both names; the next start then removes the one in the bin. Drives that aren't FAT have no bin: Files says so and asks
+- *Esc deleted:* at OKAY/CANCEL and YES/NO, Esc chose the first button, so Esc at "Delete for good?" deleted the file. Found in a picture of a test. Esc now means Cancel there and at Move/Copy after dragging. Enter still chooses the marked button
+- *Trackpad:* Apple's pads ignore the switch to touch mode while they still have a mouse message to deliver. The MacBook's one 8-byte message fits. Linux repaired the same fault in 2026 (https://lkml.org/lkml/2026/2/13/374). Ours now goes by way of mouse mode, and again when mouse messages come. Not proven on the MacBook
+- *Updater:* two more faults found by its test: it stood on a drive letter it had just given back, and its last check read memory instead of the disk. Then my repair didn't compile, and the start-up checks didn't notice. A check for that is still to be written. Being tested again
+- *Mistakes and time lost:* the bin's first build refused every file (a kernel function looked up the wrong way), one build. The start-up checks failed once because they opened the Terminal icon, which is gone on purpose. Two updater tests, about 15 minutes, to the compile error
+
+**30 Dec, 18:44. Merged: memory, taskbar, cats.** 24 of 24 start-up checks, UEFI start-up and the new memory test pass with all three together, in QEMU. Not yet on the HP or the MacBook.
+- *Memory:* 503 MB instead of 153 MB with the HP's two holes, with 4 GB and 16 GB. The holes stay untouched. Safe mode keeps its 128 MB limit
+- *Taskbar:* CalicOS Tools has a button only while it is open. The date is under the time, the bar is 40 pixels high instead of 30, and a click on the clock opens Date and time. Seen at 640x480. Not looked at on a large screen
+- *Cats:* the planning chat's two-line repair (`fix/cats-stay`). A start-up that fails wasn't tried
+- *Recycle Bin:* a "move" in CalicOS has always been a copy and a delete. The bin needs a real rename, so the kernel gets one, made so that a power cut can't lose the file. Being tested with cut power next
+
+**30 Dec, 18:24. The updater, the HP's memory, and two mice.** Nothing of this is merged yet.
+- *Updater:* a wrongly signed update is refused and nothing changes. A real one fills the second system, about 6 minutes in QEMU. It then stopped at the kernel, and the old system stayed in use: installers change the disk's mark wherever they see it, so they had changed it inside the updater's own source too. Repaired, not tested again yet
+- *Time lost on it:* four runs, about 25 minutes, to mistakes in my test: a key kept in the repository, the network asked for before it was loaded, a file spoiled that the running desktop needs, and too short a limit
+- *HP memory:* the planning chat's cause is right. A new test (`tools/tests/mem_vm.py`) puts the HP's two holes in the memory map. The old kernel gets 153 MB of 4 GB there, and of 16 GB. The repair is written and being built. The 512 MB limit stays for now
+- *Found on the way:* a request for memory over about 1 MB is rounded up to the next power of two (from TempleOS). The 37 MB package that failed on the HP this afternoon needed 64 MB in one piece. Not changed yet
+- *HP mouse:* works. Recorded while Steve moved it at 17:54: every movement arrived. Before that none had come since the start at about 17:00, so probably nobody had touched it. I first called it the same fault as the Mac's, and once read the wrong USB controller; both were wrong
+- *MacBook trackpad:* found at start-up, one short message, then nothing. Whether anyone moved a finger while it was recorded isn't known. Not repaired
+
+**30 Dec, about 17:50. Why the HP has so little memory free. Traced in the source by the planning chat, not tested.** It isn't the disk.
+- *The cause:* `BlkPoolsInit` (`Kernel/Mem/BlkPool.HC`) uses only the one usable piece of memory that holds the 16 MB mark, and never more than 512 MB. On the HP that piece ends at 0x0A200000 (162 MB), where the firmware keeps a small ACPI area (Linux's list in `docs/hp-hardware/nic-dmesg-iomem.txt`). So CalicOS gets 16 MB to 162 MB, about 146 MB, and none of the rest
+- *The next usable piece is right behind it:* 0x0B020000 to 0x4968BFFF, about 998 MB
+- *What to do:* let `total` run to the limit and leave the holes to the loop below it, which already takes only usable pieces. Then raise the 512 MB limit in steps. Find out first why the limit was made: something may still assume one unbroken piece, such as the page tables, the swap of low memory, or code that must stay below 2 GB
+- *Test:* QEMU with a memory hole at 162 MB, 4 GB and 16 GB, safe mode, and the same for BIOS. Then the HP, as a try. The MacBook has another map: look at what it gets as well
+- *Also:* show used, usable and installed memory in Start > System, so this is seen the next time
 
 **30 Dec, 17:43. A new version can now be tried and goes back by itself.** Merged, for UEFI and BIOS start-up. Nothing uses it until the updater exists.
 - *Four whole tries in QEMU, all right:* a good new system reports in after two minutes, stays and starts again; with the power cut during the try, the old one comes back; one with a broken desktop restarts into the old one by itself, after about two and a half minutes. With UEFI and with BIOS

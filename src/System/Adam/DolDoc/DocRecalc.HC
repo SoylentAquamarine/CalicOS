@@ -1210,7 +1210,7 @@ rc_skip:
 	WinHorz(left,i,win_task);
 	i=(doc->max_y-doc->min_y)*(tall+1)+tall;
 	if (WinFramed(win_task)) {//Stay where WinFrameDraw allows it, or it moves the window
-	  j=TEXT_ROWS-5-wf_bot;		//back and never gets to draw the frame.
+	  j=WinAreaBot-wf_bot;		//back and never gets to draw the frame.
 	  if (top+i>j) top=j-i;
 	  if (top<wf_top) top=wf_top;
 	} else

@@ -2,9 +2,13 @@
 
 public Bool View()
 {//Go live for user interaction until <ESC> or <SHIFT-ESC>.
-  I64 ch;
-  do ch=DocGetKey;
+  I64 ch,sc=0;
+  CDoc *doc;
+  do ch=DocGetKey(&sc);
   while (ch!=CH_ESC && ch!=CH_SHIFT_ESC);
+//A chosen button sends CH_ESC too, but without a key's code.
+  if (ch==CH_ESC && sc.u8[0]==SC_ESC && (doc=DocDisplay) && doc->flags&DOCF_ESC_CANCELS)
+    return FALSE;
   return ch==CH_ESC;
 }
 

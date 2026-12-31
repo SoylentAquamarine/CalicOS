@@ -96,6 +96,11 @@ U0 GrSetUpTables()
 #help_index "Graphics/Scrn;Windows"
 
 I64 wf_top=0,wf_bot=0;	//CalicOS: rows of window frame above and below (src/System/Adam/WinMgr.HC)
+
+public I64 WinAreaBot()
+{//Last text row a window and its frame may use. Below it is the taskbar (Desktop/Classic.HC).
+  return TEXT_ROWS-6;
+}
 U0 (*win_frame_fp)(CTask *task)=NULL;
 U0 WinZBufFill(CTask *task)
 {//Not public

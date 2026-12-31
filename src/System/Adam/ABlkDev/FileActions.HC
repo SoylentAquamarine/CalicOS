@@ -1,6 +1,17 @@
 //Shared by the tree manager and Files. Both pass absolute paths.
 //Only conditions stop at the first && or || that decides: a stored or returned one runs both
 //sides. So the checks here that guard something are written as ifs.
+I64 FMKernelFun(U8 *name)
+{//Address of a kernel function that the build's first stage may not have yet: it runs on the seed
+//kernel. 0 if so. A function that is declared somewhere is a function, else only an address.
+  CHashExport *e=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  CHashFun *f;
+  if (e) return e->val;
+  f=HashFind(name,Fs->hash_table,HTT_FUN);
+  if (f && !Bt(&f->flags,Cf_EXTERN)) return f->exe_addr;
+  return 0;
+}
+
 Bool FMCanWrite(U8 *path)
 {
   CDrv *dv=Let2Drv(*path,FALSE);
@@ -195,9 +206,13 @@ Bool FMTransfer(U8 *src,U8 *dst,Bool move)
   return ok;
 }
 
-U0 FMRemove(U8 *path,Bool dir)
-{
+#include "RecycleBin"
+
+U0 FMRemove(U8 *path,Bool dir,Bool for_good=FALSE)
+{//Into the Recycle Bin, or for_good after a question.
   Bool old;
+  I64 why;
+  U8 *verb="Delete for good:";
   if (StrLen(path)<=3 || StrOcc(path,';') || !FMWriteCheck(path)) return;
   if (!FMLeafOK(StrLastOcc(path,"/")+1)) {
     PopUpOk("Unsafe deletion mask.");
@@ -207,7 +222,16 @@ U0 FMRemove(U8 *path,Bool dir)
     PopUpOk("Selection changed. Refresh and select again.");
     return;
   }
-  if (FMConfirm("Delete",path)) {
+  if (StrLen(path)>=3+StrLen(BIN_DIR) && !StrNICmp(path+3,BIN_DIR,StrLen(BIN_DIR)))
+    for_good=TRUE;	//It is in the bin, or is the bin
+  if (!for_good) {
+    if (BinSystem(path) && !FMConfirm("The system may need this. Delete",path)) return;
+    why=BinThrow(path);
+    if (why==BIN_OK) return;
+    if (why==BIN_NO_FAT) verb="This drive has no Recycle Bin. Delete for good:";
+    else verb="The Recycle Bin can't take it, is the drive full? Delete for good:";
+  }
+  if (FMConfirm(verb,path)) {
     old=Silent;
     if (dir) DelTree(path);
     else Del(path);

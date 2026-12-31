@@ -11,7 +11,13 @@ U8 * cdLines[111]={
 "","CalicOS is free software in the public domain, like TempleOS.","Website: soylentaquamarine.github.io/CalicOS"};
 #define CD_LINES 111
 // Classic desktop for CalicOS. Run in a fresh terminal.
-I64 cdPick=0;
+I64 cdPick=0;		//In CalicOS Tools
+//The icons at the left. Everything else is in the Start menu.
+#define CD_ICONS	2
+#define CD_ICONY	(5+60*CD_ICONS)	//Below them
+I64 cdIcon=-1;		//The chosen one, -1 none
+U8 *cdIconNames[CD_ICONS]={"My Computer","Recycle Bin"};
+Bool cdBinLook=TRUE;	//Count what is in the bins: at the start, and when a stick comes or goes
 Bool cdFramed=FALSE,cdPressed=FALSE;
 Bool cdMenu=FALSE,cdShow=FALSE;
 Bool cdTop=FALSE;	//The open panel is in front of the windows (see CDPanelAt)
@@ -25,7 +31,7 @@ I64 cdLine=0;
 #define CD_DRVW	54
 #define CD_DRVX	(GR_WIDTH-CD_DRVW-1)	//Beside the windows, not behind them
 U8 cdDrvLet[CD_DRVS];
-I64 cdDrvN=0,cdDrvPick=-1;	//How many; the chosen one, or -1 when it's one of cdNames
+I64 cdDrvN=0,cdDrvPick=-1;	//How many; the chosen one, or -1
 
 U0 CDBox(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
 {
@@ -128,9 +134,34 @@ U0 CDIcon32(CDC *d,I64 x,I64 y,I64 n)
   }
 }
 
+U0 CDBinIcon(CDC *d,I64 x,I64 y,Bool full)
+{//A bin with ribs, 26 wide and 32 high; full: paper looks out of it.
+  I64 i;
+  if (full) {
+    CDBox(d,x+8,y,9,10,BLACK);
+    CDBox(d,x+9,y+1,7,9,WHITE);
+    CDBox(d,x+16,y+2,10,8,BLACK);
+    CDBox(d,x+17,y+3,8,7,YELLOW);
+  }
+  for (i=0;i<24;i++) {//Narrower at the bottom
+    CDBox(d,x+5+i/8,y+9+i,26-i/8*2,1,BLACK);
+    CDBox(d,x+6+i/8,y+9+i,24-i/8*2,1,LTGRAY);
+    CDBox(d,x+7+i/8,y+9+i,3,1,WHITE);
+    CDBox(d,x+27-i/8,y+9+i,2,1,DKGRAY);
+  }
+  for (i=0;i<3;i++) CDBox(d,x+13+i*5,y+13,2,17,DKGRAY);
+  CDBox(d,x+7,y+32,22,1,BLACK);
+  CDBox(d,x+3,y+7,30,4,BLACK);
+  CDBox(d,x+4,y+8,28,2,WHITE);
+}
+
 U0 CDIcon(CDC *d,I64 x,I64 y,I64 n)
 {
   I64 i;
+  if (n==10) {
+    CDBinIcon(d,x,y,bin_count>0);
+    return;
+  }
   if (Gr32On) {
     CDIcon32(d,x,y,n);
     return;
@@ -220,12 +251,12 @@ U0 CDRound(CDC *d,I64 x,I64 y,I64 w,I64 h,I64 c)
 
 // Taskbar, Windows 95 size (docs/WINDOW-STYLE.md): a 30-pixel bar, 24-pixel buttons 3 from
 // its edges. Everything below uses these, never numbers of its own.
-#define CD_TBH	30
+#define CD_TBH	40	//5 text rows: windows end above it, see WinAreaBot
 #define CD_TB	(GR_HEIGHT-CD_TBH)
-#define CD_TBB	(CD_TB+3)		//Top of the buttons
+#define CD_TBB	(CD_TB+8)		//Top of the buttons
 #define CD_SBX	3			//Start button
 #define CD_SBW	82
-#define CD_TTX	(CD_SBX+CD_SBW+6)	//Task button
+#define CD_TTX	(CD_SBX+CD_SBW+6)	//Task button: only while CalicOS Tools is open
 #define CD_TTW	176
 
 //The Start button's cat: a calico head from branding/calico-cats.png, k black, o brown, w white.
@@ -298,7 +329,7 @@ U8 *CDClockStr()
 //Taskbar buttons, one for each window with the standard frame (src/System/Adam/WinMgr.HC), shown or
 //minimised. A click shows the window again and puts it in front.
 #define CD_TB_N	3
-#define CD_TBX	(CD_TTX+CD_TTW+6)
+#define CD_TBX	(CD_TTX+cdShow*(CD_TTW+6))	//The programs move over for the task button
 #define CD_TBW	88
 CTask *cdTasks[CD_TB_N];
 
@@ -324,13 +355,29 @@ U0 CDTaskBtns(CDC *d)
     }
 }
 
+U8 cdDateTxt[16];
+U8 *CDDateStr()
+{//As in the US and on Windows: "12/30/2026"
+  CDateStruct ds;
+  Date2Struct(&ds,Now);
+  StrPrint(cdDateTxt,"%d/%d/%d",ds.mon,ds.day_of_mon,ds.year);
+  return cdDateTxt;
+}
+
+I64 CDClockW()
+{//The clock box, as wide as "12:59 PM" or the longest date needs
+  return MaxI64(CDWidth("12:59 PM"),GrSmallLen("12/30/2026"))+16;
+}
+
 U0 CDClock(CDC *d)
-{//The clock box, as wide as "12:59 PM" needs, at the right of the taskbar. Local time:
-//the clock is set in the time zone chosen in Settings (NetTime.HC).
-  I64 w=CDWidth("12:59 PM")+16,x=GR_WIDTH-CD_SBX-w;
+{//The time and below it the date, at the right of the taskbar. Local time: the clock is set in
+//the time zone chosen in Settings (NetTime.HC). A click opens Date and time.
+  I64 w=CDClockW,x=GR_WIDTH-CD_SBX-w;
   U8 *t=CDClockStr();
-  CDPanel(d,x,CD_TBB,w,24,TRUE);
-  CDLabel(d,x+w-8-CDWidth(t),CD_TBB+4,t,BLACK);
+  CDPanel(d,x,CD_TB+3,w,34,TRUE);
+  CDLabel(d,x+(w-CDWidth(t))/2,CD_TB+6,t,BLACK);
+  t=CDDateStr;
+  GrSmall(d,x+(w-GrSmallLen(t))/2,CD_TB+21,t,BLACK);
 }
 
 Bool pmOpen=FALSE;
@@ -686,6 +733,10 @@ U0 CDDrvScan()
         cdDrvLet[n++]='A'+i;
     }
   }
+  if (n!=cdDrvN) {//Its bin comes or goes with a stick. The desktop's task looks, not the screen's.
+    cdBinLook=TRUE;
+    TaskMsg(wmTopTask,0,MSG_KEY_DOWN,0,0,0);
+  }
   cdDrvN=n;
   if (cdDrvPick>=n) cdDrvPick=n-1;
 }
@@ -797,11 +848,12 @@ U0 CDDraw(CTask *task,CDC *d)
   else CDClickThrough(task);
   if (cdOff) return;	//CDTopDraw covers everything
   CDBox(d,0,0,GR_WIDTH,GR_HEIGHT,CYAN);
-  for (i=0;i<7;i++) {
+  for (i=0;i<CD_ICONS;i++) {
     y=5+60*i;
-    CDIcon(d,40,y,i);
-    if (i==cdPick && cdDrvPick<0) CDBox(d,4,y+36,108,20,BLUE);
-    GrSmooth(d,58-CDWidth(cdNames[i])/2,y+39,cdNames[i],WHITE,,BLACK);
+    if (!i) CDIcon(d,40,y,7);	//A monitor
+    else CDIcon(d,40,y,10);
+    if (i==cdIcon && cdDrvPick<0) CDBox(d,4,y+36,108,20,BLUE);
+    GrSmooth(d,58-CDWidth(cdIconNames[i])/2,y+39,cdIconNames[i],WHITE,,BLACK);
   }
   CDDrvDraw(d);
   if (!cdTop) CDPanels(task,d);
@@ -811,8 +863,10 @@ U0 CDDraw(CTask *task,CDC *d)
   CDRPanel(d,CD_SBX,CD_TBB,CD_SBW,24,cdMenu);
   CDCat(d,CD_SBX+7,CD_TBB+4);
   CDLabel(d,CD_SBX+31,CD_TBB+4,"Start",BLACK);
-  CDPanel(d,CD_TTX,CD_TBB,CD_TTW,24,cdShow);
-  CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",BLACK);
+  if (cdShow) {
+    CDPanel(d,CD_TTX,CD_TBB,CD_TTW,24,cdTop);
+    CDLabel(d,CD_TTX+10,CD_TBB+4,"CalicOS Tools",BLACK);
+  }
   CDTaskBtns(d);
   CDClock(d);
   desktop_drawn=TRUE;
@@ -844,6 +898,15 @@ U0 CDLaunch()
     case 3: CDOpen("#include \"::/Programs/CalicoMusic/Run\";"); break;
     case 4: cdLine=0; cdRead=TRUE; cdTop=TRUE; break;
     case 5: CDOpen("CPURep;DrvRep;PressAKey;"); break;
+  }
+}
+
+U0 CDIconOpen()
+{
+  cdMenu=FALSE;
+  switch (cdIcon) {
+    case 0: CDOpenT("My Computer","Explorer(\"My Computer\");"); break;
+    case 1: CDOpenT("Recycle Bin","Explorer(\"Recycle Bin\");"); break;
   }
 }
 
@@ -952,7 +1015,7 @@ I64 CDContextHit(I64 x,I64 y,CTask **button)
       }
     return -2;
   }
-  if (x<112 && 5<=y<425) return (y-5)/60;
+  if (x<112 && 5<=y<CD_ICONY) return (y-5)/60;
   if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y<5+60*cdDrvN) return CD_CTX_DRV+(y-5)/60;
   return -1;
 }
@@ -962,11 +1025,11 @@ U0 CDContextRun(I64 icon,I64 item)
   if (icon>=0) {
     if (icon>=CD_CTX_DRV) cdDrvPick=icon-CD_CTX_DRV;
     else {
-      cdPick=icon;
+      cdIcon=icon;
       cdDrvPick=-1;
     }
     if (!item && cdDrvPick>=0) CDDrvOpen(cdDrvPick);
-    else if (!item) CDLaunch;
+    else if (!item) CDIconOpen;
     else CDOpenT("Context menus","Type(\"::/System/Help/ContextMenus.DD\");DocTop;View;");
   } else if (!item) CDTerm;
   else if (item==1) CDOpenT("Files","FileMgr;");
@@ -998,6 +1061,10 @@ U0 ClassicDesk()
   Fs->draw_it=&CDDraw;
   try {
     while (TRUE) {
+      if (cdBinLook) {
+        cdBinLook=FALSE;
+        BinCount(TRUE);
+      }
       msg=GetMsg(&x,&y,1<<MSG_KEY_DOWN+1<<MSG_DESK_CLICK+1<<MSG_WIN_CONTEXT);
       if (msg==MSG_DESK_CLICK) msg=MSG_MS_L_UP;
       if (cdOff) {
@@ -1021,7 +1088,7 @@ U0 ClassicDesk()
           if (cdMenu) cdMenu=FALSE;	//leave it with Start > Shut Down
           else cdShow=FALSE;
         }
-        if (x==CH_CTRLM) {cdPick=6; cdDrvPick=-1; CDLaunch;}
+        if (x==CH_CTRLM) {pmOpen=TRUE; cdTop=TRUE;}
         if (x==CH_SPACE) {cdMenu=TRUE; smHi=-1; smSub=-1; smSubHi=-1;}
         if (cdDrvPick>=0 && !cdShow) {//In the USB drives' column
           if (x=='\n' || x==13) CDDrvOpen(cdDrvPick);
@@ -1029,10 +1096,16 @@ U0 ClassicDesk()
           if (y.u8[0]==SC_CURSOR_DOWN) cdDrvPick=(cdDrvPick+1)%cdDrvN;
           if (y.u8[0]==SC_CURSOR_LEFT) cdDrvPick=-1;
         } else {
-          if (x=='\n' || x==13) CDLaunch;
-          if (y.u8[0]==SC_CURSOR_UP) cdPick=(cdPick+6)%7;
-          if (y.u8[0]==SC_CURSOR_DOWN) cdPick=(cdPick+1)%7;
-          if (y.u8[0]==SC_CURSOR_RIGHT && cdDrvN) cdDrvPick=0;
+          if (cdShow) {
+            if (x=='\n' || x==13) CDLaunch;
+            if (y.u8[0]==SC_CURSOR_UP) cdPick=(cdPick+5)%6;
+            if (y.u8[0]==SC_CURSOR_DOWN) cdPick=(cdPick+1)%6;
+          } else {
+            if (x=='\n' || x==13) CDIconOpen;
+            if (y.u8[0]==SC_CURSOR_UP) cdIcon=(MaxI64(0,cdIcon)+CD_ICONS-1)%CD_ICONS;
+            if (y.u8[0]==SC_CURSOR_DOWN) cdIcon=(cdIcon+1)%CD_ICONS;
+            if (y.u8[0]==SC_CURSOR_RIGHT && cdDrvN) cdDrvPick=0;
+          }
         }
       } else if (y>=CD_TB) {
         if (x<CD_SBX+CD_SBW) {
@@ -1040,28 +1113,30 @@ U0 ClassicDesk()
 	}
         else {
           cdMenu=FALSE;
-          if (CD_TTX<=x<CD_TTX+CD_TTW) {//Behind a window: to the front, not away
-            cdShow=!(cdShow && cdTop);
-            cdTop=cdShow;
-          }
           for (i=0;i<CD_TB_N;i++)
             if (CD_TBX+i*(CD_TBW+4)<=x<CD_TBX+i*(CD_TBW+4)+CD_TBW && cdTasks[i])
               WinFrameRestore(cdTasks[i]);
+          if (cdShow && CD_TTX<=x<CD_TTX+CD_TTW) {//Behind a window: to the front, not away
+            cdShow=!cdTop;
+            cdTop=cdShow;
+          }
+          if (x>=GR_WIDTH-CD_SBX-CDClockW)
+            CDOpenT("Date and time","SetClockOpen(0)");
         }
       } else if (cdShow && 551<=x<574 && 87<=y<107)
         cdShow=FALSE;
       else if (cdShow && 177<=x<569 && 122<=y<302) {
         cdPick=(y-122)/30;
         CDLaunch;
-      } else if (x<112 && 5<=y<425) {
+      } else if (x<112 && 5<=y<CD_ICONY && !cdShow) {
         n=(y-5)/60;
-        i=cdPick==n && cdDrvPick<0 && tS-last<0.5;
-        cdPick=n;
+        i=cdIcon==n && cdDrvPick<0 && tS-last<0.5;
+        cdIcon=n;
         cdDrvPick=-1;
         last=tS;
         if (i) {
           last=-1;	//A third click doesn't open it again
-          CDLaunch;
+          CDIconOpen;
         }
       } else if (CD_DRVX<=x<CD_DRVX+CD_DRVW && 5<=y<5+60*cdDrvN && !cdShow) {
         n=(y-5)/60;

@@ -124,3 +124,62 @@ I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
   }
   return res;
 }
+
+public Bool FileUnname(U8 *name)
+{//Remove a file's or folder's name from a FAT drive and leave its clusters alone, because another
+//name has them. To delete a file use Del.
+  CDirContext *dirc;
+  CDirEntry de;
+  Bool res=FALSE;
+  if (!FileFind(name,&de)) return FALSE;
+  Free(de.full_name);
+  if (dirc=DirContextNew(name)) {
+    if (dirc->dv->fs_type==FSt_FAT32) {
+      FAT32FilesDel(dirc->dv,Fs->cur_dir,de.name,0,TRUE,FALSE,TRUE);
+      res=TRUE;
+    }
+    DirContextDel(dirc);
+  }
+  if (res && FileFind(name)) res=FALSE;
+  return res;
+}
+
+public Bool FileMove(U8 *src,U8 *dst)
+{//Move or rename a file or folder on one FAT drive without copying it. dst must not exist.
+//The new name is written before the old one goes: after a power cut the file has its old name,
+//its new one, or both with the same first cluster. Then FileUnname one of them.
+  U8 *a=FileNameAbs(src),*b=FileNameAbs(dst),*leaf;
+  CFAT32DirEntry sector[16];
+  CDirContext *dirc;
+  CDirEntry de;
+  I64 parent,blk;
+  Bool res=FALSE;
+  de.full_name=NULL;
+  if (*a==*b && !FileFind(b) && FileFind(a,&de)) {
+    leaf=StrLastOcc(b,"/")+1;
+    if (StrLen(leaf)<CDIR_FILENAME_LEN && FileNameChk(leaf) && (dirc=DirContextNew(b))) {
+      if (dirc->dv->fs_type==FSt_FAT32) {
+	MemSet(de.name,0,CDIR_FILENAME_LEN);
+	StrCpy(de.name,leaf);
+	res=FAT32DirNew(dirc->dv,Fs->cur_dir,&de,FALSE,TRUE);
+	if (res && de.attr&RS_ATTR_DIR) {//".." of a folder names its new parent; the root is 0
+	  parent=Name2DirClus(dirc->dv,Fs->cur_dir);
+	  if (parent==dirc->dv->root_clus) parent=0;
+	  blk=Clus2Blk(dirc->dv,de.clus);
+	  BlkRead(dirc->dv,sector,blk,1);
+	  if (sector[1].name[0]=='.' && sector[1].name[1]=='.') {
+	    sector[1].clus_lo=parent.u16[0];
+	    sector[1].clus_hi=parent.u16[1];
+	    BlkWrite(dirc->dv,sector,blk,1);
+	  }
+	}
+      }
+      DirContextDel(dirc);
+    }
+    if (res) res=FileUnname(a);
+  }
+  Free(de.full_name);
+  Free(a);
+  Free(b);
+  return res;
+}
