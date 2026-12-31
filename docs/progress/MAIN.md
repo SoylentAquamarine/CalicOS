@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 05:30)
+## Now (31 Dec 2026, 08:02)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -17,17 +17,37 @@
 - **In main since 23:43:** USB game controllers (experimental) and the old computers' themes. A real controller still has to be tried
 - **Steve, tonight, in this chat: Atari goes to the back, other work first; keep working on SQLite**
 - **In main since 00:14:** round 1 of the storage repairs, and Calico C 0.12 (division). Since 00:23 round 2, since 01:40 round 3
-- **SQLite: step 14 of 18 done** (116,360 statements from its own tests, no difference). Steps 15 and 16 (planner, damaged files, full disks) are finished and being checked again with other numbers before they are pushed
+- **SQLite: step 17 of 18 done**, the `Sql()` command. **Running in an agent:** long queries must not freeze other windows, then step 18, the full build and report
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
 - **In main, reaches the machines with their next update:** memory up to 512 MB on the HP, no CalicOS Tools button on an empty desktop, the date under the clock, the start-up cats stay
 - **Also in main:** My Computer and the Recycle Bin, Esc means Cancel, a repair for the MacBook's trackpad (not tried on the MacBook)
-- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; and since 05:12 they can ask to read a folder; next: the command line in ring 3), video. The fun programs and Atari wait
+- **Steve: "finish core OS first".** Order: check of the storage code (rounds 1 to 3 in main), Calico C programs in ring 3 (**36 of 37 games and five programs run there, in main since 03:09**; they can ask for the network since 04:10; with a page to take a yes back; and since 05:12 they can ask to read a folder; a first command line runs in ring 3 since 06:27; with answers, and it goes on after a crash; and since 08:02 with files; next there: completion and help, then attacking it), video. The fun programs and Atari wait
 - **After that:** the rest of 10a; then the rest of 10b (renaming), which clashes with the ARM64 and SQLite branches until those are merged. **Steve said yes, 30 Dec 17:46:** merge ARM64 and SQLite into `main`, each when its tests and the normal start-up checks pass. Then the renaming
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**31 Dec, 08:02. The command line in ring 3 works with files, in main.** In QEMU only.
+- *Looking:* `Dir`, `Cd`, `Type`, and `#include` from the folder it is in. Never anything in a folder `etc` or `ssh`, or a file `Keys.…`, on any drive
+- *Changing:* `Copy`, `Move` and `Del`, one file at a time. The system asks each time with the whole names, No first; only `Del` in the command line's own folder doesn't ask. System folders, `C:/Home` itself, `C:/Programs`, `C:/Games` and other programs' data are refused without asking. `FileWrite` only in its own folder
+- *Tests:* 85 lines and 8 questions in `tools/tests/shell_vm.py`; start-up 25 of 25, loader, ring 3, storage and permissions on this version. Compiler, documents and all 42 games and programs on the version before the last small changes (copy messages, `Dir`)
+- *Found on the way:* `#include` could have read a key file from the folder one is in (closed before the merge); "Copying …" took a `$` in a file's name for a command (old, repaired)
+- *Mistakes and time lost:* a repaired warning in `Dir` used one name twice, so the command line didn't compile; its test noticed. Two more builds
+- *Left:* whole folders, `Ed`, completion and help
+
+**31 Dec, 06:58. The command line in ring 3 shows answers and goes on after a crash, in main.** In QEMU only.
+- *Works:* `5*5;` prints its answer as the ordinary one does, `ans` too. A fault, endless recursion, a missing function or Ctrl-Alt-C ends only the line; variables stay. Typed with real key presses in the test
+- *Tests:* the full compiler and loader tests, 25 of 25 start-up checks, ring 3, permissions, documents, all 42 games and programs, 40 lines in `tools/tests/shell_vm.py`
+- *Mistakes and time lost:* the test sent its keys to another window; on a fresh system every line said "File not found", because a folder was missing. Both repaired before the merge
+
+**31 Dec, 06:27. A first command line in ring 3, in main.** `R3Shell;` opens it, `exit` ends it. The ordinary one is as it was. In QEMU only, with prepared lines, not typed by hand yet. [Plan](../ring3/COMMAND-LINE.md)
+- *How:* the compiler keeps its names from line to line, and the loader adds each line as a small module to a program that is already running
+- *Works:* variables, functions, classes and defines from earlier lines; a mistake or an exception ends only its line. About 6 ms a line, 0.2 s to open
+- *Not yet:* a fault or Ctrl-Alt-C ends all of it; a sum doesn't print its answer; no files, completion or help; damaged modules not tested
+- *Tests:* 25 of 25 start-up checks, UEFI, compiler, ring 3, all 42 games and programs, and the new `tools/tests/shell_vm.py`. The loader, permission and document tests passed on the build before the last small change
+- *Mistakes and time lost:* one change let every program take the address of an imported function, which a compiler test refuses; it is only for this command line now. One more build
 
 **31 Dec, 05:30. FAT: a file that gets shorter can give back its clusters, in main.** `FAT32ShortenClus`. In QEMU only.
 - *Why:* SQLite's step 16 found that a full disk could stay full, because a shortened database kept its space. SQLite uses the new function once main is merged into its branch

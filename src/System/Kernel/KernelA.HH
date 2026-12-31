@@ -3426,6 +3426,9 @@ public class CTask //The Fs segment reg points to current CTask.
   CR3Proc *r3_proc;	//The ring 3 program it runs, or NULL. New fields only at the end.
   U8	*cmp_dir;	//While it compiles a program for ring 3: the only folder that may use sources of
   CCmpNote *cmp_notes;	//And what it is made of and asks for, last one first
+  CHashTable *cmp_names;	//Names from the modules before this one, for the command line in ring 3
+  I64	cmp_keep,	//Keep the names of what is compiled to a file, and use those
+	cmp_type;	//RT_ type of its last statement
 #assert !($$&7)
 };
 
@@ -4051,6 +4054,7 @@ public class CInsReg
 #define R3N_ERROR	6	//Why it went wrong, in words, to buf (size letters or fewer)
 #define R3N_NONE	-11
 #define R3N_MAX		8	//Connections of one program
+#define R3S_LINE	0x100C	//(0): compile and load the next line. Where it starts, or 0 at the end. (1): its answer's type
 #define R3_EACCES	-13	//Not allowed
 #define R3S_FILE	0x100A	//(what,name,CR3File *): the files in the program's own folder
 #define R3F_FIND	0	//TRUE or FALSE, and its size, date and attributes
@@ -4058,6 +4062,10 @@ public class CInsReg
 #define R3F_WRITE	2
 #define R3F_DEL		3
 #define R3F_LIST	4	//The names in a folder, one a line, a / behind a folder's; to buf, size bytes
+#define R3F_CD		5	//Only a command line: go to a folder
+#define R3F_CWD		6	//and where it is, to buf, size bytes
+#define R3F_COPY	7	//to the name in buf. The person is asked, also for R3F_DEL
+#define R3F_MOVE	8
 #define R3F_NAME_MAX	120
 #define R3F_SIZE_MAX	0x1000000	//One file
 #define R3F_ALL_MAX	0x10000000	//Everything a program keeps
@@ -4122,6 +4130,9 @@ public class CR3Proc
   U8	*tab;		//The compiler's table, for the names in it
   U8	*win;		//It has a window: Ring3/Host.HC answers its calls
   Bool	draws;		//It has a draw_it: small text, as in other windows that have one
+  Bool	pad[7];
+  CHashTable *syms;	//The names it offers to modules that come later, or NULL
+  I64	img_next;	//Where the next one goes
 };
 
 #help_index ""

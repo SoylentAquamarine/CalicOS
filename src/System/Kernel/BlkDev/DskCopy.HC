@@ -8,14 +8,14 @@ Bool CopySingleZ(U8 *f1,U8 *f2) //Just one file
     file_buf=FileRead(f1,&size,&attr);
     attr=FileAttr(f2,attr);
     if (file_buf) {
-      "Copying %s to %s\n",f1,f2;
+      "Copying %Q to %Q\n",f1,f2;
       c=FileWrite(f2,file_buf,size,de.datetime,attr);
       Free(file_buf);
       return ToBool(c);
     } else
-      PrintErr("File not found: \"%s\".\n",f1);
+      PrintErr("File not found: \"%Q\".\n",f1);
   } else
-    PrintErr("File not found: \"%s\".\n",f1);
+    PrintErr("File not found: \"%Q\".\n",f1);
   return FALSE;
 }
 
@@ -64,13 +64,13 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
       flags="ws";
       if (attr2 & RS_ATTR_CONTIGUOUS) flags="wcs";
       if (out_file=FOpen(f2,flags,cnt)) {
-	"Copying %s to %s\n",f1,f2;
+	"Copying %Q to %Q\n",f1,f2;
 	ok=TRUE;
 	while (cnt>0 && ok) {
 	  n=cnt;
 	  if (n>COPY_BUF_BLKS) n=COPY_BUF_BLKS;
 	  if (!FBlkRead(in_file,buf,FFB_NEXT_BLK,n) || !FBlkWrite(out_file,buf,FFB_NEXT_BLK,n)) {
-	    PrintErr("Not copied, a read or write failed: \"%s\".\n",f1);
+	    PrintErr("Not copied, a read or write failed: \"%Q\".\n",f1);
 	    ok=FALSE;
 	  }
 	  cnt-=n;
@@ -84,12 +84,12 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
 	if (ok) FClose(tmpf);
 	else FDiscard(tmpf);
       } else
-	PrintErr("File not found: \"%s\".\n",f2);
+	PrintErr("File not found: \"%Q\".\n",f2);
       tmpf=in_file;
       in_file=NULL;
       FClose(tmpf);
     } else
-      PrintErr("File not found: \"%s\".\n",f1);
+      PrintErr("File not found: \"%Q\".\n",f1);
   } catch {//Each only once: an exception in here runs all of this again
     tmpf=buf(CFile *);
     buf=NULL;

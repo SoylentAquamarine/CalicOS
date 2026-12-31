@@ -78,8 +78,8 @@ def play(image, out, name, ring0):
     put = lambda f, data: sv.run("mcopy", "-o", "-i", c, "-", "::/" + f, data=data)  # noqa: E731
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     make = sv.run("mtype", "-i", c, "::/System/Ring3/Make.HC")
-    assert once.count(HOOK) == 1 and make.count(MAKE) == 1
-    put("System/Ring3/Make.HC", make.replace(MAKE, MAKE_MAP))
+    assert once.count(HOOK) == 1 and make.count(MAKE) >= 1
+    put("System/Ring3/Make.HC", make.replace(MAKE, MAKE_MAP, 1))
     where_at = path if path.startswith("Programs/") else "Games/" + path
     run = f'#include "C:/{where_at}"' if ring0 else f'ExePutS(ProgStart("C:/{where_at}.HC"));'
     put("Home/G.HC", GUEST.replace("@RUN@", run).encode())

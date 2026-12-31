@@ -5,13 +5,35 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (31 Dec 2026, 01:40)
+## Now (31 Dec 2026, 07:30)
 
-- **Step 14 of 18 done** and pushed: 116,360 statements from the original's own tests give the same answers
-- **Running** (Sonnet): steps 15 and 16 together: the planner, then damaged files, stops in the middle and full disks
-- Not in `main` yet, and no program to use it with (step 17)
+- **Step 17 of 18 done** and pushed: `Sql("C:/Home/my.db");`, a help page, an example and a guide
+- **Running** (Sonnet): a long query must not freeze the other windows; then step 18: main merged once more, a full build, all tests on it, the final report
+- Not in `main` yet. It goes there when these pass
 
 ## Log
+
+**31 Dec, 07:30. Step 17 done: something to use it with.** In QEMU only.
+- *The shell:* statements over several lines, tables and columns shown, plain errors. It shows when a transaction is open and undoes it when you leave, also when the window is closed
+- *Loaded only when asked for* (note 1): 18 KB at start-up, no slower start measured. The first use compiles it, 1.1 to 1.7 s; after that about 0.1 s. 1.8 MB of memory
+- *Data can't act as a command:* every `$` and control character from a database is shown as text
+- *Repeated by the main session:* all 186 checks, and one of the five deliberate mistakes (no undo when a window closes), which was noticed
+- *Flaw:* a long query gives no time to other windows, and Ctrl-Alt-C waits for it. Being repaired before it goes into main
+- *Not tested:* a full build, a real computer, two windows typing at once. Ring 3 programs can't use it yet
+
+**31 Dec, 06:27. Main merged, shortened files give back their space.** Full build, 25 of 25 start-up checks, and seven of nine SQLite tests repeated without a difference; two still run.
+- *Mistake:* the change first went into the generated copy in `src/`, not into `tools/sqlite-translate/runtime`, which the tests compile. All tests passed on the old code. It showed only because a delete on a full disk still failed. About 25 minutes lost
+- *New check:* after each statement that didn't fit, every file must hold only the clusters its size needs. It failed on the old code and passes now
+- *Stays a limit:* a large DELETE on a full disk needs room for its journal
+
+**31 Dec, 05:38. Steps 15 and 16 done: the planner, damage, stops, full disks.** By the agent's report, in QEMU:
+- *Planner:* 44,180 query plans equal to the original's
+- *Damage and stops:* about 2,450 damaged files without a crash or hang. 3,058 stops, 1,526 failed file calls and 1,920 failed memory requests: always the state before or after, never between. 100 killed virtual machines: every file whole, no confirmed change lost
+- *Speed next to SQLite on this PC:* reading 1.6 to 4 times slower, inserting 200,000 rows 5 times, large updates and deletes 10 to 13 times. Not looked into
+- *Repeated by the main session* with other numbers: planner, damaged files, stops, failed calls, a full disk, 15 kills. No difference. Two deliberate mistakes, both noticed
+- *Found in CalicOS:* a shortened file kept its space, so a full disk could stay full. Repaired in main (`FAT32ShortenClus`). A killed machine can leave clusters that belong to no file (27 of 100 times); the databases were whole
+- *Not noticed at first:* one of the agent's deliberate mistakes, in damaged files. 48 fixed files added for it
+- *Not tested:* a real computer, USB, NVMe, several tasks at once
 
 **31 Dec, 01:40. Step 14 done: SQL in full.** By the agent's report, 116,360 statements from 762 of the original's 1,211 test files: 6.6 million compared lines, no difference, with and without the internal checks. The translation needed no change.
 - *Repeated by the main session:* the written statements, random ones with another seed, and one deliberate mistake, which was noticed

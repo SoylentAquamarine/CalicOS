@@ -344,7 +344,11 @@ Bool LexMayUse(CCmpCtrl *cc,U8 *abs)
   if (StrNICmp(abs,dir,n) || abs[n]!='/') return FALSE;
   if (!StrOcc(dir,'/') && StrOcc(abs+n,'/')>1) return FALSE;	//A source right on the drive: nothing in folders
   for (st=abs+n;*st;st++)
-    if (*st=='/' && st[1]=='.') return FALSE;
+    if (*st=='/') {
+      if (st[1]=='.') return FALSE;
+      if (Fs->cmp_keep && (!StrNICmp(st+1,"etc/",4) || !StrNICmp(st+1,"ssh/",4) || !StrNICmp(st+1,"Keys.",5)))
+	return FALSE;	//The command line can be in any folder: no keys and passwords, as in R3ShellPath
+    }
   st=StrMatch(".H",abs+n);
   if (!st || StrLen(st)<3 || StrICmp(st+3,"") && StrICmp(st+3,".Z") || !StrOcc("CHch",st[2])) return FALSE;
   return FileFind(abs,,FUF_Z_OR_NOT_Z);	//FileRead would go on looking in the folders above

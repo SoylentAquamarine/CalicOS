@@ -191,4 +191,32 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL,CCmpNote **_notes=NULL)
   Free(abs);
   return res;
 }
+public I64 R3MakeLine(U8 *line,U8 *dir,U8 *out)
+{//Compile a line for the command line in ring 3: it knows the names of what this task compiled before.
+//The number of errors. dir: where its #includes are
+  U8 *to=FileNameAbs(out),*prj=MStrPrint("%s.PRJ",to),*was=DirCur,*st,*old_dir=Fs->cmp_dir;
+  I64 res;
+  CCmpNote *old_notes=Fs->cmp_notes;
+  st=MStrPrint("#exe {Option(OPTf_HIGH_ADDR,ON);Option(OPTf_WARN_HEADER_MISMATCH,OFF);Option(OPTf_NO_EXE,ON);};\n%s\n;\n",line);
+  FileWrite(prj,st,StrLen(st));
+  Cd(dir);
+  Fs->cmp_dir=dir;
+  Fs->cmp_notes=NULL;
+  try
+    res=Cmp(prj,,to);
+  catch {
+    Fs->catch_except=TRUE;
+    res=1;
+  }
+  Fs->cmp_dir=old_dir;
+  R3NotesDel(Fs->cmp_notes);
+  Fs->cmp_notes=old_notes;
+  Cd(was);
+  Del(prj,FALSE,FALSE,FALSE);
+  Free(st);
+  Free(was);
+  Free(to);
+  Free(prj);
+  return res;
+}
 ;
