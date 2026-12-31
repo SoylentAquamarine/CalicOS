@@ -81,9 +81,18 @@ U0 R3State(U8 *buf=NULL,I64 stride=0,I64 w=0,I64 h=0)
     kbd.down_bitmap[i]=r3_io.keys[i];
 }
 
+I64 R3Peek(CDC *dc=GR_DC,I64 x,I64 y)
+{//GrPeek of a program: a dot where nothing was drawn has the window's color, as in the system
+  I64 c=GrPeek(dc,x,y);
+  if (c==TRANSPARENT) c=adam_task->text_attr>>4&15;
+  return c;
+}
+
 Bool r3_in_picture=FALSE;
+I64 r3_text_empty=-1;	//What an empty cell of gr.text_base is; -1: not filled yet
 U0 R3TextBase(CDC *dc,I64 empty)
-{//Letters that draw_it put in gr.text_base. A cell that is still empty was left alone
+{//Letters that draw_it put in gr.text_base the last time. As in the system, pictures go over them.
+//A cell that is still empty was left alone
   U32 *src=gr.text_base;
   I64 row,col,ch,c=dc->color;
   U8 st[2];
@@ -105,7 +114,7 @@ U0 R3Picture(Bool nowait)
 {//Show what was drawn. The picture that stays (gr.dc) lies over the one draw_it makes each time
   CDC *dc;
   U8 *src,*dst;
-  I64 x,y,w,h,bg=adam_task->text_attr>>4&15,empty=bg<<12;
+  I64 x,y,w,h,empty=(adam_task->text_attr>>4&15)<<12;
   if (r3_in_picture) return;	//draw_it waits for something
   r3_in_picture=TRUE;
   if (!r3_io.win_w) R3State;	//The first time: how large is the window?
@@ -113,18 +122,18 @@ U0 R3Picture(Bool nowait)
   h=MinI64(r3_io.win_h,GR_HEIGHT);
   if (fp_r3_odes) (*fp_r3_odes)();
   if (adam_task->draw_it) {
-    DCFill(gr.dc2,bg);	//A game may look at what is there: the window's color, as in the system
-    MemSetU32(gr.text_base,empty,TEXT_ROWS*TEXT_COLS);
+    DCFill(gr.dc2);
     dc=DCAlias(gr.dc2,adam_task);
+    if (r3_text_empty==empty) R3TextBase(dc,empty);
+    r3_text_empty=empty;
+    MemSetU32(gr.text_base,empty,TEXT_ROWS*TEXT_COLS);
     (*adam_task->draw_it)(adam_task,dc);
-    R3TextBase(dc,empty);
     DCDel(dc);
     for (y=0;y<h;y++) {
       src=gr.dc->body+y*gr.dc->width_internal;
       dst=gr.dc2->body+y*gr.dc2->width_internal;
       for (x=0;x<w;x++,src++,dst++)
 	if (*src!=TRANSPARENT) *dst=*src;
-	else if (*dst==bg) *dst=TRANSPARENT;	//The window's text shows through
     }
     dc=gr.dc2;
   } else

@@ -84,7 +84,7 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL)
 	"#define GR_WIDTH %d\n#define GR_HEIGHT %d\n#include \"::/System/Ring3/Lib\"\n"
 	"#exe {Option(OPTf_WARN_HEADER_MISMATCH,ON);Option(OPTf_NO_EXE,ON);};\n"
 	"#define __DIR__ \"%s\"\n#define __FILE__ \"%s\"\n#define __LINE__ 0\n#define __CMD_LINE__ 1\n"
-	"#define __DATE__ \"%D\"\n#define __TIME__ \"%T\"\n#define mp_cnt 1\n#define Gs (&r3_cpu)\n"	//Those are #exe in the system
+	"#define __DATE__ \"%D\"\n#define __TIME__ \"%T\"\n#define mp_cnt 1\n#define Gs (&r3_cpu)\n#define GrPeek R3Peek\n"	//Those are #exe in the system
 	"%s#include \"%s\"\n;\n",GR_WIDTH,GR_HEIGHT,dir,abs,Now,Now,regs,abs);
   FileWrite(prj,st,StrLen(st));
   res=Cmp(prj,,out);
