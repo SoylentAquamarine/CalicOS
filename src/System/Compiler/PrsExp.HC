@@ -1264,10 +1264,57 @@ U0 EfiCheckConst(CCmpCtrl *cc)
       LexExcept(cc,"UTF-16 string is not a constant at ");
 }
 
+#define R3C_DEPTH	32
+#define R3C_UNKNOWN	0
+#define R3C_INT		1
+#define R3C_FLOAT	2
+Bool R3DivOk(CIntermediateCode *ic,CIntermediateCode *head)
+{//May the division at ic be run in the compiler? The code is in postfix order: work out the numbers
+//before it. A division of whole numbers by zero (or by -1, the smallest number) is a fault; one of
+//F64 isn't. Behind anything but plain sums the numbers aren't known, and the answer is no.
+  I64 v[R3C_DEPTH],k[R3C_DEPTH],n=0,code,a,b;
+  CIntermediateCode *t;
+  for (t=head->next;t!=ic;t=t->next) {
+    code=t->ic_code;
+    if (code==IC_IMM_I64 || code==IC_IMM_F64) {
+      if (n==R3C_DEPTH) return FALSE;
+      v[n]=t->ic_data;
+      if (code==IC_IMM_I64) k[n++]=R3C_INT;
+      else k[n++]=R3C_FLOAT;
+    } else if (code==IC_UNARY_MINUS || code==IC_COM) {
+      if (n<1) return FALSE;
+      if (code==IC_COM) v[n-1]=~v[n-1];
+      else v[n-1]=-v[n-1];
+    } else if (code==IC_MUL || code==IC_ADD || code==IC_SUB || code==IC_DIV || code==IC_MOD ||
+	  code==IC_SHL || code==IC_SHR || code==IC_AND || code==IC_OR || code==IC_XOR) {
+      if (n<2) return FALSE;
+      n--;
+      a=v[n-1];
+      b=v[n];
+      if (k[n-1]==R3C_FLOAT || k[n]==R3C_FLOAT) k[n-1]=R3C_FLOAT;
+      else if (k[n-1]==R3C_INT && k[n]==R3C_INT) {
+	if (code==IC_MUL) v[n-1]=a*b;
+	else if (code==IC_ADD) v[n-1]=a+b;
+	else if (code==IC_SUB) v[n-1]=a-b;
+	else if (code==IC_SHL) v[n-1]=a<<b;
+	else if (code==IC_AND) v[n-1]=a&b;
+	else if (code==IC_OR)  v[n-1]=a|b;
+	else if (code==IC_XOR) v[n-1]=a^b;
+	else k[n-1]=R3C_UNKNOWN;	//Depends on the signs: not needed for a divisor
+      } else
+	k[n-1]=R3C_UNKNOWN;
+    } else if (code!=IC_NOP1 && code!=IC_NOP2 && code!=IC_END_EXP)
+      return FALSE;
+  }
+  if (n<2) return FALSE;
+  if (k[n-1]==R3C_FLOAT || k[n-2]==R3C_FLOAT) return TRUE;
+  return k[n-1]==R3C_INT && v[n-1] && v[n-1]!=-1;
+}
+
 U0 R3CheckConst(CCmpCtrl *cc)
 {//LexExpression2Bin's code runs now, in ring 0, but a program for ring 3 may be anyone's. So only
 //numbers, text and sums: nothing that reads or writes memory, calls or divides by zero.
-  CIntermediateCode *ic=cc->coc.coc_head.next,*last;
+  CIntermediateCode *ic=cc->coc.coc_head.next;
   I64 code;
   if (cc->flags&CCF_ASM_EXPRESSIONS) {
     if (!Bt(&cc->opts,OPTf_NO_EXE)) return;	//The library's
@@ -1278,9 +1325,7 @@ U0 R3CheckConst(CCmpCtrl *cc)
   for (;ic!=&cc->coc.coc_head;ic=ic->next) {
     code=ic->ic_code;
     if (code==IC_DIV || code==IC_MOD) {
-      last=ic->last;
-      if ((last->ic_code!=IC_IMM_I64 && last->ic_code!=IC_IMM_F64) || last->ic_data<=0)
-	break;
+      if (!R3DivOk(ic,&cc->coc.coc_head)) break;
     } else if (!(IC_IMM_I64<=code<=IC_ADDR_IMPORT) && !(IC_TO_I64<=code<=IC_HOLYC_TYPECAST) &&
 	  !(IC_COM<=code<=IC_UNARY_MINUS) && !(IC_SHL<=code<=IC_XOR_XOR) &&
 	  !(IC_ABS_I64<=code<=IC_MAX_U64) && !(IC_SQR_I64<=code<=IC_ATAN) &&
