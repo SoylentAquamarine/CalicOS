@@ -16,6 +16,16 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**39. The Start menu's banner reads upward.** *Steve, 31 Dec 11:43:* the word CalicOS in the gray bar at the left of the Start menu is written from top to bottom. "It should be turned left 90 degrees, so that the C is towards the bottom of the screen and read upward." As in Windows 95. At the end of the operating system section, with 16b.
+- *Read in the source:* `banner` in `Classic.HC` near line 714. The whole word is turned as one piece, letters lying on their left side, not upright letters under each other. It starts at the bottom of the bar
+- Smooth letters like the rest, in the theme's colors, and it must fit when the menu is short, with larger text and with the taskbar at the top or a side
+
+*Good news from the MacBook, 11:42:* the start-up picture, the progress bar and "press any key" work there. Steve: "It's perfect. It couldn't have worked better. I'm very pleased with this." The cats going away too early was on the HP; he hasn't looked there again yet.
+
+**38. Computers that work together: a design, at the end of the core system.** *Steve, 31 Dec 11:36:* "We need more of a paradigm, more of a way that they communicate securely. We need another planning phase to keep it secure, keep it simple, and keep it functional." Roadmap item 16c, **not now**. The directive and the questions are in [PARTNERS.md](../PARTNERS.md).
+- Builds on [SHARING.md](../SHARING.md), don't plan the pairing twice
+- A thinking session of its own, like logging. No code before Steve's yes
+
 **37. Logging: a design first, then build it.** *Steve, 31 Dec 11:31:* "I need a planning phase. I need Claude Code to plan it. Come up with which parts of the system write to which logs. Don't let logs fill up. Don't let crashes happen. Keep track of everything." His whole directive and the questions to answer are in [LOGGING.md](../LOGGING.md), roadmap item 9c.
 - **When:** "Don't interrupt anything that it's working on now, but sneak logging in there higher up." So after the attack runs, SQLite's merge and the rest of ring 3, **before** the rest of the video work
 - **Debug mode is for you, now.** Steve wants the highest level to be useful to Claude while it builds CalicOS. Put in it what you would have needed for this week's faults
