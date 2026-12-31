@@ -768,23 +768,6 @@ U0 CDTrayTop(CDC *d)
   }
 }
 
-F64 cdTrayLast=-1;
-U0 CDTrayClick(I64 i)
-{//A click on icon i: its panel, or its page. The second of a double-click: its page.
-  if (tS-cdTrayLast<0.5 || !tray[i].pw) {
-    cdTrayLast=-1;
-    tray_open=-1;
-    if (tray[i].cmd) CDOpenT(tray[i].title,tray[i].cmd);
-  } else {
-    cdTrayLast=tS;
-    if (tray_open==i) tray_open=-1;
-    else {
-      cdTrayMs=FALSE;
-      tray_open=i;
-    }
-  }
-}
-
 U0 CDClickThrough(CTask *task)
 {//Clicks on a part of the desktop that no window covers (icons, Start, taskbar) go to the
 //desktop here, whichever window has the focus: the window manager sends them only to that one.
@@ -812,6 +795,23 @@ U0 CDOpenT(U8 *title,U8 *cmd)
   cdTitle=title;
   CDOpen(cmd);
   cdTitle=NULL;
+}
+
+F64 cdTrayLast=-1;
+U0 CDTrayClick(I64 i)
+{//A click on icon i: its panel, or its page. The second of a double-click: its page.
+  if (tS-cdTrayLast<0.5 || !tray[i].pw) {
+    cdTrayLast=-1;
+    tray_open=-1;
+    if (tray[i].cmd) CDOpenT(tray[i].title,tray[i].cmd);
+  } else {
+    cdTrayLast=tS;
+    if (tray_open==i) tray_open=-1;
+    else {
+      cdTrayMs=FALSE;
+      tray_open=i;
+    }
+  }
 }
 
 U0 CDDrvScan()

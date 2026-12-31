@@ -115,6 +115,67 @@ U0 NetSetOpen(I64)
     PopUpOk("No network card with a driver.");
 }
 
+//================================ Beside the clock (Settings/Tray.HC)
+
+Bool net_tray_cable=TRUE;
+F64 net_tray_looked=-1;
+
+Bool NetTrayThere()
+{//Only while a card works and the network is on
+  return net.up && net.hw;
+}
+
+U0 NetTrayLook()
+{//Is the cable in? The driver asks the card, so once in two seconds is enough.
+  U8 st[512];
+  if (tS-net_tray_looked<2 && tS>=net_tray_looked) return;
+  net_tray_looked=tS;
+  net_tray_cable=TRUE;	//Some drivers can't tell
+  if (net.hw->driver->status) {
+    *st=0;
+    (*net.hw->driver->status)(net.hw,st);
+    if (StrMatch("link down",st)) net_tray_cable=FALSE;
+  }
+}
+
+U0 NetTrayPic(CDC *dc,I64 x,I64 y)
+{//Two computers on a wire. Gray without an address, crossed out without a cable.
+  I64 i,c=TH_BUTTON_TEXT;
+  NetTrayLook;
+  if (!net_tray_cable || !net.ip) c=TH_GRAY_TEXT;
+  for (i=0;i<2;i++) {
+    ThRect(dc,x+i*8,y+1+i*5,10,7,c);
+    ThRect(dc,x+1+i*8,y+2+i*5,8,5,TH_WINDOW);
+    ThRect(dc,x+3+i*8,y+8+i*5,4,1,c);
+  }
+  ThRect(dc,x+4,y+9,1,5,c);
+  ThRect(dc,x+4,y+14,9,1,c);
+  if (!net_tray_cable)
+    for (i=0;i<7;i++) {
+      ThRect(dc,x+11+i,y+i,2,1,RED);
+      ThRect(dc,x+17-i,y+i,2,1,RED);
+    }
+}
+
+U0 NetTrayTip(U8 *st)
+{
+  U8 ip[32];
+  if (!net_tray_cable) StrCpy(st,"Network: no cable");
+  else if (!net.ip) StrCpy(st,"Network: no address yet");
+  else StrPrint(st,"Network: connected, %s",NetIPSt(ip,net.ip));
+}
+
+U0 NetTrayInit()
+{
+  CTrayIcon *t=TrayAdd("Network");
+  if (!t) return;
+  t->pic=&NetTrayPic;
+  t->tip=&NetTrayTip;
+  t->title="Network";
+  t->cmd="NetSetOpen(0);";
+  t->there=&NetTrayThere;
+}
+
 U0 NetWinInit()
 {//Hook into every network driver.
   CHwDriver *d=hw_driver_head.next;
@@ -125,6 +186,7 @@ U0 NetWinInit()
     }
     d=d->next;
   }
+  NetTrayInit;
   SettingAdd("Network","On and off, address, name servers",&NetSetPic,&NetSetOpen,&NetSetStatus);
 }
 NetWinInit;
