@@ -1183,8 +1183,10 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
       StrUtil(p->out,SUF_REM_TRAILING);
       "$$RED$$%Q$$FG$$\n",p->out;
     }
-    if (p->fvec>=0)
+    if (p->fvec>=0) {
+      LogPut(LP_CRASH,LL_WARNING,"A program in ring 3 was stopped: fault %d at %X, address %X",p->fvec,p->frip,p->cr2);
       "$$RED$$The program was stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
+    }
     DCDel(w->dc);
     Free(w->full);
     Free(w->lines);

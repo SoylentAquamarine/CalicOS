@@ -84,8 +84,6 @@ U0 LexPutPos(CCmpCtrl *cc)
     "%s,%d ",cc->lex_include_stk->full_name,cc->lex_include_stk->line_num;
   else {
     PutFileLink(cc->lex_include_stk->full_name,,cc->lex_include_stk->line_num);
-    AdamErr("%s,%d\n",
-	  cc->lex_include_stk->full_name,cc->lex_include_stk->line_num);
     '' CH_SPACE;
   }
   LexPutLine(cc,cc->lex_include_stk->line_start);
@@ -98,10 +96,8 @@ U0 LexWarn(CCmpCtrl *cc,U8 *str=NULL)
     "in fun '%s'.\n",cc->htc.fun->str;
     if (IsRaw)
       "%s\n",cc->htc.fun->src_link;
-    else {
+    else
       "$$LK,\"%$$Q\"$$\n",cc->htc.fun->src_link;
-      AdamErr("%s\n",cc->htc.fun->src_link);
-    }
   } else
     LexPutPos(cc);
   cc->warning_cnt++;
@@ -125,10 +121,8 @@ U0 LexExcept(CCmpCtrl *cc,U8 *str=NULL)
   //A part that doesn't load at start-up shows this nowhere else. What is typed isn't logged.
   if (str && cc->lex_include_stk && cc->lex_include_stk->full_name &&
 	StrOcc(cc->lex_include_stk->full_name,'/'))
-    SysLog("Compile error: %s%s,%d\n",str,cc->lex_include_stk->full_name,
+    LogPut(LP_COMPILER,LL_WARNING,"Compile error: %s%s,%d",str,cc->lex_include_stk->full_name,
 	  cc->lex_include_stk->line_num);
-  if (!IsRaw)
-    AdamErr("Task:%08X %s\n",Fs,str);
   LexPutPos(cc);
   cc->error_cnt++;
   FlushMsgs;

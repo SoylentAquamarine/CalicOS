@@ -788,9 +788,9 @@ public Bool UpdInstall()
   upd.busy=FALSE;
   if (*upd.err) {
     "\n%s\n",upd.err;
-    SysLog("Update: %s\n",upd.err);
+    LogPut(LP_UPDATE,LL_WARNING,"%s",upd.err);
   } else if (ok)
-    SysLog("Update: version %s is ready to be tried\n",upd.version);
+    LogPut(LP_UPDATE,LL_NOTE,"Version %s is ready to be tried",upd.version);
   return ok;
 }
 
@@ -804,7 +804,7 @@ public Bool UpdGoBack()
   UpdRecord(rec,&active);
   act=UpdFun("SlotDo");
   if (active && act && (*act)(6,0,NULL)) {
-    SysLog("Update: going back to the version before\n");
+    LogPut(LP_UPDATE,LL_NOTE,"The next start takes the version before");
     return TRUE;
   }
   return FALSE;

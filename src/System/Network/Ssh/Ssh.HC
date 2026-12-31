@@ -103,6 +103,7 @@ U0 SshLog(U8 *fmt,...)
     n=StrLen(ssh_log);
   }
   CatPrint(ssh_log,"%5.0fs %s\n",tS,st);
+  LogPut(LP_SSH,LL_DETAIL,"%s",st);
   Free(st);
 }
 
@@ -553,6 +554,7 @@ U0 SshAuth(CSsh *s)
   kpk=RdStr(&kr,&kn);
   if (kr.bad || kn!=32 || !SshKeyAllowed(kpk)) {
     SshLog("key not allowed");
+    LogPut(LP_SSH,LL_WARNING,"Refused, unknown key, from %d.%d.%d.%d",s->ip.u8[3],s->ip.u8[2],s->ip.u8[1],s->ip.u8[0]);
     SshAuthFail(s);
     return;
   }
@@ -587,11 +589,13 @@ U0 SshAuth(CSsh *s)
   SbStr(&b,blob,bn);
   if (b.over || !Ed25519Verify(sig,b.d,b.n,kpk)) {
     SshLog("bad signature");
+    LogPut(LP_SSH,LL_WARNING,"Refused, wrong signature, from %d.%d.%d.%d",s->ip.u8[3],s->ip.u8[2],s->ip.u8[1],s->ip.u8[0]);
     SshAuthFail(s);
     return;
   }
   s->authed=TRUE;
   SshLog("logged in");
+  LogPut(LP_SSH,LL_NOTE,"Login from %d.%d.%d.%d",s->ip.u8[3],s->ip.u8[2],s->ip.u8[1],s->ip.u8[0]);
   SbInit(&b,s->mb,SSH_MAX_PKT);
   SbByte(&b,SSH_AUTH_OK);
   SshSendB(s,&b);

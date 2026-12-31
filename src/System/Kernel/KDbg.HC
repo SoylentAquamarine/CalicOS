@@ -633,6 +633,7 @@ debugger is the better place.*/
   crash_num=num;
   crash_rip=Fs->rip;
   sp=Fs->rsp-8;
+  LogPut(LP_CRASH,LL_WARNING,"A program crashed: fault %d at %p. The system goes on",num,Fs->rip);
   *sp=Fs->rip;		//FaultThrow's return address: the callers in the message start with it
   Fs->rsp=sp;
   Fs->rip=&FaultThrow;
