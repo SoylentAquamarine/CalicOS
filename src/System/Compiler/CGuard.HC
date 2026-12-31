@@ -2,7 +2,7 @@
 //anyone's: what doesn't fit is an error in the source, never a write past the end of something.
 #define CMP_STK_LEFT	0x4000	//What an error message still needs
 #define CMP_R3_MAX	0x4000000	//The largest thing in a source for ring 3
-#define CMP_R3_DEFINES	500000
+#define CMP_R3_DEFINES	100000
 
 U0 CmpDeep(CCmpCtrl *cc)
 {//Called wherever the parser calls itself. Is there room on the stack for more?

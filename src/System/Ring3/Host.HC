@@ -872,11 +872,11 @@ I64 R3Line(CR3Proc *p)
     dir=StrNew(w->cwd);
     Fs->cmp_keep=p->kstk;	//See CmpDeep
     i=FALSE;
-    if (!end && *line && !R3MakeLine(line,dir,out)) i=TRUE;	//As a value && would be a plain "and"
+    if (!end && *line && !R3MakeLine(line,dir,out)) i=TRUE;
     Fs->cmp_keep=TRUE;
     if (i) {
       res=R3LoadMore(p,bin);
-      if (res>0) w->ran=TRUE;
+      if (res && res!=-1) w->ran=TRUE;	//An address up there is below 0
       else if (!res) "$$RED$$There is no room for it.$$FG$$\n";
       else res=0;		//Nothing to run in it, only a #define
       Del(bin,FALSE,FALSE,FALSE);
