@@ -1,72 +1,266 @@
 # Logging
 
-**State: a directive from Steve, 31 December 2026. Nothing is designed or built yet.** This page says what he wants. A thinking session of Claude Code writes the design, here, and Steve reads it before anything is built.
+**State: approved by Steve, 31 December 2026, 15:45, with all five suggestions. Not built yet.** Roadmap item 9c.
 
-Roadmap item 9c.
+**In short.** Every part of CalicOS writes its messages with one function into memory. One background task writes them to eight text files in `C:/System/Logs`. Errors are on the disk within about a second, the rest within half a minute. The files have fixed limits. What a person types never goes in.
 
-## What Steve wants
+**[The five questions](#questions-for-steve) are answered.** The rest is how it works, and the long table at the end is for whoever builds it.
 
-**A window called Console**
-- A terminal window that shows everything from `dmesg`, "from the very beginning. From the handoff after POST to current"
-- It opens and scrolls in real time
-- It is also the interactive part: people can type in it, as in a terminal
+## What Steve decided
 
-**dmesg**
-- The kernel's messages as plain text to read, not an interactive terminal
+*His words, 31 December 2026.*
 
-**Logs as files**
-- In `C:/System/Logs`
-- Different logs for different things, "not all merged into one log"
-- All plain text, `.log` or `.TXT`
-- "Logical and make sense for the structure of the operating system so that we capture everything"
+- **Logs are files in `C:/System/Logs`,** "not all merged into one log". Plain text. "Logical and make sense for the structure of the operating system so that we capture everything"
+- **One setting for all logs:** quiet, verbose, debug. A slider in the Control Panel
+- **Debug is for building CalicOS, now:** "The highest level, debug mode, that should be something that's useful for Claude now while it's doing the development" (11:31). The HP and the MacBook run in debug while CalicOS is being built. Someone who installs it gets a quieter setting
+- **`dmesg`** is text to read. **Console** is the window: a terminal with everything "from the very beginning. From the handoff after POST to current", live, and people can type in it
+- "Don't let logs fill up. Don't let crashes happen. Keep track of everything." Older logs can be read, and an AI can find what it needs
+- **The design first,** then his yes, then code
+- **Windows come after the core** (15:11). Until then logging uses the window there is
+- **Nothing of ours writes to a stick** unless CalicOS runs from it (note 49)
 
-**One setting for all logs in the Control Panel**
-- A slider: quiet, verbose and debug
+## What is wrong today
 
-**Debug is for building CalicOS, now**
-- "The highest level, debug mode, that should be something that's useful for Claude now while it's doing the development" (Steve, 31 December 2026, 11:31)
-- So the coding session is debug's first user. It decides what it would have needed to find this week's faults: the attack runs that stop the system, the trackpad, the USB sticks, builds that hang. That goes in debug
-- Debug is on in the test runs and on the HP and the MacBook while CalicOS is being built, and the logs are fetched over the network. Someone who installs CalicOS gets a quieter setting
+The [full list with files and lines](#where-messages-go-today) is at the end. The faults that matter:
 
-**Always**
-- "Don't let logs fill up. Don't let crashes happen. Keep track of everything"
-- You can go back to older logs
-- An AI can go through them and get what it needs
+1. **What a person types ends up in a file. Seen in QEMU on 31 December, build 8d4e8ff.** The start-up log copies the last 1,500 characters of up to 20 windows into `C:/Logs/BootLog.TXT`, every 10 seconds when something changed. A line typed in a terminal was in the file, twice. This should be repaired now, without waiting for the rest
+2. **`SysLog` is only in memory.** After a crash or a restart it is gone
+3. **`SysLog` asks for memory for each line,** also inside interrupts. With memory full, the log itself causes an error
+4. **Errors from SSH commands appear on the desktop.** Every exception and compile error is printed in the main terminal (`AdamLog`, `AdamErr`), whoever caused it. The SSH task even waits for that terminal. This is probably what Steve saw on the MacBook's desktop. *Read in the source, not tried*
+5. **Disk errors go to the wrong place.** The NVMe and SATA drivers print into the window of whoever used the disk
+6. **A program that crashes in ring 3** is mentioned only in its own window
 
-## What there is today
+## A line
 
-*Read in the source by the planning chat, 31 December. Check it.*
+```
+2026-12-31 15:26:07 41 12.345 318 warning usb UsbWatch Port 3: the stick doesn't answer
+```
 
-| Part | What it does | What is missing |
+| Field | Example | Why |
 |---|---|---|
-| `SysLog` (`Kernel/BlkDev/SysLog.HC`) | Keeps the last 64 KB in memory, with the seconds since the start. Works inside interrupts too | Never saved, so gone after a restart or a crash. Doesn't say who wrote a line or how serious it is |
-| Start-up log (`StartUp/BootLog.HC`) | `C:/Logs/BootLog.TXT`, for this start | Separate from `SysLog`. Only one is kept |
-| Start > System > Messages (`Console` in `DocTerm.HC`) | A terminal with the lines of `SysLog` as they come | Not the start-up messages from the beginning |
-| Intrusion alerts | `C:/etc/IDSEvents.TXT` | A log in the settings folder |
-| Updates and tests | Small files in `C:/Logs` | Some are notes a program needs, not logs |
+| Date and time | `2026-12-31 15:26:07` | The computer's local time |
+| Start | `41` | Goes up by one at each start |
+| Seconds since that start | `12.345` | Right even when the clock is wrong |
+| Line number in this start | `318` | Puts lines from different files in order, and shows when some are missing |
+| Level | `warning` | See below |
+| Part | `usb` | From a fixed list |
+| Task | `UsbWatch` | Who wrote it. Spaces become `_` |
+| Text | the rest | One line, at most 400 characters |
 
-## What the design has to answer
+The first eight words (date and time are two of them) never contain a space, so a person, a program and an AI can all split a line the same way. Line breaks and control characters in the text become `?`. So nobody can fake a second line.
 
-1. **Who writes where.** Go through every part of the system: loader, kernel, drivers, disks, USB, network, firewall and intrusion alerts, SSH, sound, updates, desktop, programs, the compiler, crashes, ring 3 programs that were stopped. For each: which log, and what is worth a line
-2. **Which logs there are.** Few enough to understand, named so that anyone knows what is inside
-3. **One form for every line,** the same in every log, so that people and an AI can read, search and put lines from different logs in order: date and time, seconds since the start, how serious, which part, the message. Times before the clock is set need an answer
-4. **Quiet, verbose, debug:** exactly what each one writes. Errors are written in all of them. It changes at once, without a restart, and it can be chosen at start-up, for a computer that doesn't get to the desktop. Can one part be in debug while the rest is quiet?
-5. **Size and age.** A limit for each log and for all together, how many older ones are kept, and what happens on a nearly full disk. A fault that repeats a thousand times becomes one line with a count
-6. **Crashes.** The last lines before a crash are the ones that matter most. How do they get to the disk, or survive in memory until the next start? What if the disk is what broke?
-7. **Logging may never be the cause of trouble.** No disk writes inside interrupts, no waiting, no endless loop when writing a log fails and that is logged too. With a full, missing or write-protected disk the system runs on. A slow stick doesn't slow it down
-8. **Files and updates.** `C:/System` shows the system that is running, A or B. `Logs` must be the same folder for both and never be touched by an update, or the log of a failed update is gone just when it is needed. The same for safe mode, a start from a stick and an unclean switch-off
-9. **Programs in ring 3** ask the kernel to write a line. They can't write in other logs, fake another part's name, or fill the disk. When there are users: who may read which log?
-10. **Nothing secret in a log.** No passwords, keys, typed text or contents of files. Someone will send their logs to somebody for help, or to an AI
-11. **For an AI:** a short page in `C:/System/Logs` that says which log holds what and how a line is built. A way to get a part of them over SSH: this start, the last hour, only errors, only USB. One command that puts together what is needed to look into a problem
-12. **The Console:** the start-up messages first, then the live ones, with no gap and nothing twice. Typing isn't disturbed by lines that arrive. It still opens when the desktop doesn't
-13. **For people:** where they read older logs, and how they choose what to see
+**The clock.** The line is stored with the seconds since the start. The writer task adds the date later, because reading the clock chip is slow. If the clock isn't believable, the date is written as dashes. When the network sets the clock, one line says by how much. The start and the line number always give the true order, also when summer time ends.
 
-## How to go about it
+## Levels
 
-1. Think and design first, no code. Look at how Linux (`dmesg`, `journalctl`, `/var/log`), the BSDs and Windows do it, and what people complain about there
-2. Write the design on this page, with the table of who writes where
-3. **Show it to Steve and wait for his yes**
-4. Then build it in steps, each one tested: the form of a line and the levels, saving, the separate logs, limits, crashes, the Console, the setting, reading them over SSH
-5. Test the bad cases too: a full disk, a disk pulled out, a part that logs without end, a crash in the middle of a write, power cut, thousands of lines from every processor at once, a week of running
+| Level | For | quiet | verbose | debug |
+|---|---|---|---|---|
+| `error` | Something failed | yes | yes | yes |
+| `warning` | It went on, but something is wrong | yes | yes | yes |
+| `note` | Rare and important: start, clean stop, update, login, drive in or out, setting changed | yes | yes | yes |
+| `detail` | What was found and chosen: devices, addresses, sizes, start-up text | | yes | yes |
+| `debug` | For building CalicOS | | | yes |
 
-The setting goes in the Control Panel as it is today, and moves to [CalML](CALML.md) with the rest.
+- It changes at once, without a restart. It is kept in `C:/etc/Log.TXT`: one line for all, and lines for exceptions, such as `usb debug`. So one part can be in debug while the rest is quiet
+- Safe mode and the command-line start always use debug. So the start-up menu needs nothing new
+- `detail` lines always stay in memory, also in quiet. So `dmesg` is complete. Only `debug` lines are skipped before they cost any work
+
+**What debug would have needed this week:**
+- *Attack runs:* who threw an exception and who caught it, an exception inside a `catch`, free memory when a request failed, a lock held longer than a second and by whom
+- *Trackpad:* which of its two modes it is in and each change. Never the movements
+- *USB sticks:* why an eject was refused: a file is open, no answer, or the stick said no (note 49)
+- *Builds that hang:* the file being compiled, and a disk request that takes longer than two seconds
+- *In test machines:* each line also goes to the serial port, so it is outside before a hang. Only there
+
+## The files
+
+| File | Parts that write in it |
+|---|---|
+| `System.log` | loader, start, kernel, memory, clock, settings, the log itself |
+| `Devices.log` | usb, mouse, keyboard, screen, sound, battery |
+| `Storage.log` | nvme, sata, ide, file systems, partitions, eject |
+| `Network.log` | network cards, addresses, names, connections |
+| `Security.log` | ssh logins, firewall, intrusion alerts, a yes or no to a program's request |
+| `Updates.log` | updater, the trial of a new system, installer |
+| `Programs.log` | desktop, compiler, programs |
+| `Crashes.log` | Every crash, with the 40 lines before it. Also a program that was stopped |
+
+A part belongs to one file, in one table in the source. `ReadMe.TXT` beside them says the same in a page, for people and for an AI.
+
+**What is worth a line:** something changed, something failed, or something was chosen that may be wrong. Not: "still working".
+
+**Two systems, A and B, one set of logs.** Each start begins with a `note`: start number, version, A or B, and how it was started. So the log of a failed update is still there when the old system comes back.
+
+**Two dangers with this folder, found in the source:**
+- While B runs, `C:/System` means `C:/SystemB`. So `C:/System/Logs` must be excepted from that rule
+- While B runs, the updater cleans A's folder, and that is the real `C:/System`. It deletes every file that isn't in the new version, **so it would delete the logs** (`UpdPruneList` in `Update.HC`). It has an exception for `System/Library` on a Mac. It needs one for `System/Logs`
+
+Both repairs have to be **in both systems of a computer** before the logs move. Until then they stay in `C:/Logs`. When A and B later move into `System/SystemA` and `System/SystemB` ([ROOT-LAYOUT.md](ROOT-LAYOUT.md)), `System/Logs` stays where it is.
+
+**When CalicOS runs from a stick,** the logs go on that stick, more rarely. From a CD or another read-only disk they stay in memory.
+
+## Writing a line in the kernel
+
+```
+LogPut(LP_USB,LL_WARNING,"Port %d: the stick doesn't answer\n",port);
+```
+
+It works everywhere in ring 0: kernel, drivers, interrupts, any processor. It never waits for a disk or a window, never asks for memory and never throws an error.
+
+- The text is put together in a small space on the stack. That needs a new way to format text that stops at the end of its space. Today's either asks for memory or writes on without a limit
+- It is copied into a ring in memory: a fixed space where the newest line replaces the oldest. The lock is held only for the copy, with interrupts off
+- **Three separate spaces,** all taken once at the start: the first 256 KB of this start, which are never replaced; the newest 768 KB; and 64 KB for ring 3 programs, so that they can't push out the system's lines
+- Before memory is set up, lines go into 8 KB inside the kernel. The loader's own text, `TOSLOAD.TXT`, is added in front when the disk works
+
+**A fault that repeats.** The same text from the same part becomes one line with a count: `repeated 1000 times in 4.2 s`. A part may write 200 lines at once and then 50 a second, in debug ten times as many. What is over that is counted, and one line says how many were left out.
+
+## Programs in ring 3
+
+A program calls `Log("text");`. It is a system call. The kernel adds everything else.
+
+- The part is always `program`, and the name comes from the kernel's own record. A program can't choose either
+- It can't choose `error` or another file. Its lines go only into `Programs.log`
+- At most 200 characters a line, 20 lines at once, then 5 a second, and 64 KB for each run. After that one line says that the rest is left out. All programs share one limit too, so starting many doesn't help
+- It can't read any log. A program can't ask for that folder today. The ring 3 command line could, because it may read most of C. So `Logs` joins the folders it refuses, and the read command is the way in
+
+What a program prints stays in its window. It is not logged: it is the person's.
+
+## Writing to the disk
+
+**One task writes, and nobody else.** It wakes up, takes the new lines, adds them to the files and sleeps again.
+
+| What | When it is written |
+|---|---|
+| `error`, `warning`, a crash | Within about 1 second. After ten such writes in a minute, with the rest |
+| Everything else | Every 30 seconds, in debug every 5, from a stick every 60 |
+| Restart or switching off | At once, then a line that says it was a clean stop |
+| Nothing new | Nothing is written |
+
+- **It adds to the end of a file** and doesn't write the whole file again. *Tried in QEMU:* 200 lines added one at a time with the file functions there are, size exact, no lost line, 0.13 seconds together. Not tried: a power cut in the middle
+- **Wear, an estimate:** if all eight files had news every 30 seconds all day, about 180 MB a day. A normal day in quiet is a small part of that
+- After an `error` the drive is asked to empty its own cache too, so that a power cut doesn't take the line
+
+**Limits.** Each file grows to 512 KB, or for 30 days. Then it becomes `Storage.1.log`, the older ones move up by one, and the oldest is deleted. Three older ones are kept: **16 MB for everything**. In debug 1 MB and seven older ones: 64 MB. Files older than 90 days are deleted.
+
+**When something is wrong:**
+
+| Problem | What happens |
+|---|---|
+| Disk nearly full (under 5 percent or 64 MB free, whichever is less) | Older files go first. Then only errors, warnings and crashes are written |
+| Disk full, gone or read-only | Lines stay in memory. A new try once a minute. One line says so, not one for each try |
+| A slow disk | Only the writer waits |
+| Memory full | Nothing changes: the space was taken at the start |
+| Writing a log fails | That is noted in memory only. The writer's own disk messages never cause another write, so there is no endless loop |
+
+## After a crash
+
+**On the disk already:** errors and warnings up to about a second before, the rest up to 30 seconds before.
+
+**The last lines.** When the system crashes, disks can't be trusted, and often interrupts are off. So the crash code writes nothing to a disk. It puts a crash record into 64 KB of memory at a fixed place that the kernel uses for nothing else: what happened, where, in which task, who called it, and the last lines. The next start finds it, checks it with a checksum, and writes it to `Crashes.log`.
+
+**This is not tested, and it can fail.** Memory survives some restarts and not others, and firmware may use or clear that place. It has to be tried on the HP and the MacBook. Holding down the power button or a power cut loses it. Then only what is on the disk is left.
+
+If the last stop wasn't clean, the next start says so with a `warning`, also when there is no record.
+
+If the crash happened while a line was being written, the crash code doesn't wait for the lock. It uses its own space.
+
+## Reading
+
+One command, the same at the prompt and over SSH:
+
+```
+dmesg;                          this start, from memory
+LogShow;                        this start, all files, in the right order
+LogShow("usb");                 only one part
+LogShow("error");               only this level and worse
+LogShow("usb warning 1h");      together, the last hour
+LogShow("start=-1");            the start before this one
+LogReport;                      puts together what someone needs to help
+```
+
+- Words can stand in any order. `today`, `2026-12-31` and `all` work too
+- It reads files and memory together, sorts by start and line number, and shows no line twice
+- `LogReport` makes one text: version, computer, the last crash, errors and warnings of the last three starts, and the devices. **It shows the text first and sends nothing.** Network addresses and names of drives are replaced by `address 1`, `drive 1`
+
+**For a window later** there is one function, `LogRead`: "give me the lines after number N that fit this filter". Today's Messages window can use it at once and gets its name, Console. It then starts with the first start-up line, with no gap and nothing twice. If lines were replaced in memory before it asked, it says how many. The better window and the slider come with the GUI.
+
+## What must never be in a log
+
+- Passwords, keys, and parts of them
+- What a person types: at a prompt, over SSH, in a document. For an SSH command only its length, as now
+- What is in files, network packets, the clipboard, or windows
+- Names of a person's own files. It says `a file in Home`. Only debug shows the name
+- Memory or stack contents in a crash record. The processor's registers only in debug, because a key could be in them
+
+There is no filter that searches for secrets: it would miss some and people would trust it. The rule is for whoever writes the line, and **a test checks it:** it types a made-up word at every place where a person can type, then looks for it in all logs and in the log's memory.
+
+**When there are users** (roadmap 13): an administrator can read everything, a user only the lines of their own programs. That needs a user's name in the line, added then.
+
+## Building it, in this order
+
+Each step is a build of its own, tested alone in QEMU.
+
+| | Step | The test |
+|---|---|---|
+| 0 | **Stop copying windows into `BootLog.TXT`.** Keep only the start-up text | Type a made-up word in a terminal and wait 30 seconds: it isn't in the file. Today it is |
+| 1 | **`LogPut`, the line and the memory.** `SysLog` and `UsbLog` stay and call it | Four processors and an interrupt write 100,000 numbered lines: each is there or counted as left out, none is mixed. Again with memory full. A text of 10,000 letters is cut and harms nothing |
+| 2 | **`dmesg`, `LogShow` and `LogRead`, from memory** | Known lines in, each filter gives exactly the right ones. The Messages window starts with the first line |
+| 3 | **The writer, in `C:/Logs`,** with limits and old files | Full disk, read-only disk, a stick pulled out while it writes, a part that writes without end: the system runs on and the limits hold. `power_cut.py` at each moment of a write: the disk check finds no fault and older lines are whole |
+| 4 | **Protect `System/Logs`** in the updater and in the rule for A and B. Nothing moves yet | From A to B and back to A, with a file in the folder each time: it is still there and the same |
+| 5 | **Move to `C:/System/Logs`,** when both systems have step 4 | Both systems and a failed update write in the same files. Nothing new in the root of C |
+| 6 | **Crash records** | Crash in a task, in an interrupt, on the second processor, and while a line is written. After the restart `Crashes.log` has the last line before it. After a cold start it says "not a clean stop". Then on the HP and the MacBook |
+| 7 | **Ring 3** | A program that tries to fake a line, another name and a level, and one that writes without end: only its own lines, within its limit |
+| 8 | **The old places move over,** one at a time | For each: cause the message, find it in the right file, and nowhere else. The test with the made-up word, everywhere |
+| 9 | **Settings and `LogReport`** | Change the level while it runs. Known addresses don't appear in the report |
+
+A week of running, on the HP in debug, comes before it counts as finished.
+
+**Order inside step 8,** the ones that hide most first: exceptions and compile errors (`AdamLog`, `AdamErr`), NVMe and SATA, ring 3 crashes, SSH, firewall and intrusion alerts, updates, network, the start-up log with its list of devices, then what is left. Each old message gets a part and a level when it moves. Until then `SysLog` counts as part `kernel`, level `detail`, `UsbLog` as `usb`.
+
+**`BootLog.TXT` goes last,** because the menu, the help and our own tests read it. `UpdateNet.TXT` and `UpdateTry.TXT` aren't logs but notes that the updater needs. They move to `C:/Boot` with the root of C, and both places are understood for one version.
+
+## Questions for Steve
+
+**Answered, 31 December 2026, 15:45: yes to all five suggestions.** Before that he said: "You have to make it robust. As functional as Linux, but it can be your own design. And it has to be out of the way, a back function that we don't have to think about a lot. Just maintain all of the logs." For question 5 the yes holds as it is written: he is asked once more on the day, before the old folder is deleted.
+
+1. **How much does a new computer write by default?** *Suggestion: quiet. The HP and the MacBook: debug, until 1.0*
+2. **Should the log say which programs a person starts?** It helps to find faults, but it is also a diary. *Suggestion: no. Only when a program crashes, is stopped, or asks for something. In debug yes*
+3. **Network addresses of other computers,** for example who logged in over SSH: may they be in the log? *Suggestion: yes, a break-in can't be understood without them. `LogReport` hides them*
+4. **How much is kept?** *Suggestion: 16 MB and 90 days, in debug 64 MB*
+5. **May the old `C:/Logs` be deleted** on both computers when the new logs work? The old file can hold text you typed. *Suggestion: yes, after you have looked whether you want anything from it*
+
+## Left out on purpose
+
+- **Writing to a disk during a crash.** A broken system could damage files
+- **Crash records in the firmware's memory.** It is small, wears out, and the MacBook has had trouble there before
+- **Sending logs to another computer.** It would need encryption and a yes. SSH fetches them
+- **A binary log or a database.** On Linux people complain that `journalctl` is needed to read one. Text can be read with anything, also from a broken disk
+- **Protection against someone who controls ring 0.** They can change any log
+- **Compressing old files, a log for each program, live search, charts.** Not needed at 16 MB
+
+## Where messages go today
+
+*Read in the source of e287318. Paths are in `src/System`.*
+
+| What | Where | What happens |
+|---|---|---|
+| `SysLog` | `Kernel/BlkDev/SysLog.HC:18` | 64 KB in memory. Line 20 asks for memory. Line 37 moves the whole 64 KB for each new line once it is full, with interrupts off |
+| Who calls it | `Network/NetIDS.HC:175`, `Compiler/CExcept.HC:128`, `Drivers/Battery.HC:163`, `Update/Update.HC:779` to `795`, `Desktop/UsbTray.HC:122`, `StartUp/SlotWatch.HC:65` to `80`, `Desktop/Classic.HC:531`, `Adam/DolDoc/DocBin.HC:61`, `Kernel/BlkDev/DskUsb.HC:111`, `Kernel/KeyDev.HC:137` | Part of the text, in no fixed form |
+| Output of tasks without a window | `KDBackground`, `Kernel/KeyDev.HC:113` | Goes to `SysLog` once the desktop is there |
+| `UsbLog` | `Kernel/BlkDev/DskUsb.HC:99`, also used by `DskUsbL.HC` | Its own 32 KB, the first lines only, and `SysLog` |
+| Start-up text | `BootRecord`, `Kernel/KeyDev.HC:3`; `Kernel/Display.HC:205` | Up to 1 MB in memory until the desktop is there |
+| Start-up log | `StartUp/BootLog.HC:88`, repeated at `162` | Writes the whole file again when anything changed. Line 126 has the pointer's position and `StartUp/NetBoot.HC:58` the packet counters, so with a network or a moving mouse that is probably every 10 seconds. It prefers a stick that has a `Logs` folder |
+| Copy of windows | `BootDocTail`, `BootAdamTail`, `StartUp/BootLog.HC:56`, `78` | Typed text in the file |
+| Loader | `Boot/UEFI/LdrFiles.HC:16` | `TOSLOAD.TXT`, for one start |
+| SSH | `Network/Ssh/Ssh.HC:94` | 4 KB in memory. Commands only as a length (line 822) |
+| Updater | `Update/Update.HC:16`, `739`, `779`; `StartUp/SlotWatch.HC:18`, `32` | `SysLog`, and two notes in `C:/Logs` |
+| Exceptions | `Kernel/KExcept.HC:119`, by `AdamLog`, `Kernel/Job.HC:423` | In the main terminal on the desktop |
+| Compile errors | `Compiler/CExcept.HC:87`, `103`, `131`, by `AdamErr`, `Kernel/Job.HC:433` | The same |
+| Crash, debugger | `Kernel/KDbg.HC:642`, `686` | On the screen only |
+| Crash in the development window | `Adam/Develop.HC:313` | In that window only |
+| Ring 3 crash | `Ring3/Host.HC:1183`, `Kernel/Ring3.HC:955` | In its window only |
+| NVMe, SATA | `Kernel/BlkDev/DskNVMe.HC:108`, `DskAhci.HC:68`, `116`, `125`, `139` | In the window of whoever used the disk |
+| Firewall | `Network/Fw.HC:60` | The last dropped packets, in memory |
+| Intrusion alerts | `Network/NetIDS.HC:165`, `183` | `C:/etc/IDSEvents.TXT`, 32 KB, starts again from nothing when full |
+| Messages window | `Console`, `Adam/DolDoc/DocTerm.HC:213` | Shows `SysLog`, not the start-up text |
+| Restart | `Reboot`, `Kernel/KMain.HC:127`; the menu, `Desktop/Classic.HC:1296` | Saves no log first |
