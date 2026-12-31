@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (30 Dec 2026, 23:43)
+## Now (30 Dec 2026, 23:50)
 
 - **The HP runs b989c44** (this afternoon), its old system in `C:/Backup-28Dec`
 - **Messages of background work go to the log now,** merged. The HP and the MacBook get it with their next update
@@ -13,9 +13,11 @@
 - **In main since 22:42:** its file list at the left, and the output below the code
 - **In main since 22:50:** the music player's first part, sound handed over in pieces, with a repair for HD Audio
 - **In main since 23:15:** files from Atari disks (note 20), waiting for a try with Steve's own images
-- **Being built:** a player for MOD music. It plays in QEMU, with list, volume and seeking; not merged yet
+- **Being checked:** the music player for MOD songs, SpartaDOS disks, and the repair for the end of saved files. Built, checks running
 - **In main since 23:43:** USB game controllers (experimental) and the old computers' themes. A real controller still has to be tried
-- **Codex, since 23:36:** SpartaDOS disks in the Atari reader (own worktree), and a read-only review of the controllers and the player
+- **Steve, tonight, in this chat: Atari goes to the back, other work first; keep working on SQLite**
+- **Codex:** repair of the compiler's division
+- **SQLite step 14:** the long test passed: 116,360 statements from SQLite's own tests, no unexplained difference. Being finished
 - **Ready, not on any machine:** two-finger scrolling for the MacBook, `claude/trackpad2`
 - **Waiting for Steve, not urgent.** They are working and asked not to be involved (20:32). Not approved yet: the new loader on the stick in the MacBook, and the scrolling kernel on the MacBook
 - **The MacBook runs today's version** from its own disk, with the trackpad repair (c72ca5c). **Its pointer moves again.** The touch mode still doesn't start, so no two-finger scrolling
@@ -27,6 +29,10 @@
 - **Not tested on real hardware:** today's installer repairs, and most of the USB repairs
 
 ## Log
+
+**30 Dec, 23:50. Steve: the Atari work goes to the back.** What is done stays. SpartaDOS disks (by Codex) were already finished and go in with the music player. Everything was stopped for a few minutes on Steve's word, then the rest went on.
+- *Kept for later on the ThinkStation, `~/samples`, not in the repository:* over 1,300 real Atari disks from user groups, and 34 MOD songs. The comparison with the real disks was started and stopped, so there is no result yet
+- *Codex's check of the music player:* about a dozen real mistakes, nearly all repaired
 
 **30 Dec, 23:43. Merged: game controllers and the old computers' themes** (note 21).
 - *Checked:* two-stage build, 25 of 25 start-up checks, UEFI. A new test, `tools/tests/pad_vm.py`, moves a pretended controller and compares what programs see: right behind xHCI, UHCI, OHCI and EHCI
