@@ -753,7 +753,7 @@ I64 R3Frame(CR3Proc *p,I64 user)
   io.ms_x=ms.pos.x-Fs->pix_left;
   io.ms_y=ms.pos.y-Fs->pix_top;
   io.ms_z=ms.pos.z;
-  io.focus=Fs==sys_focus_task;
+  io.focus=Fs==sys_focus_task && !WinTopKeys;
   io.lb=io.focus && ms.lb;	//Clicks and keys meant for others are none of its business
   io.rb=io.focus && ms.rb;
   if (io.focus)
@@ -1047,7 +1047,7 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	  Free(title);
 	  return res;
 	case R3W_MOUSE:
-	  if (Fs==sys_focus_task)
+	  if (Fs==sys_focus_task && !WinTopKeys)
 	    MsSet(Fs->pix_left+ClampI64(f[2].i16[0],0,Fs->pix_right-Fs->pix_left),
 		  Fs->pix_top+ClampI64(f[2].i16[1],0,Fs->pix_bottom-Fs->pix_top),
 		  ClampI64(f[1],-10000,10000));

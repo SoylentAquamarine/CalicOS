@@ -206,7 +206,14 @@ Bool wmCtxOpen=FALSE;
 CTask *wmTopTask=NULL;
 U0 (*wmTopDraw)(CDC *dc)=NULL;
 Bool (*wmTopHit)(I64 x,I64 y)=NULL;
-Bool (*wmTopKeys)()=NULL;
+Bool (*wmTopKeys)(Bool toggle)=NULL;
+
+Bool WinTopKeys()
+{
+  if (wmTopKeys && TaskValidate(wmTopTask))
+    return (*wmTopKeys)(FALSE);
+  return FALSE;
+}
 
 Bool WinTopAt(I64 x,I64 y)
 {//Is pixel (x,y) on something of the desktop's that is in front of the windows?
@@ -510,16 +517,16 @@ public U0 WinTileVert()
       else if (c>4)
 	c=4;
       horz_size=TEXT_COLS/c;
-      WinHorz((i&3)*horz_size+1-no_border,(i&3+1)*horz_size-1+no_border,task);
+      WinHorz((i&3)*horz_size+1-no_border,(i&3+1)*horz_size-1+no_border-(wf_rgt-1)*!no_border,task);
       WinVert(2-no_border,TEXT_ROWS-2+no_border,task);
       last_task=task;
       if (i&3==3)
-	WinHorz(task->win_left,TEXT_COLS-2,task);
+	WinHorz(task->win_left,TEXT_COLS-2-(wf_rgt-1)*!no_border,task);
       i++;
     }
     task=task->last_task;
   } while (task!=sys_winmgr_task);
-  WinHorz(last_task->win_left,TEXT_COLS-2,last_task);
+  WinHorz(last_task->win_left,TEXT_COLS-2-(wf_rgt-1)*!Bt(&last_task->display_flags,DISPLAYf_NO_BORDER),last_task);
   POPFD
 }
 

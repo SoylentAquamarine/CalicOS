@@ -77,7 +77,7 @@ def part(path):
         return "Loader"
     if path.removesuffix(".Z") in STARTUP or path.startswith("System/"):
         return "System"
-    if len(pieces) >= 2 and pieces[0] in ("Programs", "Games"):
+    if len(pieces) >= 2 and pieces[0] in ("Programs", "Games", "Tools"):
         return "/".join(pieces[:2])
     raise ValueError("unmanaged path")
 
@@ -103,7 +103,7 @@ def image_files(image, loader):
     require(LOADER in names and REQUIRED.issubset(names) and "Temp/SelfBuild.HC" not in names,
             "expected finished build")
     for path in sorted(names):
-        managed = (path.startswith(("System/", "Programs/", "Games/")) or
+        managed = (path.startswith(("System/", "Programs/", "Games/", "Tools/")) or
                    path.removesuffix(".Z") in STARTUP)
         if (loader and path == LOADER) or (not loader and managed):
             part(path)

@@ -370,23 +370,44 @@ U0 KbdInit()
   OutU8(0x21,InU8(0x21)&~2);
 }
 
+I64 KbdGuiTap(I64 sc)
+{//Before updating the raw bitmap. Left and right GUI share SC_GUI.
+  static I64 candidate=-1;
+  I64 i,key=sc.u8[4],tap=0;
+  if (sc.u8[0]!=SC_GUI || boot_screen[0])
+    candidate=-1;
+  else if (sc&SCF_KEY_UP) {
+    if (candidate==key) tap=SCF_GUI_TAP;
+    candidate=-1;
+  } else if (!Bt(kbd.down_bitmap2,key)) {
+    candidate=key;
+    for (i=0;i<8;i++)
+      if (kbd.down_bitmap2[i]) candidate=-1;
+  }
+  return tap;
+}
+
 U0 KbdHndlr()
 {
   static U8 last_raw_byte=0;
   U8  raw_byte;
+  I64 flags;
   FifoU8Rem(kbd.fifo2,&raw_byte);
   KbdBuildSC(raw_byte,FALSE,&last_raw_byte,&kbd.scan_code);
   if (raw_byte==0xE0) {
     FifoU8Rem(kbd.fifo2,&raw_byte);
     KbdBuildSC(raw_byte,FALSE,&last_raw_byte,&kbd.scan_code);
   }
+  flags=KbdGuiTap(kbd.scan_code);
+  if (Bt(kbd.down_bitmap2,0xDB) || Bt(kbd.down_bitmap2,0xDC))
+    flags|=SCF_GUI_HELD;
   if (Btr(&kbd.scan_code,SCf_NEW_KEY)) {
     kbd.new_key_timestamp=kbd.timestamp;
     Btr(&kbd.scan_code,32+SCf_NEW_KEY);
     if (boot_screen[0] && !(kbd.scan_code&SCF_KEY_UP))
       BootReveal; //Consume the press so Space and Enter cannot launch desktop actions.
     else
-      FifoI64Ins(kbd.scan_code_fifo,kbd.scan_code);
+      FifoI64Ins(kbd.scan_code_fifo,kbd.scan_code|flags);
     kbd.cnt++;
     if (!(kbd.scan_code&SCF_KEY_UP)) {
       kbd.last_down_scan_code=kbd.scan_code;
@@ -405,6 +426,7 @@ I64 KbdMsgsQue()
   CTask *task_focus;
   if (task_focus=sys_focus_task) {
     while (FifoI64Rem(kbd.scan_code_fifo,&arg2)) {
+      arg2&=~(SCF_GUI_TAP|SCF_GUI_HELD);
       arg1=ScanCode2Char(arg2);
       if (arg2 & SCF_KEY_UP) {
 	TaskMsg(task_focus,0,MSG_KEY_UP,arg1,arg2,0);

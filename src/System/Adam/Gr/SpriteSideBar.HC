@@ -68,7 +68,7 @@ U0 SpriteSideBarTask2(CTask *grand_parent)
     pu_task=grand_parent->popup_task;
     if (TaskValidate(pu_task)) {
       w=parent->win_right-parent->win_left;
-      WinHorz(pu_task->win_right+2,pu_task->win_right+2+w,parent);
+      WinHorz(pu_task->win_right+2+wf_rgt,pu_task->win_right+2+wf_rgt+w,parent);
       h=parent->win_bottom-parent->win_top;
       WinVert(pu_task->win_top,pu_task->win_top+h,parent);
     }

@@ -34,6 +34,7 @@ U0 GrSetUpTables()
 
 #help_index "Graphics/Scrn;Windows"
 
+I64 wf_rgt=1;	//Columns of frame right of the text: 2 are the scroll bar's
 I64 wf_top=0,wf_bot=0;	//CalicOS: rows of window frame above and below (src/System/Adam/WinMgr.HC)
 
 //The part of the screen that the taskbar (Desktop/Classic.HC) leaves free. Everything that places
@@ -78,8 +79,8 @@ U0 WinZBufFill(CTask *task)
       l=task->win_left-1;
     else
       l=0;
-    if (task->win_right+1<TEXT_COLS)
-      r=task->win_right+1;
+    if (task->win_right+wf_rgt<TEXT_COLS)
+      r=task->win_right+wf_rgt;
     else
       r=TEXT_COLS-1;
   } else {

@@ -1205,8 +1205,8 @@ rc_skip:
 	if (left<WinAreaLeft+1)
 	  left=WinAreaLeft+1;
 	i=left+MaxI64(doc->max_x-doc->min_x,28);	//Room for the title and the menu row
-	if (i>WinAreaRight-1)
-	  i=WinAreaRight-1;
+	if (i>WinAreaRight-wf_rgt)
+	  i=WinAreaRight-wf_rgt;
 	WinHorz(left,i,win_task);
 	i=(doc->max_y-doc->min_y)*(tall+1)+tall;
 	if (WinFramed(win_task)) {//Stay where WinFrameDraw allows it, or it moves the window

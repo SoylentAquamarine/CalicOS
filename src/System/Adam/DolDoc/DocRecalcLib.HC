@@ -265,9 +265,9 @@ U0 DocPopUpPlace(CDoc *doc,CTask *task,I64 w,I64 h,I64 *_left,I64 *_top)
   I64 l,t;
   if (doc->flags&DOCF_PLACED || !WinFramed(task) || !TaskValidate(p) || p->popup_task!=task)
     return;
-  w=MinI64(w,WinAreaRight-WinAreaLeft-2);	//DocRecalc cuts it off there too, else it's never in its place
+  w=MinI64(w,WinAreaRight-WinAreaLeft-1-wf_rgt);	//DocRecalc cuts it off there too, else it's never in its place
   h=MinI64(h,WinAreaBot-wf_bot-wf_top-WinAreaTop);
-  l=ClampI64((p->win_left+p->win_right-w)/2,WinAreaLeft+1,MaxI64(WinAreaLeft+1,WinAreaRight-1-w));
+  l=ClampI64((p->win_left+p->win_right-w)/2,WinAreaLeft+1,MaxI64(WinAreaLeft+1,WinAreaRight-wf_rgt-w));
   t=ClampI64((p->win_top+p->win_bottom-h)/2,WinAreaTop+wf_top,MaxI64(WinAreaTop+wf_top,WinAreaBot-wf_bot-h));
   if (l==task->win_left && t==task->win_top && task->win_right==l+w && task->win_bottom==t+h)
     doc->flags|=DOCF_PLACED;

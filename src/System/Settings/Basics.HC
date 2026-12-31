@@ -5,12 +5,14 @@
 
 //================================ Mouse
 
-I64 set_ms_speed,set_ms_dbl;
+I64 set_ms_speed,set_ms_dbl,set_scroll;
 
 U0 SetMouseUse()
 {
   set_ms_speed=SetNum("mouse_speed",10,1,25);	//Tenths. 10 is normal.
   set_ms_dbl=SetNum("double_click",350,150,1500);	//Thousandths of a second
+  set_scroll=SetNum("scroll_bar",2,1,3);	//Columns of 8 pixels
+  WFScrollSet(set_scroll);
   ms_hard.scale.x=set_ms_speed/10.0;
   ms_hard.scale.y=set_ms_speed/10.0;
   ms_hard.prescale.x=ms_hard.pos.x/ms_hard.scale.x/ms_grid.x_speed;	//Keep the pointer in place
@@ -36,11 +38,12 @@ U0 SetMouseOpen(I64)
   CDoc *doc;
   I64 choice;
   do {
-    doc=SetMenu("Mouse","Pointer speed      %d (normal is 10)\nDouble-click time  %5.2f s\n",
-	  set_ms_speed,set_ms_dbl/1000.0);
+    doc=SetMenu("Mouse","Pointer speed      %d (normal is 10)\nDouble-click time  %5.2f s\n"
+	  "Scroll bars        %z\n",set_ms_speed,set_ms_dbl/1000.0,set_scroll-1,"narrow\0normal\0wide\0");
     DocPrint(doc,"$$MU,\"Faster pointer\",LE=1$$\n$$MU,\"Slower pointer\",LE=2$$\n"
 	  "$$MU,\"More time for a double-click\",LE=3$$\n"
-	  "$$MU,\"Less time for a double-click\",LE=4$$\n$$MU,\"Normal settings\",LE=5$$\n");
+	  "$$MU,\"Less time for a double-click\",LE=4$$\n$$MU,\"Wider scroll bars\",LE=6$$\n"
+	  "$$MU,\"Narrower scroll bars\",LE=7$$\n$$MU,\"Normal settings\",LE=5$$\n");
     choice=SetMenuRun(doc);
     switch (choice) {
       case 1: SetNumPut("mouse_speed",MinI64(25,set_ms_speed+1)); break;
@@ -50,7 +53,10 @@ U0 SetMouseOpen(I64)
       case 5:
 	SetNumPut("mouse_speed",10);
 	SetNumPut("double_click",350);
+	SetNumPut("scroll_bar",2);
 	break;
+      case 6: SetNumPut("scroll_bar",MinI64(3,set_scroll+1)); break;
+      case 7: SetNumPut("scroll_bar",MaxI64(1,set_scroll-1)); break;
     }
     SetMouseUse;
   } while (choice);
