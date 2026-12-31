@@ -51,12 +51,17 @@ Everyone can read this file. No passwords, keys, or private things.
 - **When:** nothing that runs now is stopped for it. After logging, before the rest of the core. So note 47 has this one exception. *Suggested:* the SSH client can begin now as a side job, on its own branch
 - **The short way first,** because it needs no TLS and no accounts:
    1. The SSH client in Calico C. Most of the encryption is there in our server. It checks who it talks to, and is attacked like the server
-   2. A small script on the ThinkStation or the laptop, which holds the API key, calls Claude and logs what was asked and spent. The CalicOS machine's SSH key may start only this script. The key never reaches CalicOS
+   2. A small script on the ThinkStation or the laptop, which holds the API key, calls Claude and logs what was asked and spent. The CalicOS machine's SSH key may start only this script. *Changed at 15:31, see the API key below*
    3. `Claude("...")` at the prompt and as a function for programs
    4. Jobs: you hand one over by SSH, it is worked on there, and the answer comes back as a file. First only reading: logs, reports, trying things out. Changes on that machine come later, each with a yes or within a folder made for it
    5. A tab with Claude Code itself, once the terminal can show it
 - Directly, without another computer in between, waits for TLS (16)
-- **Before the first call Steve decides:** which API key, and a limit for each day in dollars. The API is billed apart from his subscription. Prepare everything up to there with a pretend answer, so that nothing waits for him. Never look for a key in his other projects
+- **The API key is typed into CalicOS** (15:31): "I would be able to just go into CalicOS and type in my API key, and then it would store that securely, and then it would take off and start using it." He knows that until the drive is encrypted (0.2) someone who has the drive can read it: "That's fine. We just need to make sure that doesn't get into the main build."
+   - A page in the Control Panel: the key is typed or pasted, shown as dots, with Test and Remove. The page says plainly that it isn't encrypted on the drive yet
+   - It is kept in one file of its own on that machine, hidden, readable by the system and not by programs in ring 3. Never shown whole again, never in a log, a crash report, the hardware report or `C:/Backups`
+   - Without TLS it goes only through the SSH connection to the script, which uses it for that call and doesn't keep or log it
+   - **Never in a build, an image, an update or the repository.** The file's name is in `.gitignore`, images are made from the source and never from a machine's disk, and the check before an upload (VERSIONS.md) looks for the file and for anything shaped like an API key, in the image and in every commit. The test that proves it: put a false key in, build, and see that the check stops it
+- **Before the first call Steve decides:** a key of its own just for CalicOS, so that it can be cancelled alone, and a limit for each day in dollars. The API is billed apart from his subscription. Prepare everything up to there with a pretend answer, so that nothing waits for him. Never look for a key in his other projects
 - *An honest word from the planning chat:* this doesn't give more tokens, and the narrow place today is the builds. What it gives is work done on the machine itself. Measure whether it helps
 
 **48. The changed start-up loader: Steve says yes.** *Steve, 31 Dec 15:07.* He was asked: is it okay to install the changed loader, for the new places in the root of C, once it passes its tests, on one machine first? He knows that a machine whose loader fails has to be started from the thumb drive. "Yes, please."
