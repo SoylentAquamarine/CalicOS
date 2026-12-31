@@ -17,6 +17,7 @@ class CR3Win
   U8	*prog;		//Its name
   CCmpNote *notes;	//What it asks for, and why
   U8	hash[72];	//Of all its sources
+  I64	gen;
   I64	allow,noes;	//What it may do, a bit for each. How often the person said no
   U8	*parts;		//Its source's folder, to read from, if the program has it for itself; or NULL
   I64	menus,pushed;
@@ -803,6 +804,7 @@ public I64 R3App(U8 *src)
     w->prog=R3ProgName(src);
     w->notes=notes;
     R3Hash(w,src);
+    w->gen=r3_allow_gen;
     w->nums=R3NumsFile(src);
     w->files=R3FilesDir(src);
     w->parts=R3PartsDir(src);

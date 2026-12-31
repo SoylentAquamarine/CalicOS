@@ -192,7 +192,7 @@ Order:
 2. [x] The lines in the source, and the checksum over all included files (31 December 2026). `#needs network "to fetch the forecast"`; the network is the only thing there is to ask for so far
 3. [x] The window, and the list of answers in `C:/etc/allowed.txt`. Not yet: the dimmed screen behind the window
 4. [ ] The two levels and passwords, with accounts (13). Until then whoever sits at the machine answers
-5. [ ] The page in the Control Panel
+5. [x] The page in the Control Panel: Settings > Programs. Taking a yes back also counts for programs that are running. Who said yes comes with accounts
 6. [ ] Attack it: a false window, a changed file, a program that asks a hundred times (after three times no, it isn't asked again until it is started anew)
 
 ## Part 2: Accounts
