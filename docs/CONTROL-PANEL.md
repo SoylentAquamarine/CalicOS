@@ -68,6 +68,15 @@ An applet appears only when the part behind it works.
 
 A first version exists. To add: Programs and Games filled from their folders, Documents, Control Panel, Find, Help, Run, the user's name, Lock, Log out, Shut down. Right-click the taskbar for its own settings.
 
+**The speaker beside the clock** (Steve, 30 December 2026: "Only if the sound is enabled"). Not built yet.
+
+- A small speaker to the left of the clock, with more waves when it is louder. `SoundPic` in `SoundWin.HC` already draws one, too large for here
+- **It is there only when CalicOS has a working sound card** (`sound_dev`) and sound is switched on. Otherwise no icon and no gap: the clock's neighbours close up
+- Click: a small upright slider above it, with Mute below. Letting go gives a short tone, so people hear how loud it is. A click elsewhere or Esc closes it. The mouse wheel over the icon works too
+- Double-click opens the Sound page. It is the same volume as there, saved the same way
+- **Muted is not the same as switched off:** muted shows the speaker crossed out, so that it can be clicked again. Mute needs to be new: today's `Mute` stops only the beeps of old programs. It must silence everything and keep the volume for later
+- Its pictures use the theme's colors, and stay clear on all 22
+
 **The taskbar on any side** (asked by Steve, 30 December 2026). Today it is fixed at the bottom. Drag an empty part of it to the top, left or right, and it stays there after a restart. Off to the side it is wider than high: buttons under each other, Start on top, clock at the bottom. The Start menu opens away from the edge. Full-size windows, icons and pop-ups use the space that is left, so **one function should give that space** and nothing may work it out for itself. It can be locked, so nobody moves it by accident.
 
 ## Where settings are stored
