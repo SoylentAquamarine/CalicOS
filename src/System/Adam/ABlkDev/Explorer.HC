@@ -614,6 +614,7 @@ U0 ExDropped(CExplorer *w)
   if (FMWriteCheck(dir)) {
     doc=DocNew;
     StrCpy(doc->filename.name,"Drop");
+    doc->flags|=DOCF_ESC_CANCELS;
     DocPrint(doc,"%$$Q\nto %$$Q\n\n",StrLastOcc(src,"/")+1,dir);
     if (w->writable)
       DocPrint(doc,"  $$BT,\"MOVE HERE\",LE=1,RE=1$$\n\n\n");
