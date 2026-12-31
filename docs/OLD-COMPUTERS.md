@@ -1,10 +1,10 @@
-# Old computers as modules: Atari 800, Commodore 64, Commodore 128
+# Old computers as modules
 
 Steve, 30 December 2026: each old computer is a subsystem that can be switched on, in a Modules part of the Control Panel. He is making images of all his Atari 800XL disks and wants the files on them to be ordinary files in his documents. Not built yet.
 
 ## Control Panel > Modules
 
-- [ ] One list with a switch for each: **Atari 800**, **Commodore 64**, **Commodore 128**, later the Atari 2600 and others. Off means not loaded at all, as in [Start simple, switch things on](../ROADMAP.md#start-simple-switch-things-on). Off on a new system
+- [ ] One list with a switch for each: **Atari 800**, **Commodore 64**, **Commodore 128**, then the [others](#part-3-the-other-ones-people-miss). Off means not loaded at all, as in [Start simple, switch things on](../ROADMAP.md#start-simple-switch-things-on). Off on a new system
 - [ ] Each has **two switches: Disks and files, and The computer itself.** The files need no emulator and no system software from the old maker, so they can be ready much sooner
 
 ## Part 1: disks and files
@@ -52,6 +52,28 @@ Some disks have no files at all: many games start straight from the disk. Those 
 - **Atari: write it ourselves** from the hardware's documentation. The well-known emulators, atari800 and Altirra, are GPL 2: good to compare with, but code from them would put this module under the GPL
 - Full color first (10a)
 
+## Part 3: the other ones people miss
+
+Steve, 30 December 2026: "all of the different computers people might be nostalgic about", because many people have their own programs from then, and CalicOS is a hobby system. **"We can't get too complicated, but we can do a little bit."** So for each of them: **files first,** and the computer itself only when its processor is there already.
+
+There are only three processors behind nearly all of them:
+
+| Processor | Computers |
+|---|---|
+| **6502** | Atari 800, Commodore 64, VIC-20, Apple II, Atari 2600 |
+| **Z80** | ZX Spectrum, TRS-80 Model I, III and 4, Commodore 128 (its second one), Amstrad CPC, CP/M machines |
+| **8088** | Tandy 1000 and other early PCs. The same work as [old DOS games](../ROADMAP.md#later-steve-29-december-2026) |
+
+| Computer | Its files | The computer itself |
+|---|---|---|
+| **ZX Spectrum** (Steve) | Tapes: `.tap` and `.tzx` | **The easiest of all.** Simple picture and sound. Amstrad gave permission in 1999 to pass on the ROM with emulators, free of charge and with their notice. The rights have moved since, so check again before we ship it. *chips* has the Z80 and the whole Spectrum, under a free licence, about 4,500 lines |
+| **TRS-80** Model I, III, 4 (Steve) | `.dsk` and `.dmk`. Three different formats use the same `.dsk` ending, so look inside. TRSDOS and LDOS first | Simple: letters and blocks in black and white. The ROM is still owned: people use the one from their own |
+| **Tandy 1000** (Steve) | **Nearly free:** its disks are ordinary DOS disks (FAT12), which CalicOS reads. Only opening an image of one is missing | The largest: 8088, 16-color picture, three-voice sound, and a ROM that is still owned. With the DOS games, on the back burner |
+| VIC-20 | Same as the Commodore 64 | Small, once the C64 is there. *chips* has it |
+| Apple II, Amstrad CPC, others | When somebody asks | When somebody asks |
+
+**Make it easy to add one.** A disk or tape format is one small file with three jobs: is this mine, list the names, give me this file. Then people can write one for the computer they miss, which is what a hobby system is for.
+
 ## Order
 
 1. Atari disks and files
@@ -59,5 +81,8 @@ Some disks have no files at all: many games start straight from the disk. Those 
 3. The 6502, with the Atari 2600
 4. The Atari 800XL
 5. The Commodore 64, then the 128
+6. Files from Tandy 1000 and TRS-80 disks and Spectrum tapes: small, and can be done any time after 1
+7. The Z80, with the ZX Spectrum, then the TRS-80
+8. The Tandy 1000, with the old DOS games
 
 Number 1 needs nothing else first, not even the Modules page.
