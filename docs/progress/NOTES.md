@@ -16,6 +16,12 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**42. The Start menu lifts the cat up.** *Steve, 31 Dec 11:53, on the MacBook:* the cat sits on the taskbar above the Start button. He clicks Start, the menu opens, and the cat is hidden behind it. "It doesn't identify with that layer. It would be more fun if it picked the cat up in the air and the cat was on top of the start bar."
+- **The menu lifts it:** when the Start menu opens where the cat is, the cat goes up with it and sits on the menu's top edge. When the menu closes, it falls back to the taskbar, as it does when a window goes away
+- *Read in the source:* `CDTopDraw` in `Classic.HC` draws the cat first and the menu over it, and `Cat.HC` only knows windows as places to stand on (`CatPlace`). So the open menu becomes one more place, and the cat is drawn after it. The submenus too, if that is easy
+- The menu opens at once, so *suggested:* let the cat travel up quickly, in about a quarter of a second, with its climbing or falling picture
+- It never covers the words in the menu, and clicks work as always. With the taskbar at the top, where the menu opens downward, it just steps aside. The same for the calendar and the other small panels at the clock
+
 **41. Your own cats.** *Steve, 31 Dec 11:48:* "I don't want to change much about it. The control panel applet for the cat: I want to be able to configure the number of cats, and what they look like. So that people can tune them to their own cats." With the new Control Panel (16b), its own page: Desktop cats.
 - **How the cat behaves stays as it is.** He loves it: the chase, the climbing, the tail, the sleeping with its z's
 - **How many:** from none to a few. *Suggested:* up to 5, so that a slow machine keeps up. Measure it
