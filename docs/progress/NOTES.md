@@ -26,6 +26,19 @@ Everyone can read this file. No passwords, keys, or private things.
 - **Also waiting, as "everything else":** the system in memory and video memory as a disk (note 44), more cats and new cat tricks (41, 46), the database window, more small programs, the music player, games, Atari and chat. Nothing that works is taken out, and what is half done is finished or left so that it does no harm
 - Nothing is dropped. When the core works, ask him what comes first
 
+**53. Side jobs while you wait. A standing rule.** *Steve, 31 Dec 15:20:* "Make it so that it is a little bit more productive, but it doesn't step on its own toes." Your log says that much of the lost time is waiting for builds.
+- **While a build or a test runs, have a side job going.** You choose it, without asking Steve
+- **Two at most** beside the main work. Fewer when the ThinkStation gets slow or the quota runs low: the main work goes first, always. A side job can go to Codex
+- **Not on its own toes:**
+   - only the core (note 47), and only files that the main work and the other side job don't touch. When in doubt, it waits
+   - its own branch and its own work folder. Its own disk images, ports and names for test machines
+   - one full build at a time, and never two that write to the same folder
+   - the HP and the MacBook belong to the main work. A side job uses QEMU
+   - it goes into `main` one at a time, with its own tests passed on what is really merged, and not while a build of `main` is being tested
+- **First what finds faults early or was left behind.** *Suggestions:* the records of note 52 (change log, known problems, security tests, hardware), the clean stick image and its checks (note 51), VirtualBox tests, tests for what has none, the logging design, help pages that no longer fit, the eject fault (note 49)
+- **Finish one before the next.** No heap of half-done branches. What doesn't work after a fair try is written down and dropped
+- Write in the log what you chose, why, and whether it saved time or cost some. If it costs more than it brings, do less of it
+
 **48. The changed start-up loader: Steve says yes.** *Steve, 31 Dec 15:07.* He was asked: is it okay to install the changed loader, for the new places in the root of C, once it passes its tests, on one machine first? He knows that a machine whose loader fails has to be started from the thumb drive. "Yes, please."
 - **What the yes covers:** the loader that knows `Boot` (d93d313 and what follows from it), when all its tests have passed on the exact build that goes out. First one machine, *suggested the HP, because it has the watchdog.* The other one only after the first has started with it several times, from off too, and with both systems
 - **Before it:** keep a copy of the loader that works now, on the disk and on the ThinkStation, and make sure that a stick is ready that starts that machine
