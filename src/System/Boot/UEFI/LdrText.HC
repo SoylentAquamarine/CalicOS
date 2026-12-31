@@ -96,13 +96,18 @@ U0 LdrTextMode()
   (*out->ClearScreen)(out);
 }
 
-U64i LdrMenu()
-{//Returns 1 to 5. Enter or five seconds without a key: 1.
+CHAR16 *LdrMenuWords()
+{
+  return L"\nCalicOS (UEFI)\n\n  1. Start CalicOS\n  2. Command line, for experts\n  3. Safe mode, if CalicOS doesn't start\n  4. Safe mode, simple screen\n  5. Simple screen, if the picture is wrong\n\nSelection (Enter = 1, 1 in 5 s): ";
+}
+
+U64i LdrMenuText()
+{//The menu as text, for a screen LdrMenu can't draw on. Returns 1 to 5.
   CLdr *l=LDR;
   CEfiTextIn *in=l->st->ConIn;
   CEfiInputKey key;
   U64i t;
-  LdrPuts(L"\nCalicOS (UEFI)\n\n  1. Standard desktop\n  2. Command line\n  3. Safe mode\n  4. Safe mode, plain 640x480 screen\n  5. Standard desktop, 640x480 screen\n\nSelection (Enter = 1, 1 in 5 s): ");
+  LdrPuts(LdrMenuWords);
   for (t=0;t<500;t++) {
     if (!(*in->ReadKeyStroke)(in,&key)) {
       if ('1'<=key.UnicodeChar && key.UnicodeChar<='5')

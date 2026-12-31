@@ -57,6 +57,8 @@ I64 EfiWrite(CAOT *a,U8 *output,U8 *entry)
   // byte, and firmware adds the difference to all 8 bytes in one go.
   for (f=a->abss;f;f=f->next) {
     site=f->rip;
+    if (f->type!=AAT_ADD_U64)
+      PrintErr("An address of less than 64 bits at %08X: a switch makes a table of them\n",site);
     if (f->type!=AAT_ADD_U64 || site<0 || site+8>last || site+8>bss)
       return 1;
     target=*(a->buf+site)(I64 *);

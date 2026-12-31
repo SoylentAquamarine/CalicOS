@@ -19,6 +19,7 @@
 #include "::/System/Boot/UEFI/LdrFiles.HC"
 #include "::/System/Boot/UEFI/LdrVideo.HC"
 #include "::/System/Boot/UEFI/LdrSplash.HC"
+#include "::/System/Boot/UEFI/LdrMenu.HC"
 #include "::/System/Boot/UEFI/LdrVars.HC"
 #include "::/System/Boot/UEFI/LdrKernel.HC"
 #include "::/System/Boot/UEFI/LdrMap.HC"
@@ -45,6 +46,7 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
     l->self_lo=self->ImageBase;
     l->self_hi=l->self_lo+self->ImageSize;
   }
+  l->quiet=1; //The boot list goes in the log only
   LdrAppleClear;
   LdrBootList;
   mode=LdrMenu;
@@ -55,6 +57,11 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
       mode=3;
     else
       mode=1;
+  }
+  if (mode!=1) { //These start with the text on the screen
+    l->quiet=0;
+    l->covered=1;
+    LdrReveal;
   }
   LdrOpenRoot;
   LdrVideoRead;
