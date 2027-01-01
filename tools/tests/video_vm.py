@@ -193,7 +193,7 @@ CLOCK = """I64 ClockBack(I64 n)
 """
 
 
-DIE = """#include "::/HomeSys"
+DIE = """
 U0 DieNow()
 {
   I64 i;
@@ -229,7 +229,7 @@ def start(image, names, src):
         files = [("Home/Clock.HC", CLOCK.encode())]
         if isinstance(before, int):
             files += [(f"Home/DIE{n}.TXT", b"x") for n in range(before)]
-            files.append(("Home/HomeSys.HC", DIE.encode()))
+            files.append(("Home/HomeSys.HC", (ROOT / "src/HomeSys.HC").read_bytes() + DIE.encode()))
         elif before:
             files.append(("etc/ScrnWc.TXT", before.replace("KEY", key).encode() + b"\n"))
         g = guest(image, "640x480", src, files, args=("-smp", str(cores)), name="start-" + name)
@@ -244,7 +244,7 @@ def start(image, names, src):
             clock = plain(g.do('"hpet %d;",cnts.HPET_freq;cnts.HPET_freq=0;"back %d;",ClockBack(300000);', 100)).strip()
             fine = int(got[1]) == on and (int(got[3]) > 0) == bool(on) and ("40100070406" in got[2]) == bool(on)
             fine = fine and file == after.replace("KEY", key) and "back 0;" in clock and not left
-            print("ok  " if fine else "FAIL", f"{name}: {got[0]} file '{file}'; clock {clock}", flush=True)
+            print("ok  " if fine else "FAIL", f"{name}: {got[0]} file '{file}'; clock {clock}; starts left {left}", flush=True)
             bad += not fine
             g.shot("desktop")
         finally:
