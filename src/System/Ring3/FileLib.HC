@@ -82,6 +82,30 @@ Bool Silent(Bool val=ON)
   no_warn val;
   return OFF;
 }
+//More sources while the program runs. A line #needs parts "Players" "why" names the folder: see Parts.HC
+U8 *PartNames(U8 *dir)
+{//The sources in such a folder, one a line, without .HC. Free it
+  CR3File io;
+  MemSet(&io,0,sizeof(CR3File));
+  io.size=0x10000;
+  io.buf=CAlloc(io.size);
+  if (R3Sys(R3S_PART,R3P_LIST,dir,&io)<0) *io.buf=0;
+  return io.buf;
+}
+Bool PartLoad(U8 *name)
+{//"Players/Easy": compile it and run its statements. It knows the program's names. FALSE if it can't be used
+  I64 (*start)(),res=R3Sys(R3S_PART,R3P_LOAD,name);
+  if (res>-0x1000) return FALSE;	//A program's addresses lie far below 0
+  start=res;
+  (*start)();
+  return TRUE;
+}
+U8 *PartFun(U8 *name)
+{//The address of a function of the last one, or NULL. Each can have its own with the same name
+  I64 res=R3Sys(R3S_PART,R3P_FUN,name);
+  if (res>-0x1000) return NULL;
+  return res;
+}
 U8 *FileNames(U8 *dir="")
 {//The names in a folder of its own, one a line, a / behind a folder's. Free it
   CR3File io;

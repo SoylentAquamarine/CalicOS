@@ -47,7 +47,7 @@ switch (sys_boot_blk) {
       PutExcept;
     //The task manager. Ring 3 itself is in the kernel (Kernel/Ring3.HC).
     try
-      Adam("#include \"::/System/Ring3/TaskMgr\";#include \"::/System/Ring3/Make\";#include \"::/System/Ring3/Host\";");
+      Adam("#include \"::/System/Ring3/TaskMgr\";#include \"::/System/Ring3/Make\";#include \"::/System/Ring3/Host\";#include \"::/System/Ring3/Stream\";");
     catch
       PutExcept;
     //USB hot-plug: a stick plugged in gets a drive letter, one pulled out loses it.

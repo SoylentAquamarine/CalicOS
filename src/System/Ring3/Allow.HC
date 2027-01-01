@@ -181,6 +181,7 @@ Bool R3May(CR3Proc *p,CCmpNote *n)
   CR3Win *w=p->win;
   I64 res;
   if (!n) return FALSE;			//Its source doesn't say so
+  if (w->strange) return FALSE;		//It runs a source from elsewhere: see Parts.HC. Not even what is always allowed
   if (n->okay) return TRUE;
   if (n->no) return FALSE;
   if (!R3AllowGet(w,n->name)) {
@@ -193,7 +194,7 @@ Bool R3May(CR3Proc *p,CCmpNote *n)
     }
     if (res==2) R3AllowPut(w,n->name);
   }
-  n->okay=TRUE;
+  n->okay=w->held=TRUE;
   return TRUE;
 }
 

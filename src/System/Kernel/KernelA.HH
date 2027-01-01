@@ -4050,6 +4050,8 @@ public class CInsReg
 #define R3W_ASKPOP	23	//R3W_ASK in a small window of its own; with the question
 #define R3W_FNAME	22	//A file's name: the one offered, to R3_ASK_MAX bytes of the program's
 #define R3W_THEME	16	//The theme's colors, TH_NUM of 32 bits, to a place of the program's
+#define R3W_ASKNUM	27	//R3W_ASKPOP, but one line: Enter ends it
+#define R3W_VIEW	26	//The person reads the window's text until Esc
 #define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
 #define R3S_TIME	0x1009	//The system's jiffies
 #define R3S_PICK	0x1008	//(header,lines,length of the lines): the number of the one chosen, or below 0
@@ -4065,6 +4067,21 @@ public class CInsReg
 #define R3N_MAX		8	//Connections of one program
 #define R3S_LINE	0x100C	//(0): compile and load the next line. Where it starts, or 0 at the end. (1): its answer's type
 #define R3_EACCES	-13	//Not allowed
+//0x100D belongs to the logs
+#define R3S_PART	0x100E	//(what,name,CR3File *): more sources, from folders that "#needs parts" names. Ring3/Parts.HC
+#define R3P_LIST	0	//Their names in a folder, without .HC, one a line; to buf, size bytes
+#define R3P_LOAD	1	//Compile one and put it behind the program: where its statements start, 0 if it's no use
+#define R3P_FUN		2	//Where a function or variable of the last one is, or 0
+#define R3_PARTS_MAX	64	//In one run
+#define R3S_SOUND	0x100F	//(what,a,b): its one sound stream. Ring3/Stream.HC
+#define R3O_OPEN	0	//(frames that fit)
+#define R3O_PUT		1	//(samples,frames): how many fitted
+#define R3O_STATE	2	//(CR3Sound *)
+#define R3O_FLUSH	3
+#define R3O_PAUSE	4	//(on)
+#define R3O_LAST	5	//(on): running empty is the end, not a gap
+#define R3O_VOL		6	//(0-256)
+#define R3O_CLOSE	7
 #define R3S_FILE	0x100A	//(what,name,CR3File *): the files in the program's own folder
 #define R3F_FIND	0	//TRUE or FALSE, and its size, date and attributes
 #define R3F_READ	1	//At most size bytes to buf; gives how many
@@ -4116,6 +4133,12 @@ public class CR3Net	//R3S_NET
 {
   U8	*buf;
   I64	size,ms,num,port;
+};
+
+public class CR3Sound	//R3S_SOUND
+{
+  I64	in,out,size,gaps;	//Frames, see CSoundStream
+  Bool	here,card,pad[6];	//here: it still has its place in the mixer
 };
 
 public class CR3File	//R3S_FILE

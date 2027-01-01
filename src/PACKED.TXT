@@ -387,6 +387,7 @@ System/Adam/Gr/GrScrn.HC
 System/Adam/Gr/GrSpritePlot.HC
 System/Adam/Gr/GrTextBase.HC
 System/Adam/Gr/MakeGr.HC
+System/Adam/Gr/ProgressBars.HC
 System/Adam/Gr/ScrnCast.HC
 System/Adam/Gr/SpriteBitMap.HC
 System/Adam/Gr/SpriteCode.HC
