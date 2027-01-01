@@ -42,15 +42,18 @@ public I64 NetFetch(U8 *name,U8 *path="/",I64 port=80,I64 most=20000)
     return -1;
   }
   ask=MStrPrint("GET %s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n",path,name);
-  TCPSend(c,ask,StrLen(ask));
-  Free(ask);
   buf=MAlloc(4096);
-  while (res<most && (n=TCPRecv(c,buf,4096))>0) {
-    NetShow(buf,n);
-    res+=n;
-  }
-  if (n<0)
-    "\n%s\n",TCPError(c);
+  try {
+    TCPSend(c,ask,StrLen(ask));
+    while (res<most && (n=TCPRecv(c,buf,4096))>0) {
+      NetShow(buf,n);
+      res+=n;
+    }
+    if (n<0)
+      "\n%s\n",TCPError(c);
+  } catch				//Ctrl-Alt-C. It goes on to whoever called us
+    TCPClose(c);
+  Free(ask);
   Free(buf);
   TCPClose(c);
   return res;

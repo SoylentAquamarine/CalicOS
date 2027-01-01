@@ -18,7 +18,8 @@ from tools.qtype import key  # noqa: E402
 from tools.tests import slot_vm as sv  # noqa: E402
 
 HOOK = b"    //USB hot-plug"
-FILES = ["System/StartUp/NetBoot.HC"] + [f"System/Network/{n}.HC" for n in ("Net", "NetTCP", "NetCmd")] + [f"System/Network/Ssh/{n}.HC" for n in
+FILES = ["System/StartUp/NetBoot.HC"] + [f"System/Network/{n}.HC" for n in
+                                         ("Net", "NetCfg", "NetTCP", "NetCmd", "Fw", "NetTime", "NetText")] + [f"System/Network/Ssh/{n}.HC" for n in
                                          ("SshPkt", "Ssh", "SshTerm", "SshOut", "MakeSshOut")]
 TASKS = r'''
 U8 *rb=NULL;
