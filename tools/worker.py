@@ -223,6 +223,15 @@ class Server:
             self.ended(folder, job, how)
         return c.sendall(b"OK\n")
 
+    def says(self, c, name, text):
+        """It asks for no jobs, and why: a pause isn't a hang. Forgotten as soon as it asks again"""
+        text = "".join(x for x in text if " " <= x <= "~")[:120].removeprefix("Waiting: ")
+        mark = HOME / f"says-{name}"
+        if not mark.exists() or load_says(name)[0] != text:
+            write(mark, json.dumps([text, time.time()]))
+            self.say(f"{name}: {text}")
+        return c.sendall(b"OK\n")
+
     def answer(self, c, ip):
         with c:
             c.settimeout(30)
@@ -247,7 +256,10 @@ class Server:
                 with self.lock:
                     self.seen[name] = time.time()
                     (HOME / f"seen-{name}").touch()
-                    if word == "NEXT":
+                    if word == "SAYS":
+                        self.says(c, name, " ".join(rest[1:]))
+                    elif word == "NEXT":
+                        (HOME / f"says-{name}").unlink(missing_ok=True)
                         self.next(c, name, rest[0], rest[1] == "1", rest[2])
                     elif word == "DONE":
                         self.done(c, lambda n: data.pop(0), name, number, ms, out, note, build, " ".join(rest[5:]))
@@ -258,6 +270,14 @@ class Server:
         while True:
             c, (ip, _) = self.ear.accept()
             threading.Thread(target=self.answer, args=(c, ip), daemon=True).start()
+
+
+def load_says(name):
+    """What it said about its pause, and since when"""
+    try:
+        return json.loads((HOME / f"says-{name}").read_text())
+    except FileNotFoundError:
+        return None, 0
 
 
 def row(job):
@@ -319,7 +339,9 @@ def main():
         for name, c in computers().items():
             seen = HOME / f"seen-{name}"
             ago = f"{time.time() - seen.stat().st_mtime:.0f} s ago" if seen.exists() else "never"
-            print(f"{name}: {c['host']} {c['ip']}, heard {ago}{', held' if (HOME / f'hold-{name}').exists() else ''}")
+            text, since = load_says(name)
+            pause = f"{text}, paused since {time.strftime('%H:%M', time.localtime(since))}, " if text else ""
+            print(f"{name}: {c['host']} {c['ip']}, {pause}heard {ago}{', held' if (HOME / f'hold-{name}').exists() else ''}")
         for _, folder in jobs()[-a.n:]:
             print(row(load(folder)))
     elif a.what == "show":

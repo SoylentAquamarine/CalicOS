@@ -19,7 +19,7 @@ $FG,2$on$FG$                        or off
 
 $FG,5$When it runs something$FG$
 
-Not while somebody uses the keyboard or the mouse, and for three minutes after that. Not during an update or the trial of a new version. Each program has a time limit. Switching the worker off ends the running one at once.
+Not while somebody uses the keyboard or the mouse, and for three minutes after that. Not during an update or the trial of a new version. The other computer is told why, and since when. Each program has a time limit. Switching the worker off ends the running one at once.
 
 It calls only the address in the file, and nobody can call it. A program is refused if it isn't signed with the key, if it is for another computer, or if it was sent before.
 

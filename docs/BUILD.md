@@ -153,6 +153,8 @@ python3 -B tools/tests/worker_jobs.py random      # random programs without end
 - The key pair is made by the first `setup` and used for nothing else. An image has neither address nor key.
 - The address is where the ThinkStation was at `setup`. If the router gives it another one, change `Worker.TXT`.
 
+A computer that is in use, switched off or stopped after three crashes says so once: `list` then shows the reason and "paused since HH:MM". That is no hang.
+
 `python3 -B tools/tests/worker_vm.py IMAGE [--inject]` tests all of it in QEMU, in about ten minutes.
 
 ## SSH keys

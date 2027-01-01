@@ -13,6 +13,7 @@ import argparse
 import fcntl
 import os
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -115,6 +116,20 @@ class Tests:
 
     def add(self, text, **more):
         return worker.add([("Run.HC", text.encode())], limit=more.pop("limit", 20), harmless=more.pop("harmless", True), **more)
+
+    def told(self, want):
+        """What the server knows about a pause, and that list shows it"""
+        end = time.time() + 15
+        while want not in (worker.load_says("vm")[0] or "") and time.time() < end:
+            time.sleep(.5)
+        r = subprocess.run([sys.executable, "-B", ROOT / "tools/worker.py", "list"], capture_output=True, text=True,
+                           env={**os.environ, "WORKER_DIR": str(worker.HOME)}).stdout.split("\n")[0]
+        self.say(f"{want}, paused since " in r, f"the server was told: {want}", r)
+
+    def quiet(self, what):
+        """No packet of a connection is still tried after its firewall rule went"""
+        n = self.g.num('StrMatch("Not let out: protocol 6",SysLogTxt)!=NULL')
+        self.say(n == 0, f"{what}: no packet was refused on its way to the server", n)
 
     def names(self):
         return self.g.ask('CTask *wvk=adam_task;rb=StrNew("");do {rb=MStrPrint("%s%s\\n",rb,wvk->task_name);wvk=wvk->next_task;} while (wvk!=adam_task);')
@@ -231,6 +246,7 @@ class Tests:
         n, calls = self.add('"later\\n";\n'), self.server.calls
         time.sleep(20)
         self.say(self.server.calls == calls and self.rep().startswith("on 0 set 1 task 0"), "off: nothing is asked for", self.rep())
+        self.told("Switched off")
         self.g.key("shift")
         self.g.ask("WkSwitch(ON);")
         time.sleep(7)
@@ -244,6 +260,7 @@ class Tests:
         time.sleep(20)
         r = self.rep()
         self.say("somebody uses" in r and worker.load(worker.HOME / "jobs" / str(n))["state"] == "waiting", "a key was pressed: no new job", r)
+        self.told("somebody uses this computer")
         lock = open(FOLDER / "locks/box-vm.lock", "a")
         fcntl.flock(lock, fcntl.LOCK_EX)
         self.g.ask("wk.used_at=-1000000;")
@@ -251,6 +268,8 @@ class Tests:
         self.say(worker.load(worker.HOME / "jobs" / str(n))["state"] == "waiting", "somebody else has the computer: no job", self.rep())
         lock.close()
         self.check(n, "ok", "after")
+        self.say(not worker.load_says("vm")[0], "and the pause is forgotten when it asks again")
+        self.quiet("after all this")
         lock = open(FOLDER / "locks/box-vm.lock", "a")
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         self.say(True, "the lock is free after the job")
@@ -323,6 +342,7 @@ class Tests:
         time.sleep(20)
         r = self.rep()
         self.say("Several jobs in a row" in r and worker.load(worker.HOME / "jobs" / str(good))["state"] == "waiting", "after three crashes it stops", r)
+        self.told("Stopped: Several jobs in a row")
         self.g.ask("WkSwitch(ON);")
         self.check(good, "ok", "good")
         n = worker.add([], kind="restart")

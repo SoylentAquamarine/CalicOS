@@ -58,6 +58,9 @@ class CWk
   I64	touch_at,touch_key,touch_x,touch_y,used_at;
   //The job
   I64	num,kind,limit,files;
+  U8	told[128];		//What the other side was told last about a pause. Empty: it is being asked
+  I64	told_at;
+  Bool	bye;			//It knows that we are off, or we tried
   Bool	harmless,armed;		//armed: we set the watchdog
   U8	file[40],how[128];
   CWkFile *f;
@@ -525,6 +528,28 @@ U0 WkCrashed()
 
 I64 wk_rule=-1;
 
+I64 wk_conn=-1;
+
+I64 WkCall(I64 ms=20000)
+{
+  wk_conn=TCPConnect(wk.host,wk.port,ms);
+  return wk_conn;
+}
+
+U0 WkHangUp()
+{//Ends the connection AND waits until that is done. The firewall's rule goes next: without it our last packets
+//are refused, and the network's task tries them again, a thousand times a second, for 20 seconds
+  CTCP *c;
+  I64 gen,t=cnts.jiffies+3*JIFFY_FREQ;
+  if (wk_conn<0) return;
+  c=&tcp_conns[wk_conn&0xFF];
+  gen=wk_conn>>8;
+  TCPClose(wk_conn);
+  wk_conn=-1;
+  while (c->gen==gen && c->state==TCPS_OPEN && cnts.jiffies<t) Sleep(10);
+  if (c->gen==gen && c->state==TCPS_OPEN) TCPBreak(c,"",TRUE);
+}
+
 U0 WkRuleAdd()
 {//Only this address and port, and only while we talk. No rule may move: see SshcRuleDel
   U8 *st=MStrPrint("allow tcp %s %d Test worker",wk.host,wk.port);
@@ -545,6 +570,10 @@ U0 WkRuleAdd()
 U0 WkRuleDel()
 {
   CFwRule *r;
+  if (wk_conn>=0) {	//Only after an error, or when the task was ended
+    TCPAbort(wk_conn);
+    wk_conn=-1;
+  }
   if (wk_rule<0) return;
   r=&fw_rules[wk_rule];
   if (wk_rule<fw.rule_num && !StrCmp(r->why,"Test worker")) {	//FwLoad may have thrown it away
@@ -588,13 +617,13 @@ Bool WkSend()
   Bool ok=FALSE;
   if (wk.num && FileFind(WK_JOB_DIR "/Note.TXT")) note=FileRead(WK_JOB_DIR "/Note.TXT",&n);
   n=MinI64(n,WK_NOTE_MAX);
-  if ((c=TCPConnect(wk.host,wk.port))>=0) {
+  if ((c=WkCall)>=0) {
     ask=MStrPrint("DONE %s %d %d %d %d %s-%s %s\n",wk.name,wk.num,wk.ms,wk.out_len,n,SetAboutVer,SetAboutRev,wk.how);
     //In an if: as a value all of it would be worked out, also after one that failed
     if (TCPSend(c,ask,StrLen(ask))==StrLen(ask) && TCPSend(c,wk.out,wk.out_len)==wk.out_len &&
 	  (!n || TCPSend(c,note,n)==n) && WkLine(c,st,16) && !StrCmp(st,"OK")) ok=TRUE;
     Free(ask);
-    TCPClose(c);
+    WkHangUp;
   }
   Free(note);
   return ok;
@@ -691,7 +720,7 @@ I64 WkAsk()
 {//Is there a job? 0: yes, and all is checked. Otherwise: ask again in so many seconds
   U8 *ask,st[128],nonce[40],*why;
   I64 c,res=30,n;
-  if ((c=TCPConnect(wk.host,wk.port))<0) {
+  if ((c=WkCall)<0) {
     WkSay("Waiting: %s:%d doesn't answer",wk.host,wk.port);
     return res;
   }
@@ -714,8 +743,37 @@ I64 WkAsk()
       res=0;
   } else
     WkSay("Waiting: %s:%d isn't a test server",wk.host,wk.port);
-  TCPClose(c);
+  WkHangUp;
   return res;
+}
+
+Bool WkTell(U8 *what,I64 ms=5000)
+{//That no job is wanted, and why. Or a pause looks like a computer that hangs. FALSE: nobody heard it
+  U8 *ask,st[16];
+  I64 c;
+  Bool ok=FALSE;
+  WkRuleAdd;
+  if ((c=WkCall(ms))>=0) {
+    ask=MStrPrint("SAYS %s %s-%s %s\n",wk.name,SetAboutVer,SetAboutRev,what);
+    if (TCPSend(c,ask,StrLen(ask))==StrLen(ask) && WkLine(c,st,16) && !StrCmp(st,"OK")) ok=TRUE;
+    Free(ask);
+    WkHangUp;
+  }
+  WkRuleDel;
+  return ok;
+}
+
+I64 WkPaused()
+{//WkMay said no. Look again in so many seconds
+  if (!net.up || !net.ip) return 1;
+  if (!StrCmp(wk.told,wk.state) && cnts.jiffies-wk.told_at<300*JIFFY_FREQ) return 1;
+  StrCpy(wk.told,wk.state);
+  wk.told_at=cnts.jiffies;
+  if (!WkTell(wk.state)) {
+    *wk.told=0;
+    return 30;
+  }
+  return 1;
 }
 
 //================================ The task
@@ -765,6 +823,7 @@ U0 WkClean()
   wk.job=NULL;
   POPFD
   WkDogStop;
+  WkRuleDel;
   if (t) Kill(t,FALSE);
   if (wk.run && !wk.restart) {	//The shutdown ends this task too. That restart is the job, and isn't over
     wk.run=0;
@@ -786,7 +845,7 @@ U0 WkTask(I64)
   Fs->task_end_cb=&WkEnded;
   if (wk.run) WkCrashed;
   WkNap(5);
-  while (wk.on || wk.owed) {
+  while (wk.on || wk.owed || !wk.bye) {
     wait=1;
     try {
       if (wk.owed) {
@@ -802,7 +861,14 @@ U0 WkTask(I64)
 	  WkRuleDel;
 	}
 	if (!wk.on) wk.owed=FALSE;	//One try
-      } else if (WkMay) {
+      } else if (!wk.on) {
+	wk.bye=TRUE;
+	*wk.told=0;
+	if (net.up && net.ip) WkTell("Switched off",3000);
+      } else if (!WkMay)
+	wait=WkPaused;
+      else {
+	*wk.told=0;
 	WkRuleAdd;
 	wait=WkAsk;
 	WkRuleDel;
@@ -832,6 +898,7 @@ U0 WkBegin(Bool again)
     WkStateWrite;
   }
   wk.on=TRUE;
+  wk.bye=FALSE;
   if (wk.task) return;
   WkSay("Waiting");
   LogPut(LP_UPDATE,LL_NOTE,"Test worker: on, jobs come from %s:%d",wk.host,wk.port);
