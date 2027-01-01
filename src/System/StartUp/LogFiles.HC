@@ -26,6 +26,8 @@ class CLogFile
 	size,		//On the disk, -1: not looked yet
 	hour,left;	//Bytes in this hour, and lines that were too many
   CDate	first;		//The oldest line's time, 0: not known
+  F64	retry;		//Not 0: it can't change over to a new file. Tried again then
+  I64	lost;		//Lines that had no space meanwhile
 };
 
 CLogFile *lw_file=CAlloc(LW_FILES*sizeof(CLogFile));
@@ -463,13 +465,29 @@ U0 LwCrashOld()
     LogPut(LP_START,LL_WARNING,"The start before this one left the record of a crash, but it was damaged");
 }
 
+U0 LwStuck(I64 i,Bool stuck)
+{//One file can't change over, or can again. The other files go on
+  CLogFile *f=&lw_file[i];
+  U8 name[16];
+  CTask *writer=log_writer;
+  StrPrint(name,"%z",i,lw_names);
+  log_writer=NULL;	//This is for the files. Once, so no write causes the next one
+  if (!stuck) {
+    LogPut(LP_LOG,LL_NOTE,"%s.log is written again. %d lines had no space meanwhile",name,f->lost);
+    f->retry=f->lost=0;
+  } else if (!f->retry)
+    LogPut(LP_LOG,LL_WARNING,"%s.log is full and can't be renamed. Tried again each minute",name);
+  if (stuck) f->retry=tS+60;
+  log_writer=writer;
+}
+
 Bool LwGather(I64 now_us,CDate now)
 {//Lines from memory, each to its file's space. FALSE: a space is full, write first
   I64 i,n,most;
   CLogFile *f;
   while (TRUE) {
     for (i=0;i<LW_FILES;i++)
-      if (lw_file[i].len>LW_BUF-LW_LINE) return FALSE;
+      if (lw_file[i].len>LW_BUF-LW_LINE && !lw_file[i].retry) return FALSE;
     if (!LogNext(lw_pos,lw_l)) return TRUE;
     if (!lw_l->memory && LogWants(lw_l->part,lw_l->level) && (!lw_full || lw_l->level<=LL_WARNING)) {
       i=lw_l->num;
@@ -484,6 +502,7 @@ Bool LwGather(I64 now_us,CDate now)
       most=4*LwLimit;	//In an hour: even a part that never stops wears no disk out
       if (lw_l->level<=LL_WARNING) most+=LwLimit;	//It mustn't hide the errors
       if (f->hour+n>most) f->left++;
+      else if (f->len>LW_BUF-LW_LINE) f->lost++;
       else {
 	MemCpy(f->buf+f->len,lw_line,n);
 	f->len+=n;
@@ -499,7 +518,7 @@ Bool LwPut(I64 i,CDate now)
   CLogFile *f=&lw_file[i];
   U8 name[80];
   CDirEntry de;
-  if (!f->len) return TRUE;
+  if (!f->len || f->retry>tS) return TRUE;
   LwName(name,i);
   if (f->size<0) {
     f->size=0;
@@ -511,7 +530,11 @@ Bool LwPut(I64 i,CDate now)
   }
   if (f->size && (f->size+f->len>LwLimit ||
 	f->first && LwClockOk(now) && now-f->first>LW_DAYS_FILE<<32))
-    if (!LwTurn(i)) return FALSE;
+    if (!LwTurn(i)) {
+      LwStuck(i,TRUE);
+      return TRUE;
+    }
+  if (f->retry) LwStuck(i,FALSE);
   if (!f->first && LwClockOk(now)) f->first=now;
   if (!LwAppend(name,f->buf,f->len,&f->size)) {
     f->size=-1;
@@ -604,6 +627,7 @@ U0 LwHour()
 U0 LwTick()
 {
   Bool urgent=FALSE,due=FALSE;
+  I64 i;
   if (log_stop>0) LwStop;
   else {
     if (tS>lw_minute) {
@@ -614,6 +638,8 @@ U0 LwTick()
     else {
       if (log_urgent!=lw_seen_urgent && lw_urgents<LW_URGENT) urgent=TRUE;
       due=urgent || log_num!=lw_pos->num && tS>lw_next;
+      for (i=0;i<LW_FILES;i++)
+	if (lw_file[i].retry && tS>lw_file[i].retry) due=TRUE;
     }
     if (due) {
       if (urgent) lw_urgents++;

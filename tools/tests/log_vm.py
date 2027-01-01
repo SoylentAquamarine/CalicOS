@@ -1429,6 +1429,57 @@ U0 FaCredit()
   }
   FaSay(!bad,"a part's time went back %d times of 100",bad);
 }
+Bool FaHas(U8 *file,U8 *what,F64 most=40)
+{//Is it in the file, or soon?
+  F64 end=tS+most;
+  U8 *s,*n=MStrPrint("%s/%s",LOG_DIR,file);
+  Bool res=FALSE;
+  do {
+    if (FileFind(n) && (s=FileRead(n))) {
+      res=StrFind(what,s)!=NULL;
+      Free(s);
+    }
+    if (!res && tS<end) Sleep(200);
+  } while (!res && tS<end);
+  Free(n);
+  return res;
+}
+U0 FaFill(I64 n,U8 *what)
+{
+  I64 i;
+  for (i=0;i<n;i++) LogPut(LP_SATA,LL_NOTE,"%s %d, with some more words so that the line has about the length that lines have",what,i);
+}
+U0 FaStuck()
+{//A folder has the name that the oldest Storage file needs: that file can't change over any more
+  I64 i,was=lw_limit;
+  lw_limit=9000;
+  FileWrite(LOG_DIR "/Storage.2.log","2027\n",5);
+  DirMk(LOG_DIR "/Storage.3.log");
+  FaFill(60,"fill");
+  LogPut(LP_SATA,LL_ERROR,"push 1");
+  FaSay(FaHas("Storage.log","fill 59"),"the file is nearly full");
+  FaFill(60,"over");
+  LogPut(LP_SATA,LL_ERROR,"push 2");
+  Sleep(3000);
+  lw_file[lw_part_file[LP_SATA]].hour=-1000000;	//The limit for an hour isn't meant here
+  LogPut(LP_PROGRAM,LL_WARNING,"another file 1");
+  LogPut(LP_CRASH,LL_WARNING,"another file 2");
+  LogPut(LP_START,LL_WARNING,"another file 3");
+  FaSay(FaHas("Programs.log","another file 1",10) && FaHas("Crashes.log","another file 2",10) &&
+	FaHas("System.log","another file 3",10),"one file is stuck, the others are written");
+  for (i=0;i<3;i++) {
+    FaFill(190,"much");
+    Sleep(5500);
+  }
+  LogPut(LP_PROGRAM,LL_WARNING,"another file 4");
+  FaSay(FaHas("Programs.log","another file 4",40),"also when its space in memory is full");
+  FaSay(!FaHas("Storage.log","push 2",1),"it is still stuck");
+  DelTree(LOG_DIR "/Storage.3.log");
+  LogPut(LP_SATA,LL_ERROR,"push 3");
+  FaSay(FaHas("Storage.log","over 59",70) || FaHas("Storage.1.log","over 59",1),"when it can again, its lines are written");
+  FaSay(FaHas("System.log","Storage.log is written again",40),"and System.log says so");
+  lw_limit=was;
+}
 //PARTS
 U0 FaGo(I64)
 {
@@ -1438,6 +1489,7 @@ U0 FaGo(I64)
   FaDamaged;
   FaAllow;
   FaCredit;
+  FaStuck;
   //CALLS
   CatPrint(fa_out,"end\n");
   FileWrite("::/Home/OUT.TXT",fa_out,StrLen(fa_out));
@@ -1448,7 +1500,7 @@ while (TRUE) Sleep(1000);
 
 
 def faults(image):
-    return result(VM(image, "faults", FAULTS + "\nwhile (TRUE) Sleep(1000);\n"), 240)
+    return result(VM(image, "faults", FAULTS + "\nwhile (TRUE) Sleep(1000);\n"), 400)
 
 
 TESTS = {"typed": typed, "early": early, "memory": memory, "show": show, "files": files, "cut": cut, "slots": slots, "programs": programs,
