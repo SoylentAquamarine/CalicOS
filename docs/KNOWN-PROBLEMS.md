@@ -106,6 +106,16 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 ### Memory and programs
 
+**95. The compiler: the result of an assignment to a small variable, used at once, can be wrong, and it can overwrite memory.** High: any program can meet it. Inherited from TempleOS.
+- *Found:* 1 January by the program session: `I64 T() {Bool reg a=TRUE,noreg b=TRUE; a=b=FALSE; return a*10+b;}` gives 579871414681600 and not 0
+- *What is wrong (each shown in QEMU with the compiler of today's main):*
+  - `a=b=FALSE;` with `b` in memory and `a` in a register: `a` gets the seven bytes behind `b` too
+  - `a=(s.flag+=1);` and the same with `-=`, `*=`, `<<=` and others: the result is written back as 8 bytes, so up to seven bytes behind `flag` are overwritten
+  - `f=b=3;` with an F64 `f`: `b` gets the bits of 3.0
+- *Cause:* `OptPass4.HC` hands the result on through the variable's own place, with the type of its address (8 bytes) and not of its value
+- *Until it is repaired:* two statements, `b=FALSE; a=FALSE;`
+- *Doing:* branch `claude/assign`: the repair, about 4800 small tests (`tools/tests/codegen/assign.py`), then a comparison of the machine code of all programs before and after
+
 **21. A large request for memory takes up to twice as much as it asks for.** Low.
 - *Known since:* 30 December. It is rounded up to the next power of two, as in TempleOS. Programs in ring 3 get it in parts of 16 MB since build 5, so there it matters less
 
@@ -165,7 +175,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Seen:* 31 December, QEMU without KVM under AMD's name (`-cpu max`, `qemu64`, `EPYC`, `Opteron_G5`). The start log says "Ring 3: the kernel uses top-level entry 1 or 511"
 - *Cause:* their memory map has a reserved range that ends at 1 TB. CalicOS takes the end of the last range as the end of memory and maps all of it, also the part ring 3 needs. With the end corrected by a debugger, all steps pass
 - *Not hit:* the HP, whose map ends at 9.5 GB
-- *To do:* leave reserved ranges out when looking for the end of memory, never below 4 GB. Not written yet
+- *Repaired in main (1be9054), for build 9:* reserved ranges no longer count for the end of memory, never below 4 GB. New test `tools/tests/amd_vm.py`: under emulation with the names max, qemu64, EPYC and Opteron_G5 a ring 3 program runs to its end; build 8 fails it. Not on the HP or the MacBook yet: it is start-up code, so the HP gets it first, with the watchdog
 
 ## Not tested
 

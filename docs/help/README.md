@@ -23,6 +23,6 @@ F1 opens `HelpIndex.DD`, which links to every page.
 
 Check the pages after a change that people notice: `python3 -I tools/tests/test_help.py`. It finds links, files, functions, keys and menu entries that are gone, and old names. It can't tell whether a sentence is true: somebody has to read the page. What it checks and what it can't is at its top.
 
-Terry A. Davis's essays (Charter, Demands, Strategy and others) stay as he wrote them, with a note at the top that says so.
+Terry A. Davis's essays (Charter, Demands, Strategy, WhyNotMore, StdCalicOSPC, BlkChain, Reliability, CutCorners, NewASCII) were removed on 31 December 2026. `Credits.DD` is now a short list of sources. His name and the credit for TempleOS stay in `AboutCalicOS.DD` and `Credits.DD`.
 
 Tested on 25 December 2026: every page opens, the Help icon opens the first page, a link opens the next, and the index lists our network functions. The other links were not all tried.
