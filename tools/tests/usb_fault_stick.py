@@ -16,7 +16,6 @@ Dump creates a new merged raw image on exit. Stop with SIGTERM.
 import argparse
 import os
 import select
-import shutil
 import signal
 import socket
 import struct
@@ -429,7 +428,12 @@ class Stick:
 
     def dump(self, dest):
         self.image.seek(0)
-        shutil.copyfileobj(self.image, dest)
+        while chunk := self.image.read(1 << 20):  # Empty parts stay holes: that is most of a new stick
+            if any(chunk):
+                dest.write(chunk)
+            else:
+                dest.seek(len(chunk), os.SEEK_CUR)
+        dest.truncate()
         for block, data in self.overlay.items():
             dest.seek(block * BLOCK)
             dest.write(data)
