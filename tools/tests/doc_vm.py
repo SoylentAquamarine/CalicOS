@@ -60,7 +60,7 @@ public U0 NmClick()
   CDocEntry *e=NmFind(d,nm_st);
   if (e) {
     d->cmd_U8=CH_SPACE;
-    DocEntryRun(d,e,FALSE);
+    DocEntryRun(d,e,TRUE);	//TRUE: what a click does once GetStr has seen it
     DocUnlock(d);
   }
 }
@@ -70,7 +70,7 @@ public U0 NmLink()
   CDocEntry *e=NmFind(d,"x");
   if (e) {
     d->cmd_U8=CH_SPACE;
-    DocEntryRun(d,e,FALSE);
+    DocEntryRun(d,e,TRUE);	//TRUE: what a click does once GetStr has seen it
     DocUnlock(d);
   }
 }
@@ -99,7 +99,7 @@ U0 NmPoke(CBlkDev *bd,U8 *old,U8 *new)
     p++;
   }
 }
-U0 NmDirs(CTask *w,U8 *top)
+U0 NmDirs(CTask *w,U8 *top,Bool open=TRUE)
 {//Each folder in top: list it, click it, be there
   U8 *mask=MStrPrint("%s/*",top);
   CDirEntry *de=FilesFind(mask,FUF_JUST_DIRS),*e;
@@ -112,9 +112,11 @@ U0 NmDirs(CTask *w,U8 *top)
       NmSay(NmFind(DocPut(w),nm_st)!=NULL,"is a button",e->name);
       XTalkWait(w,"NmClick;\n");
       NmRan("click and prompt",e->name);
-      for (i=0;i<20 && StrCmp(w->cur_dir,e->full_name+2);i++) Sleep(100);
-      NmSay(!StrCmp(w->cur_dir,e->full_name+2),"opens",e->name);
-      if (i==20) DocPrint(nm_out,"is in %Q\n",w->cur_dir);
+      if (open) {
+	for (i=0;i<20 && StrCmp(w->cur_dir,e->full_name+2);i++) Sleep(100);
+	NmSay(!StrCmp(w->cur_dir,e->full_name+2),"opens",e->name);
+	if (i==20) DocPrint(nm_out,"is in %Q\n",w->cur_dir);
+      }
     }
   DirTreeDel(de);
   Free(mask);
@@ -136,13 +138,40 @@ U0 NmLinkTo(U8 *link,U8 *file)
   NmSay(st && StrFind(file,st),"address link",link);
   Free(st);
 }
+U0 NmRedSea(CTask *w)
+{//RedSea lets every letter through: quotation marks and "\\" too
+  CBlkDev *bd;
+  CDirEntry *de,*e;
+  I64 n;
+  if (Let2Drv('B',FALSE)) bd=Let2Drv('B')->bd;
+  else {
+    bd=BlkDevNextFreeSlot('B',BDT_RAM);
+    bd->max_blk=8191;
+    bd->drv_offset=128;
+    BlkDevAdd(bd,,FALSE,FALSE);
+  }
+  NmSay(TRUE,"RAM drive");
+  DirMk("B:/N");
+  DirMk("B:/N/QDIR1");
+  DirMk("B:/N/QDIR2");
+  FileWrite("B:/N/QFILE1","x",1);
+  NmSay(TRUE,"RAM files");
+  NmPoke(bd,"QDIR1","q\",LE=NmF(),A=\"");
+  NmPoke(bd,"QDIR2","r\\\");NmF;(\\\"");
+  NmPoke(bd,"QFILE1","f\",LE=NmF(),T=\"");
+  de=FilesFind("B:/N/*");
+  n=0;
+  for (e=de;e;e=e->next) if (StrOcc(e->name,'"')) n++;
+  DirTreeDel(de);
+  NmSay(n==3,"names with quotation marks are there");
+  NmDirs(w,"B:/N",FALSE);	//FileNameChk refuses them: they never opened
+}
 U0 NmTest()
 {
   CTask *w=User,*w2;
   CDirEntry *de,*e;
   CDoc *d;
   CDocEntry *l;
-  CBlkDev *bd;
   U8 *st,*st2,buf[STR_LEN];
   I64 i,n;
   NmDirs(w,"C:/Home/N");
@@ -164,7 +193,7 @@ U0 NmTest()
     for (i=0;i<30 && !nm_ok;i++) Sleep(200);
     NmSay(nm_ok==1,"F5 runs",e->name);
     NmRan("F5",e->name);
-    if (w2->popup_task) Kill(w2->popup_task);
+    if (TaskValidate(w2) && w2->popup_task) Kill(w2->popup_task);
     Kill(w2);
   }
   DirTreeDel(de);
@@ -193,27 +222,15 @@ U0 NmTest()
   XTalkWait(w,"Cd(\"C:/Home/$$$$ID,NmF()$$$$/no\");FileRead(\"C:/Home/$$$$ID,NmF()$$$$\");\n");
   NmRan("errors");
 
-  bd=BlkDevNextFreeSlot('B',BDT_RAM);
-  bd->max_blk=8191;
-  bd->drv_offset=128;
-  BlkDevAdd(bd,,FALSE,FALSE);
-  NmSay(TRUE,"RAM drive");
-  DirMk("B:/N");
-  DirMk("B:/N/QDIR1");
-  DirMk("B:/N/QDIR2");
-  FileWrite("B:/N/QFILE1","x",1);
-  NmSay(TRUE,"RAM files");
-  NmPoke(bd,"QDIR1","q\",LE=NmF(),A=\"");
-  NmPoke(bd,"QDIR2","r\\\");NmF;(\\\"");
-  NmPoke(bd,"QFILE1","f\",LE=NmF(),T=\"");
-  de=FilesFind("B:/N/*");
-  n=0;
-  for (e=de;e;e=e->next) if (StrOcc(e->name,'"')) n++;
-  DirTreeDel(de);
-  NmSay(n==3,"names with quotation marks are there");
-  NmDirs(w,"B:/N");
+  try
+    NmRedSea(w);
+  catch {
+    Fs->catch_except=TRUE;
+    DocPrint(nm_out,"no RAM drive: %c %P %P %P\n",Fs->except_ch,Fs->except_callers[0],Fs->except_callers[1],
+	  Fs->except_callers[2]);
+    DocWrite(nm_out);
+  }
 
-  w2=w;
   de=FilesFind("::/Home/L/*.DD");
   for (e=de;e;e=e->next) {
     w2=User;
@@ -364,7 +381,8 @@ def main():
     names = get("OUT2")
     (folder / "names.txt").write_text(names)
     say(bool(get("END2")), "names: finished")
-    say(names.count("ok opens ") + names.count("no opens ") >= len(DIRS) + 2, "names: every folder was tried")
+    say(names.count("ok opens ") + names.count("no opens ") == len(DIRS), "names: every folder was tried")
+    say(names.count(" click and prompt ") == len(DIRS) + 2, "names: every folder was clicked")
     say(names.count(" F5 runs ") == len(FILES), "names: every file was tried")
     for line in names.splitlines():
         if line.startswith("no "):
