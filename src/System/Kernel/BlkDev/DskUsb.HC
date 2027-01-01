@@ -218,9 +218,22 @@ U0 RingPut(CUsbRing *r,I64 d0,I64 d1,I64 d2,I64 d3)
 }
 
 U0 RingRoom(CUsbRing *r,I64 n)
-{//Keep a TD from straddling the link TRB: pad with No-Op TRBs.
-  while (r->idx+n>USB_TRBS-1)
-    RingPut(r,0,0,0,8<<10);
+{//Keep a control transfer from straddling the link TRB: when it doesn't fit, the link comes earlier this
+//time. Not No-Op TRBs: QEMU stops at one on endpoint 0, and the transfer behind it ran into its time limit.
+  I64 i;
+  U32 *t;
+  if (r->idx+n<=USB_TRBS-1) return;
+  for (i=r->idx+1;i<USB_TRBS;i++) {	//Passed over. Not valid the next time round either, until written
+    t=r->trb+i*4;
+    t[3]=(t[3]&~1)|r->cyc;
+  }
+  t=r->trb+r->idx*4;
+  t[0]=r->trb(I64)&0xFFFFFFFF;
+  t[1]=r->trb(I64)>>32;
+  t[2]=0;
+  t[3]=6<<10|2|r->cyc;
+  r->cyc^=1;
+  r->idx=0;
 }
 
 U0 UsbLock()
