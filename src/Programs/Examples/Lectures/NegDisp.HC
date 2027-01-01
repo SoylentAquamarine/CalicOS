@@ -13,10 +13,10 @@ U0 OffsetDemo1()
   Person *p=MAlloc(sizeof(Person));
   StrCpy(p->first,    "Terry");
   StrCpy(p->last,     "Davis");
-  StrCpy(p->address1, "8144 Sickle Lane");
+  StrCpy(p->address1, "1 Example Street");
   StrCpy(p->address2, "");
-  StrCpy(p->city,     "Las Vegas");
-  StrCpy(p->state_zip,"NV 89128");
+  StrCpy(p->city,     "Anytown");
+  StrCpy(p->state_zip,"ZZ 00000");
 }
 
 U(&OffsetDemo1,34);
@@ -46,10 +46,10 @@ U0 OffsetDemo2()
   Person *p=MAlloc(sizeof(Person))(I64)+128;
   StrCpy(p->first,    "Terry");
   StrCpy(p->last,     "Davis");
-  StrCpy(p->address1, "8144 Sickle Lane");
+  StrCpy(p->address1, "1 Example Street");
   StrCpy(p->address2, "");
-  StrCpy(p->city,     "Las Vegas");
-  StrCpy(p->state_zip,"NV 89128");
+  StrCpy(p->city,     "Anytown");
+  StrCpy(p->state_zip,"ZZ 00000");
 }
 
 U(&OffsetDemo2,34);

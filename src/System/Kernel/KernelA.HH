@@ -352,7 +352,7 @@ class CGDT
   CGDTEntry boot_ds;
   CGDTEntry boot_cs;
   CGDTEntry cs32;
-  CGDTEntry cs64;	//The $LK,"Charter",A="FI:::/System/Help/Charter.DD"$ says just ring-0.
+  CGDTEntry cs64;	//Ring 0 code.
   CGDTEntry cs64_ring3;	//$LK,"Ring3",A="FI:::/Programs/Examples/Lectures/Ring3.HC"$, in case you want to play around.
   CGDTEntry ds;
   CGDTEntry ds_ring3;

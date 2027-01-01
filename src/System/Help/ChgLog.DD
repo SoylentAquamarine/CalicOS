@@ -12,7 +12,7 @@ $IV,1$----03/14/17 00:14:39----$IV,0$
 * $LK,"R",A="MN:R"$("pen_width","thick");
 
 $IV,1$----02/05/17 16:37:39----$IV,0$
-* Added $LK,"::/System/Help/BlkChain.DD"$.
+* Added the help page BlkChain.DD (not in CalicOS).
 
 $IV,1$----02/03/17 17:27:36----$IV,0$
 * Added multicore $LK,"::/System/Adam/AMathODE.HC"$.
@@ -265,7 +265,7 @@ $IV,1$----09/20/16 07:31:52----$IV,0$
 * $LK,"R",A="MN:R"$("GRA","GR");
 
 $IV,1$----09/18/16 20:40:44----$IV,0$
-* Added $LK,"::/System/Help/WhyNotMore.DD"$.
+* Added the help page WhyNotMore.DD (not in CalicOS).
 
 $IV,1$----09/18/16 12:52:03----$IV,0$
 * $BK,1$TempleOS version 4.11 Released$BK,0$
@@ -375,7 +375,7 @@ $IV,1$----06/16/16 20:59:41----$IV,0$
 
 $IV,1$----06/16/16 19:49:39----$IV,0$
 * Added $LK,"::/System/Help/Comm.HC"$.
-* Added $LK,"::/System/Help/StdCalicOSPC.DD"$.
+* Added the help page StdCalicOSPC.DD (not in CalicOS).
 * Added $LK,"::/System/Kernel/FontCyrillic.HC"$. $FG,2$<CTRL-ALT-f>$FG$
 
 $IV,1$----06/02/16 03:20:56----$IV,0$
