@@ -1,18 +1,16 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 16:13)
+## Now (1 Jan 2027, 18:33)
 
-**In short.** The core comes first. Both computers run build 9 of 0.1.4 since 1 January, 16:07. Build 10 is being finished and merged, one piece at a time.
+**In short.** The core comes first. Everything meant for build 10 is in main. Its full test series runs since 18:31: 74 runs on three computers. The HP and the MacBook still run build 9 of 0.1.4.
 
 **Next**
-1. Build 9: the disk error in VirtualBox (110), and the eleven old folder entries (90)
-2. Build 10: the test worker, the graceful shutdown's second round (108), the walled command line, faster drawing
+1. Build 10: the full series, then VirtualBox many times (110), then the HP, then the MacBook
+2. On both: remove the eleven old folder entries (90), put the new loader on as a step of its own, switch the test worker on
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
-4. Then the rest of ring 3 and the root of C. Windows and everything else wait
+4. The first start of CalicOS on the HP 17 laptop. Its test with the x2APIC mode still fails
 
-**Jobs running:** the test worker (built into CalicOS: a computer fetches signed test jobs by itself), shutdown, terminal, video, and one queue for the tests of all our computers. Paused: SQLite, RISC-V, ring 3's next part
-
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), the network (107), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Jobs running:** disk waits and sticks that don't confirm (112), where a crash record survives a restart, kernel findings 9 to 11, the laptop, SQLite's long tests, and a scheduler for all tests and builds. Paused: RISC-V
 
 **The machines: both run 5cb868e (0.1.4, build 9).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +23,16 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 18:33. Into main for build 10: ring 3 (111). Build 10 is complete.**
+- *A line that stopped the system* no longer does, and a program's text is plain text everywhere in the compiler. Details are in 111
+- *Tests:* ring3_lines, ring3, term, ring3_core, pick and smoke (25 of 25), all on f9bae5f5. That version holds all of main, so the full series runs on its image
+- *Two of the failures before were the tests' own:* one looked for the words of another window, one counted on luck with the memory
+
+**1 Jan, 18:31. Builds on the Linux laptop too, and a scheduler.**
+- *Measured over two hours:* tests waited 501 minutes and ran 446, because every build stood in the ThinkStation's row while the laptop was nearly idle
+- *Now:* a build there takes 2 minutes. The ASUS runs two tests. A scheduler that plans tests and builds and watches the computers is being written (branch claude/sched)
+- *My mistake:* I took the MacBook for switched off, because it didn't answer a ping. CalicOS never answers one. It had been running all the time. Two connections after an hour of quiet did fail for some seconds; after four quiet minutes none did. Cause unknown
 
 **1 Jan, 18:03. Into main for build 10: the disk repair (110).**
 - *The wait for a disk* counts its own steps and the timer's ticks, not the clock. Right in all eight clock cases. Without an HPET, 400 of 400 files were saved, where build 9 stopped after 11
