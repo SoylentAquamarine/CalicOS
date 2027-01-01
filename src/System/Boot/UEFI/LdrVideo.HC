@@ -1,7 +1,8 @@
 // CalicOS loader: which screen size to use, and the GOP framebuffer.
 //
 // \VIDEO.TXT (optional): "1440x900" asks for that size, "scaled" keeps
-// 640x480 drawing enlarged to the screen. \VIDEONEW.TXT is a size to try
+// 640x480 drawing enlarged to the screen, "1920x1080/2" asks for that size with
+// everything twice as large. Without it: the screen's own size (LdrOwn.HC). \VIDEONEW.TXT is a size to try
 // once: it is read and deleted, and the system asks whether to keep it. If
 // the screen never comes up the next start uses \VIDEO.TXT again.
 #define LDR_NO_MODE     0xFFFFFFFF
@@ -31,6 +32,8 @@ U0 LdrVideoParse(U8 *b)
       if (w>=640 && h>=480) {
         l->want_w=w;
         l->want_h=h;
+        if (*b=='/' && b[1]=='2' && w>=1280 && h>=960)
+          l->draw_div=2;
       }
     }
   }
@@ -41,7 +44,7 @@ U0 LdrVideoRead()
   CLdr *l=LDR;
   CEfiFile *f;
   U8 b[32];
-  U64i n=31;
+  U64i n=31,s;
   if (l->video_forced)
     return;
   if (!l->no_trials && !LdrOpen(&f,L"\\VIDEONEW.TXT",EFI_FILE_RW)) {
@@ -53,7 +56,10 @@ U0 LdrVideoRead()
   if (!l->want_trial) {
     // Also when it is still there: a bad size would be tried forever.
     n=31;
-    if (LdrOpen(&f,L"\\VIDEO.TXT",EFI_FILE_READ))
+    s=LdrOpen(&f,L"\\VIDEO.TXT",EFI_FILE_READ);
+    if (s==EFI_NOT_FOUND)
+      l->want_own=l->own_ok;
+    if (s)
       return;
     if ((*f->Read)(f,&n,b))
       n=0;
@@ -88,12 +94,18 @@ U0 LdrModeList(CEfiGop *g)
   LdrPuts(L"\n");
 }
 
+#include "::/System/Boot/UEFI/LdrOwn.HC"
+
 U64i LdrModePick(CEfiGop *g)
 {//The mode to set, or LDR_NO_MODE to leave the current one.
  //Only formats 0 (RGBX) and 1 (BGRX): the kernel draws in no others.
   CLdr *l=LDR;
   CEfiGopInfo *mi;
   U64i m,best=LDR_NO_MODE,area=0xFFFFFFFFFFFFFFFF,a;
+  if (l->want_own)
+    best=LdrOwnPick(g);
+  if (best!=LDR_NO_MODE)
+    return best;
   if (l->want_w) {
     // The smallest mode that holds the size asked for. The kernel draws at
     // that size and enlarges the picture.
@@ -131,7 +143,17 @@ U0 LdrVideoSet()
   LdrModeList(g);
   best=LdrModePick(g);
   if (best!=LDR_NO_MODE && best!=g->Mode->Mode)
-    (*g->SetMode)(g,best); //On failure the current mode is still described
+    //On failure the current mode is still described
+    if ((*g->SetMode)(g,best) && l->want_own) {
+      LdrPuts(L"That size failed.\n");
+      l->want_own=0;
+      l->want_w=0;
+      l->want_h=0;
+      l->draw_div=0;
+      best=LdrModePick(g); //640x480, as when a size can't be known
+      if (best!=LDR_NO_MODE && best!=g->Mode->Mode)
+        (*g->SetMode)(g,best);
+    }
   mi=g->Mode->Info;
   if (mi->PixelFormat>1 || mi->HorizontalResolution<640 ||
         mi->VerticalResolution<480) {
@@ -145,6 +167,10 @@ U0 LdrVideoSet()
     inf->mode|=LDRm_TRIAL;
   inf->draw_w=l->want_w;
   inf->draw_h=l->want_h;
+  if (l->draw_div) {
+    inf->draw_w=l->want_w/l->draw_div;
+    inf->draw_h=l->want_h/l->draw_div;
+  }
   inf->fb=g->Mode->FrameBufferBase;
   inf->width=mi->HorizontalResolution;
   inf->height=mi->VerticalResolution;

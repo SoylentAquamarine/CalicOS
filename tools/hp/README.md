@@ -16,6 +16,10 @@ lives only on a machine.
 | NetBoot.HC | Older copy of the network start-up (now `src/System/StartUp`) |
 | FwUndo.HC | Put back the network files saved as .OLD |
 | HighMem.HC | Which memory above 2 GB makes the HP restart (known problem 89)? Small steps, each address on the disk before it is touched. The order is below |
+| ScrnRep.HC | Only reads: PAT, the range registers and the page bits that decide how the screen's memory is written |
+| ScrnWc.HC | Switches write combining on for the screen, measures with DrawTime, puts everything back. The watchdog first |
+| newdraw.py | Makes NewDraw.HC: the drawing of this checkout beside that of the running system. Nothing to install |
+| DrawTime.HC | How long one picture takes, with nothing and with everything changed, and the screen sizes the firmware offers. A few seconds, changes nothing. The watchdog first: a slow screen holds up everything else while a picture is written |
 | Ring3Step.HC | Which step of a ring 3 program stops the HP (known problem 89)? Twelve small steps, below |
 | AbT.HC, AhciTest.HC, DiagTest.HC, PciT1.HC, PciT2.HC, TailT.HC, UsbLTest.HC | One-off hardware and compile tests |
 

@@ -63,6 +63,10 @@ U0 IntCore0TimerHndlr(CTask *)
 
 I64 SysTimerRead()
 {//System timer count with overflow already handled.
+//The timer starts a new round and asks for its interrupt, which counts the round. While that is still waiting,
+//because interrupts are off here, the round isn't counted yet: without the check below the time went back by a
+//thousandth of a second (seen on the HP). Another core can also read between the two: it gets the last time again.
+  static I64 last=0;
   I64 i,res;
   PUSHFD
   CLI
@@ -70,11 +74,14 @@ I64 SysTimerRead()
     while (LBts(&sys_semas[SEMA_SYS_TIMER],0))
       PAUSE
   OutU8(0x43,0); //Latch Timer0
-  if ((i=InU8(0x40)+InU8(0x40)<<8)==SYS_TIMER0_PERIOD) {
-    if (InU8(0x20) & 1)
-      i=-1;
-  }
+  i=InU8(0x40)+InU8(0x40)<<8;
   res=cnts.timer+SYS_TIMER0_PERIOD-i;
+  if (i>SYS_TIMER0_PERIOD/2) {	//Early in a round
+    OutU8(0x20,0x0A);		//Port 0x20 shows the waiting interrupts
+    if (InU8(0x20)&1) res+=SYS_TIMER0_PERIOD+1;
+  }
+  if (last-2*SYS_TIMER0_PERIOD<res<last) res=last;
+  last=res;
   LBtr(&sys_semas[SEMA_SYS_TIMER],0);
   POPFD
   return res;

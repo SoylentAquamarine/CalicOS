@@ -25,9 +25,8 @@ CDocBin *DocBinFindTag(CDoc *haystack_doc,U8 *needle_tag)
   return NULL;
 }
 
-//The only declaration for programs. A second extern of a kernel function hides the first
-//and is bound to nothing (UndefinedExtern when called).
-public extern U0 SysLog(U8 *fmt,...);
+//SysLog is declared in Gr/GrDisp.HC, which comes first. Not here again: a second extern of a kernel
+//function hides the first and is bound to nothing (UndefinedExtern when called).
 I64 doc_bins_lost=0;
 U0 DocBinsValidate(CDoc *doc)
 {
