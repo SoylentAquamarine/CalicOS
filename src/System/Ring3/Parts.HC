@@ -65,12 +65,10 @@ U8 *R3PartsFolder(CR3Win *w,U8 *name,Bool *_own)
   return res;
 }
 
-U8 *R3PartOf(CDirEntry *d)
+U8 *R3PartBare(U8 *file)
 {//A source's name without .HC or .HC.Z, or NULL if it isn't one. Free it
-  U8 *res;
+  U8 *res=StrNew(file);
   I64 n;
-  if (d->attr&RS_ATTR_DIR) return NULL;
-  res=StrNew(d->name);
   n=StrLen(res);
   if (n>2 && !StrICmp(res+n-2,".Z")) res[n-=2]=0;
   if (n>3 && !StrICmp(res+n-3,".HC")) {
@@ -79,6 +77,40 @@ U8 *R3PartOf(CDirEntry *d)
   }
   Free(res);
   return NULL;
+}
+
+Bool R3PartFits(CDirEntry *d)
+{//No more than 1 MB, also when it is unpacked
+  CFile *f;
+  CArcCompress *arc;
+  Bool res=FALSE;
+  if (d->attr&RS_ATTR_DIR || d->size>R3_PART_SIZE) return FALSE;
+  if (!(FileAttr(d->full_name)&RS_ATTR_COMPRESSED) || !d->size) return TRUE;
+  if (!(f=FOpen(d->full_name,"r"))) return FALSE;
+  arc=CAlloc(BLK_SIZE);
+  if (FBlkRead(f,arc,0) && 0<=arc->expanded_size<=R3_PART_SIZE) res=TRUE;
+  Free(arc);
+  FClose(f);
+  return res;
+}
+
+U0 R3PartsAdd(U8 *buf,I64 size,I64 *_n,U8 *dir,U8 *part)
+{//One more name for the list: not twice, and none that is too long to be asked for
+  I64 n=StrLen(part);
+  U8 *st=buf;
+  if (StrLen(dir)+n+1>=R3F_NAME_MAX || *_n+n+2>size) return;
+  while (*st) {
+    if (!StrNICmp(st,part,n) && st[n]=='\n') return;
+    while (*st++!='\n');
+  }
+  StrPrint(buf+*_n,"%s\n",part);
+  *_n+=n+1;
+}
+
+U8 *R3PartOf(CDirEntry *d)
+{
+  if (d->attr&RS_ATTR_DIR) return NULL;
+  return R3PartBare(d->name);
 }
 
 CDirEntry *R3PartsFind(U8 *dir)
@@ -106,7 +138,7 @@ U0 R3PartsTake(CR3Win *w)
       if (own) {
 	list=R3PartsFind(dir);
 	for (d=list;d;d=d->next)
-	  if (cnt<R3_PARTS_TAKE && d->size<=R3_PART_SIZE && (name=R3PartOf(d))) {
+	  if (cnt<R3_PARTS_TAKE && R3PartFits(d) && (name=R3PartOf(d))) {
 	    if (buf=FileRead(d->full_name,&size)) {
 	      if (size<=R3_PART_SIZE && all+size<=R3_PARTS_SIZE) {
 		all+=size;
@@ -136,6 +168,13 @@ U0 R3PartsTake(CR3Win *w)
   last->next=first;
 }
 
+Bool R3NotesFit(CCmpNote *n)
+{//What the compiler took in: nothing in it above the size for one
+  for (;n;n=n->next)
+    if (!n->type && n->size>R3_PART_SIZE) return FALSE;
+  return TRUE;
+}
+
 Bool R3PartsSame(CCmpNote *got,CCmpNote *have)
 {//Is every source that was taken in the same, letter by letter, as when the program started?
   CCmpNote *n;
@@ -160,6 +199,7 @@ I64 R3PartList(CR3Proc *p,I64 name,I64 user)
   CR3Win *w=p->win;
   CR3File io;
   CDirEntry *list,*d;
+  CCmpNote *note;
   U8 *st,*dir=NULL,*buf,*part;
   I64 res=R3_EFAULT,n;
   Bool own;
@@ -170,20 +210,26 @@ I64 R3PartList(CR3Proc *p,I64 name,I64 user)
   if (dir=R3PartsFolder(w,st,&own)) {
     if (!own && w->held) res=R3_EACCES;	//It could tell others what is there
     else {
-      if (!own) w->strange=TRUE;
       buf=CAlloc(io.size);
       res=0;
-      list=R3PartsFind(dir);
-      for (d=list;d;d=d->next)
-	if (part=R3PartOf(d)) {
-	  n=StrLen(part);
-	  if (res+n+2<=io.size) {
-	    StrPrint(buf+res,"%s\n",part);
-	    res+=n+1;
+      if (own) {//Only what was there at the start can be used
+	n=StrLen(dir);
+	for (note=w->notes;note;note=note->next)
+	  if (!note->type && !StrNICmp(note->name,dir,n) && note->name[n]=='/' && !StrOcc(note->name+n+1,'/') &&
+		(part=R3PartBare(note->name+n+1))) {
+	    R3PartsAdd(buf,io.size,&res,st,part);
+	    Free(part);
 	  }
-	  Free(part);
-	}
-      DirTreeDel(list);
+      } else {
+	w->strange=TRUE;
+	list=R3PartsFind(dir);
+	for (d=list;d;d=d->next)
+	  if (R3PartFits(d) && (part=R3PartOf(d))) {
+	    R3PartsAdd(buf,io.size,&res,st,part);
+	    Free(part);
+	  }
+	DirTreeDel(list);
+      }
       R3Arm(p);
       MemCpy(io.buf,buf,res+1);
       Free(buf);
@@ -211,7 +257,7 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
   CDirEntry de;
   CHashTable *names=Fs->cmp_names;
   U8 *st,*leaf,*dir=NULL,*file,*line,*out,*bin;
-  I64 res=0,base=p->img_next;
+  I64 i,res=0,base=p->img_next;
   Bool own;
   w->part=w->part_end=0;
   if (!p->syms) return R3_EACCES;
@@ -230,8 +276,9 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
     file=MStrPrint("%s/%s.HC",dir,leaf);
     if (!FileFind(file,&de,FUF_Z_OR_NOT_Z)) "$$RED$$There is no %Q.$$FG$$\n",file;
     else {
+      i=R3PartFits(&de);
       Free(de.full_name);
-      if (de.attr&RS_ATTR_DIR || de.size>R3_PART_SIZE) "$$RED$$%Q can't be used.$$FG$$\n",file;
+      if (!i) "$$RED$$%Q can't be used.$$FG$$\n",file;
       else {
 	out=MStrPrint(R3_TMP_NAME "_P",Fs);
 	bin=MStrPrint("%s.BIN.Z",out);
@@ -241,6 +288,7 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
 	else res=R3MakeLine(line,dir,out,&notes);
 	Fs->cmp_keep=TRUE;
 	if (res) res=0;
+	else if (!R3NotesFit(notes)) "$$RED$$%Q includes something that is too big.$$FG$$\n",file;
 	else if (own && !R3PartsSame(notes,w->notes)) {//What the compiler really took in, not what is there now
 	  "$$RED$$%Q was changed after the program started. Start it again.$$FG$$\n",file;
 	  res=R3_EACCES;
