@@ -7,7 +7,8 @@
 #define R3_SONG_NAME	"~/Ring3/Songs/S_%X.HC"
 
 Bool R3SongMay(I64 num,I64 what)
-{//A song draws, prints, makes notes and sees the keys and the mouse in its own window. That is all
+{//A song draws, prints, makes notes and sees the keys and the mouse in its own window. That is all.
+//Not even the title: it stays "Song: NAME", so it can't look like a window of the system
   switch (num) {
     case 1:
     case R3S_FRAME:
@@ -19,7 +20,6 @@ Bool R3SongMay(I64 num,I64 what)
     case R3S_WIN:
       switch (what) {
 	case R3W_MAX:
-	case R3W_TITLE:
 	case R3W_HORZ:
 	case R3W_VERT:
 	case R3W_BORDER:

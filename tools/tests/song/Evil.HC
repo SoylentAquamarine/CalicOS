@@ -35,6 +35,7 @@ Try("asknum",R3Sys(R3S_WIN,R3W_ASKNUM,"a",b));
 Try("help",R3Sys(R3S_WIN,R3W_HELP,"C:/Programs/Span/Help.DD"));
 Try("menu",R3Sys(R3S_WIN,R3W_MENU,"File {Exit(,CH_ESC);}"));
 Try("mouse",R3Sys(R3S_WIN,R3W_MOUSE,1,1));
+Try("title",R3Sys(R3S_WIN,R3W_TITLE,"Permission"));
 Try("ok",R3Sys(R3S_WIN,R3W_OK,"a",1));
 Try("find",-13*!FileFind("C:/Home/Ring3/Files/Songs/mine.TXT"));
 "Evil: %d\n",got;
