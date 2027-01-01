@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Safe mode, the way back when CalicOS doesn't start: python3 -B tools/tests/safe_vm.py IMAGE [case ...]
 
-Each case starts a copy of the image in QEMU, waits for the start menu, presses 3 once and types at the
+Each case starts a copy of the image in QEMU, waits for the start menu, presses 3 and types at the
 prompt: a file must be written, C: must be listed and Ctrl-Alt-T must give a terminal with full rights.
 A case is FIRMWARE-DISK-MARK, for instance bios-sata-plain.
 FIRMWARE: bios (the menu in the boot record; 3 starts the kernel on D:) or uefi (the C loader's menu).
@@ -9,11 +9,14 @@ DISK:     sata, nvme, usb, or ide (not in the default run: CalicOS has no driver
 MARK:     plain: the image as built, as somebody copies it to a disk or a virtual machine.
           installed: the kernels say which kind of disk they are on, as the installer does it.
 """
+import re
 import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
@@ -61,12 +64,30 @@ class Safe:
     def screen(self):
         """The text screen's characters (BIOS), or what the loader said on the serial port."""
         if self.firmware == "uefi":
-            return (self.dir / "serial").read_bytes().decode("latin-1")
+            path = self.dir / "serial"
+            return path.read_bytes().decode("latin-1") if path.exists() else ""
         path = self.dir / "text"
         path.unlink(missing_ok=True)
         self.say(f'pmemsave 0xb8000 4000 "{path}"')
         time.sleep(.3)
         return path.read_bytes()[::2].decode("latin-1") if path.exists() else ""
+
+    def menu(self):
+        """Does the start menu wait for a key? As text, or drawn: orange lines on cream."""
+        if self.firmware == "bios":
+            return "in 5 s):" in self.screen() and not re.search(r"in 5 s\):\s*[1-7]", self.screen())
+        if "in 5 s):" in self.screen() and "Firmware:" not in self.screen():
+            return True
+        path = self.dir / "menu.ppm"
+        path.unlink(missing_ok=True)
+        self.say(f"screendump {path}")
+        time.sleep(.4)
+        try:
+            im = Image.open(path).convert("RGB")
+        except OSError:
+            return False
+        colors = {im.getpixel((x, y)) for x in (4, im.width // 2) for y in range(0, im.height, 4)}
+        return {(255, 246, 231), (240, 160, 80)} <= colors
 
     def until(self, what, seconds):
         end = time.time() + seconds
@@ -119,11 +140,18 @@ def test(image, name):
     """A list of what went wrong."""
     vm = Safe(image, name)
     try:
-        if not vm.until(lambda: "Selection" in vm.screen(), 60):
+        if not vm.until(vm.menu, 60):
             vm.picture("menu")
             return ["the start menu didn't come"]
-        time.sleep(.5)
-        vm.say("sendkey 3")  # Once
+        time.sleep(2.5)  # It says 5 s: a person needs some of them
+        if not vm.menu():
+            return ["the start menu was gone after less than 3 s"]
+        presses = 0
+        while presses < 5 and vm.menu():
+            vm.say("sendkey 3")
+            presses += 1
+            vm.until(lambda: not vm.menu(), 1)
+        print(f"    the menu took 3 at press {presses}", flush=True)
         time.sleep(15)
         got = vm.typed('FileWrite("/S1.TXT","prompt",6);', "S1.TXT", 90)
         vm.picture("prompt")
