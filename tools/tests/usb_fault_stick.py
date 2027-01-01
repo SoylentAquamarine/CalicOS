@@ -249,7 +249,9 @@ class Stick:
     FLUSH = {'yes': None, 'no': (5, 0x20, 0), 'nosense': (0, 0, 0), 'error': (3, 0x0C, 0), 'hardware': (4, 0x44, 0),
              'attention': (6, 0x29, 1), 'busy': (2, 4, 0), 'aborted': (11, 0x47, 0), 'aborted-once': (11, 0x47, 1),
              'no-desc': (5, 0x20, 0), 'busy-desc': (2, 4, 0), 'error-desc': (3, 0x11, 0), 'short': (5, 0x20, 0),
-             'hang': 'hang', 'dead': 'dead'}
+             'hang': 'hang', 'dead': 'dead',
+             # These answer the first two as they should, so they know the command: what comes later is a failure
+             'late-hang': 'hang', 'late-nosense': (0, 0, 0)}
     flush = 'yes'
     flushes = 0
     silent = False
@@ -312,7 +314,9 @@ class Stick:
         elif op == 53 and self.FLUSH[self.flush]:
             self.flushes += 1
             what = self.FLUSH[self.flush]
-            if isinstance(what, str):
+            if self.flush.startswith('late-') and self.flushes <= 2:
+                pass
+            elif isinstance(what, str):
                 self.silent = True
             elif not what[2] or self.flushes <= what[2]:
                 self.fail(what[1], what[0])

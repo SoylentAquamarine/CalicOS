@@ -188,7 +188,7 @@ class Volume:
         b = self.sector(at)
         self.fat = at + int.from_bytes(b[14:16], "little")
         self.span = int.from_bytes(b[36:40], "little")
-        self.data = self.fat + b[16]*self.span
+        self.data, self.fats = self.fat + b[16]*self.span, b[16]
         self.spc = b[13]
         self.end = 2 + (at + int.from_bytes(b[32:36], "little") - self.data)//self.spc
         self.info = at + int.from_bytes(b[48:50], "little")
@@ -332,6 +332,11 @@ class Volume:
             return {}, Counter({"Fill.BIN: a link changed": 1}), soft
         if self.info is not None and (self.sector(self.info)[:4] != b"RRaA" or self.sector(self.info)[484:488] != b"rrAa"):
             bad["FSInfo is broken"] += 1
+        elif self.info is not None:     # Other systems show this number as the free room
+            count = int.from_bytes(self.sector(self.info)[488:492], "little")
+            free = self.end - 2 - len(self.links_now) - (self.fill[1] - self.fill[0] + 1 if self.fill else 0)
+            if count not in (0xFFFFFFFF, free):
+                bad["FSInfo gives a wrong number of free clusters"] += 1
         todo = [(self.root, "", ())]
         while todo:
             c, path, mates = todo.pop()
@@ -361,6 +366,10 @@ class Volume:
                 need = (size + self.spc*512 - 1)//(self.spc*512)
                 if len(chain) < need:
                     bad[f"{name}: its chain is too short"] += 1
+                if self.info is not None and self.fats == 2 and any(    # The second table is for when the first can't be read
+                        int.from_bytes(self.sector(self.fat + self.span + c//128)[c % 128*4:c % 128*4 + 4], "little") & 0xFFFFFFF
+                        != self.links_now.get(c) for c in chain[:need - 1]):
+                    bad[f"{name}: another chain in the second table"] += 1
                 if len(chain) > need:
                     soft["a chain longer than its file"] += 1
                 got[name] = size, b"".join([self.cluster(c) for c in chain[:need]])[:size] if wanted(name) else None
