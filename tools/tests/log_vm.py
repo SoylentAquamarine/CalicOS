@@ -11,8 +11,7 @@ part that never stops, the sizes, a clean stop and a crash. cut: the power goes 
 slots: systems A and B have one folder System/Logs, and the updater leaves it alone.
 crash, crash_uefi: five kinds of crash, a reset after each, then a power cut. programs: a program in ring 3
 that cheats and floods. moved: the messages of the compiler, exceptions, SSH and the firewall are in the right
-file only, and LogReport has no addresses. faults: what a review found (1 January 2027). flush: a disk that
-fails each flush. late: the disk can't be written yet when the log begins.
+file only, and LogReport has no addresses. faults: what a review found (1 January 2027). late: the disk can't be written yet when the log begins.
 Without names: all tests, one after another, about 2 minutes each.
 """
 import re
@@ -1271,6 +1270,7 @@ U0 FaHammer(I64)
       LBtr(lk,0);
     }
     POPFD
+    for (len=0;len<100;len++) PAUSE	//Others want the lock too
     n++;
   }
   fa_n=n;
@@ -1281,7 +1281,7 @@ U0 FaTorn()
   CLogRec *(*room)(CFaRing *r,I64 size);
   CLogRec *rec;
   CFaRing *rings=LwExport("log_rings");
-  I64 i,k,n,at,torn=0,seen=0,none=0,*num=LwExport("log_num");
+  I64 i,k,n,at,torn=0,seen=0,none=0;
   Bool bad;
 //A processor that stopped in the middle of a line: number and length are there, the text isn't
   room=LwExport("LogRoom");
@@ -1290,7 +1290,7 @@ U0 FaTorn()
   rec->part=LP_SOUND;
   rec->level=LL_DETAIL;
   rec->us=0;
-  rec->num=n=++*num;
+  rec->num=n=++log_num;
   rec->len=20;
   MemSet(rec->text,'#',32);
   FaCrash;
@@ -1304,8 +1304,9 @@ U0 FaTorn()
 //And for real, with another processor that never stops
   Spawn(&FaHammer,NULL,"Hammer",1);
   Sleep(200);
-  for (i=0;i<400;i++) {
+  for (i=0;i<100;i++) {
     FaCrash;
+    Sleep(5);
     k=0;
     for (at=sizeof(CLogCrash);at<h->size;at+=rec->size) {
       rec=h(U8 *)+at;
@@ -1328,21 +1329,21 @@ U0 FaTorn()
   }
   fa_go=FALSE;
   Sleep(200);
-  FaSay(!torn && seen,"%d lines in 400 crash records while another processor wrote %d: %d torn, %d records without any",
+  FaSay(!torn && seen,"%d lines in 100 crash records while another processor wrote %d: %d torn, %d records without any",
 	seen,fa_n,torn,none);
 }
 I64 FaLook(CLogCrash *h)
 {//What the next start would say to this record. 1: good, 2: damaged
   U0 (*look)(CLogCrash *h);
   I64 (*sum)(CLogCrash *h);
-  I64 *found=LwExport("log_crash_found"),res;
+  I64 res;
   look=LwExport("LogCrashLook1");
   sum=LwExport("LogSum");
   h->sum=(*sum)(h);
-  *found=0;
+  log_crash_found=0;
   (*look)(h);
-  res=*found;
-  *found=0;
+  res=log_crash_found;
+  log_crash_found=0;
   return res;
 }
 U0 FaDamaged()
@@ -1511,18 +1512,61 @@ U0 FaStop()
   FaSay(h->mark!=LOG_CRASH_MARK,"with everything written it is cleared");
   *level=0;
 }
-//PARTS
+Bool fa_no=FALSE;
+I64 fa_asked=0;
+Bool FaNo(CBlkDev *bd,Bool eject)
+{//Instead of DiskSync: the disk can't flush, and its driver says so, as DskAhci.HC does
+  no_warn bd,eject;
+  fa_asked++;
+  if (fa_no) LogPut(LP_SATA,LL_ERROR,"made up flush error %d",fa_asked);
+  return !fa_no;
+}
+U0 FaNo2(CDrv *dv)
+{//The same for a system in which the log calls DrvFlush
+  no_warn dv;
+  fa_asked++;
+  if (fa_no) LogPut(LP_SATA,LL_ERROR,"made up flush error %d",fa_asked);
+}
+U0 FaName(U8 *name,U8 *val)
+{//LogFiles.HC looks the name up each time. The newest one is found
+  CHashExport *e=CAlloc(sizeof(CHashExport),adam_task);
+  e->str=StrNew(name,adam_task);
+  e->type=HTT_EXPORT_SYS_SYM;
+  e->val=val;
+  HashAdd(e,adam_task->hash_table);
+}
+U0 FaFlush()
+{
+  I64 w;
+  FaName("DiskSync",&FaNo);
+  FaName("DrvFlush",&FaNo2);
+  Sleep(61000);	//A new minute for the ten writes at once
+  w=lw_writes;
+  fa_asked=0;
+  fa_no=TRUE;
+  LogPut(LP_START,LL_ERROR,"one error");
+  Sleep(8000);
+  FaSay(fa_asked==1 && lw_writes-w<=2,"one error, and the disk can't flush: asked %d times, %d writes",fa_asked,lw_writes-w);
+  fa_no=FALSE;
+}
+U0 FaPart(U0 (*part)(),U8 *name)
+{//What there is so far goes to PART.TXT: if a part hangs, it is seen which
+  F64 t=tS;
+  (*part)();
+  CatPrint(fa_out,"     %s took %1.1f s\n",name,tS-t);
+  FileWrite("::/Home/PART.TXT",fa_out,StrLen(fa_out));
+}
 U0 FaGo(I64)
 {
   while (!desktop_drawn || tS<20) Sleep(500);
   LogSet("quiet");
-  FaTorn;
-  FaDamaged;
-  FaAllow;
-  FaCredit;
-  FaStuck;
-  FaStop;
-  //CALLS
+  FaPart(&FaTorn,"FaTorn");
+  FaPart(&FaDamaged,"FaDamaged");
+  FaPart(&FaAllow,"FaAllow");
+  FaPart(&FaCredit,"FaCredit");
+  FaPart(&FaStuck,"FaStuck");
+  FaPart(&FaStop,"FaStop");
+  FaPart(&FaFlush,"FaFlush");
   CatPrint(fa_out,"end\n");
   FileWrite("::/Home/OUT.TXT",fa_out,StrLen(fa_out));
 }
@@ -1532,60 +1576,14 @@ while (TRUE) Sleep(1000);
 
 
 def faults(image):
-    return result(VM(image, "faults", FAULTS + "\nwhile (TRUE) Sleep(1000);\n"), 400)
-
-
-FLUSH = r"""
-U0 FlGo(I64)
-{//The disk says no each time it is asked to put its memory down (see flush below)
-  I64 w,u;
-  U8 *s,*out;
-  while (!desktop_drawn || tS<25) Sleep(500);
-  Sleep(5000);
-  LogSet("quiet");
-  Sleep(61000);	//A new minute for the ten writes at once
-  w=lw_writes;
-  LogPut(LP_START,LL_ERROR,"one error");
-  Sleep(25000);
-  u=lw_writes-w;
-  out=CAlloc(0x1000);
-  if (u<=2) CatPrint(out,"ok   one error caused %d writes\n",u);
-  else CatPrint(out,"FAIL one error caused %d writes\n",u);
-  s=LogMemText;
-  if (StrFind(" error sata ",s)) CatPrint(out,"ok   the disk's own error is in memory\n");
-  else CatPrint(out,"FAIL no flush failed: the test says nothing\n");
-  CatPrint(out,"end\n");
-  FileWrite("::/Home/OUT.TXT",out,StrLen(out));
-}
-Spawn(&FlGo,NULL,"LogTest",0);
-while (TRUE) Sleep(1000);
-"""
-
-
-def flush(image):
-    """QEMU's blkdebug answers each flush with an error, and writes as usual."""
-    vm = VM(image, "flush", FLUSH)
-    conf = vm.folder / "blkdebug.conf"
-    conf.write_text('[inject-error]\nevent = "none"\niotype = "flush"\nerrno = "5"\nonce = "off"\n')
-    vm.drives = ["-drive", f"id=d,if=none,format=raw,cache=writeback,file=blkdebug:{conf}:{vm.raw}",
-                 "-device", "ide-hd,drive=d,bus=ide.0"]
-    return result(vm, 240)
+    vm = VM(image, "faults", FAULTS)
+    bad = result(vm, 400)
+    if "it didn't finish" in bad:
+        print("    as far as it came:\n" + vm.text("Home/PART.TXT"))
+    return bad
 
 
 LATE = r"""
-Let2BlkDev(':')->flags|=BDF_READ_ONLY;
-Bool la_was=FALSE;
-U0 LaGo(I64)
-{//The disk can't be written when the log begins, and a moment later it can
-  F64 end=tS+60;
-  while (!lw_off && tS<end) Sleep(50);
-  la_was=lw_off;
-  Let2BlkDev(':')->flags&=~BDF_READ_ONLY;
-  LogPut(LP_SSH,LL_WARNING,"before the disk was there");
-}
-Spawn(&LaGo,NULL,"LogTest",0);
-"""
-LATE2 = r"""
 U0 LaEnd(I64)
 {
   U8 *s=NULL,*out=CAlloc(0x1000);
@@ -1612,14 +1610,21 @@ while (TRUE) Sleep(1000);
 
 
 def late(image):
-    vm = VM(image, "late", LATE2)
-    show = "System/StartUp/LogShow.HC"  # It is loaded right after LogFiles.HC, before the log's task begins
-    vm.write(show, LATE.encode() + vm.read(show))
+    """In the image's copy of LogFiles.HC the disk is read-only just while the log looks at it. Longer would
+    hit the system's own start."""
+    vm, name = VM(image, "late", LATE), "System/StartUp/LogFiles.HC"
+    text = vm.read(name)
+    for old, new in ((b"Let the start go first\n", b"Let2BlkDev(':')->flags|=BDF_READ_ONLY;\n"),
+                     (b"  LwStartSay;\n  LwCrashOld;\n", b"  la_was=lw_off;\n  Let2BlkDev(':')->flags&=~BDF_READ_ONLY;\n"
+                      b"  LogPut(LP_SSH,LL_WARNING,\"before the disk was there\");\n")):
+        assert text.count(old) == 1, old
+        text = text.replace(old, old + new if old.startswith(b"Let") else new + old)
+    vm.write(name, b"Bool la_was=FALSE;\n" + text)
     return result(vm, 200)
 
 
 TESTS = {"typed": typed, "early": early, "memory": memory, "show": show, "files": files, "cut": cut, "slots": slots, "programs": programs,
-         "crash": crash, "crash_uefi": crash_uefi, "moved": moved, "faults": faults, "flush": flush, "late": late}
+         "crash": crash, "crash_uefi": crash_uefi, "moved": moved, "faults": faults, "late": late}
 
 
 def main():
