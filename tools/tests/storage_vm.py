@@ -1308,8 +1308,8 @@ U0 Main()
   Say("both files are right",Is(N(x,"New/35D0BA28_L.PRJ"),600,1) && Is(N(x,"New/35D0BA28.PRJ"),610,2));
   Say("a name with a space, then without it",Put(N(x,"New/My File.TXT"),620,3) && Put(N(x,"New/MYFILE.TXT"),630,4));
   Say("both files are right",Is(N(x,"New/My File.TXT"),620,3) && Is(N(x,"New/MYFILE.TXT"),630,4));
-  Say("three endings, then two",Put(N(x,"New/Kernel.BIN.Z"),640,5) && Put(N(x,"New/KERNEL.Z"),650,6) &&
-	Is(N(x,"New/Kernel.BIN.Z"),640,5) && Is(N(x,"New/KERNEL.Z"),650,6));
+  Say("three endings, then two",Put(N(x,"New/Kernel.BIN.X"),640,5) && Put(N(x,"New/KERNEL.X"),650,6) &&
+	Is(N(x,"New/Kernel.BIN.X"),640,5) && Is(N(x,"New/KERNEL.X"),650,6));
   Say("other capitals are the same file",Put(N(x,"New/Readme.TXT"),660,7) && Put(N(x,"New/README.TXT"),670,8) &&
 	Is(N(x,"New/Readme.TXT"),670,8));
   Say("a folder, then one with its first eight letters",DirMk(N(x,"New/Long folder name")) && DirMk(N(x,"New/LONGFOLD")));
@@ -1448,7 +1448,7 @@ def short(image, folder, say):
             say(line.startswith("ok"), line[5:])
     say("END\n" in text, "the program came to its end")
     for name, size, seed in (("35D0BA28_L.PRJ", 600, 1), ("35D0BA28.PRJ", 610, 2), ("My File.TXT", 620, 3), ("MYFILE.TXT", 630, 4),
-                             ("Kernel.BIN.Z", 640, 5), ("KERNEL.Z", 650, 6), ("ABCDEFGHIJ.TXT", 690, 10), ("QRSTUVWXYZ.TXT", 700, 11)):
+                             ("Kernel.BIN.X", 640, 5), ("KERNEL.X", 650, 6), ("ABCDEFGHIJ.TXT", 690, 10), ("QRSTUVWXYZ.TXT", 700, 11)):
         say(sv.run("mtype", "-i", fat, "::/New/" + name, ok=False) == pat(size, seed), f"Linux reads the right file: {name}")
     say(all(sv.run("mtype", "-i", fat, f"::/Many/Photo number {i:03}.JPG", ok=False) == pat(100+i, i) for i in range(0, 300, 7)),
         "and of those that begin alike")
