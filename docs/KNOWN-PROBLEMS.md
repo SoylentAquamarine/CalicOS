@@ -165,7 +165,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Seen:* 31 December, QEMU without KVM under AMD's name (`-cpu max`, `qemu64`, `EPYC`, `Opteron_G5`). The start log says "Ring 3: the kernel uses top-level entry 1 or 511"
 - *Cause:* their memory map has a reserved range that ends at 1 TB. CalicOS takes the end of the last range as the end of memory and maps all of it, also the part ring 3 needs. With the end corrected by a debugger, all steps pass
 - *Not hit:* the HP, whose map ends at 9.5 GB
-- *To do:* leave reserved ranges out when looking for the end of memory, never below 4 GB. Not written yet
+- *Repaired in main (1be9054), for build 9:* reserved ranges no longer count for the end of memory, never below 4 GB. New test `tools/tests/amd_vm.py`: under emulation with the names max, qemu64, EPYC and Opteron_G5 a ring 3 program runs to its end; build 8 fails it. Not on the HP or the MacBook yet: it is start-up code, so the HP gets it first, with the watchdog
 
 ## Not tested
 

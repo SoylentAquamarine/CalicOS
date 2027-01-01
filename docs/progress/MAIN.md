@@ -25,6 +25,14 @@
 
 ## Log
 
+**1 Jan, 01:33. The end of memory is repaired (known problem 94), with six review findings in the memory mapping.** In main, for build 9.
+- *The repair:* one place at the start of the page table set-up, for BIOS and UEFI starts. Reserved ranges no longer count for the end of memory; never below 4 GB. Device windows above the end work as before (the test's NVMe window is at 512 GB)
+- *Codex's six findings were all true:* a 2 MB page stayed cached when the table for its split couldn't be had (build 8 left 6 such pages, now 0); adjacent usable ranges counted as mixed; zero-length ranges; page tables cleared before checking they fit (a machine with memory at 5 TB never reached the desktop, now it starts with less); the BIOS list that stops at 47 entries now says so; the ring 3 message names its limits
+- *Tests on one build of this source:* `mem_vm` nine cases (four new), `ring3_vm`, `efi_vm`, smoke 25 of 25, and the new `amd_vm` with four processor names under emulation
+- *Not done:* the UEFI loader's silent stop at 256 entries. *Not on hardware:* it is start-up code; the HP first, with the watchdog
+- *The job's own slip:* for part of the night two of its machines ran at once
+- *Also merged:* `CalicOSStdIns` and `CalicOSStaffIns` are removed (Steve said yes): they installed the removed personal account from paths on Terry's computer. Build and smoke passed
+
 **1 Jan, 01:23. The link checker finishes, and seven more notes from the program session.**
 - *Link checker (`LinkChk`):* it never finished on the help index, because for each of 54 index links it built a whole help index in a new task and never freed it. Codex found the cause by reading and wrote the repair; I read it line by line, built it and ran it in a machine. Now: the help index in 38 ms, the whole help folder (1,634 links) in 0.6 s, 0 bad, 4 address links honestly "not checked". A test page with two good and two bad links gives 2 bad. Checking a link no longer runs the code of an address link. In main
 - *Still wrong, old:* the line number it prints is one less than the editor's line
