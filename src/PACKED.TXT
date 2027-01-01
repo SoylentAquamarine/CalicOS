@@ -344,6 +344,7 @@ System/Adam/DolDoc/DocTerm.HC
 System/Adam/DolDoc/DocTree.HC
 System/Adam/DolDoc/DocWidgetWiz.HC
 System/Adam/DolDoc/MakeDoc.HC
+System/Adam/Gr/FbWc.HC
 System/Adam/Gr/Gr.HH
 System/Adam/Gr/GrAsm.HC
 System/Adam/Gr/GrBitMap.HC

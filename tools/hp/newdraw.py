@@ -11,7 +11,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-NAMES = {"_SCRN_COPY": "_ND_COPY", "_SCRN_DONE": "_ND_DONE", "ScrnCopy": "NdCopy", "ScrnDone": "NdDone",
+NAMES = {"_SCRN_COPY": "_ND_COPY", "_SCRN_DONE": "_ND_DONE", "_SCRN_ROW8": "_ND_ROW8", "ScrnRow8": "NdRow8", "ScrnCopy": "NdCopy", "ScrnDone": "NdDone",
          "EfiFbPut": "NdPut", "EfiFbRows": "NdRows", "efi_line": "nd_line"}
 
 HEAD = '''//Made by tools/hp/newdraw.py from GrDisp.HC. The new drawing beside that of the running system.

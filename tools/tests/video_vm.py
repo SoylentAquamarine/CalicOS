@@ -10,6 +10,8 @@ wc      tools/hp/ScrnRep.HC and ScrnWc.HC with 1 and 4 cores: every dot right wh
         everything back afterwards. QEMU can't show what it brings
 new     tools/hp/newdraw.py: this checkout's drawing beside that of the image, and ScrnRep, DrawTime and
         ScrnWc in the same session, in an order in which each was loaded before
+start   write combining as part of the start: on, switched off, after starts that brought no desktop, with 1 and 4
+        cores. And the clock: it must never go back, with the old timer in place of the HPET
 edid    the same with made-up monitors (MockFw.HC) and the loader of this checkout, also one for a slow screen
 trial   a size on trial: kept after a yes, gone after 20 seconds without an answer and after a power cut
 page    the Display page, with the slider on the size that is twice as large: a picture to look at
@@ -156,6 +158,58 @@ def new(image, sizes, src):
             print(f"--- {size}: {'ok' if good else 'FAIL'}\n{said.strip()}", flush=True)
             bad += not good
             g.shot("after")
+        finally:
+            g.stop()
+    return bad
+
+
+# name: ScrnWc.TXT before (KEY: this computer), on or off, ScrnWc.TXT afterwards, cores
+START = {
+    "first": (None, 1, "ok KEY", 1),
+    "first-4": (None, 1, "ok KEY", 4),
+    "known": ("ok KEY", 1, "ok KEY", 4),
+    "other-computer": ("ok 1-2-3", 1, "ok KEY", 1),
+    "off": ("off", 0, "off", 1),
+    "no-desktop": ("try KEY", 0, "wait KEY", 1),
+    "second-try": ("wait KEY", 1, "ok KEY", 1),
+    "twice-no-desktop": ("last KEY", 0, "off", 1),
+}
+CLOCK = """I64 ClockBack(I64 n)
+{
+  I64 back=0,i;
+  F64 t,last=0;
+  for (i=0;i<n;i++) {
+    t=tS;
+    if (t<last) back++;
+    last=t;
+    if (!(i&255)) Yield;
+  }
+  return back;
+}
+"""
+
+
+def start(image, names, src):
+    bad, key = 0, "?"
+    for name in names:
+        before, on, after, cores = START[name]
+        files = [("Home/Clock.HC", CLOCK.encode())]
+        if before:
+            files.append(("etc/ScrnWc.TXT", before.replace("KEY", key).encode() + b"\n"))
+        g = guest(image, "640x480", src, files, args=("-smp", str(cores)), name="start-" + name)
+        try:
+            g.do("Sleep(5000);")
+            said = plain(g.do('"wc %d pat %X pages %d key %s: %s;",efi_wc,FwPatGet,FwUses,fw_key,fw_why;'))
+            got = re.search(r"wc (\d) pat (\w+) pages (\d+) key (\S+): (.*?);", said)
+            key = got[4]
+            file = g.get("etc/ScrnWc.TXT").decode("latin-1").strip()
+            g.do('ExeFile("C:/Home/Clock.HC");')
+            clock = plain(g.do('"hpet %d;",cnts.HPET_freq;cnts.HPET_freq=0;"back %d;",ClockBack(300000);', 100)).strip()
+            fine = int(got[1]) == on and (int(got[3]) > 0) == bool(on) and ("40100070406" in got[2]) == bool(on)
+            fine = fine and file == after.replace("KEY", key) and "back 0;" in clock
+            print("ok  " if fine else "FAIL", f"{name}: {got[0]} file '{file}'; clock {clock}", flush=True)
+            bad += not fine
+            g.shot("desktop")
         finally:
             g.stop()
     return bad
@@ -357,7 +411,7 @@ def page(image, sizes, src):
 def main():
     words = [a for a in sys.argv[1:] if a != "--src"]
     image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or tuple({"own": OWN, "edid": EDID, "trial": TRIAL}.get(words[1], SIZES))
-    bad = {"time": times, "same": same, "pick": pick, "own": own, "wc": wc, "new": new, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
+    bad = {"time": times, "same": same, "pick": pick, "own": own, "wc": wc, "new": new, "start": start, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
     print(f"{bad} failed" if bad else "all passed")
     return int(bool(bad))
 

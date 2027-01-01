@@ -75,6 +75,7 @@ U32 *gr32_shown=NULL;	//What is on the screen. Layers drawn over each other chan
 			//frame, but the picture stays the same
 
 extern U8 *MmioMap(I64 phys,I64 size); //Kernel, DskNVMe.HC
+extern U0 SysLog(U8 *fmt,...); //Kernel, Log.HC
 
 U0 EfiFbFlush()
 {
@@ -100,7 +101,7 @@ asm {
 _SCRN_COPY::
 //Dots from ordinary memory to the screen, from left to right, 8 bytes at a time. A whole
 //stretch in one go: on the HP 640x480 dots take 3 ms this way (7 ms with 4 bytes a write), and took 124 ms
-//when each dot was worked out between two writes. The screen is never read. Not 16 bytes: the kernel leaves SSE switched off (CR4 bit 9), and tasks don't keep its registers.
+//dot by dot, the old way. The screen is never read. Not 16 bytes: the kernel leaves SSE switched off (CR4 bit 9), and tasks don't keep its registers.
 	PUSH	RBP
 	MOV	RBP,RSP
 	PUSH	RSI
@@ -133,10 +134,33 @@ _SCRN_COPY::
 	POP	RSI
 	POP	RBP
 	RET1	24
+_SCRN_ROW8::	//U32 *dst,U8 *src,U32 *pal: 8 dots of the 16 colours, looked up, to ordinary memory
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RSI
+	PUSH	RDI
+	MOV	RDI,U64 SF_ARG1[RBP]
+	MOV	RAX,U64 SF_ARG2[RBP]
+	MOV	RSI,U64 SF_ARG3[RBP]
+	MOV	RAX,U64 [RAX]
+	MOV	RCX,8
+@@05:	MOV	RDX,RAX
+	AND	RDX,15
+	MOV	EDX,U32 [RSI+RDX*4]
+	MOV	U32 [RDI],EDX
+	SHR	RAX,8
+	ADD	RDI,4
+	DEC	RCX
+	JNZ	@@05
+	POP	RDI
+	POP	RSI
+	POP	RBP
+	RET1	24
 _SCRN_DONE::	//What was written is on its way to the screen before anything after this (SFENCE)
 	DU8	0x0F,0xAE,0xF8;
 	RET
 }
+_extern _SCRN_ROW8 U0 ScrnRow8(U32 *dst,U8 *src,U32 *pal);
 _extern _SCRN_DONE U0 ScrnDone();
 _extern _SCRN_COPY U0 ScrnCopy(U32 *dst,U32 *src,I64 dots);
 
@@ -161,7 +185,7 @@ U0 EfiFbRows(I64 r0,I64 r1)
   U8 *src,*cache=efi_cache+r0*GR_WIDTH,*row;
   U32 v,*t,*shown;
   I64 *a,*b;	//Two full-colour pixels at a time
-  Bool dirty,same,put;
+  Bool dirty,same,put,plain=efi_w==GR_WIDTH;	//plain: a drawing dot is a screen dot
   if (efi_first_frame) {
     efi_first_frame=FALSE;
     //Only clear the letterbox. The first full update replaces the picture itself.
@@ -209,7 +233,17 @@ U0 EfiFbRows(I64 r0,I64 r1)
 	    same=TRUE;
 	}
 	put=FALSE;
-	if (!same)
+	c=*src(I64 *);
+	if (plain && !(c&0x8080808080808080)) {	//8 dots of the 16 colours, all at once: a large picture is mostly these
+	  c&=0x0F0F0F0F0F0F0F0F;
+	  if (*cache(I64 *)!=c) {
+	    *cache(I64 *)=c;
+	    ScrnRow8(efi_line+efi_x0+x,src,efi_pal);
+	    if (first<0) first=x;
+	    last=x+7;
+	    put=TRUE;
+	  }
+	} else if (!same)
 	  for (k=x;k<x+8;k++) {
 	    c=src[k-x];
 	    if (c!=TC_MARK)
@@ -293,14 +327,19 @@ CBGR48 EfiFbPalGet(I64 color_num)
   return efi_bgr[color_num&(COLORS_NUM-1)];
 }
 
+#include "FbWc"
+
 Bool EfiFbInit()
 {//TRUE if the loader left a framebuffer we can use.
   CEfiFb *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
 	46*sizeof(CMemE820);
+  U8 *wc;
   if (f->sig!='TEFI' || f->width<GR_WIDTH || f->height<GR_HEIGHT) return FALSE;
   EfiFbFit(f->width,f->height);
   efi_fb_base=MmioMap(f->fb(I64),f->pitch*f->height*4);
   if (!efi_fb_base) return FALSE;
+  if (wc=FwStart(f->fb(I64),f->pitch*f->height*4)) efi_fb_base=wc;
+  SysLog("Screen: write combining %s\n",fw_why);
   efi_cache=MAlloc(GR_WIDTH*GR_HEIGHT);
   efi_line=CAlloc(f->width*sizeof(U32));
   gr32=CAlloc(GR_WIDTH*GR_HEIGHT*sizeof(U32));

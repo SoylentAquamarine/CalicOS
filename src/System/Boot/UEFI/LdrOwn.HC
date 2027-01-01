@@ -6,14 +6,15 @@
 // firmware itself had set when it started the loader is the best hint: it may
 // be smaller than the screen's own, but a picture was there.
 //
-// A large picture on slow screen memory makes a computer unusable: the HP needs
-// 0.4 us for every write, 0.8 s for 1600x1200 dot by dot (1 January 2027). So the
+// A large picture on slow screen memory makes a computer hard to use. So the
 // loader measures, and a size is taken only if all of it can be written in
-// LDR_OWN_TIME, the time between two pictures. If not even a smaller one can,
-// it is 640x480.
+// LDR_OWN_TIME. If not even a smaller one can, it is 640x480. A whole new picture
+// is rare, only what changes is written. And this is the time without write
+// combining, which the kernel switches on later (Adam/Gr/FbWc.HC). The HP:
+// 3840x2160 about 70 ms here, 9 ms with it (1 January 2027).
 #define LDR_OWN_MAX_W   1920 //GrSizeInit in the kernel draws no larger picture
 #define LDR_OWN_MAX_H   1200
-#define LDR_OWN_TIME    33   //Milliseconds one full picture may take
+#define LDR_OWN_TIME    100  //Milliseconds one full picture may take
 #define LDR_OWN_TRY     65536 //Dots written to find out
 #define LDR_EDID_TIMING 54   //The first timing is the size the monitor prefers
 

@@ -239,7 +239,7 @@ EFI_STATUS efiapi MockDog(UINTN seconds,U64i code,UINTN size,CHAR16 *text)
 EFI_STATUS efiapi MockQuery(CEfiGop *self,U32i mode,UINTN *size,
         CEfiGopInfo **info)
 {
-  if (mode==2 || mode>=MOCK_MODES) //A hole in the list
+  if (mode>=MOCK->mode.MaxMode || (mode==2 && !MOCK->screen[1])) //A hole in the list
     return EFI_DEVICE_ERROR;
   *size=sizeof(CEfiGopInfo);
   *info=&MOCK->info[mode];
@@ -338,6 +338,7 @@ U0 MockScreen(CEfiBoot *bs)
   CMock *k=MOCK;
   CBootLoad *more=bs;
   EFI_HANDLE *list,h;
+  CMockEdid *was;
   U16i *p=k->screen+3;
   U64i i,n=0,modes=k->screen[1];
   if ((*bs->LocateProtocol)(EFI_GUID_GOP,0,&k->real))
@@ -369,7 +370,12 @@ U0 MockScreen(CEfiBoot *bs)
       h=0;
       (*more->Install)(&h,EFI_GUID_GOP,0,k->real);
     }
-    (*more->Install)(&h,MOCK_EDID_ACTIVE,0,&k->edid[i]);
+    if (!(*bs->HandleProtocol)(h,MOCK_EDID_ACTIVE,&was)) {
+      PutText(L"EDID WAS THERE\n"); //The real firmware's: ours in its place
+      was->size=128;
+      was->data=k->edid[i].data;
+    } else if ((*more->Install)(&h,MOCK_EDID_ACTIVE,0,&k->edid[i]))
+      PutText(L"NO EDID\n");
   }
 }
 
