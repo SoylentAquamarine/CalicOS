@@ -510,8 +510,8 @@ Bool SdBdTry(CBlkDev *bd,I64 ms)
 CTask *sd_chk_t[SD_T_MAX];	//The windows whose text has marks of a change, for SdChkTask
 I64 sd_chk_num[SD_T_MAX],sd_chk_n=0,
 	sd_chk_gen=0;		//Goes up with every check, and when one is left behind: that one writes nothing more
-U8 sd_chk_res[SD_T_MAX],	//0: not compared. 1: not the text of its file, or nobody can tell. 2: the same
-	sd_chk_title[SD_T_MAX][40];
+U8 sd_chk_res[SD_T_MAX];	//0: not compared. 1: not the text of its file, or nobody can tell. 2: the same
+U8 sd_chk_title[SD_T_MAX][40];
 Bool sd_chk_done=FALSE,
 	sd_chk_doc=FALSE;	//SdChkTask has a text's lock just now
 
@@ -599,7 +599,8 @@ U0 SdUnsaved()
   SdCollect;
   gen=++sd_chk_gen;
   sd_chk_n=0;
-  sd_chk_done=sd_chk_doc=FALSE;
+  sd_chk_done=FALSE;
+  sd_chk_doc=FALSE;
   for (i=0;i<sd_tn;i++)
     if (SdAlive(i)) {
       t=sd_t[i];

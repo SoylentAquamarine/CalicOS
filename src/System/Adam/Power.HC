@@ -256,7 +256,10 @@ public Bool PowerLook()
       acpi.pm1b_evt=PwPort(PwGas(f,160,PwU32(f,60)),acpi.evt_len);
       acpi.pm1a_cnt=PwPort(PwGas(f,172,PwU32(f,64)),2);
       acpi.pm1b_cnt=PwPort(PwGas(f,184,PwU32(f,68)),2);
-      if (f[89]<2) acpi.pm1a_cnt=acpi.pm1b_cnt=0;	//The table says the control registers are shorter than the two bytes written
+      if (f[89]<2) {	//The table says the control registers are shorter than the two bytes written
+	acpi.pm1a_cnt=0;
+	acpi.pm1b_cnt=0;
+      }
       acpi.flags=PwU32(f,112);
       if (acpi.flags&1<<20)
 	StrCpy(acpi.how,"ACPI without the PM1 registers (hardware-reduced)");

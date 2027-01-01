@@ -37,8 +37,9 @@ The third choice of the Start menu's question, "Close the desktop", is as it was
 1. **The log.** One line: power off or restart, who asked, how long the wait is. In `System.log`, as a note
 2. **The box,** only at the desktop. The screen dims, and a box in the middle counts down. **Esc** or **Cancel** stops everything, and that is logged too. **Enter** or the button "now" goes on at once. Tab and the arrow keys change the button. An Enter that is still held down from the menu doesn't count until it was let go
    - **Cancel cancels all of it.** A program that called `Reboot` while the box was open gets its call back and goes on, and a Ctrl-Alt-Del that was pressed once in the meantime is forgotten. Nothing asks again by itself. Only a second Ctrl-Alt-Del gets past a person who wants to cancel
+   - **Two restarts are not cancelled with somebody else's box,** because the system needs them: after a new system failed its trial (`SlotWatch.HC`), and after a screen size was rejected (`DispWin.HC`). They pass `SDF_MUST`. If they waited with a request that a person cancelled, they ask again for themselves, without a wait
    - **Text that isn't saved.** If an editor window has text that differs from its file, the box names the windows (four at most, then "and N more") and doesn't count down. Enter is Cancel there. Tabs that don't show count like windows. "Shut down anyway" loses the text, except in development windows: their text is kept aside and offered again at the next start
-   - **The check never waits.** If another program holds the text or its disk at that moment, the text counts as not saved when it was changed since it was opened. So the box can name a window whose text is saved. That is better than a shutdown that waits for ever
+   - **The check never holds up the box.** The marks "changed since it was opened" say which windows may have unsaved text. Comparing each text with its file can only take windows off that list. It runs in a task of its own ("ShutDown text") and gets 1.5 seconds for all windows. After that, or if another program holds the text or its disk, the marks alone decide. So the box can name a window whose text is saved. That is better than a box that never comes. A check that was left behind is ended, and gives back the disk it waited for
    - With nobody at a desktop (SSH, the text-only start) there is no box and no wait. Unsaved text is named in the log
 3. **Programs end.**
    - The task that asked (a program that called `Reboot`) is ended first, so that a disk it holds is free. Not the desktop, the task "Power" or the SSH server
@@ -58,6 +59,8 @@ The third choice of the Start menu's question, "Close the desktop", is as it was
 
 One note in the log says what the steps did, for example `Shutdown steps: 2 programs closed, SSH stopped, disks written out: C D; 81 ms; nothing skipped`.
 
+**If the shutdown's own task is gone** (a fault, or somebody ended it), the task "Power" and whoever waits for the shutdown notice it after 5 seconds. Before programs were ended, the request is dropped: the box goes, files can be written again, and a new shutdown can be asked for. After that point the disks are written out, the log stops and the computer restarts or switches off all the same. Both are errors in the log.
+
 **Every step has a limit,** so a program that hangs or a stick that doesn't answer can't keep the computer on. What was skipped is a warning in the log and a line in the box. Steps 3 and 4 have one limit together, 40 seconds. With the log's stop, the last pass over the disks and the end, the whole way takes about 50 seconds at the worst. With nothing in the way it takes less than a second after the wait. One thing has no limit: a driver that waits for its hardware with interrupts off. The shutdown can't take the processor back from it.
 
 ## Switching off
@@ -74,7 +77,7 @@ One note in the log says what the steps did, for example `Shutdown steps: 2 prog
 A short press sets a bit in one of those registers. The task "Power" reads and clears it five times a second. The bit's interrupt stays switched off at the interrupt controller, as the kernel leaves it, so nothing is raised that nobody handles.
 
 - On a computer where the firmware still looks after the power hardware (most that start by BIOS, and QEMU), CalicOS asks it at the start to hand over. Every system that uses ACPI does this. **Not tried on real hardware.** After it, the firmware no longer reacts to the button itself
-- Not in safe mode, and not while the setting is "do nothing": then ACPI is left alone until something is switched off. That is the way to keep CalicOS from the power hardware of a computer that doesn't take it well
+- Not in safe mode, not while the setting is "do nothing", and not before the settings are loaded (in the text-only start they never are): then ACPI is left alone until something is switched off. That is the way to keep CalicOS from the power hardware of a computer that doesn't take it well
 - A computer whose button isn't of the simple kind (the tables say so) isn't watched, and neither is one where "off" wasn't understood. Control Panel > Power says which it is
 
 ## To check on the HP and the MacBook
@@ -102,6 +105,7 @@ The dark screen is only black: the display isn't switched off, because CalicOS c
 
 ## What is not covered
 
+- **A USB disk's own lock** (`usb_lock` in `Kernel/BlkDev/DskUsb.HC`) stays with a task that is ended in the middle of a transfer. That was so before this work. After the 5 seconds a task gets to finish its file, it can happen: then no USB disk can be used until the restart. Known, and left to the USB work
 - **Files that a program has open** with `FOpen` are not closed by anybody when the program is ended. The system has no list of them. Each block that was written is on the disk, but the file's length may be the old one. Whole-file writes (`FileWrite`, which saving, copying and the editor use) are not cut, unless one takes longer than its 5 seconds: then the log names the task
 - **"Clean stop" says that the log stopped in order** and is on the disk, not that every other disk was written out. When a step was skipped, the line `Shutdown steps: ... skipped: ...` before it is a warning and says what. The log's own states (`stopped`, `incomplete`) are about the log's files only
 - **Making and deleting folders and files** (`DirMk`, `Del`, `Move`) are not counted like whole-file writes. The shutdown ends nobody while they hold a disk, but `Kill` on an ordinary day can still end a task in the middle of one, as it always could
@@ -113,9 +117,9 @@ The dark screen is only black: the display isn't switched off, because CalicOS c
 ## For whoever changes it
 
 - `ShutDown.HC` finds the log's task and its stop state (`log_task`, `log_stop`) by name too. They are declared in `KernelC.HH`, and such a name is a global variable in Adam's table, not an export: `SdKernel` looks for both. The log's task must pass the gate, or no stop is clean
-- The kernel knows five names: `shut_fp` (what `Reboot` calls), `shut_key` (Ctrl-Alt-Del was pressed), `fs_gate`, `fs_writes` and `fs_cut` (`FileWrite` and the end of a task, in `Kernel/KTask.HC`). They are in no header. `ShutDown.HC` finds them by name, because the first stage of a build runs Adam on an older kernel, and there it must do nothing
+- The kernel knows five names: `shut_fp` (what `Reboot` calls), `shut_key` (Ctrl-Alt-Del was pressed), `fs_shut`, `fs_writes` and `fs_cut` (`FileWrite` and the end of a task, in `Kernel/KTask.HC`). `FileWrite` counts itself first and asks `fs_shut` then; if the answer is "shut" it leaves the count, waits and asks again. So whoever shuts the gate and then finds `fs_writes` at 0 has nobody inside, on any processor. A write inside another write of the same task never asks. They are in no header. `ShutDown.HC` finds them by name, because the first stage of a build runs Adam on an older kernel, and there it must do nothing
 - `CTask` has two fields more, at its end: `fs_wr` (the whole-file writes the task is inside) and `fs_wr_end` (until when the scheduler lets it finish). The scheduler reads them in `Kernel/Sched.HC`, at `RESTORE_RSI_TASK2`
 - `Reboot` comes back to its caller when a person cancels. Code after a call of `Reboot` must be able to go on
 - SSH, the settings and the desktop are loaded after Adam. They are found by name too
-- The test is `tools/tests/shutdown_vm.py IMAGE [part ...]`, 22 parts. `control` with an image from before this work shows that the checks can fail. The parts `child`, `background`, `kill`, `held`, `tabs`, `hold`, `both` and `acpi` each show one finding of the review: they fail on the image from before its repairs
-- Not shown by a test, only read in the source: a fault inside the box or while the text is checked, a shutdown task that can't be started, a disk that can't be locked at the end, more than four windows with unsaved text, a held Enter, long titles
+- The test is `tools/tests/shutdown_vm.py IMAGE [part ...]`, 28 parts. `control` with an image from before this work shows that the checks can fail. The parts `child`, `background`, `kill`, `held`, `tabs`, `hold`, `both`, `acpi`, `stuck`, `keep`, `must`, `enter` and `lost` each show one finding of a review: they fail with the code from before its repair. `gate` tries the gate for new files by hand
+- Not shown by a test, only read in the source: a fault inside the box or while the text is checked, a shutdown task that can't be started, no memory for an exception handler, a disk that can't be locked at the end, more than four windows with unsaved text, long titles, the power button in the text-only start
