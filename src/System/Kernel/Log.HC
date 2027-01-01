@@ -460,6 +460,12 @@ U0 LogTask(U8 *dst,U8 *name)
   if (!i) *dst='-';
 }
 
+U0 LogLater(I64 *t,I64 us)
+{//Times are taken before the lock, so another processor can come first with a later one. That one stays.
+//More than a second back: the clock itself changed
+  if (us>*t || *t-us>1000000) *t=us;
+}
+
 U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len)
 {//text is the caller's own, LOG_TEXT+1 bytes: it is made clean here
   I64 i,k,rate=LOG_RATE,us=LogTime,hash=level+1;
@@ -491,7 +497,7 @@ U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len)
   p=&log_parts[part];
   if (p->num && p->hash==hash && us-p->last<LOG_FOLD) {
     p->count++;
-    p->last=us;
+    LogLater(&p->last,us);
     log_folded++;
   } else {
     if (!p->started[k]) {
@@ -499,7 +505,7 @@ U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len)
       p->tok[k]=LOG_BURST/LOG_RATE*rate*1000000;
     } else if (us>p->tok_us[k])
       p->tok[k]=MinI64(p->tok[k]+MinI64(us-p->tok_us[k],100000000)*rate,LOG_BURST/LOG_RATE*rate*1000000);
-    p->tok_us[k]=us;
+    LogLater(&p->tok_us[k],us);
     if (p->tok[k]<1000000) {
       p->left++;
       log_left++;

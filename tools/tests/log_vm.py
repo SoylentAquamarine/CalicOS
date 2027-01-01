@@ -1387,6 +1387,48 @@ U0 FaAllow()
   FaSay(SysLogTotal==n+1,"one line says so");
   FaSay(FaProg(p,-1)==0 && SysLogTotal==n+1,"and it isn't said again");
 }
+class CFaPart	//CLogPart of Kernel/Log.HC
+{
+  I64	hash,num,count,first,last,wait,left,left_us,tok[2],tok_us[2];
+};
+I64 fa_ask=0,fa_begun=0,fa_done=0;
+U0 FaLate(I64)
+{
+  I64 n=0;
+  while (n<100) {
+    while (fa_ask==n) PAUSE
+    n++;
+    fa_begun=n;
+    LogPut(LP_BATTERY,LL_NOTE,"late %d",n);
+    fa_done=n;
+  }
+}
+U0 FaCredit()
+{//Processor 1 takes the time and waits for the lock. Meanwhile somebody with a later time was there
+  CFaPart *p=LwExport("log_parts");
+  I64 i,t,end,bad=0,*lk=LwExport("log_lock");
+  p=p(U8 *)+LP_BATTERY*(offset(CFaPart.tok_us)+16+3+TASK_NAME_LEN);
+  LogPut(LP_BATTERY,LL_NOTE,"credit");
+  FaSay(LogTime-p->tok_us[1]<1000000,"the test has the right place");
+  Spawn(&FaLate,NULL,"Late",1);
+  Sleep(100);
+  for (i=1;i<=100;i++) {
+    PUSHFD
+    CLI
+    while (LBts(lk,0)) PAUSE
+    fa_ask=i;
+    while (fa_begun!=i) PAUSE
+    end=LogTime+60;
+    while (LogTime<end) PAUSE
+    t=LogTime;
+    p->tok_us[1]=t;
+    LBtr(lk,0);
+    POPFD
+    while (fa_done!=i) Sleep(1);
+    if (p->tok_us[1]<t) bad++;
+  }
+  FaSay(!bad,"a part's time went back %d times of 100",bad);
+}
 //PARTS
 U0 FaGo(I64)
 {
@@ -1395,6 +1437,7 @@ U0 FaGo(I64)
   FaTorn;
   FaDamaged;
   FaAllow;
+  FaCredit;
   //CALLS
   CatPrint(fa_out,"end\n");
   FileWrite("::/Home/OUT.TXT",fa_out,StrLen(fa_out));
