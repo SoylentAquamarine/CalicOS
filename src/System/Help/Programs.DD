@@ -24,17 +24,21 @@ A whole drive, the settings, the system's own folders or keys.
 
 $FG,5$What still runs with full access$FG$
 
-The system itself, everything you type in Terminal, and everything you start with F5 or #include. They can read and change everything. Run only what you trust.
+The system itself, what you type in a $LK,"terminal with full rights",A="FI:::/System/Help/Terminal.DD"$, what SSH runs, and the examples in C:/Programs/Examples. They can read and change everything.
 
-$FG,5$A safer command line$FG$
+With F5, your own program runs apart from the system. If it needs more than that, a window asks whether to run it with full rights. Say yes only if you trust it.
 
-$FG,2$R3Shell;$FG$ in a terminal opens a command line in ring 3. It can look at files, and asks before it copies, moves or deletes one. $FG,2$exit$FG$ ends it.
+It looks for files in its own folder only. If it misses one, it says at the end where it looked. Copy the file into that folder with Files.
+
+$FG,5$The terminal$FG$
+
+What you type in the $LK,"terminal",A="FI:::/System/Help/Terminal.DD"$ runs apart from the system too.
 
 While you type, the gray AutoComplete window offers names: first those you made in this window, then what programs in ring 3 have. $FG,2$<CTRL-F1>$FG$ takes the first one. $FG,2$Man("Dir");$FG$ shows a function, $FG,2$Help;$FG$ the help.
 
 $FG,5$For programmers$FG$
 
-$FG,2$R3App("C:/Home/My.HC");$FG$ runs a program in ring 3. Its source says what it needs:
+$FG,2$R3App("C:/Home/My.HC");$FG$ runs a program in ring 3, and so does F5. It has a folder of its own for its files, and sees no others unless you say so. Its source says what it needs:
 
 $FG,2$#needs network "to fetch the weather"
 #needs read "~/Music" "to play your songs"$FG$

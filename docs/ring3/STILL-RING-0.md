@@ -13,9 +13,8 @@ runs there can change everything. The goal is that only the kernel, the drivers 
 
 | What | Why it is still there | What has to come first |
 |---|---|---|
-| Terminal, and each other window with the usual command line | What is typed is compiled and run with full rights | `R3Shell` as the usual one ([plan](COMMAND-LINE.md), steps 5 to 7), and a ring 0 one for the Owner that looks different |
-| F5 in the editor, and opening a source file in Files | Only the programs that `ProgWalled` knows go to ring 3. Every other source runs in ring 0 | Turn the rule round: ring 3 unless it is a part of the system |
-| `#include` at the usual command line | It is the compiler working in that window | The same as for Terminal |
+| The terminal with full rights, the console, and the prompt that is left when a program ends | What is typed is compiled and run with full rights. The usual terminal is in ring 3 since 1 January 2027 ([how](COMMAND-LINE.md)) | Accounts (13) for the first. The two others: a decision |
+| F5 on a source of the system or an example, and F5 with a yes to full rights | Everything else goes to ring 3 since 1 January 2027 (`ProgSystem`) | The examples, one decision each |
 | Macros and links in documents, when clicked | A macro is a line for the ring 0 command line | A small set of things a document may do (open a page, start a program), or run macros in ring 3 |
 | Commands over SSH | They are compiled in ring 0. Updating and testing use this | Accounts (13). Then ring 3 for people, and ring 0 only for the Owner |
 | The start files in `C:/Home` (`HomeSys.HC`, `Once.HC`, `HomeKeyPlugIns.HC`) | They run in ring 0 at each start. A ring 3 program can't write them, but a person can put anything in | Settings in text files instead of code |

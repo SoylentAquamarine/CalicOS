@@ -43,7 +43,7 @@ $FG,2$Ctrl-t$FG$ shows the formatting commands in a document.
 $FG,2$Ctrl-r$FG$ draws or edits a picture in a document.
 $FG,2$Ctrl-d$FG$ opens the file manager.
 $FG,2$Alt-m$FG$ maximises a window; $FG,2$Alt-v$FG$ and $FG,2$Alt-h$FG$ tile windows.
-$FG,2$Ctrl-Alt-t$FG$ opens a new terminal; $FG,2$Ctrl-Alt-n$FG$ goes to the next window; $FG,2$Ctrl-Alt-x$FG$ closes one.
+$FG,2$Ctrl-Alt-t$FG$ opens a new $LK,"terminal",A="FI:::/System/Help/Terminal.DD"$, with Shift one with full rights; $FG,2$Ctrl-Alt-n$FG$ goes to the next window; $FG,2$Ctrl-Alt-x$FG$ closes one.
 $ID,-2$
 $LK,"Find",A="MN:Find"$() searches files, and can replace text across many files. While browsing code, the AutoComplete window looks things up as you type; $FG,2$Ctrl-Shift-F1$FG$ jumps to where a name is defined, and $FG,2$Shift-Esc$FG$ goes back.
 
