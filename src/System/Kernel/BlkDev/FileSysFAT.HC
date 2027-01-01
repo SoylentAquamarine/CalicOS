@@ -628,6 +628,18 @@ Bool FAT32Cd(U8 *name,I64 cur_dir_clus)
   return FALSE;
 }
 
+U0 FATCountForget(CDrv *dv)
+{//FSInfo's number of free clusters can't be kept right in a power cut. "Unknown" must be on the disk
+//before the table changes. Once for each drive that another system wrote to: it stays unknown.
+  I64 old=dv->fis->free_clus;
+  if (!dv->file_system_info_sect || old==0xFFFFFFFF) return;
+  dv->fis->free_clus=-1;
+  try
+    BlkWrite(dv,dv->fis,dv->file_system_info_sect,1);
+  catch
+    dv->fis->free_clus=old;	//The next change tries it again
+}
+
 U0 FAT32FreeClus(CDrv *dv,I64 c)
 {//No name may lead to these clusters any more, on the disk. Without a flush: what a power cut takes
 //from this is lost room, and no file.
@@ -638,13 +650,10 @@ U0 FAT32FreeClus(CDrv *dv,I64 c)
   try {
     unlock_break=BreakLock;
     unlock=DrvLock(dv);
+    FATCountForget(dv);
     while (FATDataClus(dv,c))
       c=FATEntry(dv,c,0);
     DrvFATBlkClean(dv);
-    if (dv->file_system_info_sect && dv->fis->free_clus!=0xFFFFFFFF) {
-      dv->fis->free_clus=-1;
-      BlkWriteLater(dv,dv->fis,dv->file_system_info_sect,1);
-    }
     if (unlock) DrvUnlock(dv);
     if (unlock_break) BreakUnlock;
   } catch {
@@ -740,6 +749,7 @@ I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
       if (j==dv->fat_limit && !contiguous) j=2;
     }
     if (found<cnt) throw('Drv');
+    FATCountForget(dv);
     if (contiguous) start=j-cnt;
     j=start;
     i=0;
@@ -766,7 +776,6 @@ I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
     }
     DrvFATBlkClean(dv);
     dv->fis->most_recently_alloced=chain[cnt-1];
-    dv->fis->free_clus=-1;
     if (dv->file_system_info_sect)
       BlkWriteLater(dv,dv->fis,dv->file_system_info_sect,1);
     if (unlock) DrvUnlock(dv);
