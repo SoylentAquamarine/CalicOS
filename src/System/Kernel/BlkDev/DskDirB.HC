@@ -201,15 +201,27 @@ Bool DirMk(U8 *filename,I64 entry_cnt=0)
 	"Make Directory:%Q\n",filename;
 	name=MStrUtil(dirc->mask,
 	      SUF_REM_LEADING|SUF_REM_TRAILING|SUF_REM_CTRL_CHARS);
-	switch (dirc->dv->fs_type) {
-	  case FSt_REDSEA:
-	    res=RedSeaMkDir(dirc->dv,Fs->cur_dir,name,entry_cnt);
-	    break;
-	  case FSt_FAT32:
-	    res=FAT32MkDir(dirc->dv,Fs->cur_dir,name,entry_cnt);
-	    break;
-	  default:
-	    PrintErr("File System Not Supported\n");
+	try
+	  switch (dirc->dv->fs_type) {
+	    case FSt_REDSEA:
+	      res=RedSeaMkDir(dirc->dv,Fs->cur_dir,name,entry_cnt);
+	      break;
+	    case FSt_FAT32:
+	      res=FAT32MkDir(dirc->dv,Fs->cur_dir,name,entry_cnt);
+	      break;
+	    default:
+	      PrintErr("File System Not Supported\n");
+	  }
+	catch {
+	  if (!Bt(&sys_run_level,RLf_ONCE_USER) && (Fs->except_ch=='NvIO' || Fs->except_ch=='BlkDev')) {
+//During the start a disk that can't be written must not stop it. StartOS.HC makes /Temp
+	    LogPut(LP_FILES,LL_ERROR,"The folder %s couldn't be made",filename);
+	    Fs->catch_except=TRUE;
+	    res=FALSE;
+	  } else {
+	    Free(name);
+	    DirContextDel(dirc);
+	  }
 	}
 	Free(name);
       }
