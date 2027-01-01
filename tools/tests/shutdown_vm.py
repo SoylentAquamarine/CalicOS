@@ -1,0 +1,742 @@
+#!/usr/bin/env python3
+"""The shutdown path (docs/SHUTDOWN.md) in QEMU: python3 -B tools/tests/shutdown_vm.py IMAGE [part ...]
+
+Each part starts a copy of the image, drives it with keys as a person would, and afterwards reads the
+disk from outside.
+off:      Start > Shut Down > power off. The screen dims and a box counts down; the machine is off after
+          about 5 s; the log has who asked, what the steps did and "Clean stop"; the disk check is clean; the
+          next start doesn't say "without a clean stop".
+restart:  the same with a restart.
+cancel:   Esc and the Cancel button stop it, and it is in the log; "now" skips the wait.
+write:    a program writes files without a pause while the machine is shut down: every file on the disk is
+          whole, and the disk check is clean.
+editor:   an editor with text that isn't saved: the box names the window and doesn't count down.
+ring3:    two ring 3 programs that never look at a key or end by themselves don't hold it up.
+ssh:      Spawn(&Reboot,..) over SSH restarts without a wait; a logged-in session hears of a shutdown.
+keys:     Ctrl-Alt-Del asks first; pressed twice it resets at once as before.
+button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
+settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
+blank:    the screen goes dark after a minute without input and comes back with a key.
+control:  off and write on an image from before this work must fail: python3 ... OLDIMAGE control
+Without names: all parts but control. Two minutes a part or less.
+"""
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools.qtype import key  # noqa: E402
+from tools.tests import log_vm as lv, slot_vm as sv  # noqa: E402
+
+UP = r"""
+while (!desktop_drawn) Sleep(100);
+Sleep(2500);
+FileWrite("::/Home/UP.TXT","x",1);
+"""
+FILE_SIZE = 0x180000
+
+
+class VM(lv.VM):
+    """log_vm's machine, with a network card or UEFI when asked for."""
+
+    def __init__(self, image, name, code=UP, nic="none", uefi=False, files=()):
+        super().__init__(image, "sd-" + name, code)
+        self.folder_name = name
+        for where, data in files:
+            self.write(where, data)
+        self.nic, self.uefi, self.began = nic, uefi, 0
+
+    def start(self):
+        flash = []
+        if self.uefi:
+            shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", self.folder / "vars.fd")
+            flash = ["-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
+                     "-drive", f"if=pflash,format=raw,cache=unsafe,file={self.folder}/vars.fd"]
+        sv.run("mdel", "-i", self.c, "::/Home/UP.TXT", ok=False)
+        self.vm = subprocess.Popen(
+            ["qemu-system-x86_64", "-name", self.folder.name, "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "2048",
+             "-nic", self.nic, "-display", "none", "-monitor", "stdio", "-serial", f"file:{self.folder}/serial", *flash,
+             *self.drives], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+        self.began = time.time()
+
+    def say(self, text):
+        try:
+            super().say(text)
+        except (BrokenPipeError, OSError):
+            pass
+
+    def alive(self):
+        return self.vm is not None and self.vm.poll() is None
+
+    def up(self, seconds=120):
+        """Until the desktop is there and quiet."""
+        ok = self.wait(seconds, lambda: self.text("Home/UP.TXT"))
+        if ok:
+            self.wait(4)
+        return ok
+
+    def press(self, *names, pause=.5):
+        for n in names:
+            self.say("sendkey " + n)
+            self.wait(pause)
+
+    def type(self, text):
+        for ch in text:
+            self.say("sendkey " + key(ch))
+            self.wait(.15)
+
+    def picture(self, name):
+        path = self.folder / f"{name}.ppm"
+        path.unlink(missing_ok=True)
+        self.say(f"screendump {path}")
+        for _ in range(20):
+            self.wait(.25)
+            if path.exists() and path.stat().st_size > 1000:
+                break
+        return path
+
+    def off_within(self, seconds):
+        """Seconds until QEMU ended because the machine switched itself off, or None."""
+        t = time.time()
+        self.wait(seconds)
+        return None if self.alive() else time.time() - t
+
+    def log(self):
+        return "".join(self.text("Logs/" + n) for n in sorted(self.names("Logs")) if n.startswith("System"))
+
+    def wait_log(self, pattern, seconds=60):
+        """Notes reach the file within half a minute."""
+        return self.wait(seconds, lambda: re.search(pattern, self.log()))
+
+    def fsck(self):
+        part = self.folder / "c.part"
+        sv.run("dd", f"if={self.raw}", f"of={part}", "bs=512", f"skip={sv.C}", "count=307200", "status=none")
+        said = sv.run("fsck.fat", "-n", str(part), ok=False).decode("latin-1")
+        part.unlink()
+        return said
+
+    def stop(self, picture="end"):
+        if self.vm and self.vm.poll() is None:
+            self.picture(picture)
+            self.vm.kill()
+        if self.vm:
+            self.vm.wait()
+            try:
+                self.vm.stdin.close()
+            except (BrokenPipeError, OSError):
+                pass
+        self.vm = None
+
+    def done(self):
+        self.stop()
+        self.raw.unlink(missing_ok=True)
+
+
+def dark(path):
+    """The share of black dots, between 0 and 1. A dimmed screen has every second one black."""
+    from PIL import Image
+    try:
+        img = Image.open(path).convert("RGB")
+    except (OSError, SyntaxError):
+        return -1.0
+    data = img.tobytes()
+    n = len(data)//3
+    black = sum(1 for i in range(0, len(data), 3*7) if data[i] == 0 and data[i+1] == 0 and data[i+2] == 0)
+    return black/(n/7)
+
+
+def save_png(path):
+    from PIL import Image
+    try:
+        Image.open(path).save(path.with_suffix(".png"))
+    except (OSError, SyntaxError):
+        pass
+
+
+def menu(vm, choice=0, go=True):
+    """Start > Shut Down, then the line CHOICE of its question (0 power off, 1 restart), and Yes."""
+    vm.press("meta_l", "up", "up", "ret", pause=.6)
+    for _ in range(choice):
+        vm.press("down")
+    if go:
+        vm.press("ret")
+
+
+def clean_disk(vm, bad):
+    said = vm.fsck()
+    last = said.strip().splitlines()[-1] if said.strip() else "no answer"
+    print("    disk check:", last)
+    for word in ("lost", "Bad ", "bad ", "share ", "Unused", "orphan", "Reclaim", "beyond"):
+        if word in said:
+            bad.append("the disk check: " + said[-400:])
+            break
+
+
+def next_start(vm, number, bad, clean=True):
+    """Start it again: the line of start NUMBER comes, with or without the warning."""
+    if not vm.alive():
+        vm.start()
+    if not vm.wait_log(rf" {number} \S+ \d+ note start \S+ Start {number}:", 150):
+        bad.append(f"start {number} isn't in the log")
+        return
+    vm.wait(3)
+    warned = re.search(rf" {number} \S+ \d+ warning start \S+ The start before this one ended without a clean stop", vm.log())
+    if clean and warned:
+        bad.append(f"start {number} says the stop before it wasn't clean")
+    if not clean and not warned:
+        bad.append(f"start {number} doesn't say that the stop before it wasn't clean")
+
+
+def lines(vm, *patterns, bad, what=""):
+    text = vm.log()
+    for p in patterns:
+        if not re.search(p, text):
+            bad.append(f"{what}the log has no line like: {p}")
+    return text
+
+
+def off(image, name="off", choice=0):
+    vm, bad = VM(image, name), []
+    word = "Restart" if choice else "Power off"
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        menu(vm, choice)
+        t = time.time()
+        vm.wait(1.5)
+        pic = vm.picture("box")
+        share = dark(pic)
+        save_png(pic)
+        print(f"    black dots in the picture of the box: {share:.0%}")
+        if not .25 < share < .7:
+            bad.append(f"the screen isn't dimmed behind a box ({share:.0%} black, see {pic.with_suffix('.png')})")
+        if choice:
+            if not vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 150):
+                bad.append("it didn't restart")
+            print(f"    start 2 is in the log {time.time()-t:.0f} s after Yes")
+        else:
+            took = vm.off_within(25)
+            if took is None:
+                bad.append("the machine is still on 25 s after Yes")
+                save_png(vm.picture("still-on"))
+            else:
+                took = time.time() - t
+                print(f"    off {took:.1f} s after Yes")
+                if not 4 < took < 14:
+                    bad.append(f"off after {took:.1f} s, not after about 5")
+        if not choice:
+            vm.stop()
+            if "stopped" not in vm.text("Logs/Start.TXT"):
+                bad.append("Start.TXT doesn't say stopped: " + vm.text("Logs/Start.TXT").strip())
+            clean_disk(vm, bad)
+        lines(vm, rf" 1 \S+ \d+ note start ShutDown {word} asked for by the Start menu, wait 5 s",
+              rf"note start ShutDown Shutdown begins: {word}", r"start ShutDown Shutdown steps: \d+ programs closed.*disks written out: .*C",
+              r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad)
+        next_start(vm, 2, bad)
+    finally:
+        vm.done()
+    return bad
+
+
+def restart(image):
+    return off(image, "restart", 1)
+
+
+def cancel(image):
+    vm, bad = VM(image, "cancel"), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        menu(vm)
+        vm.wait(1.5)
+        vm.press("esc")
+        vm.wait(1)
+        share = dark(vm.picture("after-esc"))
+        if share > .3:
+            bad.append(f"after Esc the screen is still dimmed ({share:.0%} black)")
+        vm.wait(7)
+        if not vm.alive():
+            return bad + ["the machine went off after Esc"]
+        menu(vm)
+        vm.wait(1)
+        vm.press("tab", "ret")       # The Cancel button
+        vm.wait(7)
+        if not vm.alive():
+            return bad + ["the machine went off after the Cancel button"]
+        share = dark(vm.picture("after-cancel"))
+        if share > .3:
+            bad.append(f"after Cancel the screen is still dimmed ({share:.0%} black)")
+        vm.wait_log(r"(?s)Power off cancelled at the desktop.*Power off cancelled at the desktop", 50)
+        n = len(re.findall(r"note start ShutDown Power off cancelled at the desktop", vm.log()))
+        if n != 2:
+            bad.append(f"{n} lines about a cancelled power off in the log, not 2")
+        if "Shutdown begins" in vm.log():
+            bad.append("a cancelled shutdown began all the same")
+        menu(vm)
+        t = time.time()
+        vm.wait(.7)
+        vm.press("ret")              # "Shut down now"
+        took = vm.off_within(12)
+        if took is None:
+            bad.append("after 'now' the machine is still on 12 s later")
+        else:
+            print(f"    'now': off {time.time()-t:.1f} s after Yes")
+            if time.time() - t > 4.5:
+                bad.append(f"'now' took {time.time()-t:.1f} s")
+    finally:
+        vm.done()
+    return bad
+
+
+WRITE = r"""
+U8 *wr_b=MAlloc(%d);
+I64 wr_i=0;
+U0 WrFill(I64 n)
+{//Each file says its number in every 8 bytes
+  I64 j,*q=wr_b;
+  for (j=0;j<%d/8;j++) q[j]=n<<32+j;
+}
+U0 WrGo()
+{
+  U8 name[64];
+  DirMk("::/Home/W");
+  while (!desktop_drawn) Sleep(100);
+  Sleep(2500);
+  FileWrite("::/Home/UP.TXT","x",1);
+  while (TRUE) {
+    WrFill(wr_i);
+    StrPrint(name,"::/Home/W/F%%02d.BIN",wr_i%%12);
+    FileWrite(name,wr_b,%d);
+    wr_i++;
+  }
+}
+WrGo;
+""" % (FILE_SIZE, FILE_SIZE, FILE_SIZE)
+
+
+def write(image, name="write"):
+    """The writer is the hidden terminal's own task: a program with a window that never looks at a key."""
+    vm, bad = VM(image, name, WRITE), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        menu(vm)
+        t = time.time()
+        took = vm.off_within(30)
+        if took is None:
+            bad.append("the machine is still on 30 s after Yes: switched off from outside, as a person would")
+        else:
+            print(f"    off {time.time()-t:.1f} s after Yes")
+        vm.stop()
+        names = vm.names("Home/W")
+        whole = 0
+        for n in names:
+            data = vm.read("Home/W/" + n)
+            if len(data) != FILE_SIZE:
+                bad.append(f"{n} has {len(data)} bytes, not {FILE_SIZE}")
+                continue
+            number = int.from_bytes(data[4:8], "little")
+            ok = all(int.from_bytes(data[j*8:j*8+8], "little") == (number << 32) + j
+                     for j in list(range(0, FILE_SIZE//8, 997)) + [FILE_SIZE//8 - 1]) and \
+                data == b"".join(((number << 32) + j).to_bytes(8, "little") for j in range(FILE_SIZE//8))
+            if ok:
+                whole += 1
+            else:
+                bad.append(f"{n} isn't the text of one write")
+        print(f"    {len(names)} files, {whole} whole")
+        if len(names) < 3:
+            bad.append(f"only {len(names)} files were written: no test")
+        clean_disk(vm, bad)
+        lines(vm, r"warning start ShutDown Shutdown: ended without its answer", r"Clean stop", bad=bad)
+    finally:
+        vm.done()
+    return bad
+
+
+def editor(image):
+    vm, bad = VM(image, "editor"), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.press("ctrl-alt-t")
+        vm.wait(4)
+        vm.type('Ed("Note.TXT");\n')
+        vm.wait(3)
+        vm.type("unsaved words")
+        vm.wait(1)
+        save_png(vm.picture("editor"))
+        menu(vm)
+        vm.wait(2)
+        pic = vm.picture("blocked")
+        save_png(pic)
+        share = dark(pic)
+        print(f"    black dots in the picture of the box: {share:.0%}")
+        if not .25 < share < .7:
+            bad.append(f"no box on a dimmed screen ({share:.0%} black)")
+        vm.wait(9)
+        if not vm.alive():
+            return bad + ["it went off with unsaved text, without an answer"]
+        share = dark(vm.picture("blocked-later"))
+        if not .25 < share < .7:
+            bad.append("the box didn't wait for an answer")
+        vm.press("ret")              # Enter is Cancel here
+        vm.wait(6)
+        if not vm.alive():
+            return bad + ["Enter in the box with unsaved text went on instead of cancelling"]
+        vm.wait_log(r"Power off cancelled at the desktop", 45)
+        text = vm.log()
+        if "Power off cancelled at the desktop" not in text or "Shutdown begins" in text:
+            bad.append("the cancel isn't in the log, or it began all the same")
+        menu(vm)
+        vm.wait(1.5)
+        vm.press("tab", "ret")       # "Shut down anyway"
+        took = vm.off_within(20)
+        if took is None:
+            bad.append("'Shut down anyway' didn't switch off within 20 s")
+            save_png(vm.picture("still-on"))
+        vm.stop()
+        lines(vm, r"warning start ShutDown Shutdown: going on with unsaved text in 1 windows", r"Clean stop", bad=bad)
+        if "Note.TXT" in vm.names("Home"):
+            bad.append("Note.TXT was saved without being asked")
+    finally:
+        vm.done()
+    return bad
+
+
+RING3 = r"""
+U8 *r3_src="U0 Forever() { while (TRUE); }\n\"deaf\\n\";\nForever;\n;\n";
+FileWrite("::/Home/Deaf.HC",r3_src,StrLen(r3_src));
+while (!desktop_drawn) Sleep(100);
+Sleep(2500);
+if (!R3Make("::/Home/Deaf.HC","::/Home/Deaf")) {
+  if (R3SpawnFile("::/Home/Deaf.BIN.Z","Deaf2",-1,TRUE))
+    FileWrite("::/Home/R3A.TXT","x",1);
+}
+Sleep(500);
+FileWrite("::/Home/UP.TXT","x",1);
+R3App("::/Home/Deaf.HC");
+"""
+
+
+def ring3(image):
+    vm, bad = VM(image, "ring3", RING3), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        if not vm.text("Home/R3A.TXT"):
+            bad.append("the ring 3 program without a window didn't start: half a test")
+        vm.wait(3)
+        menu(vm)
+        t = time.time()
+        vm.wait(.7)
+        vm.press("ret")
+        took = vm.off_within(25)
+        if took is None:
+            bad.append("two deaf ring 3 programs kept the machine on for 25 s")
+            save_png(vm.picture("still-on"))
+        else:
+            print(f"    off {time.time()-t:.1f} s after Yes")
+            if time.time() - t > 12:
+                bad.append(f"it took {time.time()-t:.1f} s")
+        vm.stop()
+        text = lines(vm, r"Shutdown steps: \d+ programs closed", r"Clean stop", bad=bad)
+        m = re.search(r"Shutdown steps: (\d+) programs closed( \((\d+) of them ended without their answer\))?", text)
+        if m:
+            print(f"    {m[1]} programs, {m[3] or 0} ended without their answer")
+            if int(m[1]) < 2 or not m[3]:
+                bad.append("the programs weren't seen, or none had to be ended")
+        clean_disk(vm, bad)
+    finally:
+        vm.done()
+    return bad
+
+
+def ssh_vm(image, name):
+    from tools.tests.ssh_server_vm import keys_file
+    with socket.create_server(("127.0.0.1", 0)) as s:
+        port = s.getsockname()[1]
+    folder = ROOT / "build" / f"log-sd-{name}"
+    vm = VM(image, name, nic=f"user,model=e1000,hostfwd=tcp:127.0.0.1:{port}-:22")
+    vm.write("etc/ssh/Keys.HC", keys_file(vm.folder))       # Keys made for this run only
+
+    def ssh(*command, seconds=40, popen=False):
+        args = ["ssh", "-F", "none", "-p", str(port), "-i", folder / "user", "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
+                "-o", f"UserKnownHostsFile={folder}/known", "-o", "GlobalKnownHostsFile=none", "-o", "HostKeyAlias=calicos",
+                "-o", "StrictHostKeyChecking=yes", "-o", "BatchMode=yes", "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=5",
+                "temple@127.0.0.1", *command]
+        if popen:
+            return subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        try:
+            return subprocess.run(args, capture_output=True, text=True, timeout=seconds, encoding="latin-1",
+                                  stdin=subprocess.DEVNULL).stdout
+        except subprocess.TimeoutExpired:
+            return ""
+
+    def answers(seconds):
+        end = time.time() + seconds
+        while time.time() < end and vm.alive():
+            vm.say("info status")
+            if "ssh-up" in ssh('"ssh-up\\n";', seconds=8):
+                return True
+            vm.wait(1)
+        return False
+    return vm, ssh, answers
+
+
+def ssh(image):
+    vm, call, answers = ssh_vm(image, "ssh")
+    bad = []
+    vm.start()
+    try:
+        if not vm.up() or not answers(90):
+            return ["the desktop or the SSH server didn't come"]
+        t = time.time()
+        call('Spawn(&Reboot,NULL,"Reboot");')       # What tools/hw_test.py and tools/push_update.py send
+        vm.wait(3)
+        if answers(2):
+            bad.append("3 s after Reboot over SSH the old system still answers")
+        if not answers(90):
+            bad.append("it doesn't answer SSH again within 90 s")
+        took = time.time() - t
+        print(f"    SSH answers again {took:.0f} s after Spawn(&Reboot,..)")
+        if took > 45:
+            bad.append(f"SSH back after {took:.0f} s: tools/hw_test.py expects about 30")
+        vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 60)
+        text = lines(vm, r" 1 \S+ \d+ note start ShutDown Restart asked for by SSH \(task Reboot\), wait 0 s",
+                     r"Shutdown steps: .*SSH stopped.*disks written out: .*C", r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad)
+        m = re.search(r" 1 (\d+\.\d+) \d+ note start ShutDown Restart asked.*\n(?:.*\n)*?.* 1 (\d+\.\d+) \d+ note start \S+ Clean stop", text)
+        if m:
+            print(f"    from the request to 'Clean stop': {float(m[2])-float(m[1]):.2f} s")
+        next_start(vm, 2, bad)
+        # A session that is logged in, and someone shuts down at the desktop
+        session = call("-tt", popen=True)
+        vm.wait(5)
+        menu(vm, 1)
+        vm.wait(.7)
+        vm.press("ret")
+        try:
+            out = session.communicate(timeout=25)[0].decode("latin-1")
+        except subprocess.TimeoutExpired:
+            session.kill()
+            out = session.communicate()[0].decode("latin-1") + " (no end within 25 s)"
+        if "CalicOS is shutting down." not in out:
+            bad.append("the session wasn't told: " + repr(out[-200:]))
+        else:
+            print("    the session read: CalicOS is shutting down.")
+        next_start(vm, 3, bad)
+    finally:
+        vm.done()
+    return bad
+
+
+def keys(image):
+    vm, bad = VM(image, "keys"), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.press("ctrl-alt-delete")
+        vm.wait(2)
+        pic = vm.picture("box")
+        save_png(pic)
+        share = dark(pic)
+        if not .25 < share < .7:
+            bad.append(f"Ctrl-Alt-Del: no box on a dimmed screen ({share:.0%} black)")
+        vm.press("esc")
+        vm.wait(7)
+        if not vm.alive() or re.search(r"Start 2:", vm.log()):
+            bad.append("it restarted although Esc was pressed")
+        vm.wait_log(r"Restart cancelled at the desktop", 45)
+        lines(vm, r"note start ShutDown Restart asked for by Ctrl-Alt-Del, wait 5 s", r"Restart cancelled at the desktop", bad=bad)
+        # Twice: the way out when something hangs, at once and without saving, as it always was
+        vm.press("ctrl-alt-delete")
+        vm.wait(1.5)
+        t = time.time()
+        vm.press("ctrl-alt-delete")
+        next_start(vm, 2, bad, clean=False)
+        print(f"    pressed twice: start 2 in the log {time.time()-t:.0f} s later, and it says the stop wasn't clean")
+        if re.search(r" 1 .*Shutdown begins", vm.log()):
+            bad.append("pressed twice, the orderly shutdown began all the same")
+        # Once, and left alone
+        if not vm.up():
+            bad.append("the desktop didn't come after the reset")
+        vm.press("ctrl-alt-delete")
+        next_start(vm, 3, bad)
+        lines(vm, r" 2 \S+ \d+ note start ShutDown Shutdown begins: Restart", r" 2 \S+ \d+ note start \S+ Clean stop", bad=bad)
+    finally:
+        vm.done()
+    return bad
+
+
+def button(image, uefi=False, name="button"):
+    vm, bad = VM(image, name, uefi=uefi), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.wait(4)                   # The button is watched from 3 s after Adam
+        vm.say("system_powerdown")
+        t = time.time()
+        vm.wait(2)
+        pic = vm.picture("box")
+        save_png(pic)
+        share = dark(pic)
+        print(f"    black dots in the picture of the box: {share:.0%}")
+        if not .25 < share < .7:
+            bad.append(f"no box on a dimmed screen after the power button ({share:.0%} black)")
+        took = vm.off_within(25)
+        if took is None:
+            bad.append("the machine is still on 27 s after the power button")
+        else:
+            print(f"    off {time.time()-t:.1f} s after the button")
+        vm.stop()
+        lines(vm, r"note start ShutDown Power off asked for by the power button, wait 5 s", r"Shutdown steps:", r"Clean stop", bad=bad)
+        clean_disk(vm, bad)
+        next_start(vm, 2, bad)
+    finally:
+        vm.done()
+    return bad
+
+
+def button_uefi(image):
+    return button(image, True, "button_uefi")
+
+
+def settings(image):
+    bad = []
+    # The page, with the keyboard only
+    vm = VM(image, "settings")
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.press("ctrl-alt-t")
+        vm.wait(4)
+        vm.type("SetPowerOpen(0);\n")
+        vm.wait(3)
+        save_png(vm.picture("page"))
+        vm.press("down", "ret")      # "Power button: restart"
+        vm.wait(2)
+        vm.press("down", "down", "down", "down", "down", "ret")      # "Wait shorter"
+        vm.wait(2)
+        save_png(vm.picture("page-after"))
+        vm.press("esc")
+        vm.wait(2)
+        saved = vm.text("etc/Settings.TXT")
+        print("    saved:", " ".join(x for x in saved.split() if x.split("=")[0] in ("power_button", "shut_secs", "blank_minutes")))
+        if "power_button=1" not in saved or "shut_secs=4" not in saved:
+            bad.append("the page didn't save 'restart' and a wait of 4 s with the keyboard: " + saved)
+        vm.say("system_powerdown")
+        vm.wait(2)
+        share = dark(vm.picture("box"))
+        if not .25 < share < .7:
+            bad.append(f"no box after the power button ({share:.0%} black)")
+        next_start(vm, 2, bad)
+        lines(vm, r"note start ShutDown Restart asked for by the power button, wait 4 s", bad=bad)
+    finally:
+        vm.done()
+    # Do nothing, and ask
+    for value, word in ((3, "nothing"), (2, "ask")):
+        vm = VM(image, f"settings{value}", files=[("etc/Settings.TXT", f"power_button={value}\n".encode())])
+        vm.start()
+        try:
+            if not vm.up():
+                bad.append("the desktop didn't come")
+                continue
+            vm.wait(4)
+            vm.say("system_powerdown")
+            vm.wait(9)
+            pic = vm.picture(word)
+            save_png(pic)
+            if not vm.alive():
+                bad.append(f"'{word}': the machine went off")
+                continue
+            if dark(pic) > .3:
+                bad.append(f"'{word}': the screen is dimmed")
+            if value == 2:
+                vm.press("ret")      # The Start menu's question is open: Yes to "power off"
+                took = vm.off_within(25)
+                if took is None:
+                    bad.append("'ask': Yes in the question didn't switch off")
+                vm.stop()
+                lines(vm, r"Power off asked for by the Start menu", bad=bad, what="'ask': ")
+            else:
+                vm.wait(25)
+                if "asked for" in vm.log():
+                    bad.append("'nothing': a shutdown was asked for")
+        finally:
+            vm.done()
+    return bad
+
+
+def blank(image):
+    vm, bad = VM(image, "blank", files=[("etc/Settings.TXT", b"blank_minutes=1\n")]), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.wait(30)
+        if dark(vm.picture("half")) > .9:
+            bad.append("dark after half a minute")
+        vm.wait(40)
+        pic = vm.picture("dark")
+        save_png(pic)
+        share = dark(pic)
+        print(f"    after 75 s without input: {share:.0%} black")
+        if share < .99:
+            bad.append(f"the screen isn't dark after a minute ({share:.0%} black)")
+        vm.press("shift")
+        vm.wait(1.5)
+        share = dark(vm.picture("back"))
+        if share > .3:
+            bad.append(f"a key didn't bring the screen back ({share:.0%} black)")
+    finally:
+        vm.done()
+    return bad
+
+
+def control(image):
+    """An image from before this work: the checks must find that it doesn't do these things."""
+    bad = []
+    for name, part in (("control-off", lambda i: off(i, "control-off")), ("control-write", lambda i: write(i, "control-write"))):
+        found = part(image)
+        print(f"  {name}: {len(found)} things found, as they should be:" if found else f"  {name}: nothing found")
+        for line in found:
+            print("     -", line[:160].replace("\n", " "))
+        if not found:
+            bad.append(f"{name} found nothing wrong on the old image: the test proves nothing")
+    return bad
+
+
+PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "editor": editor, "ring3": ring3, "ssh": ssh,
+         "keys": keys, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+
+
+def main():
+    image = Path(sys.argv[1]).resolve()
+    names = sys.argv[2:] or [n for n in PARTS if n != "control"]
+    failed = 0
+    for name in names:
+        print(f"{name}:", flush=True)
+        t = time.time()
+        bad = PARTS[name](image)
+        for line in bad:
+            print("  FAIL", line, flush=True)
+        print(f"  {'FAILED' if bad else 'passed'} in {time.time()-t:.0f} s", flush=True)
+        failed += bool(bad)
+    print(f"{failed} of {len(names)} parts failed" if failed else f"all {len(names)} parts passed")
+    return bool(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

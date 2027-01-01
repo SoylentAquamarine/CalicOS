@@ -485,14 +485,36 @@ U0 SdUnlockAll()
 }
 
 Bool sd_kill[SD_T_MAX];
+Bool sd_gate=FALSE;	//Programs that are being ended begin no new file
+
+U0 SdGate()
+{//From the kernel's FileWrite, before its first step, in the writer's task. A program that is
+//being ended, or a task it started, stays here: so it is never ended between two steps of a write.
+  CTask *t=Fs;
+  I64 i,guard=0;
+  if (!sd_gate) return;
+  while (t && t!=adam_task && guard++<16) {
+    for (i=0;i<sd_tn;i++)
+      if (sd_t[i]==t && sd_tnum[i]==t->task_num)
+	while (TRUE) Sleep(1000);
+    t=t->parent_task;
+  }
+}
+
 
 U0 SdKill(Bool blockers)
 {//End what is left of the collected tasks; blockers: only the windows with unsaved text.
 //With every disk locked nobody is in the middle of a file: a write that runs finishes first.
-  I64 i,end,n;
+  I64 i,end,n,*writes=SdKernel("fs_writes");
   CTask *t;
   U8 st[96];
   SdStep("waiting for writes to finish");
+  sd_gate=TRUE;
+  if (writes) {
+    end=cnts.jiffies+SD_MS_LOCK;
+    while (*writes>0 && cnts.jiffies<end) Sleep(10);
+    if (*writes>0) SdSkip("a file that is still being written");
+  }
   SdLockAll(SD_MS_LOCK,TRUE);
   SdStep("programs that are left are ended");
   for (i=0;i<sd_tn;i++) {
@@ -523,6 +545,7 @@ U0 SdKill(Bool blockers)
     SdSkip(st);
   }
   SdUnlockAll;
+  sd_gate=FALSE;	//What is left of them stays where it is; the log and the rest may write
 }
 
 U0 SdPrograms()
@@ -929,9 +952,10 @@ U0 SdWatchTask(I64)
 U0 SdInit()
 {//Reboot comes through here from now on, if this kernel knows how (a build's first stage runs
 //on an older one)
-  U8 **fp=SdKernel("shut_fp");
+  U8 **fp=SdKernel("shut_fp"),**gate=SdKernel("fs_gate");
   if (fp && SdKernel("RebootNow")) {
     *fp=&SdReboot;
+    if (gate) *gate=&SdGate;
     sd_old_final=gr.fp_final_scrn_update;
     gr.fp_final_scrn_update=&SdFinal;
     sd_watch=Spawn(&SdWatchTask,NULL,"Power");
