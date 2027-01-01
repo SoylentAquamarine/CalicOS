@@ -55,7 +55,7 @@ This page adds the layer in between: how two paired computers talk. Sharing fold
 7. **The app:** add, see, remove, permissions. Removing locks out at once
 8. **Logs:** who asked for what, and what was answered
 9. **How it fits** with what Claude Code uses today for updates and tests over SSH. That must keep working
-10. **Is it worth making other systems talk to it too,** such as the Arch laptop? Simple text over a standard connection would make that easy
+10. **Is it worth making other systems talk to it too,** such as the ThinkStation? Simple text over a standard connection would make that easy
 
 ## How to go about it
 

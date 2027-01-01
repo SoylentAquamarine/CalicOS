@@ -499,6 +499,10 @@ U8 *R3ShellPath(CR3Proc *p,I64 user)
     }
   }
   Free(in);
+  //The log isn't for programs: LogShow; is the way to read it
+  s=res+3;
+  if (!StrNICmp(s,"System",6) && (e=StrFirstOcc(s,"/"))) s=e+1;
+  if (!StrNICmp(s,"Logs",4) && (!s[4] || s[4]=='/')) ok=FALSE;
   if (ok) return res;
   Free(res);
   return NULL;
@@ -1310,8 +1314,10 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
       StrUtil(p->out,SUF_REM_TRAILING);
       "$$RED$$%Q$$FG$$\n",p->out;
     }
-    if (p->fvec>=0)
+    if (p->fvec>=0) {
+      LogPut(LP_CRASH,LL_WARNING,"A program in ring 3 was stopped: fault %d at %X, address %X",p->fvec,p->frip,p->cr2);
       "$$RED$$The program was stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
+    }
     DCDel(w->dc);
     Free(w->full);
     Free(w->lines);

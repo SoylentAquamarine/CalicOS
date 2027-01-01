@@ -1292,7 +1292,7 @@ U0 SDDo()
 {
   cdShut=FALSE;
   switch (sdSel) {
-    case 0: cdOff=TRUE; gr.fp_draw_ms=NULL; break;
+    case 0: LogStop; cdOff=TRUE; gr.fp_draw_ms=NULL; break;
     case 1: Reboot; break;
     case 2: cdQuit=TRUE; break;
   }

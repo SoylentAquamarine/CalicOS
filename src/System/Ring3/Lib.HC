@@ -285,6 +285,10 @@ U0 AdamLog(U8 *fmt,...)
 {//The exceptions' log
   no_warn fmt,argc,argv;
 }
+U0 LogPut(I64 part,I64 level,U8 *fmt,...)
+{//throw calls it. A program's own line in the log is Log, below
+  no_warn part,level,fmt,argc,argv;
+}
 U8 *Caller(I64 num=1)
 {//Who called, num levels up
   U8 **ptr=GetRBP;
@@ -341,6 +345,12 @@ U0 Print(U8 *fmt,...)
 {
   U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
   R3Puts(st);
+  Free(st);
+}
+U0 Log(U8 *fmt,...)
+{//A line in the system's log: LogShow("program"); shows it. At most 200 letters, 20 lines at once, then 5 a second
+  U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
+  R3Sys(R3S_LOG,st,StrLen(st));
   Free(st);
 }
 U0 R3LibInit()

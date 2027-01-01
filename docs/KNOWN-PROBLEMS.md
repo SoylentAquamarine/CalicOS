@@ -20,10 +20,6 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Seen:* 31 December, 15:09, Steve. On which computer isn't written down. It is a click on Eject beside the clock
 - *What we know, from the source:* the window says "In use" for every refusal, also when the stick doesn't answer or doesn't know the command. Our own start-up log can write to the stick every 10 seconds. Which of these it was isn't known
 
-**3. The system says the wrong version.** Medium.
-- *Seen:* 31 December, 15:21, Steve, on the MacBook: About says 0.1.0 while it runs 0.1.4. The updater on both computers says 0.1.5, and that is wrong too: it is build 5 of 0.1.4
-- *What we know:* the number is typed in several files. `tools/tests/test_version.py` checks that they agree with each other, not that they are right
-
 **4. The trackpad doesn't scroll with two fingers, and tapping doesn't click.** Medium.
 - *Seen:* since 27 December, on the MacBook. Pressing the pad does click
 - *What we know:* the switch to touch mode has no effect on this pad (five tries, 30 December)
@@ -68,6 +64,30 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 ### Disks and files
 
+**86. Deleting a folder for good can delete everything on a drive.** High.
+- *Found:* 31 December, by a review. A folder from another system whose name has letters outside of ours, such as the Russian "Я", counted as "/". Two files could also get the same name
+- *Until build 8:* don't delete folders with such names. The repair is written and gets a second round
+
+**87. A power cut can lose or damage files on a USB stick, also ones that were already saved.** High.
+- *Found:* 31 December, by a review. CalicOS hardly ever told the stick to finish writing: once for 841 writes
+- *Measured the same evening* with a disk that loses what it wasn't told to write down: build 7 left damage on 2623 of 3237 simulated cuts on USB. With the repair for build 8: 0 of 2941
+- *SATA, NVMe and IDE disks are safe in build 7:* 0 damaged in 85,179 simulated cuts. Not tested: cuts during an update, and a disk that lies about having finished
+- *Until build 8:* use Eject and wait a moment before pulling a stick or switching off
+
+**88. After some typing mistakes the next line in the ring 3 command line fails.** Low.
+- *Found:* 31 December. Only that program is stopped. Repaired in 0ca99f0 for build 8, not tested yet
+
+**90. Eleven old folders on the HP have a wrong entry for the folder above.** Low.
+- *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged
+
+**91. No sound on the MacBook.** Medium.
+- *Seen:* 31 December, build 7, by the hardware test: the driver is loaded, but the card plays nothing
+- *Cause, found the same evening:* the sound card read its list from memory before the processor's newest writes had arrived there, stopped with a read error and stayed off. NVIDIA's cards have switches for this, and they were off. The switches for the amplifiers were missing too
+- *Repaired for build 8* (5007925). Tried on the MacBook until its next restart: the card plays and the error is gone. Nobody has listened yet. Maybe only some of its speakers play
+
+**92. Writing files is slow on both computers.** Low.
+- *Measured:* 31 December, build 7, one file of 64 MB. HP: written at 17 MB/s, read at 32. MacBook: written at 5 MB/s, read at 83. Deleting a table of 20,000 rows in SQLite takes 14 s on the MacBook. The disks can do much more. *Probably:* SATA disks are told to write everything out for good after nearly every single write (seen in QEMU: 1601 times for 1620 writes). Fewer would be faster, but the order protects files in a power cut, so it needs the power cut tests. Being looked into. The HP's NVMe disk goes another way: not explained yet
+
 **16. A power cut can still cost space, and on some disks more.** Medium.
 - *Measured in QEMU:* files stay whole, but space can be lost that belongs to no file. It happened in 27 of 100 stopped machines (31 December)
 - USB sticks are never told to empty their own memory, because some sticks hang when asked. So a file that was just saved may be missing after a power cut
@@ -102,12 +122,21 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **25. Desktop panels don't behave like windows.** Low.
 - CalicOS Tools and the Personal Menu can't be moved or resized, and on a small screen they can lie over a taskbar at the right
 
+**78. Computers with about 500 GB of memory or more lose the walls around programs.** Low.
+- *Found:* 31 December, by Codex, reading. Programs in ring 3 don't start there. We have no such computer. Not repaired on purpose
+
+**79. Joining freed memory stops everything for a moment.** Low.
+- *Measured:* 31 December, in QEMU: 21 to 27 milliseconds for 60,000 pieces. It happens only when a request would fail otherwise
+
+**80. The start-up text says 0.1.0.** Low.
+- One line behind the start-up picture. Its file is shared by both systems of a computer, so an update can't change it yet
+
 ### Seen once
 
 **26. Attack round 30 stopped answering.** 31 December, 15:01, in QEMU, on the build just before build 5 (8e05aad, read from the time of the file).
 - *What happened:* after six of ten groups of broken lines the test got no more answers
 - *What we know:* the test had pressed Ctrl-Alt-C three times. Its last picture shows the system alive, with a working prompt. So the key probably ended the test program itself. That is a guess from the picture
-- **Not in the progress log, and round 30 wasn't repeated.** Rounds 32 to 34 passed on build 5. To do: run `shell_fuzz.py` with seed 30 again
+- Round 30 was repeated on build 6 and passed. The cause stays unknown
 
 **27. Attack round 6 stopped the machine.** 31 December, 11:20, in QEMU, 0.1.1, while memory was filled on purpose. It passed when repeated.
 - *Probably* a background task that got no memory. Two were repaired: the start-up log (2f19c99) and the network's note (b28e6ba). Which one it was isn't proven
@@ -115,7 +144,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **28. The HP froze in the middle of an update.** 30 December, 16:52, with the version of 28 December.
 - *Probably* too little memory: a few MB were free. Not proven. The HP uses all its memory now, and updates go another way
 
-**29. The HP couldn't reach the update server.** 31 December, before 11:45. The next tries went through. Cause unknown; the server's log is kept since then (4e3cfdc)
+**29. The HP couldn't reach the update server.** 31 December, before 11:45. The next tries went through. Seen again at 16:11: the script waited one second for the server, which wasn't ready on a busy computer. Repaired (a6f92b8). Probably the same cause
 
 **30. The stick was missing from the HP's start list.** 30 December, 02:16. It took several tries. Cause unknown
 
@@ -125,6 +154,18 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 **33. Builds stopped at "Uncompressing Dictionary".** 30 December, about seven times.
 - *Probably* a slow disk under the test machine, or QEMU missing that a disk read had finished. The build no longer forces each write out (94cea97). Not proven
+
+**93. A system that runs from a USB disk is sluggish and can lose typed keys.** Medium. Since build 8.
+- *Seen:* 31 December, VirtualBox, the machine that starts from USB. Build 7: 4 of 4 runs passed, 45 to 75 s, 700 KB written in 20 to 660 ms. Build 8: 2 of 5 runs failed (typed keys didn't arrive; once a ring 3 program didn't finish in time), 92 to 250 s, 700 KB in 4 ms to 21 s
+- *Cause:* two parts together. A USB disk is now asked to confirm each save (the repair of problem 87) and that takes long. The log writes its files regularly. While the system waits for the disk, it doesn't answer. Each part alone passed 3 of 3 runs
+- *Not hit:* the HP (NVMe) and the MacBook (SATA)
+- *To do:* fewer confirmations for each save, log files written less often on USB, and the wait must not block the keyboard. With the job on faster writing (problem 92)
+
+**94. On some AMD machines no ring 3 program starts.** Medium.
+- *Seen:* 31 December, QEMU without KVM under AMD's name (`-cpu max`, `qemu64`, `EPYC`, `Opteron_G5`). The start log says "Ring 3: the kernel uses top-level entry 1 or 511"
+- *Cause:* their memory map has a reserved range that ends at 1 TB. CalicOS takes the end of the last range as the end of memory and maps all of it, also the part ring 3 needs. With the end corrected by a debugger, all steps pass
+- *Not hit:* the HP, whose map ends at 9.5 GB
+- *To do:* leave reserved ranges out when looking for the end of memory, never below 4 GB. Not written yet
 
 ## Not tested
 
@@ -145,6 +186,14 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 46 | How CalicOS holds out over many days. The longest noted run is 17 hours (HP, older version) | 31 Dec |
 
 ## Closed
+
+**89. A program that runs behind walls (ring 3) could freeze or restart the HP.** Closed in build 8.
+- *Seen:* 31 December, build 7, twice. At 17:42 with a program of 384 MB: the HP restarted by itself. At 19:07 with one of 4 MB: it froze, and the watchdog restarted it. No files were damaged
+- *What we know:* it isn't the memory. 400 MB above 2 GB were written and read in steps of 16 MB without a mistake. The second time nothing was written down after the start of the program, so it happens while it starts. After the first crash the HP's reset record showed an error from the hardware that links processor and memory
+- *Why it wasn't seen before:* the first ring 3 prototype passed on the HP on 28 December. Today's ring 3 was tested in QEMU and VirtualBox only, both on an Intel processor. The HP has one from AMD
+- *Cause, proven on the HP at 20:38:* after a system call, AMD processors take two protection bits of the stack's selector from a setting of ours, and ours left them out (Intel fills them in itself). The next interrupt or CLI in the program then faults in the kernel. Nine steps without that moment passed on the HP; the tenth, a CLI after a system call, restarted it, as predicted
+- *Repair:* one number in `Kernel/Ring3.HC` (25f971c), in build 8
+- *Closed 31 December, 22:36,* on the HP with build 8: all twelve steps passed, also the one that restarted it on build 7; ring 3 programs with 4, 64 and 384 MB ended normally; the memory part of the hardware test passed
 
 *Repaired in* names the commit and the first version that has it. Each commit was looked up in git. *Seen on the computer* says so when more than QEMU has shown it. "No test" means nothing would notice if it came back.
 
@@ -181,3 +230,9 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 75 | X-Caliber sometimes didn't close | 31 Dec | 057050b, 0.1.0 | `ring3_games_vm.py` |
 | 76 | The HP's window manager froze after 300 seconds; it looked like a dead mouse | 28 Dec, HP | 030a3d1, 0.1.0. Mouse seen working, 30 Dec 17:54 | No test: QEMU's timer is another kind |
 | 77 | Compiler: wrong numbers in the last digits, wrong code with a pointer in R12 or R13, wrong rounding of negative divisions | 30 Dec | Calico C 0.6, 0.9 (c5d3891, d527fe7), 0.12 (ef58b20), 0.1.0 | `ccfix_vm.py` |
+| 81 | One line in a ring 3 program stopped the whole system: "to the power of" in a constant called an address from the program's side | 31 Dec, attack round 43 | db1b5cb, build 7 | `shell_fuzz.py --constants`, 1,474 lines |
+| 82 | "Safe to remove" also after some errors of the stick | 31 Dec, Codex, reading | e85d681, build 7 | No test for each kind of error yet |
+| 83 | A stick without a flush command couldn't be ejected: "In use" | 31 Dec, Steve | ce4767a, build 7. Whether it was this at Steve's isn't known | Tried in QEMU by hand |
+| 84 | Freed memory: a program ended at the wrong instant could free it twice; a request that failed halfway kept its part | 31 Dec, Codex, reading | d4b882d, build 7 | `mem_vm.py` tests the second |
+| 85 | What people typed was copied from open windows into the start-up log | 31 Dec, while designing the logs | d4b882d, build 7. Two rarer ways at the very start are still open | No test yet, comes with logging |
+| 3 | About and the start-up said 0.1.0 | 31 Dec, Steve | ce4767a, build 7. One line stays, see 80 | `test_version.py` |

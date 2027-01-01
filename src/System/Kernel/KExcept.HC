@@ -94,7 +94,6 @@ U0 SysUntry()
   Free(tmpt);
 }
 
-CTask *except_logging=NULL;	//The task whose exception is being logged
 I64 out_mem_ended=0;		//Tasks that ended because there was no memory
 U8 out_mem_last[TASK_NAME_LEN];	//The last one's name
 
@@ -114,15 +113,10 @@ U0 throw(I64 ch=0,Bool no_log=FALSE)
     Fs->except_callers[i]=Caller(i+1);
   Fs->except_rbp=GetRBP;
   Fs->catch_except=FALSE;
-  if (!no_log && except_logging!=Fs) {
-    except_logging=Fs;	//The log needs memory too: no log of its own error, on and on
-    AdamLog("Except:%c:%p:%p:%p:%p:%p:%p\n",ch,Fs->except_callers[0],
+  if (!no_log)	//Only a detail: most are caught. One that nobody catches is a crash, see Panic
+    LogPut(LP_KERNEL,LL_DETAIL,"Except:%c:%p:%p:%p:%p:%p:%p",ch,Fs->except_callers[0],
 	  Fs->except_callers[1],Fs->except_callers[2],Fs->except_callers[3],
-	  Fs->except_callers[4],Fs->except_callers[5],Fs->except_callers[6],
-	  Fs->except_callers[7]);
-    except_logging=NULL;
-  } else if (except_logging==Fs)
-    except_logging=NULL;	//This one may be caught: later ones are logged again
+	  Fs->except_callers[4],Fs->except_callers[5]);
   while (Fs->next_except!=&Fs->next_except) {
     tmpt=Fs->last_except;
     if (tmpt->busy) {

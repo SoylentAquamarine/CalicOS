@@ -9,4 +9,16 @@ Edit the OS in src/. Build offline with tools/build.sh from the repository root.
 - Never commit ssh/Keys.HC or share images containing keys.
 - Verify the target before writing disks. A reset alone authorizes no power changes, tests or disk writes. Stop when asked.
 
+## Sign-up sheet for virtual machines and builds
+
+Several agents share each computer. Every virtual machine and every full build goes through `tools/vmslot.sh`, on whichever computer it runs. Never start QEMU, VirtualBox or a build directly.
+
+- `tools/vmslot.sh list` shows who runs and who waits. Look before you plan a long test.
+- `tools/vmslot.sh run COMMAND...` waits for a free place and runs a command that starts one virtual machine. A test that starts several at once signs up once for each.
+- `tools/vmslot.sh build COMMAND...` waits for the build lock. One full build at a time on a computer.
+- `tools/vmslot.sh all COMMAND...` takes the whole computer (VirtualBox runs, timing tests). Use it rarely.
+- Set `VM_WHO` to your job's name. It is first come, first served. A place is freed when the command ends, and a command is ended after 15 minutes (30 for builds), so split long tests. `VM_LIMIT=seconds` changes that for one command.
+- Don't raise the number of places (`vmslot.sh places`) to get in sooner. The ThinkStation has 3. Steve or the overseeing session sets it.
+- Each computer keeps its own sheet in `~/.vmslots`. A session signs up on the computer it works on and stays off the others.
+
 Notes from Steve's planning chat are in docs/progress/NOTES.md. The overseeing Claude Code session checks them with tools/notes.sh when it starts and after each step. It does not keep a timer running for this (Steve, 30 December 2026). Other agents leave them alone.

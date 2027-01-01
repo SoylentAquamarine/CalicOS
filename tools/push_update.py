@@ -10,6 +10,7 @@ the one before kept its new version. Hosts are names in ~/.ssh/config. --look: o
 import argparse
 import datetime
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -119,10 +120,21 @@ def main():
         log = open(Path.home() / "upd/push-server.txt", "w")  # Its errors once went nowhere, and "refused" was all we knew
         server = subprocess.Popen([sys.executable, "-B", ROOT / "tools/update_server.py", f"{d}/update",
                                    "--address", a.address, "--port", str(a.port)], stdout=log, stderr=log)
-        time.sleep(1)
-        if server.poll() is not None:
+        # It looks at every file before it listens. On a busy computer that took longer than the second
+        # we once waited, and the machine was refused.
+        begun, up = time.time(), False
+        while not up and server.poll() is None and time.time() < begun + 120:
+            try:
+                socket.create_connection((a.address, a.port), 2).close()
+                up = True
+            except OSError:
+                time.sleep(0.2)
+        if not up:
             print(f"the update server didn't start, see {log.name}")
+            server.kill()
+            server.wait()
             return 1
+        print(f"the update server answers after {time.time() - begun:.1f} s", flush=True)
         try:
             for h in a.hosts:
                 if why := update(h, a.address, a.port):

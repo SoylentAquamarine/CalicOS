@@ -85,6 +85,7 @@ def spoil(raw, top):
 
 
 def package(image, key, version, where):
+    """VERSION must be newer than the image's own, or the updater refuses it: so 999."""
     shutil.rmtree(where, ignore_errors=True)
     subprocess.run([sys.executable, "-B", ROOT / "tools/make_update.py", "make", image, where, "--key", key,
                     "--version", version, "--date", "2026-12-30", "--allow-missing-notes"], check=True,
@@ -137,8 +138,8 @@ def main():
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     raw, bad = folder / "disk.raw", []
-    package(args.image, args.key, "0.1.0", folder / "one")
-    package(args.image, args.key, "0.1.1", folder / "two")
+    package(args.image, args.key, "999.0.0", folder / "one")
+    package(args.image, args.key, "999.0.1", folder / "two")
     want = tree(args.image, folder, "System")
     sv.tagged(args.image, raw)
     kernel = get(raw, "Kernel.BIN.C")
@@ -147,7 +148,7 @@ def main():
     with tempfile.TemporaryDirectory() as d:  # The package tool takes no keys from a repository
         other = Path(d) / "other.key"
         other.write_bytes(b"\x07"*32)
-        package(args.image, other, "0.1.2", folder / "false")
+        package(args.image, other, "999.0.2", folder / "false")
     ask(raw, "System", "update")
     said = step("false key", bad, raw, folder, folder / "false", 150, lambda s, w: get(raw, "Logs/Upd.TXT"))
     if "signed" not in said or sv.state(raw) is not None or b"SystemB" in sv.run("mdir", "-b", "-i", f"{raw}@@{sv.C*512}", "::/"):

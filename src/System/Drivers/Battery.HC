@@ -160,7 +160,7 @@ U0 BatInit()
 {//Only a Mac is asked: it has Apple's keyboard and trackpad inside, and something answers there
   if (UsbMaker(0x05AC) && InU8(SMC_CMD)!=0xFF) bat_src=BAT_SMC;
   if (!bat_src || !BatRead) return;
-  SysLog("Battery: %d%%\n",bat_pct);
+  LogPut(LP_BATTERY,LL_DETAIL,"%d%%",bat_pct);
   BatIcon;
 }
 BatInit;

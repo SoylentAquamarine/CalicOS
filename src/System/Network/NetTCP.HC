@@ -96,7 +96,8 @@ class CTCP
 
   I64	end_at;			//Deadline for LINGER and TIME_WAIT
   Bool	heard,			//They called us (TCPListen)
-	taken;			//TCPAccept() has handed it out
+	taken,			//TCPAccept() has handed it out
+	asked;			//TCPConnect() still waits for it, and moves end_at on
 };
 
 CTCP tcp_conns[TCP_NUM];
@@ -643,6 +644,12 @@ Bool TCPGot(CNetPkt *p)
 U0 TCPTickOne(CTCP *c)
 {
   I64 now=cnts.jiffies,n;
+  if (c->asked && now>=c->end_at) {	//The program that called was stopped (Ctrl-Alt-C, a closed
+    c->asked=FALSE;			//window). Nobody else knows this connection
+    c->closed=TRUE;
+    TCPBreak(c,"",TRUE);
+    return;
+  }
   switch (c->state) {
     case TCPS_CALLING:
       if (net.ip!=c->my_ip)
@@ -846,9 +853,19 @@ public I64 TCPConnect(U8 *name,I64 port,I64 ms=20000)
   c->mss=536;
   c->rto=TCP_RTO_FIRST;
   c->why="";
+  i=c->gen;
+  c->end_at=cnts.jiffies+5*JIFFY_FREQ;
+  c->asked=TRUE;
   c->state=TCPS_CALLING;		//The Net task takes over from here
-  while (net.up && c->state==TCPS_CALLING && cnts.jiffies-t0<ms)
+  while (net.up && c->state==TCPS_CALLING && cnts.jiffies-t0<ms) {
+    c->end_at=cnts.jiffies+5*JIFFY_FREQ;
     Sleep(1);
+  }
+  if (!c->asked || c->gen!=i) {		//This task was held up for so long that it was given up
+    tcp_err="No answer.";
+    return -1;
+  }
+  c->asked=FALSE;
   if (c->state==TCPS_CALLING)
     tcp_err="No answer.";
   else if (c->state==TCPS_BROKEN)

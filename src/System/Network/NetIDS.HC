@@ -172,7 +172,7 @@ U0 IdsAlert(CIds *d,I64 stamp,I64 src,I64 dst,I64 port,U8 *msg)
   }
   ids_next=tS+2.0;
   StrPrint(line,"IDS %d %s -> %s:%d %s\n",stamp,NetIPSt(a,src),NetIPSt(b,dst),port,msg);
-  SysLog("%s",line);
+  LogPut(LP_INTRUSION,LL_WARNING,"%s",line);
   d->alerts++;
   n=StrLen(line);
   if (d->used+n>IDS_LIMIT)
