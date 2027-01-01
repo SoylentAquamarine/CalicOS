@@ -2645,6 +2645,9 @@ public class CDirEntry
 #define BDF_INIT_IN_PROGRESS	0x080
 #define BDF_EXT_SIZE		0x100
 #define BDF_EJECTED             0x200
+#define BDF_LATER		0x400	//Its driver takes wr=2: write without a flush
+#define BDF_UNFLUSHED		0x800	//It was written to without a flush, see DrvFlush
+#define BDF_FLUSH_FAILED	0x1000	//It couldn't put down what it was given. Nothing more is written to it
 
 #define BDf_REMOVABLE		0
 #define BDf_INITIALIZED		1
@@ -2805,6 +2808,7 @@ public class CDirContext
 #define FF_NEEDS_WRITE		8
 #define FF_CONTIGUOUS		16
 #define FF_USE_OLD_DATETIME	32
+#define FF_LATER		64	//Its data are on the disk, and the caller flushes its size: FCloseAll
 
 public class CFile //See $LK,"::/Programs/Examples/Dsk/DataBase.HC"$.
 {

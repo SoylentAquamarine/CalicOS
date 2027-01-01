@@ -129,17 +129,18 @@ U0 DrvFATBlkAlloc(CDrv *dv)
 }
 
 U0 DrvFATBlkClean(CDrv *dv,I64 fat_sel=3)
-{
+{//Write the block of the table that is in memory. Like all BlkWriteLater wrote it is only safe after
+//DrvFlush, or the next BlkWrite. Where two blocks need an order, the caller puts a DrvFlush between.
   if ((dv->fs_type==FSt_FAT32 || dv->fs_type==FSt_REDSEA) &&
        Bt(&dv->fat_blk_dirty,0)) {
     if (dv->fat1==dv->fat2) {
-      BlkWrite(dv,dv->cur_fat_blk,dv->fat1+dv->cur_fat_blk_num,1);
+      BlkWriteLater(dv,dv->cur_fat_blk,dv->fat1+dv->cur_fat_blk_num,1);
       LBtr(&dv->fat_blk_dirty,0);
     } else {
       if (fat_sel==3 || !fat_sel)
-	BlkWrite(dv,dv->cur_fat_blk,dv->fat1+dv->cur_fat_blk_num,1);
+	BlkWriteLater(dv,dv->cur_fat_blk,dv->fat1+dv->cur_fat_blk_num,1);
       if (fat_sel==3 || fat_sel==1) {
-	BlkWrite(dv,dv->cur_fat_blk,dv->fat2+dv->cur_fat_blk_num,1);
+	BlkWriteLater(dv,dv->cur_fat_blk,dv->fat2+dv->cur_fat_blk_num,1);
 	LBtr(&dv->fat_blk_dirty,0);
       }
     }
@@ -247,7 +248,7 @@ Bool DrvReadOnlyFS(CDrv *dv)
 CBlkDev *DrvIsWritable(U8 drv_let=0,Bool except=FALSE)
 {//Is drive writable?
   CBlkDev *bd;
-  if (!(bd=Let2BlkDev(drv_let,except)) || bd->flags & BDF_READ_ONLY ||
+  if (!(bd=Let2BlkDev(drv_let,except)) || bd->flags & (BDF_READ_ONLY|BDF_FLUSH_FAILED) ||
         DrvReadOnlyFS(Let2Drv(drv_let))) {
     if (except)
       throw('Drv');

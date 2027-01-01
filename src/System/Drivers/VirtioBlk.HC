@@ -77,6 +77,8 @@ Bool VirtioBlkCmd(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr)
     return FALSE;
   b=&vb_disk[d->hba];
   switch (cdb[0]) {
+    case 0x35:				//SYNCHRONIZE CACHE. We didn't take the feature "flush", and then the
+					//device must finish each write for good before it answers (virtio 1.0, 5.2.6)
     case 0x00:				//TEST UNIT READY
       return TRUE;
     case 0x12:				//INQUIRY: a disk (type 0)
