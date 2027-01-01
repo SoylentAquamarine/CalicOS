@@ -12,7 +12,7 @@
 
 **Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +25,13 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 14:06. In main: safe mode starts from any disk (known problem 103).**
+- *Three faults,* all in the released 0.1.4: no drive when CalicOS was copied as an image, a BIOS menu that was gone too soon, and all processors in use with UEFI
+- *Tests:* 10 of 10 start-ups, BIOS and UEFI with SATA, NVMe and USB. On 0.1.4 the unmarked disks fail
+- *Left:* the updater doesn't renew the BIOS menu or drive D. An old IDE disk doesn't start at all, a repair is being tested
+- *USB removal:* this morning's failures didn't come back on the faster disk, 30 of 30 starts. The pointer stood still because QEMU did, shown by making the same pause on purpose. Its last tests are running
+- *Disk flushes:* the tests that were missing run now, none has failed
 
 **1 Jan, 13:40. The ThinkStation is back, with a solid-state drive (note 61 done).**
 - *The start:* this session opened by itself. Every disk was found, although their names have swapped
