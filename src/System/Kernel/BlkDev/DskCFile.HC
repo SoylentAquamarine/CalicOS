@@ -165,16 +165,28 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 U0 FDiscard(CFile *f)
 {//Close a file opened with "ws" without keeping it: its room is free again, and an older file of
 //that name is still there.
+  Bool unlock=FALSE,ok=FALSE;
   if (f) {
-    if (f->flags & FF_NEW_FILE && f->de.clus && !FDrvGone(f))
-      switch (f->dv->fs_type) {
-	case FSt_REDSEA:
-	  RedSeaFreeClus(f->dv,f->de.clus,(f->de.size+BLK_SIZE-1)>>BLK_SIZE_BITS);
-	  break;
-	case FSt_FAT32:
-	  FAT32FreeClus(f->dv,f->de.clus);
-	  break;
-      }
+    if (f->flags & FF_NEW_FILE && f->de.clus && !FDrvGone(f)) {
+      try {
+	unlock=DrvLock(f->dv);
+	ok=TRUE;
+      } catch	//Pulled out while we waited
+	Fs->catch_except=TRUE;
+      if (ok && !FDrvGone(f))	//Only with the lock is it sure to stay the same disk
+	try
+	  switch (f->dv->fs_type) {
+	    case FSt_REDSEA:
+	      RedSeaFreeClus(f->dv,f->de.clus,(f->de.size+BLK_SIZE-1)>>BLK_SIZE_BITS);
+	      break;
+	    case FSt_FAT32:
+	      FAT32FreeClus(f->dv,f->de.clus);
+	      break;
+	  }
+	catch
+	  if (unlock) DrvUnlock(f->dv);
+      if (unlock) DrvUnlock(f->dv);
+    }
     Free(f->clus_buf);
     Free(f->de.full_name);
     Free(f);
