@@ -1388,8 +1388,21 @@ U0 HolderTest()
 {//What a disk looks like after the task that held it was ended: not "initialized", and it was
 //written to without a flush. The flags are put back before any other task runs.
   CBlkDev *bd=Let2BlkDev('C');
-  I64 old=bd->flags,a,b,c,i=(bd(I64)-blkdev.blkdevs(I64))/sizeof(CBlkDev);
+  CDrv *dv;
+  I64 old,a,b,c,k,j,held=1,i=(bd(I64)-blkdev.blkdevs(I64))/sizeof(CBlkDev);
   U8 *st;
+  for (k=0;k<300 && held;k++) {	//Not while another task has a table block of this disk held back
+    held=0;
+    for (j=0;j<DRVS_NUM;j++) {
+      dv=&blkdev.drvs[j];
+      if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd) {
+	if (Bt(&dv->fat_blk_dirty,0)) held=1;
+      }
+    }
+    if (held) Sleep(10);
+  }
+  old=bd->flags;
+  sd_disk[i].was=FALSE;
   bd->flags=old&~BDF_INITIALIZED|0x800;
   a=SdBdUse(bd);
   bd->flags=old&~(BDF_INITIALIZED|0x1800);
@@ -1399,6 +1412,7 @@ U0 HolderTest()
   sd_disk[i].was=FALSE;
   bd->flags=old;
   st=MStrPrint("unwritten %d nothing %d was in use %d\n",a,b,c);
+  if (held) st=MStrPrint("a table block was held back for 3 s: no test\n");
   FileWrite("::/Home/HOLDER.TXT",st,StrLen(st));
 }
 HolderTest;

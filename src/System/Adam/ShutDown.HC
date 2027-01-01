@@ -1556,6 +1556,7 @@ U0 SdInit()
 {//Reboot comes through here from now on, if this kernel knows how (a build's first stage runs
 //on an older one)
   U8 **fp=SdKernel("shut_fp"),**gate=SdKernel("fs_shut");
+  MemSet(sd_disk,0,sizeof(CSdDisk)*BLKDEVS_NUM);	//Nothing says that a new variable is empty
   if (fp && SdKernel("RebootNow")) {
     sd_logp=SdKernel("log_task");
     if (SdKernel("fs_cut")) sd_fs_task=TRUE;
