@@ -1419,7 +1419,6 @@ U0 LDevFree(CUsbDev *d)
   d->t_pool=NULL; d->t_old=NULL; d->ctl=NULL; d->buf=NULL;
 }
 
-Bool l_mute=FALSE;	//Set by LAttach: the new device didn't answer at all, see LPlug
 
 extern Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth,I64 port,CUsbDev *up,
 	I64 up_port);
@@ -1456,6 +1455,7 @@ U0 LHubPort(CUsbDev *u,I64 p)
       ttp=p;
     }
     UsbLog("USB hub %d port %d: speed %d\n",u->addr,p,sp);
+    usb_mute=FALSE;
     LAttach(u->lhc,sp,tth,ttp,u->hub_tier+1,u->port,u,p);
   }
 }
@@ -1514,13 +1514,13 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth,I64 port,CUsb
   if (!LCtl(d,0x80,6,0x100,0,8,desc)) {
     UsbLog("USB speed %d: no descriptor\n",speed);
     h->addr_port[addr]=0;
-    l_mute=TRUE;
+    usb_mute=TRUE;
     goto la_fail;
   }
   if (desc[7]) d->mps0=desc[7];
   if (!LCtl(d,0,5,addr,0,0,NULL)) {
     UsbLog("USB speed %d: set address failed\n",speed);
-    l_mute=TRUE;
+    usb_mute=TRUE;
     goto la_fail;
   }
   UsbRest(10);
@@ -1626,9 +1626,9 @@ U0 LPlug(CUsbLHc *h,I64 p)
   for (i=0;i<2;i++) {	//One that doesn't answer gets a second reset, no more
     v=LPortRd(h,p);
     if (v<0 || !(v&LP_ON)) return;
-    l_mute=FALSE;
+    usb_mute=FALSE;
     if (sp=LPortReset(h,p)) {
-      if (LAttach(h,sp,0,0,0,p,NULL,0) || !l_mute) return;
+      if (LAttach(h,sp,0,0,0,p,NULL,0) || !usb_mute) return;
     } else if (h->type==LHC_EHCI) {
       if (!h->ncc)
 	UsbLog("EHCI port %d: a slow device, and this controller has no helper for those\n",p+1);

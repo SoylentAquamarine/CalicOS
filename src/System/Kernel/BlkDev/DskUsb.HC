@@ -107,6 +107,7 @@ class CUsbDev
   Bool hub_on,hub_off;	//Being watched. Off: it doesn't tell of changes (any more), see UsbHubSlow
   I64 hub_rounds,hub_every,hub_port;	//For UsbHubSlow: since the last look, until the next, and where
   I64 hub_missed;	//Changes found there since the hub's last message
+  I64 hub_again;	//A bit for each port whose device had its second try, see UsbPlug
 };
 
 //Which kinds of controller UsbHotPlug watches. Clear a bit to leave that kind alone.
@@ -120,6 +121,7 @@ public I64 usb_watch=USBW_XHCI|USBW_EHCI|USBW_OHCI|USBW_UHCI|USBW_HUBS;
 CUsbDev **usb_hub=NULL;	//Every hub. Those on xHCI are in usb_dev too
 CXhci *usb_hc=NULL;
 I64 usb_round=0;	//Counts the calls of UsbHotPlug
+Bool usb_mute=FALSE;	//Set while attaching: the new device didn't answer at all, see LPlug and UsbPlug
 CUsbDev *usb_dev=NULL,*usb_stor=NULL;
 I64 usb_hc_cnt=0,usb_dev_cnt=0,usb_lock=0,usb_lock_n=0;
 CTask *usb_lock_task=NULL; //UsbLock nests: the hot-plug task holds it while a disk it mounts reads
@@ -1374,6 +1376,7 @@ U0 XHubPort(CUsbDev *u,I64 i)
 {//Reset and attach what is on port i of hub u, if anything.
   I64 sp=XHubPortReset(u,i),r=u->x_route|i<<(4*u->x_tier),n=u->x_tier+1;
   if (!sp) return;
+  usb_mute=FALSE;
   if (u->speed==3 && sp<3)		//Slow device, high-speed hub: its translator
     UsbAttach(u->hc,u->port,sp,r,u->slot,i,n,u,i);
   else if (sp<3)			//Translated further up, if at all
@@ -1440,11 +1443,13 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
   if (XCmd(h,d->in_ctx(I64)&0xFFFFFFFF,d->in_ctx(I64)>>32,0,
 	11<<10|d->slot<<24)!=1) {
     UsbLog("USB port %d: address failed\n",port+1);
+    usb_mute=TRUE;
     goto ua_fail;
   }
   UsbRest(10);
   if (!UsbCtl(d,0x80,6,0x100,0,8,desc)) {
     UsbLog("USB port %d: no descriptor\n",port+1);
+    usb_mute=TRUE;
     goto ua_fail;
   }
   if (speed<3 && desc[7] && desc[7]!=mps) {//Full speed: fix EP0 size
@@ -2080,6 +2085,7 @@ Bool UsbHubPort(CUsbDev *u,I64 i,Bool *_found=NULL)
       UsbLog("USB hub port %d: unplugged\n",i);
     }
     if (u->lhc) LAddrsHub(u,i);
+    u->hub_again&=~(1<<i);
     if (v&1) u->plug|=1<<i;
     else u->plug&=~(1<<i);
     if (found && _found) *_found=TRUE;
@@ -2274,8 +2280,13 @@ U0 UsbPlug()
 	  UsbLog("USB hub port %d: plugged in\n",p);
 	  usb_hot_again=TRUE;
 	  UsbRest(200);
+	  usb_mute=TRUE;	//Until the port is reset and something there answers
 	  if (u->lhc) LHubPort(u,p);
 	  else XHubPort(u,p);
+	  if (usb_mute && !(u->hub_again&1<<p)) {//It gets a second try in the next round, no more
+	    u->hub_again|=1<<p;
+	    u->plug|=1<<p;
+	  }
 	}
   }
 }
