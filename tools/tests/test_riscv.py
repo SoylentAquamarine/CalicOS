@@ -60,6 +60,30 @@ class RiscVTests(unittest.TestCase):
         for text, word in BY_HAND.items():
             self.assertEqual(rvref.assemble(text), [word], text)
 
+    def test_table_of_the_calico_c_assembler(self):
+        """Each line of the table in RiscV.HC, with registers and numbers zero, against rvref.
+        Without a virtual machine: a wrong digit in the table shows here in a second."""
+        source = (ROOT / "src/System/Compiler/RiscV.HC").read_text("latin-1")
+        table = source[source.index("U8 *RvTab("):source.index("U8 *RvXNames(")]
+        rows = re.findall(r'(?:"|\\n)([a-z.][a-z0-9.]*) (\S+) ([0-9A-F]+)(?=\\n)', table)
+        self.assertGreaterEqual(len(rows), 164)
+        put = {"d": "x0", "s": "x0", "t": "x0", "D": "f0", "S": "f0", "T": "f0", "V": "f0", "j": "0", "q": "0",
+               ">": "0", "<": "0", "Z": "0", "u": "0", "p": "0", "a": "0", "E": "0", "m": "", "n": "", "-": ""}
+        checked = 0
+        for name, pattern, word in rows:
+            if set(pattern) & set("IACwW"):
+                continue
+            text = name + " " + "".join(put.get(c, c) for c in pattern)
+            self.assertEqual(rvref.assemble(text), [int(word, 16) | (7 << 12 if "m" in pattern else 0)], text)
+            checked += 1
+        self.assertGreaterEqual(checked, 159)
+        names = {name for name, _, _ in rows}
+        known = (set(rvref.R_TYPE) | set(rvref.I_TYPE) | set(rvref.SHIFT) | set(rvref.LOAD) | set(rvref.STORE) |
+                 set(rvref.BRANCH) | set(rvref.SWAPPED) | set(rvref.CSR_OP) | set(rvref.FIXED) |
+                 {f"{a}.{size}" for a in rvref.AMO for size in "wd"} | set(rvref.F_ARITH) | set(rvref.F_SIGN) |
+                 set(rvref.F_CMP) | set(rvref.F_TO_INT) | set(rvref.F_FROM_INT))
+        self.assertEqual(known - names, set())
+
     def test_cases_are_what_they_say(self):
         kinds = {"one": 0, "seq": 0, "bad": 0}
         for text, kind in rvcases.cases():
