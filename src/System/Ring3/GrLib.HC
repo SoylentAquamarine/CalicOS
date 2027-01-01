@@ -251,9 +251,11 @@ U0 R3Picture(Bool nowait)
 
 U0 Refresh(I64 cnt=1,Bool force=FALSE)
 {
-  no_warn cnt,force;
-  R3Picture(FALSE);
-  if (Fs->next_task!=Fs) Yield;	//The others had to wait
+  no_warn force;	//It always comes at once
+  do {
+    R3Picture(FALSE);
+    if (Fs->next_task!=Fs) Yield;	//The others had to wait
+  } while (--cnt>0);
 }
 
 I64 ScanMsg(I64 *_arg1=NULL,I64 *_arg2=NULL,I64 mask=~1,CTask *task=NULL)
