@@ -19,6 +19,8 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 - *The third repair made a worse one:* after a transaction that filled the disk, the database couldn't be used at all. The full-disk test found it. Repaired, and that test passes again (698 checks)
 - *The kernel's new flush rules fit:* SQLite's files only use the kind of write that is flushed at once. Read, not tested with a disk that fails a flush
 - *The test with several tasks* failed twice: another task waited 2.8 and 4.8 seconds. In the longer one nearly all the time went into waiting for the disk, on a busy PC. Same open question as below: should the disk driver give the processor away?
+- *With the disks in memory* that test passes, and so does the shell with real flushes (three times of three). On the PC's own disk the shell ran out of time when the PC was busy
+- *Passed on the merged version:* the file layer, tasks, SQL, full disk, the short runs of stops, killed machines. The long runs (4,334 stops, failed calls, memory, 100 MB) were begun and not finished
 
 **31 Dec, evening. Four open points worked on (branch `claude/sqlite2`, not merged).** In QEMU only.
 - *A value of 100 MB works:* written, read, changed, copied and compared twice, in memory and on a disk. The earlier failure was the system's memory code, repaired since
