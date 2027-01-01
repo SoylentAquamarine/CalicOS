@@ -24,6 +24,10 @@
 
 ## Log
 
+**1 Jan, 18:48. Build 10's series so far: 39 of 74 runs passed, one failure, and that was the test's.**
+- *calls_fuzz_vm* found a file it didn't know, `etc/ScrnWc.TXT`. CalicOS writes it itself at the first start with the faster drawing. The test now accepts it only with exactly what the system writes, and passes
+- *Missing tools on the helpers:* no xorriso on the ASUS, no tmux on the laptop. Such a test is repeated on the ThinkStation by itself
+
 **1 Jan, 18:33. Into main for build 10: ring 3 (111). Build 10 is complete.**
 - *A line that stopped the system* no longer does, and a program's text is plain text everywhere in the compiler. Details are in 111
 - *Tests:* ring3_lines, ring3, term, ring3_core, pick and smoke (25 of 25), all on f9bae5f5. That version holds all of main, so the full series runs on its image
