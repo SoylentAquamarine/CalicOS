@@ -337,7 +337,8 @@ U0 MockScreen(CEfiBoot *bs)
 {//\SCREEN.BIN is in k->screen.
   CMock *k=MOCK;
   CBootLoad *more=bs;
-  EFI_HANDLE *list,h;
+  EFI_HANDLE *list;
+  EFI_HANDLE h; //On a line of its own: behind a comma it would be a U8
   CMockEdid *was;
   U16i *p=k->screen+3;
   U64i i,n=0,modes=k->screen[1];
