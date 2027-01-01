@@ -821,6 +821,10 @@ def compare_live(case, c, ours, switch):
         bad.append("the switch isn't at 0x1000")
     may = {*range(kernel + 64, kernel + INFO), *range(kernel + PHYS, kernel + PHYS + 8),
            *range(0x1000, 0x1000 + len(switch))}
+    # Since 31 December 2026 ours says in the mode that it knows Boot layout 1. The C loader doesn't.
+    mode = kernel + INFO + 4
+    if ours["low"][mode] == c["low"][mode] | 64:
+        may.add(mode)
     where = [i for i in differ(c["low"][:top], ours["low"][:top]) if i not in may]
     if where:
         bad.append(f"low memory differs at {ranges(where)}")
