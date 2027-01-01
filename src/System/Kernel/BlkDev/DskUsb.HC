@@ -14,6 +14,7 @@
 #define USB_DEV_MAX	16
 #define USB_HUB_MAX	16
 #define USB_INIT_MAX	5	//How often a disk is asked for its size
+#define USB_MNT_MAX	3	//How often its drives are mounted, when that fails
 #define USB_TRBS	64
 
 #define USBK_STOR	1
@@ -95,8 +96,8 @@ class CUsbDev
   Bool pulled;	//Its port is empty. UsbTakeAway removes it
   Bool stor_ok;	//A disk that told its size
   I64 init_n;	//How often it was asked, see UsbStorInit
-  Bool mnt;	//UsbMountStor had a look at it, also when nothing could be mounted
-  I64 mnt_n;	//How often it couldn't, see there
+  Bool mnt;	//It has a drive we can use
+  I64 mnt_n;	//How often UsbMountStor tried. USB_MNT_MAX: not again
   U32 *q_old,*t_old;	//EHCI, OHCI, UHCI: the first queue and TDs, in use for a moment only
 //A hub:
   I64 hub_n,hub_tier,hub_ep,hub_mps,hub_iv;	//Ports, depth, and the endpoint that tells of changes
@@ -1227,6 +1228,8 @@ Bool UsbFlush(CUsbDev *d)
   return FALSE;
 }
 
+Bool usb_io_err=FALSE;	//Set when a block couldn't be read or written, for UsbMountStor
+
 public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
 {//Block transport for the USB disk. Called under the BlkDev lock.
   CUsbDev *d;
@@ -1266,6 +1269,7 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
 	  d->dead=TRUE;
 	  UsbLog("USB disk stopped answering; it is off until unplugged or restart\n");
 	}
+	usb_io_err=TRUE;
 	res=FALSE;
 	goto xf_done;
       }
@@ -1601,41 +1605,116 @@ U0 UsbInit()
 
 CDrv *UsbDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)
 {
-  CDrv *dv=DrvMakeFreeSlot(l);
+  CDrv *dv;
   CRedSeaBoot br;
+  Bool ok=FALSE;
+  if (!UsbXfer(&br,offset,1,FALSE)) {
+    UsbLog("USB %C: its first block can't be read, not mounted\n",l);
+    return NULL;
+  }
+  dv=DrvMakeFreeSlot(l);
   dv->bd=bd;
   dv->drv_offset=offset;
   dv->size=size;
   dv->prt_num=num;
   dv->dv_signature=DRV_SIGNATURE_VAL;
-  if (!UsbXfer(&br,offset,1,FALSE)) {
-    dv->dv_signature=0;
-    UsbLog("USB %C: its first block can't be read, not mounted\n",l);
-    return NULL;
-  }
   no_warn pt;	//What is on it counts, not the type: Fmt to FAT32 leaves that alone
-  if (br.signature==MBR_PT_REDSEA) {
-    dv->fs_type=FSt_REDSEA;
-    RedSeaInit(dv);
-  } else {
-    dv->fs_type=FSt_FAT32;
-    FAT32Init(dv);
+  try {
+    if (br.signature==MBR_PT_REDSEA) {
+      dv->fs_type=FSt_REDSEA;
+      RedSeaInit(dv);
+    } else {
+      dv->fs_type=FSt_FAT32;
+      FAT32Init(dv);
+    }
+    ok=TRUE;
+  } catch
+    Fs->catch_except=TRUE;
+  if (!ok) {
+    UsbLog("USB %C: its file system can't be read, not mounted\n",l);
+    DskCacheInvalidate2(dv);
+    DrvDel(dv);
+    return NULL;
   }
   UsbLog("USB %C: offset %d size %d\n",l,offset,size);
   return dv;
+}
+
+CBlkDev *UsbBlkDev()
+{
+  I64 i;
+  CBlkDev *bd;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    bd=&blkdev.blkdevs[i];
+    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer)
+      return bd;
+  }
+  return NULL;
+}
+
+Bool UsbUsable(CBlkDev *bd)
+{//Has it a drive with a file system we know?
+  I64 i;
+  CDrv *dv;
+  for (i=0;i<DRVS_NUM;i++) {
+    dv=&blkdev.drvs[i];
+    if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd && dv->fs_type && dv->fs_type!=FSt_UNKNOWN)
+      return TRUE;
+  }
+  return FALSE;
+}
+
+U0 UsbForget(CBlkDev *bd)
+{//Take the disk's drives away, and its blocks out of the disk cache, so the next stick on the same
+//letter can't be served the old one's. A lock on bd goes with it.
+  I64 i;
+  CDrv *dv;
+  for (i=0;i<DRVS_NUM;i++) {
+    dv=&blkdev.drvs[i];
+    if (dv->bd==bd && dv->dv_signature==DRV_SIGNATURE_VAL) {
+      UsbLog("USB %C: removed\n",Drv2Let(dv));
+      DskCacheInvalidate2(dv);
+    }
+  }
+  BlkDevDel(bd);
+}
+
+I64 UsbMountDrvs(CBlkDev *bd,CMasterBoot *mbr,U8 l)
+{//Returns how many.
+  I64 i,pt,res=0,blks=bd->max_blk+1;
+  if (!l) return 0;
+  if (FATBits(mbr,blks))
+    return ToBool(UsbDrvAdd(bd,l,0,blks,0,0));
+  for (i=0;mbr->signature==0xAA55 && i<4 && l;i++) {
+    pt=mbr->p[i].type;
+    if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
+          pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
+	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
+	  pt==MBR_PT_FAT32f) && mbr->p[i].offset &&
+	  mbr->p[i].offset+mbr->p[i].size<=blks) {
+      if (UsbDrvAdd(bd,l,mbr->p[i].offset,mbr->p[i].size,i,pt)) {
+	res++;
+	l=NVKNextLet(l+1);
+      }
+    }
+  }
+  return res+ExtMountDisk(bd,mbr,res);
 }
 
 I64 usb_bd_last=-1;
 
 I64 UsbMountStor(U8 l)
 {//Mount usb_stor's partitions from drive letter l up. Returns how many.
+//When a read fails all of it is taken back, and UsbStorTake tries again. After the last try the disk stays
+//known without a drive, for the disk manager. So does one without a file system we know.
   CMasterBoot mbr;
   CBlkDev *bd=NULL;
-  I64 i,pt,res=0,blks;
-  if (!usb_stor) return 0;
-//When its first block can't be read, or there is no free place, UsbHotPlug tries again: three times in all
-  usb_stor->mnt=++usb_stor->mnt_n>=3;
-  blks=usb_stor->blks;
+  CUsbDev *d=usb_stor;
+  I64 i,pt,res=0;
+  Bool ok=FALSE;
+  if (!d) return 0;
+  d->mnt_n++;
+  usb_io_err=FALSE;
   if (!UsbXfer(&mbr,0,1,FALSE))
     return 0;
 //The next free place, not the one the last stick had: who still has a pointer to that one (the disk
@@ -1645,61 +1724,43 @@ I64 UsbMountStor(U8 l)
     if (blkdev.blkdevs[pt].bd_signature!=BD_SIGNATURE_VAL) bd=&blkdev.blkdevs[pt];
   }
   if (!bd) return 0;
-  usb_stor->mnt=TRUE;
   usb_bd_last=pt;
   MemSet(bd,0,sizeof(CBlkDev));
   bd->first_drv_let=l;
   bd->type=BDT_NVME;
   bd->flags=BDF_READ_CACHE;
   bd->blk_size=BLK_SIZE;
-  bd->max_blk=blks-1;
+  bd->max_blk=d->blks-1;
   bd->RAM_dsk=&UsbXfer;
   bd->bd_signature=BD_SIGNATURE_VAL;
-  if (!l) return 0;
-  if (FATBits(&mbr,blks)) {
-    if (!UsbDrvAdd(bd,l,0,blks,0,0))
-      return 0;
-    usb_let=l;
-    return 1;
+  try {
+    res=UsbMountDrvs(bd,&mbr,l);
+    ok=TRUE;
+  } catch
+    Fs->catch_except=TRUE;
+  if (UsbUsable(bd)) d->mnt=TRUE;
+  else if (ok && !usb_io_err) d->mnt_n=USB_MNT_MAX;
+  else if (d->mnt_n<USB_MNT_MAX) {
+    UsbForget(bd);
+    return 0;
   }
-  for (i=0;mbr.signature==0xAA55 && i<4 && l;i++) {
-    pt=mbr.p[i].type;
-    if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
-          pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
-	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
-	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
-	  mbr.p[i].offset+mbr.p[i].size<=blks) {
-      if (UsbDrvAdd(bd,l,mbr.p[i].offset,mbr.p[i].size,i,pt)) {
-	res++;
-	l=NVKNextLet(l+1);
-      }
-    }
-  }
-  res+=ExtMountDisk(bd,&mbr,res);
   if (res) usb_let=bd->first_drv_let;
   return res;
 }
 
+I64 UsbMountNow(U8 l)
+{//At start-up, when there is no later: all tries at once.
+  I64 res=0;
+  if (usb_stor)
+    do res=UsbMountStor(l);
+    while (!res && usb_stor->mnt_n<USB_MNT_MAX && !usb_stor->dead);
+  return res;
+}
+
 U0 UsbUnmount()
-{//The USB disk is gone: its drives go, and its blocks leave the disk cache, so the next
-//stick on the same letter can't be served the old one's.
-  I64 i,j;
-  CBlkDev *bd;
-  CDrv *dv;
-  for (i=0;i<BLKDEVS_NUM;i++) {
-    bd=&blkdev.blkdevs[i];
-    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer) {
-      for (j=0;j<DRVS_NUM;j++) {
-	dv=&blkdev.drvs[j];
-	if (dv->bd==bd && dv->dv_signature==DRV_SIGNATURE_VAL) {
-	  UsbLog("USB %C: removed\n",Drv2Let(dv));
-	  DskCacheInvalidate2(dv);
-	}
-      }
-      BlkDevDel(bd);
-      break;
-    }
-  }
+{//The USB disk is gone, or another one gets its turn.
+  CBlkDev *bd=UsbBlkDev;
+  if (bd) UsbForget(bd);
   if (usb_stor) {
     usb_stor->mnt=FALSE;
     usb_stor->mnt_n=0;
@@ -1772,7 +1833,7 @@ If none fits, the first disk is used, as before.*/
     if (d->kind==USBK_STOR && !d->gone && UsbStorReady(d)) usb_stor=d;
   }
   first=usb_stor;
-  res=UsbMountStor('C');
+  res=UsbMountNow('C');
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
     if (d->kind==USBK_STOR && !d->gone && d!=first)
@@ -1789,7 +1850,7 @@ If none fits, the first disk is used, as before.*/
     if (!system) {
       UsbUnmount;
       usb_stor=first;
-      return UsbMountStor(NVKNextLet('L'));
+      return UsbMountNow(NVKNextLet('L'));
     }
   }
   if (!first || !n || UsbIsBoot)
@@ -1800,7 +1861,7 @@ If none fits, the first disk is used, as before.*/
       UsbLog("USB: not the disk we started from, trying another\n");
       UsbUnmount;
       usb_stor=d;
-      res=UsbMountStor('C');
+      res=UsbMountNow('C');
       if (UsbIsBoot)
 	return res;
     }
@@ -1808,7 +1869,7 @@ If none fits, the first disk is used, as before.*/
   UsbLog("USB: the disk we started from isn't there: using the first\n");
   UsbUnmount;
   usb_stor=first;
-  return UsbMountStor('C');
+  return UsbMountNow('C');
 }
 
 I64 UsbMount2()
@@ -1877,18 +1938,6 @@ I64 UsbMark(CXhci *h,CUsbLHc *lh,I64 port,CUsbDev *u,I64 up)
     if (d && d->lhc && UsbUnder(d,h,lh,port,u,up) && UsbMarkOne(d)) n++;
   }
   return n;
-}
-
-CBlkDev *UsbBlkDev()
-{
-  I64 i;
-  CBlkDev *bd;
-  for (i=0;i<BLKDEVS_NUM;i++) {
-    bd=&blkdev.blkdevs[i];
-    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer)
-      return bd;
-  }
-  return NULL;
 }
 
 Bool UsbTakeStor()
@@ -2158,18 +2207,46 @@ U0 UsbPlug()
   }
 }
 
-U0 UsbStorTake()
-{//One USB disk has drive letters at a time. When none has: is there another?
-  I64 i;
-  CUsbDev *d;
-  for (i=0;i<usb_dev_cnt && !usb_stor;i++) {
-    d=&usb_dev[i];
-    if (d->kind==USBK_STOR && !d->gone && !d->dead && (d->stor_ok ||
-	  (d->init_n<USB_INIT_MAX && UsbStorInit(d))))
-      usb_stor=d;
+Bool UsbStorLeave()
+{//usb_stor has no drive we can use, so another disk may have its place. FALSE: not now.
+  CUsbDev *d=usb_stor;
+  CBlkDev *bd=UsbBlkDev;
+  if (bd) {
+    if (LBts(&bd->locked_flags,BDlf_LOCKED)) return FALSE;	//Somebody is formatting it, perhaps
+    bd->owning_task=Fs;
+    bd->drv_locks=0;
+    if (UsbUsable(bd)) {		//It was formatted since
+      d->mnt=TRUE;
+      BlkDevUnlock(bd);
+      return FALSE;
+    }
   }
-  if (usb_stor && !usb_stor->mnt && !usb_stor->dead)
-    UsbLog("USB: %d drive(s) mounted\n",UsbMountStor(NVKNextLet('L')));
+  UsbLog("USB: nothing usable on one disk, so another one gets its turn\n");
+  usb_stor_gen++;
+  UsbUnmount;
+  d->mnt_n=USB_MNT_MAX;			//Not back to this one
+  return TRUE;
+}
+
+U0 UsbStorTake()
+{//One USB disk has drive letters at a time. When none has, or that one has nothing we can use: is there
+//another?
+  I64 i;
+  CUsbDev *d,*next=NULL;
+  if (d=usb_stor) {
+    if (!d->mnt && !d->dead && d->mnt_n<USB_MNT_MAX)
+      UsbLog("USB: %d drive(s) mounted\n",UsbMountStor(NVKNextLet('L')));
+    if (d->mnt || (!d->dead && d->mnt_n<USB_MNT_MAX)) return;
+  }
+  for (i=0;i<usb_dev_cnt && !next;i++) {
+    d=&usb_dev[i];
+    if (d->kind==USBK_STOR && d!=usb_stor && !d->gone && !d->dead && d->mnt_n<USB_MNT_MAX &&
+	  (d->stor_ok || (d->init_n<USB_INIT_MAX && UsbStorInit(d))))
+      next=d;
+  }
+  if (!next || (usb_stor && !UsbStorLeave)) return;
+  usb_stor=next;
+  UsbLog("USB: %d drive(s) mounted\n",UsbMountStor(NVKNextLet('L')));
 }
 
 public U0 UsbHotPlug()
