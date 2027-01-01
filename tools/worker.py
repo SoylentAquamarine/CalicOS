@@ -89,6 +89,20 @@ def load(folder):
     return json.loads((folder / "job.json").read_text())
 
 
+def all_jobs():
+    """Number, folder and job of each. Somebody may delete one at any moment, also between two steps of this."""
+    for number, folder in jobs():
+        try:
+            yield number, folder, load(folder)
+        except FileNotFoundError:
+            pass
+
+
+def plain(text, most):
+    """Text from another computer, perhaps from a program there: nothing that a terminal would obey."""
+    return "".join(x if x.isprintable() and x < "\x7f" or x in "\n\t" else "." for x in text[:most])
+
+
 def save(folder, job):
     write(folder / "job.json", json.dumps(job, indent=1))
 
@@ -135,8 +149,7 @@ class Server:
         self.held = {}          # computer: the open lock file
         self.seen = {}
         self.ear = socket.create_server((address, port))
-        for _, folder in jobs():
-            job = load(folder)
+        for _, _, job in all_jobs():
             if job["state"] == "running":       # this server was started again meanwhile
                 self.take(job["on"], job["number"])
         threading.Thread(target=self.watch, daemon=True).start()
@@ -166,8 +179,7 @@ class Server:
             f.close()
 
     def running(self, name=None):
-        for _, folder in reversed(jobs()):
-            job = load(folder)
+        for _, folder, job in reversed(list(all_jobs())):
             if job["state"] == "running" and name in (None, job["on"]):
                 yield folder, job
 
@@ -176,13 +188,22 @@ class Server:
         while True:
             time.sleep(5)
             with self.lock:
-                for folder, job in self.running():
-                    if time.time() > job["given"] + job["limit"] + AFTER:
-                        self.ended(folder, job, "no answer")
+                try:
+                    self.late()
+                except (OSError, ValueError) as e:      # This thread must live: it gives the computers free again
+                    self.say(f"looking for late jobs: {type(e).__name__}: {e}")
+
+    def late(self):
+        for folder, job in self.running():
+            if time.time() > job["given"] + job["limit"] + AFTER:
+                self.ended(folder, job, "no answer")
 
     def ended(self, folder, job, how):
         job.update(state="done", how=how, ended=time.time())
-        save(folder, job)
+        try:
+            save(folder, job)
+        except FileNotFoundError:       # Deleted meanwhile: the computer is free all the same
+            pass
         self.free(job["on"])
         self.say(f"{job['on']}: job {job['number']} ({job['title']}): {how}")
 
@@ -191,8 +212,7 @@ class Server:
             self.ended(folder, job, "refused, or the computer forgot it")
         if (HOME / f"hold-{name}").exists():
             return c.sendall(b"NONE 15\n")
-        for number, folder in jobs():
-            job = load(folder)
+        for number, folder, job in all_jobs():
             if job["state"] != "waiting" or job["for"] not in (None, name) or not (job["harmless"] or dog):
                 continue
             if not self.take(name, number):
@@ -214,13 +234,16 @@ class Server:
             return None
         out, note = read(out), read(note)
         folder = HOME / "jobs" / str(number)
-        job = load(folder) if folder.exists() else {}
+        try:
+            job = load(folder)
+        except FileNotFoundError:
+            job = {}
         if job.get("on") == name:               # also one that was given up before
             (folder / "out.txt").write_bytes(out)
             if note:
                 (folder / "note.txt").write_bytes(note)
             job.update(ms=ms, build=build)
-            self.ended(folder, job, how)
+            self.ended(folder, job, plain(how, 200))
         return c.sendall(b"OK\n")
 
     def says(self, c, name, text):
@@ -293,7 +316,7 @@ def hold(names, on):
             mark.touch()
         else:
             mark.unlink(missing_ok=True)
-    while on and (left := [j for _, f in jobs() if (j := load(f))["state"] == "running" and j["on"] in names]):
+    while on and (left := [j for _, _, j in all_jobs() if j["state"] == "running" and j["on"] in names]):
         print("waiting for:", row(left[0]), flush=True)
         time.sleep(3)
 
@@ -342,14 +365,14 @@ def main():
             text, since = load_says(name)
             pause = f"{text}, paused since {time.strftime('%H:%M', time.localtime(since))}, " if text else ""
             print(f"{name}: {c['host']} {c['ip']}, {pause}heard {ago}{', held' if (HOME / f'hold-{name}').exists() else ''}")
-        for _, folder in jobs()[-a.n:]:
-            print(row(load(folder)))
+        for _, _, job in list(all_jobs())[-a.n:]:
+            print(row(job))
     elif a.what == "show":
         folder = HOME / "jobs" / str(a.number)
         print((folder / "job.json").read_text())
         for n in ("out.txt", "note.txt"):
             if (folder / n).exists():
-                print(f"--- {n}\n{(folder / n).read_text('latin-1')}")
+                print(f"--- {n}\n{plain((folder / n).read_text('latin-1'), None)}")
     else:
         names = list(computers()) if a.name == "all" else [a.name]
         if a.name not in computers() and a.name != "all":
