@@ -1,5 +1,4 @@
 //See $LK,"Install Documentation",A="FI:::/System/Help/Install.DD"$.
-//Study my account examples: $LK,"Cfg Strs",A="FL:::/Programs/Examples/AcctExample/CalicOS/CalicOSCfg.HC,1"$, $LK,"Update Funs",A="FL:::/Programs/Examples/AcctExample/CalicOS/CalicOSDistro.HC,1"$
 
 #include "BootHD"
 #include "::/System/Boot/BootPath"

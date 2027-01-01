@@ -46,4 +46,3 @@ U0 MakeMyISO(U8 *_out_iso_filename)
 
 MakeMyISO("/Temp/MyDistro.ISO.C");
 
-// Study my account examples $LK,"Cfg Strs",A="FL:::/Programs/Examples/AcctExample/CalicOS/CalicOSCfg.HC,1"$, $LK,"Update Funs",A="FL:::/Programs/Examples/AcctExample/CalicOS/CalicOSDistro.HC,1"$.
