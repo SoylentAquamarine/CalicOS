@@ -28,7 +28,7 @@
 
 **1 Jan, 15:10. Build 9: more than 40 test runs passed so far, two failures explained, the rest is running.**
 - *The shutdown left out a disk once:* a real fault, known problem 108. It cost nothing on the start-up disk. Build 9 goes out with it, because both computers have one disk in use; the repair comes with build 10
-- *The Recycle Bin test* didn't compile since the SSH change. My first repair of the test (969a138) was pushed without a run and was wrong: its own check took `Fs->` for `s->`. Repaired now, being run
+- *The Recycle Bin test* passes again; CalicOS itself had no fault there. The test copies a piece out of the SSH file, and two functions of the network's repair had moved into that piece. Two repairs of mine before that (969a138, e92a39a) missed the cause, and were pushed without a run that passed
 - *Six new attack rounds (51 to 56)* and eight parts of the log's test passed, the first ones on a second laptop
 - *New, Steve's wish:* a test worker in CalicOS with a switch in the Control Panel. In the published image it is off and has no address and no key
 
