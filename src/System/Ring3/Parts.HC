@@ -249,7 +249,7 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
   CHashTable *names=Fs->cmp_names;
   U8 *st,*leaf,*dir=NULL,*file,*line,*out,*bin;
   I64 i,res=0,base=p->img_next,used;
-  Bool own;
+  Bool own,stop=FALSE;
   w->part=w->part_end=0;
   if (!p->syms) return R3_EACCES;
   if (w->loaded>=R3_PARTS_MAX || w->lost>R3_PARTS_LOST) return R3_ENOMEM;
@@ -276,9 +276,11 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
 	line=MStrPrint("#include \"%s\"",file);
 	used=Fs->data_heap->used_u8s;
 	Fs->cmp_keep=p->kstk;	//See CmpDeep
+	Fs->except_ch=0;
 	if (own) res=R3MakeLine(line,w->parts,out,&notes);
 	else res=R3MakeLine(line,dir,out,&notes);
 	Fs->cmp_keep=TRUE;
+	stop=Fs->except_ch=='Break';	//Ctrl-Alt-C while it was compiled: that is for the program, not for the part
 	if (res) res=0;
 	else if (!R3NotesFit(notes)) "$$RED$$%Q includes something that is too big.$$FG$$\n",file;
 	else if (own && !R3PartsSame(notes,w->notes)) {//What the compiler really took in, not what is there now
@@ -311,6 +313,7 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
   }
   Free(dir);
   Free(st);
+  if (stop) throw('Break');	//See R3Here
   return res;
 }
 
