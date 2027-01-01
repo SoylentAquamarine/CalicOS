@@ -10,6 +10,7 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
   address above 4 GB lost its upper half.
 - **`if (c.a&0x100)`** with a small variable tested the byte behind it, and `if (x&0x100000000)` with a U32 tested bit 0. Now the
   variable counts as extended to 64 bits, as everywhere: such a bit is 0, or the sign of a signed variable.
+- **`a+(b<<0)`**, which a `#define SHIFT 0` can make, gave `a+b*8` when both were in registers.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 
