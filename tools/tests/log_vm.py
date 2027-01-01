@@ -764,7 +764,7 @@ U0 CuGo(I64)
 {//Numbered lines, so many that the files change over to new ones a few times
   I64 i,k;
   while (!desktop_drawn || tS<25) Sleep(500);
-  lw_limit=6000;
+  lw_limit=10000;	//All lines fit in the files that are kept
   LogPut(LP_SATA,LL_ERROR,"CUTGO");
   Sleep(1500);
   for (i=0;i<14;i++) {
@@ -782,6 +782,19 @@ while (TRUE) Sleep(1000);
 """
 
 
+def twins(vm):
+    """Two log files next to each other in number, with the same data: [(older name, newer name)]"""
+    first = {}
+    for n in vm.names("Logs"):
+        if n.startswith("Storage"):
+            out = sv.run("mshowfat", "-i", vm.c, "::/Logs/" + n, ok=False).decode("latin-1")
+            m = re.search(r"<(\d+)", out)
+            if m:
+                first[n] = m.group(1)
+    names = ["Storage.log"] + [f"Storage.{i}.log" for i in range(1, 9)]
+    return [(a, b) for a, b in zip(names, names[1:]) if a in first and first.get(b) == first[a]]
+
+
 def cut(image):
     """Every write is recorded. Then the power goes after each one in turn, and Linux looks at the disk."""
     vm, bad = VM(image, "cut", CUT), []
@@ -796,6 +809,7 @@ def cut(image):
     entries = pc.read_log(log, base.stat().st_size)
     line = re.compile(r"(\d{4}-\d\d-\d\d|-{10}) (\d\d:\d\d:\d\d|-{8}) \d+ \d+\.\d{3} \d+ \w+ \w+ \S+ .*")
     going, had, cuts, disks, most, done = False, set(), 0, 0, 0, False
+    halfway = vm.folder / "halfway.raw"
     with base.open("r+b") as disk, log.open("rb") as data:
         for k, e in enumerate(entries):
             if e.flags & (pc.DISCARD | pc.MARK) or not e.blocks:
@@ -820,12 +834,20 @@ def cut(image):
             if gone:
                 bad.append(f"after write {k} lines are gone: {sorted(gone)[:5]}")
             had |= now
-            if cuts % 6 == 1:
+            pairs = twins(vm)
+            if pairs and "Storage.log" in pairs[0] and not halfway.exists():
+                shutil.copy(base, halfway)
+            if cuts % 6 == 1 or pairs:
                 disks += 1
                 part = vm.folder / "c.part"
                 sv.run("dd", f"if={base}", f"of={part}", "bs=512", f"skip={sv.C}", "count=307200", "status=none")
                 said = sv.run("fsck.fat", "-n", str(part), ok=False).decode("latin-1")
-                for word in ("share clusters", "Bad ", "bad ", "Contains a free", "beyond"):
+                # A file that is just moving up has both names for one write. Any other pair is a fault
+                shared = re.findall(r"^ *(/\S+) +and\n *(/\S+)\n +share clusters", said, re.M)
+                if len(shared) != said.count("share clusters") or \
+                        any(sorted(n.rsplit("/", 1)[1] for n in two) not in [sorted(p) for p in pairs] for two in shared):
+                    bad.append(f"after write {k} files share their data: {shared} {pairs}")
+                for word in ( "Bad ", "bad ", "Contains a free", "beyond"):
                     if word in said:
                         bad.append(f"after write {k} the disk check: {said[-300:]}")
                         break
@@ -835,6 +857,24 @@ def cut(image):
     print(f"  {cuts} places to cut the power, {disks} disk checks, {len(had)} of 168 lines seen, up to {most} files at once")
     if len(had) < 168 or most < 3 or not done:
         bad.append("the test didn't get far enough to count")
+    if bad:
+        return bad
+    if not halfway.exists():
+        return ["no cut in the middle of a move was found"]
+    # And now a start from there: the log must still change over to new files
+    vm = VM(halfway, "cut2")  # It has the program already
+    before = twins(vm)
+    bad = result(vm)
+    text = "".join(vm.text("Logs/" + n) for n in vm.names("Logs") if n.startswith("Storage"))
+    part = vm.folder / "c.part"
+    sv.run("dd", f"if={vm.raw}", f"of={part}", "bs=512", f"skip={sv.C}", "count=307200", "status=none")
+    said = sv.run("fsck.fat", "-n", str(part), ok=False).decode("latin-1")
+    print(f"  started from {before}, now {twins(vm)}, {sorted(n for n in vm.names('Logs') if n.startswith('Storage'))}")
+    for i in range(14):
+        if not re.search(rf" 2 \d+\.\d+ \d+ error sata \S+ CUTPUSH {i}\b", text):
+            bad.append(f"after a cut in a move, line {i} isn't written")
+    if not before or twins(vm) or "share clusters" in said:
+        bad.append("the file with two names is still there")
     return bad
 
 

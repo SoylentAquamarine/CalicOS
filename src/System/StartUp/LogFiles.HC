@@ -244,10 +244,31 @@ U0 LwDel(U8 *name)
   if (FileFind(name)) Del(name,FALSE,FALSE,FALSE);
 }
 
+I64 LwClus(U8 *name)
+{
+  CDirEntry de;
+  if (!FileFind(name,&de)) return 0;
+  Free(de.full_name);
+  return de.clus;
+}
+
+U0 LwTwins(I64 i)
+{//The power went while a file moved up: then it has both names, and FileMove refuses it from then on.
+//The old name goes. Del sees that the other one still has the data, and frees nothing
+  U8 a[80],b[80];
+  I64 k,c;
+  for (k=0;k<LW_KEEP_MAX;k++) {
+    LwName(a,i,k);
+    LwName(b,i,k+1);
+    if ((c=LwClus(a)) && c==LwClus(b)) LwDel(a);
+  }
+}
+
 Bool LwTurn(I64 i,Bool old_go=FALSE)
 {//File i is full: it becomes .1, the older ones move up, the oldest goes. old_go: all older ones go
   U8 a[80],b[80];
   I64 k,keep=LwKeep;
+  LwTwins(i);
   for (k=LW_KEEP_MAX;k>=keep || k>0 && old_go;k--) {
     LwName(a,i,k);
     LwDel(a);
@@ -349,7 +370,9 @@ Bool LwState(U8 *word)
 U0 LwStartRead()
 {
   U8 *st=NULL,*s;
+  I64 i;
   if (!FileFind(LOG_DIR)) DirMk(LOG_DIR);
+  for (i=0;i<LW_FILES;i++) LwTwins(i);
   if (FileFind(LOG_DIR "/Start.TXT") && (st=FileRead(LOG_DIR "/Start.TXT"))) {
     lw_start=Str2I64(st,10,&s);
     if (StrFind("stopped",s)) lw_was="stopped";
