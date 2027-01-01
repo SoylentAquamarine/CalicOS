@@ -116,14 +116,6 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
   return res;
 }
 
-//For the shutdown (Adam/ShutDown.HC, docs/SHUTDOWN.md). Writing a file takes several steps, each
-//with the disk locked but not all together. So that no program is ended between two of them:
-//fs_gate is called before the first step, and doesn't come back for a program that is being
-//ended; fs_writes counts the writes that are between their first and last step.
-//In no header: Adam looks the names up.
-U0 (*fs_gate)()=NULL;
-I64 fs_writes=0;
-
 I64 FileWrite1(U8 *filename,U8 *fbuf,I64 size,CDate cdt,I64 attr)
 {
   I64 c=0;
@@ -182,13 +174,24 @@ I64 FileWrite1(U8 *filename,U8 *fbuf,I64 size,CDate cdt,I64 attr)
 
 I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
 {//Write whole file to disk.
+//A task that is to be ended goes on until this is through: see TaskEnd in KTask.HC.
   I64 c=0;
+  CTask *task=Fs;
   if (fs_gate) (*fs_gate)();
+  if (!task->fs_wr) {
+    if (Bt(&task->task_flags,TASKf_KILL_TASK)) Yield;	//It is to be ended: here, not in the file
+    task->fs_wr_end=0;
+  }
+  task->fs_wr++;
   lock fs_writes++;
   try
     c=FileWrite1(filename,fbuf,size,cdt,attr);
-  catch
-    lock fs_writes--;	//And the exception goes on to the caller
+  catch {	//And the exception goes on to the caller
+    task->fs_wr--;
+    lock fs_writes--;
+  }
+  task->fs_wr--;
   lock fs_writes--;
+  if (!task->fs_wr && Bt(&task->task_flags,TASKf_KILL_TASK)) Yield;	//Its end waited for this
   return c;
 }

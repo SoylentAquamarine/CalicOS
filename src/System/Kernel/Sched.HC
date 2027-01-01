@@ -51,6 +51,8 @@ U0 TaskFocusNext()
   } while (task!=_task);
 }
 
+#define FS_WR_JIFFIES	5000	//A task that is to be ended may finish the file it is writing: this long
+
 asm {
 TASK_CONTEXT_SAVE::
 //OUT:	RSI=FS
@@ -175,8 +177,21 @@ RESTORE_RSI_TASK:
 
 RESTORE_RSI_TASK2:
 @@20:	BT	U64 CTask.task_flags[RSI],TASKf_KILL_TASK
-	JC	END_RSI_TASK
-	TEST	U64 CTask.task_flags[RSI],
+	JNC	@@22
+//It is to be ended. In the middle of a whole-file write (FileWrite) it goes on until the file is
+//whole, FS_WR_JIFFIES at most. Then it is ended all the same, and TaskEnd writes it in the log.
+	CMP	U64 CTask.fs_wr[RSI],0
+	JE	END_RSI_TASK
+	MOV	RAX,U64 [&cnts.jiffies]
+	MOV	RBX,U64 CTask.fs_wr_end[RSI]
+	TEST	RBX,RBX
+	JNZ	@@21
+	MOV	RBX,RAX
+	ADD	RBX,FS_WR_JIFFIES
+	MOV	U64 CTask.fs_wr_end[RSI],RBX
+@@21:	CMP	RAX,RBX
+	JGE	END_RSI_TASK
+@@22:	TEST	U64 CTask.task_flags[RSI],
 		1<<TASKf_AWAITING_MSG|1<<TASKf_SUSPENDED
 	JNZ	@@25
 
@@ -272,7 +287,7 @@ END_FOCUS_USER:
 	JC	I32 RESTORE_RSI_TASK
 	LOCK
 	BTS	U64 CTask.task_flags[RSI],TASKf_KILL_TASK
-	JMP	I32 END_RSI_TASK
+	JMP	I32 RESTORE_RSI_TASK2	//Ended there, after a file it is writing
 
 RESTORE_FS_TASK:
 	XOR	RSI,RSI
