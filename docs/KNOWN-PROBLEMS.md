@@ -47,7 +47,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 ### Protection
 
 **11. What is typed at the usual command line, and some programs, can do anything.** High.
-- They run in ring 0, the part of the system without walls. Everything in Start > Programs and Games runs behind walls now, except Calico Music, the music player and OldDisks
+- They run in ring 0, the part of the system without walls. Everything in Start > Programs and Games runs behind walls now
 - **So don't compile or run programs from people you don't trust.** The advice stays until the attack rounds have been clean for a while
 
 **12. A click on a macro in a document runs it with full rights.** High.
@@ -106,6 +106,30 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 ### Memory and programs
 
+**95. The compiler: the result of an assignment to a small variable, used at once, can be wrong, and it can overwrite memory.** High: any program can meet it. Inherited from TempleOS.
+- *Found:* 1 January by the program session: `I64 T() {Bool reg a=TRUE,noreg b=TRUE; a=b=FALSE; return a*10+b;}` gives 579871414681600 and not 0
+- *What is wrong (each shown in QEMU with the compiler of today's main):*
+  - `a=b=FALSE;` with `b` in memory and `a` in a register: `a` gets the seven bytes behind `b` too
+  - `a=(s.flag+=1);` and the same with `-=`, `*=`, `<<=` and others: the result is written back as 8 bytes, so up to seven bytes behind `flag` are overwritten
+  - `f=b=3;` with an F64 `f`: `b` gets the bits of 3.0
+- *Cause:* `OptPass4.HC` hands the result on through the variable's own place, with the type of its address (8 bytes) and not of its value
+- *Also found:* `a=(*p|=1)` and `a=(g^=1)` give any value; `i=k+p[i]` reads the wrong element when `i` is in a register
+- *Repaired* in main since 1 January, 05:50, for build 9. 7349 checks pass (`tools/tests/codegen/assign.py`), about 2000 of them fail with the compiler before; the usual 19 test programs pass on a full build. Not on the computers yet, so it stays open
+- *Until build 9:* two statements, `b=FALSE; a=FALSE;`
+
+**96. The compiler: a small variable compared with a constant that doesn't fit into it is answered wrongly.** Medium, for programmers. Inherited from TempleOS.
+- *Found:* 1 January, in the tests for 95. `U8 b=1;`, then `if (b<256)` is false and `if (b==257)` is true, when `b` is in memory. Also for members and through pointers, for signed and unsigned types of 8 and 16 bits. In a register it is right
+- *Cause:* `ICCmpAndBranch` in `BackB.HC` compares in the variable's own size and cuts the constant off
+- *Repaired* in main since 1 January for build 9: the short form only for a constant that fits, otherwise the variable is extended first. 2434 tests (`tools/tests/codegen/constants.py`). In the whole system two functions changed, `DocRecalc` and `DocRecalcXY`, whose 16-bit margins were compared with a 32-bit default; they say 0 now, which is what was stored. Not on the computers yet
+- *Until build 9:* keep the value in an I64, or compare with a constant that fits (`b<=255`)
+
+**97. FAT: a file can't be saved when a longer name beside it begins with the same eight letters.** High: a save fails, and says so. No file is overwritten or lost.
+- *Found:* 1 January, by the ring 3 tests. With `35D0BA28_L.PRJ` in a folder, `35D0BA28.PRJ` couldn't be made: "Short name already in use". The same with `My File.TXT` and then `MYFILE.TXT`, with folders, when moving, and with a file called like the drive itself
+- *Cause:* each long name has a short one too, and ours was simply its first eight letters. Windows always puts a number in it (`35D0BA~1.PRJ`). Since 29 December (810cc15), so both computers have it
+- *Repaired* for build 9: the number is always there, and is found in one pass through the folder. On disks that have such names already, the new file is written with a long name as well. There, Windows or Linux could still open the older file under the newer one's name. Test: `storage_vm.py short`
+- *Left:* a file whose name begins or ends with a space is saved, but listed under its short name, because such a name isn't accepted from a disk. Older than this repair, rare (Codex, reading)
+- *Until build 9:* save under another name
+
 **21. A large request for memory takes up to twice as much as it asks for.** Low.
 - *Known since:* 30 December. It is rounded up to the next power of two, as in TempleOS. Programs in ring 3 get it in parts of 16 MB since build 5, so there it matters less
 
@@ -156,17 +180,11 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **33. Builds stopped at "Uncompressing Dictionary".** 30 December, about seven times.
 - *Probably* a slow disk under the test machine, or QEMU missing that a disk read had finished. The build no longer forces each write out (94cea97). Not proven
 
-**93. A system that runs from a USB disk is sluggish and can lose typed keys.** Medium. Since build 8.
-- *Seen:* 31 December, VirtualBox, the machine that starts from USB. Build 7: 4 of 4 runs passed, 45 to 75 s, 700 KB written in 20 to 660 ms. Build 8: 2 of 5 runs failed (typed keys didn't arrive; once a ring 3 program didn't finish in time), 92 to 250 s, 700 KB in 4 ms to 21 s
-- *Cause:* two parts together. A USB disk is now asked to confirm each save (the repair of problem 87) and that takes long. The log writes its files regularly. While the system waits for the disk, it doesn't answer. Each part alone passed 3 of 3 runs
-- *Not hit:* the HP (NVMe) and the MacBook (SATA)
-- *To do:* fewer confirmations for each save, log files written less often on USB, and the wait must not block the keyboard. With the job on faster writing (problem 92)
-
 **94. On some AMD machines no ring 3 program starts.** Medium.
 - *Seen:* 31 December, QEMU without KVM under AMD's name (`-cpu max`, `qemu64`, `EPYC`, `Opteron_G5`). The start log says "Ring 3: the kernel uses top-level entry 1 or 511"
 - *Cause:* their memory map has a reserved range that ends at 1 TB. CalicOS takes the end of the last range as the end of memory and maps all of it, also the part ring 3 needs. With the end corrected by a debugger, all steps pass
 - *Not hit:* the HP, whose map ends at 9.5 GB
-- *To do:* leave reserved ranges out when looking for the end of memory, never below 4 GB. Not written yet
+- *Repaired in main (1be9054), for build 9:* reserved ranges no longer count for the end of memory, never below 4 GB. New test `tools/tests/amd_vm.py`: under emulation with the names max, qemu64, EPYC and Opteron_G5 a ring 3 program runs to its end; build 8 fails it. Not on the HP or the MacBook yet: it is start-up code, so the HP gets it first, with the watchdog
 
 ## Not tested
 
@@ -237,3 +255,6 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 84 | Freed memory: a program ended at the wrong instant could free it twice; a request that failed halfway kept its part | 31 Dec, Codex, reading | d4b882d, build 7 | `mem_vm.py` tests the second |
 | 85 | What people typed was copied from open windows into the start-up log | 31 Dec, while designing the logs | d4b882d, build 7. Two rarer ways at the very start are still open | No test yet, comes with logging |
 | 3 | About and the start-up said 0.1.0 | 31 Dec, Steve | ce4767a, build 7. One line stays, see 80 | `test_version.py` |
+| 98 | A full build said "done" although the system's side of ring 3 didn't compile | 1 Jan, by the ring 3 job | 318232f, for build 9. Only the build changed | `tools/build.sh`, step 5: the log of the finished disk's first start |
+| 93 | A system that runs from a USB disk was sluggish and could lose typed keys | 31 Dec, VirtualBox, build 8 | 2482662, for build 9. VirtualBox passed twice, 17 of 17 checks. No real stick tried yet | `vbox_vm.py` (`uefi-usb`), `cut_cache_vm.py` |
+| 99 | A text that is no menu ended a ring 3 program without a word | 1 Jan, random system calls | dae687e, for build 9 | `calls_fuzz_vm.py` |

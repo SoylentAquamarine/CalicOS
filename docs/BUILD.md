@@ -40,7 +40,8 @@ Nothing else is downloaded or read from outside the repository. No C compiler is
    out, checks it and puts it on the EFI partition with the new kernel.
 4. **Stage 2:** starts the loader, kernel and compiler built in stage 1, which build everything again.
    So the finished system comes from `src/`, not from the bootstrap binaries.
-5. Starts the finished disk and checks that the desktop appears (`tools/qemu/desktop.py`). Then puts
+5. Starts the finished disk and checks that the desktop appears (`tools/qemu/desktop.py`) and that the
+   log of this start names no compile error. Then puts
    the loader on C: too, where the installers take it, and reads every copy back from the image.
 
 `STAGE2=0` leaves step 4 out: quicker, and good enough to try a change. `OUT=` is the folder for the

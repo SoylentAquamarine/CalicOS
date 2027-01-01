@@ -145,7 +145,7 @@ Bool AhciCmd(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
 }
 
 Bool AhciXfer(CAhciDisk *a,U8 *buf,I64 blk,I64 cnt,Bool wr)
-{//Block transport. Called under the BlkDev lock.
+{//Block transport. Called under the BlkDev lock. wr: TRUE write and flush, 2 only write, see BlkWriteLater.
   I64 n,cmd=0x25; //READ DMA EXT
   if (wr) cmd=0x35; //WRITE DMA EXT
   if (a->failed || blk<0 || cnt<0 || blk+cnt>a->blks)
@@ -176,7 +176,7 @@ Bool AhciXfer(CAhciDisk *a,U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
-  if (wr) return AhciCmd(a,0xEA,0,0,FALSE,0); //FLUSH CACHE EXT
+  if (wr==TRUE) return AhciCmd(a,0xEA,0,0,FALSE,0); //FLUSH CACHE EXT
   return TRUE;
 }
 
@@ -382,7 +382,7 @@ I64 AhciMountDisk(I64 k)
   bd->first_drv_let=l;
   bd->unit=k;
   bd->type=BDT_NVME;
-  bd->flags=BDF_READ_CACHE;
+  bd->flags=BDF_READ_CACHE|BDF_LATER;
   bd->blk_size=BLK_SIZE;
   bd->max_blk=a->blks-1;
   switch (k) {

@@ -337,9 +337,16 @@ U0 ICPreIncDec(CIntermediateCode *tmpi,I64 op,I64 rip)
 U0 ICPostIncDec(CIntermediateCode *tmpi,I64 op,I64 rip)
 {
   I64 r;
+  Bool late=FALSE; //The result's register is in arg1's address: write it last
   CHashClass *tmpc=tmpi->ic_class,*tmpc1=tmpc-1;
   if (tmpi->ic_flags & ICF_BY_VAL) {
-    if (tmpi->res.type.mode)
+    if (tmpi->res.type&MDF_REG &&
+	  ICInAddr(tmpi->arg1.type,tmpi->arg1.reg,tmpi->res.reg)) {
+      late=TRUE;
+      ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,
+	    tmpi->arg1.type&MDG_MASK+tmpi->arg1_type_pointed_to,
+	    tmpi->arg1.reg,tmpi->arg1.disp,rip);
+    } else if (tmpi->res.type.mode)
       ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
 	    tmpi->arg1.type&MDG_MASK+tmpi->arg1_type_pointed_to,
 	    tmpi->arg1.reg,tmpi->arg1.disp,rip);
@@ -353,6 +360,8 @@ U0 ICPostIncDec(CIntermediateCode *tmpi,I64 op,I64 rip)
       ICSlashOp(tmpi,
 	    tmpi->arg1.type&MDG_MASK+tmpi->arg1_type_pointed_to,
 	    tmpi->arg1.reg,tmpi->arg1.disp,op,rip);
+    if (late)
+      ICMov(tmpi,tmpi->res.type,tmpi->res.reg,0,MDF_REG+RT_I64,REG_RCX,0,rip);
   } else {
     if (tmpi->arg1.type&MDF_REG &&
 	  !(tmpi->res.type&MDF_REG && tmpi->res.reg==tmpi->arg1.reg))
@@ -377,6 +386,7 @@ U0 ICDerefPostIncDec(CIntermediateCode *tmpi,I64 op,I64 rip)
 {
   CICType t;
   I64 r;
+  Bool late=FALSE; //As in ICPostIncDec
   CHashClass *tmpc1=tmpi->ic_class;
   t=tmpi->res.type.raw_type;
   if (t>tmpi->arg1_type_pointed_to)
@@ -389,8 +399,13 @@ U0 ICDerefPostIncDec(CIntermediateCode *tmpi,I64 op,I64 rip)
 	    tmpi->arg1.type&MDG_MASK+RT_I64,tmpi->arg1.reg,tmpi->arg1.disp,rip);
       r=REG_RDX;
     }
-    ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
-	  MDF_DISP+t,r,0,rip);
+    if (tmpi->res.type&MDF_REG &&
+	  ICInAddr(tmpi->arg1.type,tmpi->arg1.reg,tmpi->res.reg)) {
+      late=TRUE;
+      ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,MDF_DISP+t,r,0,rip);
+    } else
+      ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
+	    MDF_DISP+t,r,0,rip);
     if (tmpc1->size!=1)
       ICAddSubEctImm(tmpi,
 	    tmpi->arg1.type&MDG_MASK+RT_I64,tmpi->arg1.reg,tmpi->arg1.disp,
@@ -399,6 +414,8 @@ U0 ICDerefPostIncDec(CIntermediateCode *tmpi,I64 op,I64 rip)
     else
       ICSlashOp(tmpi,tmpi->arg1.type&MDG_MASK+RT_I64,
 	    tmpi->arg1.reg,tmpi->arg1.disp,op,rip);
+    if (late)
+      ICMov(tmpi,tmpi->res.type,tmpi->res.reg,0,MDF_REG+RT_I64,REG_RCX,0,rip);
   } else {
     if (tmpi->arg1.type&MDF_REG)
       r=tmpi->arg1.reg;
@@ -421,7 +438,18 @@ U0 ICDerefPostIncDec(CIntermediateCode *tmpi,I64 op,I64 rip)
 U0 ICAssignPostIncDec(CIntermediateCode *tmpi,I64 op,I64 rip)
 {
   CHashClass *tmpc1=tmpi->ic_class2-1;
-  I64 r;
+  CICType t2=tmpi->arg2.type;
+  I64 r,r2=tmpi->arg2.reg;
+  Bool late=FALSE; //As in ICPostIncDec
+  if (tmpi->ic_flags&ICF_BY_VAL && tmpi->res.type&MDF_REG &&
+	ICInAddr(tmpi->arg1.type,tmpi->arg1.reg,tmpi->res.reg))
+    late=TRUE;
+  if (late || tmpi->res.type.mode && !(t2&(MDF_REG|MDF_IMM))) {
+//It is needed twice, and storing it can change what it is read from
+    ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,t2,r2,tmpi->arg2.disp,rip);
+    t2=MDF_REG+RT_I64;
+    r2=REG_RAX;
+  }
   if (tmpi->ic_flags & ICF_BY_VAL) {
     if (tmpi->arg1.type&MDF_REG)
       r=tmpi->arg1.reg;
@@ -431,30 +459,51 @@ U0 ICAssignPostIncDec(CIntermediateCode *tmpi,I64 op,I64 rip)
       r=REG_RDX;
     }
     ICMov(tmpi,MDF_DISP+tmpi->arg1_type_pointed_to,r,0,
-	  tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
-    if (tmpi->res.type.mode)
+	  t2,r2,tmpi->arg2.disp,rip);
+    if (tmpi->res.type.mode && !late)
       ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
-	    tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
+	    t2,r2,tmpi->arg2.disp,rip);
     if (tmpc1->size!=1 || tmpi->arg1.type&MDF_STK)
       ICAddSubEctImm(tmpi,tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,
 	    MDF_REG+RT_I64,r,0,tmpc1->size,op.u16[3],rip);
     else
       ICSlashOp(tmpi,tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,op,rip);
+    if (late)
+      ICMov(tmpi,tmpi->res.type,tmpi->res.reg,0,MDF_REG+RT_I64,REG_RAX,0,rip);
   } else {
     ICMov(tmpi,MDF_REG+RT_I64,REG_RDX,0,
 	  tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,rip);
     ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,MDF_DISP+RT_I64,REG_RDX,0,rip);
     ICMov(tmpi,MDF_DISP+tmpi->arg1_type_pointed_to,REG_RCX,0,
-	  tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
+	  t2,r2,tmpi->arg2.disp,rip);
     if (tmpi->res.type.mode)
       ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
-	    tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
+	    t2,r2,tmpi->arg2.disp,rip);
     if (tmpc1->size!=1)
       ICAddSubEctImm(tmpi,MDF_DISP+RT_I64,REG_RDX,0,
 	    MDF_REG+RT_I64,REG_RCX,0,tmpc1->size,op.u16[3],rip);
     else
       ICSlashOp(tmpi,MDF_DISP+RT_I64,REG_RDX,0,op,rip);
   }
+}
+
+Bool ICConstFits(I64 raw_type,I64 j)
+{//Is j a value that a variable of this type can have?
+  switch (raw_type) {
+    case RT_I8:
+      return I8_MIN<=j<=I8_MAX;
+    case RT_U8:
+      return 0<=j<=U8_MAX;
+    case RT_I16:
+      return I16_MIN<=j<=I16_MAX;
+    case RT_U16:
+      return 0<=j<=U16_MAX;
+    case RT_I32:
+      return I32_MIN<=j<=I32_MAX;
+    case RT_U32:
+      return 0<=j<=U32_MAX;
+  }
+  return TRUE;
 }
 
 U0 ICCmpAndBranch(CIntermediateCode *tmpi,Bool has_res,I64 rip,
@@ -480,7 +529,9 @@ U0 ICCmpAndBranch(CIntermediateCode *tmpi,Bool has_res,I64 rip,
 
   j=arg2->disp;
   if (arg2->type&MDF_IMM && I32_MIN<=j<=I32_MAX) {
-    if (!has_res && arg1->type&MDG_REG_DISP_SIB_RIP)
+//In memory it is compared in its own size, so the constant has to fit
+    if (!has_res && (arg1->type&MDF_REG || arg1->type&MDG_DISP_SIB_RIP &&
+	  ICConstFits(arg1->type.raw_type,j)))
       ICAddSubEctImm(tmpi,arg1->type,arg1->reg,arg1->disp,
 	    arg1->type,arg1->reg,arg1->disp,j,0x073B,rip2);
     else {

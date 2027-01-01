@@ -1,11 +1,15 @@
-$WW,1$$FG,5$$TX+CX,"The Temple Operating System",HTML="http://www.templeos.org"$$FG,0$
+$WW,1$$FG,5$$TX+CX,"A Sample Page",HTML="http://www.example.com"$$FG$
 
-$FG,4$$TX,"TempleOS File Downloads (100% Public Domain)",HTML="http://www.templeos.org/Downloads"$$FG$
+This page is made to be converted. $LK,"::/Programs/Examples/ToHtmlToTXTDemo/HtmlGen.HC"$ makes a web page of it and $LK,"::/Programs/Examples/ToHtmlToTXTDemo/TXTGen.HC"$ makes plain text of it.
 
-TempleOS is a free, public domain, open source, x86_64, non-preemptive multi-tasking, multi-cored, ring-0-only, single-address-map (identity-mapped), non-networked, PC operating system.  Paging is, basically, not used.
+The title above is centred and is a web link. This is a web link inside a sentence: $FG,4$$TX,"Example Domain",HTML="http://www.example.com"$$FG$. This is a link to a file of the system: $LK,"Help & Index",A="FI:::/System/Help/HelpIndex.DD"$.
 
-The CIA obsfucates to foil India, China, Russia and Korea.  They make things more complicated than necessary.  TempleOS is more simple than necessary.  It is obnoxiously simple.  If you look at this $TX,"\"Hello World\" joke",HTML="http://www.ariel.com.au/jokes/The_Evolution_of_a_Programmer.html"$, you can see why I capped the line count of TempleOS at 100,000.
+Text can be $FG,2$green$FG$, $FG,4$red$FG$ or $FG,5$purple$FG$, and it can be $UL,1$underlined$UL,0$. This paragraph is long enough to show that word wrap is on: the lines break at the edge of the window, and in the web page they break at the edge of the browser.
 
-God said TempleOS must be perfect, so backward compatibility is not promised.
+Columns made with tabs:
 
-I, Terry Davis, wrote all $TX,"80,847",D="DD_CALICOS_LOC"$ lines of TempleOS over the last $TX,"13.9",D="DD_CALICOS_AGE"$ years, including the 64-bit compiler.  I have been a professional operating system developer since 1990 when I worked on Ticketmaster's VAX OS.
+Apples	3
+Pears	12
+Plums	7
+
+A dollar sign is written twice: $$5.

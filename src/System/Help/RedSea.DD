@@ -39,6 +39,6 @@ To replace ISO9660, make hard-drive partition image of a measured size and copy 
 
 RedSea file system has no bad block table and no redundant allocation table.
 
-See $LK,"Block Chain",A="FI:::/System/Help/BlkChain.DD"$ for RedSea allocation bitmap discussion.
+RedSea keeps only a bitmap of the blocks that are in use. It has no chain of blocks and no FAT table. So every file lies in one piece and cannot grow, and programs read and write whole files. This is also why compressed files work: a file is packed and unpacked whole.
 
-See $LK,"Reliability",A="FI:::/System/Help/Reliability.DD"$ for RedSea reliability discussion.
+A program that must change parts of a file gives the size when it makes the file with $LK,"FOpen",A="MN:FOpen"$(). After that it reads and writes blocks, counted from the start of the file, with $LK,"FBlkRead",A="MN:FBlkRead"$() and $LK,"FBlkWrite",A="MN:FBlkWrite"$(). The size cannot change later. See $LK,"::/Programs/Examples/Dsk/DataBase.HC"$.

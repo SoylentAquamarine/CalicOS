@@ -904,12 +904,13 @@ U0 DoJukeBox()
 {
   CTask *task=User("#include \"::/Programs/CalicoMusic/Load\";"
 	"JukeBox(\"::/Programs/CalicoMusic/Examples\");\n");
-  BirthWait(&task->popup_task);
-  PostMsgWait(task->popup_task,MSG_KEY_DOWN_UP,0,SC_CURSOR_RIGHT);
-  PostMsgWait(task->popup_task,MSG_KEY_DOWN_UP,CH_SPACE,0);
-  Sleep(1500);
-  PostMsgWait(task->popup_task,MSG_KEY_DOWN_UP,CH_SHIFT_ESC,0);
-  DeathWait(&task->popup_task);
+  Sleep(3000);	//It is compiled first
+  PostMsgWait(task,MSG_KEY_DOWN_UP,0,SC_CURSOR_RIGHT);
+  PostMsgWait(task,MSG_KEY_DOWN_UP,CH_SPACE,0);
+  Sleep(3000);
+  PostMsgWait(task,MSG_KEY_DOWN_UP,CH_SHIFT_ESC,0);	//The list, then the editor
+  Sleep(500);
+  PostMsgWait(task,MSG_KEY_DOWN_UP,CH_SHIFT_ESC,0);
   DeathWait(&task,TRUE);
 }
 
@@ -1273,7 +1274,7 @@ U0 DoPhoneNumWords()
 {
   CTask *task=User;
   XTalkWait(task,"#include \"::/Programs/Examples/PhoneNumWords\";\n");
-  XTalkWait(task,"702-254-4223\n\n");
+  XTalkWait(task,"555-0100\n\n");
   Sleep(750);
   DeathWait(&task,TRUE);
 }

@@ -10,6 +10,8 @@
 #define SND_SINE		1
 #define SND_SQUARE	2
 #define SND_PCM		3	//Recorded sound: signed 16-bit, stereo, SND_RATE
+#define SND_DRY		1
+#define SND_DRY_OK	2
 #define SND_STREAM	4	//The same, handed over in pieces while it plays
 
 public class CSoundStream
@@ -17,9 +19,11 @@ public class CSoundStream
   I16	*ring;
   I64	size,		//in frames, a power of two
 	in,out,		//Frames put in and played since the start
-	gaps;		//Times the card found it empty while playing
+	gaps;		//Times the card found it empty in the middle
   I64	voice;
-  Bool	pause,ending,dry,pad[5];	//ending: empty is the end, not a gap
+  Bool	pause,ending,	//ending: empty is the end, not a gap
+	dry,		//SND_DRY: it ran empty. That is a gap if more comes. SND_DRY_OK: as it should be
+	pad[5];
   CTask	*task;		//When this task is gone the sound stops at once. NULL: nobody's
   I64	task_num;
 };
@@ -75,12 +79,13 @@ U0 SoundFill(I16 *dst,I64 frames)
 	    s=t->out&(t->size-1);
 	    l+=(t->ring[s*2]*v->vol)>>8;
 	    r+=(t->ring[s*2+1]*v->vol)>>8;
+	    if (t->dry==SND_DRY && t->out) t->gaps++;	//Only now: the program may say too late that it was the end
 	    t->out++;
 	    t->dry=FALSE;
-	  } else if (!t->dry) {
-	    t->dry=TRUE;
-	    if (t->out && !t->ending) t->gaps++;
-	  }
+	  } else if (t->ending)
+	    t->dry=SND_DRY_OK;
+	  else if (!t->dry)
+	    t->dry=SND_DRY;
       } else if (v->type) {
 	if (v->type==SND_SINE)
 	  s=sound_sine[v->phase>>22];
@@ -189,7 +194,8 @@ public U0 SoundFlush(CSoundStream *t)
   I64 flags=GetRFlags;
   CLI
   t->out=t->in;
-  t->dry=TRUE;			//Not a gap
+  t->dry=SND_DRY_OK;		//Not a gap
+  t->ending=FALSE;		//That was the last of the song before
   SetRFlags(flags);
 }
 

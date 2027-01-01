@@ -218,7 +218,7 @@ def main():
                     a[2][max(i - 4, 0):i + 8].hex(), b[2][max(i - 4, 0):i + 8].hex()))
     print('%d files (%d with compile errors), %d functions, %d bytes of code, '
           '%d moved addresses accepted' % (len(files_a), broken, funs, code, windows))
-    for line in fails[:40]:
+    for line in fails:  # all of them: a list that stops at 40 was taken for the whole once
         print('FAIL', line)
     print('%d failures' % len(fails) if fails else 'no difference')
     return 1 if fails else 0

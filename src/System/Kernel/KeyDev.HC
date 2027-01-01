@@ -230,8 +230,39 @@ Bool KDInputFilterPutS(U8 *st)
     return FALSE;
 }
 
-U0 CtrlAltDel(I64)
-{
+//The orderly way down is in Adam/ShutDown.HC (docs/SHUTDOWN.md). It puts itself in shut_fp, and
+//Reboot goes through it. These names are in no header: Adam looks them up, because a build's first
+//stage runs Adam on an older kernel.
+Bool (*shut_fp)()=NULL;
+//Bit 0: Ctrl-Alt-Del asked for a restart, and ShutDown.HC hasn't finished or cancelled it. It
+//sets the whole number to 0 then.
+//A key press comes here on two ways: from the interrupt, and later from the window manager's
+//task (a USB keyboard only on the second). Each way has two bits of its own, way 0 and way 1:
+//bit 4+way: it has seen the press that asked. Bit 8+way: it has seen Delete let go after that.
+I64 shut_key=0;
+
+U0 CtrlAltDelUp(Bool in_irq)
+{//Delete was let go
+  I64 way=0;
+  if (in_irq) way=1;
+  if (Bt(&shut_key,4+way)) LBts(&shut_key,8+way);
+}
+
+U0 CtrlAltDel(I64,Bool in_irq=FALSE)
+{//The first press asks for an orderly restart. A second one, or one before ShutDown.HC is loaded,
+//resets at once as it always did: the way out when the system hangs.
+//It is a second press only when the same way saw Delete let go in between. So a key that is held
+//and repeats never resets, and neither does the same press arriving on the other way.
+  I64 way=0;
+  if (in_irq) way=1;
+  if (shut_fp) {
+    if (!LBts(&shut_key,0)) {
+      LBts(&shut_key,4+way);
+      return;
+    }
+    if (!LBts(&shut_key,4+way)) return;	//The press that asked, on the other way
+    if (!Bt(&shut_key,8+way)) return;	//Still held
+  }
   LBts(sys_ctrl_alt_flags,CTRL_ALT_DEL);
 }
 

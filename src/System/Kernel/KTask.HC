@@ -444,12 +444,36 @@ U0 TaskDel(CTask *task)
   Free(task);
 }
 
+//Whole-file writes (FileWrite, BlkDev/DskFile.HC) and the end of tasks. See docs/SHUTDOWN.md.
+//Writing a file takes several steps, each with the disk locked but not all together. A task that
+//is ended between two of them leaves a file that is cut, or space that nobody owns. So:
+//- CTask.fs_wr counts the writes a task is inside, and fs_writes those of all tasks.
+//- The scheduler (Sched.HC) doesn't end a task that is inside one, also when its parent ends,
+//  until the write is through: FS_WR_JIFFIES at most.
+//- After that time it is ended all the same. TaskEnd takes its writes from the count, adds one
+//  to fs_cut and writes a warning with the task's name in the log.
+//- fs_shut, if set, is asked when a write has been counted (not a write inside another one of
+//  the same task). TRUE: no new file may be begun now. The write leaves the count, waits and
+//  asks again. So the shutdown lets nobody begin a file (Adam/ShutDown.HC).
+//The three names are in no header: Adam looks them up, because a build's first stage runs Adam on
+//an older kernel.
+Bool (*fs_shut)()=NULL;
+I64 fs_writes=0,fs_cut=0;
+
 I64 TaskEnd()
 {//Called with irq's off.
   CTask *task=Fs,*tmpt,*tmpt1;
   if (task==sys_task_being_scrn_updated) {
     LBts(&task->task_flags,TASKf_KILL_TASK);
     return task->next_task;
+  }
+  if (task->fs_wr>0) {	//Its time was over, or it ended itself in there
+    while (task->fs_wr>0) {
+      task->fs_wr--;
+      lock fs_writes--;
+    }
+    lock fs_cut++;
+    LogPut(LP_FILES,LL_WARNING,"This task was ended while it wrote a file. The file may be cut");
   }
   if (task->task_end_cb) {
     task->wake_jiffy=0;

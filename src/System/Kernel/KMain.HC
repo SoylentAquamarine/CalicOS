@@ -124,9 +124,8 @@ U0 TimersInit()
   }
 }
 
-U0 Reboot()
-{//Hardware reset.
-  LogStop;
+U0 RebootNow()
+{//Hardware reset, at once. Nothing is saved: see Reboot.
   CLI
   if (mp_cnt>1)
     MPHalt;
@@ -140,6 +139,18 @@ U0 Reboot()
   Busy(100000);
   OutU8(0x92,InU8(0x92)|1);
   SysHlt;
+}
+
+U0 Reboot()
+{//Restart. With Adam/ShutDown.HC loaded this is the orderly way down (docs/SHUTDOWN.md): programs
+//end, the disks are written out, the log stops. Where that can't be done (the debugger,
+//interrupts off) it is the bare reset. TRUE from there: the shutdown runs in a task of its own
+//and this task must go on for it (the window manager).
+  if (shut_fp && !IsDbgMode && GetRFlags&RFLAGG_NORMAL) {
+    if ((*shut_fp)()) return;
+  }
+  LogStop;
+  RebootNow;
 }
 
 U0 BootBarRead()

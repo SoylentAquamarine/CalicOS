@@ -17,7 +17,8 @@ public class CScsiDisk
   Bool	(*cmd)(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr);
   I64	hba,target,lun,blks;
   U8	*name;
-  Bool	failed;
+  Bool	failed,no_sync;	//no_sync: it doesn't know the flush command
+  U8	*sense;		//Where its adapter puts the reasons for an error, see ScsiNoSuch. NULL: nowhere
 };
 
 CScsiDisk scsi_disk[SCSI_MAX];
@@ -44,8 +45,34 @@ U0 ScsiNote(U8 *fmt,...)
   Free(s);
 }
 
+Bool ScsiNoSuch(CScsiDisk *d)
+{//Did the last command fail because the disk doesn't know it? Key 5, code 0x20, in one of two formats.
+//No answer, a reset or no reason at all is something else.
+  U8 *s=d->sense;
+  if (!s) return FALSE;
+  switch (s[0]&0x7F) {
+    case 0x70:
+    case 0x71: return (s[2]&15)==5 && s[12]==0x20;
+    case 0x72:
+    case 0x73: return (s[1]&15)==5 && s[2]==0x20;
+  }
+  return FALSE;
+}
+
+Bool ScsiFlush(CScsiDisk *d)
+{//Have the disk write down what it still keeps in its own memory, else a power cut loses it
+  U8 cdb[10];
+  if (d->no_sync) return TRUE;
+  MemSet(cdb,0,10);
+  cdb[0]=0x35;				//SYNCHRONIZE CACHE(10)
+  if (d->sense) MemSet(d->sense,0,18);	//Nothing old
+  if ((*d->cmd)(d,cdb,10,NULL,0,FALSE)) return TRUE;
+  return (*d->cmd)(d,cdb,10,NULL,0,FALSE);	//Once more: it may only have said "I was reset"
+}
+
 Bool ScsiXfer(CScsiDisk *d,U8 *buf,I64 blk,I64 cnt,Bool wr)
 {//Block transport: READ(10) or WRITE(10), 64 KiB at a time. Called under the BlkDev lock.
+//wr: TRUE write and flush, 2 only write, see BlkWriteLater in the kernel.
   U8 cdb[10];
   I64 n;
   if (d->failed || blk<0 || cnt<0 || blk+cnt>d->blks)
@@ -64,7 +91,7 @@ Bool ScsiXfer(CScsiDisk *d,U8 *buf,I64 blk,I64 cnt,Bool wr)
     cdb[5]=blk;
     cdb[7]=n>>8;
     cdb[8]=n;
-    if (!(*d->cmd)(d,cdb,10,buf,n*BLK_SIZE,wr)) {
+    if (!(*d->cmd)(d,cdb,10,buf,n*BLK_SIZE,ToBool(wr))) {
       d->failed=TRUE;			//Stop: a broken disk must not be written to
       return FALSE;
     }
@@ -72,6 +99,7 @@ Bool ScsiXfer(CScsiDisk *d,U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
+  if (wr==TRUE) return ScsiFlush(d);
   return TRUE;
 }
 
@@ -103,7 +131,7 @@ I64 ScsiMount(I64 k)
   MemSet(bd,0,sizeof(CBlkDev));
   bd->first_drv_let=l;
   bd->type=6;				//BDT_NVME: a callback block device
-  bd->flags=BDF_READ_CACHE;
+  bd->flags=BDF_READ_CACHE|BDF_LATER;
   bd->blk_size=BLK_SIZE;
   bd->max_blk=d->blks-1;
   switch (k) {
@@ -120,9 +148,10 @@ I64 ScsiMount(I64 k)
 	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
 	  mbr.p[i].offset+mbr.p[i].size<=d->blks) {
-      (*scsi_drv_add)(bd,l,mbr.p[i].offset,mbr.p[i].size,i,pt);
-      res++;
-      l=(*scsi_next_let)(l+1);
+      if ((*scsi_drv_add)(bd,l,mbr.p[i].offset,mbr.p[i].size,i,pt)) {
+	res++;
+	l=(*scsi_next_let)(l+1);
+      }
     }
   }
   if (!res && mbr.p[0].type==0xEE && (g=CAlloc(BLK_SIZE*6))) {
@@ -134,9 +163,10 @@ I64 ScsiMount(I64 k)
 	if (fl>0 && ll>=fl && ll<d->blks && (!MemCmp(e,scsi_gpt_basic,16) ||
 	      (!MemCmp(e,scsi_gpt_esp,16) && ScsiXfer(d,g+BLK_SIZE*5,fl,1,FALSE) &&
 	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5)))) {
-	  (*scsi_drv_add)(bd,l,fl,ll-fl+1,i,0);
-	  res++;
-	  l=(*scsi_next_let)(l+1);
+	  if ((*scsi_drv_add)(bd,l,fl,ll-fl+1,i,0)) {
+	    res++;
+	    l=(*scsi_next_let)(l+1);
+	  }
 	}
       }
     Free(g);
@@ -186,6 +216,13 @@ public I64 ScsiDiskAdd(Bool (*cmd)(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 
     return -1;
   }
   d->blks=last+1;
+  if (!ScsiFlush(d)) {
+    if (ScsiNoSuch(d)) {
+      d->no_sync=TRUE;
+      ScsiNote("%s target %d: no flush command",name,target);
+    } else				//It is asked again with each save, which fails if it still can't
+      ScsiNote("%s target %d: the flush command fails",name,target);
+  }
   scsi_cnt++;
   i=ScsiMount(scsi_cnt-1);
   ScsiNote("%s target %d: %d blocks, %d partition(s) mounted",name,target,d->blks,i);
