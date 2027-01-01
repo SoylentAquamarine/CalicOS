@@ -4136,7 +4136,7 @@ public class CInsReg
 #define R3_STUB_ORIG	24		//In it: the vector's own handler
 #define R3_TCPUS	16		//Processors the task manager's samples cover
 
-//R3Wait's results other than the program's exit code
+//R3Wait's results other than the program's exit code. One that ends with -1 to -5 itself gives 255 to 251
 #define R3_FAULTED	(-1)
 #define R3_STOPPED	(-2)
 #define R3_RUNNING	(-3)

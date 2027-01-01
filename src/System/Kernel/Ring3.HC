@@ -343,6 +343,7 @@ I64 R3Sys(I64 *f)
     case 60:
     case 231:	//exit_group
       p->code=f[3];
+      if (R3_NOT_THERE<=p->code<=R3_FAULTED) p->code&=0xFF;	//Those mean something else, see R3Wait
       R3Leave(p);
     default:
       if (p->win && fp_r3_sys)
