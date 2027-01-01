@@ -273,7 +273,7 @@ U8 *idx=NULL,CDoc *doc=NULL)
       DocPrint(doc,"$$WW,0$$");
     } else {
       if (ptr->type&HTG_SRC_SYM && ptr(CHashSrcSym *)->src_link) {
-	DocPrint(doc,"$$LK,\"%-20s\",A=\"%s\"$$",
+	DocPrint(doc,"$$LK,\"%-20$$Q\",A=\"%$$Q\"$$",
 	      ptr->str,ptr(CHashSrcSym *)->src_link);
 	if (idx)
 	  comment=HelpComment(task,ptr,ptr(CHashSrcSym *)->src_link);
@@ -378,7 +378,7 @@ public U0 DocHelpIdx(CDoc *doc,U8 *idx)
 public U0 PopUpHelpIndex(U8 *idx,CTask *parent=NULL)
 {//PopUp win report for given help idx.
   U8 *buf;
-  buf=MStrPrint("DocHelpIdx(DocPut,\"%s\");View;",idx);
+  buf=MStrPrint("DocHelpIdx(DocPut,\"%$$Q\");View;",idx);
   PopUp(buf,parent);
   Free(buf);
 }

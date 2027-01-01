@@ -62,7 +62,8 @@ BMHD2_GETCHAR:
 	XOR	AX,AX
 	MOV	ES,AX
 	MOV	DX,U16 ES:[0x46C]
-	MOV	ECX,4000000
+	XOR	SI,SI
+@@00:	MOV	ECX,4000000 //Only for a clock that stands still. A fast computer gets there in less than 5 s
 @@01:	MOV	AH,1
 	INT	0x16
 	JNZ	@@03
@@ -70,6 +71,9 @@ BMHD2_GETCHAR:
 	SUB	AX,DX
 	CMP	AX,91
 	JAE	@@02
+	CMP	AX,SI
+	MOV	SI,AX
+	JNE	@@00
 	DEC	ECX
 	JNZ	@@01
 @@02:	MOV	AL,'1'

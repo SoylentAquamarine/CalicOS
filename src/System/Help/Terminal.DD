@@ -1,0 +1,39 @@
+$WW,1$$FG,5$$TX+CX,"Terminal"$$FG$
+
+Start > Terminal, or $FG,2$<CTRL-ALT-t>$FG$. Type a line of $LK,"Calico C",A="FI:::/System/Help/HolyC.DD"$ and it runs. What you make in one line is there in the next, until you close the window or type $FG,2$exit$FG$.
+
+What you type runs apart from the system. A mistake ends only its line.
+
+$FG,5$Several lines$FG$
+
+While a bracket is open, or after the first line of a function, it asks for more: $FG,1$and on>$FG$. $FG,2$<CTRL-ALT-c>$FG$ gives up.
+
+$FG,5$Files$FG$
+
+$FG,2$Dir;$FG$                       What is in this folder. Click a folder to go there, a file to open it
+$FG,2$Cd("Music");$FG$               Go to a folder
+$FG,2$Type("a.TXT");$FG$             Show a file
+$FG,2$Ed("a.TXT");$FG$               Edit it
+$FG,2$Copy("a.TXT","D:/");$FG$       Also $FG,2$Move$FG$ and $FG,2$Rename$FG$. $FG,2$"*.TXT"$FG$ means all that fit
+$FG,2$CopyTree("Music","D:/");$FG$   A whole folder
+$FG,2$DirMk("New");$FG$              Make a folder
+$FG,2$Del("a.TXT");$FG$              Into the Recycle Bin. $FG,2$DelTree("Old");$FG$ for a folder
+$FG,2$DelGood("a.TXT");$FG$          For good. $FG,2$DelTreeGood("Old");$FG$ for a folder
+$FG,2$Find("word");$FG$              Files with this word, from this folder on. $FG,2$F("word");$FG$ for the whole drive
+
+Before something is changed or deleted, a window asks you and shows the whole name. Files of the system, and files that start by themselves, can't be changed from here.
+
+$FG,5$Windows and reports$FG$
+
+$FG,2$Settings;  Files;  Hardware;  TaskMgr;  Develop;  PacketView;  Console;  KeyMap;$FG$
+$FG,2$MemRep;  TaskRep;  NetRep;  ConnRep;  DrvRep;  DiskRep;  UsbRep;  CPURep;  LogShow;  dmesg;$FG$
+$FG,2$NetPing("name");  Ssh("name");  Help;  Man("Dir");  Guide("Network");$FG$
+$FG,2$R3App("My.HC");$FG$ starts a program in a window of its own.
+
+Write the commands for folders, windows and reports with plain text in quotes, and nothing else on the line. Inside a function they don't work.
+
+$FG,5$Terminal with full rights$FG$
+
+Start > System > Terminal with full rights, $FG,2$<CTRL-ALT-SHIFT-t>$FG$, or type $FG,2$TermFull;$FG$. It is yellow. What you type there is a part of the system and can change or delete everything, so it asks first. You need it for drives and partitions, hardware, the system's own files, $FG,2$Sql$FG$, and replacing text in many files.
+
+In safe mode the terminal always has full rights, and says so.

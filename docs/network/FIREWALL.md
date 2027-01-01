@@ -82,7 +82,7 @@ FwAllow(FW_TCP, "10.0.0.154",   8080, "Test page on the test host");
 
 | Command | What it does |
 |---|---|
-| `FwRep;` | Shows the rules, open conversations and what was dropped, counted by reason |
+| `FwRep;` | Shows the rules, open conversations and what was dropped, counted by reason. The same thing stopped again within a minute is one entry, with a number. So it is in the log |
 | `FwAllow(...)` | Adds a rule until the next restart |
 | `FwPanic;` | Cuts everything at once and stops the card |
 

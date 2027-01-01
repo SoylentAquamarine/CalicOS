@@ -216,9 +216,9 @@ public U0 DevFiles()
 	n++;
 	if (*de->name!='.')
 	  if (de->attr&RS_ATTR_DIR) {
-	    if (!pass) DocPrint(doc,"$$MU,\"[%Q]\",LE=%d,RE=%d$$\n",de->name,n,n);
+	    if (!pass) DocPrint(doc,"$$MU,\"[%$$Q]\",LE=%d,RE=%d$$\n",de->name,n,n);
 	  } else if (pass)
-	    DocPrint(doc,"$$MU,\"%Q\",LE=%d,RE=%d$$\n",de->name,n,n);
+	    DocPrint(doc,"$$MU,\"%$$Q\",LE=%d,RE=%d$$\n",de->name,n,n);
       }
     }
     res=DocMenu(doc);
@@ -291,7 +291,8 @@ public U0 DevNew()
     case 2:
       WinTitle("Terminal");
       DocClear;
-      return;			//To the prompt
+      TermStart;
+      return;			//Only with full rights: to the prompt
     case 3:
       DevShowFiles(Fs);
       break;
@@ -308,7 +309,11 @@ U0 DevAdd(CTask *with)
 
 public U0 DevOutput(U8 *file)
 {//Run a program in the current tab, the one where programs print. A crash ends only the program.
+  CHashFun *f=HashFind("R3RunFile",adam_task->hash_table,HTT_FUN);	//Loaded after this
+  Bool (*fp)(U8 *name);
   DevFileSet(dev_out);
+  if (f && (fp=f->exe_addr) && !ProgSystem(file) && !(*fp)(file))
+    return;			//It ran in ring 3, or it can't and the person said no
   LBts(&Fs->task_flags,TASKf_CATCH_FAULTS);
   try
     ExeFile(file);
@@ -391,7 +396,7 @@ public U0 Develop()
 {//Open the development window.
   U8 *look=WinNewLook;
   if (!TaskValidate(dev_keeper)) dev_keeper=Spawn(&DevKeeper,,"Develop");
-  User("WinBorder(ON);WinTitle(\"Terminal\");%sWinSize(4,76,6,50);WinTabs(%d);DocClear;Cd(\"C:/Home\");DevFirst;\n",
+  User("WinBorder(ON);WinTitle(\"Terminal\");%sWinSize(4,76,6,50);WinTabs(%d);DocClear;Cd(\"C:/Home\");DevFirst;TermStart;\n",
 	look,WT_DEVELOP);
   Free(look);
 }

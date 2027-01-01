@@ -474,6 +474,7 @@ public extern U8 disk_why[80];
 public extern Bool DiskOffline(U8 l,Bool eject=FALSE);
 public extern Bool UsbMaker(I64 vendor);
 public extern U0 UsbNames();
+public extern I64 usb_watch;	//Which USB ports are watched, see DskUsb.HC
 public extern Bool DrvRoom(U8 drv_let,I64 blks);
 public extern Bool DrvEnable(U8 drv_let,Bool val);
 

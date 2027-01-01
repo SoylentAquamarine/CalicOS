@@ -46,7 +46,7 @@ I64 Name2DirClus(CDrv *dv,U8 *dirname)
       }
     }
     if (!cont) {
-      PrintErr("File not found: \"%s\".\n",dirname);
+      PrintErr("File not found: \"%Q\".\n",dirname);
       cur_dir_clus=0;
     }
     if (unlock)
@@ -99,7 +99,7 @@ I64 Name2ParentDirClus(CDrv *dv,U8 *dirname)
       }
     }
     if (!cont) {
-      PrintErr("File not found: \"%s\".\n",dirname);
+      PrintErr("File not found: \"%Q\".\n",dirname);
       cur_dir_clus2=0;
     }
     if (unlock)

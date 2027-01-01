@@ -52,22 +52,51 @@ Bool ScsiNoSuch(CScsiDisk *d)
   if (!s) return FALSE;
   switch (s[0]&0x7F) {
     case 0x70:
-    case 0x71: return (s[2]&15)==5 && s[12]==0x20;
+    case 0x71: return (s[2]&15)==5 && s[12]==0x20 && !s[13];
     case 0x72:
-    case 0x73: return (s[1]&15)==5 && s[2]==0x20;
+    case 0x73: return (s[1]&15)==5 && s[2]==0x20 && !s[3];
   }
   return FALSE;
 }
 
+Bool ScsiNotDone(CScsiDisk *d)
+{//Did it only say that it didn't carry out the command? "Not ready yet" (2) and "something changed" (6).
+//But "I was reset" (6, code 0x29) means that its memory may be empty, and "aborted" (11) can come in the
+//middle: QEMU says it when the write to its own disk failed.
+  U8 *s=d->sense;
+  I64 key,code;
+  if (!s) return FALSE;
+  switch (s[0]&0x7F) {
+    case 0x70:
+    case 0x71:
+      key=s[2]&15;
+      code=s[12];
+      break;
+    case 0x72:
+    case 0x73:
+      key=s[1]&15;
+      code=s[2];
+      break;
+    default:
+      return FALSE;
+  }
+  return key==2 || key==6 && code!=0x29;
+}
+
 Bool ScsiFlush(CScsiDisk *d)
-{//Have the disk write down what it still keeps in its own memory, else a power cut loses it
+{//Have the disk write down what it still keeps in its own memory, else a power cut loses it. After an error
+//it may have lost some of that, and a second flush that works would hide it: see ScsiNotDone.
   U8 cdb[10];
+  I64 i;
   if (d->no_sync) return TRUE;
   MemSet(cdb,0,10);
   cdb[0]=0x35;				//SYNCHRONIZE CACHE(10)
-  if (d->sense) MemSet(d->sense,0,18);	//Nothing old
-  if ((*d->cmd)(d,cdb,10,NULL,0,FALSE)) return TRUE;
-  return (*d->cmd)(d,cdb,10,NULL,0,FALSE);	//Once more: it may only have said "I was reset"
+  for (i=0;i<3;i++) {
+    if (d->sense) MemSet(d->sense,0,18);	//Nothing old
+    if ((*d->cmd)(d,cdb,10,NULL,0,FALSE)) return TRUE;
+    if (!ScsiNotDone(d)) return FALSE;
+  }
+  return FALSE;
 }
 
 Bool ScsiXfer(CScsiDisk *d,U8 *buf,I64 blk,I64 cnt,Bool wr)

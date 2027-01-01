@@ -30,9 +30,25 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 **6. A stick plugged in while the system runs isn't always noticed.** Low.
 - *Where:* behind a USB hub, and on the MacBook. Directly on the HP it works (28 December)
+- *1 January:* repaired in main for build 9, hubs too, in QEMU (c3d3f66). Not tried on the MacBook yet, so it stays open
 
 **7. Only one USB stick is shown at a time.** Medium.
 - *Seen:* 31 December, in QEMU, by the planning chat. Started from one stick, a second one doesn't appear. Two disks with the same build of CalicOS can't be told apart, and then the first is used
+
+**108. Shutting down can leave out a disk that a program had locked.** Medium.
+- *Seen:* 1 January, tests of build 9: `held` in `shutdown_vm.py` failed once in four runs with "disks written out: none"
+- *Cause:* ending the program that holds a disk also marks the disk as not ready, until its next read or write. The shutdown passes over a disk with that mark, and doesn't say so
+- *What it can cost:* nothing on the start-up disk: saving flushes, and the log flushes it once more at the end. On a second disk nothing comes afterwards, so its last writes may still be in the disk's own memory when the power goes
+- *Repair:* on the branch claude/shutdown2, being tested, not in build 9
+
+**109. Disks aren't found when an Intel computer runs its disk controller in RAID mode.** High: CalicOS can't be installed there.
+- *Seen:* 1 January, reading, before putting CalicOS on an HP 17-by3xxx laptop. Many laptops with Intel processors are delivered that way, often without a choice in the BIOS
+- *Cause:* the driver asks for the class "AHCI" (0106). In RAID mode the same controller says 0104
+- *Repaired in main (fcc845e), for build 10.* A disk that belongs to a RAID array is left alone. `raid_mode_vm.py` tests both with QEMU's controller pretending. Not tried on a real computer yet: the HP 17 laptop will be the first
+
+**105. On old USB ports (OHCI) the keyboard can stay silent after a stick hung.** Low.
+- *Seen:* 1 January, only in QEMU, with a stick that answers late on purpose: build 8 in 1 of 6 tries. The stick goes on working, the keyboard comes back with a restart. The cause isn't known
+- *Since the repair of 104:* not seen in 16 tries. Single lost keys in these tests are QEMU's own, its log says so
 
 **8. USB commands sent by a program over SSH froze the MacBook.** High, but only for developers.
 - *Seen:* 29 December. Not repaired: nobody does it any more (rule in [AGENTS.md](../AGENTS.md))
@@ -40,6 +56,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **9. A connection over SSH sometimes takes several tries.** Medium.
 - *Seen:* 28 and 30 December, on both computers. Not looked into yet
 - *Also known:* a session that sends about 1 GB is ended by our side. Connect again
+- *1 January:* several causes of this kind are repaired in main for build 9 (4bbb633, number 107): calls that nobody took kept the places busy, up to 18 s between two commands. It stays open until it has been watched on the HP and the MacBook
 
 **10. The MacBook has no watchdog.** Medium.
 - A watchdog is a timer that restarts a computer which hangs. If the MacBook stops completely, someone has to press its power button. The HP has one
@@ -77,8 +94,19 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **88. After some typing mistakes the next line in the ring 3 command line fails.** Low.
 - *Found:* 31 December. Only that program is stopped. Repaired in 0ca99f0 for build 8, not tested yet
 
-**90. Eleven old folders on the HP have a wrong entry for the folder above.** Low.
-- *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged
+**110. After one failed disk flush nothing can be read any more, and a start ends in the debugger.** High. Since build 9.
+- *Found:* 1 January, in VirtualBox (UEFI, SATA), once in two starts. Shown in QEMU with a control case: one failed flush during the start, and there is no desktop. Single read or write errors do no harm
+- *On the MacBook too:* since 16:37 on 1 January, half an hour after its update, every read of C: failed there. Its memory shows the same chain, and a disk without any error
+- *Cause:* when a disk can't confirm that data is really saved, build 9 writes nothing more to it, on purpose. But reading first wants to write out a changed block of the file table, so it fails too. And the start saves its settings without a safety net
+- *Why a good disk "failed", very likely:* the lower half of the MacBook's clock counter (HPET) overflows every 171.799 seconds. The error came at the tenth time, to the millisecond. If the clock is read at just that moment, it can be wrong by 171.8 seconds, and our wait for the disk took one wrong value for the end of its 30 seconds. A wrong value hasn't been caught yet. VirtualBox's error, 12 seconds after the start, doesn't fit this and is still open
+- *Until it is repaired:* a restart makes the disk usable again. What was being written at that moment may be missing. The repair is being built (branch claude/ahci-recover)
+
+**111. The HP restarted while a ring 3 test program ran.** High until the cause is known.
+- *Seen:* 1 January, 16:45, build 9. Random lines ran in ring 3 as a test job, and within a second or two the computer started again, without a note of a crash
+- *Open:* the test worker restarts a computer by itself when the system faults during a job. It may have done that here, and lost the note of the fault. Or the power was gone for a moment. If it was a fault, a ring 3 program caused it, and that must never be possible. Being looked into
+
+**90. Eleven old folders on the HP and the MacBook have a wrong entry for the folder above.** Low.
+- *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged. 1 January: the MacBook has the same eleven. A repair for them is written (branch claude/dotdot), not tested yet. Until then the hardware test's storage part says "fail" on both
 
 **91. No sound on the MacBook.** Medium.
 - *Seen:* 31 December, build 7, by the hardware test: the driver is loaded, but the card plays nothing
@@ -259,3 +287,8 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 99 | A text that is no menu ended a ring 3 program without a word | 1 Jan, random system calls | dae687e, for build 9 | `calls_fuzz_vm.py` |
 | 100 | The compiler gave wrong results without a word: one bit set outside a small variable changed its neighbour, `x%=8` with a negative `x`, `a+(b<<0)`, F64 results used at once, and more. All from TempleOS. Nothing in CalicOS itself was hit | 1 Jan, a review, and random programs | 47ecc79, for build 9 (Calico C 0.15) | `codegen/bits.py`, `codegen/host.py` |
 | 101 | Eight ways to freeze or restart the whole system, or to lose disk space: Ctrl-Alt-C or Ctrl-Alt-X at a bad moment (reading from a disk, saving, an open menu, while ended tasks are cleared away), a program that ends while its job still runs or while it filters keys, and starting a program without enough memory | 1 Jan, a review of the kernel | 9746615, for build 9. Three smaller findings are left | `kern_vm.py` |
+| 102 | The name of a file or folder could run a command with full rights when it was only listed, for instance from someone else's stick. So could an address link in a document that was clicked | 1 Jan, while planning the rest of ring 3 | 4231ff6, for build 9. An address link with a sum, such as `AD:&Fun+8`, no longer works | `doc_vm.py`, part `names` |
+| 103 | Safe mode (3 in the start-up menu) stopped without a drive when CalicOS was copied to the disk as an image. On BIOS starts the menu could be gone in under a second, and with UEFI safe mode used all processors | 1 Jan, tests of the new command line. All three are in 0.1.4 | bf2f81e, for build 9. A computer that starts with BIOS gets the first two repairs only with a new installation: the updater doesn't renew drive D or the menu | `safe_vm.py` |
+| 104 | A stick that was pulled out kept its letter on some ports, and what was meant for it could be written to the next stick with that letter. Ending a program in the middle of a transfer stopped all USB disks | 31 Dec and 1 Jan, two reviews | c3d3f66, for build 9. All four kinds of USB port and hubs, in QEMU and VirtualBox. No real stick tried yet | `usb_watch_vm.py`, `usb_plug_vm.py`, `usb_fault_stick.py` |
+| 106 | When a disk failed to write down what it had in its memory, it was asked again and the second answer was believed, so a lost write could go unnoticed. The whole system stood still while a slow disk worked | 1 Jan, a review of saving | 2a62d6b, for build 9. SCSI and virtio still wait without letting others run. Burning discs still ignores errors | `storage_vm.py`, parts `retry`, `slow`, `grow` |
+| 107 | The network, eight faults: an address that another computer has was used all the same, the address was lost when its own server was gone, connections stayed for ever when a program or the other computer had ended, strangers could keep others out of SSH, and typed text was lost while much was being sent | 1 Jan, a review of the network | 4bbb633, for build 9. Who doesn't log in within 2 minutes is sent away, and a computer that vanished is given up after 5 minutes | `net_vm.py` |

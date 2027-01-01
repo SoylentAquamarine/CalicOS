@@ -512,7 +512,7 @@ U0 WFHelpOpen(U8 *file)
 {//A task of its own: the window manager can't wait. The page gets its own window.
   U8 *look=WinNewLook;
   User("WinBorder(ON);WinSize(17,75,10,46);%sWinTitle(\"Help\");"
-	"DocClear;Type(\"%Q\");DocTop;View;Exit;\n",look,file);
+	"DocClear;Type(\"%$$Q\");DocTop;View;Exit;\n",look,file);
   Free(look);
   Free(file);
 }

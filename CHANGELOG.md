@@ -4,7 +4,7 @@ What people who use CalicOS notice, newest on top. How it is written: [docs/VERS
 
 ## Coming next
 
-Not a version yet. Our two computers run **build 8 of 0.1.4** since 31 December 2026, and some of the repairs below come with build 9. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
+Not a version yet. Our two computers run **build 9 of 0.1.4** since 1 January 2027, and some of the repairs below come with build 10. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
 
 **New since 0.1.4**
 - CalicOS uses the memory above 2 GB. On our HP that is 5.6 GB more, on our MacBook 1.8 GB. The disk's cache lies there now, so programs get more room below
@@ -13,6 +13,9 @@ Not a version yet. Our two computers run **build 8 of 0.1.4** since 31 December 
 - CalicOS logs in to other computers with SSH, in a terminal window, and copies files both ways. In QEMU
 - Shutting down and restarting give you 5 seconds to cancel, name windows with unsaved text, and finish what is being written. A short press of the power button does it too. The choices are in Control Panel > Power. In QEMU
 - `C:/Tools`, a folder for tools that belong to CalicOS but run on other systems. The first one unpacks CalicOS files on Linux
+- Your own programs run behind walls too, and may ask to read a folder outside their own. The answer counts for that one folder, until the program ends. In QEMU
+- What you type in the terminal runs behind walls (ring 3): a mistake ends only its line. Before something is changed or deleted, a window asks. Work on the system itself goes in Start > System > Terminal with full rights, which is yellow and asks first. In QEMU, comes with build 10
+- CalicOS starts from a disk on an old IDE controller, and finds disks when an Intel computer runs its controller in RAID mode. In QEMU, comes with build 10
 
 - The help was checked from beginning to end: about 45 pages corrected, and new ones about the desktop, programs and developing
 - The licence notices come with the system, in `C:/System`
@@ -25,6 +28,13 @@ Not a version yet. Our two computers run **build 8 of 0.1.4** since 31 December 
 
 **Fixed since 0.1.4**
 - One line in a program behind walls could stop the whole system
+- The name of a file or folder can no longer run a command when it is listed, for instance from someone else's stick. From TempleOS too
+- Ctrl-Alt-C and Ctrl-Alt-X at a bad moment no longer freeze the system or lose disk space
+- Safe mode (3 in the start-up menu) starts from any SATA, NVMe or USB disk, and uses one processor as it says. In QEMU
+- A disk that could not write something down is no longer believed when it says yes the second time: you hear of it. The desktop goes on while a slow disk works. In QEMU
+- The network: CalicOS notices when another computer has its address, connections end with their program, and one SSH command right after another no longer has to wait. In QEMU
+- When the firewall's rule for a connection goes before the connection has ended, the connection ends at once and says why. It used to try 1000 times a second for up to 20 seconds. What the firewall stops again and again is one line in the log, with a number. In QEMU, comes with build 10
+- A USB stick that is pulled out is gone at once, behind hubs too, and nothing meant for it goes to the next stick. In QEMU and VirtualBox
 - The compiler: a line such as `a=b=0` could give `a` a wrong value, and `a=(b+=1)` could change the memory behind `b`. Both came from TempleOS. 7349 small tests watch over it now
 - The compiler: `if (b<256)` with a one-byte `b` was answered wrongly. From TempleOS too
 - FAT: a file can be saved beside one whose longer name begins with the same eight letters

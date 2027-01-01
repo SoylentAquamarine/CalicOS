@@ -56,6 +56,7 @@ I64 net_cfg_state=NC_OFF,net_cfg_step,net_cfg_next,	//next: when to act (jiffies
 CDHCPMsg net_cfg_offer;			//What the server gave us
 U8 *net_cfg_msg="";			//Last problem, for NetRep
 Bool net_cfg_rebind=FALSE;		//Renewing by asking everyone: our server didn't answer
+I64 net_cfg_pause=0;			//Renewing: seconds to the next try when nothing could be sent
 I64 net_cfg_renews=0,net_cfg_rebinds=0,net_cfg_losses=0;	//For NetRep and tests
 
 //================================ The settings
@@ -384,6 +385,7 @@ U0 NetCfgTick()
 	    cnts.jiffies-net_cfg_lease_t0>=net_cfg_offer.lease*JIFFY_FREQ/2) {
 	net_cfg_xid=NetRand&0xFFFFFFFF;
 	net_cfg_rebind=FALSE;
+	net_cfg_pause=0;
 	net_cfg_renews++;
 	NetCfgGo(NC_RENEW);
       }
@@ -410,8 +412,10 @@ U0 NetCfgTick()
 	}
 	if (NetCfgSend(DHCP_REQUEST))
 	  net_cfg_next=cnts.jiffies+ClampI64(left/4,5*JIFFY_FREQ,3600*JIFFY_FREQ);
-	else
-	  net_cfg_next=cnts.jiffies+JIFFY_FREQ;
+	else {				//Often only the server's card address isn't known yet
+	  net_cfg_pause=ClampI64(2*net_cfg_pause,1,60);
+	  net_cfg_next=cnts.jiffies+net_cfg_pause*JIFFY_FREQ;
+	}
       }
       break;
 

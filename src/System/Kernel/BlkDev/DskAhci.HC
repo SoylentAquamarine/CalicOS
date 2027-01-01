@@ -58,15 +58,17 @@ Bool AhciPortReset(CAhciDisk *a)
 #define AHCI_OK		0
 #define AHCI_ERR	1	//The disk says it can't
 #define AHCI_LATE	2	//No answer
+#define AHCI_BUSY	3	//It never got the command
 
 I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
 {//One ATA command in slot 0, data in a->buf.
   U8 *p=a->port,*t=a->mem+0x800,*f=t;
   U32 *h=a->mem,*prd=t+0x80;
   I64 n;
+  F64 began=tS,end;
   if (!AhciWait(p,0x20,0x88,0,1.0)) {//BSY, DRQ
     LogPut(LP_SATA,LL_ERROR,"Disk %d is busy",a->num);
-    return AHCI_LATE;
+    return AHCI_BUSY;
   }
   MemSet(t,0,0x90);
   f[0]=0x27; //Register FIS, host to device
@@ -110,6 +112,7 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
     n=50000; //5 s
   else
     n=300000; //30 s
+  end=tS+n*0.0001;
   while (n-->0) {
     if (*(p+0x10)(U32 *)&(1<<30) ||
           ((!a->optical || !(*(p+0x38)(U32 *)&1)) && *(p+0x20)(U32 *)&1)) {
@@ -120,7 +123,10 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
       if (!a->optical || h[1]==bytes) return AHCI_OK;
       return AHCI_ERR;
     }
-    Busy(100);
+    if (DskRest(began,100)) {	//Then the clock counts, not the steps
+      n=1;
+      if (tS>end) n=0;
+    }
   }
   LogPut(LP_SATA,LL_ERROR,"Disk %d doesn't answer",a->num);
   return AHCI_LATE;
@@ -134,12 +140,42 @@ Bool AhciCmd(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
   for (i=0;i<3;i++) {
     res=AhciCmdTry(a,cmd,lba,cnt,wr,bytes);
     if (res==AHCI_OK) return TRUE;
-    if (res==AHCI_LATE) late++;
+    if (res>=AHCI_LATE) late++;
     if (!AhciPortReset(a) || late==2) {
       LogPut(LP_SATA,LL_ERROR,"Disk %d is given up",a->num);
       a->failed=TRUE;
       return FALSE;
     }
+  }
+  return FALSE;
+}
+
+U0 AhciIdle(CAhciDisk *a)
+{//A task that was ended while it waited (DskRest) left a command behind. Its data would land in the buffer
+//of the next one
+  U8 *p=a->port;
+  F64 began=tS;
+  if (!(*(p+0x38)(U32 *)&1)) return;
+  while (*(p+0x38)(U32 *)&1 && !(*(p+0x10)(U32 *)&(1<<30)) && tS<began+30)
+    DskRest(began,100);
+  if (*(p+0x38)(U32 *)&1 && !AhciPortReset(a)) a->failed=TRUE;
+}
+
+Bool AhciFlush(CAhciDisk *a)
+{//The disk puts down for good what it has in its own memory. Once: an error, or no answer, can mean that it
+//lost some of that, and a second flush that works would hide it. Only a command that the disk never got is
+//sent again.
+  I64 i,res;
+  if (a->failed) return FALSE;
+  AhciIdle(a);
+  for (i=0;i<2 && !a->failed;i++) {
+    res=AhciCmdTry(a,0xEA,0,0,FALSE,0); //FLUSH CACHE EXT
+    if (res==AHCI_OK) return TRUE;
+    if (!AhciPortReset(a)) {	//Else it can still be read
+      LogPut(LP_SATA,LL_ERROR,"Disk %d is given up",a->num);
+      a->failed=TRUE;
+    }
+    if (res!=AHCI_BUSY) return FALSE;
   }
   return FALSE;
 }
@@ -150,6 +186,7 @@ Bool AhciXfer(CAhciDisk *a,U8 *buf,I64 blk,I64 cnt,Bool wr)
   if (wr) cmd=0x35; //WRITE DMA EXT
   if (a->failed || blk<0 || cnt<0 || blk+cnt>a->blks)
     return FALSE;
+  AhciIdle(a);
   if (a->optical) {
     if (wr) return FALSE;
     while (cnt>0) {
@@ -176,7 +213,7 @@ Bool AhciXfer(CAhciDisk *a,U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
-  if (wr==TRUE) return AhciCmd(a,0xEA,0,0,FALSE,0); //FLUSH CACHE EXT
+  if (wr==TRUE) return AhciFlush(a);
   return TRUE;
 }
 
@@ -257,17 +294,43 @@ Bool AhciPortStart(CAhciDisk *a)
   return a->blks>0;
 }
 
+Bool AhciIs(I64 b,I64 dv,I64 f)
+{//Is it an AHCI controller? Many Intel computers run theirs in "RAID mode": class 0104, the registers are the same.
+  I64 cls=PCIReadU32(b,dv,f,8)>>8;
+  if (cls==0x010601) return TRUE;
+  if (cls>>8!=0x0104 || PCIReadU16(b,dv,f,0)!=0x8086) return FALSE;
+  if ((PCIReadU32(b,dv,f,0x20)&7)==4) return FALSE;	//A 64-bit BAR 4: another kind (VMD), BAR 5 is its upper half
+  return !(PCIReadU32(b,dv,f,0x24)&1);
+}
+
+Bool AhciMember(CAhciDisk *a)
+{//Does the disk belong to an Intel RAID array? Writing to one disk of an array would damage it.
+  U8 *buf;
+  Bool res=TRUE;	//Not readable: better not used
+  if (a->optical || a->blks<4) return FALSE;
+  buf=CAlloc(BLK_SIZE+1);
+  if (AhciXfer(a,buf,a->blks-2,1,FALSE))
+    res=!StrNCmp(buf,"Intel Raid ISM Cfg Sig",22);
+  Free(buf);
+  return res;
+}
+
 U0 AhciHba(I64 b,I64 dv,I64 f)
 {//Take one controller, start every port with an ATA disk on it.
   I64 bar,i,ports_impl,n=0,sig;
   U8 *abar,*p;
   U32 *g;
   CAhciDisk *a;
+  Bool raid=PCIReadU32(b,dv,f,8)>>8!=0x010601;
   bar=PCIReadU32(b,dv,f,0x24)&~0xF;
   "AHCI %02X:%02X.%d ABAR %X\n",b,dv,f,bar;
   if (!bar || !(abar=MmioMap(bar,0x1100)))
     return;
   g=abar;
+  if (g[4]>>16>1) {	//Its AHCI version: 0.95 to 1.3.1
+    "Not AHCI: version %08X\n",g[4];
+    return;
+  }
   PCIWriteU16(b,dv,f,4,PCIReadU16(b,dv,f,4)|6);
   if (g[9]&1) {//BIOS/OS handoff
     g[10]=g[10]|2;
@@ -291,11 +354,14 @@ U0 AhciHba(I64 b,I64 dv,I64 f)
 	a=&ahci_disk[ahci_cnt];
 	MemSet(a,0,sizeof(CAhciDisk));
 	a->port=p; a->bus=b; a->pdev=dv; a->fun=f; a->num=ahci_cnt;
-	if (AhciPortStart(a)) {
+	if (!AhciPortStart(a))
+	  "AHCI port %d: no disk started (signature %08X)\n",i,sig;
+	else if (raid && AhciMember(a))
+	  "AHCI port %d: part of a RAID array or not readable, left alone\n",i;
+	else {
 	  "AHCI disk %d: port %d, %d blocks\n",a->num,i,a->blks;
 	  ahci_cnt++;
-	} else
-	  "AHCI port %d: no disk started (signature %08X)\n",i,sig;
+	}
       }
     }
 }
@@ -490,8 +556,7 @@ public I64 AhciMountAll()
     for (b=0;b<256;b++)
       for (dv=0;dv<32;dv++)
 	for (f=0;f<8;f++)
-	  if (ahci_cnt<AHCI_MAX && PCIReadU16(b,dv,f,0)!=0xFFFF &&
-		PCIReadU32(b,dv,f,8)>>8==0x010601)
+	  if (ahci_cnt<AHCI_MAX && PCIReadU16(b,dv,f,0)!=0xFFFF && AhciIs(b,dv,f))
 	    AhciHba(b,dv,f);
     for (k=0;k<ahci_cnt;k++)
       if (!ahci_disk[k].optical)
