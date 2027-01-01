@@ -41,6 +41,12 @@ Everyone can read this file. No passwords, keys, or private things.
 - **When there is time, as a side job:** go through the source for what is made for only one of the two, and write down what you find. `tools/hp` is for our own work and may stay, as long as nothing in the image needs it
 - Nothing that runs now is stopped, and build 9 doesn't wait for this
 
+**60. The HP and the MacBook work too, as you see fit.** *Steve, 1 Jan 12:31:* "The Mac and the HP are also to be used for development. In any way possible that saves us time, their compute power, their processing, their memory. ... But these are just tools to be used at the discretion of Claude Code."
+- **You decide** what runs there and when, without asking: compiling, the compiler's tests, random programs, long runs. Your log says that tests there don't wait for a virtual machine
+- **It changes one line of note 53:** a side job may use them too, when the main work doesn't need them. One job at a time on each, and both are free again when a build has to be tried
+- What gets built for this stays a tool of ours and no part of the image (note 59)
+- **Unchanged:** the watchdog before new code on the HP, no USB control transfers over SSH on the Mac, and his own word before a disk is wiped or another system is installed on one of them
+
 **53. Side jobs while you wait. A standing rule.** *Steve, 31 Dec 15:20:* "Make it so that it is a little bit more productive, but it doesn't step on its own toes." Your log says that much of the lost time is waiting for builds.
 - **While a build or a test runs, have a side job going.** You choose it, without asking Steve
 - **Two at most** beside the main work. Fewer when the ThinkStation gets slow or the quota runs low: the main work goes first, always. A side job can go to Codex
@@ -56,7 +62,7 @@ Everyone can read this file. No passwords, keys, or private things.
    - only the core (note 47), and only files that the main work and the other side job don't touch. When in doubt, it waits
    - its own branch and its own work folder. Its own disk images, ports and names for test machines
    - one full build at a time, and never two that write to the same folder
-   - the HP and the MacBook belong to the main work. A side job uses QEMU
+   - the HP and the MacBook go to the main work first. A side job may use them when they are free (note 60)
    - it goes into `main` one at a time, with its own tests passed on what is really merged, and not while a build of `main` is being tested
 - **First what finds faults early or was left behind.** *Suggestions:* the records of note 52 (change log, known problems, security tests, hardware), the clean stick image and its checks (note 51), VirtualBox tests, tests for what has none, the logging design, help pages that no longer fit, the eject fault (note 49)
 - **Finish one before the next.** No heap of half-done branches. What doesn't work after a fair try is written down and dropped
