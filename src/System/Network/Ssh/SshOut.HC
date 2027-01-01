@@ -30,11 +30,14 @@
 #define SSHC_STEP_MS	30000		//Longest wait for an answer, and for one whole packet
 #define SSHC_SHOW_MAX	0x400000	//Most text SshRun shows
 #define SSHC_FILE_MAX	0x1000000	//Largest file to copy: 16 MB
+#define SSHC_PING_S	15		//So long without a word: ask whether anybody is there
+#define SSHC_PINGS	4		//Not answered so often: nobody is
 #define SSHC_KEYS	1024		//Typed, but not sent yet
 #define SSHC_GONE	-1
 
 #define SSHC_CH_EXT	95		//Data for the error output
 #define SSHC_BANNER	53
+#define SSHC_REQ_OK	81
 
 #define SSHC_SHOW	0		//Where the channel's data goes: text in the window
 #define SSHC_SCREEN	1		//the terminal
@@ -56,6 +59,7 @@ class CSshC:CSsh
   CVt	*vt;			//SSHC_SCREEN
   U8	keys[SSHC_KEYS];
   I64	keys_n,rule_t;
+  I64	heard_t,ping_t,pings,owed;	//Signs of life. owed: answers that may still come
   I64	esc,shown,u_left,u_val,line_n;	//SSHC_SHOW
   U8	*show;
   U8	sig[40];		//The signal that ended the program there
@@ -256,6 +260,31 @@ Bool SshcWatch(CSshC *s)
   return FALSE;
 }
 
+extern Bool SshcSendB(CSshC *s,CSshB *b);
+
+Bool SshcAlive(CSshC *s)
+{//When we wait without an end, a dead network would never be noticed. So ask now and then. A program
+//there may be quiet for hours: its computer answers all the same.
+  CSshB b;
+  CTCP *c=TCPFind(s->tcp);
+  I64 t=cnts.jiffies;
+  if (!s->authed || !c || t-MaxI64(s->heard_t,s->ping_t)<SSHC_PING_S*JIFFY_FREQ) return TRUE;
+  if (s->pings>=SSHC_PINGS) {
+    s->cut=TRUE;		//Nobody hears a goodbye
+    SshcFail(s,"The other computer doesn't answer any more.");
+    return FALSE;
+  }
+  s->pings++;
+  s->ping_t=t;
+  if (c->out_len>TCP_RING/2) return TRUE;	//No room. That it isn't taken counts too
+  SbInit(&b,s->mb,SSH_MAX_PKT);
+  SbByte(&b,SSH_GLOBAL_REQ);
+  SbCStr(&b,"keepalive@openssh.com");	//Nobody has to know it: a no is an answer
+  SbByte(&b,1);
+  s->owed++;
+  return SshcSendB(s,&b);
+}
+
 Bool SshcReady(CSshC *s)
 {//Is there something to read, or an end to notice?
   CTCP *c=TCPFind(s->tcp);
@@ -336,13 +365,19 @@ I64 SshcGet(CSshC *s,I64 ms,Bool one=FALSE)
 	SshcFail(s,"The other computer doesn't answer.");
 	return SSHC_GONE;
       }
-      if (!SshcWatch(s)) return SSHC_GONE;
+      if (!SshcWatch(s) || !ms && !SshcAlive(s)) return SSHC_GONE;
       Sleep(1);
     }
     s->deadline=cnts.jiffies+(SSHC_STEP_MS*JIFFY_FREQ/1000);
     if (!SshRecvPkt(s)) {
       if (!*s->why) SshcBad(s,"a packet that is damaged");
       return SSHC_GONE;
+    }
+    s->heard_t=cnts.jiffies;
+    s->pings=0;
+    if (s->owed && (s->pl[0]==SSH_REQ_FAIL || s->pl[0]==SSHC_REQ_OK)) {
+      s->owed--;			//The answer to SshcAlive
+      s->pl[0]=SSH_IGNORE;
     }
     if (s->seq_in>0xF0000000 || s->seq_out>0xF0000000) {
       SshcFail(s,"This connection has been used for too long. Connect again.");
@@ -1684,7 +1719,7 @@ U0 SshcTerm(CSshC *s)
       SshcStep(s,SSHC_STEP_MS,TRUE);
       busy=TRUE;
     }
-    if (!s->done) SshcWatch(s);
+    if (!s->done && SshcWatch(s)) SshcAlive(s);
     tall=Bt(&Fs->display_flags,DISPLAYf_TALL_TEXT);
     size=SshcWindow(tall);
     if (!s->done && !s->ch_shut && (size!=(v->cols|(v->rows<<16)) || tall!=v->tall)) {
