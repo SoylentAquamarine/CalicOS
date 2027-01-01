@@ -75,6 +75,8 @@ U0 SshLog(U8 *fmt,...)
 {
   U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
   I64 n;
+  for (n=0;st[n];n++)			//It may hold words of a stranger: no document commands
+    if (st[n]<CH_SPACE || st[n]>126 || st[n]=='$$') st[n]='.';
   if (!ssh_log)
     ssh_log=CAlloc(4096,adam_task);
   n=StrLen(ssh_log);
