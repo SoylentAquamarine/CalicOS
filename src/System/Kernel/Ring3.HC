@@ -754,7 +754,8 @@ U0 R3TaskEnded(CTask *task)
 }
 
 CR3Proc *R3ProcNew(I64 stk_pages)
-{//A program's address space with nothing but a stack, and what the kernel keeps for it
+{//A program's address space with nothing but a stack, and what the kernel keeps for it. If there is no
+//room, all of it is freed and the exception goes on to the caller
   CR3Proc *p=CAlloc(sizeof(CR3Proc),adam_task);
   U8 *pg;
   try {
@@ -780,10 +781,17 @@ CR3Proc *R3ProcNew(I64 stk_pages)
 }
 
 CR3Proc *R3Start(CR3Proc *p,U8 *name,I64 cpu,Bool detach)
-{
+{//NULL if there is no room for the task
   p->detached=detach;
-  Spawn(&R3TaskMain,p,name,cpu);
-  if (!detach)
+  try
+    Spawn(&R3TaskMain,p,name,cpu);
+  catch
+    if (Fs->except_ch=='OutMem') {//Any other could come when the task is there already
+      if (p) R3ProcFree(p);
+      p=NULL;
+      Fs->catch_except=TRUE;
+    }
+  if (p && !detach)
     while (!p->task && !p->done)
       Yield;
   return p;
@@ -792,14 +800,21 @@ CR3Proc *R3Start(CR3Proc *p,U8 *name,I64 cpu,Bool detach)
 CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1,Bool detach=FALSE)
 {//Start len bytes of machine code in ring 3, in a new task. NULL if it can't. R3Wait for its
 //end, unless detached: then it may be gone already, so only compare the result with NULL.
-  CR3Proc *p;
+  CR3Proc *p=NULL;
   U8 *pg;
   if (len<1 || len>0x1000 || !r3_stubs) return NULL;
-  p=R3ProcNew(R3_STK_PAGES);
-  pg=R3Block(p,1);
-  MemCpy(pg,code,len);
-  R3Map(p,R3_BASE,pg,1,R3_PG_USER);	//Read-only
-  p->entry=R3_BASE;
+  try {
+    p=R3ProcNew(R3_STK_PAGES);
+    pg=R3Block(p,1);
+    MemCpy(pg,code,len);
+    R3Map(p,R3_BASE,pg,1,R3_PG_USER);	//Read-only
+    p->entry=R3_BASE;
+  } catch {
+    if (p) R3ProcFree(p);	//Nobody else knows of it
+    p=NULL;
+    if (Fs->except_ch!='Break') Fs->catch_except=TRUE;
+  }
+  if (!p) return NULL;
   return R3Start(p,name,cpu,detach);
 }
 
