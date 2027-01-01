@@ -489,6 +489,104 @@ U0 YdKillWaiter()
   sqlite3_close(db2);
 }
 
+//---- 6. yield.py kills: a task that writes one transaction after another, killed again and again
+
+#define YD_KILLS 90
+#define YD_BATCH "WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<20) INSERT INTO t SELECT NULL, randomblob(300) FROM c"
+
+Bool YdWhole(Csqlite3 *db)
+{
+  Csqlite3_stmt *st=NULL;
+  U8 *tail,*s;
+  Bool res=FALSE;
+  if (!sqlite3_prepare_v2(db,"PRAGMA integrity_check",-1,&st,&tail)) {
+    if (sqlite3_step(st)==SQLITE_ROW) {
+      s=sqlite3_column_text(st,0);
+      res=!StrCmp(s,"ok");
+      if (!res)
+	TOut("# %s\n",s);
+    }
+    sqlite3_finalize(st);
+  }
+  return res;
+}
+
+I64 yd_acked=0,yd_writing=0;
+U8 *yd_pragma=NULL;
+
+U0 YdWriter(I64)
+{//Each transaction adds 20 rows and 1 to the numbers in s. Every fifth takes 80 rows and 4 away again.
+  Csqlite3 *db=YdOpen("C:/Temp/Kills.db");
+  I64 n;
+  sqlite3_busy_timeout(db,5000);
+  YdExec(db,yd_pragma);
+  yd_writing=1;
+  while (TRUE) {
+    YdExec(db,"BEGIN IMMEDIATE");
+    n=YdOne(db,"SELECT n FROM s");
+    if (n%5==4 && n>20) {
+      YdExec(db,"DELETE FROM t WHERE a IN (SELECT a FROM t ORDER BY a LIMIT 80)");
+      YdExec(db,"UPDATE s SET n=n+1, gone=gone+4");
+    } else {
+      YdExec(db,YD_BATCH);
+      YdExec(db,"UPDATE s SET n=n+1, added=added+1");
+    }
+    if (!YdExec(db,"COMMIT"))
+      yd_acked=n+1;
+  }
+}
+
+U0 YdKills()
+{//After each kill the connection that was open all the time, and sometimes a new one, must see whole
+//transactions only, and none missing that COMMIT had reported.
+  Csqlite3 *db,*db2;
+  CTask *t;
+  I64 i,n,wrong=0,lost=0,unsound=0,first,rc;
+  U8 *ps[4];
+  ps[0]="PRAGMA cache_size=20";
+  ps[1]="PRAGMA cache_size=20; PRAGMA journal_mode=truncate";
+  ps[2]="PRAGMA cache_size=20; PRAGMA journal_mode=persist";
+  ps[3]="PRAGMA cache_size=20; PRAGMA synchronous=off";
+  Del("C:/Temp/Kills.db*");
+  db=YdOpen("C:/Temp/Kills.db");
+  sqlite3_busy_timeout(db,5000);
+  YdExec(db,"CREATE TABLE t(a INTEGER PRIMARY KEY, b); CREATE TABLE s(n,added,gone); INSERT INTO s VALUES(0,0,0)");
+  first=cnts.jiffies;
+  for (i=0;i<YD_KILLS;i++) {
+    yd_pragma=ps[i&3];
+    yd_writing=0;
+    t=Spawn(&YdWriter,NULL,"SqWriter",,Fs);
+    YdWait(&yd_writing,1,10000);
+    Sleep(RandU16%250);
+    Kill(t);
+    n=YdOne(db,"SELECT n FROM s",&rc);
+    if (n<yd_acked || rc!=SQLITE_ROW) {
+      lost++;
+      TOut("# kill %d: n %d, reported %d, rc %d\n",i,n,yd_acked,rc);
+    }
+    if (YdOne(db,"SELECT (SELECT count(*) FROM t)=(added-gone)*20 FROM s")!=1) {
+      wrong++;
+      TOut("# kill %d: not a whole number of transactions\n",i);
+    }
+    if (!YdWhole(db))
+      unsound++;
+    if (i%6==5) {
+      db2=YdOpen("C:/Temp/Kills.db");
+      if (!YdWhole(db2))
+	unsound++;
+      if (YdOne(db2,"SELECT n FROM s")!=n)
+	wrong++;
+      sqlite3_close(db2);
+    }
+  }
+  TOut("# %d kills, %d transactions, %d ms\n",YD_KILLS,n,cnts.jiffies-first);
+  YdCheck(n>YD_KILLS,"kills: the writers got something done");
+  YdCheck(!lost,"kills: what COMMIT reported is there");
+  YdCheck(!wrong,"kills: whole transactions only");
+  YdCheck(!unsound,"kills: the file is sound each time");
+  sqlite3_close(db);
+}
+
 U0 YdFinish()
 {
   yd_stop=1;
@@ -510,6 +608,11 @@ U0 YdMain()
   yd_worst_buf=MAlloc(YD_RING*YD_DEPTH*8);
   Gs->profiler_timer_irq=&YdTick;
   Spawn(&YdTicker,NULL,"SqTicker",,Fs);
+  if (StrFind("kills",t_in)) {	//yield.py kills: only this
+    YdKills;
+    YdFinish;
+    return;
+  }
   if (StrFind("wait",t_in)) {	//yield.py wait: only this, many times
     for (i=0;i<12;i++) {
       YdSeveral(3,FALSE);

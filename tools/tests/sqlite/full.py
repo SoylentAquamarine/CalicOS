@@ -20,7 +20,7 @@ sys.path.insert(0, HERE)
 import first                                                       # noqa: E402
 import step10 as S                                                 # noqa: E402
 
-WORK = os.path.join(S.TOP, 'build', 'sq', 's16')
+WORK = os.path.join(S.SQ, 's16')
 first.WORK = os.path.join(WORK, 'run')
 
 SPEED = [
@@ -44,7 +44,7 @@ def guest(a, asserts=True):
     """The base image with the translation and our files. Returns the run."""
     ns = types.SimpleNamespace(group='full-' + a.group, no_asserts=not asserts, cmp=True,
                                seed=a.seed, mutate=a.mutate, ref=a.ref, yardstick=a.yardstick,
-                               seconds=a.seconds)
+                               seconds=a.seconds, yard=False)
     run = first.Run(ns)
     S.run('mcopy', '-o', '-i', '%s@@%d' % (run.base, S.PART), os.path.join(HERE, 'Full.HC'),
           '::/Temp/Full.HC')

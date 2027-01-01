@@ -16,7 +16,7 @@ import argparse, os, re, shutil, socket, sqlite3, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 SRC = os.path.join(TOP, 'src')
-SQ = os.path.join(TOP, 'build', 'sq')
+SQ = os.environ.get('SQ_DIR') or os.path.join(TOP, 'build', 'sq')
 WORK = os.path.join(SQ, 's17')
 VMS = os.environ.get('SQ_VMS') or SQ     # the machines' disks; /dev/shm/...: in memory
 ENV = dict(os.environ, MTOOLS_SKIP_CHECK='1', SQ_WORK=VMS)

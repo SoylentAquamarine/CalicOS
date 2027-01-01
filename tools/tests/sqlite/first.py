@@ -27,7 +27,7 @@ import convtest                                                    # noqa: E402
 import pager                                                       # noqa: E402
 import step10 as S                                                 # noqa: E402
 
-WORK = os.path.join(S.TOP, 'build', 'sq', 's13')
+WORK = os.path.join(S.SQ, 's13')
 DB = 'C:/Temp/F.db'
 FILES = (DB, 'C:/Temp/Two.db', 'C:/Temp/Copy.db')
 P, I, L64 = C.c_void_p, C.c_int, C.c_longlong
@@ -488,7 +488,8 @@ class Run:
         more = ['SQLITE_MAX_EXPR_DEPTH=100'] + ([] if a.no_asserts else ['SQLITE_DEBUG'])
         folder = os.path.join(os.path.expanduser(a.yardstick),
                               'first-noassert' if a.no_asserts else 'first')
-        self.lib = convtest.yardstick(os.path.expanduser(a.ref), folder, more)
+        if getattr(a, 'yard', True):            # full.py needs none
+            self.lib = convtest.yardstick(os.path.expanduser(a.ref), folder, more)
         S.WORK = self.here                      # its own translation, image and VM folder
         out = S.translate(a.ref, asserts=not a.no_asserts)
         if a.mutate:

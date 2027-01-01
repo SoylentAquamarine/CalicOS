@@ -62,7 +62,7 @@ done
 mkdir -p "$work"
 [ -n "${VMSLOT_HELD:-}" ] || [ "$(pgrep -fc -- '^qemu-system-x86_64 -name sq-')" -lt 2 ] || die "two sq- VMs are already running"
 avail=$(awk '/^MemAvailable:/{print int($2/1048576)}' /proc/meminfo)
-[ "$avail" -ge 8 ] || die "only $avail GB of memory available, need 8"
+[ "$avail" -ge "${SQ_FREE:-8}" ] || die "only $avail GB of memory available, need ${SQ_FREE:-8}"
 
 img=$work/$name.raw
 disk=$img@@$((63*512))		# C:

@@ -8,8 +8,9 @@ import hashlib, os, re, shutil, struct, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
-WORK = os.path.join(TOP, 'build', 'sq', 's10')
-BASE = os.path.join(TOP, 'build', 'sq', 'base.raw')
+SQ = os.environ.get('SQ_DIR') or os.path.join(TOP, 'build', 'sq')   # away.py has a folder of its own
+WORK = os.path.join(SQ, 's10')
+BASE = os.path.join(SQ, 'base.raw')
 PART = 63 * 512                                 # C: in the image
 ENV = dict(os.environ, MTOOLS_SKIP_CHECK='1')
 
@@ -26,6 +27,12 @@ def translate(ref, asserts=True):
     out = os.path.join(WORK, 'out')
     shutil.rmtree(out, ignore_errors=True)
     ref, conv = os.path.expanduser(ref), os.path.join(TOP, 'tools', 'sqlite-translate')
+    if not os.path.isdir(ref):                  # another computer: the original isn't there. See away.py
+        sent = os.path.join(HERE, 'sent', 'asserts' if asserts else 'plain')
+        if not os.path.isdir(sent):
+            sys.exit('no original in %s, and no %s: run away.py --pack where it is' % (ref, sent))
+        shutil.copytree(sent, out)
+        return out
     h = hashlib.sha256(repr((ref, asserts)).encode())
     for folder, dirs, files in sorted(os.walk(conv)):
         for f in sorted(files):
@@ -34,7 +41,7 @@ def translate(ref, asserts=True):
     for folder, dirs, files in sorted(os.walk(ref)):
         if 'sqlite3.c' in files:
             h.update(open(os.path.join(folder, 'sqlite3.c'), 'rb').read())
-    kept = os.path.join(TOP, 'build', 'sq', 'made', h.hexdigest()[:24])
+    kept = os.path.join(SQ, 'made', h.hexdigest()[:24])
     if not os.path.isdir(kept):
         fresh = '%s.%d' % (kept, os.getpid())
         run(sys.executable, os.path.join(conv, 'translate.py'), '--ref', ref, '--out', fresh,
