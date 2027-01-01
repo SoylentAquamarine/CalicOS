@@ -185,7 +185,7 @@ CTaskSettings *SettingsPush(CTask *task=NULL,I64 flags=0)
   Fs->song_task=Fs->animate_task=NULL;
   s->next=Fs->next_settings;
   Fs->next_settings=s;
-  R3Sys(R3S_WIN,R3W_PUSH);
+  s->pad[0]=!R3Sys(R3S_WIN,R3W_PUSH);	//The window keeps its own too, but only 8
   return s;
 }
 U0 SettingsPop(CTask *task=NULL,I64 flags=0)
@@ -200,9 +200,9 @@ U0 SettingsPop(CTask *task=NULL,I64 flags=0)
   if (Fs->animate_task=s->animate_task) Suspend(s->animate_task,FALSE);
   if (Fs->song_task) Kill(Fs->song_task);
   if (Fs->song_task=s->song_task) Suspend(s->song_task,FALSE);
-  Free(s);
   Snd;
-  R3Sys(R3S_WIN,R3W_POP);
+  if (s->pad[0]) R3Sys(R3S_WIN,R3W_POP);
+  Free(s);
   R3State;
 }
 
