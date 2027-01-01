@@ -1028,7 +1028,8 @@ I64 R3Line(CR3Proc *p)
 {//The next line of a command line that compiles. Where it starts, 0 at the end
   CR3Win *w=p->win;
   U8 *line,*st,*out=MStrPrint(R3_TMP_NAME "_L",Fs),*bin=MStrPrint("%s.BIN.Z",out),*dir,*pmt;
-  I64 res=0,i;
+  CHashTable *names;
+  I64 res=0,i,open;
   Bool end=FALSE;
   do {
     if (w->lines) {
@@ -1047,17 +1048,33 @@ I64 R3Line(CR3Proc *p)
     }
     Fs->cmp_type=RT_I0;
     dir=StrNew(w->cwd);
+    names=Fs->cmp_names;
+    open=R3NamesOpen(names);
     Fs->cmp_keep=p->kstk;	//See CmpDeep
     i=FALSE;
-    if (!end && *line && !R3HelpLine(line) && !R3MakeLine(line,dir,out)) i=TRUE;
-    Fs->cmp_keep=TRUE;
-    if (i) {
-      res=R3LoadMore(p,bin);
-      if (res && res!=-1) w->ran=TRUE;	//An address up there is below 0
-      else if (!res) "$$RED$$There is no room for it.$$FG$$\n";
-      else res=0;		//Nothing to run in it, only a #define
-      Del(bin,FALSE,FALSE,FALSE);
+    try {
+      if (!end && *line && !R3HelpLine(line) && !R3MakeLine(line,dir,out)) i=TRUE;
+      Fs->cmp_keep=TRUE;
+      if (i) {
+	res=R3LoadMore(p,bin);
+	if (res && res!=-1) w->ran=TRUE;	//An address up there is below 0
+	else if (!res) {
+	  "$$RED$$There is no room for it.$$FG$$\n";
+	  R3NamesBack(names,open);	//Later lines may not use what isn't there
+	} else res=0;		//Nothing to run in it, only a #define
+      }
+    } catch {
+      Fs->cmp_keep=TRUE;
+      R3NamesBack(names,open);
+      res=0;
+      R3Caught;
+      if (Fs->except_ch=='Break') {
+	Free(line);
+	Free(dir);
+      } else
+	"$$RED$$It didn't work: %c$$FG$$\n",Fs->except_ch;
     }
+    if (i) R3DelSafe(bin);
     Free(line);
     Free(dir);
   } while (!res && !end);

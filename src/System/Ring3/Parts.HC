@@ -245,12 +245,25 @@ I64 R3PartList(CR3Proc *p,I64 name,I64 user)
   return res;
 }
 
-U0 R3NamesBack(CHashTable *old)
-{//Forget the names of a source that was compiled but isn't there
+I64 R3NamesOpen(CHashTable *t)
+{//How many classes and functions are only announced in these and older names
+  I64 i,res=0;
+  CHashClass *c;
+  for (;t && t!=cmp.asm_hash;t=t->next)
+    for (i=0;i<=t->mask;i++)
+      for (c=t->body[i];c;c=c->next)
+	if (c->type&(HTT_CLASS|HTT_FUN) && Bt(&c->flags,Cf_EXTERN)) res++;
+  return res;
+}
+
+U0 R3NamesBack(CHashTable *old,I64 open)
+{//Forget the names of a source that was compiled but isn't there. open: what R3NamesOpen said before it. If
+//it filled in an older class, that one points to classes of this source now: then its names stay in memory
   CHashTable *t;
+  Bool del=R3NamesOpen(old)==open;
   while ((t=Fs->cmp_names) && t!=old && t!=cmp.asm_hash) {
     Fs->cmp_names=t->next;
-    HashTableDel(t);
+    if (del) HashTableDel(t);
   }
 }
 
@@ -260,72 +273,79 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
   CCmpNote *notes=NULL;
   CDirEntry de;
   CHashTable *names=Fs->cmp_names;
-  U8 *st,*leaf,*dir=NULL,*file,*line,*out,*bin;
-  I64 i,res=0,base=p->img_next,used;
+  U8 *st,*leaf,*dir=NULL,*file=NULL,*line=NULL,*out=NULL,*bin=NULL;
+  I64 i,res=0,base=p->img_next,used=Fs->data_heap->used_u8s,open;
   Bool own,stop=FALSE;
   w->part=w->part_end=0;
   if (!p->syms) return R3_EACCES;
   if (w->loaded>=R3_PARTS_MAX || w->lost>R3_PARTS_LOST) return R3_ENOMEM;
   if (!(st=R3Copy(p,user,R3F_NAME_MAX))) return R3_EFAULT;
-  if (leaf=StrLastOcc(st,"/")) {
-    *leaf++=0;
-    dir=R3PartsFolder(w,st,&own);
-  }
-  if (!dir || !*leaf || !R3NameOk(leaf)) res=R3_EACCES;
-  else if (!own && w->held) {
-    "$$RED$$This program was allowed something, so it can't take in %Q too. Start it again.$$FG$$\n",leaf;
-    res=R3_EACCES;
-  } else {
-    if (!own) w->strange=TRUE;
-    file=MStrPrint("%s/%s.HC",dir,leaf);
-    if (!FileFind(file,&de,FUF_Z_OR_NOT_Z)) "$$RED$$There is no %Q.$$FG$$\n",file;
-    else {
-      i=R3PartFits(&de);
-      Free(de.full_name);
-      if (!i) "$$RED$$%Q can't be used.$$FG$$\n",file;
+  open=R3NamesOpen(names);
+  try {
+    if (leaf=StrLastOcc(st,"/")) {
+      *leaf++=0;
+      dir=R3PartsFolder(w,st,&own);
+    }
+    if (!dir || !*leaf || !R3NameOk(leaf)) res=R3_EACCES;
+    else if (!own && w->held) {
+      "$$RED$$This program was allowed something, so it can't take in %Q too. Start it again.$$FG$$\n",leaf;
+      res=R3_EACCES;
+    } else {
+      if (!own) w->strange=TRUE;
+      file=MStrPrint("%s/%s.HC",dir,leaf);
+      if (!FileFind(file,&de,FUF_Z_OR_NOT_Z)) "$$RED$$There is no %Q.$$FG$$\n",file;
       else {
-	out=MStrPrint(R3_TMP_NAME "_P",Fs);
-	bin=MStrPrint("%s.BIN.Z",out);
-	line=MStrPrint("#include \"%s\"",file);
-	used=Fs->data_heap->used_u8s;
-	Fs->cmp_keep=p->kstk;	//See CmpDeep
-	Fs->except_ch=0;
-	if (own) res=R3MakeLine(line,w->parts,out,&notes);
-	else res=R3MakeLine(line,dir,out,&notes);
-	Fs->cmp_keep=TRUE;
-	stop=Fs->except_ch=='Break';	//Ctrl-Alt-C while it was compiled: that is for the program, not for the part
-	if (res) res=0;
-	else if (!R3NotesFit(notes)) "$$RED$$%Q includes something that is too big.$$FG$$\n",file;
-	else if (own && !R3PartsSame(notes,w->notes)) {//What the compiler really took in, not what is there now
-	  "$$RED$$%Q was changed after the program started. Start it again.$$FG$$\n",file;
-	  res=R3_EACCES;
-	} else {
-	  res=R3LoadMore(p,bin);
-	  if (res==-1) res=0;
-	  if (res) {
-	    w->loaded++;
-	    w->part=base;
-	    w->part_end=p->img_next;
-	    w->part_names=Fs->cmp_names;
-	  } else
-	    "$$RED$$There is no room for %Q, or nothing in it.$$FG$$\n",file;
-	}
-	if (!w->part) R3NamesBack(names);
-	Del(bin,FALSE,FALSE,FALSE);
-	R3NotesDel(notes);
-	Free(line);
-	Free(bin);
-	Free(out);
-	if (!w->part) {
-	  w->lost+=MaxI64(Fs->data_heap->used_u8s-used,0);
-	  if (w->lost>R3_PARTS_LOST) "$$RED$$Too many mistakes: start the program again before it takes in more.$$FG$$\n";
+	i=R3PartFits(&de);
+	Free(de.full_name);
+	if (!i) "$$RED$$%Q can't be used.$$FG$$\n",file;
+	else {
+	  out=MStrPrint(R3_TMP_NAME "_P",Fs);
+	  bin=MStrPrint("%s.BIN.Z",out);
+	  line=MStrPrint("#include \"%s\"",file);
+	  Fs->cmp_keep=p->kstk;	//See CmpDeep
+	  Fs->except_ch=0;
+	  if (own) res=R3MakeLine(line,w->parts,out,&notes);
+	  else res=R3MakeLine(line,dir,out,&notes);
+	  Fs->cmp_keep=TRUE;
+	  stop=Fs->except_ch=='Break';	//Ctrl-Alt-C while it was compiled: that is for the program, not for the part
+	  if (res) res=0;
+	  else if (!R3NotesFit(notes)) "$$RED$$%Q includes something that is too big.$$FG$$\n",file;
+	  else if (own && !R3PartsSame(notes,w->notes)) {//What the compiler really took in, not what is there now
+	    "$$RED$$%Q was changed after the program started. Start it again.$$FG$$\n",file;
+	    res=R3_EACCES;
+	  } else {
+	    res=R3LoadMore(p,bin);
+	    if (res==-1) res=0;
+	    if (res) {
+	      w->loaded++;
+	      w->part=base;
+	      w->part_end=p->img_next;
+	      w->part_names=Fs->cmp_names;
+	    } else
+	      "$$RED$$There is no room for %Q, or nothing in it.$$FG$$\n",file;
+	  }
 	}
       }
     }
-    Free(file);
+  } catch {	//Here it ends. What goes on is below, when all is given back
+    stop=Fs->except_ch=='Break';
+    R3Caught(TRUE);
+    Fs->cmp_keep=TRUE;
+    res=R3_EIO;
   }
+  if (!w->part) R3NamesBack(names,open);
+  if (bin) R3DelSafe(bin);
+  R3NotesDel(notes);
+  Free(line);
+  Free(bin);
+  Free(out);
+  Free(file);
   Free(dir);
   Free(st);
+  if (!w->part) {
+    w->lost+=MaxI64(Fs->data_heap->used_u8s-used,0);
+    if (w->lost>R3_PARTS_LOST) "$$RED$$Too many mistakes: start the program again before it takes in more.$$FG$$\n";
+  }
   if (stop) throw('Break');	//See R3Here
   return res;
 }
