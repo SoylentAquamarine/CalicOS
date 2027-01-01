@@ -12,7 +12,7 @@
 
 **Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +25,13 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 11:50. In main: the compiler's repairs (Calico C 0.15, known problem 100). And drawing on the HP can be 40 times faster.**
+- *Compiler:* a review found 13 faults that gave wrong results without a word, all from TempleOS, and random programs found 3 more. 15 are repaired, one gives a warning now. No place in CalicOS itself was hit. What changes for programmers: [CALICO-C-CHANGELOG.md](../CALICO-C-CHANGELOG.md)
+- *Tests:* all new checks fail before and pass after, run directly on the HP and the MacBook (Steve's idea: it doesn't wait for a virtual machine). Full build, start-up 25 of 25, ring 3 and command line in QEMU. The old compiler hung the HP once in a test; the watchdog restarted it
+- *Drawing, measured on the HP:* the whole picture took 125 ms. With write combining, where the processor collects the dots before it sends them, it takes 3 ms. This was a measurement, all put back. It now gets built in
+- *Corrected:* the estimate of 0.8 s for 1600x1200 below is wrong. The screen's memory isn't slow, the driver's way of writing each dot by itself is: a plain copy of the picture takes 3 to 7 ms
+- *Kernel:* eight more faults are proven and repaired on a branch, such as a locked disk after Ctrl-Alt-C. The general tests are running, then it gets merged
 
 **1 Jan, 11:16. The HP's drawing speed measured, and both computers are development machines now.**
 - *Decided by Steve:* the HP and the MacBook may be changed freely for development, processor settings included. The watchdog still comes first on the HP. The MacBook has none, so risky things go through QEMU and the HP before it
