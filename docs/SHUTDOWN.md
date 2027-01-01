@@ -50,7 +50,7 @@ The third choice of the Start menu's question, "Close the desktop", is as it was
 4. **The disks.**
    - **From here only the log and the shutdown itself begin a file,** until the end (from the moment programs were ended, if any had to be). Any other task that wants to write one waits at the door (`SdGate`). Writes that run get 5 seconds. A task that is still inside one then is named, and the log's line says that the disks are **not counted as written out**
    - For each disk in turn: lock it, write the part of its table that is held back, and tell the disk to empty its own cache. USB sticks too. 5 seconds a disk, 12 for all
-   - Then **the log stops** and writes "Clean stop", so the next start doesn't say "without a clean stop" (3 s)
+   - Then **the log stops** and writes "Clean stop", so the next start doesn't say "without a clean stop" (3 s). If not all of the log got to the disk, the box says so, the shutdown goes on, and the next start says that the log is incomplete ([LOGGING.md](LOGGING.md))
    - Then every disk is locked for good, and those that were written out empty their cache once more
 5. **The end.** A reset, or the power goes off. If the computer is still on two seconds later, the screen says "It's now safe to turn off your computer", as before. If a step was skipped it says "You can turn off your computer" and what couldn't be finished
 
@@ -103,7 +103,7 @@ The dark screen is only black: the display isn't switched off, because CalicOS c
 ## What is not covered
 
 - **Files that a program has open** with `FOpen` are not closed by anybody when the program is ended. The system has no list of them. Each block that was written is on the disk, but the file's length may be the old one. Whole-file writes (`FileWrite`, which saving, copying and the editor use) are not cut, unless one takes longer than its 5 seconds: then the log names the task
-- **"Clean stop" says that the log stopped in order,** not that every disk was written out. When a step was skipped, the line `Shutdown steps: ... skipped: ...` before it is a warning and says what. The log has no state "stopped, but not clean" (its code belongs to the logging work)
+- **"Clean stop" says that the log stopped in order** and is on the disk, not that every other disk was written out. When a step was skipped, the line `Shutdown steps: ... skipped: ...` before it is a warning and says what. The log's own states (`stopped`, `incomplete`) are about the log's files only
 - **Making and deleting folders and files** (`DirMk`, `Del`, `Move`) are not counted like whole-file writes. The shutdown ends nobody while they hold a disk, but `Kill` on an ordinary day can still end a task in the middle of one, as it always could
 - **A program that never looks at its keys** loses what it had in memory. It gets 3 seconds, like a window whose close button was clicked
 - **Ring 3 programs without a window** have no signal they could answer: they get the stop flag at once
@@ -112,6 +112,7 @@ The dark screen is only black: the display isn't switched off, because CalicOS c
 
 ## For whoever changes it
 
+- `ShutDown.HC` finds the log's task and its stop state (`log_task`, `log_stop`) by name too. They are declared in `KernelC.HH`, and such a name is a global variable in Adam's table, not an export: `SdKernel` looks for both. The log's task must pass the gate, or no stop is clean
 - The kernel knows five names: `shut_fp` (what `Reboot` calls), `shut_key` (Ctrl-Alt-Del was pressed), `fs_gate`, `fs_writes` and `fs_cut` (`FileWrite` and the end of a task, in `Kernel/KTask.HC`). They are in no header. `ShutDown.HC` finds them by name, because the first stage of a build runs Adam on an older kernel, and there it must do nothing
 - `CTask` has two fields more, at its end: `fs_wr` (the whole-file writes the task is inside) and `fs_wr_end` (until when the scheduler lets it finish). The scheduler reads them in `Kernel/Sched.HC`, at `RESTORE_RSI_TASK2`
 - `Reboot` comes back to its caller when a person cancels. Code after a call of `Reboot` must be able to go on
