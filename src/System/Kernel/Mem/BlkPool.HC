@@ -77,6 +77,20 @@ I64 MemMapIs(I64 lo,I64 hi)
   return 1;
 }
 
+U0 MemMapSay()
+{//For the start log: what of the firmware's list we couldn't use
+  CMemE820 *m20;
+  I64 n=0,end=0;
+  for (m20=MEM_E820;m20->type;m20++) {
+    n++;
+    if (m20->type==1) end=MaxI64(end,m20->base(I64)+m20->len);
+  }
+  if (n>=MEM_E820_ENTRIES_NUM-1)
+    "Memory: the BIOS lists %d ranges or more. We read no further, so some memory may be missing or reserved\n",n;
+  if (end>mem_physical_space(I64))
+    "Memory: it ends at %X, we use it up to %X. The page tables have no room for more\n",end,mem_physical_space;
+}
+
 U0 MemMapFit()
 {//Only usable memory stays cached. The processor may read ahead, by itself, from any cached address, also
 //from what the firmware keeps for itself, and there AMD's computers can answer with a reset. It never

@@ -46,6 +46,21 @@ SYS_INIT_PAGE_TABLES::
 @@03:	MOV	U32 [MEM_PHYSICAL_SPACE],EBX
 	MOV	U32 [MEM_PHYSICAL_SPACE+4],EDX
 @@04:
+//Do the page tables fit below 16 Meg? Each Gig takes 4 KB there. They are cleared further down, so look first.
+//20 Gig more are mapped, and 1 Meg is left for the first pool. What is too much isn't used: $LK,"MemMapSay",A="MN:MemMapSay"$().
+	XOR	EAX,EAX
+	MOV	AX,U16 [MEM_E801]	//KB from 1 Meg on
+	SHR	EAX,2
+	SUB	EAX,256+24+4		//In Gig: the 1 Meg, the 20 Gig and rounding, the small tables
+	JC	@@07
+	SHR	EAX,2			//In 4 Gig
+	JNZ	@@08
+@@07:	MOV	EAX,1
+@@08:	CMP	U32 [MEM_PHYSICAL_SPACE+4],EAX
+	JB	@@09
+	MOV	U32 [MEM_PHYSICAL_SPACE+4],EAX
+	MOV	U32 [MEM_PHYSICAL_SPACE],0
+@@09:
 
 //Set mapped space limit
 	MOV	EAX,[MEM_PHYSICAL_SPACE]
