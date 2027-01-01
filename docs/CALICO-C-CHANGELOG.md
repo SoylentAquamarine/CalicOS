@@ -21,6 +21,8 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
 - **`if (b&~0xFF)`**, `if (b&m)` with a small signed `b` below 0 and a wider mask was false. The sign counts, as in `v=b&m`.
 - **`a=(*p|=0x10000)`** and `^=` with a negative small `*p` and a constant of 17 to 32 bits gave `a` without the sign: 4294967291 for -5.
 - **`h=(*p+=x)`**, `return *p+=x`, `if ((*p+=x)>3)`, `a[i]-=`, `*=` and `/=` with F64: the result was whatever a register held, often 0.
+- **`f++` and `f--`** on an F64 inside an expression gave the new value: `f++*10`, `i=f++`, `s+=f++`, `if (f++>2.5)`, `a[f++]`. As an integer
+  argument, `Fun(f++)` and `Fun(++f)` also left 8 bytes on the stack each time, which could crash the program. `h=f++` was right.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

@@ -575,19 +575,21 @@ U0 ICFSub(CCmpCtrl *cc,CIntermediateCode *tmpi,U8 *buf,I64 rip)
     ICFOp(cc,tmpi,SLASH_OP_FSUB,buf,rip);
 }
 
+//The result must not stay in the FPU for the next one: after f++ that is the new value,
+//and RAX goes to the result too, so an argument would be pushed twice.
 U0 ICFPreIncDec(CCmpCtrl *cc,CIntermediateCode *tmpi,I64 op,I64 rip)
 {
   if (tmpi->ic_flags & ICF_BY_VAL) {
     ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,
 	  tmpi->arg1.type&MDG_MASK+RT_I64,tmpi->arg1.reg,tmpi->arg1.disp,rip);
-    ICCopyTemplate(cc,tmpi,op,FALSE,TRUE,TRUE,CN_INST);
+    ICCopyTemplate(cc,tmpi,op,FALSE,TRUE,FALSE,CN_INST);
     ICMov(tmpi,tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,
 	  MDF_REG+RT_I64,REG_RAX,0,rip);
   } else {
     ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,
 	  tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,rip);
     ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,MDF_DISP+RT_I64,REG_RCX,0,rip);
-    ICCopyTemplate(cc,tmpi,op,FALSE,TRUE,TRUE,CN_INST);
+    ICCopyTemplate(cc,tmpi,op,FALSE,TRUE,FALSE,CN_INST);
     ICMov(tmpi,MDF_DISP+RT_I64,REG_RCX,0,MDF_REG+RT_I64,REG_RAX,0,rip);
   }
   if (tmpi->res.type.mode)
@@ -602,7 +604,7 @@ U0 ICFPostIncDec(CCmpCtrl *cc,CIntermediateCode *tmpi,I64 op,I64 rip)
 	  tmpi->arg1.type&MDG_MASK+RT_I64,tmpi->arg1.reg,tmpi->arg1.disp,rip);
     if (tmpi->res.type.mode)
       ICMov(tmpi,MDF_REG+RT_I64,REG_RDX,0,MDF_REG+RT_I64,REG_RAX,0,rip);
-    ICCopyTemplate(cc,tmpi,op,FALSE,TRUE,TRUE,CN_INST);
+    ICCopyTemplate(cc,tmpi,op,FALSE,TRUE,FALSE,CN_INST);
     ICMov(tmpi,tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,
 	  MDF_REG+RT_I64,REG_RAX,0,rip);
   } else {
@@ -611,7 +613,7 @@ U0 ICFPostIncDec(CCmpCtrl *cc,CIntermediateCode *tmpi,I64 op,I64 rip)
     ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,MDF_DISP+RT_I64,REG_RCX,0,rip);
     if (tmpi->res.type.mode)
       ICMov(tmpi,MDF_REG+RT_I64,REG_RDX,0,MDF_REG+RT_I64,REG_RAX,0,rip);
-    ICCopyTemplate(cc,tmpi,op,FALSE,TRUE,TRUE,CN_INST);
+    ICCopyTemplate(cc,tmpi,op,FALSE,TRUE,FALSE,CN_INST);
     ICMov(tmpi,MDF_DISP+RT_I64,REG_RCX,0,MDF_REG+RT_I64,REG_RAX,0,rip);
   }
   if (tmpi->res.type.mode)
