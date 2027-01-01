@@ -116,8 +116,16 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
   return res;
 }
 
-I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
-{//Write whole file to disk.
+//For the shutdown (Adam/ShutDown.HC, docs/SHUTDOWN.md). Writing a file takes several steps, each
+//with the disk locked but not all together. So that no program is ended between two of them:
+//fs_gate is called before the first step, and doesn't come back for a program that is being
+//ended; fs_writes counts the writes that are between their first and last step.
+//In no header: Adam looks the names up.
+U0 (*fs_gate)()=NULL;
+I64 fs_writes=0;
+
+I64 FileWrite1(U8 *filename,U8 *fbuf,I64 size,CDate cdt,I64 attr)
+{
   I64 c=0;
   CHashGeneric *tmph;
   CDirContext *dirc;
@@ -169,5 +177,18 @@ I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
     Free(fbuf2);
   }
   Free(absname);
+  return c;
+}
+
+I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
+{//Write whole file to disk.
+  I64 c=0;
+  if (fs_gate) (*fs_gate)();
+  lock fs_writes++;
+  try
+    c=FileWrite1(filename,fbuf,size,cdt,attr);
+  catch
+    lock fs_writes--;	//And the exception goes on to the caller
+  lock fs_writes--;
   return c;
 }
