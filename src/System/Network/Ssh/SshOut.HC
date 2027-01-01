@@ -35,6 +35,7 @@
 #define SSHC_KEYS	1024		//Typed, but not sent yet
 #define SSHC_KEY_MOST	32		//Bytes that one key can become
 #define SSHC_GONE	-1
+#define SSHC_KEPT	90		//See sshc_put
 #define SSHC_RULE_OLD	"SSH out, ended"
 
 #define SSHC_CH_EXT	95		//Data for the error output
@@ -63,6 +64,7 @@ class CSshC:CSsh
   U8	*clip;			//Being pasted: clip_at of clip_n bytes are sent
   I64	clip_n,clip_at;
   I64	keys_n,rule_t;
+  I64	left;			//Of what SshcSend has to send. -1: nothing was asked for yet
   I64	heard_t,ping_t,pings,owed;	//Signs of life. owed: answers that may still come
   I64	esc,shown,u_left,u_val,line_n;	//SSHC_SHOW
   U8	*show;
@@ -1139,7 +1141,7 @@ CSshC *SshcNew(U8 *addr)
   s->show=MAlloc(1024+8);
   s->read=&SshcRead;
   s->task=Fs;
-  s->exit=-1;
+  s->exit=s->left=-1;
   s->old_cb=Fs->task_end_cb;
   s->next=sshc_all;
   sshc_all=s;
@@ -1433,6 +1435,7 @@ Bool SshcSend(CSshC *s,U8 *d,I64 n)
       SbByte(&b,SSH_CH_DATA);
       SbU32(&b,s->ch_peer);
       SbStr(&b,d,k);
+      s->left=n-k;		//Before it goes: if we are stopped now, it may have arrived
       if (!SshcSendB(s,&b)) return FALSE;
       s->ch_win-=k;
       d+=k;
@@ -1565,13 +1568,15 @@ public Bool SshGet(U8 *address,U8 *there,U8 *here)
 //If a folder of that name was made meanwhile, mv would put the file into it: -T says no. Where mv
 //doesn't know -T (not GNU), we look just before.
 //However it ends, the file with the odd name goes (trap). %s: the name in quotes. %d: the size.
-U8 *sshc_put="d=%s; if [ -L \"$$d\" ]; then d=$$(readlink -f \"$$d\") || exit 1; fi; "
+//It ends with 90 (SSHC_KEPT) only if the old file is surely unchanged: the new one never took its place.
+U8 *sshc_put="d=%s; if [ -L \"$$d\" ]; then d=$$(readlink -f \"$$d\") || exit 90; fi; "
 "if [ -e \"$$d\" ] && { [ ! -f \"$$d\" ] || [ ! -w \"$$d\" ]; }; then "
-"echo \"This can't be replaced: $$d\" >&2; exit 1; fi; "
-"p=$$(mktemp \"$$d.calicos-XXXXXX\") || exit 1; trap 'rm -f \"$$p\"' EXIT; trap 'exit 1' HUP INT TERM; "
-"if [ -e \"$$d\" ]; then cp -p \"$$d\" \"$$p\"; else chmod =rw \"$$p\"; fi || exit 1; "
-"cat >\"$$p\" && [ $$(wc -c <\"$$p\") -eq %d ] || exit 1; "
-"mv -fT \"$$p\" \"$$d\" 2>/dev/null || { [ -e \"$$p\" ] && [ ! -d \"$$d\" ] && mv -f \"$$p\" \"$$d\"; }";
+"echo \"This can't be replaced: $$d\" >&2; exit 90; fi; "
+"p=$$(mktemp \"$$d.calicos-XXXXXX\") || exit 90; trap 'rm -f \"$$p\"' EXIT; trap 'exit 1' HUP INT TERM; "
+"if [ -e \"$$d\" ]; then cp -p \"$$d\" \"$$p\"; else chmod =rw \"$$p\"; fi || exit 90; "
+"cat >\"$$p\" && [ $$(wc -c <\"$$p\") -eq %d ] || exit 90; "
+"mv -fT \"$$p\" \"$$d\" 2>/dev/null || { [ -e \"$$p\" ] && [ ! -d \"$$d\" ] && mv -f \"$$p\" \"$$d\"; } || "
+"{ [ ! -e \"$$p\" ] || exit 90; exit 1; }";
 
 public Bool SshPut(U8 *address,U8 *here,U8 *there)
 {//Copy the file "here" to the file "there" on another computer. Up to 16 MB. An older one there
@@ -1579,7 +1584,7 @@ public Bool SshPut(U8 *address,U8 *here,U8 *there)
   CSshC noreg *s;
   U8 noreg *q=SshcQuote(there),noreg *buf=NULL,*cmd,name[256];
   I64 noreg size=0;
-  Bool noreg ok=FALSE,noreg sent=FALSE,found;
+  Bool noreg ok=FALSE,found,sure;
   CDirEntry de;
   SshcClean(name,here,StrLen(here),256);
   MemSet(&de,0,sizeof(CDirEntry));
@@ -1595,27 +1600,28 @@ public Bool SshPut(U8 *address,U8 *here,U8 *there)
     try {
       if (SshcOpen(s) && SshcChanOpen(s)) {
 	cmd=MStrPrint(sshc_put,q,size);
+	s->left=size;
 	ok=SshcAskFor(s,"exec",cmd);
 	Free(cmd);
 	if (ok) ok=SshcSend(s,buf,size);
-	sent=ok;
 	if (ok && !s->ch_shut) SshcChanMsg(s,SSH_CH_EOF);
 	if (ok) SshcToEnd(s);
 	ok=!*s->why && !s->exit;
 	if (ok) "%s copied, %d bytes\n",name,size;
 	else {
-	  if (!*s->why && s->exit>0 && !*s->sig) sent=FALSE;	//It says itself that it didn't work
-	  SshcFail(s,"The file wasn't copied.");
+	  if (s->exit==SSHC_KEPT) SshcFail(s,"The file wasn't copied.");
+	  else SshcFail(s,"The other computer didn't confirm that the file was copied.");
 	}
       }
     } catch {
       SshcCaught(s);
       ok=FALSE;
     }
+    sure=s->left || s->exit==SSHC_KEPT && !*s->sig;	//Without the last piece nothing is replaced
     SshcEnd(s);
     if (!ok) {
-      if (sent) "The end got lost: the file there is either the old one or the new one, but whole.\n";
-      else "If there was a file of that name there, it was not changed.\n";
+      if (sure) "If there was a file of that name there, it was not changed.\n";
+      else "It isn't certain which file is there now: the old one or the new one. It is whole.\n";
     }
   }
   Free(q);
