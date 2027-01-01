@@ -16,6 +16,20 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
+**61. NOW: stop safely, shut the ThinkStation down, and carry on by yourself after it starts.** *Steve, 1 Jan 12:37.* He is putting a solid-state drive in, a Samsung 850 EVO with 250 GB: "I'm standing by the computer and I will know it's safe to install the drive and power it back on when I see it shut down. And when it powers on, just have it automatically load everything." This goes before everything else here. He is at the machine, so ask him in your own session if anything about the shutdown isn't clear.
+1. **Start nothing new.** Bring each job to a safe point: commit what is there on its own branch, push it, stop test machines and builds cleanly. Long tests are stopped and noted down, not waited for. Nothing unfinished goes into `main`. No update of the HP or the MacBook may be under way. Let Codex finish or stop too
+2. **Write down where everything stands**, in MAIN.md and in a file of your own: what ran, where its work is, and what comes next
+3. **Other sessions on this computer,** such as the one with his films: if something else is still working, tell Steve before you switch off
+4. **Carry on by itself after the start.** Set up that your session opens again in tmux and continues this conversation in the right folder, with the same permissions it has now and no more. Steve asked for this. Look through it before the shutdown. If the computer needs a password at the start, tell him beforehand
+5. **Look that the start doesn't depend on disk names** such as `/dev/sda`, because a new disk can change them. Use UUIDs in `fstab` and the boot loader
+6. **Then shut down,** really off and no restart. Say so on the screen just before
+
+**After the start:**
+- Look at the new disk first, without writing. **Whether anything on it is to be kept, Steve hasn't said. Don't format it before he has answered.** The planning chat asks him and adds the answer here
+- Then put on it what waits for the disk most: the images of the test machines, the build folders and the work folders, not the archives. Keep an eye on the space, 250 GB fills up quickly. Work that isn't pushed is never only on one disk
+- Measure one full build before and after, and write it in the log
+- Then go on where you stopped
+
 **47. Only the core system for now.** *Steve, 31 Dec 15:04:* "Put them on pause. I only want core OS working. For now, everything else can wait." This goes before the other notes here.
 - **Windows aren't core** (15:11): "I don't think that the window work is really core OS. That's GUI. So let's move the window work out of the core OS, please." The order is now: **core, then GUI, then everything else**
 - **Logging comes straight after the memory work** (15:11): "The logging should probably happen after the memory." Before the rest of ring 3, the root of C and video. The design first (note 37)
