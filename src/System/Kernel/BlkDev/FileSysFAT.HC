@@ -819,8 +819,9 @@ Bool FATMoveShared(CDrv *dv,CFAT32DirEntry *e)
          peer->clus_lo==e->clus_lo && peer->clus_hi==e->clus_hi;
 }
 
-Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool keep=FALSE)
-{//keep: tmpde's clusters belong to a file that exists. Don't free them if this fails.
+Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool keep=FALSE,Bool later=FALSE)
+{//keep: tmpde's clusters belong to a file that exists. Don't free them if this fails. So do they without
+//free_old_chain. later: if only size and time of a file change, it waits for the caller's DrvFlush.
   CFATCursor d;
   CFAT32DirEntry de[4],*e,sector[16];
   CFAT32DirEntryLong *ld=de;
@@ -892,7 +893,10 @@ new_replace:
                 e->attr=de[n-1].attr|e->attr&RS_ATTR_HIDDEN;	//Saving doesn't show it again: FileHide does
                 e->WrtTime=de[n-1].WrtTime;
                 e->WrtDate=de[n-1].WrtDate;
-                BlkWrite(dv,d.de,d.blk,1);
+                if (later && old==tmpde->clus)
+                  BlkWriteLater(dv,d.de,d.blk,1);
+                else
+                  BlkWrite(dv,d.de,d.blk,1);
                 if (free_old_chain && old!=tmpde->clus) FAT32FreeClus(dv,old);
                 written=TRUE;
                 goto new_done;

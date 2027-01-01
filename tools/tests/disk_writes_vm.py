@@ -19,7 +19,38 @@ sys.path.insert(0, str(ROOT))
 from tools.tests import power_cut as pc, slot_vm as sv, storage_vm as st  # noqa: E402
 
 AT, MB, MARK = 2048, 300, 20        # The volume, and its spare sector that the marks go to
-JOBS = r'''
+JOBS = st.LOGS + r'''
+Bool (*lc_real)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+I64 lc_w=0,lc_f=0;
+Bool LcXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
+{//Counts what the system's own disk is asked for
+  if (wr && cnt>0) lc_w++;
+  if (wr==TRUE) lc_f++;
+  return (*lc_real)(buf,blk,cnt,wr);
+}
+U0 LogJob()
+{//Each of the eight log files gets a line. What does it cost to write them?
+  I64 i,j,n;
+  F64 t;
+  CBlkDev *bd=Let2Drv(':')->bd;
+  U8 *part="\x01\x07\x0D\x13\x16\x1A\x1D\x20";
+  for (i=0;i<300 && !lw_writes;i++) Sleep(100);
+  Sleep(3000);
+  lc_real=bd->RAM_dsk;
+  bd->RAM_dsk=&LcXfer;
+  for (i=0;i<5;i++) {
+    n=lw_writes;
+    for (j=0;j<8;j++) LogPut(part[j],LL_NOTE,"disk_writes_vm, round %d",i);
+    lc_w=lc_f=0;
+    lw_next=0;
+    t=tS+20;
+    while (lw_writes<n+8 && tS<t) Sleep(10);
+    Sleep(200);
+    CatPrint(so,"log round %d: %d files, %d writes, %d flushes\n",i,lw_writes-n,lc_w,lc_f);
+    Sleep(3000);
+  }
+  bd->RAM_dsk=lc_real;
+}
 CDrv *dw=NULL;
 U8 dl=0,dmark[512];
 F64 dt;
@@ -65,11 +96,16 @@ U0 Main()
   Job("delete-small");
   StrPrint(n,"%c:/Many/*",dl);
   Say("300 deleted",Del(n,FALSE,FALSE,FALSE)==300);
+  Job("log-files");
+  Say("eight files",Logs(dl,0,1000));
+  Job("log-lines");
+  Say("a line for each",Logs(dl,1000,1040));
   Job("system");
   StrPrint(n,"%c:/SystemB",dl);
   CopyTree("C:/System",n);
   Job("load");
   Free(b);
+  LogJob;
   Say("the small files",!sbad);
 }
 try
@@ -168,7 +204,7 @@ def main():
             if "END\n" not in text:
                 print(text[-500:], said[-300:])
                 shutil.copy(folder / "end.ppm", ROOT / "build/writes-end.ppm")
-            print("\n".join(x for x in text.splitlines() if x.startswith("FAIL")))
+            print("\n".join(x for x in text.splitlines() if x.startswith("FAIL") or x.startswith("log round")))
             print(f"{'job':14}{'ms':>7}{'writes':>8}{'flushes':>9}{'MB':>8}  sizes in sectors x how many; most written sectors")
             for name, (w, size, fl, sizes, where) in count(log, extra.stat().st_size).items():
                 if name in ("end", "load"):

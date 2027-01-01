@@ -43,7 +43,7 @@ from tools.tests import power_cut as pc, slot_rec as sr, slot_vm as sv, storage_
 
 AT, MB, ROOM = 2048, 40, 3400    # The volume, and the clusters (of 512 bytes) that stay free beside Fill.BIN
 
-GUEST = st.COMMON + r'''
+GUEST = st.COMMON + st.LOGS + r'''
 U8 dl=0;
 Bool StepDone(Bool ok)
 {//Over a serial port, as a mark on the disk would change what the test looks at
@@ -120,7 +120,9 @@ def steps():
     s += [("copy", "Loop1.DAT", "Loop0.DAT"), ("put", "Empty.DAT", 0, 0), ("put", "Between.DAT", 0, 0),
           ("tree", "Finished/Sub"), ("del", "Loop0.DAT")]
     s += [("put", f"Last{i}.DAT", 1500*i + 1, i + 11) for i in range(8)]
-    s += [("copy", "Finished/Small4.TXT", "Last3.DAT"), ("del", "Last*.DAT"), ("put", "Loop1.DAT", 512, 8)]
+    s += [("put", f"Log{i}.DAT", 300, 20 + i) for i in range(8)] + [("logs", "l", 300, 340), ("logs", "l", 340, 900)]
+    s += [("copy", "Finished/Small4.TXT", "Last3.DAT"), ("copy", "Empty.DAT", "Last5.DAT"), ("del", "Last*.DAT"),
+          ("put", "Loop1.DAT", 512, 8)]
     return s
 
 
@@ -130,7 +132,7 @@ def guest(s):
     call = {"dir": lambda a: f"DirMk({n(a)})", "put": lambda a, size, seed: f"Put({n(a)},{size},{seed})||!{size}",
             "copy": lambda a, b: f"Cp({n(a)},{n(b)})", "move": lambda a, b: f"FileMove({n(a)},{n(b)})",
             "grow": lambda a, x, y, seed: f"GrowIt({n(a)},{x},{y},{seed})", "del": lambda a: f"Del({n(a)},FALSE,FALSE,FALSE)>0",
-            "tree": lambda a: f"DelTree({n(a)})>0"}
+            "tree": lambda a: f"DelTree({n(a)})>0", "logs": lambda a, x, y: f"Logs(dl,{x},{y})"}
     return "\n  ".join(f'Say("step {i}: {" ".join(map(str, x))}",StepDone({call[x[0]](*x[1:])}));' for i, x in enumerate(s))
 
 
@@ -148,6 +150,8 @@ def states(s):
             now[more[0]] = now[a]
         elif what == "grow":
             now[a] = (more[1], more[2])
+        elif what == "logs":
+            now.update({f"Log{i}.DAT": (more[1], 20 + i) for i in range(8)})
         elif what == "move":
             for name in [x for x in now if x == a or x.startswith(a + "/")]:
                 now[more[0] + name[len(a):]] = now.pop(name)

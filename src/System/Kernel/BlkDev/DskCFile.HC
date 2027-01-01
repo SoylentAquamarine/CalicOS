@@ -179,7 +179,7 @@ U0 FClose(CFile *f)
       try {
         if (f->flags & FF_BUF_DIRTY)
           ClusBlkWriteLater(f->dv,f->clus_buf,f->clus,f->dv->spc);
-        DrvFlush(f->dv);
+        if (!(f->flags & FF_LATER)) DrvFlush(f->dv);
       } catch {
         if (f) {
           drop=f;
@@ -194,7 +194,9 @@ U0 FClose(CFile *f)
 	try {
 	  if (!(f->flags & FF_USE_OLD_DATETIME))
 	    f->de.datetime=Now;
-          if (!DirNew(dirc->dv,Fs->cur_dir,&f->de,ToBool(f->flags & FF_NEW_FILE)) &&
+          if (f->flags & FF_LATER && dirc->dv->fs_type==FSt_FAT32)
+            failed=!FAT32DirNew(dirc->dv,Fs->cur_dir,&f->de,ToBool(f->flags & FF_NEW_FILE),FALSE,TRUE);
+          else if (!DirNew(dirc->dv,Fs->cur_dir,&f->de,ToBool(f->flags & FF_NEW_FILE)) &&
               dirc->dv->fs_type==FSt_FAT32)
             failed=TRUE;
 	} catch {
@@ -475,4 +477,46 @@ Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
     }
   }
   return FWriteBlocks(f,buf,blk,cnt);
+}
+
+I64 FCloseAll(CFile **a,I64 n)
+{//Close n files that were written for little more than the price of one: the data of all, a flush, the new
+//sizes of all, a flush. (Each FClose needs two.) Returns how many aren't safe on the disk. Their places in a
+//are INVALID_PTR then, the others NULL.
+  I64 i,step,bad=0;
+  CDrv **dv=CAlloc(n*sizeof(CDrv *));
+  CFile *f;
+  Bool ok;
+  for (i=0;i<n;i++)
+    if (a[i]) dv[i]=a[i]->dv;
+  for (step=0;step<4;step++)
+    for (i=0;i<n;i++)
+      if (dv[i]) {
+	f=a[i];
+	ok=FALSE;
+	try {
+	  if (!step) {
+	    if (f->flags&FF_BUF_DIRTY) ClusBlkWriteLater(f->dv,f->clus_buf,f->clus,f->dv->spc);
+	    f->flags=f->flags&~FF_BUF_DIRTY|FF_LATER;
+	  } else if (step==2) {
+	    a[i]=NULL;	//FClose frees it, also when it fails
+	    FClose(f);
+	  } else
+	    DrvFlush(dv[i]);
+	  ok=TRUE;
+	} catch
+	  Fs->catch_except=TRUE;
+	if (!ok) {
+	  dv[i]=NULL;
+	  bad++;
+	  a[i]=INVALID_PTR;
+	  if (step<2)
+	    try
+	      FDiscard(f);
+	    catch
+	      Fs->catch_except=TRUE;
+	}
+      }
+  Free(dv);
+  return bad;
 }

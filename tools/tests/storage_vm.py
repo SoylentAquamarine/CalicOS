@@ -91,6 +91,32 @@ U8 *N(U8 let,U8 *rest)
 }
 '''
 
+LOGS = r'''
+Bool Logs(U8 l,I64 from,I64 to)
+{//Eight files grow from "from" bytes to "to" bytes, closed together as the log does it, if this system can
+  CHashExport *e=HashFind("FCloseAll",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 (*all)(CFile **a,I64 n);
+  CFile *f[8];
+  U8 *b,n[STR_LEN];
+  I64 i;
+  Bool ok=TRUE;
+  for (i=0;i<8;i++) {
+    b=Pat(to,20+i);
+    StrPrint(n,"%c:/Log%d.DAT",l,i);
+    f[i]=FOpen(n,"w+");
+    if (!f[i] || !FBlkWrite(f[i],b+from/512*512,from/512,(to+511)/512-from/512)) ok=FALSE;
+    if (f[i]) f[i]->de.size=to;
+    Free(b);
+  }
+  if (e) {
+    all=e->val;
+    if ((*all)(f,8)) ok=FALSE;
+  } else
+    for (i=0;i<8;i++) FClose(f[i]);
+  return ok;
+}
+'''
+
 FILES = COMMON + r'''
 U0 Both(U8 l,U8 *fs)
 {//The same on FAT32 and RedSea

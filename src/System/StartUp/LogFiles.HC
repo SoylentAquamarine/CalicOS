@@ -179,8 +179,8 @@ U0 LwDiscard(CFile *f)
 }
 
 CFile *LwAppend(U8 *name,U8 *src,I64 n)
-{//Add n bytes at the end of a file: only the last piece of it is written. They count when FClose
-//writes the file's new size. That comes later, for all files together: see LwWrite. NULL: no
+{//Add n bytes at the end of a file: only the last piece of it is written. They count when the
+//file's new size is written. That comes later, for all files together: LwCloseAll. NULL: no
   CFile *f=NULL;
   U8 *m=NULL;
   I64 size,b,k;
@@ -499,7 +499,7 @@ Bool LwGather(I64 now_us,CDate now)
 }
 
 Bool LwPut(I64 i,CDate now)
-{//One file's lines to the disk. LwClose makes them count
+{//One file's lines to the disk. LwCloseAll makes them count
   CLogFile *f=&lw_file[i];
   U8 name[80];
   CDirEntry de;
@@ -524,20 +524,36 @@ Bool LwPut(I64 i,CDate now)
   return TRUE;
 }
 
-Bool LwClose(I64 i)
-{//The file's new size. The first FClose has the disk put down the lines of all files for good
-  CLogFile *f=&lw_file[i];
-  CFile *c=f->open;
-  I64 size;
-  if (!c) return TRUE;
-  f->open=NULL;		//FClose frees it, also when it fails
-  size=c->de.size;
-  f->size=-1;		//If it fails: look again
-  FClose(c);
-  f->size=size;
-  f->len=f->lines=0;
-  lw_writes++;
-  return TRUE;
+Bool LwCloseAll()
+{//The new sizes of all files that got lines. The kernel does that for all together: each FClose would have
+//the disk put down everything for good twice, and on a USB stick that is what takes time.
+  I64 (*close)(CFile **a,I64 n);
+  I64 i,size[LW_FILES];
+  CFile *c[LW_FILES];
+  CLogFile *f;
+  Bool ok=TRUE;
+  for (i=0;i<LW_FILES;i++) {
+    f=&lw_file[i];
+    c[i]=f->open;
+    f->open=NULL;	//It is freed, also when it fails
+    if (c[i]) {
+      size[i]=c[i]->de.size;
+      f->size=-1;	//If it fails: look again
+    } else
+      size[i]=-1;
+  }
+  close=LwExport("FCloseAll");
+  (*close)(c,LW_FILES);
+  for (i=0;i<LW_FILES;i++)
+    if (c[i])
+      ok=FALSE;
+    else if (size[i]>=0) {
+      f=&lw_file[i];
+      f->size=size[i];
+      f->len=f->lines=0;
+      lw_writes++;
+    }
+  return ok;
 }
 
 Bool LwWrite()
@@ -559,14 +575,7 @@ Bool LwWrite()
 	ok=FALSE;
       }
     }
-    for (i=0;i<LW_FILES;i++) {//Also after an error: what is open must be closed
-      try
-	LwClose(i);
-      catch {
-	Fs->catch_except=TRUE;
-	ok=FALSE;
-      }
-    }
+    if (!LwCloseAll) ok=FALSE;	//Also after an error: what is open must be closed
     log_writer=NULL;
   }
   if (!ok) {

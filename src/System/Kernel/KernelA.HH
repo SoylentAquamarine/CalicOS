@@ -2809,6 +2809,7 @@ public class CDirContext
 #define FF_NEEDS_WRITE		8
 #define FF_CONTIGUOUS		16
 #define FF_USE_OLD_DATETIME	32
+#define FF_LATER		64	//Its data are on the disk, and the caller flushes its size: FCloseAll
 
 public class CFile //See $LK,"::/Programs/Examples/Dsk/DataBase.HC"$.
 {
