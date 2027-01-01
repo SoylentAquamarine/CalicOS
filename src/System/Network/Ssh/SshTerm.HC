@@ -41,6 +41,7 @@ class CVtPen
   I64	x,y,fg,bg;		//Colours: -1 is the standard one
   Bool	bold,dim,inv,under,origin,line[2];
   I64	set;			//Which of the two letter sets
+  Bool	wrap;			//Only in what is kept: CVt.wrap
 };
 
 class CVt
@@ -515,12 +516,14 @@ U0 VtScreen(CVt *v,I64 alt,Bool clear)
 U0 VtSave(CVt *v)
 {
   MemCpy(&v->kept[v->alt],&v->pen,sizeof(CVtPen));
+  v->kept[v->alt].wrap=v->wrap;
 }
 
 U0 VtRestore(CVt *v)
 {
   MemCpy(&v->pen,&v->kept[v->alt],sizeof(CVtPen));
   VtGo(v,v->pen.x,v->pen.y);	//The screen may be smaller now
+  v->wrap=v->pen.wrap && v->pen.x==v->cols-1;
   VtAttr(v);
 }
 
