@@ -19,7 +19,7 @@
 #include "C:/Home/DrawTime"
 
 asm {
-SC_PAT_SET::	//I64 new value: for the core it runs on. Not called where there is no PAT
+_SC_PAT_SET::	//I64 new value: for the core it runs on. Not called where there is no PAT
 	PUSH	RBP
 	MOV	RBP,RSP
 	PUSH	RSI
@@ -55,7 +55,7 @@ SC_PAT_SET::	//I64 new value: for the core it runs on. Not called where there is
 	POP	RSI
 	POP	RBP
 	RET1	8
-SC_COPY16::	//U8 *dst,U8 *src,I64 n: n bytes, a multiple of 16; dst too
+_SC_COPY16::	//U8 *dst,U8 *src,I64 n: n bytes, a multiple of 16; dst too
 	PUSH	RBP
 	MOV	RBP,RSP
 	PUSH	RSI
@@ -83,18 +83,18 @@ SC_COPY16::	//U8 *dst,U8 *src,I64 n: n bytes, a multiple of 16; dst too
 	POP	RSI
 	POP	RBP
 	RET1	24
-SC_CR3_AGAIN::		//All addresses are looked up anew
+_SC_CR3_AGAIN::		//All addresses are looked up anew
 	DU8	0x0F,0x20,0xD8;
 	DU8	0x0F,0x22,0xD8;
 	RET
-SC_SFENCE::
+_SC_SFENCE::
 	DU8	0x0F,0xAE,0xF8;
 	RET
 }
-_extern SC_PAT_SET U0 ScPatSet(I64 val);
-_extern SC_COPY16 U0 ScCopy16(U8 *dst,U8 *src,I64 n);
-_extern SC_CR3_AGAIN U0 ScCr3Again();
-_extern SC_SFENCE U0 ScSFence();
+_extern _SC_PAT_SET U0 ScPatSet(I64 val);
+_extern _SC_COPY16 U0 ScCopy16(U8 *dst,U8 *src,I64 n);
+_extern _SC_CR3_AGAIN U0 ScCr3Again();
+_extern _SC_SFENCE U0 ScSFence();
 
 #define SC_WINDOW	0x40000000	//1 GB of addresses, one entry in the third table
 #define SC_BIG		0x200000

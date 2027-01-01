@@ -11,7 +11,7 @@
 #define MSR_MTRR_BASE	0x200	//And the mask at the next number, for each range
 
 asm {
-SC_RDMSR::	//I64 number
+_SC_RDMSR::	//I64 number
 	PUSH	RBP
 	MOV	RBP,RSP
 	MOV	RCX,U64 SF_ARG1[RBP]
@@ -21,12 +21,12 @@ SC_RDMSR::	//I64 number
 	OR	RAX,RDX
 	POP	RBP
 	RET1	8
-SC_CR3::
+_SC_CR3::
 	DU8	0x0F,0x20,0xD8;	//MOV RAX,CR3
 	RET
 }
-_extern SC_RDMSR I64 ScRdMsr(I64 msr);
-_extern SC_CR3 I64 ScCr3();
+_extern _SC_RDMSR I64 ScRdMsr(I64 msr);
+_extern _SC_CR3 I64 ScCr3();
 
 Bool ScHas(I64 bit)
 {//A bit of CPUID 1, EDX: 5 RDMSR and WRMSR, 12 MTRRs, 16 PAT

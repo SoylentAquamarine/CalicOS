@@ -19,7 +19,7 @@
 asm {
 //Each: U8 *dst,U8 *src,I64 n. N in bytes, a multiple of 16. The screen is only written, never read.
 //SFENCE at the end: everything has left the processor when the time is taken.
-DT_COPY4::
+_DT_COPY4::
 	PUSH	RBP
 	MOV	RBP,RSP
 	PUSH	RSI
@@ -38,7 +38,7 @@ DT_COPY4::
 	POP	RSI
 	POP	RBP
 	RET1	24
-DT_COPY8::
+_DT_COPY8::
 	PUSH	RBP
 	MOV	RBP,RSP
 	PUSH	RSI
@@ -57,7 +57,7 @@ DT_COPY8::
 	POP	RSI
 	POP	RBP
 	RET1	24
-DT_COPY_REP::
+_DT_COPY_REP::
 	PUSH	RBP
 	MOV	RBP,RSP
 	PUSH	RSI
@@ -74,9 +74,9 @@ DT_COPY_REP::
 	POP	RBP
 	RET1	24
 }
-_extern DT_COPY4 U0 DtCopy4(U8 *dst,U8 *src,I64 n);
-_extern DT_COPY8 U0 DtCopy8(U8 *dst,U8 *src,I64 n);
-_extern DT_COPY_REP U0 DtCopyRep(U8 *dst,U8 *src,I64 n);
+_extern _DT_COPY4 U0 DtCopy4(U8 *dst,U8 *src,I64 n);
+_extern _DT_COPY8 U0 DtCopy8(U8 *dst,U8 *src,I64 n);
+_extern _DT_COPY_REP U0 DtCopyRep(U8 *dst,U8 *src,I64 n);
 
 U0 (*dt_copy16)(U8 *dst,U8 *src,I64 n)=NULL;	//Only ScrnWc.HC has one: it needs a processor register
 Bool dt_page=TRUE;	//Say how the screen's memory is mapped. ScrnWc.HC maps it itself
