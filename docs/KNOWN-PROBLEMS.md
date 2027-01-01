@@ -39,7 +39,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Seen:* 1 January, tests of build 9: `held` in `shutdown_vm.py` failed once in four runs with "disks written out: none"
 - *Cause:* ending the program that holds a disk also marks the disk as not ready, until its next read or write. The shutdown passes over a disk with that mark, and doesn't say so
 - *What it can cost:* nothing on the start-up disk: saving flushes, and the log flushes it once more at the end. On a second disk nothing comes afterwards, so its last writes may still be in the disk's own memory when the power goes
-- *Repair:* on the branch claude/shutdown2, being tested, not in build 9
+- *Repaired for build 10,* shown in QEMU. Not in build 9
 
 **109. Disks aren't found when an Intel computer runs its disk controller in RAID mode.** High: CalicOS can't be installed there.
 - *Seen:* 1 January, reading, before putting CalicOS on an HP 17-by3xxx laptop. Many laptops with Intel processors are delivered that way, often without a choice in the BIOS

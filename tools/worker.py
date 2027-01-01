@@ -42,10 +42,10 @@ OUT_MAX = 0x40000
 
 
 def own_address():
-    """This computer's address in the home network. It changes, so it is looked up; nothing is sent."""
+    """This computer's address in the home network, on its way out. It changes, so it is looked up; nothing is sent."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
-            s.connect(("10.0.0.240", 9))
+            s.connect(("192.0.2.1", 9))
             return s.getsockname()[0]
         except OSError:
             return "127.0.0.1"

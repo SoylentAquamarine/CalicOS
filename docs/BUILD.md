@@ -132,7 +132,7 @@ The HP and the MacBook fetch test jobs from the ThinkStation by themselves, run 
 `src/System/Worker/Worker.HC` (Control Panel > Test Worker, help page `TestWorker.DD`), here `tools/worker.py`.
 
 ```sh
-tools/worker.py setup hp templeos 10.0.0.240      # once for each computer: prints its ::/etc/Worker.TXT
+tools/worker.py setup hp templeos 192.0.2.20      # once for each computer: prints its ::/etc/Worker.TXT
 tools/worker.py serve                             # answers the computers, until ended
 tools/worker.py add Test.HC --limit 60 --harmless # a job: also --for hp, --kind ring3, more files for #include
 tools/worker.py list; tools/worker.py show 12     # results; 12 with its source and output in ~/.calicos-worker/jobs/12
