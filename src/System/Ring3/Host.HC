@@ -413,12 +413,6 @@ I64 R3FileLen(U8 *name,I64 size)
   return res;
 }
 
-#include "::/System/Ring3/Allow"
-#include "::/System/Ring3/Parts"
-#include "::/System/Ring3/Picked"
-extern I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE);
-#include "::/System/Ring3/Song"
-
 U0 R3IoFree(CR3Win *w)
 {
   U8 *buf=w->io_buf;
@@ -431,6 +425,12 @@ U8 *R3IoBuf(CR3Win *w,I64 size)
   R3IoFree(w);
   return w->io_buf=MAlloc(size);
 }
+
+#include "::/System/Ring3/Allow"
+#include "::/System/Ring3/Parts"
+#include "::/System/Ring3/Picked"
+extern I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE);
+#include "::/System/Ring3/Song"
 
 I64 R3TreeSize(CDirEntry *de)
 {
@@ -1419,6 +1419,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
     Free(w->files);
     Free(w->parts);
     Free(w->prog);
+    Free(w->io_buf);
     R3ProcFree(p);
     Free(w);
   }
