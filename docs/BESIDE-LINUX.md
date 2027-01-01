@@ -27,6 +27,8 @@ sudo python3 tools/install_beside_linux.py remove --disk /dev/sda --grow --yes
 
 Needed on the Linux: python3, sfdisk, partx, mkfs.fat, mtools, e2fsprogs, efibootmgr. With free room on the disk, leave `--shrink` out. An ext4 can only be made smaller while it isn't mounted, so a Linux can't shrink the partition it runs from: start another Linux from a stick for that.
 
+**Check the disk's name and size in what it says.** `sda` and `sdb` can change places from one start of Linux to the next.
+
 It refuses when Secure Boot is on, the disk has no GPT, the partition is in use or wasn't unmounted cleanly, there is too little room, or CalicOS has no driver for the disk.
 
 **If something goes wrong on the way:** the old partition table is saved first, in `/var/backups/calicos`. Put it back with `sfdisk --no-reread /dev/sda < FILE.sfdisk`. That is safe also after the ext4 was made smaller: it is then only smaller than its partition, and `resize2fs /dev/sda1` fills that again.

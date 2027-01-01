@@ -364,6 +364,8 @@ def part_again(a):
     finally:
         if update and update.poll() is None:
             update.terminate()
+    d = tool.Disk(BIG)
+    say(b"keep-boot-list" in run("mtype", "-i", d.fat(d.ours()[0]), "::/STARTUP.TXT"), "STARTUP.TXT is still there")
     order_kept(first)
     state_kept(was, "an update")
 

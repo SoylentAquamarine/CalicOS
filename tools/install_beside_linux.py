@@ -340,7 +340,10 @@ def install(a):
         need = prepare(a.source, f"{tmp}/new", tag)
         if need * 2 > size * SECTOR:
             raise No("the new partition is too small for SOURCE")
-        print(f"On {disk.path} ({tag.decode()}):")
+        what = tag.decode()
+        if not disk.file:       # disk names can change from one start of Linux to the next
+            what = " ".join(run("lsblk", "-dno", "MODEL,SIZE,SERIAL", disk.path).split()) + ", " + what
+        print(f"On {disk.path} ({what}):")
         if smaller:
             old = disk.parts[smaller[0]]["size"]
             print(f"  1. Partition {smaller[0]} (ext4) gets smaller: from {old * SECTOR / 2**30:.1f} to "
