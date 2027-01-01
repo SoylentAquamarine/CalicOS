@@ -94,8 +94,8 @@ def option(title, disk, n, path):
 def once(disk):
     """What 'efibootmgr --create-only' and '--bootnext' do."""
     d = tool.Disk(disk)
-    set_var("Boot0001", option("CalicOS", d, d.ours()[0], "\\EFI\\BOOT\\BOOTX64.EFI"))
-    set_var("BootNext", b"\1\0")
+    set_var("Boot00C0", option("CalicOS", d, d.ours()[0], "\\EFI\\BOOT\\BOOTX64.EFI"))
+    set_var("BootNext", b"\xC0\0")
 
 
 def order():
@@ -105,7 +105,7 @@ def order():
 
 
 def order_kept(was):
-    say(order() == (was[0], ["Boot0001"]), "the firmware's boot order is as it was, no entry added", order())
+    say(order() == (was[0], ["Boot00C0"]), "the firmware's boot order is as it was, no entry added", order())
 
 
 # ------------------------------------------------ the computer

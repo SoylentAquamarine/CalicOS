@@ -528,6 +528,9 @@ def compare(name, case, c, ours):
                     x, y = ({k: v[:80] for k, v in d.items() if d.get(k) != e.get(k)}
                             for d, e in ((x, y), (y, x)))
                 bad.append(f"start {n} {part}: C {x!r}, Calico C {y!r}")
+        if a.get("handoff"):
+            boot, which, info = a["handoff"]    # LDRm_LAYOUT: only ours knows Boot layout 1, since 31 December 2026
+            a = dict(a, handoff=(boot, which, info[:4] + bytes([info[4] | 64]) + info[5:]))
         if a.get("handoff") != b.get("handoff"):
             bad.append(f"start {n} handoff: C {a.get('handoff')}, Calico C {b.get('handoff')}")
         if "Halted." not in a["text"] and not a.get("handoff"):
