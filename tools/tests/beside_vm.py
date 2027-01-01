@@ -447,8 +447,9 @@ X2(0);'''
 
 
 def part_newer(a):
-    """Without the old timer, and then without the HPET too: the ticks come from the processor's own timer."""
-    for machine in ("q35,pit=off", "q35,pit=off,hpet=off"):
+    """Without the old timer, and then without the HPET too: the ticks come from the processor's own timer.
+    Then the x2APIC mode, with the old timer: its way back turns that other one off. A start does it before."""
+    for machine in ("q35,pit=off", "q35,pit=off,hpet=off", "q35"):
         newer(machine)
 
 
@@ -460,9 +461,10 @@ def newer(machine):
         got = ssh(port, 'I64 j=cnts.jiffies,t=SysTimerRead;F64 b=tS;Sleep(3000);"T %d ms, %5.2f s, %d of the old\\n",cnts.jiffies-j,tS-b,SysTimerRead-t;')
         m = re.search(r"T (\d+) ms, +([\d.]+) s, (\d+) of", got)
         say(m and 2990 <= int(m[1]) <= 3100 and 2.9 < float(m[2]) < 3.2 and 3.4e6 < int(m[3]) < 3.9e6, "its clocks are right", got)
-        got = ssh(port, X2APIC)
-        m = re.search(r"X2 was (\w+) in between (\w+) then (\w+) found 1 0 lint 10000 ticks (\d+)", got)
-        say(m and m[1] == m[3] != m[2] and 250 < int(m[4]) < 350, "out of x2APIC mode, and the timer's interrupt still comes", got)
+        if machine == "q35":
+            got = ssh(port, X2APIC)
+            m = re.search(r"X2 was (\w+) in between (\w+) then (\w+) found 1 0 lint 10000 ticks (\d+)", got)
+            say(m and m[1] == m[3] != m[2] and 250 < int(m[4]) < 350, "out of x2APIC mode, and the timer's interrupt still comes", got)
         ssh(port, 'Spawn(&Reboot,NULL,"Reboot");', 15)
         say(vm.linux(150), "the restart leads back to Linux", vm.text()[-500:])
     state_kept(was, "that start")
