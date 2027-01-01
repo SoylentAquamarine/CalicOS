@@ -6,7 +6,11 @@
 
 - **`RvAsmBuf(src,base,&words,&cnt)`** and **`RvAsmFile(src,filename,base)`**: an assembler for RISC-V (RV64)
   in the compiler, `Compiler/RiscV.HC`. It reads text and gives 32-bit instruction words or a plain memory image.
-  It is the first part of a RISC-V back end; Calico C itself can't be compiled for RISC-V yet
+  It is the first part of a RISC-V back end
+- **A code generator for RISC-V**, `Compiler/RiscVGen.HC` and `RiscVFun.HC`: written and tested, **but not in the
+  compiler yet**. Nothing in the language changes, and a user can't compile for RISC-V until the parser has its
+  switch. On RISC-V the result of `=` and of `+=` and friends is the whole value (0.14) in every case, and the
+  faults of the x86-64 back end with small variables don't exist there ([riscv/BACKEND.md](riscv/BACKEND.md))
 - x86-64 programs: nothing changes. The compiler is 7 KB larger (packed). Tests: `tools/tests/riscv_vm.py`,
   `tools/tests/test_riscv.py`
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
