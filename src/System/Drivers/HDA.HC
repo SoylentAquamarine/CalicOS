@@ -249,9 +249,18 @@ U0 HdaStop(CHwDev *)
 Bool HdaStart(CHwDev *hw)
 {
   I64 i,iss,codecs;
-  hda_mmio=dev.uncached_alias+(hw->bar[0]&0xFFFFFFF0);
+  i=hw->bar[0]&0xFFFFFFF0;
   if ((hw->bar[0]&6)==4)
-    hda_mmio+=hw->bar[1]<<32;		//64-bit range
+    i|=hw->bar[1]<<32;			//64-bit range. Above 4 GB on newer Intel computers
+  if (i!=hda_phys) {			//Each mapping takes its room for good
+    hda_mmio=MmioMap(i,0x4000);
+    hda_phys=i;
+  }
+  if (!hda_mmio) {
+    StrCpy(hda_diag,"its registers can't be mapped");
+    hda_phys=0;
+    return FALSE;
+  }
   PCIWriteU16(hw->bus,hw->dev,hw->fun,4,PCIReadU16(hw->bus,hw->dev,hw->fun,4)|6);
   HdaStop(hw);
   hda_sd=NULL;
