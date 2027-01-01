@@ -1,4 +1,4 @@
-#needs folder "C:/Documents" "a song that asks"
+#needs read "~/Music" "a song that asks"
 #needs network "a song that asks"
 #exe {FileWrite("C:/Home/EXE.TXT","x",1);};
 CR3File f;

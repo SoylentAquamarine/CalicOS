@@ -150,7 +150,7 @@ U0 JbHead()
 	" $$GREEN$$<ENTER>$$BLACK$$ plays a song, $$GREEN$$<DEL>$$BLACK$$ deletes it, '$$GREEN$$0$$BLACK$$'-'$$GREEN$$9$$BLACK$$' rate it.\n"
 	" '$$GREEN$$a$$BLACK$$' plays all of them, each twice.\n";
   if (jb_load)
-    " $$GREEN$$<ESC>$$BLACK$$ loads it into Calico Music. Pictures and other extras of a song are lost there.\n"
+    " $$GREEN$$<ESC>$$BLACK$$ loads it into the editor, without pictures and other extras.\n"
 	" $$GREEN$$<SHIFT-ESC>$$BLACK$$ goes back with the one you played last, or without one.\n";
 }
 

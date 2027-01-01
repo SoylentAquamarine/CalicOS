@@ -437,6 +437,7 @@ U0 CalicoMusic()
 	"}"
 	);
 
+  WinTitle("Calico Music");
   AutoComplete;
   WinBorder(ON);	//The standard frame, with the program's menus
   WinMax;

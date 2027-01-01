@@ -78,7 +78,7 @@ I64 R3Song(CR3Proc *p,I64 what,I64 user)
   CR3Picked io;
   U8 *buf,*name,*st;
   CTask *task;
-  Bool ok;
+  Bool ok,front=Fs==sys_focus_task;
   switch (what) {
     case R3G_RUNS: return R3SongRuns(w);
     case R3G_STOP:
@@ -114,6 +114,7 @@ I64 R3Song(CR3Proc *p,I64 what,I64 user)
 	WinHorz(task->win_left,task->win_left+50,task);
 	WinVert(2,2+8,task);
 	task->win_inhibit=WIG_NO_FOCUS_TASK_DFT;
+	if (front) WinFocus(Fs);	//A new window comes to the front, and the keys are for the program
 	TaskExe(task,NULL,"R3SongRun;",1<<JOBf_EXIT_ON_COMPLETE|1<<JOBf_FREE_ON_COMPLETE);
 	if (DocPut(task)) DocPut(task)->max_entries=100;
       } else

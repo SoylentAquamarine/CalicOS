@@ -75,7 +75,7 @@ Sleep(1000);
 SongTask(&n);
 Put("dead",MStrPrint("%d %d %d",n,Left,(sys_code_bp->used_u8s-used)/1024));
 Put("tone",MStrPrint("%d",scrncast.ona));
-pt=User("R3App(\"::/Programs/CalicoMusic/Run.HC\");\n");
+pt=User("R3App(\"::/Programs/CalicoMusic/Run.HC\");Exit;\n");
 Sleep(5000);
 Put("music",MStrPrint("%X",pt));
 while (TaskValidate(pt)) Sleep(100);
@@ -84,9 +84,9 @@ SongTask(&n);
 Put("END",MStrPrint("%d %d",n,Left));
 ;
 '''
-# H, G, H, J are recorded, played, saved as Tmp.HC. The JukeBox: play the first, delete the second, rate the third
+# H, G, H, J are recorded, played, saved as Tmp.HC. The JukeBox (Tmp, child, zdel, zrate): play the first, delete the third, rate the last
 KEYS = ("@start", "z", "hold h", "hold g", "hold h", "hold j", "z", "@notes", "ctrl-left", "x", "=3", "@played", "1", "4",
-        "ctrl-a", "=2", "@save", "esc", "=2", "@saved", "ctrl-o", "=2", "@juke", "ret", "=3", "@song", "right", "delete", "=1", "9", "=1", "@rated",
+        "ctrl-a", "=2", "@save", "esc", "=2", "@saved", "ctrl-o", "=2", "@juke", "ret", "=3", "@song", "right", "right", "delete", "=1", "9", "=1", "@rated",
         "shift-esc", "=1", "@back")
 
 
@@ -183,7 +183,7 @@ def main():
             press([f"@test{n}"])
         if wait(20, lambda: out("music")):
             press(KEYS)
-            press(["ctrl-o", "=1", "@juke2", "esc", "=2", "@loaded", "ctrl-a", "=2"])
+            press(["ctrl-o", "=1", "@juke2", "right", "esc", "=2", "@loaded", "ctrl-a", "=2"])
             press(["@save2", "esc", "=2", "@end", "shift-esc"])
         wait(20, lambda: out("END"))
         press(["@last"])
