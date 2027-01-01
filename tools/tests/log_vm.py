@@ -1512,20 +1512,22 @@ U0 FaStop()
   FaSay(h->mark!=LOG_CRASH_MARK,"with everything written it is cleared");
   *level=0;
 }
-Bool fa_no=FALSE;
+Bool fa_no=FALSE,fa_throw=FALSE;
 I64 fa_asked=0;
 Bool FaNo(CBlkDev *bd,Bool eject)
 {//Instead of DiskSync: the disk can't flush, and its driver says so, as DskAhci.HC does
   no_warn bd,eject;
   fa_asked++;
   if (fa_no) LogPut(LP_SATA,LL_ERROR,"made up flush error %d",fa_asked);
+  if (fa_throw) throw('NvIO');
   return !fa_no;
 }
 U0 FaNo2(CDrv *dv)
-{//The same for a system in which the log calls DrvFlush
+{//The same for a system in which the log calls DrvFlush. That one can only throw
   no_warn dv;
   fa_asked++;
   if (fa_no) LogPut(LP_SATA,LL_ERROR,"made up flush error %d",fa_asked);
+  if (fa_no || fa_throw) throw('NvIO');
 }
 U0 FaName(U8 *name,U8 *val)
 {//LogFiles.HC looks the name up each time. The newest one is found
@@ -1537,6 +1539,7 @@ U0 FaName(U8 *name,U8 *val)
 }
 U0 FaFlush()
 {
+  CLogCrash *h=FaRec;
   I64 w;
   FaName("DiskSync",&FaNo);
   FaName("DrvFlush",&FaNo2);
@@ -1547,7 +1550,18 @@ U0 FaFlush()
   LogPut(LP_START,LL_ERROR,"one error");
   Sleep(8000);
   FaSay(fa_asked==1 && lw_writes-w<=2,"one error, and the disk can't flush: asked %d times, %d writes",fa_asked,lw_writes-w);
+//The same at a stop: then nobody knows what the disk kept, so the crash record must stay
+  FaCrash;
+  LogStop;
+  FaSay(h->mark==LOG_CRASH_MARK,"the last flush of a stop says no: the crash record stays");
   fa_no=FALSE;
+  fa_throw=TRUE;
+  FaCrash;
+  LogStop;
+  FaSay(h->mark==LOG_CRASH_MARK,"the last flush of a stop throws: the crash record stays");
+  fa_throw=FALSE;
+  LogStop;
+  FaSay(h->mark!=LOG_CRASH_MARK,"the flush works: it is cleared");
 }
 U0 FaPart(U0 (*part)(),U8 *name)
 {//What there is so far goes to PART.TXT: if a part hangs, it is seen which
