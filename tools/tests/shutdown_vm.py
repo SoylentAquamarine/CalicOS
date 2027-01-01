@@ -16,6 +16,13 @@ ssh:      Spawn(&Reboot,..) over SSH restarts without a wait; a logged-in sessio
 program:  a task calls Reboot, as the updater's test does: the same path, without a wait.
 updater:  the line the updater restarts with, in a task.
 keys:     Ctrl-Alt-Del asks first; pressed twice it resets at once as before.
+hold:     Ctrl-Alt-Del held down so that it repeats: the box, never the reset.
+both:     a program's Reboot and one Ctrl-Alt-Del while the box is open, then Cancel: nothing restarts.
+child:    a window that closes when asked, and the task it started is in the middle of a file.
+background: a writer without a window that nobody ends.
+kill:     a task ended in the middle of a file on an ordinary day: the kernel's count, and the disk.
+held:     unsaved text, and the program that asks for the restart holds the disk.
+tabs:     unsaved text in a tab that doesn't show.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
 settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
 blank:    the screen goes dark after a minute without input and comes back with a key.
@@ -338,26 +345,311 @@ def write(image, name="write"):
         else:
             print(f"    off {time.time()-t:.1f} s after Yes")
         vm.stop()
-        names = vm.names("Home/W")
-        whole = 0
-        for n in names:
-            data = vm.read("Home/W/" + n)
-            if len(data) != FILE_SIZE:
-                bad.append(f"{n} has {len(data)} bytes, not {FILE_SIZE}")
-                continue
-            number = int.from_bytes(data[4:8], "little")
-            ok = all(int.from_bytes(data[j*8:j*8+8], "little") == (number << 32) + j
-                     for j in list(range(0, FILE_SIZE//8, 997)) + [FILE_SIZE//8 - 1]) and \
-                data == b"".join(((number << 32) + j).to_bytes(8, "little") for j in range(FILE_SIZE//8))
-            if ok:
-                whole += 1
-            else:
-                bad.append(f"{n} isn't the text of one write")
-        print(f"    {len(names)} files, {whole} whole")
-        if len(names) < 3:
-            bad.append(f"only {len(names)} files were written: no test")
+        whole_files(vm, bad)
         clean_disk(vm, bad)
         lines(vm, r"warning start ShutDown Shutdown: ended without its answer", r"Clean stop", bad=bad)
+    finally:
+        vm.done()
+    return bad
+
+
+def whole_files(vm, bad):
+    """Every file the writer left is the text of one write, from its first byte to its last."""
+    names = vm.names("Home/W")
+    whole = 0
+    for n in names:
+        data = vm.read("Home/W/" + n)
+        if len(data) != FILE_SIZE:
+            bad.append(f"{n} has {len(data)} bytes, not {FILE_SIZE}")
+            continue
+        number = int.from_bytes(data[4:8], "little")
+        if data == b"".join(((number << 32) + j).to_bytes(8, "little") for j in range(FILE_SIZE//8)):
+            whole += 1
+        else:
+            bad.append(f"{n} isn't the text of one write")
+    print(f"    {len(names)} files, {whole} whole")
+    if len(names) < 3:
+        bad.append(f"only {len(names)} files were written: no test")
+
+
+# A writer that isn't the window's own task. Its code and memory are Adam's, so that they stay when the window
+# that started it closes. %s: how it is started
+WRITER = WRITE.replace("WrGo;\n", "CTask *wr_task=NULL;\n").replace("MAlloc(", "AMAlloc(").replace(
+    '  while (!desktop_drawn) Sleep(100);\n  Sleep(2500);\n  FileWrite("::/Home/UP.TXT","x",1);\n', "")
+AROUND = r"""
+DirMk("::/Home/W");
+while (!desktop_drawn) Sleep(100);
+Sleep(2500);
+Adam("#include \"::/Home/WR\";");
+%s
+Sleep(1500);
+FileWrite("::/Home/UP.TXT","x",1);
+"""
+COUNT = r"""
+U0 Count(I64)
+{//What the kernel counts: file writes going on, and writes that were cut
+  CHashExport *e1=HashFind("fs_writes",adam_task->hash_table,HTT_EXPORT_SYS_SYM),
+	*e2=HashFind("fs_cut",adam_task->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 *w=NULL,*c=NULL,cut=-1;
+  U8 *st;
+  if (e1) w=e1->val;
+  if (e2) c=e2->val;
+  Sleep(4000);
+  Kill(wr_task,FALSE);
+  Sleep(7000);	//The kernel lets a task finish its file, 5 s at most
+  if (c) cut=*c;
+  if (w) st=MStrPrint("writes %d cut %d alive %d\n",*w,cut,TaskValidate(wr_task));
+  else st=MStrPrint("no counter\n");
+  FileWrite("::/Home/COUNT.TXT",st,StrLen(st));
+}
+"""
+
+
+def writer(image, name, start, code="", keys=None, check=None, forced=None):
+    """Shut down with a writer that is no window, and look at its files and the disk."""
+    vm, bad = VM(image, name, AROUND % start, files=[("Home/WR.HC", (WRITER + code).encode())]), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        if check:
+            check(vm, bad)
+        menu(vm)
+        t = time.time()
+        if keys:
+            vm.wait(.7)
+            vm.press(*keys)
+        took = vm.off_within(40)
+        if took is None:
+            bad.append("the machine is still on 40 s after Yes: switched off from outside, as a person would")
+        else:
+            print(f"    off {time.time()-t:.1f} s after Yes")
+        vm.stop()
+        whole_files(vm, bad)
+        clean_disk(vm, bad)
+        text = lines(vm, r"Shutdown steps: .*disks written out: .*C", r"Clean stop", bad=bad)
+        if forced is False and "ended without its answer" in text:
+            bad.append("the window was ended although it closes by itself")
+    finally:
+        vm.done()
+    return bad
+
+
+def child(image):
+    """The window closes when it is asked, and its end ends the task it started: that one is in the middle of a
+    file. (The hidden terminal is the window. The writer is its child.)"""
+    return writer(image, "child", 'wr_task=Spawn(&WrGo,NULL,"WrChild",,Fs);', keys=["ret"], forced=False)
+
+
+def background(image):
+    """A task without a window, started by nobody who ends: it writes on while the disks are written out."""
+    return writer(image, "background", 'wr_task=Spawn(&WrGo,NULL,"WrBack");', keys=["ret"])
+
+
+def kill(image):
+    """A task is ended in the middle of a file, as Kill or a closed window does it any day. The count of writes
+    going on must be 0 afterwards, and the disk whole."""
+    def check(vm, bad):
+        vm.wait(12)
+        said = vm.text("Home/COUNT.TXT").strip()
+        print("    after Kill in the middle of a file:", said or "nothing written")
+        if not said.startswith("writes 0 cut 0 alive 0"):
+            bad.append("after the Kill the kernel's count isn't 'writes 0 cut 0 alive 0': " + (said or "nothing"))
+    return writer(image, "kill", 'wr_task=Spawn(&WrGo,NULL,"WrBack");\nSpawn(&Count,NULL,"Count");',
+                  COUNT, keys=["ret"], check=check)
+
+
+HELD = r"""
+U0 Holder(I64)
+{//A program that has disk C for itself and asks for a restart: it never gives the disk back
+  while (!desktop_drawn) Sleep(100);
+  Sleep(30000);
+  BlkDevLock(Let2BlkDev('C'));
+  Reboot;
+}
+Spawn(&Holder,NULL,"Holder");
+"""
+
+
+def held(image):
+    """Text that isn't saved, and the program that asks for the restart holds the disk the text's file is on."""
+    vm, bad = VM(image, "held", UP + HELD), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.press("ctrl-alt-t")
+        vm.wait(4)
+        vm.type('Ed("Note.TXT");\n')
+        vm.wait(3)
+        vm.type("unsaved words")
+        save_png(vm.picture("editor"))
+        t = time.time()
+        if not vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 110):
+            bad.append("no restart within 110 s: the shutdown waits for the disk its asker holds")
+            save_png(vm.picture("stuck"))
+            return bad
+        print(f"    start 2 is in the log {time.time()-t:.0f} s after the text was typed (the program asks 30 s after the desktop)")
+        lines(vm, r" 1 \S+ \d+ note start ShutDown Restart asked for by a program \(task Holder\), wait 0 s",
+              r" 1 \S+ \d+ warning start ShutDown Shutdown: unsaved text in 1 windows",
+              r" 1 \S+ \d+ \S+ start ShutDown Shutdown steps: .*disks written out: .*C", r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad)
+        next_start(vm, 2, bad)
+    finally:
+        vm.done()
+    return bad
+
+
+def tabs(image):
+    """A development window with two files. Text is typed in one, and then the other tab is shown."""
+    files = [("etc/Develop.TXT", b"C:/Home/TabA.HC\nC:/Home/TabB.HC\n*no file list\n"),
+             ("Home/TabA.HC", b"//A\n"), ("Home/TabB.HC", b"//B\n")]
+    vm, bad = VM(image, "tabs", files=files), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.press("ctrl-alt-t")
+        vm.wait(4)
+        vm.type("Develop;\n")
+        vm.wait(8)
+        save_png(vm.picture("develop"))
+        vm.type("unsaved")
+        vm.wait(1)
+        save_png(vm.picture("typed"))
+        vm.press("ctrl-tab")
+        vm.wait(2)
+        save_png(vm.picture("other-tab"))
+        menu(vm)
+        vm.wait(2)
+        pic = vm.picture("box")
+        save_png(pic)
+        share = dark(pic)
+        if not .25 < share < .7:
+            bad.append(f"no box on a dimmed screen ({share:.0%} black)")
+        vm.wait(9)
+        if not vm.alive():
+            return bad + ["it went off without a word about the unsaved text in the tab that didn't show"]
+        if not .25 < dark(vm.picture("box-later")) < .7:
+            bad.append("the box didn't wait for an answer")
+        vm.press("tab", "ret")       # "Shut down anyway"
+        if vm.off_within(25) is None:
+            bad.append("'Shut down anyway' didn't switch off within 25 s")
+        vm.stop()
+        kept = [n for n in vm.names("etc/Develop") if n.upper().endswith(".TXT")]
+        print(f"    kept aside for the next start: {len(kept)} files")
+        if len(kept) != 1 or b"unsaved" not in vm.read("etc/Develop/" + kept[0]):
+            bad.append("the text of the tab that didn't show wasn't kept aside")
+        lines(vm, r"Shutdown: going on with unsaved text in 1 windows", r"Clean stop", bad=bad)
+        clean_disk(vm, bad)
+    finally:
+        vm.done()
+    return bad
+
+
+HOLD = r"""
+U0 HoldKeys(I64)
+{//Ctrl-Alt-Delete held down for two seconds, as the keyboard's interrupt brings it: Delete comes
+//again ten times a second, and is let go only at the end
+  CHashExport *e=HashFind("KbdBuildSC",adam_task->hash_table,HTT_EXPORT_SYS_SYM);
+  U0 (*kb)(U8 raw,Bool in_irq,U8 *last,I64 *sc);
+  U8 last=0;
+  I64 sc=0,i;
+  if (!e) return;
+  kb=e->val;
+  Sleep(8000);
+  (*kb)(0x1D,TRUE,&last,&sc);
+  (*kb)(0x38,TRUE,&last,&sc);
+  for (i=0;i<20;i++) {
+    (*kb)(0xE0,TRUE,&last,&sc);
+    (*kb)(0x53,TRUE,&last,&sc);
+    Sleep(100);
+  }
+  (*kb)(0xE0,TRUE,&last,&sc);
+  (*kb)(0xD3,TRUE,&last,&sc);
+  (*kb)(0xB8,TRUE,&last,&sc);
+  (*kb)(0x9D,TRUE,&last,&sc);
+  FileWrite("::/Home/KEYS.TXT","x",1);
+}
+Spawn(&HoldKeys,NULL,"HoldKeys");
+"""
+
+
+def hold(image):
+    """Ctrl-Alt-Delete held down: the box, and never the reset. The keys are fed to the kernel from inside,
+    because QEMU's monitor can't hold a key so that it repeats."""
+    vm, bad = VM(image, "hold", UP + HOLD, files=[("etc/Settings.TXT", b"shut_secs=25\n")]), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        if not vm.wait(25, lambda: .25 < dark(vm.picture("box")) < .7):
+            bad.append("no box after Ctrl-Alt-Delete")
+        vm.wait(5)                   # The keys are let go by now
+        if not vm.text("Home/KEYS.TXT") or re.search(r"Start 2:", vm.log()):
+            bad.append("holding Ctrl-Alt-Delete reset the computer")
+            return bad
+        if not .25 < dark(vm.picture("box-held")) < .7:
+            bad.append("the box is gone while nobody cancelled")
+        vm.press("esc")
+        vm.wait_log(r"Restart cancelled at the desktop", 45)
+        vm.wait(4)
+        text = vm.log()
+        if "Restart cancelled at the desktop" not in text or re.search(r"Start 2:", text) or not vm.alive():
+            bad.append("Esc after the keys were let go didn't cancel")
+        if dark(vm.picture("after")) > .25:
+            bad.append("a box is there again after the cancel")
+    finally:
+        vm.done()
+    return bad
+
+
+BOTH = r"""
+U0 Other(I64)
+{//A program that asks for a restart while a person looks at the box
+  while (!sd_busy) Sleep(100);
+  Sleep(1500);
+  FileWrite("::/Home/OTHER.TXT","x",1);
+  Reboot;
+  FileWrite("::/Home/BACK.TXT","x",1);
+}
+Spawn(&Other,NULL,"Other");
+"""
+
+
+def both(image):
+    """The box is open, a program calls Reboot, Ctrl-Alt-Del is pressed once, and then the person cancels:
+    nothing may restart."""
+    vm, bad = VM(image, "both", UP + BOTH, files=[("etc/Settings.TXT", b"shut_secs=25\n")]), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        menu(vm, 1)
+        vm.wait(4)
+        vm.press("ctrl-alt-delete")
+        vm.wait(1.5)
+        if not vm.alive() or not .25 < dark(vm.picture("box")) < .7:
+            return bad + ["the box isn't there any more after Reboot in a program and one Ctrl-Alt-Del"]
+        vm.press("esc")
+        vm.wait(12)
+        text = vm.log()
+        share = dark(vm.picture("after"))
+        print(f"    12 s after Esc: {'on' if vm.alive() else 'off'}, {share:.0%} black, the program's Reboot "
+              f"{'came back' if vm.text('Home/BACK.TXT') else 'did not come back'}")
+        if not vm.text("Home/OTHER.TXT"):
+            bad.append("the program didn't call Reboot: no test")
+        if re.search(r"Start 2:", text) or not vm.alive() or "Shutdown begins" in text:
+            bad.append("it restarted after the person cancelled")
+        if share > .25:
+            bad.append("a box is there again after the cancel")
+        if not vm.text("Home/BACK.TXT"):
+            bad.append("the program's Reboot didn't come back after the cancel")
+        lines(vm, r"Restart cancelled at the desktop", bad=bad)
+        # And the computer can still be restarted
+        vm.press("ctrl-alt-t")
+        vm.wait(4)
+        vm.type("Reboot;\n")
+        next_start(vm, 2, bad)
     finally:
         vm.done()
     return bad
@@ -533,8 +825,8 @@ def ssh(image):
         except subprocess.TimeoutExpired:
             session.kill()
             out = session.communicate()[0].decode("latin-1") + " (no end within 25 s)"
-        if "CalicOS is shutting down." not in out:
-            bad.append("the session wasn't told: " + repr(out[-200:]))
+        if "\nCalicOS is shutting down." not in out or "disconnect" in out:
+            bad.append("the session wasn't told in a line of its own: " + repr(out[-200:]))
         else:
             print("    the session read: CalicOS is shutting down.")
         next_start(vm, 3, bad)
@@ -764,7 +1056,8 @@ def control(image):
 
 
 PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "editor": editor, "ring3": ring3, "ssh": ssh,
-         "program": program, "updater": updater, "keys": keys, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "program": program, "updater": updater, "keys": keys,
+         "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():
