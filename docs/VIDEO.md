@@ -134,7 +134,17 @@ The HP's firmware offers 3840x2160 (set when it starts the loader), 640x480, 800
 - It is off on the command line and in safe mode (numbers 2 to 4 in the start menu), so there is a way without it that needs no picture.
 - `C:/etc/ScrnWc.TXT` remembers how it went. If a start with it brings no desktop, the next one is without, the one after tries again, and after a second failure it stays off. The word `off` in that file switches it off for good. Deleting the file starts over.
 - The log says "Screen: write combining on", or why not.
+- It goes by what the processor says (CPUID: PAT, range registers) and what the registers say about the screen's memory, never by the kind of computer. Where the firmware gave the screen write combining already, nothing is changed.
 - Other device mappings (`MmioMap`) keep their page bits. Programs in ring 3 have their own page tables, and no flag there can select entry 4. A core that started later would have the old entry 4 and write uncached, but only the first core draws.
+
+Where it still falls short of "every computer":
+
+- Only for a UEFI screen. A BIOS start uses plain VGA.
+- PAT entry 4 must be as the processor starts with it, and the screen's memory must begin with a page and be no larger than 1 GB. Otherwise it stays as before.
+- It needs a disk that can be written, because a failed try has to be remembered. A system started from a CD stays slow.
+- Whether it really got faster isn't measured at the start. The times after the start are in `efi_full_s`.
+- Some early 64-bit Intel processors (Pentium 4) are said to ignore the upper four PAT entries. The screen would then stay as slow as before. Not tried.
+- Tried on two real computers, both with Intel processors. AMD and VirtualBox haven't been tried.
 
 ### The screen's own size
 
