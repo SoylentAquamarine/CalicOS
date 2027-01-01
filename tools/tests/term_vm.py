@@ -194,7 +194,7 @@ def programs(vm, say, usual):
     f = run("C:/Home/Look.HC", lambda f: "got " in f.text and f.prompt)
     flat = " ".join(f.text.split())
     say("got 0" in flat and "It looked for Data1.TXT and didn't find it." in flat and "There is one here: C:/Home/Data1.TXT" in flat
-        and "its own folder: C:/Home/Ring3/Files/Look" in flat and "What it wrote is in C:/Home/Ring3/Files/Look" in flat and not f.asks,
+        and "its own folder: C:/Home/Ring3/Files/Home-Look.HC" in flat and "What it wrote is in C:/Home/Ring3/Files/Home-Look.HC" in flat and not f.asks,
         "a file elsewhere that it can't see: where it looked, and how to go on", f)
     vm.press("shift-esc")
     vm.wait(2)
