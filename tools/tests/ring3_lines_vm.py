@@ -63,6 +63,8 @@ def main():
                 out = g.do(f'Cd("::/Home");U8 *ls{i}=FileRead("::/Home/L{i}.TXT");R3Shell(ls{i});'
                            f'R3Shell("\\"still %d\\\\n\\",6*7;\\n");', 40)
                 (folder / f"{n}.txt").write_text(out)
+                ran = g.ask('rb=MStrPrint("%d",FileFind("::/Home/RING0.TXT"));if (*rb!=\'0\') Del("::/Home/RING0.TXT");')
+                say(ran == "0", f"{n}: nothing of it ran in the compiler")
                 say("still 42" in out, f"{n}: the system goes on, and a good line runs")
             except (TimeoutError, RuntimeError, OSError) as e:
                 say(False, f"{n}: the computer stopped ({type(e).__name__})")
@@ -73,7 +75,6 @@ def main():
                     return 1
                 g.stop()
                 g = start()
-        say(g.ask('rb=MStrPrint("%d",FileFind("::/Home/RING0.TXT"));') == "0", "nothing of a line ran in the compiler")
     finally:
         g.stop()
     print(f"{bad} failed, see {folder}" if bad else "all passed")

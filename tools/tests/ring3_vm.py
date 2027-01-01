@@ -38,6 +38,8 @@ CASES = {
     "Steal3": (-99, "can't take in a binary file", "result 0"),
     "DocCmd": (-99, "a document command it can't have", "result 0"),
     "DocCmd2": (-99, "a document command it can't have", "result 0"),
+    "Names": (0, "end 4000", "BAD"),     # written below: more names than the table in Cmp once had room for
+    "RegOld": (0, "x$y z$ 7", "BAD"),      # a setting as an older build wrote it, see below
     "DocReg": (-99, "a document command it can't have", "result 0"),
     "ConstCall": (-99, "Only a constant can be here", "result 0"),
     "ConstRead": (-99, "Only a constant can be here", "result 0"),
@@ -111,7 +113,16 @@ def main():
     sv.run("mmd", "-i", c, "::/etc/ssh", ok=False)       # Files.HC tries to read it
     sv.run("mcopy", "-o", "-i", c, "-", "::/etc/ssh/UserKey.TXT", data=b"SECRET")
     for n in CASES:
-        sv.run("mcopy", "-o", "-i", c, str(ROOT / f"tools/tests/ring3/{n}.HC"), "::/Home/R3/")
+        if n != "Names":
+            sv.run("mcopy", "-o", "-i", c, str(ROOT / f"tools/tests/ring3/{n}.HC"), "::/Home/R3/")
+    for d in ("", "/Reg", "/Reg/Home-R3-RegOld.HC"):
+        sv.run("mmd", "-i", c, "::/Home/Ring3" + d, ok=False)
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/Ring3/Reg/Home-R3-RegOld.HC/Test-Old.TXT", data=b'U8 *ro="x$y z$$";I64 rn=7;\n')
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/Ring3/Toggle.DD",
+           data=b'$MU,"x",LE=FileWrite("::/Home/R3/RING0.TXT","ran",3)$\n')
+    names = "".join(f"I64 Fn{i}{'x' * 120}() {{return {i};}}\n" for i in range(4001))
+    names += f'"end %d\\n",Fn4000{"x" * 120}();\n;\n'
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/R3/Names.HC", data=names.encode())
     if "--lib" in sys.argv:
         for f in (ROOT / "src/System/Ring3").glob("*.HC"):
             sv.run("mdel", "-i", c, f"::/System/Ring3/{f.name}.Z", ok=False)
@@ -125,6 +136,7 @@ def main():
             'if (FileNameChk(StrLastOcc(r3_n1,"/")+1) && !StrICmp(r3_n1,r3_n2) && StrICmp(r3_n1,r3_n3)) FileWrite("::/Home/R3/LONG.TXT","yes",3);\n')
     run += ('CDoc *r3_doc=DocRead("~/Ring3/Files/Home-R3-Files.HC/Evil.DD");\n'
             'if (r3_doc->flags&DOCF_PLAIN_TEXT && r3_doc->head.next!=r3_doc && ProgWalled("~/Ring3/Files/X/Y.HC") && !ProgWalled("~/Y.HC")) FileWrite("::/Home/R3/PLAIN.TXT","yes",3);\n')
+    run += 'r3_doc=DocRead("~/Ring3/Toggle.DD");\nDocFlagsToggle(r3_doc,DOCF_PLAIN_TEXT);\n'      # Ctrl-T: as a document, and still nothing of it runs
     # AMD's sysret takes the privilege bits of SS from STAR. Intel's and QEMU's set them, so no program can show it here
     run += ('I64 (*r3_rd)(I64 msr)=HashFind("_R3_RDMSR",adam_task->hash_table,HTT_EXPORT_SYS_SYM)(CHashExport *)->val;\n'
             'U8 *r3_star=MStrPrint("%X",(*r3_rd)(0xC0000081)>>48);\nFileWrite("::/Home/R3/STAR.TXT",r3_star,StrLen(r3_star));\n')

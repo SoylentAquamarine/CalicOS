@@ -540,10 +540,30 @@ U0 CmpFixUpAOTAsm(CCmpCtrl *cc,CAOT *tmpaot)
   }
 }
 
+I64 CmpPatchSize(CAOT *tmpaot)
+{//At most so large is the table that Cmp writes behind the code: a source can have any number of names
+  I64 res=0x1000;
+  CAOTAbsAddr *tmpa;
+  CAOTHeapGlbl *tmphg;
+  CAOTHeapGlblRef *tmphgr;
+  CAOTImportExport *tmpie;
+  for (tmpa=tmpaot->abss;tmpa;tmpa=tmpa->next) res+=4;
+  for (tmphg=tmpaot->heap_glbls;tmphg;tmphg=tmphg->next) {
+    res+=16;
+    if (tmphg->str) res+=StrLen(tmphg->str);
+    for (tmphgr=tmphg->references;tmphgr;tmphgr=tmphgr->next) res+=4;
+  }
+  for (tmpie=tmpaot->next_ie;tmpie!=&tmpaot->next_ie;tmpie=tmpie->next) {
+    res+=8;
+    if (tmpie->str) res+=StrLen(tmpie->str);
+  }
+  return res;
+}
+
 I64 Cmp(U8 *filename,U8 *map_name=NULL,U8 *out_name=NULL,U8 mapfile_drv_let=0)
 {//AOT Compile HC or PRJ file a and output BIN file. Returns err_cnt.
   U8 *ptr,*fbuf=NULL,*fbuf2=NULL,*fbuf3=NULL,
-	*patch_table=MAlloc(0x80000);
+	*patch_table=NULL;
   CAOT *tmpaot;
   I64 i,cnt,size=0,error_cnt=0,warning_cnt=0,aot_U8s=0;
   CBinFile *bfh;
@@ -561,7 +581,7 @@ I64 Cmp(U8 *filename,U8 *map_name=NULL,U8 *out_name=NULL,U8 mapfile_drv_let=0)
   if (tmpaot=CmpBuf(fbuf2,fbuf3,&error_cnt,&warning_cnt,mapfile_drv_let)) {
     aot_U8s=tmpaot->aot_U8s;
     quiet=tmpaot->high_addr;	//A ring 3 program, compiled each time it starts
-    ptr=patch_table;
+    ptr=patch_table=MAlloc(CmpPatchSize(tmpaot));
 //See $LK,"Load",A="MN:Load"$()
     cnt=0;
     tmpa=tmpaot->abss;
