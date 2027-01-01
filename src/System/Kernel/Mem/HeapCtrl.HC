@@ -26,6 +26,7 @@ U0 HeapCtrlDel(CHeapCtrl *hc)
       MemPagTaskFree(m,hc);
       m=m1;
     }
+    hc->hc_signature=0;	//A later Free of something in it stops with "Bad Free", and doesn't write into other memory
     LBtr(&hc->locked_flags,HClf_LOCKED);
     POPFD
     Free(hc);
