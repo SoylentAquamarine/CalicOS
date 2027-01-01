@@ -288,8 +288,10 @@ def main():
         vm.line('FileWrite("C:/RAN1.TXT","yes",3);', "ans=")
         say(not vm.text("RAN1.TXT"), "it can't write where the system is")
         vm.type('FileWrite("C:/Home/Docs/Wall.DD","doc",3);\n')
-        f = vm.until(lambda f: f.asks)
-        say(f.asks, "elsewhere it asks", f)
+        wants = lambda f: f.title == "Permission" and "wants to write this file" in f.text and "C:/Home/Docs/Wall.DD" in f.text  # noqa: E731
+        f = vm.until(wants)
+        say(wants(f), "elsewhere it asks", f)
+        say(not vm.text("Home/Docs/Wall.DD"), "and nothing is written before the answer")
         vm.wait(1.5)
         vm.press("right", "ret")
         vm.until(usual)
