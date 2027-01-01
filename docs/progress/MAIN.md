@@ -25,6 +25,14 @@
 
 ## Log
 
+**1 Jan, 06:33. In main: the repairs of both reviews of the logging.**
+- *Repaired:* 17 of the 18 findings. The serious ones: a crash's own line could be refused although its record was then cleared, one blocked file stopped all others, and "stopped" was written although the last save had failed
+- *New:* `Start.TXT` can say "incomplete": the computer was stopped, but something didn't get to the disk. The next start tells it
+- *Left:* number 10 of the second review. The limit on lines per second gives a little too much back after a wait of more than a second
+- *Tests:* a full build together with the new compiler. Six parts of `log_vm`, 25 of 25 start-up checks, shell, ring 3, memory, storage. Not tried: a real disk whose save fails, two processors crashing at once
+- *Problem 96 (compiler):* 2434 tests pass. Only two functions of the system change, both for showing documents; the kernel is the same byte for byte. Its usual tests are running
+- *Waiting for this merge:* graceful shutdown and disk flushes, which change the same file
+
 **1 Jan, 05:50. In main: the compiler's repair for the result of an assignment (known problem 95).**
 - *What was wrong:* eight faults in one corner, all from TempleOS. Wrong values in `a=b=0`, bytes overwritten behind a small variable, the wrong element in `i=k+p[i]`, a crash with a large constant
 - *How it was found:* one by the program session, the others by my tests and by Codex reading the repair three times. My first version was wrong, see 04:20
