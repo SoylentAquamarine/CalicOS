@@ -95,7 +95,7 @@ class CUsbDev
   I64 up_port;
   Bool pulled;	//Its port is empty. UsbTakeAway removes it
   Bool stor_ok;	//A disk that told its size
-  I64 init_n;	//How often it was asked, see UsbStorInit
+  I64 init_n,init_round;	//How often it was asked, and when last (usb_round): see UsbStorInit
   Bool mnt;	//It has a drive we can use
   I64 mnt_n;	//How often UsbMountStor tried. USB_MNT_MAX: not again
   U32 *q_old,*t_old;	//EHCI, OHCI, UHCI: the first queue and TDs, in use for a moment only
@@ -116,6 +116,7 @@ public I64 usb_watch=USBW_XHCI|USBW_EHCI|USBW_OHCI|USBW_UHCI|USBW_HUBS;
 
 CUsbDev **usb_hub=NULL;	//Every hub. Those on xHCI are in usb_dev too
 CXhci *usb_hc=NULL;
+I64 usb_round=0;	//Counts the calls of UsbHotPlug
 CUsbDev *usb_dev=NULL,*usb_stor=NULL;
 I64 usb_hc_cnt=0,usb_dev_cnt=0,usb_lock=0,usb_lock_n=0;
 CTask *usb_lock_task=NULL; //UsbLock nests: the hot-plug task holds it while a disk it mounts reads
@@ -1118,6 +1119,7 @@ Bool UsbStorInit(CUsbDev *d)
 //UsbStorTake asks again later: some disks need seconds to start. Not when it gave no answer at all,
 //because each of those waits takes seconds, and not when the answer was clear.
   d->init_n++;
+  d->init_round=usb_round;
   if (!d->buf) {
     if (d->lhc)
       d->buf=LAlloc(65536,65536);
@@ -1896,7 +1898,6 @@ I64 UsbMount2()
 //port when its device is pulled, and only a reset enables it again.
 
 Bool usb_hot_again=FALSE;	//Something was attached: look again soon
-I64 usb_round=0;	//Counts the calls of UsbHotPlug
 
 Bool UsbUnder(CUsbDev *d,CXhci *h,CUsbLHc *lh,I64 port,CUsbDev *u,I64 up)
 {//Does d hang on port up of hub u, or behind it? u NULL: on root port "port" of h or lh.
@@ -2267,7 +2268,7 @@ U0 UsbStorTake()
   for (i=0;i<usb_dev_cnt && !next;i++) {
     d=&usb_dev[i];
     if (d->kind==USBK_STOR && d!=usb_stor && !d->gone && !d->dead && d->mnt_n<USB_MNT_MAX &&
-	  (d->stor_ok || (d->init_n<USB_INIT_MAX && UsbStorInit(d))))
+	  (d->stor_ok || (d->init_n<USB_INIT_MAX && d->init_round!=usb_round && UsbStorInit(d))))
       next=d;
   }
   if (!next || (usb_stor && !UsbStorLeave)) return;
