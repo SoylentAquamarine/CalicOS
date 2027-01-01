@@ -35,11 +35,13 @@ from pathlib import Path
 # The one without an ssh name is this one and comes first. Nothing may exist only on another computer.
 #   name, ssh name, our folder there (relative: in the home folder), places, nice, seconds before a computer
 #   that didn't answer is tried again
+# A new computer needs: an ssh name without a password, and from pacman qemu-full edk2-ovmf python python-pillow
+# python-cryptography python-numpy mtools dosfstools exfatprogs e2fsprogs rsync zstd openssh xorriso
 Host = namedtuple("Host", "name ssh root places nice retry", defaults=(None, "calicos", 2, 0, 60))
 HOSTS = [
     Host("thinkstation", places=6),
     Host("linuxbox", "linuxbox", "/data/calicos", places=3),
-    Host("asus", "asus", "calicos", places=2, nice=15, retry=300),   # Steve's own laptop: comes and goes
+    Host("asus", "asus", "calicos", places=2, nice=15, retry=25),    # Steve's own laptop: comes and goes. Seen in 30 s
 ]
 
 # Tests that can't run somewhere: (computer, test file, argument or None) -> why
