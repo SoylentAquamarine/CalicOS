@@ -269,6 +269,7 @@ CTask *SpawnQue(U0 (*fp_addr)(U8 *data),U8 *data=NULL,U8 *task_name=NULL,
   LBtr(&ctrl->flags,JOBCf_LOCKED);
   POPFD
   JobDel(tmpc);
+  if (!res) throw('OutMem',TRUE);
   return res;
 }
 
@@ -289,6 +290,7 @@ U0 Core0StartMP()
   I64 i,my_mp_cnt;
   CRAXRBCRCXRDX ee;
 
+  if (sys_boot_blk==3) return;	//Safe mode: one. UEFI starts the usual kernel for it, not one built for one
   CPUId(0x1,&ee);
   if (!Bt(&ee.rdx,9))
     return;

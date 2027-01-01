@@ -45,6 +45,9 @@ Note: This delivers messages from parent down to pop-up.
   CJob *tmpc,*tmpc1;
   if (!task) task=Fs;
   old_flags=GetRFlags;
+  if (task==Fs && Bt(&Fs->task_flags,TASKf_BREAK_TO_SHIFT_ESC) &&
+	!Bt(&Fs->task_flags,TASKf_BREAK_LOCKED) && LBtr(&Fs->task_flags,TASKf_PENDING_BREAK))
+    Break;	//Ctrl-Alt-C in a menu: a message to ourselves. See BREAK_FOCUS_USER in Sched.HC
   tmpc1=&task->srv_ctrl.next_waiting;
   while (TRUE) {
     CLI

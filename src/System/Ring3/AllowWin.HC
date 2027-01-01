@@ -116,13 +116,13 @@ U0 AlwOpen(I64)
     doc=SetMenu("Programs","What you always allowed. Choose one to take it back.\n");
     for (n=0;n<ALW_MAX && (line=AlwLine(n));n++) {
       show=AlwShow(line);
-      DocPrint(doc,"$$MU,\"%Q\",LE=%d,RE=%d$$\n",show,n+1,n+1);
+      DocPrint(doc,"$$MU,\"%$$Q\",LE=%d,RE=%d$$\n",show,n+1,n+1);
       Free(show);
       Free(line);
     }
     for (m=0;m<ALW_MAX && (line=AlwKept(m));m++) {
       show=AlwKeptShow(line);
-      DocPrint(doc,"$$MU,\"%Q\",LE=%d,RE=%d$$\n",show,1000+m,1000+m);
+      DocPrint(doc,"$$MU,\"%$$Q\",LE=%d,RE=%d$$\n",show,1000+m,1000+m);
       Free(show);
       Free(line);
     }

@@ -55,7 +55,7 @@ The third choice of the Start menu's question, "Close the desktop", is as it was
    - Then every disk is locked for good, and those that were written out empty their cache once more
 5. **The end.** A reset, or the power goes off. If the computer is still on two seconds later, the screen says "It's now safe to turn off your computer", as before. If a step was skipped it says "You can turn off your computer" and what couldn't be finished
 
-**No whole-file write is cut, on any day.** This is in the kernel, not only in the shutdown: a task that is to be ended (`Kill`, a closed window, Ctrl-Alt-X, or because the task that started it ends) first finishes the `FileWrite` it is inside. It gets 5 seconds. After that it is ended all the same, and the log has a warning with its name: "This task was ended while it wrote a file. The file may be cut". So ending a task can take up to 5 seconds longer than before.
+**No whole-file write is cut, on any day.** This is in the kernel, not only in the shutdown: a task that is to be ended (`Kill`, a closed window, Ctrl-Alt-X, or because the task that started it ends) first finishes the `FileWrite` it is inside. It gets 5 seconds. After that it is ended all the same, and the log has a warning with its name: "This task was ended while it wrote a file. The file may be cut". So ending a task can take up to 5 seconds longer than before. Ctrl-Alt-C waits as well, also when it is pressed twice, and has no limit: it takes effect when the file is whole. Ctrl-Alt-X is the way out of a write that hangs.
 
 One note in the log says what the steps did, for example `Shutdown steps: 2 programs closed, SSH stopped, disks written out: C D; 81 ms; nothing skipped`.
 

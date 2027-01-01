@@ -24,11 +24,11 @@ U0 LineRep2(CDoc *doc,CDirEntry *tmpde)
 {
   while (tmpde) {
     if (tmpde->attr&RS_ATTR_DIR) {
-      DocPrint(doc,"%8,d $$TR+C,\"%s\"$$\n$$ID,2$$",tmpde->user_data,tmpde->name);
+      DocPrint(doc,"%8,d $$TR+C,\"%$$Q\"$$\n$$ID,2$$",tmpde->user_data,tmpde->name);
       LineRep2(doc,tmpde->sub);
       DocPrint(doc,"$$ID,-2$$");
     } else
-      DocPrint(doc,"%8,d $$LK,\"%s\",A=\"FI:%s\"$$\n",
+      DocPrint(doc,"%8,d $$LK,\"%$$Q\",A=\"FI:%$$Q\"$$\n",
 	    tmpde->user_data,tmpde->name,tmpde->full_name);
     tmpde=tmpde->next;
   }
@@ -42,7 +42,7 @@ public I64 LineRep(U8 *files_find_mask="/*",U8 *fu_flags=NULL)
   ScanFlags(&fuf_flags,Define("ST_FILE_UTIL_FLAGS"),fu_flags);
   if (tmpde1=FilesFind(files_find_mask,fuf_flags)) {
     res=LineRep1(tmpde1);
-    DocPrint(doc,"%8,d $$TR+C,\"%s\"$$\n$$ID,2$$",res,files_find_mask);
+    DocPrint(doc,"%8,d $$TR+C,\"%$$Q\"$$\n$$ID,2$$",res,files_find_mask);
     LineRep2(doc,tmpde1);
     DocPrint(doc,"$$ID,-2$$");
     DirTreeDel(tmpde1);
@@ -76,13 +76,13 @@ U0 SizeRep2(CDoc *doc,CDirEntry *tmpde)
 {
   while (tmpde) {
     if (tmpde->attr&RS_ATTR_DIR) {
-      DocPrint(doc,"%10,d $$TR+C,\"%s\"$$\n$$ID,2$$",
+      DocPrint(doc,"%10,d $$TR+C,\"%$$Q\"$$\n$$ID,2$$",
 	    tmpde->user_data,tmpde->name);
       SizeRep2(doc,tmpde->sub);
       DocPrint(doc,"$$ID,-2$$");
     } else {
       DocPrint(doc,"%10,d ",tmpde->user_data);
-      DocPrint(doc,"$$LK,\"%s\",A=\"FI:%s\"$$\n",
+      DocPrint(doc,"$$LK,\"%$$Q\",A=\"FI:%$$Q\"$$\n",
 	    tmpde->name,tmpde->full_name);
     }
     tmpde=tmpde->next;
@@ -98,7 +98,7 @@ public I64 SizeRep(U8 *files_find_mask="/*",U8 *fu_flags=NULL)
   if (tmpde1=FilesFind(files_find_mask,fuf_flags&FUG_FILES_FIND)) {
     fuf_flags&=FUF_EXPAND;
     res=SizeRep1(tmpde1,&fuf_flags);
-    DocPrint(doc,"%10,d $$TR+C,\"%s\"$$\n$$ID,2$$",res,files_find_mask);
+    DocPrint(doc,"%10,d $$TR+C,\"%$$Q\"$$\n$$ID,2$$",res,files_find_mask);
     SizeRep2(doc,tmpde1);
     DocPrint(doc,"$$ID,-2$$");
     DirTreeDel(tmpde1);

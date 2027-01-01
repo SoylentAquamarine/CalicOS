@@ -40,8 +40,8 @@ public U0 Guide(U8 *page="Guide")
 {//Show a help page in its own window. ESC closes it.
   U8 *name=MStrPrint("%s/%s.DD",guide_dir,page);
   if (FileFind(name))
-    PopUpPrint("WinTallNew;WinTitle(\"Help: %s\");WinSize(17,75,10,46);"
-	  "Type(\"%s\");DocTop;View;",page,name);
+    PopUpPrint("WinTallNew;WinTitle(\"Help: %$$Q\");WinSize(17,75,10,46);"
+	  "Type(\"%$$Q\");DocTop;View;",page,name);
   else
     PopUpOk("That help page doesn't exist.");
   Free(name);

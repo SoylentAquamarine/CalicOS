@@ -88,7 +88,7 @@ I64 DVDFileCreate2(CFile *out_file,CDirEntry *tmpde,CISO1DirEntry *tmpi,
 	  "$$RED$$!!! Boot Stage 2 !!!$$FG$$\n";
 	  if (_stage2_blk) *_stage2_blk=*_cur_blk;
 	}
-	"%X:%s\n",*_cur_blk,tmpde1->full_name;
+	"%X:%Q\n",*_cur_blk,tmpde1->full_name;
       }
       FillU32Palindrome(&de->size,tmpde1->size);
       FillU16Palindrome(&de->vol_seq_num,1);
@@ -179,7 +179,7 @@ I64 DVDFileCreate2(CFile *out_file,CDirEntry *tmpde,CISO1DirEntry *tmpi,
   FillU16Palindrome(&tmpi->vol_seq_num,1);
   Date2ISO1(&tmpi->date,tmpde->datetime);
   if (write)
-    "%X:%s\n",*_cur_blk,tmpde->full_name;
+    "%X:%Q\n",*_cur_blk,tmpde->full_name;
   if (write)
     FBlkWrite(out_file,dir_blk_buf,*_cur_blk<<2,n<<2);
   *_cur_blk+=n;
@@ -210,7 +210,7 @@ I64 DVDFileCreate2(CFile *out_file,CDirEntry *tmpde,CISO1DirEntry *tmpi,
   FillU16Palindrome(&tmpi2->vol_seq_num,1);
   Date2ISO1(&tmpi2->date,tmpde->datetime);
   if (write)
-    "%X:%s\n",*_cur_blk,tmpde->full_name;
+    "%X:%Q\n",*_cur_blk,tmpde->full_name;
   if (write)
     FBlkWrite(out_file,dir_blk_buf2,*_cur_blk<<2,n<<2);
   *_cur_blk+=n;

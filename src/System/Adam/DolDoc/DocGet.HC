@@ -78,7 +78,7 @@ I64 DocPromptKey(I64 *sc)
         case 3:
           DocClear(doc);
           if (dir=DirCur) {
-            "%s",dir;
+            "%Q",dir;
             Free(dir);
           }
           ">$$PT$$";
