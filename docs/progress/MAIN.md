@@ -12,7 +12,7 @@
 
 **Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +25,14 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 12:39. In main: names of files and folders are only text (known problem 102).**
+- *Why:* a stick with a cleverly chosen folder name could run a command with full rights as soon as its folder was listed. A link to an address in a document could do it when clicked. Both come from TempleOS
+- *Better on the way:* folders with a `$` in their name open with a click, and F5 starts programs with `$` or `%` in the name
+- *Tests:* 41 checks failed before, all pass now. Six general tests on the build with the new compiler and the kernel's repairs
+- *Ring 3, second round:* a mistake on the branch stopped every program at its start. Found and repaired there, its tests start over
+- *Safe mode:* a first repair works on BIOS starts. On UEFI starts the test doesn't see the start menu yet
+- *USB removal:* a build with all of main is being tested. Two parts failed at the first try; partly it was the test
 
 **1 Jan, 12:27. In main: eight repairs in the kernel (known problem 101).**
 - *What they do:* Ctrl-Alt-C and Ctrl-Alt-X can no longer lock a disk, freeze the system or leave lost space. A file that is being saved is finished first. Starting a program without enough memory gives an error and no longer stops the system
