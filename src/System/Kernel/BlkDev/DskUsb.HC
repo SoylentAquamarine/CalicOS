@@ -1732,6 +1732,10 @@ I64 UsbMountStor(U8 l)
   bd->blk_size=BLK_SIZE;
   bd->max_blk=d->blks-1;
   bd->RAM_dsk=&UsbXfer;
+//Ours before anybody can see it. Everybody else takes the block device first and usb_lock after that. Here
+//it is the other way round, so nobody may get hold of this one until its drives are finished.
+  bd->owning_task=Fs;
+  LBts(&bd->locked_flags,BDlf_LOCKED);
   bd->bd_signature=BD_SIGNATURE_VAL;
   try {
     res=UsbMountDrvs(bd,&mbr,l);
@@ -1741,10 +1745,11 @@ I64 UsbMountStor(U8 l)
   if (UsbUsable(bd)) d->mnt=TRUE;
   else if (ok && !usb_io_err) d->mnt_n=USB_MNT_MAX;
   else if (d->mnt_n<USB_MNT_MAX) {
-    UsbForget(bd);
+    UsbForget(bd);	//The lock goes with it
     return 0;
   }
   if (res) usb_let=bd->first_drv_let;
+  BlkDevUnlock(bd);
   return res;
 }
 
