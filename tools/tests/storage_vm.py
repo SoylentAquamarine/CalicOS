@@ -1845,6 +1845,7 @@ U0 Main()
   CBlkDev *bd;
   Bool (*sync)(CBlkDev *bd);
   CHashExport *e=HashFind("ATAPISync",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  if (ISIDE) MountIDEAuto;
   for (i=0;i<100 && !x;i++) {
     for (l='D';l<='S';l++)
       if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
@@ -1861,7 +1862,8 @@ U0 Main()
     id=bd->dev_id_record;
     old=id[83];
     id[83]=0;	//An old disk: it says nothing about the flush command, and answers that there is none
-    a=RtSync(bd);
+    b=Put(N(x,"Zero.TXT"),3000,7);	//QEMU passes over a flush when nothing was written since the last good one
+    a=b && RtSync(bd);
     b=DrvIsWritable(x) && Put(N(x,"One.TXT"),3000,1);
     Say("an old disk without the command: DiskSync takes that for an answer",a);
     Say("and files can be saved",b && Is(N(x,"One.TXT"),3000,1));
@@ -1910,12 +1912,15 @@ def said(text, say, kind):
 
 def retry(image, folder, say):
     """The disk fails one flush, and the next would work"""
+    only = os.environ.get("KINDS", "").split()
     for kind, what in [(k, 0) for k in DISKS] + [("ahci", 1), ("ide", 1), ("ide", 2)]:
+        if only and kind not in only:
+            continue
         for old in folder.iterdir():
             old.unlink()
         extra, cfg = folder / "extra.raw", folder / "errors.txt"
         test_disk(extra, False)
-        raw, c = boot_disk(image, folder, RETRY.replace("WHAT", str(what)))
+        raw, c = boot_disk(image, folder, RETRY.replace("WHAT", str(what)).replace("ISIDE", str(int(kind == "ide"))))
         cfg.write_text('[inject-error]\nevent = "none"\niotype = "flush"\nerrno = "5"\nonce = "' + ("off" if what == 2 else "on") + '"\n')
         graph = {"driver": "blkdebug", "node-name": "bad", "config": str(cfg),
                  "image": {"driver": "raw", "file": {"driver": "file", "filename": str(extra)}}}
