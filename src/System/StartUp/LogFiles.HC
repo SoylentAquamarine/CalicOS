@@ -334,7 +334,11 @@ U0 LwRoomLook()
     need=MinI64(need,dv->size/20);
     lw_full=!DrvRoom(':',need);
     if (lw_full && !was) {
-      for (i=0;i<LW_FILES;i++) LwTurn(i,TRUE);
+      for (i=0;i<LW_FILES;i++)
+	try
+	  LwTurn(i,TRUE);
+	catch
+	  Fs->catch_except=TRUE;
       lw_full=!DrvRoom(':',need);
     }
     if (lw_full && !was)
@@ -408,7 +412,11 @@ U0 LwStartRead()
   I64 i;
   lw_start=0;
   if (!FileFind(LOG_DIR)) DirMk(LOG_DIR);
-  for (i=0;i<LW_FILES;i++) LwTwins(i);
+  for (i=0;i<LW_FILES;i++)
+    try
+      LwTwins(i);
+    catch
+      Fs->catch_except=TRUE;
   if (FileFind(LOG_DIR "/Start.TXT") && (st=FileRead(LOG_DIR "/Start.TXT"))) {
     lw_start=Str2I64(st,10,&s);
     if (StrFind("stopped",s)) lw_was="stopped";
@@ -572,6 +580,7 @@ Bool LwPut(I64 i,CDate now)
     catch
       Fs->catch_except=TRUE;
     if (!turned) {
+      f->size=-1;
       LwStuck(i,TRUE);
       return TRUE;
     }
@@ -608,10 +617,12 @@ Bool LwWrite()
 	bad|=1<<i;
       }
     }
-    if (bad && lw_writes==writes) ok=FALSE;
-    else	//The disk works. Only these files don't
+    if (lw_writes==writes)
       for (i=0;i<LW_FILES;i++)
-	if (Bt(&bad,i)) LwStuck(i,TRUE);
+	if (Bt(&bad,i) && !lw_file[i].retry) ok=FALSE;	//Nothing works: that is the disk
+    if (ok)
+      for (i=0;i<LW_FILES;i++)
+	if (Bt(&bad,i)) LwStuck(i,TRUE);	//Only these files don't
     log_writer=NULL;
   }
   if (!ok) {
