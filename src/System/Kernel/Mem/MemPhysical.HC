@@ -128,6 +128,24 @@ U8 *Mem64DevAlloc(I64 *_pages1Gig)
   return dev.mem64_ptr;
 }
 
+public U8 *MmioMap(I64 phys,I64 size)
+{//Uncached address for device registers anywhere in physical space.
+//Below 4 GB: the uncached alias. Above (UEFI often puts 64-bit BARs there):
+//map a 1 GB window of uncached 2 MB pages.
+  I64 i=1,base,*pte;
+  U8 *a,*v;
+  if (phys+size<=1<<32) return dev.uncached_alias+phys;
+  base=phys&~0x3FFFFFFF;
+  if (phys+size-base>0x40000000 || mem_page_size!=0x200000) return NULL;
+  if (!(v=Mem64DevAlloc(&i))) return NULL;
+  for (a=v;a<v+0x40000000;a+=mem_page_size) {
+    pte=MemPageTable(a);
+    *pte=0x193+base+(a-v);	//Uncached, ring 0 only (no user bit: docs/PROTECTION.md)
+    InvlPg(a);
+  }
+  return v+(phys-base);
+}
+
 U0 Mem64DevFree(U8 *base,I64 pages1Gig)
 {//Free 64-bit device address space.
   if (!base) return;

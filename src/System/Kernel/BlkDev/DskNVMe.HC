@@ -29,24 +29,6 @@ public Bool BootOnSata()
   return !MemCmp(boot_dev_tag+12,"SATA",4);
 }
 
-public U8 *MmioMap(I64 phys,I64 size)
-{//Uncached address for device registers anywhere in physical space.
-//Below 4 GB: the uncached alias. Above (UEFI often puts 64-bit BARs there):
-//map a 1 GB window of uncached 2 MB pages.
-  I64 i=1,base,*pte;
-  U8 *a,*v;
-  if (phys+size<=1<<32) return dev.uncached_alias+phys;
-  base=phys&~0x3FFFFFFF;
-  if (phys+size-base>0x40000000 || mem_page_size!=0x200000) return NULL;
-  if (!(v=Mem64DevAlloc(&i))) return NULL;
-  for (a=v;a<v+0x40000000;a+=mem_page_size) {
-    pte=MemPageTable(a);
-    *pte=0x193+base+(a-v);	//Uncached, ring 0 only (no user bit: docs/PROTECTION.md)
-    InvlPg(a);
-  }
-  return v+(phys-base);
-}
-
 I64 nvk_pos[2],nvk_phase[2],nvk_id,nvk_blks,nvk_dstrd,nvk_to,
 	nvk_bus=-1,nvk_dev,nvk_fun;
 Bool nvk_failed=FALSE,
@@ -507,8 +489,10 @@ U0 DiagMark(I64 n,I64 hz)
   I64 x,y,x0,c=0xFFFFFF,p,i;
   if (f[0]!='TEFI') return;
   p=f[6];
-  fb=f[2](U32 *);
-  if (dev.uncached_alias) fb=(dev.uncached_alias+f[2])(U32 *);
+  if (raw_efi_state==1) fb=raw_efi_fb(U32 *);
+  else if (f[3]) return;	//Above 4 GB, and not mapped
+  else if (dev.uncached_alias) fb=(dev.uncached_alias+f[2])(U32 *);
+  else fb=f[2](U32 *);
   x0=16+diag_marks*24;
   diag_marks++;
   if (x0+16>f[4]) return;
