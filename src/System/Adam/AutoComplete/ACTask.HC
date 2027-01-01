@@ -80,6 +80,42 @@ U0 ACFillInAdd(CHashAC *tmpw)
   }
 }
 
+I64 ACOwnAdd(CTask *task,U8 *word,F64 timeout_time)
+{//Names that start with word and were made in this ring 3 command line, the newest first. How many
+  CHashTable *t,*next;
+  CHashSrcSym *tmph;
+  I64 i,j,n=0,len=StrLen(word);
+  Bool okay;
+  for (t=task->cmp_names;t && t!=cmp.asm_hash && t->next!=cmp.asm_hash;t=next) {
+    next=t->next;
+    for (i=0;i<=t->mask && n<AC_FILLINS_NUM && tS<timeout_time;i++)
+      for (tmph=t->body[i];tmph && n<AC_FILLINS_NUM;tmph=tmph->next)
+	if (tmph->type&(HTT_DEFINE_STR|HTT_GLBL_VAR|HTT_FUN|HTT_CLASS) &&
+	      !StrNCmp(word,tmph->str,len) && StrLen(tmph->str)<AC_OWN_LEN) {
+	  okay=ShellName(task,tmph->str);
+	  for (j=0;j<n;j++)
+	    if (!StrCmp(ac_own_names[j],tmph->str)) okay=FALSE;	//Made again later
+	  if (okay) {
+	    StrCpy(ac_own_names[n],tmph->str);
+	    ac_own[n].str=ac_own_names[n];
+	    ac_own[n].type=HTT_WORD;
+	    ac_own[n].hits=U32_MAX-n;	//Before all others
+	    ACFillInAdd(&ac_own[n++]);
+	  }
+	}
+  }
+  return n;
+}
+
+Bool ACMayOffer(CTask *task,U8 *word)
+{//In a ring 3 command line: not the names of the system that it doesn't have. Other words are fine
+  Bool own;
+  if (!HashFind(word,adam_task->hash_table,HTT_DEFINE_STR|HTT_GLBL_VAR|HTT_FUN|HTT_CLASS)) return TRUE;
+  return ShellName(task,word,&own) && !own;	//Its own are in the list already
+}
+
+CHashTable *ac_names=NULL;	//Whose names the list was made with. Only compared
+
 U0 ACPutChoices(CDoc *focus_l,CDocEntry *doc_e,CTask *focus_task,
 	Bool force_refresh)
 {
@@ -88,6 +124,7 @@ U0 ACPutChoices(CDoc *focus_l,CDocEntry *doc_e,CTask *focus_task,
   CHashAC *tmpw;
   F64 timeout_time=tS+0.5;
   CHashSrcSym *tmph;
+  CHashTable *names=NULL;
 
   src=DocScanLine(focus_l,doc_e,&data_col);
   DocUnlock(focus_l);
@@ -101,27 +138,32 @@ U0 ACPutChoices(CDoc *focus_l,CDocEntry *doc_e,CTask *focus_task,
   data_col=ACSkipCrap(src,data_col);
   data_col=ACPriorWordInStr(src,buf1,data_col,256);
 
-  if (!ac.cur_word || StrCmp(ac.cur_word,buf) || force_refresh) {
+  if (ACShell(focus_task)) names=focus_task->cmp_names;
+  if (!ac.cur_word || StrCmp(ac.cur_word,buf) || force_refresh || names!=ac_names) {
+    ac_names=names;
     st=ac.cur_word;
     ac.cur_word=AStrNew(buf);
     Free(st);
     ac.num_fillins=0;
-    if (*ac.cur_word)
+    if (*ac.cur_word) {
+      if (names) ACOwnAdd(focus_task,ac.cur_word,timeout_time);
       for (i=0;i<=ac.hash_table->mask && tS<timeout_time;i++) {
 	tmpw=ac.hash_table->body[i];
 	while (tmpw) {
-	  if (!MemCmp(ac.cur_word,tmpw->str,StrLen(ac.cur_word)))
+	  if (!MemCmp(ac.cur_word,tmpw->str,StrLen(ac.cur_word)) &&
+		(!names || ACMayOffer(focus_task,tmpw->str)))
 	    ACFillInAdd(tmpw);
 	  tmpw=tmpw->next;
 	}
       }
+    }
     ACDocRst(51,13);
     if (ac.cur_word && *ac.cur_word) {
       "$$PURPLE$$Word:%s$$FG$$\n",ac.cur_word;
       for (i=0;i<ac.num_fillins;i++) {
 	st=ac.fillin_matches[i]->str;
 	"$$GREEN$$F%02d$$FG$$ ",i+1;
-	if (TaskValidate(focus_task) &&
+	if (!(&ac_own[0]<=ac.fillin_matches[i]<&ac_own[AC_FILLINS_NUM]) && TaskValidate(focus_task) &&
 	      (tmph=HashFind(st,focus_task->hash_table,HTG_SRC_SYM)) &&
 	      tmph->src_link) {
 	  if (tmph->type&HTF_PUBLIC)

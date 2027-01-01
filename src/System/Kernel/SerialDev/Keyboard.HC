@@ -406,8 +406,10 @@ U0 KbdHndlr()
     Btr(&kbd.scan_code,32+SCf_NEW_KEY);
     if (boot_screen[0] && !(kbd.scan_code&SCF_KEY_UP))
       BootReveal; //Consume the press so Space and Enter cannot launch desktop actions.
-    else
+    else {
+      if (!(kbd.scan_code&SCF_KEY_UP)) boot_typed=TRUE;	//Before any program can show it: see BootRecord
       FifoI64Ins(kbd.scan_code_fifo,kbd.scan_code|flags);
+    }
     kbd.cnt++;
     if (!(kbd.scan_code&SCF_KEY_UP)) {
       kbd.last_down_scan_code=kbd.scan_code;

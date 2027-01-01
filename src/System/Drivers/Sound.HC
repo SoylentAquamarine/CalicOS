@@ -20,6 +20,8 @@ public class CSoundStream
 	gaps;		//Times the card found it empty while playing
   I64	voice;
   Bool	pause,ending,dry,pad[5];	//ending: empty is the end, not a gap
+  CTask	*task;		//When this task is gone the sound stops at once. NULL: nobody's
+  I64	task_num;
 };
 
 public class CSoundVoice
@@ -50,6 +52,10 @@ U0 SoundFill(I16 *dst,I64 frames)
   CSoundVoice *v;
   CSoundStream *t;
   if (sound_mute) volume=0;
+  v=sound_voices;
+  for (i=0;i<SND_VOICES;i++,v++)
+    if (v->type==SND_STREAM && (t=v->stream) && t->task && (!TaskValidate(t->task) || t->task->task_num!=t->task_num))
+      v->type=SND_OFF;		//Its memory is given back later (Ring3/Stream.HC)
   while (frames--) {
     l=r=0;
     v=sound_voices;

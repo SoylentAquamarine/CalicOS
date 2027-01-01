@@ -194,13 +194,19 @@ U8 *PopUpGetStr(U8 *header=NULL)
   R3Sys(R3S_WIN,R3W_ASKPOP,header,buf);
   return buf;
 }
+U8 *R3AskNum(U8 *header)
+{//The same, for one line: Enter ends it
+  U8 *buf=CAlloc(R3_ASK_MAX);
+  R3Sys(R3S_WIN,R3W_ASKNUM,header,buf);
+  return buf;
+}
 F64 PopUpGetF64(U8 *msg,F64 dft,F64 lo=F64_MIN,F64 hi=F64_MAX)
 {//Ask for a number in a small window
   U8 *q=MStrPrint(msg,dft),*st;
   F64 res;
   Bool okay=FALSE;
   while (!okay) {
-    st=PopUpGetStr(q);
+    st=R3AskNum(q);
     if (*st) {
       if (okay=R3Sum(st,&res))
 	if (!(lo<=res<=hi)) okay=FALSE;
@@ -220,7 +226,7 @@ I64 PopUpGetI64(U8 *msg,I64 dft,I64 lo=I64_MIN,I64 hi=I64_MAX)
   I64 res;
   Bool okay=FALSE;
   while (!okay) {
-    st=PopUpGetStr(q);
+    st=R3AskNum(q);
     if (*st) {
       if (okay=R3Sum(st,&d)) {
 	res=d;

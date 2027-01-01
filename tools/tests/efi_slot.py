@@ -43,7 +43,11 @@ START = step(WANT, sr.START)
 B = step(START, sr.SUCCESS)
 REVERSE = step(step(B, sr.DROP), sr.WANT, sr.A)
 A_STARTED = step(REVERSE, sr.START)
+A_KNOWN_B = step(A_STARTED, sr.SUCCESS)   # A runs, B is the one before it
+RETIRED = step(B, sr.DROP)                # B runs, A is being overwritten
 STOP = "Kernel B unusable and A is not a settled system"
+NO_PICTURE = "No picture for B, and A is not a settled system"
+LONE = "one copy of the record can't be read"
 LAYOUT = b"CalicOS boot layout 1"
 INVALID = "Boot layout invalid or unreadable"
 TORN = (START[0][:30] + bytes(482), WANT[1])
@@ -61,6 +65,9 @@ class Case:
     marker: bytes | None = None
     duplicate: bool = False
     bad_b: bool = False
+    bad_a: bool = False
+    no_a: bool = False
+    unread: tuple = ()      # sectors of C that the disk can't read
     video: bool = False
     consumed: bool = False  # second start after both selected requests were deleted
 
@@ -90,6 +97,24 @@ CASES = {
     "pending-a": Case(REVERSE, "", STOP, key="3", missing=True),
     "retired-a": Case(step(B, sr.DROP), "", STOP, bad_b=True),
     "settled-a": Case(B, "A", "falling back to A", bad_b=True),
+    "a-missing-b-known": Case(A_KNOWN_B, "B", "falling back to B", no_a=True),
+    "a-bad-b-known": Case(A_KNOWN_B, "B", "falling back to B", bad_a=True),
+    "a-bad-b-retired": Case(step(A_KNOWN_B, sr.DROP), "", "kernel too short", bad_a=True),
+    "a-bad-safe": Case(A_KNOWN_B, "B", "falling back to B", key="3", bad_a=True),
+    "no-picture-retired": Case(RETIRED, "", NO_PICTURE),
+    "no-picture-wanted-a": Case(REVERSE, "", NO_PICTURE),
+    "no-picture-started-a": Case(A_STARTED, "", NO_PICTURE),
+    "no-picture-b-known-a": Case(B, "A", "no picture handoff"),
+    "no-picture-wanted-b": Case(WANT, "A", "no picture handoff", trynew=True),
+    "no-picture-unread": Case(RETIRED, "", NO_PICTURE, unread=(sr.FIRST,)),
+    "unread-old": Case(B, "B", LONE, unread=(sr.FIRST,)),
+    "unread-new": Case(RETIRED, "B", LONE, unread=(sr.FIRST,)),
+    "unread-start": Case(START, "A", LONE, unread=(sr.FIRST,), trynew=True),
+    "unread-want": Case(WANT, "A", LONE, unread=(sr.FIRST,)),
+    "unread-started": Case(START, "A", LONE, unread=(sr.SECOND,)),
+    "unread-bad-b": Case(RETIRED, "", STOP, unread=(sr.FIRST,), bad_b=True),
+    "unread-bad-a": Case(A_KNOWN_B, "", "kernel too short", unread=(sr.FIRST,), bad_a=True),
+    "unread-both": Case(B, "A", "record unavailable", unread=(sr.FIRST, sr.SECOND)),
     "legacy": Case(ZERO, "A", "legacy"),
     "a": Case(A, "A", "settled"),
     "b": Case(B, "B", "settled", trynew=True),
@@ -153,8 +178,8 @@ def disk(raw, name, case, loader, kernel):
             files["Boot/LAYOUT.TXT"] = case.marker
         if name == "boot-file":
             files["Boot"] = b"ordinary file"
-        if name != "missing-boot":
-            files[prefix + m4.K] = m4.stop_kernel(kernel, b"A")
+        if name != "missing-boot" and not case.no_a:
+            files[prefix + m4.K] = b"bad" if case.bad_a else m4.stop_kernel(kernel, b"A")
         if not case.missing:
             files[prefix + KB] = b"bad" if case.bad_b else m4.stop_kernel(kernel, b"B")
         if case.trynew:
@@ -199,10 +224,17 @@ class Vm(m4.Vm):
                 "-monitor", "stdio",
                 "-drive", f"if=pflash,format=raw,readonly=on,file={m4.FW}/OVMF_CODE.4m.fd",
                 "-drive", f"if=pflash,format=raw,file={fd}"]
+        if name.startswith("no-picture"):
+            args += ["-vga", "none"]
         for i, path in enumerate(drives):
             ro = name == "readonly"
-            args += ["-drive", f"id=d{i},if=none,format=qcow2,file={path}" +
-                     (",readonly=on" if ro else "")]
+            source = f"format=qcow2,file={path}"
+            if CASES[name].unread:
+                source = f"driver=blkdebug,image.driver=qcow2,image.file.driver=file,image.file.filename={path}"
+                for j, sector in enumerate(CASES[name].unread):
+                    source += (f",inject-error.{j}.event=none,inject-error.{j}.iotype=read,inject-error.{j}.errno=5"
+                               f",inject-error.{j}.sector={C + sector},inject-error.{j}.once=off")
+            args += ["-drive", f"id=d{i},if=none,{source}" + (",readonly=on" if ro else "")]
             if ro:
                 args += ["-device", "qemu-xhci", "-device", "usb-storage,drive=d0,removable=on"]
             else:
@@ -258,7 +290,7 @@ def check(folder, name, loader, kernel):
         check_start(folder, name, Case(START, "A", "FAIL verified", sr.FAIL, marker=LAYOUT), drives, boot)
     if case.duplicate:
         check_start(folder, name, replace(case, kernel="A", message="settled", consumed=True), drives, boot)
-    if case.before == A_STARTED:
+    if case.before == A_STARTED and case.action == sr.FAIL:
         check_start(folder, name, replace(case, before=step(A_STARTED, sr.FAIL), action=0), drives, boot)
 
 
@@ -321,6 +353,8 @@ def check_start(folder, name, case, drives, boot):
     slot = "B" if case.kernel == "B" else "A"
     want = (8 if slot == "B" else 0) | (16 if case.action == sr.START else 0)
     want |= 64
+    if name.startswith("no-picture"):   # So no handoff either
+        sig, flags, mode = 0x49464554, want, int(case.key)
     if letter != case.kernel or sig != 0x49464554 or flags & 88 != want or mode != int(case.key):
         errors.append(f"kernel {letter}, handoff {sig:#x} {flags:#x}, menu {mode}")
     if case.message not in log or f"Slot {slot}:" not in log:

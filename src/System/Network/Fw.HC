@@ -126,6 +126,10 @@ U0 FwDrop(Bool out,I64 proto,I64 ip,I64 port)
   d->proto=proto;
   d->ip=ip;
   d->port=port;
+  if (out) LogPut(LP_FIREWALL,LL_DETAIL,"Not let out: protocol %d to %d.%d.%d.%d port %d",proto,
+	  ip.u8[3],ip.u8[2],ip.u8[1],ip.u8[0],port);
+  else LogPut(LP_FIREWALL,LL_DETAIL,"Not let in: protocol %d from %d.%d.%d.%d port %d",proto,
+	  ip.u8[3],ip.u8[2],ip.u8[1],ip.u8[0],port);
 }
 
 Bool FwSSH(CNetPkt *p,Bool out)

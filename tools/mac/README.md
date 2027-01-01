@@ -12,6 +12,8 @@ byte from the Mac on 29 December 2026 so no work lives only on a machine.
 | TC.HC, TCDemo.HC | Full colour (video step 4): the 32-bit layer and a demo |
 | Fit.HC, Upd2.HC | Framebuffer update that enlarges the 640x480 drawing to fill the screen |
 | CTest.HC | Desktop font table test |
+| HdaLook.HC | Prints the state of the HD Audio card and what the codec answered. Only reads. Written 31 December, tried in QEMU, not yet on the Mac |
+| HdaTry.HC | Tries another HDA.HC until the next restart. The same |
 | FwUndo.HC | Put back the network files saved as .OLD (Mac version) |
 
 The Mac's firmware starts `System/Library/CoreServices/boot.efi` (our loader) and needs

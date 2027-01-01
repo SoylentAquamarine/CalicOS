@@ -47,7 +47,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 ### Protection
 
 **11. What is typed at the usual command line, and some programs, can do anything.** High.
-- They run in ring 0, the part of the system without walls. Everything in Start > Programs and Games runs behind walls now, except Calico Music, the music player, OldDisks and To The Front
+- They run in ring 0, the part of the system without walls. Everything in Start > Programs and Games runs behind walls now, except Calico Music, the music player and OldDisks
 - **So don't compile or run programs from people you don't trust.** The advice stays until the attack rounds have been clean for a while
 
 **12. A click on a macro in a document runs it with full rights.** High.

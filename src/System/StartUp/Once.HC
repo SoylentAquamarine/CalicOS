@@ -19,10 +19,17 @@ Adam("public extern U0 UsbRep();public extern U0 NVKRep();"
       "public extern U8 *UsbLogTxt();public extern I64 UsbLet();"
       "public extern U8 *SysLogTxt();"); //System log. SysLog itself is declared in DocBin.HC
 
-try {
+//The log's files and its commands. The build's first stage runs on a kernel without this log. LogFold: a
+//name that is in no header, those that are can no longer be found this way.
+if (HashFind("LogFold",adam_task->hash_table,HTT_EXPORT_SYS_SYM))
+  try
+    Adam("#include \"::/System/StartUp/LogFiles\";#include \"::/System/StartUp/LogShow\";");
+  catch
+    PutExcept;
+
+try
   Adam("ExeFile(\"::/System/StartUp/BootLog.HC\");");
-  Adam("boot_once_task=0x%X;",Fs);
-} catch
+catch
   PutExcept;
 try
   Adam("#include \"::/System/StartUp/SlotWatch\";SlotWatch;");
@@ -47,7 +54,7 @@ switch (sys_boot_blk) {
       PutExcept;
     //The task manager. Ring 3 itself is in the kernel (Kernel/Ring3.HC).
     try
-      Adam("#include \"::/System/Ring3/TaskMgr\";#include \"::/System/Ring3/Make\";#include \"::/System/Ring3/Host\";");
+      Adam("#include \"::/System/Ring3/TaskMgr\";#include \"::/System/Ring3/Make\";#include \"::/System/Ring3/Host\";#include \"::/System/Ring3/Stream\";");
     catch
       PutExcept;
     //USB hot-plug: a stick plugged in gets a drive letter, one pulled out loses it.

@@ -15,7 +15,7 @@
 //syscall and sysret load fixed segment numbers, 8 bytes apart. The segment table spaces entries
 //16 bytes apart and leaves the second half of each empty, so two halves are filled here:
 //  0x48 ring 0 data (syscall: CS 0x40 = cs64, SS 0x48)
-//  0x78 ring 3 code (sysret: SS 0x68+8 = 0x70 = ds_ring3, CS 0x68+16 = 0x78)
+//  0x78 ring 3 code (sysret: SS 0x6B+8 = 0x73 = ds_ring3, CS 0x6B+16 = 0x7B, both with ring 3 in them)
 
 class CR3Cpu	//Per processor, reached through SWAPGS on syscall
 {
@@ -303,7 +303,8 @@ U0 R3Tell(CR3Proc *p,U8 *st)
 I64 R3Sys(I64 *f)
 {//f: rax rdx rsi rdi r8 r9 r10 ... as pushed by R3_SYSCALL
   CR3Proc *p=Fs->r3_proc;
-  I64 res=R3_ENOSYS;
+  I64 res=R3_ENOSYS,i;
+  U8 log_txt[LOG_PROG_TEXT+8];
   p->calls++;
   switch (f[0]) {
     case 1:
@@ -332,6 +333,14 @@ I64 R3Sys(I64 *f)
       break;
     case R3S_MEM:
       res=R3Mem(p,f[3]);
+      break;
+    case R3S_LOG:
+      i=ClampI64(f[2],0,LOG_PROG_TEXT);
+      if (R3UserOk(p,f[3],i)) {
+	MemCpy(log_txt,f[3],i);
+	res=LogProgram(p,log_txt,i);
+      } else
+	res=R3_EFAULT;
       break;
     case 60:
     case 231:	//exit_group
@@ -623,7 +632,9 @@ U0 R3CpuInit()
     SetMSR(IA32_EFER,R3RdMsr(IA32_EFER)|1|1<<11);	//SCE, NXE
   else
     SetMSR(IA32_EFER,R3RdMsr(IA32_EFER)|1);		//SCE
-  SetMSR(0xC0000081,0x0068<<48|0x0040<<32);		//STAR
+  //STAR. 0x6B and not 0x68: AMD's sysret takes the lowest two bits of SS from here, Intel's sets them itself.
+  //Without them the next interrupt's IRET back to the program faulted in the kernel, with the program's FS
+  SetMSR(0xC0000081,0x006B<<48|0x0040<<32);
   SetMSR(0xC0000082,R3_SYSCALL);			//LSTAR
   SetMSR(0xC0000084,0x40700);				//FMASK: IF TF DF AC
   SetMSR(0xC0000102,&r3_cpus[Gs->num]);		//KERNEL_GS_BASE, for SWAPGS on syscall

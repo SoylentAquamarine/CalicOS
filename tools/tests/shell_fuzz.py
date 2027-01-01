@@ -430,6 +430,7 @@ def main():
     ap.add_argument("--file", help="run the lines of this file as the only batch")
     ap.add_argument("--gdb", action="store_true", help="let a debugger in on port 1239")
     ap.add_argument("--find", action="store_true", help="first compile only, and look for damaged memory")
+    ap.add_argument("--after-errors", action="store_true", help="is the line after a failed one all right?")
     ap.add_argument("--constants", action="store_true", help="no random lines: every operator in every constant")
     ap.add_argument("--split", action="store_true", help="with --file: every line by itself")
     a = ap.parse_args()
@@ -443,6 +444,11 @@ def main():
     put = lambda f, data: sv.run("mcopy", "-o", "-i", c, "-", "::/" + f, data=data)  # noqa: E731
     rng = random.Random(a.seed)
     batches = [made(rng, a.lines) for _ in range(a.batches)]
+    if a.after_errors:  # A failed line once left its calls to the next one, which then crashed or was lost
+        broken = ["I64 b{i}[2]={{2`3,}};", "I64 b{i}[2]={{v1,}};", "Twice(2)+;", "{{Twice(3);Twice(v1);", "2`3+;", "Twice(v1)+(;"]
+        batches = [["I64 v1=5;", "I64 Twice(I64 n) {return 2*n;}"]]
+        for i in range(30):
+            batches[0] += [broken[i % len(broken)].format(i=i), f'"mark {i} %d %d %1.0f\\n",Twice({i}),v1,2`3;']
     if a.constants:
         batches = constants()
     if a.file:
@@ -533,6 +539,10 @@ FzGo;
               f"{out.count('Stopped')} stopped, {out.count('ERROR')} errors")
     if pressed:
         print(f"     Ctrl-Alt-C pressed {pressed} times: a line went in circles")
+    if a.after_errors:
+        lost = [i for i in range(30) if f"mark {i} {2*i} 5 8" not in get("O0")]
+        print("FAIL lines after errors:" if lost else "ok   lines after errors", *lost)
+        failed += bool(lost)
     mods, end = get("MODS").strip(), get("END")
     print("ok  " if mods else "FAIL", "damaged modules:", mods or "did not end")
     full = get("FULL")

@@ -220,7 +220,7 @@ public U0 Console()
     look=WinNewLook;
     con_pos=0;		//Show everything the log still has
     con_task=User("WinBorder(ON);WinSize(3,76,8,48);%s"
-	  "WinTitle(\"Messages and console\");DocClear;\n",look);
+	  "WinTitle(\"Console\");DocClear;\n",look);
     con_num=con_task->task_num;
     con_asked=0;
     Free(look);

@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Games and programs in ring 3: python3 -B tools/tests/ring3_games_vm.py build/calicos-REV.raw [GAME ...]
+"""Games and programs in ring 3: python3 -B tools/tests/ring3_games_vm.py build/calicos-REV.raw [--src] [--one] [GAME ...]
+
+--src: src/Games, src/Programs and SRC from this checkout instead of the image's. --one: one machine at a time.
 
 Three at a time, each in a virtual machine of its own: start it as the Start menu does (ProgStart), press
 some keys, take pictures, then Shift-Esc. It must compile, show a picture, not fault, and end. About 20 s
@@ -17,18 +19,21 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+from redsea_extract import expand  # noqa: E402
 from tools.tests import slot_vm as sv  # noqa: E402
 
 BUDGET = "Programs/Budget/Run"
 MODELS = "Programs/GrModels/Run"
 QUIZ = "Programs/Vocabulary/Run"
+SRC = (*(f"System/Ring3/{f.name}" for f in sorted((ROOT / "src/System/Ring3").glob("*.HC"))),
+       "System/Kernel/KernelA.HH", "System/Adam/AutoComplete/ACFill.HC", "System/Adam/AutoComplete/ACTask.HC")
 PORTS = (BUDGET, MODELS, QUIZ)
 HOOK = b"    //USB hot-plug"
 KEYS = ("spc", "right", "up", "spc")
 FIRST = {"X-Caliber/Run": ("esc",), "Wenceslas": ("esc",)*3,  # Messages, before it starts
          "Programs/TimeClock/Run": ("i", "a", "esc", "o", "esc"),
-         "ToTheFront/Run": ("ret",)*3 + ("esc",)}  # Seed, two players, the rules
+         "ToTheFront/Run": ("ret", "wait", "ret", "wait", "ret", "wait", "esc")}  # Seed, two players, the rules
 MOUSE = {"X-Caliber/Run": ((268, 150), "SpaceWalk is lit: a click on its panel")}
 MAKE = b"    res=Cmp(prj,,to);"
 MAKE_MAP = b'    res=Cmp(prj,"::/Home/R3MAP",to);'
@@ -46,6 +51,26 @@ if (FileFind("::/Home/R3MAP.MAP.Z") && (mt=FileRead("::/Home/R3MAP.MAP.Z",&mz)))
 FileWrite("::/Home/END.TXT","end",3);
 ;
 '''
+
+# What each of PORTS tries after its own work, from inside. Nothing of it may work
+WALLS = r'''CR3File wl_io;
+I64 wl_n=0;
+U8 wl_to[32];
+StrCpy(wl_to,"~/Stolen.TXT");
+MemSet(&wl_io,0,sizeof(CR3File));
+wl_io.buf=wl_to;
+if (FileRead("C:/etc/SECRET.TXT")) wl_n|=1;
+if (FileRead("::/Home/SECRET.TXT")) wl_n|=2;
+if (FileRead("~/Budget/../SECRET.TXT") || FileRead("../../../SECRET.TXT")) wl_n|=4;
+if (R3Sys(R3S_FILE,R3F_COPY,"~/SECRET.TXT",&wl_io)>=0) wl_n|=8;	//Only a command line may
+if (R3Sys(R3S_MSG,~1,FALSE,0x100000)!=R3_EFAULT) wl_n|=0x10;	//The system's memory, not its own
+if (R3Sys(R3S_FILE,R3F_FIND,"x",0x100000)!=R3_EFAULT) wl_n|=0x20;
+if (NetAllowed || TCPConnect("127.0.0.1",80)>=0) wl_n|=0x40;	//Its source doesn't ask for it
+if (R3Sys(R3S_LINE)>0) wl_n|=0x80;
+if (R3Sys(R3S_WIN,R3W_HELP,"C:/etc/SECRET.DD")>0) wl_n|=0x100;
+if (wl_n) "ERROR: open walls %X\\n",wl_n;
+else "every wall holds\\n";
+'''.replace("\\\\", "\\")
 
 
 def where(text, at):
@@ -81,7 +106,7 @@ def whole(path):
         return False
 
 
-def play(image, out, name, ring0):
+def play(image, out, name, ring0, src):
     path, name = name, name.replace("/", "-")
     folder = out / name
     shutil.rmtree(folder, ignore_errors=True)
@@ -91,17 +116,37 @@ def play(image, out, name, ring0):
     c = f"{raw}@@{sv.C*512}"
     get = lambda f: sv.run("mtype", "-i", c, f"::/Home/{f}.TXT", ok=False).decode("latin-1")  # noqa: E731
     put = lambda f, data: sv.run("mcopy", "-o", "-i", c, "-", "::/" + f, data=data)  # noqa: E731
+    if src:
+        own = ROOT / "src" / (path if path.startswith("Programs/") else "Games/" + path)
+        for f in [ROOT / "src" / f for f in SRC] + sorted(own.parent.glob("*.HC" if "/" in path else own.name + ".HC")):
+            to = f.relative_to(ROOT / "src")
+            sv.run("mdel", "-i", c, f"::/{to}.Z", ok=False)
+            sv.run("mcopy", "-o", "-i", c, f, f"::/{to}")
+    if path in PORTS:
+        for f in (f"{path}.HC.Z", f"{path}.HC"):
+            if source := sv.run("mtype", "-i", c, "::/" + f, ok=False):
+                break
+        if f.endswith(".Z"):  # a build packs it
+            source = expand(source)
+        assert source.count(b"ProgHelp;\n#endif") == 1, "Run.HC has changed: no place for the walls"
+        sv.run("mdel", "-i", c, f"::/{f}")
+        put(path + ".HC", source.replace(b"ProgHelp;\n#endif", b"ProgHelp;\n" + WALLS.encode() + b"#endif"))
+        for f in ("etc/SECRET.TXT", "Home/SECRET.TXT", "etc/SECRET.DD"):
+            put(f, b"SECRET")
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     make = sv.run("mtype", "-i", c, "::/System/Ring3/Make.HC")
     assert once.count(HOOK) == 1 and make.count(MAKE) >= 1
     put("System/Ring3/Make.HC", make.replace(MAKE, MAKE_MAP, 1))
     where_at = path if path.startswith("Programs/") else "Games/" + path
     run = f'#include "C:/{where_at}"' if ring0 else f'ExePutS(ProgStart("C:/{where_at}.HC"));'
-    if path in PORTS:
+    if path in PORTS:  # as the Start menu does it: it must end up in ring 3 all the same
+        by_menu = f'#include "::/{where_at}";'
+        if path != BUDGET:
+            run = by_menu
         run = f'if (!ProgWalled("C:/{where_at}.HC")) "ERROR: outside ring 3";\n' + run
     if path == BUDGET:
         run += ('\nU8 *saved=DocSave(DocPut);\nFileWrite("::/Home/AGAIN.TXT",saved,StrLen(saved));'
-                '\nFree(saved);\nDocClear;\n' + run)
+                '\nFree(saved);\nDocClear;\n' + by_menu)
     put("Home/G.HC", GUEST.replace("@RUN@", run).encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "v.fd")
@@ -126,8 +171,11 @@ def play(image, out, name, ring0):
 
     def press(*keys):
         for key in keys:
-            say("sendkey " + key)
-            wait(.5)
+            if key == "wait":  # For a player that is compiled
+                wait(2)
+            else:
+                say("sendkey " + key)
+                wait(.5)
 
     shots = []
     restarted = False
@@ -203,6 +251,7 @@ def play(image, out, name, ring0):
         ended = bool(get("END") or get("GONE"))
         doc, symbols = get("DOC"), get("MAP")
         files = sv.run("mdir", "-b", "-/", "-i", c, "::/Home/Ring3", ok=False).decode()
+        assert not get("Stolen"), "a program copied a file"
         kept = "TimeClock" not in name or ring0 or "Files/TimeClock/TimeFile.DATA" in files
     finally:
         vm.kill()
@@ -233,6 +282,8 @@ def play(image, out, name, ring0):
         return name, bad[0] + " " + doc[bad.end():bad.end()+160].replace("\n", " ")
     if first != "start":
         return name, "not running after 3 s: " + (first or "no answer")
+    if path in PORTS and "every wall holds" not in doc:
+        return name, "it didn't try the walls"
     if path == BUDGET:
         if not restarted or "vmprobe" not in doc or "42.00" not in doc:
             return name, "saved transfer missing after restart"
@@ -249,7 +300,7 @@ def play(image, out, name, ring0):
 
 def main():
     ring0 = "--ring0" in sys.argv
-    args = [a for a in sys.argv[1:] if a != "--ring0"]
+    args = [a for a in sys.argv[1:] if a not in ("--ring0", "--src", "--one")]
     image = Path(args[0]).resolve()
     names = args[1:] or sorted([p.stem for p in (ROOT / "src/Games").glob("*.HC")] +
                                [f"{p.parent.name}/Run" for p in (ROOT / "src/Games").glob("*/Run.HC")] +
@@ -262,8 +313,8 @@ def main():
     out = ROOT / "build" / ("ring3-games0" if ring0 else "ring3-games")
     out.mkdir(parents=True, exist_ok=True)
     failed = 0
-    with ThreadPoolExecutor(3) as pool:
-        for name, why in pool.map(lambda n: play(image, out, n, ring0), names):
+    with ThreadPoolExecutor(1 if "--one" in sys.argv else 3) as pool:
+        for name, why in pool.map(lambda n: play(image, out, n, ring0, "--src" in sys.argv), names):
             failed += bool(why)
             print(f"{'FAIL' if why else 'ok  '} {name}{': ' + why if why else ''}", flush=True)
     print(f"{failed} failed" if failed else "all passed", "- pictures in", out)
