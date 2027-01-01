@@ -1419,6 +1419,218 @@ def holder(image):
     return bad
 
 
+def more_disks(vm, n):
+    """N more SATA disks, each with one FAT32 partition that has FATMARK.TXT."""
+    from tools.tests import storage_vm as st
+    for i in range(n):
+        path = vm.folder / f"x{i}.raw"
+        st.test_disk(path, False)
+        vm.drives += ["-drive", f"id=x{i},if=none,format=raw,cache=unsafe,file={path}",
+                      "-device", f"ide-hd,drive=x{i},bus=ide.{i+1}"]
+
+
+def sx(go):
+    """Hook code: the added disks' letters in sx_let, and up to three disks whose answer to "empty your cache"
+    the test changes, for the shutdown's disk tasks only: late by sx_ms (bits in sx_slow), or no (bits in sx_no)."""
+    text = "U8 sx_let[8];\nI64 sx_n=0,sx_ms=0,sx_slow=0,sx_no=0;\n"
+    for i in range(3):
+        text += f"""Bool (*sx_real{i})(U8 *buf,I64 blk,I64 cnt,Bool wr);
+Bool SxXfer{i}(U8 *buf,I64 blk,I64 cnt,Bool wr)
+{{
+  Bool r;
+  if (wr==TRUE && !StrCmp(Fs->task_name,"ShutDown disk")) {{
+    if (sx_no&{1 << i}) {{
+      if (cnt>0) (*sx_real{i})(buf,blk,cnt,2);
+      return FALSE;
+    }}
+    r=(*sx_real{i})(buf,blk,cnt,wr);
+    if (sx_slow&{1 << i}) Sleep(sx_ms);	//After the disk's own work. The disk's lock is held, as with a slow disk
+    return r;
+  }}
+  return (*sx_real{i})(buf,blk,cnt,wr);
+}}
+U0 SxHook{i}(U8 l)
+{{
+  CBlkDev *bd=Let2BlkDev(l);
+  sx_real{i}=bd->RAM_dsk;
+  bd->RAM_dsk=&SxXfer{i};
+}}
+"""
+    return text + r"""U0 SxFind()
+{
+  U8 l,nm[32];
+  for (l='D';l<='S';l++) {
+    StrPrint(nm,"%c:/FATMARK.TXT",l);
+    if (Let2Drv(l,FALSE)) {
+      if (FileFind(nm) && sx_n<8) sx_let[sx_n++]=l;
+    }
+  }
+  if (sx_n) FileWrite("::/Home/SX.TXT",sx_let,sx_n);
+  else FileWrite("::/Home/SX.TXT","-",1);
+}
+U0 SxDo()
+{
+""" + go + r"""}
+U0 SxGo(I64)
+{
+  while (!desktop_drawn) Sleep(100);
+  Sleep(4000);
+  SxFind;
+  SxDo;
+}
+Spawn(&SxGo,NULL,"SxGo");
+"""
+
+
+def sx_letters(vm, n, seconds=40):
+    vm.wait(seconds, lambda: vm.text("Home/SX.TXT"))
+    found = vm.text("Home/SX.TXT").strip()
+    return found if len(found) == n and found != "-" else ""
+
+
+SECOND = r"""  CDrv *dv;
+  U8 *b=MAlloc(512);
+  if (!sx_n) return;
+  dv=Let2Drv(sx_let[0]);
+  DrvLock(dv);	//A program that holds the second disk, has written a block without a flush, and asks
+  BlkRead(dv,b,dv->drv_offset,1);
+  BlkWriteLater(dv,b,dv->drv_offset,1);
+  ShutDown(SD_OFF,0,"a test (a program that holds a disk)");
+"""
+
+
+def second(image):
+    """A program holds a second disk, has written a block to it without a flush, and asks for power off. The
+    shutdown ends it first; the disk then looks unused. It must be written out and named all the same."""
+    vm, bad = VM(image, "second", UP + sx(SECOND)), []
+    more_disks(vm, 1)
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        letter = sx_letters(vm, 1)
+        if not letter:
+            return ["the second disk wasn't found: no test"]
+        if vm.off_within(45) is None:
+            bad.append("not off within 45 s")
+        vm.stop()
+        text = lines(vm, r"asked for by a test \(a program that holds a disk\)", bad=bad)
+        steps = re.findall(r"Shutdown steps: [^\n]*", text)
+        print("    log:", (steps or ["no line with the steps"])[-1][:230])
+        if not steps or not re.search(rf"disks written out:[ A-Z]* {letter}\b", steps[-1]):
+            bad.append(f"disk {letter} isn't named as written out")
+        if f"disk {letter}" in (steps or [""])[-1].split("skipped:")[-1] and "skipped:" in steps[-1]:
+            bad.append(f"disk {letter} is named as skipped")
+    finally:
+        vm.done()
+    return bad
+
+
+LATE = r"""  if (!sx_n) return;
+  SxHook0(sx_let[0]);
+  sx_slow=1;
+  sx_ms=14000;
+  FileWrite("::/Home/ASK.TXT","x",1);
+  ShutDown(SD_OFF,0,"a test (a disk that is slow to empty its cache)");
+"""
+
+
+def late(image):
+    """A second disk needs 14 s to empty its cache. The shutdown goes on after 5 s and says so, but the power
+    stays on until the disk has answered."""
+    vm, bad = VM(image, "late", UP + sx(LATE)), []
+    more_disks(vm, 1)
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        letter = sx_letters(vm, 1)
+        if not letter or not vm.wait(20, lambda: vm.text("Home/ASK.TXT")):
+            return ["the second disk wasn't found, or nothing was asked: no test"]
+        t = time.time()
+        vm.wait(9)
+        save_png(vm.picture("waiting"))
+        took = vm.off_within(50)
+        if took is None:
+            return bad + ["not off within 60 s"]
+        took = time.time() - t
+        print(f"    off {took:.1f} s after the request")
+        if took < 12.5:
+            bad.append(f"the power went after {took:.1f} s, and the disk needs 14 s to empty its cache")
+        vm.stop()
+        lines(vm, rf"skipped: [^\n]*disk {letter} doesn't answer", r"note start \S+ Clean stop", bad=bad)
+    finally:
+        vm.done()
+    return bad
+
+
+TURN = r"""  if (sx_n!=3) return;
+  SxHook0('C');
+  SxHook1(sx_let[0]);
+  SxHook2(sx_let[1]);
+  sx_slow=7;
+  sx_ms=13000;
+  ShutDown(SD_RESTART,0,"a test (three slow disks and a healthy one)");
+"""
+
+
+def turn(image):
+    """Three disks are slow and use up the 12 s for all disks. The fourth is healthy: it must get its try and be
+    named as written out, not as busy."""
+    vm, bad = VM(image, "turn", UP + sx(TURN)), []
+    more_disks(vm, 3)
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        found = sx_letters(vm, 3)
+        if not found:
+            return ["the three disks weren't found: no test"]
+        last = found[2]
+        if not vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 150):
+            return ["no restart within 150 s"]
+        text = vm.log()
+        steps = re.findall(r"Shutdown steps: [^\n]*", text)
+        print("    log:", (steps or ["no line with the steps"])[-1][:300])
+        if not steps:
+            return ["the log has no line with the steps"]
+        done, _, skipped = steps[-1].partition("skipped:")
+        if not re.search(rf"disks written out:[ A-Z]* {last}\b", done):
+            bad.append(f"the healthy disk {last} isn't named as written out")
+        if f"disk {last}" in skipped:
+            bad.append(f"the healthy disk {last} is named as skipped")
+        if skipped.count("doesn't answer") != 3:
+            bad.append("the three slow disks aren't all named as not answering")
+    finally:
+        vm.done()
+    return bad
+
+
+BOOTFAIL = r"""  SxHook0('C');
+  sx_no=1;
+  FileWrite("::/Home/ASK.TXT","x",1);
+  ShutDown(SD_RESTART,0,"a test (the start-up disk says no to its flush)");
+"""
+
+
+def bootfail(image):
+    """The start-up disk says no when the shutdown tells it to empty its cache. Nothing more is written to it, so
+    the log's last lines are lost and the next start says "without a clean stop". The restart comes all the same."""
+    vm, bad = VM(image, "bootfail", UP + sx(BOOTFAIL)), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        if not vm.wait(30, lambda: vm.text("Home/ASK.TXT")):
+            return ["nothing was asked: no test"]
+        next_start(vm, 2, bad, clean=False)
+        if re.search(r" 1 \S+ \d+ note start \S+ Clean stop", vm.log()):
+            bad.append("'Clean stop' is in the log, though the disk was closed: the test didn't do what it says")
+    finally:
+        vm.done()
+    return bad
+
+
 def loader_menu(vm):
     """Is the loader's start menu drawn? Orange lines on cream, as tools/tests/efi_m4.py looks for it."""
     from PIL import Image
@@ -1519,7 +1731,7 @@ PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "edit
          "program": program, "updater": updater, "keys": keys,
          "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
          "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost,
-         "textonly": textonly, "holder": holder, "finish": finish, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "textonly": textonly, "holder": holder, "second": second, "late": late, "turn": turn, "bootfail": bootfail, "finish": finish, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():

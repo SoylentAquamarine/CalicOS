@@ -684,9 +684,8 @@ Bool SdBdUse(CBlkDev *bd)
   if (bd->flags&(BDF_READ_ONLY|BDF_EJECTED)) return FALSE;
   if (!(bd->flags&BDF_INITIALIZED)) {
     //A disk loses that flag when the task that held it is ended. It may still have something
-    //unwritten: 0x800 BDF_UNFLUSHED, 0x1000 BDF_FLUSH_FAILED (numbers: an older kernel's
-    //header, which starts a build, doesn't have the names), or a table block that is held back
-    if (bd->flags&0x1800) left=TRUE;
+    //unwritten, or a table block that is held back
+    if (bd->flags&(BDF_UNFLUSHED|BDF_FLUSH_FAILED)) left=TRUE;
     for (i=0;i<DRVS_NUM;i++) {
       dv=&blkdev.drvs[i];
       if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd) {
