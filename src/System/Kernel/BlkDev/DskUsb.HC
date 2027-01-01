@@ -106,6 +106,7 @@ class CUsbDev
   I64 hub_bad,plug;	//Errors in a row, and as in CUsbLHc
   Bool hub_on,hub_off;	//Being watched. Off: it doesn't tell of changes (any more), see UsbHubSlow
   I64 hub_rounds,hub_every,hub_port;	//For UsbHubSlow: since the last look, until the next, and where
+  I64 hub_missed;	//Changes found there since the hub's last message
 };
 
 //Which kinds of controller UsbHotPlug watches. Clear a bit to leave that kind alone.
@@ -2099,7 +2100,7 @@ U0 UsbHubSlow(CUsbDev *u)
   } else {
     u->hub_port=u->hub_port%u->hub_n+1;
     ok=UsbHubPort(u,u->hub_port,&found);
-    if (found) {
+    if (found && ++u->hub_missed>1) {	//Once can be a message that is still on its way
       u->hub_off=TRUE;
       UsbLog("USB hub: it didn't tell of a change. From now on all its ports are looked at\n");
     }
@@ -2150,6 +2151,7 @@ U0 UsbHubTold(CUsbDev *u)
     u->hub_chg=0;
   }
   n=0;
+  u->hub_missed=0;
   if (chg&1) {//The hub itself: its power, or too much current. Say that we saw it
     UsbCtl(u,0x20,1,0,0,0,NULL);
     UsbCtl(u,0x20,1,1,0,0,NULL);
