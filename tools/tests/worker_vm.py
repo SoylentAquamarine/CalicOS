@@ -124,7 +124,7 @@ class Tests:
             time.sleep(.5)
         r = subprocess.run([sys.executable, "-B", ROOT / "tools/worker.py", "list"], capture_output=True, text=True,
                            env={**os.environ, "WORKER_DIR": str(worker.HOME)}).stdout.split("\n")[0]
-        self.say(f"{want}, paused since " in r, f"the server was told: {want}", r)
+        self.say(f" {want}" in r and ", paused since " in r, f"the server was told: {want}", r)
 
     def quiet(self, what):
         """No packet of a connection is still tried after its firewall rule went"""

@@ -225,7 +225,7 @@ class Server:
 
     def says(self, c, name, text):
         """It asks for no jobs, and why: a pause isn't a hang. Forgotten as soon as it asks again"""
-        text = "".join(x for x in text if " " <= x <= "~")[:120].removeprefix("Waiting: ")
+        text = "".join(x for x in text if " " <= x <= "~")[:120].removeprefix("Waiting: ").rstrip(".")
         mark = HOME / f"says-{name}"
         if not mark.exists() or load_says(name)[0] != text:
             write(mark, json.dumps([text, time.time()]))
