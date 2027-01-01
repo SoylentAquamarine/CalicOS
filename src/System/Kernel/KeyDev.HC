@@ -235,11 +235,20 @@ Bool KDInputFilterPutS(U8 *st)
 //stage runs Adam on an older kernel.
 Bool (*shut_fp)()=NULL;
 I64 shut_key=0;		//Bit 0: Ctrl-Alt-Del asked for a restart, and ShutDown.HC hasn't finished it
+I64 shut_key_at=0;	//When, in jiffies
 
-U0 CtrlAltDel(I64)
+U0 CtrlAltDel(I64 sc)
 {//The first press asks for an orderly restart. A second one, or one before ShutDown.HC is loaded,
 //resets at once as it always did: the way out when the system hangs.
-  if (shut_fp && !LBts(&shut_key,0)) return;
+//Each press comes here twice (from the interrupt and from the window manager), and a held key
+//repeats: only a new press, a third of a second after the first, is a second one.
+  if (shut_fp) {
+    if (!LBts(&shut_key,0)) {
+      shut_key_at=cnts.jiffies;
+      return;
+    }
+    if (!(sc&SCF_NEW_KEY) || cnts.jiffies-shut_key_at<JIFFY_FREQ/3) return;
+  }
   LBts(sys_ctrl_alt_flags,CTRL_ALT_DEL);
 }
 
