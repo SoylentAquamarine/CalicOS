@@ -25,6 +25,13 @@
 
 ## Log
 
+**1 Jan, 07:45. In main: a file can be saved beside one with a longer name that begins alike (known problem 97).**
+- *Found* by the ring 3 tests: a program didn't start after another one had been ended while it compiled. The cause was in our FAT code, since 29 December, on both computers
+- *Repaired:* the short name of a long one always has a number. Works on disks that have the old names too
+- *Tests:* new part `short` of `storage_vm.py`: the system before fails 17 checks, now all pass, and Linux reads the same files. Seven more parts of the storage test, 25 of 25 start-up checks, Recycle Bin, old disks, updating and switching systems. Codex's review found no fault in the change
+- *Not tried:* a stick written by this system and read by Windows
+- *Next:* the SSH client's repairs (22 findings), whose last two tests are running
+
 **1 Jan, 06:50. In main: known problem 96, a small variable compared with a constant that doesn't fit into it.**
 - *Repaired:* `if (b<256)` with a one-byte `b` in memory was false. Now the variable is extended first
 - *Tests:* 2434 new ones and the 7349 from before pass. In the whole system only `DocRecalc` and `DocRecalcXY` change; the kernel is the same byte for byte but for its compile time. Full build, 11 usual test programs, 25 of 25 start-up checks
