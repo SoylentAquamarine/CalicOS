@@ -36,13 +36,50 @@ public U0 DocLoad(CDoc *doc,U8 *src2,I64 size)
     DocUnlock(doc);
 }
 
+#define DOC_WALLED	"::/etc/Walled.TXT"	//Files and folders (with a / behind) that ring 3 programs saved, one a line
+#define DOC_WALLED_MAX	0x40000
+U8 *doc_walled=NULL;
+
 Bool DocWalled(U8 *name)
 {//A file that a program in ring 3 may have written. A document can hold commands that run in ring 0,
-//so these are shown as plain text, whoever opens them
-  U8 *dir=FileNameAbs("~/Ring3/");
+//so these are shown as plain text, whoever opens them. A stick can get another letter: that doesn't count
+  U8 *dir=FileNameAbs("~/Ring3/"),*st,*end,*buf;
+  I64 n,len=StrLen(name);
   Bool res=!StrNICmp(name,dir,StrLen(dir));
   Free(dir);
+  if (res) return TRUE;
+  if (!doc_walled) {
+    buf=NULL;
+    if (FileFind(DOC_WALLED)) buf=FileRead(DOC_WALLED);
+    if (!buf) buf=StrNew("");
+    st=AStrNew(buf);
+    Free(buf);
+    if (!doc_walled) doc_walled=st;
+  }
+  if (len>2 && !StrICmp(name+len-2,".Z")) len-=2;
+  for (st=doc_walled;*st && !res;st=end) {
+    for (end=st;*end && *end!='\n';end++);
+    n=end-st;
+    if (n>3 && name[1]==':' && len>=n && !StrNICmp(name+1,st+1,n-1) && (len==n || st[n-1]=='/')) res=TRUE;
+    if (*end) end++;
+  }
   return res;
+}
+
+Bool DocWallAdd(U8 *name)
+{//A program in ring 3 is about to write this file, or into this folder (with a / behind), outside ~/Ring3
+  U8 *st;
+  I64 n;
+  if (DocWalled(name)) return TRUE;
+  st=MStrPrint("%s%s\n",doc_walled,name);
+  n=StrLen(st);
+  if (StrOcc(name,'\n') || n>DOC_WALLED_MAX || !FileWrite(DOC_WALLED,st,n)) {
+    Free(st);
+    return FALSE;
+  }
+  doc_walled=AStrNew(st);	//The old one stays in memory: another processor may be reading it
+  Free(st);
+  return TRUE;
 }
 
 public CDoc *DocRead(U8 *name=NULL,I64 flags=0)

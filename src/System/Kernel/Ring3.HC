@@ -184,7 +184,10 @@ U0 R3BlockFree(CR3Proc *p)
   CMemBlk *m;
   PUSHFD
   CLI	//A task can be ended between any two instructions: the list has to be right at each of them
-  m=p->blks[--p->blk_cnt];
+  m=p->blks;
+  p->blks=*(m+1)(CMemBlk **);
+  p->blk_cnt--;
+  p->mem-=m->pags<<MEM_PAG_BITS;
   if (m(I64)>=0x80000000) MemPagFree(m,sys_high_bp);
   else MemPagFree(m);
   POPFD
@@ -192,31 +195,26 @@ U0 R3BlockFree(CR3Proc *p)
 
 U8 *R3Block(CR3Proc *p,I64 pages,Bool high=FALSE)
 {//Zeroed whole pages, freed with the program. Never the last of the memory: the system would stop.
-//high: from above 2 GB
-  U8 *b,**list,**old;
+//high: from above 2 GB. The blocks are a chain: the address of the one before stands behind the
+//allocator's head, where there is always room before the first whole page. So at no moment is there
+//memory that R3ProcFree doesn't know of, and no list that has to grow
+  U8 *b;
   CMemBlk *m;
   I64 i,n;
   CBlkPool *bp=sys_code_bp;
   if (high) bp=sys_high_bp;
-  if (p->blk_cnt==p->blk_max) {
-    list=CAlloc((p->blk_max+(p->blk_max>>1)+64)*sizeof(U8 *),adam_task);
-    PUSHFD
-    CLI
-    old=p->blks;
-    if (old) MemCpy(list,old,p->blk_cnt*sizeof(U8 *));
-    p->blks=list;
-    p->blk_max+=p->blk_max>>1+64;
-    POPFD
-    Free(old);
-  }
   PUSHFD
   CLI
   //The pool itself keeps the reserve: it knows how much it rounds up, and other processors take some too
-  if (m=MemPagAlloc((pages+1)<<(12-MEM_PAG_BITS),bp,R3_MEM_KEEP))
-    p->blks[p->blk_cnt++]=m;
+  if (m=MemPagAlloc((pages+1)<<(12-MEM_PAG_BITS),bp,R3_MEM_KEEP)) {
+    *(m+1)(CMemBlk **)=p->blks;
+    p->blks=m;
+    p->blk_cnt++;
+    p->mem+=m->pags<<MEM_PAG_BITS;
+  }
   POPFD
   if (!m) throw('OutMem');
-  b=(m(I64)+sizeof(CMemBlk)+0xFFF)&~0xFFF;
+  b=(m(I64)+sizeof(CMemBlk)+sizeof(U8 *)+0xFFF)&~0xFFF;
   for (i=0;i<pages<<12;i+=n) {//A gigabyte takes a while: the others get their turn in between
     if (i) Yield;
     n=MinI64(pages<<12-i,0x1000000);
@@ -268,7 +266,7 @@ I64 R3Mem(CR3Proc *p,I64 size)
     }
     p->heap+=pages<<12;
   } catch {
-    Fs->catch_except=TRUE;
+    if (Fs->except_ch!='Break') Fs->catch_except=TRUE;	//That one ends the program: see R3Here
     if (first>=0) {//All or nothing. The tables stay for the next request
       for (i=0;i<pages;i++) {
 	t=R3Table(p,res+i<<12);
@@ -345,6 +343,7 @@ I64 R3Sys(I64 *f)
     case 60:
     case 231:	//exit_group
       p->code=f[3];
+      if (R3_NOT_THERE<=p->code<=R3_FAULTED) p->code&=0xFF;	//Those mean something else, see R3Wait
       R3Leave(p);
     default:
       if (p->win && fp_r3_sys)
@@ -671,10 +670,12 @@ U0 R3Init()
 //Not in safe mode: there interrupts go straight to their handlers and R3Spawn returns NULL.
   I64 *kcr3=R3GetCr3&~0xFFF;
   r3_tbuf=CAlloc(R3_TCPUS*1024*sizeof(CTask *),adam_task);
+  MemMapSay;	//Here because the start log is open by now
   if (sys_boot_blk==3)
     return;
   if (kcr3[1] || kcr3[511]) {
-    "Ring 3: the kernel uses top-level entry 1 or 511\n";
+    "Ring 3: no programs on this computer. Memory ends at %X and the kernel maps up to %X,\n",mem_physical_space,mem_mapped_space;
+    "but programs need the addresses from 8000000000 (512 GB) on. Memory may end at 492 GB at most\n";
     return;
   }
   r3_cpus=CAlloc(MP_PROCESSORS_NUM*sizeof(CR3Cpu),adam_task);
@@ -689,7 +690,6 @@ U0 R3ProcFree(CR3Proc *p)
 {
   Free(p->kstk);
   while (p->blk_cnt>0) R3BlockFree(p);
-  Free(p->blks);
   Free(p->tab);
   HashTableDel(p->syms);
   Free(p);
@@ -754,7 +754,8 @@ U0 R3TaskEnded(CTask *task)
 }
 
 CR3Proc *R3ProcNew(I64 stk_pages)
-{//A program's address space with nothing but a stack, and what the kernel keeps for it
+{//A program's address space with nothing but a stack, and what the kernel keeps for it. If there is no
+//room, all of it is freed and the exception goes on to the caller
   CR3Proc *p=CAlloc(sizeof(CR3Proc),adam_task);
   U8 *pg;
   try {
@@ -780,10 +781,17 @@ CR3Proc *R3ProcNew(I64 stk_pages)
 }
 
 CR3Proc *R3Start(CR3Proc *p,U8 *name,I64 cpu,Bool detach)
-{
+{//NULL if there is no room for the task
   p->detached=detach;
-  Spawn(&R3TaskMain,p,name,cpu);
-  if (!detach)
+  try
+    Spawn(&R3TaskMain,p,name,cpu);
+  catch
+    if (Fs->except_ch=='OutMem') {//Any other could come when the task is there already
+      if (p) R3ProcFree(p);
+      p=NULL;
+      Fs->catch_except=TRUE;
+    }
+  if (p && !detach)
     while (!p->task && !p->done)
       Yield;
   return p;
@@ -792,14 +800,21 @@ CR3Proc *R3Start(CR3Proc *p,U8 *name,I64 cpu,Bool detach)
 CR3Proc *R3Spawn(U8 *code,I64 len,U8 *name="Ring3",I64 cpu=-1,Bool detach=FALSE)
 {//Start len bytes of machine code in ring 3, in a new task. NULL if it can't. R3Wait for its
 //end, unless detached: then it may be gone already, so only compare the result with NULL.
-  CR3Proc *p;
+  CR3Proc *p=NULL;
   U8 *pg;
   if (len<1 || len>0x1000 || !r3_stubs) return NULL;
-  p=R3ProcNew(R3_STK_PAGES);
-  pg=R3Block(p,1);
-  MemCpy(pg,code,len);
-  R3Map(p,R3_BASE,pg,1,R3_PG_USER);	//Read-only
-  p->entry=R3_BASE;
+  try {
+    p=R3ProcNew(R3_STK_PAGES);
+    pg=R3Block(p,1);
+    MemCpy(pg,code,len);
+    R3Map(p,R3_BASE,pg,1,R3_PG_USER);	//Read-only
+    p->entry=R3_BASE;
+  } catch {
+    if (p) R3ProcFree(p);	//Nobody else knows of it
+    p=NULL;
+    if (Fs->except_ch!='Break') Fs->catch_except=TRUE;
+  }
+  if (!p) return NULL;
   return R3Start(p,name,cpu,detach);
 }
 
@@ -813,9 +828,13 @@ I64 R3Patch(CR3Proc *p,U8 *img,I64 len,U8 *src,U8 *end,I64 base,Bool more)
   b=CAlloc(tab0+end-src+1,adam_task);	//For the names of what is missing
   if (p->tab) MemCpy(b,p->tab,tab0);
   MemCpy(b+tab0,src,end-src);
-  Free(p->tab);
+  PUSHFD
+  CLI	//At no moment may p->tab be one that was freed
+  m=p->tab;
   p->tab=b;
   p->tab_len=tab0+end-src;
+  POPFD
+  Free(m);
   m=b0=R3Block(p,R3_START_PAGES);	//Half for its statements, half for missing functions
   m1=b=b0+R3_START_PAGES<<11;
   b1=b0+R3_START_PAGES<<12;
@@ -937,26 +956,52 @@ CR3Proc *R3Load(U8 *filename,Bool more=FALSE)
   return p;
 }
 
+U0 R3LoadUndo(CR3Proc *p,I64 base,I64 blks,I64 tab_len)
+{//A module that couldn't be taken in: its names and its memory go. It wasn't open to the program yet
+  I64 i;
+  CHashExport *ex;
+  CHash **prev;
+  for (i=0;i<=p->syms->mask;i++) {
+    prev=&p->syms->body[i];
+    while (ex=*prev)
+      if (ex->val>=base) {	//All those before lie below it
+	*prev=ex->next;
+	HashDel(ex);
+      } else
+	prev=&ex->next;
+  }
+  p->tab_len=tab_len;
+  while (p->blk_cnt>blks) R3BlockFree(p);
+}
+
 I64 R3LoadMore(CR3Proc *p,U8 *filename)
 {//Another module for a program that runs, from its own task while the kernel answers it. Where it starts,
 //0 if it doesn't fit, -1 if it is empty. It is mapped only when all of it is right. The caller does R3Arm afterwards
   CBinFile *bfh;
   U8 *img;
-  I64 size,len,base=p->img_next,res=0;
+  I64 size,len,base=p->img_next,res=0,i,n,blks=-1,tab_len=p->tab_len;
   if (!p->syms || !(bfh=FileRead(filename,&size))) return 0;
   try {
     if (size>sizeof(CBinFile) && bfh->bin_signature==BIN_SIGNATURE_VAL && bfh->org==INVALID_PTR) {
       len=bfh->patch_table_offset-sizeof(CBinFile);
       if (!len) res=-1;
       else if (0<len<=size-sizeof(CBinFile) && base+len+(R3_START_PAGES+1)<<12-R3_IMG<=R3_IMG_MAX) {
+	n=(len+0xFFF)>>12+R3_START_PAGES;
+	for (i=0;i<n;i+=512)	//All tables first, they stay: then R3Map has nothing to ask for
+	  R3Table(p,base+i<<12);
+	R3Table(p,base+(n-1)<<12);
+	blks=p->blk_cnt;
 	img=R3Block(p,(len+0xFFF)>>12);
 	MemCpy(img,bfh(U8 *)+sizeof(CBinFile),len);
 	if (res=R3Patch(p,img,len,bfh(U8 *)+bfh->patch_table_offset,bfh(U8 *)+size,base,TRUE))
 	  R3Map(p,base,img,(len+0xFFF)>>12,R3_PG_WRITE);
       }
     }
+    if (!res && blks>=0) R3LoadUndo(p,base,blks,tab_len);
   } catch {
-    Fs->catch_except=TRUE;
+    if (Fs->except_ch!='Break') Fs->catch_except=TRUE;
+    else Free(bfh);	//It goes on to the program's end
+    if (blks>=0) R3LoadUndo(p,base,blks,tab_len);
     res=0;
   }
   Free(bfh);

@@ -279,12 +279,12 @@ public U0 DocRst(CDoc *doc,Bool is_old)
   doc->best_d=I64_MAX;
 
   s=&doc->settings_head;
-  s->left_margin=DOC_DFT;
-  s->right_margin=DOC_DFT;
+  s->left_margin=0; //0 is the default here: DOC_DFT doesn't fit into 16 bits
+  s->right_margin=0;
   s->indent=0;
   s->page_len=66;
-  s->header=DOC_DFT;
-  s->footer=DOC_DFT;
+  s->header=0;
+  s->footer=0;
   s->state=DOCSS_NORMAL;
   s->comment_depth=0;
   s->paren_depth=0;

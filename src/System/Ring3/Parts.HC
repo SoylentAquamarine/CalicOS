@@ -9,9 +9,11 @@
 #define R3_PART_SIZE	0x100000	//One source
 #define R3_PARTS_SIZE	0x800000	//All those that count in the checksum
 #define R3_PARTS_TAKE	500
+#define R3_PARTS_LOST	0x2000000	//32 MB, then no more parts in this run
 
 Bool R3PartsWanted(U8 *src)
-{//Does the source that is started have a line #needs parts? Its names are kept then, for what comes later
+{//Does the source that is started have a line #needs parts? Its names are kept then, for what comes later.
+//This is only the quick look at what is usual: R3App asks the compiler too
   U8 *buf,*st;
   Bool res=FALSE;
   if (!FileFind(src,,FUF_Z_OR_NOT_Z) || !(buf=FileRead(src))) return FALSE;
@@ -24,17 +26,40 @@ Bool R3PartsWanted(U8 *src)
   return res;
 }
 
+#define R3_TMP_DIR	"~/Ring3/Tmp"	//Only what compiling makes is in here, so nothing of the person's can be deleted
+#define R3_TMP_NAME	"~/Ring3/Tmp/%X"	//The task's address
+
+I64 R3TmpTask(U8 *name)
+{//The task that made this file: its address, then _L or _P or neither, then .PRJ or .BIN. 0: it isn't one of these
+  U8 *st=name;
+  I64 res;
+  while ('0'<=*st<='9' || 'A'<=*st<='F') st++;
+  if (st==name || st-name>16) return 0;
+  res=Str2I64(name,16);
+  if (!StrNCmp(st,"_L",2) || !StrNCmp(st,"_P",2)) st+=2;
+  if (StrCmp(st,".PRJ") && StrCmp(st,".PRJ.Z") && StrCmp(st,".BIN") && StrCmp(st,".BIN.Z")) return 0;
+  return res;
+}
+
 U0 R3TmpClean()
-{//What compiling left in C:/Home when its task was ended in the middle of it: R3_ and the task's address
-  CDirEntry *list=FilesFind("~/R3_*"),*d;
-  U8 *end;
-  I64 num;
+{//What was left when a task was ended while it compiled. Before compiling: the folder is there then. Also what
+//has this task's own address: one that was ended had it before. FAT gives X_P.PRJ the short name X.PRJ, so
+//with that one left X.PRJ can't be made, and no program would start in this window
+  CDirEntry *list,*d;
+  I64 n;
+  R3DirMk("~/Ring3");
+  R3DirMk(R3_TMP_DIR);
+  list=FilesFind(R3_TMP_DIR "/*");
   for (d=list;d;d=d->next)
-    if (!(d->attr&RS_ATTR_DIR) && !StrNCmp(d->name,"R3_",3)) {
-      num=Str2I64(d->name+3,16,&end);
-      if (end>d->name+3 && (*end=='.' || *end=='_') && !TaskValidate(num)) Del(d->full_name,FALSE,FALSE,FALSE);
-    }
+    if (!(d->attr&RS_ATTR_DIR) && (n=R3TmpTask(d->name)) && (n==Fs || !TaskValidate(n))) R3DelSafe(d->full_name);
   DirTreeDel(list);
+}
+
+Bool R3PartsNoted(CCmpNote *n)
+{//Did the compiler find a #needs parts, however it is written?
+  for (;n;n=n->next)
+    if (n->type==1 && !StrNCmp(n->name,"parts ",6)) return TRUE;
+  return FALSE;
 }
 
 U8 *R3PartsFolder(CR3Win *w,U8 *name,Bool *_own)
@@ -56,12 +81,10 @@ U8 *R3PartsFolder(CR3Win *w,U8 *name,Bool *_own)
   return res;
 }
 
-U8 *R3PartOf(CDirEntry *d)
+U8 *R3PartBare(U8 *file)
 {//A source's name without .HC or .HC.Z, or NULL if it isn't one. Free it
-  U8 *res;
+  U8 *res=StrNew(file);
   I64 n;
-  if (d->attr&RS_ATTR_DIR) return NULL;
-  res=StrNew(d->name);
   n=StrLen(res);
   if (n>2 && !StrICmp(res+n-2,".Z")) res[n-=2]=0;
   if (n>3 && !StrICmp(res+n-3,".HC")) {
@@ -70,6 +93,30 @@ U8 *R3PartOf(CDirEntry *d)
   }
   Free(res);
   return NULL;
+}
+
+Bool R3PartFits(CDirEntry *d)
+{//No more than 1 MB, also when it is unpacked
+  return !(d->attr&RS_ATTR_DIR) && d->size<=R3_PART_SIZE && 0<=R3FileLen(d->full_name,d->size)<=R3_PART_SIZE;
+}
+
+U0 R3PartsAdd(U8 *buf,I64 size,I64 *_n,U8 *dir,U8 *part)
+{//One more name for the list: not twice, and none that is too long to be asked for
+  I64 n=StrLen(part);
+  U8 *st=buf;
+  if (StrLen(dir)+n+1>=R3F_NAME_MAX || *_n+n+2>size) return;
+  while (*st) {
+    if (!StrNICmp(st,part,n) && st[n]=='\n') return;
+    while (*st++!='\n');
+  }
+  StrPrint(buf+*_n,"%s\n",part);
+  *_n+=n+1;
+}
+
+U8 *R3PartOf(CDirEntry *d)
+{
+  if (d->attr&RS_ATTR_DIR) return NULL;
+  return R3PartBare(d->name);
 }
 
 CDirEntry *R3PartsFind(U8 *dir)
@@ -97,7 +144,7 @@ U0 R3PartsTake(CR3Win *w)
       if (own) {
 	list=R3PartsFind(dir);
 	for (d=list;d;d=d->next)
-	  if (cnt<R3_PARTS_TAKE && d->size<=R3_PART_SIZE && (name=R3PartOf(d))) {
+	  if (cnt<R3_PARTS_TAKE && R3PartFits(d) && (name=R3PartOf(d))) {
 	    if (buf=FileRead(d->full_name,&size)) {
 	      if (size<=R3_PART_SIZE && all+size<=R3_PARTS_SIZE) {
 		all+=size;
@@ -127,6 +174,13 @@ U0 R3PartsTake(CR3Win *w)
   last->next=first;
 }
 
+Bool R3NotesFit(CCmpNote *n)
+{//What the compiler took in: nothing in it above the size for one
+  for (;n;n=n->next)
+    if (!n->type && n->size>R3_PART_SIZE) return FALSE;
+  return TRUE;
+}
+
 Bool R3PartsSame(CCmpNote *got,CCmpNote *have)
 {//Is every source that was taken in the same, letter by letter, as when the program started?
   CCmpNote *n;
@@ -151,6 +205,7 @@ I64 R3PartList(CR3Proc *p,I64 name,I64 user)
   CR3Win *w=p->win;
   CR3File io;
   CDirEntry *list,*d;
+  CCmpNote *note;
   U8 *st,*dir=NULL,*buf,*part;
   I64 res=R3_EFAULT,n;
   Bool own;
@@ -161,20 +216,26 @@ I64 R3PartList(CR3Proc *p,I64 name,I64 user)
   if (dir=R3PartsFolder(w,st,&own)) {
     if (!own && w->held) res=R3_EACCES;	//It could tell others what is there
     else {
-      if (!own) w->strange=TRUE;
       buf=CAlloc(io.size);
       res=0;
-      list=R3PartsFind(dir);
-      for (d=list;d;d=d->next)
-	if (part=R3PartOf(d)) {
-	  n=StrLen(part);
-	  if (res+n+2<=io.size) {
-	    StrPrint(buf+res,"%s\n",part);
-	    res+=n+1;
+      if (own) {//Only what was there at the start can be used
+	n=StrLen(dir);
+	for (note=w->notes;note;note=note->next)
+	  if (!note->type && !StrNICmp(note->name,dir,n) && note->name[n]=='/' && !StrOcc(note->name+n+1,'/') &&
+		(part=R3PartBare(note->name+n+1))) {
+	    R3PartsAdd(buf,io.size,&res,st,part);
+	    Free(part);
 	  }
-	  Free(part);
-	}
-      DirTreeDel(list);
+      } else {
+	w->strange=TRUE;
+	list=R3PartsFind(dir);
+	for (d=list;d;d=d->next)
+	  if (R3PartFits(d) && (part=R3PartOf(d))) {
+	    R3PartsAdd(buf,io.size,&res,st,part);
+	    Free(part);
+	  }
+	DirTreeDel(list);
+      }
       R3Arm(p);
       MemCpy(io.buf,buf,res+1);
       Free(buf);
@@ -186,12 +247,25 @@ I64 R3PartList(CR3Proc *p,I64 name,I64 user)
   return res;
 }
 
-U0 R3NamesBack(CHashTable *old)
-{//Forget the names of a source that was compiled but isn't there
+I64 R3NamesOpen(CHashTable *t)
+{//How many classes and functions are only announced in these and older names
+  I64 i,res=0;
+  CHashClass *c;
+  for (;t && t!=cmp.asm_hash;t=t->next)
+    for (i=0;i<=t->mask;i++)
+      for (c=t->body[i];c;c=c->next)
+	if (c->type&(HTT_CLASS|HTT_FUN) && Bt(&c->flags,Cf_EXTERN)) res++;
+  return res;
+}
+
+U0 R3NamesBack(CHashTable *old,I64 open)
+{//Forget the names of a source that was compiled but isn't there. open: what R3NamesOpen said before it. If
+//it filled in an older class, that one points to classes of this source now: then its names stay in memory
   CHashTable *t;
+  Bool del=R3NamesOpen(old)==open;
   while ((t=Fs->cmp_names) && t!=old && t!=cmp.asm_hash) {
     Fs->cmp_names=t->next;
-    HashTableDel(t);
+    if (del) HashTableDel(t);
   }
 }
 
@@ -201,65 +275,80 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
   CCmpNote *notes=NULL;
   CDirEntry de;
   CHashTable *names=Fs->cmp_names;
-  U8 *st,*leaf,*dir=NULL,*file,*line,*out,*bin;
-  I64 res=0,base=p->img_next;
-  Bool own;
+  U8 *st,*leaf,*dir=NULL,*file=NULL,*line=NULL,*out=NULL,*bin=NULL;
+  I64 i,res=0,base=p->img_next,used=Fs->data_heap->used_u8s,open;
+  Bool own,stop=FALSE;
   w->part=w->part_end=0;
-  if (!p->syms) {
-    "$$RED$$The line #needs parts has to be in the source that is started.$$FG$$\n";
-    return R3_EACCES;
-  }
-  if (w->loaded>=R3_PARTS_MAX) return R3_ENOMEM;
+  if (!p->syms) return R3_EACCES;
+  if (w->loaded>=R3_PARTS_MAX || w->lost>R3_PARTS_LOST) return R3_ENOMEM;
   if (!(st=R3Copy(p,user,R3F_NAME_MAX))) return R3_EFAULT;
-  if (leaf=StrLastOcc(st,"/")) {
-    *leaf++=0;
-    dir=R3PartsFolder(w,st,&own);
-  }
-  if (!dir || !*leaf || !R3NameOk(leaf)) res=R3_EACCES;
-  else if (!own && w->held) {
-    "$$RED$$This program was allowed something, so it can't take in %Q too. Start it again.$$FG$$\n",leaf;
-    res=R3_EACCES;
-  } else {
-    if (!own) w->strange=TRUE;
-    file=MStrPrint("%s/%s.HC",dir,leaf);
-    if (!FileFind(file,&de,FUF_Z_OR_NOT_Z)) "$$RED$$There is no %Q.$$FG$$\n",file;
-    else {
-      Free(de.full_name);
-      if (de.attr&RS_ATTR_DIR || de.size>R3_PART_SIZE) "$$RED$$%Q can't be used.$$FG$$\n",file;
+  open=R3NamesOpen(names);
+  try {
+    if (leaf=StrLastOcc(st,"/")) {
+      *leaf++=0;
+      dir=R3PartsFolder(w,st,&own);
+    }
+    if (!dir || !*leaf || !R3NameOk(leaf)) res=R3_EACCES;
+    else if (!own && w->held) {
+      "$$RED$$This program was allowed something, so it can't take in %Q too. Start it again.$$FG$$\n",leaf;
+      res=R3_EACCES;
+    } else {
+      if (!own) w->strange=TRUE;
+      file=MStrPrint("%s/%s.HC",dir,leaf);
+      if (!FileFind(file,&de,FUF_Z_OR_NOT_Z)) "$$RED$$There is no %Q.$$FG$$\n",file;
       else {
-	out=MStrPrint("~/R3_%X_P",Fs);
-	bin=MStrPrint("%s.BIN.Z",out);
-	line=MStrPrint("#include \"%s\"",file);
-	Fs->cmp_keep=p->kstk;	//See CmpDeep
-	if (own) res=R3MakeLine(line,w->parts,out,&notes);
-	else res=R3MakeLine(line,dir,out,&notes);
-	Fs->cmp_keep=TRUE;
-	if (res) res=0;
-	else if (own && !R3PartsSame(notes,w->notes)) {//What the compiler really took in, not what is there now
-	  "$$RED$$%Q was changed after the program started. Start it again.$$FG$$\n",file;
-	  res=R3_EACCES;
-	} else {
-	  res=R3LoadMore(p,bin);
-	  if (res==-1) res=0;
-	  if (res) {
-	    w->loaded++;
-	    w->part=base;
-	    w->part_end=p->img_next;
-	  } else
-	    "$$RED$$There is no room for %Q, or nothing in it.$$FG$$\n",file;
+	i=R3PartFits(&de);
+	Free(de.full_name);
+	if (!i) "$$RED$$%Q can't be used.$$FG$$\n",file;
+	else {
+	  out=MStrPrint(R3_TMP_NAME "_P",Fs);
+	  bin=MStrPrint("%s.BIN.Z",out);
+	  line=MStrPrint("#include \"%s\"",file);
+	  Fs->cmp_keep=p->kstk;	//See CmpDeep
+	  Fs->except_ch=0;
+	  if (own) res=R3MakeLine(line,w->parts,out,&notes);
+	  else res=R3MakeLine(line,dir,out,&notes);
+	  Fs->cmp_keep=TRUE;
+	  stop=Fs->except_ch=='Break';	//Ctrl-Alt-C while it was compiled: that is for the program, not for the part
+	  if (res) res=0;
+	  else if (!R3NotesFit(notes)) "$$RED$$%Q includes something that is too big.$$FG$$\n",file;
+	  else if (own && !R3PartsSame(notes,w->notes)) {//What the compiler really took in, not what is there now
+	    "$$RED$$%Q was changed after the program started. Start it again.$$FG$$\n",file;
+	    res=R3_EACCES;
+	  } else {
+	    res=R3LoadMore(p,bin);
+	    if (res==-1) res=0;
+	    if (res) {
+	      w->loaded++;
+	      w->part=base;
+	      w->part_end=p->img_next;
+	      w->part_names=Fs->cmp_names;
+	    } else
+	      "$$RED$$There is no room for %Q, or nothing in it.$$FG$$\n",file;
+	  }
 	}
-	if (!w->part) R3NamesBack(names);
-	Del(bin,FALSE,FALSE,FALSE);
-	R3NotesDel(notes);
-	Free(line);
-	Free(bin);
-	Free(out);
       }
     }
-    Free(file);
+  } catch {	//Here it ends. What goes on is below, when all is given back
+    stop=Fs->except_ch=='Break';
+    R3Caught(TRUE);
+    Fs->cmp_keep=TRUE;
+    res=R3_EIO;
   }
+  if (!w->part) R3NamesBack(names,open);
+  if (bin) R3DelSafe(bin);
+  R3NotesDel(notes);
+  Free(line);
+  Free(bin);
+  Free(out);
+  Free(file);
   Free(dir);
   Free(st);
+  if (!w->part) {
+    w->lost+=MaxI64(Fs->data_heap->used_u8s-used,0);
+    if (w->lost>R3_PARTS_LOST) "$$RED$$Too many mistakes: start the program again before it takes in more.$$FG$$\n";
+  }
+  if (stop) throw('Break');	//See R3Here
   return res;
 }
 
@@ -274,7 +363,7 @@ I64 R3Part(CR3Proc *p,I64 what,I64 name,I64 user)
     case R3P_LOAD: return R3PartLoad(p,name);
     case R3P_FUN:	//Only from the last one: an older one may have the same names
       if (!(st=R3Copy(p,name,64))) return R3_EFAULT;
-      if (w->part && (ex=HashFind(st,p->syms,HTT_EXPORT_SYS_SYM)) && w->part<=ex->val<w->part_end) res=ex->val;
+      if (w->part && HashSingleTableFind(st,w->part_names,HTT_FUN) && (ex=HashFind(st,p->syms,HTT_EXPORT_SYS_SYM)) && w->part<=ex->val<w->part_end) res=ex->val;
       Free(st);
       return res;
   }

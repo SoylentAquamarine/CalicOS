@@ -88,6 +88,7 @@ Bool SlotDo(I64 action,I64 slot=0,U8 *id=NULL)
   out=r+BLK_SIZE;
   try {
     unlock=BlkDevLock(bd);
+    DrvFlush(dv);	//The record speaks of files that must be there
     which=SlotLoad(dv,b,&serial);
     if (which<0 || which==SR_DAMAGED) ok=FALSE;
     if (action==SR_SUCCESS || action==SR_FAIL) {
@@ -101,7 +102,8 @@ Bool SlotDo(I64 action,I64 slot=0,U8 *id=NULL)
       at=dv->drv_offset+SR_FIRST;
       if (which==SR_RIGHT) at=dv->drv_offset+SR_SECOND;
       cb=bd->RAM_dsk;
-      if ((*cb)(out,at,1,TRUE) && DiskSync(bd,FALSE) && DiskRead(bd,b,at) &&
+      bd->flags|=BDF_UNFLUSHED;
+      if ((*cb)(out,at,1,2) && DiskSync(bd,FALSE) && DiskRead(bd,b,at) &&
 	    !MemCmp(b,out,BLK_SIZE))
 	res=TRUE;
     }

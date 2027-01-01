@@ -318,15 +318,49 @@ Bool FAT32CDirFill(CDirEntry *tmpde,
   return res;
 }
 
+Bool FATNameLost(U8 *short_name,U8 *name)
+{//Is the short name another one than name, by more than capitals? Then a file can really be called like that.
+  U8 buf[16];
+  FATFromName(buf,short_name);
+  return StrICmp(buf,name)!=0;
+}
+
+U0 FATTailSet(U8 *dst,U8 *base,I64 n)
+{//ABCDEFGH becomes ABCDEF~1
+  I64 i,j;
+  MemCpy(dst,base,11);
+  for (i=7;n && i;i--) {
+    dst[i]='0'+n%10;
+    n/=10;
+  }
+  dst[i]='~';
+  for (j=0;j<i;j++)
+    if (dst[j]==CH_SPACE) dst[j]='_';
+}
+
+I64 FATTail(U8 *src,U8 *base)
+{//The number, if src is what FATTailSet makes of base. Else 0.
+  I64 i,n=0,m=1;
+  U8 buf[11];
+  for (i=7;i>1 && '0'<=src[i]<='9';i--) {
+    n+=(src[i]-'0')*m;
+    m*=10;
+  }
+  if (!n || src[i]!='~') return 0;
+  FATTailSet(buf,base,n);
+  if (MemCmp(buf,src,11)) return 0;
+  return n;
+}
+
 Bool FAT32DirFill(CFAT32DirEntry *de,
-	CDirEntry *tmpde,I64 *_de_cnt,CDate _local_time_offset)
-{//Up to three long-name slots followed by the short entry.
+	CDirEntry *tmpde,I64 *_de_cnt,CDate _local_time_offset,Bool long_name=FALSE)
+{//Up to three long-name slots followed by the short entry. long_name: also if the short one is enough.
   I64 de_cnt=0,i,j,l,len=StrLen(tmpde->name);
   U8 dname[16],short_name[11],*ptr;
   CFAT32DirEntryLong *ld=de;
   if (!FATNameTo(short_name,tmpde->name)) return FALSE;
   FATFromName(dname,short_name);
-  if (StrCmp(dname,tmpde->name)) de_cnt=(len+12)/13;
+  if (long_name || StrCmp(dname,tmpde->name)) de_cnt=(len+12)/13;
   MemSet(de,0,(de_cnt+1)*sizeof(CFAT32DirEntry));
   for (i=0;i<de_cnt;i++) {
     ptr=&ld[i];
@@ -412,7 +446,7 @@ Bool FATDirNext(CDrv *dv,CFATCursor *d,Bool grow=FALSE)
     d->fast=FATReadAhead(dv,d->fast,c);
     if (c==INVALID_CLUS) {
       if (!grow) return FALSE;
-//Empty it before it's linked, or a power cut leaves old data in the folder.
+//Empty it before it's linked, or a power cut leaves old data in the folder. BlkWriteZero flushes.
       c=ClusAlloc(dv,0,1);
       BlkWriteZero(dv,Clus2Blk(dv,c),dv->spc);
       FATEntry(dv,d->c,c);
@@ -628,8 +662,21 @@ Bool FAT32Cd(U8 *name,I64 cur_dir_clus)
   return FALSE;
 }
 
+U0 FATCountForget(CDrv *dv)
+{//FSInfo's number of free clusters can't be kept right in a power cut. "Unknown" must be on the disk
+//before the table changes. Once for each drive that another system wrote to: it stays unknown.
+  I64 old=dv->fis->free_clus;
+  if (!dv->file_system_info_sect || old==0xFFFFFFFF) return;
+  dv->fis->free_clus=-1;
+  try
+    BlkWrite(dv,dv->fis,dv->file_system_info_sect,1);
+  catch
+    dv->fis->free_clus=old;	//The next change tries it again
+}
+
 U0 FAT32FreeClus(CDrv *dv,I64 c)
-{
+{//No name may lead to these clusters any more, on the disk. Without a flush: what a power cut takes
+//from this is lost room, and no file.
   Bool unlock,unlock_break;
   DrvChk(dv);
   if (dv->fat_no_mirror) return;
@@ -637,13 +684,10 @@ U0 FAT32FreeClus(CDrv *dv,I64 c)
   try {
     unlock_break=BreakLock;
     unlock=DrvLock(dv);
+    FATCountForget(dv);
     while (FATDataClus(dv,c))
       c=FATEntry(dv,c,0);
     DrvFATBlkClean(dv);
-    if (dv->file_system_info_sect) {
-      dv->fis->free_clus=-1;
-      BlkWrite(dv,dv->fis,dv->file_system_info_sect,1);
-    }
     if (unlock) DrvUnlock(dv);
     if (unlock_break) BreakUnlock;
   } catch {
@@ -669,7 +713,8 @@ Bool FAT32ShortenClus(CDrv *dv,I64 c,I64 keep)
       next=FATEntry(dv,c);
       if (FATDataClus(dv,next)) {
 	FATEntry(dv,c,0x0FFFFFFF);
-	DrvFATBlkClean(dv);	//The new end is on the disk before anything is free
+	DrvFATBlkClean(dv);
+	DrvFlush(dv);	//The new end is on the disk before anything is free
 	FAT32FreeClus(dv,next);
       } else
 	next=0;
@@ -709,6 +754,11 @@ public Bool DrvRoom(U8 drv_let,I64 blks)
   return blks<=0;
 }
 
+I64 FATBlkOf(CDrv *dv,I64 c)
+{//Which block of the table holds cluster c's link?
+  return (c*dv->fat_bits)>>(BLK_SIZE_BITS+3);
+}
+
 I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
 {//Check capacity before touching the chain. Never wrap a contiguous run.
   I64 start,j,i,found=0,first=0,next=0x0FFFFFFF;
@@ -733,6 +783,7 @@ I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
       if (j==dv->fat_limit && !contiguous) j=2;
     }
     if (found<cnt) throw('Drv');
+    FATCountForget(dv);
     if (contiguous) start=j-cnt;
     j=start;
     i=0;
@@ -744,16 +795,23 @@ I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
     first=chain[0];
 //Backwards, and the old end last. The FAT goes to the disk sector by sector, so
 //the other way round a power cut can leave a link to a cluster that is still free.
+//A new chain has no name yet, so its sectors need no order. A chain that exists does.
     for (i=cnt-1;i>=0;i--) {
       FATEntry(dv,chain[i],next);
       next=chain[i];
     }
-    if (c) FATEntry(dv,c,first);
+    if (c) {
+      for (i=0;i<cnt && dv->fat_bits!=12 && FATBlkOf(dv,chain[i])==FATBlkOf(dv,c);i++);
+      if (i<cnt) {//Not all in one block. What is in the same one as the old end goes out together with it
+	if (dv->fat_bits==12 || FATBlkOf(dv,c)!=dv->cur_fat_blk_num) DrvFATBlkClean(dv);
+	DrvFlush(dv);
+      }
+      FATEntry(dv,c,first);
+    }
     DrvFATBlkClean(dv);
     dv->fis->most_recently_alloced=chain[cnt-1];
-    dv->fis->free_clus=-1;
     if (dv->file_system_info_sect)
-      BlkWrite(dv,dv->fis,dv->file_system_info_sect,1);
+      BlkWriteLater(dv,dv->fis,dv->file_system_info_sect,1);
     if (unlock) DrvUnlock(dv);
     if (unlock_break) BreakUnlock;
   } catch {
@@ -795,19 +853,27 @@ Bool FATMoveShared(CDrv *dv,CFAT32DirEntry *e)
          peer->clus_lo==e->clus_lo && peer->clus_hi==e->clus_hi;
 }
 
-Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool keep=FALSE)
-{//keep: tmpde's clusters belong to a file that exists. Don't free them if this fails.
+Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool keep=FALSE,Bool later=FALSE)
+{//keep: tmpde's clusters belong to a file that exists. Don't free them if this fails. So do they without
+//free_old_chain. later: if only size and time of a file change, it waits for the caller's DrvFlush.
   CFATCursor d;
   CFAT32DirEntry de[4],*e,sector[16];
   CFAT32DirEntryLong *ld=de;
-  I64 i,j,n,run,blks[4],slots[4],xsum,c,old,alias=0,other_blk=0,other_slot=0;
-  Bool unlock,unlock_break,end,collision,extend,written=FALSE,own=FALSE;
+  I64 i,j,n,run,blks[4],slots[4],xsum,c,old,alias=0,most,other_blk=0,other_slot=0;
+  U8 base[11];
+  Bool unlock,unlock_break,end,collision,extend,written=FALSE,own=FALSE,mine=free_old_chain && !keep;
   CDirEntry name;
   if (dv->fat_no_mirror) return FALSE;
   if (!FAT32DirFill(de,tmpde,&n,dv->fat32_local_time_offset))
     throw('File');
+  MemCpy(base,de[n-1].name,11);
+  //A long name's short one has a number, always. Without it, it would be the name of another file.
+  if (FATNameLost(base,tmpde->name)) {
+    FATTailSet(de[n-1].name,base,++alias);
+    for (i=0;i<n-1;i++) ld[i].xsum=FATNameXSum(de[n-1].name);
+  }
   if (!(tmpde->attr&RS_ATTR_DIR) && tmpde->size>0xFFFFFFFF) {
-    if (!keep) FAT32FreeClus(dv,tmpde->clus);
+    if (mine) FAT32FreeClus(dv,tmpde->clus);
     PrintErr("Too large for FAT: 4 GB or more\n");
     return FALSE;
   }
@@ -817,7 +883,7 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool 
     c=Name2DirClus(dv,cur_dir);
     do {
       FATDirStart(dv,&d,c);
-      run=xsum=0;
+      run=xsum=most=0;
       extend=collision=end=FALSE;
       MemSet(&name,0,sizeof(CDirEntry));
       do {
@@ -836,7 +902,10 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool 
             if ((e->attr&RS_ATTR_LONG_NAME_MASK)==RS_ATTR_LONG_NAME)
               DirLongNameFill(&name,e,&xsum);
             else {
-              if (!MemCmp(e->name,de[n-1].name,11)) collision=TRUE;
+              if (!(e->attr&RS_ATTR_VOL_ID)) {//The drive's own name is no file
+                if (!MemCmp(e->name,de[n-1].name,11)) collision=TRUE;
+                most=MaxI64(most,FATTail(e->name,base));
+              }
               if (xsum!=FATNameXSum(e->name)) MemSet(&name,0,sizeof(CDirEntry));
               if (!(e->attr&RS_ATTR_VOL_ID) &&
                   FAT32CDirFill(&name,e,dv->fat32_local_time_offset) &&
@@ -852,7 +921,7 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool 
 new_replace:
                 if (keep) goto new_done; //Never overwrite a racing destination.
                 if ((e->attr^de[n-1].attr)&RS_ATTR_DIR) {//Never a file for a folder, or the reverse
-                  if (!keep && e->clus_lo+e->clus_hi<<16!=tmpde->clus)
+                  if (mine && e->clus_lo+e->clus_hi<<16!=tmpde->clus)
                     FAT32FreeClus(dv,tmpde->clus);
                   PrintErr("A folder or file of that name is there already\n");
                   goto new_done;
@@ -868,7 +937,10 @@ new_replace:
                 e->attr=de[n-1].attr|e->attr&RS_ATTR_HIDDEN;	//Saving doesn't show it again: FileHide does
                 e->WrtTime=de[n-1].WrtTime;
                 e->WrtDate=de[n-1].WrtDate;
-                BlkWrite(dv,d.de,d.blk,1);
+                if (later && old==tmpde->clus)
+                  BlkWriteLater(dv,d.de,d.blk,1);
+                else
+                  BlkWrite(dv,d.de,d.blk,1);
                 if (free_old_chain && old!=tmpde->clus) FAT32FreeClus(dv,old);
                 written=TRUE;
                 goto new_done;
@@ -886,27 +958,23 @@ new_next:
         goto new_replace;
       }
       if (collision) {
-        if (n==1 || ++alias>999999) {
-          if (!keep) FAT32FreeClus(dv,tmpde->clus);
+        if (n==1) //On a disk from before: this name is the short one of a long name. Write it as a long one too.
+          FAT32DirFill(de,tmpde,&n,dv->fat32_local_time_offset,TRUE);
+        if (most<999999) alias=most+1; //None has that, so this is the last time through
+        else if (++alias>999999) {
+          if (mine) FAT32FreeClus(dv,tmpde->clus);
           PrintErr("Short name already in use\n");
           goto new_done;
         }
-        j=alias;
-        for (i=7;j;i--) {
-          de[n-1].name[i]='0'+j%10;
-          j/=10;
-        }
-        de[n-1].name[i]='~';
-        for (j=0;j<i;j++)
-          if (de[n-1].name[j]==' ') de[n-1].name[j]='_';
+        FATTailSet(de[n-1].name,base,alias);
         for (i=0;i<n-1;i++) ld[i].xsum=FATNameXSum(de[n-1].name);
       }
     } while (collision);
     if (run<n) {
-      own=!keep;	//The folder can't grow on a full disk: give the file's room back
+      own=mine;	//The folder can't grow on a full disk: give the file's room back
       if (!FATDirNext(dv,&d,TRUE)) {
         own=FALSE;
-        if (!keep) FAT32FreeClus(dv,tmpde->clus);
+        if (mine) FAT32FreeClus(dv,tmpde->clus);
         PrintErr("FAT root directory full\n");
         goto new_done;
       }
@@ -977,8 +1045,8 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
   CFATCursor d;
   CFAT32DirEntry *e,prev[16];
   CFAT32DirEntryLong *le;
-  I64 i,j,k,res=0,xsum=0,sum=0,last=0,last2=0,parts=0,all=0;
-  Bool unlock_break,unlock;
+  I64 i,j,k,res=0,xsum=0,sum=0,last=0,last2=0,parts=0,all=0,n,gone[16];
+  Bool unlock_break,unlock,end=FALSE;
   CDirEntry name;
   if (dv->fat_no_mirror) return 0;
   MemSet(&name,0,sizeof(CDirEntry));
@@ -987,9 +1055,13 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
     unlock=DrvLock(dv);
     FATDirStart(dv,&d,Name2DirClus(dv,cur_dir));
     do {
+      n=0;	//Names of this sector that go
       for (i=0;i<16;i++) {
         e=&d.de[i];
-        if (!*e->name) goto del_done;
+        if (!*e->name) {
+          end=TRUE;
+          break;
+        }
         if (*e->name!=0xE5 && (e->attr&RS_ATTR_LONG_NAME_MASK)==RS_ATTR_LONG_NAME) {
 //Also of a long name we can't show: its parts go too. They count only if none is missing.
           le=e;
@@ -1024,18 +1096,25 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
               BlkWrite(dv,prev,last,1);
             }
             for (j=0;j<=parts && j<=i;j++) *d.de[i-j].name=0xE5;
-            BlkWrite(dv,d.de,d.blk,1);
-            if (dv->root_blks) name.clus=e->clus_lo;
-            if (!keep && !FATMoveShared(dv,e)) FAT32FreeClus(dv,name.clus);
+            gone[n++]=i;
           }
           parts=0;
           MemSet(&name,0,sizeof(CDirEntry));
         }
       }
+      if (n) {
+        BlkWrite(dv,d.de,d.blk,1);	//First all the names of this sector, then what they had
+        if (!keep)
+          for (i=0;i<n;i++) {
+            e=&d.de[gone[i]];
+            j=e->clus_lo;
+            if (!dv->root_blks) j|=e->clus_hi<<16;
+            if (!FATMoveShared(dv,e)) FAT32FreeClus(dv,j);	//Two names of one file: the second finds it free
+          }
+      }
       last2=last;
       last=d.blk;
-    } while (FATDirNext(dv,&d));
-del_done:
+    } while (!end && FATDirNext(dv,&d));
     if (unlock) DrvUnlock(dv);
     if (unlock_break) BreakUnlock;
   } catch {

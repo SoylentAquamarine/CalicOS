@@ -97,14 +97,14 @@ U0 DocRecalcXY(CDoc *doc,CDocEntry *doc_e,
 	    doc->page_line_num%doc_e->settings.page_len;
     else
       doc->page_line_num=doc->page_line_num%doc_e->settings.page_len;
-    if (doc_e->settings.header!=DOC_DFT &&
+    if (doc_e->settings.header!=0 &&
 	  doc->page_line_num<doc_e->settings.header) {
       y+=doc_e->settings.header-doc->page_line_num;
       doc->page_line_num=doc_e->settings.header;
     }
-    if (doc_e->settings.footer==DOC_DFT) {
+    if (doc_e->settings.footer==0) {
       if (doc->page_line_num>=doc_e->settings.page_len) {
-	if (doc_e->settings.header==DOC_DFT)
+	if (doc_e->settings.header==0)
 	  doc->page_line_num=0;
 	else {
 	  doc->page_line_num=doc_e->settings.header;
@@ -115,7 +115,7 @@ U0 DocRecalcXY(CDoc *doc,CDocEntry *doc_e,
       if (doc->page_line_num>=
 	    doc_e->settings.page_len-doc_e->settings.footer) {
 	y+=doc_e->settings.footer;
-	if (doc_e->settings.header==DOC_DFT)
+	if (doc_e->settings.header==0)
 	  doc->page_line_num=0;
 	else {
 	  doc->page_line_num=doc_e->settings.header;
@@ -734,7 +734,7 @@ public Bool DocRecalc(CDoc *doc,I64 recalc_flags=RECALCt_NORMAL)
 	y++;
 	doc->page_line_num++;
 rc_start_of_line:
-	if (s->left_margin==DOC_DFT)
+	if (s->left_margin==0)
 	  x=s->indent;
 	else
 	  x=s->indent+s->left_margin;
@@ -751,16 +751,16 @@ rc_adjust_xy:
 	      doc->page_line_num=doc->page_line_num%s->page_len;
 	  }
 	}
-	if (s->header!=DOC_DFT) {
+	if (s->header!=0) {
 	  if (doc->page_line_num<s->header) {
 	    y+=s->header-doc->page_line_num;
 	    doc->page_line_num=s->header;
 	    goto rc_start_of_line;
 	  }
 	}
-	if (s->footer==DOC_DFT) {
+	if (s->footer==0) {
 	  if (doc->page_line_num>=s->page_len) {
-	    if (s->header==DOC_DFT)
+	    if (s->header==0)
 	      doc->page_line_num=0;
 	    else {
 	      doc->page_line_num=s->header;
@@ -771,7 +771,7 @@ rc_adjust_xy:
 	} else {
 	  if (doc->page_line_num>=s->page_len-s->footer) {
 	    y+=s->footer;
-	    if (s->header==DOC_DFT)
+	    if (s->header==0)
 	      doc->page_line_num=0;
 	    else {
 	      doc->page_line_num=s->header;

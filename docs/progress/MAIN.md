@@ -1,29 +1,154 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 17:10)
+## Now (1 Jan 2027, 10:06)
 
-**In short.** The core comes first. Both computers run build 7 of 0.1.4 since 17:10. Build 8 with the storage repairs is being prepared. Logging is being built.
+**In short.** The core comes first. Both computers run build 8 of 0.1.4 since 31 December, 22:45. Everything for build 9 is being finished and merged, one piece at a time.
 
 **Next**
-1. Build 8: storage, updater and loader repairs (second round under way), a repair in the ring 3 command line, then the last programs in ring 3
-2. VirtualBox, in a turn of its own, then the hardware tests over the network. After that the number can become 0.1.5
-3. Logging (37), step by step
-4. Rest of ring 3, the root of C, video. Windows and everything else wait
+1. Merge what is in its last tests: pulled-out USB sticks
+2. Build 9 with all of it: every test in QEMU, then VirtualBox, then the HP and the MacBook
+3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
+4. Then the rest of ring 3, the root of C, video. Windows and everything else wait
 
-**Side jobs running:** logging; review of storage, updater and loader; a script for the hardware tests; the last programs into ring 3; SSH from CalicOS to other computers (item 19); the rest of SQLite; USB sticks pulled out on older controllers (57). Checked every 5 minutes (Steve, 16:15)
+**Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**The machines: both run db1b5cb (0.1.4, build 7).** HP since 17:07, MacBook since 17:10
-- HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
-- SQLite works on the HP. The MacBook doesn't have it yet
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+
+**The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
+- Listen for sound and move the pointer on the MacBook
+- The power button, once the graceful shutdown is on the HP
 - Which things in the root of C should be hidden?
-- The new start-up loader on the HP, when it is ready: needs Steve's yes
+- The new start-up loader on the HP: needs Steve's yes
 - Mouse, keyboard, sound and a few games by hand on both computers
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 10:06. In main: the graceful shutdown, with the power button (Steve's wish of 31 December).** How it works: [docs/SHUTDOWN.md](../SHUTDOWN.md)
+- *What people see:* the screen dims and a box counts down 5 seconds, with "now" and Cancel. Windows with unsaved text are named first
+- *What happens:* programs are asked to close, files being written get finished, the disks are written out, and the log ends with "Clean stop". Every step has a limit, so a program or stick that hangs can't keep the computer on
+- *Who comes through it:* Start menu, Ctrl-Alt-Del, a short press of the power button, SSH, the updater. Settings are in Control Panel > Power: what the button does, how long the box waits, and when the screen goes black
+- *Two reviews by Codex:* of the second one's twelve findings eleven are repaired. The last one, a lock that stays with a program ended in the middle of a USB transfer, belongs to the USB job
+- *Tests:* together with today's main 15 of its 30 parts, start-up 25 of 25, storage, ring 3, random calls, picking files, SSH server. All 30 parts ran on the branch before that
+- *One failure, not explained:* the part "cancel" failed 1 time in 12. The third tap of the Start key didn't open the menu, so no shutdown was asked for. The Start key's code wasn't changed
+- *Not tested:* the HP, the MacBook, a real power button. Sleep and hibernate don't exist
+- *USB removal:* the key lost with an old USB 1 controller can be repeated now: two fault cases one after the other. An older image of the job loses keys about as often. The cause is being looked for
+
+**1 Jan, 09:19. In main: disk flushes (known problem 93), and a test that makes random system calls (99).**
+- *Flushes:* a save needs far fewer confirmations from the disk, and typing goes on while a disk is slow. Saving 700 KB with 30 ms per flush: 0.07 s, before 1.07 s. From USB in VirtualBox: 0.2 s, before 2.2 s
+- *Changed:* a disk that fails a flush can only be read until it is mounted again. Before build 9 a stick that gives no clear answer must be told apart from that; the USB job does it
+- *Tests:* on the branch, power cuts on 8 kinds of disk (sata and usb on its last image, the others one image earlier): no damaged disk. VirtualBox from USB twice, 17 of 17. Together with today's main: start-up 25 of 25, storage, ring 3 with a full disk, picking files, random calls, SSH server
+- *Random calls:* a ring 3 program calls the system with impossible values. 64,000 calls in 16 runs: the kernel's marked memory unchanged, no file changed outside the program's folder. It found 99. Memory in use grew by 116 KB over 14 different runs. The same run seven times over (two seeds tried) costs 1 KB at most, so it does not grow with use; what stays behind once is not known
+- *Not tested:* the HP, the MacBook, CD writers, VirtualBox with the combined version
+
+**1 Jan, 08:42. In main: a build no longer says "done" when a part of the system doesn't compile (known problem 98).**
+- *Found* by the ring 3 job: with a mistake in `Ring3/Host.HC` the desktop comes up, and no ring 3 program starts. Only the later tests showed it
+- *Repaired:* the last step of the build starts the finished disk anyway. It now reads the log of that start too
+- *Tried:* a good disk is accepted, one with a mistake put in is refused with file and line, and so is one that was never started. A full build of today's main passed, in 3 minutes
+
+**1 Jan, 08:35. In main: the last three programs of Start > Programs run in ring 3.** The music player, Calico Music and OldDisks. Nothing in Programs and Games runs in ring 0 any more.
+- *New for this:* files that the person picks. The system shows its own window, and the program gets a number and never a path. Folders with keys and passwords are excluded, whatever is picked. Saving asks where, and before a file is replaced
+- *Songs:* a song is a program, and anyone can have written it. Each one runs by itself now, without files, network or questions
+- *In the kernel:* a program that gets no memory halfway goes away completely; a message was read after it was freed; a full disk is the result of a call and doesn't end the program
+- *Changed for people:* Calico Music deletes songs only in its own folder, elsewhere Files does it; rating or saving there asks each time; F1 shows a short help, the full page is under Help on This Program; the song's window is at the bottom
+- *Three reviews, 40 findings:* all repaired but four. Failed compiles leave up to 32 MB behind until the program ends; a table stays large after an undo; a new file that fails counts against its folder's limit. One was judged to be no fault
+- *Tests:* 11 on the last image, among them 25 of 25 start-up checks, files, songs, documents, MOD songs, the games and streaming on 4 sound cards. Five more on the image before it (permissions, music player, old disks, sound, memory). The Intel sound card failed once while the disk was swamped and passed twice since
+- *Not tested:* VirtualBox, the HP, the MacBook, "play all" in the JukeBox. To look at on AMD, found by reading and not certain: what happens when a non-maskable interrupt comes during a ring 3 program
+- *USB removal:* with an old USB 1 controller one of 20 keys was lost once. Not merged before that is understood
+
+**1 Jan, 08:07. In main: the SSH client's repairs (22 findings of two reviews).** CalicOS can log in to other computers since build 8.
+- *The worst one:* `SshPut` could destroy the file it was to replace when the connection broke at the wrong moment. Now the new file takes the old one's place in one step
+- *Also:* a connection whose other side is gone ends after about a minute (it stayed for ever); many keys at once and large pastes aren't lost; Shift-Insert pastes; the terminal says how the program there ended; a smaller window keeps the right lines; TCP gives up after 100 seconds, as it was meant to
+- *Tests:* 25 of 25 start-up checks, SSH server, the client's whole test with 220 checks. Three checks of the terminal failed while the disk was swamped; the terminal part passed twice on the quiet disk. The shell test failed three times in those hours too and passed twice with its better version
+- *Not tested:* on the HP, the MacBook or over a real network; copying to a computer without GNU's tools, a Mac for example. In QEMU one of the TCP tests ("the other side breaks it off") fails now and then, with the old source too
+- *Graceful shutdown: built and tested, but not merged.* Codex's second review found gaps: a write on another core could slip past the gate, and the look for unsaved text could wait for ever for a broken disk. Back to its job
+
+**1 Jan, 08:01. The ThinkStation's disk was swamped since 01:12, and nearly full.**
+- *Seen:* tests failed for no reason in CalicOS: the shell test three times, three parts of the SSH client's. In the pictures the whole virtual machine stood still for more than a minute
+- *Cause:* an ffmpeg of another session (Steve's films) wrote one file without an end, 1.3 TB at 40 MB/s. The disk is a mechanical one, so everybody else waited 50 to 70% of the time. That virtual machines stand still because of it is *probable*, not proven
+- *Settled:* that session stopped it itself at 08:00, 1.5 TB are free again. 93 GB were left
+- *Own mistake:* I had seen that ffmpeg at 06:27 in the list of processes and didn't ask what it does. Slow builds (12 minutes instead of 5) were a sign too
+- *Test improved:* `shell_vm.py` waits until each question and the list of suggestions are on the screen, and no longer for a fixed time
+- *Consequence:* failures between 01:12 and 08:00 that nobody could explain are worth one more run
+
+**1 Jan, 07:45. In main: a file can be saved beside one with a longer name that begins alike (known problem 97).**
+- *Found* by the ring 3 tests: a program didn't start after another one had been ended while it compiled. The cause was in our FAT code, since 29 December, on both computers
+- *Repaired:* the short name of a long one always has a number. Works on disks that have the old names too
+- *Tests:* new part `short` of `storage_vm.py`: the system before fails 17 checks, now all pass, and Linux reads the same files. Seven more parts of the storage test, 25 of 25 start-up checks, Recycle Bin, old disks, updating and switching systems. Codex's review found no fault in the change
+- *Not tried:* a stick written by this system and read by Windows
+- *Next:* the SSH client's repairs (22 findings), whose last two tests are running
+
+**1 Jan, 06:50. In main: known problem 96, a small variable compared with a constant that doesn't fit into it.**
+- *Repaired:* `if (b<256)` with a one-byte `b` in memory was false. Now the variable is extended first
+- *Tests:* 2434 new ones and the 7349 from before pass. In the whole system only `DocRecalc` and `DocRecalcXY` change; the kernel is the same byte for byte but for its compile time. Full build, 11 usual test programs, 25 of 25 start-up checks
+- *Not built yet:* this together with the log's repairs of 06:33. They share no source file. The next full build has both
+- *Going on:* disk flushes, pulled-out USB sticks, ring 3, SSH client (final tests), graceful shutdown. SQLite and RISC-V are paused
+
+**1 Jan, 06:33. In main: the repairs of both reviews of the logging.**
+- *Repaired:* 17 of the 18 findings. The serious ones: a crash's own line could be refused although its record was then cleared, one blocked file stopped all others, and "stopped" was written although the last save had failed
+- *New:* `Start.TXT` can say "incomplete": the computer was stopped, but something didn't get to the disk. The next start tells it
+- *Left:* number 10 of the second review. The limit on lines per second gives a little too much back after a wait of more than a second
+- *Tests:* a full build together with the new compiler. Six parts of `log_vm`, 25 of 25 start-up checks, shell, ring 3, memory, storage. Not tried: a real disk whose save fails, two processors crashing at once
+- *Problem 96 (compiler):* 2434 tests pass. Only two functions of the system change, both for showing documents; the kernel is the same byte for byte. Its usual tests are running
+- *Waiting for this merge:* graceful shutdown and disk flushes, which change the same file
+
+**1 Jan, 05:50. In main: the compiler's repair for the result of an assignment (known problem 95).**
+- *What was wrong:* eight faults in one corner, all from TempleOS. Wrong values in `a=b=0`, bytes overwritten behind a small variable, the wrong element in `i=k+p[i]`, a crash with a large constant
+- *How it was found:* one by the program session, the others by my tests and by Codex reading the repair three times. My first version was wrong, see 04:20
+- *Tests:* 7349 checks; a full build; 19 test programs, 25 of 25 start-up checks. The loader's test needs more than its 15 minutes when four machines run, so it ran in two parts
+- *In the system:* the machine code of about 40 functions changed, nearly all got shorter. Each of them uses the result of an assignment
+- *Not done:* on the computers. That comes with build 9
+- *Next:* known problem 96, a constant that doesn't fit. Written, its tests come next
+
+**1 Jan, 04:20. The compiler repair was not right yet. It is corrected, and a second old fault is known (96).**
+- *My mistake:* the first repair handed on only what fitted into the variable. `a=(b*=3)` with `b` at 200 gave 88 and not 600, and the guide to the language says the whole value counts. My 5719 tests used only numbers that fit. Codex saw it while reading
+- *Now:* the whole value, wherever the variable is. 6837 checks pass; the compiler before fails 2048 of them. Also repaired: `i=k+p[i]` read the wrong element when `i` was in a register
+- *New, known problem 96:* `if (b<256)` with a one-byte `b` in memory is answered wrongly. Old too. It gets its own branch, because old programs may count on it
+- *Doing:* full build, comparison of the machine code, a second look by Codex. Then the usual tests and the merge
+- *From 02:45 to 04:00 nearly everything stood still:* eight side jobs together used up the allowance of five hours. Since then four run at a time: disk flushes, USB removal, logging, ring 3. Shutdown, the SSH client, SQLite and RISC-V wait, with their work saved
+- *Ring 3's second review is read:* 12 findings, seven to repair before the merge
+
+**1 Jan, 02:43. The compiler repair (known problem 95) passes its tests on branch `claude/assign`; not merged yet.**
+- *Three faults, not one:* wrong width, whole numbers mixed with F64, and a result marked as unused (`a=(*p|=1)`)
+- *Tests:* 5719 checks; 1854 fail with the compiler before, none after. Built with itself three times, the second and third are the same
+- *In the system:* 31 differences in the machine code of 496 files. Some are addresses the comparison doesn't recognize; the others (among them DocRecalc, PartPlan, CPURep, the SSH terminal, R3May) are still to be looked at one by one
+- *Still to do before the merge:* that look, a full build, smoke and the usual tests
+- *Second reviews, all back to their jobs:* USB removal (9 to repair before the merge), logging (8), disk flushes (6), SSH client, shutdown. Ring 3's second review is in `~/upd/codex/r3rev2.md`, not read yet
+
+**1 Jan, 02:15. Second reviews: nothing merges on its first "done". The compiler fault is proven and wider than reported.**
+- *Compiler (known problem 95):* beside the wrong value it can overwrite the bytes behind a small variable, shown in QEMU. A repair is written and compiles; tests next
+- *Graceful shutdown:* works in its tests, but Codex found 24 faults by reading. The serious ones: it can hang before the countdown, end a program in the middle of a file, lose unsaved text in a tab that isn't in front, and reset at once when Ctrl-Alt-Del is held. All back to the job; not merged
+- *SSH client:* of the 13 earlier findings 8 are repaired, 5 only partly; 9 smaller faults. Back to the job
+- *Disk flushes:* 13 findings. The batching of the log files often doesn't batch: two flushes for each small log are left, which is known problem 93 itself. Seven go before the merge, four into a second round
+- *Sign-up sheet:* older copies in the worktrees passed jobs that had waited longer; all jobs use `~/bin/vmslot` now
+- *My slips:* a test script started the wrong way, and then refused by an old limit of two machines in `tools/tests/sqlite/vm.sh`. Half an hour lost
+
+**1 Jan, 01:44. The sign-up tool is repaired after a review; a compiler fault from the program session (known problem 95).**
+- *`tools/vmslot.sh`:* Codex reviewed it because my first version had deadlocked the builds. 14 findings, all true, all repaired. The ones that mattered: a lock that couldn't be had still let the command start; ending the tool left its command running with the place given away; a ticket of a dead job with a reused process number could block every build; `places 0` stopped all runs; the whole-computer sign-up could pass waiting builds and started although a machine was still running
+- *Its test:* `tools/tests/test_vmslot.py`, 12 checks on a sheet of its own, no machine started. Old copies in the jobs' worktrees and the new one were tried on one sheet: never too many runs, never two builds
+- *My slip, caught before it went live:* my draft took the build script's own lock, the fault of last night again
+- *Program session, note 10:* the compiler fault above. *Note 11:* when its branch `claude/commodore-disks` is merged, `ExOldDisk` in Explorer.HC should also take .D64, .D71 and .D81
+
+**1 Jan, 01:33. The end of memory is repaired (known problem 94), with six review findings in the memory mapping.** In main, for build 9.
+- *The repair:* one place at the start of the page table set-up, for BIOS and UEFI starts. Reserved ranges no longer count for the end of memory; never below 4 GB. Device windows above the end work as before (the test's NVMe window is at 512 GB)
+- *Codex's six findings were all true:* a 2 MB page stayed cached when the table for its split couldn't be had (build 8 left 6 such pages, now 0); adjacent usable ranges counted as mixed; zero-length ranges; page tables cleared before checking they fit (a machine with memory at 5 TB never reached the desktop, now it starts with less); the BIOS list that stops at 47 entries now says so; the ring 3 message names its limits
+- *Tests on one build of this source:* `mem_vm` nine cases (four new), `ring3_vm`, `efi_vm`, smoke 25 of 25, and the new `amd_vm` with four processor names under emulation
+- *Not done:* the UEFI loader's silent stop at 256 entries. *Not on hardware:* it is start-up code; the HP first, with the watchdog
+- *The job's own slip:* for part of the night two of its machines ran at once
+- *Also merged:* `CalicOSStdIns` and `CalicOSStaffIns` are removed (Steve said yes): they installed the removed personal account from paths on Terry's computer. Build and smoke passed
+
+**1 Jan, 01:23. The link checker finishes, and seven more notes from the program session.**
+- *Link checker (`LinkChk`):* it never finished on the help index, because for each of 54 index links it built a whole help index in a new task and never freed it. Codex found the cause by reading and wrote the repair; I read it line by line, built it and ran it in a machine. Now: the help index in 38 ms, the whole help folder (1,634 links) in 0.6 s, 0 bad, 4 address links honestly "not checked". A test page with two good and two bad links gives 2 bad. Checking a link no longer runs the code of an address link. In main
+- *Still wrong, old:* the line number it prints is one less than the editor's line
+- *Notes 3 to 9 of the program session* (its copy: `docs/progress/PROGRAMS-OS-NOTES.md` in its own branch, not pushed):
+  - 5, an existing fault: Files starts the music player with `...Run"` and `Exit;` on two lines; the second line can arrive in the program as typed keys. One line works. The same in the line that opens old disk images. Passed to the ring 3 job, which is rewriting both starts
+  - 3, 4, 6, 8, only when its branches are merged: load the screen saver at start-up with a Start menu entry (and maybe swallow the key that ends it); the chat under Start > Programs; the Atari 2600 under Start > Games, and Files could open .A26 with it
+  - 7, for information: its database window waits for the grid and controls (16b) and for SQLite in ring 3 (11b, 11c)
+  - 9, for information: `PopUpPickFile` took 6 s at 640x480 and 42 s at 1920x1080 in QEMU without KVM. Not measured on a real computer. It grows with the number of pixels, so worth a look with the video work
+- *Its earlier note 2* (no ring 3 program in QEMU without KVM) is known problem 94; the repair is being written
 
 **1 Jan, 00:39. Terry Davis's contact details and nine essays are out** (Steve said yes on 31 December). In main, for the next build.
 - *Removed:* his street address, phone number, e-mail links and photo link in the About page; the same data where examples and a test used it; nine essays (Strategy, Charter, WhyNotMore, StdCalicOSPC, BlkChain, Demands, Reliability, CutCorners, NewASCII). His name and the credit for TempleOS stay

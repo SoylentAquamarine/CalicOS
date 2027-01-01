@@ -156,9 +156,10 @@ Bool DiskAhci(CBlkDev *bd)
 
 public U8 disk_why[80]="";	//Why DiskOffline said no, for people
 
-Bool DiskSync(CBlkDev *bd,Bool eject)
+Bool DiskSync2(CBlkDev *bd,Bool eject)
 {
   U8 cmd[16];
+  Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
   Bool ok=FALSE;
   switch (bd->type) {
     case BDT_NVME:
@@ -176,7 +177,11 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
       }
       if (bd->RAM_dsk==&NVKXfer)
         return NVKCmd(1,0,1,NULL,0);
-      if (!DiskAhci(bd)) return FALSE;
+      if (!DiskAhci(bd)) {//SCSI, virtio, SD cards: their drivers say that they flush with TRUE
+        if (!(bd->flags&BDF_LATER)) return FALSE;
+        cb=bd->RAM_dsk;
+        return (*cb)(NULL,0,0,TRUE);
+      }
       if (ahci_disk[bd->unit].optical) return TRUE;
       return AhciCmd(&ahci_disk[bd->unit],0xEA,0,0,FALSE,0);
     case BDT_ATA:
@@ -194,6 +199,21 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
       break;
   }
   return TRUE;
+}
+
+Bool DiskSync(CBlkDev *bd,Bool eject)
+{//The disk puts down for good all it was given. Caller has the BlkDev lock. If it failed at that once,
+//a later try that works proves nothing: see DrvFlush.
+  Bool ok=FALSE;
+  if (bd->flags&BDF_FLUSH_FAILED) return FALSE;
+  try
+    ok=DiskSync2(bd,eject);
+  catch
+    if (Fs->except_ch!='Break') bd->flags|=BDF_FLUSH_FAILED;
+  if (ok) bd->flags&=~BDF_UNFLUSHED;
+  else if (bd->type==BDT_ATA || bd->type==BDT_NVME && bd->flags&BDF_LATER)
+    bd->flags|=BDF_FLUSH_FAILED;	//Not for a disc that stays in, or a driver that has no flush
+  return ok;
 }
 
 public Bool DiskOffline(U8 l,Bool eject=FALSE)
@@ -228,6 +248,8 @@ public Bool DiskOffline(U8 l,Bool eject=FALSE)
       return FALSE;
     }
   StrCpy(disk_why,"It doesn't answer. Don't pull it yet");
+  if (bd->flags&BDF_FLUSH_FAILED)
+    StrCpy(disk_why,"It failed while writing. What was saved last may be missing on it");
   if (!BlkDevLock(bd)) return FALSE;
   try {
     for (i=0;i<DRVS_NUM;i++) {
@@ -280,7 +302,7 @@ public Bool DiskTableReady(CBlkDev *bd)
   if (bd->type==BDT_NVME && bd->RAM_dsk!=&UsbXfer &&
         bd->RAM_dsk!=&NVKXfer && !DiskAhci(bd)) return FALSE;
   if (controller->owning_task!=Fs || bd->blk_size!=512 ||
-        bd->flags&(BDF_READ_ONLY|BDF_EJECTED|BDF_INIT_IN_PROGRESS) ||
+        bd->flags&(BDF_READ_ONLY|BDF_EJECTED|BDF_INIT_IN_PROGRESS|BDF_FLUSH_FAILED) ||
         (bd->type!=BDT_ATA && bd->type!=BDT_NVME)) return FALSE;
   for (i=0;i<BLKDEVS_NUM;i++) {
     b=&blkdev.blkdevs[i];
@@ -308,7 +330,8 @@ public Bool DiskTableWrite(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt,U8 *check)
     ATAWriteBlks(bd,buf,blk,cnt);
   else {
     xfer=bd->RAM_dsk;
-    if (!xfer || !(*xfer)(buf,blk,cnt,TRUE)) return FALSE;
+    bd->flags|=BDF_UNFLUSHED;
+    if (!xfer || !(*xfer)(buf,blk,cnt,2)) return FALSE;	//DiskSync flushes
   }
   if (!DiskSync(bd,FALSE) || !DiskRead(bd,check,blk,cnt)) return FALSE;
   return !MemCmp(buf,check,cnt*512);

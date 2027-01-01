@@ -106,9 +106,13 @@ CMenu *MenuPush(U8 *st)
 }
 CMenuEntry r3_menu_entry;
 CMenuEntry *MenuEntryFind(CMenu *haystack_menu,U8 *needle_full_name)
-{//The menu is the system's: a mark set here doesn't show yet
+{//The menu is the system's: a mark set here doesn't show. MenuMark does that
   no_warn haystack_menu,needle_full_name;
   return &r3_menu_entry;
+}
+Bool MenuMark(U8 *name,Bool on)
+{//The mark at an entry of its menu: "Song/Record"
+  return R3Sys(R3S_WIN,R3W_MARK,name,on)==TRUE;
 }
 U0 MenuPop()
 {
@@ -181,7 +185,7 @@ CTaskSettings *SettingsPush(CTask *task=NULL,I64 flags=0)
   Fs->song_task=Fs->animate_task=NULL;
   s->next=Fs->next_settings;
   Fs->next_settings=s;
-  R3Sys(R3S_WIN,R3W_PUSH);
+  s->pad[0]=!R3Sys(R3S_WIN,R3W_PUSH);	//The window keeps its own too, but only 8
   return s;
 }
 U0 SettingsPop(CTask *task=NULL,I64 flags=0)
@@ -196,9 +200,9 @@ U0 SettingsPop(CTask *task=NULL,I64 flags=0)
   if (Fs->animate_task=s->animate_task) Suspend(s->animate_task,FALSE);
   if (Fs->song_task) Kill(Fs->song_task);
   if (Fs->song_task=s->song_task) Suspend(s->song_task,FALSE);
-  Free(s);
   Snd;
-  R3Sys(R3S_WIN,R3W_POP);
+  if (s->pad[0]) R3Sys(R3S_WIN,R3W_POP);
+  Free(s);
   R3State;
 }
 
@@ -318,9 +322,9 @@ F64 PopUpRangeF64Exp(F64 lo,F64 hi,F64 factor,U8 *fmt="%9.4f",U8 *header=NULL,U8
   for (d=lo;i>0;i--) d*=factor;
   return d;
 }
-Bool View()
-{//The person reads the text in the window, until Esc or Shift-Esc. FALSE for the second
-  return R3Sys(R3S_WIN,R3W_VIEW)==TRUE;
+Bool View(Bool top=FALSE)
+{//The person reads the text in the window, until Esc or Shift-Esc. FALSE for the second. It begins with the end, or the top
+  return R3Sys(R3S_WIN,R3W_VIEW,top)==TRUE;
 }
 U0 DocTop(CDoc *doc=NULL)
 {//The text in its window is the system's, and always shows its end
@@ -337,7 +341,26 @@ U0 DocBottom(CDoc *doc=NULL)
 #include "::/System/Ring3/AskLib"
 #include "::/System/Ring3/NetLib"
 #include "::/System/Ring3/SoundLib"
+#include "::/System/Ring3/PickLib"
 #include "::/System/Adam/Ctrls/CtrlsBttn"
+//A song: a source that runs as a program of its own, without any rights, in a small window. See Song.HC
+Bool SongPlay(U8 *name,U8 *buf,I64 size)
+{//The one that played before ends
+  CR3Picked io;
+  MemSet(&io,0,sizeof(CR3Picked));
+  io.buf=buf;
+  io.size=size;
+  io.name=name;
+  return R3Sys(R3S_SONG,R3G_START,&io)==TRUE;
+}
+U0 SongStop()
+{
+  R3Sys(R3S_SONG,R3G_STOP);
+}
+Bool SongRuns()
+{
+  return R3Sys(R3S_SONG,R3G_RUNS)==TRUE;
+}
 ;
 
 U8 *DictRecord(I64 index)

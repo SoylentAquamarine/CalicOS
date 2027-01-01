@@ -21,6 +21,8 @@ extern Bool BlkDevUnlock(CBlkDev *bd,Bool rst=FALSE);
 extern U0 BlkDevsRelease();
 extern Bool BlkRead(CDrv *dv,U8 *buf, I64 blk, I64 cnt);
 extern Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt);
+extern Bool BlkWriteLater(CDrv *dv,U8 *buf,I64 blk,I64 cnt);
+extern U0 DrvFlush(CDrv *dv);
 extern U0 BootReveal();
 extern U8 *Caller(I64 num=1);
 extern U8 *CatPrint(U8 *_dst,U8 *fmt,...);
@@ -48,7 +50,7 @@ extern U8 *ExtDft(U8 *filename,U8 *extension);
 extern I64 FAT32AllocClus(CDrv *dv,I64 c,I64 cnt);
 extern I64 FAT32AllocContiguousClus(CDrv *dv,I64 cnt);
 extern Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,
-	Bool free_old_chain,Bool keep=FALSE);
+	Bool free_old_chain,Bool keep=FALSE,Bool later=FALSE);
 extern Bool FAT32FileFind(CDrv *dv,I64 cur_dir_clus,U8 *name,
 	CDirEntry *_res,I64 fuf_flags=0);
 extern Bool HfsInit(CDrv *dv);
@@ -84,7 +86,7 @@ extern U0 LogCrash(I64 num);
 extern U0 LogCrashNames(I64 num);
 extern U0 LogPut(I64 part,I64 level,U8 *fmt,...);
 extern I64 LogFmt(U8 *dst,I64 size,U8 *fmt,I64 argc,I64 *argv);
-extern U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len);
+extern U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len,I64 *num=NULL);
 extern U0 JobCtrlInit(CJobCtrl *ctrl);
 extern U0 JobDel(CJob *tmpc);
 extern U0 JobQueDel(CJob *head);

@@ -116,8 +116,8 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
   return res;
 }
 
-I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
-{//Write whole file to disk.
+I64 FileWrite1(U8 *filename,U8 *fbuf,I64 size,CDate cdt,I64 attr)
+{
   I64 c=0;
   CHashGeneric *tmph;
   CDirContext *dirc;
@@ -169,5 +169,44 @@ I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
     Free(fbuf2);
   }
   Free(absname);
+  return c;
+}
+
+I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
+{//Write whole file to disk.
+//A task that is to be ended goes on until this is through: see TaskEnd in KTask.HC.
+  I64 c=0;
+  CTask *task=Fs;
+  Bool in=FALSE;	//This call is in the counts
+  try {	//The counting is inside: making the handler can fail too, and then nothing is counted
+    while (!in) {
+      if (!task->fs_wr) {
+	if (Bt(&task->task_flags,TASKf_KILL_TASK)) Yield;	//It is to be ended: here, not in the file
+	task->fs_wr_end=0;
+      }
+      task->fs_wr++;
+      lock fs_writes++;
+      in=TRUE;
+      //Counted first and asked then: who shuts the door and then finds the count at 0 has
+      //nobody inside. A write inside another one (fs_wr>1) never waits: the outer one is counted
+      if (task->fs_wr==1 && fs_shut) {
+	if ((*fs_shut)()) {	//Shut for this task: out of the counts, wait, ask again
+	  in=FALSE;
+	  task->fs_wr--;
+	  lock fs_writes--;
+	  Sleep(50);
+	}
+      }
+    }
+    c=FileWrite1(filename,fbuf,size,cdt,attr);
+  } catch {	//And the exception goes on to the caller
+    if (in) {
+      task->fs_wr--;
+      lock fs_writes--;
+    }
+  }
+  task->fs_wr--;
+  lock fs_writes--;
+  if (!task->fs_wr && Bt(&task->task_flags,TASKf_KILL_TASK)) Yield;	//Its end waited for this
   return c;
 }
