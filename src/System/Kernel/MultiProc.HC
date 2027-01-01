@@ -194,13 +194,23 @@ U0 MPAPICInit()
 U0 CoreAPSethTask()
 {
   CJobCtrl *ctrl=&Fs->srv_ctrl;
+  CJob *tmpc;
+  Bool more;
   while (TRUE) {
     STI
     do {
       TaskKillDying;
       do PAUSE
       while (LBts(&ctrl->flags,JOBCf_LOCKED));
-    } while (ctrl->next_waiting!=ctrl && JobRunOne(GetRFlags,ctrl));
+      more=ctrl->next_waiting!=ctrl;
+      if (more && !JobRunOne(GetRFlags,ctrl)) {
+//A message or text. Nobody reads them here, and left in front it kept all later jobs from being done.
+	tmpc=ctrl->next_waiting;
+	QueRem(tmpc);
+	LBtr(&ctrl->flags,JOBCf_LOCKED);
+	JobDel(tmpc);
+      }
+    } while (more);
     CLI
     LBts(&Fs->task_flags,TASKf_AWAITING_MSG);
     LBtr(&ctrl->flags,JOBCf_LOCKED);
