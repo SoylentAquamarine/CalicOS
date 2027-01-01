@@ -26,7 +26,11 @@
 
 ## Log
 
-**1 Jan, 16:50. Into main for build 10: the network's retries. And one queue for the tests of all computers.**
+**1 Jan, 16:55. The MacBook can't read its disk since 16:37, very likely because of 110. The HP was silent for over three minutes at 16:45. Both are left as they are until their state is saved.**
+- All test jobs on both are stopped. 110 comes before everything else now
+- *The laptop* has its partition for CalicOS, beside Linux. File system checked before and after, Linux is still the normal start. CalicOS hasn't been started on it yet
+
+**1 Jan, 16:45. Into main for build 10: the network's retries. And one queue for the tests of all computers.**
 - *Network:* a packet that couldn't go out was tried again every millisecond. Now with growing pauses, and a connection whose firewall rule is gone ends with a clear message. The same refusal again and again is one line in the log with a number. net_vm, both SSH tests and the start-up test passed on its own full build. Not tried on a real computer yet
 - *Open from it:* the updater takes its rule away right after closing, so our side doesn't say goodbye. Harmless, the next repair of the updater should wait for the end
 - *The queue* (tools/fleet.py, tools/gate.py) runs each test on whichever computer has room. 45 tests of its own passed
