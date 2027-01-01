@@ -8,6 +8,8 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
   fit no longer read and write 4 bytes either, for variables of 8 and 16 bits. That matters for device registers.
 - **`v&=~1`, `v^=1`, `v|=0x80000000`** with a 64-bit variable in a register cleared its upper 32 bits: -1 became 0xFFFFFFFE, an
   address above 4 GB lost its upper half.
+- **`if (c.a&0x100)`** with a small variable tested the byte behind it, and `if (x&0x100000000)` with a U32 tested bit 0. Now the
+  variable counts as extended to 64 bits, as everywhere: such a bit is 0, or the sign of a signed variable.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

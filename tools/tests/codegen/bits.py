@@ -110,6 +110,11 @@ def bits_test(masks, title, prefix, olds, where_=None):
                 body += [f"if ({b}&{m}) v=1;", f"if (v!={want}) return 1;", f"if (!({b}&{m})) v=3; else v=4;",
                          f"if (v!={4 if want else 3}) return 1;", "return 0;"]
                 o.fun(f"{prefix}_{t}_{where}_{what}_{name(old)}_{by}", *body)
+        for n, (k, keep) in product((0, 7, 8, 20, 33, 63), (("C", ""), ("V", "noreg"))):  # Bt() on an array goes past its first element
+            bit = f"{n}" if k == "C" else "n"
+            o.fun(f"{prefix}_{t}_Array_{k}{n}", f"{t} a[64];", f"I64 {keep} n={n};", "MemSet(a,0,sizeof(a));", f"Bts(a,{bit});",
+                  f"if (!Bt(a,{bit})) return 1;", f"if (Bt(a,{bit})) n=n; else return 1;", f"if (Bt(a,{n + 1})) return 1;",
+                  f"if (!Btr(a,{bit})) return 2;", f"if (Bt(a,{bit})) return 2;", "return 0;")
     return o.done()
 
 

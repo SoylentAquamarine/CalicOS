@@ -222,6 +222,12 @@ U0 ICAssign(CIntermediateCode *tmpi,I64 rip)
   }
 }
 
+Bool ICBitOutside(CICArg *bit,CICArg *arg)
+{//Is it a constant bit outside of a small variable? That is a 0 or the sign, not what lies behind.
+  return bit->type&MDF_IMM && arg->type.raw_type<RT_I64 &&
+	bit->disp(U64)>=cmp.internal_types[arg->type.raw_type]->size*8;
+}
+
 U0 ICBrBitOps(CIntermediateCode *tmpi,I64 rip,
 	I64 op,I64 op_imm,I64 is,U8 *buf,I64 rip2)
 {
@@ -262,6 +268,25 @@ U0 ICBrBitOps(CIntermediateCode *tmpi,I64 rip,
       else
 	r1=arg1->reg;
       d1=arg1->disp;
+    }
+    if (op==0xA30F) {
+      if (tmpi->ic_flags&ICF_SWAP) {
+	if (ICBitOutside(arg2,arg1)) {
+	  if (!(t1&MDF_REG)) {
+	    ICMov(tmpi,MDF_REG+RT_I64,REG_RDX,0,t1,r1,d1,rip2);
+	    r1=REG_RDX;
+	  }
+	  t1=MDF_REG+RT_I64;
+	  d1=0;
+	}
+      } else if (ICBitOutside(arg1,arg2)) {
+	if (!(t2&MDF_REG)) {
+	  ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,t2,r2,d2,rip2);
+	  r2=REG_RCX;
+	}
+	t2=MDF_REG+RT_I64;
+	d2=0;
+      }
     }
   } else {
     t1=MDF_DISP+RT_I64;
