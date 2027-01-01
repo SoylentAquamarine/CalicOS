@@ -1088,6 +1088,11 @@ Bool R3Again(CR3Proc *p,I64 res)
     MenuPop;
     w->menus--;
   }
+  while (w->pushed>0) {
+    SettingsPop;
+    w->pushed--;
+  }
+  w->reading=FALSE;
   if (w->sound) Snd;
   w->sound=w->ran=FALSE;
   p->fvec=-1;
