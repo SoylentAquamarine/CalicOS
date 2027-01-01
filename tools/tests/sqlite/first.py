@@ -1078,7 +1078,8 @@ def main():
         p = os.path.join(run.here, f)
         if os.path.exists(p):
             os.remove(p)
-    for f in os.listdir(os.path.join(run.here, 'vm')):
+    vm = os.path.join(run.here, 'vm')
+    for f in os.listdir(vm) if os.path.isdir(vm) else ():   # with SQ_VMS the disks are elsewhere
         if f.endswith('.raw'):
             os.remove(os.path.join(run.here, 'vm', f))
     sys.exit(1 if run.fail else 0)
