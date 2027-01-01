@@ -94,6 +94,7 @@ class CUsbDev
   Bool pulled;	//Its port is empty. UsbTakeAway removes it
   Bool stor_ok;	//A disk that told its size
   Bool mnt;	//UsbMountStor had a look at it, also when nothing could be mounted
+  I64 mnt_n;	//How often it couldn't, see there
   U32 *q_old,*t_old;	//EHCI, OHCI, UHCI: the first queue and TDs, in use for a moment only
 //A hub:
   I64 hub_n,hub_tier,hub_ep,hub_mps,hub_iv;	//Ports, depth, and the endpoint that tells of changes
@@ -1620,7 +1621,8 @@ I64 UsbMountStor(U8 l)
   CBlkDev *bd=NULL;
   I64 i,pt,res=0,blks;
   if (!usb_stor) return 0;
-  usb_stor->mnt=TRUE;
+//When its first block can't be read, or there is no free place, UsbHotPlug tries again: three times in all
+  usb_stor->mnt=++usb_stor->mnt_n>=3;
   blks=usb_stor->blks;
   if (!UsbXfer(&mbr,0,1,FALSE))
     return 0;
@@ -1631,6 +1633,7 @@ I64 UsbMountStor(U8 l)
     if (blkdev.blkdevs[pt].bd_signature!=BD_SIGNATURE_VAL) bd=&blkdev.blkdevs[pt];
   }
   if (!bd) return 0;
+  usb_stor->mnt=TRUE;
   usb_bd_last=pt;
   MemSet(bd,0,sizeof(CBlkDev));
   bd->first_drv_let=l;
@@ -1685,7 +1688,10 @@ U0 UsbUnmount()
       break;
     }
   }
-  if (usb_stor) usb_stor->mnt=FALSE;
+  if (usb_stor) {
+    usb_stor->mnt=FALSE;
+    usb_stor->mnt_n=0;
+  }
   usb_stor=NULL;
   usb_let=0;
 }
