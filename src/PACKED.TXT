@@ -402,6 +402,8 @@ System/Adam/Opt/Utils/Profiler.HC
 System/Adam/Opt/Utils/StrUtils.HC
 System/Adam/Opt/Utils/ToDolDoc.HC
 System/Adam/Opt/Utils/ToTXT.HC
+System/Adam/Power.HC
+System/Adam/ShutDown.HC
 System/Adam/Snd/MakeSnd.HC
 System/Adam/Snd/SndEffects.HC
 System/Adam/Snd/SndFile.HC

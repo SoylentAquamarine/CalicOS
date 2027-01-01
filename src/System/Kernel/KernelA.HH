@@ -3435,6 +3435,8 @@ public class CTask //The Fs segment reg points to current CTask.
   CHashTable *cmp_names;	//Names from the modules before this one, for the command line in ring 3
   I64	cmp_keep,	//Keep the names of what is compiled to a file, and use those
 	cmp_type;	//RT_ type of its last statement
+  I64	fs_wr,		//How many whole-file writes (FileWrite) it is inside. Ending it waits for them
+	fs_wr_end;	//but only until this time, in jiffies. 0: nobody wants to end it (Sched.HC)
 #assert !($$&7)
 };
 

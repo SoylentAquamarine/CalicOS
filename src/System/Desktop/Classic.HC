@@ -1292,8 +1292,8 @@ U0 SDDo()
 {
   cdShut=FALSE;
   switch (sdSel) {
-    case 0: LogStop; cdOff=TRUE; gr.fp_draw_ms=NULL; break;
-    case 1: Reboot; break;
+    case 0: ShutDown(SD_OFF,-1,"the Start menu"); break;	//Adam/ShutDown.HC. It comes back when cancelled
+    case 1: ShutDown(SD_RESTART,-1,"the Start menu"); break;
     case 2: cdQuit=TRUE; break;
   }
 }

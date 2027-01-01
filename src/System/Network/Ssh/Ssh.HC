@@ -28,17 +28,55 @@ Bool ssh_on=FALSE;
 CTask *ssh_task=NULL;
 U8 *ssh_cap=NULL;		//Output of the command being run, NULL when none
 I64 ssh_cap_len,ssh_cap_dollar;
+//For Adam/ShutDown.HC, which finds them by name
+Bool ssh_down=FALSE;		//The system goes down: a session is told and ended
+I64 ssh_cur=0;			//The session being served, or 0
+I64 ssh_run_at=0;		//When the last command began, in jiffies
+Bool ssh_saying=FALSE;		//SshDownSay is at work
+
+extern Bool SshChanSend(CSsh *s,U8 *d,I64 n);
+extern U0 SshChanEnd(CSsh *s,I64 status);
+extern U0 SshDisconnect(CSsh *s,U8 *why);
 
 //================================ Packets
 
+U0 SshDownSay(CSsh *s)
+{//One line to whoever is logged in, then goodbye
+  U8 *st="\r\nCalicOS is shutting down.\r\n";
+  if (ssh_saying || s->done) return;
+  ssh_saying=TRUE;	//Sending can come back through SshReadN, when the other side has no room
+  try {
+    if (s->authed && s->ch_open) {
+      //The line, and the session ends as after "exit". No disconnect message after it: the
+      //other side would show that and drop the line.
+      SshChanSend(s,st,StrLen(st));
+      SshChanEnd(s,0);
+      SshLog("told that the system goes down");
+      s->done=TRUE;
+    } else
+      SshDisconnect(s,"CalicOS is shutting down.");
+  } catch
+    Fs->catch_except=TRUE;
+  ssh_saying=FALSE;
+}
+
 Bool SshReadN(CSsh *s,U8 *d,I64 n)
-{
-  I64 k;
+{//In pieces of a quarter second, to hear that the system goes down
+  I64 k,t,t0=cnts.jiffies;
   while (n>0) {
-    k=TCPRecv(s->tcp,d,n,SSH_IDLE_MS);
-    if (k<=0)
+    if (ssh_down) {	//While it is being said nothing is waited for: the line is left out then
+      SshDownSay(s);
       return FALSE;
-    d+=k; n-=k;
+    }
+    t=cnts.jiffies;
+    k=TCPRecv(s->tcp,d,n,250);
+    if (!k) return FALSE;
+    if (k<0) {
+      //-1 is trouble, or nothing in that time: only then the time has passed
+      if (cnts.jiffies-t<240 || cnts.jiffies-t0>=SSH_IDLE_MS) return FALSE;
+    } else {
+      d+=k; n-=k;
+    }
   }
   return TRUE;
 }
@@ -384,6 +422,7 @@ I64 SshRun(CSsh *s,U8 *code)
   ssh_cap_len=0;
   ssh_cap_dollar=0;
   ssh_cap=cap;
+  ssh_run_at=cnts.jiffies;
   try {
     cmd=BinCommand(code,TRUE);
     if (cmd) ExePutS(cmd);
@@ -704,12 +743,14 @@ U0 SshServe(I64 h)
   s->mb=MAlloc(SSH_MAX_PKT);
   s->i_s=MAlloc(1024);
   SshLog("call from %s",NetIPSt(st,s->ip));
+  ssh_cur=s;
   try
     SshSession(s);
   catch {
     Fs->catch_except=TRUE;
     SshLog("crashed");
   }
+  ssh_cur=0;
   TCPClose(h);
   SshLog("closed");
   MemSet(s->k_in,0,64);
