@@ -3,7 +3,7 @@
 Four songs of one tone each. QEMU writes what the sound card plays to build/music-player/out.wav, and the test
 looks which tone is heard when: a song opened in Files, one added with the system's window while another plays,
 a folder, a double-click, a second file for the same window, the list after the next start, the old list.
-About a minute and a half; pictures in build/music-player: look at them too. --src: this checkout's files.
+About two minutes; pictures in build/music-player: look at them too. --src: this checkout's files.
 """
 import shutil
 import struct
@@ -44,6 +44,30 @@ I64 Players(CTask **_t=NULL)
   } while (t!=adam_task);
   return n;
 }
+U0 Keys(U8 *name)
+{//Wait for what the program writes down, and then for its window to close
+  U8 *from="~/Ring3/Files/MusicPlayer/keys.TXT",*st,*to=MStrPrint("::/Home/OUT/%s-keys.TXT",name);
+  CTask *t,*in=NULL;
+  I64 i;
+  if (!StrCmp(name,"disks")) from="~/Ring3/Files/OldDisks/keys.TXT";
+  Del(from);
+  if (!StrCmp(name,"files")) User("Explorer(\"C:/Home/Songs\");Exit;\n");
+  Sleep(1500);
+  Put(name,1);
+  for (i=0;i<400 && !FileFind(from);i++) {
+    Sleep(50);
+    t=adam_task;
+    do {
+      if (!StrCmp(t->task_title,"Keys")) in=t;
+      t=t->next_task;
+    } while (t!=adam_task);
+  }
+  Sleep(1000);
+  st=FileRead(from);
+  if (!st) st=StrNew("nothing");
+  st=MStrPrint("%s %d %d",st,in!=NULL,in && TaskValidate(in));
+  FileWrite(to,st,StrLen(st));
+}
 CTask *pt;
 Sleep(8000);
 DirMk("::/Home/OUT");
@@ -73,11 +97,36 @@ Put("again",1);		//Then: Enter, on the first line
 Sleep(5000);
 Kill(pt);
 Sleep(1500);
+//Does any of the text that starts a program come to it as keys? One that writes down its keys takes their places
+Del("::/Programs/MusicPlayer/Run.HC.Z");
+Del("::/Programs/OldDisks/Run.HC.Z");
+Copy("::/Home/Keys.HC","::/Programs/MusicPlayer/Run.HC");
+Copy("::/Home/Keys.HC","::/Programs/OldDisks/Run.HC");
+Keys("files");		//Then: Enter, on the song in the window of Files
+pt=User("Explorer(\"C:/Home/Disks\");Exit;\n");
+Keys("disks");		//Then: Enter, on the disk
+User("R3App(\"::/Programs/MusicPlayer/Run.HC\");\nExit;\n");
+Keys("wrong");		//With a new line before it they do come: the test sees them
 Put("END",Players);
 ;
 '''
 STEPS = (("open", ("=1", "a", "=4", "down", "down", "down", "ret", "=3", "ret")), ("mouse", ("click", "click")),
-         ("folder", ("f", "=4", "ret")), ("esc", ("r", "=1", "esc")), ("again", ("home", "ret")))
+         ("folder", ("f", "=4", "ret")), ("esc", ("r", "=1", "esc")), ("again", ("home", "ret")),
+         ("files", ("ret",)), ("disks", ("ret",)))
+KEYS = r'''//Takes the place of a program and writes down which keys come to it
+U8 st[64];
+I64 n=1,ch;
+F64 end=tS+3;
+WinTitle("Keys");
+*st='[';
+while (tS<end) {
+  if (ScanKey(&ch) && n<60) st[n++]=ch;
+  Sleep(10);
+}
+st[n++]=']';
+FileWrite("keys.TXT",st,n);
+;
+'''
 
 
 def song(wave):
@@ -112,6 +161,10 @@ def main():
     for name, wave in TONES.items():
         put(f"Home/Mus/{name}.MOD", song(wave))
     put("Home/Mus/readme.TXT", b"no song")
+    sv.run("mmd", "-i", c, "::/Home/Songs", "::/Home/Disks")
+    put("Home/Songs/a-low.MOD", song(64))
+    put("Home/Disks/x.ATR", bytes(92176))
+    put("Home/Keys.HC", KEYS.encode())
     put("etc/Music.TXT", b"C:/Home/gone.MOD\n")
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     assert once.count(HOOK) == 1
@@ -186,6 +239,9 @@ def main():
     check(lists.get("again") == ["C:/Home/gone.MOD"] + full, "the list: the old one, the opened, the picked, the folder's")
     check("music_repeat" in get("Home/Ring3/Num/MusicPlayer.TXT"), "Repeat is kept: " + get("Home/Ring3/Num/MusicPlayer.TXT").strip())
     check(get("etc/Music.TXT") == "C:/Home/gone.MOD\n", "the old list is as it was")
+    for what, name in (("a song opened in Files", "files"), ("a disk opened in Files", "disks")):
+        check(out(name + "-keys") == "[] 1 0", f"{what}: no key of the start text comes to the program, its window closes: {out(name + '-keys')!r}")
+    check("Exit;" in out("wrong-keys"), f"and this test sees them when they come: {out('wrong-keys')!r}")
     sound = (folder / "out.wav").read_bytes()  # The sizes in its head are only right if QEMU ended well: not used
     ch, rate = struct.unpack_from("<HI", sound, 22)
     left = array("h", sound[44:len(sound)//4*4])[::ch]
