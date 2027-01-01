@@ -125,8 +125,7 @@ CXhci *usb_hc=NULL;
 I64 usb_round=0;	//Counts the calls of UsbHotPlug
 Bool usb_mute=FALSE;	//Set while attaching: the new device didn't answer at all, see LPlug and UsbPlug
 CUsbDev *usb_dev=NULL,*usb_stor=NULL;
-I64 usb_hc_cnt=0,usb_dev_cnt=0,usb_lock=0,usb_lock_n=0;
-CTask *usb_lock_task=NULL; //UsbLock nests: the hot-plug task holds it while a disk it mounts reads
+I64 usb_hc_cnt=0,usb_dev_cnt=0;
 I64 usb_left=0;		//Bytes the last bulk transfer was short of
 I64 usb_stor_gen=0;	//Goes up when the disk is unplugged, see UsbXfer
 I64 usb_ep_resets=0;	//For the log: how often an endpoint had to be restarted
@@ -254,6 +253,10 @@ U0 UsbUnlock()
 {
   if (--usb_lock_n>0) return;
   usb_lock_task=NULL;
+  if (usb_lock_kill) {	//It was to be ended meanwhile, see TaskEnd
+    usb_lock_kill=0;
+    LBts(&Fs->task_flags,TASKf_KILL_TASK);
+  }
   LBtr(&usb_lock,0);
 }
 

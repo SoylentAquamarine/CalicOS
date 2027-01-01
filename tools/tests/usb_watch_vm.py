@@ -157,6 +157,27 @@ INSIDE_KEYS = SAVE_KEYS + r'''
 	break;
 '''
 MOUNT = SAVE + r'''
+U0 UwRead(I64)
+{
+  CDrv *dv=Let2Drv(UsbLet);
+  U8 *b=MAlloc(65536);
+  while (TRUE) BlkRead(dv,b,dv->drv_offset,128);
+}
+
+U0 UwKill(I64)
+{//End a task in the middle of a transfer, again and again
+  I64 i,l=0;
+  CTask *t;
+  for (i=0;i<20;i++) {
+    t=Spawn(&UwRead,NULL,"UwRead");
+    Sleep(20+i*3);
+    Kill(t,FALSE);
+    Sleep(100);
+  }
+  UtSay("UT|KILLED\n");
+  UtStick(UsbLet);
+}
+
 I64 uw_grabs=0;
 
 U0 UwGrab(I64)
@@ -179,6 +200,7 @@ U0 UwGrab(I64)
 }
 '''
 MOUNT_KEYS = SAVE_KEYS + r'''
+      case 'x': Spawn(&UwKill,NULL,"UwKill"); break;
       case 'g':
 	Spawn(&UwGrab,NULL,"UwGrab");
 	UtSay("UT|GRAB\n");
@@ -399,6 +421,13 @@ def mount(t):
     t.say(0 < n < 4, f"a card reader without a card was asked {n} times for its size in 8 s")
     r.pull(t)
     time.sleep(2)
+
+    t.plug("A", "before a task is ended")
+    killed = t.ask("x", "KILLED")
+    line = t.wait("STICK", 12, False)
+    t.say(killed and line is not None and line.split("|", 2)[2] == t.sums["A"], f"a task was ended 20 times while it read: the stick can still be read ({killed}, {line})")
+    t.vm.monitor("device_del " + t.now)
+    t.say(t.wait("GONE", 12, False) is not None, "and is gone when it is pulled out")
 
     t.ask("g", "GRAB")
     good = 0
