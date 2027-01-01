@@ -105,7 +105,7 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
       nvk_pos[q]=idx;
       if (!idx) nvk_phase[q]^=1;
       if (v&65535!=nvk_id || v>>17 || cq[2]>>16!=q) {
-	"NVMe error q%d op%X status %X\n",q,op,v;
+	LogPut(LP_NVME,LL_ERROR,"Error q%d op%X status %X",q,op,v);
 	if (v&65535!=nvk_id || cq[2]>>16!=q) return NVK_LATE;
 	if (v>>31) return NVK_NEVER; //Its "do not retry" bit
 	return NVK_ERR;
@@ -114,7 +114,7 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
     }
     Busy(10);
   } while (tS<deadline);
-  "NVMe timeout q%d op%X\n",q,op;
+  LogPut(LP_NVME,LL_ERROR,"No answer q%d op%X",q,op);
   return NVK_LATE;
 }
 
@@ -155,7 +155,7 @@ Bool NVKCmd(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
     if (res==NVK_OK) return TRUE;
     if (res==NVK_NEVER) return FALSE;
     if (res==NVK_LATE && (!q || ++late==2 || !NVKQueues || !NVKQueue1)) {
-      "NVMe given up\n";
+      LogPut(LP_NVME,LL_ERROR,"The drive is given up");
       nvk_failed=TRUE;
       return FALSE;
     }

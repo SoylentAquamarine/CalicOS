@@ -85,6 +85,7 @@ U0 SshLog(U8 *fmt,...)
     n=StrLen(ssh_log);
   }
   CatPrint(ssh_log,"%5.0fs %s\n",tS,st);
+  LogPut(LP_SSH,LL_DETAIL,"%s",st);
   Free(st);
 }
 

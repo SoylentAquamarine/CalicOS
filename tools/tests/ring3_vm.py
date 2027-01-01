@@ -30,6 +30,7 @@ CASES = {
     "Files": (0, "end", "BAD"),
     "Numbers": (0, "end", "BAD"),
     "Sums": (0, "end", "BAD"),
+    "Log": (0, "end", "BAD"),
     # these must not compile: the compiler is in ring 0
     "Exe": (-99, "can't have #exe", "result 0"),
     "Steal": (-99, "only include sources in its own folder", "result 0"),
