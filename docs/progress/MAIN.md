@@ -25,7 +25,7 @@
 
 ## Log
 
-**1 Jan, 08:03. The ThinkStation's disk was swamped since 01:12, and nearly full.**
+**1 Jan, 08:01. The ThinkStation's disk was swamped since 01:12, and nearly full.**
 - *Seen:* tests failed for no reason in CalicOS: the shell test three times, three parts of the SSH client's. In the pictures the whole virtual machine stood still for more than a minute
 - *Cause:* an ffmpeg of another session (Steve's films) wrote one file without an end, 1.3 TB at 40 MB/s. The disk is a mechanical one, so everybody else waited 50 to 70% of the time. That virtual machines stand still because of it is *probable*, not proven
 - *Settled:* that session stopped it itself at 08:00, 1.5 TB are free again. 93 GB were left
