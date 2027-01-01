@@ -1,6 +1,6 @@
 # Shutting down and restarting
 
-**State: built and tested in QEMU (1 January 2027), also after a review with 24 findings. Not tried on the HP or the MacBook.** Asked for by Steve, 31 December 2026: "a graceful shutdown process that quiesces and closes read/writes and logs the event not just the kill command out of the blue, maybe a dim screen and dialog box for 5 seconds". And: "the power button soft tap should trigger the graceful shutdown and there should be standard power options in the control panel".
+**State: built and tested in QEMU (1 January 2027), also after two reviews with 24 and 12 findings. Not tried on the HP or the MacBook.** Asked for by Steve, 31 December 2026: "a graceful shutdown process that quiesces and closes read/writes and logs the event not just the kill command out of the blue, maybe a dim screen and dialog box for 5 seconds". And: "the power button soft tap should trigger the graceful shutdown and there should be standard power options in the control panel".
 
 **In short.** There is one way down, `ShutDown` in `System/Adam/ShutDown.HC`. Everything that switches off or restarts goes through it. It writes who asked into the log, shows a box with a countdown at the desktop, lets programs end, writes the disks out, stops the log and only then resets or switches off.
 
