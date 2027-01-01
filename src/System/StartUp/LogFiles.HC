@@ -596,18 +596,20 @@ U0 LwClockLook()
 
 U0 LwStop()
 {//The computer stops. Everything out, and a line that it was no crash
-  if (lw_writes) {
-    LogPut(LP_START,LL_NOTE,"Clean stop");
-    LwWrite;
-    try {
-      LwState("stopped");
-      LwSync;
-    } catch
-      Fs->catch_except=TRUE;
-    lw_stopped=TRUE;
-  }
-  if (lw_bad) log_stop=-1;	//Not everything is on the disk: a crash record stays
-  else log_stop=0;
+  Bool ok=FALSE;
+  I64 i;
+  LogPut(LP_START,LL_NOTE,"Clean stop");
+  for (i=0;i<LW_FILES;i++)
+    if (lw_file[i].retry) lw_file[i].retry=tS;	//Now, not in a minute
+  try
+    if (LwWrite && LwState("stopped") && LwSync) ok=TRUE;
+  catch
+    Fs->catch_except=TRUE;
+  lw_stopped=TRUE;
+  for (i=0;i<LW_FILES;i++)
+    if (lw_file[i].len) ok=FALSE;
+  if (ok) log_stop=0;
+  else log_stop=-1;	//Not everything is on the disk: a crash record stays
 }
 
 U0 LwHour()
@@ -697,7 +699,7 @@ U0 LwTask(I64)
     if (!(ticks++&3)) LogTick;
     if (lw_off) {
       lw_pos->num=log_num;
-      log_stop=0;
+      if (log_stop>0) log_stop=-1;	//A crash record stays
     } else
       try
 	LwTick;

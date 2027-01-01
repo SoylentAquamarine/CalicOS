@@ -1480,6 +1480,31 @@ U0 FaStuck()
   FaSay(FaHas("System.log","Storage.log is written again",40),"and System.log says so");
   lw_limit=was;
 }
+U0 FaStop()
+{//After a crash somebody goes on and switches off. The record may go only when Crashes.log has it
+  CLogCrash *h=FaRec;
+  I64 *level=LwExport("log_crash_us");
+  lw_writes=0;	//As if nothing was written yet
+  FaCrash;
+  LogStop;
+  FaSay(FaHas("Crashes.log","Crash: fault 13",0),"a stop before the first write: the crash is in Crashes.log");
+  FaSay(h->mark!=LOG_CRASH_MARK,"and the record is cleared");
+  Sleep(1000);
+  Del(LOG_DIR "/Start.TXT",FALSE,FALSE,FALSE);
+  DirMk(LOG_DIR "/Start.TXT");
+  FaCrash;
+  LogStop;
+  FaSay(h->mark==LOG_CRASH_MARK,"the stop can't be written in Start.TXT: the record stays");
+  DelTree(LOG_DIR "/Start.TXT");
+  lw_off=TRUE;
+  FaCrash;
+  LogStop;
+  FaSay(h->mark==LOG_CRASH_MARK,"a disk that can't be written: the record stays");
+  lw_off=FALSE;
+  LogStop;
+  FaSay(h->mark!=LOG_CRASH_MARK,"with everything written it is cleared");
+  *level=0;
+}
 //PARTS
 U0 FaGo(I64)
 {
@@ -1490,6 +1515,7 @@ U0 FaGo(I64)
   FaAllow;
   FaCredit;
   FaStuck;
+  FaStop;
   //CALLS
   CatPrint(fa_out,"end\n");
   FileWrite("::/Home/OUT.TXT",fa_out,StrLen(fa_out));
