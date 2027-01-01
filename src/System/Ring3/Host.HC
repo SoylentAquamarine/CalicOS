@@ -780,12 +780,15 @@ U8 *R3MissedAt(CR3Win *w)
 U0 R3MissedSay(CR3Win *w)
 {//Where it looked, and how to go on
   U8 *dir,*at;
+  CR3Dir *d;
   if (!w->own || !w->files) return;
   dir=FileNameAbs(w->files);
   if (w->missed) {
     "$$RED$$It looked for %Q and didn't find it.$$FG$$\n",w->missed;
     if (w->missed_num>1) "(The first of %d times that it looked for something that wasn't there.)\n",w->missed_num;
-    "A program sees only its own folder: %Q\n",dir;
+    for (d=w->dirs;d && !d->okay;d=d->next);
+    if (d) "It looked in its own folder, %Q, and in the folders you allowed.\n",dir;
+    else "A program sees only its own folder: %Q\n",dir;
     if (at=R3MissedAt(w)) {
       "There is one here: %Q\n",at;
       "To go on, copy it into that folder with Files. Or start the program with full rights:\n"

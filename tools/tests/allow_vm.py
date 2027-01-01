@@ -122,6 +122,7 @@ def ask(check, kept, get, folder, at):
           "own program, yes: reads, one question for each folder")
     check(sorted(k("names").split("\n")) == ["", "a song (1).TXT", "sub/", "top.TXT"], "own program, yes: the names in a folder")
     rest(at+1, "yes")
+    check("and in the folders you allowed" in kept(at+1, "screen") and "sees only its own folder" in kept(at, "screen"), "at the end it says where it looked")
     k = lambda f: kept(at+2, f)  # noqa: E731
     check([k("read"), k("same"), k("sub"), k("names"), k("up")] == ["", "0", "text of p", "", "1"], "own program: each folder has its own answer, and a yes ends with the run")
     check(get("Home/Ask/Beside.TXT") == "text of e" and get("Home/Ask/Two.TXT") == "text of o", "the person's files are as they were")
