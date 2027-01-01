@@ -270,6 +270,9 @@ def generator(got, log, report, counts):
            bool(b) and a == b, f"{len(b)} lines on x86-64, {len(a)} on RISC-V, {len(differ)} differ" +
            "".join("\n       " + d for d in differ[:15]))
     ran |= m.seen if m else set()
+    report("code generator: compiling the language test twice gives the same file",
+           bool(got("LangRv.IMG")) and got("LangRv.IMG") == got("LangRv2.IMG"),
+           f"{len(got('LangRv.IMG'))} and {len(got('LangRv2.IMG'))} bytes")
     for name in ASSIGN:
         why, text, m = small_machine(got(f"{name}.IMG"))
         ran |= m.seen if m else set()
@@ -339,7 +342,7 @@ def main():
             run("mcopy", "-o", "-i", drive, ROOT / "src/System/Arch/RiscV" / name, f"::/System/Arch/RiscV/{name}")
     text = qemu(work, "riscv", "RV-DONE", 400, "-smp", 2, "-m", 2048, "-drive",
                 f"id=d0,if=none,format=raw,file={disk},cache=unsafe", "-device", "ide-hd,drive=d0,bus=ide.0")
-    for name in ("RvLog.DD", "RvOut.BIN", "RvHello.IMG", "RvGen.IMG", "RuleRv.IMG", "LangRv.IMG", "LangX86.TXT",
+    for name in ("RvLog.DD", "RvOut.BIN", "RvHello.IMG", "RvGen.IMG", "RuleRv.IMG", "LangRv.IMG", "LangRv2.IMG", "LangX86.TXT",
                  "AssignMem.IMG", "AssignLoc.IMG", "AssignMore.IMG"):
         subprocess.run(["mcopy", "-n", "-i", drive, f"::/Temp/{name}", str(work / name)],
                        stderr=subprocess.DEVNULL, env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))

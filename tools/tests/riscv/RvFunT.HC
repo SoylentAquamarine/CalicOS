@@ -6,6 +6,7 @@
 "RVT lang %d\n",RvCompile("C:/Temp/LangRv.HC","C:/Temp/LangRv.IMG");
 #include "C:/Temp/LangX86.HC"
 "RVT x86 %d\n",tx_len;
+"RVT lang again %d\n",RvCompile("C:/Temp/LangRv.HC","C:/Temp/LangRv2.IMG");
 "RVT assign %d %d %d\n",RvCompile("C:/Temp/AssignMem.HC","C:/Temp/AssignMem.IMG"),
 	RvCompile("C:/Temp/AssignLoc.HC","C:/Temp/AssignLoc.IMG"),
 	RvCompile("C:/Temp/AssignMore.HC","C:/Temp/AssignMore.IMG");
