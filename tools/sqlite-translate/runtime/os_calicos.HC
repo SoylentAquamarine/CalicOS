@@ -57,6 +57,8 @@ class CSqNode
   I64 dsize;			//on the disk: what the directory entry says
   U8 *hold;			//writes held back: hold_len bytes for position hold_pos
   I64 hold_pos,hold_len;
+  I64 dclus;			//and its first cluster there
+  Bool kept;			//no handle is left, but its last write failed: tried again
   Bool temp;			//deleted when closed: nobody looks at it after a power cut
   U32 *clus;			//FAT: the whole cluster chain
   I64 nclus,cap;
@@ -298,6 +300,7 @@ U0 SqOsEntry(CSqNode *n)
   DirContextDel(d);
   if (!ok)
     throw('SqIO');
+  n->dclus=n->de.clus;
 }
 
 I64 SqOsClusters(CSqNode *n,I64 size)
@@ -389,7 +392,8 @@ I64 SqOsResize(CSqNode *n,U8 *buf,I64 amt,I64 pos)
 //    synchronous=OFF (SQLITE_FCNTL_SYNC): other programs see the file as it is, and an error
 //    comes while the journal is still there.
 //  - What can't be written stays held back and is tried again, and the call that wanted it gone
-//    fails (not when that call was for another database). Until then reads give it from memory.
+//    fails (not when that call was for another database). Until then reads give it from memory,
+//    also after the last handle is closed or its task was killed.
 
 I64 SqOsFlush(CSqNode *n)
 {//Write out what a file holds back.
@@ -801,6 +805,7 @@ I64 SqOsLoad(CSqNode *n,I64 flags)
   if (found) {
     MemCpy(&n->de,&de,sizeof(CDirEntry));
     n->size=n->dsize=de.size;
+    n->dclus=de.clus;
     if (n->ro) {
       SqOsOpenHome(n);
       if (!n->rf)
@@ -877,15 +882,40 @@ I64 SqOsDeleteIt(U8 *name,Bool temp=FALSE)
     n->hold_len=0;
     if (sq_os_held==n)
       sq_os_held=NULL;
+    if (!n->users) {		//it was only kept for its last write
+      SqOsUnlink(n);
+      SqOsFreeNode(n);
+    }
   }
   Free(full);
   return rc;
 }
 
+Bool SqOsSame(CSqNode *n)
+{//Is the file on the disk still the one we left there? If the disk can't say: yes.
+  CDirEntry de;
+  Bool res=FALSE;
+  try {
+    if (FileFind(n->full,&de,FUF_JUST_FILES)) {
+      Free(de.full_name);
+      if (de.clus==n->dclus && de.size==n->dsize)
+	res=TRUE;
+    }
+  } catch {
+    SqOsErr(0);
+    res=TRUE;
+  }
+  return res;
+}
+
 I64 SqOsRelease(CSqNode *n,I64 flags)
 {//The last handle of a node is gone. A task that was killed left what it held back: it goes out.
+ //If that fails the node stays, with what it holds, for the next who opens the file or for
+ //SqOsReap, which tries again. Unless somebody else has replaced the file since.
   U8 *gone_name=NULL;
   I64 rc=SQLITE_OK;
+  if (n->kept && !SqOsSame(n))
+    n->hold_len=0;
   if (flags&SQLITE_OPEN_DELETEONCLOSE && !n->gone && !n->ro)
     gone_name=StrNew(n->full);
   else
@@ -893,6 +923,10 @@ I64 SqOsRelease(CSqNode *n,I64 flags)
       rc=SqOsFlush(n);
     catch
       rc=SqOsErr(SQLITE_IOERR_CLOSE);
+  if (rc!=SQLITE_OK && n->hold_len && !n->temp) {
+    n->kept=TRUE;
+    return rc;
+  }
   SqOsUnlink(n);
   SqOsFreeNode(n);
   if (gone_name)
@@ -995,6 +1029,7 @@ I64 SqOsOpenIt(U8 *name,CSqFile *p,I64 flags)
   r->flags=flags;
   r->next=n->users;
   n->users=r;
+  n->kept=FALSE;
   p->ref=r;
   p->node=n;
   p->flags=flags;
@@ -1102,15 +1137,18 @@ I32 SqOsClose(Csqlite3_file *f)
 {
   CSqFile *p=f(CSqFile *);
   CSqNode *n=p->node;
-  I64 rc=SQLITE_OK;
+  I64 rc=SQLITE_OK,rc2;
   if (!n)
     return SQLITE_OK;
   SqOsEnter;
   try {
-    SqOsUnlock(f,SQLITE_LOCK_NONE);
+    rc=SqOsUnlock(f,SQLITE_LOCK_NONE);	//the first error is the one to report
     SqOsDrop(n,p->ref);
-    if (!n->users)
-      rc=SqOsRelease(n,p->flags);
+    if (!n->users) {
+      rc2=SqOsRelease(n,p->flags);
+      if (rc==SQLITE_OK)
+	rc=rc2;
+    }
   } catch
     rc=SqOsErr(SQLITE_IOERR_CLOSE);
   SqOsLeave;

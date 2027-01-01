@@ -51,7 +51,7 @@ SWITCHES = (
      '  res=Del(full,FALSE,FALSE,FALSE);\n  if (sq_t_fail_del==1)\n    throw(\'Test\');\n'
      '  return res;\n}\n\nU0 SqOsPush(CSqNode *n,I64 c)\n', 1),
     ('ok=DirNew(d->dv,Fs->cur_dir,&n->de,FALSE);',
-     'if (sq_t_fail_entry) {\n      sq_t_fail_entry--;\n      ok=FALSE;\n    } else\n'
+     'if (sq_t_slow)\n      Sleep(sq_t_slow);\n    if (sq_t_fail_entry) {\n      sq_t_fail_entry--;\n      ok=FALSE;\n    } else\n'
      '      ok=DirNew(d->dv,Fs->cur_dir,&n->de,FALSE);', 1),
     ('Del(full,FALSE,FALSE,FALSE)<1', 'SqTestDel(full)<1', 1),
     ('  found=FileFind(n->full,&de,FUF_JUST_FILES);\n',
@@ -382,6 +382,56 @@ def fault_case(group):
         add('C 2', '0')
         add('C 0', '0')
         add('N', '0')
+    elif group == 9:    # the last write of a file fails when it is closed, or its task is killed
+        db = d + '/v.db'
+
+        def disk(name, size):
+            add('DS ' + name, str(size))
+        add('O 0 %d %s' % (rw, db), '0 2')       # a new file: not even its first cluster is there
+        add('WA 0 0 1300 5', '0')
+        add('FAILENTRY 1')
+        add('C 0', '4106')
+        add('N', '1')                            # not forgotten
+        disk(db, 0)
+        add('A 0 ' + db, '0 1')
+        add('O 0 %d %s' % (rw, db), '0 2')       # tried again
+        disk(db, 1300)
+        add('RC 0 0 1300 5', '0 1')
+        add('C 0', '0')
+        add('N', '0')
+        add('SPAWN 0')
+        add('IN 0 O 1 %d %s' % (rw, db), '0 2')
+        add('IN 0 WA 1 1300 200 5', '0')
+        add('KILL 0')
+        add('DROP 1')
+        add('FAILENTRY 1')
+        add('O 0 %d %s' % (rw, db), '0 2')
+        disk(db, 1300)
+        add('RC 0 0 1500 5', '0 1')              # the next user sees it, though the disk has not got it
+        add('Y 0', '0')
+        disk(db, 1500)
+        add('O 1 %d %s' % (rw, db), '0 2')       # an error at the unlock comes out of the close
+        for level in (1, 2, 4):
+            add('L 0 %d' % level, '0')
+        add('WA 0 1500 100 5', '0')
+        add('FAILENTRY 1')
+        add('C 0', '2058')
+        add('RC 1 0 1600 5', '0 1')
+        add('Y 1', '0')
+        disk(db, 1600)
+        add('WA 1 1600 100 5', '0')              # somebody else replaces the file meanwhile
+        add('FAILENTRY 1')
+        add('C 1', '4106')
+        add('MK %s 300 5' % db, '0')
+        add('O 0 %d %s' % (rw, db), '0 2')
+        add('S 0', '0 300')
+        add('RC 0 0 300 5', '0 1')
+        add('WA 0 300 100 5', '0')               # and deleting forgets it
+        add('FAILENTRY 1')
+        add('C 0', '4106')
+        add('D ' + db, '0')
+        add('A 0 ' + db, '0 0')
+        add('N', '0')
     return script, want
 
 
@@ -698,7 +748,7 @@ def main():
     ap.add_argument('--drive', choices=('c', 'sata', 'fat16', 'nvme'), default='c')
     ap.add_argument('--api', action='store_true')
     ap.add_argument('--mutate', choices=sorted(MUTATIONS))
-    ap.add_argument('--faults', type=int, choices=range(1, 9))
+    ap.add_argument('--faults', type=int, choices=range(1, 10))
     ap.add_argument('--seconds', type=int, default=400)
     a = ap.parse_args()
     out = S.translate(a.ref)
