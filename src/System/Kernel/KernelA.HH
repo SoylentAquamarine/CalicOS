@@ -4170,6 +4170,7 @@ public class CLogLine
   U8	task[TASK_NAME_LEN],text[LOG_TEXT+8];
 };
 //The crash record: this, then the last lines as they are in memory, then the crash itself
+#define LOG_CRASH_AT	0x84000	//The second place, below the kernel's first stack. Nothing else uses it: see LogLow
 #define LOG_CRASH_SIZE	0x10000
 #define LOG_CRASH_MARK	'CalCrash'
 #define LOG_CRASH_LINES	60

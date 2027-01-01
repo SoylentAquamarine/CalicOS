@@ -614,9 +614,10 @@ CDate log_clock=0;
 CLogCrash *log_crash_old=NULL;	//What the start before this one left, for LogFiles.HC
 I64 log_crash_found=0;		//1: a good one. 2: one that is damaged
 I64 log_crashing=0,log_crash_us=0;
-//Its place. LogInit asks for it when nothing else runs yet, so the same kernel on the same computer gets
-//the same one at each start. A fixed one below 1 MB doesn't work: firmware clears that at a restart
-CLogCrash *log_crash_at=NULL;
+//Two places with the same in them. LogInit asks for the first when nothing else runs yet, so the same kernel
+//on the same computer gets the same one at each start. It is near the end of memory, and UEFI firmware
+//may use that for itself at a restart. The second is below 1 MB, and an old BIOS may clear that
+CLogCrash *log_crash_at=NULL,*log_crash_low=NULL;
 CLogRec *log_crash_last;
 
 I64 LogSum(CLogCrash *h)
@@ -649,6 +650,35 @@ U0 LogCrashSay(U8 *fmt,...)
   LogTask(rec->task,Fs->task_name);
   h->size+=rec->size;
   h->sum=LogSum(h);
+}
+
+CLogCrash *LogLow()
+{//The second place, if the kernel doesn't reach up to it and the memory map calls it normal memory
+  CBinFile *k=(mem_boot_base&0xFFFFFFFF)-sizeof(CBinFile);
+  CMemE820 *m=MEM_E820;
+  CLogCrash *res=NULL;
+  if (k(I64)+k->file_size>LOG_CRASH_AT) return NULL;
+  while (m->type) {
+    if (m->base<LOG_CRASH_AT+LOG_CRASH_SIZE && m->base+m->len>LOG_CRASH_AT) {
+      if (m->type!=1) return NULL;
+      if (m->base<=LOG_CRASH_AT && m->base+m->len>=LOG_CRASH_AT+LOG_CRASH_SIZE) res=LOG_CRASH_AT;
+    }
+    m++;
+  }
+  return res;
+}
+
+U0 LogCrashOut()
+{//The copy, then both out of the processor's own memory
+  if (log_crash_low) MemCpy(log_crash_low,log_crash_at,log_crash_at->size);
+  WBINVD
+}
+
+U0 LogCrashClear()
+{
+  if (log_crash_at) log_crash_at->mark=0;
+  if (log_crash_low) log_crash_low->mark=0;
+  WBINVD
 }
 
 U0 LogCrash(I64 num)
@@ -694,7 +724,7 @@ U0 LogCrash(I64 num)
     h->mark=LOG_CRASH_MARK;
     if (num==I_DBG) LogCrashSay("The system stopped: %s %c",dbg.msg,Fs->except_ch);
     else LogCrashSay("Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
-    WBINVD	//Out of the processor's own memory
+    LogCrashOut;
     //Also as a line like all others: from the debugger the system can go on
     if (num==I_DBG) LogPut(LP_CRASH,LL_ERROR,"The system stopped: %s %c",dbg.msg,Fs->except_ch);
     else LogPut(LP_CRASH,LL_ERROR,"Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
@@ -713,22 +743,27 @@ U0 LogCrashNames(I64 num)
     if (num==I_DBG && Fs->except_ch) a[i]=Fs->except_callers[i];	//Of the exception nobody caught
     else a[i]=TaskCaller(Fs,i,TRUE);
   LogCrashSay("in %p, called from %p, %p, %p, %p, %p",a[0],a[1],a[2],a[3],a[4],a[5]);
-  WBINVD
+  LogCrashOut;
   LBtr(&log_crashing,0);
+}
+
+U0 LogCrashLook1(CLogCrash *h)
+{
+  if (log_crash_found==1 || !h || h->mark!=LOG_CRASH_MARK) return;
+  if (sizeof(CLogCrash)<h->size<=LOG_CRASH_SIZE && !(h->size&7) && h->sum==LogSum(h)) {
+    log_crash_old=AMAlloc(h->size);
+    MemCpy(log_crash_old,h,h->size);
+    log_crash_found=1;
+  } else
+    log_crash_found=2;
 }
 
 U0 LogCrashLook()
 {//At the start: did the one before leave a record?
-  CLogCrash *h=log_crash_at;
-  if (h->mark==LOG_CRASH_MARK) {
-    if (sizeof(CLogCrash)<h->size<=LOG_CRASH_SIZE && !(h->size&7) && h->sum==LogSum(h)) {
-      log_crash_old=AMAlloc(h->size);
-      MemCpy(log_crash_old,h,h->size);
-      log_crash_found=1;
-    } else
-      log_crash_found=2;
-    h->mark=0;
-  }
+  log_crash_low=LogLow;
+  LogCrashLook1(log_crash_at);
+  LogCrashLook1(log_crash_low);
+  LogCrashClear;
 }
 
 U0 LogInit()
@@ -773,16 +808,12 @@ public U0 LogStop()
 {//Before a restart or switching off: the log goes to the disk, with a line that this was no crash.
 //At most 3 seconds, and only if the system still works.
   I64 end=cnts.jiffies+3*JIFFY_FREQ;
-  CLogCrash *h=log_crash_at;
   if (!log_task || log_task==Fs || IsDbgMode || !(GetRFlags&RFLAGG_NORMAL)) return;
   if (!TaskValidate(log_task)) return;
   log_stop=1;
   while (log_stop>0 && cnts.jiffies<end)
     Sleep(5);
-  if (!log_stop && h) {//After a crash the system went on, and Crashes.log has it
-    h->mark=0;
-    WBINVD
-  }
+  if (!log_stop) LogCrashClear;	//After a crash the system went on, and Crashes.log has it
 }
 
 //------------------------------- the names from before: SysLog and its readers
