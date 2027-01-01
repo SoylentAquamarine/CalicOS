@@ -10,7 +10,9 @@ menu, which says LINUX-MARKER on the serial port. Nothing of Linux may change, t
   again     the file is there; an update with tools/push_update.py (only with --key)
   renew     another build on the same partition: settings and Home stay
   second    everything moves to the small disk; C is there, though both disks have a CalicOS
-  newer     a chipset without the old timer, as new Intel ones can be; a local APIC left in x2APIC mode
+  newer     a chipset without the old timer, as new Intel ones can be
+  x2apic    firmware that leaves the local APIC in x2APIC mode
+  x2back    into that mode and back in a running system
   dog       a kernel that hangs: the chipset's watchdog leads back to Linux (6 minutes)
   remove    the tool takes it away, the ext4 gets its room back
 
@@ -50,6 +52,7 @@ def say(ok, what, more=""):
     print("ok  " if ok else "FAIL", what, "" if ok else str(more)[-900:], flush=True)
     if not ok:
         FAILED.append(what)
+    return bool(ok)
 
 
 def run(*cmd, data=None, ok=True):
@@ -112,7 +115,7 @@ def order_kept(was):
 # ------------------------------------------------ the computer
 
 class Vm:
-    def __init__(self, port, stop_at_restart=False, machine="q35"):
+    def __init__(self, port, stop_at_restart=False, machine="q35", extra=()):
         self.serial = WORK / "serial"
         self.serial.unlink(missing_ok=True)
         self.vm = subprocess.Popen(
@@ -123,8 +126,8 @@ class Vm:
              "-drive", f"if=pflash,format=raw,file={VARS}",
              "-drive", f"id=a,if=none,format=raw,cache=unsafe,discard=ignore,file={BIG}", "-device", "ide-hd,drive=a,bus=ide.0",
              "-drive", f"id=b,if=none,format=raw,cache=unsafe,discard=ignore,file={SMALL}", "-device", "ide-hd,drive=b,bus=ide.2",
-             "-nic", f"user,model=e1000e,hostfwd=tcp:127.0.0.1:{port}-:22"],
-            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+             "-nic", f"user,model=e1000e,hostfwd=tcp:127.0.0.1:{port}-:22", *extra],
+            stdin=subprocess.PIPE, stdout=open(WORK / "monitor.txt", "wb"))
 
     def __enter__(self):
         return self
@@ -149,6 +152,20 @@ class Vm:
     def screen(self, name):
         self.tell(f"screendump {WORK}/{name}.ppm")
         time.sleep(1)
+
+    def evidence(self, name):
+        """What the machine does now: the picture, the serial log, and twice the registers of all processors."""
+        at = WORK / f"evidence-{name}"
+        at.mkdir(exist_ok=True)
+        old = (WORK / "monitor.txt").stat().st_size
+        for _ in range(2):
+            for command in ("info registers -a", "info lapic", "info pic", "info status", "x /80gx $rsp", "x /40gx $rbp"):
+                self.tell(command)
+            time.sleep(1)
+        self.screen(f"evidence-{name}/screen")
+        (at / "monitor.txt").write_bytes((WORK / "monitor.txt").read_bytes()[old:])
+        shutil.copyfile(self.serial, at / "serial")
+        print(f"     kept in {at}", flush=True)
 
     def text(self):
         return plain(self.serial.read_bytes().decode("latin-1")) if self.serial.exists() else ""
@@ -438,8 +455,8 @@ X2APIC = r'''U0 X2(I64 own)
   r1=(*back)();
   r2=(*back)();
   b=reg[12];
-  lint=reg[LAPIC_LVT_LINT0-LAPIC_BASE>>2];
-  reg[LAPIC_SVR-LAPIC_BASE>>2]|=0x100;
+  lint=reg[(LAPIC_LVT_LINT0-LAPIC_BASE)>>2];
+  reg[(LAPIC_SVR-LAPIC_BASE)>>2]|=0x100;
   (*pic)();
   if (own) (*ticks)();	//As at a start: after the way back
   POPFD
@@ -451,26 +468,81 @@ X2(%d);'''
 
 
 def part_newer(a):
-    """Without the old timer, and then without the HPET too: the ticks come from the processor's own timer.
-    On each, and with the old timer: the processor in x2APIC mode, as some firmware leaves it, and the way back."""
-    for machine in ("q35,pit=off", "q35,pit=off,hpet=off", "q35"):
+    """Without the old timer, and then without the HPET too: the ticks come from the processor's own timer."""
+    for machine in MACHINES[:2]:
         newer(machine)
 
 
-def newer(machine):
-    was, first, port = linux_state(), order(), free_port()
+def part_x2apic(a):
+    """Firmware that hands over in x2APIC mode: switched on at the kernel's first instruction. With and without
+    the old timer and the HPET."""
+    for machine in MACHINES:
+        newer(machine, "handover")
+
+
+def part_x2back(a):
+    """The same way there and back in a system that runs."""
+    for machine in MACHINES:
+        newer(machine, "running")
+
+
+MACHINES = "q35,pit=off", "q35,pit=off,hpet=off", "q35"
+
+
+def x2apic_on(vm, entry):
+    """At the kernel's first instruction, 32-bit code without paging: the first processor's local APIC into
+    x2APIC mode, by instructions of our own in the same place. Then all is as it was."""
+    from tools.tests.efi_m6 import Gdb
+    for _ in range(60):
+        if (WORK / "gdb").exists():
+            break
+        time.sleep(0.5)
+    gdb = Gdb(WORK / "gdb")
+    gdb.s.settimeout(150)
+    gdb.run_to(0x7C20 + entry)
+    regs, free = gdb("g"), 0x7C20 + entry
+    kept = gdb(f"m{free:x},10")
+    code = bytes.fromhex("b91b000000 0f32 0d000c0000 0f30 90".replace(" ", ""))  # ECX=1B, RDMSR, OR EAX,C00, WRMSR
+    gdb(f"M{free:x},{len(code):x}:{code.hex()}")
+    gdb.run_to(free + len(code) - 1)
+    old = (WORK / "monitor.txt").stat().st_size
+    vm.tell("info lapic")
+    time.sleep(1)
+    print("     " + (WORK / "monitor.txt").read_bytes()[old:].decode("latin-1").replace("\r", "")[-1500:].split("\n(qemu)")[0][:300].replace("\n", " | "))
+    gdb(f"M{free:x},10:{kept}")
+    gdb("G" + regs)
+    gdb.close()
+
+
+def newer(machine, x2=""):
+    was, port = linux_state(), free_port()
+    name = f"{x2 or 'plain'}-{machine.replace(',', '-').replace('=', '-')}"
     once(BIG)
-    with Vm(port, machine=machine) as vm:
-        say(up(vm, port, 300), f"it starts with {machine}", vm.text()[-500:])
-        got = ssh(port, 'I64 j=cnts.jiffies,t=SysTimerRead;F64 b=tS;Sleep(3000);"T %d ms, %5.2f s, %d of the old\\n",cnts.jiffies-j,tS-b,SysTimerRead-t;')
-        m = re.search(r"T (\d+) ms, +([\d.]+) s, (\d+) of", got)
-        say(m and 2990 <= int(m[1]) <= 3100 and 2.9 < float(m[2]) < 3.2 and 3.4e6 < int(m[3]) < 3.9e6, "its clocks are right", got)
-        got = ssh(port, X2APIC.replace("X2(%d)", "X2(0)" if machine == "q35" else "X2(1)"))
-        m = re.search(r"X2 was (\w+) in between (\w+) then (\w+) found 1 0 lint 10000 ticks (\d+)", got)
-        say(m and m[1] == m[3] != m[2] and 250 < int(m[4]) < 350, "out of x2APIC mode, and the timer's interrupt still comes", got)
-        ssh(port, 'Spawn(&Reboot,NULL,"Reboot");', 15)
-        say(vm.linux(150), "the restart leads back to Linux", vm.text()[-500:])
-    state_kept(was, "that start")
+    (WORK / "gdb").unlink(missing_ok=True)
+    extra = ("-gdb", f"unix:{WORK}/gdb,server=on,wait=off", "-S") if x2 == "handover" else ()
+    with Vm(port, machine=machine, extra=extra) as vm:
+        if extra:
+            from tools.tests.efi_m6 import spin
+            d = tool.Disk(BIG)
+            x2apic_on(vm, spin(run("mtype", "-i", d.fat(d.ours()[0]), "::/Kernel.BIN.C"), b"K")[1])
+        ok = say(up(vm, port, 150), f"{name}: it starts", vm.text()[-500:])
+        if ok and x2 == "handover":
+            got = ssh(port, '"was %d version %X\\n",*(HashFind("lapic_x2",Fs->hash_table,HTT_EXPORT_SYS_SYM)(CHashExport *)->val)(Bool *),*(dev.uncached_alias+LAPIC_BASE+0x30)(U32 *);')
+            say(re.search(r"was 1 version [0-9A-F]{1,7}\n", got), f"{name}: the kernel found x2APIC mode and left it", got)
+        if ok:
+            got = ssh(port, 'I64 j=cnts.jiffies,t=SysTimerRead;F64 b=tS;Sleep(3000);"T %d ms, %5.2f s, %d of the old\\n",cnts.jiffies-j,tS-b,SysTimerRead-t;')
+            m = re.search(r"T (\d+) ms, +([\d.]+) s, (\d+) of", got)
+            ok = say(m and 2990 <= int(m[1]) <= 3100 and 2.9 < float(m[2]) < 3.2 and 3.4e6 < int(m[3]) < 3.9e6, f"{name}: its clocks are right", got)
+        if ok and x2 == "running":
+            got = ssh(port, X2APIC.replace("X2(%d)", "X2(0)" if machine == "q35" else "X2(1)"))
+            m = re.search(r"X2 was (\w+) in between (\w+) then (\w+) found 1 0 lint 10000 ticks (\d+)", got)
+            ok = say(m and m[1] == m[3] != m[2] and 250 < int(m[4]) < 350, f"{name}: back, and the timer's interrupt still comes", repr(got))
+        if not ok:
+            vm.evidence(name)
+        got = ssh(port, 'Spawn(&Reboot,NULL,"Reboot");', 15)
+        if not say(vm.linux(90), f"{name}: the restart leads back to Linux", repr(got)):
+            vm.evidence(name + "-restart")
+    state_kept(was, name)
 
 
 def part_dog(a):
