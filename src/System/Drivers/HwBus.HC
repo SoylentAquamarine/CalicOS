@@ -236,7 +236,7 @@ public U0 HwRep()
     else
       " - ";
     if (hw->driver)
-      "$$GREEN$$%s$$FG$$\n  %s\n",hw->driver->name,hw->note;
+      "$$GREEN$$%s$$FG$$\n  %Q\n",hw->driver->name,hw->note;
     else
       "-\n";
     hw=hw->next;

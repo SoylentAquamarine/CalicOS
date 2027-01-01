@@ -95,7 +95,7 @@ U8 Mount2(U8 boot_drv_let,CDoc *_doc,Bool _caller_is_prtdsk)
 	  break;
 	case BDT_ISO_FILE_READ:
 	  filename2=FileNameAbs(filename);
-	  DocPrint(doc,"bd->file_dsk_name=AStrNew(\"%s\");\n",filename2);
+	  DocPrint(doc,"bd->file_dsk_name=AStrNew(\"%$$Q\");\n",filename2);
 	  DocPrint(doc,"bd->drv_offset=19<<2+"
 		"(DVD_BLK_SIZE*2+DVD_BOOT_LOADER_SIZE)/BLK_SIZE;\n");
 	  break;

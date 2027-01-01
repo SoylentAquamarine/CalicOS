@@ -107,7 +107,7 @@ mt_done:
     while (*st3) {
       StrFirstRem(st3,"/",st2);
       if (*st2) {
-	DocPrint(doc,"$$TR+C,\"%s\"$$\n$$ID,2$$",st2);
+	DocPrint(doc,"$$TR+C,\"%$$Q\"$$\n$$ID,2$$",st2);
 	doc->cur_entry=DocPrint(doc,"$$ID,-2$$");
 	doc->cur_col=0;
       }

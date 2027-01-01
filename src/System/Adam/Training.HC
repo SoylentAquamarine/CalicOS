@@ -21,7 +21,7 @@ U8 *KeyMapKeyMStrPrint(I64 sc,U0 (*fp_hndlr)(I64 sc),
   else if (k=='Cmd ')	c=RED;
   else			c=BLACK;
 
-  res=MStrPrint("%-*s $$FG,%d$$$$TX+UL+L+PU,\"%$$Q\",A=\"%s\"$$$$FG$$\n",
+  res=MStrPrint("%-*s $$FG,%d$$$$TX+UL+L+PU,\"%$$Q\",A=\"%$$Q\"$$$$FG$$\n",
 	i,st,c,desc,st2);
   Free(st);
   Free(st2);

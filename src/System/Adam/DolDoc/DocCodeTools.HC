@@ -441,7 +441,7 @@ U0 EdCodeTools2(CDoc *doc,I64 tool_action,Bool beep=TRUE)
       DocWrite(doc);
       task=Spawn(&SrvCmdLine,NULL,"Srv",,Fs);
       st2=DirCur;
-      st=MStrPrint("Cd(\"%s\");",st2);
+      st=MStrPrint("Cd(\"%$$Q\");",st2);
       tmpc=TaskExe(task,Fs,st,1<<JOBf_WAKE_MASTER|1<<JOBf_FOCUS_MASTER);
       Free(st2);
       Free(st);
@@ -453,12 +453,12 @@ U0 EdCodeTools2(CDoc *doc,I64 tool_action,Bool beep=TRUE)
 	Free(st);
 	if (FileFind(prj_file)) {
 	  st2=DirFile(prj_file),
-		st=MStrPrint("Cd(\"%s\");",st2);
+		st=MStrPrint("Cd(\"%$$Q\");",st2);
 	  Free(st2);
 	  tmpc=TaskExe(task,Fs,st,1<<JOBf_WAKE_MASTER|
 		1<<JOBf_FOCUS_MASTER|1<<JOBf_FREE_ON_COMPLETE);
 	  Free(st);
-	  st=MStrPrint("\"$$WW,1$$\";Cmp(\"%s\",\"SysTmp\",\"SysTmp\");",
+	  st=MStrPrint("\"$$WW,1$$\";Cmp(\"%$$Q\",\"SysTmp\",\"SysTmp\");",
 		prj_file);
 	  tmpc=TaskExe(task,Fs,st,1<<JOBf_WAKE_MASTER|1<<JOBf_FOCUS_MASTER);
 	  Free(st);
@@ -479,9 +479,9 @@ U0 EdCodeTools2(CDoc *doc,I64 tool_action,Bool beep=TRUE)
 	  prj_file=FileNameAbs(st,FUF_Z_OR_NOT_Z);
 	  Free(st);
 	  if (FileFind(prj_file))
-	    st=MStrPrint("\"$$WW,1$$\";ExeFile(\"%s\",CCF_JUST_LOAD);",prj_file);
+	    st=MStrPrint("\"$$WW,1$$\";ExeFile(\"%$$Q\",CCF_JUST_LOAD);",prj_file);
 	  else
-	    st=MStrPrint("\"$$WW,1$$\";ExeFile(\"%s\",CCF_JUST_LOAD);",
+	    st=MStrPrint("\"$$WW,1$$\";ExeFile(\"%$$Q\",CCF_JUST_LOAD);",
 		  doc->filename.name);
 	  tmpc=TaskExe(task,Fs,st,1<<JOBf_WAKE_MASTER|1<<JOBf_FOCUS_MASTER);
 	  Free(st);

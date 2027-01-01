@@ -12,7 +12,7 @@
 
 **Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +25,32 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 13:40. The ThinkStation is back, with a solid-state drive (note 61 done).**
+- *The start:* this session opened by itself. Every disk was found, although their names have swapped
+- *The disk:* Samsung SSD 850 EVO, 250 GB. It was empty and is healthy. It holds the folders in use and the test images; the system and the archives stay on the old disk
+- *Measured:* one full build, nothing else running: 148 s on the old disk, 119 s on the new one. A build is mostly computing, so the gain there is a fifth. How much faster several tests side by side get isn't measured yet
+- *The network:* most computers are on the wire now. The MacBook fetches 270 KB in 0.7 s. This morning half of that took 8 s
+- *Changed:* `push_update.py` looks up this computer's address, because it isn't 10.0.0.13 any more
+- *Next:* USB removal for build 9, then safe mode
+
+**1 Jan, 12:49. The ThinkStation is switched off for a new disk (Steve's note 61).**
+- *Mistake:* the note said **now** and came in at 12:39. I read it only at 12:44, when Steve asked
+- *Stopped:* all tests and side jobs. Everything is committed and pushed, each job on its own branch. No update of the HP or the MacBook was under way
+- *USB removal* (`claude/usbgone`): the code is finished and holds all of main. Open: on an EHCI port the test program didn't start twice, and the pointer seemed to stand still for a second. That comes first, build 9 waits for it
+- *Safe mode* (`claude/safe`): two causes found and repaired. It only looked for marked disks, and the BIOS menu was gone after less than a second. Passed on BIOS with SATA, the rest isn't tested
+- *Disk flushes* (`claude/flush`): the code is finished, some tests are missing. *Terminal* (`claude/term`): built together with the names, not tested yet
+- *Screen* (`claude/video2`): a whole picture takes 1.0 ms on the HP instead of 124, and 6.9 ms on the MacBook instead of 38.6. One start-up check failed on the newest build, so it isn't installed
+- *Also on their branches, in their tests:* shutdown's second round, network, ring 3's second round, SQLite
+- *After the start:* this session opens by itself. Then the new disk, a build measured before and after, and on with USB removal
+
+**1 Jan, 12:39. In main: names of files and folders are only text (known problem 102).**
+- *Why:* a stick with a cleverly chosen folder name could run a command with full rights as soon as its folder was listed. A link to an address in a document could do it when clicked. Both come from TempleOS
+- *Better on the way:* folders with a `$` in their name open with a click, and F5 starts programs with `$` or `%` in the name
+- *Tests:* 41 checks failed before, all pass now. Six general tests on the build with the new compiler and the kernel's repairs
+- *Ring 3, second round:* a mistake on the branch stopped every program at its start. Found and repaired there, its tests start over
+- *Safe mode:* a first repair works on BIOS starts. On UEFI starts the test doesn't see the start menu yet
+- *USB removal:* a build with all of main is being tested. Two parts failed at the first try; partly it was the test
 
 **1 Jan, 12:27. In main: eight repairs in the kernel (known problem 101).**
 - *What they do:* Ctrl-Alt-C and Ctrl-Alt-X can no longer lock a disk, freeze the system or leave lost space. A file that is being saved is finished first. Starting a program without enough memory gives an error and no longer stops the system

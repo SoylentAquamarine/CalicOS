@@ -1436,7 +1436,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
     }
     if (!i) {
       p=R3Load(bin,more);
-      if (!p) "It can't start in ring 3: %s\n",src;
+      if (!p) "It can't start in ring 3: %Q\n",src;
       else {
 	p->detached=TRUE;
 	Fs->r3_proc=p;	//If this task is ended from now on, TaskDel frees it

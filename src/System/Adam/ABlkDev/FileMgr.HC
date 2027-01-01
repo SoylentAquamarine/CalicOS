@@ -3,13 +3,13 @@ U0 DirFileDoc(CDoc *doc,CDirEntry *tmpde)
 {
   while (tmpde) {
     if (tmpde->attr & RS_ATTR_DIR) {
-      tmpde->user_data=DocPrint(doc,"$$TR,\"%s\",U=0x%X$$",tmpde->name,tmpde);
+      tmpde->user_data=DocPrint(doc,"$$TR,\"%$$Q\",U=0x%X$$",tmpde->name,tmpde);
       DocPrint(doc,"\n$$ID,+2$$");
       if (tmpde->sub)
 	DirFileDoc(doc,tmpde->sub);
       DocPrint(doc,"$$ID,-2$$");
     } else {
-      tmpde->user_data=DocPrint(doc,"$$MU,\"%s\",U=0x%X$$",tmpde->name,tmpde);
+      tmpde->user_data=DocPrint(doc,"$$MU,\"%$$Q\",U=0x%X$$",tmpde->name,tmpde);
       DocPrint(doc,"\n");
     }
     tmpde=tmpde->next;
@@ -125,7 +125,7 @@ CDirEntry *FMRebuildDocDrv(U8 drv_let,CDoc *doc,CDirEntry **_head,Bool init)
   else
     tmpde1=NULL;
   Free(st);
-  tmpde->user_data=DocPrint(doc,"$$TR,\"%s\",U=0x%X$$",tmpde->full_name,tmpde);
+  tmpde->user_data=DocPrint(doc,"$$TR,\"%$$Q\",U=0x%X$$",tmpde->full_name,tmpde);
   tmpde->next=*_head;
   *_head=tmpde;
   DocPrint(doc,"\n$$ID,+2$$");
