@@ -124,7 +124,7 @@ U8 *R3AskFile(CR3Ask *a,Bool dir)
     what="folder";
     mode="FM_PICK_DIR";
   }
-  st=MStrPrint("WinTallNew;WinTitle(\"%s asks for a %s: Enter\");Cd(\"%Q\");FileMgr(%s,Fs->parent_task);",
+  st=MStrPrint("WinTallNew;WinTitle(\"%$$Q asks for a %s: Enter\");Cd(\"%$$Q\");FileMgr(%s,Fs->parent_task);",
 	a->prog,what,a->dir,mode);
   do {
     again=FALSE;

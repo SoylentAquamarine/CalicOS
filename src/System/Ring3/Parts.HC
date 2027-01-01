@@ -303,7 +303,7 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
 	else {
 	  out=MStrPrint(R3_TMP_NAME "_P",Fs);
 	  bin=MStrPrint("%s.BIN.Z",out);
-	  line=MStrPrint("#include \"%s\"",file);
+	  line=MStrPrint("#include \"%$$Q\"",file);
 	  Fs->cmp_keep=p->kstk;	//See CmpDeep
 	  Fs->except_ch=0;
 	  if (own) res=R3MakeLine(line,w->parts,out,&notes);

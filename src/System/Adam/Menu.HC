@@ -103,7 +103,7 @@ public CMenu *MenuNew(U8 *st,I64 flags=0,CTask *task=NULL)
 public CMenu *MenuFile(U8 *filename,I64 flags=0,CTask *task=NULL)
 {//Parse a pulldown menu file. You probably don't need this.
   CMenu *m;
-  U8 *st=MStrPrint("#include \"%s\"",filename);
+  U8 *st=MStrPrint("#include \"%$$Q\"",filename);
   m=MenuNew(st,flags,task);
   Free(st);
   return m;

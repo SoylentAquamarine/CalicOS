@@ -7,19 +7,22 @@ framework is convenient for this.
 U0 TreeSub(CDoc *doc,CDirEntry *tmpde)
 {
   CDirEntry *tmpde1;
+  U8 *cmd;
   while (tmpde) {
     tmpde1=tmpde->next;
     if (tmpde->attr & RS_ATTR_DIR) {
       DocPrint(doc,"$$TR,\"\"$$");
-      DocPrint(doc,"$$MA,T=\"%s\",LM=\"Cd(\\\"%s\\\");Dir;\n\"$$\n",
-	    tmpde->name,tmpde->full_name);
+//A file's name can hold $$ and quotation marks: %$$Q protects them
+      cmd=MStrPrint("Cd(\"%$$Q\");Dir;\n",tmpde->full_name);
+      DocPrint(doc,"$$MA,T=\"%$$Q\",LM=\"%$$Q\"$$\n",tmpde->name,cmd);
+      Free(cmd);
       if (tmpde->sub) {
 	DocPrint(doc,"$$ID,+2$$");
 	TreeSub(doc,tmpde->sub);
 	DocPrint(doc,"$$ID,-2$$");
       }
     } else
-      DocPrint(doc,"$$LK,\"%s\",A=\"FI:%s\"$$\n",
+      DocPrint(doc,"$$LK,\"%$$Q\",A=\"FI:%$$Q\"$$\n",
 	    tmpde->name,tmpde->full_name);
 //Note there is also a routine
       //to delete an entire CDirEntry tree.

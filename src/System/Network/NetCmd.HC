@@ -108,7 +108,7 @@ public U0 DNSRep()
   U8 st[16];
   for (i=0;i<DNS_CACHE_NUM;i++)
     if (dns_cache[i].ip && cnts.jiffies<dns_cache[i].until)
-      "%-15ts %s\n",NetIPSt(st,dns_cache[i].ip),dns_cache[i].name;
+      "%-15ts %Q\n",NetIPSt(st,dns_cache[i].ip),dns_cache[i].name;
 }
 
 I64 NetFind(U8 *name)
@@ -290,7 +290,7 @@ public U0 NetRep()
     StrPrint(status,"%s, link unknown",net.hw->note);
   "%-13ts%s\n","MAC",status;
   "Sent %d, received %d, card drops %d\n",net.sent,net.got,net.card_drops;
-  "%-13ts%s\n","This machine",net_cfg.host;
+  "%-13ts%Q\n","This machine",net_cfg.host;
   NetRepIP("Address",net.ip);
   switch (net_cfg_src) {
     case NSRC_DHCP:
