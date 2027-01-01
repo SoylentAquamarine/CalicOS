@@ -189,10 +189,11 @@ Bool FwOut(CNetPkt *p)
 }
 
 Bool FwARP(I64 ip)
-{//ARP only reaches our own network: asking for the router or a machine here, answering one.
+{//ARP only reaches our own network: asking for the router or a machine here, answering one. Also our
+//own address and the one we are about to take: does anybody else have it? (NetCfg.HC)
   if (!fw.ready || fw.panic)
     return FALSE;
-  return !ip || FwOwnNet(ip) || (net.gate && ip==net.gate);
+  return !ip || ip==net.ip || ip==net.probe_ip || FwOwnNet(ip) || (net.gate && ip==net.gate);
 }
 
 Bool FwReady()
@@ -336,7 +337,7 @@ Bool FwTest()
 {//Made-up packets with made-up settings. The real ones are put back afterwards.
   CFwRule save_rules[FW_RULE_NUM];
   I64 save_num=fw.rule_num,ip=net.ip,mask=net.mask,gate=net.gate,d1=net.dns1,d2=net.dns2,
-	lp=tcp_listen_port,bad=0,pin=fw.passed_in,pout=fw.passed_out;
+	lp=tcp_listen_port,bad=0,probe=net.probe_ip,pin=fw.passed_in,pout=fw.passed_out;
   Bool save_ready=fw.ready,save_panic=fw.panic;
   MemCpy(save_rules,fw_rules,sizeof(CFwRule)*FW_RULE_NUM);
   fw.testing=TRUE;
@@ -368,11 +369,19 @@ Bool FwTest()
   bad+=FwTestPkt(FALSE,NET_UDP,0x0A000001,NET_IP_ALL,5000,53);	//Broadcast, not DHCP
   bad+=FwARP(0x08080808);
   bad+=!FwARP(0x0A000007);
+  bad+=!FwARP(net.ip);			//Telling that it is ours, hearing that it isn't
+  net.ip=net.mask=net.gate=0;		//Before we have an address: only the one we want
+  net.probe_ip=0x0A000033;
+  bad+=!FwARP(0x0A000033);
+  bad+=FwARP(0x0A000034);
+  net.probe_ip=0;
+  net.ip=0x0A000032; net.mask=0xFFFFFF00; net.gate=0x0A000001;
   fw.panic=TRUE;
   bad+=FwTestPkt(TRUE,NET_UDP,net.ip,0x0A000001,5000,53);	//Panic stops everything
   bad+=FwTestPkt(FALSE,NET_TCP,0x0A000007,net.ip,40000,22);
   MemCpy(fw_rules,save_rules,sizeof(CFwRule)*FW_RULE_NUM);
   fw.rule_num=save_num;
+  net.probe_ip=probe;
   net.ip=ip; net.mask=mask; net.gate=gate; net.dns1=d1; net.dns2=d2;
   tcp_listen_port=lp;
   fw.passed_in=pin; fw.passed_out=pout;
