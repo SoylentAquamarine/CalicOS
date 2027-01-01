@@ -1,10 +1,23 @@
+I64 ICRawWidth(CICArg *arg)
+{//A variable in memory has its type's size. In a register and on the stack all 64 bits count.
+  if (arg->type&MDG_DISP_SIB_RIP && !(arg->type&MDF_STK))
+    return arg->type.raw_type;
+  return RT_I64;
+}
+
+Bool ICSignCounts(CICArg *arg,CICArg *other)
+{
+  I64 t=ICRawWidth(arg);
+  return t<ICRawWidth(other) && !(t&RTF_UNSIGNED);
+}
+
 U0 ICAndBranch(CIntermediateCode *tmpi,I64 rip,I64 is,U8 *buf,I64 rip2)
 {
   U64 i;
   I64 it,t1,r1,d1,r2;
   Bool short_jmp,swap,override;
   CCodeMisc *lb;
-  CICArg *arg1,*arg2;
+  CICArg *arg1,*arg2,wide1,wide2;
 
   if (tmpi->arg1.type&MDF_IMM) {
     swap=TRUE;
@@ -21,12 +34,29 @@ U0 ICAndBranch(CIntermediateCode *tmpi,I64 rip,I64 is,U8 *buf,I64 rip2)
   else
     override=FALSE;
 
-  if (arg1->type.raw_type<arg2->type.raw_type)
-    it=arg1->type.raw_type;
-  else
-    it=arg2->type.raw_type;
-
   i=arg2->disp;
+  if (!(arg2->type&MDF_IMM) || i>U32_MAX) {
+    //The sign of a small variable in memory counts against a wider value
+    if (ICSignCounts(arg1,arg2)) {
+      ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,arg1->type,arg1->reg,arg1->disp,rip2);
+      wide1.type=MDF_REG+RT_I64;
+      wide1.reg=REG_RCX;
+      wide1.disp=0;
+      arg1=&wide1;
+    } else if (ICSignCounts(arg2,arg1)) {
+      ICMov(tmpi,MDF_REG+RT_I64,REG_RDX,0,arg2->type,arg2->reg,arg2->disp,rip2);
+      wide2.type=MDF_REG+RT_I64;
+      wide2.reg=REG_RDX;
+      wide2.disp=0;
+      arg2=&wide2;
+    }
+  }
+
+  if (ICRawWidth(arg1)<ICRawWidth(arg2))
+    it=ICRawWidth(arg1);
+  else
+    it=ICRawWidth(arg2);
+
   if (arg2->type&MDF_IMM && i<=U32_MAX) {
     ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,arg1->type,arg1->reg,arg1->disp,rip2);
     if (i<=U8_MAX)
@@ -222,6 +252,12 @@ U0 ICAssign(CIntermediateCode *tmpi,I64 rip)
   }
 }
 
+Bool ICBitOutside(CICArg *bit,CICArg *arg)
+{//Is it a constant bit outside of a small variable? That is a 0 or the sign, not what lies behind.
+  return bit->type&MDF_IMM && arg->type.raw_type<RT_I64 &&
+	bit->disp(U64)>=cmp.internal_types[arg->type.raw_type]->size*8;
+}
+
 U0 ICBrBitOps(CIntermediateCode *tmpi,I64 rip,
 	I64 op,I64 op_imm,I64 is,U8 *buf,I64 rip2)
 {
@@ -262,6 +298,25 @@ U0 ICBrBitOps(CIntermediateCode *tmpi,I64 rip,
       else
 	r1=arg1->reg;
       d1=arg1->disp;
+    }
+    if (op==0xA30F) {
+      if (tmpi->ic_flags&ICF_SWAP) {
+	if (ICBitOutside(arg2,arg1)) {
+	  if (!(t1&MDF_REG)) {
+	    ICMov(tmpi,MDF_REG+RT_I64,REG_RDX,0,t1,r1,d1,rip2);
+	    r1=REG_RDX;
+	  }
+	  t1=MDF_REG+RT_I64;
+	  d1=0;
+	}
+      } else if (ICBitOutside(arg1,arg2)) {
+	if (!(t2&MDF_REG)) {
+	  ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,t2,r2,d2,rip2);
+	  r2=REG_RCX;
+	}
+	t2=MDF_REG+RT_I64;
+	d2=0;
+      }
     }
   } else {
     t1=MDF_DISP+RT_I64;
@@ -553,6 +608,13 @@ U0 ICSwap(CIntermediateCode *tmpi,I64 rip2)
   }
 }
 
+Bool ICBitInside(CIntermediateCode *tmpi,I64 bit)
+{//BTS, BTR and BTC on memory take 32 or 64 bits. Is that the variable and nothing behind it?
+  return tmpi->ic_flags&ICF_BY_VAL && tmpi->arg1.type&MDF_REG ||
+	tmpi->arg1_type_pointed_to>=RT_I64 ||
+	tmpi->arg1_type_pointed_to>=RT_I32 && bit<32;
+}
+
 U0 ICAndEqu(CIntermediateCode *tmpi,I64 rip2)
 {
   I64 i,bit;
@@ -560,7 +622,7 @@ U0 ICAndEqu(CIntermediateCode *tmpi,I64 rip2)
 	tmpi->ic_flags&ICF_RES_NOT_USED) {
     i=~tmpi->arg2.disp;
     bit=Bsf(i);
-    if (0<=bit==Bsr(i)) {
+    if (0<=bit==Bsr(i) && ICBitInside(tmpi,bit)) {
       tmpi->arg2.disp=bit;
       tmpi->arg2.reg=0;
       tmpi->arg1.type=tmpi->arg1.type&MDG_MASK+RT_I64;
@@ -581,7 +643,7 @@ U0 ICOrEqu(CIntermediateCode *tmpi,I64 rip2)
 	tmpi->ic_flags&ICF_RES_NOT_USED) {
     i=tmpi->arg2.disp;
     bit=Bsf(i);
-    if (0<=bit==Bsr(i) && i>I8_MAX) {
+    if (0<=bit==Bsr(i) && i>I8_MAX && ICBitInside(tmpi,bit)) {
       tmpi->arg2.disp=bit;
       tmpi->arg2.reg=0;
       tmpi->arg1.type=tmpi->arg1.type&MDG_MASK+RT_I64;
@@ -602,7 +664,7 @@ U0 ICXorEqu(CIntermediateCode *tmpi,I64 rip2)
 	tmpi->ic_flags&ICF_RES_NOT_USED) {
     i=tmpi->arg2.disp;
     bit=Bsf(i);
-    if (0<=bit==Bsr(i)) {
+    if (0<=bit==Bsr(i) && ICBitInside(tmpi,bit)) {
       tmpi->arg2.disp=bit;
       tmpi->arg2.reg=0;
       tmpi->arg1.type=tmpi->arg1.type&MDG_MASK+RT_I64;

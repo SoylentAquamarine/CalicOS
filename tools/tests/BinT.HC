@@ -37,6 +37,7 @@ CDirEntry *BinTGet(CDirEntry *head,U8 *was,I64 skip=0)
 CTask *bint_ssh_task=NULL;
 U8 *bint_ssh_cap=NULL,*bint_reply=NULL;
 I64 bint_ssh_cap_len,bint_ssh_cap_dollar;
+I64 bint_ssh_run_at=0;	//As in Ssh.HC, whose SshRun is copied here
 
 Bool BinTSshChanSend(U8 *s,U8 *d,I64 n)
 {
