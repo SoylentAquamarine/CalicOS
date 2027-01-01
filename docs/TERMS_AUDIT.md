@@ -139,10 +139,11 @@ These replace what REBRAND.md says where the two differ. REBRAND.md points here 
 | Vocab.DD | Remove |
 | Bible.TXT and all Bible links | Remove |
 | Terry’s essays in the help: Charter, Demands, the Temple PC plan (StdCalicOSPC), Strategy, WhyNotMore, BlkChain, Reliability, CutCorners, NewASCII | Removed on 31 December 2026. The rows above that name them describe TempleOS 5.03, not CalicOS |
+| `Demo/AcctExample`, Terry’s personal account (now `Programs/Examples/AcctExample`) | Removed on 1 January 2027, with its links |
+| `DemoInPage.DD`, the page of the conversion demo | Replaced on 1 January 2027 by a neutral sample page |
 | Credits.DD | Rewritten on 31 December 2026 as a short list of sources, without opinions |
 | Terry’s address, phone number, e-mail address and photo | Removed on 31 December 2026. His name and the credit for TempleOS stay |
 
 ### Still open
 
-- `Demo/AcctExample`, Terry’s personal account.
 - The Titanium game, the old dictionary and the master and slave terms.

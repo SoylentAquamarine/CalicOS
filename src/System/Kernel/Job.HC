@@ -489,7 +489,7 @@ U0 InFile(U8 *filename)
 }
 
 U0 In(U8 *fmt,...)
-{//Send text to own input buffer. See $LK,"::/Programs/Examples/AcctExample/CalicOS/CalicOSDistro.HC"$.
+{//Send text to own input buffer.
   U8 *buf=StrPrintJoin(NULL,fmt,argc,argv),*st=AStrNew(buf);
   InStr("\"%%s\",%d;Free(%d);",st,st);
   Free(buf);

@@ -20,7 +20,7 @@ $IV,1$----02/03/17 17:27:36----$IV,0$
 
 $IV,1$----01/31/17 10:22:10----$IV,0$
 * Added $LK,"::/Programs/Examples/Graphics/LightTable.HC"$.
-* Added $LK,"CalicOS Linux Setup",A="FF:::/Programs/Examples/AcctExample/CalicOS/CalicOSPolicies.DD,CalicOS Linux Setup"$.
+* Added CalicOS Linux Setup (example account, not in CalicOS).
 
 $IV,1$----01/27/17 08:13:37----$IV,0$
 * Added $LK,"DocLineRead",A="MN:DocLineRead"$() and $LK,"DocLineWrite",A="MN:DocLineWrite"$().
@@ -72,7 +72,7 @@ $IV,1$----01/14/17 19:16:51----$IV,0$
 * $LK,"R",A="MN:R"$("MAX_...","_NUM...");
 
 $IV,1$----01/14/17 09:43:12----$IV,0$
-* Improved $LK,"::/Programs/Examples/AcctExample/CalicOS/CalicOSHolySpirit.HC"$.
+* Improved CalicOSHolySpirit.HC (example account, not in CalicOS).
 * Added cmp $LK,"U0 Expression",A="FF:::/System/Compiler/PrsExp.HC,U0 Expression"$ warn.
 * Improved syntax highlighting.
 
@@ -80,7 +80,7 @@ $IV,1$----01/11/17 03:33:33----$IV,0$
 * $BK,1$TempleOS version 5.01 Released$BK,0$
 * $LK,"R",A="MN:R"$("ChangeLog","ChgLog");
 * Added show mouse pos to $FG,2$<CTRL-ALT-G>$FG$.
-* Improved $LK,"CalicOSRegen",A="FF:::/Programs/Examples/AcctExample/CalicOS/CalicOSDistro.HC,CalicOSRegen("$().
+* Improved CalicOSRegen() (example account, not in CalicOS).
 * Added $LK,"Let2Let",A="MN:Let2Let"$().
 
 $IV,1$----01/10/17 14:27:58----$IV,0$
@@ -121,7 +121,7 @@ $IV,1$----01/05/17 04:53:21----$IV,0$
 * $LK,"GRScrnCaptureRead",A="MN:GRScrnCaptureRead"$().
 
 $IV,1$----01/04/17 18:06:14----$IV,0$
-* Added $LK,"::/Programs/Examples/AcctExample/CalicOS/CalicOSPolicies.DD"$.
+* Added CalicOSPolicies.DD (example account, not in CalicOS).
 * $LK,"R",A="MN:R"$("U0 pad;",";"); for align #asserts.
 * Got rid of $FG,4$mouse.throttle$FG$. 
 * $LK,"R",A="MN:R"$("Button","Bttn");
@@ -133,7 +133,7 @@ $IV,1$----01/04/17 18:06:14----$IV,0$
 $IV,1$----01/03/17 12:23:49----$IV,0$
 * $LK,"R",A="MN:R"$("chars_cmp...","char_bmp...");
 * Added chk for Profanity.
-* Improved $LK,"CalicOSRegen",A="FF:::/Programs/Examples/AcctExample/CalicOS/CalicOSDistro.HC,CalicOSRegen"$.
+* Improved CalicOSRegen (example account, not in CalicOS).
 * Removed $TX,"TempleOSBooks1.ISO",HTML="http://www.templeos.org/files/TempleOSBooks1.ISO"$ and $TX,"TempleOSBooks2.ISO",HTML="http://www.templeos.org/files/TempleOSBooks2.ISO"$ out of $TX,"TempleOSSup1.ISO",HTML="http://www.templeos.org/TempleOSSup1.ISO"$.
 
 $IV,1$----01/01/17 17:16:16----$IV,0$
@@ -206,7 +206,7 @@ $IV,1$----10/26/16 00:21:06----$IV,0$
 
 $IV,1$----10/25/16 18:02:44----$IV,0$
 * Improved $LK,"::/System/Adam/Gr/SpriteEd.HC"$.
-* Improved $LK,"::/Programs/Examples/AcctExample/CalicOS/CalicOSHolySpirit.HC"$.
+* Improved CalicOSHolySpirit.HC (example account, not in CalicOS).
 
 $IV,1$----10/12/16 10:55:26----$IV,0$
 * Added $LK,"CCF_NO_CHAR_CONST",A="MN:CCF_NO_CHAR_CONST"$.

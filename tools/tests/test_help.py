@@ -593,6 +593,7 @@ def check(names=()):
         check_text(src, page, plain, own, wrong)
         out[page] = sorted(set(found))
     code = '\n'.join(text_of(p) for p in sources('System', 'Programs', 'Games'))
+    code += '\n' + text_of(SRC / 'Once.HC')     # The first terminal shows Customize.DD
     for page in out:
         stem = page[:-3]
         if page not in linked and not re.search(r'(Help/%s\b|#help_file "[^"]*\b%s")' % (stem, stem), code):
