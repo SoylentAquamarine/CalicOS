@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""The test worker (src/System/Worker, tools/worker.py) in QEMU: python3 -B tools/tests/worker_vm.py IMAGE [--inject] [--only PART,...]
+
+off     nothing is set: it is off and calls nobody         kinds   jobs that pass, fail, throw, crash, print a lot, overrun
+switch  off in the middle of a job; the keyboard is used; somebody else has the computer
+refuse  a wrong signature, another computer's job, an old job, the same answer twice, a changed file, no watchdog
+crash   a job that hangs the computer, one that ends in the debugger, a restart; three crashes in a row (7 minutes)
+Only QEMU's own network is used, and keys made for this run. --inject: this checkout's worker in a copy of the image.
+"""
+import argparse
+import fcntl
+import os
+import shutil
+import sys
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+FOLDER = ROOT / "build/worker_vm"
+shutil.rmtree(FOLDER, ignore_errors=True)
+(FOLDER / "locks").mkdir(parents=True)
+os.environ.update(WORKER_DIR=str(FOLDER / "worker"), WORKER_LOCKS=str(FOLDER / "locks"))
+from tools import worker  # noqa: E402
+from tools.tests import slot_vm as sv  # noqa: E402
+from tools.tests.ssh_guest import Guest  # noqa: E402
+
+
+class Trick:
+    """A connection that changes what the server says"""
+    def __init__(self, c, server):
+        self.c, self.server = c, server
+
+    def __getattr__(self, name):
+        return getattr(self.c, name)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.c.close()
+
+    def sendall(self, data):
+        s = self.server
+        if data.startswith(b"JOB "):
+            if s.trick == "signature":
+                at = data.index(b"\n") + 5
+                data = data[:at] + bytes([data[at] ^ 1]) + data[at + 1:]
+            elif s.trick == "file":
+                data = data[:-3] + b"9;\n"
+            elif s.trick == "again":
+                data = s.last
+            s.last = data
+        self.c.sendall(data)
+
+
+class Server(worker.Server):
+    trick, last, calls = None, b"", 0
+
+    def next(self, c, name, nonce, dog, build):
+        self.calls += 1
+        if self.trick == "name":
+            head = f"CalicOS-Job-1\nanswer {nonce}\nfor other\nnumber 900000\nkind ring0\nlimit 9\nharmless 1\nrun X.HC\nfiles 0\nend\n".encode()
+            return c.sendall(b"JOB %d\n" % len(head) + self.key.sign(head) + head)
+        if self.trick in ("old", "dog"):
+            n, harmless = (1, 1) if self.trick == "old" else (900000, 0)
+            head = f"CalicOS-Job-1\nanswer {nonce}\nfor {name}\nnumber {n}\nkind ring0\nlimit 9\nharmless {harmless}\nrun X.HC\nfiles 0\nend\n".encode()
+            return c.sendall(b"JOB %d\n" % len(head) + self.key.sign(head) + head)
+        return super().next(Trick(c, self), name, nonce, dog, build)
+
+
+class Tests:
+    def __init__(self, a):
+        self.failed = 0
+        image = FOLDER / "image.raw"
+        shutil.copyfile(a.image, image)
+        c = f"{image}@@{sv.C*512}"
+        extra = []
+        if a.inject:
+            sv.run("mmd", "-i", c, "::/System/Worker", ok=False)
+            for f in sorted((ROOT / "src/System/Worker").glob("*")):
+                sv.run("mdel", "-i", c, f"::/System/Worker/{f.name}.Z", ok=False)
+                extra.append((f"System/Worker/{f.name}", f.read_bytes()))
+        self.g = Guest(image, FOLDER, a.inject, extra=extra)
+        image.unlink()
+
+    def say(self, ok, what, more=""):
+        self.failed += not ok
+        print("ok  " if ok else "FAIL", what, "" if ok else str(more)[-1500:], flush=True)
+
+    def rep(self):
+        return self.g.ask('rb=MStrPrint("on %d set %d task %d|%s|%s|last %d run %d crashes %d",wk.on,wk.set,wk.task!=NULL,wk.state,wk.stop,wk.last,wk.run,wk.crashes);')
+
+    def back(self, seconds=150):
+        """After a restart the two tasks of the guest call again."""
+        for s in self.g.tasks:
+            s.close()
+        self.g.tasks = []
+        for ear in self.g.ears:
+            ear.settimeout(seconds)
+            self.g.tasks.append(ear.accept()[0])
+
+    def serve(self):
+        self.server = Server("127.0.0.1", 0)
+        self.port = self.server.ear.getsockname()[1]
+        threading.Thread(target=self.server.run, daemon=True).start()
+        worker.write(worker.HOME / "computers.json", '{"vm": {"host": "vm", "ip": "127.0.0.1"}}')
+        text = f"address 10.0.2.2 {self.port}\\nname vm\\nkey {worker.public_hex()}\\noff\\n"
+        self.g.ask(f'U8 *wvt="{text}";FileWrite("::/etc/Worker.TXT",wvt,StrLen(wvt));')
+        self.say(self.g.num("WkSwitch(ON)") == 1, "switched on", self.rep())
+
+    def add(self, text, **more):
+        return worker.add([("Run.HC", text.encode())], limit=more.pop("limit", 20), harmless=more.pop("harmless", True), **more)
+
+    def wait(self, number, seconds=60, state="done"):
+        end = time.time() + seconds
+        while time.time() < end:
+            job = worker.load(worker.HOME / "jobs" / str(number))
+            if job["state"] == state:
+                return job
+            time.sleep(.3)
+        return {"how": f"still {job['state']} after {seconds} s; {self.rep() if self.g.tasks else ''}"}
+
+    def check(self, number, want, text="", seconds=60):
+        job = self.wait(number, seconds)
+        out = worker.HOME / "jobs" / str(number) / "out.txt"
+        out = out.read_text("latin-1") if out.exists() else ""
+        self.say(job["how"].startswith(want) and text in out, f"job {number}: {want} {text!r}", f"{job['how']}: {out}")
+        return job
+
+    def off(self):
+        g = self.g
+        log = g.log()
+        self.say("Compile error" not in log and g.num('HashFind("WkRep",adam_task->hash_table,HTT_FUN)!=NULL') == 1, "the worker is there", log)
+        r = self.rep()
+        self.say(r.startswith("on 0 set 0 task 0|"), "off, without an address and a key", r)
+        self.say(g.num("WkSwitch(ON)") == 0 and self.rep().startswith("on 0 set 0 task 0|"), "it can't be switched on like that", self.rep())
+        g.ask('FileWrite("::/etc/Worker.TXT","address 10.0.2.2 9\\nname vm\\nkey 12\\non\\n",42);WkStart;')
+        r = self.rep()
+        self.say(r.startswith("on 0 set 0 task 0|"), "a key that makes no sense: off", r)
+
+    def kinds(self):
+        ok = self.add('"Hello $$FG$$5 dollars\\n";\nFileWrite("Note.TXT","a note",6);\n')
+        job = self.check(ok, "ok", "Hello 5 dollars\n")
+        note = worker.HOME / "jobs" / str(ok) / "note.txt"
+        self.say(note.exists() and note.read_bytes() == b"a note" and len(job.get("build", "")) > 5, "its note and the build came too", job)
+        jobs = [(self.add('"one\\n";\nNoSuchThing(5);\n'), "", "one"), (self.add('"FAIL 3 is 4\\n";\n'), "failed", ""),
+                (self.add('"before\\n";\nthrow(\'Oops\');\n'), "threw Oops", "before"),
+                (self.add('U0 Bad()\n{\n  I64 *p=0x7F0000000000;\n  *p=1;\n}\n"before\\n";\nBad;\n'), "crashed: fault", "before"),
+                (self.add('I64 i;\nfor (i=0;i<100000;i++) "line %d\\n",i;\n'), "ok", "line 20000\n")]
+        loop = self.add('"before\\n";\nwhile (TRUE);\n', limit=8)
+        sleep = self.add('"asleep\\n";\nSleep(1000000);\n', limit=3)
+        children = self.add('U0 Child(I64) {"child\\n";while (TRUE) Sleep(10);}\nSpawn(&Child,NULL,"Child",,Fs);\nSleep(300);\n')
+        for number, want, text in jobs:
+            job = self.check(number, want, text)
+        self.say(worker.load(worker.HOME / "jobs" / str(jobs[0][0]))["how"] != "ok", "a program that doesn't compile isn't ok")
+        self.wait(loop, 60, "running")
+        time.sleep(1)
+        most = 0
+        for _ in range(20):
+            t = time.time()
+            self.g.ask("")
+            most = max(most, time.time() - t)
+        busy = worker.load(worker.HOME / "jobs" / str(loop))["state"]
+        self.say(most < .3 and busy == "running", f"while a job never yields, other tasks run (slowest answer {most:.2f} s)", busy)
+        self.check(loop, "overran", "before")
+        self.check(sleep, "overran", "asleep")
+        self.check(children, "ok", "child")
+        names = self.g.ask('CTask *wvk=adam_task;rb=StrNew("");do {rb=MStrPrint("%s%s\\n",rb,wvk->task_name);wvk=wvk->next_task;} while (wvk!=adam_task);')
+        self.say("Child" not in names and "Test job" not in names and "Test worker" in names, "its tasks ended with it", names)
+        self.say(self.g.num("cpu_structs[0].profiler_timer_irq!=NULL") == 0, "nothing stays in the timer's interrupt")
+        self.say("Test worker" not in self.g.ask('I64 wvi;rb=StrNew("");for (wvi=0;wvi<fw.rule_num;wvi++) rb=MStrPrint("%s%s\\n",rb,fw_rules[wvi].why);'),
+                 "no firewall rule stays")
+
+    def switch(self):
+        n = self.add('"long\\n";\nSleep(1000000);\n', limit=60)
+        self.wait(n, 60, "running")
+        time.sleep(1)
+        t = time.time()
+        self.g.ask("WkSwitch(OFF);")
+        self.check(n, "stopped", "long", 5)
+        self.say(time.time() - t < 5, f"off ends a job at once ({time.time() - t:.1f} s)")
+        n, calls = self.add('"later\\n";\n'), self.server.calls
+        time.sleep(20)
+        self.say(self.server.calls == calls and self.rep().startswith("on 0 set 1 task 0"), "off: nothing is asked for", self.rep())
+        self.g.key("shift")
+        self.g.ask("WkSwitch(ON);")
+        time.sleep(7)
+        self.g.key("shift")
+        time.sleep(1)
+        self.g.ask("wk.used_at=cnts.jiffies;")
+        late = worker.load(worker.HOME / "jobs" / str(n))["state"]
+        self.check(n, "ok", "later", 30) if late != "waiting" else None
+        n = self.add('"after\\n";\n')
+        self.g.key("a")
+        time.sleep(20)
+        r = self.rep()
+        self.say("somebody uses" in r and worker.load(worker.HOME / "jobs" / str(n))["state"] == "waiting", "a key was pressed: no new job", r)
+        lock = open(FOLDER / "locks/box-vm.lock", "a")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        self.g.ask("wk.used_at=-1000000;")
+        time.sleep(20)
+        self.say(worker.load(worker.HOME / "jobs" / str(n))["state"] == "waiting", "somebody else has the computer: no job", self.rep())
+        lock.close()
+        self.check(n, "ok", "after")
+        lock = open(FOLDER / "locks/box-vm.lock", "a")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.say(True, "the lock is free after the job")
+        lock.close()
+
+    def refuse(self):
+        last = self.g.num("wk.last")
+        for trick, want in (("signature", "isn't signed with our key"), ("name", "for another computer"), ("old", "an old one"),
+                            ("again", "an answer to another question"), ("file", "a file isn't what was signed"), ("dog", "no watchdog")):
+            if trick not in ("name", "old", "dog"):
+                self.add('"bad\\n";\nFileWrite("::/Home/BAD.TXT","x",1);\n1;\n')
+            self.server.trick = trick
+            r, end = "", time.time() + 50
+            while want not in r and time.time() < end:
+                time.sleep(.5)
+                r = self.rep()
+            self.say(want in r, f"refused: {want}", r)
+        self.server.trick = None
+        self.say(self.g.num("wk.last") == last and self.g.num('FileFind("::/Home/BAD.TXT")') == 0, "none of them ran")
+        n = self.add('"strong\\n";\n', harmless=False)
+        ok = self.add('"good\\n";\n')
+        self.check(ok, "ok", "good")
+        self.say(worker.load(worker.HOME / "jobs" / str(n))["state"] == "waiting", "what may hang isn't handed to a computer without a watchdog")
+        shutil.rmtree(worker.HOME / "jobs" / str(n))
+
+    def crash(self):
+        hang = self.add('"before\\n";\nU0 Hang()\n{\n  CLI\n  while (TRUE);\n}\nHang;\n', limit=5)
+        after = self.add('"after the hang\\n";\n')
+        self.wait(hang, 60, "running")
+        time.sleep(5)
+        self.g.monitor("system_reset")
+        self.back()
+        self.check(hang, "the computer hung or restarted", "", 120)
+        self.check(after, "ok", "after the hang")
+        t = time.time()
+        bad = [self.add(f'"{n}\\n";\nDbg;\n', limit=2) for n in range(3)]
+        good = self.add('"good\\n";\n')
+        for n in bad:
+            self.wait(n, 60, "running")
+            self.back()
+            self.check(n, "the computer hung or restarted", "", 120)
+        self.say(True, f"three times out of the debugger by itself ({time.time() - t:.0f} s)")
+        time.sleep(20)
+        r = self.rep()
+        self.say("Several jobs in a row" in r and worker.load(worker.HOME / "jobs" / str(good))["state"] == "waiting", "after three crashes it stops", r)
+        self.g.ask("WkSwitch(ON);")
+        self.check(good, "ok", "good")
+        n = worker.add([], kind="restart")
+        again = self.add('"up %d\\n",tS<60;\n')
+        self.wait(n, 60, "running")
+        self.back()
+        self.check(n, "ok", "", 120)
+        self.check(again, "ok", "up 1")
+        log = self.g.log()
+        self.say("Test worker: on" in log and f"job {again} begins" in log, "start and jobs are in the log", log)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("image", type=Path)
+    p.add_argument("--inject", action="store_true")
+    p.add_argument("--only", default="off,kinds,switch,refuse,crash")
+    a = p.parse_args()
+    began = time.time()
+    t = Tests(a)
+    parts = a.only.split(",")
+    try:
+        if "off" in parts:
+            t.off()
+        t.serve()
+        for part in parts:
+            if part != "off":
+                getattr(t, part)()
+    except Exception as e:  # noqa: BLE001
+        t.say(False, f"{type(e).__name__}: {e}")
+        t.g.shot("end")
+    finally:
+        t.g.stop()
+    print(f"{t.failed} failed" if t.failed else "all passed", f"in {time.time() - began:.0f} s - {FOLDER}")
+    return t.failed
+
+
+if __name__ == "__main__":
+    sys.exit(bool(main()))

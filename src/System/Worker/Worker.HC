@@ -1,0 +1,764 @@
+#help_index "Settings;Network"
+//Worker.HC - the test worker: this computer fetches test programs from one other computer, runs them and
+//sends back what came out. For computers that CalicOS is tested on. See docs/BUILD.md, "The test worker".
+//
+//  WkRep;		//What it does now
+//  WkSwitch(ON);	//On or off. Off ends a running job at once
+//
+//IT RUNS WHAT IT GETS WITH FULL RIGHTS. So: nothing happens until an address, a key and a name are set here,
+//and it is switched on. It only ever calls that address, and never listens. Each job is signed with the other
+//half of the key. Signed are its number, its kind, its limit, the sums of all its files, the name of the computer
+//it is for and a number that we made up for this one question: an old answer fits no new question.
+//
+//A CRASH IS A RESULT. Before a job starts, its number is on the disk. If the computer starts again and
+//the number is still there, the job is reported as the one that did it, and never runs again.
+//
+//The other side is tools/worker.py.
+
+#define WK_SET_FILE	"::/etc/Worker.TXT"
+#define WK_DIR		"::/Home/Worker"
+#define WK_JOB_DIR	"::/Home/Worker/Job"
+#define WK_STATE_FILE	"::/Home/Worker/State.TXT"
+#define WK_OUT_MAX	0x40000
+#define WK_NOTE_MAX	0x40000
+#define WK_HDR_MAX	0x4000
+#define WK_FILE_MAX	0x1000000
+#define WK_FILES	64
+#define WK_LIMIT_MAX	600	//Seconds
+#define WK_QUIET	180	//Somebody used the keyboard or mouse: no new job for so many seconds
+#define WK_CRASHES	3	//So many in a row, and it stops
+#define WK_LAST		8	//Results that are remembered for the Control Panel
+
+#define WK_RING0	0
+#define WK_RING3	1
+#define WK_RESTART	2
+
+#define WK_DOG_AT	0xFEB00000	//AMD's watchdog, as in Boot/UEFI/LdrExit.HC
+#define WK_DOG_CHIP	0x790B1022
+
+class CWkFile
+{
+  U8	name[40],sha[32];
+  I64	size;
+};
+
+class CWk
+{
+  //What is set on this computer
+  U8	host[32],name[32],key[32];
+  I64	port;
+  Bool	set,on;
+  //What it does
+  CTask	*task;
+  U8	state[128],stop[128];
+  I64	last,run,crashes;	//As in the state file. run: the job that was begun, 0: none
+  Bool	restart;		//That one was only a restart
+  I64	touch_at,touch_key,touch_x,touch_y,used_at;
+  //The job
+  I64	num,kind,limit,files;
+  Bool	harmless;
+  U8	file[40],how[128];
+  CWkFile *f;
+  CTask *job;			//Looked at in the timer's interrupt
+  I64	until,dead,began,ms;
+  //What it printed
+  U8	*out;
+  I64	out_len,dollar;
+  //A result that the other side doesn't have yet
+  Bool	owed;
+  I64	lasts;			//Results since the start
+  U8	log[WK_LAST][160];
+};
+CWk wk;
+MemSet(&wk,0,sizeof(CWk));
+wk.used_at=-WK_QUIET*JIFFY_FREQ;
+wk.f=CAlloc(WK_FILES*sizeof(CWkFile));
+wk.out=MAlloc(WK_OUT_MAX+4);
+U0 (*wk_reboot)()=UpdFun("RebootNow");
+
+//================================ The settings: one file, read only here
+
+U0 WkSetRead()
+{/*Lines: "address 192.0.2.10 8771", "key" and 64 digits of hex, "name hp", "on". All of it must make
+sense, or nothing counts.*/
+  U8 *b,*s,*e,st[32];
+  I64 n;
+  Bool ok=TRUE,key=FALSE,on=FALSE;
+  wk.set=wk.on=FALSE;
+  *wk.host=*wk.name=0;
+  wk.port=0;
+  if (!FileFind(WK_SET_FILE) || !(b=FileRead(WK_SET_FILE))) return;
+  s=b;
+  while (*s && ok) {
+    e=s;
+    while (*e && *e!='\n') e++;
+    if (*e) *e++=0;
+    n=StrLen(s);
+    if (n && s[n-1]=='\r') s[--n]=0;
+    if (!StrNCmp(s,"address ",8)) {
+      s+=8;
+      n=0;
+      while (n<31 && ('0'<=*s<='9' || *s=='.')) st[n++]=*s++;
+      st[n]=0;
+      StrCpy(wk.host,st);
+      ok=*s++==' ' && n>=7;
+      while (ok && '0'<=*s<='9' && wk.port<=0xFFFF) wk.port=wk.port*10+*s++-'0';
+      if (*s || !(1<=wk.port<=0xFFFF)) ok=FALSE;
+    } else if (!StrNCmp(s,"key ",4))
+      ok=key=UpdHex(s+4,wk.key);
+    else if (!StrNCmp(s,"name ",5)) {
+      s+=5;
+      n=0;
+      while (n<31 && ('a'<=*s<='z' || '0'<=*s<='9' || *s=='-')) wk.name[n++]=*s++;
+      wk.name[n]=0;
+      if (*s) ok=FALSE;
+    } else if (!StrCmp(s,"on")) on=TRUE;
+    else if (*s && *s!='#' && StrCmp(s,"off")) ok=FALSE;
+    s=e;
+  }
+  Free(b);
+  wk.set=ok && key && *wk.host && *wk.name;
+  wk.on=wk.set && on;
+}
+
+Bool WkSetWrite(Bool on)
+{
+  U8 *st,hex[65];
+  I64 i;
+  Bool ok;
+  for (i=0;i<32;i++) StrPrint(hex+2*i,"%02x",wk.key[i]);
+  st=MStrPrint("address %s %d\nname %s\nkey %s\n%s\n",wk.host,wk.port,wk.name,hex,"off");
+  if (on) StrCpy(st+StrLen(st)-4,"on\n");
+  ok=FileWrite(WK_SET_FILE,st,StrLen(st))!=0;
+  Free(st);
+  return ok;
+}
+
+//================================ What must survive a crash
+
+Bool WkStateWrite()
+{//On the disk itself when this comes back with TRUE
+  U8 *st=MStrPrint("%d %d %d %d\n%s\n",wk.last,wk.run,wk.restart,wk.crashes,wk.stop);
+  Bool (*flush)(),ok=FALSE;
+  flush=UpdFun("SlotFlush");
+  try {
+    if (FileWrite(WK_STATE_FILE,st,StrLen(st)) && flush) ok=(*flush)();
+  } catch {
+    Fs->catch_except=TRUE;
+    ok=FALSE;
+  }
+  Free(st);
+  return ok;
+}
+
+U0 WkStop(U8 *why)
+{
+  StrCpy(wk.stop,why);
+  LogPut(LP_UPDATE,LL_WARNING,"Test worker: stopped. %s",why);
+  WkStateWrite;
+}
+
+U0 WkStateRead()
+{
+  U8 *b,*s,*e;
+  I64 n;
+  wk.last=wk.run=wk.crashes=0;
+  wk.restart=FALSE;
+  *wk.stop=0;
+  if (!FileFind(WK_STATE_FILE)) return;
+  b=FileRead(WK_STATE_FILE);
+  s=b;
+  if (!b || !('0'<=*b<='9') || !StrFirstOcc(b,"\n")) {
+    //Nobody knows which job was the last one
+    WkStop("The file " WK_STATE_FILE " can't be read.");
+    Free(b);
+    return;
+  }
+  wk.last=Str2I64(s,10,&s);
+  wk.run=Str2I64(s,10,&s);
+  wk.restart=Str2I64(s,10,&s)!=0;
+  wk.crashes=Str2I64(s,10,&s);
+  if (*s=='\n') {
+    s++;
+    if (e=StrFirstOcc(s,"\n")) *e=0;
+    n=StrLen(s);
+    if (n>127) s[127]=0;
+    StrCpy(wk.stop,s);
+  }
+  Free(b);
+}
+
+//================================ The watchdog: known by its chip, not by the computer
+
+U32 *wk_dog=NULL;
+if (PCIReadU32(0,0x14,0,0)==WK_DOG_CHIP) wk_dog=MmioMap(WK_DOG_AT,8);
+
+U32 *WkDog()
+{//NULL: this computer has none that we know, or the firmware switched it off
+  if (!wk_dog || wk_dog[0]==0xFFFFFFFF || wk_dog[0]&8) return NULL;
+  return wk_dog;
+}
+
+Bool WkDogRuns()
+{//Somebody else has set it
+  U32 *w=WkDog;
+  if (!w) return FALSE;
+  return w[0]&1;
+}
+
+Bool WkDogArm(I64 sec)
+{
+  U32 *w=WkDog,v;
+  if (!w) return FALSE;
+  v=w[0];
+  w[0]=v;		//Clears "fired"
+  v=w[0]&~6;
+  w[0]=v&~1;
+  w[1]=sec;
+  w[0]=v|1;
+  w[0]=v|0x81;		//A write of its own, or it won't count
+  return (w[0]&3)==1;
+}
+
+U0 WkDogStop()
+{
+  U32 *w=WkDog;
+  if (w) w[0]=w[0]&~3;
+}
+
+//================================ In the timer's interrupt, a thousand times a second, while a job runs
+
+Bool WkOwnCode(CTask *task)
+{//Is it in the job's own code, and not in the middle of something in the system?
+  CHeapCtrl *hc=task->code_heap;
+  CMemBlk *b;
+  if (Bt(&hc->locked_flags,HClf_LOCKED)) return FALSE;
+  for (b=hc->next_mem_blk;b!=&hc->next_mem_blk;b=b->next)
+    if (b(U8 *)<=task->rip<b(U8 *)+b->pags*MEM_PAG_SIZE) return TRUE;
+  return FALSE;
+}
+
+Bool WkTick(CTask *task)
+{/*Programs with full rights are never interrupted for others. A job is: where it is in its own code, the next
+task gets its turn, so the desktop and SSH go on while it works. And one that never ends is ended here.
+TRUE: the next task's turn.*/
+  Bool own;
+  if (!wk.job) return FALSE;
+  if (cnts.jiffies>wk.dead && wk_reboot) (*wk_reboot)();	//It couldn't be ended, or the system waits in the debugger
+  if (task!=wk.job) return FALSE;
+  own=WkOwnCode(task);
+  if (cnts.jiffies>wk.until && (own || cnts.jiffies>wk.until+5*JIFFY_FREQ)) {
+    LBts(&task->task_flags,TASKf_KILL_TASK);	//Ended when this interrupt goes back to it
+    return FALSE;
+  }
+  return own && !Bt(&sys_semas[SEMA_SINGLE_USER],0);
+}
+
+asm {
+_WK_TICK::		//IRQ_TIMER (Kernel/KInts.HC) goes on with the task in RSI
+	PUSH	RSI
+	CALL	&WkTick
+	TEST	AL,AL
+	JZ	@@05
+	MOV	RSI,U64 CTask.next_task[RSI]
+@@05:	RET1	8
+}
+_extern _WK_TICK U0 WkTickAsm(CTask *task);
+
+//================================ What the job prints
+
+U0 WkChar(I64 ch)
+{//Commands of documents ($$FG$$ and so on) are left out. $$$$ is a dollar sign. As in Ssh.HC
+  if (ch=='$$') {
+    if (wk.dollar==1) wk.dollar=0;
+    else {
+      wk.dollar=!wk.dollar;
+      return;
+    }
+  } else if (wk.dollar) {
+    wk.dollar=2;
+    return;
+  }
+  if ((ch>=32 || ch=='\n' || ch=='\t') && wk.out_len<WK_OUT_MAX)
+    wk.out[wk.out_len++]=ch;
+}
+
+Bool WkMine()
+{//The job, a task it started, or the worker itself. None of them has a window
+  return Fs==wk.task || wk.job && (Fs==wk.job || Fs->parent_task==wk.job);
+}
+
+Bool WkPutKey(I64 ch,I64 sc)
+{
+  no_warn sc;
+  if (!WkMine) return FALSE;
+  if (Fs!=wk.task && 0<ch<256) WkChar(ch);
+  return TRUE;
+}
+
+Bool WkPutS(U8 *st)
+{
+  if (!WkMine) return FALSE;
+  if (Fs!=wk.task)
+    while (*st) WkChar(*st++);
+  return TRUE;
+}
+
+//================================ One job
+
+U0 WkJobTask(I64)
+{
+  LBts(&Fs->task_flags,TASKf_CATCH_FAULTS);
+  while (Fs!=wk.job) Yield;
+  try {
+    Cd(WK_JOB_DIR);
+    ExeFile(wk.file);
+    StrCpy(wk.how,"ok");
+  } catch {
+    Fs->catch_except=TRUE;
+    if (Fs->except_ch=='Fault') StrPrint(wk.how,"crashed: fault %d at %p",crash_num,crash_rip);
+    else StrPrint(wk.how,"threw %c",Fs->except_ch);
+  }
+}
+
+U0 WkSay(U8 *fmt,...)
+{
+  U8 *st=StrPrintJoin(NULL,fmt,argc,argv);
+  st[MinI64(StrLen(st),127)]=0;
+  StrCpy(wk.state,st);
+  Free(st);
+}
+
+U0 WkDone()
+{//The result is known. The other side gets it next
+  U8 *st=wk.log[wk.lasts%WK_LAST];
+  wk.owed=TRUE;
+  wk.out[wk.out_len]=0;
+  LogPut(LP_UPDATE,LL_NOTE,"Test worker: job %d: %s, %d ms",wk.num,wk.how,wk.ms);
+  StrPrint(st,"%d: %s, %d ms",wk.num,wk.how,wk.ms);
+  wk.lasts++;
+}
+
+Bool WkGone(CTask *t,I64 num)
+{
+  return !TaskValidate(t) || t->task_num!=num;
+}
+
+U0 WkRun()
+{//Everything about it was checked. It is noted on the disk, then it runs
+  CTask *t;
+  I64 num;
+  U8 *why=NULL;
+  wk.out_len=wk.dollar=wk.ms=0;
+  *wk.how=0;
+  wk.last=wk.run=wk.num;
+  wk.restart=wk.kind==WK_RESTART;
+  if (!WkStateWrite) {
+    wk.run=0;
+    StrCpy(wk.how,"not run: its number can't be written on the disk");
+    WkDone;
+    WkStop("The disk can't keep the number of a job.");
+    return;
+  }
+  LogPut(LP_UPDATE,LL_NOTE,"Test worker: job %d begins",wk.num);
+  if (wk.kind==WK_RESTART) {
+    ShutDown(SD_RESTART|SDF_MUST,0,"the test worker");
+    Sleep(120000);
+    wk.run=0;
+    StrCpy(wk.how,"the restart didn't happen");
+    WkStateWrite;
+    WkDone;
+    return;
+  }
+  WkSay("Running job %d",wk.num);
+  wk.began=cnts.jiffies;
+  wk.until=wk.began+wk.limit*JIFFY_FREQ;
+  wk.dead=wk.until+30*JIFFY_FREQ;
+  if (!WkDogArm(wk.limit+45) && !wk.harmless) {
+    wk.run=0;
+    StrCpy(wk.how,"not run: the watchdog doesn't start");
+    WkStateWrite;
+    WkDone;
+    return;
+  }
+  t=Spawn(&WkJobTask,NULL,"Test job",,Fs,0x80000);
+  num=t->task_num;
+  wk.job=t;
+  cpu_structs[0].profiler_timer_irq=&WkTickAsm;
+  while (!WkGone(t,num)) {
+    if (!why) {
+      if (!wk.on) why="stopped: the worker was switched off";
+      else if (cnts.jiffies>wk.until) why="overran its time and was ended";
+      if (why) Kill(t,FALSE);
+    }
+    Sleep(10);
+  }
+  cpu_structs[0].profiler_timer_irq=NULL;
+  wk.job=NULL;
+  WkDogStop;
+  wk.ms=(cnts.jiffies-wk.began)*1000/JIFFY_FREQ;
+  wk.out[wk.out_len]=0;
+  if (!*wk.how) {
+    if (why) StrCpy(wk.how,why);
+    else if (cnts.jiffies>wk.until) StrCpy(wk.how,"overran its time and was ended");
+    else StrCpy(wk.how,"ended without a result: no memory, or it called Exit");
+  } else if (!StrCmp(wk.how,"ok") && (StrMatch("ERROR:",wk.out) || StrMatch("FAIL",wk.out)))
+    StrCpy(wk.how,"failed");
+  wk.run=wk.crashes=0;
+  WkStateWrite;
+  WkDone;
+}
+
+U0 WkCrashed()
+{//After a start: did the last job take the computer down?
+  U8 *b,*s;
+  I64 n;
+  wk.num=wk.run;
+  wk.ms=wk.out_len=0;
+  if (wk.restart) StrCpy(wk.how,"ok");
+  else {
+    wk.crashes++;
+    StrCpy(wk.how,"the computer hung or restarted");
+    if (FileFind("::/Logs/Crashes.log") && (b=FileRead("::/Logs/Crashes.log",&n))) {
+      s=b+MaxI64(n-6000,0);
+      StrPrint(wk.out,"The end of Crashes.log, which may be older than this job:\n");
+      wk.out_len=StrLen(wk.out);
+      while (*s) {
+	if (*s>=32 || *s=='\n') wk.out[wk.out_len++]=*s;
+	s++;
+      }
+      Free(b);
+    }
+  }
+  wk.run=0;
+  wk.restart=FALSE;
+  WkStateWrite;
+  WkDone;
+  if (wk.crashes>=WK_CRASHES) WkStop("Several jobs in a row took the computer down.");
+}
+
+//================================ The other computer
+
+I64 wk_rule=-1;
+
+U0 WkRuleAdd()
+{//Only this address and port, and only while we talk. No rule may move: see SshcRuleDel
+  U8 *st=MStrPrint("allow tcp %s %d Test worker",wk.host,wk.port);
+  CFwRule r;
+  I64 i;
+  wk_rule=-1;
+  if (FwParseLine(st,&r)) {
+    for (i=0;i<fw.rule_num && fw_rules[i].proto!=0xFF;i++);
+    if (i<FW_RULE_NUM) {
+      MemCpy(&fw_rules[i],&r,sizeof(CFwRule));
+      if (i==fw.rule_num) fw.rule_num++;
+      wk_rule=i;
+    }
+  }
+  Free(st);
+}
+
+U0 WkRuleDel()
+{
+  CFwRule *r;
+  if (wk_rule<0) return;
+  r=&fw_rules[wk_rule];
+  if (wk_rule<fw.rule_num && !StrCmp(r->why,"Test worker")) {	//FwLoad may have thrown it away
+    MemSet(r,0,sizeof(CFwRule));
+    r->proto=0xFF;		//No packet has this
+    r->mask=0xFFFFFFFF;
+    while (fw.rule_num && fw_rules[fw.rule_num-1].proto==0xFF) fw.rule_num--;
+  }
+  wk_rule=-1;
+}
+
+Bool WkTake(I64 c,U8 *dst,I64 n)
+{
+  I64 k;
+  while (n>0) {
+    if (!wk.on || (k=TCPRecv(c,dst,n,20000))<=0) return FALSE;
+    dst+=k;
+    n-=k;
+  }
+  return TRUE;
+}
+
+Bool WkLine(I64 c,U8 *dst,I64 size)
+{
+  I64 n=0;
+  while (n<size-1) {
+    if (TCPRecv(c,dst+n,1,20000)!=1) return FALSE;
+    if (dst[n]=='\n') {
+      dst[n]=0;
+      return TRUE;
+    }
+    n++;
+  }
+  return FALSE;
+}
+
+Bool WkSend()
+{//The result we owe. TRUE: the other side has it
+  U8 *ask,*note=NULL,st[16];
+  I64 c,n=0;
+  Bool ok=FALSE;
+  if (wk.num && FileFind(WK_JOB_DIR "/Note.TXT")) note=FileRead(WK_JOB_DIR "/Note.TXT",&n);
+  n=MinI64(n,WK_NOTE_MAX);
+  if ((c=TCPConnect(wk.host,wk.port))>=0) {
+    ask=MStrPrint("DONE %s %d %d %d %d %s-%s %s\n",wk.name,wk.num,wk.ms,wk.out_len,n,SetAboutVer,SetAboutRev,wk.how);
+    //In an if: as a value all of it would be worked out, also after one that failed
+    if (TCPSend(c,ask,StrLen(ask))==StrLen(ask) && TCPSend(c,wk.out,wk.out_len)==wk.out_len &&
+	  (!n || TCPSend(c,note,n)==n) && WkLine(c,st,16) && !StrCmp(st,"OK")) ok=TRUE;
+    Free(ask);
+    TCPClose(c);
+  }
+  Free(note);
+  return ok;
+}
+
+Bool WkNum(U8 **_s,U8 *lit,I64 *_n)
+{//A line: a word and a number
+  U8 *s;
+  I64 n=0,k=0;
+  if (!UpdLit(_s,lit)) return FALSE;
+  s=*_s;
+  while ('0'<=*s<='9' && k<12) {
+    n=n*10+*s++-'0';
+    k++;
+  }
+  *_s=s;
+  *_n=n;
+  return k>0;
+}
+
+Bool WkName(U8 **_s,U8 *dst)
+{//A file's name: no folder, nothing hidden
+  U8 *s=*_s;
+  I64 n=0;
+  while (n<37 && ('a'<=*s<='z' || 'A'<=*s<='Z' || '0'<=*s<='9' || *s=='_' || *s=='-' || *s=='.' && n)) dst[n++]=*s++;
+  dst[n]=0;
+  *_s=s;
+  return n>0;
+}
+
+U8 *WkRead(U8 *s,U8 *nonce)
+{//What was signed. It is written in exactly one way. NULL: all of it is right
+  U8 st[80];
+  I64 i,n;
+  CWkFile *f;
+  if (!UpdLit(&s,"CalicOS-Job-1\nanswer ") || !UpdLit(&s,nonce)) return "it is an answer to another question";
+  if (!UpdLit(&s,"\nfor ") || !UpdLit(&s,wk.name) || *s!='\n') return "it is for another computer";
+  if (!WkNum(&s,"\nnumber ",&wk.num)) return "no number";
+  if (wk.num<=wk.last) return "it is an old one";
+  if (UpdLit(&s,"\nkind ring0\n")) wk.kind=WK_RING0;
+  else if (UpdLit(&s,"\nkind restart\n")) wk.kind=WK_RESTART;
+  else return "this version doesn't know its kind";
+  if (!WkNum(&s,"limit ",&wk.limit) || !(1<=wk.limit<=WK_LIMIT_MAX)) return "no good limit";
+  if (!WkNum(&s,"\nharmless ",&n)) return "harmless or not?";
+  wk.harmless=n==1;
+  if (!wk.harmless && !WkDog) return "it may hang, and there is no watchdog here";
+  if (!UpdLit(&s,"\nrun ") || !WkName(&s,wk.file)) return "no file to run";
+  if (!WkNum(&s,"\nfiles ",&wk.files) || wk.files>WK_FILES) return "too many files";
+  for (i=0;i<wk.files;i++) {
+    f=&wk.f[i];
+    if (!UpdLit(&s,"\nfile ") || !WkName(&s,f->name) || !WkNum(&s," ",&f->size) || f->size>WK_FILE_MAX ||
+	  *s++!=' ') return "a file's line makes no sense";
+    for (n=0;n<64 && *s;n++) st[n]=*s++;
+    st[n]=0;
+    if (!UpdHex(st,f->sha)) return "a file's sum makes no sense";
+  }
+  if (!UpdLit(&s,"\nend\n") || *s) return "there is more than there should be";
+  return NULL;
+}
+
+U8 *WkJobGet(I64 c,I64 len,U8 *nonce)
+{//NULL: a good job, and its files are in the folder
+  U8 *b=CAlloc(len+1),sig[64],sha[32],*why=NULL,*to;
+  I64 i;
+  CWkFile *f;
+  if (!WkTake(c,sig,64) || !WkTake(c,b,len)) why="the connection broke off";
+  else if (!Ed25519Verify(sig,b,len,wk.key)) why="it isn't signed with our key";
+  else if (StrLen(b)!=len) why="it makes no sense";
+  else why=WkRead(b,nonce);
+  Free(b);
+  if (why) return why;
+  if (!FileFind(WK_JOB_DIR,,FUF_JUST_DIRS)) DirMk(WK_JOB_DIR);
+  Del(WK_JOB_DIR "/*");
+  for (i=0;i<wk.files && !why;i++) {
+    f=&wk.f[i];
+    b=MAlloc(f->size+1);
+    if (!WkTake(c,b,f->size)) why="the connection broke off";
+    else {
+      Sha256(b,f->size,sha);
+      if (MemCmp(sha,f->sha,32)) why="a file isn't what was signed";
+      else {
+	to=MStrPrint("%s/%s",WK_JOB_DIR,f->name);
+	if (!FileWrite(to,b,f->size)) why="the disk is full, or gives errors";
+	Free(to);
+      }
+    }
+    Free(b);
+  }
+  return why;
+}
+
+I64 WkAsk()
+{//Is there a job? 0: yes, and all is checked. Otherwise: ask again in so many seconds
+  U8 *ask,st[128],nonce[40],*why;
+  I64 c,res=30,n;
+  if ((c=TCPConnect(wk.host,wk.port))<0) {
+    WkSay("Waiting: %s:%d doesn't answer",wk.host,wk.port);
+    return res;
+  }
+  StrPrint(nonce,"%016X%016X",NetRand,NetRand);
+  ask=MStrPrint("NEXT %s %s %d %s-%s\n",wk.name,nonce,WkDog!=NULL,SetAboutVer,SetAboutRev);
+  TCPSend(c,ask,StrLen(ask));
+  Free(ask);
+  if (!WkLine(c,st,128)) WkSay("Waiting: %s:%d said nothing",wk.host,wk.port);
+  else if (!StrNCmp(st,"NONE ",5)) {
+    res=ClampI64(Str2I64(st+5),1,600);
+    WkSay("Waiting: nothing to do");
+  } else if (!StrNCmp(st,"JOB ",4)) {
+    n=Str2I64(st+4);
+    if (!(1<=n<=WK_HDR_MAX)) why="it is too long";
+    else why=WkJobGet(c,n,nonce);
+    if (why) {
+      WkSay("Waiting: a job was refused, %s",why);
+      LogPut(LP_UPDATE,LL_WARNING,"Test worker: a job was refused, %s",why);
+    } else
+      res=0;
+  } else
+    WkSay("Waiting: %s:%d isn't a test server",wk.host,wk.port);
+  TCPClose(c);
+  return res;
+}
+
+//================================ The task
+
+U0 WkTouched()
+{//Did somebody use the keyboard or the mouse?
+  if (kbd.cnt!=wk.touch_key || ms.pos.x!=wk.touch_x || ms.pos.y!=wk.touch_y || ms.lb || ms.rb) {
+    if (wk.touch_at) wk.used_at=cnts.jiffies;	//The first look only learns where the mouse is
+    wk.touch_key=kbd.cnt;
+    wk.touch_x=ms.pos.x;
+    wk.touch_y=ms.pos.y;
+  }
+  wk.touch_at=cnts.jiffies;
+}
+
+Bool WkMay()
+{//May it ask for a job now?
+  I64 (*trying)();
+  trying=UpdFun("SlotTrying");
+  if (*wk.stop) WkSay("Stopped: %s",wk.stop);
+  else if (!net.up || !net.ip) WkSay("Waiting for the network");
+  else if (upd.busy) WkSay("Waiting: an update is running");
+  else if (trying && (*trying)() || WkDogRuns) WkSay("Waiting: a new version is being tried, or a test uses the watchdog");
+  else if (sd_state) WkSay("Waiting: the computer is shutting down");
+  else if (cnts.jiffies-wk.used_at<WK_QUIET*JIFFY_FREQ) WkSay("Waiting: somebody uses this computer");
+  else if (cpu_structs[0].profiler_timer_irq) WkSay("Waiting: the profiler runs");
+  else return TRUE;
+  return FALSE;
+}
+
+U0 WkNap(I64 sec)
+{
+  I64 t=cnts.jiffies+sec*JIFFY_FREQ;
+  while (wk.on && cnts.jiffies<t) {
+    WkTouched;
+    Sleep(100);
+  }
+}
+
+U0 WkTask(I64)
+{
+  I64 wait;
+  while (Fs!=wk.task) Yield;
+  if (wk.run) WkCrashed;
+  WkNap(5);
+  while (wk.on || wk.owed) {
+    wait=1;
+    try {
+      if (wk.owed) {
+	wait=30;
+	if (!net.up || !net.ip) wait=1;
+	else {
+	  WkRuleAdd;
+	  if (WkSend) {
+	    wk.owed=FALSE;
+	    wait=2;		//Time for others who want this computer
+	  } else
+	    WkSay("Waiting: the result of job %d can't be sent",wk.num);
+	  WkRuleDel;
+	}
+	if (!wk.on) wk.owed=FALSE;	//One try
+      } else if (WkMay) {
+	WkRuleAdd;
+	wait=WkAsk;
+	WkRuleDel;
+	if (!wait && wk.on) {
+	  WkTouched;
+	  WkRun;
+	}
+      }
+    } catch {
+      Fs->catch_except=TRUE;
+      WkRuleDel;
+      LogPut(LP_UPDATE,LL_WARNING,"Test worker: error %c",Fs->except_ch);
+      wait=60;
+    }
+    WkNap(wait);
+  }
+  wk.task=NULL;
+}
+
+U0 WkBegin(Bool again)
+{//again: somebody switched it on, so what stopped it is forgotten
+  if (!FileFind(WK_DIR,,FUF_JUST_DIRS)) DirMk(WK_DIR);
+  if (!wk.task) WkStateRead;
+  if (again && (*wk.stop || wk.crashes)) {
+    *wk.stop=0;
+    wk.crashes=0;
+    WkStateWrite;
+  }
+  wk.on=TRUE;
+  if (wk.task) return;
+  WkSay("Waiting");
+  LogPut(LP_UPDATE,LL_NOTE,"Test worker: on, jobs come from %s:%d",wk.host,wk.port);
+  wk.task=Spawn(&WkTask,NULL,"Test worker",,,0x20000);
+}
+
+public Bool WkSwitch(Bool on)
+{//Switch the test worker on or off. Off ends a running job. TRUE: done, and it stays so after a restart
+  if (on) {
+    WkSetRead;
+    if (!wk.set) return FALSE;
+    WkBegin(TRUE);
+  } else {
+    if (wk.on) LogPut(LP_UPDATE,LL_NOTE,"Test worker: off");
+    wk.on=FALSE;
+    if (!wk.set) return TRUE;
+  }
+  return WkSetWrite(on);
+}
+
+public U0 WkRep()
+{//What the test worker does
+  I64 i;
+  if (!wk.set) "Test worker: off. No address, key and name are set in %s.\n",WK_SET_FILE;
+  else {
+    if (wk.on) "Test worker: on. %s\n",wk.state;
+    else "Test worker: off.\n";
+    "This computer is %s, jobs come from %s:%d. The last one was %d.\n",wk.name,wk.host,wk.port,wk.last;
+  }
+  for (i=MaxI64(wk.lasts-WK_LAST,0);i<wk.lasts;i++)
+    "  %s\n",wk.log[i%WK_LAST];
+}
+
+U0 WkStart()
+{
+  WkSetRead;
+  if (wk.on) WkBegin(FALSE);
+}
+
+KeyDevAdd(&WkPutKey,&WkPutS,0x10000002,FALSE);

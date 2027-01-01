@@ -22,6 +22,11 @@ try	//The SSH client: Ssh("user@address"); After the two above
 catch
   Fs->catch_except=TRUE;
 
+try	//The test worker. It does nothing unless this computer has an address and a key for it.
+  ExeFile("::/System/Worker/MakeWorker.HC");
+catch
+  Fs->catch_except=TRUE;
+
 U8 *boot_net_first="Network: starting\n";
 
 U0 NetBootNote()
