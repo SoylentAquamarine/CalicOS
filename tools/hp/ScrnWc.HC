@@ -87,6 +87,12 @@ _SC_CR3_AGAIN::		//All addresses are looked up anew
 	DU8	0x0F,0x20,0xD8;
 	DU8	0x0F,0x22,0xD8;
 	RET
+_SC_CR0::
+	DU8	0x0F,0x20,0xC0;
+	RET
+_SC_CR4::
+	DU8	0x0F,0x20,0xE0;
+	RET
 _SC_SFENCE::
 	DU8	0x0F,0xAE,0xF8;
 	RET
@@ -94,6 +100,8 @@ _SC_SFENCE::
 _extern _SC_PAT_SET U0 ScPatSet(I64 val);
 _extern _SC_COPY16 U0 ScCopy16(U8 *dst,U8 *src,I64 n);
 _extern _SC_CR3_AGAIN U0 ScCr3Again();
+_extern _SC_CR0 I64 ScCr0();
+_extern _SC_CR4 I64 ScCr4();
 _extern _SC_SFENCE U0 ScSFence();
 
 #define SC_WINDOW	0x40000000	//1 GB of addresses, one entry in the third table
@@ -283,13 +291,15 @@ public U0 ScrnWc()
     "\nAs it is now:\n";
     DtWay("16 bytes",dt_copy16,b);
     Free(b);
+    DtRow("Nothing changed",FALSE);
+    "CR0 %X, CR4 %X\n",ScCr0,ScCr4;
   }
   if (!ScWcOn) {
     dt_copy16=NULL;
     return;
   }
   "\nWrite combining ON, %d cores, PAT %016X, the screen also at %X\n",sc_cores,ScRdMsr(MSR_PAT),sc_screen;
-  "Its page entry there: %X, %d pages use entry 4\n",ScWalk(sc_screen),ScUses;
+  "Its page entry there: %X, %d pages use entry 4. CR0 %X, CR4 %X\n",ScWalk(sc_screen),ScUses,ScCr0,ScCr4;
   try {
     dt_most=0;
     dt_page=FALSE;
@@ -305,6 +315,9 @@ public U0 ScrnWc()
   dt_page=TRUE;
   dt_copy16=NULL;
   "Write combining OFF, all put back: %d, PAT %016X, %0.1f s\n",ok,ScRdMsr(MSR_PAT),tS-t0;
+  DtRow("Nothing changed",FALSE);
+  DtRow("Everything changed",TRUE);
+  "CR0 %X, CR4 %X\n",ScCr0,ScCr4;
   "ScrnWc: done\n";
 }
 ScrnWc;
