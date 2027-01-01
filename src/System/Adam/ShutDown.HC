@@ -671,13 +671,30 @@ class CSdDisk
   Bool	sync_only,
 	held,	//The shutdown's task has its lock (SdLockAll)
 	pad[6];
+  I64	t0;	//When its task began, in jiffies
 };
 CSdDisk sd_disk[BLKDEVS_NUM];
 
 Bool SdBdUse(CBlkDev *bd)
 {//A disk that can hold something unwritten
+  I64 i;
+  CDrv *dv;
+  Bool left=FALSE;
   if (bd->bd_signature!=BD_SIGNATURE_VAL) return FALSE;
-  if (bd->flags&(BDF_READ_ONLY|BDF_EJECTED) || !(bd->flags&BDF_INITIALIZED)) return FALSE;
+  if (bd->flags&(BDF_READ_ONLY|BDF_EJECTED)) return FALSE;
+  if (!(bd->flags&BDF_INITIALIZED)) {
+    //A disk loses that flag when the task that held it is ended. It may still have something
+    //unwritten: 0x800 BDF_UNFLUSHED, 0x1000 BDF_FLUSH_FAILED (numbers: an older kernel's
+    //header, which starts a build, doesn't have the names), or a table block that is held back
+    if (bd->flags&0x1800) left=TRUE;
+    for (i=0;i<DRVS_NUM;i++) {
+      dv=&blkdev.drvs[i];
+      if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd) {
+	if (Bt(&dv->fat_blk_dirty,0)) left=TRUE;
+      }
+    }
+    if (!left) return FALSE;
+  }
   return bd->type!=BDT_NULL && bd->type!=BDT_RAM && bd->type!=BDT_ISO_FILE_READ &&
 	bd->type!=BDT_ISO_FILE_WRITE;
 }
@@ -1062,8 +1079,11 @@ U0 SdDisks(Bool sync_only)
 	StrPrint(st,"disk %C is written out",bd->first_drv_let);
 	SdStep(st);
       }
+      d->t0=cnts.jiffies;
       Spawn(&SdDiskTask,d,"ShutDown disk");
-      end=MinI64(all,SdUntil(SD_MS_DISK));
+      //Half a second at least, also when the time for all disks is over: a healthy disk after
+      //a slow one gets its try, and "busy" is only said of a disk that was asked
+      end=MaxI64(cnts.jiffies+500,MinI64(all,SdUntil(SD_MS_DISK)));
       while (d->state<2 && cnts.jiffies<end) Sleep(5);
       if (d->state!=2) {
 	if (d->state==3) StrPrint(st,"disk %C: its cache couldn't be emptied",bd->first_drv_let);
@@ -1078,6 +1098,24 @@ U0 SdDisks(Bool sync_only)
     }
   }
   if (!sync_only && !n) CatPrint(sd_done," none");
+}
+
+U0 SdLate()
+{//Before the power goes, not before a restart (there a disk keeps its power): a disk that is
+//still emptying its cache gets the 30 s the kernel allows it, counted from its start.
+  I64 i;
+  CSdDisk *d;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    d=&sd_disk[i];
+    if (d->state==1 && d->bd) {
+      StrPrint(sd_step,"waiting for disk %C, 30 s at most",d->bd->first_drv_let);
+      while (d->state==1 && cnts.jiffies-d->t0<30000) Sleep(20);
+      if (d->state==2) {
+	StrPrint(sd_step,"disk %C answered late",d->bd->first_drv_let);
+	SdSkipBox(sd_step);
+      }
+    }
+  }
 }
 
 U0 SdEnd()
@@ -1153,6 +1191,9 @@ U0 SdDown()
     SdDisks(TRUE);
   } catch
     Fs->catch_except=TRUE;
+  if (sd_how!=SD_RESTART)
+    try SdLate;
+    catch Fs->catch_except=TRUE;
   if (sd_how==SD_RESTART) StrCpy(sd_step,"restarting");
   else StrCpy(sd_step,"switching off");
   if (sd_ui && *sd_skip) Sleep(1500);	//Long enough to read what was skipped
@@ -1242,11 +1283,10 @@ U0 SdLost()
   SdGateSet(TRUE);
   sd_end_by=cnts.jiffies+SD_MS_LOCK+SD_MS_DISKS;
   *sd_done=0;
-  try {
-    SdWrites;	//What is being written gets its time, and nothing new begins
-    SdDisks(FALSE);
-  } catch
-    Fs->catch_except=TRUE;
+  try SdWrites;	//What is being written gets its time, and nothing new begins
+  catch Fs->catch_except=TRUE;
+  try SdDisks(FALSE);	//A try of its own: a fault in the step before must not skip the disks
+  catch Fs->catch_except=TRUE;
   LogStop;
   SdEnd;
 }
