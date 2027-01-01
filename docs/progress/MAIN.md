@@ -2,10 +2,10 @@
 
 ## Now (1 Jan 2027, 18:33)
 
-**In short.** The core comes first. Everything meant for build 10 is in main. Its full test series runs since 18:31: 74 runs on three computers. The HP and the MacBook still run build 9 of 0.1.4.
+**In short.** The core comes first. Nearly everything for build 10 is in main; one small repair is still to come. Its full test series runs since 18:31: 74 runs on three computers. The HP and the MacBook still run build 9 of 0.1.4.
 
 **Next**
-1. Build 10: the full series, then VirtualBox many times (110), then the HP, then the MacBook
+1. Build 10: one more small security repair in ring 3, found while checking; the full series, then VirtualBox many times (110), then the HP, then the MacBook
 2. On both: remove the eleven old folder entries (90), put the new loader on as a step of its own, switch the test worker on
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
 4. The first start of CalicOS on the HP 17 laptop. Its test with the x2APIC mode still fails
