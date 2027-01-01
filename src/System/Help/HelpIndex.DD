@@ -49,11 +49,8 @@ $LK,"Partition Editor",A="FI:::/System/Help/PartEdit.DD"$
 $LK,"Command Line",A="FI:::/System/Help/CmdLineOverview.DD"$	$MA-X+PU,"Take Tour",LM="User(\"Cd(\\\"::/System/Tests/Tour\\\");;InFile(\\\"Tour\\\");\n\");"$
 $LK,"Demo Index",A="FI:::/System/Help/DemoIndex.DD"$	$MA-X+PU,"Key Map",LM="KeyMap;View;\n"$
 $LK,"Features",A="FI:::/System/Help/Features.DD"$	$LK,"Requirements",A="FI:::/System/Help/Requirements.DD"$
-$LK,"Charter",A="FI:::/System/Help/Charter.DD"$		$LK,"Strategic Decisions",A="FI:::/System/Help/Strategy.DD"$
 $LK,"F.A.Q.",A="FI:::/System/Help/FAQ.DD"$		$LK,"Glossary",A="FI:::/System/Help/Glossary.DD"$
 $LK,"Calico C",A="FI:::/System/Help/HolyC.DD"$  		$LK,"Compiler Index",A="FI:::/System/Help/CompilerOverview.DD"$
-$LK,"Why Not More?",A="FI:::/System/Help/WhyNotMore.DD"$	$LK,"Demands",A="FI:::/System/Help/Demands.DD"$
-$LK,"The Std CalicOS PC",A="FI:::/System/Help/StdCalicOSPC.DD"$
 $LK,"TempleOS change log",A="FI:::/System/Help/ChgLog.DD"$
 	
 $TR,"User Help"$

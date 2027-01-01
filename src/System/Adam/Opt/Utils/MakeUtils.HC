@@ -11,5 +11,4 @@ Cd(__DIR__);;
 #include "DocUtils"
 #include "ToDolDoc"
 #include "ToTXT"
-#include "CalicOS"
 Cd("..");;

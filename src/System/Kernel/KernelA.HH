@@ -352,7 +352,7 @@ class CGDT
   CGDTEntry boot_ds;
   CGDTEntry boot_cs;
   CGDTEntry cs32;
-  CGDTEntry cs64;	//The $LK,"Charter",A="FI:::/System/Help/Charter.DD"$ says just ring-0.
+  CGDTEntry cs64;	//Ring 0 code.
   CGDTEntry cs64_ring3;	//$LK,"Ring3",A="FI:::/Programs/Examples/Lectures/Ring3.HC"$, in case you want to play around.
   CGDTEntry ds;
   CGDTEntry ds_ring3;
@@ -4210,6 +4210,7 @@ class CLogRec	//A line in memory. size is a multiple of 8. len 0xFFFF: nothing, 
 public class CLogPos	//How far somebody has read. All 0: from the first line
 {
   I64	num,lost,gen,at[LOG_RINGS];
+  Bool	busy;	//LogNext said FALSE because another processor had the lock. There may be more
 };
 
 public class CR3Net	//R3S_NET
