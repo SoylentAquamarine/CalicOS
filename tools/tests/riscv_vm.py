@@ -142,6 +142,7 @@ def r20(n):
 
 
 RULES["r20"] = r20(3)
+RULES.update({"r21a": 0x1122334455667788 - 7 + 0xEE, "r21b": 5, "r21c": 1})
 
 
 ASSIGN = ("AssignMem", "AssignLoc", "AssignMore")   # AssignNoReg is AssignMore without registers: the same here

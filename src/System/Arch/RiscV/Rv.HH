@@ -111,6 +111,7 @@ _intern 0x76 I64 GetTSC();	//The time counter
 #define RVW_ARG0	0x01043503	//ld a0,16(s0)
 #define RVW_ARG1	0x01843583	//ld a1,24(s0)
 #define RVW_ARG2	0x02043603	//ld a2,32(s0)
+#define RVW_SET_TP	0x00050213	//addi tp,a0,0
 #define RVW_ECALL	0x00000073	//ecall
 #define RVW_WFI		0x10500073	//wfi
 #define RVW_FENCE_I	0x0000100F	//fence.i

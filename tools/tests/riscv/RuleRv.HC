@@ -133,6 +133,25 @@ I64 R20(I64 n)
   return x^y;
 }
 
+//Fs is the register tp. Fs->member is read in one step; written, and Fs alone, the long way
+class CRTask
+{
+  I64	a;
+  I32	b;
+  U8	c;
+};
+_intern 0x15 CRTask *Fs();
+CRTask r_task;
+
+U0 RSetTp(CRTask *t)
+{
+  asm {DU32 RVW_ARG0,RVW_SET_TP;}
+}
+
+I64 R21a() {r_task.a=0x1122334455667788; r_task.b=-7; r_task.c=0xEE; return Fs->a+Fs->b+Fs->c;}
+I64 R21b() {Fs->b=5; return r_task.b;}
+I64 R21c() {CRTask *t=Fs; return t==&r_task;}
+
 U0 Main(U8 *fdt)
 {
   F64 f;
@@ -158,6 +177,8 @@ U0 Main(U8 *fdt)
   TF("r19d",R19d(-7.5,2.0)); T("r19e",R19e(1e30)); T("r19f",R19f(2.5));
   T("r19f2",R19f(1.0)); T("r19g",R19g(3));
   T("r20",R20(3));
+  RSetTp(&r_task);
+  T("r21a",R21a); T("r21b",R21b); T("r21c",R21c);
   PutS("done\n");
   PowerOff;
 }

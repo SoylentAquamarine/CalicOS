@@ -948,6 +948,11 @@ U0 RvOne(CRvGen *g,CIntermediateCode *ic)
     case IC_RBP:
       RvPush(g,RVV_FP);
       break;
+    case IC_MOV_FS:		//Fs->member in one step: OptPass012 joins it
+      RvPush(g,RVV_REG);
+      RvMem(rv,FALSE,CmpRawType(ic->ic_class),RvHome(g,g->top-1),RVR_TP,
+	    ic->ic_data);
+      break;
     case IC_STR_CONST:
       lb=ic->ic_data;
       RvPush(g,RVV_REG);
