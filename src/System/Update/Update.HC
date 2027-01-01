@@ -699,7 +699,7 @@ I64 UpdRecord(U8 *rec,I64 *_active)
   which=(*info)(rec);
   if (!(*loader)()) UpdFail("This computer's loader is too old for updates, or it started with BIOS.");
   else if (!((*flags)()&BOOTm_LAYOUT) && !UpdLayoutOk) return -1;
-  else if (which<0) UpdFail("This disk has no room for the record of two systems.");
+  else if (which<0) UpdFail("The record of the two systems can't be read, or this disk has no room for one.");
   else if (which==3) UpdFail("The record of the two systems is damaged.");
   else {
     *_active=1;
@@ -717,6 +717,8 @@ Bool UpdGo()
   flush=UpdFun("SlotFlush");
   which=UpdRecord(rec,&active);
   if (!active) return FALSE;
+  if (which!=2 && rec[22]==1)
+    return UpdFail("A new version waits for its try at the next start. If you restarted already, cancel it in Control Panel > Updates.");
   if (which!=2 && (rec[22] || rec[20]!=active))
     return UpdFail("Another try isn't finished. Restart, wait three minutes, then try again.");
   if (*upd.host) "Looking for a new version on %s...\n",upd.host;
@@ -810,6 +812,24 @@ public Bool UpdGoBack()
   return FALSE;
 }
 
+public Bool UpdCancel()
+{//Take back a try that waits for the next start, also when the loader can't begin it. The system
+//that runs stays, and an update is possible again.
+  Bool (*act)(I64 action,I64 slot,U8 *id);
+  U8 rec[512];
+  I64 active,which;
+  if (upd.busy) return FALSE;
+  *upd.err=0;
+  which=UpdRecord(rec,&active);
+  act=UpdFun("SlotDo");
+  if (active && which!=2 && rec[22]==1 && act && (*act)(8,0,NULL)) {
+    if (FileFind(UPD_NET_FILE)) Del(UPD_NET_FILE);
+    SysLog("Update: the try of the new version was cancelled\n");
+    return TRUE;
+  }
+  return FALSE;
+}
+
 //================================ Settings > Updates
 
 U0 UpdPic(CDC *dc,I64 x,I64 y,I64)
@@ -852,6 +872,10 @@ U0 UpdOpenWin(I64)
       if (which!=2 && !rec[22]) other=UpdBuildId(rec,3-active);
       if (other && UpdHas(other))
 	DocPrint(doc,"$$MU,\"Go back to the version before\",LE=2$$\n");
+      if (which!=2 && rec[22]==1)
+	DocPrint(doc,"$$MU,\"Cancel the try of the new version\",LE=3$$\n\n"
+	      "A new version waits for its try at the next start. If you have restarted\n"
+	      "since then and still see this, the try can't begin. Then cancel it.\n");
       if (which!=2 && rec[22]==2)
 	DocPrint(doc,"This version is being tried. It reports in after two minutes.\n");
     }
@@ -865,6 +889,11 @@ U0 UpdOpenWin(I64)
 	  if (UpdGoBack) Reboot;
 	  PopUpOk("That didn't work. Nothing was changed.");
 	}
+	break;
+      case 3:
+	if (PopUpCancelOk("Cancel the try of the new version? This version stays."))
+	  if (UpdCancel) PopUpOk("Cancelled. This version stays, and you can update again.");
+	  else PopUpOk("That didn't work. Nothing was changed.");
 	break;
     }
   } while (choice);

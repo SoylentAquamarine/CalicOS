@@ -58,6 +58,7 @@ class CUsbDev
   I64 ms_len;	//Room for its messages, xHCI. 0: 8 bytes
   Bool dead;	//A disk that stopped answering, see UsbXfer
   Bool no_sync;	//A disk that doesn't know the flush command, see UsbFlush
+  Bool no_csw;	//The last command got no valid answer, and the disk was reset: see UsbScsi
   Bool gone;	//Unplugged: the entry is free for the next device, see UsbHotPlug
   I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
   I64 io_errs;	//Failed UsbXfer calls in a row
@@ -961,6 +962,7 @@ Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in)
   MemCpy(c+15,cdb,cl);
   d->left=0;
   d->residue=0;
+  d->no_csw=FALSE;
   if (!UsbBulk(d,FALSE,c,31))
     goto us_reset;
   if (len) {
@@ -982,6 +984,7 @@ Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in)
   d->residue=ww[2];
   return !w[12];
 us_reset:
+  d->no_csw=TRUE;
   UsbStorReset(d);
   return FALSE;
 }
@@ -1033,30 +1036,69 @@ Bool UsbStorInit(CUsbDev *d)
   return TRUE;
 }
 
+I64 UsbSenseKey(CUsbDev *d)
+{//Why did the last command fail? 0 to 15, or -1: the answer makes no sense.
+  U8 cdb[16];
+  I64 n;
+  MemSet(cdb,0,16);
+  cdb[0]=3; cdb[4]=18; //REQUEST SENSE
+  MemSet(d->buf,0,18);
+  if (!UsbScsi(d,cdb,6,18,TRUE)) return -1;
+  n=18-d->left;
+  if (d->residue>d->left) n=18-d->residue;
+  if (n<8) return -1; //Both formats have 8 bytes at least
+  switch (d->buf[0]&0x7F) {
+    case 0x70:
+    case 0x71: return d->buf[2]&15;
+    case 0x72:
+    case 0x73: return d->buf[1]&15;
+  }
+  return -1;
+}
+
+Bool UsbReady(CUsbDev *d)
+{//After a reset: does it answer, and is it ready? The first answer may only say "I was reset".
+  U8 cdb[16];
+  I64 i;
+  for (i=0;i<3;i++) {
+    MemSet(cdb,0,16); //TEST UNIT READY
+    if (UsbScsi(d,cdb,6,0,FALSE)) return TRUE;
+    if (d->no_csw || UsbSenseKey(d)<0) return FALSE;
+  }
+  return FALSE;
+}
+
 Bool UsbFlush(CUsbDev *d)
 {//Have the disk write down what it still keeps in its own memory, as the SATA and NVMe drivers do
-//after each write: else a power cut loses writes in any order. Many sticks don't know the command
-//and have nothing to write down, so only a real write error (sense key 3 or 4) counts.
+//after each write: else a power cut loses writes in any order. Under UsbLock. FALSE: it may not be
+//written. Many sticks don't know the command, and have nothing to write down: they aren't asked again.
   U8 cdb[16];
-  I64 key=0;
+  I64 key,tries;
   if (d->no_sync) return TRUE;
-  MemSet(cdb,0,16);
-  cdb[0]=0x35; //SYNCHRONIZE CACHE(10)
-  if (UsbScsi(d,cdb,10,0,FALSE)) return TRUE;
-  if (!d->timeouts) {
+  for (tries=0;tries<2;tries++) {
     MemSet(cdb,0,16);
-    cdb[0]=3; cdb[4]=18; //REQUEST SENSE
-    if (UsbScsi(d,cdb,6,18,TRUE) && d->left<=15)
-      key=d->buf[2]&15;
+    cdb[0]=0x35; //SYNCHRONIZE CACHE(10)
+    if (UsbScsi(d,cdb,10,0,FALSE)) return TRUE;
+    if (d->no_csw) {//No answer. Some sticks hang on a command they don't know, and live on after a reset
+      if (!UsbReady(d)) {
+	UsbLog("USB disk: no answer to the flush command, nor after a reset\n");
+	return FALSE;
+      }
+      UsbLog("USB disk: it hangs on the flush command, but is ready after a reset. Not asked again\n");
+      d->no_sync=TRUE;
+      d->timeouts=0;
+      return TRUE;
+    }
+    key=UsbSenseKey(d);
+    if (!key || key==5) {//No error, or "illegal request"
+      UsbLog("USB disk: it doesn't know the flush command, sense key %d\n",key);
+      d->no_sync=TRUE;
+      return TRUE;
+    }
+    if (key!=2 && key!=6 && key!=11) tries=2; //Not "not ready", "was reset" or "aborted": no use in asking again
   }
-  if (key==3 || key==4) {
-    UsbLog("USB disk: flush failed, sense key %d\n",key);
-    return FALSE;
-  }
-  UsbLog("USB disk: no flush command, sense key %d\n",key);
-  d->no_sync=TRUE;
-  d->timeouts=0;
-  return TRUE;
+  UsbLog("USB disk: flush failed, sense key %d\n",key);
+  return FALSE;
 }
 
 public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)

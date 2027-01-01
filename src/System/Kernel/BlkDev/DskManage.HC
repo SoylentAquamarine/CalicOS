@@ -163,24 +163,9 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
   switch (bd->type) {
     case BDT_NVME:
       if (bd->RAM_dsk==&UsbXfer) {
-        MemSet(cmd,0,16);
-        cmd[0]=0x35; //SYNCHRONIZE CACHE(10)
         UsbLock;
-        if (usb_stor && !usb_stor->dead)
-          ok=UsbScsi(usb_stor,cmd,10,0,FALSE);
-        //Many sticks don't know this command, and say so (codes 20 and 24). Any other error counts
-        if (!ok && usb_stor && !usb_stor->dead && usb_stor->ctl[76]==1) {
-          MemSet(cmd,0,16); //REQUEST SENSE
-          cmd[0]=3;
-          cmd[4]=18;
-          MemSet(usb_stor->buf,0,18);
-          if (UsbScsi(usb_stor,cmd,6,18,TRUE) && usb_stor->left<=4 && usb_stor->buf[0]&0x7F==0x70 &&
-                usb_stor->buf[2]&15==5 && (usb_stor->buf[12]==0x20 || usb_stor->buf[12]==0x24)) {
-            ok=TRUE;
-            UsbLog("USB disk: it doesn't know the flush command\n");
-          }
-          MemSet(cmd,0,16);
-        }
+        if (usb_stor && !usb_stor->dead) ok=UsbFlush(usb_stor);
+        MemSet(cmd,0,16);
         if (ok && eject) {
           cmd[0]=0x1B; //START STOP UNIT, LoEj. All is written, so a stick that says no may come out too
           cmd[4]=2;
