@@ -18,7 +18,8 @@
 #define VT_BACK		1000		//Lines kept that scrolled off the top
 #define VT_NUM_MAX	9999
 #define VT_PARS		32
-#define VT_OUT		256
+#define VT_OUT		256		//Room for answers at first
+#define VT_OUT_MAX	0x400000	//Never more. SshcRoom stops the other side long before
 
 #define VTG_OWN		0x100		//vt_own[]
 #define VTG_BRAILLE	0x200		//+ 8 bits, one per dot
@@ -58,8 +59,8 @@ class CVt
 
   I64	state,pars,par[VT_PARS],colon,mark,more;	//The command being read
   I64	u_left,u_val,u_min,last;
-  U8	out[VT_OUT];		//Answers to send
-  I64	out_n;
+  U8	*out;			//Answers to send: from out_at to out_n
+  I64	out_at,out_n,out_max;
   CDC	*dc;
 };
 
@@ -494,12 +495,21 @@ I64 VtPar(CVt *v,I64 i,I64 dft)
 }
 
 U0 VtSay(CVt *v,U8 *st)
-{//An answer. If nobody collects them they are dropped, not piled up.
-  I64 n=StrLen(st);
-  if (v->out_n+n<=VT_OUT) {
-    MemCpy(v->out+v->out_n,st,n);
-    v->out_n+=n;
+{//An answer
+  I64 n=StrLen(st),had=v->out_n-v->out_at;
+  U8 *more;
+  if (v->out_n+n>v->out_max) {
+    if (had+n>VT_OUT_MAX) return;	//Nobody collects them
+    v->out_max=MaxI64(VT_OUT,2*(had+n));
+    more=MAlloc(v->out_max);
+    if (had) MemCpy(more,v->out+v->out_at,had);
+    Free(v->out);
+    v->out=more;
+    v->out_at=0;
+    v->out_n=had;
   }
+  MemCpy(v->out+v->out_n,st,n);
+  v->out_n+=n;
 }
 
 U0 VtScreen(CVt *v,I64 alt,Bool clear)
@@ -1025,6 +1035,7 @@ public U0 VtDel(CVt *v)
   Free(v->scr[1]);
   Free(v->back);
   Free(v->shown);
+  Free(v->out);
   Free(v);
 }
 

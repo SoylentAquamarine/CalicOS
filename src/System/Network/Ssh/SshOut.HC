@@ -63,7 +63,7 @@ class CSshC:CSsh
   U8	keys[SSHC_KEYS];
   U8	*clip;			//Being pasted: clip_at of clip_n bytes are sent
   I64	clip_n,clip_at;
-  I64	keys_n,rule_t;
+  I64	keys_n,rule_t,say_n;	//say_n: so much of the screen's answers is next
   I64	left;			//Of what SshcSend has to send. -1: nothing was asked for yet
   I64	heard_t,ping_t,pings,owed;	//Signs of life. owed: answers that may still come
   I64	esc,shown,u_left,u_val,line_n;	//SSHC_SHOW
@@ -1315,11 +1315,22 @@ U0 SshcFileGot(CSshC *s,U8 *d,I64 n)
   }
 }
 
+U0 SshcRoom(CSshC *s)
+{//Let the other side send more. Not while many answers of the screen wait: it could ask for more and
+//more without taking any.
+  CSshB b;
+  if (s->done || s->ch_shut || s->room>=SSH_WIN/2 || s->vt && s->vt->out_n-s->vt->out_at>VT_OUT) return;
+  SbInit(&b,s->mb,SSH_MAX_PKT);
+  SbByte(&b,SSH_CH_WINDOW);
+  SbU32(&b,s->ch_peer);
+  SbU32(&b,SSH_WIN-s->room);
+  if (SshcSendB(s,&b)) s->room=SSH_WIN;
+}
+
 U0 SshcData(CSshC *s,CSshR *r,Bool err)
 {//Data of the channel, up to the room we gave
   U8 *d;
   I64 n;
-  CSshB b;
   if (err) RdU32(r);
   d=RdStr(r,&n);
   if (r->bad || s->ch_eof || n>s->room || n>32768) {
@@ -1337,13 +1348,7 @@ U0 SshcData(CSshC *s,CSshR *r,Bool err)
       else SshcFileGot(s,d,n);
       break;
   }
-  if (!s->done && s->room<SSH_WIN/2) {
-    SbInit(&b,s->mb,SSH_MAX_PKT);
-    SbByte(&b,SSH_CH_WINDOW);
-    SbU32(&b,s->ch_peer);
-    SbU32(&b,SSH_WIN-s->room);
-    if (SshcSendB(s,&b)) s->room=SSH_WIN;
-  }
+  SshcRoom(s);
 }
 
 U0 SshcRequest(CSshC *s,CSshR *r)
@@ -1749,7 +1754,7 @@ U0 SshcPaste(CSshC *s)
 
 U0 SshcPasteMore(CSshC *s)
 {//The next piece, as much as there is room for. Never a part of a letter.
-  I64 n=MinI64(s->clip_n-s->clip_at,SSHC_KEYS-VT_OUT-s->keys_n);
+  I64 n=MinI64(s->clip_n-s->clip_at,SSHC_KEYS-s->keys_n);
   if (n>0 && s->clip_at+n<s->clip_n)
     while (n && (s->clip[s->clip_at+n]&0xC0)==0x80)
       n--;
@@ -1761,6 +1766,17 @@ U0 SshcPasteMore(CSshC *s)
     Free(s->clip);
     s->clip=NULL;
   }
+}
+
+U0 SshcSayMore(CSshC *s)
+{//The screen's answers, as much as there is room for
+  CVt *v=s->vt;
+  I64 n=MinI64(s->say_n,SSHC_KEYS-s->keys_n);
+  if (n<=0) return;
+  SshcKeyAdd(s,v->out+v->out_at,n);
+  v->out_at+=n;
+  s->say_n-=n;
+  if (v->out_at==v->out_n) v->out_at=v->out_n=0;
 }
 
 U0 SshcKeysSend(CSshC *s)
@@ -1813,15 +1829,16 @@ U0 SshcTerm(CSshC *s)
   Bool tall,busy,focus;
   while (!s->done && !s->ch_shut) {
     busy=FALSE;
-    if (s->clip) SshcPasteMore(s);	//Keys typed after it have to wait
-    while (!s->clip && s->keys_n+SSHC_KEY_MOST<=SSHC_KEYS-VT_OUT && ScanKey(&ch,&sc)) {	//The rest can wait
-      SshcKeyDo(s,ch,sc);
-      busy=TRUE;
+    if (!s->say_n) {			//Nothing may come between the letters of an answer
+      if (s->clip) SshcPasteMore(s);	//Keys typed after it have to wait
+      while (!s->clip && s->keys_n+SSHC_KEY_MOST<=SSHC_KEYS && ScanKey(&ch,&sc)) {	//The rest can wait
+	SshcKeyDo(s,ch,sc);
+	busy=TRUE;
+      }
+      if (!s->clip) s->say_n=v->out_n-v->out_at;	//Never into pasted text
     }
-    if (!s->clip && v->out_n && s->keys_n+v->out_n<=SSHC_KEYS) {	//Never into pasted text
-      SshcKeyAdd(s,v->out,v->out_n);
-      v->out_n=0;
-    }
+    SshcSayMore(s);
+    SshcRoom(s);
     if (s->keys_n) SshcKeysSend(s);
     for (n=0;n<16 && !s->done && !s->ch_shut && SshcReady(s);n++) {	//A few, then keys again
       SshcStep(s,SSHC_STEP_MS,TRUE);
