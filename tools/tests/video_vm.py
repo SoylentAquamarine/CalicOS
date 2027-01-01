@@ -410,7 +410,7 @@ def page(image, sizes, src):
 
 def main():
     words = [a for a in sys.argv[1:] if a != "--src"]
-    image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or tuple({"own": OWN, "edid": EDID, "trial": TRIAL}.get(words[1], SIZES))
+    image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or tuple({"own": OWN, "start": START, "edid": EDID, "trial": TRIAL}.get(words[1], SIZES))
     bad = {"time": times, "same": same, "pick": pick, "own": own, "wc": wc, "new": new, "start": start, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
     print(f"{bad} failed" if bad else "all passed")
     return int(bool(bad))
