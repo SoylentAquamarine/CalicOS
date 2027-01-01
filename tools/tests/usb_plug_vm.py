@@ -160,7 +160,11 @@ U0 UtWork(I64)
 U0 UtMouse(I64)
 {
   I64 x=ms.pos.x,y=ms.pos.y;
+  F64 t=tS,d;
   while (!ut_end) {
+    d=tS-t;
+    if (d>0.4) UtSay("UT|STOOD|%d ms\n",ToI64(d*1000));
+    t=tS;
     if (ms.pos.x!=x || ms.pos.y!=y) {
       ut_moves++;
       x=ms.pos.x;
@@ -246,6 +250,7 @@ class Test:
         if os.environ.get("QTRACE"):  # QEMU's own events, into NAME-qemu.log
             args += [x for t in os.environ["QTRACE"].split() for x in ("-trace", t)] + ["-d", "guest_errors"]
         self.vm, self.lost = smoke.VM("usbplug-" + name, args, folder), 0
+        self.echo = [0, 0, 0]  # Size of QEMU's log, when it last grew, when the last key was sent
         self.stop = threading.Timer(LIMIT, self.vm.p.kill)
         self.stop.daemon = True
         self.stop.start()
@@ -268,6 +273,12 @@ class Test:
         self.sent += c
         # Round a square: a step back would undo the one before it, and a busy CalicOS that looks after both sees no move
         self.vm.monitor("mouse_move " + ("9 0", "0 9", "-9 0", "0 -9")[len(self.sent) % 4])
+        now, size = time.monotonic(), (self.folder / "qemu.log").stat().st_size  # QEMU repeats each command there
+        if size != self.echo[0]:
+            if now - self.echo[1] > 0.5 and now - self.echo[2] < 0.5:
+                print(f"     {self.name}: QEMU itself took no commands for {now - self.echo[1]:.1f} s ({time.strftime('%T')})", flush=True)
+            self.echo[:2] = size, now
+        self.echo[2] = now
         time.sleep(seconds)
 
     def wait(self, what, limit=12.0, must=True):
@@ -279,6 +290,8 @@ class Test:
             text = self.vm.serial()
             while (stop := text.find("\n", self.at)) >= 0:
                 line, self.at = text[self.at:stop].rstrip("\r"), stop + 1
+                if line.startswith("UT|STOOD"):  # Nobody got a turn for that long
+                    print(f"     {self.name}: other tasks stood still for {line[9:]} ({time.strftime('%T')})", flush=True)
                 if line.startswith(tuple("UT|" + w for w in what.split())):
                     return line[3:]
             self.pump()
