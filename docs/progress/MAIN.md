@@ -26,6 +26,10 @@
 
 ## Log
 
+**1 Jan, 17:14. The HP's restart (111) is a real fault of the system: the same test program stops build 9 in QEMU too.**
+- A ring 3 program must never be able to do that. The smallest case is being looked for. This comes right after the disk repair
+- *Disk repair (110):* the driver is final, its build and the whole test series come next. A first version of it waited too long in one place, found by its own test
+
 **1 Jan, 17:05. Into main for build 10: a person's own walled program may ask to read a folder.**
 - When it looks for a file outside its own folder, and the file is there, a question comes up with the program's whole path and the folder. "Don't allow" is first. A yes is only for reading, only for that one folder, until the program ends. Folders with keys and passwords are never offered
 - All parts of the permissions, ring 3, command line, documents, calls and start-up tests passed on its own build
