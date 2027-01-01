@@ -31,7 +31,7 @@
 - *Flushes:* a save needs far fewer confirmations from the disk, and typing goes on while a disk is slow. Saving 700 KB with 30 ms per flush: 0.07 s, before 1.07 s. From USB in VirtualBox: 0.2 s, before 2.2 s
 - *Changed:* a disk that fails a flush can only be read until it is mounted again. Before build 9 a stick that gives no clear answer must be told apart from that; the USB job does it
 - *Tests:* on the branch, power cuts on 8 kinds of disk (sata and usb on its last image, the others one image earlier): no damaged disk. VirtualBox from USB twice, 17 of 17. Together with today's main: start-up 25 of 25, storage, ring 3 with a full disk, picking files, random calls, SSH server
-- *Random calls:* a ring 3 program calls the system with impossible values. 64,000 calls in 16 runs: the kernel's marked memory unchanged, no file changed outside the program's folder. It found 99. Memory in use grew by 116 KB over 14 of the runs: not explained yet
+- *Random calls:* a ring 3 program calls the system with impossible values. 64,000 calls in 16 runs: the kernel's marked memory unchanged, no file changed outside the program's folder. It found 99. Memory in use grew by 116 KB over 14 different runs. The same run seven times over (two seeds tried) costs 1 KB at most, so it does not grow with use; what stays behind once is not known
 - *Not tested:* the HP, the MacBook, CD writers, VirtualBox with the combined version
 
 **1 Jan, 08:42. In main: a build no longer says "done" when a part of the system doesn't compile (known problem 98).**
