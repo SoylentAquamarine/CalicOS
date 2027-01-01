@@ -60,8 +60,9 @@ Bool ScsiNoSuch(CScsiDisk *d)
 }
 
 Bool ScsiNotDone(CScsiDisk *d)
-{//Did it only say that it didn't carry out the command? "Not ready yet" (2), "something changed" (6) and
-//"aborted" (11). But "I was reset" (6, code 0x29) means that its memory may be empty.
+{//Did it only say that it didn't carry out the command? "Not ready yet" (2) and "something changed" (6).
+//But "I was reset" (6, code 0x29) means that its memory may be empty, and "aborted" (11) can come in the
+//middle: QEMU says it when the write to its own disk failed.
   U8 *s=d->sense;
   I64 key,code;
   if (!s) return FALSE;
@@ -79,7 +80,7 @@ Bool ScsiNotDone(CScsiDisk *d)
     default:
       return FALSE;
   }
-  return key==2 || key==11 || key==6 && code!=0x29;
+  return key==2 || key==6 && code!=0x29;
 }
 
 Bool ScsiFlush(CScsiDisk *d)
