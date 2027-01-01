@@ -180,7 +180,7 @@ looks only in the last one.
 5. In such a run `RegWrite` keeps nothing: those settings are compiled into the program the next time, so a stranger could stay in it.
    `SetNumPut` and files work. **What a program reads from its own files may come from a stranger:** check it like anything else from outside
 
-**Limits:** 64 in one run, 1 MB for a source (unpacked; also one that a part includes), 500 sources and 8 MB for all those beside the program. A part stays until the program ends, and then
+**Limits:** 64 in one run (and no more once sources with mistakes cost 32 MB: the compiler keeps what it knew of them until the program ends), 1 MB for a source (unpacked; also one that a part includes), 500 sources and 8 MB for all those beside the program. A part stays until the program ends, and then
 everything of it goes. The code is `Parts.HC`, the test `tools/tests/parts_vm.py`.
 
 ### Sound that is made while it plays

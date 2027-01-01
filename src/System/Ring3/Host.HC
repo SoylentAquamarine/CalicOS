@@ -31,6 +31,7 @@ class CR3Win
 	strange,	//It took a source from outside its own folder: nothing more is allowed. See Parts.HC
 	reading;	//The person reads the text: its picture is out of the way
   I64	loaded,part,part_end;	//Sources that came later; where the last one lies
+  I64	lost;		//Memory that sources with mistakes cost: the compiler keeps what it knew of them
   CHashTable *part_names;	//Its names, as the compiler knows them
   U8	*picks,*ask;	//Files that the person picked, and the open window for it: Picked.HC
   I64	pick_num,kept_gen;

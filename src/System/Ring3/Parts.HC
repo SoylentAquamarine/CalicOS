@@ -9,6 +9,7 @@
 #define R3_PART_SIZE	0x100000	//One source
 #define R3_PARTS_SIZE	0x800000	//All those that count in the checksum
 #define R3_PARTS_TAKE	500
+#define R3_PARTS_LOST	0x2000000	//32 MB, then no more parts in this run
 
 Bool R3PartsWanted(U8 *src)
 {//Does the source that is started have a line #needs parts? Its names are kept then, for what comes later.
@@ -257,11 +258,11 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
   CDirEntry de;
   CHashTable *names=Fs->cmp_names;
   U8 *st,*leaf,*dir=NULL,*file,*line,*out,*bin;
-  I64 i,res=0,base=p->img_next;
+  I64 i,res=0,base=p->img_next,used;
   Bool own;
   w->part=w->part_end=0;
   if (!p->syms) return R3_EACCES;
-  if (w->loaded>=R3_PARTS_MAX) return R3_ENOMEM;
+  if (w->loaded>=R3_PARTS_MAX || w->lost>R3_PARTS_LOST) return R3_ENOMEM;
   if (!(st=R3Copy(p,user,R3F_NAME_MAX))) return R3_EFAULT;
   if (leaf=StrLastOcc(st,"/")) {
     *leaf++=0;
@@ -283,6 +284,7 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
 	out=MStrPrint(R3_TMP_NAME "_P",Fs);
 	bin=MStrPrint("%s.BIN.Z",out);
 	line=MStrPrint("#include \"%s\"",file);
+	used=Fs->data_heap->used_u8s;
 	Fs->cmp_keep=p->kstk;	//See CmpDeep
 	if (own) res=R3MakeLine(line,w->parts,out,&notes);
 	else res=R3MakeLine(line,dir,out,&notes);
@@ -309,6 +311,10 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
 	Free(line);
 	Free(bin);
 	Free(out);
+	if (!w->part) {
+	  w->lost+=MaxI64(Fs->data_heap->used_u8s-used,0);
+	  if (w->lost>R3_PARTS_LOST) "$$RED$$Too many mistakes: start the program again before it takes in more.$$FG$$\n";
+	}
       }
     }
     Free(file);
