@@ -208,14 +208,24 @@ Bool LwAppend(U8 *name,U8 *src,I64 n,I64 *_size)
   return ok;
 }
 
+U0 LwClose(CFile *f)
+{//After reading, also when that threw
+  if (f)
+    try
+      FClose(f);
+    catch
+      Fs->catch_except=TRUE;
+}
+
 CDate LwFirst(U8 *name)
 {//The time of a file's first line, 0: none
   U8 buf[BLK_SIZE+1];
-  CFile *f;
+  CFile *f=NULL;
   CDate res=0;
   CDateStruct ds;
-  if (f=FOpen(name,"r")) {
-    if (f->de.size>=20 && FBlkRead(f,buf,0,1)) {
+  try {
+    f=FOpen(name,"r");
+    if (f && f->de.size>=20 && FBlkRead(f,buf,0,1)) {
       buf[BLK_SIZE]=0;
       if ('0'<=*buf<='9' && buf[4]=='-' && buf[7]=='-') {
 	MemSet(&ds,0,sizeof(CDateStruct));
@@ -225,8 +235,9 @@ CDate LwFirst(U8 *name)
 	if (1<=ds.mon<=12 && 1<=ds.day_of_mon<=31) res=Struct2Date(&ds);
       }
     }
-    FClose(f);
-  }
+  } catch
+    Fs->catch_except=TRUE;
+  LwClose(f);
   return res;
 }
 
@@ -351,36 +362,41 @@ Bool LwSync()
 //------------------------------- the start's number
 
 I64 LwLastStart()
-{//From the last line of System.log
-  U8 a[80],*b=CAlloc(3*BLK_SIZE+1),*st;
-  CFile *f;
+{//From the last line of System.log. 0: it can't be read. Then Start.TXT alone counts
+  U8 a[80],b[3*BLK_SIZE+1],*st;
+  CFile *f=NULL;
   I64 res=0,n,blk;
   LwName(a,0);
-  if (FileFind(a) && (f=FOpen(a,"r"))) {
-    n=f->de.size;
-    blk=MaxI64(0,n/BLK_SIZE-1);
-    if (n && FBlkRead(f,b,blk,(n+BLK_SIZE-1)/BLK_SIZE-blk)) {
-      n-=blk*BLK_SIZE;
-      if (n && b[n-1]=='\n') n--;
-      b[n]=0;
-      while (n && b[n-1]!='\n') n--;
-      st=b+n;
-      if (StrLen(st)>20) res=Str2I64(st+20);
+  try {
+    if (FileFind(a) && (f=FOpen(a,"r"))) {
+      n=f->de.size;
+      blk=MaxI64(0,n/BLK_SIZE-1);
+      if (n && FBlkRead(f,b,blk,(n+BLK_SIZE-1)/BLK_SIZE-blk)) {
+	n-=blk*BLK_SIZE;
+	if (n && b[n-1]=='\n') n--;
+	b[n]=0;
+	while (n && b[n-1]!='\n') n--;
+	st=b+n;
+	if (StrLen(st)>20) res=Str2I64(st+20);
+      }
     }
-    FClose(f);
-  }
-  Free(b);
+  } catch
+    Fs->catch_except=TRUE;
+  LwClose(f);
   return res;
 }
 
 Bool LwState(U8 *word)
-{//Start.TXT: "41 running", and after a clean stop "41 stopped"
-  U8 *st=MStrPrint("%d %s\n",lw_start,word);
-  Bool ok;
-  log_writer=Fs;	//LwTick and LwTask set it back if this throws
-  ok=FileWrite(LOG_DIR "/Start.TXT",st,StrLen(st))!=0;
+{//Start.TXT: "41 running", and after a clean stop "41 stopped". Never throws
+  U8 st[64];
+  Bool ok=FALSE;
+  LwFmt(st,64,"%d %s\n",lw_start,word);
+  log_writer=Fs;
+  try
+    ok=FileWrite(LOG_DIR "/Start.TXT",st,StrLen(st))!=0;
+  catch
+    Fs->catch_except=TRUE;
   log_writer=NULL;
-  Free(st);
   return ok;
 }
 
