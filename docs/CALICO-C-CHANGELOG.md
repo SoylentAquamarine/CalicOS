@@ -1,5 +1,17 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.14 (1 Jan 2027): the result of an assignment
+
+- **`a=b=0`, `a=(s.flag+=1)`, `f=b=3`:** when the inner variable is smaller than 64 bits and in memory, the outer one could
+  get bytes that lie behind it, and with `+=` and the like up to seven bytes behind it were overwritten. With an F64 `f`,
+  `b` got the bits of 3.0. `a=(*p|=1)` and `a=(g^=1)` could give any value. All of this came from TempleOS.
+- **The result is the whole value**, also what doesn't fit into the inner variable, as `HolyC.DD` always said: after
+  `j1=i1=0x12345678;` with an I16 `i1`, `i1` is 0x5678 and `j1` is 0x12345678. It depended on where `i1` was.
+- **`i=k^p[i]`** and the same with `+`, `&` and `|` read the wrong element when `i` was in a register: it was overwritten first.
+- **`x.u8[1]=g=3`** with a global `g` of another size wrote with the size of `g` and not of its target.
+- **Compatibility:** `a=g=x` with a small global `g` gave `a` only what fitted into `g`. For that, write `g=x; a=g;`.
+  Tests: `tools/tests/codegen/assign.py`, 6837 checks; the compiler before fails about 2000 of them.
+
 ## Calico C 0.13 (31 Dec 2026): programs for ring 3
 
 - **`OPTf_HIGH_ADDR`** (0x26): code for the top 2 GB of addresses, where a ring 3 program is loaded. An

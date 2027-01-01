@@ -159,13 +159,28 @@ U0 ICAndBranch(CIntermediateCode *tmpi,I64 rip,I64 is,U8 *buf,I64 rip2)
 U0 ICAssign(CIntermediateCode *tmpi,I64 rip)
 {
   CIntermediateCode *tmpi1;
+  CICType t2=tmpi->arg2.type;
+  I64 r2=tmpi->arg2.reg;
   if (tmpi->ic_flags & ICF_BY_VAL) {
+    if (tmpi->res.type.mode && !(tmpi->arg1.type&MDF_REG) &&
+	  tmpi->arg1_type_pointed_to<RT_I64) {
+//The result is the whole value, also what doesn't fit into a small integer
+      if (!(t2&(MDF_REG|MDF_IMM))) {
+	ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,t2,r2,tmpi->arg2.disp,rip);
+	t2=MDF_REG+RT_I64;
+	r2=REG_RCX;
+      }
+      ICMov(tmpi,tmpi->arg1.type&MDG_MASK+tmpi->arg1_type_pointed_to,
+	    tmpi->arg1.reg,tmpi->arg1.disp,t2,r2,tmpi->arg2.disp,rip);
+      ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
+	    t2,r2,tmpi->arg2.disp,rip);
+      return;
+    }
     ICMov(tmpi,tmpi->arg1.type&MDG_MASK+tmpi->arg1_type_pointed_to,
 	  tmpi->arg1.reg,tmpi->arg1.disp,
 	  tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
-    if (tmpi->res.type.mode)
-      ICMov(tmpi,tmpi->res.type&MDG_MASK+tmpi->arg1_type_pointed_to,
-	    tmpi->res.reg,tmpi->res.disp,
+    if (tmpi->res.type.mode) //res.type has the size of what takes the result
+      ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
 	    tmpi->arg1.type&MDG_MASK+tmpi->arg1_type_pointed_to,
 	    tmpi->arg1.reg,tmpi->arg1.disp,rip);
   } else {

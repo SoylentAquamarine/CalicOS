@@ -2,15 +2,22 @@ U0 ICAddEct(CIntermediateCode *tmpi,CICType t1,I64 r1,I64 d1,
 	CICType t2,I64 r2,I64 d2,CICType t3,I64 r3,I64 d3,I64 op,I64 rip)
 {
   I64 i,tmp,res_reg=REG_RAX;
-  Bool swap=FALSE;
+  Bool swap=FALSE,uses_r1=FALSE;
   if (r3!=res_reg) {
     swap^=TRUE;
     SwapI64(&t2,&t3);
     SwapI64(&r2,&r3);
     SwapI64(&d2,&d3);
   }
+//r1 can't be written before t2 is read if t2 or its address is in it.
+//A SIB address has two registers
+  if (t2&MDF_SIB) {
+    if (r1==r2.u8[0] || r1==r2.u8[1]&15)
+      uses_r1=TRUE;
+  } else if (r1==r2 && t2&MDG_REG_DISP_SIB)
+    uses_r1=TRUE;
   if (t2.raw_type>=RT_I64 && r2!=res_reg && t2&MDG_REG_DISP_SIB_RIP) {
-    if (t1&MDF_REG && !(r2==r1 && t2&MDG_REG_DISP_SIB))
+    if (t1&MDF_REG && !uses_r1)
       res_reg=r1;
     ICMov(tmpi,MDF_REG+RT_I64,res_reg,0,t3,r3,d3,rip);
     i=ICModr1(res_reg,t2,r2,d2);
@@ -36,7 +43,7 @@ U0 ICAddEct(CIntermediateCode *tmpi,CICType t1,I64 r1,I64 d1,
       ICMov(tmpi,MDF_REG+RT_I64,tmp,0,t2,r2,d2,rip);
       ICMov(tmpi,MDF_REG+RT_I64,res_reg,0,t3,r3,d3,rip);
     } else {
-      if (r2==res_reg && t2&MDG_REG_DISP_SIB)
+      if (r2==res_reg && t2&MDG_REG_DISP_SIB || r1==res_reg && uses_r1)
 	res_reg=REG_RDX;
       ICMov(tmpi,MDF_REG+RT_I64,res_reg,0,t3,r3,d3,rip);
       ICMov(tmpi,MDF_REG+RT_I64,tmp,0,t2,r2,d2,rip);

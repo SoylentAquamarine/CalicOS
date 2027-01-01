@@ -2,11 +2,14 @@
 """Tests of an assignment whose result is used: a=b=0; a=(s.v+=1); p[i]=(*q=3) (known problem 95).
 
     python3 -B tools/tests/codegen/assign.py OUTDIR
-    LIMIT=200 bash tools/tests/codegen/lang.sh IMAGE COMPILER.BIN.Z OUTDIR/AssignMem.HC OUTDIR/AssignLoc.HC
+    LIMIT=200 bash tools/tests/codegen/lang.sh IMAGE COMPILER.BIN.Z OUTDIR/Assign*.HC
 
 Writes two Calico C tests for lang.sh: every small type, every assigning operator, and the places a variable can be in.
   AssignMem.HC  the inner target is a member, a pointer's target or a global. The bytes behind it are watched: a result
                 written back too wide shows there
+  AssignMore.HC the result is the whole value, also what didn't fit (HolyC.DD: j1=i1=0x12345678); an index that is also
+                the result, i=k^p[i]; globals of another size; parts of a variable; *p++=3
+  AssignNoReg.HC AssignMore.HC without variables in registers
   AssignLoc.HC  the inner target is a variable of the function, in a register (R) or in memory (M); then other users of
                 the result, wider outer targets, chains of three and F64
 A name such as Ag_U8_Field_Add_RM: type, inner target, operator, where the outer target and the pointer are.
@@ -175,11 +178,60 @@ def loc():
     return o.done()
 
 
+def more(name, first=""):
+    o = Out(name)
+    o.text.append(first)
+    big = {"U8": 0x1234, "I16": 0x12345678, "U32": 0x123456789A}
+    for t in big:
+        o.text.append(f"{t} ag_over_{t};\n")
+    for (t, n), (ar, outer) in product(big.items(), PLACES.items()):
+        bits = int(t[1:])
+        for where, line, b in (("Mem", f"{t} noreg b=100;", "b"), ("Reg", f"{t} reg b=100;", "b"),
+                               ("Global", f"ag_over_{t}=100;", f"ag_over_{t}"),
+                               ("Pointer", f"{t} noreg c=100,reg *p=&c;", "*p"),
+                               ("Index", f"{t} noreg c[4],reg *p=c;I64 reg i=2;c[2]=100;", "p[i]")):
+            for op, expr, res in (("Set", "{b}=%d" % n, n), ("Value", "{b}=big", n), ("Mul", "{b}*=mul", 100 * 0x3000000),
+                                  ("Shl", "{b}<<=shl", 100 << 30), ("Add", "{b}+=big", 100 + n), ("Or", "{b}|=big", 100 | n),
+                                  ("Three", "{b}=x.u16[0]=big", n)):
+                low = res & (1 << bits) - 1
+                if t[0] == "I" and low >> (bits - 1):
+                    low -= 1 << bits
+                o.fun(f"Ag_{t}_Over_{where}_{op}_{ar}", "I64 noreg x=0;", f"I64 reg big={n},reg mul=0x3000000,reg shl=30,{outer} a=0;",
+                      line, "a=(" + expr.format(b=b) + ");", f"if (a!={res}) return 1;",
+                      *([] if where == "Reg" else [f"if ({b}!={low}) return 2;"]), "return 0;")
+    ops = (("Xor", "k^{x}", lambda x: 2 ^ x), ("Add", "k+{x}", lambda x: 2 + x), ("AddR", "{x}+k", lambda x: x + 2),
+           ("Sub", "k-{x}", lambda x: 2 - x), ("SubR", "{x}-k", lambda x: x - 2), ("Mul", "k*{x}", lambda x: 2 * x),
+           ("And", "k&{x}", lambda x: 2 & x), ("Or", "k|{x}", lambda x: 2 | x), ("Div", "k/{x}", lambda x: 2 // x),
+           ("Mod", "k%{x}", lambda x: 2 % x), ("Shl", "k<<{x}", lambda x: 2 << x), ("DivR", "{x}/k", lambda x: x // 2),
+           ("ModR", "{x}%k", lambda x: x % 2), ("ShlR", "{x}<<k", lambda x: x << 2))
+    for t, (op, expr, fun), (how, x, value) in product(
+            ("U8", "I32", "I64"), ops, (("Set", "(p[i]=3)", 3), ("Read", "p[i]", 7), ("Add", "(p[i]+=1)", 8), ("Own", "(p[i]=i+2)", 3))):
+        for res in "ij":
+            o.fun(f"Ag_{t}_Index_{op}_{how}_{res}", f"{t} d[4],reg *p=d;", "I64 reg i=1,reg j=5,reg k=2;", "d[0]=d[2]=d[3]=77;", "d[1]=7;",
+                  f"{res}={expr.format(x=x)};", f"return {res}!={fun(value)};")
+    o.text.append("I64 ag_wide;\n")
+    for (t, n), (ar, outer) in product(big.items(), PLACES.items()):
+        o.fun(f"Ag_{t}_GlobalToWide_{ar}", f"I64 {outer} a=-1;", f"a=ag_over_{t}=3;", f"if (ag_over_{t}!=3) return 2;", "return a!=3;")
+    o.fun("Ag_GlobalToPart", "I64 noreg x=-1;", "x.u8[1]=ag_wide=3;", "if (ag_wide!=3) return 2;", "return x!=0xFFFFFFFFFFFF03FF;")
+    o.fun("Ag_Parts", "I64 noreg x=-1,noreg y=-1;", "x.u8[1]=y.u16[0]=0;", "if (x!=0xFFFFFFFFFFFF00FF) return 1;",
+          "return y!=0xFFFFFFFFFFFF0000;")
+    o.fun("Ag_PartOfItself", "I64 noreg x=0x1234;", "I64 a;", "a=x.u8[1]=x.u16[0];", "if (a!=0x1234) return 1;", "return x!=0x3434;")
+    o.fun("Ag_NextPointer", "U16 d[3],a;", "U16 reg *p=d;", "d[0]=d[1]=d[2]=9;", "a=(*p++=3);", "if (a!=3 || p!=d+1 || d[0]!=3) return 1;",
+          "a=(*p--=5);", "if (a!=5 || p!=d || d[1]!=5) return 2;", "return d[2]!=9;")
+    o.fun("Ag_ShiftMod", "I16 noreg b=-36;", "I64 reg a,reg k=2,reg m=5;", "a=(b>>=k);", "if (a!=-9 || b!=-9) return 1;", "a=(b%=m);",
+          "return a!=-4 || b!=-4;")
+    o.fun("Ag_BitsInSum", "I64 noreg x=8;", "I64 reg a;", "a=10+LBts(&x,3);", "if (a!=11 || x!=8) return 1;", "a=10+Bts(&x,4);",
+          "return a!=10 || x!=24;")
+    o.fun("Ag_ConstantLeft", "U8 noreg b=0;", "if (257==(b=1)) return 1;", "return b!=1;")
+    return o.done()
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    for name, text in (("AssignMem.HC", mem()), ("AssignLoc.HC", loc())):
+    for name, text in (("AssignMem.HC", mem()), ("AssignLoc.HC", loc()), ("AssignMore.HC", more("AssignMore.HC")),
+                       ("AssignNoReg.HC", more("AssignNoReg.HC", "Option(OPTf_NO_REG_VAR,ON);;\n"))):
         (out / name).write_text(text)
         print(out / name, text.count("\nI64 Ag_"), "tests")
