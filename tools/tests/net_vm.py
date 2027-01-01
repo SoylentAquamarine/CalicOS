@@ -10,7 +10,8 @@ gone   a session whose computer has gone (2 minutes)       idle  half an hour of
 packets NetTest.HC
 tcp    NetTCPTest.HC                          last   DHCP from another server, an address that is taken
 update the updater's connections
-Each part starts where the one before it stopped; "last" must be the last one. Only QEMU's own network is used.
+Each part starts where the one before it stopped; "last" must be the last one. "idle" comes before "places": QEMU's network
+goes on calling for 75 s for a caller who was turned away there and has long gone. Only QEMU's own network is used.
 --inject: put this worktree's network files into the copy of the image.
 """
 import argparse
@@ -195,6 +196,16 @@ class Tests:
             n = self.g.num("TcpUsed")
         return n
 
+    def state(self):
+        """What the connections look like from inside, for a fault"""
+        return self.g.ask('I64 si;CTCP *sc;CSsh *sy=ssh_cur;rb=MStrPrint("full %d ms ago",cnts.jiffies-tcp_full_t);'
+                          'for (si=0;si<TCP_NUM;si++) {sc=&tcp_conns[si];rb=MStrPrint("%s\n%d: state %d port %d-%d heard %d taken %d '
+                          'closed %d in %d out %d wnd %d flight %d again %d probe %d asks %d",rb,si,sc->state,sc->port,sc->my_port,sc->heard,'
+                          'sc->taken,sc->closed,sc->in_len,sc->out_len,sc->wnd,TCPDiff(sc->nxt,sc->una),sc->again_at-cnts.jiffies,'
+                          'sc->probe_at-cnts.jiffies,sc->ask_n);}if (sy) rb=MStrPrint("%s\nssh: open %d done %d win %d late %d eof %d '
+                          'line %d authed %d",rb,sy->ch_open,sy->done,sy->ch_win,sy->late_n,sy->late_eof,sy->line_len,sy->authed);'
+                          'rb=MStrPrint("%s\n%s",rb,ssh_log+MaxI64(0,StrLen(ssh_log)-400));')
+
     # ---- the parts
 
     def part_arp(self):
@@ -316,13 +327,17 @@ class Tests:
         reader = threading.Thread(target=lambda: out.extend(iter(lambda: p.stdout.read1(65536), b"")))
         reader.start()
         reader.join(60)
-        code = p.poll()
+        try:                    # its output ends a moment before the program does
+            code = p.wait(10)
+        except subprocess.TimeoutExpired:
+            code = None
+        more = "" if code == 0 else self.state()
         p.kill()
         reader.join()
         got = re.findall(rb"MARK(\d\d)\r?\n", b"".join(out))
         self.say(got == [b"%02d" % i for i in range(17)],
                  f"4 MB of output for a client that is slow to take it: all lines run, in order ({time.time()-t:.0f} s)", got)
-        self.say(code == 0, "and the session ends when the input does", code)
+        self.say(code == 0, "and the session ends when the input does", f"{code} {more}")
         r = self.ssh('"after\\n";', seconds=40)
         self.say("after" in r.stdout, "the server still works", r)
 
@@ -449,7 +464,7 @@ class Tests:
         g.ask(old)
         time.sleep(3)
         n = self.line(p, '"two%d\\n",2;', b"two2", 10)
-        self.say(n is not None, "half an hour of silence: the session stays while nobody else calls", p.text[-300:])
+        self.say(n is not None, "half an hour of silence: the session stays while nobody else calls", self.state())
         g.ask(old)
         r = self.ssh('"after\\n";', seconds=30)
         self.say("after" in r.stdout, "and makes room when somebody does", r)
@@ -495,7 +510,7 @@ def main():
     p.add_argument("image", type=Path)
     p.add_argument("--inject", action="store_true")
     p.add_argument("--name", default="run", help="the folder in build/net_vm, for two runs at a time")
-    p.add_argument("--only", default="arp,places,reuse,owner,update,over,torn,idle,packets,tcp,last")
+    p.add_argument("--only", default="arp,idle,places,reuse,owner,update,over,torn,packets,tcp,last")
     args = p.parse_args()
     t = Tests(args)
     began = time.time()
