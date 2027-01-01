@@ -285,6 +285,10 @@ U0 AdamLog(U8 *fmt,...)
 {//The exceptions' log
   no_warn fmt,argc,argv;
 }
+U0 LogPut(I64 part,I64 level,U8 *fmt,...)
+{//throw calls it. A program's own line in the log is Log, below
+  no_warn part,level,fmt,argc,argv;
+}
 U8 *Caller(I64 num=1)
 {//Who called, num levels up
   U8 **ptr=GetRBP;
