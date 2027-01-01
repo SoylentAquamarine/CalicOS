@@ -26,6 +26,14 @@
 
 ## Log
 
+**1 Jan, 16:50. Into main for build 10: the network's retries. And one queue for the tests of all computers.**
+- *Network:* a packet that couldn't go out was tried again every millisecond. Now with growing pauses, and a connection whose firewall rule is gone ends with a clear message. The same refusal again and again is one line in the log with a number. net_vm, both SSH tests and the start-up test passed on its own full build. Not tried on a real computer yet
+- *Open from it:* the updater takes its rule away right after closing, so our side doesn't say goodbye. Harmless, the next repair of the updater should wait for the end
+- *The queue* (tools/fleet.py, tools/gate.py) runs each test on whichever computer has room. 45 tests of its own passed
+- *Disk error (110):* shown in QEMU with a control case: one failed flush during the start ends in the debugger. Single read and write errors are survived. The repair is built, its tests are running
+- *My mistake:* I called that shown before I had looked at the pictures. The first version of the test was wrong
+- *The laptop:* CalicOS beside Linux passes in a virtual machine. Its partition on the real one is being prepared, the first start waits for Steve
+
 **1 Jan, 16:13. Build 9 runs on the HP and the MacBook.**
 - *Hardware tests:* ten of eleven automatic ones passed on both, three restarts each included. Storage says "fail" on both because of the eleven old folder entries (90). Files are written, read and copied right
 - *VirtualBox:* six of seven machines passed, the USB one four times in a row. The seventh (UEFI from SATA): first VirtualBox's service wasn't up yet, then a check of ours was out of date (both corrected in the test), and in the third run **the start ended in the debugger after a disk error (110)**. So VirtualBox isn't clean yet
