@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [flush2] [refused] [big] [move] [loader] [cancel] [short]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [flush2] [refused] [big] [move] [loader] [cancel] [short] [retry] [slow] [grow]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
@@ -21,6 +21,7 @@ damaged: malformed folders, chains, FSInfo and a non-mirrored FAT32 volume.
 """
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -1803,6 +1804,257 @@ def short(image, folder, say):
         ("" if r.returncode == 0 else ": " + " / ".join(r.stdout.splitlines()[1:8])))
 
 
+RETRY = COMMON + r'''
+Bool RtMBR(CBlkDev *bd,Bool *_new)
+{//The partition table as it is, written as BootMHDIns does
+  Bool (*put)(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt);
+  U8 b[512];
+  CHashExport *e=HashFind("BlkDevWrite",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+  *_new=ToBool(e);
+  BlkDevLock(bd);
+  DiskRead(bd,b,0,1);
+  BlkDevUnlock(bd);
+  if (e) {
+    put=e->val;
+    return (*put)(bd,b,0,1);
+  }
+  if (bd->type==BDT_ATA) {
+    ATAWriteBlks(bd,b,0,1);
+    return TRUE;
+  }
+  cb=bd->RAM_dsk;
+  return (*cb)(b,0,1,TRUE);
+}
+Bool RtSync(CBlkDev *bd)
+{
+  Bool (*sync)(CBlkDev *bd,Bool eject),ok;
+  CHashExport *e=HashFind("DiskSync",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  sync=e->val;
+  BlkDevLock(bd);
+  ok=(*sync)(bd,FALSE);
+  BlkDevUnlock(bd);
+  return ok;
+}
+U0 Main()
+{
+  U8 l,x=0;
+  U16 *id,old;
+  I64 i;
+  Bool a,b,is_new;
+  CBlkDev *bd;
+  Bool (*sync)(CBlkDev *bd);
+  CHashExport *e=HashFind("ATAPISync",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  for (i=0;i<100 && !x;i++) {
+    for (l='D';l<='S';l++)
+      if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+    Sleep(100);
+  }
+  Say("the disk is found",x);
+  if (!x) return;
+  bd=Let2BlkDev(x);
+  if (WHAT==1) {
+    a=RtMBR(bd,&is_new);
+    Say("the partition table isn't called written",!a);
+    Say("and the disk is closed for writing",!DrvIsWritable(x) && !Put(N(x,"Two.TXT"),3000,2));
+  } else if (WHAT==2) {
+    id=bd->dev_id_record;
+    old=id[83];
+    id[83]=0;	//An old disk: it says nothing about the flush command, and answers that there is none
+    a=RtSync(bd);
+    b=DrvIsWritable(x) && Put(N(x,"One.TXT"),3000,1);
+    Say("an old disk without the command: DiskSync takes that for an answer",a);
+    Say("and files can be saved",b && Is(N(x,"One.TXT"),3000,1));
+    id[83]=old;
+    a=RtSync(bd);
+    Say("a disk that has the command, and fails at it: DiskSync says so",!a);
+    Say("and the disk is closed for writing",!DrvIsWritable(x) && !Put(N(x,"Two.TXT"),3000,2));
+  } else {
+    a=Put(N(x,"One.TXT"),3000,1);
+    b=Put(N(x,"Two.TXT"),3000,2);
+    Say("the disk fails its first flush: the file isn't called saved",!a);
+    Say("the next flush would work, but that proves nothing: nor is the next one",!b);
+  }
+  Say("files on it can still be read",FileFind(N(x,"FATMARK.TXT")));
+  for (i=0;i<BLKDEVS_NUM;i++)
+    if (blkdev.blkdevs[i].bd_signature==BD_SIGNATURE_VAL && blkdev.blkdevs[i].type==BDT_ATAPI) {
+      sync=e->val;
+      BlkDevLock(&blkdev.blkdevs[i]);
+      a=(*sync)(&blkdev.blkdevs[i]);
+      BlkDevUnlock(&blkdev.blkdevs[i]);
+      Say("a CD drive that refuses the flush command isn't taken for one that did it",!a);
+    }
+}
+try Main;
+catch {
+  CatPrint(so,"FAIL exception %c\n",Fs->except_ch);
+  Fs->catch_except=TRUE;
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+DISKS = {"ahci": ["-device", "ide-hd,drive=bad,bus=ide.1"], "nvme": ["-device", "nvme,serial=x,drive=bad"],
+         "scsi": ["-device", "virtio-scsi-pci", "-device", "scsi-hd,drive=bad"], "virtio": ["-device", "virtio-blk-pci,drive=bad"],
+         "ide": ["-device", "ide-hd,drive=bad,bus=ide.0,unit=0"]}
+
+
+def said(text, say, kind):
+    for line in text.splitlines():
+        if line[:5] in ("ok   ", "FAIL "):
+            say(line.startswith("ok"), f"{kind}: {line[5:]}")
+        elif line != "END":
+            print("     " + line)
+    say("END\n" in text, f"{kind}: the program came to its end" + ("" if "END\n" in text else f": {text[-300:]!r}"))
+
+
+def retry(image, folder, say):
+    """The disk fails one flush, and the next would work"""
+    for kind, what in [(k, 0) for k in DISKS] + [("ahci", 1), ("ide", 1), ("ide", 2)]:
+        for old in folder.iterdir():
+            old.unlink()
+        extra, cfg = folder / "extra.raw", folder / "errors.txt"
+        test_disk(extra, False)
+        raw, c = boot_disk(image, folder, RETRY.replace("WHAT", str(what)))
+        cfg.write_text('[inject-error]\nevent = "none"\niotype = "flush"\nerrno = "5"\nonce = "' + ("off" if what == 2 else "on") + '"\n')
+        graph = {"driver": "blkdebug", "node-name": "bad", "config": str(cfg),
+                 "image": {"driver": "raw", "file": {"driver": "file", "filename": str(extra)}}}
+        if kind == "ide":
+            (folder / "cd.raw").write_bytes(bytes(1 << 20))
+            boot = ["-device", "ahci,id=ah", "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={raw}",
+                    "-device", "ide-hd,drive=d,bus=ah.0,bootindex=1",
+                    "-drive", f"id=cd,if=none,format=raw,media=cdrom,file={folder}/cd.raw", "-device", "ide-cd,drive=cd,bus=ide.1"]
+        else:
+            boot = sata(raw)
+        text, _ = vm(folder, boot + ["-blockdev", json.dumps(graph)] + DISKS[kind], 90,
+                     lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"), "pc" if kind == "ide" else "q35")
+        said(text, say, kind + ("", ", partition table", ", old disk")[what])
+
+
+SLOW = COMMON + r'''
+F64 sl_worst=0;
+Bool sl_end=FALSE;
+U0 SlBeat(I64)
+{//How long does this processor leave another task alone?
+  F64 t=tS;
+  while (!sl_end) {
+    Sleep(1);
+    if (tS-t>sl_worst) sl_worst=tS-t;
+    t=tS;
+  }
+}
+U0 SlKill(I64 x)
+{
+  U8 *b=Pat(400000,3);
+  FileWrite(N(x,"Kill.DAT"),b,400000);
+}
+U0 Main()
+{
+  U8 l,x=0;
+  CTask *t;
+  F64 t0;
+  Bool a;
+  while (!desktop_drawn) Sleep(100);
+  Sleep(4000);
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the disk is found",x);
+  if (!x) return;
+  Spawn(&SlBeat,NULL,"Beat");
+  Sleep(1000);
+  CatPrint(so,"worst gap of another task while nothing is saved: %9.6f s\n",sl_worst);
+  sl_worst=0;
+  t0=tS;
+  a=Put(N(x,"One.DAT"),60000,1);
+  t0=tS-t0;
+  CatPrint(so,"saving took %9.6f s, worst gap meanwhile: %9.6f s\n",t0,sl_worst);
+  Say("a file is saved on a slow disk",a && t0>1);
+  Say("other tasks on the same processor go on meanwhile",sl_worst<0.3);
+  sl_end=TRUE;
+  t=Spawn(&SlKill,x,"Kill");
+  Sleep(1500);
+  t0=tS;
+  Kill(t);
+  CatPrint(so,"the writer was ended after %9.6f s\n",tS-t0);
+  a=Put(N(x,"After.DAT"),3000,5);
+  DskCacheInvalidate(Let2Drv(x));
+  Say("a writer is ended while the disk works: the next file is right",a && Is(N(x,"After.DAT"),3000,5));
+  Say("and so is the one before",Is(N(x,"One.DAT"),60000,1));
+}
+try Main;
+catch {
+  CatPrint(so,"FAIL exception %c\n",Fs->except_ch);
+  Fs->catch_except=TRUE;
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def slow(image, folder, say):
+    """A disk that writes 16 KB in a second"""
+    for kind in ("ahci", "nvme"):
+        for old in folder.iterdir():
+            old.unlink()
+        extra = folder / "extra.raw"
+        test_disk(extra, False)
+        raw, c = boot_disk(image, folder, SLOW)
+        text, _ = vm(folder, sata(raw) + ["-drive", f"id=bad,if=none,format=raw,cache=unsafe,throttling.bps-write=16384,file={extra}"]
+                     + DISKS[kind], 200, lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+        said(text, say, kind)
+
+
+GROW = COMMON + r'''
+U0 Main()
+{
+  U8 l,r=0,*b=Pat(300*512,4);
+  I64 i;
+  F64 t0;
+  Bool ok=TRUE;
+  CFile *f;
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"REDMARK.TXT"))) r=l;
+  Say("the drive is found",r);
+  if (!r) return;
+  Fmt(r,TRUE,FALSE,FSt_REDSEA);
+  Put(N(r,"Before.DAT"),3000,1);
+  t0=tS;
+  f=FOpen(N(r,"Grow.DAT"),"w");
+  for (i=0;i<300;i++)
+    if (!FBlkWrite(f,b+i*512,i,1)) ok=FALSE;
+  f->de.size=300*512;
+  FClose(f);
+  CatPrint(so,"300 sectors, one at a time: %9.6f s\n",tS-t0);
+  Say("a file grows sector by sector",ok);
+  DskCacheInvalidate(Let2Drv(r));
+  Say("it is right",Is(N(r,"Grow.DAT"),300*512,4));
+  Say("and so is the file before it",Is(N(r,"Before.DAT"),3000,1));
+}
+try Main;
+catch {
+  CatPrint(so,"FAIL exception %c\n",Fs->except_ch);
+  Fs->catch_except=TRUE;
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def grow(image, folder, say):
+    """RedSea: a file that grows a sector at a time. How many flushes does that cost?"""
+    raw, c = boot_disk(image, folder, GROW)
+    extra = folder / "extra.raw"
+    test_disk(extra, True)
+    text, stats = vm(folder, sata(raw) + sata(extra, "e", 1), 200,
+                     lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    said(text, say, "RedSea")
+    m = re.search(r"\be: idle.*?Write:\s+(\d+)\s+(\d+).*?Flush:\s+(\d+)", stats, re.S)
+    n = int(m[3]) if m else -1
+    say(0 < n < 1000, f"RedSea: {n} flushes and {m[2] if m else '?'} writes on that disk, fewer than 1000 flushes")
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     names = sys.argv[2:] or ["files", "cut", "ide"]
@@ -1820,7 +2072,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "flush2": flush2, "refused": refused, "big": big, "move": moves, "loader": loader, "cancel": cancel, "short": short}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "flush2": flush2, "refused": refused, "big": big, "move": moves, "loader": loader, "cancel": cancel, "short": short, "retry": retry, "slow": slow, "grow": grow}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")
