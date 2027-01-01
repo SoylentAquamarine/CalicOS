@@ -25,6 +25,28 @@
 
 ## Log
 
+**1 Jan, 06:50. In main: known problem 96, a small variable compared with a constant that doesn't fit into it.**
+- *Repaired:* `if (b<256)` with a one-byte `b` in memory was false. Now the variable is extended first
+- *Tests:* 2434 new ones and the 7349 from before pass. In the whole system only `DocRecalc` and `DocRecalcXY` change; the kernel is the same byte for byte but for its compile time. Full build, 11 usual test programs, 25 of 25 start-up checks
+- *Not built yet:* this together with the log's repairs of 06:33. They share no source file. The next full build has both
+- *Going on:* disk flushes, pulled-out USB sticks, ring 3, SSH client (final tests), graceful shutdown. SQLite and RISC-V are paused
+
+**1 Jan, 06:33. In main: the repairs of both reviews of the logging.**
+- *Repaired:* 17 of the 18 findings. The serious ones: a crash's own line could be refused although its record was then cleared, one blocked file stopped all others, and "stopped" was written although the last save had failed
+- *New:* `Start.TXT` can say "incomplete": the computer was stopped, but something didn't get to the disk. The next start tells it
+- *Left:* number 10 of the second review. The limit on lines per second gives a little too much back after a wait of more than a second
+- *Tests:* a full build together with the new compiler. Six parts of `log_vm`, 25 of 25 start-up checks, shell, ring 3, memory, storage. Not tried: a real disk whose save fails, two processors crashing at once
+- *Problem 96 (compiler):* 2434 tests pass. Only two functions of the system change, both for showing documents; the kernel is the same byte for byte. Its usual tests are running
+- *Waiting for this merge:* graceful shutdown and disk flushes, which change the same file
+
+**1 Jan, 05:50. In main: the compiler's repair for the result of an assignment (known problem 95).**
+- *What was wrong:* eight faults in one corner, all from TempleOS. Wrong values in `a=b=0`, bytes overwritten behind a small variable, the wrong element in `i=k+p[i]`, a crash with a large constant
+- *How it was found:* one by the program session, the others by my tests and by Codex reading the repair three times. My first version was wrong, see 04:20
+- *Tests:* 7349 checks; a full build; 19 test programs, 25 of 25 start-up checks. The loader's test needs more than its 15 minutes when four machines run, so it ran in two parts
+- *In the system:* the machine code of about 40 functions changed, nearly all got shorter. Each of them uses the result of an assignment
+- *Not done:* on the computers. That comes with build 9
+- *Next:* known problem 96, a constant that doesn't fit. Written, its tests come next
+
 **1 Jan, 04:20. The compiler repair was not right yet. It is corrected, and a second old fault is known (96).**
 - *My mistake:* the first repair handed on only what fitted into the variable. `a=(b*=3)` with `b` at 200 gave 88 and not 600, and the guide to the language says the whole value counts. My 5719 tests used only numbers that fit. Codex saw it while reading
 - *Now:* the whole value, wherever the variable is. 6837 checks pass; the compiler before fails 2048 of them. Also repaired: `i=k+p[i]` read the wrong element when `i` was in a register

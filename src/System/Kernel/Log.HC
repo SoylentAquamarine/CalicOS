@@ -25,7 +25,8 @@ class CLogRing	//head and tail count bytes since the start. Lines are at tail an
 class CLogPart	//What a part wrote last, and how much it still may
 {
   I64	hash,num,count,first,last,wait,left,left_us,
-	tok[2],tok_us[2];	//[0]: errors and warnings, so that the others can't use up their share
+	tok[2],tok_us[2],	//[0]: errors and warnings, so that the others can't use up their share
+	left_mem;	//So many of those left out came from the log's own writing
   U8	level;
   Bool	started[2];
   U8	task[TASK_NAME_LEN];
@@ -44,7 +45,8 @@ I64 log_urgent=0;		//Goes up with each error and warning: LogFiles.HC writes tho
 CTask *log_writer=NULL;	//The task that writes the files, while it uses the disk: what goes wrong
 			//there stays in memory. Else each fault would cause the next write
 CTask *log_task=NULL;		//It, always
-I64 log_stop=0;		//1: everything to the disk now, the computer stops. The task sets it to 0, or -1 if it can't
+I64 log_stop=0,		//1: everything to the disk now, the computer stops. The task sets it to 0, or -1 if it can't
+	log_stop_end=0;	//Until then, in jiffies. Later the disks may be closed
 I64 log_level=LL_DEBUG;		//The setting. Everything, until it has been read
 U8 log_part_level[LP_NUM];	//0: as log_level. Else the level+1, for this part alone
 Bool log_serial=FALSE;		//Each line to the first serial port too: only for test machines
@@ -366,8 +368,7 @@ CLogRec *LogRoom(CLogRing *r,I64 size)
     rec=r->buf;
   }
   rec->size=size;
-  r->head+=size;
-  return rec;
+  return rec;	//The caller adds size to the head when all is in it: LogCrash reads without the lock
 }
 
 U0 LogKeep(I64 part,I64 level,I64 us,U8 *task,U8 *text,I64 len)
@@ -380,8 +381,7 @@ U0 LogKeep(I64 part,I64 level,I64 us,U8 *task,U8 *text,I64 len)
     if (log_rings[LOGR_FIRST].head+size<=log_rings[LOGR_FIRST].size) r=&log_rings[LOGR_FIRST];
     else log_first_full=TRUE;
   }
-  if (log_writer && log_writer==Fs) level|=LOGF_MEMORY;
-  else if (level<=LL_WARNING) log_urgent++;
+  if (level<=LL_WARNING) log_urgent++;	//With LOGF_MEMORY it is more
   rec=LogRoom(r,size);
   rec->part=part;
   rec->level=level;
@@ -391,6 +391,7 @@ U0 LogKeep(I64 part,I64 level,I64 us,U8 *task,U8 *text,I64 len)
   MemCpy(rec->task,task,TASK_NAME_LEN);
   MemCpy(rec->text,text,len);
   rec->text[len]=0;
+  r->head+=size;	//Now it is there
 }
 
 U0 LogFold(CLogPart *p,I64 part,I64 us)
@@ -409,12 +410,13 @@ U0 LogFold(CLogPart *p,I64 part,I64 us)
 U0 LogLeftOut(CLogPart *p,I64 part,I64 us)
 {//With the lock
   U8 buf[96];
-  I64 n;
+  I64 n,level=LL_WARNING;
   if (p->left) {
+    if (p->left==p->left_mem) level|=LOGF_MEMORY;
     n=LogFmtF(buf,96,"%d lines left out, they came too fast",p->left);
     log_own++;
-    LogKeep(part,LL_WARNING,us,p->task,buf,n);
-    p->left=0;
+    LogKeep(part,level,us,p->task,buf,n);
+    p->left=p->left_mem=0;
     p->left_us=us;
   }
 }
@@ -460,13 +462,24 @@ U0 LogTask(U8 *dst,U8 *name)
   if (!i) *dst='-';
 }
 
-U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len)
-{//text is the caller's own, LOG_TEXT+1 bytes: it is made clean here
-  I64 i,k,rate=LOG_RATE,us=LogTime,hash=level+1;
+U0 LogLater(I64 *t,I64 us)
+{//Times are taken before the lock, so another processor can come first with a later one. That one stays.
+//More than a second back: the clock itself changed
+  if (us>*t || *t-us>1000000) *t=us;
+}
+
+U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len,I64 *num=NULL)
+{//text is the caller's own, LOG_TEXT+1 bytes: it is made clean here. *num gets the line's number if it
+//is taken, before anybody can read it
+  I64 i,k,rate=LOG_RATE,us=LogTime,hash=level+1,mem=0;
   U8 task[TASK_NAME_LEN];
   CLogPart *p;
   if (!(0<=part<LP_NUM)) part=LP_KERNEL;
   level=ClampI64(level,0,LL_NUM-1);
+  if (log_writer && log_writer==Fs) {
+    mem=LOGF_MEMORY;
+    hash+=mem;	//Never counted as a repeat of somebody else's line
+  }
   while (len && (text[len-1]=='\n' || text[len-1]==CH_SPACE || text[len-1]=='\r'))
     len--;
   text[len]=0;
@@ -489,9 +502,9 @@ U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len)
   }
   log_calls++;
   p=&log_parts[part];
-  if (p->num && p->hash==hash && us-p->last<LOG_FOLD) {
+  if (p->num && p->hash==hash && us-p->last<LOG_FOLD && (part!=LP_CRASH || level!=LL_ERROR)) {//Each crash has its line
     p->count++;
-    p->last=us;
+    LogLater(&p->last,us);
     log_folded++;
   } else {
     if (!p->started[k]) {
@@ -499,18 +512,20 @@ U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len)
       p->tok[k]=LOG_BURST/LOG_RATE*rate*1000000;
     } else if (us>p->tok_us[k])
       p->tok[k]=MinI64(p->tok[k]+MinI64(us-p->tok_us[k],100000000)*rate,LOG_BURST/LOG_RATE*rate*1000000);
-    p->tok_us[k]=us;
+    LogLater(&p->tok_us[k],us);
     if (p->tok[k]<1000000) {
       p->left++;
+      if (mem) p->left_mem++;
       log_left++;
     } else {
       p->tok[k]-=1000000;
       LogFold(p,part,us);
       if (us-p->left_us>1000000) LogLeftOut(p,part,us);
-      LogKeep(part,level,us,task,text,len);
+      LogKeep(part,level|mem,us,task,text,len);
       p->hash=hash;
       p->num=log_num;
-      p->level=level;
+      if (num) *num=log_num;
+      p->level=level|mem;
       p->first=p->last=us;
       p->wait=LOG_FOLD;
       MemCpy(p->task,task,TASK_NAME_LEN);
@@ -561,9 +576,11 @@ ln_again:
   res=NULL;
   best=-1;
   steps=0;
+  pos->busy=FALSE;
   PUSHFD
   CLI
   if (!LogLock) {
+    pos->busy=TRUE;
     POPFD
     return FALSE;
   }
@@ -613,7 +630,8 @@ I64 log_start=0,log_clock_us=0;	//Which start this is, and the clock at one mome
 CDate log_clock=0;
 CLogCrash *log_crash_old=NULL;	//What the start before this one left, for LogFiles.HC
 I64 log_crash_found=0;		//1: a good one. 2: one that is damaged
-I64 log_crashing=0,log_crash_us=0;
+I64 log_crashing=0,log_crash_us=0,
+	log_crash_num=0;	//The line of the crash that is in the record. -1: it has none. 0: no crash
 //Two places with the same in them. LogInit asks for the first when nothing else runs yet, so the same kernel
 //on the same computer gets the same one at each start. It is near the end of memory, and UEFI firmware
 //may use that for itself at a restart. The second is below 1 MB, and an old BIOS may clear that
@@ -632,6 +650,14 @@ Bool LogRecOk(CLogRec *rec)
 {//Another processor may have stopped in the middle of one
   return offset(CLogRec.text)<rec->size<=offset(CLogRec.text)+LOG_TEXT+16 && !(rec->size&7) &&
 	rec->len<rec->size-offset(CLogRec.text) && rec->part<LP_NUM;
+}
+
+Bool LogRecWhole(CLogRec *rec,I64 rest)
+{//A copy that nobody changes any more, with rest bytes up to its end: does everything in it fit?
+  if (rest<offset(CLogRec.text)+8 || !LogRecOk(rec)) return FALSE;
+  if (rec->size>rest || rec->len>LOG_TEXT || rec->text[rec->len]) return FALSE;
+  if (rec->task[TASK_NAME_LEN-1] || (rec->level&~LOGF_MEMORY)>=LL_NUM) return FALSE;
+  return TRUE;
 }
 
 U0 LogCrashSay(U8 *fmt,...)
@@ -681,19 +707,31 @@ U0 LogCrashClear()
   WBINVD
 }
 
+U0 LogPutCrash(U8 *fmt,...)
+{//A crash's own line. log_crash_num gets its number
+  U8 text[LOG_TEXT+8];
+  I64 n=LogFmt(text,LOG_TEXT+1,fmt,argc,argv);
+  LogPutTxt(LP_CRASH,LL_ERROR,Fs->task_name,text,n,&log_crash_num);
+}
+
 U0 LogCrash(I64 num)
 {//The system stops here, or the debugger opens. Disks can't be trusted now, so nothing is written to one:
 //what happened and the last lines go to a place in memory that is kept for this. The next start looks there. No lock
 //is waited for, and no memory asked for. num: the fault, or I_DBG for Panic.
+//Another processor may still write lines. It moves the tail before it replaces old ones and the head after
+//a new one is complete. So what was read or copied is right if the tail hasn't passed it afterwards
   CLogCrash *h=log_crash_at;
   CLogRing *r;
-  CLogRec *rec,*last[LOG_CRASH_LINES];
-  I64 i,at,us,first,steps,size=sizeof(CLogCrash);
+  CLogRec *rec;
+  Bool ok,skip;
+  I64 i,n,num2,at,us,first,steps,size=sizeof(CLogCrash),
+	last[LOG_CRASH_LINES];	//Where: at*LOG_RINGS+ring+1, 0: not found
   if (LBts(&log_crashing,0)) return;	//A crash in here
   us=cnts.jiffies*(1000000/JIFFY_FREQ);
   if (cnts.HPET_freq) us=LogTime;	//Without it, reading the time takes a lock
   if (h && (!log_crash_us || us-log_crash_us>2000000)) {//Else: the first processor tells of the
     log_crash_us=us;						//same crash on another
+    log_crash_num=-1;
     h->mark=0;
     MemSet(last,0,sizeof(I64)*LOG_CRASH_LINES);
     first=log_num-LOG_CRASH_LINES+1;
@@ -702,19 +740,31 @@ U0 LogCrash(I64 num)
       at=r->tail;
       for (steps=0;at<r->head && steps<20000;steps++) {
 	rec=r->buf+at%r->size;
-	if (rec->len==0xFFFF && 8<=rec->size<=r->size) at+=rec->size;
-	else if (!LogRecOk(rec)) at=r->head;
+	n=rec->size;
+	num2=0;
+	skip=rec->len==0xFFFF;
+	ok=LogRecOk(rec);
+	if (!skip) num2=rec->num;
+	if (at<r->tail) at=r->tail;	//It was replaced while it was read
+	else if (skip && 8<=n<=r->size) at+=n;
+	else if (skip || !ok) at=r->head;
 	else {
 	  //Not log_num: another processor may still add lines
-	  if (first<=rec->num<first+LOG_CRASH_LINES) last[rec->num-first]=rec;
-	  at+=rec->size;
+	  if (first<=num2<first+LOG_CRASH_LINES) last[num2-first]=at*LOG_RINGS+i+1;
+	  at+=n;
 	}
       }
     }
     for (i=0;i<LOG_CRASH_LINES;i++)
       if (last[i]) {
-	MemCpy(h(U8 *)+size,last[i],last[i]->size);
-	size+=last[i]->size;
+	at=(last[i]-1)/LOG_RINGS;
+	r=&log_rings[(last[i]-1)%LOG_RINGS];
+	rec=r->buf+at%r->size;
+	n=rec->size;
+	if (n<=offset(CLogRec.text)+LOG_TEXT+16) {
+	  MemCpy(h(U8 *)+size,rec,n);
+	  if (at>=r->tail && LogRecWhole(h(U8 *)+size,n)) size+=n;
+	}
       }
     h->size=size;
     h->cnt=0;
@@ -726,8 +776,8 @@ U0 LogCrash(I64 num)
     else LogCrashSay("Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
     LogCrashOut;
     //Also as a line like all others: from the debugger the system can go on
-    if (num==I_DBG) LogPut(LP_CRASH,LL_ERROR,"The system stopped: %s %c",dbg.msg,Fs->except_ch);
-    else LogPut(LP_CRASH,LL_ERROR,"Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
+    if (num==I_DBG) LogPutCrash("The system stopped: %s %c",dbg.msg,Fs->except_ch);
+    else LogPutCrash("Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
   }
   LBtr(&log_crashing,0);
 }
@@ -747,10 +797,22 @@ U0 LogCrashNames(I64 num)
   LBtr(&log_crashing,0);
 }
 
+Bool LogCrashOk(CLogCrash *h)
+{//The sum says only that nothing changed since. Each line must fit too: LwCrashOld goes through them
+  CLogRec *rec;
+  I64 at;
+  if (!(sizeof(CLogCrash)<h->size<=LOG_CRASH_SIZE) || h->size&7 || h->sum!=LogSum(h)) return FALSE;
+  for (at=sizeof(CLogCrash);at<h->size;at+=rec->size) {
+    rec=h(U8 *)+at;
+    if (!LogRecWhole(rec,h->size-at)) return FALSE;
+  }
+  return TRUE;
+}
+
 U0 LogCrashLook1(CLogCrash *h)
 {
   if (log_crash_found==1 || !h || h->mark!=LOG_CRASH_MARK) return;
-  if (sizeof(CLogCrash)<h->size<=LOG_CRASH_SIZE && !(h->size&7) && h->sum==LogSum(h)) {
+  if (LogCrashOk(h)) {
     log_crash_old=AMAlloc(h->size);
     MemCpy(log_crash_old,h,h->size);
     log_crash_found=1;
@@ -807,13 +869,14 @@ U0 LogInit()
 public U0 LogStop()
 {//Before a restart or switching off: the log goes to the disk, with a line that this was no crash.
 //At most 3 seconds, and only if the system still works.
-  I64 end=cnts.jiffies+3*JIFFY_FREQ;
+  I64 crash=log_crash_num;
   if (!log_task || log_task==Fs || IsDbgMode || !(GetRFlags&RFLAGG_NORMAL)) return;
   if (!TaskValidate(log_task)) return;
+  log_stop_end=cnts.jiffies+3*JIFFY_FREQ;
   log_stop=1;
-  while (log_stop>0 && cnts.jiffies<end)
+  while (log_stop>0 && cnts.jiffies<log_stop_end)
     Sleep(5);
-  if (!log_stop) LogCrashClear;	//After a crash the system went on, and Crashes.log has it
+  if (!log_stop && crash==log_crash_num) LogCrashClear;	//The system went on after a crash, and Crashes.log has it
 }
 
 //------------------------------- the names from before: SysLog and its readers
@@ -833,7 +896,7 @@ I64 LogProgram(CR3Proc *p,U8 *text,I64 len)
     p->log_us+=n*200000;
     p->log_may=MinI64(20,p->log_may+n);
   }
-  if (p->log_len>=0x10000) return 0;	//It was told below
+  if (p->log_len>0x10000) return 0;	//It was told below
   if (p->log_may<1) {
     p->log_left++;
     return 0;
@@ -845,11 +908,12 @@ I64 LogProgram(CR3Proc *p,U8 *text,I64 len)
     LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,st,n);
   }
   p->log_len+=len+1;
-  LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,text,len);
-  if (p->log_len>=0x10000) {
+  if (p->log_len>0x10000) {//This one doesn't fit any more
     n=LogFmtF(st,80,"This program has written 64 KB. The rest is left out");
     LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,st,n);
+    return 0;
   }
+  LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,text,len);
   return 1;
 }
 

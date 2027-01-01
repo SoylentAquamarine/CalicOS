@@ -84,7 +84,7 @@ extern U0 LogCrash(I64 num);
 extern U0 LogCrashNames(I64 num);
 extern U0 LogPut(I64 part,I64 level,U8 *fmt,...);
 extern I64 LogFmt(U8 *dst,I64 size,U8 *fmt,I64 argc,I64 *argv);
-extern U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len);
+extern U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len,I64 *num=NULL);
 extern U0 JobCtrlInit(CJobCtrl *ctrl);
 extern U0 JobDel(CJob *tmpc);
 extern U0 JobQueDel(CJob *head);

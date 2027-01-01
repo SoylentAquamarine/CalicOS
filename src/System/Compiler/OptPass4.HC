@@ -387,7 +387,13 @@ p4_sib:
 		OptSetNOP2(tmpi1);
 	      }
 	      if (tmpi->res.type&MDF_STK && tmpi2->arg2.type&MDF_STK &&
-		    code!=IC_ASSIGN_PP && code!=IC_ASSIGN_MM) {
+		    code!=IC_ASSIGN_PP && code!=IC_ASSIGN_MM &&
+		    !(tmpi->ic_flags&(ICF_RES_TO_F64|ICF_RES_TO_INT)) &&
+		    (tmpi->arg1.type&MDF_REG ||
+		    tmpi->arg1_type_pointed_to>=RT_I64)) {
+//The next one takes the result from where it was stored. Not if it has to be
+//converted first: that would change what was stored. Not from a small integer
+//in memory: the result is the whole value, also what didn't fit.
 		tmpi->res.type=tmpi->arg1.type;
 		tmpi->res.reg=tmpi->arg1.reg;
 		tmpi->res.disp=tmpi->arg1.disp;
