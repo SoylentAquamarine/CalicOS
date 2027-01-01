@@ -13,6 +13,8 @@ Not a version yet. Our two computers run **build 9 of 0.1.4** since 1 January 20
 - CalicOS logs in to other computers with SSH, in a terminal window, and copies files both ways. In QEMU
 - Shutting down and restarting give you 5 seconds to cancel, name windows with unsaved text, and finish what is being written. A short press of the power button does it too. The choices are in Control Panel > Power. In QEMU
 - `C:/Tools`, a folder for tools that belong to CalicOS but run on other systems. The first one unpacks CalicOS files on Linux
+- Large changes on the screen are drawn much faster: 124 ms before and 1 ms now on our HP, 39 and 7 ms on our MacBook, measured with test programs
+- CalicOS starts in the screen's own size if you haven't chosen one. "Everything twice as large" is on the Display page for large screens. In QEMU
 - Your own programs run behind walls too, and may ask to read a folder outside their own. The answer counts for that one folder, until the program ends. In QEMU
 - What you type in the terminal runs behind walls (ring 3): a mistake ends only its line. Before something is changed or deleted, a window asks. Work on the system itself goes in Start > System > Terminal with full rights, which is yellow and asks first. In QEMU, comes with build 10
 - CalicOS starts from a disk on an old IDE controller, and finds disks when an Intel computer runs its controller in RAID mode. In QEMU, comes with build 10
