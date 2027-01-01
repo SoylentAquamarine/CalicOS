@@ -2059,7 +2059,7 @@ U0 UsbLook()
   CUsbLHc *lh;
   for (i=0;i<usb_hc_cnt && usb_watch&USBW_XHCI;i++) {
     h=&usb_hc[i];
-    for (p=0;p<h->ports && h->bad<3;p++) {
+    for (p=0;p<h->ports && p<64 && h->bad<3;p++) {	//64 bits in plug
       off=0x400+p*0x10;
       v=XRd(h->op,off);
       if (v==0xFFFFFFFF) {
@@ -2109,7 +2109,7 @@ U0 UsbPlug()
   CUsbDev *u;
   for (i=0;i<usb_hc_cnt;i++) {
     h=&usb_hc[i];
-    for (p=0;p<h->ports && h->plug;p++)
+    for (p=0;p<h->ports && p<64 && h->plug;p++)
       if (h->plug&1<<p) {
 	h->plug&=~(1<<p);
 	UsbLog("USB port %d: plugged in\n",p+1);
