@@ -835,6 +835,7 @@ public U0 SshForget(U8 *address)
   CSshC *s=CAlloc(sizeof(CSshC));
   U8 *st=MStrPrint("x@%s",address),*b,*l,*e,*out,ch;
   I64 n=0,k,size;
+  Bool ok=TRUE;
   if (!SshcAddr(s,st))
     "That is no address.\n";
   else if (FileFind(SSHC_HOSTS) && (b=FileRead(SSHC_HOSTS,&size))) {
@@ -853,11 +854,15 @@ public U0 SshForget(U8 *address)
       *e=ch;
       l=e;
     }
-    if (n) FileWrite(SSHC_HOSTS,out,StrLen(out));
+    if (n) ok=FileWrite(SSHC_HOSTS,out,StrLen(out))!=0;
+    if (!ok) "$$RED$$%s can't be written. %s is still known.$$FG$$\n",SSHC_HOSTS,s->name;
     Free(out);
     Free(b);
+  } else if (FileFind(SSHC_HOSTS)) {
+    ok=FALSE;
+    "$$RED$$%s can't be read.$$FG$$\n",SSHC_HOSTS;
   }
-  if (*s->name) {
+  if (*s->name && ok) {
     if (n) "%s is forgotten.\n",s->name;
     else "%s wasn't known.\n",s->name;
   }
