@@ -12,7 +12,7 @@
 
 **Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), the network (107), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +25,11 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 14:41. In main: the network's eight repairs (known problem 107). Main is now what is tested as build 9.**
+- *What people notice:* one SSH command right after another needs 0.1 s, up to 18 s before. CalicOS notices when another computer already has its address. A line typed while much is being sent isn't lost
+- *Limits that are new:* 2 minutes to log in by SSH, 5 minutes until a computer that vanished is given up. A quiet session may stay, unless somebody else calls: then after half an hour
+- *Not tried:* the HP's network chip has one point that needs the real computer
 
 **1 Jan, 14:39. In main: the second round of disk flushes (known problem 106). Build 9 is being tested.**
 - *Flushes:* a disk that fails to write something down is no longer asked until it says yes. While a slow disk works, other programs wait 0.25 s at most, 3.66 s before
