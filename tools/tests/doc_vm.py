@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Documents: python3 tools/tests/doc_vm.py IMAGE
+"""Documents: python3 tools/tests/doc_vm.py IMAGE [names]
 Opens documents that hide code in their commands, in QEMU: none may run. Then every document and source of the
 system: none of their commands may be refused. Then names from disks that hold such commands, in lists, prompts
 and the file manager, and links to an address: nothing may run, and everything must still open. About 60 s.
@@ -103,6 +103,7 @@ U0 NmDirs(CTask *w,U8 *top)
 {//Each folder in top: list it, click it, be there
   U8 *mask=MStrPrint("%s/*",top);
   CDirEntry *de=FilesFind(mask,FUF_JUST_DIRS),*e;
+  I64 i;
   for (e=de;e;e=e->next)
     if (*e->name!='.') {
       XTalkWait(w,"Cd(\"%s\");Dir;\n",top);
@@ -111,7 +112,9 @@ U0 NmDirs(CTask *w,U8 *top)
       NmSay(NmFind(DocPut(w),nm_st)!=NULL,"is a button",e->name);
       XTalkWait(w,"NmClick;\n");
       NmRan("click and prompt",e->name);
+      for (i=0;i<20 && StrCmp(w->cur_dir,e->full_name+2);i++) Sleep(100);
       NmSay(!StrCmp(w->cur_dir,e->full_name+2),"opens",e->name);
+      if (i==20) DocPrint(nm_out,"is in %Q\n",w->cur_dir);
     }
   DirTreeDel(de);
   Free(mask);
@@ -194,10 +197,12 @@ U0 NmTest()
   bd->max_blk=8191;
   bd->drv_offset=128;
   BlkDevAdd(bd,,FALSE,FALSE);
+  NmSay(TRUE,"RAM drive");
   DirMk("B:/N");
   DirMk("B:/N/QDIR1");
   DirMk("B:/N/QDIR2");
   FileWrite("B:/N/QFILE1","x",1);
+  NmSay(TRUE,"RAM files");
   NmPoke(bd,"QDIR1","q\",LE=NmF(),A=\"");
   NmPoke(bd,"QDIR2","r\\\");NmF;(\\\"");
   NmPoke(bd,"QFILE1","f\",LE=NmF(),T=\"");
@@ -287,10 +292,12 @@ Sleep(3000);
 DocTest;
 ;
 '''
+ONLY_NAMES = 'FileWrite("::/Home/END.TXT","end",3);User("#include \\"::/Home/Names\\";\\n");;\n'
 
 
 def main():
     image = Path(sys.argv[1]).resolve()
+    only = sys.argv[2:] == ["names"]  # leave out the first part
     folder = ROOT / f"build/doc-{image.stem}"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -304,7 +311,7 @@ def main():
     sv.run("mmd", "-i", c, "::/Home/D")
     for name, text in BAD.items():
         put(f"Home/D/{name}.DD", text.encode())
-    put("Home/G.HC", GUEST.encode())
+    put("Home/G.HC", (ONLY_NAMES if only else GUEST).encode())
     put("Home/Adam.HC", ADAM.encode())
     put("Home/Names.HC", NAMES.encode())
     sv.run("mmd", "-i", c, "::/Home/N", "::/Home/L")
@@ -347,12 +354,12 @@ def main():
         print("ok  " if ok else "FAIL", what)
     say(bool(get("END")), "finished")
     say(not get("RAN"), "no code in a document ran")
-    for name in BAD:
+    for name in () if only else BAD:
         say(f"bad {name}.DD 1" in out, f"{name}: refused")
-    say("own 0" in out, "the system's own menus may use names")
+    say(only or "own 0" in out, "the system's own menus may use names")
     refused = [line for line in out.splitlines() if line.startswith("refused")]
     files = [line for line in out.splitlines() if line.startswith("files")]
-    say(bool(files) and int(files[0].split()[1]) > 500 and not refused, f"{' '.join(files)}, refused in {len(refused)}")
+    say(only or bool(files) and int(files[0].split()[1]) > 500 and not refused, f"{' '.join(files)}, refused in {len(refused)}")
     print("\n".join(refused[:30]))
     names = get("OUT2")
     (folder / "names.txt").write_text(names)

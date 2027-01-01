@@ -334,7 +334,7 @@ public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
       st=MStrPrint("\"$$$$WW+H,1$$$$\";R3App(\"%$$Q\");UserTaskCont;",name);
     else {
       cmd=MStrPrint("ExeFile2(\"%$$Q\",CCF_CMD_LINE);\n",name2);
-      st=MStrPrint("\"$$$$WW+H,1$$$$\";In(\"%$$Q\");UserTaskCont;",cmd);
+      st=MStrPrint("\"$$$$WW+H,1$$$$\";In(\"%%s\",\"%$$Q\");UserTaskCont;",cmd);
       Free(cmd);
     }
     res=PopUp(st,parent,_pu_task);
