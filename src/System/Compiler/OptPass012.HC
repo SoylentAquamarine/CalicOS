@@ -202,7 +202,8 @@ args.
 	      tmpi->ic_data(F64)=tmpi1->ic_data(F64)<<tmpi->ic_data;
 	      tmpi->ic_code=IC_IMM_F64;
 	    }
-	  } else if (tmpi1->ic_code==IC_SHL_CONST) {
+	  } else if (tmpi1->ic_code==IC_SHL_CONST &&
+		0<=tmpi->ic_data+tmpi1->ic_data<64) {
 	    tmpi->ic_flags|=tmpi1->ic_flags;
 	    tmpi->ic_data+=tmpi1->ic_data;
 	    OptSetNOP1(tmpi1);
@@ -220,7 +221,8 @@ args.
 	      tmpi->ic_data(F64)=tmpi1->ic_data(F64)>>tmpi->ic_data;
 	      tmpi->ic_code=IC_IMM_F64;
 	    }
-	  } else if (tmpi1->ic_code==IC_SHR_CONST) {
+	  } else if (tmpi1->ic_code==IC_SHR_CONST &&
+		0<=tmpi->ic_data+tmpi1->ic_data<64) {
 	    tmpi->ic_flags|=tmpi1->ic_flags;
 	    tmpi->ic_data+=tmpi1->ic_data;
 	    OptSetNOP1(tmpi1);

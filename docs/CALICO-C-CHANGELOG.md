@@ -16,6 +16,8 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
   and up nothing changes. A signed `x` that can't be negative is faster with `x&=7`.
 - **`a=i*1.0`, `i+0.0`, `i-0.0`** with integers gave 0, or the bits of the F64 (`return i*1.0;` from an I64 function, and as an integer
   argument). `#define SCALE 1.0` is enough.
+- **`x<<32<<32`**, `x>>40>>40`, `x*0x100000000*0x100000000` and the like: a sum of 64 or more was taken modulo 64, so the first gave
+  `x` and not 0.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 
