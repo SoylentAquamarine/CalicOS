@@ -262,7 +262,11 @@ public I64 DirUpFix(U8 drv_let=0,Bool fix=FALSE)
 	if (unlock) DrvUnlock(dv);
       } catch {
 	if (unlock) DrvUnlock(dv);
-	errs++;
+	if (Fs->except_ch=='NvIO' || Fs->except_ch=='BlkDev') {	//The other folders can still be looked at
+	  Fs->catch_except=TRUE;
+	  "%Q: can't be read or written\n",de->full_name;
+	  errs++;
+	}
       }
       unlock=FALSE;
     }
