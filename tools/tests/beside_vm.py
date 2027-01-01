@@ -9,6 +9,7 @@ menu, which says LINUX-MARKER on the serial port. Nothing of Linux may change, t
   start     started once; its drive C is right; a file is saved; the restart leads back to Linux
   again     the file is there; an update with tools/push_update.py (only with --key)
   second    everything moves to the small disk; C is there, though both disks have a CalicOS
+  newer     a chipset without the old timer, as new Intel ones can be; a local APIC left in x2APIC mode
   dog       a kernel that hangs: the chipset's watchdog leads back to Linux (6 minutes)
   remove    the tool takes it away, the ext4 gets its room back
 
@@ -97,20 +98,24 @@ def once(disk):
     set_var("BootNext", b"\1\0")
 
 
-def order_kept():
+def order():
+    """The boot order, and the entries called CalicOS. (OVMF adds entries of its own at its first start.)"""
     v = variables(VARS)
-    say(v.get("BootOrder") == b"\0\0" and not [k for k in v if re.fullmatch(r"Boot00[89AB].", k)],
-        "the firmware's boot order is as it was, no entry added", v)
+    return v.get("BootOrder"), [k for k, x in v.items() if wide("CalicOS")[:-2] in x]
+
+
+def order_kept(was):
+    say(order() == (was[0], ["Boot0001"]), "the firmware's boot order is as it was, no entry added", order())
 
 
 # ------------------------------------------------ the computer
 
 class Vm:
-    def __init__(self, port, stop_at_restart=False):
+    def __init__(self, port, stop_at_restart=False, machine="q35"):
         self.serial = WORK / "serial"
         self.serial.unlink(missing_ok=True)
         self.vm = subprocess.Popen(
-            ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-cpu", "host", "-smp", "4", "-m", "8192", "-display", "none",
+            ["qemu-system-x86_64", "-machine", machine, "-accel", "kvm", "-cpu", "host", "-smp", "4", "-m", "8192", "-display", "none",
              "-serial", f"file:{self.serial}", "-monitor", "stdio", "-global", "ICH9-LPC.noreboot=false",
              *(["-action", "reboot=shutdown"] if stop_at_restart else []),
              "-drive", f"if=pflash,format=raw,readonly=on,file={FW}/OVMF_CODE.4m.fd",
@@ -246,8 +251,9 @@ def make_disks(image):
     esp = tool.Disk(SMALL).fat(1)
     run("mmd", "-i", esp, "::/EFI", "::/EFI/GRUB", "::/loader", "::/loader/entries")
     run("mcopy", "-i", esp, MENU, "::/EFI/GRUB/grubx64.efi")
+    run("mcopy", "-i", esp, MENU, "::/EFI/GRUB/linux.efi")    # never started
     run("mcopy", "-i", esp, "-", "::/loader/loader.conf", data=b"timeout menu-force\nconsole-mode keep\n")
-    run("mcopy", "-i", esp, "-", "::/loader/entries/linux.conf", data=b"title LINUX-MARKER\nefi /EFI/GRUB/grubx64.efi\n")
+    run("mcopy", "-i", esp, "-", "::/loader/entries/linux.conf", data=b"title LINUX-MARKER\nefi /EFI/GRUB/linux.efi\n")
     shutil.copyfile(FW / "OVMF_VARS.4m.fd", VARS)
     set_var("Boot0000", option("GRUB", tool.Disk(SMALL), 1, "\\EFI\\GRUB\\grubx64.efi"))
     set_var("BootOrder", b"\0\0")
@@ -285,7 +291,7 @@ def part_install(a):
 
 
 def part_start(a):
-    was, port = linux_state(), free_port()
+    was, first, port = linux_state(), order(), free_port()
     once(BIG)
     with Vm(port) as vm:
         say(up(vm, port), "CalicOS starts once, desktop and SSH are there", vm.text()[-500:])
@@ -306,7 +312,7 @@ def part_start(a):
         say("off" in dog, "the watchdog was stopped once the desktop was there", dog)
         ssh(port, 'Spawn(&Reboot,NULL,"Reboot");', 15)
         say(vm.linux(150), "the restart leads back to Linux", vm.text()[-500:])
-    order_kept()
+    order_kept(first)
     state_kept(was, "one start of CalicOS")
     out = WORK / "logs"
     shutil.rmtree(out, ignore_errors=True)
@@ -318,7 +324,7 @@ def part_start(a):
 
 
 def part_again(a):
-    was, port = linux_state(), free_port()
+    was, first, port = linux_state(), order(), free_port()
     once(BIG)
     update = None
     try:
@@ -358,12 +364,12 @@ def part_again(a):
     finally:
         if update and update.poll() is None:
             update.terminate()
-    order_kept()
+    order_kept(first)
     state_kept(was, "an update")
 
 
 def part_second(a):
-    was = linux_state()
+    was, first = linux_state(), order()
     code, text = install("install", BIG, "--disk", SMALL, "--size", "3G", "--yes", "--backup", WORK / "backup")
     say(code == 0, "the CalicOS of the large disk is put on the small one, with all its files", text)
     state_kept(was, "the second install")
@@ -380,14 +386,59 @@ def part_second(a):
         ssh(port, 'Spawn(&Reboot,NULL,"Reboot");', 15)
         say(vm.linux(150), "the restart leads back to Linux", vm.text()[-500:])
     say(b"Second" not in run("mdir", "-b", "-i", tool.Disk(BIG).fat(tool.Disk(BIG).ours()[0]), "::/Home"), "the first CalicOS was left alone")
-    order_kept()
+    order_kept(first)
     state_kept(was, "a start from the small disk")
+
+
+X2APIC = r'''U0 X2(I64)
+{
+  CHashExport *e=HashFind("_LAPIC_XAPIC",Fs->hash_table,HTT_EXPORT_SYS_SYM),
+	*p=HashFind("LapicPic",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 (*back)(),was,a,b,lint,r1,r2,j;
+  U0 (*pic)();
+  U32 *reg=dev.uncached_alias+LAPIC_BASE;
+  if (!e || !p) {"X2 missing\n";return;}
+  back=e->val;
+  pic=p->val;
+  was=reg[12];	//The version
+  PUSHFD
+  CLI
+  SetMSR(0x1B,LAPIC_BASE|0xD00);	//As some firmware leaves it
+  a=reg[12];
+  r1=(*back)();
+  r2=(*back)();
+  b=reg[12];
+  lint=reg[LAPIC_LVT_LINT0-LAPIC_BASE>>2];
+  reg[LAPIC_SVR-LAPIC_BASE>>2]|=0x100;
+  (*pic)();
+  POPFD
+  j=cnts.jiffies;
+  Busy(300000);
+  "X2 was %X in between %X then %X found %d %d lint %X ticks %d\n",was,a,b,r1,r2,lint,cnts.jiffies-j;
+}
+X2(0);'''
+
+
+def part_newer(a):
+    was, first, port = linux_state(), order(), free_port()
+    once(BIG)
+    with Vm(port, machine="q35,pit=off") as vm:
+        say(up(vm, port, 300), "it starts without the old timer", vm.text()[-500:])
+        got = ssh(port, 'I64 j=cnts.jiffies,t=SysTimerRead;F64 b=tS;Sleep(3000);"T %d ms, %5.2f s, %d of the old\\n",cnts.jiffies-j,tS-b,SysTimerRead-t;')
+        m = re.search(r"T (\d+) ms, +([\d.]+) s, (\d+) of", got)
+        say(m and 2990 <= int(m[1]) <= 3100 and 2.9 < float(m[2]) < 3.2 and 3.4e6 < int(m[3]) < 3.9e6, "its clocks are right", got)
+        got = ssh(port, X2APIC)
+        m = re.search(r"X2 was (\w+) in between (\w+) then (\w+) found 1 0 lint 10000 ticks (\d+)", got)
+        say(m and m[1] == m[3] != m[2] and 250 < int(m[4]) < 350, "out of x2APIC mode, and the timer's interrupt still comes", got)
+        ssh(port, 'Spawn(&Reboot,NULL,"Reboot");', 15)
+        say(vm.linux(150), "the restart leads back to Linux", vm.text()[-500:])
+    state_kept(was, "that start")
 
 
 def part_dog(a):
     """A kernel that stops at its first instruction."""
     from tools.tests.efi_m4 import stop_kernel
-    was = linux_state()
+    was, first = linux_state(), order()
     d = tool.Disk(BIG)
     c = d.fat(d.ours()[0])
     names = [n for n in ("Kernel.BIN.C", "KernelB.BIN.C") if run("mdir", "-b", "-i", c, f"::/{n}", ok=False)]
@@ -405,7 +456,7 @@ def part_dog(a):
     finally:
         for n, k in good.items():
             run("mcopy", "-o", "-i", c, "-", f"::/{n}", data=k)
-    order_kept()
+    order_kept(first)
     state_kept(was, "a start that hangs")
 
 
