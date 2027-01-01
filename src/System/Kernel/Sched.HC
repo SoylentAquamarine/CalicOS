@@ -267,10 +267,18 @@ BREAK_FOCUS_USER:
 	BTS	U64 CTask.task_flags[RSI],TASKf_PENDING_BREAK
 	JMP	I32 RESTORE_RSI_TASK
 
-@@10:	MOV	RAX,&Break
+//In a menu it is only a message (Shift-Esc), and the task goes on where it was. It may be anywhere in
+//its code, so it isn't sent to Break, which returns: ScanMsg looks for this when it wants a message.
+@@10:	BT	U64 CTask.task_flags[RSI],TASKf_BREAK_TO_SHIFT_ESC
+	JNC	@@15
+	LOCK
+	BTS	U64 CTask.task_flags[RSI],TASKf_PENDING_BREAK
+	PUSH	RSI
+	CALL	&TaskRstAwaitingMsg
+	JMP	I32 RESTORE_RSI_TASK
+
+@@15:	MOV	RAX,&Break
 	MOV	U64 CTask.rip[RSI],RAX
-	BT	U64 CTask.task_flags[RSI],TASKf_BREAK_TO_SHIFT_ESC
-	JC	I32 RESTORE_RSI_TASK
 
 //Do these now, in case interrupt happens.
 	MOV	U64 CTask.wake_jiffy[RSI],0
