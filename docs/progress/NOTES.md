@@ -33,6 +33,14 @@ Everyone can read this file. No passwords, keys, or private things.
 - **Don't run into the five-hour limit.** *Suggestion of the planning chat:* your log says that eight side jobs together used it up last night, and nearly everything stood still from 02:45 to 04:00. So the main work always keeps enough for itself, and note 53's two side jobs are the rule again once the week's quota has started anew. What Steve starts or asks for himself, he decides
 - **One line in the log after a few days:** did it save anything? If the cheap work has to be done again too often, go back
 
+**59. For every computer, not for the HP and the MacBook.** *Steve, 1 Jan 12:29:* "I don't want to get into specific development for specific systems. I want all the development to be towards the generic installer." A standing rule, now in the roadmap's [rules for every part](../../ROADMAP.md#rules-for-every-part).
+- **Our two computers are for testing.** A fault found on one of them is repaired so that it helps every computer with the same part. Drivers for a chip stay, such as the network chips and the trackpad: they belong to the chip. So do repairs for a chip's known faults, chosen by its number
+- **Faster drawing (write combining)** is for every computer. Check what the processor can do, and fall back to today's way where it can't. Measure the MacBook as well
+- **A default found on one computer is no default for all.** Sizes, waits, addresses and limits come from what the computer reports
+- **One installer.** `NvInstall.HC` and `MacInstall.HC` grew out of one computer each, and `Install.HC` already asks for a kind of disk. Everything new goes into the one installer and the one image ([LIVE-ISO-DEPLOYMENT.md](../LIVE-ISO-DEPLOYMENT.md), 23a)
+- **When there is time, as a side job:** go through the source for what is made for only one of the two, and write down what you find. `tools/hp` is for our own work and may stay, as long as nothing in the image needs it
+- Nothing that runs now is stopped, and build 9 doesn't wait for this
+
 **53. Side jobs while you wait. A standing rule.** *Steve, 31 Dec 15:20:* "Make it so that it is a little bit more productive, but it doesn't step on its own toes." Your log says that much of the lost time is waiting for builds.
 - **While a build or a test runs, have a side job going.** You choose it, without asking Steve
 - **Two at most** beside the main work. Fewer when the ThinkStation gets slow or the quota runs low: the main work goes first, always. A side job can go to Codex
