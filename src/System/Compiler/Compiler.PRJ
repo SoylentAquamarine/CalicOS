@@ -47,3 +47,4 @@ CUAsmGlbls	uasm;
 #include "BackB"
 #include "BackC"
 #include "OptPass789A"
+#include "RiscV.HC"

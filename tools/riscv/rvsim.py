@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A small RISC-V machine in Python: enough of RV64IM to run the first CalicOS boot programs
-without QEMU. It is a test tool, not an emulator to rely on: QEMU is the judge (tools/riscv/run.sh).
+without QEMU. It is a test tool, not an emulator to rely on: QEMU is the judge (tools/tests/riscv_vm.py starts it when it is installed).
 
 Written from the RISC-V Instruction Set Manual, Volume I, and the SBI specification
 (https://github.com/riscv-non-isa/riscv-sbi-doc): "ecall" is answered as OpenSBI would.

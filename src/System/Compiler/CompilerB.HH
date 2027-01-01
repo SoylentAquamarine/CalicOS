@@ -79,3 +79,8 @@ extern CUAsmGlbls uasm;
 public extern I64 HashEntrySize(CHashSrcSym *tmph);
 public extern I64 HashEntrySize2(CHashSrcSym *tmph);
 public extern I64 HashTableSize2(CHashTable *table);
+
+#help_index "Compiler/RISC-V"
+public extern I64 RvAsmBuf(U8 *src,I64 base,U32 **_words,I64 *_cnt,
+	Bool quiet=FALSE);
+public extern I64 RvAsmFile(U8 *src,U8 *filename,I64 base=0x80200000);

@@ -1,0 +1,69 @@
+# The first CalicOS program for RISC-V. RvHello (Hello.HC) turns this text into a memory image:
+#   qemu-system-riscv64 -machine virt -bios default -nographic -kernel RvHello.IMG
+# OpenSBI starts it in supervisor mode at 0x80200000, a0: number of the processor, a1: device tree.
+# It prints one line through SBI and one straight to the serial port, then switches the machine off.
+
+	j	start		# The 64-byte header of the Linux RISC-V boot protocol, for boot loaders
+	.word	0
+	.dword	0x200000	# Load it 2 MB above the start of memory
+	.dword	0x1000		# Memory it needs
+	.dword	0		# Little endian
+	.word	2		# Header version 0.2
+	.word	0
+	.dword	0
+	.dword	0x5643534952	# "RISCV"
+	.word	0x05435352	# "RSC", 5
+	.word	0
+
+start:	la	s1,hello
+	call	puts
+	la	s1,direct
+	li	t0,0x10000000	# The 16550 serial port of QEMU's virt board
+next:	lbu	t1,0(s1)
+	beqz	t1,off
+wait:	lbu	t2,5(t0)	# Line status
+	andi	t2,t2,0x20	# Ready for a character?
+	beqz	t2,wait
+	sb	t1,0(t0)
+	addi	s1,s1,1
+	j	next
+
+off:	li	a7,0x53525354	# SBI system reset: a0=0 switch off, a1=0 no reason
+	li	a6,0
+	li	a0,0
+	li	a1,0
+	ecall
+hang:	wfi
+	j	hang
+
+# puts: print the text at s1 through SBI. An SBI call has its number in a7 and a6, gives an
+# error in a0 and a value in a1, and leaves all other registers alone.
+puts:	mv	t3,s1
+len:	lbu	t1,0(t3)
+	addi	t3,t3,1
+	bnez	t1,len
+	sub	s5,t3,s1
+	addi	s5,s5,-1	# s5: characters left
+more:	beqz	s5,done
+	mv	a0,s5		# Debug console, write: a0 bytes at the address a1, a2
+	mv	a1,s1
+	li	a2,0
+	li	a7,0x4442434E
+	li	a6,0
+	ecall
+	bnez	a0,old		# Older firmware doesn't have it
+	beqz	a1,old
+	add	s1,s1,a1	# a1: how many it took
+	sub	s5,s5,a1
+	j	more
+old:	lbu	a0,0(s1)	# The old way: one character a call
+	beqz	a0,done
+	li	a7,1
+	li	a6,0
+	ecall
+	addi	s1,s1,1
+	j	old
+done:	ret
+
+hello:	.asciz	"CalicOS on RISC-V: hello through SBI\n"
+direct:	.asciz	"CalicOS on RISC-V: hello straight to the serial port\n"

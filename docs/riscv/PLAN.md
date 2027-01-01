@@ -41,7 +41,7 @@ What it learned, and we take over:
 | Flag | `CCF_ARM64` = 0x20000000000 | `CCF_RISCV` = 0x40000000000 (kept free for it) |
 | Compile a project | `A64Compile` | `RvCompile` (milestone 3) |
 | Programs for the board | `System/Arch/Arm64/` | `System/Arch/RiscV/` |
-| Test runner | `tools/arm64/run.sh` | `tools/riscv/run.sh` and `tools/tests/riscv_vm.py` |
+| Test runner | `tools/arm64/run.sh` | `tools/tests/riscv_vm.py` (in CalicOS) and `tools/tests/test_riscv.py` (on Linux) |
 | Document | `docs/ARM64.md` | `docs/riscv/` |
 | Contracts | the eight in `docs/ARM64.md` | the same eight, a RISC-V column below |
 
@@ -196,7 +196,7 @@ Each one ends with a test that stops by itself. Sizes are rough guesses from wha
 | # | Milestone | What proves it | Size |
 |---|---|---|---|
 | 0 | **Plan, tools, instruction encoder and assembler** (`Compiler/RiscV.HC`) | Every instruction form gives the same 32 bits as a second assembler written from the specification, and as LLVM's; x86-64 output unchanged | This session. See PROGRESS.md |
-| 1 | **First start in QEMU**: a program made by `RvAsm` prints one line through SBI and switches off | `tools/riscv/run.sh` with `qemu-system-riscv64` ends with the line. Until QEMU is installed: the same image in `tools/riscv/rvsim.py` | Program done; QEMU run needs the package |
+| 1 | **First start in QEMU**: a program made by `RvAsm` prints one line through SBI and switches off | `tools/tests/riscv_vm.py` starts it with `qemu-system-riscv64` and reads the two lines. Until QEMU is installed: the same image in `tools/riscv/rvsim.py` | Program done; QEMU run needs the package |
 | 2 | **Assembler in the compiler**: `asm {}` blocks of a RISC-V project; `RvCompile` writes an image from `asm` and data only | A boot header and a hello in a `.HC` file, started in QEMU | 1 session, about 300 lines |
 | 3 | **Code generator**: `RvFun`, the RISC-V twin of `Arm64.HC` | The shared language test prints the same 415 results as on x86-64; compiling twice gives the same file | 2-3 sessions, about 1,500 lines. The biggest single piece |
 | 4 | **Bare board**: traps, timer interrupt, PLIC, memory size from the device tree, Sv39 on, small tasks switched by the timer | The ARM64 system test's ten checks, run with one instruction per block; copies with one register restored wrongly must fail | 1-2 sessions, about 700 lines |
