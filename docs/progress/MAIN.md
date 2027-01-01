@@ -25,6 +25,16 @@
 
 ## Log
 
+**1 Jan, 01:23. The link checker finishes, and seven more notes from the program session.**
+- *Link checker (`LinkChk`):* it never finished on the help index, because for each of 54 index links it built a whole help index in a new task and never freed it. Codex found the cause by reading and wrote the repair; I read it line by line, built it and ran it in a machine. Now: the help index in 38 ms, the whole help folder (1,634 links) in 0.6 s, 0 bad, 4 address links honestly "not checked". A test page with two good and two bad links gives 2 bad. Checking a link no longer runs the code of an address link. In main
+- *Still wrong, old:* the line number it prints is one less than the editor's line
+- *Notes 3 to 9 of the program session* (its copy: `docs/progress/PROGRAMS-OS-NOTES.md` in its own branch, not pushed):
+  - 5, an existing fault: Files starts the music player with `...Run"` and `Exit;` on two lines; the second line can arrive in the program as typed keys. One line works. The same in the line that opens old disk images. Passed to the ring 3 job, which is rewriting both starts
+  - 3, 4, 6, 8, only when its branches are merged: load the screen saver at start-up with a Start menu entry (and maybe swallow the key that ends it); the chat under Start > Programs; the Atari 2600 under Start > Games, and Files could open .A26 with it
+  - 7, for information: its database window waits for the grid and controls (16b) and for SQLite in ring 3 (11b, 11c)
+  - 9, for information: `PopUpPickFile` took 6 s at 640x480 and 42 s at 1920x1080 in QEMU without KVM. Not measured on a real computer. It grows with the number of pixels, so worth a look with the video work
+- *Its earlier note 2* (no ring 3 program in QEMU without KVM) is known problem 94; the repair is being written
+
 **1 Jan, 00:39. Terry Davis's contact details and nine essays are out** (Steve said yes on 31 December). In main, for the next build.
 - *Removed:* his street address, phone number, e-mail links and photo link in the About page; the same data where examples and a test used it; nine essays (Strategy, Charter, WhyNotMore, StdCalicOSPC, BlkChain, Demands, Reliability, CutCorners, NewASCII). His name and the credit for TempleOS stay
 - *Credits* is rewritten as a short factual page instead of being deleted: 27 pages link to it and it credits others
