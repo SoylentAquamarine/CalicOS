@@ -32,6 +32,8 @@ class CLdrCalls
   U0 efiapi (*cpu_tables)(CLdrCpu *cpu);
   U0 efiapi (*own_tables)(U64i pml4); //Also turns interrupts off
   U0 efiapi (*enter)(U64i gdtr,U64i entry); //Never returns
+  U64i efiapi (*ticks)();
+  U0 efiapi (*fill16)(U64i at,U64i n,U64i color);
 };
 
 class CLdr

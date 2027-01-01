@@ -96,26 +96,71 @@ I64 EfiFbSame(I64 *_src,I64 *_cache,I64 n,I64 marks)
   return i;
 }
 
-U0 EfiFbPut(I64 x0,I64 x1,I64 y0,I64 y1)
-{//Columns x0 to x1-1 of efi_line to the rows y0 to y1-1 of the screen: 8 bytes at a time, from left
-//to right, a row at a time. The screen's memory is slow for each write, however small, and is never read.
-  I64 reg RSI *src,reg RDI *dst,reg R12 n,y;
-  for (y=y0;y<y1;y++) {
-    src=efi_line+x0;
-    dst=efi_fb_base+(y*efi_fb->pitch+x0)*4;
-    n=x1-x0;
-    if (n>0 && dst&4) {
-      *dst(U32 *)=*src(U32 *);
-      src(U8 *)+=4;
-      dst(U8 *)+=4;
-      n--;
-    }
-    while (n>=2) {
-      *dst++=*src++;
-      n-=2;
-    }
-    if (n>0) *dst(U32 *)=*src(U32 *);
-  }
+asm {
+_SCRN_COPY::
+//Dots from ordinary memory to the screen, from left to right: 16 bytes at a time where the screen's
+//address allows it. The screen's memory is slow for each write, however small (the HP: 0.4 millionths of a
+//second), so few large ones are faster. It is never read. XMM0 is kept with every task and by the timer.
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RSI
+	PUSH	RDI
+	MOV	RDI,U64 SF_ARG1[RBP]
+	MOV	RSI,U64 SF_ARG2[RBP]
+	MOV	RCX,U64 SF_ARG3[RBP]
+	CMP	RCX,1
+	JL	@@40
+	TEST	RDI,4
+	JZ	@@05
+	MOV	EAX,U32 [RSI]
+	MOV	U32 [RDI],EAX
+	ADD	RSI,4
+	ADD	RDI,4
+	DEC	RCX
+@@05:	CMP	RCX,2
+	JL	@@30
+	TEST	RDI,8
+	JZ	@@10
+	MOV	RAX,U64 [RSI]
+	MOV	U64 [RDI],RAX
+	ADD	RSI,8
+	ADD	RDI,8
+	SUB	RCX,2
+@@10:	CMP	RCX,4
+	JL	@@20
+	DU8	0xF3,0x0F,0x6F,0x06;	//MOVDQU XMM0,[RSI]
+	DU8	0x66,0x0F,0x7F,0x07;	//MOVDQA [RDI],XMM0
+	ADD	RSI,16
+	ADD	RDI,16
+	SUB	RCX,4
+	JMP	@@10
+@@20:	CMP	RCX,2
+	JL	@@30
+	MOV	RAX,U64 [RSI]
+	MOV	U64 [RDI],RAX
+	ADD	RSI,8
+	ADD	RDI,8
+	SUB	RCX,2
+@@30:	CMP	RCX,1
+	JL	@@40
+	MOV	EAX,U32 [RSI]
+	MOV	U32 [RDI],EAX
+@@40:	POP	RDI
+	POP	RSI
+	POP	RBP
+	RET1	24
+}
+_extern _SCRN_COPY U0 ScrnCopy(U32 *dst,U32 *src,I64 dots);
+
+U0 EfiFbPut(I64 first,I64 last,I64 y)
+{//A stretch of row y of the picture, from efi_line to the screen: its groups of 8 pixels from the first
+//changed pixel to the last. The ends are moved out to a multiple of 4 dots, as far as efi_line goes:
+//one large write instead of several small ones.
+  I64 x0=efi_cx[first],x1=efi_cx[last+1],i;
+  if (x0&~3>=efi_cx[first&~7]) x0&=~3;
+  if ((x1+3)&~3<=efi_cx[(last&~7)+8]) x1=(x1+3)&~3;
+  for (i=efi_ry[y];i<efi_ry[y+1];i++)
+    ScrnCopy(efi_fb_base(U32 *)+i*efi_fb->pitch+x0,efi_line+x0,x1-x0);
 }
 
 U0 EfiFbRows(I64 r0,I64 r1)
@@ -160,7 +205,7 @@ U0 EfiFbRows(I64 r0,I64 r1)
       i=EfiFbSame(src,cache,(GR_WIDTH-x)>>3,marks)<<3;
       if (i) {
 	if (first>=0) {
-	  EfiFbPut(efi_cx[first],efi_cx[last+1],efi_ry[y],efi_ry[y+1]);
+	  EfiFbPut(first,last,y);
 	  first=-1;
 	}
 	src+=i;
@@ -199,7 +244,7 @@ U0 EfiFbRows(I64 r0,I64 r1)
 	      efi_line[i]=v;
 	  }
 	if (!put && first>=0) {
-	  EfiFbPut(efi_cx[first],efi_cx[last+1],efi_ry[y],efi_ry[y+1]);
+	  EfiFbPut(first,last,y);
 	  first=-1;
 	}
 	src+=8;
@@ -207,13 +252,18 @@ U0 EfiFbRows(I64 r0,I64 r1)
 	x+=8;
       }
     }
-    if (first>=0) EfiFbPut(efi_cx[first],efi_cx[last+1],efi_ry[y],efi_ry[y+1]);
+    if (first>=0) EfiFbPut(first,last,y);
   }
 }
 
+public F64 efi_full_s=0;	//Seconds the last complete picture took: how fast this screen's memory is
+
 U0 EfiFbUpdate()
 {
+  Bool full=Bt(&sys_semas[SEMA_FLUSH_VGA_IMAGE],0);
+  F64 t0=tS;
   EfiFbRows(0,GR_HEIGHT);
+  if (full) efi_full_s=tS-t0;
 }
 
 U0 EfiFbFit(I64 sw,I64 sh)

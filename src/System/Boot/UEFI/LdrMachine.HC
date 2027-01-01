@@ -39,6 +39,22 @@ LDR_OWN_TABLES: //PML4
         MOV     RAX,RCX
         MOV_CR3_RAX
         RET
+LDR_TICKS: //The processor's clock
+        DU8     0x0F,0x31;      //RDTSC
+        SHL     RDX,32
+        OR      RAX,RDX
+        RET
+LDR_FILL16: //Address, number of 16 bytes, the dot's color: fill, 16 bytes at a
+        //time, as the kernel writes the screen. Changes XMM0 too
+        DU8     0x66,0x41,0x0F,0x6E,0xC0; //MOVD XMM0,R8D
+        DU8     0x66,0x0F,0x70,0xC0,0x00; //PSHUFD XMM0,XMM0,0
+LDR_FILL16_MORE:
+        DU8     0x66,0x0F,0x7F,0x01;      //MOVDQA [RCX],XMM0
+        ADD     RCX,16
+        DEC     RDX
+        JNZ     LDR_FILL16_MORE
+        DU8     0x0F,0xAE,0xF8; //SFENCE: nothing may still be on its way
+        RET
 LDR_ENTER: //GDTR, entry: both go on to LDR_SWITCH, which was copied before
         MOV     EAX,LDR_SWITCH_AT
         JMP     RAX
@@ -85,4 +101,5 @@ USE64
 LDR_CALLS::
         DU64    LDR_HALT,LDR_IN32,LDR_OUT32,LDR_READ32,LDR_WRITE32;
         DU64    LDR_CPU_TABLES,LDR_OWN_TABLES,LDR_ENTER;
+        DU64    LDR_TICKS,LDR_FILL16;
 }

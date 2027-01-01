@@ -6,12 +6,14 @@ same    every dot on the screen compared with what should be there: random chang
         windows, a program that ends. Then two pictures from outside, the second after a forced redraw
 pick    PopUpPickFile: seconds until its list is there
 own     no size chosen: which one does the loader take? With monitors of several sizes, a broken one and none
+edid    the same with made-up monitors (MockFw.HC) and the loader of this checkout, also one for a slow screen
 trial   a size on trial: kept after a yes, gone after 20 seconds without an answer and after a power cut
 page    the Display page, with the slider on the size that is twice as large: a picture to look at
 --src: with the display driver of this checkout. A SIZE is 1024x768, "scaled", a size the
 firmware doesn't have: then the picture is enlarged. Without one: the three usual ones. Pictures and disks are in build/video.
 """
 import re
+import struct
 import sys
 import time
 from pathlib import Path
@@ -22,6 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.qemu.desktop import is_desktop  # noqa: E402
 from tools.tests import slot_vm as sv  # noqa: E402
+from tools.tests.efi_vm import compile_jobs  # noqa: E402
 from tools.tests.ssh_guest import Guest  # noqa: E402
 
 SIZES = ("640x480", "1024x768", "1920x1080")
@@ -126,8 +129,7 @@ OWN = {
     "1920x1080": (screen(1920, 1080), None, (1920, 1080), (1920, 1080)),
     "1440x900": (screen(1440, 900), None, (1440, 900), (1440, 896)),
     "800x600": (screen(800, 600), None, (800, 600), (800, 600)),
-    "3840x2160": (screen(3840, 2160), None, (1920, 1080), (1920, 1080)),
-    "2560x1080": (screen(2560, 1080), None, None, None),
+    "2560x1080": (screen(2560, 1080), None, (2560, 1080), (1280, 536)),  # larger than can be drawn: half
     "no-edid": (("-vga", "none", "-device", "VGA,edid=off"), None, None, None),
     "ramfb": (("-vga", "none", "-device", "ramfb"), None, None, None),
     "chosen": (screen(1920, 1080), "1024x768", (1024, 768), (1024, 768)),
@@ -136,6 +138,83 @@ OWN = {
     "nonsense": (screen(1920, 1080), "hello", (640, 480), (640, 480)),
     "half": (screen(1920, 1080), "1920x1080/2", (1920, 1080), (960, 536)),
 }
+
+
+HD, K4, HP = (1920, 1080), (3840, 2160), [(3840, 2160), (640, 480), (800, 600), (1024, 768), (1280, 1024), (1400, 1050),
+                                          (1600, 1200), (1280, 960)]
+SMALL = [(640, 480), (800, 600), (1024, 768), (1280, 1024)]
+
+
+def edid(w, h, broken=None):
+    """The data of a monitor made for W x H."""
+    b = bytearray(128)
+    b[0:8] = b"\0\xff\xff\xff\xff\xff\xff\0"
+    b[18:20] = 1, 4
+    b[54:72] = bytes([1, 29, w & 255, 24, w >> 8 << 4, h & 255, 45, h >> 8 << 4, 88, 44, 69, 0, 9, 37, 33, 0, 0, 30])
+    if broken == "interlaced":
+        b[71] |= 0x80
+    elif broken == "text":
+        b[54:56] = 0, 0
+    b[127] = -sum(b) & 255
+    if broken == "sum":
+        b[127] ^= 1
+    return bytes(b)
+
+
+# name: modes of the firmware, the one set now, monitors, screen and drawing size that must come, where from
+EDID = {
+    "monitor": (SMALL + [(1680, 1050), HD], 1, [edid(*HD)], HD, HD, "monitor"),
+    "real-modes": ([], 0, [edid(1440, 900)], (1440, 900), (1440, 896), "monitor"),
+    "4k-has-hd": (SMALL + [HD, K4], 5, [edid(*K4)], HD, HD, "monitor"),
+    "hp": (HP, 0, [edid(*K4)], K4, HD, "monitor"),
+    "hp-no-edid": (HP, 0, [], K4, HD, "firmware"),
+    "not-offered": (SMALL, 1, [edid(*HD)], (1280, 1024), (1280, 1024), "monitor"),
+    "two-monitors": (SMALL + [HD], 2, [edid(*HD), edid(800, 600)], (1024, 768), (1024, 768), "firmware"),
+    "bad-sum": (SMALL + [HD], 2, [edid(1920, 1080, "sum")], (1024, 768), (1024, 768), "firmware"),
+    "interlaced": (SMALL + [HD], 2, [edid(1920, 540, "interlaced")], (1024, 768), (1024, 768), "firmware"),
+    "text": (SMALL + [HD], 2, [edid(1920, 1080, "text")], (1024, 768), (1024, 768), "firmware"),
+    # A slow screen: the loader is compiled to allow only so many milliseconds
+    "slow": (SMALL + [HD], 4, [edid(*HD)], (640, 480), (640, 480), "monitor"),
+}
+
+
+def edids(image, names, src):
+    """Made-up monitors, from MockFw.HC. The loader is this checkout's."""
+    work = WORK / "edid"
+    work.mkdir(parents=True, exist_ok=True)
+    uefi = ROOT / "src/System/Boot/UEFI"
+    text = (uefi / "LdrOwn.HC").read_text()
+    limit = "return LDR_OWN_TRY*LDR_OWN_TIME*ms/(t2-t1);"
+    assert text.count(limit) == 1
+    (work / "LdrOwnSlow.HC").write_text(text.replace(limit, "return 300000;"))
+    (work / "LdrVideoSlow.HC").write_text((uefi / "LdrVideo.HC").read_text().replace("UEFI/LdrOwn.HC", "UEFI/LdrOwnSlow.HC"))
+    (work / "LoaderSlow.HC").write_text((uefi / "Loader.HC").read_text().replace("UEFI/LdrVideo.HC", "UEFI/LdrVideoSlow.HC"))
+    there = "::/System/Boot/UEFI/"
+    files = [(work / n, there + n) for n in ("LdrOwnSlow.HC", "LdrVideoSlow.HC", "LoaderSlow.HC")]
+    files.append((ROOT / "tools/tests/uefi/MockFw.HC", "::/Temp/MockFw.HC"))
+    jobs = [("loader", there + "Loader.HC", "efi_main"), ("slow", there + "LoaderSlow.HC", "efi_main"),
+            ("mock", "::/Temp/MockFw.HC", "EFI_MAIN")]
+    for name, (code, log) in compile_jobs(image, work, jobs, files).items():
+        if code != 0:
+            sys.exit(f"{name} did not compile: {log[-1500:]}")
+    bad = 0
+    for name in names:
+        modes, now, monitors, wide, drawn, source = EDID[name]
+        numbers = [len(monitors), len(modes), now, *[n for m in modes for n in m]]
+        extra = [("SCREEN.BIN", struct.pack(f"<{len(numbers)}H", *numbers) + b"".join(monitors)), ("MOCK.BIN", bytes(4)),
+                 ("LOADER.EFI", (work / ("slow.EFI" if name == "slow" else "loader.EFI")).read_bytes()),
+                 ("EFI/BOOT/BOOTX64.EFI", (work / "mock.EFI").read_bytes())]
+        g = guest(image, None, src, extra, args=screen(1280, 800), name="edid-" + name)
+        try:
+            got = [int(n) for n in re.findall(r"\d+", plain(g.do('"%d %d %d %d\\n",efi_fb->width,efi_fb->height,GR_WIDTH,GR_HEIGHT;')))[:4]]
+            log = g.get("TOSLOAD.TXT").decode("latin-1")
+            line = " / ".join(x.strip() for x in log.splitlines() if x.startswith(("Screen's own", "Using", "That size")))
+            fine = got == [wide[0], wide[1], drawn[0] & ~7, drawn[1] & ~7] and f"from the {source}" in line
+            print("ok  " if fine else "FAIL", f"{name}: {got}; {line}", flush=True)
+            bad += not fine
+        finally:
+            g.stop()
+    return bad
 
 
 def own(image, names, src):
@@ -220,8 +299,8 @@ def page(image, sizes, src):
 
 def main():
     words = [a for a in sys.argv[1:] if a != "--src"]
-    image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or tuple({"own": OWN, "trial": TRIAL}.get(words[1], SIZES))
-    bad = {"time": times, "same": same, "pick": pick, "own": own, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
+    image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or tuple({"own": OWN, "edid": EDID, "trial": TRIAL}.get(words[1], SIZES))
+    bad = {"time": times, "same": same, "pick": pick, "own": own, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
     print(f"{bad} failed" if bad else "all passed")
     return int(bool(bad))
 

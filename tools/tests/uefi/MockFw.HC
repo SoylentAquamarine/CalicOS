@@ -4,6 +4,9 @@
 // \MOCK.BIN: one byte of MOCKm_ flags, one with the number of times the memory
 // map changes just before ExitBootServices, then variables: U16 bytes of the name
 // with its zero, U16 bytes of data, GUID, name, data. A name of 0 bytes ends it.
+// \SCREEN.BIN, for video_vm.py: a monitor. U16: number of monitors, number of
+// modes, the mode set now; width and height of each mode; 128 bytes of EDID for
+// each monitor. With modes the loader gets a GOP that stands for the real one.
 // What the loader asks for goes to I/O port 0xE9, a line for each call.
 #include "::/System/Boot/UEFI/EFI.HH"
 #define MOCKm_APPLE     1  //FirmwareVendor is "Apple"
@@ -15,6 +18,7 @@
 #define MOCKm_SLOW      64 //A disk that takes 3 s to read the kernel
 #define MOCKm_DIRTY     128 //Old data in the memory from 1 MB to 8 MB
 #define MOCK_MODES      4
+#define MOCK_MOST       16
 #define EFI_WRITE_PROTECTED 0x8000000000000008
 #define EFI_DEVICE_ERROR 0x8000000000000007
 
@@ -25,6 +29,12 @@ class CVar
   U8 name[64],data[2048];
 };
 
+class CMockEdid
+{
+  U32i size,pad;
+  U8 *data;
+};
+
 class CMock
 {
   CEfiSystem *st;
@@ -33,13 +43,15 @@ class CMock
   CEfiConsoleControl con;
   CEfiGop gop;
   CEfiGopMode mode;
-  CEfiGopInfo info[MOCK_MODES];
+  CEfiGopInfo info[MOCK_MOST];
   EFI_STATUS efiapi (*clear)(CEfiTextOut *self);
   EFI_STATUS efiapi (*locate)(CEfiGuid *guid,U8 *registration,U8 **interface);
   EFI_STATUS efiapi (*pages)(UINTN type,UINTN mem_type,UINTN pages,U64i *addr);
   EFI_STATUS efiapi (*exit)(EFI_HANDLE image,UINTN key);
   U8 path[1024],file[8192];
   CVar var[16];
+  U16i screen[512];
+  CMockEdid edid[2];
 };
 #define EFI_BSS_SIZE sizeof(CMock)
 
@@ -47,6 +59,10 @@ asm {
         ALIGN   8,0
 MOCK_SLOT::
         DU64    EFI_BSS;
+MOCK_EDID_ACTIVE:: //EFI_EDID_ACTIVE_PROTOCOL
+        DU32    0xBD8C1056;
+        DU16    0x9F36,0x44EC;
+        DU8     0x92,0xA8,0xA6,0x33,0x7F,0x81,0x79,0x86;
 MOCK_OUT: //RCX: byte for port 0xE9
         MOV     RAX,RCX
         MOV     DX,0xE9
@@ -64,8 +80,11 @@ class CMockCalls
 };
 
 class CBootLoad
-{//Two slots of CEfiBoot that the loader itself doesn't use.
-  U8 before[200];
+{//Slots of CEfiBoot that the loader itself doesn't use.
+  U8 before[128];
+  EFI_STATUS efiapi (*Install)(U8 **handle,CEfiGuid *guid,UINTN type,
+        U8 *interface);
+  U8 between[64];
   EFI_STATUS efiapi (*LoadImage)(U8 policy,EFI_HANDLE parent,U8 *path,U8 *src,
         UINTN size,U8 **handle);
   EFI_STATUS efiapi (*StartImage)(EFI_HANDLE image,UINTN *size,U8 **data);
@@ -314,6 +333,46 @@ U0 MockGopInit(CEfiBoot *bs)
   }
 }
 
+U0 MockScreen(CEfiBoot *bs)
+{//\SCREEN.BIN is in k->screen.
+  CMock *k=MOCK;
+  CBootLoad *more=bs;
+  EFI_HANDLE *list,h;
+  U16i *p=k->screen+3;
+  U64i i,n=0,modes=k->screen[1];
+  if ((*bs->LocateProtocol)(EFI_GUID_GOP,0,&k->real))
+    return;
+  if ((*bs->LocateHandleBuffer)(2,EFI_GUID_GOP,0,&n,&list))
+    return;
+  if (modes) {
+    k->flags|=MOCKm_GOP;
+    for (i=0;i<modes;i++) {
+      MockSetInfo(i,p[0],p[1],1);
+      k->info[i].PixelsPerScanLine=p[0];
+      p+=2;
+    }
+    k->mode.MaxMode=modes;
+    k->mode.Mode=k->screen[2];
+    k->mode.Info=&k->info[k->screen[2]];
+    k->mode.SizeOfInfo=sizeof(CEfiGopInfo);
+    k->mode.FrameBufferBase=k->real->Mode->FrameBufferBase;
+    k->mode.FrameBufferSize=k->real->Mode->FrameBufferSize;
+    k->gop.QueryMode=&MockQuery;
+    k->gop.SetMode=&MockMode;
+    k->gop.Mode=&k->mode;
+  }
+  for (i=0;i<k->screen[0];i++) {
+    k->edid[i].size=128;
+    k->edid[i].data=p+i*64;
+    h=list[0];
+    if (i) { //Another screen
+      h=0;
+      (*more->Install)(&h,EFI_GUID_GOP,0,k->real);
+    }
+    (*more->Install)(&h,MOCK_EDID_ACTIVE,0,&k->edid[i]);
+  }
+}
+
 U64i Config(EFI_HANDLE dev,CEfiBoot *bs)
 {
   CMock *k=MOCK;
@@ -331,6 +390,11 @@ U64i Config(EFI_HANDLE dev,CEfiBoot *bs)
   if (s=(*f->Read)(f,&n,k->file))
     return s;
   (*f->Close)(f);
+  n=1023;
+  if (!(*root->Open)(root,&f,L"\\SCREEN.BIN",EFI_FILE_READ,0)) {
+    (*f->Read)(f,&n,k->screen);
+    (*f->Close)(f);
+  }
   (*root->Close)(root);
   k->flags=k->file[0];
   k->stale=k->file[1];
@@ -368,6 +432,8 @@ EFI_STATUS efiapi EFI_MAIN(EFI_HANDLE image,CEfiSystem *st)
     return s;
   if (k->flags&MOCKm_GOP)
     MockGopInit(bs);
+  if (k->screen[0] || k->screen[1])
+    MockScreen(bs);
   if (k->flags&MOCKm_DIRTY)
     MockDirty;
   // The volume's path, then a file node and the end node.

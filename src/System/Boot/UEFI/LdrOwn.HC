@@ -5,8 +5,16 @@
 // that on in one of two protocols, or not at all. Then the size that the
 // firmware itself had set when it started the loader is the best hint: it may
 // be smaller than the screen's own, but a picture was there.
+//
+// A large picture on slow screen memory makes a computer unusable: the HP needs
+// 0.4 us for every write, 0.8 s for 1600x1200 dot by dot (1 January 2027). So the
+// loader measures, and a size is taken only if all of it can be written in
+// LDR_OWN_TIME, the time between two pictures. If not even a smaller one can,
+// it is 640x480.
 #define LDR_OWN_MAX_W   1920 //GrSizeInit in the kernel draws no larger picture
 #define LDR_OWN_MAX_H   1200
+#define LDR_OWN_TIME    33   //Milliseconds one full picture may take
+#define LDR_OWN_TRY     65536 //Dots written to find out
 #define LDR_EDID_TIMING 54   //The first timing is the size the monitor prefers
 
 class CEfiEdid
@@ -105,60 +113,99 @@ U0 LdrOwnMonitor(CEfiGop *g)
   }
 }
 
+U64i LdrOwnDots(CEfiGop *g)
+{//How many dots can be written in LDR_OWN_TIME? 0 if that can't be measured.
+ //The kernel leaves it to the processor's range registers how the screen is
+ //written, and so does the firmware: what is fast here is fast there.
+ //It paints over the top of the menu, which goes away next anyway.
+  CLdr *l=LDR;
+  CLdrCalls *c=l->calls;
+  U64i t0,t1,t2,ms,at=g->Mode->FrameBufferBase,color=0xFFF6E7;
+  if (!at || at&15 || g->Mode->FrameBufferSize<LDR_OWN_TRY*4 ||
+        g->Mode->Info->PixelFormat>2)
+    return 0;
+  if (!g->Mode->Info->PixelFormat)
+    color=0xE7F6FF;
+  t0=(*c->ticks)();
+  (*l->bs->Stall)(2000);
+  t1=(*c->ticks)();
+  ms=(t1-t0)/2; //Ticks in a millisecond
+  (*c->fill16)(at,LDR_OWN_TRY/4,color);
+  t2=(*c->ticks)();
+  if (!ms || t2<=t1 || t1<=t0)
+    return 0;
+  return LDR_OWN_TRY*LDR_OWN_TIME*ms/(t2-t1);
+}
+
 U64i LdrOwnPick(CEfiGop *g)
-{//The mode for the screen's own size, or LDR_NO_MODE. A screen larger than the
- //largest picture gets the largest smaller mode of its shape: the monitor
- //enlarges that, and there is less to draw. If there is none, its own mode
- //with a picture of half the size, or a third, drawn larger.
+{//The mode for the screen's own size, or LDR_NO_MODE. In this order, each only
+ //if it is fast enough:
+ // 1. the screen's own size, if CalicOS can draw that large a picture
+ // 2. the largest smaller mode of the same shape: the monitor enlarges it
+ // 3. its own mode with a picture of half the size, or a third, drawn larger
+ // 4. the largest smaller mode of any shape, such as 640x480 has too
   CLdr *l=LDR;
   CEfiGopInfo *mi;
-  U64i m,w,h,best=LDR_NO_MODE,area=0,own=LDR_NO_MODE,x,y,d;
+  U64i m,w,h,x,y,d,dots,own=LDR_NO_MODE,same=LDR_NO_MODE,any=LDR_NO_MODE,
+        same_area=0,any_area=0;
   LdrOwnMonitor(g);
   w=l->own_w;
   h=l->own_h;
   if (w<640 || h<480)
     return LDR_NO_MODE;
+  dots=LdrOwnDots(g);
   LdrPuts(L"Screen's own size ");
   LdrPutDec(w);
   LdrPuts(L"x");
   LdrPutDec(h);
   if (l->own_edid)
-    LdrPuts(L", from the monitor\n");
+    LdrPuts(L", from the monitor; ");
   else
-    LdrPuts(L", from the firmware\n");
+    LdrPuts(L", from the firmware; ");
+  LdrPutDec(dots/1000);
+  LdrPuts(L" thousand dots in ");
+  LdrPutDec(LDR_OWN_TIME);
+  LdrPuts(L" ms\n");
   for (m=0;m<g->Mode->MaxMode;m++)
     if (LdrModeInfo(g,m,&mi)) {
       x=mi->HorizontalResolution;
       y=mi->VerticalResolution;
-      if (mi->PixelFormat<=1 && x>=640 && y>=480 && x<=w && y<=h) {
+      if (mi->PixelFormat<=1 && x>=640 && y>=480 && x<=w && y<=h &&
+            x*y<=dots) {
         if (x==w && y==h && own==LDR_NO_MODE)
           own=m;
-        d=x*h;
-        if (d>y*w)
-          d=d-y*w;
-        else
-          d=y*w-d;
-        // The same shape, give or take a hundredth: 1366x768 is 16:9 too
-        if (x<=LDR_OWN_MAX_W && y<=LDR_OWN_MAX_H && d*100<=y*w && x*y>area) {
-          best=m;
-          area=x*y;
+        if (x<=LDR_OWN_MAX_W && y<=LDR_OWN_MAX_H) {
+          d=x*h;
+          if (d>y*w)
+            d=d-y*w;
+          else
+            d=y*w-d;
+          // The same shape, give or take a hundredth: 1366x768 is 16:9 too
+          if (d*100<=y*w && x*y>same_area) {
+            same=m;
+            same_area=x*y;
+          }
+          if (x*y>any_area) {
+            any=m;
+            any_area=x*y;
+          }
         }
       }
     }
+  if (own!=LDR_NO_MODE && w<=LDR_OWN_MAX_W && h<=LDR_OWN_MAX_H)
+    return own;
+  if (same!=LDR_NO_MODE)
+    return same;
   if (own!=LDR_NO_MODE) {
-    if (w<=LDR_OWN_MAX_W && h<=LDR_OWN_MAX_H)
+    d=2;
+    while (w/d>LDR_OWN_MAX_W || h/d>LDR_OWN_MAX_H)
+      d++;
+    if (w/d>=640 && h/d>=480) {
+      l->want_w=w;
+      l->want_h=h;
+      l->draw_div=d;
       return own;
-    if (best==LDR_NO_MODE) {
-      d=2;
-      while (w/d>LDR_OWN_MAX_W || h/d>LDR_OWN_MAX_H)
-        d++;
-      if (w/d>=640 && h/d>=480) {
-        l->want_w=w;
-        l->want_h=h;
-        l->draw_div=d;
-        best=own;
-      }
     }
   }
-  return best;
+  return any;
 }

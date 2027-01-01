@@ -22,6 +22,7 @@
 #define DW_MAX_W	1920	//GrSizeInit in the kernel draws at most this size
 #define DW_MAX_H	1200
 #define DW_HALF		128	//LDRm_HALF, CEfiFb.mode
+#define DW_SLOW		0.15	//Seconds for a complete picture: above this moving a window is no fun
 #define DW_W		448	//Window inside, pixels
 #define DW_H		328
 
@@ -226,6 +227,7 @@ U0 DwDraw(CTask *,CDC *dc)
 {
   I64 i,x;
   U8 *st;
+  F64 slow;
   DwBox(dc,0,0,DW_W,DW_H,TH_BUTTON);
   DwRaised(dc,4,20,DW_W-8,DW_H-58);
   DwBox(dc,8,4,72,18,TH_BUTTON);	//The one tab, joined to the page
@@ -266,7 +268,11 @@ U0 DwDraw(CTask *,CDC *dc)
     st=MStrPrint("%d by %d dots",dw_w[dw_sel],dw_h[dw_sel]);
   DwText(dc,330-DwLen(st)/2,222,TH_BUTTON_TEXT,"%s",st);
   Free(st);
-  if (dw_sel==dw_cur)
+  slow=efi_full_s;	//One complete picture, now and with the chosen size
+  if (efi_fb) slow*=ToF64(dw_w[dw_sel]*dw_h[dw_sel])/(efi_fb->width*efi_fb->height);
+  if (slow>DW_SLOW && dw_sel!=dw_cur)
+    DwText(dc,234,238,ThInk(RED,TH_BUTTON,TH_BUTTON_TEXT),"Slow: %0.1f s for a full picture",slow);
+  else if (dw_sel==dw_cur)
     DwText(dc,234,238,TH_GRAY_TEXT,"In use now");
   else if (dw_w[dw_sel]==dw_own_w && dw_h[dw_sel]==dw_own_h)
     DwText(dc,234,238,ThInk(BLUE,TH_BUTTON,TH_BUTTON_TEXT),"The screen's own. Takes a restart");
