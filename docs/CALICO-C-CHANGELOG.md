@@ -18,6 +18,7 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
   argument). `#define SCALE 1.0` is enough.
 - **`x<<32<<32`**, `x>>40>>40`, `x*0x100000000*0x100000000` and the like: a sum of 64 or more was taken modulo 64, so the first gave
   `x` and not 0.
+- **`if (b&~0xFF)`**, `if (b&m)` with a small signed `b` below 0 and a wider mask was false. The sign counts, as in `v=b&m`.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

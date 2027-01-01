@@ -110,6 +110,14 @@ def bits_test(masks, title, prefix, olds, where_=None):
                 body += [f"if ({b}&{m}) v=1;", f"if (v!={want}) return 1;", f"if (!({b}&{m})) v=3; else v=4;",
                          f"if (v!={4 if want else 3}) return 1;", "return 0;"]
                 o.fun(f"{prefix}_{t}_{where}_{what}_{name(old)}_{by}", *body)
+        for u, (pn, x, y), old, m in product(INTS if prefix == "Mask" else (), (("Mem", "noreg", "noreg"), ("RegMem", "reg", "noreg"), ("MemReg", "noreg", "reg")),
+                                             (1, -1, 0x100), (1, -1, 0x100, 0x8000, -2**31)):
+            if (x == "reg" and "64" not in t) or (y == "reg" and "64" not in u):
+                continue
+            a, b = fit(t, old), fit(u, m)
+            yes = a & b & (2**64 - 1)
+            o.fun(f"{prefix}_{t}_{u}_{pn}_{name(old)}_{name(m)}", f"{t} {x} a={lit(a)};", f"{u} {y} b={lit(b)};", "if (a&b) %s;" % ("a=a; else return 1" if yes else "return 1"),
+                  "if (!(a&b)) %s;" % ("return 1" if yes else "a=a; else return 1"), f"if ((a&b)!={lit(yes)}) return 2;", "return 0;")
         for n, (k, keep) in product((0, 7, 8, 20, 33, 63), (("C", ""), ("V", "noreg"))):  # Bt() on an array goes past its first element
             bit = f"{n}" if k == "C" else "n"
             o.fun(f"{prefix}_{t}_Array_{k}{n}", f"{t} a[64];", f"I64 {keep} n={n};", "MemSet(a,0,sizeof(a));", f"Bts(a,{bit});",

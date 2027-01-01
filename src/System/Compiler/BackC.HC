@@ -1,10 +1,23 @@
+I64 ICRawWidth(CICArg *arg)
+{//A variable in memory has its type's size. In a register and on the stack all 64 bits count.
+  if (arg->type&MDG_DISP_SIB_RIP && !(arg->type&MDF_STK))
+    return arg->type.raw_type;
+  return RT_I64;
+}
+
+Bool ICSignCounts(CICArg *arg,CICArg *other)
+{
+  I64 t=ICRawWidth(arg);
+  return t<ICRawWidth(other) && !(t&RTF_UNSIGNED);
+}
+
 U0 ICAndBranch(CIntermediateCode *tmpi,I64 rip,I64 is,U8 *buf,I64 rip2)
 {
   U64 i;
   I64 it,t1,r1,d1,r2;
   Bool short_jmp,swap,override;
   CCodeMisc *lb;
-  CICArg *arg1,*arg2;
+  CICArg *arg1,*arg2,wide1,wide2;
 
   if (tmpi->arg1.type&MDF_IMM) {
     swap=TRUE;
@@ -21,12 +34,29 @@ U0 ICAndBranch(CIntermediateCode *tmpi,I64 rip,I64 is,U8 *buf,I64 rip2)
   else
     override=FALSE;
 
-  if (arg1->type.raw_type<arg2->type.raw_type)
-    it=arg1->type.raw_type;
-  else
-    it=arg2->type.raw_type;
-
   i=arg2->disp;
+  if (!(arg2->type&MDF_IMM) || i>U32_MAX) {
+    //The sign of a small variable in memory counts against a wider value
+    if (ICSignCounts(arg1,arg2)) {
+      ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,arg1->type,arg1->reg,arg1->disp,rip2);
+      wide1.type=MDF_REG+RT_I64;
+      wide1.reg=REG_RCX;
+      wide1.disp=0;
+      arg1=&wide1;
+    } else if (ICSignCounts(arg2,arg1)) {
+      ICMov(tmpi,MDF_REG+RT_I64,REG_RDX,0,arg2->type,arg2->reg,arg2->disp,rip2);
+      wide2.type=MDF_REG+RT_I64;
+      wide2.reg=REG_RDX;
+      wide2.disp=0;
+      arg2=&wide2;
+    }
+  }
+
+  if (ICRawWidth(arg1)<ICRawWidth(arg2))
+    it=ICRawWidth(arg1);
+  else
+    it=ICRawWidth(arg2);
+
   if (arg2->type&MDF_IMM && i<=U32_MAX) {
     ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,arg1->type,arg1->reg,arg1->disp,rip2);
     if (i<=U8_MAX)
