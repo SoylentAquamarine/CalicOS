@@ -1818,7 +1818,7 @@ U0 SshcTerm(CSshC *s)
       SshcKeyDo(s,ch,sc);
       busy=TRUE;
     }
-    if (v->out_n && s->keys_n+v->out_n<=SSHC_KEYS) {
+    if (!s->clip && v->out_n && s->keys_n+v->out_n<=SSHC_KEYS) {	//Never into pasted text
       SshcKeyAdd(s,v->out,v->out_n);
       v->out_n=0;
     }
