@@ -1563,7 +1563,8 @@ public Bool SshGet(U8 *address,U8 *there,U8 *here)
 }
 
 //What the shell there does for SshPut. The new file gets a name of its own beside the old one (mktemp),
-//with the old one's permissions (cp -p; =rw: the usual ones). Only when it is whole it takes the old
+//with the old one's permissions (cp -p; =rw: the usual ones). If the old one can't be read, or there is no
+//room for another copy of it, only its mode is asked for (stat, as GNU and as BSD write it). Only when it is whole it takes the old
 //one's place, in one step (mv): there is no moment without a whole file. A link is followed first.
 //If a folder of that name was made meanwhile, mv would put the file into it: -T says no. Where mv
 //doesn't know -T (not GNU), we look just before.
@@ -1572,9 +1573,10 @@ public Bool SshGet(U8 *address,U8 *there,U8 *here)
 U8 *sshc_put="d=%s; if [ -L \"$$d\" ]; then d=$$(readlink -f \"$$d\") || exit 90; fi; "
 "if [ -e \"$$d\" ] && { [ ! -f \"$$d\" ] || [ ! -w \"$$d\" ]; }; then "
 "echo \"This can't be replaced: $$d\" >&2; exit 90; fi; "
-"p=$$(mktemp \"$$d.calicos-XXXXXX\") || exit 90; trap 'rm -f \"$$p\"' EXIT; trap 'exit 1' HUP INT TERM; "
-"if [ -e \"$$d\" ]; then cp -p \"$$d\" \"$$p\"; else chmod =rw \"$$p\"; fi || exit 90; "
-"cat >\"$$p\" && [ $$(wc -c <\"$$p\") -eq %d ] || exit 90; "
+"p=$$(mktemp \"$$d.calicos-XXXXXX\") || exit 90; trap 'rm -f \"$$p\"' EXIT; trap 'exit 1' HUP INT TERM; m=; "
+"if [ ! -e \"$$d\" ]; then chmod =rw \"$$p\"; elif ! cp -p \"$$d\" \"$$p\" 2>/dev/null; then "
+"m=$$(stat -c %%a \"$$d\" 2>/dev/null || stat -f %%Lp \"$$d\"); fi || exit 90; "
+"cat >\"$$p\" && [ $$(wc -c <\"$$p\") -eq %d ] && { [ -z \"$$m\" ] || chmod \"$$m\" \"$$p\"; } || exit 90; "
 "mv -fT \"$$p\" \"$$d\" 2>/dev/null || { [ -e \"$$p\" ] && [ ! -d \"$$d\" ] && mv -f \"$$p\" \"$$d\"; } || "
 "{ [ ! -e \"$$p\" ] || exit 90; exit 1; }";
 
