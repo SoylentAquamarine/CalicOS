@@ -61,6 +61,7 @@ public CEfiFb *efi_fb=NULL;
 public U8 *efi_fb_base=NULL,*efi_cache=NULL;
 public I64 efi_scale=1,efi_x0=0,efi_y0=0,efi_w=GR_WIDTH,efi_h=GR_HEIGHT;
 I32 efi_cx[GR_WIDTH+1],efi_ry[GR_HEIGHT+1]; //Where each drawing column and row starts on screen
+U32 *efi_line=NULL;	//One row of the screen, as it is put together
 U32 efi_pal[COLORS_NUM];
 CBGR48 efi_bgr[COLORS_NUM];
 
@@ -95,23 +96,46 @@ I64 EfiFbSame(I64 *_src,I64 *_cache,I64 n,I64 marks)
   return i;
 }
 
+U0 EfiFbPut(I64 x0,I64 x1,I64 y0,I64 y1)
+{//Columns x0 to x1-1 of efi_line to the rows y0 to y1-1 of the screen: 8 bytes at a time, from left
+//to right, a row at a time. The screen's memory is slow for each write, however small, and is never read.
+  I64 reg RSI *src,reg RDI *dst,reg R12 n,y;
+  for (y=y0;y<y1;y++) {
+    src=efi_line+x0;
+    dst=efi_fb_base+(y*efi_fb->pitch+x0)*4;
+    n=x1-x0;
+    if (n>0 && dst&4) {
+      *dst(U32 *)=*src(U32 *);
+      src(U8 *)+=4;
+      dst(U8 *)+=4;
+      n--;
+    }
+    while (n>=2) {
+      *dst++=*src++;
+      n-=2;
+    }
+    if (n>0) *dst(U32 *)=*src(U32 *);
+  }
+}
+
 U0 EfiFbRows(I64 r0,I64 r1)
 {//Rows r0 to r1-1: 8-bit gr.dc2 -> 32-bit framebuffer, enlarged to fill the screen (shape kept) and centred.
 //Each drawing pixel covers screen columns efi_cx[x]..efi_cx[x+1]-1 and rows
-//efi_ry[y]..efi_ry[y+1]-1. Only pixels that changed since the last update are written, and 8 unchanged pixels
-//are skipped with one compare (video step 5).
-  I64 x,y,i,j,c,y0,y1,x0,x1,pitch=efi_fb->pitch*4,marks;
+//efi_ry[y]..efi_ry[y+1]-1. Groups of 8 unchanged pixels are skipped with one compare (video step 5). The
+//others are put together in efi_line, as the screen wants them, and each unbroken stretch of them goes to
+//the screen in one go, from its first changed pixel to its last.
+  I64 x,y,i,k,c,x1,marks,first,last;
   U8 *src,*cache=efi_cache+r0*GR_WIDTH,*row;
-  U32 v,*p,*t,*shown;
+  U32 v,*t,*shown;
   I64 *a,*b;	//Two full-colour pixels at a time
-  Bool dirty,same;
+  Bool dirty,same,put;
   if (efi_first_frame) {
     efi_first_frame=FALSE;
     //Only clear the letterbox. The first full update replaces the picture itself.
     for (y=0;y<efi_fb->height;y++) {
-      row=efi_fb_base+y*pitch;
+      row=efi_fb_base+y*efi_fb->pitch*4;
       if (y<efi_y0 || y>=efi_y0+efi_h)
-	MemSet(row,0,pitch);
+	MemSet(row,0,efi_fb->pitch*4);
       else {
 	if (efi_x0) MemSet(row,0,efi_x0*4);
 	x=efi_x0+efi_w;
@@ -123,57 +147,67 @@ U0 EfiFbRows(I64 r0,I64 r1)
     EfiFbFlush;
   for (y=r0;y<r1;y++) {
     src=gr.dc2->body+y*gr.dc2->width_internal;
-    y0=efi_ry[y];
-    y1=efi_ry[y+1];
-    row=efi_fb_base+y0*pitch;
     dirty=gr32_dirty[y];
     gr32_dirty[y]=0;
     t=gr32+y*GR_WIDTH;
     shown=gr32_shown+y*GR_WIDTH;
     marks=0;
     if (dirty) marks=0x8080808080808080;	//TC_MARK 8 times: gr32 must be compared too
-    for (x=0;x<GR_WIDTH;x++) {
-      if (!(x&7)) {
-	i=EfiFbSame(src,cache,(GR_WIDTH-x)>>3,marks)<<3;
+    first=-1;	//No stretch open
+    last=0;
+    x=0;
+    while (x<GR_WIDTH) {	//Widths are whole letters: 8 dots
+      i=EfiFbSame(src,cache,(GR_WIDTH-x)>>3,marks)<<3;
+      if (i) {
+	if (first>=0) {
+	  EfiFbPut(efi_cx[first],efi_cx[last+1],efi_ry[y],efi_ry[y+1]);
+	  first=-1;
+	}
 	src+=i;
 	cache+=i;
 	x+=i;
-	if (x>=GR_WIDTH) break;
       }
-      same=FALSE;
-      if (dirty && !(x&7) && *src(I64 *)==*cache(I64 *)) {	//Full colour: is it the same one?
-	a=t+x;
-	b=shown+x;
-	if (*a==*b && a[1]==b[1] && a[2]==b[2] && a[3]==b[3])
-	  same=TRUE;
-      }
-      if (same) {
+      if (x<GR_WIDTH) {
+	same=FALSE;
+	if (dirty && *src(I64 *)==*cache(I64 *)) {	//Full colour: is it the same one?
+	  a=t+x;
+	  b=shown+x;
+	  if (*a==*b && a[1]==b[1] && a[2]==b[2] && a[3]==b[3])
+	    same=TRUE;
+	}
+	put=FALSE;
+	if (!same)
+	  for (k=x;k<x+8;k++) {
+	    c=src[k-x];
+	    if (c!=TC_MARK)
+	      c&=COLORS_NUM-1;
+	    if (cache[k-x]!=c || c==TC_MARK && t[k]!=shown[k]) {
+	      cache[k-x]=c;
+	      if (c==TC_MARK) shown[k]=t[k];
+	      if (first<0) first=k;
+	      last=k;
+	      put=TRUE;
+	    }
+	    if (c==TC_MARK) {
+	      v=t[k];
+	      if (!efi_fb->format)	//Red, green, blue in memory
+		v=v>>16&0xFF|v&0xFF00|(v&0xFF)<<16;
+	    } else
+	      v=efi_pal[c];
+	    x1=efi_cx[k+1];
+	    for (i=efi_cx[k];i<x1;i++)
+	      efi_line[i]=v;
+	  }
+	if (!put && first>=0) {
+	  EfiFbPut(efi_cx[first],efi_cx[last+1],efi_ry[y],efi_ry[y+1]);
+	  first=-1;
+	}
 	src+=8;
 	cache+=8;
-	x+=7;
-      } else {
-	c=*src++;
-	if (c!=TC_MARK)
-	  c&=COLORS_NUM-1;
-	if (*cache!=c || c==TC_MARK && t[x]!=shown[x]) {
-	  *cache=c;
-	  if (c==TC_MARK) {
-	    v=shown[x]=t[x];
-	    if (!efi_fb->format)	//Red, green, blue in memory
-	      v=v>>16&0xFF|v&0xFF00|(v&0xFF)<<16;
-	  } else
-	    v=efi_pal[c];
-	  x0=efi_cx[x];
-	  x1=efi_cx[x+1];
-	  for (j=y0;j<y1;j++) {
-	    p=row+(j-y0)*pitch;
-	    for (i=x0;i<x1;i++)
-	      p[i]=v;
-	  }
-	}
-	cache++;
+	x+=8;
       }
     }
+    if (first>=0) EfiFbPut(efi_cx[first],efi_cx[last+1],efi_ry[y],efi_ry[y+1]);
   }
 }
 
@@ -229,6 +263,7 @@ Bool EfiFbInit()
   efi_fb_base=MmioMap(f->fb(I64),f->pitch*f->height*4);
   if (!efi_fb_base) return FALSE;
   efi_cache=MAlloc(GR_WIDTH*GR_HEIGHT);
+  efi_line=CAlloc(f->width*sizeof(U32));
   gr32=CAlloc(GR_WIDTH*GR_HEIGHT*sizeof(U32));
   gr32_shown=CAlloc(GR_WIDTH*GR_HEIGHT*sizeof(U32));
   gr32_dirty=CAlloc(GR_HEIGHT);
