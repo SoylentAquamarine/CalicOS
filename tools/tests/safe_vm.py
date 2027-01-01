@@ -171,11 +171,13 @@ def test(image, name):
             bad.append("C: isn't listed: " + repr(got[-200:]))
         vm.say("sendkey ctrl-alt-t")
         time.sleep(4)
-        got = vm.typed('U8 *t=MStrPrint("%d,%s",Fs->r3_proc!=NULL,Fs->task_title);FileWrite("/S3.TXT",t,StrLen(t));', "S3.TXT", 30)
+        got = vm.typed('U8 *t=MStrPrint("%d,%s,%d",Fs->r3_proc!=NULL,Fs->task_title,mp_cnt);FileWrite("/S3.TXT",t,StrLen(t));', "S3.TXT", 30)
         vm.picture("terminal")
         print("    terminal:", got, flush=True)
         if not got.startswith("0,Terminal"):
             bad.append("no terminal with full rights: " + repr(got))
+        elif not got.endswith(",1"):
+            bad.append("safe mode says it uses 1 processor: " + got)
         return bad
     finally:
         vm.stop()

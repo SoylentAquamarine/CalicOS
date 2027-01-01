@@ -290,6 +290,7 @@ U0 Core0StartMP()
   I64 i,my_mp_cnt;
   CRAXRBCRCXRDX ee;
 
+  if (sys_boot_blk==3) return;	//Safe mode: one. UEFI starts the usual kernel for it, not one built for one
   CPUId(0x1,&ee);
   if (!Bt(&ee.rdx,9))
     return;
