@@ -519,8 +519,9 @@ U0 ICFAdd(CCmpCtrl *cc,CIntermediateCode *tmpi,U8 *buf,I64 rip)
   if (tmpi->arg1.type&MDF_IMM && !tmpi->arg1.disp) {
     if (dont_push_float) {
       ICCopyTemplate(cc,tmpi,CMP_TEMPLATE_FSTP,FALSE,TRUE,TRUE,CN_INST);
-      ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
-	    MDF_REG+RT_I64,REG_RAX,0,rip);
+      if (!dont_pop_float) //Else it stays in the FPU, and RAX is anything
+	ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
+	      MDF_REG+RT_I64,REG_RAX,0,rip);
     } else if (dont_pop_float) {
       ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,
 	    tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
@@ -533,8 +534,9 @@ U0 ICFAdd(CCmpCtrl *cc,CIntermediateCode *tmpi,U8 *buf,I64 rip)
   } else if (tmpi->arg2.type&MDF_IMM && !tmpi->arg2.disp) {
     if (dont_push_float) {
       ICCopyTemplate(cc,tmpi,CMP_TEMPLATE_FSTP,FALSE,TRUE,TRUE,CN_INST);
-      ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
-	    MDF_REG+RT_I64,REG_RAX,0,rip);
+      if (!dont_pop_float) //Else it stays in the FPU, and RAX is anything
+	ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
+	      MDF_REG+RT_I64,REG_RAX,0,rip);
     } else if (dont_pop_float) {
       ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,
 	    tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,rip);
@@ -555,8 +557,9 @@ U0 ICFSub(CCmpCtrl *cc,CIntermediateCode *tmpi,U8 *buf,I64 rip)
     CmpSetFloatOpPushPop(cc,tmpi,&dont_push_float,&dont_pop_float);
     if (dont_push_float) {
       ICCopyTemplate(cc,tmpi,CMP_TEMPLATE_FSTP,FALSE,TRUE,TRUE,CN_INST);
-      ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
-	    MDF_REG+RT_I64,REG_RAX,0,rip);
+      if (!dont_pop_float) //Else it stays in the FPU, and RAX is anything
+	ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
+	      MDF_REG+RT_I64,REG_RAX,0,rip);
     } else if (dont_pop_float) {
       ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,
 	    tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,rip);

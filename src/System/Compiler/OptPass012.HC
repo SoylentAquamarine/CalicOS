@@ -377,7 +377,9 @@ args.
 		  }
 	      }
 	    } else if (tmpi2->ic_code==IC_IMM_F64 && cc->pass==2) {
-	      if (tmpi2->ic_data(F64)==1.0) {
+//An int that is to become an F64 is not the same as the product or sum
+	      if (tmpi2->ic_data(F64)==1.0 &&
+		    !(tmpi1->ic_flags&ICF_RES_TO_F64)) {
 		tmpi1->ic_flags|=tmpi->ic_flags|tmpi2->ic_flags;
 		tmpi1->ic_class2=tmpi->ic_class2;
 		tmpi_push=tmpi1;
@@ -561,7 +563,7 @@ args.
 		  }
 		}
 	      } else if (tmpi1->ic_code==IC_IMM_F64) {
-		if (!tmpi1->ic_data) {
+		if (!tmpi1->ic_data && !(tmpi2->ic_flags&ICF_RES_TO_F64)) {
 		  tmpi2->ic_flags|=tmpi1->ic_flags|tmpi->ic_flags;
 		  tmpi2->ic_class2=tmpi->ic_class2;
 		  tmpi_push=tmpi2;
@@ -589,7 +591,7 @@ args.
 		  }
 		}
 	      } else if (tmpi2->ic_code==IC_IMM_F64) {
-		if (!tmpi2->ic_data) {
+		if (!tmpi2->ic_data && !(tmpi1->ic_flags&ICF_RES_TO_F64)) {
 		  tmpi1->ic_flags|=tmpi2->ic_flags|tmpi->ic_flags;
 		  tmpi1->ic_class2=tmpi->ic_class2;
 		  tmpi_push=tmpi1;
@@ -663,7 +665,7 @@ args.
 		  }
 	      } else
 		if (tmpi2->ic_code==IC_IMM_F64) {
-		  if (!tmpi2->ic_data) {
+		  if (!tmpi2->ic_data && !(tmpi1->ic_flags&ICF_RES_TO_F64)) {
 		    tmpi1->ic_flags|=tmpi2->ic_flags|tmpi->ic_flags;
 		    tmpi1->ic_class2=tmpi->ic_class2;
 		    tmpi_push=tmpi1;

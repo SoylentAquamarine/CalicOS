@@ -14,6 +14,8 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
 - **`x%=8`** and every other power of two gave a mask for a negative signed `x`: 3 for -5. Now it is -5, as `x%8` and `x%=7` always
   were. **Check your programs:** who counts on a position that wraps below 0 writes `x&=7`. For unsigned variables and values of 0
   and up nothing changes. A signed `x` that can't be negative is faster with `x&=7`.
+- **`a=i*1.0`, `i+0.0`, `i-0.0`** with integers gave 0, or the bits of the F64 (`return i*1.0;` from an I64 function, and as an integer
+  argument). `#define SCALE 1.0` is enough.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

@@ -156,7 +156,7 @@ def conv():
         for how, body in {"Assign": [f"a={x};", f"if (a!={want}) return 1;"], "Arg": [f"if (BiInt({x})!={want}) return 1;"],
                           "Float": [f"f={x};", f"if (ToI64(f*4)!={want * 4}) return 1;"], "ArgF64": [f"if (ToI64(BiF64({x})*4)!={want * 4}) return 1;"],
                           "Global": [f"bi_i={x};", f"if (bi_i!={want}) return 1;"], "GlobalF64": [f"bi_f={x};", f"if (ToI64(bi_f*4)!={want * 4}) return 1;"],
-                          "Cmp": [f"if ({x}>{want}.5) return 1;", f"if ({x}<{want}-0.5) return 1;"], "ToInt": [f"if (ToI64({x})!={want}) return 1;"],
+                          "Cmp": [f"if ({x}>({want + .5})) return 1;", f"if ({x}<({want - .5})) return 1;"], "ToInt": [f"if (ToI64({x})!={want}) return 1;"],
                           "AddEqu": ["a=1;", f"a+={x};", f"if (a!={want + 1}) return 1;"]}.items():
             o.fun(f"Conv_{n}_{how}_{w}_{name(v)}", f"I64 {keep} i={v},{keep} a=0;", "F64 f=0;", *body, "return 0;")
         o.text.append(f"I64 BiRet_{n}_{w}_{name(v)}()\n{{\n  I64 {keep} i={v};\n  return {x};\n}}\n")

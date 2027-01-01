@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run Calico C with CalicOS's own compiler in an ordinary Linux process, without a virtual machine (see host.c).
 
-    host.py IMAGE [-c COMPILER.BIN[.Z]] [-s SRC] FILE.HC...     run test programs; PASS in their C:/Temp/Test.TXT or not
+    host.py IMAGE [-c COMPILER.BIN[.Z]] [-s SRC] [-v] FILE.HC... run test programs; PASS in their C:/Temp/Test.TXT or not (-v: all output)
     host.py IMAGE [-c ...] [-s SRC] -new OUTDIR                 build SRC's compiler three times over, as newcc.sh does
 
 The kernel, and the compiler unless -c names one, come from IMAGE (a finished build). About a second for each start.
@@ -51,7 +51,7 @@ class Host:
 
 
 def main():
-    args, compiler, src, new, files = sys.argv[2:], None, TOP / "src", None, []
+    args, compiler, src, new, files, verbose = sys.argv[2:], None, TOP / "src", None, [], False
     if not args:
         sys.exit(__doc__)
     while args:
@@ -60,6 +60,8 @@ def main():
             compiler = args.pop(0)
         elif a == "-s":
             src = args.pop(0)
+        elif a == "-v":
+            verbose = True
         elif a == "-new":
             new = Path(args.pop(0))
         else:
@@ -89,7 +91,7 @@ def main():
             text = result.read_text(encoding="latin-1") if result.exists() else ""
             if code or not text.endswith("PASS\n"):
                 bad = 1
-                print(f"host: {f.stem} FAILED, exit {code}\n{text}{said[-700:] if code or not text else ''}")
+                print(f"host: {f.stem} FAILED, exit {code}\n{text}{said[-(99999 if verbose else 700):] if code or not text else ''}")
             else:
                 print(f"host: {f.stem} passed ({text.splitlines()[-2]})")
     return bad
