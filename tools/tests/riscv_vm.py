@@ -279,10 +279,18 @@ def generator(got, log, report, counts):
         why, text, m = small_machine(got(f"{name}.IMG"))
         ran |= m.seen if m else set()
         fails = [line for line in text.splitlines() if line.startswith("FAIL ")]
+        # Not for RISC-V: the "Const" cases read a small register variable as 8 bytes, b(I64). On RISC-V every
+        # local is in memory, where the other 7 bytes aren't the variable's. assign.py leaves the same cases out
+        # of AssignNoReg.HC, which is x86-64 with all variables in memory.
+        other = [f for f in fails if not re.match(r"FAIL Ag_[IU]\d+_Const_", f)]
+        apart = len(fails) - len(other)
+        count = re.search(r"(\d+) checks, (\d+) failed\n(PASS|FAILED)\n$", text)
         report(f"code generator: assignments whose result is used, {name}",
-               why == "reset" and text.endswith(f"{counts[name]} checks, 0 failed\nPASS\n"),
-               f"{counts[name]} tests; stopped by {why}; " + (text.splitlines()[-2] if text.count("\n") > 1 else "no count") +
-               "".join("\n       " + f for f in fails[:12]))
+               why == "reset" and count and int(count[1]) == counts[name] and int(count[2]) == len(fails) and not other,
+               f"{counts[name]} tests; stopped by {why}; " +
+               (f"{count[1]} checks, {len(other)} failed" if count else "no count") +
+               (f", {apart} don't apply to variables in memory (b(I64) of a small variable)" if apart else "") +
+               "".join("\n       " + f for f in other[:12]))
     unknown = llvm_refuses(ran)
     if unknown is None:
         print("--   the instructions that ran, read by LLVM: NOT TESTED, llvm-mc isn't installed")
