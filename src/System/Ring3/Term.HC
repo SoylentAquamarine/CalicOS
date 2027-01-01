@@ -66,7 +66,7 @@ Bool R3TermOpen(U8 *line)
     for (s=code;Bt(char_bmp_white_space,*s);s++);
     for (;R3Letter(*s) && i<15;s++) first[i++]=*s;
     first[i]=0;
-    if (d[-1]==',' || d[-1]=='=') res=TRUE;
+    if (StrOcc(",=+-*/|&^<>%",d[-1]) && StrCmp(d-2,"++") && StrCmp(d-2,"--")) res=TRUE;	//1+
     else if (d[-1]==')') {
       if (LstMatch(first,"if\0for\0while\0switch\0",LMF_EXACT)>=0) res=TRUE;
       else if (i && (*s==CH_SPACE || *s=='*') && LstMatch(first,"return\0goto\0do\0else\0throw\0",LMF_EXACT)<0) {
@@ -289,7 +289,10 @@ U0 R3TermDel(CR3Win *w,U8 *name,Bool tree,Bool good)
       may=FALSE;
     }
     if (tree) list=R3TermTree(path);
-    else list=FilesFind(path,FUF_Z_OR_NOT_Z|FUF_JUST_FILES);
+    else {
+      list=CAlloc(sizeof(CDirEntry));	//A list of one. With its .Z, if it has one
+      if (!FileFind(path,list,FUF_Z_OR_NOT_Z|FUF_JUST_FILES)) may=FALSE;
+    }
   }
   if (may) {
     n=R3TreeCount(list);

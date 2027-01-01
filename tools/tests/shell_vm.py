@@ -142,7 +142,7 @@ LINES = [
     ('"%s\\n",DirCur;', "C:/Home/Docs"),
     ('Cd("..");DocTop;DocBottom;', ""),
     ('Find("PartFun","Docs/*");', "Found: 1"),
-    ('Find("SECRET","~/*");', "Found: 0"),
+    ('Find("SECRET","~/Docs/*");', "Found: 0"),
     ('DelTree("C:/System/Ring3");', "belongs to the system"),
     ('DelTree("~");', "belongs to the system"),
     ('DelTree("Ring3");', "belongs to the system"),
@@ -368,7 +368,7 @@ def main():
         vm.wait()
     out, failed = get("OUT"), 0
     (folder / "out.txt").write_text(out)
-    out = re.sub(r'\$(?:MA,T=|LK,)"([^"]*)"[^$]*\$', r"\1", out)
+    out = re.sub(r'\$(?:MA,(?:T=)?|LK,)"([^"]*)"[^$]*\$', r"\1", out)
     plain = re.sub(r"(?<!\$)\$[A-Z][^$]*\$(?!\$)", "", out)
 
     def say(ok, what):

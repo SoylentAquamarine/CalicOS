@@ -94,7 +94,7 @@ class Front:
         num, r3, attr, prompt, self.title = head.split("|", 4)
         self.num, self.r3, self.attr, self.prompt = int(num), r3 == "1", int(attr), prompt == "1"
         self.raw = body
-        text = re.sub(r'\$(?:MA,T=|LK,|TX,|TX\+CX,)"([^"]*)"(?:[^$"]|"[^"]*")*\$', r"\1", body)
+        text = re.sub(r'\$(?:MA,(?:T=)?|LK,|TX,|TX\+CX,)"([^"]*)"(?:[^$"]|"[^"]*")*\$', r"\1", body)
         self.text = re.sub(r"(?<!\$)\$[A-Z][^$]*\$(?!\$)", "", text)
         self.asks = "with full rights, without walls" in self.text
 
