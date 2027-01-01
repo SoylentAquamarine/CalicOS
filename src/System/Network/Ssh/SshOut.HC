@@ -1349,7 +1349,7 @@ U0 SshcRequest(CSshC *s,CSshR *r)
     return;
   }
   if (n==11 && !MemCmp(type,"exit-status",11)) {
-    s->exit=RdU32(r)&0xFF;
+    s->exit=RdU32(r);		//Windows has codes of 32 bits
     if (r->bad) SshcBad(s,"a request that is damaged");
   } else if (n==11 && !MemCmp(type,"exit-signal",11)) {
     d=RdStr(r,&m);
@@ -1872,6 +1872,10 @@ public I64 Ssh(U8 *address,Bool whole=FALSE)
   if (pushed) {
     Fs->draw_it=NULL;		//Before the picture goes
     SettingsPop(,TSF_SAME_SONG);
+  }
+  if (!*s->why) {		//Nobody could see it on the other screen
+    if (*s->sig) "The program there was ended by the signal %s.\n",s->sig;
+    else if (s->exit>0) "The program there ended with the code %d.\n",s->exit;
   }
   "Connection to %s closed.\n",s->name;
   if (*s->why) s->exit=-1;
