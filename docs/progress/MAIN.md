@@ -26,9 +26,10 @@
 
 ## Log
 
-**1 Jan, 16:55. Two serious finds by the test worker, within an hour of build 9 going on: the MacBook couldn't read its disk any more (110), and a ring 3 program restarted the HP (111).**
+**1 Jan, 16:55. Two serious finds by the test worker, within an hour of build 9 going on: the MacBook couldn't read its disk any more (110), and the HP restarted during a ring 3 test (111).**
 - *MacBook:* its disk is healthy. Very likely one wrong value of the clock, at the moment its counter overflows, ended our wait for the disk. Then build 9 closed the disk, and a fault kept even reading from working. All of it is being repaired
-- *HP:* it restarted within a second while random lines ran in ring 3. Being repeated in a virtual machine
+- *HP:* it restarted within a second or two while random lines ran in ring 3. Either the program caused a fault in the system and our own test worker restarted it, or the power was gone for a moment. Open
+- *110 is shown on build 9 in a virtual machine,* with a wrong clock value as on the MacBook, and without any help on a computer that has no HPET. The repair is built and being tested
 - All test jobs on both are stopped. 110 comes before everything else now
 - *The laptop* has its partition for CalicOS, beside Linux. File system checked before and after, Linux is still the normal start. CalicOS hasn't been started on it yet
 
