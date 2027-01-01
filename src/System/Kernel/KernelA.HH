@@ -4074,7 +4074,7 @@ public class CInsReg
 #define R3S_PART	0x100E	//(what,name,CR3File *): more sources, from folders that "#needs parts" names. Ring3/Parts.HC
 #define R3P_LIST	0	//Their names in a folder, without .HC, one a line; to buf, size bytes
 #define R3P_LOAD	1	//Compile one and put it behind the program: where its statements start, 0 if it's no use
-#define R3P_FUN		2	//Where a function or variable of the last one is, or 0
+#define R3P_FUN		2	//Where a function of the last one is, or 0
 #define R3_PARTS_MAX	64	//In one run
 #define R3S_SOUND	0x100F	//(what,a,b): its one sound stream. Ring3/Stream.HC
 #define R3_ENODEV	-19	//No sound card

@@ -246,6 +246,7 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
 	    w->loaded++;
 	    w->part=base;
 	    w->part_end=p->img_next;
+	    w->part_names=Fs->cmp_names;
 	  } else
 	    "$$RED$$There is no room for %Q, or nothing in it.$$FG$$\n",file;
 	}
@@ -275,7 +276,7 @@ I64 R3Part(CR3Proc *p,I64 what,I64 name,I64 user)
     case R3P_LOAD: return R3PartLoad(p,name);
     case R3P_FUN:	//Only from the last one: an older one may have the same names
       if (!(st=R3Copy(p,name,64))) return R3_EFAULT;
-      if (w->part && (ex=HashFind(st,p->syms,HTT_EXPORT_SYS_SYM)) && w->part<=ex->val<w->part_end) res=ex->val;
+      if (w->part && HashSingleTableFind(st,w->part_names,HTT_FUN) && (ex=HashFind(st,p->syms,HTT_EXPORT_SYS_SYM)) && w->part<=ex->val<w->part_end) res=ex->val;
       Free(st);
       return res;
   }
