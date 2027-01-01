@@ -12,7 +12,7 @@
 
 **Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +25,16 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 12:27. In main: eight repairs in the kernel (known problem 101).**
+- *What they do:* Ctrl-Alt-C and Ctrl-Alt-X can no longer lock a disk, freeze the system or leave lost space. A file that is being saved is finished first. Starting a program without enough memory gives an error and no longer stops the system
+- *New:* Ctrl-Alt-C during a save waits as long as the save takes, also when pressed twice. Ctrl-Alt-X still ends such a task after 5 seconds
+- *Tests:* each fault shown before and gone after. Six tests on the build with the new compiler, seven before that
+- *Found on the way, being repaired:* safe mode (3 in the start-up menu) stops without finding a drive in the QEMU test, on today's main too
+- *New driver for the screen:* measured on the HP, a full picture takes 1.0 ms instead of 124, every dot right. Not in main yet
+- *Finished on branches, in their last tests:* names from strangers can't run anything, and the walled command line as the usual one. RISC-V: the code generator does whole functions, 415 of 415 lines of the language test right in our small simulator. Paused there until build 9 is done
+- *Steve's laptop* (ASUS) ran some tests today, inside WSL only. It is a personal computer and stays as it is
+- *Steve's note 58:* TLS waits for 0.2, routine work goes to cheaper models, the main work keeps enough quota for itself
 
 **1 Jan, 11:45. In main: the compiler's repairs (Calico C 0.15, known problem 100). And drawing on the HP can be 40 times faster.**
 - *Compiler:* a review found 13 faults that gave wrong results without a word, all from TempleOS, and random programs found 3 more. 15 are repaired, one gives a warning now. No place in CalicOS itself was hit. What changes for programmers: [CALICO-C-CHANGELOG.md](../CALICO-C-CHANGELOG.md)
