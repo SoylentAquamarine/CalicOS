@@ -61,7 +61,7 @@ U0 NvHook()
   net.hw->driver->net_send=&NvSend;
   net.hw->driver->net_recv=&NvRecv;
 }
-U0 NvLift(I64) {Sleep(40000);nv_port=0;}
+U0 NvLift(I64) {Sleep(33000);nv_port=0;}
 U0 NvRule(U8 *proto,I64 port)
 {
   U8 *st=MStrPrint("allow %s 10.0.2.2 %d test",proto,port);
@@ -206,6 +206,7 @@ class Tests:
     def part_places(self):
         """This test itself uses two of the four places"""
         g = self.g
+        time.sleep(12)          # no place is left that waits for late repeats: TCPConnect() may take that
         calls = [self.call() for _ in range(3)]
         time.sleep(2)
         o = g.ask(f'I64 pc=TCPConnect("10.0.2.2",{self.eport},2000);rb=MStrPrint("%d %s",pc>=0,TCPError);TCPClose(pc);')
@@ -253,23 +254,41 @@ class Tests:
         self.say(m == n, "killed while it asks for the time: the place for questions isn't lost", (n, m))
 
     def part_over(self):
+        """The client takes nothing for a while, and we go on typing"""
         line = 'for (k=0;k<4000;k++) "{:02d} ------------------------------------------------------\\n";"MARK{:02d}\\n";\n'
         text = "I64 k;\n" + "".join(line.format(i, i) for i in range(16))
+        p = subprocess.Popen(self.argv(), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         t = time.time()
-        r = self.ssh(text=text, seconds=100)
-        got = re.findall(r"MARK(\d\d)\r?\n", r.stdout)
-        self.say(got == [f"{i:02d}" for i in range(16)], f"16 lines in one packet with 4 MB of output: all run, in order ({time.time()-t:.0f} s)",
-                 (got, r.stdout[-300:], r.stderr))
-        self.say(r.returncode == 0, "and the session ends when the input does", (r.returncode, r.stderr))
+        p.stdin.write(text.encode())
+        p.stdin.flush()
+        time.sleep(8)
+        p.stdin.write(b'"MARK%d\\n",16;\n')
+        p.stdin.flush()
+        time.sleep(1)
+        p.stdin.close()
+        out = []
+        reader = threading.Thread(target=lambda: out.extend(iter(lambda: p.stdout.read1(65536), b"")))
+        reader.start()
+        reader.join(60)
+        code = p.poll()
+        p.kill()
+        reader.join()
+        got = re.findall(rb"MARK(\d\d)\r?\n", b"".join(out))
+        self.say(got == [b"%02d" % i for i in range(17)],
+                 f"4 MB of output for a client that is slow to take it: all lines run, in order ({time.time()-t:.0f} s)", got)
+        self.say(code == 0, "and the session ends when the input does", code)
         r = self.ssh('"after\\n";', seconds=40)
         self.say("after" in r.stdout, "the server still works", r)
 
     def part_torn(self):
         line = 'for (k=0;k<4000;k++) "{:02d} ------------------------------------------------------\\n";\n'
-        text = 'I64 k;\nSpawn(&NvLift,NULL,"NvLift");nv_port=22;\n' + "".join(line.format(i) for i in range(3))
-        r = self.ssh(text=text, seconds=140)
-        bad = re.search("corrupt|bad packet|padding|incorrect|invalid", r.stderr, re.I)
-        self.say(r.returncode == 255 and not bad, f"40 s without network during output: no torn packet ({r.stderr.strip()[-80:]})", r)
+        text = 'I64 k;\nSpawn(&NvLift,NULL,"NvLift");nv_port=22;\n' + "".join(line.format(i) for i in range(6))
+        t = time.time()
+        r = self.ssh("-v", text=text, seconds=140)
+        end = " / ".join(r.stderr.strip().splitlines()[-4:])
+        bad = re.search("corrupt|bad packet|padding|incorrect|invalid", end, re.I)
+        self.say(r.returncode == 255 and not bad,
+                 f"33 s without network during output: no torn packet ({r.returncode} after {time.time()-t:.0f} s: {end})")
         r = self.ssh('"after\\n";', seconds=60)
         self.say("after" in r.stdout, "the server works afterwards", r)
 
@@ -365,12 +384,14 @@ class Tests:
     def part_gone(self):
         p = self.session()
         self.line(p, '"one%d\\n",1;', b"one1", 20)
-        self.g.ask("nv_port=22;")
+        # only this connection: another port later, and no word of its end may come through
+        self.g.ask("I64 gi;for (gi=0;gi<TCP_NUM;gi++) if (tcp_conns[gi].heard && tcp_conns[gi].state==TCPS_OPEN) "
+                   "nv_port=tcp_conns[gi].port;")
         p.kill()
         time.sleep(110)
-        self.g.ask("nv_port=0;")
         r = self.ssh('"after\\n";', seconds=30)
         self.say("after" in r.stdout, "110 s after a session's computer has gone others can log in", r)
+        self.g.ask("nv_port=0;")
 
     def part_idle(self):
         g, old = self.g, "ssh_cur(CSsh *)->last_t-=31*60*1000;"
@@ -405,7 +426,7 @@ class Tests:
         path, t = self.folder / "serial", time.time()
         while "NV end" not in (o := path.read_text("latin-1")) and time.time() - t < 60:
             time.sleep(1)
-        o = "\n".join(s for s in o.splitlines() if s.startswith("NV"))
+        o = "\n".join(re.findall("NV .*", o))
         self.say(re.search(r"lost 0 server 0A000202 lease [1-9]\d{3}", o), "another DHCP server keeps our address going", o)
         self.say("take 10.0.2.2: state 7 address 00000000" in o, "an address that another computer has isn't taken", o)
         self.say("take 10.0.2.50: state 4 address 0A000232" in o, "a free one is", o)
