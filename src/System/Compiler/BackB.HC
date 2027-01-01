@@ -235,7 +235,8 @@ U0 ICBitOps(CIntermediateCode *tmpi,CICArg *arg1,CICArg *arg2,
     ICZero(tmpi,REG_RAX);
   if (tmpi->ic_flags&ICF_LOCK && op!=0xA30F)
     ICU8(tmpi,OC_LOCK_PREFIX);
-  if (arg1->type&MDF_IMM && arg1->disp<32)
+  if (arg1->type&MDF_IMM && arg1->disp<32 &&
+	(!(t2&MDF_REG) || op==0xA30F)) //32 bits would clear a reg's upper half. BT only reads.
     t2=t2&MDG_MASK+RT_U32;
   i=ICModr1(r1,t2,r2,d2);
   ICRex(tmpi,i.u8[1]);
