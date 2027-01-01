@@ -34,7 +34,10 @@ if (!ins_reg.registered)
 WallPaperInit;
 
 if (DrvIsWritable)
-  DirMk("/Temp"); //Good to have a Tmp
+  try
+    DirMk("/Temp"); //Good to have a Tmp
+  catch
+    Fs->catch_except=TRUE;	//The disk can't be written. Start without
 
 Option(OPTf_WARN_PAREN,OFF);
 Option(OPTf_WARN_DUP_TYPES,OFF);
