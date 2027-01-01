@@ -26,6 +26,43 @@ U0 BlkPoolInit(CBlkPool *bp,I64 pags)
   BlkPoolAdd(bp,m,num);
 }
 
+//Two places for the record of a crash (Kernel/Log.HC), below 2 GB and above 4 GB. No pool gets them: a pool is cleared at
+//each start, before anybody could look for a record. They follow from the firmware's list alone, so each start on the
+//same computer, also of the other system, finds them at the same address. 0: there is none.
+#define MEM_CRASH_RANGE	0x4000000	//Only in a usable range of 64 MB or more
+I64 mem_crash_places[2]={0,0},mem_crash_ranges[2]={0,0};
+
+U0 MemCrashLook(I64 lo,I64 hi)
+{//In the largest range, a quarter from its beginning: firmware and loader mostly take memory from the ends.
+//A multiple of 16 MB, as the list isn't always the same to the last page
+  I64 k=0,n=hi-lo;
+  if (lo>=0x100000000) k=1;
+  if (n>=MEM_CRASH_RANGE && n>mem_crash_ranges[k]) {
+    mem_crash_ranges[k]=n;
+    mem_crash_places[k]=(lo+n>>2+0xFFFFFF)&~0xFFFFFF;
+  }
+}
+
+U0 BlkPoolAddRange(CBlkPool *bp,I64 lo,I64 hi)
+{//All of it is free. Without a pool: only look for the places
+  I64 i,at;
+  if (!bp) {
+    MemCrashLook(lo,hi);
+    return;
+  }
+  for (i=0;i<2;i++) {
+    at=mem_crash_places[i];
+    if (at && lo<at+LOG_CRASH_SIZE && at<hi) {
+      if (lo<=at && at+LOG_CRASH_SIZE<=hi) {
+	if (lo<at) BlkPoolAdd(bp,lo,(at-lo)>>MEM_PAG_BITS);
+	lo=at+LOG_CRASH_SIZE;
+      } else
+	mem_crash_places[i]=0;	//Cut in two by the end of what is used (safe mode)
+    }
+  }
+  if (lo<hi) BlkPoolAdd(bp,lo,(hi-lo)>>MEM_PAG_BITS);
+}
+
 U0 BlkPoolAddFree(CBlkPool *bp,CMemE820 *m20,I64 n,I64 lo,I64 hi,I64 j=0)
 {//Add lo to hi of usable range n to a pool, without what another range has: a reserved one anywhere, or a
 //usable one before n. Some firmware lists the same memory twice.
@@ -43,7 +80,7 @@ U0 BlkPoolAddFree(CBlkPool *bp,CMemE820 *m20,I64 n,I64 lo,I64 hi,I64 j=0)
   lo=(lo+MEM_PAG_SIZE-1)&~(MEM_PAG_SIZE-1);
   hi&=~(MEM_PAG_SIZE-1);
   if (lo<hi)
-    BlkPoolAdd(bp,lo,(hi-lo)>>MEM_PAG_BITS);
+    BlkPoolAddRange(bp,lo,hi);
 }
 
 I64 MemMapIs(I64 lo,I64 hi)
@@ -137,6 +174,16 @@ U0 BlkPoolsInit()
   } else if (total>max)
     total=max;
   code_heap_limit=total;
+
+  for (i=0;m20[i].type;i++)
+    if (m20[i].type==1) {
+      lo=MaxI64(m20[i].base,SYS_16MEG_AREA_LIMIT);
+      hi=MinI64(m20[i].base+m20[i].len,0x80000000);
+      if (lo<hi) BlkPoolAddFree(NULL,m20,i,lo,hi);
+      lo=MaxI64(m20[i].base,0x100000000);
+      hi=MinI64(m20[i].base+m20[i].len,mem_physical_space(I64));
+      if (lo<hi) BlkPoolAddFree(NULL,m20,i,lo,hi);
+    }
 
   mem_heap_limit=code_heap_limit-1;
   if (!m20->type)

@@ -636,10 +636,17 @@ CLogCrash *log_crash_old=NULL;	//What the start before this one left, for LogFil
 I64 log_crash_found=0;		//1: a good one. 2: one that is damaged
 I64 log_crashing=0,log_crash_us=0,
 	log_crash_num=0;	//The line of the crash that is in the record. -1: it has none. 0: no crash
-//Two places with the same in them. LogInit asks for the first when nothing else runs yet, so the same kernel
-//on the same computer gets the same one at each start. It is near the end of memory, and UEFI firmware
-//may use that for itself at a restart. The second is below 1 MB, and an old BIOS may clear that
-CLogCrash *log_crash_at=NULL,*log_crash_low=NULL;
+/*Up to three places with the same in them, the best one first. LogInit finds them when nothing else runs yet. Two are kept
+out of the pools for this (MemCrashLook in Mem/BlkPool.HC). Without those, the first is ordinary memory: then a
+start may have cleared it before anybody looks. The third is below 1 MB, and an old BIOS may clear that.*/
+#define LOG_PLACES	3
+CLogCrash *log_crash_at=NULL,	//The record is made here, then copied to the others
+	*log_crash_place[LOG_PLACES]={NULL,NULL,NULL};
+I64 log_crash_turn=0,	//While a record is written: LOG_MAKING, or the place that gets its copy
+	log_crash_cpu=0,
+	log_crash_rip=0,log_crash_what=0;	//Of the crash itself. Writing the record may crash as well
+Bool log_crash_again=FALSE;
+#define LOG_MAKING	-1
 CLogRec *log_crash_last;
 
 I64 LogSum(CLogCrash *h)
@@ -698,16 +705,32 @@ CLogCrash *LogLow()
   return res;
 }
 
+U0 LogCrashCopy()
+{//To the places from log_crash_turn on. It is in memory itself after each, so a later one can't spoil it
+  CLogCrash *h;
+  while (0<=log_crash_turn<LOG_PLACES) {
+    h=log_crash_place[log_crash_turn];
+    if (h && h!=log_crash_at) {
+      MemCpy(h,log_crash_at,log_crash_at->size);
+      WBINVD
+    }
+    log_crash_turn++;
+  }
+  log_crash_turn=0;
+}
+
 U0 LogCrashOut()
-{//The copy, then both out of the processor's own memory
-  if (log_crash_low) MemCpy(log_crash_low,log_crash_at,log_crash_at->size);
+{
   WBINVD
+  log_crash_turn=0;
+  LogCrashCopy;
 }
 
 U0 LogCrashClear()
 {
-  if (log_crash_at) log_crash_at->mark=0;
-  if (log_crash_low) log_crash_low->mark=0;
+  I64 i;
+  for (i=0;i<LOG_PLACES;i++)
+    if (log_crash_place[i]) log_crash_place[i]->mark=0;
   WBINVD
 }
 
@@ -718,7 +741,13 @@ U0 LogPutCrash(U8 *fmt,...)
   LogPutTxt(LP_CRASH,LL_ERROR,Fs->task_name,text,n,&log_crash_num);
 }
 
-U0 LogCrash(I64 num)
+U0 LogCrashLine(I64 num)
+{//Also as a line like all others: from the debugger the system can go on
+  if (num==I_DBG) LogPutCrash("The system stopped: %s %c",dbg.msg,Fs->except_ch);
+  else LogPutCrash("Crash: fault %d at %X, processor %d",num,log_crash_rip,Gs->num);
+}
+
+U0 LogCrashMake(I64 num)
 {//The system stops here, or the debugger opens. Disks can't be trusted now, so nothing is written to one:
 //what happened and the last lines go to a place in memory that is kept for this. The next start looks there. No lock
 //is waited for, and no memory asked for. num: the fault, or I_DBG for Panic.
@@ -730,12 +759,12 @@ U0 LogCrash(I64 num)
   Bool ok,skip;
   I64 i,n,num2,at,us,first,steps,size=sizeof(CLogCrash),
 	last[LOG_CRASH_LINES];	//Where: at*LOG_RINGS+ring+1, 0: not found
-  if (LBts(&log_crashing,0)) return;	//A crash in here
   us=cnts.jiffies*(1000000/JIFFY_FREQ);
   if (cnts.HPET_freq) us=LogTime;	//Without it, reading the time takes a lock
   if (h && (!log_crash_us || us-log_crash_us>2000000)) {//Else: the first processor tells of the
     log_crash_us=us;						//same crash on another
     log_crash_num=-1;
+    log_crash_turn=LOG_MAKING;
     h->mark=0;
     MemSet(last,0,sizeof(I64)*LOG_CRASH_LINES);
     first=log_num-LOG_CRASH_LINES+1;
@@ -777,11 +806,50 @@ U0 LogCrash(I64 num)
     h->clock_us=log_clock_us;
     h->mark=LOG_CRASH_MARK;
     if (num==I_DBG) LogCrashSay("The system stopped: %s %c",dbg.msg,Fs->except_ch);
-    else LogCrashSay("Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
+    else LogCrashSay("Crash: fault %d at %X, processor %d",num,log_crash_rip,Gs->num);
     LogCrashOut;
-    //Also as a line like all others: from the debugger the system can go on
-    if (num==I_DBG) LogPutCrash("The system stopped: %s %c",dbg.msg,Fs->except_ch);
-    else LogPutCrash("Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
+    LogCrashLine(num);
+  }
+}
+
+Bool LogCrashNext()
+{//Writing to a place crashed. That one is left out from now on. FALSE: it was the last, or it wasn't that
+  I64 i;
+  if (log_crash_turn==LOG_MAKING) {
+    log_crash_turn=0;
+    for (i=0;i<LOG_PLACES;i++)
+      if (log_crash_place[i]==log_crash_at) log_crash_place[i]=NULL;
+    log_crash_at=NULL;
+    for (i=LOG_PLACES-1;i>=0;i--)
+      if (log_crash_place[i]) log_crash_at=log_crash_place[i];
+    return log_crash_at!=NULL;
+  }
+  if (!(0<log_crash_turn<LOG_PLACES)) return FALSE;
+  log_crash_place[log_crash_turn++]=NULL;
+  return TRUE;
+}
+
+U0 LogCrash(I64 num)
+{
+  Bool making;
+  if (!LBts(&log_crashing,0)) {
+    log_crash_cpu=Gs->num;
+    log_crash_rip=Fs->rip;
+    log_crash_what=num;
+    log_crash_again=FALSE;
+    LogCrashMake(num);
+  } else {//A crash in here. Each time there is one place less
+    if (Gs->num!=log_crash_cpu) return;
+    making=log_crash_turn==LOG_MAKING;
+    if (!LogCrashNext) return;
+    log_crash_again=TRUE;
+    if (making) {
+      log_crash_us=0;
+      LogCrashMake(log_crash_what);
+    } else {
+      LogCrashCopy;
+      LogCrashLine(log_crash_what);
+    }
   }
   LBtr(&log_crashing,0);
 }
@@ -796,7 +864,8 @@ U0 LogCrashNames(I64 num)
   for (i=0;i<6;i++)
     if (num==I_DBG && Fs->except_ch) a[i]=Fs->except_callers[i];	//Of the exception nobody caught
     else a[i]=TaskCaller(Fs,i,TRUE);
-  LogCrashSay("in %p, called from %p, %p, %p, %p, %p",a[0],a[1],a[2],a[3],a[4],a[5]);
+  if (log_crash_again) LogCrashSay("in %p. Who called it is lost: a place for this record crashed too",log_crash_rip);
+  else LogCrashSay("in %p, called from %p, %p, %p, %p, %p",a[0],a[1],a[2],a[3],a[4],a[5]);
   LogCrashOut;
   LBtr(&log_crashing,0);
 }
@@ -813,22 +882,36 @@ Bool LogCrashOk(CLogCrash *h)
   return TRUE;
 }
 
-U0 LogCrashLook1(CLogCrash *h)
-{
-  if (log_crash_found==1 || !h || h->mark!=LOG_CRASH_MARK) return;
-  if (LogCrashOk(h)) {
-    log_crash_old=AMAlloc(h->size);
-    MemCpy(log_crash_old,h,h->size);
-    log_crash_found=1;
-  } else
-    log_crash_found=2;
+I64 LogCrashWhen(CLogCrash *h)
+{//The time of its last line, in that start
+  CLogRec *rec;
+  I64 at,res=0;
+  for (at=sizeof(CLogCrash);at<h->size;at+=rec->size) {
+    rec=h(U8 *)+at;
+    res=rec->us;
+  }
+  return res;
 }
 
 U0 LogCrashLook()
-{//At the start: did the one before leave a record?
-  log_crash_low=LogLow;
-  LogCrashLook1(log_crash_at);
-  LogCrashLook1(log_crash_low);
+{//At the start: did the one before leave a record? The newest good one counts. Afterwards all places are empty
+  CLogCrash *h,*best=NULL;
+  I64 i;
+  Bool bad=FALSE;
+  for (i=0;i<LOG_PLACES;i++) {
+    h=log_crash_place[i];
+    if (h && h->mark==LOG_CRASH_MARK) {
+      if (!LogCrashOk(h)) bad=TRUE;
+      else if (!best) best=h;
+      else if (h->clock>best->clock || h->clock==best->clock && LogCrashWhen(h)>LogCrashWhen(best)) best=h;
+    }
+  }
+  if (best) {
+    log_crash_old=AMAlloc(best->size);
+    MemCpy(log_crash_old,best,best->size);
+    log_crash_found=1;
+  } else if (bad)
+    log_crash_found=2;
   LogCrashClear;
 }
 
@@ -839,7 +922,11 @@ U0 LogInit()
   I64 at;
   CLogRec *rec;
   try {
-    log_crash_at=MAlloc(LOG_CRASH_SIZE);	//Not cleared: see above
+    log_crash_at=mem_crash_places[0];	//Not cleared, see above
+    if (!log_crash_at) log_crash_at=MAlloc(LOG_CRASH_SIZE);
+    log_crash_place[0]=log_crash_at;
+    log_crash_place[1]=mem_crash_places[1];
+    log_crash_place[2]=LogLow;
     LogCrashLook;
     m=CAlloc(LOG_FIRST_SIZE+LOG_NEW_SIZE+LOG_PROG_SIZE);
   } catch
