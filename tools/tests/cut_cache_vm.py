@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Are files safe when a disk loses its memory? python3 -B tools/tests/cut_cache_vm.py build/calicos-REV.raw [sata] [nvme] [ide] [usb]
+"""Are files safe when a disk loses its memory? python3 -B tools/tests/cut_cache_vm.py build/calicos-REV.raw [sata] [nvme] [ide] [usb] [scsi] [virtio] [lsi] [sd]
 
 A disk says "written" when the data is only in its own memory. After a flush order it is on the disk for good; in a
 power cut all of the rest can be lost, or any part of it, in any order. CalicOS makes, replaces, copies, moves,
@@ -96,6 +96,9 @@ FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
 WAIT = """I64 sq_i;
 for (sq_i=0;sq_i<600 && !(desktop_drawn && HashFind("SqlLoad",Fs->hash_table,HTG_ALL));sq_i++) Sleep(100);
 """
+OTHERS = {"scsi": ["-device", "virtio-scsi-pci", "-device", "scsi-hd,drive=pcdisk"],
+          "virtio": ["-device", "virtio-blk-pci,drive=pcdisk"], "lsi": ["-device", "mptsas1068", "-device", "scsi-hd,drive=pcdisk"],
+          "sd": ["-device", "sdhci-pci", "-device", "sd-card,drive=pcdisk"]}
 IDE_ON = """PCIWriteU16(0,1,1,4,PCIReadU16(0,1,1,4)|5);
   PCIWriteU16(0,1,1,0x40,0x8000);
   PCIWriteU16(0,1,1,0x42,0x8000);
@@ -658,8 +661,10 @@ def judge(base, log, marks, case, seed, flushes=True):
                     waiting.append((e.sector, f.read(e.blocks*512)))
                     if fill and e.sector <= fill[1] and e.sector + e.blocks > fill[0]:
                         bad.setdefault("Fill.BIN: written into", [0, f"write {n}"])[0] += 1
-                if e.flags & pc.FUA:
-                    raise ValueError("this test doesn't know writes with FUA")
+                if e.flags & pc.FUA and flushes:    # This write is down for good at once
+                    if len(waiting) != 1:
+                        raise ValueError("this test doesn't know such a write behind others that wait")
+                    d[e.sector*512:(e.sector + e.blocks)*512] = waiting.pop()[1]
                 if e.flags & pc.DISCARD:
                     raise ValueError("this test doesn't know discards")
                 if e.flags & pc.FLUSH and (flushes or n <= marks[0]):
@@ -730,7 +735,9 @@ def record(image, folder, bus, case, mdts=None):
         (folder / "case.pkl").write_bytes(pickle.dumps((case.a, case.b)))
     else:
         make_disk(extra)
-    args = pc.qemu_args(extra, folder / "top.qcow2", log, "sata" if bus == "ide" else bus)
+    args = pc.qemu_args(extra, folder / "top.qcow2", log, bus if bus in pc.DEVICES else "sata")
+    if bus in OTHERS:
+        args[-2:] = OTHERS[bus]
     if mdts is not None:
         args = [a + f",mdts={mdts}" if a.startswith("nvme,") else a for a in args]
     if own:
@@ -811,8 +818,8 @@ def main():
                 case.a, case.b = pickle.loads((folder / "case.pkl").read_bytes())
             base, log = (folder / files).read_bytes(), folder / "writes.log"
             entries = pc.read_log(log, len(base))[marks[0]:]
-            flushes = sum(bool(e.flags & pc.FLUSH) for e in entries)
-            print(f"     {sum(bool(e.write) for e in entries)} writes, {flushes} flushes")
+            flushes, fua = (sum(bool(e.flags & x) for e in entries) for x in (pc.FLUSH, pc.FUA))
+            print(f"     {sum(bool(e.write) for e in entries)} writes, {flushes} flushes" + (f", {fua} writes for good at once" if fua else ""))
             for seed in range(a.seed, a.seed + a.seeds):
                 t = time.time()
                 cuts, disks, bad, soft, most = judge(base, log, marks, case, seed)
@@ -825,7 +832,7 @@ def main():
                 print("     harmless: " + (", ".join(f"{n} x {h}" for h, n in soft.items()) or "nothing") + f" ({time.time()-t:.0f} s)")
                 if a.update:
                     say(case.saw == {"A", "B"}, f"the record asked for {' and '.join(sorted(case.saw))}")
-            if flushes:
+            if flushes + fua:
                 t = time.time()
                 cuts, disks, bad, _, _ = judge(base, log, marks, case, a.seed, False)
                 hurt = bad.pop("", [0])[0]

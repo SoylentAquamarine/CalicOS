@@ -159,6 +159,7 @@ public U8 disk_why[80]="";	//Why DiskOffline said no, for people
 Bool DiskSync2(CBlkDev *bd,Bool eject)
 {
   U8 cmd[16];
+  Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
   Bool ok=FALSE;
   switch (bd->type) {
     case BDT_NVME:
@@ -176,7 +177,11 @@ Bool DiskSync2(CBlkDev *bd,Bool eject)
       }
       if (bd->RAM_dsk==&NVKXfer)
         return NVKCmd(1,0,1,NULL,0);
-      if (!DiskAhci(bd)) return FALSE;
+      if (!DiskAhci(bd)) {//SCSI, virtio, SD cards: their drivers say that they flush with TRUE
+        if (!(bd->flags&BDF_LATER)) return FALSE;
+        cb=bd->RAM_dsk;
+        return (*cb)(NULL,0,0,TRUE);
+      }
       if (ahci_disk[bd->unit].optical) return TRUE;
       return AhciCmd(&ahci_disk[bd->unit],0xEA,0,0,FALSE,0);
     case BDT_ATA:

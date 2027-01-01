@@ -139,6 +139,7 @@ Bool SdhciCmd(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr)
   I64 blk,n;
   no_warn d,cdb_len;
   switch (cdb[0]) {
+    case 0x35:				//SYNCHRONIZE CACHE: SdhXfer waits until the card has stored it
     case 0x00:				//TEST UNIT READY
       return TRUE;
     case 0x12:				//INQUIRY: a disk (type 0)
