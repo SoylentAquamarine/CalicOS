@@ -75,7 +75,7 @@ U0 GuRun(I64 port)
 
 
 class Guest:
-    def __init__(self, image, folder, inject=False, cpu="host", extra=(), nic="user,model=e1000,id=net"):
+    def __init__(self, image, folder, inject=False, cpu="host", extra=(), nic="user,model=e1000,id=net", args=()):
         self.folder, self.raw = folder, folder / "disk.raw"
         shutil.rmtree(folder / "vm", ignore_errors=True)
         sv.tagged(image, self.raw)
@@ -106,7 +106,7 @@ class Guest:
              "-serial", f"file:{folder}/serial",
              "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
              "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd",
-             "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={self.raw}", "-device", "ide-hd,drive=d,bus=ide.0"],
+             "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={self.raw}", "-device", "ide-hd,drive=d,bus=ide.0", *args],
             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
         self.lock = threading.Lock()
         self.alive = True
