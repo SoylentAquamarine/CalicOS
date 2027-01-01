@@ -61,6 +61,7 @@ public I64 NetLookup(U8 *name,I64 *_reason=NULL)
       slot=NetUDPOpen(server,53);
       if (slot<0)
 	break;
+      net_udp[slot].until=cnts.jiffies+10*JIFFY_FREQ;	//We need 5 seconds at most
       len=DNSBuild(msg,512,id,low);
       if (NetUDPSend(slot,msg,len)) {
 	t0=cnts.jiffies;

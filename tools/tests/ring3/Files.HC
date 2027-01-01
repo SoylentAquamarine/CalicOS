@@ -43,6 +43,7 @@ U0 Test()
   Must("the folders above",FileRead("Once.HC")!=NULL,FALSE);
   Must("the system",FileRead("C:/System/StartUp/Once.HC")!=NULL,FALSE);
   Must("the keys",FileRead("::/etc/ssh/Keys.HC")!=NULL,FALSE);
+  Must("the person's SSH key",FileRead("C:/etc/ssh/UserKey.TXT")!=NULL,FALSE);
   Refused("../Registry.HC");
   Refused("one/../../Registry.HC");
   Refused("one/./b");
