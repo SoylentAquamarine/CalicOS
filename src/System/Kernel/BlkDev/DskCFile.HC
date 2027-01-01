@@ -39,14 +39,14 @@ U0 FZeroAllocation(CDrv *dv,I64 c,I64 blocks)
 
 CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 {//Allows flags "r","w","w+". "c" for contiguous.
-//"s" with "w" and cnt: safe. A file of that name stays until FClose puts the new one in its
+//"s" with "w": safe. A file of that name stays until FClose puts the new one in its
 //place, and FDiscard drops the new one. Needs room for both.
 //(It uses $LK,"StrOcc",A="MN:StrOcc"$() for 'w', 'r', '+', 'c', 's')
   CFile *f=CAlloc(sizeof(CFile));
   CDirContext *dirc;
   U8 *full_name;
   I64 allocated;
-  Bool failed=FALSE,contiguous=StrOcc(flags,'c'),safe=StrOcc(flags,'s') && cnt>0;
+  Bool failed=FALSE,contiguous=StrOcc(flags,'c'),safe=ToBool(StrOcc(flags,'s'));
 
   f->clus=INVALID_CLUS;
   f->fblk_num=0;

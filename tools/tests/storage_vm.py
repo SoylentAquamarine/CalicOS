@@ -96,6 +96,7 @@ U0 Both(U8 l,U8 *fs)
 {//The same on FAT32 and RedSea
   U8 st[STR_LEN],n1[STR_LEN];
   CFile *f;
+  CDirEntry de;
   I64 i,ok;
   U8 *b=Pat(1024,1);
   DirMk(N(l,"Photos"));
@@ -130,6 +131,12 @@ U0 Both(U8 l,U8 *fs)
   Cp(N(l,"Dst"),N(l,"Empty"));
   StrPrint(st,"%s: an empty file, saved and copied",fs);
   Say(st,FileFind(N(l,"Dst")) && FileFind(N(l,"Empty")));
+  Put(N(l,"Dst2"),5000,6);
+  f=FOpen(N(l,"Dst2"),"ws",0);
+  ok=f && Is(N(l,"Dst2"),5000,6);
+  if (f) FClose(f);
+  StrPrint(st,"%s: an empty file over another one, which stays until the new one is there",fs);
+  Say(st,ok && FileFind(N(l,"Dst2"),&de) && !de.size);
   DirMk(N(l,"Many"));
   ok=TRUE;
   for (i=0;i<60;i++) {
