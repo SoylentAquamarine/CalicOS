@@ -65,7 +65,7 @@ U0 SoundPause(CSoundStream *t,Bool on)
   R3Sys(R3S_SOUND,R3O_PAUSE,on);
 }
 U0 SoundLast(CSoundStream *t,Bool on=TRUE)
-{//Nothing comes after what is in it now: when it runs empty, that is no gap
+{//Nothing comes after what is in it now: when it runs empty, that is no gap. SoundFlush takes it back
   no_warn t;
   R3Sys(R3S_SOUND,R3O_LAST,on);
 }
