@@ -25,6 +25,21 @@
 
 ## Log
 
+**1 Jan, 08:01. The ThinkStation's disk was swamped since 01:12, and nearly full.**
+- *Seen:* tests failed for no reason in CalicOS: the shell test three times, three parts of the SSH client's. In the pictures the whole virtual machine stood still for more than a minute
+- *Cause:* an ffmpeg of another session (Steve's films) wrote one file without an end, 1.3 TB at 40 MB/s. The disk is a mechanical one, so everybody else waited 50 to 70% of the time. That virtual machines stand still because of it is *probable*, not proven
+- *Settled:* that session stopped it itself at 08:00, 1.5 TB are free again. 93 GB were left
+- *Own mistake:* I had seen that ffmpeg at 06:27 in the list of processes and didn't ask what it does. Slow builds (12 minutes instead of 5) were a sign too
+- *Test improved:* `shell_vm.py` waits until each question and the list of suggestions are on the screen, and no longer for a fixed time
+- *Consequence:* failures between 01:12 and 08:00 that nobody could explain are worth one more run
+
+**1 Jan, 07:45. In main: a file can be saved beside one with a longer name that begins alike (known problem 97).**
+- *Found* by the ring 3 tests: a program didn't start after another one had been ended while it compiled. The cause was in our FAT code, since 29 December, on both computers
+- *Repaired:* the short name of a long one always has a number. Works on disks that have the old names too
+- *Tests:* new part `short` of `storage_vm.py`: the system before fails 17 checks, now all pass, and Linux reads the same files. Seven more parts of the storage test, 25 of 25 start-up checks, Recycle Bin, old disks, updating and switching systems. Codex's review found no fault in the change
+- *Not tried:* a stick written by this system and read by Windows
+- *Next:* the SSH client's repairs (22 findings), whose last two tests are running
+
 **1 Jan, 06:50. In main: known problem 96, a small variable compared with a constant that doesn't fit into it.**
 - *Repaired:* `if (b<256)` with a one-byte `b` in memory was false. Now the variable is extended first
 - *Tests:* 2434 new ones and the 7349 from before pass. In the whole system only `DocRecalc` and `DocRecalcXY` change; the kernel is the same byte for byte but for its compile time. Full build, 11 usual test programs, 25 of 25 start-up checks
