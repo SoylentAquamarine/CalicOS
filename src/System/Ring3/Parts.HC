@@ -42,14 +42,16 @@ I64 R3TmpTask(U8 *name)
 }
 
 U0 R3TmpClean()
-{//What was left when a task was ended while it compiled. Before compiling: the folder is there then
+{//What was left when a task was ended while it compiled. Before compiling: the folder is there then. Also what
+//has this task's own address: one that was ended had it before. FAT gives X_P.PRJ the short name X.PRJ, so
+//with that one left X.PRJ can't be made, and no program would start in this window
   CDirEntry *list,*d;
   I64 n;
   R3DirMk("~/Ring3");
   R3DirMk(R3_TMP_DIR);
   list=FilesFind(R3_TMP_DIR "/*");
   for (d=list;d;d=d->next)
-    if (!(d->attr&RS_ATTR_DIR) && (n=R3TmpTask(d->name)) && !TaskValidate(n)) R3DelSafe(d->full_name);
+    if (!(d->attr&RS_ATTR_DIR) && (n=R3TmpTask(d->name)) && (n==Fs || !TaskValidate(n))) R3DelSafe(d->full_name);
   DirTreeDel(list);
 }
 

@@ -96,14 +96,16 @@ U0 Screen(U8 *name)
 I64 Used() {return sys_code_bp->used_u8s;}
 U0 Ends()
 {//Ends a program's task at ten different moments
-  I64 i,j,n0=0,n1,left=0;
+  I64 i,j,n0=0,n1,left=0,longest=0;
   CTask *t;
   CDirEntry *d,*d1;
   U8 *st;
   for (i=0;i<12;i++) {
     t=User("R3App(\"::/Programs/Loop/Run.HC\");\n");
-    Sleep(1500+i*37);
+    for (j=0;j<2000 && TaskValidate(t) && !t->r3_proc;j++) Sleep(10);	//Until it has compiled: how long depends on the PC
+    if (j>longest) longest=j;
     if (!TaskValidate(t) || !t->r3_proc) left|=0x100;	//It should be at work
+    Sleep(300+i*37);
     Kill(t);
     Sleep(1500);
     if (i==1) n0=Used;
@@ -113,7 +115,7 @@ U0 Ends()
   d=FilesFind("~/Ring3/Tmp/*");
   for (d1=d;d1;d1=d1->next) if (!(d1->attr&RS_ATTR_DIR)) left++;
   DirTreeDel(d);
-  st=MStrPrint("%d %d",(n1-n0)/1024,left);
+  st=MStrPrint("%d %d %d",(n1-n0)/1024,left,longest*10);
   FileWrite("::/Home/OUT/ends.TXT",st,StrLen(st));
   Free(st);
 }
@@ -139,6 +141,7 @@ Screen("screen4");
 Ends;
 WinToTop(Fs);
 Del("~/Ring3/Files/Many/many.TXT");
+FileWrite(MStrPrint("~/Ring3/Tmp/%X_P.PRJ",Fs),"x",1);	//As if a task that was ended had had this address
 R3App("::/Programs/Many/Run.HC");
 DocClear;
 Spawn(&Marks,Fs,"Marks");
@@ -245,8 +248,8 @@ def main():
     check(get("etc/allowed.txt").count("\n") == 1, "one line in the list")
     same("no more than 64", "Many", many=64, why=-12)
     ends = get("Home/OUT/ends.TXT").split()
-    check(len(ends) == 2 and int(ends[0]) < 2048 and ends[1] == "0",
-          f"ended in the middle, 12 times: KB lost in 10, files left: {ends}")
+    check(len(ends) == 3 and int(ends[0]) < 2048 and ends[1] == "0",
+          f"ended in the middle, 12 times: KB lost in 10, files left, longest start in ms: {ends}")
     check(get("Home/R3_1234_notes.TXT") == "mine", "a file of the person's that is called R3_1234_notes.TXT is still there")
     check(sorted(kept("own", "Leak").split()) == ["Bad", "Long", "Much", "Small", "Use", "Var"],
           f"#needs  parts with more blanks; too big isn't listed: {kept('own', 'Leak').split()}")
