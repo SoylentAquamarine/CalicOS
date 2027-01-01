@@ -37,7 +37,8 @@ FILES = {
     "Programs/Leak/Needs.HC": "# needs\tparts \"~/Leak\" \"yours\"\n;\n",
     "Programs/Leak/Own/Var.HC": "I64 thing=5;\nI64 Who() {return thing;}\n;\n",
     "Programs/Leak/Own/Small.HC": "I64 Who() {return 8;}\nran++;\n" + "I64 Fill() {I64 i,n=0; for (i=0;i<9;i++) n+=i*i; return n;}\n;\n",
-    "Programs/Leak/Own/Long.HC": "I64 Ghost() {return 1;}\n" + "ran++;\n" * 1500 + ";\n",
+    "Programs/Leak/Own/Use.HC": "LkOuter lko;\nI64 Use() {lko.in.b=40; return lko.in.b+sizeof(LkOuter);}\n;\n",
+    "Programs/Leak/Own/Long.HC": "class LkInner {I64 a,b;};\nclass LkOuter {LkInner in;};\nI64 Ghost() {return 1;}\n" + "ran++;\n" * 1500 + ";\n",
     "Programs/Leak/Own/Bad.HC": "#define ONE 1\nclass CBad {I64 a,b[10]; U8 *c;};\nCBad all[100];\nI64 Good(I64 a,I64 b=ONE) {return a+b;}\n"
                                 + "I64 Who() {CBad x; x.a=1; return nothing_like_it;}\n;\n",
     "Programs/Leak/Own/Much.HC": "".join(f"I64 Much{i}(I64 a,I64 b) {{return a*{i}+b;}}\n" for i in range(3000)) + "nothing_like_it;\n;\n",
@@ -65,7 +66,8 @@ U0 Marks(CTask *task)
       if (*name && (!was || StrCmp(was,name))) {
 	Free(was);
 	was=name;
-	st=MStrPrint("%d %d",sys_code_bp->used_u8s/1024,task->data_heap->used_u8s/1024);
+	st=MStrPrint("%d %d %d",sys_code_bp->used_u8s/1024,task->data_heap->used_u8s/1024,
+		task->r3_proc && HashFind("Ghost",task->r3_proc->syms,HTT_EXPORT_SYS_SYM)!=NULL);
 	to=MStrPrint("::/Home/OUT/%s.TXT",name);
 	FileWrite(to,st,StrLen(st));
 	to=MStrPrint("~/Ring3/Files/Leak/%s-ok.TXT",name);
@@ -246,12 +248,16 @@ def main():
     check(len(ends) == 2 and int(ends[0]) < 2048 and ends[1] == "0",
           f"ended in the middle, 12 times: KB lost in 10, files left: {ends}")
     check(get("Home/R3_1234_notes.TXT") == "mine", "a file of the person's that is called R3_1234_notes.TXT is still there")
-    check(sorted(kept("own", "Leak").split()) == ["Bad", "Long", "Much", "Small", "Var"],
+    check(sorted(kept("own", "Leak").split()) == ["Bad", "Long", "Much", "Small", "Use", "Var"],
           f"#needs  parts with more blanks; too big isn't listed: {kept('own', 'Leak').split()}")
     same("a variable isn't found as a function", "Leak", var=1, varfun=0, varwho=1)
     same("too many statements; nothing of it is left behind", "Leak", long=0, small=1, ghost=0)
     use = [[int(n) for n in get(f"Home/OUT/m{i}.TXT").split()] or [0, 0] for i in range(4)]
-    print("     50 that don't compile: KB more of the program's task:", use[1][1]-use[0][1])
+    ghost = get("Home/OUT/ghost.TXT").split()
+    check(len(ghost) == 3 and ghost[2] == "0", f"the kernel doesn't know its function either: {ghost}")
+    same("a class from before that it filled in can still be used", "Leak", use=1, used=56)
+    lost = use[1][1]-use[0][1]  # See the limit for mistakes in Parts.HC. Without one this is what each costs
+    check(0 < lost < 2500, f"50 that don't compile: KB more of the program's task: {lost}")
     lost = [b-a for a, b in zip(use[1], use[2])]
     check(use[2][0] > 0 and max(lost) < 200, f"20 that don't fit: KB more in all, and of the program's task: {lost}")
     lost = use[3][1]-use[2][1]

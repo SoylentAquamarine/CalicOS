@@ -139,6 +139,12 @@ what lies beside its source, but not change it. `Span` and `TimeClock` take over
 Budget asks for permission to read `~/Budget` until its first save. It alternates between A and B under
 `~/Ring3/Files/Budget`, writing Current after the accounts, strings and binary ledger.
 
+**A full disk, or one that gives errors,** is the result of the call (`FileWrite` gives FALSE, `R3_EIO` underneath) and doesn't end
+the program. What a program remembers stays marked as not written and is written by the next `PickKeepSave` or at its end. If that
+fails too, its window says so. However a program ends, its memory goes back. The folders `~/Ring3/Tmp` and `~/Ring3/Songs` belong to
+the system: it deletes the files there that have its own names and that no task uses any more. The tests are `tools/tests/ring3_core_vm.py` and
+`ring3_disk_vm.py`.
+
 A document can hold commands that run in ring 0, and a program could write one. So everything under `~/Ring3/` **opens as plain
 text**, whoever opens it (`DocWalled` in `DocFile.HC`), and a source from there starts in ring 3.
 

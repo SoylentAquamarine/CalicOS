@@ -174,10 +174,11 @@ U0 Marks(U8 *dir)
 U0 Stops()
 {//Ctrl-Alt-C at ten moments
   CTask *t;
-  I64 i,ran=0,on=0;
+  I64 i,k,ran=0,on=0;
   for (i=0;i<10;i++) {
     t=User("R3App(\"::/Programs/Stop/Run.HC\");\n");
-    Sleep(2500+i*37);
+    for (k=0;k<500 && !t->r3_proc;k++) Sleep(20);
+    Sleep(500+i*37);
     WinToTop(t);
     Sleep(100+i*7);
     if (t->r3_proc) ran++;
@@ -212,6 +213,13 @@ Put("core","ended");
 Spawn(&Marks,"~/Ring3/Files/More","Marks");
 R3App("::/Programs/More/Run.HC");
 Put("more","ended");
+U8 *shell=CAlloc(20000);
+I64 j;
+StrCpy(shell,"I64 xx=0;I64 Gh() {return 5;} ");	//Compiles, but there is no room for so many statements
+for (j=StrLen(shell);j<8000;j+=5) StrCpy(shell+j,"xx++;");
+StrCpy(shell+j,"\nFileWrite(\"" CL "GH1.TXT\",\"1\",1);Gh;\nI64 Gh() {return 7;}\nU8 *c=MStrPrint(\"%d\",Gh());\n"
+	"FileWrite(\"" CL "GH2.TXT\",c,1);\n");
+R3Shell(shell);
 R3Shell("U8 *z=NULL,*b;\n"
 	"SettingsPush;*z=1;\nSettingsPush;*z=1;\nSettingsPush;*z=1;\nSettingsPush;*z=1;\n"
 	"SettingsPush;*z=1;\nSettingsPush;*z=1;\nSettingsPush;*z=1;\nSettingsPush;*z=1;\n"
@@ -330,6 +338,7 @@ def main():
     check(65000 < mem[1]-mem[0] < 67000, f"the task manager sees the 64 MB it took: {mem} KB")
     line = lambda f: get(f"Home/Ring3/Files/CommandLine/{f}.TXT")  # noqa: E731
     check(line("PUSH") == "0 0", "after eight lines that crashed inside settings: push gives, settings left: " + line("PUSH"))
+    check((line("GH1"), line("GH2")) == ("", "7"), f"a line that had no room: its function isn't known {line('GH1')!r}, and can be made again {line('GH2')}")
     check(line("PIC") == "0" and line("DREW") == "1", f"after a crash in draw_it pictures go on: {line('PIC')}, {line('DREW')}")
     check((num("Quota/more"), num("Quota/same"), num("Quota/less")) == (0, 1, 1),
           f"a full folder: new {num('Quota/more')}, the same again {num('Quota/same')}, a shorter one {num('Quota/less')}")
