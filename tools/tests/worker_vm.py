@@ -116,6 +116,9 @@ class Tests:
     def add(self, text, **more):
         return worker.add([("Run.HC", text.encode())], limit=more.pop("limit", 20), harmless=more.pop("harmless", True), **more)
 
+    def names(self):
+        return self.g.ask('CTask *wvk=adam_task;rb=StrNew("");do {rb=MStrPrint("%s%s\\n",rb,wvk->task_name);wvk=wvk->next_task;} while (wvk!=adam_task);')
+
     def wait(self, number, seconds=60, state="done"):
         end = time.time() + seconds
         while time.time() < end:
@@ -172,7 +175,7 @@ class Tests:
         self.check(loop, "overran", "before")
         self.check(sleep, "overran", "asleep")
         self.check(children, "ok", "child")
-        names = self.g.ask('CTask *wvk=adam_task;rb=StrNew("");do {rb=MStrPrint("%s%s\\n",rb,wvk->task_name);wvk=wvk->next_task;} while (wvk!=adam_task);')
+        names = self.names()
         self.say("Child" not in names and "Test job" not in names and "Test worker" in names, "its tasks ended with it", names)
         self.say(self.g.num("cpu_structs[0].profiler_timer_irq!=NULL") == 0, "nothing stays in the timer's interrupt")
         self.say("Test worker" not in self.g.ask('I64 wvi;rb=StrNew("");for (wvi=0;wvi<fw.rule_num;wvi++) rb=MStrPrint("%s%s\\n",rb,fw_rules[wvi].why);'),
@@ -215,6 +218,16 @@ class Tests:
         self.g.ask("WkSwitch(OFF);")
         self.check(n, "stopped", "long", 5)
         self.say(time.time() - t < 5, f"off ends a job at once ({time.time() - t:.1f} s)")
+        self.g.ask("WkSwitch(ON);")
+        n = self.add('"long\\n";\nSleep(1000000);\n', limit=2)
+        self.wait(n, 60, "running")
+        self.g.ask("Kill(wk.task,FALSE);Sleep(1000);")
+        r = self.rep()
+        self.say("task 0" in r and "run 0" in r and self.g.num("cpu_structs[0].profiler_timer_irq!=NULL") == 0 and "Test job" not in self.names(),
+                 "the worker ended in the task manager: its job ended too, nothing stays", r)
+        time.sleep(36)
+        self.say(self.g.num("tS>60") == 1, "and no restart comes later")
+        self.g.ask("WkSwitch(OFF);")
         n, calls = self.add('"later\\n";\n'), self.server.calls
         time.sleep(20)
         self.say(self.server.calls == calls and self.rep().startswith("on 0 set 1 task 0"), "off: nothing is asked for", self.rep())

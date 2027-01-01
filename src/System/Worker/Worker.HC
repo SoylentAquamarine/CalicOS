@@ -58,7 +58,7 @@ class CWk
   I64	touch_at,touch_key,touch_x,touch_y,used_at;
   //The job
   I64	num,kind,limit,files;
-  Bool	harmless;
+  Bool	harmless,armed;		//armed: we set the watchdog
   U8	file[40],how[128];
   CWkFile *f;
   CTask *job;			//Looked at in the timer's interrupt
@@ -220,13 +220,15 @@ Bool WkDogArm(I64 sec)
   w[1]=sec;
   w[0]=v|1;
   w[0]=v|0x81;		//A write of its own, or it won't count
-  return (w[0]&3)==1;
+  wk.armed=(w[0]&3)==1;
+  return wk.armed;
 }
 
 U0 WkDogStop()
-{
+{//Only if it was us
   U32 *w=WkDog;
-  if (w) w[0]=w[0]&~3;
+  if (w && wk.armed) w[0]=w[0]&~3;
+  wk.armed=FALSE;
 }
 
 //================================ In the timer's interrupt, a thousand times a second, while a job runs
@@ -751,10 +753,35 @@ U0 WkNap(I64 sec)
   }
 }
 
+U0 WkClean()
+{//However a job or the worker ended: nothing of it stays in the timer's interrupt, and no watchdog
+  CTask *t;
+  PUSHFD
+  CLI
+  t=wk.job;
+  if (t) cpu_structs[0].profiler_timer_irq=NULL;
+  wk.job=NULL;
+  POPFD
+  WkDogStop;
+  if (t) Kill(t,FALSE);
+  if (wk.run && !wk.restart) {	//The shutdown ends this task too. That restart is the job, and isn't over
+    wk.run=0;
+    WkStateWrite;
+  }
+}
+
+U0 WkEnded()
+{//The last thing the worker's task does, also when somebody ends it in the task manager
+  WkClean;
+  if (wk.task==Fs) wk.task=NULL;
+  Exit;
+}
+
 U0 WkTask(I64)
 {
   I64 wait;
   while (Fs!=wk.task) Yield;
+  Fs->task_end_cb=&WkEnded;
   if (wk.run) WkCrashed;
   WkNap(5);
   while (wk.on || wk.owed) {
@@ -785,12 +812,12 @@ U0 WkTask(I64)
     } catch {
       Fs->catch_except=TRUE;
       WkRuleDel;
+      WkClean;
       LogPut(LP_UPDATE,LL_WARNING,"Test worker: error %c",Fs->except_ch);
       wait=60;
     }
     WkNap(wait);
   }
-  wk.task=NULL;
 }
 
 U0 WkBegin(Bool again)
@@ -812,7 +839,7 @@ U0 WkBegin(Bool again)
 public Bool WkSwitch(Bool on)
 {//Switch the test worker on or off. Off ends a running job. TRUE: done, and it stays so after a restart
   if (on) {
-    WkSetRead;
+    if (!wk.on) WkSetRead;
     if (!wk.set) return FALSE;
     WkBegin(TRUE);
   } else {
