@@ -268,16 +268,25 @@ U0 LwTwins(I64 i)
 }
 
 Bool LwTurn(I64 i,Bool old_go=FALSE)
-{//File i is full: it becomes .1, the older ones move up, the oldest goes. old_go: all older ones go
+{//File i is full: it becomes .1, the older ones move up as far as there is a free number. Only if there is
+//none the oldest goes. So one that stopped half-way goes on there, and deletes no other old file.
+//old_go: all older ones go
   U8 a[80],b[80];
   I64 k,keep=LwKeep;
   LwTwins(i);
-  for (k=LW_KEEP_MAX;k>=keep || k>0 && old_go;k--) {
+  if (old_go) keep=0;
+  for (k=LW_KEEP_MAX;k>keep;k--) {
     LwName(a,i,k);
     LwDel(a);
   }
   if (old_go) return TRUE;
-  for (k=keep-1;k>=0;k--) {
+  for (k=1;k<keep;k++) {
+    LwName(a,i,k);
+    if (!FileFind(a)) break;
+  }
+  LwName(a,i,k);
+  LwDel(a);	//There is one only if no number was free
+  for (k--;k>=0;k--) {
     LwName(a,i,k);
     LwName(b,i,k+1);
     if (FileFind(a) && !FileMove(a,b)) return FALSE;
