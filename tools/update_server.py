@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve one finished update to CalicOS machines at home: python3 tools/update_server.py UPDATE_DIR [--port 8770] [--address 10.0.0.13]
+"""Serve one finished update to CalicOS machines at home: python3 tools/update_server.py UPDATE_DIR [--port 8770] [--address OURS]
 
 UPDATE_DIR is made by tools/make_update.py (a full package, without --previous). Only the files named in
 its manifest are served, and nothing is ever written. The package is signed, so the machines notice changes.

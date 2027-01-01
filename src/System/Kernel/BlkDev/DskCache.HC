@@ -19,10 +19,15 @@ I64 DskCacheDft(I64 size_in_U8s)
   return size_in_U8s;
 }
 
+//SEMA_DSK_CACHE is held with interrupts off, and only for a few blocks at a time. A timer tick in there
+//could end the task (Ctrl-Alt-X) or throw Break in it, and no disk with a cache could be used again.
+#define DSK_CACHE_GROUP	16	//Blocks copied at a time
+#define DSK_CACHE_LOOK	64	//Blocks only looked at
+
 U0 DskCacheInit(I64 size_in_U8s)
 {
-  CCacheBlk *tmpc,*ctrl=NULL,*base=NULL,**table=NULL;
-  I64 i,cnt;
+  CCacheBlk *tmpc,*ctrl=NULL,*base=NULL,**table=NULL,*old_ctrl,*old_base,**old_table;
+  I64 i,cnt=0;
 
 //Allocation can throw. Leave the old cache live and the semaphore free.
   if (size_in_U8s>=0x2000)
@@ -34,35 +39,40 @@ U0 DskCacheInit(I64 size_in_U8s)
       Free(base);
       Free(ctrl);
     }
-  while (LBts(&sys_semas[SEMA_DSK_CACHE],0))
-    Yield;
-  Free(blkdev.cache_ctrl);
-  Free(blkdev.cache_base);
-  Free(blkdev.cache_hash_table);
-  blkdev.cache_ctrl=ctrl;
-  blkdev.cache_base=base;
-  blkdev.cache_hash_table=table;
-  blkdev.cache_size=0;
-  if (base) {
-    QueInit(blkdev.cache_ctrl);
+  if (base) {	//All of it is made before anybody sees it
+    QueInit(ctrl);
 
-    cnt=MSize(blkdev.cache_base)/sizeof(CCacheBlk);
-    blkdev.cache_size=cnt*BLK_SIZE;
+    cnt=MSize(base)/sizeof(CCacheBlk);
     for (i=0;i<cnt;i++) {
-      tmpc=blkdev.cache_base+i;
-      QueIns(tmpc,blkdev.cache_ctrl->last_lru);
+      tmpc=base+i;
+      QueIns(tmpc,ctrl->last_lru);
       tmpc->next_hash=tmpc->last_hash=tmpc;
       tmpc->dv=NULL;
       tmpc->blk=0;
     }
 
     for (i=0;i<DSK_CACHE_HASH_SIZE;i++) {
-      tmpc=blkdev.cache_hash_table(U8 *)+i*sizeof(U8 *)*2
+      tmpc=table(U8 *)+i*sizeof(U8 *)*2
 	    -offset(CCacheBlk.next_hash);
       tmpc->next_hash=tmpc->last_hash=tmpc;
     }
   }
+  PUSHFD
+  CLI
+  while (LBts(&sys_semas[SEMA_DSK_CACHE],0))
+    Yield;
+  old_ctrl=blkdev.cache_ctrl;
+  old_base=blkdev.cache_base;
+  old_table=blkdev.cache_hash_table;
+  blkdev.cache_ctrl=ctrl;
+  blkdev.cache_base=base;
+  blkdev.cache_hash_table=table;
+  blkdev.cache_size=cnt*BLK_SIZE;
   LBtr(&sys_semas[SEMA_DSK_CACHE],0);
+  POPFD
+  Free(old_ctrl);
+  Free(old_base);
+  Free(old_table);
 }
 
 I64 DskCacheHash(I64 blk)
@@ -104,10 +114,16 @@ CCacheBlk *DskCacheFind(CDrv *dv,I64 blk)
 U0 DskCacheAdd(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
 {
   CCacheBlk *tmpc;
-  if (blkdev.cache_base) {
+  I64 n;
+  while (cnt>0) {
+    n=MinI64(cnt,DSK_CACHE_GROUP);
+    cnt-=n;
+    PUSHFD
+    CLI
     while (LBts(&sys_semas[SEMA_DSK_CACHE],0))
       Yield;
-    while (cnt-->0) {
+    if (!blkdev.cache_base) cnt=n=0;	//Asked each time: DskCacheInit can change it in between
+    while (n-->0) {
       if (!(tmpc=DskCacheFind(dv,blk)))
 	tmpc=blkdev.cache_ctrl->next_lru;
       DskCacheQueRem(tmpc);
@@ -119,18 +135,24 @@ U0 DskCacheAdd(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
       buf+=BLK_SIZE;
     }
     LBtr(&sys_semas[SEMA_DSK_CACHE],0);
+    POPFD
   }
 }
 
 U0 DskCacheInvalidate2(CDrv *dv)
 {
-  CCacheBlk *tmpc,*tmpc1;
-  if (blkdev.cache_base) {
+//In the order of memory, not of use: that one can change between two groups
+  CCacheBlk *tmpc,*base=blkdev.cache_base;
+  I64 i=0,n,cnt=1;
+  while (base && i<cnt) {
+    PUSHFD
+    CLI
     while (LBts(&sys_semas[SEMA_DSK_CACHE],0))
       Yield;
-    tmpc=blkdev.cache_ctrl->last_lru;
-    while (tmpc!=blkdev.cache_ctrl) {
-      tmpc1=tmpc->last_lru;
+    cnt=blkdev.cache_size>>BLK_SIZE_BITS;
+    if (blkdev.cache_base!=base) cnt=0;	//A new one: nothing of this drive is in it
+    for (n=0;n<DSK_CACHE_LOOK && i<cnt;n++,i++) {
+      tmpc=base+i;
       if (tmpc->dv==dv) {
 	DskCacheQueRem(tmpc);
 	tmpc->dv=NULL;
@@ -138,21 +160,29 @@ U0 DskCacheInvalidate2(CDrv *dv)
 	tmpc->next_hash=tmpc->last_hash=tmpc;
 	QueIns(tmpc,blkdev.cache_ctrl->last_lru);
       }
-      tmpc=tmpc1;
     }
     LBtr(&sys_semas[SEMA_DSK_CACHE],0);
+    POPFD
   }
 }
 
 U0 DskCacheForget(CDrv *dv,I64 blk,I64 cnt)
 {//A write failed: some of these blocks may be new on the disk and some old. Ask it next time.
   CCacheBlk *tmpc;
-  if (cnt>blkdev.cache_size>>BLK_SIZE_BITS)
+  I64 n;
+  if (cnt>blkdev.cache_size>>BLK_SIZE_BITS) {
     DskCacheInvalidate2(dv);
-  else if (blkdev.cache_base) {
+    cnt=0;
+  }
+  while (cnt>0) {
+    n=MinI64(cnt,DSK_CACHE_LOOK);
+    cnt-=n;
+    PUSHFD
+    CLI
     while (LBts(&sys_semas[SEMA_DSK_CACHE],0))
       Yield;
-    while (cnt-->0) {
+    if (!blkdev.cache_base) cnt=n=0;
+    while (n-->0) {
       if (tmpc=DskCacheFind(dv,blk)) {
 	DskCacheQueRem(tmpc);
 	tmpc->dv=NULL;
@@ -163,33 +193,40 @@ U0 DskCacheForget(CDrv *dv,I64 blk,I64 cnt)
       blk++;
     }
     LBtr(&sys_semas[SEMA_DSK_CACHE],0);
+    POPFD
   }
 }
 
 U0 RCache(CDrv *dv,U8 **_buf, I64 *_blk, I64 *_cnt)
 {
   CCacheBlk *tmpc;
-  if (blkdev.cache_base) {
+  I64 n,step=0;	//0: the leading blks, 1: the trailing ones, 2: done
+  while (step<2 && *_cnt>0) {
+    n=DSK_CACHE_GROUP;
+    PUSHFD
+    CLI
     while (LBts(&sys_semas[SEMA_DSK_CACHE],0))
       Yield;
+    if (!blkdev.cache_base) step=2;
 //fetch leading blks from cache
-    while (*_cnt>0) {
+    while (!step && *_cnt>0 && n-->0) {
       if (tmpc=DskCacheFind(dv,*_blk)) {
 	MemCpy(*_buf,&tmpc->body,BLK_SIZE);
 	*_cnt-=1;
 	*_buf+=BLK_SIZE;
 	*_blk+=1;
       } else
-	break;
+	step=1;
     }
 //fetch trailing blks from cache
-    while (*_cnt>0) {
+    while (step==1 && *_cnt>0 && n-->0) {
       if (tmpc=DskCacheFind(dv,*_blk+*_cnt-1)) {
 	MemCpy(*_buf+(*_cnt-1)<<BLK_SIZE_BITS,&tmpc->body,BLK_SIZE);
 	*_cnt-=1;
       } else
-	break;
+	step=2;
     }
     LBtr(&sys_semas[SEMA_DSK_CACHE],0);
+    POPFD
   }
 }

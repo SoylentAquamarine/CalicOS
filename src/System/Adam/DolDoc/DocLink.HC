@@ -16,6 +16,7 @@
 "DN:word,defnum"
 "HI:index"
 "AD:code_address_number"
+"AD:SymName"
 
 To edit a doc structure already in memory. See $LK,"SpriteEdText",A="MN:SpriteEdText"$().
 "AI:doc_address"
@@ -207,10 +208,36 @@ dfe_again:
 
 #define DFT_ADDR_LINK_BIN_SIZE	64
 
+Bool DocLinkAddr(U8 *_st,U8 **_addr)
+{//The address in an "AD:" link: a number, or the name of one function, variable or label, with or
+//without "&". Nothing else, and never compiled: the document may come from a stranger.
+  U8 *st=MStrUtil(_st,SUF_REM_SPACES),*name=st,*end;
+  CHashSrcSym *tmph;
+  Bool res=FALSE;
+  if ('0'<=*name<='9') {
+    *_addr=Str2I64(name,,&end);
+    res=!*end;
+  } else {
+    if (*name=='&') name++;
+    if (tmph=HashFind(name,Fs->hash_table,HTT_FUN|HTT_GLBL_VAR|HTT_EXPORT_SYS_SYM)) {
+      res=TRUE;
+      if (tmph->type&HTT_FUN) {
+	*_addr=tmph(CHashFun *)->exe_addr;
+	if (Bt(&tmph(CHashFun *)->flags,Cf_EXTERN)) res=FALSE;
+      } else if (tmph->type&HTT_GLBL_VAR)
+	*_addr=tmph(CHashGlblVar *)->data_addr;
+      else
+	*_addr=tmph(CHashExport *)->val;
+    }
+  }
+  Free(st);
+  return res;
+}
+
 public I64 EdLinkCvt(U8 *link_st,U8 **_filename=NULL,U8 **_needle_str=NULL,
 	I64 *_num=NULL,I64 edf_dof_flags=0,Bool checking=FALSE)
 {//$LK,"Editor Link",A="MN:LK_FILE"$--> filename, needle_str and line number.
-  U8 *st,*ptr,*filename=NULL,*needle_str=NULL,*filename2;
+  U8 *st,*ptr,*filename=NULL,*needle_str=NULL,*filename2,*addr;
   I64 res,i,num=1;
   CHashSrcSym *tmph;
   if (!link_st||!*link_st) {
@@ -232,13 +259,13 @@ public I64 EdLinkCvt(U8 *link_st,U8 **_filename=NULL,U8 **_needle_str=NULL,
 	  res=-1;
 	goto lc_done;
       case LK_ADDR:
-	if (checking) goto lc_done; //Never evaluate code from a checked link.
+	if (checking) goto lc_done;
 	if (ptr=StrLastOcc(filename2,",")) {
 	  *ptr=0;
 	  i=Str2I64(ptr+1);
 	} else
 	  i=DFT_ADDR_LINK_BIN_SIZE;
-	if (ptr=SrcEdLink(ExePrint("%s;",filename2),i)) {
+	if (DocLinkAddr(filename2,&addr) && (ptr=SrcEdLink(addr,i))) {
 	  res=EdLinkCvt(ptr,&filename,&needle_str,&num,edf_dof_flags);
 	  Free(ptr);
 	} else

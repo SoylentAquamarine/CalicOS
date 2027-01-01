@@ -118,10 +118,10 @@ U0 HwInfo(CHwDev *hw)
 {//Plain facts, for devices without settings
   U8 *st;
   if (hw->bus_type==HW_BUS_PCI)
-    st=MStrPrint("%s\n\nMaker %04X, model %04X\nPlace %02X:%02X.%d\n%s\n",HwwName(hw),
+    st=MStrPrint("%Q\n\nMaker %04X, model %04X\nPlace %02X:%02X.%d\n%Q\n",HwwName(hw),
 	  hw->vendor,hw->dev_id,hw->bus,hw->dev,hw->fun,hw->note);
   else
-    st=MStrPrint("%s\n\n%s\n",HwwName(hw),hw->note);
+    st=MStrPrint("%Q\n\n%Q\n",HwwName(hw),hw->note);
   PopUpOk(st);
   Free(st);
 }

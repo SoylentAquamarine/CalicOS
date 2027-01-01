@@ -125,10 +125,10 @@ U0 MapFileWrite(CHashTable *h,U8 *map_name,U8 drv_let)
 	  }
 	}
 	if (dbg_info)
-	  DocPrint(doc,"$$LK,\"%s\",A=\"%s\",BI=%d$$\n",
+	  DocPrint(doc,"$$LK,\"%$$Q\",A=\"%$$Q\",BI=%d$$\n",
 		tmph->str,src_link,tmpb->num);
 	else
-	  DocPrint(doc,"$$LK,\"%s\",A=\"%s\"$$\n",tmph->str,src_link);
+	  DocPrint(doc,"$$LK,\"%$$Q\",A=\"%$$Q\"$$\n",tmph->str,src_link);
 
 	Free(src_link);
       }

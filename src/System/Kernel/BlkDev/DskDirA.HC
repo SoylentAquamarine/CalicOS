@@ -196,7 +196,7 @@ U0 PutFileLink(U8 *filename,U8 *full_name=NULL,I64 line=0,Bool plain_text=FALSE)
 
 U0 PutDirLink(U8 *dirname,U8 *full_name=NULL)
 {//Put $LK,"DolDoc",A="FI:::/System/Help/DolDocOverview.DD"$ dir macro to StdOut, $LK,"DocPut",A="MN:DocPut"$.
-  U8 *st;
+  U8 *st,*cmd;
   if (!dirname) return;
   if (IsRaw)
     "%s",dirname;
@@ -205,7 +205,10 @@ U0 PutDirLink(U8 *dirname,U8 *full_name=NULL)
       full_name=st=DirNameAbs(dirname);
     else
       st=NULL;
-    "$$MA,T=\"%s\",LM=\"Cd(\\\"%s\\\");Dir;\n\"$$",dirname,full_name;
+//A name from a disk can hold $$ and quotation marks. Protect it twice: as a text in Calico C, and that in a command
+    cmd=MStrPrint("Cd(\"%$$Q\");Dir;\n",full_name);
+    "$$MA,T=\"%$$Q\",LM=\"%$$Q\"$$",dirname,cmd;
+    Free(cmd);
     Free(st);
   }
 }

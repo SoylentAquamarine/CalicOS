@@ -1,5 +1,41 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.15 (1 Jan 2027): bits, shifts, remainders and F64 results
+
+Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/tests/codegen/bits.py`.
+
+- **`c.a|=0x100`, `c.a&=~0x100` and `c.a^=0x100`** with a small variable in memory changed the bytes behind it. Bits that do
+  fit no longer read and write 4 bytes either, for variables of 8 and 16 bits. That matters for device registers.
+- **`v&=~1`, `v^=1`, `v|=0x80000000`** with a 64-bit variable in a register cleared its upper 32 bits: -1 became 0xFFFFFFFE, an
+  address above 4 GB lost its upper half.
+- **`if (c.a&0x100)`** with a small variable tested the byte behind it, and `if (x&0x100000000)` with a U32 tested bit 0. Now the
+  variable counts as extended to 64 bits, as everywhere: such a bit is 0, or the sign of a signed variable.
+- **`a+(b<<0)`**, which a `#define SHIFT 0` can make, gave `a+b*8` when both were in registers.
+- **`x%=8`** and every other power of two gave a mask for a negative signed `x`: 3 for -5. Now it is -5, as `x%8` and `x%=7` always
+  were. **Check your programs:** who counts on a position that wraps below 0 writes `x&=7`. For unsigned variables and values of 0
+  and up nothing changes. A signed `x` that can't be negative is faster with `x&=7`.
+- **`a=i*1.0`, `i+0.0`, `i-0.0`** with integers gave 0, or the bits of the F64 (`return i*1.0;` from an I64 function, and as an integer
+  argument). `#define SCALE 1.0` is enough.
+- **`x<<32<<32`**, `x>>40>>40`, `x*0x100000000*0x100000000` and the like: a sum of 64 or more was taken modulo 64, so the first gave
+  `x` and not 0.
+- **`if (b&~0xFF)`**, `if (b&m)` with a small signed `b` below 0 and a wider mask was false. The sign counts, as in `v=b&m`.
+- **`a=(*p|=0x10000)`** and `^=` with a negative small `*p` and a constant of 17 to 32 bits gave `a` without the sign: 4294967291 for -5.
+- **`h=(*p+=x)`**, `return *p+=x`, `if ((*p+=x)>3)`, `a[i]-=`, `*=` and `/=` with F64: the result was whatever a register held, often 0.
+- **`f++` and `f--`** on an F64 inside an expression gave the new value: `f++*10`, `i=f++`, `s+=f++`, `if (f++>2.5)`, `a[f++]`. As an integer
+  argument, `Fun(f++)` and `Fun(++f)` also left 8 bytes on the stack each time, which could crash the program. `h=f++` was right.
+- **`switch (f)` with an F64** went to `default` whatever `f` was. Now it is an error: write `switch (ToI64(f))`.
+- **`lock *p+=1`, `lock *p|=i`, `lock c.b+=1`** stopped the program with an invalid opcode, except for an I64 variable by name. They
+  work for every type now. With the result used (`lock a=(*p+=1);`) they still don't.
+- **`x/4(U64)`** with a signed `x` is unsigned, as `x/u` with a U64 `u` always was. It gave a rounded-down signed result: -2 for -5.
+- **`I64 reg R15 i`** in a function with `try` now gives a warning: a `throw` brings back the value from before the `try`.
+- **`h=(f+=i)`**, `-=`, `*=`, `/=`, `%=` with an F64 `f` and an integer on the right: with the result used, the integer operation ran on the
+  bits of the F64s, and `f` was wrong too. `f+=i;` alone was right.
+- **`if (8<=(u-0))`**, `if ((u+(A==B))>9)` and the like with an unsigned small `u` in memory and a part that turns out to be 0 took values
+  from half the range up for negative.
+- **`h=(5-f)+(3-3)`**, `(5-f)-(3+3)` and the like, where an F64 sum with an integer constant in front meets a part worked out at compile
+  time: the result was converted a second time from its bits, which gave a huge negative number.
+- **`x%4096`, `x%=4096`** with a signed `x` and any power of two up to `1<<31`: as fast as the division by it, no IDIV.
+
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 
 - **`a=b=0`, `a=(s.flag+=1)`, `f=b=3`:** when the inner variable is smaller than 64 bits and in memory, the outer one could

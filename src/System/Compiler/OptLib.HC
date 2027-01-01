@@ -487,7 +487,9 @@ U0 OptFixSizeOf(CIntermediateCode *tmpi1,
   if (tmpi1->ic_code==IC_MUL && tmpi1->t.arg2_tree->ic_code==IC_SIZEOF) {
     tmpi1->t.arg2_tree->ic_code=IC_IMM_I64;
     tmpi1->t.arg2_tree->ic_class=tmpcc;
-    tmpi_push->ic_class=tmpcc;
+//(5-f)+(3-3) stays an F64: else a conversion is asked for, and the sum passes it on when it goes
+    if (tmpi_push->ic_class->raw_type!=RT_F64 || tmpcc->ptr_stars_cnt)
+      tmpi_push->ic_class=tmpcc;
     if (tmpcc->ptr_stars_cnt) {
       tmpcc--;
       if (tmpcc->size==1)

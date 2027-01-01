@@ -202,7 +202,8 @@ args.
 	      tmpi->ic_data(F64)=tmpi1->ic_data(F64)<<tmpi->ic_data;
 	      tmpi->ic_code=IC_IMM_F64;
 	    }
-	  } else if (tmpi1->ic_code==IC_SHL_CONST) {
+	  } else if (tmpi1->ic_code==IC_SHL_CONST &&
+		0<=tmpi->ic_data+tmpi1->ic_data<64) {
 	    tmpi->ic_flags|=tmpi1->ic_flags;
 	    tmpi->ic_data+=tmpi1->ic_data;
 	    OptSetNOP1(tmpi1);
@@ -220,7 +221,8 @@ args.
 	      tmpi->ic_data(F64)=tmpi1->ic_data(F64)>>tmpi->ic_data;
 	      tmpi->ic_code=IC_IMM_F64;
 	    }
-	  } else if (tmpi1->ic_code==IC_SHR_CONST) {
+	  } else if (tmpi1->ic_code==IC_SHR_CONST &&
+		0<=tmpi->ic_data+tmpi1->ic_data<64) {
 	    tmpi->ic_flags|=tmpi1->ic_flags;
 	    tmpi->ic_data+=tmpi1->ic_data;
 	    OptSetNOP1(tmpi1);
@@ -377,7 +379,9 @@ args.
 		  }
 	      }
 	    } else if (tmpi2->ic_code==IC_IMM_F64 && cc->pass==2) {
-	      if (tmpi2->ic_data(F64)==1.0) {
+//An int that is to become an F64 is not the same as the product or sum
+	      if (tmpi2->ic_data(F64)==1.0 &&
+		    !(tmpi1->ic_flags&ICF_RES_TO_F64)) {
 		tmpi1->ic_flags|=tmpi->ic_flags|tmpi2->ic_flags;
 		tmpi1->ic_class2=tmpi->ic_class2;
 		tmpi_push=tmpi1;
@@ -426,8 +430,10 @@ args.
 		tmpi_push=tmpi1;
 		OptSetNOP1(tmpi2);
 		OptSetNOP1(tmpi);
-	      } else if (is_unsigned && Bsf(i)==Bsr(i)) {
+	      } else if (is_unsigned && Bsf(i)==Bsr(i) &&
+		    tmpi1->ic_class->raw_type&RTF_UNSIGNED) {
 //Signed division needs a bias before SAR. Leave it for ICDiv.
+//Also x/4(U64) with a signed x: the shift would go by the sign of x alone.
 		tmpi->ic_flags|=tmpi2->ic_flags;
 		tmpi->ic_data=Bsf(i);
 		tmpi->ic_code=IC_SHR_CONST;
@@ -561,7 +567,7 @@ args.
 		  }
 		}
 	      } else if (tmpi1->ic_code==IC_IMM_F64) {
-		if (!tmpi1->ic_data) {
+		if (!tmpi1->ic_data && !(tmpi2->ic_flags&ICF_RES_TO_F64)) {
 		  tmpi2->ic_flags|=tmpi1->ic_flags|tmpi->ic_flags;
 		  tmpi2->ic_class2=tmpi->ic_class2;
 		  tmpi_push=tmpi2;
@@ -589,7 +595,7 @@ args.
 		  }
 		}
 	      } else if (tmpi2->ic_code==IC_IMM_F64) {
-		if (!tmpi2->ic_data) {
+		if (!tmpi2->ic_data && !(tmpi1->ic_flags&ICF_RES_TO_F64)) {
 		  tmpi1->ic_flags|=tmpi2->ic_flags|tmpi->ic_flags;
 		  tmpi1->ic_class2=tmpi->ic_class2;
 		  tmpi_push=tmpi1;
@@ -663,7 +669,7 @@ args.
 		  }
 	      } else
 		if (tmpi2->ic_code==IC_IMM_F64) {
-		  if (!tmpi2->ic_data) {
+		  if (!tmpi2->ic_data && !(tmpi1->ic_flags&ICF_RES_TO_F64)) {
 		    tmpi1->ic_flags|=tmpi2->ic_flags|tmpi->ic_flags;
 		    tmpi1->ic_class2=tmpi->ic_class2;
 		    tmpi_push=tmpi1;
@@ -850,7 +856,7 @@ args.
 	    break;
 	  case IC_MOD_EQU:
 	    if (tmpi2->ic_code==IC_IMM_I64 && tmpc->raw_type!=RT_F64 &&
-		  tmpc2->raw_type!=RT_F64 &&
+		  tmpc2->raw_type!=RT_F64 && (tmpc->raw_type&RTF_UNSIGNED) &&
 		  (i=tmpi2->ic_data) && Bsf(i)==Bsr(i)) {
 	      tmpi2->ic_data=i-1;
 	      tmpi->ic_code=IC_AND_EQU;
@@ -860,7 +866,7 @@ args.
 	  case IC_SUB_EQU:
 	    break;
 	end:
-	  if (tmpi2->ic_class->raw_type==RT_F64)
+	  if (tmpi2->ic_class->raw_type==RT_F64 || tmpc->raw_type==RT_F64)
 	    tmpi->ic_flags=tmpi->ic_flags|ICF_USE_F64;
 	  if (tmpc->raw_type==RT_F64) {
 	    if (tmpc2->raw_type!=RT_F64)
@@ -1251,9 +1257,12 @@ args.
       case IC_OUT_U32:
       case IC_OUT_U16:
       case IC_OUT_U8:
+      case IC_ASM:
+	break;
       case IC_NOBOUND_SWITCH:
       case IC_SWITCH:
-      case IC_ASM:
+	if (tmpi1->ic_class->raw_type==RT_F64 && !tmpi1->ic_class->ptr_stars_cnt)
+	  LexExcept(cc,"A switch needs an int: switch (ToI64(x)). At ");
 	break;
       default:
 	"Pass:%d Missing IC hndlr\n",cc->pass;

@@ -12,7 +12,7 @@
 
 **Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -21,11 +21,72 @@
 - Listen for sound and move the pointer on the MacBook
 - The power button, once the graceful shutdown is on the HP
 - Which things in the root of C should be hidden?
-- The new start-up loader on the HP: needs Steve's yes
 - Mouse, keyboard, sound and a few games by hand on both computers
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 14:06. In main: safe mode starts from any disk (known problem 103).**
+- *Three faults,* all in the released 0.1.4: no drive when CalicOS was copied as an image, a BIOS menu that was gone too soon, and all processors in use with UEFI
+- *Tests:* 10 of 10 start-ups, BIOS and UEFI with SATA, NVMe and USB. On 0.1.4 the unmarked disks fail
+- *Left:* the updater doesn't renew the BIOS menu or drive D. An old IDE disk doesn't start at all, a repair is being tested
+- *USB removal:* this morning's failures didn't come back on the faster disk, 30 of 30 starts. The pointer stood still because QEMU did, shown by making the same pause on purpose. Its last tests are running
+- *Disk flushes:* the tests that were missing run now, none has failed
+
+**1 Jan, 13:40. The ThinkStation is back, with a solid-state drive (note 61 done).**
+- *The start:* this session opened by itself. Every disk was found, although their names have swapped
+- *The disk:* Samsung SSD 850 EVO, 250 GB. It was empty and is healthy. It holds the folders in use and the test images; the system and the archives stay on the old disk
+- *Measured:* one full build, nothing else running: 148 s on the old disk, 119 s on the new one. A build is mostly computing, so the gain there is a fifth. How much faster several tests side by side get isn't measured yet
+- *The network:* most computers are on the wire now. The MacBook fetches 270 KB in 0.7 s. This morning half of that took 8 s
+- *Changed:* `push_update.py` looks up this computer's address, because it isn't 10.0.0.13 any more
+- *Next:* USB removal for build 9, then safe mode
+
+**1 Jan, 12:49. The ThinkStation is switched off for a new disk (Steve's note 61).**
+- *Mistake:* the note said **now** and came in at 12:39. I read it only at 12:44, when Steve asked
+- *Stopped:* all tests and side jobs. Everything is committed and pushed, each job on its own branch. No update of the HP or the MacBook was under way
+- *USB removal* (`claude/usbgone`): the code is finished and holds all of main. Open: on an EHCI port the test program didn't start twice, and the pointer seemed to stand still for a second. That comes first, build 9 waits for it
+- *Safe mode* (`claude/safe`): two causes found and repaired. It only looked for marked disks, and the BIOS menu was gone after less than a second. Passed on BIOS with SATA, the rest isn't tested
+- *Disk flushes* (`claude/flush`): the code is finished, some tests are missing. *Terminal* (`claude/term`): built together with the names, not tested yet
+- *Screen* (`claude/video2`): a whole picture takes 1.0 ms on the HP instead of 124, and 6.9 ms on the MacBook instead of 38.6. One start-up check failed on the newest build, so it isn't installed
+- *Also on their branches, in their tests:* shutdown's second round, network, ring 3's second round, SQLite
+- *After the start:* this session opens by itself. Then the new disk, a build measured before and after, and on with USB removal
+
+**1 Jan, 12:39. In main: names of files and folders are only text (known problem 102).**
+- *Why:* a stick with a cleverly chosen folder name could run a command with full rights as soon as its folder was listed. A link to an address in a document could do it when clicked. Both come from TempleOS
+- *Better on the way:* folders with a `$` in their name open with a click, and F5 starts programs with `$` or `%` in the name
+- *Tests:* 41 checks failed before, all pass now. Six general tests on the build with the new compiler and the kernel's repairs
+- *Ring 3, second round:* a mistake on the branch stopped every program at its start. Found and repaired there, its tests start over
+- *Safe mode:* a first repair works on BIOS starts. On UEFI starts the test doesn't see the start menu yet
+- *USB removal:* a build with all of main is being tested. Two parts failed at the first try; partly it was the test
+
+**1 Jan, 12:27. In main: eight repairs in the kernel (known problem 101).**
+- *What they do:* Ctrl-Alt-C and Ctrl-Alt-X can no longer lock a disk, freeze the system or leave lost space. A file that is being saved is finished first. Starting a program without enough memory gives an error and no longer stops the system
+- *New:* Ctrl-Alt-C during a save waits as long as the save takes, also when pressed twice. Ctrl-Alt-X still ends such a task after 5 seconds
+- *Tests:* each fault shown before and gone after. Six tests on the build with the new compiler, seven before that
+- *Found on the way, being repaired:* safe mode (3 in the start-up menu) stops without finding a drive in the QEMU test, on today's main too
+- *New driver for the screen:* measured on the HP, a full picture takes 1.0 ms instead of 124, every dot right. Not in main yet
+- *Finished on branches, in their last tests:* names from strangers can't run anything, and the walled command line as the usual one. RISC-V: the code generator does whole functions, 415 of 415 lines of the language test right in our small simulator. Paused there until build 9 is done
+- *Steve's laptop* (ASUS) ran some tests today, inside WSL only. It is a personal computer and stays as it is
+- *Steve's note 58:* TLS waits for 0.2, routine work goes to cheaper models, the main work keeps enough quota for itself
+
+**1 Jan, 11:45. In main: the compiler's repairs (Calico C 0.15, known problem 100). And drawing on the HP can be 40 times faster.**
+- *Compiler:* a review found 13 faults that gave wrong results without a word, all from TempleOS, and random programs found 3 more. 15 are repaired, one gives a warning now. No place in CalicOS itself was hit. What changes for programmers: [CALICO-C-CHANGELOG.md](../CALICO-C-CHANGELOG.md)
+- *Tests:* all new checks fail before and pass after, run directly on the HP and the MacBook (Steve's idea: it doesn't wait for a virtual machine). Full build, start-up 25 of 25, ring 3 and command line in QEMU. The old compiler hung the HP once in a test; the watchdog restarted it
+- *Drawing, measured on the HP:* the whole picture took 125 ms. With write combining, where the processor collects the dots before it sends them, it takes 3 ms. This was a measurement, all put back. It now gets built in
+- *Corrected:* the estimate of 0.8 s for 1600x1200 below is wrong. The screen's memory isn't slow, the driver's way of writing each dot by itself is: a plain copy of the picture takes 3 to 7 ms
+- *Kernel:* eight more faults are proven and repaired on a branch, such as a locked disk after Ctrl-Alt-C. The general tests are running, then it gets merged
+
+**1 Jan, 11:16. The HP's drawing speed measured, and both computers are development machines now.**
+- *Decided by Steve:* the HP and the MacBook may be changed freely for development, processor settings included. The watchdog still comes first on the HP. The MacBook has none, so risky things go through QEMU and the HP before it
+- *Measured on the HP, build 8, 640x480:* a picture with nothing changed takes 0.07 ms, one with every dot changed 125 ms (about 3 ms in QEMU). A new picture is due every 33 ms, so big changes jerk. A full picture at 1600x1200 would take about 0.8 s (worked out, not measured)
+- *What follows:* faster drawing comes before the screen's own resolution. A large size is only chosen by itself where drawing is fast enough
+- *Early check of main for build 9:* finished, all 15 tests passed, the SSH client in four parts (253 checks)
+
+**1 Jan, 10:39. Four decisions by Steve, and five reviews of the core.**
+- *Decided:* programs may be offered full rights as a question, No first. The command line behind walls (ring 3) becomes the normal one now. Faster drawing may be tried on the HP. CalicOS starts in the screen's own resolution when nobody chose one. Work on all of it has begun
+- *Reviews:* shutdown together with disk flushes, memory and tasks, network, and plans for ring 3 and video are done; the compiler's is running. They found real faults, most of them old. Each is shown in a test first and then repaired; details come with the repairs
+- *Early check of main for build 9:* 14 of 15 tests passed. The SSH client was too long for one go: 162 checks in two parts passed, two parts are still to come
+- *Repaired:* the Recycle Bin test. It copies a piece of the SSH server's source and didn't fit this morning's change. The system was right
 
 **1 Jan, 10:06. In main: the graceful shutdown, with the power button (Steve's wish of 31 December).** How it works: [docs/SHUTDOWN.md](../SHUTDOWN.md)
 - *What people see:* the screen dims and a box counts down 5 seconds, with "now" and Cancel. Windows with unsaved text are named first
