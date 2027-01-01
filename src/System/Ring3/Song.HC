@@ -67,8 +67,9 @@ U0 R3SongsClean()
 public U0 R3SongRun()
 {//In the song's own task
   U8 *st=MStrPrint(R3_SONG_NAME,Fs);
-  R3App(st,,,,TRUE);
+  I64 res=R3App(st,,,,TRUE);
   Del(st,FALSE,FALSE,FALSE);	//It couldn't be compiled
+  if (res==R3_FAULTED || res==R3_NOT_THERE) Sleep(8000);	//Time to read why
   Free(st);
 }
 
@@ -112,7 +113,7 @@ I64 R3Song(CR3Proc *p,I64 what,I64 user)
 	task->title_src=TTS_LOCKED_CONST;
 	TaskExe(task,Fs,";",1<<JOBf_WAKE_MASTER|1<<JOBf_FREE_ON_COMPLETE);	//Until it has its window
 	WinHorz(task->win_left,task->win_left+50,task);
-	WinVert(2,2+8,task);
+	WinVert(MaxI64(2,Fs->win_bottom-9),MaxI64(2,Fs->win_bottom-9)+8,task);	//At the bottom: the top has the list
 	task->win_inhibit=WIG_NO_FOCUS_TASK_DFT;
 	if (front) WinFocus(Fs);	//A new window comes to the front, and the keys are for the program
 	TaskExe(task,NULL,"R3SongRun;",1<<JOBf_EXIT_ON_COMPLETE|1<<JOBf_FREE_ON_COMPLETE);

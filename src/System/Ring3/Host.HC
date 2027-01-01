@@ -858,6 +858,21 @@ U8 *R3AskNum(U8 *header)
   return res;
 }
 
+Bool R3PickKey(CDoc *doc,U8 *,I64 ch,I64 sc)
+{//Up and Down in a list, over lines that can't be chosen. The document's own keys stop at an empty line
+  CDocEntry *e=doc->cur_entry;
+  if (ch || sc&(SCF_SHIFT|SCF_CTRL|SCF_ALT) || sc.u8[0]!=SC_CURSOR_DOWN && sc.u8[0]!=SC_CURSOR_UP) return FALSE;
+  do {
+    if (sc.u8[0]==SC_CURSOR_DOWN) e=e->next;
+    else e=e->last;
+  } while (e!=doc && e->type_u8!=DOCT_MENU_VAL);
+  if (e!=doc) {
+    doc->cur_entry=e;
+    doc->cur_col=e->min_col;
+  }
+  return TRUE;
+}
+
 I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
 {//Choose one of its lines. Behind a tab: text beside it, behind a second one: in red. A line that begins
 //with a tab can't be chosen
@@ -893,6 +908,7 @@ I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
 	DocPrint(doc,"\n");
 	i++;
       }
+      doc->user_put_key=&R3PickKey;
       res=PopUpMenu(doc);
       DocDel(doc);
       if (!(0<=res<i)) res=-1;

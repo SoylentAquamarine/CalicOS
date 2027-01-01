@@ -50,23 +50,24 @@ I64 Left()
 }
 CTask *pt,*s,*watch;
 I64 n,size,used;
-U8 *st,*all=CAlloc(0x10000);
+U8 *st,*first=CAlloc(0x40000),*all=first;
 Sleep(8000);
 DirMk("::/Home/OUT");
 used=sys_code_bp->used_u8s;
 pt=User("R3App(\"::/Programs/Songs/Run.HC\");\n");
 watch=NULL;
-while (!FileFind("~/Ring3/Files/Songs/ended.TXT")) {	//What the bad song says in its window
-  if ((s=SongTask) && DocPut(s) && StrLen(all)<0xC000) {
+while (!FileFind("~/Ring3/Files/Songs/includes.TXT")) {	//What the bad song says in its window
+  if ((s=SongTask) && DocPut(s) ) {
     if (!watch) Put("title",s->task_title);
-    watch=s;
     st=DocSave(DocPut(s),&size);
-    if (StrLen(all)<=StrLen(st)<0xC000) StrCpy(all,st);
+    if (watch!=s && StrLen(all)<0x8000) all+=StrLen(all);	//Another song: behind the first
+    watch=s;
+    if (StrLen(all)<=StrLen(st)<0x4000) StrCpy(all,st);
     Free(st);
   }
   Sleep(50);
 }
-Put("evil",all);
+Put("evil",first);
 while (!FileFind("~/Ring3/Files/Songs/ready.TXT")) Sleep(50);
 SongTask(&n);
 Put("one",MStrPrint("%d",n));
@@ -177,6 +178,8 @@ def main():
     out = lambda f: get(f"Home/OUT/{f}.TXT")  # noqa: E731
     began = time.time()
     try:
+        if wait(80, lambda: out("title")):
+            press(["@evil0", "@evil1", "@evil2"])
         for n in range(12):
             if out("dead") or wait(12, lambda: out("dead")):
                 break
@@ -209,7 +212,7 @@ def main():
     check("5EC4E7" not in evil and kept("mem") == "1", "it can't read the memory of the program that gave it out")
     check(not get("Home/EXE.TXT"), "nothing of it runs while it is compiled")
     check(kept("mine") == "mine" and "mine=42" in get("Home/Ring3/Num/Songs.TXT"), "the program's file and number are as they were")
-    check(kept("includes") == "0", "it can't take in the program's files: " + kept("includes"))
+    check("PLAIN" in evil and not re.search(r"INSIDE\b(?!\")|TAKEN\d(?!\\?\")", evil), "a song can't take in the program's files")
     check(kept("ended") == "0", "it ends by itself")
     check(kept("loops") == "1" and kept("stopped") == "0", f"ended 14 times at any moment, {kept('worst')} ms at most")
     check(out("one") == "1", "one at a time")

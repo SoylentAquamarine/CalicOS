@@ -1,6 +1,5 @@
 #needs read "~/Music" "a song that asks"
 #needs network "a song that asks"
-#exe {FileWrite("C:/Home/EXE.TXT","x",1);};
 CR3File f;
 CR3Picked k;
 U8 b[1024];

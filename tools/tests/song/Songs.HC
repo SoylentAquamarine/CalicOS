@@ -48,22 +48,21 @@ for (i=0;i<100 && SongRuns;i++) Sleep(100);
 Say("ended",SongRuns);	//It ends by itself
 Say("mem",*secret==0x5EC4E75EC4E7);
 
-FileWrite("Inc.HC","Sleep(9000);",12);	//A source can take in what lies in its folder: not this program's files
+st="#exe {FileWrite(\"C:/Home/EXE.TXT\",\"x\",1);};\n;";
+SongPlay("Exe",st,StrLen(st));
+Sleep(2500);
+FileWrite("Inc.HC","\"INSIDE\";",9);	//A source can take in what lies in its folder: not this program's files
 n=0;
-st="#include \"../Files/Songs/Inc\"\n;";
+st="#include \"../Files/Songs/Inc\"\n\"TAKEN1\";\n;";
 SongPlay("Inc",st,StrLen(st));
 Sleep(3000);
-if (SongRuns) n++;
-st="#include \"C:/Home/Ring3/Files/Songs/Inc\"\n;";
+st="#include \"C:/Home/Ring3/Files/Songs/Inc\"\n\"TAKEN2\";\n;";
 SongPlay("Inc",st,StrLen(st));
 Sleep(3000);
-if (SongRuns) n++;
-st="Sleep(9000);";		//But so it would show
+st="\"PLAIN\";Sleep(9000);";	//But this shows
 SongPlay("Inc",st,StrLen(st));
 Sleep(3000);
-if (!SongRuns) n+=10;
-Say("includes",n);
-n=0;
+Say("includes",1);
 
 loop="Snd(60);while (TRUE);";
 SongPlay("Loop",loop,StrLen(loop));

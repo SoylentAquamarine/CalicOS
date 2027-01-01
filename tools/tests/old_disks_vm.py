@@ -23,9 +23,10 @@ SRC = ("System/Kernel/KernelA.HH", "System/Adam/DolDoc/DocFile.HC", "System/Adam
        *(f"System/Ring3/{f.name}" for f in sorted((ROOT / "src/System/Ring3").glob("*.HC"))),
        *(f"Programs/OldDisks/{f.name}" for f in sorted((ROOT / "src/Programs/OldDisks").iterdir())))
 # The list: everything to Documents, yes, close. All disks: yes to reading, yes to the folder, close. Then the third file,
-# a letter with dollar signs, and back
+# a letter with dollar signs, and back; then data: a message
 KEYS = ("ret", "=2", "right", "ret", "=6", "down", "ret", "=3", "down", "ret", "=2", "right", "ret", "=2", "right", "ret", "=14",
-        "down", "ret", "=3", "down", "down", "down", "down", "ret", "=3", "shift-esc", "=3", "shift-esc")
+        "down", "ret", "=3", "down", "down", "down", "ret", "=3", "esc", "=2", "down", "down", "down", "down", "ret", "=2", "ret", "=2",
+        "shift-esc", "=2", "shift-esc")
 FUZZ = 400
 
 
