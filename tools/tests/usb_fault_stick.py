@@ -119,6 +119,8 @@ class Stick:
         self.send(self.wire.frame(kind, ident, body))
 
     def reset(self):
+        if self.again and self.rw:
+            self.ready = self.clock() + self.again
         self.config = 0
         self.sense = (0, 0)
         self.halted = set()
@@ -252,6 +254,8 @@ class Stick:
              'hang': 'hang', 'dead': 'dead'}
     flush = 'yes'
     slow = 0  # Seconds after it is plugged in until it is ready, as a disk that has to start turning
+    again = 0  # The same after each reset, once something was read from it: a BIOS has started from it
+    empty = False  # A card reader without a card
     ready = 0
     flushes = 0
     silent = False
@@ -275,6 +279,8 @@ class Stick:
         self.stage = 'data' if self.length else 'csw'
         if n < (10 if op in (37, 40, 42, 53) else 6):
             self.fail(0x24)
+        elif op in (0, 37, 40, 42) and self.empty:
+            self.fail(0x3A, 2)
         elif op in (0, 37, 40, 42) and self.clock() < self.ready:
             self.fail(4, 2)
         elif op == 18:
@@ -446,6 +452,8 @@ def main():
     parser.add_argument('--speed', choices=['full', 'high'], default='high')
     parser.add_argument('--fault', action='append', type=Fault.parse, default=[], help=', '.join(FAULTS))
     parser.add_argument('--slow', type=float, default=0, help='seconds until it is ready')
+    parser.add_argument('--again', type=float, default=0, help='the same after a reset, once it was read from')
+    parser.add_argument('--empty', action='store_true', help='a card reader without a card')
     parser.add_argument('--flush', choices=Stick.FLUSH, default='yes')
     parser.add_argument('--log')
     parser.add_argument('--dump')
@@ -466,7 +474,7 @@ def main():
         log = open(args.log, 'a') if args.log else None
         stick = Stick(image, sock.sendall, args.speed, args.fault, log, args.replug_after)
         stick.flush = args.flush
-        stick.slow = args.slow
+        stick.slow, stick.again, stick.empty = args.slow, args.again, args.empty
         try:
             while not stopping:
                 if select.select([sock], [], [], 0.05)[0]:
