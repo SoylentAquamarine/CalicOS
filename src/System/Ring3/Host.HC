@@ -33,6 +33,7 @@ class CR3Win
   I64	loaded,part,part_end;	//Sources that came later; where the last one lies
   I64	lost;		//Memory that sources with mistakes cost: the compiler keeps what it knew of them
   CHashTable *part_names;	//Its names, as the compiler knows them
+  U8	*io_buf;	//What is being written to a file: R3IoBuf
   U8	*picks,*ask;	//Files that the person picked, and the open window for it: Picked.HC
   I64	pick_num,kept_gen;
   CTask	*song_task;	//The song it plays: Song.HC
@@ -404,6 +405,19 @@ U8 *R3FileName(CR3Proc *p,I64 user)
 extern I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE);
 #include "::/System/Ring3/Song"
 
+U0 R3IoFree(CR3Win *w)
+{
+  U8 *buf=w->io_buf;
+  w->io_buf=NULL;
+  Free(buf);
+}
+
+U8 *R3IoBuf(CR3Win *w,I64 size)
+{//For a copy of what a program writes. If the disk throws, R3HostSafe can free it
+  R3IoFree(w);
+  return w->io_buf=MAlloc(size);
+}
+
 I64 R3TreeSize(CDirEntry *de)
 {
   I64 res=0;
@@ -699,11 +713,11 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       res=0;
       if (st[StrLen(w->files)] && !(found && de.attr&RS_ATTR_DIR) && R3FilesSize(w)+io.size<=R3F_ALL_MAX) {
 	R3DirsMk(w,st);
-	buf=MAlloc(io.size+1);
+	buf=R3IoBuf(w,io.size+1);
 	R3Arm(p);
 	MemCpy(buf,io.buf,io.size);
 	res=FileWrite(st,buf,io.size)!=0;
-	Free(buf);
+	R3IoFree(w);
       }
       break;
     case R3F_DEL:
@@ -1267,7 +1281,37 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
   }
   return R3_ENOSYS;
 }
-fp_r3_sys=&R3HostSys;
+
+I64 R3HostSafe(CR3Proc *p,I64 *f)
+{//Files: an error of the disk is the result of the call, not the end of the program. It may still have
+//something to save elsewhere. Ctrl-Alt-C goes on to R3Here
+  CR3Win *w=p->win;
+  I64 res=R3_EIO;
+  switch (f[0]) {
+    case R3S_FILE:
+    case R3S_PICKED:
+    case R3S_REG:
+    case R3S_PART:
+    case R3S_SONG:
+      break;
+    default:
+      if (f[0]!=R3S_WIN || f[3]!=R3W_NUMS && f[3]!=R3W_NUMS_PUT) return R3HostSys(p,f);
+  }
+  try
+    res=R3HostSys(p,f);
+  catch {
+    R3IoFree(w);
+    if (Fs->except_ch!='Break') {
+      Fs->catch_except=TRUE;
+      DrvsRelease();	//Else others would wait for it
+      BlkDevsRelease();
+      if (w->shell) "$$RED$$It didn't work: the disk is full, or it gives errors.$$FG$$\n";
+    }
+    res=R3_EIO;
+  }
+  return res;
+}
+fp_r3_sys=&R3HostSafe;
 
 public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE)
 {//Compile a Calico C program and run it in ring 3, in this window. Its result, or R3_FAULTED. shell: see R3Shell

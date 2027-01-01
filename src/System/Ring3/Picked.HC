@@ -647,13 +647,13 @@ I64 R3PickWrite(CR3Proc *p,CR3Pick *k,CR3Picked *io)
   U8 *buf,*dir;
   I64 res=0;
   if (!(0<=io->size<=R3F_SIZE_MAX) || io->size && !R3UserOk(p,io->buf,io->size)) return R3_EFAULT;
-  buf=MAlloc(io->size+1);
+  buf=R3IoBuf(p->win,io->size+1);
   MemCpy(buf,io->buf,io->size);
   dir=R3DirOf(k->path);
   if (R3There(dir,TRUE) && !FileFind(k->path,,FUF_JUST_DIRS) && DocWallAdd(k->path))
     res=FileWrite(k->path,buf,io->size)!=0;
   Free(dir);
-  Free(buf);
+  R3IoFree(p->win);
   return res;
 }
 
@@ -674,7 +674,7 @@ I64 R3PickPut(CR3Proc *p,CR3Pick *k,CR3Picked *io,U8 *name)
     return R3_EACCES;
   }
   if (!dir) {
-    buf=MAlloc(io->size+1);
+    buf=R3IoBuf(p->win,io->size+1);
     MemCpy(buf,io->buf,io->size);
   }
   if (!R3There(k->path,TRUE) || FileFind(path,,FUF_Z_OR_NOT_Z)) res=0;
@@ -702,7 +702,7 @@ I64 R3PickPut(CR3Proc *p,CR3Pick *k,CR3Picked *io,U8 *name)
 	res=FileWrite(path,buf,io->size)!=0;
       }
     }
-  Free(buf);
+  R3IoFree(p->win);
   Free(path);
   return res;
 }

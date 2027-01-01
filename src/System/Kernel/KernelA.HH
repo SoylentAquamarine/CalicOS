@@ -4014,6 +4014,7 @@ public class CInsReg
 #define R3_ENOSYS	(-38)
 #define R3_EFAULT	(-14)
 #define R3_EBADF	(-9)
+#define R3_EIO		(-5)	//The disk is full or broken, or the system had no memory for it
 #define R3_ENOMEM	(-12)
 #define R3S_MISSING	0x10FF	//In place of a function that isn't there
 #define R3S_FRAME	0x1001	//(CR3Io *)
