@@ -339,6 +339,7 @@ U0 Main()
       Kill(b);
     } else
       hit++;
+    Say("  round %d, %d of them by the key",i+1,hit);
   }
   Check(hit>0,"%d of %d times the key came while ended tasks were freed",hit,i);
 }
@@ -476,6 +477,7 @@ U0 Main()
   used=sys_code_bp->used_u8s-used;
   Check(n==300,"%d of 300 were refused",n);
   Check(used<0x8000,"%d KB more in use than before",used/1024);
+  Say("END");	//There is no memory to compile the next line
 }
 ''')
 PARTS["spawncpu"] = (60, SPAWN + r'''
@@ -486,6 +488,7 @@ U0 Main()
   Say("now on the other processor");
   n=Tries(20,1);
   Check(n==20,"%d of 20 were refused, and the one who asked was told",n);
+  Say("END");
 }
 ''')
 PARTS["menu"] = (60, r'''
@@ -593,7 +596,10 @@ def part(image, name, keep):
     finally:
         vm.kill()
         vm.wait()
+    started = lines is not None
     lines = [x for x in lines or [] if x]
+    if "END" in lines:
+        lines = lines[:lines.index("END") + 1]
     bad = sum("FAIL" in x for x in lines)
     print(f"{name}:")
     for x in lines:
@@ -601,7 +607,7 @@ def part(image, name, keep):
             print("  " + x)
     if "END" not in lines:
         bad += 1
-        print(f"  FAIL it stopped here: no answer after {time.time()-began:.0f} s" if lines else "  FAIL it never began")
+        print(f"  FAIL it stopped here: no answer after {time.time()-began:.0f} s" if started else "  FAIL it never began")
     if name == "write":
         part_file = folder / "c.raw"
         with raw.open("rb") as f, part_file.open("wb") as g:
