@@ -38,6 +38,7 @@ second:   a program holds a second disk with an unflushed block and asks for pow
 heldonly: the asker holds the start-up disk and nothing else touches it: it is written out and named.
 late:     a disk needs 14 s to empty its cache: the power stays on until it has answered.
 turn:     three slow disks use up the time for all disks: the healthy fourth still gets its try.
+rests:    a disk task that waits as the SATA and NVMe drivers do isn't called a file that is still being written.
 wake:     a disk task that was left behind comes back during the last steps, at ten moments: each restart comes.
 bootfail: the start-up disk says no to its flush: the restart comes, the next start says the stop wasn't clean.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
@@ -1479,12 +1480,13 @@ def more_disks(vm, n):
 def sx(go):
     """Hook code: the added disks' letters in sx_let, and up to three disks whose answer to "empty your cache"
     the test changes, for the shutdown's disk tasks only: late by sx_ms (bits in sx_slow), or no (bits in sx_no)."""
-    text = "U8 sx_let[8];\nI64 sx_n=0,sx_ms=0,sx_slow=0,sx_no=0,sx_once=0;\n"
+    text = "U8 sx_let[8];\nI64 sx_n=0,sx_ms=0,sx_slow=0,sx_no=0,sx_once=0,sx_rest=0,sx_seen=0,*sx_w=NULL;\n"
     for i in range(3):
         text += f"""Bool (*sx_real{i})(U8 *buf,I64 blk,I64 cnt,Bool wr);
 Bool SxXfer{i}(U8 *buf,I64 blk,I64 cnt,Bool wr)
 {{
   Bool r;
+  I64 k;
   if (wr==TRUE && !StrCmp(Fs->task_name,"ShutDown disk")) {{
     if (sx_no&{1 << i}) {{
       if (cnt>0) (*sx_real{i})(buf,blk,cnt,2);
@@ -1494,6 +1496,22 @@ Bool SxXfer{i}(U8 *buf,I64 blk,I64 cnt,Bool wr)
     if (sx_slow&{1 << i}) {{
       if (sx_once) sx_slow&=~{1 << i};	//Slow the first time only
       OutU8(0xE9,'A'+{i});	//"Asked", for the test
+      if (sx_rest && sx_w) {{	//It waits as the SATA and NVMe drivers do: the task counts as writing a file
+	if (!Fs->fs_wr) Fs->fs_wr_end=0;
+	Fs->fs_wr++;
+	lock (*sx_w)++;
+	for (k=0;k<sx_ms;k+=20) {{
+	  Sleep(20);
+	  if (!sx_seen) {{
+	    if (StrFind("still being written",sd_skip)) {{
+	      sx_seen=1;
+	      OutU8(0xE9,'W');	//The box calls this task a file
+	    }}
+	  }}
+	}}
+	Fs->fs_wr--;
+	lock (*sx_w)--;
+      }} else
       Sleep(sx_ms);	//After the disk's own work. The disk's lock is held, as with a slow disk
       OutU8(0xE9,'a'+{i});	//"Answered", for the test: QEMU's debug port, if it has one
     }}
@@ -1628,6 +1646,51 @@ def late(image):
     return bad
 
 
+RESTS = r"""  if (!sx_n) return;
+  SxHook0(sx_let[0]);
+  sx_slow=1;
+  sx_rest=1;
+  sx_w=SdKernel("fs_writes");
+  sx_ms=30000;	//Longer than the shutdown takes: the task is in its wait at every later step
+  FileWrite("::/Home/ASK.TXT","x",1);
+  ShutDown(SD_RESTART,0,"a test (a disk task that counts as a writer)");
+"""
+
+
+def rests(image):
+    """A disk doesn't answer, and its task waits the way the SATA and NVMe drivers wait: it counts as a task
+    that writes a file (DskRest in the kernel). The shutdown names the disk. It must not say as well that a
+    file is still being written: that count is for the programs' files."""
+    vm, bad = sx_vm(image, "rests", RESTS), []
+    more_disks(vm, 1)
+    port = vm.folder / "port"
+    vm.drives += ["-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9"]
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        letter = sx_letters(vm, 1)
+        if not letter or not vm.wait(20, lambda: vm.text("Home/ASK.TXT")):
+            return ["the second disk wasn't found, or nothing was asked: no test"]
+        if vm.wait_log(r" 1 \S+ \d+ \S+ start ShutDown Shutdown steps:", 60):
+            save_png(vm.picture("box"))
+        if not vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 120):
+            return ["no restart within 120 s"]
+        seen = port.read_bytes() if port.exists() else b""
+        print(f"    the debug port: {seen.decode('latin-1')}")
+        if b"A" not in seen or b"a" in seen:
+            bad.append("the disk's task wasn't in its wait during the last steps: no test")
+        if b"W" in seen:
+            bad.append("the box called the shutdown's own disk task a file that is still being written")
+        lines(vm, rf"skipped: [^\n]*disk {letter} doesn't answer", r"note start \S+ Clean stop", bad=bad)
+        text = vm.log()
+        if "NOT counted as written out" in text:
+            bad.append("the log says the disks don't count as written out")
+    finally:
+        vm.done()
+    return bad
+
+
 TURN = r"""  if (sx_n!=3) return;
   SxHook0('C');
   SxHook1(sx_let[0]);
@@ -1651,6 +1714,8 @@ def turn(image):
         if not found:
             return ["the three disks weren't found: no test"]
         last = found[2]
+        if vm.wait_log(r" 1 \S+ \d+ \S+ start ShutDown Shutdown steps:", 90):
+            save_png(vm.picture("box"))                 # The box names three disks then: more than one line
         if not vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 150):
             return ["no restart within 150 s"]
         text = vm.log()
@@ -1907,7 +1972,7 @@ PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "edit
          "program": program, "updater": updater, "keys": keys,
          "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
          "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost,
-         "textonly": textonly, "holder": holder, "second": second, "late": late, "turn": turn, "wake": wake, "heldonly": heldonly, "bootfail": bootfail, "finish": finish, "refuses": refuses, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "textonly": textonly, "holder": holder, "second": second, "late": late, "turn": turn, "wake": wake, "heldonly": heldonly, "rests": rests, "bootfail": bootfail, "finish": finish, "refuses": refuses, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():

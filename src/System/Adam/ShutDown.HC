@@ -170,6 +170,17 @@ U0 SdSkipBox(U8 *what,Bool failed=FALSE)
   }
 }
 
+U0 SdSkipSwap(U8 *old,U8 *now)
+{//What the box says about one thing has changed. Where now is longer than old it is added instead
+  U8 *p=StrFind(old,sd_skip),rest[160];
+  if (p && StrLen(now)<=StrLen(old)) {
+    StrCpy(rest,p+StrLen(old));
+    StrCpy(p,now);
+    CatPrint(sd_skip,"%s",rest);
+  } else
+    SdSkipBox(now);
+}
+
 I64 SdUntil(I64 ms)
 {//When a step that may take ms has to end: not after the end of all steps, but it gets a moment
   I64 end=cnts.jiffies+ms;
@@ -238,7 +249,7 @@ U0 SdDim(CDC *dc)
 U0 SdDraw(CDC *dc)
 {//In the window manager's task, in front of all windows
   I64 i,k,w,x=(GR_WIDTH-SD_W)/2,y=(GR_HEIGHT-SD_H)/2;
-  U8 st[200];
+  U8 st[200],sk[160],*p;
   if (sd_state==SDS_SAFE) {
     ThRect(dc,0,0,GR_WIDTH,GR_HEIGHT,BLACK);
     if (*sd_skip) {	//Not "safe": something wasn't written
@@ -310,10 +321,21 @@ U0 SdDraw(CDC *dc)
     if (*sd_skip) {
       if (sd_failed) GrSmooth(dc,x+20,y+116,"This couldn't be finished:",TH_BUTTON_TEXT,FALSE);
       else GrSmooth(dc,x+20,y+116,"Skipped, it took too long:",TH_BUTTON_TEXT,FALSE);
-      i=GrSmoothFit(sd_skip,SD_W-40,FALSE);
-      MemCpy(st,sd_skip,i);
-      st[i]=0;
-      GrSmooth(dc,x+20,y+136,st,TH_BUTTON_TEXT,FALSE);
+      MemCpy(sk,sd_skip,sizeof(sk));	//The shutdown's task may add to it meanwhile
+      sk[sizeof(sk)-1]=0;
+      p=sk;
+      for (k=0;k<3 && *p;k++) {	//Three lines at most, broken between words
+	i=GrSmoothFit(p,SD_W-40,FALSE);
+	if (p[i]) {
+	  w=i;
+	  while (w>0 && p[w-1]!=' ') w--;
+	  if (w>0) i=w;
+	}
+	MemCpy(st,p,i);
+	st[i]=0;
+	GrSmooth(dc,x+20,y+136+k*20,st,TH_BUTTON_TEXT,FALSE);
+	p+=i;
+      }
     }
   }
 }
@@ -737,9 +759,12 @@ I64 SdLockAll(I64 ms,Bool say)
 	sd_disk[i].held=TRUE;
       else {
 	bad++;
-	StrPrint(st,"disk %C is busy",bd->first_drv_let);
-	if (say) SdSkip(st);
-	else SdSkipBox(st);
+	//In the last pass (say is FALSE) a disk that didn't answer, or failed, is named already
+	if (say || sd_disk[i].state!=1 && sd_disk[i].state!=3) {
+	  StrPrint(st,"disk %C is busy",bd->first_drv_let);
+	  if (say) SdSkip(st);
+	  else SdSkipBox(st);
+	}
       }
     }
   }
@@ -1159,14 +1184,16 @@ U0 SdLate()
 //still emptying its cache gets the 30 s the kernel allows it, counted from its start.
   I64 i;
   CSdDisk *d;
+  U8 was[64];
   for (i=0;i<BLKDEVS_NUM;i++) {
     d=&sd_disk[i];
     if (d->state==1 && d->bd) {
       StrPrint(sd_step,"waiting for disk %C, 30 s at most",d->bd->first_drv_let);
       while (d->state==1 && cnts.jiffies-d->t0<30000) Sleep(20);
       if (d->state==2) {
+	StrPrint(was,"disk %C doesn't answer",d->bd->first_drv_let);
 	StrPrint(sd_step,"disk %C answered late",d->bd->first_drv_let);
-	SdSkipBox(sd_step);
+	SdSkipSwap(was,sd_step);	//The log has stopped: only the box can say it
       }
     }
   }
