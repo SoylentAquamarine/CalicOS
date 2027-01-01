@@ -19,6 +19,7 @@ extern Bool BlkDevLock(CBlkDev *bd);
 extern CBlkDev *BlkDevNextFreeSlot(U8 first_drv_let,I64 type);
 extern Bool BlkDevUnlock(CBlkDev *bd,Bool rst=FALSE);
 extern U0 BlkDevsRelease();
+extern Bool BlkDevWrite(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt);
 extern Bool BlkRead(CDrv *dv,U8 *buf, I64 blk, I64 cnt);
 extern Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt);
 extern Bool BlkWriteLater(CDrv *dv,U8 *buf,I64 blk,I64 cnt);

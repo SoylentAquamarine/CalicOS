@@ -461,16 +461,25 @@ U0 FRedSeaGrow(CFile *f,I64 blocks)
 //published one until close. Only an earlier private extent can go now.
   CDrv *dv=f->dv;
   I64 old=f->de.clus,n=(f->de.size+BLK_SIZE-1)/BLK_SIZE,
-      c=ClusAlloc(dv,0,blocks,TRUE),i,left=f->de.size%BLK_SIZE;
-  U8 buf[BLK_SIZE];
+      c=ClusAlloc(dv,0,blocks,TRUE),i,k,left=f->de.size%BLK_SIZE;
+  U8 *buf=NULL;
   try {
-    for (i=0;i<n;i++) {
-      BlkRead(dv,buf,old+i,1);
-      if (i==n-1 && left) MemSet(buf+left,0,BLK_SIZE-left);
-      BlkWrite(dv,buf,c+i,1);
+    buf=MAlloc(CLUS_RUN_BLKS*BLK_SIZE);
+    for (i=0;i<n;i+=k) {//No name leads there before FClose, and that flushes
+      k=MinI64(n-i,CLUS_RUN_BLKS);
+      BlkRead(dv,buf,old+i,k);
+      if (i+k==n && left) MemSet(buf+(k-1)*BLK_SIZE+left,0,BLK_SIZE-left);
+      BlkWriteLater(dv,buf,c+i,k);
     }
-    if (blocks>n) BlkWriteZero(dv,c+n,blocks-n);
+    MemSet(buf,0,CLUS_RUN_BLKS*BLK_SIZE);
+    for (;i<blocks;i+=k) {
+      k=MinI64(blocks-i,CLUS_RUN_BLKS);
+      BlkWriteLater(dv,buf,c+i,k);
+    }
+    Free(buf);
   } catch {
+    Free(buf);
+    buf=NULL;
     if (c) {
       i=c;
       c=0;
