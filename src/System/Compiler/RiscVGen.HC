@@ -265,3 +265,118 @@ U0 RvLeave(CRv *rv,I64 frame,I64 saved)
   RvRI(rv,RV_ADDI,RVR_SP,RVR_SP,16);
   RvOp(rv,RV_JALR|RVR_RA<<15);
 }
+
+//**** The expression stack, as in the ARM64 back end (A64Home to A64Drop)
+
+#define RVV_REG		0	//In its own register
+#define RVV_IMM		1	//Constant val
+#define RVV_FP		2	//Address s0+val
+#define RVV_ARG		3	//Stored as an argument of a call that comes later
+#define RV_VALS		256
+
+class CRvVal
+{
+  I64	kind,val,r;	//r: which stack register, 0 is s1
+};
+
+class CRvGen
+{
+  CRv	*rv;
+  I64	top,
+	regs;		//Registers needed, found while going
+  CRvVal v[RV_VALS];
+};
+
+I64 RvHome(CRvGen *g,I64 i)
+{//The register that belongs to value i. t0 after a mistake.
+  I64 r;
+  if (i<0 || i>=g->top) {
+    RvBad(g->rv,"the expression stack is empty");
+    return RVR_T0;
+  }
+  r=g->v[i].r;
+  if (r>=RV_STK_REGS) {
+    RvBad(g->rv,"the expression is too deep");
+    return RVR_T0;
+  }
+  if (r>=g->regs)
+    g->regs=r+1;
+  return RvSReg(r);
+}
+
+U0 RvPush(CRvGen *g,I64 kind,I64 val=0)
+{//A new value on top. An argument that is stored gives its register back.
+  CRvVal *v=&g->v[g->top];
+  if (g->top>=RV_VALS) {
+    RvBad(g->rv,"the expression is too long");
+    return;
+  }
+  v->kind=kind;
+  v->val=val;
+  v->r=0;
+  if (g->top) {
+    v->r=(v-1)->r;
+    if ((v-1)->kind!=RVV_ARG)
+      v->r++;
+  }
+  g->top++;
+}
+
+I64 RvValReg(CRvGen *g,I64 i)
+{//Make sure value i is in its register
+  I64 r=RvHome(g,i);
+  CRvVal *v;
+  if (i<0 || i>=g->top)
+    return r;
+  v=&g->v[i];
+  switch (v->kind) {
+    case RVV_IMM:
+      RvLi(g->rv,r,v->val);
+      break;
+    case RVV_FP:
+      RvAddImm(g->rv,r,RVR_S0,v->val);
+      break;
+    case RVV_ARG:
+      RvBad(g->rv,"an argument is used twice");
+      break;
+  }
+  v->kind=RVV_REG;
+  return r;
+}
+
+I64 RvValZ(CRvGen *g,I64 i)
+{//The same, but the zero register for a constant zero
+  if (i>=0 && i<g->top) {
+    if (g->v[i].kind==RVV_IMM && !g->v[i].val)
+      return RVR_ZERO;
+  }
+  return RvValReg(g,i);
+}
+
+I64 RvValAddr(CRvGen *g,I64 i,I64 *_off)
+{//Value i as an address: returns the base register, *_off the distance
+  *_off=0;
+  if (i>=0 && i<g->top) {
+    if (g->v[i].kind==RVV_FP) {
+      *_off=g->v[i].val;
+      return RVR_S0;
+    }
+  }
+  return RvValReg(g,i);
+}
+
+U0 RvValRes(CRvGen *g,I64 i,I64 r)
+{//Value i is now what register r holds
+  RvMov(g->rv,RvHome(g,i),r);
+  if (i>=0 && i<g->top)
+    g->v[i].kind=RVV_REG;
+}
+
+U0 RvDrop(CRvGen *g,I64 n)
+{
+  g->top-=n;
+  if (g->top<0) {
+    g->top=0;
+    RvBad(g->rv,"the expression stack is empty");
+  }
+}

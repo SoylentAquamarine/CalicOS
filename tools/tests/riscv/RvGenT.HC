@@ -3,8 +3,13 @@
 //The test then runs the image in tools/riscv/rvsim.py and looks at the registers.
 #include "C:/Temp/RiscVGen.HC"
 
+I64 rvg_regs;
+
 U0 RvGenProg(CRv *rv,I64 *lb)
 {
+  CRvGen *g=CAlloc(sizeof(CRvGen));
+  I64 r,off;
+  g->rv=rv;
   RvLi(rv,RVR_SP,0x80300000);
   RvLi(rv,9,1000);			//s1
   RvLi(rv,18,7);			//s2
@@ -27,11 +32,27 @@ U0 RvGenProg(CRv *rv,I64 *lb)
   RvLi(rv,11,0);
   RvOp(rv,0x73);
   lb[1]=RvHere(rv);
-  RvEnter(rv,32,2);
+  RvEnter(rv,48,3);	//Three saved: the expression below is three deep
+  //The expression stack: local=40+2, where local is at s0-16
+  RvPush(g,RVV_FP,-16);
+  RvPush(g,RVV_IMM,40);
+  RvPush(g,RVV_IMM,2);
+  r=RvValReg(g,1);			//s2=40
+  RvInt(rv,IC_ADD,FALSE,r,r,RvValReg(g,2));	//s2=s2+s3
+  RvDrop(g,1);
+  r=RvValAddr(g,0,&off);		//s0 and -16: no register used
+  RvMem(rv,TRUE,RT_I64,RvValReg(g,1),r,off);
+  RvMem(rv,TRUE,RT_I64,RvValReg(g,1),RVR_S0,-8);	//42 there too, then a zero over it
+  RvDrop(g,2);
+  RvPush(g,RVV_IMM,0);
+  RvMem(rv,TRUE,RT_I64,RvValZ(g,0),RVR_S0,-8);	//The zero register
+  RvDrop(g,1);
+  rvg_regs=g->regs*100+g->top;
   RvLi(rv,9,5);
   RvLi(rv,18,6);
   RvInt(rv,IC_ADD,FALSE,27,9,18);	//s11=11; s1 and s2 come back as they were
-  RvLeave(rv,32,2);
+  RvLeave(rv,48,3);
+  Free(g);
 }
 
 U0 RvGenT()
@@ -48,6 +69,7 @@ U0 RvGenT()
   rv->final=TRUE;
   RvGenProg(rv,lb);
   "RVT gen %d %d\n",rv->errs,rv->cnt-n;
+  "RVT stack %d\n",rvg_regs;
   if (!rv->errs && rv->cnt==n)
     FileWrite("C:/Temp/RvGen.IMG",rv->buf,rv->cnt*4);
   Free(rv->buf);

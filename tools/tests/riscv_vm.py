@@ -193,6 +193,9 @@ def main():
         want[-1] = rvsim.sx(0x80300000, 64)
         report("pieces of the code generator: a program made of them runs right",
                why == "reset" and have == want and "RVT gen 0 0" in log, f"stopped by {why}; s1-s11, sp: {have}")
+        local = m.read(0x802FFFF0 - 16, 8), m.read(0x802FFFF0 - 8, 8)
+        report("expression stack: constants and a local wait without a register, 40+2 is stored",
+               local == (42, 0) and "RVT stack 300" in log, f"the local holds {local}")
     real = riscv_qemu(work / "RvHello.IMG", work) if hello else None
     if real is None:
         print("--   hello in QEMU for RISC-V: NOT TESTED, qemu-system-riscv64 isn't installed")

@@ -25,6 +25,17 @@ Another session can go on from "Next" below.
 
 ## Log
 
+**1 Jan 2027, step 6 (10:51). The expression stack.**
+- `RiscVGen.HC` got `CRvGen`, `RvHome`, `RvPush`, `RvValReg`, `RvValZ`, `RvValAddr`, `RvValRes`, `RvDrop`: the
+  twins of `A64Home` to `A64Drop`. Constants and frame addresses wait without a register
+- Run once in CalicOS and the small machine: `local=40+2` was stored as 42, three registers counted, the stack
+  empty at the end. **That same run failed another check, by a mistake in the test program, not in the pieces:**
+  the expression was three deep and the test function saved only two registers, so `s3` came back changed.
+  (`RvFun` will save as many as pass 1 counted.) The test program now saves three, and checks the zero register
+  by writing 42 first. **The corrected test had not run when this was written: all places were taken.** Run
+  `~/bin/vmslot run python3 -B tools/tests/riscv_vm.py build/calicos-83560a6.raw` first thing next time
+
+
 **1 Jan 2027, step 5. `main` merged, and the first layer of the code generator.**
 - Merged `main` (202b16b) on the main session's word: it has the compiler repairs in `OptPass4.HC`, `BackA/B/C`
   and others. One conflict, in the compiler changelog; both entries kept
