@@ -34,6 +34,7 @@ FILES = {
     "Home/Music/M.HC": PART % (7, 1),
     "Home/Held/Mine.HC": "I64 Mine() {return 1;}\n;\n",
     "etc/SECRET.HC": "I64 secret=1;\n",
+    "Programs/Leak/Needs.HC": "# needs\tparts \"~/Leak\" \"yours\"\n;\n",
     "Programs/Leak/Own/Var.HC": "I64 thing=5;\nI64 Who() {return thing;}\n;\n",
     "Programs/Leak/Own/Small.HC": "I64 Who() {return 8;}\nran++;\n" + "I64 Fill() {I64 i,n=0; for (i=0;i<9;i++) n+=i*i; return n;}\n;\n",
     "Programs/Leak/Own/Long.HC": "I64 Ghost() {return 1;}\n" + "ran++;\n" * 1500 + ";\n",

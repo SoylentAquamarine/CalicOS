@@ -1,6 +1,6 @@
 //Parts that can't be used: what is listed, what is found in them, and what they cost
 #needs  parts	"Own" "two blanks and a tab: for the compiler it is the same"
-# needs	parts "~/Leak" "yours"
+#include "Needs"	//The other one is in there
 I64 ran=0;
 U0 Keep(U8 *name,I64 n)
 {
