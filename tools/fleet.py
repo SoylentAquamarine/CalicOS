@@ -42,7 +42,12 @@ HOSTS = [
 ]
 
 # Tests that can't run somewhere: (computer, test file, argument or None) -> why
-CANT = {}
+CANT = {
+    # Found 1 Jan 2027: there QEMU ends at once and the test says "No such file". Very likely its QEMU has no
+    # USB redirection (usb-redir); the ASUS was closed, so that is not confirmed
+    ("asus", "storage_vm.py", "flush"): "its QEMU can't run the fault stick (usb-redir)",
+    ("asus", "storage_vm.py", "flush2"): "its QEMU can't run the fault stick (usb-redir)",
+}
 
 HOME = Path(os.environ.get("FLEET_HOME") or Path.home() / ".fleet")
 SHEET = Path(os.environ.get("VMSLOT_DIR") or Path.home() / ".vmslots")
