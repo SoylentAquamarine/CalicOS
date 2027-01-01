@@ -13,11 +13,15 @@
 // 3 Programs end: unsaved text of the development windows is kept aside, each window is asked
 //   to close, ring 3 programs are stopped, and what is left after its time is ended. The SSH
 //   server stops listening and tells a session in one line.
-// 4 The disks: every disk is locked in turn, so a write that is running finishes and no new one
-//   begins; what is held back is written, and each disk empties its own cache. Then the log
-//   stops, with its line "Clean stop".
+// 4 The disks: from here only the log and this task begin a file (the gate, SdGate). The writes
+//   that run finish. Every disk is locked in turn, what is held back is written, and each disk
+//   empties its own cache. Then the log stops, with its line "Clean stop".
 // 5 Only then the reset, or the power goes off (Power.HC).
-//Each step has a time limit. What was skipped for its limit is in the log and in the box.
+//Each step has a time limit, and all together have one. What was skipped is in the log and in
+//the box.
+//
+//No file is cut: a task that is to be ended, by this file or because its parent ends, first
+//finishes the FileWrite it is inside (the kernel, KTask.HC and Sched.HC).
 //
 //This file is part of Adam, so it is there in every kind of start. What is loaded later (SSH,
 //the settings, the desktop) is looked up by name when it is needed.
@@ -36,13 +40,22 @@
 #define SD_MS_KEEP	1500	//Unsaved text kept aside
 #define SD_MS_ASK	3000	//Windows close by themselves
 #define SD_MS_R3	1000	//Ring 3 programs after their stop flag
-#define SD_MS_LOCK	5000	//All disks locked before what is left is ended
+#define SD_MS_LOCK	5000	//Writes that run finish, and all disks are locked, before what is left is ended
 #define SD_MS_KILL	2000	//Ended tasks are gone
 #define SD_MS_SSH	1000	//An SSH session is told
 #define SD_MS_SSH_OUT	200	//And its last line leaves the computer
 #define SD_MS_DISK	5000	//One disk written out
 #define SD_MS_DISKS	12000	//All disks together
 #define SD_MS_HOLD	1000	//One disk locked for the end
+#define SD_MS_ALL	40000	//Steps 3 and 4 together. Each wait ends then at the latest
+
+#define SDG_OPEN	0
+#define SDG_ENDED	1	//The programs that are being ended begin no new file
+#define SDG_ALL		2	//Nobody does, but the log and the shutdown itself
+
+#define SDR_CANCEL	0	//A person cancelled it, or it waited with one that was cancelled
+#define SDR_GOING	1	//It runs, and the caller has to go on working for it (the window manager)
+#define SDR_NOT		2	//Not possible here (the debugger, interrupts off), or it couldn't be started
 
 #define SD_T_MAX	128
 #define SD_BLOCK_MAX	4
@@ -51,14 +64,23 @@ I64 sd_busy=0;			//Bit 0: a shutdown is asked for or running
 I64 sd_state=SDS_IDLE;
 I64 sd_how=0,sd_secs=0,sd_left=0,sd_sel=0;
 Bool sd_person=FALSE,sd_ui=FALSE,sd_blocked=FALSE;
-U8 sd_who[64],sd_step[96],sd_skip[160],sd_done[160];	//sd_done: what the steps did, for one line in the log
+U8 sd_who[64],sd_step[96],sd_skip[160],sd_done[256];	//sd_done: what the steps did, for one line in the log
 CTask *sd_task=NULL,*sd_asker=NULL;
+CTask *sd_watch=NULL;		//The task "Power": Ctrl-Alt-Del, the power button, the dark screen
 I64 sd_asker_num=0;
-CTask *sd_t[SD_T_MAX];
-I64 sd_tnum[SD_T_MAX],sd_tn=0;
-U8 sd_block[SD_BLOCK_MAX][40];
+CTask *sd_t[SD_T_MAX];		//The programs: every window, tab and ring 3 program
+I64 sd_tnum[SD_T_MAX],sd_tn=0;	//task_num: the address may be used again by another task
+Bool sd_win[SD_T_MAX];		//It has a window or is a tab: it can be asked to close
+CTask *sd_bl_t[SD_T_MAX];	//Those with text that isn't saved, all of them
+I64 sd_bl_num[SD_T_MAX],sd_bl_n=0;
+U8 sd_block[SD_BLOCK_MAX][40];	//The names of the first ones, for the box
 I64 sd_block_n=0,sd_block_more=0;
-CTask *sd_block_t[SD_BLOCK_MAX];
+I64 sd_gate=SDG_OPEN;
+I64 sd_end_by=0;		//Steps 3 and 4 end by then, in jiffies
+Bool sd_unsafe=FALSE;		//A program was still in a file or on a disk: the disks don't count as written out
+I64 sd_cut0=0;			//The kernel's fs_cut when the steps began
+CTask **sd_logp=NULL;		//The kernel's log_task: who writes the log files
+Bool sd_fs_task=FALSE;		//This kernel counts the file writes in each task (CTask.fs_wr)
 public I64 sd_count=0;		//How many shutdowns were begun and cancelled since the start
 
 //What the desktop had in front of the windows, while the box is there
@@ -125,6 +147,32 @@ U0 SdStep(U8 *what)
   LogPut(LP_START,LL_DETAIL,"Shutdown: %s",what);
 }
 
+U0 SdSkipBox(U8 *what)
+{//The same after the log has stopped: only the box can say it
+  if (StrLen(sd_skip)+StrLen(what)+3<sizeof(sd_skip)) {
+    if (*sd_skip) CatPrint(sd_skip,", ");
+    CatPrint(sd_skip,"%s",what);
+  }
+}
+
+I64 SdUntil(I64 ms)
+{//When a step that may take ms has to end: not after the end of all steps, but it gets a moment
+  I64 end=cnts.jiffies+ms;
+  if (sd_end_by && end>sd_end_by) end=sd_end_by;
+  if (end<cnts.jiffies+100) end=cnts.jiffies+100;
+  return end;
+}
+
+U0 SdTitle(U8 *dst,CTask *t)
+{//A task's title for the box and the log: 39 plain letters at most. dst has 40 bytes
+  I64 j,n;
+  MemSet(dst,0,40);
+  n=MinI64(39,StrLen(t->task_title));
+  MemCpy(dst,t->task_title,n);
+  for (j=0;j<n;j++)
+    if (dst[j]<32 || dst[j]>126) dst[j]=' ';
+}
+
 //------------------------------- the box
 
 #define SD_W	440
@@ -174,10 +222,21 @@ U0 SdDim(CDC *dc)
 
 U0 SdDraw(CDC *dc)
 {//In the window manager's task, in front of all windows
-  I64 i,x=(GR_WIDTH-SD_W)/2,y=(GR_HEIGHT-SD_H)/2;
+  I64 i,k,w,x=(GR_WIDTH-SD_W)/2,y=(GR_HEIGHT-SD_H)/2;
   U8 st[200];
   if (sd_state==SDS_SAFE) {
     ThRect(dc,0,0,GR_WIDTH,GR_HEIGHT,BLACK);
+    if (*sd_skip) {	//Not "safe": something wasn't written
+      GrSmooth(dc,(GR_WIDTH-GrSmoothLen("You can turn off your computer."))/2,GR_HEIGHT/2-24,
+	    "You can turn off your computer.",BROWN);
+      GrSmooth(dc,(GR_WIDTH-GrSmoothLen("Not everything could be finished first:",FALSE))/2,GR_HEIGHT/2+8,
+	    "Not everything could be finished first:",BROWN,FALSE);
+      i=GrSmoothFit(sd_skip,GR_WIDTH-40,FALSE);
+      MemCpy(st,sd_skip,i);
+      st[i]=0;
+      GrSmooth(dc,(GR_WIDTH-GrSmoothLen(st,FALSE))/2,GR_HEIGHT/2+28,st,BROWN,FALSE);
+      return;
+    }
     GrSmooth(dc,(GR_WIDTH-GrSmoothLen("It's now safe to turn off"))/2,GR_HEIGHT/2-24,
 	  "It's now safe to turn off",BROWN);
     GrSmooth(dc,(GR_WIDTH-GrSmoothLen("your computer."))/2,GR_HEIGHT/2+4,"your computer.",BROWN);
@@ -200,8 +259,15 @@ U0 SdDraw(CDC *dc)
   if (sd_state==SDS_BOX) {
     if (sd_blocked) {
       GrSmooth(dc,x+20,y+36,"Text in these windows isn't saved:",TH_BUTTON_TEXT,FALSE);
-      for (i=0;i<sd_block_n;i++)
-	GrSmooth(dc,x+36,y+58+i*18,sd_block[i],TH_BUTTON_TEXT);
+      for (i=0;i<sd_block_n;i++) {	//As much of each name as fits
+	w=SD_W-36-20;
+	if (sd_block_more && i==SD_BLOCK_MAX-1) w=250-36-12;
+	k=GrSmoothFit(sd_block[i],w);
+	MemCpy(st,sd_block[i],k);
+	st[k]=0;
+	if (k<StrLen(sd_block[i]) && k>3) st[k-1]=st[k-2]='.';
+	GrSmooth(dc,x+36,y+58+i*18,st,TH_BUTTON_TEXT);
+      }
       if (sd_block_more) {
 	StrPrint(st,"and %d more",sd_block_more);
 	GrSmooth(dc,x+250,y+58+(SD_BLOCK_MAX-1)*18,st,TH_BUTTON_TEXT,FALSE);
@@ -276,10 +342,16 @@ U0 SdUiOff()
   POPFD
 }
 
+Bool SdHeld()
+{//Enter or the space bar is down
+  if (Bt(kbd.down_bitmap,SC_ENTER)) return TRUE;
+  return Bt(kbd.down_bitmap,0x39);
+}
+
 I64 SdBoxRun()
 {//The box until somebody chooses or the time is over. 1: go on. 0: cancelled
   I64 a1,a2,t0=cnts.jiffies,res=-1,i,x,y;
-  Bool lb=ms.lb,down=FALSE;
+  Bool lb=ms.lb,down=FALSE,held=SdHeld;	//held: the Enter that opened the box is still down, and repeats
   sd_sel=0;	//Enter takes the first button: Cancel when text isn't saved, else "now"
   while (ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN));	//Keys from before
   while (res<0) {
@@ -287,11 +359,14 @@ I64 SdBoxRun()
       sd_left=sd_secs*1000-(cnts.jiffies-t0);
       if (sd_left<=0) res=1;
     }
+    if (held && !SdHeld) held=FALSE;
     while (res<0 && ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN)) {
       if (a1==CH_ESC || a1==CH_SHIFT_ESC) res=0;
       else if (a1=='\n' || a1==13 || a1==CH_SPACE) {
-	if (sd_blocked) res=sd_sel;
-	else res=!sd_sel;
+	if (!held) {
+	  if (sd_blocked) res=sd_sel;
+	  else res=!sd_sel;
+	}
       } else if (a1=='\t' || a2.u8[0]==SC_CURSOR_LEFT || a2.u8[0]==SC_CURSOR_RIGHT)
 	sd_sel=!sd_sel;
     }
@@ -330,9 +405,25 @@ Bool SdIsWin(CTask *t)
   return WinFrameMinimised(t);
 }
 
+U0 SdCollectAdd(CTask *t,Bool win)
+{
+  I64 i;
+  for (i=0;i<sd_tn;i++)
+    if (sd_t[i]==t && sd_tnum[i]==t->task_num) {
+      if (win) sd_win[i]=TRUE;
+      return;
+    }
+  if (sd_tn<SD_T_MAX) {
+    sd_t[sd_tn]=t;
+    sd_win[sd_tn]=win;
+    sd_tnum[sd_tn++]=t->task_num;
+  }
+}
+
 U0 SdCollect()
-{//Every task with a window, and every ring 3 program
-  I64 c,guard;
+{//Every task with a window, every ring 3 program, and every tab: a tab that doesn't show just now
+//is a window like the others, with text that may not be saved (WinTabs.HC)
+  I64 c,i,guard;
   CTask *t,*t0;
   sd_tn=0;
   for (c=0;c<mp_cnt;c++) {
@@ -343,10 +434,8 @@ U0 SdCollect()
     do {
       if (TaskValidate(t)) {
 	if (!SdSystemTask(t) && t!=sd_asker) {
-	  if ((SdIsWin(t) || t->r3_proc) && sd_tn<SD_T_MAX) {
-	    sd_t[sd_tn]=t;
-	    sd_tnum[sd_tn++]=t->task_num;
-	  }
+	  if (SdIsWin(t)) SdCollectAdd(t,TRUE);
+	  else if (t->r3_proc) SdCollectAdd(t,FALSE);
 	}
 	t=t->next_task;
       } else
@@ -354,6 +443,15 @@ U0 SdCollect()
     } while (t!=t0 && ++guard<4096);
     POPFD
   }
+  PUSHFD
+  CLI
+  for (i=0;i<wt_n;i++) {
+    t=wt[i].task;
+    if (TaskValidate(t)) {
+      if (t->task_num==wt[i].num && !SdSystemTask(t) && t!=sd_asker) SdCollectAdd(t,TRUE);
+    }
+  }
+  POPFD
 }
 
 Bool SdAlive(I64 i)
@@ -373,62 +471,12 @@ I64 SdAliveCnt()
 
 Bool SdWaitGone(I64 ms)
 {//Until every collected task has ended. FALSE: some are left after ms
-  I64 end=cnts.jiffies+ms;
+  I64 end=SdUntil(ms);
   while (SdAliveCnt) {
     if (cnts.jiffies>=end) return FALSE;
     Sleep(20);
   }
   return TRUE;
-}
-
-Bool SdTaskUnsaved(CTask *t)
-{//Does its editor hold text that differs from the file?
-  CDoc *doc;
-  Bool res=FALSE,unlock;
-  if (!TaskValidate(t)) return FALSE;
-  doc=DocPut(t);
-  if (!doc) return FALSE;
-  if (doc->doc_signature!=DOC_SIGNATURE_VAL || doc->desc!='Edit') return FALSE;
-  if (!doc->undo_cnt && !(doc->flags&DOCF_UNDO_DIRTY)) return FALSE;
-  try {
-    unlock=DocLock(doc);
-    res=DocUnsaved(doc);
-    if (unlock) DocUnlock(doc);
-  } catch {
-    Fs->catch_except=TRUE;
-    res=TRUE;	//Can't tell: better asked once too often
-  }
-  return res;
-}
-
-U0 SdUnsaved()
-{//Which windows have text that isn't saved: sd_block
-  I64 i,j,n;
-  sd_block_n=sd_block_more=0;
-  SdCollect;
-  for (i=0;i<sd_tn;i++)
-    if (SdAlive(i)) {
-      if (SdTaskUnsaved(sd_t[i])) {
-	if (sd_block_n<SD_BLOCK_MAX) {
-	  sd_block_t[sd_block_n]=sd_t[i];
-	  MemSet(sd_block[sd_block_n],0,40);
-	  n=MinI64(39,StrLen(sd_t[i]->task_title));
-	  MemCpy(sd_block[sd_block_n],sd_t[i]->task_title,n);
-	  for (j=0;j<n;j++)
-	    if (sd_block[sd_block_n][j]<32 || sd_block[sd_block_n][j]>126) sd_block[sd_block_n][j]=' ';
-	  sd_block_n++;
-	} else
-	  sd_block_more++;
-      }
-    }
-}
-
-Bool SdIsBlocker(CTask *t)
-{
-  I64 i;
-  for (i=0;i<sd_block_n;i++)
-    if (sd_block_t[i]==t) return TRUE;
-  return FALSE;
 }
 
 Bool SdBdTry(CBlkDev *bd,I64 ms)
@@ -445,6 +493,98 @@ Bool SdBdTry(CBlkDev *bd,I64 ms)
   return TRUE;
 }
 
+Bool SdTaskUnsaved(CTask *t)
+{//Does its editor hold text that isn't saved? Never waits: not for the text, which another task
+//may hold for as long as it likes, and not for a disk, which the very task that asked for the
+//shutdown may hold. The marks "changed since it was opened" stay set after saving, so the text
+//is compared with its file, but only if the text and the disk are both free at once. If not,
+//the marks alone say it: asked once too often is better than a wait without an end.
+  CDoc *doc;
+  CBlkDev *bd=NULL;
+  U8 *buf=NULL,*old=NULL;
+  I64 size=0,size2=0;
+  Bool res=TRUE,doc_mine=FALSE,bd_mine=FALSE;
+  if (!TaskValidate(t)) return FALSE;
+  doc=DocPut(t);
+  if (!doc) return FALSE;
+  if (doc->doc_signature!=DOC_SIGNATURE_VAL || doc->desc!='Edit') return FALSE;
+  if (!doc->undo_cnt && !(doc->flags&DOCF_UNDO_DIRTY)) return FALSE;
+  if (doc->filename.name[0]=='A' && doc->filename.name[2]==':') return FALSE;	//As DocUnsaved
+  try {
+    if (!LBts(&doc->locked_flags,DOClf_LOCKED)) {	//What DocLock does, without its wait
+      LBEqu(&doc->flags,DOCf_BREAK_UNLOCKED,BreakLock(Fs));
+      doc->owning_task=Fs;
+      doc_mine=TRUE;
+      buf=DocSave(doc,&size);
+      DocUnlock(doc);	//Not held while the disk is read
+      doc_mine=FALSE;
+      if (doc->filename.name[1]==':') {
+	bd=Let2BlkDev(doc->filename.name[0]);
+	while (bd->lock_fwding) bd=bd->lock_fwding;
+	if (!(Bt(&bd->locked_flags,BDlf_LOCKED) && bd->owning_task==Fs)) {
+	  if (SdBdTry(bd,0)) bd_mine=TRUE;
+	  else bd=NULL;
+	}
+	if (bd) {
+	  if (old=FileRead(doc->filename.name,&size2)) {
+	    if (size==size2 && !MemCmp(buf,old,size)) res=FALSE;
+	  }
+	}
+      }
+    }
+  } catch
+    Fs->catch_except=TRUE;	//Can't tell: it counts as not saved
+  if (doc_mine)
+    try DocUnlock(doc);
+    catch Fs->catch_except=TRUE;
+  if (bd_mine)
+    try BlkDevUnlock(bd);
+    catch Fs->catch_except=TRUE;
+  Free(old);
+  Free(buf);
+  return res;
+}
+
+U0 SdUnsaved()
+{//Which windows have text that isn't saved: sd_bl, and the names of the first ones for the box
+  I64 i;
+  CTask *t;
+  U8 title[40];
+  sd_bl_n=sd_block_n=sd_block_more=0;
+  SdCollect;
+  for (i=0;i<sd_tn;i++)
+    if (SdAlive(i)) {
+      t=sd_t[i];
+      SdTitle(title,t);	//Now: the window can close while its text is looked at
+      if (SdTaskUnsaved(t)) {
+	if (SdAlive(i)) {
+	  sd_bl_t[sd_bl_n]=t;
+	  sd_bl_num[sd_bl_n++]=sd_tnum[i];
+	  if (sd_block_n<SD_BLOCK_MAX) MemCpy(sd_block[sd_block_n++],title,40);
+	  else sd_block_more++;
+	}
+      }
+    }
+}
+
+Bool SdIsBlocker(CTask *t)
+{//t is a task that lives
+  I64 i;
+  for (i=0;i<sd_bl_n;i++)
+    if (sd_bl_t[i]==t && sd_bl_num[i]==t->task_num) return TRUE;
+  return FALSE;
+}
+
+class CSdDisk
+{
+  CBlkDev *bd;
+  I64	state;	//0: waits for the disk. 1: writing. 2: done. 3: failed
+  Bool	sync_only,
+	held,	//The shutdown's task has its lock (SdLockAll)
+	pad[6];
+};
+CSdDisk sd_disk[BLKDEVS_NUM];
+
 Bool SdBdUse(CBlkDev *bd)
 {//A disk that can hold something unwritten
   if (bd->bd_signature!=BD_SIGNATURE_VAL) return FALSE;
@@ -455,23 +595,39 @@ Bool SdBdUse(CBlkDev *bd)
 
 I64 SdLockAll(I64 ms,Bool say)
 {//Every disk, for this task. How many couldn't be had in ms together
-  I64 i,bad=0,end=cnts.jiffies+ms,left;
+  I64 i,bad=0,end=SdUntil(ms),left;
   CBlkDev *bd;
   U8 st[64];
   for (i=0;i<BLKDEVS_NUM;i++) {
     bd=&blkdev.blkdevs[i];
+    sd_disk[i].held=FALSE;
     if (SdBdUse(bd)) {
       left=MaxI64(50,end-cnts.jiffies);
-      if (!SdBdTry(bd,left)) {
+      if (SdBdTry(bd,left))
+	sd_disk[i].held=TRUE;
+      else {
 	bad++;
-	if (say) {
-	  StrPrint(st,"disk %C is busy",bd->first_drv_let);
-	  SdSkip(st);
-	}
+	StrPrint(st,"disk %C is busy",bd->first_drv_let);
+	if (say) SdSkip(st);
+	else SdSkipBox(st);
       }
     }
   }
   return bad;
+}
+
+Bool SdHoldsDisk(CTask *t)
+{//Has it a disk just now? Then it is in the middle of something there
+  I64 i;
+  CBlkDev *bd;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    bd=&blkdev.blkdevs[i];
+    if (bd->bd_signature==BD_SIGNATURE_VAL) {
+      while (bd->lock_fwding) bd=bd->lock_fwding;
+      if (Bt(&bd->locked_flags,BDlf_LOCKED) && bd->owning_task==t) return TRUE;
+    }
+  }
+  return FALSE;
 }
 
 U0 SdUnlockAll()
@@ -492,95 +648,206 @@ U0 SdUnlockAll()
 }
 
 Bool sd_kill[SD_T_MAX];
-Bool sd_gate=FALSE;	//Programs that are being ended begin no new file
+
+Bool SdGateHolds(CTask *me)
+{//Must this task wait before it begins a file?
+  CTask *t=me;
+  I64 i,guard=0;
+  if (sd_gate==SDG_ALL) {	//Only the shutdown and the log write now
+    if (me==sd_task) return FALSE;
+    if (sd_logp) {
+      if (me==*sd_logp) return FALSE;
+    }
+    return TRUE;
+  }
+  //SDG_ENDED: a program that is being ended, or a task it started
+  while (TaskValidate(t) && t!=adam_task && guard++<16) {
+    for (i=0;i<sd_tn;i++)
+      if (sd_t[i]==t && sd_tnum[i]==t->task_num) return TRUE;
+    t=t->parent_task;
+  }
+  return FALSE;
+}
 
 U0 SdGate()
-{//From the kernel's FileWrite, before its first step, in the writer's task. A program that is
-//being ended, or a task it started, stays here: so it is never ended between two steps of a write.
-  CTask *t=Fs;
-  I64 i,guard=0;
-  if (!sd_gate) return;
-  while (t && t!=adam_task && guard++<16) {
-    for (i=0;i<sd_tn;i++)
-      if (sd_t[i]==t && sd_tnum[i]==t->task_num)
-	while (TRUE) Sleep(1000);
-    t=t->parent_task;
+{//From the kernel's FileWrite, in the writer's task, before the write counts as begun. A task
+//that must not begin a file waits here. It can be ended here: it is in no file yet.
+  CTask *me=Fs;
+  while (sd_gate) {
+    if (!SdGateHolds(me)) return;
+    Sleep(50);
   }
 }
 
+U0 SdWriters()
+{//The tasks that are inside a file write now, by name: in the log, and as skipped
+  I64 c,guard,n=0,i;
+  CTask *t,*t0;
+  U8 name[4][40],st[128];
+  sd_unsafe=TRUE;
+  if (sd_fs_task) {
+    for (c=0;c<mp_cnt;c++) {
+      PUSHFD
+      CLI
+      t0=t=cpu_structs[c].seth_task;
+      guard=0;
+      do {
+	if (TaskValidate(t)) {
+	  if (t->fs_wr>0 && n<4) SdTitle(name[n++],t);
+	  t=t->next_task;
+	} else
+	  t=t0;
+      } while (t!=t0 && ++guard<4096);
+      POPFD
+    }
+  }
+  for (i=0;i<n;i++) {
+    MemSet(st,0,128);
+    StrPrint(st,"Shutdown: still writing a file: ");
+    MemCpy(st+StrLen(st),name[i],40);
+    LogPut(LP_START,LL_WARNING,"%s",st);
+  }
+  SdSkip("a file that is still being written");
+}
 
 U0 SdKill(Bool blockers)
 {//End what is left of the collected tasks; blockers: only the windows with unsaved text.
-//With every disk locked nobody is in the middle of a file: a write that runs finishes first.
-  I64 i,end,n,*writes=SdKernel("fs_writes");
+//No file is cut by it: these tasks begin no new file (the gate), the writes that run get their
+//time, and a task that is still inside one is ended by the kernel only when that is through
+//(KTask.HC). With every disk locked nobody is in the middle of anything else on a disk either.
+//A task that has a disk which couldn't be locked is left alone.
+  I64 i,end,n=0,bad,*writes=SdKernel("fs_writes");
   CTask *t;
-  U8 st[96];
-  SdStep("waiting for writes to finish");
-  sd_gate=TRUE;
-  if (writes) {
-    end=cnts.jiffies+SD_MS_LOCK;
-    while (*writes>0 && cnts.jiffies<end) Sleep(10);
-    if (*writes>0) SdSkip("a file that is still being written");
-  }
-  SdLockAll(SD_MS_LOCK,TRUE);
-  SdStep("programs that are left are ended");
-  for (i=0;i<sd_tn;i++) {
-    sd_kill[i]=FALSE;
-    if (SdAlive(i)) {
-      t=sd_t[i];
-      if (!blockers || SdIsBlocker(t)) {
-	if (!blockers) {
-	  MemSet(st,0,96);
-	  StrPrint(st,"Shutdown: ended without its answer: ");
-	  MemCpy(st+StrLen(st),t->task_title,40);
-	  LogPut(LP_START,LL_WARNING,"%s",st);
+  U8 st[128],title[40];
+  try {
+    SdStep("waiting for writes to finish");
+    if (sd_gate==SDG_OPEN) sd_gate=SDG_ENDED;
+    if (writes) {
+      end=SdUntil(SD_MS_LOCK);
+      while (*writes>0 && cnts.jiffies<end) Sleep(10);
+      if (*writes>0) SdWriters;
+    }
+    bad=SdLockAll(SD_MS_LOCK,TRUE);
+    SdStep("programs that are left are ended");
+    for (i=0;i<sd_tn;i++) {
+      sd_kill[i]=FALSE;
+      if (SdAlive(i)) {
+	t=sd_t[i];
+	if (!blockers || SdIsBlocker(t)) {
+	  SdTitle(title,t);
+	  MemSet(st,0,128);
+	  if (bad && SdHoldsDisk(t)) {
+	    StrPrint(st,"Shutdown: not ended, it is using a disk: ");
+	    MemCpy(st+StrLen(st),title,40);
+	    LogPut(LP_START,LL_WARNING,"%s",st);
+	    sd_unsafe=TRUE;
+	  } else {
+	    if (!blockers) {
+	      StrPrint(st,"Shutdown: ended without its answer: ");
+	      MemCpy(st+StrLen(st),title,40);
+	      LogPut(LP_START,LL_WARNING,"%s",st);
+	    }
+	    sd_kill[i]=TRUE;
+	    Kill(t,FALSE);
+	  }
 	}
-	sd_kill[i]=TRUE;
-	Kill(t,FALSE);
       }
     }
+    end=SdUntil(SD_MS_KILL);
+    do {
+      n=0;
+      for (i=0;i<sd_tn;i++)
+	if (sd_kill[i] && SdAlive(i)) n++;
+      if (n) Sleep(20);
+    } while (n && cnts.jiffies<end);
+    if (n) {
+      StrPrint(st,"%d programs that don't end",n);
+      SdSkip(st);
+    }
+  } catch {
+    Fs->catch_except=TRUE;
+    SdSkip("ending the programs (a fault)");
   }
-  end=cnts.jiffies+SD_MS_KILL;
+  SdUnlockAll;	//Also after a fault: the disks are needed again
+  if (sd_gate==SDG_ENDED) sd_gate=SDG_OPEN;	//Who waits at the gate looks again
+}
+
+U0 SdKeep()
+{//Unsaved text of development windows goes aside, and comes back at the next start (Develop.HC).
+//Each window answers when it has done it. SD_MS_KEEP for all of them.
+  I64 i,n=0,left,bad=0,end;
+  CJob *job[WT_MAX];
+  CTask *srv[WT_MAX];
+  I64 num[WT_MAX];
+  U8 st[96];
+  for (i=0;i<wt_n && n<WT_MAX;i++)
+    if (wt[i].plus==WT_DEVELOP && wt[i].file && TaskValidate(wt[i].task)) {
+      if (*wt[i].file!='*' && wt[i].task->task_num==wt[i].num && SdIsBlocker(wt[i].task)) {
+	srv[n]=wt[i].task;
+	num[n]=wt[i].num;
+	if (job[n]=TaskExe(srv[n],Fs,"DevKeepNow;",0)) n++;
+	else bad++;
+      }
+    }
+  end=SdUntil(SD_MS_KEEP);
   do {
-    n=0;
-    for (i=0;i<sd_tn;i++)
-      if (sd_kill[i] && SdAlive(i)) n++;
-    if (n) Sleep(20);
-  } while (n && cnts.jiffies<end);
-  if (n) {
-    StrPrint(st,"%d programs that don't end",n);
+    left=0;
+    for (i=0;i<n;i++)
+      if (job[i]) {
+	if (!TaskValidate(srv[i])) {	//The window is gone, and its jobs with it
+	  job[i]=NULL;
+	  bad++;
+	} else if (srv[i]->task_num!=num[i]) {
+	  job[i]=NULL;
+	  bad++;
+	} else if (JobResScan(job[i]))
+	  job[i]=NULL;
+	else
+	  left++;
+      }
+    if (left) Sleep(20);
+  } while (left && cnts.jiffies<end);
+  if (left+bad) {
+    StrPrint(st,"keeping the unsaved text of %d development windows",left+bad);
     SdSkip(st);
   }
-  SdUnlockAll;
-  sd_gate=FALSE;	//What is left of them stays where it is; the log and the rest may write
+}
+
+Bool SdAskerEnds(CTask *t)
+{//The task that asked waits in ShutDown. It is ended too, so that what it holds (a disk, files)
+//is given back. Not the ones the shutdown still needs.
+  CTask **ssh=SdVar("ssh_task");
+  if (!TaskValidate(t)) return FALSE;
+  if (t->task_num!=sd_asker_num || SdSystemTask(t) || t==sd_watch) return FALSE;
+  if (ssh) {
+    if (*ssh==t) return FALSE;	//It tells its session first: SdNetwork
+  }
+  return TRUE;
 }
 
 U0 SdPrograms()
 {
-  I64 i,n,r3=0,forced=0;
+  I64 i,n,r3=0,forced=0,end;
   CTask *t;
   CR3Proc *p;
-  Bool keep=FALSE;
   SdStep("programs are asked to close");
-  //Unsaved text of development windows goes aside, and comes back at the next start (Develop.HC)
-  for (i=0;i<wt_n;i++)
-    if (wt[i].plus==WT_DEVELOP && wt[i].file && TaskValidate(wt[i].task)) {
-      if (*wt[i].file!='*' && SdIsBlocker(wt[i].task)) {
-	TaskExe(wt[i].task,NULL,"DevKeepNow;",1<<JOBf_FREE_ON_COMPLETE);
-	keep=TRUE;
-      }
-    }
-  if (keep) Sleep(SD_MS_KEEP);
+  t=sd_asker;	//First: a disk it holds is free for the others then
+  if (SdAskerEnds(t)) {
+    Kill(t,FALSE);
+    end=SdUntil(500);
+    while (TaskValidate(t) && cnts.jiffies<end) Sleep(10);
+  }
+  if (sd_bl_n) SdKeep;
   SdCollect;
   n=sd_tn;
-  if (sd_block_n) {	//Asked to close they would ask a question that nobody answers
+  if (sd_bl_n) {	//Asked to close they would ask a question that nobody answers
     SdKill(TRUE);
     SdCollect;
   }
   for (i=0;i<sd_tn;i++)
     if (SdAlive(i)) {
       t=sd_t[i];
-      if (SdIsWin(t))
+      if (sd_win[i])
 	TaskMsg(t,0,MSG_KEY_DOWN,CH_SHIFT_ESC,0,0);	//As its close button does
       else if (p=t->r3_proc)
 	R3Stop(p);
@@ -596,13 +863,6 @@ U0 SdPrograms()
     if (r3) SdWaitGone(SD_MS_R3);
     forced=SdAliveCnt;
     if (forced) SdKill(FALSE);
-  }
-  t=sd_asker;	//It waits in ShutDown. Ended too, so that what it has open is closed
-  if (TaskValidate(t)) {
-    if (t->task_num==sd_asker_num && !SdSystemTask(t) && SdIsWin(t)) {
-      Kill(t,FALSE);
-      Sleep(50);
-    }
   }
   CatPrint(sd_done,"%d programs closed",n);
   if (r3) CatPrint(sd_done,", %d in ring 3 stopped",r3);
@@ -620,16 +880,17 @@ U0 SdNetwork()
   if (!on || !stop) return;
   if (!*on) return;
   SdStep("the SSH server stops");
-  if (down) *down=TRUE;
-  (*stop)();
-  CatPrint(sd_done,", SSH stopped");
-  if (cur && task) {
-    end=cnts.jiffies+SD_MS_SSH;
+  if (down) *down=TRUE;	//A session is told and ended, and a new one is turned away
+  if (down && cur && task) {
+    end=SdUntil(SD_MS_SSH);
     if (*cur) was=TRUE;
     while (*cur && *task!=sd_asker && cnts.jiffies<end) Sleep(20);
     if (*cur && *task!=sd_asker) SdSkip("an SSH session that is busy");
     else if (was) Sleep(SD_MS_SSH_OUT);	//Its last line is handed to the network: let it leave
   }
+  //Only now: the firewall lets the server's own answers out only while it listens (Network/Fw.HC)
+  (*stop)();
+  CatPrint(sd_done,", SSH stopped");
 }
 
 U0 SdDatabases()
@@ -643,13 +904,6 @@ U0 SdDatabases()
 
 //------------------------------- the disks
 
-class CSdDisk
-{
-  CBlkDev *bd;
-  I64	state;	//0: waits for the disk. 1: writing. 2: done. 3: failed
-  Bool	sync_only,pad[7];
-};
-CSdDisk sd_disk[BLKDEVS_NUM];
 
 U0 SdDiskTask(CSdDisk *d)
 {//One disk: what is held back is written, then the disk empties its own cache. In a task of its
@@ -692,16 +946,22 @@ U0 SdDiskTask(CSdDisk *d)
 }
 
 U0 SdDisks(Bool sync_only)
-{//Every disk in turn, SD_MS_DISK each and SD_MS_DISKS together
-  I64 i,end,all=cnts.jiffies+SD_MS_DISKS,n=0;
+{//Every disk in turn, SD_MS_DISK each and SD_MS_DISKS together.
+//sync_only: the last time, after the log has stopped. Only the disks that were written out and
+//that this task holds now: a disk somebody else has is left alone.
+  I64 i,end,all=SdUntil(SD_MS_DISKS),n=0;
   CBlkDev *bd;
   CSdDisk *d;
   U8 st[64];
-  if (!sync_only) CatPrint(sd_done,", disks written out:");
+  if (!sync_only) {
+    if (sd_unsafe) CatPrint(sd_done,", disks NOT counted as written out (a program was still writing), caches emptied:");
+    else CatPrint(sd_done,", disks written out:");
+  }
   for (i=0;i<BLKDEVS_NUM;i++) {
     bd=&blkdev.blkdevs[i];
     d=&sd_disk[i];
-    if (SdBdUse(bd) && !(sync_only && d->state!=2)) {
+    if (!sync_only) d->state=0;
+    if (SdBdUse(bd) && !(sync_only && (d->state!=2 || !d->held))) {
       d->bd=bd;
       d->state=0;
       d->sync_only=sync_only;
@@ -710,22 +970,17 @@ U0 SdDisks(Bool sync_only)
 	SdStep(st);
       }
       Spawn(&SdDiskTask,d,"ShutDown disk");
-      end=MinI64(all,cnts.jiffies+SD_MS_DISK);
+      end=MinI64(all,SdUntil(SD_MS_DISK));
       while (d->state<2 && cnts.jiffies<end) Sleep(5);
       if (d->state!=2) {
 	if (d->state==3) StrPrint(st,"disk %C: its cache couldn't be emptied",bd->first_drv_let);
 	else if (d->state==1) StrPrint(st,"disk %C doesn't answer",bd->first_drv_let);
 	else StrPrint(st,"disk %C is busy",bd->first_drv_let);
-	if (sync_only) {	//The log has stopped: only the box can say it
-	  if (StrLen(sd_skip)+StrLen(st)+3<sizeof(sd_skip)) {
-	    if (*sd_skip) CatPrint(sd_skip,", ");
-	    CatPrint(sd_skip,"%s",st);
-	  }
-	} else
-	  SdSkip(st);
+	if (sync_only) SdSkipBox(st);	//The log has stopped
+	else SdSkip(st);
       } else {
 	n++;
-	if (!sync_only && StrLen(sd_done)<150) CatPrint(sd_done," %C",bd->first_drv_let);
+	if (!sync_only && StrLen(sd_done)<sizeof(sd_done)-8) CatPrint(sd_done," %C",bd->first_drv_let);
       }
     }
   }
@@ -748,10 +1003,31 @@ U0 SdEnd()
   while (TRUE) Sleep(1000);
 }
 
+U0 SdWrites()
+{//From here only the log and this task begin a file. The writes that run get their time.
+  I64 end,*writes=SdKernel("fs_writes"),*cut=SdKernel("fs_cut");
+  sd_gate=SDG_ALL;
+  SdStep("waiting for writes to finish");
+  if (writes) {
+    end=SdUntil(SD_MS_LOCK);
+    while (*writes>0 && cnts.jiffies<end) Sleep(10);
+    if (*writes>0) SdWriters;
+  }
+  if (cut) {
+    if (*cut!=sd_cut0) {	//The kernel wrote which task it was (KTask.HC)
+      sd_unsafe=TRUE;
+      SdSkip("a file that was cut when its program was ended");
+    }
+  }
+}
+
 U0 SdDown()
 {//Steps 3 to 5. Each in its own try: a fault in one must not keep the computer on
-  I64 t0=cnts.jiffies;
+  I64 t0=cnts.jiffies,*writes=SdKernel("fs_writes"),*cut=SdKernel("fs_cut");
   sd_state=SDS_DOWN;
+  sd_end_by=t0+SD_MS_ALL;
+  sd_unsafe=FALSE;
+  if (cut) sd_cut0=*cut;
   *sd_skip=0;
   *sd_done=0;
   LogPut(LP_START,LL_NOTE,"Shutdown begins: %s",SdWord);
@@ -761,6 +1037,8 @@ U0 SdDown()
   catch {Fs->catch_except=TRUE; SdSkip("stopping the network services (a fault)");}
   try SdDatabases;
   catch Fs->catch_except=TRUE;
+  try SdWrites;
+  catch {Fs->catch_except=TRUE; sd_gate=SDG_ALL; sd_unsafe=TRUE;}
   try SdDisks(FALSE);
   catch {Fs->catch_except=TRUE; SdSkip("writing out the disks (a fault)");}
   if (*sd_skip) LogPut(LP_START,LL_WARNING,"Shutdown steps: %s; %d ms; skipped: %s",sd_done,cnts.jiffies-t0,sd_skip);
@@ -769,7 +1047,10 @@ U0 SdDown()
   LogStop;	//Its line "Clean stop", and the start after this one knows. 3 s at most
   StrCpy(sd_step,"the disks are closed");
   try {
-    SdLockAll(SD_MS_HOLD,FALSE);	//From here nothing is written by anybody
+    SdLockAll(SD_MS_HOLD,FALSE);	//From here nothing is written to the disks this task could get
+    if (writes) {
+      if (*writes>0) SdSkipBox("a file that is still being written");
+    }
     SdDisks(TRUE);
   } catch
     Fs->catch_except=TRUE;
@@ -779,91 +1060,125 @@ U0 SdDown()
   SdEnd;
 }
 
+U0 SdCancel(U8 *how)
+{//Back to the desktop. Every request that waited with this one is cancelled with it: a second
+//call of ShutDown, and a Ctrl-Alt-Del that was pressed once in the meantime.
+  I64 *key=SdKernel("shut_key");
+  LogPut(LP_START,LL_NOTE,"%s cancelled %s",SdWord,how);
+  SdUiOff;
+  sd_state=SDS_IDLE;
+  if (key) *key=0;
+  sd_task=NULL;
+  sd_count++;
+  LBtr(&sd_busy,0);
+}
+
 U0 SdTask(I64)
 {
   I64 go=1;
-  Bool box;
+  Bool asked=FALSE,	//A person sees the box
+	sure=FALSE;	//They let it go on, or nobody is asked
+  sd_task=Fs;
   try {
     LogPut(LP_START,LL_NOTE,"%s asked for by %s, wait %d s",SdWord,sd_who,sd_secs);
     sd_blocked=FALSE;
-    sd_block_n=0;
-    if (SdDesk) {
-      if (sd_secs>0 || sd_person) {
-	SdUiOn;
-	SdUnsaved;
-	sd_blocked=sd_block_n>0;
-      }
-      box=sd_secs>0 || sd_blocked;
-      if (box) {
+    sd_bl_n=sd_block_n=sd_block_more=0;
+    if (SdDesk && (sd_secs>0 || sd_person)) {
+      asked=TRUE;
+      SdUiOn;
+      SdUnsaved;
+      sd_blocked=sd_bl_n>0;
+      if (sd_secs>0 || sd_blocked) {
 	sd_state=SDS_BOX;
 	go=SdBoxRun;
-	if (go && sd_blocked)
-	  LogPut(LP_START,LL_WARNING,"Shutdown: going on with unsaved text in %d windows",sd_block_n+sd_block_more);
       }
-      if (go) SdUiOn;	//The steps show in the box, also without a wait
     } else if (sd_secs>0)
       LogPut(LP_START,LL_DETAIL,"Shutdown: nobody is at a desktop, no wait");
-    if (!sd_blocked) {
-      SdUnsaved;	//Nobody was asked: it is at least in the log
-      if (sd_block_n)
-	LogPut(LP_START,LL_WARNING,"Shutdown: unsaved text in %d windows, first: %s",sd_block_n+sd_block_more,sd_block[0]);
-    }
+    sure=TRUE;
   } catch {
     Fs->catch_except=TRUE;
-    go=1;
+    if (asked) go=0;	//A fault before the person said yes: then it is no
   }
-  if (!go) {
-    LogPut(LP_START,LL_NOTE,"%s cancelled at the desktop",SdWord);
-    SdUiOff;
-    sd_state=SDS_IDLE;
-    sd_count++;
-    sd_task=NULL;
-    LBtr(&sd_busy,0);
+  if (!go) {	//First of all: nothing else is done after a Cancel
+    if (sure) SdCancel("at the desktop");
+    else SdCancel("by a fault in the box, before anybody said yes");
     return;
   }
+  //No way back from here, and a fault stops nothing
+  try {
+    if (sd_blocked)
+      LogPut(LP_START,LL_WARNING,"Shutdown: going on with unsaved text in %d windows",sd_bl_n);
+    else if (!asked) {
+      SdUnsaved;	//Nobody was asked: it is at least in the log
+      if (sd_bl_n)
+	LogPut(LP_START,LL_WARNING,"Shutdown: unsaved text in %d windows, first: %s",sd_bl_n,sd_block[0]);
+    }
+    if (SdDesk) SdUiOn;	//The steps show in the box, also without a wait
+  } catch
+    Fs->catch_except=TRUE;
   sd_state=SDS_DOWN;
   SdDown;
+}
+
+I64 SdAsk(I64 how,I64 secs,U8 *who)
+{//ShutDown, with the reason why it came back: SDR_*
+  I64 i,n=sd_count;
+  CTask *task=NULL;
+  if (IsDbgMode || !(GetRFlags&RFLAGG_NORMAL)) return SDR_NOT;
+  if (Fs==sd_task) return SDR_GOING;
+  if (LBts(&sd_busy,0)) {	//One is asked for or runs: this one waits with it, and is cancelled with it
+    if (Fs==sys_winmgr_task || Fs==sd_old_task && sd_ui) return SDR_GOING;
+    while (Bt(&sd_busy,0) && n==sd_count) Sleep(50);
+    return SDR_CANCEL;
+  }
+  n=sd_count;
+  try {	//Until its own task has it, a fault here must not leave sd_busy set for ever
+    sd_how=how&SD_HOW;
+    if (sd_how!=SD_RESTART) sd_how=SD_OFF;
+    sd_person=ToBool(how&SDF_PERSON);
+    if (secs<0) secs=SdSet("shut_secs",5,0,30);
+    sd_secs=ClampI64(secs,0,30);
+    if (!who) who=Fs->task_name;
+    MemSet(sd_who,0,sizeof(sd_who));
+    i=MinI64(sizeof(sd_who)-1,StrLen(who));
+    MemCpy(sd_who,who,i);
+    while (--i>=0)
+      if (sd_who[i]<32 || sd_who[i]>126) sd_who[i]=' ';
+    sd_asker=Fs;
+    sd_asker_num=Fs->task_num;
+    sd_state=SDS_IDLE;
+    if (Gs->num) task=Spawn(&SdTask,NULL,"ShutDown",0);	//Beside the window manager
+    else task=Spawn(&SdTask,NULL,"ShutDown");
+  } catch {
+    Fs->catch_except=TRUE;
+    task=NULL;
+  }
+  if (!task) {	//No memory for a task, most likely
+    sd_task=NULL;
+    sd_count++;
+    LBtr(&sd_busy,0);
+    LogPut(LP_START,LL_ERROR,"The shutdown couldn't be started");
+    return SDR_NOT;
+  }
+  if (Fs==sys_winmgr_task) return SDR_GOING;	//It draws the box: it can't wait for it
+  while (Bt(&sd_busy,0) && n==sd_count) Sleep(50);
+  return SDR_CANCEL;
 }
 
 public Bool ShutDown(I64 how=SD_OFF,I64 secs=-1,U8 *who=NULL)
 {//Switch off (SD_OFF) or restart (SD_RESTART), the orderly way. secs: how long the box at the
 //desktop waits for Cancel, -1: as set in the Control Panel, 0: no wait. who: for the log.
 //Add SDF_PERSON to how when a person asked at this computer and secs is 0.
-//It comes back only when the person cancelled (FALSE). A second call while one runs waits with it.
-  I64 i,n;
-  if (IsDbgMode || !(GetRFlags&RFLAGG_NORMAL)) return FALSE;
-  if (Fs==sd_task) return FALSE;
-  if (LBts(&sd_busy,0)) {
-    if (Fs==sys_winmgr_task || Fs==sd_old_task && sd_ui) return FALSE;
-    n=sd_count;
-    while (Bt(&sd_busy,0) && n==sd_count) Sleep(50);
-    return FALSE;
-  }
-  sd_how=how&SD_HOW;
-  if (sd_how!=SD_RESTART) sd_how=SD_OFF;
-  sd_person=ToBool(how&SDF_PERSON);
-  if (secs<0) secs=SdSet("shut_secs",5,0,30);
-  sd_secs=ClampI64(secs,0,30);
-  if (!who) who=Fs->task_name;
-  MemSet(sd_who,0,sizeof(sd_who));
-  n=MinI64(sizeof(sd_who)-1,StrLen(who));
-  MemCpy(sd_who,who,n);
-  for (i=0;i<n;i++)
-    if (sd_who[i]<32 || sd_who[i]>126) sd_who[i]=' ';
-  sd_asker=Fs;
-  sd_asker_num=Fs->task_num;
-  sd_state=SDS_IDLE;
-  n=sd_count;
-  if (Gs->num) sd_task=Spawn(&SdTask,NULL,"ShutDown",0);	//Beside the window manager
-  else sd_task=Spawn(&SdTask,NULL,"ShutDown");
-  if (Fs==sys_winmgr_task) return FALSE;	//It draws the box: it can't wait for it
-  while (Bt(&sd_busy,0) && n==sd_count) Sleep(50);
+//It comes back only when it doesn't happen: the person cancelled (FALSE). A second call while
+//one runs waits with it, and a Cancel cancels both.
+  SdAsk(how,secs,who);
   return FALSE;
 }
 
 Bool SdReboot()
 {//From the kernel's Reboot: everything that calls it takes the orderly way, without a wait.
-//TRUE: the shutdown runs, and this task has to go on working for it. Else it never comes back.
+//TRUE: the caller goes on: the shutdown runs and needs it (the window manager), or a person
+//cancelled. FALSE: it couldn't be started, and the kernel resets as it always did.
   U8 who[64];
   I64 *ran=SdVar("ssh_run_at");
   U8 **cap=SdVar("ssh_cap");
@@ -883,11 +1198,7 @@ Bool SdReboot()
   else StrPrint(who,"a program (task ");
   MemCpy(who+StrLen(who),Fs->task_name,30);
   CatPrint(who,")");
-  while (TRUE) {
-    ShutDown(SD_RESTART,0,who);
-    if (Fs==sys_winmgr_task || Fs==sd_task) return TRUE;
-    Sleep(200);	//Somebody cancelled another shutdown that this one waited with: ask again
-  }
+  return SdAsk(SD_RESTART,0,who)!=SDR_NOT;
 }
 
 //------------------------------- Ctrl-Alt-Del, the power button, the dark screen
@@ -895,7 +1206,6 @@ Bool SdReboot()
 I64 sd_idle_at=0,sd_idle_x=0,sd_idle_y=0,sd_idle_key=0;
 Bool sd_dark=FALSE;
 U0 (*sd_old_final)(CDC *dc)=NULL;
-CTask *sd_watch=NULL;
 
 U0 SdFinal(CDC *dc)
 {//The last step of each picture. Nobody touched the computer for the time set: all black
@@ -946,7 +1256,7 @@ U0 SdWatchTask(I64)
       if (key) {
 	if (Bt(key,0) && !Bt(&sd_busy,0)) {
 	  ShutDown(SD_RESTART,-1,"Ctrl-Alt-Del");
-	  LBtr(key,0);	//Cancelled: the next press asks again
+	  *key=0;	//Cancelled: the next press asks again
 	}
       }
       if (btn) {
@@ -974,6 +1284,8 @@ U0 SdInit()
 //on an older one)
   U8 **fp=SdKernel("shut_fp"),**gate=SdKernel("fs_gate");
   if (fp && SdKernel("RebootNow")) {
+    sd_logp=SdKernel("log_task");
+    if (SdKernel("fs_cut")) sd_fs_task=TRUE;
     *fp=&SdReboot;
     if (gate) *gate=&SdGate;
     sd_old_final=gr.fp_final_scrn_update;
