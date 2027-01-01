@@ -158,10 +158,15 @@ INSIDE_KEYS = SAVE_KEYS + r'''
 '''
 MOUNT = SAVE + r'''
 U0 UwRead(I64)
-{
-  CDrv *dv=Let2Drv(UsbLet);
+{//Not with BlkRead: after the first time the disk cache answers, and there is no transfer to end
   U8 *b=MAlloc(65536);
-  while (TRUE) BlkRead(dv,b,dv->drv_offset,128);
+  CHashExport *e=HashFind("UsbXfer",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  Bool (*xfer)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+  xfer=e->val;
+  while (TRUE) {
+    (*xfer)(b,0,128,FALSE);
+    Yield;
+  }
 }
 
 U0 UwKill(I64)
