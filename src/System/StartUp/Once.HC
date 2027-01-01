@@ -35,6 +35,10 @@ try
   Adam("#include \"::/System/StartUp/SlotWatch\";SlotWatch;");
 catch
   PutExcept;
+try	//Says it in a window when a disk can't be written any more. Not behind the desktop: that doesn't return
+  Adam("#include \"::/System/StartUp/DiskWatch\";");
+catch
+  PutExcept;
 //Boot menu digit, passed by BootMHD2/BootHD in sys_boot_blk.
 switch (sys_boot_blk) {
   case 2:

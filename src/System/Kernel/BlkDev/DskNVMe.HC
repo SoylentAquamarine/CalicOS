@@ -53,15 +53,38 @@ Bool nvk_failed=FALSE,
 	nvk_open=FALSE;	//A command of queue 1 is on its way
 I64 nvk_status=0;	//The drive's last answer, 0 is good
 
-Bool DskRest(F64 began,I64 us)
+//A wait for a disk. It doesn't look at tS: one odd value of that clock closed a good disk. It counts its own
+//steps and the timer's ticks, and takes what is more: the steps take longer than they should, and with interrupts
+//off there are no ticks. In tenths of a microsecond.
+class CDskWait
+{
+  I64 used,max,steps,began;
+};
+
+U0 DskWaitInit(CDskWait *w,I64 ms)
+{
+  w->used=w->steps=0;
+  w->max=ms*10000;
+  w->began=cnts.jiffies;
+}
+
+Bool DskWaitMore(CDskWait *w,I64 step)
+{
+  w->steps+=step;
+  w->used=MaxI64(w->steps,(cnts.jiffies-w->began)*(10000000/JIFFY_FREQ));
+  return w->used<w->max;
+}
+
+Bool DskRest(CDskWait *w,I64 us)
 {//One step of waiting for a disk that is asked again and again. Most answers come at once. After 2 ms the other
-//tasks on this processor get their turn, or a slow disk would stop the desktop and the keyboard. TRUE: they
-//had it, and nobody knows how long. The task counts as writing a file: it isn't ended in here, 5 s at most
+//tasks on this processor get their turn, or a slow disk would stop the desktop and the keyboard.
+//FALSE: the time is over. Look at the disk once more then, the others may have had the processor for long.
+//The task counts as writing a file: it isn't ended in here, 5 s at most
 //(Sched.HC). Ctrl-Alt-C waits too: half a file would be the price. See AhciIdle and NVKIdle.
   Bool brk;
-  if (tS<began+0.002 || !(sys_run_level&RLF_WINMGR && GetRFlags&(1<<RFLAGf_INT))) {
+  if (w->used<20000 || !(sys_run_level&RLF_WINMGR && GetRFlags&(1<<RFLAGf_INT))) {
     Busy(us);
-    return FALSE;
+    return DskWaitMore(w,us*10);
   }
   brk=BreakLock;
   if (!Fs->fs_wr) Fs->fs_wr_end=0;
@@ -75,7 +98,7 @@ Bool DskRest(F64 began,I64 us)
     if (LBtr(&Fs->task_flags,TASKf_PENDING_BREAK))
       LBts(sys_ctrl_alt_flags,CTRL_ALT_C);	//As if it was pressed now
   }
-  return TRUE;
+  return DskWaitMore(w,1);	//A step counts too, so it ends also if the ticks stop
 }
 
 U32 NVKRd(I64 off)
@@ -95,14 +118,13 @@ U0 NVKDoorbell(I64 q,Bool cq,U32 val)
 
 Bool NVKWaitRdy(I64 want)
 {
-  F64 until_time=tS+nvk_to;
-  I64 st;
+  I64 st,n=nvk_to*10000;
   do {
     st=NVKRd(0x1C);
     if (st&2) break;
     if ((st&1)==want) return TRUE;
     Busy(100);
-  } while (tS<until_time);
+  } while (n-->0);
   "NVMe CSTS %X\n",st;
   return FALSE;
 }
@@ -116,7 +138,8 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
 {
   I64 idx=nvk_pos[q],v;
   U32 *sq=nvk_mem+q*8192+idx*64,*cq=nvk_mem+q*8192+4096+idx*16;
-  F64 deadline,began=tS;
+  CDskWait w;
+  Bool more=TRUE,last=FALSE;
   MemSet(sq,0,64);
   nvk_id=(nvk_id+1)&65535;
   sq[0]=nvk_id<<16|op;
@@ -136,9 +159,9 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
   if (q) nvk_open=TRUE;
   NVKDoorbell(q,FALSE,idx);
   if (q)
-    deadline=tS+30; //As Linux. A drive tidying itself up can be slow
+    DskWaitInit(&w,30000); //As Linux. A drive tidying itself up can be slow
   else
-    deadline=tS+5;
+    DskWaitInit(&w,5000);
   do {
     v=cq[3];
     if (v>>16&1==nvk_phase[q]) {
@@ -155,9 +178,10 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
       }
       return NVK_OK;
     }
-    DskRest(began,10);
-  } while (tS<deadline);
-  LogPut(LP_NVME,LL_ERROR,"No answer q%d op%X",q,op);
+    last=!more;	//That was the look after the end
+    if (more) more=DskRest(&w,10);
+  } while (!last);
+  LogPut(LP_NVME,LL_ERROR,"No answer q%d op%X in %d ms",q,op,w.used/10000);
   return NVK_LATE;
 }
 
@@ -212,7 +236,9 @@ U0 NVKIdle()
 //of the next one
   U32 *cq;
   I64 idx;
-  F64 began=tS;
+  Bool more=TRUE;
+  CDskWait w;
+  DskWaitInit(&w,30000);
   while (nvk_open && !nvk_failed) {
     cq=nvk_mem+8192+4096+nvk_pos[1]*16;
     if (cq[3]>>16&1==nvk_phase[1]) {
@@ -221,11 +247,11 @@ U0 NVKIdle()
       nvk_pos[1]=idx;
       if (!idx) nvk_phase[1]^=1;
       nvk_open=FALSE;
-    } else if (tS>began+30) {
+    } else if (!more) {
       if (!NVKQueues || !NVKQueue1) nvk_failed=TRUE;
       return;
     } else
-      DskRest(began,10);
+      more=DskRest(&w,10);
   }
 }
 

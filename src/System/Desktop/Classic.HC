@@ -532,6 +532,24 @@ U0 CDErr(U8 *what)
   Fs->catch_except=TRUE;
 }
 
+U0 CDSaveErr()
+{//In a catch. A disk that can't be written doesn't end the desktop: the change holds until the next start.
+//StartUp/DiskWatch.HC tells the user
+  if (Fs->except_ch=='NvIO' || Fs->except_ch=='BlkDev') {
+    LogPut(LP_FILES,LL_ERROR,"The desktop couldn't save a setting");
+    Fs->catch_except=TRUE;
+  }
+}
+
+U0 CDTraySave(I64 i)
+{
+  if (tray[i].save)
+    try
+      (*tray[i].save)();
+    catch
+      CDSaveErr;
+}
+
 U8 *cdTitle=NULL;
 I64 cdWinN=0;
 
@@ -1036,7 +1054,7 @@ U0 CDTrayClick(I64 i)
     cdTrayLast=-1;
     tray_open=-1;
     if (tray[i].cmd) CDOpenT(tray[i].title,tray[i].cmd);
-    else if (tray[i].save) (*tray[i].save)();
+    else CDTraySave(i);
   } else {
     cdTrayLast=tS;
     if (tray_open==i) tray_open=-1;
@@ -1397,7 +1415,10 @@ U0 CDBootTime(I64 took)
   }
   if (AbsI64(took-old)*10>old) {
     StrPrint(buf,"%d\n",took);
-    FileWrite("::/etc/StartTime.TXT",buf,StrLen(buf));
+    try
+      FileWrite("::/etc/StartTime.TXT",buf,StrLen(buf));
+    catch
+      CDSaveErr;
   }
 }
 
@@ -1436,11 +1457,14 @@ U0 ClassicDesk()
       }
       if ((i=cdTraySave)>=0) {
         cdTraySave=-1;
-        if (tray[i].save) (*tray[i].save)();
+        CDTraySave(i);
       }
       if ((i=cdBarSave)>=0) {
         cdBarSave=-1;
-        SetNumPut("taskbar",i);
+        try
+          SetNumPut("taskbar",i);
+        catch
+          CDSaveErr;
         BarUse;
       }
       msg=GetMsg(&x,&y,1<<MSG_KEY_DOWN+1<<MSG_DESK_CLICK+1<<MSG_WIN_CONTEXT);
@@ -1452,7 +1476,7 @@ U0 ClassicDesk()
         if (msg==MSG_KEY_DOWN) {
           if (x==CH_ESC || x==CH_SHIFT_ESC) tray_open=-1;
         } else if (cdTrayWas || CDTrayIn(x,y)) {
-          if (tray[tray_open].save) (*tray[tray_open].save)();
+          CDTraySave(tray_open);
         } else tray_open=-1;
         cdTrayWas=FALSE;
       } else if (cdMenu && (msg==MSG_KEY_DOWN || !CDOnBar(x,y))) SMInput(msg,x,y);

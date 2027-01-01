@@ -87,9 +87,25 @@ I64 SysTimerRead()
   return res;
 }
 
+U32 *hpet_cnt=NULL;	//A test can put its own counter here. Else the chip's
+
 I64 HPET()
-{ //Get high precision event timer.
-  return *(dev.uncached_alias+HPET_MAIN_CNT)(I64 *);
+{//Get high precision event timer.
+//Read in halves. Chips may split a read of all 64 bits, and the lower half starts again every 172 s (at
+//25 MHz): a read at that moment was 172 s wrong. So the upper half is read before and after, and close to that
+//moment, where the chip itself may not have passed on the carry yet, it is read again. No lock: also good in
+//interrupts and on all processors. A counter that stands still can't hold it here.
+  U32 *c=hpet_cnt;
+  I64 hi,lo,hi2,i;
+  if (!c) c=dev.uncached_alias+HPET_MAIN_CNT;
+  hi=c[1];
+  for (i=0;i<1000;i++) {
+    lo=c[0];
+    hi2=c[1];
+    if (hi==hi2 && 32<=lo<0xFFFFFFE0) return hi<<32|lo;
+    hi=hi2;
+  }
+  return hi<<32|lo;
 }
 
 I64 TimeCal()
