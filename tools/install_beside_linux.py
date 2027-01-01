@@ -5,6 +5,7 @@
     ... the same with --yes                                                            does it
     install_beside_linux.py start --disk /dev/sda [--yes]    the next start, and only that one, is CalicOS
     install_beside_linux.py logs --disk /dev/sda FOLDER      copies what CalicOS wrote about its starts
+    install_beside_linux.py renew SOURCE --disk /dev/sda [--yes]   another build, on the partition that is there
     install_beside_linux.py remove --disk /dev/sda [--grow] [--yes]    takes it away again
 
 SOURCE: a CalicOS image (calicos-REV.raw), or another disk of this computer with a CalicOS on it:
@@ -330,6 +331,69 @@ def save(disk, folder):
     return f"{base}.sfdisk"
 
 
+def fill(disk, n, tmp):
+    """A new FAT32 on partition N with the files of TMP/new, read back and compared."""
+    start, size = disk.parts[n]["start"], disk.parts[n]["size"]
+    with open(disk.path if disk.file else disk.node(n), "r+b") as f:
+        f.seek(start * SECTOR if disk.file else 0)
+        f.write(bytes(32 * SECTOR))         # the record of the two systems is here, and mkfs.fat leaves it
+        f.flush()
+        os.fsync(f.fileno())
+    fat = ["mkfs.fat", "-F", "32", "-R", "32", "-n", "CALICOS"]
+    if disk.file:
+        run(*fat, f"--offset={start}", disk.path, size // 2)
+    else:
+        run(*fat, disk.node(n))
+    run("mcopy", "-s", "-m", "-b", "-i", disk.fat(n), *sorted(Path(f"{tmp}/new").iterdir()), "::/")
+    if not disk.file:
+        run("blockdev", "--flushbufs", disk.node(n))
+    fetch(disk.fat(n), f"{tmp}/back")
+    if tree(f"{tmp}/new") != tree(f"{tmp}/back"):
+        raise No("what was read back differs. CalicOS won't start from this. Linux is as it was: use 'remove' or 'renew'")
+    print(f"{len(tree(f'{tmp}/back'))} files written and compared")
+
+
+def merge(old, new):
+    """OLD's files over NEW's. FAT knows no difference between large and small letters."""
+    there = {p.name.lower(): p for p in new.iterdir()}
+    for p in old.iterdir():
+        q = there.get(p.name.lower(), new / p.name)
+        if p.is_dir() and not q.is_file():
+            q.mkdir(exist_ok=True)
+            merge(p, q)
+        elif p.is_file() and not q.is_dir():
+            shutil.copy2(p, q)
+
+
+def renew(a):
+    """Another build on the partition that is there. Its settings and its Home stay, the table and the boot entry too."""
+    disk = Disk(a.disk)
+    ours = disk.ours()
+    if len(ours) != 1:
+        raise No(f"no CalicOS on {disk.path}, or more than one")
+    n = ours[0]
+    if why := disk.busy(n):
+        raise No(f"partition {n} is {why}")
+    tag = a.bus.upper().encode() if disk.file else disk.transport()
+    with tempfile.TemporaryDirectory() as tmp:
+        fetch(disk.fat(n), f"{tmp}/old")
+        prepare(a.source, f"{tmp}/new", tag)
+        for d in ("etc", "Home"):
+            if Path(f"{tmp}/old/{d}").is_dir():
+                Path(f"{tmp}/new/{d}").mkdir(exist_ok=True)
+                merge(Path(f"{tmp}/old/{d}"), Path(f"{tmp}/new/{d}"))
+        print(f"On {disk.path}: partition {n} ({NAME}) gets the files of {a.source}. Kept: etc and Home. All else on it goes.")
+        if not a.yes:
+            print("Nothing has been changed. With --yes it happens.")
+            return
+        keep = Path(a.backup) / f"calicos-before-{time.strftime('%Y%m%d-%H%M%S')}"
+        keep.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(f"{tmp}/old", keep)
+        keep.chmod(0o700)               # its SSH key is in there
+        print("its files as they were:", keep)
+        fill(disk, n, tmp)
+
+
 def install(a):
     disk = Disk(a.disk)
     tag = a.bus.upper().encode() if disk.file else disk.transport()
@@ -377,18 +441,7 @@ def install(a):
         if smaller:
             run("e2fsck", "-f", "-n", disk.ext(smaller[0]))
             print(f"partition {smaller[0]} is smaller and has no errors")
-        fat = ["mkfs.fat", "-F", "32", "-R", "32", "-n", "CALICOS"]
-        if disk.file:
-            run(*fat, f"--offset={start}", disk.path, size // 2)
-        else:
-            run(*fat, disk.node(n))
-        run("mcopy", "-s", "-m", "-b", "-i", disk.fat(n), *sorted(Path(f"{tmp}/new").iterdir()), "::/")
-        if not disk.file:
-            run("blockdev", "--flushbufs", disk.node(n))
-        fetch(disk.fat(n), f"{tmp}/back")
-        if tree(f"{tmp}/new") != tree(f"{tmp}/back"):
-            raise No("what was read back differs. CalicOS won't start from this. Linux is as it was: use 'remove'")
-        print(f"{len(tree(f'{tmp}/back'))} files written and compared")
+        fill(disk, n, tmp)
     if disk.file:
         return
     had, order = entries()
@@ -471,12 +524,13 @@ def remove(a):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="what", required=True)
-    for name in ("install", "start", "logs", "remove"):
+    for name in ("install", "renew", "start", "logs", "remove"):
         s = sub.add_parser(name)
         if name == "install":
-            s.add_argument("source")
             s.add_argument("--size", type=size_of, default=20 << 30)
             s.add_argument("--shrink", type=int, metavar="N")
+        if name in ("install", "renew"):
+            s.add_argument("source")
             s.add_argument("--bus", choices=("sata", "nvme"), default="sata", help="only for an image file")
         if name == "logs":
             s.add_argument("folder")
@@ -489,7 +543,7 @@ def main():
     if a.what == "install" and a.size < MIN_SIZE:
         p.error("at least 2G")
     try:
-        {"install": install, "start": start, "logs": logs, "remove": remove}[a.what](a)
+        {"install": install, "renew": renew, "start": start, "logs": logs, "remove": remove}[a.what](a)
     except No as e:
         print(f"Not done: {e}", file=sys.stderr)
         return 1

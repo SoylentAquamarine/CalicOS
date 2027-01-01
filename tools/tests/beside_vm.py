@@ -8,6 +8,7 @@ menu, which says LINUX-MARKER on the serial port. Nothing of Linux may change, t
   install   the tool on the large disk: what it refuses, what it does, what it leaves alone
   start     started once; its drive C is right; a file is saved; the restart leads back to Linux
   again     the file is there; an update with tools/push_update.py (only with --key)
+  renew     another build on the same partition: settings and Home stay
   second    everything moves to the small disk; C is there, though both disks have a CalicOS
   newer     a chipset without the old timer, as new Intel ones can be; a local APIC left in x2APIC mode
   dog       a kernel that hangs: the chipset's watchdog leads back to Linux (6 minutes)
@@ -368,6 +369,30 @@ def part_again(a):
     say(b"keep-boot-list" in run("mtype", "-i", d.fat(d.ours()[0]), "::/STARTUP.TXT"), "STARTUP.TXT is still there")
     order_kept(first)
     state_kept(was, "an update")
+
+
+def part_renew(a):
+    """Another build on the same partition: here the same one. Settings and Home stay."""
+    was, first = linux_state(), order()
+    d = tool.Disk(BIG)
+    n = d.ours()[0]
+    table, key = run("sfdisk", "--dump", BIG), run("mtype", "-i", d.fat(n), "::/etc/ssh/Keys.HC")
+    run("mcopy", "-o", "-i", d.fat(n), "-", "::/Home/Kept.TXT", data=b"kept")
+    run("mcopy", "-o", "-i", d.fat(n), "-", "::/System/Gone.TXT", data=b"gone")
+    code, text = install("renew", a.image, "--disk", BIG, "--backup", WORK / "backup")
+    say(code == 0 and "Nothing has been changed" in text and run("mtype", "-i", d.fat(n), "::/System/Gone.TXT"), "renew only says what it would do", text)
+    code, text = install("renew", a.image, "--disk", BIG, "--yes", "--backup", WORK / "backup")
+    say(code == 0 and run("sfdisk", "--dump", BIG) == table, "another build is on the partition, the table is the same", text)
+    say(run("mtype", "-i", d.fat(n), "::/etc/ssh/Keys.HC") == key and run("mtype", "-i", d.fat(n), "::/Home/Kept.TXT") == b"kept"
+        and b"Gone" not in run("mdir", "-b", "-i", d.fat(n), "::/System"), "its key and its Home are still there, the rest is new")
+    once(BIG)
+    port = free_port()
+    with Vm(port) as vm:
+        say(up(vm, port), "it starts", vm.text()[-500:])
+        ssh(port, 'Spawn(&Reboot,NULL,"Reboot");', 15)
+        say(vm.linux(150), "the restart leads back to Linux", vm.text()[-500:])
+    order_kept(first)
+    state_kept(was, "renewing")
 
 
 def part_second(a):

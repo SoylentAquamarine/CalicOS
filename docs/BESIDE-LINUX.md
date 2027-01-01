@@ -22,8 +22,11 @@ sudo python3 tools/install_beside_linux.py install calicos-REV.raw --disk /dev/s
 sudo python3 tools/install_beside_linux.py install calicos-REV.raw --disk /dev/sda --shrink 1 --yes   # does it
 sudo python3 tools/install_beside_linux.py start --disk /dev/sda --yes    # the next start is CalicOS, once
 sudo python3 tools/install_beside_linux.py logs --disk /dev/sda FOLDER    # what it wrote about its start
+sudo python3 tools/install_beside_linux.py renew calicos-REV.raw --disk /dev/sda --yes    # another build on the same partition
 sudo python3 tools/install_beside_linux.py remove --disk /dev/sda --grow --yes
 ```
+
+`renew` keeps `etc` (settings, the SSH key) and `Home`, and doesn't touch the partition table or the boot entry. What was there before is first copied to `/var/backups/calicos`.
 
 Needed on the Linux: python3, sfdisk, partx, mkfs.fat, mtools, e2fsprogs, efibootmgr. With free room on the disk, leave `--shrink` out. An ext4 can only be made smaller while it isn't mounted, so a Linux can't shrink the partition it runs from: start another Linux from a stick for that.
 
