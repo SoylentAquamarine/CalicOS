@@ -1447,6 +1447,7 @@ Bool SxXfer{i}(U8 *buf,I64 blk,I64 cnt,Bool wr)
     }}
     r=(*sx_real{i})(buf,blk,cnt,wr);
     if (sx_slow&{1 << i}) {{
+      OutU8(0xE9,'A'+{i});	//"Asked", for the test
       Sleep(sx_ms);	//After the disk's own work. The disk's lock is held, as with a slow disk
       OutU8(0xE9,'a'+{i});	//"Answered", for the test: QEMU's debug port, if it has one
     }}
@@ -1618,6 +1619,55 @@ def turn(image):
             bad.append(f"the healthy disk {last} is named as skipped")
         if skipped.count("doesn't answer") != 3:
             bad.append("the three slow disks aren't all named as not answering")
+    finally:
+        vm.done()
+    return bad
+
+
+WAKES = 8
+WAKE = r"""  U8 *st=NULL;
+  I64 n=0;
+  if (!sx_n) return;
+  if (FileFind("::/Home/WAKE.TXT")) st=FileRead("::/Home/WAKE.TXT");
+  if (st) n=*st-'a'+1;
+  if (n>=%d) return;
+  st=MStrPrint("%%c",'a'+n);
+  FileWrite("::/Home/WAKE.TXT",st,1);
+  SxHook0(sx_let[0]);
+  sx_slow=1;
+  sx_ms=5100+n*450;	//From just after the disk is given up (5 s) until after the reset
+  ShutDown(SD_RESTART,0,"a test (a disk task that wakes late)");
+""" % WAKES
+
+
+def wake(image):
+    """A disk's task that was left behind comes back during the last steps: while the log stops, while the disks
+    are locked, while the box shows what was skipped, and just before the reset. Eight restarts, each with the
+    disk 0.45 s later. Every restart must come."""
+    vm, bad = sx_vm(image, "wake", WAKE), []
+    more_disks(vm, 1)
+    port = vm.folder / "port"
+    vm.drives += ["-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9"]
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        if not sx_letters(vm, 1):
+            return ["the second disk wasn't found: no test"]
+        last = WAKES + 1
+        if not vm.wait_log(rf" {last} \S+ \d+ note start \S+ Start {last}:", 75*WAKES):
+            starts = len(re.findall(r"note start \S+ Start \d+:", vm.log()))
+            save_png(vm.picture("stuck"))
+            bad.append(f"only {starts} of {last} starts came")
+        said = port.read_bytes() if port.exists() else b""
+        print(f"    the disk was asked {said.count(b'A')} times and had answered before the reset {said.count(b'a')} times")
+        if said.count(b"A") != WAKES:
+            bad.append(f"the slow disk was asked {said.count(b'A')} times, not {WAKES}")
+        if not 0 < said.count(b"a") < WAKES:
+            bad.append("the answers don't fall on both sides of the reset: the test doesn't cover the last steps")
+        text = vm.log()
+        if len(re.findall(r"skipped: [^\n]*doesn't answer", text)) < WAKES:
+            bad.append("the disk wasn't given up as not answering each time")
     finally:
         vm.done()
     return bad
@@ -1810,7 +1860,7 @@ PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "edit
          "program": program, "updater": updater, "keys": keys,
          "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
          "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost,
-         "textonly": textonly, "holder": holder, "second": second, "late": late, "turn": turn, "bootfail": bootfail, "finish": finish, "refuses": refuses, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "textonly": textonly, "holder": holder, "second": second, "late": late, "turn": turn, "wake": wake, "bootfail": bootfail, "finish": finish, "refuses": refuses, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():
