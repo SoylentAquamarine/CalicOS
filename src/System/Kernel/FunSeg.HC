@@ -319,9 +319,9 @@ Bool PutSrcLink(U8 *addr,I64 cnt=1,U8 *buf=NULL)
   U8 *src;
   if (src=SrcEdLink(addr,cnt)) {
     if (buf)
-      StrPrint(buf,"$$LK,\"%p\",A=\"%s\"$$",addr,src);
+      StrPrint(buf,"$$LK,\"%p\",A=\"%$$Q\"$$",addr,src);
     else
-      "$$LK,\"%p\",A=\"%s\"$$",addr,src;
+      "$$LK,\"%p\",A=\"%$$Q\"$$",addr,src;
     Free(src);
     return TRUE;
   } else if (buf)

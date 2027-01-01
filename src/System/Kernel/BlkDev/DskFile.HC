@@ -99,7 +99,7 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
       }
     }
     if (!res)
-      PrintErr("File not found: \"%s\".\n",filename);
+      PrintErr("File not found: \"%Q\".\n",filename);
     if (res && attr & RS_ATTR_RESIDENT)
       HashGenericAdd(curname,HTT_FILE,AMAllocIdent(res),size,0,adam_task);
   }
