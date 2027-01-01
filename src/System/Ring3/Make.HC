@@ -1,4 +1,6 @@
 //Make.HC - compile a Calico C program for ring 3 (docs/ring3/README.md)
+#include "::/System/Network/Ssh/Sha256"
+
 U8 *R3ProgName(U8 *src)
 {//A name for what a program keeps, different for every program: C:/Games/Zing.HC is Games-Zing.HC,
 //C:/Programs/Span/Run.HC is Span, the same on a drive D is #D-Span. Free it
@@ -32,11 +34,33 @@ U8 *R3ProgName(U8 *src)
   return res;
 }
 
+U8 *R3ProgFile(U8 *prog,I64 max)
+{//That name for a file or folder of at most max letters, 26 or more. A longer one gets its first six letters, ##
+//and a checksum: no other name has ##, and nobody can make another program with the same one. Free it
+  CSha256 c;
+  U8 *st,sum[32];
+  I64 i;
+  if (StrLen(prog)<=max) return StrNew(prog);
+  st=StrNew(prog);
+  for (i=0;st[i];i++) st[i]=ToUpper(st[i]);	//Large or small letters: it is the same file
+  Sha256Init(&c);
+  Sha256Upd(&c,st,StrLen(st));
+  Sha256Fin(&c,sum);
+  Free(st);
+  st=CAlloc(27);
+  for (i=0;i<6;i++) st[i]=prog[i];
+  st[6]=st[7]='#';
+  for (i=0;i<9;i++) StrPrint(st+8+2*i,"%02X",sum[i]);
+  return st;
+}
+
 U8 *R3RegFile(U8 *prog,U8 *path)
 {//Where a program's setting is kept. NULL if the name isn't fit for one. It is compiled into the program,
 //so each has its own: one program could otherwise write code that runs as another
-  U8 *res=MStrPrint("~/Ring3/Reg/%s/%s.TXT",prog,path),*st;
-  for (st=res+StrLen(prog)+13;*st;st++)
+  U8 *dir=R3ProgFile(prog,CDIR_FILENAME_LEN-1),*res=MStrPrint("~/Ring3/Reg/%s/%s.TXT",dir,path),*st;
+  st=res+StrLen(dir)+13;
+  Free(dir);
+  for (;*st;st++)
     if (*st=='/') *st='-';
     else if (!('A'<=*st<='Z') && !('a'<=*st<='z') && !('0'<=*st<='9') && *st!='-' && *st!='_' &&
 	  (*st!='.' || StrCmp(st,".TXT"))) {
