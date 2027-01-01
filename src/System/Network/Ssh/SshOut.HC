@@ -1568,13 +1568,14 @@ public Bool SshGet(U8 *address,U8 *there,U8 *here)
 }
 
 //What the shell there does for SshPut. The new file gets a name of its own beside the old one (mktemp),
-//with the old one's permissions (cp -p; =rw: the usual ones). If the old one can't be read, or there is no
-//room for another copy of it, only its mode is asked for (stat, as GNU and as BSD write it). Only when it is whole it takes the old
-//one's place, in one step (mv): there is no moment without a whole file. A link is followed first.
-//If a folder of that name was made meanwhile, mv would put the file into it: -T says no. Where mv
-//doesn't know -T (not GNU), we look just before.
-//However it ends, the file with the odd name goes (trap). %s: the name in quotes. %d: the size.
-//It ends with 90 (SSHC_KEPT) only if the old file is surely unchanged: the new one never took its place.
+//with the old one's permissions (cp -p; =rw: the usual ones). If the old one can't be read, or there
+//is no room for another copy of it, only its mode is asked for (stat, as GNU and as BSD write it).
+//Only when it is whole it takes the old one's place, in one step (mv): there is no moment without a
+//whole file. A link is followed first. If a folder of that name was made meanwhile, mv would put the
+//file into it: -T says no. Where mv doesn't know -T (not GNU), we look just before.
+//However it ends, the file with the odd name goes (trap). It ends with 90 (SSHC_KEPT) only if the old
+//file is surely unchanged: the new one never took its place.
+//%s: the name in quotes. %d: the size.
 U8 *sshc_put="d=%s; if [ -L \"$$d\" ]; then d=$$(readlink -f \"$$d\") || exit 90; fi; "
 "if [ -e \"$$d\" ] && { [ ! -f \"$$d\" ] || [ ! -w \"$$d\" ]; }; then "
 "echo \"This can't be replaced: $$d\" >&2; exit 90; fi; "
