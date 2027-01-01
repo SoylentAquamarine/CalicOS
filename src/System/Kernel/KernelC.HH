@@ -475,7 +475,25 @@ public extern Bool DiskOffline(U8 l,Bool eject=FALSE);
 public extern Bool UsbMaker(I64 vendor);
 public extern U0 UsbNames();
 public extern I64 usb_watch;	//Which USB ports are watched, see DskUsb.HC
+public extern Bool DrvRoom(U8 drv_let,I64 blks);
 public extern Bool DrvEnable(U8 drv_let,Bool val);
+
+#help_index "Info;Debugging/Log"
+public extern U0 LogPut(I64 part,I64 level,U8 *fmt,...);
+public extern Bool LogNext(CLogPos *pos,CLogLine *l);
+public extern Bool LogWants(I64 part,I64 level);
+public extern U0 LogTick();
+public extern I64 LogTime();
+public extern U0 LogStop();
+public extern CTask *log_writer,*log_task;
+public extern I64 log_stop,log_urgent,log_start,log_clock_us,log_crash_found;
+public extern CDate log_clock;
+public extern CLogCrash *log_crash_old;
+public extern I64 LogFmt(U8 *dst,I64 size,U8 *fmt,I64 argc,I64 *argv);
+public extern I64 log_level,log_num,log_calls,log_folded,log_left,log_busy,log_own;
+public extern U8 log_part_level[LP_NUM];
+public extern U8 *log_part_names,*log_level_names;
+public extern Bool log_serial;
 
 #help_index "Install;File/Cmd Line (Typically);Cmd Line (Typically);"
 public extern U0 Fmt(U8 drv_let,Bool quick=TRUE,

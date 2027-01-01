@@ -75,6 +75,23 @@ U0 CmpNamesKeep(CHashTable *table)
   Fs->cmp_names=table;
 }
 
+U0 CmpNamesFresh()
+{//A line that failed has left where it wanted to use the names from before. The next module
+//would get these places as its own, so forget them.
+  I64 i;
+  CHashTable *t=Fs->cmp_names;
+  CHashFun *tmpf;
+  while (t && t!=cmp.asm_hash) {
+    for (i=0;i<=t->mask;i++)
+      for (tmpf=t->body[i];tmpf;tmpf=tmpf->next)
+	if (tmpf->type&(HTT_FUN|HTT_GLBL_VAR|HTT_EXPORT_SYS_SYM)) {
+	  LinkedLstDel(tmpf->ie_lst);
+	  tmpf->ie_lst=NULL;
+	}
+    t=t->next;
+  }
+}
+
 public U0 CmpNamesDel()
 {
   CHashTable *t,*t1;
@@ -182,6 +199,7 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
     Free(res);
     LinkedLstDel(aotc->bin);
     res=NULL;
+    if (Fs->cmp_keep && Fs->cmp_names && cc->aot_depth==1) CmpNamesFresh;
   } else {
     if (map_name)
       MapFileWrite(cc->htc.glbl_hash_table,map_name,mapfile_drv_let);

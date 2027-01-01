@@ -4,17 +4,27 @@ What people who use CalicOS notice, newest on top. How it is written: [docs/VERS
 
 ## Coming next
 
-Not a version yet. This runs on our two computers as **build 5 of 0.1.4**, since 31 December 2026. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
+Not a version yet. This runs on our two computers as **build 7 of 0.1.4**, since 31 December 2026. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
 
 **New since 0.1.4**
 - CalicOS uses the memory above 2 GB. On our HP that is 5.6 GB more, on our MacBook 1.8 GB. The disk's cache lies there now, so programs get more room below
 - A program that runs behind walls (ring 3) can use up to 4 GB instead of 256 MB. In QEMU, with 1 GB
 - `C:/Tools`, a folder for tools that belong to CalicOS but run on other systems. The first one unpacks CalicOS files on Linux
 
+- The help was checked from beginning to end: about 45 pages corrected, and new ones about the desktop, programs and developing
+- The licence notices come with the system, in `C:/System`
+
 **Changed since 0.1.4**
+- The slowest movement of mouse or finger is one pixel, however fast the pointer is set
+- No update server is built in. Its address is in `C:/etc/Update.TXT`
 - In lists, Enter chooses and Esc chooses nothing. Esc used to take the marked line
 
 **Fixed since 0.1.4**
+- One line in a program behind walls could stop the whole system
+- A stick that can't be ejected says why, and one that doesn't know the eject command can come out
+- The start-up log no longer copies what stands in open windows
+- About, the welcome page and the start-up say the right version
+- Intel network cards work after a start from a USB stick too. In QEMU
 - A program could be refused a large piece of memory although much more was free. Freed pieces are joined again now
 
 **Removed since 0.1.4**

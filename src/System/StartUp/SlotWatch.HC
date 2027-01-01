@@ -30,7 +30,7 @@ Bool SlotDiskOk()
   Bool res=FALSE;
   try {
     FileWrite("::/Logs/UpdateTry.TXT",txt,StrLen(txt));
-    DskChg(':');	//Read it from the disk, not from memory
+    DskCacheInvalidate(Let2Drv(':'));	//Read it from the disk. DskChg does that only for sticks
     b=FileRead("::/Logs/UpdateTry.TXT");
     if (b && !StrCmp(b,txt)) res=TRUE;
     Free(b);
@@ -62,11 +62,11 @@ U0 SlotWatchTask(I64)
   if (!why && (*verdict)(TRUE)) {
     if (FileFind("::/Logs/UpdateNet.TXT")) Del("::/Logs/UpdateNet.TXT");
     SlotDogStop;
-    SysLog("Update: the new system works and stays\n");
+    LogPut(LP_TRIAL,LL_NOTE,"The new system works and stays");
     return;
   }
   if (!why) why="the result couldn't be saved";
-  SysLog("Update: back to the old system, %s\n",why);
+  LogPut(LP_TRIAL,LL_WARNING,"Back to the old system: %s",why);
   (*verdict)(FALSE);
   Sleep(2000);
   Reboot;
@@ -77,7 +77,7 @@ U0 SlotWatch()
   I64 (*trying)();
   trying=SlotFun("SlotTrying");
   if (trying && (*trying)()) {
-    SysLog("Update: trying the new system\n");
+    LogPut(LP_TRIAL,LL_NOTE,"Trying the new system");
     Spawn(&SlotWatchTask,NULL,"Update");
   }
 }

@@ -285,6 +285,22 @@ I64 PopUpRangeI64(I64 lo,I64 hi,I64 step=1,U8 *header=NULL,U8 *footer=NULL)
   if (i<0) return i;
   return lo+i*step;
 }
+F64 PopUpRangeF64(F64 lo,F64 hi,F64 step,U8 *fmt="%9.4f",U8 *header=NULL,U8 *footer=NULL)
+{
+  U8 *st=MAlloc(80*501),*dst=st;
+  I64 i,n=0;
+  F64 d;
+  *st=0;
+  for (d=lo;d<=hi && n<500;d+=step,n++) {
+    StrPrint(dst,fmt,d);
+    CatPrint(dst,"\n");
+    dst+=StrLen(dst);
+  }
+  i=R3Pick(header,footer,st);
+  Free(st);
+  if (i<0) return i;
+  return lo+i*step;
+}
 F64 PopUpRangeF64Exp(F64 lo,F64 hi,F64 factor,U8 *fmt="%9.4f",U8 *header=NULL,U8 *footer=NULL)
 {
   U8 *st=MAlloc(80*501),*dst=st;
@@ -302,9 +318,17 @@ F64 PopUpRangeF64Exp(F64 lo,F64 hi,F64 factor,U8 *fmt="%9.4f",U8 *header=NULL,U8
   for (d=lo;i>0;i--) d*=factor;
   return d;
 }
+Bool View()
+{//The person reads the text in the window, until Esc or Shift-Esc. FALSE for the second
+  return R3Sys(R3S_WIN,R3W_VIEW)==TRUE;
+}
 U0 DocTop(CDoc *doc=NULL)
 {//The text in its window is the system's, and always shows its end
   no_warn doc;
+}
+U0 DocMax(CTask *task=NULL)
+{//Nothing but text is in the way
+  no_warn task;
 }
 U0 DocBottom(CDoc *doc=NULL)
 {
@@ -312,6 +336,7 @@ U0 DocBottom(CDoc *doc=NULL)
 }
 #include "::/System/Ring3/AskLib"
 #include "::/System/Ring3/NetLib"
+#include "::/System/Ring3/SoundLib"
 #include "::/System/Adam/Ctrls/CtrlsBttn"
 ;
 
