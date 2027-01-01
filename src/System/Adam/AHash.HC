@@ -146,6 +146,21 @@ I64 HashEntriesCompare3(CWho *h1,CWho *h2)
   }
 }
 
+Bool HelpIndexExists(U8 *idx)
+{//Same public source symbols and index prefixes as Who("+p",,idx).
+  CHashTable *table;
+  CHashSrcSym *tmph;
+  I64 i;
+  for (table=Fs->hash_table;table;table=table->next)
+    for (i=0;i<=table->mask;i++)
+      for (tmph=table->body[i];tmph;tmph=tmph->next)
+	if (!(tmph->type & (HTF_IMPORT|HTF_PRIVATE)) &&
+	      tmph->type & HTF_PUBLIC && tmph->type & HTG_SRC_SYM &&
+	      tmph->idx && HelpIndexCnt(tmph->idx,idx))
+	  return TRUE;
+  return FALSE;
+}
+
 public U0 Who(U8 *fu_flags=NULL,CHashTable *h=NULL,
 U8 *idx=NULL,CDoc *doc=NULL)
 {//Dump hash symbol table.
