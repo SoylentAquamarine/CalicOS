@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The start disk fails once, or for good. Does CalicOS still start? python3 -B tools/tests/disk_error_vm.py IMAGE [ahci] [nvme] [ide] [usb]
+"""The start disk fails once, or for good. Does CalicOS still start? python3 -B tools/tests/disk_error_vm.py IMAGE [ahci] [nvme] [ide] [usb] [tray]
 CASES="flush-2 write-7": only these, any number will do
 
 QEMU gives errors back for the disk CalicOS starts from: for one command, early or later, or for all of them.
@@ -50,6 +50,14 @@ I64 *DeVar(U8 *name)
   CHashGlblVar *v=HashFind(name,wmTopTask->hash_table,HTT_GLBL_VAR);
   if (v) return v->data_addr;
   return NULL;
+}
+I64 DeFlush()
+{
+  CHashExport *e=HashFind("SlotFlush",adam_task->hash_table,HTT_EXPORT_SYS_SYM);
+  Bool (*flush)();
+  if (!e) return 0;
+  flush=e->val;
+  return ToBool((*flush)());
 }
 U0 DeTraySave()
 {
@@ -104,6 +112,7 @@ U0 DeTask(I64)
   } catch
     Fs->catch_except=TRUE;
   if (Let2BlkDev('C')->flags&0x2000) SmSerial("DISK|unsure|1\n");	//BDF_FLUSH_UNSURE
+  if (DeFlush) SmSerial("DISK|updater may go on|%d\n",DeFlush);	//Twice: the log says it once
   SmSerial("DISK|desktop\nDISK|bad reads|%d\nDISK|writable|%d\nDISK|saved|%d\n",bad,wr,saved);
   b=SysLogTxt;	//What the drivers said about it
   for (i=0;b[i];i++) {
@@ -247,6 +256,10 @@ def answers(text):
     return {m[1]: int(m[2]) for m in re.finditer(r"DISK\|([a-z ]+)\|(\d+)", text)}
 
 
+def got_log(text, words):
+    return sum(words in x for x in text.splitlines() if x.startswith("LOG|"))
+
+
 def one(image, kind, case, say):
     what, count, writable = CASES[case]
     if kind == "usb" and case in ("flush-1", "flush-all"):
@@ -328,8 +341,15 @@ def one(image, kind, case, say):
         took = time.time() - began
         ask("human-monitor-command", **{"command-line": f"screendump {folder}/end.ppm"})
         time.sleep(1)
-        ask("quit")
-        p.wait(10)
+        if unsure:      # The power button: what does the shutdown's line say of this disk?
+            ask("system_powerdown")
+            try:
+                p.wait(40)
+            except subprocess.TimeoutExpired:
+                print(f"     {kind} {case}: still on 40 s after the power button")
+        if p.poll() is None:
+            ask("quit")
+            p.wait(10)
     except (BrokenPipeError, subprocess.TimeoutExpired, ValueError) as x:
         say(False, f"{kind} {case}: {x!r}")
         took = time.time() - began
@@ -347,9 +367,108 @@ def one(image, kind, case, say):
         say(n == (3 if case == "flush-first3" else 1) if CASES[case][1] > 0 else n > 0, f"{kind} {case}: {n} errors were delivered")
         say(bool(mine and first and first >= mine), f"{kind} {case}: and the first to CalicOS, not to the firmware")
     judge(text, folder / "end.ppm", f"{kind} {case}", writable, took, say, unsure)
+    if unsure:
+        kept = re.findall(r"System\S*", sv.run("mdir", "-b", "-i", c, "::/Logs", ok=False).decode("latin-1"))
+        logs = "".join(sv.run("mtype", "-i", c, "::/Logs/" + n, ok=False).decode("latin-1") for n in kept)
+        steps = re.search(r"Shutdown steps: .*", logs)
+        say(bool(steps) and "C (it doesn't confirm)" in steps[0], f"{kind} {case}: the shutdown's line: {steps[0] if steps else 'none'}")
+        say(got_log(text, "doesn't confirm a flush: nobody knows") == 1 and answers(text).get("updater may go on") == 1,
+            f"{kind} {case}: an update may go on, and the log says once that nothing is confirmed")
     if case == "flush-first3":
         say("it doesn't confirm a flush" in text and "it confirms flushes now" in text, f"{kind} {case}: the log says that it didn't confirm, and then did")
     raw.unlink()
+
+
+TRAY_GUEST = r'''
+I64 *TgVar(U8 *name)
+{
+  CHashGlblVar *v=HashFind(name,wmTopTask->hash_table,HTT_GLBL_VAR);
+  if (v) return v->data_addr;
+  return NULL;
+}
+U0 DeVBox()
+{//A second disk, a stick that fails at every flush: save on it, then take it out by the icon beside the clock
+  I64 i,x=0,n=-1,*let,*state,*save;
+  for (i=0;i<60 && !x;i++) {
+    x=UsbLet;
+    Sleep(200);
+  }
+  SmSerial("DISK|stick|%d\n",x!=0);
+  if (!x) return;
+  SmSerial("DISK|saved on it|%d\n",ToBool(FileWrite(MStrPrint("%C:/One.TXT",x),"one line\n",9)));
+  SmSerial("DISK|flag|%d\n",ToBool(Let2BlkDev(x)->flags&0x2000));
+  Sleep(4000);
+  SmSerial("DISK|look|1\n");	//The message
+  Sleep(3000);
+  for (i=0;i<tray_num;i++)
+    if (!StrCmp(tray[i].name,"USB stick")) n=i;
+  let=TgVar("ust_let");
+  state=TgVar("ust_state");
+  save=TgVar("cdTraySave");
+  if (n<0 || !let || !state || !save) return;
+  *let=x;
+  *state=1;
+  tray_open=n;
+  *save=n;
+  TaskMsg(wmTopTask,0,MSG_KEY_DOWN,0,0,0);
+  for (i=0;i<50 && *state==1;i++) Sleep(100);
+  SmSerial("DISK|out|%d\n",*state==2);
+  tray_open=n;
+  Sleep(1000);
+  SmSerial("DISK|look|2\n");
+  Sleep(3000);
+  tray_open=-1;
+}
+'''
+
+
+def tray(image, say):
+    """The words beside the clock for a stick that never confirms a flush, and for one that does"""
+    for case, bad in (("tray-good", False), ("tray-unsure", True)):
+        folder = WORK / case
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        raw, stick, cfg, port = (folder / n for n in ("disk.raw", "stick.raw", "errors.txt", "serial.txt"))
+        prepare(image, "ahci", raw, TRAY_GUEST)
+        with stick.open("wb") as f:
+            f.truncate(48 << 20)
+        subprocess.run(["sfdisk", "-q", str(stick)], input=b"label: dos\nstart=2048, size=65536, type=c\n", check=True)
+        sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", stick, "32768")
+        cfg.write_text(rules("flush" if bad else None, -1, 0))
+        graph = {"driver": "raw", "node-name": "stick", "file": {"driver": "blkdebug", "config": str(cfg), "image": {"driver": "file", "filename": str(stick)}}}
+        shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
+        log = (folder / "qemu.txt").open("wb")
+        p = subprocess.Popen(
+            ["qemu-system-x86_64", "-name", f"diskerr-{case}", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "2048", "-nic", "none",
+             "-display", "none", "-monitor", "stdio", "-serial", f"file:{port}",
+             "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd", "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd",
+             "-drive", f"if=none,id=bad,format=raw,file={raw}", *DEVICE["ahci"],
+             "-blockdev", json.dumps(graph), "-device", "qemu-xhci", "-device", "usb-storage,drive=stick"],
+            stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
+        began, text, seen = time.time(), "", 0
+        try:
+            while time.time() < began + 100 and "DISK|END" not in text and p.poll() is None:
+                time.sleep(0.2)
+                text = port.read_text("latin-1") if port.exists() else ""
+                if f"DISK|look|{seen + 1}" in text:
+                    seen += 1
+                    p.stdin.write(f"screendump {folder}/look{seen}.ppm\n")
+                    p.stdin.flush()
+        finally:
+            p.kill()
+            p.wait()
+            log.close()
+        got = answers(text)
+        say(got.get("stick") == 1 and got.get("saved on it") == 1, f"{case}: the stick is there and can be written")
+        say(got.get("flag") == int(bad), f"{case}: it {'counts' if bad else 'does not count'} as one that can't confirm")
+        say(got.get("out") == 1, f"{case}: Eject works")
+        try:
+            with Image.open(folder / "look1.ppm") as im:
+                say(message(im.convert("RGB")) == bad, f"{case}: {'a' if bad else 'no'} window says that it doesn't confirm")
+        except OSError as x:
+            say(False, f"{case}: no picture: {x}")
+        print(f"     {case}: the words after Eject are in {folder}/look2.ppm")
+        raw.unlink()
 
 
 def near(pixel, want):
@@ -488,7 +607,9 @@ def main():
         vbox(image, say)
         print("all passed" if all(lines) else f"{lines.count(False)} failed")
         return not all(lines)
-    for kind in args[1:] or ["ahci", "nvme", "ide", "usb"]:
+    if "tray" in args[1:]:
+        tray(image, say)
+    for kind in [a for a in args[1:] if a != "tray"] or ([] if args[1:] else ["ahci", "nvme", "ide", "usb"]):
         for case in ["none"] + [c for c in only or CASES if c != "none" and (c != "flush-first3" or kind == "usb")]:
             before = lines.count(False)
             try:
