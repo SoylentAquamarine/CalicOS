@@ -22,7 +22,7 @@ def ssh_runner(source):
     """Exercise the image's SshRun and output hooks without keys or a network.
     Substitute only the channel sink and give the test its own symbols.
     """
-    hooks = source[source.index(b"U0 SshCapChar("):source.index(b"Bool SshChanSend(")]
+    hooks = source[source.index(b"U0 SshCapChar("):source.index(b"\nBool SshChanSend(")]  # Not the extern at the top
     run = source[source.index(b"I64 SshRun("):source.index(b"U0 SshPrompt(")]
     return (hooks + run).replace(b"CSsh *", b"U8 *").replace(b"Ssh", b"BinTSsh").replace(
         b"ssh_", b"bint_ssh_").replace(b"SSH_CAP_MAX", b"4096")
@@ -71,7 +71,8 @@ def record(raw, folder):
         vm.kill()
         vm.wait()
     if not done:
-        raise RuntimeError("the test program didn't finish")
+        said = [x.replace(b"\0", b"") for x in log.read_bytes().split(b"\n") if b"Compile error" in x and b"BinT" in x]
+        raise RuntimeError("the test program didn't finish. " + b"; ".join(said).decode("latin-1")[-200:])
     return log, pc.read_log(log)
 
 
