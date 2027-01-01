@@ -127,6 +127,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Found:* 1 January, by the ring 3 tests. With `35D0BA28_L.PRJ` in a folder, `35D0BA28.PRJ` couldn't be made: "Short name already in use". The same with `My File.TXT` and then `MYFILE.TXT`, with folders, when moving, and with a file called like the drive itself
 - *Cause:* each long name has a short one too, and ours was simply its first eight letters. Windows always puts a number in it (`35D0BA~1.PRJ`). Since 29 December (810cc15), so both computers have it
 - *Repaired* for build 9: the number is always there, and is found in one pass through the folder. On disks that have such names already, the new file is written with a long name as well. There, Windows or Linux could still open the older file under the newer one's name. Test: `storage_vm.py short`
+- *Left:* a file whose name begins or ends with a space is saved, but listed under its short name, because such a name isn't accepted from a disk. Older than this repair, rare (Codex, reading)
 - *Until build 9:* save under another name
 
 **21. A large request for memory takes up to twice as much as it asks for.** Low.
