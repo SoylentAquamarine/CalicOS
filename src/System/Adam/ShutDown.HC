@@ -921,19 +921,23 @@ U0 SdButton()
 U0 SdWatchTask(I64)
 {//Five times a second: was Ctrl-Alt-Del pressed, or the power button? And how long has nobody
 //touched anything?
-  I64 *key=SdKernel("shut_key"),min;
-  Bool btn=FALSE,moved;
-  Sleep(3000);
-  if (sys_boot_blk!=3)	//Safe mode leaves ACPI alone until something is switched off
-    try
-      btn=PowerButtonOn;
-    catch
-      Fs->catch_except=TRUE;
-  LogPut(LP_START,LL_DETAIL,"Power: %s, button watched: %d",acpi.how,btn);
+  I64 *key=SdKernel("shut_key"),min,i;
+  Bool btn=FALSE,tried=FALSE,moved;
+  for (i=0;i<100 && !desktop_drawn;i++) Sleep(200);	//The settings are loaded by then
+  Sleep(1000);
   sd_idle_at=cnts.jiffies;
   while (TRUE) {
     Sleep(200);
     try {
+      //The power button. Safe mode leaves ACPI alone until something is switched off, and so
+      //does the setting "do nothing": the way to keep CalicOS from the power hardware
+      if (!tried && sys_boot_blk!=3) {
+	if (SdSet("power_button",0,0,3)!=3) {
+	  tried=TRUE;
+	  btn=PowerButtonOn;
+	  LogPut(LP_START,LL_DETAIL,"Power: %s, button watched: %d",acpi.how,btn);
+	}
+      }
       if (key) {
 	if (Bt(key,0) && !Bt(&sd_busy,0)) {
 	  ShutDown(SD_RESTART,-1,"Ctrl-Alt-Del");

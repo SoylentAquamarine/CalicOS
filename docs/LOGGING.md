@@ -253,7 +253,7 @@ A week of running, on the HP in debug, comes before it counts as finished.
 - **Not moved yet:** the desktop's and the stick tray's messages (`Classic.HC`, `UsbTray.HC`), which still count as part `kernel`; the network's address and time; and `BootLog.TXT`, which goes last
 - **`LogReport;`** shows the report and sends nothing. Network addresses and card addresses become `address 1`. **Not hidden:** task names, and names of files in compile errors
 - **The slider** in the Control Panel isn't there. The setting is `LogSet("debug");`, `LogSet("usb debug");`
-- **Switching off with the Start menu** isn't seen as a clean stop yet. `SDDo` in `Desktop/Classic.HC` must call `LogStop;` first. A restart is seen. Until then the next start says, wrongly, that it wasn't a clean stop, and the last half minute of notes can be missing
+- **Switching off with the Start menu** isn't seen as a clean stop yet. `SDDo` in `Desktop/Classic.HC` must call `LogStop;` first. A restart is seen. Until then the next start says, wrongly, that it wasn't a clean stop, and the last half minute of notes can be missing *Repaired on the branch of the shutdown path, 1 January 2027: every way down stops the log last, see [SHUTDOWN.md](SHUTDOWN.md)*
 
 ## Questions for Steve
 
