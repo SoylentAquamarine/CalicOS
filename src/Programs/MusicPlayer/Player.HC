@@ -5,8 +5,6 @@
 //So the music goes on while the window waits for an answer, such as which folder to add.
 
 #define MUP_MAX		500		//Songs in the list
-#define MUP_LIST	"::/etc/Music.TXT"	//One file name a line
-#define MUP_BIG		0x4000000	//Longer files than 64 MB aren't songs
 #define MUP_CHUNK	2048
 
 #define MUP_PREV	1
@@ -26,29 +24,23 @@
 
 class CPlayer
 {
-  U8	*list[MUP_MAX];
+  U8	*list[MUP_MAX];		//Their names
+  I64	num[MUP_MAX];		//The system's numbers for them: the person picked them
   I64	n,cur,sel,top,		//Songs, the playing one or -1, the chosen one, the first one shown
 	want,seek,		//Wishes: a song's number, a place in frames. -1: none
 	base,len,		//Where the song started in the stream; its length in frames
-	vol,fails,wheel,down;	//down: the button being pressed
+	vol,t_vol,fails,wheel,down;	//down: the button being pressed
   CMod	*mod;
   CSoundStream *t;
   I16	*buf;
   CTask	*win;
-  Bool	playing,pause,ended,repeat,quit,done,cur_gone,pad;
+  Bool	no_card,playing,pause,ended,repeat,quit,done,cur_gone,pad;
   U8	name[STR_LEN],msg[STR_LEN];
 };
 
-U8 *MupBase(U8 *file)
-{//The name without its folders
-  U8 *p=StrLastOcc(file,"/");
-  if (p) return p+1;
-  return file;
-}
-
 Bool MupIsSong(U8 *file)
 {
-  U8 *e=StrLastOcc(MupBase(file),".");
+  U8 *e=StrLastOcc(file,".");
   if (!e) return FALSE;
   return !StrICmp(e,".MOD");
 }
@@ -66,48 +58,35 @@ U0 MupShow(CPlayer *p,I64 i)
   if (p->sel>=p->top+rows) p->top=p->sel-rows+1;
 }
 
-I64 MupAdd(CPlayer *p,U8 *file)
-{//Its number in the list. Each song is there once. -1: full
+I64 MupAdd(CPlayer *p,I64 num)
+{//Its place in the list. Each song is there once: the same file has the same number. -1: full
   I64 i;
+  U8 name[STR_LEN];
   for (i=0;i<p->n;i++)
-    if (!StrICmp(p->list[i],file)) return i;
-  if (p->n>=MUP_MAX || StrLen(file)>=STR_LEN) {
+    if (p->num[i]==num) return i;
+  if (p->n>=MUP_MAX) {
     StrCpy(p->msg,"The list is full");
     return -1;
   }
-  p->list[p->n]=StrNew(file,p->win);
+  PickInfo(num,name);
+  p->num[p->n]=num;
+  p->list[p->n]=StrNew(name);
   return p->n++;
 }
 
 U0 MupSave(CPlayer *p)
-{
-  I64 i,n=1;
-  U8 *st,*d;
-  for (i=0;i<p->n;i++) n+=StrLen(p->list[i])+1;
-  st=d=MAlloc(n);
-  for (i=0;i<p->n;i++) {
-    StrCpy(d,p->list[i]);
-    d+=StrLen(d);
-    *d++='\n';
-  }
-  if (!FileWrite(MUP_LIST,st,d-st)) StrCpy(p->msg,"The list can't be saved");
-  Free(st);
+{//The system remembers the songs, and gives numbers for them at the next start
+  I64 i;
+  Bool ok=TRUE;
+  for (i=0;i<p->n;i++)
+    if (!PickKeep(p->num[i])) ok=FALSE;
+  if (!PickKeepSave || !ok) StrCpy(p->msg,"The list can't be saved");
 }
 
 U0 MupLoad(CPlayer *p)
 {
-  U8 *st,*s,*e;
-  if (!FileFind(MUP_LIST)) return;
-  if (!(st=FileRead(MUP_LIST))) return;
-  s=st;
-  while (*s) {
-    e=s;
-    while (*e && *e!='\n' && *e!='\r') e++;
-    if (*e) *e++=0;
-    if (*s) MupAdd(p,s);
-    s=e;
-  }
-  Free(st);
+  I64 num=0;
+  while (num=PickKept(num)) MupAdd(p,num);
 }
 
 U0 MupRemove(CPlayer *p,I64 i)
@@ -115,8 +94,10 @@ U0 MupRemove(CPlayer *p,I64 i)
   U8 *st;
   if (!(0<=i<p->n)) return;
   st=p->list[i];
+  PickClose(p->num[i]);
   p->n--;
   MemCpy(&p->list[i],&p->list[i+1],(p->n-i)*8);	//Goes up, so the overlap is no problem
+  MemCpy(&p->num[i],&p->num[i+1],(p->n-i)*8);
   Free(st);
   if (i==p->cur) p->cur_gone=TRUE;	//It plays on. The next one is now in its place
   if (i<=p->cur) p->cur--;
@@ -126,21 +107,22 @@ U0 MupRemove(CPlayer *p,I64 i)
   MupSave(p);
 }
 
-I64 MupAddFolder(CPlayer *p,U8 *dir)
+I64 MupAddFolder(CPlayer *p,I64 folder)
 {//Every song in a folder. Returns how many it found, -1 if not all had room.
-  CDirEntry *head,*e;
-  U8 *mask;
-  I64 n=0;
-  if (*dir && dir[StrLen(dir)-1]=='/') mask=MStrPrint("%s*",dir);
-  else mask=MStrPrint("%s/*",dir);
-  head=FilesFind(mask,FUF_JUST_FILES);
-  for (e=head;e && n>=0;e=e->next)
-    if (MupIsSong(e->full_name)) {
-      if (MupAdd(p,e->full_name)<0) n=-1;
-      else n++;
+  U8 *names=PickNames(folder),*st,*end;
+  I64 n=0,num;
+  for (st=names;*st && n>=0;st=end) {
+    for (end=st;*end && *end!='\n';end++);
+    if (*end) *end++=0;
+    if (MupIsSong(st) && (num=PickIn(folder,st))) {
+      if (MupAdd(p,num)<0) {
+	PickClose(num);
+	n=-1;
+      } else
+	n++;
     }
-  DirTreeDel(head);
-  Free(mask);
+  }
+  Free(names);
   if (n) MupSave(p);
   return n;
 }
@@ -163,12 +145,11 @@ U0 MupClose(CPlayer *p)
 
 Bool MupStream(CPlayer *p)
 {//Our place in the mixer. Another program may have stopped all sounds: then take a new one
-  CSoundVoice *v;
   I64 pos;
   if (p->t) {
-    v=&sound_voices[p->t->voice];
-    if (v->type==SND_STREAM && v->stream==p->t) {
-      v->vol=p->vol*256/100;
+    if (SoundGet(p->t)) {
+      if (p->vol!=p->t_vol) SoundVol(p->t,p->vol*256/100);
+      p->t_vol=p->vol;
       return TRUE;
     }
     pos=MupPos(p);
@@ -177,6 +158,7 @@ Bool MupStream(CPlayer *p)
     if (p->mod && p->seek<0) p->seek=pos;
   }
   p->t=SoundStreamNew(32768,p->vol*256/100);
+  p->t_vol=p->vol;
   if (!p->t) StrCpy(p->msg,"Too many programs are playing");
   else if (p->mod && p->seek<0) p->seek=0;
   return p->t!=NULL;
@@ -192,9 +174,8 @@ U0 MupStop(CPlayer *p)
 
 U0 MupOpen(CPlayer *p,I64 i)
 {//Song number i, from its beginning
-  CDirEntry de;
-  U8 *src=NULL,*file;
-  I64 size=0;
+  U8 *src;
+  I64 size=0,num;
   MupClose(p);
   p->seek=-1;
   if (!(0<=i<p->n)) {
@@ -203,20 +184,16 @@ U0 MupOpen(CPlayer *p,I64 i)
   }
   p->cur=i;
   p->cur_gone=FALSE;
-  file=StrNew(p->list[i]);		//The list may change while the disk reads
-  StrCpy(p->name,MupBase(file));
+  num=p->num[i];
+  StrCpy(p->name,p->list[i]);
   *p->msg=0;
-  MemSet(&de,0,sizeof(CDirEntry));
-  if (!FileFind(file,&de,FUF_JUST_FILES)) StrCpy(p->msg,"This file isn't there");
+  if (!PickInfo(num,,&size)) StrCpy(p->msg,"This file isn't there");
+  else if (size>R3K_SIZE_MAX) StrCpy(p->msg,"Too long for a song");
   else {
-    size=de.size;
-    Free(de.full_name);
-    if (size>MUP_BIG) StrCpy(p->msg,"Too long for a song");
-    else if (!(src=FileRead(file,&size))) StrCpy(p->msg,"This file can't be read");
+    if (!(src=PickRead(num,&size))) StrCpy(p->msg,"This file can't be read");
     else if (!(p->mod=ModOpen(src,size))) StrCpy(p->msg,"This is no MOD song");
+    Free(src);
   }
-  Free(src);
-  Free(file);
   if (!p->mod) {			//Try the next one, but not around in a circle for ever
     if (p->want>=0) return;		//Another one was chosen meanwhile
     if (++p->fails<p->n) {
@@ -247,14 +224,17 @@ U0 MupFill(CPlayer *p)
     ModMake(p->mod,NULL,n);
     p->base=t->in-n;
     p->ended=FALSE;
-    t->ending=FALSE;
+    SoundLast(t,FALSE);
   }
-  t->pause=p->pause;
+  SoundPause(t,p->pause);
   while (!p->ended && SoundRoom(t)>=MUP_CHUNK) {
     n=MinI64(MUP_CHUNK,p->len-(t->in-p->base));	//len: a song without an end stops after an hour
     if (n>0) n=ModMake(p->mod,p->buf,n);
     if (n>0) SoundPut(t,p->buf,n);
-    else p->ended=t->ending=TRUE;
+    else {
+      p->ended=TRUE;
+      SoundLast(t);
+    }
   }
   if (p->ended && !p->pause && t->out>=t->in) {	//All of it was heard
     if (p->cur+1<p->n) p->want=p->cur+1;
@@ -263,41 +243,24 @@ U0 MupFill(CPlayer *p)
   }
 }
 
-U0 MupEnd()
-{//The task ends, or its window was killed
-  CPlayer *p=Fs->user_data;
-  if (p && p->t) {
-    SoundStreamDel(p->t);
-    p->t=NULL;
-  }
-  if (p && music_task==p->win) music_task=NULL;
-  Exit;
-}
-
 U0 MupTask(CPlayer *p)
 {
-  I64 i;
-  U8 *st,*s,*e;
-  Fs->user_data=p;
-  Fs->task_end_cb=&MupEnd;
-  Silent;				//No window, nobody to read it
+  I64 i,num,look=0;
   while (!p->quit) {
-    if (music_next) {			//Opened in Files
-      st=music_next;
-      music_next=NULL;
-      s=st;
-      while (s) {			//One a line. The last one plays
-	if (e=StrFirstOcc(s,"\n")) *e++=0;
-	if ((i=MupAdd(p,s))>=0) {
-	  p->fails=0;
-	  p->pause=FALSE;
-	  p->want=i;
-	  MupShow(p,i);
+    if (cnts.jiffies>=look) {
+      look=cnts.jiffies+JIFFY_FREQ/10;
+      if (num=PickGiven) {			//Opened in Files. The last one plays
+	while (num) {
+	  if ((i=MupAdd(p,num))>=0) {
+	    p->fails=0;
+	    p->pause=FALSE;
+	    p->want=i;
+	    MupShow(p,i);
+	  }
+	  num=PickGiven;
 	}
-	s=e;
+	MupSave(p);
       }
-      MupSave(p);
-      Free(st);
     }
     if (p->want>=0) {
       i=p->want;
@@ -310,7 +273,6 @@ U0 MupTask(CPlayer *p)
   MupClose(p);
   SoundStreamDel(p->t);
   p->t=NULL;
-  Fs->user_data=NULL;
   p->done=TRUE;
 }
 
@@ -387,7 +349,7 @@ U0 MupDraw(CTask *task,CDC *dc)
     WFPrint(dc,116,12,p->name+n,w-128,TH_SELECT_TEXT);
   } else
     WFPrint(dc,116,12,"Music",w-128,TH_SELECT_TEXT);
-  if (!sound_dev) StrCpy(st,"No sound card found");
+  if (p->no_card) StrCpy(st,"No sound card found");
   else if (*p->msg) StrCpy(st,p->msg);
   else if (p->mod && p->pause) StrCpy(st,"Paused");
   else if (p->mod && p->cur_gone) StrCpy(st,"No longer in the list");
@@ -443,7 +405,7 @@ U0 MupDraw(CTask *task,CDC *dc)
       c=TH_SELECT_TEXT;
     }
     if (n==p->cur && !p->cur_gone && p->mod) MupTri(dc,13,y+4,10,TRUE,c);
-    WFPrint(dc,24,y+1,MupBase(p->list[n]),w-52,c);
+    WFPrint(dc,24,y+1,p->list[n],w-52,c);
   }
   lh=rows*MUP_LINE;
   WFBox(dc,w-23,MUP_TOP-1,14,lh+2,TH_SCROLLBAR);
@@ -492,21 +454,11 @@ U0 MupGo(CPlayer *p,I64 i)
   MupShow(p,i);
 }
 
-U0 MupWhere(CPlayer *p,U8 *dir)
-{//The chosen song's folder: where to look for more
-  U8 *e;
-  StrCpy(dir,"C:/");
-  if (p->sel<p->n) {
-    StrCpy(dir,p->list[p->sel]);
-    if (e=StrLastOcc(dir,"/")) *e=0;
-    if (StrLen(dir)<3 || !FileFind(dir,,FUF_JUST_DIRS)) StrCpy(dir,"C:/");
-  }
-}
-
 U0 MupDo(CPlayer *p,I64 what)
 {
-  U8 *st,dir[STR_LEN];
-  I64 n;
+  U8 name[STR_LEN];
+  I64 n,f,near=0;
+  if (p->sel<p->n) near=p->num[p->sel];	//Look for more in the chosen song's folder
   switch (what) {
     case MUP_PREV:			//Back to its beginning, or right at the beginning the one before
       n=p->cur-1;
@@ -527,30 +479,29 @@ U0 MupDo(CPlayer *p,I64 what)
       SetNumPut("music_repeat",p->repeat);
       break;
     case MUP_ADD:
-      MupWhere(p,dir);
-      if (st=PopUpPickFile(dir)) {
-	if (!*st) *p->msg=0;
-	else if (!FileFind(st,,FUF_JUST_FILES)) StrCpy(p->msg,"This file isn't there");
-	else if (!MupIsSong(st)) StrCpy(p->msg,"Only .MOD songs so far");
-	else {
+      if (f=PickFile(near)) {
+	PickInfo(f,name);
+	if (!MupIsSong(name)) {
+	  StrCpy(p->msg,"Only .MOD songs so far");
+	  PickClose(f);
+	} else {
 	  *p->msg=0;
-	  n=MupAdd(p,st);
+	  n=MupAdd(p,f);
 	  if (n>=0) {
 	    MupShow(p,n);
 	    MupSave(p);
 	  }
 	}
-	Free(st);
-      }
+      } else
+	*p->msg=0;
       break;
     case MUP_FOLDER:
-      MupWhere(p,dir);
       *p->msg=0;
-      if (st=PopUpPickDir(dir)) {
+      if (f=PickFolder(near)) {
 	n=p->n;
-	if (*st && !MupAddFolder(p,st)) StrCpy(p->msg,"No songs in that folder");
+	if (!MupAddFolder(p,f)) StrCpy(p->msg,"No songs in that folder");
 	else if (p->n>n) MupShow(p,n);
-	Free(st);
+	PickClose(f);
       }
       break;
     case MUP_REMOVE:
@@ -651,14 +602,11 @@ Bool MupKey(CPlayer *p,I64 ch,I64 sc)
 public U0 MusicPlayer()
 {//Plays MOD songs. A second one brings the first to the front.
   CPlayer *p;
-  I64 i,a1,a2,msg,old_inhibit=Fs->win_inhibit;
+  I64 i,a1,a2,msg;
   Bool go=TRUE;
-  if (music_task && music_task!=Fs && TaskValidate(music_task)) {
-    WinToTop(music_task);
-    return;
-  }
-  p=CAlloc(sizeof(CPlayer));	//Our own memory: if the window is killed, the sound's task ends first
-  music_task=p->win=Fs;
+  if (PickOnlyOne) return;
+  p=CAlloc(sizeof(CPlayer));
+  p->win=Fs;
   p->cur=p->want=p->seek=-1;
   p->vol=SetNum("music_volume",80,0,100);
   p->repeat=SetNum("music_repeat",0,0,1);
@@ -673,10 +621,15 @@ public U0 MusicPlayer()
   DocClear;
   DocScroll;
   WinSize(19,60,5,46);
+  if (p->t=SoundStreamNew(1024)) {	//Only to ask whether there is a sound card
+    p->no_card=!p->t->card;
+    SoundStreamDel(p->t);
+    p->t=NULL;
+  }
   MupLoad(p);
   Fs->user_data=p;
   Fs->draw_it=&MupDraw;
-  Fs->win_inhibit=old_inhibit|WIF_SELF_MS_L|WIF_SELF_MS_R;	//Else a double-click is Esc
+  R3Sys(R3S_WIN,R3W_CLICKS,ON);	//Else a double-click is Esc
   Spawn(&MupTask,p,"Music sound",,Fs);
   try {
     while (go) {
@@ -702,22 +655,18 @@ public U0 MusicPlayer()
 	  i=p->down;
 	  p->down=0;
 	  if (i && i==MupHit(p,a1,a2)) {
-	    Fs->win_inhibit=old_inhibit;
 	    MupDo(p,i);
-	    Fs->win_inhibit=old_inhibit|WIF_SELF_MS_L|WIF_SELF_MS_R;
 	  }
 	  break;
       }
     }
   } catch
     Fs->catch_except=TRUE;
-  if (music_task==Fs) music_task=NULL;	//From here on Files opens a new player
   p->quit=TRUE;
   while (!p->done) Sleep(10);
   Fs->draw_it=NULL;
   Refresh;
   Fs->user_data=0;
-  Fs->win_inhibit=old_inhibit;
   for (i=0;i<p->n;i++) Free(p->list[i]);
   Free(p->buf);
   Free(p);

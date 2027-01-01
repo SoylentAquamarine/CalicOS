@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Atari disk images in CalicOS (Programs/OldDisks): python3 -B tools/tests/old_disks_vm.py build/calicos-REV.raw
+"""Atari disk images in CalicOS (Programs/OldDisks): python3 -B tools/tests/old_disks_vm.py build/calicos-REV.raw [--src]
 
-Makes disks here, copies them to Documents in CalicOS, and compares every file. Then opens damaged ones, which
+Makes disks here, copies them to Documents with the program in ring 3, as a person does, and compares every file.
+Pictures in build/oldvm: look at them too. --src: this checkout's files. Then opens damaged ones, which
 must never crash. The disks and the BASIC program are written from the same descriptions as the reader, so a
-misunderstanding of the format would not show: real disks have to be tried too. About a minute.
+misunderstanding of the format would not show: real disks have to be tried too. About two minutes.
 """
 import random
 import shutil
@@ -17,6 +18,14 @@ sys.path.insert(0, str(ROOT))
 from tools.tests import slot_vm as sv  # noqa: E402
 
 AFTER = b"    //USB hot-plug"
+SRC = ("System/Kernel/KernelA.HH", "System/Adam/DolDoc/DocFile.HC", "System/Adam/DolDoc/DocPopUp.HC",
+       "System/Adam/ABlkDev/Explorer.HC",
+       *(f"System/Ring3/{f.name}" for f in sorted((ROOT / "src/System/Ring3").glob("*.HC"))),
+       *(f"Programs/OldDisks/{f.name}" for f in sorted((ROOT / "src/Programs/OldDisks").iterdir())))
+# The list: everything to Documents, yes, close. All disks: yes to reading, yes to the folder, close. Then the third file,
+# a letter with dollar signs, and back
+KEYS = ("ret", "=2", "right", "ret", "=6", "down", "ret", "=3", "down", "ret", "=2", "right", "ret", "=2", "right", "ret", "=14",
+        "down", "ret", "=3", "down", "down", "down", "down", "ret", "=3", "shift-esc", "=3", "shift-esc")
 FUZZ = 400
 
 
@@ -238,16 +247,27 @@ def make():
 
 
 PROGRAM = r'''
-#include "::/Programs/OldDisks/Load"
-U8 *w,*rb,*rc,rt[512];
-I64 rn,rbad,rs,ri,rj,rk,rused,rz;
-CAtDisk *rd;
-CAtFile *rf;
-Silent;
-DirMk("::/Documents");
-w=OldDisksCopy("::/Home/Disks","::/Documents",&rn,&rbad);
-Silent(OFF);
-StrPrint(rt,"disks %%d bad %%d in %%s\n",rn,rbad,w);
+#include "::/Programs/OldDisks/AtariDisk"
+#include "::/Programs/OldDisks/AtariText"
+U8 rt[512];
+I64 rn,ri,rused;
+I64 Open()
+{//Its windows
+  I64 n=0;
+  CTask *t=adam_task;
+  do {
+    if (t->r3_proc) n++;
+    t=t->next_task;
+  } while (t!=adam_task);
+  return n;
+}
+Sleep(8000);
+ExOpenWith("::/Programs/OldDisks/Run.HC","C:/Home/Disks/Single one.ATR",FALSE);
+while (!Open) Sleep(50);
+Sleep(1500);
+FileWrite("::/Home/Open.TXT","1",1);
+while (Open) Sleep(100);
+*rt=0;
 rn=0;
 Seed(5);
 U0 OneFuzz(U8 *name,I64 first=361)
@@ -262,9 +282,7 @@ U0 OneFuzz(U8 *name,I64 first=361)
     else b[16+(first-1)*128+RandU32%%1024]=RandU16;
   }
   if (!(RandU16%%5)) size=RandU32%%size+1;
-  FileWrite("B:/F.ATR",b,size);
-  Free(b);
-  d=AtOpen("B:/F.ATR");
+  d=AtOpen(b,size);
   for (f=d->files;f;f=f->next)
     if (!f->dir) {
       Free(ODReadable(f,&z));
@@ -298,12 +316,16 @@ FileWrite("::/Home/OldT.TXT",rt,StrLen(rt));
 
 
 def main():
-    image, folder = Path(sys.argv[1]).resolve(), ROOT / "build/oldvm"
+    image, folder = Path([a for a in sys.argv[1:] if a[0] != "-"][0]).resolve(), ROOT / "build/oldvm"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     raw = folder / "disk.raw"
     sv.tagged(image, raw)
     c = f"{raw}@@{sv.C*512}"
+    if "--src" in sys.argv:
+        for f in SRC:
+            sv.run("mdel", "-i", c, f"::/{f}.Z", ok=False)
+            sv.run("mcopy", "-o", "-i", c, ROOT / "src" / f, "::/" + f)
     images, want, said, bas = make()
     sv.run("mmd", "-i", c, "::/Home/Disks")
     for name, data in {**images, "HELLO.BAS": bas}.items():
@@ -322,7 +344,27 @@ def main():
          "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={raw}", "-device", "ide-hd,drive=d,bus=ide.0"],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
     text = ""
+
+    def say(line):
+        vm.stdin.write(line.encode() + b"\n")
+        vm.stdin.flush()
+
+    def wait(seconds, done=lambda: False):
+        end = time.time() + seconds
+        while time.time() < end and not done():
+            say("info status")  # see slot_vm.start
+            time.sleep(.2)
+        return done()
     try:
+        if wait(90, lambda: sv.run("mtype", "-i", c, "::/Home/Open.TXT", ok=False)):
+            for i, key in enumerate(KEYS):
+                if key[0] == "=":
+                    wait(float(key[1:]))
+                    say(f"screendump {folder}/{i:02}.ppm")
+                    wait(.8)
+                else:
+                    say("sendkey " + key)
+                    wait(.5)
         end = time.time() + 100
         while time.time() < end and "fuzz" not in text and vm.poll() is None:
             for _ in range(8):
@@ -344,7 +386,6 @@ def main():
         print("ok  " if ok else "FAIL", what)
 
     print(text.strip() or "nothing written")
-    check(text.startswith(f"disks {len(images) - 1} bad 4 in ::/Documents/Old disks"), "all disks looked at, 4 with faults")
     check(f"fuzz done {FUZZ} left 0" in text, f"{FUZZ + FUZZ // 4} damaged disks and {FUZZ*3} damaged programs, no memory lost")
     out = folder / "out"
     out.mkdir()
@@ -354,6 +395,12 @@ def main():
         got = {str(p.relative_to(top / disk)): p.read_bytes() for p in (top / disk).rglob("*") if p.is_file()}
         wrong = sorted(k for k in set(got) | set(files) if got.get(k) != files.get(k))
         check(not wrong, f"{disk}: {len(files)} files" + (f", wrong: {wrong}" if wrong else ""))
+    sv.run("mcopy", "-s", "-n", "-i", c, "::/Documents/Single one", str(out), ok=False)
+    one = out / "Single one"
+    check({p.name: p.read_bytes() for p in one.glob("*") if p.name != "Not copied.TXT"} == want["Single one"],
+          "one disk alone, copied to a folder of its own")
+    walled = sv.run("mtype", "-i", c, "::/etc/Walled.TXT", ok=False).decode().split("\n")
+    check({"C:/Documents/Old disks/", "C:/Documents/Single one/"} <= set(walled), "both open as plain text")
     log = (top / "Not copied.TXT").read_text() if (top / "Not copied.TXT").exists() else ""
     for s in said:
         check(s in log, "listed: " + s)

@@ -35,6 +35,32 @@ U0 AlwDel(U8 *line)
   r3_allow_gen++;
 }
 
+U8 *AlwKept(I64 num)
+{//The list of files that a program remembers: number num of them. NULL if there is none. Free it. See Picked.HC
+  CDirEntry *list=FilesFind("::/etc/Picked-*.TXT"),*d;
+  U8 *res=NULL;
+  for (d=list;d && !res;d=d->next)
+    if (d->size>1 && !num--) res=StrNew(d->full_name);	//An empty one was taken back
+  DirTreeDel(list);
+  return res;
+}
+
+U8 *AlwKeptShow(U8 *file)
+{//For people. Free it
+  U8 *name=StrNew(StrFirstOcc(file,"-")+1),*buf,*st,*res;
+  I64 n=0;
+  *StrLastOcc(name,".")=0;
+  if (buf=FileRead(file))
+    for (st=buf;*st;st++)
+      if (*st=='\n') n++;
+  Free(buf);
+  st=MStrPrint("%-24s remembers %d files you gave it",name,n);
+  res=R3Exact(st);
+  Free(st);
+  Free(name);
+  return res;
+}
+
 U8 *AlwShow(U8 *line)
 {//"network CHECKSUM DATE NAME" for people. Free it
   U8 *what=StrNew(line),*st,*date,*name="?",*res;
@@ -85,7 +111,7 @@ U0 AlwOpen(I64)
 {
   CDoc *doc;
   U8 *line,*show,*ask;
-  I64 i,n;
+  I64 i,n,m;
   do {
     doc=SetMenu("Programs","What you always allowed. Choose one to take it back.\n");
     for (n=0;n<ALW_MAX && (line=AlwLine(n));n++) {
@@ -94,8 +120,26 @@ U0 AlwOpen(I64)
       Free(show);
       Free(line);
     }
-    if (!n) DocPrint(doc,"\nNothing so far. A program asks when it wants to use the network.\n");
-    if (i=SetMenuRun(doc))
+    for (m=0;m<ALW_MAX && (line=AlwKept(m));m++) {
+      show=AlwKeptShow(line);
+      DocPrint(doc,"$$MU,\"%Q\",LE=%d,RE=%d$$\n",show,1000+m,1000+m);
+      Free(show);
+      Free(line);
+    }
+    if (!n && !m) DocPrint(doc,"\nNothing so far. A program asks when it wants to use the network.\n");
+    if ((i=SetMenuRun(doc))>=1000) {
+      if (line=AlwKept(i-1000)) {
+	show=AlwKeptShow(line);
+	ask=MStrPrint("\n Forget its list? The files themselves stay.\n\n %Q\n\n",show);
+	if (PopUpNoYes(ask)) {
+	  FileWrite(line,"\n",1);
+	  r3_kept_gen++;	//One that runs now forgets them too
+	}
+	Free(ask);
+	Free(show);
+	Free(line);
+      }
+    } else if (i)
       if (line=AlwLine(i-1)) {
 	show=AlwShow(line);
 	ask=MStrPrint("\n Take this back?\n\n %Q\n\n",show);

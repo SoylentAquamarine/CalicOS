@@ -54,7 +54,8 @@ public U0 JukeSongTAD(I64 num,I64 passes=2)
   if (!fg_on)
     FrameGrabberToggle(FALSE,FALSE);
   Sleep(200);
-  JukeSongsPuppet("~/TAD/Songs",passes,num,num+1);
+  "Song %d, %d times. Press ENTER on it, ESC twice at the end.\n",num,passes;
+  JukeBox("~/TAD/Songs");
   if (fg_on)
     FrameGrabberToggle(FALSE,FALSE);
 }
@@ -64,7 +65,8 @@ public U0 JukeSongSup(I64 vol,I64 num,I64 passes=2)
   U8 *st=MStrPrint("~/Sup%d/Sup%dHymns",vol,vol);
   if (!fg_on)
     FrameGrabberToggle(FALSE,FALSE);
-  JukeSongsPuppet(st,passes,num,num+1);
+  "Song %d, %d times. Press ENTER on it, ESC twice at the end.\n",num,passes;
+  JukeBox(st);
   if (fg_on)
     FrameGrabberToggle(FALSE,FALSE);
   Free(st);
@@ -75,7 +77,8 @@ public U0 JukeLines(I64 vol,I64 start_line,I64 end_line)
   U8 *st=MStrPrint("~/Sup%d/Sup%dHymns",vol,vol);
   if (!fg_on)
     FrameGrabberToggle(FALSE,FALSE);
-  JukeSongsPuppet(st,,start_line*5,end_line*5);
+  "Songs %d to %d.\n",start_line*5,end_line*5-1;
+  JukeBox(st);
   if (fg_on)
     FrameGrabberToggle(FALSE,FALSE);
   Free(st);

@@ -31,6 +31,12 @@ class CR3Win
 	strange,	//It took a source from outside its own folder: nothing more is allowed. See Parts.HC
 	reading;	//The person reads the text: its picture is out of the way
   I64	loaded,part,part_end;	//Sources that came later; where the last one lies
+  U8	*picks,*ask;	//Files that the person picked, and the open window for it: Picked.HC
+  I64	pick_num,kept_gen;
+  CTask	*song_task;	//The song it plays: Song.HC
+  I64	song_num;
+  Bool	is_song;	//It is one itself: see R3SongMay
+  Bool	kept_read,kept_new;	//What it remembers was loaded; and changed since it was written down
 };
 
 U0 R3DirMk(U8 *name)
@@ -267,10 +273,11 @@ U8 *R3NumsFile(U8 *src)
 }
 
 U8 *R3NumsOld(U8 *file)
-{//The scores that these two saved among the system's settings, when they still ran in ring 0
+{//What these saved among the system's settings, when they still ran in ring 0
   U8 *pre=NULL,*buf,*st,*end,*res=StrNew(""),*tmp;
   if (StrFind("Games-Solitaire.",file)) pre="sol_";
   else if (StrFind("Games-Minesweeper.",file)) pre="mines_";
+  if (StrFind("/MusicPlayer.",file)) pre="music_";
   if (pre && FileFind("::/etc/Settings.TXT") && (buf=FileRead("::/etc/Settings.TXT"))) {
     for (st=buf;*st;st=end) {
       for (end=st;*end && *end!='\n';end++);
@@ -391,6 +398,9 @@ U8 *R3FileName(CR3Proc *p,I64 user)
 
 #include "::/System/Ring3/Allow"
 #include "::/System/Ring3/Parts"
+#include "::/System/Ring3/Picked"
+extern I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE);
+#include "::/System/Ring3/Song"
 
 I64 R3TreeSize(CDirEntry *de)
 {
@@ -418,6 +428,7 @@ I64 R3FilesSize(CR3Win *w)
 U0 R3FilesNew(CR3Win *w)
 {//Its folder. The first time it takes over what the program kept in ring 0, in ~/NAME
   U8 *old;
+  CDirEntry *list=NULL;
   if (FileFind(w->files,,FUF_JUST_DIRS)) return;
   R3DirMk("~/Ring3");
   R3DirMk("~/Ring3/Files");
@@ -427,6 +438,12 @@ U0 R3FilesNew(CR3Win *w)
     old=MStrPrint("~/%s",old);
     if (FileFind(old,,FUF_JUST_DIRS)) CopyTree(old,w->files);
     Free(old);
+  } else if (!StrICmp(old,"CalicoMusic")) {
+    old=NULL;
+    if (list=FilesFind("~/CalicoMusic/*.HC*")) old="~/CalicoMusic";
+    else if (FileFind("~/Psalmody",,FUF_JUST_DIRS)) old="~/Psalmody";	//Its name before
+    DirTreeDel(list);
+    if (old) CopyTree(old,w->files);
   }
 }
 
@@ -838,8 +855,9 @@ U8 *R3AskNum(U8 *header)
 }
 
 I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
-{//Choose one of its lines
-  U8 *head=R3Copy(p,header,4096),*st,*line,*end;
+{//Choose one of its lines. Behind a tab: text beside it, behind a second one: in red. A line that begins
+//with a tab can't be chosen
+  U8 *head=R3Copy(p,header,4096),*st,*line,*end,*tab;
   CDoc *doc;
   I64 i=0,res=R3_EFAULT;
   if (head) {
@@ -848,7 +866,7 @@ I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
     head=R3Clean(p,header,i);
     i=0;
   }
-  if (head && 0<len<=0x8000) {
+  if (head && 0<len<=R3_PICK_SIZE) {
     st=CAlloc(len+1);
     R3Arm(p);
     if (R3UserOk(p,lines,len)) {
@@ -856,11 +874,20 @@ I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
       doc=DocNew;
       DocPrint(doc,"%s",head);
       DocPrint(doc,"$$LTBLUE$$");
-      for (line=st;*line && i<500;line=end) {
+      for (line=st;*line && i<R3_PICK_MAX;line=end) {
 	for (end=line;*end && *end!='\n';end++)
-	  if (*end<CH_SPACE || *end=='"' || *end=='$$') *end=CH_SPACE;
+	  if (*end!='\t' && *end<CH_SPACE || *end=='"' || *end=='$$' || *end==127) *end=CH_SPACE;
 	if (*end) *end++=0;
-	DocPrint(doc,"$$MU,\"%s\",LE=%d$$\n",line,i++);
+	if (tab=StrFirstOcc(line,"\t")) *tab++=0;
+	if (*line) DocPrint(doc,"$$MU,\"%s\",LE=%d$$",line,i);
+	if (line=tab) {
+	  if (tab=StrFirstOcc(line,"\t")) *tab++=0;
+	  DocPrint(doc,"$$FG$$%s",line);
+	  if (tab) DocPrint(doc,"$$RED$$%s",tab);
+	  DocPrint(doc,"$$LTBLUE$$");
+	}
+	DocPrint(doc,"\n");
+	i++;
       }
       res=PopUpMenu(doc);
       DocDel(doc);
@@ -1054,7 +1081,9 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
   CR3Win *w=p->win;
   U8 st[64],*title,*name;
   I64 res,once,x,y;
+  CMenuEntry *mark;
   I64 (*fs)(CR3Proc *p,I64 what,I64 a,I64 b);
+  if (w->is_song && !R3SongMay(f[0],f[3])) return R3_EACCES;
   switch (f[0]) {
     case 1:
       if (f[3]!=1 && f[3]!=2) return R3_EBADF;
@@ -1078,12 +1107,17 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return (*fs)(p,f[3],f[2],f[1]);
     case R3S_PART:
       return R3Part(p,f[3],f[2],f[1]);
+    case R3S_PICKED:
+      return R3Picked(p,f[3],f[2],f[1]);
+    case R3S_SONG:
+      return R3Song(p,f[3],f[2]);
     case R3S_FILE:
       return R3File(p,f[3],f[2],f[1]);
     case R3S_REG:
       return R3Reg(p,f[3],f[2]);
     case R3S_SND:
       w->sound=f[3]!=0;
+      if (w->sound) Fs->task_end_cb=&SndTaskEndCB;	//Silent too when it is ended
       Snd(f[3]);
       return 0;
     case R3S_SLEEP:
@@ -1123,7 +1157,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	case R3W_TALL:	 WinTallNew; return 0;
 	case R3W_VIEW:
 	  w->reading=TRUE;
-	  Msg(MSG_KEY_DOWN,0,SC_END);	//The end first: it is the newest
+	  if (f[2]) DocTop;
+	  else Msg(MSG_KEY_DOWN,0,SC_END);	//The end first: it is the newest
 	  res=ViewOnly;
 	  w->reading=FALSE;
 	  return res;
@@ -1193,14 +1228,28 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	case R3W_HORZ:	 return WinHorz(ClampI64(f[2],0,TEXT_COLS-1),ClampI64(f[1],0,TEXT_COLS-1));
 	case R3W_VERT:	 return WinVert(ClampI64(f[2],0,TEXT_ROWS-1),ClampI64(f[1],0,TEXT_ROWS-1));
 	case R3W_BORDER: return WinBorder(f[2]!=0);
+	case R3W_MARK:
+	  if (!w->menus || !(name=R3Copy(p,f[2],100))) return R3_EFAULT;
+	  res=FALSE;
+	  if (mark=MenuEntryFind(Fs->cur_menu,name)) {
+	    mark->checked=f[1]!=0;
+	    res=TRUE;
+	  }
+	  Free(name);
+	  return res;
+	case R3W_CLICKS:
+	  Fs->win_inhibit&=~(WIF_SELF_MS_L|WIF_SELF_MS_R);
+	  if (f[2]) Fs->win_inhibit|=WIF_SELF_MS_L|WIF_SELF_MS_R;
+	  return 0;
       }
   }
   return R3_ENOSYS;
 }
 fp_r3_sys=&R3HostSys;
 
-public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
+public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE)
 {//Compile a Calico C program and run it in ring 3, in this window. Its result, or R3_FAULTED. shell: see R3Shell
+//open: a file or folder for it to open, see R3Open. song: it gets nothing but its window, see Song.HC
   U8 *out=MStrPrint("~/R3_%X",Fs),*bin=MStrPrint("%s.BIN.Z",out);
   CR3Proc *p=NULL;
   CR3Win *w;
@@ -1208,8 +1257,8 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
   U0 (*fe)(CTask *task);
   U8 *regs=NULL;
   CCmpNote *notes=NULL;
-  I64 res=R3_FAULTED;
-  Bool more=shell || R3PartsWanted(src);	//Can sources come behind it?
+  I64 res=R3_FAULTED,inhibit=Fs->win_inhibit;
+  Bool more=shell || !song && R3PartsWanted(src);	//Can sources come behind it?
   R3TmpClean;
   Fs->cmp_keep=more;
   if (!R3Make(src,out,&regs,&notes)) {
@@ -1222,6 +1271,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
     p->win=w;
     w->regs=regs;
     w->shell=shell;
+    w->is_song=song;
     if (lines) w->lines=StrNew(lines);
     w->prog=R3ProgName(src);
     w->notes=notes;
@@ -1235,6 +1285,11 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
     w->parts=R3PartsDir(src);
     R3PartsTake(w);
     R3Hash(w,src);
+    if (open) {
+      open=FileNameAbs(open);
+      R3Give(Fs,open);
+      Free(open);
+    }
     SettingsPush;	//However it ends, the window is as it was
     old_draw=Fs->draw_it;
     Fs->draw_it=&R3DrawIt;
@@ -1243,9 +1298,12 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
     while (w->menus--) MenuPop;
     while (w->pushed--) SettingsPop;
     Fs->draw_it=old_draw;
+    Fs->win_inhibit=inhibit;
     SettingsPop;
     if (w->sound) Snd;
     R3NetEnd(Fs);
+    R3PicksEnd(w);
+    R3SongStop(w);
     if (fe=R3Fun("R3SoundEnd")) (*fe)(Fs);
     ProgHelp;
     if (p->out_len) {

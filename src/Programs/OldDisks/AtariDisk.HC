@@ -372,13 +372,14 @@ Bool AtDirLooks(CAtDisk *d)
   return n<4;
 }
 
-CAtDisk *AtOpen(U8 *file)
-{//Always gives a disk; kind AT_NONE and why when there is nothing to read. End with AtDel().
+CAtDisk *AtOpen(U8 *buf,I64 size)
+{//buf: the image, or NULL. It is freed by AtDel. Always gives a disk; kind AT_NONE and why when there is nothing to read. End with AtDel().
   CAtDisk *d=CAlloc(sizeof(CAtDisk));
   I64 body,ss;
   Bool sparta;
   U8 *s;
-  d->buf=FileRead(file,&d->size);
+  d->buf=buf;
+  d->size=size;
   if (!d->buf) {
     StrCpy(d->why,"The file can't be read.");
     return d;

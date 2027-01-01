@@ -113,16 +113,12 @@ U0 PsmSetOctave(I64 octave)
 {
   I64 i;
   U8 buf[STR_LEN];
-  CMenuEntry *tmpse;
   for (i=1;i<=7;i++) {
     StrPrint(buf,"Snd/Octave%d",i);
-    if (tmpse=MenuEntryFind(Fs->cur_menu,buf)) {
-      if (i==octave)
-	tmpse->checked=TRUE;
-      else
-	tmpse->checked=FALSE;
-    }
+    MenuMark(buf,i==octave);
   }
+  MenuMark("Song/Record",psm.record);
+  MenuMark("Song/MarkIncomplete",psm.incomplete);
 }
 
 U0 DrawNote(CDC *dc,I64 x,I64 y,I64 duration)
@@ -313,7 +309,9 @@ U0 DrawPickTools()
     psm.dc2->color=RED;
   else
     psm.dc2->color=BLACK;
-  (*gr.fp_draw_ms)(psm.dc2,PSM_TOOLS_X+15,PSM_TOOLS_Y);
+  GrLine(psm.dc2,PSM_TOOLS_X+15,PSM_TOOLS_Y,PSM_TOOLS_X+15,PSM_TOOLS_Y+8);	//An arrow
+  GrLine(psm.dc2,PSM_TOOLS_X+15,PSM_TOOLS_Y,PSM_TOOLS_X+21,PSM_TOOLS_Y+6);
+  GrLine(psm.dc2,PSM_TOOLS_X+15,PSM_TOOLS_Y,PSM_TOOLS_X+24,PSM_TOOLS_Y+10);
   psm.dc2->color=BLACK;
 }
 
@@ -359,51 +357,69 @@ U0 DrawPickMeterBox()
 	  meter_tops[i],meter_bottoms[i]);
 }
 
+
+$SP,"<17>",BI=17$
+
+
+
+
+
+#define PSM_KBD_Y	(13*FONT_HEIGHT)
+#define PSM_BTTNS_NUM	4
+#define PSM_BTTN_X	8
+#define PSM_BTTN_Y	(23*FONT_HEIGHT)
+#define PSM_BTTN_W	48	//From one to the next
+#define PSM_TEXT_ROW	27	//Notes and words are written from here on
+
 U0 DrawDC2()
 {
+  U8 *st;
   DCFill;
   DrawPickNoteBox;
   DrawPickMeterBox;
   DrawPickTools;
+  Sprite3(psm.dc2,0,PSM_KBD_Y,0,$IB,"<17>",BI=17$);
+  Sprite3(psm.dc2,PSM_BTTN_X,PSM_BTTN_Y,0,$IB,"<6>",BI=6$);
+  if (psm.playing) st=$IB,"<9>",BI=9$;
+  else st=$IB,"<8>",BI=8$;
+  Sprite3(psm.dc2,PSM_BTTN_X+PSM_BTTN_W,PSM_BTTN_Y,0,st);
+  if (psm.record) st=$IB,"<10>",BI=10$;
+  else st=$IB,"<11>",BI=11$;
+  Sprite3(psm.dc2,PSM_BTTN_X+2*PSM_BTTN_W,PSM_BTTN_Y,0,st);
+  Sprite3(psm.dc2,PSM_BTTN_X+3*PSM_BTTN_W,PSM_BTTN_Y,0,$IB,"<7>",BI=7$);
 }
 
+I64 PsmBttn(I64 x,I64 y)
+{//To the begin, play, record, to the end: 0 to 3. -1: none
+  x-=PSM_BTTN_X;
+  if (PSM_BTTN_Y<=y<PSM_BTTN_Y+20 && 0<=x<PSM_BTTNS_NUM*PSM_BTTN_W && x%PSM_BTTN_W<24) return x/PSM_BTTN_W;
+  return -1;
+}
 
-$SP,"<17>",BI=17$
- 
-
-
-
+U0 PsmPrint(U8 *st)
+{//A note or a word, under the buttons. Counts the lines: the window mustn't scroll away under the pictures
+  "%s",st;
+  for (;*st;st++)
+    if (*st=='\n' || ++psm.col>=Fs->win_width-1) {
+      if (*st!='\n') '\n';
+      psm.col=0;
+      psm.row++;
+    }
+}
 
 U0 PsmMenu(I64 psm_octave)
 {
+  Fs->text_attr=WHITE<<4+GREEN;
   DocClear;
-  "$$BG,WHITE$$$$FD,GREEN$$$$CM,0,12$$\n";
-  Sprite($IB,"<17>",BI=17$);
-  '\n\n\n\n\n';
-
-  DrawDC2;
-
-  "$$LTGREEN$$<SPACE>$$FG$$\t\tRest\n"
+  "\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n\n"
+	"$$LTGREEN$$<SPACE>$$FG$$\t\tRest\n"
 	"$$LTGREEN$$<BACKSPACE>$$FG$$\tDeletes Last Note\n"
 	"$$LTGREEN$$Left Mouse$$FG$$\tDrag note or shift word\n"
-	"$$LTGREEN$$Right Mouse$$FG$$\tChange duration or set word\n";
-  Sprite($IB,"<6>",BI=6$,"$$SP+LIS,\"\","
-	"LM=\"Msg(MSG_KEY_DOWN,0,SCF_CTRL|SC_CURSOR_LEFT);\",BI=%d$$");
-  "   ";
-  if (psm.playing)
-    Sprite($IB,"<9>",BI=9$,"$$SP,\"\",LM=\"x\",BI=%d$$");
-  else
-    Sprite($IB,"<8>",BI=8$,"$$SP,\"\",LM=\"x\",BI=%d$$");
-  "   ";
-  if (psm.record_entry->checked) {
-    psm.record_entry->checked=TRUE;
-    Sprite($IB,"<10>",BI=10$,"$$SP,\"\",LM=\"z\",BI=%d$$");
-  } else
-    Sprite($IB,"<11>",BI=11$,"$$SP,\"\",LM=\"z\",BI=%d$$");
-  "   ";
-  Sprite($IB,"<7>",BI=7$,"$$SP+LIS,\"\","
-	"LM=\"Msg(MSG_KEY_DOWN,0,SCF_CTRL|SC_CURSOR_RIGHT);\",BI=%d$$");
-  "$$CM+LX,0,6$$";
+	"$$LTGREEN$$Right Mouse$$FG$$\tChange duration or set word\n"
+	"\n\n\n\n\n";
+  psm.row=PSM_TEXT_ROW;
+  psm.col=0;
+  DrawDC2;
   PsmSetOctave(psm_octave);
   Refresh(2);
 }

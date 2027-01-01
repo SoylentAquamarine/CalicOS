@@ -719,9 +719,6 @@ Bool ExOldDisk(U8 *name)
   return FALSE;
 }
 
-public CTask *music_task=NULL;	//The music player's window, if it is open
-public U8 *music_next=NULL;	//Songs for it, one a line. The player takes them and frees this
-
 Bool ExSong(U8 *name)
 {
   U8 *ext=StrLastOcc(name,".");
@@ -729,23 +726,9 @@ Bool ExSong(U8 *name)
   return !StrICmp(ext,".MOD");
 }
 
-U0 ExMusic(U8 *file)
-{//Play it in the player that is open, or in a new one
-  U8 *look,*old=music_next;
-  if (old) {			//It hasn't taken the last one yet
-    music_next=MStrPrint("%s\n%s",old,file);
-    look=music_next;
-    music_next=AStrNew(look);
-    Free(look);
-    Free(old);
-  } else
-    music_next=AStrNew(file);
-  if (music_task && TaskValidate(music_task)) WinToTop(music_task);
-  else {
-    look=WinNewLook;
-    User("WinBorder(ON);%sDocClear;#include \"::/Programs/MusicPlayer/Run\"\nExit;\n",look);
-    Free(look);
-  }
+U0 ExOpenWith(U8 *src,U8 *file,Bool one)
+{//With a program in ring 3, which may read this file then. one: in its window that is open, if there is one
+  ExePrint("R3Open(\"%Q\",\"%Q\",%d);",src,file,one);	//Ring3/Picked.HC is loaded later than this
 }
 
 U0 ExCommand(CExplorer *w,I64 key)
@@ -822,11 +805,8 @@ U0 ExCommand(CExplorer *w,I64 key)
       if (key=='i') PopUpFile(p->full_name);
       else if (key=='j') AdamFile(p->full_name);
       else if (key==CH_SHIFT_SPACE) Plain(p->full_name);
-      else if (ExOldDisk(p->name)) {
-	dst=WinNewLook;
-	User("WinBorder(ON);%sDocClear;#include \"::/Programs/OldDisks/Load\"\nOldDisk(\"%Q\");Exit;\n",dst,p->full_name);
-	Free(dst);
-      } else if (ExSong(p->name)) ExMusic(p->full_name);
+      else if (ExOldDisk(p->name)) ExOpenWith("::/Programs/OldDisks/Run.HC",p->full_name,FALSE);
+      else if (ExSong(p->name)) ExOpenWith("::/Programs/MusicPlayer/Run.HC",p->full_name,TRUE);
       else if (!StrNICmp(p->full_name+1,":/Documents/",12)) Plain(p->full_name); //Not made here: $$ is only a letter
       else Ed(p->full_name);
       break;
