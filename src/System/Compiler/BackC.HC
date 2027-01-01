@@ -161,15 +161,18 @@ U0 ICAssign(CIntermediateCode *tmpi,I64 rip)
   CIntermediateCode *tmpi1;
   CICType t2=tmpi->arg2.type;
   I64 r2=tmpi->arg2.reg;
+  if (tmpi->res.type.mode && !(t2&(MDF_REG|MDF_IMM)) &&
+	(!(tmpi->ic_flags&ICF_BY_VAL) || !(tmpi->arg1.type&MDF_REG) &&
+	tmpi->arg1_type_pointed_to<RT_I64)) {
+//It is needed twice, and storing it can change what it is read from
+    ICMov(tmpi,MDF_REG+RT_I64,REG_RDX,0,t2,r2,tmpi->arg2.disp,rip);
+    t2=MDF_REG+RT_I64;
+    r2=REG_RDX;
+  }
   if (tmpi->ic_flags & ICF_BY_VAL) {
     if (tmpi->res.type.mode && !(tmpi->arg1.type&MDF_REG) &&
 	  tmpi->arg1_type_pointed_to<RT_I64) {
 //The result is the whole value, also what doesn't fit into a small integer
-      if (!(t2&(MDF_REG|MDF_IMM))) {
-	ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,t2,r2,tmpi->arg2.disp,rip);
-	t2=MDF_REG+RT_I64;
-	r2=REG_RCX;
-      }
       ICMov(tmpi,tmpi->arg1.type&MDG_MASK+tmpi->arg1_type_pointed_to,
 	    tmpi->arg1.reg,tmpi->arg1.disp,t2,r2,tmpi->arg2.disp,rip);
       ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
@@ -194,11 +197,10 @@ U0 ICAssign(CIntermediateCode *tmpi,I64 rip)
 	    tmpi->res.type.mode || tmpi1->ic_flags&~ICG_NO_CVT_MASK) {
 	ICMov(tmpi,
 	      MDF_DISP+tmpi->arg1_type_pointed_to,
-	      tmpi->arg1.reg,tmpi->arg1.disp,
-	      tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
+	      tmpi->arg1.reg,tmpi->arg1.disp,t2,r2,tmpi->arg2.disp,rip);
 	if (tmpi->res.type.mode)
 	  ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
-		tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
+		t2,r2,tmpi->arg2.disp,rip);
       } else {
 	tmpi->ic_flags=(tmpi->ic_flags|tmpi1->ic_flags)&
 	      ~ICF_CODE_FINAL|ICF_DONT_RESTORE;
@@ -212,10 +214,10 @@ U0 ICAssign(CIntermediateCode *tmpi,I64 rip)
       ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,
 	    tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,rip);
       ICMov(tmpi,MDF_DISP+tmpi->arg1_type_pointed_to,REG_RCX,0,
-	    tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
+	    t2,r2,tmpi->arg2.disp,rip);
       if (tmpi->res.type.mode)
 	ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
-	      tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
+	      t2,r2,tmpi->arg2.disp,rip);
     }
   }
 }

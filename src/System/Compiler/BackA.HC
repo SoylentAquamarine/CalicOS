@@ -10,11 +10,7 @@ U0 ICAddEct(CIntermediateCode *tmpi,CICType t1,I64 r1,I64 d1,
     SwapI64(&d2,&d3);
   }
 //r1 can't be written before t2 is read if t2 or its address is in it.
-//A SIB address has two registers
-  if (t2&MDF_SIB) {
-    if (r1==r2.u8[0] || r1==r2.u8[1]&15)
-      uses_r1=TRUE;
-  } else if (r1==r2 && t2&MDG_REG_DISP_SIB)
+  if (ICInAddr(t2,r2,r1) || t2&MDF_REG && r1==r2)
     uses_r1=TRUE;
   if (t2.raw_type>=RT_I64 && r2!=res_reg && t2&MDG_REG_DISP_SIB_RIP) {
     if (t1&MDF_REG && !uses_r1)
@@ -64,6 +60,11 @@ U0 ICAddSubEctImm(CIntermediateCode *tmpi,CICType t1,I64 r1,I64 d1,
 	CICType t2,I64 r2,I64 d2,I64 d,I64 op,I64 rip)
 {
   I64 i;
+//A register is used as 64 bits, and the constant has to be as long as that
+  if (t1&MDF_REG)
+    t1=MDF_REG+RT_I64;
+  if (t2&MDF_REG)
+    t2=MDF_REG+RT_I64;
   if (op.u8[0]==0x2B) {
     op=0x0003;
     d=-d;
@@ -467,7 +468,9 @@ U0 ICAddSubEctEqu(CIntermediateCode *tmpi,U8 type_pointed_to,
   Bool done;
   I64 res_reg,tmp,i;
   if (tmpi->ic_flags & ICF_BY_VAL) {
-    if (t3&MDF_IMM) {
+    if (t3&MDF_IMM && (!t1.mode || t2&MDF_REG || type_pointed_to>=RT_I64 ||
+	  tmpi->ic_flags&ICF_LOCK)) {
+//Not for a small integer in memory whose result is used: that is the whole value
       ICAddSubEctImm(tmpi,t2&MDG_MASK+type_pointed_to,r2,d2,t2&MDG_MASK+
 	    type_pointed_to,r2,d2,d3,op,rip);
       if (t1.mode)

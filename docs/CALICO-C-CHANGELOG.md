@@ -9,8 +9,12 @@
   `j1=i1=0x12345678;` with an I16 `i1`, `i1` is 0x5678 and `j1` is 0x12345678. It depended on where `i1` was.
 - **`i=k^p[i]`** and the same with `+`, `&` and `|` read the wrong element when `i` was in a register: it was overwritten first.
 - **`x.u8[1]=g=3`** with a global `g` of another size wrote with the size of `g` and not of its target.
+- **`i=p[i]++`**, `i=*q[i]++` and `i=(*q[i]++=3)` counted on the wrong element for the same reason.
+- **`a=(*p=x)`** with `p` pointing into `x` read `x` again after it had changed.
+- **`a=(b|=0x100000000)`** with a 16-bit `b` in a register made an instruction that was too short, and the program crashed.
+- **`++b` and `--b`** on a small variable still give what is in the variable afterwards.
 - **Compatibility:** `a=g=x` with a small global `g` gave `a` only what fitted into `g`. For that, write `g=x; a=g;`.
-  Tests: `tools/tests/codegen/assign.py`, 6837 checks; the compiler before fails about 2000 of them.
+  Tests: `tools/tests/codegen/assign.py`, 7501 checks; the compiler before fails about 2000 of them.
 
 ## Calico C 0.13 (31 Dec 2026): programs for ring 3
 

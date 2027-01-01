@@ -199,6 +199,42 @@ def more(name, first=""):
                 o.fun(f"Ag_{t}_Over_{where}_{op}_{ar}", "I64 noreg x=0;", f"I64 reg big={n},reg mul=0x3000000,reg shl=30,{outer} a=0;",
                       line, "a=(" + expr.format(b=b) + ");", f"if (a!={res}) return 1;",
                       *([] if where == "Reg" else [f"if ({b}!={low}) return 2;"]), "return 0;")
+    top = {"U8": 255, "I16": 32767, "U32": 0xFFFFFFFF}
+    for (t, n), (ar, outer) in product(top.items(), PLACES.items()):
+        low = {"U8": 0, "I16": -32768, "U32": 0}[t]
+        for where, line, b in (("Mem", f"{t} noreg b={n};", "b"), ("Global", f"ag_over_{t}={n};", f"ag_over_{t}"),
+                               ("Pointer", f"{t} noreg c={n},reg *p=&c;", "*p"), ("Reg", f"{t} reg b={n};", "b"),
+                               ("Index", f"{t} noreg c[4],reg *p=c;I64 reg i=2;c[2]={n};", "p[i]")):
+            for op, expr, res in (("One", "+=1", n + 1), ("Small", "-=-1", n + 1), ("Or", "|=0x100000000", n | 1 << 32),
+                                  ("Xor", "^=0x100000000", n ^ 1 << 32), ("Many", "+=0x10000001", n + 0x10000001)):
+                left = res & (1 << int(t[1:])) - 1
+                left = left - (1 << 16) if t == "I16" and left > 32767 else left
+                o.fun(f"Ag_{t}_Top_{where}_{op}_{ar}", f"I64 {outer} a=0;", line, f"a=({b}{expr});", f"if (a!={res}) return 1;",
+                      *([] if where == "Reg" else [f"if ({b}!={left}) return 2;"]), "return 0;")
+    for t, (op, left), c in product(("U8", "I8", "U16", "I16", "U32", "I32"), (("+", 5), ("-", 5), ("|", 5), ("^", 5), ("&", 0x12345)),
+                                    (1, 200, 1000, 40000, 100000, 0x7FFFFFFF, 0x80000000, 0x123456789)):
+        if t[1:] == "8" and c > 255 or t[1:] == "16" and c > 65535:
+            continue
+        res = {"+": left + c, "-": left - c, "|": left | c, "^": left ^ c, "&": left & c}[op]
+        name = {"+": "Add", "-": "Sub", "|": "Or", "^": "Xor", "&": "And"}[op]
+        o.fun(f"Ag_{t}_Const_{name}_{c}", f"{t} reg b={left};", f"b{op}={c};", f"return b(I64)!={res};")
+    for t, c in product(("U8", "I16", "U32"), (1, 100, 1000, 100000)):
+        o.fun(f"Ag_{t}_RegCompare_{c}", f"{t} reg b=1;", "I64 n=0;", f"if (b=={c}) n++;", f"if ({c}==b) n++;", f"if (b<{c}) n+=10;",
+              f"if ({c}>b) n+=10;", f"return n!={2 if c == 1 else 20};")
+    for t, sign, step in product(("U8", "I32", "I64"), "+-", (1,)):
+        d = 1 if sign == "+" else -1
+        o.fun(f"Ag_{t}_After_{'Inc' if d > 0 else 'Dec'}", f"{t} d[4],reg *p=d;", "I64 reg i=1;", "d[0]=d[2]=d[3]=77;", "d[1]=7;",
+              f"i=p[i]{sign}{sign};", "if (i!=7) return 1;", f"if (d[1]!={7 + d}) return 2;", "return d[0]!=77 || d[2]!=77 || d[3]!=77;")
+        o.fun(f"Ag_{t}_AfterDeref_{'Inc' if d > 0 else 'Dec'}", f"{t} d[4],*q[4],reg **p=q;", "I64 reg i=1;",
+              "d[0]=5;", "d[1]=6;", "d[2]=8;", "q[0]=q[1]=q[2]=q[3]=&d[1];", f"i=*p[i]{sign}{sign};", "if (i!=6) return 1;",
+              f"if (q[1]!=&d[{1 + d}]) return 2;", "return q[0]!=&d[1] || q[2]!=&d[1] || q[3]!=&d[1];")
+        o.fun(f"Ag_{t}_AfterAssign_{'Inc' if d > 0 else 'Dec'}", f"{t} d[4],*q[4],reg **p=q;", "I64 reg i=1;",
+              "d[0]=5;", "d[1]=6;", "d[2]=8;", "q[0]=q[1]=q[2]=q[3]=&d[1];", f"i=(*p[i]{sign}{sign}=3);", "if (i!=3) return 1;",
+              f"if (q[1]!=&d[{1 + d}] || d[1]!=3) return 2;", "return q[0]!=&d[1] || q[2]!=&d[1] || q[3]!=&d[1];")
+    for (pr, place), (ar, outer) in product(PLACES.items(), repeat=2):
+        for how, left in (("", "*p"), ("Inc", "*p++"), ("Dec", "*p--")):
+            o.fun(f"Ag_IntoItself{how}_{pr}{ar}", "I64 noreg x=0x1234;", f"U8 {place} *p=&x.u8[1];", f"I64 {outer} a=0;",
+                  f"a=({left}=x);", "if (a!=0x1234) return 1;", "return x!=0x3434;")
     ops = (("Xor", "k^{x}", lambda x: 2 ^ x), ("Add", "k+{x}", lambda x: 2 + x), ("AddR", "{x}+k", lambda x: x + 2),
            ("Sub", "k-{x}", lambda x: 2 - x), ("SubR", "{x}-k", lambda x: x - 2), ("Mul", "k*{x}", lambda x: 2 * x),
            ("And", "k&{x}", lambda x: 2 & x), ("Or", "k|{x}", lambda x: 2 | x), ("Div", "k/{x}", lambda x: 2 // x),
