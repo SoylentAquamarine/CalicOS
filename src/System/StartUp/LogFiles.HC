@@ -38,6 +38,7 @@ U8 *lw_line=CAlloc(LW_LINE);
 I64 lw_start=0,		//Which start this is, counted since the logs began
     lw_limit=LW_FILE_SIZE,
     lw_told=0,		//The last line that Crashes.log has
+    lw_crash_num=0,	//As log_crash_num, when that line was taken for Crashes.log
     lw_lost=0,lw_seen_urgent=0,lw_urgents=0,lw_clock_us=0,lw_writes=0,lw_every=0;
 CDate lw_clock=0;
 F64 lw_next=0,lw_retry=0,lw_minute=0,lw_hour=0,lw_room_at=20;
@@ -468,13 +469,17 @@ U0 LwCrashLines(I64 num,I64 now_us,CDate now)
 {//What came before a crash, also what the setting leaves out elsewhere
   CLogPos *pos=CAlloc(sizeof(CLogPos));
   CLogFile *f=&lw_file[LW_CRASH];
+  I64 tries=0;
   pos->num=MaxI64(lw_told,num-LW_BEFORE-1);
   //One line stays free: for the crash itself
-  while (pos->num<num-1 && f->len<f->space-2*LW_LINE && LogNext(pos,lw_before))
-    if (pos->num<num && !lw_before->memory) {
-      f->len+=LwLine(f->buf+f->len,lw_before,lw_start,LwDate(lw_before->us,now_us,now));
-      f->lines++;
-    }
+  while (pos->num<num-1 && f->len<f->space-2*LW_LINE && tries<5)
+    if (LogNext(pos,lw_before)) {
+      if (pos->num<num && !lw_before->memory) {
+	f->len+=LwLine(f->buf+f->len,lw_before,lw_start,LwDate(lw_before->us,now_us,now));
+	f->lines++;
+      }
+    } else if (pos->busy) tries++;
+    else tries=5;
   lw_told=num;
   Free(pos);
 }
@@ -538,6 +543,7 @@ Bool LwGather(I64 now_us,CDate now)
 	f->len+=n;
 	f->hour+=n;
 	f->lines++;
+	if (lw_l->num==log_crash_num) lw_crash_num=log_crash_num;
       }
     }
   }
@@ -637,16 +643,29 @@ U0 LwClockLook()
 }
 
 U0 LwStop()
-{//The computer stops. Everything out, and a line that it was no crash
+{//The computer stops. Everything out that is there now, and a line that it was no crash
   Bool ok=FALSE;
-  I64 i;
+  I64 i,last;
+  if (cnts.jiffies>=log_stop_end) {//Too late: whoever asked didn't wait, and may have closed the disks
+    log_stop=-1;
+    return;
+  }
   LogPut(LP_START,LL_NOTE,"Clean stop");
+  last=log_num;
   for (i=0;i<LW_FILES;i++)
     if (lw_file[i].retry) lw_file[i].retry=tS;	//Now, not in a minute
-  try
-    if (LwWrite && LwState("stopped") && LwSync) ok=TRUE;
-  catch
+  try {
+    ok=LwWrite;
+    while (ok && lw_pos->num<last && cnts.jiffies<log_stop_end) {//Another processor had the lock, or it was a lot
+      Sleep(5);
+      ok=LwWrite;
+    }
+    if (lw_pos->num<last || lw_crash_num!=log_crash_num) ok=FALSE;
+    if (!LwState("stopped") || !LwSync) ok=FALSE;
+  } catch {
     Fs->catch_except=TRUE;
+    ok=FALSE;
+  }
   log_writer=NULL;
   lw_stopped=TRUE;
   for (i=0;i<LW_FILES;i++)
@@ -693,7 +712,8 @@ U0 LwTick()
       if (lw_stopped && LwState("running")) lw_stopped=FALSE;	//It was going to stop, and still runs
       if (LwWrite && urgent) LwSync;
       lw_next=tS+lw_every;
-      if (!lw_every) {
+      if (lw_pos->busy) lw_next=tS+1;	//Another processor had the lock: that wasn't all
+      else if (!lw_every) {
 	lw_next=tS+30;
 	if (log_level>=LL_DEBUG) lw_next=tS+5;
 	if (UsbLet && UsbLet==blkdev.boot_drv_let) lw_next=tS+60;	//A stick

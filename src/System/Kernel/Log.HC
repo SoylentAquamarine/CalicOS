@@ -44,7 +44,8 @@ I64 log_urgent=0;		//Goes up with each error and warning: LogFiles.HC writes tho
 CTask *log_writer=NULL;	//The task that writes the files, while it uses the disk: what goes wrong
 			//there stays in memory. Else each fault would cause the next write
 CTask *log_task=NULL;		//It, always
-I64 log_stop=0;		//1: everything to the disk now, the computer stops. The task sets it to 0, or -1 if it can't
+I64 log_stop=0,		//1: everything to the disk now, the computer stops. The task sets it to 0, or -1 if it can't
+	log_stop_end=0;	//Until then, in jiffies. Later the disks may be closed
 I64 log_level=LL_DEBUG;		//The setting. Everything, until it has been read
 U8 log_part_level[LP_NUM];	//0: as log_level. Else the level+1, for this part alone
 Bool log_serial=FALSE;		//Each line to the first serial port too: only for test machines
@@ -466,8 +467,9 @@ U0 LogLater(I64 *t,I64 us)
   if (us>*t || *t-us>1000000) *t=us;
 }
 
-U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len)
-{//text is the caller's own, LOG_TEXT+1 bytes: it is made clean here
+U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len,I64 *num=NULL)
+{//text is the caller's own, LOG_TEXT+1 bytes: it is made clean here. *num gets the line's number if it
+//is taken, before anybody can read it
   I64 i,k,rate=LOG_RATE,us=LogTime,hash=level+1;
   U8 task[TASK_NAME_LEN];
   CLogPart *p;
@@ -495,7 +497,7 @@ U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len)
   }
   log_calls++;
   p=&log_parts[part];
-  if (p->num && p->hash==hash && us-p->last<LOG_FOLD) {
+  if (p->num && p->hash==hash && us-p->last<LOG_FOLD && (part!=LP_CRASH || level!=LL_ERROR)) {//Each crash has its line
     p->count++;
     LogLater(&p->last,us);
     log_folded++;
@@ -516,6 +518,7 @@ U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len)
       LogKeep(part,level,us,task,text,len);
       p->hash=hash;
       p->num=log_num;
+      if (num) *num=log_num;
       p->level=level;
       p->first=p->last=us;
       p->wait=LOG_FOLD;
@@ -567,9 +570,11 @@ ln_again:
   res=NULL;
   best=-1;
   steps=0;
+  pos->busy=FALSE;
   PUSHFD
   CLI
   if (!LogLock) {
+    pos->busy=TRUE;
     POPFD
     return FALSE;
   }
@@ -619,7 +624,8 @@ I64 log_start=0,log_clock_us=0;	//Which start this is, and the clock at one mome
 CDate log_clock=0;
 CLogCrash *log_crash_old=NULL;	//What the start before this one left, for LogFiles.HC
 I64 log_crash_found=0;		//1: a good one. 2: one that is damaged
-I64 log_crashing=0,log_crash_us=0;
+I64 log_crashing=0,log_crash_us=0,
+	log_crash_num=0;	//The line of the crash that is in the record. -1: it has none. 0: no crash
 //Two places with the same in them. LogInit asks for the first when nothing else runs yet, so the same kernel
 //on the same computer gets the same one at each start. It is near the end of memory, and UEFI firmware
 //may use that for itself at a restart. The second is below 1 MB, and an old BIOS may clear that
@@ -695,6 +701,13 @@ U0 LogCrashClear()
   WBINVD
 }
 
+U0 LogPutCrash(U8 *fmt,...)
+{//A crash's own line. log_crash_num gets its number
+  U8 text[LOG_TEXT+8];
+  I64 n=LogFmt(text,LOG_TEXT+1,fmt,argc,argv);
+  LogPutTxt(LP_CRASH,LL_ERROR,Fs->task_name,text,n,&log_crash_num);
+}
+
 U0 LogCrash(I64 num)
 {//The system stops here, or the debugger opens. Disks can't be trusted now, so nothing is written to one:
 //what happened and the last lines go to a place in memory that is kept for this. The next start looks there. No lock
@@ -712,6 +725,7 @@ U0 LogCrash(I64 num)
   if (cnts.HPET_freq) us=LogTime;	//Without it, reading the time takes a lock
   if (h && (!log_crash_us || us-log_crash_us>2000000)) {//Else: the first processor tells of the
     log_crash_us=us;						//same crash on another
+    log_crash_num=-1;
     h->mark=0;
     MemSet(last,0,sizeof(I64)*LOG_CRASH_LINES);
     first=log_num-LOG_CRASH_LINES+1;
@@ -756,8 +770,8 @@ U0 LogCrash(I64 num)
     else LogCrashSay("Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
     LogCrashOut;
     //Also as a line like all others: from the debugger the system can go on
-    if (num==I_DBG) LogPut(LP_CRASH,LL_ERROR,"The system stopped: %s %c",dbg.msg,Fs->except_ch);
-    else LogPut(LP_CRASH,LL_ERROR,"Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
+    if (num==I_DBG) LogPutCrash("The system stopped: %s %c",dbg.msg,Fs->except_ch);
+    else LogPutCrash("Crash: fault %d at %X, processor %d",num,Fs->rip,Gs->num);
   }
   LBtr(&log_crashing,0);
 }
@@ -849,13 +863,14 @@ U0 LogInit()
 public U0 LogStop()
 {//Before a restart or switching off: the log goes to the disk, with a line that this was no crash.
 //At most 3 seconds, and only if the system still works.
-  I64 end=cnts.jiffies+3*JIFFY_FREQ;
+  I64 crash=log_crash_num;
   if (!log_task || log_task==Fs || IsDbgMode || !(GetRFlags&RFLAGG_NORMAL)) return;
   if (!TaskValidate(log_task)) return;
+  log_stop_end=cnts.jiffies+3*JIFFY_FREQ;
   log_stop=1;
-  while (log_stop>0 && cnts.jiffies<end)
+  while (log_stop>0 && cnts.jiffies<log_stop_end)
     Sleep(5);
-  if (!log_stop) LogCrashClear;	//After a crash the system went on, and Crashes.log has it
+  if (!log_stop && crash==log_crash_num) LogCrashClear;	//The system went on after a crash, and Crashes.log has it
 }
 
 //------------------------------- the names from before: SysLog and its readers
