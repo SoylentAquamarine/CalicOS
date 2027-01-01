@@ -53,18 +53,26 @@ Bool nvk_failed=FALSE,
 	nvk_open=FALSE;	//A command of queue 1 is on its way
 I64 nvk_status=0;	//The drive's last answer, 0 is good
 
-//A wait for a disk. It doesn't look at tS: one odd value of that clock closed a good disk. It adds up its own
-//steps, and the timer's ticks while other tasks run. In tenths of a microsecond.
+//A wait for a disk. It doesn't look at tS: one odd value of that clock closed a good disk. It counts its own
+//steps and the timer's ticks, and takes what is more: the steps take longer than they should, and with interrupts
+//off there are no ticks. In tenths of a microsecond.
 class CDskWait
 {
-  I64 used,max,jif;
+  I64 used,max,steps,began;
 };
 
 U0 DskWaitInit(CDskWait *w,I64 ms)
 {
-  w->used=0;
+  w->used=w->steps=0;
   w->max=ms*10000;
-  w->jif=cnts.jiffies;
+  w->began=cnts.jiffies;
+}
+
+Bool DskWaitMore(CDskWait *w,I64 step)
+{
+  w->steps+=step;
+  w->used=MaxI64(w->steps,(cnts.jiffies-w->began)*(10000000/JIFFY_FREQ));
+  return w->used<w->max;
 }
 
 Bool DskRest(CDskWait *w,I64 us)
@@ -74,12 +82,9 @@ Bool DskRest(CDskWait *w,I64 us)
 //The task counts as writing a file: it isn't ended in here, 5 s at most
 //(Sched.HC). Ctrl-Alt-C waits too: half a file would be the price. See AhciIdle and NVKIdle.
   Bool brk;
-  I64 j;
   if (w->used<20000 || !(sys_run_level&RLF_WINMGR && GetRFlags&(1<<RFLAGf_INT))) {
     Busy(us);
-    w->used+=us*10;
-    w->jif=cnts.jiffies;
-    return w->used<w->max;
+    return DskWaitMore(w,us*10);
   }
   brk=BreakLock;
   if (!Fs->fs_wr) Fs->fs_wr_end=0;
@@ -93,13 +98,7 @@ Bool DskRest(CDskWait *w,I64 us)
     if (LBtr(&Fs->task_flags,TASKf_PENDING_BREAK))
       LBts(sys_ctrl_alt_flags,CTRL_ALT_C);	//As if it was pressed now
   }
-  j=cnts.jiffies;
-  if (j>w->jif)
-    w->used+=(j-w->jif)*(10000000/JIFFY_FREQ);
-  else
-    w->used++;	//So it ends also if the ticks stop
-  w->jif=j;
-  return w->used<w->max;
+  return DskWaitMore(w,1);	//A step counts too, so it ends also if the ticks stop
 }
 
 U32 NVKRd(I64 off)

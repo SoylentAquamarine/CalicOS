@@ -1,7 +1,7 @@
 # How the disk drivers wait
 
-SATA and NVMe wait with `DskRest` (Kernel/BlkDev/DskNVMe.HC). It adds up its own steps, and the timer's ticks while
-other tasks run. It doesn't ask the clock `tS`. At the end of the time the driver looks at the disk once more.
+SATA and NVMe wait with `DskRest` (Kernel/BlkDev/DskNVMe.HC). It counts its own steps and the timer's ticks, and takes
+what is more. It doesn't ask the clock `tS`. At the end of the time the driver looks at the disk once more.
 
 Why: on the MacBook a good disk was closed for writing at 1717.986 s after the start, because of one odd value of the
 clock. The lower half of its 25 MHz counter starts again every 171.799 s, the tenth time at 1717.987 s.
