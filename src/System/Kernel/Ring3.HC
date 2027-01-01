@@ -15,7 +15,7 @@
 //syscall and sysret load fixed segment numbers, 8 bytes apart. The segment table spaces entries
 //16 bytes apart and leaves the second half of each empty, so two halves are filled here:
 //  0x48 ring 0 data (syscall: CS 0x40 = cs64, SS 0x48)
-//  0x78 ring 3 code (sysret: SS 0x68+8 = 0x70 = ds_ring3, CS 0x68+16 = 0x78)
+//  0x78 ring 3 code (sysret: SS 0x6B+8 = 0x73 = ds_ring3, CS 0x6B+16 = 0x7B, both with ring 3 in them)
 
 class CR3Cpu	//Per processor, reached through SWAPGS on syscall
 {
@@ -623,7 +623,9 @@ U0 R3CpuInit()
     SetMSR(IA32_EFER,R3RdMsr(IA32_EFER)|1|1<<11);	//SCE, NXE
   else
     SetMSR(IA32_EFER,R3RdMsr(IA32_EFER)|1);		//SCE
-  SetMSR(0xC0000081,0x0068<<48|0x0040<<32);		//STAR
+  //STAR. 0x6B and not 0x68: AMD's sysret takes the lowest two bits of SS from here, Intel's sets them itself.
+  //Without them the next interrupt's IRET back to the program faulted in the kernel, with the program's FS
+  SetMSR(0xC0000081,0x006B<<48|0x0040<<32);
   SetMSR(0xC0000082,R3_SYSCALL);			//LSTAR
   SetMSR(0xC0000084,0x40700);				//FMASK: IF TF DF AC
   SetMSR(0xC0000102,&r3_cpus[Gs->num]);		//KERNEL_GS_BASE, for SWAPGS on syscall
