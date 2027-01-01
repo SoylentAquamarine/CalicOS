@@ -26,6 +26,12 @@
 
 ## Log
 
+**31 Dec, 19:40. A real power cut test, and what it says.** The new test (`cut_cache_vm.py`, on its branch) records every write, cuts after each one and loses what the disk wasn't told to write down.
+- *Build 7 on SATA, NVMe and IDE:* 0 damaged of 85,179 cuts. The safety we claimed is real there
+- *Build 7 on USB:* 2623 damaged of 3237. Build 8's repair: 0 of 2941
+- *The test tests itself:* a kernel that never tells the disk to finish fails on every bus
+- *Next:* the same safety with far fewer of those orders, so that files are written faster
+
 **31 Dec, 19:17. The MacBook's sound card plays.** With the repaired driver, loaded for a try until the next restart. First a script looked only: the card had stopped with an error while reading its list, which fitted the suspicion. With the new driver the error is gone and the position moves. It comes with build 8. A person still has to listen (known problem 91).
 
 **31 Dec, 19:13. The HP's crash comes from ring 3, not from memory** (known problem 89).

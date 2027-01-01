@@ -68,8 +68,11 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Found:* 31 December, by a review. A folder from another system whose name has letters outside of ours, such as the Russian "Я", counted as "/". Two files could also get the same name
 - *Until build 8:* don't delete folders with such names. The repair is written and gets a second round
 
-**87. A power cut can damage a file on a USB stick while it is replaced.** High.
-- *Found:* 31 December, by a review. In 51 of 93 simulated cuts. CalicOS never told the stick to finish writing. Repaired for build 8, second round under way
+**87. A power cut can lose or damage files on a USB stick, also ones that were already saved.** High.
+- *Found:* 31 December, by a review. CalicOS hardly ever told the stick to finish writing: once for 841 writes
+- *Measured the same evening* with a disk that loses what it wasn't told to write down: build 7 left damage on 2623 of 3237 simulated cuts on USB. With the repair for build 8: 0 of 2941
+- *SATA, NVMe and IDE disks are safe in build 7:* 0 damaged in 85,179 simulated cuts. Not tested: cuts during an update, and a disk that lies about having finished
+- *Until build 8:* use Eject and wait a moment before pulling a stick or switching off
 
 **88. After some typing mistakes the next line in the ring 3 command line fails.** Low.
 - *Found:* 31 December. Only that program is stopped. Repaired in 0ca99f0 for build 8, not tested yet
