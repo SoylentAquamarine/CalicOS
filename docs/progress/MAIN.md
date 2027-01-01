@@ -26,6 +26,10 @@
 
 ## Log
 
+**31 Dec, 20:00. Two notes from the session that writes programs** (it sent them directly; its copy is in its own `docs/progress/PROGRAMS-OS-NOTES.md`).
+1. *When its branch `claude/music-mp3` is merged:* Files opens only .MOD with the music player (`ExSong` in `Adam/ABlkDev/Explorer.HC`). The player will play .MP3 too, so Files should open those as well. Waits for that merge
+2. *Solitaire and Minesweeper open an empty window and end in QEMU without KVM,* on build 7. Not verified here yet. It may be the same fault as the HP's (known problem 89), and then it can be studied on this computer. Passed on to the job that looks for that fault
+
 **31 Dec, 19:40. A real power cut test, and what it says.** The new test (`cut_cache_vm.py`, on its branch) records every write, cuts after each one and loses what the disk wasn't told to write down.
 - *Build 7 on SATA, NVMe and IDE:* 0 damaged of 85,179 cuts. The safety we claimed is real there
 - *Build 7 on USB:* 2623 damaged of 3237. Build 8's repair: 0 of 2941
