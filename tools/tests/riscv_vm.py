@@ -209,9 +209,10 @@ def assign_projects(work):
     for name in ASSIGN:
         text = (made / f"{name}.HC").read_text()
         body = text[text.index("I64 AgZero()"):]
-        groups = re.search(r"(?m)^AgGroup1;$", body).start()
+        groups = re.search(r"(?m)^AgGroup\d+;$", body).start()
         calls = re.findall(r"(?m)^(AgGroup\d+);$", body[groups:])
         assert calls and "Option(" not in body
+        assert len(calls) == len(re.findall(r"(?m)^U0 AgGroup\d+\(\)", body)), name
         counts[name] = body.count("  AgR(")
         body = body[:groups] + "U0 Main(U8 *fdt)\n{\n" + "".join(f"  {c};\n" for c in calls) + \
             "  AgDone;\n  PowerOff;\n}\n"
