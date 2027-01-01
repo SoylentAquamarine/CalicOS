@@ -21,6 +21,7 @@ Not a version yet. This runs on our two computers as **build 7 of 0.1.4**, since
 
 **Fixed since 0.1.4**
 - One line in a program behind walls could stop the whole system
+- The compiler: a line such as `a=b=0` could give `a` a wrong value, and `a=(b+=1)` could change the memory behind `b`. Both came from TempleOS. 7349 small tests watch over it now
 - A stick that can't be ejected says why, and one that doesn't know the eject command can come out
 - The start-up log no longer copies what stands in open windows
 - About, the welcome page and the start-up say the right version

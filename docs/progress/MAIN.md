@@ -25,6 +25,22 @@
 
 ## Log
 
+**1 Jan, 05:50. In main: the compiler's repair for the result of an assignment (known problem 95).**
+- *What was wrong:* eight faults in one corner, all from TempleOS. Wrong values in `a=b=0`, bytes overwritten behind a small variable, the wrong element in `i=k+p[i]`, a crash with a large constant
+- *How it was found:* one by the program session, the others by my tests and by Codex reading the repair three times. My first version was wrong, see 04:20
+- *Tests:* 7349 checks; a full build; 19 test programs, 25 of 25 start-up checks. The loader's test needs more than its 15 minutes when four machines run, so it ran in two parts
+- *In the system:* the machine code of about 40 functions changed, nearly all got shorter. Each of them uses the result of an assignment
+- *Not done:* on the computers. That comes with build 9
+- *Next:* known problem 96, a constant that doesn't fit. Written, its tests come next
+
+**1 Jan, 04:20. The compiler repair was not right yet. It is corrected, and a second old fault is known (96).**
+- *My mistake:* the first repair handed on only what fitted into the variable. `a=(b*=3)` with `b` at 200 gave 88 and not 600, and the guide to the language says the whole value counts. My 5719 tests used only numbers that fit. Codex saw it while reading
+- *Now:* the whole value, wherever the variable is. 6837 checks pass; the compiler before fails 2048 of them. Also repaired: `i=k+p[i]` read the wrong element when `i` was in a register
+- *New, known problem 96:* `if (b<256)` with a one-byte `b` in memory is answered wrongly. Old too. It gets its own branch, because old programs may count on it
+- *Doing:* full build, comparison of the machine code, a second look by Codex. Then the usual tests and the merge
+- *From 02:45 to 04:00 nearly everything stood still:* eight side jobs together used up the allowance of five hours. Since then four run at a time: disk flushes, USB removal, logging, ring 3. Shutdown, the SSH client, SQLite and RISC-V wait, with their work saved
+- *Ring 3's second review is read:* 12 findings, seven to repair before the merge
+
 **1 Jan, 02:43. The compiler repair (known problem 95) passes its tests on branch `claude/assign`; not merged yet.**
 - *Three faults, not one:* wrong width, whole numbers mixed with F64, and a result marked as unused (`a=(*p|=1)`)
 - *Tests:* 5719 checks; 1854 fail with the compiler before, none after. Built with itself three times, the second and third are the same
