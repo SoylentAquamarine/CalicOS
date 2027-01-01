@@ -266,7 +266,8 @@ class Test:
         c = str(len(self.sent) % 10)
         self.vm.monitor(f"sendkey {c} 30")
         self.sent += c
-        self.vm.monitor(f"mouse_move {(-9, 9)[len(self.sent) % 2]} 0")
+        # Round a square: a step back would undo the one before it, and a busy CalicOS that looks after both sees no move
+        self.vm.monitor("mouse_move " + ("9 0", "0 9", "-9 0", "0 -9")[len(self.sent) % 4])
         time.sleep(seconds)
 
     def wait(self, what, limit=12.0, must=True):
@@ -328,7 +329,7 @@ class Test:
         # On a busy computer the answer comes later: a second's worth, no more
         ok = want.startswith(got) and len(want) - len(got) <= 10
         self.sent = want[len(got):] if ok else ""
-        return self.say(ok and int(moves) > len(got)//2,
+        return self.say(ok and int(moves) >= (len(got) + 3)//4,
                         f"{why}: {len(got)} keys typed, all came once; the pointer moved {moves} times" if ok else
                         f"{why}: keys lost or doubled:\n  typed {want}\n  came  {got}")
 
