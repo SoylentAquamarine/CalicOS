@@ -126,6 +126,44 @@ A check that faults into the debugger shows as `TIMEOUT`; the rest of its group 
 installs it to an empty NVMe and an empty SATA disk, starts those, and checks in memory each time which
 loader ran. [More](CALICO-C-M7.md).
 
+## The test worker
+
+The HP and the MacBook fetch test jobs from the ThinkStation by themselves, run them and report. On CalicOS that is
+`src/System/Worker/Worker.HC` (Control Panel > Test Worker, help page `TestWorker.DD`), here `tools/worker.py`.
+
+```sh
+tools/worker.py setup hp templeos 10.0.0.240      # once for each computer: prints its ::/etc/Worker.TXT
+tools/worker.py serve                             # answers the computers, until ended
+tools/worker.py add Test.HC --limit 60 --harmless # a job: also --for hp, --kind ring3, more files for #include
+tools/worker.py list; tools/worker.py show 12     # results; 12 with its source and output in ~/.calicos-worker/jobs/12
+tools/worker.py hold hp; tools/worker.py release hp
+python3 -B tools/tests/worker_jobs.py codegen     # the compiler tests, a job for each file
+python3 -B tools/tests/worker_jobs.py random      # random programs without end
+```
+
+- A job fails if it throws, crashes, overruns its limit, or prints "FAIL" or a compiler error. `Note.TXT`, if the job writes
+  one into its folder, comes back with the result.
+- The server takes the lock of `onbox` while a job runs, and hands out nothing while somebody else has it. So `onbox`
+  waits for one job at most. `hold` keeps a computer free for longer.
+- A job's own loops let other tasks run. While something in the system works for it, a compile for example, they wait, as
+  with every program that has full rights.
+- `--harmless` says that the job can't be expected to hang the computer. Without it only a computer with a watchdog gets it.
+- A job's number is on the disk before it starts, so a crash is reported as its result and it never runs twice. What was
+  printed until the crash is lost. If the kernel's crash record survived, the result is "crashed the system: ...", with
+  the record as output: what happened, where, the callers and the last lines of the log. Otherwise it is "the computer
+  hung or restarted". A ring 3 job with either result is always a fault of the system. After three in a row the worker
+  stops.
+- While a job runs, and only then, the second processor looks ten times a second whether the first one's tick counter
+  still moves. If it stands still for 10 s, the system hangs with interrupts off, and the computer starts again. Computers
+  with one processor, or in safe mode (which uses one), don't have this. Without a watchdog that CalicOS knows they stay
+  as they are until somebody restarts them. So do all others when both processors hang.
+- The key pair is made by the first `setup` and used for nothing else. An image has neither address nor key.
+- The address is where the ThinkStation was at `setup`. If the router gives it another one, change `Worker.TXT`.
+
+A computer that is in use, switched off or stopped after three crashes says so once: `list` then shows the reason and "paused since HH:MM". That is no hang.
+
+`python3 -B tools/tests/worker_vm.py IMAGE [--inject]` tests all of it in QEMU, in about ten minutes.
+
 ## SSH keys
 
 Images have no SSH keys unless you ask: `KEYS=1 tools/build.sh` puts `ssh/Keys.HC` (made by

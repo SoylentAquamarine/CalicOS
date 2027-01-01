@@ -18,6 +18,7 @@ $FG,2$Sound$FG$          Volume, and the beeps of older programs
 $FG,2$Network$FG$        On, off, address, test
 $FG,2$Firewall$FG$       What the network may do
 $FG,2$Updates$FG$        Get a new version, or go back
+$FG,2$Test Worker$FG$    Runs test programs for another computer. Off, unless you set it up
 $FG,2$Programs$FG$       What you always allowed programs to do
 $FG,2$Help$FG$           These pages
 $FG,2$About$FG$          Version, memory and processors
@@ -29,6 +30,7 @@ $LK,"Display",A="FI:::/System/Help/Display.DD"$
 $LK,"Sound",A="FI:::/System/Help/Sound.DD"$
 $LK,"Network and firewall",A="FI:::/System/Help/Network.DD"$
 $LK,"Updates",A="FI:::/System/Help/Upgrade.DD"$
+$LK,"Test Worker",A="FI:::/System/Help/TestWorker.DD"$
 $LK,"Programs and what they may do",A="FI:::/System/Help/Programs.DD"$
 
 $FG,5$In a menu$FG$
