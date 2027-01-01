@@ -170,8 +170,10 @@ Bool NetSendFrame(U8 *buf,I64 size)
       ok=p.arp_op==1;
     if (p.arp_dst_ip)
       ok=ok && FwARP(p.arp_dst_ip);
-  } else if (p.ip_dst==NET_IP_ALL)	//To everyone: DHCP and nothing else
-    ok=p.ip_proto==NET_UDP && p.src_port==68 && p.dst_port==67 && !p.ip_src && FwReady;
+  } else if (p.ip_dst==NET_IP_ALL)	//To everyone: DHCP and nothing else. With our address when its
+				//own server is gone and another may keep it going (rebinding)
+    ok=p.ip_proto==NET_UDP && p.src_port==68 && p.dst_port==67 && (!p.ip_src || p.ip_src==net.ip) &&
+	  FwReady;
   else
     ok=net.ip && p.ip_src==net.ip && FwOut(&p);
   if (!ok)

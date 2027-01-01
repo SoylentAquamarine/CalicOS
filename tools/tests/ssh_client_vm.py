@@ -1073,6 +1073,7 @@ class Tests:
         self.g.order(f'Ssh("{self.me}");')
         self.until("$", 20)
         self.g.ask("Kill(sshc_all->task,FALSE);Sleep(1500);")
+        self.places -= 1        # the window's task also had this test's own connection, which ends with it
         self.clean("the window was closed")
         self.g.shot("closed")
         time.sleep(1)
