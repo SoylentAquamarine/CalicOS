@@ -156,7 +156,7 @@ Bool DiskAhci(CBlkDev *bd)
 
 public U8 disk_why[80]="";	//Why DiskOffline said no, for people
 
-Bool DiskSync(CBlkDev *bd,Bool eject)
+Bool DiskSync2(CBlkDev *bd,Bool eject)
 {
   U8 cmd[16];
   Bool ok=FALSE;
@@ -193,6 +193,13 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
       }
       break;
   }
+  return TRUE;
+}
+
+Bool DiskSync(CBlkDev *bd,Bool eject)
+{//The disk puts down for good all it was given. Caller has the BlkDev lock.
+  if (!DiskSync2(bd,eject)) return FALSE;
+  bd->flags&=~BDF_UNFLUSHED;
   return TRUE;
 }
 

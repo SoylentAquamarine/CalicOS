@@ -1102,7 +1102,8 @@ Bool UsbFlush(CUsbDev *d)
 }
 
 public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
-{//Block transport for the USB disk. Called under the BlkDev lock.
+{//Block transport for the USB disk. Called under the BlkDev lock. wr: TRUE write and flush, 2 only
+//write, see BlkWriteLater.
   CUsbDev *d;
   U8 cdb[16];
   I64 n,tries,gen=usb_stor_gen;
@@ -1150,7 +1151,7 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
-  if (wr) res=UsbFlush(d);
+  if (wr==TRUE) res=UsbFlush(d);
 xf_done:
   UsbUnlock;
   return res;
@@ -1495,7 +1496,7 @@ I64 UsbMountStor(U8 l)
   MemSet(bd,0,sizeof(CBlkDev));
   bd->first_drv_let=l;
   bd->type=BDT_NVME;
-  bd->flags=BDF_READ_CACHE;
+  bd->flags=BDF_READ_CACHE|BDF_LATER;
   bd->blk_size=BLK_SIZE;
   bd->max_blk=blks-1;
   bd->RAM_dsk=&UsbXfer;

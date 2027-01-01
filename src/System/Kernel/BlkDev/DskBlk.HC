@@ -112,9 +112,32 @@ U0 DrvFlush(CDrv *dv)
   } catch {
     for (i=0;i<DRVS_NUM;i++) {
       d=&blkdev.drvs[i];
-      if (d->dv_signature==DRV_SIGNATURE_VAL && d->bd==bd) DskCacheInvalidate2(d);
+      if (d->dv_signature==DRV_SIGNATURE_VAL && d->bd==bd) {
+	DskCacheInvalidate2(d);
+	if (!Bt(&d->fat_blk_dirty,0)) d->cur_fat_blk_num=-1;
+      }
     }
     if (unlock) DrvUnlock(dv);
+  }
+}
+
+U0 DrvsFlushIdle()
+{//What may wait is never more than clusters of deleted files that aren't free yet. It waits for the next
+//save; when none comes, for this, called now and then by a task with time. A disk in use is left alone.
+  I64 i;
+  CDrv *dv;
+  CBlkDev *bd;
+  for (i=0;i<DRVS_NUM;i++) {
+    dv=&blkdev.drvs[i];
+    if (dv->dv_signature==DRV_SIGNATURE_VAL && (bd=dv->bd) && bd->flags&BDF_UNFLUSHED && tS>bd->last_time+2 &&
+	  !Bt(&dv->locked_flags,DVlf_LOCKED)) {
+      while (bd->lock_fwding) bd=bd->lock_fwding;
+      if (!Bt(&bd->locked_flags,BDlf_LOCKED))
+	try
+	  DrvFlush(dv);
+	catch
+	  Fs->catch_except=TRUE;	//It stays to be done, and the next save says so
+    }
   }
 }
 

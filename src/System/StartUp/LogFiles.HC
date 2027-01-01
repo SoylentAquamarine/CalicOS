@@ -320,17 +320,16 @@ U0 LwRoomLook()
 
 Bool LwSync()
 {//The disk writes out its own memory too: a power cut can't take an error's line
-  Bool (*sync)(CBlkDev *bd,Bool eject);
-  Bool unlock=FALSE,ok=FALSE;
-  CBlkDev *bd=Let2BlkDev(':',FALSE);
-  sync=LwExport("DiskSync");
-  if (bd && sync)
+  U0 (*flush)(CDrv *dv);	//Each FClose did it already, so this costs something only for what others left
+  Bool ok=FALSE;
+  CDrv *dv=Let2Drv(':',FALSE);
+  flush=LwExport("DrvFlush");
+  if (dv && flush)
     try {
-      unlock=BlkDevLock(bd);
-      ok=(*sync)(bd,FALSE);
+      (*flush)(dv);
+      ok=TRUE;
     } catch
       Fs->catch_except=TRUE;
-  if (unlock) BlkDevUnlock(bd);
   return ok;
 }
 
@@ -646,6 +645,7 @@ U0 LwTick()
 U0 LwTask(I64)
 {
   I64 ticks=0;
+  U0 (*flush)();
   log_task=Fs;
   Sleep(1500);		//Let the start go first
   try {
@@ -666,8 +666,10 @@ U0 LwTask(I64)
     catch
       Fs->catch_except=TRUE;
   lw_next=tS+5;
+  flush=LwExport("DrvsFlushIdle");
   while (TRUE) {
     Sleep(200);
+    if (flush && !(ticks&7)) (*flush)();
     if (!(ticks++&3)) LogTick;
     if (lw_off) {
       lw_pos->num=log_num;
