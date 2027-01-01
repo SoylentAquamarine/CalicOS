@@ -26,6 +26,7 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
 - **`switch (f)` with an F64** went to `default` whatever `f` was. Now it is an error: write `switch (ToI64(f))`.
 - **`lock *p+=1`, `lock *p|=i`, `lock c.b+=1`** stopped the program with an invalid opcode, except for an I64 variable by name. They
   work for every type now. With the result used (`lock a=(*p+=1);`) they still don't.
+- **`x/4(U64)`** with a signed `x` is unsigned, as `x/u` with a U64 `u` always was. It gave a rounded-down signed result: -2 for -5.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

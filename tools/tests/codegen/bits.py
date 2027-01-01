@@ -234,6 +234,10 @@ def small():
     for (t, old), c, (w, keep) in product((("U8", 10), ("I8", 10), ("U16", 10), ("I32", 10), ("I64", 10)), ("1.5", "2.5"), (("R", "reg"), ("M", "noreg"))):
         o.fun(f"Small_MulF64_{t}_{name(c)}_{w}", f"{t} {keep} b={old};", "I64 a;", f"a=(b*={c});", f"if (a!={int(old * Fraction(c))}) return 1;",
               f"if (b!={int(old * Fraction(c))}) return 2;", "return 0;")
+    for x, (w, keep) in product((-5, -8, 5, 100), (("R", "reg"), ("M", "noreg"))):
+        # unsigned as soon as one side is, whether the other side is a constant or not
+        o.fun(f"Small_DivU64_{name(x)}_{w}", f"I64 {keep} x={x};", "U64 noreg u=4;", f"if (x/u!={lit(x % 2**64 // 4)}) return 2;",
+              f"if (x/4(U64)!={lit(x % 2**64 // 4)}) return 1;", "return 0;")
     classes(o)
     for t in INTS:
         for (where, decl, b, at), (op, sign, fun), (k, c), old in product(places(t, False), (

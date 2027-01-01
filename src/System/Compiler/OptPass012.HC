@@ -430,8 +430,10 @@ args.
 		tmpi_push=tmpi1;
 		OptSetNOP1(tmpi2);
 		OptSetNOP1(tmpi);
-	      } else if (is_unsigned && Bsf(i)==Bsr(i)) {
+	      } else if (is_unsigned && Bsf(i)==Bsr(i) &&
+		    tmpi1->ic_class->raw_type&RTF_UNSIGNED) {
 //Signed division needs a bias before SAR. Leave it for ICDiv.
+//Also x/4(U64) with a signed x: the shift would go by the sign of x alone.
 		tmpi->ic_flags|=tmpi2->ic_flags;
 		tmpi->ic_data=Bsf(i);
 		tmpi->ic_code=IC_SHR_CONST;
