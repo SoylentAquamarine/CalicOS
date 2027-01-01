@@ -12,6 +12,7 @@
 
 #define USB_HC_MAX	4
 #define USB_DEV_MAX	16
+#define USB_HUB_MAX	16
 #define USB_TRBS	64
 
 #define USBK_STOR	1
@@ -32,6 +33,7 @@ class CXhci
   CUsbRing cmd;
   U32 *evt,*erst;
   I64 evt_idx,evt_cyc;
+  I64 plug,bad;	//As in CUsbLHc
 };
 
 class CUsbLHc
@@ -40,6 +42,9 @@ class CUsbLHc
   U8 *op;
   U32 *frames,*async,*periodic,*hcca,*ctl_ed,*bulk_ed,*intr_ed;
   U32 *e_stop;	//EHCI: where a short packet ends the queue, see EBulk
+  I64 plug;	//UsbHotPlug: a bit for each root port that waits to be attached
+  I64 bad;	//How often it didn't answer. After three times it is left alone
+  U8 addr_port[128];	//Whose each USB address is: root port+1, 0 free
 };
 
 class CUsbDev
@@ -81,8 +86,29 @@ class CUsbDev
   U32 *tb_q,*tb_t;
   U8 *tb_buf;
   I64 tb_n,tp_n8;	//Mouse messages so far: from there, and on the touch channel
+//Pulling out and plugging in, see UsbHotPlug:
+  CUsbDev *up;	//The hub it hangs on, NULL: a root port
+  I64 up_port;
+  Bool pulled;	//Its port is empty. UsbTakeAway removes it
+  Bool stor_ok;	//A disk that told its size
+  Bool mnt;	//UsbMountStor had a look at it, also when nothing could be mounted
+  U32 *q_old,*t_old;	//EHCI, OHCI, UHCI: the first queue and TDs, in use for a moment only
+//A hub:
+  I64 hub_n,hub_tier,hub_ep,hub_mps,hub_iv;	//Ports, depth, and the endpoint that tells of changes
+  I64 hub_chg;	//xHCI: what that endpoint said, from UsbIntrEvt
+  I64 hub_bad,plug;	//Errors in a row, and as in CUsbLHc
+  Bool hub_on,hub_off;	//Being watched, given up
 };
 
+//Which kinds of controller UsbHotPlug watches. Clear a bit to leave that kind alone.
+#define USBW_XHCI	1
+#define USBW_EHCI	2	//1<<LHC_EHCI, and so on
+#define USBW_OHCI	4
+#define USBW_UHCI	8
+#define USBW_HUBS	16	//Hubs, behind any of them
+public I64 usb_watch=USBW_XHCI|USBW_EHCI|USBW_OHCI|USBW_UHCI|USBW_HUBS;
+
+CUsbDev **usb_hub=NULL;	//Every hub. Those on xHCI are in usb_dev too
 CXhci *usb_hc=NULL;
 CUsbDev *usb_dev=NULL,*usb_stor=NULL;
 I64 usb_hc_cnt=0,usb_dev_cnt=0,usb_lock=0,usb_lock_n=0;
@@ -261,7 +287,12 @@ U0 UsbKbdRep(CUsbDev *d,U8 *r)
 
 U0 UsbIntrQue(CUsbDev *d)
 {
-  RingPut(&d->intr,(d->ctl+128)(I64)&0xFFFFFFFF,(d->ctl+128)(I64)>>32,8,
+  I64 n=8;
+  if (d->hub_n) {//Not more than one packet: a full one doesn't end a longer transfer
+    n=ClampI64(d->hub_mps,1,8);
+    MemSet(d->ctl+128,0,8);
+  }
+  RingPut(&d->intr,(d->ctl+128)(I64)&0xFFFFFFFF,(d->ctl+128)(I64)>>32,n,
 	1<<10|1<<5);
   XWr(d->hc->db,d->slot*4,d->dci_intr);
 }
@@ -482,7 +513,10 @@ U0 UsbIntrEvt(CXhci *h,U32 *ev)
     d=&usb_dev[i];
     if (d->hc==h && d->slot==ev[3]>>24) {
     if (d->dci_intr && d->dci_intr==dci) {
-      if (cc==1 || cc==13) {
+      if (d->hub_n) {//UsbHubLook reads it, and queues the next
+	if (cc==1 || cc==13) d->hub_chg=1<<16|d->ctl[128]|d->ctl[129]<<8;
+	else if (++d->hub_bad<8) d->halted=1+(cc==6);
+      } else if (cc==1 || cc==13) {
 	UsbKbdRep(d,d->ctl+128);
 	UsbIntrQue(d);
       } else
@@ -540,10 +574,20 @@ F64 UsbWaitEnd(F64 secs)
   return 0;
 }
 
+I64 usb_polling=0;	//Reports of keyboards and mice are being collected. 1: UsbPollIn, 2: inside a wait
+extern U0 LPoll();
+extern U0 UsbPollIn();
+
 Bool UsbPause(F64 end,I64 *_n)
 {//One step of a wait loop counting down *_n. FALSE when the time is up.
   if (end) {
     if (tS>end) return FALSE;
+    if (!usb_polling) {//The waiting task has usb_lock, so UsbPoll can't: no key may get lost. (Those on
+      usb_polling=2;	//xHCI are served by EvtWait.)
+      LPoll;
+      UsbMsTick;
+      usb_polling=0;
+    }
     Yield;
     (*_n)++;
   } else
@@ -551,15 +595,76 @@ Bool UsbPause(F64 end,I64 *_n)
   return TRUE;
 }
 
+U0 UsbRest(I64 ms)
+{//Wait with usb_lock held, between two transfers. Keyboards and mice go on working meanwhile.
+  F64 end;
+  if (!UsbCanYield) {
+    Busy(ms*1000);
+    return;
+  }
+  end=tS+ms*0.001;
+  while (tS<end) {
+    UsbPollIn;
+    Sleep(1);
+  }
+}
+
+Bool XRest(U8 *p,I64 off,I64 mask,I64 want,F64 secs)
+{//XWait for once the system runs: with UsbRest.
+  F64 end;
+  if (!UsbCanYield) return XWait(p,off,mask,want,secs);
+  end=tS+secs;
+  while ((XRd(p,off)&mask)!=want) {
+    if (tS>end) return FALSE;
+    UsbRest(1);
+  }
+  return TRUE;
+}
+
+U0 UsbHubEp(CUsbDev *u,U8 *c,I64 len)
+{//Find the endpoint on which a hub tells that something changed on its ports.
+  I64 i=0;
+  while (i+2<=len && c[i]) {
+    if (c[i+1]==5 && i+7<=len && c[i+2]&0x80 && c[i+3]&3==3 && !u->hub_ep) {
+      u->hub_ep=c[i+2];
+      u->hub_mps=(c[i+4]|c[i+5]<<8)&0x7FF;
+      u->hub_iv=c[i+6];
+    }
+    i+=c[i];
+  }
+}
+
+U0 UsbHubAdd(CUsbDev *u)
+{
+  I64 i;
+  for (i=0;i<USB_HUB_MAX;i++)
+    if (!usb_hub[i]) {
+      usb_hub[i]=u;
+      return;
+    }
+  UsbLog("USB: too many hubs, one isn't watched\n");
+}
+
 Bool usb_l_timeout=FALSE; //Set by the EHCI/OHCI/UHCI waits, read by LBulk
 
+Bool XHubSays(CUsbDev *d)
+{//Did a hub on the way to d tell of a change on that port? UsbHubLook hasn't asked it yet.
+  I64 n;
+  for (n=0;n<8 && d && d->up;n++) {
+    if (d->up->hub_chg&(1<<d->up_port)) return TRUE;
+    d=d->up;
+  }
+  return FALSE;
+}
+
 Bool EvtWait(CXhci *h,I64 type,I64 slot,I64 dci,F64 secs,I64 first,I64 last,
-	I64 port=-1)
+	CUsbDev *d=NULL)
 {//Wait for the event of a TRB from first to last. Keyboard reports that arrive meanwhile are
 //handled. The late answer to something given up earlier is dropped: it isn't this one's.
-//port: the root port the device is on. Nothing more comes from there once it is unplugged.
+//d: the device. Nothing more comes from it once its root port is empty. When its hub tells of a change
+//it has a quarter of a second left: pulled out of a hub, it may end without an event.
   I64 n=secs*10000;
-  F64 end=UsbWaitEnd(secs);
+  F64 end=UsbWaitEnd(secs),cut=0;
   U32 *e;
   I64 ty,a;
   while (n-->0) {
@@ -574,7 +679,13 @@ Bool EvtWait(CXhci *h,I64 type,I64 slot,I64 dci,F64 secs,I64 first,I64 last,
       if (ty==32)
 	UsbIntrEvt(h,usb_ev);
     }
-    if (port>=0 && !(XRd(h->op,0x400+port*0x10)&1)) break;
+    if (d) {
+      if (!(XRd(h->op,0x400+d->port*0x10)&1)) break;
+      if (end && XHubSays(d)) {
+	if (!cut) cut=tS+0.25;
+	else if (tS>cut) break;
+      }
+    }
     if (!UsbPause(end,&n)) break;
   }
   return FALSE;
@@ -636,7 +747,7 @@ Bool XUsbCtl(CUsbDev *d,I64 rt,I64 req,I64 val,I64 idx,I64 len,U8 *buf)
   last=(d->ep0.trb+d->ep0.idx*4)(I64);
   RingPut(&d->ep0,0,0,0,4<<10|1<<5|sdir);
   XWr(h->db,d->slot*4,1);
-  if (!EvtWait(h,32,d->slot,1,3.0,first,last,d->port)) {
+  if (!EvtWait(h,32,d->slot,1,3.0,first,last,d)) {
     XEpSkip(d,1,&d->ep0);
     return FALSE;
   }
@@ -753,10 +864,10 @@ I64 XPortReset(CXhci *h,I64 p)
     return v>>10&15;
   }
   XWr(h->op,off,(v&0x0E00C3E0)|0x10|0x00FE0000);
-  XWait(h->op,off,1<<21,1<<21,0.5);
+  XRest(h->op,off,1<<21,1<<21,0.5);
   v=XRd(h->op,off);
   XWr(h->op,off,(v&0x0E00C3E0)|0x00FE0000);
-  Busy(20000);
+  UsbRest(20);
   v=XRd(h->op,off);
   if (!(v&2)) return 0;
   return v>>10&15;
@@ -868,7 +979,7 @@ Bool XUsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
   a=(r->trb+r->idx*4)(I64);
   RingPut(r,buf(I64)&0xFFFFFFFF,buf(I64)>>32,len,1<<10|1<<5);
   XWr(h->db,d->slot*4,dci);
-  if (!EvtWait(h,32,d->slot,dci,3.0,a,a,d->port)) {
+  if (!EvtWait(h,32,d->slot,dci,3.0,a,a,d)) {
     UsbLog("USB bulk timeout\n");
     XEpSkip(d,dci,r);
     d->timeouts++;
@@ -934,6 +1045,7 @@ U0 UsbStorReset(CUsbDev *d)
 //transport. Without it a disk may refuse every command from here on.
   if (d->hc && !(XRd(d->hc->op,0x400+d->port*0x10)&1))
     return;				//Unplugged: nobody there to answer
+  if (d->lhc && !LHere(d)) return;
   UsbLog("USB disk: transport reset\n");
   if (!UsbCtl(d,0x21,0xFF,0,d->iface,0,NULL))
     return;
@@ -1012,7 +1124,7 @@ Bool UsbStorInit(CUsbDev *d)
     if (UsbScsi(d,cdb,6,0,FALSE)) break;
     cdb[0]=3; cdb[4]=18; //REQUEST SENSE
     UsbScsi(d,cdb,6,18,TRUE);
-    Busy(100000);
+    UsbRest(100);
   }
   MemSet(cdb,0,16);
   cdb[0]=0x25; //READ CAPACITY(10)
@@ -1030,6 +1142,7 @@ Bool UsbStorInit(CUsbDev *d)
     return FALSE;
   }
   UsbLog("USB disk: %d blocks\n",d->blks);
+  d->stor_ok=TRUE;
   return TRUE;
 }
 
@@ -1131,7 +1244,8 @@ I64 XHubSetup(CUsbDev *d)
     UsbLog("USB hub: controller refused the hub settings\n");
   for (i=1;i<=n;i++)
     UsbCtl(d,0x23,3,8,i,0,NULL);		//SET_FEATURE PORT_POWER
-  Busy(wait*1000);
+  UsbRest(wait);
+  d->hub_n=n;
   UsbLog("USB hub on port %d, route %X: %d ports\n",d->port+1,d->x_route,n);
   return n;
 }
@@ -1146,28 +1260,44 @@ I64 XHubPortReset(CUsbDev *d,I64 i)
   if (!(v&1)) return 0;				//Nothing connected
   UsbCtl(d,0x23,3,4,i,0,NULL);			//SET_FEATURE PORT_RESET
   for (k=0;k<50;k++) {
-    Busy(10000);
+    UsbRest(10);
     if (!UsbCtl(d,0xA3,0,0,i,4,st)) return 0;
     if (!(st[0]&0x10) && st[2]&0x10) break;	//Reset over, and reported
   }
   UsbCtl(d,0x23,1,20,i,0,NULL);			//Clear C_PORT_RESET
   UsbCtl(d,0x23,1,16,i,0,NULL);			//Clear C_PORT_CONNECTION
+  d->hub_chg&=~(1<<i);				//That was us. Bit 16 stays: UsbHubLook goes on from there
   v=st[0]|st[1]<<8;
   UsbLog("USB hub port %d: status %04X\n",i,v);
   if (!(v&2)) return 0;				//Not enabled
-  Busy(20000);
+  UsbRest(20);
   if (v&0x200) return 2;
   if (v&0x400) return 3;
   return 1;
 }
 
+extern Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port=0,
+	I64 tier=0,CUsbDev *up=NULL,I64 up_port=0);
+
+U0 XHubPort(CUsbDev *u,I64 i)
+{//Reset and attach what is on port i of hub u, if anything.
+  I64 sp=XHubPortReset(u,i),r=u->x_route|i<<(4*u->x_tier),n=u->x_tier+1;
+  if (!sp) return;
+  if (u->speed==3 && sp<3)		//Slow device, high-speed hub: its translator
+    UsbAttach(u->hc,u->port,sp,r,u->slot,i,n,u,i);
+  else if (sp<3)			//Translated further up, if at all
+    UsbAttach(u->hc,u->port,sp,r,u->x_tt_slot,u->x_tt_port,n,u,i);
+  else
+    UsbAttach(u->hc,u->port,sp,r,0,0,n,u,i);
+}
+
 Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port=0,
-	I64 tier=0)
+	I64 tier=0,CUsbDev *up=NULL,I64 up_port=0)
 {//A device on root port "port", or behind hubs on it: then route is the hub ports on the way,
 //4 bits each, nearest the root first, and tier the number of hubs. A slow device behind a
 //high-speed hub goes through that hub's translator (tt_slot, tt_port).
   CUsbDev *d;
-  I64 cc,mps,len,i,sp;
+  I64 cc,mps,len,i;
   Bool hub,reuse;
   U8 desc[512];
   U32 *ic,*s,*e;
@@ -1192,6 +1322,8 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
   d->x_tier=tier;
   d->x_tt_slot=tt_slot;
   d->x_tt_port=tt_port;
+  d->up=up;
+  d->up_port=up_port;
   d->in_ctx=CAllocAligned(33*h->csz,4096);
   d->out_ctx=CAllocAligned(32*h->csz,4096);
   d->ctl=CAllocAligned(1024,1024);
@@ -1219,7 +1351,7 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
     UsbLog("USB port %d: address failed\n",port+1);
     goto ua_fail;
   }
-  Busy(10000);
+  UsbRest(10);
   if (!UsbCtl(d,0x80,6,0x100,0,8,desc)) {
     UsbLog("USB port %d: no descriptor\n",port+1);
     goto ua_fail;
@@ -1244,19 +1376,13 @@ Bool UsbAttach(CXhci *h,I64 port,I64 speed,I64 route=0,I64 tt_slot=0,I64 tt_port
       UsbLog("USB port %d: a USB 3 hub, or more than 5 hubs deep: not supported yet\n",port+1);
       goto ua_fail;
     }
-    if (!(i=XHubSetup(d))) goto ua_fail;
+    UsbHubEp(d,desc,len);
+    if (!XHubSetup(d)) goto ua_fail;
     d->gone=FALSE;
     if (!reuse) usb_dev_cnt++;
-    len=i;
-    for (i=1;i<=len;i++)
-      if (sp=XHubPortReset(d,i)) {
-	if (speed==3 && sp<3)		//Slow device, high-speed hub: its translator
-	  UsbAttach(h,port,sp,route|i<<(4*tier),d->slot,i,tier+1);
-	else if (sp<3)			//Translated further up, if at all
-	  UsbAttach(h,port,sp,route|i<<(4*tier),tt_slot,tt_port,tier+1);
-	else
-	  UsbAttach(h,port,sp,route|i<<(4*tier),0,0,tier+1);
-      }
+    UsbHubAdd(d);
+    for (i=1;i<=d->hub_n;i++)
+      XHubPort(d,i);
     return TRUE;
   }
   if (!UsbCfgEps(d,desc,len)) {
@@ -1307,14 +1433,15 @@ U0 UsbStallClear(CUsbDev *d,I64 dci)
     d->timeouts++;
 }
 
-public U0 UsbPoll()
-{//Called often from KbdMsHndlr: keyboard reports and key repeat.
+U0 UsbPollIn()
+{//Keyboard and mouse reports, and key repeat. The caller has usb_lock, and no transfer under way.
   I64 i;
   Bool stall;
   U32 *e;
   CXhci *h;
   CUsbDev *d;
-  if (LBts(&usb_lock,0)) return;
+  if (usb_polling) return;
+  usb_polling=1;
   for (i=0;i<usb_hc_cnt;i++) {
     h=&usb_hc[i];
     while (e=EvtNext(h)) {
@@ -1347,6 +1474,13 @@ public U0 UsbPoll()
   }
   LPoll;
   UsbMsTick;
+  usb_polling=0;
+}
+
+public U0 UsbPoll()
+{//Called often from KbdMsHndlr. Whoever has the lock now collects the reports themselves.
+  if (LBts(&usb_lock,0)) return;
+  UsbPollIn;
   LBtr(&usb_lock,0);
 }
 
@@ -1357,6 +1491,7 @@ U0 UsbInit()
   UsbLog("USB: looking for controllers\n");
   usb_hc=CAlloc(USB_HC_MAX*sizeof(CXhci));
   usb_dev=CAlloc(USB_DEV_MAX*sizeof(CUsbDev));
+  usb_hub=CAlloc(USB_HUB_MAX*sizeof(CUsbDev *));
   for (b=0;b<256;b++)
     for (dv=0;dv<32;dv++)
       for (f=0;f<8;f++)
@@ -1408,21 +1543,26 @@ CDrv *UsbDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)
   return dv;
 }
 
+I64 usb_bd_last=-1;
+
 I64 UsbMountStor(U8 l)
 {//Mount usb_stor's partitions from drive letter l up. Returns how many.
   CMasterBoot mbr;
   CBlkDev *bd=NULL;
   I64 i,pt,res=0,blks;
   if (!usb_stor) return 0;
+  usb_stor->mnt=TRUE;
   blks=usb_stor->blks;
   if (!UsbXfer(&mbr,0,1,FALSE))
     return 0;
-  for (i=0;i<BLKDEVS_NUM;i++)
-    if (blkdev.blkdevs[i].bd_signature!=BD_SIGNATURE_VAL) {
-      bd=&blkdev.blkdevs[i];
-      break;
-    }
+//The next free place, not the one the last stick had: who still has a pointer to that one (the disk
+//manager, a task that waits) finds nothing there, instead of another stick.
+  for (i=1;i<=BLKDEVS_NUM && !bd;i++) {
+    pt=(usb_bd_last+i)%BLKDEVS_NUM;
+    if (blkdev.blkdevs[pt].bd_signature!=BD_SIGNATURE_VAL) bd=&blkdev.blkdevs[pt];
+  }
   if (!bd) return 0;
+  usb_bd_last=pt;
   MemSet(bd,0,sizeof(CBlkDev));
   bd->first_drv_let=l;
   bd->type=BDT_NVME;
@@ -1476,6 +1616,7 @@ U0 UsbUnmount()
       break;
     }
   }
+  if (usb_stor) usb_stor->mnt=FALSE;
   usb_stor=NULL;
   usb_let=0;
 }
@@ -1580,105 +1721,378 @@ I64 UsbMount2()
   return UsbMountBoot;
 }
 
-U0 UsbGone(CXhci *h,I64 port)
-{//Everything on a root port was unplugged, hubs and what hangs off them included.
-  I64 i;
-  CUsbDev *d;
-  for (i=0;i<usb_dev_cnt;i++) {
-    d=&usb_dev[i];
-    if (!d->gone && d->hc==h && d->port==port) {
-      d->gone=TRUE;
-      d->dead=TRUE;
-      d->dci_intr=0; //UsbPoll and UsbIntrEvt leave it alone now
-      d->dci_ms=0;
-      d->rpt_key=0;
-      if (d==usb_stor) {
-	usb_stor_gen++;
-	UsbUnmount;
-      }
-      UsbSlotFree(d);
-    }
+//************************************ Plugging in and pulling out
+//UsbHotPlug runs twice a second, in three steps. 1: look at the ports. That is one read for each root
+//port; a hub tells by itself. What hangs on an empty port is marked. 2: UsbTakeAway removes what is
+//marked. 3: what was plugged in is attached, never before step 2 is done: nothing meant for the old
+//stick may reach the new one.
+//A port that says "changed" but is still enabled was never empty: every controller and hub disables a
+//port when its device is pulled, and only a reset enables it again.
+
+Bool usb_hot_again=FALSE;	//Something was attached: look again soon
+
+Bool UsbUnder(CUsbDev *d,CXhci *h,CUsbLHc *lh,I64 port,CUsbDev *u,I64 up)
+{//Does d hang on port up of hub u, or behind it? u NULL: on root port "port" of h or lh.
+  I64 n;
+  if (!u) return d->hc==h && d->lhc==lh && d->port==port;
+  for (n=0;n<8 && d;n++) {
+    if (d->up==u && d->up_port==up) return TRUE;
+    d=d->up;
   }
+  return FALSE;
 }
 
-U0 UsbQuiet(CXhci *h,I64 port)
-{//Before the devices on a port are removed: whoever is busy with the disk there gets an error
-//at once and lets go of it, instead of finding its drive gone halfway. UsbLock is held once.
-  I64 i;
+Bool UsbMarkOne(CUsbDev *d)
+{
+  U8 none[8];
+  if (d->pulled) return FALSE;
+  MemSet(none,0,8);
+  UsbKbdRep(d,none);		//A key that was down doesn't stay down for ever
+  if (d->kind==USBK_MS && usb_ms_bttn) {
+    usb_ms_bttn=0;
+    usb_ms_rel_due=FALSE;
+    UsbMsPkt(0,0,0,0);
+  }
+  d->pulled=TRUE;
+  d->dead=TRUE;			//Whoever uses the disk gets an error from now on
+  d->dci_intr=0;		//The polls leave it alone
+  d->dci_ms=0;
+  d->ep_intr=0;
+  d->ep_ms=0;
+  d->rpt_key=0;
+  if (d==usb_stor) usb_let=0;	//Its icons go at once
+  return TRUE;
+}
+
+I64 UsbMark(CXhci *h,CUsbLHc *lh,I64 port,CUsbDev *u,I64 up)
+{//A port is empty: mark everything on it (UsbUnder). Returns how many are new.
+  I64 i,n=0;
   CUsbDev *d;
-  CBlkDev *bd;
-  F64 end=tS+5;
-  Bool stor=FALSE;
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
-    if (!d->gone && d->hc==h && d->port==port) {
-      d->dead=TRUE;
-      if (d==usb_stor) stor=TRUE;
-    }
+    if (!d->gone && UsbUnder(d,h,lh,port,u,up) && UsbMarkOne(d)) n++;
   }
-  if (!stor) return;
-  UsbUnlock;
+  for (i=0;i<USB_HUB_MAX;i++) {
+    d=usb_hub[i];
+    if (d && d->lhc && UsbUnder(d,h,lh,port,u,up) && UsbMarkOne(d)) n++;
+  }
+  return n;
+}
+
+CBlkDev *UsbBlkDev()
+{
+  I64 i;
+  CBlkDev *bd;
   for (i=0;i<BLKDEVS_NUM;i++) {
     bd=&blkdev.blkdevs[i];
     if (bd->bd_signature==BD_SIGNATURE_VAL && bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer)
-      while (Bt(&bd->locked_flags,BDlf_LOCKED) && tS<end)
-	Sleep(1);
+      return bd;
   }
-  UsbLock;
+  return NULL;
+}
+
+Bool UsbTakeStor()
+{//The disk was pulled out. Get hold of it before its drives go: whoever is busy with it gets an
+//error and lets go. FALSE: somebody still has it, try again next time.
+  I64 i;
+  CDrv *dv;
+  CBlkDev *bd=UsbBlkDev;
+  Bool boot=FALSE,drvs=FALSE,ok=TRUE;
+  F64 end=tS+2;
+  if (bd) {
+    UsbUnlock;		//They may be waiting for this lock
+    while (ok && LBts(&bd->locked_flags,BDlf_LOCKED))
+      if (tS>end) ok=FALSE;
+      else Sleep(1);
+    UsbLock;
+    if (!ok) return FALSE;
+    bd->owning_task=Fs;
+    bd->drv_locks=0;
+    for (i=0;i<DRVS_NUM;i++) {
+      dv=&blkdev.drvs[i];
+      if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd) {
+	drvs=TRUE;
+	if (dv->drv_let==blkdev.boot_drv_let) boot=TRUE;
+      }
+    }
+    if (drvs && !(bd->flags&BDF_EJECTED)) {
+      if (boot) UsbLog("USB stick pulled out without Eject. CalicOS was running from it\n");
+      else UsbLog("USB stick pulled out without Eject. What was saved last may be missing on it\n");
+    }
+  }
+  usb_stor_gen++;
+  UsbUnmount;		//The lock goes with it
+  return TRUE;
+}
+
+Bool UsbTakeAway()
+{//Remove what UsbMark marked. FALSE: not everything could go yet, so nothing may be attached.
+  I64 i;
+  CUsbDev *d;
+  if (usb_stor && usb_stor->pulled && !UsbTakeStor) return FALSE;
+  for (i=0;i<usb_dev_cnt;i++) {
+    d=&usb_dev[i];
+    if (d->pulled && !d->gone) {
+      d->gone=TRUE;
+      if (d->lhc) {
+	d->lhc->addr_port[d->addr]=0;
+	LDevFree(d);
+      } else
+	UsbSlotFree(d);
+    }
+  }
+  for (i=0;i<USB_HUB_MAX;i++) {
+    d=usb_hub[i];
+    if (d && d->pulled) {
+      usb_hub[i]=NULL;
+      if (d->lhc) {
+	d->lhc->addr_port[d->addr]=0;
+	LDevFree(d);
+	Free(d);
+      }
+    }
+  }
+  return TRUE;
+}
+
+Bool XHubWatch(CUsbDev *d)
+{//xHCI: start the endpoint on which hub d tells of changes.
+  I64 dci=(d->hub_ep&15)*2+1,iv,x=d->hub_iv,cc;
+  U32 *ic=d->in_ctx,*s,*e;
+  if (d->speed>=3)	//As in UsbCfgEps
+    iv=x-1;
+  else {
+    iv=3;
+    while (x>1) {x>>=1; iv++;}
+  }
+  iv=ClampI64(iv,0,10);
+  MemSet(d->in_ctx,0,33*d->hc->csz);
+  RingInit(&d->intr);
+  ic[1]=1|1<<dci;
+  s=UsbCtx(d,0);		//As in XHubSetup
+  s[0]=d->x_route|d->speed<<20|1<<26|dci<<27;
+  s[1]=(d->port+1)<<16|d->hub_n<<24;
+  s[2]=d->x_tt_slot|d->x_tt_port<<8;
+  e=UsbCtx(d,dci);
+  e[0]=iv<<16;
+  e[1]=3<<1|7<<3|d->hub_mps<<16;
+  e[2]=d->intr.trb(I64)&0xFFFFFFFF|1;
+  e[3]=d->intr.trb(I64)>>32;
+  e[4]=d->hub_mps|d->hub_mps<<16;
+  cc=XCmd(d->hc,d->in_ctx(I64)&0xFFFFFFFF,d->in_ctx(I64)>>32,0,12<<10|d->slot<<24);
+  if (cc!=1) {
+    UsbLog("USB hub: controller refused its messages, code %d\n",cc);
+    return FALSE;		//UsbSlotFree gives the ring back
+  }
+  d->dci_intr=dci;
+  UsbIntrQue(d);
+  return TRUE;
+}
+
+Bool UsbHubStart(CUsbDev *u)
+{//Not at start-up but here, once the system runs.
+  if (!u->hub_ep || !u->hub_n) return FALSE;
+  if (!u->lhc) return XHubWatch(u);
+  u->ep_intr=u->hub_ep;
+  u->mps_intr=u->hub_mps;
+  u->tog_intr=0;
+  u->t_intr=LAlloc(64,64);
+  u->q_intr=LEpNew(u,u->ep_intr,u->mps_intr,2);
+  LIntrQue(u,FALSE);
+  return TRUE;
+}
+
+U0 UsbHubLook(CUsbDev *u)
+{//Has a port of this hub changed? Only when it says so is it asked which way.
+  U8 st[4];
+  I64 chg,i,k,n,v,c;
+  if (u->pulled || u->hub_off) return;
+  if (!u->hub_on) {
+    u->hub_on=TRUE;
+    if (!UsbHubStart(u)) {
+      u->hub_off=TRUE;
+      UsbLog("USB hub: its ports can't be watched\n");
+    }
+    return;
+  }
+  if (u->hub_bad>=3) {
+    u->hub_off=TRUE;
+    UsbLog("USB hub: it doesn't answer, its ports are left alone\n");
+    return;
+  }
+  if (u->lhc) {
+    n=LIntrDone(u,FALSE);
+    if (n==-1) return;
+    if (n<1) {
+      u->hub_bad++;
+      if (UsbCtl(u,2,1,0,u->hub_ep,0,NULL))	//Clear a stall. Packets count from 0 again
+	switch (u->lhc->type) {
+	  case LHC_EHCI: u->q_intr[6]=0; break;
+	  case LHC_OHCI: u->q_intr[2]=u->q_intr[1]; break;
+	  default:	 u->tog_intr=0;
+	}
+      LIntrQue(u,FALSE);
+      return;
+    }
+    chg=u->ctl[128];
+    if (n>1) chg|=u->ctl[129]<<8;
+  } else {
+    if (!u->hub_chg) return;
+    chg=u->hub_chg&0xFFFF;
+    u->hub_chg=0;
+  }
+  n=0;
+  if (chg&1) {//The hub itself: its power, or too much current. Say that we saw it
+    UsbCtl(u,0x20,1,0,0,0,NULL);
+    UsbCtl(u,0x20,1,1,0,0,NULL);
+  }
+  for (i=1;i<=u->hub_n && !n;i++)
+    if (chg&(1<<i)) {
+      if (UsbCtl(u,0xA3,0,0,i,4,st)) {			//GET_STATUS
+	v=st[0]|st[1]<<8;
+	c=st[2]|st[3]<<8;
+	for (k=0;k<5;k++)
+	  if (c&(1<<k)) UsbCtl(u,0x23,1,16+k,i,0,NULL);	//Clear that change
+	if (!(v&1) || (c&1 && !(v&2))) {
+	  if (UsbMark(NULL,NULL,0,u,i)) UsbLog("USB hub port %d: unplugged\n",i);
+	  if (v&1) u->plug|=1<<i;
+	  else u->plug&=~(1<<i);
+	}
+      } else
+	n=1;		//No more questions this time: each can take seconds
+    }
+  if (n) u->hub_bad++;
+  else u->hub_bad=0;
+  if (u->lhc) LIntrQue(u,FALSE);
+  else UsbIntrQue(u);
+}
+
+U0 UsbLook()
+{//Step 1. Nothing here waits, except for a hub that has something to tell.
+  I64 i,p,v,off;
+  CXhci *h;
+  CUsbLHc *lh;
+  for (i=0;i<usb_hc_cnt && usb_watch&USBW_XHCI;i++) {
+    h=&usb_hc[i];
+    for (p=0;p<h->ports && h->bad<3;p++) {
+      off=0x400+p*0x10;
+      v=XRd(h->op,off);
+      if (v==0xFFFFFFFF) {
+	if (++h->bad==3) UsbLog("xHCI: it doesn't answer, its ports are left alone\n");
+	break;
+      }
+      if (v&1<<17) {//Also when it is back already: a quick swap is one change
+	XWr(h->op,off,(v&0x0E00C3E0)|1<<17); //Clear the change, keep the rest
+	if (UsbMark(h,NULL,p,NULL,0)) UsbLog("USB port %d: unplugged\n",p+1);
+	if (v&1) h->plug|=1<<p;
+	else h->plug&=~(1<<p);
+      }
+    }
+  }
+  for (i=0;i<usb_lhc_cnt;i++) {
+    lh=&usb_lhc[i];
+    if (usb_watch&(1<<lh->type))
+      for (p=0;p<lh->ports && lh->bad<3;p++) {
+	v=LPortRd(lh,p);
+	if (v<0) {
+	  if (++lh->bad==3)
+	    UsbLog("USB controller %d: it doesn't answer, its ports are left alone\n",i+1);
+	  break;
+	}
+	if (v&LP_CHANGED) LPortSeen(lh,p);
+	if (!(v&LP_LENT) && (!(v&LP_ON) || (v&LP_CHANGED && !(v&LP_WORKS)))) {
+	  if (UsbMark(NULL,lh,p,NULL,0))
+	    UsbLog("USB controller %d port %d: unplugged\n",i+1,p+1);
+	  LAddrsFree(lh,p);	//Also those of devices we couldn't use
+	  if (v&LP_ON) lh->plug|=1<<p;
+	  else lh->plug&=~(1<<p);
+	}
+      }
+  }
+  if (usb_watch&USBW_HUBS)
+    for (i=0;i<USB_HUB_MAX;i++)
+      if (usb_hub[i]) UsbHubLook(usb_hub[i]);
+}
+
+U0 UsbPlug()
+{//Step 3.
+  I64 i,p,sp;
+  CXhci *h;
+  CUsbLHc *lh;
+  CUsbDev *u;
+  for (i=0;i<usb_hc_cnt;i++) {
+    h=&usb_hc[i];
+    for (p=0;p<h->ports && h->plug;p++)
+      if (h->plug&1<<p) {
+	h->plug&=~(1<<p);
+	UsbLog("USB port %d: plugged in\n",p+1);
+	usb_hot_again=TRUE;
+	UsbRest(200); //Let the contacts settle
+	if (sp=XPortReset(h,p)) UsbAttach(h,p,sp);
+      }
+  }
+  for (i=0;i<usb_lhc_cnt;i++) {
+    lh=&usb_lhc[i];
+    for (p=0;p<lh->ports && lh->plug;p++)
+      if (lh->plug&1<<p) {
+	lh->plug&=~(1<<p);
+	UsbLog("USB controller %d port %d: plugged in\n",i+1,p+1);
+	usb_hot_again=TRUE;
+	LPlug(lh,p);
+      }
+  }
+  for (i=0;i<USB_HUB_MAX;i++) {
+    u=usb_hub[i];
+    if (u)
+      for (p=1;p<=u->hub_n && u->plug;p++)
+	if (u->plug&1<<p) {
+	  u->plug&=~(1<<p);
+	  UsbLog("USB hub port %d: plugged in\n",p);
+	  usb_hot_again=TRUE;
+	  UsbRest(200);
+	  if (u->lhc) LHubPort(u,p);
+	  else XHubPort(u,p);
+	}
+  }
+}
+
+U0 UsbStorTake()
+{//One USB disk has drive letters at a time. When none has: is there another?
+  I64 i;
+  CUsbDev *d;
+  for (i=0;i<usb_dev_cnt && !usb_stor;i++) {
+    d=&usb_dev[i];
+    if (d->kind==USBK_STOR && !d->gone && !d->dead && (d->stor_ok || (!d->buf && UsbStorInit(d))))
+      usb_stor=d;
+  }
+  if (usb_stor && !usb_stor->mnt && !usb_stor->dead)
+    UsbLog("USB: %d drive(s) mounted\n",UsbMountStor(NVKNextLet('L')));
 }
 
 public U0 UsbHotPlug()
-{//Look at every xHCI root port for a device plugged in or pulled out (Connect Status Change).
-//Not yet: devices plugged into a hub's ports, and EHCI/OHCI/UHCI controllers.
-  I64 i,j,p,off,v,sp;
-  CXhci *h;
-  CUsbDev *d;
-  Bool here;
+{//Anything plugged in or pulled out? See the top of this part.
   UsbLock;
-  for (i=0;i<usb_hc_cnt;i++) {
-    h=&usb_hc[i];
-    for (p=0;p<h->ports;p++) {
-      off=0x400+p*0x10;
-      v=XRd(h->op,off);
-      if (v&1<<17) {
-	XWr(h->op,off,(v&0x0E00C3E0)|1<<17); //Clear the change, keep the rest
-	here=FALSE;
-	for (j=0;j<usb_dev_cnt;j++) {
-	  d=&usb_dev[j];
-	  if (!d->gone && d->hc==h && d->port==p)
-	    here=TRUE;
-	}
-	if (here) {//Also when it is back already: a quick swap is one change
-	  UsbLog("USB port %d: unplugged\n",p+1);
-	  UsbQuiet(h,p);
-	  UsbGone(h,p);
-	  v=XRd(h->op,off);
-	}
-	if (v&1) {
-	  UsbLog("USB port %d: plugged in\n",p+1);
-	  Sleep(200); //Let the contacts settle
-	  if (sp=XPortReset(h,p)) {
-	    UsbAttach(h,p,sp);
-	    if (usb_stor && !usb_let)
-	      UsbLog("USB: %d drive(s) mounted\n",UsbMountStor(NVKNextLet('L')));
-	  }
-	}
-      }
-    }
+  UsbLook;
+  if (UsbTakeAway) {
+    UsbPlug;
+    UsbStorTake;
   }
   UsbUnlock;
 }
 
 public U0 UsbWatch(I64)
 {//The "USB" task: hot-plug, twice a second. Started once the system runs (Once.HC).
-  while (usb_hc_cnt) {
-    Sleep(500);
+  while (usb_hc_cnt || usb_lhc_cnt) {
+    if (usb_hot_again) Sleep(50);
+    else Sleep(500);
+    usb_hot_again=FALSE;
     try
       UsbHotPlug;
     catch {
       UsbLog("USB hot-plug failed\n");
       Fs->catch_except=TRUE;
       if (usb_lock_task==Fs) {
+	usb_polling=0;
 	usb_lock_n=1;
 	UsbUnlock;
       }

@@ -37,6 +37,19 @@ U0 FZeroAllocation(CDrv *dv,I64 c,I64 blocks)
   Free(zeros);
 }
 
+I64 FDrvId(CDrv *dv)
+{//DrvId, for a drive instead of a letter
+  return drv_ids[(dv(I64)-blkdev.drvs(I64))/sizeof(CDrv)];
+}
+
+Bool FDrvGone(CFile *f)
+{//Was the drive of an open file taken away since? Another stick may have its letter now.
+  CDrv *dv=f->dv;
+  if (!DrvChk(dv,FALSE)) return TRUE;
+  if (!f->drv_id) return FALSE;
+  return FDrvId(dv)!=f->drv_id;
+}
+
 CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 {//Allows flags "r","w","w+". "c" for contiguous.
 //"s" with "w" and cnt: safe. A file of that name stays until FClose puts the new one in its
@@ -57,6 +70,7 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
   f->file_clus_num=INVALID_CLUS;
   full_name=FileNameAbs(filename);
   f->dv=Let2Drv(*full_name);
+  f->drv_id=FDrvId(f->dv);
   if (f->dv->fs_type==FSt_ISO9660 && StrOcc(flags,'w') ||
 	DrvReadOnlyFS(f->dv) && (contiguous || StrOcc(flags,'w') || StrOcc(flags,'+'))) {
     Free(full_name);
@@ -152,7 +166,7 @@ U0 FDiscard(CFile *f)
 {//Close a file opened with "ws" without keeping it: its room is free again, and an older file of
 //that name is still there.
   if (f) {
-    if (f->flags & FF_NEW_FILE && f->de.clus)
+    if (f->flags & FF_NEW_FILE && f->de.clus && !FDrvGone(f))
       switch (f->dv->fs_type) {
 	case FSt_REDSEA:
 	  RedSeaFreeClus(f->dv,f->de.clus,(f->de.size+BLK_SIZE-1)>>BLK_SIZE_BITS);
@@ -172,6 +186,14 @@ U0 FClose(CFile *f)
   CDirContext *dirc;
   Bool failed=FALSE;
   CFile *drop;
+  if (f && FDrvGone(f)) {//Nothing of it may go to another stick
+    failed=ToBool(f->flags & (FF_BUF_DIRTY|FF_NEEDS_WRITE));
+    Free(f->clus_buf);
+    Free(f->de.full_name);
+    Free(f);
+    if (failed) throw('File');
+    return;
+  }
   if (f) {
     if (f->flags & FF_BUF_DIRTY) {
       //The last buffered write can fail here. A private allocation is
@@ -250,6 +272,7 @@ Bool FBlkRead(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
   CDrv *dv=f->dv;
   I64 spc=dv->spc,i,j,c=f->de.clus;
   if (!f || !dv) return FALSE;
+  if (FDrvGone(f)) throw('Drv');
   if (blk==FFB_NEXT_BLK)
     blk=f->fblk_num;
   //An unbounded RedSea writer can grow, but must never read its neighbour.
@@ -449,6 +472,7 @@ Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
   I64 first,left;
   U8 zero[BLK_SIZE];
   if (!f || !f->dv || !(f->flags&FF_WRITE)) return FALSE;
+  if (FDrvGone(f)) throw('Drv');
   if (blk==FFB_NEXT_BLK) blk=f->fblk_num;
   if (!cnt) return TRUE;
   if (blk<0 || cnt<0 || blk>f->max_blk || cnt-1>f->max_blk-blk) return FALSE;

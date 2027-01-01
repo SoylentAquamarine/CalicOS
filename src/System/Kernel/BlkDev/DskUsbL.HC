@@ -1,8 +1,8 @@
 //DskUsbL.HC: EHCI (USB 2.0), OHCI and UHCI (USB 1.1) host controllers, and
 //USB hubs. Included from DskUsb.HC, which has
 //the device side (disk, keyboard, mouse) and the xHCI controller.
-//Same model as the xHCI code: polled, no interrupts, devices are found once at
-//boot. Transfers run one at a time under usb_lock; only keyboard and mouse
+//Same model as the xHCI code: polled, no interrupts. Devices are found at boot
+//and by UsbHotPlug (DskUsb.HC). Transfers run one at a time under usb_lock; only keyboard and mouse
 //reports stay queued, and UsbPoll collects them.
 //CalicOS maps memory 1:1 and its heap is below 4 GB, which OHCI and UHCI
 //need (32-bit DMA only), so heap addresses go to the controller as they are.
@@ -32,6 +32,108 @@ I64 LPhys(U8 *p)
 {//Heap addresses are physical; NULL is the terminate value 1 in every list here.
   if (!p) return 1;
   return p(I64)&0xFFFFFFFF;
+}
+
+//************************************ The root ports, for UsbHotPlug
+
+#define LP_ON		1	//Something is plugged in
+#define LP_WORKS	2	//The port is enabled. The controller ends that when the device is pulled
+#define LP_CHANGED	4
+#define LP_LENT		8	//EHCI: a companion has this port now
+
+I64 LPortRd(CUsbLHc *h,I64 p)
+{//One read, nothing is changed. -1: the controller doesn't answer (all ones).
+  I64 v,on=1,works=4,changed=2,res=0;
+  switch (h->type) {
+    case LHC_EHCI:
+      v=XRd(h->op,0x44+p*4);
+      if (v==0xFFFFFFFF) return -1;
+      if (v&0x2000) {
+	res=LP_LENT;
+	on=0;
+	works=0;
+      }
+      break;
+    case LHC_OHCI:
+      v=XRd(h->op,0x54+p*4);
+      if (v==0xFFFFFFFF) return -1;
+      works=2;
+      changed=0x10000;
+      break;
+    default:
+      v=InU16(h->io+0x10+p*2);
+      if (v==0xFFFF) return -1;
+  }
+  if (v&on) res|=LP_ON;
+  if (v&works) res|=LP_WORKS;
+  if (v&changed) res|=LP_CHANGED;
+  return res;
+}
+
+U0 LPortSeen(CUsbLHc *h,I64 p)
+{//Clear "connection changed" and nothing else. Its bit is cleared by writing 1, and the other bits
+//of that kind are written 0. "Enabled" is written as it was read: 0 would turn the port off.
+  I64 off;
+  switch (h->type) {
+    case LHC_EHCI:
+      off=0x44+p*4;
+      XWr(h->op,off,XRd(h->op,off)&~0x2A|2);
+      break;
+    case LHC_OHCI:	//Here only the bits written 1 count
+      XWr(h->op,0x54+p*4,0x10000);
+      break;
+    default:
+      off=h->io+0x10+p*2;
+      OutU16(off,InU16(off)&0x1004|2);
+  }
+}
+
+Bool LHere(CUsbDev *d)
+{//Is the root port it hangs on still connected?
+  I64 v=LPortRd(d->lhc,d->port);
+  return v>=0 && v&LP_ON;
+}
+
+I64 LFrameNum(CUsbLHc *h)
+{//The controller's own count of frames (1 ms each), 11 bits
+  switch (h->type) {
+    case LHC_EHCI: return XRd(h->op,0xC)>>3&0x7FF;
+    case LHC_OHCI: return XRd(h->op,0x3C)&0x7FF;
+  }
+  return InU16(h->io+6)&0x7FF;
+}
+
+Bool LFrames(CUsbLHc *h,I64 n)
+{//Wait until the controller itself has gone n frames further. A fixed wait isn't enough: one that is
+//late would still be at work on something that was taken away. FALSE: it stands still.
+  I64 i,f=LFrameNum(h);
+  for (i=0;i<1000;i++) {
+    if (((LFrameNum(h)-f)&0x7FF)>=n) return TRUE;
+    Busy(100);
+  }
+  return FALSE;
+}
+
+I64 LAddrNew(CUsbLHc *h,I64 port)
+{//A free USB address, 0 if there is none. It belongs to the root port until that is unplugged:
+//a device we can't use keeps its address too.
+  I64 n,a;
+  for (n=0;n<127;n++) {
+    a=h->next_addr;
+    if (++h->next_addr>127) h->next_addr=1;
+    if (!h->addr_port[a]) {
+      h->addr_port[a]=port+1;
+      return a;
+    }
+  }
+  return 0;
+}
+
+U0 LAddrsFree(CUsbLHc *h,I64 port)
+{
+  I64 a;
+  for (a=1;a<128;a++)
+    if (h->addr_port[a]==port+1) h->addr_port[a]=0;
 }
 
 //************************************ EHCI
@@ -89,6 +191,7 @@ Bool ERun(CUsbDev *d,U32 *q,U32 *first,U32 *last,F64 secs,Bool bulk=FALSE)
   I64 n=secs*10000;
   U32 *t;
   U8 *op=d->lhc->op;
+  Bool here=TRUE;
   F64 end=UsbWaitEnd(secs);
   q[6]&=0x80000000; //Keep the data toggle, clear the status
   q[5]=1;
@@ -102,9 +205,13 @@ Bool ERun(CUsbDev *d,U32 *q,U32 *first,U32 *last,F64 secs,Bool bulk=FALSE)
       for (t=first;t!=last;t+=16)
 	if (!(t[2]&0x80) && t[2]>>16&0x7FFF)
 	  return TRUE;
+    if (end && !LHere(d)) {	//Pulled out: nothing more comes
+      here=FALSE;
+      break;
+    }
     if (!UsbPause(end,&n)) break;
   }
-  UsbLog("EHCI transfer timeout, token %08X\n",last[2]);
+  if (here) UsbLog("EHCI transfer timeout, token %08X\n",last[2]);
   usb_l_timeout=TRUE;
 //The controller may be working on it right now: stop its list before changing the queue.
   XWr(op,0,XRd(op,0)&~0x20);
@@ -162,14 +269,22 @@ Bool EBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
 U0 EIntrQue(U32 *q,U32 *t,U8 *buf,I64 len)
 {
   ETdSet(t,NULL,1,buf,len,0);
+  t[13]=0;	//Ours, behind what the controller uses: see EIntrDone
   q[6]&=0x80000000;
   q[4]=LPhys(t);
 }
 
-I64 EIntrDone(U32 *t,I64 len)
+I64 EIntrDone(U32 *q,U32 *t,I64 len)
 {//-1 still waiting, -2 failed, else bytes received.
+//The controller finishes the TD first and its own copy in the queue after that. Who queues the next
+//one in between has it overwritten, and the keyboard is silent for ever (seen in QEMU). So wait until
+//the queue has let go of it, 10 ms at most.
   I64 tok=t[2];
   if (tok&0x80) return -1;
+  if (!(q[4]&1) || q[6]&0x80) {
+    if (!t[13]) t[13]=cnts.jiffies|1;
+    if ((cnts.jiffies-t[13])&0xFFFFFFFF<10*JIFFY_FREQ/1000) return -1;
+  }
   if (tok&0x40) return -2;
   return len-(tok>>16&0x7FFF);
 }
@@ -262,12 +377,12 @@ I64 EPortReset(CUsbLHc *h,I64 p)
   }
   v&=~0x2E;
   XWr(h->op,off,v|0x100);
-  Busy(50000);
+  UsbRest(50);
   //End the reset from a fresh read, keeping "enabled" (bit 2): VirtualBox sets it at once,
   //and writing it as 0 turns the port off again. The change bits (1, 3, 5) are written 0.
   XWr(h->op,off,XRd(h->op,off)&~0x12A);
-  XWait(h->op,off,0x100,0,0.1);
-  Busy(5000);
+  XRest(h->op,off,0x100,0,0.1);
+  UsbRest(5);
   v=XRd(h->op,off);
   if (v&4) return 3;
   XWr(h->op,off,(v&~0x2E)|0x2000);
@@ -311,9 +426,11 @@ U0 OStart(U32 *e,U32 *first)
   e[0]&=~(1<<14);
 }
 
-Bool ORun(CUsbLHc *h,U32 *e,U32 *first,I64 kick,F64 secs)
+Bool ORun(CUsbDev *d,U32 *e,U32 *first,I64 kick,F64 secs)
 {
   I64 n=secs*10000;
+  CUsbLHc *h=d->lhc;
+  Bool here=TRUE;
   F64 end=UsbWaitEnd(secs);
   OStart(e,first);
   XWr(h->op,8,kick);
@@ -324,12 +441,16 @@ Bool ORun(CUsbLHc *h,U32 *e,U32 *first,I64 kick,F64 secs)
     }
     if ((e[2]&~0xF)==e[1])
       return TRUE;
+    if (end && !LHere(d)) {
+      here=FALSE;
+      break;
+    }
     if (!UsbPause(end,&n)) break;
   }
-  UsbLog("OHCI transfer timeout\n");
+  if (here) UsbLog("OHCI transfer timeout\n");
   usb_l_timeout=TRUE;
-  e[0]|=1<<14;
-  Busy(2000);
+  e[0]|=1<<14;	//Skip this queue. The controller must have seen that before its TDs go
+  if (!LFrames(h,3)) UsbLog("OHCI: the controller stands still\n");
   e[2]=e[1]|(e[2]&2);
   e[0]&=~(1<<14);
   return FALSE;
@@ -348,7 +469,7 @@ Bool OCtl(CUsbDev *d,U8 *s,U8 *b,I64 len,Bool in)
   }
   OTdSet(t2,tail,sdp,NULL,0,3);
   OTdSet(t0,nx,0,s,8,2);
-  return ORun(d->lhc,d->q_ctl,t0,2,3.0);
+  return ORun(d,d->q_ctl,t0,2,3.0);
 }
 
 Bool OBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
@@ -361,6 +482,17 @@ Bool OBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
     dp=2;
   }
   tail=e[1](U32 *);
+  if (!in && d->mps_out && len>32*d->mps_out) {
+//Not more than 32 packets at a time to the disk. The controller may do them all within one frame, and
+//QEMU's takes more for a list without an end and stops for good, keyboard and mouse included.
+    for (i=0;i<len;i+=l) {
+      l=MinI64(len-i,32*d->mps_out);
+      OTdSet(d->t_pool,tail,dp,buf+i,l,0);
+      if (!ORun(d,e,d->t_pool,4,5.0))
+	return FALSE;
+    }
+    return TRUE;
+  }
   for (i=0;i<n;i++) {
     t=d->t_pool+i*8;
     l=len-i*0x1000;
@@ -371,7 +503,7 @@ Bool OBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
     } else
       OTdSet(t,tail,dp,buf+i*0x1000,l,0);
   }
-  if (!ORun(d->lhc,e,d->t_pool,4,5.0))
+  if (!ORun(d,e,d->t_pool,4,5.0))
     return FALSE;
   if (len && t[1])
     usb_left=t[3]-t[1]+1;
@@ -452,9 +584,9 @@ I64 OPortReset(CUsbLHc *h,I64 p)
   if (!(v&1)) return 0;
   UsbLog("OHCI port %d: status %08X\n",p+1,v);
   XWr(h->op,off,0x10);
-  XWait(h->op,off,0x100000,0x100000,0.5);
+  XRest(h->op,off,0x100000,0x100000,0.5);
   XWr(h->op,off,0x1F0000); //Clear the change bits
-  Busy(20000);
+  UsbRest(20);
   v=XRd(h->op,off);
   if (!(v&2)) return 0;
   if (v&0x200) return 2;
@@ -481,9 +613,11 @@ U0 UTdSet(U32 *t,U32 *next,CUsbDev *d,I64 ep,I64 pid,I64 tog,U8 *buf,I64 len)
   t[3]=buf(I64);
 }
 
-I64 UWait(U32 *q,U32 *t,I64 n,F64 secs,Bool *_short)
-{//Run TDs t[0..n) on q. Returns how many packets went through, -1 on failure.
+I64 UWait(CUsbDev *d,U32 *t,I64 n,F64 secs,Bool *_short)
+{//Run TDs t[0..n) on the controller's queue. Returns how many packets went through, -1 on failure.
   I64 i,s,c=secs*10000;
+  U32 *q=d->lhc->async;
+  Bool here=TRUE;
   F64 end=UsbWaitEnd(secs);
   *_short=FALSE;
   q[1]=LPhys(t);
@@ -504,11 +638,16 @@ I64 UWait(U32 *q,U32 *t,I64 n,F64 secs,Bool *_short)
     q[1]=1;
     return n;
 uw_wait:
+    if (end && !LHere(d)) {
+      here=FALSE;
+      break;
+    }
     if (!UsbPause(end,&c)) break;
   }
-  UsbLog("UHCI transfer timeout\n");
+  if (here) UsbLog("UHCI transfer timeout\n");
   usb_l_timeout=TRUE;
   q[1]=1;
+  LFrames(d->lhc,2);	//It may be working on a TD in this frame
   return -1;
 }
 
@@ -531,10 +670,10 @@ Bool UCtl(CUsbDev *d,U8 *s,U8 *b,I64 len,Bool in)
   }
   UTdSet(t+n*8,NULL,d,0,spid,1,NULL,0);
   UTdSet(t,t+8,d,0,0x2D,0,s,8);
-  i=UWait(d->lhc->async,t,n+1,3.0,&sh);
+  i=UWait(d,t,n+1,3.0,&sh);
   if (i<0) return FALSE;
   if (sh) //A short IN stops the queue: still owe the status stage
-    return UWait(d->lhc->async,t+n*8,1,3.0,&sh)==1;
+    return UWait(d,t+n*8,1,3.0,&sh)==1;
   return TRUE;
 }
 
@@ -559,7 +698,7 @@ Bool UBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
   }
   if (!n) return TRUE;
   t[(n-1)*8]=1;
-  i=UWait(d->lhc->async,t,n,5.0,&sh);
+  i=UWait(d,t,n,5.0,&sh);
   if (i<0) return FALSE;
   *tg^=i&1;
   usb_left=len;
@@ -571,13 +710,18 @@ Bool UBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
 U0 UIntrQue(CUsbDev *d,U32 *q,U32 *t,I64 ep,I64 tog,U8 *buf,I64 len)
 {
   UTdSet(t,NULL,d,ep&15,0x69,tog,buf,len);
+  t[4]=0;	//Ours: the controller uses four
   q[1]=LPhys(t);
 }
 
-I64 UIntrDone(U32 *t)
-{
+I64 UIntrDone(U32 *q,U32 *t)
+{//As EIntrDone: the queue lets go of the TD a moment after the TD is done.
   I64 s=t[1];
   if (s&0x800000) return -1;
+  if (!(q[1]&1)) {
+    if (!t[4]) t[4]=cnts.jiffies|1;
+    if ((cnts.jiffies-t[4])&0xFFFFFFFF<10*JIFFY_FREQ/1000) return -1;
+  }
   if (s&0x760000) return -2;
   return (s+1)&0x7FF;
 }
@@ -638,14 +782,14 @@ I64 UPortReset(CUsbLHc *h,I64 p)
   if (!(v&1)) return 0;
   UsbLog("UHCI port %d: status %04X\n",p+1,v);
   OutU16(off,0x200);
-  Busy(58000);
+  UsbRest(58);
   OutU16(off,0);
   Busy(1000);
   for (i=0;i<10;i++) {
     v=InU16(off);
     if (!(v&1) || v&4) break;
     OutU16(off,0xE);
-    Busy(10000);
+    UsbRest(10);
   }
   v=InU16(off);
   if (!(v&4)) return 0;
@@ -759,10 +903,10 @@ I64 LIntrDone(CUsbDev *d,Bool ms)
     }
   }
   switch (d->lhc->type) {
-    case LHC_EHCI: return EIntrDone(t,len);
+    case LHC_EHCI: return EIntrDone(q,t,len);
     case LHC_OHCI: return OIntrDone(q,t,buf,len);
     default:
-      n=UIntrDone(t);
+      n=UIntrDone(q,t);
       if (n>=0) {
 	if (ms)
 	  d->tog_ms^=1;
@@ -897,6 +1041,8 @@ Bool LTpMode(CUsbDev *d)
 U0 LTpAgain(CUsbDev *d,I64 n)
 {//Every report has n bytes; 8 is a mouse report, so the pad isn't in touch mode. Switch again, at
 //most once a second. After five in a row that didn't help, leave it: a failed one takes seconds.
+//Not while another transfer is under way (UsbPause): the next report asks again.
+  if (usb_polling==2) return;
   if (n>=TP_HEAD) d->tp_tries=0;
   else if (n==8 && d->tp_tries<5 && tS>d->tp_time+1) {
     d->tp_tries++;
@@ -922,7 +1068,7 @@ U0 LTpMouse(CUsbDev *d)
   U8 *r=d->tb_buf;
   if (!d->tb_q) return;
   if (d->lhc->type==LHC_EHCI)
-    n=EIntrDone(d->tb_t,TB_LEN);
+    n=EIntrDone(d->tb_q,d->tb_t,TB_LEN);
   else
     n=OIntrDone(d->tb_q,d->tb_t,r,TB_LEN);
   if (n==-1) return;
@@ -956,7 +1102,7 @@ U0 LPoll()
   CUsbDev *d;
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
-    if (d->lhc) {
+    if (d->lhc && !d->gone) {
       if (d->ep_intr) {
 	n=LIntrDone(d,FALSE);
 	if (n!=-1) {
@@ -1118,12 +1264,152 @@ U0 LPoolNew(CUsbDev *d,I64 n)
   d->t_pool=LAlloc(n*64,64);
 }
 
-extern Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth);
+Bool LUnlink(U32 *list,U32 *q,I64 next)
+{//Take a queue out of a list the controller walks; next is the dword that links. FALSE: not found.
+  I64 n,v;
+  U32 *p=list;
+  if (!q) return FALSE;
+  for (n=0;n<256;n++) {
+    v=p[next]&~0xF;
+    if (v==LPhys(q)) {
+      p[next]=q[next];
+      return TRUE;
+    }
+    if (p[next]&1 || !v || v==LPhys(list)) return FALSE;
+    p=v(U32 *);
+  }
+  return FALSE;
+}
+
+U0 LEdFree(U32 *e)
+{//An OHCI queue and the unused TD at its end
+  if (!e) return;
+  Free((e[1]&~0xF)(U8 *));
+  Free(e);
+}
+
+U0 LDevFree(CUsbDev *d)
+{//A device is gone: take its queues out of the controller's lists, wait until the controller can't
+//be reading them any more, then give the memory back. No transfer is under way (usb_lock).
+//The lists of keyboards and mice go on running all the time.
+  CUsbLHc *h=d->lhc;
+  U8 *op=h->op;
+  Bool ok=TRUE;
+  PadGone(d);
+  switch (h->type) {
+    case LHC_EHCI:	//Only a stopped list may lose a queue without asking the controller each time
+      XWr(op,0,XRd(op,0)&~0x20);
+      ok=XWait(op,4,0x8000,0,0.05);
+      if (ok) {
+	LUnlink(h->async,d->q_ctl,0);
+	LUnlink(h->async,d->q_old,0);
+	LUnlink(h->async,d->q_in,0);
+	LUnlink(h->async,d->q_out,0);
+      }
+      XWr(op,0,XRd(op,0)|0x20);
+      XWait(op,4,0x8000,0x8000,0.05);
+      break;
+    case LHC_OHCI:	//Stop the control and bulk lists; that counts from the next frame (1 ms)
+      XWr(op,4,XRd(op,4)&~0x30);
+      ok=LFrames(h,3);	//Not UsbRest: that may want a control transfer
+      LUnlink(h->ctl_ed,d->q_ctl,3);
+      LUnlink(h->ctl_ed,d->q_old,3);
+      LUnlink(h->bulk_ed,d->q_in,3);
+      LUnlink(h->bulk_ed,d->q_out,3);
+      XWr(op,0x24,0);	//Where it stood in each list
+      XWr(op,0x2C,0);
+      XWr(op,4,XRd(op,4)|0x30);
+      LUnlink(h->intr_ed,d->q_intr,3);
+      LUnlink(h->intr_ed,d->q_ms,3);
+      LUnlink(h->intr_ed,d->tb_q,3);
+      break;
+  }
+  if (h->type!=LHC_OHCI) {
+    LUnlink(h->periodic,d->q_intr,0);
+    LUnlink(h->periodic,d->q_ms,0);
+    LUnlink(h->periodic,d->tb_q,0);
+  }
+  UsbRest(3);		//The frame it may still be in, and some
+  if (!LFrames(h,2)) ok=FALSE;
+  if (!ok) {
+    UsbLog("USB: the controller doesn't let go; the memory of the pulled device stays taken\n");
+    return;
+  }
+  if (h->type==LHC_OHCI) {
+    LEdFree(d->q_ctl);
+    LEdFree(d->q_old);
+    LEdFree(d->q_in);
+    LEdFree(d->q_out);
+    LEdFree(d->q_intr);
+    LEdFree(d->q_ms);
+    LEdFree(d->tb_q);
+  } else {
+    Free(d->q_ctl);
+    Free(d->q_old);
+    Free(d->q_in);
+    Free(d->q_out);
+    Free(d->q_intr);
+    Free(d->q_ms);
+    Free(d->tb_q);
+  }
+  Free(d->t_intr);
+  Free(d->t_ms);
+  Free(d->tb_t);
+  Free(d->tb_buf);
+  Free(d->tp_buf);
+  Free(d->t_pool);
+  Free(d->t_old);
+  Free(d->ctl);
+  Free(d->buf);
+  d->q_ctl=NULL; d->q_old=NULL; d->q_in=NULL; d->q_out=NULL; d->q_intr=NULL; d->q_ms=NULL;
+  d->tb_q=NULL; d->t_intr=NULL; d->t_ms=NULL; d->tb_t=NULL; d->tb_buf=NULL; d->tp_buf=NULL;
+  d->t_pool=NULL; d->t_old=NULL; d->ctl=NULL; d->buf=NULL;
+}
+
+Bool l_mute=FALSE;	//Set by LAttach: the new device didn't answer at all, see LPlug
+
+extern Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth,I64 port,CUsbDev *up,
+	I64 up_port);
+
+U0 LHubPort(CUsbDev *u,I64 p)
+{//Reset and attach what is on port p of hub u, if anything.
+  U8 hd[16];
+  I64 i,st=0,sp,tth,ttp;
+  if (LCtl(u,0xA3,0,0,p,4,hd))
+    st=hd[0]|(hd[1]<<8);
+  if (!(st&1)) return;
+  LCtl(u,0x23,3,4,p,0,NULL); //Port reset
+  for (i=0;i<50;i++) {
+    UsbRest(10);
+    if (LCtl(u,0xA3,0,0,p,4,hd)) {
+      st=hd[0]|(hd[1]<<8);
+      if (!(st&0x10)) break;
+    } else if (UsbCanYield) return;	//The hub itself was pulled out
+  }
+  LCtl(u,0x23,1,20,p,0,NULL); //Clear reset change
+  LCtl(u,0x23,1,16,p,0,NULL); //Clear connect change
+  if (st&2) {
+    UsbRest(20);
+    sp=1;
+    if (st&0x200)
+      sp=2;
+    else if (st&0x400)
+      sp=3;
+    tth=u->tt_hub;
+    ttp=u->tt_port;
+    if (u->speed==3 && sp!=3) {//This hub's transaction translator
+      tth=u->addr;
+      ttp=p;
+    }
+    UsbLog("USB hub %d port %d: speed %d\n",u->addr,p,sp);
+    LAttach(u->lhc,sp,tth,ttp,u->hub_tier+1,u->port,u,p);
+  }
+}
 
 U0 LHub(CUsbDev *u,I64 depth)
 {//Power, reset and attach whatever is on a hub's ports.
   U8 hd[16];
-  I64 n,p,i,st,sp,pwr,tth,ttp;
+  I64 n,p,pwr;
   if (depth>5) return;
   if (!LCtl(u,0xA0,6,0x2900,0,8,hd)) {
     UsbLog("USB hub: no hub descriptor\n");
@@ -1131,56 +1417,38 @@ U0 LHub(CUsbDev *u,I64 depth)
   }
   n=hd[2];
   pwr=hd[5]*2;
+  u->hub_n=MinI64(n,15);
+  u->hub_tier=depth;
   UsbLog("USB hub %d: %d ports\n",u->addr,n);
   for (p=1;p<=n;p++)
     LCtl(u,0x23,3,8,p,0,NULL); //Port power
-  Busy((pwr+100)*1000);
-  for (p=1;p<=n;p++) {
-    st=0;
-    if (LCtl(u,0xA3,0,0,p,4,hd))
-      st=hd[0]|(hd[1]<<8);
-    if (st&1) {
-      LCtl(u,0x23,3,4,p,0,NULL); //Port reset
-      for (i=0;i<50;i++) {
-	Busy(10000);
-	if (LCtl(u,0xA3,0,0,p,4,hd)) {
-	  st=hd[0]|(hd[1]<<8);
-	  if (!(st&0x10)) break;
-	}
-      }
-      LCtl(u,0x23,1,20,p,0,NULL); //Clear reset change
-      LCtl(u,0x23,1,16,p,0,NULL); //Clear connect change
-      if (st&2) {
-	Busy(20000);
-	sp=1;
-	if (st&0x200)
-	  sp=2;
-	else if (st&0x400)
-	  sp=3;
-	tth=u->tt_hub;
-	ttp=u->tt_port;
-	if (u->speed==3 && sp!=3) {//This hub's transaction translator
-	  tth=u->addr;
-	  ttp=p;
-	}
-	UsbLog("USB hub %d port %d: speed %d\n",u->addr,p,sp);
-	LAttach(u->lhc,sp,tth,ttp,depth+1);
-      }
-    }
-  }
+  UsbRest(pwr+100);
+  for (p=1;p<=n;p++)
+    LHubPort(u,p);
 }
 
-Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
-{
+Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth,I64 port,CUsbDev *up,
+	I64 up_port)
+{//A device on root port "port", or on port up_port of hub up.
   CUsbDev *d,*u;
   I64 len,addr,i;
   U8 desc[512];
-  Bool hub=FALSE;
-  if (usb_dev_cnt>=USB_DEV_MAX) return FALSE;
-  if (h->next_addr>127) return FALSE;
-  d=&usb_dev[usb_dev_cnt];
+  Bool hub=FALSE,reuse;
+  for (i=0;i<usb_dev_cnt;i++)	//An unplugged device's entry is free again
+    if (usb_dev[i].gone) break;
+  reuse=i<usb_dev_cnt;
+  if (!reuse && usb_dev_cnt>=USB_DEV_MAX) return FALSE;
+  if (!(addr=LAddrNew(h,port))) {
+    UsbLog("USB: no address left on this controller\n");
+    return FALSE;
+  }
+  d=&usb_dev[i];
   MemSet(d,0,sizeof(CUsbDev));
+  d->gone=TRUE;		//Until it works: LPoll leaves it alone
   d->lhc=h;
+  d->port=port;
+  d->up=up;
+  d->up_port=up_port;
   d->speed=speed;
   d->tt_hub=tt_hub;
   d->tt_port=tt_port;
@@ -1191,46 +1459,55 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
   d->q_ctl=LEpNew(d,0,d->mps0,0);
   if (!LCtl(d,0x80,6,0x100,0,8,desc)) {
     UsbLog("USB speed %d: no descriptor\n",speed);
-    return FALSE;
+    h->addr_port[addr]=0;
+    l_mute=TRUE;
+    goto la_fail;
   }
   if (desc[7]) d->mps0=desc[7];
-  addr=h->next_addr++;
   if (!LCtl(d,0,5,addr,0,0,NULL)) {
     UsbLog("USB speed %d: set address failed\n",speed);
-    return FALSE;
+    l_mute=TRUE;
+    goto la_fail;
   }
-  Busy(10000);
+  UsbRest(10);
   d->addr=addr;
+  d->q_old=d->q_ctl;	//Stays in the list, idle. LDevFree takes both
   d->q_ctl=LEpNew(d,0,d->mps0,0);
-  if (!LCtl(d,0x80,6,0x100,0,18,desc)) return FALSE;
+  if (!LCtl(d,0x80,6,0x100,0,18,desc)) goto la_fail;
   if (desc[4]==9) hub=TRUE;
   d->id=(desc[8]|(desc[9]<<8))<<16|desc[10]|(desc[11]<<8);
   UsbLog("USB %d: class %d, id %04X:%04X, EP0 %d bytes\n",addr,desc[4],
 	desc[8]|(desc[9]<<8),desc[10]|(desc[11]<<8),d->mps0);
-  if (!LCtl(d,0x80,6,0x200,0,9,desc)) return FALSE;
+  if (!LCtl(d,0x80,6,0x200,0,9,desc)) goto la_fail;
   len=desc[2]|(desc[3]<<8);
   if (len>512) len=512;
-  if (!LCtl(d,0x80,6,0x200,0,len,desc)) return FALSE;
+  if (!LCtl(d,0x80,6,0x200,0,len,desc)) goto la_fail;
   d->cfg=desc[5];
   for (i=0;i+8<len;i+=desc[i]) {
     if (desc[i+1]==4 && desc[i+5]==9) hub=TRUE;
     if (!desc[i]) break;
   }
   if (hub) {
-    if (!LCtl(d,0,9,d->cfg,0,0,NULL)) return FALSE;
+    if (!LCtl(d,0,9,d->cfg,0,0,NULL)) goto la_fail;
     u=MAlloc(sizeof(CUsbDev)); //Keep it: this slot is for the next device
     MemCpy(u,d,sizeof(CUsbDev));
+    u->gone=FALSE;
+    UsbHubEp(u,desc,len);
+    UsbHubAdd(u);
     LHub(u,depth);
     return TRUE;
   }
   if (!LCfgEps(d,desc,len)) {
     UsbLog("USB %d: not a disk, keyboard or mouse\n",addr);
-    return FALSE;
+    goto la_fail;
   }
   if (d->kind==USBK_STOR) {
     d->q_in=LEpNew(d,d->ep_in,d->mps_in,1);
     d->q_out=LEpNew(d,d->ep_out,d->mps_out,1);
-    if (h->type==LHC_UHCI) LPoolNew(d,L_POOL_STOR);
+    if (h->type==LHC_UHCI) {
+      d->t_old=d->t_pool;
+      LPoolNew(d,L_POOL_STOR);
+    }
   }
   if (d->ep_intr) {
     d->q_intr=LEpNew(d,d->ep_intr,d->mps_intr,2);
@@ -1241,8 +1518,7 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
     d->t_ms=LAlloc(64,64);
   }
   UsbLog("USB %d: kind %d, set config\n",addr,d->kind);
-  if (!LCtl(d,0,9,d->cfg,0,0,NULL)) return FALSE;
-  usb_dev_cnt++;
+  if (!LCtl(d,0,9,d->cfg,0,0,NULL)) goto la_fail;
   if (d->ep_intr) {
     LCtl(d,0x21,0x0B,0,d->iface,0,NULL); //Boot protocol
     LCtl(d,0x21,0x0A,0,d->iface,0,NULL); //No idle reports
@@ -1271,7 +1547,41 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth)
     if ((*l_stor_init)(d))
       usb_stor=d;
   }
+  d->gone=FALSE;
+  if (!reuse) usb_dev_cnt++;
   return TRUE;
+la_fail:
+//At start-up its queues stay in the lists, idle, as they always have. Later on that would add up.
+  if (UsbCanYield) LDevFree(d);
+  return FALSE;
+}
+
+I64 LPortReset(CUsbLHc *h,I64 p)
+{//The speed of what is there now, 0 if nothing usable (EHCI: or it went to a companion).
+  switch (h->type) {
+    case LHC_EHCI: return EPortReset(h,p);
+    case LHC_OHCI: return OPortReset(h,p);
+  }
+  return UPortReset(h,p);
+}
+
+U0 LPlug(CUsbLHc *h,I64 p)
+{//Something was plugged into a root port, some time in the last half second.
+  I64 i,v,sp;
+  UsbRest(200);		//Let the contacts settle
+  for (i=0;i<2;i++) {	//One that doesn't answer gets a second reset, no more
+    v=LPortRd(h,p);
+    if (v<0 || !(v&LP_ON)) return;
+    l_mute=FALSE;
+    if (sp=LPortReset(h,p)) {
+      if (LAttach(h,sp,0,0,0,p,NULL,0) || !l_mute) return;
+    } else if (h->type==LHC_EHCI) {
+      if (!h->ncc)
+	UsbLog("EHCI port %d: a slow device, and this controller has no helper for those\n",p+1);
+      return;
+    }
+    UsbRest(100);
+  }
 }
 
 Bool LSkip(I64 b,I64 dv,I64 f)
@@ -1312,13 +1622,8 @@ U0 LScan(I64 cls,I64 type)
   for (b=first;b<usb_lhc_cnt;b++) {
     h=&usb_lhc[b];
     for (p=0;p<h->ports;p++) {
-      sp=0;
-      switch (type) {
-	case LHC_EHCI: sp=EPortReset(h,p); break;
-	case LHC_OHCI: sp=OPortReset(h,p); break;
-	default:       sp=UPortReset(h,p);
-      }
-      if (sp) LAttach(h,sp,0,0,0);
+      sp=LPortReset(h,p);
+      if (sp) LAttach(h,sp,0,0,0,p,NULL,0);
     }
   }
 }
