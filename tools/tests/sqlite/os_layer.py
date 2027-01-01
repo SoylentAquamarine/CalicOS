@@ -454,6 +454,27 @@ def fault_case(group):
             add('C 0', '0')
             add('D ' + db, '0')
         add('N', '0')
+    elif group == 11:   # the write at an unlock fails
+        db = d + '/v.db'
+        add('O 0 %d %s' % (rw, db), '0 2')
+        add('O 1 %d %s' % (rw, db), '0 2')
+        for level in (1, 2, 4):
+            add('L 0 %d' % level, '0')
+        add('WA 0 0 900 5', '0')
+        add('FAILENTRY 1')
+        add('U 0 0', '2058')
+        add('DS ' + db, '0')
+        add('FAILENTRY 1')
+        add('L 1 1', '3850')                     # nobody gets in while the disk refuses it
+        add('DS ' + db, '0')
+        add('L 1 1', '0')                        # and then it is on the disk
+        add('DS ' + db, '900')
+        add('RC 1 0 900 5', '0 1')
+        add('L 1 2', '0')
+        add('U 1 0', '0')
+        add('C 1', '0')
+        add('C 0', '0')
+        add('N', '0')
     return script, want
 
 
@@ -770,7 +791,7 @@ def main():
     ap.add_argument('--drive', choices=('c', 'sata', 'fat16', 'nvme'), default='c')
     ap.add_argument('--api', action='store_true')
     ap.add_argument('--mutate', choices=sorted(MUTATIONS))
-    ap.add_argument('--faults', type=int, choices=range(1, 11))
+    ap.add_argument('--faults', type=int, choices=range(1, 12))
     ap.add_argument('--seconds', type=int, default=400)
     a = ap.parse_args()
     out = S.translate(a.ref)

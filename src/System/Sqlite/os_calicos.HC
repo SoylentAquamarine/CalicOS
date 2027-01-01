@@ -404,7 +404,8 @@ I64 SqOsResize(CSqNode *n,U8 *buf,I64 amt,I64 pos)
 //    don't count: they are worthless after a stop.
 //  - Nothing is held back once the file's lock goes down, or at the end of a transaction with
 //    synchronous=OFF (SQLITE_FCNTL_SYNC): other programs see the file as it is, and an error
-//    comes while the journal is still there.
+//    comes while the journal is still there. If that write fails the lock goes down all the same
+//    (an owner that is gone could never give it back), but nobody gets a new one before it is done.
 //  - What can't be written stays held back and is tried again, and the call that wanted it gone
 //    fails (not when that call was for another database). Until then reads give it from memory,
 //    also after the last handle is closed or its task was killed.
@@ -1124,11 +1125,15 @@ I64 SqOsUnlockIt(CSqFile *p,I64 level)
 I32 SqOsLock(Csqlite3_file *f,I32 want)
 {
   CSqFile *p=f(CSqFile *);
+  CSqNode *n=p->node;
   I64 rc=SQLITE_OK;
   SqOsEnter;
   try {
     SqOsReap;			//an ended task's locks
-    rc=SqOsLockIt(p,want);
+    if (p->lock==SQLITE_LOCK_NONE && !n->reserved && !n->pending && !n->exclusive)
+      rc=SqOsFlushDb(n->full,n->base_len,NULL,SQLITE_IOERR_LOCK);	//left by a writer whose unlock failed
+    if (rc==SQLITE_OK)
+      rc=SqOsLockIt(p,want);
   } catch
     rc=SqOsErr(SQLITE_IOERR_LOCK);
   p->ref->lock=p->lock;
