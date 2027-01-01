@@ -374,7 +374,7 @@ class Gate(unittest.TestCase):
             (t / d).mkdir(parents=True)
         os.symlink(TOOLS / "vmslot.sh", t / "home/bin/vmslot")
         (t / "home/build-watched.sh").write_text(
-            '#!/bin/bash\ncd "$1"; [ -e broken ] && exit 1; mkdir -p build; echo IMAGE > build/calicos-$(git rev-parse --short HEAD).raw\n')
+            '#!/bin/bash\ncd "$1"; [ -e broken ] && exit 1; mkdir -p build; echo IMAGE > build/calicos-$(git rev-parse --short=9 HEAD).raw\n')
         (t / "home/build-watched.sh").chmod(0o755)
         (t / "hosts.json").write_text(json.dumps([{"name": "here", "places": 2}]))
         self.env = dict(os.environ, HOME=str(t / "home"), FLEET_HOSTS=str(t / "hosts.json"),
@@ -425,6 +425,7 @@ class Gate(unittest.TestCase):
         self.assertIn("ok   shutdown_vm:e", out)
         self.assertIn("READY: commit " + self.git("rev-parse", "HEAD")[:12], out)
         self.assertIn("3 of 3 runs passed", out)
+        self.assertNotIn("built ", self.gate("good", "--reuse")[1])
         self.assertEqual(self.git("log", "--oneline", "main").count("\n"), 2)   # main untouched
 
     def test_not_ready(self):

@@ -102,6 +102,14 @@ def git(tree, *a):
     return subprocess.run(["git", "-C", str(tree), *a], capture_output=True, text=True)
 
 
+def image_of(tree, head, since=0):
+    """The image of this commit in WORKTREE/build, or None. The build names it by git's short form of the commit,
+    which is 7 letters or more and can grow while a job waits."""
+    found = [f for f in (tree / "build").glob("calicos-*.raw")
+             if len(f.stem) >= 15 and head.startswith(f.stem[len("calicos-"):]) and f.stat().st_mtime >= since]
+    return max(found, key=lambda f: f.stat().st_mtime, default=None)
+
+
 def stop(text):
     print(f"NOT READY: {text}")
     sys.exit(2)
@@ -154,18 +162,19 @@ def main(argv):
         stop("no such test: " + ", ".join(missing))
     out = tree / "build/gate"
     out.mkdir(parents=True, exist_ok=True)
-    image = tree / "build" / f"calicos-{rev}.raw"
+    image = image_of(tree, head) if a.reuse else None
     env = dict(os.environ, VM_WHO=os.environ.get("VM_WHO") or f"gate-{tree.name}", VM_PRIO=a.prio)
     print(f"{branch} at {rev}, main merged", flush=True)
-    if not (a.reuse and image.is_file()):
+    if not image:
         t = time.time()
-        image.unlink(missing_ok=True)
         with open(out / "build.txt", "w") as f:
             r = subprocess.run([str(Path.home() / "bin/vmslot"), "build", str(Path.home() / "build-watched.sh"), str(tree)],
                                env=env, stdout=f, stderr=subprocess.STDOUT).returncode
-        if r or not image.is_file():
+        image = None if r else image_of(tree, head, t - 2)
+        if not image:
             print("\n".join((out / "build.txt").read_text(errors="replace").splitlines()[-8:]))
-            stop(f"the build of {rev} failed (exit {r}), see {tree}/build/build.log")
+            stop((f"the build of {rev} failed (exit {r})" if r else f"the build left no image of {rev}") +
+                 f", see {tree}/build/build.log")
         print(f"built {image.name} in {time.time() - t:.0f} s", flush=True)
     print(f"{len(jobs)} runs", flush=True)
 
