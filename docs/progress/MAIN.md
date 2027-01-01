@@ -26,6 +26,16 @@
 
 ## Log
 
+**1 Jan, 12:49. The ThinkStation is switched off for a new disk (Steve's note 61).**
+- *Mistake:* the note said **now** and came in at 12:39. I read it only at 12:44, when Steve asked
+- *Stopped:* all tests and side jobs. Everything is committed and pushed, each job on its own branch. No update of the HP or the MacBook was under way
+- *USB removal* (`claude/usbgone`): the code is finished and holds all of main. Open: on an EHCI port the test program didn't start twice, and the pointer seemed to stand still for a second. That comes first, build 9 waits for it
+- *Safe mode* (`claude/safe`): two causes found and repaired. It only looked for marked disks, and the BIOS menu was gone after less than a second. Passed on BIOS with SATA, the rest isn't tested
+- *Disk flushes* (`claude/flush`): the code is finished, some tests are missing. *Terminal* (`claude/term`): built together with the names, not tested yet
+- *Screen* (`claude/video2`): a whole picture takes 1.0 ms on the HP instead of 124, and 6.9 ms on the MacBook instead of 38.6. One start-up check failed on the newest build, so it isn't installed
+- *Also on their branches, in their tests:* shutdown's second round, network, ring 3's second round, SQLite
+- *After the start:* this session opens by itself. Then the new disk, a build measured before and after, and on with USB removal
+
 **1 Jan, 12:39. In main: names of files and folders are only text (known problem 102).**
 - *Why:* a stick with a cleverly chosen folder name could run a command with full rights as soon as its folder was listed. A link to an address in a document could do it when clicked. Both come from TempleOS
 - *Better on the way:* folders with a `$` in their name open with a click, and F5 starts programs with `$` or `%` in the name
