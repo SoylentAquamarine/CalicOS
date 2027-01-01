@@ -3,7 +3,7 @@
 
 Two servers on this computer's loopback: a real OpenSSH with keys made for this run (build/ssh_client), and
 ssh_bad_server.py, which breaks the rules in many ways. The system's sshd and ~/.ssh are not used.
-The screen is compared with tmux, which reads the same bytes. Parts: bad, run, copy, put, left, dead, cable, card, use, screen, term, end.
+The screen is compared with tmux, which reads the same bytes. Parts: bad, run, copy, put, left, dead, cable, card, use, large, screen, term, end.
 --inject: put this worktree's SSH files into the copy of the image. --weak: a processor without RDRAND.
 """
 import argparse
@@ -740,6 +740,22 @@ class Tests:
         o = g.do(f'I64 hz;U8 *hb=FileRead("{hosts}",&hz);Del("{hosts}");DirMk("{hosts}");SshForget("10.0.2.2:{b.port}");'
                  f'Del("{hosts}",,TRUE);"back %d\\n",FileWrite("{hosts}",hb,hz)!=0;')
         self.say("can't be read" in o and "known" not in o and "back 1" in o, "SshForget when the list can't be read", o)
+        # the screen when the window gets smaller
+        shots = (("the shell's screen under a program for the whole screen", b"one\r\ntwo\r\nsh> \x1b[?1049h\x1b[10;1Hbelow", b"\x1b[?1049lX", "one\ntwo\nsh> X"),
+                 ("the cursor after such a program, at the bottom", b"1\r\n2\r\n3\r\n4\r\n5\r\n6\r\nsh> \x1b[?1049h\x1b[H", b"\x1b[?1049lX",
+                  "3\n4\n5\n6\nsh> X"),
+                 ("the shell's last line under an older program", b"1\r\n2\r\n3\r\n4\r\n5\r\n6\r\nsh> \x1b[?1047h\x1b[H", b"\x1b[?1047lX",
+                  "X\n4\n5\n6\nsh>"))
+        for name, one, two, want in shots:
+            o = g.ask('CVt *sv=VtNew(20,10,TRUE);U8 *s1="%s",*s2="%s";VtFeed(sv,s1,StrLen(s1));VtSize(sv,20,5,TRUE);'
+                      'VtFeed(sv,s2,StrLen(s2));rb=VtDump(sv);VtDel(sv);' % tuple(
+                          "".join(f"\\x{c:02X}" for c in x) for x in (one, two)))
+            got = "\n".join(line.rstrip() for line in o.splitlines()).rstrip("\n")
+            self.say(got == want, name, repr(got))
+
+    def part_large(self):
+        """Files that are too large to send"""
+        g = self.g
         # a file that is too large here: it must not even be read
         o = g.do('U8 *lb=CAlloc(17000000);FileWrite("C:/Home/Large.BIN",lb,17000000);Free(lb);CBlkDev *lc=Let2Drv(\'C\')->bd;'
                  'disk_cb=lc->RAM_dsk;lc->RAM_dsk=&DiskCount;'
@@ -762,18 +778,6 @@ class Tests:
         n = int((re.search(r"more (-?\d+)", o) or [0, 999999])[1])
         self.say(n < 20000, f"10 times that leaves {n} bytes behind", o)
         o = g.do('Del("C:/Home/Pack.BIN.Z");')
-        # the screen when the window gets smaller
-        shots = (("the shell's screen under a program for the whole screen", b"one\r\ntwo\r\nsh> \x1b[?1049h\x1b[10;1Hbelow", b"\x1b[?1049lX", "one\ntwo\nsh> X"),
-                 ("the cursor after such a program, at the bottom", b"1\r\n2\r\n3\r\n4\r\n5\r\n6\r\nsh> \x1b[?1049h\x1b[H", b"\x1b[?1049lX",
-                  "3\n4\n5\n6\nsh> X"),
-                 ("the shell's last line under an older program", b"1\r\n2\r\n3\r\n4\r\n5\r\n6\r\nsh> \x1b[?1047h\x1b[H", b"\x1b[?1047lX",
-                  "X\n4\n5\n6\nsh>"))
-        for name, one, two, want in shots:
-            o = g.ask('CVt *sv=VtNew(20,10,TRUE);U8 *s1="%s",*s2="%s";VtFeed(sv,s1,StrLen(s1));VtSize(sv,20,5,TRUE);'
-                      'VtFeed(sv,s2,StrLen(s2));rb=VtDump(sv);VtDel(sv);' % tuple(
-                          "".join(f"\\x{c:02X}" for c in x) for x in (one, two)))
-            got = "\n".join(line.rstrip() for line in o.splitlines()).rstrip("\n")
-            self.say(got == want, name, repr(got))
 
     # ---- the screen, compared with tmux
 
@@ -1093,7 +1097,7 @@ def main():
     p.add_argument("--weak", action="store_true")
     p.add_argument("--claude", action="store_true", help="also take a picture of Claude Code's first screen")
     p.add_argument("--fault", default="", help="only the broken answers with this in their name")
-    p.add_argument("--only", default="run,bad,copy,put,left,dead,cable,card,use,screen,term,end")
+    p.add_argument("--only", default="run,bad,copy,put,left,dead,cable,card,use,large,screen,term,end")
     args = p.parse_args()
     t = Tests(args)
     began = time.time()
