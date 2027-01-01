@@ -1381,6 +1381,44 @@ def finish(image):
     return bad
 
 
+HOLDER = r"""
+U0 HolderTest()
+{//What a disk looks like after the task that held it was ended: not "initialized", and it was
+//written to without a flush. The flags are put back before any other task runs.
+  CBlkDev *bd=Let2BlkDev('C');
+  I64 old=bd->flags,a,b;
+  U8 *st;
+  bd->flags=old&~BDF_INITIALIZED|0x800;
+  a=SdBdUse(bd);
+  bd->flags=old&~(BDF_INITIALIZED|0x1800);
+  b=SdBdUse(bd);
+  bd->flags=old;
+  st=MStrPrint("unwritten %d nothing %d\n",a,b);
+  FileWrite("::/Home/HOLDER.TXT",st,StrLen(st));
+}
+HolderTest;
+"""
+
+
+def holder(image):
+    """A disk whose holder was ended, with something unwritten, counts for the shutdown; with nothing, not.
+    Only the choice is tried, with the flags set by hand: no second disk is in this machine."""
+    vm, bad = VM(image, "holder", UP + HOLDER), []
+    want = "unwritten 1 nothing 0"
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.wait(3)
+        said = vm.text("Home/HOLDER.TXT").strip()
+        print("    " + (said or "nothing written"))
+        if said != want:
+            bad.append("expected: " + want)
+    finally:
+        vm.done()
+    return bad
+
+
 def loader_menu(vm):
     """Is the loader's start menu drawn? Orange lines on cream, as tools/tests/efi_m4.py looks for it."""
     from PIL import Image
@@ -1481,7 +1519,7 @@ PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "edit
          "program": program, "updater": updater, "keys": keys,
          "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
          "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost,
-         "textonly": textonly, "finish": finish, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "textonly": textonly, "holder": holder, "finish": finish, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():
