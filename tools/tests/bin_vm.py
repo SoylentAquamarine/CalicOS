@@ -24,6 +24,8 @@ def ssh_runner(source):
     """
     hooks = source[source.index(b"U0 SshCapChar("):source.index(b"\nBool SshChanSend(")]  # Not the extern at the top
     run = source[source.index(b"I64 SshRun("):source.index(b"U0 SshPrompt(")]
+    run = run.replace(b"  s->last_t=cnts.jiffies;\n", b"")  # The session's own clock: s is only a name here
+    assert b"s->" not in run, "SshRun uses more of the session now"
     return (hooks + run).replace(b"CSsh *", b"U8 *").replace(b"Ssh", b"BinTSsh").replace(
         b"ssh_", b"bint_ssh_").replace(b"SSH_CAP_MAX", b"4096")
 
