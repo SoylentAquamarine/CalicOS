@@ -31,6 +31,10 @@
 #define WK_CRASHES	3	//So many in a row, and it stops
 #define WK_LAST		8	//Results that are remembered for the Control Panel
 
+#define WK_LINES	256	//Lines of the log that are kept aside while a job runs: its last ones
+#define WK_SUM		600	//Jobs that went well get one line together, after so many seconds
+#define WK_LEFT		0x100000 //So much memory gone after a job, and it is noted
+
 #define WK_RING0	0
 #define WK_RING3	1
 #define WK_RESTART	2
@@ -61,6 +65,8 @@ class CWk
   U8	told[128];		//What the other side was told last about a pause. Empty: it is being asked
   I64	told_at;
   Bool	bye;			//It knows that we are off, or we tried
+  I64	good,good_last,sum_at;	//Jobs that went well and aren't in the log yet
+  I64	us,mem,mem_num,mem_at;	//When this job began; the memory in use when job mem_num began
   Bool	harmless,armed;		//armed: we set the watchdog
   U8	file[40],how[128];
   CWkFile *f;
@@ -76,6 +82,14 @@ class CWk
   U8	log[WK_LAST][160];
 };
 CWk wk;
+
+class CWkLine
+{
+  I64	us,part,level;
+  U8	text[LOG_TEXT+1];
+};
+CWkLine *wk_lines=MAlloc(WK_LINES*sizeof(CWkLine));
+I64 wk_line_num=0,wk_line_lock=0;
 MemSet(&wk,0,sizeof(CWk));
 wk.used_at=-WK_QUIET*JIFFY_FREQ;
 wk.f=CAlloc(WK_FILES*sizeof(CWkFile));
@@ -316,6 +330,57 @@ Bool WkMine()
   return Fs==wk.task || wk.job && wk.kind==WK_RING0 && (Fs==wk.job || Fs->parent_task==wk.job);
 }
 
+Bool WkAside(I64 part,I64 level,I64 us,U8 *text,I64 len)
+{/*The log asks before it takes a line (LogPutTxt). Lines about the job's own code, from the job itself or a task
+below it, wait here until it is known how the job ended: WkLogOut. Thousands of good jobs a day would push out what
+is needed after a crash. Lines of anybody else go into the log as always. Also in interrupts: it never waits long.*/
+  CTask *t=Fs;
+  CWkLine *l;
+  I64 i;
+  if (!wk.job || part!=LP_COMPILER && part!=LP_PROGRAM && (part!=LP_KERNEL || StrNCmp(text,"Except:",7))) return FALSE;
+  for (i=0;i<16 && t && t!=wk.job;i++) t=t->parent_task;
+  if (!t || t!=wk.job) return FALSE;
+  PUSHFD
+  CLI
+  for (i=0;i<100000 && LBts(&wk_line_lock,0);i++)
+    PAUSE
+  if (i<100000) {
+    l=&wk_lines[wk_line_num++%WK_LINES];
+    l->us=us;
+    l->part=part;
+    l->level=level;
+    len=MinI64(len,LOG_TEXT);
+    MemCpy(l->text,text,len);
+    l->text[len]=0;
+    LBtr(&wk_line_lock,0);
+  }
+  POPFD
+  return i<100000;
+}
+
+U0 WkSum()
+{//One line for all that went well
+  if (wk.good) LogPut(LP_PROGRAM,LL_NOTE,"Test worker: %d test jobs, all ok. The last one was %d",wk.good,wk.good_last);
+  wk.good=0;
+}
+
+U0 WkLogOut()
+{//A job that didn't go well: all about it
+  CWkLine *l;
+  I64 i,n=wk_line_num;
+  WkSum;
+  if (wk.us) {
+    LogPut(LP_PROGRAM,LL_NOTE,"Test worker: job %d began at %d.%03d, lines about it: %d",wk.num,
+	  wk.us/1000000,wk.us/1000%1000,n);
+    if (n>WK_LINES) LogPut(LP_PROGRAM,LL_NOTE,"Test worker: these are the last %d",WK_LINES);
+  }
+  for (i=MaxI64(n-WK_LINES,0);i<n;i++) {
+    l=&wk_lines[i%WK_LINES];
+    LogPut(l->part,l->level,"Job %d, %d.%03d: %s",wk.num,l->us/1000000,l->us/1000%1000,l->text);
+    if (n>100) Sleep(25);	//The log takes 50 a second
+  }
+}
+
 Bool WkPutKey(I64 ch,I64 sc)
 {
   no_warn sc;
@@ -411,8 +476,14 @@ U0 WkDone()
   wk.owed=TRUE;
   WkSay("Waiting: job %d has ended",wk.num);
   wk.out[wk.out_len]=0;
-  //Programs.log: thousands a day would push everything else out of Updates.log
-  LogPut(LP_PROGRAM,LL_NOTE,"Test worker: job %d: %s, %d ms",wk.num,wk.how,wk.ms);
+  if (wk.kind!=WK_RESTART && !StrNCmp(wk.how,"ok",2)) {
+    if (!wk.good++) wk.sum_at=cnts.jiffies;
+    wk.good_last=wk.num;
+  } else {
+    WkLogOut;
+    LogPut(LP_PROGRAM,LL_NOTE,"Test worker: job %d: %s, %d ms",wk.num,wk.how,wk.ms);
+  }
+  wk_line_num=0;
   StrPrint(st,"%d: %s, %d ms",wk.num,wk.how,wk.ms);
   wk.lasts++;
 }
@@ -427,7 +498,8 @@ U0 WkRun()
   CTask *t;
   I64 num;
   U8 *why=NULL;
-  wk.out_len=wk.dollar=wk.ms=0;
+  wk.out_len=wk.dollar=wk.ms=wk_line_num=0;
+  wk.us=LogTime;
   wk.bad=wk.err=FALSE;
   *wk.how=0;
   wk.last=wk.run=wk.num;
@@ -439,8 +511,9 @@ U0 WkRun()
     WkStop("The disk can't keep the number of a job.");
     return;
   }
-  LogPut(LP_PROGRAM,LL_NOTE,"Test worker: job %d begins",wk.num);
   if (wk.kind==WK_RESTART) {
+    WkSum;
+    LogPut(LP_PROGRAM,LL_NOTE,"Test worker: job %d, a restart",wk.num);
     ShutDown(SD_RESTART|SDF_MUST,0,"the test worker");
     Sleep(120000);
     wk.run=0;
@@ -460,6 +533,10 @@ U0 WkRun()
     WkDone;
     return;
   }
+  num=sys_code_bp->used_u8s;	//Only when nothing came between: then it was the job
+  if (wk.mem_num && cnts.jiffies-wk.mem_at<10*JIFFY_FREQ && num-wk.mem>WK_LEFT)
+    LogPut(LP_PROGRAM,LL_WARNING,"Test worker: job %d left %d KB of memory behind",wk.mem_num,(num-wk.mem)>>10);
+  wk.mem=num;
   if (wk.kind==WK_RING3) {
     if (WkLines) t=User(WK_R3_LINES,wk.file);
     else t=User(WK_R3_PROG,wk.file);
@@ -467,6 +544,7 @@ U0 WkRun()
   else t=Spawn(&WkJobTask,NULL,"Test job",,Fs,0x80000);
   num=t->task_num;
   wk.job=t;
+  fp_log_aside=&WkAside;
   cpu_structs[0].profiler_timer_irq=&WkTickAsm;
   while (!WkGone(t,num)) {
     if (!why) {
@@ -480,8 +558,11 @@ U0 WkRun()
     Sleep(10);
   }
   cpu_structs[0].profiler_timer_irq=NULL;
+  fp_log_aside=NULL;
   wk.job=NULL;
   WkDogStop;
+  wk.mem_num=wk.num;
+  wk.mem_at=cnts.jiffies;
   wk.ms=(cnts.jiffies-wk.began)*1000/JIFFY_FREQ;
   wk.out[wk.out_len]=0;
   if (!*wk.how) {
@@ -500,7 +581,8 @@ U0 WkCrashed()
   U8 *b,*s;
   I64 n;
   wk.num=wk.run;
-  wk.ms=wk.out_len=0;
+  wk.ms=wk.out_len=wk.us=wk_line_num=0;
+  wk.kind=WK_RING0;
   if (wk.restart) StrCpy(wk.how,"ok");
   else {
     wk.crashes++;
@@ -766,6 +848,7 @@ Bool WkTell(U8 *what,I64 ms=5000)
 
 I64 WkPaused()
 {//WkMay said no. Look again in so many seconds
+  WkSum;
   if (!net.up || !net.ip) return 1;
   if (!StrCmp(wk.told,wk.state) && cnts.jiffies-wk.told_at<300*JIFFY_FREQ) return 1;
   StrCpy(wk.told,wk.state);
@@ -820,7 +903,7 @@ U0 WkClean()
   PUSHFD
   CLI
   t=wk.job;
-  if (t) cpu_structs[0].profiler_timer_irq=NULL;
+  if (t) cpu_structs[0].profiler_timer_irq=fp_log_aside=NULL;
   wk.job=NULL;
   POPFD
   WkDogStop;
@@ -848,6 +931,7 @@ U0 WkTask(I64)
   WkNap(5);
   while (wk.on || wk.owed || !wk.bye) {
     wait=1;
+    if (wk.good && cnts.jiffies-wk.sum_at>=WK_SUM*JIFFY_FREQ) WkSum;
     try {
       if (wk.owed) {
 	wait=30;
@@ -864,6 +948,7 @@ U0 WkTask(I64)
 	if (!wk.on) wk.owed=FALSE;	//One try
       } else if (!wk.on) {
 	wk.bye=TRUE;
+	WkSum;
 	*wk.told=0;
 	if (net.up && net.ip) WkTell("Switched off",3000);
       } else if (!WkMay)

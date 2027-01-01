@@ -4,6 +4,7 @@
 off     nothing is set: it is off and calls nobody         kinds   jobs that pass, fail, throw, crash, print a lot, overrun
 ring3   programs behind the walls, and a command line         page    what the Control Panel shows (pictures)
 switch  off in the middle of a job; the keyboard is used; somebody else has the computer
+log     jobs that go well get one line together, any other all its lines; lines of others aren't touched
 refuse  a wrong signature, another computer's job, an old job, the same answer twice, a changed file, no watchdog
 debugger  between jobs and with the worker off it stays, as always
 crash   a job that hangs the computer, one that ends in the debugger, a restart; three crashes in a row (7 minutes)
@@ -280,6 +281,37 @@ class Tests:
         self.say(True, "the lock is free after the job")
         lock.close()
 
+    def log(self):
+        self.g.ask("WkSum;")
+        slow = self.add('ExePutS("NoSuchA(5);");\nSleep(4000);\n"PASS\\n";\n')
+        self.wait(slow, 60, "running")
+        time.sleep(2)
+        self.g.ask('LogPut(LP_COMPILER,LL_WARNING,"somebody else 77");')
+        self.check(slow, "ok", "PASS")
+        lines = worker.add([("Lines.TXT", b'NoSuchB(5);\n6*7;\nLog("its own line 78");\n')], "ring3", harmless=True)
+        self.check(lines, "ok, all lines", "")
+        last = self.add('"ok\\n";\n')
+        self.check(last, "ok", "ok")
+        text = self.g.log()
+        self.say(not any(x in text for x in ("NoSuchA", "NoSuchB", "line 78", f"job {slow}", f"job {lines}", f"job {last}")), "nothing in the log about jobs that went well")
+        self.say("somebody else 77" in text, "but what somebody else wrote meanwhile is there")
+        self.g.ask("wk.sum_at=cnts.jiffies-601*JIFFY_FREQ;")
+        time.sleep(4)
+        text = self.g.log()
+        self.say(text.count(f"3 test jobs, all ok. The last one was {last}") == 1, "after ten minutes one line for all three", text[-600:])
+        bad = self.add('ExePutS("NoSuchC(5);");\n"FA";"IL\\n";\nMAlloc(3000000,adam_task);\n')
+        self.check(bad, "failed", "FAIL")
+        flood = self.add('I64 i;\nfor (i=0;i<400;i++) LogPut(LP_COMPILER,LL_WARNING,"flood %d",i);\n"FA";"IL\\n";\n')
+        self.check(flood, "failed", "FAIL")
+        time.sleep(1)
+        text = self.g.log()
+        self.say(all(x in text for x in (f"job {bad} began at", f"Job {bad}, ", f"job {bad}: failed")) and "Undefined identifier" in text.split(f"Job {bad}, ", 1)[-1],
+                 "a job that failed has all its lines", text[-900:])
+        self.say(f"job {bad} left " in text, "memory that a job left behind is noted", text[-900:])
+        self.say("these are the last 256" in text and f": flood 399" in text and ": flood 144" in text and ": flood 143" not in text and "left out" not in text.split(": flood 144")[-1],
+                 "of very many lines the last 256")
+        self.say(self.g.num("fp_log_aside!=NULL") == 0, "between jobs the log is as always")
+
     def refuse(self):
         last = self.g.num("wk.last")
         for trick, want in (("signature", "isn't signed with our key"), ("name", "for another computer"), ("old", "an old one"),
@@ -356,15 +388,17 @@ class Tests:
         self.back()
         self.check(n, "ok", "", 120)
         self.check(again, "ok", "up 1")
+        self.g.ask("wk.sum_at=cnts.jiffies-601*JIFFY_FREQ;")
+        time.sleep(4)
         log = self.g.log()
-        self.say("Test worker: on" in log and f"job {again} begins" in log, "start and jobs are in the log", log)
+        self.say("Test worker: on" in log and f"The last one was {again}" in log, "start and jobs are in the log", log)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", type=Path)
     p.add_argument("--inject", action="store_true")
-    p.add_argument("--only", default="off,kinds,ring3,page,switch,refuse,debugger,crash")
+    p.add_argument("--only", default="off,kinds,ring3,log,page,switch,refuse,debugger,crash")
     a = p.parse_args()
     began = time.time()
     t = Tests(a)

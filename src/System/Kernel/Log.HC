@@ -468,6 +468,9 @@ U0 LogLater(I64 *t,I64 us)
   if (us>*t || *t-us>1000000) *t=us;
 }
 
+public Bool (*fp_log_aside)(I64 part,I64 level,I64 us,U8 *text,I64 len)=NULL;	//TRUE: it keeps the line, and the log
+	//doesn't. Called everywhere, also in interrupts. Never for errors. See Worker/Worker.HC
+
 U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len,I64 *num=NULL)
 {//text is the caller's own, LOG_TEXT+1 bytes: it is made clean here. *num gets the line's number if it
 //is taken, before anybody can read it
@@ -491,6 +494,7 @@ U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len,I64 *num=NULL)
   }
   for (i=0;i<TASK_NAME_LEN;i++)
     hash=(hash^task[i])*0x100000001B3;
+  if (fp_log_aside && level>LL_ERROR && !num && (*fp_log_aside)(part,level,us,text,len)) return;
   k=level>LL_WARNING;
   if (LogWants(part,LL_DEBUG)) rate*=10;
   PUSHFD
