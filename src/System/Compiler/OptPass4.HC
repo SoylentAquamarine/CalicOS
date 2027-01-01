@@ -300,7 +300,7 @@ p4_sib:
 		tmpi->arg2.type=MDF_NULL+tmpi->arg2.type.raw_type;
 	      }
 	    } else if (tmpi2->ic_code==IC_SHL_CONST &&
-		  tmpi2->arg1.type==MDF_REG+RT_I64 && tmpi2->ic_data<=3) {
+		  tmpi2->arg1.type==MDF_REG+RT_I64 && 1<=tmpi2->ic_data<=3) {
 	      if (tmpi2->arg1.reg!=REG_RSP) {
 		tmpi->arg1.disp=0;
 		tmpi->arg1.reg=tmpi1->arg1.reg+tmpi2->arg1.reg<<8;
@@ -330,7 +330,7 @@ p4_sib:
 		goto p4_sib;
 	      }
 	    } else if (tmpi2->ic_code==IC_SHL_CONST &&
-		  tmpi2->arg1.type==MDF_REG+RT_I64 && tmpi2->ic_data<=3) {
+		  tmpi2->arg1.type==MDF_REG+RT_I64 && 1<=tmpi2->ic_data<=3) {
 	      if (tmpi2->arg1.reg!=REG_RSP) {
 		tmpi->arg1.disp=tmpi1->arg1.disp;
 		tmpi->arg1.reg=tmpi1->arg1.reg+tmpi2->arg1.reg<<8;

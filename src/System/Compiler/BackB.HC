@@ -235,7 +235,8 @@ U0 ICBitOps(CIntermediateCode *tmpi,CICArg *arg1,CICArg *arg2,
     ICZero(tmpi,REG_RAX);
   if (tmpi->ic_flags&ICF_LOCK && op!=0xA30F)
     ICU8(tmpi,OC_LOCK_PREFIX);
-  if (arg1->type&MDF_IMM && arg1->disp<32)
+  if (arg1->type&MDF_IMM && arg1->disp<32 &&
+	(!(t2&MDF_REG) || op==0xA30F)) //32 bits would clear a reg's upper half. BT only reads.
     t2=t2&MDG_MASK+RT_U32;
   i=ICModr1(r1,t2,r2,d2);
   ICRex(tmpi,i.u8[1]);
@@ -531,10 +532,13 @@ U0 ICCmpAndBranch(CIntermediateCode *tmpi,Bool has_res,I64 rip,
   if (arg2->type&MDF_IMM && I32_MIN<=j<=I32_MAX) {
 //In memory it is compared in its own size, so the constant has to fit
     if (!has_res && (arg1->type&MDF_REG || arg1->type&MDG_DISP_SIB_RIP &&
-	  ICConstFits(arg1->type.raw_type,j)))
+	  ICConstFits(arg1->type.raw_type,j))) {
       ICAddSubEctImm(tmpi,arg1->type,arg1->reg,arg1->disp,
 	    arg1->type,arg1->reg,arg1->disp,j,0x073B,rip2);
-    else {
+      if (!(arg1->type&MDF_REG) && arg1->type.raw_type<RT_I64 &&
+	    arg1->type.raw_type&RTF_UNSIGNED)
+	is=us; //8<=(u-0) is signed, but in the size of u its top bit is no sign
+    } else {
       if (arg1->type&MDF_REG)
 	r1=arg1->reg;
       else {

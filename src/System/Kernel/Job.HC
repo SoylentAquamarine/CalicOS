@@ -44,6 +44,7 @@ CJob *TaskExe(CTask *srv,CTask *master,U8 *data,I64 flags)
     return NULL;
   res=ACAlloc(sizeof(CJob));
   res->master_task=master;
+  if (master) res->master_num=master->task_num;
   res->job_code=JOBT_EXE_STR;
   res->flags=flags;
   res->aux_str=AStrNew(data);
@@ -270,6 +271,7 @@ I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)
 {//Called with ctrl->flags,JOBCf_LOCKED.
   CJob *tmpc=ctrl->next_waiting;
   CTask   *master;
+  Bool alive=FALSE;
   I64 res,flags=tmpc->flags,old_flags=GetRFlags;
   if (Bt(&flags,JOBf_EXIT_ON_COMPLETE))
     res=JOB_EXIT;
@@ -280,12 +282,18 @@ I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)
       QueRem(tmpc);
       LBts(&tmpc->flags,JOBf_DISPATCHED);
       LBtr(&ctrl->flags,JOBCf_LOCKED);
-      if (tmpc->aux_str)
-	tmpc->spawned_task=Spawn(tmpc->addr,tmpc->fun_arg,
-	      tmpc->aux_str,,tmpc->aux1,tmpc->aux2,tmpc->flags);
-      else
-	tmpc->spawned_task=Spawn(tmpc->addr,tmpc->fun_arg,
-	      "Unnamed",,tmpc->aux1,tmpc->aux2,tmpc->flags);
+      try
+	if (tmpc->aux_str)
+	  tmpc->spawned_task=Spawn(tmpc->addr,tmpc->fun_arg,
+		tmpc->aux_str,,tmpc->aux1,tmpc->aux2,tmpc->flags);
+	else
+	  tmpc->spawned_task=Spawn(tmpc->addr,tmpc->fun_arg,
+		"Unnamed",,tmpc->aux1,tmpc->aux2,tmpc->flags);
+      catch {	//No memory. SpawnQue tells the one who asked: here it would stop the machine
+	tmpc->spawned_task=NULL;
+	Fs->catch_except=TRUE;
+      }
+      SetRFlags(old_flags);
       break;
     case JOBT_CALL:
       QueRem(tmpc);
@@ -316,20 +324,30 @@ I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)
   }
   if (res) {
     if (master=tmpc->master_task) {
-      if (!Bt(&flags,JOBf_FREE_ON_COMPLETE)) {
-	CLI
+      //It may have been ended while the job ran. Its memory can be anybody's then: waiting for a lock in there
+      //never ended, with interrupts off.
+      CLI
+      if (TaskValidate(master) && master->task_num==tmpc->master_num) {
 	while (LBts(&master->srv_ctrl.flags,JOBCf_LOCKED))
 	  PAUSE
-	QueIns(tmpc,master->srv_ctrl.last_done);
-	LBts(&tmpc->flags,JOBf_DONE);
+	if (TaskValidate(master)) {	//Another processor can have ended it while we waited
+	  alive=TRUE;
+	  if (!Bt(&flags,JOBf_FREE_ON_COMPLETE)) {
+	    QueIns(tmpc,master->srv_ctrl.last_done);
+	    LBts(&tmpc->flags,JOBf_DONE);
+	  }
+	}
 	LBtr(&master->srv_ctrl.flags,JOBCf_LOCKED);
-	SetRFlags(old_flags);
       }
-      if (Bt(&flags,JOBf_FOCUS_MASTER) &&
-	    !Bt(&master->win_inhibit,WIf_SELF_FOCUS))
-	sys_focus_task=master;
-      if (Bt(&flags,JOBf_WAKE_MASTER))
-	Suspend(master,FALSE);
+      if (alive) {
+	if (Bt(&flags,JOBf_FOCUS_MASTER) &&
+	      !Bt(&master->win_inhibit,WIf_SELF_FOCUS))
+	  sys_focus_task=master;
+	if (Bt(&flags,JOBf_WAKE_MASTER))
+	  Suspend(master,FALSE);
+      } else
+	flags|=1<<JOBf_FREE_ON_COMPLETE;	//Nobody waits for the result
+      SetRFlags(old_flags);
     }
     if (Bt(&flags,JOBf_FREE_ON_COMPLETE))
       JobDel(tmpc);
