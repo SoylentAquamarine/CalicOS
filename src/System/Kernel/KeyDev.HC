@@ -230,8 +230,16 @@ Bool KDInputFilterPutS(U8 *st)
     return FALSE;
 }
 
+//The orderly way down is in Adam/ShutDown.HC (docs/SHUTDOWN.md). It puts itself in shut_fp, and
+//Reboot goes through it. These names are in no header: Adam looks them up, because a build's first
+//stage runs Adam on an older kernel.
+U0 (*shut_fp)()=NULL;
+I64 shut_key=0;		//Bit 0: Ctrl-Alt-Del asked for a restart, and ShutDown.HC hasn't finished it
+
 U0 CtrlAltDel(I64)
-{
+{//The first press asks for an orderly restart. A second one, or one before ShutDown.HC is loaded,
+//resets at once as it always did: the way out when the system hangs.
+  if (shut_fp && !LBts(&shut_key,0)) return;
   LBts(sys_ctrl_alt_flags,CTRL_ALT_DEL);
 }
 
