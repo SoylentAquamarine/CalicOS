@@ -174,7 +174,7 @@ I64 FileWrite1(U8 *filename,U8 *fbuf,I64 size,CDate cdt,I64 attr)
 
 I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
 {//Write whole file to disk.
-//A task that is to be ended goes on until this is through: see TaskEnd in KTask.HC.
+//A task that is to be ended goes on until this is through: see TaskEnd in KTask.HC. Ctrl-Alt-C waits too.
   I64 c=0;
   CTask *task=Fs;
   Bool in=FALSE;	//This call is in the counts
@@ -203,6 +203,7 @@ I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
     if (in && task->fs_wr>0) {	//0: TaskEnd took it out, its time was over, and then the task's task_end_cb threw
       task->fs_wr--;
       lock fs_writes--;
+      BreakLate;
     }
   }
   if (task->fs_wr>0) {
@@ -210,5 +211,6 @@ I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
     lock fs_writes--;
   }
   if (!task->fs_wr && Bt(&task->task_flags,TASKf_KILL_TASK)) Yield;	//Its end waited for this
+  BreakLate;
   return c;
 }

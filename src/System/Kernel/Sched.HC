@@ -258,10 +258,12 @@ BREAK_FOCUS_USER:
 	JZ	RESTORE_SETH_TASK_IF_READY
 	BT	U64 CTask.win_inhibit[RSI],WIf_SELF_FOCUS
 	JC	I32 RESTORE_RSI_TASK
+	CMP	U64 CTask.fs_wr[RSI],0
+	JNE	@@07		//It writes a whole file: after that (BreakLate), also when pressed twice
 	LOCK
 	BTR	U64 CTask.task_flags[RSI],TASKf_BREAK_LOCKED
 	JNC	@@10
-	LOCK
+@@07:	LOCK
 	BTS	U64 CTask.task_flags[RSI],TASKf_PENDING_BREAK
 	JMP	I32 RESTORE_RSI_TASK
 
