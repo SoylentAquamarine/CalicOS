@@ -34,6 +34,7 @@
 #define SSHC_PINGS	4		//Not answered so often: nobody is
 #define SSHC_KEYS	1024		//Typed, but not sent yet
 #define SSHC_GONE	-1
+#define SSHC_RULE_OLD	"SSH out, ended"
 
 #define SSHC_CH_EXT	95		//Data for the error output
 #define SSHC_BANNER	53
@@ -194,9 +195,18 @@ Bool SshcAddr(CSshC *s,U8 *addr)
 
 //================================ The firewall's rule
 
+I64 SshcRuleFind(U8 *why)
+{
+  I64 i;
+  for (i=0;i<fw.rule_num;i++)
+    if (!StrCmp(fw_rules[i].why,why))
+      return i;
+  return -1;
+}
+
 Bool SshcRuleAdd(CSshC *s,U8 *ip)
 {//This address and port, and only while we are connected
-  I64 i;
+  I64 i,n;
   U8 *st;
   CFwRule r;
   if (upd.busy) {		//Again: looking up the name took time. Nothing sleeps from here on
@@ -211,28 +221,21 @@ Bool SshcRuleAdd(CSshC *s,U8 *ip)
   st=MStrPrint("allow tcp %s %d %s",ip,s->port,s->rule);
   i=FwParseLine(st,&r);
   Free(st);
-  if (!i || fw.rule_num>=FW_RULE_NUM) {
+  n=SshcRuleFind(SSHC_RULE_OLD);	//The place of an ended one. Otherwise the end
+  if (n<0) n=fw.rule_num;
+  if (!i || n>=FW_RULE_NUM) {
     SshcFail(s,"The firewall has no room for another rule.");
     return FALSE;
   }
   s->ruled=TRUE;		//First: then it is taken away, whatever happens
-  MemCpy(&fw_rules[fw.rule_num],&r,sizeof(CFwRule));
-  fw.rule_num++;
+  MemCpy(&fw_rules[n],&r,sizeof(CFwRule));
+  if (n==fw.rule_num) fw.rule_num++;
   return TRUE;
-}
-
-I64 SshcRuleFind(U8 *why)
-{
-  I64 i;
-  for (i=0;i<fw.rule_num;i++)
-    if (!StrCmp(fw_rules[i].why,why))
-      return i;
-  return -1;
 }
 
 U0 SshcRuleDel(CSshC *s)
 {//Others remember the places of their rules (Update.HC), so none may move. A rule in the middle
-//becomes one that fits nothing, and goes when it is the last.
+//becomes one that fits nothing, and goes when it is the last, or is used again.
   CFwRule *r;
   I64 i;
   if (!s->ruled) return;
@@ -242,7 +245,7 @@ U0 SshcRuleDel(CSshC *s)
     MemSet(r,0,sizeof(CFwRule));
     r->proto=0xFF;		//No packet has this
     r->mask=0xFFFFFFFF;
-    StrCpy(r->why,"SSH out, ended");
+    StrCpy(r->why,SSHC_RULE_OLD);
   }
   while (fw.rule_num && fw_rules[fw.rule_num-1].proto==0xFF)
     fw.rule_num--;
