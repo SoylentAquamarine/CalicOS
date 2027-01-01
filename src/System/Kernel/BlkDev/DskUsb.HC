@@ -1113,6 +1113,7 @@ Bool UsbStorInit(CUsbDev *d)
 {
   U8 cdb[16];
   I64 i;
+  Bool empty=FALSE;
 //UsbStorTake asks again later: some disks need seconds to start. Not when it gave no answer at all,
 //because each of those waits takes seconds, and not when the answer was clear.
   d->init_n++;
@@ -1134,14 +1135,15 @@ Bool UsbStorInit(CUsbDev *d)
     MemSet(cdb,0,16); //TEST UNIT READY
     if (UsbScsi(d,cdb,6,0,FALSE)) break;
     cdb[0]=3; cdb[4]=18; //REQUEST SENSE
-    UsbScsi(d,cdb,6,18,TRUE);
+    empty=FALSE;
+    if (UsbScsi(d,cdb,6,18,TRUE) && d->buf[2]&15==2 && d->buf[12]==0x3A) empty=TRUE;
     UsbRest(100);
   }
   MemSet(cdb,0,16);
   cdb[0]=0x25; //READ CAPACITY(10)
   if ((!UsbScsi(d,cdb,10,8,TRUE) || d->left) && (!UsbScsi(d,cdb,10,8,TRUE) || d->left)) {
     UsbLog("USB disk: no capacity\n");
-    if (d->timeouts) d->init_n=USB_INIT_MAX;
+    if (d->timeouts || empty) d->init_n=USB_INIT_MAX;	//empty: a card reader without a card
     return FALSE;
   }
   d->blks=UsbBE32(d->buf)+1;
@@ -1748,16 +1750,29 @@ Bool UsbIsBoot()
   return res;
 }
 
+Bool UsbStorReady(CUsbDev *d)
+{//At start-up, when there is no later: ask until it is ready, USB_INIT_MAX times in all, 0.8 s each.
+  while (!d->stor_ok && d->init_n<USB_INIT_MAX)
+    UsbStorInit(d);
+  return d->stor_ok;
+}
+
 I64 UsbMountBoot()
 {/*Mount the stick we started from as C and D. With one USB disk that is easy. With more, each
 is mounted in turn until UsbIsBoot says yes: another disk's system files would be of another
 version than this kernel, which ends in crashes that make no sense (HP, 30 Dec 2026).
 If none fits, the first disk is used, as before.*/
-  CUsbDev *first=usb_stor,*d;
+  CUsbDev *first,*d;
   CDrv *dv=&blkdev.drvs['C'-'A'];
   CDirEntry de;
   Bool system=FALSE;
-  I64 i,n=0,res=UsbMountStor('C');
+  I64 i,n=0,res;
+  for (i=0;i<usb_dev_cnt && !usb_stor;i++) {//None was ready at once
+    d=&usb_dev[i];
+    if (d->kind==USBK_STOR && !d->gone && UsbStorReady(d)) usb_stor=d;
+  }
+  first=usb_stor;
+  res=UsbMountStor('C');
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
     if (d->kind==USBK_STOR && !d->gone && d!=first)
@@ -1781,7 +1796,7 @@ If none fits, the first disk is used, as before.*/
     return res;
   for (i=0;i<usb_dev_cnt;i++) {
     d=&usb_dev[i];
-    if (d->kind==USBK_STOR && !d->gone && d!=first && (d->buf || UsbStorInit(d))) {
+    if (d->kind==USBK_STOR && !d->gone && d!=first && UsbStorReady(d)) {
       UsbLog("USB: not the disk we started from, trying another\n");
       UsbUnmount;
       usb_stor=d;
