@@ -3,27 +3,76 @@
 Branch `claude/riscv`, worktree `~/Projects/cl-riscv`. The plan is [PLAN.md](PLAN.md). Newest entry first.
 Another session can go on from "Next" below.
 
-## Now (1 Jan 2027, 10:40)
+## Now (1 Jan 2027, 12:45)
 
-- **Done:** the plan (PLAN.md), the code generator's design (BACKEND.md), the assembler in the compiler
-  (`Compiler/RiscV.HC`), a hello image, the first layer of the code generator (`Compiler/RiscVGen.HC`, not in the
-  compiler yet), and the tests (`tools/tests/test_riscv.py` on Linux, `tools/tests/riscv_vm.py` in CalicOS)
-- **x86-64:** code compared and the same (step 4, on `main` at ecce84b). A full two-stage build of this branch
-  (83560a6) passed and started its desktop. `main` was merged after that (step 5); **the comparison and the full
-  build haven't been repeated on the merged tree.** The merge changed no file of this branch but the changelog
-- **Not tested:** anything in QEMU for RISC-V (not installed) or on a real RISC-V processor
+- **Done:** the plan (PLAN.md), the design (BACKEND.md), the assembler in the compiler (`Compiler/RiscV.HC`), a hello
+  image, and **the code generator: `RvFun` makes whole functions** (`Compiler/RiscVGen.HC` and `RiscVFun.HC`; neither
+  is in the compiler yet, and no shared compiler file calls them)
+- **Seen working** (in CalicOS on x86-64, which compiles for RISC-V; the result run in the small machine
+  `tools/riscv/rvsim.py`): the ARM64 port's language test prints the same 415 lines as on x86-64; 43 of 43 rules
+  with known results are right (step 7)
+- **x86-64:** no shared compiler file changed since step 4. The comparison and the full build haven't been
+  repeated on the tree with `main` merged (step 5)
+- **Not tested:** anything in QEMU for RISC-V (not installed) or on a real RISC-V processor. The small machine is
+  my own program: it and the code generator could share a wrong idea of an instruction. LLVM's assembler checks
+  the numbers of the instructions, not what they do
 - **Needs Steve:** `sudo pacman -S qemu-system-riscv qemu-system-riscv-firmware`; then
-  `~/bin/vmslot run python3 -B tools/tests/riscv_vm.py IMAGE` runs the hello image there by itself
+  `~/bin/vmslot run python3 -B tools/tests/riscv_vm.py IMAGE` runs the hello image there by itself. (The images
+  of the language test are not started in QEMU by the test yet: next step 1)
 - **Next:**
-  1. With QEMU: the hello must print its two lines and switch off. If not, that comes first
-  2. `RvFun` after BACKEND.md on top of `RiscVGen.HC`: the expression stack (`A64Home`, `A64Push`, `A64Reg`),
-     then `A64One`'s cases in the order of the language test. F64, locked steps and `switch` last
-  3. The hooks in shared compiler files (BACKEND.md, last table), each inside `if (cc->flags&CCF_RISCV)`; then
-     the x86-64 comparison again with `tools/tests/codegen` (`bash` in front of the scripts; take a new base from
-     the merged `main` for both sides; the four places in step 4 are always listed)
-  4. The language test (`LangTest.HC` of the ARM64 branch) must move to a shared place first: ask the main session
+  1. With QEMU: the hello, then `LangRv.IMG` and `RuleRv.IMG` there (add them to `riscv_qemu()` in the test).
+     If QEMU disagrees with the small machine, that comes first
+  2. When the repairs of `OptPass012`, `OptPass3`, `OptPass4`, `BackB`, `BackC` (job `claude/ccfix3`) are in
+     `main`: merge, then the hooks in shared compiler files (BACKEND.md, last table), each inside
+     `if (cc->flags&CCF_RISCV)`. `RiscVGen.HC` and `RiscVFun.HC` go into `Compiler.PRJ`, `RvCompile` moves from
+     the test driver into the compiler, `tools/tests/riscv/RvDrive.HC` is deleted. Then the x86-64 comparison
+     with `tools/tests/codegen` (`bash` in front of the scripts; a new base from the merged `main` for both
+     sides; the four places in step 4 are always listed). The five "fe" rules of step 7 must be right then
+  3. What `RvFun` doesn't know yet: `lock` on 1 and 2 bytes, `Fs->member` in one step (`IC_MOV_FS`), `Gs`,
+     `try`/`catch` (`IC_GET_LABEL`), the power operator, interrupt functions, `asm` with RISC-V instructions
+     inside a Calico C file (`RvAsm` is there, the hook isn't), ports (`InU8`: none on RISC-V)
+  4. Milestone 3 of PLAN.md: traps and the timer through SBI, then memory (Sv39)
+  5. Join with the ARM64 port: `Rv.HH` and `A64.HH` share their first half, `LangTest.HC` is the same file twice
 
 ## Log
+
+**1 Jan 2027, step 7 (11:00 to 12:45). `RvFun`: whole functions, and the first proof.**
+- `src/System/Compiler/RiscVFun.HC` (about 1,000 lines), after `A64Fun` of the ARM64 port and BACKEND.md:
+  arithmetic, F64, comparisons and chains, assignments, `++` and `+=`, bit functions, the built-in functions,
+  calls (also through a pointer, with many arguments, with `...`), `switch` with `start:`/`end:`, the frame. The
+  section "As built" in BACKEND.md says where it differs from the design and from ARM64
+- **No shared compiler file is touched.** Until the parser has its switch, `tools/tests/riscv/RvDrive.HC` stands
+  in for it in the tests: it reads a project one statement at a time and hands each function to `RvFun`. It
+  reaches the compiler's own functions (`PrsType`, `PrsStmt`, `OptPass012`, ...) through `extern` lines
+- New for a RISC-V program: `src/System/Arch/RiscV/Rv.HH` (types, built-in functions, instructions as words),
+  `Boot.HC` (the boot header, stack 8 MB above the image, F64 registers switched on), `Virt.HC` (serial port,
+  power off through SBI)
+- The small machine learned the F64 and atomic instructions the generator uses. It stops if a program uses F64
+  with the F64 registers switched off, as hardware would
+- **Tests on Linux** (`python3 -B -m unittest tools.tests.test_riscv`, 12 tests, all pass): new are every
+  instruction written as a number in `RiscVFun.HC`, `Rv.HH` and `Boot.HC` against LLVM's assembler (and the second
+  assembler where it knows the instruction); the IC_ numbers in `Rv.HH` against `CompilerA.HH`; the small
+  machine's new instructions on a program with known results
+- **Run 1 in CalicOS:** the corrected test of step 6 passed (pieces: all 11 registers and `sp` as expected;
+  expression stack: the local holds 42 and 0). The new part failed, and the driver's own check said why: "54
+  functions, 4 of them for RISC-V". The compiler's `PrsStmt` goes on from one declaration to the next by itself,
+  so most functions went to the x86-64 passes. The driver now handles each kind of statement itself. The test
+  script also printed "all passed" in spite of the failed checks: corrected
+- **Run 2 in CalicOS** (image `calicos-83560a6`, the driver and `RvFun` compiled there from this tree):
+  - **The language test of the ARM64 port** (`tools/tests/riscv/LangTest.HC`, copied without a change from
+    `arm64/start` at 5730d00; the file says so): compiled for RISC-V, run in the small machine (836,356
+    instructions), it printed **the same 415 lines as the same source on x86-64**
+  - **The rules** (`tools/tests/riscv/RuleRv.HC`): cases of the reading review of the x86-64 compiler, where x86-64
+    was wrong, so the right results are written in the test. **43 of 43 right**: one bit outside a small
+    variable, bit tests on small and signed values, shift by 0, `%` of a negative number, the upper half of a
+    64-bit variable, `h=(*p+=x)` with F64, `f++`, the whole value as the result of an assignment
+  - **5 more rules depend on `OptPass012`, which both processors share, and all 5 are wrong**, exactly as the
+    review found on x86-64: `x%=8` of -5 gives 3, `a=i*1.0` gives the bits of 5.0, `x<<32<<32` gives `x`,
+    `x>>40>>40` gives `x>>16`. The test lists them and doesn't count them. They must turn right by themselves
+    when the repair of `OptPass012` is merged
+  - The 6,610 assignment tests of the x86-64 compiler (`tools/tests/codegen/assign.py`, Calico C 0.14) in a frame
+    for RISC-V didn't compile: the frame lacked `AgSave`. Added; run 3 tries again
+- The test has a break-on-purpose mode (`riscv_vm.py IMAGE break`). **Not run yet**
 
 **1 Jan 2027, step 6 (10:51). The expression stack.**
 - `RiscVGen.HC` got `CRvGen`, `RvHome`, `RvPush`, `RvValReg`, `RvValZ`, `RvValAddr`, `RvValRes`, `RvDrop`: the
