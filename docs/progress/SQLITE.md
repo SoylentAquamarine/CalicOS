@@ -14,13 +14,19 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 
 ## Log
 
+**1 Jan, morning. Two reviews of the held-back writes, and today's `main` merged in** (branch `claude/sqlite2`, not merged into `main`). In QEMU only.
+- *Codex found four faults,* all real, all repaired with tests: a last write that failed at the close was lost; a database named like a journal lost its order; a lock was given before a failed write was done; a size was read in the middle of a change
+- *The third repair made a worse one:* after a transaction that filled the disk, the database couldn't be used at all. The full-disk test found it. Repaired, and that test passes again (698 checks)
+- *The kernel's new flush rules fit:* SQLite's files only use the kind of write that is flushed at once. Read, not tested with a disk that fails a flush
+- *The test with several tasks* failed twice: another task waited up to 22 seconds. In the slowest case one disk command took nearly all of it, on a busy PC. Same open question as below: should the disk driver give the processor away?
+
 **31 Dec, evening. Four open points worked on (branch `claude/sqlite2`, not merged).** In QEMU only.
 - *A value of 100 MB works:* written, read, changed, copied and compared twice, in memory and on a disk. The earlier failure was the system's memory code, repaired since
 - *Large changes are 15 to 25 times faster:* an `UPDATE` of a third of 200,000 rows 5.7 → 0.4 s, a `DELETE` 5.8 → 0.25 s, `VACUUM` 5.3 → 0.23 s, inserts 1.9 → 0.57 s. Nine tenths of the time went into writing each small piece and flushing the disk after it. Small writes now go out together. No flush, lock or check was left out, and the order on the disk is the same
 - *Sorting 10% faster:* memory is moved and compared 8 bytes at a time
 - *The wait of 0.6 seconds:* not SQLite. The disk driver lets nothing else run while it waits for the disk, and the PC's disk was busy (up to 1.0 s seen). With the disk in memory it is gone. To be decided: should the driver give the processor away while it waits?
 - *Mistakes on the way:* an error in one database first stopped another one's work; a full disk showed it. A size of the file inside a transaction is now older on the disk than in SQLite, and one test had to learn that
-- *Tests:* on the full build: the shell, SQL, planner, tasks and file layer, and 3,058 stops (0 wrong). Still open on the full build: the long run of 4,334 stops with held writes lost (the short run of 288 passed), killed virtual machines, failed calls and memory in full length, 100 MB once more
+- *Tests* on a full build of that night: all 4,334 stops with held writes lost (0 wrong), 16 + 10 killed virtual machines, failed calls and memory in full length, 100 MB, the shell with the PC's disk flushes ignored. Two failed: see 1 January
 - *Not tested:* a real computer, USB, a real power cut
 
 **31 Dec, 11:45. Checked by the main session and merged.** Several windows on one database, 500 random statements with other numbers than the agent's, and the shell's 189 checks passed. A deliberate mistake was noticed. The build with everything together passed the 25 start-up checks, the compiler, ring 3 and command line tests. The shell test failed 6 checks once, when other virtual machines kept the PC busy: it types with fixed waits. Alone it passed, twice.
