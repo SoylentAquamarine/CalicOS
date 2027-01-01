@@ -393,9 +393,12 @@ I64 SqOsResize(CSqNode *n,U8 *buf,I64 amt,I64 pos)
 //    synchronous=OFF (SQLITE_FCNTL_SYNC): other programs see the file as it is, and an error
 //    comes while the journal is still there. If that write fails the lock goes down all the same
 //    (an owner that is gone could never give it back), but nobody gets a new one before it is done.
+//    Except when a hot journal is there: then a lock is given, as the rollback needs one. It cuts
+//    off what had no room, and that is the only way out when the disk is full.
 //  - What can't be written stays held back and is tried again, and the call that wanted it gone
 //    fails (not when that call was for another database). Until then reads give it from memory,
-//    also after the last handle is closed or its task was killed.
+//    also after the last handle is closed or its task was killed. Not a journal's: it was never
+//    synced, so no change of the database counts on it, and it would stand in the rollback's way.
 
 I64 SqOsFlush(CSqNode *n)
 {//Write out what a file holds back.
@@ -943,7 +946,7 @@ I64 SqOsRelease(CSqNode *n,I64 flags)
       rc=SqOsFlush(n);
     catch
       rc=SqOsErr(SQLITE_IOERR_CLOSE);
-  if (rc!=SQLITE_OK && n->hold_len && !n->temp) {
+  if (rc!=SQLITE_OK && n->hold_len && !n->temp && n->base_len==StrLen(n->full)) {
     n->kept=TRUE;
     return rc;
   }
@@ -1112,6 +1115,35 @@ I64 SqOsUnlockIt(CSqFile *p,I64 level)
   return SQLITE_OK;
 }
 
+Bool SqOsHot(CSqNode *n)
+{//Is there a journal for this database that SQLite will roll back? Its first byte isn't 0.
+  CDirEntry de;
+  CSqNode *j;
+  U8 *s=MStrPrint("%s-journal",n->full),*full,*buf=NULL;
+  Bool res=FALSE;
+  try {
+    full=SqOsCase(s);
+    Free(s);
+    s=full;
+    j=SqOsFindNode(s);
+    buf=CAlloc(BLK_SIZE);
+    if (j) {
+      SqOsReadAt(j,buf,1,0);
+      res=ToBool(*buf);
+    } else if (!n->ro && FileFind(s,&de,FUF_JUST_FILES)) {
+      Free(de.full_name);
+      if (de.size>0 && BlkRead(n->dv,buf,Clus2Blk(n->dv,de.clus),1))
+	res=ToBool(*buf);
+    }
+  } catch {
+    SqOsErr(0);
+    res=FALSE;
+  }
+  Free(buf);
+  Free(s);
+  return res;
+}
+
 I32 SqOsLock(Csqlite3_file *f,I32 want)
 {
   CSqFile *p=f(CSqFile *);
@@ -1120,8 +1152,11 @@ I32 SqOsLock(Csqlite3_file *f,I32 want)
   SqOsEnter;
   try {
     SqOsReap;			//an ended task's locks
-    if (p->lock==SQLITE_LOCK_NONE && !n->reserved && !n->pending && !n->exclusive)
+    if (p->lock==SQLITE_LOCK_NONE && !n->reserved && !n->pending && !n->exclusive) {
       rc=SqOsFlushDb(n->full,n->base_len,NULL,SQLITE_IOERR_LOCK);	//left by a writer whose unlock failed
+      if (rc!=SQLITE_OK && SqOsHot(n))	//its journal undoes it, and needs the lock for that
+	rc=SQLITE_OK;
+    }
     if (rc==SQLITE_OK)
       rc=SqOsLockIt(p,want);
   } catch

@@ -865,6 +865,17 @@ The image file keeps its size. The first use compiles `Sqlite.BIN.Z` (457 KB) in
 
 **Speed** next to this PC's SQLite: step 16. Cost of yielding: "Long statements".
 
+**After two reviews (1 January 2027).** Codex found four faults in the held-back writes, all real, each with a test that failed before its repair (`os_layer.py --faults 9` to `12`):
+
+1. A last write that failed at the close, or after its task was killed, was lost. A database's is now kept and tried again.
+2. A database called `x-journal` lost its order with its own journal after a disk error.
+3. After an unlock whose write failed, another connection got the lock at once. Now nobody gets it before the write is done.
+4. `xFileSize` could see a size in the middle of another task's change.
+
+The third repair brought a worse fault, which `full.py full` showed: when a transaction filled the disk, the database couldn't be opened for anything, `SQLITE_FULL` each time. What was held back had no room, and the rollback that would have removed it got no lock. Now a hot journal is an exception: the lock is given, and the rollback cuts off what didn't fit. For the same reason a journal's own failed write isn't kept any longer. Nothing was synced, so no change of the database counts on it.
+
+**The kernel's new flush rules fit** (read, `DskBlk.HC`): the file layer writes with `BlkWrite` only, which flushes before and after. What may wait (`BlkWriteLater`) is the FAT. A file's new chain goes to the disk with the next `BlkWrite`, which is its data; what can still be waiting after `xSync` is freed clusters, and a power cut then loses room, no data. When a disk fails at a flush, `BlkWrite` throws from then on: the database can be read, and each change gives an I/O error.
+
 **Known limits,** besides those under "Long statements": no protection from a power cut (FAT has no journal; USB and old IDE disks can't be flushed); large writes slower than on Linux (much faster since the evening: "Writes held back"); a statement nested very deeply is refused; `fsck.fat` may remark on clusters after a killed machine.
 
 **Not tested:** a real machine, USB, NVMe under load; a real power cut; a second core; WAL (not there); Ctrl-Alt-C from a real keyboard in a program that is not the shell (set as the scheduler sets it instead); `sqlite3_busy_timeout` with a second task; user callbacks that run long or lock Ctrl-Alt-C themselves; more than three tasks; `damage.py`, `full.py` without `--quick` on the final tree.
