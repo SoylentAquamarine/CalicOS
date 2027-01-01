@@ -850,7 +850,7 @@ args.
 	    break;
 	  case IC_MOD_EQU:
 	    if (tmpi2->ic_code==IC_IMM_I64 && tmpc->raw_type!=RT_F64 &&
-		  tmpc2->raw_type!=RT_F64 &&
+		  tmpc2->raw_type!=RT_F64 && (tmpc->raw_type&RTF_UNSIGNED) &&
 		  (i=tmpi2->ic_data) && Bsf(i)==Bsr(i)) {
 	      tmpi2->ic_data=i-1;
 	      tmpi->ic_code=IC_AND_EQU;

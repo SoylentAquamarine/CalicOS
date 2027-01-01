@@ -11,6 +11,9 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
 - **`if (c.a&0x100)`** with a small variable tested the byte behind it, and `if (x&0x100000000)` with a U32 tested bit 0. Now the
   variable counts as extended to 64 bits, as everywhere: such a bit is 0, or the sign of a signed variable.
 - **`a+(b<<0)`**, which a `#define SHIFT 0` can make, gave `a+b*8` when both were in registers.
+- **`x%=8`** and every other power of two gave a mask for a negative signed `x`: 3 for -5. Now it is -5, as `x%8` and `x%=7` always
+  were. **Check your programs:** who counts on a position that wraps below 0 writes `x&=7`. For unsigned variables and values of 0
+  and up nothing changes. A signed `x` that can't be negative is faster with `x&=7`.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 
