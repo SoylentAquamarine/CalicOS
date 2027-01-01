@@ -106,6 +106,11 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Why it restarted:* our test worker restarts a computer when the system faults during a job. It lost the note of the fault, and will keep it in future
 - *Until it is repaired:* no random test jobs on our computers. Details follow with the repair
 
+**112. One passing error at the start switches off the flush command of a USB disk.** Medium. Older than build 9.
+- *Seen:* 1 January, in QEMU, in the test for disk errors. CalicOS asks a USB disk once whether it can write out its cache. Any error there counts as "no" until the next start
+- *So:* what was saved can still be in the stick's cache when it is pulled out. Only the log says it
+- *Plan:* ask again after a passing error. Right after the repair of 110
+
 **90. Eleven old folders on the HP and the MacBook have a wrong entry for the folder above.** Low.
 - *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged. 1 January: the MacBook has the same eleven. A repair for them is written (branch claude/dotdot), not tested yet. Until then the hardware test's storage part says "fail" on both
 
