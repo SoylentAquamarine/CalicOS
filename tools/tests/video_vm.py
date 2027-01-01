@@ -12,6 +12,7 @@ new     tools/hp/newdraw.py: this checkout's drawing beside that of the image, a
         ScrnWc in the same session, in an order in which each was loaded before
 start   write combining as part of the start: on, switched off, after starts that brought no desktop, with 1 and 4
         cores. And the clock: it must never go back, with the old timer in place of the HPET
+clock   only the clock, longer
 edid    the same with made-up monitors (MockFw.HC) and the loader of this checkout, also one for a slow screen
 trial   a size on trial: kept after a yes, gone after 20 seconds without an answer and after a power cut
 page    the Display page, with the slider on the size that is twice as large: a picture to look at
@@ -173,6 +174,9 @@ START = {
     "no-desktop": ("try KEY", 0, "wait KEY", 1),
     "second-try": ("wait KEY", 1, "ok KEY", 1),
     "twice-no-desktop": ("last KEY", 0, "off", 1),
+    # Starts that really end before the desktop, by a reset: after one, and after three
+    "dies-once": (1, 0, "wait KEY", 2),
+    "dies-3-times": (3, 0, "off", 2),
 }
 CLOCK = """I64 ClockBack(I64 n)
 {
@@ -189,24 +193,57 @@ CLOCK = """I64 ClockBack(I64 n)
 """
 
 
+DIE = """#include "::/HomeSys"
+U0 DieNow()
+{
+  I64 i;
+  U8 buf[64];
+  for (i=0;i<8;i++) {
+    StrPrint(buf,"::/Home/DIE%d.TXT",i);
+    if (FileFind(buf)) {
+      Del(buf);
+      Sleep(2000);
+      RebootNow;
+    }
+  }
+}
+DieNow;
+"""
+
+
+def clock(image, sizes, src):
+    g = guest(image, "640x480", src, [("Home/Clock.HC", CLOCK.encode())], args=("-smp", "4"), name="clock")
+    try:
+        g.do('ExeFile("C:/Home/Clock.HC");')
+        said = plain(g.do('cnts.HPET_freq=0;"back %d of 2000000;",ClockBack(2000000);', 200)).strip()
+        print(said, flush=True)
+        return int("back 0 of" not in said)
+    finally:
+        g.stop()
+
+
 def start(image, names, src):
     bad, key = 0, "?"
     for name in names:
         before, on, after, cores = START[name]
         files = [("Home/Clock.HC", CLOCK.encode())]
-        if before:
+        if isinstance(before, int):
+            files += [(f"Home/DIE{n}.TXT", b"x") for n in range(before)]
+            files.append(("Home/HomeSys.HC", DIE.encode()))
+        elif before:
             files.append(("etc/ScrnWc.TXT", before.replace("KEY", key).encode() + b"\n"))
         g = guest(image, "640x480", src, files, args=("-smp", str(cores)), name="start-" + name)
         try:
             g.do("Sleep(5000);")
             said = plain(g.do('"wc %d pat %X pages %d key %s: %s;",efi_wc,FwPatGet,FwUses,fw_key,fw_why;'))
             got = re.search(r"wc (\d) pat (\w+) pages (\d+) key (\S+): (.*?);", said)
+            left = [n for n in range(8) if g.get(f"Home/DIE{n}.TXT")]
             key = got[4]
             file = g.get("etc/ScrnWc.TXT").decode("latin-1").strip()
             g.do('ExeFile("C:/Home/Clock.HC");')
             clock = plain(g.do('"hpet %d;",cnts.HPET_freq;cnts.HPET_freq=0;"back %d;",ClockBack(300000);', 100)).strip()
             fine = int(got[1]) == on and (int(got[3]) > 0) == bool(on) and ("40100070406" in got[2]) == bool(on)
-            fine = fine and file == after.replace("KEY", key) and "back 0;" in clock
+            fine = fine and file == after.replace("KEY", key) and "back 0;" in clock and not left
             print("ok  " if fine else "FAIL", f"{name}: {got[0]} file '{file}'; clock {clock}", flush=True)
             bad += not fine
             g.shot("desktop")
@@ -411,7 +448,7 @@ def page(image, sizes, src):
 def main():
     words = [a for a in sys.argv[1:] if a != "--src"]
     image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or tuple({"own": OWN, "start": START, "edid": EDID, "trial": TRIAL}.get(words[1], SIZES))
-    bad = {"time": times, "same": same, "pick": pick, "own": own, "wc": wc, "new": new, "start": start, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
+    bad = {"time": times, "same": same, "pick": pick, "own": own, "wc": wc, "new": new, "start": start, "clock": clock, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
     print(f"{bad} failed" if bad else "all passed")
     return int(bool(bad))
 
