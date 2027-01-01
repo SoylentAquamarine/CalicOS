@@ -25,6 +25,51 @@
 
 ## Log
 
+**1 Jan, 08:01. The ThinkStation's disk was swamped since 01:12, and nearly full.**
+- *Seen:* tests failed for no reason in CalicOS: the shell test three times, three parts of the SSH client's. In the pictures the whole virtual machine stood still for more than a minute
+- *Cause:* an ffmpeg of another session (Steve's films) wrote one file without an end, 1.3 TB at 40 MB/s. The disk is a mechanical one, so everybody else waited 50 to 70% of the time. That virtual machines stand still because of it is *probable*, not proven
+- *Settled:* that session stopped it itself at 08:00, 1.5 TB are free again. 93 GB were left
+- *Own mistake:* I had seen that ffmpeg at 06:27 in the list of processes and didn't ask what it does. Slow builds (12 minutes instead of 5) were a sign too
+- *Test improved:* `shell_vm.py` waits until each question and the list of suggestions are on the screen, and no longer for a fixed time
+- *Consequence:* failures between 01:12 and 08:00 that nobody could explain are worth one more run
+
+**1 Jan, 07:45. In main: a file can be saved beside one with a longer name that begins alike (known problem 97).**
+- *Found* by the ring 3 tests: a program didn't start after another one had been ended while it compiled. The cause was in our FAT code, since 29 December, on both computers
+- *Repaired:* the short name of a long one always has a number. Works on disks that have the old names too
+- *Tests:* new part `short` of `storage_vm.py`: the system before fails 17 checks, now all pass, and Linux reads the same files. Seven more parts of the storage test, 25 of 25 start-up checks, Recycle Bin, old disks, updating and switching systems. Codex's review found no fault in the change
+- *Not tried:* a stick written by this system and read by Windows
+- *Next:* the SSH client's repairs (22 findings), whose last two tests are running
+
+**1 Jan, 06:50. In main: known problem 96, a small variable compared with a constant that doesn't fit into it.**
+- *Repaired:* `if (b<256)` with a one-byte `b` in memory was false. Now the variable is extended first
+- *Tests:* 2434 new ones and the 7349 from before pass. In the whole system only `DocRecalc` and `DocRecalcXY` change; the kernel is the same byte for byte but for its compile time. Full build, 11 usual test programs, 25 of 25 start-up checks
+- *Not built yet:* this together with the log's repairs of 06:33. They share no source file. The next full build has both
+- *Going on:* disk flushes, pulled-out USB sticks, ring 3, SSH client (final tests), graceful shutdown. SQLite and RISC-V are paused
+
+**1 Jan, 06:33. In main: the repairs of both reviews of the logging.**
+- *Repaired:* 17 of the 18 findings. The serious ones: a crash's own line could be refused although its record was then cleared, one blocked file stopped all others, and "stopped" was written although the last save had failed
+- *New:* `Start.TXT` can say "incomplete": the computer was stopped, but something didn't get to the disk. The next start tells it
+- *Left:* number 10 of the second review. The limit on lines per second gives a little too much back after a wait of more than a second
+- *Tests:* a full build together with the new compiler. Six parts of `log_vm`, 25 of 25 start-up checks, shell, ring 3, memory, storage. Not tried: a real disk whose save fails, two processors crashing at once
+- *Problem 96 (compiler):* 2434 tests pass. Only two functions of the system change, both for showing documents; the kernel is the same byte for byte. Its usual tests are running
+- *Waiting for this merge:* graceful shutdown and disk flushes, which change the same file
+
+**1 Jan, 05:50. In main: the compiler's repair for the result of an assignment (known problem 95).**
+- *What was wrong:* eight faults in one corner, all from TempleOS. Wrong values in `a=b=0`, bytes overwritten behind a small variable, the wrong element in `i=k+p[i]`, a crash with a large constant
+- *How it was found:* one by the program session, the others by my tests and by Codex reading the repair three times. My first version was wrong, see 04:20
+- *Tests:* 7349 checks; a full build; 19 test programs, 25 of 25 start-up checks. The loader's test needs more than its 15 minutes when four machines run, so it ran in two parts
+- *In the system:* the machine code of about 40 functions changed, nearly all got shorter. Each of them uses the result of an assignment
+- *Not done:* on the computers. That comes with build 9
+- *Next:* known problem 96, a constant that doesn't fit. Written, its tests come next
+
+**1 Jan, 04:20. The compiler repair was not right yet. It is corrected, and a second old fault is known (96).**
+- *My mistake:* the first repair handed on only what fitted into the variable. `a=(b*=3)` with `b` at 200 gave 88 and not 600, and the guide to the language says the whole value counts. My 5719 tests used only numbers that fit. Codex saw it while reading
+- *Now:* the whole value, wherever the variable is. 6837 checks pass; the compiler before fails 2048 of them. Also repaired: `i=k+p[i]` read the wrong element when `i` was in a register
+- *New, known problem 96:* `if (b<256)` with a one-byte `b` in memory is answered wrongly. Old too. It gets its own branch, because old programs may count on it
+- *Doing:* full build, comparison of the machine code, a second look by Codex. Then the usual tests and the merge
+- *From 02:45 to 04:00 nearly everything stood still:* eight side jobs together used up the allowance of five hours. Since then four run at a time: disk flushes, USB removal, logging, ring 3. Shutdown, the SSH client, SQLite and RISC-V wait, with their work saved
+- *Ring 3's second review is read:* 12 findings, seven to repair before the merge
+
 **1 Jan, 02:43. The compiler repair (known problem 95) passes its tests on branch `claude/assign`; not merged yet.**
 - *Three faults, not one:* wrong width, whole numbers mixed with F64, and a result marked as unused (`a=(*p|=1)`)
 - *Tests:* 5719 checks; 1854 fail with the compiler before, none after. Built with itself three times, the second and third are the same

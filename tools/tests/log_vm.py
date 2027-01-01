@@ -11,7 +11,7 @@ part that never stops, the sizes, a clean stop and a crash. cut: the power goes 
 slots: systems A and B have one folder System/Logs, and the updater leaves it alone.
 crash, crash_uefi: five kinds of crash, a reset after each, then a power cut. programs: a program in ring 3
 that cheats and floods. moved: the messages of the compiler, exceptions, SSH and the firewall are in the right
-file only, and LogReport has no addresses.
+file only, and LogReport has no addresses. faults: what a review found (1 January 2027). late: the disk can't be written yet when the log begins.
 Without names: all tests, one after another, about 2 minutes each.
 """
 import re
@@ -1219,8 +1219,737 @@ def moved(image):
     return bad
 
 
+# Faults that a review found. Each part puts the kernel in the state of the fault and looks what it does
+FAULTS = r"""
+U8 *fa_out=CAlloc(0x8000);
+Bool fa_go=TRUE;
+I64 fa_n=0;
+class CFaRing	//CLogRing of Kernel/Log.HC
+{
+  U8	*buf;
+  I64	size,head,tail;
+};
+U0 FaSay(Bool ok,U8 *fmt,...)
+{
+  U8 *s=StrPrintJoin(NULL,fmt,argc,argv);
+  if (ok) CatPrint(fa_out,"ok   %s\n",s);
+  else CatPrint(fa_out,"FAIL %s\n",s);
+  Free(s);
+}
+U0 FaCrash(I64 num=13)
+{//A crash record, without a crash. A number of its own shows in the files which one it was
+  U0 (*crash)(I64 num);
+  I64 *us=LwExport("log_crash_us");
+  crash=LwExport("LogCrash");
+  *us=0;
+  (*crash)(num);
+}
+CLogCrash *FaRec()
+{
+  CLogCrash **h=LwExport("log_crash_at");
+  return *h;
+}
+U0 FaHammer(I64)
+{//Another processor writes lines without end: line n has the letter and the length that belong to n
+  Bool (*lock2)();
+  U0 (*keep)(I64 part,I64 level,I64 us,U8 *task,U8 *text,I64 len);
+  I64 *lk=LwExport("log_lock"),n=0,len;
+  U8 text[LOG_TEXT+8],task[TASK_NAME_LEN];
+  lock2=LwExport("LogLock");
+  keep=LwExport("LogKeep");
+  MemSet(task,0,TASK_NAME_LEN);
+  StrCpy(task,"Hammer");
+  while (fa_go) {
+    len=40+n%300;
+    MemSet(text,'A'+n%26,len);
+    text[len]=0;
+    PUSHFD
+    CLI
+    if ((*lock2)()) {
+      (*keep)(LP_PROGRAM,LL_DETAIL,n,task,text,len);
+      LBtr(lk,0);
+    }
+    POPFD
+    for (len=0;len<100;len++) PAUSE	//Others want the lock too
+    n++;
+  }
+  fa_n=n;
+}
+U0 FaTorn()
+{
+  CLogCrash *h=FaRec;
+  CLogRec *(*room)(CFaRing *r,I64 size);
+  CLogRec *rec;
+  CFaRing *rings=LwExport("log_rings");
+  I64 i,k,n,at,torn=0,seen=0,none=0;
+  Bool bad;
+//A processor that stopped in the middle of a line: number and length are there, the text isn't
+  room=LwExport("LogRoom");
+  LogPut(LP_SOUND,LL_DETAIL,"whole");
+  rec=(*room)(&rings[LOGR_NEW],offset(CLogRec.text)+32);
+  rec->part=LP_SOUND;
+  rec->level=LL_DETAIL;
+  rec->us=0;
+  rec->num=n=++log_num;
+  rec->len=20;
+  MemSet(rec->text,'#',32);
+  FaCrash;
+  bad=FALSE;
+  for (at=sizeof(CLogCrash);at<h->size;at+=rec->size) {
+    rec=h(U8 *)+at;
+    if (rec->num==n && *rec->text=='#') bad=TRUE;
+    if (!rec->size) break;
+  }
+  FaSay(!bad,"a half written line isn't in the crash record");
+//And for real, with another processor that never stops
+  Spawn(&FaHammer,NULL,"Hammer",1);
+  Sleep(200);
+  for (i=0;i<100;i++) {
+    FaCrash;
+    Sleep(5);
+    k=0;
+    for (at=sizeof(CLogCrash);at<h->size;at+=rec->size) {
+      rec=h(U8 *)+at;
+      if (rec->size<48 || rec->size>LOG_TEXT+80) {
+	torn++;
+	break;
+      }
+      if (rec->part==LP_PROGRAM && !StrCmp(rec->task,"Hammer")) {
+	k++;
+	n=rec->us;
+	bad=rec->len!=40+n%300 || rec->text[rec->len];
+	if (!bad)
+	  for (n=0;n<rec->len;n++)
+	    if (rec->text[n]!='A'+rec->us%26) bad=TRUE;
+	if (bad) torn++;
+      }
+    }
+    seen+=k;
+    if (!k) none++;
+  }
+  fa_go=FALSE;
+  Sleep(200);
+  FaSay(!torn && seen,"%d lines in 100 crash records while another processor wrote %d: %d torn, %d records without any",
+	seen,fa_n,torn,none);
+}
+I64 FaLook(CLogCrash *h)
+{//What the next start would say to this record. 1: good, 2: damaged
+  U0 (*look)(CLogCrash *h);
+  I64 (*sum)(CLogCrash *h);
+  I64 res;
+  look=LwExport("LogCrashLook1");
+  sum=LwExport("LogSum");
+  h->sum=(*sum)(h);
+  log_crash_found=0;
+  (*look)(h);
+  res=log_crash_found;
+  log_crash_found=0;
+  return res;
+}
+U0 FaDamaged()
+{//The sum is right each time, but one line in it isn't
+  CLogCrash *h=CAlloc(LOG_CRASH_SIZE),*good=FaRec;
+  CLogRec *rec=h+1;
+  I64 i;
+  U8 *what="nothing wrong\0a size of 0\0a size behind the end\0a text without an end\0a task without an end\0a part that isn't there\0a level that isn't there\0";
+  FaCrash;
+  for (i=0;i<7;i++) {
+    MemCpy(h,good,good->size);
+    switch (i) {
+      case 1: rec->size=0; break;
+      case 2: rec->size=h->size; break;
+      case 3: MemSet(rec->text,'x',rec->size-offset(CLogRec.text)); break;
+      case 4: MemSet(rec->task,'x',TASK_NAME_LEN); break;
+      case 5: rec->part=200; break;
+      case 6: rec->level=99; break;
+    }
+    FaSay(FaLook(h)==1+(i!=0),"a crash record with %z",i,what);
+  }
+}
+I64 FaProg(CR3Proc *p,I64 used)
+{
+  I64 (*prog)(CR3Proc *p,U8 *text,I64 len);
+  U8 text[LOG_TEXT+8];
+  prog=LwExport("LogProgram");
+  MemSet(text,'y',200);
+  text[200]=0;
+  text[0]='a'+used%26;	//Not the same text again
+  p->log_us=LogTime;
+  p->log_may=20;
+  if (used>=0) p->log_len=used;
+  return (*prog)(p,text,200);
+}
+U0 FaAllow()
+{
+  CR3Proc *p=CAlloc(sizeof(CR3Proc));
+  I64 n;
+  FaSay(FaProg(p,0x10000-201)==1,"a program's line that just fits in 64 KB is taken");
+  n=SysLogTotal;
+  FaSay(FaProg(p,0x10000-200)==0,"one letter more isn't");
+  FaSay(SysLogTotal==n+1,"one line says so");
+  FaSay(FaProg(p,-1)==0 && SysLogTotal==n+1,"and it isn't said again");
+}
+class CFaPart	//CLogPart of Kernel/Log.HC
+{
+  I64	hash,num,count,first,last,wait,left,left_us,tok[2],tok_us[2],left_mem;
+};
+I64 fa_ask=0,fa_begun=0,fa_done=0;
+Bool FaTill(I64 *what,I64 n)
+{//Until the other processor is there, at most two seconds
+  I64 end=LogTime+2000000;
+  while (*what<n && LogTime<end) PAUSE
+  return *what>=n;
+}
+U0 FaLate(I64)
+{
+  I64 n=0;
+  while (n<100 && FaTill(&fa_ask,n+1)) {
+    n++;
+    fa_begun=n;
+    LogPut(LP_BATTERY,LL_NOTE,"late %d",n);
+    fa_done=n;
+  }
+}
+U0 FaCredit()
+{//Processor 1 takes the time and waits for the lock. Meanwhile somebody with a later time was there
+  CFaPart *p=LwExport("log_parts");
+  I64 i,n,t,end,bad=0,*lk=LwExport("log_lock");
+  Bool ok=TRUE;
+  p=p(U8 *)+LP_BATTERY*(sizeof(CFaPart)+3+TASK_NAME_LEN);
+  LogPut(LP_BATTERY,LL_NOTE,"credit");
+  FaSay(LogTime-p->tok_us[1]<1000000,"the test has the right place");
+  Spawn(&FaLate,NULL,"Late",1);
+  Sleep(100);
+  for (i=1;i<=100 && ok;i++) {
+    PUSHFD
+    CLI
+    end=LogTime+2000000;
+    while (LBts(lk,0) && LogTime<end) PAUSE
+    fa_ask=i;
+    ok=FaTill(&fa_begun,i);
+    end=LogTime+60;
+    while (LogTime<end) PAUSE
+    t=LogTime;
+    p->tok_us[1]=t;
+    LBtr(lk,0);
+    POPFD
+    for (n=0;n<2000 && fa_done<i;n++) Sleep(1);
+    if (fa_done<i) ok=FALSE;
+    if (p->tok_us[1]<t) bad++;
+  }
+  FaSay(ok,"the two processors met each time, %d times",i-1);
+  FaSay(!bad,"a part's time went back %d times of 100",bad);
+}
+Bool FaHas(U8 *file,U8 *what,F64 most=40)
+{//Is it in the file, or soon?
+  F64 end=tS+most;
+  U8 *s,*n=MStrPrint("%s/%s",LOG_DIR,file);
+  Bool res=FALSE;
+  do {
+    if (FileFind(n) && (s=FileRead(n))) {
+      res=StrFind(what,s)!=NULL;
+      Free(s);
+    }
+    if (!res && tS<end) Sleep(200);
+  } while (!res && tS<end);
+  Free(n);
+  return res;
+}
+U0 FaFill(I64 n,U8 *what)
+{
+  I64 i;
+  for (i=0;i<n;i++) LogPut(LP_SATA,LL_NOTE,"%s %d, with some more words so that the line has about the length that lines have",what,i);
+}
+U0 FaStuck()
+{//A folder has the name that the oldest Storage file needs: that file can't change over any more
+  I64 i,was=lw_limit;
+  CLogFile *f=&lw_file[lw_part_file[LP_SATA]];
+  U8 *s;
+  lw_limit=9000;
+  FileWrite(LOG_DIR "/Storage.1.log","2027\n",5);	//With a free number it would only move there
+  FileWrite(LOG_DIR "/Storage.2.log","2027\n",5);
+  DirMk(LOG_DIR "/Storage.3.log");
+  FaFill(60,"fill");
+  LogPut(LP_SATA,LL_ERROR,"push 1");
+  FaSay(FaHas("Storage.log","fill 59"),"the file is nearly full");
+  FaFill(60,"over");
+  LogPut(LP_SATA,LL_ERROR,"push 2");
+  Sleep(3000);
+  lw_file[lw_part_file[LP_SATA]].hour=-1000000;	//The limit for an hour isn't meant here
+  LogPut(LP_PROGRAM,LL_WARNING,"another file 1");
+  LogPut(LP_CRASH,LL_WARNING,"another file 2");
+  LogPut(LP_START,LL_WARNING,"another file 3");
+  FaSay(FaHas("Programs.log","another file 1",10) && FaHas("Crashes.log","another file 2",10) &&
+	FaHas("System.log","another file 3",10),"one file is stuck, the others are written");
+  for (i=0;i<3;i++) {
+    FaFill(190,"much");
+    Sleep(5500);
+  }
+  LogPut(LP_PROGRAM,LL_WARNING,"another file 4");
+  FaSay(FaHas("Programs.log","another file 4",40),"also when its space in memory is full");
+  FaSay(!FaHas("Storage.log","push 2",1),"it is still stuck");
+  FaSay(f->retry>0 && f->len>LW_BUF-2*LW_LINE && f->lost>0,"its space is full: %d bytes, %d lines had none",f->len,f->lost);
+  s=MStrPrint("Storage.log is written again. %d lines had no space",f->lost);
+  DelTree(LOG_DIR "/Storage.3.log");
+  FaSay(FaHas("Storage.log","over 59",70) || FaHas("Storage.1.log","over 59",1),"when it can again, its lines are written");
+  FaSay(FaHas("System.log",s,40),"and System.log says so, with that number");
+  lw_limit=was;
+}
+U0 FaStop()
+{//After a crash somebody goes on and switches off. The record may go only when Crashes.log has it
+  CLogCrash *h=FaRec;
+  I64 *level=LwExport("log_crash_us");
+  CHashGlblVar *v=HashFind("lw_ready",adam_task->hash_table,HTT_GLBL_VAR);
+  Bool *ready=NULL;
+  if (v) ready=v->data_addr;
+  lw_writes=0;	//As if nothing was written yet
+  FaCrash(41);
+  LogStop;
+  FaSay(FaHas("Crashes.log","Crash: fault 41 ",0),"a stop before the first write: the crash is in Crashes.log");
+  FaSay(h->mark!=LOG_CRASH_MARK,"and the record is cleared");
+  Sleep(1000);
+  Del(LOG_DIR "/Start.TXT",FALSE,FALSE,FALSE);
+  DirMk(LOG_DIR "/Start.TXT");
+  FaCrash(42);
+  LogStop;
+  FaSay(h->mark==LOG_CRASH_MARK,"the stop can't be written in Start.TXT: the record stays");
+  DelTree(LOG_DIR "/Start.TXT");
+  if (ready) *ready=FALSE;
+  lw_off=TRUE;
+  FaCrash(43);
+  LogStop;
+  FaSay(h->mark==LOG_CRASH_MARK,"a disk that can't be written: the record stays");
+  lw_off=FALSE;
+  if (ready) *ready=TRUE;
+  LogStop;
+  FaSay(h->mark!=LOG_CRASH_MARK && FaHas("Crashes.log","Crash: fault 42 ",0) && FaHas("Crashes.log","Crash: fault 43 ",0),
+	"with everything written it is cleared, and Crashes.log has both");
+  *level=0;
+}
+Bool fa_no=FALSE,fa_throw=FALSE;
+I64 fa_asked=0;
+Bool FaNo(CBlkDev *bd,Bool eject)
+{//Instead of DiskSync: the disk can't flush, and its driver says so, as DskAhci.HC does
+  no_warn bd,eject;
+  fa_asked++;
+  if (fa_no) LogPut(LP_SATA,LL_ERROR,"made up flush error %d",fa_asked);
+  if (fa_throw) throw('NvIO');
+  return !fa_no;
+}
+U0 FaNo2(CDrv *dv)
+{//The same for a system in which the log calls DrvFlush. That one can only throw
+  no_warn dv;
+  fa_asked++;
+  if (fa_no) LogPut(LP_SATA,LL_ERROR,"made up flush error %d",fa_asked);
+  if (fa_no || fa_throw) throw('NvIO');
+}
+U0 FaName(U8 *name,U8 *val)
+{//LogFiles.HC looks the name up each time. The newest one is found
+  CHashExport *e=CAlloc(sizeof(CHashExport),adam_task);
+  e->str=StrNew(name,adam_task);
+  e->type=HTT_EXPORT_SYS_SYM;
+  e->val=val;
+  HashAdd(e,adam_task->hash_table);
+}
+U0 FaFlush()
+{
+  CLogCrash *h=FaRec;
+  I64 w;
+  FaName("DiskSync",&FaNo);
+  FaName("DrvFlush",&FaNo2);
+  Sleep(61000);	//A new minute for the ten writes at once
+  w=lw_writes;
+  fa_asked=0;
+  fa_no=TRUE;
+  LogPut(LP_START,LL_ERROR,"one error");
+  Sleep(8000);
+  FaSay(fa_asked==1 && lw_writes-w<=2,"one error, and the disk can't flush: asked %d times, %d writes",fa_asked,lw_writes-w);
+//The same at a stop: then nobody knows what the disk kept, so the crash record must stay
+  FaCrash(44);
+  LogStop;
+  FaSay(h->mark==LOG_CRASH_MARK,"the last flush of a stop says no: the crash record stays");
+  fa_no=FALSE;
+  fa_throw=TRUE;
+  FaCrash(45);
+  LogStop;
+  FaSay(h->mark==LOG_CRASH_MARK,"the last flush of a stop throws: the crash record stays");
+  fa_throw=FALSE;
+  LogStop;
+  FaSay(h->mark!=LOG_CRASH_MARK,"the flush works: it is cleared");
+}
+U0 FaPart(U0 (*part)(),U8 *name)
+{//What there is so far goes to PART.TXT: if a part hangs, it is seen which
+  F64 t=tS;
+  (*part)();
+  CatPrint(fa_out,"     %s took %1.1f s\n",name,tS-t);
+  FileWrite("::/Home/PART.TXT",fa_out,StrLen(fa_out));
+}
+U0 FaGo(I64)
+{
+  while (!desktop_drawn || tS<20) Sleep(500);
+  LogSet("quiet");
+  FaPart(&FaTorn,"FaTorn");
+  FaPart(&FaDamaged,"FaDamaged");
+  FaPart(&FaAllow,"FaAllow");
+  FaPart(&FaCredit,"FaCredit");
+  FaPart(&FaStuck,"FaStuck");
+  FaPart(&FaStop,"FaStop");
+  FaPart(&FaFlush,"FaFlush");
+  CatPrint(fa_out,"end\n");
+  FileWrite("::/Home/OUT.TXT",fa_out,StrLen(fa_out));
+}
+Spawn(&FaGo,NULL,"LogTest",0);
+while (TRUE) Sleep(1000);
+"""
+
+
+def faults(image):
+    vm = VM(image, "faults", FAULTS)
+    bad = result(vm, 400)
+    if "it didn't finish" in bad:
+        print("    as far as it came:\n" + vm.text("Home/PART.TXT"))
+    return bad
+
+
+FAULTS2 = FAULTS[FAULTS.index("U8 *fa_out"):FAULTS.index("class CFaRing")] + FAULTS[FAULTS.index("U0 FaSay("):FAULTS.index("U0 FaHammer(")] + \
+    FAULTS[FAULTS.index("Bool FaTill("):FAULTS.index("U0 FaLate(")] + FAULTS[FAULTS.index("Bool FaHas("):FAULTS.index("U0 FaFill(")] + \
+    FAULTS[FAULTS.index("U0 FaName("):FAULTS.index("U0 FaFlush(")] + FAULTS[FAULTS.index("U0 FaPart("):FAULTS.index("U0 FaGo(")] + r"""
+Bool FbStart(U8 *what)
+{//What Start.TXT says
+  U8 *s=FileRead(LOG_DIR "/Start.TXT");
+  Bool res=FALSE;
+  if (s) res=StrFind(what,s)!=NULL;
+  Free(s);
+  return res;
+}
+U0 FbCrash()
+{//Much waits for Crashes.log already, then long lines, then a crash
+  CLogCrash *h=FaRec;
+  I64 i;
+  U8 x[301];
+  MemSet(x,'x',300);
+  x[300]=0;
+  Sleep(2000);
+  for (i=0;i<60;i++) LogPut(LP_CRASH,LL_NOTE,"waits %d %s",i,x);
+  for (i=0;i<45;i++) LogPut(LP_SATA,LL_NOTE,"before %d %s",i,x);
+  FaCrash(51);	//Nothing yielded so far: the log's task hasn't seen any of it
+  LogStop;
+  FaSay(FaHas("Crashes.log","before 44 ",0),"what came before the crash is in Crashes.log");
+  FaSay(FaHas("Crashes.log","Crash: fault 51 ",0),"the crash too, behind 60 waiting lines");
+  FaSay(h->mark!=LOG_CRASH_MARK,"the record is cleared");
+}
+I64 fb_held=0;
+U0 FbHold(I64)
+{//Another processor has the log's lock for 0.7 seconds
+  I64 *lk=LwExport("log_lock"),end=LogTime+2000000;
+  while (LBts(lk,0) && LogTime<end) PAUSE
+  fb_held=1;
+  end=LogTime+700000;
+  while (LogTime<end) PAUSE
+  LBtr(lk,0);
+  fb_held=2;
+}
+U0 FbBusy()
+{
+  CLogCrash *h=FaRec;
+  I64 *lk=LwExport("log_lock");
+  Bool got;
+  Sleep(3000);
+  FaCrash(52);
+  Spawn(&FbHold,NULL,"Hold",1);
+  got=FaTill(&fb_held,1);	//No Sleep before the stop: the log's task hasn't seen the crash yet
+  LogStop;
+  FaSay(got,"another processor had the lock when the stop began");
+  FaSay(fb_held==2 && FaHas("Crashes.log","Crash: fault 52 ",0),"the stop waited for it, the crash is in Crashes.log");
+  FaSay(h->mark!=LOG_CRASH_MARK,"and the record is cleared");
+  Sleep(1000);
+  while (LBts(lk,0)) PAUSE
+  FaCrash(53);
+  LBtr(lk,0);
+  LogStop;
+  FaSay(!FaHas("Crashes.log","Crash: fault 53 ",1),"a crash whose line couldn't be taken");
+  FaSay(h->mark==LOG_CRASH_MARK,"its record stays");
+  FaSay(!FbStart("stopped"),"and Start.TXT doesn't say that all is well");
+  Sleep(1000);
+  FaCrash(54);
+  LogStop;
+  FaSay(h->mark!=LOG_CRASH_MARK,"with the next crash it is as before");
+}
+CLogFile *fb_f=&lw_file[2];	//Storage.log
+U0 FbLimit(I64 n)
+{//A file may grow to n. What a file may take in an hour goes with it, and isn't meant here
+  I64 i;
+  lw_limit=n;
+  for (i=0;i<LW_FILES;i++) lw_file[i].hour=-10000000;
+}
+U0 FbPush(U8 *what)
+{//An error is written at once. The file's minute is over
+  if (fb_f->retry) fb_f->retry=tS;
+  LogPut(LP_SATA,LL_ERROR,what);
+  Sleep(2500);
+}
+Bool FbAny(U8 *what)
+{//Is it in one of the Storage files?
+  U8 *s=MStrPrint("Storage.log");
+  I64 i;
+  Bool res=FaHas(s,what,0);
+  Free(s);
+  for (i=1;i<=LW_KEEP_MAX;i++) {
+    s=MStrPrint("Storage.%d.log",i);
+    if (FaHas(s,what,0)) res=TRUE;
+    Free(s);
+  }
+  return res;
+}
+U0 FbTurn()
+{//Storage.log can't become Storage.1.log, all older ones can move
+  I64 i,was=lw_limit;
+  FbPush("generation 0");
+  FileWrite(LOG_DIR "/Storage.1.log","generation 1\n",13);
+  FileWrite(LOG_DIR "/Storage.2.log","generation 2\n",13);
+  FileWrite(LOG_DIR "/Storage.3.log","generation 3\n",13);
+  FbLimit(100);
+  lt_fail=1;
+  for (i=0;i<4;i++) FbPush("turn");
+  FaSay(fb_f->retry>0 && FbAny("generation 0"),"the change-over fails four times");
+  FaSay(FbAny("generation 1") && FbAny("generation 2"),"only the oldest file is gone");
+  lt_fail=0;
+  FbPush("turned");
+  FaSay(!fb_f->retry && FaHas("Storage.1.log","generation 0",5) && FaHas("Storage.log","turned",5),"then it works");
+  FaSay(FaHas("Storage.2.log","generation 1",0) && FaHas("Storage.3.log","generation 2",0),"and the order is right");
+  lw_limit=was;
+}
+U0 FbThrow()
+{
+  I64 was=lw_limit;
+  FbLimit(100);
+  lt_fail=2;
+  FbPush("throws");
+  LogPut(LP_PROGRAM,LL_WARNING,"beside 1");
+  LogPut(LP_CRASH,LL_WARNING,"beside 2");
+  FaSay(FaHas("Programs.log","beside 1",10) && FaHas("Crashes.log","beside 2",10),"the change-over throws: other files are written");
+  FaSay(!lw_bad && fb_f->retry>0,"and it isn't taken for the disk");
+  lt_fail=3;
+  lw_limit=was;
+  Sleep(2000);
+  lw_bad=FALSE;
+  lw_urgents=0;	//A new minute for the ten writes at once
+  LogPut(LP_USB,LL_ERROR,"alone");
+  LogPut(LP_PROGRAM,LL_WARNING,"beside 3");
+  LogPut(LP_CRASH,LL_WARNING,"beside 4");
+  FaSay(FaHas("Programs.log","beside 3",10) && FaHas("Crashes.log","beside 4",10),"Devices.log can't be written: other files are");
+  FaSay(FaHas("System.log","Devices.log can't be written",10),"System.log says so");
+//A stop with that
+  LogStop;
+  FaSay(log_stop==-1 && !FbStart("stopped"),"a stop with that doesn't say \"stopped\"");
+  FaSay(FbStart("incomplete"),"but \"incomplete\"");
+  Sleep(17000);
+  LogPut(LP_START,LL_DETAIL,"nothing for the files");
+  Sleep(3000);
+  FaSay(FbStart("incomplete"),"a computer that only waits to be switched off keeps that");
+  LogPut(LP_START,LL_ERROR,"still here");
+  Sleep(3000);
+  FaSay(FbStart("running"),"one that goes on says \"running\" again");
+  lt_fail=0;
+  LogStop;
+  FaSay(!log_stop && FbStart("stopped") && FaHas("Devices.log","alone",0),"without the fault all is written and it says \"stopped\"");
+}
+Bool fb_no=FALSE;
+I64 fb_asked=0;
+Bool FbNo(CBlkDev *bd,Bool eject)
+{//Instead of DiskSync. The driver says the same twice
+  no_warn bd,eject;
+  fb_asked++;
+  if (fb_no) {
+    LogPut(LP_SATA,LL_ERROR,"made up flush error");
+    LogPut(LP_SATA,LL_ERROR,"made up flush error");
+  }
+  return !fb_no;
+}
+U0 FbNo2(CDrv *dv)
+{//Instead of DrvFlush
+  no_warn dv;
+  fb_asked++;
+  if (fb_no) {
+    LogPut(LP_SATA,LL_ERROR,"made up flush error");
+    LogPut(LP_SATA,LL_ERROR,"made up flush error");
+    throw('NvIO');
+  }
+}
+U0 FbFold()
+{
+  I64 i;
+  FaName("DiskSync",&FbNo);
+  FaName("DrvFlush",&FbNo2);
+  Sleep(61000);	//A new minute for the ten writes at once
+  fb_asked=0;
+  fb_no=TRUE;
+  LogPut(LP_START,LL_ERROR,"one more error");
+  Sleep(35000);
+  i=fb_asked;
+  FaSay(StrFind("repeated 1 times",LogMemText)!=NULL,"the second one was counted");
+  FaSay(i==1,"and caused no write: asked %d times",i);
+  LogStop;
+  FaSay(!FbStart("stopped"),"a stop whose flush fails doesn't say \"stopped\"");
+  fb_no=FALSE;
+}
+U0 FbLeak()
+{//The start of the log is tried again each minute
+  I64 i,used;
+  lt_fail=4;
+  used=Fs->data_heap->used_u8s;
+  for (i=0;i<200;i++)
+    try LwLastStart;
+    catch Fs->catch_except=TRUE;
+  lt_fail=0;
+  used=Fs->data_heap->used_u8s-used;
+  FaSay(used<2000,"200 failed tries left %d bytes behind",used);
+}
+U0 FbMark()
+{
+  CTask *w=log_writer;
+  U8 *s;
+  Sleep(40000);	//What waits is written
+  lt_fail=5;
+  lt_tries=0;
+  lw_stopped=FALSE;	//The part before ended with a stop. A start doesn't begin like that
+  LwStartRead;
+  lt_fail=0;
+  s=MStrPrint("%d stopped\n",lw_start);
+  FileWrite(LOG_DIR "/Start.TXT",s,StrLen(s));
+  FaSay(lt_tries==1,"\"running\" couldn't be written at the start");
+  Sleep(75000);
+  FaSay(FbStart("running"),"a minute later it is, without a new line in the log");
+  FileWrite(LOG_DIR "/Start.TXT","70 incomplete\n",14);
+  LwStartRead;
+  LwStartSay;
+  log_writer=w;
+  FaSay(lw_start==71 && StrFind("Start 71: CalicOS",LogMemText)!=NULL &&
+	StrFind("but not all of its log got to the disk",LogMemText)!=NULL,
+	"the next start tells of an incomplete one");
+}
+U0 FbOld()
+{//Files of a hundred days ago
+  CDate old=Now-100<<32;
+  Sleep(1000);
+  FileWrite(LOG_DIR "/Security.log","old\n",4,old);
+  FileWrite(LOG_DIR "/Security.1.log","older\n",6,old);
+  FileWrite(LOG_DIR "/Updates.log","new\n",4);
+  lw_file[4].size=4;
+  FaSay(!lw_file[4].len,"nothing waits for it");
+  LwOld;
+  FaSay(!FileFind(LOG_DIR "/Security.1.log"),"an old file goes");
+  FaSay(!FileFind(LOG_DIR "/Security.log"),"also the current one");
+  FaSay(FileFind(LOG_DIR "/Updates.log"),"a new one stays");
+  LogPut(LP_SSH,LL_ERROR,"fresh");
+  FaSay(FaHas("Security.log","fresh",10) && !FaHas("Security.log","old",0),"and it begins again");
+}
+U0 FbGo(I64)
+{
+  while (!desktop_drawn || tS<20) Sleep(500);
+  LogSet("quiet");
+  FaPart(&FbCrash,"FbCrash");
+  FaPart(&FbBusy,"FbBusy");
+  FaPart(&FbTurn,"FbTurn");
+  FaPart(&FbThrow,"FbThrow");
+  FaPart(&FbLeak,"FbLeak");
+  FaPart(&FbOld,"FbOld");
+  FaPart(&FbFold,"FbFold");
+  FaPart(&FbMark,"FbMark");
+  CatPrint(fa_out,"end\n");
+  FileWrite("::/Home/OUT.TXT",fa_out,StrLen(fa_out));
+}
+Spawn(&FbGo,NULL,"LogTest",0);
+while (TRUE) Sleep(1000);
+"""
+
+
+def faults2(image):
+    """The second review. Faults that can't be had from outside are put in the image's copy of LogFiles.HC:
+    lt_fail says which. 1 and 2: Storage.log can't be renamed (FALSE, exception), 3: Devices.log can't be
+    written, 4: reading System.log throws, 5: Start.TXT can't be written."""
+    vm, name = VM(image, "faults2", FAULTS2), "System/StartUp/LogFiles.HC"
+    text = vm.read(name)
+    for old, new in ((b"!FileMove(a,b)", b"!LtMove(a,b)"), (b"n=f->de.size;", b"n=f->de.size; if (lt_fail==4) throw('Test');"),
+                     (b"if (!LwAppend(name,f->buf,f->len,&f->size))", b"if (lt_fail==3 && i==1 || !LwAppend(name,f->buf,f->len,&f->size))"),
+                     (b"FileWrite(LOG_DIR \"/Start.TXT\",st,StrLen(st))", b"LtState(st)"),
+                     (b"U0 LwDel(U8 *name)\n", b"""I64 lt_fail=0,lt_tries=0;
+Bool LtMove(U8 *a,U8 *b)
+{
+  if (StrFind("Storage.log",a)) {
+    if (lt_fail==1) return FALSE;
+    if (lt_fail==2) throw('Test');
+  }
+  return FileMove(a,b);
+}
+I64 LtState(U8 *st)
+{
+  lt_tries++;
+  if (lt_fail==5) return 0;
+  return FileWrite(LOG_DIR "/Start.TXT",st,StrLen(st));
+}
+U0 LwDel(U8 *name)
+""")):
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    vm.write(name, text)
+    bad = result(vm, 600)
+    if "it didn't finish" in bad:
+        print("    as far as it came:\n" + vm.text("Home/PART.TXT"))
+    return bad
+
+
+LATE = r"""
+U0 LaEnd(I64)
+{
+  U8 *s=NULL,*out=CAlloc(0x1000);
+  I64 n;
+  while (tS<100) Sleep(500);
+  if (la_was) CatPrint(out,"ok   the log began without a disk\n");
+  else CatPrint(out,"FAIL the log didn't begin without a disk: the test says nothing\n");
+  if (FileFind(LOG_DIR "/Start.TXT")) s=FileRead(LOG_DIR "/Start.TXT");
+  if (s && !StrCmp(s,"1 running\n")) CatPrint(out,"ok   Start.TXT says that it runs\n");
+  else CatPrint(out,"FAIL Start.TXT says %s\n",s);
+  s=NULL;
+  if (FileFind(LOG_DIR "/Security.log")) s=FileRead(LOG_DIR "/Security.log");
+  if (s && StrFind("before the disk was there",s)) CatPrint(out,"ok   the line from before is in Security.log\n");
+  else CatPrint(out,"FAIL the line from before isn't in Security.log\n");
+  s=NULL;
+  if (FileFind(LOG_DIR "/System.log")) s=FileRead(LOG_DIR "/System.log");
+  if (s && StrFind("Start 1: CalicOS",s)) CatPrint(out,"ok   the start has its number\n");
+  else CatPrint(out,"FAIL the start has no number\n");
+  n=0;
+  while (s && (s=StrFind(": CalicOS ",s))) {
+    s++;
+    n++;
+  }
+  if (n==1) CatPrint(out,"ok   its line is there once\n");
+  else CatPrint(out,"FAIL its line is there %d times\n",n);
+  CatPrint(out,"end\n");
+  FileWrite("::/Home/OUT.TXT",out,StrLen(out));
+}
+Spawn(&LaEnd,NULL,"LogTest",0);
+while (TRUE) Sleep(1000);
+"""
+
+
+def late(image):
+    """In the image's copy of LogFiles.HC the disk is read-only just while the log looks at it. Longer would
+    hit the system's own start."""
+    vm, name = VM(image, "late", LATE), "System/StartUp/LogFiles.HC"
+    text = vm.read(name)
+    for old, new in ((b"Let the start go first\n", b"Let2BlkDev(':')->flags|=BDF_READ_ONLY;\n"),
+                     (b"  LwStartSay;\n  LwCrashOld;\n", b"  la_was=lw_off;\n  Let2BlkDev(':')->flags&=~BDF_READ_ONLY;\n"
+                      b"  Spawn(&LaSay,NULL,\"LaSay\");\n")):
+        assert text.count(old) == 1, old
+        text = text.replace(old, old + new if old.startswith(b"Let") else new + old)
+    vm.write(name, b"Bool la_was=FALSE;\nU0 LaSay(I64)\n{//What the task Log says itself stays in memory\n"
+             b"  LogPut(LP_SSH,LL_WARNING,\"before the disk was there\");\n}\n" + text)
+    return result(vm, 200)
+
+
 TESTS = {"typed": typed, "early": early, "memory": memory, "show": show, "files": files, "cut": cut, "slots": slots, "programs": programs,
-         "crash": crash, "crash_uefi": crash_uefi, "moved": moved}
+         "crash": crash, "crash_uefi": crash_uefi, "moved": moved, "faults": faults, "faults2": faults2, "late": late}
 
 
 def main():

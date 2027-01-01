@@ -486,7 +486,7 @@ public extern U0 LogTick();
 public extern I64 LogTime();
 public extern U0 LogStop();
 public extern CTask *log_writer,*log_task;
-public extern I64 log_stop,log_urgent,log_start,log_clock_us,log_crash_found;
+public extern I64 log_stop,log_stop_end,log_crash_num,log_urgent,log_start,log_clock_us,log_crash_found;
 public extern CDate log_clock;
 public extern CLogCrash *log_crash_old;
 public extern I64 LogFmt(U8 *dst,I64 size,U8 *fmt,I64 argc,I64 *argv);
