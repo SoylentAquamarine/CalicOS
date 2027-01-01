@@ -42,9 +42,9 @@ CTask *SongTask(I64 *_n=NULL)
 }
 I64 Left()
 {//Files that a song left in C:/Home
-  CDirEntry *l=FilesFind("~/R3_*"),*d;
+  CDirEntry *l=FilesFind("~/Ring3/Songs/*"),*d;
   I64 n=0;
-  for (d=l;d;d=d->next) n++;
+  for (d=l;d;d=d->next) if (!(d->attr&RS_ATTR_DIR)) n++;
   DirTreeDel(l);
   return n;
 }
@@ -209,6 +209,7 @@ def main():
     check("5EC4E7" not in evil and kept("mem") == "1", "it can't read the memory of the program that gave it out")
     check(not get("Home/EXE.TXT"), "nothing of it runs while it is compiled")
     check(kept("mine") == "mine" and "mine=42" in get("Home/Ring3/Num/Songs.TXT"), "the program's file and number are as they were")
+    check(kept("includes") == "0", "it can't take in the program's files: " + kept("includes"))
     check(kept("ended") == "0", "it ends by itself")
     check(kept("loops") == "1" and kept("stopped") == "0", f"ended 14 times at any moment, {kept('worst')} ms at most")
     check(out("one") == "1", "one at a time")

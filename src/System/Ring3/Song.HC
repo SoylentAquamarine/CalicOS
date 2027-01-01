@@ -3,7 +3,8 @@
 //in: it hands over the text, and the song runs as a program of its own, in its own window and memory,
 //with fewer system calls than any other (R3SongMay): no files, numbers, settings, network, no questions.
 //All its program hears of it is whether it still runs. It goes when it is stopped, and with its program.
-#define R3_SONG_NAME	"~/R3_%X_S.HC"
+#define R3_SONG_DIR	"~/Ring3/Songs"	//A source may #include what is in its folder: nothing else is in here
+#define R3_SONG_NAME	"~/Ring3/Songs/S_%X.HC"
 
 Bool R3SongMay(I64 num,I64 what)
 {//A song draws, prints, makes notes and sees the keys and the mouse in its own window. That is all
@@ -54,6 +55,15 @@ U0 R3SongStop(CR3Win *w)
   w->song_task=NULL;
 }
 
+U0 R3SongsClean()
+{//What was left when the computer was switched off, or a program ended with its song
+  CDirEntry *list=FilesFind(R3_SONG_DIR "/*"),*d;
+  U8 *end;
+  for (d=list;d;d=d->next)
+    if (!(d->attr&RS_ATTR_DIR) && (StrNCmp(d->name,"S_",2) || !TaskValidate(Str2I64(d->name+2,16,&end)))) Del(d->full_name,FALSE,FALSE,FALSE);
+  DirTreeDel(list);
+}
+
 public U0 R3SongRun()
 {//In the song's own task
   U8 *st=MStrPrint(R3_SONG_NAME,Fs);
@@ -87,6 +97,9 @@ I64 R3Song(CR3Proc *p,I64 what,I64 user)
       name=R3Plain(st,24);
       Free(st);
       R3SongStop(w);		//One at a time
+      R3DirMk("~/Ring3");
+      R3DirMk(R3_SONG_DIR);
+      R3SongsClean;
       task=Spawn(&SrvCmdLine,NULL,"Song",,Fs);	//Ends with this task
       w->song_num=task->task_num;
       w->song_task=task;

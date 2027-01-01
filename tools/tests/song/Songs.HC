@@ -48,6 +48,23 @@ for (i=0;i<100 && SongRuns;i++) Sleep(100);
 Say("ended",SongRuns);	//It ends by itself
 Say("mem",*secret==0x5EC4E75EC4E7);
 
+FileWrite("Inc.HC","Sleep(9000);",12);	//A source can take in what lies in its folder: not this program's files
+n=0;
+st="#include \"../Files/Songs/Inc\"\n;";
+SongPlay("Inc",st,StrLen(st));
+Sleep(3000);
+if (SongRuns) n++;
+st="#include \"C:/Home/Ring3/Files/Songs/Inc\"\n;";
+SongPlay("Inc",st,StrLen(st));
+Sleep(3000);
+if (SongRuns) n++;
+st="Sleep(9000);";		//But so it would show
+SongPlay("Inc",st,StrLen(st));
+Sleep(3000);
+if (!SongRuns) n+=10;
+Say("includes",n);
+n=0;
+
 loop="Snd(60);while (TRUE);";
 SongPlay("Loop",loop,StrLen(loop));
 Sleep(2500);
