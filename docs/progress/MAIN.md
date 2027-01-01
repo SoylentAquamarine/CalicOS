@@ -29,7 +29,7 @@
 **1 Jan, 17:29. Disk repair (110): the waiting is right in all eight clock cases. A disk that really fails during the start still costs the desktop.**
 - Start-up, network and storage tests passed on the build of 66ae2ffc. One part of the storage test, about a counter in QEMU, is being repeated
 - *Left:* the desktop saves its start time and its settings without a safety net, so a closed disk ends it. A terminal and a message stay. That is repaired before the merge
-- *New, 112:* one passing error switches off the flush command of a USB disk
+- *New, 112:* two errors in a row at the start switch off the flush command of a USB disk
 - *Laptop:* CalicOS now also starts where the old timer chip is switched off, shown in QEMU. Its other tests are running
 
 **1 Jan, 17:14. The HP's restart (111) is a real fault of the system: the same test program stops build 9 in QEMU too.**
