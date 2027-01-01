@@ -387,9 +387,12 @@ Bool WTDeaf(CTask *task)
     return FALSE;
   PUSHFD
   CLI
+  while (LBts(&task->srv_ctrl.flags,JOBCf_LOCKED))
+    PAUSE
   for (j=j0->next;j!=j0;j=j->next)
     if (j->job_code==JOBT_MSG && j->msg_code==MSG_KEY_DOWN && j->aux1==CH_SHIFT_ESC)
       res=TRUE;
+  LBtr(&task->srv_ctrl.flags,JOBCf_LOCKED);
   POPFD
   return res;
 }

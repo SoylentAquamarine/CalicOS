@@ -27,6 +27,7 @@ U0 TaskRstAwaitingMsg(CTask *task=NULL)
   if (!task) task=Fs;
   PUSHFD
   CLI
+//After the message is in the queue, not before: see MsgSleep.
   do {
     if (TaskValidate(task))
       LBtr(&task->task_flags,TASKf_AWAITING_MSG);
@@ -60,14 +61,14 @@ CJob *TaskExe(CTask *srv,CTask *master,U8 *data,I64 flags)
     JobDel(res);
     return NULL;
   } else {
+    if (Bt(&flags,JOBf_WAKE_MASTER))
+      Suspend(master);	//Before srv can see the job: on another processor it may be done, and wake us, at once
+    QueIns(res,srv->srv_ctrl.last_waiting);
     LBtr(&srv->task_flags,TASKf_IDLE);
     TaskRstAwaitingMsg(srv);
-    QueIns(res,srv->srv_ctrl.last_waiting);
     LBtr(&srv->srv_ctrl.flags,JOBCf_LOCKED);
-    if (Bt(&flags,JOBf_WAKE_MASTER)) {
-      Suspend(master);
+    if (Bt(&flags,JOBf_WAKE_MASTER))
       Yield;
-    }
   }
   POPFD
   return res;
@@ -105,12 +106,13 @@ CJob *TaskText(CTask *srv,CTask *master,U8 *data,I64 flags)
   while (LBts(&task->srv_ctrl.flags,JOBCf_LOCKED))
     PAUSE
   if (!TaskValidate(task)) {
+    LBtr(&task->srv_ctrl.flags,JOBCf_LOCKED);
     JobDel(res);
     res=NULL;
   } else {
+    QueIns(res,task->srv_ctrl.last_waiting);
     LBtr(&task->task_flags,TASKf_IDLE);
     TaskRstAwaitingMsg(task);
-    QueIns(res,task->srv_ctrl.last_waiting);
     LBtr(&task->srv_ctrl.flags,JOBCf_LOCKED);
   }
   POPFD
@@ -148,12 +150,13 @@ CJob *TaskMsg(CTask *_srv,CTask *master,
   while (LBts(&srv->srv_ctrl.flags,JOBCf_LOCKED))
     PAUSE
   if (!TaskValidate(srv)) {
+    LBtr(&srv->srv_ctrl.flags,JOBCf_LOCKED);
     JobDel(tmpc);
     tmpc=NULL;
   } else {
+    QueIns(tmpc,srv->srv_ctrl.last_waiting);
     LBtr(&srv->task_flags,TASKf_IDLE);
     TaskRstAwaitingMsg(srv);
-    QueIns(tmpc,srv->srv_ctrl.last_waiting);
     LBtr(&srv->srv_ctrl.flags,JOBCf_LOCKED);
   }
   POPFD

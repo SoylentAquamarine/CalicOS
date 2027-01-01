@@ -236,9 +236,9 @@ CJob *JobQue(I64 (*fp_addr)(U8 *data),U8 *data=NULL,
   CLI
   while (LBts(&ctrl->flags,JOBCf_LOCKED))
     Yield;
-  if (ctrl->next_waiting==ctrl && LBtr(&seth->task_flags,TASKf_AWAITING_MSG))
+  QueIns(tmpc,ctrl->last_waiting);	//Before the flag: see MsgSleep
+  if (LBtr(&seth->task_flags,TASKf_AWAITING_MSG))
     MPInt(I_WAKE,target_cpu);
-  QueIns(tmpc,ctrl->last_waiting);
   LBtr(&ctrl->flags,JOBCf_LOCKED);
   POPFD
   return tmpc;
