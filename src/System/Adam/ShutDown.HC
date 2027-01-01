@@ -50,8 +50,7 @@
 #define SD_MS_ALL	40000	//Steps 3 and 4 together. Each wait ends then at the latest
 
 #define SDG_OPEN	0
-#define SDG_ENDED	1	//The programs that are being ended begin no new file
-#define SDG_ALL		2	//Nobody does, but the log and the shutdown itself
+#define SDG_ALL		2	//Nobody begins a file, but the log and the shutdown itself
 
 #define SDR_CANCEL	0	//A person cancelled it, or it waited with one that was cancelled
 #define SDR_GOING	1	//It runs, and the caller has to go on working for it (the window manager)
@@ -650,23 +649,12 @@ U0 SdUnlockAll()
 Bool sd_kill[SD_T_MAX];
 
 Bool SdGateHolds(CTask *me)
-{//Must this task wait before it begins a file?
-  CTask *t=me;
-  I64 i,guard=0;
-  if (sd_gate==SDG_ALL) {	//Only the shutdown and the log write now
-    if (me==sd_task) return FALSE;
-    if (sd_logp) {
-      if (me==*sd_logp) return FALSE;
-    }
-    return TRUE;
+{//Must this task wait before it begins a file? All but the shutdown and the log
+  if (me==sd_task) return FALSE;
+  if (sd_logp) {
+    if (me==*sd_logp) return FALSE;
   }
-  //SDG_ENDED: a program that is being ended, or a task it started
-  while (TaskValidate(t) && t!=adam_task && guard++<16) {
-    for (i=0;i<sd_tn;i++)
-      if (sd_t[i]==t && sd_tnum[i]==t->task_num) return TRUE;
-    t=t->parent_task;
-  }
-  return FALSE;
+  return TRUE;
 }
 
 U0 SdGate()
@@ -684,7 +672,6 @@ U0 SdWriters()
   I64 c,guard,n=0,i;
   CTask *t,*t0;
   U8 name[4][40],st[128];
-  sd_unsafe=TRUE;
   if (sd_fs_task) {
     for (c=0;c<mp_cnt;c++) {
       PUSHFD
@@ -712,16 +699,19 @@ U0 SdWriters()
 
 U0 SdKill(Bool blockers)
 {//End what is left of the collected tasks; blockers: only the windows with unsaved text.
-//No file is cut by it: these tasks begin no new file (the gate), the writes that run get their
+//No file is cut by it: nobody begins a new file (the gate), the writes that run get their
 //time, and a task that is still inside one is ended by the kernel only when that is through
 //(KTask.HC). With every disk locked nobody is in the middle of anything else on a disk either.
 //A task that has a disk which couldn't be locked is left alone.
-  I64 i,end,n=0,bad,*writes=SdKernel("fs_writes");
+//After the blockers the gate opens again: the other windows are still to be asked, and may
+//save. After the rest it stays shut until the end.
+  I64 i,end,n=0,bad,t0,*writes=SdKernel("fs_writes");
+  Bool held=TRUE;
   CTask *t;
   U8 st[128],title[40];
   try {
     SdStep("waiting for writes to finish");
-    if (sd_gate==SDG_OPEN) sd_gate=SDG_ENDED;
+    sd_gate=SDG_ALL;
     if (writes) {
       end=SdUntil(SD_MS_LOCK);
       while (*writes>0 && cnts.jiffies<end) Sleep(10);
@@ -753,12 +743,20 @@ U0 SdKill(Bool blockers)
 	}
       }
     }
+    t0=cnts.jiffies;
     end=SdUntil(SD_MS_KILL);
     do {
       n=0;
       for (i=0;i<sd_tn;i++)
 	if (sd_kill[i] && SdAlive(i)) n++;
-      if (n) Sleep(20);
+      if (n) {
+	if (held && cnts.jiffies-t0>=150) {
+	  //Who is still there is inside a file, and the kernel lets it finish: it needs the disk
+	  SdUnlockAll;
+	  held=FALSE;
+	}
+	Sleep(20);
+      }
     } while (n && cnts.jiffies<end);
     if (n) {
       StrPrint(st,"%d programs that don't end",n);
@@ -769,7 +767,7 @@ U0 SdKill(Bool blockers)
     SdSkip("ending the programs (a fault)");
   }
   SdUnlockAll;	//Also after a fault: the disks are needed again
-  if (sd_gate==SDG_ENDED) sd_gate=SDG_OPEN;	//Who waits at the gate looks again
+  if (blockers) sd_gate=SDG_OPEN;	//Who waits at the gate looks again
 }
 
 U0 SdKeep()
@@ -1011,7 +1009,10 @@ U0 SdWrites()
   if (writes) {
     end=SdUntil(SD_MS_LOCK);
     while (*writes>0 && cnts.jiffies<end) Sleep(10);
-    if (*writes>0) SdWriters;
+    if (*writes>0) {
+      sd_unsafe=TRUE;
+      SdWriters;
+    }
   }
   if (cut) {
     if (*cut!=sd_cut0) {	//The kernel wrote which task it was (KTask.HC)
