@@ -94,8 +94,13 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **88. After some typing mistakes the next line in the ring 3 command line fails.** Low.
 - *Found:* 31 December. Only that program is stopped. Repaired in 0ca99f0 for build 8, not tested yet
 
-**90. Eleven old folders on the HP have a wrong entry for the folder above.** Low.
-- *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged
+**110. One error while writing to a SATA disk can stop the start.** High.
+- *Found:* 1 January, build 9 in VirtualBox, once in two starts of the machine with UEFI and SATA. VirtualBox refused a write twice ("no memory"). After that CalicOS couldn't even read the disk any more, and the start ended in the debugger
+- *Not known yet:* whether VirtualBox had the trouble itself, or we sent it something wrong
+- *What it should do:* one passing error must not take the whole disk away. Being looked into (branch claude/ahci-recover)
+
+**90. Eleven old folders on the HP and the MacBook have a wrong entry for the folder above.** Low.
+- *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged. 1 January: the MacBook has the same eleven. A repair for them is written (branch claude/dotdot), not tested yet. Until then the hardware test's storage part says "fail" on both
 
 **91. No sound on the MacBook.** Medium.
 - *Seen:* 31 December, build 7, by the hardware test: the driver is loaded, but the card plays nothing

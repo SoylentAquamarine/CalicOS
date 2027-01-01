@@ -452,15 +452,15 @@ def start_up_errors(text):
 
 def memory_filled(said, memory):
     """The numbers of mem_vm.py's task, with the limits mem_vm.py has for 4 GB."""
-    got = [int(x) for x in said.split()]
-    if len(got) != 22:
-        return "FAIL", f"{len(got)} numbers and not 22" if got else "no result"
+    got = [int(x) for x in said.split()[:-1]]  # The last one, where the memory ends, is hexadecimal
+    if len(got) != 23:
+        return "FAIL", f"{len(got) + 1} numbers and not 24" if got else "no result"
     drawn, pool, count, past, bad, windows, moved, high, pieces, below, high_bad, cache, r3, r3_bad, whole, \
-        back, again, over, lost, join_us, types, split = got
+        back, again, over, lost, join_us, types, split, noroom = got
     wrong = [what for what, is_so in (
         ("no desktop", not drawn), ("too few pieces", count < 300), ("damaged below 2 GB", bad),
         ("size below 2 GB", not 1900 < pool >> 20 < 2048), ("windows for devices", not 8 <= windows <= 16),
-        ("memory moved", moved), ("pages with the wrong cache setting", types), ("too little above 2 GB", high < memory - 2200 or pieces*32 < high*0.7),
+        ("memory moved", moved), ("pages with the wrong cache setting", types), ("no memory for a table", noroom), ("too little above 2 GB", high < memory - 2200 or pieces*32 < high*0.7),
         ("pieces in the wrong half", below), ("damaged above 2 GB", high_bad), ("place of the disk cache", cache < 2048),
         ("ring 3 got too little", r3 < 8), ("damaged in ring 3", r3_bad), ("freed pieces not joined", not whole),
         ("a refused request isn't given back", (back, again, over) != (1, 1, 1) or lost > 8)) if is_so]
@@ -684,6 +684,7 @@ def main():
         if prepare:
             print(f"{len(names)} disks are ready, {time.monotonic() - began:.0f} s")
             return 0
+        vbox("list", "vms")  # Starts VirtualBox's service once: two first calls side by side can fail
         began = time.monotonic()
         todo, turn = list(names), threading.Lock()
 

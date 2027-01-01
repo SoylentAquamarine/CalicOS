@@ -8,7 +8,7 @@ What CalicOS has been run on, and which parts of each machine work. Real compute
 
 ## Real computers
 
-**What both run now:** build 5 of 0.1.4 (8d4e8ff), since about 15:20 on 31 December 2026. It arrived over the network, and both kept it after two minutes of trial: desktop, disk, network and SSH. "Today" below means that build.
+**What both run now:** build 9 of 0.1.4 (5cb868e), since about 16:07 on 1 January 2027. It arrived over the network, and both kept it after two minutes of trial: desktop, disk, network and SSH. "Today" below means that build.
 
 **Not tried with it on either computer:** three restarts in a row, the storage test, keyboard, sound, games, and a program in ring 3 with more than 256 MB. A date in the tables says when something was last seen working, often with an older version.
 

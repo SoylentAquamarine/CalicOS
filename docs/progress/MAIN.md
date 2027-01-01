@@ -1,11 +1,11 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 15:10)
+## Now (1 Jan 2027, 16:13)
 
-**In short.** The core comes first. Both computers run build 8 of 0.1.4 since 31 December, 22:45. Everything for build 9 is being finished and merged, one piece at a time.
+**In short.** The core comes first. Both computers run build 9 of 0.1.4 since 1 January, 16:07. Build 10 is being finished and merged, one piece at a time.
 
 **Next**
-1. Build 9: the rest of the tests in QEMU, then VirtualBox, then the HP and the MacBook
+1. Build 9: the disk error in VirtualBox (110), and the eleven old folder entries (90)
 2. Build 10: the test worker, the graceful shutdown's second round (108), the walled command line, faster drawing
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
 4. Then the rest of ring 3 and the root of C. Windows and everything else wait
@@ -14,7 +14,7 @@
 
 **Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), the network (107), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
-**The machines: both run be7c7d9 (0.1.4, build 8).**
+**The machines: both run 5cb868e (0.1.4, build 9).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
@@ -25,6 +25,13 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 16:13. Build 9 runs on the HP and the MacBook.**
+- *Hardware tests:* ten of eleven automatic ones passed on both, three restarts each included. Storage says "fail" on both because of the eleven old folder entries (90). Files are written, read and copied right
+- *VirtualBox:* six of seven machines passed, the USB one four times in a row. The seventh (UEFI from SATA): first VirtualBox's service wasn't up yet, then a check of ours was out of date (both corrected in the test), and in the third run **the start ended in the debugger after a disk error (110)**. So VirtualBox isn't clean yet
+- *My mistake:* the MacBook didn't answer for three minutes, and I took it for a hang. Somebody was using it, and the test worker pauses then. Its list says so now
+- *Found by the worker on the MacBook:* a connection whose firewall rule goes too early tries its last packet about 1000 times a second. Being repaired (claude/tcp-retry)
+- *Build 10:* 30 more tests passed
 
 **1 Jan, 15:45. In main, for build 10: the walled command line, old IDE disks, RAID mode (109). Build 9 stays as it is on claude/build9.**
 - *The 16 usual tests passed* on the three together (1feeb16), so did 14 attack rounds (57 to 70)
