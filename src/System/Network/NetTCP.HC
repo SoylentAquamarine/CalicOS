@@ -108,6 +108,7 @@ class CTCP
 };
 
 CTCP tcp_conns[TCP_NUM];
+I64 tcp_full_t=0;		//When a caller was last turned away because there was no place
 U8 *tcp_err="";			//Why the last TCPConnect() failed
 I64 tcp_listen_port=0;		//0: nobody may connect to us
 I64 tcp_challenge_t=0,tcp_challenge_n=0;
@@ -529,8 +530,10 @@ Bool TCPHear(CNetPkt *p)
 	n++;
     }
   }
-  if (use<0 || n>=2 || callers && room<2)
+  if (use<0 || n>=2 || callers && room<2) {
+    tcp_full_t=cnts.jiffies;
     return TRUE;			//Full: say nothing. It calls again.
+  }
   c=&tcp_conns[use];
   out=c->out;
   in=c->in;

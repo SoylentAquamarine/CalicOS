@@ -67,6 +67,8 @@ U0 SshDownSay(CSsh *s)
 Bool SshNextWaits()
 {//Has somebody called who can't be served because of this session?
   I64 i;
+  if (tcp_full_t && cnts.jiffies-tcp_full_t<2*JIFFY_FREQ)	//It calls again by itself
+    return TRUE;
   for (i=0;i<TCP_NUM;i++)
     if (tcp_conns[i].state==TCPS_OPEN && tcp_conns[i].heard && !tcp_conns[i].taken)
       return TRUE;

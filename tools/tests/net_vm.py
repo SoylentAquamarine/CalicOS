@@ -8,6 +8,7 @@ dead   the other side has gone, and a caller that never logs in (3 minutes)
 quiet  a silent session, and a long command that lets nothing else run (5 minutes)
 gone   a session whose computer has gone (2 minutes)       idle  half an hour of silence, with the clock moved
 tcp    NetTCPTest.HC                          last   DHCP from another server, an address that is taken
+update the updater's connections
 Each part starts where the one before it stopped; "last" must be the last one. Only QEMU's own network is used.
 --inject: put this worktree's network files into the copy of the image.
 """
@@ -244,14 +245,52 @@ class Tests:
             sock = self.ear.accept()[0]
             n = self.places(self.base + 1)
             g.ask(f"Kill(ot,{kill});")
+            sock.settimeout(5)
+            try:
+                while sock.recv(4096):
+                    pass
+            except OSError:     # broken off, or nothing came
+                pass
+            sock.close()
             m = self.places(self.base, 5)
             self.say(n == self.base + 1 and m == self.base, f"a program with a connection is {what}: the place is free", (n, m))
             g.ask("if (TaskValidate(ot)) Kill(ot);")
-            sock.close()
         n = g.num("UdpKept")
         g.ask('CTask *nt=Spawn(&NvTime,NULL,"NvTime");Sleep(500);I64 nk=UdpKept;Kill(nt);')
         m = g.num("UdpKept")
         self.say(m == n, "killed while it asks for the time: the place for questions isn't lost", (n, m))
+
+    def part_update(self):
+        """The updater: a list that isn't signed, and one that never comes"""
+        g = self.g
+        g.ask(f'DirMk("C:/etc");FileWrite("C:/etc/Update.TXT","10.0.2.2 {self.eport}",{len(str(self.eport)) + 9});')
+        asked = []
+
+        def serve():
+            for answer in (b"[1]" * 3000, b"s" * 64):
+                c = self.ear.accept()[0]
+                asked.append(c.recv(4096).split(b" ")[1])
+                c.sendall(b"HTTP/1.0 200 OK\r\nContent-Length: %d\r\n\r\n" % len(answer) + answer)
+                c.close()
+        w = threading.Thread(target=serve)
+        w.start()
+        o = g.do("UpdInstall;", 60)
+        w.join(20)
+        self.say("isn't signed" in o and asked == [b"/manifest.json", b"/manifest.sig"], "the updater fetches the list and its signature", (o, asked))
+        for what, answer in (("asks for the list", b""), ("gets it", b"HTTP/1.0 200 OK\r\nContent-Length: 9000\r\n\r\nxx")):
+            g.ask('U0 NvUpd(I64) {UpdInstall;while (TRUE) Sleep(1000);}CTask *ot=Spawn(&NvUpd,NULL,"NvUpd");')
+            sock = self.ear.accept()[0]
+            sock.recv(4096)
+            sock.sendall(answer)
+            time.sleep(1)
+            n = g.num("TcpUsed")
+            g.ask("Kill(ot,FALSE,TRUE);")
+            time.sleep(1)
+            sock.close()
+            m = self.places(self.base, 5)
+            busy = g.num("upd.busy")
+            self.say(n == self.base + 1 and m == self.base and not busy, f"Ctrl-Alt-C while it {what}: the place is free", (n, m, busy))
+            g.ask("if (TaskValidate(ot)) Kill(ot);")
 
     def part_over(self):
         """The client takes nothing for a while, and we go on typing"""
@@ -417,7 +456,7 @@ class Tests:
         o = self.g.do(src + '\nI64 tp;for (tp=7001;tp<=7004;tp++) NvRule("tcp",tp);NvRule("tcp",7999);'
                       'FwParseLine("allow tcp 10.0.2.200 80 test",&fw_rules[fw.rule_num++]);NetTCPTest1;NetTCPTest2;', 400)
         print(o)
-        self.say(o.count("PASS") == 20 and "FAIL " not in o and o.count("DONE") == 2, "NetTCPTest1 and 2")
+        self.say(o.count("PASS") == 21 and "FAIL " not in o and o.count("DONE") == 2, "NetTCPTest1 and 2")
         o = self.g.do('I64 cn=0,ci;for (ci=0;ci<30;ci++) if (!StrCmp(TtCut,"The other machine broke the connection.")) cn++;"cut %d\\n",cn;', 120)
         self.say("cut 30" in o, "30 connections that the other side breaks off", o)
 
@@ -437,7 +476,7 @@ def main():
     p.add_argument("image", type=Path)
     p.add_argument("--inject", action="store_true")
     p.add_argument("--name", default="run", help="the folder in build/net_vm, for two runs at a time")
-    p.add_argument("--only", default="arp,places,reuse,owner,over,torn,idle,tcp,last")
+    p.add_argument("--only", default="arp,places,reuse,owner,update,over,torn,idle,tcp,last")
     args = p.parse_args()
     t = Tests(args)
     began = time.time()

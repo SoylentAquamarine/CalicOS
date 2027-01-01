@@ -20,7 +20,7 @@ from tools.tests import slot_vm as sv  # noqa: E402
 HOOK = b"    //USB hot-plug"
 FILES = ["System/StartUp/NetBoot.HC"] + [f"System/Network/{n}.HC" for n in
                                          ("Net", "NetCfg", "NetTCP", "NetCmd", "Fw", "NetTime", "NetText")] + [f"System/Network/Ssh/{n}.HC" for n in
-                                         ("SshPkt", "Ssh", "SshTerm", "SshOut", "MakeSshOut")]
+                                         ("SshPkt", "Ssh", "SshTerm", "SshOut", "MakeSshOut")] + ["System/Update/Update.HC"]
 TASKS = r'''
 U8 *rb=NULL;
 Bool GuRead(I64 c,U8 *d,I64 n)
