@@ -176,6 +176,81 @@ class RiscVTests(unittest.TestCase):
                 self.assertNotIn("R_RISCV", relocs, "LLVM left addresses open")
                 self.assertEqual(flat.read_bytes(), ours)
 
+    def test_words_in_the_sources(self):
+        """Every instruction written as a number in the code generator and in the start files has its
+        text in the comment after it. LLVM must make the same number of that text; where the second
+        assembler knows the instruction, so must it."""
+        found = []
+        for name in ("Compiler/RiscVFun.HC", "Arch/RiscV/Rv.HH", "Arch/RiscV/Boot.HC"):
+            source = (ROOT / "src/System" / name).read_text("latin-1")
+            found += re.findall(r"(?m)^(?:#define \w+|\tDU32)\s+0x([0-9A-F]{8});?\s*//([a-z][a-z0-9.]* ?[^A-Z\n]*)$", source)
+        self.assertGreaterEqual(len(found), 40)
+        for word, text in found:
+            try:
+                self.assertEqual(rvref.assemble(text), [int(word, 16)], text)
+            except rvref.AsmError:
+                pass
+        theirs = llvm("\n".join(text for _, text in found) + "\n")
+        if theirs is None:
+            self.skipTest("llvm-mc isn't installed")
+        self.assertEqual([f"{w:08X}" for w in theirs], [word for word, _ in found])
+
+    def test_numbers_of_the_built_in_functions(self):
+        """Rv.HH names the functions the compiler makes itself by the number of their IC_ code."""
+        codes = {int(n, 16): name for name, n in re.findall(
+            r"#define IC_(\w+)\s+0x([0-9A-Fa-f]+)", (ROOT / "src/System/Compiler/CompilerA.HH").read_text("latin-1"))}
+        want = {"Bsf": "BSF", "Bsr": "BSR", "Bt": "BT", "Bts": "BTS", "Btr": "BTR", "Btc": "BTC", "LBts": "LBTS",
+                "LBtr": "LBTR", "LBtc": "LBTC", "QueInit": "QUE_INIT", "QueIns": "QUE_INS",
+                "QueInsRev": "QUE_INS_REV", "QueRem": "QUE_REM", "StrLen": "STRLEN", "ToUpper": "TOUPPER",
+                "ToI64": "TO_I64", "ToF64": "TO_F64", "ToBool": "TO_BOOL", "SwapU8": "SWAP_U8",
+                "SwapU16": "SWAP_U16", "SwapU32": "SWAP_U32", "SwapI64": "SWAP_I64", "AbsI64": "ABS_I64",
+                "SignI64": "SIGN_I64", "MinI64": "MIN_I64", "MinU64": "MIN_U64", "MaxI64": "MAX_I64",
+                "MaxU64": "MAX_U64", "ModU64": "MOD_U64", "SqrI64": "SQR_I64", "SqrU64": "SQR_U64", "Sqr": "SQR",
+                "Abs": "ABS", "Sqrt": "SQRT", "GetRFlags": "GET_RFLAGS", "SetRFlags": "SET_RFLAGS",
+                "GetRBP": "GET_RBP", "GetRSP": "GET_RSP", "GetTSC": "RDTSC"}
+        have = re.findall(r"(?m)^_intern 0x([0-9A-F]+) [^(]*?(\w+)\(", (ROOT / "src/System/Arch/RiscV/Rv.HH").read_text("latin-1"))
+        self.assertEqual(len(have), len(want))
+        for number, name in have:
+            self.assertEqual(codes[int(number, 16)], want[name], name)
+
+    def test_small_machine_f64_and_atomic(self):
+        """The small machine's F64 and atomic instructions, on a program whose results are known."""
+        program = """lui t0,2
+            csrs sstatus,t0
+            li a1,13
+            li a2,-4
+            fcvt.d.l f0,a1
+            fcvt.d.l f1,a2
+            fdiv.d f2,f0,f1
+            fsgnj.d f3,f0,f0
+            fcvt.l.d t1,f2,rtz
+            fcvt.d.l f2,t1
+            .word 0x0211704B        # fnmsub.d f0,f2,f1,f0: 13-(-3*-4)
+            fsgnj.d f0,f0,f3
+            fmv.x.d s1,f0
+            flt.d s3,f1,f0
+            fle.d s4,f0,f1
+            fsub.d f4,f1,f0
+            fcvt.l.d s2,f4,rtz
+            li t2,0x80200400
+            li a3,5
+            sd a3,0(t2)
+            amoor.w s5,a1,(t2)
+            ld s6,0(t2)
+            lr.d s7,(t2)
+            addi s7,s7,1
+            sc.d s8,s7,(t2)
+            ld s9,0(t2)
+            li a7,0x53525354
+            li a6,0
+            ecall"""
+        m = rvsim.Machine(rvref.image(rvref.assemble(program, rvcases.BASE)), rvcases.BASE)
+        self.assertEqual(m.run(), "reset")
+        self.assertEqual([rvsim.sx(m.x[r], 64) for r in (9, 18, 19, 20, 21, 22, 23, 24, 25)],
+                         [0x3FF0000000000000, -5, 1, 0, 5, 13, 14, 0, 14])
+        off = rvsim.Machine(rvref.image(rvref.assemble("fadd.d f0,f0,f0", rvcases.BASE)), rvcases.BASE)
+        self.assertIn("switched off", off.run())
+
 
 if __name__ == "__main__":
     unittest.main()

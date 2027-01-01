@@ -96,6 +96,64 @@ def riscv_qemu(image, work):
     return text.replace("\r", ""), ended
 
 
+# tools/tests/riscv/RuleRv.HC: what each line must show. The lines "fe..." depend on OptPass012, which both
+# processors share; they are reported and don't count until its repair is merged.
+M = (1 << 64) - 1
+RULES = {
+    "r1a": 0, "r1b": 1, "r1c": 0, "r1d": 0x8C55, "r1e": 0, "r2a": 0, "r2b": 0, "r2c": 1,
+    "r3a": 6, "r3b": 0x400, "fe4a": -5, "r4b": -5, "r4c": -5, "r4d": -2, "fe5a": 5, "fe5b": 5, "fe6a": 0, "fe6b": 0,
+    "r7a": 1, "r7b": 1, "r7c": 1, "r8": -5,
+    "r11a": 0x123456789ABCDE00, "r11b": -127, "r11c": 0x180000000, "r11d": -2,
+    "r12": 0x4010000000000000, "r12p": 0x4010000000000000, "r13a": 0x4034000000000000, "r13b": 2, "r13c": 1,
+    "r14a": 0x110, "r14b": 0x10, "r14c": 0, "r14d": 0x12345678, "r14e": 0x5678, "r14f": 1, "r14g": 0,
+    "r15a": 0x100F8, "r15b": 0xFFFFFFFC, "r15c": -0x80000000, "r15d": 0,
+    "r16a": -16, "r16b": 0x0FFFFFFFFFFFFFF0, "r16c": 0x0FFFFFFFFFFFFFF0, "r16d": -16, "r16e": 0, "r16f": 1,
+}
+
+
+def small_machine(image):
+    """Run an image made by RvCompile. Returns why it stopped, what it printed and the machine."""
+    if not image:
+        return "no image", "", None
+    m = rvsim.Machine(image, rvcases.BASE, size=8 << 20)
+    why = m.run(200000000)
+    return why, m.out.decode("latin-1").replace("\r", ""), m
+
+
+def generator(got, log, report):
+    """RvFun: the rules with known results, and the language test against x86-64. Returns nothing to add
+    to the failures itself: report() counts."""
+    why, text, m = small_machine(got("RuleRv.IMG"))
+    lines = dict(line.split(" ", 1) for line in text.splitlines() if " " in line)
+    wrong, known = [], []
+    for name, want in RULES.items():
+        have = lines.get(name)
+        if have != f"{want & M:016X}":
+            (known if name.startswith("fe") else wrong).append(f"{name}: {have}, must be {want & M:016X}")
+    report("code generator: the program of rules compiles and runs to its end",
+           "RVT rule 0" in log and why == "reset" and text.endswith("done\n"),
+           f"stopped by {why}" + (f" after {m.steps} instructions, pc {m.pc:#x}" if m else "") +
+           ("" if "RVT rule 0" in log else "\n" + log[-2500:]))
+    back = [n for n in RULES if not n.startswith("fe")]
+    report("code generator: every rule of its own gives the known result", not wrong and len(lines) >= len(RULES),
+           f"{len(back) - len(wrong)} of {len(back)} right" + "".join("\n       " + w for w in wrong))
+    print("--   rules that depend on the shared part of the compiler (OptPass012):",
+          f"{len(RULES) - len(back) - len(known)} of {len(RULES) - len(back)} right" +
+          "".join("\n       " + w for w in known))
+    why, text, m = small_machine(got("LangRv.IMG"))
+    x86 = got("LangX86.TXT").decode("latin-1").replace("\r", "")
+    report("code generator: the language test compiles and runs to its end",
+           "RVT lang 0" in log and why == "reset" and text.endswith("done\n"),
+           f"stopped by {why}" + (f" after {m.steps} instructions, pc {m.pc:#x}" if m else "") +
+           ("" if "RVT lang 0" in log else "\n" + log[-2500:]))
+    a, b = text.splitlines(), x86.splitlines()
+    differ = [f"line {n + 1}: RISC-V {p!r}, x86-64 {q!r}" for n, (p, q) in enumerate(zip(a, b)) if p != q]
+    report("code generator: the language test prints what x86-64 prints",
+           bool(b) and a == b, f"{len(b)} lines on x86-64, {len(a)} on RISC-V, {len(differ)} differ" +
+           "".join("\n       " + d for d in differ[:15]))
+    return 0
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     aot = sys.argv[2:3] == ["aot"]
@@ -122,8 +180,8 @@ def main():
             (work / "CompilerB.HH.Z").write_bytes(compress((ROOT / "src/System/Compiler/CompilerB.HH").read_bytes()))
             run("mcopy", "-o", "-i", drive, compiler, "::/System/Compiler/Compiler.BIN.Z")
             run("mcopy", "-o", "-i", drive, work / "CompilerB.HH.Z", "::/System/Compiler/CompilerB.HH.Z")
-    if not aot:  # the pieces of the code generator aren't in the compiler yet
-        job += '#include "C:/Temp/RvGenT.HC"\n'
+    if not aot:  # the code generator isn't in the compiler yet
+        job += '#include "C:/Temp/RvGenT.HC"\n#include "C:/Temp/RvFunT.HC"\n'
     (work / "RvT.HC").write_text(job)
     for path in (ROOT / "src/System/Compiler/RiscV.HC", ROOT / "src/System/Arch/RiscV/Hello.HC",
                  ROOT / "src/System/Arch/RiscV/Hello.TXT", work / "RvT.HC",
@@ -131,9 +189,15 @@ def main():
                  work / "RvCases.TXT", work / "SelfBuild.HC"):
         if not (aot and path.name == "RiscV.HC"):
             run("mcopy", "-o", "-i", drive, path, f"::/Temp/{path.name}")
-    text = qemu(work, "riscv", "RV-DONE", 150, "-smp", 2, "-m", 2048, "-drive",
+    if not aot:
+        for name in ("RvDrive.HC", "RvFunT.HC", "RuleRv.HC", "LangRv.HC", "LangX86.HC", "LangTest.HC"):
+            run("mcopy", "-o", "-i", drive, ROOT / "tools/tests/riscv" / name, f"::/Temp/{name}")
+        run("mcopy", "-o", "-i", drive, ROOT / "src/System/Compiler/RiscVFun.HC", "::/Temp/RiscVFun.HC")
+        for name in ("Rv.HH", "Boot.HC", "Virt.HC"):    # the projects include them from their place in the system
+            run("mcopy", "-o", "-i", drive, ROOT / "src/System/Arch/RiscV" / name, f"::/System/Arch/RiscV/{name}")
+    text = qemu(work, "riscv", "RV-DONE", 240, "-smp", 2, "-m", 2048, "-drive",
                 f"id=d0,if=none,format=raw,file={disk},cache=unsafe", "-device", "ide-hd,drive=d0,bus=ide.0")
-    for name in ("RvLog.DD", "RvOut.BIN", "RvHello.IMG", "RvGen.IMG"):
+    for name in ("RvLog.DD", "RvOut.BIN", "RvHello.IMG", "RvGen.IMG", "RuleRv.IMG", "LangRv.IMG", "LangX86.TXT"):
         subprocess.run(["mcopy", "-n", "-i", drive, f"::/Temp/{name}", str(work / name)],
                        stderr=subprocess.DEVNULL, env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
     disk.unlink()
@@ -196,6 +260,7 @@ def main():
         local = m.read(0x802FFFF0 - 16, 8), m.read(0x802FFFF0 - 8, 8)
         report("expression stack: constants and a local wait without a register, 40+2 is stored",
                local == (42, 0) and "RVT stack 300" in log, f"the local holds {local}")
+        failed += generator(got, log, report)
     real = riscv_qemu(work / "RvHello.IMG", work) if hello else None
     if real is None:
         print("--   hello in QEMU for RISC-V: NOT TESTED, qemu-system-riscv64 isn't installed")
