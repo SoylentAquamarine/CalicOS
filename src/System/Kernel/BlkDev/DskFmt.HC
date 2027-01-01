@@ -40,8 +40,7 @@ Bool DrvTypeSet(U8 drv_let,I64 type=FSt_REDSEA)
 		    throw('Drv');
 		}
 		if (type!=FSt_FAT12 && type!=FSt_FAT16) mbr.p[i].active=0x80;
-		ATAWriteBlks(bd,&mbr,offset,1);
-		return TRUE;
+		return BlkDevWrite(bd,&mbr,offset,1);
 	      }
 	    }
 	  }
@@ -77,7 +76,7 @@ Bool FATSmallType(CDrv *dv,I64 bits)
         mbr.p[i].type && mbr.p[i].type!=0xEE) {
       if (mbr.p[i].type==pt) return TRUE;
       mbr.p[i].type=pt;
-      return (*xfer)(&mbr,0,1,TRUE);
+      return BlkDevWrite(bd,&mbr,0,1);
     }
   return FALSE;
 }

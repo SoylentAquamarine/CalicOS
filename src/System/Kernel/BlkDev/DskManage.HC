@@ -226,6 +226,33 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
   return ok;
 }
 
+Bool BlkDevWrite(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt)
+{//Blocks of the whole disk, past the partitions' bounds: a partition table, a start program. What was written
+//before is on the disk first, and these when it returns TRUE. A disk that fails at it is closed for writing,
+//as in DrvFlush.
+  Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+  Bool ok=FALSE,unlock=BlkDevLock(bd);
+  try {
+    if (!(bd->flags&BDF_READ_ONLY && !(bd->flags&BDF_READ_ONLY_OVERRIDE)) && !(bd->flags&BDF_FLUSH_FAILED) &&
+	  (!(bd->flags&BDF_UNFLUSHED) || DiskSync(bd,FALSE))) {
+      if (bd->type==BDT_ATA) {
+	bd->flags|=BDF_UNFLUSHED;
+	ATAWriteBlks(bd,buf,blk,cnt);
+	ok=DiskSync(bd,FALSE);
+      } else if (bd->type==BDT_NVME && (cb=bd->RAM_dsk)) {
+	if (bd->flags&BDF_LATER) {
+	  bd->flags|=BDF_UNFLUSHED;
+	  if ((*cb)(buf,blk,cnt,2)) ok=DiskSync(bd,FALSE);
+	} else
+	  ok=(*cb)(buf,blk,cnt,TRUE);
+      }
+    }
+  } catch
+    if (unlock) BlkDevUnlock(bd);
+  if (unlock) BlkDevUnlock(bd);
+  return ok;
+}
+
 public Bool DiskOffline(U8 l,Bool eject=FALSE)
 {//Keep letters reserved for Mount. Eject applies to every sibling.
   CDrv *dv=Let2Drv(l,FALSE),*d;
