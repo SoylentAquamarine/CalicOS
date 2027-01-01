@@ -41,6 +41,11 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *What it can cost:* nothing on the start-up disk: saving flushes, and the log flushes it once more at the end. On a second disk nothing comes afterwards, so its last writes may still be in the disk's own memory when the power goes
 - *Repair:* on the branch claude/shutdown2, being tested, not in build 9
 
+**109. Disks aren't found when an Intel computer runs its disk controller in RAID mode.** High: CalicOS can't be installed there.
+- *Seen:* 1 January, reading, before putting CalicOS on an HP 17-by3xxx laptop. Many laptops with Intel processors are delivered that way, often without a choice in the BIOS
+- *Cause:* the driver asks for the class "AHCI" (0106). In RAID mode the same controller says 0104
+- *Repair:* on the branch claude/ahci-raid, being tested, for build 10. A disk that belongs to a RAID array is left alone. Not tried on a real computer yet
+
 **105. On old USB ports (OHCI) the keyboard can stay silent after a stick hung.** Low.
 - *Seen:* 1 January, only in QEMU, with a stick that answers late on purpose: build 8 in 1 of 6 tries. The stick goes on working, the keyboard comes back with a restart. The cause isn't known
 - *Since the repair of 104:* not seen in 16 tries. Single lost keys in these tests are QEMU's own, its log says so
