@@ -110,6 +110,7 @@ I64 ACOwnAdd(CTask *task,U8 *word,F64 timeout_time)
 Bool ACMayOffer(CTask *task,U8 *word)
 {//In a ring 3 command line: not the names of the system that it doesn't have. Other words are fine
   Bool own;
+  if (ac_shell_name && (*ac_shell_name)(word)) return TRUE;
   if (!HashFind(word,adam_task->hash_table,HTT_DEFINE_STR|HTT_GLBL_VAR|HTT_FUN|HTT_CLASS)) return TRUE;
   return ShellName(task,word,&own) && !own;	//Its own are in the list already
 }

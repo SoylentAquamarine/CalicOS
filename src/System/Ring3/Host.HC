@@ -444,7 +444,6 @@ U8 *R3IoBuf(CR3Win *w,I64 size)
 #include "::/System/Ring3/Allow"
 #include "::/System/Ring3/Parts"
 #include "::/System/Ring3/Picked"
-#include "::/System/Ring3/Term"
 extern I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE);
 #include "::/System/Ring3/Song"
 
@@ -529,11 +528,10 @@ U0 R3DirsMk(CR3Win *w,U8 *name)
   Free(st);
 }
 
-U8 *R3ShellPath(CR3Proc *p,I64 user)
+U8 *R3ShellAbs(CR3Win *w,U8 *st)
 {//The file that a command line means, as C:/Home/Music/a.TXT. The person types there, so it may look at
-//their files, but not where keys and passwords are. Works on the text alone. NULL: no
-  CR3Win *w=p->win;
-  U8 *st=R3Copy(p,user,R3F_NAME_MAX),*in,*res,*s,*e,*last,*base;
+//their files, but not where keys and passwords are. Works on the text alone. NULL: no. st is freed here
+  U8 *in,*res,*s,*e,*last,*base;
   I64 n;
   Bool ok=TRUE;
   if (!st) return NULL;
@@ -578,7 +576,12 @@ U8 *R3ShellPath(CR3Proc *p,I64 user)
   return NULL;
 }
 
-Bool R3ShellAsk(U8 *what,U8 *st,U8 *to)
+U8 *R3ShellPath(CR3Proc *p,I64 user)
+{
+  return R3ShellAbs(p->win,R3Copy(p,user,R3F_NAME_MAX));
+}
+
+Bool R3ShellAsk(U8 *what,U8 *st,U8 *to,Bool over=FALSE)
 {//The person says yes to each change by hand: a line that was pasted can't answer here
   CDoc *doc;
   I64 res,t0;
@@ -589,6 +592,7 @@ Bool R3ShellAsk(U8 *what,U8 *st,U8 *to)
     doc->flags|=DOCF_ESC_CANCELS;
     StrCpy(doc->filename.name,"Permission");
     DocPrint(doc,"\n The command line wants to $$RED$$%s$$FG$$\n\n $$RED$$%Q$$FG$$\n",what,st);
+    if (over && FileFind(st,,FUF_Z_OR_NOT_Z)) DocPrint(doc,"\n $$RED$$There is such a file already. It would be replaced.$$FG$$\n");
     if (to) {
       DocPrint(doc,"\n to\n\n $$RED$$%Q$$FG$$\n",to);
       if (FileFind(to,,FUF_Z_OR_NOT_Z)) DocPrint(doc,"\n $$RED$$There is such a file already. It would be replaced.$$FG$$\n");
@@ -603,14 +607,37 @@ Bool R3ShellAsk(U8 *what,U8 *st,U8 *to)
   return res==1;
 }
 
+Bool R3HomeLeafOk(U8 *leaf)
+{//A file right in C:/Home: not one that the system runs, or reads commands from
+  if (StrFind(".HC",leaf,SFF_IGNORE_CASE) || StrFind(".BIN",leaf,SFF_IGNORE_CASE) || StrFind(".IN",leaf,SFF_IGNORE_CASE))
+    return FALSE;
+  return StrNICmp(leaf,"Home",4) && StrNICmp(leaf,"Once",4) && StrNICmp(leaf,"RunOnce",7) && StrNICmp(leaf,"MakeHome",8) &&
+	StrNICmp(leaf,"PersonalMenu",12) && StrNICmp(leaf,"Registry",8) && StrICmp(leaf,"Ring3");
+}
+
+Bool R3RootOk(U8 *dir,U8 *leaf)
+{//A file right on a stick or a second disk, D:/a.TXT. Not where a system starts from
+  U8 st[16];
+  if (StrLen(dir)!=2 || *dir=='C' || !R3PathOk(leaf)) return FALSE;
+  StrPrint(st,"%s/System",dir);
+  if (FileFind(st,,FUF_JUST_DIRS)) return FALSE;
+  StrPrint(st,"%s/EFI",dir);
+  if (FileFind(st,,FUF_JUST_DIRS)) return FALSE;
+  return StrNICmp(leaf,"System",6) && StrNICmp(leaf,"EFI",3) && StrNICmp(leaf,"Boot",4) && StrNICmp(leaf,"RecycleBin",10);
+}
+
 Bool R3ShellMay(CR3Win *w,U8 *st)
 {//May the command line change this file at all? Its own always; others in a folder that R3FolderOk
 //allows, so nothing that runs in ring 0 by itself
-  U8 *dir=StrNew(st);
+  U8 *dir=StrNew(st),*leaf=StrLastOcc(st,"/")+1;
   I64 n=StrLen(w->files);
   Bool res;
   *StrLastOcc(dir,"/")=0;
   res=!StrNICmp(st,w->files,n) && st[n]=='/' || R3FolderOk(dir);
+  if (!res) {
+    if (!StrICmp(dir,"C:/Home")) res=R3HomeLeafOk(leaf);
+    else res=R3RootOk(dir,leaf);
+  }
   Free(dir);
   return res;
 }
@@ -621,13 +648,14 @@ I64 R3ShellChange(CR3Proc *p,I64 what,U8 *st,CR3File *io)
   CDirEntry de;
   U8 *to=NULL,*src=NULL,*tmp,*leaf;
   I64 res=0,n=StrLen(w->files);
+  Bool own=!StrNICmp(st,w->files,n) && st[n]=='/';
   if (!FileFind(st,&de,FUF_Z_OR_NOT_Z)) {
     "$$RED$$There is no such file.$$FG$$\n";
     return 0;
   }
   src=de.full_name;	//With its .Z, if it has one
   if (de.attr&RS_ATTR_DIR) {
-    "$$RED$$That is a folder. From here only single files can be changed so far.$$FG$$\n";
+    "$$RED$$That is a folder. DelTree, CopyTree and Move do that, each alone on a line.$$FG$$\n";
     Free(src);
     return 0;
   }
@@ -654,10 +682,14 @@ I64 R3ShellChange(CR3Proc *p,I64 what,U8 *st,CR3File *io)
   else {
     if (what==R3F_COPY) tmp="copy";
     else if (what==R3F_MOVE) tmp="move";
-    else tmp="delete";
-    if (what==R3F_DEL && !StrNICmp(src,w->files,n) && src[n]=='/' || R3ShellAsk(tmp,src,to)) {
-      if (what==R3F_DEL) res=Del(src,FALSE,FALSE,FALSE)>0;
-      else {
+    else if (BinDrive(*src)) tmp="move to the Recycle Bin";
+    else tmp="delete for good (this drive has no Recycle Bin)";
+    if (what==R3F_DEL && own || R3ShellAsk(tmp,src,to)) {
+      if (what==R3F_DEL) {
+	if (own || !BinDrive(*src)) res=Del(src,FALSE,FALSE,FALSE)>0;
+	else if (!(res=BinThrow(src)==BIN_OK))
+	  "$$RED$$The Recycle Bin can't take it. DelGood deletes for good.$$FG$$\n";
+      } else {
 	tmp=StrNew(to);
 	*StrLastOcc(tmp,"/")=0;
 	if (StrLen(tmp)>2 && !FileFind(tmp,,FUF_JUST_DIRS))
@@ -675,6 +707,31 @@ I64 R3ShellChange(CR3Proc *p,I64 what,U8 *st,CR3File *io)
   Free(src);
   return res;
 }
+
+I64 R3ShellWrite(CR3Proc *p,U8 *st,CR3File *io)
+{//A file outside the command line's own folder: the person says yes to each. st: where
+  CR3Win *w=p->win;
+  U8 *dir,*data;
+  I64 res=R3_EACCES;
+  if (!R3ShellMay(w,st)) {
+    "$$RED$$Nothing can be changed there from here: it belongs to the system, or things in it run by themselves.$$FG$$\n";
+    return res;
+  }
+  dir=R3DirOf(st);
+  if (!R3There(dir,TRUE) || R3There(st,TRUE)) "$$RED$$There is no folder to put it in, or there is a folder with that name.$$FG$$\n";
+  else {
+    data=R3IoBuf(w,io->size+1);	//Before the question, so it can't be changed behind it
+    R3Arm(p);
+    MemCpy(data,io->buf,io->size);
+    if (R3ShellAsk("write this file",st,NULL,TRUE)) res=FileWrite(st,data,io->size)!=0;
+    else "Not done.\n";
+    R3IoFree(w);
+  }
+  Free(dir);
+  return res;
+}
+
+#include "::/System/Ring3/Term"
 
 I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 {//The files of a program: only those in its own folder
@@ -704,9 +761,9 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
     }
     i=StrLen(w->files);
     if (what==R3F_WRITE && (StrNICmp(st,w->files,i) || st[i]!='/')) {
-      "$$RED$$From here nothing can be changed there yet, only in %Q$$FG$$\n",w->files;
+      res=R3ShellWrite(p,st,&io);
       Free(st);
-      return R3_EACCES;
+      return res;
     }
     said=FALSE;
   } else
@@ -1018,11 +1075,6 @@ Bool R3HelpLine(U8 *line)
   I64 i=0;
   Bool own,man=FALSE;
   while (*st==CH_SPACE) st++;
-  if (!StrCmp(st,"TermFull;")) {	//In a window of its own, after a question
-    if (ShellName(Fs,"TermFull")) return FALSE;
-    TermFull;
-    return TRUE;
-  }
   if (!StrNCmp(st,"Man(\"",5)) {
     man=TRUE;
     for (st+=5;('A'<=*st<='Z' || 'a'<=*st<='z' || '0'<=*st<='9' || *st=='_') && i<63;st++) name[i++]=*st;
@@ -1050,7 +1102,7 @@ Bool R3HelpLine(U8 *line)
 I64 R3Line(CR3Proc *p)
 {//The next line of a command line that compiles. Where it starts, 0 at the end
   CR3Win *w=p->win;
-  U8 *line,*st,*out=MStrPrint(R3_TMP_NAME "_L",Fs),*bin=MStrPrint("%s.BIN.Z",out),*dir,*pmt;
+  U8 *line,*st,*more,*out=MStrPrint(R3_TMP_NAME "_L",Fs),*bin=MStrPrint("%s.BIN.Z",out),*dir,*pmt;
   CHashTable *names;
   I64 res=0,i,open;
   Bool end=FALSE;
@@ -1063,8 +1115,24 @@ I64 R3Line(CR3Proc *p)
       } else
 	*w->lines=0;
       end=!*line;
+      while (*w->lines && R3TermOpen(line)) {//It goes on in the next one
+	more=StrNew(w->lines);
+	if (st=StrFirstOcc(more,"\n")) *st=0;
+	StrCpy(w->lines,w->lines+StrLen(more)+(st!=NULL));
+	st=MStrPrint("%s\n%s",line,more);
+	Free(more);
+	Free(line);
+	line=st;
+      }
     } else {
-      line=R3TermLine(w);
+      line=R3TermLine(w,FALSE);
+      while (R3TermOpen(line)) {
+	more=R3TermLine(w,TRUE);
+	st=MStrPrint("%s\n%s",line,more);
+	Free(more);
+	Free(line);
+	line=st;
+      }
       end=!StrCmp(line,"exit");
     }
     Fs->cmp_type=RT_I0;
@@ -1074,7 +1142,10 @@ I64 R3Line(CR3Proc *p)
     Fs->cmp_keep=p->kstk;	//See CmpDeep
     i=FALSE;
     try {
-      if (!end && *line && !R3HelpLine(line) && !R3MakeLine(line,dir,out)) i=TRUE;
+      if (!end && *line && !R3HelpLine(line) && !R3TermDo(w,line)) {
+	if (!R3MakeLine(line,dir,out)) i=TRUE;
+	else R3TermHint(line);
+      }
       Fs->cmp_keep=TRUE;
       if (i) {
 	res=R3LoadMore(p,bin);
@@ -1110,6 +1181,7 @@ Bool R3Again(CR3Proc *p,I64 res)
   CR3Win *w=p->win;
   CHashExport *ex;
   CDC *dc;
+  U8 *st;
   if (!w->shell || !(ex=HashFind("R3ShellLoop",p->syms,HTT_EXPORT_SYS_SYM))) return FALSE;
   if (p->fvec>=0) {
     if (!w->ran) return FALSE;
@@ -1118,6 +1190,7 @@ Bool R3Again(CR3Proc *p,I64 res)
     if (p->out_len) {
       StrUtil(p->out,SUF_REM_TRAILING);
       "$$RED$$%Q$$FG$$\n",p->out;
+      if (st=StrLastOcc(p->out,":")) R3TermHint(st);
     }
   } else if (res==R3_STOPPED)
     "$$RED$$Stopped.$$FG$$\n";

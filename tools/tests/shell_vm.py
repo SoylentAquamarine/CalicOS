@@ -15,8 +15,9 @@ sys.path.insert(0, str(ROOT))
 from tools.tests import slot_vm as sv  # noqa: E402
 
 HOOK = b"    //USB hot-plug"
-SRC = ("System/Adam/AutoComplete/ACFill.HC", "System/Adam/AutoComplete/ACTask.HC", "System/Ring3/Host.HC",
-       "System/Ring3/ShellLib.HC", "System/Ring3/ShellLoop.HC")
+SRC = ("System/Adam/AutoComplete/ACFill.HC", "System/Adam/AutoComplete/ACTask.HC", "System/Adam/DolDoc/DocPopUp.HC",
+       "System/Adam/DolDoc/DocTerm.HC", "System/Ring3/Host.HC",
+       "System/Ring3/Term.HC", "System/Ring3/ShellLib.HC", "System/Ring3/ShellLoop.HC")
 # a line, and what must be in the text afterwards ("" for nothing to look for)
 LINES = [
     ('"first %d\\n",2+3;', "first 5"),
@@ -87,7 +88,9 @@ LINES = [
     ('Type("Q:/x");', "can use here"),
     ('Cd("::/etc");', "=0"),
     ('Dir("C:/etc./");', "can use here"),
-    ('FileWrite("Docs/new.TXT","x",1);', "nothing can be changed there"),
+    ('FileWrite("Once.HC","x",1);', "can be changed there from here: it belongs"),
+    ('FileWrite("C:/Programs/new.TXT","x",1);', "can be changed there from here: it belongs"),
+    ('FileWrite("HomeSys.TXT.HC.Z","x",1);', "can be changed there from here: it belongs"),
     ('Del("C:/Kernel.BIN.C");', "belongs to the system"),
     ('Del("Once.HC");', "belongs to the system"),
     ('Del("C:/System/Ring3/Host.HC");', "belongs to the system"),
@@ -99,11 +102,12 @@ LINES = [
     ('Copy("C:/etc/secret.TXT","Docs");', "can use here"),
     ('Copy("Docs/Part.HC","C:/etc/x.HC");', "can't go there"),
     ('Copy("Docs/Part.HC","Docs/Part.HC");', "can't go there"),
-    ('Del("Docs/sub");', "That is a folder"),
+    ('Del("Docs/sub");', "DelTree for a folder"),
+    ('if (1) Del("Docs/sub");', "That is a folder"),
     ('Del("Docs/none.TXT");', "no such file"),
     ('FileWrite("~/Ring3/Files/CommandLine/n.TXT","mine",4);', "=1"),
     ('Type("~/Ring3/Files/CommandLine/n.TXT");', "mine"),
-    ('FileWrite("~/Ring3/Files/CommandLine/../Other/n.TXT","x",1);', "nothing can be changed there"),
+    ('FileWrite("~/Ring3/Files/CommandLine/../Other/n.TXT","x",1);', "can be changed there"),
     # in an error message these were commands of the document, run in ring 0
     ('5 "$$WW,FileWrite(\\"::/Home/RAN1.TXT\\",\\"ran\\",3)$$";', "Missing"),
     ('#define EVIL 5 "$$WW,FileWrite(\\"::/Home/RAN2.TXT\\",\\"ran\\",3)$$";', ""),
@@ -121,6 +125,42 @@ LINES = [
     ('Man("Four"); "both\\n";', "Not there for programs in ring 3 yet: Man"),
     ('Man("::/etc/secret.TXT");', "Not there for programs in ring 3 yet: Man"),
     ('Man("$$WW,FileWrite(1)$$");', "Not there for programs in ring 3 yet: Man"),
+    # over several lines
+    ("I64 Tall(I64 n)\n{\n  I64 i,s=0; //with a (\n\n  for (i=0;i<n;i++)\n    s+=i;\n  return s;\n}", ""),
+    ('"tall %d\\n",Tall(5);', "tall 10"),
+    ("for (a=0;a<2;a++) {\n\"two %d\\n\",a;\n}", "two 1"),
+    ("I64 both=1+\n(2+\n3);", ""),
+    ("if (a==2)\n\"yes %d\\n\",a;", "yes 2"),
+    ("a=3;", ""),
+    # what the system does for a line
+    ('DirMk("Docs/made");', "Made: C:/Home/Docs/made"),
+    ('DirMk("Docs/made");', "That is there already"),
+    ('DirMk("C:/System/made");', "belongs to the system"),
+    ('DirMk("C:/made");', "belongs to the system"),
+    ('DirMk("Docs/nowhere/made");', "should be in isn't there"),
+    ('Cd("Docs");Dir;', "Up to C:/Home"),
+    ('"%s\\n",DirCur;', "C:/Home/Docs"),
+    ('Cd("..");DocTop;DocBottom;', ""),
+    ('Find("PartFun","Docs/*");', "Found: 1"),
+    ('Find("SECRET","~/*");', "Found: 0"),
+    ('DelTree("C:/System/Ring3");', "belongs to the system"),
+    ('DelTree("~");', "belongs to the system"),
+    ('DelTree("Ring3");', "belongs to the system"),
+    ('DelGood("*.HC");', "belongs to the system"),
+    ('CopyTree("Docs","Copied");', "keys or passwords"),
+    ('CopyTree("Docs/sub","Docs/sub/in");', "into itself"),
+    ('CopyTree("Docs/sub","C:/System/in");', "belongs to the system"),
+    ('Rename("Docs","C:/Programs/Docs");', "belongs to the system"),
+    ('Rename("C:/Home","C:/Homes");', "belongs to the system"),
+    ('Move("C:/System","Docs");', "belongs to the system"),
+    ('Ed("::/etc/secret.TXT");', "can use here"),
+    ('Type("::/etc/secret.DD");', "can use here"),
+    ('MemRep;', "Mem"),
+    ('NetRep;', "Network"),
+    ('I64 x1=5; Settings;', "Settings is for the system"),
+    ('DocPut;', "has it: TermFull;"),
+    ('I64 Find(I64 n) {return n;}', ""),
+    ('Find(77);', "=77"),
     ('"last %d\\n",a;', "last 3"),
 ]
 # with questions, and the answers
@@ -133,6 +173,15 @@ ASKED = [  # Never the same question twice in a row: see question()
     ('Copy("Docs/$$RED$$x.TXT","Docs/$$HL,1$$y.TXT");', "yes"),
     ('Del("Docs/$$RED$$x.TXT");', "yes"),
     ('Del("Docs/Letter 1.TXT");', "yes"),
+    ('FileWrite("Docs/new.TXT","new",3);', "yes"),
+    ('FileWrite("Docs/no.TXT","new",3);', "no"),
+    ('FileWrite("plain.TXT","new",3);', "yes"),
+    ('CopyTree("Docs/sub","Docs/sub2");', "yes"),
+    ('Rename("Docs/sub2","Docs/sub3");', "yes"),
+    ('DelTree("Docs/sub");', "yes"),
+    ('Copy("Docs/sub3/*.TXT","Docs");', "yes"),
+    ('DelGood("Docs/sub3/*.TXT");', "yes"),
+    ('DelTreeGood("Docs/sub3");', "yes"),
 ]
 GUEST = r'''
 U0 ShOffer(I64)
@@ -319,6 +368,7 @@ def main():
         vm.wait()
     out, failed = get("OUT"), 0
     (folder / "out.txt").write_text(out)
+    out = re.sub(r'\$(?:MA,T=|LK,)"([^"]*)"[^$]*\$', r"\1", out)
     plain = re.sub(r"(?<!\$)\$[A-Z][^$]*\$(?!\$)", "", out)
 
     def say(ok, what):
@@ -343,13 +393,18 @@ def main():
     asks = get("ASK2")
     (folder / "ask.txt").write_text(asks)
     (folder / "typed.txt").write_text(get("TYPE2"))
-    say(asks.count("Not done.") == 2 and asks.count("ans=0x00000001") == 6, "asked: two times no, six times yes")
-    say(not get("Docs/Copy") and "PartFun" in get("Docs/sub/Copy"), "copied, replaced and moved")
+    say(asks.count("Not done.") == 3 and asks.count("ans=0x00000001") == 6, "asked: three times no")
+    say(not get("Docs/sub/Copy") and "PartFun" in get("Docs/Copy"), "copied, replaced and moved; folders too, and by *")
+    say("1 of 1 in the Recycle Bin" in asks and "The folder is in the Recycle Bin" in asks, "Del and DelTree: into the Recycle Bin")
+    bin_ = sv.run("mdir", "-b", "-a", "-i", c, "::/RecycleBin", ok=False).decode("latin-1")
+    say("Letter 1.TXT" in bin_ and "-sub" in bin_, "and there they are: " + " ".join(bin_.split("\n")))
+    say("sub3" not in sv.run("mdir", "-b", "-i", c, "::/Home/Docs").decode("latin-1"), "DelTreeGood: gone")
+    say(get("Docs/new") == "new" and get("plain") == "new" and not get("Docs/no"), "FileWrite elsewhere, after a yes")
     say(not get("Docs/Letter 1") and "PartFun" in sv.run("mtype", "-i", c, "::/Home/Docs/Part.HC").decode(),
         "deleted only what was allowed")
     say("$$RED$$x.TXT to" in asks and "$$HL,1$$y.TXT" in asks, "a $ in a file's name is only a letter")
     say(get("Docs/$HL,1$y") == "odd name" and not get("Docs/$RED$x"), "and such files are copied and deleted")
-    say(not get("Docs/new") and not get("Docs/secret"), "nothing new without a yes")
+    say(not get("Docs/secret"), "nothing new without a yes")
     say(sv.run("mdir", "-b", "-i", c, "::/Kernel.BIN.C", ok=False) != b"", "the kernel is there")
     say(not get("RAN"), "#exe doesn't run")
     say(not any(get(f"RAN{i}") for i in range(1, 6)), "nothing runs from an error message or printed text")

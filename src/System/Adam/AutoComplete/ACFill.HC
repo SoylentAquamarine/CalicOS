@@ -221,6 +221,8 @@ Bool ACShell(CTask *task)
   return TaskValidate(task) && task->gs==Gs && task->r3_proc && task->r3_proc->syms && task->cmp_names;
 }
 
+Bool (*ac_shell_name)(U8 *name)=NULL;	//A command that the system carries out for such a line: Ring3/Term.HC
+
 Bool ShellName(CTask *task,U8 *name,Bool *_own=NULL)
 {//Can a line in this ring 3 command line use this name? *_own: it was made there, not in the library
   CHashTable *t,*next;
