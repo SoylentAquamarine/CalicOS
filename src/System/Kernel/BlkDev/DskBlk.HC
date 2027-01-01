@@ -90,7 +90,7 @@ U0 DrvFlush(CDrv *dv)
   CBlkDev *bd;
   CDrv *d;
   I64 i;
-  Bool unlock;
+  Bool unlock,asked=FALSE;
   DrvChk(dv);
   bd=dv->bd;
   if (bd->flags&BDF_FLUSH_FAILED) throw('NvIO');
@@ -99,6 +99,7 @@ U0 DrvFlush(CDrv *dv)
     unlock=DrvLock(dv);
     if (bd->flags&BDF_FLUSH_FAILED) throw('NvIO');
     if (bd->flags&BDF_UNFLUSHED) {//Another task may have done it while we waited
+      asked=TRUE;
       switch (bd->type) {
 	case BDT_NVME:
 	  cb=bd->RAM_dsk;
@@ -113,10 +114,11 @@ U0 DrvFlush(CDrv *dv)
 	  break;
       }
       bd->flags&=~BDF_UNFLUSHED;
+      asked=FALSE;
     }
     if (unlock) DrvUnlock(dv);
   } catch {
-    if (!(bd->flags&BDF_FLUSH_FAILED) && Fs->except_ch!='Break') {
+    if (asked && Fs->except_ch!='Break') {//Not if it was pulled out while we waited, or Ctrl-Alt-C
       bd->flags|=BDF_FLUSH_FAILED;
       LogPut(LP_FILES,LL_ERROR,"Drive %C couldn't put down what was written. Nothing more is written to this disk",Drv2Let(dv));
     }
