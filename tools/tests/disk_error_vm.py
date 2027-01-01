@@ -3,15 +3,17 @@
 
 QEMU gives errors back for the disk CalicOS starts from: for one command, early or later, or for all of them.
   read:  the first read of one file the start needs. A second try works, so nobody should notice
-  write: the 3rd, the 20th, or every write from the 3rd on. After one error the disk works as before. (The first
-         one comes from CalicOS's loader, through the firmware)
+  write: the 1st, the 20th, or every write. After one error the disk works as before
   none:  no error at all. Runs first; if it fails, the other cases of that kind of disk aren't tried
   flush: the 1st, the 5th, or every flush (the order to put down for good what the disk still keeps in its own
-         memory). A failed flush is never asked again: the disk is closed for writing, but reading goes on
+         memory). A failed flush is never asked again: the disk is closed for writing, but reading goes on. Over the
+         desktop a window says so. USB is different for the first flush: it is a question at the start, before anything
+         is written. One error is asked again. After two the stick counts as one that knows no flush, and the log says so
 Each time the desktop must come, and files must be readable. What CalicOS says comes over the serial port,
 because the disk may not take anything any more. Each case also proves that the error was delivered: QEMU counts the
 failed commands of the disk (and for some disks reports each), and the first must come when CalicOS has the
-computer, not the firmware (seen at the address of the processor's page tables). Logs and pictures: build/disk-error/KIND-CASE.
+computer, not the firmware (seen at the address of the processor's page tables). CalicOS's loader writes and flushes too, through the
+firmware. The run without errors counts that, and the others begin to count behind it. Logs and pictures: build/disk-error/KIND-CASE.
 
 With --vbox it runs in VirtualBox instead (through "tools/vmslot.sh all", no QEMU beside it), SATA only:
   a second disk, whose file is cut short, so that one place can't be read. After each such error a good place must
@@ -42,6 +44,39 @@ WORK = ROOT / "build/disk-error"
 # Loaded in the Adam task during the start, as vbox_vm.py does. It waits for the desktop in a task of its own.
 GUEST = checks.PRELUDE + r'''
 U8 *de_names[4]={"C:/System/Adam/ShutDown.HC","C:/System/Kernel/KernelA.HH","C:/System/Kernel/Log.HC","C:/System/Compiler/CompilerA.HH"};
+I64 *DeVar(U8 *name)
+{//A variable of the desktop's own task
+  CHashGlblVar *v=HashFind(name,wmTopTask->hash_table,HTT_GLBL_VAR);
+  if (v) return v->data_addr;
+  return NULL;
+}
+U0 DeTraySave()
+{
+  SetNumPut("detest",7);
+}
+U0 DeSettings()
+{//Both ways in which the desktop itself saves a setting
+  I64 *bar=DeVar("cdBarSave"),*tr=DeVar("cdTraySave"),n=0;
+  U8 *b=NULL;
+  CTrayIcon *t=TrayAdd("Disk error test");
+  t->save=&DeTraySave;
+  if (bar && tr) {
+    *bar=0;
+    *tr=tray_num-1;
+    TaskMsg(wmTopTask,0,MSG_KEY_DOWN,CH_ESC,SC_ESC,0);
+    Sleep(1500);
+    if (*bar==-1 && *tr==-1) n=1;
+  }
+  SmSerial("DISK|settings asked|%d\n",n);
+  n=0;
+  try
+    b=FileRead("::/etc/Settings.TXT");
+  catch
+    Fs->catch_except=TRUE;
+  if (b && StrMatch("detest=7",b) && StrMatch("taskbar=0",b)) n=1;
+  Free(b);
+  SmSerial("DISK|settings saved|%d\n",n);
+}
 U0 DeTask(I64)
 {
   I64 i,n,bad=0,size;
@@ -78,6 +113,7 @@ U0 DeTask(I64)
     if (!size) i--;
   }
   Free(b);
+  DeSettings;
   SmSerial("DISK|END\n");
 }
 Spawn(&DeTask,NULL,"DiskError");
@@ -155,9 +191,10 @@ READ_FILE = "::/System/Adam/ShutDown.HC.Z"
 CASES = {
     "none": (None, 0, True),
     "read": ("read", 1, True),
-    "write-3": ("write", 3, True), "write-20": ("write", 20, True), "write-all": ("write", -3, None),
-    "flush-1": ("flush", 1, False), "flush-5": ("flush", 5, False), "flush-all": ("flush", 0, False),
+    "write-1": ("write", 1, True), "write-20": ("write", 20, True), "write-all": ("write", -1, None),
+    "flush-1": ("flush", 1, False), "flush-5": ("flush", 5, False), "flush-all": ("flush", -1, False),
 }
+BEFORE = {}     # Kind of disk: writes and flushes before CalicOS has the computer
 MACHINE = {"ahci": "q35", "nvme": "q35", "usb": "q35", "ide": "pc"}
 DEVICE = {"ahci": ["-device", "ide-hd,drive=bad,bus=ide.0,bootindex=1"], "nvme": ["-device", "nvme,serial=x,drive=bad,bootindex=1"],
           "ide": ["-device", "ide-hd,drive=bad,bus=ide.0,unit=0,bootindex=1"],
@@ -209,6 +246,8 @@ def answers(text):
 
 def one(image, kind, case, say):
     what, count, writable = CASES[case]
+    if kind == "usb" and case in ("flush-1", "flush-all"):
+        writable = True
     cr3 = ""
     folder = WORK / f"{kind}-{case}"
     shutil.rmtree(folder, ignore_errors=True)
@@ -219,6 +258,8 @@ def one(image, kind, case, say):
     if what == "read":
         head = sv.run("mcopy", "-i", c, READ_FILE, "-")[:512]
         sector = raw.read_bytes().index(head) // 512
+    if what in ("write", "flush"):
+        count += BEFORE[kind][what] * (1 if count > 0 else -1)
     cfg.write_text(rules(what, count, sector))
     # The events come from the raw driver, so blkdebug is the one below it
     graph = {"driver": "raw", "node-name": "bad", "file": {"driver": "blkdebug", "config": str(cfg),
@@ -231,7 +272,7 @@ def one(image, kind, case, say):
          "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
          "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd",
          "-blockdev", json.dumps(graph), *DEVICE[kind],
-         *(["-trace", "pci_nvme_err_aio"] if kind == "nvme" else [])],  # QEMU doesn't count failed flushes of an NVMe disk
+         *(["-trace", "pci_nvme_err_aio", "-trace", "pci_nvme_flush_ns"] if kind == "nvme" else [])],  # QEMU doesn't count failed flushes of an NVMe disk
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True)
     began, text, events, tables, mine, first = time.time(), "", [], None, None, None
     counts = {}
@@ -266,8 +307,13 @@ def one(image, kind, case, say):
                     tables = cr3
                 elif cr3 != tables and mine is None and int(cr3, 16) < 0x400000:
                     mine = now          # CalicOS: 0x11B000. The firmware: 0x800000 or near the end of memory
-            if kind == "nvme" and what == "flush":
-                counts["flush"] = (folder / "qemu.txt").read_text("latin-1").count("pci_nvme_err_aio")
+            if kind == "nvme":
+                seen = (folder / "qemu.txt").read_text("latin-1")
+                counts["all flush"] = seen.count("pci_nvme_flush_ns")
+                if what == "flush":
+                    counts["flush"] = seen.count("pci_nvme_err_aio")
+            if case == "none" and (mine is None or mine == now):
+                BEFORE[kind] = {"write": counts.get("all wr", 0), "flush": counts.get("all flush", 0)}
             if first is None and (counts.get("rd") or counts.get("wr") or counts.get("flush")):
                 first = now
             text = port.read_text("latin-1") if port.exists() else ""
@@ -284,11 +330,13 @@ def one(image, kind, case, say):
         p.wait()
         log.close()
     (folder / "proof.txt").write_text(f"CR3 first {tables}, last {cr3}; CalicOS at {mine}; first error at {first}\n{counts}\n{events}\n")
+    if case == "none":
+        print(f"     {kind}: before CalicOS has the computer: {BEFORE.get(kind)}")
     print(f"     {kind} {case}: CalicOS has the computer after {mine or -1:.1f} s, first error after {first or -1:.1f} s, {counts}, "
           f"{len(events)} reports {events[:2]}")
     if what:
         n = counts.get({"read": "rd", "write": "wr", "flush": "flush"}[what], 0)
-        say(n == 1 if count > 0 else n > 0, f"{kind} {case}: {n} errors were delivered")
+        say(n == 1 if CASES[case][1] > 0 else n > 0, f"{kind} {case}: {n} errors were delivered")
         say(bool(mine and first and first >= mine), f"{kind} {case}: and the first to CalicOS, not to the firmware")
     judge(text, folder / "end.ppm", f"{kind} {case}", writable, took, say)
     raw.unlink()
@@ -300,12 +348,22 @@ def judge(text, picture, name, writable, took, say):
     print("".join(f"       log: {x}\n" for x in said[:6]), end="")
     try:
         with Image.open(picture) as im:
-            desk = is_desktop(im.convert("RGB"))
+            im = im.convert("RGB")
+            # The message of StartUp/DiskWatch.HC lies over some of is_desktop's points
+            red, green, blue = im.getpixel((300, 141))
+            window = red < 60 and green < 60 and blue > 120
+            desk = is_desktop(im) or window and im.getpixel((300, 470)) == (170, 170, 170) and im.getpixel((20, 300)) == (0, 170, 170)
     except OSError:
-        desk = False
+        desk = window = False
     say(desk and "DISK|desktop" in text, f"{name}: the desktop comes ({took:.0f} s)" if "DISK|END" in text else
         f"{name}: no desktop, or no answer, after {took:.0f} s: see {picture}")
     if "DISK|END" in text:
+        closed = not got.get("writable")
+        say(window == closed, f"{name}: {'a window says that the disk is closed' if closed else 'no window speaks of a closed disk'}")
+        if "doesn't take the flush" in text:
+            print(f"     {name}: the stick counts as one that knows no flush (docs/drivers/DISK-WAITS.md)")
+        say(got.get("settings asked") == 1, f"{name}: the desktop was asked to save two settings, and went on")
+        say(got.get("settings saved") == int(not closed), f"{name}: they are {'not ' if closed else ''}on the disk")
         say(got.get("bad reads") == 0, f"{name}: files can be read ({got.get('bad reads')} of 20 reads failed)")
         if writable is None:
             say(not got.get("saved"), f"{name}: a file that couldn't be written isn't called saved")

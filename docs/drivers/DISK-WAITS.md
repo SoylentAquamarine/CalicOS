@@ -11,3 +11,6 @@ clock. The lower half of its 25 MHz counter starts again every 171.799 s, the te
 
 - **IDE** (DskATA.HC) and **USB** (DskUsb.HC, DskUsbL.HC) still end their waits with `tS>end`. One clock value that is too
   high would end a wait too early. They rely on the repaired clock until they count in the same way.
+- **USB, a stick that fails at every flush.** At the start the driver asks a stick whether it knows the flush command
+  (`UsbSyncAsk`). After two errors in a row it counts as "no": the stick is written without flushes until the next start, and
+  only the log says so.

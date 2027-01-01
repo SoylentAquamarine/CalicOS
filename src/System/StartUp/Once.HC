@@ -71,9 +71,9 @@ switch (sys_boot_blk) {
       PutExcept;
       Fs->catch_except=TRUE;
     }
-    try
-      Adam("#include \"::/System/StartUp/DiskWatch\";");
-    catch
-      PutExcept;
     BootDesktopReady; //Also release the screen if the desktop returned without drawing.
 }
+try	//Says it in a window when a disk can't be written any more
+  Adam("#include \"::/System/StartUp/DiskWatch\";");
+catch
+  PutExcept;

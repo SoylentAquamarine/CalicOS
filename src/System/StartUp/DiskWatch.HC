@@ -7,6 +7,10 @@ U0 DiskWatchTask(I64)
   CBlkDev *bd,*told[DRVS_NUM];
   U8 *st;
   MemSet(told,0,sizeof(told));
+  if (sys_boot_blk!=2 && sys_boot_blk!=3)	//Else there is no desktop
+    for (i=0;i<120 && !desktop_drawn;i++)	//It would cover the window. A minute at most: it may never come
+      Sleep(500);
+  Sleep(1000);
   while (TRUE) {
     for (i=0;i<DRVS_NUM;i++) {
       dv=&blkdev.drvs[i];
