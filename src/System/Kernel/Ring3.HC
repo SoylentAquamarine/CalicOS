@@ -381,6 +381,7 @@ asm {
 //The same goes for the floating-point state: with its exceptions turned on or its registers
 //full, an interrupt handler's own arithmetic would fault or go wrong. So it is swapped too.
 R3_FIXBASES::	//RBX=top of the program's kernel stack. Uses RAX RCX RDX.
+	CLD			//An interrupt or fault leaves the program's direction, and the kernel's copies would run backwards
 	MOV	ECX,0xC0000100		//FS base: keep the program's, set the task's
 	DU8	0x0F,0x32;		//RDMSR
 	SHL	RDX,32
@@ -596,6 +597,9 @@ R3_EXC::	//A processor exception in ring 3 (RAX=vector, RBX=stack top): end the 
 	CMP	RAX,13		//CLI and STI do nothing there: its tasks take turns by themselves
 	JNE	@@15
 	MOV	RDX,U64 -40[RBX]
+	MOV	RAX,RDX		//It may have jumped where no address can be: reading there is a fault in the kernel
+	SHR	RAX,47
+	JNZ	@@15
 	MOV	AL,U8 [RDX]
 	CMP	AL,0xFA
 	JE	@@10
@@ -635,7 +639,8 @@ U0 R3CpuInit()
   //Without them the next interrupt's IRET back to the program faulted in the kernel, with the program's FS
   SetMSR(0xC0000081,0x006B<<48|0x0040<<32);
   SetMSR(0xC0000082,R3_SYSCALL);			//LSTAR
-  SetMSR(0xC0000084,0x40700);				//FMASK: IF TF DF AC
+  SetMSR(0xC0000084,0x44700);	//FMASK: IF TF DF NT AC. With NT set, the next IRET of the task switcher would be a fault
+  //CSTAR (0xC0000083) isn't set: only 32-bit code gets there, and the segment table has none for ring 3
   SetMSR(0xC0000102,&r3_cpus[Gs->num]);		//KERNEL_GS_BASE, for SWAPGS on syscall
 }
 
@@ -691,6 +696,7 @@ U0 R3ProcFree(CR3Proc *p)
   Free(p->kstk);
   while (p->blk_cnt>0) R3BlockFree(p);
   Free(p->tab);
+  Free(p->tab_old);
   HashTableDel(p->syms);
   Free(p);
 }
@@ -830,11 +836,10 @@ I64 R3Patch(CR3Proc *p,U8 *img,I64 len,U8 *src,U8 *end,I64 base,Bool more)
   MemCpy(b+tab0,src,end-src);
   PUSHFD
   CLI	//At no moment may p->tab be one that was freed
-  m=p->tab;
+  p->tab_old=p->tab;	//R3LoadMore frees it, or R3LoadUndo takes it back
   p->tab=b;
   p->tab_len=tab0+end-src;
   POPFD
-  Free(m);
   m=b0=R3Block(p,R3_START_PAGES);	//Half for its statements, half for missing functions
   m1=b=b0+R3_START_PAGES<<11;
   b1=b0+R3_START_PAGES<<12;
@@ -959,6 +964,7 @@ CR3Proc *R3Load(U8 *filename,Bool more=FALSE)
 U0 R3LoadUndo(CR3Proc *p,I64 base,I64 blks,I64 tab_len)
 {//A module that couldn't be taken in: its names and its memory go. It wasn't open to the program yet
   I64 i;
+  U8 *m;
   CHashExport *ex;
   CHash **prev;
   for (i=0;i<=p->syms->mask;i++) {
@@ -970,7 +976,17 @@ U0 R3LoadUndo(CR3Proc *p,I64 base,I64 blks,I64 tab_len)
       } else
 	prev=&ex->next;
   }
+  PUSHFD
+  CLI
+  m=NULL;
+  if (p->tab_old) {//The larger one goes too
+    m=p->tab;
+    p->tab=p->tab_old;
+    p->tab_old=NULL;
+  }
   p->tab_len=tab_len;
+  POPFD
+  Free(m);
   while (p->blk_cnt>blks) R3BlockFree(p);
 }
 
@@ -978,7 +994,7 @@ I64 R3LoadMore(CR3Proc *p,U8 *filename)
 {//Another module for a program that runs, from its own task while the kernel answers it. Where it starts,
 //0 if it doesn't fit, -1 if it is empty. It is mapped only when all of it is right. The caller does R3Arm afterwards
   CBinFile *bfh;
-  U8 *img;
+  U8 *img,*old;
   I64 size,len,base=p->img_next,res=0,i,n,blks=-1,tab_len=p->tab_len;
   if (!p->syms || !(bfh=FileRead(filename,&size))) return 0;
   try {
@@ -998,6 +1014,9 @@ I64 R3LoadMore(CR3Proc *p,U8 *filename)
       }
     }
     if (!res && blks>=0) R3LoadUndo(p,base,blks,tab_len);
+    old=p->tab_old;
+    p->tab_old=NULL;
+    Free(old);
   } catch {
     if (Fs->except_ch!='Break') Fs->catch_except=TRUE;
     else Free(bfh);	//It goes on to the program's end
