@@ -12,7 +12,7 @@ slots: systems A and B have one folder System/Logs, and the updater leaves it al
 crash, crash_uefi: five kinds of crash, a reset after each, then a power cut. programs: a program in ring 3
 that cheats and floods. moved: the messages of the compiler, exceptions, SSH and the firewall are in the right
 file only, and LogReport has no addresses. faults: what a review found (1 January 2027). flush: a disk that
-fails each flush.
+fails each flush. late: the disk can't be written yet when the log begins.
 Without names: all tests, one after another, about 2 minutes each.
 """
 import re
@@ -1485,6 +1485,9 @@ U0 FaStop()
 {//After a crash somebody goes on and switches off. The record may go only when Crashes.log has it
   CLogCrash *h=FaRec;
   I64 *level=LwExport("log_crash_us");
+  CHashGlblVar *v=HashFind("lw_ready",adam_task->hash_table,HTT_GLBL_VAR);
+  Bool *ready=NULL;
+  if (v) ready=v->data_addr;
   lw_writes=0;	//As if nothing was written yet
   FaCrash;
   LogStop;
@@ -1497,11 +1500,13 @@ U0 FaStop()
   LogStop;
   FaSay(h->mark==LOG_CRASH_MARK,"the stop can't be written in Start.TXT: the record stays");
   DelTree(LOG_DIR "/Start.TXT");
+  if (ready) *ready=FALSE;
   lw_off=TRUE;
   FaCrash;
   LogStop;
   FaSay(h->mark==LOG_CRASH_MARK,"a disk that can't be written: the record stays");
   lw_off=FALSE;
+  if (ready) *ready=TRUE;
   LogStop;
   FaSay(h->mark!=LOG_CRASH_MARK,"with everything written it is cleared");
   *level=0;
@@ -1567,8 +1572,54 @@ def flush(image):
     return result(vm, 240)
 
 
+LATE = r"""
+Let2BlkDev(':')->flags|=BDF_READ_ONLY;
+Bool la_was=FALSE;
+U0 LaGo(I64)
+{//The disk can't be written when the log begins, and a moment later it can
+  F64 end=tS+60;
+  while (!lw_off && tS<end) Sleep(50);
+  la_was=lw_off;
+  Let2BlkDev(':')->flags&=~BDF_READ_ONLY;
+  LogPut(LP_SSH,LL_WARNING,"before the disk was there");
+}
+Spawn(&LaGo,NULL,"LogTest",0);
+"""
+LATE2 = r"""
+U0 LaEnd(I64)
+{
+  U8 *s=NULL,*out=CAlloc(0x1000);
+  while (tS<100) Sleep(500);
+  if (la_was) CatPrint(out,"ok   the log began without a disk\n");
+  else CatPrint(out,"FAIL the log didn't begin without a disk: the test says nothing\n");
+  if (FileFind(LOG_DIR "/Start.TXT")) s=FileRead(LOG_DIR "/Start.TXT");
+  if (s && !StrCmp(s,"1 running\n")) CatPrint(out,"ok   Start.TXT says that it runs\n");
+  else CatPrint(out,"FAIL Start.TXT says %s\n",s);
+  s=NULL;
+  if (FileFind(LOG_DIR "/Security.log")) s=FileRead(LOG_DIR "/Security.log");
+  if (s && StrFind("before the disk was there",s)) CatPrint(out,"ok   the line from before is in Security.log\n");
+  else CatPrint(out,"FAIL the line from before isn't in Security.log\n");
+  s=NULL;
+  if (FileFind(LOG_DIR "/System.log")) s=FileRead(LOG_DIR "/System.log");
+  if (s && StrFind("Start 1: CalicOS",s)) CatPrint(out,"ok   the start has its number\n");
+  else CatPrint(out,"FAIL the start has no number\n");
+  CatPrint(out,"end\n");
+  FileWrite("::/Home/OUT.TXT",out,StrLen(out));
+}
+Spawn(&LaEnd,NULL,"LogTest",0);
+while (TRUE) Sleep(1000);
+"""
+
+
+def late(image):
+    vm = VM(image, "late", LATE2)
+    show = "System/StartUp/LogShow.HC"  # It is loaded right after LogFiles.HC, before the log's task begins
+    vm.write(show, LATE.encode() + vm.read(show))
+    return result(vm, 200)
+
+
 TESTS = {"typed": typed, "early": early, "memory": memory, "show": show, "files": files, "cut": cut, "slots": slots, "programs": programs,
-         "crash": crash, "crash_uefi": crash_uefi, "moved": moved, "faults": faults, "flush": flush}
+         "crash": crash, "crash_uefi": crash_uefi, "moved": moved, "faults": faults, "flush": flush, "late": late}
 
 
 def main():

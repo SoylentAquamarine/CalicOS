@@ -42,8 +42,9 @@ CDate lw_clock=0;
 F64 lw_next=0,lw_retry=0,lw_minute=0,lw_hour=0,lw_room_at=20;
 Bool lw_bad=FALSE,	//The last write failed
      lw_full=FALSE,	//The disk is nearly full: only errors and warnings
-     lw_off=FALSE,	//Nothing can be written here, a CD for example
-     lw_stopped=FALSE;	//"Clean stop" has been written
+     lw_off=FALSE,	//Nothing can be written here, a CD for example. Looked at again each minute
+     lw_ready=FALSE,	//LwStartRead went through
+     lw_stopped=FALSE;	//Start.TXT doesn't say "running": after a stop, or it couldn't be written
 U8 *lw_was=NULL;	//How the start before this one ended
 
 I64 LwFmt(U8 *dst,I64 size,U8 *fmt,...)
@@ -378,6 +379,7 @@ U0 LwStartRead()
 {
   U8 *st=NULL,*s;
   I64 i;
+  lw_start=0;
   if (!FileFind(LOG_DIR)) DirMk(LOG_DIR);
   for (i=0;i<LW_FILES;i++) LwTwins(i);
   if (FileFind(LOG_DIR "/Start.TXT") && (st=FileRead(LOG_DIR "/Start.TXT"))) {
@@ -388,7 +390,9 @@ U0 LwStartRead()
   }
   lw_start=ClampI64(MaxI64(lw_start,LwLastStart),0,1000000000)+1;
   log_start=lw_start;	//For a crash record
-  if (!LwState("running")) lw_bad=TRUE;
+  lw_stopped=TRUE;
+  lw_ready=TRUE;
+  if (LwState("running")) lw_stopped=FALSE;
 }
 
 U0 LwStartSay()
@@ -653,10 +657,7 @@ U0 LwTick()
       if (urgent) lw_urgents++;
       lw_seen_urgent=log_urgent;
       LwClockLook;
-      if (lw_stopped) {//It was going to stop, and still runs
-	lw_stopped=FALSE;
-	LwState("running");
-      }
+      if (lw_stopped && LwState("running")) lw_stopped=FALSE;	//It was going to stop, and still runs
       if (LwWrite && urgent) LwSync;
       lw_next=tS+lw_every;
       if (!lw_every) {
@@ -679,20 +680,25 @@ U0 LwTick()
   }
 }
 
+U0 LwBegin()
+{//Once, or again each minute until the disk can be used. Until then the lines wait in memory
+  lw_retry=tS+60;
+  try {
+    lw_off=!DrvIsWritable(':');
+    if (!lw_off) LwStartRead;
+  } catch {
+    Fs->catch_except=TRUE;
+    log_writer=NULL;
+  }
+  lw_bad=!lw_off && !lw_ready;
+}
+
 U0 LwTask(I64)
 {
   I64 ticks=0;
   log_task=Fs;
   Sleep(1500);		//Let the start go first
-  try {
-    if (!DrvIsWritable(':')) lw_off=TRUE;
-    else LwStartRead;
-  } catch {
-    Fs->catch_except=TRUE;
-    log_writer=NULL;
-    lw_bad=TRUE;
-    lw_retry=tS+60;
-  }
+  LwBegin;
   LwStartSay;
   LwCrashOld;
   LwClockLook;
@@ -706,9 +712,12 @@ U0 LwTask(I64)
   while (TRUE) {
     Sleep(200);
     if (!(ticks++&3)) LogTick;
-    if (lw_off) {
-      lw_pos->num=log_num;
+    if (!lw_ready) {
       if (log_stop>0) log_stop=-1;	//A crash record stays
+      if (tS>lw_retry) {
+	LwBegin;
+	if (lw_ready) LwStartSay;	//With its number now
+      }
     } else
       try
 	LwTick;
