@@ -3230,6 +3230,7 @@ class CJob
 
   CTask	*spawned_task,
 	*master_task;
+  I64	master_num;	//Its task_num: the address can be another task's by the time the job is done
 };
 
 #define JOBCf_LOCKED		0
