@@ -1576,13 +1576,17 @@ public Bool SshPut(U8 *address,U8 *here,U8 *there)
   CSshC noreg *s;
   U8 noreg *q=SshcQuote(there),noreg *buf=NULL,*cmd,name[256];
   I64 noreg size=0;
-  Bool noreg ok=FALSE,noreg sent=FALSE;
+  Bool noreg ok=FALSE,noreg sent=FALSE,found;
+  CDirEntry de;
   SshcClean(name,here,StrLen(here),256);
+  MemSet(&de,0,sizeof(CDirEntry));
+  found=FileFind(here,&de,FUF_JUST_FILES);
+  Free(de.full_name);
   if (!q)
     "The name of a file is missing, or has letters that don't work over SSH.\n";
-  else if (!FileFind(here,,FUF_JUST_FILES) || !(buf=FileRead(here,&size)))
+  else if (!found || de.size<=SSHC_FILE_MAX && !(buf=FileRead(here,&size)))
     "There is no file %s.\n",name;
-  else if (size>SSHC_FILE_MAX)
+  else if (de.size>SSHC_FILE_MAX || size>SSHC_FILE_MAX)	//The second: a packed file grows
     "That file is too large. The most is %d MB.\n",SSHC_FILE_MAX>>20;
   else if (s=SshcNew(address)) {
     try {
