@@ -257,13 +257,24 @@ CTask *Spawn(U0 (*fp_start_addr)(U8 *data),U8 *data=NULL,U8 *task_name=NULL,
   if (!parent) parent=Gs->seth_task;
   task->parent_task=parent;
   task->gs=parent->gs;
-  if (sys_code_bp)
-    task->code_heap=HeapCtrlInit(,task,sys_code_bp);
-  if (sys_data_bp)
-    task->data_heap=HeapCtrlInit(,task,sys_data_bp);
-  else
-    task->data_heap=task->code_heap;
-  TaskInit(task,stk_size);
+  try {
+    if (sys_code_bp)
+      task->code_heap=HeapCtrlInit(,task,sys_code_bp);
+    if (sys_data_bp)
+      task->data_heap=HeapCtrlInit(,task,sys_data_bp);
+    else
+      task->data_heap=task->code_heap;
+    TaskInit(task,stk_size);
+  } catch {//No room for all of it: give back what there is. The exception goes on to the caller
+    if (task) {
+      task->task_signature(I64)=0;
+      if (task->data_heap!=task->code_heap)
+	HeapCtrlDel(task->data_heap);
+      HeapCtrlDel(task->code_heap);
+      Free(task);
+      task=NULL;	//Once: an exception in here runs it again
+    }
+  }
   task->rip=fp_start_addr;
   task->rsp(U8 *)-=8;
   *task->rsp=data;

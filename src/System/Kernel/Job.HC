@@ -282,12 +282,18 @@ I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)
       QueRem(tmpc);
       LBts(&tmpc->flags,JOBf_DISPATCHED);
       LBtr(&ctrl->flags,JOBCf_LOCKED);
-      if (tmpc->aux_str)
-	tmpc->spawned_task=Spawn(tmpc->addr,tmpc->fun_arg,
-	      tmpc->aux_str,,tmpc->aux1,tmpc->aux2,tmpc->flags);
-      else
-	tmpc->spawned_task=Spawn(tmpc->addr,tmpc->fun_arg,
-	      "Unnamed",,tmpc->aux1,tmpc->aux2,tmpc->flags);
+      try
+	if (tmpc->aux_str)
+	  tmpc->spawned_task=Spawn(tmpc->addr,tmpc->fun_arg,
+		tmpc->aux_str,,tmpc->aux1,tmpc->aux2,tmpc->flags);
+	else
+	  tmpc->spawned_task=Spawn(tmpc->addr,tmpc->fun_arg,
+		"Unnamed",,tmpc->aux1,tmpc->aux2,tmpc->flags);
+      catch {	//No memory. SpawnQue tells the one who asked: here it would stop the machine
+	tmpc->spawned_task=NULL;
+	Fs->catch_except=TRUE;
+      }
+      SetRFlags(old_flags);
       break;
     case JOBT_CALL:
       QueRem(tmpc);
