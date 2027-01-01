@@ -71,6 +71,7 @@ class CSsh
   U8	*late;			//What was typed while we waited for room to send
   I64	late_n,late_cap;
   Bool	late_eof;		//And that nothing more comes
+  Bool	torn;			//A packet left only in part: nothing may follow it
 };
 
 U8 *ssh_log=NULL;		//Last few KB of what happened, for the boot log and SshRep
@@ -262,7 +263,7 @@ Bool SshSendPkt(CSsh *s,U8 *p,I64 n)
 {
   U8 *b=s->ob,nonce[8],pk[32];
   I64 pad,len,i;
-  if (n<0 || n>SSH_MAX_PKT-64)
+  if (n<0 || n>SSH_MAX_PKT-64 || s->torn)
     return FALSE;
   if (s->enc_out)		//The length isn't counted for the 8-byte blocks here
     pad=8-((1+n)&7);
@@ -285,7 +286,10 @@ Bool SshSendPkt(CSsh *s,U8 *p,I64 n)
     len+=16;
   }
   s->seq_out=(s->seq_out+1)&0xFFFFFFFF;
-  return TCPSend(s->tcp,b,4+len)==4+len;
+  if (TCPSend(s->tcp,b,4+len)==4+len)
+    return TRUE;
+  s->torn=s->done=TRUE;		//The other side would take the next one for the rest of this one
+  return FALSE;
 }
 
 Bool SshSendB(CSsh *s,CSshB *b)
