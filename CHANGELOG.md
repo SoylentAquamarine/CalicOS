@@ -13,6 +13,9 @@ Not a version yet. Our two computers run **build 9 of 0.1.4** since 1 January 20
 - CalicOS logs in to other computers with SSH, in a terminal window, and copies files both ways. In QEMU
 - Shutting down and restarting give you 5 seconds to cancel, name windows with unsaved text, and finish what is being written. A short press of the power button does it too. The choices are in Control Panel > Power. In QEMU
 - `C:/Tools`, a folder for tools that belong to CalicOS but run on other systems. The first one unpacks CalicOS files on Linux
+- A test worker, for computers that CalicOS is tested on: it fetches signed test programs from one other computer, runs them and sends back the results. It is off until you give it an address and a key. See Settings, Test Worker
+- Large changes on the screen are drawn much faster: 124 ms before and 1 ms now on our HP, 39 and 7 ms on our MacBook, measured with test programs
+- CalicOS starts in the screen's own size if you haven't chosen one. "Everything twice as large" is on the Display page for large screens. In QEMU
 - Your own programs run behind walls too, and may ask to read a folder outside their own. The answer counts for that one folder, until the program ends. In QEMU
 - What you type in the terminal runs behind walls (ring 3): a mistake ends only its line. Before something is changed or deleted, a window asks. Work on the system itself goes in Start > System > Terminal with full rights, which is yellow and asks first. In QEMU, comes with build 10
 - CalicOS starts from a disk on an old IDE controller, and finds disks when an Intel computer runs its controller in RAID mode. In QEMU, comes with build 10
@@ -28,6 +31,7 @@ Not a version yet. Our two computers run **build 9 of 0.1.4** since 1 January 20
 
 **Fixed since 0.1.4**
 - One line in a program behind walls could stop the whole system
+- If a disk fails while CalicOS starts, the desktop comes all the same, files can be read, and a window tells you that nothing more is written there. A single wrong value of the clock no longer counts as a failed disk. In QEMU
 - The name of a file or folder can no longer run a command when it is listed, for instance from someone else's stick. From TempleOS too
 - Ctrl-Alt-C and Ctrl-Alt-X at a bad moment no longer freeze the system or lose disk space
 - Safe mode (3 in the start-up menu) starts from any SATA, NVMe or USB disk, and uses one processor as it says. In QEMU

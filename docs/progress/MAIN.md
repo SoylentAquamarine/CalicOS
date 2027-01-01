@@ -26,6 +26,38 @@
 
 ## Log
 
+**1 Jan, 18:03. Into main for build 10: the disk repair (110).**
+- *The wait for a disk* counts its own steps and the timer's ticks, not the clock. Right in all eight clock cases. Without an HPET, 400 of 400 files were saved, where build 9 stopped after 11
+- *A disk that really fails:* in QEMU, on SATA, NVMe, IDE and USB, the desktop comes, files can still be read, nothing unsaved is called saved, and a window says that the disk can't be written any more
+- *Not yet:* on the HP and the MacBook, and in VirtualBox, where it began. Both follow with build 10
+- *Next branch:* 112, and waits of IDE and USB that count the same way
+
+**1 Jan, 18:02. Into main for build 10: the repaired shutdown (108) and the test worker.**
+- *Shutdown:* a disk that a program had in use is no longer left out. What couldn't be finished is named, in up to three lines. A slow disk gets its 30 seconds before the power goes. All 39 parts of its test and the start-up test passed
+- *Test worker:* a computer fetches signed test programs from one other computer, runs them and sends back what came out. A crash is a result too, with the fault if its record survives the restart. Switch: Settings, Test Worker. In the image it is off, with no address and no key. All its tests passed on its own build
+- *HP:* there the record of a crash doesn't survive the restart yet. That follows on a branch of its own
+
+**1 Jan, 17:56. Into main for build 10: the repair of the eleven old folder entries (90).**
+- `DirUpFix` repairs only entries that name the main folder's own cluster, and leaves every other one alone. Its test passed in QEMU: dotdot_vm.py. It runs on the HP and the MacBook once build 10 is on them
+- *HP:* after a fault made on purpose, the new test worker restarted it, and it was back on the network after 30 s. The record of the crash didn't survive the restart there. Being looked into
+
+**1 Jan, 17:42. Into main for build 10: faster drawing, the screen's own size, and a clock that doesn't step back.**
+- *Drawing:* the whole picture in 4.3 ms instead of 124 on the HP, and in 1.0 ms with write combining. MacBook: 38.6, 20.2 and 6.9 ms. Measured there with test programs on the older system, not with this build yet
+- *Size:* if nobody has chosen one, CalicOS starts in the screen's own size, or the nearest that is fast enough. Needs the new loader, which goes on our computers last, as a step of its own
+- *If write combining stops a start,* the next one goes without it. Safe mode never uses it
+- *Clock:* 0 steps back in 2,000,000 readings, 5765 before
+- Tests on its own build passed. The loader tests m4 to m7, and the pictures of the Display page, come again on build 10
+
+**1 Jan, 17:29. Disk repair (110): the waiting is right in all eight clock cases. A disk that really fails during the start still costs the desktop.**
+- Start-up, network and storage tests passed on the build of 66ae2ffc. One part of the storage test, about a counter in QEMU, is being repeated
+- *Left:* the desktop saves its start time and its settings without a safety net, so a closed disk ends it. A terminal and a message stay. That is repaired before the merge
+- *New, 112:* two errors in a row at the start switch off the flush command of a USB disk
+- *Laptop:* CalicOS now also starts where the old timer chip is switched off, shown in QEMU. Its other tests are running
+
+**1 Jan, 17:14. The HP's restart (111) is a real fault of the system: the same test program stops build 9 in QEMU too.**
+- A ring 3 program must never be able to do that. The smallest case is being looked for. This comes right after the disk repair
+- *Disk repair (110):* the driver is final, its build and the whole test series come next. A first version of it waited too long in one place, found by its own test
+
 **1 Jan, 17:05. Into main for build 10: a person's own walled program may ask to read a folder.**
 - When it looks for a file outside its own folder, and the file is there, a question comes up with the program's whole path and the folder. "Don't allow" is first. A yes is only for reading, only for that one folder, until the program ends. Folders with keys and passwords are never offered
 - All parts of the permissions, ring 3, command line, documents, calls and start-up tests passed on its own build

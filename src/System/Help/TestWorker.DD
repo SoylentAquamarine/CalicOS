@@ -1,0 +1,30 @@
+$WW,1$$FG,5$$TX+CX,"Test Worker"$$FG$
+
+For computers that CalicOS is tested on. If you only use CalicOS, leave it off: it is off, and can't be switched on, until you give it an address and a key.
+
+With it, this computer asks one other computer in your network for test programs, runs them by itself and sends back what came out. Start > Control Panel > Test Worker has the switch, and shows what it does now and the last results.
+
+$FG,5$Before you switch it on$FG$
+
+The programs run with full rights: they can read, change and erase everything here. Only use it on a computer with nothing on it that you would miss, and only with a key whose other half is yours.
+
+$FG,5$What it needs$FG$
+
+The file $FG,2$::/etc/Worker.TXT$FG$ with four lines. The other computer prints them (tools/worker.py in the source of CalicOS, command "setup"):
+
+$FG,2$address 192.0.2.10 8771$FG$   who hands out the programs
+$FG,2$name hp$FG$                   what this computer is called there
+$FG,2$key ...$FG$                   64 digits: the public half of the key
+$FG,2$on$FG$                        or off
+
+$FG,5$When it runs something$FG$
+
+Not while somebody uses the keyboard or the mouse, and for three minutes after that. Not during an update or the trial of a new version. The other computer is told why, and since when. Each program has a time limit. Switching the worker off ends the running one at once.
+
+It calls only the address in the file, and nobody can call it. A program is refused if it isn't signed with the key, if it is for another computer, or if it was sent before.
+
+$FG,5$When a program takes the computer down$FG$
+
+Its number is on the disk before it starts. After the restart it is reported as the one that did it, with what the system noted about the crash, and doesn't run again. On computers with a watchdog that CalicOS knows (AMD), the restart comes by itself. Others only get programs that are marked harmless. After three in a row the worker stops and waits for you: choose $FG,2$Go on$FG$.
+
+Programs that went well get one line together every ten minutes in the log C:/Logs/Programs.log. One that did not gets all its lines there. On, off, stopped, refused and every crash are in C:/Logs/Updates.log.

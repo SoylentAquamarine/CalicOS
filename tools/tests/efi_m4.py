@@ -528,6 +528,11 @@ def compare(name, case, c, ours):
                     x, y = ({k: v[:80] for k, v in d.items() if d.get(k) != e.get(k)}
                             for d, e in ((x, y), (y, x)))
                 bad.append(f"start {n} {part}: C {x!r}, Calico C {y!r}")
+        if b.get("handoff"):  # mode bits 3 to 7 came after the C loader. A copy: efi_m5 needs the real one
+            b = dict(b)
+            info = bytearray(b["handoff"][2])
+            info[4] &= 7
+            b["handoff"] = (*b["handoff"][:2], bytes(info))
         if a.get("handoff") != b.get("handoff"):
             bad.append(f"start {n} handoff: C {a.get('handoff')}, Calico C {b.get('handoff')}")
         if "Halted." not in a["text"] and not a.get("handoff"):
@@ -588,7 +593,9 @@ def text_loader():
     assert text.count("  if (!LdrMenuScreen) {") == 1
     plain.write_text(text.replace("  if (!LdrMenuScreen) {", "  if (1) {"))
     text = (UEFI / "Loader.HC").read_text()
-    assert text.count(DIR + "LdrMenu.HC") == text.count("  l->quiet=1;") == 1
+    assert text.count(DIR + "LdrMenu.HC") == text.count("  l->quiet=1;") == text.count("    l->own_ok=1;") == 1
+    # The C loader takes 640x480 when nobody has chosen a size. The screen's own size is in video_vm.py
+    text = text.replace("    l->own_ok=1;", "    l->own_ok=0;")
     text = text.replace(DIR + "LdrMenu.HC", "::/Temp/LdrMenu.HC").replace("  l->quiet=1;", "")
     (WORK / "LdrText.HC").write_text(text)
     return [(plain, "::/Temp/LdrMenu.HC"), (WORK / "LdrText.HC", "::/Temp/LdrText.HC")]

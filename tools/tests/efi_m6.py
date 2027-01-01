@@ -790,6 +790,9 @@ def compare_live(case, c, ours, switch):
     may = {*range(kernel + 64, kernel + INFO), *range(kernel + PHYS, kernel + PHYS + 8),
            *range(0x1000, 0x1000 + len(switch))}
     where = [i for i in differ(c["low"][:top], ours["low"][:top]) if i not in may]
+    mode = kernel + INFO + 4  # its bits 3 to 7 came after the C loader
+    if mode in where and not (c["low"][mode] ^ ours["low"][mode]) & 7:
+        where.remove(mode)
     if where:
         bad.append(f"low memory differs at {ranges(where)}")
     if state["staged"] != bool(case.mock and case.mock[0] & LOW):
