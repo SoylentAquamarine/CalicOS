@@ -7,6 +7,7 @@ over   more output than the client has room for, in one packet of lines        t
 dead   the other side has gone, and a caller that never logs in (3 minutes)
 quiet  a silent session, and a long command that lets nothing else run (5 minutes)
 gone   a session whose computer has gone (2 minutes)       idle  half an hour of silence, with the clock moved
+packets NetTest.HC
 tcp    NetTCPTest.HC                          last   DHCP from another server, an address that is taken
 update the updater's connections
 Each part starts where the one before it stopped; "last" must be the last one. Only QEMU's own network is used.
@@ -138,7 +139,10 @@ class Tests:
         self.failed = 0
         with socket.create_server(("127.0.0.1", 0)) as s:
             self.port = s.getsockname()[1]
-        extra = [("etc/ssh/Keys.HC", keys_file(self.folder)), ("Home/Nv.HC", HELP.encode())]
+        subprocess.run([sys.executable, "-B", ROOT / "tools/net_vectors.py", self.folder / "Vectors.BIN"], check=True,
+                       stdout=subprocess.DEVNULL)
+        extra = [(f"Home/{n}", (self.folder / n).read_bytes()) for n in ("Vectors.BIN", "Vectors2.BIN")]
+        extra += [("etc/ssh/Keys.HC", keys_file(self.folder)), ("Home/Nv.HC", HELP.encode())]
         self.g = g = Guest(args.image.resolve(), self.folder, args.inject, extra=extra,
                            nic=f"user,model=e1000,id=net,hostfwd=tcp:127.0.0.1:{self.port}-:22")
         g.ask('Adam("#include \\"::/Home/Nv\\";NvHook;");Sleep(3000);')
@@ -422,12 +426,17 @@ class Tests:
 
     def part_gone(self):
         p = self.session()
-        self.line(p, '"one%d\\n",1;', b"one1", 20)
+        n = self.line(p, '"one%d\\n",1;', b"one1", 20)
         # only this connection: another port later, and no word of its end may come through
         self.g.ask("I64 gi;for (gi=0;gi<TCP_NUM;gi++) if (tcp_conns[gi].heard && tcp_conns[gi].state==TCPS_OPEN) "
                    "nv_port=tcp_conns[gi].port;")
+        self.say(n is not None and self.g.num("nv_port") > 1024 and self.g.num("ssh_cur!=0") == 1, "a session whose network goes away",
+                 (n, p.text, self.g.num("nv_port"), self.g.ask(
+                     'I64 gj;for (gj=0;gj<TCP_NUM;gj++) rb=MStrPrint("%s %d:%d:%d",rb,tcp_conns[gj].state,tcp_conns[gj].port,tcp_conns[gj].my_port);')))
         p.kill()
         time.sleep(110)
+        n = self.g.num("ssh_cur!=0")
+        self.say(n == 0, "is over 110 s after its computer has gone", n)
         r = self.ssh('"after\\n";', seconds=30)
         self.say("after" in r.stdout, "110 s after a session's computer has gone others can log in", r)
         self.g.ask("nv_port=0;")
@@ -444,6 +453,13 @@ class Tests:
         r = self.ssh('"after\\n";', seconds=30)
         self.say("after" in r.stdout, "and makes room when somebody does", r)
         p.kill()
+
+    def part_packets(self):
+        src = (ROOT / "src/System/Network/NetTest.HC").read_text("latin-1").replace('"T:/', '"C:/Home/')
+        o = self.g.do(src + "\nNetTestAll(200000);", 300)
+        found = re.findall(r"(?:wrong|broken|bad)=(\d+)", o)
+        self.say("DONE" in o and len(found) >= 5 and not any(map(int, found)), "NetTestAll", o)
+        print(o)
 
     def part_tcp(self):
         server.HOST = "127.0.0.1"
@@ -476,7 +492,7 @@ def main():
     p.add_argument("image", type=Path)
     p.add_argument("--inject", action="store_true")
     p.add_argument("--name", default="run", help="the folder in build/net_vm, for two runs at a time")
-    p.add_argument("--only", default="arp,places,reuse,owner,update,over,torn,idle,tcp,last")
+    p.add_argument("--only", default="arp,places,reuse,owner,update,over,torn,idle,packets,tcp,last")
     args = p.parse_args()
     t = Tests(args)
     began = time.time()
