@@ -39,6 +39,7 @@
 #define SD_MS_LOCK	5000	//All disks locked before what is left is ended
 #define SD_MS_KILL	2000	//Ended tasks are gone
 #define SD_MS_SSH	1000	//An SSH session is told
+#define SD_MS_SSH_OUT	200	//And its last line leaves the computer
 #define SD_MS_DISK	5000	//One disk written out
 #define SD_MS_DISKS	12000	//All disks together
 #define SD_MS_HOLD	1000	//One disk locked for the end
@@ -81,6 +82,7 @@ U8 *SdVar(U8 *name)
     if (TaskValidate(sd_old_task)) t=sd_old_task;
   } else if (TaskValidate(wmTopTask)) t=wmTopTask;
   v=HashFind(name,t->hash_table,HTT_GLBL_VAR);
+  if (!v && t!=adam_task) v=HashFind(name,adam_task->hash_table,HTT_GLBL_VAR);
   if (v) return v->data_addr;
   return NULL;
 }
@@ -611,6 +613,7 @@ U0 SdNetwork()
 {//SSH: no new logins, and a session hears of it in one line (Network/Ssh/Ssh.HC)
   Bool *down=SdVar("ssh_down"),*on=SdVar("ssh_on");
   I64 *cur=SdVar("ssh_cur"),end;
+  Bool was=FALSE;
   CTask **task=SdVar("ssh_task");
   U0 (*stop)();
   stop=SdFun("SshStop");
@@ -622,8 +625,10 @@ U0 SdNetwork()
   CatPrint(sd_done,", SSH stopped");
   if (cur && task) {
     end=cnts.jiffies+SD_MS_SSH;
+    if (*cur) was=TRUE;
     while (*cur && *task!=sd_asker && cnts.jiffies<end) Sleep(20);
     if (*cur && *task!=sd_asker) SdSkip("an SSH session that is busy");
+    else if (was) Sleep(SD_MS_SSH_OUT);	//Its last line is handed to the network: let it leave
   }
 }
 

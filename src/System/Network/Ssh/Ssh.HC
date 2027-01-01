@@ -32,6 +32,7 @@ I64 ssh_cap_len,ssh_cap_dollar;
 Bool ssh_down=FALSE;		//The system goes down: a session is told and ended
 I64 ssh_cur=0;			//The session being served, or 0
 I64 ssh_run_at=0;		//When the last command began, in jiffies
+Bool ssh_saying=FALSE;		//SshDownSay is at work
 
 extern Bool SshChanSend(CSsh *s,U8 *d,I64 n);
 extern U0 SshChanEnd(CSsh *s,I64 status);
@@ -42,21 +43,21 @@ extern U0 SshDisconnect(CSsh *s,U8 *why);
 U0 SshDownSay(CSsh *s)
 {//One line to whoever is logged in, then goodbye
   U8 *st="\r\nCalicOS is shutting down.\r\n";
-  if (s->done) return;
-  s->done=TRUE;		//First: sending can come back through SshReadN
+  if (ssh_saying || s->done) return;
+  ssh_saying=TRUE;	//Sending can come back through SshReadN, when the other side has no room
   if (s->authed && s->ch_open) {
     SshChanSend(s,st,StrLen(st));
     SshChanEnd(s,0);
   }
-  s->done=FALSE;
   SshDisconnect(s,"CalicOS is shutting down.");
+  ssh_saying=FALSE;
 }
 
 Bool SshReadN(CSsh *s,U8 *d,I64 n)
 {//In pieces of a quarter second, to hear that the system goes down
   I64 k,t,t0=cnts.jiffies;
   while (n>0) {
-    if (ssh_down) {
+    if (ssh_down) {	//While it is being said nothing is waited for: the line is left out then
       SshDownSay(s);
       return FALSE;
     }
