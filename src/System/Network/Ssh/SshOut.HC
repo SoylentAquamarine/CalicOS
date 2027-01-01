@@ -1585,29 +1585,45 @@ U8 *sshc_put="d=%s; if [ -L \"$$d\" ]; then d=$$(readlink -f \"$$d\") || exit 90
 "mv -fT \"$$p\" \"$$d\" 2>/dev/null || { [ -e \"$$p\" ] && [ ! -d \"$$d\" ] && mv -f \"$$p\" \"$$d\"; } || "
 "{ [ ! -e \"$$p\" ] || exit 90; exit 1; }";
 
+I64 SshcSizeOf(U8 *here)
+{//How large is this file, unpacked? -1: there is none. It isn't read: it may be far too large.
+  CDirEntry de;
+  CFile *f;
+  U8 blk[BLK_SIZE];
+  CArcCompress *arc=blk;
+  I64 res=-1;
+  MemSet(&de,0,sizeof(CDirEntry));
+  if (FileFind(here,&de,FUF_JUST_FILES)) {
+    res=de.size;
+    if (FileAttr(here)&RS_ATTR_COMPRESSED && res>=sizeof(CArcCompress) && (f=FOpen(here,"r"))) {
+      if (FBlkRead(f,blk,0,1)) res=MaxI64(res,arc->expanded_size);	//FileRead would unpack it
+      FClose(f);
+    }
+  }
+  Free(de.full_name);
+  return res;
+}
+
 public Bool SshPut(U8 *address,U8 *here,U8 *there)
 {//Copy the file "here" to the file "there" on another computer. Up to 16 MB. An older one there
 //is replaced, but only when all of the new one has arrived. TRUE: it is there, whole.
   CSshC noreg *s;
   U8 noreg *q=SshcQuote(there),noreg *buf=NULL,*cmd,name[256];
   I64 noreg size=0;
-  Bool noreg ok=FALSE,found,sure;
-  CDirEntry de;
+  Bool noreg ok=FALSE,noreg tried=FALSE,sure;
   SshcClean(name,here,StrLen(here),256);
-  MemSet(&de,0,sizeof(CDirEntry));
-  found=FileFind(here,&de,FUF_JUST_FILES);
-  Free(de.full_name);
   if (!q)
     "The name of a file is missing, or has letters that don't work over SSH.\n";
-  else if (!found || de.size<=SSHC_FILE_MAX && !(buf=FileRead(here,&size)))
-    "There is no file %s.\n",name;
-  else if (de.size>SSHC_FILE_MAX || size>SSHC_FILE_MAX)	//The second: a packed file grows
-    "That file is too large. The most is %d MB.\n",SSHC_FILE_MAX>>20;
   else if (s=SshcNew(address)) {
     try {
-      if (SshcOpen(s) && SshcChanOpen(s)) {
+      size=SshcSizeOf(here);
+      if (size<0) SshcFail(s,"There is no file %s.",name);
+      else if (size<=SSHC_FILE_MAX && !(buf=FileRead(here,&size))) SshcFail(s,"%s can't be read.",name);
+      if (size>SSHC_FILE_MAX) SshcFail(s,"That file is too large. The most is %d MB.",SSHC_FILE_MAX>>20);
+      if (!s->done && SshcOpen(s) && SshcChanOpen(s)) {
 	cmd=MStrPrint(sshc_put,q,size);
 	s->left=size;
+	tried=TRUE;
 	ok=SshcAskFor(s,"exec",cmd);
 	Free(cmd);
 	if (ok) ok=SshcSend(s,buf,size);
@@ -1626,7 +1642,7 @@ public Bool SshPut(U8 *address,U8 *here,U8 *there)
     }
     sure=s->left || s->exit==SSHC_KEPT && !*s->sig;	//Without the last piece nothing is replaced
     SshcEnd(s);
-    if (!ok) {
+    if (!ok && tried) {
       if (sure) "If there was a file of that name there, it was not changed.\n";
       else "It isn't certain which file is there now: the old one or the new one. It is whole.\n";
     }
