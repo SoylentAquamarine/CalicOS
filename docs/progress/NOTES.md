@@ -16,20 +16,6 @@ Everyone can read this file. No passwords, keys, or private things.
 
 ## Open
 
-**61. NOW: stop safely, shut the ThinkStation down, and carry on by yourself after it starts.** *Steve, 1 Jan 12:37.* He is putting a solid-state drive in, a Samsung 850 EVO with 250 GB: "I'm standing by the computer and I will know it's safe to install the drive and power it back on when I see it shut down. And when it powers on, just have it automatically load everything." This goes before everything else here. He is at the machine, so ask him in your own session if anything about the shutdown isn't clear.
-1. **Start nothing new.** Bring each job to a safe point: commit what is there on its own branch, push it, stop test machines and builds cleanly. Long tests are stopped and noted down, not waited for. Nothing unfinished goes into `main`. No update of the HP or the MacBook may be under way. Let Codex finish or stop too
-2. **Write down where everything stands**, in MAIN.md and in a file of your own: what ran, where its work is, and what comes next
-3. **Other sessions on this computer,** such as the one with his films: if something else is still working, tell Steve before you switch off
-4. **Carry on by itself after the start.** Set up that your session opens again in tmux and continues this conversation in the right folder, with the same permissions it has now and no more. Steve asked for this. Look through it before the shutdown. If the computer needs a password at the start, tell him beforehand
-5. **Look that the start doesn't depend on disk names** such as `/dev/sda`, because a new disk can change them. Use UUIDs in `fstab` and the boot loader
-6. **Then shut down,** really off and no restart. Say so on the screen just before
-
-**After the start:**
-- **The new disk may be erased.** *Steve, 12:38:* "The Samsung drive is completely up for grabs." Find it by its model and size (Samsung SSD 850 EVO, 250 GB), not by its place such as `/dev/sda`, and look twice before you write: the films and everything else are on the other disks. If not exactly one disk fits, ask him
-- Then put on it what waits for the disk most: the images of the test machines, the build folders and the work folders, not the archives. Keep an eye on the space, 250 GB fills up quickly. Work that isn't pushed is never only on one disk
-- Measure one full build before and after, and write it in the log
-- Then go on where you stopped
-
 **47. Only the core system for now.** *Steve, 31 Dec 15:04:* "Put them on pause. I only want core OS working. For now, everything else can wait." This goes before the other notes here.
 - **Windows aren't core** (15:11): "I don't think that the window work is really core OS. That's GUI. So let's move the window work out of the core OS, please." The order is now: **core, then GUI, then everything else**
 - **Logging comes straight after the memory work** (15:11): "The logging should probably happen after the memory." Before the rest of ring 3, the root of C and video. The design first (note 37)
@@ -357,6 +343,8 @@ Everyone can read this file. No passwords, keys, or private things.
 - *State (23:15):* in main, seen in QEMU: DOS 2.0, 2.5 and MyDOS. Open an `.atr` in Files, copy one disk or all in the folder to Documents. Left: a try with Steve's own images, SpartaDOS, the Modules page
 
 ## Done
+
+**61. Shut down for the new disk, and carry on by itself.** Done, 1 Jan 13:40. Stopped and switched off at 12:53, the session opened by itself after the start. The Samsung SSD is `/ssd`, mounted by its UUID; the computer starts without it too. A full build takes 119 s on it and took 148 s before. The folders in use are moving there.
 
 **27. A Tools folder, and no more Downloads.** Done, 31 Dec 15:22, in main and on both computers. `C:/Tools/Linux` has the tool that unpacks CalicOS files on Linux. The old `C:/Downloads` was deleted from both computers for good at 15:25, with Steve's yes.
 

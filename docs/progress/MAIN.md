@@ -26,6 +26,14 @@
 
 ## Log
 
+**1 Jan, 13:40. The ThinkStation is back, with a solid-state drive (note 61 done).**
+- *The start:* this session opened by itself. Every disk was found, although their names have swapped
+- *The disk:* Samsung SSD 850 EVO, 250 GB. It was empty and is healthy. It holds the folders in use and the test images; the system and the archives stay on the old disk
+- *Measured:* one full build, nothing else running: 148 s on the old disk, 119 s on the new one. A build is mostly computing, so the gain there is a fifth. How much faster several tests side by side get isn't measured yet
+- *The network:* most computers are on the wire now. The MacBook fetches 270 KB in 0.7 s. This morning half of that took 8 s
+- *Changed:* `push_update.py` looks up this computer's address, because it isn't 10.0.0.13 any more
+- *Next:* USB removal for build 9, then safe mode
+
 **1 Jan, 12:49. The ThinkStation is switched off for a new disk (Steve's note 61).**
 - *Mistake:* the note said **now** and came in at 12:39. I read it only at 12:44, when Steve asked
 - *Stopped:* all tests and side jobs. Everything is committed and pushed, each job on its own branch. No update of the HP or the MacBook was under way
