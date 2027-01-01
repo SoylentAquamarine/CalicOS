@@ -301,9 +301,20 @@ Bool EBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
 U0 EIntrQue(U32 *q,U32 *t,U8 *buf,I64 len)
 {
   ETdSet(t,NULL,1,buf,len,0);
-  t[13]=0;	//Ours, behind what the controller uses: see EIntrDone
+  t[14]=FALSE;	//Ours, behind what the controller uses: see LQueHolds
   q[6]&=0x80000000;
   q[4]=LPhys(t);
+}
+
+Bool LQueHolds(U32 *ours)
+{//The TD is done, but the queue hasn't let go of it. TRUE: wait. It has 10 ms from the first look on.
+//ours[0]: when that was, if ours[1].
+  if (!ours[1]) {
+    ours[0]=cnts.jiffies;
+    ours[1]=TRUE;
+    return TRUE;
+  }
+  return (cnts.jiffies-ours[0])&0xFFFFFFFF<10*JIFFY_FREQ/1000;
 }
 
 I64 EIntrDone(U32 *q,U32 *t,I64 len)
@@ -313,10 +324,8 @@ I64 EIntrDone(U32 *q,U32 *t,I64 len)
 //the queue has let go of it, 10 ms at most.
   I64 tok=t[2];
   if (tok&0x80) return -1;
-  if (!(q[4]&1) || q[6]&0x80) {
-    if (!t[13]) t[13]=cnts.jiffies|1;
-    if ((cnts.jiffies-t[13])&0xFFFFFFFF<10*JIFFY_FREQ/1000) return -1;
-  }
+  if (!(q[4]&1) || q[6]&0x80)
+    if (LQueHolds(t+13)) return -1;
   if (tok&0x40) return -2;
   return len-(tok>>16&0x7FFF);
 }
@@ -742,7 +751,7 @@ Bool UBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
 U0 UIntrQue(CUsbDev *d,U32 *q,U32 *t,I64 ep,I64 tog,U8 *buf,I64 len)
 {
   UTdSet(t,NULL,d,ep&15,0x69,tog,buf,len);
-  t[4]=0;	//Ours: the controller uses four
+  t[5]=FALSE;	//Ours: the controller uses four. See LQueHolds
   q[1]=LPhys(t);
 }
 
@@ -750,10 +759,8 @@ I64 UIntrDone(U32 *q,U32 *t)
 {//As EIntrDone: the queue lets go of the TD a moment after the TD is done.
   I64 s=t[1];
   if (s&0x800000) return -1;
-  if (!(q[1]&1)) {
-    if (!t[4]) t[4]=cnts.jiffies|1;
-    if ((cnts.jiffies-t[4])&0xFFFFFFFF<10*JIFFY_FREQ/1000) return -1;
-  }
+  if (!(q[1]&1))
+    if (LQueHolds(t+4)) return -1;
   if (s&0x760000) return -2;
   return (s+1)&0x7FF;
 }
