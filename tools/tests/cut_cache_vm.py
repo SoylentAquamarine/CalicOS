@@ -780,6 +780,9 @@ def record(image, folder, bus, case, mdts=None):
         (folder / "case.pkl").write_bytes(pickle.dumps((case.a, case.b)))
     else:
         make_disk(extra)
+        if bus == "sd":     # A card's size must be a power of two. The table of the partition stays as it is
+            with extra.open("ab") as f:
+                f.truncate(64 << 20)
     args = pc.qemu_args(extra, folder / "top.qcow2", log, bus if bus in pc.DEVICES else "sata")
     if bus in OTHERS:
         args[-2:] = OTHERS[bus]

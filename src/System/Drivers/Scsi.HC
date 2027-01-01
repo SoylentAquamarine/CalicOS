@@ -132,9 +132,10 @@ I64 ScsiMount(I64 k)
 	  pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
 	  pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
 	  mbr.p[i].offset+mbr.p[i].size<=d->blks) {
-      (*scsi_drv_add)(bd,l,mbr.p[i].offset,mbr.p[i].size,i,pt);
-      res++;
-      l=(*scsi_next_let)(l+1);
+      if ((*scsi_drv_add)(bd,l,mbr.p[i].offset,mbr.p[i].size,i,pt)) {
+	res++;
+	l=(*scsi_next_let)(l+1);
+      }
     }
   }
   if (!res && mbr.p[0].type==0xEE && (g=CAlloc(BLK_SIZE*6))) {
@@ -146,9 +147,10 @@ I64 ScsiMount(I64 k)
 	if (fl>0 && ll>=fl && ll<d->blks && (!MemCmp(e,scsi_gpt_basic,16) ||
 	      (!MemCmp(e,scsi_gpt_esp,16) && ScsiXfer(d,g+BLK_SIZE*5,fl,1,FALSE) &&
 	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5)))) {
-	  (*scsi_drv_add)(bd,l,fl,ll-fl+1,i,0);
-	  res++;
-	  l=(*scsi_next_let)(l+1);
+	  if ((*scsi_drv_add)(bd,l,fl,ll-fl+1,i,0)) {
+	    res++;
+	    l=(*scsi_next_let)(l+1);
+	  }
 	}
       }
     Free(g);

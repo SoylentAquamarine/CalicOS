@@ -290,7 +290,8 @@ U8 NVKNextLet(U8 l)
 #include "DskExtMount"
 
 CDrv *NVKDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)
-{
+{//Drivers/Scsi.HC uses it too, so read through the disk's own function: bd isn't always the NVMe disk
+  Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr)=bd->RAM_dsk;
   CDrv *dv=DrvMakeFreeSlot(l);
   CRedSeaBoot br;
   dv->bd=bd;
@@ -299,7 +300,7 @@ CDrv *NVKDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)
   dv->prt_num=num;
   dv->dv_signature=DRV_SIGNATURE_VAL;
   no_warn pt;
-  if (!NVKXfer(&br,offset,1,FALSE)) {
+  if (!(*cb)(&br,offset,1,FALSE)) {
     dv->dv_signature=0;
     return NULL;
   }
