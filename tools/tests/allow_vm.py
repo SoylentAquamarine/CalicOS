@@ -18,7 +18,7 @@ from tools.tests import slot_vm as sv  # noqa: E402
 HOOK = b"    //USB hot-plug"
 SOURCES = ROOT / "tools/tests/allow"
 KEEP = ("connect", "why", "reply", "after", "other", "kernel", "got", "read", "sub", "names", "write", "over", "del", "beside",
-        "out", "up", "evil")
+        "same", "out", "up", "evil")
 # Program, and the keys for each question
 STEPS = [
     ("NoNeed", []), ("Wrong", []),
@@ -45,6 +45,8 @@ ASK_STEPS = [
     ("AskPart", []),
 ]
 SPECIAL = {
+    "AskPart": 'U0 AskStrange(CTask *t)\n{\n  CR3Win *w;\n  while (!FileFind("~/Ring3/Files/Home-Ask-AskPart.HC/names.TXT")) Sleep(50);\n'
+               '  w=t->r3_proc(CR3Proc *)->win;\n  w->strange=TRUE;\n}\nSpawn(&AskStrange,Fs,"AskStrange");R3App("C:/Home/Ask/AskPart.HC");',
     "Kill": 'CTask *kt=User("R3App(\\"C:/Home/Ask/AskOne.HC\\");\\n"),*kp;Sleep(4000);kp=kt->popup_task;'
             'U8 *ks=MStrPrint("%d",kp && TaskValidate(kp));Kill(kt);Sleep(1500);'
             'ks=MStrPrint("%s %d %d",ks,TaskValidate(kt),TaskValidate(kp));FileWrite("::/Home/OUT/KILL.TXT",ks,StrLen(ks));WinToTop(Fs);',
@@ -78,7 +80,7 @@ def guest(steps):
         out.append(f'DocClear;FileWrite("::/Home/OUT/{i}-start.TXT","x",1);')
         files = [prog]
         if name in SPECIAL or name.startswith("Ask"):
-            files = [f"Home-Ask-{n}.HC" for n in {"Both": ("AskOne", "AskOther")}.get(name, ("AskOne" if name in SPECIAL else name,))]
+            files = [f"Home-Ask-{n}.HC" for n in {"Both": ("AskOne", "AskOther")}.get(name, ("AskOne" if name in ("Kill", "NoWindow") else name,))]
             if name != "AskOne" or i == 0:
                 out.append('WinToTop(Fs);Sleep(500);')
             out.append(SPECIAL.get(name, f'R3App("C:/Home/Ask/{name}.HC");'))
@@ -134,7 +136,7 @@ def ask(check, kept, get, folder, at):
     check(get("Home/OUT/NOWIN.TXT") == "0" and kept(at+9, "read") == "" and kept(at+9, "after") == "went on", "no window: no at once, and it goes on")
     check(get("Home/OUT/BOTH.TXT") == "0" and kept(at+110, "read") == "text of c" and kept(at+10, "read") == "" and kept(at+10, "after") == "went on",
           "two at the same time: one after another, each its own answer")
-    check(kept(at+11, "got") == "loaded" and kept(at+11, "read") == "" and kept(at+11, "after") == "went on", "with a source from elsewhere: no question, and no")
+    check(kept(at+11, "got") == "" and kept(at+11, "names") == "began" and kept(at+11, "read") == "" and kept(at+11, "after") == "went on", "with a source from elsewhere: no question, and no")
 
 
 def main():
@@ -225,6 +227,8 @@ def main():
         nonlocal failed
         failed += not ok
         print("ok  " if ok else "FAIL", what, flush=True)
+        if not ok and "own program" in what:
+            print("      ", {(i, f): kept(i, f) for i in range(len(steps)) for f in KEEP if steps[i][0] == "Ask" and kept(i, f)})
     kept = lambda i, f: get(f"Home/OUT/{i}-{f}.TXT")  # noqa: E731
     check(bool(get("Home/OUT/END.TXT")), "finished")
     if not only:

@@ -15,10 +15,10 @@ U0 Look()
   FileWrite("names.TXT",st,StrLen(st));
   Keep("up.TXT",FileFind("~/Musical/c.TXT"));	//After three times no: not asked. After three times yes: the fourth
   Keep("write.TXT",FileWrite("C:/Home/Ask/Beside.TXT","mine",4));	//Into its own folder
-  if (st=FileRead("Beside.TXT",&size)) FileWrite("over.TXT",st,size);
+  if (st=FileRead("C:/Home/Ask/Beside.TXT",&size)) FileWrite("over.TXT",st,size);
   Keep("del.TXT",Del("C:/Home/Ask/Two.TXT"));
   Keep("out.TXT",FileFind("Nothing.TXT"));
-  Del("Beside.TXT");
+  Del("C:/Home/Ask/Beside.TXT");
 }
 Look;
 ;
