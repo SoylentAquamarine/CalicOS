@@ -279,11 +279,27 @@ class CRvVal
   I64	kind,val,r;	//r: which stack register, 0 is s1
 };
 
+#define RV_CALLS	32
+
+class CRvCall
+{
+  I64	args,	//Bytes of arguments
+	size,	//The same, rounded up to 16
+	cnt,	//Arguments stored so far
+	depth;	//Values on the stack before the arguments
+};
+
 class CRvGen
 {
   CRv	*rv;
   I64	top,
 	regs;		//Registers needed, found while going
+  CCmpCtrl *cc;		//The rest is for RvFun, see RiscVFun.HC
+  I64	saved,		//Registers saved in this pass
+	frame,		//Bytes below s0
+	calls,
+	cmp_r;		//The register of a comparison's second value, for a<b<c
+  CRvCall c[RV_CALLS];
   CRvVal v[RV_VALS];
 };
 
