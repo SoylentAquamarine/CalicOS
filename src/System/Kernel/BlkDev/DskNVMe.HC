@@ -291,9 +291,10 @@ U8 NVKNextLet(U8 l)
 
 CDrv *NVKDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num,I64 pt)
 {//Drivers/Scsi.HC uses it too, so read through the disk's own function: bd isn't always the NVMe disk
-  Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr)=bd->RAM_dsk;
+  Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
   CDrv *dv=DrvMakeFreeSlot(l);
   CRedSeaBoot br;
+  cb=bd->RAM_dsk;
   dv->bd=bd;
   dv->drv_offset=offset;
   dv->size=size;
