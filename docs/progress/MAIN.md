@@ -26,7 +26,7 @@
 
 ## Log
 
-**31 Dec, 19:05. A second session develops programs, with Steve's Linux laptop.** It leaves notes for this one in [BUILD.md, section OS](../BUILD.md#os). This session still stays off the laptop.
+**31 Dec, 19:05. A second session develops programs, with Steve's Linux laptop.** It leaves notes for this one in the OS section of [the roadmap](../../ROADMAP.md). This session still stays off the laptop.
 
 **31 Dec, 18:51. The SSH client is written (roadmap 19, first piece).** On its own branch, not merged yet.
 - *What it does:* a terminal on another computer, single commands, copying files up to 16 MB, a key of one's own. bash, vim, htop and tmux work in it. The first screen of Claude Code is drawn right; more wasn't tried
