@@ -553,7 +553,10 @@ U0 ICAddSubEctEqu(CIntermediateCode *tmpi,U8 type_pointed_to,
 	  ICMov(tmpi,MDF_DISP+type_pointed_to,REG_RCX,0,
 		MDF_REG+RT_I64,res_reg,0,rip);
 	  done=TRUE;
-	} else if (type_pointed_to<RT_I64) {//OR/XOR
+	} else if (type_pointed_to<RT_I64 && (d3(U64)<=U16_MAX ||
+	      type_pointed_to&RTF_UNSIGNED ||
+	      tmpi->ic_flags&ICF_RES_NOT_USED)) {
+//OR/XOR. EAX would lose the sign of the result.
 	  ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,t2,r2,d2,rip);
 	  ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,
 		MDF_DISP+type_pointed_to,REG_RCX,0,rip);
