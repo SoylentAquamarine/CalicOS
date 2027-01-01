@@ -102,7 +102,7 @@ Bool LHubSays(CUsbDev *d)
   Bool done;
   for (n=0;n<8 && d && d->up;n++) {
     u=d->up;
-    if (u->q_intr && u->t_intr) {
+    if (u->q_intr && u->t_intr && !u->hub_off) {
       switch (u->lhc->type) {
 	case LHC_EHCI: done=!(u->t_intr[2]&0x80); break;
 	case LHC_OHCI: done=(u->q_intr[2]&~0xF)==u->q_intr[1]; break;

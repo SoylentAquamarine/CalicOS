@@ -103,7 +103,8 @@ class CUsbDev
   I64 hub_n,hub_tier,hub_ep,hub_mps,hub_iv;	//Ports, depth, and the endpoint that tells of changes
   I64 hub_chg;	//xHCI: what that endpoint said, from UsbIntrEvt
   I64 hub_bad,plug;	//Errors in a row, and as in CUsbLHc
-  Bool hub_on,hub_off;	//Being watched, given up
+  Bool hub_on,hub_off;	//Being watched. Off: it doesn't tell of changes (any more), see UsbHubSlow
+  I64 hub_rounds,hub_every,hub_port;	//For UsbHubSlow: since the last look, until the next, and where
 };
 
 //Which kinds of controller UsbHotPlug watches. Clear a bit to leave that kind alone.
@@ -657,7 +658,7 @@ Bool XHubSays(CUsbDev *d)
 {//Did a hub on the way to d tell of a change on that port? UsbHubLook hasn't asked it yet.
   I64 n;
   for (n=0;n<8 && d && d->up;n++) {
-    if (d->up->hub_chg&(1<<d->up_port)) return TRUE;
+    if (!d->up->hub_off && d->up->hub_chg&(1<<d->up_port)) return TRUE;
     d=d->up;
   }
   return FALSE;
@@ -2058,22 +2059,70 @@ Bool UsbHubStart(CUsbDev *u)
   return TRUE;
 }
 
-U0 UsbHubLook(CUsbDev *u)
-{//Has a port of this hub changed? Only when it says so is it asked which way.
+Bool UsbHubPort(CUsbDev *u,I64 i,Bool *_found=NULL)
+{//Ask for port i, and mark what was pulled out or is to be attached. FALSE: no answer. _found: set when
+//there was something new.
   U8 st[4];
-  I64 chg,i,k,n,v,c;
-  if (u->pulled || u->hub_off) return;
+  I64 k,v,c;
+  Bool found;
+  if (!UsbCtl(u,0xA3,0,0,i,4,st)) return FALSE;		//GET_STATUS
+  v=st[0]|st[1]<<8;
+  c=st[2]|st[3]<<8;
+  for (k=0;k<5;k++)
+    if (c&(1<<k)) UsbCtl(u,0x23,1,16+k,i,0,NULL);	//Clear that change
+  if (!(v&1) || (c&1 && !(v&2))) {
+    found=c&1;
+    if (UsbMark(NULL,NULL,0,u,i)) {
+      found=TRUE;
+      UsbLog("USB hub port %d: unplugged\n",i);
+    }
+    if (v&1) u->plug|=1<<i;
+    else u->plug&=~(1<<i);
+    if (found && _found) *_found=TRUE;
+  }
+  return TRUE;
+}
+
+U0 UsbHubSlow(CUsbDev *u)
+{//The look that doesn't need the hub's own messages. Once those have failed, all ports every 2 s. Before
+//that one port every 8 s, in turn: a hub can fall silent without an error. A hub that gives no answer is
+//asked more and more seldom, up to once a minute, because each question can take 3 s.
+  I64 i;
+  Bool ok=TRUE,found=FALSE;
+  if (!u->hub_n || ++u->hub_rounds<u->hub_every) return;
+  u->hub_rounds=0;
+  if (u->hub_off)
+    for (i=1;i<=u->hub_n && ok;i++) ok=UsbHubPort(u,i);
+  else {
+    u->hub_port=u->hub_port%u->hub_n+1;
+    ok=UsbHubPort(u,u->hub_port,&found);
+    if (found) {
+      u->hub_off=TRUE;
+      UsbLog("USB hub: it didn't tell of a change. From now on all its ports are looked at\n");
+    }
+  }
+  if (!ok) u->hub_every=MinI64(u->hub_every*2,128);
+  else if (u->hub_off) u->hub_every=4;
+  else u->hub_every=16;
+}
+
+U0 UsbHubTold(CUsbDev *u)
+{//Did this hub tell of a change? Then only the ports it names are asked.
+  I64 chg,i,n;
   if (!u->hub_on) {
     u->hub_on=TRUE;
+    u->hub_every=16;
     if (!UsbHubStart(u)) {
       u->hub_off=TRUE;
-      UsbLog("USB hub: its ports can't be watched\n");
+      u->hub_every=4;
+      UsbLog("USB hub: it can't tell of changes, so its ports are looked at\n");
     }
     return;
   }
   if (u->hub_bad>=3) {
     u->hub_off=TRUE;
-    UsbLog("USB hub: it doesn't answer, its ports are left alone\n");
+    u->hub_every=4;
+    UsbLog("USB hub: its messages fail. From now on its ports are looked at\n");
     return;
   }
   if (u->lhc) {
@@ -2103,24 +2152,18 @@ U0 UsbHubLook(CUsbDev *u)
     UsbCtl(u,0x20,1,1,0,0,NULL);
   }
   for (i=1;i<=u->hub_n && !n;i++)
-    if (chg&(1<<i)) {
-      if (UsbCtl(u,0xA3,0,0,i,4,st)) {			//GET_STATUS
-	v=st[0]|st[1]<<8;
-	c=st[2]|st[3]<<8;
-	for (k=0;k<5;k++)
-	  if (c&(1<<k)) UsbCtl(u,0x23,1,16+k,i,0,NULL);	//Clear that change
-	if (!(v&1) || (c&1 && !(v&2))) {
-	  if (UsbMark(NULL,NULL,0,u,i)) UsbLog("USB hub port %d: unplugged\n",i);
-	  if (v&1) u->plug|=1<<i;
-	  else u->plug&=~(1<<i);
-	}
-      } else
-	n=1;		//No more questions this time: each can take seconds
-    }
+    if (chg&(1<<i) && !UsbHubPort(u,i)) n=1;	//No more questions this time: each can take seconds
   if (n) u->hub_bad++;
   else u->hub_bad=0;
   if (u->lhc) LIntrQue(u,FALSE);
   else UsbIntrQue(u);
+}
+
+U0 UsbHubLook(CUsbDev *u)
+{//Has a port of this hub changed?
+  if (u->pulled) return;
+  if (!u->hub_off) UsbHubTold(u);
+  UsbHubSlow(u);
 }
 
 Bool UsbAsk(I64 bad)
