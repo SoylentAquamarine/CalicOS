@@ -46,6 +46,56 @@ U0 BlkPoolAddFree(CBlkPool *bp,CMemE820 *m20,I64 n,I64 lo,I64 hi,I64 j=0)
     BlkPoolAdd(bp,lo,(hi-lo)>>MEM_PAG_BITS);
 }
 
+I64 MemMapIs(I64 lo,I64 hi)
+{//What the firmware's list says of lo to hi: 1 all usable, 0 nothing of it, 2 some
+  CMemE820 *m20=MEM_E820;
+  I64 l,h,res=0;
+  Bool other=FALSE;
+  for (;m20->type;m20++) {
+    l=m20->base;
+    h=l+m20->len;
+    if (l<hi && lo<h) {
+      if (m20->type!=1) {
+	if (l<=lo && hi<=h) return 0;
+	other=TRUE;
+      } else if (l<=lo && hi<=h)
+	res=1;
+      else if (!res)
+	res=2;
+    }
+  }
+  if (res && other) res=2;
+  return res;
+}
+
+U0 MemMapFit()
+{//Only usable memory stays cached. The processor may read ahead, by itself, from any cached address, also
+//from what the firmware keeps for itself, and there AMD's computers can answer with a reset. It never
+//does from uncached ones, and drivers and ACPI can still read them. The first 2 MB stay as they are.
+  I64 a,i,k,*pte,*t;
+  CMemBlk *m;
+  CMemE820 *m20=MEM_E820;
+  if (!m20->type || mem_page_size!=0x200000) return;
+  for (a=0x200000;a<mem_mapped_space(I64);a+=0x200000) {
+    k=MemMapIs(a,a+0x200000);
+    if (k!=1) {
+      pte=MemPageTable(a);
+      t=NULL;
+      if (k==2 && (m=MemPagAlloc(0x2000>>MEM_PAG_BITS))) {//Both in one: a table of 4 KB pages
+	t=(m(I64)+sizeof(CMemBlk)+0xFFF)&~0xFFF;
+	for (i=0;i<512;i++) {
+	  t[i]=a+i<<12+3;
+	  if (MemMapIs(a+i<<12,a+(i+1)<<12)!=1) t[i]|=0x10;
+	}
+	*pte=t(I64)+3;
+      } else if (!k)
+	*pte|=0x10;
+      InvlPg(a);
+    }
+  }
+  WBINVD
+}
+
 U0 BlkPoolsInit()
 {
   I64 i,total,lo,hi,code_heap_limit,max=0x80000000;
@@ -97,4 +147,5 @@ U0 BlkPoolsInit()
     }
   }
   LBts(&sys_run_level,RLf_FULL_HEAPS);
+  MemMapFit;
 }

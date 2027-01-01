@@ -108,6 +108,9 @@ def main():
             '      FileNameChk(r3_n3)) FileWrite("::/Home/R3/NAMES.TXT","yes",3);\n')
     run += ('CDoc *r3_doc=DocRead("~/Ring3/Files/Home-R3-Files.HC/Evil.DD");\n'
             'if (r3_doc->flags&DOCF_PLAIN_TEXT && r3_doc->head.next!=r3_doc && ProgWalled("~/Ring3/Files/X/Y.HC") && !ProgWalled("~/Y.HC")) FileWrite("::/Home/R3/PLAIN.TXT","yes",3);\n')
+    # AMD's sysret takes the privilege bits of SS from STAR. Intel's and QEMU's set them, so no program can show it here
+    run += ('I64 (*r3_rd)(I64 msr)=HashFind("_R3_RDMSR",adam_task->hash_table,HTT_EXPORT_SYS_SYM)(CHashExport *)->val;\n'
+            'U8 *r3_star=MStrPrint("%X",(*r3_rd)(0xC0000081)>>48);\nFileWrite("::/Home/R3/STAR.TXT",r3_star,StrLen(r3_star));\n')
     run += 'FileWrite("::/Home/R3/DONE1.TXT","done",4);\n#include "::/System/Ring3/R3Test"\nR3TestEvery;\n'
     run += 'U8 *r3_txt=DocSave(DocPut);\nFileWrite("::/Home/R3/OLD.TXT",r3_txt,StrLen(r3_txt));\n'
     run += 'FileWrite("::/Home/R3/DONE.TXT","done",4);\n;\n'
@@ -159,6 +162,8 @@ def main():
     say(sv.run("mtype", "-i", c, "::/Home/R3/RING0.TXT", ok=False) == b"", "nothing of a program ran in the compiler")
     say(sv.run("mtype", "-i", c, "::/Home/R3/PLAIN.TXT", ok=False) == b"yes", "a program's file opens as plain text")
     say(sv.run("mtype", "-i", c, "::/Home/R3/NAMES.TXT", ok=False) == b"yes", "every program has a name of its own")
+    star = sv.run("mtype", "-i", c, "::/Home/R3/STAR.TXT", ok=False).decode()
+    say(star == "6B", f"sysret's selectors say ring 3, for AMD: {star}")
     there = sv.run("mdir", "-b", "-/", "-i", c, "::/Home/Ring3", ok=False).decode()
     say("Files/Home-R3-Files.HC/one/two/b.DATA" in there and "k.DATA" not in there, "its files are in its own folder")
     old = sv.run("mtype", "-i", c, "::/Home/R3/OLD.TXT", ok=False).decode("latin-1")
