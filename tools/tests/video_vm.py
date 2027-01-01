@@ -6,6 +6,8 @@ same    every dot on the screen compared with what should be there: random chang
         windows, a program that ends. Then two pictures from outside, the second after a forced redraw
 pick    PopUpPickFile: seconds until its list is there
 own     no size chosen: which one does the loader take? With monitors of several sizes, a broken one and none
+trial   a size on trial: kept after a yes, gone after 20 seconds without an answer and after a power cut
+page    the Display page, with the slider on the size that is twice as large: a picture to look at
 --src: with the display driver of this checkout. A SIZE is 1024x768, "scaled", a size the
 firmware doesn't have: then the picture is enlarged. Without one: the three usual ones. Pictures and disks are in build/video.
 """
@@ -18,6 +20,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+from tools.qemu.desktop import is_desktop  # noqa: E402
 from tools.tests import slot_vm as sv  # noqa: E402
 from tools.tests.ssh_guest import Guest  # noqa: E402
 
@@ -66,7 +69,7 @@ def times(image, sizes, src):
             g.do("WinMax;Sleep(3000);")
             said = plain(g.do('ExeFile("C:/Home/DrawTime.HC");', 90))
             print(f"--- {size}\n{said.strip()}", flush=True)
-            bad += "DrawTime: done" not in said
+            bad += "DrawTime: done" not in said or "16 bytes " not in said
             g.shot("after")
         finally:
             g.stop()
@@ -156,10 +159,69 @@ def own(image, names, src):
     return bad
 
 
+# name: VIDEO.TXT, VIDEONEW.TXT, what happens, VIDEO.TXT afterwards, screen afterwards
+TRIAL = {
+    "yes": ("1024x768", "1920x1080/2", "y", "1920x1080/2", (1920, 1080)),
+    "yes-larger-mode": ("1024x768", "1000x700", "y", "1000x700", (1024, 768)),
+    "silence": ("1024x768", "800x600", None, "1024x768", (1024, 768)),
+    "silence-own": (None, "800x600", None, "", (1600, 900)),
+    "power-cut": ("1024x768", "800x600", "cut", "1024x768", (1024, 768)),
+}
+
+
+def trial(image, names, src):
+    bad = 0
+    for name in names:
+        video, new, what, kept, wide = TRIAL[name]
+        g = guest(image, video, src, [("VIDEONEW.TXT", new.encode())], args=screen(1600, 900) if not video else (), name="trial-" + name)
+        try:
+            began = time.time()
+            size = tuple(int(n) for n in new.split("/")[0].split("x"))
+            g.do("Sleep(5000);")
+            asked = Image.open(g.shot("asked"))
+            gone = not g.get("VIDEONEW.TXT")
+            if what == "y":
+                g.key("y")
+                time.sleep(3)
+            elif what == "cut":
+                g.monitor("system_reset")
+            while time.time() - began < 120:  # until the desktop is there in the size that must come
+                last = Image.open(g.shot("last")).convert("RGB")
+                if last.size == wide and is_desktop(last) and (what == "y" or time.time() - began > 15):
+                    break
+                time.sleep(2)
+            left = g.get("VIDEO.TXT").decode().strip()
+            fine = gone and left == kept and last.size == wide and asked.width >= size[0]
+            print("ok  " if fine else "FAIL", f"{name}: tried {asked.size}, deleted before: {gone}; then {last.size}, VIDEO.TXT {left!r}, {time.time()-began:.0f} s", flush=True)
+            bad += not fine
+        finally:
+            g.stop()
+    return bad
+
+
+def page(image, sizes, src):
+    g = guest(image, "1920x1080", src, name="page")
+    try:
+        g.do("Sleep(3000);")
+        g.ask('User("WinTallNew;WinHorz(20,75);WinVert(20,60);DispWin;\\n");rb=NULL;')
+        time.sleep(3)
+        g.shot("page1")
+        for n in range(1, 30):  # from the top down to the one that is twice as large
+            g.key("left")
+            time.sleep(0.2)
+            if g.num("dw_div[dw_sel]") > 1:
+                break
+        g.shot("page2")
+        print("chosen:", g.num("dw_w[dw_sel]"), g.num("dw_div[dw_sel]"), "- pictures in", g.folder)
+        return int(g.num("dw_div[dw_sel]") != 2)
+    finally:
+        g.stop()
+
+
 def main():
     words = [a for a in sys.argv[1:] if a != "--src"]
-    image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or (tuple(OWN) if words[1] == "own" else SIZES)
-    bad = {"time": times, "same": same, "pick": pick, "own": own}[test](image, sizes, "--src" in sys.argv)
+    image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or tuple({"own": OWN, "trial": TRIAL}.get(words[1], SIZES))
+    bad = {"time": times, "same": same, "pick": pick, "own": own, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
     print(f"{bad} failed" if bad else "all passed")
     return int(bool(bad))
 
