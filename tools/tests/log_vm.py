@@ -11,7 +11,8 @@ part that never stops, the sizes, a clean stop and a crash. cut: the power goes 
 slots: systems A and B have one folder System/Logs, and the updater leaves it alone.
 crash, crash_uefi: five kinds of crash, a reset after each, then a power cut. programs: a program in ring 3
 that cheats and floods. moved: the messages of the compiler, exceptions, SSH and the firewall are in the right
-file only, and LogReport has no addresses. faults: what a review found (1 January 2027).
+file only, and LogReport has no addresses. faults: what a review found (1 January 2027). flush: a disk that
+fails each flush.
 Without names: all tests, one after another, about 2 minutes each.
 """
 import re
@@ -1529,8 +1530,45 @@ def faults(image):
     return result(VM(image, "faults", FAULTS + "\nwhile (TRUE) Sleep(1000);\n"), 400)
 
 
+FLUSH = r"""
+U0 FlGo(I64)
+{//The disk says no each time it is asked to put its memory down (see flush below)
+  I64 w,u;
+  U8 *s,*out;
+  while (!desktop_drawn || tS<25) Sleep(500);
+  Sleep(5000);
+  LogSet("quiet");
+  Sleep(61000);	//A new minute for the ten writes at once
+  w=lw_writes;
+  LogPut(LP_START,LL_ERROR,"one error");
+  Sleep(25000);
+  u=lw_writes-w;
+  out=CAlloc(0x1000);
+  if (u<=2) CatPrint(out,"ok   one error caused %d writes\n",u);
+  else CatPrint(out,"FAIL one error caused %d writes\n",u);
+  s=LogMemText;
+  if (StrFind(" error sata ",s)) CatPrint(out,"ok   the disk's own error is in memory\n");
+  else CatPrint(out,"FAIL no flush failed: the test says nothing\n");
+  CatPrint(out,"end\n");
+  FileWrite("::/Home/OUT.TXT",out,StrLen(out));
+}
+Spawn(&FlGo,NULL,"LogTest",0);
+while (TRUE) Sleep(1000);
+"""
+
+
+def flush(image):
+    """QEMU's blkdebug answers each flush with an error, and writes as usual."""
+    vm = VM(image, "flush", FLUSH)
+    conf = vm.folder / "blkdebug.conf"
+    conf.write_text('[inject-error]\nevent = "none"\niotype = "flush"\nerrno = "5"\nonce = "off"\n')
+    vm.drives = ["-drive", f"id=d,if=none,format=raw,cache=writeback,file=blkdebug:{conf}:{vm.raw}",
+                 "-device", "ide-hd,drive=d,bus=ide.0"]
+    return result(vm, 240)
+
+
 TESTS = {"typed": typed, "early": early, "memory": memory, "show": show, "files": files, "cut": cut, "slots": slots, "programs": programs,
-         "crash": crash, "crash_uefi": crash_uefi, "moved": moved, "faults": faults}
+         "crash": crash, "crash_uefi": crash_uefi, "moved": moved, "faults": faults, "flush": flush}
 
 
 def main():

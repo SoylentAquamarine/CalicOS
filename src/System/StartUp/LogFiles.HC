@@ -325,6 +325,7 @@ Bool LwSync()
   Bool (*sync)(CBlkDev *bd,Bool eject);
   Bool unlock=FALSE,ok=FALSE;
   CBlkDev *bd=Let2BlkDev(':',FALSE);
+  log_writer=Fs;	//A disk that can't do it says so in memory only: else that would be the next write
   sync=LwExport("DiskSync");
   if (bd && sync)
     try {
@@ -333,6 +334,7 @@ Bool LwSync()
     } catch
       Fs->catch_except=TRUE;
   if (unlock) BlkDevUnlock(bd);
+  log_writer=NULL;
   return ok;
 }
 
@@ -364,7 +366,10 @@ I64 LwLastStart()
 Bool LwState(U8 *word)
 {//Start.TXT: "41 running", and after a clean stop "41 stopped"
   U8 *st=MStrPrint("%d %s\n",lw_start,word);
-  Bool ok=FileWrite(LOG_DIR "/Start.TXT",st,StrLen(st))!=0;
+  Bool ok;
+  log_writer=Fs;	//LwTick and LwTask set it back if this throws
+  ok=FileWrite(LOG_DIR "/Start.TXT",st,StrLen(st))!=0;
+  log_writer=NULL;
   Free(st);
   return ok;
 }
@@ -605,6 +610,7 @@ U0 LwStop()
     if (LwWrite && LwState("stopped") && LwSync) ok=TRUE;
   catch
     Fs->catch_except=TRUE;
+  log_writer=NULL;
   lw_stopped=TRUE;
   for (i=0;i<LW_FILES;i++)
     if (lw_file[i].len) ok=FALSE;
@@ -666,7 +672,9 @@ U0 LwTick()
     if (tS>lw_room_at && !lw_bad) {
       lw_room_at=tS+600;
       LwRoomLook;
+      log_writer=Fs;
       LwOld;
+      log_writer=NULL;
     }
   }
 }
@@ -681,6 +689,7 @@ U0 LwTask(I64)
     else LwStartRead;
   } catch {
     Fs->catch_except=TRUE;
+    log_writer=NULL;
     lw_bad=TRUE;
     lw_retry=tS+60;
   }
