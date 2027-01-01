@@ -502,6 +502,8 @@
   "System/Adam/Opt/Utils/StrUtils.HC.Z": {"what": "Sorts text lines and collects words from documents"},
   "System/Adam/Opt/Utils/ToDolDoc.HC.Z": {"what": "Converts plain text to editable CalicOS documents"},
   "System/Adam/Opt/Utils/ToTXT.HC.Z": {"what": "Exports formatted documents as plain text"},
+  "System/Adam/Power.HC.Z": {"what": "Switches the computer off and reads its power button"},
+  "System/Adam/ShutDown.HC.Z": {"what": "Shuts down or restarts in order: programs, disks, log"},
   "System/Adam/Snd/MakeSnd.HC.Z": {"what": "Loads music playback and sound effects"},
   "System/Adam/Snd/SndEffects.HC.Z": {"what": "Creates sound effects such as white noise"},
   "System/Adam/Snd/SndFile.HC.Z": {"what": "Describes how recorded sounds are stored"},
