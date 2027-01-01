@@ -4,7 +4,7 @@ What people who use CalicOS notice, newest on top. How it is written: [docs/VERS
 
 ## Coming next
 
-Not a version yet. Our two computers run **build 8 of 0.1.4** since 31 December 2026, and some of the repairs below come with build 9. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
+Not a version yet. Our two computers run **build 9 of 0.1.4** since 1 January 2027, and some of the repairs below come with build 10. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
 
 **New since 0.1.4**
 - CalicOS uses the memory above 2 GB. On our HP that is 5.6 GB more, on our MacBook 1.8 GB. The disk's cache lies there now, so programs get more room below
@@ -13,6 +13,8 @@ Not a version yet. Our two computers run **build 8 of 0.1.4** since 31 December 
 - CalicOS logs in to other computers with SSH, in a terminal window, and copies files both ways. In QEMU
 - Shutting down and restarting give you 5 seconds to cancel, name windows with unsaved text, and finish what is being written. A short press of the power button does it too. The choices are in Control Panel > Power. In QEMU
 - `C:/Tools`, a folder for tools that belong to CalicOS but run on other systems. The first one unpacks CalicOS files on Linux
+- What you type in the terminal runs behind walls (ring 3): a mistake ends only its line. Before something is changed or deleted, a window asks. Work on the system itself goes in Start > System > Terminal with full rights, which is yellow and asks first. In QEMU, comes with build 10
+- CalicOS starts from a disk on an old IDE controller, and finds disks when an Intel computer runs its controller in RAID mode. In QEMU, comes with build 10
 
 - The help was checked from beginning to end: about 45 pages corrected, and new ones about the desktop, programs and developing
 - The licence notices come with the system, in `C:/System`

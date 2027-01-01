@@ -44,7 +44,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **109. Disks aren't found when an Intel computer runs its disk controller in RAID mode.** High: CalicOS can't be installed there.
 - *Seen:* 1 January, reading, before putting CalicOS on an HP 17-by3xxx laptop. Many laptops with Intel processors are delivered that way, often without a choice in the BIOS
 - *Cause:* the driver asks for the class "AHCI" (0106). In RAID mode the same controller says 0104
-- *Repair:* on the branch claude/ahci-raid, being tested, for build 10. A disk that belongs to a RAID array is left alone. Not tried on a real computer yet
+- *Repaired in main (fcc845e), for build 10.* A disk that belongs to a RAID array is left alone. `raid_mode_vm.py` tests both with QEMU's controller pretending. Not tried on a real computer yet: the HP 17 laptop will be the first
 
 **105. On old USB ports (OHCI) the keyboard can stay silent after a stick hung.** Low.
 - *Seen:* 1 January, only in QEMU, with a stick that answers late on purpose: build 8 in 1 of 6 tries. The stick goes on working, the keyboard comes back with a restart. The cause isn't known
@@ -94,8 +94,13 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **88. After some typing mistakes the next line in the ring 3 command line fails.** Low.
 - *Found:* 31 December. Only that program is stopped. Repaired in 0ca99f0 for build 8, not tested yet
 
-**90. Eleven old folders on the HP have a wrong entry for the folder above.** Low.
-- *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged
+**110. One error while writing to a SATA disk can stop the start.** High.
+- *Found:* 1 January, build 9 in VirtualBox, once in two starts of the machine with UEFI and SATA. VirtualBox refused a write twice ("no memory"). After that CalicOS couldn't even read the disk any more, and the start ended in the debugger
+- *Not known yet:* whether VirtualBox had the trouble itself, or we sent it something wrong
+- *What it should do:* one passing error must not take the whole disk away. Being looked into (branch claude/ahci-recover)
+
+**90. Eleven old folders on the HP and the MacBook have a wrong entry for the folder above.** Low.
+- *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged. 1 January: the MacBook has the same eleven. A repair for them is written (branch claude/dotdot), not tested yet. Until then the hardware test's storage part says "fail" on both
 
 **91. No sound on the MacBook.** Medium.
 - *Seen:* 31 December, build 7, by the hardware test: the driver is loaded, but the card plays nothing
