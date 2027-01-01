@@ -535,6 +535,8 @@ U0 Busy3(I64)
   LBts(&Fs->task_flags,TASKf_BREAK_TO_SHIFT_ESC);
   end=cnts.jiffies+1500;
   i=0;
+  sys_focus_task=Fs;	//Here: nobody else runs on this processor until it is done
+  g_arm=TRUE;
   while (cnts.jiffies<end) {
     sum+=i*i^sum>>3;
     i++;
@@ -554,11 +556,9 @@ U0 Main()
   for (i=0;i<5;i++) {
     g_sum=g_esc=0;
     t=Spawn(&Busy3,NULL,"Menu");
-    Sleep(1);
-    sys_focus_task=t;
-    g_arm=TRUE;
-    Yield;
+    Say("  number %d begins",i+1);
     Sleep(2500);
+    Check(!TaskValidate(t),"number %d: the task ended by itself",i+1);
     Check(g_sum>0,"number %d: it computed to its end",i+1);
     Check(g_esc==1,"number %d: %d times Shift-Esc",i+1,g_esc);
   }
