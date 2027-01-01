@@ -103,7 +103,7 @@ both to one file, in about 0.15 s.
 | `Host.HC` | the system's side of a program with a window |
 
 **The system never calls into a program.** It draws in its own memory. `Refresh` runs its `draw_it` there and hands
-over the finished picture; the window manager shows a copy. A program that waits for a key does the same 30 times
+over the finished picture; the window manager shows a copy. `Refresh(5)` does that five times. A program that waits for a key does the same 30 times
 a second, because in ring 0 the window manager redraws it whatever it does.
 
 **All 37 games run here** when started from the Start menu, the menu of games or the file window (`ProgStart` in
@@ -133,7 +133,8 @@ system's settings nor another program's.
 
 **Its own files:** `FileRead`, `FileWrite`, `FileFind`, `Del` and `FileNames` (the names in a folder) work in one folder for each
 program, `~/Ring3/Files/NAME/`. What comes before its own name in a path is left out, so `~/Span/Game.DATA` in an old source is a
-file in Span's folder. At most 16 MB a file and 256 MB in all. A program in a folder under `C:/Games` or `C:/Programs` can also read
+file in Span's folder. At most 16 MB a file and 256 MB in all (the file
+a write replaces doesn't count). A program in a folder under `C:/Games` or `C:/Programs` can also read
 what lies beside its source, but not change it. `Span` and `TimeClock` take over their old files the first time.
 Budget asks for permission to read `~/Budget` until its first save. It alternates between A and B under
 `~/Ring3/Files/Budget`, writing Current after the accounts, strings and binary ledger.
@@ -282,7 +283,7 @@ code pages can be written, because a program's variables lie between its functio
 `TaskMgr.HC`, run with `TaskMgr;` in a terminal or from the System menu.
 Every task on every processor, refreshed each second: processor, name, ring, share of its
 processor over the last 1024 timer ticks (the timer notes who was running at each tick),
-and memory. Up/Down chooses, E ends the chosen task, Esc closes. A ring 3 program always stops; an
+and memory, for a ring 3 program with what it asked the kernel for. Up/Down chooses, E ends the chosen task, Esc closes. A ring 3 program always stops; an
 old ring 0 task is asked to end, as Ctrl-Alt-X does. The system's own tasks can't be ended there.
 
 Tested in QEMU: a looping ring 3 program shows as ring 3, 100% of processor 1, and E ends it.
