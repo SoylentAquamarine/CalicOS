@@ -12,7 +12,7 @@
 
 **Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), the network (107), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +25,30 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 14:41. In main: the network's eight repairs (known problem 107). Main is now what is tested as build 9.**
+- *What people notice:* one SSH command right after another needs 0.1 s, up to 18 s before. CalicOS notices when another computer already has its address. A line typed while much is being sent isn't lost
+- *Limits that are new:* 2 minutes to log in by SSH, 5 minutes until a computer that vanished is given up. A quiet session may stay, unless somebody else calls: then after half an hour
+- *Not tried:* the HP's network chip has one point that needs the real computer
+
+**1 Jan, 14:39. In main: the second round of disk flushes (known problem 106). Build 9 is being tested.**
+- *Flushes:* a disk that fails to write something down is no longer asked until it says yes. While a slow disk works, other programs wait 0.25 s at most, 3.66 s before
+- *Build 9* is 5cb868e: main with these flushes and the network's eight repairs. The network's last tests are still running; if one fails, it comes out again. About thirty tests run on exactly this build, six at a time
+- *The new disk* helps most there: hardly any test waits for it, so there are six places for tests now, not five
+
+**1 Jan, 14:28. In main: USB sticks that are pulled out or swapped (known problem 104). Build 9 can start.**
+- *What it does:* on all four kinds of USB port and behind hubs, a stick's letters are gone about a second after it is pulled out, and are back two seconds after it is plugged in. A file that is open on the old stick is never written to a new one, and Files checks before each change that it is still the same disk
+- *Tests:* everything on the list passed at the first try, VirtualBox too (17 of 17)
+- *This morning's failures* were QEMU's: it stands still for 1.3 s now and then. The same pause made on purpose gives the same picture, on the old build too
+- *Left for later:* five smaller findings of the second review, and no real stick has been tried
+- *Build 9* also gets the disk flushes and the network's repairs if their last tests pass in the next minutes. It doesn't wait for them
+
+**1 Jan, 14:06. In main: safe mode starts from any disk (known problem 103).**
+- *Three faults,* all in the released 0.1.4: no drive when CalicOS was copied as an image, a BIOS menu that was gone too soon, and all processors in use with UEFI
+- *Tests:* 10 of 10 start-ups, BIOS and UEFI with SATA, NVMe and USB. On 0.1.4 the unmarked disks fail
+- *Left:* the updater doesn't renew the BIOS menu or drive D. An old IDE disk doesn't start at all, a repair is being tested
+- *USB removal:* this morning's failures didn't come back on the faster disk, 30 of 30 starts. The pointer stood still because QEMU did, shown by making the same pause on purpose. Its last tests are running
+- *Disk flushes:* the tests that were missing run now, none has failed
 
 **1 Jan, 13:40. The ThinkStation is back, with a solid-state drive (note 61 done).**
 - *The start:* this session opened by itself. Every disk was found, although their names have swapped

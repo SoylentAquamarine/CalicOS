@@ -471,9 +471,24 @@ U0 TaskDel(CTask *task)
 Bool (*fs_shut)()=NULL;
 I64 fs_writes=0,fs_cut=0;
 
+I64 usb_lock=0,usb_lock_n=0,usb_lock_kill=0;	//kill: its task is to be ended. When that can't wait any longer, in jiffies
+CTask *usb_lock_task=NULL; //UsbLock nests: the hot-plug task holds it while a disk it mounts reads
+
 I64 TaskEnd()
 {//Called with irq's off.
   CTask *task=Fs,*tmpt,*tmpt1;
+  if (task==usb_lock_task) {
+//In the middle of a USB transfer. Ended now, it would leave the lock and half a transfer behind, and no USB
+//disk would work until the next start. It goes on until UsbUnlock. Every wait in there has an end.
+    if (!usb_lock_kill) usb_lock_kill=cnts.jiffies+40*JIFFY_FREQ;
+    if (cnts.jiffies<usb_lock_kill) {
+      LBtr(&task->task_flags,TASKf_KILL_TASK);
+      return task->next_task;
+    }
+    usb_lock_n=usb_lock_kill=0;
+    usb_lock_task=NULL;
+    LBtr(&usb_lock,0);
+  }
   if (task==sys_task_being_scrn_updated) {
     LBts(&task->task_flags,TASKf_KILL_TASK);
     return task->next_task;

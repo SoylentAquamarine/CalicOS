@@ -10,7 +10,7 @@
 class CVio
 {
   U8	*common,*notify,*devcfg;
-  I64	notify_mul;
+  I64	notify_mul,features;
   U8	*bar_map[6];
 };
 
@@ -60,8 +60,9 @@ public Bool VioCaps(CHwDev *hw,CVio *v)
 public U0 VioStatus(CVio *v,I64 s) {*(v->common+20)(U8 *)=s;}
 public I64 VioStatusGet(CVio *v) {return *(v->common+20)(U8 *);}
 
-public Bool VioStart(CHwDev *hw,CVio *v)
-{//Reset the device and agree on VERSION_1 only. TRUE if the device accepted.
+public Bool VioStart(CHwDev *hw,CVio *v,I64 want=0)
+{//Reset the device and agree on VERSION_1, and on those of the features in want (bits 0-31) that it offers.
+//Those are in v->features then. TRUE if the device accepted.
   I64 i;
   PCIWriteU16(hw->bus,hw->dev,hw->fun,4,PCIReadU16(hw->bus,hw->dev,hw->fun,4)|6);
   VioStatus(v,0);			//Reset
@@ -69,8 +70,10 @@ public Bool VioStart(CHwDev *hw,CVio *v)
     Sleep(1);
   VioStatus(v,1);			//ACKNOWLEDGE
   VioStatus(v,3);			//DRIVER
-  *(v->common+8)(U32 *)=0;		//Features 0-31: none
-  *(v->common+12)(U32 *)=0;
+  *(v->common)(U32 *)=0;		//What it offers, 0-31
+  v->features=*(v->common+4)(U32 *)&want;
+  *(v->common+8)(U32 *)=0;		//What we take of those
+  *(v->common+12)(U32 *)=v->features;
   *(v->common+8)(U32 *)=1;		//Features 32-63: VERSION_1 only
   *(v->common+12)(U32 *)=1;
   VioStatus(v,11);			//FEATURES_OK

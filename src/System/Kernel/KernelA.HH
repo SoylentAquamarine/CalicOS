@@ -2817,6 +2817,7 @@ public class CFile //See $LK,"::/Programs/Examples/Dsk/DataBase.HC"$.
   CDrv	*dv;
   I64	fblk_num,clus,file_clus_num,max_blk;
   U8	*clus_buf;
+  I64	drv_id; //DrvId when it was opened: the stick may be swapped. 0 not known
 };
 
 #help_index "Memory/Heap"

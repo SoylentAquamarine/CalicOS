@@ -49,7 +49,34 @@ public U8 *MmioMap(I64 phys,I64 size)
 
 I64 nvk_pos[2],nvk_phase[2],nvk_id,nvk_blks,nvk_dstrd,nvk_to,
 	nvk_bus=-1,nvk_dev,nvk_fun;
-Bool nvk_failed=FALSE;
+Bool nvk_failed=FALSE,
+	nvk_open=FALSE;	//A command of queue 1 is on its way
+I64 nvk_status=0;	//The drive's last answer, 0 is good
+
+Bool DskRest(F64 began,I64 us)
+{//One step of waiting for a disk that is asked again and again. Most answers come at once. After 2 ms the other
+//tasks on this processor get their turn, or a slow disk would stop the desktop and the keyboard. TRUE: they
+//had it, and nobody knows how long. The task counts as writing a file: it isn't ended in here, 5 s at most
+//(Sched.HC). Ctrl-Alt-C waits too: half a file would be the price. See AhciIdle and NVKIdle.
+  Bool brk;
+  if (tS<began+0.002 || !(sys_run_level&RLF_WINMGR && GetRFlags&(1<<RFLAGf_INT))) {
+    Busy(us);
+    return FALSE;
+  }
+  brk=BreakLock;
+  if (!Fs->fs_wr) Fs->fs_wr_end=0;
+  Fs->fs_wr++;
+  lock fs_writes++;
+  Yield;
+  Fs->fs_wr--;
+  lock fs_writes--;
+  if (brk) {
+    LBtr(&Fs->task_flags,TASKf_BREAK_LOCKED);
+    if (LBtr(&Fs->task_flags,TASKf_PENDING_BREAK))
+      LBts(sys_ctrl_alt_flags,CTRL_ALT_C);	//As if it was pressed now
+  }
+  return TRUE;
+}
 
 U32 NVKRd(I64 off)
 {
@@ -89,7 +116,7 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
 {
   I64 idx=nvk_pos[q],v;
   U32 *sq=nvk_mem+q*8192+idx*64,*cq=nvk_mem+q*8192+4096+idx*16;
-  F64 deadline;
+  F64 deadline,began=tS;
   MemSet(sq,0,64);
   nvk_id=(nvk_id+1)&65535;
   sq[0]=nvk_id<<16|op;
@@ -106,6 +133,7 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
   sq[11]=b;
   sq[12]=c;
   idx=(idx+1)&15;
+  if (q) nvk_open=TRUE;
   NVKDoorbell(q,FALSE,idx);
   if (q)
     deadline=tS+30; //As Linux. A drive tidying itself up can be slow
@@ -117,6 +145,8 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
       NVKDoorbell(q,TRUE,idx);
       nvk_pos[q]=idx;
       if (!idx) nvk_phase[q]^=1;
+      if (q) nvk_open=FALSE;
+      nvk_status=v>>17&0x7FF;
       if (v&65535!=nvk_id || v>>17 || cq[2]>>16!=q) {
 	LogPut(LP_NVME,LL_ERROR,"Error q%d op%X status %X",q,op,v);
 	if (v&65535!=nvk_id || cq[2]>>16!=q) return NVK_LATE;
@@ -125,7 +155,7 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
       }
       return NVK_OK;
     }
-    Busy(10);
+    DskRest(began,10);
   } while (tS<deadline);
   LogPut(LP_NVME,LL_ERROR,"No answer q%d op%X",q,op);
   return NVK_LATE;
@@ -138,6 +168,7 @@ Bool NVKQueues()
     if (!NVKWaitRdy(0)) return FALSE;
   }
   MemSet(nvk_mem,0,NVK_BUF);
+  nvk_open=FALSE;
   nvk_pos[0]=nvk_pos[1]=0;
   nvk_phase[0]=nvk_phase[1]=1;
   nvk_id=0;
@@ -176,6 +207,51 @@ Bool NVKCmd(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
   return FALSE;
 }
 
+U0 NVKIdle()
+{//A task that was ended while it waited (DskRest) left a command behind. Its data would land in the buffer
+//of the next one
+  U32 *cq;
+  I64 idx;
+  F64 began=tS;
+  while (nvk_open && !nvk_failed) {
+    cq=nvk_mem+8192+4096+nvk_pos[1]*16;
+    if (cq[3]>>16&1==nvk_phase[1]) {
+      idx=(nvk_pos[1]+1)&15;
+      NVKDoorbell(1,TRUE,idx);
+      nvk_pos[1]=idx;
+      if (!idx) nvk_phase[1]^=1;
+      nvk_open=FALSE;
+    } else if (tS>began+30) {
+      if (!NVKQueues || !NVKQueue1) nvk_failed=TRUE;
+      return;
+    } else
+      DskRest(began,10);
+  }
+}
+
+Bool NVKFlush()
+{//The drive puts down for good what it has in its own memory. An error, or no answer, can mean that it lost
+//some of that, and a second flush that works would hide it. So it is asked again only when it says that it
+//didn't carry out the command: aborted (7, 8), interrupted (21), not ready yet (82).
+  I64 i,res;
+  if (nvk_failed) return FALSE;
+  NVKIdle;
+  if (nvk_failed) return FALSE;
+  for (i=0;i<3;i++) {
+    res=NVKCmdTry(1,0,1,NULL,0);
+    if (res==NVK_OK) return TRUE;
+    if (res==NVK_LATE) {
+      if (!NVKQueues || !NVKQueue1) {	//Else it can still be read
+	LogPut(LP_NVME,LL_ERROR,"The drive is given up");
+	nvk_failed=TRUE;
+      }
+      return FALSE;
+    }
+    if (nvk_status!=7 && nvk_status!=8 && nvk_status!=0x21 && nvk_status!=0x82) return FALSE;
+  }
+  return FALSE;
+}
+
 public Bool NVKXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
 {//Block transport for BDT_NVME. Called under the BlkDev lock. wr: TRUE write and flush, 2 only
 //write, see BlkWriteLater.
@@ -184,6 +260,7 @@ public Bool NVKXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
   if (wr) op=1;
   if (nvk_failed || !nvk_mem || blk<0 || cnt<0 || blk+cnt>nvk_blks)
     return FALSE;
+  NVKIdle;
   while (cnt>0) {
     n=cnt;
     if (n>nvk_max) n=nvk_max;
@@ -195,7 +272,7 @@ public Bool NVKXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
-  if (wr==TRUE && !NVKCmd(1,0,1,NULL,0))
+  if (wr==TRUE && !NVKFlush)
     return FALSE;
   return TRUE;
 }
@@ -460,4 +537,4 @@ public U0 DiagBeeps(I64 n,I64 hz=880,I64 ms=150)
 public U8 kernel_rev[32]="KREV-dev";
 //The version stands only here. calicos_build: ", build 6" between versions, "" for a version
 public U8 calicos_ver[16]="0.1.4";
-public U8 calicos_build[16]=", build 8";
+public U8 calicos_build[16]=", build 9";

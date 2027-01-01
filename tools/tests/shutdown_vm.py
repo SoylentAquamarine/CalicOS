@@ -32,12 +32,14 @@ gate:     the gate for new files: who begins one waits and isn't counted, a writ
 lost:     the shutdown's own task is ended: the box goes, and a new shutdown can be asked for.
 textonly: in the text-only start no settings are loaded, and the power button's hardware is left alone.
 finish:   the shutdown's own task is ended after programs were: the computer is switched off all the same.
+refuses:  a second disk can't put down what it was given: the log and the box name it.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
 settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
 blank:    the screen goes dark after a minute without input and comes back with a key.
 control:  off and write on an image from before this work must fail: python3 ... OLDIMAGE control
 Without names: all parts but control. Two minutes a part or less.
 """
+import json
 import re
 import shutil
 import socket
@@ -49,7 +51,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.qtype import key  # noqa: E402
-from tools.tests import log_vm as lv, slot_vm as sv  # noqa: E402
+from tools.tests import log_vm as lv, slot_vm as sv, storage_vm as st  # noqa: E402
 
 UP = r"""
 while (!desktop_drawn) Sleep(100);
@@ -1383,6 +1385,68 @@ def finish(image):
     return bad
 
 
+REFUSES = r"""
+U0 RfGo()
+{
+  U8 l,b[512];
+  CDrv *dv;
+  CHashExport *e=HashFind("BlkWriteLater",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  Bool (*later)(CDrv *dv,U8 *buf,I64 blk,I64 cnt);
+  later=e->val;
+  for (l='D';l<='S';l++)
+    if ((dv=Let2Drv(l,FALSE)) && dv->bd!=Let2BlkDev('C') && FileFind(MStrPrint("%C:/FATMARK.TXT",l))) {
+      MemSet(b,'x',512);
+      (*later)(dv,b,dv->drv_offset+20,1);
+      FileWrite("::/Home/LET.TXT",&l,1);
+    }
+}
+RfGo;
+"""
+
+
+def refuses(image):
+    """Something waits in a second disk's memory, and the disk fails each flush"""
+    vm, bad = VM(image, "refuses", UP + REFUSES), []
+    extra, cfg = vm.folder / "extra.raw", vm.folder / "errors.txt"
+    st.test_disk(extra, False)
+    cfg.write_text('[inject-error]\nevent = "none"\niotype = "flush"\nerrno = "5"\n')
+    graph = {"driver": "blkdebug", "node-name": "bad", "config": str(cfg),
+             "image": {"driver": "raw", "file": {"driver": "file", "filename": str(extra)}}}
+    vm.drives = [*vm.drives, "-blockdev", json.dumps(graph), "-device", "ide-hd,drive=bad,bus=ide.1"]
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.wait(4)
+        let = vm.text("Home/LET.TXT")
+        if not let:
+            return ["the second disk wasn't found"]
+        menu(vm)
+        end, last = time.time() + 30, None
+        while vm.alive() and time.time() < end:      # What the box says last
+            pic = vm.picture("step")
+            if vm.alive() and pic.exists() and pic.stat().st_size > 1000 and .25 < dark(pic) < .7:
+                last = pic.replace(pic.with_name("box.ppm"))
+        if vm.alive():
+            bad.append("the machine is still on 30 s after Yes")
+        if last:
+            save_png(last)      # For people: "This couldn't be finished: disk ..."
+        text = vm.log()
+        show_steps(text)
+        if not re.search(rf"warning start ShutDown Shutdown: skipped: disk {let}: its cache couldn't be emptied", text):
+            bad.append(f"the log doesn't say that disk {let} failed")
+        if re.search(rf"disks written out:[ A-Z]* {let}[ ;]", text):
+            bad.append(f"the log says that disk {let} was written out")
+        if not re.search(r"disks written out:[ A-Z]* C", text):
+            bad.append("the log doesn't say that disk C was written out")
+        if not re.search(r"Clean stop", text):
+            bad.append("no clean stop of the log, which is on another disk")
+    finally:
+        vm.done()
+        extra.unlink(missing_ok=True)
+    return bad
+
+
 def loader_menu(vm):
     """Is the loader's start menu drawn? Orange lines on cream, as tools/tests/efi_m4.py looks for it."""
     from PIL import Image
@@ -1483,7 +1547,7 @@ PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "edit
          "program": program, "updater": updater, "keys": keys,
          "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
          "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost,
-         "textonly": textonly, "finish": finish, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "textonly": textonly, "finish": finish, "refuses": refuses, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():
