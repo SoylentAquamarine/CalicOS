@@ -752,6 +752,7 @@ Bool WkTell(U8 *what,I64 ms=5000)
   U8 *ask,st[16];
   I64 c;
   Bool ok=FALSE;
+  if (!wk.set) return FALSE;	//The settings were taken away meanwhile: then it calls nobody
   WkRuleAdd;
   if ((c=WkCall(ms))>=0) {
     ask=MStrPrint("SAYS %s %s-%s %s\n",wk.name,SetAboutVer,SetAboutRev,what);

@@ -58,7 +58,11 @@ class Trick:
 
 
 class Server(worker.Server):
-    trick, last, calls = None, b"", 0
+    trick, last, calls, strange = None, b"", 0, 0
+
+    def say(self, text):
+        self.strange += "isn't known as" in text
+        super().say(text)
 
     def next(self, c, name, nonce, dog, build):
         self.calls += 1
@@ -223,6 +227,7 @@ class Tests:
         g.key("esc")
         text = g.answer(0)
         self.say("EXCEPTION" not in text, "the page without a key opens and closes", text)
+        self.say(not self.server.strange, "without settings it calls nobody", self.server.strange)
         g.ask("Move(\"::/etc/Worker.OLD\",\"::/etc/Worker.TXT\");WkSwitch(ON);wk.used_at=-1000000;")
 
     def switch(self):
