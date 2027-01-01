@@ -21,6 +21,18 @@ SRC = ("System/Adam/AutoComplete/ACFill.HC", "System/Adam/AutoComplete/ACTask.HC
        "System/Desktop/Classic.HC", "System/Ring3/Host.HC", "System/Ring3/Term.HC", "System/Ring3/ShellLib.HC",
        "System/Ring3/ShellLoop.HC")
 SPY = r"""
+U0 TmOutput()
+{//What the development window's Output tab says
+  I64 i,size;
+  U8 *st;
+  for (i=0;i<wt_n;i++)
+    if (TaskValidate(wt[i].task) && !StrCmp(wt[i].task->task_title,"Output") && DocPut(wt[i].task)) {
+      st=DocSave(DocPut(wt[i].task),&size);
+      FileWrite("::/Home/DEVOUT.TXT",st,size);
+      Free(st);
+    }
+}
+
 U0 TmSpy(I64)
 {//Which window is in front, and its text. Only when something changed
   CTask *t;
@@ -34,6 +46,18 @@ U0 TmSpy(I64)
       Del("::/Home/TAB.TXT");
       Spawn(&WTNew,t,"Tab");
       Sleep(1000);
+    }
+    if (FileFind("::/Home/RUN.TXT")) {	//As F5 in Files
+      st=FileRead("::/Home/RUN.TXT");
+      Del("::/Home/RUN.TXT");
+      PopUpFile(st,FALSE);
+      Free(st);
+      st=NULL;
+      Sleep(1000);
+    }
+    if (FileFind("::/Home/DEV.TXT")) {
+      Del("::/Home/DEV.TXT");
+      TmOutput;
     }
     try
       if (TaskValidate(t) && (doc=DocPut(t))) {
@@ -57,6 +81,16 @@ Sleep(2500);
 FileWrite("::/Home/UP.TXT","x",1);
 """
 YELLOW_BLACK = 14*16
+PROGRAMS = {
+    "Home/Plain.HC": b'U0 Tell()\n{\n  U8 *s;\n  "plain in ring 3: %d\\n",R3Sys(R3S_TIME)>0;\n  s=GetStr("name:");\n  "so %s\\n",s;\n}\nTell;\n',
+    "Home/Exe.HC": b'#exe {FileWrite("::/Home/EXE.TXT","ran",3);}\n"exe program\\n";\n',
+    "Home/Miss.HC": b'"before\\n";\nDocSave(DocPut);\nFileWrite("::/Home/MISS.TXT","ran",3);\n',
+    "Home/Wrong.HC": b'"before\\n";\nthis is wrong;\n',
+    "System/SysT.HC": b'"system in ring %d\\n",3*(Fs->r3_proc!=NULL);\n',
+    "Home/DevT.HC": b'"dev in ring 3: %d\\n",R3Sys(R3S_TIME)>0;\n',
+    "Home/DevW.HC": b'"x";\nwrong here;\n',
+    "etc/Develop.TXT": b"C:/Home/DevT.HC\n*no file list\n",
+}
 
 
 class Front:
@@ -104,6 +138,68 @@ class Terms(lv.VM):
         return f.text[before:]
 
 
+def programs(vm, say, usual):
+    """F5 and Run on programs that aren't the system's."""
+    def run(name, what):
+        old = vm.front().num
+        vm.write("Home/RUN.TXT", name.encode())
+        return vm.until(lambda f: f.num != old and what(f), 30)
+    f = run("C:/Home/Plain.HC", lambda f: "name:" in f.text)
+    say(f.r3 and "plain in ring 3: 1" in f.text, "a person's program runs in ring 3, without a question", f)
+    vm.type("Bo\n")
+    f = vm.until(lambda f: "so Bo" in f.text)
+    say("so Bo" in f.text, "and gets what is typed", f)
+    vm.press("shift-esc")
+    vm.wait(2)
+    f = run("C:/Home/Exe.HC", lambda f: f.asks)
+    say(f.asks, "#exe in a source: a question", f)
+    vm.press("ret")
+    vm.wait(3)
+    f = vm.front()
+    say(not vm.text("Home/EXE.TXT") and "exe program" not in f.text, "no: nothing of it ran", f)
+    vm.press("shift-esc")
+    vm.wait(2)
+    f = run("C:/Home/Exe.HC", lambda f: f.asks)
+    vm.wait(1.5)
+    vm.press("right", "ret")
+    f = vm.until(lambda f: "exe program" in f.text)
+    say("exe program" in f.text and vm.text("Home/EXE.TXT") == "ran", "yes: it runs with full rights", f)
+    vm.press("shift-esc")
+    vm.wait(2)
+    f = run("C:/Home/Miss.HC", lambda f: f.asks)
+    say(f.asks, "a function that ring 3 doesn't have: a question", f)
+    vm.press("ret")
+    vm.wait(2)
+    f = vm.front()
+    say("DocSave" in f.text and not vm.text("Home/MISS.TXT"), "and it says which", f)
+    vm.press("shift-esc")
+    vm.wait(2)
+    f = run("C:/Home/Wrong.HC", lambda f: f.asks)
+    vm.press("ret")
+    vm.wait(2)
+    f = vm.front()
+    say("Wrong.HC,2" in f.raw, "a mistake: with a link to its line", f)
+    vm.press("shift-esc")
+    vm.wait(2)
+    f = run("C:/System/SysT.HC", lambda f: "system in ring" in f.text)
+    say("system in ring 0" in f.text, "a source of the system runs as before", f)
+    vm.press("shift-esc")
+    vm.wait(2)
+    vm.press("ctrl-alt-t")
+    f = vm.until(usual)
+    vm.type("Develop;\n")
+    f = vm.until(lambda f: "dev in ring" in f.text)
+    vm.wait(3)
+    vm.press("f5")
+    vm.wait(5)
+    vm.write("Home/DEV.TXT", b"x")
+    vm.wait(20, lambda: vm.text("Home/DEVOUT.TXT"))
+    out = vm.text("Home/DEVOUT.TXT")
+    say("dev in ring 3: 1" in out, "F5 in the development window: ring 3: " + repr(out[-200:]), f)
+    vm.say(f"screendump {vm.folder}/develop.ppm")
+    vm.wait(1)
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     vm, failed = Terms(image, "term", SPY), 0
@@ -112,6 +208,8 @@ def main():
             sv.run("mdel", "-i", vm.c, f"::/{f}.Z", ok=False)
             vm.write(f, (ROOT / "src" / f).read_bytes())
     sv.run("mmd", "-i", vm.c, "::/Home/Docs")
+    for name, data in PROGRAMS.items():
+        vm.write(name, data)
 
     def say(ok, what, f=None):
         nonlocal failed
@@ -181,6 +279,8 @@ def main():
         vm.wait(2)
         f = vm.front()
         say(f.title != "Terminal with full rights", "and no closes it", f)
+        if "--short" not in sys.argv:
+            programs(vm, say, usual)
     finally:
         vm.stop()
     print(f"{failed} failed" if failed else "all passed")

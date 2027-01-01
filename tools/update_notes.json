@@ -701,6 +701,7 @@
   "System/Help/Start.DD.Z": {"what": "Links to quick start instructions and the manual"},
   "System/Help/StdOutTask.DD.Z": {"what": "Explains which document receives a task’s output"},
   "System/Help/Streams.DD.Z": {"what": "Shows how command output appears at the cursor"},
+  "System/Help/Terminal.DD.Z": {"what": "Explains the usual terminal and the one with full rights"},
   "System/Help/TextBase.DD.Z": {"what": "Explains the text layer beneath graphics"},
   "System/Help/TimeCycles.DD.Z": {"what": "Shows how to measure time in processor cycles"},
   "System/Help/TimeDate.DD.Z": {"what": "Explains how dates and times are stored together"},

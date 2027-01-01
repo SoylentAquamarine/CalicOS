@@ -140,13 +140,20 @@ The other old programs (`src/Programs`, 218 files) are harder: 11 use raw assemb
 - The few that show how the machine works, with assembler or hardware ports, are rewritten to ask the system, or left out. Decide for each one when we get there
 - The source of every original program stays in the repository's history
 
+**Changed by Steve, 1 January 2027: full rights may be offered as a question.** The ring 3 command line is the normal one from now on.
+
+- Everybody who sits at the computer may run their own program or a terminal with full rights, after a question with No first. This lasts until there are accounts; then it is for the Owner
+- The yes counts for that one start and is kept nowhere
+- A game, and a file that a ring 3 program wrote, never get the question
+- The rest of the decision above stays: no list of trusted programs, no legacy mode
+
 Order:
 
 1. [x] The set of functions for drawing, keyboard, mouse, sound and time, in ring 3 (31 December 2026, [how](ring3/README.md#programs-in-calico-c))
 2. [x] One simple game as the test, for example `TicTacToe.HC`, then a fast one, such as `Talons.HC`
 3. [x] The rest of the games. To The Front, the last one, compiles its players while it runs ([how](ring3/README.md#more-sources-while-it-runs))
 4. [ ] The other programs
-5. [ ] The command line: what you type runs in ring 3. The Owner can open a ring 0 one for work on the system itself ([plan](ring3/COMMAND-LINE.md))
+5. [~] The command line: what you type runs in ring 3, in every terminal that opens by itself. One with full rights opens after a question ([how](ring3/COMMAND-LINE.md)). Still ring 0: the prompt that is left when a program ends, the console, SSH
 6. [ ] Close ring 0 to applications
 
 ### Check later
