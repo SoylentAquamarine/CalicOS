@@ -413,6 +413,7 @@ Bool FWriteBlocks(CFile *f,U8 *buf,I64 blk,I64 cnt)
     }
     if (f->de.size<blk<<BLK_SIZE_BITS)
       f->de.size=blk<<BLK_SIZE_BITS;
+    if (f->de.size==0x100000000) f->de.size--;	//As in FOpen: FAT can't say 4 GB
   }
   f->fblk_num=blk;
   return TRUE;

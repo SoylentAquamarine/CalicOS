@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [flush2] [refused] [move] [loader] [cancel]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [flush2] [refused] [big] [move] [loader] [cancel]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
@@ -11,6 +11,7 @@ move: run separately. Move and typed copies must not lose anything, hidden files
 flush: run separately. A stick that doesn't know the flush command works, one that fails at it is noticed.
 flush2: the same for one that answers nothing useful, from the start or only later. refused: a disk that can't put
 down what it has: every file that was being written must hear of it. And the flush of all drives before the end.
+big: run separately. Writing at the end of a file of 4 GB, the most that FAT32 can have, must not free its clusters.
 lost: run separately. A disk that says yes and writes nothing: a new system on trial must notice.
 usb: run separately. A USB disk with a cache of its own loses the writes it wasn't told to finish.
 names: run separately. A stick with Russian and Polish names: deleting one folder must not delete others.
@@ -1324,6 +1325,99 @@ def refused(image, folder, say):
     say("END\n" in text, "the program came to its end" + ("" if "END\n" in text else f": {text[-300:]!r}"))
 
 
+BIG = COMMON + r'''
+Bool BgClose(CFile *f)
+{
+  Bool ok=TRUE;
+  try FClose(f);
+  catch {
+    ok=FALSE;
+    Fs->catch_except=TRUE;
+  }
+  return ok;
+}
+U0 Main()
+{
+  U8 l,x=0,b[512];
+  CFile *f;
+  CDirEntry de;
+  Bool a;
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the disk is found",x);
+  if (!x) return;
+  MemSet(b,'Z',512);
+  f=FOpen(N(x,"Big.DAT"),"w+");
+  a=FBlkWrite(f,b,0x7FFFFF,1);
+  Say("the last sector of the largest file is written",BgClose(f) && a);
+  f=FOpen(N(x,"Big.DAT"),"w+");
+  f->de.size=0x100000000;
+  f->flags|=FF_NEEDS_WRITE;
+  Say("one byte more is refused",!BgClose(f));
+  a=FileFind(N(x,"Big.DAT"),&de);
+  CatPrint(so,"size %X\n",de.size);
+  Say("the file is there, with its size",a && de.size==0xFFFFFFFF);
+  Say("another file is saved",Put(N(x,"New.DAT"),9<<20,3));
+}
+try Main;
+catch {
+  CatPrint(so,"FAIL exception %c\n",Fs->except_ch);
+  Fs->catch_except=TRUE;
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def big(image, folder, say):
+    """The largest file FAT32 can have, on a disk that is nearly all holes. Its chain is made here, by hand"""
+    size, spc, first, count = 4300 << 20, 64, 20, 131072        # The file: 300 bytes less than 4 GB - 1
+    raw, c = boot_disk(image, folder, BIG)
+    extra = folder / "extra.raw"
+    with extra.open("wb") as f:
+        f.truncate(FAT_AT*512 + size)
+    subprocess.run(["sfdisk", "-q", str(extra)], input=f"label: dos\nstart={FAT_AT}, type=c\n".encode(), check=True)
+    sv.run("mkfs.fat", "-F", "32", "-s", str(spc), f"--offset={FAT_AT}", extra, str(size >> 10))
+    sv.run("mcopy", "-i", f"{extra}@@{FAT_AT*512}", "-", "::/FATMARK.TXT", data=b"x")
+    sv.run("mcopy", "-i", f"{extra}@@{FAT_AT*512}", "-", "::/Big.DAT", data=b"y")
+    with extra.open("r+b") as f:
+        f.seek(FAT_AT*512)
+        boot = f.read(512)
+        reserved, per_fat = struct.unpack_from("<H", boot, 14)[0], struct.unpack_from("<I", boot, 36)[0]
+        fats = [(FAT_AT + reserved + i*per_fat)*512 for i in (0, 1)]
+        links = list(range(first + 1, first + count)) + [0x0FFFFFFF]
+        for at in fats:
+            f.seek(at + first*4)
+            f.write(struct.pack(f"<{count}I", *links))
+        f.seek((FAT_AT + 1)*512 + 488)
+        f.write(b"\xff"*8)      # How many clusters are free isn't known
+        root = (FAT_AT + reserved + 2*per_fat)*512
+        f.seek(root)
+        data = f.read(4096)
+        at = root + data.index(b"BIG     DAT")
+        f.seek(at + 20)
+        f.write(struct.pack("<H", 0))
+        f.seek(at + 26)
+        f.write(struct.pack("<HI", first, 0xFFFFFFFF - 300))
+    text, _ = vm(folder, sata(raw) + sata(extra, "e", 1), 150,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line[:5] in ("ok   ", "FAIL "):
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end" + ("" if "END\n" in text else f": {text[-300:]!r}"))
+    with extra.open("rb") as f:
+        for i, at in enumerate(fats):
+            f.seek(at + first*4)
+            now = struct.unpack(f"<{count}I", f.read(count*4))
+            lost = sum(a != b for a, b in zip(now, links))
+            say(not lost, f"table {i + 1}: the file still has all of its {count} clusters" + (f", not {lost}" if lost else ""))
+        f.seek(root)
+        at = data.index(b"BIG     DAT")
+        entry = f.read(4096)[at:at + 32]
+        say(struct.unpack_from("<HI", entry, 26) == (first, 0xFFFFFFFF), "its name still leads there")
+
+
 MOVES = COMMON + r'''
 Bool Hid(U8 *name)
 {
@@ -1581,7 +1675,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "flush2": flush2, "refused": refused, "move": moves, "loader": loader, "cancel": cancel}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "flush2": flush2, "refused": refused, "big": big, "move": moves, "loader": loader, "cancel": cancel}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")

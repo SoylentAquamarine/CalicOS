@@ -825,13 +825,13 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool 
   CFAT32DirEntry de[4],*e,sector[16];
   CFAT32DirEntryLong *ld=de;
   I64 i,j,n,run,blks[4],slots[4],xsum,c,old,alias=0,other_blk=0,other_slot=0;
-  Bool unlock,unlock_break,end,collision,extend,written=FALSE,own=FALSE;
+  Bool unlock,unlock_break,end,collision,extend,written=FALSE,own=FALSE,mine=free_old_chain && !keep;
   CDirEntry name;
   if (dv->fat_no_mirror) return FALSE;
   if (!FAT32DirFill(de,tmpde,&n,dv->fat32_local_time_offset))
     throw('File');
   if (!(tmpde->attr&RS_ATTR_DIR) && tmpde->size>0xFFFFFFFF) {
-    if (!keep) FAT32FreeClus(dv,tmpde->clus);
+    if (mine) FAT32FreeClus(dv,tmpde->clus);
     PrintErr("Too large for FAT: 4 GB or more\n");
     return FALSE;
   }
@@ -876,7 +876,7 @@ Bool FAT32DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain,Bool 
 new_replace:
                 if (keep) goto new_done; //Never overwrite a racing destination.
                 if ((e->attr^de[n-1].attr)&RS_ATTR_DIR) {//Never a file for a folder, or the reverse
-                  if (!keep && e->clus_lo+e->clus_hi<<16!=tmpde->clus)
+                  if (mine && e->clus_lo+e->clus_hi<<16!=tmpde->clus)
                     FAT32FreeClus(dv,tmpde->clus);
                   PrintErr("A folder or file of that name is there already\n");
                   goto new_done;
@@ -911,7 +911,7 @@ new_next:
       }
       if (collision) {
         if (n==1 || ++alias>999999) {
-          if (!keep) FAT32FreeClus(dv,tmpde->clus);
+          if (mine) FAT32FreeClus(dv,tmpde->clus);
           PrintErr("Short name already in use\n");
           goto new_done;
         }
@@ -927,10 +927,10 @@ new_next:
       }
     } while (collision);
     if (run<n) {
-      own=!keep;	//The folder can't grow on a full disk: give the file's room back
+      own=mine;	//The folder can't grow on a full disk: give the file's room back
       if (!FATDirNext(dv,&d,TRUE)) {
         own=FALSE;
-        if (!keep) FAT32FreeClus(dv,tmpde->clus);
+        if (mine) FAT32FreeClus(dv,tmpde->clus);
         PrintErr("FAT root directory full\n");
         goto new_done;
       }
