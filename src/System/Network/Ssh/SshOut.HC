@@ -1712,33 +1712,37 @@ U0 SshcPasteByte(CSshC *s,I64 ch)
 U0 SshcPaste(CSshC *s)
 {//The clipboard's text, as if typed. Programs that want it get marks around it (ESC[200~), so that
 //they don't take it for commands. SshcTerm sends it bit by bit.
-  CDoc *doc=sys_clip_doc;
+  CDoc noreg *doc=sys_clip_doc;
   CDocEntry *e;
-  Bool unlock=DocLock(doc);
+  Bool noreg unlock=DocLock(doc);
   U8 *st;
   I64 n=0;
-  for (e=doc->head.next;e!=doc;e=e->next) {
-    n++;
-    if (e->de_flags&DOCEF_TAG && e->tag) n+=StrLen(e->tag);
-  }
   Free(s->clip);
-  s->clip=MAlloc(3*n+16);
-  s->clip_n=s->clip_at=0;
-  if (s->vt->paste) {
-    MemCpy(s->clip,"\x1B[200~",6);
-    s->clip_n=6;
-  }
-  for (e=doc->head.next;e!=doc;e=e->next)
-    if (e->type_u8==DOCT_NEW_LINE) SshcPasteByte(s,'\n');
-    else if (e->type_u8==DOCT_TAB) SshcPasteByte(s,'\t');
-    else if (e->de_flags&DOCEF_TAG && (st=e->tag))
-      while (*st)
-	SshcPasteByte(s,*st++);
+  s->clip=NULL;
+  try {
+    for (e=doc->head.next;e!=doc;e=e->next) {
+      n++;
+      if (e->de_flags&DOCEF_TAG && e->tag) n+=StrLen(e->tag);
+    }
+    s->clip=MAlloc(3*n+16);
+    s->clip_n=s->clip_at=0;
+    if (s->vt->paste) {
+      MemCpy(s->clip,"\x1B[200~",6);
+      s->clip_n=6;
+    }
+    for (e=doc->head.next;e!=doc;e=e->next)
+      if (e->type_u8==DOCT_NEW_LINE) SshcPasteByte(s,'\n');
+      else if (e->type_u8==DOCT_TAB) SshcPasteByte(s,'\t');
+      else if (e->de_flags&DOCEF_TAG && (st=e->tag))
+	while (*st)
+	  SshcPasteByte(s,*st++);
+    if (s->vt->paste) {
+      MemCpy(s->clip+s->clip_n,"\x1B[201~",6);
+      s->clip_n+=6;
+    }
+  } catch
+    if (unlock) DocUnlock(doc);	//Then on to Ssh, which ends. Everybody else needs the clipboard
   if (unlock) DocUnlock(doc);
-  if (s->vt->paste) {
-    MemCpy(s->clip+s->clip_n,"\x1B[201~",6);
-    s->clip_n+=6;
-  }
 }
 
 U0 SshcPasteMore(CSshC *s)
