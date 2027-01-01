@@ -49,6 +49,7 @@ class CHdaBdl
   U32	len,ioc;
 };
 
+I64 hda_phys=0;	//Where hda_mmio really is
 U8 *hda_mmio=NULL,*hda_sd=NULL,*hda_buf=NULL;
 U32 *hda_corb=NULL;
 I64 *hda_rirb=NULL;
