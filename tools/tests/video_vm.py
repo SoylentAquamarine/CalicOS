@@ -74,7 +74,7 @@ def times(image, sizes, src):
             g.do("WinMax;Sleep(3000);")
             said = plain(g.do('ExeFile("C:/Home/DrawTime.HC");', 90))
             print(f"--- {size}\n{said.strip()}", flush=True)
-            bad += "DrawTime: done" not in said or "16 bytes " not in said
+            bad += "DrawTime: done" not in said or "REP MOVSQ" not in said
             g.shot("after")
         finally:
             g.stop()

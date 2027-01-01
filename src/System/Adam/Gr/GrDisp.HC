@@ -98,9 +98,9 @@ I64 EfiFbSame(I64 *_src,I64 *_cache,I64 n,I64 marks)
 
 asm {
 _SCRN_COPY::
-//Dots from ordinary memory to the screen, from left to right: 16 bytes at a time where the screen's
-//address allows it. The screen's memory is slow for each write, however small (the HP: 0.4 millionths of a
-//second), so few large ones are faster. It is never read. XMM0 is kept with every task and by the timer.
+//Dots from ordinary memory to the screen, from left to right, 8 bytes at a time. The screen's memory is slow
+//for each write, however small (the HP: 0.4 millionths of a second), so few large ones are faster. It is
+//never read. Not 16 bytes: the kernel leaves SSE switched off (CR4 bit 9), and tasks don't keep its registers.
 	PUSH	RBP
 	MOV	RBP,RSP
 	PUSH	RSI
@@ -109,7 +109,7 @@ _SCRN_COPY::
 	MOV	RSI,U64 SF_ARG2[RBP]
 	MOV	RCX,U64 SF_ARG3[RBP]
 	CMP	RCX,1
-	JL	@@40
+	JL	@@20
 	TEST	RDI,4
 	JZ	@@05
 	MOV	EAX,U32 [RSI]
@@ -118,34 +118,18 @@ _SCRN_COPY::
 	ADD	RDI,4
 	DEC	RCX
 @@05:	CMP	RCX,2
-	JL	@@30
-	TEST	RDI,8
-	JZ	@@10
+	JL	@@10
 	MOV	RAX,U64 [RSI]
 	MOV	U64 [RDI],RAX
 	ADD	RSI,8
 	ADD	RDI,8
 	SUB	RCX,2
-@@10:	CMP	RCX,4
+	JMP	@@05
+@@10:	CMP	RCX,1
 	JL	@@20
-	DU8	0xF3,0x0F,0x6F,0x06;	//MOVDQU XMM0,[RSI]
-	DU8	0x66,0x0F,0x7F,0x07;	//MOVDQA [RDI],XMM0
-	ADD	RSI,16
-	ADD	RDI,16
-	SUB	RCX,4
-	JMP	@@10
-@@20:	CMP	RCX,2
-	JL	@@30
-	MOV	RAX,U64 [RSI]
-	MOV	U64 [RDI],RAX
-	ADD	RSI,8
-	ADD	RDI,8
-	SUB	RCX,2
-@@30:	CMP	RCX,1
-	JL	@@40
 	MOV	EAX,U32 [RSI]
 	MOV	U32 [RDI],EAX
-@@40:	POP	RDI
+@@20:	POP	RDI
 	POP	RSI
 	POP	RBP
 	RET1	24
@@ -158,11 +142,11 @@ _extern _SCRN_COPY U0 ScrnCopy(U32 *dst,U32 *src,I64 dots);
 
 U0 EfiFbPut(I64 first,I64 last,I64 y)
 {//A stretch of row y of the picture, from efi_line to the screen: its groups of 8 pixels from the first
-//changed pixel to the last. The ends are moved out to a multiple of 4 dots, as far as efi_line goes:
-//one large write instead of several small ones.
+//changed pixel to the last. The ends are moved out to a multiple of 2 dots, as far as efi_line goes:
+//one large write instead of a small one.
   I64 x0=efi_cx[first],x1=efi_cx[last+1],i;
-  if (x0&~3>=efi_cx[first&~7]) x0&=~3;
-  if ((x1+3)&~3<=efi_cx[(last&~7)+8]) x1=(x1+3)&~3;
+  if (x0&~1>=efi_cx[first&~7]) x0&=~1;
+  if ((x1+1)&~1<=efi_cx[(last&~7)+8]) x1=(x1+1)&~1;
   for (i=efi_ry[y];i<efi_ry[y+1];i++)
     ScrnCopy(efi_fb_base(U32 *)+i*efi_fb->pitch+x0,efi_line+x0,x1-x0);
 }

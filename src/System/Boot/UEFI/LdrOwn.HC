@@ -120,17 +120,17 @@ U64i LdrOwnDots(CEfiGop *g)
  //It paints over the top of the menu, which goes away next anyway.
   CLdr *l=LDR;
   CLdrCalls *c=l->calls;
-  U64i t0,t1,t2,ms,at=g->Mode->FrameBufferBase,color=0xFFF6E7;
-  if (!at || at&15 || g->Mode->FrameBufferSize<LDR_OWN_TRY*4 ||
+  U64i t0,t1,t2,ms,at=g->Mode->FrameBufferBase,color=0x00FFF6E700FFF6E7;
+  if (!at || at&7 || g->Mode->FrameBufferSize<LDR_OWN_TRY*4 ||
         g->Mode->Info->PixelFormat>2)
     return 0;
   if (!g->Mode->Info->PixelFormat)
-    color=0xE7F6FF;
+    color=0x00E7F6FF00E7F6FF;
   t0=(*c->ticks)();
   (*l->bs->Stall)(2000);
   t1=(*c->ticks)();
   ms=(t1-t0)/2; //Ticks in a millisecond
-  (*c->fill16)(at,LDR_OWN_TRY/4,color);
+  (*c->fill8)(at,LDR_OWN_TRY/2,color);
   t2=(*c->ticks)();
   if (!ms || t2<=t1 || t1<=t0)
     return 0;

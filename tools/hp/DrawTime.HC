@@ -2,8 +2,8 @@
 //  ExeFile("C:/Home/DrawTime.HC");		It starts by itself. Again: DrawTime;
 //
 //It shows the picture that is there once more: 20 times with nothing changed, 20 times with every dot
-//written again. Then the same picture is copied to the screen in four ways, to see what wider writes bring:
-//4, 8 and 16 bytes at a time, and 8 with the processor's own copy instruction. Then the screen sizes the firmware offered at this start, from TOSLOAD.TXT.
+//written again. Then the same picture is copied to the screen in three ways, to see what wider writes bring:
+//4 and 8 bytes at a time, and 8 with the processor's own copy instruction. Then the screen sizes the firmware offered at this start, from TOSLOAD.TXT.
 //It writes no file, changes no setting and no processor register, and the picture stays the same.
 //While one picture is written nothing else runs on this processor: the longest time is printed.
 //It gives the others their turn after each picture, and stops early when pictures are slow: after
@@ -73,31 +73,12 @@ DT_COPY_REP::
 	POP	RSI
 	POP	RBP
 	RET1	24
-DT_COPY16::	//XMM0 is saved and restored with every task and by the timer
-	PUSH	RBP
-	MOV	RBP,RSP
-	PUSH	RSI
-	PUSH	RDI
-	MOV	RDI,U64 SF_ARG1[RBP]
-	MOV	RSI,U64 SF_ARG2[RBP]
-	MOV	RCX,U64 SF_ARG3[RBP]
-@@05:	DU8	0xF3,0x0F,0x6F,0x06;	//MOVDQU XMM0,[RSI]
-	DU8	0x66,0x0F,0x7F,0x07;	//MOVDQA [RDI],XMM0: RDI must be a multiple of 16
-	ADD	RSI,16
-	ADD	RDI,16
-	SUB	RCX,16
-	JA	@@05
-	DU8	0x0F,0xAE,0xF8;	//SFENCE
-	POP	RDI
-	POP	RSI
-	POP	RBP
-	RET1	24
 }
 _extern DT_COPY4 U0 DtCopy4(U8 *dst,U8 *src,I64 n);
 _extern DT_COPY8 U0 DtCopy8(U8 *dst,U8 *src,I64 n);
 _extern DT_COPY_REP U0 DtCopyRep(U8 *dst,U8 *src,I64 n);
-_extern DT_COPY16 U0 DtCopy16(U8 *dst,U8 *src,I64 n);
 
+U0 (*dt_copy16)(U8 *dst,U8 *src,I64 n)=NULL;	//Only ScrnWc.HC has one: it needs a processor register
 Bool dt_page=TRUE;	//Say how the screen's memory is mapped. ScrnWc.HC maps it itself
 F64 dt_most=0;	//The longest time nothing else could run
 
@@ -155,7 +136,7 @@ U0 DtPicture(U32 *b)
   }
 }
 
-U0 DtWay(U8 *name,I64 way,U8 *b)
+U0 DtWay(U8 *name,U0 (*way)(U8 *dst,U8 *src,I64 n),U8 *b)
 {
   I64 n=0,size=(efi_fb->pitch*efi_fb->height*4)&~15;
   F64 t0,t1,t2,sum=0,least=1000;
@@ -164,12 +145,7 @@ U0 DtWay(U8 *name,I64 way,U8 *b)
     t0=tS;
     DtPicture(b);	//No turn for anyone until it is on the screen: it is the picture of this moment
     t1=tS;
-    switch (way) {
-      case 0: DtCopy4(efi_fb_base,b,size);	break;
-      case 1: DtCopy8(efi_fb_base,b,size);	break;
-      case 2: DtCopyRep(efi_fb_base,b,size);	break;
-      case 3: DtCopy16(efi_fb_base,b,size);	break;
-    }
+    (*way)(efi_fb_base,b,size);
     t2=tS;
     if (t2-t0>dt_most) dt_most=t2-t0;
     sum+=t2-t1;
@@ -189,10 +165,10 @@ U0 DtWays()
     return;
   }
   b=MAlloc(efi_fb->pitch*efi_fb->height*4);
-  DtWay("4 bytes at a time",0,b);
-  DtWay("8 bytes",1,b);
-  DtWay("8 bytes, REP MOVSQ",2,b);
-  DtWay("16 bytes",3,b);
+  DtWay("4 bytes at a time",&DtCopy4,b);
+  DtWay("8 bytes",&DtCopy8,b);
+  DtWay("8 bytes, REP MOVSQ",&DtCopyRep,b);
+  if (dt_copy16) DtWay("16 bytes",dt_copy16,b);
   Free(b);
 }
 

@@ -116,7 +116,7 @@ QEMU needs 2 to 3 ms for the same full picture. So nearly all the time is the wr
 
 The firmware offers 3840x2160 (set when it starts the loader), 640x480, 800x600, 1024x768, 1280x1024, 1400x1050, 1600x1200 and 1280x960. 1920x1080 isn't among them.
 
-**Fewer writes.** Since 1 January 2027 the driver puts a changed stretch of a row together in ordinary memory and writes it 16 bytes, four dots, at a time. If the HP takes as long for 16 bytes as for 4, a full picture at 640x480 takes about 31 ms. That isn't measured yet: DrawTime compares 4, 8 and 16 bytes side by side. Larger writes than 16 bytes need AVX, which has to be switched on in the processor's control registers first.
+**Fewer writes.** Since 1 January 2027 the driver puts a changed stretch of a row together in ordinary memory and writes it 8 bytes, two dots, at a time. If the HP takes as long for 8 bytes as for 4, a full picture at 640x480 takes about 62 ms. That isn't measured yet: DrawTime compares the ways side by side. 16 bytes need SSE, which the kernel leaves switched off (CR4 bit 9): the first try stopped with "Invalid Opcode". `ScrnWc.HC` measures it all the same. With write combining the size of each write hardly matters.
 
 **Write combining.** The screen is mapped with the page bits PCD=1, PWT=0, PAT=0 (`MmioMap`, `UncachedAliasAlloc`: 0x193). That is not "uncached" but "UC-": by the processor manuals' standard table the firmware's range registers then decide, and a screen the firmware had marked as write combining would be fast already. The HP's times say that it isn't marked. So there is nothing to gain from the page bits alone.
 
@@ -129,7 +129,7 @@ What the own size is:
 1. The monitor's own data (EDID), if the firmware passes it on: the first timing is the size the monitor is made for. The data must be whole (checksum), and it must be the monitor of the screen we draw on, or the only one.
 2. Else the size the firmware had set when it started the loader. That is a hint, not proof, but a picture was there.
 
-**It must not make a computer slow.** The loader writes 65536 dots to the screen, 16 bytes at a time as the system does, and takes only a size that can be written whole in **33 ms**, the time between two pictures. The first of these that is offered and fast enough:
+**It must not make a computer slow.** The loader writes 65536 dots to the screen, 8 bytes at a time as the system does, and takes only a size that can be written whole in **33 ms**, the time between two pictures. The first of these that is offered and fast enough:
 
 1. the own size, if it isn't larger than 1920x1200
 2. the largest smaller mode of the same shape: 3840x2160 gets 1920x1080, and the monitor enlarges it
@@ -137,7 +137,7 @@ What the own size is:
 4. the largest smaller mode of any shape
 5. 640x480. Also if the firmware refuses the mode
 
-On the HP that means 640x480 as it is now: even with 16 bytes a write only about 325,000 dots fit in 33 ms, and 800x600 has 480,000. If its screen ever gets write combining: 1920x1080 drawn 2 by 2 on 3840x2160 if 8.3 million dots fit in 33 ms (1 GB/s), else 1600x1200, which has another shape than the monitor but the same as 640x480.
+On the HP that means 640x480 as it is now: even with 8 bytes a write only about 165,000 dots fit in 33 ms, and 640x480 has 307,200. If its screen ever gets write combining: 1920x1080 drawn 2 by 2 on 3840x2160 if 8.3 million dots fit in 33 ms (1 GB/s), else 1600x1200, which has another shape than the monitor but the same as 640x480.
 
 `TOSLOAD.TXT` says what was found: "Screen's own size 1920x1080, from the monitor; 5300 thousand dots in 33 ms".
 

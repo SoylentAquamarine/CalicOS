@@ -10,6 +10,9 @@
 //    page has anything else in it. The old mapping and that of all devices stay as they are.
 // 4. The display driver uses the new addresses, and the same times are taken.
 // 5. Puts back: the driver's address, no second mapping, the old PAT on every core.
+//16 bytes at a time is measured too, before and with write combining. The kernel leaves SSE switched off, so
+//each such picture switches it on for its core (CR4 bit 9) and off again, with interrupts off in between: no
+//other program runs meanwhile, and nobody else uses those registers.
 //Nothing is stored: a restart is as before. Over SSH the watchdog first: a wrong step can hang it.
 
 #include "C:/Home/ScrnRep"
@@ -52,6 +55,34 @@ SC_PAT_SET::	//I64 new value: for the core it runs on. Not called where there is
 	POP	RSI
 	POP	RBP
 	RET1	8
+SC_COPY16::	//U8 *dst,U8 *src,I64 n: n bytes, a multiple of 16; dst too
+	PUSH	RBP
+	MOV	RBP,RSP
+	PUSH	RSI
+	PUSH	RDI
+	PUSHFD
+	CLI
+	MOV	RDI,U64 SF_ARG1[RBP]
+	MOV	RSI,U64 SF_ARG2[RBP]
+	MOV	RCX,U64 SF_ARG3[RBP]
+	DU8	0x0F,0x20,0xE0;		//MOV RAX,CR4
+	MOV	RDX,RAX
+	BTS	RAX,9			//OSFXSR
+	DU8	0x0F,0x22,0xE0;		//MOV CR4,RAX
+@@05:	DU8	0xF3,0x0F,0x6F,0x06;	//MOVDQU XMM0,[RSI]
+	DU8	0x66,0x0F,0x7F,0x07;	//MOVDQA [RDI],XMM0
+	ADD	RSI,16
+	ADD	RDI,16
+	SUB	RCX,16
+	JA	@@05
+	DU8	0x0F,0xAE,0xF8;		//SFENCE
+	MOV	RAX,RDX
+	DU8	0x0F,0x22,0xE0;		//MOV CR4,RAX
+	POPFD
+	POP	RDI
+	POP	RSI
+	POP	RBP
+	RET1	24
 SC_CR3_AGAIN::		//All addresses are looked up anew
 	DU8	0x0F,0x20,0xD8;
 	DU8	0x0F,0x22,0xD8;
@@ -61,6 +92,7 @@ SC_SFENCE::
 	RET
 }
 _extern SC_PAT_SET U0 ScPatSet(I64 val);
+_extern SC_COPY16 U0 ScCopy16(U8 *dst,U8 *src,I64 n);
 _extern SC_CR3_AGAIN U0 ScCr3Again();
 _extern SC_SFENCE U0 ScSFence();
 
@@ -244,7 +276,18 @@ public U0 ScrnWc()
 {
   F64 t0=tS;
   Bool ok;
-  if (!ScWcOn) return;
+  U8 *b;
+  if (disp_drv==&disp_fb && !Gs->num && ScHas(24) && ScHas(26)) {	//FXSAVE and SSE2
+    dt_copy16=&ScCopy16;
+    b=MAlloc(efi_fb->pitch*efi_fb->height*4);
+    "\nAs it is now:\n";
+    DtWay("16 bytes",dt_copy16,b);
+    Free(b);
+  }
+  if (!ScWcOn) {
+    dt_copy16=NULL;
+    return;
+  }
   "\nWrite combining ON, %d cores, PAT %016X, the screen also at %X\n",sc_cores,ScRdMsr(MSR_PAT),sc_screen;
   try {
     dt_most=0;
@@ -259,6 +302,7 @@ public U0 ScrnWc()
   }
   ok=ScWcOff;
   dt_page=TRUE;
+  dt_copy16=NULL;
   "Write combining OFF, all put back: %d, PAT %016X, %0.1f s\n",ok,ScRdMsr(MSR_PAT),tS-t0;
   "ScrnWc: done\n";
 }
