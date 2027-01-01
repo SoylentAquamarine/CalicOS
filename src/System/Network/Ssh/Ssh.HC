@@ -8,6 +8,9 @@
 //   machine's key and for logging in, chacha20-poly1305@openssh.com to scramble and seal.
 // - Login only with a key listed in Keys.HC. No passwords exist, so none can be guessed.
 // - One connection at a time. Strangers get 10 tries, then the connection is dropped.
+// - Who hasn't logged in after 2 minutes is sent away. A session may be silent as long as it likes:
+//   NetTCP.HC asks whether the other computer is still there. Only after half an hour of silence
+//   it makes room for the next caller.
 // - Each line you send is Calico C, run in the SSH task. Its output comes back to you.
 //
 //Exceptions and compiler errors are caught and sent back. Both first wait for the Adam task
@@ -21,7 +24,8 @@
 #include "SshPkt"
 
 #define SSH_CAP_MAX	0x40000		//Most output kept from one command
-#define SSH_IDLE_MS	(30*60*1000)	//Silence before we hang up
+#define SSH_IDLE_MS	(30*60*1000)	//So long silent: hang up when somebody else calls
+#define SSH_LOGIN_MS	(120*1000)	//Time to log in
 
 U8 ssh_host_pk[32];
 Bool ssh_on=FALSE;
@@ -60,21 +64,45 @@ U0 SshDownSay(CSsh *s)
   ssh_saying=FALSE;
 }
 
+Bool SshNextWaits()
+{//Has somebody called who can't be served because of this session?
+  I64 i;
+  for (i=0;i<TCP_NUM;i++)
+    if (tcp_conns[i].state==TCPS_OPEN && tcp_conns[i].heard && !tcp_conns[i].taken)
+      return TRUE;
+  return FALSE;
+}
+
+Bool SshTooLong(CSsh *s)
+{
+  if (!s->authed) {
+    if (cnts.jiffies-s->call_t<SSH_LOGIN_MS) return FALSE;
+    SshLog("no login in %d s",SSH_LOGIN_MS/1000);
+  } else {
+    if (cnts.jiffies-s->last_t<SSH_IDLE_MS || !SshNextWaits) return FALSE;
+    SshDisconnect(s,"Silent for half an hour, and somebody else calls.");
+  }
+  s->done=TRUE;
+  return TRUE;
+}
+
 Bool SshReadN(CSsh *s,U8 *d,I64 n)
 {//In pieces of a quarter second, to hear that the system goes down
-  I64 k,t,t0=cnts.jiffies;
+  I64 k,t;
   while (n>0) {
     if (ssh_down) {	//While it is being said nothing is waited for: the line is left out then
       SshDownSay(s);
       return FALSE;
     }
+    if (SshTooLong(s)) return FALSE;
     t=cnts.jiffies;
     k=TCPRecv(s->tcp,d,n,250);
     if (!k) return FALSE;
     if (k<0) {
       //-1 is trouble, or nothing in that time: only then the time has passed
-      if (cnts.jiffies-t<240 || cnts.jiffies-t0>=SSH_IDLE_MS) return FALSE;
+      if (cnts.jiffies-t<240) return FALSE;
     } else {
+      s->last_t=cnts.jiffies;
       d+=k; n-=k;
     }
   }
@@ -436,6 +464,7 @@ I64 SshRun(CSsh *s,U8 *code)
     res=1;
   }
   ssh_cap=NULL;
+  s->last_t=cnts.jiffies;
   Free(cmd);
   cap[ssh_cap_len]=0;
   if (StrMatch("ERROR:",cap))	//The compiler reports its errors without an exception
@@ -633,7 +662,7 @@ U0 SshSession(CSsh *s)
   I64 n=0;
   TCPSend(s->tcp,"SSH-2.0-CalicOS_SSH\r\n",21);
   while (TRUE) {		//Their version line. Lines before it are allowed and skipped.
-    if (TCPRecv(s->tcp,&ch,1,20000)!=1)
+    if (SshTooLong(s) || TCPRecv(s->tcp,&ch,1,20000)!=1)
       return;
     if (ch=='\n') {
       s->v_c[n]=0;
@@ -737,6 +766,7 @@ U0 SshServe(I64 h)
   U8 st[16];
   s->tcp=h;
   s->read=&SshReadN;
+  s->call_t=s->last_t=cnts.jiffies;
   s->ip=tcp_conns[h&0xFF].ip;
   s->ib=MAlloc(SSH_MAX_PKT+64);
   s->ob=MAlloc(SSH_MAX_PKT+64);

@@ -67,6 +67,7 @@ class CSsh
   Bool	(*read)(CSsh *s,U8 *d,I64 n);	//Fetches n bytes: how long that may take differs
   U8	line[1024];
   I64	line_len;
+  I64	call_t,last_t;		//When they called, and when we last heard something or ran a command
 };
 
 U8 *ssh_log=NULL;		//Last few KB of what happened, for the boot log and SshRep
