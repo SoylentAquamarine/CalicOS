@@ -112,16 +112,17 @@ With `DrawTime.HC`, `ScrnWc.HC` and `NewDraw.HC` from `tools/hp/`, build 8 runni
 | Nothing changed | 0.07 | 0.27 |
 | **Everything changed, as it was** | **124** | **38.6** |
 | Same, with write combining | 3.0 | 37.2 |
-| New drawing | not measured yet | 20.2 |
-| **New drawing, with write combining** | not measured yet | **6.9** |
+| New drawing | 4.3 | 20.2 |
+| **New drawing, with write combining** | **1.0** | **6.9** |
+| The work alone, picture to ordinary memory: as it was, new | 2.4, 0.8 | 36.9, 7.6 |
 | Only copying a finished picture, 4 bytes at a time | 7.0 | 42.2 |
 | 8 bytes at a time | 2.5 to 3.5 | 21.3 |
 | 8 bytes at a time, with write combining | 0.34 (3.7 GB/s) | 4.2 (1.7 GB/s) |
 
-- **The two computers need different things.** On the HP write combining alone brings 40 times. On the MacBook it brings nothing alone: there the work for each dot is the limit (37 ms even when the picture goes to ordinary memory, 7.6 ms with the new drawing).
-- Why the old drawing takes 124 ms on the HP, when copying the same dots takes 7, isn't known.
+- **The two computers need different things.** On the HP write combining alone brings 40 times, the new drawing alone 29 times, both together 120 times. On the MacBook it brings nothing alone: there the work for each dot is the limit (37 ms even when the picture goes to ordinary memory, 7.6 ms with the new drawing).
+- On the HP the old drawing's work alone takes 2.4 ms and a plain copy 7 ms, but the two mixed, one write to uncached memory after each dot's work, take 124 ms. Measured; what the processor does there is not.
 - 8 bytes at a time are enough with write combining: 16 are no faster. They would need SSE, which the kernel leaves switched off (CR4 bit 9).
-- The MacBook's 1,290,240 dots were read back after the new drawing: none was wrong.
+- All dots were read back after the new drawing, with and without write combining, on both: none was wrong.
 
 The HP's firmware offers 3840x2160 (set when it starts the loader), 640x480, 800x600, 1024x768, 1280x1024, 1400x1050, 1600x1200 and 1280x960. 1920x1080 isn't among them.
 
