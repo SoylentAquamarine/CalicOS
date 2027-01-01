@@ -897,7 +897,7 @@ U0 Main()
   used=Fs->data_heap->used_u8s;
   Try(-1); Try(-8); Try(-23); Try(-24); Try(-500); Try(-600); Try(-100000); Try(I64_MIN); Try(I64_MIN+100);
   Try(-1,16); Try(-500,4096); Try(I64_MIN,16); Try(I64_MAX,16);
-  Check(GetRFlags&(1<<RFLAGf_INT),"interrupts are on");
+  Check((GetRFlags>>RFLAGf_INT)&1,"interrupts are on");
   Check(Fs->data_heap->used_u8s==used,"no memory is missing");
   Free(p);
   for (i=0;i<2000;i+=7) {
