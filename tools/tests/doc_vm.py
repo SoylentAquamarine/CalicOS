@@ -4,6 +4,7 @@ Opens documents that hide code in their commands, in QEMU: none may run. Then ev
 system: none of their commands may be refused. Then names from disks that hold such commands, in lists, prompts
 and the file manager, and links to an address: nothing may run, and everything must still open. About 60 s.
 """
+import os
 import shutil
 import subprocess
 import sys
@@ -75,6 +76,7 @@ public U0 NmLink()
 }
 '''
 NAMES = r'''
+Adam("#include \"::/Home/Adam\";");
 CDoc *nm_out=DocNew("::/Home/OUT2.TXT");
 U0 NmSay(Bool ok,U8 *what,U8 *name="")
 {
@@ -229,7 +231,6 @@ U0 NmTest()
   NmRan("address links");
   Kill(w);
 }
-Adam("#include \"::/Home/Adam\"");
 NmTest;
 NmSay(TRUE,"end");
 FileWrite("::/Home/END2.TXT","end",3);
@@ -290,7 +291,7 @@ DocTest;
 
 def main():
     image = Path(sys.argv[1]).resolve()
-    folder = ROOT / "build/doc"
+    folder = ROOT / f"build/doc-{image.stem}"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     raw = folder / "d.raw"
@@ -324,12 +325,16 @@ def main():
          "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={raw}", "-device", "ide-hd,drive=d,bus=ide.0"],
         stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
     try:
-        end = time.time() + 400
+        end = time.time() + int(os.environ.get("DOC_SECONDS", 400))
         while time.time() < end and not get("END2"):
             for _ in range(4):  # QEMU on this PC misses finished disk reads unless it is spoken to
                 vm.stdin.write(b"info status\n")
                 vm.stdin.flush()
                 time.sleep(.25)
+        if not get("END2"):  # what the screen says
+            vm.stdin.write(f"screendump {folder}/stuck.ppm\n".encode())
+            vm.stdin.flush()
+            time.sleep(1)
     finally:
         vm.kill()
         vm.wait()
