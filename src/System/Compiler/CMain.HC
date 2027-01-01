@@ -165,7 +165,7 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
   cc->htc.fun=NULL;
   glbls=cc->htc.glbl_hash_table;
   locals=cc->htc.local_hash_table;
-  if (cc->flags&CCF_AOT_COMPILE && cc->aot_depth==1 && Bt(&cc->opts,OPTf_NO_EXE)) {
+  if (cc->flags&CCF_AOT_COMPILE && cc->aot_depth==1) {
     own=TRUE;
     if (Fs->cmp_keep) open=CmpNamesOpen;
   }
@@ -223,7 +223,8 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
     res=NULL;
     if (Fs->cmp_keep && Fs->cmp_names && cc->aot_depth==1) CmpNamesFresh;
     //If it filled in a class from before, that one points to classes in here: then they stay
-    if (own && (!Fs->cmp_keep || CmpNamesOpen==open)) {
+    //OPTf_NO_EXE: it is for ring 3. The source says so itself, in its first line
+    if (own && Bt(&cc->opts,OPTf_NO_EXE) && (!Fs->cmp_keep || CmpNamesOpen==open)) {
       HashTableDel(locals);
       HashTableDel(glbls);
     }
