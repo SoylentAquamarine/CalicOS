@@ -869,6 +869,7 @@
   "System/Ring3/Stream.HC": {"what": "Plays the sound that a program in ring 3 makes"},
   "System/Ring3/TaskLib.HC": {"what": "Lets a program in ring 3 do several things at once"},
   "System/Ring3/TaskMgr.HC": {"what": "Lists running tasks and lets you end them"},
+  "System/Ring3/Term.HC": {"what": "Reads what you type in the usual terminal"},
   "System/Settings/Basics.HC": {"what": "Provides everyday settings including mouse preferences"},
   "System/Settings/Cat.HC": {"what": "A small calico that runs after the pointer"},
   "System/Settings/CatArt.HC": {"what": "The desktop cat's poses"},

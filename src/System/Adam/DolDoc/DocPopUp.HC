@@ -281,6 +281,27 @@ public I64 AdamFile(U8 *filename,Bool warn_ext=TRUE)
   return res;
 }
 
+public Bool FullRightsAsk(U8 *what)
+{//May this run in ring 0, without walls? The person says so by hand each time, and No comes first. what: plain text
+  CDoc *doc;
+  I64 res,t0;
+  Bool again;
+  do {
+    doc=DocNew;
+    doc->flags|=DOCF_ESC_CANCELS;
+    StrCpy(doc->filename.name,"Full rights");
+    DocPrint(doc,"\n $$RED$$%Q$$FG$$\n\n This runs with full rights, without walls: it can read, change\n"
+	  " and delete everything on this computer, and stop it.\n\n Do you want that?\n",what);
+    DocPrint(doc,"\n$$CM,2,0$$$$BT,\"No\",LE=0,RE=0$$");	//First, so Enter and Space mean no
+    DocPrint(doc,"$$CM,6,0$$$$BT,\"Yes, with full rights\",LE=1,RE=1$$\n\n");
+    t0=cnts.jiffies;
+    res=PopUpMenu(doc);
+    DocDel(doc);
+    again=res>0 && cnts.jiffies-t0<JIFFY_FREQ*7/10;	//That key was meant for something else
+  } while (again);
+  return res==1;
+}
+
 #define PW_PROGS	"Budget\0GrModels\0Vocabulary\0Eyes\0Logic\0Span\0Strut\0TimeClock\0MusicPlayer\0OldDisks\0CalicoMusic\0"	//Of C:/Programs
 public Bool ProgWalled(U8 *filename)
 {//Does this program run in ring 3, behind walls? All games do. A few programs still need parts of the system that a program there doesn't have.

@@ -99,6 +99,17 @@ I64 EdLeftClickLink(CDoc *doc,CDocEntry *doc_e)
   }
 }
 
+Bool TermRing0(U8 *what,U8 *st)
+{//In a terminal whose lines run in ring 3, what a click would run in ring 0 needs a yes
+  U8 *text;
+  Bool res;
+  if (!Fs->r3_proc) return TRUE;
+  text=MStrPrint("%s %s",what,st);
+  res=FullRightsAsk(text);
+  Free(text);
+  return res;
+}
+
 I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 {//Called with doc locked, exit unlocked
   Bool send_new_line=FALSE,res=FALSE;
@@ -118,6 +129,10 @@ I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 		break;
 	      }
 	    }
+	    if (!TermRing0("Run",st)) {
+	      send_new_line=TRUE;
+	      break;
+	    }
 	    "#include \"%s\";\n$$PT$$$$FG$$$$BG$$",st;
 	    WinZBufUpdate;
 	    ExeFile(st,CCF_CMD_LINE);
@@ -129,6 +144,10 @@ I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 		send_new_line=TRUE;
 		break;
 	      }
+	    }
+	    if (!TermRing0("Load into the system:",st)) {
+	      send_new_line=TRUE;
+	      break;
 	    }
 	    "Adam(\"#include \\\"%s\\\"\" );\n$$PT$$$$FG$$$$BG$$",st;
 	    WinZBufUpdate;
@@ -188,6 +207,10 @@ I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 		break;
 	      }
 	    }
+	    if (!TermRing0("Type what is in",st)) {
+	      send_new_line=TRUE;
+	      break;
+	    }
 	    "InFile(\"%s\");\n$$PT$$$$FG$$$$BG$$",st;
 	    WinZBufUpdate;
 	    InFile(st);
@@ -236,12 +259,53 @@ U0 CtrlAltL(I64)
 }
 CtrlAltCBSet('L',&CtrlAltL,"Cmd /Messages and Console");
 
-U0 CtrlAltTerm(I64)
-{//A terminal with the same look and title as Start > Terminal. Before this file is loaded,
-//the kernel's plain one answers the key.
+#define TERM_FULL	"Terminal with full rights"
+U0 TermFullLook()
+{//A terminal in ring 0 never looks like the usual one: another title, black on yellow
+  Fs->title_src=TTS_LOCKED_CONST;
+  StrCpy(Fs->task_title,TERM_FULL);
+  Fs->text_attr=YELLOW<<4|BLACK;
+  DocClear;
+  "$$RED$$This command line has full rights.$$FG$$ What you type here can change and delete everything.\n"
+	"For everyday work there is Start > Terminal.\n";
+}
+
+public U0 TermFullNew()
+{//In a new window: ask, then be a terminal with full rights, or close. See TermFull
+  if (!FullRightsAsk(TERM_FULL)) Exit;
+  TermFullLook;
+}
+
+public U0 TermFull()
+{//A new terminal whose lines run in ring 0, for what the usual one can't do. It asks first.
+//Also Start > System > Terminal with full rights, and <CTRL-ALT-SHIFT-T>.
   U8 *look=WinNewLook;
-  User("WinBorder(ON);WinSize(15,71,4,47);%sWinTitle(\"Terminal\");DocClear;"
-	"Type(\"::/System/Help/Start.DD\");Dir;\n",look);
+  User("WinBorder(ON);WinSize(15,71,4,47);%sWinTitle(\"" TERM_FULL "\");DocClear;TermFullNew;\n",look);
   Free(look);
 }
-CtrlAltCBSet('T',&CtrlAltTerm,"Cmd /Terminal Window");
+
+public U0 TermStart()
+{//The last thing in a new terminal window: from here on its lines run in ring 3, behind walls, until it
+//closes. Where ring 3 isn't running, as in safe mode, this returns, and the command line in ring 0 follows.
+  CHashFun *f=HashFind("R3Terminal",adam_task->hash_table,HTT_FUN);
+  Bool (*fp)();
+  if (f && (fp=f->exe_addr) && (*fp)()) return;	//The person said yes to full rights
+  TermFullLook;
+  "Programs can't run behind walls since this start of the computer, so this is the only kind there is.\n";
+}
+
+U0 CtrlAltTerm(I64 sc)
+{//A terminal with the same look and title as Start > Terminal. Before this file is loaded,
+//the kernel's plain one answers the key.
+//With Shift: the one with full rights.
+  U8 *look;
+  if (sc&SCF_SHIFT) {
+    TermFull;
+    return;
+  }
+  look=WinNewLook;
+  User("WinBorder(ON);WinSize(15,71,4,47);%sWinTitle(\"Terminal\");DocClear;"
+	"Type(\"::/System/Help/Start.DD\");Dir;TermStart;\n",look);
+  Free(look);
+}
+CtrlAltCBSet('T',&CtrlAltTerm,"Cmd /Terminal Window","Cmd /Terminal with full rights");

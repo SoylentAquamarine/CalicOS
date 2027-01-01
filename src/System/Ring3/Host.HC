@@ -444,6 +444,7 @@ U8 *R3IoBuf(CR3Win *w,I64 size)
 #include "::/System/Ring3/Allow"
 #include "::/System/Ring3/Parts"
 #include "::/System/Ring3/Picked"
+#include "::/System/Ring3/Term"
 extern I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE);
 #include "::/System/Ring3/Song"
 
@@ -737,6 +738,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       if (StrLen(st)==3 || found && de.attr&RS_ATTR_DIR) {
 	Free(w->cwd);
 	w->cwd=StrNew(st);
+	R3CdSafe(st);	//The window's task too: a new tab, and what the window's keys open, start there
 	res=1;
       }
       break;
@@ -1016,6 +1018,11 @@ Bool R3HelpLine(U8 *line)
   I64 i=0;
   Bool own,man=FALSE;
   while (*st==CH_SPACE) st++;
+  if (!StrCmp(st,"TermFull;")) {	//In a window of its own, after a question
+    if (ShellName(Fs,"TermFull")) return FALSE;
+    TermFull;
+    return TRUE;
+  }
   if (!StrNCmp(st,"Man(\"",5)) {
     man=TRUE;
     for (st+=5;('A'<=*st<='Z' || 'a'<=*st<='z' || '0'<=*st<='9' || *st=='_') && i<63;st++) name[i++]=*st;
@@ -1057,9 +1064,7 @@ I64 R3Line(CR3Proc *p)
 	*w->lines=0;
       end=!*line;
     } else {
-      pmt=MStrPrint("$$BLUE$$Ring 3 %Q>$$FG$$",w->cwd);
-      line=GetStr(pmt);
-      Free(pmt);
+      line=R3TermLine(w);
       end=!StrCmp(line,"exit");
     }
     Fs->cmp_type=RT_I0;
@@ -1552,5 +1557,22 @@ public I64 R3Shell(U8 *lines=NULL)
   R3DirMk("~/Ring3/Files");
   R3DirMk("~/Ring3/Files/CommandLine");	//Where it may write
   return R3App("::/System/Ring3/ShellLoop.HC",TRUE,lines);
+}
+
+public Bool R3Terminal()
+{//The usual command line: in ring 3, until its window closes. TermStart (Adam/DolDoc/DocTerm.HC) calls it in a
+//new window. FALSE: ring 3 isn't running. TRUE: it can't start now, and the person chose full rights
+  I64 *on=FMKernelFun("r3_cpus");
+  F64 t0;
+  if (!on || !*on) return FALSE;
+  while (TRUE) {
+    t0=tS;
+    if (!R3Shell) Exit;	//"exit"
+    if (tS-t0<2) {
+      if (FullRightsAsk("The usual command line can't start here. One with full rights")) return TRUE;
+      Exit;
+    }
+    "$$RED$$The command line ended. Here is a new one: what you made in the old one is gone.$$FG$$\n";
+  }
 }
 ;

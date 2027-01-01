@@ -291,7 +291,8 @@ public U0 DevNew()
     case 2:
       WinTitle("Terminal");
       DocClear;
-      return;			//To the prompt
+      TermStart;
+      return;			//Only with full rights: to the prompt
     case 3:
       DevShowFiles(Fs);
       break;
@@ -391,7 +392,7 @@ public U0 Develop()
 {//Open the development window.
   U8 *look=WinNewLook;
   if (!TaskValidate(dev_keeper)) dev_keeper=Spawn(&DevKeeper,,"Develop");
-  User("WinBorder(ON);WinTitle(\"Terminal\");%sWinSize(4,76,6,50);WinTabs(%d);DocClear;Cd(\"C:/Home\");DevFirst;\n",
+  User("WinBorder(ON);WinTitle(\"Terminal\");%sWinSize(4,76,6,50);WinTabs(%d);DocClear;Cd(\"C:/Home\");DevFirst;TermStart;\n",
 	look,WT_DEVELOP);
   Free(look);
 }
