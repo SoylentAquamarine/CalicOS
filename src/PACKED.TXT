@@ -344,6 +344,7 @@ System/Adam/DolDoc/DocTerm.HC
 System/Adam/DolDoc/DocTree.HC
 System/Adam/DolDoc/DocWidgetWiz.HC
 System/Adam/DolDoc/MakeDoc.HC
+System/Adam/Gr/FbWc.HC
 System/Adam/Gr/Gr.HH
 System/Adam/Gr/GrAsm.HC
 System/Adam/Gr/GrBitMap.HC
@@ -530,6 +531,7 @@ System/Help/Start.DD
 System/Help/StdOutTask.DD
 System/Help/Streams.DD
 System/Help/CALICOSZ.DD
+System/Help/Terminal.DD
 System/Help/TextBase.DD
 System/Help/TimeCycles.DD
 System/Help/TimeDate.DD

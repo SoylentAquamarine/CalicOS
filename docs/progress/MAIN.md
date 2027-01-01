@@ -1,11 +1,11 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 15:10)
+## Now (1 Jan 2027, 16:13)
 
-**In short.** The core comes first. Both computers run build 8 of 0.1.4 since 31 December, 22:45. Everything for build 9 is being finished and merged, one piece at a time.
+**In short.** The core comes first. Both computers run build 9 of 0.1.4 since 1 January, 16:07. Build 10 is being finished and merged, one piece at a time.
 
 **Next**
-1. Build 9: the rest of the tests in QEMU, then VirtualBox, then the HP and the MacBook
+1. Build 9: the disk error in VirtualBox (110), and the eleven old folder entries (90)
 2. Build 10: the test worker, the graceful shutdown's second round (108), the walled command line, faster drawing
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
 4. Then the rest of ring 3 and the root of C. Windows and everything else wait
@@ -14,7 +14,7 @@
 
 **Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), the network (107), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
-**The machines: both run be7c7d9 (0.1.4, build 8).**
+**The machines: both run 5cb868e (0.1.4, build 9).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
@@ -25,6 +25,62 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 17:42. Into main for build 10: faster drawing, the screen's own size, and a clock that doesn't step back.**
+- *Drawing:* the whole picture in 4.3 ms instead of 124 on the HP, and in 1.0 ms with write combining. MacBook: 38.6, 20.2 and 6.9 ms. Measured there with test programs on the older system, not with this build yet
+- *Size:* if nobody has chosen one, CalicOS starts in the screen's own size, or the nearest that is fast enough. Needs the new loader, which goes on our computers last, as a step of its own
+- *If write combining stops a start,* the next one goes without it. Safe mode never uses it
+- *Clock:* 0 steps back in 2,000,000 readings, 5765 before
+- Tests on its own build passed. The loader tests m4 to m7, and the pictures of the Display page, come again on build 10
+
+**1 Jan, 17:29. Disk repair (110): the waiting is right in all eight clock cases. A disk that really fails during the start still costs the desktop.**
+- Start-up, network and storage tests passed on the build of 66ae2ffc. One part of the storage test, about a counter in QEMU, is being repeated
+- *Left:* the desktop saves its start time and its settings without a safety net, so a closed disk ends it. A terminal and a message stay. That is repaired before the merge
+- *New, 112:* two errors in a row at the start switch off the flush command of a USB disk
+- *Laptop:* CalicOS now also starts where the old timer chip is switched off, shown in QEMU. Its other tests are running
+
+**1 Jan, 17:14. The HP's restart (111) is a real fault of the system: the same test program stops build 9 in QEMU too.**
+- A ring 3 program must never be able to do that. The smallest case is being looked for. This comes right after the disk repair
+- *Disk repair (110):* the driver is final, its build and the whole test series come next. A first version of it waited too long in one place, found by its own test
+
+**1 Jan, 17:05. Into main for build 10: a person's own walled program may ask to read a folder.**
+- When it looks for a file outside its own folder, and the file is there, a question comes up with the program's whole path and the folder. "Don't allow" is first. A yes is only for reading, only for that one folder, until the program ends. Folders with keys and passwords are never offered
+- All parts of the permissions, ring 3, command line, documents, calls and start-up tests passed on its own build
+
+**1 Jan, 16:55. Two serious finds by the test worker, within an hour of build 9 going on: the MacBook couldn't read its disk any more (110), and the HP restarted during a ring 3 test (111).**
+- *MacBook:* its disk is healthy. Very likely one wrong value of the clock, at the moment its counter overflows, ended our wait for the disk. Then build 9 closed the disk, and a fault kept even reading from working. All of it is being repaired
+- *HP:* it restarted within a second or two while random lines ran in ring 3. Either the program caused a fault in the system and our own test worker restarted it, or the power was gone for a moment. Open
+- *110 is shown on build 9 in a virtual machine,* with a wrong clock value as on the MacBook, and without any help on a computer that has no HPET. The repair is built and being tested
+- All test jobs on both are stopped. 110 comes before everything else now
+- *The laptop* has its partition for CalicOS, beside Linux. File system checked before and after, Linux is still the normal start. CalicOS hasn't been started on it yet
+
+**1 Jan, 16:45. Into main for build 10: the network's retries. And one queue for the tests of all computers.**
+- *Network:* a packet that couldn't go out was tried again every millisecond. Now with growing pauses, and a connection whose firewall rule is gone ends with a clear message. The same refusal again and again is one line in the log with a number. net_vm, both SSH tests and the start-up test passed on its own full build. Not tried on a real computer yet
+- *Open from it:* the updater takes its rule away right after closing, so our side doesn't say goodbye. Harmless, the next repair of the updater should wait for the end
+- *The queue* (tools/fleet.py, tools/gate.py) runs each test on whichever computer has room. 45 tests of its own passed
+- *Disk error (110):* shown in QEMU with a control case: one failed flush during the start ends in the debugger. Single read and write errors are survived. The repair is built, its tests are running
+- *My mistake:* I called that shown before I had looked at the pictures. The first version of the test was wrong
+- *The laptop:* CalicOS beside Linux passes in a virtual machine. Its partition on the real one is being prepared, the first start waits for Steve
+
+**1 Jan, 16:13. Build 9 runs on the HP and the MacBook.**
+- *Hardware tests:* ten of eleven automatic ones passed on both, three restarts each included. Storage says "fail" on both because of the eleven old folder entries (90). Files are written, read and copied right
+- *VirtualBox:* six of seven machines passed, the USB one four times in a row. The seventh (UEFI from SATA): first VirtualBox's service wasn't up yet, then a check of ours was out of date (both corrected in the test), and in the third run **the start ended in the debugger after a disk error (110)**. So VirtualBox isn't clean yet
+- *My mistake:* the MacBook didn't answer for three minutes, and I took it for a hang. Somebody was using it, and the test worker pauses then. Its list says so now
+- *Found by the worker on the MacBook:* a connection whose firewall rule goes too early tries its last packet about 1000 times a second. Being repaired (claude/tcp-retry)
+- *Build 10:* 30 more tests passed
+
+**1 Jan, 15:45. In main, for build 10: the walled command line, old IDE disks, RAID mode (109). Build 9 stays as it is on claude/build9.**
+- *The 16 usual tests passed* on the three together (1feeb16), so did 14 attack rounds (57 to 70)
+- *Found on the way:* a program with a very long path couldn't read or write any file in ring 3. Repaired
+- *Build 9:* power cuts on seven kinds of disk did no damage, also during an update and with a database. The updater went forward, on and back. Left: large memory, VirtualBox, the two computers
+- *The HP and the MacBook fetch their test jobs by themselves* since about 15:30, with the worker loaded by hand: more than 130 jobs by 15:38. It becomes part of CalicOS with build 10
+- *Steve decided:* a person's program may ask to read a folder (being built), and a rescue mode belongs on the live stick (docs/LIVE-ISO-DEPLOYMENT.md)
+
+**1 Jan, 15:23. Build 9 passed the usual tests; now power cuts on seven kinds of disk and the updater. Then large memory, VirtualBox, and the two computers.**
+- All 14 parts of the log's test, all parts of the shutdown's except the one finding (108), all of SSH, network, ring 3, music, games and old disks
+- The AMD test and some others ran on a second computer: one queue now spreads the tests (branch claude/fleet, in use, not merged)
+- *Build 10 is being collected* on claude/build10: the walled command line, old IDE disks as start drive, Intel controllers in RAID mode (109)
+- *New job:* CalicOS on a laptop beside its Linux, without changing anything in its BIOS. First in QEMU with the same disks
 
 **1 Jan, 15:10. Build 9: more than 40 test runs passed so far, two failures explained, the rest is running.**
 - *The shutdown left out a disk once:* a real fault, known problem 108. It cost nothing on the start-up disk. Build 9 goes out with it, because both computers have one disk in use; the repair comes with build 10

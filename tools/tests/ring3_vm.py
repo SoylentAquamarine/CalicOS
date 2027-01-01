@@ -44,7 +44,16 @@ CASES = {
     "ConstDiv": (-99, "Only a constant can be here", "result 0"),
     "ConstZero": (-99, "Only a constant can be here", "result 0"),
 }
-RUN = '''U0 R3One(U8 *n)
+RUN = '''CTask *r3_no;
+U0 R3No(CTask *t)
+{
+  while (TRUE) {
+    if (t->popup_task && TaskValidate(t->popup_task)) TaskMsg(t->popup_task,0,MSG_KEY_DOWN,CH_ESC,SC_ESC,0);
+    else if (t!=sys_focus_task) WinToTop(t);	//A question waits until its window is in front
+    Sleep(300);
+  }
+}
+U0 R3One(U8 *n)
 {
   U8 src[STR_LEN],out[STR_LEN],bin[STR_LEN],*b,*txt=NULL;
   CR3Proc *p;
@@ -54,8 +63,11 @@ RUN = '''U0 R3One(U8 *n)
   StrPrint(bin,"::/Home/R3/%s.BIN.Z",n);
   DocClear;
   if (!StrCmp(n,"Window") || !StrCmp(n,"Files"))	//In a window of the system
+  {//Files that are there, elsewhere: nobody is here to answer, so the answer is no
+    r3_no=Spawn(&R3No,Fs,"R3No");
     res=R3App(src);
-  else if (!R3Make(src,out)) {
+    Kill(r3_no);
+  } else if (!R3Make(src,out)) {
     if (b=FileRead(bin,&size)) {
       StrPrint(src,"::/Home/R3/%s.RAW",n);
       FileWrite(src,b,size);
@@ -107,6 +119,9 @@ def main():
     run += ('U8 *r3_n1=R3ProgName("C:/Games/X-Y/Run.HC"),*r3_n2=R3ProgName("C:/Games/X/Y.HC"),*r3_n3=R3ProgName("A:/Games/X-Y/Run");\n'
             'if (!StrCmp(r3_n1,"Games-X#2DY") && !StrCmp(r3_n2,"Games-X-Y.HC") && !StrCmp(r3_n3,"#A-Games-X#2DY") && FileNameChk(r3_n1) &&\n'
             '      FileNameChk(r3_n3)) FileWrite("::/Home/R3/NAMES.TXT","yes",3);\n')
+    run += ('r3_n1=R3FilesDir("C:/Documents/My programs/A long name (1).HC");\nr3_n2=R3FilesDir("C:/documents/my programs/a long name (1).hc");\n'
+            'r3_n3=R3FilesDir("C:/Documents/My programs/A long name (2).HC");\n'
+            'if (FileNameChk(StrLastOcc(r3_n1,"/")+1) && !StrICmp(r3_n1,r3_n2) && StrICmp(r3_n1,r3_n3)) FileWrite("::/Home/R3/LONG.TXT","yes",3);\n')
     run += ('CDoc *r3_doc=DocRead("~/Ring3/Files/Home-R3-Files.HC/Evil.DD");\n'
             'if (r3_doc->flags&DOCF_PLAIN_TEXT && r3_doc->head.next!=r3_doc && ProgWalled("~/Ring3/Files/X/Y.HC") && !ProgWalled("~/Y.HC")) FileWrite("::/Home/R3/PLAIN.TXT","yes",3);\n')
     # AMD's sysret takes the privilege bits of SS from STAR. Intel's and QEMU's set them, so no program can show it here
@@ -163,6 +178,7 @@ def main():
     say(sv.run("mtype", "-i", c, "::/Home/R3/RING0.TXT", ok=False) == b"", "nothing of a program ran in the compiler")
     say(sv.run("mtype", "-i", c, "::/Home/R3/PLAIN.TXT", ok=False) == b"yes", "a program's file opens as plain text")
     say(sv.run("mtype", "-i", c, "::/Home/R3/NAMES.TXT", ok=False) == b"yes", "every program has a name of its own")
+    say(sv.run("mtype", "-i", c, "::/Home/R3/LONG.TXT", ok=False) == b"yes", "a program with a long path has a folder of its own too")
     star = sv.run("mtype", "-i", c, "::/Home/R3/STAR.TXT", ok=False).decode()
     say(star == "6B", f"sysret's selectors say ring 3, for AMD: {star}")
     there = sv.run("mdir", "-b", "-/", "-i", c, "::/Home/Ring3", ok=False).decode()

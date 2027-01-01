@@ -417,16 +417,19 @@ def part_second(a):
     state_kept(was, "a start from the small disk")
 
 
-X2APIC = r'''U0 X2(I64)
+X2APIC = r'''U0 X2(I64 own)
 {
   CHashExport *e=HashFind("_LAPIC_XAPIC",Fs->hash_table,HTT_EXPORT_SYS_SYM),
 	*p=HashFind("LapicPic",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   I64 (*back)(),was,a,b,lint,r1,r2,j;
   U0 (*pic)();
+  Bool (*ticks)();
+  CHashExport *q=HashFind("TimerFromApic",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   U32 *reg=dev.uncached_alias+LAPIC_BASE;
-  if (!e || !p) {"X2 missing\n";return;}
+  if (!e || !p || !q) {"X2 missing\n";return;}
   back=e->val;
   pic=p->val;
+  ticks=q->val;
   was=reg[12];	//The version
   PUSHFD
   CLI
@@ -438,17 +441,18 @@ X2APIC = r'''U0 X2(I64)
   lint=reg[LAPIC_LVT_LINT0-LAPIC_BASE>>2];
   reg[LAPIC_SVR-LAPIC_BASE>>2]|=0x100;
   (*pic)();
+  if (own) (*ticks)();	//As at a start: after the way back
   POPFD
   j=cnts.jiffies;
   Busy(300000);
   "X2 was %X in between %X then %X found %d %d lint %X ticks %d\n",was,a,b,r1,r2,lint,cnts.jiffies-j;
 }
-X2(0);'''
+X2(%d);'''
 
 
 def part_newer(a):
     """Without the old timer, and then without the HPET too: the ticks come from the processor's own timer.
-    Then the x2APIC mode, with the old timer: its way back turns that other one off. A start does it before."""
+    On each, and with the old timer: the processor in x2APIC mode, as some firmware leaves it, and the way back."""
     for machine in ("q35,pit=off", "q35,pit=off,hpet=off", "q35"):
         newer(machine)
 
@@ -461,10 +465,9 @@ def newer(machine):
         got = ssh(port, 'I64 j=cnts.jiffies,t=SysTimerRead;F64 b=tS;Sleep(3000);"T %d ms, %5.2f s, %d of the old\\n",cnts.jiffies-j,tS-b,SysTimerRead-t;')
         m = re.search(r"T (\d+) ms, +([\d.]+) s, (\d+) of", got)
         say(m and 2990 <= int(m[1]) <= 3100 and 2.9 < float(m[2]) < 3.2 and 3.4e6 < int(m[3]) < 3.9e6, "its clocks are right", got)
-        if machine == "q35":
-            got = ssh(port, X2APIC)
-            m = re.search(r"X2 was (\w+) in between (\w+) then (\w+) found 1 0 lint 10000 ticks (\d+)", got)
-            say(m and m[1] == m[3] != m[2] and 250 < int(m[4]) < 350, "out of x2APIC mode, and the timer's interrupt still comes", got)
+        got = ssh(port, X2APIC.replace("X2(%d)", "X2(0)" if machine == "q35" else "X2(1)"))
+        m = re.search(r"X2 was (\w+) in between (\w+) then (\w+) found 1 0 lint 10000 ticks (\d+)", got)
+        say(m and m[1] == m[3] != m[2] and 250 < int(m[4]) < 350, "out of x2APIC mode, and the timer's interrupt still comes", got)
         ssh(port, 'Spawn(&Reboot,NULL,"Reboot");', 15)
         say(vm.linux(150), "the restart leads back to Linux", vm.text()[-500:])
     state_kept(was, "that start")

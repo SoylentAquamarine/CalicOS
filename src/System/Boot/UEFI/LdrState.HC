@@ -32,6 +32,8 @@ class CLdrCalls
   U0 efiapi (*cpu_tables)(CLdrCpu *cpu);
   U0 efiapi (*own_tables)(U64i pml4); //Also turns interrupts off
   U0 efiapi (*enter)(U64i gdtr,U64i entry); //Never returns
+  U64i efiapi (*ticks)();
+  U0 efiapi (*fill8)(U64i at,U64i n,U64i dots);
   U32i efiapi (*in16)(U64i port);
   U0 efiapi (*out16)(U64i port,U32i v);
 };
@@ -79,6 +81,12 @@ class CLdr
   EFI_HANDLE volume;
   // Three page-aligned sectors including alignment slack. Reuse for path.
   U8 slot_buf[16384];
+  // The screen's own size, see LdrOwn.HC.
+  U64i own_ok;          //Number 1 in the menu: it may be used
+  U64i want_own;        //Nobody has chosen a size
+  U64i own_edid;        //It comes from the monitor, not from the firmware
+  U64i own_w,own_h;     //0 if not known
+  U64i draw_div;        //Draw at the size asked for, divided by this. 0: as it is
   // \STARTUP.TXT, see LdrStartRead.
   U64i start_keep,start_dog,start_text;
   // The partition the loader is on: its own number in the GPT. part_ok: there is one.

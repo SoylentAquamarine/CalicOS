@@ -95,7 +95,7 @@ U0 SlotWatch()
 {
   I64 (*trying)(),(*flags)();
   flags=SlotFun("SlotFlags");
-  if (flags && (*flags)()&128) Spawn(&StartDogTask,NULL,"Watchdog");
+  if (flags && (*flags)()&256) Spawn(&StartDogTask,NULL,"Watchdog");
   trying=SlotFun("SlotTrying");
   if (trying && (*trying)()) {
     LogPut(LP_TRIAL,LL_NOTE,"Trying the new system");

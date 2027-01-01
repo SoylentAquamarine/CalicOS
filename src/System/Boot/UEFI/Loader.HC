@@ -40,6 +40,7 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
   l->image=image;
   l->calls=LDR_CALLS;
   (*l->bs->SetWatchdogTimer)(0,0,0,0); //Or it resets the computer after 5 min
+  LdrOwnHint; //Before LdrTextMode, which can change the mode
   LdrTextMode;
   l->stack_at=&mode;
   if (!(*l->bs->HandleProtocol)(image,EFI_GUID_LOADED_IMAGE,&self)) {
@@ -61,6 +62,8 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
     else
       mode=1;
   }
+  if (mode==1)
+    l->own_ok=1;
   if (mode!=1 || l->start_text)
     LdrLoud; //These start with the text on the screen
   LdrVideoRead;

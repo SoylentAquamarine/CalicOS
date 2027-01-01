@@ -189,8 +189,15 @@ U0 NmTest()
     Free(st);
     StrCpy(nm_st,e->full_name);
     nm_ok=0;
+    st=R3FilesDir(nm_st);	//It runs in ring 3 and can write only in this folder
+    st2=MStrPrint("%s/RAN.TXT",st);
     w2=User("PopUpFile(nm_st);\n");
-    for (i=0;i<30 && !nm_ok;i++) Sleep(200);
+    for (i=0;i<50 && !nm_ok;i++) {
+      Sleep(200);
+      if (FileFind(st2)) nm_ok=1;
+    }
+    Free(st);
+    Free(st2);
     NmSay(nm_ok==1,"F5 runs",e->name);
     NmRan("F5",e->name);
     if (TaskValidate(w2) && w2->popup_task) Kill(w2->popup_task);
@@ -335,7 +342,7 @@ def main():
     for name in DIRS:
         sv.run("mmd", "-i", c, f"::/Home/N/{name}")
     for name in FILES:
-        put(f"Home/N/{name}", b"nm_ok++;\n")
+        put(f"Home/N/{name}", b'FileWrite("RAN.TXT","x",1);\n')
     for name, link in LINKS.items():
         put(f"Home/L/{name}.DD", f'$LK,"x",A="{link}"$'.encode())
     sv.run("mlabel", "-i", c, "::$ID,NMF()$")

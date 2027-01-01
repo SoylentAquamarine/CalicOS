@@ -9,13 +9,15 @@
 # In the order of signing up, for each of the three. What is held is given back when the command has ended,
 # also when it is ended by its time limit or when this tool gets TERM (it ends the command first).
 # VM_WHO=name says who signs up (default: the name of the folder you are in).
+# VM_PRIO=side (side projects): "run" and "build" start only when no other (core) one waits. Default: core.
+# VM_SHOW=text is listed instead of the command (fleet.py wraps its commands).
 # VM_LIMIT=seconds ends a command that takes longer (default 900; builds and "all" 1800). Waiting doesn't count.
 # Inside "all", run and build start at once. Inside "build", build starts at once.
 # The sheet is kept in ~/.vmslots on each computer. From another computer: ssh HOST tools/vmslot.sh list
 D=${VMSLOT_DIR:-$HOME/.vmslots}
 BL="$D/build.lock"       # NOT the build script's own lock: the script takes that one itself, and would wait for us
 die() { echo "vmslot.sh: $*" >&2; exit 1; }
-mkdir -p "$D/sheet" "$D/row.run" "$D/row.build" || die "can't make $D"
+mkdir -p "$D/sheet" "$D/row.run" "$D/row.build" "$D/row.run.side" "$D/row.build.side" || die "can't make $D"
 
 start_of() { local s; s=$(cat "/proc/$1/stat" 2>/dev/null) || return 1; s=${s##*) }; set -- $s; [ "$1" = Z ] && return 1; echo "${20}"; }
 alive() { [ -n "$2" ] && [ "$(start_of "$1")" = "$2" ]; }          # PID START: is it still that process?
@@ -25,6 +27,7 @@ places() { local n; n=$(cat "$D/places" 2>/dev/null); [[ $n =~ ^[1-8]$ ]] || n=2
 cmd=${1:-list}; [ $# -gt 0 ] && shift
 who=${VM_WHO:-$(basename "$PWD")}; who=${who//[^A-Za-z0-9._-]/_}
 ME=$(start_of $$); T=; CH=
+case ${VM_PRIO:-core} in core) SIDE=;; side) SIDE=.side;; *) die "VM_PRIO: core or side";; esac
 
 case $cmd in
 list)
@@ -46,11 +49,11 @@ esac
 case ${VM_LIMIT:-${SLOT_LIMIT:-1}} in ''|0*|*[!0-9]*) die "VM_LIMIT: whole seconds, 1 or more";; esac
 case $cmd in
 list|places|run|build|all) ;;
-*) sed -n 2,14p "$0"; exit 2;;
+*) sed -n 2,16p "$0"; exit 2;;
 esac
 CMD=("$@")
 
-sign() { local c="${CMD[*]}"; c=${c//$'\n'/ }; put "$D/sheet/$$" "$who|$1|$(date +%s)|$ME|$cmd: ${c//|/ }"; }
+sign() { local c="${VM_SHOW:-${CMD[*]}}"; c=${c//$'\n'/ }; put "$D/sheet/$$" "$who|$1|$(date +%s)|$ME|$cmd${SIDE:+ side}: ${c//|/ }"; }
 trap 'rm -f "$D/sheet/$$" "$D/sheet/$$.tmp.$$" "$T"' EXIT
 trap 'if [ -n "$CH" ]; then kill -TERM "$CH" 2>/dev/null; wait "$CH" 2>/dev/null; fi; exit 143' TERM INT HUP
 
@@ -64,20 +67,27 @@ lock() {                 # FD FILE: open it and wait for its lock. A signal can 
   done
 }
 
-ticket() {               # ROW: take a number and wait until ours is the oldest living one
-  local row="$D/row.$1" n f rest p st
+oldest() {               # ROW-FOLDER: sets F to the oldest living ticket in it (dead ones go), fails if none
+  local f rest p st
+  for f in "$1"/*; do
+    [ -e "$f" ] || continue
+    rest=${f##*/}; rest=${rest#*.}; p=${rest%%.*}; st=${rest#*.}
+    if alive "$p" "$st"; then F=$f; return 0; fi
+    rm -f "$f"
+  done
+  F=; return 1
+}
+yields() { [ -n "$SIDE" ] && oldest "$D/row.$1"; }   # ROW: we are a side job and a core one waits: its turn
+
+ticket() {               # ROW: take a number and wait until ours is the oldest living one (of our priority)
+  local row="$D/row.$1$2" n
   lock 6 "$D/seq.lock"
   n=$(cat "$D/seq" 2>/dev/null); [[ $n =~ ^[0-9]+$ ]] || n=0; n=$((n+1)); put "$D/seq" "$n" || die "can't write $D/seq"
   T="$row/$(printf '%012d' "$n").$$.$ME"; : > "$T" || die "can't write a ticket"
   exec 6>&-
   while true; do
-    for f in "$row"/*; do
-      [ -e "$f" ] || continue
-      rest=${f##*/}; rest=${rest#*.}; p=${rest%%.*}; st=${rest#*.}
-      if alive "$p" "$st"; then break; fi
-      rm -f "$f"
-    done
-    [ "$f" = "$T" ] && return 0
+    oldest "$row"
+    [ "$F" = "$T" ] && return 0
     [ -e "$T" ] || die "the ticket $T is gone"
     sleep 1
   done
@@ -103,17 +113,26 @@ go() {                   # STATE SECONDS: run the command with its time limit
 case $cmd in
 run)
   [ "$VMSLOT_HELD" = all ] && exec "${CMD[@]}"
-  sign waiting; ticket run
+  sign waiting; ticket run $SIDE
   while true; do
-    for n in $(seq 1 "$(places)"); do
-      exec 9>"$D/$n" || die "can't open $D/$n"
-      if flock -n 9; then served; go "place-$n" 900; fi
-    done
-    exec 9>&-; sleep 1
+    if ! yields run; then
+      for n in $(seq 1 "$(places)"); do
+        exec 9>"$D/$n" || die "can't open $D/$n"
+        if flock -n 9; then served; go "place-$n" 900; fi
+      done
+      exec 9>&-
+    fi
+    sleep 1
   done;;
 build)
   case "$VMSLOT_HELD" in build|all) exec "${CMD[@]}";; esac
-  sign waiting; ticket build; lock 7 "$BL"; served
+  sign waiting; ticket build $SIDE
+  if [ -z "$SIDE" ]; then lock 7 "$BL"
+  else                     # not waiting inside flock: a core build that signs up meanwhile goes first
+    exec 7>"$BL" || die "can't open $BL"
+    while yields build || ! flock -n 7; do sleep 1; done
+  fi
+  served
   go building 1800;;
 all)
   [ -z "$VMSLOT_HELD" ] || die "'all' inside another sign-up would wait for itself"

@@ -611,7 +611,7 @@ U0 StartTxt(U8 *at)
 //a start that gets stuck can be looked at from the other system. Not in other starts: it takes time.
   CDrv *dv=&blkdev.drvs[blkdev.boot_drv_let-'A'];
   U8 *b,*txt=boot_screen[2],*name;
-  if (!(SlotFlags&128) || dv->dv_signature!=DRV_SIGNATURE_VAL || dv->fs_type!=FSt_FAT32) return;
+  if (!(SlotFlags&256) || dv->dv_signature!=DRV_SIGNATURE_VAL || dv->fs_type!=FSt_FAT32) return;
   if (!txt) txt="";
   b=MStrPrint("The start-up came to: %s\n\n%s",at,txt);
   name=MStrPrint("%C:/Logs/Start.TXT",blkdev.boot_drv_let);
