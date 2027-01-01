@@ -519,6 +519,26 @@ def held(image):
     return bad
 
 
+def heldonly(image):
+    """The program that asks for the restart holds the start-up disk, and nothing makes the log write at once
+    (no warning, as in `held`). The shutdown ends the program, the disk then looks unused, and nobody touches it
+    before the disks' turn. It must be written out and named all the same."""
+    vm, bad = VM(image, "heldonly", UP + HELD), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        if not vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 150):
+            return ["no restart within 150 s"]
+        show_steps(lines(vm, r" 1 \S+ \d+ note start ShutDown Restart asked for by a program \(task Holder\), wait 0 s",
+                         r" 1 \S+ \d+ \S+ start ShutDown Shutdown steps: .*disks written out: .*C",
+                         r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad))
+        next_start(vm, 2, bad)
+    finally:
+        vm.done()
+    return bad
+
+
 def tabs(image):
     """A development window with two files. Text is typed in one, and then the other tab is shown."""
     files = [("etc/Develop.TXT", b"C:/Home/TabA.HC\nC:/Home/TabB.HC\n*no file list\n"),
@@ -1878,7 +1898,7 @@ PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "edit
          "program": program, "updater": updater, "keys": keys,
          "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
          "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost,
-         "textonly": textonly, "holder": holder, "second": second, "late": late, "turn": turn, "wake": wake, "bootfail": bootfail, "finish": finish, "refuses": refuses, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "textonly": textonly, "holder": holder, "second": second, "late": late, "turn": turn, "wake": wake, "heldonly": heldonly, "bootfail": bootfail, "finish": finish, "refuses": refuses, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():
