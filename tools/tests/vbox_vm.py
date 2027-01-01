@@ -42,6 +42,7 @@ from desktop import is_desktop  # noqa: E402
 WORK = ROOT / "build/vbox"
 PREFIX = "calicos-agent-"
 ENV = dict(os.environ, VBOX_USER_HOME=str(WORK / "home"), VBOX_IPC_SOCKETID="calicos-agent", MTOOLS_SKIP_CHECK="1")
+NAMELESS = 64           # Clusters of 2 KB. BootLog.TXT has 10
 VDI_HEAD = 2 << 20      # A VDI file of fixed size: 2 MB, then the disk as it is
 DIR = "::/Home/VBox/"
 TYPED = 'FileWrite("C:/Home/VBox/Typed.TXT","typed",5);'
@@ -569,17 +570,55 @@ def test(image, name, folder, results):
         sys.stdout.flush()
 
 
+def nameless(part):
+    """The chains of clusters that no name leads to: how long each is. None: one of them has no end"""
+    b = part.read_bytes()
+    table, size = struct.unpack_from("<H", b, 14)[0]*512, struct.unpack_from("<I", b, 36)[0]*512
+    links = [x & 0xFFFFFFF for x in struct.unpack_from(f"<{size//4}I", b, table)]
+    data, step, seen = table + b[16]*size, b[13]*512, set()
+
+    def chain(c):
+        out = []
+        while 2 <= c < len(links) and c not in seen:
+            seen.add(c)
+            out.append(c)
+            c = links[c]
+        return out if c >= 0xFFFFFF8 else None
+
+    def folder(c):
+        for e in (b[at:at + 32] for c in chain(c) or () for at in range(data + (c - 2)*step, data + (c - 1)*step, 32)):
+            if not e[0]:
+                return
+            first = struct.unpack_from("<H", e, 26)[0] | struct.unpack_from("<H", e, 20)[0] << 16
+            if e[0] not in b"\xe5." and not e[11] & 8:
+                folder(first) if e[11] & 16 else chain(first)
+    folder(struct.unpack_from("<I", b, 44)[0])
+    left = {c for c, to in enumerate(links) if c > 1 and to and to != 0xFFFFFF7} - seen
+    chains = [chain(c) for c in sorted(left - {links[c] for c in left})]
+    return None if None in chains or left - seen else [len(c) for c in chains]
+
+
 def fat_errors(path, start):
-    """What fsck.fat says about C: in a disk file, without the lines that only count."""
+    """(What fsck.fat says about C: in a disk file, a remark). The machine is switched off while it runs, so it may have
+    been saving: BootLog.TXT is written again every 10 seconds when CalicOS runs from a stick. A new file has no name
+    until all of it is written, and the one it replaces has none until its clusters are free. So two chains without a
+    name are right, as long as such a file is. Any more, or anything else that fsck.fat finds, is a fault."""
     part = WORK / "part.img"
     with path.open("rb") as f, part.open("wb") as g:
         f.seek(start + sv.C*512)
         g.write(f.read(307200*512))
-    r = subprocess.run(["fsck.fat", "-n", str(part)], capture_output=True, text=True)
-    part.unlink()
+    r = subprocess.run(["fsck.fat", "-n", str(part)], capture_output=True, text=True, timeout=120)
     # The boot sector's copy differs in the built image too, and that alone isn't an error for fsck.fat
     said = re.sub(r"There are differences between boot sector.*?Not automatically fixing this\.\n", "", r.stdout, flags=re.S)
-    return "" if not r.returncode else " / ".join(said.splitlines()[1:6]) or "fsck.fat found something"
+    lines = [x for x in said.splitlines()[1:-1] if x and not x.startswith(("Free cluster summary uninit", "Leaving filesystem unch"))]
+    why = "" if not r.returncode else " / ".join(lines[:5]) or "fsck.fat found something"
+    if why and len(lines) == 1 and re.fullmatch(r"Reclaimed \d+ unused clusters? \(\d+ bytes\)\.?", lines[0]):
+        chains = nameless(part)
+        if chains and len(chains) <= 2 and sum(chains) <= NAMELESS:
+            return "", f"switched off while saving: {' and '.join(map(str, chains))} clusters have no name"
+        why += f" Chains without a name: {chains}"
+    part.unlink()
+    return why, ""
 
 
 def clean():
@@ -664,12 +703,13 @@ def main():
                 j.join(0.5)
         # All machines are off now
         for name, rows in results.items():
-            if any(s == "PASS" for _, s, _ in rows) and (why := fat_errors(WORK / name / "disk.vdi", VDI_HEAD)):
+            why, note = fat_errors(WORK / name / "disk.vdi", VDI_HEAD) if any(s == "PASS" for _, s, _ in rows) else ("", "")
+            if why:
                 rows.append(("file-system", "FAIL", why))
                 print(f"FAIL {name}: the file system on C: {why}")
             elif len(rows) > 1:
                 rows.append(("file-system", "PASS", ""))
-                print(f"PASS {name}: the file system on C:")
+                print(f"PASS {name}: the file system on C:" + (" " + note if note else ""))
     finally:
         if not prepare:
             if "--keep" not in flags:
