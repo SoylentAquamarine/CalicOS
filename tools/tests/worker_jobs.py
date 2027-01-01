@@ -165,7 +165,7 @@ def sums(seed):
 
 def lines(seed):
     from tools.tests.shell_fuzz import made
-    return "Lines.TXT", "ring3", "\n".join(made(random.Random(seed), 60)) + "\n"
+    return "Lines.TXT", "ring3", "\n".join(x for x in made(random.Random(seed), 60) if "Man" not in x) + "\n"  # Man() shows a page until somebody closes it
 
 
 RANDOM = {"sums": sums, "lines": lines}
