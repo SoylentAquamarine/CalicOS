@@ -25,6 +25,45 @@
 
 ## Log
 
+**1 Jan, 02:43. The compiler repair (known problem 95) passes its tests on branch `claude/assign`; not merged yet.**
+- *Three faults, not one:* wrong width, whole numbers mixed with F64, and a result marked as unused (`a=(*p|=1)`)
+- *Tests:* 5719 checks; 1854 fail with the compiler before, none after. Built with itself three times, the second and third are the same
+- *In the system:* 31 differences in the machine code of 496 files. Some are addresses the comparison doesn't recognize; the others (among them DocRecalc, PartPlan, CPURep, the SSH terminal, R3May) are still to be looked at one by one
+- *Still to do before the merge:* that look, a full build, smoke and the usual tests
+- *Second reviews, all back to their jobs:* USB removal (9 to repair before the merge), logging (8), disk flushes (6), SSH client, shutdown. Ring 3's second review is in `~/upd/codex/r3rev2.md`, not read yet
+
+**1 Jan, 02:15. Second reviews: nothing merges on its first "done". The compiler fault is proven and wider than reported.**
+- *Compiler (known problem 95):* beside the wrong value it can overwrite the bytes behind a small variable, shown in QEMU. A repair is written and compiles; tests next
+- *Graceful shutdown:* works in its tests, but Codex found 24 faults by reading. The serious ones: it can hang before the countdown, end a program in the middle of a file, lose unsaved text in a tab that isn't in front, and reset at once when Ctrl-Alt-Del is held. All back to the job; not merged
+- *SSH client:* of the 13 earlier findings 8 are repaired, 5 only partly; 9 smaller faults. Back to the job
+- *Disk flushes:* 13 findings. The batching of the log files often doesn't batch: two flushes for each small log are left, which is known problem 93 itself. Seven go before the merge, four into a second round
+- *Sign-up sheet:* older copies in the worktrees passed jobs that had waited longer; all jobs use `~/bin/vmslot` now
+- *My slips:* a test script started the wrong way, and then refused by an old limit of two machines in `tools/tests/sqlite/vm.sh`. Half an hour lost
+
+**1 Jan, 01:44. The sign-up tool is repaired after a review; a compiler fault from the program session (known problem 95).**
+- *`tools/vmslot.sh`:* Codex reviewed it because my first version had deadlocked the builds. 14 findings, all true, all repaired. The ones that mattered: a lock that couldn't be had still let the command start; ending the tool left its command running with the place given away; a ticket of a dead job with a reused process number could block every build; `places 0` stopped all runs; the whole-computer sign-up could pass waiting builds and started although a machine was still running
+- *Its test:* `tools/tests/test_vmslot.py`, 12 checks on a sheet of its own, no machine started. Old copies in the jobs' worktrees and the new one were tried on one sheet: never too many runs, never two builds
+- *My slip, caught before it went live:* my draft took the build script's own lock, the fault of last night again
+- *Program session, note 10:* the compiler fault above. *Note 11:* when its branch `claude/commodore-disks` is merged, `ExOldDisk` in Explorer.HC should also take .D64, .D71 and .D81
+
+**1 Jan, 01:33. The end of memory is repaired (known problem 94), with six review findings in the memory mapping.** In main, for build 9.
+- *The repair:* one place at the start of the page table set-up, for BIOS and UEFI starts. Reserved ranges no longer count for the end of memory; never below 4 GB. Device windows above the end work as before (the test's NVMe window is at 512 GB)
+- *Codex's six findings were all true:* a 2 MB page stayed cached when the table for its split couldn't be had (build 8 left 6 such pages, now 0); adjacent usable ranges counted as mixed; zero-length ranges; page tables cleared before checking they fit (a machine with memory at 5 TB never reached the desktop, now it starts with less); the BIOS list that stops at 47 entries now says so; the ring 3 message names its limits
+- *Tests on one build of this source:* `mem_vm` nine cases (four new), `ring3_vm`, `efi_vm`, smoke 25 of 25, and the new `amd_vm` with four processor names under emulation
+- *Not done:* the UEFI loader's silent stop at 256 entries. *Not on hardware:* it is start-up code; the HP first, with the watchdog
+- *The job's own slip:* for part of the night two of its machines ran at once
+- *Also merged:* `CalicOSStdIns` and `CalicOSStaffIns` are removed (Steve said yes): they installed the removed personal account from paths on Terry's computer. Build and smoke passed
+
+**1 Jan, 01:23. The link checker finishes, and seven more notes from the program session.**
+- *Link checker (`LinkChk`):* it never finished on the help index, because for each of 54 index links it built a whole help index in a new task and never freed it. Codex found the cause by reading and wrote the repair; I read it line by line, built it and ran it in a machine. Now: the help index in 38 ms, the whole help folder (1,634 links) in 0.6 s, 0 bad, 4 address links honestly "not checked". A test page with two good and two bad links gives 2 bad. Checking a link no longer runs the code of an address link. In main
+- *Still wrong, old:* the line number it prints is one less than the editor's line
+- *Notes 3 to 9 of the program session* (its copy: `docs/progress/PROGRAMS-OS-NOTES.md` in its own branch, not pushed):
+  - 5, an existing fault: Files starts the music player with `...Run"` and `Exit;` on two lines; the second line can arrive in the program as typed keys. One line works. The same in the line that opens old disk images. Passed to the ring 3 job, which is rewriting both starts
+  - 3, 4, 6, 8, only when its branches are merged: load the screen saver at start-up with a Start menu entry (and maybe swallow the key that ends it); the chat under Start > Programs; the Atari 2600 under Start > Games, and Files could open .A26 with it
+  - 7, for information: its database window waits for the grid and controls (16b) and for SQLite in ring 3 (11b, 11c)
+  - 9, for information: `PopUpPickFile` took 6 s at 640x480 and 42 s at 1920x1080 in QEMU without KVM. Not measured on a real computer. It grows with the number of pixels, so worth a look with the video work
+- *Its earlier note 2* (no ring 3 program in QEMU without KVM) is known problem 94; the repair is being written
+
 **1 Jan, 00:39. Terry Davis's contact details and nine essays are out** (Steve said yes on 31 December). In main, for the next build.
 - *Removed:* his street address, phone number, e-mail links and photo link in the About page; the same data where examples and a test used it; nine essays (Strategy, Charter, WhyNotMore, StdCalicOSPC, BlkChain, Demands, Reliability, CutCorners, NewASCII). His name and the credit for TempleOS stay
 - *Credits* is rewritten as a short factual page instead of being deleted: 27 pages link to it and it credits others

@@ -257,10 +257,9 @@ public Bool Ed(U8 *link_st,I64 edf_dof_flags=0)
       doc->desc='HelpIndx';
       DocHelpIdx(doc,filename);
 ej_doc:
-      if (!(edf_dof_flags&EDF_BAIL)) {
+      if (!(edf_dof_flags&EDF_BAIL))
 	DocEd(doc);
-	DocDel(doc);
-      }
+      DocDel(doc);
       if (!(edf_dof_flags&EDF_WAS_WRITE))
 	res=TRUE;
       break;

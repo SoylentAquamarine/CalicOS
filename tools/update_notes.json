@@ -465,7 +465,6 @@
   "System/Adam/Opt/Boot/DskISO9660.HC.Z": {"what": "Creates standard DVD images from files and folders"},
   "System/Adam/Opt/Boot/DskISORedSea.HC.Z": {"what": "Prepares disc images using the older RedSea disk format"},
   "System/Adam/Opt/Boot/MakeBoot.HC.Z": {"what": "Loads tools for preparing startup disks"},
-  "System/Adam/Opt/Utils/CalicOS.HC.Z": {"what": "Completes installation from the staff disc image"},
   "System/Adam/Opt/Utils/Diff.HC.Z": {"what": "Shows differences between versions of a file"},
   "System/Adam/Opt/Utils/DocUtils.HC.Z": {"what": "Removes saved cursor positions and tidies documents"},
   "System/Adam/Opt/Utils/FileBMP.HC.Z": {"what": "Converts pictures to Windows bitmap format"},

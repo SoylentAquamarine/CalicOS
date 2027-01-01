@@ -402,7 +402,6 @@ System/Adam/Opt/Utils/MemRep.HC
 System/Adam/Opt/Utils/Merge.HC
 System/Adam/Opt/Utils/Profiler.HC
 System/Adam/Opt/Utils/StrUtils.HC
-System/Adam/Opt/Utils/CalicOS.HC
 System/Adam/Opt/Utils/ToDolDoc.HC
 System/Adam/Opt/Utils/ToTXT.HC
 System/Adam/Snd/MakeSnd.HC

@@ -208,7 +208,7 @@ dfe_again:
 #define DFT_ADDR_LINK_BIN_SIZE	64
 
 public I64 EdLinkCvt(U8 *link_st,U8 **_filename=NULL,U8 **_needle_str=NULL,
-	I64 *_num=NULL,I64 edf_dof_flags=0)
+	I64 *_num=NULL,I64 edf_dof_flags=0,Bool checking=FALSE)
 {//$LK,"Editor Link",A="MN:LK_FILE"$--> filename, needle_str and line number.
   U8 *st,*ptr,*filename=NULL,*needle_str=NULL,*filename2;
   I64 res,i,num=1;
@@ -227,11 +227,12 @@ public I64 EdLinkCvt(U8 *link_st,U8 **_filename=NULL,U8 **_needle_str=NULL,
       case LK_MAN_PAGE:
 	if (tmph=HashFind(filename2,Fs->hash_table,HTG_SRC_SYM))
 	  res=EdLinkCvt(tmph->src_link,&filename,
-		&needle_str,&num,edf_dof_flags);
+		&needle_str,&num,edf_dof_flags,checking);
 	else
 	  res=-1;
 	goto lc_done;
       case LK_ADDR:
+	if (checking) goto lc_done; //Never evaluate code from a checked link.
 	if (ptr=StrLastOcc(filename2,",")) {
 	  *ptr=0;
 	  i=Str2I64(ptr+1);
@@ -309,29 +310,43 @@ lc_done:
   return res;
 }
 
-public Bool DocLinkChk(CDoc *doc,U8 *link_st)
+extern Bool HelpIndexExists(U8 *idx);
+
+public Bool DocLinkChk(CDoc *doc,U8 *link_st,I64 *_unchecked=NULL)
 {//Check for bad $LK,"Editor Link",A="MN:LK_FILE"$.
-  U8 *filename,*st;
+  U8 *filename=NULL,*needle=NULL,*st;
+  I64 type,num;
   Bool res=FALSE;
   CDirContext *dirc;
+  if (_unchecked) *_unchecked=-1;
   if (link_st) {
     st=FileNameAbs(doc->filename.name);
     dirc=DirContextNew(st);
     Free(st);
-    switch (EdLinkCvt(link_st,&filename)) {
+    switch (type=EdLinkCvt(link_st,&filename,&needle,&num,EDF_BAIL,TRUE)) {
       case -1:
 	break;
       case LK_FILE_LINE:
       case LK_PLAIN_LINE:
+      case LK_PLAIN:
       case LK_FILE:
 //We don't check line number
 	res=FileFind(filename,,
 	      FUF_JUST_FILES|FUF_Z_OR_NOT_Z|FUF_SCAN_PARENTS);
 	break;
-      default://TODO: Need to validate HI: and DN:
-	if (Ed(link_st,EDF_BAIL))
-	  res=TRUE;
+      case LK_HELP_INDEX:
+	res=HelpIndexExists(filename);
+	break;
+      case LK_FILE_ANCHOR:
+      case LK_FILE_FIND:
+      case LK_PLAIN_FIND:
+	if (needle && *needle)
+	  res=DocFileEd(type,filename,needle,&num,EDF_BAIL);
+	break;
+      default://Dictionary, address and live document links.
+	if (_unchecked) *_unchecked=type;
     }
+    Free(needle);
     Free(filename);
     DirContextDel(dirc);
   }
