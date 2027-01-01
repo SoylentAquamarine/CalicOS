@@ -2088,9 +2088,9 @@ Bool UsbHubPort(CUsbDev *u,I64 i,Bool *_found=NULL)
 }
 
 U0 UsbHubSlow(CUsbDev *u)
-{//The look that doesn't need the hub's own messages. Once those have failed, all ports every 2 s. Before
-//that one port every 8 s, in turn: a hub can fall silent without an error. A hub that gives no answer is
-//asked more and more seldom, up to once a minute, because each question can take 3 s.
+{//The look that doesn't need the hub's own messages. Every 2 s: all ports once those have failed, before
+//that one port in turn, because a hub can fall silent without an error. A hub that gives no answer is
+//asked more and more seldom, from 8 s up to once a minute, because each question can take 3 s.
   I64 i;
   Bool ok=TRUE,found=FALSE;
   if (!u->hub_n || ++u->hub_rounds<u->hub_every) return;
@@ -2105,9 +2105,8 @@ U0 UsbHubSlow(CUsbDev *u)
       UsbLog("USB hub: it didn't tell of a change. From now on all its ports are looked at\n");
     }
   }
-  if (!ok) u->hub_every=MinI64(u->hub_every*2,128);
-  else if (u->hub_off) u->hub_every=4;
-  else u->hub_every=16;
+  if (ok) u->hub_every=4;
+  else u->hub_every=MinI64(MaxI64(u->hub_every*2,16),128);
 }
 
 U0 UsbHubTold(CUsbDev *u)
@@ -2115,10 +2114,9 @@ U0 UsbHubTold(CUsbDev *u)
   I64 chg,i,n;
   if (!u->hub_on) {
     u->hub_on=TRUE;
-    u->hub_every=16;
+    u->hub_every=4;
     if (!UsbHubStart(u)) {
       u->hub_off=TRUE;
-      u->hub_every=4;
       UsbLog("USB hub: it can't tell of changes, so its ports are looked at\n");
     }
     return;
