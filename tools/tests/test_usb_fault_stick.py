@@ -267,6 +267,31 @@ class Tests(unittest.TestCase):
         self.assertEqual(p.bulk(1024), bytes([4])*512 + bytes([1])*512)
         self.assertEqual(p.bulk(13), csw())
 
+    def sense_of(self, p, op=0):
+        """The sense key and code after OP failed, or None."""
+        p.command(op, size=0)
+        if p.bulk(13) == csw():
+            return None
+        p.command(3, size=18)
+        data = p.bulk(18)
+        p.bulk(13)
+        return data[2], data[12]
+
+    def test_not_ready(self):
+        p = self.peer()
+        p.device.again = 2.5
+        p.send(3)
+        self.assertIsNone(self.sense_of(p))  # Nothing was read yet
+        p.command()
+        p.bulk(1024)
+        p.bulk(13)
+        p.send(3)
+        self.assertEqual(self.sense_of(p), (2, 4))
+        p.advance(2.6)
+        self.assertIsNone(self.sense_of(p))
+        p.device.empty = True
+        self.assertEqual(self.sense_of(p), (2, 0x3A))
+
 
 if __name__ == '__main__':
     unittest.main()
