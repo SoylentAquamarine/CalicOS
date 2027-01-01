@@ -427,7 +427,8 @@ def main():
         report("hello in QEMU for RISC-V", LINES.splitlines()[0] in said and LINES.splitlines()[1] in said and ended,
                f"switched itself off: {ended}; it printed:\n" + said[-600:])
     if broken:  # the other two assignment programs may fail as well
-        may = MUST_FAIL | {f"code generator: assignments whose result is used, {name}" for name in ASSIGN}
+        may = MUST_FAIL | {f"code generator: assignments whose result is used, {name}" for name in ASSIGN} | \
+            {"code generator: the program of rules compiles and runs to its end"}  # it stops on a wild address
         good = MUST_FAIL <= names <= may
         print("broken on purpose: the checks that must fail did, and no other" if good
               else f"broken on purpose, but these failed: {sorted(names)}; wanted {sorted(MUST_FAIL)}")

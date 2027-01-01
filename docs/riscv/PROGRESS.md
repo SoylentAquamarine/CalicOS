@@ -3,14 +3,15 @@
 Branch `claude/riscv`, worktree `~/Projects/cl-riscv`. The plan is [PLAN.md](PLAN.md). Newest entry first.
 Another session can go on from "Next" below.
 
-## Now (1 Jan 2027, 11:45)
+## Now (1 Jan 2027, 12:15)
 
 - **Done:** the plan (PLAN.md), the design (BACKEND.md), the assembler in the compiler (`Compiler/RiscV.HC`), a hello
   image, and **the code generator: `RvFun` makes whole functions** (`Compiler/RiscVGen.HC` and `RiscVFun.HC`; neither
   is in the compiler yet, and no shared compiler file calls them)
 - **Seen working** (in CalicOS on x86-64, which compiles for RISC-V; the result run in the small machine
-  `tools/riscv/rvsim.py`): the ARM64 port's language test prints the same 415 lines as on x86-64; 43 of 43 rules
-  with known results are right (step 7)
+  `tools/riscv/rvsim.py`): the ARM64 port's language test prints the same 415 lines as on x86-64; 61 of 61 rules
+  with known results are right; 6,470 of the x86-64 compiler's 6,610 assignment tests are right and the other
+  140 don't apply (step 7)
 - **x86-64:** no shared compiler file changed since step 4. The comparison and the full build haven't been
   repeated on the tree with `main` merged (step 5)
 - **Not tested:** anything in QEMU for RISC-V (not installed) or on a real RISC-V processor. The small machine is
@@ -28,7 +29,7 @@ Another session can go on from "Next" below.
      the test driver into the compiler, `tools/tests/riscv/RvDrive.HC` is deleted. Then the x86-64 comparison
      with `tools/tests/codegen` (`bash` in front of the scripts; a new base from the merged `main` for both
      sides; the four places in step 4 are always listed). The five "fe" rules of step 7 must be right then
-  3. What `RvFun` doesn't know yet: `lock` on 1 and 2 bytes, `Fs->member` in one step (`IC_MOV_FS`), `Gs`,
+  3. What `RvFun` doesn't know yet: `lock` on 1 and 2 bytes, `Gs`,
      `try`/`catch` (`IC_GET_LABEL`), the power operator, interrupt functions, `asm` with RISC-V instructions
      inside a Calico C file (`RvAsm` is there, the hook isn't), ports (`InU8`: none on RISC-V)
   4. Milestone 3 of PLAN.md: traps and the timer through SBI, then memory (Sv39)
@@ -36,7 +37,7 @@ Another session can go on from "Next" below.
 
 ## Log
 
-**1 Jan 2027, step 7 (10:55 to 11:45). `RvFun`: whole functions, and the first proof.**
+**1 Jan 2027, step 7 (10:55 to 12:15). `RvFun`: whole functions, and the first proof.**
 - `src/System/Compiler/RiscVFun.HC` (about 1,000 lines), after `A64Fun` of the ARM64 port and BACKEND.md:
   arithmetic, F64, comparisons and chains, assignments, `++` and `+=`, bit functions, the built-in functions,
   calls (also through a pointer, with many arguments, with `...`), `switch` with `start:`/`end:`, the frame. The
@@ -72,7 +73,29 @@ Another session can go on from "Next" below.
     when the repair of `OptPass012` is merged
   - The 6,610 assignment tests of the x86-64 compiler (`tools/tests/codegen/assign.py`, Calico C 0.14) in a frame
     for RISC-V didn't compile: the frame lacked `AgSave`. Added; run 3 tries again
-- The test has a break-on-purpose mode (`riscv_vm.py IMAGE break`). **Not run yet**
+- **Runs 3 and 4 in CalicOS** (same image, 11:50 and 12:00):
+  - Rules: 18 more cases for paths the first programs didn't reach (`lock` on 4 bytes, `switch` without a check
+    of its bounds, `Bsf`/`Bsr` at both ends, F64 `%`, `ToI64` of a number too large, a loop whose ends are more
+    than 4 KB apart, `Fs->member` read in one step). **61 of 61 right**
+  - **Compiling the language test twice gives the same file** (18,884 bytes)
+  - **The assignment tests of the x86-64 compiler** (`tools/tests/codegen/assign.py`, made for Calico C 0.14: the
+    result of `=`, `+=`, `++` with every size, place and use; neighbours of the variable checked), in a frame
+    that prints through the serial port: `AssignMem` **4,380 of 4,380**, `AssignLoc` **1,339 of 1,339**,
+    `AssignMore` **751 right; 140 set apart**. The 140 read a small register variable as 8 bytes (`b(I64)`,
+    with `U8 reg b`). On RISC-V every local is in memory, where the other 7 bytes aren't the variable's. The
+    test generator leaves the same cases out of its file for x86-64 with all variables in memory. Among the 751
+    are the 12 comparisons of a small variable in memory with a constant, which x86-64 gets wrong (its "known
+    problem 96")
+  - **LLVM's disassembler knows every instruction that ran** in the small machine: 4,185 different words, none
+    unknown. This checks that the generator's output is RISC-V, not that it does the right thing
+  - Run 3 failed first on the frame (it didn't call the first group). The frame now checks its own count
+- The test has a break-on-purpose mode (`riscv_vm.py IMAGE break`): two
+  faults are put into a copy of `RiscVFun.HC` (a signed shift made unsigned; `+=` stores 8 bytes into any
+  variable). **Run 6: the checks failed as they should**: the rules program stopped on a wild address, the
+  language test differed in 1 line of 415 (`shrc`), `AssignMem` had 400 or more of 4,380 wrong, `AssignLoc` and
+  `AssignMore` stopped on a wild address. The checks that don't look at results stayed green. The run's last
+  line still said "wrong", because it allowed fewer failed checks than came; corrected, not run again
+- **Run 5** (12:15, the tree as committed): all of the above again in one run, "all passed"
 
 **1 Jan 2027, step 6 (10:51). The expression stack.**
 - `RiscVGen.HC` got `CRvGen`, `RvHome`, `RvPush`, `RvValReg`, `RvValZ`, `RvValAddr`, `RvValRes`, `RvDrop`: the
