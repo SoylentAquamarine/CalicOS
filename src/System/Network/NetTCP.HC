@@ -535,6 +535,7 @@ Bool TCPHear(CNetPkt *p)
     tcp_full_t=cnts.jiffies;
     return TRUE;			//Full: say nothing. It calls again.
   }
+  tcp_full_t=0;				//Most likely the same caller again
   c=&tcp_conns[use];
   out=c->out;
   in=c->in;
