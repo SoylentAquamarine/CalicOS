@@ -553,7 +553,7 @@ I64 R3PickAnswer(CR3Win *w)
   I64 res=0;
   if (!a) return 0;
   if (!a->done && TaskValidate(a->task) && a->task->task_num==a->task_num) return R3K_WAIT;
-  if (a->done && a->path) {	//Not done and gone: the person ended the window
+  try if (a->done && a->path) {	//Not done and gone: the person ended the window
     res=R3_ENOMEM;
     if (a->what==R3K_ASK_NEW) {
       R3DirMk("C:/Documents");
@@ -572,7 +572,8 @@ I64 R3PickAnswer(CR3Win *w)
       res=k->num;
       w->held=TRUE;
     }
-  }
+  } catch
+    R3AskDel(w);	//Taken in any case, or the next question could never be asked
   R3AskDel(w);
   return res;
 }
