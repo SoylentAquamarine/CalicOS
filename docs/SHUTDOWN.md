@@ -1,6 +1,6 @@
 # Shutting down and restarting
 
-**State: built and tested in QEMU (1 January 2027). Not tried on the HP or the MacBook.** Asked for by Steve, 31 December 2026: "a graceful shutdown process that quiesces and closes read/writes and logs the event not just the kill command out of the blue, maybe a dim screen and dialog box for 5 seconds". And: "the power button soft tap should trigger the graceful shutdown and there should be standard power options in the control panel".
+**State: built and tested in QEMU (1 January 2027), also after a review with 24 findings. Not tried on the HP or the MacBook.** Asked for by Steve, 31 December 2026: "a graceful shutdown process that quiesces and closes read/writes and logs the event not just the kill command out of the blue, maybe a dim screen and dialog box for 5 seconds". And: "the power button soft tap should trigger the graceful shutdown and there should be standard power options in the control panel".
 
 **In short.** There is one way down, `ShutDown` in `System/Adam/ShutDown.HC`. Everything that switches off or restarts goes through it. It writes who asked into the log, shows a box with a countdown at the desktop, lets programs end, writes the disks out, stops the log and only then resets or switches off.
 
@@ -117,4 +117,5 @@ The dark screen is only black: the display isn't switched off, because CalicOS c
 - `CTask` has two fields more, at its end: `fs_wr` (the whole-file writes the task is inside) and `fs_wr_end` (until when the scheduler lets it finish). The scheduler reads them in `Kernel/Sched.HC`, at `RESTORE_RSI_TASK2`
 - `Reboot` comes back to its caller when a person cancels. Code after a call of `Reboot` must be able to go on
 - SSH, the settings and the desktop are loaded after Adam. They are found by name too
-- The test is `tools/tests/shutdown_vm.py IMAGE [part ...]`. `control` with an image from before this work shows that the checks can fail
+- The test is `tools/tests/shutdown_vm.py IMAGE [part ...]`, 22 parts. `control` with an image from before this work shows that the checks can fail. The parts `child`, `background`, `kill`, `held`, `tabs`, `hold`, `both` and `acpi` each show one finding of the review: they fail on the image from before its repairs
+- Not shown by a test, only read in the source: a fault inside the box or while the text is checked, a shutdown task that can't be started, a disk that can't be locked at the end, more than four windows with unsaved text, a held Enter, long titles
