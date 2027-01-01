@@ -432,6 +432,28 @@ def fault_case(group):
         add('D ' + db, '0')
         add('A 0 ' + db, '0 0')
         add('N', '0')
+    elif group == 10:   # a database whose own name ends like a journal's
+        for name, tail in (('/s-journal', '-journal'), ('/s-mj12', '-journal'),
+                           ('/s-journal', '-mj00AB12903')):
+            db, jr = d + name, d + name + tail
+            kind = 0x806 if tail == '-journal' else 0x4006
+            add('O 0 %d %s' % (rw, db), '0 2')
+            add('O 1 %d %s' % (kind, jr), '0 2')
+            add('WA 1 0 100 5', '0')
+            add('FAILENTRY 1')
+            add('WA 0 0 100 5', '778')           # not before its journal
+            add('WA 0 0 100 5', '0')
+            add('DS ' + jr, '100')
+            add('C 1', '0')
+            add('WA 0 100 100 5', '0')
+            add('FAILENTRY 1')
+            add('D ' + jr, '778')                # the journal not before the change
+            add('A 0 ' + jr, '0 1')
+            add('D ' + jr, '0')
+            add('DS ' + db, '200')
+            add('C 0', '0')
+            add('D ' + db, '0')
+        add('N', '0')
     return script, want
 
 
@@ -748,7 +770,7 @@ def main():
     ap.add_argument('--drive', choices=('c', 'sata', 'fat16', 'nvme'), default='c')
     ap.add_argument('--api', action='store_true')
     ap.add_argument('--mutate', choices=sorted(MUTATIONS))
-    ap.add_argument('--faults', type=int, choices=range(1, 10))
+    ap.add_argument('--faults', type=int, choices=range(1, 11))
     ap.add_argument('--seconds', type=int, default=400)
     a = ap.parse_args()
     out = S.translate(a.ref)

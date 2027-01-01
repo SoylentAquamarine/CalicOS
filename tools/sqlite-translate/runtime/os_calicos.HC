@@ -55,6 +55,7 @@ class CSqNode
   I64 ro;
   I64 size;			//with what is held back
   I64 dsize;			//on the disk: what the directory entry says
+  I64 base_len;			//of the database's name in full: a journal has it in front
   U8 *hold;			//writes held back: hold_len bytes for position hold_pos
   I64 hold_pos,hold_len;
   I64 dclus;			//and its first cluster there
@@ -409,24 +410,46 @@ I64 SqOsFlush(CSqNode *n)
 }
 
 I64 SqOsBase(U8 *full)
-{//The length of the database's name in the name of the database or of one of its journals.
+{//The length of the database's name in the name of one of its journals. Only for journals: a
+ //database may itself be called "x-journal".
   U8 *p=StrLastOcc(full,"-");
   if (p && (!StrICmp(p,"-journal") || !StrNICmp(p,"-mj",3)))
     return p-full;
   return StrLen(full);
 }
 
-Bool SqOsSameDb(U8 *a,U8 *b)
-{//A database and its journals belong together.
-  I64 len=SqOsBase(a);
-  return len==SqOsBase(b) && !StrNICmp(a,b,len);
+Bool SqOsSameDb(CSqNode *n,U8 *full,I64 len)
+{//A database and its journals belong together: the first len letters of full.
+  return n->base_len==len && !StrNICmp(n->full,full,len);
 }
 
-I64 SqOsOthers(U8 *full)
+I64 SqOsFlushDb(U8 *full,I64 len,U8 *except,I64 err)
+{//What the files of one database hold back goes out. except: not this one, or NULL.
+  CSqNode *n=sq_os_nodes;
+  I64 rc=SQLITE_OK;
+  Bool skip;
+  while (n && rc==SQLITE_OK) {
+    skip=FALSE;
+    if (except) {
+      if (!StrICmp(n->full,except))
+	skip=TRUE;
+    }
+    if (!skip && n->hold_len && !n->temp && SqOsSameDb(n,full,len))
+      try
+	rc=SqOsFlush(n);
+      catch
+	rc=SqOsErr(err);
+    n=n->next;
+  }
+  return rc;
+}
+
+I64 SqOsOthers(U8 *full,I64 len)
 {//Before the file of that name changes on the disk: what another file holds back is older and
- //goes first. If it can't: for a file of the same database that is an error, or the database
- //could change without its journal. Another database must not suffer: its work goes on, and the
- //file that failed keeps what it holds and says so at its own next write or sync.
+ //goes first. len: of its database's name. If it can't: for a file of the same database that is
+ //an error, or the database could change without its journal. Another database must not suffer:
+ //its work goes on, and the file that failed keeps what it holds and says so at its own next
+ //write or sync.
   CSqNode *h=sq_os_held;
   I64 rc=SQLITE_OK;
   if (h && StrICmp(h->full,full)) {
@@ -434,20 +457,13 @@ I64 SqOsOthers(U8 *full)
       rc=SqOsFlush(h);
     catch
       rc=SqOsErr(SQLITE_IOERR_WRITE);
-    if (rc!=SQLITE_OK && !SqOsSameDb(h->full,full)) {
+    if (rc!=SQLITE_OK && !SqOsSameDb(h,full,len)) {
       sq_os_held=NULL;
       rc=SQLITE_OK;
     }
   }
-  h=sq_os_nodes;		//one that failed before, of this database: it still goes first
-  while (h && rc==SQLITE_OK) {
-    if (h->hold_len && !h->temp && StrICmp(h->full,full) && SqOsSameDb(h->full,full))
-      try
-	rc=SqOsFlush(h);
-      catch
-	rc=SqOsErr(SQLITE_IOERR_WRITE);
-    h=h->next;
-  }
+  if (rc==SQLITE_OK)		//one that failed before, of this database: it still goes first
+    rc=SqOsFlushDb(full,len,full,SQLITE_IOERR_WRITE);
   return rc;
 }
 
@@ -457,7 +473,7 @@ I64 SqOsPut(CSqNode *n,U8 *buf,I64 amt,I64 pos)
   if (end>SQOS_MAX_SIZE)
     return SQLITE_FULL;
   if (!n->temp)
-    rc=SqOsOthers(n->full);
+    rc=SqOsOthers(n->full,n->base_len);
   if (rc!=SQLITE_OK)
     return rc;
   if (n->hold_len && (pos<n->hold_pos || pos>n->hold_pos+n->hold_len ||
@@ -495,7 +511,7 @@ I64 SqOsTruncateTo(CSqNode *n,I64 size)
   if (size>SQOS_MAX_SIZE)
     return SQLITE_FULL;
   if (!n->temp)
-    rc=SqOsOthers(n->full);
+    rc=SqOsOthers(n->full,n->base_len);
   if (rc!=SQLITE_OK)
     return rc;
   if (size>n->size) {
@@ -631,7 +647,7 @@ I64 SqOsFlushAll(CSqNode *n,I64 err)
   catch
     rc=SqOsErr(err);
   if (rc==SQLITE_OK && !n->temp)
-    rc=SqOsOthers(n->full);
+    rc=SqOsOthers(n->full,n->base_len);
   SqOsLeave;
   return rc;
 }
@@ -851,7 +867,7 @@ I64 SqOsDeleteIt(U8 *name,Bool temp=FALSE)
   Free(de.full_name);
   n=SqOsFindNode(full);
   if (!temp)
-    rc=SqOsOthers(full);	//the changes a journal protects must be there before it goes
+    rc=SqOsOthers(full,SqOsBase(full));	//the changes a journal protects must be there before it goes
   if (rc!=SQLITE_OK) {
     Free(full);
     return rc;
@@ -1008,6 +1024,9 @@ I64 SqOsOpenIt(U8 *name,CSqFile *p,I64 flags)
     n->dv=dv;
     n->full=StrNew(full,sq_os_home);
     Free(full);
+    n->base_len=StrLen(n->full);
+    if (flags&(SQLITE_OPEN_MAIN_JOURNAL|SQLITE_OPEN_SUPER_JOURNAL))
+      n->base_len=SqOsBase(n->full);
     n->ro=SqOsReadOnly(dv);
     n->temp=ToBool(flags&SQLITE_OPEN_DELETEONCLOSE);
     try
