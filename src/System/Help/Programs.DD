@@ -28,7 +28,7 @@ The system itself, what you type in a $LK,"terminal with full rights",A="FI:::/S
 
 With F5, your own program runs apart from the system. If it needs more than that, a window asks whether to run it with full rights. Say yes only if you trust it.
 
-It looks for files in its own folder only. If it misses one, it says at the end where it looked. Copy the file into that folder with Files.
+It has a folder of its own for its files. If it looks for a file elsewhere, and there is one, a window asks whether it may read the files in that folder. A yes is for this folder, without the folders inside it, until the program ends. It can't change anything there: what it writes goes into its own folder. After three times no, it isn't asked again until you start it anew. If you say no, or there is no such file, it says at the end where it looked.
 
 $FG,5$The terminal$FG$
 
