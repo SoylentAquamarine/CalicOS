@@ -6,6 +6,8 @@ same    every dot on the screen compared with what should be there: random chang
         windows, a program that ends. Then two pictures from outside, the second after a forced redraw
 pick    PopUpPickFile: seconds until its list is there
 own     no size chosen: which one does the loader take? With monitors of several sizes, a broken one and none
+wc      tools/hp/ScrnRep.HC and ScrnWc.HC with 1 and 4 cores: every dot right while write combining is on, and
+        everything back afterwards. QEMU can't show what it brings
 edid    the same with made-up monitors (MockFw.HC) and the loader of this checkout, also one for a slow screen
 trial   a size on trial: kept after a yes, gone after 20 seconds without an answer and after a power cut
 page    the Display page, with the slider on the size that is twice as large: a picture to look at
@@ -101,6 +103,37 @@ def same(image, sizes, src):
             bad += not (good and pictures)
         finally:
             g.stop()
+    return bad
+
+
+def wc(image, sizes, src):
+    bad = 0
+    files = [(f"Home/{n}.HC", (ROOT / f"tools/hp/{n}.HC").read_bytes()) for n in ("DrawTime", "ScrnRep", "ScrnWc")]
+    files.append(("Home/Same.HC", (ROOT / "tools/tests/video/Same.HC").read_bytes()))
+    state = '"state %X %X %X %d;",ScRdMsr(0x277),efi_fb_base,ScWalk(dev.mem64_ptr),ScUses;'
+    for size in sizes:
+        for cores in (1, 4):
+            g = guest(image, size, src, files, args=("-smp", str(cores)), name=f"wc-{size}-{cores}")
+            try:
+                g.do("Sleep(3000);")
+                said = plain(g.do('ExeFile("C:/Home/ScrnWc.HC");', 120))
+                g.do('ExeFile("C:/Home/Same.HC");')
+                first = plain(g.do(state))
+                for _ in range(3):  # more than once: nothing may be used up
+                    on = plain(g.do('"on %d pages %d;",ScWcOn,ScUses;VsRandom(60);VsDesktop;', 200))
+                    off = plain(g.do('"off %d;",ScWcOff;VsRandom(20);', 60))
+                    good = len(re.findall(r": 0 wrong of [1-9]", on)) == 3 and "on 1 pages" in on and "pages 0" not in on
+                    good = good and "off 1" in off and ": 0 wrong of 20" in off
+                    if not good:
+                        break
+                last = plain(g.do(state))
+                good = good and "ScrnWc: done" in said and "all put back: 1" in said and "state" in first
+                same = re.findall("state.*?;", first) == re.findall("state.*?;", last)
+                print(f"--- {size}, {cores} cores: {'ok' if good and same else 'FAIL'}\n{said.strip()}\n{on.strip()}\n{off.strip()}\n{first.strip()} then {last.strip()}", flush=True)
+                bad += not (good and same)
+                g.shot("after")
+            finally:
+                g.stop()
     return bad
 
 
@@ -300,7 +333,7 @@ def page(image, sizes, src):
 def main():
     words = [a for a in sys.argv[1:] if a != "--src"]
     image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or tuple({"own": OWN, "edid": EDID, "trial": TRIAL}.get(words[1], SIZES))
-    bad = {"time": times, "same": same, "pick": pick, "own": own, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
+    bad = {"time": times, "same": same, "pick": pick, "own": own, "wc": wc, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
     print(f"{bad} failed" if bad else "all passed")
     return int(bool(bad))
 

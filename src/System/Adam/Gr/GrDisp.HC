@@ -149,7 +149,11 @@ _SCRN_COPY::
 	POP	RSI
 	POP	RBP
 	RET1	24
+_SCRN_DONE::	//What was written is on its way to the screen before anything after this (SFENCE)
+	DU8	0x0F,0xAE,0xF8;
+	RET
 }
+_extern _SCRN_DONE U0 ScrnDone();
 _extern _SCRN_COPY U0 ScrnCopy(U32 *dst,U32 *src,I64 dots);
 
 U0 EfiFbPut(I64 first,I64 last,I64 y)
@@ -254,6 +258,7 @@ U0 EfiFbRows(I64 r0,I64 r1)
     }
     if (first>=0) EfiFbPut(first,last,y);
   }
+  ScrnDone;
 }
 
 public F64 efi_full_s=0;	//Seconds the last complete picture took: how fast this screen's memory is

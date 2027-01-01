@@ -16,7 +16,7 @@ $FG,5$What the sizes mean$FG$
 
 A larger size gives more room, with smaller letters. CalicOS enlarges its picture to fill the screen, so every size up to the screen's own can be used. The largest is 1920 by 1200. From 1920 by 1080 up you can also have everything twice as large, and just as sharp.
 
-Nobody has chosen a size yet? Then CalicOS takes the one your screen is made for. This needs a start-up loader from 2027 or later: an older one takes 640 by 480.
+Nobody has chosen a size yet? Then CalicOS takes the one your screen is made for, if this computer can draw it fast enough. Else a smaller one. This needs a start-up loader from 2027 or later: an older one takes 640 by 480.
 
 $FG,5$Colours$FG$
 

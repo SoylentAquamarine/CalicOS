@@ -18,6 +18,7 @@
 
 asm {
 //Each: U8 *dst,U8 *src,I64 n. N in bytes, a multiple of 16. The screen is only written, never read.
+//SFENCE at the end: everything has left the processor when the time is taken.
 DT_COPY4::
 	PUSH	RBP
 	MOV	RBP,RSP
@@ -32,6 +33,7 @@ DT_COPY4::
 	ADD	RDI,4
 	SUB	RCX,4
 	JA	@@05
+	DU8	0x0F,0xAE,0xF8;	//SFENCE
 	POP	RDI
 	POP	RSI
 	POP	RBP
@@ -50,6 +52,7 @@ DT_COPY8::
 	ADD	RDI,8
 	SUB	RCX,8
 	JA	@@05
+	DU8	0x0F,0xAE,0xF8;	//SFENCE
 	POP	RDI
 	POP	RSI
 	POP	RBP
@@ -65,6 +68,7 @@ DT_COPY_REP::
 	MOV	RCX,U64 SF_ARG3[RBP]
 	SHR	RCX,3
 	REP_MOVSQ
+	DU8	0x0F,0xAE,0xF8;	//SFENCE
 	POP	RDI
 	POP	RSI
 	POP	RBP
@@ -83,6 +87,7 @@ DT_COPY16::	//XMM0 is saved and restored with every task and by the timer
 	ADD	RDI,16
 	SUB	RCX,16
 	JA	@@05
+	DU8	0x0F,0xAE,0xF8;	//SFENCE
 	POP	RDI
 	POP	RSI
 	POP	RBP
@@ -93,6 +98,7 @@ _extern DT_COPY8 U0 DtCopy8(U8 *dst,U8 *src,I64 n);
 _extern DT_COPY_REP U0 DtCopyRep(U8 *dst,U8 *src,I64 n);
 _extern DT_COPY16 U0 DtCopy16(U8 *dst,U8 *src,I64 n);
 
+Bool dt_page=TRUE;	//Say how the screen's memory is mapped. ScrnWc.HC maps it itself
 F64 dt_most=0;	//The longest time nothing else could run
 
 U0 DtWait()
@@ -177,7 +183,7 @@ U0 DtWays()
 {
   U8 *b;
   I64 e=*MemPageTable(efi_fb_base);
-  "The screen's page: PWT %d, PCD %d, PAT %d (0 1 0: UC-, the firmware's range registers decide)\n",e>>3&1,e>>4&1,e>>12&1;
+  if (dt_page) "The screen's page: PWT %d, PCD %d, PAT %d (0 1 0: UC-, the firmware's range registers decide)\n",e>>3&1,e>>4&1,e>>12&1;
   if (efi_fb_base&15) {
     "The screen doesn't begin at a multiple of 16: no copies.\n";
     return;

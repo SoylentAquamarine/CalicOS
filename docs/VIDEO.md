@@ -103,22 +103,51 @@ The last two compare 8 dots at a time. Checked against a forced full redraw afte
 
 There are 33 ms between two updates. The desktop, taskbar and terminal fill the screen at all three sizes, set with `VIDEO.TXT`. In a VM the framebuffer is ordinary memory, so this says nothing about a full redraw on a real machine. Write-combining memory has to be judged on the HP or the MacBook.
 
+### Measured on the HP, 1 January 2027
+
+`tools/hp/DrawTime.HC`, build 8, 640x480, dots written one by one (4 bytes each):
+
+| | Least | Middle | Most |
+|---|---|---|---|
+| Nothing changed | 0.066 ms | 0.071 ms | 0.075 ms |
+| Everything changed | 124.1 ms | 124.8 ms | 131.6 ms |
+
+QEMU needs 2 to 3 ms for the same full picture. So nearly all the time is the writing to the screen's memory: **0.4 millionths of a second for each write.** Dot by dot a full picture would take 0.8 s at 1600x1200 and 3.4 s at 3840x2160. Every picture is due 33 ms after the last.
+
+The firmware offers 3840x2160 (set when it starts the loader), 640x480, 800x600, 1024x768, 1280x1024, 1400x1050, 1600x1200 and 1280x960. 1920x1080 isn't among them.
+
+**Fewer writes.** Since 1 January 2027 the driver puts a changed stretch of a row together in ordinary memory and writes it 16 bytes, four dots, at a time. If the HP takes as long for 16 bytes as for 4, a full picture at 640x480 takes about 31 ms. That isn't measured yet: DrawTime compares 4, 8 and 16 bytes side by side. Larger writes than 16 bytes need AVX, which has to be switched on in the processor's control registers first.
+
+**Write combining.** The screen is mapped with the page bits PCD=1, PWT=0, PAT=0 (`MmioMap`, `UncachedAliasAlloc`: 0x193). That is not "uncached" but "UC-": by the processor manuals' standard table the firmware's range registers then decide, and a screen the firmware had marked as write combining would be fast already. The HP's times say that it isn't marked. So there is nothing to gain from the page bits alone.
+
 ### The screen's own size
 
 Decided by Steve, 1 January 2027: CalicOS starts in the screen's own size when nobody has chosen one. The loader does it (`src/System/Boot/UEFI/LdrOwn.HC`), only for number 1 in its menu and only if there is no `VIDEO.TXT`.
 
+What the own size is:
+
 1. The monitor's own data (EDID), if the firmware passes it on: the first timing is the size the monitor is made for. The data must be whole (checksum), and it must be the monitor of the screen we draw on, or the only one.
 2. Else the size the firmware had set when it started the loader. That is a hint, not proof, but a picture was there.
-3. A screen larger than 1920x1200 gets the largest smaller mode of the same shape: 3840x2160 gets 1920x1080. If there is none: its own mode, with a picture of half the size drawn twice as large.
-4. If the firmware refuses the mode: 640x480.
 
-`TOSLOAD.TXT` says what was found: "Screen's own size 1920x1080, from the monitor".
+**It must not make a computer slow.** The loader writes 65536 dots to the screen, 16 bytes at a time as the system does, and takes only a size that can be written whole in **33 ms**, the time between two pictures. The first of these that is offered and fast enough:
 
-**Everything twice as large:** `1920x1080/2` in `VIDEO.TXT`, or the choice on the Display page from 1920x1080 up. The picture is drawn at 960x536 and each dot becomes exactly 2 by 2, so it stays sharp. Below 1920x1080 half the size would be less than 640x480.
+1. the own size, if it isn't larger than 1920x1200
+2. the largest smaller mode of the same shape: 3840x2160 gets 1920x1080, and the monitor enlarges it
+3. the own mode with a picture of half the size, each dot drawn 2 by 2
+4. the largest smaller mode of any shape
+5. 640x480. Also if the firmware refuses the mode
+
+On the HP that means 640x480 as it is now: even with 16 bytes a write only about 325,000 dots fit in 33 ms, and 800x600 has 480,000. If its screen ever gets write combining: 1920x1080 drawn 2 by 2 on 3840x2160 if 8.3 million dots fit in 33 ms (1 GB/s), else 1600x1200, which has another shape than the monitor but the same as 640x480.
+
+`TOSLOAD.TXT` says what was found: "Screen's own size 1920x1080, from the monitor; 5300 thousand dots in 33 ms".
+
+A size someone chooses is used however slow it is. The Display page warns when a full picture would take more than 0.15 s.
+
+**Everything twice as large:** `1920x1080/2` in `VIDEO.TXT`, or the choice on the Display page from 1920x1080 up. The picture is drawn at 960x536 and each dot becomes exactly 2 by 2, so it stays sharp. It saves no time on the screen's side. Below 1920x1080 half the size would be less than 640x480.
 
 An old loader takes 640x480 as before and ignores the `/2`. The Display page then doesn't offer it, but it marks the size the firmware had set as the screen's own.
 
-Test: `tools/tests/video_vm.py IMAGE own`.
+Tests: `tools/tests/video_vm.py IMAGE own`, `edid`, `trial`.
 
 ### B. On the HP and the MacBook Pro
 
