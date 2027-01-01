@@ -179,10 +179,10 @@ Bool PwS5(U8 *d)
   if (d[0]!='D' || d[1]!='S' || d[2]!='D' || d[3]!='T') return FALSE;
   len=PwU32(d,4);
   if (len<40 || len>0x400000 || !PwMapped(d,len)) return FALSE;
-  for (i=38;i+7<=len;i++) {
+  for (i=37;i+7<=len;i++) {
     p=d+i;
     if (p[0]=='_' && p[1]=='S' && p[2]=='5' && p[3]=='_' && p[4]==0x12 &&
-	  (p[-1]==0x08 || p[-1]=='\\' && p[-2]==0x08)) {
+	  (p[-1]==0x08 || i>37 && p[-1]=='\\' && p[-2]==0x08)) {
       p+=5;
       k=*p>>6;		//The package's length takes 1 to 4 bytes, and counts from its own first byte
       if (p+k+2<=d+len) {

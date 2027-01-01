@@ -23,6 +23,7 @@ background: a writer without a window that nobody ends.
 kill:     a task ended in the middle of a file on an ordinary day: the kernel's count, and the disk.
 held:     unsaved text, and the program that asks for the restart holds the disk.
 tabs:     unsaved text in a tab that doesn't show.
+acpi:     the numbers for "off" are read from right and wrong ACPI tables made for the test.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
 settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
 blank:    the screen goes dark after a minute without input and comes back with a key.
@@ -651,6 +652,7 @@ def both(image):
             bad.append("a box is there again after the cancel")
         if not vm.text("Home/BACK.TXT"):
             bad.append("the program's Reboot didn't come back after the cancel")
+        vm.wait_log(r"Restart cancelled at the desktop", 45)
         lines(vm, r"Restart cancelled at the desktop", bad=bad)
         # And the computer can still be restarted
         vm.press("ctrl-alt-t")
@@ -1062,9 +1064,67 @@ def control(image):
     return bad
 
 
+ACPI = r"""
+U8 ac_out[512];
+U0 AcOne(U8 *name,U8 *body,I64 n,I64 pad)
+{//A table that holds only this, and pad empty bytes after it
+  U8 *d=CAlloc(36+n+pad+64);
+  U32 *len=d+4;
+  I64 a=acpi.slp_a,b=acpi.slp_b;
+  Bool r;
+  MemCpy(d,"DSDT",4);
+  *len=36+n+pad;
+  MemCpy(d+36,body,n);
+  acpi.slp_a=acpi.slp_b=-1;
+  r=PwS5(d);
+  CatPrint(ac_out,"%s=%d,%d,%d ",name,r,acpi.slp_a,acpi.slp_b);
+  acpi.slp_a=a;
+  acpi.slp_b=b;
+  Free(d);
+}
+U8 ac_short[11]={0x08,'_','S','5','_',0x12,0x05,0x02,0x01,0x0A,0x05};
+U8 ac_words[16]={0x08,'_','S','5','_',0x12,0x0A,0x02,0x0B,0x05,0x00,0x0C,0x07,0x00,0x00,0x00};
+U8 ac_root[12]={0x08,0x5C,'_','S','5','_',0x12,0x05,0x02,0x01,0x0A,0x05};
+U8 ac_cut[12]={0x08,'_','S','5','_',0x12,0x03,0x02,0x0A,0x05,0x0A,0x05};
+U8 ac_one[10]={0x08,'_','S','5','_',0x12,0x04,0x01,0x0A,0x05};
+U8 ac_text[13]={0x08,'_','S','5','_',0x12,0x07,0x02,0x0D,0x41,0x00,0x0A,0x05};
+U8 ac_loose[11]={0x00,'_','S','5','_',0x12,0x05,0x02,0x01,0x0A,0x05};
+U8 ac_big[11]={0x08,'_','S','5','_',0x12,0x05,0x02,0x0A,0x09,0x01};
+*ac_out=0;
+AcOne("short",ac_short,11,0);
+AcOne("words",ac_words,16,16);
+AcOne("root",ac_root,12,16);
+AcOne("cut",ac_cut,12,16);
+AcOne("one",ac_one,10,16);
+AcOne("text",ac_text,13,16);
+AcOne("loose",ac_loose,11,16);
+AcOne("big",ac_big,11,16);
+FileWrite("::/Home/ACPI.TXT",ac_out,StrLen(ac_out));
+"""
+
+
+def acpi(image):
+    """The two numbers for "off" are read from tables made for the test: three that are right, also one that
+    ends with the table, and five that must be refused. Nothing is written to a power register."""
+    vm, bad = VM(image, "acpi", UP + ACPI), []
+    want = "short=1,1,5 words=1,5,7 root=1,1,5 cut=0,-1,-1 one=0,-1,-1 text=0,-1,-1 loose=0,-1,-1 big=0,-1,-1"
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.wait(3)
+        said = vm.text("Home/ACPI.TXT").strip()
+        print("    found (name=understood,first,second):", said or "nothing")
+        if said != want:
+            bad.append("expected: " + want)
+    finally:
+        vm.done()
+    return bad
+
+
 PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "editor": editor, "ring3": ring3, "ssh": ssh,
          "program": program, "updater": updater, "keys": keys,
-         "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():
