@@ -12,6 +12,9 @@ disk that is left:
 Lost clusters, a chain longer than its file, and a file that was being deleted and still has its short name are
 counted, and are no failure.
 
+An SD card has no order to flush, neither here nor as CalicOS uses real ones. It says that it is busy until a write is
+done, and CalicOS waits for that. So for "sd" each write counts as down for good, one after the other.
+
 --sql: a SQLite database instead. Each transaction that was finished must be in it, and it must be whole.
 --update: the updater fills system B on the disk CalicOS runs from. System A must stay whole, and if the record
 asks for B, all of B must be there. The files are looked at each time the record changes, and every 15th time.
@@ -710,7 +713,7 @@ U8 *UpdNew(CUpdRow *r)
         return which, "B" if sr.boot(pair, serial) & 3 == sr.B else "A"
 
 
-def judge(base, log, marks, case, seed, flushes=True):
+def judge(base, log, marks, case, seed, flushes=True, card=False):
     """Returns (cuts, disks looked at, damage -> [times, first example], harmless, most sectors that waited)"""
     d, fill = case.begin(base)
     rng = random.Random(seed)
@@ -725,6 +728,8 @@ def judge(base, log, marks, case, seed, flushes=True):
                     waiting.append((e.sector, f.read(e.blocks*512)))
                     if fill and e.sector <= fill[1] and e.sector + e.blocks > fill[0]:
                         bad.setdefault("Fill.BIN: written into", [0, f"write {n}"])[0] += 1
+                if e.write and card and flushes:    # See SD in the text above
+                    d[e.sector*512:(e.sector + e.blocks)*512] = waiting.pop()[1]
                 if e.flags & pc.FUA and flushes:    # This write is down for good at once
                     if len(waiting) != 1:
                         raise ValueError("this test doesn't know such a write behind others that wait")
@@ -889,7 +894,7 @@ def main():
             print(f"     {sum(bool(e.write) for e in entries)} writes, {flushes} flushes" + (f", {fua} writes for good at once" if fua else ""), flush=True)
             for seed in range(a.seed, a.seed + a.seeds):
                 t = time.time()
-                cuts, disks, bad, soft, most = judge(base, log, marks, case, seed)
+                cuts, disks, bad, soft, most = judge(base, log, marks, case, seed, card=bus == "sd")
                 hurt = bad.pop("", [0])[0]
                 say(not bad, f"{cuts} places to cut the power, {disks} disks, {hurt} damaged; at most {most} sectors waited in the disk's memory (seed {seed})")
                 for h, (n, first) in sorted(bad.items(), key=lambda x: -x[1][0])[:12]:
