@@ -560,18 +560,24 @@ I64 TaskEnd()
 U0 TaskKillDying()
 {//Delay freeing to prevent asking for trouble with quick reincarnations.
 //What if the user is doing this: $LK,"DoTreeCheckers",A="FF:::/System/Tests/OSTestSuite.HC,DoTreeCheckers"$.
-  CTaskDying *task,*task1;
+//One at a time, and it is freed without the lock. With it, a timer tick could end another task in here
+//(Ctrl-Alt-X), and TaskEnd waited for the lock with interrupts off: for ever.
+  CTaskDying *task;
   if (Gs->kill_jiffy<cnts.jiffies) {//Avoid doing as many lock operations.
-    while (LBts(&Gs->cpu_flags,CPUf_DYING_TASK_QUE))
-      PAUSE
-    task=Gs->next_dying;
-    while (task!=&Gs->next_dying && task->wake_jiffy<cnts.jiffies) {
-      task1=task->next;
-      QueRem(task);
-      TaskDel(task);
-      task=task1;
-    }
-    LBtr(&Gs->cpu_flags,CPUf_DYING_TASK_QUE);
+    do {
+      PUSHFD
+      CLI
+      while (LBts(&Gs->cpu_flags,CPUf_DYING_TASK_QUE))
+	PAUSE
+      task=Gs->next_dying;
+      if (task!=&Gs->next_dying && task->wake_jiffy<cnts.jiffies)
+	QueRem(task);
+      else
+	task=NULL;
+      LBtr(&Gs->cpu_flags,CPUf_DYING_TASK_QUE);
+      POPFD
+      if (task) TaskDel(task);
+    } while (task);
     Gs->kill_jiffy=cnts.jiffies+DYING_JIFFIES;
   }
 }
