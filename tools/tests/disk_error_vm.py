@@ -103,6 +103,7 @@ U0 DeTask(I64)
     saved=ToBool(FileWrite("C:/Home/DeTest.TXT","one line\n",9));
   } catch
     Fs->catch_except=TRUE;
+  if (Let2BlkDev('C')->flags&0x2000) SmSerial("DISK|unsure|1\n");	//BDF_FLUSH_UNSURE
   SmSerial("DISK|desktop\nDISK|bad reads|%d\nDISK|writable|%d\nDISK|saved|%d\n",bad,wr,saved);
   b=SysLogTxt;	//What the drivers said about it
   for (i=0;b[i];i++) {
@@ -194,6 +195,7 @@ CASES = {
     "read": ("read", 1, True),
     "write-1": ("write", 1, True), "write-20": ("write", 20, True), "write-all": ("write", -1, None),
     "flush-1": ("flush", 1, False), "flush-5": ("flush", 5, False), "flush-all": ("flush", -1, False),
+    "flush-first3": ("flush", 3, True),     # USB only: two at the start, one when it is written, then it works
 }
 BEFORE = {}     # Kind of disk: writes and flushes before CalicOS has the computer
 MACHINE = {"ahci": "q35", "nvme": "q35", "usb": "q35", "ide": "pc"}
@@ -248,7 +250,8 @@ def answers(text):
 def one(image, kind, case, say):
     what, count, writable = CASES[case]
     if kind == "usb" and case in ("flush-1", "flush-all"):
-        writable = True
+        writable = True     # A stick that never confirmed a flush: docs/drivers/DISK-WAITS.md
+    unsure = kind == "usb" and case == "flush-all"
     cr3 = ""
     folder = WORK / f"{kind}-{case}"
     shutil.rmtree(folder, ignore_errors=True)
@@ -262,6 +265,9 @@ def one(image, kind, case, say):
     if what in ("write", "flush"):
         count += BEFORE[kind][what] * (1 if count > 0 else -1)
     cfg.write_text(rules(what, count, sector))
+    if case == "flush-first3":
+        cfg.write_text("".join(f'[set-state]\nevent = "flush_to_disk"\nstate = "{i}"\nnew_state = "{i + 1}"\n\n[inject-error]\nevent = "flush_to_disk"\n'
+                               f'iotype = "flush"\nstate = "{i}"\nerrno = "5"\nonce = "on"\n\n' for i in (1, 2, 3)))
     # The events come from the raw driver, so blkdebug is the one below it
     graph = {"driver": "raw", "node-name": "bad", "file": {"driver": "blkdebug", "config": str(cfg),
              "image": {"driver": "file", "filename": str(raw)}}}
@@ -338,9 +344,11 @@ def one(image, kind, case, say):
           f"{len(events)} reports {events[:2]}")
     if what:
         n = counts.get({"read": "rd", "write": "wr", "flush": "flush"}[what], 0)
-        say(n == 1 if CASES[case][1] > 0 else n > 0, f"{kind} {case}: {n} errors were delivered")
+        say(n == (3 if case == "flush-first3" else 1) if CASES[case][1] > 0 else n > 0, f"{kind} {case}: {n} errors were delivered")
         say(bool(mine and first and first >= mine), f"{kind} {case}: and the first to CalicOS, not to the firmware")
-    judge(text, folder / "end.ppm", f"{kind} {case}", writable, took, say)
+    judge(text, folder / "end.ppm", f"{kind} {case}", writable, took, say, unsure)
+    if case == "flush-first3":
+        say("it doesn't confirm a flush" in text and "it confirms flushes now" in text, f"{kind} {case}: the log says that it didn't confirm, and then did")
     raw.unlink()
 
 
@@ -365,7 +373,7 @@ def behind(im):
     return near(im.getpixel((im.width // 2, im.height - 10)), GREY) and near(im.getpixel((20, im.height * 5 // 8)), TEAL)
 
 
-def judge(text, picture, name, writable, took, say):
+def judge(text, picture, name, writable, took, say, unsure=False):
     got = answers(text)
     said = [x[4:170] for x in text.splitlines() if x.startswith("LOG|") and re.search(r"error|fail|couldn|status|sense|answer", x)]
     print("".join(f"       log: {x}\n" for x in said[:6]), end="")
@@ -380,9 +388,9 @@ def judge(text, picture, name, writable, took, say):
         f"{name}: no desktop, or no answer, after {took:.0f} s: see {picture}")
     if "DISK|END" in text:
         closed = not got.get("writable")
-        say(window == closed, f"{name}: {'a window says that the disk is closed' if closed else 'no window speaks of a closed disk'}")
-        if "doesn't take the flush" in text:
-            print(f"     {name}: the stick counts as one that knows no flush (docs/drivers/DISK-WAITS.md)")
+        say(bool(got.get("unsure")) == unsure, f"{name}: the disk {'counts' if unsure else 'does not count'} as one that can't confirm a flush")
+        say(window == (closed or unsure), f"{name}: " + ("a window says that the disk is closed" if closed else
+            "a window says that the disk doesn't confirm" if unsure else "no window speaks of the disk"))
         say(got.get("settings asked") == 1, f"{name}: the desktop was asked to save two settings, and went on")
         say(got.get("settings saved") == int(not closed), f"{name}: they are {'not ' if closed else ''}on the disk")
         say(got.get("bad reads") == 0, f"{name}: files can be read ({got.get('bad reads')} of 20 reads failed)")
@@ -481,7 +489,7 @@ def main():
         print("all passed" if all(lines) else f"{lines.count(False)} failed")
         return not all(lines)
     for kind in args[1:] or ["ahci", "nvme", "ide", "usb"]:
-        for case in ["none"] + [c for c in only or CASES if c != "none"]:
+        for case in ["none"] + [c for c in only or CASES if c != "none" and (c != "flush-first3" or kind == "usb")]:
             before = lines.count(False)
             try:
                 one(image, kind, case, say)

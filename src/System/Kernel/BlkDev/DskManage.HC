@@ -40,7 +40,7 @@ public Bool DiskRead(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt=1)
         break;
       case BDT_ATAPI:
         if (bd->blk_size==DVD_BLK_SIZE && cnt==1 &&
-              ATAPIReadBlks2(bd,tS+8,dvd,blk/4,1,TRUE)) {
+              ATAPIReadBlks2(bd,DskNow+8,dvd,blk/4,1,TRUE)) {
           MemCpy(buf,dvd+(blk%4)*512,512);
           ok=TRUE;
         }
@@ -203,8 +203,8 @@ Bool DiskSync2(CBlkDev *bd,Bool eject)
       if (eject) {
         OutU8(bd->base0+ATAR0_SEL,0xE0|bd->unit<<4);
         ATACmd(bd,ATA_PACKET);
-        return ATAPIWritePktWord(bd,tS+10,0x1B00,0,0x200,0,0,0) &&
-              ATAWaitNotBUSY(bd,tS+10) && !(InU8(bd->base0+ATAR0_STAT)&ATAS_ERR);
+        return ATAPIWritePktWord(bd,DskNow+10,0x1B00,0,0x200,0,0,0) &&
+              ATAWaitNotBUSY(bd,DskNow+10) && !(InU8(bd->base0+ATAR0_STAT)&ATAS_ERR);
       }
       break;
   }

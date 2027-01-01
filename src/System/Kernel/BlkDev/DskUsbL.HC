@@ -120,8 +120,8 @@ Bool LGone(CUsbDev *d,F64 *_cut)
 //its hub tells of a change it has a quarter of a second left: it may end without an error.
   if (!LHere(d)) return TRUE;
   if (LHubSays(d)) {
-    if (!*_cut) *_cut=tS+0.25;
-    else if (tS>*_cut) return TRUE;
+    if (!*_cut) *_cut=DskNow+0.25;
+    else if (DskNow>*_cut) return TRUE;
   }
   return FALSE;
 }

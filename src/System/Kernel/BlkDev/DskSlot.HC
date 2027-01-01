@@ -122,14 +122,21 @@ Bool SlotVerdict(Bool good)
   return SlotDo(SR_FAIL);
 }
 
+Bool slot_unsure=FALSE;	//SlotFlush has said it
+
 Bool SlotFlush()
-{//Everything written so far is on the disk itself.
+{//Everything written so far is on the disk itself. Or the disk is a stick that can't confirm it: that is TRUE too,
+//or nothing could be updated on it. bd->flags&BDF_FLUSH_UNSURE tells the two apart, and the log says it once.
   CDrv *dv=SlotDrv;
   Bool res=FALSE,unlock=FALSE;
   if (!dv) return FALSE;
   try {
     unlock=BlkDevLock(dv->bd);
     res=DiskSync(dv->bd,FALSE);
+    if (res && dv->bd->flags&BDF_FLUSH_UNSURE && !slot_unsure) {
+      slot_unsure=TRUE;
+      LogPut(LP_FILES,LL_WARNING,"Drive %C doesn't confirm a flush: nobody knows whether an update's files are on it for good",Drv2Let(dv));
+    }
   } catch {
     Fs->catch_except=TRUE;
     res=FALSE;

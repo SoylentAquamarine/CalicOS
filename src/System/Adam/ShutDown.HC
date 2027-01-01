@@ -1172,7 +1172,10 @@ U0 SdDisks(Bool sync_only)
 	else SdSkip(st,d->state==3);
       } else {
 	n++;
-	if (!sync_only && StrLen(sd_done)<sizeof(sd_done)-8) CatPrint(sd_done," %C",bd->first_drv_let);
+	if (!sync_only && StrLen(sd_done)<sizeof(sd_done)-32) {
+	  CatPrint(sd_done," %C",bd->first_drv_let);
+	  if (bd->flags&BDF_FLUSH_UNSURE) CatPrint(sd_done," (it doesn't confirm)");	//Kernel/BlkDev/DskUsb.HC, UsbFlush
+	}
       }
     }
   }
