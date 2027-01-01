@@ -67,6 +67,17 @@ A short press sets a bit in one of those registers. The task "Power" reads and c
 - Not in safe mode, and not while the setting is "do nothing": then ACPI is left alone until something is switched off. That is the way to keep CalicOS from the power hardware of a computer that doesn't take it well
 - A computer whose button isn't of the simple kind (the tables say so) isn't watched. Control Panel > Power says which it is
 
+## To check on the HP and the MacBook
+
+Nothing of this was tried on them. In this order, with the watchdog armed on the HP first:
+
+1. `PowerRep;` over SSH. It only reads. Expected: "ACPI: PM1 port ..., off 1, button 1". "off 0" means the tables weren't understood: then power off ends at the "safe to turn off" screen, and the button isn't watched
+2. The second line of `PowerRep`: "ACPI mode" and "button watched". Both started by UEFI, the firmware has most likely handed ACPI over already (mode 1), and nothing had to be asked. If the mode is 0, CalicOS asked the firmware at the start, which is the step with the most risk on old hardware. A computer that takes it badly (fans, keys, a hang three seconds after the desktop): set the power button to "do nothing" or start in safe mode, and report it
+3. Start > Shut Down > Restart: the box, then the restart, and `System.log` has "Clean stop"
+4. Start > Shut Down > Shut down: the computer should go off. On the MacBook (NVIDIA MCP79) the register write is the usual one and is expected to work; on the HP too. If it stays on, the screen says so after two seconds and nothing is lost
+5. A short press of the power button: the box. On the MacBook the button may go through its own controller and not set the usual bit: then nothing happens on a short press, which is as before
+6. The updater and `tools/hw_test.py` restart through the same path with no wait. In QEMU SSH was back in the usual time
+
 ## The settings
 
 Control Panel > Power, in `::/etc/Settings.TXT`:
