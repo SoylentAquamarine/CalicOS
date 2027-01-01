@@ -58,6 +58,7 @@ class CSshC:CSsh
   I64	keys_n,rule_t;
   I64	esc,shown,u_left,u_val,line_n;	//SSHC_SHOW
   U8	*show;
+  U8	sig[40];		//The signal that ended the program there
   U8	*file,head[32];		//SSHC_FILE: first a line with the size, then exactly that much
   I64	file_n,file_size,head_n;
 };
@@ -1298,7 +1299,7 @@ U0 SshcData(CSshC *s,CSshR *r,Bool err)
 U0 SshcRequest(CSshC *s,CSshR *r)
 {//The other side tells how the program ended. It can't ask for anything else.
   I64 n,m,want;
-  U8 *type=RdStr(r,&n),*d,st[40];
+  U8 *type=RdStr(r,&n),*d;
   want=RdByte(r);
   if (r->bad) {
     SshcBad(s,"a request that is damaged");
@@ -1309,9 +1310,9 @@ U0 SshcRequest(CSshC *s,CSshR *r)
     if (r->bad) SshcBad(s,"a request that is damaged");
   } else if (n==11 && !MemCmp(type,"exit-signal",11)) {
     d=RdStr(r,&m);
-    SshcClean(st,d,m,40);
+    SshcClean(s->sig,d,m,40);
     s->exit=255;
-    if (s->mode!=SSHC_SCREEN) "\n(ended by the signal %s)\n",st;
+    if (s->mode!=SSHC_SCREEN) "\n(ended by the signal %s)\n",s->sig;
   }
   if (want && !s->done) SshcChanMsg(s,SSH_CH_NO);
 }
@@ -1428,7 +1429,8 @@ public I64 SshRun(U8 *address,U8 *command)
 
 U8 *SshcQuote(U8 *path)
 {//A path for the shell there, in quotes, so that no letter in it means anything. NULL: not a path.
-//Paths that don't start with / begin in the person's own folder.
+//Paths that don't start with / begin in the person's own folder. They get a ./, so that none looks
+//like an option.
   U8 *res,*d;
   I64 n=StrLen(path);
   if (!StrNCmp(path,"~/",2)) {
@@ -1436,8 +1438,12 @@ U8 *SshcQuote(U8 *path)
     n-=2;
   }
   if (!(1<=n<=1000)) return NULL;
-  d=res=CAlloc((4*n)+3);
+  d=res=CAlloc((4*n)+5);
   *d++='\'';
+  if (*path!='/') {
+    *d++='.';
+    *d++='/';
+  }
   while (*path) {
     if (*path<CH_SPACE || *path>126) {
       Free(res);
@@ -1505,19 +1511,26 @@ public Bool SshGet(U8 *address,U8 *there,U8 *here)
   return ok;
 }
 
+//What the shell there does for SshPut. The new file gets a name of its own beside the old one (mktemp),
+//with the old one's permissions (cp -p; =rw: the usual ones). Only when it is whole it takes the old
+//one's place, in one step (mv): there is no moment without a whole file. A link is followed first.
+//However it ends, the file with the odd name goes (trap). %s: the name in quotes. %d: the size.
+U8 *sshc_put="d=%s; if [ -L \"$$d\" ]; then d=$$(readlink -f \"$$d\") || exit 1; fi; "
+"if [ -e \"$$d\" ] && { [ ! -f \"$$d\" ] || [ ! -w \"$$d\" ]; }; then "
+"echo \"This can't be replaced: $$d\" >&2; exit 1; fi; "
+"p=$$(mktemp \"$$d.calicos-XXXXXX\") || exit 1; trap 'rm -f \"$$p\"' EXIT; trap 'exit 1' HUP INT TERM; "
+"if [ -e \"$$d\" ]; then cp -p \"$$d\" \"$$p\"; else chmod =rw \"$$p\"; fi || exit 1; "
+"cat >\"$$p\" && [ $$(wc -c <\"$$p\") -eq %d ] && mv -f \"$$p\" \"$$d\" && trap - EXIT";
+
 public Bool SshPut(U8 *address,U8 *here,U8 *there)
 {//Copy the file "here" to the file "there" on another computer. Up to 16 MB. An older one there
 //is replaced, but only when all of the new one has arrived. TRUE: it is there, whole.
   CSshC noreg *s;
-  U8 noreg *q,noreg *part,noreg *buf=NULL,*cmd,name[256];
+  U8 noreg *q=SshcQuote(there),noreg *buf=NULL,*cmd,name[256];
   I64 noreg size=0;
-  Bool noreg ok=FALSE;
+  Bool noreg ok=FALSE,noreg sent=FALSE;
   SshcClean(name,here,StrLen(here),256);
-  cmd=MStrPrint("%s.calicos-part",there);
-  part=SshcQuote(cmd);
-  Free(cmd);
-  q=SshcQuote(there);
-  if (!q || !part)
+  if (!q)
     "The name of a file is missing, or has letters that don't work over SSH.\n";
   else if (!FileFind(here,,FUF_JUST_FILES) || !(buf=FileRead(here,&size)))
     "There is no file %s.\n",name;
@@ -1526,25 +1539,31 @@ public Bool SshPut(U8 *address,U8 *here,U8 *there)
   else if (s=SshcNew(address)) {
     try {
       if (SshcOpen(s) && SshcChanOpen(s)) {
-	cmd=MStrPrint("cat >%s && [ $$(wc -c <%s) -eq %d ] && cat <%s >%s && rm -- %s || { rm -f -- %s; exit 1; }",
-	      part,part,size,part,q,part,part);
+	cmd=MStrPrint(sshc_put,q,size);
 	ok=SshcAskFor(s,"exec",cmd);
 	Free(cmd);
 	if (ok) ok=SshcSend(s,buf,size);
+	sent=ok;
 	if (ok && !s->ch_shut) SshcChanMsg(s,SSH_CH_EOF);
 	if (ok) SshcToEnd(s);
 	ok=!*s->why && !s->exit;
 	if (ok) "%s copied, %d bytes\n",name,size;
-	else SshcFail(s,"The file didn't arrive whole. The one there was not changed.");
+	else {
+	  if (!*s->why && s->exit>0 && !*s->sig) sent=FALSE;	//It says itself that it didn't work
+	  SshcFail(s,"The file wasn't copied.");
+	}
       }
     } catch {
       SshcCaught(s);
       ok=FALSE;
     }
     SshcEnd(s);
+    if (!ok) {
+      if (sent) "The end got lost: the file there is either the old one or the new one, but whole.\n";
+      else "If there was a file of that name there, it was not changed.\n";
+    }
   }
   Free(q);
-  Free(part);
   Free(buf);
   return ok;
 }
