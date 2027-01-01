@@ -128,6 +128,7 @@ class Stick:
         self.stage = 'cbw'
 
     def attach(self):
+        self.ready = self.clock() + self.slow
         self.reset()
         self.online = True
         self.reconnect = None
@@ -251,6 +252,8 @@ class Stick:
              'no-desc': (5, 0x20, 0), 'busy-desc': (2, 4, 0), 'error-desc': (3, 0x11, 0), 'short': (5, 0x20, 0),
              'hang': 'hang', 'dead': 'dead'}
     flush = 'yes'
+    slow = 0  # Seconds after it is plugged in until it is ready, as a disk that has to start turning
+    ready = 0
     flushes = 0
     silent = False
 
@@ -273,6 +276,8 @@ class Stick:
         self.stage = 'data' if self.length else 'csw'
         if n < (10 if op in (37, 40, 42, 53) else 6):
             self.fail(0x24)
+        elif op in (0, 37, 40, 42) and self.clock() < self.ready:
+            self.fail(4, 2)
         elif op == 18:
             self.data = (bytes([0, 128, 4, 2, 31, 0, 0, 0]) +
                          b'CalicOS Fault Stick     0001')[:cdb[4]]
@@ -436,6 +441,7 @@ def main():
     parser.add_argument('image')
     parser.add_argument('--speed', choices=['full', 'high'], default='high')
     parser.add_argument('--fault', action='append', type=Fault.parse, default=[], help=', '.join(FAULTS))
+    parser.add_argument('--slow', type=float, default=0, help='seconds until it is ready')
     parser.add_argument('--flush', choices=Stick.FLUSH, default='yes')
     parser.add_argument('--log')
     parser.add_argument('--dump')
@@ -456,6 +462,7 @@ def main():
         log = open(args.log, 'a') if args.log else None
         stick = Stick(image, sock.sendall, args.speed, args.fault, log, args.replug_after)
         stick.flush = args.flush
+        stick.slow = args.slow
         try:
             while not stopping:
                 if select.select([sock], [], [], 0.05)[0]:
