@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """The start disk fails once, or for good. Does CalicOS still start? python3 -B tools/tests/disk_error_vm.py IMAGE [ahci] [nvme] [ide] [usb]
+CASES="flush-2 write-7": only these, any number will do
 
 QEMU gives errors back for the disk CalicOS starts from: for one command, early or later, or for all of them.
   read:  the first read of one file the start needs. A second try works, so nobody should notice
@@ -448,6 +449,9 @@ def main():
         sys.exit(__doc__)
     image = Path(args[0]).resolve()
     only = os.environ.get("CASES", "").split()
+    for case in only:   # Also write-7 or flush-3
+        if case not in CASES and re.fullmatch(r"(write|flush)-\d+", case):
+            CASES[case] = (case[:5], int(case[6:]), case[0] == "w")
     lines = []
 
     def say(ok, text):
