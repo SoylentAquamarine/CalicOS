@@ -45,7 +45,7 @@ class CUsbLHc
   U32 *frames,*async,*periodic,*hcca,*ctl_ed,*bulk_ed,*intr_ed;
   U32 *e_stop;	//EHCI: where a short packet ends the queue, see EBulk
   I64 plug;	//UsbHotPlug: a bit for each root port that waits to be attached
-  I64 bad;	//How often it didn't answer. After three times it is left alone
+  I64 bad;	//How often in a row it didn't answer, see UsbAnswered
   U8 addr_port[128];	//Whose each USB address is: root port+1, 0 free
 };
 
@@ -1896,6 +1896,7 @@ I64 UsbMount2()
 //port when its device is pulled, and only a reset enables it again.
 
 Bool usb_hot_again=FALSE;	//Something was attached: look again soon
+I64 usb_round=0;	//Counts the calls of UsbHotPlug
 
 Bool UsbUnder(CUsbDev *d,CXhci *h,CUsbLHc *lh,I64 port,CUsbDev *u,I64 up)
 {//Does d hang on port up of hub u, or behind it? u NULL: on root port "port" of h or lh.
@@ -2121,49 +2122,69 @@ U0 UsbHubLook(CUsbDev *u)
   else UsbIntrQue(u);
 }
 
+Bool UsbAsk(I64 bad)
+{//Look at a controller's ports now? One that was silent three times in a row is asked every 8 s only.
+  return bad<3 || !(usb_round&15);
+}
+
+U0 UsbAnswered(I64 *_bad,Bool any,U8 *what,I64 num)
+{//any: at least one of its ports could be read
+  if (any) {
+    if (*_bad>=3) UsbLog("%s %d: it answers again\n",what,num);
+    *_bad=0;
+  } else {
+    *_bad=*_bad+1;
+    if (*_bad==3) UsbLog("%s %d: it doesn't answer. From now on it is asked every 8 s\n",what,num);
+  }
+}
+
 U0 UsbLook()
-{//Step 1. Nothing here waits, except for a hub that has something to tell.
+{//Step 1. Nothing here waits, except for a hub that has something to tell. A port that can't be read (all
+//ones) is passed over this time.
   I64 i,p,v,off;
+  Bool any;
   CXhci *h;
   CUsbLHc *lh;
   for (i=0;i<usb_hc_cnt && usb_watch&USBW_XHCI;i++) {
     h=&usb_hc[i];
-    for (p=0;p<h->ports && p<64 && h->bad<3;p++) {	//64 bits in plug
-      off=0x400+p*0x10;
-      v=XRd(h->op,off);
-      if (v==0xFFFFFFFF) {
-	if (++h->bad==3) UsbLog("xHCI: it doesn't answer, its ports are left alone\n");
-	break;
+    if (UsbAsk(h->bad)) {
+      any=FALSE;
+      for (p=0;p<h->ports && p<64;p++) {	//64 bits in plug
+	off=0x400+p*0x10;
+	v=XRd(h->op,off);
+	if (v!=0xFFFFFFFF) {
+	  any=TRUE;
+	  if (v&1<<17) {//Also when it is back already: a quick swap is one change
+	    XWr(h->op,off,(v&0x0E00C3E0)|1<<17); //Clear the change, keep the rest
+	    if (UsbMark(h,NULL,p,NULL,0)) UsbLog("USB port %d: unplugged\n",p+1);
+	    if (v&1) h->plug|=1<<p;
+	    else h->plug&=~(1<<p);
+	  }
+	}
       }
-      if (v&1<<17) {//Also when it is back already: a quick swap is one change
-	XWr(h->op,off,(v&0x0E00C3E0)|1<<17); //Clear the change, keep the rest
-	if (UsbMark(h,NULL,p,NULL,0)) UsbLog("USB port %d: unplugged\n",p+1);
-	if (v&1) h->plug|=1<<p;
-	else h->plug&=~(1<<p);
-      }
-      h->bad=0;
+      UsbAnswered(&h->bad,any,"xHCI",i+1);
     }
   }
   for (i=0;i<usb_lhc_cnt;i++) {
     lh=&usb_lhc[i];
-    if (usb_watch&(1<<lh->type))
-      for (p=0;p<lh->ports && lh->bad<3;p++) {
+    if (usb_watch&(1<<lh->type) && UsbAsk(lh->bad)) {
+      any=FALSE;
+      for (p=0;p<lh->ports;p++) {
 	v=LPortRd(lh,p);
-	if (v<0) {
-	  if (++lh->bad==3)
-	    UsbLog("USB controller %d: it doesn't answer, its ports are left alone\n",i+1);
-	  break;
-	}
-	lh->bad=0;
-	if (v&LP_CHANGED) LPortSeen(lh,p);
-	if (!(v&LP_LENT) && (!(v&LP_ON) || (v&LP_CHANGED && !(v&LP_WORKS)))) {
-	  if (UsbMark(NULL,lh,p,NULL,0))
-	    UsbLog("USB controller %d port %d: unplugged\n",i+1,p+1);
-	  LAddrsFree(lh,p);	//Also those of devices we couldn't use
-	  if (v&LP_ON) lh->plug|=1<<p;
-	  else lh->plug&=~(1<<p);
+	if (v>=0) {
+	  any=TRUE;
+	  if (v&LP_CHANGED) LPortSeen(lh,p);
+	  if (!(v&LP_LENT) && (!(v&LP_ON) || (v&LP_CHANGED && !(v&LP_WORKS)))) {
+	    if (UsbMark(NULL,lh,p,NULL,0))
+	      UsbLog("USB controller %d port %d: unplugged\n",i+1,p+1);
+	    LAddrsFree(lh,p);	//Also those of devices we couldn't use
+	    if (v&LP_ON) lh->plug|=1<<p;
+	    else lh->plug&=~(1<<p);
+	  }
 	}
       }
+      UsbAnswered(&lh->bad,any,"USB controller",i+1);
+    }
   }
   if (usb_watch&USBW_HUBS)
     for (i=0;i<USB_HUB_MAX;i++)
@@ -2257,6 +2278,7 @@ U0 UsbStorTake()
 public U0 UsbHotPlug()
 {//Anything plugged in or pulled out? See the top of this part.
   UsbLock;
+  usb_round++;
   UsbLook;
   if (UsbTakeAway) {
     UsbPlug;
