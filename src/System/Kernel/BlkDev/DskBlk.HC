@@ -79,9 +79,13 @@ Bool BlkRead(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
   return res;
 }
 
+#define BDF_FLUSH_FAILED	0x1000	//Belongs to the other BDF_ in KernelA.HH
+
 U0 DrvFlush(CDrv *dv)
 {//Everything BlkWriteLater wrote is on the disk itself when this returns. It costs nothing if
-//there was nothing. If the disk fails at it, nobody knows what it kept: don't trust the cache.
+//there was nothing. If the disk fails at it, nobody knows what it kept: don't trust the cache. A second
+//try that works would prove nothing: files of other tasks may have lost bytes that it had taken. So
+//from then on the disk can only be read, until it is mounted again or the computer starts again.
   Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
   CBlkDev *bd;
   CDrv *d;
@@ -89,9 +93,11 @@ U0 DrvFlush(CDrv *dv)
   Bool unlock;
   DrvChk(dv);
   bd=dv->bd;
+  if (bd->flags&BDF_FLUSH_FAILED) throw('NvIO');
   if (!(bd->flags&BDF_UNFLUSHED)) return;
   try {
     unlock=DrvLock(dv);
+    if (bd->flags&BDF_FLUSH_FAILED) throw('NvIO');
     if (bd->flags&BDF_UNFLUSHED) {//Another task may have done it while we waited
       switch (bd->type) {
 	case BDT_NVME:
@@ -110,6 +116,10 @@ U0 DrvFlush(CDrv *dv)
     }
     if (unlock) DrvUnlock(dv);
   } catch {
+    if (!(bd->flags&BDF_FLUSH_FAILED) && Fs->except_ch!='Break') {
+      bd->flags|=BDF_FLUSH_FAILED;
+      LogPut(LP_FILES,LL_ERROR,"Drive %C couldn't put down what was written. Nothing more is written to this disk",Drv2Let(dv));
+    }
     for (i=0;i<DRVS_NUM;i++) {
       d=&blkdev.drvs[i];
       if (d->dv_signature==DRV_SIGNATURE_VAL && d->bd==bd) {
@@ -129,7 +139,8 @@ U0 DrvsFlushIdle()
   CBlkDev *bd;
   for (i=0;i<DRVS_NUM;i++) {
     dv=&blkdev.drvs[i];
-    if (dv->dv_signature==DRV_SIGNATURE_VAL && (bd=dv->bd) && bd->flags&BDF_UNFLUSHED && tS>bd->last_time+2 &&
+    if (dv->dv_signature==DRV_SIGNATURE_VAL && (bd=dv->bd) && bd->flags&BDF_UNFLUSHED &&
+	  !(bd->flags&BDF_FLUSH_FAILED) && tS>bd->last_time+2 &&
 	  !Bt(&dv->locked_flags,DVlf_LOCKED)) {
       while (bd->lock_fwding) bd=bd->lock_fwding;
       if (!Bt(&bd->locked_flags,BDlf_LOCKED))
@@ -156,6 +167,7 @@ Bool BlkWrite2(CDrv *dv,U8 *buf,I64 blk,I64 cnt,Bool later)
     BlkDevInit(bd);
     if (bd->flags&BDF_READ_ONLY && !(bd->flags & BDF_READ_ONLY_OVERRIDE))
       throw('BlkDev');
+    if (bd->flags&BDF_FLUSH_FAILED) throw('NvIO');	//See DrvFlush
     if (dv->drv_offset && blk<dv->drv_offset ||
 	  blk+cnt>dv->drv_offset+dv->size)
       throw('Drv');
