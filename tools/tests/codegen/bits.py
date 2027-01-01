@@ -86,7 +86,7 @@ def bits_set():
                 new = fit(t, fun(fit(t, old), 1 << bit))
                 if where == "Reg" and n < 64 and new != fun(fit(t, old), 1 << bit):
                     continue
-                o.fun(f"Set_{t}_{where}_{op}_{bit}_{name(old)[:4]}", *guarded(t, decl, b, at, old, f"{b}{sign}{lit(1 << bit)};"),
+                o.fun(f"Set_{t}_{where}_{op}_{bit}_{name(old)[:4]}", *guarded(t, decl, b, at, fit(t, old), f"{b}{sign}{lit(1 << bit)};"),
                       f"if ({b}!={lit(new)}) return 2;", "return 0;")
     return o.done()
 

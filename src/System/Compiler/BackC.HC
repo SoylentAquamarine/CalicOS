@@ -553,6 +553,13 @@ U0 ICSwap(CIntermediateCode *tmpi,I64 rip2)
   }
 }
 
+Bool ICBitInside(CIntermediateCode *tmpi,I64 bit)
+{//BTS, BTR and BTC on memory take 32 or 64 bits. Is that the variable and nothing behind it?
+  return tmpi->ic_flags&ICF_BY_VAL && tmpi->arg1.type&MDF_REG ||
+	tmpi->arg1_type_pointed_to>=RT_I64 ||
+	tmpi->arg1_type_pointed_to>=RT_I32 && bit<32;
+}
+
 U0 ICAndEqu(CIntermediateCode *tmpi,I64 rip2)
 {
   I64 i,bit;
@@ -560,7 +567,7 @@ U0 ICAndEqu(CIntermediateCode *tmpi,I64 rip2)
 	tmpi->ic_flags&ICF_RES_NOT_USED) {
     i=~tmpi->arg2.disp;
     bit=Bsf(i);
-    if (0<=bit==Bsr(i)) {
+    if (0<=bit==Bsr(i) && ICBitInside(tmpi,bit)) {
       tmpi->arg2.disp=bit;
       tmpi->arg2.reg=0;
       tmpi->arg1.type=tmpi->arg1.type&MDG_MASK+RT_I64;
@@ -581,7 +588,7 @@ U0 ICOrEqu(CIntermediateCode *tmpi,I64 rip2)
 	tmpi->ic_flags&ICF_RES_NOT_USED) {
     i=tmpi->arg2.disp;
     bit=Bsf(i);
-    if (0<=bit==Bsr(i) && i>I8_MAX) {
+    if (0<=bit==Bsr(i) && i>I8_MAX && ICBitInside(tmpi,bit)) {
       tmpi->arg2.disp=bit;
       tmpi->arg2.reg=0;
       tmpi->arg1.type=tmpi->arg1.type&MDG_MASK+RT_I64;
@@ -602,7 +609,7 @@ U0 ICXorEqu(CIntermediateCode *tmpi,I64 rip2)
 	tmpi->ic_flags&ICF_RES_NOT_USED) {
     i=tmpi->arg2.disp;
     bit=Bsf(i);
-    if (0<=bit==Bsr(i)) {
+    if (0<=bit==Bsr(i) && ICBitInside(tmpi,bit)) {
       tmpi->arg2.disp=bit;
       tmpi->arg2.reg=0;
       tmpi->arg1.type=tmpi->arg1.type&MDG_MASK+RT_I64;

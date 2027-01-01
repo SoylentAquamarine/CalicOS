@@ -1,5 +1,12 @@
 # Calico C language and compiler changelog
 
+## Calico C 0.15 (1 Jan 2027): bits, shifts, remainders and F64 results
+
+Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/tests/codegen/bits.py`.
+
+- **`c.a|=0x100`, `c.a&=~0x100` and `c.a^=0x100`** with a small variable in memory changed the bytes behind it. Bits that do
+  fit no longer read and write 4 bytes either, for variables of 8 and 16 bits. That matters for device registers.
+
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 
 - **`a=b=0`, `a=(s.flag+=1)`, `f=b=3`:** when the inner variable is smaller than 64 bits and in memory, the outer one could
