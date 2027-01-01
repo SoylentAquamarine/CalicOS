@@ -50,9 +50,9 @@ U0 R3SongStop(CR3Win *w)
   if (!w->song_task) return;
   if (R3SongRuns(w)) Kill(w->song_task);
   st=MStrPrint(R3_SONG_NAME,w->song_task);	//If it was ended before it could
-  Del(st,FALSE,FALSE,FALSE);
-  Free(st);
   w->song_task=NULL;
+  R3DelSafe(st);
+  Free(st);
 }
 
 U0 R3SongsClean()
@@ -68,7 +68,7 @@ public U0 R3SongRun()
 {//In the song's own task
   U8 *st=MStrPrint(R3_SONG_NAME,Fs);
   I64 res=R3App(st,,,,TRUE);
-  Del(st,FALSE,FALSE,FALSE);	//It couldn't be compiled
+  R3DelSafe(st);	//It couldn't be compiled
   if (res==R3_FAULTED || res==R3_NOT_THERE) Sleep(8000);	//Time to read why
   Free(st);
 }
@@ -79,7 +79,7 @@ I64 R3Song(CR3Proc *p,I64 what,I64 user)
   CR3Picked io;
   U8 *buf,*name,*st;
   CTask *task;
-  Bool ok,front=Fs==sys_focus_task;
+  Bool ok=FALSE,stop=FALSE,front=Fs==sys_focus_task;
   switch (what) {
     case R3G_RUNS: return R3SongRuns(w);
     case R3G_STOP:
@@ -97,15 +97,22 @@ I64 R3Song(CR3Proc *p,I64 what,I64 user)
       }
       name=R3Plain(st,24);
       Free(st);
-      R3SongStop(w);		//One at a time
-      R3DirMk("~/Ring3");
-      R3DirMk(R3_SONG_DIR);
-      R3SongsClean;
-      task=Spawn(&SrvCmdLine,NULL,"Song",,Fs);	//Ends with this task
-      w->song_num=task->task_num;
-      w->song_task=task;
-      st=MStrPrint(R3_SONG_NAME,task);
-      ok=FileWrite(st,buf,io.size)!=0;
+      st=NULL;
+      try {
+	R3SongStop(w);		//One at a time
+	R3DirMk("~/Ring3");
+	R3DirMk(R3_SONG_DIR);
+	R3SongsClean;
+	task=Spawn(&SrvCmdLine,NULL,"Song",,Fs);	//Ends with this task
+	w->song_num=task->task_num;
+	w->song_task=task;
+	st=MStrPrint(R3_SONG_NAME,task);
+	ok=FileWrite(st,buf,io.size)!=0;
+      } catch {	//No room: below its task goes too, it would wait for ever
+	stop=Fs->except_ch=='Break';
+	R3Caught(TRUE);
+	ok=FALSE;
+      }
       Free(st);
       Free(buf);
       if (ok) {
@@ -121,6 +128,7 @@ I64 R3Song(CR3Proc *p,I64 what,I64 user)
       } else
 	R3SongStop(w);
       Free(name);
+      if (stop) throw('Break');
       if (ok) return 1;
       return 0;
   }
