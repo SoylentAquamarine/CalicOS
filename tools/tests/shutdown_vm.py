@@ -1388,14 +1388,17 @@ U0 HolderTest()
 {//What a disk looks like after the task that held it was ended: not "initialized", and it was
 //written to without a flush. The flags are put back before any other task runs.
   CBlkDev *bd=Let2BlkDev('C');
-  I64 old=bd->flags,a,b;
+  I64 old=bd->flags,a,b,c,i=(bd(I64)-blkdev.blkdevs(I64))/sizeof(CBlkDev);
   U8 *st;
   bd->flags=old&~BDF_INITIALIZED|0x800;
   a=SdBdUse(bd);
   bd->flags=old&~(BDF_INITIALIZED|0x1800);
   b=SdBdUse(bd);
+  sd_disk[i].was=TRUE;	//As if a shutdown had been asked for while the disk was in use
+  c=SdBdUse(bd);
+  sd_disk[i].was=FALSE;
   bd->flags=old;
-  st=MStrPrint("unwritten %d nothing %d\n",a,b);
+  st=MStrPrint("unwritten %d nothing %d was in use %d\n",a,b,c);
   FileWrite("::/Home/HOLDER.TXT",st,StrLen(st));
 }
 HolderTest;
@@ -1403,10 +1406,11 @@ HolderTest;
 
 
 def holder(image):
-    """A disk whose holder was ended, with something unwritten, counts for the shutdown; with nothing, not.
+    """A disk whose holder was ended counts for the shutdown if it has something unwritten, or if it was in use
+    when the shutdown was asked for (the shutdown itself ends the holder then); else not.
     Only the choice is tried, with the flags set by hand: no second disk is in this machine."""
     vm, bad = VM(image, "holder", UP + HOLDER), []
-    want = "unwritten 1 nothing 0"
+    want = "unwritten 1 nothing 0 was in use 1"
     vm.start()
     try:
         if not vm.up():

@@ -675,10 +675,26 @@ class CSdDisk
   I64	state;	//0: waits for the disk. 1: writing. 2: done. 3: failed
   Bool	sync_only,
 	held,	//The shutdown's task has its lock (SdLockAll)
-	pad[6];
+	was,	//It was in use when the shutdown was asked for (SdDisksSeen)
+	pad[5];
   I64	t0;	//When its task began, in jiffies
 };
 CSdDisk sd_disk[BLKDEVS_NUM];
+
+U0 SdDisksSeen()
+{//Which disks are in use now, when the shutdown is asked for. A disk loses BDF_INITIALIZED when
+//the task that held it is ended (BlkDevUnlock), and gets it back with its next read or write. The
+//shutdown ends such tasks itself, and then must not take the disk for one that was never used.
+  I64 i;
+  CBlkDev *bd;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    bd=&blkdev.blkdevs[i];
+    sd_disk[i].was=FALSE;
+    if (bd->bd_signature==BD_SIGNATURE_VAL) {
+      if (bd->flags&BDF_INITIALIZED) sd_disk[i].was=TRUE;
+    }
+  }
+}
 
 Bool SdBdUse(CBlkDev *bd)
 {//A disk that can hold something unwritten
@@ -688,8 +704,12 @@ Bool SdBdUse(CBlkDev *bd)
   if (bd->bd_signature!=BD_SIGNATURE_VAL) return FALSE;
   if (bd->flags&(BDF_READ_ONLY|BDF_EJECTED)) return FALSE;
   if (!(bd->flags&BDF_INITIALIZED)) {
-    //A disk loses that flag when the task that held it is ended. It may still have something
-    //unwritten, or a table block that is held back
+    //It isn't in use now. It counts all the same if it was when the shutdown was asked for, or if
+    //something of an earlier user is left: unwritten blocks, or a table block that is held back
+    i=(bd(I64)-blkdev.blkdevs(I64))/sizeof(CBlkDev);
+    if (0<=i<BLKDEVS_NUM) {
+      if (sd_disk[i].was) left=TRUE;
+    }
     if (bd->flags&(BDF_UNFLUSHED|BDF_FLUSH_FAILED)) left=TRUE;
     for (i=0;i<DRVS_NUM;i++) {
       dv=&blkdev.drvs[i];
@@ -1254,6 +1274,7 @@ U0 SdTask(I64)
   sd_task_num=Fs->task_num;
   sd_task=Fs;
   try {
+    SdDisksSeen;
     LogPut(LP_START,LL_NOTE,"%s asked for by %s, wait %d s",SdWord,sd_who,sd_secs);
     sd_blocked=FALSE;
     sd_bl_n=sd_block_n=sd_block_more=0;
