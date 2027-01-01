@@ -10,6 +10,7 @@
 # also when it is ended by its time limit or when this tool gets TERM (it ends the command first).
 # VM_WHO=name says who signs up (default: the name of the folder you are in).
 # VM_PRIO=side (side projects): "run" and "build" start only when no other (core) one waits. Default: core.
+# VM_SHOW=text is listed instead of the command (fleet.py wraps its commands).
 # VM_LIMIT=seconds ends a command that takes longer (default 900; builds and "all" 1800). Waiting doesn't count.
 # Inside "all", run and build start at once. Inside "build", build starts at once.
 # The sheet is kept in ~/.vmslots on each computer. From another computer: ssh HOST tools/vmslot.sh list
@@ -48,11 +49,11 @@ esac
 case ${VM_LIMIT:-${SLOT_LIMIT:-1}} in ''|0*|*[!0-9]*) die "VM_LIMIT: whole seconds, 1 or more";; esac
 case $cmd in
 list|places|run|build|all) ;;
-*) sed -n 2,15p "$0"; exit 2;;
+*) sed -n 2,16p "$0"; exit 2;;
 esac
 CMD=("$@")
 
-sign() { local c="${CMD[*]}"; c=${c//$'\n'/ }; put "$D/sheet/$$" "$who|$1|$(date +%s)|$ME|$cmd${SIDE:+ side}: ${c//|/ }"; }
+sign() { local c="${VM_SHOW:-${CMD[*]}}"; c=${c//$'\n'/ }; put "$D/sheet/$$" "$who|$1|$(date +%s)|$ME|$cmd${SIDE:+ side}: ${c//|/ }"; }
 trap 'rm -f "$D/sheet/$$" "$D/sheet/$$.tmp.$$" "$T"' EXIT
 trap 'if [ -n "$CH" ]; then kill -TERM "$CH" 2>/dev/null; wait "$CH" 2>/dev/null; fi; exit 143' TERM INT HUP
 

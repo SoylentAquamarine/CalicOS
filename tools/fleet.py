@@ -192,6 +192,7 @@ def job(spec):
     folder = Path(spec["dir"])
     env = dict(os.environ, VM_WHO=spec["who"], VM_PRIO=spec["prio"], PYTHONUNBUFFERED="1")
     env.pop("VMSLOT_HELD", None)
+    env["VM_SHOW"] = shlex.join(spec["argv"])
     if spec.get("limit"):
         env["VM_LIMIT"] = spec["limit"]
     if spec.get("sheet"):
@@ -242,6 +243,7 @@ def execute(token, mem, argv):
         print(f"{mark} short {meminfo('MemAvailable')} MB of memory, {free} MB of disk free", file=sys.stderr, flush=True)
         sys.exit(NOROOM)
     print(f"{mark} started", file=sys.stderr, flush=True)
+    os.environ.pop("VM_SHOW", None)
     os.execvp(argv[0], argv)
 
 
