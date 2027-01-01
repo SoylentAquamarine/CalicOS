@@ -11,6 +11,7 @@ Not a version yet. Our two computers run **build 8 of 0.1.4** since 31 December 
 - A program that runs behind walls (ring 3) can use up to 4 GB instead of 256 MB. In QEMU, with 1 GB
 - The music player, Calico Music and OldDisks run behind walls (ring 3) too. They see only files that you pick, in a window of the system. Each song runs by itself, without access to files or the network. In QEMU
 - CalicOS logs in to other computers with SSH, in a terminal window, and copies files both ways. In QEMU
+- Shutting down and restarting give you 5 seconds to cancel, name windows with unsaved text, and finish what is being written. A short press of the power button does it too. The choices are in Control Panel > Power. In QEMU
 - `C:/Tools`, a folder for tools that belong to CalicOS but run on other systems. The first one unpacks CalicOS files on Linux
 
 - The help was checked from beginning to end: about 45 pages corrected, and new ones about the desktop, programs and developing
