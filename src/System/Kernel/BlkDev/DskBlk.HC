@@ -156,35 +156,43 @@ U0 DrvsFlushIdle()
 
 I64 DrvsFlushAll(F64 secs=3)
 {//Before the computer stops, when no program writes any more: all that waits goes down on all disks. Waits up to
-//secs for disks that are in use. Returns how many drives are not safe, 0: all are. Not from an interrupt.
-  I64 i,bad=0;
+//secs for disks that are in use. Returns how many disks are not safe, 0: all are. Not from an interrupt.
+//A drive that is pulled out while this waits for it counts as not safe: it was in use.
+  I64 i,j,id,bad=0;
   F64 end=tS+secs;
+  U8 let;
   CDrv *dv;
-  CBlkDev *bd;
+  CBlkDev *bd,*lk,*lost[DRVS_NUM];
   Bool ok,unlock;
   for (i=0;i<DRVS_NUM;i++) {
     dv=&blkdev.drvs[i];
     if (dv->dv_signature==DRV_SIGNATURE_VAL && (bd=dv->bd) && !(bd->flags&BDF_READ_ONLY) && !DrvReadOnlyFS(dv)) {
-      while (bd->lock_fwding) bd=bd->lock_fwding;
+      id=drv_ids[i];
+      let=Drv2Let(dv);	//Now: it throws when the drive is gone
+      lk=bd;
+      while (lk->lock_fwding) lk=lk->lock_fwding;
       while (tS<end && (Bt(&dv->locked_flags,DVlf_LOCKED) && dv->owning_task!=Fs ||
-	    Bt(&bd->locked_flags,BDlf_LOCKED) && bd->owning_task!=Fs))
+	    Bt(&lk->locked_flags,BDlf_LOCKED) && lk->owning_task!=Fs))
 	Sleep(10);
       ok=FALSE;
       if (!(Bt(&dv->locked_flags,DVlf_LOCKED) && dv->owning_task!=Fs ||
-	    Bt(&bd->locked_flags,BDlf_LOCKED) && bd->owning_task!=Fs)) {
+	    Bt(&lk->locked_flags,BDlf_LOCKED) && lk->owning_task!=Fs)) {
 	unlock=FALSE;
 	try {
 	  unlock=DrvLock(dv);
-	  DrvFATBlkClean(dv);
-	  DrvFlush(dv);
-	  ok=TRUE;
+	  if (drv_ids[i]==id) {//Not another stick by now
+	    DrvFATBlkClean(dv);
+	    DrvFlush(dv);
+	    ok=TRUE;
+	  }
 	} catch
 	  Fs->catch_except=TRUE;
 	if (unlock) DrvUnlock(dv);
       }
       if (!ok) {
-	bad++;
-	LogPut(LP_FILES,LL_ERROR,"Drive %C: not everything that was written is safe on the disk",Drv2Let(dv));
+	for (j=0;j<bad && lost[j]!=bd;j++);
+	if (j==bad) lost[bad++]=bd;	//Once for each disk, not for each of its drives
+	LogPut(LP_FILES,LL_ERROR,"Drive %C: not everything that was written is safe on the disk",let);
       }
     }
   }
