@@ -389,19 +389,30 @@ class Tests:
                   'upd.busy=FALSE;SshcEnd(uc);')
         self.say(o == "0", "no rule while an update has one", o)
         self.clean("after that")
-        # signs of life, while nobody types
-        self.sshd_again("ClientAliveInterval 3\nClientAliveCountMax 1000")
+        # while nobody types: only messages that the client deals with by itself
+        self.sshd_again("RekeyLimit default 10\nLogLevel DEBUG1")
         g.order(f'"code %d\\n",Ssh("{self.me}");')
         self.until("$", 20)
         time.sleep(45)
         self.typed("echo still_$((1+1))")
         s = self.until("still_2", 5)
-        self.say("still_2" in s, "a quiet terminal stays, when the other side asks for signs of life", s[:300])
+        self.say("still_2" in s, "a quiet terminal stays when the server wants new keys", s[:300])
         if "still_2" in s:
             self.typed("exit")
         o = g.answer(0, 60)
         self.say("code 0" in o, "and ends well", o)
         self.sshd_again()
+        b.fault = "good"
+        self.press("y")
+        self.run(self.them, "test")
+        b.fault, b.play = "play", lambda p: (p.send(b"\x50" + bad.st(b"keepalive@test") + b"\1"), time.sleep(40),
+                                             p.data(b"awake"), time.sleep(3), p.end())
+        g.order(f'"code %d\\n",Ssh("{self.them}");')
+        s = self.until("awake", 60)
+        o = g.answer(0, 60)
+        self.say("awake" in s and "code 0" in o, "and when it asks for a sign of life and then says nothing for 40 s", o + s[:300])
+        b.fault, b.play = "good", None
+        self.forget()
 
     # ---- the screen, compared with tmux
 
