@@ -670,10 +670,12 @@ U0 R3Init()
 //Not in safe mode: there interrupts go straight to their handlers and R3Spawn returns NULL.
   I64 *kcr3=R3GetCr3&~0xFFF;
   r3_tbuf=CAlloc(R3_TCPUS*1024*sizeof(CTask *),adam_task);
+  MemMapSay;	//Here because the start log is open by now
   if (sys_boot_blk==3)
     return;
   if (kcr3[1] || kcr3[511]) {
-    "Ring 3: the kernel uses top-level entry 1 or 511\n";
+    "Ring 3: no programs on this computer. Memory ends at %X and the kernel maps up to %X,\n",mem_physical_space,mem_mapped_space;
+    "but programs need the addresses from 8000000000 (512 GB) on. Memory may end at 492 GB at most\n";
     return;
   }
   r3_cpus=CAlloc(MP_PROCESSORS_NUM*sizeof(CR3Cpu),adam_task);
