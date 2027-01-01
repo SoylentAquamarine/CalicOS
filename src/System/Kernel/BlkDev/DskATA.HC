@@ -601,7 +601,7 @@ Bool ATAWBlks(CDrv *dv,U8 *buf, I64 blk, I64 cnt,Bool flush=TRUE)
 {
   I64 n,spc;
   CBlkDev *bd=dv->bd;
-  Bool unlock;
+  Bool unlock,res=TRUE;
   spc=bd->blk_size>>BLK_SIZE_BITS;
   if (bd->type==BDT_ATAPI) {
     unlock=BlkDevLock(bd);
@@ -621,10 +621,10 @@ Bool ATAWBlks(CDrv *dv,U8 *buf, I64 blk, I64 cnt,Bool flush=TRUE)
     blkdev.write_cnt+=n;
   }
   if (bd->type==BDT_ATAPI) {
-    ATAPISync(bd);
+    res=ATAPISync(bd);
 //    ATAPIStartStop(bd,0,FALSE);
     if (unlock) BlkDevUnlock(bd);
   } else if (flush)
     ATAFlush(bd);
-  return TRUE;
+  return res;
 }
