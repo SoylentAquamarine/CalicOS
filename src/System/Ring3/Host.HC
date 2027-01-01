@@ -953,7 +953,7 @@ Bool R3HelpLine(U8 *line)
 I64 R3Line(CR3Proc *p)
 {//The next line of a command line that compiles. Where it starts, 0 at the end
   CR3Win *w=p->win;
-  U8 *line,*st,*out=MStrPrint("~/R3_%X_L",Fs),*bin=MStrPrint("%s.BIN.Z",out),*dir,*pmt;
+  U8 *line,*st,*out=MStrPrint(R3_TMP_NAME "_L",Fs),*bin=MStrPrint("%s.BIN.Z",out),*dir,*pmt;
   I64 res=0,i;
   Bool end=FALSE;
   do {
@@ -1270,7 +1270,7 @@ fp_r3_sys=&R3HostSys;
 public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE)
 {//Compile a Calico C program and run it in ring 3, in this window. Its result, or R3_FAULTED. shell: see R3Shell
 //open: a file or folder for it to open, see R3Open. song: it gets nothing but its window, see Song.HC
-  U8 *out=MStrPrint("~/R3_%X",Fs),*bin=MStrPrint("%s.BIN.Z",out);
+  U8 *out=MStrPrint(R3_TMP_NAME,Fs),*bin=MStrPrint("%s.BIN.Z",out);
   CR3Proc *p=NULL;
   CR3Win *w;
   U0 (*old_draw)(CTask *task,CDC *dc);

@@ -24,16 +24,17 @@ Bool R3PartsWanted(U8 *src)
   return res;
 }
 
+#define R3_TMP_DIR	"~/Ring3/Tmp"	//Only what compiling makes is in here, so nothing of the person's can be deleted
+#define R3_TMP_NAME	"~/Ring3/Tmp/%X"	//The task's address
+
 U0 R3TmpClean()
-{//What compiling left in C:/Home when its task was ended in the middle of it: R3_ and the task's address
-  CDirEntry *list=FilesFind("~/R3_*"),*d;
-  U8 *end;
-  I64 num;
+{//What was left when a task was ended while it compiled. Before compiling: the folder is there then
+  CDirEntry *list,*d;
+  R3DirMk("~/Ring3");
+  R3DirMk(R3_TMP_DIR);
+  list=FilesFind(R3_TMP_DIR "/*");
   for (d=list;d;d=d->next)
-    if (!(d->attr&RS_ATTR_DIR) && !StrNCmp(d->name,"R3_",3)) {
-      num=Str2I64(d->name+3,16,&end);
-      if (end>d->name+3 && (*end=='.' || *end=='_') && !TaskValidate(num)) Del(d->full_name,FALSE,FALSE,FALSE);
-    }
+    if (!(d->attr&RS_ATTR_DIR) && !TaskValidate(Str2I64(d->name,16))) Del(d->full_name,FALSE,FALSE,FALSE);
   DirTreeDel(list);
 }
 
@@ -227,7 +228,7 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
       Free(de.full_name);
       if (de.attr&RS_ATTR_DIR || de.size>R3_PART_SIZE) "$$RED$$%Q can't be used.$$FG$$\n",file;
       else {
-	out=MStrPrint("~/R3_%X_P",Fs);
+	out=MStrPrint(R3_TMP_NAME "_P",Fs);
 	bin=MStrPrint("%s.BIN.Z",out);
 	line=MStrPrint("#include \"%s\"",file);
 	Fs->cmp_keep=p->kstk;	//See CmpDeep
