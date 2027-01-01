@@ -8,7 +8,8 @@
     fleet report [HOURS]        how busy each computer was and what tests waited for
 
 "run" waits for a place on any computer, runs TEST there with IMAGE as its first argument, and gives back its
-output and exit code. IMAGE and TEST are relative to WORKTREE. Results a test leaves in build/NAME come back.
+output and exit code. IMAGE and TEST are relative to WORKTREE. What a failed test left in build/NAME on another
+computer comes back as build/NAME.on-COMPUTER.
 Exit 75: no computer could run it. No server: each "run" looks for itself. Every computer keeps its own
 vmslot sheet, so the people on it see who runs. VM_WHO and VM_LIMIT work as with vmslot.
 """
@@ -474,7 +475,8 @@ class Run:
         """Wait until there is a computer to sign up on, and claim it. None: none of them answers."""
         while True:
             states = self.states(links)
-            if states and all((st.get("memtotal") or 0) < self.mem for st in states.values()):
+            if states and all((st.get("memtotal") or 0) < self.mem or min(st["places"], x.host.places) < 1
+                              for x in links if (st := states.get(x.host.name))):
                 say(f"no computer has {self.mem} MB of memory")
                 return None
             with locked(HOME / "lock"):
@@ -632,7 +634,6 @@ class Run:
                 return "gone", "the connection ended"
             return "broken", f"the job ended without a result (exit {p.returncode})"
         code, results = seen["exit"]
-        self.results = results
         if seen["short"]:
             self.drop(link, spec)
             return "short", seen["short"]
@@ -648,24 +649,31 @@ class Run:
         return "done", code
 
     def fetch_results(self, link, spec, results):
-        """build/NAME of a job that had a tree of its own, into the caller's tree."""
+        """build/NAME of a job that had a tree of its own, into the caller's tree. From another computer it is
+        build/NAME.on-COMPUTER: what is in build/NAME here is never moved or written over by it."""
         if "tree" not in spec:
             return
         (self.tree / "build").mkdir(exist_ok=True)
         for name in results:
             if "/" in name or name.startswith("."):
                 continue
-            src, dst = Path(spec["dir"]) / "build" / name, self.tree / "build" / name
+            src = Path(spec["dir"]) / "build" / name
             if not link.host.ssh:
+                dst = self.tree / "build" / name
                 if src.is_dir():
                     shutil.copytree(src, dst, dirs_exist_ok=True, symlinks=True)
                 else:
                     shutil.copy2(src, dst)
                 continue
+            dst = self.tree / "build" / f"{name}.on-{link.host.name}"
+            if dst.is_dir():
+                shutil.rmtree(dst)                   # ours, from an earlier try
             with contextlib.suppress(Gone):
+                is_dir = link.run([*link.ssh(), link.host.ssh, f"test -d {shlex.quote(str(src))}"]).returncode == 0
                 r = link.run(["rsync", "-a", "-e", shlex.join(link.ssh()), "--exclude", "*.raw", "--exclude", "*.qcow2",
                               "--exclude", "*.img", "--exclude", "*.vdi", "--max-size=50m",
-                              f"{link.host.ssh}:{src}", f"{self.tree}/build/"], timeout=600)
+                              f"{link.host.ssh}:{src}" + ("/" if is_dir else ""), f"{dst}" + ("/" if is_dir else "")],
+                             timeout=600)
                 if r.returncode == 0:
                     say(f"results fetched to {dst}")
 
@@ -679,15 +687,6 @@ class Run:
             shutil.rmtree(spec["dir"], ignore_errors=True)
 
     # ---- the whole job ---------------------------------------------------------------------
-
-    def keep(self, names, host):
-        """Before the second try: the first one's results get the computer's name."""
-        for name in names:
-            src, dst = self.tree / "build" / name, self.tree / "build" / f"{name}.on-{host}"
-            if src.exists():
-                if dst.is_dir():
-                    shutil.rmtree(dst)
-                src.replace(dst)
 
     def go(self):
         tried, full, results, repeat = set(), set(), [], False
@@ -738,9 +737,8 @@ class Run:
                     return self.done(results[-1][1], results)
                 continue
             results.append((name, value))
-            if value and link.host.ssh and local.host.name not in tried:
+            if value and link.host.ssh and local.host.name not in tried and local.host.places > 0:
                 say(f"failed on {name} (exit {value}), once more here: its tools may be the reason")
-                self.keep(self.results, name)
                 repeat = True
                 continue
             return self.done(value, results)

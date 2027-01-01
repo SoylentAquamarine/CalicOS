@@ -30,7 +30,7 @@ Use `~/bin/fleet` for single tests, so that no computer stands idle. It waits fo
 
 - `VM_WHO=job fleet run WORKTREE IMAGE TEST [ARGS...]`, for instance `fleet run . build/calicos-1234567.raw tools/tests/doc_vm.py`. The image is put after the test's name. `VM_LIMIT` works as with vmslot.
 - `--prio side` for side projects, `--here` to stay on this computer, `--mem MB` if a test needs more than 1200 MB.
-- One virtual machine for each run (`smoke.py --jobs 1`). Results in `build/NAME` come back when a test failed elsewhere. A failure elsewhere is run once more here; both outputs are shown. Exit 75: nothing could run it.
+- One virtual machine for each run (`smoke.py --jobs 1`). When a test fails elsewhere, what it left in `build/NAME` comes back as `build/NAME.on-COMPUTER`. A failure elsewhere is run once more here; both outputs are shown. Exit 75: nothing could run it.
 - `fleet list` shows every computer. `fleet off linuxbox` and `fleet on linuxbox` take one out and put it back. The computers are the list `HOSTS` in `tools/fleet.py`, one line each; tests that can't run somewhere are in `CANT` below it. No file may exist only on another computer.
 - `fleet report [HOURS]` says how busy each computer was and what tests waited for. A systemd user timer (`fleet log --install`) writes `~/.fleet/log.csv`.
 - A finished branch: `gate WORKTREE --tests short` (or `full`, or names: `smoke,kern_vm`). It merges main into the branch, builds once, runs the tests side by side and ends with READY or NOT READY. It never touches main.

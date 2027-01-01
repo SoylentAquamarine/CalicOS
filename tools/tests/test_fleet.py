@@ -146,6 +146,8 @@ class Made(unittest.TestCase):
 
     def test_failure_elsewhere_is_repeated_here(self):
         self.occupy(3)
+        (self.t / "work/build/res").mkdir()
+        (self.t / "work/build/res/earlier").write_text("someone's")       # stays where it is
         r, out, err = self.run_("fail-on=box")
         self.assertEqual(r, 0, err)
         self.assertIn("FAIL    something on box", out)
@@ -154,6 +156,8 @@ class Made(unittest.TestCase):
         self.assertIn("box exit 3, here exit 0", err)
         self.assertEqual((self.t / "work/build/res.on-box/where").read_text(), "box")
         self.assertEqual((self.t / "work/build/res/where").read_text(), "here")
+        self.assertEqual((self.t / "work/build/res/earlier").read_text(), "someone's")
+        self.assertFalse((self.t / "work/build/res.on-box/earlier").exists())
 
     def test_failure_here_is_not_repeated(self):
         r, out, err = self.run_("fail-on=all")
