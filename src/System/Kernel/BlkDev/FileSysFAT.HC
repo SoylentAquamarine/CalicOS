@@ -711,6 +711,11 @@ public Bool DrvRoom(U8 drv_let,I64 blks)
   return blks<=0;
 }
 
+I64 FATBlkOf(CDrv *dv,I64 c)
+{//Which block of the table holds cluster c's link?
+  return (c*dv->fat_bits)>>(BLK_SIZE_BITS+3);
+}
+
 I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
 {//Check capacity before touching the chain. Never wrap a contiguous run.
   I64 start,j,i,found=0,first=0,next=0x0FFFFFFF;
@@ -752,10 +757,9 @@ I64 FATReserve(CDrv *dv,I64 c,I64 cnt,Bool contiguous)
       next=chain[i];
     }
     if (c) {
-      i=c*dv->fat_bits>>(BLK_SIZE_BITS+3);
-      if (dv->fat_bits==12 || i!=first*dv->fat_bits>>(BLK_SIZE_BITS+3) ||
-	    i!=chain[cnt-1]*dv->fat_bits>>(BLK_SIZE_BITS+3)) {//Not all in one sector
-	if (i!=dv->cur_fat_blk_num) DrvFATBlkClean(dv);
+      for (i=0;i<cnt && dv->fat_bits!=12 && FATBlkOf(dv,chain[i])==FATBlkOf(dv,c);i++);
+      if (i<cnt) {//Not all in one block. What is in the same one as the old end goes out together with it
+	if (dv->fat_bits==12 || FATBlkOf(dv,c)!=dv->cur_fat_blk_num) DrvFATBlkClean(dv);
 	DrvFlush(dv);
       }
       FATEntry(dv,c,first);
