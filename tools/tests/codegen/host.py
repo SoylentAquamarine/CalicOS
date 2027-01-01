@@ -18,7 +18,7 @@ TOP = HERE.parents[2]
 sys.path.insert(0, str(TOP / "tools"))
 from calicos_compress import compress, expand  # noqa: E402
 
-HEADERS = "".join(f'#include "/System/{f}.HH"\n' for f in
+HEADERS = "public extern I8i Option(I64i num,I8i val);\n" + "".join(f'#include "/System/{f}.HH"\n' for f in
                   ("Kernel/KernelA", "Compiler/CompilerA", "Kernel/KernelB", "Kernel/KernelC", "Compiler/CompilerB"))
 
 
@@ -72,10 +72,10 @@ def main():
         if new:
             new.mkdir(parents=True, exist_ok=True)
             for n in (1, 2, 3):
-                said, code = h.run('Cmp("/System/Compiler/Compiler","C:/Temp/Compiler","C:/Temp/CompilerNew");;\n', work)
+                said, code = h.run('Cmp("/System/Compiler/Compiler",,"C:/Temp/CompilerNew");;\n', work)
                 made = Path(work) / "CompilerNew.BIN"
                 if code or not made.exists() or "ERROR" in said:
-                    sys.exit(said[-3000:] + f"\nhost: compile {n} failed")
+                    sys.exit(said[-1500:] + f"\nexit {code}" + f"\nhost: compile {n} failed")
                 (new / f"C{n}.BIN.Z").write_bytes(compress(made.read_bytes()))
                 print(f"host: C{n} {made.stat().st_size} bytes")
                 h.compiler = made.rename(Path(work) / f"C{n}.BIN")

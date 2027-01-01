@@ -38,6 +38,8 @@ I c_putkey(I c,I b,I d){char s[2]={c,0};if(c&255)ws(s);return 0;}
 I c_putchars(I c,I b,I d){char s[9]={0};memcpy(s,&c,8);ws(s);return 0;}
 I c_abs(I p,I b,I c){char*s=(char*)p;I n=0;while(s[n])n++;char*r=(char*)c_malloc(n+1,0,0);for(I i=0;i<=n;i++)r[i]=s[i];return(I)r;}
 I c_zero(I p,I b,I c){return 0;}
+I c_root(I p,I b,I c){return c_abs((I)"/",0,0);}
+I c_let(I p,I b,I c){return 'C';}
 I c_one(I p,I b,I c){return 1;}
 uint64_t lastbp;I c_throw(I p,I b,I c){ws("throw ");char s[9]={0};*(I*)s=p;ws(s);ws("\n");bt(lastbp);sc(SYS_exit_group,7,0,0,0);return 0;}
 I c_panic(I p,I b,I c){ws("PANIC ");ws(p>0x1000?(char*)p:"");ws("\n");bt(lastbp);sc(SYS_exit_group,8,0,0,0);return 0;}
@@ -58,7 +60,7 @@ I c_fread(I name,I sz,I at){char p[600],q[600],f[1200];nm((char*)name,p);long fd
 I c_fwrite(I name,I buf,I size){char p[600],f[1200];nm((char*)name,p);char*b=p;for(char*x=p;*x;x++)if(*x=='/')b=x+1;cat(f,OUT,"/");char g[1200];cat(g,f,b);
  long fd=sc(SYS_open,(long)g,577,0644,0);if(fd<0){ws("host: can't write ");ws(g);ws("\n");return 0;}sc(SYS_write,fd,buf,size,0);sc(SYS_close,fd,0,0,0);return 1;}
 #define W(nm,pop) void w_##nm();asm("w_" #nm ": push %rbp; mov %rsp,%rbp; mov %rbp,lastbp(%rip); push %rsi;push %rdi;push %r10;push %r11;push %rbx;push %r12; mov 16(%rbp),%rdi;mov 24(%rbp),%rsi;mov 32(%rbp),%rdx; mov %rsp,%r12; and $-16,%rsp; cld; call c_" #nm "; mov %r12,%rsp; pop %r12;pop %rbx;pop %r11;pop %r10;pop %rdi;pop %rsi;pop %rbp; ret $" #pop);
-W(malloc,16)W(free,8)W(msize,8)W(puts,8)W(putkey,16)W(putchars,8)W(abs,16)W(zero,0)W(one,16)W(panic,0)W(throw,16)W(fread,24)W(fwrite,40)
+W(malloc,16)W(free,8)W(msize,8)W(puts,8)W(putkey,16)W(putchars,8)W(abs,16)W(zero,0)W(one,16)W(root,24)W(let,8)W(panic,0)W(throw,16)W(fread,24)W(fwrite,40)
 void patch(char*n,void*f){B*p=(B*)find(n);p[0]=0x48;p[1]=0xB8;memcpy(p+2,&f,8);p[10]=0xFF;p[11]=0xE0;}
 uint64_t myfs;I lowsp=0x0FFFF000;int infs;
 I go(I f,int n,I*a);
@@ -81,7 +83,7 @@ int main(int ac,char**av){
  struct sigaction sa={0};sa.sa_sigaction=hnd;sa.sa_flags=SA_SIGINFO|SA_ONSTACK|SA_NODEFER;for(int s=4;s<12;s++)if(s!=9)sigaction(s,&sa,0);
  sc(SYS_arch_prctl,ARCH_GET_FS,(long)&myfs,0,0);
  patch("_MALLOC",w_malloc);patch("_FREE",w_free);patch("_MSIZE",w_msize);patch("_MSIZE2",w_msize);patch("PutS",w_puts);patch("PutKey",w_putkey);patch("PutChars",w_putchars);
- patch("FileRead",w_fread);patch("FileWrite",w_fwrite);patch("Panic",w_panic);patch("LogPut",w_zero);patch("FileNameAbs",w_abs);patch("DirNameAbs",w_abs);patch("Cd",w_one);patch("Dbg",w_panic);patch("_SYS_HLT",w_panic);
+ patch("FileRead",w_fread);patch("FileWrite",w_fwrite);patch("Panic",w_panic);patch("LogPut",w_zero);patch("FileNameAbs",w_abs);patch("DirNameAbs",w_abs);patch("Cd",w_one);patch("DirFile",w_root);patch("Let2Let",w_let);patch("Drv2Let",w_let);patch("Dbg",w_panic);patch("_SYS_HLT",w_panic);
  if(getenv("HOST_THROW"))patch("throw",w_throw); //Where does it throw from
  I area=0x100000;asm volatile("fninit; fxsave (%0)"::"r"(area):"memory");
  extern I adam_off,cpu_off; 
