@@ -11,7 +11,8 @@
 #define R3_PARTS_TAKE	500
 
 Bool R3PartsWanted(U8 *src)
-{//Does the source that is started have a line #needs parts? Its names are kept then, for what comes later
+{//Does the source that is started have a line #needs parts? Its names are kept then, for what comes later.
+//This is only the quick look at what is usual: R3App asks the compiler too
   U8 *buf,*st;
   Bool res=FALSE;
   if (!FileFind(src,,FUF_Z_OR_NOT_Z) || !(buf=FileRead(src))) return FALSE;
@@ -36,6 +37,13 @@ U0 R3TmpClean()
   for (d=list;d;d=d->next)
     if (!(d->attr&RS_ATTR_DIR) && !TaskValidate(Str2I64(d->name,16))) Del(d->full_name,FALSE,FALSE,FALSE);
   DirTreeDel(list);
+}
+
+Bool R3PartsNoted(CCmpNote *n)
+{//Did the compiler find a #needs parts, however it is written?
+  for (;n;n=n->next)
+    if (n->type==1 && !StrNCmp(n->name,"parts ",6)) return TRUE;
+  return FALSE;
 }
 
 U8 *R3PartsFolder(CR3Win *w,U8 *name,Bool *_own)
@@ -206,10 +214,7 @@ I64 R3PartLoad(CR3Proc *p,I64 user)
   I64 res=0,base=p->img_next;
   Bool own;
   w->part=w->part_end=0;
-  if (!p->syms) {
-    "$$RED$$The line #needs parts has to be in the source that is started.$$FG$$\n";
-    return R3_EACCES;
-  }
+  if (!p->syms) return R3_EACCES;
   if (w->loaded>=R3_PARTS_MAX) return R3_ENOMEM;
   if (!(st=R3Copy(p,user,R3F_NAME_MAX))) return R3_EFAULT;
   if (leaf=StrLastOcc(st,"/")) {

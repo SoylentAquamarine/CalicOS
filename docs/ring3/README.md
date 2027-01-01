@@ -156,7 +156,7 @@ writes could hold a button that runs in ring 0 when it is clicked.
 
 ### More sources while it runs
 
-A program can take in levels, computer players or songs that are Calico C sources. It names their folders in the source that is started:
+A program can take in levels, computer players or songs that are Calico C sources. It names their folders in its source:
 
 ```
 #needs parts "Players" "the players that come with it"

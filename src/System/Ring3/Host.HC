@@ -1278,11 +1278,19 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
   U0 (*fe)(CTask *task);
   U8 *regs=NULL;
   CCmpNote *notes=NULL;
-  I64 res=R3_FAULTED,inhibit=Fs->win_inhibit;
+  I64 i,res=R3_FAULTED,inhibit=Fs->win_inhibit;
   Bool more=shell || !song && R3PartsWanted(src);	//Can sources come behind it?
   R3TmpClean;
   Fs->cmp_keep=more;
-  if (!R3Make(src,out,&regs,&notes)) {
+  i=R3Make(src,out,&regs,&notes);
+  if (!i && !more && !song && R3PartsNoted(notes)) {//Once more, and this time the names stay
+    R3NotesDel(notes);
+    Free(regs);
+    notes=regs=NULL;
+    Fs->cmp_keep=more=TRUE;
+    i=R3Make(src,out,&regs,&notes);
+  }
+  if (!i) {
     p=R3Load(bin,more);
     if (!p) "It can't start in ring 3: %s\n",src;
   }
