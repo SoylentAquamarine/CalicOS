@@ -41,7 +41,7 @@ If no message fit mask, return NULL immediately.
 Remove desired message, return $LK,"msg_code",A="MN:MSG_CMD"$.
 Note: This delivers messages from parent down to pop-up.
 */
-  I64 res,old_flags;
+  I64 res,sc,old_flags;
   CJob *tmpc,*tmpc1;
   if (!task) task=Fs;
   old_flags=GetRFlags;
@@ -60,10 +60,11 @@ Note: This delivers messages from parent down to pop-up.
 	res=tmpc->msg_code;
 	if (_arg1)
 	  *_arg1=tmpc->aux1;
+	sc=tmpc->aux2;
 	if (_arg2)
-	  *_arg2=tmpc->aux2;
+	  *_arg2=sc;
 	JobDel(tmpc);
-	if ((res!=MSG_KEY_DOWN || !(tmpc->aux2&SCF_KEY_DESC) ||
+	if ((res!=MSG_KEY_DOWN || !(sc&SCF_KEY_DESC) ||
 	      !Bt(&task->win_inhibit,WIf_SELF_KEY_DESC)) && Bt(&mask,res))
 	  goto sm_done;
       }
