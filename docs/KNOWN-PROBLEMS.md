@@ -130,10 +130,6 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Left:* a file whose name begins or ends with a space is saved, but listed under its short name, because such a name isn't accepted from a disk. Older than this repair, rare (Codex, reading)
 - *Until build 9:* save under another name
 
-**98. A full build doesn't notice when the system's side of ring 3 doesn't compile.** Low, for developers.
-- *Found:* 1 January, by the ring 3 job. With a mistake in `System/Ring3/Host.HC` the build says it went well, and then no ring 3 program starts
-- *Until it is repaired:* every ring 3 test shows it at once, `ring3_vm.py` for example. No version is made without them
-
 **21. A large request for memory takes up to twice as much as it asks for.** Low.
 - *Known since:* 30 December. It is rounded up to the next power of two, as in TempleOS. Programs in ring 3 get it in parts of 16 MB since build 5, so there it matters less
 
@@ -264,3 +260,4 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 84 | Freed memory: a program ended at the wrong instant could free it twice; a request that failed halfway kept its part | 31 Dec, Codex, reading | d4b882d, build 7 | `mem_vm.py` tests the second |
 | 85 | What people typed was copied from open windows into the start-up log | 31 Dec, while designing the logs | d4b882d, build 7. Two rarer ways at the very start are still open | No test yet, comes with logging |
 | 3 | About and the start-up said 0.1.0 | 31 Dec, Steve | ce4767a, build 7. One line stays, see 80 | `test_version.py` |
+| 98 | A full build said "done" although the system's side of ring 3 didn't compile | 1 Jan, by the ring 3 job | 318232f, for build 9. Only the build changed | `tools/build.sh`, step 5: the log of the finished disk's first start |

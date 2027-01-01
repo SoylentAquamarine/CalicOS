@@ -27,6 +27,11 @@
 
 ## Log
 
+**1 Jan, 08:42. In main: a build no longer says "done" when a part of the system doesn't compile (known problem 98).**
+- *Found* by the ring 3 job: with a mistake in `Ring3/Host.HC` the desktop comes up, and no ring 3 program starts. Only the later tests showed it
+- *Repaired:* the last step of the build starts the finished disk anyway. It now reads the log of that start too
+- *Tried:* a good disk is accepted, one with a mistake put in is refused with file and line, and so is one that was never started. A full build of today's main passed, in 3 minutes
+
 **1 Jan, 08:35. In main: the last three programs of Start > Programs run in ring 3.** The music player, Calico Music and OldDisks. Nothing in Programs and Games runs in ring 0 any more.
 - *New for this:* files that the person picks. The system shows its own window, and the program gets a number and never a path. Folders with keys and passwords are excluded, whatever is picked. Saving asks where, and before a file is replaced
 - *Songs:* a song is a program, and anyone can have written it. Each one runs by itself now, without files, network or questions
@@ -35,7 +40,6 @@
 - *Three reviews, 40 findings:* all repaired but four. Failed compiles leave up to 32 MB behind until the program ends; a table stays large after an undo; a new file that fails counts against its folder's limit. One was judged to be no fault
 - *Tests:* 11 on the last image, among them 25 of 25 start-up checks, files, songs, documents, MOD songs, the games and streaming on 4 sound cards. Five more on the image before it (permissions, music player, old disks, sound, memory). The Intel sound card failed once while the disk was swamped and passed twice since
 - *Not tested:* VirtualBox, the HP, the MacBook, "play all" in the JukeBox. To look at on AMD, found by reading and not certain: what happens when a non-maskable interrupt comes during a ring 3 program
-- *New known problem 98:* a full build doesn't notice when the system's side of ring 3 doesn't compile
 - *USB removal:* with an old USB 1 controller one of 20 keys was lost once. Not merged before that is understood
 
 **1 Jan, 08:07. In main: the SSH client's repairs (22 findings of two reviews).** CalicOS can log in to other computers since build 8.

@@ -219,6 +219,16 @@ new_loader() { # LABEL: check the loader that stage compiled, and start with it 
   python3 -I tools/loader_file.py esp "$IMG" "$W/BOOTX64.EFI"
 }
 
+start_log_ok() {	# IMAGE: its last start wrote a log, and nothing in it failed to compile
+  local f n=0 bad=0 at="$1@@$((C_START*512))"
+  for f in $(mdir -b -i "$at" ::/Logs 2>/dev/null); do
+    case $f in *.log) n=$((n+1));; *) continue;; esac
+    if mtype -i "$at" "$f" 2>/dev/null | tr -d '\0' | grep -a "Compile error"; then bad=1; fi
+  done
+  if [ "$n" = 0 ]; then echo "its start wrote no log"; return 1; fi
+  return $bad
+}
+
 echo "== 3. stage 1: the bootstrap kernel and compiler build the system from src/"
 python3 -I tools/loader_file.py clear "$IMG"
 qemu_run stage1 25
@@ -245,9 +255,13 @@ fi
 
 echo "== 5. start the finished disk"
 cp "$IMG" "$W/test.raw"; IMG0=$IMG; IMG=$W/test.raw
+mdel -i "$IMG@@$((C_START*512))" "::/Logs/*" 2>/dev/null || true
 qemu_run test 2 >/dev/null
 IMG=$IMG0
 python3 -I tools/qemu/desktop.py "$W/test.png" || { echo "the desktop did not come up: see $W/test.png"; exit 1; }
+# A start-up part that doesn't compile is only missing, and the desktop comes up without it: ring 3's
+# Host.HC, for example. The log of this start says so.
+start_log_ok "$W/test.raw" || { echo "the finished system doesn't start as it should: see $W/test.raw"; exit 1; }
 
 # The finished disk carries the kernel tagged for a USB stick, as images always have; write
 # it with tools/write-stick.ps1 or dd.
