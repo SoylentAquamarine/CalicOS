@@ -564,6 +564,7 @@
   "System/Compiler/PrsStmt.HC.Z": {"what": "Reads Calico C commands and function definitions"},
   "System/Compiler/PrsVar.HC.Z": {"what": "Checks how variables and lists receive their starting values"},
   "System/Compiler/RiscV.HC": {"what": "Writes machine instructions for RISC-V processors, a start on a second kind of computer"},
+  "System/Compiler/RiscVGen.HC": {"what": "Pieces of the coming translator to RISC-V processors; not used yet"},
   "System/Compiler/Templates.HC.Z": {"what": "Provides reusable patterns for generating machine instructions"},
   "System/Compiler/UAsm.HC.Z": {"what": "Shows machine instructions in readable form"},
   "System/Desktop/Classic.HC": {"what": "Draws the classic desktop, taskbar and Start menu"},

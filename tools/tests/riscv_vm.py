@@ -122,15 +122,18 @@ def main():
             (work / "CompilerB.HH.Z").write_bytes(compress((ROOT / "src/System/Compiler/CompilerB.HH").read_bytes()))
             run("mcopy", "-o", "-i", drive, compiler, "::/System/Compiler/Compiler.BIN.Z")
             run("mcopy", "-o", "-i", drive, work / "CompilerB.HH.Z", "::/System/Compiler/CompilerB.HH.Z")
+    if not aot:  # the pieces of the code generator aren't in the compiler yet
+        job += '#include "C:/Temp/RvGenT.HC"\n'
     (work / "RvT.HC").write_text(job)
     for path in (ROOT / "src/System/Compiler/RiscV.HC", ROOT / "src/System/Arch/RiscV/Hello.HC",
                  ROOT / "src/System/Arch/RiscV/Hello.TXT", work / "RvT.HC",
+                 ROOT / "src/System/Compiler/RiscVGen.HC", ROOT / "tools/tests/riscv/RvGenT.HC",
                  work / "RvCases.TXT", work / "SelfBuild.HC"):
         if not (aot and path.name == "RiscV.HC"):
             run("mcopy", "-o", "-i", drive, path, f"::/Temp/{path.name}")
     text = qemu(work, "riscv", "RV-DONE", 150, "-smp", 2, "-m", 2048, "-drive",
                 f"id=d0,if=none,format=raw,file={disk},cache=unsafe", "-device", "ide-hd,drive=d0,bus=ide.0")
-    for name in ("RvLog.DD", "RvOut.BIN", "RvHello.IMG"):
+    for name in ("RvLog.DD", "RvOut.BIN", "RvHello.IMG", "RvGen.IMG"):
         subprocess.run(["mcopy", "-n", "-i", drive, f"::/Temp/{name}", str(work / name)],
                        stderr=subprocess.DEVNULL, env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
     disk.unlink()
@@ -182,6 +185,14 @@ def main():
         why = m.run()
         report("hello in the small machine, " + ("new" if console else "old") + " SBI console",
                why == "reset" and m.out.decode("latin-1") == LINES, f"stopped by {why} after {m.steps} instructions")
+    if not aot:
+        m = rvsim.Machine(got("RvGen.IMG"), rvcases.BASE)
+        why = m.run() if got("RvGen.IMG") else "no image"
+        have = [rvsim.sx(m.x[r], 64) for r in (9, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 2)]
+        want = [1000, 7, 107000, 248, -8, 41464, -24072, 0xA1, 1, 1, 11, 0x80300000 - (1 << 64)]
+        want[-1] = rvsim.sx(0x80300000, 64)
+        report("pieces of the code generator: a program made of them runs right",
+               why == "reset" and have == want and "RVT gen 0 0" in log, f"stopped by {why}; s1-s11, sp: {have}")
     real = riscv_qemu(work / "RvHello.IMG", work) if hello else None
     if real is None:
         print("--   hello in QEMU for RISC-V: NOT TESTED, qemu-system-riscv64 isn't installed")
