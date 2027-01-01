@@ -1,6 +1,5 @@
 //DrawTime.HC - how long does it take to put a picture on the screen? (docs/VIDEO.md)
-//  ExeFile("C:/Home/DrawTime.HC");		(its own line: a line is compiled first)
-//  DrawTime;
+//  ExeFile("C:/Home/DrawTime.HC");		It starts by itself. Again: DrawTime;
 //
 //It shows the picture that is there once more: 20 times with nothing changed, 20 times with every dot
 //written again. Then the screen sizes the firmware offered at this start, from TOSLOAD.TXT.
@@ -94,3 +93,4 @@ public U0 DrawTime()
   DtModes;
   "DrawTime: done in %0.1f s\n",tS-t0;
 }
+DrawTime;

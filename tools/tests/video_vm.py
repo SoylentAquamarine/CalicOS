@@ -64,7 +64,7 @@ def times(image, sizes, src):
         g = guest(image, size, src, [("Home/DrawTime.HC", tool)])
         try:
             g.do("WinMax;Sleep(3000);")
-            said = plain(g.do('ExeFile("C:/Home/DrawTime.HC");DrawTime;', 90))
+            said = plain(g.do('ExeFile("C:/Home/DrawTime.HC");', 90))
             print(f"--- {size}\n{said.strip()}", flush=True)
             bad += "DrawTime: done" not in said
             g.shot("after")
@@ -80,7 +80,8 @@ def same(image, sizes, src):
         g = guest(image, size, src, [("Home/Same.HC", tool)])
         try:
             g.do("Sleep(3000);")
-            said = plain(g.do('ExeFile("C:/Home/Same.HC");VsRandom(300);VsDesktop;"screen %d %d drawn %d %d\\n",'
+            g.do('ExeFile("C:/Home/Same.HC");')
+            said = plain(g.do('VsRandom(300);VsDesktop;"screen %d %d drawn %d %d\\n",'
                               'efi_fb->width,efi_fb->height,GR_WIDTH,GR_HEIGHT;', 300))
             good = len(re.findall(r": 0 wrong of [1-9]", said)) == 3
             g.order("VsTwice;")
@@ -103,7 +104,8 @@ def pick(image, sizes, src):
         g = guest(image, size, src, [("Home/PickT.HC", (ROOT / "tools/tests/video/Pick.HC").read_bytes())])
         try:
             g.do("Sleep(4000);")
-            said = plain(g.do('ExeFile("C:/Home/PickT.HC");VpTime;', 500))
+            g.do('ExeFile("C:/Home/PickT.HC");')
+            said = plain(g.do('VpTime;', 500))
             print(f"--- {size}\n{said.strip()}", flush=True)
             bad += said.count("list there") != 3
         finally:
