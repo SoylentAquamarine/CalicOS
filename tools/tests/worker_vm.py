@@ -233,6 +233,7 @@ class Tests:
         self.g.ask("WkSwitch(OFF);")
         self.check(n, "stopped", "long", 5)
         self.say(time.time() - t < 5, f"off ends a job at once ({time.time() - t:.1f} s)")
+        self.told("Switched off")
         self.g.ask("WkSwitch(ON);")
         n = self.add('"long\\n";\nSleep(1000000);\n', limit=2)
         self.wait(n, 60, "running")
@@ -246,7 +247,6 @@ class Tests:
         n, calls = self.add('"later\\n";\n'), self.server.calls
         time.sleep(20)
         self.say(self.server.calls == calls and self.rep().startswith("on 0 set 1 task 0"), "off: nothing is asked for", self.rep())
-        self.told("Switched off")
         self.g.key("shift")
         self.g.ask("WkSwitch(ON);")
         time.sleep(7)
