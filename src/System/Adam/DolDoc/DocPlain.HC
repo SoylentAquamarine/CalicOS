@@ -277,7 +277,7 @@ CDocEntry *PrsDollarCmd(CDoc *doc,U8 *st)
   CHashTable *old_hash_table_lst=cc->htc.hash_table_lst;
   try {
     cc->htc.hash_table_lst=NULL;
-    if (doc->flags&DOCF_WALLED) {
+    if (doc->flags&DOCF_WALLED || Bt(&Fs->display_flags,DISPLAYf_WALLED)) {
       if (!DocCmdOk(st)) goto pd_err;	//Before Lex: even that can run something
     }
     if (Lex(cc)==TK_IDENT) {

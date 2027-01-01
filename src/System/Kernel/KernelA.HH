@@ -3325,6 +3325,7 @@ public class CTaskSettings
 #define DISPLAYf_WIN_ON_TOP		4
 #define DISPLAYf_CHILDREN_NOT_ON_TOP	5
 #define DISPLAYf_TALL_TEXT		6 //8x16 letters. See WinTall().
+#define DISPLAYf_WALLED			7 //What it prints now isn't trusted: as in a document with DOCF_WALLED
 
 #define TASK_SIGNATURE_VAL		'TskS'
 #define TASK_NAME_LEN			32

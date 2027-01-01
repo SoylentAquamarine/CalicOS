@@ -39,6 +39,19 @@ CASES = {
     "braces": b"F64 f=1.0/3;" + b"{" * 6000 + b" f*3;",
 }
 
+# Sources whose file has a document command in its name: no message of the compiler may run it. What each brings up
+SOURCES = {
+    "size": b"U0 F()\n{\n  asm {\n    INC [RAX]\n  }\n}\n",
+    "size-top": b"asm {\nAA_BB::\n  INC [RAX]\n  ADD [RAX],1\n  RET\n}\n",
+    "reg-try": b"U0 F()\n{\n  I64 reg RSI i=1;\n  try i++;\n  catch i=2;\n  \"%d\\n\",i;\n}\nF;\n",
+    "reg-twice": b"U0 F()\n{\n  I64 reg RSI i=1,reg RSI j=2;\n  \"%d\\n\",i+j;\n}\nF;\n",
+    "error": b"U0 F()\n{\n  I64 i=nothere;\n}\nF;\n",
+    "unused": b"U0 F(I64 i)\n{\n  I64 k;\n}\nF(1);\n",
+    "label": b"U0 F()\n{\n  goto nowhere;\n}\nF;\n",
+}
+NAMES = ("P$$FG,R0Mark()$$", "P$$ER$$FG,R0Mark()$$")    # bare in the text; and inside the quotes of a link
+HELP = b'#help_index "Zzz"\npublic U0 HcF()\n{//Says $$FG,R0Mark()$$ it\n}\n'
+
 
 def main():
     args = [a for a in sys.argv[1:] if a[0] != "-"]
@@ -55,7 +68,29 @@ def main():
 
     def start():
         return Guest(Path(args[0]).resolve(), folder, extra=[("Home/Part.HC", PART)] + [
-            (f"Home/L{i}.TXT", CASES[n]) for i, n in enumerate(only)])
+            (f"Home/L{i}.TXT", CASES[n]) for i, n in enumerate(only)] + [
+            (f"Home/N{i}.TXT", s) for i, s in enumerate(SOURCES.values())] + [("Home/Hc.HC", HELP)])
+
+    def ran():
+        return g.ask('rb=MStrPrint("%d",FileFind("::/Home/RING0.TXT"));if (*rb!=\'0\') Del("::/Home/RING0.TXT");') != "0"
+
+    def names():
+        g.do('I64 R0Mark() {FileWrite("::/Home/RING0.TXT","ran",3);return 4;}')
+        g.do('"$$FG,R0Mark()$$here\\n";')
+        say(ran(), "a print in ring 0 does run it, so this can be seen")
+        for i, (n, src) in enumerate(SOURCES.items()):
+            for j, name in enumerate(NAMES):
+                f = f'"::/Home/{name}{i}.HC"'
+                out = g.do(f'FileWrite({f},FileRead("::/Home/N{i}.TXT"),{len(src)});"E=%d\\n",R3Make({f},"::/Home/NOut");')
+                (folder / f"name-{n}-{j}.txt").write_text(out)
+                said = "WARNING" in out or "ERROR" in out
+                say(said and not ran(), f"a command in the file's name, {n} {j}: shown, not run")
+        g.do('PrintWarn("%s\\n","$$FG,R0Mark()$$");PrintErr("%s\\n","$$FG,R0Mark()$$");')
+        say(not ran(), "nor in any warning or error")
+        g.do('#include "::/Home/Hc"\nWho("+p",,"Zzz");')
+        say(not ran(), "nor in a comment that the help shows")
+        g.do('"$$FG,R0Mark()$$here\\n";')
+        say(ran(), "afterwards the system's own prints are as before")
 
     g = start()
     try:
@@ -78,6 +113,8 @@ def main():
                     return 1
                 g.stop()
                 g = start()
+        if "--only" not in sys.argv:
+            names()
     finally:
         g.stop()
     print(f"{bad} failed, see {folder}" if bad else "all passed")

@@ -492,7 +492,7 @@ Bool PrsAsmInst(CCmpCtrl *cc,CHashOpcode *tmpo,I64 argcnt)
 	if (best.U8_cnt!=255 && !found_second_possible && !best.is_dft) {
 	  found_second_possible=TRUE;
 	  if (!aotc->arg1.size)
-	    PrintWarn("no size specified at %s,%04d\n",
+	    PrintWarn("no size specified at %Q,%04d\n",
 		  cc->lex_include_stk->full_name,
 		  cc->lex_include_stk->line_num-1);
 	}
@@ -602,7 +602,7 @@ Bool PrsAsmInst(CCmpCtrl *cc,CHashOpcode *tmpo,I64 argcnt)
 	if (best.U8_cnt!=255 && !found_second_possible && !best.is_dft) {
 	  found_second_possible=TRUE;
 	  if (!aotc->arg1.size && !aotc->arg2.size)
-	    PrintWarn("no size specified at %s,%04d\n",
+	    PrintWarn("no size specified at %Q,%04d\n",
 		  cc->lex_include_stk->full_name,
 		  cc->lex_include_stk->line_num-1);
 	}
