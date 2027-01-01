@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [move] [loader] [cancel]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [move] [loader] [cancel] [short]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
@@ -12,6 +12,7 @@ flush: run separately. A stick that doesn't know the flush command works, one th
 lost: run separately. A disk that says yes and writes nothing: a new system on trial must notice.
 usb: run separately. A USB disk with a cache of its own loses the writes it wasn't told to finish.
 names: run separately. A stick with Russian and Polish names: deleting one folder must not delete others.
+short: run separately. The short name of a long one must never be that of another file, also on disks from before.
 third: run separately for rename, gaps, RedSea allocation and cyclic EBRs.
 damaged: malformed folders, chains, FSInfo and a non-mirrored FAT32 volume.
 """
