@@ -40,6 +40,7 @@ class CR3Win
   I64	song_num;
   Bool	is_song;	//It is one itself: see R3SongMay
   Bool	kept_read,kept_new;	//What it remembers was loaded; and changed since it was written down
+  I64	bad_menus;	//Texts that couldn't be read as a menu
 };
 
 U0 R3DirMk(U8 *name)
@@ -231,14 +232,23 @@ Bool R3MenuOk(U8 *st)
 }
 
 I64 R3Menu(CR3Proc *p,I64 user)
-{
+{//A text that can't be read as a menu is none, and the program goes on. Each of those costs some memory until
+//its end, so there is a limit
   CR3Win *w=p->win;
   U8 *st;
   I64 res=R3_EFAULT;
-  if (w->menus<8 && (st=R3Copy(p,user,4096))) {
-    if (R3MenuOk(st) && MenuPush(st)) {
-      w->menus++;
-      res=0;
+  if (w->menus<8 && w->bad_menus<8 && (st=R3Copy(p,user,4096))) {
+    try
+      if (R3MenuOk(st) && MenuPush(st)) {
+	w->menus++;
+	res=0;
+      }
+    catch {
+      if (Fs->except_ch=='Compiler') {
+	Fs->catch_except=TRUE;
+	w->bad_menus++;
+      } else
+	Free(st);
     }
     Free(st);
   }
