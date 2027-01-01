@@ -12,7 +12,7 @@
 
 **Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +25,13 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 14:28. In main: USB sticks that are pulled out or swapped (known problem 104). Build 9 can start.**
+- *What it does:* on all four kinds of USB port and behind hubs, a stick's letters are gone about a second after it is pulled out, and are back two seconds after it is plugged in. A file that is open on the old stick is never written to a new one, and Files checks before each change that it is still the same disk
+- *Tests:* everything on the list passed at the first try, VirtualBox too (17 of 17)
+- *This morning's failures* were QEMU's: it stands still for 1.3 s now and then. The same pause made on purpose gives the same picture, on the old build too
+- *Left for later:* five smaller findings of the second review, and no real stick has been tried
+- *Build 9* also gets the disk flushes and the network's repairs if their last tests pass in the next minutes. It doesn't wait for them
 
 **1 Jan, 14:06. In main: safe mode starts from any disk (known problem 103).**
 - *Three faults,* all in the released 0.1.4: no drive when CalicOS was copied as an image, a BIOS menu that was gone too soon, and all processors in use with UEFI

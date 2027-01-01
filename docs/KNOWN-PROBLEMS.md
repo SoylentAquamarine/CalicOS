@@ -30,9 +30,14 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 **6. A stick plugged in while the system runs isn't always noticed.** Low.
 - *Where:* behind a USB hub, and on the MacBook. Directly on the HP it works (28 December)
+- *1 January:* repaired in main for build 9, hubs too, in QEMU (c3d3f66). Not tried on the MacBook yet, so it stays open
 
 **7. Only one USB stick is shown at a time.** Medium.
 - *Seen:* 31 December, in QEMU, by the planning chat. Started from one stick, a second one doesn't appear. Two disks with the same build of CalicOS can't be told apart, and then the first is used
+
+**105. On old USB ports (OHCI) the keyboard can stay silent after a stick hung.** Low.
+- *Seen:* 1 January, only in QEMU, with a stick that answers late on purpose: build 8 in 1 of 6 tries. The stick goes on working, the keyboard comes back with a restart. The cause isn't known
+- *Since the repair of 104:* not seen in 16 tries. Single lost keys in these tests are QEMU's own, its log says so
 
 **8. USB commands sent by a program over SSH froze the MacBook.** High, but only for developers.
 - *Seen:* 29 December. Not repaired: nobody does it any more (rule in [AGENTS.md](../AGENTS.md))
@@ -261,3 +266,4 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 101 | Eight ways to freeze or restart the whole system, or to lose disk space: Ctrl-Alt-C or Ctrl-Alt-X at a bad moment (reading from a disk, saving, an open menu, while ended tasks are cleared away), a program that ends while its job still runs or while it filters keys, and starting a program without enough memory | 1 Jan, a review of the kernel | 9746615, for build 9. Three smaller findings are left | `kern_vm.py` |
 | 102 | The name of a file or folder could run a command with full rights when it was only listed, for instance from someone else's stick. So could an address link in a document that was clicked | 1 Jan, while planning the rest of ring 3 | 4231ff6, for build 9. An address link with a sum, such as `AD:&Fun+8`, no longer works | `doc_vm.py`, part `names` |
 | 103 | Safe mode (3 in the start-up menu) stopped without a drive when CalicOS was copied to the disk as an image. On BIOS starts the menu could be gone in under a second, and with UEFI safe mode used all processors | 1 Jan, tests of the new command line. All three are in 0.1.4 | bf2f81e, for build 9. A computer that starts with BIOS gets the first two repairs only with a new installation: the updater doesn't renew drive D or the menu | `safe_vm.py` |
+| 104 | A stick that was pulled out kept its letter on some ports, and what was meant for it could be written to the next stick with that letter. Ending a program in the middle of a transfer stopped all USB disks | 31 Dec and 1 Jan, two reviews | c3d3f66, for build 9. All four kinds of USB port and hubs, in QEMU and VirtualBox. No real stick tried yet | `usb_watch_vm.py`, `usb_plug_vm.py`, `usb_fault_stick.py` |
