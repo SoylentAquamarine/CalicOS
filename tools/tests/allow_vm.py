@@ -44,8 +44,13 @@ ASK_STEPS = [
     ("NoWindow", []),          # as over SSH: no at once
     ("Both", ["allow", "no"]),  # two at the same time: the second question comes after the first
     ("AskPart", []),
+    ("Names", ["allow"]),      # the program's and the folder's names look like commands of a document
 ]
+ODD = "N$BT,LE=1$ 5%d$FG,15$"
 SPECIAL = {
+    "Names": 'U0 AskSee(CTask *t)\n{\n  I64 n;\n  U8 *b;\n  while (!t->popup_task) Sleep(50);\n  Sleep(1200);\n'
+             '  b=DocSave(DocPut(t->popup_task),&n);\n  FileWrite("::/Home/OUT/NAMES.TXT",b,n);\n}\n'
+             'Spawn(&AskSee,Fs,"AskSee");R3App("C:/Home/Ask/' + ODD.replace("$", "$$") + '.HC");',
     "Kill": 'CTask *kt=User("R3App(\\"C:/Home/Ask/AskOne.HC\\");\\n"),*kp;Sleep(4000);kp=kt->popup_task;'
             'U8 *ks=MStrPrint("%d",kp && TaskValidate(kp));Kill(kt);Sleep(1500);'
             'ks=MStrPrint("%s %d %d",ks,TaskValidate(kt),TaskValidate(kp));FileWrite("::/Home/OUT/KILL.TXT",ks,StrLen(ks));WinToTop(Fs);',
@@ -79,7 +84,7 @@ def guest(steps):
         out.append(f'DocClear;FileWrite("::/Home/OUT/{i}-start.TXT","x",1);')
         files = [prog]
         if name in SPECIAL or name.startswith("Ask"):
-            files = [f"Home-Ask-{n}.HC" for n in {"Both": ("AskOne", "AskOther")}.get(name, ("AskOne" if name in ("Kill", "NoWindow") else name,))]
+            files = [f"Home-Ask-{n}.HC" for n in {"Both": ("AskOne", "AskOther")}.get(name, ("AskOne" if name in ("Kill", "NoWindow", "Names") else name,))]
             if name != "AskOne" or i == 0:
                 out.append('WinToTop(Fs);Sleep(500);')
             if name == "AskPart":
@@ -139,6 +144,9 @@ def ask(check, kept, get, folder, at):
     check(get("Home/OUT/BOTH.TXT") == "0" and kept(at+110, "read") == "text of c" and kept(at+10, "read") == "" and kept(at+10, "after") == "went on",
           "two at the same time: one after another, each its own answer")
     check(kept(at+11, "got") == "loaded" and kept(at+11, "read") == "" and kept(at+11, "after") == "went on", "with a source from elsewhere: no question, and no")
+    shown, dd = get("Home/OUT/NAMES.TXT"), "C:/Home/Ask/" + ODD.replace("$", "$$")
+    check(shown.count(dd + "$FG$") == 1 and shown.count(dd + ".HC$FG$") == 1, "names that look like commands are only names: " + repr(shown[:160]))
+    check("got text of c" in kept(at+12, "screen"), "and such a folder can be read")
 
 
 def main():
@@ -176,6 +184,9 @@ def main():
     put("Home/Keys.HC", b"secret")
     put("Home/Keys.TXT", b"secret")
     put("Home/AskPart/Strange.HC", b"I64 strange_x=5;\n;\n")
+    sv.run("mmd", "-i", c, "::/Home/Ask/" + ODD)
+    put(f"Home/Ask/{ODD}/c.TXT", b"text of c")
+    put(f"Home/Ask/{ODD}.HC", b'U8 *st=FileRead("' + ODD.replace("$", "$$").encode() + b'/c.TXT");\n"got %s\\n",st;\n')
     for name in ("Ask", "AskEvil", "AskOne", "AskOther"):
         put(f"Home/Ask/{name}.HC", (SOURCES / f"{name}.HC").read_bytes())
     put("Programs/AskPart/Run.HC", (SOURCES / "AskPart.HC").read_bytes())
