@@ -23,6 +23,9 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
 - **`h=(*p+=x)`**, `return *p+=x`, `if ((*p+=x)>3)`, `a[i]-=`, `*=` and `/=` with F64: the result was whatever a register held, often 0.
 - **`f++` and `f--`** on an F64 inside an expression gave the new value: `f++*10`, `i=f++`, `s+=f++`, `if (f++>2.5)`, `a[f++]`. As an integer
   argument, `Fun(f++)` and `Fun(++f)` also left 8 bytes on the stack each time, which could crash the program. `h=f++` was right.
+- **`switch (f)` with an F64** went to `default` whatever `f` was. Now it is an error: write `switch (ToI64(f))`.
+- **`lock *p+=1`, `lock *p|=i`, `lock c.b+=1`** stopped the program with an invalid opcode, except for an I64 variable by name. They
+  work for every type now. With the result used (`lock a=(*p+=1);`) they still don't.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

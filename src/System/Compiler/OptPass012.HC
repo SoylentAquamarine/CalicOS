@@ -1255,9 +1255,12 @@ args.
       case IC_OUT_U32:
       case IC_OUT_U16:
       case IC_OUT_U8:
+      case IC_ASM:
+	break;
       case IC_NOBOUND_SWITCH:
       case IC_SWITCH:
-      case IC_ASM:
+	if (tmpi1->ic_class->raw_type==RT_F64 && !tmpi1->ic_class->ptr_stars_cnt)
+	  LexExcept(cc,"A switch needs an int: switch (ToI64(x)). At ");
 	break;
       default:
 	"Pass:%d Missing IC hndlr\n",cc->pass;

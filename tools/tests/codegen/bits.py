@@ -14,7 +14,7 @@ through a pointer; the bytes beside the variable are watched.
   BitsJoin.HC   6   two shifts that come to 64 or more
   BitsMask.HC   7   if (a&mask) with a mask wider than a
   BitsWide.HC   8   a=(*p|=0x10000)
-  BitsSmall.HC  10  switch (F64), -0.0 and other small ones
+  BitsSmall.HC  10  switch (F64) is refused, a=(b*=1.5), lock *p+=1
   BitsReg.HC    11  v&=~1 on a variable in a register clears its upper half
   BitsRef.HC    12  h=(*p+=x) with F64
   BitsInc.HC    13  f++ of an F64 in an expression
@@ -204,12 +204,44 @@ def wide():
 
 def small():
     o = Out("BitsSmall.HC")
+    o.text.append("""Bool BiRefused(U8 *src)
+{//TRUE if the compiler refuses src. Nothing is run.
+  CCmpCtrl *cc=CmpCtrlNew(src,CCF_DONT_FREE_BUF);
+  Bool res=FALSE;
+  U8 *mc;
+  I64 type;
+  QueIns(cc,Fs->last_cc);
+  try {
+    Lex(cc);
+    while (cc->token) {
+      mc=LexStmt2Bin(cc,&type);
+      if (mc!=INVALID_PTR)
+        Free(mc);
+    }
+  } catch {
+    Fs->catch_except=TRUE;
+    res=TRUE;
+  }
+  QueRem(cc);
+  return res;
+}
+""")
     for v, want in (("1", 1), ("2", 2), ("2.9", 2), ("-3.5", -3), ("7", 99)):
-        o.fun(f"Small_Switch_{name(v)}", f"F64 f={v};", "I64 r=99;", "switch (f) {\n  case -3: r=-3; break;\n  case 1: r=1; break;\n  case 2: r=2; break;\n  }",
-              f"if (r!={want}) return 1;", "return 0;")
+        o.fun(f"Small_Switch_{name(v)}", f"F64 f={v};", "I64 r=99;",
+              "switch (ToI64(f)) {\n  case -3: r=-3; break;\n  case 1: r=1; break;\n  case 2: r=2; break;\n  }", f"if (r!={want}) return 1;", "return 0;")
+    for n, (kind, want) in enumerate((("F64 x=1", 1), ("F64 x=1,*y=&x", 1), ("I64 x=1", 0), ("U8 x=1", 0), ("F64 *x=NULL", 0))):
+        o.fun(f"Small_SwitchType_{n}", f'if (BiRefused("I64 BiSw{n}(){{{kind}; switch (x) {{case 1: return 1;}} return 0;}}")!={want}) return 1;', "return 0;")
     for (t, old), c, (w, keep) in product((("U8", 10), ("I8", 10), ("U16", 10), ("I32", 10), ("I64", 10)), ("1.5", "2.5"), (("R", "reg"), ("M", "noreg"))):
         o.fun(f"Small_MulF64_{t}_{name(c)}_{w}", f"{t} {keep} b={old};", "I64 a;", f"a=(b*={c});", f"if (a!={int(old * Fraction(c))}) return 1;",
               f"if (b!={int(old * Fraction(c))}) return 2;", "return 0;")
+    classes(o)
+    for t in INTS:
+        for (where, decl, b, at), (op, sign, fun), (k, c), old in product(places(t, False), (
+                ("Add", "+=", lambda x, m: x + m), ("Sub", "-=", lambda x, m: x - m), ("Or", "|=", lambda x, m: x | m),
+                ("And", "&=", lambda x, m: x & m), ("Xor", "^=", lambda x, m: x ^ m)), (("C", 1), ("C", 300), ("V", 1), ("V", 0x1234)), (6, -1)):
+            x = fit(t, old)
+            o.fun(f"Small_Lock_{t}_{where}_{op}_{k}{c}_{name(old)}", f"I64 m={c};", *guarded(t, decl, b, at, x, f"lock {b}{sign}{c if k == 'C' else 'm'};"),
+                  f"if ({b}!={lit(fit(t, fun(x, c)))}) return 2;", "return m-m;")
     return o.done()
 
 

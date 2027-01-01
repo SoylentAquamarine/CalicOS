@@ -461,6 +461,21 @@ U0 ICMod(CIntermediateCode *tmpi,I64 rip)
 	MDF_REG+RT_I64,REG_RDX,0,rip);
 }
 
+U0 ICLockOp(CIntermediateCode *tmpi,I64 rs,CICType t,I64 r,I64 d,I64 op,I64 rip)
+{//LOCK needs an operation on memory: ADD U16 [mem],reg
+  I64 i=ICModr1(rs,t,r,d);
+  ICU8(tmpi,OC_LOCK_PREFIX);
+  if (t.raw_type<RT_I16) {
+    ICRex(tmpi,i.u8[1]);
+    op--;
+  } else if (t.raw_type<RT_I32)
+    ICOpSizeRex(tmpi,i.u8[1]);
+  else
+    ICRex(tmpi,i.u8[1]);
+  ICU16(tmpi,i.u8[2]<<8+op);
+  ICModr2(tmpi,i,,d,rip);
+}
+
 U0 ICAddSubEctEqu(CIntermediateCode *tmpi,U8 type_pointed_to,
 	CICType t1,I64 r1,I64 d1,CICType t2,I64 r2,I64 d2,
 	CICType t3,I64 r3,I64 d3,I64 op,I64 rip)
@@ -478,6 +493,12 @@ U0 ICAddSubEctEqu(CIntermediateCode *tmpi,U8 type_pointed_to,
       return;
     } else {
       done=FALSE;
+      if (tmpi->ic_flags&ICF_LOCK && !t1.mode && type_pointed_to<RT_I64 &&
+	    t2&MDG_DISP_SIB_RIP) {
+	ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,t3,r3,d3,rip);
+	ICLockOp(tmpi,REG_RAX,t2&MDG_MASK+type_pointed_to,r2,d2,op.u8[5],rip);
+	return;
+      }
       if (type_pointed_to>=RT_I64) {
 	if (!t1.mode && t2&MDG_REG_DISP_SIB_RIP) {
 	  if (t3&MDF_REG)
@@ -533,6 +554,12 @@ U0 ICAddSubEctEqu(CIntermediateCode *tmpi,U8 type_pointed_to,
       }
     }
   } else {
+    if (tmpi->ic_flags&ICF_LOCK && !t1.mode) {
+      ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,t3,r3,d3,rip);
+      ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,t2,r2,d2,rip);
+      ICLockOp(tmpi,REG_RAX,MDF_DISP+type_pointed_to,REG_RCX,0,op.u8[5],rip);
+      return;
+    }
     done=FALSE;
     if (t3&MDF_IMM && op.u8[2]) {
       if (!d3.u32[1]) {

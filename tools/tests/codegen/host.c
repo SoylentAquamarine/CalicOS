@@ -103,6 +103,7 @@ int main(int ac,char**av){
  B*cb=load(av[2],C);B*ct=C+*(I*)(C+16);
  call(find("LoadPass1"),3,(I)ct,(I)cb,(I)0);
  call(find("LoadPass2"),3,(I)ct,(I)cb,(I)0);
+ *(uint32_t*)find("SYS_RUN_LEVEL")|=1<<18; //RLf_ADAM_SERVER: an error in a source is an exception, no panic
  for(int i=5;i<ac;i++){FILE*f=fopen(av[i],"rb");char*b=(char*)c_malloc(1<<25,0,0);size_t n=fread(b,1,(1<<25)-1,f);fclose(f);
   I r=call(find("ExePutS"),4,(I)b,c_abs((I)av[i],0,0),(I)0,(I)0);}
 }
