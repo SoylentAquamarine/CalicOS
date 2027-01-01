@@ -3,12 +3,14 @@
 
   worker.py setup NAME HOST IP         make a computer known; prints its etc/Worker.TXT (HOST: its name for ssh and onbox)
   worker.py serve                      answer the computers, until ended
-  worker.py add FILE... [--for NAME] [--limit 120] [--harmless] [--run FILE] [--kind ring0|restart] [--name TEXT]
+  worker.py add FILE... [--for NAME] [--limit 120] [--harmless] [--run FILE] [--kind ring0|ring3|restart] [--name TEXT]
   worker.py list [-n 20]               the newest jobs and the computers
   worker.py show NUMBER                all about one job, with its output
   worker.py hold NAME|all              give no more jobs to it, and wait until the one that runs has ended
   worker.py release NAME|all
 
+ring0: compiled and run with full rights. ring3: behind the walls, as a person's own program; a FILE.TXT is typed there
+line by line. restart: only that.
 The first FILE is run unless --run says otherwise. A job without --harmless only goes to a computer with a watchdog.
 While a job runs on a computer its lock of ~/bin/onbox is taken; while somebody else has that, it gets no job.
 A job is handed out once. If nothing is heard of it, it ends as "no answer".
@@ -34,7 +36,7 @@ HOME = Path(os.environ.get("WORKER_DIR", Path.home() / ".calicos-worker"))
 LOCKS = Path(os.environ.get("WORKER_LOCKS", Path.home() / ".vmslots"))
 PORT = 8771
 NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,36}")
-KINDS = ("ring0", "restart")
+KINDS = ("ring0", "ring3", "restart")
 AFTER = 420        # seconds after its limit in which a job may still be reported: a restart takes a while
 OUT_MAX = 0x40000
 
@@ -112,7 +114,9 @@ def add(files, kind="ring0", limit=120, harmless=False, target=None, run=None, t
     top.mkdir(parents=True, exist_ok=True)
     with open(HOME / "add.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        number = max([n for n, _ in jobs()], default=0) + 1
+        last = HOME / "last-number"     # never one that was there before, also when old jobs were deleted
+        number = max([n for n, _ in jobs()] + [int(last.read_text()) if last.exists() else 0]) + 1
+        write(last, str(number))
         new = top / "new"
         shutil.rmtree(new, ignore_errors=True)
         (new / "files").mkdir(parents=True)

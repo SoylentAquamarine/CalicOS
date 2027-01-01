@@ -2,6 +2,7 @@
 """The test worker (src/System/Worker, tools/worker.py) in QEMU: python3 -B tools/tests/worker_vm.py IMAGE [--inject] [--only PART,...]
 
 off     nothing is set: it is off and calls nobody         kinds   jobs that pass, fail, throw, crash, print a lot, overrun
+ring3   programs behind the walls, and a command line         page    what the Control Panel shows (pictures)
 switch  off in the middle of a job; the keyboard is used; somebody else has the computer
 refuse  a wrong signature, another computer's job, an old job, the same answer twice, a changed file, no watchdog
 crash   a job that hangs the computer, one that ends in the debugger, a restart; three crashes in a row (7 minutes)
@@ -19,8 +20,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 FOLDER = ROOT / "build/worker_vm"
-shutil.rmtree(FOLDER, ignore_errors=True)
-(FOLDER / "locks").mkdir(parents=True)
 os.environ.update(WORKER_DIR=str(FOLDER / "worker"), WORKER_LOCKS=str(FOLDER / "locks"))
 from tools import worker  # noqa: E402
 from tools.tests import slot_vm as sv  # noqa: E402
@@ -51,7 +50,8 @@ class Trick:
                 data = data[:-3] + b"9;\n"
             elif s.trick == "again":
                 data = s.last
-            s.last = data
+            else:
+                s.last = data
         self.c.sendall(data)
 
 
@@ -73,6 +73,8 @@ class Server(worker.Server):
 class Tests:
     def __init__(self, a):
         self.failed = 0
+        shutil.rmtree(FOLDER, ignore_errors=True)
+        (FOLDER / "locks").mkdir(parents=True)
         image = FOLDER / "image.raw"
         shutil.copyfile(a.image, image)
         c = f"{image}@@{sv.C*512}"
@@ -173,6 +175,35 @@ class Tests:
         self.say("Test worker" not in self.g.ask('I64 wvi;rb=StrNew("");for (wvi=0;wvi<fw.rule_num;wvi++) rb=MStrPrint("%s%s\\n",rb,fw_rules[wvi].why);'),
                  "no firewall rule stays")
 
+    def ring3(self):
+        before = self.g.num("Fs->parent_task->data_heap->used_u8s")
+        run = [(self.add('"Hello $$FG$$5 dollars\\n";\n"%d\\n",6*7;\n', kind="ring3"), "ok", "42"),
+               (self.add('"before\\n";\nI64 *p=0x100000;\n*p=1;\n"after\\n";\n', kind="ring3"), "crashed in ring 3", "before"),
+               (self.add('"FAIL 1\\n";\n', kind="ring3"), "failed", "FAIL 1"),
+               (self.add('"before\\n";\nwhile (TRUE);\n', kind="ring3", limit=4), "overran", "before"),
+               (worker.add([("Lines.TXT", b"I64 a=5;\n)(;\na*9;\n")], limit=20, harmless=True, kind="ring3"), "ok, all lines", "45")]
+        for number, want, text in run:
+            self.check(number, want, text)
+        self.say(True, f"memory of the system: {before} before, {self.g.num("Fs->parent_task->data_heap->used_u8s")} after")
+
+    def page(self):
+        """What the Control Panel shows"""
+        g = self.g
+        g.order("WkOpen(0);")
+        time.sleep(3)
+        g.shot("page-on")
+        g.key("esc")
+        text = g.answer(0)
+        self.say("EXCEPTION" not in text, "the page opens and closes", text)
+        g.ask("WkSwitch(OFF);wk.set=FALSE;Move(\"::/etc/Worker.TXT\",\"::/etc/Worker.OLD\");")
+        g.order("WkOpen(0);")
+        time.sleep(3)
+        g.shot("page-empty")
+        g.key("esc")
+        text = g.answer(0)
+        self.say("EXCEPTION" not in text, "the page without a key opens and closes", text)
+        g.ask("Move(\"::/etc/Worker.OLD\",\"::/etc/Worker.TXT\");WkSwitch(ON);wk.used_at=-1000000;")
+
     def switch(self):
         n = self.add('"long\\n";\nSleep(1000000);\n', limit=60)
         self.wait(n, 60, "running")
@@ -265,7 +296,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", type=Path)
     p.add_argument("--inject", action="store_true")
-    p.add_argument("--only", default="off,kinds,switch,refuse,crash")
+    p.add_argument("--only", default="off,kinds,ring3,page,switch,refuse,crash")
     a = p.parse_args()
     began = time.time()
     t = Tests(a)

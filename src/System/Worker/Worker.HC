@@ -60,7 +60,7 @@ class CWk
   U8	file[40],how[128];
   CWkFile *f;
   CTask *job;			//Looked at in the timer's interrupt
-  I64	until,dead,began,ms;
+  I64	until,dead,began,ms,res;
   //What it printed
   U8	*out;
   I64	out_len,dollar;
@@ -284,8 +284,8 @@ U0 WkChar(I64 ch)
 }
 
 Bool WkMine()
-{//The job, a task it started, or the worker itself. None of them has a window
-  return Fs==wk.task || wk.job && (Fs==wk.job || Fs->parent_task==wk.job);
+{//The job, a task it started, or the worker itself. None of them has a window. (A ring 3 job has)
+  return Fs==wk.task || wk.job && wk.kind==WK_RING0 && (Fs==wk.job || Fs->parent_task==wk.job);
 }
 
 Bool WkPutKey(I64 ch,I64 sc)
@@ -298,6 +298,9 @@ Bool WkPutKey(I64 ch,I64 sc)
 
 Bool WkPutS(U8 *st)
 {
+  //The debugger waits for somebody at the keyboard, with the clock stopped. Nobody is there: start again. The
+  //log has noted the crash by now (Fault2), and WkCrashed reports it
+  if (wk.job && IsDbgMode && wk_reboot && StrMatch("CalicOS Debugger",st)) (*wk_reboot)();
   if (!WkMine) return FALSE;
   if (Fs!=wk.task)
     while (*st) WkChar(*st++);
@@ -319,6 +322,50 @@ U0 WkJobTask(I64)
     if (Fs->except_ch=='Fault') StrPrint(wk.how,"crashed: fault %d at %p",crash_num,crash_rip);
     else StrPrint(wk.how,"threw %c",Fs->except_ch);
   }
+}
+
+U0 WkDocOut(CTask *t)
+{//What stands in the job's window
+  U8 *b=NULL,*s;
+  CDoc *doc=t->put_doc;
+  if (!doc || doc->doc_signature!=DOC_SIGNATURE_VAL) return;
+  try
+    b=DocSave(doc);
+  catch
+    Fs->catch_except=TRUE;
+  wk.out_len=wk.dollar=0;
+  if (s=b)
+    while (*s) WkChar(*s++);
+  Free(b);
+}
+
+Bool WkLines()
+{//A file of lines for the command line, not a program
+  I64 n=StrLen(wk.file);
+  return n>4 && !StrCmp(wk.file+MaxI64(n-4,0),".TXT");
+}
+
+//R3App and R3Shell are loaded after this file, so the window of a ring 3 job gets these two as text. A program runs
+//there as any other of a person's, behind the walls. Lines are typed at the command line, which is behind them too.
+#define WK_R3_PROG	"WkR3Begin;wk.res=R3App(\"" WK_JOB_DIR "/%s\");WkR3End;\n"
+#define WK_R3_LINES	"WkR3Begin;wk.res=R3Shell(FileRead(\"" WK_JOB_DIR "/%s\"));WkR3End;\n"
+
+U0 WkR3Begin()
+{
+  while (Fs!=wk.job) Yield;
+  WinTitle("Test job");
+  DocClear;
+}
+
+U0 WkR3End()
+{
+  WkDocOut(Fs);
+  if (wk.res==R3_FAULTED) StrCpy(wk.how,"crashed in ring 3");
+  else if (wk.res==R3_STOPPED) StrCpy(wk.how,"stopped");
+  else if (WkLines) StrCpy(wk.how,"ok, all lines");	//Lines may fail: that the system goes on is what counts
+  else if (wk.res) StrPrint(wk.how,"failed: result %d",wk.res);
+  else StrCpy(wk.how,"ok");
+  Exit;
 }
 
 U0 WkSay(U8 *fmt,...)
@@ -381,7 +428,11 @@ U0 WkRun()
     WkDone;
     return;
   }
-  t=Spawn(&WkJobTask,NULL,"Test job",,Fs,0x80000);
+  if (wk.kind==WK_RING3) {
+    if (WkLines) t=User(WK_R3_LINES,wk.file);
+    else t=User(WK_R3_PROG,wk.file);
+  }
+  else t=Spawn(&WkJobTask,NULL,"Test job",,Fs,0x80000);
   num=t->task_num;
   wk.job=t;
   cpu_structs[0].profiler_timer_irq=&WkTickAsm;
@@ -389,7 +440,10 @@ U0 WkRun()
     if (!why) {
       if (!wk.on) why="stopped: the worker was switched off";
       else if (cnts.jiffies>wk.until) why="overran its time and was ended";
-      if (why) Kill(t,FALSE);
+      if (why) {
+	if (wk.kind==WK_RING3) WkDocOut(t);
+	Kill(t,FALSE);
+      }
     }
     Sleep(10);
   }
@@ -551,6 +605,7 @@ U8 *WkRead(U8 *s,U8 *nonce)
   if (!WkNum(&s,"\nnumber ",&wk.num)) return "no number";
   if (wk.num<=wk.last) return "it is an old one";
   if (UpdLit(&s,"\nkind ring0\n")) wk.kind=WK_RING0;
+  else if (UpdLit(&s,"\nkind ring3\n")) wk.kind=WK_RING3;
   else if (UpdLit(&s,"\nkind restart\n")) wk.kind=WK_RESTART;
   else return "this version doesn't know its kind";
   if (!WkNum(&s,"limit ",&wk.limit) || !(1<=wk.limit<=WK_LIMIT_MAX)) return "no good limit";
@@ -754,6 +809,61 @@ public U0 WkRep()
   for (i=MaxI64(wk.lasts-WK_LAST,0);i<wk.lasts;i++)
     "  %s\n",wk.log[i%WK_LAST];
 }
+
+//================================ Settings > Test Worker
+
+U0 WkPic(CDC *dc,I64 x,I64 y,I64)
+{//A test tube
+  IcwBox(dc,x+22,y+2,20,4,LTGRAY);
+  IcwBox(dc,x+25,y+6,14,32,WHITE);
+  IcwBox(dc,x+27,y+18,10,18,LTGREEN);
+}
+
+U0 WkStatus(U8 *st,I64)
+{
+  if (!wk.on) StrCpy(st,"Off");
+  else if (*wk.stop) StrCpy(st,"Stopped");
+  else if (wk.job) StrPrint(st,"Job %d",wk.num%1000000);
+  else StrCpy(st,"Waiting");
+}
+
+U0 WkOpen(I64)
+{
+  CDoc *doc;
+  I64 choice,i;
+  U8 *st;
+  do {
+    if (!wk.on) WkSetRead;
+    if (wk.on && !wk.task) WkBegin(FALSE);	//Somebody wrote "on" into the file
+    if (!wk.set)
+      st=MStrPrint("Off. This computer can fetch test programs from another one in your network, run them by\n"
+	    "itself and send the results back. That is for computers CalicOS is tested on. It does nothing until\n"
+	    "%s names the other computer and its key.\n",WK_SET_FILE);
+    else if (!wk.on) st=StrNew("Off. Nothing is fetched.\n");
+    else st=MStrPrint("On. %s\n",wk.state);
+    doc=SetMenu("Test Worker","%$$Q",st);
+    Free(st);
+    if (wk.set) {
+      DocPrint(doc,"Jobs come from %s, port %d. Here this computer is called %s.\n",wk.host,wk.port,wk.name);
+      DocPrint(doc,"They run with full rights, if they are signed with the right key.\n\n");
+      if (wk.on) {
+	if (*wk.stop) DocPrint(doc,"$$MU,\"Go on\",LE=1$$\n");
+	else if (wk.job) DocPrint(doc,"It began %d seconds ago.\n",(cnts.jiffies-wk.began)/JIFFY_FREQ);
+	DocPrint(doc,"$$MU,\"Switch it off\",LE=2$$\n$$MU,\"Look again\",LE=3$$\n");
+      } else
+	DocPrint(doc,"$$MU,\"Switch it on\",LE=1$$\n");
+      if (wk.lasts) DocPrint(doc,"\nThe last results:\n");
+      for (i=MaxI64(wk.lasts-WK_LAST,0);i<wk.lasts;i++)
+	DocPrint(doc,"  %$$Q\n",wk.log[i%WK_LAST]);
+    }
+    choice=SetMenuRun(doc);
+    if (choice==1 && !WkSwitch(ON) || choice==2 && !WkSwitch(OFF))
+      PopUpOk("That didn't work: the setting can't be saved.");
+    if (choice==1 || choice==2) Sleep(300);	//It ends its job, or begins
+  } while (choice);
+}
+
+SettingAdd("Test Worker","Runs test programs that another computer hands out",&WkPic,&WkOpen,&WkStatus);
 
 U0 WkStart()
 {
