@@ -376,14 +376,15 @@ def whole_files(vm, bad):
 # that started it closes. %s: how it is started
 WRITER = WRITE.replace("WrGo;\n", "CTask *wr_task=NULL;\n").replace("MAlloc(", "AMAlloc(").replace(
     '  while (!desktop_drawn) Sleep(100);\n  Sleep(2500);\n  FileWrite("::/Home/UP.TXT","x",1);\n', "")
+# UP.TXT first: while the writer runs, no other task gets the disk between two of its files
 AROUND = r"""
 DirMk("::/Home/W");
 while (!desktop_drawn) Sleep(100);
 Sleep(2500);
 Adam("#include \"::/Home/WR\";");
-%s
-Sleep(1500);
 FileWrite("::/Home/UP.TXT","x",1);
+Sleep(1000);
+%s
 """
 COUNT = r"""
 U0 Count(I64)
@@ -394,7 +395,7 @@ U0 Count(I64)
   U8 *st;
   if (e1) w=e1->val;
   if (e2) c=e2->val;
-  Sleep(4000);
+  Sleep(5000);
   Kill(wr_task,FALSE);
   Sleep(7000);	//The kernel lets a task finish its file, 5 s at most
   if (c) cut=*c;
@@ -450,7 +451,7 @@ def kill(image):
     """A task is ended in the middle of a file, as Kill or a closed window does it any day. The count of writes
     going on must be 0 afterwards, and the disk whole."""
     def check(vm, bad):
-        vm.wait(12)
+        vm.wait(14)
         said = vm.text("Home/COUNT.TXT").strip()
         print("    after Kill in the middle of a file:", said or "nothing written")
         if not said.startswith("writes 0 cut 0 alive 0"):
@@ -547,27 +548,33 @@ def tabs(image):
 
 
 HOLD = r"""
+U0 (*hk_kb)(U8 raw,Bool in_irq,U8 *last,I64 *sc);
+U8 hk_last1=0,hk_last2=0;
+I64 hk_sc1=0,hk_sc2=0;
+U0 HoldByte(I64 b)
+{//As a PS/2 keyboard's byte: first the interrupt's way, then the window manager's
+  (*hk_kb)(b,TRUE,&hk_last1,&hk_sc1);
+  (*hk_kb)(b,FALSE,&hk_last2,&hk_sc2);
+}
 U0 HoldKeys(I64)
-{//Ctrl-Alt-Delete held down for two seconds, as the keyboard's interrupt brings it: Delete comes
-//again ten times a second, and is let go only at the end
+{//Ctrl-Alt-Delete held down for two seconds: Delete comes again ten times a second, and is let
+//go only at the end
   CHashExport *e=HashFind("KbdBuildSC",adam_task->hash_table,HTT_EXPORT_SYS_SYM);
-  U0 (*kb)(U8 raw,Bool in_irq,U8 *last,I64 *sc);
-  U8 last=0;
-  I64 sc=0,i;
+  I64 i;
   if (!e) return;
-  kb=e->val;
+  hk_kb=e->val;
   Sleep(8000);
-  (*kb)(0x1D,TRUE,&last,&sc);
-  (*kb)(0x38,TRUE,&last,&sc);
+  HoldByte(0x1D);
+  HoldByte(0x38);
   for (i=0;i<20;i++) {
-    (*kb)(0xE0,TRUE,&last,&sc);
-    (*kb)(0x53,TRUE,&last,&sc);
+    HoldByte(0xE0);
+    HoldByte(0x53);
     Sleep(100);
   }
-  (*kb)(0xE0,TRUE,&last,&sc);
-  (*kb)(0xD3,TRUE,&last,&sc);
-  (*kb)(0xB8,TRUE,&last,&sc);
-  (*kb)(0x9D,TRUE,&last,&sc);
+  HoldByte(0xE0);
+  HoldByte(0xD3);
+  HoldByte(0xB8);
+  HoldByte(0x9D);
   FileWrite("::/Home/KEYS.TXT","x",1);
 }
 Spawn(&HoldKeys,NULL,"HoldKeys");
