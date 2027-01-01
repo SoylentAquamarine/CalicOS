@@ -428,6 +428,16 @@ class Gate(unittest.TestCase):
         self.assertNotIn("built ", self.gate("good", "--reuse")[1])
         self.assertEqual(self.git("log", "--oneline", "main").count("\n"), 2)   # main untouched
 
+    def test_without_merging(self):
+        self.git("checkout", "-q", "main")
+        self.write("new.txt", "in main\n")
+        self.commit("main moves on")
+        self.git("checkout", "-q", "work")
+        r, out = self.gate("good", "--no-merge")
+        self.assertEqual(r, 0, out)
+        self.assertFalse((self.repo / "new.txt").exists())
+        self.assertIn("main NOT merged, it has 1 commits more", out.splitlines()[-1])
+
     def test_not_ready(self):
         r, out = self.gate("good,bad")
         self.assertEqual(r, 1, out)

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """gate.py: is a finished branch ready for main? No merging into main, no pushing. See AGENTS.md.
 
-    gate BRANCH-WORKTREE --tests LIST [--prio side] [--reuse] [--dry-run]
+    gate BRANCH-WORKTREE --tests LIST [--prio side] [--reuse] [--no-merge] [--dry-run]
 
 Checks that the tree is clean, merges main into the branch (stops at a conflict and says where), does one full
 build, runs the tests side by side through fleet.py, and ends with READY or NOT READY, the commit and the build.
 LIST: "short", "full" or names, joined by commas. A name is a file in tools/tests without .py ("smoke" is
 tools/qemu/smoke.py); words after a colon are its arguments: "shell_fuzz:--seed 51". shutdown_vm and log_vm
 without arguments are split into parts. For
-ssh_client_vm write "+" for the commas of --only. --reuse: don't build again if this commit's image is there.
+ssh_client_vm write "+" for the commas of --only. --reuse: don't build again if this commit's image is there. --no-merge: leave main out.
 Each test's output is in WORKTREE/build/gate/. Exit 0: READY, 1: NOT READY, 2: no tests were run.
 """
 import argparse
@@ -115,7 +115,7 @@ def stop(text):
     sys.exit(2)
 
 
-def prepare(tree):
+def prepare(tree, merge=True):
     """A clean branch with main in it. Returns the branch."""
     branch = git(tree, "symbolic-ref", "--short", "-q", "HEAD").stdout.strip()
     if not branch or branch == "main":
@@ -123,6 +123,8 @@ def prepare(tree):
     dirty = git(tree, "status", "--porcelain").stdout
     if dirty:
         stop("the tree isn't clean:\n" + dirty.rstrip())
+    if not merge:
+        return branch
     r = git(tree, "merge", "--no-edit", "main")
     if r.returncode:
         files = git(tree, "diff", "--name-only", "--diff-filter=U").stdout.split()
@@ -146,6 +148,7 @@ def main(argv):
     p.add_argument("--tests", required=True)
     p.add_argument("--prio", choices=("core", "side"), default="core")
     p.add_argument("--reuse", action="store_true")
+    p.add_argument("--no-merge", action="store_true", help="test the branch as it is, without today's main")
     p.add_argument("--dry-run", action="store_true", help="only say which runs the list makes")
     a = p.parse_args(argv)
     tree = a.worktree.resolve()
@@ -153,7 +156,7 @@ def main(argv):
         for name, script, args in jobs_of(a.tests, tree):
             print(name, "->", "NO SUCH TEST" if not script else shlex.join([script, *args]))
         return 0
-    branch = prepare(tree)
+    branch = prepare(tree, not a.no_merge)
     head = git(tree, "rev-parse", "HEAD").stdout.strip()
     rev = git(tree, "rev-parse", "--short", "HEAD").stdout.strip()
     jobs = jobs_of(a.tests, tree)
@@ -164,7 +167,11 @@ def main(argv):
     out.mkdir(parents=True, exist_ok=True)
     image = image_of(tree, head) if a.reuse else None
     env = dict(os.environ, VM_WHO=os.environ.get("VM_WHO") or f"gate-{tree.name}", VM_PRIO=a.prio)
-    print(f"{branch} at {rev}, main merged", flush=True)
+    main_in = "main merged"
+    if a.no_merge:
+        n = git(tree, "rev-list", "--count", "HEAD..main").stdout.strip()
+        main_in = f"main NOT merged, it has {n} commits more" if n != "0" else "main is in it"
+    print(f"{branch} at {rev}, {main_in}", flush=True)
     if not image:
         t = time.time()
         with open(out / "build.txt", "w") as f:
@@ -199,7 +206,7 @@ def main(argv):
         bad.append("the tree changed while the tests ran")
     print(f"{'NOT READY' if bad else 'READY'}: commit {head[:12]} of {branch}, build {image}, "
           f"{len(results) - sum(1 for _, r in results if r)} of {len(results)} runs passed"
-          + (f"; not passed: {', '.join(bad)}" if bad else ""))
+          + (f"; not passed: {', '.join(bad)}" if bad else "") + (f"; {main_in}" if a.no_merge else ""))
     return 1 if bad else 0
 
 
