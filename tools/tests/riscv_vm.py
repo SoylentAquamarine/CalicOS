@@ -160,6 +160,10 @@ U0 AgR(U8 *name,I64 got)
   }
 }
 
+U0 AgSave()
+{//The x86-64 frame saves its text after each group.
+}
+
 U0 AgDone()
 {
   AgNum(ag_checks);
