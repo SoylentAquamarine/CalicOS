@@ -4,7 +4,7 @@
 arp    asking who has an address, telling the others, hearing of a clash       places  calls nobody takes
 reuse  many short SSH commands in a row       owner  the program with a connection is stopped
 over   more output than the client has room for, in one packet of lines        torn    a packet sent in part
-dead   the other side has gone, and a caller that never logs in (3 minutes)
+dead   the other side has gone, and a caller that never logs in (8 minutes)
 quiet  a silent session, and a long command that lets nothing else run (5 minutes)
 gone   a session whose computer has gone (2 minutes)       idle  half an hour of silence, with the clock moved
 packets NetTest.HC
@@ -358,11 +358,11 @@ class Tests:
         w = threading.Thread(target=watch)
         w.start()
         end = None
-        while time.time() - t < 150 and not end:
+        while time.time() - t < 340 and not end:
             time.sleep(2)
             if g.ask("rb=StrNew(TCPError(xc));"):
                 end = time.time() - t
-        self.say(end and 80 < end < 125, f"a quiet connection whose other side has gone ends after {end or 999:.0f} s")
+        self.say(end and 280 < end < 325, f"a quiet connection whose other side has gone ends after {end or 999:.0f} s")
         w.join()
         self.say(bool(gone) and 110 < gone[0] < 135, f"a caller who never logs in is sent away after {(gone or [999])[0]:.0f} s")
         g.ask("TCPClose(xc);nv_port=0;")
@@ -438,8 +438,6 @@ class Tests:
                      'I64 gj;for (gj=0;gj<TCP_NUM;gj++) rb=MStrPrint("%s %d:%d:%d",rb,tcp_conns[gj].state,tcp_conns[gj].port,tcp_conns[gj].my_port);')))
         p.kill()
         time.sleep(110)
-        n = self.g.num("ssh_cur!=0")
-        self.say(n == 0, "is over 110 s after its computer has gone", n)
         r = self.ssh('"after\\n";', seconds=30)
         self.say("after" in r.stdout, "110 s after a session's computer has gone others can log in", r)
         self.g.ask("nv_port=0;")

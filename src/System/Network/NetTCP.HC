@@ -43,7 +43,8 @@
 #define TCP_DEAD	(100*JIFFY_FREQ)	//No sign of life while we wait for an ACK
 #define TCP_QUIET	(60*JIFFY_FREQ)	//Nothing heard for so long: ask if the other side is still there
 #define TCP_ASK_WAIT	(10*JIFFY_FREQ)	//Time for an answer
-#define TCP_ASKS	4		//So many without an answer: it has gone
+#define TCP_ASKS	24		//So many without an answer: it has gone. After 5 minutes in all: a cable may
+				//be out for a while, or a router start again
 #define TCP_LINGER	(20*JIFFY_FREQ)	//Time to finish after TCPClose()
 #define TCP_TIME_WAIT	(10*JIFFY_FREQ)	//Answer late repeats for this long after the end
 

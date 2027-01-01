@@ -9,8 +9,8 @@
 // - Login only with a key listed in Keys.HC. No passwords exist, so none can be guessed.
 // - One connection at a time. Strangers get 10 tries, then the connection is dropped.
 // - Who hasn't logged in after 2 minutes is sent away. A session may be silent as long as it likes:
-//   NetTCP.HC asks whether the other computer is still there. Only after half an hour of silence
-//   it makes room for the next caller.
+//   NetTCP.HC asks whether the other computer is still there. It makes room for the next caller after
+//   half an hour of silence, or when the other computer hasn't answered for about 100 seconds.
 // - Each line you send is Calico C, run in the SSH task. Its output comes back to you.
 //
 //Exceptions and compiler errors are caught and sent back. Both first wait for the Adam task
@@ -25,6 +25,7 @@
 
 #define SSH_CAP_MAX	0x40000		//Most output kept from one command
 #define SSH_IDLE_MS	(30*60*1000)	//So long silent: hang up when somebody else calls
+#define SSH_ASKS	4		//Or so many questions of NetTCP.HC without an answer
 #define SSH_LOGIN_MS	(120*1000)	//Time to log in
 
 U8 ssh_host_pk[32];
@@ -77,12 +78,15 @@ Bool SshNextWaits()
 
 Bool SshTooLong(CSsh *s)
 {
+  CTCP *c;
   if (!s->authed) {
     if (cnts.jiffies-s->call_t<SSH_LOGIN_MS) return FALSE;
     SshLog("no login in %d s",SSH_LOGIN_MS/1000);
   } else {
-    if (cnts.jiffies-s->last_t<SSH_IDLE_MS || !SshNextWaits) return FALSE;
-    SshDisconnect(s,"Silent for half an hour, and somebody else calls.");
+    if (!SshNextWaits) return FALSE;
+    c=TCPFind(s->tcp);
+    if (cnts.jiffies-s->last_t<SSH_IDLE_MS && (!c || c->ask_n<SSH_ASKS)) return FALSE;
+    SshDisconnect(s,"Silent for too long, and somebody else calls.");
   }
   s->done=TRUE;
   return TRUE;
