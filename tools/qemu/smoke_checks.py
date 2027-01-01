@@ -43,7 +43,7 @@ U0 SmRun(U8 *name,U0 (*fn)())
     SmSerial("SMOKE|PASS|%s\n",name);
   } catch {
     if (!sm_why[0])
-      StrCpy(sm_why,"exception");
+      StrPrint(sm_why,"exception %c",Fs->except_ch);
     SmSerial("SMOKE|FAIL|%s|%s\n",name,sm_why);
     Fs->catch_except=TRUE;
   }

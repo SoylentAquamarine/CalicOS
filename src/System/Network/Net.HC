@@ -83,6 +83,8 @@ extern Bool FwOut(CNetPkt *p);
 extern Bool FwARP(I64 ip);
 extern Bool FwReady();
 extern Bool FwAllows(I64 proto,I64 ip,I64 port);
+extern Bool FwTCP(I64 ip,I64 port,I64 my_port);
+extern U0 FwTick(Bool all=FALSE);
 
 //================================ Addresses
 
@@ -384,6 +386,7 @@ U0 NetTask(U8 *)
 	n++;
       NetCfgTick;
       TCPTick;
+      FwTick;
       Sleep(1);
     }
   } catch {				//A mistake in our code: everything off
@@ -392,6 +395,7 @@ U0 NetTask(U8 *)
     (*net.hw->driver->net_stop)(net.hw);
     Fs->catch_except=TRUE;
   }
+  FwTick(TRUE);
   net.task_on=FALSE;
 }
 

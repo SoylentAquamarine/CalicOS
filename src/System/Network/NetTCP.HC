@@ -45,6 +45,8 @@
 #define TCP_ASK_WAIT	(10*JIFFY_FREQ)	//Time for an answer
 #define TCP_ASKS	24		//So many without an answer: it has gone. After 5 minutes in all: a cable may
 				//be out for a while, or a router start again
+#define TCP_HOLD_MOST	JIFFY_FREQ	//A packet can't be handed to the card: try again after 1 ms, 2, 4...
+#define TCP_BAR_WAIT	(JIFFY_FREQ/4)	//How often we look if the firewall still allows a connection
 #define TCP_LINGER	(20*JIFFY_FREQ)	//Time to finish after TCPClose()
 #define TCP_TIME_WAIT	(10*JIFFY_FREQ)	//Answer late repeats for this long after the end
 
@@ -106,6 +108,8 @@ class CTCP
   I64	ask_at,ask_n;		//Questions whether the other side is still there, not answered yet
   CTask	*task;			//The program that uses it. NULL: nobody has taken the call yet
   I64	task_num;
+  I64	hold,hold_at,		//The last piece couldn't be handed out: the next try. hold_at 0: it could
+	bar_at;			//When we ask the firewall again
 };
 
 CTCP tcp_conns[TCP_NUM];
@@ -211,7 +215,7 @@ U0 TCPChallenge(CTCP *c)
 
 U0 TCPBreak(CTCP *c,U8 *why,Bool tell)
 {//End a connection badly. tell: also send a reset to the other side.
-  if (tell && c->state==TCPS_OPEN)
+  if (tell && c->state==TCPS_OPEN && FwTCP(c->ip,c->port,c->my_port))
     TCPSegment(c,c->nxt,TCPF_RST|TCPF_ACK,0,0);
   c->why=why;
   if (c->closed || c->heard && !c->taken)
@@ -223,7 +227,7 @@ U0 TCPBreak(CTCP *c,U8 *why,Bool tell)
 U0 TCPOut(CTCP *c)
 {//Send whatever may be sent now: as much as the other side has room for and the network can take.
   I64 flight,n,room,flags;
-  Bool fin,more=TRUE;
+  Bool fin,more=!c->hold_at || cnts.jiffies>=c->hold_at;
   while (more && c->state==TCPS_OPEN) {
     more=FALSE;
     flight=TCPDiff(c->nxt,c->una);
@@ -245,8 +249,20 @@ U0 TCPOut(CTCP *c)
 	flags|=TCPF_FIN;
       if (n && flight+n==c->out_len)
 	flags|=TCPF_PSH;
-      if (!TCPSegment(c,c->nxt,flags,flight,n))
-	break;				//The card is busy. Next millisecond.
+      if (!TCPSegment(c,c->nxt,flags,flight,n)) {
+	//The card is busy for a moment, or takes nothing at all. Wait longer each time, and not
+	//for ever: this is no sign of life.
+	if (!c->hold_at) {
+	  c->hold=1;
+	  if (TCPDiff(c->top,c->una)<=0)
+	    c->alive_t=cnts.jiffies;
+	}
+	c->hold_at=cnts.jiffies+c->hold;
+	c->hold=MinI64(c->hold*2,TCP_HOLD_MOST);
+	c->bar_at=0;			//Or the firewall refused it: look at once
+	break;
+      }
+      c->hold_at=0;
       if (!c->rtt_t0 && c->nxt==c->top) {	//Time a new piece, never a repeated one
 	c->rtt_seq=TCPAdd(c->nxt,n+fin);
 	c->rtt_t0=cnts.jiffies;
@@ -690,6 +706,14 @@ U0 TCPTickOne(CTCP *c)
       return;
     }
   }
+  if ((c->state==TCPS_CALLING || c->state==TCPS_OPEN || c->state==TCPS_HEARD) && now>=c->bar_at &&
+	net.ip==c->my_ip) {
+    c->bar_at=now+TCP_BAR_WAIT;
+    if (!FwTCP(c->ip,c->port,c->my_port)) {	//Trying again would be refused again
+      TCPBreak(c,"The firewall doesn't allow this connection any more. See Settings > Firewall.",FALSE);
+      return;
+    }
+  }
   switch (c->state) {
     case TCPS_CALLING:
       if (net.ip!=c->my_ip)
@@ -721,14 +745,14 @@ U0 TCPTickOne(CTCP *c)
 	c->end_at=now+TCP_TIME_WAIT;
 	return;
       }
-      if ((c->again_at || c->probe_at || TCPDiff(c->top,c->una)>0) && now-c->alive_t>=TCP_DEAD) {
+      if ((c->again_at || c->probe_at || c->hold_at || TCPDiff(c->top,c->una)>0) && now-c->alive_t>=TCP_DEAD) {
 	TCPBreak(c,"The other machine stopped answering.",TRUE);
 	return;
       }
       //Nothing is under way, so nobody would notice that the other side has gone. Ask: a segment
       //with an old number must be answered (RFC 9293, 3.8.4). The questions are counted, not the
       //time: a program that lets nothing else run for minutes must not end a good connection.
-      if (TCPDiff(c->top,c->una)<=0 && !c->again_at && !c->probe_at && now-c->alive_t>=TCP_QUIET &&
+      if (TCPDiff(c->top,c->una)<=0 && !c->again_at && !c->probe_at && !c->hold_at && now-c->alive_t>=TCP_QUIET &&
 	    (!c->ask_n || now>=c->ask_at)) {
 	if (c->ask_n>=TCP_ASKS) {
 	  TCPBreak(c,"The other machine stopped answering.",TRUE);

@@ -1408,6 +1408,7 @@ U0 CDBootTime(I64 took)
 //more than a tenth: a USB stick isn't written at every start.
   U8 *st,buf[32];
   I64 old=0;
+  FwGood;	//Write combining did no harm (Gr/FbWc.HC)
   if (FileFind("::/etc/StartTime.TXT") && (st=FileRead("::/etc/StartTime.TXT"))) {
     old=Str2I64(st);
     Free(st);

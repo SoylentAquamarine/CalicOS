@@ -9,7 +9,7 @@ class Sheet(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.env = dict(os.environ, VMSLOT_DIR=os.path.join(self.tmp.name, "sheet"), VMSLOT_TRIAL="1", VM_WHO="trial")
-        for k in ("VM_LIMIT", "SLOT_LIMIT", "VMSLOT_HELD"):
+        for k in ("VM_LIMIT", "SLOT_LIMIT", "VMSLOT_HELD", "VM_PRIO"):
             self.env.pop(k, None)
         self.log = os.path.join(self.tmp.name, "log")
         open(self.log, "w").close()
@@ -25,8 +25,8 @@ class Sheet(unittest.TestCase):
         out, err = p.communicate(timeout=60)
         return p.returncode, out, err
 
-    def job(self, kind, name, secs):
-        return self.vm(kind, "bash", "-c", f"echo s{name} >> {self.log}; sleep {secs}; echo e{name} >> {self.log}", wait=False)
+    def job(self, kind, name, secs, **env):
+        return self.vm(kind, "bash", "-c", f"echo s{name} >> {self.log}; sleep {secs}; echo e{name} >> {self.log}", wait=False, **env)
 
     def lines(self):
         return open(self.log).read().split()
@@ -68,6 +68,25 @@ class Sheet(unittest.TestCase):
         l = self.lines()
         self.assertEqual(l[:4], ["sR", "eR", "sA", "eA"], l)
         self.assertEqual(sorted(l[4:]), ["eB", "eS", "sB", "sS"], l)
+
+    def test_side_work_waits_for_core_work(self):
+        for kind in ("run", "build"):
+            self.vm("places", "1")
+            open(self.log, "w").close()
+            jobs = [self.job(kind, "first", 1.5)]
+            time.sleep(0.4)
+            for name, prio in (("S1", "side"), ("S2", "side"), ("C1", "core"), ("C2", "core")):
+                jobs.append(self.job(kind, name, 0.3, VM_PRIO=prio))
+                time.sleep(0.2)
+            self.assertIn(f"{kind} side: ", self.vm("list")[1])
+            for j in jobs:
+                j.communicate(timeout=60)
+            self.assertEqual([l for l in self.lines() if l[0] == "s"], ["sfirst", "sC1", "sC2", "sS1", "sS2"], kind)
+
+    def test_side_work_starts_when_nothing_waits(self):
+        self.assertEqual(self.vm("run", "echo", "a", VM_PRIO="side")[1], "a\n")
+        self.assertEqual(self.vm("build", "echo", "b", VM_PRIO="side")[1], "b\n")
+        self.assertNotEqual(self.vm("run", "true", VM_PRIO="high")[0], 0)
 
     def test_result_and_input(self):
         self.assertEqual(self.vm("run", "bash", "-c", "exit 7")[0], 7)
