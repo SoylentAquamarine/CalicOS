@@ -75,7 +75,7 @@ U32 *gr32_shown=NULL;	//What is on the screen. Layers drawn over each other chan
 			//frame, but the picture stays the same
 
 extern U8 *MmioMap(I64 phys,I64 size); //Kernel, DskNVMe.HC
-extern U0 SysLog(U8 *fmt,...); //Kernel, Log.HC
+public extern U0 SysLog(U8 *fmt,...); //Kernel, Log.HC. Declared here only, for all: a second time binds to nothing
 
 U0 EfiFbFlush()
 {
