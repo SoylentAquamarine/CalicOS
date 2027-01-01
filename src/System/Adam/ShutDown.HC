@@ -361,8 +361,10 @@ Bool SdHeld()
 
 I64 SdBoxRun()
 {//The box until somebody chooses or the time is over. 1: go on. 0: cancelled
-  I64 a1,a2,t0=cnts.jiffies,res=-1,i,x,y;
-  Bool lb=ms.lb,down=FALSE,held=SdHeld;	//held: the Enter that opened the box is still down, and repeats
+  I64 a1,a2,t0=cnts.jiffies,res=-1,i,x,y,
+	up_at=-1;	//The picture's number (winmgr.updates) when the held key was seen let go
+  Bool lb=ms.lb,down=FALSE,held=SdHeld,	//held: the Enter that opened the box is still down, and repeats
+	over;
   sd_sel=0;	//Enter takes the first button: Cancel when text isn't saved, else "now"
   while (ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN));	//Keys from before
   while (res<0) {
@@ -370,9 +372,16 @@ I64 SdBoxRun()
       sd_left=sd_secs*1000-(cnts.jiffies-t0);
       if (sd_left<=0) res=1;
     }
-    if (held && !SdHeld) {	//Let go. What it sent while it was down, and waits in the queue, goes too
-      while (ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN));
-      held=FALSE;
+    //Let go: but the window manager notes that one picture before it hands out the key presses
+    //(KbdHndlr, then WinKeys in the next round). So a repeat from while it was down can still
+    //come. "held" ends two pictures later, after the presses that are there by then were read
+    if (held && !SdHeld) {
+      if (up_at<0) up_at=winmgr.updates;
+    } else
+      up_at=-1;
+    over=FALSE;
+    if (up_at>=0) {
+      if (winmgr.updates-up_at>=2) over=TRUE;
     }
     while (res<0 && ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN)) {
       if (a1==CH_ESC || a1==CH_SHIFT_ESC) res=0;
@@ -384,6 +393,7 @@ I64 SdBoxRun()
       } else if (a1=='\t' || a2.u8[0]==SC_CURSOR_LEFT || a2.u8[0]==SC_CURSOR_RIGHT)
 	sd_sel=!sd_sel;
     }
+    if (over) held=FALSE;
     if (ms.lb && !lb) down=TRUE;
     if (!ms.lb && lb && down && res<0) {	//A click: pressed and let go while the box was there
       x=ms.pos.x;
@@ -527,7 +537,7 @@ Bool SdMarks(CTask *t)
   return TRUE;
 }
 
-I64 SdCompare(CTask *t,I64 num)
+I64 SdCompare(CTask *t,I64 num,I64 gen)
 {//The marks stay set after saving, so the text is compared with its file. 2: the same. 1: not,
 //or it can't be told. Never waits for a lock: not for the text, which another task may hold as
 //long as it likes, and not for the disk. The read itself can take for ever on a disk that
@@ -541,8 +551,8 @@ I64 SdCompare(CTask *t,I64 num)
   if (t->task_num!=num || !SdMarks(t)) return 1;
   doc=DocPut(t);
   try {
+    sd_chk_doc=TRUE;	//Before the lock is taken: nobody ends this task with a text's lock
     if (!LBts(&doc->locked_flags,DOClf_LOCKED)) {	//What DocLock does, without its wait
-      sd_chk_doc=TRUE;
       LBEqu(&doc->flags,DOCf_BREAK_UNLOCKED,BreakLock(Fs));
       doc->owning_task=Fs;
       doc_mine=TRUE;
@@ -550,7 +560,7 @@ I64 SdCompare(CTask *t,I64 num)
       DocUnlock(doc);	//Not held while the disk is read
       doc_mine=FALSE;
       sd_chk_doc=FALSE;
-      if (doc->filename.name[1]==':') {
+      if (gen==sd_chk_gen && doc->filename.name[1]==':') {	//Left behind meanwhile: no disk any more
 	bd=Let2BlkDev(doc->filename.name[0]);
 	while (bd->lock_fwding) bd=bd->lock_fwding;
 	if (!(Bt(&bd->locked_flags,BDlf_LOCKED) && bd->owning_task==Fs)) {
@@ -582,7 +592,7 @@ U0 SdChkTask(I64 gen)
 {//Compares each marked text with its file, for SdUnsaved, which waits SD_MS_CHECK and no longer
   I64 i,r;
   for (i=0;i<sd_chk_n && gen==sd_chk_gen;i++) {
-    r=SdCompare(sd_chk_t[i],sd_chk_num[i]);
+    r=SdCompare(sd_chk_t[i],sd_chk_num[i],gen);
     if (gen==sd_chk_gen) sd_chk_res[i]=r;
   }
   if (gen==sd_chk_gen) sd_chk_done=TRUE;
@@ -1228,6 +1238,7 @@ U0 SdLost()
   LogPut(LP_START,LL_ERROR,"The shutdown's task is gone. %s is finished without it",SdWord);
   sd_task_num=Fs->task_num;
   sd_task=Fs;
+  if (sd_ui) wmTopTask=Fs;
   SdGateSet(TRUE);
   sd_end_by=cnts.jiffies+SD_MS_DISKS;
   *sd_done=0;
@@ -1240,7 +1251,7 @@ U0 SdLost()
 U0 SdLostChk()
 {//Called five times a second by the task "Power", and by every task that waits for a shutdown
   CTask *t=sd_task;
-  if (!Bt(&sd_busy,0)) {
+  if (!Bt(&sd_busy,0) || sd_state==SDS_SAFE) {	//SDS_SAFE: all is done, nothing is left to tidy
     sd_lost_at=0;
     return;
   }

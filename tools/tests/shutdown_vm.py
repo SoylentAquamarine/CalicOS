@@ -30,6 +30,7 @@ must:     a restart that the system needs isn't lost when a person cancels anoth
 enter:    a repeat of the Enter that was held when the box opened is no answer.
 gate:     the gate for new files: who begins one waits and isn't counted, a write inside a write goes on.
 lost:     the shutdown's own task is ended: the box goes, and a new shutdown can be asked for.
+textonly: in the text-only start no settings are loaded, and the power button's hardware is left alone.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
 settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
 blank:    the screen goes dark after a minute without input and comes back with a key.
@@ -1231,6 +1232,9 @@ def enter(image):
         if not vm.up():
             return ["the desktop didn't come"]
         if not vm.wait(20, lambda: vm.text("Home/KEYS.TXT")):
+            # The hook writes that file after the keys. If the restart began at once, it never gets there
+            if vm.wait_log(r"Restart asked for by a test \(Enter held down\)", 45):
+                return bad + ["the repeat of the held Enter was taken as 'now': the restart began at once"]
             return bad + ["the keys weren't sent: no test"]
         vm.wait(5)
         share = dark(vm.picture("box"))
@@ -1342,6 +1346,43 @@ def lost(image):
     return bad
 
 
+def loader_menu(vm):
+    """Is the loader's start menu drawn? Orange lines on cream, as tools/tests/efi_m4.py looks for it."""
+    from PIL import Image
+    try:
+        im = Image.open(vm.picture("menu")).convert("RGB")
+    except (OSError, SyntaxError):
+        return False
+    colors = {im.getpixel((x, y)) for x in (4, im.width // 2) for y in range(0, im.height, 4)}
+    return {(255, 246, 231), (240, 160, 80)} <= colors
+
+
+def textonly(image):
+    """The text-only start loads no settings, so nobody knows whether the power button is set to "do nothing":
+    its hardware is left alone there, and the button does nothing."""
+    vm, bad = VM(image, "textonly", uefi=True), []
+    vm.start()
+    try:
+        if not vm.wait(60, lambda: loader_menu(vm)):
+            return ["the loader's menu didn't come: no test"]
+        vm.say("sendkey 2")
+        if not vm.wait_log(r"Start \d+: CalicOS .*command line", 120):
+            return ["no text-only start: no test"]
+        vm.wait(10)
+        vm.say("system_powerdown")
+        off = vm.off_within(20)
+        vm.stop()
+        text = vm.log()
+        if off is not None or "asked for by the power button" in text:
+            bad.append("the power button switched off in the text-only start: its hardware was set up without the settings")
+        found = re.search(r"Power: .*button watched: \d", text)
+        if found:
+            bad.append("the log says: " + found.group(0))
+    finally:
+        vm.done()
+    return bad
+
+
 ACPI = r"""
 U8 ac_out[512];
 U0 AcOne(U8 *name,U8 *body,I64 n,I64 pad)
@@ -1404,7 +1445,8 @@ def acpi(image):
 PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "editor": editor, "ring3": ring3, "ssh": ssh,
          "program": program, "updater": updater, "keys": keys,
          "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
-         "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost,
+         "textonly": textonly, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():
