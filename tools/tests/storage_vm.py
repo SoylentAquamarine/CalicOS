@@ -1301,6 +1301,7 @@ U0 Main()
   dv->bd->RAM_dsk=rf_real;
   BlkDevLock(dv->bd);
   dv->bd->flags&=~0x1000;
+  dv->fat_blk_dirty=0;	//What the save above couldn't write
   a=DiskTableReady(dv->bd);
   dv->bd->flags|=0x1000;
   Say("nor is a partition table, which would work without the mark",!DiskTableReady(dv->bd) && a);

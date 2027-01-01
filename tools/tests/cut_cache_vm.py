@@ -80,6 +80,12 @@ U0 Main()
   }
   Say("the disk is found",dl);
   if (!dl) return;
+//QEMU flushes after each write for a virtio disk, as CalicOS doesn't take its flush command. But not after the
+//very first one. So that one is a sector that means nothing
+  CDrv *dv=Let2Drv(dl);
+  U8 sec[512];
+  BlkRead(dv,sec,dv->drv_offset+20,1);
+  BlkWrite(dv,sec,dv->drv_offset+20,1);
   StepDone(TRUE);
   STEPS
 }
