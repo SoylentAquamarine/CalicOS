@@ -22,7 +22,8 @@ U8 lw_part_file[LP_NUM]={0,0,0,0,0,0,0, 1,1,1,1,1,1, 2,2,2,2,2,2, 3,3,3, 4,4,4,4
 class CLogFile
 {
   U8	*buf;
-  I64	len,lines,	//Waiting in buf
+  I64	space,		//Its size
+	len,lines,	//Waiting in buf
 	size,		//On the disk, -1: not looked yet
 	hour,left;	//Bytes in this hour, and lines that were too many
   CDate	first;		//The oldest line's time, 0: not known
@@ -32,7 +33,7 @@ class CLogFile
 
 CLogFile *lw_file=CAlloc(LW_FILES*sizeof(CLogFile));
 CLogPos *lw_pos=CAlloc(sizeof(CLogPos));
-CLogLine *lw_l=CAlloc(sizeof(CLogLine));
+CLogLine *lw_l=CAlloc(sizeof(CLogLine)),*lw_before=CAlloc(sizeof(CLogLine));
 U8 *lw_line=CAlloc(LW_LINE);
 I64 lw_start=0,		//Which start this is, counted since the logs began
     lw_limit=LW_FILE_SIZE,
@@ -468,9 +469,10 @@ U0 LwCrashLines(I64 num,I64 now_us,CDate now)
   CLogPos *pos=CAlloc(sizeof(CLogPos));
   CLogFile *f=&lw_file[LW_CRASH];
   pos->num=MaxI64(lw_told,num-LW_BEFORE-1);
-  while (pos->num<num-1 && f->len<3*LW_BUF-2*LW_LINE && LogNext(pos,lw_l))
-    if (pos->num<num && !lw_l->memory) {
-      f->len+=LwLine(f->buf+f->len,lw_l,lw_start,LwDate(lw_l->us,now_us,now));
+  //One line stays free: for the crash itself
+  while (pos->num<num-1 && f->len<f->space-2*LW_LINE && LogNext(pos,lw_before))
+    if (pos->num<num && !lw_before->memory) {
+      f->len+=LwLine(f->buf+f->len,lw_before,lw_start,LwDate(lw_before->us,now_us,now));
       f->lines++;
     }
   lw_told=num;
@@ -483,7 +485,7 @@ U0 LwCrashOld()
   CLogRec *rec=h+1;
   CLogFile *f=&lw_file[LW_CRASH];
   if (log_crash_found==1) {
-    while (rec(U8 *)<h(U8 *)+h->size && f->len<3*LW_BUF-2*LW_LINE) {
+    while (rec(U8 *)<h(U8 *)+h->size && f->len<f->space-2*LW_LINE) {
       lw_l->num=rec->num;
       lw_l->us=rec->us;
       lw_l->part=rec->part;
@@ -524,19 +526,13 @@ Bool LwGather(I64 now_us,CDate now)
       if (lw_file[i].len>LW_BUF-LW_LINE && !lw_file[i].retry) return FALSE;
     if (!LogNext(lw_pos,lw_l)) return TRUE;
     if (!lw_l->memory && LogWants(lw_l->part,lw_l->level) && (!lw_full || lw_l->level<=LL_WARNING)) {
-      i=lw_l->num;
-      if (lw_l->part==LP_CRASH && i>lw_told) {
-	LwCrashLines(i,now_us,now);
-	lw_pos->num=i-1;	//This line once more: lw_l has another now
-	MemSet(lw_pos->at,0,sizeof(I64)*LOG_RINGS);
-	LogNext(lw_pos,lw_l);
-      }
+      if (lw_l->part==LP_CRASH && lw_l->num>lw_told) LwCrashLines(lw_l->num,now_us,now);
       f=&lw_file[lw_part_file[lw_l->part]];
       n=LwLine(lw_line,lw_l,lw_start,LwDate(lw_l->us,now_us,now));
       most=4*LwLimit;	//In an hour: even a part that never stops wears no disk out
       if (lw_l->level<=LL_WARNING) most+=LwLimit;	//It mustn't hide the errors
       if (f->hour+n>most) f->left++;
-      else if (f->len>LW_BUF-LW_LINE) f->lost++;
+      else if (f->len+n>f->space) f->lost++;
       else {
 	MemCpy(f->buf+f->len,lw_line,n);
 	f->len+=n;
@@ -774,8 +770,9 @@ U0 LwInit()
 {
   I64 i;
   for (i=0;i<LW_FILES;i++) {
-    if (i==LW_CRASH) lw_file[i].buf=MAlloc(3*LW_BUF);
-    else lw_file[i].buf=MAlloc(LW_BUF);
+    lw_file[i].space=LW_BUF;
+    if (i==LW_CRASH) lw_file[i].space=3*LW_BUF;
+    lw_file[i].buf=MAlloc(lw_file[i].space);
     lw_file[i].size=-1;
   }
   LogSetRead;
