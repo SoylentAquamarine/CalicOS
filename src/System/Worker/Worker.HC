@@ -33,6 +33,7 @@
 
 #define WK_LINES	256	//Lines of the log that are kept aside while a job runs: its last ones
 #define WK_SUM		600	//Jobs that went well get one line together, after so many seconds
+#define WK_STILL	100	//Tenths of a second. The clock stands still for so long while a job runs: the system hangs
 #define WK_LEFT		0x100000 //So much memory gone after a job, and it is noted
 
 #define WK_RING0	0
@@ -59,6 +60,7 @@ class CWk
   U8	state[128],stop[128];
   I64	last,run,crashes;	//As in the state file. run: the job that was begun, 0: none
   Bool	restart;		//That one was only a restart
+  I64	run_start,run_us;	//It began in this start of the system (log_start), at this time
   I64	touch_at,touch_key,touch_x,touch_y,used_at;
   //The job
   I64	num,kind,limit,files;
@@ -158,7 +160,7 @@ Bool WkSetWrite(Bool on)
 
 Bool WkStateWrite()
 {//On the disk itself when this comes back with TRUE
-  U8 *st=MStrPrint("%d %d %d %d\n%s\n",wk.last,wk.run,wk.restart,wk.crashes,wk.stop);
+  U8 *st=MStrPrint("%d %d %d %d\n%s\n%d %d\n",wk.last,wk.run,wk.restart,wk.crashes,wk.stop,wk.run_start,wk.run_us);
   Bool (*flush)(),ok=FALSE;
   flush=UpdFun("SlotFlush");
   try {
@@ -182,7 +184,7 @@ U0 WkStateRead()
 {
   U8 *b,*s,*e;
   I64 n;
-  wk.last=wk.run=wk.crashes=0;
+  wk.last=wk.run=wk.crashes=wk.run_start=wk.run_us=0;
   wk.restart=FALSE;
   *wk.stop=0;
   if (!FileFind(WK_STATE_FILE)) return;
@@ -200,7 +202,13 @@ U0 WkStateRead()
   wk.crashes=Str2I64(s,10,&s);
   if (*s=='\n') {
     s++;
-    if (e=StrFirstOcc(s,"\n")) *e=0;
+    if (e=StrFirstOcc(s,"\n")) {
+      *e++=0;
+      if ('0'<=*e<='9') {	//An older version didn't write these
+	wk.run_start=Str2I64(e,10,&e);
+	wk.run_us=Str2I64(e);
+      }
+    }
     n=StrLen(s);
     if (n>127) s[127]=0;
     StrCpy(wk.stop,s);
@@ -260,13 +268,78 @@ Bool WkOwnCode(CTask *task)
   return FALSE;
 }
 
+U0 WkReset()
+{/*A job took the system down: start again, and keep the crash record in memory (Kernel/Log.HC) for WkRecord.
+RebootNow's reset can be a full one, where memory loses its power (bit 3, as firmware leaves it on an HP). This is the
+warm one. If nothing happens, RebootNow.*/
+  I64 v;
+  CLI
+  WBINVD
+  *0x472(U16 *)=0x1234;	//An old BIOS leaves memory alone then
+  v=InU8(0xCF9)&~0xE;
+  OutU8(0xCF9,v|2);
+  Busy(50);
+  OutU8(0xCF9,v|6);
+  Busy(100000);
+  if (wk_reboot) (*wk_reboot)();
+}
+
+I64 wk_still=0,wk_still_at=0,wk_lapic=0;
+
+U0 WkWatch(CTask *)
+{//In the second processor's timer interrupt, while a job runs. The first one counts the ticks (cnts.jiffies, not a
+//clock that could be read wrongly). If they stand still, it hangs with interrupts off, perhaps while the debugger
+//looks for the callers, and nobody else would notice
+  if (!wk.job) return;
+  if (cnts.jiffies!=wk_still_at) {
+    wk_still_at=cnts.jiffies;
+    wk_still=0;
+  } else if (++wk_still>WK_STILL) WkReset;
+}
+
+I64 WkOwnTimer(U8 *on)
+{//Runs on the second processor. Its ticks are sent by the first one, and a hang stops those too. So while a job runs
+//it has its own timer as well, ten times a second. wk_lapic: what that counts in a tenth of a second
+  U8 *a=dev.uncached_alias;
+  *(a+LAPIC_LVT_TIMER)(U32 *)=0x10000;	//Masked
+  *(a+LAPIC_BASE+0x3E0)(U32 *)=3;		//Divided by 16
+  if (!wk_lapic) {
+    *(a+LAPIC_BASE+0x380)(U32 *)=0xFFFFFFFF;
+    Busy(20000);
+    wk_lapic=5*(0xFFFFFFFF-*(a+LAPIC_BASE+0x390)(U32 *));
+  }
+  *(a+LAPIC_BASE+0x380)(U32 *)=0;
+  if (on && wk_lapic) {
+    *(a+LAPIC_LVT_TIMER)(U32 *)=0x20000|I_TIMER;	//Again and again
+    *(a+LAPIC_BASE+0x380)(U32 *)=wk_lapic;
+  }
+  return 0;
+}
+
+U0 WkWatchSet(Bool on)
+{//Not while the profiler has that place
+  U0 (*f)(CTask *task);
+  f=&WkWatch;
+  if (mp_cnt<2) return;
+  wk_still=0;
+  if (on) {
+    if (!cpu_structs[1].profiler_timer_irq) {
+      cpu_structs[1].profiler_timer_irq=f;
+      JobQue(&WkOwnTimer,1,1);
+    }
+  } else if (cpu_structs[1].profiler_timer_irq==f) {
+    cpu_structs[1].profiler_timer_irq=NULL;
+    JobQue(&WkOwnTimer,0,1);
+  }
+}
+
 Bool WkTick(CTask *task)
 {/*Programs with full rights are never interrupted for others. A job is: where it is in its own code, the next
 task gets its turn, so the desktop and SSH go on while it works. And one that never ends is ended here.
 TRUE: the next task's turn.*/
   Bool own;
   if (!wk.job) return FALSE;
-  if (cnts.jiffies>wk.dead && wk_reboot) (*wk_reboot)();	//It couldn't be ended, or the system waits in the debugger
+  if (cnts.jiffies>wk.dead) WkReset;	//It couldn't be ended, or the system waits in the debugger
   if (task!=wk.job) return FALSE;
   own=WkOwnCode(task);
   if (cnts.jiffies>wk.until && (own || cnts.jiffies>wk.until+5*JIFFY_FREQ)) {
@@ -392,8 +465,9 @@ Bool WkPutKey(I64 ch,I64 sc)
 Bool WkPutS(U8 *st)
 {
   //The debugger waits for somebody at the keyboard, with the clock stopped. Nobody is there: start again. The
-  //log has noted the crash by now (Fault2), and WkCrashed reports it
-  if (wk.job && IsDbgMode && wk_reboot && StrMatch("CalicOS Debugger",st)) (*wk_reboot)();
+  //crash record is complete by now, with the callers (Fault2), and WkCrashed reports it. If looking for them
+  //crashed too, that brings us here a second time; if it hangs, WkWatch or the watchdog ends it
+  if (wk.job && IsDbgMode && StrMatch("CalicOS Debugger",st)) WkReset;
   if (!WkMine) return FALSE;
   if (Fs!=wk.task)
     while (*st) WkChar(*st++);
@@ -503,6 +577,8 @@ U0 WkRun()
   wk.bad=wk.err=FALSE;
   *wk.how=0;
   wk.last=wk.run=wk.num;
+  wk.run_start=log_start;
+  wk.run_us=wk.us;
   wk.restart=wk.kind==WK_RESTART;
   if (!WkStateWrite) {
     wk.run=0;
@@ -546,6 +622,7 @@ U0 WkRun()
   wk.job=t;
   fp_log_aside=&WkAside;
   cpu_structs[0].profiler_timer_irq=&WkTickAsm;
+  WkWatchSet(TRUE);
   while (!WkGone(t,num)) {
     if (!why) {
       if (!wk.on) why="stopped: the worker was switched off";
@@ -558,6 +635,7 @@ U0 WkRun()
     Sleep(10);
   }
   cpu_structs[0].profiler_timer_irq=NULL;
+  WkWatchSet(FALSE);
   fp_log_aside=NULL;
   wk.job=NULL;
   WkDogStop;
@@ -576,28 +654,67 @@ U0 WkRun()
   WkDone;
 }
 
+U8 *WkPlain(U8 *d,U8 *s,I64 max)
+{//Text that may come from a program: one line, only ordinary signs. Where it ends
+  while (*s && max-->0) {
+    if (CH_SPACE<=*s<=126) *d++=*s;
+    else *d++='.';
+    s++;
+  }
+  *d=0;
+  return d;
+}
+
+Bool WkRecord()
+{/*The start before this one may have left a crash record in memory. LogCrashLook has checked its sum and each line.
+It counts only if it is from the start in which the job began, and from after that. Then what happened goes into wk.how,
+and all of its lines are the output.*/
+  CLogCrash *h=log_crash_old;
+  CLogRec *rec;
+  I64 at,n=0;
+  U8 *d;
+  if (log_crash_found!=1 || !h || !wk.run_start || h->start!=wk.run_start) return FALSE;
+  for (at=sizeof(CLogCrash);at<h->size;at+=rec->size) {
+    rec=h(U8 *)+at;
+    n++;
+  }
+  n-=h->cnt;	//These come before the crash's own lines
+  for (at=sizeof(CLogCrash);at<h->size && n>0;at+=rec->size) {
+    rec=h(U8 *)+at;
+    n--;
+  }
+  if (n || at>=h->size) return FALSE;
+  rec=h(U8 *)+at;
+  if (rec->part!=LP_CRASH || rec->us+1000000<wk.run_us) return FALSE;	//Without an HPET its clock is a little off
+  StrCpy(wk.how,"crashed the system: ");
+  d=WkPlain(wk.how+20,rec->text,70);
+  StrCpy(d,", in ");
+  WkPlain(d+5,rec->task,30);
+  d=wk.out;
+  for (at=sizeof(CLogCrash);at<h->size && d<wk.out+WK_OUT_MAX-2*LOG_TEXT;at+=rec->size) {
+    rec=h(U8 *)+at;
+    StrPrint(d,"%d ms, ",rec->us/1000);
+    d=WkPlain(d+StrLen(d),rec->task,TASK_NAME_LEN);
+    *d++=':';
+    *d++=CH_SPACE;
+    d=WkPlain(d,rec->text,LOG_TEXT);
+    *d++='\n';
+  }
+  *d=0;
+  wk.out_len=d-wk.out;
+  return TRUE;
+}
+
 U0 WkCrashed()
 {//After a start: did the last job take the computer down?
-  U8 *b,*s;
-  I64 n;
   wk.num=wk.run;
   wk.ms=wk.out_len=wk.us=wk_line_num=0;
   wk.kind=WK_RING0;
   if (wk.restart) StrCpy(wk.how,"ok");
   else {
     wk.crashes++;
-    LogPut(LP_UPDATE,LL_WARNING,"Test worker: the computer hung or restarted while job %d ran",wk.num);
-    StrCpy(wk.how,"the computer hung or restarted");
-    if (FileFind("::/Logs/Crashes.log") && (b=FileRead("::/Logs/Crashes.log",&n))) {
-      s=b+MaxI64(n-6000,0);
-      StrPrint(wk.out,"The end of Crashes.log, which may be older than this job:\n");
-      wk.out_len=StrLen(wk.out);
-      while (*s) {
-	if (*s>=32 || *s=='\n') wk.out[wk.out_len++]=*s;
-	s++;
-      }
-      Free(b);
-    }
+    if (!WkRecord) StrCpy(wk.how,"the computer hung or restarted");
+    LogPut(LP_UPDATE,LL_WARNING,"Test worker: job %d: %s",wk.num,wk.how);
   }
   wk.run=0;
   wk.restart=FALSE;
@@ -906,6 +1023,7 @@ U0 WkClean()
   if (t) cpu_structs[0].profiler_timer_irq=fp_log_aside=NULL;
   wk.job=NULL;
   POPFD
+  WkWatchSet(FALSE);
   WkDogStop;
   WkRuleDel;
   if (t) Kill(t,FALSE);
@@ -1015,7 +1133,7 @@ public U0 WkRep()
     "This computer is %s, jobs come from %s:%d. The last one was %d.\n",wk.name,wk.host,wk.port,wk.last;
   }
   for (i=MaxI64(wk.lasts-WK_LAST,0);i<wk.lasts;i++)
-    "  %s\n",wk.log[i%WK_LAST];
+    "  %$$Q\n",wk.log[i%WK_LAST];
 }
 
 //================================ Settings > Test Worker

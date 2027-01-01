@@ -359,13 +359,51 @@ class Tests:
             self.back()
             self.g.ask("WkSwitch(ON);")
 
+    def record(self):
+        """Jobs that stop the kernel itself: the result says so, with what the kernel noted"""
+        def down(what, number, text, seconds=90):
+            t = time.time()
+            self.wait(number, 60, "running")
+            self.back()
+            job = self.check(number, "crashed the system: ", text, 120)
+            self.say(time.time() - t < seconds, f"{what}: the restart came by itself ({time.time() - t:.0f} s)")
+            return job
+        # A page fault with interrupts off: the kernel doesn't make that an exception of the program
+        fault = 'U0 Bad()\n{\n  I64 *p=0x7F0000000000;\n  CLI\n  *p=1;\n}\n"before\\n";\nBad;\n'
+        job = down("a fault", self.add(fault), "called from")
+        self.say("fault 14" in job["how"] and job["how"].endswith(", in Test_job"), "the result names the fault and the task", job["how"])
+        self.say(self.g.num("WkRecord") == 1, "the record is from that start")
+        for change, back in (("wk.run_start++;", "wk.run_start--;"), ("wk.run_us+=600000000;", "wk.run_us-=600000000;"),
+                             ("log_crash_found=2;", "log_crash_found=1;")):
+            self.g.ask(change)
+            self.say(self.g.num("WkRecord") == 0, f"it isn't used after {change}")
+            self.g.ask(back)
+        self.check(self.add('"fine\\n";\n'), "ok", "fine")
+        # Long, with much disk and with interrupts off for a while again and again: that is no hang
+        long = self.add('U0 Off()\n{\n  PUSHFD\n  CLI\n  Busy(100000);\n  POPFD\n}\nI64 i,n=0;\nF64 t0=tS;\nU8 *b=CAlloc(0x80000);\nif (!cpu_structs[1].profiler_timer_irq) "FAIL not watched\\n";\n'
+                        'while (tS<t0+28) {\n  FileWrite("Big.TXT",b,0x80000);\n  for (i=0;i<5;i++) {\n    Off;\n'
+                        '    Yield;\n  }\n  n++;\n}\nDel("Big.TXT");\n"rounds %d\\n",n>5;\nif (!wk_lapic) "FAIL no timer of its own\\n";\n', limit=100)
+        self.check(long, "ok", "rounds 1", 120)
+        self.say(self.g.num("cpu_structs[1].profiler_timer_irq!=NULL") == 0, "nobody watches when no job runs")
+        # In this start: a job in ring 3 that prints this word faults in the kernel
+        trap = ('U0 TrapBad(){I64 *p=0x7F0000000000;CLI *p=1;} Bool TrapPutS(U8 *st)'
+                '{if (wk.job && Fs==wk.job && !IsDbgMode && StrMatch("KernelTrap",st)) TrapBad;%s return FALSE;}'
+                'Bool TrapKey(I64,I64){return FALSE;} KeyDevAdd(&TrapKey,&TrapPutS,0x10000001,FALSE);')
+        for what, more in (("ring 3, a fault in the kernel", ""),
+                           ("the debugger hangs before it has the callers", 'if (IsDbgMode && StrMatch("RIP:",st)) while (TRUE);'),
+                           ("the debugger faults too", 'if (IsDbgMode && StrMatch("RIP:",st) && !trapped) {trapped=TRUE;TrapBad;}')):
+            self.g.ask('Adam("Bool trapped=FALSE;' + (trap % more).replace("\\", "\\\\").replace('"', '\\"') + '");')
+            n = worker.add([("Lines.TXT", b'"Kernel";"Trap\\n";\n"KernelTrap\\n";\n')], "ring3", limit=20, harmless=True)
+            job = down(what, n, "Crash: fault 14")
+            self.check(self.add('"fine\\n";\n'), "ok", "fine")
+        out = (worker.HOME / "jobs" / str(n) / "out.txt").read_text("latin-1")
+        self.say(all(" " <= x <= "~" or x == "\n" for x in out), "the record comes as plain text")
+
     def crash(self):
         hang = self.add('"before\\n";\nU0 Hang()\n{\n  CLI\n  while (TRUE);\n}\nHang;\n', limit=5)
         after = self.add('"after the hang\\n";\n')
         self.wait(hang, 60, "running")
-        time.sleep(5)
-        self.g.monitor("system_reset")
-        self.back()
+        self.back()     # The second processor sees that the clock stands still
         self.check(hang, "the computer hung or restarted", "", 120)
         self.check(after, "ok", "after the hang")
         t = time.time()
@@ -398,7 +436,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", type=Path)
     p.add_argument("--inject", action="store_true")
-    p.add_argument("--only", default="off,kinds,ring3,log,page,switch,refuse,debugger,crash")
+    p.add_argument("--only", default="off,kinds,ring3,log,page,switch,refuse,debugger,record,crash")
     a = p.parse_args()
     began = time.time()
     t = Tests(a)

@@ -25,6 +25,6 @@ It calls only the address in the file, and nobody can call it. A program is refu
 
 $FG,5$When a program takes the computer down$FG$
 
-Its number is on the disk before it starts. After the restart it is reported as the one that did it, and doesn't run again. On computers with a watchdog that CalicOS knows (AMD), the restart comes by itself. Others only get programs that are marked harmless. After three in a row the worker stops and waits for you: choose $FG,2$Go on$FG$.
+Its number is on the disk before it starts. After the restart it is reported as the one that did it, with what the system noted about the crash, and doesn't run again. On computers with a watchdog that CalicOS knows (AMD), the restart comes by itself. Others only get programs that are marked harmless. After three in a row the worker stops and waits for you: choose $FG,2$Go on$FG$.
 
 Programs that went well get one line together every ten minutes in the log C:/Logs/Programs.log. One that did not gets all its lines there. On, off, stopped, refused and every crash are in C:/Logs/Updates.log.

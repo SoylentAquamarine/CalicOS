@@ -149,7 +149,14 @@ python3 -B tools/tests/worker_jobs.py random      # random programs without end
   with every program that has full rights.
 - `--harmless` says that the job can't be expected to hang the computer. Without it only a computer with a watchdog gets it.
 - A job's number is on the disk before it starts, so a crash is reported as its result and it never runs twice. What was
-  printed until the crash is lost; the end of `Crashes.log` comes instead. After three crashes in a row the worker stops.
+  printed until the crash is lost. If the kernel's crash record survived, the result is "crashed the system: ...", with
+  the record as output: what happened, where, the callers and the last lines of the log. Otherwise it is "the computer
+  hung or restarted". A ring 3 job with either result is always a fault of the system. After three in a row the worker
+  stops.
+- While a job runs, and only then, the second processor looks ten times a second whether the first one's tick counter
+  still moves. If it stands still for 10 s, the system hangs with interrupts off, and the computer starts again. Computers
+  with one processor, or in safe mode (which uses one), don't have this. Without a watchdog that CalicOS knows they stay
+  as they are until somebody restarts them. So do all others when both processors hang.
 - The key pair is made by the first `setup` and used for nothing else. An image has neither address nor key.
 - The address is where the ThinkStation was at `setup`. If the router gives it another one, change `Worker.TXT`.
 
