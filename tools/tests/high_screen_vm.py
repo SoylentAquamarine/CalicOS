@@ -47,6 +47,7 @@ def main():
     disk, memory = WORK / "disk.raw", WORK / "screen"
     sv.tagged(a.image.resolve(), disk)
     c = f"{disk}@@{sv.C * 512}"
+    sv.run("mdel", "-i", c, "::/VIDEO.TXT")  # the screen's own size
     sv.run("mmd", "-i", c, "::/etc/ssh", ok=False)
     (WORK / "Keys.HC").write_bytes(keys_file(WORK))
     sv.run("mcopy", "-o", "-i", c, WORK / "Keys.HC", "::/etc/ssh/Keys.HC")
@@ -97,7 +98,12 @@ def main():
         except subprocess.TimeoutExpired:
             return ""
     try:
-        time.sleep(1)
+        for _ in range(60):
+            if vm.poll() is not None:
+                sys.exit(f"QEMU ended with {vm.returncode}")
+            if (WORK / "gdb").exists() and (WORK / "monitor").exists():
+                break
+            time.sleep(0.5)
         gdb = Gdb(WORK / "gdb")
         gdb.s.settimeout(120)
         gdb.run_to(0x7C20 + entry)
