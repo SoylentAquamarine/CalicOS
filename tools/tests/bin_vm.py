@@ -71,7 +71,8 @@ def record(raw, folder):
         vm.kill()
         vm.wait()
     if not done:
-        raise RuntimeError("the test program didn't finish")
+        said = b"\n".join(x for x in log.read_bytes().split(b"\n") if b"Compile error" in x and b"BinT" in x)
+        raise RuntimeError("the test program didn't finish. " + said.strip(b"\0").decode("latin-1")[:300])
     return log, pc.read_log(log)
 
 
