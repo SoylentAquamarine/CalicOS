@@ -5,7 +5,7 @@ Each case starts a copy of the image in QEMU, waits for the start menu, presses 
 prompt: a file must be written, C: must be listed and Ctrl-Alt-T must give a terminal with full rights.
 A case is FIRMWARE-DISK-MARK, for instance bios-sata-plain.
 FIRMWARE: bios (the menu in the boot record; 3 starts the kernel on D:) or uefi (the C loader's menu).
-DISK:     sata, nvme, usb, or ide (not in the default run: CalicOS has no driver for IDE disks in its builds).
+DISK:     sata, nvme, usb, or ide (an old controller).
 MARK:     plain: the image as built, as somebody copies it to a disk or a virtual machine.
           installed: the kernels say which kind of disk they are on, as the installer does it.
 --quick: press 3 many times at once, for builds before 1 January 2027, whose BIOS menu was gone in a second.
@@ -27,7 +27,7 @@ from tools.tests import slot_vm as sv  # noqa: E402
 FW = Path("/usr/share/edk2/x64")
 QUICK = "--quick" in sys.argv
 CASES = [f"{f}-{d}-{m}" for f in ("bios", "uefi") for d, m in
-         (("sata", "plain"), ("sata", "installed"), ("nvme", "plain"), ("nvme", "installed"), ("usb", "plain"))]
+         (("ide", "plain"), ("sata", "plain"), ("sata", "installed"), ("nvme", "plain"), ("nvme", "installed"), ("usb", "plain"))]
 
 
 class Safe:
