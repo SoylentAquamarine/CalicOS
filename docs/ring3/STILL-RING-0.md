@@ -7,9 +7,6 @@ runs there can change everything. The goal is that only the kernel, the drivers 
 
 | What | Why it is still there | What has to come first |
 |---|---|---|
-| Calico Music | A song is a program: playing it compiles and runs it. It also opens and saves songs in any folder | Calls A, B and C. The songs would run in ring 3 too |
-| Music player | Songs come from any folder, or are handed over by Files | Call B |
-| OldDisks | It reads a disk image from any folder, and puts the files in a new folder in `C:/Documents` | Calls B and C |
 | `C:/Programs/Examples` (171 source files) and `System/Tests` | They show and test the system itself. Some use assembler, the disk or the screen's memory directly | Decide for each: change it, leave it out, or only for the Owner |
 
 ## Places where code from a person starts
@@ -50,21 +47,15 @@ Each check is made in the kernel, and nothing the program says is believed.
 
 **A. More sources while a program runs.** Done: [More sources while it runs](README.md#more-sources-while-it-runs). To The Front uses it.
 
-**B. A file or folder that the person picked.** The system shows its own file window, not the program. The program gets a number, never
-a way to name another file. With the number it can read that file, or list and read that one folder. Opening a file in Files gives the
-program such a number too. The number ends with the program.
+**B. A file or folder that the person picked, and C. Save where the person says.** Done: [Files that the person picks](README.md#files-that-the-person-picks).
+The music player and OldDisks use them. Calico Music too, and its songs run as [programs without rights](README.md#songs).
 
-**C. Save where the person says.** The same window, for saving. The system asks before it replaces a file. For OldDisks: one new folder,
-in which the program may only make new files, with a limit on number and size. Never in the system's folders, `etc`, `ssh`, `C:/Home`
-itself, `C:/Programs` or `C:/Games`. Such files must open as plain text, as those under `~/Ring3` do: a document can hold a macro.
-
-**D. A stream of sound.** Done: [Sound that is made while it plays](README.md#sound-that-is-made-while-it-plays). No program uses it yet: the music player
-also needs call B.
+**D. A stream of sound.** Done: [Sound that is made while it plays](README.md#sound-that-is-made-while-it-plays). The music player uses it.
 
 ## An order that would work
 
 1. Call A: done. It freed To The Front, the last game
-2. Call D: done. Then B: the music player. Then C: OldDisks and the rest of Calico Music
+2. Calls B, C and D: done. They freed the music player, OldDisks and Calico Music, the last programs
 3. Macros in documents
 4. The usual command line, F5 and Files: ring 3 unless it is the system
 5. Accounts, then SSH and the start files

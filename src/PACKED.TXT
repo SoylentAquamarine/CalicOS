@@ -83,9 +83,7 @@ Programs/CalicoMusic/Examples/childish.HC
 Programs/CalicoMusic/Examples/night.HC
 Programs/CalicoMusic/Examples/prosper.HC
 Programs/CalicoMusic/Help.DD
-Programs/CalicoMusic/Install.HC
 Programs/CalicoMusic/JukeBox.HC
-Programs/CalicoMusic/JukePuppet.HC
 Programs/CalicoMusic/Load.HC
 Programs/CalicoMusic/Music.HC
 Programs/CalicoMusic/MusicCtrls.HC

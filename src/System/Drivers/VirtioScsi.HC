@@ -39,6 +39,7 @@ Bool VirtioScsiCmd(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr)
   vs_req[3]=d->lun&0xFF;
   MemCpy(vs_req+19,cdb,cdb_len);	//After lun[8], id, task_attr, prio, crn
   MemSet(vs_resp,0xFF,rlen);
+  d->sense=vs_resp+12;
   vs_desc[0].addr=vs_req;
   vs_desc[0].len=19+vs_cdb_size;
   vs_desc[0].flags=1;

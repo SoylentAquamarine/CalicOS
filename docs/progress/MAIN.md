@@ -1,29 +1,53 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 17:10)
+## Now (1 Jan 2027, 08:07)
 
-**In short.** The core comes first. Both computers run build 7 of 0.1.4 since 17:10. Build 8 with the storage repairs is being prepared. Logging is being built.
+**In short.** The core comes first. Both computers run build 8 of 0.1.4 since 31 December, 22:45. Everything for build 9 is being finished and merged, one piece at a time.
 
 **Next**
-1. Build 8: storage, updater and loader repairs (second round under way), a repair in the ring 3 command line, then the last programs in ring 3
-2. VirtualBox, in a turn of its own, then the hardware tests over the network. After that the number can become 0.1.5
-3. Logging (37), step by step
-4. Rest of ring 3, the root of C, video. Windows and everything else wait
+1. Merge what is in its last tests: disk flushes (repairs the slow USB start, known problem 93), pulled-out USB sticks, graceful shutdown with the power button
+2. Build 9 with all of it: every test in QEMU, then VirtualBox, then the HP and the MacBook
+3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
+4. Then the rest of ring 3, the root of C, video. Windows and everything else wait
 
-**Side jobs running:** logging; review of storage, updater and loader; a script for the hardware tests; the last programs into ring 3; SSH from CalicOS to other computers (item 19); the rest of SQLite; USB sticks pulled out on older controllers (57). Checked every 5 minutes (Steve, 16:15)
+**Side jobs running:** disk flushes, USB removal, shutdown. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**The machines: both run db1b5cb (0.1.4, build 7).** HP since 17:07, MacBook since 17:10
-- HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
-- SQLite works on the HP. The MacBook doesn't have it yet
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96), FAT short names (97), the SSH client's, the last programs in ring 3
+
+**The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
+- Listen for sound and move the pointer on the MacBook
+- The power button, once the graceful shutdown is on the HP
 - Which things in the root of C should be hidden?
-- The new start-up loader on the HP, when it is ready: needs Steve's yes
+- The new start-up loader on the HP: needs Steve's yes
 - Mouse, keyboard, sound and a few games by hand on both computers
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 08:42. In main: a build no longer says "done" when a part of the system doesn't compile (known problem 98).**
+- *Found* by the ring 3 job: with a mistake in `Ring3/Host.HC` the desktop comes up, and no ring 3 program starts. Only the later tests showed it
+- *Repaired:* the last step of the build starts the finished disk anyway. It now reads the log of that start too
+- *Tried:* a good disk is accepted, one with a mistake put in is refused with file and line, and so is one that was never started. A full build of today's main passed, in 3 minutes
+
+**1 Jan, 08:35. In main: the last three programs of Start > Programs run in ring 3.** The music player, Calico Music and OldDisks. Nothing in Programs and Games runs in ring 0 any more.
+- *New for this:* files that the person picks. The system shows its own window, and the program gets a number and never a path. Folders with keys and passwords are excluded, whatever is picked. Saving asks where, and before a file is replaced
+- *Songs:* a song is a program, and anyone can have written it. Each one runs by itself now, without files, network or questions
+- *In the kernel:* a program that gets no memory halfway goes away completely; a message was read after it was freed; a full disk is the result of a call and doesn't end the program
+- *Changed for people:* Calico Music deletes songs only in its own folder, elsewhere Files does it; rating or saving there asks each time; F1 shows a short help, the full page is under Help on This Program; the song's window is at the bottom
+- *Three reviews, 40 findings:* all repaired but four. Failed compiles leave up to 32 MB behind until the program ends; a table stays large after an undo; a new file that fails counts against its folder's limit. One was judged to be no fault
+- *Tests:* 11 on the last image, among them 25 of 25 start-up checks, files, songs, documents, MOD songs, the games and streaming on 4 sound cards. Five more on the image before it (permissions, music player, old disks, sound, memory). The Intel sound card failed once while the disk was swamped and passed twice since
+- *Not tested:* VirtualBox, the HP, the MacBook, "play all" in the JukeBox. To look at on AMD, found by reading and not certain: what happens when a non-maskable interrupt comes during a ring 3 program
+- *USB removal:* with an old USB 1 controller one of 20 keys was lost once. Not merged before that is understood
+
+**1 Jan, 08:07. In main: the SSH client's repairs (22 findings of two reviews).** CalicOS can log in to other computers since build 8.
+- *The worst one:* `SshPut` could destroy the file it was to replace when the connection broke at the wrong moment. Now the new file takes the old one's place in one step
+- *Also:* a connection whose other side is gone ends after about a minute (it stayed for ever); many keys at once and large pastes aren't lost; Shift-Insert pastes; the terminal says how the program there ended; a smaller window keeps the right lines; TCP gives up after 100 seconds, as it was meant to
+- *Tests:* 25 of 25 start-up checks, SSH server, the client's whole test with 220 checks. Three checks of the terminal failed while the disk was swamped; the terminal part passed twice on the quiet disk. The shell test failed three times in those hours too and passed twice with its better version
+- *Not tested:* on the HP, the MacBook or over a real network; copying to a computer without GNU's tools, a Mac for example. In QEMU one of the TCP tests ("the other side breaks it off") fails now and then, with the old source too
+- *Graceful shutdown: built and tested, but not merged.* Codex's second review found gaps: a write on another core could slip past the gate, and the look for unsaved text could wait for ever for a broken disk. Back to its job
 
 **1 Jan, 08:01. The ThinkStation's disk was swamped since 01:12, and nearly full.**
 - *Seen:* tests failed for no reason in CalicOS: the shell test three times, three parts of the SSH client's. In the pictures the whole virtual machine stood still for more than a minute

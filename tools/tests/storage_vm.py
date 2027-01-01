@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [move] [loader] [cancel] [short]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [flush2] [refused] [big] [move] [loader] [cancel] [short]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
@@ -9,6 +9,9 @@ cancel: run separately. A try whose kernel is missing never begins. It can be ca
 loader: run separately. NewSys.HC puts a new start-up loader on C, with a power cut at every write.
 move: run separately. Move and typed copies must not lose anything, hidden files and folders included.
 flush: run separately. A stick that doesn't know the flush command works, one that fails at it is noticed.
+flush2: the same for one that answers nothing useful, from the start or only later. refused: a disk that can't put
+down what it has: every file that was being written must hear of it. And the flush of all drives before the end.
+big: run separately. Writing at the end of a file of 4 GB, the most that FAT32 can have, must not free its clusters.
 lost: run separately. A disk that says yes and writes nothing: a new system on trial must notice.
 usb: run separately. A USB disk with a cache of its own loses the writes it wasn't told to finish.
 names: run separately. A stick with Russian and Polish names: deleting one folder must not delete others.
@@ -89,11 +92,38 @@ U8 *N(U8 let,U8 *rest)
 }
 '''
 
+LOGS = r'''
+Bool Logs(U8 l,I64 from,I64 to)
+{//Eight files grow from "from" bytes to "to" bytes, closed together as the log does it, if this system can
+  CHashExport *e=HashFind("FCloseAll",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 (*all)(CFile **a,I64 n);
+  CFile *f[8];
+  U8 *b,n[STR_LEN];
+  I64 i;
+  Bool ok=TRUE;
+  for (i=0;i<8;i++) {
+    b=Pat(to,20+i);
+    StrPrint(n,"%c:/Log%d.DAT",l,i);
+    f[i]=FOpen(n,"w+");
+    if (!f[i] || !FBlkWrite(f[i],b+from/512*512,from/512,(to+511)/512-from/512)) ok=FALSE;
+    if (f[i]) f[i]->de.size=to;
+    Free(b);
+  }
+  if (e) {
+    all=e->val;
+    if ((*all)(f,8)) ok=FALSE;
+  } else
+    for (i=0;i<8;i++) FClose(f[i]);
+  return ok;
+}
+'''
+
 FILES = COMMON + r'''
 U0 Both(U8 l,U8 *fs)
 {//The same on FAT32 and RedSea
   U8 st[STR_LEN],n1[STR_LEN];
   CFile *f;
+  CDirEntry de;
   I64 i,ok;
   U8 *b=Pat(1024,1);
   DirMk(N(l,"Photos"));
@@ -128,6 +158,12 @@ U0 Both(U8 l,U8 *fs)
   Cp(N(l,"Dst"),N(l,"Empty"));
   StrPrint(st,"%s: an empty file, saved and copied",fs);
   Say(st,FileFind(N(l,"Dst")) && FileFind(N(l,"Empty")));
+  Put(N(l,"Dst2"),5000,6);
+  f=FOpen(N(l,"Dst2"),"ws",0);
+  ok=f && Is(N(l,"Dst2"),5000,6);
+  if (f) FClose(f);
+  StrPrint(st,"%s: an empty file over another one, which stays until the new one is there",fs);
+  Say(st,ok && FileFind(N(l,"Dst2"),&de) && !de.size);
   DirMk(N(l,"Many"));
   ok=TRUE;
   for (i=0;i<60;i++) {
@@ -1070,13 +1106,20 @@ FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
 
 # Answer to the flush: (saving works, how many times it may be asked for two files; None: after every write)
 FLUSH_ANSWERS = {"no": (True, 1), "nosense": (True, 1), "no-desc": (True, 1), "attention": (True, None),
-                 "aborted-once": (True, None), "hang": (True, 1), "error": (False, None), "error-desc": (False, None),
-                 "hardware": (False, None), "busy": (False, None), "busy-desc": (False, None), "aborted": (False, None),
-                 "short": (False, None), "dead": (False, None)}
+                 "aborted-once": (True, None), "hang": (True, 1), "slow": (True, None), "error": (False, None), "error-desc": (False, None),
+                 "hardware": (False, None), "busy": (True, 2), "busy-desc": (True, 2), "aborted": (True, 2),
+                 "short": (True, 1), "dead": (False, None),
+                 "late-hang": ("one", None), "late-nosense": ("one", None)}     # It knew the command: only the first file is safe
+SECOND = ("nosense", "hang", "late-hang", "late-nosense", "slow")
 
 
-def flush(image, folder, say):
-    for kind, (works, most) in FLUSH_ANSWERS.items():
+def flush2(image, folder, say):
+    flush(image, folder, say, SECOND)
+
+
+def flush(image, folder, say, kinds=[k for k in FLUSH_ANSWERS if k not in SECOND]):
+    for kind in kinds:
+        works, most = FLUSH_ANSWERS[kind]
         for old in folder.iterdir():
             old.unlink()
         extra, log, sock, after = (folder / n for n in ("extra.raw", "stick.log", "s", "after.raw"))
@@ -1085,7 +1128,7 @@ def flush(image, folder, say):
         stick = []
 
         def answer():
-            if not stick:
+            if not stick and sock.exists():  # On a busy computer QEMU takes its time to open it
                 stick.append(subprocess.Popen(
                     [sys.executable, "-B", Path(__file__).with_name("usb_fault_stick.py"), sock.name, extra.name,
                      "--flush", kind, "--log", log.name, "--dump", after.name], cwd=folder, stderr=subprocess.DEVNULL))
@@ -1105,10 +1148,309 @@ def flush(image, folder, say):
         ended = "END\n" in text and "ok   the stick is found" in text
         right = all(sv.run("mtype", "-i", f"{after}@@{FAT_AT*512}", "::/" + name, ok=False) == pat(30000, seed)
                     for name, seed in (("One.TXT", 1), ("Two.TXT", 2)))
-        good = ended and asked and ("said 1 1" in text and right and (asked <= most if most else asked > 4) and "eject 1" in text
+        if works == "one":
+            right = sv.run("mtype", "-i", f"{after}@@{FAT_AT*512}", "::/One.TXT", ok=False) == pat(30000, 1)
+        good = ended and asked and ("said 1 0" in text and right and "eject 0" in text if works == "one" else "said 1 1" in text and right and (asked <= most if most else asked > 4) and "eject 1" in text
                                if works else "said 0 0" in text and "eject 0" in text)
-        say(good, f"flush {kind}: saving should {'work' if works else 'fail'}; {' '.join(text.split()[-6:-1])!r}, "
+        say(good, f"flush {kind}: saving should {'work once' if works == 'one' else 'work' if works else 'fail'}; {' '.join(text.split()[-6:-1])!r}, "
             f"files right: {right}, asked {asked} times, {time.time() - began:.0f} s")
+
+
+REFUSED = COMMON + r'''
+Bool (*rf_real)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+I64 rf_asked=0,rf_no=0,rf_skip=0;
+Bool RfXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
+{//The disk takes each write. Ordered to put them down for good, it says yes rf_skip times, no rf_no times, then yes
+  if (wr==TRUE) {
+    rf_asked++;
+    if (rf_skip)
+      rf_skip--;
+    else if (rf_no) {
+      rf_no--;
+      if (cnt>0) (*rf_real)(buf,blk,cnt,2);
+      return FALSE;
+    }
+  }
+  return (*rf_real)(buf,blk,cnt,wr);
+}
+Bool RfClose(CFile *f)
+{
+  Bool ok=TRUE;
+  try FClose(f);
+  catch {
+    ok=FALSE;
+    Fs->catch_except=TRUE;
+  }
+  return ok;
+}
+I64 RfAll()
+{//-1: there is no such function
+  CHashExport *e=HashFind("DrvsFlushAll",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 (*all)(F64 secs);
+  if (!e) return -1;
+  all=e->val;
+  return (*all)(3.0);
+}
+U0 RfAgain(CDrv *dv)
+{//As if it was mounted again
+  rf_no=rf_skip=0;
+  LBtr(&dv->fs_type,FStf_DISABLE);
+  dv->bd->flags&=~0x1000;
+}
+I64 rf_held=0;
+U0 RfHold(CDrv *dv)
+{//Works with the drive for a second. Then the disk is pulled out
+  CBlkDev *bd=dv->bd;
+  DrvLock(dv);
+  rf_held=1;
+  Sleep(1000);
+  DrvDel(dv);
+  BlkDevUnlock(bd);
+}
+I64 rf_kind=0,rf_scsi=0;
+U8 rf_sense[18];
+Bool RfScsi(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr)
+{//A SCSI disk without partitions. rf_kind: 0 no answer to a flush, 1 "was reset", 2 "I don't know that", 3 that in the other format
+  CMemberLst *m;
+  no_warn cdb_len,wr;
+  if (buf) MemSet(buf,0,len);
+  if (cdb[0]==0x25) {
+    buf[2]=1;
+    buf[6]=2;
+  }
+  if (cdb[0]!=0x35) return TRUE;
+  rf_scsi++;
+  if (m=MemberFind("sense",HashFind("CScsiDisk",Fs->hash_table,HTT_CLASS)))	//Not in systems before 1 January 2027
+    *(d(U8 *)+m->offset)(U8 **)=rf_sense;
+  MemSet(rf_sense,0,18);
+  rf_sense[0]=0x70;
+  if (rf_kind==1) {
+    rf_sense[2]=6;
+    rf_sense[12]=0x29;
+  } else if (rf_kind==2) {
+    rf_sense[2]=5;
+    rf_sense[12]=0x20;
+  } else if (rf_kind==3) {
+    rf_sense[0]=0x72;
+    rf_sense[1]=5;
+    rf_sense[2]=0x20;
+  }
+  return FALSE;
+}
+U0 Main()
+{
+  U8 l,x=0,y=0,*b=Pat(4096,3);
+  I64 i;
+  CDrv *dv,*dy;
+  CFile *f1,*f2;
+  Bool a,c;
+  Bool (*sync)(CBlkDev *bd,Bool eject);
+  CHashExport *e=HashFind("DiskSync",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  sync=e->val;
+  for (i=0;i<4;i++) {
+    rf_kind=i;
+    rf_scsi=0;
+    ScsiDiskAdd(&RfScsi,0,i,0,"test");
+    CatPrint(so,"SCSI kind %d: asked %d times, no_sync %d\n",i,rf_scsi,scsi_disk[scsi_cnt-1].no_sync);
+    Say("a SCSI disk that only says \"I don't know that\" isn't asked again",rf_scsi && scsi_disk[scsi_cnt-1].no_sync==(i>=2));
+  }
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) {
+      if (!x) x=l;
+      else y=l;
+    }
+  Say("both disks are found",x && y);
+  if (!x || !y) return;
+  dv=Let2Drv(x);
+  dy=Let2Drv(y);
+  rf_real=dv->bd->RAM_dsk;
+  dv->bd->RAM_dsk=&RfXfer;
+  Say("a file is saved",Put(N(x,"Del.TXT"),9000,1));
+  Del(N(x,"Del.TXT"));
+  Say("after it is deleted, something waits",ToBool(dv->bd->flags&BDF_UNFLUSHED));
+  rf_asked=0;
+  i=RfAll;
+  CatPrint(so,"all drives: %d, asked %d\n",i,rf_asked);
+  Say("the flush of all drives puts it down",!i && rf_asked==1 && !ToBool(dv->bd->flags&BDF_UNFLUSHED));
+  Say("a second time there is nothing to do",!RfAll && rf_asked==1);
+  f1=FOpen(N(x,"F1.DAT"),"ws",8);
+  f2=FOpen(N(x,"F2.DAT"),"ws",8);
+  FBlkWrite(f1,b,0,8);
+  FBlkWrite(f2,b,0,8);
+  rf_no=1;
+  a=RfClose(f1);
+  Say("the disk says no: the first file isn't saved",!a);
+  a=RfClose(f2);
+  Say("nor the second: its bytes waited in the same disk",!a);
+  Say("nor is there a name for either",!FileFind(N(x,"F1.DAT")) && !FileFind(N(x,"F2.DAT")));
+  Say("the flush of all drives tells it",RfAll>0);
+  Say("files on it can still be read",FileFind(N(x,"FATMARK.TXT")));
+  Say("the other disks go on",Put("C:/Home/After.TXT",5000,2) && Is("C:/Home/After.TXT",5000,2));
+  RfAgain(dv);	//Now the second flush fails, that of the folder's sector
+  RfAll;
+  rf_asked=0;
+  rf_skip=rf_no=1;
+  a=Put(N(x,"F3.DAT"),3000,1);
+  CatPrint(so,"saving asked %d times\n",rf_asked);
+  Say("the folder isn't put down: the file isn't saved",!a && !rf_no);
+  Say("the flush of all drives tells that too",RfAll>0);
+  Say("programs see that the disk can't be written",!DrvIsWritable(x));
+  Say("the tray doesn't call it safe",!DiskOffline(x));
+  LBtr(&dv->fs_type,FStf_DISABLE);
+  Say("nothing more is written to it",!Put(N(x,"F4.DAT"),3000,2));
+  LBts(&dv->fs_type,FStf_DISABLE);	//A partition table is only written when nothing is mounted
+  dv->bd->RAM_dsk=rf_real;
+  BlkDevLock(dv->bd);
+  dv->bd->flags&=~0x1000;
+  dv->fat_blk_dirty=0;	//What the save above couldn't write
+  a=DiskTableReady(dv->bd);
+  dv->bd->flags|=0x1000;
+  Say("nor is a partition table, which would work without the mark",!DiskTableReady(dv->bd) && a);
+  BlkDevUnlock(dv->bd);
+  dv->bd->RAM_dsk=&RfXfer;
+  RfAgain(dv);
+  Put(N(x,"Del.TXT"),9000,1);
+  Del(N(x,"Del.TXT"));
+  rf_no=1;
+  a=(*sync)(dv->bd,FALSE);
+  c=(*sync)(dv->bd,FALSE);
+  Say("the tray's own flush fails, and a later one that works doesn't hide it",!a && !rf_no && !c && !Put(N(x,"F5.DAT"),3000,2));
+  RfAgain(dv);
+  RfAll;
+  dy->bd->flags|=0x1000;
+  i=RfAll;
+  CatPrint(so,"all drives: %d\n",i);
+  Say("one disk with two drives counts once",i==1);
+  RfAgain(dy);
+  Put(N(y,"Del.TXT"),9000,1);
+  Spawn(&RfHold,dv,"Hold");
+  while (!rf_held) Sleep(1);
+  Del(N(y,"Del.TXT"));
+  a=ToBool(dy->bd->flags&BDF_UNFLUSHED);
+  i=-9;
+  try i=RfAll;
+  catch Fs->catch_except=TRUE;
+  CatPrint(so,"all drives: %d, something waited on the next disk %d, still waits %d\n",i,a,ToBool(dy->bd->flags&BDF_UNFLUSHED));
+  Say("one is pulled out while it waits: that counts, and the next disk gets its flush",i==1 && !ToBool(dy->bd->flags&BDF_UNFLUSHED));
+}
+try Main;
+catch {
+  CatPrint(so,"FAIL exception %c\n",Fs->except_ch);
+  Fs->catch_except=TRUE;
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def refused(image, folder, say):
+    raw, c = boot_disk(image, folder, REFUSED)
+    extra, second = folder / "extra.raw", folder / "second.raw"
+    test_disk(extra, False)
+    test_disk(second, True)
+    text, _ = vm(folder, sata(raw) + sata(extra, "e", 1) + sata(second, "f", 2), 120,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line != "END":
+            if line[:5] in ("ok   ", "FAIL "):
+                say(line.startswith("ok"), line[5:])
+            else:
+                print("     " + line)
+    say("END\n" in text, "the program came to its end" + ("" if "END\n" in text else f": {text[-300:]!r}"))
+
+
+BIG = COMMON + r'''
+Bool BgClose(CFile *f)
+{
+  Bool ok=TRUE;
+  try FClose(f);
+  catch {
+    ok=FALSE;
+    Fs->catch_except=TRUE;
+  }
+  return ok;
+}
+U0 Main()
+{
+  U8 l,x=0,b[512];
+  CFile *f;
+  CDirEntry de;
+  Bool a;
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the disk is found",x);
+  if (!x) return;
+  MemSet(b,'Z',512);
+  f=FOpen(N(x,"Big.DAT"),"w+");
+  a=FBlkWrite(f,b,0x7FFFFF,1);
+  Say("the last sector of the largest file is written",BgClose(f) && a);
+  f=FOpen(N(x,"Big.DAT"),"w+");
+  f->de.size=0x100000000;
+  f->flags|=FF_NEEDS_WRITE;
+  Say("one byte more is refused",!BgClose(f));
+  a=FileFind(N(x,"Big.DAT"),&de);
+  CatPrint(so,"size %X\n",de.size);
+  Say("the file is there, with its size",a && de.size==0xFFFFFFFF);
+  Say("another file is saved",Put(N(x,"New.DAT"),9<<20,3));
+}
+try Main;
+catch {
+  CatPrint(so,"FAIL exception %c\n",Fs->except_ch);
+  Fs->catch_except=TRUE;
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def big(image, folder, say):
+    """The largest file FAT32 can have, on a disk that is nearly all holes. Its chain is made here, by hand"""
+    size, spc, first, count = 4300 << 20, 64, 20, 131072        # The file: 300 bytes less than 4 GB - 1
+    raw, c = boot_disk(image, folder, BIG)
+    extra = folder / "extra.raw"
+    with extra.open("wb") as f:
+        f.truncate(FAT_AT*512 + size)
+    subprocess.run(["sfdisk", "-q", str(extra)], input=f"label: dos\nstart={FAT_AT}, type=c\n".encode(), check=True)
+    sv.run("mkfs.fat", "-F", "32", "-s", str(spc), f"--offset={FAT_AT}", extra, str(size >> 10))
+    sv.run("mcopy", "-i", f"{extra}@@{FAT_AT*512}", "-", "::/FATMARK.TXT", data=b"x")
+    sv.run("mcopy", "-i", f"{extra}@@{FAT_AT*512}", "-", "::/Big.DAT", data=b"y")
+    with extra.open("r+b") as f:
+        f.seek(FAT_AT*512)
+        boot = f.read(512)
+        reserved, per_fat = struct.unpack_from("<H", boot, 14)[0], struct.unpack_from("<I", boot, 36)[0]
+        fats = [(FAT_AT + reserved + i*per_fat)*512 for i in (0, 1)]
+        links = list(range(first + 1, first + count)) + [0x0FFFFFFF]
+        for at in fats:
+            f.seek(at + first*4)
+            f.write(struct.pack(f"<{count}I", *links))
+        f.seek((FAT_AT + 1)*512 + 488)
+        f.write(b"\xff"*8)      # How many clusters are free isn't known
+        root = (FAT_AT + reserved + 2*per_fat)*512
+        f.seek(root)
+        data = f.read(4096)
+        at = root + data.index(b"BIG     DAT")
+        f.seek(at + 20)
+        f.write(struct.pack("<H", 0))
+        f.seek(at + 26)
+        f.write(struct.pack("<HI", first, 0xFFFFFFFF - 300))
+    text, _ = vm(folder, sata(raw) + sata(extra, "e", 1), 150,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line[:5] in ("ok   ", "FAIL "):
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end" + ("" if "END\n" in text else f": {text[-300:]!r}"))
+    with extra.open("rb") as f:
+        for i, at in enumerate(fats):
+            f.seek(at + first*4)
+            now = struct.unpack(f"<{count}I", f.read(count*4))
+            lost = sum(a != b for a, b in zip(now, links))
+            say(not lost, f"table {i + 1}: the file still has all of its {count} clusters" + (f", not {lost}" if lost else ""))
+        f.seek(root)
+        at = data.index(b"BIG     DAT")
+        entry = f.read(4096)[at:at + 32]
+        say(struct.unpack_from("<HI", entry, 26) == (first, 0xFFFFFFFF), "its name still leads there")
 
 
 MOVES = COMMON + r'''
@@ -1478,7 +1820,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "move": moves, "loader": loader, "cancel": cancel, "short": short}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "flush2": flush2, "refused": refused, "big": big, "move": moves, "loader": loader, "cancel": cancel, "short": short}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")

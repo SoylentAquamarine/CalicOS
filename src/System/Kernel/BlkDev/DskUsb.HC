@@ -65,7 +65,9 @@ class CUsbDev
   Bool pad;	//A game controller, in place of a tablet: see UsbPad.HC
   I64 ms_len;	//Room for its messages, xHCI. 0: 8 bytes
   Bool dead;	//A disk that stopped answering, see UsbXfer
-  Bool no_sync;	//A disk that doesn't know the flush command, see UsbFlush
+  Bool no_sync,sync_ok;	//A disk that doesn't know the flush command, or has done it before: see UsbFlush
+  Bool sync_asked;	//UsbSyncAsk was here
+  F64 sync_max;	//The longest flush that the log has
   Bool no_csw;	//The last command got no valid answer, and the disk was reset: see UsbScsi
   Bool gone;	//Unplugged: the entry is free for the next device, see UsbHotPlug
   I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
@@ -991,6 +993,7 @@ Bool UsbCfgEps(CUsbDev *d,U8 *c,I64 len)
 	12<<10|d->slot<<24)==1;
 }
 
+Bool usb_patient=FALSE;	//UsbScsi asks again after a timeout: it isn't worth a line in the log
 Bool XUsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
 {
   CXhci *h=d->hc;
@@ -1004,7 +1007,7 @@ Bool XUsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
   RingPut(r,buf(I64)&0xFFFFFFFF,buf(I64)>>32,len,1<<10|1<<5);
   XWr(h->db,d->slot*4,dci);
   if (!EvtWait(h,32,d->slot,dci,3.0,a,a,d)) {
-    UsbLog("USB bulk timeout\n");
+    if (!usb_patient) UsbLog("USB bulk timeout\n");
     XEpSkip(d,dci,r);
     d->timeouts++;
     return FALSE;
@@ -1083,11 +1086,14 @@ U0 UsbStorReset(CUsbDev *d)
   }
 }
 
-Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in)
+Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in,F64 secs=0)
 {//One bulk-only transport command. Data goes through d->buf (64 KiB). TRUE: the disk says it
 //went well. Whether all of the data came is in d->left and d->residue.
+//secs: some commands take long. Only after so many seconds without an answer it counts as hanging.
   U8 *c=d->ctl,*w=d->ctl+64;
   U32 *cw=c,*ww=w;
+  F64 t,end=tS+secs;
+  Bool ok;
   MemSet(c,0,128);
   cw[0]=0x43425355;
   cw[1]=++d->tag;
@@ -1108,7 +1114,13 @@ Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in)
       if (d->timeouts) goto us_reset; //A stall still sends the CSW; a timeout doesn't
     }
   }
-  if (!UsbBulk(d,TRUE,w,13)) {
+us_status:
+  t=tS;
+  usb_patient=t+3<end;
+  ok=UsbBulk(d,TRUE,w,13);
+  usb_patient=FALSE;
+  if (!ok) {
+    if (d->timeouts && tS<end && tS>t+1) goto us_status;	//Still at work. (Pulled out: that fails at once)
     if (d->timeouts || !UsbBulk(d,TRUE,w,13)) goto us_reset;
   } else if (usb_left==13) {//Some disks send an empty packet first
     if (!UsbBulk(d,TRUE,w,13)) goto us_reset;
@@ -1218,27 +1230,41 @@ Bool UsbReady(CUsbDev *d)
 Bool UsbFlush(CUsbDev *d)
 {//Have the disk write down what it still keeps in its own memory, as the SATA and NVMe drivers do
 //after each write: else a power cut loses writes in any order. Under UsbLock. FALSE: it may not be
-//written. Many sticks don't know the command, and have nothing to write down: they aren't asked again.
+//written. Many sticks don't know the command, and have nothing to write down: those that say so clearly
+//aren't asked again. A stick that hangs, or whose answer says nothing, may have lost what it had taken.
   U8 cdb[16];
-  I64 key,tries;
+  I64 key=0,tries;
+  F64 t;
+  Bool unknown=FALSE;
   if (d->no_sync) return TRUE;
   for (tries=0;tries<2;tries++) {
     MemSet(cdb,0,16);
     cdb[0]=0x35; //SYNCHRONIZE CACHE(10)
-    if (UsbScsi(d,cdb,10,0,FALSE)) return TRUE;
-    if (d->no_csw) {//No answer. Some sticks hang on a command they don't know, and live on after a reset
-      if (!UsbReady(d)) {
-	UsbLog("USB disk: no answer to the flush command, nor after a reset\n");
-	return FALSE;
+    t=tS;
+    if (UsbScsi(d,cdb,10,0,FALSE,30)) {
+      t=tS-t;
+      if (t>3 && t>d->sync_max*2) {//Few lines: each new one has BootLog.HC write its file again, which needs flushes
+	d->sync_max=t;
+	UsbLog("USB disk: it needed %d seconds for a flush\n",ToI64(t));
       }
-      UsbLog("USB disk: it hangs on the flush command, but is ready after a reset. Not asked again\n");
-      d->no_sync=TRUE;
-      d->timeouts=0;
+      d->sync_ok=TRUE;
       return TRUE;
     }
+    if (d->no_csw) {
+      if (UsbReady(d)) {
+	d->timeouts=0;	//It can still be read
+	UsbLog("USB disk: no answer to the flush command in %d seconds\n",ToI64(tS-t));
+      } else
+	UsbLog("USB disk: no answer to the flush command, nor after a reset\n");
+      return FALSE;
+    }
     key=UsbSenseKey(d);
-    if (!key || key==5) {//No error, or "illegal request"
-      UsbLog("USB disk: it doesn't know the flush command, sense key %d\n",key);
+    if (key==5) {//"Illegal request". "No such command" is 20 00, in both formats
+      if ((d->buf[0]&0x7F)<0x72) unknown=!d->buf[13] && d->buf[12]==0x20;
+      else unknown=!d->buf[3] && d->buf[2]==0x20;
+    }
+    if (unknown && !d->sync_ok) {
+      UsbLog("USB disk: it doesn't know the flush command. Not asked again\n");
       d->no_sync=TRUE;
       return TRUE;
     }
@@ -1248,10 +1274,44 @@ Bool UsbFlush(CUsbDev *d)
   return FALSE;
 }
 
+U0 UsbSyncAsk(CUsbDev *d)
+{//Does it take the flush command? Asked once, while it is mounted: nothing was written yet, so nothing can
+//be lost. Whoever hangs, or answers nonsense, isn't asked again and can be written all the same. Who did
+//it once and fails later has failed: see UsbFlush.
+  U8 cdb[16];
+  I64 key=-1,tries;
+  Bool again=TRUE;
+  if (d->sync_asked) return;
+  d->sync_asked=TRUE;
+  for (tries=0;tries<2 && again;tries++) {
+    again=FALSE;
+    MemSet(cdb,0,16);
+    cdb[0]=0x35; //SYNCHRONIZE CACHE(10)
+    if (UsbScsi(d,cdb,10,0,FALSE)) {	//3 s at most
+      d->sync_ok=TRUE;
+      return;
+    }
+    if (d->no_csw) {
+      if (!UsbReady(d)) {
+	UsbLog("USB disk: no answer to the flush command, nor after a reset\n");
+	return;
+      }
+      d->timeouts=0;
+    } else {
+      key=UsbSenseKey(d);
+      if (key==2 || key==6 || key==11) again=TRUE;
+    }
+  }
+  if (key==3 || key==4) return;	//Its memory or the disk itself is broken: UsbFlush will refuse
+  UsbLog("USB disk: it doesn't take the flush command. Not asked again\n");
+  d->no_sync=TRUE;
+}
+
 Bool usb_io_err=FALSE;	//Set when a block couldn't be read or written, for UsbMountStor
 
 public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
-{//Block transport for the USB disk. Called under the BlkDev lock.
+{//Block transport for the USB disk. Called under the BlkDev lock. wr: TRUE write and flush, 2 only
+//write, see BlkWriteLater.
   CUsbDev *d;
   U8 cdb[16];
   I64 n,tries,gen=usb_stor_gen;
@@ -1300,7 +1360,7 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
-  if (wr) res=UsbFlush(d);
+  if (wr==TRUE) res=UsbFlush(d);
 xf_done:
   UsbUnlock;
   return res;
@@ -1740,6 +1800,7 @@ I64 UsbMountStor(U8 l)
   usb_io_err=FALSE;
   if (!UsbXfer(&mbr,0,1,FALSE))
     return 0;
+  UsbSyncAsk(d);
 //The next free place, not the one the last stick had: who still has a pointer to that one (the disk
 //manager, a task that waits) finds nothing there, instead of another stick.
   for (i=1;i<=BLKDEVS_NUM && !bd;i++) {
@@ -1751,7 +1812,7 @@ I64 UsbMountStor(U8 l)
   MemSet(bd,0,sizeof(CBlkDev));
   bd->first_drv_let=l;
   bd->type=BDT_NVME;
-  bd->flags=BDF_READ_CACHE;
+  bd->flags=BDF_READ_CACHE|BDF_LATER;
   bd->blk_size=BLK_SIZE;
   bd->max_blk=d->blks-1;
   bd->RAM_dsk=&UsbXfer;

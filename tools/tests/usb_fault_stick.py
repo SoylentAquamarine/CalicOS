@@ -106,6 +106,7 @@ class Stick:
             raise ValueError('expected 1 to 2^32 whole sectors')
         self.blocks = size // BLOCK
         self.overlay = {}
+        self.kept = {}          # What a power cut can't take any more, see FLUSH
         self.speed, self.packet = (2, 512) if speed == 'high' else (1, 64)
         self.rules, self.log, self.replug = faults, log, replug_after
         self.commands = self.injected = self.rw = 0
@@ -254,7 +255,12 @@ class Stick:
     FLUSH = {'yes': None, 'no': (5, 0x20, 0), 'nosense': (0, 0, 0), 'error': (3, 0x0C, 0), 'hardware': (4, 0x44, 0),
              'attention': (6, 0x29, 1), 'busy': (2, 4, 0), 'aborted': (11, 0x47, 0), 'aborted-once': (11, 0x47, 1),
              'no-desc': (5, 0x20, 0), 'busy-desc': (2, 4, 0), 'error-desc': (3, 0x11, 0), 'short': (5, 0x20, 0),
-             'hang': 'hang', 'dead': 'dead'}
+             'hang': 'hang', 'dead': 'dead',
+             # These answer the first four (when it is mounted, and one file on a new drive) as they should, so they know the command: what comes later is a failure
+             'late-hang': 'hang', 'late-nosense': (0, 0, 0),
+             'slow': 'slow'}        # The first time it has something to put down it works 8 seconds on it, and answers nothing meanwhile
+    # These have no memory of their own to lose. On the others a write is safe after the next good flush, not before
+    SAFE = 'yes', 'no', 'no-desc', 'short', 'nosense', 'hang', 'busy', 'busy-desc', 'aborted'
     flush = 'yes'
     slow = 0  # Seconds after it is plugged in until it is ready, as a disk that has to start turning
     again = 0  # The same after each reset, once something was read from it: a BIOS has started from it
@@ -262,6 +268,7 @@ class Stick:
     deaf = 0  # It answers nothing until it was reset that often
     ready = 0
     flushes = 0
+    busy = 0
     silent = False
 
     def fail(self, asc, key=5):
@@ -326,10 +333,20 @@ class Stick:
         elif op == 53 and self.FLUSH[self.flush]:
             self.flushes += 1
             what = self.FLUSH[self.flush]
-            if isinstance(what, str):
+            if self.flush.startswith('late-') and self.flushes <= 4:
+                self.kept.update(self.overlay)
+            elif what == 'slow':
+                if self.overlay and not self.kept:
+                    self.busy = self.clock() + 8
+                self.kept.update(self.overlay)
+            elif what == 'dead' and not self.overlay:
+                pass  # It dies with the first thing it should put down
+            elif isinstance(what, str):
                 self.silent = True
             elif not what[2] or self.flushes <= what[2]:
                 self.fail(what[1], what[0])
+            else:
+                self.kept.update(self.overlay)
         elif op not in (0, 27, 53):
             self.fail(0x20)
         # A bogus OUT direction on an inquiry must never reach store().
@@ -364,6 +381,10 @@ class Stick:
         if self.silent:
             self.pending[ident] = body
             self.deadline = float('inf')
+            return
+        if self.clock() < self.busy:
+            self.pending[ident] = body
+            self.deadline = self.busy
             return
         if self.recovery or ep in self.halted or ep not in (IN, OUT):
             return self.reply(ident, body, STALL)
@@ -444,7 +465,7 @@ class Stick:
             else:
                 dest.seek(len(chunk), os.SEEK_CUR)
         dest.truncate()
-        for block, data in self.overlay.items():
+        for block, data in (self.overlay if self.flush in self.SAFE else self.kept).items():
             dest.seek(block * BLOCK)
             dest.write(data)
 

@@ -152,6 +152,30 @@ U0 R3NotesDel(CCmpNote *n)
   }
 }
 
+U0 R3Caught(Bool all=FALSE)
+{//In a catch: the disk gave an error, or there is no memory. It ends here, and nobody waits for the disk.
+//Ctrl-Alt-C goes on to who started the program, if not all
+  if (all || Fs->except_ch!='Break') Fs->catch_except=TRUE;
+  DrvsRelease();
+  BlkDevsRelease();
+}
+
+U0 R3DelSafe(U8 *name)
+{//Delete a file of the system's own. If that can't be done there is more to do after it
+  try
+    Del(name,FALSE,FALSE,FALSE);
+  catch
+    R3Caught;
+}
+
+U0 R3CdSafe(U8 *dir)
+{
+  try
+    Cd(dir);
+  catch
+    R3Caught;
+}
+
 public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL,CCmpNote **_notes=NULL)
 {//Compile src, with Ring3/Lib in front, to out (.BIN). The number of errors.
 //The compiler runs in ring 0. OPTf_NO_EXE keeps it from running anything in src while it compiles.
@@ -166,14 +190,14 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL,CCmpNote **_notes=NULL)
 	"#define __DIR__ \"%s\"\n#define __FILE__ \"%s\"\n#define __LINE__ 0\n#define __CMD_LINE__ 1\n"
 	"#define __DATE__ \"%D\"\n#define __TIME__ \"%T\"\n#define mp_cnt 1\n#define Gs (&r3_cpu)\n#define GrPeek R3Peek\n"	//Those are #exe in the system
 	"%s#include \"%s\"\n;\n",GR_WIDTH,GR_HEIGHT,dir,abs,Now,Now,regs,abs);
-  FileWrite(prj,st,StrLen(st));
-  Cd(dir);	//Its #includes are looked for next to it
   Fs->cmp_dir=dir;
   Fs->cmp_notes=NULL;
-  try
+  try {
+    FileWrite(prj,st,StrLen(st));
+    Cd(dir);	//Its #includes are looked for next to it
     res=Cmp(prj,,to);
-  catch {
-    Fs->catch_except=TRUE;
+  } catch {
+    R3Caught(TRUE);
     "$$RED$$It couldn't be compiled: %c$$FG$$\n",Fs->except_ch;	//OutMem and the like
     res=1;
   }
@@ -181,8 +205,8 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL,CCmpNote **_notes=NULL)
   if (_notes) *_notes=Fs->cmp_notes;
   else R3NotesDel(Fs->cmp_notes);
   Fs->cmp_notes=old_notes;
-  Cd(was);
-  Del(prj,FALSE,FALSE,FALSE);
+  R3CdSafe(was);
+  R3DelSafe(prj);
   Free(st);
   Free(was);
   Free(to);
@@ -199,14 +223,14 @@ public I64 R3MakeLine(U8 *line,U8 *dir,U8 *out,CCmpNote **_notes=NULL)
   I64 res;
   CCmpNote *old_notes=Fs->cmp_notes;
   st=MStrPrint("#exe {Option(OPTf_HIGH_ADDR,ON);Option(OPTf_WARN_HEADER_MISMATCH,OFF);Option(OPTf_NO_EXE,ON);};\n%s\n;\n",line);
-  FileWrite(prj,st,StrLen(st));
-  Cd(dir);
   Fs->cmp_dir=dir;
   Fs->cmp_notes=NULL;
-  try
+  try {
+    FileWrite(prj,st,StrLen(st));
+    Cd(dir);
     res=Cmp(prj,,to);
-  catch {
-    Fs->catch_except=TRUE;
+  } catch {
+    R3Caught(TRUE);
     "$$RED$$It couldn't be compiled: %c$$FG$$\n",Fs->except_ch;	//OutMem and the like
     res=1;
   }
@@ -214,8 +238,8 @@ public I64 R3MakeLine(U8 *line,U8 *dir,U8 *out,CCmpNote **_notes=NULL)
   if (_notes) *_notes=Fs->cmp_notes;
   else R3NotesDel(Fs->cmp_notes);
   Fs->cmp_notes=old_notes;
-  Cd(was);
-  Del(prj,FALSE,FALSE,FALSE);
+  R3CdSafe(was);
+  R3DelSafe(prj);
   Free(st);
   Free(was);
   Free(to);

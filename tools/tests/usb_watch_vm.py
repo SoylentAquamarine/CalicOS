@@ -34,7 +34,25 @@ up.PLACES["inside"] = (up.ICH9 + ["-device", up.KBD + "1", "-device", up.MOUSE +
                                   "-device", "usb-hub,id=h,bus=u.0,port=3"], "3.2")
 up.PLACES["mount"] = up.PLACES["swap"] = up.PLACES["xhci"]
 
-INSIDE = r'''
+SAVE = r'''
+U0 UwSave(I64)
+{
+  U8 *n=MStrPrint("%C:/P.BIN",UsbLet),*b=CAlloc(100000);
+  I64 ok=0;
+  UtSay("UT|SAVING\n");
+  try
+    if (FileWrite(n,b,100000)) ok=1;
+  catch
+    Fs->catch_except=TRUE;
+  UtSay("UT|SAVED|%d\n",ok);
+  Free(b);
+  Free(n);
+}
+'''
+SAVE_KEYS = r'''
+      case 'p': Spawn(&UwSave,NULL,"UwSave"); break;
+'''
+INSIDE = SAVE + r'''
 I64 UwSym(U8 *name)
 {//Where a kernel function or variable is that isn't public
   CHashExport *h=HashFind(name,Fs->hash_table,HTT_EXPORT_SYS_SYM);
@@ -126,7 +144,7 @@ U0 UwInside()
   UwPorts(TRUE);
 }
 '''
-INSIDE_KEYS = r'''
+INSIDE_KEYS = SAVE_KEYS + r'''
       case 'i': UwInside; break;
       case 'a': UwAddrs; break;
       case 's':		//The hub falls silent: nothing in its queue (UHCI)
@@ -138,7 +156,7 @@ INSIDE_KEYS = r'''
 	UtSay("UT|SILENT\n");
 	break;
 '''
-MOUNT = r'''
+MOUNT = SAVE + r'''
 I64 uw_grabs=0;
 
 U0 UwGrab(I64)
@@ -160,7 +178,7 @@ U0 UwGrab(I64)
   }
 }
 '''
-MOUNT_KEYS = r'''
+MOUNT_KEYS = SAVE_KEYS + r'''
       case 'g':
 	Spawn(&UwGrab,NULL,"UwGrab");
 	UtSay("UT|GRAB\n");
@@ -287,7 +305,22 @@ def timed(t, what, begin, limit, want=None):
     return good, f"after {time.monotonic() - begun:.1f} s: {line}"
 
 
+def slow_flush(t, port, speed):
+    """Pulled out while it works on a flush, which may take 30 s."""
+    r = Redir(t.folder, t.folder / "A.img", "--flush", "slow", speed=speed)
+    r.plug(t, port)
+    t.wait("STICK", 12)
+    t.ask("p", "SAVING")
+    early = t.wait("SAVED", 3, False)
+    ok, said = timed(t, "SAVED", lambda: t.vm.monitor(f"device_del {r.id}"), 12)
+    took = float(said.split()[1])
+    t.say(early is None and ok and said.endswith("|0") and took < 1.5, f"pulled out during a slow flush: the program has its error {said} (before: {early})")
+    t.wait("GONE", 6, False)
+    r.end()
+
+
 def inside(t):
+    slow_flush(t, "3.2", "full")
     first = t.ask("a", "ADDRS")
     for _ in range(5):
         t.vm.monitor("device_add usb-ccid,id=s,bus=u.0,port=3.2")
@@ -339,6 +372,7 @@ def inside(t):
 
 def mount(t):
     d = t.folder
+    slow_flush(t, 3, "high")
     total = stick_with_table(d / "P.img", 9)
     r = Redir(d, d / "P.img", "--fault", "stall-data:block=2048:times=3")
     ok, said = timed(t, "STICK", lambda: r.plug(t, 3), 25, total)

@@ -256,7 +256,7 @@ Bool ERun(CUsbDev *d,U32 *q,U32 *first,U32 *last,F64 secs,Bool bulk=FALSE)
     }
     if (!UsbPause(end,&n)) break;
   }
-  if (here) UsbLog("EHCI transfer timeout, token %08X\n",last[2]);
+  if (here && !usb_patient) UsbLog("EHCI transfer timeout, token %08X\n",last[2]);
   usb_l_timeout=TRUE;
 //The controller may be working on it right now: stop its list before changing the queue.
   XWr(op,0,XRd(op,0)&~0x20);
@@ -501,7 +501,7 @@ Bool ORun(CUsbDev *d,U32 *e,U32 *first,I64 kick,F64 secs)
     }
     if (!UsbPause(end,&n)) break;
   }
-  if (here) UsbLog("OHCI transfer timeout\n");
+  if (here && !usb_patient) UsbLog("OHCI transfer timeout\n");
   usb_l_timeout=TRUE;
   e[0]|=1<<14;	//Skip this queue. The controller must have seen that before its TDs go
   if (!LFrames(h,3)) UsbLog("OHCI: the controller stands still\n");
@@ -698,7 +698,7 @@ uw_wait:
     }
     if (!UsbPause(end,&c)) break;
   }
-  if (here) UsbLog("UHCI transfer timeout\n");
+  if (here && !usb_patient) UsbLog("UHCI transfer timeout\n");
   usb_l_timeout=TRUE;
   q[1]=1;
   LFrames(d->lhc,2);	//It may be working on a TD in this frame
