@@ -727,8 +727,8 @@ U0 Servant(I64)
 {//Takes a job only when the other processor has looked
   while (TRUE) {
     if (g_go) {
-      g_go=FALSE;
       JobsHndlr(GetRFlags);
+      g_go=FALSE;
     }
     Yield;
   }
@@ -742,7 +742,7 @@ I64 Looks(U8 *)
       if (!Bt(&g_master->task_flags,TASKf_SUSPENDED)) g_early++;
       g_seen++;
       g_go=TRUE;
-      while (c->next_waiting!=c && !g_stop) PAUSE
+      while (g_go && !g_stop) PAUSE
     }
   }
   return 0;
