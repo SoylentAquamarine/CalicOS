@@ -598,7 +598,8 @@ U0 SdPrograms()
     }
   }
   CatPrint(sd_done,"%d programs closed",n);
-  if (forced) CatPrint(sd_done," (%d of them ended without their answer)",forced);
+  if (r3) CatPrint(sd_done,", %d in ring 3 stopped",r3);
+  if (forced) CatPrint(sd_done,", %d ended without their answer",forced);
 }
 
 U0 SdNetwork()
@@ -733,7 +734,7 @@ U0 SdEnd()
   //Still on: this computer can't be switched off from here
   sd_state=SDS_SAFE;
   if (sd_ui) gr.fp_draw_ms=NULL;
-  else if (!IsRaw) "\nIt's now safe to turn off your computer.\n";
+  else AdamLog("\nIt's now safe to turn off your computer.\n");
   while (TRUE) Sleep(1000);
 }
 
@@ -850,8 +851,9 @@ public Bool ShutDown(I64 how=SD_OFF,I64 secs=-1,U8 *who=NULL)
   return FALSE;
 }
 
-U0 SdReboot()
+Bool SdReboot()
 {//From the kernel's Reboot: everything that calls it takes the orderly way, without a wait.
+//TRUE: the shutdown runs, and this task has to go on working for it. Else it never comes back.
   U8 who[64];
   I64 *ran=SdVar("ssh_run_at");
   U8 **cap=SdVar("ssh_cap");
@@ -871,7 +873,11 @@ U0 SdReboot()
   else StrPrint(who,"a program (task ");
   MemCpy(who+StrLen(who),Fs->task_name,30);
   CatPrint(who,")");
-  ShutDown(SD_RESTART,0,who);
+  while (TRUE) {
+    ShutDown(SD_RESTART,0,who);
+    if (Fs==sys_winmgr_task || Fs==sd_task) return TRUE;
+    Sleep(200);	//Somebody cancelled another shutdown that this one waited with: ask again
+  }
 }
 
 //------------------------------- Ctrl-Alt-Del, the power button, the dark screen

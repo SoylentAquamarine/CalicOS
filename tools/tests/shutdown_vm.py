@@ -13,6 +13,7 @@ write:    a program writes files without a pause while the machine is shut down:
 editor:   an editor with text that isn't saved: the box names the window and doesn't count down.
 ring3:    two ring 3 programs that never look at a key or end by themselves don't hold it up.
 ssh:      Spawn(&Reboot,..) over SSH restarts without a wait; a logged-in session hears of a shutdown.
+program:  a task calls Reboot, as the updater's test does: the same path, without a wait.
 keys:     Ctrl-Alt-Del asks first; pressed twice it resets at once as before.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
 settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
@@ -450,11 +451,11 @@ def ring3(image):
                 bad.append(f"it took {time.time()-t:.1f} s")
         vm.stop()
         text = lines(vm, r"Shutdown steps: \d+ programs closed", r"Clean stop", bad=bad)
-        m = re.search(r"Shutdown steps: (\d+) programs closed( \((\d+) of them ended without their answer\))?", text)
+        m = re.search(r"Shutdown steps: (\d+) programs closed(, (\d+) in ring 3 stopped)?(, (\d+) ended without their answer)?", text)
         if m:
-            print(f"    {m[1]} programs, {m[3] or 0} ended without their answer")
+            print(f"    {m[1]} programs, {m[3] or 0} in ring 3 had to be stopped, {m[5] or 0} ended without their answer")
             if int(m[1]) < 2 or not m[3]:
-                bad.append("the programs weren't seen, or none had to be ended")
+                bad.append("the programs weren't seen, or none had to be stopped")
         clean_disk(vm, bad)
     finally:
         vm.done()
@@ -534,6 +535,39 @@ def ssh(image):
         else:
             print("    the session read: CalicOS is shutting down.")
         next_start(vm, 3, bad)
+    finally:
+        vm.done()
+    return bad
+
+
+PROGRAM = r"""
+U0 PrGo(I64)
+{//As tools/tests/update_vm.py and the updater's own test do it: a task calls Reboot
+  while (!desktop_drawn) Sleep(100);
+  Sleep(2500);
+  FileWrite("::/Home/UP.TXT","x",1);
+  if (!FileFind("::/Home/ONCE.TXT")) {
+    FileWrite("::/Home/ONCE.TXT","x",1);
+    Sleep(8000);
+    Reboot;
+  }
+}
+Spawn(&PrGo,NULL,"TestUpd");
+"""
+
+
+def program(image):
+    vm, bad = VM(image, "program", PROGRAM), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.wait(5)
+        t = time.time()
+        next_start(vm, 2, bad)
+        print(f"    start 2 is in the log {time.time()-t:.0f} s after Reboot in a task")
+        lines(vm, r" 1 \S+ \d+ note start ShutDown Restart asked for by a program \(task TestUpd\), wait 0 s",
+              r" 1 \S+ \d+ note start ShutDown Shutdown steps: ", r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad)
     finally:
         vm.done()
     return bad
@@ -719,7 +753,7 @@ def control(image):
 
 
 PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "editor": editor, "ring3": ring3, "ssh": ssh,
-         "keys": keys, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "program": program, "keys": keys, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():
