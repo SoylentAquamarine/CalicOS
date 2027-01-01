@@ -532,10 +532,13 @@ U0 ICCmpAndBranch(CIntermediateCode *tmpi,Bool has_res,I64 rip,
   if (arg2->type&MDF_IMM && I32_MIN<=j<=I32_MAX) {
 //In memory it is compared in its own size, so the constant has to fit
     if (!has_res && (arg1->type&MDF_REG || arg1->type&MDG_DISP_SIB_RIP &&
-	  ICConstFits(arg1->type.raw_type,j)))
+	  ICConstFits(arg1->type.raw_type,j))) {
       ICAddSubEctImm(tmpi,arg1->type,arg1->reg,arg1->disp,
 	    arg1->type,arg1->reg,arg1->disp,j,0x073B,rip2);
-    else {
+      if (!(arg1->type&MDF_REG) && arg1->type.raw_type<RT_I64 &&
+	    arg1->type.raw_type&RTF_UNSIGNED)
+	is=us; //8<=(u-0) is signed, but in the size of u its top bit is no sign
+    } else {
       if (arg1->type&MDF_REG)
 	r1=arg1->reg;
       else {

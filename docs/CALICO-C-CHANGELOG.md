@@ -30,6 +30,8 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
 - **`I64 reg R15 i`** in a function with `try` now gives a warning: a `throw` brings back the value from before the `try`.
 - **`h=(f+=i)`**, `-=`, `*=`, `/=`, `%=` with an F64 `f` and an integer on the right: with the result used, the integer operation ran on the
   bits of the F64s, and `f` was wrong too. `f+=i;` alone was right.
+- **`if (8<=(u-0))`**, `if ((u+(A==B))>9)` and the like with an unsigned small `u` in memory and a part that turns out to be 0 took values
+  from half the range up for negative.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

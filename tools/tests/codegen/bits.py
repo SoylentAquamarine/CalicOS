@@ -14,7 +14,7 @@ through a pointer; the bytes beside the variable are watched.
   BitsJoin.HC   6   two shifts that come to 64 or more
   BitsMask.HC   7   if (a&mask) with a mask wider than a
   BitsWide.HC   8   a=(*p|=0x10000)
-  BitsSmall.HC  10  switch (F64) is refused, a=(b*=1.5), lock *p+=1
+  BitsSmall.HC  10  switch (F64) is refused, a=(b*=1.5), lock *p+=1, 8<=(u-0)
   BitsReg.HC    11  v&=~1 on a variable in a register clears its upper half
   BitsRef.HC    12  h=(*p+=x) with F64
   BitsInc.HC    13  f++ of an F64 in an expression
@@ -238,6 +238,17 @@ def small():
         # unsigned as soon as one side is, whether the other side is a constant or not
         o.fun(f"Small_DivU64_{name(x)}_{w}", f"I64 {keep} x={x};", "U64 noreg u=4;", f"if (x/u!={lit(x % 2**64 // 4)}) return 2;",
               f"if (x/4(U64)!={lit(x % 2**64 // 4)}) return 1;", "return 0;")
+    o.text += [f"{t} bi_c{t};" for t in INTS]
+    for t, (w, d, b), old, (k, e), c in product(SMALL, (("Mem", "noreg %s b;", "b"), ("Global", "", "bi_c%s")), (-1, 100, -100), (
+            ("Sub", "(%s-0)"), ("Add", "(%s+0)"), ("Mul", "(%s*1)"), ("Div", "(%s/1)"), ("Cmp", "(%s-(3==2))")), (8, 127)):
+        b, x = b.replace("%s", t), fit(t, old)
+        body = [(d.replace("noreg %s", t + " noreg") or "I64 n=0;"), f"{b}={lit(x)};"]
+        for n, (sign, f) in enumerate((("<", int.__lt__), ("<=", int.__le__), (">", int.__gt__), (">=", int.__ge__), ("==", int.__eq__))):
+            for left in (False, True):
+                want = f(c, x) if left else f(x, c)
+                cmp = f"{c}{sign}{e % b}" if left else f"{e % b}{sign}{c}"
+                body.append(f"if ({cmp}) {'' if want else 'return 1'}; else {'return 1' if want else ''};")
+        o.fun(f"Small_Cmp_{t}_{w}_{k}_{name(old)}_{c}", *body, "return 0;")
     classes(o)
     for t in INTS:
         for (where, decl, b, at), (op, sign, fun), (k, c), old in product(places(t, False), (
