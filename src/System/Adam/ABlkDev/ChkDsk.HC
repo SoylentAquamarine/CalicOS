@@ -22,18 +22,18 @@ I64 RedSeaChkDskLst(CDrv *dv,CDirEntry *tmpde1,
     j=(tmpde1->size+bpc-1)/bpc;
     for (i=0;i<j;i++) {
       if (i+tmpde1->cluster-dv->data_area>size) {
-	PrintErr("Invalid Cluster:%s Cluster:%X\n",tmpde1->full_name,
+	PrintErr("Invalid Cluster:%Q Cluster:%X\n",tmpde1->full_name,
 	      i+tmpde1->cluster);
 	errs++;
 	break;
       }
       if (LBts(bits,i+tmpde1->cluster-dv->data_area)) {
-	PrintErr("Dbl Alloc:%s Cluster:%X\n",tmpde1->full_name,
+	PrintErr("Dbl Alloc:%Q Cluster:%X\n",tmpde1->full_name,
 	      i+tmpde1->cluster);
 	errs++;
       }
       if (!LBtr(bits2,i+tmpde1->cluster-dv->data_area)) {
-	PrintErr("UnAlloc:%s Cluster:%X\n",tmpde1->full_name,
+	PrintErr("UnAlloc:%Q Cluster:%X\n",tmpde1->full_name,
 	      i+tmpde1->cluster);
 	errs++;
       }
@@ -116,16 +116,16 @@ I64 FAT32ChkDskLst(CDrv *dv,CDirEntry *tmpde1,
     c=tmpde1->cluster;
     while (0<c<0x0FFFFFF8) {
       if (c>size) {
-	PrintErr("Invalid Cluster:%s Cluster:%X\n",tmpde1->full_name,c);
+	PrintErr("Invalid Cluster:%Q Cluster:%X\n",tmpde1->full_name,c);
 	errs++;
 	break;
       }
       if (LBts(bits,c)) {
-	PrintErr("Dbl Alloc:%s Cluster:%X\n",tmpde1->full_name,c);
+	PrintErr("Dbl Alloc:%Q Cluster:%X\n",tmpde1->full_name,c);
 	errs++;
       }
       if (!bits2[c]) {
-	PrintErr("UnAlloc:%s Cluster:%X\n",tmpde1->full_name,c);
+	PrintErr("UnAlloc:%Q Cluster:%X\n",tmpde1->full_name,c);
 	errs++;
       } else
 	bits2[c]=0;
@@ -135,11 +135,11 @@ I64 FAT32ChkDskLst(CDrv *dv,CDirEntry *tmpde1,
     if (!(tmpde1->attr & RS_ATTR_DIR)) {
       i*=bpc;
       if (tmpde1->size>i) {
-	PrintErr("Alloced File Too Short:%s\n",tmpde1->full_name);
+	PrintErr("Alloced File Too Short:%Q\n",tmpde1->full_name);
 	errs++;
       }
       if (i>tmpde1->size+bpc-1) {
-	PrintWarn("Alloced File Too Long:%s\n",tmpde1->full_name);
+	PrintWarn("Alloced File Too Long:%Q\n",tmpde1->full_name);
 	errs++;
       }
     }

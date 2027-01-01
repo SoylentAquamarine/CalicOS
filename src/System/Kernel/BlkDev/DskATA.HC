@@ -505,24 +505,36 @@ U0 ATAWriteBlks(CBlkDev *bd,U8 *buf, I64 blk, I64 cnt)
 #define ATAE_ABRT	0x04	//In the error register: no such command
 
 U0 ATAFlush(CBlkDev *bd)
-{//Have the disk write down what it still keeps in its own memory. Old disks don't know the
-//command, and have nothing to write down.
-  Bool unlock=BlkDevLock(bd);
+{//Have the disk write down what it still keeps in its own memory. Asked once: a second try that works would
+//hide what was lost. Old disks don't know the command. "No such command" is only believed if the disk didn't
+//claim to know it (words 83 of what it says about itself: bit 12, and 13 for the long form).
+  Bool unlock=BlkDevLock(bd),known=FALSE,ok=FALSE;
+  U16 *id=bd->dev_id_record;
+  I64 cmd=ATA_FLUSH,st;
+  if (bd->flags&BDF_EXT_SIZE) cmd=ATA_FLUSH_EXT;
+  if (id && id[83]>>14==1) {
+    known=Bt(&id[83],12);
+    if (cmd==ATA_FLUSH_EXT) {
+      if (Bt(&id[83],13)) known=TRUE;
+      else if (known) cmd=ATA_FLUSH;
+    }
+  }
   ATABlkSel(bd,0,0);
-  if (bd->flags&BDF_EXT_SIZE)
-    ATACmd(bd,ATA_FLUSH_EXT);
-  else
-    ATACmd(bd,ATA_FLUSH);
-  if (!ATAWaitNotBUSY(bd,tS+30) || InU8(bd->base0+ATAR0_STAT)&ATAS_DF ||
-	InU8(bd->base0+ATAR0_STAT)&ATAS_ERR && !(InU8(bd->base0+ATAR0_FEAT)&ATAE_ABRT))
-    throw('BlkDev');
+  ATACmd(bd,cmd);
+  if (ATAWaitNotBUSY(bd,tS+30)) {
+    st=InU8(bd->base0+ATAR0_STAT);
+    if (!(st&(ATAS_DF|ATAS_ERR))) ok=TRUE;
+    else if (!(st&ATAS_DF) && !known && InU8(bd->base0+ATAR0_FEAT)&ATAE_ABRT) ok=TRUE;
+  }
   if (unlock) BlkDevUnlock(bd);
+  if (!ok) throw('BlkDev');
 }
 
 Bool ATAPISync(CBlkDev *bd)
-{
+{//A disc writer puts down what it still keeps in its own memory. FALSE: it said no, or gave no answer in 2 minutes
   Bool okay=TRUE;
-  if (!ATAWaitNotBUSY(bd,0))
+  F64 end=tS+120;
+  if (!ATAWaitNotBUSY(bd,end))
     okay=FALSE;
   else {
     if (bd->flags & BDF_EXT_SIZE)
@@ -532,9 +544,11 @@ Bool ATAPISync(CBlkDev *bd)
     OutU8(bd->base0+ATAR0_LCYL,0);
     OutU8(bd->base0+ATAR0_HCYL,0);
     ATACmd(bd,ATA_PACKET);
-    ATAPIWritePktWord(bd,0,0x3500,0,0,0,0,0);
-    if (!ATAWaitNotBUSY(bd,0))
-      okay=FALSE;
+    if (!ATAPIWritePktWord(bd,tS+10,0x3500,0,0,0,0,0)) okay=FALSE;
+    else {
+      PortNop;
+      if (!ATAWaitNotBUSY(bd,end) || InU8(bd->base0+ATAR0_STAT)&(ATAS_ERR|ATAS_DF)) okay=FALSE;
+    }
   }
   return okay;
 }

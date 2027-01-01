@@ -526,7 +526,7 @@ I64 Cmp(U8 *filename,U8 *map_name=NULL,U8 *out_name=NULL,U8 mapfile_drv_let=0)
   Bool quiet=FALSE;
 
   fbuf=ExtDft(filename,"PRJ.Z");
-  fbuf2=MStrPrint("#include \"%s\"",fbuf);
+  fbuf2=MStrPrint("#include \"%$$Q\"",fbuf);
   if (map_name)
     fbuf3=ExtDft(map_name,"MAP.Z");
 
@@ -729,7 +729,7 @@ I64 ExeFile(U8 *name,I64 ccf_flags=0)
 {//JIT Compile and execute a file.
   I64 res;
   U8 *name2=ExtDft(name,"HC.Z"),
-	*st=MStrPrint("#include \"%s\";",name2);
+	*st=MStrPrint("#include \"%$$Q\";",name2);
   res=ExePutS(st,name,ccf_flags);
   Free(st);
   Free(name2);
@@ -771,7 +771,7 @@ I64 ExePrint2(U8 *fmt,...)
 I64 ExeFile2(U8 *name,I64 ccf_flags=0)
 {//throws exceptions
   I64 res;
-  U8 *name2=ExtDft(name,"HC.Z"),*st=MStrPrint("#include \"%s\";",name2);
+  U8 *name2=ExtDft(name,"HC.Z"),*st=MStrPrint("#include \"%$$Q\";",name2);
   res=ExePutS2(st,name,ccf_flags);
   Free(st);
   Free(name2);

@@ -58,15 +58,17 @@ Bool AhciPortReset(CAhciDisk *a)
 #define AHCI_OK		0
 #define AHCI_ERR	1	//The disk says it can't
 #define AHCI_LATE	2	//No answer
+#define AHCI_BUSY	3	//It never got the command
 
 I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
 {//One ATA command in slot 0, data in a->buf.
   U8 *p=a->port,*t=a->mem+0x800,*f=t;
   U32 *h=a->mem,*prd=t+0x80;
   I64 n;
+  F64 began=tS,end;
   if (!AhciWait(p,0x20,0x88,0,1.0)) {//BSY, DRQ
     LogPut(LP_SATA,LL_ERROR,"Disk %d is busy",a->num);
-    return AHCI_LATE;
+    return AHCI_BUSY;
   }
   MemSet(t,0,0x90);
   f[0]=0x27; //Register FIS, host to device
@@ -110,6 +112,7 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
     n=50000; //5 s
   else
     n=300000; //30 s
+  end=tS+n*0.0001;
   while (n-->0) {
     if (*(p+0x10)(U32 *)&(1<<30) ||
           ((!a->optical || !(*(p+0x38)(U32 *)&1)) && *(p+0x20)(U32 *)&1)) {
@@ -120,7 +123,10 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
       if (!a->optical || h[1]==bytes) return AHCI_OK;
       return AHCI_ERR;
     }
-    Busy(100);
+    if (DskRest(began,100)) {	//Then the clock counts, not the steps
+      n=1;
+      if (tS>end) n=0;
+    }
   }
   LogPut(LP_SATA,LL_ERROR,"Disk %d doesn't answer",a->num);
   return AHCI_LATE;
@@ -134,12 +140,42 @@ Bool AhciCmd(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
   for (i=0;i<3;i++) {
     res=AhciCmdTry(a,cmd,lba,cnt,wr,bytes);
     if (res==AHCI_OK) return TRUE;
-    if (res==AHCI_LATE) late++;
+    if (res>=AHCI_LATE) late++;
     if (!AhciPortReset(a) || late==2) {
       LogPut(LP_SATA,LL_ERROR,"Disk %d is given up",a->num);
       a->failed=TRUE;
       return FALSE;
     }
+  }
+  return FALSE;
+}
+
+U0 AhciIdle(CAhciDisk *a)
+{//A task that was ended while it waited (DskRest) left a command behind. Its data would land in the buffer
+//of the next one
+  U8 *p=a->port;
+  F64 began=tS;
+  if (!(*(p+0x38)(U32 *)&1)) return;
+  while (*(p+0x38)(U32 *)&1 && !(*(p+0x10)(U32 *)&(1<<30)) && tS<began+30)
+    DskRest(began,100);
+  if (*(p+0x38)(U32 *)&1 && !AhciPortReset(a)) a->failed=TRUE;
+}
+
+Bool AhciFlush(CAhciDisk *a)
+{//The disk puts down for good what it has in its own memory. Once: an error, or no answer, can mean that it
+//lost some of that, and a second flush that works would hide it. Only a command that the disk never got is
+//sent again.
+  I64 i,res;
+  if (a->failed) return FALSE;
+  AhciIdle(a);
+  for (i=0;i<2 && !a->failed;i++) {
+    res=AhciCmdTry(a,0xEA,0,0,FALSE,0); //FLUSH CACHE EXT
+    if (res==AHCI_OK) return TRUE;
+    if (!AhciPortReset(a)) {	//Else it can still be read
+      LogPut(LP_SATA,LL_ERROR,"Disk %d is given up",a->num);
+      a->failed=TRUE;
+    }
+    if (res!=AHCI_BUSY) return FALSE;
   }
   return FALSE;
 }
@@ -150,6 +186,7 @@ Bool AhciXfer(CAhciDisk *a,U8 *buf,I64 blk,I64 cnt,Bool wr)
   if (wr) cmd=0x35; //WRITE DMA EXT
   if (a->failed || blk<0 || cnt<0 || blk+cnt>a->blks)
     return FALSE;
+  AhciIdle(a);
   if (a->optical) {
     if (wr) return FALSE;
     while (cnt>0) {
@@ -176,7 +213,7 @@ Bool AhciXfer(CAhciDisk *a,U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
-  if (wr==TRUE) return AhciCmd(a,0xEA,0,0,FALSE,0); //FLUSH CACHE EXT
+  if (wr==TRUE) return AhciFlush(a);
   return TRUE;
 }
 

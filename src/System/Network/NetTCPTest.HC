@@ -169,6 +169,19 @@ U0 TtStop()
   net.hw->driver->net_recv=tt_recv;
 }
 
+U8 *TtCut()
+{//Port 7004 breaks the connection off after one byte. In what words do we hear of it?
+  I64 i=TCPConnect("10.77.0.1",7004),t0=cnts.jiffies;
+  U8 *r;
+  if (i<0) return TCPError;
+  TCPSend(i,"x",1);
+  while (!*TCPError(i) && cnts.jiffies-t0<5*JIFFY_FREQ)
+    Sleep(10);
+  r=TCPError(i);
+  TCPClose(i);
+  return r;
+}
+
 U0 NetTCPTest1()
 {//A good network
   F64 t0;
@@ -209,10 +222,8 @@ U0 NetTCPTest1()
   TtLine("an address nobody has",TCPError,"That machine doesn't answer.",t0);
   t0=tS; i=TCPConnect("8.8.8.8",80);
   TtLine("no firewall rule",TCPError,"No firewall rule allows that address and port. See Settings > Firewall.",t0);
-  t0=tS; i=TCPConnect("10.77.0.1",7004);
-  Sleep(500);
-  TtLine("the other side breaks it off",TCPError(i),"The other machine broke the connection.",t0);
-  TCPClose(i);
+  t0=tS; r=TtCut;
+  TtLine("the other side breaks it off",r,"The other machine broke the connection.",t0);
   NtPrint("FAILED %d\nDONE\n",tt_fail);
   TtStop;
 }

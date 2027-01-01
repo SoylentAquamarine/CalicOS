@@ -121,7 +121,7 @@ I64 DocOptFile(U8 *filename,I64 fuf_flags)
   I64 res;
   CDoc *doc=DocRead(filename);
   if (res=DocOptDoc(doc,fuf_flags)) {
-    "-%d:%s\n",res,doc->filename.name;
+    "-%d:%Q\n",res,doc->filename.name;
     DocWrite(doc);
   }
   DocDel(doc);
@@ -135,7 +135,7 @@ I64 DocOptLst(CDirEntry *tmpde,I64 fuf_flags)
     tmpde1=tmpde->next;
     if (tmpde->attr & RS_ATTR_DIR) {
       if (tmpde->sub) {
-	"Scanning Directory: %s\n",tmpde->full_name;
+	"Scanning Directory: %Q\n",tmpde->full_name;
 	res+=DocOptLst(tmpde->sub,fuf_flags);
       }
     } else

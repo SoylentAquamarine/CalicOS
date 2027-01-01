@@ -2817,6 +2817,7 @@ public class CFile //See $LK,"::/Programs/Examples/Dsk/DataBase.HC"$.
   CDrv	*dv;
   I64	fblk_num,clus,file_clus_num,max_blk;
   U8	*clus_buf;
+  I64	drv_id; //DrvId when it was opened: the stick may be swapped. 0 not known
 };
 
 #help_index "Memory/Heap"
@@ -3229,6 +3230,7 @@ class CJob
 
   CTask	*spawned_task,
 	*master_task;
+  I64	master_num;	//Its task_num: the address can be another task's by the time the job is done
 };
 
 #define JOBCf_LOCKED		0

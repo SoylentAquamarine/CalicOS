@@ -549,7 +549,7 @@ U0 CDOpen(U8 *cmd,U8 *title=NULL)
   else look=StrNew("");
   try
     User("WinBorder(ON);WinSize(%d,%d,%d,%d);Fs->title_src=TTS_LOCKED_CONST;%s"
-	  "StrCpy(Fs->task_title,\"%s\");DocClear;%s;Exit;\n",
+	  "StrCpy(Fs->task_title,\"%$$Q\");DocClear;%s;Exit;\n",
 	  15+k,73+k,8+k,44+k,look,title,cmd);
   catch
     CDErr(cmd);
@@ -578,7 +578,7 @@ U0 PMRun()
     else if (k==23)
       c=StrNew("Type(\"::/StartOS.HC\");DocTop;View");
     else
-      c=MStrPrint("Cd(\"%s\");FileMgr",p);
+      c=MStrPrint("Cd(\"%$$Q\");FileMgr",p);
     CDOpen(c,pmTitle[k]);
     Free(c);
   }

@@ -31,6 +31,8 @@ class CExplorer
   CTask *drop_task;	//its task and that task's number
   I64 drop_num,place;
   I64 hidden;	//Files left out of the list
+  I64 ids[DRVS_NUM];	//The DrvId of each letter when the list was read: see FMSameDisk
+  I64 clip_id,drop_id;	//The same for clip and drop_dir
 };
 
 CTask *ex_drag_task=NULL;	//The Files window something is being dragged from
@@ -46,6 +48,24 @@ I64 ExPlace(U8 *path)
   if (!StrICmp(path,EX_COMPUTER_NAME)) return EX_COMPUTER;
   if (!StrICmp(path,EX_BIN_NAME)) return EX_BIN;
   return 0;
+}
+
+I64 ExId(CExplorer *w,U8 *path)
+{//Which disk was it when the list was read?
+  I64 i=ToUpper(*path)-'A';
+  if (0<=i<DRVS_NUM) return w->ids[i];
+  return 0;
+}
+
+Bool ExSameDisks(CExplorer *w)
+{//For what goes to all drives
+  I64 i;
+  for (i='A';i<='Z';i++)
+    if (DrvId(i)!=w->ids[i-'A']) {
+      PopUpOk("Disks were plugged in or pulled out meanwhile. Nothing was changed.\n");
+      return FALSE;
+    }
+  return TRUE;
 }
 
 U8 *ExName(CExplorer *w,CDirEntry *p)
@@ -140,6 +160,7 @@ U0 ExRead(CExplorer *w)
   ExFree(w);
   w->hidden=0;
   for (i='A';i<='Z';i++) {
+    w->ids[i-'A']=DrvId(i);	//Before anything is read
     dv=Let2Drv(i,FALSE);
     if (dv && dv->fs_type && !Bt(&dv->fs_type,FStf_DISABLE) &&
 	  dv->fs_type!=FSt_UNKNOWN && dv->fs_type!=FSt_NTFS)
@@ -510,6 +531,7 @@ Bool ExOther(CExplorer *w,I64 x,I64 y)
 	  w->drop_dir=StrNew(o->items[on]->full_name);
 	else if (!o->place)
 	  w->drop_dir=StrNew(o->path);
+	if (w->drop_dir) w->drop_id=ExId(o,w->drop_dir);
 	w->drop_task=task;
 	w->drop_num=task->task_num;
       }
@@ -626,7 +648,7 @@ I64 ExKey(CExplorer *w,I64 ch,I64 sc)
 U0 ExDropped(CExplorer *w)
 {//Item sel was dropped on w->drop, or on drop_dir in another window. There is no undo, so ask first.
   U8 *src=w->items[w->sel]->full_name,*dir,*dst;
-  I64 i,on=w->drop;
+  I64 i,on=w->drop,id;
   CDoc *doc;
   if (on==EX_ON_HERE)
     dir=StrNew(w->drop_dir);
@@ -638,7 +660,9 @@ U0 ExDropped(CExplorer *w)
     dir=MStrPrint("%c:/",w->drives[EX_ON_DRV-on]);
   else
     dir=StrNew(w->items[on]->full_name);
-  if (FMWriteCheck(dir)) {
+  id=ExId(w,dir);
+  if (on==EX_ON_HERE) id=w->drop_id;
+  if (FMSameDisk(dir,id) && FMWriteCheck(dir)) {
     doc=DocNew;
     StrCpy(doc->filename.name,"Drop");
     doc->flags|=DOCF_ESC_CANCELS;
@@ -651,7 +675,7 @@ U0 ExDropped(CExplorer *w)
     DocDel(doc);
     if (i==1 || i==2) {
       dst=FMJoin(dir,StrLastOcc(src,"/")+1);
-      FMTransfer(src,dst,i==1);
+      FMTransfer(src,dst,i==1,ExId(w,src),id);
       Free(dst);
       if (on==EX_ON_HERE && TaskValidate(w->drop_task) && w->drop_task->task_num==w->drop_num &&
 	    w->drop_task->draw_it==&ExDraw)
@@ -686,6 +710,12 @@ Bool ExKeeps(I64 key)
 {//Commands that ask in a window of their own. Files stays visible behind it.
   return key=='-' || key=='v' || key=='x' || key==EX_DROP || key==EX_FOR_GOOD ||
 	key=='o' || key=='e';
+}
+
+Bool ExActs(I64 key)
+{//Commands that change something on the disk the list came from, or remember something of it
+  return key=='y' || key=='d' || key=='r' || key=='-' || key=='o' || key=='c' || key=='x' ||
+	key=='v' || key==EX_DROP || key==EX_FOR_GOOD;
 }
 
 Bool ExPlaceKey(CExplorer *w,I64 key)
@@ -734,13 +764,16 @@ U0 ExOpenWith(U8 *src,U8 *file,Bool one)
 U0 ExCommand(CExplorer *w,I64 key)
 {
   CDirEntry *p=NULL;
-  U8 root[4],*dst;
+  U8 root[4],*dst,*on;
   CEdFileName fn;
   CHashFun *f;
   U0 (*put)(U8 *name,I64 val);
   Bool (*hide)(U8 *name,Bool on);
   if (w->count) p=w->items[w->sel];
   if (w->place && !ExPlaceKey(w,key)) return;
+  on=w->path;
+  if (w->place && p) on=p->full_name;
+  if (ExActs(key) && (p || !w->place) && !FMSameDisk(on,ExId(w,on))) key='g';	//Only read it again
   switch (key) {
     case 'A'...'Z':
       if (!StrOcc(w->drives,key)) return;
@@ -811,21 +844,21 @@ U0 ExCommand(CExplorer *w,I64 key)
       else Ed(p->full_name);
       break;
     case 'd':
-      FMNameDialog(w->path);
+      FMNameDialog(w->path,NULL,ExId(w,w->path));
       break;
     case 'r':
-      if (p) FMNameDialog(w->path,p);
+      if (p) FMNameDialog(w->path,p,ExId(w,w->path));
       break;
     case '-':
       if (!p) return;
       if (w->place==EX_BIN) {
-	if (FMConfirm("Delete for good:",p->name)) {
+	if (FMConfirm("Delete for good:",p->name) && FMSameDisk(p->full_name,ExId(w,p->full_name))) {
 	  if (!BinDel(p)) PopUpOk("Could not delete all of it.");
 	  BinListSave(*p->full_name);
 	  BinCount;
 	}
       } else
-	FMRemove(p->full_name,ToBool(p->attr&RS_ATTR_DIR));
+	FMRemove(p->full_name,ToBool(p->attr&RS_ATTR_DIR),FALSE,ExId(w,p->full_name));
       break;
     case EX_FOR_GOOD:
       if (!p) return;
@@ -833,7 +866,7 @@ U0 ExCommand(CExplorer *w,I64 key)
 	ExCommand(w,'-');
 	return;
       }
-      FMRemove(p->full_name,ToBool(p->attr&RS_ATTR_DIR),TRUE);
+      FMRemove(p->full_name,ToBool(p->attr&RS_ATTR_DIR),TRUE,ExId(w,p->full_name));
       break;
     case 'o':	//Put back
       if (w->place!=EX_BIN || !p) return;
@@ -842,7 +875,7 @@ U0 ExCommand(CExplorer *w,I64 key)
     case 'e':	//Empty
       if (w->place!=EX_BIN || !p) return;
       StrPrint(root,"%d",MinI64(w->count,999));
-      if (FMConfirm("Empty the Recycle Bin for good? Items:",root)) BinEmpty;
+      if (FMConfirm("Empty the Recycle Bin for good? Items:",root) && ExSameDisks(w)) BinEmpty;
       break;
     case 'c':
     case 'x':
@@ -850,6 +883,7 @@ U0 ExCommand(CExplorer *w,I64 key)
 	ExStill;
 	Free(w->clip);
 	w->clip=StrNew(p->full_name);
+	w->clip_id=ExId(w,p->full_name);
 	w->move=key=='x';
       }
       return;
@@ -860,7 +894,7 @@ U0 ExCommand(CExplorer *w,I64 key)
 	return;
       }
       dst=FMJoin(w->path,StrLastOcc(w->clip,"/")+1);
-      if (FMTransfer(w->clip,dst,w->move) && w->move) {
+      if (FMTransfer(w->clip,dst,w->move,w->clip_id,ExId(w,w->path)) && w->move) {
 	ExStill;
 	Free(w->clip);
 	w->clip=NULL;

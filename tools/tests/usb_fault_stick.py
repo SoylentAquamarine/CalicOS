@@ -16,7 +16,6 @@ Dump creates a new merged raw image on exit. Stop with SIGTERM.
 import argparse
 import os
 import select
-import shutil
 import signal
 import socket
 import struct
@@ -121,6 +120,9 @@ class Stick:
         self.send(self.wire.frame(kind, ident, body))
 
     def reset(self):
+        self.resets = getattr(self, 'resets', -2) + 1  # Two come before the first port reset: here and in attach()
+        if self.again and self.rw:
+            self.ready = self.clock() + self.again
         self.config = 0
         self.sense = (0, 0)
         self.halted = set()
@@ -129,6 +131,7 @@ class Stick:
         self.stage = 'cbw'
 
     def attach(self):
+        self.ready = self.clock() + self.slow
         self.reset()
         self.online = True
         self.reconnect = None
@@ -182,6 +185,8 @@ class Stick:
             data = b''
         elif typ in (128, 129, 130) and req == 0:
             data = pack('<H', typ == 130 and idx in self.halted)
+        if self.resets < self.deaf:
+            data = None
         status = STALL if data is None else 0
         data = (data or b'')[:length]
         self.emit(CONTROL, ident, pack('<4BHHH', ep, req, typ, status, val, idx, len(data)) + data)
@@ -251,12 +256,19 @@ class Stick:
              'attention': (6, 0x29, 1), 'busy': (2, 4, 0), 'aborted': (11, 0x47, 0), 'aborted-once': (11, 0x47, 1),
              'no-desc': (5, 0x20, 0), 'busy-desc': (2, 4, 0), 'error-desc': (3, 0x11, 0), 'short': (5, 0x20, 0),
              'hang': 'hang', 'dead': 'dead',
-             # These answer the first three (one file on a new drive) as they should, so they know the command: what comes later is a failure
+             # These answer the first four (when it is mounted, and one file on a new drive) as they should, so they know the command: what comes later is a failure
              'late-hang': 'hang', 'late-nosense': (0, 0, 0),
-             'slow': 'slow'}        # The first time it works 8 seconds on it, and answers nothing meanwhile
+             # Once only, and then all is well again: what it had taken before is lost all the same
+             'late-attention': (6, 0x29, 5), 'late-aborted': (11, 0x47, 5),
+             'slow': 'slow'}        # The first time it has something to put down it works 8 seconds on it, and answers nothing meanwhile
     # These have no memory of their own to lose. On the others a write is safe after the next good flush, not before
-    SAFE = 'yes', 'no', 'no-desc', 'short'
+    SAFE = 'yes', 'no', 'no-desc', 'short', 'nosense', 'hang', 'busy', 'busy-desc', 'aborted'
     flush = 'yes'
+    slow = 0  # Seconds after it is plugged in until it is ready, as a disk that has to start turning
+    again = 0  # The same after each reset, once something was read from it: a BIOS has started from it
+    empty = False  # A card reader without a card
+    deaf = 0  # It answers nothing until it was reset that often
+    ready = 0
     flushes = 0
     busy = 0
     silent = False
@@ -280,6 +292,10 @@ class Stick:
         self.stage = 'data' if self.length else 'csw'
         if n < (10 if op in (37, 40, 42, 53) else 6):
             self.fail(0x24)
+        elif op in (0, 37, 40, 42) and self.empty:
+            self.fail(0x3A, 2)
+        elif op in (0, 37, 40, 42) and self.clock() < self.ready:
+            self.fail(4, 2)
         elif op == 18:
             self.data = (bytes([0, 128, 4, 2, 31, 0, 0, 0]) +
                          b'CalicOS Fault Stick     0001')[:cdb[4]]
@@ -319,12 +335,14 @@ class Stick:
         elif op == 53 and self.FLUSH[self.flush]:
             self.flushes += 1
             what = self.FLUSH[self.flush]
-            if self.flush.startswith('late-') and self.flushes <= 3:
+            if self.flush.startswith('late-') and self.flushes <= 4:
                 self.kept.update(self.overlay)
             elif what == 'slow':
-                self.kept.update(self.overlay)
-                if self.flushes == 1:
+                if self.overlay and not self.kept:
                     self.busy = self.clock() + 8
+                self.kept.update(self.overlay)
+            elif what == 'dead' and not self.overlay:
+                pass  # It dies with the first thing it should put down
             elif isinstance(what, str):
                 self.silent = True
             elif not what[2] or self.flushes <= what[2]:
@@ -443,7 +461,12 @@ class Stick:
 
     def dump(self, dest):
         self.image.seek(0)
-        shutil.copyfileobj(self.image, dest)
+        while chunk := self.image.read(1 << 20):  # Empty parts stay holes: that is most of a new stick
+            if any(chunk):
+                dest.write(chunk)
+            else:
+                dest.seek(len(chunk), os.SEEK_CUR)
+        dest.truncate()
         for block, data in (self.overlay if self.flush in self.SAFE else self.kept).items():
             dest.seek(block * BLOCK)
             dest.write(data)
@@ -455,6 +478,10 @@ def main():
     parser.add_argument('image')
     parser.add_argument('--speed', choices=['full', 'high'], default='high')
     parser.add_argument('--fault', action='append', type=Fault.parse, default=[], help=', '.join(FAULTS))
+    parser.add_argument('--slow', type=float, default=0, help='seconds until it is ready')
+    parser.add_argument('--again', type=float, default=0, help='the same after a reset, once it was read from')
+    parser.add_argument('--deaf', type=int, default=0, help='port resets until it answers')
+    parser.add_argument('--empty', action='store_true', help='a card reader without a card')
     parser.add_argument('--flush', choices=Stick.FLUSH, default='yes')
     parser.add_argument('--log')
     parser.add_argument('--dump')
@@ -475,6 +502,7 @@ def main():
         log = open(args.log, 'a') if args.log else None
         stick = Stick(image, sock.sendall, args.speed, args.fault, log, args.replug_after)
         stick.flush = args.flush
+        stick.slow, stick.again, stick.empty, stick.deaf = args.slow, args.again, args.empty, args.deaf
         try:
             while not stopping:
                 if select.select([sock], [], [], 0.05)[0]:
