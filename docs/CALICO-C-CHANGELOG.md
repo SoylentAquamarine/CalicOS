@@ -34,6 +34,7 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
   from half the range up for negative.
 - **`h=(5-f)+(3-3)`**, `(5-f)-(3+3)` and the like, where an F64 sum with an integer constant in front meets a part worked out at compile
   time: the result was converted a second time from its bits, which gave a huge negative number.
+- **`x%4096`, `x%=4096`** with a signed `x` and any power of two up to `1<<31`: as fast as the division by it, no IDIV.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

@@ -151,6 +151,11 @@ def mod():
             new = rem(x, y)
             o.fun(f"Mod_{t}_{where}_{y}_{name(old)}", *guarded(t, decl, b, at, x, f"{b}%={y};"), f"if ({b}!={lit(new)}) return 2;",
                   f"{b}={lit(x)};", f"if ({b}%{y}!={lit(new)}) return 1;", "return 0;")
+    # The mask of a remainder has 32 bits: both sides of that border, and the ends of an I64
+    for (w, keep), y, x in product((("R", "reg"), ("M", "noreg")), (2, 2**30, 2**31, 2**32, 2**62), (
+            -2**63, 2**63 - 1, -2**31 - 5, 2**31 + 5, -2**32 - 5, 2**32 + 5, -2**32, 2**31, -1, 0)):
+        o.fun(f"ModBig_{w}_{y}_{name(x)}", f"I64 {keep} x={lit(x)},*p=&x;".replace(",*p=&x", "" if w == "R" else ",*p=&x"), f"I64 noreg d={y},r=x%{y};",
+              f"if (r!={lit(rem(x, y))} || r!=x%d) return 1;", f"{'x' if w == 'R' else '*p'}%={y};", "if (x!=r) return 2;", "return 0;")
     return o.done()
 
 

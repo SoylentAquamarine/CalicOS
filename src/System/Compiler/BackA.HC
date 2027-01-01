@@ -361,18 +361,18 @@ U0 ICMulEqu(CIntermediateCode *tmpi,I64 rip)
 }
 
 I64 ICDivPrep(CIntermediateCode *tmpi,Bool is_mod,I64 rip)
-{//Pass 5 leaves a constant divisor in arg2. Remainder still needs IDIV.
+{//Pass 5 leaves a constant divisor in arg2. A remainder takes 2 to 1<<31: a mask of 32 bits.
   I64 d=tmpi->arg2.disp;
-  if (!is_mod && tmpi->arg2.type&MDF_IMM && d &&
-        !(tmpi->ic_class->raw_type&RTF_UNSIGNED) && Bsf(d)==Bsr(d))
+  if (tmpi->arg2.type&MDF_IMM && d && !(tmpi->ic_class->raw_type&RTF_UNSIGNED) &&
+        Bsf(d)==Bsr(d) && (!is_mod || 1<=Bsf(d)<=31))
     return Bsf(d);
   ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,
         tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
   return -1;
 }
 
-U0 ICDivOp(CIntermediateCode *tmpi,I64 shift)
-{//Dividend in RAX. Keep the same scratch registers as IDIV so the
+U0 ICDivOp(CIntermediateCode *tmpi,Bool is_mod,I64 shift)
+{//Dividend in RAX, quotient in RAX or remainder in RDX. Keep the same scratch registers as IDIV so the
 //lvalue address survives. No stack, calls or incoming flags needed.
   if (shift>=0) {
     if (shift) {
@@ -382,6 +382,13 @@ U0 ICDivOp(CIntermediateCode *tmpi,I64 shift)
       ICU24(tmpi,0xEAC148);     //SHR RDX,64-shift
       ICU8(tmpi,64-shift);
       ICU24(tmpi,0xD00148);     //ADD RAX,RDX
+      if (is_mod) {             //((x+bias)&(d-1))-bias has the sign of x
+        ICU16(tmpi,0x2548);     //AND RAX,d-1
+        ICU32(tmpi,1<<shift-1);
+        ICU24(tmpi,0xD02948);   //SUB RAX,RDX
+        ICU24(tmpi,0xC28948);   //MOV RDX,RAX
+        return;
+      }
       ICU24(tmpi,0xF8C148);     //SAR RAX,shift
       ICU8(tmpi,shift);
       if (shift==63)            //The signed divisor is I64_MIN.
@@ -401,7 +408,7 @@ U0 ICDiv(CIntermediateCode *tmpi,I64 rip)
   I64 shift=ICDivPrep(tmpi,FALSE,rip);
   ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,
 	tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,rip);
-  ICDivOp(tmpi,shift);
+  ICDivOp(tmpi,FALSE,shift);
   ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
 	MDF_REG+RT_I64,REG_RAX,0,rip);
 }
@@ -413,7 +420,7 @@ U0 ICDivEqu(CIntermediateCode *tmpi,Bool is_mod,I64 rip)
     ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,
 	  tmpi->arg1.type&MDG_MASK+tmpi->arg1_type_pointed_to,
 	  tmpi->arg1.reg,tmpi->arg1.disp,rip);
-    ICDivOp(tmpi,shift);
+    ICDivOp(tmpi,is_mod,shift);
     if (is_mod)
       ICMov(tmpi,tmpi->arg1.type&MDG_MASK+tmpi->arg1_type_pointed_to,
 	    tmpi->arg1.reg,tmpi->arg1.disp,MDF_REG+RT_I64,REG_RDX,0,rip);
@@ -426,7 +433,7 @@ U0 ICDivEqu(CIntermediateCode *tmpi,Bool is_mod,I64 rip)
 //dangerous might clobber RBX in Mov, but it doesn't
     ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,MDF_DISP+tmpi->arg1_type_pointed_to,
 	  REG_RBX,0,rip);
-    ICDivOp(tmpi,shift);
+    ICDivOp(tmpi,is_mod,shift);
     if (is_mod)
       ICMov(tmpi,MDF_DISP+tmpi->arg1_type_pointed_to,REG_RBX,0,
 	    MDF_REG+RT_I64,REG_RDX,0,rip);
@@ -446,17 +453,10 @@ U0 ICDivEqu(CIntermediateCode *tmpi,Bool is_mod,I64 rip)
 
 U0 ICMod(CIntermediateCode *tmpi,I64 rip)
 {
-  ICMov(tmpi,MDF_REG+RT_I64,REG_RCX,0,
-	tmpi->arg2.type,tmpi->arg2.reg,tmpi->arg2.disp,rip);
+  I64 shift=ICDivPrep(tmpi,TRUE,rip);
   ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,
 	tmpi->arg1.type,tmpi->arg1.reg,tmpi->arg1.disp,rip);
-  if (tmpi->ic_class->raw_type&RTF_UNSIGNED) {
-    ICZero(tmpi,REG_RDX);
-    ICU24(tmpi,0xF1F748);
-  } else {
-    ICU16(tmpi,0x9948);
-    ICU24(tmpi,0xF9F748);
-  }
+  ICDivOp(tmpi,TRUE,shift);
   ICMov(tmpi,tmpi->res.type,tmpi->res.reg,tmpi->res.disp,
 	MDF_REG+RT_I64,REG_RDX,0,rip);
 }
