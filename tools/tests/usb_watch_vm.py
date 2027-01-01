@@ -7,7 +7,7 @@ One machine for each name, all if none is given:
 
 inside  The test program reaches into the kernel's USB driver: a finished TD that its queue still holds (on
         an even and on an odd tick), a port that reads as all ones, a controller that is silent for a while,
-        addresses of a device we can't use on a hub, a hub that falls silent, a hub whose messages fail.
+        addresses of a device we can't use on a hub, a stick on a hub that misses its first reset, a hub that falls silent, a hub whose messages fail.
 mount   Sticks with faults: a partition that can't be read at first, one that never can next to a good
         stick, a card reader without a card, and a program that reads a new drive the moment it appears.
 swap    Files is open on a stick, and another one takes its place: delete and paste must not touch it.
@@ -299,6 +299,12 @@ def inside(t):
     last = t.ask("a", "ADDRS")
     t.say(first is not None and first == last, f"a device we can't use, five times on a hub: {first} before, {last} after")
 
+    r = Redir(t.folder, t.folder / "A.img", "--deaf", "2", speed="full")
+    ok, said = timed(t, "STICK", lambda: r.plug(t, "3.2"), 10, t.sums["A"])
+    t.say(ok, f"one on a hub that answers only after a second reset: there {said}")
+    r.pull(t)
+    t.wait("GONE", 4, False)
+
     for key, why, limit in (("s", "the hub falls silent", 25), ("b", "the hub's messages fail", 6)):
         t.plug("A", why + ": before")
         for _ in range(25):  # Until the hub has nothing more to tell about that one
@@ -390,7 +396,7 @@ def swap(t):
         t.wait("DONE", 2)
         return line
 
-    for what, key in (("delete", "d"), ("paste", "v")):
+    for what, key in (("paste", "v"), ("delete", "d")):
         t.plug("A", what + ": before")
         files("o")
         if what == "paste":
