@@ -4,7 +4,7 @@ A program without a yes to anything calls everything there is: with addresses of
 or that can't be, with sizes below zero, names outside its folder, and records full of such values. Each run is a seed.
 Then: the system goes on, the kernel's memory is as it was, and no file has changed but the program's own. About two minutes.
 --each: the program writes down every call before it makes it, to find the one that went wrong (slow). In QEMU.
---src: src/System/Ring3 comes from this checkout.
+--src: src/System/Ring3 comes from this checkout. --same: every run has the same seed, to see whether memory gets lost.
 """
 import argparse
 import re
@@ -37,7 +37,7 @@ U0 Runs()
   WinToTop(Fs);
   DirMk("::/Home/OUT");
   for (k=0;k<@RUNS@;k++) {
-    go[0]=@SEED@+k;
+    go[0]=@SEED@+k*@STEP@;
     go[1]=@CALLS@;
     go[2]=canary;
     go[3]=@EACH@;
@@ -46,6 +46,8 @@ U0 Runs()
     Sleep(1000);	//Its memory goes back
     for (c=0;c<0x10000 && canary[c]==0xA5;c++);
     if (k==1) mem=sys_code_bp->used_u8s;	//The first one leaves tables that stay
+    StrPrint(st,"h%d",k);
+    Put(st,"window %d, desktop %d KB",Fs->data_heap->used_u8s/1024,adam_task->data_heap->used_u8s/1024);
     StrPrint(st,"r%d",k);
     Put(st,"%d %d %d",res,c==0x10000,(sys_code_bp->used_u8s-mem)/1024);
     DocClear;
@@ -64,6 +66,7 @@ def main():
     a.add_argument("--calls", type=int, default=3000)
     a.add_argument("--each", action="store_true")
     a.add_argument("--src", action="store_true")
+    a.add_argument("--same", action="store_true")
     o = a.parse_args()
     folder = ROOT / f"build/calls-fuzz-{o.seed}"
     shutil.rmtree(folder, ignore_errors=True)
@@ -83,7 +86,7 @@ def main():
     put("Programs/CallFuzz/Run.HC", (ROOT / "tools/tests/calls_fuzz/Run.HC").read_bytes())
     put("Programs/CallFuzz/Parts/Good.HC", b"I64 Good() {return 5;}\n;\n")
     guest = GUEST
-    for k, v in (("RUNS", o.runs), ("SEED", o.seed), ("CALLS", o.calls), ("EACH", int(o.each)), ("OWN", OWN)):
+    for k, v in (("RUNS", o.runs), ("SEED", o.seed), ("STEP", int(not o.same)), ("CALLS", o.calls), ("EACH", int(o.each)), ("OWN", OWN)):
         guest = guest.replace(f"@{k}@", str(v))
     put("Home/G.HC", guest.encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
@@ -140,7 +143,8 @@ def main():
             check(False, f"seed {o.seed+k}: it didn't come back. The last call written down: {get(f'{OWN}/at.TXT').strip()}")
             break
         more = f"; {res[2]} KB more in use than after the second" if k > 1 else ""
-        check(res[:2] == ["0", "1"], f"seed {o.seed+k}: result {res[0]}, the kernel's memory as it was: {res[1]}{more}")
+        more += "; " + get(f"::/Home/OUT/h{k}.TXT")
+        check(res[:2] == ["0", "1"], f"seed {o.seed+k*(not o.same)}: result {res[0]}, the kernel's memory as it was: {res[1]}{more}")
     last = get(f"{OWN}/done.TXT").split()
     check(len(last) == 3 and last[0] == str(o.calls), f"the last program made all its calls: {last[:1]}, {int(last[1], 16) if len(last) == 3 else 0} of them answered")
     after = files()
