@@ -26,6 +26,13 @@
 
 ## Log
 
+**31 Dec, 19:13. The HP's crash comes from ring 3, not from memory** (known problem 89).
+- *The test:* 27 small steps over the network, each address written to the disk before it was touched. All 400 MB passed. The first ring 3 program, with only 4 MB, froze the HP. The watchdog brought it back after five minutes
+- *What it means:* games and programs in ring 3 aren't safe on the HP yet. They passed everywhere else, but those computers have Intel processors
+- *Mistake in our way of working:* today's ring 3 went onto the real computers without one ring 3 program being started there. The hardware test does that from now on
+- *Next:* finer steps for the start of a program, and reading the code against AMD's manual
+- *Slow files explained:* the disk is told to write everything down about 1500 times for one file of 64 MB. Two are enough. First comes a better power cut test: the one for normal disks never lost anything from the disk's own memory, so it proved less than we thought
+
 **31 Dec, 19:05. A second session develops programs, with Steve's Linux laptop.** It leaves notes for this one in the OS section of [the roadmap](../../ROADMAP.md). This session still stays off the laptop.
 
 **31 Dec, 18:51. The SSH client is written (roadmap 19, first piece).** On its own branch, not merged yet.

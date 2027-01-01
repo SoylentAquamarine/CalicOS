@@ -74,10 +74,11 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **88. After some typing mistakes the next line in the ring 3 command line fails.** Low.
 - *Found:* 31 December. Only that program is stopped. Repaired in 0ca99f0 for build 8, not tested yet
 
-**89. A program that uses several hundred MB restarts the HP.** High.
-- *Seen:* 31 December, 17:42, build 7, once: the hardware test for memory. A ring 3 program asks for 384 MB, which come from the memory above 2 GB. The HP was back by itself a minute later. No files were damaged
-- *What we know:* the HP's own record of its last reset has the bit for an error reported by the memory hardware. It wasn't the watchdog. In QEMU the same test passes. Which address caused it isn't known yet
-- *Until it is repaired:* no memory test on the MacBook, which has no watchdog
+**89. A program that runs behind walls (ring 3) can freeze or restart the HP.** High.
+- *Seen:* 31 December, build 7, twice. At 17:42 with a program of 384 MB: the HP restarted by itself. At 19:07 with one of 4 MB: it froze, and the watchdog restarted it. No files were damaged
+- *What we know:* it isn't the memory. 400 MB above 2 GB were written and read in steps of 16 MB without a mistake. The second time nothing was written down after the start of the program, so it happens while it starts. After the first crash the HP's reset record showed an error from the hardware that links processor and memory
+- *Why it wasn't seen before:* the first ring 3 prototype passed on the HP on 28 December. Today's ring 3 was tested in QEMU and VirtualBox only, both on an Intel processor. The HP has one from AMD
+- *Until it is repaired:* don't start games or programs on the HP. Nearly all of them run in ring 3. The MacBook isn't tested, so the same caution there
 
 **90. Eleven old folders on the HP have a wrong entry for the folder above.** Low.
 - *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged
