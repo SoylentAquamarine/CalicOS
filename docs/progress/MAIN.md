@@ -21,11 +21,16 @@
 - Listen for sound and move the pointer on the MacBook
 - The power button, once the graceful shutdown is on the HP
 - Which things in the root of C should be hidden?
-- The new start-up loader on the HP: needs Steve's yes
 - Mouse, keyboard, sound and a few games by hand on both computers
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 11:16. The HP's drawing speed measured, and both computers are development machines now.**
+- *Decided by Steve:* the HP and the MacBook may be changed freely for development, processor settings included. The watchdog still comes first on the HP. The MacBook has none, so risky things go through QEMU and the HP before it
+- *Measured on the HP, build 8, 640x480:* a picture with nothing changed takes 0.07 ms, one with every dot changed 125 ms (about 3 ms in QEMU). A new picture is due every 33 ms, so big changes jerk. A full picture at 1600x1200 would take about 0.8 s (worked out, not measured)
+- *What follows:* faster drawing comes before the screen's own resolution. A large size is only chosen by itself where drawing is fast enough
+- *Early check of main for build 9:* finished, all 15 tests passed, the SSH client in four parts (253 checks)
 
 **1 Jan, 10:39. Four decisions by Steve, and five reviews of the core.**
 - *Decided:* programs may be offered full rights as a question, No first. The command line behind walls (ring 3) becomes the normal one now. Faster drawing may be tried on the HP. CalicOS starts in the screen's own resolution when nobody chose one. Work on all of it has begun
