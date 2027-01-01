@@ -3,7 +3,7 @@
 Branch `claude/riscv`, worktree `~/Projects/cl-riscv`. The plan is [PLAN.md](PLAN.md). Newest entry first.
 Another session can go on from "Next" below.
 
-## Now (1 Jan 2027, 12:45)
+## Now (1 Jan 2027, 11:45)
 
 - **Done:** the plan (PLAN.md), the design (BACKEND.md), the assembler in the compiler (`Compiler/RiscV.HC`), a hello
   image, and **the code generator: `RvFun` makes whole functions** (`Compiler/RiscVGen.HC` and `RiscVFun.HC`; neither
@@ -36,7 +36,7 @@ Another session can go on from "Next" below.
 
 ## Log
 
-**1 Jan 2027, step 7 (11:00 to 12:45). `RvFun`: whole functions, and the first proof.**
+**1 Jan 2027, step 7 (10:55 to 11:45). `RvFun`: whole functions, and the first proof.**
 - `src/System/Compiler/RiscVFun.HC` (about 1,000 lines), after `A64Fun` of the ARM64 port and BACKEND.md:
   arithmetic, F64, comparisons and chains, assignments, `++` and `+=`, bit functions, the built-in functions,
   calls (also through a pointer, with many arguments, with `...`), `switch` with `start:`/`end:`, the frame. The
