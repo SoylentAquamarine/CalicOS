@@ -3,11 +3,43 @@
 Branch `claude/riscv`, worktree `~/Projects/cl-riscv`. The plan is [PLAN.md](PLAN.md). Newest entry first.
 Another session can go on from "Next" below.
 
-## Now
+## Now (1 Jan 2027, 10:40)
 
-(filled in at the end of each step)
+- **Done:** the plan (PLAN.md), the code generator's design (BACKEND.md), the assembler in the compiler
+  (`Compiler/RiscV.HC`), a hello image, the first layer of the code generator (`Compiler/RiscVGen.HC`, not in the
+  compiler yet), and the tests (`tools/tests/test_riscv.py` on Linux, `tools/tests/riscv_vm.py` in CalicOS)
+- **x86-64:** code compared and the same (step 4, on `main` at ecce84b). A full two-stage build of this branch
+  (83560a6) passed and started its desktop. `main` was merged after that (step 5); **the comparison and the full
+  build haven't been repeated on the merged tree.** The merge changed no file of this branch but the changelog
+- **Not tested:** anything in QEMU for RISC-V (not installed) or on a real RISC-V processor
+- **Needs Steve:** `sudo pacman -S qemu-system-riscv qemu-system-riscv-firmware`; then
+  `~/bin/vmslot run python3 -B tools/tests/riscv_vm.py IMAGE` runs the hello image there by itself
+- **Next:**
+  1. With QEMU: the hello must print its two lines and switch off. If not, that comes first
+  2. `RvFun` after BACKEND.md on top of `RiscVGen.HC`: the expression stack (`A64Home`, `A64Push`, `A64Reg`),
+     then `A64One`'s cases in the order of the language test. F64, locked steps and `switch` last
+  3. The hooks in shared compiler files (BACKEND.md, last table), each inside `if (cc->flags&CCF_RISCV)`; then
+     the x86-64 comparison again with `tools/tests/codegen` (`bash` in front of the scripts; take a new base from
+     the merged `main` for both sides; the four places in step 4 are always listed)
+  4. The language test (`LangTest.HC` of the ARM64 branch) must move to a shared place first: ask the main session
 
 ## Log
+
+**1 Jan 2027, step 5. `main` merged, and the first layer of the code generator.**
+- Merged `main` (202b16b) on the main session's word: it has the compiler repairs in `OptPass4.HC`, `BackA/B/C`
+  and others. One conflict, in the compiler changelog; both entries kept
+- `src/System/Compiler/RiscVGen.HC` (about 270 lines): `RvMov`, `RvAddImm`, `RvExt` (cut to a type), `RvMem`
+  (loads and stores of every width, far ones through `t0`), `RvInt` (arithmetic), `RvSet` and `RvBranch`
+  (comparisons as a value and as a branch of fixed size), `RvJump`, `RvCall`, `RvCallReg`, `RvEnter`, `RvLeave`
+  (the frame with x86-64's offsets), `RvSReg` (the 11 stack registers). **Not in `Compiler.PRJ`, no shared
+  compiler file touched**, so what a build makes is unchanged
+- Test: `tools/tests/riscv/RvGenT.HC` makes a program of these pieces in CalicOS (a far add, four cuts, a far
+  store and a byte load, two comparisons, a branch, a call into a function with a frame that changes and restores
+  two saved registers). The image runs in `rvsim.py`; 11 registers and `sp` must hold the expected numbers.
+  **Passed on the first run**, on the image built from this branch (which also shows that image starts and works)
+- *The test of the test:* with `RvLeave` reading the saved registers from 8 bytes too high, the test fails
+  (`s1` and `s2` come back as 7 and 0). Restored
+
 
 **1 Jan 2027, step 4. In the compiler, and x86-64 unchanged.**
 - `Compiler.PRJ` includes `RiscV.HC` as its last line; `CompilerB.HH` declares `RvAsmBuf` and `RvAsmFile` at its
