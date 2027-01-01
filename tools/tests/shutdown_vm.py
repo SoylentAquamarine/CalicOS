@@ -1472,7 +1472,7 @@ def more_disks(vm, n):
 def sx(go):
     """Hook code: the added disks' letters in sx_let, and up to three disks whose answer to "empty your cache"
     the test changes, for the shutdown's disk tasks only: late by sx_ms (bits in sx_slow), or no (bits in sx_no)."""
-    text = "U8 sx_let[8];\nI64 sx_n=0,sx_ms=0,sx_slow=0,sx_no=0;\n"
+    text = "U8 sx_let[8];\nI64 sx_n=0,sx_ms=0,sx_slow=0,sx_no=0,sx_once=0;\n"
     for i in range(3):
         text += f"""Bool (*sx_real{i})(U8 *buf,I64 blk,I64 cnt,Bool wr);
 Bool SxXfer{i}(U8 *buf,I64 blk,I64 cnt,Bool wr)
@@ -1485,6 +1485,7 @@ Bool SxXfer{i}(U8 *buf,I64 blk,I64 cnt,Bool wr)
     }}
     r=(*sx_real{i})(buf,blk,cnt,wr);
     if (sx_slow&{1 << i}) {{
+      if (sx_once) sx_slow&=~{1 << i};	//Slow the first time only
       OutU8(0xE9,'A'+{i});	//"Asked", for the test
       Sleep(sx_ms);	//After the disk's own work. The disk's lock is held, as with a slow disk
       OutU8(0xE9,'a'+{i});	//"Answered", for the test: QEMU's debug port, if it has one
@@ -1662,7 +1663,7 @@ def turn(image):
     return bad
 
 
-WAKES = 8
+WAKES = 10
 WAKE = r"""  U8 *st=NULL;
   I64 n=0;
   if (!sx_n) return;
@@ -1673,6 +1674,7 @@ WAKE = r"""  U8 *st=NULL;
   FileWrite("::/Home/WAKE.TXT",st,1);
   SxHook0(sx_let[0]);
   sx_slow=1;
+  sx_once=1;	//When the disk is asked once more in the last pass it answers at once
   sx_ms=5100+n*450;	//From just after the disk is given up (5 s) until after the reset
   ShutDown(SD_RESTART,0,"a test (a disk task that wakes late)");
 """ % WAKES
@@ -1680,7 +1682,7 @@ WAKE = r"""  U8 *st=NULL;
 
 def wake(image):
     """A disk's task that was left behind comes back during the last steps: while the log stops, while the disks
-    are locked, while the box shows what was skipped, and just before the reset. Eight restarts, each with the
+    are locked, while the box shows what was skipped, and just before the reset. Ten restarts, each with the
     disk 0.45 s later. Every restart must come."""
     vm, bad = sx_vm(image, "wake", WAKE), []
     more_disks(vm, 1)
