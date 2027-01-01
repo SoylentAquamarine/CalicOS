@@ -14,6 +14,7 @@ Each part starts where the one before it stopped; "last" must be the last one. O
 --inject: put this worktree's network files into the copy of the image.
 """
 import argparse
+import os
 import re
 import shutil
 import socket
@@ -215,6 +216,8 @@ class Tests:
         calls = [self.call() for _ in range(3)]
         time.sleep(2)
         o = g.ask(f'I64 pc=TCPConnect("10.0.2.2",{self.eport},2000);rb=MStrPrint("%d %s",pc>=0,TCPError);TCPClose(pc);')
+        if o.startswith("1"):
+            self.ear.accept()[0].close()
         self.say(o.startswith("1"), "three callers at the SSH port leave a place for our own programs", o)
         for s in calls:
             s.close()
@@ -463,13 +466,15 @@ class Tests:
 
     def part_tcp(self):
         server.HOST = "127.0.0.1"
-        for a in ((7001, server.give), (7002, server.take), (7003, lambda c: server.take(c, True), 4096), (7004, server.cut)):
-            threading.Thread(target=server.serve, args=a, daemon=True).start()
+        base = 20000 + os.getpid() % 1000 * 10     # two of these tests can run at a time
+        for a in ((1, server.give), (2, server.take), (3, lambda c: server.take(c, True), 4096), (4, server.cut)):
+            threading.Thread(target=server.serve, args=(base + a[0], *a[1:]), daemon=True).start()
         src = (ROOT / "src/System/Network/NetTest.HC").read_text("latin-1")
         src = src[src.index("U64 nt_rnd"):src.index("I64 NtHash")]
         src += (ROOT / "src/System/Network/NetTCPTest.HC").read_text("latin-1")
         src = src.replace('"10.77.0.1"', '"10.0.2.2"').replace("10.77.0.", "10.0.2.")
-        o = self.g.do(src + '\nI64 tp;for (tp=7001;tp<=7004;tp++) NvRule("tcp",tp);NvRule("tcp",7999);'
+        src = re.sub(r"\b7(?:00|99)([1-49])\b", lambda m: str(base + int(m[1])), src)
+        o = self.g.do(src + '\nI64 tp;for (tp=1;tp<=9;tp++) NvRule("tcp",%d+tp);' % base +
                       'FwParseLine("allow tcp 10.0.2.200 80 test",&fw_rules[fw.rule_num++]);NetTCPTest1;NetTCPTest2;', 400)
         print(o)
         self.say(o.count("PASS") == 21 and "FAIL " not in o and o.count("DONE") == 2, "NetTCPTest1 and 2")
