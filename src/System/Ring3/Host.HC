@@ -263,7 +263,7 @@ I64 R3Menu(CR3Proc *p,I64 user)
 I64 R3Reg(CR3Proc *p,I64 path,I64 val)
 {//Keep a setting, such as a best score. R3Make puts it in front of the program the next time
   CR3Win *w=p->win;
-  U8 *st,*txt,*name;
+  U8 *st,*txt,*name,*s,*d,*two;
   I64 res=R3_EFAULT;
   if (w->strange) return R3_EACCES;	//It is compiled into the program next time: a source from elsewhere could stay in it
   if (st=R3Copy(p,path,64)) {
@@ -274,7 +274,14 @@ I64 R3Reg(CR3Proc *p,I64 path,I64 val)
       *StrLastOcc(name,"/")=0;
       R3DirMk(name);
       name[StrLen(name)]='/';
-      if (FileWrite(name,txt,StrLen(txt))) res=0;
+      d=two=MAlloc(2*StrLen(txt)+1);	//A dollar sign is two in a source: one begins a command, and then it can't be compiled
+      for (s=txt;*s;s++) {
+	if (*s=='$$') *d++='$$';
+	*d++=*s;
+      }
+      *d=0;
+      if (FileWrite(name,two,StrLen(two))) res=0;
+      Free(two);
       Free(name);
       Free(txt);
     }
