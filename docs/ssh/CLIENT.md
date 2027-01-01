@@ -28,7 +28,7 @@ The address is a name or four numbers. Write `user@address:2222` for another por
 
 The first time, CalicOS shows the other computer's key and asks whether it is the right one. Compare it with what this command shows on that computer: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
 
-**In the terminal:** `exit` or Ctrl-D ends it. Ctrl-Alt-C hangs up, also when the other side doesn't answer any more. Shift-PageUp and Shift-PageDown look back at up to 1000 lines that scrolled away. When the window changes its size, the other side is told. Tall letters (8 x 16 dots) or small ones (8 x 8) follow the setting of your window. Small letters give more lines.
+**In the terminal:** `exit` or Ctrl-D ends it. Ctrl-Alt-C hangs up, also when the other side doesn't answer any more. Shift-PageUp and Shift-PageDown look back at up to 1000 lines that scrolled away. Shift-Insert pastes the clipboard, as in the editor. Programs that ask for it are told where the pasted text begins and ends, so that a shell doesn't run it line by line. When the window changes its size, the other side is told. Tall letters (8 x 16 dots) or small ones (8 x 8) follow the setting of your window. Small letters give more lines.
 
 **If the other computer's key has changed**, CalicOS refuses to connect and shows both keys. If you know why (it was set up again), type `SshForget("address");` and connect again. If you don't know why, don't connect: somebody could be in between.
 

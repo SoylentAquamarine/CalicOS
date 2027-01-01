@@ -60,6 +60,8 @@ class CSshC:CSsh
   I64	mode;
   CVt	*vt;			//SSHC_SCREEN
   U8	keys[SSHC_KEYS];
+  U8	*clip;			//Being pasted: clip_at of clip_n bytes are sent
+  I64	clip_n,clip_at;
   I64	keys_n,rule_t;
   I64	heard_t,ping_t,pings,owed;	//Signs of life. owed: answers that may still come
   I64	esc,shown,u_left,u_val,line_n;	//SSHC_SHOW
@@ -1008,6 +1010,7 @@ U0 SshcShut(CSshC *s)
   if (s->mb) MemSet(s->mb,0,SSH_MAX_PKT);
   Free(s->ib); Free(s->ob); Free(s->mb); Free(s->i_c); Free(s->i_s);
   Free(s->show);
+  Free(s->clip);
   Free(s->file);
   MemSet(s,0,sizeof(CSshC));
   Free(s);
@@ -1668,6 +1671,73 @@ U0 SshcKeyAdd(CSshC *s,U8 *d,I64 n)
   }
 }
 
+U0 SshcPasteByte(CSshC *s,I64 ch)
+{//One of our letters, as UTF-8
+  U8 *d=s->clip+s->clip_n;
+  if (ch==CH_SHIFT_SPACE) ch=CH_SPACE;
+  if (ch>=0x80) ch=vt_437[ch-0x80];
+  else if (ch=='\n') ch='\r';		//As the key Enter
+  else if (ch!='\t' && !(CH_SPACE<=ch<=126)) return;	//Above all no ESC: it could end the marks
+  if (ch<0x80) *d++=ch;
+  else if (ch<0x800) {
+    *d++=0xC0|(ch>>6);
+    *d++=0x80|(ch&0x3F);
+  } else {
+    *d++=0xE0|(ch>>12);
+    *d++=0x80|((ch>>6)&0x3F);
+    *d++=0x80|(ch&0x3F);
+  }
+  s->clip_n=d-s->clip;
+}
+
+U0 SshcPaste(CSshC *s)
+{//The clipboard's text, as if typed. Programs that want it get marks around it (ESC[200~), so that
+//they don't take it for commands. SshcTerm sends it bit by bit.
+  CDoc *doc=sys_clip_doc;
+  CDocEntry *e;
+  Bool unlock=DocLock(doc);
+  U8 *st;
+  I64 n=0;
+  for (e=doc->head.next;e!=doc;e=e->next) {
+    n++;
+    if (e->de_flags&DOCEF_TAG && e->tag) n+=StrLen(e->tag);
+  }
+  Free(s->clip);
+  s->clip=MAlloc(3*n+16);
+  s->clip_n=s->clip_at=0;
+  if (s->vt->paste) {
+    MemCpy(s->clip,"\x1B[200~",6);
+    s->clip_n=6;
+  }
+  for (e=doc->head.next;e!=doc;e=e->next)
+    if (e->type_u8==DOCT_NEW_LINE) SshcPasteByte(s,'\n');
+    else if (e->type_u8==DOCT_TAB) SshcPasteByte(s,'\t');
+    else if (e->de_flags&DOCEF_TAG && (st=e->tag))
+      while (*st)
+	SshcPasteByte(s,*st++);
+  if (unlock) DocUnlock(doc);
+  if (s->vt->paste) {
+    MemCpy(s->clip+s->clip_n,"\x1B[201~",6);
+    s->clip_n+=6;
+  }
+}
+
+U0 SshcPasteMore(CSshC *s)
+{//The next piece, as much as there is room for. Never a part of a letter.
+  I64 n=MinI64(s->clip_n-s->clip_at,SSHC_KEYS-VT_OUT-s->keys_n);
+  if (n>0 && s->clip_at+n<s->clip_n)
+    while (n && (s->clip[s->clip_at+n]&0xC0)==0x80)
+      n--;
+  if (n>0) {
+    SshcKeyAdd(s,s->clip+s->clip_at,n);
+    s->clip_at+=n;
+  }
+  if (s->clip_at>=s->clip_n) {
+    Free(s->clip);
+    s->clip=NULL;
+  }
+}
+
 U0 SshcKeysSend(CSshC *s)
 {//As much as goes without waiting
   CTCP *c=TCPFind(s->tcp);
@@ -1695,6 +1765,14 @@ U0 SshcKeyDo(CSshC *s,I64 ch,I64 sc)
     v->dirty=TRUE;
     return;
   }
+  if (sc&SCF_SHIFT && !(sc&(SCF_CTRL|SCF_ALT)) && k==SC_INS) {	//As in the editor
+    SshcPaste(s);
+    if (v->view) {
+      v->view=0;
+      v->dirty=TRUE;
+    }
+    return;
+  }
   k=VtKey(v,ch,sc,st);
   if (k && v->view) {
     v->view=0;
@@ -1710,7 +1788,8 @@ U0 SshcTerm(CSshC *s)
   Bool tall,busy,focus;
   while (!s->done && !s->ch_shut) {
     busy=FALSE;
-    while (s->keys_n+SSHC_KEY_MOST<=SSHC_KEYS-VT_OUT && ScanKey(&ch,&sc)) {	//The rest can wait
+    if (s->clip) SshcPasteMore(s);	//Keys typed after it have to wait
+    while (!s->clip && s->keys_n+SSHC_KEY_MOST<=SSHC_KEYS-VT_OUT && ScanKey(&ch,&sc)) {	//The rest can wait
       SshcKeyDo(s,ch,sc);
       busy=TRUE;
     }
