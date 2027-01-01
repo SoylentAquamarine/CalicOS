@@ -46,8 +46,8 @@ What it learned, and we take over:
 | Contracts | the eight in `docs/ARM64.md` | the same eight, a RISC-V column below |
 
 **How both ports share one split without merging ARM64 here.** This branch starts from `main` and doesn't contain
-ARM64. It changes one shared compiler file so far (`Compiler.PRJ`, one line at the end), so the two branches can be
-merged in either order. When the second one comes in, these steps join them (small, and best done by whoever merges):
+ARM64. It changes two shared compiler files so far, both only at their end (`Compiler.PRJ`, one line;
+`CompilerB.HH`, three lines), so the two branches can be merged in either order. When the second one comes in, these steps join them (small, and best done by whoever merges):
 
 1. One hook, not two: in `PrsStmt.HC` the line `if (AOT && ARM64) A64Fun(cc)` becomes a choice between `A64Fun`
    and `RvFun`. The same in `AsmResolve.HC` (the call instruction that is patched) and in `Asm.HC`

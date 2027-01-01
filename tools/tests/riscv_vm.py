@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The RISC-V assembler of the Calico C compiler, tested in CalicOS:
 
-  tools/vmslot.sh run python3 -B tools/tests/riscv_vm.py build/calicos-REV.raw
+  ~/bin/vmslot run python3 -B tools/tests/riscv_vm.py build/calicos-REV.raw
+
+(~/bin/vmslot is main's tools/vmslot.sh, the sign-up sheet for virtual machines.)
 
 CalicOS (x86-64, in QEMU) compiles src/System/Compiler/RiscV.HC as it is in this tree and assembles
 every test line of tools/riscv/rvcases.py. Each must give the same 32-bit words as the second
@@ -12,6 +14,13 @@ QEMU and switch itself off.
 
 The image only lends its kernel and compiler: any finished build will do. Works on a copy in
 build/vm/riscv, one VM at a time, limit 150 s (it takes about 30). Exit 0: all passed.
+
+  ... riscv_vm.py IMAGE aot [Compiler.BIN.Z]
+
+tests the assembler that is inside the compiler, as a build makes it, and not a fresh compile of
+RiscV.HC: CalicOS must know RvAsmBuf and RvAsmFile by itself. Give an image built from this tree,
+or an older image and a compiler made from this tree (tools/tests/codegen/newcc.sh); then this
+tree's CompilerB.HH goes in with it.
 """
 import os
 from pathlib import Path
@@ -23,6 +32,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tools/riscv"))
+from tools.calicos_compress import compress  # noqa: E402
 from tools.tests.efi_vm import C_DRIVE, qemu, run  # noqa: E402
 import rvcases  # noqa: E402
 import rvref  # noqa: E402
@@ -88,6 +98,8 @@ def riscv_qemu(image, work):
 
 def main():
     image = Path(sys.argv[1]).resolve()
+    aot = sys.argv[2:3] == ["aot"]
+    compiler = Path(sys.argv[3]).resolve() if len(sys.argv) > 3 else None
     work = ROOT / "build/vm/riscv"
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
@@ -101,10 +113,21 @@ def main():
     with open(disk, "r+b") as f:
         f.write(data.replace(b"CALICOS-DEV-USB!", b"CALICOS-DEV-SATA"))
     drive = f"{disk}@@{C_DRIVE}"
+    job = (ROOT / "tools/tests/riscv/RvT.HC").read_text()
+    if aot:  # the compiler's own copy: don't compile the source again
+        fresh = '#include "C:/Temp/RiscV.HC"\n'
+        assert job.count(fresh) == 1
+        job = job.replace(fresh, "")
+        if compiler:
+            (work / "CompilerB.HH.Z").write_bytes(compress((ROOT / "src/System/Compiler/CompilerB.HH").read_bytes()))
+            run("mcopy", "-o", "-i", drive, compiler, "::/System/Compiler/Compiler.BIN.Z")
+            run("mcopy", "-o", "-i", drive, work / "CompilerB.HH.Z", "::/System/Compiler/CompilerB.HH.Z")
+    (work / "RvT.HC").write_text(job)
     for path in (ROOT / "src/System/Compiler/RiscV.HC", ROOT / "src/System/Arch/RiscV/Hello.HC",
-                 ROOT / "src/System/Arch/RiscV/Hello.TXT", ROOT / "tools/tests/riscv/RvT.HC",
+                 ROOT / "src/System/Arch/RiscV/Hello.TXT", work / "RvT.HC",
                  work / "RvCases.TXT", work / "SelfBuild.HC"):
-        run("mcopy", "-o", "-i", drive, path, f"::/Temp/{path.name}")
+        if not (aot and path.name == "RiscV.HC"):
+            run("mcopy", "-o", "-i", drive, path, f"::/Temp/{path.name}")
     text = qemu(work, "riscv", "RV-DONE", 150, "-smp", 2, "-m", 2048, "-drive",
                 f"id=d0,if=none,format=raw,file={disk},cache=unsafe", "-device", "ide-hd,drive=d0,bus=ide.0")
     for name in ("RvLog.DD", "RvOut.BIN", "RvHello.IMG"):
@@ -123,6 +146,7 @@ def main():
         return path.read_bytes() if path.exists() else b""
 
     log = got("RvLog.DD").decode("latin-1")
+    print("the assembler inside the compiler" if aot else "RiscV.HC compiled from the tree")
     report("the job finished", "RV-DONE" in text and "RVT end" in log,
            "" if "RVT end" in log else "\n" + log[-1500:])
     out, at, wrong, same, refused = got("RvOut.BIN"), 0, [], 0, 0
