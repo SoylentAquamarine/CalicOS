@@ -349,7 +349,6 @@ Bool R3KeptSave(CR3Win *w)
   I64 n=1;
   Bool res;
   if (!w->kept_new) return TRUE;
-  w->kept_new=FALSE;
   if (!(file=R3KeptFile(w))) return FALSE;
   for (k=w->picks;k;k=k->next) n+=StrLen(k->path)+2;
   st=d=MAlloc(n);
@@ -361,7 +360,13 @@ Bool R3KeptSave(CR3Win *w)
       if (k->dir) *d++='/';
       *d++='\n';
     }
-  res=FileWrite(file,st,d-st)!=0;
+  try
+    res=FileWrite(file,st,d-st)!=0;
+  catch {
+    Free(st);
+    Free(file);
+  }
+  if (res) w->kept_new=FALSE;	//Not before: if the disk is full it can be written later
   Free(st);
   Free(file);
   return res;
