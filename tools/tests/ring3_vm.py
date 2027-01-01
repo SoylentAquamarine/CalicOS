@@ -49,6 +49,7 @@ U0 R3No(CTask *t)
 {
   while (TRUE) {
     if (t->popup_task && TaskValidate(t->popup_task)) TaskMsg(t->popup_task,0,MSG_KEY_DOWN,CH_ESC,SC_ESC,0);
+    else if (t!=sys_focus_task) WinToTop(t);	//A question waits until its window is in front
     Sleep(300);
   }
 }
