@@ -120,9 +120,15 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **96. The compiler: a small variable compared with a constant that doesn't fit into it is answered wrongly.** Medium, for programmers. Inherited from TempleOS.
 - *Found:* 1 January, in the tests for 95. `U8 b=1;`, then `if (b<256)` is false and `if (b==257)` is true, when `b` is in memory. Also for members and through pointers, for signed and unsigned types of 8 and 16 bits. In a register it is right
 - *Cause:* `ICCmpAndBranch` in `BackB.HC` compares in the variable's own size and cuts the constant off
-- *Until it is repaired:* keep the value in an I64, or compare with a constant that fits (`b<=255`)
-- *Who counts on it:* nine places, all in `DocRecalc.HC`: margins, header and footer of a document are 16 bits and are compared with `DOC_DFT`, which has 32. Found by Codex; nothing in the kernel, the compiler or ring 3
-- *Doing:* branch `claude/cmp96`, with 2434 tests
+- *Repaired* in main since 1 January for build 9: the short form only for a constant that fits, otherwise the variable is extended first. 2434 tests (`tools/tests/codegen/constants.py`). In the whole system two functions changed, `DocRecalc` and `DocRecalcXY`, whose 16-bit margins were compared with a 32-bit default; they say 0 now, which is what was stored. Not on the computers yet
+- *Until build 9:* keep the value in an I64, or compare with a constant that fits (`b<=255`)
+
+**97. FAT: a file can't be saved when a longer name beside it begins with the same eight letters.** High: a save fails, and says so. No file is overwritten or lost.
+- *Found:* 1 January, by the ring 3 tests. With `35D0BA28_L.PRJ` in a folder, `35D0BA28.PRJ` couldn't be made: "Short name already in use". The same with `My File.TXT` and then `MYFILE.TXT`, with folders, when moving, and with a file called like the drive itself
+- *Cause:* each long name has a short one too, and ours was simply its first eight letters. Windows always puts a number in it (`35D0BA~1.PRJ`). Since 29 December (810cc15), so both computers have it
+- *Repaired* for build 9: the number is always there, and is found in one pass through the folder. On disks that have such names already, the new file is written with a long name as well. There, Windows or Linux could still open the older file under the newer one's name. Test: `storage_vm.py short`
+- *Left:* a file whose name begins or ends with a space is saved, but listed under its short name, because such a name isn't accepted from a disk. Older than this repair, rare (Codex, reading)
+- *Until build 9:* save under another name
 
 **21. A large request for memory takes up to twice as much as it asks for.** Low.
 - *Known since:* 30 December. It is rounded up to the next power of two, as in TempleOS. Programs in ring 3 get it in parts of 16 MB since build 5, so there it matters less

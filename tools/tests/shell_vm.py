@@ -124,14 +124,14 @@ LINES = [
     ('"last %d\\n",a;', "last 3"),
 ]
 # with questions, and the answers
-ASKED = [
+ASKED = [  # Never the same question twice in a row: see question()
     ('Copy("Docs/Letter 1.TXT","Docs/Copy.TXT");', "no"),
+    ('Del("Docs/Part.HC");', "no"),
     ('Copy("Docs/Letter 1.TXT","Docs/Copy.TXT");', "yes"),
     ('Copy("Docs/Part.HC","Docs/Copy.TXT");', "yes"),
     ('Move("Docs/Copy.TXT","Docs/sub");', "yes"),
     ('Copy("Docs/$$RED$$x.TXT","Docs/$$HL,1$$y.TXT");', "yes"),
     ('Del("Docs/$$RED$$x.TXT");', "yes"),
-    ('Del("Docs/Part.HC");', "no"),
     ('Del("Docs/Letter 1.TXT");', "yes"),
 ]
 GUEST = r'''
@@ -202,6 +202,19 @@ ShGo;
 '''
 
 
+def question(picture):
+    """What the window "Permission" asks about: its red letters, on a screen of 640x480. None: no such window."""
+    try:
+        head, size, _, pix = picture.read_bytes().split(b"\n", 3)
+        w, h = (int(n) for n in size.split())
+    except (OSError, ValueError):
+        return None
+    if head != b"P6" or len(pix) != w*h*3:
+        return None  # QEMU is still writing it
+    red = b"\xaa\0\0"
+    return [(x, y) for y in range(140, 265) for x in range(180, 445) if pix[(y*w + x)*3:(y*w + x)*3 + 3] == red] or None
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     folder = ROOT / "build/shell"
@@ -245,18 +258,24 @@ def main():
         vm.stdin.write(text.encode() + b"\n")
         vm.stdin.flush()
     try:
-        end, typed, asked = time.time() + 200, False, False
+        end, typed, asked = time.time() + 260, False, False
         while time.time() < end and not get("END"):
             if get("STOP") and not get("STOP2"):
                 time.sleep(1.5)
                 say_vm("sendkey ctrl-alt-c")
             if get("ASK") and not asked:
                 asked = True
+                last = seen = None
                 for i, (_, answer) in enumerate(ASKED):
-                    for _ in range(5):
+                    picture, until = folder / f"ask{i}.ppm", time.time() + 15
+                    while time.time() < until:  # Until this question is there, however busy the PC is
                         say_vm("info status")
+                        say_vm(f"screendump {picture}")
                         time.sleep(.4)
-                    say_vm(f"screendump {folder}/ask{i}.ppm")
+                        before, seen = seen, question(picture)
+                        if seen and seen == before != last:
+                            last = seen
+                            break
                     for key in ("ret",) if answer == "no" else ("right", "ret"):
                         time.sleep(.3)
                         say_vm("sendkey " + key)
@@ -267,14 +286,19 @@ def main():
                 clear = ["backspace"]*4
                 keys = (["5", "shift-8", "5", "semicolon", "ret"]
                         + word("I64") + ["spc"] + word("Twizzle") + ["equal", "7", "7", "semicolon", "ret"]
-                        + word("Twiz") + ["WAIT", "ctrl-f1", "semicolon", "ret"]  # completed: its value
+                        + word("Twiz") + ["OFFER", "WAIT", "ctrl-f1", "semicolon", "ret"]  # completed: its value
                         + word("DocC") + ["WAIT"] + clear + word("DocP") + ["WAIT"] + clear
                         + word("Man") + ["shift-9", "shift-apostrophe"] + word("Dir")
                         + ["shift-apostrophe", "shift-0", "semicolon", "ret", "WAIT", "esc", "WAIT"]
                         + word("Help") + ["semicolon", "ret", "WAIT", "esc", "WAIT"]
                         + word("exit") + ["ret"])
                 for key in keys:
-                    if key == "WAIT":
+                    if key == "OFFER":  # Until the window offers it: that takes longer on a busy PC
+                        until = time.time() + 20
+                        while time.time() < until and not get("ACTwiz").startswith("[Twizzle]"):
+                            say_vm("info status")
+                            time.sleep(.25)
+                    elif key == "WAIT":
                         for _ in range(8):
                             say_vm("info status")
                             time.sleep(.25)

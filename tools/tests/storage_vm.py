@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [flush2] [refused] [big] [move] [loader] [cancel]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [flush2] [refused] [big] [move] [loader] [cancel] [short]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
@@ -15,6 +15,7 @@ big: run separately. Writing at the end of a file of 4 GB, the most that FAT32 c
 lost: run separately. A disk that says yes and writes nothing: a new system on trial must notice.
 usb: run separately. A USB disk with a cache of its own loses the writes it wasn't told to finish.
 names: run separately. A stick with Russian and Polish names: deleting one folder must not delete others.
+short: run separately. The short name of a long one must never be that of another file, also on disks from before.
 third: run separately for rename, gaps, RedSea allocation and cyclic EBRs.
 damaged: malformed folders, chains, FSInfo and a non-mirrored FAT32 volume.
 """
@@ -1127,7 +1128,7 @@ def flush(image, folder, say, kinds=[k for k in FLUSH_ANSWERS if k not in SECOND
         stick = []
 
         def answer():
-            if not stick:
+            if not stick and sock.exists():  # On a busy computer QEMU takes its time to open it
                 stick.append(subprocess.Popen(
                     [sys.executable, "-B", Path(__file__).with_name("usb_fault_stick.py"), sock.name, extra.name,
                      "--flush", kind, "--log", log.name, "--dump", after.name], cwd=folder, stderr=subprocess.DEVNULL))
@@ -1633,6 +1634,72 @@ def cancel(image, folder, say):
     say(sv.state(raw) == ("A", "settled"), f"on the disk: {sv.state(raw)}")
 
 
+SHORT = COMMON + r'''
+U0 Main()
+{
+  U8 l,x=0,a[STR_LEN];
+  I64 i,bad=0;
+  F64 t;
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the drive is found",x);
+  if (!x) return;
+  DirMk(N(x,"New"));
+  Say("a long name is saved",Put(N(x,"New/35D0BA28_L.PRJ"),600,1));
+  Say("then its first eight letters alone",Put(N(x,"New/35D0BA28.PRJ"),610,2));
+  Say("both files are right",Is(N(x,"New/35D0BA28_L.PRJ"),600,1) && Is(N(x,"New/35D0BA28.PRJ"),610,2));
+  Say("a name with a space, then without it",Put(N(x,"New/My File.TXT"),620,3) && Put(N(x,"New/MYFILE.TXT"),630,4));
+  Say("both files are right",Is(N(x,"New/My File.TXT"),620,3) && Is(N(x,"New/MYFILE.TXT"),630,4));
+  Say("three endings, then two",Put(N(x,"New/Kernel.BIN.X"),640,5) && Put(N(x,"New/KERNEL.X"),650,6) &&
+	Is(N(x,"New/Kernel.BIN.X"),640,5) && Is(N(x,"New/KERNEL.X"),650,6));
+  Say("other capitals are the same file",Put(N(x,"New/Readme.TXT"),660,7) && Put(N(x,"New/README.TXT"),670,8) &&
+	Is(N(x,"New/Readme.TXT"),670,8));
+  Say("a folder, then one with its first eight letters",DirMk(N(x,"New/Long folder name")) && DirMk(N(x,"New/LONGFOLD")));
+  Say("a real name with ~1, then a long one",Put(N(x,"New/ABCDEF~1.TXT"),680,9) && Put(N(x,"New/ABCDEFGHIJ.TXT"),690,10));
+  Say("both files are right",Is(N(x,"New/ABCDEF~1.TXT"),680,9) && Is(N(x,"New/ABCDEFGHIJ.TXT"),690,10));
+  Say("a long one, then a real name with ~1",Put(N(x,"New/QRSTUVWXYZ.TXT"),700,11) && Put(N(x,"New/QRSTUV~1.TXT"),710,12));
+  Say("both files are right",Is(N(x,"New/QRSTUVWXYZ.TXT"),700,11) && Is(N(x,"New/QRSTUV~1.TXT"),710,12));
+  Say("a file called like the drive",Put(N(x,"CALDISK"),720,13) && Is(N(x,"CALDISK"),720,13));
+  Say("the last number there is taken",Put(N(x,"Top/A~999999.TXT"),730,14) && Put(N(x,"Top/ABCDEFGHIJ.TXT"),740,15) &&
+	Put(N(x,"Top/ABCDEFGHIK.TXT"),750,16) && Is(N(x,"Top/ABCDEFGHIK.TXT"),750,16));
+
+  //A disk written before the repair: OLDNAMEX_L.TXT has the short name OLDNAMEX.TXT
+  Say("old disk: the long name is there",Is(N(x,"Old/OLDNAMEX_L.TXT"),800,20));
+  Say("old disk: its first eight letters are no file",!FileFind(N(x,"Old/OLDNAMEX.TXT")));
+  Say("old disk: that name can be saved",Put(N(x,"Old/OLDNAMEX.TXT"),810,21));
+  Say("old disk: both files are right",Is(N(x,"Old/OLDNAMEX_L.TXT"),800,20) && Is(N(x,"Old/OLDNAMEX.TXT"),810,21));
+  Say("old disk: and saved again",Put(N(x,"Old/OLDNAMEX.TXT"),5000,22) && Is(N(x,"Old/OLDNAMEX.TXT"),5000,22) &&
+	Is(N(x,"Old/OLDNAMEX_L.TXT"),800,20));
+  Say("old disk: deleted, and the other one stays",Del(N(x,"Old/OLDNAMEX.TXT"))==1 && Is(N(x,"Old/OLDNAMEX_L.TXT"),800,20) &&
+	!FileFind(N(x,"Old/OLDNAMEX.TXT")));
+  Say("old disk: a file is moved to that name",Put(N(x,"New/Move.TXT"),820,23) && Move(N(x,"New/Move.TXT"),N(x,"Old/OLDNAMEX.TXT")) &&
+	Is(N(x,"Old/OLDNAMEX.TXT"),820,23) && Is(N(x,"Old/OLDNAMEX_L.TXT"),800,20));
+
+  DirMk(N(x,"Many"));
+  t=tS;
+  for (i=0;i<300;i++) {
+    StrPrint(a,"%c:/Many/Photo number %03d.JPG",x,i);
+    if (!Put(a,100+i,i)) bad++;
+  }
+  CatPrint(so,"     300 files with names that begin alike: %5.1f s\n",tS-t);
+  for (i=0;i<300;i++) {
+    StrPrint(a,"%c:/Many/Photo number %03d.JPG",x,i);
+    if (!Is(a,100+i,i)) bad++;
+  }
+  Say("300 files with names that begin alike",!bad);
+}
+try
+  Main;
+catch {
+  Fs->catch_except=TRUE;
+  Say("no exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
 def pat(size, seed):
     return bytes(65 + (i//7 + i//512*3 + seed) % 26 for i in range(size))
 
@@ -1692,6 +1759,50 @@ def foreign(image, folder, say):
         ("" if r.returncode == 0 else ": " + " / ".join(r.stdout.splitlines()[1:8])))
 
 
+def short(image, folder, say):
+    """Each long name has a short one too. It must never be the name that another file has or could get."""
+    extra = folder / "extra.raw"
+    test_disk(extra, False)
+    fat = f"{extra}@@{FAT_AT*512}"
+    sv.run("mlabel", "-i", fat, "::CALDISK")
+    sv.run("mmd", "-i", fat, "::/Old", "::/Top")
+    sv.run("mcopy", "-i", fat, "-", "::/Old/OLDNAMEX_L.TXT", data=pat(800, 20))
+    # As our own driver wrote it until build 8: the first eight letters, without a number
+    b = bytearray(extra.read_bytes())
+    at = b.index(b"OLDNAM~1TXT")
+    assert b.count(b"OLDNAM~1TXT") == 1
+    b[at:at+11] = b"OLDNAMEXTXT"
+    x = 0
+    for c in b[at:at+11]:
+        x = ((x & 1) << 7) + (x >> 1) + c & 255
+    for i in (1, 2):
+        assert b[at-32*i+11] == 15
+        b[at-32*i+13] = x
+    extra.write_bytes(b)
+    assert sv.run("mtype", "-i", fat, "::/Old/OLDNAMEX_L.TXT") == pat(800, 20)
+    raw, c = boot_disk(image, folder, SHORT)
+    text, _ = vm(folder, sata(raw) + sata(extra, "e", 1), 240,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line.startswith("     "):
+            print(line)
+        elif line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+    for name, size, seed in (("35D0BA28_L.PRJ", 600, 1), ("35D0BA28.PRJ", 610, 2), ("My File.TXT", 620, 3), ("MYFILE.TXT", 630, 4),
+                             ("Kernel.BIN.X", 640, 5), ("KERNEL.X", 650, 6), ("ABCDEFGHIJ.TXT", 690, 10), ("QRSTUVWXYZ.TXT", 700, 11)):
+        say(sv.run("mtype", "-i", fat, "::/New/" + name, ok=False) == pat(size, seed), f"Linux reads the right file: {name}")
+    say(all(sv.run("mtype", "-i", fat, f"::/Many/Photo number {i:03}.JPG", ok=False) == pat(100+i, i) for i in range(0, 300, 7)),
+        "and of those that begin alike")
+    part = folder / "fat.raw"
+    with extra.open("rb") as f:
+        f.seek(FAT_AT*512)
+        part.write_bytes(f.read(FAT_MB*2048*512))
+    r = subprocess.run(["fsck.fat", "-n", str(part)], capture_output=True, text=True)
+    say(r.returncode == 0, "Linux finds nothing wrong with the drive" +
+        ("" if r.returncode == 0 else ": " + " / ".join(r.stdout.splitlines()[1:8])))
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     names = sys.argv[2:] or ["files", "cut", "ide"]
@@ -1709,7 +1820,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "flush2": flush2, "refused": refused, "big": big, "move": moves, "loader": loader, "cancel": cancel}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "flush2": flush2, "refused": refused, "big": big, "move": moves, "loader": loader, "cancel": cancel, "short": short}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")

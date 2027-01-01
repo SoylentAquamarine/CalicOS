@@ -1,6 +1,6 @@
 # Calico C language and compiler changelog
 
-## Calico C 0.14 (1 Jan 2027): the result of an assignment
+## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 
 - **`a=b=0`, `a=(s.flag+=1)`, `f=b=3`:** when the inner variable is smaller than 64 bits and in memory, the outer one could
   get bytes that lie behind it, and with `+=` and the like up to seven bytes behind it were overwritten. With an F64 `f`,
@@ -13,6 +13,9 @@
 - **`a=(*p=x)`** with `p` pointing into `x` read `x` again after it had changed.
 - **`a=(b|=0x100000000)`** with a 16-bit `b` in a register made an instruction that was too short, and the program crashed.
 - **`++b` and `--b`** on a small variable still give what is in the variable afterwards.
+- **A small variable compared with a constant that doesn't fit into it:** with `U8 b=1;` in memory, `if (b<256)` was false
+  and `if (b==257)` was true. The constant was cut off to the size of `b`. Now `b` is extended to 64 bits first, as in a
+  register. So `b==-1` is never true for an unsigned `b`: write `b==0xFF`. Tests: `tools/tests/codegen/constants.py`.
 - **Compatibility:** `a=g=x` with a small global `g` gave `a` only what fitted into `g`. For that, write `g=x; a=g;`.
   Tests: `tools/tests/codegen/assign.py`, 7349 checks; the compiler before fails about 2000 of them.
 

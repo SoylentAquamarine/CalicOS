@@ -1,29 +1,59 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 17:10)
+## Now (1 Jan 2027, 08:07)
 
-**In short.** The core comes first. Both computers run build 7 of 0.1.4 since 17:10. Build 8 with the storage repairs is being prepared. Logging is being built.
+**In short.** The core comes first. Both computers run build 8 of 0.1.4 since 31 December, 22:45. Everything for build 9 is being finished and merged, one piece at a time.
 
 **Next**
-1. Build 8: storage, updater and loader repairs (second round under way), a repair in the ring 3 command line, then the last programs in ring 3
-2. VirtualBox, in a turn of its own, then the hardware tests over the network. After that the number can become 0.1.5
-3. Logging (37), step by step
-4. Rest of ring 3, the root of C, video. Windows and everything else wait
+1. Merge what is in its last tests: disk flushes (repairs the slow USB start, known problem 93), pulled-out USB sticks, the next programs in ring 3, graceful shutdown with the power button
+2. Build 9 with all of it: every test in QEMU, then VirtualBox, then the HP and the MacBook
+3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
+4. Then the rest of ring 3, the root of C, video. Windows and everything else wait
 
-**Side jobs running:** logging; review of storage, updater and loader; a script for the hardware tests; the last programs into ring 3; SSH from CalicOS to other computers (item 19); the rest of SQLite; USB sticks pulled out on older controllers (57). Checked every 5 minutes (Steve, 16:15)
+**Side jobs running:** disk flushes, USB removal, ring 3, shutdown. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**The machines: both run db1b5cb (0.1.4, build 7).** HP since 17:07, MacBook since 17:10
-- HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
-- SQLite works on the HP. The MacBook doesn't have it yet
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96), FAT short names (97), the SSH client's
+
+**The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
+- Listen for sound and move the pointer on the MacBook
+- The power button, once the graceful shutdown is on the HP
 - Which things in the root of C should be hidden?
-- The new start-up loader on the HP, when it is ready: needs Steve's yes
+- The new start-up loader on the HP: needs Steve's yes
 - Mouse, keyboard, sound and a few games by hand on both computers
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 08:07. In main: the SSH client's repairs (22 findings of two reviews).** CalicOS can log in to other computers since build 8.
+- *The worst one:* `SshPut` could destroy the file it was to replace when the connection broke at the wrong moment. Now the new file takes the old one's place in one step
+- *Also:* a connection whose other side is gone ends after about a minute (it stayed for ever); many keys at once and large pastes aren't lost; Shift-Insert pastes; the terminal says how the program there ended; a smaller window keeps the right lines; TCP gives up after 100 seconds, as it was meant to
+- *Tests:* 25 of 25 start-up checks, SSH server, the client's whole test with 220 checks. Three checks of the terminal failed while the disk was swamped; the terminal part passed twice on the quiet disk. The shell test failed three times in those hours too and passed twice with its better version
+- *Not tested:* on the HP, the MacBook or over a real network; copying to a computer without GNU's tools, a Mac for example. In QEMU one of the TCP tests ("the other side breaks it off") fails now and then, with the old source too
+- *Graceful shutdown: built and tested, but not merged.* Codex's second review found gaps: a write on another core could slip past the gate, and the look for unsaved text could wait for ever for a broken disk. Back to its job
+
+**1 Jan, 08:01. The ThinkStation's disk was swamped since 01:12, and nearly full.**
+- *Seen:* tests failed for no reason in CalicOS: the shell test three times, three parts of the SSH client's. In the pictures the whole virtual machine stood still for more than a minute
+- *Cause:* an ffmpeg of another session (Steve's films) wrote one file without an end, 1.3 TB at 40 MB/s. The disk is a mechanical one, so everybody else waited 50 to 70% of the time. That virtual machines stand still because of it is *probable*, not proven
+- *Settled:* that session stopped it itself at 08:00, 1.5 TB are free again. 93 GB were left
+- *Own mistake:* I had seen that ffmpeg at 06:27 in the list of processes and didn't ask what it does. Slow builds (12 minutes instead of 5) were a sign too
+- *Test improved:* `shell_vm.py` waits until each question and the list of suggestions are on the screen, and no longer for a fixed time
+- *Consequence:* failures between 01:12 and 08:00 that nobody could explain are worth one more run
+
+**1 Jan, 07:45. In main: a file can be saved beside one with a longer name that begins alike (known problem 97).**
+- *Found* by the ring 3 tests: a program didn't start after another one had been ended while it compiled. The cause was in our FAT code, since 29 December, on both computers
+- *Repaired:* the short name of a long one always has a number. Works on disks that have the old names too
+- *Tests:* new part `short` of `storage_vm.py`: the system before fails 17 checks, now all pass, and Linux reads the same files. Seven more parts of the storage test, 25 of 25 start-up checks, Recycle Bin, old disks, updating and switching systems. Codex's review found no fault in the change
+- *Not tried:* a stick written by this system and read by Windows
+- *Next:* the SSH client's repairs (22 findings), whose last two tests are running
+
+**1 Jan, 06:50. In main: known problem 96, a small variable compared with a constant that doesn't fit into it.**
+- *Repaired:* `if (b<256)` with a one-byte `b` in memory was false. Now the variable is extended first
+- *Tests:* 2434 new ones and the 7349 from before pass. In the whole system only `DocRecalc` and `DocRecalcXY` change; the kernel is the same byte for byte but for its compile time. Full build, 11 usual test programs, 25 of 25 start-up checks
+- *Not built yet:* this together with the log's repairs of 06:33. They share no source file. The next full build has both
+- *Going on:* disk flushes, pulled-out USB sticks, ring 3, SSH client (final tests), graceful shutdown. SQLite and RISC-V are paused
 
 **1 Jan, 06:33. In main: the repairs of both reviews of the logging.**
 - *Repaired:* 17 of the 18 findings. The serious ones: a crash's own line could be refused although its record was then cleared, one blocked file stopped all others, and "stopped" was written although the last save had failed
