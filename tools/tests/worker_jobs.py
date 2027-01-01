@@ -7,6 +7,8 @@ random   until ended: whenever a computer has nothing to do, a random program wi
            lines  broken lines for the command line in ring 3 (shell_fuzz.py): the system must go on
          One that passed is deleted after an hour (random.txt counts them). One that failed stays, with its source.
 --seed N --show sums|lines   only print the one with this seed
+--compiler FILE  not with the installed compiler, but with this one (a System/Compiler/Compiler.BIN.Z): for a computer
+         whose system is older. It is loaded for the job only
 Without --for, each computer that is known gets its own.
 """
 import argparse
@@ -21,9 +23,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools import worker  # noqa: E402
+from tools.calicos_compress import expand  # noqa: E402
+
+COMPILER = []
+
+
+def add(run, files, **more):
+    """A job of a main program and other files, with the compiler that was asked for"""
+    if not COMPILER:
+        return worker.add([("Run.HC", run.encode("latin-1"))] + files, **more)
+    return worker.add([("Run.HC", b'#include "NewCc"\nCcRun("Main.HC");\n'), ("NewCc.HC", (ROOT / "tools/tests/codegen/NewCc.HC").read_bytes()),
+                       ("Cc.BIN", COMPILER[0]), ("Main.HC", run.encode("latin-1"))] + files, **more)
 
 # The tests leave their report in a file, for lang.sh
-RUN = '''if (FileFind("C:/Temp/Test.TXT")) Del("C:/Temp/Test.TXT");
+RUN = '''#exe {Option(OPTf_WARN_UNUSED_VAR,OFF);};
+if (FileFind("C:/Temp/Test.TXT")) Del("C:/Temp/Test.TXT");
 #include "%s"
 U8 *wj_txt=FileRead("C:/Temp/Test.TXT");
 if (wj_txt) "%%s",wj_txt;
@@ -39,8 +53,7 @@ def codegen(computers):
         for name in computers:
             first = last = None
             for f in files:
-                last = worker.add([("Run.HC", (RUN % f.stem).encode()), (f.name, f.read_bytes())], limit=120, harmless=True,
-                                  target=name, title=f"codegen {f.stem}")
+                last = add(RUN % f.stem, [(f.name, f.read_bytes())], limit=120, harmless=True, target=name, title=f"codegen {f.stem}")
                 first = first or last
             print(f"{name}: jobs {first} to {last}")
 
@@ -63,7 +76,8 @@ def half(a, b):
 
 class Sums:
     """Functions with variables of all types. Only what has one meaning is used: parts of a sum whose sign makes a
-    difference (/ % >> < and so on) are variables of 64 bits, both with a sign or both without."""
+    difference (/ % >> < and so on) are variables of 64 bits, both with a sign or both without. Small ones are in memory:
+    in a register they may hold more than their type (the compiler warns, and bits.py leaves them out too)."""
     def __init__(self, seed):
         self.r, self.seed = random.Random(f"sums {seed}"), seed
 
@@ -128,7 +142,7 @@ class Sums:
             self.v[to] = fit(t, v)
         return f"if ({pair[0]}{op}{pair[1]}) {to}={text};"
 
-    def text(self, functions=30, lines=25):
+    def text(self, functions=250, lines=25):
         r, out, calls = self.r, [], []
         for f in range(functions):
             names = {"sa": "I64", "sb": "I64", "ua": "U64", "ub": "U64"}
@@ -136,7 +150,7 @@ class Sums:
             self.t, self.v, body = names, {}, []
             for n, t in names.items():
                 self.v[n] = fit(t, self.number())
-                place = r.choice(("", "", "noreg ", "reg ")) if INTS[t] in (64, -64) else r.choice(("", "noreg "))
+                place = r.choice(("", "", "noreg ", "reg ")) if INTS[t] in (64, -64) else "noreg "
                 body.append(f"{t} {place}{n}=0x{self.v[n] % 2**64:X};")
             body += [self.line() for _ in range(r.randrange(5, lines))]
             body += [f'if ({n}!=0x{v % 2**64:X}) "FAIL F{f} {n}: %X, not {v % 2**64:X}\\n",{n};' for n, v in self.v.items()]
@@ -181,7 +195,11 @@ def feed(computers):
                     seed += 1
                     worker.write(mark, str(seed))
                     file, kind, text = RANDOM[what](seed)
-                    worker.add([(file, text.encode("latin-1"))], kind=kind, limit=60, harmless=True, target=name, title=f"random {what} {seed}")
+                    more = {"limit": 60, "harmless": True, "target": name, "title": f"random {what} {seed}"}
+                    if kind == "ring0":
+                        add(text, [], **more)
+                    else:
+                        worker.add([(file, text.encode("latin-1"))], kind=kind, **more)
         tidy()
         time.sleep(5)
 
@@ -191,8 +209,12 @@ def main():
     p.add_argument("what", choices=["codegen", "random"], nargs="?")
     p.add_argument("--for", dest="target", action="append", choices=list(worker.computers()))
     p.add_argument("--seed", type=int)
+    p.add_argument("--compiler", type=Path)
     p.add_argument("--show", choices=list(RANDOM))
     a = p.parse_args()
+    if a.compiler:
+        data = a.compiler.read_bytes()
+        COMPILER.append(expand(data) if a.compiler.suffix == ".Z" else data)
     if a.show:
         sys.stdout.buffer.write(RANDOM[a.show](a.seed)[2].encode("latin-1"))
     elif a.what:

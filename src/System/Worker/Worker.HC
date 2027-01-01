@@ -20,6 +20,8 @@
 #define WK_JOB_DIR	"::/Home/Worker/Job"
 #define WK_STATE_FILE	"::/Home/Worker/State.TXT"
 #define WK_OUT_MAX	0x40000
+#define WK_OUT_HEAD	0x20000	//What stays when it is more: this much of its beginning, and at least as much
+#define WK_OUT_TAIL	0x10000	//of its end
 #define WK_NOTE_MAX	0x40000
 #define WK_HDR_MAX	0x4000
 #define WK_FILE_MAX	0x1000000
@@ -64,6 +66,7 @@ class CWk
   //What it printed
   U8	*out;
   I64	out_len,dollar;
+  Bool	bad,err;		//It said FAIL or ERROR: in what was left out
   //A result that the other side doesn't have yet
   Bool	owed;
   I64	lasts;			//Results since the start
@@ -267,6 +270,24 @@ _extern _WK_TICK U0 WkTickAsm(CTask *task);
 
 //================================ What the job prints
 
+Bool WkBad()
+{//Does it say itself that something failed? "ERROR:" is the compiler. A test that provokes one says PASS
+  wk.out[wk.out_len]=0;
+  if (StrMatch("ERROR:",wk.out)) wk.err=TRUE;
+  if (StrMatch("FAIL",wk.out)) wk.bad=TRUE;
+  return wk.bad || wk.err && !StrMatch("PASS",wk.out);
+}
+
+U0 WkCut()
+{//Too much was printed. The middle goes: how a test ended is in its last lines
+  U8 *st="\n[more was printed here than there is room for]\n";
+  I64 n=StrLen(st);
+  WkBad;
+  MemCpy(wk.out+WK_OUT_HEAD,st,n);
+  MemCpy(wk.out+WK_OUT_HEAD+n,wk.out+wk.out_len-WK_OUT_TAIL,WK_OUT_TAIL);
+  wk.out_len=WK_OUT_HEAD+n+WK_OUT_TAIL;
+}
+
 U0 WkChar(I64 ch)
 {//Commands of documents ($$FG$$ and so on) are left out. $$$$ is a dollar sign. As in Ssh.HC
   if (ch=='$$') {
@@ -279,8 +300,10 @@ U0 WkChar(I64 ch)
     wk.dollar=2;
     return;
   }
-  if ((ch>=32 || ch=='\n' || ch=='\t') && wk.out_len<WK_OUT_MAX)
+  if (ch>=32 || ch=='\n' || ch=='\t') {
+    if (wk.out_len==WK_OUT_MAX) WkCut;
     wk.out[wk.out_len++]=ch;
+  }
 }
 
 Bool WkMine()
@@ -334,6 +357,7 @@ U0 WkDocOut(CTask *t)
   catch
     Fs->catch_except=TRUE;
   wk.out_len=wk.dollar=0;
+  wk.bad=wk.err=FALSE;
   if (s=b)
     while (*s) WkChar(*s++);
   Free(b);
@@ -398,6 +422,7 @@ U0 WkRun()
   I64 num;
   U8 *why=NULL;
   wk.out_len=wk.dollar=wk.ms=0;
+  wk.bad=wk.err=FALSE;
   *wk.how=0;
   wk.last=wk.run=wk.num;
   wk.restart=wk.kind==WK_RESTART;
@@ -457,7 +482,7 @@ U0 WkRun()
     if (why) StrCpy(wk.how,why);
     else if (cnts.jiffies>wk.until) StrCpy(wk.how,"overran its time and was ended");
     else StrCpy(wk.how,"ended without a result: no memory, or it called Exit");
-  } else if (!StrCmp(wk.how,"ok") && (StrMatch("ERROR:",wk.out) || StrMatch("FAIL",wk.out)))
+  } else if (!StrCmp(wk.how,"ok") && WkBad)
     StrCpy(wk.how,"failed");
   wk.run=wk.crashes=0;
   WkStateWrite;

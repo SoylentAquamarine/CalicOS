@@ -5,6 +5,7 @@ off     nothing is set: it is off and calls nobody         kinds   jobs that pas
 ring3   programs behind the walls, and a command line         page    what the Control Panel shows (pictures)
 switch  off in the middle of a job; the keyboard is used; somebody else has the computer
 refuse  a wrong signature, another computer's job, an old job, the same answer twice, a changed file, no watchdog
+debugger  between jobs and with the worker off it stays, as always
 crash   a job that hangs the computer, one that ends in the debugger, a restart; three crashes in a row (7 minutes)
 Only QEMU's own network is used, and keys made for this run. --inject: this checkout's worker in a copy of the image.
 """
@@ -148,9 +149,11 @@ class Tests:
         note = worker.HOME / "jobs" / str(ok) / "note.txt"
         self.say(note.exists() and note.read_bytes() == b"a note" and len(job.get("build", "")) > 5, "its note and the build came too", job)
         jobs = [(self.add('"one\\n";\nNoSuchThing(5);\n'), "", "one"), (self.add('"FAIL 3 is 4\\n";\n'), "failed", ""),
+                (self.add('"one\\n";\nExePutS("NoSuchThing(5);");\n"PASS\\n";\n'), "ok", "ERROR:"),
                 (self.add('"before\\n";\nthrow(\'Oops\');\n'), "threw Oops", "before"),
                 (self.add('U0 Bad()\n{\n  I64 *p=0x7F0000000000;\n  *p=1;\n}\n"before\\n";\nBad;\n'), "crashed: fault", "before"),
-                (self.add('I64 i;\nfor (i=0;i<100000;i++) "line %d\\n",i;\n'), "ok", "line 20000\n")]
+                (self.add('I64 i;\nfor (i=0;i<100000;i++) "line %d\\n",i;\n'), "ok", "line 99999\n"),
+                (self.add('I64 i;\nfor (i=0;i<20000;i++) "line %d\\n",i;\n"FA";"IL\\n";\nfor (i=0;i<60000;i++) "line %d\\n",i;\n', limit=60), "failed", "line 59999\n")]
         loop = self.add('"before\\n";\nwhile (TRUE);\n', limit=8)
         sleep = self.add('"asleep\\n";\nSleep(1000000);\n', limit=3)
         children = self.add('U0 Child(I64) {"child\\n";while (TRUE) Sleep(10);}\nSpawn(&Child,NULL,"Child",,Fs);\nSleep(300);\n')
@@ -260,6 +263,33 @@ class Tests:
         self.say(worker.load(worker.HOME / "jobs" / str(n))["state"] == "waiting", "what may hang isn't handed to a computer without a watchdog")
         shutil.rmtree(worker.HOME / "jobs" / str(n))
 
+    def debugger(self):
+        """Without a job of the worker the debugger waits for the person, as always"""
+        for what, order in (("between jobs", ""), ("with the worker off", "WkSwitch(OFF);")):
+            done = self.add('"ok\\n";\n')
+            self.check(done, "ok", "ok")
+            time.sleep(1)
+            self.g.ask(order)
+            time.sleep(1)
+            r = self.rep()
+            self.g.order("Dbg;", 1)
+            try:
+                self.g.answer(1, 5)
+                there = False
+            except TimeoutError:
+                there = True
+            self.g.ears[1].settimeout(40)
+            try:
+                self.g.ears[1].accept()
+                stays = False
+            except TimeoutError:
+                stays = True
+            self.g.shot("debugger-" + what.replace(" ", "-"))
+            self.say(there and stays, f"{what}: the debugger stays, no restart", f"{there} {stays} {r}")
+            self.g.monitor("system_reset")
+            self.back()
+            self.g.ask("WkSwitch(ON);")
+
     def crash(self):
         hang = self.add('"before\\n";\nU0 Hang()\n{\n  CLI\n  while (TRUE);\n}\nHang;\n', limit=5)
         after = self.add('"after the hang\\n";\n')
@@ -296,7 +326,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", type=Path)
     p.add_argument("--inject", action="store_true")
-    p.add_argument("--only", default="off,kinds,ring3,page,switch,refuse,crash")
+    p.add_argument("--only", default="off,kinds,ring3,page,switch,refuse,debugger,crash")
     a = p.parse_args()
     began = time.time()
     t = Tests(a)
