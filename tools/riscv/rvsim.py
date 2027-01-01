@@ -77,6 +77,7 @@ class Machine:
         self.calls = []             # (extension, function) of each ecall
         self.dbcn = dbcn            # False: firmware without the debug console
         self.steps = 0
+        self.seen = set()           # every instruction word that ran
         self.load(image, at)
         self.x[10], self.x[11] = 0, RAM + size - 0x10000   # hart 0, "device tree"
 
@@ -201,6 +202,7 @@ class Machine:
     def step(self):
         x = self.x
         w = self.read(self.pc, 4)
+        self.seen.add(w)
         op, rd, f3, rs1, rs2, f7 = w & 127, w >> 7 & 31, w >> 12 & 7, w >> 15 & 31, w >> 20 & 31, w >> 25
         a, b = x[rs1], x[rs2]
         imm_i = sx(w >> 20, 12)

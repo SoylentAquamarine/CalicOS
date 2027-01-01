@@ -199,6 +199,17 @@ def assign_projects(work):
     return counts
 
 
+def llvm_refuses(words):
+    """How many of these instruction words LLVM's disassembler doesn't know; None without LLVM."""
+    if not shutil.which("llvm-mc"):
+        return None
+    text = "".join(" ".join(f"0x{b:02x}" for b in w.to_bytes(4, "little")) + "\n" for w in sorted(words))
+    r = subprocess.run(["llvm-mc", "--disassemble", "--triple=riscv64", "-mattr=+m,+a,+d,+zicsr,+zifencei"],
+                       input=text, capture_output=True, text=True, timeout=120)
+    lines = {int(n) for n in re.findall(r"<stdin>:(\d+):\d+: warning: invalid", r.stderr)}
+    return len(lines) if not r.returncode else len(words)
+
+
 def small_machine(image):
     """Run an image made by RvCompile. Returns why it stopped, what it printed and the machine."""
     if not image:
@@ -211,6 +222,7 @@ def small_machine(image):
 def generator(got, log, report, counts):
     """RvFun: the rules with known results, and the language test against x86-64. report() counts."""
     why, text, m = small_machine(got("RuleRv.IMG"))
+    ran = set(m.seen) if m else set()
     lines = dict(line.split(" ", 1) for line in text.splitlines() if " " in line)
     wrong, known = [], []
     for name, want in RULES.items():
@@ -238,13 +250,21 @@ def generator(got, log, report, counts):
     report("code generator: the language test prints what x86-64 prints",
            bool(b) and a == b, f"{len(b)} lines on x86-64, {len(a)} on RISC-V, {len(differ)} differ" +
            "".join("\n       " + d for d in differ[:15]))
+    ran |= m.seen if m else set()
     for name in ASSIGN:
         why, text, m = small_machine(got(f"{name}.IMG"))
+        ran |= m.seen if m else set()
         fails = [line for line in text.splitlines() if line.startswith("FAIL ")]
         report(f"code generator: assignments whose result is used, {name}",
                why == "reset" and text.endswith(f"{counts[name]} checks, 0 failed\nPASS\n"),
                f"{counts[name]} tests; stopped by {why}; " + (text.splitlines()[-2] if text.count("\n") > 1 else "no count") +
                "".join("\n       " + f for f in fails[:12]))
+    unknown = llvm_refuses(ran)
+    if unknown is None:
+        print("--   the instructions that ran, read by LLVM: NOT TESTED, llvm-mc isn't installed")
+    else:
+        report("code generator: LLVM's disassembler knows every instruction that ran", ran and not unknown,
+               f"{len(ran)} different words, {unknown} unknown to it")
 
 
 def main():
