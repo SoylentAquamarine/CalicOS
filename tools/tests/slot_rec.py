@@ -39,6 +39,7 @@ SUCCESS = 4
 FAIL = 5
 BACK = 6
 DROP = 7
+CANCEL = 8
 
 ZERO = bytes(SIZE)
 
@@ -150,6 +151,9 @@ def next_record(pair, serial, action, slot=NONE, build=None):
                 out[pos:pos + ID_SIZE] = bytes(ID_SIZE)
             out[OFF_TRIAL] = NONE
             out[OFF_STATE] = SETTLED
+        elif action == CANCEL and state == WANTED:
+            out[pos:pos + ID_SIZE] = bytes(ID_SIZE)
+            out[OFF_TRIAL], out[OFF_STATE] = NONE, SETTLED
         elif action in (BACK, DROP) and state == SETTLED and known(out, other):
             if action == BACK:
                 out[OFF_ACTIVE] = other

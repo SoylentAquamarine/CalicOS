@@ -58,10 +58,10 @@ class SlotTests(unittest.TestCase):
 
     def test_transitions(self):
         want_a = (s.WANT, s.A, IDA)
-        actions = [INIT, WANT, want_a, (s.START,), (s.SUCCESS,), (s.FAIL,), (s.BACK,), (s.DROP,)]
+        actions = [INIT, WANT, want_a, (s.START,), (s.SUCCESS,), (s.FAIL,), (s.BACK,), (s.DROP,), (s.CANCEL,)]
         for pair, plan, allowed in [
                 (OLD, s.A, [INIT]), (BASE, s.A, [WANT]),
-                (PENDING, s.B | s.MARK, [(s.START,)]),
+                (PENDING, s.B | s.MARK, [(s.START,), (s.CANCEL,)]),
                 (RUNNING, s.A, [(s.SUCCESS,), (s.FAIL,)]),
                 (BAD, s.A, [WANT]), (GOOD, s.B, [(s.BACK,), (s.DROP,)]),
                 (BACK, s.A, [(s.BACK,), (s.DROP,)]), (EMPTY, s.B, [want_a])]:
@@ -78,6 +78,20 @@ class SlotTests(unittest.TestCase):
         self.assertEqual(s.boot(running, SERIAL), s.B)
         self.assertEqual(s.boot(write(running, s.SUCCESS), SERIAL), s.A)
         self.assertEqual(s.boot(write(running, s.FAIL), SERIAL), s.B)
+
+    def test_cancel(self):
+        """A try that can't start: the active system stays, the other counts as empty, and an update works again."""
+        for pair, active, again in ((PENDING, s.A, WANT), (write(EMPTY, s.WANT, s.A, IDA), s.B, (s.WANT, s.A, IDA))):
+            done = write(pair, s.CANCEL)
+            self.assertEqual(s.boot(done, SERIAL), active)
+            self.assertFalse(s.known(current(done), s.A + s.B - active))
+            self.assertIsNone(s.next_record(done, SERIAL, s.CANCEL))
+            write(done, *again)
+            target = s.overwrite(pair, SERIAL)
+            for cut in range(513):
+                disk = list(pair)
+                disk[target] = done[target][:cut] + pair[target][cut:]
+                self.assertIn(current(disk), (current(pair), current(done)))
 
     def test_validation(self):
         rec = current(PENDING)

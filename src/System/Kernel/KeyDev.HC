@@ -1,19 +1,54 @@
-I64 boot_used=0,boot_writing=0;
+I64 boot_used=0,boot_writing=0,boot_len=0;
+Bool boot_typed=FALSE;	//A key for a program was pressed during the start: from then on nothing is recorded
+U8 boot_line[LOG_TEXT+8];	//A line of the start-up text being put together for the log
+
+U0 LogPrinted(I64 part,U8 *src,I64 n)
+{//A line that was printed, without DolDoc's commands ($$FG,4$$ and so on); $$$$ is a real dollar.
+  U8 buf[LOG_TEXT+8];
+  I64 i,k=0;
+  Bool in=FALSE;
+  for (i=0;i<n && k<LOG_TEXT;i++) {
+    if (src[i]=='$$') {
+      if (!in && i+1<n && src[i+1]=='$$') {
+	buf[k++]='$$';
+	i++;
+      } else
+	in=!in;
+    } else if (!in)
+      buf[k++]=src[i];
+  }
+  buf[k]=0;
+  if (k) LogPutTxt(part,LL_DETAIL,Fs->task_name,buf,k);
+}
 
 U0 BootRecord(U8 *s)
-{//Keep output before a document scrolls away or the desktop clears it.
-  U8 *dst=boot_screen[2];
-  I64 ch;
+{//Keep output before a document scrolls away or the desktop clears it. Its lines go in the log too.
+  U8 *dst=boot_screen[2],line[LOG_TEXT+8];
+  I64 ch,n;
   boot_progress=cnts.jiffies;
-  PUSHFD
-  CLI
-  while (LBts(&boot_writing,0))
-    PAUSE
-  while (boot_used<0x100000 && (ch=*s++))
-    if (ch=='\n' || ch=='\t' || ch>=32)
-      dst[boot_used++]=ch;
-  LBtr(&boot_writing,0);
-  POPFD
+  if (boot_typed) return;	//It could be what a person types
+  do {
+    n=0;
+    PUSHFD
+    CLI
+    while (LBts(&boot_writing,0))
+      PAUSE
+    while (!n && (ch=*s)) {
+      s++;
+      if (ch=='\n' || ch=='\t' || ch>=32) {
+	if (boot_used<0x100000) dst[boot_used++]=ch;
+	if (ch!='\n') boot_line[boot_len++]=ch;
+	if (ch=='\n' || boot_len>=LOG_TEXT) {
+	  n=boot_len;
+	  MemCpy(line,boot_line,n);
+	  boot_len=0;
+	}
+      }
+    }
+    LBtr(&boot_writing,0);
+    POPFD
+    if (n) LogPrinted(LP_START,line,n);
+  } while (*s);
 }
 
 U0 PutKey(I64 ch=0,I64 sc=0)
@@ -118,25 +153,6 @@ Bool KDBackground()
   return TRUE;
 }
 
-U0 KDLogLine(U8 *src,I64 n)
-{//Without DolDoc's commands ($$FG,4$$ and so on); $$$$ is a real dollar.
-  U8 buf[BG_LINE_SIZE+1];
-  I64 i,k=0;
-  Bool in=FALSE;
-  for (i=0;i<n;i++) {
-    if (src[i]=='$$') {
-      if (!in && i+1<n && src[i+1]=='$$') {
-	buf[k++]='$$';
-	i++;
-      } else
-	in=!in;
-    } else if (!in)
-      buf[k++]=src[i];
-  }
-  buf[k]=0;
-  if (k) SysLog("%s\n",buf);
-}
-
 U0 KDLogChar(I64 ch)
 {//Whole lines, so that two tasks don't mix theirs. A line that is cut off by another task's
 //output, or is too long, goes to the log as it is.
@@ -161,8 +177,8 @@ U0 KDLogChar(I64 ch)
     bg_line[bg_len++]=ch;
   LBtr(&bg_lock,0);
   POPFD
-  for (i=0;i<2;i++)	//SysLog allocates: not under the lock
-    if (n[i]) KDLogLine(buf[i],n[i]);
+  for (i=0;i<2;i++)	//Not under the lock
+    if (n[i]) LogPrinted(LP_KERNEL,buf[i],n[i]);
 }
 
 Bool KDRawPutKey(I64 ch,I64)

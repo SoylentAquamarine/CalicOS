@@ -64,6 +64,26 @@ U0 HdaWr32(I64 r,I64 v) {*(hda_mmio+r)(U32 *)=v;}
 U0 HdaWr16(I64 r,I64 v) {*(hda_mmio+r)(U16 *)=v;}
 U0 HdaWr8 (I64 r,I64 v) {*(hda_mmio+r)(U8 *)=v;}
 
+U0 HdaFlush(U8 *a,I64 n)
+{//Push memory that the controller reads out of the processor's cache. Some controllers read past
+//the cache: they would find old memory there, not what we wrote (see also RTL8168.HC).
+  I64 i;
+  for (i=a(I64)&~63;i<a(I64)+n;i+=64)
+    CLFlush(i(U8 *));
+}
+
+U0 HdaCoherent(CHwDev *hw)
+{//NVIDIA's controllers have switches in PCI configuration space for "look in the processor's cache
+//too": 4E for all, 4D for input streams, 4C for output streams. Firmware may leave them off.
+//44, bits 0-2: the traffic class, 0 for ordinary memory traffic.
+  if (hw->vendor==0x10DE) {
+    PCIWriteU8(hw->bus,hw->dev,hw->fun,0x44,PCIReadU8(hw->bus,hw->dev,hw->fun,0x44)&~7);
+    PCIWriteU8(hw->bus,hw->dev,hw->fun,0x4E,PCIReadU8(hw->bus,hw->dev,hw->fun,0x4E)|0xF);
+    PCIWriteU8(hw->bus,hw->dev,hw->fun,0x4D,PCIReadU8(hw->bus,hw->dev,hw->fun,0x4D)|1);
+    PCIWriteU8(hw->bus,hw->dev,hw->fun,0x4C,PCIReadU8(hw->bus,hw->dev,hw->fun,0x4C)|1);
+  }
+}
+
 I64 HdaCmd(I64 nid,I64 verb,I64 payload)
 {//Send one command to the codec and wait for its answer. -1 if none comes.
 //Verbs below 0x10 are 4-bit verbs with a 16-bit payload, the rest 12-bit with 8 bits.
@@ -181,6 +201,11 @@ Bool HdaCodec()
   HdaUnmute(hda_dac);
   HdaCmd(hda_dac,0x2,HDA_FMT);
   HdaCmd(hda_dac,0x706,HDA_STREAM<<4);	//Stream, channel 0
+  if (HdaParam(0,0)==0x10134206) {	//Cirrus CS4206, in Macs: its GPIO pins 1 (headphones) and
+    HdaCmd(afg,0x716,0xA);		//3 (speakers) switch the amplifiers. Use them, as outputs, on
+    HdaCmd(afg,0x717,0xA);
+    HdaCmd(afg,0x715,0xA);
+  }
   StrPrint(hda_diag,"codec %d, pin %d (device %d), DAC %d",hda_cad,hda_pin,best_dev,hda_dac);
   return TRUE;
 }
@@ -192,6 +217,7 @@ U0 HdaFeeder(I64)
     h=((*(hda_sd+SD_LPIB)(U32 *))/HDA_HALF)&1;
     if (h!=last) {
       SoundFill(hda_buf+last*HDA_HALF,HDA_FRAMES);
+      HdaFlush(hda_buf+last*HDA_HALF,HDA_HALF);
       last=h;
     }
     Sleep(5);
@@ -229,6 +255,7 @@ Bool HdaStart(CHwDev *hw)
   PCIWriteU16(hw->bus,hw->dev,hw->fun,4,PCIReadU16(hw->bus,hw->dev,hw->fun,4)|6);
   HdaStop(hw);
   hda_sd=NULL;
+  HdaCoherent(hw);
   //Reset the controller
   HdaWr32(HDA_GCTL,HdaRd32(HDA_GCTL)&~1);
   for (i=0;i<100 && HdaRd32(HDA_GCTL)&1;i++)
@@ -292,6 +319,8 @@ Bool HdaStart(CHwDev *hw)
     hda_bdl[i].ioc=0;
   }
   SoundFill(hda_buf,HDA_FRAMES*2);
+  HdaFlush(hda_buf,2*HDA_HALF);		//Before Run: the controller reads the list at once
+  HdaFlush(hda_bdl,2*sizeof(CHdaBdl));
   *(hda_sd+SD_BDPL)(U32 *)=hda_bdl;
   *(hda_sd+SD_BDPU)(U32 *)=0;
   *(hda_sd+SD_CBL)(U32 *)=2*HDA_HALF;

@@ -65,7 +65,7 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
   U32 *h=a->mem,*prd=t+0x80;
   I64 n;
   if (!AhciWait(p,0x20,0x88,0,1.0)) {//BSY, DRQ
-    "AHCI disk %d busy\n",a->num;
+    LogPut(LP_SATA,LL_ERROR,"Disk %d is busy",a->num);
     return AHCI_LATE;
   }
   MemSet(t,0,0x90);
@@ -113,7 +113,7 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
   while (n-->0) {
     if (*(p+0x10)(U32 *)&(1<<30) ||
           ((!a->optical || !(*(p+0x38)(U32 *)&1)) && *(p+0x20)(U32 *)&1)) {
-      "AHCI disk %d error, TFD %X\n",a->num,*(p+0x20)(U32 *);
+      LogPut(LP_SATA,LL_ERROR,"Disk %d error, TFD %X",a->num,*(p+0x20)(U32 *));
       return AHCI_ERR;
     }
     if (!(*(p+0x38)(U32 *)&1)) {
@@ -122,7 +122,7 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
     }
     Busy(100);
   }
-  "AHCI disk %d timeout\n",a->num;
+  LogPut(LP_SATA,LL_ERROR,"Disk %d doesn't answer",a->num);
   return AHCI_LATE;
 }
 
@@ -136,7 +136,7 @@ Bool AhciCmd(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
     if (res==AHCI_OK) return TRUE;
     if (res==AHCI_LATE) late++;
     if (!AhciPortReset(a) || late==2) {
-      "AHCI disk %d given up\n",a->num;
+      LogPut(LP_SATA,LL_ERROR,"Disk %d is given up",a->num);
       a->failed=TRUE;
       return FALSE;
     }

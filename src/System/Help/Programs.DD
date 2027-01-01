@@ -40,3 +40,8 @@ $FG,2$#needs network "to fetch the weather"
 #needs read "~/Music" "to play your songs"$FG$
 
 The text is the reason that people read. A program may use only sources in its own folder and below.
+
+$FG,2$#needs parts "Players" "the players that come with it"
+#needs parts "~/MyGame" "players you wrote yourself"$FG$
+
+These are for sources that a program takes in while it runs, with $FG,2$PartNames$FG$, $FG,2$PartLoad$FG$ and $FG,2$PartFun$FG$. The first folder lies beside its source. The second has the name of the program's own folder. Nobody is asked, but a program that took one from your folder is allowed nothing more until it starts again, not even what you always allow.

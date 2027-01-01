@@ -106,11 +106,13 @@ both to one file, in about 0.15 s.
 over the finished picture; the window manager shows a copy. A program that waits for a key does the same 30 times
 a second, because in ring 0 the window manager redraws it whatever it does.
 
-**36 of the 37 games run here** (not `ToTheFront`: it compiles its players, your own too, while it runs) when started from the Start menu, the menu of games or the file window (`ProgStart` in
+**All 37 games run here** when started from the Start menu, the menu of games or the file window (`ProgStart` in
 `DocPopUp.HC` decides). What is typed at the prompt still runs in ring 0. Their sources are unchanged but for a few lines:
 `TreeCheckers` and `ToTheFront` (sizes worked out by `#exe` or a function), `Maze` (counted on starting at the screen's second
 row), `FlapBat` (below), and two old mistakes that ring 0 let pass: `KeepAway` read through an empty pointer, and the last two
 bytes of a sprite in `Titanium` were wrong, so drawing it read on into whatever came next.
+
+`ToTheFront` compiles its players, your own too, while it runs: [below](#more-sources-while-it-runs).
 
 `PW_PROGS` in `DocPopUp.HC` starts Budget, Eyes, GrModels, Logic, Span, Strut, TimeClock and Vocabulary in ring 3.
 CalicoMusic, MusicPlayer and OldDisks still run in ring 0: [the list, and why](STILL-RING-0.md).
@@ -151,6 +153,55 @@ path (`~/Music/…`). Only reading, and only that folder and those in it. One no
 asked for a whole drive, anything on C outside `C:/Home`, `C:/Home` itself, `~/Ring3`, system folders and backups on other drives, or a
 name with `~`, `..` or a dot or blank at its end (FAT has second names for those). Writing isn't there yet: a document that a program
 writes could hold a button that runs in ring 0 when it is clicked.
+
+### More sources while it runs
+
+A program can take in levels, computer players or songs that are Calico C sources. It names their folders in the source that is started:
+
+```
+#needs parts "Players" "the players that come with it"
+#needs parts "~/MyGame" "players you wrote yourself"
+U8 *names=PartNames("Players");         the sources there, one a line, without .HC
+if (PartLoad("Players/Easy"))           compile it and run its statements
+  move=PartFun("PlayerMove");           where a function of it is
+```
+
+A part knows the program's names, and may do what the program may, nothing more. Two parts can have functions with the same name: `PartFun`
+looks only in the last one.
+
+**Which folders:** one beside the program's source, or `~/` with the name of the program's own folder. No other.
+
+**The rule for permissions.** A yes belongs to exactly the sources the person said yes to. So:
+1. Every source in the folder beside the program counts in the checksum, whether it is used or not. A new or changed one means: asked again
+2. From that folder only what was there when the program started is taken, letter by letter the same. The system compares what the compiler
+   really took in, also what a part includes, before anything of it is loaded
+3. A source from `~/MyGame` is a stranger. A program that was allowed something (network, a folder) in this run can't list or take one
+4. Once a program has listed or taken a stranger, every permission is refused until it is started again. *Always allow* doesn't count in such a run
+5. In such a run `RegWrite` keeps nothing: those settings are compiled into the program the next time, so a stranger could stay in it.
+   `SetNumPut` and files work. **What a program reads from its own files may come from a stranger:** check it like anything else from outside
+
+**Limits:** 64 in one run, 1 MB for a source, 8 MB for all those beside the program. A part stays until the program ends, and then
+everything of it goes. The code is `Parts.HC`, the test `tools/tests/parts_vm.py`.
+
+### Sound that is made while it plays
+
+Music and film hand over their sound in pieces, with the functions the system has too:
+
+```
+CSoundStream *t=SoundStreamNew;         NULL: too many programs are playing
+SoundPut(t,samples,frames);             how many fitted. 16-bit, left and right, 44100 a second
+SoundRoom(t)  SoundGet(t)               how much fits now; t->in and t->out brought up to date
+SoundFlush(t)  SoundPause(t,TRUE)  SoundVol(t,0-256)  SoundLast(t)
+SoundStreamDel(t);
+```
+
+- Nobody is asked, as for beeps. One stream for a program, so there is no number that could be another program's. A new one ends the old one
+- Four at a time for all programs. The mixer has eight places, and the other four stay for the system
+- The samples are copied into the system's memory, up to 1.5 seconds. Only that is played
+- When the program ends, the stream goes. When its task is ended from outside, the mixer notices it with the next block and is silent. The memory
+  (at most 1 MB for all four) is given back when the next program opens a stream or ends
+
+The code is `Stream.HC` and `SoundLib.HC`, the test `tools/tests/ring3_sound_vm.py`.
 
 Each program has its own name for what it keeps (`R3ProgName`), also for saved settings: those are compiled into it, so a shared file
 would let one program put code into another that is allowed more.

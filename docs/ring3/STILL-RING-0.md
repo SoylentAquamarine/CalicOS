@@ -7,9 +7,8 @@ runs there can change everything. The goal is that only the kernel, the drivers 
 
 | What | Why it is still there | What has to come first |
 |---|---|---|
-| To The Front | It compiles the computer players while it runs, also your own from `~/ToTheFront` | Call A |
 | Calico Music | A song is a program: playing it compiles and runs it. It also opens and saves songs in any folder | Calls A, B and C. The songs would run in ring 3 too |
-| Music player | It plays a stream of sound. Ring 3 can only play single notes. Songs come from any folder, or are handed over by Files | Calls B and D |
+| Music player | Songs come from any folder, or are handed over by Files | Call B |
 | OldDisks | It reads a disk image from any folder, and puts the files in a new folder in `C:/Documents` | Calls B and C |
 | `C:/Programs/Examples` (171 source files) and `System/Tests` | They show and test the system itself. Some use assembler, the disk or the screen's memory directly | Decide for each: change it, leave it out, or only for the Owner |
 
@@ -47,13 +46,9 @@ The kernel, the drivers and the compiler. The compiler reads sources from strang
 
 ## The missing calls
 
-None of these exist yet. Each check is made in the kernel, and nothing the program says is believed.
+Each check is made in the kernel, and nothing the program says is believed.
 
-**A. Compile and load one more source.** The program gives a path, with a length limit. Allowed are only its own folder, and folders it was
-allowed to read with `#needs read`. The source is compiled as for `R3App`: `#exe` refused, `#include` only from the same places. It is
-loaded behind the program, as `R3Shell` does with each line (`R3LoadMore`), and gets no new rights. The program gets back the
-addresses of the functions it names, all in its own memory. Limits: the size of a source, the number loaded, and the time.
-*For the yes to stay true, a source that is loaded this way must count in the checksum, or it may only do what needs no yes.*
+**A. More sources while a program runs.** Done: [More sources while it runs](README.md#more-sources-while-it-runs). To The Front uses it.
 
 **B. A file or folder that the person picked.** The system shows its own file window, not the program. The program gets a number, never
 a way to name another file. With the number it can read that file, or list and read that one folder. Opening a file in Files gives the
@@ -63,14 +58,13 @@ program such a number too. The number ends with the program.
 in which the program may only make new files, with a limit on number and size. Never in the system's folders, `etc`, `ssh`, `C:/Home`
 itself, `C:/Programs` or `C:/Games`. Such files must open as plain text, as those under `~/Ring3` do: a document can hold a macro.
 
-**D. A stream of sound.** Open, put, how much room, flush, pause, volume, position and close. One stream for each program, known by a
-number, not by an address. `put` copies from the program's memory after the usual check of address and length. The system closes it when
-the program ends.
+**D. A stream of sound.** Done: [Sound that is made while it plays](README.md#sound-that-is-made-while-it-plays). No program uses it yet: the music player
+also needs call B.
 
 ## An order that would work
 
-1. Call A: it frees To The Front, the last game, and most of Calico Music
-2. Call D and B: the music player. Then C: OldDisks and the rest of Calico Music
+1. Call A: done. It freed To The Front, the last game
+2. Call D: done. Then B: the music player. Then C: OldDisks and the rest of Calico Music
 3. Macros in documents
 4. The usual command line, F5 and Files: ring 3 unless it is the system
 5. Accounts, then SSH and the start files

@@ -9,7 +9,8 @@
 - **`OPTf_NO_EXE`** (0x27): a source can't have `#exe`. The compiler runs in ring 0, so `#exe` would too.
   It can include only sources (`.HC`, `.HH`) in its own folder and below, no `BINFILE`, and its document commands
   may hold only numbers and texts.
-- **`#needs network "why"`** and **`#needs read "~/Music" "why"`**: what a program asks to be allowed, and the reason the person gets to read. A word that isn't on the
+- **`#needs network "why"`** and **`#needs read "~/Music" "why"`**: what a program asks to be allowed, and the reason the person gets to read. `#needs parts "Players" "why"` names a folder of
+  sources that the program takes in while it runs (added on 31 December, build 9). A word that isn't on the
   list is an error. In a program for ring 0 it does nothing. The compiler hands the system every source it took in, for a checksum.
 - **Only constants where the compiler works something out**, with `OPTf_HIGH_ADDR`: sizes of arrays, `case`,
   `#if`, default arguments. A call, a memory access or a division by zero there is an error instead of

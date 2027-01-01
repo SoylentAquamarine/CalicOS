@@ -140,8 +140,8 @@ def main():
     with tempfile.TemporaryDirectory() as d:
         key = Path(d) / "test.key"
         key.write_bytes(SEED)
-        uv.package(image, key, "0.1.0", folder / "one")
-        uv.package(image, key, "0.1.1", folder / "two")
+        uv.package(image, key, "999.0.0", folder / "one")
+        uv.package(image, key, "999.0.1", folder / "two")
     new = uv.tree(image, folder, "System")
     sv.tagged(image, raw)
     kernel = uv.get(raw, "Kernel.BIN.C")

@@ -126,6 +126,7 @@ U0 TimersInit()
 
 U0 Reboot()
 {//Hardware reset.
+  LogStop;
   CLI
   if (mp_cnt>1)
     MPHalt;
@@ -160,6 +161,7 @@ U0 KMain()
   adam_task=Fs;
   BlkPoolsInit;
   SysGlblsInit;
+  LogInit;
   Mem32DevInit;
   UncachedAliasAlloc;
   LoadKernel;
