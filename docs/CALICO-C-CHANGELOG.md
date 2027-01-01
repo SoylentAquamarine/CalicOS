@@ -1,5 +1,15 @@
 # Calico C language and compiler changelog
 
+## Not numbered yet: RISC-V branch
+
+1 January 2027. Gets its number when the branch goes into main. Plan: [riscv/PLAN.md](riscv/PLAN.md).
+
+- **`RvAsmBuf(src,base,&words,&cnt)`** and **`RvAsmFile(src,filename,base)`**: an assembler for RISC-V (RV64)
+  in the compiler, `Compiler/RiscV.HC`. It reads text and gives 32-bit instruction words or a plain memory image.
+  It is the first part of a RISC-V back end; Calico C itself can't be compiled for RISC-V yet
+- x86-64 programs: nothing changes. The compiler is 7 KB larger (packed). Tests: `tools/tests/riscv_vm.py`,
+  `tools/tests/test_riscv.py`
+
 ## Calico C 0.13 (31 Dec 2026): programs for ring 3
 
 - **`OPTf_HIGH_ADDR`** (0x26): code for the top 2 GB of addresses, where a ring 3 program is loaded. An
