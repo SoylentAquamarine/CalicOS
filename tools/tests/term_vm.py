@@ -94,8 +94,8 @@ class Front:
         num, r3, attr, prompt, self.title = head.split("|", 4)
         self.num, self.r3, self.attr, self.prompt = int(num), r3 == "1", int(attr), prompt == "1"
         self.raw = body
-        text = re.sub(r'\$(?:MA,(?:T=)?|LK,|TX,|TX\+CX,)"([^"]*)"(?:[^$"]|"[^"]*")*\$', r"\1", body)
-        self.text = re.sub(r"(?<!\$)\$[A-Z][^$]*\$(?!\$)", "", text)
+        text = re.sub(r'(?<!\$)\$(?:MA,(?:T=)?|LK,|TX,|TX\+CX,)"([^"]*)"(?:[^$"]|"[^"]*")*\$', r"\1", body)
+        self.text = re.sub(r"(?<!\$)\$[A-Z][^$\n]*\$(?!\$)", "", text)
         self.asks = "with full rights, without walls" in self.text
 
 
@@ -127,7 +127,7 @@ class Terms(lv.VM):
 
     def do(self, what):
         """Let the guest's task do something; typed in the usual terminal in front."""
-        self.type(f'FileWrite("~/Ring3/Files/CommandLine/DO.TXT","{what}",{len(what)});\n')
+        self.type(f'FileWrite("C:/Home/Ring3/Files/CommandLine/DO.TXT","{what}",{len(what)});\n')
 
     def line(self, text, want, seconds=25):
         """Type a line; the window's text behind it, once WANT is there and the prompt is back."""

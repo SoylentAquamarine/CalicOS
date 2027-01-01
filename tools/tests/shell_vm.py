@@ -368,8 +368,8 @@ def main():
         vm.wait()
     out, failed = get("OUT"), 0
     (folder / "out.txt").write_text(out)
-    out = re.sub(r'\$(?:MA,(?:T=)?|LK,)"([^"]*)"[^$]*\$', r"\1", out)
-    plain = re.sub(r"(?<!\$)\$[A-Z][^$]*\$(?!\$)", "", out)
+    out = re.sub(r'(?<!\$)\$(?:MA,(?:T=)?|LK,)"([^"]*)"[^$]*\$', r"\1", out)
+    plain = re.sub(r"(?<!\$)\$[A-Z][^$\n]*\$(?!\$)", "", out)
 
     def say(ok, what):
         nonlocal failed
