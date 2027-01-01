@@ -233,7 +233,7 @@ Bool KDInputFilterPutS(U8 *st)
 //The orderly way down is in Adam/ShutDown.HC (docs/SHUTDOWN.md). It puts itself in shut_fp, and
 //Reboot goes through it. These names are in no header: Adam looks them up, because a build's first
 //stage runs Adam on an older kernel.
-U0 (*shut_fp)()=NULL;
+Bool (*shut_fp)()=NULL;
 I64 shut_key=0;		//Bit 0: Ctrl-Alt-Del asked for a restart, and ShutDown.HC hasn't finished it
 
 U0 CtrlAltDel(I64)

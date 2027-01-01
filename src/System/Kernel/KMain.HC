@@ -143,9 +143,12 @@ U0 RebootNow()
 
 U0 Reboot()
 {//Restart. With Adam/ShutDown.HC loaded this is the orderly way down (docs/SHUTDOWN.md): programs
-//end, the disks are written out, the log stops. It comes back only if that can't be done here.
-  if (shut_fp && !IsDbgMode && GetRFlags&RFLAGG_NORMAL)
-    (*shut_fp)();
+//end, the disks are written out, the log stops. Where that can't be done (the debugger,
+//interrupts off) it is the bare reset. TRUE from there: the shutdown runs in a task of its own
+//and this task must go on for it (the window manager).
+  if (shut_fp && !IsDbgMode && GetRFlags&RFLAGG_NORMAL) {
+    if ((*shut_fp)()) return;
+  }
   LogStop;
   RebootNow;
 }
