@@ -89,9 +89,16 @@ Bool (*sd_old_hit)(I64 x,I64 y)=NULL;
 Bool (*sd_old_keys)(Bool toggle)=NULL;
 
 U8 *SdKernel(U8 *name)
-{//A function or value of the kernel that is in no header. NULL on an older kernel
+{//A function or value of the kernel, looked up by name. NULL on an older kernel.
+//A name that is in no header is an export. A variable that KernelC.HH declares (log_task,
+//log_stop) isn't found as one any more: it is a global variable with the same address.
   CHashExport *e=HashFind(name,adam_task->hash_table,HTT_EXPORT_SYS_SYM);
+  CHashGlblVar *v;
   if (e) return e->val;
+  v=HashFind(name,adam_task->hash_table,HTT_GLBL_VAR);
+  if (v) {
+    if (v->data_addr(I64)>=0x1000) return v->data_addr;
+  }
   return NULL;
 }
 
@@ -1024,7 +1031,7 @@ U0 SdWrites()
 
 U0 SdDown()
 {//Steps 3 to 5. Each in its own try: a fault in one must not keep the computer on
-  I64 t0=cnts.jiffies,*writes=SdKernel("fs_writes"),*cut=SdKernel("fs_cut");
+  I64 t0=cnts.jiffies,*writes=SdKernel("fs_writes"),*cut=SdKernel("fs_cut"),*stop=SdKernel("log_stop");
   sd_state=SDS_DOWN;
   sd_end_by=t0+SD_MS_ALL;
   sd_unsafe=FALSE;
@@ -1046,6 +1053,9 @@ U0 SdDown()
   else LogPut(LP_START,LL_NOTE,"Shutdown steps: %s; %d ms; nothing skipped",sd_done,cnts.jiffies-t0);
   StrCpy(sd_step,"the log stops");
   LogStop;	//Its line "Clean stop", and the start after this one knows. 3 s at most
+  if (stop) {	//0: all of the log is on the disk. Anything else: the next start says "incomplete"
+    if (*stop) SdSkipBox("the log: not all of it got to the disk");
+  }
   StrCpy(sd_step,"the disks are closed");
   try {
     SdLockAll(SD_MS_HOLD,FALSE);	//From here nothing is written to the disks this task could get

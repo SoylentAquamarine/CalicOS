@@ -354,6 +354,12 @@ def write(image, name="write"):
     return bad
 
 
+def show_steps(text):
+    for line in text.splitlines():
+        if "ShutDown Shutdown" in line and ("steps:" in line or " warning " in line):
+            print("    log:", line.split(" ShutDown ", 1)[1][:200])
+
+
 def whole_files(vm, bad):
     """Every file the writer left is the text of one write, from its first byte to its last."""
     names = vm.names("Home/W")
@@ -430,9 +436,7 @@ def writer(image, name, start, code="", keys=None, check=None, forced=None):
         whole_files(vm, bad)
         clean_disk(vm, bad)
         text = lines(vm, r"Shutdown steps: .*disks written out: .*C", r"Clean stop", bad=bad)
-        for line in text.splitlines():
-            if "ShutDown Shutdown" in line and ("steps:" in line or " warning " in line):
-                print("    log:", line.split(" ShutDown ", 1)[1][:200])
+        show_steps(text)
         if forced is False and "ended without its answer" in text:
             bad.append("the window was ended although it closes by itself")
     finally:
@@ -495,9 +499,10 @@ def held(image):
             save_png(vm.picture("stuck"))
             return bad
         print(f"    start 2 is in the log {time.time()-t:.0f} s after the text was typed (the program asks 30 s after the desktop)")
-        lines(vm, r" 1 \S+ \d+ note start ShutDown Restart asked for by a program \(task Holder\), wait 0 s",
-              r" 1 \S+ \d+ warning start ShutDown Shutdown: unsaved text in 1 windows",
-              r" 1 \S+ \d+ \S+ start ShutDown Shutdown steps: .*disks written out: .*C", r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad)
+        show_steps(lines(vm, r" 1 \S+ \d+ note start ShutDown Restart asked for by a program \(task Holder\), wait 0 s",
+                         r" 1 \S+ \d+ warning start ShutDown Shutdown: unsaved text in 1 windows",
+                         r" 1 \S+ \d+ \S+ start ShutDown Shutdown steps: .*disks written out: .*C",
+                         r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad))
         next_start(vm, 2, bad)
     finally:
         vm.done()
