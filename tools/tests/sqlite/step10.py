@@ -9,7 +9,6 @@ import hashlib, os, re, shutil, struct, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 WORK = os.path.join(TOP, 'build', 'sq', 's10')
-VMS = os.environ.get('SQ_VMS') or os.path.join(WORK, 'vm')      # /dev/shm/...: the machine's disk in memory
 BASE = os.path.join(TOP, 'build', 'sq', 'base.raw')
 PART = 63 * 512                                 # C: in the image
 ENV = dict(os.environ, MTOOLS_SKIP_CHECK='1')
@@ -63,6 +62,11 @@ def guest_base(out):
     return img
 
 
+def vms():
+    """Where the machines' disks are. SQ_VMS=/dev/shm/...: in memory."""
+    return os.environ.get('SQ_VMS') or os.path.join(WORK, 'vm')
+
+
 def vm(name, base, job, inputs=(), outputs=(), seconds=120, qemu=(), stop=None, quiet=False):
     """inputs: (host file, guest path); outputs: (guest path, host file). True if it passed."""
     cmd = [os.path.join(HERE, 'vm.sh'), 'run', name, base, job]
@@ -77,18 +81,18 @@ def vm(name, base, job, inputs=(), outputs=(), seconds=120, qemu=(), stop=None, 
     cmd += ['-t', str(seconds)]
     # cache=unsafe: the guest flushes after every write, which would cost a host fsync each.
     # A VM that is killed loses nothing QEMU was given, with either setting.
-    env = dict(ENV, SQ_WORK=VMS, SQ_CACHE='unsafe')
+    env = dict(ENV, SQ_WORK=vms(), SQ_CACHE='unsafe')
     r = subprocess.run(cmd, env=env, capture_output=quiet, text=True)
     return r.returncode == 0
 
 
 def vm_disk(name):
-    return '%s@@%d' % (os.path.join(VMS, name + '.raw'), PART)
+    return '%s@@%d' % (os.path.join(vms(), name + '.raw'), PART)
 
 
 def vm_log(name):
     """The job's terminal text, printable characters only."""
-    path = os.path.join(VMS, name + '.job')
+    path = os.path.join(vms(), name + '.job')
     if not os.path.exists(path):
         return ''
     data = open(path, 'rb').read().decode('latin-1')
@@ -96,7 +100,7 @@ def vm_log(name):
 
 
 def drop_vm(name):
-    img = os.path.join(VMS, name + '.raw')
+    img = os.path.join(vms(), name + '.raw')
     if os.path.exists(img):
         os.remove(img)
 

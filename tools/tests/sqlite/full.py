@@ -201,14 +201,14 @@ def group_kill(a):
         ok = S.vm(name, run.base, job_path, inputs=[(db, '/Temp/K.db'), (md, '/Temp/Mode.SQL')],
                   outputs=[('/Temp/K.db', end), ('/Temp/K.db-journal', journal)], seconds=120,
                   stop=round(wait, 3), quiet=True)
-        serial = os.path.join(S.WORK, 'vm', name + '.serial')
+        serial = os.path.join(S.vms(), name + '.serial')
         serial = open(serial, 'rb').read().decode('latin-1')
         said = [int(x) for x in re.findall(r'SQ-C (\d+)\r?\n', serial)]
         last = said[-1] if said else 0
         fail = [] if ok else ['the VM was not stopped as planned']
         if 'FAIL' in serial:
             fail.append('a statement failed in CalicOS')
-        code, lines = S.fsck(os.path.join(S.WORK, 'vm', name + '.raw'), 63)
+        code, lines = S.fsck(os.path.join(S.vms(), name + '.raw'), 63)
         hot = os.path.exists(journal) and os.path.getsize(journal) > 0
         found = 0
         if not os.path.exists(end):
@@ -247,7 +247,7 @@ def group_kill(a):
         if not fail:
             shutil.rmtree(here)
 
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+    with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         list(pool.map(one, plans))
     print('%d kills: %d commits found, %d with a journal left, %d volumes with something for '
           'fsck.fat to say about clusters' % (n, totals['commits'], totals['journals'],
@@ -262,6 +262,7 @@ def main():
     p.add_argument('--yardstick', default='~/sqlite-work/yardstick')
     p.add_argument('--seed', type=int, default=16)
     p.add_argument('--kills', type=int, default=40)
+    p.add_argument('--jobs', type=int, default=2, help='virtual machines at a time (kill)')
     p.add_argument('--seconds', type=int, default=900)
     p.add_argument('--quick', action='store_true')
     p.add_argument('--mutate', choices=sorted(first.MUTATIONS))

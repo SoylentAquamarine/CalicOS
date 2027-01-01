@@ -219,7 +219,7 @@ U0 CbNine(F64 r)
 
 U0 CbNumberCase(I64 op)
 {
-  I64 v,rc,y,n;
+  I64 v,rc,y,n,i,h;
   F64 r,back;
   U8 *s,*q;
 
@@ -269,6 +269,23 @@ U0 CbNumberCase(I64 op)
       y=CbNum;
       r=*(&v)(F64 *);
       CbOut("%X %d",sqlite3RealToI64(r),sqlite3RealSameAsInt(r,y));
+      break;
+    case 'V':			//SqMemMove and SqMemCmp: to, from, bytes, another byte at
+      v=CbNum;
+      y=CbNum;
+      n=CbNum;
+      rc=CbNum;
+      for (i=0;i<0x400;i++)
+	cb_tmp[i]=(i*i*7+i*13)>>3;
+      SqMemMove(cb_tmp+v,cb_tmp+y,n);
+      h=0;
+      for (i=0;i<0x400;i++)
+	h=h*31+cb_tmp[i];
+      MemCpy(cb_buf+3,cb_tmp+v,n);
+      if (rc<n)
+	cb_buf[3+rc]^=0x81;
+      y=SqMemCmp(cb_buf+3,cb_tmp+v,n);
+      CbOut("%X %d %d",h,(y>0)-(y<0),SqMemCmp(cb_tmp+v,cb_tmp+v,n));
       break;
     default:
       CbOut("unknown case");
@@ -500,7 +517,8 @@ U0 CbDirect()
 U0 CbCase(I64 op)
 {
   U16 word=Fstcw,old;
-  if (op=='P' || op=='N' || op=='A' || op=='B' || op=='I' || op=='U' || op=='J' || op=='Q') {
+  if (op=='P' || op=='N' || op=='A' || op=='B' || op=='I' || op=='U' || op=='J' || op=='Q' ||
+      op=='V') {
     if (cb_fpu)
       old=SqFpuEnter;
     if (op=='P' || op=='N')

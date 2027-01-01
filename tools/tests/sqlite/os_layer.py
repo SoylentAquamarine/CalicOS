@@ -801,7 +801,7 @@ def main():
         if got_bytes != data:
             fail.append('%s differs' % n)
     if files:
-        rc, text = S.fsck(disk or os.path.join(S.WORK, 'vm', name + '.raw'), 2048 if disk else 63)
+        rc, text = S.fsck(disk or os.path.join(S.vms(), name + '.raw'), 2048 if disk else 63)
         print('fsck.fat -n: exit %d' % rc)
         for x in text[:14]:
             print('   ', x[:150])

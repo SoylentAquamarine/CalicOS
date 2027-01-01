@@ -954,6 +954,7 @@ U0 VdLine(U8 *cmd)
   } else if (!StrCmp(cmd,"H")) {	//H name: the file's size and hash
     z=NULL;
     if (FileFind(VdName))
+      SqOsOthers("");		//in a transaction the layer may hold writes back: the disk gets them
       z=FileRead(vd_word,&n);
     if (z)
       TOut("%d %X\n",n,THash(z,n));

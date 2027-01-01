@@ -533,7 +533,7 @@ class Run:
                     outputs=[('/Temp/Test.TXT', got_file)] + outs, seconds=a.seconds):
             fail.append('the VM run failed')
         took = time.time() - t0
-        serial = os.path.join(S.WORK, 'vm', name + '.serial')
+        serial = os.path.join(S.vms(), name + '.serial')
         serial = open(serial, 'rb').read().decode('latin-1') if os.path.exists(serial) else ''
         made = re.search(r'SQ-MADE +([\d.]+)', serial)
         warned = [x for x in S.vm_log(name).split('\n') if 'WARNING' in x]
