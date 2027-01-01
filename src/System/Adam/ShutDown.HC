@@ -1240,10 +1240,13 @@ U0 SdLost()
   sd_task=Fs;
   if (sd_ui) wmTopTask=Fs;
   SdGateSet(TRUE);
-  sd_end_by=cnts.jiffies+SD_MS_DISKS;
+  sd_end_by=cnts.jiffies+SD_MS_LOCK+SD_MS_DISKS;
   *sd_done=0;
-  try SdDisks(FALSE);
-  catch Fs->catch_except=TRUE;
+  try {
+    SdWrites;	//What is being written gets its time, and nothing new begins
+    SdDisks(FALSE);
+  } catch
+    Fs->catch_except=TRUE;
   LogStop;
   SdEnd;
 }

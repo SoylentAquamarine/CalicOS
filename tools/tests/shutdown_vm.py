@@ -31,6 +31,7 @@ enter:    a repeat of the Enter that was held when the box opened is no answer.
 gate:     the gate for new files: who begins one waits and isn't counted, a write inside a write goes on.
 lost:     the shutdown's own task is ended: the box goes, and a new shutdown can be asked for.
 textonly: in the text-only start no settings are loaded, and the power button's hardware is left alone.
+lost2:    the shutdown's own task is ended after programs were: the computer is switched off all the same.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
 settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
 blank:    the screen goes dark after a minute without input and comes back with a key.
@@ -1346,6 +1347,40 @@ def lost(image):
     return bad
 
 
+LOST2 = r"""
+U0 Lost2(I64)
+{//Somebody ends the shutdown's own task when it has begun to end the programs
+  while (sd_state!=2) Sleep(1);
+  Kill(sd_task,FALSE);
+}
+Spawn(&Lost2,NULL,"Lost2");
+"""
+
+
+def lost2(image):
+    """The shutdown's task is ended after the point of no return: the computer is switched off all the same,
+    with its disks written out and the log stopped."""
+    vm, bad = VM(image, "lost2", UP + LOST2), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        menu(vm)
+        t = time.time()
+        took = vm.off_within(60)
+        if took is None:
+            return bad + ["not off within 60 s of Yes: nobody finished the shutdown"]
+        print(f"    off {time.time()-t:.0f} s after Yes")
+        vm.stop()
+        clean_disk(vm, bad)
+        lines(vm, r"error start .*The shutdown's task is gone\. Power off is finished without it",
+              r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad)
+        next_start(vm, 2, bad)
+    finally:
+        vm.done()
+    return bad
+
+
 def loader_menu(vm):
     """Is the loader's start menu drawn? Orange lines on cream, as tools/tests/efi_m4.py looks for it."""
     from PIL import Image
@@ -1446,7 +1481,7 @@ PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "edit
          "program": program, "updater": updater, "keys": keys,
          "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
          "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost,
-         "textonly": textonly, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "textonly": textonly, "lost2": lost2, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():
