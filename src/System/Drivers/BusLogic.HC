@@ -73,6 +73,7 @@ Bool BlCmd(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr)
   c[17]=d->lun&7;
   MemCpy(c+18,cdb,cdb_len);
   *(c+36)(U32 *)=bl_sense;
+  d->sense=bl_sense;
   if (wr && len)
     MemCpy(bl_bounce,buf,len);
   MemSet(bl_mbox+8,0,8);		//Incoming mailbox: free

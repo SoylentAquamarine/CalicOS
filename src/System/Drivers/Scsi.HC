@@ -18,6 +18,7 @@ public class CScsiDisk
   I64	hba,target,lun,blks;
   U8	*name;
   Bool	failed,no_sync;	//no_sync: it doesn't know the flush command
+  U8	*sense;		//Where its adapter puts the reasons for an error, see ScsiNoSuch. NULL: nowhere
 };
 
 CScsiDisk scsi_disk[SCSI_MAX];
@@ -44,12 +45,27 @@ U0 ScsiNote(U8 *fmt,...)
   Free(s);
 }
 
+Bool ScsiNoSuch(CScsiDisk *d)
+{//Did the last command fail because the disk doesn't know it? Key 5, code 0x20, in one of two formats.
+//No answer, a reset or no reason at all is something else.
+  U8 *s=d->sense;
+  if (!s) return FALSE;
+  switch (s[0]&0x7F) {
+    case 0x70:
+    case 0x71: return (s[2]&15)==5 && s[12]==0x20;
+    case 0x72:
+    case 0x73: return (s[1]&15)==5 && s[2]==0x20;
+  }
+  return FALSE;
+}
+
 Bool ScsiFlush(CScsiDisk *d)
 {//Have the disk write down what it still keeps in its own memory, else a power cut loses it
   U8 cdb[10];
   if (d->no_sync) return TRUE;
   MemSet(cdb,0,10);
   cdb[0]=0x35;				//SYNCHRONIZE CACHE(10)
+  if (d->sense) MemSet(d->sense,0,18);	//Nothing old
   if ((*d->cmd)(d,cdb,10,NULL,0,FALSE)) return TRUE;
   return (*d->cmd)(d,cdb,10,NULL,0,FALSE);	//Once more: it may only have said "I was reset"
 }
@@ -200,9 +216,12 @@ public I64 ScsiDiskAdd(Bool (*cmd)(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 
     return -1;
   }
   d->blks=last+1;
-  if (!ScsiFlush(d)) {			//Nothing was written yet, so this is no error but a disk without it
-    d->no_sync=TRUE;
-    ScsiNote("%s target %d: no flush command",name,target);
+  if (!ScsiFlush(d)) {
+    if (ScsiNoSuch(d)) {
+      d->no_sync=TRUE;
+      ScsiNote("%s target %d: no flush command",name,target);
+    } else				//It is asked again with each save, which fails if it still can't
+      ScsiNote("%s target %d: the flush command fails",name,target);
   }
   scsi_cnt++;
   i=ScsiMount(scsi_cnt-1);

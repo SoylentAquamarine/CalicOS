@@ -57,7 +57,7 @@ class CUsbDev
   Bool pad;	//A game controller, in place of a tablet: see UsbPad.HC
   I64 ms_len;	//Room for its messages, xHCI. 0: 8 bytes
   Bool dead;	//A disk that stopped answering, see UsbXfer
-  Bool no_sync;	//A disk that doesn't know the flush command, see UsbFlush
+  Bool no_sync,sync_ok;	//A disk that doesn't know the flush command, or has done it before: see UsbFlush
   Bool no_csw;	//The last command got no valid answer, and the disk was reset: see UsbScsi
   Bool gone;	//Unplugged: the entry is free for the next device, see UsbHotPlug
   I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
@@ -1072,30 +1072,42 @@ Bool UsbFlush(CUsbDev *d)
 {//Have the disk write down what it still keeps in its own memory, as the SATA and NVMe drivers do
 //after each write: else a power cut loses writes in any order. Under UsbLock. FALSE: it may not be
 //written. Many sticks don't know the command, and have nothing to write down: they aren't asked again.
+//Some of them don't say so clearly. That counts only if they never did it before, and twice in a row.
   U8 cdb[16];
-  I64 key,tries;
+  I64 key,tries,odd=0;
+  Bool unknown;
   if (d->no_sync) return TRUE;
   for (tries=0;tries<2;tries++) {
     MemSet(cdb,0,16);
     cdb[0]=0x35; //SYNCHRONIZE CACHE(10)
-    if (UsbScsi(d,cdb,10,0,FALSE)) return TRUE;
+    if (UsbScsi(d,cdb,10,0,FALSE)) {
+      d->sync_ok=TRUE;
+      return TRUE;
+    }
+    unknown=FALSE;
     if (d->no_csw) {//No answer. Some sticks hang on a command they don't know, and live on after a reset
+      key=-2;
       if (!UsbReady(d)) {
 	UsbLog("USB disk: no answer to the flush command, nor after a reset\n");
 	return FALSE;
       }
-      UsbLog("USB disk: it hangs on the flush command, but is ready after a reset. Not asked again\n");
-      d->no_sync=TRUE;
       d->timeouts=0;
-      return TRUE;
+      odd++;
+    } else {
+      key=UsbSenseKey(d);
+      if (!key || key==5) odd++;	//No error, or "illegal request"
+      if (key==5) {
+	if ((d->buf[0]&0x7F)<0x72) unknown=d->buf[12]==0x20;	//"No such command", in both formats
+	else unknown=d->buf[2]==0x20;
+      }
     }
-    key=UsbSenseKey(d);
-    if (!key || key==5) {//No error, or "illegal request"
-      UsbLog("USB disk: it doesn't know the flush command, sense key %d\n",key);
+    if (!d->sync_ok && (unknown || odd==2)) {
+      UsbLog("USB disk: it doesn't know the flush command, sense key %d. Not asked again\n",key);
       d->no_sync=TRUE;
       return TRUE;
     }
-    if (key!=2 && key!=6 && key!=11) tries=2; //Not "not ready", "was reset" or "aborted": no use in asking again
+    if (d->sync_ok && odd) tries=2;	//It knows the command, and may have lost what it had in its memory
+    if (!odd && key!=2 && key!=6 && key!=11) tries=2; //Not "not ready", "was reset" or "aborted": no use in asking again
   }
   UsbLog("USB disk: flush failed, sense key %d\n",key);
   return FALSE;

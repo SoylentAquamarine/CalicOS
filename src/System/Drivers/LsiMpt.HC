@@ -114,6 +114,7 @@ Bool MptCmd(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr)
   MemCpy(f+0x18,cdb,cdb_len);
   *(f+0x28)(U32 *)=len;
   *(f+0x2C)(U32 *)=mpt_sense;
+  d->sense=mpt_sense;
   fl=0xD1;				//Simple element, last, end of buffer, end of list
   if (wr)
     fl|=0x04;				//Host to adapter
