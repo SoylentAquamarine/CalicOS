@@ -32,6 +32,7 @@ Not a version yet. Our two computers run **build 8 of 0.1.4** since 31 December 
 - Safe mode (3 in the start-up menu) starts from any SATA, NVMe or USB disk, and uses one processor as it says. In QEMU
 - A disk that could not write something down is no longer believed when it says yes the second time: you hear of it. The desktop goes on while a slow disk works. In QEMU
 - The network: CalicOS notices when another computer has its address, connections end with their program, and one SSH command right after another no longer has to wait. In QEMU
+- When the firewall's rule for a connection goes before the connection has ended, the connection ends at once and says why. It used to try 1000 times a second for up to 20 seconds. What the firewall stops again and again is one line in the log, with a number. In QEMU, comes with build 10
 - A USB stick that is pulled out is gone at once, behind hubs too, and nothing meant for it goes to the next stick. In QEMU and VirtualBox
 - The compiler: a line such as `a=b=0` could give `a` a wrong value, and `a=(b+=1)` could change the memory behind `b`. Both came from TempleOS. 7349 small tests watch over it now
 - The compiler: `if (b<256)` with a one-byte `b` was answered wrongly. From TempleOS too
