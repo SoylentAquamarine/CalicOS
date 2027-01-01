@@ -243,6 +243,9 @@ A week of running, on the HP in debug, comes before it counts as finished.
 - **The hourly limit.** A file takes at most four times its size limit in an hour, then the rest is only counted. Errors and warnings may use one limit more, so a part that never stops can't hide them. The design had no such limit. Without it a fault that never stops would write all day
 - **One write can be 32 KB.** The size is looked at before each write, so a file never gets larger than its limit
 - **A power cut while a file moves up** leaves it with two names for the same data. The next start removes the older name. Without that, this log could never change over to a new file again
+- **One file that can't change over** to a new one doesn't stop the others. It is tried again each minute, and lines that have no space meanwhile are counted
+- **A disk that can't be written at the start** is looked at again each minute. The lines wait in memory
+- **The crash code needs no lock and isn't misled by other processors.** A line counts only when it is complete. What was replaced while it was copied is left out. The next start checks each line of the record, not only its sum
 - **Free space** is counted, but the count stops early: at 64 MB or 5 percent. Counting everything would take too long on a large disk
 - **`C:/etc/Log.TXT` is made only when somebody changes the setting.** Without it a computer is quiet. The HP and the MacBook need one with the line `all debug`
 - **One Logs folder for A and B.** While B runs, a look for `Logs` inside `SystemB` goes to the one in the real `System`. The updater leaves `System/Logs` alone
@@ -253,7 +256,7 @@ A week of running, on the HP in debug, comes before it counts as finished.
 - **Not moved yet:** the desktop's and the stick tray's messages (`Classic.HC`, `UsbTray.HC`), which still count as part `kernel`; the network's address and time; and `BootLog.TXT`, which goes last
 - **`LogReport;`** shows the report and sends nothing. Network addresses and card addresses become `address 1`. **Not hidden:** task names, and names of files in compile errors
 - **The slider** in the Control Panel isn't there. The setting is `LogSet("debug");`, `LogSet("usb debug");`
-- **Switching off with the Start menu** isn't seen as a clean stop yet. `SDDo` in `Desktop/Classic.HC` must call `LogStop;` first. A restart is seen. Until then the next start says, wrongly, that it wasn't a clean stop, and the last half minute of notes can be missing
+- **Switching off with the Start menu** and a restart both write everything first and count as a clean stop
 
 ## Questions for Steve
 
