@@ -3189,6 +3189,7 @@ class CExcept
   I64	hndlr_catch,hndlr_untry,
 	rsp,rbp,rflags,rsi,rdi,r10,r11,r12,r13,r14,r15,
 	busy;			//Not 0 while its catch runs: RBP of the throw() that called it
+  U8	*stk;			//Fs->stk at the try. See SysUntry
 };
 
 class CFPU
