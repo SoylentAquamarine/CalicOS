@@ -5,14 +5,23 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 **Who:** an Opus agent plans, a Sonnet agent codes, the main Claude session checks both and reports to Steve.
 **Rules from Steve (30 Dec):** own worktree and branch, Calico C features first, test in QEMU, stay off main, the roadmap and files other jobs use. The original C source stays outside the repository.
 
-## Now (31 Dec 2026, 11:45)
+## Now (31 Dec 2026, evening)
 
 - **Finished and in `main`.** `Sql("C:/Home/my.db");`, with a help page, an example and a guide
 - Loaded only when a program asks for it. Autocomplete skips its sources too, which had cost about 1 MB at start-up
-- **Speed against the original on the same PC:** reading 1.6 to 4 times slower, large updates and deletes 10 to 13 times slower
-- **Not done:** a try on the HP and the MacBook; ring 3 programs can't use it yet; a value of 100 MB ran out of memory before the memory repairs and wasn't tried again; one wait of 0.6 seconds isn't explained
+- **Speed in QEMU against the original on the same PC, its file in memory:** reading 2 to 4 times slower, large changes 2 to 8 times
+- **Not done:** a try on the HP and the MacBook; ring 3 programs can't use it yet (a design waits for a decision: `docs/sqlite/RING3.md`)
 
 ## Log
+
+**31 Dec, evening. Four open points worked on (branch `claude/sqlite2`, not merged).** In QEMU only.
+- *A value of 100 MB works:* written, read, changed, copied and compared twice, in memory and on a disk. The earlier failure was the system's memory code, repaired since
+- *Large changes are 15 to 25 times faster:* an `UPDATE` of a third of 200,000 rows 5.7 → 0.4 s, a `DELETE` 5.8 → 0.25 s, `VACUUM` 5.3 → 0.23 s, inserts 1.9 → 0.57 s. Nine tenths of the time went into writing each small piece and flushing the disk after it. Small writes now go out together. No flush, lock or check was left out, and the order on the disk is the same
+- *Sorting 10% faster:* memory is moved and compared 8 bytes at a time
+- *The wait of 0.6 seconds:* not SQLite. The disk driver lets nothing else run while it waits for the disk, and the PC's disk was busy (up to 1.0 s seen). With the disk in memory it is gone. To be decided: should the driver give the processor away while it waits?
+- *Mistakes on the way:* an error in one database first stopped another one's work; a full disk showed it. A size of the file inside a transaction is now older on the disk than in SQLite, and one test had to learn that
+- *Tests:* on the full build: the shell, SQL, planner, tasks and file layer, and 3,058 stops (0 wrong). Still open on the full build: the long run of 4,334 stops with held writes lost (the short run of 288 passed), killed virtual machines, failed calls and memory in full length, 100 MB once more
+- *Not tested:* a real computer, USB, a real power cut
 
 **31 Dec, 11:45. Checked by the main session and merged.** Several windows on one database, 500 random statements with other numbers than the agent's, and the shell's 189 checks passed. A deliberate mistake was noticed. The build with everything together passed the 25 start-up checks, the compiler, ring 3 and command line tests. The shell test failed 6 checks once, when other virtual machines kept the PC busy: it types with fixed waits. Alone it passed, twice.
 

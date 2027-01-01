@@ -90,7 +90,8 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Known since:* 30 December. It is rounded up to the next power of two, as in TempleOS. Programs in ring 3 get it in parts of 16 MB since build 5, so there it matters less
 
 **22. SQLite's limits.** Medium.
-- Reading is 1.6 to 4 times slower than the original on the same PC, large changes 10 to 13 times. Programs in ring 3 can't use it yet. A large delete on a full disk needs room for its journal. A single value of 100 MB ran out of memory before the memory repairs and wasn't tried again. One wait of 0.6 seconds isn't explained
+- In QEMU, reading is 2 to 4 times slower than the original on the same PC, large changes 2 to 8 times (up to 180 times before 31 December, evening). Programs in ring 3 can't use it yet; a design is in `docs/sqlite/RING3.md`. A large delete on a full disk needs room for its journal
+- The wait of up to 1 second comes from the disk driver, not from SQLite: while one disk command runs (`AhciCmdTry`), no other task gets the processor. Seen when the PC's disk was busy; with a quick disk it doesn't show
 - FAT has no journal of its own, so numbers 16 and 17 count for databases too
 
 **23. `&&` and `||` run both sides outside of conditions.** Medium, for programmers.
