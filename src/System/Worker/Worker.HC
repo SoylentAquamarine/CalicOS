@@ -380,6 +380,7 @@ U0 WkDone()
 {//The result is known. The other side gets it next
   U8 *st=wk.log[wk.lasts%WK_LAST];
   wk.owed=TRUE;
+  WkSay("Waiting: job %d has ended",wk.num);
   wk.out[wk.out_len]=0;
   LogPut(LP_UPDATE,LL_NOTE,"Test worker: job %d: %s, %d ms",wk.num,wk.how,wk.ms);
   StrPrint(st,"%d: %s, %d ms",wk.num,wk.how,wk.ms);
@@ -836,12 +837,13 @@ U0 WkOpen(I64)
     if (!wk.on) WkSetRead;
     if (wk.on && !wk.task) WkBegin(FALSE);	//Somebody wrote "on" into the file
     if (!wk.set)
-      st=MStrPrint("Off. This computer can fetch test programs from another one in your network, run them by\n"
-	    "itself and send the results back. That is for computers CalicOS is tested on. It does nothing until\n"
+      st=MStrPrint("Off. This computer can fetch test programs from another one in your network,\n"
+	    "run them by itself and send the results back. That is for computers that\n"
+	    "CalicOS is tested on. It does nothing until the file\n"
 	    "%s names the other computer and its key.\n",WK_SET_FILE);
     else if (!wk.on) st=StrNew("Off. Nothing is fetched.\n");
     else st=MStrPrint("On. %s\n",wk.state);
-    doc=SetMenu("Test Worker","%$$Q",st);
+    doc=SetMenu("Test Worker","%s",st);
     Free(st);
     if (wk.set) {
       DocPrint(doc,"Jobs come from %s, port %d. Here this computer is called %s.\n",wk.host,wk.port,wk.name);
