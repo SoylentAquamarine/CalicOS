@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Safe mode, the way back when CalicOS doesn't start: python3 -B tools/tests/safe_vm.py IMAGE [case ...]
+"""Safe mode, the way back when CalicOS doesn't start: python3 -B tools/tests/safe_vm.py IMAGE [--quick] [case ...]
 
 Each case starts a copy of the image in QEMU, waits for the start menu, presses 3 and types at the
 prompt: a file must be written, C: must be listed and Ctrl-Alt-T must give a terminal with full rights.
@@ -8,6 +8,7 @@ FIRMWARE: bios (the menu in the boot record; 3 starts the kernel on D:) or uefi 
 DISK:     sata, nvme, usb, or ide (not in the default run: CalicOS has no driver for IDE disks in its builds).
 MARK:     plain: the image as built, as somebody copies it to a disk or a virtual machine.
           installed: the kernels say which kind of disk they are on, as the installer does it.
+--quick: press 3 many times at once, for builds before 1 January 2027, whose BIOS menu was gone in a second.
 """
 import re
 import shutil
@@ -24,6 +25,7 @@ from tools.qtype import key  # noqa: E402
 from tools.tests import slot_vm as sv  # noqa: E402
 
 FW = Path("/usr/share/edk2/x64")
+QUICK = "--quick" in sys.argv
 CASES = [f"{f}-{d}-{m}" for f in ("bios", "uefi") for d, m in
          (("sata", "plain"), ("sata", "installed"), ("nvme", "plain"), ("nvme", "installed"), ("usb", "plain"))]
 
@@ -143,10 +145,15 @@ def test(image, name):
         if not vm.until(vm.menu, 60):
             vm.picture("menu")
             return ["the start menu didn't come"]
-        time.sleep(2.5)  # It says 5 s: a person needs some of them
-        if not vm.menu():
+        if not QUICK:
+            time.sleep(2.5)  # It says 5 s: a person needs some of them
+        if not QUICK and not vm.menu():
             return ["the start menu was gone after less than 3 s"]
         presses = 0
+        while QUICK and presses < 20:
+            vm.say("sendkey 3 20")
+            time.sleep(.05)
+            presses += 1
         while presses < 5 and vm.menu():
             vm.say("sendkey 3")
             presses += 1
@@ -177,7 +184,7 @@ def test(image, name):
 def main():
     image = Path(sys.argv[1]).resolve()
     failed = 0
-    for name in sys.argv[2:] or CASES:
+    for name in [a for a in sys.argv[2:] if a != "--quick"] or CASES:
         start = time.time()
         bad = test(image, name)
         failed += bool(bad)
