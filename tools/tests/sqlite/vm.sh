@@ -57,9 +57,10 @@ done
 [ -f "$base" ] || die "no base image $base"
 [ -f "$job" ] || die "no job $job"
 
-# This computer is shared: at most two of our VMs, and 6 GB must stay free after this 2 GB one.
+# This computer is shared: start this through tools/vmslot.sh, which says when there is a place (AGENTS.md).
+# Without it at most two of our VMs run. 6 GB must stay free after this 2 GB one.
 mkdir -p "$work"
-[ "$(pgrep -fc -- '^qemu-system-x86_64 -name sq-')" -lt 2 ] || die "two sq- VMs are already running"
+[ -n "${VMSLOT_HELD:-}" ] || [ "$(pgrep -fc -- '^qemu-system-x86_64 -name sq-')" -lt 2 ] || die "two sq- VMs are already running"
 avail=$(awk '/^MemAvailable:/{print int($2/1048576)}' /proc/meminfo)
 [ "$avail" -ge 8 ] || die "only $avail GB of memory available, need 8"
 

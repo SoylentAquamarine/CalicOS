@@ -670,6 +670,16 @@ move_redundant:
   BEqu(&tmpi->ic_flags,ICf_LOCK,old_lock);
 }
 
+Bool ICInAddr(CICType t,I64 r,I64 r1)
+{//Is r1 part of this operand's address? A SIB address has two registers.
+  if (t&MDF_SIB) {
+    if (r1==r.u8[0] || r1==r.u8[1]&15)
+      return TRUE;
+  } else if (t&MDF_DISP && r==r1)
+    return TRUE;
+  return FALSE;
+}
+
 U0 ICLea(CIntermediateCode *tmpi,CICType t1,I64 r1,I64 d1,
 	CICType t2,I64 r2,I64 d2,CCmpCtrl *cc,U8 *buf,I64 rip)
 {
