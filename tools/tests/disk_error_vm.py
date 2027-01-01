@@ -272,7 +272,7 @@ def one(image, kind, case, say):
          "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
          "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd",
          "-blockdev", json.dumps(graph), *DEVICE[kind],
-         *(["-trace", "pci_nvme_err_aio", "-trace", "pci_nvme_flush_ns"] if kind == "nvme" else [])],  # QEMU doesn't count failed flushes of an NVMe disk
+         *(["-trace", "pci_nvme_err_aio", "-trace", "pci_nvme_flush_ns", "-trace", "pci_nvme_write"] if kind == "nvme" else [])],  # QEMU doesn't count failed flushes of an NVMe disk
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True)
     began, text, events, tables, mine, first = time.time(), "", [], None, None, None
     counts = {}
@@ -309,7 +309,8 @@ def one(image, kind, case, say):
                     mine = now          # CalicOS: 0x11B000. The firmware: 0x800000 or near the end of memory
             if kind == "nvme":
                 seen = (folder / "qemu.txt").read_text("latin-1")
-                counts["all flush"] = seen.count("pci_nvme_flush_ns")
+                # QEMU passes over a flush when nothing was written since the last one: blkdebug never sees it
+                counts["all flush"] = len(re.findall(r"pci_nvme_write (?:(?!pci_nvme_flush_ns).)*pci_nvme_flush_ns", seen, re.S))
                 if what == "flush":
                     counts["flush"] = seen.count("pci_nvme_err_aio")
             if case == "none" and (mine is None or mine == now):
