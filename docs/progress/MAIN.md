@@ -26,6 +26,12 @@
 
 ## Log
 
+**31 Dec, 20:29. The SSH client is reviewed and in the branch for build 8.** Codex refused the review ("can't look for ways to attack"), so a second Claude job that hadn't written the code did it.
+- *Result:* no way found for a server to write outside our memory, get past the host key check or run something through the terminal
+- *11 faults found and repaired,* with tests: a quiet terminal died after 30 to 40 seconds; a stopped connection kept one of the four network places for good (older code, it hit every network program); a stranger's version line went into the SSH server's log as document commands (older code); others smaller
+- *Changed along the way:* `Net.HC`, `NetCmd.HC`, `NetTCP.HC`. Build 8 gets the updater's tests before it goes anywhere
+- *Not checked:* real computers, sessions of hours, two windows at once, servers other than OpenSSH
+
 **31 Dec, 20:00. Two notes from the session that writes programs** (it sent them directly; its copy is in its own `docs/progress/PROGRAMS-OS-NOTES.md`).
 1. *When its branch `claude/music-mp3` is merged:* Files opens only .MOD with the music player (`ExSong` in `Adam/ABlkDev/Explorer.HC`). The player will play .MP3 too, so Files should open those as well. Waits for that merge
 2. *Solitaire and Minesweeper open an empty window and end in QEMU without KVM,* on build 7. Not verified here yet. It may be the same fault as the HP's (known problem 89), and then it can be studied on this computer. Passed on to the job that looks for that fault
