@@ -60,7 +60,8 @@ def runs(raw, name):
 
 
 def tagged(image, raw):
-    """A copy of the image whose kernels say SATA, as after an install. They stay where they are."""
+    """A copy of the image whose kernels say SATA, as after an install. They stay where they are.
+    The screen is 640x480: the tests look at places on it. Otherwise it would be QEMU's own size."""
     shutil.copyfile(image, raw)
     mark = b"CALICOS-DEV-USB!"
     data = raw.read_bytes()
@@ -71,6 +72,7 @@ def tagged(image, raw):
                 f.seek(at)
                 f.write(b"CALICOS-DEV-SATA")
                 at = data.find(mark, at + 16, (base + count)*512)
+    run("mcopy", "-o", "-i", f"{raw}@@{C*512}", "-", "::/VIDEO.TXT", data=b"640x480\n")
 
 
 def prepare(image, raw, bad):

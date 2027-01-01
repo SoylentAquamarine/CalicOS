@@ -20,7 +20,20 @@ Several agents share each computer. Every virtual machine and every full build g
 - Set `VM_WHO` to your job's name. It is first come, first served. A place is freed when the command ends, and a command is ended after 15 minutes (30 for builds and `all`), so split long tests. `VM_LIMIT=seconds` changes that for one command.
 - Ending the tool ends its command. A command inside `all` needs no sign-up of its own: `run` and `build` start at once there.
 - Don't raise the number of places (`vmslot.sh places`, 1 to 8) to get in sooner. Steve or the overseeing session sets it.
-- Each computer keeps its own sheet in `~/.vmslots`. A session signs up on the computer it works on and stays off the others.
+- Each computer keeps its own sheet in `~/.vmslots`. A session signs up on the computer it works on and stays off the others; `fleet` does that for it.
+- `VM_PRIO=side` (side projects) makes `run` and `build` wait until no core job waits.
 - The tool has its own test, which starts no virtual machine: `python3 -B -m unittest tools.tests.test_vmslot`. Run it after any change to the tool.
+
+## Tests on several computers: fleet and gate
+
+Use `~/bin/fleet` for single tests, so that no computer stands idle. It waits for a place on any of them, copies the tree and the image there, and gives back the output and exit code.
+
+- `VM_WHO=job fleet run WORKTREE IMAGE TEST [ARGS...]`, for instance `fleet run . build/calicos-1234567.raw tools/tests/doc_vm.py`. The image is put after the test's name. `VM_LIMIT` works as with vmslot.
+- `--prio side` for side projects, `--here` to stay on this computer, `--mem MB` if a test needs more than 1200 MB.
+- One virtual machine for each run (`smoke.py --jobs 1`). When a test fails elsewhere, what it left in `build/NAME` comes back as `build/NAME.on-COMPUTER`. A failure elsewhere is run once more here; both outputs are shown. Exit 75: nothing could run it.
+- `fleet list` shows every computer. `fleet off linuxbox` and `fleet on linuxbox` take one out and put it back. The computers are the list `HOSTS` in `tools/fleet.py`, one line each; tests that can't run somewhere are in `CANT` below it. No file may exist only on another computer.
+- `fleet report [HOURS]` says how busy each computer was and what tests waited for. A systemd user timer (`fleet log --install`) writes `~/.fleet/log.csv`.
+- A finished branch: `gate WORKTREE --tests short` (or `full`, or names: `smoke,kern_vm`). It merges main into the branch, builds once, runs the tests side by side and ends with READY or NOT READY. It never touches main.
+- Logic tests without virtual machines: `python3 -B -m unittest tools.tests.test_fleet`.
 
 Notes from Steve's planning chat are in docs/progress/NOTES.md. The overseeing Claude Code session checks them with tools/notes.sh when it starts and after each step. It does not keep a timer running for this (Steve, 30 December 2026). Other agents leave them alone.

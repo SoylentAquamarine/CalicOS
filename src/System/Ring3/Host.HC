@@ -44,6 +44,8 @@ class CR3Win
   U8	*missed;	//The first file it looked for and didn't find, as it wrote it: R3MissedSay
   I64	missed_num;
   Bool	wrote;
+  U8	*dirs;		//Folders that the person was asked for, and the answers: AskRead.HC
+  I64	dirs_num;
 };
 
 U0 R3DirMk(U8 *name)
@@ -533,13 +535,15 @@ U0 R3DirsMk(CR3Win *w,U8 *name)
   Free(st);
 }
 
-U8 *R3ShellAbs(CR3Win *w,U8 *st)
+U8 *R3ShellAbs(CR3Win *w,U8 *st,U8 *cwd=NULL)
 {//The file that a command line means, as C:/Home/Music/a.TXT. The person types there, so it may look at
-//their files, but not where keys and passwords are. Works on the text alone. NULL: no. st is freed here
+//their files, but not where keys and passwords are. Works on the text alone. NULL: no. st is freed here.
+//cwd: seen from this folder, not from the one the command line is in
   U8 *in,*res,*s,*e,*last,*base;
   I64 n;
   Bool ok=TRUE;
   if (!st) return NULL;
+  if (!cwd) cwd=w->cwd;
   if (*st=='~' && (!st[1] || st[1]=='/')) {
     base=FileNameAbs("~/x");
     base[StrLen(base)-2]=0;
@@ -550,8 +554,8 @@ U8 *R3ShellAbs(CR3Win *w,U8 *st)
     in=MStrPrint("%c:/%s",*base,st+2);
     Free(base);
   } else if (*st && st[1]==':') in=MStrPrint("%c:/%s",*st,st+2);
-  else if (*st=='/') in=MStrPrint("%c:%s",*w->cwd,st);
-  else in=MStrPrint("%s/%s",w->cwd,st);
+  else if (*st=='/') in=MStrPrint("%c:%s",*cwd,st);
+  else in=MStrPrint("%s/%s",cwd,st);
   Free(st);
   if ('a'<=*in<='z') *in-=0x20;
   res=CAlloc(StrLen(in)+4);
@@ -737,6 +741,7 @@ I64 R3ShellWrite(CR3Proc *p,U8 *st,CR3File *io)
 }
 
 #include "::/System/Ring3/Term"
+#include "::/System/Ring3/AskRead"
 
 U0 R3Missed(CR3Proc *p,I64 name)
 {//A person's own program didn't find this. It is told at the end, so it doesn't spoil a picture
@@ -775,12 +780,15 @@ U8 *R3MissedAt(CR3Win *w)
 U0 R3MissedSay(CR3Win *w)
 {//Where it looked, and how to go on
   U8 *dir,*at;
+  CR3Dir *d;
   if (!w->own || !w->files) return;
   dir=FileNameAbs(w->files);
   if (w->missed) {
     "$$RED$$It looked for %Q and didn't find it.$$FG$$\n",w->missed;
     if (w->missed_num>1) "(The first of %d times that it looked for something that wasn't there.)\n",w->missed_num;
-    "A program sees only its own folder: %Q\n",dir;
+    for (d=w->dirs;d && !d->okay;d=d->next);
+    if (d) "It looked in its own folder, %Q, and in the folders you allowed.\n",dir;
+    else "A program sees only its own folder: %Q\n",dir;
     if (at=R3MissedAt(w)) {
       "There is one here: %Q\n",at;
       "To go on, copy it into that folder with Files. Or start the program with full rights:\n"
@@ -833,9 +841,17 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       Free(st);
       return R3_EACCES;
     }
-  } else if (!w->shell && !(st=R3FileName(p,name))) {
-    if (what!=R3F_CWD) R3Missed(p,name);
-    return R3_EFAULT;
+  } else if (!w->shell) {
+    st=R3FileName(p,name);
+    if (w->own && (buf=R3Outside(p,what,name,st))) {//The person allowed it just now, or before: only to read
+      Free(st);
+      st=buf;
+      buf=NULL;
+      said=TRUE;
+    } else if (!st) {
+      if (what!=R3F_CWD) R3Missed(p,name);
+      return R3_EFAULT;
+    }
   }
   try {
   R3FilesNew(w);
@@ -1674,6 +1690,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
     Free(w->io_buf);
     Free(w->own);
     Free(w->missed);
+    R3DirsDel(w);
   }
   if (p) {
     PUSHFD

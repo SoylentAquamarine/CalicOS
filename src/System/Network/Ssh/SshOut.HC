@@ -258,14 +258,19 @@ U0 SshcRuleDel(CSshC *s)
 
 //================================ Packets
 
+Bool SshcRuleGone(CSshC *s)
+{//TCP notices it too and ends the connection. This is the clearer reason, so it is asked first.
+  if (!s->ruled || !fw.panic && SshcRuleFind(s->rule)>=0) return FALSE;
+  s->cut=TRUE;
+  SshcFail(s,"The firewall doesn't allow this connection any more: its rules were read again.");
+  return TRUE;
+}
+
 Bool SshcWatch(CSshC *s)
 {//Once a second: is our rule still there? FwLoad throws it away, and then nothing would arrive.
   if (cnts.jiffies-s->rule_t<JIFFY_FREQ) return TRUE;
   s->rule_t=cnts.jiffies;
-  if (!fw.panic && SshcRuleFind(s->rule)>=0) return TRUE;
-  s->cut=TRUE;
-  SshcFail(s,"The firewall doesn't allow this connection any more: its rules were read again.");
-  return FALSE;
+  return !SshcRuleGone(s);
 }
 
 extern Bool SshcSendB(CSshC *s,CSshB *b);
@@ -310,7 +315,7 @@ Bool SshcRead(CSshC *s,U8 *d,I64 n)
     if (SshcReady(s)) {
       k=TCPRecv(s->tcp,d,n,1);
       if (k<=0) {
-	SshcFail(s,"The other computer ended the connection. %s",TCPError(s->tcp));
+	if (!SshcRuleGone(s)) SshcFail(s,"The other computer ended the connection. %s",TCPError(s->tcp));
 	return FALSE;
       }
       d+=k; n-=k;
@@ -323,7 +328,7 @@ Bool SshcRead(CSshC *s,U8 *d,I64 n)
 Bool SshcSendB(CSshC *s,CSshB *b)
 {
   Bool ok=SshSendB(s,b);
-  if (!ok) SshcFail(s,"The connection broke. %s",TCPError(s->tcp));
+  if (!ok && !SshcRuleGone(s)) SshcFail(s,"The connection broke. %s",TCPError(s->tcp));
   return ok;
 }
 

@@ -60,7 +60,7 @@ Still missing: variables and functions of one's own from the Home files, `Sql()`
 
 ## F5, Run and `R3App`
 
-A source runs in ring 3 unless it is in `C:/System` or `C:/Programs/Examples`, at the top of `C:`, or a start file (`ProgSystem` in `DocPopUp.HC`). If it doesn't compile for ring 3, or calls something that isn't there, it says why, and the question for full rights comes. A program that runs but looks for files of yours finds only its own folder, `~/Ring3/Files/NAME`. When it ends, the system says which file it didn't find, where it looked, whether there is one where a program with full rights would look, and how to go on. It also says where the files are that it wrote. What it made isn't there any more at the prompt afterwards.
+A source runs in ring 3 unless it is in `C:/System` or `C:/Programs/Examples`, at the top of `C:`, or a start file (`ProgSystem` in `DocPopUp.HC`). If it doesn't compile for ring 3, or calls something that isn't there, it says why, and the question for full rights comes. A program that looks for files of yours outside its own folder, `~/Ring3/Files/NAME`, makes the system ask (`AskRead.HC`, README). If the answer is no: when it ends, the system says which file it didn't find, where it looked, whether there is one where a program with full rights would look, and how to go on. It also says where the files are that it wrote. What it made isn't there any more at the prompt afterwards.
 
 Still ring 0: the compile check in the editor, Adam Include (Shift-F5).
 
