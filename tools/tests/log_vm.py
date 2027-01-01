@@ -11,7 +11,7 @@ part that never stops, the sizes, a clean stop and a crash. cut: the power goes 
 slots: systems A and B have one folder System/Logs, and the updater leaves it alone.
 crash, crash_uefi: five kinds of crash, a reset after each, then a power cut. programs: a program in ring 3
 that cheats and floods. moved: the messages of the compiler, exceptions, SSH and the firewall are in the right
-file only, and LogReport has no addresses.
+file only, and LogReport has no addresses. faults: what a review found (1 January 2027).
 Without names: all tests, one after another, about 2 minutes each.
 """
 import re
@@ -1219,8 +1219,138 @@ def moved(image):
     return bad
 
 
+# Faults that a review found. Each part puts the kernel in the state of the fault and looks what it does
+FAULTS = r"""
+U8 *fa_out=CAlloc(0x8000);
+Bool fa_go=TRUE;
+I64 fa_n=0;
+class CFaRing	//CLogRing of Kernel/Log.HC
+{
+  U8	*buf;
+  I64	size,head,tail;
+};
+U0 FaSay(Bool ok,U8 *fmt,...)
+{
+  U8 *s=StrPrintJoin(NULL,fmt,argc,argv);
+  if (ok) CatPrint(fa_out,"ok   %s\n",s);
+  else CatPrint(fa_out,"FAIL %s\n",s);
+  Free(s);
+}
+U0 FaCrash()
+{//A crash record, without a crash
+  U0 (*crash)(I64 num);
+  I64 *us=LwExport("log_crash_us");
+  crash=LwExport("LogCrash");
+  *us=0;
+  (*crash)(13);
+}
+CLogCrash *FaRec()
+{
+  CLogCrash **h=LwExport("log_crash_at");
+  return *h;
+}
+U0 FaHammer(I64)
+{//Another processor writes lines without end: line n has the letter and the length that belong to n
+  Bool (*lock2)();
+  U0 (*keep)(I64 part,I64 level,I64 us,U8 *task,U8 *text,I64 len);
+  I64 *lk=LwExport("log_lock"),n=0,len;
+  U8 text[LOG_TEXT+8],task[TASK_NAME_LEN];
+  lock2=LwExport("LogLock");
+  keep=LwExport("LogKeep");
+  MemSet(task,0,TASK_NAME_LEN);
+  StrCpy(task,"Hammer");
+  while (fa_go) {
+    len=40+n%300;
+    MemSet(text,'A'+n%26,len);
+    text[len]=0;
+    PUSHFD
+    CLI
+    if ((*lock2)()) {
+      (*keep)(LP_PROGRAM,LL_DETAIL,n,task,text,len);
+      LBtr(lk,0);
+    }
+    POPFD
+    n++;
+  }
+  fa_n=n;
+}
+U0 FaTorn()
+{
+  CLogCrash *h=FaRec;
+  CLogRec *(*room)(CFaRing *r,I64 size);
+  CLogRec *rec;
+  CFaRing *rings=LwExport("log_rings");
+  I64 i,k,n,at,torn=0,seen=0,none=0,*num=LwExport("log_num");
+  Bool bad;
+//A processor that stopped in the middle of a line: number and length are there, the text isn't
+  room=LwExport("LogRoom");
+  LogPut(LP_SOUND,LL_DETAIL,"whole");
+  rec=(*room)(&rings[LOGR_NEW],offset(CLogRec.text)+32);
+  rec->part=LP_SOUND;
+  rec->level=LL_DETAIL;
+  rec->us=0;
+  rec->num=n=++*num;
+  rec->len=20;
+  MemSet(rec->text,'#',32);
+  FaCrash;
+  bad=FALSE;
+  for (at=sizeof(CLogCrash);at<h->size;at+=rec->size) {
+    rec=h(U8 *)+at;
+    if (rec->num==n && *rec->text=='#') bad=TRUE;
+    if (!rec->size) break;
+  }
+  FaSay(!bad,"a half written line isn't in the crash record");
+//And for real, with another processor that never stops
+  Spawn(&FaHammer,NULL,"Hammer",1);
+  Sleep(200);
+  for (i=0;i<400;i++) {
+    FaCrash;
+    k=0;
+    for (at=sizeof(CLogCrash);at<h->size;at+=rec->size) {
+      rec=h(U8 *)+at;
+      if (rec->size<48 || rec->size>LOG_TEXT+80) {
+	torn++;
+	break;
+      }
+      if (rec->part==LP_PROGRAM && !StrCmp(rec->task,"Hammer")) {
+	k++;
+	n=rec->us;
+	bad=rec->len!=40+n%300 || rec->text[rec->len];
+	if (!bad)
+	  for (n=0;n<rec->len;n++)
+	    if (rec->text[n]!='A'+rec->us%26) bad=TRUE;
+	if (bad) torn++;
+      }
+    }
+    seen+=k;
+    if (!k) none++;
+  }
+  fa_go=FALSE;
+  Sleep(200);
+  FaSay(!torn && seen,"%d lines in 400 crash records while another processor wrote %d: %d torn, %d records without any",
+	seen,fa_n,torn,none);
+}
+//PARTS
+U0 FaGo(I64)
+{
+  while (!desktop_drawn || tS<20) Sleep(500);
+  LogSet("quiet");
+  FaTorn;
+  //CALLS
+  CatPrint(fa_out,"end\n");
+  FileWrite("::/Home/OUT.TXT",fa_out,StrLen(fa_out));
+}
+Spawn(&FaGo,NULL,"LogTest",0);
+while (TRUE) Sleep(1000);
+"""
+
+
+def faults(image):
+    return result(VM(image, "faults", FAULTS + "\nwhile (TRUE) Sleep(1000);\n"), 240)
+
+
 TESTS = {"typed": typed, "early": early, "memory": memory, "show": show, "files": files, "cut": cut, "slots": slots, "programs": programs,
-         "crash": crash, "crash_uefi": crash_uefi, "moved": moved}
+         "crash": crash, "crash_uefi": crash_uefi, "moved": moved, "faults": faults}
 
 
 def main():

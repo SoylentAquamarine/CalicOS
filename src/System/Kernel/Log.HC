@@ -366,8 +366,7 @@ CLogRec *LogRoom(CLogRing *r,I64 size)
     rec=r->buf;
   }
   rec->size=size;
-  r->head+=size;
-  return rec;
+  return rec;	//The caller adds size to the head when all is in it: LogCrash reads without the lock
 }
 
 U0 LogKeep(I64 part,I64 level,I64 us,U8 *task,U8 *text,I64 len)
@@ -391,6 +390,7 @@ U0 LogKeep(I64 part,I64 level,I64 us,U8 *task,U8 *text,I64 len)
   MemCpy(rec->task,task,TASK_NAME_LEN);
   MemCpy(rec->text,text,len);
   rec->text[len]=0;
+  r->head+=size;	//Now it is there
 }
 
 U0 LogFold(CLogPart *p,I64 part,I64 us)
@@ -634,6 +634,14 @@ Bool LogRecOk(CLogRec *rec)
 	rec->len<rec->size-offset(CLogRec.text) && rec->part<LP_NUM;
 }
 
+Bool LogRecWhole(CLogRec *rec,I64 rest)
+{//A copy that nobody changes any more, with rest bytes up to its end: does everything in it fit?
+  if (rest<offset(CLogRec.text)+8 || !LogRecOk(rec)) return FALSE;
+  if (rec->size>rest || rec->len>LOG_TEXT || rec->text[rec->len]) return FALSE;
+  if (rec->task[TASK_NAME_LEN-1] || (rec->level&~LOGF_MEMORY)>=LL_NUM) return FALSE;
+  return TRUE;
+}
+
 U0 LogCrashSay(U8 *fmt,...)
 {//One more line at the record's end
   CLogCrash *h=log_crash_at;
@@ -685,10 +693,14 @@ U0 LogCrash(I64 num)
 {//The system stops here, or the debugger opens. Disks can't be trusted now, so nothing is written to one:
 //what happened and the last lines go to a place in memory that is kept for this. The next start looks there. No lock
 //is waited for, and no memory asked for. num: the fault, or I_DBG for Panic.
+//Another processor may still write lines. It moves the tail before it replaces old ones and the head after
+//a new one is complete. So what was read or copied is right if the tail hasn't passed it afterwards
   CLogCrash *h=log_crash_at;
   CLogRing *r;
-  CLogRec *rec,*last[LOG_CRASH_LINES];
-  I64 i,at,us,first,steps,size=sizeof(CLogCrash);
+  CLogRec *rec;
+  Bool ok,skip;
+  I64 i,n,num2,at,us,first,steps,size=sizeof(CLogCrash),
+	last[LOG_CRASH_LINES];	//Where: at*LOG_RINGS+ring+1, 0: not found
   if (LBts(&log_crashing,0)) return;	//A crash in here
   us=cnts.jiffies*(1000000/JIFFY_FREQ);
   if (cnts.HPET_freq) us=LogTime;	//Without it, reading the time takes a lock
@@ -702,19 +714,31 @@ U0 LogCrash(I64 num)
       at=r->tail;
       for (steps=0;at<r->head && steps<20000;steps++) {
 	rec=r->buf+at%r->size;
-	if (rec->len==0xFFFF && 8<=rec->size<=r->size) at+=rec->size;
-	else if (!LogRecOk(rec)) at=r->head;
+	n=rec->size;
+	num2=0;
+	skip=rec->len==0xFFFF;
+	ok=LogRecOk(rec);
+	if (!skip) num2=rec->num;
+	if (at<r->tail) at=r->tail;	//It was replaced while it was read
+	else if (skip && 8<=n<=r->size) at+=n;
+	else if (skip || !ok) at=r->head;
 	else {
 	  //Not log_num: another processor may still add lines
-	  if (first<=rec->num<first+LOG_CRASH_LINES) last[rec->num-first]=rec;
-	  at+=rec->size;
+	  if (first<=num2<first+LOG_CRASH_LINES) last[num2-first]=at*LOG_RINGS+i+1;
+	  at+=n;
 	}
       }
     }
     for (i=0;i<LOG_CRASH_LINES;i++)
       if (last[i]) {
-	MemCpy(h(U8 *)+size,last[i],last[i]->size);
-	size+=last[i]->size;
+	at=(last[i]-1)/LOG_RINGS;
+	r=&log_rings[(last[i]-1)%LOG_RINGS];
+	rec=r->buf+at%r->size;
+	n=rec->size;
+	if (n<=offset(CLogRec.text)+LOG_TEXT+16) {
+	  MemCpy(h(U8 *)+size,rec,n);
+	  if (at>=r->tail && LogRecWhole(h(U8 *)+size,n)) size+=n;
+	}
       }
     h->size=size;
     h->cnt=0;
