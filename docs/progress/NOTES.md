@@ -25,7 +25,7 @@ Everyone can read this file. No passwords, keys, or private things.
 6. **Then shut down,** really off and no restart. Say so on the screen just before
 
 **After the start:**
-- Look at the new disk first, without writing. **Whether anything on it is to be kept, Steve hasn't said. Don't format it before he has answered.** The planning chat asks him and adds the answer here
+- **The new disk may be erased.** *Steve, 12:38:* "The Samsung drive is completely up for grabs." Find it by its model and size (Samsung SSD 850 EVO, 250 GB), not by its place such as `/dev/sda`, and look twice before you write: the films and everything else are on the other disks. If not exactly one disk fits, ask him
 - Then put on it what waits for the disk most: the images of the test machines, the build folders and the work folders, not the archives. Keep an eye on the space, 250 GB fills up quickly. Work that isn't pushed is never only on one disk
 - Measure one full build before and after, and write it in the log
 - Then go on where you stopped
