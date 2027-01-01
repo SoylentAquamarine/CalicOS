@@ -14,6 +14,8 @@ $FG,5$Mistakes$FG$
 
 If the code has a mistake, the output shows the file and the line as a link. Click it to go there. A program that crashes ends by itself. Your text and the other tabs stay.
 
+Your program runs apart from the system. If it needs something that programs can't have there, a window asks whether to run it with $LK,"full rights",A="FI:::/System/Help/Programs.DD"$.
+
 $FG,5$Tabs$FG$
 
 $FG,2$+$FG$ opens a new program, a file, a terminal, or the list of files at the left.

@@ -252,7 +252,8 @@ as text, and gives the text to the system: `SongPlay(name,buf,size)`, `SongStop`
 The code is `Song.HC`, the test `tools/tests/song_vm.py`.
 
 Each program has its own name for what it keeps (`R3ProgName`), also for saved settings: those are compiled into it, so a shared file
-would let one program put code into another that is allowed more.
+would let one program put code into another that is allowed more. A folder's name has at most 37 letters here, so a longer name becomes its first
+six letters, `##` and a checksum (`R3ProgFile`).
 
 **What a program sees differently:**
 - One processor, number 0 (`mp_cnt` is 1, `Gs` is a copy of its own)
