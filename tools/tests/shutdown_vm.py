@@ -982,7 +982,9 @@ def settings(image):
     try:
         if not vm.up():
             return ["the desktop didn't come"]
-        vm.press("ctrl-alt-t")
+        vm.press("ctrl-alt-shift-t")    # Full rights: the usual terminal doesn't have this one
+        vm.wait(4)
+        vm.press("right", "ret")
         vm.wait(4)
         vm.type("SetPowerOpen(0);\n")
         vm.wait(3)
