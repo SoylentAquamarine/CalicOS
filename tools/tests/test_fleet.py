@@ -16,6 +16,7 @@ sys.dont_write_bytecode = True
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import fleet  # noqa: E402
+import gate  # noqa: E402
 
 FAKE_SSH = r'''#!/usr/bin/env python3
 import os, signal, subprocess, sys, time
@@ -354,6 +355,107 @@ class Choosing(unittest.TestCase):
     def test_a_job_on_its_way_takes_its_place(self):
         self.other(state="copying", host="box", t0=200.0)
         self.assertEqual(self.choose(self.state(2), self.state(1), self.state(4, 2)), ("here", False))
+
+
+class Gate(unittest.TestCase):
+    """gate.py on a made-up repository: a fake build, tests that only print. "Other computers": none."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = self.t = Path(self.tmp.name)
+        for d in ("repo/tools/tests", "home/bin", "sheet"):
+            (t / d).mkdir(parents=True)
+        os.symlink(TOOLS / "vmslot.sh", t / "home/bin/vmslot")
+        (t / "home/build-watched.sh").write_text(
+            '#!/bin/bash\ncd "$1"; [ -e broken ] && exit 1; mkdir -p build; echo IMAGE > build/calicos-$(git rev-parse --short HEAD).raw\n')
+        (t / "home/build-watched.sh").chmod(0o755)
+        (t / "hosts.json").write_text(json.dumps([{"name": "here", "places": 2}]))
+        self.env = dict(os.environ, HOME=str(t / "home"), FLEET_HOSTS=str(t / "hosts.json"),
+                        FLEET_HOME=str(t / "fleet"), VMSLOT_DIR=str(t / "sheet"), FLEET_POLL="0.3",
+                        FLEET_MINDISK="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t",
+                        GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+        for k in ("VM_LIMIT", "VM_PRIO", "VM_WHO", "VMSLOT_HELD"):
+            self.env.pop(k, None)
+        self.repo = t / "repo"
+        self.git("init", "-q", "-b", "main")
+        self.write(".gitignore", "/build/\n")
+        self.write("file.txt", "one\n")
+        self.write("tools/tests/good.py", "print('ok   fine')\n")
+        self.write("tools/tests/bad.py", "print('  FAIL    it broke'); raise SystemExit(1)\n")
+        self.write("tools/tests/shutdown_vm.py", "import sys\nPARTS = {'a': 1, 'b': 2, 'control': 0, 'c': 3, 'd': 4, 'e': 5}\n"
+                                                 "print(*sys.argv[2:])\n")
+        self.commit("start")
+        self.git("checkout", "-q", "-b", "work")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def git(self, *a):
+        return subprocess.run(["git", "-C", str(self.repo), *a], env=self.env, check=True, capture_output=True,
+                              text=True).stdout
+
+    def write(self, name, text):
+        (self.repo / name).write_text(text)
+
+    def commit(self, why):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", why)
+
+    def gate(self, tests, *a):
+        p = subprocess.run([sys.executable, "-B", str(TOOLS / "gate.py"), str(self.repo), "--tests", tests, *a],
+                           env=self.env, capture_output=True, text=True, timeout=120)
+        return p.returncode, p.stdout + p.stderr
+
+    def test_ready(self):
+        self.git("checkout", "-q", "main")
+        self.write("new.txt", "in main\n")
+        self.commit("main moves on")
+        self.git("checkout", "-q", "work")
+        r, out = self.gate("good,shutdown_vm")
+        self.assertEqual(r, 0, out)
+        self.assertTrue((self.repo / "new.txt").exists())          # main was merged
+        self.assertIn("ok   shutdown_vm:a+b+c+d", out)
+        self.assertIn("ok   shutdown_vm:e", out)
+        self.assertIn("READY: commit " + self.git("rev-parse", "HEAD")[:12], out)
+        self.assertIn("3 of 3 runs passed", out)
+        self.assertEqual(self.git("log", "--oneline", "main").count("\n"), 2)   # main untouched
+
+    def test_not_ready(self):
+        r, out = self.gate("good,bad")
+        self.assertEqual(r, 1, out)
+        self.assertRegex(out, r"FAIL bad .* here  exit 1\n +FAIL    it broke")
+        self.assertIn("NOT READY", out)
+        self.assertIn("1 of 2 runs passed; not passed: bad", out)
+
+    def test_nothing_runs_on_a_dirty_tree_a_broken_build_or_a_missing_test(self):
+        self.write("file.txt", "changed\n")
+        self.assertIn("isn't clean", self.gate("good")[1])
+        self.write("broken", "")
+        self.commit("broken")
+        r, out = self.gate("good")
+        self.assertEqual((r, "build of" in out), (2, True), out)
+        self.assertIn("no such test: nothing", self.gate("nothing")[1])
+
+    def test_conflict(self):
+        self.write("file.txt", "ours\n")
+        self.commit("ours")
+        self.git("checkout", "-q", "main")
+        self.write("file.txt", "theirs\n")
+        self.commit("theirs")
+        self.git("checkout", "-q", "work")
+        r, out = self.gate("good")
+        self.assertEqual(r, 2, out)
+        self.assertIn("file.txt at line 1", out)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_lists(self):
+        self.write("tools/tests/ssh_client_vm.py", "")
+        self.assertEqual(gate.jobs_of("ssh_client_vm:--only run+bad,good", self.repo),
+                         [("ssh_client_vm:--only run+bad", "tools/tests/ssh_client_vm.py", ["--only", "run,bad"]),
+                          ("good", "tools/tests/good.py", [])])
+        self.assertEqual(gate.judge(0, "fleet: failed on box (exit 3), once more here\n"
+                                       "fleet: done: exit 0 on here, waited 0 s, ran 1 s\n"),
+                         ("here", [], "failed on box first"))
 
 
 if __name__ == "__main__":
