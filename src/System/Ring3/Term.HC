@@ -476,7 +476,7 @@ U0 R3TermWin(CR3Win *w,U8 *title,U8 *cmd,Bool text=FALSE)
   U8 *look;
   if (text) look=WinNewLook;
   else look=StrNew("WinTallNew;");
-  User("WinBorder(ON);WinSize(5,74,5,48);%sWinTitle(\"%Q\");DocClear;Cd(\"%Q\");%s;Exit;\n",look,title,w->cwd,cmd);
+  User("WinBorder(ON);WinSize(5,74,5,48);%sWinTitle(\"%$$Q\");DocClear;Cd(\"%$$Q\");%s;Exit;\n",look,title,w->cwd,cmd);
   Free(look);
 }
 
@@ -495,7 +495,7 @@ Bool R3TermHas(U8 *name)
 #define R3T_LOGS	"LogShow\0dmesg\0"
 #define R3T_PINGS	"NetPing\0Ping\0"
 #define R3T_FILES	"Cd\0Dir\0Type\0Ed\0Plain\0Del\0DelGood\0DelTree\0DelTreeGood\0DirMk\0Rename\0Move\0Copy\0CopyTree\0Find\0F\0FD\0"
-#define R3T_REST	"TermFull\0Help\0Man\0Guide\0KeyMap\0CPURep\0TraceRoute\0Ssh\0View\0ViewOnly\0DocTop\0DocBottom\0DocClear\0DocMax\0"
+#define R3T_REST	"TermFull\0Help\0Man\0Guide\0KeyMap\0CPURep\0TraceRoute\0Ssh\0View\0ViewOnly\0DocTop\0DocBottom\0DocClear\0DocMax\0R3App\0"
 #define R3T_ALL		R3T_WINS R3T_OWN R3T_REPS R3T_LOGS R3T_PINGS R3T_FILES R3T_REST
 
 Bool R3TermName(U8 *name)
@@ -727,6 +727,14 @@ Bool R3TermOne(CR3Win *w,CR3Said *c,Bool alone)
       DocClear;
       return TRUE;
     case 14: DocMax; return TRUE;
+    case 15:	//R3App: a program in a window of its own, as F5 does it
+      if (!R3SaidOk(c,1,1)) return FALSE;
+      if (path=R3TermPath(w,st)) {
+	if (FileFind(path,,FUF_Z_OR_NOT_Z|FUF_JUST_FILES)) PopUpFile(path,FALSE);
+	else R3TermNo("There is no such file.");
+      }
+      Free(path);
+      return TRUE;
   }
   return FALSE;
 }
@@ -775,6 +783,11 @@ Bool R3TermHint(U8 *line)
   U8 *st=line,*s,name[64];
   I64 i;
   Bool res=FALSE;
+  while (*st==CH_SPACE) st++;
+  if (!StrNCmp(st,"#include",8)) {
+    "#include takes what is in this folder. To start a program from elsewhere, in its own window: R3App(\"name\");\n";
+    return TRUE;
+  }
   while (*st && !res) {
     if (*st=='"') {
       for (st++;*st && *st!='"';st++)

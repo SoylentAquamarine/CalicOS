@@ -45,7 +45,7 @@ ENV = dict(os.environ, VBOX_USER_HOME=str(WORK / "home"), VBOX_IPC_SOCKETID="cal
 NAMELESS = 64           # Clusters of 2 KB. BootLog.TXT has 10
 VDI_HEAD = 2 << 20      # A VDI file of fixed size: 2 MB, then the disk as it is
 DIR = "::/Home/VBox/"
-TYPED = 'FileWrite("C:/Home/VBox/Typed.TXT","typed",5);'
+TYPED = 'FileWrite("~/Ring3/Files/CommandLine/Typed.TXT","typed",5);'  # Where the usual terminal writes without a question
 
 # firmware, disk, MB of memory, processors, how it restarts (None: it doesn't), and what else is different
 MACHINES = {
@@ -135,7 +135,7 @@ U0 VbMain(I64)
       term=TRUE;
       SmSerial("VBOX|TERMINAL|%d\n",ToI64((tS-t0)*1000));
     }
-    if (!(i%50)) typed=FileFind("C:/Home/VBox/Typed.TXT");
+    if (!(i%50)) typed=FileFind("~/Ring3/Files/CommandLine/Typed.TXT");
     Sleep(10);
   }
   sm_hold=FALSE;

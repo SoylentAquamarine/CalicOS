@@ -333,6 +333,25 @@ pw_done:
   return res;
 }
 
+#define PW_START	"HomeLocalize\0HomeWrappers\0HomeKeyPlugIns\0HomeSys\0Once\0RunOnce\0MakeHome\0Registry\0DoDistro\0PersonalMenu\0"
+public Bool ProgSystem(U8 *filename)
+{//Is this source a part of the system, or an example that shows how it works, or a start file? Those run in ring 0
+//as ever. Programs in ring 3 can't write any of them
+  U8 *abs=FileNameAbs(filename),*st;
+  Bool res=FALSE;
+  if (!StrNICmp(abs,"C:/",3) && !DocWalled(abs)) {
+    st=abs+3;
+    if (!StrNICmp(st,"System/",7) || !StrNICmp(st,"Programs/Examples/",18) || !StrOcc(st,'/')) res=TRUE;
+    else if (!StrNICmp(st,"Home/",5) && !StrOcc(st+5,'/')) {
+      st+=5;
+      if (StrFirstOcc(st,".")) *StrFirstOcc(st,".")=0;
+      res=LstMatch(st,PW_START,LMF_EXACT|LMF_IGNORE_CASE)>=0;
+    }
+  }
+  Free(abs);
+  return res;
+}
+
 public U8 *ProgStart(U8 *filename)
 {//The command that runs a program, where it belongs. Free it.
   if (ProgWalled(filename)) return MStrPrint("R3App(\"%s\");",filename);
@@ -343,7 +362,7 @@ public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
 	CTask *parent=NULL,CTask **_pu_task=NULL)
 {//$LK,"ExeFile2",A="MN:ExeFile2"$() in $LK,"PopUp",A="MN:PopUp"$ task. Cont as User.
   Bool okay=TRUE;
-  U8 *st,*name=FileNameAbs(filename),
+  U8 *st,*cmd,*name=FileNameAbs(filename),
 	*name2=ExtDft(name,"HC.Z");
   I64 res=0;
   if (warn_ext &&
@@ -358,6 +377,11 @@ public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
 	  "\"$$$$WW+H,1$$$$\";In(\"ExeFile2(\\\"%s\\\",CCF_CMD_LINE);\\n\");"
 	  "UserTaskCont;",
 	  name2);
+    if (!ProgWalled(filename) && !ProgSystem(name2) && HashFind("R3RunFile",adam_task->hash_table,HTT_FUN)) {
+      cmd=MStrPrint("\"$$$$WW+H,1$$$$\";if (R3RunFile(\"%$$Q\")) %s",name2,st+StrLen("\"$$$$WW+H,1$$$$\";"));
+      Free(st);		//A person's own: in ring 3. If it can't, and the answer to the question is yes, as before
+      st=cmd;
+    }
     res=PopUp(st,parent,_pu_task);
     Free(st);
   }

@@ -129,7 +129,8 @@ I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 		break;
 	      }
 	    }
-	    if (!TermRing0("Run",st)) {
+	    if (Fs->r3_proc) {	//In a window of its own, in ring 3 too
+	      PopUpFile(st,FALSE);
 	      send_new_line=TRUE;
 	      break;
 	    }

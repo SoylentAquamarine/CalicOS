@@ -149,7 +149,9 @@ def install(image, kind):
         if not vm.wait(120, lambda: desktop(vm)):
             return target, ["the stick did not start"]
         time.sleep(6)
-        for name in ("spc", "down", "right", "ret"):  # Start > Programs > Terminal
+        vm.monitor("sendkey ctrl-alt-shift-t")  # The terminal with full rights asks first, and No is in front
+        time.sleep(4)
+        for name in ("right", "ret"):
             vm.monitor("sendkey " + name)
             time.sleep(0.5)
         time.sleep(5)

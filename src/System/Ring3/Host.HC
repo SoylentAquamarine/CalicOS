@@ -444,7 +444,7 @@ U8 *R3IoBuf(CR3Win *w,I64 size)
 #include "::/System/Ring3/Allow"
 #include "::/System/Ring3/Parts"
 #include "::/System/Ring3/Picked"
-extern I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE);
+extern I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE,Bool *_ran=NULL);
 #include "::/System/Ring3/Song"
 
 I64 R3TreeSize(CDirEntry *de)
@@ -1488,9 +1488,9 @@ I64 R3HostSafe(CR3Proc *p,I64 *f)
 }
 fp_r3_sys=&R3HostSafe;
 
-public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE)
+public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE,Bool *_ran=NULL)
 {//Compile a Calico C program and run it in ring 3, in this window. Its result, or R3_FAULTED. shell: see R3Shell
-//open: a file or folder for it to open, see R3Open. song: it gets nothing but its window, see Song.HC
+//open: a file or folder for it to open, see R3Open. song: it gets nothing but its window, see Song.HC. *_ran: TRUE if it got as far as starting
   U8 *out=MStrPrint(R3_TMP_NAME,Fs),*bin=MStrPrint("%s.BIN.Z",out);
   CR3Proc *p=NULL;
   CR3Win *w=NULL;
@@ -1522,6 +1522,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
     }
     R3DelSafe(bin);
     if (p) {
+      if (_ran) *_ran=TRUE;
       w=CAlloc(sizeof(CR3Win));
       p->win=w;
       w->regs=regs;
@@ -1630,6 +1631,26 @@ public I64 R3Shell(U8 *lines=NULL)
   R3DirMk("~/Ring3/Files");
   R3DirMk("~/Ring3/Files/CommandLine");	//Where it may write
   return R3App("::/System/Ring3/ShellLoop.HC",TRUE,lines);
+}
+
+public Bool R3RunFile(U8 *name)
+{//A person's own program, from F5 or Files: in ring 3, in this window. TRUE: it can't work there, and the person
+//wants it to run with full rights. Then whoever called starts it that way
+  I64 *on=FMKernelFun("r3_cpus"),res;
+  Bool ran=FALSE;
+  U8 *what;
+  if (!on || !*on) "$$RED$$Programs can't run behind walls since this start of the computer.$$FG$$\n";
+  else {
+    res=R3App(name,,,,,&ran);
+    if (ran && res!=R3_NOT_THERE) return FALSE;
+    if (ran) "It needs something that programs behind walls don't have.\n";
+    else "It can't run behind walls as it is: see above. If that is a mistake in the program, correct it there.\n";
+  }
+  if (ProgWalled(name)) return FALSE;	//A game, or written by a program: never
+  what=MStrPrint("Run %s",name);
+  ran=FullRightsAsk(what);
+  Free(what);
+  return ran;
 }
 
 public Bool R3Terminal()
