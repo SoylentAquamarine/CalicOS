@@ -26,6 +26,8 @@
 
 ## Log
 
+**31 Dec, 19:17. The MacBook's sound card plays.** With the repaired driver, loaded for a try until the next restart. First a script looked only: the card had stopped with an error while reading its list, which fitted the suspicion. With the new driver the error is gone and the position moves. It comes with build 8. A person still has to listen (known problem 91).
+
 **31 Dec, 19:13. The HP's crash comes from ring 3, not from memory** (known problem 89).
 - *The test:* 27 small steps over the network, each address written to the disk before it was touched. All 400 MB passed. The first ring 3 program, with only 4 MB, froze the HP. The watchdog brought it back after five minutes
 - *What it means:* games and programs in ring 3 aren't safe on the HP yet. They passed everywhere else, but those computers have Intel processors

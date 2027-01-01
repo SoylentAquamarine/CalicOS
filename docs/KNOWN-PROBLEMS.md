@@ -84,8 +84,9 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged
 
 **91. No sound on the MacBook.** Medium.
-- *Seen:* 31 December, build 7, by the hardware test: the driver (HDA) is loaded, but in three seconds it asked for nothing to play. On the HP the same test passes. A person hasn't listened on either computer yet
-- *Next:* being looked into
+- *Seen:* 31 December, build 7, by the hardware test: the driver is loaded, but the card plays nothing
+- *Cause, found the same evening:* the sound card read its list from memory before the processor's newest writes had arrived there, stopped with a read error and stayed off. NVIDIA's cards have switches for this, and they were off. The switches for the amplifiers were missing too
+- *Repaired for build 8* (5007925). Tried on the MacBook until its next restart: the card plays and the error is gone. Nobody has listened yet. Maybe only some of its speakers play
 
 **92. Writing files is slow on both computers.** Low.
 - *Measured:* 31 December, build 7, one file of 64 MB. HP: written at 17 MB/s, read at 32. MacBook: written at 5 MB/s, read at 83. Deleting a table of 20,000 rows in SQLite takes 14 s on the MacBook. The disks can do much more. *Probably:* SATA disks are told to write everything out for good after nearly every single write (seen in QEMU: 1601 times for 1620 writes). Fewer would be faster, but the order protects files in a power cut, so it needs the power cut tests. Being looked into. The HP's NVMe disk goes another way: not explained yet
