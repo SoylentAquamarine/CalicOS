@@ -28,7 +28,7 @@ The address is a name or four numbers. Write `user@address:2222` for another por
 
 The first time, CalicOS shows the other computer's key and asks whether it is the right one. Compare it with what this command shows on that computer: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
 
-**In the terminal:** `exit` or Ctrl-D ends it. Ctrl-Alt-C hangs up, also when the other side doesn't answer any more. Shift-PageUp and Shift-PageDown look back at up to 1000 lines that scrolled away. Shift-Insert pastes the clipboard, as in the editor. Programs that ask for it are told where the pasted text begins and ends, so that a shell doesn't run it line by line. When the window changes its size, the other side is told. Tall letters (8 x 16 dots) or small ones (8 x 8) follow the setting of your window. Small letters give more lines.
+**In the terminal:** `exit` or Ctrl-D ends it. If the program there ended with a code other than 0, or by a signal, that is shown. Ctrl-Alt-C hangs up, also when the other side doesn't answer any more. If nothing is heard from the other computer for 15 seconds, CalicOS asks whether it is still there. After a little more than a minute without any answer the connection ends. A command that is only quiet goes on. Shift-PageUp and Shift-PageDown look back at up to 1000 lines that scrolled away. Shift-Insert pastes the clipboard, as in the editor. Programs that ask for it are told where the pasted text begins and ends, so that a shell doesn't run it line by line. When the window changes its size, the other side is told. Tall letters (8 x 16 dots) or small ones (8 x 8) follow the setting of your window. Small letters give more lines.
 
 **If the other computer's key has changed**, CalicOS refuses to connect and shows both keys. If you know why (it was set up again), type `SshForget("address");` and connect again. If you don't know why, don't connect: somebody could be in between.
 
@@ -44,7 +44,7 @@ The first time, CalicOS shows the other computer's key and asks whether it is th
 
 ## Limits
 
-- 16 MB for one file. `SshGet` keeps the whole file in memory before it writes it. `SshPut` writes a second file there first (`NAME.calicos-part`) and replaces the old one only when all of it has arrived.
+- 16 MB for one file. `SshGet` keeps the whole file in memory before it writes it. `SshPut` writes a second file beside the old one (`NAME.calicos-` and six letters, made with `mktemp`). When all of it has arrived, it takes the old one's place in one step and with the same permissions. Until then the old one stays as it was. So there must be room for both, and you must be allowed to make files in that folder. Other names of the same file (hard links) keep the old contents. If the connection goes at the very end, `SshPut` says that it can't know which of the two is there. If the other computer itself stops, the second file may stay behind.
 - `SshRun` stops after 4 MB of answer. It sends no input to the command.
 - 16 colours. Others become the nearest one. Bold letters are shown brighter.
 - Letters that our font doesn't have become a similar one or a filled box. Chinese, Japanese and emoji can't be read.
