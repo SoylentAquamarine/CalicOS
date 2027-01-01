@@ -33,6 +33,13 @@ lost:     the shutdown's own task is ended: the box goes, and a new shutdown can
 textonly: in the text-only start no settings are loaded, and the power button's hardware is left alone.
 finish:   the shutdown's own task is ended after programs were: the computer is switched off all the same.
 refuses:  a second disk can't put down what it was given: the log and the box name it.
+holder:   which disk counts for the shutdown after its holder was ended (the choice alone, flags set by hand).
+second:   a program holds a second disk with an unflushed block and asks for power off: the disk is written out.
+heldonly: the asker holds the start-up disk and nothing else touches it: it is written out and named.
+late:     a disk needs 14 s to empty its cache: the power stays on until it has answered.
+turn:     three slow disks use up the time for all disks: the healthy fourth still gets its try.
+wake:     a disk task that was left behind comes back during the last steps, at ten moments: each restart comes.
+bootfail: the start-up disk says no to its flush: the restart comes, the next start says the stop wasn't clean.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
 settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
 blank:    the screen goes dark after a minute without input and comes back with a key.
