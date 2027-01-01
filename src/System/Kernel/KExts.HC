@@ -21,6 +21,8 @@ extern Bool BlkDevUnlock(CBlkDev *bd,Bool rst=FALSE);
 extern U0 BlkDevsRelease();
 extern Bool BlkRead(CDrv *dv,U8 *buf, I64 blk, I64 cnt);
 extern Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt);
+extern Bool BlkWriteLater(CDrv *dv,U8 *buf,I64 blk,I64 cnt);
+extern U0 DrvFlush(CDrv *dv);
 extern U0 BootReveal();
 extern U8 *Caller(I64 num=1);
 extern U8 *CatPrint(U8 *_dst,U8 *fmt,...);

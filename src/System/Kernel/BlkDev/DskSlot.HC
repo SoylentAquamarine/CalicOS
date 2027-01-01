@@ -88,6 +88,7 @@ Bool SlotDo(I64 action,I64 slot=0,U8 *id=NULL)
   out=r+BLK_SIZE;
   try {
     unlock=BlkDevLock(bd);
+    DrvFlush(dv);	//The record speaks of files that must be there
     which=SlotLoad(dv,b,&serial);
     if (which<0 || which==SR_DAMAGED) ok=FALSE;
     if (action==SR_SUCCESS || action==SR_FAIL) {

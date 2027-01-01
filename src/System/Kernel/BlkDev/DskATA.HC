@@ -597,7 +597,7 @@ U0 ATAPIWriteBlks(CBlkDev *bd,U8 *buf, I64 native_blk, I64 cnt)
   ATAWaitNotBUSY(bd,0);
 }
 
-Bool ATAWBlks(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
+Bool ATAWBlks(CDrv *dv,U8 *buf, I64 blk, I64 cnt,Bool flush=TRUE)
 {
   I64 n,spc;
   CBlkDev *bd=dv->bd;
@@ -624,7 +624,7 @@ Bool ATAWBlks(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
     ATAPISync(bd);
 //    ATAPIStartStop(bd,0,FALSE);
     if (unlock) BlkDevUnlock(bd);
-  } else
+  } else if (flush)
     ATAFlush(bd);
   return TRUE;
 }

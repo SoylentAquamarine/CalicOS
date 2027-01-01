@@ -4,6 +4,7 @@ U0 BlkWriteZero(CDrv *dv,I64 blk,I64 cnt)
   I64 n;
   U8 *z=CAlloc(ZERO_BUF_SIZE<<BLK_SIZE_BITS);
   Bool show_progress;
+  DrvFlush(dv);
   if (cnt>ZERO_BUF_SIZE && dv->bd->type!=BDT_RAM) {
     progress1=0; progress1_max=cnt;
     StrCpy(progress1_desc,"Zeroing");
@@ -14,13 +15,14 @@ U0 BlkWriteZero(CDrv *dv,I64 blk,I64 cnt)
     n=cnt;
     if (n>ZERO_BUF_SIZE)
       n=ZERO_BUF_SIZE;
-    BlkWrite(dv,z,blk,n);
+    BlkWriteLater(dv,z,blk,n);
     blk+=n;
     cnt-=n;
     if (show_progress)
       progress1+=n;
     Yield;  //Prevent locking
   }
+  DrvFlush(dv);
   Free(z);
   if (show_progress) {
     *progress1_desc=0;
@@ -77,11 +79,51 @@ Bool BlkRead(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
   return res;
 }
 
-Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
-{//Write blk cnt from buf to Drv.
+U0 DrvFlush(CDrv *dv)
+{//Everything BlkWriteLater wrote is on the disk itself when this returns. It costs nothing if
+//there was nothing. If the disk fails at it, nobody knows what it kept: don't trust the cache.
+  Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+  CBlkDev *bd;
+  CDrv *d;
+  I64 i;
+  Bool unlock;
+  DrvChk(dv);
+  bd=dv->bd;
+  if (!(bd->flags&BDF_UNFLUSHED)) return;
+  try {
+    unlock=DrvLock(dv);
+    if (bd->flags&BDF_UNFLUSHED) {//Another task may have done it while we waited
+      switch (bd->type) {
+	case BDT_NVME:
+	  cb=bd->RAM_dsk;
+	  if (!(*cb)(NULL,0,0,TRUE)) throw('NvIO');
+	  break;
+	case BDT_ISO_FILE_READ:
+	case BDT_ISO_FILE_WRITE:
+	  DrvFlush(bd->file_dsk->dv);
+	  break;
+	case BDT_ATA:
+	  ATAFlush(bd);
+	  break;
+      }
+      bd->flags&=~BDF_UNFLUSHED;
+    }
+    if (unlock) DrvUnlock(dv);
+  } catch {
+    for (i=0;i<DRVS_NUM;i++) {
+      d=&blkdev.drvs[i];
+      if (d->dv_signature==DRV_SIGNATURE_VAL && d->bd==bd) DskCacheInvalidate2(d);
+    }
+    if (unlock) DrvUnlock(dv);
+  }
+}
+
+Bool BlkWrite2(CDrv *dv,U8 *buf,I64 blk,I64 cnt,Bool later)
+{
   Bool res=TRUE,unlock;
   Bool (*nv_cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
   CBlkDev *bd=dv->bd;
+  I64 wr=TRUE;
   if (DrvReadOnlyFS(dv)) return FALSE;
   if (cnt<=0) return TRUE;
   DrvChk(dv);
@@ -94,13 +136,20 @@ Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
     if (dv->drv_offset && blk<dv->drv_offset ||
 	  blk+cnt>dv->drv_offset+dv->size)
       throw('Drv');
+    if (bd->type==BDT_NVME && !(bd->flags&BDF_LATER) || bd->type==BDT_ATAPI || bd->type==BDT_RAM)
+      later=FALSE;	//This one can't be told to wait
+    if (later) {
+      bd->flags|=BDF_UNFLUSHED;	//Before the write: if it fails, a part may be in the disk's memory
+      wr=2;
+    } else
+      DrvFlush(dv);	//What was written before this is on the disk before it
     if (cnt>0) {
       switch (bd->type) {
 	case BDT_NVME:
           if (!bd->RAM_dsk || blk<0 || cnt>bd->max_blk+1 || blk>bd->max_blk+1-cnt)
             throw('NvRange');
           nv_cb=bd->RAM_dsk;
-          if (!(*nv_cb)(buf,blk,cnt,TRUE))
+          if (!(*nv_cb)(buf,blk,cnt,wr))
             throw('NvIO');
           break;
         case BDT_RAM:
@@ -109,10 +158,11 @@ Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
 	case BDT_ISO_FILE_READ:
 	case BDT_ISO_FILE_WRITE:
 	  if (!FBlkWrite(bd->file_dsk,buf,blk,cnt)) throw('File');
+	  if (!later) DrvFlush(bd->file_dsk->dv);
 	  break;
 	case BDT_ATA:
 	case BDT_ATAPI:
-	  res=ATAWBlks(dv,buf,blk,cnt);
+	  res=ATAWBlks(dv,buf,blk,cnt,!later);
 	  break;
       }
       bd->last_time=tS;
@@ -127,4 +177,16 @@ Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
       DrvUnlock(dv);
   }
   return res;
+}
+
+Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
+{//Write blk cnt from buf to Drv. It is on the disk itself when this returns, after all that was
+//written before it: a power cut can't change that order.
+  return BlkWrite2(dv,buf,blk,cnt,FALSE);
+}
+
+Bool BlkWriteLater(CDrv *dv,U8 *buf,I64 blk,I64 cnt)
+{//Write without waiting for the disk to put it down for good: many times faster. In a power cut each
+//block written since the last DrvFlush or BlkWrite may be the new or the old one, in any mixture.
+  return BlkWrite2(dv,buf,blk,cnt,TRUE);
 }

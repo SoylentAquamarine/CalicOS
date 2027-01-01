@@ -29,7 +29,7 @@ U0 FZeroAllocation(CDrv *dv,I64 c,I64 blocks)
   try {
     while (blocks>0) {
       n=MinI64(blocks,CLUS_RUN_BLKS);
-      c=ClusBlkWrite(dv,zeros,c,n);
+      c=ClusBlkWriteLater(dv,zeros,c,n);
       blocks-=n;
     }
   } catch
@@ -173,12 +173,14 @@ U0 FClose(CFile *f)
   Bool failed=FALSE;
   CFile *drop;
   if (f) {
-    if (f->flags & FF_BUF_DIRTY) {
-      //The last buffered write can fail here. A private allocation is
-      //still safe to discard until directory publication begins.
-      try
-        ClusWrite(f->dv,f->clus_buf,f->clus,1);
-      catch {
+    if (f->flags & FF_WRITE) {
+      //The last buffered write can fail here, and the flush of all the others. A private
+      //allocation is still safe to discard until directory publication begins.
+      try {
+        if (f->flags & FF_BUF_DIRTY)
+          ClusBlkWriteLater(f->dv,f->clus_buf,f->clus,f->dv->spc);
+        DrvFlush(f->dv);
+      } catch {
         if (f) {
           drop=f;
           f=NULL;
@@ -226,7 +228,7 @@ I64 FSetClus(CFile *f,I64 c,I64 blk,Bool read)
 	if (i>dv->spc)
 	  i=dv->spc;
       }
-      ClusBlkWrite(dv,f->clus_buf,f->clus,i);
+      ClusBlkWriteLater(dv,f->clus_buf,f->clus,i);
       f->flags=f->flags & ~FF_BUF_DIRTY;
     }
     f->clus=c;
@@ -330,7 +332,7 @@ Bool FWriteBlocks(CFile *f,U8 *buf,I64 blk,I64 cnt)
   I64 spc=dv->spc,i,j,c=f->de.clus,c1,n;
   if (f->flags & FF_CONTIGUOUS) {
     if (c<=0) return FALSE;	//It never got any room: this would be the drive's first block
-    BlkWrite(dv,buf,Clus2Blk(dv,c)+blk,cnt);
+    BlkWriteLater(dv,buf,Clus2Blk(dv,c)+blk,cnt);
     blk+=cnt;
   } else {
     if (!c) {
@@ -382,8 +384,8 @@ Bool FWriteBlocks(CFile *f,U8 *buf,I64 blk,I64 cnt)
 	c++;
 	n++;
       }
-      if (n>1) {//Neighbours go out as one write: SATA disks flush after each
-	BlkWrite(dv,buf,Clus2Blk(dv,c-n+1),n*spc);
+      if (n>1) {//Neighbours go out as one write
+	BlkWriteLater(dv,buf,Clus2Blk(dv,c-n+1),n*spc);
 	f->clus=c;
 	f->file_clus_num=blk/spc+n-1;
 	MemCpy(f->clus_buf,buf+((n-1)*spc)<<BLK_SIZE_BITS,spc<<BLK_SIZE_BITS);

@@ -2646,6 +2646,8 @@ public class CDirEntry
 #define BDF_INIT_IN_PROGRESS	0x080
 #define BDF_EXT_SIZE		0x100
 #define BDF_EJECTED             0x200
+#define BDF_LATER		0x400	//Its driver takes wr=2: write without a flush
+#define BDF_UNFLUSHED		0x800	//It was written to without a flush, see DrvFlush
 
 #define BDf_REMOVABLE		0
 #define BDf_INITIALIZED		1

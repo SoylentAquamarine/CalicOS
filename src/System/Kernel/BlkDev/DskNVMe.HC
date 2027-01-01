@@ -2,10 +2,17 @@
 //Experimental. Polled, no interrupts,
 //one outstanding command, 16-entry admin and I/O queues, 4 KiB pages,
 //512-byte logical blocks only. All DMA uses nvk_mem; caller buffers are
-//copied through a one-page bounce buffer. The first command error
+//copied through a 64 KiB bounce buffer. The first command error
 //stops all further I/O on the device.
 
 U8 *nvk_reg=NULL,*nvk_mem=NULL;
+
+//nvk_mem: four pages of queues, the data buffer, a page with the addresses of the buffer's pages
+#define NVK_BUF		16384
+#define NVK_SECTS	128	//The data buffer
+#define NVK_LIST	(NVK_BUF+NVK_SECTS*BLK_SIZE)
+#define NVK_MEM		(NVK_LIST+4096)
+I64 nvk_max=8;	//Most blocks in one command: what the drive allows, and fits
 
 //Which disk loaded this kernel? The installer (tools/nvme-install) copies the stick to the NVMe
 //and changes these 16 bytes in the NVMe's Kernel.BIN.C to "CALICOS-DEV-NVME". Then the NVMe is
@@ -89,6 +96,12 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
   sq[1]=ns;
   sq[6]=buf(I64)&0xFFFFFFFF;
   sq[7]=buf(I64)>>32;
+  if (q && buf && c>=8) {//More than one page: the address of the second, or of the list of all but the first
+    v=buf(I64)+4096;
+    if (c>=16) v=(nvk_mem+NVK_LIST)(I64);
+    sq[8]=v&0xFFFFFFFF;
+    sq[9]=v>>32;
+  }
   sq[10]=a;
   sq[11]=b;
   sq[12]=c;
@@ -119,12 +132,12 @@ I64 NVKCmdTry(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
 }
 
 Bool NVKQueues()
-{//(Re)start the controller with empty queues. Keeps the data buffer at nvk_mem+16384.
+{//(Re)start the controller with empty queues. Keeps the data buffer.
   if (NVKRd(0x14)&1) {
     NVKWr(0x14,0);
     if (!NVKWaitRdy(0)) return FALSE;
   }
-  MemSet(nvk_mem,0,16384);
+  MemSet(nvk_mem,0,NVK_BUF);
   nvk_pos[0]=nvk_pos[1]=0;
   nvk_phase[0]=nvk_phase[1]=1;
   nvk_id=0;
@@ -164,15 +177,16 @@ Bool NVKCmd(I64 q,I64 op,I64 ns,U8 *buf,I64 a,I64 b=0,I64 c=0)
 }
 
 public Bool NVKXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
-{//Block transport for BDT_NVME. Called under the BlkDev lock.
-  U8 *b=nvk_mem+16384;
+{//Block transport for BDT_NVME. Called under the BlkDev lock. wr: TRUE write and flush, 2 only
+//write, see BlkWriteLater.
+  U8 *b=nvk_mem+NVK_BUF;
   I64 n,op=2;
   if (wr) op=1;
   if (nvk_failed || !nvk_mem || blk<0 || cnt<0 || blk+cnt>nvk_blks)
     return FALSE;
   while (cnt>0) {
     n=cnt;
-    if (n>8) n=8;
+    if (n>nvk_max) n=nvk_max;
     if (wr) MemCpy(b,buf,n<<BLK_SIZE_BITS);
     if (!NVKCmd(1,op,1,b,blk,blk>>32,n-1))
       return FALSE;
@@ -181,7 +195,7 @@ public Bool NVKXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
-  if (wr && !NVKCmd(1,0,1,NULL,0))
+  if (wr==TRUE && !NVKCmd(1,0,1,NULL,0))
     return FALSE;
   return TRUE;
 }
@@ -204,7 +218,7 @@ U8 nvk_model[41],nvk_serial[21];
 
 Bool NVKStart()
 {
-  I64 bar,cap_lo,cap_hi,cmd;
+  I64 bar,cap_lo,cap_hi,cmd,i,*list;
   U8 *p;
   if (!NVKFind()) return FALSE;
   bar=PCIReadU32(nvk_bus,nvk_dev,nvk_fun,0x10);
@@ -229,16 +243,25 @@ Bool NVKStart()
     return FALSE;
   }
   if (!nvk_mem)
-    nvk_mem=CAllocAligned(24576,4096);
-  MemSet(nvk_mem,0,24576);
+    nvk_mem=CAllocAligned(NVK_MEM,4096);
+  MemSet(nvk_mem,0,NVK_MEM);
+  list=nvk_mem+NVK_LIST;
+  for (i=1;i<NVK_SECTS/8;i++)
+    list[i-1]=nvk_mem+NVK_BUF+i*4096;
+  nvk_max=8;
   nvk_failed=FALSE;
   if (!NVKQueues) return FALSE;
-  p=nvk_mem+16384;
+  p=nvk_mem+NVK_BUF;
   if (!NVKCmd(0,6,0,p,1)) return FALSE;
   MemCpy(nvk_model,p+24,40);
   nvk_model[40]=0;
   MemCpy(nvk_serial,p+4,20);	//To tell two disks of one model apart
   nvk_serial[20]=0;
+  i=p[77];	//Largest transfer: 2 to the power of this, in pages. 0 is no limit
+  if (!i || i>4)
+    nvk_max=NVK_SECTS;
+  else
+    nvk_max=8<<i;
   "NVMe %.40s\n",p+24;
   MemSet(p,0,4096);
   if (!NVKCmd(0,6,1,p,0)) return FALSE;
@@ -318,7 +341,7 @@ I64 NVKMount2()
   MemSet(bd,0,sizeof(CBlkDev));
   bd->first_drv_let=l;
   bd->type=BDT_NVME;
-  bd->flags=BDF_READ_CACHE;
+  bd->flags=BDF_READ_CACHE|BDF_LATER;
   bd->blk_size=BLK_SIZE;
   bd->max_blk=nvk_blks-1;
   bd->RAM_dsk=&NVKXfer;
