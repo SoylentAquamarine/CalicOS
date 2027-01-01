@@ -68,6 +68,9 @@ class CSsh
   U8	line[1024];
   I64	line_len;
   I64	call_t,last_t;		//When they called, and when we last heard something or ran a command
+  U8	*late;			//What was typed while we waited for room to send
+  I64	late_n,late_cap;
+  Bool	late_eof;		//And that nothing more comes
 };
 
 U8 *ssh_log=NULL;		//Last few KB of what happened, for the boot log and SshRep
