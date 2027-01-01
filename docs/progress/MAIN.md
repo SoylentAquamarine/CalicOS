@@ -25,6 +25,12 @@
 
 ## Log
 
+**1 Jan, 01:44. The sign-up tool is repaired after a review; a compiler fault from the program session (known problem 95).**
+- *`tools/vmslot.sh`:* Codex reviewed it because my first version had deadlocked the builds. 14 findings, all true, all repaired. The ones that mattered: a lock that couldn't be had still let the command start; ending the tool left its command running with the place given away; a ticket of a dead job with a reused process number could block every build; `places 0` stopped all runs; the whole-computer sign-up could pass waiting builds and started although a machine was still running
+- *Its test:* `tools/tests/test_vmslot.py`, 12 checks on a sheet of its own, no machine started. Old copies in the jobs' worktrees and the new one were tried on one sheet: never too many runs, never two builds
+- *My slip, caught before it went live:* my draft took the build script's own lock, the fault of last night again
+- *Program session, note 10:* the compiler fault above. *Note 11:* when its branch `claude/commodore-disks` is merged, `ExOldDisk` in Explorer.HC should also take .D64, .D71 and .D81
+
 **1 Jan, 01:33. The end of memory is repaired (known problem 94), with six review findings in the memory mapping.** In main, for build 9.
 - *The repair:* one place at the start of the page table set-up, for BIOS and UEFI starts. Reserved ranges no longer count for the end of memory; never below 4 GB. Device windows above the end work as before (the test's NVMe window is at 512 GB)
 - *Codex's six findings were all true:* a 2 MB page stayed cached when the table for its split couldn't be had (build 8 left 6 such pages, now 0); adjacent usable ranges counted as mixed; zero-length ranges; page tables cleared before checking they fit (a machine with memory at 5 TB never reached the desktop, now it starts with less); the BIOS list that stops at 47 entries now says so; the ring 3 message names its limits

@@ -106,6 +106,13 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 ### Memory and programs
 
+**95. The compiler: `a=b=FALSE;` can leave a wrong value in `a`.** High: it is in the compiler, so any program can meet it.
+- *Found:* 1 January by the program session, in its own code, where the compiler had chosen the registers itself
+- *Proof (build 7, under emulation):* `I64 T() {Bool reg a=TRUE,noreg b=TRUE; a=b=FALSE; return a*10+b;}` gives 579871414681600 and not 0. With both in registers, both in memory, or `a` in memory and `b` in a register it gives 0
+- *Guess, not checked:* `a` is read from `b`'s place with more than one byte
+- *The same pattern in the system:* `top=done=FALSE` in WinMgr.HC and `extend=collision=end=FALSE` in FileSysFAT.HC. Not tested whether they are affected
+- *Doing:* Codex is looking for the cause in the compiler (reading only). Then a test with every combination of types and places, and the repair
+
 **21. A large request for memory takes up to twice as much as it asks for.** Low.
 - *Known since:* 30 December. It is rounded up to the next power of two, as in TempleOS. Programs in ring 3 get it in parts of 16 MB since build 5, so there it matters less
 
