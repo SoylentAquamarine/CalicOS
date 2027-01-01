@@ -14,7 +14,7 @@
 - **`a=(b|=0x100000000)`** with a 16-bit `b` in a register made an instruction that was too short, and the program crashed.
 - **`++b` and `--b`** on a small variable still give what is in the variable afterwards.
 - **Compatibility:** `a=g=x` with a small global `g` gave `a` only what fitted into `g`. For that, write `g=x; a=g;`.
-  Tests: `tools/tests/codegen/assign.py`, 7501 checks; the compiler before fails about 2000 of them.
+  Tests: `tools/tests/codegen/assign.py`, 7349 checks; the compiler before fails about 2000 of them.
 
 ## Calico C 0.13 (31 Dec 2026): programs for ring 3
 
