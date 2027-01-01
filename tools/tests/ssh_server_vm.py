@@ -91,7 +91,12 @@ def main():
         r = ssh('"still\\n";')
         say("still" in r.stdout, "and it still works afterwards", r)
         # both directions at once: the client's SshRun must not have replaced the server's
+        with socket.create_connection(("127.0.0.1", port), timeout=20) as s:  # a stranger's name for their program
+            s.sendall(b"SSH-2.0-$RED$x$FG$ \x1b[31m\r\n")
+            s.recv(100)
+            time.sleep(1)
         r = ssh('SshRep;')
+        say("client SSH-2.0-.RED.x.FG. .[31m" in r.stdout, "commands for the document in the log are only text", r)
         say(r.returncode == 0 and len(r.stdout) > 20, "SshRep", r)
         guest.do('ExeFile("::/System/Network/Ssh/CryptoTest.HC");')
         out = guest.ask('rb=FileRead("C:/Home/Dev/Out.TXT");')

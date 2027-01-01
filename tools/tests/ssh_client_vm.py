@@ -3,7 +3,7 @@
 
 Two servers on this computer's loopback: a real OpenSSH with keys made for this run (build/ssh_client), and
 ssh_bad_server.py, which breaks the rules in many ways. The system's sshd and ~/.ssh are not used.
-The screen is compared with tmux, which reads the same bytes. Parts: key, bad, run, copy, screen, term, end.
+The screen is compared with tmux, which reads the same bytes. Parts: bad, run, copy, left, screen, term, end.
 --inject: put this worktree's SSH files into the copy of the image. --weak: a processor without RDRAND.
 """
 import argparse
@@ -11,6 +11,7 @@ import getpass
 import random
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
@@ -40,6 +41,14 @@ U8 *VtDump(CVt *v)
   *d=0;
   return res;
 }
+I64 TcpUsed()
+{//Places for connections that nobody else can have now
+  I64 i,n=0;
+  for (i=0;i<TCP_NUM;i++)
+    if (tcp_conns[i].state && !(tcp_conns[i].state==TCPS_WAIT && tcp_conns[i].closed)) n++;
+  return n;
+}
+U0 RunBack(U8 *who) {SshRun(who,"x");}
 CVt *VtTest(U8 *file,I64 cols,I64 rows)
 {
   I64 n;
@@ -68,12 +77,13 @@ class Tests:
         t = time.time()
         self.g = Guest(args.image.resolve(), self.folder, args.inject, "qemu64" if args.weak else "host", extra)
         print(f"the guest is ready after {time.time()-t:.0f} s")
-        self.weak = args.weak
+        self.weak, self.fault = args.weak, args.fault
         self.claude = shutil.which("claude") if args.claude else None
         self.me = f"{getpass.getuser()}@10.0.2.2:{self.port}"
         self.them = f"guest@10.0.2.2:{self.bad.port}"
         self.g.ask(DUMP)
         self.rules = self.g.num("fw.rule_num")
+        self.places = self.g.num("TcpUsed")
 
     def say(self, ok, what, more=""):
         self.failed += not ok
@@ -88,7 +98,6 @@ class Tests:
         if not (d / "host").exists():
             subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "test", "-f", d / "host"], check=True)
             (d / "authorized").touch(0o600)
-            import socket
             with socket.create_server(("127.0.0.1", 0)) as s:
                 self.port = s.getsockname()[1]
         (d / "conf").write_text(
@@ -207,6 +216,10 @@ class Tests:
         o = self.run(self.me, "echo reached")
         self.say("CHANGED" in o and "STOP" in o and "reached\n" not in o and "code -1" in o,
                  "a changed host key: refused, and said clearly", o)
+        was, now = (subprocess.run(["ssh-keygen", "-lf", d / f], capture_output=True, text=True).stdout.split()[1]
+                    for f in ("host.old", "host"))
+        self.say(f"Before: {was}" in o and f"Now:    {now}" in o, "both keys are shown the same way", o)
+        self.say(f'SshForget("10.0.2.2:{self.port}")' in o, "and how to forget the right one", o)
         (d / "host").unlink()
         (d / "host.old").rename(d / "host")
         self.sshd_again()
@@ -225,7 +238,7 @@ class Tests:
         o = self.run(self.them, "test")
         self.say("answer to test" in o and "code 5" in o, "the test's own server, when it is good", o + str(b.error))
         self.say(b.last.key_ok, "the client's signature is right")
-        for name, want in bad.FAULTS:
+        for name, want in [f for f in bad.FAULTS if self.fault in f[0]]:
             b.fault = name
             t = time.time()
             o = self.run(self.them, "test", 120)
@@ -309,7 +322,86 @@ class Tests:
         self.say("put 0" in o, "a place where nothing can be written", o)
         o = self.g.do(f'"put %d\\n",SshPut("{self.me}","C:/Home/Nothing.BIN","{d}/n");')
         self.say("put 0" in o and "no file" in o, "no such file here", o)
+        self.press("y")
+        o = self.g.do(f'DirMk("C:/Home/Folder");"get %d\\n",SshGet("{self.me}","{d}/empty","C:/Home/Folder");')
+        self.say("get 0" in o and "can't be written" in o, "a place here where nothing can be written", o)
         self.clean("after copying")
+
+    def part_left(self):
+        """What a connection leaves behind, when it ends at a bad moment"""
+        b, g = self.bad, self.g
+
+        def places(what, seconds):
+            t = time.time()
+            while (n := g.num("TcpUsed")) != self.places and time.time() - t < seconds:
+                time.sleep(.5)
+            self.say(n == self.places, f"{what}: its place for a connection is free after {time.time()-t:.0f} s", n)
+
+        b.fault = "good"
+        self.press("y")
+        self.run(self.them, "test")
+        places("a normal end", 3)
+        b.fault, b.play = "play", lambda p: p.hold()
+        self.press("ctrl-alt-c", after=4)
+        o = self.run(self.them, "test")
+        t = time.time()
+        while b.error is None and time.time() - t < 5:
+            time.sleep(.1)
+        self.say("Stopped" in o and b.error is not None, f"Ctrl-Alt-C: the other computer notices after {time.time()-t:.1f} s", o)
+        self.clean("Ctrl-Alt-C")
+        places("Ctrl-Alt-C", 3)
+        b.fault, b.play = "good", None
+        self.forget()
+        # a computer that doesn't answer the call: its queue is full
+        with socket.create_server(("127.0.0.1", 0), backlog=0) as ear:
+            port = ear.getsockname()[1]
+            full = [socket.socket() for _ in range(4)]
+            for s in full:
+                s.setblocking(False)
+                s.connect_ex(("127.0.0.1", port))
+            self.press("ctrl-alt-c", after=4)
+            o = self.run(f"a@10.0.2.2:{port}", "x")
+            self.say("Stopped" in o, "Ctrl-Alt-C while calling", o)
+            self.clean("Ctrl-Alt-C while calling")
+            places("Ctrl-Alt-C while calling", 10)
+            g.ask(f'CTask *bt=Spawn(&RunBack,"a@10.0.2.2:{port}","RunBack");Sleep(3000);rb=MStrPrint("%d",TcpUsed);Kill(bt);')
+            time.sleep(1)
+            self.clean("a task killed while calling")
+            places("a task killed while calling", 10)
+            for s in full:
+                s.close()
+        # a name server that doesn't answer
+        def question():
+            n = g.num("NetUDPOpen(0x0A000203,53)")
+            g.ask(f"NetUDPClose({n});")
+            return n
+
+        before = question()
+        g.ask("I64 dn1=net.dns1,dn2=net.dns2;net.dns1=net.dns2=0x0A000232;")    # nobody has this address
+        self.press("ctrl-alt-c", after=3)
+        o = self.run("a@slow.invalid", "x")
+        g.ask("net.dns1=dn1;net.dns2=dn2;")
+        time.sleep(11)
+        n = question()
+        self.say("Stopped" in o and n == before, "Ctrl-Alt-C while a name is looked up: the place for questions is free again", (n, o))
+        # the updater's rule must not come between
+        o = g.ask('CSshC *uc=SshcNew("a@b");upd.busy=TRUE;rb=MStrPrint("%d",SshcRuleAdd(uc,"10.0.2.2"));'
+                  'upd.busy=FALSE;SshcEnd(uc);')
+        self.say(o == "0", "no rule while an update has one", o)
+        self.clean("after that")
+        # signs of life, while nobody types
+        self.sshd_again("ClientAliveInterval 3\nClientAliveCountMax 1000")
+        g.order(f'"code %d\\n",Ssh("{self.me}");')
+        self.until("$", 20)
+        time.sleep(45)
+        self.typed("echo still_$((1+1))")
+        s = self.until("still_2", 5)
+        self.say("still_2" in s, "a quiet terminal stays, when the other side asks for signs of life", s[:300])
+        if "still_2" in s:
+            self.typed("exit")
+        o = g.answer(0, 60)
+        self.say("code 0" in o, "and ends well", o)
+        self.sshd_again()
 
     # ---- the screen, compared with tmux
 
@@ -624,7 +716,8 @@ def main():
     p.add_argument("--inject", action="store_true")
     p.add_argument("--weak", action="store_true")
     p.add_argument("--claude", action="store_true", help="also take a picture of Claude Code's first screen")
-    p.add_argument("--only", default="run,bad,copy,screen,term,end")
+    p.add_argument("--fault", default="", help="only the broken answers with this in their name")
+    p.add_argument("--only", default="run,bad,copy,left,screen,term,end")
     args = p.parse_args()
     t = Tests(args)
     began = time.time()

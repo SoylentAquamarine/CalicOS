@@ -208,6 +208,10 @@ class Peer:
             time.sleep(1)
             return
         assert self.recv()[:1] == b"\x05"
+        if f == "messages that mean nothing":
+            while True:
+                self.send(b"\x02" + st(b"nothing"))
+                time.sleep(.01)
         if f == "yes before the question":
             self.send(b"\x34")
         self.send(b"\x06" + st(b"ssh-userauth"))
@@ -364,6 +368,9 @@ class Peer:
         elif f == "output without an end":
             while True:
                 self.data(b"All work and no play makes Jack a dull boy.\n" * 600)
+        elif f == "colours without an end":
+            while True:
+                self.data(b"\x1b[31m" * 5000)
         elif callable(getattr(self, "play", None)):
             self.play(self)
         else:
@@ -441,4 +448,6 @@ FAULTS = [
     ("another host key later", "another host key"),
     ("hangs up with commands", "hung up: .WW,FileWrite"),
     ("output without an end", "without an end"),
+    ("colours without an end", "without an end"),
+    ("messages that mean nothing", "doesn't answer"),
 ]
