@@ -38,7 +38,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools/qemu"), str(ROOT / "tools")]
 from tools.tests import ring3_vm, slot_vm as sv  # noqa: E402
 import smoke_checks as checks  # noqa: E402
-from desktop import is_desktop  # noqa: E402
+from desktop import GREY, TEAL, TOLERANCE, is_desktop  # noqa: E402
 
 WORK = ROOT / "build/disk-error"
 
@@ -344,6 +344,27 @@ def one(image, kind, case, say):
     raw.unlink()
 
 
+def near(pixel, want):
+    return all(abs(a - b) <= TOLERANCE for a, b in zip(pixel, want))
+
+
+def message(im):
+    """Is the message of StartUp/DiskWatch.HC there? Its dark blue title bar, in the middle of a screen of any size."""
+    rows = 0
+    for y in range(im.height * 3 // 4):
+        blue = all(r < 60 and g < 60 and b > 120 for r, g, b in (im.getpixel((im.width // 2 - d, y)) for d in (20, 40, 60)))
+        rows = rows + 1 if blue else 0
+        if rows >= 12:
+            return True
+    return False
+
+
+def behind(im):
+    """The message covers is_desktop's point in the middle. So: the taskbar, and the background at the left edge, below the
+    icons. Without a desktop there is a white terminal in both places."""
+    return near(im.getpixel((im.width // 2, im.height - 10)), GREY) and near(im.getpixel((20, im.height * 5 // 8)), TEAL)
+
+
 def judge(text, picture, name, writable, took, say):
     got = answers(text)
     said = [x[4:170] for x in text.splitlines() if x.startswith("LOG|") and re.search(r"error|fail|couldn|status|sense|answer", x)]
@@ -351,10 +372,8 @@ def judge(text, picture, name, writable, took, say):
     try:
         with Image.open(picture) as im:
             im = im.convert("RGB")
-            # The message of StartUp/DiskWatch.HC lies over some of is_desktop's points
-            red, green, blue = im.getpixel((300, 141))
-            window = red < 60 and green < 60 and blue > 120
-            desk = is_desktop(im) or window and im.getpixel((300, 470)) == (170, 170, 170) and im.getpixel((20, 300)) == (0, 170, 170)
+            window = message(im)
+            desk = is_desktop(im) or window and behind(im)
     except OSError:
         desk = window = False
     say(desk and "DISK|desktop" in text, f"{name}: the desktop comes ({took:.0f} s)" if "DISK|END" in text else
