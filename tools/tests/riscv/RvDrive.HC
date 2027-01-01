@@ -10,9 +10,15 @@ variables, extern, _intern, asm with DU32) goes to the compiler as it is.
 RvJoin and RvCompile follow CmpJoin of Compiler/CMain.HC and A64Compile of the
 ARM64 port. All of this goes away when the parser has its switch.
 
-Limits of the stand-in: a function must begin with its type (no public, static
-or interrupt in front), and a variable that is a pointer to a function can't
-be global. Both are refused, not compiled wrong.
+The compiler's own PrsStmt can't be used outside a function: it goes on from
+one declaration to the next by itself and would hand every function to the
+x86-64 passes. So RvDrvStmt does what PrsStmt and PrsEfiDecl do there, one
+statement at a time.
+
+Limits of the stand-in: outside a function it knows class, union, extern,
+_intern, asm, variables and functions. A function must begin with its type (no
+public, static or interrupt in front), and a variable that is a pointer to a
+function can't be global. Everything else is refused, not compiled wrong.
 
 The compiler's own functions are reached through their addresses in the
 system's table: one extern each, once per start of the computer.*/
@@ -39,6 +45,8 @@ extern Bool PrsStmt(CCmpCtrl *cc,I64 try_cnt=0,
 extern CHashClass *PrsType(CCmpCtrl *cc,CHashClass **_tmpc1,
 	I64 *_mode,CMemberLst *tmpm,U8 **_ident,CHashFun **_fun_ptr,
 	CHashExport **_tmpex,CArrayDim *tmpad,I64 fsp_flags,I64 *_decl_flags=NULL);
+extern U0 PrsGlblVarLst(CCmpCtrl *cc,I64 saved_mode,CHashClass *saved_tmpc,
+	I64 saved_val,I64 fsp_flags);
 extern CIntermediateStruct intermediate_code_table[IC_ICS_NUM];
 
 #include "C:/Temp/RiscVFun.HC"
@@ -108,6 +116,59 @@ U0 RvDrvFun(CCmpCtrl *cc)
   cc->htc.local_var_lst=cc->htc.fun=cc->fun_lex_file=NULL;
 }
 
+Bool RvDrvIsType(CCmpCtrl *cc)
+{
+  CHashClass *c=cc->hash_entry;
+  if (cc->token!=TK_IDENT || !c)
+    return FALSE;
+  return ToBool(c->type&(HTT_CLASS|HTT_INTERNAL_TYPE));
+}
+
+I64 RvDrvStmt(CCmpCtrl *cc)
+{//One statement outside a function. Returns 1 if it was a function.
+  I64 i,type;
+  CHashClass *c;
+  if (cc->token==';') {
+    Lex(cc);
+    return 0;
+  }
+  switch (PrsKeyWord(cc)) {
+    case KW_EXTERN:
+      Lex(cc);
+      if (!RvDrvIsType(cc))
+	LexExcept(cc,"RISC-V test driver: extern needs a type at ");
+      c=cc->hash_entry;
+      Lex(cc);
+      PrsGlblVarLst(cc,PRS0_EXTERN|PRS1_NULL,c,0,0);
+      return 0;
+    case KW__INTERN:
+      Lex(cc);
+      i=LexExpressionI64(cc);
+      if (!RvDrvIsType(cc))
+	LexExcept(cc,"RISC-V test driver: _intern needs a type at ");
+      c=cc->hash_entry;
+      Lex(cc);
+      PrsGlblVarLst(cc,PRS0__INTERN|PRS1_NULL,c,i,0);
+      return 0;
+    case KW_CLASS:
+    case KW_UNION:
+    case KW_ASM:	//These leave the compiler's loop by themselves.
+      if (LexStmt2Bin(cc,&type,CMPF_PRS_SEMICOLON)!=INVALID_PTR)
+	LexExcept(cc,"RISC-V test driver: code outside a function at ");
+      return 0;
+  }
+  if (!RvDrvIsType(cc))
+    LexExcept(cc,"RISC-V test driver: it doesn't know this statement at ");
+  if (RvIsFunDef(cc)) {
+    RvDrvFun(cc);
+    return 1;
+  }
+  c=cc->hash_entry;
+  Lex(cc);
+  PrsGlblVarLst(cc,PRS0_NULL|PRS1_NULL,c,0,0);
+  return 0;
+}
+
 I64 RvDrvFuns(CCmpCtrl *cc)
 {//How many functions with a body the project has
   I64 i,res=0;
@@ -127,8 +188,7 @@ I64 RvDrvFuns(CCmpCtrl *cc)
 CAOT *RvJoin(CCmpCtrl *cc)
 {//CmpJoin of Compiler/CMain.HC for one whole project
   CAOTCtrl *aotc,*old_aot=cc->aotc;
-  I64 i,j,l,type,funs=0;
-  U8 *buf;
+  I64 i,j,l,funs=0;
   CAOTBinBlk *tmpbin;
   Bool okay=TRUE;
   CLexHashTableContext *htc=MAlloc(sizeof(CLexHashTableContext));
@@ -151,16 +211,9 @@ CAOT *RvJoin(CCmpCtrl *cc)
   cc->htc.fun=NULL;
   try {
     Lex(cc);
-    while (cc->token!=TK_EOF) {
-      if (RvIsFunDef(cc)) {
-	RvDrvFun(cc);
-	funs++;
-      } else {
-	buf=LexStmt2Bin(cc,&type,CMPF_PRS_SEMICOLON);
-	if (buf!=INVALID_PTR)
-	  LexExcept(cc,"RISC-V test driver: code outside a function at ");
-      }
-    }
+    COCInit(cc);
+    while (cc->token!=TK_EOF)
+      funs+=RvDrvStmt(cc);
     if (RvDrvFuns(cc)!=funs) {
       PrintErr("RISC-V test driver: %d functions, %d of them for RISC-V\n",
 	    RvDrvFuns(cc),funs);

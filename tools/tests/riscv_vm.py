@@ -121,8 +121,7 @@ def small_machine(image):
 
 
 def generator(got, log, report):
-    """RvFun: the rules with known results, and the language test against x86-64. Returns nothing to add
-    to the failures itself: report() counts."""
+    """RvFun: the rules with known results, and the language test against x86-64. report() counts."""
     why, text, m = small_machine(got("RuleRv.IMG"))
     lines = dict(line.split(" ", 1) for line in text.splitlines() if " " in line)
     wrong, known = [], []
@@ -151,7 +150,6 @@ def generator(got, log, report):
     report("code generator: the language test prints what x86-64 prints",
            bool(b) and a == b, f"{len(b)} lines on x86-64, {len(a)} on RISC-V, {len(differ)} differ" +
            "".join("\n       " + d for d in differ[:15]))
-    return 0
 
 
 def main():
@@ -260,7 +258,7 @@ def main():
         local = m.read(0x802FFFF0 - 16, 8), m.read(0x802FFFF0 - 8, 8)
         report("expression stack: constants and a local wait without a register, 40+2 is stored",
                local == (42, 0) and "RVT stack 300" in log, f"the local holds {local}")
-        failed += generator(got, log, report)
+        generator(got, log, report)
     real = riscv_qemu(work / "RvHello.IMG", work) if hello else None
     if real is None:
         print("--   hello in QEMU for RISC-V: NOT TESTED, qemu-system-riscv64 isn't installed")
