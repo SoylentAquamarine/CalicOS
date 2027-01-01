@@ -33,6 +33,7 @@
 #define SSHC_PING_S	15		//So long without a word: ask whether anybody is there
 #define SSHC_PINGS	4		//Not answered so often: nobody is
 #define SSHC_KEYS	1024		//Typed, but not sent yet
+#define SSHC_KEY_MOST	32		//Bytes that one key can become
 #define SSHC_GONE	-1
 #define SSHC_RULE_OLD	"SSH out, ended"
 
@@ -1660,7 +1661,7 @@ U0 SshcSizeTell(CSshC *s,Bool first)
 }
 
 U0 SshcKeyAdd(CSshC *s,U8 *d,I64 n)
-{//Typed, or an answer of the screen. What finds no room is dropped, whole.
+{//Typed, or an answer of the screen. The caller has looked whether there is room.
   if (s->keys_n+n<=SSHC_KEYS) {
     MemCpy(s->keys+s->keys_n,d,n);
     s->keys_n+=n;
@@ -1709,11 +1710,11 @@ U0 SshcTerm(CSshC *s)
   Bool tall,busy,focus;
   while (!s->done && !s->ch_shut) {
     busy=FALSE;
-    while (ScanKey(&ch,&sc)) {
+    while (s->keys_n+SSHC_KEY_MOST<=SSHC_KEYS-VT_OUT && ScanKey(&ch,&sc)) {	//The rest can wait
       SshcKeyDo(s,ch,sc);
       busy=TRUE;
     }
-    if (v->out_n) {
+    if (v->out_n && s->keys_n+v->out_n<=SSHC_KEYS) {
       SshcKeyAdd(s,v->out,v->out_n);
       v->out_n=0;
     }
