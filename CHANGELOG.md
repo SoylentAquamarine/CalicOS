@@ -28,6 +28,7 @@ Not a version yet. Our two computers run **build 8 of 0.1.4** since 31 December 
 - The name of a file or folder can no longer run a command when it is listed, for instance from someone else's stick. From TempleOS too
 - Ctrl-Alt-C and Ctrl-Alt-X at a bad moment no longer freeze the system or lose disk space
 - Safe mode (3 in the start-up menu) starts from any SATA, NVMe or USB disk, and uses one processor as it says. In QEMU
+- A disk that could not write something down is no longer believed when it says yes the second time: you hear of it. The desktop goes on while a slow disk works. In QEMU
 - A USB stick that is pulled out is gone at once, behind hubs too, and nothing meant for it goes to the next stick. In QEMU and VirtualBox
 - The compiler: a line such as `a=b=0` could give `a` a wrong value, and `a=(b+=1)` could change the memory behind `b`. Both came from TempleOS. 7349 small tests watch over it now
 - The compiler: `if (b<256)` with a one-byte `b` was answered wrongly. From TempleOS too

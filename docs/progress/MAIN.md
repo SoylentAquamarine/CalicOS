@@ -12,7 +12,7 @@
 
 **Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +25,11 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 14:39. In main: the second round of disk flushes (known problem 106). Build 9 is being tested.**
+- *Flushes:* a disk that fails to write something down is no longer asked until it says yes. While a slow disk works, other programs wait 0.25 s at most, 3.66 s before
+- *Build 9* is 5cb868e: main with these flushes and the network's eight repairs. The network's last tests are still running; if one fails, it comes out again. About thirty tests run on exactly this build, six at a time
+- *The new disk* helps most there: hardly any test waits for it, so there are six places for tests now, not five
 
 **1 Jan, 14:28. In main: USB sticks that are pulled out or swapped (known problem 104). Build 9 can start.**
 - *What it does:* on all four kinds of USB port and behind hubs, a stick's letters are gone about a second after it is pulled out, and are back two seconds after it is plugged in. A file that is open on the old stick is never written to a new one, and Files checks before each change that it is still the same disk
