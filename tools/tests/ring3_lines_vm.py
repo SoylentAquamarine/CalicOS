@@ -95,6 +95,11 @@ def main():
         say(not ran(), "nor in one that is begun before and goes on there")
         g.do('#include "::/Home/Hc"\nWho("+p",,"Zzz");')
         say(not ran(), "nor in a comment that the help shows")
+        g.do('class CZz {U8 *a,b[64];};CZz zz;zz.a="$$FG,R0Mark()$$ 5";MemSet(zz.b,\'x\',60);zz.b[60]=0;')
+        out = g.do('ClassRep(&zz,"CZz");')
+        (folder / "classrep.txt").write_text(out)
+        say(not ran() and "$$FG,R0Mark()$$ 5" in out, "nor in a text that ClassRep shows: it is shown as it is")
+        say("x" * 40 in out and "x" * 41 not in out, "ClassRep shows 40 letters")
         g.do('"$$FG,R0Mark()$$here\\n";')
         say(ran(), "afterwards the system's own prints are as before")
 

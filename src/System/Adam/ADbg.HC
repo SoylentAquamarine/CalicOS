@@ -3,6 +3,7 @@ Bool ClassRep2(CDoc *doc,U8 *_d,U8 *class_name=lastclass,
 	I64 depth,I64 max_depth,Bool dynamic,I64 types=HTT_CLASS,I64 offset=0)
 {//See $LK,"::/Programs/Examples/LastClass.HC"$.
   I64 i,j,stars,*ptr;
+  U8 st40[48];
   CMemberLst *ml;
   CDocEntry *doc_e;
   Bool unlock;
@@ -39,7 +40,7 @@ Bool ClassRep2(CDoc *doc,U8 *_d,U8 *class_name=lastclass,
 	    doc_e->data=ptr;
 	    DocDataFmt(doc,doc_e);
 	  } else
-	    DocPrint(doc,"%40t$$Q\n",ptr);	//It may be a program's text
+	    DocPrint(doc,"%Q\n",StrPrint(st40,"%40ts",ptr));	//Cut first. It may be a program's text
 	}
       } else if (!stars) {
 	j=MinI64(ml->dim.total_cnt,32);
@@ -56,7 +57,7 @@ Bool ClassRep2(CDoc *doc,U8 *_d,U8 *class_name=lastclass,
 	      doc_e->data=ptr;
 	      DocDataFmt(doc,doc_e);
 	    } else
-	      DocPrint(doc,"%40t$$Q\n",ptr);	//It may be a program's text
+	      DocPrint(doc,"%Q\n",StrPrint(st40,"%40ts",ptr));	//Cut first. It may be a program's text
 	  }
 	}
 	for (i=0;i<j;i++) {
