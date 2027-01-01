@@ -90,26 +90,30 @@ U8 *DevKeepName()
   return MStrPrint(DEV_KEEP "/%08X.TXT",HashStr(wt[i].file)&0xFFFFFFFF);
 }
 
-public U0 DevKeepNow()
+public Bool DevKeepNow()
 {//Runs in the tab's own task, sent by DevKeeper. What it prints would land in the text: silent.
+//FALSE: there is unsaved text and it couldn't be written. The shutdown asks (Adam/ShutDown.HC).
   CDoc *doc=DocPut;
   U8 *name,*buf;
   I64 size;
-  Bool old=Silent;
+  Bool old=Silent,ok=TRUE;
   try {
     if (doc && doc->desc=='Edit' && (name=DevKeepName)) {
       if (DocUnsaved(doc)) {
 	if (!FileFind(DEV_KEEP,,FUF_JUST_DIRS)) DirMk(DEV_KEEP);
 	buf=DocSave(doc,&size);
-	FileWrite(name,buf,size);
+	if (!FileWrite(name,buf,size) && size) ok=FALSE;
 	Free(buf);
       } else if (FileFind(name))
 	Del(name,,,FALSE);
       Free(name);
     }
-  } catch
+  } catch {
     Fs->catch_except=TRUE;		//A full disk, for example: try again in a minute
+    ok=FALSE;
+  }
   Silent(old);
+  return ok;
 }
 
 U0 DevKeeper(I64)

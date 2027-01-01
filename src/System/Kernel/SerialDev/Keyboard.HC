@@ -251,7 +251,7 @@ U0 KbdBuildSC(U8 raw_byte,Bool in_irq,U8 *_last_raw_byte,I64 *_last_sc)
       case SC_SHIFT:	sc_flags&=~SCF_SHIFT;	break;
       case SC_CTRL:	sc_flags&=~SCF_CTRL;	break;
       case SC_ALT:	sc_flags&=~SCF_ALT;	break;
-      case SC_DELETE:	sc_flags&=~SCF_DELETE;	break;
+      case SC_DELETE:	sc_flags&=~SCF_DELETE;	CtrlAltDelUp(in_irq);	break;
       case SC_INS:	sc_flags&=~SCF_INS;	break;
       case SC_CAPS:	sc_flags^=SCF_CAPS;	set_LEDs=TRUE;	break;
       case SC_NUM:	sc_flags^=SCF_NUM;	set_LEDs=TRUE;	break;
@@ -281,7 +281,7 @@ U0 KbdBuildSC(U8 raw_byte,Bool in_irq,U8 *_last_raw_byte,I64 *_last_sc)
   if (sc_flags & SCF_CTRL && sc_flags & SCF_ALT) {
     if (!(sc&SCF_KEY_UP)) {
       if (sc&255==SC_DELETE && !(sc_flags & SCF_SHIFT))
-	CtrlAltDel(sc);
+	CtrlAltDel(sc,in_irq);
       else {
 	if (sc&255==SC_ESC)
 	  ch='t';

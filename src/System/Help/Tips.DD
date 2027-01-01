@@ -1,6 +1,6 @@
 $WW,1$$FG,5$$TX+CX,"Tips"$$FG$
 
-* Start > Shut Down turns the computer off or restarts it.  $FG,2$<CTRL-ALT-DEL>$FG$ restarts at once.  Don't do it during disk writes.  Before you pull out a USB stick, click its icon beside the clock and choose Eject.
+* Start > Shut Down turns the computer off or restarts it, and so does a short press of the power button.  A box counts down first: Esc cancels, Enter goes on at once.  Programs are asked to close and the disks are written out before the power goes.  $FG,2$<CTRL-ALT-DEL>$FG$ restarts the same way.  Pressed twice it restarts at once and saves nothing: only when the computer hangs.  Before you pull out a USB stick, click its icon beside the clock and choose Eject.
 
 * Use $LK,"Seed",A="MN:Seed"$() and the cmd line to switch $LK,"Rand",A="MN:Rand"$() to non-timer mode and replay games you like.
 

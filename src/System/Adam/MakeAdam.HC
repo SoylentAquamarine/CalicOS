@@ -30,4 +30,6 @@ LBts(&sys_run_level,RLf_DOC);
 #include "AMouse"
 #include "Host"
 #include "::/System/Sql/Sql"	//only the names; SQLite loads when first used
+#include "Power"
+#include "ShutDown"	//The one way to switch off or restart: docs/SHUTDOWN.md
 Cd("..");;
