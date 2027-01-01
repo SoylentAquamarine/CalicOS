@@ -52,8 +52,7 @@ REPORT_ONLY = {
 TEMPLEOS_OK = {
     'AboutCalicOS.DD': 'says what CalicOS is based on, with the author and his website',
     'ChgLog.DD': "Terry's change log: names TempleOS versions",
-    'Credits.DD': "Terry's own credits",
-    'Demands.DD': "Terry's own essay about TempleOS",
+    'Credits.DD': 'credits TempleOS and its author',
     'FAQ.DD': "Terry's answers about TempleOS and how he wrote it",
     'Guide.DD': 'says what CalicOS is based on',
     'HelpIndex.DD': "names Terry's change log",
@@ -66,15 +65,14 @@ TEMPLEOS_OK = {
 # HolyC is called Calico C (docs/TERMS_AUDIT.md). REBRAND.md: historical texts keep the word.
 HOLYC_OK = {
     'ChgLog.DD': "Terry's change log",
-    'Charter.DD': "Terry's own essay",
     'HolyC.DD': 'the language guide says what Calico C is based on',
     'Welcome.DD': 'says what Calico C is based on',
 }
 
-# Pages that Terry Davis wrote about his own plans and opinions. They stay as he wrote them, behind a
-# note that says so, and what they say about hardware or keys is not checked against CalicOS.
-ESSAYS = {'Charter.DD', 'Demands.DD', 'StdCalicOSPC.DD', 'WhyNotMore.DD', 'Strategy.DD',
-          'Reliability.DD', 'CutCorners.DD', 'BlkChain.DD', 'NewASCII.DD', 'Credits.DD'}
+# Pages that Terry Davis wrote about his own plans and opinions. None is left: nine were removed on
+# 31 December 2026 and Credits.DD was rewritten. A page named here must carry the note, and what it
+# says about hardware or keys is not checked against CalicOS.
+ESSAYS = set()
 ESSAY_NOTE = 'Terry A. Davis wrote this page for TempleOS'
 
 # (pattern, what it is called now, pages where it may stay)
@@ -595,6 +593,7 @@ def check(names=()):
         check_text(src, page, plain, own, wrong)
         out[page] = sorted(set(found))
     code = '\n'.join(text_of(p) for p in sources('System', 'Programs', 'Games'))
+    code += '\n' + text_of(SRC / 'Once.HC')     # The first terminal shows Customize.DD
     for page in out:
         stem = page[:-3]
         if page not in linked and not re.search(r'(Help/%s\b|#help_file "[^"]*\b%s")' % (stem, stem), code):

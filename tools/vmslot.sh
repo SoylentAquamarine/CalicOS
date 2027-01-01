@@ -28,7 +28,14 @@ trap 'rm -f "$D/sheet/$$"' EXIT
 sign waiting "$cmd: $*"
 go() { sign "$1" "$cmd: ${*:3}"; timeout -k 20 "${VM_LIMIT:-${SLOT_LIMIT:-$2}}" "${@:3}" 7>&- 8>&- 9>&-; r=$?
        [ $r = 124 ] && echo "vmslot.sh: ended after its time limit" >&2; exit $r; }
-if [ $cmd = build ]; then exec 7>"$D/build.lock"; flock 7; go building 1800 "$@"; fi
+if [ $cmd = build ]; then          # in the order of signing up: a numbered ticket, the oldest living one goes
+  mkdir -p "$D/row"; t="$D/row/$(date +%s%N).$$"; : > "$t"; trap 'rm -f "$D/sheet/$$" "$t"' EXIT
+  while true; do
+    first=; for f in $(ls "$D/row"); do if kill -0 "${f##*.}" 2>/dev/null; then first=$f; break; else rm -f "$D/row/$f"; fi; done
+    [ "$D/row/$first" = "$t" ] && break; sleep 2
+  done
+  exec 7>"$D/build.lock"; flock 7; go building 1800 "$@"
+fi
 if [ $cmd = all ]; then
   exec 7>"$D/build.lock"; flock 7; exec 8>"$D/queue"; flock 8
   for n in $(seq 1 8); do eval "exec $((10+n))>\"$D/$n\""; flock $((10+n)); done

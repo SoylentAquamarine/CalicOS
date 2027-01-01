@@ -1274,7 +1274,7 @@ U0 DoPhoneNumWords()
 {
   CTask *task=User;
   XTalkWait(task,"#include \"::/Programs/Examples/PhoneNumWords\";\n");
-  XTalkWait(task,"702-254-4223\n\n");
+  XTalkWait(task,"555-0100\n\n");
   Sleep(750);
   DeathWait(&task,TRUE);
 }
