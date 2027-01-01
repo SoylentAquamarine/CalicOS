@@ -29,14 +29,27 @@ Bool R3PartsWanted(U8 *src)
 #define R3_TMP_DIR	"~/Ring3/Tmp"	//Only what compiling makes is in here, so nothing of the person's can be deleted
 #define R3_TMP_NAME	"~/Ring3/Tmp/%X"	//The task's address
 
+I64 R3TmpTask(U8 *name)
+{//The task that made this file: its address, then _L or _P or neither, then .PRJ or .BIN. 0: it isn't one of these
+  U8 *st=name;
+  I64 res;
+  while ('0'<=*st<='9' || 'A'<=*st<='F') st++;
+  if (st==name || st-name>16) return 0;
+  res=Str2I64(name,16);
+  if (!StrNCmp(st,"_L",2) || !StrNCmp(st,"_P",2)) st+=2;
+  if (StrCmp(st,".PRJ") && StrCmp(st,".PRJ.Z") && StrCmp(st,".BIN") && StrCmp(st,".BIN.Z")) return 0;
+  return res;
+}
+
 U0 R3TmpClean()
 {//What was left when a task was ended while it compiled. Before compiling: the folder is there then
   CDirEntry *list,*d;
+  I64 n;
   R3DirMk("~/Ring3");
   R3DirMk(R3_TMP_DIR);
   list=FilesFind(R3_TMP_DIR "/*");
   for (d=list;d;d=d->next)
-    if (!(d->attr&RS_ATTR_DIR) && !TaskValidate(Str2I64(d->name,16))) Del(d->full_name,FALSE,FALSE,FALSE);
+    if (!(d->attr&RS_ATTR_DIR) && (n=R3TmpTask(d->name)) && !TaskValidate(n)) R3DelSafe(d->full_name);
   DirTreeDel(list);
 }
 

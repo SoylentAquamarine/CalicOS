@@ -59,8 +59,12 @@ U0 R3SongsClean()
 {//What was left when the computer was switched off, or a program ended with its song
   CDirEntry *list=FilesFind(R3_SONG_DIR "/*"),*d;
   U8 *end;
+  I64 n;
   for (d=list;d;d=d->next)
-    if (!(d->attr&RS_ATTR_DIR) && (StrNCmp(d->name,"S_",2) || !TaskValidate(Str2I64(d->name+2,16,&end)))) Del(d->full_name,FALSE,FALSE,FALSE);
+    if (!(d->attr&RS_ATTR_DIR) && !StrNCmp(d->name,"S_",2)) {
+      n=Str2I64(d->name+2,16,&end);
+      if (end>d->name+2 && !StrCmp(end,".HC") && !TaskValidate(n)) R3DelSafe(d->full_name);
+    }
   DirTreeDel(list);
 }
 
