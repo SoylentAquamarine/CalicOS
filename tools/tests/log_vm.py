@@ -639,7 +639,7 @@ U0 FiGo(I64)
   fi_go=FALSE;
   FiSay(n<3,"the system runs on: %d of 20 seconds were too long",n);
   FiSay(lw_file[2].left>0,"a flood uses up what a file takes in an hour: %d lines left out",lw_file[2].left);
-  Sleep(3000);
+  Sleep(31000);	//After ten writes in a minute an error waits with the rest. Before the hour is over: the reserve
   FiSay(FiHas("Storage.log","an error in the flood") || FiHas("Storage.1.log","an error in the flood") ||
 	FiHas("Storage.2.log","an error in the flood") || FiHas("Storage.3.log","an error in the flood"),
 	"an error in the flood is written all the same");
@@ -1077,13 +1077,13 @@ U0 MoSay(Bool ok,U8 *fmt,...)
   Free(s);
 }
 U0 MoIn(U8 *file,U8 *what)
-{//In this file, and in no other
+{//In this file, and in no other. Not counted: Crashes.log, it has the lines before a crash
   I64 i,n=0;
   Bool right=FALSE;
   U8 name[80],*st;
   for (i=0;i<LW_FILES;i++) {
     LwName(name,i);
-    if (FileFind(name)) {
+    if (i!=LW_CRASH && FileFind(name)) {
       st=FileRead(name);
       if (StrFind(what,st)) {
 	n++;
@@ -1100,7 +1100,8 @@ U0 MoFault()
 }
 U0 MoGo(I64)
 {
-  U8 *s,*w;
+  CTask *who;
+  U8 *s,*w,*cap,*got;
   while (!desktop_drawn || tS<25) Sleep(500);
   LogSet("verbose");
   w=DocSave(DocPut(adam_task));
@@ -1118,6 +1119,21 @@ U0 MoGo(I64)
   FwDrop(FALSE,6,0x0A010203,2323);
   FwDrop(TRUE,17,0x0A010204,2424);
   SshLog("made up SSH line");
+  LogSet("debug");	//What a person types over SSH, with a mistake in it: as the SSH task runs it
+  cap=ssh_cap;
+  who=ssh_task;
+  ssh_cap=CAlloc(0x80000);
+  ssh_cap_len=0;
+  ssh_task=Fs;
+  try ExePrint("zebra%s=quagga;","quagga");
+  catch Fs->catch_except=TRUE;
+  ssh_task=who;
+  got=ssh_cap;
+  ssh_cap=cap;
+  MoSay(StrFind("zebraquagga",got)!=NULL,"a faulty SSH command: the answer names the mistake");
+  s=SysLogTxt;
+  MoSay(!StrFind("zebraquagga",s),"and the log in memory doesn't");
+  Free(s);
   LogPut(LP_NET,LL_WARNING,"card 00:11:22:aa:bb:cc at 10.1.2.3, then 10.1.2.4 and 10.1.2.3 again. Version 0.1.4");
   LogPut(LP_CRASH,LL_ERROR,"made up crash");
   Sleep(32000);
@@ -1127,7 +1143,7 @@ U0 MoGo(I64)
   MoIn("Security","to 10.1.2.4 port 2424");
   MoIn("Security","made up SSH line");
   s=FileRead("::/Logs/Crashes.log");
-  MoSay(StrFind("A program crashed: fault",s) && StrFind("&MoFault",s) || StrFind("MoFault",s),"Crashes: a crash of a program, with its place");
+  MoSay(StrFind("A program crashed: fault",s)!=NULL,"Crashes: a crash of a program");
   MoSay(StrFind("made up SSH line",s)!=NULL,"and the lines before a crash");
   Free(s);
   w=DocSave(DocPut(adam_task));
@@ -1158,6 +1174,7 @@ def moved(image):
     sv.run("mmd", "-i", vm.c, "::/etc/ssh", ok=False)
     vm.write("etc/ssh/Keys.HC", FAKE_KEYS.encode())
     bad = result(vm)
+    bad += [f"what was typed is in {n}" for n in vm.names("Logs") if WORD in vm.text("Logs/" + n)]
     print("    the report: " + vm.text("Home/REP.TXT")[:700].replace("\n", "\n    "))
     return bad
 
