@@ -422,10 +422,16 @@ X2(0);'''
 
 
 def part_newer(a):
+    """Without the old timer, and then without the HPET too: the ticks come from the processor's own timer."""
+    for machine in ("q35,pit=off", "q35,pit=off,hpet=off"):
+        newer(machine)
+
+
+def newer(machine):
     was, first, port = linux_state(), order(), free_port()
     once(BIG)
-    with Vm(port, machine="q35,pit=off") as vm:
-        say(up(vm, port, 300), "it starts without the old timer", vm.text()[-500:])
+    with Vm(port, machine=machine) as vm:
+        say(up(vm, port, 300), f"it starts with {machine}", vm.text()[-500:])
         got = ssh(port, 'I64 j=cnts.jiffies,t=SysTimerRead;F64 b=tS;Sleep(3000);"T %d ms, %5.2f s, %d of the old\\n",cnts.jiffies-j,tS-b,SysTimerRead-t;')
         m = re.search(r"T (\d+) ms, +([\d.]+) s, (\d+) of", got)
         say(m and 2990 <= int(m[1]) <= 3100 and 2.9 < float(m[2]) < 3.2 and 3.4e6 < int(m[3]) < 3.9e6, "its clocks are right", got)

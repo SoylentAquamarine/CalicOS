@@ -105,17 +105,58 @@ Bool PitRuns()
   return FALSE;
 }
 
-Bool TimerFromHpet()
-{//The HPET takes the old timer's place, on the same interrupt line: it was made to be able to do that.
-  U8 *h=dev.uncached_alias+HPET_GCAP_ID;
-  I64 *conf=h+0x10,*t0=h+0x100,*cmp=h+0x108,n;
-  if (!cnts.HPET_freq || !(*h(I64 *)&0x8000) || !(*t0&0x10)) return FALSE;	//Can it, and again and again?
-  n=cnts.HPET_freq*SYS_TIMER0_PERIOD/SYS_TIMER_FREQ;
-  *conf=*conf&~3;
-  *t0=*t0&~0x4102|0x4C;	//Edge, on, again and again. 0x40: the next write but one is the period
-  *cmp=*(h+0xF0)(I64 *)+n;
-  *cmp=n;
-  *conf=*conf|3;
+I64 TscHz()
+{//How often the time stamp counter counts in a second. By the HPET, by what the processor says of itself, or by
+//a second of the clock chip. 0: nobody knows. Interrupts are off.
+  CRAXRBCRCXRDX r;
+  I64 i,s,t,a,b,c;
+  if (cnts.HPET_freq) {
+    i=HPET;
+    t=GetTSC;
+    while (HPET-i<cnts.HPET_freq/50);
+    s=HPET-i;
+    t=GetTSC-t;
+    return (t*cnts.HPET_freq)/s;
+  }
+  CPUId(0,&r);
+  if (r.rax&0xFFFFFFFF>=0x15) {
+    CPUId(0x15,&r);
+    a=r.rax&0xFFFFFFFF;
+    b=r.rbx&0xFFFFFFFF;
+    c=r.rcx&0xFFFFFFFF;
+    if (a && b && c) return (c*b)/a;
+  }
+  OutU8(0x70,0);	//Seconds
+  t=0;
+  for (i=0;i<2;i++) {
+    s=InU8(0x71);
+    for (c=0;c<10000000 && InU8(0x71)==s;c++);
+    if (c==10000000) return 0;
+    if (i) return GetTSC-t;
+    t=GetTSC;
+  }
+  return 0;
+}
+
+Bool TimerFromApic()
+{//The first processor's own timer takes the old one's place, with the same interrupt number.
+  U8 *l=dev.uncached_alias+LAPIC_BASE;
+  I64 hz=TscHz,t,n;
+  if (hz<10000000 || !(*(l+0xF0)(U32 *)&LAPICF_APIC_ENABLED) || *(l+0x30)(U32 *)==0xFFFFFFFF) return FALSE;
+  *(l+0x320)(U32 *)=0x10000|I_TIMER;	//Off
+  *(l+0x3E0)(U32 *)=3;			//Divided by 16
+  *(l+0x380)(U32 *)=0xFFFFFFFF;
+  t=GetTSC;
+  while (GetTSC-t<hz/50);
+  n=0xFFFFFFFF-*(l+0x390)(U32 *);
+  t=GetTSC-t;
+  n=(n*hz)/t;				//Its counts in a second
+  n=(n*(SYS_TIMER0_PERIOD+1))/SYS_TIMER_FREQ;
+  if (n<100) return FALSE;
+  timer_tsc_0=GetTSC;
+  timer_tsc_hz=hz;
+  *(l+0x320)(U32 *)=0x20000|I_TIMER;	//Again and again
+  *(l+0x380)(U32 *)=n;
   return TRUE;
 }
 
@@ -152,10 +193,14 @@ U0 TimersInit()
     cnts.HPET_kHz_freq=0;
     cnts.HPET_initial=0;
   }
+  if (cnts.HPET_freq) {//Does it count?
+    _q=dev.uncached_alias+HPET_MAIN_CNT;
+    for (i=0;i<10000 && *_q==cnts.HPET_initial;i++);
+    if (i==10000) cnts.HPET_freq=cnts.HPET_kHz_freq=cnts.HPET_initial=0;
+  }
   if (!PitRuns) {
-    timer_hpet=TimerFromHpet;
-    if (timer_hpet) "The old timer doesn't run: the HPET does its work\n";
-    else "The old timer doesn't run, and there is no HPET that can do its work\n";
+    if (TimerFromApic) "The old timer doesn't run. Ticks from the processor's own, %d MHz\n",timer_tsc_hz/1000000;
+    else "!!! The old timer doesn't run, and the processor's own can't be used\n";
   }
 }
 
