@@ -65,7 +65,7 @@ U0 NdCheck(U32 *b)
   I64 x,y,i,bad=0,n=0;
   F64 t0;
   U32 *scr=efi_fb_base;
-  if (efi_w*efi_h>2000000) {
+  if (efi_w*efi_h>2400000) {
     "Not compared: too many dots to read back\\n";
     return;
   }
