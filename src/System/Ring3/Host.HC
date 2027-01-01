@@ -162,7 +162,7 @@ U8 *R3Copy(CR3Proc *p,I64 user,I64 max)
   U8 *st=MAlloc(max+1);
   I64 i=0;
   R3Arm(p);
-  while (i<max && R3UserOk(p,user+i,1)) {
+  while (i<=max && R3UserOk(p,user+i,1)) {
     if (!(st[i]=*(user+i)(U8 *))) return st;
     i++;
   }
@@ -303,7 +303,7 @@ I64 R3Nums(CR3Proc *p,I64 user,Bool put)
   I64 res=R3_EFAULT;
   if (!w->nums) return R3_EFAULT;
   if (put) {
-    if (!(st=R3Copy(p,user,R3_NUMS_MAX))) return R3_EFAULT;
+    if (!(st=R3Copy(p,user,R3_NUMS_MAX-1))) return R3_EFAULT;
     for (s=st;*s;s++)
       if (!('A'<=*s<='Z') && !('a'<=*s<='z') && !('0'<=*s<='9') && *s!='_' && *s!='-' && *s!='=' && *s!='\n') break;
     if (!*s) {
