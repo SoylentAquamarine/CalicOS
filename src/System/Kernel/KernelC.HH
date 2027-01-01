@@ -474,6 +474,7 @@ public extern U8 disk_why[80];
 public extern Bool DiskOffline(U8 l,Bool eject=FALSE);
 public extern Bool UsbMaker(I64 vendor);
 public extern U0 UsbNames();
+public extern I64 usb_watch;	//Which USB ports are watched, see DskUsb.HC
 public extern Bool DrvRoom(U8 drv_let,I64 blks);
 public extern Bool DrvEnable(U8 drv_let,Bool val);
 
@@ -489,6 +490,7 @@ public extern I64 log_stop,log_stop_end,log_crash_num,log_urgent,log_start,log_c
 public extern CDate log_clock;
 public extern CLogCrash *log_crash_old;
 public extern I64 LogFmt(U8 *dst,I64 size,U8 *fmt,I64 argc,I64 *argv);
+public extern Bool (*fp_log_aside)(I64 part,I64 level,I64 us,U8 *text,I64 len);
 public extern I64 log_level,log_num,log_calls,log_folded,log_left,log_busy,log_own;
 public extern U8 log_part_level[LP_NUM];
 public extern U8 *log_part_names,*log_level_names;

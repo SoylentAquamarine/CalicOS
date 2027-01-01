@@ -257,13 +257,24 @@ CTask *Spawn(U0 (*fp_start_addr)(U8 *data),U8 *data=NULL,U8 *task_name=NULL,
   if (!parent) parent=Gs->seth_task;
   task->parent_task=parent;
   task->gs=parent->gs;
-  if (sys_code_bp)
-    task->code_heap=HeapCtrlInit(,task,sys_code_bp);
-  if (sys_data_bp)
-    task->data_heap=HeapCtrlInit(,task,sys_data_bp);
-  else
-    task->data_heap=task->code_heap;
-  TaskInit(task,stk_size);
+  try {
+    if (sys_code_bp)
+      task->code_heap=HeapCtrlInit(,task,sys_code_bp);
+    if (sys_data_bp)
+      task->data_heap=HeapCtrlInit(,task,sys_data_bp);
+    else
+      task->data_heap=task->code_heap;
+    TaskInit(task,stk_size);
+  } catch {//No room for all of it: give back what there is. The exception goes on to the caller
+    if (task) {
+      task->task_signature(I64)=0;
+      if (task->data_heap!=task->code_heap)
+	HeapCtrlDel(task->data_heap);
+      HeapCtrlDel(task->code_heap);
+      Free(task);
+      task=NULL;	//Once: an exception in here runs it again
+    }
+  }
   task->rip=fp_start_addr;
   task->rsp(U8 *)-=8;
   *task->rsp=data;
@@ -460,9 +471,24 @@ U0 TaskDel(CTask *task)
 Bool (*fs_shut)()=NULL;
 I64 fs_writes=0,fs_cut=0;
 
+I64 usb_lock=0,usb_lock_n=0,usb_lock_kill=0;	//kill: its task is to be ended. When that can't wait any longer, in jiffies
+CTask *usb_lock_task=NULL; //UsbLock nests: the hot-plug task holds it while a disk it mounts reads
+
 I64 TaskEnd()
 {//Called with irq's off.
   CTask *task=Fs,*tmpt,*tmpt1;
+  if (task==usb_lock_task) {
+//In the middle of a USB transfer. Ended now, it would leave the lock and half a transfer behind, and no USB
+//disk would work until the next start. It goes on until UsbUnlock. Every wait in there has an end.
+    if (!usb_lock_kill) usb_lock_kill=cnts.jiffies+40*JIFFY_FREQ;
+    if (cnts.jiffies<usb_lock_kill) {
+      LBtr(&task->task_flags,TASKf_KILL_TASK);
+      return task->next_task;
+    }
+    usb_lock_n=usb_lock_kill=0;
+    usb_lock_task=NULL;
+    LBtr(&usb_lock,0);
+  }
   if (task==sys_task_being_scrn_updated) {
     LBts(&task->task_flags,TASKf_KILL_TASK);
     return task->next_task;
@@ -532,6 +558,10 @@ I64 TaskEnd()
   tmpt1=task->last_input_filter_task;
   tmpt1->next_input_filter_task=tmpt;
   tmpt ->last_input_filter_task=tmpt1;
+  //An input filter that was ended, or called Exit, didn't get to the last lines of InputFilterTask. Without
+  //this the task before it sent each message on to itself, for ever, with interrupts off (TaskMsg).
+  if (Bt(&task->task_flags,TASKf_INPUT_FILTER_TASK) && !Bt(&task->task_flags,TASKf_FILTER_INPUT))
+    LBtr(&tmpt1->task_flags,TASKf_FILTER_INPUT);
 
   tmpt =task->next_sibling_task;
   tmpt1=task->last_sibling_task;
@@ -556,18 +586,24 @@ I64 TaskEnd()
 U0 TaskKillDying()
 {//Delay freeing to prevent asking for trouble with quick reincarnations.
 //What if the user is doing this: $LK,"DoTreeCheckers",A="FF:::/System/Tests/OSTestSuite.HC,DoTreeCheckers"$.
-  CTaskDying *task,*task1;
+//One at a time, and it is freed without the lock. With it, a timer tick could end another task in here
+//(Ctrl-Alt-X), and TaskEnd waited for the lock with interrupts off: for ever.
+  CTaskDying *task;
   if (Gs->kill_jiffy<cnts.jiffies) {//Avoid doing as many lock operations.
-    while (LBts(&Gs->cpu_flags,CPUf_DYING_TASK_QUE))
-      PAUSE
-    task=Gs->next_dying;
-    while (task!=&Gs->next_dying && task->wake_jiffy<cnts.jiffies) {
-      task1=task->next;
-      QueRem(task);
-      TaskDel(task);
-      task=task1;
-    }
-    LBtr(&Gs->cpu_flags,CPUf_DYING_TASK_QUE);
+    do {
+      PUSHFD
+      CLI
+      while (LBts(&Gs->cpu_flags,CPUf_DYING_TASK_QUE))
+	PAUSE
+      task=Gs->next_dying;
+      if (task!=&Gs->next_dying && task->wake_jiffy<cnts.jiffies)
+	QueRem(task);
+      else
+	task=NULL;
+      LBtr(&Gs->cpu_flags,CPUf_DYING_TASK_QUE);
+      POPFD
+      if (task) TaskDel(task);
+    } while (task);
     Gs->kill_jiffy=cnts.jiffies+DYING_JIFFIES;
   }
 }

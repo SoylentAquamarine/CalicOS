@@ -276,6 +276,11 @@ U0 AtaMoveOff()
   }
 }
 
+Bool BootDrvThere()
+{//Is there the drive that this kernel starts from?
+  return blkdev.drvs[blkdev.boot_drv_let-'A'].dv_signature==DRV_SIGNATURE_VAL;
+}
+
 U0 BlkDevsInitAll()
 {
   CBlkDev *bd;
@@ -291,7 +296,7 @@ U0 BlkDevsInitAll()
     StreamDoc(kernel_cfg->add_dev);
     StreamPrint("#exe {Option(OPTf_WARN_PAREN,ON);}");
   };
-//Safe mode (3) mounts only the disk it was loaded from, and USB sticks.
+//Safe mode (3) mounts only the disk it was loaded from, and USB sticks. All, if that one isn't found.
   if (BootOnSata || BootOnNVMe)
     AtaMoveOff;
   if (BootOnSata) {
@@ -307,5 +312,15 @@ U0 BlkDevsInitAll()
     //An untagged internal image may still need C after a data stick moved to L.
     if (blkdev.drvs['C'-'A'].dv_signature!=DRV_SIGNATURE_VAL) ahci_let0='C';
     AhciMountAll;
+  } else if (!BootDrvThere) {
+    //The kernel has no mark of the disk it is on (an image that no installer put there), or the marked
+    //disk isn't found. Without a drive there is no way back at all, so look on every kind of disk.
+    "Safe mode: the start-up disk isn't where it should be. Looking on all disks.\n";
+    if (blkdev.drvs['C'-'A'].dv_signature!=DRV_SIGNATURE_VAL) ahci_let0='C';
+    AhciMountAll;
+    if (!BootDrvThere && !BootOnNVMe)
+      NVKMountAll;
   }
+  if (!BootDrvThere)
+    MountIDEAuto;	//An old controller, or a virtual machine's IDE. Its first disk becomes C
 }

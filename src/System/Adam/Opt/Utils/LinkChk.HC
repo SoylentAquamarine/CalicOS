@@ -34,7 +34,7 @@ I64 LinkChkDoc(CDoc *doc,I64 *_fuf_flags,CLinkChkCounts *counts)
       if (type<0 && !found) {
 	counts->bad++;
 	PutFileLink(doc->filename.name,,doc_e->y);
-	"$$RED$$ %04d:%s\n$$FG$$",doc_e->y,st;
+	"$$RED$$ %04d:%Q\n$$FG$$",doc_e->y,st;
 	res++;
       }
       Free(st);

@@ -143,8 +143,11 @@ U8 *SdWord()
   return "Power off";
 }
 
-U0 SdSkip(U8 *what)
-{//A step gave up at its limit, or couldn't be done
+Bool sd_failed=FALSE;	//One of the things in sd_skip didn't take too long, it failed: the box has other words then
+
+U0 SdSkip(U8 *what,Bool failed=FALSE)
+{//A step gave up at its limit, or (failed) couldn't be done
+  if (failed) sd_failed=TRUE;
   LogPut(LP_START,LL_WARNING,"Shutdown: skipped: %s",what);
   if (StrLen(sd_skip)+StrLen(what)+3<sizeof(sd_skip)) {
     if (*sd_skip) CatPrint(sd_skip,", ");
@@ -158,12 +161,24 @@ U0 SdStep(U8 *what)
   LogPut(LP_START,LL_DETAIL,"Shutdown: %s",what);
 }
 
-U0 SdSkipBox(U8 *what)
+U0 SdSkipBox(U8 *what,Bool failed=FALSE)
 {//The same after the log has stopped: only the box can say it
+  if (failed) sd_failed=TRUE;
   if (StrLen(sd_skip)+StrLen(what)+3<sizeof(sd_skip)) {
     if (*sd_skip) CatPrint(sd_skip,", ");
     CatPrint(sd_skip,"%s",what);
   }
+}
+
+U0 SdSkipSwap(U8 *old,U8 *now)
+{//What the box says about one thing has changed. Where now is longer than old it is added instead
+  U8 *p=StrFind(old,sd_skip),rest[160];
+  if (p && StrLen(now)<=StrLen(old)) {
+    StrCpy(rest,p+StrLen(old));
+    StrCpy(p,now);
+    CatPrint(sd_skip,"%s",rest);
+  } else
+    SdSkipBox(now);
 }
 
 I64 SdUntil(I64 ms)
@@ -234,7 +249,7 @@ U0 SdDim(CDC *dc)
 U0 SdDraw(CDC *dc)
 {//In the window manager's task, in front of all windows
   I64 i,k,w,x=(GR_WIDTH-SD_W)/2,y=(GR_HEIGHT-SD_H)/2;
-  U8 st[200];
+  U8 st[200],sk[160],*p;
   if (sd_state==SDS_SAFE) {
     ThRect(dc,0,0,GR_WIDTH,GR_HEIGHT,BLACK);
     if (*sd_skip) {	//Not "safe": something wasn't written
@@ -304,11 +319,23 @@ U0 SdDraw(CDC *dc)
     GrSmooth(dc,x+20,y+52,"Please wait.",TH_BUTTON_TEXT);
     GrSmooth(dc,x+20,y+84,sd_step,TH_BUTTON_TEXT,FALSE);
     if (*sd_skip) {
-      GrSmooth(dc,x+20,y+116,"Skipped, it took too long:",TH_BUTTON_TEXT,FALSE);
-      i=GrSmoothFit(sd_skip,SD_W-40,FALSE);
-      MemCpy(st,sd_skip,i);
-      st[i]=0;
-      GrSmooth(dc,x+20,y+136,st,TH_BUTTON_TEXT,FALSE);
+      if (sd_failed) GrSmooth(dc,x+20,y+116,"This couldn't be finished:",TH_BUTTON_TEXT,FALSE);
+      else GrSmooth(dc,x+20,y+116,"Skipped, it took too long:",TH_BUTTON_TEXT,FALSE);
+      MemCpy(sk,sd_skip,sizeof(sk));	//The shutdown's task may add to it meanwhile
+      sk[sizeof(sk)-1]=0;
+      p=sk;
+      for (k=0;k<3 && *p;k++) {	//Three lines at most, broken between words
+	i=GrSmoothFit(p,SD_W-40,FALSE);
+	if (p[i]) {
+	  w=i;
+	  while (w>0 && p[w-1]!=' ') w--;
+	  if (w>0) i=w;
+	}
+	MemCpy(st,p,i);
+	st[i]=0;
+	GrSmooth(dc,x+20,y+136+k*20,st,TH_BUTTON_TEXT,FALSE);
+	p+=i;
+      }
     }
   }
 }
@@ -670,14 +697,50 @@ class CSdDisk
   I64	state;	//0: waits for the disk. 1: writing. 2: done. 3: failed
   Bool	sync_only,
 	held,	//The shutdown's task has its lock (SdLockAll)
-	pad[6];
+	was,	//It was in use when the shutdown was asked for (SdDisksSeen)
+	pad[5];
+  I64	t0;	//When its task began, in jiffies
 };
 CSdDisk sd_disk[BLKDEVS_NUM];
 
+U0 SdDisksSeen()
+{//Which disks are in use now, when the shutdown is asked for. A disk loses BDF_INITIALIZED when
+//the task that held it is ended (BlkDevUnlock), and gets it back with its next read or write. The
+//shutdown ends such tasks itself, and then must not take the disk for one that was never used.
+  I64 i;
+  CBlkDev *bd;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    bd=&blkdev.blkdevs[i];
+    sd_disk[i].was=FALSE;
+    if (bd->bd_signature==BD_SIGNATURE_VAL) {
+      if (bd->flags&BDF_INITIALIZED) sd_disk[i].was=TRUE;
+    }
+  }
+}
+
 Bool SdBdUse(CBlkDev *bd)
 {//A disk that can hold something unwritten
+  I64 i;
+  CDrv *dv;
+  Bool left=FALSE;
   if (bd->bd_signature!=BD_SIGNATURE_VAL) return FALSE;
-  if (bd->flags&(BDF_READ_ONLY|BDF_EJECTED) || !(bd->flags&BDF_INITIALIZED)) return FALSE;
+  if (bd->flags&(BDF_READ_ONLY|BDF_EJECTED)) return FALSE;
+  if (!(bd->flags&BDF_INITIALIZED)) {
+    //It isn't in use now. It counts all the same if it was when the shutdown was asked for, or if
+    //something of an earlier user is left: unwritten blocks, or a table block that is held back
+    i=(bd(I64)-blkdev.blkdevs(I64))/sizeof(CBlkDev);
+    if (0<=i<BLKDEVS_NUM) {
+      if (sd_disk[i].was) left=TRUE;
+    }
+    if (bd->flags&(BDF_UNFLUSHED|BDF_FLUSH_FAILED)) left=TRUE;
+    for (i=0;i<DRVS_NUM;i++) {
+      dv=&blkdev.drvs[i];
+      if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd) {
+	if (Bt(&dv->fat_blk_dirty,0)) left=TRUE;
+      }
+    }
+    if (!left) return FALSE;
+  }
   return bd->type!=BDT_NULL && bd->type!=BDT_RAM && bd->type!=BDT_ISO_FILE_READ &&
 	bd->type!=BDT_ISO_FILE_WRITE;
 }
@@ -696,9 +759,12 @@ I64 SdLockAll(I64 ms,Bool say)
 	sd_disk[i].held=TRUE;
       else {
 	bad++;
-	StrPrint(st,"disk %C is busy",bd->first_drv_let);
-	if (say) SdSkip(st);
-	else SdSkipBox(st);
+	//In the last pass (say is FALSE) a disk that didn't answer, or failed, is named already
+	if (say || sd_disk[i].state!=1 && sd_disk[i].state!=3) {
+	  StrPrint(st,"disk %C is busy",bd->first_drv_let);
+	  if (say) SdSkip(st);
+	  else SdSkipBox(st);
+	}
       }
     }
   }
@@ -761,6 +827,34 @@ U0 SdGateSet(Bool shut)
   else LBtr(&sd_gate,1);
 }
 
+I64 SdOtherWrites()
+{//How many tasks are inside a file write now. A task that waits for a disk counts as one too, since the
+//drivers let other tasks run there (DskRest in the kernel). Not the shutdown's own disk tasks: one
+//that was left behind with a slow disk is named as that disk already.
+  I64 c,guard,n=0,*writes=SdKernel("fs_writes");
+  CTask *t,*t0;
+  if (!writes) return 0;
+  if (*writes<=0) return 0;
+  if (!sd_fs_task) return *writes;
+  for (c=0;c<mp_cnt;c++) {
+    PUSHFD
+    CLI
+    t0=t=cpu_structs[c].seth_task;
+    guard=0;
+    do {
+      if (TaskValidate(t)) {
+	if (t->fs_wr>0) {
+	  if (StrCmp(t->task_name,"ShutDown disk")) n++;
+	}
+	t=t->next_task;
+      } else
+	t=t0;
+    } while (t!=t0 && ++guard<4096);
+    POPFD
+  }
+  return n;
+}
+
 U0 SdWriters()
 {//The tasks that are inside a file write now, by name: in the log, and as skipped
   I64 c,guard,n=0,i;
@@ -774,7 +868,9 @@ U0 SdWriters()
       guard=0;
       do {
 	if (TaskValidate(t)) {
-	  if (t->fs_wr>0 && n<4) SdTitle(name[n++],t);
+	  if (t->fs_wr>0 && n<4) {
+	    if (StrCmp(t->task_name,"ShutDown disk")) SdTitle(name[n++],t);
+	  }
 	  t=t->next_task;
 	} else
 	  t=t0;
@@ -858,7 +954,7 @@ U0 SdKill(Bool blockers)
     }
   } catch {
     Fs->catch_except=TRUE;
-    SdSkip("ending the programs (a fault)");
+    SdSkip("ending the programs (a fault)",TRUE);
   }
   SdUnlockAll;	//Also after a fault: the disks are needed again
   if (blockers) SdGateSet(FALSE);	//Who waits at the gate asks again
@@ -1062,15 +1158,18 @@ U0 SdDisks(Bool sync_only)
 	StrPrint(st,"disk %C is written out",bd->first_drv_let);
 	SdStep(st);
       }
+      d->t0=cnts.jiffies;
       Spawn(&SdDiskTask,d,"ShutDown disk");
-      end=MinI64(all,SdUntil(SD_MS_DISK));
+      //Half a second at least, also when the time for all disks is over: a healthy disk after
+      //a slow one gets its try, and "busy" is only said of a disk that was asked
+      end=MaxI64(cnts.jiffies+500,MinI64(all,SdUntil(SD_MS_DISK)));
       while (d->state<2 && cnts.jiffies<end) Sleep(5);
       if (d->state!=2) {
 	if (d->state==3) StrPrint(st,"disk %C: its cache couldn't be emptied",bd->first_drv_let);
 	else if (d->state==1) StrPrint(st,"disk %C doesn't answer",bd->first_drv_let);
 	else StrPrint(st,"disk %C is busy",bd->first_drv_let);
-	if (sync_only) SdSkipBox(st);	//The log has stopped
-	else SdSkip(st);
+	if (sync_only) SdSkipBox(st,d->state==3);	//The log has stopped
+	else SdSkip(st,d->state==3);
       } else {
 	n++;
 	if (!sync_only && StrLen(sd_done)<sizeof(sd_done)-8) CatPrint(sd_done," %C",bd->first_drv_let);
@@ -1078,6 +1177,26 @@ U0 SdDisks(Bool sync_only)
     }
   }
   if (!sync_only && !n) CatPrint(sd_done," none");
+}
+
+U0 SdLate()
+{//Before the power goes, not before a restart (there a disk keeps its power): a disk that is
+//still emptying its cache gets the 30 s the kernel allows it, counted from its start.
+  I64 i;
+  CSdDisk *d;
+  U8 was[64];
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    d=&sd_disk[i];
+    if (d->state==1 && d->bd) {
+      StrPrint(sd_step,"waiting for disk %C, 30 s at most",d->bd->first_drv_let);
+      while (d->state==1 && cnts.jiffies-d->t0<30000) Sleep(20);
+      if (d->state==2) {
+	StrPrint(was,"disk %C doesn't answer",d->bd->first_drv_let);
+	StrPrint(sd_step,"disk %C answered late",d->bd->first_drv_let);
+	SdSkipSwap(was,sd_step);	//The log has stopped: only the box can say it
+      }
+    }
+  }
 }
 
 U0 SdEnd()
@@ -1103,8 +1222,8 @@ U0 SdWrites()
   SdStep("waiting for writes to finish");
   if (writes) {
     end=SdUntil(SD_MS_LOCK);
-    while (*writes>0 && cnts.jiffies<end) Sleep(10);
-    if (*writes>0) {
+    while (SdOtherWrites>0 && cnts.jiffies<end) Sleep(10);
+    if (SdOtherWrites>0) {
       sd_unsafe=TRUE;
       SdWriters;
     }
@@ -1112,47 +1231,49 @@ U0 SdWrites()
   if (cut) {
     if (*cut!=sd_cut0) {	//The kernel wrote which task it was (KTask.HC)
       sd_unsafe=TRUE;
-      SdSkip("a file that was cut when its program was ended");
+      SdSkip("a file that was cut when its program was ended",TRUE);
     }
   }
 }
 
 U0 SdDown()
 {//Steps 3 to 5. Each in its own try: a fault in one must not keep the computer on
-  I64 t0=cnts.jiffies,*writes=SdKernel("fs_writes"),*cut=SdKernel("fs_cut"),*stop=SdKernel("log_stop");
+  I64 t0=cnts.jiffies,*cut=SdKernel("fs_cut"),*stop=SdKernel("log_stop");
   sd_state=SDS_DOWN;
   sd_end_by=t0+SD_MS_ALL;
   sd_unsafe=FALSE;
   if (cut) sd_cut0=*cut;
   *sd_skip=0;
+  sd_failed=FALSE;
   *sd_done=0;
   LogPut(LP_START,LL_NOTE,"Shutdown begins: %s",SdWord);
   try SdPrograms;
-  catch {Fs->catch_except=TRUE; SdSkip("ending the programs (a fault)");}
+  catch {Fs->catch_except=TRUE; SdSkip("ending the programs (a fault)",TRUE);}
   try SdNetwork;
-  catch {Fs->catch_except=TRUE; SdSkip("stopping the network services (a fault)");}
+  catch {Fs->catch_except=TRUE; SdSkip("stopping the network services (a fault)",TRUE);}
   try SdDatabases;
   catch Fs->catch_except=TRUE;
   try SdWrites;
   catch {Fs->catch_except=TRUE; SdGateSet(TRUE); sd_unsafe=TRUE;}
   try SdDisks(FALSE);
-  catch {Fs->catch_except=TRUE; SdSkip("writing out the disks (a fault)");}
+  catch {Fs->catch_except=TRUE; SdSkip("writing out the disks (a fault)",TRUE);}
   if (*sd_skip) LogPut(LP_START,LL_WARNING,"Shutdown steps: %s; %d ms; skipped: %s",sd_done,cnts.jiffies-t0,sd_skip);
   else LogPut(LP_START,LL_NOTE,"Shutdown steps: %s; %d ms; nothing skipped",sd_done,cnts.jiffies-t0);
   StrCpy(sd_step,"the log stops");
   LogStop;	//Its line "Clean stop", and the start after this one knows. 3 s at most
   if (stop) {	//0: all of the log is on the disk. Anything else: the next start says "incomplete"
-    if (*stop) SdSkipBox("the log: not all of it got to the disk");
+    if (*stop) SdSkipBox("the log: not all of it got to the disk",TRUE);
   }
   StrCpy(sd_step,"the disks are closed");
   try {
     SdLockAll(SD_MS_HOLD,FALSE);	//From here nothing is written to the disks this task could get
-    if (writes) {
-      if (*writes>0) SdSkipBox("a file that is still being written");
-    }
+    if (SdOtherWrites>0) SdSkipBox("a file that is still being written");
     SdDisks(TRUE);
   } catch
     Fs->catch_except=TRUE;
+  if (sd_how!=SD_RESTART)
+    try SdLate;
+    catch Fs->catch_except=TRUE;
   if (sd_how==SD_RESTART) StrCpy(sd_step,"restarting");
   else StrCpy(sd_step,"switching off");
   if (sd_ui && *sd_skip) Sleep(1500);	//Long enough to read what was skipped
@@ -1180,6 +1301,7 @@ U0 SdTask(I64)
   sd_task_num=Fs->task_num;
   sd_task=Fs;
   try {
+    SdDisksSeen;
     LogPut(LP_START,LL_NOTE,"%s asked for by %s, wait %d s",SdWord,sd_who,sd_secs);
     sd_blocked=FALSE;
     sd_bl_n=sd_block_n=sd_block_more=0;
@@ -1242,11 +1364,10 @@ U0 SdLost()
   SdGateSet(TRUE);
   sd_end_by=cnts.jiffies+SD_MS_LOCK+SD_MS_DISKS;
   *sd_done=0;
-  try {
-    SdWrites;	//What is being written gets its time, and nothing new begins
-    SdDisks(FALSE);
-  } catch
-    Fs->catch_except=TRUE;
+  try SdWrites;	//What is being written gets its time, and nothing new begins
+  catch Fs->catch_except=TRUE;
+  try SdDisks(FALSE);	//A try of its own: a fault in the step before must not skip the disks
+  catch Fs->catch_except=TRUE;
   LogStop;
   SdEnd;
 }
@@ -1462,6 +1583,7 @@ U0 SdInit()
 {//Reboot comes through here from now on, if this kernel knows how (a build's first stage runs
 //on an older one)
   U8 **fp=SdKernel("shut_fp"),**gate=SdKernel("fs_shut");
+  MemSet(sd_disk,0,sizeof(CSdDisk)*BLKDEVS_NUM);	//Nothing says that a new variable is empty
   if (fp && SdKernel("RebootNow")) {
     sd_logp=SdKernel("log_task");
     if (SdKernel("fs_cut")) sd_fs_task=TRUE;

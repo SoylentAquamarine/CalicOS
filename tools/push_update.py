@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Update CalicOS computers over the network, without a stick:
-  python3 -B tools/push_update.py IMAGE --key KEY --version 0.1.1 [--hosts templeos templemac] [--address 10.0.0.13] [--look]
+  python3 -B tools/push_update.py IMAGE --key KEY --version 0.1.1 [--hosts templeos templemac] [--address OURS] [--look]
 
 Packs and signs IMAGE, serves it, and lets each host's own updater (System/Update) build the new version
 beside the one that runs. Then the host restarts and tries it once. It stays only if desktop, disk and network
@@ -97,13 +97,23 @@ def update(host, address, port):
     return "didn't answer within 8 minutes after the restart"
 
 
+def own_address():
+    """This computer's address in the home network. It changes, so it is looked up; nothing is sent."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("10.0.0.240", 9))
+            return s.getsockname()[0]
+        except OSError:
+            return "127.0.0.1"
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", type=Path, nargs="?")
     p.add_argument("--key", type=Path)
     p.add_argument("--version")
     p.add_argument("--hosts", nargs="+", default=["templeos", "templemac"])
-    p.add_argument("--address", default="10.0.0.13")
+    p.add_argument("--address", default=own_address(), help="this computer's address, as the machines see it")
     p.add_argument("--port", type=int, default=8770)
     p.add_argument("--look", action="store_true")
     a = p.parse_args()

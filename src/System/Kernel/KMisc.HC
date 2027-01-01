@@ -63,6 +63,10 @@ U0 IntCore0TimerHndlr(CTask *)
 
 I64 SysTimerRead()
 {//System timer count with overflow already handled.
+//The timer starts a new round and asks for its interrupt, which counts the round. While that is still waiting,
+//because interrupts are off here, the round isn't counted yet: without the check below the time went back by a
+//thousandth of a second (seen on the HP). Another core can also read between the two: it gets the last time again.
+  static I64 last=0;
   I64 i,res;
   PUSHFD
   CLI
@@ -70,19 +74,38 @@ I64 SysTimerRead()
     while (LBts(&sys_semas[SEMA_SYS_TIMER],0))
       PAUSE
   OutU8(0x43,0); //Latch Timer0
-  if ((i=InU8(0x40)+InU8(0x40)<<8)==SYS_TIMER0_PERIOD) {
-    if (InU8(0x20) & 1)
-      i=-1;
-  }
+  i=InU8(0x40)+InU8(0x40)<<8;
   res=cnts.timer+SYS_TIMER0_PERIOD-i;
+  if (i>SYS_TIMER0_PERIOD/2) {	//Early in a round
+    OutU8(0x20,0x0A);		//Port 0x20 shows the waiting interrupts
+    if (InU8(0x20)&1) res+=SYS_TIMER0_PERIOD+1;
+  }
+  if (last-2*SYS_TIMER0_PERIOD<res<last) res=last;
+  last=res;
   LBtr(&sys_semas[SEMA_SYS_TIMER],0);
   POPFD
   return res;
 }
 
+U32 *hpet_cnt=NULL;	//A test can put its own counter here. Else the chip's
+
 I64 HPET()
-{ //Get high precision event timer.
-  return *(dev.uncached_alias+HPET_MAIN_CNT)(I64 *);
+{//Get high precision event timer.
+//Read in halves. Chips may split a read of all 64 bits, and the lower half starts again every 172 s (at
+//25 MHz): a read at that moment was 172 s wrong. So the upper half is read before and after, and close to that
+//moment, where the chip itself may not have passed on the carry yet, it is read again. No lock: also good in
+//interrupts and on all processors. A counter that stands still can't hold it here.
+  U32 *c=hpet_cnt;
+  I64 hi,lo,hi2,i;
+  if (!c) c=dev.uncached_alias+HPET_MAIN_CNT;
+  hi=c[1];
+  for (i=0;i<1000;i++) {
+    lo=c[0];
+    hi2=c[1];
+    if (hi==hi2 && 32<=lo<0xFFFFFFE0) return hi<<32|lo;
+    hi=hi2;
+  }
+  return hi<<32|lo;
 }
 
 I64 TimeCal()

@@ -17,7 +17,7 @@ Status, 29 December 2026: partly built, see the steps. The rest is roadmap item 
 |---|---|---|
 | Drawing size | Fixed at 640x480 | `GR_WIDTH`, `GR_HEIGHT` in `Kernel/KernelA.HH` (upstream) |
 | Colours | 16 | `COLORS_NUM` in the same file |
-| UEFI start | The loader **picks 640x480 when the firmware offers it**. Otherwise it keeps the current mode, and the picture is enlarged by a whole number and centred | `gop_setup` in `tools/uefi/loader.c`, `EfiFbInit` in `src/System/Adam/Gr/GrDisp.HC` |
+| UEFI start | A size chosen in `VIDEO.TXT` wins. Nobody has chosen one: **the screen's own size**, see below. Safe mode, the command line and the boot menu's simple screen stay at 640x480 | `LdrVideo.HC`, `LdrOwn.HC` in `src/System/Boot/UEFI` |
 | Old BIOS start | Plain VGA, 640x480, 16 colours | Upstream |
 | Screen updates | The processor compares every dot and writes the changed ones, about 30 times a second | `GrUpdateEfiFb` in the overlay |
 | Windows | Text windows on a grid of 8x8 characters. The window manager redraws them | `Adam/WinMgr.HC`, `Adam/Gr/GrScrn.HC` (upstream) |
@@ -101,7 +101,79 @@ This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#
 
 The last two compare 8 dots at a time. Checked against a forced full redraw after opening, hiding and typing in windows: only the blinking cursor differed.
 
-There are 33 ms between two updates. The desktop, taskbar and terminal fill the screen at all three sizes, set with `VIDEO.TXT`. In a VM the framebuffer is ordinary memory, so this says nothing about a full redraw on a real machine. Write-combining memory has to be judged on the HP or the MacBook.
+There are 33 ms between two updates. The desktop, taskbar and terminal fill the screen at all three sizes, set with `VIDEO.TXT`. In a VM the framebuffer is ordinary memory, so this says nothing about a full redraw on a real machine. The real computers are below.
+
+### Measured on the HP and the MacBook, 1 January 2027
+
+With `DrawTime.HC`, `ScrnWc.HC` and `NewDraw.HC` from `tools/hp/`, build 8 running. Least of up to 20 times, in milliseconds. In both, nothing but PAT can make the screen's memory fast: the firmware's range registers leave it uncached, and our page bits (PCD=1, PWT=0, PAT=0, "UC-") leave it to them.
+
+| | HP, 640x480 | MacBook, 1440x900 |
+|---|---|---|
+| Nothing changed | 0.07 | 0.27 |
+| **Everything changed, as it was** | **124** | **38.6** |
+| Same, with write combining | 3.0 | 37.2 |
+| New drawing | 4.3 | 20.2 |
+| **New drawing, with write combining** | **1.0** | **6.9** |
+| The work alone, picture to ordinary memory: as it was, new | 2.4, 0.8 | 36.9, 7.6 |
+| Only copying a finished picture, 4 bytes at a time | 7.0 | 42.2 |
+| 8 bytes at a time | 2.5 to 3.5 | 21.3 |
+| 8 bytes at a time, with write combining | 0.34 (3.7 GB/s) | 4.2 (1.7 GB/s) |
+
+- **The two computers need different things.** On the HP write combining alone brings 40 times, the new drawing alone 29 times, both together 120 times. On the MacBook it brings nothing alone: there the work for each dot is the limit (37 ms even when the picture goes to ordinary memory, 7.6 ms with the new drawing).
+- On the HP the old drawing's work alone takes 2.4 ms and a plain copy 7 ms, but the two mixed, one write to uncached memory after each dot's work, take 124 ms. Measured; what the processor does there is not.
+- 8 bytes at a time are enough with write combining: 16 are no faster. They would need SSE, which the kernel leaves switched off (CR4 bit 9).
+- All dots were read back after the new drawing, with and without write combining, on both: none was wrong.
+
+The HP's firmware offers 3840x2160 (set when it starts the loader), 640x480, 800x600, 1024x768, 1280x1024, 1400x1050, 1600x1200 and 1280x960. 1920x1080 isn't among them.
+
+**The new drawing** (`EfiFbRows`): a changed stretch of a row is put together in ordinary memory and then goes to the screen in one go, 8 bytes at a time. 8 dots of the 16 colours are looked up at once.
+
+**Write combining** (`src/System/Adam/Gr/FbWc.HC`) is switched on when the display driver starts, after the other cores run. Entry 4 of PAT, which no page used, becomes "write combining" on every core, and the screen's own pages are mapped once more through it. Everything else stays uncached.
+
+- It changes nothing if the processor has no PAT, entry 4 has another use, a page already uses entries 4 to 7, a core doesn't answer, or the disk can't be written.
+- It is off on the command line and in safe mode (numbers 2 to 4 in the start menu), so there is a way without it that needs no picture.
+- `C:/etc/ScrnWc.TXT` remembers how it went. If a start with it brings no desktop, the next one is without, the one after tries again, and after a second failure it stays off. The word `off` in that file switches it off for good. Deleting the file starts over.
+- The log says "Screen: write combining on", or why not.
+- It goes by what the processor says (CPUID: PAT, range registers) and what the registers say about the screen's memory, never by the kind of computer. Where the firmware gave the screen write combining already, nothing is changed.
+- Other device mappings (`MmioMap`) keep their page bits. Programs in ring 3 have their own page tables, and no flag there can select entry 4. A core that started later would have the old entry 4 and write uncached, but only the first core draws.
+
+Where it still falls short of "every computer":
+
+- Only for a UEFI screen. A BIOS start uses plain VGA.
+- PAT entry 4 must be as the processor starts with it, and the screen's memory must begin with a page and be no larger than 1 GB. Otherwise it stays as before.
+- It needs a disk that can be written, because a failed try has to be remembered. A system started from a CD stays slow.
+- Whether it really got faster isn't measured at the start. The times after the start are in `efi_full_s`.
+- Some early 64-bit Intel processors (Pentium 4) are said to ignore the upper four PAT entries. The screen would then stay as slow as before. Not tried.
+- Tried on two real computers, both with Intel processors. AMD and VirtualBox haven't been tried.
+
+### The screen's own size
+
+Decided by Steve, 1 January 2027: CalicOS starts in the screen's own size when nobody has chosen one. The loader does it (`src/System/Boot/UEFI/LdrOwn.HC`), only for number 1 in its menu and only if there is no `VIDEO.TXT`.
+
+What the own size is:
+
+1. The monitor's own data (EDID), if the firmware passes it on: the first timing is the size the monitor is made for. The data must be whole (checksum), and it must be the monitor of the screen we draw on, or the only one.
+2. Else the size the firmware had set when it started the loader. That is a hint, not proof, but a picture was there.
+
+**It must not make a computer slow.** The loader writes 65536 dots to the screen, 8 bytes at a time as the system does, and takes only a size that can be written whole in **100 ms**. A whole new picture is rare, since only what changes is written, and this is the time without write combining, which comes later in the start. The first of these that is offered and fast enough:
+
+1. the own size, if it isn't larger than 1920x1200
+2. the largest smaller mode of the same shape: 3840x2160 gets 1920x1080, and the monitor enlarges it
+3. the own mode with a picture of half the size, each dot drawn 2 by 2
+4. the largest smaller mode of any shape
+5. 640x480. Also if the firmware refuses the mode
+
+**On the HP that means 3840x2160 with a picture of 1920x1080, each dot 2 by 2.** Its own size is larger than CalicOS draws, and the firmware offers no smaller mode of that shape. At 8 bytes a write about 12 million dots fit in 100 ms there, and it has 8.3 million: about 70 ms for a whole picture without write combining, about 9 ms with it. This is worked out from the numbers above, not tried yet.
+
+`TOSLOAD.TXT` says what was found: "Screen's own size 1920x1080, from the monitor; 12100 thousand dots in 100 ms".
+
+A size someone chooses is used however slow it is. The Display page warns when a full picture would take more than 0.15 s.
+
+**Everything twice as large:** `1920x1080/2` in `VIDEO.TXT`, or the choice on the Display page from 1920x1080 up. The picture is drawn at 960x536 and each dot becomes exactly 2 by 2, so it stays sharp. It saves no time on the screen's side. Below 1920x1080 half the size would be less than 640x480.
+
+An old loader takes 640x480 as before and ignores the `/2`. The Display page then doesn't offer it, but it marks the size the firmware had set as the screen's own.
+
+Tests: `tools/tests/video_vm.py IMAGE own`, `edid`, `trial`. Write combining: `start`, `wc`, `new`, `same`.
 
 ### B. On the HP and the MacBook Pro
 

@@ -91,6 +91,7 @@ I64 NtpAsk(I64 server,I64 *_unix)
     StrCpy(ntp_last,"no free UDP slot");
     return FALSE;
   }
+  net_udp[slot].until=cnts.jiffies+10*JIFFY_FREQ;	//We need 6 seconds at most
   if (NetUDPSend(slot,msg,48)) {
     t0=cnts.jiffies;
     while (net.up && cnts.jiffies-t0<3*JIFFY_FREQ) {

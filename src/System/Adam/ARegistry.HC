@@ -16,6 +16,21 @@ Bool RegCache()
     return TRUE;
 }
 
+Bool RegSave()
+{//During the start a disk that can't be written must not stop it: the registry stays in memory then. Later the
+//program that wanted to save something hears of it.
+  Bool res=FALSE;
+  if (DrvIsWritable(*sys_registry_doc->filename.name))
+    try
+      res=DocWrite(sys_registry_doc);
+    catch
+      if (!Bt(&sys_run_level,RLf_ONCE_USER)) {
+	LogPut(LP_FILES,LL_ERROR,"The registry couldn't be saved");
+	Fs->catch_except=TRUE;
+      }
+  return res;
+}
+
 public Bool RegDft(U8 *path,U8 *val,Bool is_adam_entry=FALSE)
 {//Add code doc tree branch to registry.
   Bool res,unlock_doc;
@@ -30,8 +45,7 @@ public Bool RegDft(U8 *path,U8 *val,Bool is_adam_entry=FALSE)
       else
 	Adam("%s",val);
     }
-    if (DrvIsWritable(*sys_registry_doc->filename.name))
-      DocWrite(sys_registry_doc);
+    RegSave;
     res=FALSE;
   } else
     res=TRUE;
@@ -50,7 +64,8 @@ public Bool RegWrite(U8 *path,U8 *fmt,...)
 {//Rewrite doc tree branch in registry.
   Bool res;
   RegCache;
-  res=DocTreeWriteJoin(sys_registry_doc,path,TRUE,fmt,argc,argv);
+  res=DocTreeWriteJoin(sys_registry_doc,path,FALSE,fmt,argc,argv);
+  RegSave;
   return res;
 }
 
@@ -76,7 +91,8 @@ public Bool RegAppend(U8 *path,U8 *fmt,...)
 {//Append to doc tree branch in registry.
   Bool res;
   RegCache;
-  res=DocTreeAppendJoin(sys_registry_doc,path,TRUE,fmt,argc,argv);
+  res=DocTreeAppendJoin(sys_registry_doc,path,FALSE,fmt,argc,argv);
+  RegSave;
   return res;
 }
  

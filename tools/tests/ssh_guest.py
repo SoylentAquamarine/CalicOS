@@ -18,8 +18,9 @@ from tools.qtype import key  # noqa: E402
 from tools.tests import slot_vm as sv  # noqa: E402
 
 HOOK = b"    //USB hot-plug"
-FILES = ["System/StartUp/NetBoot.HC"] + [f"System/Network/{n}.HC" for n in ("Net", "NetTCP", "NetCmd")] + [f"System/Network/Ssh/{n}.HC" for n in
-                                         ("SshPkt", "Ssh", "SshTerm", "SshOut", "MakeSshOut")]
+FILES = ["System/StartUp/NetBoot.HC"] + [f"System/Network/{n}.HC" for n in
+                                         ("Net", "NetCfg", "NetTCP", "NetCmd", "Fw", "NetTime", "NetText")] + [f"System/Network/Ssh/{n}.HC" for n in
+                                         ("SshPkt", "Ssh", "SshTerm", "SshOut", "MakeSshOut")] + ["System/Update/Update.HC"]
 TASKS = r'''
 U8 *rb=NULL;
 Bool GuRead(I64 c,U8 *d,I64 n)
@@ -75,7 +76,7 @@ U0 GuRun(I64 port)
 
 
 class Guest:
-    def __init__(self, image, folder, inject=False, cpu="host", extra=(), nic="user,model=e1000,id=net"):
+    def __init__(self, image, folder, inject=False, cpu="host", extra=(), nic="user,model=e1000,id=net", args=()):
         self.folder, self.raw = folder, folder / "disk.raw"
         shutil.rmtree(folder / "vm", ignore_errors=True)
         sv.tagged(image, self.raw)
@@ -106,7 +107,7 @@ class Guest:
              "-serial", f"file:{folder}/serial",
              "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
              "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd",
-             "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={self.raw}", "-device", "ide-hd,drive=d,bus=ide.0"],
+             "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={self.raw}", "-device", "ide-hd,drive=d,bus=ide.0", *args],
             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
         self.lock = threading.Lock()
         self.alive = True

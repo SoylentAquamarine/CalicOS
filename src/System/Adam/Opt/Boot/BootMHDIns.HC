@@ -15,6 +15,12 @@ Bool BootMHDBlks(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt,Bool wr)
 {//Whole-disk blocks, past partition bounds. CalicOS's SATA, NVMe and USB disks (type 6,
 //BDT_NVME, a kernel-only name) go through their own transport; IDE disks as before.
   Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+  Bool (*put)(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt);
+  CHashExport *e;
+  if (wr && (e=HashFind("BlkDevWrite",Fs->hash_table,HTT_EXPORT_SYS_SYM))) {//With the flushes. Not in kernels
+    put=e->val;									//before January 2027
+    return (*put)(bd,buf,blk,cnt);
+  }
   if (bd->type==6) {
     cb=bd->RAM_dsk;
     if (!cb) return FALSE;

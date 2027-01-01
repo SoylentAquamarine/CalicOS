@@ -97,7 +97,7 @@ public I64 PopUpPickLst(U8 *lst)
       i--;
       lst++;
     }
-    DocPrint(doc,"$$MU,\"%s\",LE=%d$$\n",lst,i++);
+    DocPrint(doc,"$$MU,\"%$$Q\",LE=%d$$\n",lst,i++);
     lst+=StrLen(lst)+1;
   }
   DocPrint(doc,"\n$$MU,\"CANCEL\",LE=DOCM_CANCEL$$\n");
@@ -275,10 +275,31 @@ public I64 AdamFile(U8 *filename,Bool warn_ext=TRUE)
 	!PopUpCancelOk(ST_WARN_ST "Not .HC File\n\n"))
     okay=FALSE;
   if (okay)
-    res=Adam("#include \"%s\";",name2);
+    res=Adam("#include \"%$$Q\";",name2);
   Free(name2);
   Free(name);
   return res;
+}
+
+public Bool FullRightsAsk(U8 *what)
+{//May this run in ring 0, without walls? The person says so by hand each time, and No comes first. what: plain text
+  CDoc *doc;
+  I64 res,t0;
+  Bool again;
+  do {
+    doc=DocNew;
+    doc->flags|=DOCF_ESC_CANCELS;
+    StrCpy(doc->filename.name,"Full rights");
+    DocPrint(doc,"\n $$RED$$%Q$$FG$$\n\n This runs with full rights, without walls: it can read, change\n"
+	  " and delete everything on this computer, and stop it.\n\n Do you want that?\n",what);
+    DocPrint(doc,"\n$$CM,2,0$$$$BT,\"No\",LE=0,RE=0$$");	//First, so Enter and Space mean no
+    DocPrint(doc,"$$CM,6,0$$$$BT,\"Yes, with full rights\",LE=1,RE=1$$\n\n");
+    t0=cnts.jiffies;
+    res=PopUpMenu(doc);
+    DocDel(doc);
+    again=res>0 && cnts.jiffies-t0<JIFFY_FREQ*7/10;	//That key was meant for something else
+  } while (again);
+  return res==1;
 }
 
 #define PW_PROGS	"Budget\0GrModels\0Vocabulary\0Eyes\0Logic\0Span\0Strut\0TimeClock\0MusicPlayer\0OldDisks\0CalicoMusic\0"	//Of C:/Programs
@@ -312,17 +333,36 @@ pw_done:
   return res;
 }
 
+#define PW_START	"HomeLocalize\0HomeWrappers\0HomeKeyPlugIns\0HomeSys\0Once\0RunOnce\0MakeHome\0Registry\0DoDistro\0PersonalMenu\0"
+public Bool ProgSystem(U8 *filename)
+{//Is this source a part of the system, or an example that shows how it works, or a start file? Those run in ring 0
+//as ever. Programs in ring 3 can't write any of them
+  U8 *abs=FileNameAbs(filename),*st;
+  Bool res=FALSE;
+  if (!StrNICmp(abs,"C:/",3) && !DocWalled(abs)) {
+    st=abs+3;
+    if (!StrNICmp(st,"System/",7) || !StrNICmp(st,"Programs/Examples/",18) || !StrOcc(st,'/')) res=TRUE;
+    else if (!StrNICmp(st,"Home/",5) && !StrOcc(st+5,'/')) {
+      st+=5;
+      if (StrFirstOcc(st,".")) *StrFirstOcc(st,".")=0;
+      res=LstMatch(st,PW_START,LMF_EXACT|LMF_IGNORE_CASE)>=0;
+    }
+  }
+  Free(abs);
+  return res;
+}
+
 public U8 *ProgStart(U8 *filename)
 {//The command that runs a program, where it belongs. Free it.
-  if (ProgWalled(filename)) return MStrPrint("R3App(\"%s\");",filename);
-  return MStrPrint("#include \"%s\";",filename);
+  if (ProgWalled(filename)) return MStrPrint("R3App(\"%$$Q\");",filename);
+  return MStrPrint("#include \"%$$Q\";",filename);
 }
 
 public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
 	CTask *parent=NULL,CTask **_pu_task=NULL)
 {//$LK,"ExeFile2",A="MN:ExeFile2"$() in $LK,"PopUp",A="MN:PopUp"$ task. Cont as User.
   Bool okay=TRUE;
-  U8 *st,*name=FileNameAbs(filename),
+  U8 *st,*cmd,*name=FileNameAbs(filename),
 	*name2=ExtDft(name,"HC.Z");
   I64 res=0;
   if (warn_ext &&
@@ -331,12 +371,16 @@ public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
     okay=FALSE;
   if (okay) {
     if (ProgWalled(filename))
-      st=MStrPrint("\"$$$$WW+H,1$$$$\";R3App(\"%s\");UserTaskCont;",name);
-    else
-      st=MStrPrint(
-	  "\"$$$$WW+H,1$$$$\";In(\"ExeFile2(\\\"%s\\\",CCF_CMD_LINE);\\n\");"
-	  "UserTaskCont;",
-	  name2);
+      st=MStrPrint("\"$$$$WW+H,1$$$$\";R3App(\"%$$Q\");UserTaskCont;",name);
+    else {
+      cmd=MStrPrint("ExeFile2(\"%$$Q\",CCF_CMD_LINE);\n",name2);
+      if (!ProgSystem(name2) && HashFind("R3RunFile",adam_task->hash_table,HTT_FUN))
+	//A person's own: in ring 3. If it can't, and the answer to the question is yes, as before
+	st=MStrPrint("\"$$$$WW+H,1$$$$\";if (R3RunFile(\"%$$Q\")) In(\"%%s\",\"%$$Q\");UserTaskCont;",name2,cmd);
+      else
+        st=MStrPrint("\"$$$$WW+H,1$$$$\";In(\"%%s\",\"%$$Q\");UserTaskCont;",cmd);
+      Free(cmd);
+    }
     res=PopUp(st,parent,_pu_task);
     Free(st);
   }
@@ -351,7 +395,7 @@ public I64 PopUpRunFile(U8 *filename,I64 ccf_flags=0,...)
 	*name2=ExtDft(name,"HC.Z");
   I64 res=0;
   st=MStrPrint(
-	"\"$$$$WW+H,1$$$$\";ExeFile2(\"%s\",0x%X);LastFun(0x%X,0x%X);",
+	"\"$$$$WW+H,1$$$$\";ExeFile2(\"%$$Q\",0x%X);LastFun(0x%X,0x%X);",
 	name2,ccf_flags,argc,argv);
   res=PopUp(st,Fs);
   Free(st);

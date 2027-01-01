@@ -39,8 +39,10 @@ class CFwRule
 
 class CFwDrop
 {//What was stopped. Addresses and ports only, never the contents.
-  I64	time,proto,ip,port;
+  I64	time,proto,ip,port;	//time: of the last one
   Bool	out;
+  I64	n,more,			//How often in all, and how often since the last line in the log
+	since,say_at,gap;	//Of that line, and when the next one may come
 };
 
 class CFwState
@@ -55,7 +57,12 @@ class CFwState
   U8	err[128];		//Why it isn't ready
 };
 
+#define FW_SAME		(60*JIFFY_FREQ)	//The same again after so long is something new
+#define FW_SAY_FIRST	(10*JIFFY_FREQ)	//Repeats are only counted. Their number gets a line after this
+#define FW_SAY_MOST	(3600*JIFFY_FREQ)	//and then less and less often
+
 CFwState fw;
+I64 fw_tick_at=0;
 CFwRule fw_rules[FW_RULE_NUM];
 CFwDrop fw_log[FW_LOG_NUM];
 MemSet(&fw,0,sizeof(CFwState));
@@ -110,18 +117,74 @@ Bool FwAllows(I64 proto,I64 ip,I64 port)
   return FALSE;
 }
 
+Bool FwTCP(I64 ip,I64 port,I64 my_port)
+{//May this connection still send? FALSE is an answer for good: its rule is gone, or FwPanic. While the
+//rules are being read nobody knows yet: TRUE, and the packet counts as lost.
+  if (fw.panic)
+    return FALSE;
+  return !fw.ready || tcp_listen_port && my_port==tcp_listen_port && FwOwnNet(ip) ||
+	FwAllows(NET_TCP,ip,port);
+}
+
+U0 FwSayMore(CFwDrop *d)
+{//One line for all the repeats since the last one
+  U8 *st="in: protocol %d from";
+  if (!d->more)
+    return;
+  if (d->out)
+    st="out: protocol %d to";
+  st=MStrPrint("Not let %s %%d.%%d.%%d.%%d port %%d, %%d times more in %%d s",st);
+  LogPut(LP_FIREWALL,LL_DETAIL,st,d->proto,d->ip.u8[3],d->ip.u8[2],d->ip.u8[1],d->ip.u8[0],d->port,
+	d->more,(d->time-d->since+JIFFY_FREQ-1)/JIFFY_FREQ);
+  Free(st);
+  d->more=0;
+  d->since=cnts.jiffies;
+}
+
+U0 FwTick(Bool all=FALSE)
+{//Called by the Net task. Once a second: what was only counted gets its line.
+  I64 i,now=cnts.jiffies;
+  CFwDrop *d;
+  if (now<fw_tick_at && !all)
+    return;
+  fw_tick_at=now+JIFFY_FREQ;
+  for (i=0;i<FW_LOG_NUM;i++) {
+    d=&fw_log[i];
+    if (d->more && (all || now>=d->say_at || now-d->time>=FW_SAME)) {
+      FwSayMore(d);
+      d->gap=MinI64(d->gap*2,FW_SAY_MOST);
+      d->say_at=now+d->gap;
+    }
+  }
+}
+
 U0 FwDrop(Bool out,I64 proto,I64 ip,I64 port)
 {
   CFwDrop *d;
+  I64 i,now=cnts.jiffies;
   if (fw.testing)
     return;
   if (out)
     fw.drops_out++;
   else
     fw.drops_in++;
+  for (i=0;i<FW_LOG_NUM;i++) {
+    d=&fw_log[i];
+    if (d->n && d->ip==ip && d->port==port && d->proto==proto && d->out==out && now-d->time<FW_SAME) {
+      d->time=now;
+      d->n++;
+      d->more++;
+      return;
+    }
+  }
   d=&fw_log[fw.log_next];
   fw.log_next=(fw.log_next+1)%FW_LOG_NUM;
-  d->time=cnts.jiffies;
+  FwSayMore(d);
+  d->time=d->since=now;
+  d->n=1;
+  d->more=0;
+  d->gap=FW_SAY_FIRST;
+  d->say_at=now+d->gap;
   d->out=out;
   d->proto=proto;
   d->ip=ip;
@@ -189,10 +252,11 @@ Bool FwOut(CNetPkt *p)
 }
 
 Bool FwARP(I64 ip)
-{//ARP only reaches our own network: asking for the router or a machine here, answering one.
+{//ARP only reaches our own network: asking for the router or a machine here, answering one. Also our
+//own address and the one we are about to take: does anybody else have it? (NetCfg.HC)
   if (!fw.ready || fw.panic)
     return FALSE;
-  return !ip || FwOwnNet(ip) || (net.gate && ip==net.gate);
+  return !ip || ip==net.ip || ip==net.probe_ip || FwOwnNet(ip) || (net.gate && ip==net.gate);
 }
 
 Bool FwReady()
@@ -336,7 +400,7 @@ Bool FwTest()
 {//Made-up packets with made-up settings. The real ones are put back afterwards.
   CFwRule save_rules[FW_RULE_NUM];
   I64 save_num=fw.rule_num,ip=net.ip,mask=net.mask,gate=net.gate,d1=net.dns1,d2=net.dns2,
-	lp=tcp_listen_port,bad=0,pin=fw.passed_in,pout=fw.passed_out;
+	lp=tcp_listen_port,bad=0,probe=net.probe_ip,pin=fw.passed_in,pout=fw.passed_out;
   Bool save_ready=fw.ready,save_panic=fw.panic;
   MemCpy(save_rules,fw_rules,sizeof(CFwRule)*FW_RULE_NUM);
   fw.testing=TRUE;
@@ -368,11 +432,19 @@ Bool FwTest()
   bad+=FwTestPkt(FALSE,NET_UDP,0x0A000001,NET_IP_ALL,5000,53);	//Broadcast, not DHCP
   bad+=FwARP(0x08080808);
   bad+=!FwARP(0x0A000007);
+  bad+=!FwARP(net.ip);			//Telling that it is ours, hearing that it isn't
+  net.ip=net.mask=net.gate=0;		//Before we have an address: only the one we want
+  net.probe_ip=0x0A000033;
+  bad+=!FwARP(0x0A000033);
+  bad+=FwARP(0x0A000034);
+  net.probe_ip=0;
+  net.ip=0x0A000032; net.mask=0xFFFFFF00; net.gate=0x0A000001;
   fw.panic=TRUE;
   bad+=FwTestPkt(TRUE,NET_UDP,net.ip,0x0A000001,5000,53);	//Panic stops everything
   bad+=FwTestPkt(FALSE,NET_TCP,0x0A000007,net.ip,40000,22);
   MemCpy(fw_rules,save_rules,sizeof(CFwRule)*FW_RULE_NUM);
   fw.rule_num=save_num;
+  net.probe_ip=probe;
   net.ip=ip; net.mask=mask; net.gate=gate; net.dns1=d1; net.dns2=d2;
   tcp_listen_port=lp;
   fw.passed_in=pin; fw.passed_out=pout;
@@ -462,8 +534,10 @@ U0 FwRuleSt(U8 *dst,CFwRule *r)
 public U0 FwRep(I64 last=16)
 {//The rules, the counts, and the last few things stopped.
   I64 i,j,n=0;
-  U8 st[128],ip[16];
+  U8 st[128],ip[16],times[32];
+  Bool shown[FW_LOG_NUM];
   CFwDrop *d;
+  MemSet(shown,0,sizeof(shown));
   if (fw.panic)
     "$$RED$$The network is cut off (FwPanic). FwPanic(FALSE); allows it again.$$FG$$\n";
   else if (!fw.ready)
@@ -481,18 +555,24 @@ public U0 FwRep(I64 last=16)
   "  In:  %d let in, %d stopped\n",fw.passed_in,fw.drops_in;
   "  Out: %d let out, %d stopped\n",fw.passed_out,fw.drops_out;
   for (i=0;i<FW_LOG_NUM && n<last;i++) {
-    j=(fw.log_next+FW_LOG_NUM-1-i)%FW_LOG_NUM;
-    d=&fw_log[j];
-    if (!d->time)
+    d=NULL;
+    for (j=0;j<FW_LOG_NUM;j++)		//A repeat stays in its place, so the order is by time
+      if (fw_log[j].n && !shown[j] && (!d || fw_log[j].time>d->time))
+	d=&fw_log[j];
+    if (!d)
       break;
+    shown[d-fw_log]=TRUE;
+    *times=0;
+    if (d->n>1)
+      StrPrint(times,", %d times",d->n);
     if (!n)
       "\n$$PURPLE$$Last stopped$$FG$$ (newest first)\n";
     if (d->out)
-      "  %5ds ago  out  %-4s to   %s port %d\n",(cnts.jiffies-d->time)/JIFFY_FREQ,
-	    FwProtoSt(d->proto),NetIPSt(ip,d->ip),d->port;
+      "  %5ds ago  out  %-4s to   %s port %d%s\n",(cnts.jiffies-d->time)/JIFFY_FREQ,
+	    FwProtoSt(d->proto),NetIPSt(ip,d->ip),d->port,times;
     else
-      "  %5ds ago  in   %-4s from %s to port %d\n",(cnts.jiffies-d->time)/JIFFY_FREQ,
-	    FwProtoSt(d->proto),NetIPSt(ip,d->ip),d->port;
+      "  %5ds ago  in   %-4s from %s to port %d%s\n",(cnts.jiffies-d->time)/JIFFY_FREQ,
+	    FwProtoSt(d->proto),NetIPSt(ip,d->ip),d->port,times;
     n++;
   }
 }

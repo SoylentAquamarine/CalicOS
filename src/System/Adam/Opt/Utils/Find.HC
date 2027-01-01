@@ -116,7 +116,7 @@ I64 FindFile(U8 *needle_str,U8 *haystack_filename,
 		doc->cur_col=doc_e->min_col;
 		DocWrite(doc);
 		DocDel(doc);
-		"Wrote:%s\n",name_buf;
+		"Wrote:%Q\n",name_buf;
 		Ed(name_buf);
 		doc=DocRead(name_buf, DOCF_PLAIN_TEXT_TABS);
 		doc_e=doc->cur_entry;
@@ -136,7 +136,7 @@ I64 FindFile(U8 *needle_str,U8 *haystack_filename,
   }
   if (write_this_file) {
     DocWrite(doc);
-    "Wrote:%s\n",doc->filename.name;
+    "Wrote:%Q\n",doc->filename.name;
   }
   DocDel(doc);
   return cnt;
@@ -241,11 +241,11 @@ I64 FindWiz()
       if (g->whole_labels)
 	CatPrint(buf,"+l");
       if (g->replace)
-	st=MStrPrint("\"$$$$WW+H,1$$$$\";Cd(\"%s\");"
+	st=MStrPrint("\"$$$$WW+H,1$$$$\";Cd(\"%$$Q\");"
 	      "Find(\"%Q\",\"%Q\",\"%Q\",\"%Q\");UserTaskCont;",
 	      dir,g->find_text,g->filemask,buf,g->replace_text);
       else
-	st=MStrPrint("\"$$$$WW+H,1$$$$\";Cd(\"%s\");"
+	st=MStrPrint("\"$$$$WW+H,1$$$$\";Cd(\"%$$Q\");"
 	      "Find(\"%Q\",\"%Q\",\"%Q\");UserTaskCont;",
 	      dir,g->find_text,g->filemask,buf);
       res=PopUp(st);

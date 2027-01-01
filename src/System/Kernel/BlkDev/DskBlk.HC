@@ -271,5 +271,7 @@ Bool BlkWrite(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
 Bool BlkWriteLater(CDrv *dv,U8 *buf,I64 blk,I64 cnt)
 {//Write without waiting for the disk to put it down for good: many times faster. In a power cut each
 //block written since the last DrvFlush or BlkWrite may be the new or the old one, in any mixture.
-  return BlkWrite2(dv,buf,blk,cnt,TRUE);
+//It throws when nothing was written: many callers go on without looking at the result.
+  if (!BlkWrite2(dv,buf,blk,cnt,TRUE)) throw('Drv');
+  return TRUE;
 }

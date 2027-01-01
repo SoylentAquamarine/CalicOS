@@ -161,6 +161,16 @@ asked for a whole drive, anything on C outside `C:/Home`, `C:/Home` itself, `~/R
 name with `~`, `..` or a dot or blank at its end (FAT has second names for those). Writing isn't there yet: a document that a program
 writes could hold a button that runs in ring 0 when it is clicked.
 
+**A person's own program that doesn't say it** (also one that they put into `C:/Programs`; not games, not programs that come with the system): it looks in its
+own folder first. If the file isn't there, but beside its source, in the folder it was started in, or where a whole path leads, the system
+asks: "C:/Home/Look.HC wants to read files in this folder". Decided by Steve, 1 January 2027: "program should be able to ask". The code is `AskRead.HC`.
+- A yes is for reading the files right in that folder, not those in the folders inside it, until the program ends. There is no "always"
+- Each folder is asked for once in a run, 16 at most. After three times no (the network counts too) nothing is asked any more
+- After a no the program is told the same as if there were no such file. What it writes goes into its own folder, as ever
+- Never, whatever was allowed: `etc`, `ssh`, `Keys.*`, the Recycle Bin, the logs, `~/Ring3`, names with `~` in them
+- The program waits for the answer. If its window isn't in front, it waits until it is: so two programs ask one after the other. Without a window, as over SSH, it is a no at once
+- Once it took in a source from elsewhere it isn't asked, and once it was allowed something it can't take one in
+
 ### More sources while it runs
 
 A program can take in levels, computer players or songs that are Calico C sources. It names their folders in its source:
@@ -252,7 +262,8 @@ as text, and gives the text to the system: `SongPlay(name,buf,size)`, `SongStop`
 The code is `Song.HC`, the test `tools/tests/song_vm.py`.
 
 Each program has its own name for what it keeps (`R3ProgName`), also for saved settings: those are compiled into it, so a shared file
-would let one program put code into another that is allowed more.
+would let one program put code into another that is allowed more. A folder's name has at most 37 letters here, so a longer name becomes its first
+six letters, `##` and a checksum (`R3ProgFile`).
 
 **What a program sees differently:**
 - One processor, number 0 (`mp_cnt` is 1, `Gs` is a copy of its own)

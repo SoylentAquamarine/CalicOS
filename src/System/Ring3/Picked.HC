@@ -124,7 +124,7 @@ U8 *R3AskFile(CR3Ask *a,Bool dir)
     what="folder";
     mode="FM_PICK_DIR";
   }
-  st=MStrPrint("WinTallNew;WinTitle(\"%s asks for a %s: Enter\");Cd(\"%Q\");FileMgr(%s,Fs->parent_task);",
+  st=MStrPrint("WinTallNew;WinTitle(\"%$$Q asks for a %s: Enter\");Cd(\"%$$Q\");FileMgr(%s,Fs->parent_task);",
 	a->prog,what,a->dir,mode);
   do {
     again=FALSE;
@@ -305,8 +305,12 @@ U0 R3PickDel(CR3Win *w,CR3Pick *k)
 
 U8 *R3KeptFile(CR3Win *w)
 {//Where the system keeps what this program remembers. NULL: only programs that come with the system may. Free it
+  U8 *name,*res;
   if (!w->parts || StrNICmp(w->parts,"C:/Programs/",12) && StrNICmp(w->parts,"C:/Games/",9)) return NULL;
-  return MStrPrint("::/etc/Picked-%s.TXT",w->prog);
+  name=R3ProgFile(w->prog,CDIR_FILENAME_LEN-12);
+  res=MStrPrint("::/etc/Picked-%s.TXT",name);
+  Free(name);
+  return res;
 }
 
 U0 R3KeptLoad(CR3Win *w)

@@ -199,7 +199,7 @@ public U0 ACDDefsPut(CDoc *doc=NULL,U8 *st,I64 num=-1)
 U0 ACDPopUpDef(U8 *st,I64 num=-1,CTask *parent=NULL)
 {
   U8 *buf;
-  buf=MStrPrint("ACDDefsPut(DocPut,\"%s\",%d);View;",st,num);
+  buf=MStrPrint("ACDDefsPut(DocPut,\"%$$Q\",%d);View;",st,num);
   PopUp(buf,parent);
   Free(buf);
 }
@@ -220,6 +220,8 @@ Bool ACShell(CTask *task)
 {//Is a command line in ring 3 open in this window? Only on this processor: its names can't go away meanwhile
   return TaskValidate(task) && task->gs==Gs && task->r3_proc && task->r3_proc->syms && task->cmp_names;
 }
+
+Bool (*ac_shell_name)(U8 *name)=NULL;	//A command that the system carries out for such a line: Ring3/Term.HC
 
 Bool ShellName(CTask *task,U8 *name,Bool *_own=NULL)
 {//Can a line in this ring 3 command line use this name? *_own: it was made there, not in the library

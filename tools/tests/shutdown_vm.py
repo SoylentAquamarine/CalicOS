@@ -32,12 +32,22 @@ gate:     the gate for new files: who begins one waits and isn't counted, a writ
 lost:     the shutdown's own task is ended: the box goes, and a new shutdown can be asked for.
 textonly: in the text-only start no settings are loaded, and the power button's hardware is left alone.
 finish:   the shutdown's own task is ended after programs were: the computer is switched off all the same.
+refuses:  a second disk can't put down what it was given: the log and the box name it.
+holder:   which disk counts for the shutdown after its holder was ended (the choice alone, flags set by hand).
+second:   a program holds a second disk with an unflushed block and asks for power off: the disk is written out.
+heldonly: the asker holds the start-up disk and nothing else touches it: it is written out and named.
+late:     a disk needs 14 s to empty its cache: the power stays on until it has answered.
+turn:     three slow disks use up the time for all disks: the healthy fourth still gets its try.
+rests:    a disk task that waits as the SATA and NVMe drivers do isn't called a file that is still being written.
+wake:     a disk task that was left behind comes back during the last steps, at ten moments: each restart comes.
+bootfail: the start-up disk says no to its flush: the restart comes, the next start says the stop wasn't clean.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
 settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
 blank:    the screen goes dark after a minute without input and comes back with a key.
 control:  off and write on an image from before this work must fail: python3 ... OLDIMAGE control
 Without names: all parts but control. Two minutes a part or less.
 """
+import json
 import re
 import shutil
 import socket
@@ -49,7 +59,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.qtype import key  # noqa: E402
-from tools.tests import log_vm as lv, slot_vm as sv  # noqa: E402
+from tools.tests import log_vm as lv, slot_vm as sv, storage_vm as st  # noqa: E402
 
 UP = r"""
 while (!desktop_drawn) Sleep(100);
@@ -509,6 +519,26 @@ def held(image):
         print(f"    start 2 is in the log {time.time()-t:.0f} s after the text was typed (the program asks 30 s after the desktop)")
         show_steps(lines(vm, r" 1 \S+ \d+ note start ShutDown Restart asked for by a program \(task Holder\), wait 0 s",
                          r" 1 \S+ \d+ warning start ShutDown Shutdown: unsaved text in 1 windows",
+                         r" 1 \S+ \d+ \S+ start ShutDown Shutdown steps: .*disks written out: .*C",
+                         r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad))
+        next_start(vm, 2, bad)
+    finally:
+        vm.done()
+    return bad
+
+
+def heldonly(image):
+    """The program that asks for the restart holds the start-up disk, and nothing makes the log write at once
+    (no warning, as in `held`). The shutdown ends the program, the disk then looks unused, and nobody touches it
+    before the disks' turn. It must be written out and named all the same."""
+    vm, bad = VM(image, "heldonly", UP + HELD), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        if not vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 150):
+            return ["no restart within 150 s"]
+        show_steps(lines(vm, r" 1 \S+ \d+ note start ShutDown Restart asked for by a program \(task Holder\), wait 0 s",
                          r" 1 \S+ \d+ \S+ start ShutDown Shutdown steps: .*disks written out: .*C",
                          r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad))
         next_start(vm, 2, bad)
@@ -982,7 +1012,9 @@ def settings(image):
     try:
         if not vm.up():
             return ["the desktop didn't come"]
-        vm.press("ctrl-alt-t")
+        vm.press("ctrl-alt-shift-t")    # Full rights: the usual terminal doesn't have this one
+        vm.wait(4)
+        vm.press("right", "ret")
         vm.wait(4)
         vm.type("SetPowerOpen(0);\n")
         vm.wait(3)
@@ -1381,6 +1413,467 @@ def finish(image):
     return bad
 
 
+HOLDER = r"""
+U0 HolderTest()
+{//What a disk looks like after the task that held it was ended: not "initialized", and it was
+//written to without a flush. The flags are put back before any other task runs.
+  CBlkDev *bd=Let2BlkDev('C');
+  CDrv *dv;
+  I64 old,a,b,c,k,j,held=1,i=(bd(I64)-blkdev.blkdevs(I64))/sizeof(CBlkDev);
+  U8 *st;
+  for (k=0;k<300 && held;k++) {	//Not while another task has a table block of this disk held back
+    held=0;
+    for (j=0;j<DRVS_NUM;j++) {
+      dv=&blkdev.drvs[j];
+      if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd==bd) {
+	if (Bt(&dv->fat_blk_dirty,0)) held=1;
+      }
+    }
+    if (held) Sleep(10);
+  }
+  old=bd->flags;
+  sd_disk[i].was=FALSE;
+  bd->flags=old&~BDF_INITIALIZED|0x800;
+  a=SdBdUse(bd);
+  bd->flags=old&~(BDF_INITIALIZED|0x1800);
+  b=SdBdUse(bd);
+  sd_disk[i].was=TRUE;	//As if a shutdown had been asked for while the disk was in use
+  c=SdBdUse(bd);
+  sd_disk[i].was=FALSE;
+  bd->flags=old;
+  st=MStrPrint("unwritten %d nothing %d was in use %d\n",a,b,c);
+  if (held) st=MStrPrint("a table block was held back for 3 s: no test\n");
+  FileWrite("::/Home/HOLDER.TXT",st,StrLen(st));
+}
+HolderTest;
+"""
+
+
+def holder(image):
+    """A disk whose holder was ended counts for the shutdown if it has something unwritten, or if it was in use
+    when the shutdown was asked for (the shutdown itself ends the holder then); else not.
+    Only the choice is tried, with the flags set by hand: no second disk is in this machine."""
+    vm, bad = VM(image, "holder", UP + HOLDER), []
+    want = "unwritten 1 nothing 0 was in use 1"
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.wait(3)
+        said = vm.text("Home/HOLDER.TXT").strip()
+        print("    " + (said or "nothing written"))
+        if said != want:
+            bad.append("expected: " + want)
+    finally:
+        vm.done()
+    return bad
+
+
+def more_disks(vm, n):
+    """N more SATA disks, each with one FAT32 partition that has FATMARK.TXT."""
+    from tools.tests import storage_vm as st
+    for i in range(n):
+        path = vm.folder / f"x{i}.raw"
+        st.test_disk(path, False)
+        vm.drives += ["-drive", f"id=x{i},if=none,format=raw,cache=unsafe,file={path}",
+                      "-device", f"ide-hd,drive=x{i},bus=ide.{i+1}"]
+
+
+def sx(go):
+    """Hook code: the added disks' letters in sx_let, and up to three disks whose answer to "empty your cache"
+    the test changes, for the shutdown's disk tasks only: late by sx_ms (bits in sx_slow), or no (bits in sx_no)."""
+    text = "U8 sx_let[8];\nI64 sx_n=0,sx_ms=0,sx_slow=0,sx_no=0,sx_once=0,sx_rest=0,sx_seen=0,*sx_w=NULL;\n"
+    for i in range(3):
+        text += f"""Bool (*sx_real{i})(U8 *buf,I64 blk,I64 cnt,Bool wr);
+Bool SxXfer{i}(U8 *buf,I64 blk,I64 cnt,Bool wr)
+{{
+  Bool r;
+  I64 k;
+  if (wr==TRUE && !StrCmp(Fs->task_name,"ShutDown disk")) {{
+    if (sx_no&{1 << i}) {{
+      if (cnt>0) (*sx_real{i})(buf,blk,cnt,2);
+      return FALSE;
+    }}
+    r=(*sx_real{i})(buf,blk,cnt,wr);
+    if (sx_slow&{1 << i}) {{
+      if (sx_once) sx_slow&=~{1 << i};	//Slow the first time only
+      OutU8(0xE9,'A'+{i});	//"Asked", for the test
+      if (sx_rest && sx_w) {{	//It waits as the SATA and NVMe drivers do: the task counts as writing a file
+	if (!Fs->fs_wr) Fs->fs_wr_end=0;
+	Fs->fs_wr++;
+	lock (*sx_w)++;
+	for (k=0;k<sx_ms;k+=20) {{
+	  Sleep(20);
+	  if (!sx_seen) {{
+	    if (StrFind("still being written",sd_skip)) {{
+	      sx_seen=1;
+	      OutU8(0xE9,'W');	//The box calls this task a file
+	    }}
+	  }}
+	}}
+	Fs->fs_wr--;
+	lock (*sx_w)--;
+      }} else
+      Sleep(sx_ms);	//After the disk's own work. The disk's lock is held, as with a slow disk
+      OutU8(0xE9,'a'+{i});	//"Answered", for the test: QEMU's debug port, if it has one
+    }}
+    return r;
+  }}
+  return (*sx_real{i})(buf,blk,cnt,wr);
+}}
+U0 SxHook{i}(U8 l)
+{{
+  CBlkDev *bd=Let2BlkDev(l);
+  sx_real{i}=bd->RAM_dsk;
+  bd->RAM_dsk=&SxXfer{i};
+}}
+"""
+    return text + r"""U0 SxFind()
+{
+  U8 l,nm[32];
+  for (l='D';l<='S';l++) {
+    StrPrint(nm,"%c:/FATMARK.TXT",l);
+    if (Let2Drv(l,FALSE)) {
+      if (FileFind(nm) && sx_n<8) sx_let[sx_n++]=l;
+    }
+  }
+  if (sx_n) FileWrite("::/Home/SX.TXT",sx_let,sx_n);
+  else FileWrite("::/Home/SX.TXT","-",1);
+}
+U0 SxDo()
+{
+""" + go + r"""}
+U0 SxGo(I64)
+{
+  while (!desktop_drawn) Sleep(100);
+  Sleep(4000);
+  SxFind;
+  SxDo;
+}
+Spawn(&SxGo,NULL,"SxGo");
+"""
+
+
+def sx_vm(image, name, go):
+    """The hook code goes into Adam's own memory: the shutdown ends the terminal that a test's code usually
+    runs in, and its memory with it, and the disks would then call into nothing."""
+    return VM(image, name, UP + 'Adam("#include \\"::/Home/Sx\\";");\n', files=[("Home/Sx.HC", sx(go).encode())])
+
+
+def sx_letters(vm, n, seconds=40):
+    vm.wait(seconds, lambda: vm.text("Home/SX.TXT"))
+    found = vm.text("Home/SX.TXT").strip()
+    return found if len(found) == n and found != "-" else ""
+
+
+SECOND = r"""  CDrv *dv;
+  U8 *b=MAlloc(512);
+  CHashExport *e=HashFind("BlkWriteLater",adam_task->hash_table,HTT_EXPORT_SYS_SYM);
+  Bool (*later)(CDrv *dv,U8 *buf,I64 blk,I64 cnt);
+  if (!sx_n || !e) return;
+  later=e->val;
+  dv=Let2Drv(sx_let[0]);
+  DrvLock(dv);	//A program that holds the second disk, has written a block without a flush, and asks
+  BlkRead(dv,b,dv->drv_offset,1);
+  (*later)(dv,b,dv->drv_offset,1);
+  FileWrite("::/Home/ASK.TXT","x",1);
+  ShutDown(SD_OFF,0,"a test (a program that holds a disk)");
+"""
+
+
+def second(image):
+    """A program holds a second disk, has written a block to it without a flush, and asks for power off. The
+    shutdown ends it first; the disk then looks unused. It must be written out and named all the same."""
+    vm, bad = sx_vm(image, "second", SECOND), []
+    more_disks(vm, 1)
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        letter = sx_letters(vm, 1)
+        vm.wait(20, lambda: vm.text("Home/ASK.TXT"))      # The machine may be off by now: look once more
+        if not letter or not vm.text("Home/ASK.TXT"):
+            return ["the second disk wasn't found, or the block wasn't written: no test"]
+        if vm.off_within(45) is None:
+            bad.append("not off within 45 s")
+        vm.stop()
+        text = lines(vm, r"asked for by a test \(a program that holds a disk\)", bad=bad)
+        steps = re.findall(r"Shutdown steps: [^\n]*", text)
+        print("    log:", (steps or ["no line with the steps"])[-1][:230])
+        if not steps or not re.search(rf"disks written out:[ A-Z]* {letter}\b", steps[-1]):
+            bad.append(f"disk {letter} isn't named as written out")
+        if f"disk {letter}" in (steps or [""])[-1].split("skipped:")[-1] and "skipped:" in steps[-1]:
+            bad.append(f"disk {letter} is named as skipped")
+    finally:
+        vm.done()
+    return bad
+
+
+LATE = r"""  if (!sx_n) return;
+  SxHook0(sx_let[0]);
+  sx_slow=1;
+  sx_ms=14000;
+  FileWrite("::/Home/ASK.TXT","x",1);
+  ShutDown(SD_OFF,0,"a test (a disk that is slow to empty its cache)");
+"""
+
+
+def late(image):
+    """A second disk needs 14 s to empty its cache. The shutdown goes on after 5 s and says so, but the power
+    stays on until the disk has answered."""
+    vm, bad = sx_vm(image, "late", LATE), []
+    more_disks(vm, 1)
+    port = vm.folder / "port"
+    vm.drives += ["-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9"]
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        letter = sx_letters(vm, 1)
+        if not letter or not vm.wait(20, lambda: vm.text("Home/ASK.TXT")):
+            return ["the second disk wasn't found, or nothing was asked: no test"]
+        t = time.time()
+        vm.wait(9)
+        save_png(vm.picture("waiting"))
+        took = vm.off_within(50)
+        if took is None:
+            return bad + ["not off within 60 s"]
+        print(f"    off {time.time()-t:.1f} s after the request")      # The machine's own seconds can be shorter
+        vm.stop()
+        if not port.exists() or b"a" not in port.read_bytes():
+            bad.append("the power went before the disk had answered (14 s of the machine's own time)")
+        lines(vm, rf"skipped: [^\n]*disk {letter} doesn't answer", r"note start \S+ Clean stop", bad=bad)
+    finally:
+        vm.done()
+    return bad
+
+
+RESTS = r"""  if (!sx_n) return;
+  SxHook0(sx_let[0]);
+  sx_slow=1;
+  sx_rest=1;
+  sx_w=SdKernel("fs_writes");
+  sx_ms=30000;	//Longer than the shutdown takes: the task is in its wait at every later step
+  FileWrite("::/Home/ASK.TXT","x",1);
+  ShutDown(SD_RESTART,0,"a test (a disk task that counts as a writer)");
+"""
+
+
+def rests(image):
+    """A disk doesn't answer, and its task waits the way the SATA and NVMe drivers wait: it counts as a task
+    that writes a file (DskRest in the kernel). The shutdown names the disk. It must not say as well that a
+    file is still being written: that count is for the programs' files."""
+    vm, bad = sx_vm(image, "rests", RESTS), []
+    more_disks(vm, 1)
+    port = vm.folder / "port"
+    vm.drives += ["-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9"]
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        letter = sx_letters(vm, 1)
+        if not letter or not vm.wait(20, lambda: vm.text("Home/ASK.TXT")):
+            return ["the second disk wasn't found, or nothing was asked: no test"]
+        if vm.wait_log(r" 1 \S+ \d+ \S+ start ShutDown Shutdown steps:", 60):
+            save_png(vm.picture("box"))
+        if not vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 120):
+            return ["no restart within 120 s"]
+        seen = port.read_bytes() if port.exists() else b""
+        print(f"    the debug port: {seen.decode('latin-1')}")
+        if b"A" not in seen or b"a" in seen:
+            bad.append("the disk's task wasn't in its wait during the last steps: no test")
+        if b"W" in seen:
+            bad.append("the box called the shutdown's own disk task a file that is still being written")
+        lines(vm, rf"skipped: [^\n]*disk {letter} doesn't answer", r"note start \S+ Clean stop", bad=bad)
+        text = vm.log()
+        if "NOT counted as written out" in text:
+            bad.append("the log says the disks don't count as written out")
+    finally:
+        vm.done()
+    return bad
+
+
+TURN = r"""  if (sx_n!=3) return;
+  SxHook0('C');
+  SxHook1(sx_let[0]);
+  SxHook2(sx_let[1]);
+  sx_slow=7;
+  sx_ms=13000;
+  ShutDown(SD_RESTART,0,"a test (three slow disks and a healthy one)");
+"""
+
+
+def turn(image):
+    """Three disks are slow and use up the 12 s for all disks. The fourth is healthy: it must get its try and be
+    named as written out, not as busy."""
+    vm, bad = sx_vm(image, "turn", TURN), []
+    more_disks(vm, 3)
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        found = sx_letters(vm, 3)
+        if not found:
+            return ["the three disks weren't found: no test"]
+        last = found[2]
+        if vm.wait_log(r" 1 \S+ \d+ \S+ start ShutDown Shutdown steps:", 90):
+            save_png(vm.picture("box"))                 # The box names three disks then: more than one line
+        if not vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 150):
+            return ["no restart within 150 s"]
+        text = vm.log()
+        steps = re.findall(r"Shutdown steps: [^\n]*", text)
+        print("    log:", (steps or ["no line with the steps"])[-1][:300])
+        if not steps:
+            return ["the log has no line with the steps"]
+        done, _, skipped = steps[-1].partition("skipped:")
+        if not re.search(rf"disks written out:[ A-Z]* {last}\b", done):
+            bad.append(f"the healthy disk {last} isn't named as written out")
+        if f"disk {last}" in skipped:
+            bad.append(f"the healthy disk {last} is named as skipped")
+        if skipped.count("doesn't answer") != 3:
+            bad.append("the three slow disks aren't all named as not answering")
+    finally:
+        vm.done()
+    return bad
+
+
+WAKES = 10
+WAKE = r"""  U8 *st=NULL;
+  I64 n=0;
+  if (!sx_n) return;
+  if (FileFind("::/Home/WAKE.TXT")) st=FileRead("::/Home/WAKE.TXT");
+  if (st) n=*st-'a'+1;
+  if (n>=%d) return;
+  st=MStrPrint("%%c",'a'+n);
+  FileWrite("::/Home/WAKE.TXT",st,1);
+  SxHook0(sx_let[0]);
+  sx_slow=1;
+  sx_once=1;	//When the disk is asked once more in the last pass it answers at once
+  sx_ms=5100+n*450;	//From just after the disk is given up (5 s) until after the reset
+  ShutDown(SD_RESTART,0,"a test (a disk task that wakes late)");
+""" % WAKES
+
+
+def wake(image):
+    """A disk's task that was left behind comes back during the last steps: while the log stops, while the disks
+    are locked, while the box shows what was skipped, and just before the reset. Ten restarts, each with the
+    disk 0.45 s later. Every restart must come."""
+    vm, bad = sx_vm(image, "wake", WAKE), []
+    more_disks(vm, 1)
+    port = vm.folder / "port"
+    vm.drives += ["-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9"]
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        if not sx_letters(vm, 1):
+            return ["the second disk wasn't found: no test"]
+        last = WAKES + 1
+        if not vm.wait_log(rf" {last} \S+ \d+ note start \S+ Start {last}:", 75*WAKES):
+            starts = len(re.findall(r"note start \S+ Start \d+:", vm.log()))
+            save_png(vm.picture("stuck"))
+            bad.append(f"only {starts} of {last} starts came")
+        said = port.read_bytes() if port.exists() else b""
+        print(f"    the disk was asked {said.count(b'A')} times and had answered before the reset {said.count(b'a')} times")
+        if said.count(b"A") != WAKES:
+            bad.append(f"the slow disk was asked {said.count(b'A')} times, not {WAKES}")
+        if not 0 < said.count(b"a") < WAKES:
+            bad.append("the answers don't fall on both sides of the reset: the test doesn't cover the last steps")
+        text = vm.log()
+        if len(re.findall(r"skipped: [^\n]*doesn't answer", text)) < WAKES:
+            bad.append("the disk wasn't given up as not answering each time")
+    finally:
+        vm.done()
+    return bad
+
+
+BOOTFAIL = r"""  SxHook0('C');
+  sx_no=1;
+  FileWrite("::/Home/ASK.TXT","x",1);
+  ShutDown(SD_RESTART,0,"a test (the start-up disk says no to its flush)");
+"""
+
+
+def bootfail(image):
+    """The start-up disk says no when the shutdown tells it to empty its cache. Nothing more is written to it, so
+    the log's last lines are lost and the next start says "without a clean stop". The restart comes all the same."""
+    vm, bad = sx_vm(image, "bootfail", BOOTFAIL), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        if not vm.wait(30, lambda: vm.text("Home/ASK.TXT")):
+            return ["nothing was asked: no test"]
+        next_start(vm, 2, bad, clean=False)
+        if re.search(r" 1 \S+ \d+ note start \S+ Clean stop", vm.log()):
+            bad.append("'Clean stop' is in the log, though the disk was closed: the test didn't do what it says")
+    finally:
+        vm.done()
+    return bad
+
+
+REFUSES = r"""
+U0 RfGo()
+{
+  U8 l,b[512];
+  CDrv *dv;
+  CHashExport *e=HashFind("BlkWriteLater",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  Bool (*later)(CDrv *dv,U8 *buf,I64 blk,I64 cnt);
+  later=e->val;
+  for (l='D';l<='S';l++)
+    if ((dv=Let2Drv(l,FALSE)) && dv->bd!=Let2BlkDev('C') && FileFind(MStrPrint("%C:/FATMARK.TXT",l))) {
+      MemSet(b,'x',512);
+      (*later)(dv,b,dv->drv_offset+20,1);
+      FileWrite("::/Home/LET.TXT",&l,1);
+    }
+}
+RfGo;
+"""
+
+
+def refuses(image):
+    """Something waits in a second disk's memory, and the disk fails each flush"""
+    vm, bad = VM(image, "refuses", UP + REFUSES), []
+    extra, cfg = vm.folder / "extra.raw", vm.folder / "errors.txt"
+    st.test_disk(extra, False)
+    cfg.write_text('[inject-error]\nevent = "none"\niotype = "flush"\nerrno = "5"\n')
+    graph = {"driver": "blkdebug", "node-name": "bad", "config": str(cfg),
+             "image": {"driver": "raw", "file": {"driver": "file", "filename": str(extra)}}}
+    vm.drives = [*vm.drives, "-blockdev", json.dumps(graph), "-device", "ide-hd,drive=bad,bus=ide.1"]
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.wait(4)
+        let = vm.text("Home/LET.TXT")
+        if not let:
+            return ["the second disk wasn't found"]
+        menu(vm)
+        end, last = time.time() + 30, None
+        while vm.alive() and time.time() < end:      # What the box says last
+            pic = vm.picture("step")
+            if vm.alive() and pic.exists() and pic.stat().st_size > 1000 and .25 < dark(pic) < .7:
+                last = pic.replace(pic.with_name("box.ppm"))
+        if vm.alive():
+            bad.append("the machine is still on 30 s after Yes")
+        if last:
+            save_png(last)      # For people: "This couldn't be finished: disk ..."
+        text = vm.log()
+        show_steps(text)
+        if not re.search(rf"warning start ShutDown Shutdown: skipped: disk {let}: its cache couldn't be emptied", text):
+            bad.append(f"the log doesn't say that disk {let} failed")
+        if re.search(rf"disks written out:[ A-Z]* {let}[ ;]", text):
+            bad.append(f"the log says that disk {let} was written out")
+        if not re.search(r"disks written out:[ A-Z]* C", text):
+            bad.append("the log doesn't say that disk C was written out")
+        if not re.search(r"Clean stop", text):
+            bad.append("no clean stop of the log, which is on another disk")
+    finally:
+        vm.done()
+        extra.unlink(missing_ok=True)
+    return bad
+
+
 def loader_menu(vm):
     """Is the loader's start menu drawn? Orange lines on cream, as tools/tests/efi_m4.py looks for it."""
     from PIL import Image
@@ -1481,7 +1974,7 @@ PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "edit
          "program": program, "updater": updater, "keys": keys,
          "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
          "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost,
-         "textonly": textonly, "finish": finish, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "textonly": textonly, "holder": holder, "second": second, "late": late, "turn": turn, "wake": wake, "heldonly": heldonly, "rests": rests, "bootfail": bootfail, "finish": finish, "refuses": refuses, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():

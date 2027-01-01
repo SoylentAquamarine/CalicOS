@@ -131,19 +131,32 @@ U0 DrvFATBlkAlloc(CDrv *dv)
 U0 DrvFATBlkClean(CDrv *dv,I64 fat_sel=3)
 {//Write the block of the table that is in memory. Like all BlkWriteLater wrote it is only safe after
 //DrvFlush, or the next BlkWrite. Where two blocks need an order, the caller puts a DrvFlush between.
+//If the disk refuses, it is closed for writing, as after a failed flush, and the block is forgotten: it
+//would stand in the way of every later read, and those must go on.
+  CBlkDev *bd=dv->bd;
   if ((dv->fs_type==FSt_FAT32 || dv->fs_type==FSt_REDSEA) &&
        Bt(&dv->fat_blk_dirty,0)) {
-    if (dv->fat1==dv->fat2) {
-      BlkWriteLater(dv,dv->cur_fat_blk,dv->fat1+dv->cur_fat_blk_num,1);
-      LBtr(&dv->fat_blk_dirty,0);
-    } else {
-      if (fat_sel==3 || !fat_sel)
+    try {
+      if (dv->fat1==dv->fat2) {
 	BlkWriteLater(dv,dv->cur_fat_blk,dv->fat1+dv->cur_fat_blk_num,1);
-      if (fat_sel==3 || fat_sel==1) {
-	BlkWriteLater(dv,dv->cur_fat_blk,dv->fat2+dv->cur_fat_blk_num,1);
 	LBtr(&dv->fat_blk_dirty,0);
+      } else {
+	if (fat_sel==3 || !fat_sel)
+	  BlkWriteLater(dv,dv->cur_fat_blk,dv->fat1+dv->cur_fat_blk_num,1);
+	if (fat_sel==3 || fat_sel==1) {
+	  BlkWriteLater(dv,dv->cur_fat_blk,dv->fat2+dv->cur_fat_blk_num,1);
+	  LBtr(&dv->fat_blk_dirty,0);
+	}
       }
-    }
+    } catch
+      if (Fs->except_ch=='NvIO' || Fs->except_ch=='BlkDev') {
+	if (!(bd->flags&BDF_FLUSH_FAILED)) {
+	  bd->flags|=BDF_FLUSH_FAILED;
+	  LogPut(LP_FILES,LL_ERROR,"Drive %C: its table of files couldn't be written. Nothing more is written to this disk",Drv2Let(dv));
+	}
+	LBtr(&dv->fat_blk_dirty,0);
+	dv->cur_fat_blk_num=-1;
+      }
   }
 }
 
@@ -163,7 +176,10 @@ U0 DrvFATBlkSet(CDrv *dv,I64 c,I64 fat_sel=3)
       throw('Drv');
   }
   if (fat_blk_num!=dv->cur_fat_blk_num) {
-    DrvFATBlkClean(dv,fat_sel);
+    try
+      DrvFATBlkClean(dv,fat_sel);
+    catch	//The disk is closed for writing now: a program that writes hears that at its next write, one that reads goes on
+      if (dv->bd->flags&BDF_FLUSH_FAILED && !Bt(&dv->fat_blk_dirty,0)) Fs->catch_except=TRUE;
     //No block's number until the read worked. If it throws, the old block must not pass for the
     //new one: the next file would get clusters that are in use.
     dv->cur_fat_blk_num=-1;
@@ -410,17 +426,17 @@ U0 DrvRep()
       "%-10Z %04X %04X %02X\n",bd->type,"ST_BLKDEV_TYPES",
             bd->base0,bd->base1,bd->unit;
       if (st=DrvModelNum(drv_let)) {
-	"   Model# :%s\n",st;
+	"   Model# :%Q\n",st;
 	Free(st);
       }
       if (st=DrvSerialNum(drv_let)) {
-	"   Serial#:%s\n",st;
+	"   Serial#:%Q\n",st;
 	Free(st);
       }
       if (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE)
-	"   File=\"%s\"\n",bd->file_dsk_name;
+	"   File=\"%Q\"\n",bd->file_dsk_name;
       "   %016X-%016X\n$$FG$$$$BG$$",dv->drv_offset,dv->drv_offset+dv->size-1;
     }
   }
-  "Home Dir:\"%s\"\n",blkdev.home_dir;
+  "Home Dir:\"%Q\"\n",blkdev.home_dir;
 }

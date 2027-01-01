@@ -1,6 +1,6 @@
 # The command line in ring 3
 
-Plan, 31 December 2026. The first three steps and reading files work in QEMU: `R3Shell;` opens one, `exit` ends it. It is step 5 of [Old programs without a legacy mode](../PROTECTION.md#old-programs-without-a-legacy-mode).
+**The usual one since 1 January 2027** (Steve's decision): Start > Terminal, Ctrl-Alt-T, a new tab and the terminal of the development window. It is step 5 of [Old programs without a legacy mode](../PROTECTION.md#old-programs-without-a-legacy-mode).
 
 **What must stay:** you type a line of Calico C and it runs. A variable, a function or a class from one line is there on the next. `#include "File"` works. Up-arrow, completion and help work as now.
 
@@ -30,7 +30,39 @@ What any ring 3 program may do, with a person who types in the place of a source
 | `Settings`, `Files` and other windows | The system opens them by name, from a fixed list |
 | Drivers, disks, ports, assembler for the hardware | Only in a ring 0 command line |
 
-**The ring 0 command line stays**, and looks different, for the Owner. Until there are accounts (13) both are open to whoever sits at the computer, and the ring 0 one stays what opens by itself. Changing that is Steve's decision.
+**The ring 0 command line stays**: Start > System > Terminal with full rights, Ctrl-Alt-Shift-T, or `TermFull;`. It asks first, No in front, and is black on yellow with its own title. Until there are accounts (13) it is open to whoever sits at the computer.
+
+**Where ring 3 isn't running** (safe mode, no room for it in the address space) the ring 0 one opens by itself and says so. If ring 3 runs but the command line can't start, the question comes.
+
+**Unchanged:** SSH, the debugger, the start files, the console window, and the prompt that is left when a program ends. All ring 0.
+
+## What the system does for a typed line
+
+`Ring3/Term.HC` reads a line before the compiler gets it. If it has nothing but commands from its list, with plain text in quotes, the system carries them out. Nothing of the line is compiled in ring 0. Anything else is compiled for ring 3 as before.
+
+| Commands | Notes |
+|---|---|
+| `Dir` `Cd` `Type` `Find` `F` `FD` | `Dir` has links. `Type` shows documents and pictures. `Find` leaves out keys |
+| `Del` `DelTree`, and both with `Good` | Into the Recycle Bin, or for good. One question, with the number of files |
+| `DirMk` `Rename` `Move` `Copy` `CopyTree` | `*` and `?` work. Folders with keys in them aren't copied |
+| `Ed` `Plain` `Settings` `Files` `FileMgr` `Hardware` `TaskMgr` `PacketView` `Develop` `Console` `Ssh` `R3App` `Reboot` | Each in a window of its own |
+| `MemRep` `TaskRep` `NetRep` `ConnRep` `DrvRep` `DiskRep` `UsbRep` `CPURep` `RpComputer` `RpMemory` `RpUsb` `LogShow` `LogReport` `dmesg` `NetPing` `TraceRoute` | As text |
+| `TermFull` `Help` `Man` `Guide` `KeyMap` `View` | |
+
+- **A program can't reach this.** There is no system call for it: only a line from the keyboard gets there. A name that you made yourself goes before the list
+- **A change asks**, with whole paths. `DirMk` doesn't: it takes nothing away
+- **Files right in `C:/Home`** can be changed now, but no source, and none of the start files. On a stick or a second disk also those at the top, unless a system is on it
+- `FileWrite` from ring 3 asks for each file outside `~/Ring3/Files/CommandLine`
+- **Several lines:** it asks on while a bracket or comment is open, after a function's first line, and after `else`, `do`, `try`. An `else` on a line of its own after a finished `if` is too late
+- **Something that isn't there** is named, with the terminal that has it
+
+Still missing: variables and functions of one's own from the Home files, `Sql()`, replacing text in many files (`R`, `RD`), drives and partitions, `Kill`. They need the one with full rights.
+
+## F5, Run and `R3App`
+
+A source runs in ring 3 unless it is in `C:/System` or `C:/Programs/Examples`, at the top of `C:`, or a start file (`ProgSystem` in `DocPopUp.HC`). If it doesn't compile for ring 3, or calls something that isn't there, it says why, and the question for full rights comes. A program that looks for files of yours outside its own folder, `~/Ring3/Files/NAME`, makes the system ask (`AskRead.HC`, README). If the answer is no: when it ends, the system says which file it didn't find, where it looked, whether there is one where a program with full rights would look, and how to go on. It also says where the files are that it wrote. What it made isn't there any more at the prompt afterwards.
+
+Still ring 0: the compile check in the editor, Adam Include (Shift-F5).
 
 ## Order
 
@@ -41,7 +73,7 @@ What any ring 3 program may do, with a person who types in the place of a source
    system's, but not functions that a program in ring 3 doesn't have. **Help:** F1 as everywhere; `Help;` and `Man("Dir");`, alone on
    a line, open the page or the source. The system reads these two itself (`R3HelpLine` in `Host.HC`): a program can't open them.
    For a name that only the system has, `Man` says so. Tested in QEMU (`tools/tests/shell_vm.py`)
-5. [ ] Reading folders and files (works: `Dir`, `Cd`, `Type`, `FileRead`), then changing them. Never `etc`, `ssh` or `Keys.…`, on any drive: keys and passwords are there. `Copy`, `Move` and `Del` work for one file at a time: the system asks each time, with whole paths, No first. It never asks, and refuses, for the system's folders, `C:/Home` itself, `C:/Programs`, `C:/Games` and other programs' data. `FileWrite` only in `~/Ring3/Files/CommandLine` so far
+5. [x] Reading folders and files, then changing them. Never `etc`, `ssh` or `Keys.…`, on any drive: keys and passwords are there. The system asks each time, with whole paths, No first. It never asks, and refuses, for the system's folders, `C:/Programs`, `C:/Games` and other programs' data
 6. [x] The compiler for programs that compile while they run (To The Front): the same modules ([how](README.md#more-sources-while-it-runs))
 7. [ ] Attack it
 

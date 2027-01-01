@@ -140,7 +140,7 @@ I64 Dir(U8 *files_find_mask,Bool full)
       csize=Bsr(csize)/4+1;
       c=Bsr(c)/4+1;
 
-      "$$MA,T=\"Directory\",LM=\"PopUpCd;Dir;\n\"$$ of %s\n",st;
+      "$$MA,T=\"Directory\",LM=\"PopUpCd;Dir;\n\"$$ of %Q\n",st;
       if (full)
 	"__DATE__ __TIME__ %*ts %*ts\n",
 	      csize,"SIZE",c,"BLK";
@@ -196,20 +196,32 @@ Bool DirMk(U8 *filename,I64 entry_cnt=0)
   if (dirc=DirContextNew(filename)) {
     if (*dirc->mask) {
       if (!FileNameChk(dirc->mask))
-	PrintErr("Invalid FileName: \"%s\".\n",dirc->mask);
+	PrintErr("Invalid FileName: \"%Q\".\n",dirc->mask);
       else {
-	"Make Directory:%s\n",filename;
+	"Make Directory:%Q\n",filename;
 	name=MStrUtil(dirc->mask,
 	      SUF_REM_LEADING|SUF_REM_TRAILING|SUF_REM_CTRL_CHARS);
-	switch (dirc->dv->fs_type) {
-	  case FSt_REDSEA:
-	    res=RedSeaMkDir(dirc->dv,Fs->cur_dir,name,entry_cnt);
-	    break;
-	  case FSt_FAT32:
-	    res=FAT32MkDir(dirc->dv,Fs->cur_dir,name,entry_cnt);
-	    break;
-	  default:
-	    PrintErr("File System Not Supported\n");
+	try
+	  switch (dirc->dv->fs_type) {
+	    case FSt_REDSEA:
+	      res=RedSeaMkDir(dirc->dv,Fs->cur_dir,name,entry_cnt);
+	      break;
+	    case FSt_FAT32:
+	      res=FAT32MkDir(dirc->dv,Fs->cur_dir,name,entry_cnt);
+	      break;
+	    default:
+	      PrintErr("File System Not Supported\n");
+	  }
+	catch {
+	  if (!Bt(&sys_run_level,RLf_ONCE_USER) && (Fs->except_ch=='NvIO' || Fs->except_ch=='BlkDev')) {
+//During the start a disk that can't be written must not stop it. StartOS.HC makes /Temp
+	    LogPut(LP_FILES,LL_ERROR,"The folder %s couldn't be made",filename);
+	    Fs->catch_except=TRUE;
+	    res=FALSE;
+	  } else {
+	    Free(name);
+	    DirContextDel(dirc);
+	  }
 	}
 	Free(name);
       }
