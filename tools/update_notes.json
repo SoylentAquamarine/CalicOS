@@ -906,6 +906,7 @@
   "System/Settings/Logo.HC": {"what": "Supplies the CalicOS logo for Settings"},
   "System/Settings/MakeSettings.HC": {"what": "Loads the settings windows and their controls"},
   "System/Settings/PadWin.HC": {"what": "Shows game controllers and tests their buttons"},
+  "System/Settings/Power.HC": {"what": "Sets what the power button does and the shutdown wait"},
   "System/Settings/Reports.HC": {"what": "Computer, memory and USB reports in plain words"},
   "System/Settings/Settings.HC": {"what": "Organises settings and remembers your choices"},
   "System/Settings/Themes.HC": {"what": "Lets you choose and make colour themes"},

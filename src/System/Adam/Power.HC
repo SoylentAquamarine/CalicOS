@@ -236,11 +236,16 @@ Bool pw_btn_on=FALSE;
 
 public Bool PowerButtonOn()
 {//Begin to look at the power button. FALSE: this computer's button can't be read here.
-//Only when ACPI already looks after the hardware (the firmware switched it on): asking for that
-//from here would also take other work away from the firmware, which CalicOS doesn't do.
-  I64 en;
+  I64 en,i;
   PowerLook;
-  if (!acpi.button || !PwAcpiMode) return FALSE;
+  if (!acpi.button) return FALSE;
+  if (!PwAcpiMode && acpi.smi_cmd && acpi.smi_cmd<=0xFFFF && acpi.enable) {
+    //The firmware still looks after the power hardware, and a press would switch off at once or
+    //do nothing. Ask it to hand over, as every ACPI system does at its start.
+    OutU8(acpi.smi_cmd,acpi.enable);
+    for (i=0;i<30 && !PwAcpiMode;i++) Sleep(10);
+  }
+  if (!PwAcpiMode) return FALSE;
   if (!(InU8(0xA1)&2)) return FALSE;	//Line 9 is open: someone else handles ACPI's interrupt
   en=acpi.pm1a_evt+acpi.evt_len/2;
   OutU16(acpi.pm1a_evt,0x100);		//Forget a press from before

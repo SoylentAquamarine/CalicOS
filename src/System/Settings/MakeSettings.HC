@@ -11,3 +11,4 @@ Cd(__DIR__);;
 #include "CatArt"
 #include "Cat"
 #include "Reports"
+#include "Power"

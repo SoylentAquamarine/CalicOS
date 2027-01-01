@@ -50,7 +50,7 @@ I64 sd_busy=0;			//Bit 0: a shutdown is asked for or running
 I64 sd_state=SDS_IDLE;
 I64 sd_how=0,sd_secs=0,sd_left=0,sd_sel=0;
 Bool sd_person=FALSE,sd_ui=FALSE,sd_blocked=FALSE;
-U8 sd_who[64],sd_step[96],sd_skip[160];
+U8 sd_who[64],sd_step[96],sd_skip[160],sd_done[160];	//sd_done: what the steps did, for one line in the log
 CTask *sd_task=NULL,*sd_asker=NULL;
 I64 sd_asker_num=0;
 CTask *sd_t[SD_T_MAX];
@@ -574,7 +574,8 @@ U0 SdPrograms()
       Sleep(50);
     }
   }
-  LogPut(LP_START,LL_DETAIL,"Shutdown: %d programs, %d ended without their answer",n,forced);
+  CatPrint(sd_done,"%d programs closed",n);
+  if (forced) CatPrint(sd_done," (%d of them ended without their answer)",forced);
 }
 
 U0 SdNetwork()
@@ -589,6 +590,7 @@ U0 SdNetwork()
   SdStep("the SSH server stops");
   if (down) *down=TRUE;
   (*stop)();
+  CatPrint(sd_done,", SSH stopped");
   if (cur && task) {
     end=cnts.jiffies+SD_MS_SSH;
     while (*cur && *task!=sd_asker && cnts.jiffies<end) Sleep(20);
@@ -661,6 +663,7 @@ U0 SdDisks(Bool sync_only)
   CBlkDev *bd;
   CSdDisk *d;
   U8 st[64];
+  if (!sync_only) CatPrint(sd_done,", disks written out:");
   for (i=0;i<BLKDEVS_NUM;i++) {
     bd=&blkdev.blkdevs[i];
     d=&sd_disk[i];
@@ -686,11 +689,13 @@ U0 SdDisks(Bool sync_only)
 	  }
 	} else
 	  SdSkip(st);
-      } else
+      } else {
 	n++;
+	if (!sync_only && StrLen(sd_done)<150) CatPrint(sd_done," %C",bd->first_drv_let);
+      }
     }
   }
-  if (!sync_only) LogPut(LP_START,LL_DETAIL,"Shutdown: %d disks written out",n);
+  if (!sync_only && !n) CatPrint(sd_done," none");
 }
 
 U0 SdEnd()
@@ -714,6 +719,7 @@ U0 SdDown()
   I64 t0=cnts.jiffies;
   sd_state=SDS_DOWN;
   *sd_skip=0;
+  *sd_done=0;
   LogPut(LP_START,LL_NOTE,"Shutdown begins: %s",SdWord);
   try SdPrograms;
   catch {Fs->catch_except=TRUE; SdSkip("ending the programs (a fault)");}
@@ -723,8 +729,8 @@ U0 SdDown()
   catch Fs->catch_except=TRUE;
   try SdDisks(FALSE);
   catch {Fs->catch_except=TRUE; SdSkip("writing out the disks (a fault)");}
-  if (*sd_skip) LogPut(LP_START,LL_WARNING,"Shutdown: steps done in %d ms, skipped: %s",cnts.jiffies-t0,sd_skip);
-  else LogPut(LP_START,LL_NOTE,"Shutdown: steps done in %d ms, nothing skipped",cnts.jiffies-t0);
+  if (*sd_skip) LogPut(LP_START,LL_WARNING,"Shutdown steps: %s; %d ms; skipped: %s",sd_done,cnts.jiffies-t0,sd_skip);
+  else LogPut(LP_START,LL_NOTE,"Shutdown steps: %s; %d ms; nothing skipped",sd_done,cnts.jiffies-t0);
   StrCpy(sd_step,"the log stops");
   LogStop;	//Its line "Clean stop", and the start after this one knows. 3 s at most
   StrCpy(sd_step,"the disks are closed");
