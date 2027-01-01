@@ -212,8 +212,7 @@ class PsmLex
 
 U8 PsmLexChar(PsmLex *l)
 {//One letter of a text between quotes
-  U8 ch=*l->st++;
-  I64 i;
+  I64 i,ch=*l->st++;
   if (ch=='$$' && *l->st=='$$') l->st++;
   if (ch!='\\' || l->st>=l->end) return ch;
   ch=*l->st++;

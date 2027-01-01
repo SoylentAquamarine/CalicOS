@@ -1289,6 +1289,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
     w->parts=R3PartsDir(src);
     R3PartsTake(w);
     R3Hash(w,src);
+    if (song) Del(src,FALSE,FALSE,FALSE);	//Nobody needs it any more
     if (open) {
       open=FileNameAbs(open);
       R3Give(Fs,open);

@@ -61,7 +61,7 @@ while (!FileFind("~/Ring3/Files/Songs/ended.TXT")) {	//What the bad song says in
     if (!watch) Put("title",s->task_title);
     watch=s;
     st=DocSave(DocPut(s),&size);
-    if (size<0x3000 && StrLen(st)==size) StrCpy(all,st);
+    if (StrLen(all)<=StrLen(st)<0xC000) StrCpy(all,st);
     Free(st);
   }
   Sleep(50);
@@ -73,7 +73,7 @@ Put("one",MStrPrint("%d",n));
 Kill(pt);
 Sleep(1000);
 SongTask(&n);
-Put("dead",MStrPrint("%d %d %d %d",n,Left,ms.pos.z*0,(sys_code_bp->used_u8s-used)/1024));
+Put("dead",MStrPrint("%d %d %d",n,Left,(sys_code_bp->used_u8s-used)/1024));
 Put("tone",MStrPrint("%d",scrncast.ona));
 pt=User("R3App(\"::/Programs/CalicoMusic/Run.HC\");\n");
 Sleep(5000);
@@ -214,7 +214,7 @@ def main():
     check(kept("loops") == "1" and kept("stopped") == "0", f"ended 14 times at any moment, {kept('worst')} ms at most")
     check(out("one") == "1", "one at a time")
     dead = out("dead").split()
-    check(len(dead) == 4 and dead[:2] == ["0", "0"] and int(dead[3]) < 2048, f"gone with its program; files left, -, KB: {dead}")
+    check(len(dead) == 3 and dead[:2] == ["0", "0"] and int(dead[2]) < 2048, f"gone with its program; songs, files left, KB: {dead}")
     check(out("tone") == "0", "and silent")
     mine = lambda f: get(f"Home/Ring3/Files/CalicoMusic/{f}")  # noqa: E731
     names = sv.run("mdir", "-b", "-i", c, "::/Home/Ring3/Files/CalicoMusic", ok=False).decode().split()
@@ -229,6 +229,7 @@ def main():
     check("tempo= 2.480" in mine("child.HC") and "factor= 0.902" in mine("child.HC"), "and the same speed")
     check(out("END") == "0 0", f"ended, no song and no file left: {out('END')!r}")
     raw.unlink()
+    (folder / "evil.txt").write_text(evil)
     print(f"{failed} failed" if failed else "all passed", "- pictures in", folder)
     return failed
 

@@ -160,7 +160,10 @@ F64 JbPlay(CJuke *s)
   F64 res=0;
   U8 *buf=PlaceRead(s->name,&size);
   if (buf) {
-    if (SongPlay(s->title,buf,size)) res=MaxF64(PsmSongTime(buf,size),1);
+    if (SongPlay(s->title,buf,size)) {
+      res=PsmSongTime(buf,size);
+      if (res<1) res=1;
+    }
     Free(buf);
   }
   if (!res) PopUpOk("It can't be played.\n");
@@ -185,8 +188,9 @@ U8 *JukeBox(Bool load=FALSE)
   CJuke *s;
   F64 end=0;
   Bool more=TRUE,play;
-  U0 (*old_draw)(CTask *task,CDC *dc)=Fs->draw_it;
+  U0 (*old_draw)(CTask *task,CDC *dc);
   CCtrl *c=psm_sliders;
+  old_draw=Fs->draw_it;
   jb_load=load;
   jb_all=FALSE;
   c->flags&=~CTRLF_SHOW;

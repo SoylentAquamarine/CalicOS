@@ -203,6 +203,45 @@ SoundStreamDel(t);
 
 The code is `Stream.HC` and `SoundLib.HC`, the test `tools/tests/ring3_sound_vm.py`.
 
+### Files that the person picks
+
+A program sees its own folder. For anything else the system asks the person, in a window of its own that says which program asks.
+The program gets a number, never a path, and never a way to name another file.
+
+```
+I64 f=PickFile;            //a file to read: 0 if none was picked
+U8 *buf=PickRead(f,&size); //PickInfo(f,name,&size) gives its name without the folder
+I64 d=PickFolder;          //a folder: PickNames(d) lists it, PickIn(d,name) gives a number for a file in it
+I64 s=PickSave("Letter.TXT"); PickWrite(s,buf,size);   //the system asks before a file is replaced
+I64 n=PickNew("My disks"); PickPut(n,"a/b.TXT",buf,size); //a new folder in C:/Documents, for new files only
+while (f=PickGiven) ...    //files that were opened with this program in Files
+```
+
+- The program goes on while the window is open. The window takes no answer in its first 0.7 seconds, so a key meant for the program isn't one
+- The window comes only when the program is in front, one at a time
+- At most 1,200 numbers, files up to 64 MB to read. A new folder takes 20,000 files and 256 MB, and nothing in it can be changed or read by the program
+- Never `etc`, `ssh` or the keys. Saving goes to `C:/Documents`, to folders in `C:/Home`, and to other drives, never to programs, games or the system
+- What is saved this way opens as plain text, as everything a ring 3 program writes: a document could hold a macro. The list is `C:/etc/Walled.TXT`.
+  A copy made elsewhere isn't on the list
+- The numbers end with the program. One that came with CalicOS can have files remembered for its next start (`PickKeep`): the music player's list.
+  Settings > Programs shows them and takes them back
+- A program that took in a source from elsewhere gets none of this
+
+The code is `Picked.HC` and `PickLib.HC`, the test `tools/tests/pick_vm.py`. The music player and OldDisks use it (`music_player_vm.py`, `old_disks_vm.py`).
+
+### Songs
+
+A song of Calico Music is a source: playing it runs it. Anyone can have written it. So the editor never takes one in. It reads the notes and words
+as text, and gives the text to the system: `SongPlay(name,buf,size)`, `SongStop`, `SongRuns`. The song then runs as a program of its own.
+
+- It can draw, print, make notes, and see keys and the mouse in its own small window. Every other system call is refused: files, saved numbers, settings,
+  the network, questions, more sources, the sound stream, other songs (`R3SongMay`)
+- It has its own memory and never learns anything about the program that started it. That one learns only whether it still runs
+- While it is compiled it can only take in what lies in `~/Ring3/Songs`, where songs wait to be compiled
+- One song for each program. It ends with `SongStop`, with the next song, when its window is closed, and with its program
+
+The code is `Song.HC`, the test `tools/tests/song_vm.py`.
+
 Each program has its own name for what it keeps (`R3ProgName`), also for saved settings: those are compiled into it, so a shared file
 would let one program put code into another that is allowed more.
 
@@ -232,7 +271,7 @@ in ring 0. See [Calico C 0.13](../CALICO-C-CHANGELOG.md).
 A function that isn't there ends the program with "Not there for programs in ring 3 yet: NAME". `R3App` gives the program's
 result, -1 after a fault, -2 when it was stopped (Ctrl-Alt-C), -5 for a missing function.
 
-**Not yet:** files, the network, documents of its own, permissions to ask for (docs/PROTECTION.md). The
+**Not yet:** documents of its own. The
 code pages can be written, because a program's variables lie between its functions. Tests: `tools/tests/ring3_vm.py`, and
 `tools/tests/ring3_games_vm.py`, which plays every game and names the function and line of a fault.
 

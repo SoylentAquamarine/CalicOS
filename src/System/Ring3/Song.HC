@@ -68,7 +68,7 @@ public U0 R3SongRun()
 {//In the song's own task
   U8 *st=MStrPrint(R3_SONG_NAME,Fs);
   R3App(st,,,,TRUE);
-  Del(st,FALSE,FALSE,FALSE);
+  Del(st,FALSE,FALSE,FALSE);	//It couldn't be compiled
   Free(st);
 }
 
