@@ -61,10 +61,12 @@ U0 InputFilterTask()
       Fs->catch_except=TRUE;
     JobDel(tmpc);
   }
+  TaskLinksLock;
   Fs->next_input_filter_task->last_input_filter_task=Fs->last_input_filter_task;
   Fs->last_input_filter_task->next_input_filter_task=Fs->next_input_filter_task;
   if (!old_filter)
     LBtr(&Fs->last_input_filter_task->task_flags,TASKf_FILTER_INPUT);
+  TaskLinksUnlock;
   SetRFlags(old_flags);
 }
 

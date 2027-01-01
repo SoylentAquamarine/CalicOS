@@ -336,15 +336,31 @@ U0 TaskQueRem(CTask *task)
   POPFD
 }
 
+I64 task_links=0;	//Lock of two kinds of lists that tasks of all processors share: a parent's children, and a
+	//window's input filters. Only with irq's off, for a few steps, and no other lock is taken inside.
+
+U0 TaskLinksLock()
+{
+  while (LBts(&task_links,0))
+    PAUSE
+}
+
+U0 TaskLinksUnlock()
+{
+  LBtr(&task_links,0);
+}
+
 U0 TaskQueInsChild(CTask *task)
 {
   CTask *last,*pred;
   PUSHFD
   CLI
+  TaskLinksLock;
   pred=task->parent_task->last_child_task;
   last=pred->last_sibling_task;
   last->next_sibling_task=pred->last_sibling_task=task;
   task->last_sibling_task=last;
   task->next_sibling_task=pred;
+  TaskLinksUnlock;
   POPFD
 }

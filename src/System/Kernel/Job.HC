@@ -94,10 +94,12 @@ CJob *TaskText(CTask *srv,CTask *master,U8 *data,I64 flags)
       TaskWait(srv);
     task=Spawn(&InputFilterTask,NULL,"Input Filter",,srv);
     CLI
+    TaskLinksLock;
     task->next_input_filter_task=srv->next_input_filter_task;
     task->last_input_filter_task=srv;
     srv->next_input_filter_task=task;
     task->next_input_filter_task->last_input_filter_task=task;
+    TaskLinksUnlock;
   } else {
     CLI
     task=srv->next_input_filter_task;

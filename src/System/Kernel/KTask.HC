@@ -518,14 +518,17 @@ I64 TaskEnd()
   DrvsRelease;
   BlkDevsRelease;
   tmpt1=(&task->next_child_task)(U8 *)-offset(CTask.next_sibling_task);
+  TaskLinksLock;
   tmpt=tmpt1->next_sibling_task;
   if (tmpt!=tmpt1) {
     do {
       LBts(&tmpt->task_flags,TASKf_KILL_TASK);
       tmpt=tmpt->next_sibling_task;
     } while (tmpt!=tmpt1);
+    TaskLinksUnlock;
     return task->next_task;
   }
+  TaskLinksUnlock;
   if (LBtr(&task->display_flags,DISPLAYf_SHOW))
     LBts(&sys_semas[SEMA_UPDATE_WIN_Z_BUF],0);
 
@@ -553,10 +556,13 @@ I64 TaskEnd()
   //QueRem
   task->task_signature(I64)=0;
 
+  TaskLinksLock;
   tmpt =task->next_input_filter_task;
   tmpt1=task->last_input_filter_task;
-  tmpt1->next_input_filter_task=tmpt;
-  tmpt ->last_input_filter_task=tmpt1;
+  if (tmpt1->next_input_filter_task==task) {//Else InputFilterTask did it, and a new one may stand there now
+    tmpt1->next_input_filter_task=tmpt;
+    tmpt ->last_input_filter_task=tmpt1;
+  }
   //An input filter that was ended, or called Exit, didn't get to the last lines of InputFilterTask. Without
   //this the task before it sent each message on to itself, for ever, with interrupts off (TaskMsg).
   if (Bt(&task->task_flags,TASKf_INPUT_FILTER_TASK) && !Bt(&task->task_flags,TASKf_FILTER_INPUT))
@@ -566,6 +572,7 @@ I64 TaskEnd()
   tmpt1=task->last_sibling_task;
   tmpt1->next_sibling_task=tmpt;
   tmpt ->last_sibling_task=tmpt1;
+  TaskLinksUnlock;
 
   tmpt =task->next_task; //save to return
   TaskQueRem(task);
