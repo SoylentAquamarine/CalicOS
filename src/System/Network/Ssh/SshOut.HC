@@ -1231,7 +1231,12 @@ U0 SshcShow(CSshC *s,U8 *d,I64 n)
   I64 ch,g;
   while (n-->0) {
     ch=*d++;
-    if (s->shown<SSHC_SHOW_MAX) s->shown++;	//All of it counts, also what isn't shown
+    if (s->shown>=SSHC_SHOW_MAX) {
+      SshcShowOut(s);
+      SshcFail(s,"It answers without an end. Stopped after %d MB.",SSHC_SHOW_MAX>>20);
+      return;
+    }
+    s->shown++;			//All of it counts, also what isn't shown
     if (ch==CH_ESC) s->esc=1;
     else if (s->esc==1) {		//Just after ESC
       if (ch=='[') s->esc=2;
@@ -1241,7 +1246,7 @@ U0 SshcShow(CSshC *s,U8 *d,I64 n)
       if (0x40<=ch<=0x7E) s->esc=0;
     } else if (s->esc==3) {
       if (ch==7) s->esc=0;
-    } else if (s->shown<SSHC_SHOW_MAX) {
+    } else {
       g=0;
       if (ch>=0xC2) {
 	s->u_left=1+(ch>=0xE0)+(ch>=0xF0);
@@ -1263,10 +1268,6 @@ U0 SshcShow(CSshC *s,U8 *d,I64 n)
     }
   }
   SshcShowOut(s);
-  if (s->shown==SSHC_SHOW_MAX) {
-    s->shown++;
-    SshcFail(s,"It answers without an end. Stopped after %d MB.",SSHC_SHOW_MAX>>20);
-  }
 }
 
 U0 SshcFileGot(CSshC *s,U8 *d,I64 n)
