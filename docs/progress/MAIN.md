@@ -26,6 +26,12 @@
 
 ## Log
 
+**1 Jan, 15:23. Build 9 passed the usual tests; now power cuts on seven kinds of disk and the updater. Then large memory, VirtualBox, and the two computers.**
+- All 14 parts of the log's test, all parts of the shutdown's except the one finding (108), all of SSH, network, ring 3, music, games and old disks
+- The AMD test and some others ran on a second computer: one queue now spreads the tests (branch claude/fleet, in use, not merged)
+- *Build 10 is being collected* on claude/build10: the walled command line, old IDE disks as start drive, Intel controllers in RAID mode (109)
+- *New job:* CalicOS on a laptop beside its Linux, without changing anything in its BIOS. First in QEMU with the same disks
+
 **1 Jan, 15:10. Build 9: more than 40 test runs passed so far, two failures explained, the rest is running.**
 - *The shutdown left out a disk once:* a real fault, known problem 108. It cost nothing on the start-up disk. Build 9 goes out with it, because both computers have one disk in use; the repair comes with build 10
 - *The Recycle Bin test* passes again; CalicOS itself had no fault there. The test copies a piece out of the SSH file, and two functions of the network's repair had moved into that piece. Two repairs of mine before that (969a138, e92a39a) missed the cause, and were pushed without a run that passed
