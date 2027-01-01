@@ -95,7 +95,7 @@ $IV,1$----01/10/17 14:27:58----$IV,0$
 $IV,1$----01/10/17 11:45:41----$IV,0$
 * Added $LK,"::/System/Adam/InsReg.HC"$ with $LK,"InsReg",A="MN:InsReg"$(), $LK,"InsRereg",A="MN:InsRereg"$() and $LK,"InsUnreg",A="MN:InsUnreg"$().
 * Added $LK,"::/System/Adam/Host.HC"$ with $LK,"HostChgDsk",A="MN:HostChgDsk"$().
-* Added $LK,"::/System/Adam/Opt/Utils/CalicOS.HC"$ with $LK,"CalicOSStdIns",A="MN:CalicOSStdIns"$().
+* Added CalicOS.HC with CalicOSStdIns() (not in CalicOS).
 * Added cmd line args for partition % to $LK,"DskPrt",A="MN:DskPrt"$().
 
 $IV,1$----01/09/17 21:48:34----$IV,0$
