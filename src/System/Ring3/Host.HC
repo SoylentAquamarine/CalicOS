@@ -407,7 +407,12 @@ I64 R3FileLen(U8 *name,I64 size)
   if (!(FileAttr(name)&RS_ATTR_COMPRESSED) || !size) return size;
   if (!(f=FOpen(name,"r"))) return -1;
   arc=CAlloc(BLK_SIZE);
-  if (FBlkRead(f,arc,0)) res=arc->expanded_size;
+  try
+    if (FBlkRead(f,arc,0)) res=arc->expanded_size;
+  catch {
+    Free(arc);
+    FClose(f);
+  }
   Free(arc);
   FClose(f);
   return res;
@@ -664,8 +669,8 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 {//The files of a program: only those in its own folder
   CR3Win *w=p->win;
   CR3File io;
-  CDirEntry de,de2,*list,*d;
-  U8 *st,*buf,*mask;
+  CDirEntry de,de2,*list=NULL,*d;
+  U8 *st,*buf=NULL,*data,*mask=NULL;
   I64 res=R3_EFAULT,i,size;
   Bool found,said;
   if (!w->files || !R3UserOk(p,user,sizeof(CR3File),TRUE)) return R3_EFAULT;
@@ -702,6 +707,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       return R3_EACCES;
     }
   } else if (!w->shell && !(st=R3FileName(p,name))) return R3_EFAULT;
+  try {
   R3FilesNew(w);
   MemSet(&de,0,sizeof(CDirEntry));
   if (st[StrLen(st)-1]=='/') found=FALSE;	//A whole drive
@@ -713,6 +719,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       st=buf;
     } else
       Free(buf);
+    buf=NULL;
   }
   switch (what) {
     case R3F_CD:
@@ -750,9 +757,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 	  res=size;
 	  R3Arm(p);
 	  MemCpy(io.buf,buf,MinI64(size,io.size));
-	  Free(buf);
 	}
-	Free(mask);
       }
       break;
     case R3F_WRITE:
@@ -765,10 +770,10 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       }
       if (st[StrLen(w->files)] && !(found && de.attr&RS_ATTR_DIR) && R3FilesSize(w)-size+io.size<=R3F_ALL_MAX) {
 	R3DirsMk(w,st);
-	buf=R3IoBuf(w,io.size+1);
+	data=R3IoBuf(w,io.size+1);
 	R3Arm(p);
-	MemCpy(buf,io.buf,io.size);
-	res=FileWrite(st,buf,io.size)!=0;
+	MemCpy(data,io.buf,io.size);
+	res=FileWrite(st,data,io.size)!=0;
 	R3IoFree(w);
       }
       R3PutDone;
@@ -1361,9 +1366,7 @@ I64 R3HostSafe(CR3Proc *p,I64 *f)
     R3IoFree(w);
     R3PutDone;
     if (Fs->except_ch!='Break') {
-      Fs->catch_except=TRUE;
-      DrvsRelease();	//Else others would wait for it
-      BlkDevsRelease();
+      R3Caught;
       if (w->shell) "$$RED$$It didn't work: the disk is full, or it gives errors.$$FG$$\n";
     }
     res=R3_EIO;
