@@ -44,7 +44,16 @@ CASES = {
     "ConstDiv": (-99, "Only a constant can be here", "result 0"),
     "ConstZero": (-99, "Only a constant can be here", "result 0"),
 }
-RUN = '''U0 R3One(U8 *n)
+RUN = '''CTask *r3_no;
+U0 R3No(CTask *t)
+{
+  while (TRUE) {
+    if (t->popup_task && TaskValidate(t->popup_task)) TaskMsg(t->popup_task,0,MSG_KEY_DOWN,CH_ESC,SC_ESC,0);
+    else if (t!=sys_focus_task) WinToTop(t);	//A question waits until its window is in front
+    Sleep(300);
+  }
+}
+U0 R3One(U8 *n)
 {
   U8 src[STR_LEN],out[STR_LEN],bin[STR_LEN],*b,*txt=NULL;
   CR3Proc *p;
@@ -54,8 +63,11 @@ RUN = '''U0 R3One(U8 *n)
   StrPrint(bin,"::/Home/R3/%s.BIN.Z",n);
   DocClear;
   if (!StrCmp(n,"Window") || !StrCmp(n,"Files"))	//In a window of the system
+  {//Files that are there, elsewhere: nobody is here to answer, so the answer is no
+    r3_no=Spawn(&R3No,Fs,"R3No");
     res=R3App(src);
-  else if (!R3Make(src,out)) {
+    Kill(r3_no);
+  } else if (!R3Make(src,out)) {
     if (b=FileRead(bin,&size)) {
       StrPrint(src,"::/Home/R3/%s.RAW",n);
       FileWrite(src,b,size);

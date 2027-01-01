@@ -48,6 +48,7 @@
 #define LDRm_SLOT_TRY           16
 #define LDRm_SLOT_OK            32 //This loader follows the record, and could read it
 #define LDRm_LAYOUT             64 //Understands Boot layout 1
+#define LDRm_HALF               128 //Understands "1920x1080/2" in VIDEO.TXT
 #define LDR_RANGES              256  //Ranges taken from the firmware's map
 
 #define LDR_SRC_HARDDRV         3    //BOOT_SRC_HARDDRV

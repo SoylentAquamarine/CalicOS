@@ -18,7 +18,7 @@ from tools.tests import log_vm as lv, slot_vm as sv  # noqa: E402
 
 SRC = ("System/Adam/AutoComplete/ACFill.HC", "System/Adam/AutoComplete/ACTask.HC", "System/Adam/Develop.HC",
        "System/Adam/DolDoc/DocPopUp.HC", "System/Adam/DolDoc/DocTerm.HC", "System/Adam/WinTabs.HC",
-       "System/Desktop/Classic.HC", "System/Ring3/Host.HC", "System/Ring3/Term.HC", "System/Ring3/ShellLib.HC",
+       "System/Desktop/Classic.HC", "System/Ring3/Host.HC", "System/Ring3/AskRead.HC", "System/Ring3/Term.HC", "System/Ring3/ShellLib.HC",
        "System/Ring3/ShellLoop.HC")
 SPY = r"""
 #define TM_DO "C:/Home/Ring3/Files/CommandLine/DO.TXT"
@@ -191,7 +191,13 @@ def programs(vm, say, usual):
     say("Wrong.HC,2" in f.raw, "a mistake: with a link to its line", f)
     vm.press("shift-esc")
     vm.wait(2)
-    f = run("C:/Home/Look.HC", lambda f: "got " in f.text and f.prompt)
+    f = run("C:/Home/Look.HC", lambda f: "wants to read files" in f.text)
+    flat = " ".join(f.text.split())
+    say("Look.HC wants to read files in this folder: C:/Home If you allow it" in flat, "a file beside the program: a question", f)
+    vm.wait(1.5)
+    vm.say(f"screendump {vm.folder}/ask.ppm")
+    vm.press("ret")
+    f = vm.until(lambda f: "got " in f.text and f.prompt)
     flat = " ".join(f.text.split())
     say("got 0" in flat and "It looked for Data1.TXT and didn't find it." in flat and "There is one here: C:/Home/Data1.TXT" in flat
         and "its own folder: C:/Home/Ring3/Files/Home-Look.HC" in flat and "What it wrote is in C:/Home/Ring3/Files/Home-Look.HC" in flat and not f.asks,

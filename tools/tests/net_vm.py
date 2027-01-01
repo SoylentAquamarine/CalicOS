@@ -9,6 +9,7 @@ quiet  a silent session, and a long command that lets nothing else run (5 minute
 gone   a session whose computer has gone (2 minutes)       idle  half an hour of silence, with the clock moved
 packets NetTest.HC
 tcp    NetTCPTest.HC                          last   DHCP from another server, an address that is taken
+rule   the firewall's rule goes before the connection does      busy   the card takes nothing for a while
 update the updater's connections
 Each part starts where the one before it stopped; "last" must be the last one. "idle" comes before "places": QEMU's network
 goes on calling for 75 s for a caller who was turned away there and has long gone. Only QEMU's own network is used.
@@ -87,6 +88,63 @@ I64 UdpKept()
   return n;
 }
 I64 NvAsk(I64 src,I64 dst) {return NetSendFrame(net_tx,NetBuildARP(net_tx,NET_BUF,1,net.mac,src,0,dst));}
+I64 nv_sends=0,nv_conn=-1;	//What the firewall did with the rule taken away, and what it cost
+U8 *nv_err=NULL;
+I64 NvRuleFind(I64 port)
+{
+  I64 i;
+  for (i=0;i<fw.rule_num;i++)
+    if (fw_rules[i].port==port) return i;
+  return -1;
+}
+U0 NvRuleOff(I64 port)
+{//It stays in its place but fits nothing
+  I64 i=NvRuleFind(port);
+  if (i>=0) fw_rules[i].proto=0xFF;
+}
+U0 NvRuleOn(I64 port)
+{
+  I64 i=NvRuleFind(port);
+  if (i>=0) fw_rules[i].proto=NET_TCP;
+}
+F64 NvCost(I64 ms)
+{//Microseconds for one round of the connections' clock, called once more each millisecond
+  I64 i,t0,sum=0;
+  for (i=0;i<ms;i++) {
+    t0=GetTSC;
+    TCPTick;
+    sum+=GetTSC-t0;
+    Sleep(1);
+  }
+  return ToF64(sum)*1000000/cnts.time_stamp_freq/ms;
+}
+I64 NvLines()
+{//Lines about the firewall in the log, whatever number they name
+  U8 *st=SysLogTxt,*s=st;
+  I64 n=0;
+  while (s=StrMatch("Not let ",s)) {n++;s++;}
+  Free(st);
+  return n;
+}
+I64 NvBusy(CHwDev *,U8 *,I64) {nv_sends++;return FALSE;}
+U0 NvTalk(I64 port)
+{//Sends without an end, and remembers why it stopped
+  U8 *b=CAlloc(4096);
+  nv_conn=TCPConnect("10.0.2.2",port);
+  while (TCPSend(nv_conn,b,4096)==4096);
+  nv_err=TCPError(nv_conn);
+  TCPClose(nv_conn);
+  while (TRUE) Sleep(1000);
+}
+U0 NvListen(I64 port)
+{//Only waits for what comes
+  U8 b[512];
+  nv_conn=TCPConnect("10.0.2.2",port);
+  while (TCPRecv(nv_conn,b,512,60000)>0);
+  nv_err=TCPError(nv_conn);
+  TCPClose(nv_conn);
+  while (TRUE) Sleep(1000);
+}
 U0 NvCall(I64 port) {TCPConnect("10.0.2.2",port);while (TRUE) Sleep(1000);}
 U0 NvFetch(I64 port)
 {
@@ -219,6 +277,77 @@ class Tests:
         self.say(o[3] == "0", "but no question about others", o)
         self.say(o[1] == "1", "the news that an address is ours goes out", o)
         self.say(o[2] == "1", "another computer with our address is noticed", o)
+
+    def part_rule(self):
+        """The firewall's rule is taken away: while sending, receiving, calling and closing"""
+        g, p = self.g, self.eport
+        sink = []
+
+        def drain(s):
+            try:
+                while s.recv(65536):
+                    pass
+            except OSError:
+                pass
+        g.ask("I64 rl,rd;F64 rc;rl=NvLines;")
+        for what, fun in (("sending", "NvTalk"), ("waiting for data", "NvListen")):
+            o = g.ask(f'nv_err=NULL;CTask *rt=Spawn(&{fun},{p},"NvRule");Sleep(300);rb=MStrPrint("%d",nv_conn>=0);')
+            s = self.ear.accept()[0]
+            sink.append(s)
+            threading.Thread(target=drain, args=(s,), daemon=True).start()
+            time.sleep(1)
+            o = g.ask(f'rd=fw.drops_out;NvRuleOff({p});rc=NvCost(2000);rb=MStrPrint("%d %.1f %s",fw.drops_out-rd,rc,nv_err);')
+            n, cost, why = o.split(" ", 2)
+            self.say(int(n) < 20 and float(cost) < 20, f"{what}: {n} refused packets in 2 s, {cost} us for a round", o)
+            self.say("firewall" in why, f"{what}: the program is told: {why}")
+            m = self.places(self.base, 3)
+            self.say(m == self.base, "and its place is free", m)
+            g.ask(f"Kill(rt);NvRuleOn({p});")
+        o = g.ask(f'I64 rx=TCPConnect("10.0.2.2",{p});rd=fw.drops_out;TCPSend(rx,"bye",3);TCPClose(rx);NvRuleOff({p});'
+                  'rc=NvCost(4000);rb=MStrPrint("%d %.1f",fw.drops_out-rd,rc);')
+        sink.append(self.ear.accept()[0])
+        n, cost = o.split()
+        self.say(int(n) < 20 and float(cost) < 20, f"closing: {n} refused packets in 4 s, {cost} us for a round")
+        m = self.places(self.base, 3)
+        self.say(m == self.base, "and its place is free", m)
+        # two at a time, whose refusals take turns; the other computer goes on sending to one of them
+        g.ask(f"NvRuleOn({p});")
+        o = g.ask(f'I64 ra,rk=TCPConnect("10.0.2.2",{p});ra=TCPConnect("10.0.2.2",{p});TCPClose(ra);TCPClose(rk);NvRuleOff({p});'
+                  'rc=NvCost(4000);rb=MStrPrint("%d",TcpUsed);')
+        for _ in range(2):
+            s = self.ear.accept()[0]
+            sink.append(s)
+            s.sendall(b"x" * 100)
+        o = g.ask(f"rd=fw.drops_out;NvRuleOn({p});"
+                  f'I64 rj,re=fw.drops_out;for (rj=0;rj<5000;rj++) {{FwDrop(TRUE,NET_TCP,0x0A000202,{p});FwDrop(FALSE,NET_TCP,0x0A000202,5);'
+                  '}rb=MStrPrint("%d",fw.drops_out-re);', 60)
+        self.say(o == "5000", "5000 refusals of each of two kinds, in turns", o)
+        time.sleep(12)
+        n = g.num("NvLines-rl")
+        log = [s for s in g.ask("rb=SysLogTxt;").splitlines() if "Not let" in s]
+        self.say(n <= 16, f"all of this is {n} lines in the log", "\n".join(log[-20:]))
+        self.say(any(re.search(r"port 5, 4999 times more", s) for s in log), "with the number of repeats", "\n".join(log[-20:]))
+        o = g.do("FwRep;")
+        self.say("5000 times" in o, "FwRep shows it too", o[-900:])
+        for s in sink:
+            s.close()
+
+    def part_busy(self):
+        """The card takes nothing from the first byte on, then takes it again"""
+        g = self.g
+        g.ask(f'I64 bc=TCPConnect("10.0.2.2",{self.eport}),(*bs)(CHwDev *hw,U8 *buf,I64 size);')
+        s = self.ear.accept()[0]
+        s.settimeout(30)
+        time.sleep(1)
+        o = g.ask('bs=net.hw->driver->net_send;nv_sends=0;net.hw->driver->net_send=&NvBusy;TCPSend(bc,"hello",5);Sleep(3000);'
+                  'net.hw->driver->net_send=bs;rb=MStrPrint("%d",nv_sends);')
+        self.say(3 <= int(o) < 40, f"the card takes nothing for 3 s: {o} tries")
+        t = time.time()
+        got = s.recv(100)
+        self.say(got == b"hello" and time.time() - t < 3, f"then it arrives after {time.time()-t:.1f} s", got)
+        g.ask("TCPClose(bc);")
+        s.close()
+        self.places(self.base)
 
     def part_places(self):
         """This test itself uses two of the four places"""
@@ -510,7 +639,7 @@ def main():
     p.add_argument("image", type=Path)
     p.add_argument("--inject", action="store_true")
     p.add_argument("--name", default="run", help="the folder in build/net_vm, for two runs at a time")
-    p.add_argument("--only", default="arp,idle,places,reuse,owner,update,over,torn,packets,tcp,last")
+    p.add_argument("--only", default="arp,idle,rule,busy,places,reuse,owner,update,over,torn,packets,tcp,last")
     args = p.parse_args()
     t = Tests(args)
     began = time.time()

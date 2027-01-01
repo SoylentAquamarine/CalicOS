@@ -664,7 +664,8 @@ def live(program, report):
         # Both kernels where they run, stopped at their first instruction. The maps differ a little.
         kernel, mine, state = disks.kernels[b"N" if ours["handoff"][1] else b"K"], ours["low"], ours["state"]
         at = [i for i in range(len(mine)) if c["low"][i] != mine[i]
-              and not 64 <= i < INFO and not PHYS <= i < PHYS + 8]
+              and not 64 <= i < INFO and not PHYS <= i < PHYS + 8
+              and (i != INFO + 4 or (c["low"][i] ^ mine[i]) & 7)]  # mode bits 3 to 7 came after the C loader
         if at:
             bad.append(f"the kernel in memory differs outside the memory tables, at {at[:9]}")
         if state["staged"] != staged or (state["kernel_at"] != 0x7C00) != staged:
