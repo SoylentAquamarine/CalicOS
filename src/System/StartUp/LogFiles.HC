@@ -26,7 +26,7 @@ class CLogFile
 	size,		//On the disk, -1: not looked yet
 	hour,left;	//Bytes in this hour, and lines that were too many
   CDate	first;		//The oldest line's time, 0: not known
-  F64	retry;		//Not 0: it can't change over to a new file. Tried again then
+  F64	retry;		//Not 0: it alone can't be written. Tried again then
   I64	lost;		//Lines that had no space meanwhile
 };
 
@@ -484,7 +484,7 @@ U0 LwCrashOld()
 }
 
 U0 LwStuck(I64 i,Bool stuck)
-{//One file can't change over, or can again. The other files go on
+{//One file can't be written or can't change over, or can again. The other files go on
   CLogFile *f=&lw_file[i];
   U8 name[16];
   CTask *writer=log_writer;
@@ -494,7 +494,7 @@ U0 LwStuck(I64 i,Bool stuck)
     LogPut(LP_LOG,LL_NOTE,"%s.log is written again. %d lines had no space meanwhile",name,f->lost);
     f->retry=f->lost=0;
   } else if (!f->retry)
-    LogPut(LP_LOG,LL_WARNING,"%s.log is full and can't be renamed. Tried again each minute",name);
+    LogPut(LP_LOG,LL_WARNING,"%s.log can't be written. Tried again each minute",name);
   if (stuck) f->retry=tS+60;
   log_writer=writer;
 }
@@ -536,6 +536,7 @@ Bool LwPut(I64 i,CDate now)
   CLogFile *f=&lw_file[i];
   U8 name[80];
   CDirEntry de;
+  Bool turned=FALSE;
   if (!f->len || f->retry>tS) return TRUE;
   LwName(name,i);
   if (f->size<0) {
@@ -547,12 +548,16 @@ Bool LwPut(I64 i,CDate now)
     }
   }
   if (f->size && (f->size+f->len>LwLimit ||
-	f->first && LwClockOk(now) && now-f->first>LW_DAYS_FILE<<32))
-    if (!LwTurn(i)) {
+	f->first && LwClockOk(now) && now-f->first>LW_DAYS_FILE<<32)) {
+    try
+      turned=LwTurn(i);
+    catch
+      Fs->catch_except=TRUE;
+    if (!turned) {
       LwStuck(i,TRUE);
       return TRUE;
     }
-  if (f->retry) LwStuck(i,FALSE);
+  }
   if (!f->first && LwClockOk(now)) f->first=now;
   if (!LwAppend(name,f->buf,f->len,&f->size)) {
     f->size=-1;
@@ -560,12 +565,13 @@ Bool LwPut(I64 i,CDate now)
   }
   f->len=f->lines=0;
   lw_writes++;
+  if (f->retry) LwStuck(i,FALSE);
   return TRUE;
 }
 
 Bool LwWrite()
 {//Everything there is. FALSE: the disk doesn't take it. The lines stay, in memory
-  I64 i,n=0,us;
+  I64 i,n=0,us,bad,writes;
   CDate now;
   Bool all=FALSE,ok=TRUE;
   while (!all && ok && n++<64) {
@@ -573,15 +579,21 @@ Bool LwWrite()
     now=Now;
     all=LwGather(us,now);
     log_writer=Fs;	//What goes wrong from here on isn't for the files
-    for (i=0;i<LW_FILES && ok;i++) {
+    bad=0;
+    writes=lw_writes;
+    for (i=0;i<LW_FILES;i++) {
       try
-	ok=LwPut(i,now);
+	if (!LwPut(i,now)) bad|=1<<i;
       catch {
 	Fs->catch_except=TRUE;
 	lw_file[i].size=-1;
-	ok=FALSE;
+	bad|=1<<i;
       }
     }
+    if (bad && lw_writes==writes) ok=FALSE;
+    else	//The disk works. Only these files don't
+      for (i=0;i<LW_FILES;i++)
+	if (Bt(&bad,i)) LwStuck(i,TRUE);
     log_writer=NULL;
   }
   if (!ok) {
@@ -681,9 +693,12 @@ U0 LwTick()
     }
     if (tS>lw_room_at && !lw_bad) {
       lw_room_at=tS+600;
-      LwRoomLook;
-      log_writer=Fs;
-      LwOld;
+      try {
+	LwRoomLook;
+	log_writer=Fs;
+	LwOld;
+      } catch
+	Fs->catch_except=TRUE;	//Again in ten minutes. The files are written all the same
       log_writer=NULL;
     }
   }
