@@ -47,6 +47,9 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
     l->self_hi=l->self_lo+self->ImageSize;
   }
   l->quiet=1; //The boot list goes in the log only
+  LdrOpenRoot;
+  LdrStartRead;
+  LdrPartNote;
   LdrAppleClear;
   LdrBootList;
   mode=LdrMenu;
@@ -58,15 +61,15 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
     else
       mode=1;
   }
-  if (mode!=1)
+  if (mode!=1 || l->start_text)
     LdrLoud; //These start with the text on the screen
-  LdrOpenRoot;
   LdrVideoRead;
-  l->quiet=mode==1; //No flash of text before the picture
+  l->quiet=mode==1 && !l->start_text; //No flash of text before the picture
   LdrVideoSet;
   l->quiet=0;
   if (mode==1) {
-    LdrSplash;
+    if (!l->start_text)
+      LdrSplash;
     if (!l->covered) { //Asked for the text, or no safe way to cover it
       l->covered=1;
       LdrReveal;
@@ -74,6 +77,13 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
   }
   LdrWho;
   trying=LdrSlotLoad(mode);
+  if (l->start_dog && !trying && !(l->inf.mode&LDRm_SLOT_TRY)) {
+    if (LdrDogArm(300)) {
+      l->inf.mode|=LDRm_DOG;
+      LdrPuts(L"Watchdog: restart in 5 minutes unless the desktop comes up\n");
+    } else
+      LdrPuts(L"STARTUP.TXT asks for a watchdog, but there is none here\n");
+  }
   if (bad=LdrMapAlloc)
     LdrFail(bad,l->bad);
   if (bad=LdrPlacesCheck)

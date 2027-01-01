@@ -91,6 +91,34 @@ U0 SysGrInit()
   }
 }
 
+Bool PitRuns()
+{//Does the PC's old timer count? Firmware of newer Intel computers can stop it to save power. It counts each
+//0.8 us, and one look takes longer than that.
+  I64 i,a,b;
+  OutU8(0x43,0);
+  a=InU8(0x40)+InU8(0x40)<<8;
+  for (i=0;i<2000;i++) {
+    OutU8(0x43,0);
+    b=InU8(0x40)+InU8(0x40)<<8;
+    if (a!=b) return TRUE;
+  }
+  return FALSE;
+}
+
+Bool TimerFromHpet()
+{//The HPET takes the old timer's place, on the same interrupt line: it was made to be able to do that.
+  U8 *h=dev.uncached_alias+HPET_GCAP_ID;
+  I64 *conf=h+0x10,*t0=h+0x100,*cmp=h+0x108,n;
+  if (!cnts.HPET_freq || !(*h(I64 *)&0x8000) || !(*t0&0x10)) return FALSE;	//Can it, and again and again?
+  n=cnts.HPET_freq*SYS_TIMER0_PERIOD/SYS_TIMER_FREQ;
+  *conf=*conf&~3;
+  *t0=*t0&~0x4102|0x4C;	//Edge, on, again and again. 0x40: the next write but one is the period
+  *cmp=*(h+0xF0)(I64 *)+n;
+  *cmp=n;
+  *conf=*conf|3;
+  return TRUE;
+}
+
 U0 TimersInit()
 {
   I64 i,*_q;
@@ -101,9 +129,11 @@ U0 TimersInit()
   OutU8(0x40,SYS_TIMER0_PERIOD>>8);
 
   //High Precision Event Timer
-  if (PCIReadU16(0,31,0,0)==0x8086) {//Intel?
-//D31 F0, cfg 0xF0=RCBA of PCI-LPC Bridge
-    _d=PCIReadU32(0,31,0,0xF0)(U8 *)&~0x3FFF+0x3404; //HPET cfg
+  i=PCIReadU32(0,31,0,0xF0);
+  if (PCIReadU16(0,31,0,0)==0x8086 && i&1 && i!=0xFFFFFFFF) {//Intel?
+//D31 F0, cfg 0xF0=RCBA of PCI-LPC Bridge. Bit 0: it is used. Chipsets since 2015 don't have it, and
+//this wrote into whatever was at 0x3404. Their firmware turns the HPET on.
+    _d=i&~0x3FFF+0x3404; //HPET cfg
 //7	enable
     //1:0 HPET is at 0xFED00000,0xFED01000, 0xFED02000 or 0xFED03000.
     *_d=*_d&3|0x80;
@@ -121,6 +151,11 @@ U0 TimersInit()
     cnts.HPET_freq=0;
     cnts.HPET_kHz_freq=0;
     cnts.HPET_initial=0;
+  }
+  if (!PitRuns) {
+    timer_hpet=TimerFromHpet;
+    if (timer_hpet) "The old timer doesn't run: the HPET does its work\n";
+    else "The old timer doesn't run, and there is no HPET that can do its work\n";
   }
 }
 
@@ -229,6 +264,7 @@ U0 KMain()
     }
   }
   LBts(&sys_run_level,RLf_BLKDEV);
+  StartTxt("all disks. Next: the other processors");
   R3Init;
 
   #exe {
@@ -243,6 +279,7 @@ U0 KMain()
   KbdInit;
   Spawn(&MsHardDrvrInstall);
 
+  StartTxt("mouse and keyboard. Next: the compiler");
   "Loading Compiler\n";
   Cd("/System/Compiler");
   Load("Compiler",LDF_SILENT);
@@ -251,6 +288,7 @@ U0 KMain()
   DbgMode(OFF);
   cnts.time_stamp_freq_initial=TimeCal;
   Cd("/");
+  StartTxt("the compiler. Next: StartOS.HC");
   try ExeFile("StartOS"); //Continues $LK,"/StartOS.HC",A="FL:/StartOS.HC,1"$
   catch {
     Raw(ON);

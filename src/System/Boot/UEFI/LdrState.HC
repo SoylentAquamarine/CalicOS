@@ -32,6 +32,8 @@ class CLdrCalls
   U0 efiapi (*cpu_tables)(CLdrCpu *cpu);
   U0 efiapi (*own_tables)(U64i pml4); //Also turns interrupts off
   U0 efiapi (*enter)(U64i gdtr,U64i entry); //Never returns
+  U32i efiapi (*in16)(U64i port);
+  U0 efiapi (*out16)(U64i port,U32i v);
 };
 
 class CLdr
@@ -77,6 +79,11 @@ class CLdr
   EFI_HANDLE volume;
   // Three page-aligned sectors including alignment slack. Reuse for path.
   U8 slot_buf[16384];
+  // \STARTUP.TXT, see LdrStartRead.
+  U64i start_keep,start_dog,start_text;
+  // The partition the loader is on: its own number in the GPT. part_ok: there is one.
+  U64i part_ok;
+  U8 part[16];
 };
 #define EFI_BSS_SIZE    sizeof(CLdr)
 

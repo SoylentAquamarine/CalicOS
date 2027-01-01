@@ -39,8 +39,11 @@
 #define LDRK_MEM_INIT_VAL       81   //U8
 
 // The kernel's table has 48 entries. The last two hold CLdrEfiInfo, the one
-// before them is the zero that ends the table.
-#define LDR_E820_MAX            45
+// before them the partition we were started from: U32 LDR_PART_SIG, then its 16
+// bytes from the GPT. At least one zero entry before that ends the table.
+#define LDR_E820_MAX            44
+#define LDR_E820_PART           45
+#define LDR_PART_SIG            0x54524150 //'PART'
 #define LDR_E820_INFO           46
 // CLdrEfiInfo.mode, also copied when GOP is absent (sig zero).
 // Bits 0..2 remain video flags. Older loaders imply A and no slot trial.
@@ -48,6 +51,7 @@
 #define LDRm_SLOT_TRY           16
 #define LDRm_SLOT_OK            32 //This loader follows the record, and could read it
 #define LDRm_LAYOUT             64 //Understands Boot layout 1
+#define LDRm_DOG                128 //The watchdog runs: stop it when the desktop is there
 #define LDR_RANGES              256  //Ranges taken from the firmware's map
 
 #define LDR_SRC_HARDDRV         3    //BOOT_SRC_HARDDRV

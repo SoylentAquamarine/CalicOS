@@ -192,13 +192,86 @@ U0 LdrDmaOff()
 #define LDR_DOG         0xFEB00000
 #define LDR_DOG_SMBUS   0x790B1022 //Device 0:14.0 on computers that have it
 
+// The watchdog in Intel's chipsets (TCO), 16-bit ports. Counts in steps of 0.6 s, twice: the
+// first time it only says so, the second time it resets. System/StartUp/SlotWatch.HC stops it.
+#define LDR_TCO_RLD     0x00
+#define LDR_TCO_STS1    0x04
+#define LDR_TCO_STS2    0x06
+#define LDR_TCO_CNT     0x08
+#define LDR_TCO_TMR     0x12
+#define LDR_TCO_HALT    0x800
+#define LDR_TCO_KEEP    0xFEFF //Bit 8 is cleared by writing 1: don't
+
+U64i LdrTcoFind()
+{//Its port, 0 if there is none or it can't reset. It is halted then.
+  CLdrCalls *calls=LDR->calls;
+  U64i at,v;
+  U32i r;
+  if ((LdrPciRead(0,31,4,0)&0xFFFF)==0x8086 && LdrPciRead(0,31,4,8)>>16==0x0C05) {
+    // Since 2015 the SMBus device says where it is.
+    if (!(LdrPciRead(0,31,4,0x54)&0x100))
+      return 0;
+    at=LdrPciRead(0,31,4,0x50)&0xFFE0;
+    if (!at)
+      return 0;
+    // Since about 2018 bit 0 forbids the reset. The chipsets before keep that bit in a hidden
+    // device, and this one can't be changed: then we can't know and leave it alone.
+    v=(*calls->in16)(at+LDR_TCO_CNT)&LDR_TCO_KEEP|LDR_TCO_HALT;
+    (*calls->out16)(at+LDR_TCO_CNT,v|1);
+    if (!((*calls->in16)(at+LDR_TCO_CNT)&1))
+      return 0;
+    (*calls->out16)(at+LDR_TCO_CNT,v&0xFFFE);
+    if ((*calls->in16)(at+LDR_TCO_CNT)&1)
+      return 0;
+    return at;
+  }
+  // 2004 to 2014: beside the power management ports, and a bit in the chipset's own registers.
+  if ((LdrPciRead(0,31,0,0)&0xFFFF)!=0x8086 || LdrPciRead(0,31,0,8)>>16!=0x0601)
+    return 0;
+  r=LdrPciRead(0,31,0,0xF0);
+  at=LdrPciRead(0,31,0,0x40)&0xFF80;
+  if (r==0xFFFFFFFF || !(r&1) || !at || !(LdrPciRead(0,31,0,0x44)&0x80))
+    return 0;
+  r=(r&0xFFFFC000)+0x3410;
+  v=(*calls->read32)(r);
+  if (v==0xFFFFFFFF)
+    return 0;
+  at+=0x60;
+  (*calls->out16)(at+LDR_TCO_CNT,
+        (*calls->in16)(at+LDR_TCO_CNT)&LDR_TCO_KEEP|LDR_TCO_HALT);
+  (*calls->write32)(r,v&~0x20);
+  if ((*calls->read32)(r)&0x20)
+    return 0;
+  return at;
+}
+
+U64i LdrTcoArm(U64i seconds)
+{
+  CLdrCalls *calls=LDR->calls;
+  U64i at=LdrTcoFind,n=seconds*5/6,v; //Half the time in steps of 0.6 s
+  if (!at)
+    return 0;
+  if (n>0x3FF)
+    n=0x3FF;
+  (*calls->out16)(at+LDR_TCO_STS1,8); //Clears "fired", then the second one
+  (*calls->out16)(at+LDR_TCO_STS2,2);
+  v=(*calls->in16)(at+LDR_TCO_TMR)&0xFC00|n;
+  (*calls->out16)(at+LDR_TCO_TMR,v);
+  if ((*calls->in16)(at+LDR_TCO_TMR)!=v)
+    return 0;
+  (*calls->out16)(at+LDR_TCO_RLD,1);
+  v=(*calls->in16)(at+LDR_TCO_CNT)&LDR_TCO_KEEP&~LDR_TCO_HALT;
+  (*calls->out16)(at+LDR_TCO_CNT,v);
+  return !((*calls->in16)(at+LDR_TCO_CNT)&LDR_TCO_HALT);
+}
+
 U64i LdrDogArm(U64i seconds)
 {//Reset the computer in SECONDS, unless the kernel stops it. For \TRYNEW: if
  //the new kernel hangs, the reset leads back to the old one.
   CLdrCalls *calls=LDR->calls;
   U32i v;
   if (LdrPciRead(0,0x14,0,0)!=LDR_DOG_SMBUS)
-    return 0;
+    return LdrTcoArm(seconds);
   v=(*calls->read32)(LDR_DOG);
   if (v==0xFFFFFFFF || v&8)
     return 0;

@@ -30,7 +30,7 @@
 #define K_E801 64
 #define K_E820 68
 #define E820_SIZE 20
-#define E820_MAX 45             // kernel has 48; 46-47 hold CALICOS_EFI_INFO
+#define E820_MAX 44             // kernel has 48; 45 is the Calico C loader's, 46-47 hold CALICOS_EFI_INFO
 #define K_EFI_INFO (K_E820 + 46 * E820_SIZE)
 #define K_PHYS 1028
 #define K_GDT_PTR 1036

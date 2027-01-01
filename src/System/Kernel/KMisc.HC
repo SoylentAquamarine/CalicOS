@@ -61,9 +61,15 @@ U0 IntCore0TimerHndlr(CTask *)
   OutU8(0x20,0x20); //Acknowledge PIC Interrupt
 }
 
+Bool timer_hpet=FALSE;	//The HPET does the old timer's work: see TimersInit
+
 I64 SysTimerRead()
 {//System timer count with overflow already handled.
   I64 i,res;
+  if (timer_hpet) {//In two steps, or it would be too large after some days
+    i=*(dev.uncached_alias+HPET_MAIN_CNT)(I64 *)-cnts.HPET_initial;
+    return i/cnts.HPET_freq*SYS_TIMER_FREQ+i%cnts.HPET_freq*SYS_TIMER_FREQ/cnts.HPET_freq;
+  }
   PUSHFD
   CLI
   if (mp_cnt>1)

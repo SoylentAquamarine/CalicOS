@@ -41,8 +41,17 @@ Bool SlotDiskOk()
 }
 
 U0 SlotDogStop()
-{//The loader armed AMD's watchdog, if there is one: see LdrDogArm.
+{//The loader armed AMD's or Intel's watchdog, if there is one: see LdrDogArm.
   U32 *w;
+  I64 at=0;
+  if (PCIReadU16(0,31,4,0)==0x8086 && PCIReadU32(0,31,4,8)>>16==0x0C05) {
+    if (PCIReadU32(0,31,4,0x54)&0x100) at=PCIReadU32(0,31,4,0x50)&0xFFE0;
+  } else if (PCIReadU16(0,31,0,0)==0x8086 && PCIReadU32(0,31,0,8)>>16==0x0601 &&
+	PCIReadU32(0,31,0,0xF0)&1 && PCIReadU32(0,31,0,0x44)&0x80) {
+    at=PCIReadU32(0,31,0,0x40)&0xFF80;
+    if (at) at+=0x60;
+  }
+  if (at) OutU16(at+8,InU16(at+8)&0xFEFF|0x800);	//Intel's: halt. Bit 8 is cleared by writing 1
   if (PCIReadU32(0,0x14,0,0)==0x790B1022) {
     w=MmioMap(0xFEB00000,8);
     if (w[0]!=0xFFFFFFFF && !(w[0]&8)) w[0]=w[0]&~3;
@@ -72,9 +81,21 @@ U0 SlotWatchTask(I64)
   ShutDown(SD_RESTART|SDF_MUST,0,"the updater (the new system failed its trial)");
 }
 
+U0 StartDogTask(I64)
+{//STARTUP.TXT asked the loader for a watchdog: this start is good when the desktop has been there for a while.
+  F64 end;
+  while (sys_boot_blk!=2 && sys_boot_blk!=3 && !desktop_drawn && !slot_bad) Sleep(500);
+  end=tS+15;
+  while (tS<end) Sleep(500);
+  SlotDogStop;
+  LogPut(LP_START,LL_NOTE,"The start was good, the watchdog is off");
+}
+
 U0 SlotWatch()
 {
-  I64 (*trying)();
+  I64 (*trying)(),(*flags)();
+  flags=SlotFun("SlotFlags");
+  if (flags && (*flags)()&128) Spawn(&StartDogTask,NULL,"Watchdog");
   trying=SlotFun("SlotTrying");
   if (trying && (*trying)()) {
     LogPut(LP_TRIAL,LL_NOTE,"Trying the new system");

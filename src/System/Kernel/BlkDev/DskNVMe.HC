@@ -398,7 +398,7 @@ I64 NVKMount2()
 {
   CMasterBoot mbr;
   CBlkDev *bd=NULL;
-  I64 i,pt,res=0;
+  I64 i,pt,res=0,first,size;
   U8 l,*m=&mbr;
   if (!NVKStart()) {
     nvk_failed=TRUE;
@@ -444,6 +444,11 @@ I64 NVKMount2()
 	}
       }
     }
+  //Of a GPT only the partition we were started from, beside another system
+  if (!res && l && mbr.signature==0xAA55 && mbr.p[0].type==0xEE) {
+    i=BootPartFind(bd,&first,&size);
+    if (i>=0 && NVKDrvAdd(bd,l,first,size,i,0)) res++;
+  }
   res+=ExtMountDisk(bd,&mbr,res);
   if (!res) {
     "NVMe: no supported volume\n";

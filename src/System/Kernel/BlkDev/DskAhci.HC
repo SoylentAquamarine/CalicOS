@@ -425,6 +425,30 @@ Bool AhciForeign(I64 pt)
   return pt==0x83 || pt==0xAF || pt==MBR_PT_NTFS;
 }
 
+U8 *AhciCb(I64 k)
+{
+  switch (k) {
+    case 0: return &AhciXfer0;
+    case 1: return &AhciXfer1;
+    case 2: return &AhciXfer2;
+  }
+  return &AhciXfer3;
+}
+
+Bool AhciHasBoot(I64 k)
+{//Is the partition we were started from on this disk?
+  CBlkDev *bd;
+  Bool res;
+  if (ahci_disk[k].optical) return FALSE;
+  bd=CAlloc(sizeof(CBlkDev));
+  bd->blk_size=BLK_SIZE;
+  bd->max_blk=ahci_disk[k].blks-1;
+  bd->RAM_dsk=AhciCb(k);
+  res=BootPartFind(bd)>=0;
+  Free(bd);
+  return res;
+}
+
 I64 AhciMountDisk(I64 k)
 {
   CAhciDisk *a=&ahci_disk[k];
@@ -432,7 +456,8 @@ I64 AhciMountDisk(I64 k)
   CDrv *dv;
   CBlkDev *bd=NULL;
   I64 i,j,pt,res=0,fl,ll,entries;
-  U8 l=NVKNextLet(ahci_let0),*g,*e;
+  U8 l=NVKNextLet(ahci_let0),*g,*e,*boot=BootPart;
+  Bool mine;
   if (a->optical) {
     for (l='T';l<='Z' && blkdev.drvs[l-'A'].dv_signature==DRV_SIGNATURE_VAL;l++);
     if (l>'Z') return 0;
@@ -451,12 +476,7 @@ I64 AhciMountDisk(I64 k)
   bd->flags=BDF_READ_CACHE|BDF_LATER;
   bd->blk_size=BLK_SIZE;
   bd->max_blk=a->blks-1;
-  switch (k) {
-    case 0: bd->RAM_dsk=&AhciXfer0; break;
-    case 1: bd->RAM_dsk=&AhciXfer1; break;
-    case 2: bd->RAM_dsk=&AhciXfer2; break;
-    default: bd->RAM_dsk=&AhciXfer3;
-  }
+  bd->RAM_dsk=AhciCb(k);
   bd->bd_signature=BD_SIGNATURE_VAL;
   if (a->optical) {
     bd->flags|=BDF_READ_ONLY;
@@ -519,13 +539,17 @@ I64 AhciMountDisk(I64 k)
   if (!res && mbr.p[0].type==0xEE && (g=CAlloc(BLK_SIZE*6))) {
     entries=DiskGptRead(bd,g);
     bd->first_drv_let=l=NVKNextLet(ahci_let0);
-    for (j=0;j<2*entries && l;j++) {
+    //First the partition we were started from, if the loader said which. Then those of our kinds, then
+    //Linux, Mac and exFAT. What isn't ours gets letters from L up when we know ours. Another system's EFI
+    //partition has no letter then: nothing of CalicOS belongs there.
+    for (j=0;j<3*entries && l;j++) {
 	i=j%entries;
-	if (j==entries) {
+	if ((j==entries && boot) || j==2*entries) {
 	  l=NVKNextLet('L');
 	  if (!res) bd->first_drv_let=l;
 	}
 	e=g+BLK_SIZE+i*128;
+	mine=boot && !MemCmp(e+16,boot,16);
 	fl=*(e+32)(I64 *);
 	ll=*(e+40)(I64 *);
 	pt=0;
@@ -534,8 +558,10 @@ I64 AhciMountDisk(I64 k)
 	if (!pt && fl>0 && fl<a->blks && !MemCmp(e,ahci_gpt_basic,16) &&
 	      AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
 	      !MemCmp(g+BLK_SIZE*5+3,"EXFAT   ",8)) pt=MBR_PT_NTFS;
-	if ((pt!=0)==(j>=entries) && fl>0 && ll>=fl && ll<a->blks && (pt || !MemCmp(e,ahci_gpt_basic,16) ||
-	      (!MemCmp(e,ahci_gpt_esp,16) && AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
+	if (mine) pt=0;
+	if (mine==(j<entries) && (mine || (pt!=0)==(j>=2*entries)) && fl>0 && ll>=fl && ll<a->blks &&
+	      (pt || !MemCmp(e,ahci_gpt_basic,16) ||
+	      (!MemCmp(e,ahci_gpt_esp,16) && (mine || !boot) && AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
 	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5))) &&
               AhciDrvAdd(bd,a,l,fl,ll-fl+1,i,pt)) {
 	  res++;
@@ -549,7 +575,7 @@ I64 AhciMountDisk(I64 k)
 
 public I64 AhciMountAll()
 {//Start every AHCI controller, mount ext/FAT32/RedSea partitions of its disks.
-  I64 b,dv,f,k,res=0;
+  I64 b,dv,f,k,res=0,boot=-1;
   if (ahci_started) return 0;	//Once: loaded from SATA, it ran first
   ahci_started=TRUE;
   try {
@@ -558,8 +584,17 @@ public I64 AhciMountAll()
 	for (f=0;f<8;f++)
 	  if (ahci_cnt<AHCI_MAX && PCIReadU16(b,dv,f,0)!=0xFFFF && AhciIs(b,dv,f))
 	    AhciHba(b,dv,f);
+    if (BootPart) {
+      for (k=0;k<ahci_cnt && boot<0;k++)
+	if (AhciHasBoot(k)) boot=k;
+      if (boot>=0) {
+	"AHCI: started from disk %d\n",boot;
+	res+=AhciMountDisk(boot);
+      }
+      ahci_let0='L';	//All others are somebody else's, or ours for data
+    }
     for (k=0;k<ahci_cnt;k++)
-      if (!ahci_disk[k].optical)
+      if (!ahci_disk[k].optical && k!=boot)
         res+=AhciMountDisk(k);
     for (k=0;k<ahci_cnt;k++)
       if (ahci_disk[k].optical)
@@ -569,6 +604,23 @@ public I64 AhciMountAll()
     Fs->catch_except=TRUE;
   }
   return res;
+}
+
+U0 StartTxt(U8 *at)
+{//When the loader started its watchdog (STARTUP.TXT): what the screen has said so far goes to the disk, so that
+//a start that gets stuck can be looked at from the other system. Not in other starts: it takes time.
+  CDrv *dv=&blkdev.drvs[blkdev.boot_drv_let-'A'];
+  U8 *b,*txt=boot_screen[2],*name;
+  if (!(SlotFlags&128) || dv->dv_signature!=DRV_SIGNATURE_VAL || dv->fs_type!=FSt_FAT32) return;
+  if (!txt) txt="";
+  b=MStrPrint("The start-up came to: %s\n\n%s",at,txt);
+  name=MStrPrint("%C:/Logs/Start.TXT",blkdev.boot_drv_let);
+  try
+    FileWrite(name,b,StrLen(b));
+  catch
+    Fs->catch_except=TRUE;
+  Free(name);
+  Free(b);
 }
 
 public U0 AhciRep()
