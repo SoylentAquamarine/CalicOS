@@ -92,6 +92,47 @@ I64 R16d(I64 x,I64 y) {return x/y;}
 I64 R16e(U64 x,U64 y) {return x<y;}
 I64 R16f(I64 x,I64 y) {return x<y;}
 
+//lock on 4 bytes, signed and unsigned, and with another operator
+I64 R17a() {I32 x=-5; lock x+=3; return x;}
+I64 R17b() {U32 u=0xFFFFFFFF; lock u+=2; return u;}
+I64 R17c() {I64 x=5; lock x<<=4; return x;}
+I64 R18(I64 i)
+{//A switch without a check of its bounds
+  I64 r=0;
+  switch [i] {
+    case 0: r=10; break;
+    case 1: r=11;
+    case 2: r+=5; break;
+    case 3: r=13; break;
+  }
+  return r;
+}
+I64 R19a() {return Bsf(0x8000000000000000);}
+I64 R19b(I64 x) {return Bsr(x);}
+I64 R19c() {return Bsf(0x100);}
+F64 R19d(F64 a,F64 b) {return a%b;}
+I64 R19e(F64 a) {return ToI64(a);}	//Too large: the largest number on RISC-V
+I64 R19f(F64 a) {return 1.0<a<=2.5;}
+I64 R19g(I64 a) {return a*0x123456789ABCDEF+0x7FFFFFFFFFFFFFFF;}
+
+//A loop and an if whose ends are more than 4 KB apart: a branch by itself doesn't reach that far
+#define R20_1	x=x*3+i; y^=x>>3;
+#define R20_8	R20_1 R20_1 R20_1 R20_1 R20_1 R20_1 R20_1 R20_1
+#define R20_64	R20_8 R20_8 R20_8 R20_8 R20_8 R20_8 R20_8 R20_8
+#define R20_512	R20_64 R20_64 R20_64 R20_64 R20_64 R20_64 R20_64 R20_64
+I64 R20(I64 n)
+{
+  I64 i,x=1,y=0;
+  for (i=0;i<n;i++) {
+    if (i&1) {
+      R20_512
+    } else {
+      R20_64
+    }
+  }
+  return x^y;
+}
+
 U0 Main(U8 *fdt)
 {
   F64 f;
@@ -111,6 +152,12 @@ U0 Main(U8 *fdt)
   T("r15a",R15a); T("r15b",R15b); T("r15c",R15c); T("r15d",R15d);
   T("r16a",R16a(-256)); T("r16b",R16b(-256)); T("r16c",R16c(-256,16));
   T("r16d",R16d(-256,16)); T("r16e",R16e(-1,1)); T("r16f",R16f(-1,1));
+  T("r17a",R17a); T("r17b",R17b); T("r17c",R17c);
+  T("r18a",R18(1)); T("r18b",R18(3)); T("r18c",R18(0));
+  T("r19a",R19a); T("r19b",R19b(-1)); T("r19c",R19c);
+  TF("r19d",R19d(-7.5,2.0)); T("r19e",R19e(1e30)); T("r19f",R19f(2.5));
+  T("r19f2",R19f(1.0)); T("r19g",R19g(3));
+  T("r20",R20(3));
   PutS("done\n");
   PowerOff;
 }

@@ -122,7 +122,26 @@ RULES = {
     "r14a": 0x110, "r14b": 0x10, "r14c": 0, "r14d": 0x12345678, "r14e": 0x5678, "r14f": 1, "r14g": 0,
     "r15a": 0x100F8, "r15b": 0xFFFFFFFC, "r15c": -0x80000000, "r15d": 0,
     "r16a": -16, "r16b": 0x0FFFFFFFFFFFFFF0, "r16c": 0x0FFFFFFFFFFFFFF0, "r16d": -16, "r16e": 0, "r16f": 1,
+    "r17a": -2, "r17b": 1, "r17c": 80, "r18a": 16, "r18b": 13, "r18c": 10,
+    "r19a": 63, "r19b": 63, "r19c": 8, "r19d": 0xBFF8000000000000, "r19e": 0x7FFFFFFFFFFFFFFF, "r19f": 1,
+    "r19f2": 0, "r19g": 3 * 0x123456789ABCDEF + 0x7FFFFFFFFFFFFFFF,
 }
+
+
+def r20(n):
+    """R20 of RuleRv.HC, worked out here."""
+    def sx(v):
+        v &= M
+        return v - (1 << 64) if v >> 63 else v
+    x, y = 1, 0
+    for i in range(n):
+        for _ in range(512 if i & 1 else 64):
+            x = sx(x * 3 + i)
+            y = sx(y ^ x >> 3)
+    return x ^ y
+
+
+RULES["r20"] = r20(3)
 
 
 ASSIGN = ("AssignMem", "AssignLoc", "AssignMore")   # AssignNoReg is AssignMore without registers: the same here
