@@ -771,10 +771,22 @@ U0 LogCrashNames(I64 num)
   LBtr(&log_crashing,0);
 }
 
+Bool LogCrashOk(CLogCrash *h)
+{//The sum says only that nothing changed since. Each line must fit too: LwCrashOld goes through them
+  CLogRec *rec;
+  I64 at;
+  if (!(sizeof(CLogCrash)<h->size<=LOG_CRASH_SIZE) || h->size&7 || h->sum!=LogSum(h)) return FALSE;
+  for (at=sizeof(CLogCrash);at<h->size;at+=rec->size) {
+    rec=h(U8 *)+at;
+    if (!LogRecWhole(rec,h->size-at)) return FALSE;
+  }
+  return TRUE;
+}
+
 U0 LogCrashLook1(CLogCrash *h)
 {
   if (log_crash_found==1 || !h || h->mark!=LOG_CRASH_MARK) return;
-  if (sizeof(CLogCrash)<h->size<=LOG_CRASH_SIZE && !(h->size&7) && h->sum==LogSum(h)) {
+  if (LogCrashOk(h)) {
     log_crash_old=AMAlloc(h->size);
     MemCpy(log_crash_old,h,h->size);
     log_crash_found=1;

@@ -1330,12 +1330,47 @@ U0 FaTorn()
   FaSay(!torn && seen,"%d lines in 400 crash records while another processor wrote %d: %d torn, %d records without any",
 	seen,fa_n,torn,none);
 }
+I64 FaLook(CLogCrash *h)
+{//What the next start would say to this record. 1: good, 2: damaged
+  U0 (*look)(CLogCrash *h);
+  I64 (*sum)(CLogCrash *h);
+  I64 *found=LwExport("log_crash_found"),res;
+  look=LwExport("LogCrashLook1");
+  sum=LwExport("LogSum");
+  h->sum=(*sum)(h);
+  *found=0;
+  (*look)(h);
+  res=*found;
+  *found=0;
+  return res;
+}
+U0 FaDamaged()
+{//The sum is right each time, but one line in it isn't
+  CLogCrash *h=CAlloc(LOG_CRASH_SIZE),*good=FaRec;
+  CLogRec *rec=h+1;
+  I64 i;
+  U8 *what="nothing wrong\0a size of 0\0a size behind the end\0a text without an end\0a task without an end\0a part that isn't there\0a level that isn't there\0";
+  FaCrash;
+  for (i=0;i<7;i++) {
+    MemCpy(h,good,good->size);
+    switch (i) {
+      case 1: rec->size=0; break;
+      case 2: rec->size=h->size; break;
+      case 3: MemSet(rec->text,'x',rec->size-offset(CLogRec.text)); break;
+      case 4: MemSet(rec->task,'x',TASK_NAME_LEN); break;
+      case 5: rec->part=200; break;
+      case 6: rec->level=99; break;
+    }
+    FaSay(FaLook(h)==1+(i!=0),"a crash record with %z",i,what);
+  }
+}
 //PARTS
 U0 FaGo(I64)
 {
   while (!desktop_drawn || tS<20) Sleep(500);
   LogSet("quiet");
   FaTorn;
+  FaDamaged;
   //CALLS
   CatPrint(fa_out,"end\n");
   FileWrite("::/Home/OUT.TXT",fa_out,StrLen(fa_out));
