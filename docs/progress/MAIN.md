@@ -26,7 +26,9 @@
 
 ## Log
 
-**1 Jan, 16:55. The MacBook can't read its disk since 16:37, very likely because of 110. The HP was silent for over three minutes at 16:45. Both are left as they are until their state is saved.**
+**1 Jan, 16:55. Two serious finds by the test worker, within an hour of build 9 going on: the MacBook couldn't read its disk any more (110), and a ring 3 program restarted the HP (111).**
+- *MacBook:* its disk is healthy. Very likely one wrong value of the clock, at the moment its counter overflows, ended our wait for the disk. Then build 9 closed the disk, and a fault kept even reading from working. All of it is being repaired
+- *HP:* it restarted within a second while random lines ran in ring 3. Being repeated in a virtual machine
 - All test jobs on both are stopped. 110 comes before everything else now
 - *The laptop* has its partition for CalicOS, beside Linux. File system checked before and after, Linux is still the normal start. CalicOS hasn't been started on it yet
 

@@ -96,10 +96,14 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 **110. After one failed disk flush nothing can be read any more, and a start ends in the debugger.** High. Since build 9.
 - *Found:* 1 January, in VirtualBox (UEFI, SATA), once in two starts. Shown in QEMU with a control case: one failed flush during the start, and there is no desktop. Single read or write errors do no harm
-- *Very likely on the MacBook too:* since 16:37 on 1 January, half an hour after its update, every read of C: fails there. Being looked into, not proven yet
+- *On the MacBook too:* since 16:37 on 1 January, half an hour after its update, every read of C: failed there. Its memory shows the same chain, and a disk without any error
 - *Cause:* when a disk can't confirm that data is really saved, build 9 writes nothing more to it, on purpose. But reading first wants to write out a changed block of the file table, so it fails too. And the start saves its settings without a safety net
-- *Not known yet:* why a flush fails on a good disk
+- *Why a good disk "failed", very likely:* the lower half of the MacBook's clock counter (HPET) overflows every 171.799 seconds. The error came at the tenth time, to the millisecond. If the clock is read at just that moment, it can be wrong by 171.8 seconds, and our wait for the disk took one wrong value for the end of its 30 seconds. A wrong value hasn't been caught yet. VirtualBox's error, 12 seconds after the start, doesn't fit this and is still open
 - *Until it is repaired:* a restart makes the disk usable again. What was being written at that moment may be missing. The repair is being built (branch claude/ahci-recover)
+
+**111. A ring 3 program restarted the HP.** High.
+- *Seen:* 1 January, 16:45, build 9. A test program of random lines ran in ring 3, and within about a second the computer started again, without a note of a crash. A ring 3 program must never be able to do that
+- *Not known yet:* which line did it. It is being repeated in a virtual machine
 
 **90. Eleven old folders on the HP and the MacBook have a wrong entry for the folder above.** Low.
 - *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged. 1 January: the MacBook has the same eleven. A repair for them is written (branch claude/dotdot), not tested yet. Until then the hardware test's storage part says "fail" on both
