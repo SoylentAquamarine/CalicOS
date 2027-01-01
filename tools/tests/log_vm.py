@@ -1732,6 +1732,7 @@ U0 FbThrow()
   lw_limit=was;
   Sleep(2000);
   lw_bad=FALSE;
+  lw_urgents=0;	//A new minute for the ten writes at once
   LogPut(LP_USB,LL_ERROR,"alone");
   LogPut(LP_PROGRAM,LL_WARNING,"beside 3");
   LogPut(LP_CRASH,LL_WARNING,"beside 4");
@@ -1810,6 +1811,7 @@ U0 FbMark()
   Sleep(40000);	//What waits is written
   lt_fail=5;
   lt_tries=0;
+  lw_stopped=FALSE;	//The part before ended with a stop. A start doesn't begin like that
   LwStartRead;
   lt_fail=0;
   s=MStrPrint("%d stopped\n",lw_start);
