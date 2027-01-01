@@ -408,7 +408,7 @@
   "System/Adam/DolDoc/DocTree.HC.Z": {"what": "Lets you expand and collapse document sections"},
   "System/Adam/DolDoc/DocWidgetWiz.HC.Z": {"what": "Helps insert links and pictures into documents"},
   "System/Adam/DolDoc/MakeDoc.HC.Z": {"what": "Loads the document editor and formatting tools"},
-  "System/Adam/Gr/FbWc.HC": {"what": "Lets the processor write the screen faster"},
+  "System/Adam/Gr/FbWc.HC.Z": {"what": "Lets the processor write the screen faster"},
   "System/Adam/Gr/FontLight.HC": {"what": "Supplies the thin letters for larger text in windows"},
   "System/Adam/Gr/Gr.HH.Z": {"what": "Describes how coloured triangles make up three-dimensional drawings"},
   "System/Adam/Gr/Gr32.HC": {"what": "Draws in full colour, for the screen and for programs"},
