@@ -159,7 +159,9 @@ Bool MupStream(CPlayer *p)
   }
   p->t=SoundStreamNew(32768,p->vol*256/100);
   p->t_vol=p->vol;
-  if (!p->t) StrCpy(p->msg,"Too many programs are playing");
+  p->no_card=!p->t && !SoundCard;
+  if (p->no_card) StrCpy(p->msg,"No sound card found");
+  else if (!p->t) StrCpy(p->msg,"Too many programs are playing");
   else if (p->mod && p->seek<0) p->seek=0;
   return p->t!=NULL;
 }
@@ -621,11 +623,7 @@ public U0 MusicPlayer()
   DocClear;
   DocScroll;
   WinSize(19,60,5,46);
-  if (p->t=SoundStreamNew(1024)) {	//Only to ask whether there is a sound card
-    p->no_card=!p->t->card;
-    SoundStreamDel(p->t);
-    p->t=NULL;
-  }
+  p->no_card=!SoundCard;
   MupLoad(p);
   Fs->user_data=p;
   Fs->draw_it=&MupDraw;

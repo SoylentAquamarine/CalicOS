@@ -4077,6 +4077,7 @@ public class CInsReg
 #define R3P_FUN		2	//Where a function or variable of the last one is, or 0
 #define R3_PARTS_MAX	64	//In one run
 #define R3S_SOUND	0x100F	//(what,a,b): its one sound stream. Ring3/Stream.HC
+#define R3_ENODEV	-19	//No sound card
 #define R3O_OPEN	0	//(frames that fit)
 #define R3O_PUT		1	//(samples,frames): how many fitted
 #define R3O_STATE	2	//(CR3Sound *)

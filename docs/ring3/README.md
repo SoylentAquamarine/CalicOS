@@ -188,8 +188,9 @@ everything of it goes. The code is `Parts.HC`, the test `tools/tests/parts_vm.py
 Music and film hand over their sound in pieces, with the functions the system has too:
 
 ```
-CSoundStream *t=SoundStreamNew;         NULL: too many programs are playing
+CSoundStream *t=SoundStreamNew;         NULL: no sound card (SoundCard is FALSE), or too many programs are playing
 SoundPut(t,samples,frames);             how many fitted. 16-bit, left and right, 44100 a second
+t->here                                 FALSE: all sounds were stopped (another program, another card)
 SoundRoom(t)  SoundGet(t)               how much fits now; t->in and t->out brought up to date
 SoundFlush(t)  SoundPause(t,TRUE)  SoundVol(t,0-256)  SoundLast(t)
 SoundStreamDel(t);
@@ -198,6 +199,7 @@ SoundStreamDel(t);
 - Nobody is asked, as for beeps. One stream for a program, so there is no number that could be another program's. A new one ends the old one
 - Four at a time for all programs. The mixer has eight places, and the other four stay for the system
 - The samples are copied into the system's memory, up to 1.5 seconds. Only that is played
+- **Waiting for room:** look at `t->here` in the loop. Once it is `FALSE`, `SoundRoom` and `SoundPut` stay 0. Then take a new stream, or stop
 - When the program ends, the stream goes. When its task is ended from outside, the mixer notices it with the next block and is silent. The memory
   (at most 1 MB for all four) is given back when the next program opens a stream or ends
 
