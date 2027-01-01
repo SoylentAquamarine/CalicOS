@@ -646,10 +646,13 @@ I32 SqOsSync(Csqlite3_file *f,I32 flags)
 I32 SqOsFileSize(Csqlite3_file *f,I64 *size)
 {
   CSqFile *p=f(CSqFile *);
+  I64 rc=SQLITE_OK;
+  SqOsEnter;			//another task may be half way through a change that fails yet
   *size=p->node->size;
   if (p->node->gone)
-    return SQLITE_IOERR_FSTAT;
-  return SQLITE_OK;
+    rc=SQLITE_IOERR_FSTAT;
+  SqOsLeave;
+  return rc;
 }
 
 I64 SqOsFlushAll(CSqNode *n,I64 err)

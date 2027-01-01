@@ -475,6 +475,24 @@ def fault_case(group):
         add('C 1', '0')
         add('C 0', '0')
         add('N', '0')
+    elif group == 12:   # the size asked for while another task's change of it is not decided
+        db = d + '/v.db'
+        add('O 0 %d %s' % (rw, db), '0 2')
+        add('O 1 %d %s' % (rw, db), '0 2')
+        add('WA 0 0 1000 5', '0')
+        add('Y 0', '0')
+        add('SPAWN 0')
+        add('SLOW 400')
+        add('FAILENTRY 1')
+        add('GO 0 T 0 500')
+        add('PAUSE 150')
+        add('S 1', '1546', '0 1000')
+        add('WAIT 0')
+        add('SLOW 0')
+        add('END 0')
+        add('C 0', '0')
+        add('C 1', '0')
+        add('N', '0')
     return script, want
 
 
@@ -791,7 +809,7 @@ def main():
     ap.add_argument('--drive', choices=('c', 'sata', 'fat16', 'nvme'), default='c')
     ap.add_argument('--api', action='store_true')
     ap.add_argument('--mutate', choices=sorted(MUTATIONS))
-    ap.add_argument('--faults', type=int, choices=range(1, 12))
+    ap.add_argument('--faults', type=int, choices=range(1, 13))
     ap.add_argument('--seconds', type=int, default=400)
     a = ap.parse_args()
     out = S.translate(a.ref)
