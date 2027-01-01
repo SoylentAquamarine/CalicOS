@@ -194,14 +194,21 @@ CLOCK = """I64 ClockBack(I64 n)
 
 
 DIE = """
+extern U0 RebootNow();	//Not in the headers: without this the line below does nothing
 U0 DieNow()
 {
   I64 i;
-  U8 buf[64];
+  U8 buf[64],*st,*st2;
   for (i=0;i<8;i++) {
     StrPrint(buf,"::/Home/DIE%d.TXT",i);
     if (FileFind(buf)) {
       Del(buf);
+      st=NULL;
+      if (FileFind("::/etc/ScrnWc.TXT")) st=FileRead("::/etc/ScrnWc.TXT");
+      if (!st) st=StrNew("no file");
+      StrPrint(buf,"::/Home/DIED%d.TXT",i);
+      st2=MStrPrint("wc %d, %s; file %s",efi_wc,fw_why,st);
+      FileWrite(buf,st2,StrLen(st2));
       Sleep(2000);
       RebootNow;
     }
@@ -246,6 +253,9 @@ def start(image, names, src):
             fine = int(got[1]) == on and (int(got[3]) > 0) == bool(on) and ("40100070406" in got[2]) == bool(on)
             fine = fine and file == after.replace("KEY", key) and "back 0;" in clock and not left
             print("ok  " if fine else "FAIL", f"{name}: {got[0]} file '{file}'; clock {clock}; starts left {left}", flush=True)
+            for n in range(8):
+                if died := g.get(f"Home/DIED{n}.TXT").decode("latin-1").strip():
+                    print(f"       start {n+1}, ended there: {died}", flush=True)
             bad += not fine
             g.shot("desktop")
         finally:
