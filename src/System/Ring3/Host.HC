@@ -707,7 +707,7 @@ I64 R3ShellChange(CR3Proc *p,I64 what,U8 *st,CR3File *io)
 	if (StrLen(tmp)>2 && !FileFind(tmp,,FUF_JUST_DIRS))
 	  "$$RED$$There is no folder to put it in.$$FG$$\n";
 	else {
-	  res=Copy(src,to);
+	  if (!DocWalled(src) || DocWallAdd(to)) res=Copy(src,to);	//What a program wrote stays marked as that
 	  if (res && what==R3F_MOVE) res=Del(src,FALSE,FALSE,FALSE)>0;	//Only when the copy is there
 	}
 	Free(tmp);
@@ -735,8 +735,9 @@ I64 R3ShellWrite(CR3Proc *p,U8 *st,CR3File *io)
     data=R3IoBuf(w,io->size+1);	//Before the question, so it can't be changed behind it
     R3Arm(p);
     MemCpy(data,io->buf,io->size);
-    if (R3ShellAsk("write this file",st,NULL,TRUE)) res=FileWrite(st,data,io->size)!=0;
-    else "Not done.\n";
+    if (!R3ShellAsk("write this file",st,NULL,TRUE)) "Not done.\n";
+    else if (DocWallAdd(st)) res=FileWrite(st,data,io->size)!=0;	//A program wrote it: a document in it stays plain text
+    else res=0;
     R3IoFree(w);
   }
   Free(dir);
