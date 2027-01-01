@@ -1,7 +1,7 @@
 """The Linux side of the TCP tests. Runs INSIDE TempleNet, on the private network only.
 
   7001  reads "N\\n", sends N bytes          7002  reads "N\\n" and N bytes, answers O or X
-  7003  like 7002, but reads very slowly     7004  accepts, then breaks the connection off
+  7003  like 7002, but reads very slowly     7004  takes a byte, then breaks the connection off
   8080  one web page that tries to fool the CalicOS screen
   python3 net_tcp_server.py rst SECONDS      forge resets and SYNs for every open connection
 """
@@ -46,7 +46,9 @@ def take(c, slow=False):
 
 
 def cut(c):
-    time.sleep(.2); c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+    # Only after a byte: then the caller surely has its connection. QEMU's network gives it one a little
+    # later than us, and a break before that is a refusal there.
+    c.recv(1); time.sleep(.2); c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
 
 
 def web(c):

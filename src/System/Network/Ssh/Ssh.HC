@@ -8,6 +8,9 @@
 //   machine's key and for logging in, chacha20-poly1305@openssh.com to scramble and seal.
 // - Login only with a key listed in Keys.HC. No passwords exist, so none can be guessed.
 // - One connection at a time. Strangers get 10 tries, then the connection is dropped.
+// - Who hasn't logged in after 2 minutes is sent away. A session may be silent as long as it likes:
+//   NetTCP.HC asks whether the other computer is still there. It makes room for the next caller after
+//   half an hour of silence, or when the other computer hasn't answered for about 100 seconds.
 // - Each line you send is Calico C, run in the SSH task. Its output comes back to you.
 //
 //Exceptions and compiler errors are caught and sent back. Both first wait for the Adam task
@@ -21,7 +24,9 @@
 #include "SshPkt"
 
 #define SSH_CAP_MAX	0x40000		//Most output kept from one command
-#define SSH_IDLE_MS	(30*60*1000)	//Silence before we hang up
+#define SSH_IDLE_MS	(30*60*1000)	//So long silent: hang up when somebody else calls
+#define SSH_ASKS	4		//Or so many questions of NetTCP.HC without an answer
+#define SSH_LOGIN_MS	(120*1000)	//Time to log in
 
 U8 ssh_host_pk[32];
 Bool ssh_on=FALSE;
@@ -60,21 +65,50 @@ U0 SshDownSay(CSsh *s)
   ssh_saying=FALSE;
 }
 
+Bool SshNextWaits()
+{//Has somebody called who can't be served because of this session?
+  I64 i;
+  if (tcp_full_t && cnts.jiffies-tcp_full_t<2*JIFFY_FREQ)	//It calls again by itself
+    return TRUE;
+  for (i=0;i<TCP_NUM;i++)
+    if (tcp_conns[i].state==TCPS_OPEN && tcp_conns[i].heard && !tcp_conns[i].taken)
+      return TRUE;
+  return FALSE;
+}
+
+Bool SshTooLong(CSsh *s)
+{
+  CTCP *c;
+  if (!s->authed) {
+    if (cnts.jiffies-s->call_t<SSH_LOGIN_MS) return FALSE;
+    SshLog("no login in %d s",SSH_LOGIN_MS/1000);
+  } else {
+    if (!SshNextWaits) return FALSE;
+    c=TCPFind(s->tcp);
+    if (cnts.jiffies-s->last_t<SSH_IDLE_MS && (!c || c->ask_n<SSH_ASKS)) return FALSE;
+    SshDisconnect(s,"Silent for too long, and somebody else calls.");
+  }
+  s->done=TRUE;
+  return TRUE;
+}
+
 Bool SshReadN(CSsh *s,U8 *d,I64 n)
 {//In pieces of a quarter second, to hear that the system goes down
-  I64 k,t,t0=cnts.jiffies;
+  I64 k,t;
   while (n>0) {
     if (ssh_down) {	//While it is being said nothing is waited for: the line is left out then
       SshDownSay(s);
       return FALSE;
     }
+    if (SshTooLong(s)) return FALSE;
     t=cnts.jiffies;
     k=TCPRecv(s->tcp,d,n,250);
     if (!k) return FALSE;
     if (k<0) {
       //-1 is trouble, or nothing in that time: only then the time has passed
-      if (cnts.jiffies-t<240 || cnts.jiffies-t0>=SSH_IDLE_MS) return FALSE;
+      if (cnts.jiffies-t<240) return FALSE;
     } else {
+      s->last_t=cnts.jiffies;
       d+=k; n-=k;
     }
   }
@@ -384,22 +418,79 @@ Bool SshPutS(U8 *st)
   return TRUE;
 }
 
+U0 SshGlobalReq(CSsh *s)
+{//Nothing we could do. But it is also how the other side asks if we are still there.
+  CSshR r;
+  CSshB b;
+  I64 n;
+  RdInit(&r,s->pl,s->pl_len);
+  RdByte(&r);
+  RdStr(&r,&n);
+  if (RdByte(&r)) {
+    SbInit(&b,s->mb,SSH_MAX_PKT);
+    SbByte(&b,SSH_REQ_FAIL);
+    SshSendB(s,&b);
+  }
+}
+
+U0 SshKexAgain(CSsh *s)
+{
+  SshDisconnect(s,"Changing keys is not supported. Connect again.");
+}
+
+U0 SshKeep(CSsh *s)
+{//Keep what was typed until SshTyped. The other side can't send more than the room we gave it.
+  CSshR r;
+  U8 *d,*buf;
+  I64 n;
+  RdInit(&r,s->pl,s->pl_len);
+  RdByte(&r);
+  RdU32(&r);
+  d=RdStr(&r,&n);
+  if (r.bad || !s->ch_open)
+    return;
+  if (s->late_n+n>SSH_WIN) {
+    SshDisconnect(s,"More than there is room for.");
+    return;
+  }
+  if (s->late_n+n>s->late_cap) {
+    s->late_cap=MaxI64(2*s->late_cap,MaxI64(s->late_n+n,256));
+    buf=MAlloc(s->late_cap);
+    MemCpy(buf,s->late,s->late_n);
+    Free(s->late);
+    s->late=buf;
+  }
+  MemCpy(s->late+s->late_n,d,n);
+  s->late_n+=n;
+}
+
 Bool SshChanSend(CSsh *s,U8 *d,I64 n)
 {//Data to the other side, within its room and packet size
   CSshB b;
   I64 k;
   CSshR r;
   while (n>0 && !s->done) {
-    if (s->ch_win<=0) {		//Wait for room. Only WINDOW_ADJUST matters now.
-      if (!SshRecvPkt(s))
+    if (s->ch_win<=0) {		//Wait for room. What is typed meanwhile has to wait too.
+      if (!SshRecvPkt(s) || !s->pl_len) {
+	s->done=TRUE;
 	return FALSE;
-      if (s->pl[0]==SSH_CH_WINDOW) {
-	RdInit(&r,s->pl,s->pl_len);
-	RdByte(&r);
-	RdU32(&r);
-	s->ch_win+=RdU32(&r);
-      } else if (s->pl[0]==SSH_CH_CLOSE || s->pl[0]==SSH_DISCONNECT)
-	return FALSE;
+      }
+      switch (s->pl[0]) {
+	case SSH_CH_WINDOW:
+	  RdInit(&r,s->pl,s->pl_len);
+	  RdByte(&r);
+	  RdU32(&r);
+	  s->ch_win+=RdU32(&r);
+	  break;
+	case SSH_CH_DATA:	SshKeep(s); break;
+	case SSH_CH_EOF:	s->late_eof=TRUE; break;
+	case SSH_GLOBAL_REQ:	SshGlobalReq(s); break;
+	case SSH_KEXINIT:	SshKexAgain(s); break;
+	case SSH_CH_CLOSE:
+	case SSH_DISCONNECT:
+	  s->done=TRUE;
+	  return FALSE;
+      }
     } else {
       k=MinI64(MinI64(n,s->ch_win),MinI64(s->ch_max,16384));
       SbInit(&b,s->mb,SSH_MAX_PKT);
@@ -436,6 +527,7 @@ I64 SshRun(CSsh *s,U8 *code)
     res=1;
   }
   ssh_cap=NULL;
+  s->last_t=cnts.jiffies;
   Free(cmd);
   cap[ssh_cap_len]=0;
   if (StrMatch("ERROR:",cap))	//The compiler reports its errors without an exception
@@ -583,6 +675,8 @@ U0 SshChanOpen(CSsh *s)
     s->ch_open=TRUE;
     s->pty=FALSE;
     s->line_len=0;
+    s->late_n=0;
+    s->late_eof=FALSE;
     SbByte(&b,SSH_CH_OPEN_OK);
     SbU32(&b,peer);
     SbU32(&b,0);			//Our number for it
@@ -599,28 +693,35 @@ U0 SshChanOpen(CSsh *s)
   SshSendB(s,&b);
 }
 
-U0 SshChanData(CSsh *s)
-{
-  CSshR r;
+U0 SshTyped(CSsh *s)
+{//Run what was typed. Running it can take in more, so it never stays in the packet.
   CSshB b;
   U8 *d;
   I64 n;
-  RdInit(&r,s->pl,s->pl_len);
-  RdByte(&r);
-  RdU32(&r);
-  d=RdStr(&r,&n);
-  if (r.bad || !s->ch_open)
-    return;
-  s->ch_got+=n;
-  if (s->ch_got>=SSH_WIN/2) {	//Give the room back
-    SbInit(&b,s->mb,SSH_MAX_PKT);
-    SbByte(&b,SSH_CH_WINDOW);
-    SbU32(&b,s->ch_peer);
-    SbU32(&b,s->ch_got);
-    SshSendB(s,&b);
-    s->ch_got=0;
+  while (s->late_n && s->ch_open && !s->done) {
+    d=s->late;
+    n=s->late_n;
+    s->late=NULL;
+    s->late_n=s->late_cap=0;
+    s->ch_got+=n;
+    if (s->ch_got>=SSH_WIN/2) {	//Give the room back
+      SbInit(&b,s->mb,SSH_MAX_PKT);
+      SbByte(&b,SSH_CH_WINDOW);
+      SbU32(&b,s->ch_peer);
+      SbU32(&b,s->ch_got);
+      SshSendB(s,&b);
+      s->ch_got=0;
+    }
+    SshShellIn(s,d,n);
+    Free(d);
   }
-  SshShellIn(s,d,n);
+  if (s->late_eof && s->ch_open && !s->done && !s->pty) {
+    if (s->line_len)
+      SshLineDone(s);
+    if (!s->done)
+      SshChanEnd(s,0);
+  }
+  s->late_eof=FALSE;
 }
 
 //================================ One connection
@@ -633,7 +734,7 @@ U0 SshSession(CSsh *s)
   I64 n=0;
   TCPSend(s->tcp,"SSH-2.0-CalicOS_SSH\r\n",21);
   while (TRUE) {		//Their version line. Lines before it are allowed and skipped.
-    if (TCPRecv(s->tcp,&ch,1,20000)!=1)
+    if (SshTooLong(s) || TCPRecv(s->tcp,&ch,1,20000)!=1)
       return;
     if (ch=='\n') {
       s->v_c[n]=0;
@@ -677,17 +778,10 @@ U0 SshSession(CSsh *s)
 	  SshAuth(s);
 	break;
       case SSH_GLOBAL_REQ:
-	RdInit(&r,s->pl,s->pl_len);
-	RdByte(&r);
-	RdStr(&r,&n);
-	if (RdByte(&r)) {
-	  SbInit(&b,s->mb,SSH_MAX_PKT);
-	  SbByte(&b,SSH_REQ_FAIL);
-	  SshSendB(s,&b);
-	}
+	SshGlobalReq(s);
 	break;
       case SSH_KEXINIT:
-	SshDisconnect(s,"Changing keys is not supported. Connect again.");
+	SshKexAgain(s);
 	break;
       default:
 	if (!s->authed) {	//Nothing else before logging in
@@ -696,21 +790,15 @@ U0 SshSession(CSsh *s)
 	}
 	switch (s->pl[0]) {
 	  case SSH_CH_OPEN:	SshChanOpen(s); break;
-	  case SSH_CH_REQ:	SshChanReq(s); break;
-	  case SSH_CH_DATA:	SshChanData(s); break;
+	  case SSH_CH_REQ:	SshChanReq(s); SshTyped(s); break;
+	  case SSH_CH_DATA:	SshKeep(s); SshTyped(s); break;
 	  case SSH_CH_WINDOW:
 	    RdInit(&r,s->pl,s->pl_len);
 	    RdByte(&r);
 	    RdU32(&r);
 	    s->ch_win+=RdU32(&r);
 	    break;
-	  case SSH_CH_EOF:
-	    if (s->ch_open && !s->pty) {
-	      if (s->line_len)
-		SshLineDone(s);
-	      SshChanEnd(s,0);
-	    }
-	    break;
+	  case SSH_CH_EOF:	s->late_eof=TRUE; SshTyped(s); break;
 	  case SSH_CH_CLOSE:
 	    if (s->ch_open)
 	      SshChanEnd(s,0);
@@ -737,6 +825,7 @@ U0 SshServe(I64 h)
   U8 st[16];
   s->tcp=h;
   s->read=&SshReadN;
+  s->call_t=s->last_t=cnts.jiffies;
   s->ip=tcp_conns[h&0xFF].ip;
   s->ib=MAlloc(SSH_MAX_PKT+64);
   s->ob=MAlloc(SSH_MAX_PKT+64);
@@ -755,7 +844,7 @@ U0 SshServe(I64 h)
   SshLog("closed");
   MemSet(s->k_in,0,64);
   MemSet(s->k_out,0,64);
-  Free(s->ib); Free(s->ob); Free(s->mb); Free(s->i_s); Free(s->i_c);
+  Free(s->ib); Free(s->ob); Free(s->mb); Free(s->i_s); Free(s->i_c); Free(s->late);
   Free(s);
 }
 
