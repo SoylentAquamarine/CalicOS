@@ -12,6 +12,41 @@ SYS_INIT_PAGE_TABLES::
 //	MOV	EAX,1<<30
 @@05:	MOV	U32 [MEM_PAGE_SIZE],EAX
 
+//Where does memory end? The 16-bit start and the UEFI loader took the end of the whole list. But reserved
+//ranges count for nothing: on some AMD computers one ends at 1 TB, and the map then covered what ring 3
+//programs need. So: the last usable or ACPI range (types 1, 3, 4), and 4 Gig at least, for the devices below it.
+	LEA	ESI,[MEM_E820]
+	XOR	EBX,EBX
+	MOV	EDX,1			//EDX:EBX = 4 Gig
+	MOV	AL,U8 CMemE820.type[ESI]
+	TEST	AL,AL
+	JNZ	@@01
+	CMP	U32 [MEM_PHYSICAL_SPACE+4],0	//No list: what the BIOS said otherwise
+	JNE	@@04
+@@01:	MOV	AL,U8 CMemE820.type[ESI]
+	TEST	AL,AL
+	JZ	@@03
+	CMP	AL,2
+	JE	@@02
+	CMP	AL,4
+	JA	@@02
+	MOV	EAX,U32 CMemE820.base[ESI]
+	MOV	ECX,U32 CMemE820.base+4[ESI]
+	ADD	EAX,U32 CMemE820.len[ESI]
+	ADC	ECX,U32 CMemE820.len+4[ESI]
+	CMP	ECX,EDX
+	JB	@@02
+	JA	@@06
+	CMP	EAX,EBX
+	JBE	@@02
+@@06:	MOV	EBX,EAX
+	MOV	EDX,ECX
+@@02:	ADD	ESI,sizeof(CMemE820)
+	JMP	@@01
+@@03:	MOV	U32 [MEM_PHYSICAL_SPACE],EBX
+	MOV	U32 [MEM_PHYSICAL_SPACE+4],EDX
+@@04:
+
 //Set mapped space limit
 	MOV	EAX,[MEM_PHYSICAL_SPACE]
 	MOV	EDX,[MEM_PHYSICAL_SPACE+4]
