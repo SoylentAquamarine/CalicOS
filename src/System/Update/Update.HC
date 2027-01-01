@@ -115,14 +115,17 @@ Bool UpdOpen(CUpdIn *in,U8 *path)
     return UpdFail("%s:%d: %s",upd.host,upd.port,TCPError);
   in->buf=CAlloc(4097);
   ask=MStrPrint("GET /%s HTTP/1.0\r\nHost: %s\r\nConnection: close\r\n\r\n",path,upd.host);
-  TCPSend(in->c,ask,StrLen(ask));
-  Free(ask);
   e=NULL;
-  while (!e && in->len<4096 && (n=TCPRecv(in->c,in->buf+in->len,4096-in->len))>0) {
-    in->len+=n;
-    in->buf[in->len]=0;
-    e=StrMatch("\r\n\r\n",in->buf);
-  }
+  try {
+    TCPSend(in->c,ask,StrLen(ask));
+    while (!e && in->len<4096 && (n=TCPRecv(in->c,in->buf+in->len,4096-in->len))>0) {
+      in->len+=n;
+      in->buf[in->len]=0;
+      e=StrMatch("\r\n\r\n",in->buf);
+    }
+  } catch			//Ctrl-Alt-C. It goes on to whoever called us
+    UpdClose(in);
+  Free(ask);
   if (e && in->len>12 && !StrNCmp(in->buf+8," 200 ",5)) {
     *e=0;
     if (s=StrIMatch("\nContent-Length:",in->buf)) {
@@ -169,10 +172,13 @@ U8 *UpdFetch(U8 *path,I64 most,I64 *_size)
     return NULL;
   }
   b=CAlloc(in.left+1);
-  if (!UpdTake(&in,b,in.left)) {
-    Free(b);
-    b=NULL;
-  }
+  try {
+    if (!UpdTake(&in,b,in.left)) {
+      Free(b);
+      b=NULL;
+    }
+  } catch			//As in UpdOpen()
+    UpdClose(&in);
   UpdClose(&in);
   return b;
 }

@@ -123,7 +123,7 @@ U0 EdInsCapturedMacro()
 {
   U8 *st=SysMacro2Str(&sys_macro_head);
   if (sys_focus_task) {
-    XTalk(sys_focus_task,"$$MA+LIS,T=\"%s\",LM=\"%$$Q\"$$",
+    XTalk(sys_focus_task,"$$MA+LIS,T=\"%$$Q\",LM=\"%$$Q\"$$",
 	  captured_macro_name,st);
     Free(st);
   }

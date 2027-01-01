@@ -20,7 +20,8 @@
 //
 //ACCEPTING CONNECTIONS (for SSH, Steve 26 Dec 2026): off until TCPListen(port). Then only machines
 //on our own network (same address and mask) may connect, only to that one port, and at most 2
-//half-finished calls at a time. Everyone else is still dropped without an answer.
+//calls at a time that aren't taken yet. The last free place is kept for our own programs when
+//somebody has called already. Everyone else is still dropped without an answer.
 //  TCPListen(22); I64 c=TCPAccept;	//Waits. Then TCPSend/TCPRecv/TCPClose as usual.
 //
 //ON PURPOSE LEFT OUT, because simple is safer. See the decisions in README.md:
@@ -40,6 +41,10 @@
 #define TCP_RTO_LEAST	(JIFFY_FREQ*3/10)	//RFC 6298 says 1 second here too. Linux uses 0.2.
 #define TCP_RTO_MOST	(60*JIFFY_FREQ)
 #define TCP_DEAD	(100*JIFFY_FREQ)	//No sign of life while we wait for an ACK
+#define TCP_QUIET	(60*JIFFY_FREQ)	//Nothing heard for so long: ask if the other side is still there
+#define TCP_ASK_WAIT	(10*JIFFY_FREQ)	//Time for an answer
+#define TCP_ASKS	24		//So many without an answer: it has gone. After 5 minutes in all: a cable may
+				//be out for a while, or a router start again
 #define TCP_LINGER	(20*JIFFY_FREQ)	//Time to finish after TCPClose()
 #define TCP_TIME_WAIT	(10*JIFFY_FREQ)	//Answer late repeats for this long after the end
 
@@ -98,9 +103,13 @@ class CTCP
   Bool	heard,			//They called us (TCPListen)
 	taken,			//TCPAccept() has handed it out
 	asked;			//TCPConnect() still waits for it, and moves end_at on
+  I64	ask_at,ask_n;		//Questions whether the other side is still there, not answered yet
+  CTask	*task;			//The program that uses it. NULL: nobody has taken the call yet
+  I64	task_num;
 };
 
 CTCP tcp_conns[TCP_NUM];
+I64 tcp_full_t=0;		//When a caller was last turned away because there was no place
 U8 *tcp_err="";			//Why the last TCPConnect() failed
 I64 tcp_listen_port=0;		//0: nobody may connect to us
 I64 tcp_challenge_t=0,tcp_challenge_n=0;
@@ -296,6 +305,7 @@ U0 TCPAckGot(CTCP *c,CNetPkt *p,I64 a)
 {//A good ACK. a: how many new numbers it covers.
   I64 bytes,flight=TCPDiff(c->nxt,c->una);
   c->alive_t=cnts.jiffies;
+  c->ask_n=0;
   if (a>0) {
     bytes=MinI64(a,c->out_len);		//One more than the bytes: our "finished"
     if (a>c->out_len)
@@ -503,17 +513,29 @@ U0 TCPCallGot(CTCP *c,CNetPkt *p)
 
 Bool TCPHear(CNetPkt *p)
 {//A machine on our own network calls the listening port. Answer if there is room.
-  I64 i,use=-1,n=0;
+  I64 i,use=-1,n=0,callers=0,room=0;
   CTCP *c;
   U8 *out,*in;
   for (i=0;i<TCP_NUM;i++) {
-    if (tcp_conns[i].state==TCPS_HEARD)
-      n++;
-    if (!tcp_conns[i].state)
+    c=&tcp_conns[i];
+    if (!c->state) {
       use=i;
+      room++;
+    } else if (c->state==TCPS_WAIT && c->closed) {	//Only waits for late repeats, as in TCPConnect()
+      if (use<0)
+	use=i;
+      room++;
+    } else if (c->heard && !c->closed) {
+      callers++;
+      if (!c->taken)
+	n++;
+    }
   }
-  if (use<0 || n>=2)
+  if (use<0 || n>=2 || callers && room<2) {
+    tcp_full_t=cnts.jiffies;
     return TRUE;			//Full: say nothing. It calls again.
+  }
+  tcp_full_t=0;				//Most likely the same caller again
   c=&tcp_conns[use];
   out=c->out;
   in=c->in;
@@ -643,6 +665,15 @@ Bool TCPGot(CNetPkt *p)
 
 //================================ The clock
 
+Bool TCPLost(CTCP *c)
+{//Is there nobody any more who could use or close it?
+  if (c->closed || c->asked)
+    return FALSE;
+  if (c->task)				//Its program was stopped, or its window closed
+    return !TaskValidate(c->task) || c->task->task_num!=c->task_num;
+  return c->heard && c->state==TCPS_OPEN && c->my_port!=tcp_listen_port;	//The server has stopped
+}
+
 U0 TCPTickOne(CTCP *c)
 {
   I64 now=cnts.jiffies,n;
@@ -651,6 +682,13 @@ U0 TCPTickOne(CTCP *c)
     c->closed=TRUE;
     TCPBreak(c,"",TRUE);
     return;
+  }
+  if (TCPLost(c)) {
+    c->closed=TRUE;
+    if (c->state!=TCPS_WAIT) {		//That one ends by itself now
+      TCPBreak(c,"",TRUE);
+      return;
+    }
   }
   switch (c->state) {
     case TCPS_CALLING:
@@ -686,6 +724,19 @@ U0 TCPTickOne(CTCP *c)
       if ((c->again_at || c->probe_at || TCPDiff(c->top,c->una)>0) && now-c->alive_t>=TCP_DEAD) {
 	TCPBreak(c,"The other machine stopped answering.",TRUE);
 	return;
+      }
+      //Nothing is under way, so nobody would notice that the other side has gone. Ask: a segment
+      //with an old number must be answered (RFC 9293, 3.8.4). The questions are counted, not the
+      //time: a program that lets nothing else run for minutes must not end a good connection.
+      if (TCPDiff(c->top,c->una)<=0 && !c->again_at && !c->probe_at && now-c->alive_t>=TCP_QUIET &&
+	    (!c->ask_n || now>=c->ask_at)) {
+	if (c->ask_n>=TCP_ASKS) {
+	  TCPBreak(c,"The other machine stopped answering.",TRUE);
+	  return;
+	}
+	c->ask_n++;
+	c->ask_at=now+TCP_ASK_WAIT;
+	TCPSegment(c,TCPAdd(c->nxt,-1),TCPF_ACK,0,0);
       }
       if (c->again_at && now>=c->again_at) {
 	//No answer in time. Go back to the oldest piece, and start slowly.
@@ -752,6 +803,12 @@ CTCP *TCPFind(I64 h)
   if (!c->state || c->closed || c->gen!=h>>8)
     return NULL;
   return c;
+}
+
+U0 TCPMine(CTCP *c)
+{//The task that uses a connection: when it ends, the connection does too.
+  c->task=Fs;
+  c->task_num=Fs->task_num;
 }
 
 public U8 *TCPError(I64 h=-1)
@@ -858,6 +915,7 @@ public I64 TCPConnect(U8 *name,I64 port,I64 ms=20000)
   i=c->gen;
   c->end_at=cnts.jiffies+5*JIFFY_FREQ;
   c->asked=TRUE;
+  TCPMine(c);
   c->state=TCPS_CALLING;		//The Net task takes over from here
   while (net.up && c->state==TCPS_CALLING && cnts.jiffies-t0<ms) {
     c->end_at=cnts.jiffies+5*JIFFY_FREQ;
@@ -893,6 +951,7 @@ public I64 TCPAccept(I64 ms=-1)
       c=&tcp_conns[i];
       if (c->heard && !c->taken && !c->closed && c->state==TCPS_OPEN) {
 	c->taken=TRUE;
+	TCPMine(c);
 	return (c->gen<<8)|i;
       }
     }
@@ -911,6 +970,7 @@ public I64 TCPSend(I64 h,U8 *data,I64 len,I64 ms=30000)
   while (done<len) {
     if (!(c=TCPFind(h)) || c->state!=TCPS_OPEN || !net.up)
       break;
+    TCPMine(c);
     n=MinI64(len-done,TCP_RING-c->out_len);
     if (n>0) {
       RingPut(c->out,c->out_at+c->out_len,data+done,n);
@@ -933,6 +993,7 @@ public I64 TCPRecv(I64 h,U8 *dst,I64 max,I64 ms=30000)
   if (max<1)
     return -1;
   while (net.up && (c=TCPFind(h))) {
+    TCPMine(c);
     if (c->in_len) {
       n=MinI64(max,c->in_len);
       RingGet(dst,c->in,c->in_at,n);

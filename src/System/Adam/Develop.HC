@@ -216,9 +216,9 @@ public U0 DevFiles()
 	n++;
 	if (*de->name!='.')
 	  if (de->attr&RS_ATTR_DIR) {
-	    if (!pass) DocPrint(doc,"$$MU,\"[%Q]\",LE=%d,RE=%d$$\n",de->name,n,n);
+	    if (!pass) DocPrint(doc,"$$MU,\"[%$$Q]\",LE=%d,RE=%d$$\n",de->name,n,n);
 	  } else if (pass)
-	    DocPrint(doc,"$$MU,\"%Q\",LE=%d,RE=%d$$\n",de->name,n,n);
+	    DocPrint(doc,"$$MU,\"%$$Q\",LE=%d,RE=%d$$\n",de->name,n,n);
       }
     }
     res=DocMenu(doc);

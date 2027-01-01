@@ -56,6 +56,14 @@ Bool FMConfirm(U8 *verb,U8 *path)
   return ok;
 }
 
+Bool FMSameDisk(U8 *path,I64 id)
+{//id: the DrvId of this path's letter when the person saw what is there. A stick can be swapped while a
+//window is open or a question is on the screen. The letter and even the names can be the same then.
+  if (DrvId(*path)==id) return TRUE;
+  PopUpOk("This drive was pulled out, or another disk has its letter now.\nNothing more is changed.\n");
+  return FALSE;
+}
+
 Bool FMLeafOK(U8 *name)
 {//Del takes a mask. Never let one name select multiple objects.
   return FileNameChk(name) && StrCmp(name,".") && StrCmp(name,"..") && StrCmp(name,"~") &&
@@ -117,11 +125,12 @@ I64 FMHiddenIn(CDirEntry *p)
   return n;
 }
 
-Bool FMCopyEntry(U8 *src,U8 *dst,Bool dir,Bool verify)
+Bool FMCopyEntry(U8 *src,U8 *dst,Bool dir,Bool verify,I64 src_id,I64 dst_id)
 {
   CDirEntry *head,*p;
   U8 *mask,*child;
   Bool ok;
+  if (!FMSameDisk(src,src_id) || !FMSameDisk(dst,dst_id)) return FALSE;
   if (FileFind(dst)) {
     if (dir!=ToBool(FileFind(dst,,FUF_JUST_DIRS))) {
       PopUpOk("A file and a folder cannot replace each other.");
@@ -130,6 +139,7 @@ Bool FMCopyEntry(U8 *src,U8 *dst,Bool dir,Bool verify)
     if (dir) {
       if (!FMConfirm("Merge into",dst)) return FALSE;
     } else if (!FMConfirm("Overwrite",dst)) return FALSE;
+    if (!FMSameDisk(src,src_id) || !FMSameDisk(dst,dst_id)) return FALSE;
   } else if (dir) {
     if (!DirMk(dst)) return FALSE;
     FMHideLike(src,dst);
@@ -148,7 +158,7 @@ Bool FMCopyEntry(U8 *src,U8 *dst,Bool dir,Bool verify)
     child=FMJoin(dst,p->name);
     ok=FALSE;
     if (FMLeafOK(p->name))
-      ok=FMCopyEntry(p->full_name,child,ToBool(p->attr&RS_ATTR_DIR),verify);
+      ok=FMCopyEntry(p->full_name,child,ToBool(p->attr&RS_ATTR_DIR),verify,src_id,dst_id);
     Free(child);
     p=p->next;
   }
@@ -156,7 +166,7 @@ Bool FMCopyEntry(U8 *src,U8 *dst,Bool dir,Bool verify)
   return ok;
 }
 
-Bool FMRemoveCopied(U8 *src,U8 *dst,Bool dir)
+Bool FMRemoveCopied(U8 *src,U8 *dst,Bool dir,I64 src_id,I64 dst_id)
 {//Recheck before removal. A fresh DelTree could also delete newly arrived files.
   CDirEntry *head,*p;
   U8 *mask,*child;
@@ -170,14 +180,14 @@ Bool FMRemoveCopied(U8 *src,U8 *dst,Bool dir)
       child=FMJoin(dst,p->name);
       ok=FALSE;
       if (FMLeafOK(p->name))
-	ok=FMRemoveCopied(p->full_name,child,ToBool(p->attr&RS_ATTR_DIR));
+	ok=FMRemoveCopied(p->full_name,child,ToBool(p->attr&RS_ATTR_DIR),src_id,dst_id);
       Free(child);
       p=p->next;
     }
     DirTreeDel(head);
   } else
     ok=FMEqualFiles(src,dst);
-  if (!ok) return FALSE;
+  if (!ok || !FMSameDisk(src,src_id) || !FMSameDisk(dst,dst_id)) return FALSE;
   //Del counts only files, even when it successfully removes a directory.
   Del(src,FALSE,dir);
   return !FileFind(src);
@@ -197,17 +207,20 @@ Bool FMInside(U8 *src,U8 *dst)
   return res;
 }
 
-Bool FMTransfer(U8 *src,U8 *dst,Bool move)
-{
+Bool FMTransfer(U8 *src,U8 *dst,Bool move,I64 src_id=0,I64 dst_id=0)
+{//The numbers: see FMSameDisk. 0: what is there now.
   I64 n=StrLen(src);
   U8 *tmp;
   Bool ok,dir,old;
+  if (!src_id) src_id=DrvId(*src);
+  if (!dst_id) dst_id=DrvId(*dst);
+  if (!FMSameDisk(src,src_id) || !FMSameDisk(dst,dst_id)) return FALSE;
   if (move && FileSame(src,dst) && StrCmp(src,dst)) {
 //Only the capitals change. For FAT it's one file, so go by way of another name.
     tmp=FileCaseTmp(src);
     ok=FALSE;
     if (FileFind(tmp)) PopUpOk("Choose a different name.");
-    else if (FMTransfer(src,tmp,TRUE)) ok=FMTransfer(tmp,dst,TRUE);
+    else if (FMTransfer(src,tmp,TRUE,src_id,dst_id)) ok=FMTransfer(tmp,dst,TRUE,src_id,dst_id);
     Free(tmp);
     return ok;
   }
@@ -221,9 +234,9 @@ Bool FMTransfer(U8 *src,U8 *dst,Bool move)
   }
   dir=FileFind(src,,FUF_JUST_DIRS);
   old=Silent;
-  ok=FMCopyEntry(src,dst,dir,move);
+  ok=FMCopyEntry(src,dst,dir,move,src_id,dst_id);
   if (ok && move)
-    ok=FMRemoveCopied(src,dst,dir);
+    ok=FMRemoveCopied(src,dst,dir,src_id,dst_id);
   Silent(old);
   if (!ok) PopUpOk("Transfer incomplete. Check both locations.");
   return ok;
@@ -231,13 +244,14 @@ Bool FMTransfer(U8 *src,U8 *dst,Bool move)
 
 #include "RecycleBin"
 
-U0 FMRemove(U8 *path,Bool dir,Bool for_good=FALSE)
-{//Into the Recycle Bin, or for_good after a question.
+U0 FMRemove(U8 *path,Bool dir,Bool for_good=FALSE,I64 id=0)
+{//Into the Recycle Bin, or for_good after a question. id: see FMSameDisk. 0: what is there now.
   Bool old;
   I64 why,n;
   U8 *verb="Delete for good:",*st;
   CDirEntry *head;
-  if (StrLen(path)<=3 || StrOcc(path,';') || !FMWriteCheck(path)) return;
+  if (!id) id=DrvId(*path);
+  if (StrLen(path)<=3 || StrOcc(path,';') || !FMSameDisk(path,id) || !FMWriteCheck(path)) return;
   if (!FMLeafOK(StrLastOcc(path,"/")+1)) {
     PopUpOk("Unsafe deletion mask.");
     return;
@@ -249,7 +263,9 @@ U0 FMRemove(U8 *path,Bool dir,Bool for_good=FALSE)
   if (StrLen(path)>=3+StrLen(BIN_DIR) && !StrNICmp(path+3,BIN_DIR,StrLen(BIN_DIR)))
     for_good=TRUE;	//It is in the bin, or is the bin
   if (!for_good) {
-    if (BinSystem(path) && !FMConfirm("The system may need this. Delete",path)) return;
+    if (BinSystem(path)) {
+      if (!FMConfirm("The system may need this. Delete",path) || !FMSameDisk(path,id)) return;
+    }
     why=BinThrow(path);
     if (why==BIN_OK) return;
     if (why==BIN_NO_FAT) verb="This drive has no Recycle Bin. Delete for good:";
@@ -265,7 +281,7 @@ U0 FMRemove(U8 *path,Bool dir,Bool for_good=FALSE)
   }
   if (n) st=MStrPrint("Hidden files inside: %d. %s",n,verb);
   else st=StrNew(verb);
-  if (FMConfirm(st,path)) {
+  if (FMConfirm(st,path) && FMSameDisk(path,id)) {
     old=Silent;
     if (dir) DelTree(path);
     else Del(path);
@@ -275,22 +291,24 @@ U0 FMRemove(U8 *path,Bool dir,Bool for_good=FALSE)
   Free(st);
 }
 
-U0 FMNameDialog(U8 *dir,CDirEntry *source=NULL)
-{
+U0 FMNameDialog(U8 *dir,CDirEntry *source=NULL,I64 id=0)
+{//id: see FMSameDisk. 0: what is there now.
   CEdFileName fn;
   U8 *dst;
   if (!FMWriteCheck(dir) || StrOcc(dir,';')) return;
   *fn.name=0;
+  if (!id) id=DrvId(*dir);
   if (source) StrCpy(fn.name,source->name);
   if (DocForm(&fn,,,"Enter a name. Esc accepts, Shift-Esc cancels.\n") && *fn.name) {
     if (!FMLeafOK(fn.name)) {
       PopUpOk("Enter a single valid name.");
       return;
     }
+    if (!FMSameDisk(dir,id)) return;
     dst=FMJoin(dir,fn.name);
     if (source) {
       if (StrCmp(source->name,fn.name))
-	FMTransfer(source->full_name,dst,TRUE);
+	FMTransfer(source->full_name,dst,TRUE,id,id);
     } else if (FileFind(dst) || !DirMk(dst))
       PopUpOk("Cannot create folder. Check the name and free space.");
     Free(dst);

@@ -143,7 +143,7 @@ public I64 RedSeaISO(U8 *_iso_filename=NULL,U8 *_src_dir,
   CBlkDev *bd=BlkDevNextFreeSlot(dv->drv_let,BDT_ISO_FILE_WRITE);
 
   if (!IsDir(_src_dir))
-    PrintErr("'%s' is not a dir.\n",_src_dir);
+    PrintErr("'%Q' is not a dir.\n",_src_dir);
   else {
     if (!_iso_filename)
       _iso_filename=blkdev.dft_iso_c_filename;

@@ -37,6 +37,19 @@ U0 FZeroAllocation(CDrv *dv,I64 c,I64 blocks)
   Free(zeros);
 }
 
+I64 FDrvId(CDrv *dv)
+{//DrvId, for a drive instead of a letter
+  return drv_ids[(dv(I64)-blkdev.drvs(I64))/sizeof(CDrv)];
+}
+
+Bool FDrvGone(CFile *f)
+{//Was the drive of an open file taken away since? Another stick may have its letter now.
+  CDrv *dv=f->dv;
+  if (!DrvChk(dv,FALSE)) return TRUE;
+  if (!f->drv_id) return FALSE;
+  return FDrvId(dv)!=f->drv_id;
+}
+
 CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 {//Allows flags "r","w","w+". "c" for contiguous.
 //"s" with "w": safe. A file of that name stays until FClose puts the new one in its
@@ -57,6 +70,7 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
   f->file_clus_num=INVALID_CLUS;
   full_name=FileNameAbs(filename);
   f->dv=Let2Drv(*full_name);
+  f->drv_id=FDrvId(f->dv);
   if (f->dv->fs_type==FSt_ISO9660 && StrOcc(flags,'w') ||
 	DrvReadOnlyFS(f->dv) && (contiguous || StrOcc(flags,'w') || StrOcc(flags,'+'))) {
     Free(full_name);
@@ -151,16 +165,28 @@ CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 U0 FDiscard(CFile *f)
 {//Close a file opened with "ws" without keeping it: its room is free again, and an older file of
 //that name is still there.
+  Bool unlock=FALSE,ok=FALSE;
   if (f) {
-    if (f->flags & FF_NEW_FILE && f->de.clus)
-      switch (f->dv->fs_type) {
-	case FSt_REDSEA:
-	  RedSeaFreeClus(f->dv,f->de.clus,(f->de.size+BLK_SIZE-1)>>BLK_SIZE_BITS);
-	  break;
-	case FSt_FAT32:
-	  FAT32FreeClus(f->dv,f->de.clus);
-	  break;
-      }
+    if (f->flags & FF_NEW_FILE && f->de.clus && !FDrvGone(f)) {
+      try {
+	unlock=DrvLock(f->dv);
+	ok=TRUE;
+      } catch	//Pulled out while we waited
+	Fs->catch_except=TRUE;
+      if (ok && !FDrvGone(f))	//Only with the lock is it sure to stay the same disk
+	try
+	  switch (f->dv->fs_type) {
+	    case FSt_REDSEA:
+	      RedSeaFreeClus(f->dv,f->de.clus,(f->de.size+BLK_SIZE-1)>>BLK_SIZE_BITS);
+	      break;
+	    case FSt_FAT32:
+	      FAT32FreeClus(f->dv,f->de.clus);
+	      break;
+	  }
+	catch
+	  if (unlock) DrvUnlock(f->dv);
+      if (unlock) DrvUnlock(f->dv);
+    }
     Free(f->clus_buf);
     Free(f->de.full_name);
     Free(f);
@@ -172,6 +198,14 @@ U0 FClose(CFile *f)
   CDirContext *dirc;
   Bool failed=FALSE;
   CFile *drop;
+  if (f && FDrvGone(f)) {//Nothing of it may go to another stick
+    failed=ToBool(f->flags & (FF_BUF_DIRTY|FF_NEEDS_WRITE));
+    Free(f->clus_buf);
+    Free(f->de.full_name);
+    Free(f);
+    if (failed) throw('File');
+    return;
+  }
   if (f) {
     if (f->flags & FF_WRITE) {
       //The last buffered write can fail here, and the flush of all the others. A private
@@ -254,6 +288,7 @@ Bool FBlkRead(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
   CDrv *dv=f->dv;
   I64 spc=dv->spc,i,j,c=f->de.clus;
   if (!f || !dv) return FALSE;
+  if (FDrvGone(f)) throw('Drv');
   if (blk==FFB_NEXT_BLK)
     blk=f->fblk_num;
   //An unbounded RedSea writer can grow, but must never read its neighbour.
@@ -426,16 +461,25 @@ U0 FRedSeaGrow(CFile *f,I64 blocks)
 //published one until close. Only an earlier private extent can go now.
   CDrv *dv=f->dv;
   I64 old=f->de.clus,n=(f->de.size+BLK_SIZE-1)/BLK_SIZE,
-      c=ClusAlloc(dv,0,blocks,TRUE),i,left=f->de.size%BLK_SIZE;
-  U8 buf[BLK_SIZE];
+      c=ClusAlloc(dv,0,blocks,TRUE),i,k,left=f->de.size%BLK_SIZE;
+  U8 *buf=NULL;
   try {
-    for (i=0;i<n;i++) {
-      BlkRead(dv,buf,old+i,1);
-      if (i==n-1 && left) MemSet(buf+left,0,BLK_SIZE-left);
-      BlkWrite(dv,buf,c+i,1);
+    buf=MAlloc(CLUS_RUN_BLKS*BLK_SIZE);
+    for (i=0;i<n;i+=k) {//No name leads there before FClose, and that flushes
+      k=MinI64(n-i,CLUS_RUN_BLKS);
+      BlkRead(dv,buf,old+i,k);
+      if (i+k==n && left) MemSet(buf+(k-1)*BLK_SIZE+left,0,BLK_SIZE-left);
+      BlkWriteLater(dv,buf,c+i,k);
     }
-    if (blocks>n) BlkWriteZero(dv,c+n,blocks-n);
+    MemSet(buf,0,CLUS_RUN_BLKS*BLK_SIZE);
+    for (;i<blocks;i+=k) {
+      k=MinI64(blocks-i,CLUS_RUN_BLKS);
+      BlkWriteLater(dv,buf,c+i,k);
+    }
+    Free(buf);
   } catch {
+    Free(buf);
+    buf=NULL;
     if (c) {
       i=c;
       c=0;
@@ -454,6 +498,7 @@ Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
   I64 first,left;
   U8 zero[BLK_SIZE];
   if (!f || !f->dv || !(f->flags&FF_WRITE)) return FALSE;
+  if (FDrvGone(f)) throw('Drv');
   if (blk==FFB_NEXT_BLK) blk=f->fblk_num;
   if (!cnt) return TRUE;
   if (blk<0 || cnt<0 || blk>f->max_blk || cnt-1>f->max_blk-blk) return FALSE;
@@ -483,26 +528,32 @@ I64 FCloseAll(CFile **a,I64 n)
 {//Close n files that were written for little more than the price of one: the data of all, a flush, the new
 //sizes of all, a flush. (Each FClose needs two.) Returns how many aren't safe on the disk. Their places in a
 //are INVALID_PTR then, the others NULL.
-  I64 i,step,bad=0;
+  I64 i,step,bad=0,*ids=CAlloc(n*sizeof(I64));	//ids: which disk it was. Another stick can have its place by now
   CDrv **dv=CAlloc(n*sizeof(CDrv *));
   CFile *f;
   Bool ok;
   for (i=0;i<n;i++)
-    if (a[i]) dv[i]=a[i]->dv;
+    if (a[i]) {
+      dv[i]=a[i]->dv;
+      ids[i]=a[i]->drv_id;
+    }
   for (step=0;step<4;step++)
     for (i=0;i<n;i++)
       if (dv[i]) {
 	f=a[i];
 	ok=FALSE;
 	try {
+	  if (step<2 && FDrvGone(f)) throw('Drv');
 	  if (!step) {
 	    if (f->flags&FF_BUF_DIRTY) ClusBlkWriteLater(f->dv,f->clus_buf,f->clus,f->dv->spc);
 	    f->flags=f->flags&~FF_BUF_DIRTY|FF_LATER;
 	  } else if (step==2) {
 	    a[i]=NULL;	//FClose frees it, also when it fails
 	    FClose(f);
-	  } else
+	  } else {
+	    if (ids[i] && FDrvId(dv[i])!=ids[i]) throw('Drv');
 	    DrvFlush(dv[i]);
+	  }
 	  ok=TRUE;
 	} catch
 	  Fs->catch_except=TRUE;
@@ -518,5 +569,6 @@ I64 FCloseAll(CFile **a,I64 n)
 	}
       }
   Free(dv);
+  Free(ids);
   return bad;
 }

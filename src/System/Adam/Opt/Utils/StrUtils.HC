@@ -175,7 +175,7 @@ U0 SUFile(U8 *filename,I64 suf_flags,F64 indent_scale_factor)
     doc_e=doc_e->next;
   }
   if (chged) {
-    "Reduced %s by %d chars\n",filename,reduced;
+    "Reduced %Q by %d chars\n",filename,reduced;
     DocWrite(doc);
   }
   DocDel(doc);

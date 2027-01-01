@@ -185,12 +185,18 @@ Bool BreakLock(CTask *task=NULL)
   return !LBts(&task->task_flags,TASKf_BREAK_LOCKED);
 }
 
+U0 BreakLate()
+{//At the end of a whole-file write (FileWrite): a <CTRL-ALT-c> that came in there is thrown now
+  if (!Fs->fs_wr && !Bt(&Fs->task_flags,TASKf_BREAK_LOCKED) && LBtr(&Fs->task_flags,TASKf_PENDING_BREAK))
+    Break;
+}
+
 Bool BreakUnlock(CTask *task=NULL)
-{//Reenables <CTRL-ALT-c> and issues any pending breaks.
+{//Reenables <CTRL-ALT-c> and issues any pending breaks. Inside a whole-file write they wait for its end.
   Bool res;
   if (!task) task=Fs;
   res=LBtr(&task->task_flags,TASKf_BREAK_LOCKED);
-  if (LBtr(&task->task_flags,TASKf_PENDING_BREAK)) {
+  if (task->fs_wr<=0 && LBtr(&task->task_flags,TASKf_PENDING_BREAK)) {
     if (task==Fs)
       Break;
     else

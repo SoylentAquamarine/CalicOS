@@ -30,9 +30,14 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 **6. A stick plugged in while the system runs isn't always noticed.** Low.
 - *Where:* behind a USB hub, and on the MacBook. Directly on the HP it works (28 December)
+- *1 January:* repaired in main for build 9, hubs too, in QEMU (c3d3f66). Not tried on the MacBook yet, so it stays open
 
 **7. Only one USB stick is shown at a time.** Medium.
 - *Seen:* 31 December, in QEMU, by the planning chat. Started from one stick, a second one doesn't appear. Two disks with the same build of CalicOS can't be told apart, and then the first is used
+
+**105. On old USB ports (OHCI) the keyboard can stay silent after a stick hung.** Low.
+- *Seen:* 1 January, only in QEMU, with a stick that answers late on purpose: build 8 in 1 of 6 tries. The stick goes on working, the keyboard comes back with a restart. The cause isn't known
+- *Since the repair of 104:* not seen in 16 tries. Single lost keys in these tests are QEMU's own, its log says so
 
 **8. USB commands sent by a program over SSH froze the MacBook.** High, but only for developers.
 - *Seen:* 29 December. Not repaired: nobody does it any more (rule in [AGENTS.md](../AGENTS.md))
@@ -40,6 +45,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **9. A connection over SSH sometimes takes several tries.** Medium.
 - *Seen:* 28 and 30 December, on both computers. Not looked into yet
 - *Also known:* a session that sends about 1 GB is ended by our side. Connect again
+- *1 January:* several causes of this kind are repaired in main for build 9 (4bbb633, number 107): calls that nobody took kept the places busy, up to 18 s between two commands. It stays open until it has been watched on the HP and the MacBook
 
 **10. The MacBook has no watchdog.** Medium.
 - A watchdog is a timer that restarts a computer which hangs. If the MacBook stops completely, someone has to press its power button. The HP has one
@@ -257,3 +263,10 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 98 | A full build said "done" although the system's side of ring 3 didn't compile | 1 Jan, by the ring 3 job | 318232f, for build 9. Only the build changed | `tools/build.sh`, step 5: the log of the finished disk's first start |
 | 93 | A system that runs from a USB disk was sluggish and could lose typed keys | 31 Dec, VirtualBox, build 8 | 2482662, for build 9. VirtualBox passed twice, 17 of 17 checks. No real stick tried yet | `vbox_vm.py` (`uefi-usb`), `cut_cache_vm.py` |
 | 99 | A text that is no menu ended a ring 3 program without a word | 1 Jan, random system calls | dae687e, for build 9 | `calls_fuzz_vm.py` |
+| 100 | The compiler gave wrong results without a word: one bit set outside a small variable changed its neighbour, `x%=8` with a negative `x`, `a+(b<<0)`, F64 results used at once, and more. All from TempleOS. Nothing in CalicOS itself was hit | 1 Jan, a review, and random programs | 47ecc79, for build 9 (Calico C 0.15) | `codegen/bits.py`, `codegen/host.py` |
+| 101 | Eight ways to freeze or restart the whole system, or to lose disk space: Ctrl-Alt-C or Ctrl-Alt-X at a bad moment (reading from a disk, saving, an open menu, while ended tasks are cleared away), a program that ends while its job still runs or while it filters keys, and starting a program without enough memory | 1 Jan, a review of the kernel | 9746615, for build 9. Three smaller findings are left | `kern_vm.py` |
+| 102 | The name of a file or folder could run a command with full rights when it was only listed, for instance from someone else's stick. So could an address link in a document that was clicked | 1 Jan, while planning the rest of ring 3 | 4231ff6, for build 9. An address link with a sum, such as `AD:&Fun+8`, no longer works | `doc_vm.py`, part `names` |
+| 103 | Safe mode (3 in the start-up menu) stopped without a drive when CalicOS was copied to the disk as an image. On BIOS starts the menu could be gone in under a second, and with UEFI safe mode used all processors | 1 Jan, tests of the new command line. All three are in 0.1.4 | bf2f81e, for build 9. A computer that starts with BIOS gets the first two repairs only with a new installation: the updater doesn't renew drive D or the menu | `safe_vm.py` |
+| 104 | A stick that was pulled out kept its letter on some ports, and what was meant for it could be written to the next stick with that letter. Ending a program in the middle of a transfer stopped all USB disks | 31 Dec and 1 Jan, two reviews | c3d3f66, for build 9. All four kinds of USB port and hubs, in QEMU and VirtualBox. No real stick tried yet | `usb_watch_vm.py`, `usb_plug_vm.py`, `usb_fault_stick.py` |
+| 106 | When a disk failed to write down what it had in its memory, it was asked again and the second answer was believed, so a lost write could go unnoticed. The whole system stood still while a slow disk worked | 1 Jan, a review of saving | 2a62d6b, for build 9. SCSI and virtio still wait without letting others run. Burning discs still ignores errors | `storage_vm.py`, parts `retry`, `slow`, `grow` |
+| 107 | The network, eight faults: an address that another computer has was used all the same, the address was lost when its own server was gone, connections stayed for ever when a program or the other computer had ended, strangers could keep others out of SSH, and typed text was lost while much was being sent | 1 Jan, a review of the network | 4bbb633, for build 9. Who doesn't log in within 2 minutes is sent away, and a computer that vanished is given up after 5 minutes | `net_vm.py` |

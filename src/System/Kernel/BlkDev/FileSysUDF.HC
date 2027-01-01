@@ -284,7 +284,7 @@ Bool UDFNext(CDrv *dv,CUDFScan *s,U8 *name,CDirEntry *de,U8 *want=NULL)
 	  UDFName(name,p+38+liu,lfi) && (!want || !StrCmp(want,name))) {
       sector=dv->udf_start+p[24](U32);
       if (!UDFLoad(dv,sector,&s->node))
-	PrintErr("UDF: damaged entry omitted: %s\n",name);
+	PrintErr("UDF: damaged entry omitted: %Q\n",name);
       else if (s->node.kind==4 || s->node.kind==5) {//Symlinks and devices are omitted
 	MemSet(de,0,sizeof(CDirEntry));
 	de->clus=sector;

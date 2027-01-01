@@ -258,17 +258,27 @@ BREAK_FOCUS_USER:
 	JZ	RESTORE_SETH_TASK_IF_READY
 	BT	U64 CTask.win_inhibit[RSI],WIf_SELF_FOCUS
 	JC	I32 RESTORE_RSI_TASK
+	CMP	U64 CTask.fs_wr[RSI],0
+	JNE	@@07		//It writes a whole file: after that (BreakLate), also when pressed twice
 	LOCK
 	BTR	U64 CTask.task_flags[RSI],TASKf_BREAK_LOCKED
 	JNC	@@10
-	LOCK
+@@07:	LOCK
 	BTS	U64 CTask.task_flags[RSI],TASKf_PENDING_BREAK
 	JMP	I32 RESTORE_RSI_TASK
 
-@@10:	MOV	RAX,&Break
+//In a menu it is only a message (Shift-Esc), and the task goes on where it was. It may be anywhere in
+//its code, so it isn't sent to Break, which returns: ScanMsg looks for this when it wants a message.
+@@10:	BT	U64 CTask.task_flags[RSI],TASKf_BREAK_TO_SHIFT_ESC
+	JNC	@@15
+	LOCK
+	BTS	U64 CTask.task_flags[RSI],TASKf_PENDING_BREAK
+	PUSH	RSI
+	CALL	&TaskRstAwaitingMsg
+	JMP	I32 RESTORE_RSI_TASK
+
+@@15:	MOV	RAX,&Break
 	MOV	U64 CTask.rip[RSI],RAX
-	BT	U64 CTask.task_flags[RSI],TASKf_BREAK_TO_SHIFT_ESC
-	JC	I32 RESTORE_RSI_TASK
 
 //Do these now, in case interrupt happens.
 	MOV	U64 CTask.wake_jiffy[RSI],0
