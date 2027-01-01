@@ -430,6 +430,9 @@ def writer(image, name, start, code="", keys=None, check=None, forced=None):
         whole_files(vm, bad)
         clean_disk(vm, bad)
         text = lines(vm, r"Shutdown steps: .*disks written out: .*C", r"Clean stop", bad=bad)
+        for line in text.splitlines():
+            if "ShutDown Shutdown" in line and ("steps:" in line or " warning " in line):
+                print("    log:", line.split(" ShutDown ", 1)[1][:200])
         if forced is False and "ended without its answer" in text:
             bad.append("the window was ended although it closes by itself")
     finally:
