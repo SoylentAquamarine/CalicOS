@@ -27,6 +27,12 @@ Everyone can read this file. No passwords, keys, or private things.
 - **Also waiting, as "everything else":** the system in memory and video memory as a disk (note 44), more cats and new cat tricks (41, 46), the database window, more small programs, the music player, games, Atari and chat. Nothing that works is taken out, and what is half done is finished or left so that it does no harm
 - Nothing is dropped. When the core works, ask him what comes first
 
+**58. Finish the core sooner.** *Steve, 1 Jan 12:21,* asked what would hurry it along. The planning chat proposed the first two points below, and he said: "Can you manage all of that?" Nothing that runs now is stopped for it.
+- **Encryption for the web and email (TLS, 16) moves to version 0.2.** Don't start it, no design either. The encryption in our SSH server and client stays as it is and is still repaired
+- **Routine work goes to a cheaper model,** so that his allowance lasts longer. Helpers that run tests, read long logs, write records and help pages or search the source don't need the strongest one. Kernel, compiler, memory, storage, USB, the loader, security and the last look before a merge stay with the strongest. When a cheaper one fails twice at something, the strong one takes it. Codex still takes what it can
+- **Don't run into the five-hour limit.** *Suggestion of the planning chat:* your log says that eight side jobs together used it up last night, and nearly everything stood still from 02:45 to 04:00. So the main work always keeps enough for itself, and note 53's two side jobs are the rule again once the week's quota has started anew. What Steve starts or asks for himself, he decides
+- **One line in the log after a few days:** did it save anything? If the cheap work has to be done again too often, go back
+
 **53. Side jobs while you wait. A standing rule.** *Steve, 31 Dec 15:20:* "Make it so that it is a little bit more productive, but it doesn't step on its own toes." Your log says that much of the lost time is waiting for builds.
 - **While a build or a test runs, have a side job going.** You choose it, without asking Steve
 - **Two at most** beside the main work. Fewer when the ThinkStation gets slow or the quota runs low: the main work goes first, always. A side job can go to Codex
