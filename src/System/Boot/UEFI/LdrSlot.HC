@@ -8,6 +8,7 @@ class CLdrSlot
   U64i base;
   U32i id,serial;
   U8 *left,*right,*out;
+  U64i lone; //Only one copy could be read
 };
 
 U64i LdrSlotRead(CLdrSlot *s,U64i at,U8 *buf)
@@ -96,9 +97,20 @@ U64i LdrSlotFind(CLdrSlot *s)
     return 0;
   s->base=base;
   s->serial=*(b+67)(U32i *);
-  if (!LdrSlotRead(s,base+SR_FIRST,s->left))
-    return 0;
-  return LdrSlotRead(s,base+SR_SECOND,s->right);
+  // One copy is enough. Fill the other with what is neither valid nor empty.
+  s->lone=0;
+  n=2;
+  if (!LdrSlotRead(s,base+SR_FIRST,s->left)) {
+    s->lone=1;
+    n--;
+    for (size=0;size<SR_SIZE;size++) s->left[size]=0xFF;
+  }
+  if (!LdrSlotRead(s,base+SR_SECOND,s->right)) {
+    s->lone=1;
+    n--;
+    for (size=0;size<SR_SIZE;size++) s->right[size]=0xFF;
+  }
+  return n;
 }
 
 U64i LdrSlotWrite(CLdrSlot *s,U64i action)
@@ -153,13 +165,27 @@ U64i LdrSlotLoad(U64i mode)
   CEfiFile *f;
   CHAR16 *why=L"record unavailable",*bad;
   U8 *p;
-  U64i slot=SR_A,which,plan,busy=0,trying=0,trial=0,allow_a=0;
+  U64i slot=SR_A,which,plan,busy=0,trying=0,trial=0,allow_a=0,allow_b=0;
   l->inf.mode|=LDRm_LAYOUT;
   // The kernel believes the handoff's flags only next to LDR_SIG. Without it
   // it would take A's folder for B's kernel, and that mix crashes.
-  if (!l->inf.sig)
+  if (!l->inf.sig) {
     why=L"no picture handoff";
-  else if (LdrSlotFind(&s)) {
+    // B can't run then. Nor may A, if an update has begun to overwrite it.
+    if (LdrSlotFind(&s)) {
+      which=SlotChoose(s.left,s.right,s.serial);
+      p=s.left;
+      if (which==SR_RIGHT)
+        p=s.right;
+      if (which==SR_LEFT || which==SR_RIGHT) {
+        if (p[SR_OFF_ACTIVE]!=SR_A && (s.lone ||
+              p[SR_OFF_STATE]!=SR_SETTLED || !SlotKnown(p,SR_A)))
+          LdrFail(L"No picture for B, and A is not a settled system",which);
+        if (s.lone || p[SR_OFF_STATE]!=SR_SETTLED)
+          busy=1;
+      }
+    }
+  } else if (LdrSlotFind(&s)) {
     l->inf.mode|=LDRm_SLOT_OK;
     which=SlotChoose(s.left,s.right,s.serial);
     plan=SlotBoot(s.left,s.right,s.serial);
@@ -167,13 +193,25 @@ U64i LdrSlotLoad(U64i mode)
       why=L"damaged record";
     else if (which==SR_LEGACY)
       why=L"legacy";
-    else {
+    else if (s.lone) {
+      // The other copy may be the newer one. The active system of this one is
+      // whole in any case. But no try, which may have failed already, no other
+      // system, which may be half overwritten, and no writing.
+      p=s.left;
+      if (which==SR_RIGHT)
+        p=s.right;
+      slot=p[SR_OFF_ACTIVE];
+      busy=1;
+      why=L"one copy of the record can't be read";
+    } else {
       p=s.left;
       if (which==SR_RIGHT)
         p=s.right;
       //Snapshot before START or FAIL can replace the record buffers.
       if (p[SR_OFF_STATE]==SR_SETTLED && SlotKnown(p,SR_A))
         allow_a=1;
+      if (p[SR_OFF_STATE]==SR_SETTLED && SlotKnown(p,SR_B))
+        allow_b=1;
       slot=plan;
       why=L"settled";
       if (plan&SR_MARK) {
@@ -209,7 +247,9 @@ U64i LdrSlotLoad(U64i mode)
     trying=LdrTryNew;
   LdrPuts(L"\nLoading kernel...\n");
   if (!(l->inf.mode&LDRm_SLOT_TRY)) {
-    f=LdrKernelOpen(trying,slot==SR_B,slot==SR_B);
+    if (trying)
+      allow_b=0;
+    f=LdrKernelOpen(trying,slot==SR_B,slot==SR_B || allow_b);
     bad=0;
     if (f)
       bad=LdrSlotKernel(f);
@@ -219,6 +259,12 @@ U64i LdrSlotLoad(U64i mode)
       LdrPuts(L"Active KernelB.BIN.C unavailable, falling back to A\n");
       slot=SR_A;
       f=LdrKernelOpen(0,0,0);
+      bad=LdrSlotKernel(f);
+    } else if (allow_b && (!f || bad)) {
+      // B is whole too: the record forgets it before anything of it is changed.
+      LdrPuts(L"Active Kernel.BIN.C unavailable, falling back to B\n");
+      slot=SR_B;
+      f=LdrKernelOpen(0,1,0);
       bad=LdrSlotKernel(f);
     }
     if (bad)

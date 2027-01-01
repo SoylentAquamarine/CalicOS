@@ -151,7 +151,7 @@ Bool NsFetch()
   TCPClose(h);
   Free(b);
   if (ok) {
-    DskChg('C');	//Read it all back from the disk, not from memory
+    DskCacheInvalidate(Let2Drv('C'));	//Read it all back from the disk, not from memory
     ns_done=0;
     r=ns_rows;
     while (r && ok) {
@@ -178,7 +178,7 @@ Bool NsLdrPut(U8 *to,U8 *old,U8 *b,I64 n)
     if (Copy(to,old)!=1) return NsFail("can't keep the old loader as",old);
   }
   FileWrite(to,b,n);
-  DskChg('C');
+  DskCacheInvalidate(Let2Drv('C'));
   c=FileRead(to,&m);
   ok=c && m==n && !MemCmp(b,c,n);
   Free(c);
@@ -216,7 +216,7 @@ Bool NsPut(CDrv *dv,U8 *b,I64 action,I64 slot,U8 *id)
   BlkRead(dv,b,dv->drv_offset,1);
   if (b[14]!=32 || b[15]) return NsFail("this disk has no room for the record");
   serial=*(b+67)(U32 *);
-  DskChg('C');
+  DskCacheInvalidate(Let2Drv('C'));
   BlkRead(dv,b+512,dv->drv_offset+SR_FIRST,1);
   BlkRead(dv,b+1024,dv->drv_offset+SR_SECOND,1);
   if (!SlotNext(b+512,b+1024,serial,action,slot,id,b+1536)) return NsFail("the record doesn't allow it");
@@ -224,7 +224,7 @@ Bool NsPut(CDrv *dv,U8 *b,I64 action,I64 slot,U8 *id)
   at=dv->drv_offset+SR_FIRST;
   if (which==SR_RIGHT) at=dv->drv_offset+SR_SECOND;
   BlkWrite(dv,b+1536,at,1);
-  DskChg('C');
+  DskCacheInvalidate(Let2Drv('C'));
   MemSet(b,0,512);
   BlkRead(dv,b,at,1);
   if (MemCmp(b,b+1536,512)) return NsFail("the record wasn't written");

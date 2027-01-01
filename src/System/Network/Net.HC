@@ -35,7 +35,8 @@ class CNetUDPSlot
   Bool	open,got;
   I64	my_port,from_ip,from_port,	//from_ip 0: anyone (only DHCP needs that)
 	src_ip,			//Who really sent it
-	len;
+	len,
+	until;			//Free again after this, if its program was stopped. 0: no end
   U8	data[NET_UDP_MAX];
 };
 
@@ -262,7 +263,7 @@ public I64 NetUDPOpen(I64 from_ip,I64 from_port,I64 my_port=0)
 //Returns the slot number, or -1 if all are in use.
   I64 i,j;
   for (i=0;i<NET_UDP_NUM;i++)
-    if (!net_udp[i].open) {
+    if (!net_udp[i].open || net_udp[i].until && cnts.jiffies>net_udp[i].until) {
       if (!my_port)
 	do {
 	  my_port=49152+NetRandN(16384);
@@ -274,6 +275,7 @@ public I64 NetUDPOpen(I64 from_ip,I64 from_port,I64 my_port=0)
       net_udp[i].my_port=my_port;
       net_udp[i].from_ip=from_ip;
       net_udp[i].from_port=from_port;
+      net_udp[i].until=0;
       net_udp[i].open=TRUE;
       return i;
     }

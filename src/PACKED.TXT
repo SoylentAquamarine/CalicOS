@@ -387,6 +387,7 @@ System/Adam/Gr/GrScrn.HC
 System/Adam/Gr/GrSpritePlot.HC
 System/Adam/Gr/GrTextBase.HC
 System/Adam/Gr/MakeGr.HC
+System/Adam/Gr/ProgressBars.HC
 System/Adam/Gr/ScrnCast.HC
 System/Adam/Gr/SpriteBitMap.HC
 System/Adam/Gr/SpriteCode.HC
@@ -602,7 +603,6 @@ System/Kernel/BlkDev/FileSysFAT.HC
 System/Kernel/BlkDev/FileSysISO.HC
 System/Kernel/BlkDev/FileSysRedSea.HC
 System/Kernel/BlkDev/MakeBlkDev.HC
-System/Kernel/BlkDev/SysLog.HC
 System/Kernel/Compress.HC
 System/Kernel/Display.HC
 System/Kernel/EdLite.HC

@@ -36,7 +36,7 @@ def cases(count, seed=1):
                 b[8:16] = pack("<Q", rng.choice([2**63-1, 2**63, 2**64-4, 2**64-3, 2**64-2, 2**64-1]))
             b[508:] = pack("<I", s.crc32(b[:508]))
             shown[side] = bytes(b)
-        action = rng.randrange(1, 8)
+        action = rng.randrange(1, 9)
         slot, build = s.NONE, None
         if action in (s.INIT, s.WANT):
             slot = s.A if action == s.INIT else rng.choice([s.A, s.B])

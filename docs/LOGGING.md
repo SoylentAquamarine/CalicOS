@@ -1,6 +1,6 @@
 # Logging
 
-**State: approved by Steve, 31 December 2026, 15:45, with all five suggestions. Not built yet.** Roadmap item 9c.
+**State: approved by Steve, 31 December 2026, 15:45, with all five suggestions. Steps 0 to 4 and 6 are built and tested in QEMU. So are 7, 8 and 9, each with something left open. Step 5 waits. See [As built](#as-built). Not on the HP or the MacBook yet.** Roadmap item 9c.
 
 **In short.** Every part of CalicOS writes its messages with one function into memory. One background task writes them to eight text files in `C:/System/Logs`. Errors are on the disk within about a second, the rest within half a minute. The files have fixed limits. What a person types never goes in.
 
@@ -156,9 +156,9 @@ What a program prints stays in its window. It is not logged: it is the person's.
 
 **On the disk already:** errors and warnings up to about a second before, the rest up to 30 seconds before.
 
-**The last lines.** When the system crashes, disks can't be trusted, and often interrupts are off. So the crash code writes nothing to a disk. It puts a crash record into 64 KB of memory at a fixed place that the kernel uses for nothing else: what happened, where, in which task, who called it, and the last lines. The next start finds it, checks it with a checksum, and writes it to `Crashes.log`.
+**The last lines.** When the system crashes, disks can't be trusted, and often interrupts are off. So the crash code writes nothing to a disk. It puts a crash record into 64 KB of memory that is kept for this, in two places: what happened, where, in which task, who called it, and the last lines. The next start finds it, checks it with a checksum, and writes it to `Crashes.log`.
 
-**This is not tested, and it can fail.** Memory survives some restarts and not others, and firmware may use or clear that place. It has to be tried on the HP and the MacBook. Holding down the power button or a power cut loses it. Then only what is on the disk is left.
+**It works in QEMU with both kinds of firmware. On a real computer it isn't tested, and it can fail.** Memory survives some restarts and not others, and firmware may use or clear that place. It has to be tried on the HP and the MacBook. Holding down the power button or a power cut loses it. Then only what is on the disk is left.
 
 If the last stop wasn't clean, the next start says so with a `warning`, also when there is no record.
 
@@ -218,6 +218,42 @@ A week of running, on the HP in debug, comes before it counts as finished.
 **Order inside step 8,** the ones that hide most first: exceptions and compile errors (`AdamLog`, `AdamErr`), NVMe and SATA, ring 3 crashes, SSH, firewall and intrusion alerts, updates, network, the start-up log with its list of devices, then what is left. Each old message gets a part and a level when it moves. Until then `SysLog` counts as part `kernel`, level `detail`, `UsbLog` as `usb`.
 
 **`BootLog.TXT` goes last,** because the menu, the help and our own tests read it. `UpdateNet.TXT` and `UpdateTry.TXT` aren't logs but notes that the updater needs. They move to `C:/Boot` with the root of C, and both places are understood for one version.
+
+## As built
+
+*31 December 2026. The kernel's part is `Kernel/Log.HC`, the files `StartUp/LogFiles.HC`, reading `StartUp/LogShow.HC`, the test `tools/tests/log_vm.py`.*
+
+| Step | State | What was seen in QEMU |
+|---|---|---|
+| 0 | Done | `log_vm typed`: a word typed in a terminal is in no file of `C:/Logs` and not in the log's memory. `log_vm early`: the same for an answer typed while the system still starts |
+| 1 | Done | `log_vm memory` |
+| 2 | Done | `log_vm show` |
+| 3 | Done | `log_vm files` and `log_vm cut` |
+| 4 | Done | `log_vm slots` |
+| 5 | **Waits.** Both systems of a computer need step 4 first. Then only `LOG_DIR` in `LogFiles.HC` changes. The old `C:/Logs` is not deleted by any code | |
+| 6 | Done in QEMU | `log_vm crash` and `log_vm crash_uefi`. **Not tried on the HP or the MacBook** |
+| 7 | Done, except for a crash of a program without a window | `log_vm programs`, and `Log` in `ring3_vm` |
+| 8 | Done, except for what is listed under "Not moved yet". Made-up firewall and SSH lines and a faulty SSH command were tried. A real SSH login, a real disk error and a real intrusion alert were not | `log_vm moved` |
+| 9 | `LogReport` and the command `LogSet` are done. The slider isn't there | `log_vm moved` |
+
+**Where it is simpler than the design, or different:**
+
+- **The start-up text ends with the first key.** It is recorded only until a person presses a key that a program could get. Before, an answer to a question during the start could have been recorded together with the text around it. Pressing a key to watch the start doesn't count, that key goes to no program
+- **`LogText` instead of `LogRead`.** `LogText("usb 1h")` gives the lines as one text. The Console window uses `SysLogSince`, which existed already: the lines after number N
+- **The hourly limit.** A file takes at most four times its size limit in an hour, then the rest is only counted. Errors and warnings may use one limit more, so a part that never stops can't hide them. The design had no such limit. Without it a fault that never stops would write all day
+- **One write can be 32 KB.** The size is looked at before each write, so a file never gets larger than its limit
+- **A power cut while a file moves up** leaves it with two names for the same data. The next start removes the older name. Without that, this log could never change over to a new file again
+- **Free space** is counted, but the count stops early: at 64 MB or 5 percent. Counting everything would take too long on a large disk
+- **`C:/etc/Log.TXT` is made only when somebody changes the setting.** Without it a computer is quiet. The HP and the MacBook need one with the line `all debug`
+- **One Logs folder for A and B.** While B runs, a look for `Logs` inside `SystemB` goes to the one in the real `System`. The updater leaves `System/Logs` alone
+- **A crash record** is 26 KB at most: the last 60 lines, what happened, and the callers' names. It is kept in two places with the same content, because in QEMU no single place survived a restart with both kinds of firmware. One is the first memory the kernel asks for, near the end of memory: UEFI firmware uses that for itself at a restart. The other is address 0x84000, which an old BIOS clears. That one is used only if the kernel doesn't reach up to it and the memory map calls it normal memory. After an update to another version the first place may be elsewhere. If neither survives there is no record, and nothing breaks. When somebody goes on from the debugger and restarts normally, the record is cleared, because the line is in `Crashes.log` already
+- **Ring 3:** `Log("text %d",n);`. A program without a window that crashes is not in the log yet: its end is handled in `Kernel/Ring3.HC`
+- **Exceptions are a `detail`.** Most are caught and mean nothing. One that nobody catches is a crash. Neither they nor compile errors appear on the main terminal any more
+- **Disk errors of NVMe and SATA** are no longer printed in the window of whoever used the disk
+- **Not moved yet:** the desktop's and the stick tray's messages (`Classic.HC`, `UsbTray.HC`), which still count as part `kernel`; the network's address and time; and `BootLog.TXT`, which goes last
+- **`LogReport;`** shows the report and sends nothing. Network addresses and card addresses become `address 1`. **Not hidden:** task names, and names of files in compile errors
+- **The slider** in the Control Panel isn't there. The setting is `LogSet("debug");`, `LogSet("usb debug");`
+- **Switching off with the Start menu** isn't seen as a clean stop yet. `SDDo` in `Desktop/Classic.HC` must call `LogStop;` first. A restart is seen. Until then the next start says, wrongly, that it wasn't a clean stop, and the last half minute of notes can be missing
 
 ## Questions for Steve
 

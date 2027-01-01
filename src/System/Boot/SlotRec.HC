@@ -36,6 +36,7 @@
 #define SR_FAIL 5
 #define SR_BACK 6
 #define SR_DROP 7
+#define SR_CANCEL 8
 
 // Reflected IEEE CRC-32. Keep the shift operand positive even on bit 31.
 U64i SlotCRC(U8 *p)
@@ -174,6 +175,11 @@ U64i SlotNext(U8 *l,U8 *r,U32i serial,U64i action,U64i slot,U8 *build,U8 *out)
         out[SR_OFF_ACTIVE]=t;
       else
         for (i=0;i<SR_ID_SIZE;i++) out[pos+i]=0;
+      out[SR_OFF_TRIAL]=SR_NONE;
+      out[SR_OFF_STATE]=SR_SETTLED;
+    } else if (action==SR_CANCEL && s==SR_WANTED) {
+      // The try was never begun, or could not begin. Its folder counts as empty.
+      for (i=0;i<SR_ID_SIZE;i++) out[pos+i]=0;
       out[SR_OFF_TRIAL]=SR_NONE;
       out[SR_OFF_STATE]=SR_SETTLED;
     } else if ((action==SR_BACK || action==SR_DROP) && s==SR_SETTLED &&

@@ -30,6 +30,8 @@ $FG,5$A safer command line$FG$
 
 $FG,2$R3Shell;$FG$ in a terminal opens a command line in ring 3. It can look at files, and asks before it copies, moves or deletes one. $FG,2$exit$FG$ ends it.
 
+While you type, the gray AutoComplete window offers names: first those you made in this window, then what programs in ring 3 have. $FG,2$<CTRL-F1>$FG$ takes the first one. $FG,2$Man("Dir");$FG$ shows a function, $FG,2$Help;$FG$ the help.
+
 $FG,5$For programmers$FG$
 
 $FG,2$R3App("C:/Home/My.HC");$FG$ runs a program in ring 3. Its source says what it needs:
@@ -38,3 +40,8 @@ $FG,2$#needs network "to fetch the weather"
 #needs read "~/Music" "to play your songs"$FG$
 
 The text is the reason that people read. A program may use only sources in its own folder and below.
+
+$FG,2$#needs parts "Players" "the players that come with it"
+#needs parts "~/MyGame" "players you wrote yourself"$FG$
+
+These are for sources that a program takes in while it runs, with $FG,2$PartNames$FG$, $FG,2$PartLoad$FG$ and $FG,2$PartFun$FG$. The first folder lies beside its source. The second has the name of the program's own folder. Nobody is asked, but a program that took one from your folder is allowed nothing more until it starts again, not even what you always allow.

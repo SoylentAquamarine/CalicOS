@@ -4,7 +4,7 @@
 The HP's firmware keeps two small pieces for itself at 162 and 176 MB. Here the memory map the UEFI
 loader gives the kernel gets the same holes just before the kernel starts, and they are filled with a
 pattern. CalicOS must start its desktop, use more than what lies before the first hole, and leave
-the holes alone. Windows for devices above 4 GB must end before the memory does. With 4 GB and 16 GB, in safe mode, and once without holes. "twice": the map lists the
+the holes alone. Windows for devices above 4 GB must end before the memory does. Only usable memory may be cached. With 4 GB and 16 GB, in safe mode, and once without holes. "twice": the map lists the
 memory twice and the holes on top of it, as some firmware does. About a minute.
 """
 import shutil
@@ -58,6 +58,37 @@ I64 TestJoin()
   if (b) MemPagFree(b);
   return t*1000000;
 }
+I64 TestTypes(I64 *_split)
+{//Only usable memory may be cached: how many pages are not as the firmware's list says? Not the first 2 MB
+  CMemE820 *r;
+  I64 a,b,s,l,h,e,n,bad=0,*t;
+  Bool in,touch;
+  for (a=0x200000;a<dev.mem64_ptr(I64);a+=0x200000) {
+    t=MemPageTable(a);
+    s=0x200000;
+    n=1;
+    if (!(*t&0x80)) {//A table of 4 KB pages
+      t=*t&0xFFFFFFFFFF000;
+      s=0x1000;
+      n=512;
+      *_split+=1;
+    }
+    for (b=a;n--;b+=s) {
+      e=*t++;
+      in=touch=FALSE;
+      for (r=0x7C44;r->type;r++) {
+	l=r->base;
+	h=l+r->len;
+	if (l<b+s && b<h) {
+	  if (r->type!=1) touch=TRUE;
+	  else if (l<=b && b+s<=h) in=TRUE;
+	}
+      }
+      if (e&0xFFFFFFFFFF000!=b || !(e&1) || (in && !touch)!=!(e&0x10)) bad++;
+    }
+  }
+  return bad;
+}
 U0 TestMem(I64)
 {//Fill 3/4 of what is free, in pieces of 4 MB (the allocator rounds up to a power of two), look
 //at every piece, give it back.
@@ -85,8 +116,9 @@ U0 TestMem(I64)
   U8 *w[64];
   one=1;
   while (wins<64 && (w[wins]=Mem64DevAlloc(&one))) wins++;
-  for (i=0;i<top;i+=mem_page_size) if (*MemPageTable(i)&0xFFFFFFE00000!=i) moved++;
+  for (i=0;i<top;i+=mem_page_size) if (*MemPageTable(i)&0x80 && *MemPageTable(i)&0xFFFFFFE00000!=i) moved++;
   for (i=wins-1;i>=0;i--) Mem64DevFree(w[i],1);
+  I64 split=0,types=TestTypes(&split);
   //Above 2 GB: nearly all of it, in pieces of 32 MB, each word its own address; then again from the start
   I64 hn=0,hbad=0,hlow=0,hmb=0,hc=0,*q,*h[600];
   if (sys_high_bp) {
@@ -146,7 +178,7 @@ U0 TestMem(I64)
     while (tn>k0) MemPagFree(take[--tn]);
     while (tn>0) MemPagFree(take[--tn],sys_high_bp);
   }
-  st=MStrPrint("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved,hmb,hn,hlow,hbad,hc,got,wrong,whole,back,again,over,lost,join_us);
+  st=MStrPrint("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved,hmb,hn,hlow,hbad,hc,got,wrong,whole,back,again,over,lost,join_us,types,split);
   FileWrite("::/Logs/Mem.TXT",st,StrLen(st));
 }
 Spawn(&TestMem,NULL,"TestMem");
@@ -205,11 +237,13 @@ def test(image, name, memory, key, cut):
             gdb.run_to(0x7C20 + entry)  # EIP counts from behind the file header of the kernel at 0x7C00
             holes(gdb, name.startswith("twice"))
             gdb.close()
-        said, end = b"", time.time() + 60
+        said, begun = b"", time.time()  # A busy PC once needed more than 60 s
+        end = begun + 240
         while time.time() < end and not said:
             time.sleep(1)
             vm.monitor("info status")  # see slot_vm.start
             said = sv.run("mtype", "-i", c, "::/Logs/Mem.TXT", ok=False)
+        print(f"{name}: the desktop spoke after {time.time() - begun:.0f} s", flush=True)
         for low, high in HOLES if cut else ():
             path = vm.dir / "hole"
             path.unlink(missing_ok=True)
@@ -221,13 +255,15 @@ def test(image, name, memory, key, cut):
                 raise RuntimeError(f"the hole at {low:#x} was written to")
     if not said:
         raise RuntimeError("nothing heard from the desktop")
-    drawn, pool, count, past, bad, windows, moved, high_mb, pieces, low_ones, high_bad, cache, r3_got, r3_wrong, whole, back, again, over, lost, join_us = map(int, said.split())
+    drawn, pool, count, past, bad, windows, moved, high_mb, pieces, low_ones, high_bad, cache, r3_got, r3_wrong, whole, back, again, over, lost, join_us, types, split = map(int, said.split())
     print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged; {windows} windows for devices, {moved} pages of RAM moved; above 2 GB {high_mb} MB, {pieces} pieces, {low_ones} below, {high_bad} damaged, disk cache at {cache} MB; ring 3 got {r3_got} x 128 MB, {r3_wrong} wrong; 256 MB in one block: {whole}; "
-          f"refused {back}, then 24 MB {again}, huge refused {over}, {lost} MB not back, joining {join_us} us", flush=True)
+          f"refused {back}, then 24 MB {again}, huge refused {over}, {lost} MB not back, joining {join_us} us; {types} pages with the wrong cache setting, {split} tables of small pages", flush=True)
     low, high = (100, 128) if key == "3" else (1900, 2048)
     if moved or not 8 <= windows <= 16:
         raise RuntimeError("device windows and memory overlap")
     wanted = 0 if key == "3" else memory - 2200
+    if types or cut and not split:
+        raise RuntimeError("memory that isn't usable is cached, or usable memory isn't")
     if high_bad or low_ones or high_mb < wanted or (key == "3" and high_mb) or (wanted and (cache < 2048 or pieces*32 < high_mb*0.7)):
         raise RuntimeError("memory above 2 GB is not as it must be")
     if key == "1" and memory < 8000 and ((back, again, over) != (1, 1, 1) or lost > 8):

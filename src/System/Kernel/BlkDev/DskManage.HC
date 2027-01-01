@@ -163,19 +163,9 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
   switch (bd->type) {
     case BDT_NVME:
       if (bd->RAM_dsk==&UsbXfer) {
-        MemSet(cmd,0,16);
-        cmd[0]=0x35; //SYNCHRONIZE CACHE(10)
         UsbLock;
-        if (usb_stor && !usb_stor->dead)
-          ok=UsbScsi(usb_stor,cmd,10,0,FALSE);
-        //Many sticks don't know this command, and answer so. They have nothing waiting to be written
-        if (!ok && usb_stor && !usb_stor->dead && usb_stor->ctl[76]==1) {
-          MemSet(cmd,0,16); //REQUEST SENSE
-          cmd[0]=3;
-          cmd[4]=18;
-          if (UsbScsi(usb_stor,cmd,6,18,TRUE) && usb_stor->buf[2]&15==5) ok=TRUE;	//Illegal request
-          MemSet(cmd,0,16);
-        }
+        if (usb_stor && !usb_stor->dead) ok=UsbFlush(usb_stor);
+        MemSet(cmd,0,16);
         if (ok && eject) {
           cmd[0]=0x1B; //START STOP UNIT, LoEj. All is written, so a stick that says no may come out too
           cmd[4]=2;

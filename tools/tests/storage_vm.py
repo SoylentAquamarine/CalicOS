@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [move] [loader] [cancel]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
 is recorded, then the power goes after each write in turn: every file must be the old or the new one.
 ide: a disk on an old IDE controller fails a write, and must be heard. Run damaged separately for one VM.
+cancel: run separately. A try whose kernel is missing never begins. It can be cancelled.
+loader: run separately. NewSys.HC puts a new start-up loader on C, with a power cut at every write.
+move: run separately. Move and typed copies must not lose anything, hidden files and folders included.
+flush: run separately. A stick that doesn't know the flush command works, one that fails at it is noticed.
+lost: run separately. A disk that says yes and writes nothing: a new system on trial must notice.
+usb: run separately. A USB disk with a cache of its own loses the writes it wasn't told to finish.
+names: run separately. A stick with Russian and Polish names: deleting one folder must not delete others.
 third: run separately for rename, gaps, RedSea allocation and cyclic EBRs.
 damaged: malformed folders, chains, FSInfo and a non-mirrored FAT32 volume.
 """
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -20,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.tests import power_cut as pc, slot_vm as sv  # noqa: E402
+from tools.tests import power_cut as pc, slot_rec as sr, slot_vm as sv  # noqa: E402
 
 AFTER = b"    //USB hot-plug"
 FAT_AT, FAT_MB, RED_AT, RED_MB = 2048, 40, 2048 + 41*2048, 6
@@ -886,6 +894,462 @@ def third(image, folder, say):
         third_check(extra, log, layout, say)
 
 
+NAMES = COMMON + r'''
+U0 Main()
+{
+  U8 l,x=0,a[STR_LEN],b[STR_LEN];
+  CDirEntry *head,*p;
+  Bool gone=TRUE;
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the stick is found",x);
+  if (!x) return;
+  FileWrite("C:/Home/StGo.TXT","x",1);
+  head=FilesFind(N(x,"*"),FUF_RECURSE);
+  for (p=head;p;p=p->next) CatPrint(so,"     list %s\n",p->full_name);
+  DirTreeDel(head);
+  StrPrint(a,"%c:/Year/%cr.TXT",x,0xE5);
+  StrPrint(b,"%c:/Year2/%cr.TXT",x,0xE5);
+  Say("saving under a name that begins with byte E5",Put(a,650,5));
+  Say("and it is there",Is(a,650,5));
+  Put(N(x,"Year/Plain.TXT"),650,5);
+  Move(N(x,"Year/Plain.TXT"),b);
+  Say("moving to such a name keeps the file",Is(N(x,"Year/Plain.TXT"),650,5) || Is(b,650,5));
+  Say("a file whose name is all ASCII",Is(N(x,"Two/Auk.TXT"),700,1));
+  Say("deleted by its name",Del(N(x,"Two/Auk.TXT"))==1);
+  Say("37 letters: the file is right",Is(N(x,"Two/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.TXT"),710,6));
+  Say("deleted by its name",Del(N(x,"Two/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.TXT"))==1);
+  Say("a name of 214 letters is deleted by its short one",Del(N(x,"Wide/LLLLLL~1.TXT"))==1);
+  Say("CopyTree takes a folder along whose name begins with a dot",CopyTree(N(x,"Dots"),N(x,"Dots2"))==1 &&
+	Is(N(x,"Dots2/.dot/In.TXT"),920,9));
+  DelTree(N(x,"Dots"));
+  Say("and DelTree deletes it",!FileFind(N(x,"Dots")));
+  DelTree(N(x,"Trap"));
+  Say("a folder with one called /Keep in it is deleted",!FileFind(N(x,"Trap")));
+  Say("the real Keep isn't",Is(N(x,"Keep/In.TXT"),900,3));
+  Say("C:/Home has the test's own file",FileFind("C:/Home/StGo.TXT"));
+  Say("a folder goes into the Recycle Bin",!BinThrow(N(x,"Trip")));
+  BinRepair(x);
+  head=BinRead(x);
+  for (p=head;p;p=p->next) if (!BinDel(p)) gone=FALSE;
+  Say("and is deleted there for good",gone && head);
+  BinFree(head);
+  Say("a file in the top folder is still there",Is(N(x,"Root.TXT"),800,2));
+  Say("a file in another folder too",Is(N(x,"Keep/In.TXT"),900,3));
+  Say("and one in the folder beside the deleted one",Is(N(x,"Side/In.TXT"),910,7));
+  Say("nothing of C:/Home is gone",FileFind("C:/Home/StGo.TXT"));
+}
+try
+  Main;
+catch {
+  Fs->catch_except=TRUE;
+  Say("no exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+USB = COMMON + r'''
+U0 Main()
+{
+  U8 l,x=0,*b=MAlloc(40000);
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the USB disk is found",x);
+  if (!x) return;
+  MemSet(b,'N',40000);
+  FileWrite(N(x,"StGo.TXT"),"STGO",4);
+  FileWrite(N(x,"StA.DAT"),b,33003);
+  Say("copied",Cp("C:/Home/StNew.DAT",N(x,"StB.DAT")));
+  FileWrite(N(x,"StEnd.TXT"),"END",3);
+}
+try
+  Main;
+catch {
+  Fs->catch_except=TRUE;
+  Say("no exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def usb(image, folder, say):
+    extra, log = folder / "extra.raw", folder / "writes.log"
+    test_disk(extra, False)
+    for name in ("StA.DAT", "StB.DAT"):
+        sv.run("mcopy", "-i", f"{extra}@@{FAT_AT*512}", "-", "::/" + name, data=OLD)
+    raw, c = boot_disk(image, folder, USB)
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/StNew.DAT", data=NEW)
+    drives = sata(raw) + pc.qemu_args(extra, folder / "top.qcow2", log, "usb")
+    text, _ = vm(folder, drives, 90,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+    entries = pc.read_log(log, extra.stat().st_size)
+    say(any(e.flags & pc.FLUSH for e in entries),
+        f"{sum(e.flags & pc.FLUSH for e in entries)} flushes after {sum(bool(e.write) for e in entries)} writes")
+    bad, cuts, view = [], 0, folder / "cut.raw"
+    for n in range(1, len(entries) + 1):
+        for seed in range(3):
+            view.unlink(missing_ok=True)
+            pc.make(extra, log, entries, pc.Cut(n), view, seed)
+            cuts += 1
+            for name in ("StA.DAT", "StB.DAT"):
+                got = sv.run("mtype", "-i", f"{view}@@{FAT_AT*512}", "::/" + name, ok=False)
+                if got not in (OLD, NEW):
+                    bad.append(f"{name} after write {n}, {len(got)} bytes")
+    view.unlink(missing_ok=True)
+    say(not bad, f"{cuts} power cuts, {len(bad)} times a file was neither the old nor the new one" +
+        (": " + "; ".join(bad[:3]) if bad else ""))
+
+
+LOST = COMMON + r'''
+Bool (*lost_real)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+Bool LostXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
+{
+  if (wr) return TRUE;
+  return (*lost_real)(buf,blk,cnt,wr);
+}
+CBlkDev *lost_bd=Let2Drv(':')->bd;
+U8 *lost_old;
+Bool lost_ok=FALSE;
+Say("the check of a new system says yes to a good disk",SlotDiskOk);
+Sleep(2100);	//The text has the time in it: it must differ from the one already there
+lost_real=lost_old=lost_bd->RAM_dsk;
+lost_bd->RAM_dsk=&LostXfer;
+try lost_ok=SlotDiskOk; catch Fs->catch_except=TRUE;
+lost_bd->RAM_dsk=lost_old;
+DskCacheInvalidate(Let2Drv(':'));
+Say("and no to one that writes nothing",!lost_ok);
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def lost(image, folder, say):
+    raw, c = boot_disk(image, folder, LOST)
+    text, _ = vm(folder, sata(raw), 90,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+
+
+FLUSHES = COMMON + r'''
+U0 Main()
+{
+  U8 l,x=0;
+  Bool a,b;
+  for (l='D';l<='S';l++)
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
+  Say("the stick is found",x);
+  if (!x) return;
+  a=Put(N(x,"One.TXT"),30000,1);
+  b=Put(N(x,"Two.TXT"),30000,2);
+  CatPrint(so,"said %d %d\n",a,b);
+  CHashExport *e=HashFind("DiskSync",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  Bool (*sync)(CBlkDev *bd,Bool eject);
+  sync=e->val;
+  CatPrint(so,"eject %d\n",(*sync)(Let2Drv(x)->bd,TRUE));	//What the tray asks before "you can take it out"
+}
+try Main; catch Fs->catch_except=TRUE;
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+# Answer to the flush: (saving works, how many times it may be asked for two files; None: after every write)
+FLUSH_ANSWERS = {"no": (True, 1), "nosense": (True, 1), "no-desc": (True, 1), "attention": (True, None),
+                 "aborted-once": (True, None), "hang": (True, 1), "error": (False, None), "error-desc": (False, None),
+                 "hardware": (False, None), "busy": (False, None), "busy-desc": (False, None), "aborted": (False, None),
+                 "short": (False, None), "dead": (False, None)}
+
+
+def flush(image, folder, say):
+    for kind, (works, most) in FLUSH_ANSWERS.items():
+        for old in folder.iterdir():
+            old.unlink()
+        extra, log, sock, after = (folder / n for n in ("extra.raw", "stick.log", "s", "after.raw"))
+        test_disk(extra, False)
+        raw, c = boot_disk(image, folder, FLUSHES)
+        stick = []
+
+        def answer():
+            if not stick:
+                stick.append(subprocess.Popen(
+                    [sys.executable, "-B", Path(__file__).with_name("usb_fault_stick.py"), sock.name, extra.name,
+                     "--flush", kind, "--log", log.name, "--dump", after.name], cwd=folder, stderr=subprocess.DEVNULL))
+            return sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1")
+        cwd = os.getcwd()
+        os.chdir(folder)  # A socket's name may have 107 letters at most
+        began = time.time()
+        try:
+            text, _ = vm(folder, sata(raw) + ["-device", "qemu-xhci,id=u", "-chardev", f"socket,id=r,path={sock.name},server=on,wait=off",
+                                              "-device", "usb-redir,chardev=r,bus=u.0"], 120, answer)
+        finally:
+            os.chdir(cwd)
+            for p in stick:
+                p.terminate()
+                p.wait(20)
+        asked = log.read_text().count("SYNCHRONIZE CACHE")
+        ended = "END\n" in text and "ok   the stick is found" in text
+        right = all(sv.run("mtype", "-i", f"{after}@@{FAT_AT*512}", "::/" + name, ok=False) == pat(30000, seed)
+                    for name, seed in (("One.TXT", 1), ("Two.TXT", 2)))
+        good = ended and asked and ("said 1 1" in text and right and (asked <= most if most else asked > 4) and "eject 1" in text
+                               if works else "said 0 0" in text and "eject 0" in text)
+        say(good, f"flush {kind}: saving should {'work' if works else 'fail'}; {' '.join(text.split()[-6:-1])!r}, "
+            f"files right: {right}, asked {asked} times, {time.time() - began:.0f} s")
+
+
+MOVES = COMMON + r'''
+Bool Hid(U8 *name)
+{
+  CDirEntry de;
+  if (!FileFind(name,&de)) return FALSE;
+  Free(de.full_name);
+  return ToBool(de.attr&RS_ATTR_HIDDEN);
+}
+Bool Mv(U8 *a,U8 *b)
+{
+  Bool r=FALSE;
+  try r=Move(a,b); catch Fs->catch_except=TRUE;
+  return r;
+}
+U0 Tree(U8 *top)
+{
+  U8 st[STR_LEN];
+  DirMk(top);
+  StrPrint(st,"%s/Open.TXT",top); Put(st,500,1);
+  StrPrint(st,"%s/Secret.TXT",top); Put(st,600,2); FileHide(st,TRUE);
+  StrPrint(st,"%s/Dark",top); DirMk(st);
+  StrPrint(st,"%s/Dark/In.TXT",top); Put(st,700,3);
+  StrPrint(st,"%s/Dark/Deep.TXT",top); Put(st,800,4); FileHide(st,TRUE);
+  StrPrint(st,"%s/Dark",top); FileHide(st,TRUE);
+}
+Bool Good(U8 *top)
+{
+  U8 a[STR_LEN],b[STR_LEN],c[STR_LEN],d[STR_LEN],e[STR_LEN];
+  StrPrint(a,"%s/Open.TXT",top); StrPrint(b,"%s/Secret.TXT",top); StrPrint(c,"%s/Dark/In.TXT",top);
+  StrPrint(d,"%s/Dark/Deep.TXT",top); StrPrint(e,"%s/Dark",top);
+  if (Is(a,500,1) && Is(b,600,2) && Is(c,700,3) && Is(d,800,4) && Hid(b) && Hid(d) && Hid(e) &&
+	!Hid(a) && !Hid(c)) return TRUE;
+  return FALSE;
+}
+U0 Main()
+{
+  DirMk("C:/Home/M"); DirMk("C:/Home/M/A"); DirMk("C:/Home/M/B");
+  Put("C:/Home/M/A/x.TXT",900,5); Put("C:/Home/M/A/y.TXT",901,6);
+  Mv("C:/Home/M/A/x.TXT","C:/Home/M/A");
+  Say("moved into the folder it is in, the file is still there",Is("C:/Home/M/A/x.TXT",900,5));
+  Put("C:/Home/M/A/x.TXT",900,5);
+  Mv("C:/Home/M/A/*.TXT","C:/Home/M/A");
+  Say("so are several",Is("C:/Home/M/A/x.TXT",900,5) && Is("C:/Home/M/A/y.TXT",901,6));
+  Put("C:/Home/M/A/x.TXT",900,5); Put("C:/Home/M/A/y.TXT",901,6);
+  Mv("C:/Home/M/A/*.TXT","C:/Home/M/None");
+  Say("several to a folder that isn't there stay",Is("C:/Home/M/A/x.TXT",900,5) && Is("C:/Home/M/A/y.TXT",901,6));
+  Put("C:/Home/M/A/x.TXT",900,5); Put("C:/Home/M/A/y.TXT",901,6);
+  Mv("C:/Home/M/A/*.TXT","C:/Home/M/B");
+  Say("several to another folder arrive",Is("C:/Home/M/B/x.TXT",900,5) && Is("C:/Home/M/B/y.TXT",901,6) &&
+	!FileFind("C:/Home/M/A/x.TXT"));
+  DirMk("C:/Home/M/B/x");
+  Put("C:/Home/M/A/x",300,7);
+  Mv("C:/Home/M/A/x","C:/Home/M/B/x");
+  Say("a file to a folder with its name isn't lost",Is("C:/Home/M/A/x",300,7) || Is("C:/Home/M/B/x/x",300,7));
+  Tree("C:/Home/M/T");
+  Say("the test's own folder is right",Good("C:/Home/M/T"));
+  Say("CopyTree takes hidden ones along",CopyTree("C:/Home/M/T","C:/Home/M/U")==4 && Good("C:/Home/M/U"));
+  Say("Files moves a folder with hidden ones",FMTransfer("C:/Home/M/U","C:/Home/M/V",TRUE) && Good("C:/Home/M/V") &&
+	!FileFind("C:/Home/M/U"));
+  Say("and into the bin",!BinThrow("C:/Home/M/V") && !FileFind("C:/Home/M/V"));
+}
+try Main; catch {
+  Fs->catch_except=TRUE;
+  Say("no exception",FALSE);
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def moves(image, folder, say):
+    raw, c = boot_disk(image, folder, MOVES)
+    text, _ = vm(folder, sata(raw), 90,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+
+
+LOADER = COMMON + r'''
+#include "C:/Home/NewSys"
+ns_all=1;
+Say("the loader is put in place",NsLoader);
+CatPrint(so,"     %s\nEND\n",ns_msg);
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def loader(image, folder, say):
+    raw, c = boot_disk(image, folder, LOADER)
+    before, view, log = folder / "before.raw", folder / "cut.raw", folder / "writes.log"
+    place = "::/EFI/BOOT/BOOTX64.EFI"
+    old = sv.run("mtype", "-i", c, place)
+    new = b"MZ" + bytes(reversed(old)) + b"new"
+    sv.run("mmd", "-i", c, "::/Temp", ok=False)
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Temp/Loader.NEW", data=new)
+    sv.run("mcopy", "-o", "-i", c, sv.ROOT / "tools/first-update/NewSys.HC", "::/Home/NewSys.HC")
+    shutil.copyfile(raw, before)
+    log.touch()
+    graph = {"driver": "blklogwrites", "node-name": "d", "log-sector-size": 512, "log-super-update-interval": 1,
+             "log": {"driver": "file", "filename": str(log), "cache": {"no-flush": True}},
+             "file": {"driver": "raw", "file": {"driver": "file", "filename": str(raw), "cache": {"no-flush": True}}}}
+    text, _ = vm(folder, ["-blockdev", json.dumps(graph), "-device", "ide-hd,drive=d,bus=ide.0"], 90,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    say("ok   the loader is put in place" in text, "NewSys says: " + text.strip().replace("\n", " / "))
+    say(sv.run("mtype", "-i", c, place, ok=False) == new, "the new loader is on the disk")
+    say(sv.run("mtype", "-i", c, "::/EFI/BOOT/BOOTX64.B4B", ok=False) == old, "and the old one beside it")
+    entries = pc.read_log(log)
+    shutil.copyfile(before, view)
+    seen, bad = {"old": 0, "new": 0}, []
+    with log.open("rb") as data, view.open("r+b") as disk:
+        for n, e in enumerate(entries):
+            if not e.write:
+                continue
+            data.seek(e.offset)
+            piece = data.read(e.blocks*512)
+            for part in ([piece[:e.blocks//2*512]] if e.blocks > 1 else []) + [piece]:
+                disk.seek(e.sector*512)
+                disk.write(part)
+                disk.flush()
+                got = sv.run("mtype", "-i", f"{view}@@{sv.C*512}", place, ok=False)
+                if got in (old, new):
+                    seen["old" if got == old else "new"] += 1
+                else:
+                    bad.append(f"write {n}: {len(got)} bytes")
+    view.unlink()
+    say(not bad and seen["old"] and seen["new"], f"{sum(seen.values()) + len(bad)} power cuts: {seen['old']} times the old loader, "
+        f"{seen['new']} the new one, {len(bad)} neither " + "; ".join(bad[:3]))
+
+
+CANCEL = r'''
+U0 CT(I64)
+{//What is run here sees the system's functions, not those of this file
+  while (!HashFind("UpdInstall",Fs->hash_table,HTT_FUN) || !desktop_drawn) Sleep(500);
+  Sleep(2000);
+  ExeFile("C:/Home/StTry.HC");
+}
+Spawn(&CT,NULL,"CT");
+;
+'''
+CANCEL_TRY = COMMON + r'''
+U8 crec[512];
+I64 cact,cw=UpdRecord(crec,&cact);
+Say("after the start the try still waits",cw!=2 && crec[22]==1);
+Say("an update is refused",!UpdInstall);
+Say("and it says what to do",StrFind("cancel",upd.err)!=NULL);
+Say("cancelled",UpdCancel);
+cw=UpdRecord(crec,&cact);
+Say("the record is settled, A runs, B is empty",cw>=0 && cw<2 && cact==1 && !crec[22] && crec[20]==1 && !crec[44]);
+Say("a second time there is nothing to cancel",!UpdCancel);
+UpdInstall;
+Say("an update gets past the record again",StrFind("server",upd.err)!=NULL);
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def cancel(image, folder, say):
+    raw, c = boot_disk(image, folder, CANCEL)
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/StTry.HC", data=CANCEL_TRY.encode())
+    serial, pair = sv.record(raw)
+    for step in ((sr.INIT, sr.A, b"A"*16), (sr.WANT, sr.B, b"B"*16)):
+        new = sr.next_record(pair, serial, *step)
+        at = sr.overwrite(pair, serial)
+        pair = tuple(new if i == at else p for i, p in enumerate(pair))
+        with raw.open("r+b") as f:
+            f.seek((sv.C + (sr.FIRST, sr.SECOND)[at])*512)
+            f.write(new)
+    text, _ = vm(folder, sata(raw), 120,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text and text.count("ok ") == 7, "the program came to its end")
+    say(sv.state(raw) == ("A", "settled"), f"on the disk: {sv.state(raw)}")
+
+
+def pat(size, seed):
+    return bytes(65 + (i//7 + i//512*3 + seed) % 26 for i in range(size))
+
+
+def foreign(image, folder, say):
+    """A long name is 16-bit letters. The Russian letter Ya is 042F, and 2F alone is a slash."""
+    extra = folder / "extra.raw"
+    test_disk(extra, False)
+    fat = f"{extra}@@{FAT_AT*512}"
+    utf = dict(sv.ENV, LC_ALL="C.UTF-8")
+
+    def tool(*args, data=None):
+        r = subprocess.run([str(a) for a in args], input=data, capture_output=True, env=utf, timeout=30)
+        return r.returncode, r.stdout
+    for d in ("Keep", "Side", "Wide", "Two", "Year", "Year2", "Trip", "Trip/Я", "Trip/Яна", "Trip/плёнка", "Trip/a+b", "Trip/abQ", "Trip/~", "Trip/ Side", "Trap", "Trap/abQcd", "Dots", "Dots/.dot"):
+        assert not tool("mmd", "-i", fat, "::/" + d)[0], d
+    for name, data in (("Root.TXT", pat(800, 2)), ("Keep/In.TXT", pat(900, 3)), ("Two/Łuk.TXT", pat(701, 4)),
+                       ("Two/Auk.TXT", pat(700, 1)), ("Side/In.TXT", pat(910, 7)), ("Dots/.dot/In.TXT", pat(920, 9)), ("Trip/a.TXT", b"a"), ("Trip/abQ/f.TXT", b"f"), ("Trip/~/g.TXT", b"g"),
+                       ("Two/" + "A"*33 + ".TXT", pat(710, 6)), ("Two/" + "A"*33 + ".TXTĀ", pat(711, 8)), ("Trip/Я/b.TXT", b"b"),
+                       ("Trip/Яна/c.TXT", b"c"), ("Trip/плёнка/d.TXT", b"d"), ("Trip/хлеб.TXT", b"e")):
+        assert not tool("mcopy", "-i", fat, "-", "::/" + name, data=data)[0], name
+    # 13 short names, so that the long one (17 parts and its short entry) lies in three sectors
+    # (mtools can't make a folder longer by two sectors at once: make it long first)
+    for i in range(40):
+        assert not tool("mcopy", "-i", fat, "-", f"::/Wide/S{i}.TXT", data=b"s")[0]
+    for i in range(13, 40):
+        assert not tool("mdel", "-i", fat, f"::/Wide/S{i}.TXT")[0]
+    assert not tool("mcopy", "-i", fat, "-", "::/Wide/" + "L"*210 + ".TXT", data=b"l")[0]
+    # A damaged or made-up name: "/Keep" for a folder in Trap, and ".." for one in Trip
+    raw_disk = bytearray(extra.read_bytes())
+    for old, new in (("abQcd", "/Keep"), ("abQ\0\uffff", "..\0\uffff\uffff")):
+        old, new = old.encode("utf-16-le"), new.encode("utf-16-le")
+        assert raw_disk.count(old) == 1, old
+        raw_disk = raw_disk.replace(old, new)
+    extra.write_bytes(raw_disk)
+    raw, c = boot_disk(image, folder, NAMES)
+    text, _ = vm(folder, sata(raw) + sata(extra, "e", 1), 90,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line.startswith("     "):
+            print(line)
+        elif line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text, "the program came to its end")
+    for name, data in (("Root.TXT", pat(800, 2)), ("Keep/In.TXT", pat(900, 3)), ("Two/Łuk.TXT", pat(701, 4)),
+                       ("Two/" + "A"*33 + ".TXTĀ", pat(711, 8)), ("Side/In.TXT", pat(910, 7))):
+        say(tool("mtype", "-i", fat, "::/" + name)[1] == data, f"Linux still finds {name}")
+    left = extra.read_bytes().count("LLLLL".encode("utf-16-le") + bytes([15]))
+    dead = extra.read_bytes().count(b"\xe5" + "LLLLL".encode("utf-16-le") + bytes([15]))
+    say(left == dead, f"nothing is left of the name of 214 letters: {left} parts, {dead} of them deleted")
+    part = folder / "fat.raw"
+    with extra.open("rb") as f:
+        f.seek(FAT_AT*512)
+        part.write_bytes(f.read(FAT_MB*2048*512))
+    r = subprocess.run(["fsck.fat", "-n", str(part)], capture_output=True, text=True)
+    say(r.returncode == 0, "Linux finds nothing wrong with the drive" +
+        ("" if r.returncode == 0 else ": " + " / ".join(r.stdout.splitlines()[1:8])))
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     names = sys.argv[2:] or ["files", "cut", "ide"]
@@ -903,7 +1367,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "move": moves, "loader": loader, "cancel": cancel}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")

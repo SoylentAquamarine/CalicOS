@@ -132,7 +132,7 @@ the header, serial, padding and checksum.
 ### Reading and changing it
 
 Pass both sectors in order and the volume serial. Never substitute zeroes for
-a read error. `SlotChoose` takes the valid copy with the highest sequence.
+a read error. (The loader's exception: see "One copy can't be read".) `SlotChoose` takes the valid copy with the highest sequence.
 Identical copies select left. Equal sequences with different valid contents
 mean damage. With no valid copy, one or two entirely zero sectors
 mean legacy A: no update was ever begun. Anything else means damage and requires rescue. `SlotOverwrite` returns
@@ -148,6 +148,7 @@ Re-read both after an uncertain result.
 | Action | When allowed | Result |
 |---|---|---|
 | INIT | Legacy, verified A | Settled A, sequence 1 |
+| CANCEL | Wanted | Settle on the active folder, clear the ID of the one that waited |
 | DROP | Settled with a previous build | Clear the inactive ID before changing that folder |
 | WANT | Settled, inactive ID clear, new folder complete and flushed | Record its ID, increment attempt and request one try |
 | START | Wanted | Consume the try, keep the active folder |
@@ -193,7 +194,23 @@ A is `C:/System` and B is `C:/SystemB`. While B runs, the name `System` in C's r
 1. Take the device path of the volume the loader was started from
 2. Without its last part, the partition, it names the whole disk. Ask the firmware for exactly that disk
 3. Read its first block. A normal partition table: C is the first partition. A GPT disk (the MacBook, SATA installs): C is the loader's own volume
-4. C must be FAT32 with 32 reserved sectors. If not, or if anything can't be read: no record, start A as today
+4. C must be FAT32 with 32 reserved sectors. If not, or if neither copy of the record can be read: no record, start A as today
+
+**One copy can't be read.** The loader uses the other one, but that may be the older one. Its active system is whole in any case: an update never touches the active system, and a system is only given up in a later step. So the loader starts that one, and does nothing else: no try (it may have failed already), no falling back to the other system (it may be half overwritten), no writing. The updater refuses to work until both copies can be read.
+
+**No picture from the firmware.** B can't start then. A starts only if it is the active system, or the known other one of a settled record. While A is being tried, or waits for its try, the loader stops with a message.
+
+**A try that can't begin** (its kernel is missing, or the loader can't write the record) stays "wanted" at every start. Control Panel > Updates then offers to cancel it (CANCEL).
+
+### Both copies damaged: an open question
+
+Today the loader starts A. That is right for most computers, but wrong if B was in use and an update had begun to overwrite A. Then A's kernel may start with half of its files. A safer rule needs a second sign, outside the record, that tells which system is whole. Not built and not decided:
+
+1. Tell a computer without any update from a damaged record. That works already: `SlotChoose` answers legacy only if one copy is still empty. Computers without a record must go on starting A
+2. The updater deletes the kernel of the system it is about to overwrite, on the loader's volume and on C, right after DROP and before the first other change. It writes the new one last, after all files were read back. Then a kernel that is there means a whole system
+3. With a damaged record the loader starts the only system that has a kernel. If both have one, both are whole, and it asks at the keyboard, with A after a waiting time. If none has one, it stops with a message
+4. That start is without a try and without writing. A repair of the record (a new INIT for the system that runs) needs an action of its own, and a question to the person
+5. The BIOS start needs the same rule, but it finds kernels by block number. There the block with the kernel's place (C+8, C+9) would have to be emptied in step 2
 
 **If the record can't be written** (write protection, an error, not the same when read back), the new system isn't tried, and A starts.
 

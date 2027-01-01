@@ -405,6 +405,21 @@ FzGo;
 '''
 
 
+def constants():
+    """Every operator and function in every place where the compiler itself works out a constant. It does so in
+    ring 0. `1`2` once called an address from the program's side there, and random lines hit it only in round 43."""
+    ops = ["`","+","-","*","/","%","<<",">>","&","|","^","==","!=","<",">","<=",">=","&&","||","^^"]
+    calls = ["Abs","AbsI64","Sqr","SqrI64","Sqrt","Sin","Cos","Tan","ATan","Sign","SignI64","ToBool","ToI64","ToF64","MinI64","MaxI64","MinU64","ModU64","SqrU64","Pow","Exp","Ln","Floor","Bsf","Bsr","Bt","StrLen","MAlloc","SwapI64","RandU32","GetRFlags","offset","sizeof","defined"]
+    values = [f"5{o}2" for o in ops] + [f"5.5{o}2.5" for o in ops] + [f"(1`2){o}3" for o in ops]
+    values += ["-5", "~5", "!5", "2`3`2", "-2`2", "1?2:3"] + [f"{f}(5)" for f in calls] + [f"{f}(5,2)" for f in calls]
+    out = []
+    for i, e in enumerate(values):
+        out += [f"I64 ga{i}[4]={{{e},3}};", f"F64 gf{i}={e};", f"I64 gs{i}[{e}];", f"switch (5) {{case {e}: 1; break;}}",
+                f"I64 Fa{i}(I64 a={e}) {{return a;}}", f"class Cc{i} {{I64 a[{e}];}};", f"class Cm{i} {{I64 a xx {e};}};",
+                f"#if {e}\n1;\n#endif", f"asm {{ DU64 {e}; }}", f"asm {{ DU8 {e} DUP(1); }}", f"asm {{ MOV RAX,{e} }}"]
+    return [out[i:i + 250] for i in range(0, len(out), 250)]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("image")
@@ -415,6 +430,8 @@ def main():
     ap.add_argument("--file", help="run the lines of this file as the only batch")
     ap.add_argument("--gdb", action="store_true", help="let a debugger in on port 1239")
     ap.add_argument("--find", action="store_true", help="first compile only, and look for damaged memory")
+    ap.add_argument("--after-errors", action="store_true", help="is the line after a failed one all right?")
+    ap.add_argument("--constants", action="store_true", help="no random lines: every operator in every constant")
     ap.add_argument("--split", action="store_true", help="with --file: every line by itself")
     a = ap.parse_args()
     folder = ROOT / f"build/fuzz-{a.seed}"
@@ -427,6 +444,13 @@ def main():
     put = lambda f, data: sv.run("mcopy", "-o", "-i", c, "-", "::/" + f, data=data)  # noqa: E731
     rng = random.Random(a.seed)
     batches = [made(rng, a.lines) for _ in range(a.batches)]
+    if a.after_errors:  # A failed line once left its calls to the next one, which then crashed or was lost
+        broken = ["I64 b{i}[2]={{2`3,}};", "I64 b{i}[2]={{v1,}};", "Twice(2)+;", "{{Twice(3);Twice(v1);", "2`3+;", "Twice(v1)+(;"]
+        batches = [["I64 v1=5;", "I64 Twice(I64 n) {return 2*n;}"]]
+        for i in range(30):
+            batches[0] += [broken[i % len(broken)].format(i=i), f'"mark {i} %d %d %1.0f\\n",Twice({i}),v1,2`3;']
+    if a.constants:
+        batches = constants()
     if a.file:
         batches = [Path(a.file).read_text("latin-1").split("\n")]
         if a.split:
@@ -515,6 +539,10 @@ FzGo;
               f"{out.count('Stopped')} stopped, {out.count('ERROR')} errors")
     if pressed:
         print(f"     Ctrl-Alt-C pressed {pressed} times: a line went in circles")
+    if a.after_errors:
+        lost = [i for i in range(30) if f"mark {i} {2*i} 5 8" not in get("O0")]
+        print("FAIL lines after errors:" if lost else "ok   lines after errors", *lost)
+        failed += bool(lost)
     mods, end = get("MODS").strip(), get("END")
     print("ok  " if mods else "FAIL", "damaged modules:", mods or "did not end")
     full = get("FULL")

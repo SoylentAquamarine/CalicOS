@@ -211,6 +211,33 @@ U0 ACDDef(I64 n,CTask *parent=NULL)
 }
 
 #help_index "AutoComplete"
+//Names made in a ring 3 command line. Copies: that window can close at any time
+#define AC_OWN_LEN	64
+CHashAC ac_own[AC_FILLINS_NUM];
+U8 ac_own_names[AC_FILLINS_NUM][AC_OWN_LEN];
+
+Bool ACShell(CTask *task)
+{//Is a command line in ring 3 open in this window? Only on this processor: its names can't go away meanwhile
+  return TaskValidate(task) && task->gs==Gs && task->r3_proc && task->r3_proc->syms && task->cmp_names;
+}
+
+Bool ShellName(CTask *task,U8 *name,Bool *_own=NULL)
+{//Can a line in this ring 3 command line use this name? *_own: it was made there, not in the library
+  CHashTable *t,*next;
+  CHashSrcSym *tmph;
+  if (_own) *_own=FALSE;
+  for (t=task->cmp_names;t && t!=cmp.asm_hash;t=next) {
+    next=t->next;
+    if (tmph=HashSingleTableFind(name,t,HTT_DEFINE_STR|HTT_GLBL_VAR|HTT_FUN|HTT_CLASS)) {
+      if (_own) *_own=next && next!=cmp.asm_hash;	//The oldest table is the library's
+      if (!(tmph->type&(HTT_FUN|HTT_GLBL_VAR)) || !tmph->import_name) return TRUE;
+      //Some are only declared, for a program that never calls them
+      return HashFind(tmph->import_name,task->r3_proc->syms,HTT_EXPORT_SYS_SYM)!=NULL;
+    }
+  }
+  return FALSE;
+}
+
 U0 ACFillIn(I64 n)
 {
   U8 *s;
@@ -226,6 +253,7 @@ U0 ACMan(I64 n,CTask *parent_task=NULL)
   CHashAC *tmpw;
   CHashSrcSym *tmph;
   if (0<=--n<ac.num_fillins && (tmpw=ac.fillin_matches[n]) &&
+	!(&ac_own[0]<=tmpw<&ac_own[AC_FILLINS_NUM]) &&	//The system's of that name is another one
 	(tmph=HashFind(tmpw->str,Fs->hash_table,HTG_SRC_SYM)) &&
 	tmph->src_link)
     PopUpEd(tmph->src_link,parent_task);
