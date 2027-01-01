@@ -20,6 +20,7 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
   `x` and not 0.
 - **`if (b&~0xFF)`**, `if (b&m)` with a small signed `b` below 0 and a wider mask was false. The sign counts, as in `v=b&m`.
 - **`a=(*p|=0x10000)`** and `^=` with a negative small `*p` and a constant of 17 to 32 bits gave `a` without the sign: 4294967291 for -5.
+- **`h=(*p+=x)`**, `return *p+=x`, `if ((*p+=x)>3)`, `a[i]-=`, `*=` and `/=` with F64: the result was whatever a register held, often 0.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

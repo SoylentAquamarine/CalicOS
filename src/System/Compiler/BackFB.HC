@@ -201,6 +201,8 @@ U0 ICFOpEqu(CCmpCtrl *cc,CIntermediateCode *tmpi,I64 op,U8 *buf2,I64 rip)
     if (p1_mem && tmpi->arg1_type_pointed_to==RT_F64) {
       ICSlashOp(tmpi,MDF_DISP+tmpi->arg1_type_pointed_to,
 	    REG_RCX,0,SLASH_OP_FSTP,rip);
+      if (tmpi->res.type.mode) //It went from the FPU to memory, not through RAX
+	ICMov(tmpi,MDF_REG+RT_I64,REG_RAX,0,MDF_DISP+RT_I64,REG_RCX,0,rip);
       if (rsp_size)
 	ICAddRSP(tmpi,rsp_size);
     } else {
