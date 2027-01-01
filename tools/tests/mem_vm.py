@@ -5,7 +5,7 @@ The HP's firmware keeps two small pieces for itself at 162 and 176 MB. Here the 
 loader gives the kernel gets the same holes just before the kernel starts, and they are filled with a
 pattern. CalicOS must start its desktop, use more than what lies before the first hole, and leave
 the holes alone. Windows for devices above 4 GB must end before the memory does. Only usable memory may be cached. With 4 GB and 16 GB, in safe mode, and once without holes. "twice": the map lists the
-memory twice and the holes on top of it, as some firmware does. About a minute.
+memory twice and the holes on top of it, as some firmware does. "odd", "far" and "vast": see odd(). About a minute.
 """
 import shutil
 import struct
@@ -61,7 +61,7 @@ I64 TestJoin()
 I64 TestTypes(I64 *_split)
 {//Only usable memory may be cached: how many pages are not as the firmware's list says? Not the first 2 MB
   CMemE820 *r;
-  I64 a,b,s,l,h,e,n,bad=0,*t;
+  I64 a,b,s,l,h,e,n,at,was,bad=0,*t;
   Bool in,touch;
   for (a=0x200000;a<dev.mem64_ptr(I64);a+=0x200000) {
     t=MemPageTable(a);
@@ -79,15 +79,51 @@ I64 TestTypes(I64 *_split)
       for (r=0x7C44;r->type;r++) {
 	l=r->base;
 	h=l+r->len;
-	if (l<b+s && b<h) {
-	  if (r->type!=1) touch=TRUE;
-	  else if (l<=b && b+s<=h) in=TRUE;
-	}
+	if (r->type!=1 && l<h && l<b+s && b<h) touch=TRUE;
       }
+      at=b;	//Usable from b to where? Several ranges can follow each other
+      was=-1;
+      while (at<b+s && at!=was) {
+	was=at;
+	for (r=0x7C44;r->type;r++)
+	  if (r->type==1 && r->base(I64)<=at && at<r->base(I64)+r->len) at=r->base(I64)+r->len;
+      }
+      if (at>=b+s) in=TRUE;
       if (e&0xFFFFFFFFFF000!=b || !(e&1) || (in && !touch)!=!(e&0x10)) bad++;
     }
   }
   return bad;
+}
+I64 TestNoRoom()
+{//With no memory for a table of small pages, all of such 2 MB must become uncached. Everything is taken for a
+//moment, with interrupts off. How many stayed as they were?
+  CHashExport *ex=HashFind("MemMapFit",adam_task->hash_table,HTT_EXPORT_SYS_SYM);
+  U0 (*fit)();
+  CMemBlk *lst=NULL,*m;
+  I64 a,n=0,pags,*t;
+  if (!ex) return -1;
+  fit=ex->val;
+  PUSHFD
+  CLI
+  for (pags=0x8000;pags>=16;pags>>=1)
+    while (m=MemPagAlloc(pags)) {
+      m->next=lst;
+      lst=m;
+    }
+  (*fit)();
+  while (m=lst) {
+    lst=m->next;
+    MemPagFree(m);
+  }
+  for (a=0x200000;a<dev.mem64_ptr(I64);a+=0x200000) {
+    t=MemPageTable(a);
+    if (!(*t&0x80)) {
+      if (!(*t&0x10)) n++;
+      *t&=~0x10;	//Its table is still there and right
+    }
+  }
+  POPFD
+  return n;
 }
 U0 TestMem(I64)
 {//Fill 3/4 of what is free, in pieces of 4 MB (the allocator rounds up to a power of two), look
@@ -118,7 +154,7 @@ U0 TestMem(I64)
   while (wins<64 && (w[wins]=Mem64DevAlloc(&one))) wins++;
   for (i=0;i<top;i+=mem_page_size) if (*MemPageTable(i)&0x80 && *MemPageTable(i)&0xFFFFFFE00000!=i) moved++;
   for (i=wins-1;i>=0;i--) Mem64DevFree(w[i],1);
-  I64 split=0,types=TestTypes(&split);
+  I64 split=0,types=TestTypes(&split),noroom=0;
   //Above 2 GB: nearly all of it, in pieces of 32 MB, each word its own address; then again from the start
   I64 hn=0,hbad=0,hlow=0,hmb=0,hc=0,*q,*h[600];
   if (sys_high_bp) {
@@ -178,11 +214,36 @@ U0 TestMem(I64)
     while (tn>k0) MemPagFree(take[--tn]);
     while (tn>0) MemPagFree(take[--tn],sys_high_bp);
   }
-  st=MStrPrint("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved,hmb,hn,hlow,hbad,hc,got,wrong,whole,back,again,over,lost,join_us,types,split);
+  if (sys_boot_blk!=3) noroom=TestNoRoom;	//Last: it takes and frees everything
+  st=MStrPrint("%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %X ",desktop_drawn,sys_code_bp->alloced_u8s,n,past,bad,wins,moved,hmb,hn,hlow,hbad,hc,got,wrong,whole,back,again,over,lost,join_us,types,split,noroom,mem_physical_space);
   FileWrite("::/Logs/Mem.TXT",st,StrLen(st));
 }
 Spawn(&TestMem,NULL,"TestMem");
 """
+
+
+FAR, VAST = 0x9600000000, 0x50000000000  # 600 GB, 5 TB
+
+
+def odd(gdb, name):
+    """Other odd maps. odd: usable memory above 4 GB in two entries that meet in the middle of a small page, and an
+    entry without length. far: an ACPI range at 600 GB, too far for ring 3. vast: a usable one
+    at 5 TB, the page tables for it don't fit. The machine has nothing there, so this also shows that it isn't touched.
+    full: 47 entries, where the BIOS start stops reading."""
+    raw = bytes.fromhex(gdb(f"m{TABLE:x},{SIZE*COUNT:x}"))
+    ranges = [r for r in (struct.unpack_from("<QQB", raw, i*SIZE) for i in range(COUNT)) if r[2]]
+    if name == "odd":
+        base, size, _ = next(r for r in ranges if r[0] == 1 << 32)
+        ranges.remove((base, size, 1))
+        ranges += [(base + 0x10300800, size - 0x10300800, 1), (base, 0x10300800, 1), (base + 0x20100000, 0, 2)]
+    elif name == "full":
+        ranges += [(0, 0, 2)]*(47 - len(ranges))
+    else:
+        ranges.append((FAR - 0x100000, 0x100000, 4) if name == "far" else (VAST - 0x100000, 0x100000, 1))
+    new = b"".join(struct.pack("<QQBxxx", *r) for r in ranges).ljust(SIZE*COUNT, b"\0")
+    top = max(a + n for a, n, _ in ranges)  # What the loader would have said
+    if gdb(f"M{TABLE:x},{len(new):x}:{new.hex()}") != "OK" or gdb(f"M8004,8:{struct.pack('<Q', top).hex()}") != "OK":
+        raise RuntimeError("the memory map can't be changed")
 
 
 def holes(gdb, twice):
@@ -212,6 +273,7 @@ def holes(gdb, twice):
 
 
 def test(image, name, memory, key, cut):
+    kind = name.split("-")[0]
     work = efi_m4.WORK
     disk, fd = work / "disk.raw", work / "vars.fd"
     sv.tagged(image, disk)
@@ -235,7 +297,10 @@ def test(image, name, memory, key, cut):
         if cut:
             gdb = efi_m6.Gdb(vm.dir / "gdb")
             gdb.run_to(0x7C20 + entry)  # EIP counts from behind the file header of the kernel at 0x7C00
-            holes(gdb, name.startswith("twice"))
+            if kind in ("odd", "far", "vast", "full"):
+                odd(gdb, kind)
+            else:
+                holes(gdb, name.startswith("twice"))
             gdb.close()
         said, begun = b"", time.time()  # A busy PC once needed more than 60 s
         end = begun + 240
@@ -244,7 +309,7 @@ def test(image, name, memory, key, cut):
             vm.monitor("info status")  # see slot_vm.start
             said = sv.run("mtype", "-i", c, "::/Logs/Mem.TXT", ok=False)
         print(f"{name}: the desktop spoke after {time.time() - begun:.0f} s", flush=True)
-        for low, high in HOLES if cut else ():
+        for low, high in HOLES if cut and kind in ("holes", "twice") else ():
             path = vm.dir / "hole"
             path.unlink(missing_ok=True)
             vm.monitor(f'pmemsave {low:#x} {high-low} "{path}"')
@@ -255,13 +320,30 @@ def test(image, name, memory, key, cut):
                 raise RuntimeError(f"the hole at {low:#x} was written to")
     if not said:
         raise RuntimeError("nothing heard from the desktop")
-    drawn, pool, count, past, bad, windows, moved, high_mb, pieces, low_ones, high_bad, cache, r3_got, r3_wrong, whole, back, again, over, lost, join_us, types, split = map(int, said.split())
+    drawn, pool, count, past, bad, windows, moved, high_mb, pieces, low_ones, high_bad, cache, r3_got, r3_wrong, whole, back, again, over, lost, join_us, types, split, noroom = map(int, said.split()[:-1])
+    end = int(said.split()[-1], 16)
     print(f"{name}: {pool/MB:.0f} MB, {past} of {count} pieces behind the holes, {bad} damaged; {windows} windows for devices, {moved} pages of RAM moved; above 2 GB {high_mb} MB, {pieces} pieces, {low_ones} below, {high_bad} damaged, disk cache at {cache} MB; ring 3 got {r3_got} x 128 MB, {r3_wrong} wrong; 256 MB in one block: {whole}; "
-          f"refused {back}, then 24 MB {again}, huge refused {over}, {lost} MB not back, joining {join_us} us; {types} pages with the wrong cache setting, {split} tables of small pages", flush=True)
+          f"refused {back}, then 24 MB {again}, huge refused {over}, {lost} MB not back, joining {join_us} us; {types} pages with the wrong cache setting, {split} tables of small pages, {noroom} left cached without memory for one, end of memory {end:#x}", flush=True)
     low, high = (100, 128) if key == "3" else (1900, 2048)
     if moved or not 8 <= windows <= 16:
         raise RuntimeError("device windows and memory overlap")
     wanted = 0 if key == "3" else memory - 2200
+    if kind in ("far", "vast"):
+        log = sv.run("mtype", "-i", c, "::/Logs/BootLog.TXT", ok=False).decode("latin-1")
+        print("\n".join(x for x in log.splitlines() if "Ring 3:" in x or "492 GB" in x or "Memory: " in x), flush=True)
+        if "492 GB at most" not in log or not drawn or bad or high_bad or types or moved:
+            raise RuntimeError("it must start, and say why there is no ring 3")
+        if kind == "vast" and "The page tables have no room for more" not in log:
+            raise RuntimeError("it doesn't say that it can't use all memory")
+        if end != FAR if kind == "far" else not 1 << 40 < end < VAST:
+            raise RuntimeError("the end of memory is wrong")
+        return
+    if kind == "full":
+        log = sv.run("mtype", "-i", c, "::/Logs/BootLog.TXT", ok=False).decode("latin-1")
+        if "the BIOS lists 47 ranges or more" not in log:
+            raise RuntimeError("it doesn't say that the list may go on")
+    if noroom or key != "3" and end != (memory - 2048 << 20) + (1 << 32):
+        raise RuntimeError("reserved memory stays cached when there is no room for a table, or the end is wrong")
     if types or cut and not split:
         raise RuntimeError("memory that isn't usable is cached, or usable memory isn't")
     if high_bad or low_ones or high_mb < wanted or (key == "3" and high_mb) or (wanted and (cache < 2048 or pieces*32 < high_mb*0.7)):
@@ -278,7 +360,7 @@ def test(image, name, memory, key, cut):
 
 def main():
     if len(sys.argv) == 2:  # Every case in a process of its own, two at a time
-        jobs = [[sys.executable, "-B", __file__, sys.argv[1], n] for n in ("plain-4", "holes-4", "holes-16", "holes-safe", "twice-4")]
+        jobs = [[sys.executable, "-B", __file__, sys.argv[1], n] for n in ("plain-4", "holes-4", "holes-16", "holes-safe", "twice-4", "odd-4", "far-4", "vast-4", "full-4")]
         with ThreadPoolExecutor(2) as pool:
             return int(any(list(pool.map(lambda job: subprocess.run(job).returncode, jobs))))  # list: any() alone drops the rest after a failure
     image, failed = Path(sys.argv[1]).resolve(), 0
@@ -287,7 +369,9 @@ def main():
     efi_m4.WORK.mkdir(parents=True)
     for name, memory, key, cut in (("plain-4", 4096, "1", False), ("holes-4", 4096, "1", True),
                                    ("holes-16", 16384, "1", True), ("holes-safe", 4096, "3", True),
-                                   ("twice-4", 4096, "1", True)):
+                                   ("twice-4", 4096, "1", True),
+                                   ("odd-4", 4096, "1", True), ("far-4", 4096, "1", True), ("vast-4", 4096, "1", True),
+                                   ("full-4", 4096, "1", True)):
         if name != sys.argv[2]:
             continue
         try:
