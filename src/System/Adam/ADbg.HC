@@ -39,7 +39,7 @@ Bool ClassRep2(CDoc *doc,U8 *_d,U8 *class_name=lastclass,
 	    doc_e->data=ptr;
 	    DocDataFmt(doc,doc_e);
 	  } else
-	    DocPrint(doc,"%40ts\n",ptr);
+	    DocPrint(doc,"%40t$$Q\n",ptr);	//It may be a program's text
 	}
       } else if (!stars) {
 	j=MinI64(ml->dim.total_cnt,32);
@@ -56,7 +56,7 @@ Bool ClassRep2(CDoc *doc,U8 *_d,U8 *class_name=lastclass,
 	      doc_e->data=ptr;
 	      DocDataFmt(doc,doc_e);
 	    } else
-	      DocPrint(doc,"%40ts\n",ptr);
+	      DocPrint(doc,"%40t$$Q\n",ptr);	//It may be a program's text
 	  }
 	}
 	for (i=0;i<j;i++) {

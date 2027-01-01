@@ -49,7 +49,8 @@ SOURCES = {
     "unused": b"U0 F(I64 i)\n{\n  I64 k;\n}\nF(1);\n",
     "label": b"U0 F()\n{\n  goto nowhere;\n}\nF;\n",
 }
-NAMES = ("P$$FG,R0Mark()$$", "P$$ER$$FG,R0Mark()$$")    # bare in the text; and inside the quotes of a link
+# Bare in the text; inside the quotes of a link; begun only: the next dollar of anyone ends it; one dollar
+NAMES = ("P$$FG,R0Mark()$$", "P$$ER$$FG,R0Mark()$$", "P$$FG,R0Mark(),", "P$$x")
 HELP = b'#help_index "Zzz"\npublic U0 HcF()\n{//Says $$FG,R0Mark()$$ it\n}\n'
 
 
@@ -84,9 +85,14 @@ def main():
                 out = g.do(f'FileWrite({f},FileRead("::/Home/N{i}.TXT"),{len(src)});"E=%d\\n",R3Make({f},"::/Home/NOut");')
                 (folder / f"name-{n}-{j}.txt").write_text(out)
                 said = "WARNING" in out or "ERROR" in out
+                g.do('"$$FG,8$$ a plain print $$FG$$\\n";')
                 say(said and not ran(), f"a command in the file's name, {n} {j}: shown, not run")
         g.do('PrintWarn("%s\\n","$$FG,R0Mark()$$");PrintErr("%s\\n","$$FG,R0Mark()$$");')
         say(not ran(), "nor in any warning or error")
+        g.do('PrintWarn("%s\\n","$$FG,R0Mark(),");"rest $$FG$$\\n";PrintErr("%s\\n","$$FG,R0Mark(),");"rest $$FG$$\\n";')
+        say(not ran(), "nor in one that is begun there and ended by another print")
+        g.do('"$$FG,";PrintWarn("R0Mark()$$ %s\\n","R0Mark()$$");"$$FG$$\\n";')
+        say(not ran(), "nor in one that is begun before and goes on there")
         g.do('#include "::/Home/Hc"\nWho("+p",,"Zzz");')
         say(not ran(), "nor in a comment that the help shows")
         g.do('"$$FG,R0Mark()$$here\\n";')

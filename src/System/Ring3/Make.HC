@@ -241,6 +241,7 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL,CCmpNote **_notes=NULL)
     "$$RED$$It couldn't be compiled: %c$$FG$$\n",Fs->except_ch;	//OutMem and the like
     res=1;
   }
+  GetOutOfDollar;	//A command that is begun ends here
   LBEqu(&Fs->display_flags,DISPLAYf_WALLED,walled);
   Fs->cmp_dir=old_dir;
   if (_notes) *_notes=Fs->cmp_notes;
@@ -276,6 +277,7 @@ public I64 R3MakeLine(U8 *line,U8 *dir,U8 *out,CCmpNote **_notes=NULL)
     "$$RED$$It couldn't be compiled: %c$$FG$$\n",Fs->except_ch;	//OutMem and the like
     res=1;
   }
+  GetOutOfDollar;	//A command that is begun ends here
   LBEqu(&Fs->display_flags,DISPLAYf_WALLED,walled);
   Fs->cmp_dir=old_dir;
   if (_notes) *_notes=Fs->cmp_notes;
