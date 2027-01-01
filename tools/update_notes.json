@@ -510,6 +510,7 @@
   "System/Boot/UEFI/LdrMachine.HC": {"what": "Prepares the processor to enter CalicOS"},
   "System/Boot/UEFI/LdrMap.HC": {"what": "Identifies memory available to CalicOS at startup"},
   "System/Boot/UEFI/LdrMenu.HC": {"what": "Draws the start menu"},
+  "System/Boot/UEFI/LdrOwn.HC": {"what": "Finds the size your screen is made for"},
   "System/Boot/UEFI/LdrSlot.HC": {"what": "Chooses the system to start and records update attempts"},
   "System/Boot/UEFI/LdrSplash.HC": {"what": "Shows and clears the startup picture"},
   "System/Boot/UEFI/LdrState.HC": {"what": "Keeps track of progress while loading CalicOS"},

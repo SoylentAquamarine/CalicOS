@@ -588,7 +588,9 @@ def text_loader():
     assert text.count("  if (!LdrMenuScreen) {") == 1
     plain.write_text(text.replace("  if (!LdrMenuScreen) {", "  if (1) {"))
     text = (UEFI / "Loader.HC").read_text()
-    assert text.count(DIR + "LdrMenu.HC") == text.count("  l->quiet=1;") == 1
+    assert text.count(DIR + "LdrMenu.HC") == text.count("  l->quiet=1;") == text.count("    l->own_ok=1;") == 1
+    # The C loader takes 640x480 when nobody has chosen a size. The screen's own size is in video_vm.py
+    text = text.replace("    l->own_ok=1;", "    l->own_ok=0;")
     text = text.replace(DIR + "LdrMenu.HC", "::/Temp/LdrMenu.HC").replace("  l->quiet=1;", "")
     (WORK / "LdrText.HC").write_text(text)
     return [(plain, "::/Temp/LdrMenu.HC"), (WORK / "LdrText.HC", "::/Temp/LdrText.HC")]

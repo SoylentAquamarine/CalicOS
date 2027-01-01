@@ -101,7 +101,9 @@ class CEfiBoot
   EFI_STATUS efiapi (*SetWatchdogTimer)(UINTN seconds,U64i code,UINTN size,
         CHAR16 *text);
   U8 *ConnectController,*DisconnectController,*OpenProtocol,*CloseProtocol,
-        *OpenProtocolInformation,*ProtocolsPerHandle,*LocateHandleBuffer;
+        *OpenProtocolInformation,*ProtocolsPerHandle;
+  EFI_STATUS efiapi (*LocateHandleBuffer)(UINTN how,CEfiGuid *guid,
+        U8 *key,UINTN *count,EFI_HANDLE **handles);
   EFI_STATUS efiapi (*LocateProtocol)(CEfiGuid *guid,U8 *registration,
         U8 **interface);
 };

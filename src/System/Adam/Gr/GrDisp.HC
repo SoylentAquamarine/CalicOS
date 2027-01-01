@@ -55,7 +55,7 @@ class CEfiFb
 {
   U32 sig,mode;
   U8 *fb;
-  U32 width,height,pitch,format;
+  U32 width,height,pitch,format,draw_w,draw_h;	//draw_: the size asked for, 0 if none
 };
 public CEfiFb *efi_fb=NULL;
 public U8 *efi_fb_base=NULL,*efi_cache=NULL;

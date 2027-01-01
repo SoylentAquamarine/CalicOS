@@ -14,7 +14,9 @@ $FG,2$OK$FG$ does the same as Apply and closes the page. $FG,2$Cancel$FG$ closes
 
 $FG,5$What the sizes mean$FG$
 
-A larger size gives more room, with smaller letters. CalicOS enlarges its picture to fill the screen, so every size up to the screen's own can be used. The largest is 1920 by 1200.
+A larger size gives more room, with smaller letters. CalicOS enlarges its picture to fill the screen, so every size up to the screen's own can be used. The largest is 1920 by 1200. From 1920 by 1080 up you can also have everything twice as large, and just as sharp.
+
+Nobody has chosen a size yet? Then CalicOS takes the one your screen is made for. This needs a start-up loader from 2027 or later: an older one takes 640 by 480.
 
 $FG,5$Colours$FG$
 
@@ -26,4 +28,4 @@ Restart and choose 4 or 5 in the start menu: that start uses 640 by 480, whateve
 
 $FG,5$For the curious$FG$
 
-The size you keep is in C:/VIDEO.TXT, as in 1280x800. Delete that file to go back to the size the computer chooses. C:/TOSLOAD.TXT lists every size the firmware offered at the last start.
+The size you keep is in C:/VIDEO.TXT, as in 1280x800, or 1920x1080/2 for everything twice as large. Delete that file to go back to the size the computer chooses. C:/TOSLOAD.TXT lists every size the firmware offered at the last start, and the screen's own if the loader looked for it.
