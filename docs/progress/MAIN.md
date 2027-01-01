@@ -18,13 +18,20 @@
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
-- Terry's address, phone number and e-mail in the help, and ten of the essays: take them out?
 - Which things in the root of C should be hidden?
 - The new start-up loader on the HP, when it is ready: needs Steve's yes
 - Mouse, keyboard, sound and a few games by hand on both computers
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 00:39. Terry Davis's contact details and nine essays are out** (Steve said yes on 31 December). In main, for the next build.
+- *Removed:* his street address, phone number, e-mail links and photo link in the About page; the same data where examples and a test used it; nine essays (Strategy, Charter, WhyNotMore, StdCalicOSPC, BlkChain, Demands, Reliability, CutCorners, NewASCII). His name and the credit for TempleOS stay
+- *Credits* is rewritten as a short factual page instead of being deleted: 27 pages link to it and it credits others
+- *Facts moved:* how RedSea keeps files (from two of the essays) is now on the RedSea page
+- *Tests:* unit tests, a full build, smoke 25 of 25, the document test. 13 links changed; the system's own link check found 0 broken links on three pages and did not finish on the help index (it doesn't finish on main either: open)
+- *For Steve to decide:* "in his own words" on the About page (schooling, jobs), a demo page with his birth date and names of colleagues, the name "Terry Davis" in one example, his personal example account
+- *Also tonight:* Steve asked for a graceful shutdown (log, dimmed screen and a box with a countdown, programs and disks closed in order), the power button, and power options in the Control Panel: a job is building it. Codex reviewed logging, memory mapping, the new ring 3 calls and the SQLite speed changes: its findings are with the jobs that own the code
 
 **31 Dec, 22:45. Build 8 (be7c7d9) is on the HP and the MacBook, and in main.**
 - *In it:* the repair for ring 3 on AMD, the MacBook's sound, SSH out (reviewed), logging, the second round of the storage review, ring 3 parts and sound, only usable memory mapped cached
