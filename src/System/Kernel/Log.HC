@@ -25,7 +25,8 @@ class CLogRing	//head and tail count bytes since the start. Lines are at tail an
 class CLogPart	//What a part wrote last, and how much it still may
 {
   I64	hash,num,count,first,last,wait,left,left_us,
-	tok[2],tok_us[2];	//[0]: errors and warnings, so that the others can't use up their share
+	tok[2],tok_us[2],	//[0]: errors and warnings, so that the others can't use up their share
+	left_mem;	//So many of those left out came from the log's own writing
   U8	level;
   Bool	started[2];
   U8	task[TASK_NAME_LEN];
@@ -380,8 +381,7 @@ U0 LogKeep(I64 part,I64 level,I64 us,U8 *task,U8 *text,I64 len)
     if (log_rings[LOGR_FIRST].head+size<=log_rings[LOGR_FIRST].size) r=&log_rings[LOGR_FIRST];
     else log_first_full=TRUE;
   }
-  if (log_writer && log_writer==Fs) level|=LOGF_MEMORY;
-  else if (level<=LL_WARNING) log_urgent++;
+  if (level<=LL_WARNING) log_urgent++;	//With LOGF_MEMORY it is more
   rec=LogRoom(r,size);
   rec->part=part;
   rec->level=level;
@@ -410,12 +410,13 @@ U0 LogFold(CLogPart *p,I64 part,I64 us)
 U0 LogLeftOut(CLogPart *p,I64 part,I64 us)
 {//With the lock
   U8 buf[96];
-  I64 n;
+  I64 n,level=LL_WARNING;
   if (p->left) {
+    if (p->left==p->left_mem) level|=LOGF_MEMORY;
     n=LogFmtF(buf,96,"%d lines left out, they came too fast",p->left);
     log_own++;
-    LogKeep(part,LL_WARNING,us,p->task,buf,n);
-    p->left=0;
+    LogKeep(part,level,us,p->task,buf,n);
+    p->left=p->left_mem=0;
     p->left_us=us;
   }
 }
@@ -470,11 +471,15 @@ U0 LogLater(I64 *t,I64 us)
 U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len,I64 *num=NULL)
 {//text is the caller's own, LOG_TEXT+1 bytes: it is made clean here. *num gets the line's number if it
 //is taken, before anybody can read it
-  I64 i,k,rate=LOG_RATE,us=LogTime,hash=level+1;
+  I64 i,k,rate=LOG_RATE,us=LogTime,hash=level+1,mem=0;
   U8 task[TASK_NAME_LEN];
   CLogPart *p;
   if (!(0<=part<LP_NUM)) part=LP_KERNEL;
   level=ClampI64(level,0,LL_NUM-1);
+  if (log_writer && log_writer==Fs) {
+    mem=LOGF_MEMORY;
+    hash+=mem;	//Never counted as a repeat of somebody else's line
+  }
   while (len && (text[len-1]=='\n' || text[len-1]==CH_SPACE || text[len-1]=='\r'))
     len--;
   text[len]=0;
@@ -510,16 +515,17 @@ U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len,I64 *num=NULL)
     LogLater(&p->tok_us[k],us);
     if (p->tok[k]<1000000) {
       p->left++;
+      if (mem) p->left_mem++;
       log_left++;
     } else {
       p->tok[k]-=1000000;
       LogFold(p,part,us);
       if (us-p->left_us>1000000) LogLeftOut(p,part,us);
-      LogKeep(part,level,us,task,text,len);
+      LogKeep(part,level|mem,us,task,text,len);
       p->hash=hash;
       p->num=log_num;
       if (num) *num=log_num;
-      p->level=level;
+      p->level=level|mem;
       p->first=p->last=us;
       p->wait=LOG_FOLD;
       MemCpy(p->task,task,TASK_NAME_LEN);

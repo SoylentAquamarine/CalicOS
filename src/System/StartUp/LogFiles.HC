@@ -61,6 +61,17 @@ U8 *LwExport(U8 *name)
   return NULL;
 }
 
+U0 LwSay(I64 part,I64 level,U8 *fmt,...)
+{//What the task "Log" says on purpose. All else that is logged while it runs comes from its own writing and
+//stays in memory (log_writer): a disk that reports an error would cause the next write
+  U8 text[LOG_TEXT+8];
+  CTask *writer=log_writer;
+  LogFmt(text,LOG_TEXT+1,fmt,argc,argv);
+  log_writer=NULL;
+  LogPut(part,level,"%s",text);
+  log_writer=writer;
+}
+
 Bool LwClockOk(CDate cdt)
 {
   CDateStruct ds;
@@ -342,8 +353,8 @@ U0 LwRoomLook()
       lw_full=!DrvRoom(':',need);
     }
     if (lw_full && !was)
-      LogPut(LP_LOG,LL_WARNING,"The disk is nearly full: only errors and warnings are written in the log");
-    if (!lw_full && was) LogPut(LP_LOG,LL_NOTE,"There is room on the disk again");
+      LwSay(LP_LOG,LL_WARNING,"The disk is nearly full: only errors and warnings are written in the log");
+    if (!lw_full && was) LwSay(LP_LOG,LL_NOTE,"There is room on the disk again");
   }
 }
 
@@ -352,7 +363,6 @@ Bool LwSync()
   Bool (*sync)(CBlkDev *bd,Bool eject);
   Bool unlock=FALSE,ok=FALSE;
   CBlkDev *bd=Let2BlkDev(':',FALSE);
-  log_writer=Fs;	//A disk that can't do it says so in memory only: else that would be the next write
   sync=LwExport("DiskSync");
   if (bd && sync)
     try {
@@ -361,7 +371,6 @@ Bool LwSync()
     } catch
       Fs->catch_except=TRUE;
   if (unlock) BlkDevUnlock(bd);
-  log_writer=NULL;
   return ok;
 }
 
@@ -397,12 +406,10 @@ Bool LwState(U8 *word)
   U8 st[64];
   Bool ok=FALSE;
   LwFmt(st,64,"%d %s\n",lw_start,word);
-  log_writer=Fs;
   try
     ok=FileWrite(LOG_DIR "/Start.TXT",st,StrLen(st))!=0;
   catch
     Fs->catch_except=TRUE;
-  log_writer=NULL;
   return ok;
 }
 
@@ -441,10 +448,10 @@ U0 LwStartSay()
   if (sys_boot_blk==2) how="command line";
   else if (sys_boot_blk==3) how="safe mode";
   else if (f&16) how="trying a new system";
-  LogPut(LP_START,LL_NOTE,"Start %d: CalicOS %s%s, system %s, %s, %d processors",lw_start,
+  LwSay(LP_START,LL_NOTE,"Start %d: CalicOS %s%s, system %s, %s, %d processors",lw_start,
 	LwExport("calicos_ver"),LwExport("calicos_build"),sys,how,mp_cnt);
   if (lw_was && !StrCmp(lw_was,"running"))
-    LogPut(LP_START,LL_WARNING,"The start before this one ended without a clean stop: a crash, a power cut or the power button");
+    LwSay(LP_START,LL_WARNING,"The start before this one ended without a clean stop: a crash, a power cut or the power button");
 }
 
 U0 LwReadMe()
@@ -509,25 +516,22 @@ U0 LwCrashOld()
       f->lines++;
       rec=rec(U8 *)+rec->size;
     }
-    LogPut(LP_START,LL_WARNING,"The start before this one left the record of a crash. It is in Crashes.log");
+    LwSay(LP_START,LL_WARNING,"The start before this one left the record of a crash. It is in Crashes.log");
   } else if (log_crash_found==2)
-    LogPut(LP_START,LL_WARNING,"The start before this one left the record of a crash, but it was damaged");
+    LwSay(LP_START,LL_WARNING,"The start before this one left the record of a crash, but it was damaged");
 }
 
 U0 LwStuck(I64 i,Bool stuck)
 {//One file can't be written or can't change over, or can again. The other files go on
   CLogFile *f=&lw_file[i];
   U8 name[16];
-  CTask *writer=log_writer;
   StrPrint(name,"%z",i,lw_names);
-  log_writer=NULL;	//This is for the files. Once, so no write causes the next one
   if (!stuck) {
-    LogPut(LP_LOG,LL_NOTE,"%s.log is written again. %d lines had no space meanwhile",name,f->lost);
+    LwSay(LP_LOG,LL_NOTE,"%s.log is written again. %d lines had no space meanwhile",name,f->lost);
     f->retry=f->lost=0;
   } else if (!f->retry)
-    LogPut(LP_LOG,LL_WARNING,"%s.log can't be written. Tried again each minute",name);
+    LwSay(LP_LOG,LL_WARNING,"%s.log can't be written. Tried again each minute",name);
   if (stuck) f->retry=tS+60;
-  log_writer=writer;
 }
 
 Bool LwGather(I64 now_us,CDate now)
@@ -605,7 +609,6 @@ Bool LwWrite()
     us=LogTime;
     now=Now;
     all=LwGather(us,now);
-    log_writer=Fs;	//What goes wrong from here on isn't for the files
     bad=0;
     writes=lw_writes;
     for (i=0;i<LW_FILES;i++) {
@@ -623,17 +626,16 @@ Bool LwWrite()
     if (ok)
       for (i=0;i<LW_FILES;i++)
 	if (Bt(&bad,i)) LwStuck(i,TRUE);	//Only these files don't
-    log_writer=NULL;
   }
   if (!ok) {
     lw_retry=tS+60;
-    if (!lw_bad) LogPut(LP_LOG,LL_WARNING,"The log can't be written to the disk. Its lines stay in memory, tried again each minute");
+    if (!lw_bad) LwSay(LP_LOG,LL_WARNING,"The log can't be written to the disk. Its lines stay in memory, tried again each minute");
     lw_bad=TRUE;
   } else {
-    if (lw_bad) LogPut(LP_LOG,LL_NOTE,"The log is written to the disk again");
+    if (lw_bad) LwSay(LP_LOG,LL_NOTE,"The log is written to the disk again");
     lw_bad=FALSE;
     if (lw_pos->lost>lw_lost) {
-      LogPut(LP_LOG,LL_WARNING,"%d lines were replaced in memory before they could be written",lw_pos->lost-lw_lost);
+      LwSay(LP_LOG,LL_WARNING,"%d lines were replaced in memory before they could be written",lw_pos->lost-lw_lost);
       lw_lost=lw_pos->lost;
     }
   }
@@ -646,7 +648,7 @@ U0 LwClockLook()
   CDate now=Now;
   if (lw_clock) {
     d=(now-lw_clock)/CDATE_FREQ-(us-lw_clock_us)/1000000;
-    if (AbsI64(d)>5) LogPut(LP_CLOCK,LL_NOTE,"The clock was set: %d seconds",d);
+    if (AbsI64(d)>5) LwSay(LP_CLOCK,LL_NOTE,"The clock was set: %d seconds",d);
   }
   log_clock=lw_clock=now;
   log_clock_us=us;
@@ -661,7 +663,7 @@ U0 LwStop()
     log_stop=-1;
     return;
   }
-  LogPut(LP_START,LL_NOTE,"Clean stop");
+  LwSay(LP_START,LL_NOTE,"Clean stop");
   last=log_num;
   for (i=0;i<LW_FILES;i++)
     if (lw_file[i].retry) lw_file[i].retry=tS;	//Now, not in a minute
@@ -677,7 +679,6 @@ U0 LwStop()
     Fs->catch_except=TRUE;
     ok=FALSE;
   }
-  log_writer=NULL;
   lw_stopped=TRUE;
   for (i=0;i<LW_FILES;i++)
     if (lw_file[i].len) ok=FALSE;
@@ -693,7 +694,7 @@ U0 LwHour()
     lw_file[i].hour=0;
     if (lw_file[i].left) {
       StrPrint(name,"%z",i,lw_names);
-      LogPut(LP_LOG,LL_WARNING,"%s.log: %d lines left out, too much for one hour",name,lw_file[i].left);
+      LwSay(LP_LOG,LL_WARNING,"%s.log: %d lines left out, too much for one hour",name,lw_file[i].left);
       lw_file[i].left=0;
     }
   }
@@ -738,11 +739,9 @@ U0 LwTick()
       lw_room_at=tS+600;
       try {
 	LwRoomLook;
-	log_writer=Fs;
 	LwOld;
       } catch
 	Fs->catch_except=TRUE;	//Again in ten minutes. The files are written all the same
-      log_writer=NULL;
     }
   }
 }
@@ -753,10 +752,8 @@ U0 LwBegin()
   try {
     lw_off=!DrvIsWritable(':');
     if (!lw_off) LwStartRead;
-  } catch {
+  } catch
     Fs->catch_except=TRUE;
-    log_writer=NULL;
-  }
   lw_bad=!lw_off && !lw_ready;
 }
 
@@ -764,12 +761,13 @@ U0 LwTask(I64)
 {
   I64 ticks=0;
   log_task=Fs;
+  log_writer=Fs;	//See LwSay
   Sleep(1500);		//Let the start go first
   LwBegin;
   LwStartSay;
   LwCrashOld;
   LwClockLook;
-  if (lw_off) LogPut(LP_LOG,LL_NOTE,"This disk can't be written: the log stays in memory");
+  if (lw_off) LwSay(LP_LOG,LL_NOTE,"This disk can't be written: the log stays in memory");
   else
     try
       LwReadMe;
@@ -790,7 +788,6 @@ U0 LwTask(I64)
 	LwTick;
       catch {
 	Fs->catch_except=TRUE;	//No memory just now, or a disk that went away: again later
-	log_writer=NULL;
 	lw_bad=TRUE;
 	lw_retry=tS+60;
       }
