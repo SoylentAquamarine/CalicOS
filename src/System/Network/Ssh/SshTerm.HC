@@ -18,7 +18,8 @@
 #define VT_BACK		1000		//Lines kept that scrolled off the top
 #define VT_NUM_MAX	9999
 #define VT_PARS		32
-#define VT_OUT		256
+#define VT_OUT		256		//Room for answers at first
+#define VT_OUT_MAX	0x400000	//Never more. SshcRoom stops the other side long before
 
 #define VTG_OWN		0x100		//vt_own[]
 #define VTG_BRAILLE	0x200		//+ 8 bits, one per dot
@@ -41,6 +42,7 @@ class CVtPen
   I64	x,y,fg,bg;		//Colours: -1 is the standard one
   Bool	bold,dim,inv,under,origin,line[2];
   I64	set;			//Which of the two letter sets
+  Bool	wrap;			//Only in what is kept: CVt.wrap
 };
 
 class CVt
@@ -51,14 +53,15 @@ class CVt
   Bool	wrap,			//The last column is filled: the next letter goes to a new line
 	no_wrap,insert,hidden,app_keys,paste,lf_cr,tall,dirty,all,focus;
   I64	alt;			//1: the second screen, without history
+  I64	first_y;		//The cursor's row when the first screen was left
   U32	*scr[2],*back,*shown;
   I64	back_at,back_n,view;	//view: how many lines we look back
   U8	tabs[VT_COLS_MAX];
 
   I64	state,pars,par[VT_PARS],colon,mark,more;	//The command being read
   I64	u_left,u_val,u_min,last;
-  U8	out[VT_OUT];		//Answers to send
-  I64	out_n;
+  U8	*out;			//Answers to send: from out_at to out_n
+  I64	out_at,out_n,out_max;
   CDC	*dc;
 };
 
@@ -493,17 +496,27 @@ I64 VtPar(CVt *v,I64 i,I64 dft)
 }
 
 U0 VtSay(CVt *v,U8 *st)
-{//An answer. If nobody collects them they are dropped, not piled up.
-  I64 n=StrLen(st);
-  if (v->out_n+n<=VT_OUT) {
-    MemCpy(v->out+v->out_n,st,n);
-    v->out_n+=n;
+{//An answer
+  I64 n=StrLen(st),had=v->out_n-v->out_at;
+  U8 *more;
+  if (v->out_n+n>v->out_max) {
+    if (had+n>VT_OUT_MAX) return;	//Nobody collects them
+    v->out_max=MaxI64(VT_OUT,2*(had+n));
+    more=MAlloc(v->out_max);
+    if (had) MemCpy(more,v->out+v->out_at,had);
+    Free(v->out);
+    v->out=more;
+    v->out_at=0;
+    v->out_n=had;
   }
+  MemCpy(v->out+v->out_n,st,n);
+  v->out_n+=n;
 }
 
 U0 VtScreen(CVt *v,I64 alt,Bool clear)
 {//The first screen or the second
   I64 y;
+  if (alt && !v->alt) v->first_y=v->pen.y;
   v->alt=alt;
   v->view=0;
   if (clear)
@@ -515,12 +528,14 @@ U0 VtScreen(CVt *v,I64 alt,Bool clear)
 U0 VtSave(CVt *v)
 {
   MemCpy(&v->kept[v->alt],&v->pen,sizeof(CVtPen));
+  v->kept[v->alt].wrap=v->wrap;
 }
 
 U0 VtRestore(CVt *v)
 {
   MemCpy(&v->pen,&v->kept[v->alt],sizeof(CVtPen));
   VtGo(v,v->pen.x,v->pen.y);	//The screen may be smaller now
+  v->wrap=v->pen.wrap && v->pen.x==v->cols-1;
   VtAttr(v);
 }
 
@@ -958,20 +973,22 @@ public U0 VtFeed(CVt *v,U8 *d,I64 n)
 U0 VtSize(CVt *v,I64 cols,I64 rows,Bool tall)
 {//A new size. What was there stays at the top left. The cursor's line stays on the screen.
   U32 *grid[2],*shown,*old;
-  I64 i,x,y,shift;
+  I64 i,x,y,shift[2];
   CDC *dc,*old_dc;
   cols=ClampI64(cols,2,VT_COLS_MAX);
   rows=ClampI64(rows,2,VT_ROWS_MAX);
-  shift=MaxI64(0,v->pen.y-(rows-1));
-  if (v->scr[0] && !v->alt)
-    for (y=0;y<shift;y++)
+  shift[0]=shift[1]=0;		//Each screen by its own cursor
+  shift[v->alt]=MaxI64(0,v->pen.y-(rows-1));
+  if (v->alt) shift[0]=MaxI64(0,v->first_y-(rows-1));
+  if (v->scr[0])
+    for (y=0;y<shift[0];y++)
       VtKeep(v,y);
   for (i=0;i<2;i++) {
     grid[i]=MAlloc(cols*rows*sizeof(U32));
     for (y=0;y<rows;y++)
       for (x=0;x<cols;x++)
-	if (v->scr[i] && x<v->cols && y+shift<v->rows)
-	  grid[i][(y*cols)+x]=v->scr[i][((y+shift)*v->cols)+x];
+	if (v->scr[i] && x<v->cols && y+shift[i]<v->rows)
+	  grid[i][(y*cols)+x]=v->scr[i][((y+shift[i])*v->cols)+x];
 	else
 	  grid[i][(y*cols)+x]=CH_SPACE|(LTGRAY<<12);
   }
@@ -996,7 +1013,10 @@ U0 VtSize(CVt *v,I64 cols,I64 rows,Bool tall)
   v->bot=rows-1;
   v->all=TRUE;
   v->view=0;
-  VtGo(v,v->pen.x,v->pen.y-shift);
+  for (i=0;i<2;i++)
+    v->kept[i].y=MaxI64(0,v->kept[i].y-shift[i]);
+  v->first_y-=shift[0];
+  VtGo(v,v->pen.x,v->pen.y-shift[v->alt]);
   if (old_dc) DCDel(old_dc);
 }
 
@@ -1018,6 +1038,7 @@ public U0 VtDel(CVt *v)
   Free(v->scr[1]);
   Free(v->back);
   Free(v->shown);
+  Free(v->out);
   Free(v);
 }
 

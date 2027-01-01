@@ -242,13 +242,13 @@ U0 TCPOut(CTCP *c)
 	c->rtt_seq=TCPAdd(c->nxt,n+fin);
 	c->rtt_t0=cnts.jiffies;
       }
+      if (TCPDiff(c->top,c->una)<=0)
+	c->alive_t=cnts.jiffies;	//Nothing was under way. Sending a piece again is no sign of life
       c->nxt=TCPAdd(c->nxt,n+fin);
       if (TCPDiff(c->nxt,c->top)>0)
 	c->top=c->nxt;
-      if (!c->again_at) {
+      if (!c->again_at)
 	c->again_at=cnts.jiffies+c->rto;
-	c->alive_t=cnts.jiffies;
-      }
       more=!fin;
     }
   }
@@ -256,6 +256,8 @@ U0 TCPOut(CTCP *c)
   //message that it opened could have been lost.
   if (c->state==TCPS_OPEN && c->out_len && !c->wnd && c->nxt==c->una) {
     if (!c->probe_at) {
+      if (TCPDiff(c->top,c->una)<=0)
+	c->alive_t=cnts.jiffies;
       c->probe_wait=c->rto;
       c->probe_at=cnts.jiffies+c->probe_wait;
     }
@@ -681,7 +683,7 @@ U0 TCPTickOne(CTCP *c)
 	c->end_at=now+TCP_TIME_WAIT;
 	return;
       }
-      if ((c->again_at || c->probe_at) && now-c->alive_t>=TCP_DEAD) {
+      if ((c->again_at || c->probe_at || TCPDiff(c->top,c->una)>0) && now-c->alive_t>=TCP_DEAD) {
 	TCPBreak(c,"The other machine stopped answering.",TRUE);
 	return;
       }
