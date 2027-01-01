@@ -15,6 +15,13 @@ QEMU and switch itself off.
 The image only lends its kernel and compiler: any finished build will do. Works on a copy in
 build/vm/riscv, one VM at a time, limit 150 s (it takes about 30). Exit 0: all passed.
 
+  ... riscv_vm.py IMAGE break
+
+breaks the code generator on purpose before the run, in two places (BREAKS below): a signed shift
+becomes an unsigned one, and += and friends store 8 bytes whatever the variable's size. The
+checks that compare results must then fail (MUST_FAIL), and only they. Exit 0 if they do. This shows that
+the checks can fail.
+
   ... riscv_vm.py IMAGE aot [Compiler.BIN.Z]
 
 tests the assembler that is inside the compiler, as a build makes it, and not a fresh compile of
@@ -23,6 +30,7 @@ or an older image and a compiler made from this tree (tools/tests/codegen/newcc.
 tree's CompilerB.HH goes in with it.
 """
 import os
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -96,6 +104,12 @@ def riscv_qemu(image, work):
     return text.replace("\r", ""), ended
 
 
+BREAKS = (("    RvRI(g->rv,RV_SRAI,r,r,s);", "    RvRI(g->rv,RV_SRLI,r,r,s);"),
+          ("    RvMem(rv,TRUE,raw,RVR_A2,rn,off);", "    RvMem(rv,TRUE,RT_I64,RVR_A2,rn,off);"))
+MUST_FAIL = {"code generator: every rule of its own gives the known result",
+             "code generator: the language test prints what x86-64 prints",
+             "code generator: assignments whose result is used, AssignMem"}
+
 # tools/tests/riscv/RuleRv.HC: what each line must show. The lines "fe..." depend on OptPass012, which both
 # processors share; they are reported and don't count until its repair is merged.
 M = (1 << 64) - 1
@@ -111,16 +125,86 @@ RULES = {
 }
 
 
+ASSIGN = ("AssignMem", "AssignLoc", "AssignMore")   # AssignNoReg is AssignMore without registers: the same here
+ASSIGN_HEAD = r'''//%s for RISC-V: the tests of tools/tests/codegen/assign.py as they are, in a frame that prints
+//through the serial port. Made by tools/tests/riscv_vm.py.
+#include "::/System/Arch/RiscV/Rv.HH"
+#include "::/System/Arch/RiscV/Boot"
+#include "::/System/Arch/RiscV/Virt"
+
+I64 ag_fails=0,ag_checks=0;
+
+U0 AgNum(I64 i)
+{
+  if (i<0) {
+    PutChar('-');
+    i=-i;
+  }
+  if (i>9)
+    AgNum(i/10);
+  PutChar('0'+i%%10);
+}
+
+U0 AgR(U8 *name,I64 got)
+{
+  ag_checks++;
+  if (got) {
+    ag_fails++;
+    if (ag_fails<=400) {
+      PutS("FAIL ");
+      PutS(name);
+      PutS(": ");
+      AgNum(got);
+      PutChar('\n');
+    }
+  }
+}
+
+U0 AgDone()
+{
+  AgNum(ag_checks);
+  PutS(" checks, ");
+  AgNum(ag_fails);
+  PutS(" failed\n");
+  if (ag_fails)
+    PutS("FAILED\n");
+  else
+    PutS("PASS\n");
+}
+
+'''
+
+
+def assign_projects(work):
+    """The assignment tests of the x86-64 compiler (Calico C 0.14), each in a frame for RISC-V.
+    Returns {name: number of tests}."""
+    made = work / "assign"
+    made.mkdir()
+    run(sys.executable, "-B", ROOT / "tools/tests/codegen/assign.py", made)
+    counts = {}
+    for name in ASSIGN:
+        text = (made / f"{name}.HC").read_text()
+        body = text[text.index("I64 AgZero()"):]
+        groups = re.search(r"(?m)^AgGroup1;$", body).start()
+        calls = re.findall(r"(?m)^(AgGroup\d+);$", body[groups:])
+        assert calls and "Option(" not in body
+        counts[name] = body.count("  AgR(")
+        body = body[:groups] + "U0 Main(U8 *fdt)\n{\n" + "".join(f"  {c};\n" for c in calls) + \
+            "  AgDone;\n  PowerOff;\n}\n"
+        (work / f"{name}.HC").write_text(ASSIGN_HEAD % name + body)
+    return counts
+
+
 def small_machine(image):
     """Run an image made by RvCompile. Returns why it stopped, what it printed and the machine."""
     if not image:
         return "no image", "", None
-    m = rvsim.Machine(image, rvcases.BASE, size=8 << 20)
+    m = rvsim.Machine(image, rvcases.BASE, size=16 << 20)
     why = m.run(200000000)
     return why, m.out.decode("latin-1").replace("\r", ""), m
 
 
-def generator(got, log, report):
+def generator(got, log, report, counts):
     """RvFun: the rules with known results, and the language test against x86-64. report() counts."""
     why, text, m = small_machine(got("RuleRv.IMG"))
     lines = dict(line.split(" ", 1) for line in text.splitlines() if " " in line)
@@ -150,11 +234,19 @@ def generator(got, log, report):
     report("code generator: the language test prints what x86-64 prints",
            bool(b) and a == b, f"{len(b)} lines on x86-64, {len(a)} on RISC-V, {len(differ)} differ" +
            "".join("\n       " + d for d in differ[:15]))
+    for name in ASSIGN:
+        why, text, m = small_machine(got(f"{name}.IMG"))
+        fails = [line for line in text.splitlines() if line.startswith("FAIL ")]
+        report(f"code generator: assignments whose result is used, {name}",
+               why == "reset" and text.endswith(f"{counts[name]} checks, 0 failed\nPASS\n"),
+               f"{counts[name]} tests; stopped by {why}; " + (text.splitlines()[-2] if text.count("\n") > 1 else "no count") +
+               "".join("\n       " + f for f in fails[:12]))
 
 
 def main():
     image = Path(sys.argv[1]).resolve()
     aot = sys.argv[2:3] == ["aot"]
+    broken = sys.argv[2:3] == ["break"]
     compiler = Path(sys.argv[3]).resolve() if len(sys.argv) > 3 else None
     work = ROOT / "build/vm/riscv"
     shutil.rmtree(work, ignore_errors=True)
@@ -190,20 +282,32 @@ def main():
     if not aot:
         for name in ("RvDrive.HC", "RvFunT.HC", "RuleRv.HC", "LangRv.HC", "LangX86.HC", "LangTest.HC"):
             run("mcopy", "-o", "-i", drive, ROOT / "tools/tests/riscv" / name, f"::/Temp/{name}")
-        run("mcopy", "-o", "-i", drive, ROOT / "src/System/Compiler/RiscVFun.HC", "::/Temp/RiscVFun.HC")
+        fun = (ROOT / "src/System/Compiler/RiscVFun.HC").read_text("latin-1")
+        if broken:
+            for good, bad in BREAKS:
+                assert fun.count(good) == 1, good
+                fun = fun.replace(good, bad)
+        (work / "RiscVFun.HC").write_text(fun, "latin-1")
+        run("mcopy", "-o", "-i", drive, work / "RiscVFun.HC", "::/Temp/RiscVFun.HC")
+        counts = assign_projects(work)
+        for name in ASSIGN:
+            run("mcopy", "-o", "-i", drive, work / f"{name}.HC", f"::/Temp/{name}.HC")
         for name in ("Rv.HH", "Boot.HC", "Virt.HC"):    # the projects include them from their place in the system
             run("mcopy", "-o", "-i", drive, ROOT / "src/System/Arch/RiscV" / name, f"::/System/Arch/RiscV/{name}")
-    text = qemu(work, "riscv", "RV-DONE", 240, "-smp", 2, "-m", 2048, "-drive",
+    text = qemu(work, "riscv", "RV-DONE", 400, "-smp", 2, "-m", 2048, "-drive",
                 f"id=d0,if=none,format=raw,file={disk},cache=unsafe", "-device", "ide-hd,drive=d0,bus=ide.0")
-    for name in ("RvLog.DD", "RvOut.BIN", "RvHello.IMG", "RvGen.IMG", "RuleRv.IMG", "LangRv.IMG", "LangX86.TXT"):
+    for name in ("RvLog.DD", "RvOut.BIN", "RvHello.IMG", "RvGen.IMG", "RuleRv.IMG", "LangRv.IMG", "LangX86.TXT",
+                 "AssignMem.IMG", "AssignLoc.IMG", "AssignMore.IMG"):
         subprocess.run(["mcopy", "-n", "-i", drive, f"::/Temp/{name}", str(work / name)],
                        stderr=subprocess.DEVNULL, env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
     disk.unlink()
-    failed = 0
+    failed, names = 0, set()
 
     def report(name, ok, detail=""):
         nonlocal failed
         failed += not ok
+        if not ok:
+            names.add(name)
         print("ok  " if ok else "FAIL", name, detail, flush=True)
 
     def got(name):
@@ -258,7 +362,7 @@ def main():
         local = m.read(0x802FFFF0 - 16, 8), m.read(0x802FFFF0 - 8, 8)
         report("expression stack: constants and a local wait without a register, 40+2 is stored",
                local == (42, 0) and "RVT stack 300" in log, f"the local holds {local}")
-        generator(got, log, report)
+        generator(got, log, report, counts)
     real = riscv_qemu(work / "RvHello.IMG", work) if hello else None
     if real is None:
         print("--   hello in QEMU for RISC-V: NOT TESTED, qemu-system-riscv64 isn't installed")
@@ -266,6 +370,12 @@ def main():
         said, ended = real
         report("hello in QEMU for RISC-V", LINES.splitlines()[0] in said and LINES.splitlines()[1] in said and ended,
                f"switched itself off: {ended}; it printed:\n" + said[-600:])
+    if broken:  # the other two assignment programs may fail as well
+        may = MUST_FAIL | {f"code generator: assignments whose result is used, {name}" for name in ASSIGN}
+        good = MUST_FAIL <= names <= may
+        print("broken on purpose: the checks that must fail did, and no other" if good
+              else f"broken on purpose, but these failed: {sorted(names)}; wanted {sorted(MUST_FAIL)}")
+        return not good
     print(f"{failed} failed" if failed else "all passed")
     return bool(failed)
 
