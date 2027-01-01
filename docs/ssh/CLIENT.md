@@ -28,7 +28,7 @@ The address is a name or four numbers. Write `user@address:2222` for another por
 
 The first time, CalicOS shows the other computer's key and asks whether it is the right one. Compare it with what this command shows on that computer: `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`.
 
-**In the terminal:** `exit` or Ctrl-D ends it. Ctrl-Alt-C hangs up, also when the other side doesn't answer any more. Shift-PageUp and Shift-PageDown look back at up to 1000 lines that scrolled away. When the window changes its size, the other side is told. Tall letters (8 x 16 dots) or small ones (8 x 8) follow the setting of your window. Small letters give more lines.
+**In the terminal:** `exit` or Ctrl-D ends it. If the program there ended with a code other than 0, or by a signal, that is shown. Ctrl-Alt-C hangs up, also when the other side doesn't answer any more. If nothing is heard from the other computer for 15 seconds, CalicOS asks whether it is still there. After a little more than a minute without any answer the connection ends. A command that is only quiet goes on. Shift-PageUp and Shift-PageDown look back at up to 1000 lines that scrolled away. Shift-Insert pastes the clipboard, as in the editor. Programs that ask for it are told where the pasted text begins and ends, so that a shell doesn't run it line by line. In other programs each line of it counts as typed, with Enter. When the window changes its size, the other side is told. Tall letters (8 x 16 dots) or small ones (8 x 8) follow the setting of your window. Small letters give more lines.
 
 **If the other computer's key has changed**, CalicOS refuses to connect and shows both keys. If you know why (it was set up again), type `SshForget("address");` and connect again. If you don't know why, don't connect: somebody could be in between.
 
@@ -44,7 +44,7 @@ The first time, CalicOS shows the other computer's key and asks whether it is th
 
 ## Limits
 
-- 16 MB for one file. `SshGet` keeps the whole file in memory before it writes it. `SshPut` writes a second file there first (`NAME.calicos-part`) and replaces the old one only when all of it has arrived.
+- 16 MB for one file. `SshGet` keeps the whole file in memory before it writes it. `SshPut` writes a second file beside the old one (`NAME.calicos-` and six letters, made with `mktemp`). When all of it has arrived, it takes the old one's place in one step and with the same permissions (not the special ones such as setuid, which Linux removes when a file is written). Until then the old one stays as it was. So there must be room for both, and you must be allowed to make files in that folder. Other names of the same file (hard links) keep the old contents. If the connection or the program there ends at the very end, or you press Ctrl-Alt-C then, `SshPut` says that it isn't certain which of the two is there. If the other computer itself stops, the second file may stay behind.
 - `SshRun` stops after 4 MB of answer. It sends no input to the command.
 - 16 colours. Others become the nearest one. Bold letters are shown brighter.
 - Letters that our font doesn't have become a similar one or a filled box. Chinese, Japanese and emoji can't be read.
@@ -66,13 +66,15 @@ The first time, CalicOS shows the other computer's key and asks whether it is th
 
 ## Tested (31 December 2026, only in QEMU)
 
-`python3 -B tools/tests/ssh_client_vm.py IMAGE` starts an OpenSSH 10 of its own on this computer's loopback address, with keys made for the test, and a second server that breaks the rules. It takes about 4 minutes. All of this passed:
+`python3 -B tools/tests/ssh_client_vm.py IMAGE` starts an OpenSSH 10 of its own on this computer's loopback address, with keys made for the test, and a second server that breaks the rules. All parts take about 15 minutes, because some really wait for a silent network. `--only put,use` runs only these parts. All of this passed:
 
 - **Connection:** making a key (OpenSSH reads it and shows the same fingerprint), the first visit with no and yes, a refused key, a changed host key, a damaged list of known computers, wrong addresses. New keys in the middle of a connection, with OpenSSH every 200 KB. Ctrl-Alt-C, a closed window and `FwLoad;` in between: the firewall's rule was gone each time. A processor without a random generator (an emulated one).
 - **39 broken answers**, each refused with a reason: lengths of 4 GB, damaged lists, a packet slipped in before the keys (Terrapin), a known host key without its secret half, a damaged seal, data without end, for another channel or past the allowed room, a channel to us, empty messages instead of an answer. A server that goes silent is given up after 30 seconds. Text with document commands in it was shown and not run.
 - **What is left behind** when a connection ends at a bad moment: Ctrl-Alt-C or a stopped task while calling, a name server that doesn't answer. A terminal where nobody types for 45 seconds while OpenSSH wants new keys every 10, and one where a single sign of life is asked for.
 - **Password** login with the test's own server only. Not with OpenSSH.
-- **Copying:** 700 KB each way, with a quote, a space and a `$` in the name; empty and missing files; wrong sizes; permissions of a replaced file.
+- **Copying:** 700 KB each way, with a quote, a space and a `$` in the name; empty and missing files; wrong sizes; permissions of a replaced file. What can go wrong there while a file is replaced: no room, a step that fails, a folder of that name made meanwhile, a file that may be written but not read, two copies at once, a connection that goes at the last step. Files that are too large, also packed ones, aren't read.
+- **A silent network:** the other side says nothing more (ended after 75 seconds), the cable is out or the network card takes nothing (TCP gives up after 100 seconds). A command that is quiet for 100 seconds isn't touched.
+- **Keys and clipboard:** 5000 keys at once, 50,000 pasted letters, 300,000 questions of a program to the screen: nothing lost, nothing mixed.
 - **Terminal:** bash, less, top, htop, vim, tmux, a program with curses, another window size, looking back. 12 random mixes of 900 commands gave the same screen as tmux. Where tmux and xterm differ, we follow xterm, checked against written answers (there was no xterm here to compare with). 676 KB of nonsense did no harm.
 - **Claude Code:** its first screen (choosing the colours) was drawn correctly. Nothing further was tried.
 
@@ -85,4 +87,5 @@ The first time, CalicOS shows the other computer's key and asks whether it is th
 - SSH servers other than OpenSSH.
 - Two connections at the same time from two windows.
 - A name for a file there that starts with `-`.
+- Copying to a computer without GNU's `mv` and `stat` (a Mac, for example). Only a `mv` that refuses GNU's option was imitated.
 - A second reader checked the code for security on 31 December 2026 and repaired what was found. That was no check by a specialist from outside, and the arithmetic (`Crypto.HC`) was only read, not proved.

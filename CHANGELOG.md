@@ -4,11 +4,12 @@ What people who use CalicOS notice, newest on top. How it is written: [docs/VERS
 
 ## Coming next
 
-Not a version yet. This runs on our two computers as **build 7 of 0.1.4**, since 31 December 2026. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
+Not a version yet. Our two computers run **build 8 of 0.1.4** since 31 December 2026, and some of the repairs below come with build 9. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
 
 **New since 0.1.4**
 - CalicOS uses the memory above 2 GB. On our HP that is 5.6 GB more, on our MacBook 1.8 GB. The disk's cache lies there now, so programs get more room below
 - A program that runs behind walls (ring 3) can use up to 4 GB instead of 256 MB. In QEMU, with 1 GB
+- CalicOS logs in to other computers with SSH, in a terminal window, and copies files both ways. In QEMU
 - `C:/Tools`, a folder for tools that belong to CalicOS but run on other systems. The first one unpacks CalicOS files on Linux
 
 - The help was checked from beginning to end: about 45 pages corrected, and new ones about the desktop, programs and developing
@@ -27,6 +28,7 @@ Not a version yet. This runs on our two computers as **build 7 of 0.1.4**, since
 - A stick that can't be ejected says why, and one that doesn't know the eject command can come out
 - The start-up log no longer copies what stands in open windows
 - The log: one file that can't be written no longer holds up the others, a crash's own line always gets its place, and a stop counts as clean only when everything is on the disk
+- SSH to other computers: a file that is replaced there is never lost when the connection breaks, and a dead connection ends after about a minute. In QEMU
 - About, the welcome page and the start-up say the right version
 - Intel network cards work after a start from a USB stick too. In QEMU
 - A program could be refused a large piece of memory although much more was free. Freed pieces are joined again now
