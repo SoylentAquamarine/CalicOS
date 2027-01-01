@@ -13,6 +13,8 @@ Not a version yet. Our two computers run **build 8 of 0.1.4** since 31 December 
 - CalicOS logs in to other computers with SSH, in a terminal window, and copies files both ways. In QEMU
 - Shutting down and restarting give you 5 seconds to cancel, name windows with unsaved text, and finish what is being written. A short press of the power button does it too. The choices are in Control Panel > Power. In QEMU
 - `C:/Tools`, a folder for tools that belong to CalicOS but run on other systems. The first one unpacks CalicOS files on Linux
+- What you type in the terminal runs behind walls (ring 3): a mistake ends only its line. Before something is changed or deleted, a window asks. Work on the system itself goes in Start > System > Terminal with full rights, which is yellow and asks first. In QEMU, comes with build 10
+- CalicOS starts from a disk on an old IDE controller, and finds disks when an Intel computer runs its controller in RAID mode. In QEMU, comes with build 10
 
 - The help was checked from beginning to end: about 45 pages corrected, and new ones about the desktop, programs and developing
 - The licence notices come with the system, in `C:/System`

@@ -26,6 +26,13 @@
 
 ## Log
 
+**1 Jan, 15:45. In main, for build 10: the walled command line, old IDE disks, RAID mode (109). Build 9 stays as it is on claude/build9.**
+- *The 16 usual tests passed* on the three together (1feeb16), so did 14 attack rounds (57 to 70)
+- *Found on the way:* a program with a very long path couldn't read or write any file in ring 3. Repaired
+- *Build 9:* power cuts on seven kinds of disk did no damage, also during an update and with a database. The updater went forward, on and back. Left: large memory, VirtualBox, the two computers
+- *The HP and the MacBook fetch their test jobs by themselves* since about 15:30, with the worker loaded by hand: more than 130 jobs by 15:38. It becomes part of CalicOS with build 10
+- *Steve decided:* a person's program may ask to read a folder (being built), and a rescue mode belongs on the live stick (docs/LIVE-ISO-DEPLOYMENT.md)
+
 **1 Jan, 15:23. Build 9 passed the usual tests; now power cuts on seven kinds of disk and the updater. Then large memory, VirtualBox, and the two computers.**
 - All 14 parts of the log's test, all parts of the shutdown's except the one finding (108), all of SSH, network, ring 3, music, games and old disks
 - The AMD test and some others ran on a second computer: one queue now spreads the tests (branch claude/fleet, in use, not merged)

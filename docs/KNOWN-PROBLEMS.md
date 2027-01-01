@@ -44,7 +44,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **109. Disks aren't found when an Intel computer runs its disk controller in RAID mode.** High: CalicOS can't be installed there.
 - *Seen:* 1 January, reading, before putting CalicOS on an HP 17-by3xxx laptop. Many laptops with Intel processors are delivered that way, often without a choice in the BIOS
 - *Cause:* the driver asks for the class "AHCI" (0106). In RAID mode the same controller says 0104
-- *Repair:* on the branch claude/ahci-raid, being tested, for build 10. A disk that belongs to a RAID array is left alone. Not tried on a real computer yet
+- *Repaired in main (fcc845e), for build 10.* A disk that belongs to a RAID array is left alone. `raid_mode_vm.py` tests both with QEMU's controller pretending. Not tried on a real computer yet: the HP 17 laptop will be the first
 
 **105. On old USB ports (OHCI) the keyboard can stay silent after a stick hung.** Low.
 - *Seen:* 1 January, only in QEMU, with a stick that answers late on purpose: build 8 in 1 of 6 tries. The stick goes on working, the keyboard comes back with a restart. The cause isn't known
