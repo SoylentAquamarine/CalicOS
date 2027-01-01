@@ -21,13 +21,16 @@
 #define FW_WINDOW	0x40000000
 
 asm {
-_FW_PAT_GET::	//Only called when CPUID says there is one
-	MOV	ECX,FW_PAT
+_FW_RDMSR::	//I64 number. Only called for registers that CPUID says are there
+	PUSH	RBP
+	MOV	RBP,RSP
+	MOV	RCX,U64 SF_ARG1[RBP]
 	DU8	0x0F,0x32;		//RDMSR
 	SHL	RDX,32
 	MOV	EAX,EAX
 	OR	RAX,RDX
-	RET
+	POP	RBP
+	RET1	8
 _FW_CR3::
 	DU8	0x0F,0x20,0xD8;		//MOV RAX,CR3
 	RET
@@ -73,7 +76,7 @@ _FW_PAT_SET::	//I64 new value, for the core it runs on. The order is that of the
 	POP	RBP
 	RET1	8
 }
-_extern _FW_PAT_GET I64 FwPatGet();
+_extern _FW_RDMSR I64 FwRdMsr(I64 msr);
 _extern _FW_CR3 I64 FwCr3();
 _extern _FW_CR3_AGAIN U0 FwCr3Again();
 _extern _FW_PAT_SET U0 FwPatSet(I64 val);
@@ -82,6 +85,37 @@ public Bool efi_wc=FALSE;	//The picture is written with write combining
 U8 *fw_why="not tried";		//Why not
 Bool fw_trying=FALSE;		//FwGood writes the "ok"
 U8 fw_key[64];			//This computer and screen
+
+I64 FwPatGet()
+{
+  return FwRdMsr(FW_PAT);
+}
+
+Bool FwAlready(I64 from,I64 to)
+{//Do the firmware's range registers give all of the screen write combining? Then the first mapping has it too:
+//its page bits leave the choice to them
+  I64 i,base,mask,addrs=0xFFFFFFFFFF000,res=FALSE,def=FwRdMsr(0x2FF);	//Default type, and bit 11: in use
+  CRAXRBCRCXRDX r;
+  CPUId(0x80000000,&r);
+  if (r.rax&0xFFFFFFFF>=0x80000008) {
+    CPUId(0x80000008,&r);
+    addrs=(1<<(r.rax&0xFF)-1)&~0xFFF;
+  } else
+    addrs=0xFFFFFF000;
+  if (!Bt(&def,11)) return FALSE;
+  for (i=FwRdMsr(0xFE)&0xFF;i>0;i--) {
+    base=FwRdMsr(0x200+2*(i-1));
+    mask=FwRdMsr(0x201+2*(i-1));
+    if (Bt(&mask,11)) {
+      mask&=addrs;
+      if (from&mask==base&mask && (to-1)&mask==base&mask) {
+	if (base&0xFF!=1) return FALSE;	//Another type over it
+	res=TRUE;
+      } else if (from<=base&addrs<to) return FALSE;	//A part is different
+    }
+  }
+  return res;
+}
 
 I64 FwJobGet(I64)
 {
@@ -224,6 +258,7 @@ U8 *FwStart(I64 from,I64 size)
   StrPrint(fw_key,"%X-%X-%X",r.rax&0xFFFFFFFF,from,size);
   if (sys_boot_blk!=1) fw_why="only for the standard desktop";
   else if (!Bt(&r.rdx,5) || !Bt(&r.rdx,16)) fw_why="this processor has no PAT";
+  else if (Bt(&r.rdx,12) && FwAlready(from,from+size)) fw_why="not needed: the firmware gave it to the screen";
   else if (Gs->num) fw_why="not the first core";
   else if (FileFind("::/Temp/SelfBuild.HC")) fw_why="the system is being built";
   else if (!DrvIsWritable) fw_why="the disk can't be written, so a failed try couldn't be noticed";
