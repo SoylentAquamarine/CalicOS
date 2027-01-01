@@ -146,15 +146,18 @@ Bool LFrames(CUsbLHc *h,I64 n)
   return FALSE;
 }
 
-I64 LAddrNew(CUsbLHc *h,I64 port)
-{//A free USB address, 0 if there is none. It belongs to the root port until that is unplugged:
-//a device we can't use keeps its address too.
+I64 LAddrNew(CUsbLHc *h,I64 port,CUsbDev *up,I64 up_port)
+{//A free USB address, 0 if there is none. It belongs to the root port, or to the hub's port, until that
+//is unplugged: a device we can't use keeps its address too.
   I64 n,a;
   for (n=0;n<127;n++) {
     a=h->next_addr;
     if (++h->next_addr>127) h->next_addr=1;
     if (!h->addr_port[a]) {
       h->addr_port[a]=port+1;
+      h->addr_hub[a]=0;
+      h->addr_up[a]=up_port;
+      if (up) h->addr_hub[a]=up->addr;
       return a;
     }
   }
@@ -166,6 +169,16 @@ U0 LAddrsFree(CUsbLHc *h,I64 port)
   I64 a;
   for (a=1;a<128;a++)
     if (h->addr_port[a]==port+1) h->addr_port[a]=0;
+}
+
+U0 LAddrsHub(CUsbDev *u,I64 up_port=0)
+{//A port of hub u is empty, or u itself is gone (0). What was attached there and had an address of its own
+//goes the same way in UsbTakeAway, before anything new comes.
+  I64 a;
+  CUsbLHc *h=u->lhc;
+  for (a=1;a<128;a++)
+    if (h->addr_port[a] && h->addr_hub[a]==u->addr && (!up_port || h->addr_up[a]==up_port))
+      h->addr_port[a]=0;
 }
 
 //************************************ EHCI
@@ -1479,7 +1492,7 @@ Bool LAttach(CUsbLHc *h,I64 speed,I64 tt_hub,I64 tt_port,I64 depth,I64 port,CUsb
     if (usb_dev[i].gone) break;
   reuse=i<usb_dev_cnt;
   if (!reuse && usb_dev_cnt>=USB_DEV_MAX) return FALSE;
-  if (!(addr=LAddrNew(h,port))) {
+  if (!(addr=LAddrNew(h,port,up,up_port))) {
     UsbLog("USB: no address left on this controller\n");
     return FALSE;
   }

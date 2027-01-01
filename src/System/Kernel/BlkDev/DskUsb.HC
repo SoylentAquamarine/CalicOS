@@ -47,6 +47,7 @@ class CUsbLHc
   I64 plug;	//UsbHotPlug: a bit for each root port that waits to be attached
   I64 bad;	//How often in a row it didn't answer, see UsbAnswered
   U8 addr_port[128];	//Whose each USB address is: root port+1, 0 free
+  U8 addr_hub[128],addr_up[128];	//Behind a hub also: that hub's address, and its port
 };
 
 class CUsbDev
@@ -2003,6 +2004,7 @@ Bool UsbTakeAway()
     if (d && d->pulled) {
       usb_hub[i]=NULL;
       if (d->lhc) {
+	LAddrsHub(d);
 	d->lhc->addr_port[d->addr]=0;
 	LDevFree(d);
 	Free(d);
@@ -2076,6 +2078,7 @@ Bool UsbHubPort(CUsbDev *u,I64 i,Bool *_found=NULL)
       found=TRUE;
       UsbLog("USB hub port %d: unplugged\n",i);
     }
+    if (u->lhc) LAddrsHub(u,i);
     if (v&1) u->plug|=1<<i;
     else u->plug&=~(1<<i);
     if (found && _found) *_found=TRUE;
@@ -2091,9 +2094,9 @@ U0 UsbHubSlow(CUsbDev *u)
   Bool ok=TRUE,found=FALSE;
   if (!u->hub_n || ++u->hub_rounds<u->hub_every) return;
   u->hub_rounds=0;
-  if (u->hub_off)
+  if (u->hub_off) {
     for (i=1;i<=u->hub_n && ok;i++) ok=UsbHubPort(u,i);
-  else {
+  } else {
     u->hub_port=u->hub_port%u->hub_n+1;
     ok=UsbHubPort(u,u->hub_port,&found);
     if (found) {
