@@ -328,11 +328,17 @@ U0 LwOld()
   CDirEntry de;
   if (LwClockOk(Now))
     for (i=0;i<LW_FILES;i++)
-      for (k=1;k<=LW_KEEP_MAX;k++) {
+      for (k=lw_file[i].len!=0;k<=LW_KEEP_MAX;k++) {//Not one that gets new lines just now
 	LwName(a,i,k);
 	if (FileFind(a,&de)) {
 	  Free(de.full_name);
-	  if (LwClockOk(de.datetime) && Now-de.datetime>LW_DAYS<<32) LwDel(a);
+	  if (LwClockOk(de.datetime) && Now-de.datetime>LW_DAYS<<32) {
+	    LwDel(a);
+	    if (!k) {
+	      lw_file[i].size=-1;
+	      lw_file[i].first=0;
+	    }
+	  }
 	}
       }
 }
