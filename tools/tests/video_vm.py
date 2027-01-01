@@ -229,7 +229,8 @@ def start(image, names, src):
         files = [("Home/Clock.HC", CLOCK.encode())]
         if isinstance(before, int):
             files += [(f"Home/DIE{n}.TXT", b"x") for n in range(before)]
-            files.append(("Home/HomeSys.HC", (ROOT / "src/HomeSys.HC").read_bytes() + DIE.encode()))
+            # Right behind the display driver. In Home/HomeSys.HC the desktop is there already
+            files.append((SRC[0], (ROOT / "src" / SRC[0]).read_bytes() + DIE.encode()))
         elif before:
             files.append(("etc/ScrnWc.TXT", before.replace("KEY", key).encode() + b"\n"))
         g = guest(image, "640x480", src, files, args=("-smp", str(cores)), name="start-" + name)
@@ -352,13 +353,14 @@ def edids(image, names, src):
         extra = [("SCREEN.BIN", struct.pack(f"<{len(numbers)}H", *numbers) + b"".join(monitors)), ("MOCK.BIN", bytes(4)),
                  ("LOADER.EFI", (work / ("slow.EFI" if name == "slow" else "loader.EFI")).read_bytes()),
                  ("EFI/BOOT/BOOTX64.EFI", (work / "mock.EFI").read_bytes())]
-        g = guest(image, None, src, extra, args=screen(1280, 800), name="edid-" + name)
+        said = work / f"{name}.txt"  # what the mock says
+        g = guest(image, None, src, extra, args=(*screen(1280, 800), "-debugcon", f"file:{said}"), name="edid-" + name)
         try:
             got = [int(n) for n in re.findall(r"\d+", plain(g.do('"%d %d %d %d\\n",efi_fb->width,efi_fb->height,GR_WIDTH,GR_HEIGHT;')))[:4]]
             log = g.get("TOSLOAD.TXT").decode("latin-1")
             line = " / ".join(x.strip() for x in log.splitlines() if x.startswith(("Screen's own", "Using", "That size")))
             fine = got == [wide[0], wide[1], drawn[0] & ~7, drawn[1] & ~7] and f"from the {source}" in line
-            print("ok  " if fine else "FAIL", f"{name}: {got}; {line}", flush=True)
+            print("ok  " if fine else "FAIL", f"{name}: {got}; {line}; {[x for x in said.read_text(errors='replace').splitlines() if 'EDID' in x]}", flush=True)
             bad += not fine
         finally:
             g.stop()
