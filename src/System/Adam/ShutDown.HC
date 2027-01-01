@@ -30,6 +30,8 @@
 #define SD_RESTART	1
 #define SD_HOW		0xFF
 #define SDF_PERSON	0x100	//A person asked at this computer: unsaved text is shown even without a wait
+#define SDF_MUST	0x200	//The system needs this restart (a failed trial): when it waited with another request
+				//and a person cancelled that one, it asks again
 
 #define SDS_IDLE	0
 #define SDS_BOX		1	//The box waits: it counts down, or names what isn't saved
@@ -37,7 +39,9 @@
 #define SDS_SAFE	3	//"It's now safe to turn off your computer"
 
 //The limits, in milliseconds
+#define SD_MS_CHECK	1500	//Unsaved text compared with its files, all windows together
 #define SD_MS_KEEP	1500	//Unsaved text kept aside
+#define SD_MS_LOST	5000	//The shutdown's own task is gone for so long: somebody else tidies up
 #define SD_MS_ASK	3000	//Windows close by themselves
 #define SD_MS_R3	1000	//Ring 3 programs after their stop flag
 #define SD_MS_LOCK	5000	//Writes that run finish, and all disks are locked, before what is left is ended
@@ -50,7 +54,7 @@
 #define SD_MS_ALL	40000	//Steps 3 and 4 together. Each wait ends then at the latest
 
 #define SDG_OPEN	0
-#define SDG_ALL		2	//Nobody begins a file, but the log and the shutdown itself
+#define SDG_ALL		2	//Nobody begins a file, but the log and the shutdown itself. Bit 1: see SdGateSet
 
 #define SDR_CANCEL	0	//A person cancelled it, or it waited with one that was cancelled
 #define SDR_GOING	1	//It runs, and the caller has to go on working for it (the window manager)
@@ -65,6 +69,7 @@ I64 sd_how=0,sd_secs=0,sd_left=0,sd_sel=0;
 Bool sd_person=FALSE,sd_ui=FALSE,sd_blocked=FALSE;
 U8 sd_who[64],sd_step[96],sd_skip[160],sd_done[256];	//sd_done: what the steps did, for one line in the log
 CTask *sd_task=NULL,*sd_asker=NULL;
+I64 sd_task_num=0,sd_lost_at=0,sd_lost_busy=0;	//See SdLostChk
 CTask *sd_watch=NULL;		//The task "Power": Ctrl-Alt-Del, the power button, the dark screen
 I64 sd_asker_num=0;
 CTask *sd_t[SD_T_MAX];		//The programs: every window, tab and ring 3 program
@@ -365,7 +370,10 @@ I64 SdBoxRun()
       sd_left=sd_secs*1000-(cnts.jiffies-t0);
       if (sd_left<=0) res=1;
     }
-    if (held && !SdHeld) held=FALSE;
+    if (held && !SdHeld) {	//Let go. What it sent while it was down, and waits in the queue, goes too
+      while (ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN));
+      held=FALSE;
+    }
     while (res<0 && ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN)) {
       if (a1==CH_ESC || a1==CH_SHIFT_ESC) res=0;
       else if (a1=='\n' || a1==13 || a1==CH_SPACE) {
@@ -499,31 +507,49 @@ Bool SdBdTry(CBlkDev *bd,I64 ms)
   return TRUE;
 }
 
-Bool SdTaskUnsaved(CTask *t)
-{//Does its editor hold text that isn't saved? Never waits: not for the text, which another task
-//may hold for as long as it likes, and not for a disk, which the very task that asked for the
-//shutdown may hold. The marks "changed since it was opened" stay set after saving, so the text
-//is compared with its file, but only if the text and the disk are both free at once. If not,
-//the marks alone say it: asked once too often is better than a wait without an end.
+CTask *sd_chk_t[SD_T_MAX];	//The windows whose text has marks of a change, for SdChkTask
+I64 sd_chk_num[SD_T_MAX],sd_chk_n=0,
+	sd_chk_gen=0;		//Goes up with every check, and when one is left behind: that one writes nothing more
+U8 sd_chk_res[SD_T_MAX],	//0: not compared. 1: not the text of its file, or nobody can tell. 2: the same
+	sd_chk_title[SD_T_MAX][40];
+Bool sd_chk_done=FALSE,
+	sd_chk_doc=FALSE;	//SdChkTask has a text's lock just now
+
+Bool SdMarks(CTask *t)
+{//Has its editor text with the marks "changed since it was opened"? Nothing is locked or read
   CDoc *doc;
-  CBlkDev *bd=NULL;
-  U8 *buf=NULL,*old=NULL;
-  I64 size=0,size2=0;
-  Bool res=TRUE,doc_mine=FALSE,bd_mine=FALSE;
   if (!TaskValidate(t)) return FALSE;
   doc=DocPut(t);
   if (!doc) return FALSE;
   if (doc->doc_signature!=DOC_SIGNATURE_VAL || doc->desc!='Edit') return FALSE;
   if (!doc->undo_cnt && !(doc->flags&DOCF_UNDO_DIRTY)) return FALSE;
   if (doc->filename.name[0]=='A' && doc->filename.name[2]==':') return FALSE;	//As DocUnsaved
+  return TRUE;
+}
+
+I64 SdCompare(CTask *t,I64 num)
+{//The marks stay set after saving, so the text is compared with its file. 2: the same. 1: not,
+//or it can't be told. Never waits for a lock: not for the text, which another task may hold as
+//long as it likes, and not for the disk. The read itself can take for ever on a disk that
+//doesn't answer: that is why this runs in a task of its own (SdChkTask), which can be left.
+  CDoc *doc;
+  CBlkDev *bd=NULL;
+  U8 *buf=NULL,*old=NULL;
+  I64 size=0,size2=0,res=1;
+  Bool doc_mine=FALSE,bd_mine=FALSE;
+  if (!TaskValidate(t)) return 1;
+  if (t->task_num!=num || !SdMarks(t)) return 1;
+  doc=DocPut(t);
   try {
     if (!LBts(&doc->locked_flags,DOClf_LOCKED)) {	//What DocLock does, without its wait
+      sd_chk_doc=TRUE;
       LBEqu(&doc->flags,DOCf_BREAK_UNLOCKED,BreakLock(Fs));
       doc->owning_task=Fs;
       doc_mine=TRUE;
       buf=DocSave(doc,&size);
       DocUnlock(doc);	//Not held while the disk is read
       doc_mine=FALSE;
+      sd_chk_doc=FALSE;
       if (doc->filename.name[1]==':') {
 	bd=Let2BlkDev(doc->filename.name[0]);
 	while (bd->lock_fwding) bd=bd->lock_fwding;
@@ -533,7 +559,7 @@ Bool SdTaskUnsaved(CTask *t)
 	}
 	if (bd) {
 	  if (old=FileRead(doc->filename.name,&size2)) {
-	    if (size==size2 && !MemCmp(buf,old,size)) res=FALSE;
+	    if (size==size2 && !MemCmp(buf,old,size)) res=2;
 	  }
 	}
       }
@@ -543,6 +569,7 @@ Bool SdTaskUnsaved(CTask *t)
   if (doc_mine)
     try DocUnlock(doc);
     catch Fs->catch_except=TRUE;
+  sd_chk_doc=FALSE;
   if (bd_mine)
     try BlkDevUnlock(bd);
     catch Fs->catch_except=TRUE;
@@ -551,22 +578,67 @@ Bool SdTaskUnsaved(CTask *t)
   return res;
 }
 
+U0 SdChkTask(I64 gen)
+{//Compares each marked text with its file, for SdUnsaved, which waits SD_MS_CHECK and no longer
+  I64 i,r;
+  for (i=0;i<sd_chk_n && gen==sd_chk_gen;i++) {
+    r=SdCompare(sd_chk_t[i],sd_chk_num[i]);
+    if (gen==sd_chk_gen) sd_chk_res[i]=r;
+  }
+  if (gen==sd_chk_gen) sd_chk_done=TRUE;
+}
+
 U0 SdUnsaved()
-{//Which windows have text that isn't saved: sd_bl, and the names of the first ones for the box
-  I64 i;
-  CTask *t;
-  U8 title[40];
+{//Which windows have text that isn't saved: sd_bl, and the names of the first ones for the box.
+//The marks say which may have. The comparison with the disk, which can only take windows off
+//the list, gets SD_MS_CHECK for all of them. After that the marks alone decide: asked once too
+//often is better than a box that never comes.
+  I64 i,end,gen,hn=0;
+  CTask *t,*h=NULL;
   sd_bl_n=sd_block_n=sd_block_more=0;
   SdCollect;
+  gen=++sd_chk_gen;
+  sd_chk_n=0;
+  sd_chk_done=sd_chk_doc=FALSE;
   for (i=0;i<sd_tn;i++)
     if (SdAlive(i)) {
       t=sd_t[i];
-      SdTitle(title,t);	//Now: the window can close while its text is looked at
-      if (SdTaskUnsaved(t)) {
-	if (SdAlive(i)) {
+      if (SdMarks(t)) {
+	sd_chk_t[sd_chk_n]=t;
+	sd_chk_num[sd_chk_n]=sd_tnum[i];
+	sd_chk_res[sd_chk_n]=0;
+	SdTitle(sd_chk_title[sd_chk_n++],t);	//Now: the window can close meanwhile
+      }
+    }
+  if (!sd_chk_n) return;
+  try {
+    h=Spawn(&SdChkTask,gen,"ShutDown text");
+    hn=h->task_num;
+  } catch {
+    Fs->catch_except=TRUE;
+    h=NULL;
+  }
+  if (h) {
+    end=cnts.jiffies+SD_MS_CHECK;
+    while (!sd_chk_done && cnts.jiffies<end) Sleep(10);
+    if (!sd_chk_done) {
+      sd_chk_gen++;	//It is left behind, and writes no result any more
+      //It may wait for a disk that doesn't answer, and has that disk's lock. Ended, it gives the
+      //lock back. Not while it has a text's lock: that is short, and it stops by itself after it
+      if (TaskValidate(h) && !sd_chk_doc) {
+	if (h->task_num==hn) Kill(h,FALSE);
+      }
+      LogPut(LP_START,LL_WARNING,"Shutdown: unsaved text couldn't be compared with the disk in time");
+    }
+  }
+  for (i=0;i<sd_chk_n;i++)
+    if (sd_chk_res[i]!=2) {
+      t=sd_chk_t[i];
+      if (TaskValidate(t)) {
+	if (t->task_num==sd_chk_num[i]) {
 	  sd_bl_t[sd_bl_n]=t;
-	  sd_bl_num[sd_bl_n++]=sd_tnum[i];
-	  if (sd_block_n<SD_BLOCK_MAX) MemCpy(sd_block[sd_block_n++],title,40);
+	  sd_bl_num[sd_bl_n++]=sd_chk_num[i];
+	  if (sd_block_n<SD_BLOCK_MAX) MemCpy(sd_block[sd_block_n++],sd_chk_title[i],40);
 	  else sd_block_more++;
 	}
       }
@@ -664,14 +736,18 @@ Bool SdGateHolds(CTask *me)
   return TRUE;
 }
 
-U0 SdGate()
-{//From the kernel's FileWrite, in the writer's task, before the write counts as begun. A task
-//that must not begin a file waits here. It can be ended here: it is in no file yet.
-  CTask *me=Fs;
-  while (sd_gate) {
-    if (!SdGateHolds(me)) return;
-    Sleep(50);
-  }
+Bool SdGate()
+{//From the kernel's FileWrite, in the writer's task, when the write has been counted. TRUE: shut
+//for this task. The kernel takes the write from the count again, waits and asks again. So
+//whoever shuts the gate and then finds the count at 0 has nobody inside, on any processor.
+  if (!sd_gate) return FALSE;
+  return SdGateHolds(Fs);
+}
+
+U0 SdGateSet(Bool shut)
+{//With a locked instruction, as the writer's count: so each side sees what the other wrote
+  if (shut) LBts(&sd_gate,1);
+  else LBtr(&sd_gate,1);
 }
 
 U0 SdWriters()
@@ -718,7 +794,7 @@ U0 SdKill(Bool blockers)
   U8 st[128],title[40];
   try {
     SdStep("waiting for writes to finish");
-    sd_gate=SDG_ALL;
+    SdGateSet(TRUE);
     if (writes) {
       end=SdUntil(SD_MS_LOCK);
       while (*writes>0 && cnts.jiffies<end) Sleep(10);
@@ -774,13 +850,13 @@ U0 SdKill(Bool blockers)
     SdSkip("ending the programs (a fault)");
   }
   SdUnlockAll;	//Also after a fault: the disks are needed again
-  if (blockers) sd_gate=SDG_OPEN;	//Who waits at the gate looks again
+  if (blockers) SdGateSet(FALSE);	//Who waits at the gate asks again
 }
 
 U0 SdKeep()
 {//Unsaved text of development windows goes aside, and comes back at the next start (Develop.HC).
 //Each window answers when it has done it. SD_MS_KEEP for all of them.
-  I64 i,n=0,left,bad=0,end;
+  I64 i,n=0,left,bad=0,end,r;
   CJob *job[WT_MAX];
   CTask *srv[WT_MAX];
   I64 num[WT_MAX];
@@ -805,9 +881,10 @@ U0 SdKeep()
 	} else if (srv[i]->task_num!=num[i]) {
 	  job[i]=NULL;
 	  bad++;
-	} else if (JobResScan(job[i]))
+	} else if (JobResScan(job[i],&r)) {
 	  job[i]=NULL;
-	else
+	  if (!r) bad++;	//It answered that the text couldn't be written
+	} else
 	  left++;
       }
     if (left) Sleep(20);
@@ -1011,7 +1088,7 @@ U0 SdEnd()
 U0 SdWrites()
 {//From here only the log and this task begin a file. The writes that run get their time.
   I64 end,*writes=SdKernel("fs_writes"),*cut=SdKernel("fs_cut");
-  sd_gate=SDG_ALL;
+  SdGateSet(TRUE);
   SdStep("waiting for writes to finish");
   if (writes) {
     end=SdUntil(SD_MS_LOCK);
@@ -1046,7 +1123,7 @@ U0 SdDown()
   try SdDatabases;
   catch Fs->catch_except=TRUE;
   try SdWrites;
-  catch {Fs->catch_except=TRUE; sd_gate=SDG_ALL; sd_unsafe=TRUE;}
+  catch {Fs->catch_except=TRUE; SdGateSet(TRUE); sd_unsafe=TRUE;}
   try SdDisks(FALSE);
   catch {Fs->catch_except=TRUE; SdSkip("writing out the disks (a fault)");}
   if (*sd_skip) LogPut(LP_START,LL_WARNING,"Shutdown steps: %s; %d ms; skipped: %s",sd_done,cnts.jiffies-t0,sd_skip);
@@ -1089,6 +1166,7 @@ U0 SdTask(I64)
   I64 go=1;
   Bool asked=FALSE,	//A person sees the box
 	sure=FALSE;	//They let it go on, or nobody is asked
+  sd_task_num=Fs->task_num;
   sd_task=Fs;
   try {
     LogPut(LP_START,LL_NOTE,"%s asked for by %s, wait %d s",SdWord,sd_who,sd_secs);
@@ -1131,49 +1209,117 @@ U0 SdTask(I64)
   SdDown;
 }
 
-I64 SdAsk(I64 how,I64 secs,U8 *who)
-{//ShutDown, with the reason why it came back: SDR_*
-  I64 i,n=sd_count;
-  CTask *task=NULL;
-  if (IsDbgMode || !(GetRFlags&RFLAGG_NORMAL)) return SDR_NOT;
-  if (Fs==sd_task) return SDR_GOING;
-  if (LBts(&sd_busy,0)) {	//One is asked for or runs: this one waits with it, and is cancelled with it
-    if (Fs==sys_winmgr_task || Fs==sd_old_task && sd_ui) return SDR_GOING;
-    while (Bt(&sd_busy,0) && n==sd_count) Sleep(50);
-    return SDR_CANCEL;
-  }
-  n=sd_count;
-  try {	//Until its own task has it, a fault here must not leave sd_busy set for ever
-    sd_how=how&SD_HOW;
-    if (sd_how!=SD_RESTART) sd_how=SD_OFF;
-    sd_person=ToBool(how&SDF_PERSON);
-    if (secs<0) secs=SdSet("shut_secs",5,0,30);
-    sd_secs=ClampI64(secs,0,30);
-    if (!who) who=Fs->task_name;
-    MemSet(sd_who,0,sizeof(sd_who));
-    i=MinI64(sizeof(sd_who)-1,StrLen(who));
-    MemCpy(sd_who,who,i);
-    while (--i>=0)
-      if (sd_who[i]<32 || sd_who[i]>126) sd_who[i]=' ';
-    sd_asker=Fs;
-    sd_asker_num=Fs->task_num;
+U0 SdLost()
+{//The shutdown's own task is gone: it never started, a fault ended it, or somebody did.
+  I64 *key=SdKernel("shut_key");
+  if (sd_state!=SDS_DOWN) {	//Before the point of no return: as after a Cancel
+    LogPut(LP_START,LL_ERROR,"The shutdown's task is gone. %s is dropped",SdWord);
+    SdGateSet(FALSE);
+    SdUiOff;
     sd_state=SDS_IDLE;
-    if (Gs->num) task=Spawn(&SdTask,NULL,"ShutDown",0);	//Beside the window manager
-    else task=Spawn(&SdTask,NULL,"ShutDown");
-  } catch {
-    Fs->catch_except=TRUE;
-    task=NULL;
-  }
-  if (!task) {	//No memory for a task, most likely
+    if (key) *key=0;
     sd_task=NULL;
     sd_count++;
     LBtr(&sd_busy,0);
-    LogPut(LP_START,LL_ERROR,"The shutdown couldn't be started");
-    return SDR_NOT;
+    return;
   }
-  if (Fs==sys_winmgr_task) return SDR_GOING;	//It draws the box: it can't wait for it
-  while (Bt(&sd_busy,0) && n==sd_count) Sleep(50);
-  return SDR_CANCEL;
+  //After it: programs are ended. This task does the rest, and doesn't come back
+  LogPut(LP_START,LL_ERROR,"The shutdown's task is gone. %s is finished without it",SdWord);
+  sd_task_num=Fs->task_num;
+  sd_task=Fs;
+  SdGateSet(TRUE);
+  sd_end_by=cnts.jiffies+SD_MS_DISKS;
+  *sd_done=0;
+  try SdDisks(FALSE);
+  catch Fs->catch_except=TRUE;
+  LogStop;
+  SdEnd;
+}
+
+U0 SdLostChk()
+{//Called five times a second by the task "Power", and by every task that waits for a shutdown
+  CTask *t=sd_task;
+  if (!Bt(&sd_busy,0)) {
+    sd_lost_at=0;
+    return;
+  }
+  if (TaskValidate(t)) {
+    if (t->task_num==sd_task_num) {
+      sd_lost_at=0;
+      return;
+    }
+  }
+  if (!sd_lost_at) {
+    sd_lost_at=cnts.jiffies;
+    return;
+  }
+  if (cnts.jiffies-sd_lost_at<SD_MS_LOST) return;
+  if (LBts(&sd_lost_busy,0)) return;	//One does it
+  sd_lost_at=0;
+  try SdLost;
+  catch Fs->catch_except=TRUE;
+  LBtr(&sd_lost_busy,0);
+}
+
+I64 SdAsk(I64 how,I64 secs,U8 *who)
+{//ShutDown, with the reason why it came back: SDR_*
+  I64 i,n;
+  CTask *task;
+  Bool mine;
+  if (IsDbgMode || !(GetRFlags&RFLAGG_NORMAL)) return SDR_NOT;
+  while (TRUE) {
+    if (Fs==sd_task) return SDR_GOING;
+    task=NULL;
+    mine=FALSE;
+    n=sd_count;
+    //sd_busy is taken inside the try: making the handler can fail too. And until the
+    //shutdown's own task has it, a fault here must not leave sd_busy set for ever
+    try {
+      if (!LBts(&sd_busy,0)) {
+	mine=TRUE;
+	n=sd_count;
+	sd_task=NULL;
+	sd_lost_at=0;
+	sd_how=how&SD_HOW;
+	if (sd_how!=SD_RESTART) sd_how=SD_OFF;
+	sd_person=ToBool(how&SDF_PERSON);
+	if (secs<0) secs=SdSet("shut_secs",5,0,30);
+	sd_secs=ClampI64(secs,0,30);
+	if (!who) who=Fs->task_name;
+	MemSet(sd_who,0,sizeof(sd_who));
+	i=MinI64(sizeof(sd_who)-1,StrLen(who));
+	MemCpy(sd_who,who,i);
+	while (--i>=0)
+	  if (sd_who[i]<32 || sd_who[i]>126) sd_who[i]=' ';
+	sd_asker=Fs;
+	sd_asker_num=Fs->task_num;
+	sd_state=SDS_IDLE;
+	if (Gs->num) task=Spawn(&SdTask,NULL,"ShutDown",0);	//Beside the window manager
+	else task=Spawn(&SdTask,NULL,"ShutDown");
+      }
+    } catch {
+      Fs->catch_except=TRUE;
+      task=NULL;
+    }
+    if (mine) {
+      if (!task) {	//No memory for a task, most likely
+	sd_task=NULL;
+	sd_count++;
+	LBtr(&sd_busy,0);
+	LogPut(LP_START,LL_ERROR,"The shutdown couldn't be started");
+	return SDR_NOT;
+      }
+      if (Fs==sys_winmgr_task) return SDR_GOING;	//It draws the box: it can't wait for it
+    } else {	//One is asked for or runs: this one waits with it, and is cancelled with it
+      if (Fs==sys_winmgr_task || Fs==sd_old_task && sd_ui) return SDR_GOING;
+    }
+    while (Bt(&sd_busy,0) && n==sd_count) {
+      Sleep(50);
+      SdLostChk;
+    }
+    if (mine || !(how&SDF_MUST)) return SDR_CANCEL;
+    Sleep(200);	//The system needs this one: it asks for itself now
+  }
 }
 
 public Bool ShutDown(I64 how=SD_OFF,I64 secs=-1,U8 *who=NULL)
@@ -1247,7 +1393,7 @@ U0 SdButton()
 U0 SdWatchTask(I64)
 {//Five times a second: was Ctrl-Alt-Del pressed, or the power button? And how long has nobody
 //touched anything?
-  I64 *key=SdKernel("shut_key"),min,i;
+  I64 *key=SdKernel("shut_key"),min,i,have=0;
   Bool btn=FALSE,tried=FALSE,moved;
   for (i=0;i<100 && !desktop_drawn;i++) Sleep(200);	//The settings are loaded by then
   Sleep(1000);
@@ -1257,13 +1403,20 @@ U0 SdWatchTask(I64)
     try {
       //The power button. Safe mode leaves ACPI alone until something is switched off, and so
       //does the setting "do nothing": the way to keep CalicOS from the power hardware
+      //And nothing before the settings are loaded (never, in the text-only start): until
+      //then nobody knows whether "do nothing" is set. They are there a moment after SetNum is
       if (!tried && sys_boot_blk!=3) {
-	if (SdSet("power_button",0,0,3)!=3) {
-	  tried=TRUE;
-	  btn=PowerButtonOn;
-	  LogPut(LP_START,LL_DETAIL,"Power: %s, button watched: %d",acpi.how,btn);
+	if (SdFun("SetNum")) {
+	  if (++have>=3) {
+	    if (SdSet("power_button",0,0,3)!=3) {
+	      tried=TRUE;
+	      btn=PowerButtonOn;
+	      LogPut(LP_START,LL_DETAIL,"Power: %s, button watched: %d",acpi.how,btn);
+	    }
+	  }
 	}
       }
+      SdLostChk;
       if (key) {
 	if (Bt(key,0) && !Bt(&sd_busy,0)) {
 	  ShutDown(SD_RESTART,-1,"Ctrl-Alt-Del");
@@ -1293,7 +1446,7 @@ U0 SdWatchTask(I64)
 U0 SdInit()
 {//Reboot comes through here from now on, if this kernel knows how (a build's first stage runs
 //on an older one)
-  U8 **fp=SdKernel("shut_fp"),**gate=SdKernel("fs_gate");
+  U8 **fp=SdKernel("shut_fp"),**gate=SdKernel("fs_shut");
   if (fp && SdKernel("RebootNow")) {
     sd_logp=SdKernel("log_task");
     if (SdKernel("fs_cut")) sd_fs_task=TRUE;

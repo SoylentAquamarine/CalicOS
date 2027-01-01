@@ -452,11 +452,12 @@ U0 TaskDel(CTask *task)
 //  until the write is through: FS_WR_JIFFIES at most.
 //- After that time it is ended all the same. TaskEnd takes its writes from the count, adds one
 //  to fs_cut and writes a warning with the task's name in the log.
-//- fs_gate, if set, is called before a write counts as begun. The shutdown keeps programs there
-//  that it is about to end (Adam/ShutDown.HC).
+//- fs_shut, if set, is asked when a write has been counted (not a write inside another one of
+//  the same task). TRUE: no new file may be begun now. The write leaves the count, waits and
+//  asks again. So the shutdown lets nobody begin a file (Adam/ShutDown.HC).
 //The three names are in no header: Adam looks them up, because a build's first stage runs Adam on
 //an older kernel.
-U0 (*fs_gate)()=NULL;
+Bool (*fs_shut)()=NULL;
 I64 fs_writes=0,fs_cut=0;
 
 I64 TaskEnd()

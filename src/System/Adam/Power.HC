@@ -50,9 +50,10 @@ Bool PwSum(U8 *p,I64 len)
 }
 
 Bool PwMapped(I64 a,I64 len)
-{
-  if (a<0x400 || len<0) return FALSE;
-  return a+len<=mem_mapped_space(I64);
+{//No sum that can go round: an address from a table can be any 64-bit number
+  I64 top=mem_mapped_space(I64);
+  if (a<0x400 || len<0 || a>=top) return FALSE;
+  return len<=top-a;
 }
 
 Bool PwFadtOk(U8 *p)
@@ -177,6 +178,7 @@ Bool PwS5(U8 *d)
   U8 *p,*end;
   if (!PwMapped(d,36)) return FALSE;
   if (d[0]!='D' || d[1]!='S' || d[2]!='D' || d[3]!='T') return FALSE;
+  //Its check sum isn't tested: real firmware often has a wrong one there, and power off would be lost
   len=PwU32(d,4);
   if (len<40 || len>0x400000 || !PwMapped(d,len)) return FALSE;
   for (i=37;i+7<=len;i++) {
@@ -213,7 +215,8 @@ Bool PwS5(U8 *d)
 
 I64 PwPort(I64 v,I64 len=1)
 {//A port number that can be one, with len bytes from it, or 0
-  if (v<=0 || v+len>0x10000) return 0;
+  if (v<=0 || v>0xFFFF || len<1 || len>0x100) return 0;
+  if (v+len>0x10000) return 0;
   return v;
 }
 
@@ -253,6 +256,7 @@ public Bool PowerLook()
       acpi.pm1b_evt=PwPort(PwGas(f,160,PwU32(f,60)),acpi.evt_len);
       acpi.pm1a_cnt=PwPort(PwGas(f,172,PwU32(f,64)),2);
       acpi.pm1b_cnt=PwPort(PwGas(f,184,PwU32(f,68)),2);
+      if (f[89]<2) acpi.pm1a_cnt=acpi.pm1b_cnt=0;	//The table says the control registers are shorter than the two bytes written
       acpi.flags=PwU32(f,112);
       if (acpi.flags&1<<20)
 	StrCpy(acpi.how,"ACPI without the PM1 registers (hardware-reduced)");

@@ -24,6 +24,12 @@ kill:     a task ended in the middle of a file on an ordinary day: the kernel's 
 held:     unsaved text, and the program that asks for the restart holds the disk.
 tabs:     unsaved text in a tab that doesn't show.
 acpi:     the numbers for "off" are read from right and wrong ACPI tables made for the test.
+stuck:    unsaved text on a disk whose reads never come back: the box comes all the same.
+keep:     the unsaved text of a development window can't be kept aside: the log and the box say so.
+must:     a restart that the system needs isn't lost when a person cancels another request.
+enter:    a repeat of the Enter that was held when the box opened is no answer.
+gate:     the gate for new files: who begins one waits and isn't counted, a write inside a write goes on.
+lost:     the shutdown's own task is ended: the box goes, and a new shutdown can be asked for.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
 settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
 blank:    the screen goes dark after a minute without input and comes back with a key.
@@ -1072,6 +1078,270 @@ def control(image):
     return bad
 
 
+STUCK = r"""
+U0 Stuck(I64)
+{//Disk C's drive is taken and never given back: reading a file there doesn't come back
+  CDrv *dv=Let2Drv('C');
+  while (!desktop_drawn) Sleep(100);
+  Sleep(30000);
+  while (LBts(&dv->locked_flags,DVlf_LOCKED)) Yield;
+  dv->owning_task=Fs;
+  while (TRUE) Sleep(1000);
+}
+Spawn(&Stuck,NULL,"Stuck");
+"""
+
+
+def stuck(image):
+    """Unsaved text, and its disk is free but reads from it never come back. The box must come all the same.
+    The power button asks, because the Start menu may need the disk."""
+    vm, bad = VM(image, "stuck", UP + STUCK), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.press("ctrl-alt-t")
+        vm.wait(4)
+        vm.type('Ed("Note.TXT");\n')
+        vm.wait(3)
+        vm.type("unsaved words")
+        vm.wait(16)                  # The drive is taken 30 s after the desktop
+        save_png(vm.picture("editor"))
+        vm.say("system_powerdown")
+        t = time.time()
+        if not vm.wait(15, lambda: .25 < dark(vm.picture("box")) < .7):
+            save_png(vm.picture("box"))
+            return bad + ["no box within 15 s of the power button: the check of the unsaved text waits for the disk"]
+        print(f"    the box came {time.time()-t:.1f} s after the power button")
+        save_png(vm.picture("box"))
+        vm.wait(7)
+        if not vm.alive() or not .25 < dark(vm.picture("box-later")) < .7:
+            bad.append("the box didn't wait for an answer about the unsaved text")
+        vm.press("ret")              # Enter is Cancel here
+        vm.wait(3)
+        if not vm.alive() or dark(vm.picture("after")) > .25:
+            bad.append("Cancel didn't take the box away")
+        vm.say("system_powerdown")   # And once more: nothing of the first check is in the way
+        if not vm.wait(15, lambda: .25 < dark(vm.picture("box2")) < .7):
+            bad.append("no box the second time")
+    finally:
+        vm.done()
+    return bad
+
+
+def keep(image):
+    """A development window with unsaved text, and the place where it is kept aside can't be written (a file
+    has the folder's name). 'Shut down anyway' must say that the text wasn't kept."""
+    files = [("etc/Develop.TXT", b"C:/Home/TabA.HC\n*no file list\n"), ("Home/TabA.HC", b"//A\n"),
+             ("etc/Develop", b"in the way\n")]
+    vm, bad = VM(image, "keep", files=files), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.press("ctrl-alt-t")
+        vm.wait(4)
+        vm.type("Develop;\n")
+        vm.wait(8)
+        vm.type("unsaved")
+        vm.wait(1)
+        save_png(vm.picture("typed"))
+        menu(vm)
+        vm.wait(2)
+        if not .25 < dark(vm.picture("box")) < .7:
+            bad.append("no box about the unsaved text")
+        vm.press("tab", "ret")       # "Shut down anyway"
+        if vm.off_within(45) is None:
+            bad.append("'Shut down anyway' didn't switch off within 45 s")
+        vm.stop()
+        if vm.read("etc/Develop") != b"in the way\n":
+            bad.append("the text could be kept after all: no test")
+        show_steps(lines(vm, r"Shutdown: skipped: keeping the unsaved text of 1 development windows", r"Clean stop", bad=bad))
+    finally:
+        vm.done()
+    return bad
+
+
+MUST = r"""
+U0 Must(I64)
+{//What the updater does when a new system failed its trial, while a person looks at another box
+  while (!sd_busy) Sleep(100);
+  Sleep(1500);
+  FileWrite("::/Home/OTHER.TXT","x",1);
+  ShutDown(SD_RESTART|0x200,0,"a test (a restart the system needs)");
+}
+Spawn(&Must,NULL,"Must");
+"""
+
+
+def must(image):
+    """The box of a person's power off is open, a restart that the system needs comes, and the person cancels:
+    the needed restart must still happen."""
+    vm, bad = VM(image, "must", UP + MUST, files=[("etc/Settings.TXT", b"shut_secs=25\n")]), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        menu(vm)
+        vm.wait(5)
+        if not vm.text("Home/OTHER.TXT") or not .25 < dark(vm.picture("box")) < .7:
+            return bad + ["the box isn't open, or the other request didn't come: no test"]
+        vm.press("esc")
+        t = time.time()
+        if not vm.wait_log(r" 2 \S+ \d+ note start \S+ Start 2:", 75):
+            return bad + ["no restart within 75 s of the Cancel: the restart that the system needs was lost"]
+        print(f"    start 2 is in the log {time.time()-t:.0f} s after the Cancel")
+        lines(vm, r" 1 \S+ \d+ note start ShutDown Power off cancelled at the desktop",
+              r" 1 \S+ \d+ note start ShutDown Restart asked for by a test \(a restart the system needs\), wait 0 s",
+              r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad)
+    finally:
+        vm.done()
+    return bad
+
+
+ENTER = r"""
+U0 EnterAsk(I64)
+{
+  ShutDown(SD_RESTART,25,"a test (Enter held down)");
+}
+U0 EnterKeys(I64)
+{//Enter is down when the box opens. Then it repeats once and is let go, so close together that
+//the box's task sees both at its next look. The bytes go where a USB keyboard puts them
+  while (!desktop_drawn) Sleep(100);
+  Sleep(9000);
+  FifoU8Ins(kbd.fifo2,0x1C);
+  Sleep(300);
+  Spawn(&EnterAsk,NULL,"EnterAsk");
+  Sleep(1500);
+  FifoU8Ins(kbd.fifo2,0x1C);
+  FifoU8Ins(kbd.fifo2,0x9C);
+  Sleep(500);
+  FileWrite("::/Home/KEYS.TXT","x",1);
+}
+Spawn(&EnterKeys,NULL,"EnterKeys");
+"""
+
+
+def enter(image):
+    """A repeat of the Enter that was held when the box opened is no answer, also when Enter was let go before
+    the box's task looked."""
+    vm, bad = VM(image, "enter", UP + ENTER), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        if not vm.wait(20, lambda: vm.text("Home/KEYS.TXT")):
+            return bad + ["the keys weren't sent: no test"]
+        vm.wait(5)
+        share = dark(vm.picture("box"))
+        text = vm.log()
+        if "Shutdown begins" in text or re.search(r"Start 2:", text) or not .25 < share < .7:
+            bad.append(f"the repeat of the held Enter was taken as 'now' ({share:.0%} black)")
+            return bad
+        vm.press("esc")
+        if not vm.wait_log(r"Restart cancelled at the desktop", 45):
+            bad.append("Esc didn't cancel afterwards")
+    finally:
+        vm.done()
+    return bad
+
+
+GATE = r"""
+U0 GateWriter(I64)
+{
+  FileWrite("::/Home/G1.TXT","x",1);
+}
+U0 GateTest()
+{//The gate as the shutdown shuts it. A task that begins a file waits and isn't counted. A write
+//inside another write of the same task goes through.
+  CHashExport *e=HashFind("fs_writes",adam_task->hash_table,HTT_EXPORT_SYS_SYM);
+  I64 *w=e->val,held,count=99,nested,after,left=99,i;
+  U8 *st;
+  SdGateSet(TRUE);
+  Spawn(&GateWriter,NULL,"GateWriter");
+  Sleep(1500);
+  held=!FileFind("::/Home/G1.TXT");
+  for (i=0;i<10;i++) {	//The lowest of ten looks: the log may write a file of its own just now
+    count=MinI64(count,*w);
+    Sleep(20);
+  }
+  Fs->fs_wr=1;	//As if this task were inside a write
+  FileWrite("::/Home/G2.TXT","x",1);
+  Fs->fs_wr=0;
+  nested=FileFind("::/Home/G2.TXT");
+  SdGateSet(FALSE);
+  Sleep(1000);
+  after=FileFind("::/Home/G1.TXT");
+  for (i=0;i<10;i++) {
+    left=MinI64(left,*w);
+    Sleep(20);
+  }
+  st=MStrPrint("held %d count %d nested %d after %d left %d\n",held,count,nested,after,left);
+  FileWrite("::/Home/GATE.TXT",st,StrLen(st));
+}
+GateTest;
+"""
+
+
+def gate(image):
+    """The gate for new files, as the shutdown uses it, tried by hand."""
+    vm, bad = VM(image, "gate", UP + GATE), []
+    want = "held 1 count 0 nested 1 after 1 left 0"
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        vm.wait(4)
+        said = vm.text("Home/GATE.TXT").strip()
+        print("    " + (said or "nothing written"))
+        if said != want:
+            bad.append("expected: " + want)
+    finally:
+        vm.done()
+    return bad
+
+
+LOST = r"""
+U0 Lost(I64)
+{//Somebody ends the shutdown's own task while its box is open
+  while (!sd_busy) Sleep(100);
+  Sleep(2500);
+  Kill(sd_task,FALSE);
+  FileWrite("::/Home/OTHER.TXT","x",1);
+}
+Spawn(&Lost,NULL,"Lost");
+"""
+
+
+def lost(image):
+    """The shutdown's task is ended while the box is open: after some seconds the box is gone, and a new
+    shutdown can be asked for."""
+    vm, bad = VM(image, "lost", UP + LOST, files=[("etc/Settings.TXT", b"shut_secs=25\n")]), []
+    vm.start()
+    try:
+        if not vm.up():
+            return ["the desktop didn't come"]
+        menu(vm)
+        vm.wait(4)
+        if not vm.text("Home/OTHER.TXT"):
+            return bad + ["the task wasn't ended: no test"]
+        vm.wait(9)
+        share = dark(vm.picture("after"))
+        print(f"    13 s after Yes: {share:.0%} black")
+        if share > .25 or not vm.alive():
+            return bad + ["the box of the ended task is still there"]
+        menu(vm, 1)
+        vm.wait(2)
+        if not .25 < dark(vm.picture("box2")) < .7:
+            bad.append("no new shutdown can be asked for")
+        vm.press("esc")
+        vm.wait_log(r"Restart cancelled at the desktop", 45)
+        lines(vm, r"error start .*The shutdown's task is gone\. Power off is dropped", r"Restart cancelled at the desktop", bad=bad)
+    finally:
+        vm.done()
+    return bad
+
+
 ACPI = r"""
 U8 ac_out[512];
 U0 AcOne(U8 *name,U8 *body,I64 n,I64 pad)
@@ -1107,6 +1377,7 @@ AcOne("one",ac_one,10,16);
 AcOne("text",ac_text,13,16);
 AcOne("loose",ac_loose,11,16);
 AcOne("big",ac_big,11,16);
+CatPrint(ac_out,"far=%d",PwMapped(0x7FFFFFFFFFFFF000,0x2000));
 FileWrite("::/Home/ACPI.TXT",ac_out,StrLen(ac_out));
 """
 
@@ -1115,7 +1386,7 @@ def acpi(image):
     """The two numbers for "off" are read from tables made for the test: three that are right, also one that
     ends with the table, and five that must be refused. Nothing is written to a power register."""
     vm, bad = VM(image, "acpi", UP + ACPI), []
-    want = "short=1,1,5 words=1,5,7 root=1,1,5 cut=0,-1,-1 one=0,-1,-1 text=0,-1,-1 loose=0,-1,-1 big=0,-1,-1"
+    want = "short=1,1,5 words=1,5,7 root=1,1,5 cut=0,-1,-1 one=0,-1,-1 text=0,-1,-1 loose=0,-1,-1 big=0,-1,-1 far=0"
     vm.start()
     try:
         if not vm.up():
@@ -1132,7 +1403,8 @@ def acpi(image):
 
 PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "editor": editor, "ring3": ring3, "ssh": ssh,
          "program": program, "updater": updater, "keys": keys,
-         "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
+         "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():

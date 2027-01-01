@@ -373,7 +373,7 @@ U0 DwTrialTask(I64)
     if (!FileWrite(path,st,StrLen(st)))
       PopUpOk("Could not save the screen size.");
   } else
-    ShutDown(SD_RESTART,0,"Display settings (back to the old size)");
+    ShutDown(SD_RESTART|SDF_MUST,0,"Display settings (back to the old size)");
 }
 
 U0 DispTrialCheck()
