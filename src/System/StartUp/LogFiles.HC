@@ -46,7 +46,8 @@ Bool lw_bad=FALSE,	//The last write failed
      lw_full=FALSE,	//The disk is nearly full: only errors and warnings
      lw_off=FALSE,	//Nothing can be written here, a CD for example. Looked at again each minute
      lw_ready=FALSE,	//LwStartRead went through
-     lw_stopped=FALSE;	//Start.TXT doesn't say "running": after a stop, or it couldn't be written
+     lw_stopped=FALSE;	//Start.TXT says "stopped" or "incomplete". The computer may stay on like that for hours
+F64 lw_mark_at=0;	//Not 0: "running" has to be written in Start.TXT, but not before
 U8 *lw_was=NULL;	//How the start before this one ended
 
 I64 LwFmt(U8 *dst,I64 size,U8 *fmt,...)
@@ -402,7 +403,8 @@ I64 LwLastStart()
 }
 
 Bool LwState(U8 *word)
-{//Start.TXT: "41 running", and after a clean stop "41 stopped". Never throws
+{//Start.TXT: "41 running", and after a clean stop "41 stopped". "41 incomplete": it stopped, but
+//something didn't get to the disk. Never throws
   U8 st[64];
   Bool ok=FALSE;
   LwFmt(st,64,"%d %s\n",lw_start,word);
@@ -411,6 +413,12 @@ Bool LwState(U8 *word)
   catch
     Fs->catch_except=TRUE;
   return ok;
+}
+
+U0 LwMark()
+{
+  lw_mark_at=tS+60;
+  if (LwState("running")) lw_mark_at=0;
 }
 
 U0 LwStartRead()
@@ -427,31 +435,39 @@ U0 LwStartRead()
   if (FileFind(LOG_DIR "/Start.TXT") && (st=FileRead(LOG_DIR "/Start.TXT"))) {
     lw_start=Str2I64(st,10,&s);
     if (StrFind("stopped",s)) lw_was="stopped";
+    else if (StrFind("incomplete",s)) lw_was="incomplete";
     else lw_was="running";
     Free(st);
   }
   lw_start=ClampI64(MaxI64(lw_start,LwLastStart),0,1000000000)+1;
   log_start=lw_start;	//For a crash record
-  lw_stopped=TRUE;
   lw_ready=TRUE;
-  if (LwState("running")) lw_stopped=FALSE;
+  LwMark;
 }
 
 U0 LwStartSay()
-{
+{//As long as the start has no number the line stays in memory. It comes again with the number
   I64 (*flags)();
   I64 f=0;
-  U8 *how="normal",*sys="A";
+  U8 *how="normal",*sys="A",num[32];
   flags=LwExport("SlotFlags");
   if (flags) f=(*flags)();
   if (f&8) sys="B";
   if (sys_boot_blk==2) how="command line";
   else if (sys_boot_blk==3) how="safe mode";
   else if (f&16) how="trying a new system";
-  LwSay(LP_START,LL_NOTE,"Start %d: CalicOS %s%s, system %s, %s, %d processors",lw_start,
+  if (lw_ready) {
+    StrPrint(num,"%d",lw_start);
+    log_writer=NULL;	//For the files. See LwSay
+  } else
+    StrCpy(num,"without a number");
+  LogPut(LP_START,LL_NOTE,"Start %s: CalicOS %s%s, system %s, %s, %d processors",num,
 	LwExport("calicos_ver"),LwExport("calicos_build"),sys,how,mp_cnt);
+  log_writer=Fs;
   if (lw_was && !StrCmp(lw_was,"running"))
     LwSay(LP_START,LL_WARNING,"The start before this one ended without a clean stop: a crash, a power cut or the power button");
+  if (lw_was && !StrCmp(lw_was,"incomplete"))
+    LwSay(LP_START,LL_WARNING,"The start before this one was stopped, but not all of its log got to the disk");
 }
 
 U0 LwReadMe()
@@ -656,7 +672,8 @@ U0 LwClockLook()
 }
 
 U0 LwStop()
-{//The computer stops. Everything out that is there now, and a line that it was no crash
+{//The computer stops. Everything out that is there now, and a line that it was no crash. Start.TXT says
+//"stopped" only when all the rest is on the disk
   Bool ok=FALSE;
   I64 i,last;
   if (cnts.jiffies>=log_stop_end) {//Too late: whoever asked didn't wait, and may have closed the disks
@@ -673,15 +690,21 @@ U0 LwStop()
       Sleep(5);
       ok=LwWrite;
     }
-    if (lw_pos->num<last || lw_crash_num!=log_crash_num) ok=FALSE;
-    if (!LwState("stopped") || !LwSync) ok=FALSE;
   } catch {
     Fs->catch_except=TRUE;
     ok=FALSE;
   }
-  lw_stopped=TRUE;
+  if (lw_pos->num<last || lw_crash_num!=log_crash_num) ok=FALSE;
   for (i=0;i<LW_FILES;i++)
     if (lw_file[i].len) ok=FALSE;
+  if (ok && cnts.jiffies<log_stop_end && !LwSync) ok=FALSE;
+  if (cnts.jiffies<log_stop_end) {
+    lw_stopped=TRUE;
+    lw_mark_at=tS+15;	//See LwTick
+    if (!ok) LwState("incomplete");
+    else if (!LwState("stopped") || !LwSync) ok=FALSE;
+  } else
+    ok=FALSE;
   if (ok) log_stop=0;
   else log_stop=-1;	//Not everything is on the disk: a crash record stays
 }
@@ -703,13 +726,14 @@ U0 LwHour()
 U0 LwTick()
 {
   Bool urgent=FALSE,due=FALSE;
-  I64 i;
+  I64 i,writes;
   if (log_stop>0) LwStop;
   else {
     if (tS>lw_minute) {
       lw_minute=tS+60;
       lw_urgents=0;
     }
+    if (lw_mark_at && !lw_stopped && tS>lw_mark_at) LwMark;
     if (lw_bad) due=tS>lw_retry;
     else {
       if (log_urgent!=lw_seen_urgent && lw_urgents<LW_URGENT) urgent=TRUE;
@@ -721,8 +745,12 @@ U0 LwTick()
       if (urgent) lw_urgents++;
       lw_seen_urgent=log_urgent;
       LwClockLook;
-      if (lw_stopped && LwState("running")) lw_stopped=FALSE;	//It was going to stop, and still runs
+      writes=lw_writes;
       if (LwWrite && urgent) LwSync;
+      if (lw_stopped && lw_writes!=writes && tS>lw_mark_at) {//It was going to stop, and still runs
+	lw_stopped=FALSE;
+	LwMark;
+      }
       lw_next=tS+lw_every;
       if (lw_pos->busy) lw_next=tS+1;	//Another processor had the lock: that wasn't all
       else if (!lw_every) {
