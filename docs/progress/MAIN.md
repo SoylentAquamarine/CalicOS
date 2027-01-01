@@ -25,6 +25,21 @@
 
 ## Log
 
+**1 Jan, 02:43. The compiler repair (known problem 95) passes its tests on branch `claude/assign`; not merged yet.**
+- *Three faults, not one:* wrong width, whole numbers mixed with F64, and a result marked as unused (`a=(*p|=1)`)
+- *Tests:* 5719 checks; 1854 fail with the compiler before, none after. Built with itself three times, the second and third are the same
+- *In the system:* 31 differences in the machine code of 496 files. Some are addresses the comparison doesn't recognize; the others (among them DocRecalc, PartPlan, CPURep, the SSH terminal, R3May) are still to be looked at one by one
+- *Still to do before the merge:* that look, a full build, smoke and the usual tests
+- *Second reviews, all back to their jobs:* USB removal (9 to repair before the merge), logging (8), disk flushes (6), SSH client, shutdown. Ring 3's second review is in `~/upd/codex/r3rev2.md`, not read yet
+
+**1 Jan, 02:15. Second reviews: nothing merges on its first "done". The compiler fault is proven and wider than reported.**
+- *Compiler (known problem 95):* beside the wrong value it can overwrite the bytes behind a small variable, shown in QEMU. A repair is written and compiles; tests next
+- *Graceful shutdown:* works in its tests, but Codex found 24 faults by reading. The serious ones: it can hang before the countdown, end a program in the middle of a file, lose unsaved text in a tab that isn't in front, and reset at once when Ctrl-Alt-Del is held. All back to the job; not merged
+- *SSH client:* of the 13 earlier findings 8 are repaired, 5 only partly; 9 smaller faults. Back to the job
+- *Disk flushes:* 13 findings. The batching of the log files often doesn't batch: two flushes for each small log are left, which is known problem 93 itself. Seven go before the merge, four into a second round
+- *Sign-up sheet:* older copies in the worktrees passed jobs that had waited longer; all jobs use `~/bin/vmslot` now
+- *My slips:* a test script started the wrong way, and then refused by an old limit of two machines in `tools/tests/sqlite/vm.sh`. Half an hour lost
+
 **1 Jan, 01:44. The sign-up tool is repaired after a review; a compiler fault from the program session (known problem 95).**
 - *`tools/vmslot.sh`:* Codex reviewed it because my first version had deadlocked the builds. 14 findings, all true, all repaired. The ones that mattered: a lock that couldn't be had still let the command start; ending the tool left its command running with the place given away; a ticket of a dead job with a reused process number could block every build; `places 0` stopped all runs; the whole-computer sign-up could pass waiting builds and started although a machine was still running
 - *Its test:* `tools/tests/test_vmslot.py`, 12 checks on a sheet of its own, no machine started. Old copies in the jobs' worktrees and the new one were tried on one sheet: never too many runs, never two builds
