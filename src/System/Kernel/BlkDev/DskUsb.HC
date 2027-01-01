@@ -58,6 +58,7 @@ class CUsbDev
   I64 ms_len;	//Room for its messages, xHCI. 0: 8 bytes
   Bool dead;	//A disk that stopped answering, see UsbXfer
   Bool no_sync,sync_ok;	//A disk that doesn't know the flush command, or has done it before: see UsbFlush
+  F64 sync_max;	//The longest flush that the log has
   Bool no_csw;	//The last command got no valid answer, and the disk was reset: see UsbScsi
   Bool gone;	//Unplugged: the entry is free for the next device, see UsbHotPlug
   I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
@@ -857,6 +858,7 @@ Bool UsbCfgEps(CUsbDev *d,U8 *c,I64 len)
 	12<<10|d->slot<<24)==1;
 }
 
+Bool usb_patient=FALSE;	//UsbScsi asks again after a timeout: it isn't worth a line in the log
 Bool XUsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
 {
   CXhci *h=d->hc;
@@ -870,7 +872,7 @@ Bool XUsbBulk(CUsbDev *d,Bool in,U8 *buf,I64 len)
   RingPut(r,buf(I64)&0xFFFFFFFF,buf(I64)>>32,len,1<<10|1<<5);
   XWr(h->db,d->slot*4,dci);
   if (!EvtWait(h,32,d->slot,dci,3.0,a,a,d->port)) {
-    UsbLog("USB bulk timeout\n");
+    if (!usb_patient) UsbLog("USB bulk timeout\n");
     XEpSkip(d,dci,r);
     d->timeouts++;
     return FALSE;
@@ -955,6 +957,7 @@ Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in,F64 secs=0)
   U8 *c=d->ctl,*w=d->ctl+64;
   U32 *cw=c,*ww=w;
   F64 t,end=tS+secs;
+  Bool ok;
   MemSet(c,0,128);
   cw[0]=0x43425355;
   cw[1]=++d->tag;
@@ -977,7 +980,10 @@ Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in,F64 secs=0)
   }
 us_status:
   t=tS;
-  if (!UsbBulk(d,TRUE,w,13)) {
+  usb_patient=t+3<end;
+  ok=UsbBulk(d,TRUE,w,13);
+  usb_patient=FALSE;
+  if (!ok) {
     if (d->timeouts && tS<end && tS>t+1) goto us_status;	//Still at work. (Pulled out: that fails at once)
     if (d->timeouts || !UsbBulk(d,TRUE,w,13)) goto us_reset;
   } else if (usb_left==13) {//Some disks send an empty packet first
@@ -1088,7 +1094,11 @@ Bool UsbFlush(CUsbDev *d)
     cdb[0]=0x35; //SYNCHRONIZE CACHE(10)
     t=tS;
     if (UsbScsi(d,cdb,10,0,FALSE,30)) {
-      if (tS>t+3) UsbLog("USB disk: it needed %d seconds for a flush\n",ToI64(tS-t));
+      t=tS-t;
+      if (t>3 && t>d->sync_max*2) {//Few lines: each new one has BootLog.HC write its file again, which needs flushes
+	d->sync_max=t;
+	UsbLog("USB disk: it needed %d seconds for a flush\n",ToI64(t));
+      }
       d->sync_ok=TRUE;
       return TRUE;
     }
