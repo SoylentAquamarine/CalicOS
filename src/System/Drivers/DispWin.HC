@@ -250,7 +250,7 @@ Bool DwApply()
   }
   if (PopUpNoYes("Restart now to try the new screen size?\n\n"
 	"If the screen stays dark, wait: it goes back\nto the old size by itself.\n")) {
-    Reboot;
+    ShutDown(SD_RESTART|SDF_PERSON,0,"Display settings");
     return TRUE;
   }
   StrCpy(dw_msg,"Saved: the new size is tried at the next start.");
@@ -373,7 +373,7 @@ U0 DwTrialTask(I64)
     if (!FileWrite(path,st,StrLen(st)))
       PopUpOk("Could not save the screen size.");
   } else
-    Reboot;
+    ShutDown(SD_RESTART,0,"Display settings (back to the old size)");
 }
 
 U0 DispTrialCheck()

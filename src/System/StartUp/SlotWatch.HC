@@ -69,7 +69,7 @@ U0 SlotWatchTask(I64)
   LogPut(LP_TRIAL,LL_WARNING,"Back to the old system: %s",why);
   (*verdict)(FALSE);
   Sleep(2000);
-  Reboot;
+  ShutDown(SD_RESTART,0,"the updater (the new system failed its trial)");
 }
 
 U0 SlotWatch()

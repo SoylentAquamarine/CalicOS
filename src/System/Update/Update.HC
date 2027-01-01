@@ -851,7 +851,7 @@ U0 UpdRunWin()
   if (UpdInstall) {
     "\nThe new version is tried at the next start. If it doesn't work, this one comes back.\n"
 	  "Restart now";
-    if (YorN) Reboot;
+    if (YorN) ShutDown(SD_RESTART|SDF_PERSON,0,"the updater");
   } else
     View;
 }
@@ -886,7 +886,7 @@ U0 UpdOpenWin(I64)
 	break;
       case 2:
 	if (PopUpCancelOk("Restart with the version before this one?")) {
-	  if (UpdGoBack) Reboot;
+	  if (UpdGoBack) ShutDown(SD_RESTART|SDF_PERSON,0,"the updater (back to the version before)");
 	  PopUpOk("That didn't work. Nothing was changed.");
 	}
 	break;
