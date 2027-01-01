@@ -866,7 +866,7 @@ args.
 	  case IC_SUB_EQU:
 	    break;
 	end:
-	  if (tmpi2->ic_class->raw_type==RT_F64)
+	  if (tmpi2->ic_class->raw_type==RT_F64 || tmpc->raw_type==RT_F64)
 	    tmpi->ic_flags=tmpi->ic_flags|ICF_USE_F64;
 	  if (tmpc->raw_type==RT_F64) {
 	    if (tmpc2->raw_type!=RT_F64)

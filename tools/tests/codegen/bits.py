@@ -266,17 +266,19 @@ def ref():
     o.text.append("class CBiF\n{\n  I64 pad;\n  F64 v;\n  I64 after;\n};\nF64 bi_g,bi_h,bi_a[8];\nI64 BiInt(I64 x)\n{\n  return x;\n}\nF64 BiF64(F64 x)\n{\n  return x;\n}\n")
     ops = {"Add": ("+=", 4.0), "Sub": ("-=", -1.0), "Mul": ("*=", 3.75), "Div": ("/=", 0.6), "Mod": ("%=", 1.5)}
     spots = {"Star": "*p", "Member": "s->v", "Index": "a[j]", "At": "a[2]", "Global": "bi_g", "GlobalIdx": "bi_a[j]", "Local": "f"}
-    for (on, (sign, res)), (pn, b), (cn, c) in product(ops.items(), spots.items(), (("Const", "2.5"), ("Var", "x"), ("Call", "BiF64(x)"))):
+    for (on, (sign, res)), (pn, b), (cn, c) in product(ops.items(), spots.items(), (("Const", "2.5"), ("Var", "x"), ("Call", "BiF64(x)"), ("Int", "k"), ("IntReg", "kr"), ("IntConst", "2"))):
         if on == "Div":
-            c, res = {"Const": "0.5", "Var": "h", "Call": "BiF64(h)"}[cn], 3.0
-        decl = ["CBiF st,*s=&st;", "F64 a[8],f=0,y=0,x=2.5,h=0.5,t,*p=&t;", "I64 i=0,j=2;", "st.pad=st.after=77;", f"{b}=1.5;"]
+            c, res = {"Const": "0.5", "Var": "h", "Call": "BiF64(h)", "Int": "k", "IntReg": "kr", "IntConst": "2"}[cn], .75 if cn[:3] == "Int" else 3.0
+        elif cn[:3] == "Int":
+            res = {"Add": 3.5, "Sub": -.5, "Mul": 3.0, "Mod": 1.5}[on]
+        decl = ["CBiF st,*s=&st;", "I64 noreg k=2,reg kr=2;", "F64 a[8],f=0,y=0,x=2.5,h=0.5,t,*p=&t;", "I64 i=0,j=2;", "st.pad=st.after=77;", f"{b}=1.5;"]
         e = f"({b}{sign}{c})"
         q = lambda v: str(int(v * 1024))  # noqa: E731
         kept = [f"if (ToI64({b}*1024)!={q(res)}) return 2;", "if (st.pad!=77||st.after!=77) return 3;", "return 0;"]
         for how, body in {"F64": [f"y={e};", f"if (ToI64(y*1024)!={q(res)}) return 1;"], "I64": [f"i={e};", f"if (i!={int(res)}) return 1;"],
                           "Times": [f"y={e}*2;", f"if (ToI64(y*1024)!={q(res * 2)}) return 1;"],
                           "Sum": [f"y=x+{e};", f"if (ToI64(y*1024)!={q(res + 2.5)}) return 1;"],
-                          "If": [f"if ({e}>{res + .25}) return 1;"], "Global": [f"bi_h={e};", f"if (ToI64(bi_h*1024)!={q(res)}) return 1;"],
+                          "If": [f"if ({e}>({res + .25})) return 1;"], "Global": [f"bi_h={e};", f"if (ToI64(bi_h*1024)!={q(res)}) return 1;"],
                           "Arg": [f"if (ToI64(BiF64({e})*1024)!={q(res)}) return 1;"], "ArgI64": [f"if (BiInt({e})!={int(res)}) return 1;"],
                           "Alone": [f"{b}{sign}{c};"]}.items():
             o.fun(f"Ref_{on}_{pn}_{cn}_{how}", *decl, *body, *kept)
