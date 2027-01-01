@@ -18,6 +18,9 @@
 #include "C:/Home/ScrnRep"
 #include "C:/Home/DrawTime"
 
+#ifndef SC_WC_LOADED	//As in ScrnRep.HC
+#define SC_WC_LOADED	1
+
 asm {
 _SC_PAT_SET::	//I64 new value: for the core it runs on. Not called where there is no PAT
 	PUSH	RBP
@@ -320,4 +323,5 @@ public U0 ScrnWc()
   "CR0 %X, CR4 %X\n",ScCr0,ScCr4;
   "ScrnWc: done\n";
 }
+#endif
 ScrnWc;

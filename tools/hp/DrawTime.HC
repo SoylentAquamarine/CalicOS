@@ -9,6 +9,9 @@
 //It gives the others their turn after each picture, and stops early when pictures are slow: after
 //DT_LONG seconds of drawing at most one more picture comes.
 
+#ifndef DT_LOADED	//Loaded before by this session: the assembler's labels can't be there twice. Just start it again
+#define DT_LOADED	1
+
 #include "::/System/Boot/BootPath"
 
 #define DT_TIMES	20
@@ -217,4 +220,5 @@ public U0 DrawTime()
   DtModes;
   "DrawTime: done in %0.1f s\n",tS-t0;
 }
+#endif
 DrawTime;

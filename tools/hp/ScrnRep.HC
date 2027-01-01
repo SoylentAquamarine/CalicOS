@@ -5,6 +5,9 @@
 //screen, and the page bits in use. The processor says by CPUID which of these registers it has, and only
 //those are read: reading one that isn't there would be a fault.
 
+
+#ifndef SC_REP_LOADED	//Loaded before by this session: the assembler's labels can't be there twice. Just start it again
+#define SC_REP_LOADED	1
 #define MSR_PAT		0x277
 #define MSR_MTRR_CAP	0xFE
 #define MSR_MTRR_DEF	0x2FF
@@ -142,4 +145,5 @@ public U0 ScrnRep()
 	e>>3&1,e>>4&1,e>>12&1,i,ScType(pat>>(i*8)&7),mem_page_size>>20;
   "ScrnRep: done\n";
 }
+#endif
 ScrnRep;

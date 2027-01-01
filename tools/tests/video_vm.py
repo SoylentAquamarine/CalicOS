@@ -8,6 +8,8 @@ pick    PopUpPickFile: seconds until its list is there
 own     no size chosen: which one does the loader take? With monitors of several sizes, a broken one and none
 wc      tools/hp/ScrnRep.HC and ScrnWc.HC with 1 and 4 cores: every dot right while write combining is on, and
         everything back afterwards. QEMU can't show what it brings
+new     tools/hp/newdraw.py: this checkout's drawing beside that of the image, and ScrnRep, DrawTime and
+        ScrnWc in the same session, in an order in which each was loaded before
 edid    the same with made-up monitors (MockFw.HC) and the loader of this checkout, also one for a slow screen
 trial   a size on trial: kept after a yes, gone after 20 seconds without an answer and after a power cut
 page    the Display page, with the slider on the size that is twice as large: a picture to look at
@@ -134,6 +136,28 @@ def wc(image, sizes, src):
                 g.shot("after")
             finally:
                 g.stop()
+    return bad
+
+
+def new(image, sizes, src):
+    sys.path.insert(0, str(ROOT / "tools/hp"))
+    import newdraw
+    bad = 0
+    files = [(f"Home/{n}.HC", (ROOT / f"tools/hp/{n}.HC").read_bytes()) for n in ("DrawTime", "ScrnRep", "ScrnWc")]
+    files.append(("Home/NewDraw.HC", newdraw.text().encode("latin-1")))
+    for size in sizes:
+        g = guest(image, size, src, files, name=f"new-{size.replace('/', '-')}")
+        try:
+            g.do("Sleep(3000);")
+            runs = [f'ExeFile("C:/Home/{n}.HC");' for n in ("ScrnRep", "DrawTime", "ScrnWc", "NewDraw", "ScrnRep")]
+            said = plain(g.do("".join(runs), 240))
+            good = len(re.findall(": 0 wrong of [1-9]", said)) == 2 and said.count("all put back: 1") == 2
+            good = good and [len(re.findall(f"{n}: done", said)) for n in ("ScrnRep", "DrawTime", "NewDraw", "ScrnWc")] == [3, 3, 1, 1]
+            print(f"--- {size}: {'ok' if good else 'FAIL'}\n{said.strip()}", flush=True)
+            bad += not good
+            g.shot("after")
+        finally:
+            g.stop()
     return bad
 
 
@@ -333,7 +357,7 @@ def page(image, sizes, src):
 def main():
     words = [a for a in sys.argv[1:] if a != "--src"]
     image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or tuple({"own": OWN, "edid": EDID, "trial": TRIAL}.get(words[1], SIZES))
-    bad = {"time": times, "same": same, "pick": pick, "own": own, "wc": wc, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
+    bad = {"time": times, "same": same, "pick": pick, "own": own, "wc": wc, "new": new, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
     print(f"{bad} failed" if bad else "all passed")
     return int(bool(bad))
 
