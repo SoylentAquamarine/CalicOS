@@ -1444,7 +1444,10 @@ Bool SxXfer{i}(U8 *buf,I64 blk,I64 cnt,Bool wr)
       return FALSE;
     }}
     r=(*sx_real{i})(buf,blk,cnt,wr);
-    if (sx_slow&{1 << i}) Sleep(sx_ms);	//After the disk's own work. The disk's lock is held, as with a slow disk
+    if (sx_slow&{1 << i}) {{
+      Sleep(sx_ms);	//After the disk's own work. The disk's lock is held, as with a slow disk
+      OutU8(0xE9,'a'+{i});	//"Answered", for the test: QEMU's debug port, if it has one
+    }}
     return r;
   }}
   return (*sx_real{i})(buf,blk,cnt,wr);
@@ -1490,11 +1493,15 @@ def sx_letters(vm, n, seconds=40):
 
 SECOND = r"""  CDrv *dv;
   U8 *b=MAlloc(512);
-  if (!sx_n) return;
+  CHashExport *e=HashFind("BlkWriteLater",adam_task->hash_table,HTT_EXPORT_SYS_SYM);
+  Bool (*later)(CDrv *dv,U8 *buf,I64 blk,I64 cnt);
+  if (!sx_n || !e) return;
+  later=e->val;
   dv=Let2Drv(sx_let[0]);
   DrvLock(dv);	//A program that holds the second disk, has written a block without a flush, and asks
   BlkRead(dv,b,dv->drv_offset,1);
-  BlkWriteLater(dv,b,dv->drv_offset,1);
+  (*later)(dv,b,dv->drv_offset,1);
+  FileWrite("::/Home/ASK.TXT","x",1);
   ShutDown(SD_OFF,0,"a test (a program that holds a disk)");
 """
 
@@ -1509,8 +1516,9 @@ def second(image):
         if not vm.up():
             return ["the desktop didn't come"]
         letter = sx_letters(vm, 1)
-        if not letter:
-            return ["the second disk wasn't found: no test"]
+        vm.wait(20, lambda: vm.text("Home/ASK.TXT"))      # The machine may be off by now: look once more
+        if not letter or not vm.text("Home/ASK.TXT"):
+            return ["the second disk wasn't found, or the block wasn't written: no test"]
         if vm.off_within(45) is None:
             bad.append("not off within 45 s")
         vm.stop()
@@ -1540,6 +1548,8 @@ def late(image):
     stays on until the disk has answered."""
     vm, bad = VM(image, "late", UP + sx(LATE)), []
     more_disks(vm, 1)
+    port = vm.folder / "port"
+    vm.drives += ["-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9"]
     vm.start()
     try:
         if not vm.up():
@@ -1553,11 +1563,10 @@ def late(image):
         took = vm.off_within(50)
         if took is None:
             return bad + ["not off within 60 s"]
-        took = time.time() - t
-        print(f"    off {took:.1f} s after the request")
-        if took < 12.5:
-            bad.append(f"the power went after {took:.1f} s, and the disk needs 14 s to empty its cache")
+        print(f"    off {time.time()-t:.1f} s after the request")      # The machine's own seconds can be shorter
         vm.stop()
+        if not port.exists() or b"a" not in port.read_bytes():
+            bad.append("the power went before the disk had answered (14 s of the machine's own time)")
         lines(vm, rf"skipped: [^\n]*disk {letter} doesn't answer", r"note start \S+ Clean stop", bad=bad)
     finally:
         vm.done()
