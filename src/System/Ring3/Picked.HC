@@ -491,9 +491,16 @@ U0 R3AskDel(CR3Win *w)
 U0 R3PicksEnd(CR3Win *w)
 {//The program ended
   CR3One *o;
+  Bool okay=TRUE;
   R3AskDel(w);
-  R3KeptForget(w);
-  R3KeptSave(w);
+  try {
+    R3KeptForget(w);
+    okay=R3KeptSave(w) || !R3MayKeep(w);
+  } catch {
+    R3Caught(TRUE);
+    okay=FALSE;
+  }
+  if (!okay) "$$RED$$What this program remembers couldn't be written down: the disk is full, or it gives errors.$$FG$$\n";
   while (w->picks) R3PickDel(w,w->picks);
   R3GiveDel(Fs);
   if ((o=R3OneFind(w->prog)) && o->task==Fs) {

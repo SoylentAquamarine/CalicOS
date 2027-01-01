@@ -1071,6 +1071,7 @@ Bool R3Again(CR3Proc *p,I64 res)
 //as it is. FALSE if it can't: not even the loop runs any more, or it isn't that
   CR3Win *w=p->win;
   CHashExport *ex;
+  CDC *dc;
   if (!w->shell || !(ex=HashFind("R3ShellLoop",p->syms,HTT_EXPORT_SYS_SYM))) return FALSE;
   if (p->fvec>=0) {
     if (!w->ran) return FALSE;
@@ -1084,8 +1085,9 @@ Bool R3Again(CR3Proc *p,I64 res)
     "$$RED$$Stopped.$$FG$$\n";
   else
     return FALSE;
-  DCDel(w->dc);
-  w->dc=NULL;
+  dc=w->dc;
+  w->dc=NULL;	//First: the window manager looks at it
+  DCDel(dc);
   Free(w->full);
   w->full=NULL;
   p->draws=FALSE;
@@ -1380,77 +1382,109 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
 //open: a file or folder for it to open, see R3Open. song: it gets nothing but its window, see Song.HC
   U8 *out=MStrPrint(R3_TMP_NAME,Fs),*bin=MStrPrint("%s.BIN.Z",out);
   CR3Proc *p=NULL;
-  CR3Win *w;
+  CR3Win *w=NULL;
   U0 (*old_draw)(CTask *task,CDC *dc);
   U0 (*fe)(CTask *task);
   U8 *regs=NULL;
   CCmpNote *notes=NULL;
   I64 i,res=R3_FAULTED,inhibit=Fs->win_inhibit;
-  Bool more=shell || !song && R3PartsWanted(src);	//Can sources come behind it?
-  R3TmpClean;
-  Fs->cmp_keep=more;
-  i=R3Make(src,out,&regs,&notes);
-  if (!i && !more && !song && R3PartsNoted(notes)) {//Once more, and this time the names stay
-    R3NotesDel(notes);
-    Free(regs);
-    notes=regs=NULL;
-    Fs->cmp_keep=more=TRUE;
+  Bool more=FALSE,set=FALSE,locked;
+  try {//Whatever goes wrong in here, below everything is given back
+    R3TmpClean;
+    more=shell || !song && R3PartsWanted(src);	//Can sources come behind it?
+    Fs->cmp_keep=more;
     i=R3Make(src,out,&regs,&notes);
-  }
-  if (!i) {
-    p=R3Load(bin,more);
-    if (!p) "It can't start in ring 3: %s\n",src;
-  }
-  Del(bin,FALSE,FALSE,FALSE);
-  if (p) {
-    w=CAlloc(sizeof(CR3Win));
-    p->win=w;
-    w->regs=regs;
-    w->shell=shell;
-    w->is_song=song;
-    if (lines) w->lines=StrNew(lines);
-    w->prog=R3ProgName(src);
-    w->notes=notes;
-    w->gen=r3_allow_gen;
-    w->nums=R3NumsFile(src);
-    if (shell) {
-      w->cwd=DirCur;
-      w->files=FileNameAbs("~/Ring3/Files/CommandLine");
-    } else
-      w->files=R3FilesDir(src);
-    w->parts=R3PartsDir(src);
-    R3PartsTake(w);
-    R3Hash(w,src);
-    if (song) Del(src,FALSE,FALSE,FALSE);	//Nobody needs it any more
-    if (open) {
-      open=FileNameAbs(open);
-      R3Give(Fs,open);
-      Free(open);
+    if (!i && !more && !song && R3PartsNoted(notes)) {//Once more, and this time the names stay
+      R3NotesDel(notes);
+      Free(regs);
+      notes=regs=NULL;
+      Fs->cmp_keep=more=TRUE;
+      i=R3Make(src,out,&regs,&notes);
     }
-    SettingsPush;	//However it ends, the window is as it was
-    old_draw=Fs->draw_it;
-    Fs->draw_it=&R3DrawIt;
-    do res=R3Here(p);
-    while (R3Again(p,res));
-    while (w->menus--) MenuPop;
-    while (w->pushed--) SettingsPop;
+    if (!i) {
+      p=R3Load(bin,more);
+      if (!p) "It can't start in ring 3: %s\n",src;
+      else {
+	p->detached=TRUE;
+	Fs->r3_proc=p;	//If this task is ended from now on, TaskDel frees it
+      }
+    }
+    R3DelSafe(bin);
+    if (p) {
+      w=CAlloc(sizeof(CR3Win));
+      p->win=w;
+      w->regs=regs;
+      w->shell=shell;
+      w->is_song=song;
+      if (lines) w->lines=StrNew(lines);
+      w->prog=R3ProgName(src);
+      w->notes=notes;
+      w->gen=r3_allow_gen;
+      w->nums=R3NumsFile(src);
+      if (shell) {
+	w->cwd=DirCur;
+	w->files=FileNameAbs("~/Ring3/Files/CommandLine");
+      } else
+	w->files=R3FilesDir(src);
+      w->parts=R3PartsDir(src);
+      R3PartsTake(w);
+      R3Hash(w,src);
+      if (song) R3DelSafe(src);	//Nobody needs it any more
+      if (open) {
+	open=FileNameAbs(open);
+	R3Give(Fs,open);
+	Free(open);
+      }
+      old_draw=Fs->draw_it;
+      SettingsPush;	//However it ends, the window is as it was
+      set=TRUE;
+      Fs->draw_it=&R3DrawIt;
+      do {
+	res=R3Here(p);
+	Fs->r3_proc=p;
+      } while (R3Again(p,res));
+    }
+  } catch {
+    R3Caught(TRUE);
+    res=R3_STOPPED;
+    if (Fs->except_ch!='Break') "$$RED$$It was ended: %c$$FG$$\n",Fs->except_ch;
+  }
+  locked=BreakLock;	//It ends already. Nothing may keep the rest from being done
+  if (w) {
+    try {
+      if (set) {
+	while (w->menus-->0) MenuPop;
+	while (w->pushed-->0) SettingsPop;
+	Fs->draw_it=old_draw;
+	Fs->win_inhibit=inhibit;
+	SettingsPop;
+      }
+      if (w->sound) Snd;
+      R3NetEnd(Fs);
+    } catch
+      R3Caught(TRUE);
     Fs->draw_it=old_draw;
-    Fs->win_inhibit=inhibit;
-    SettingsPop;
-    if (w->sound) Snd;
-    R3NetEnd(Fs);
-    R3PicksEnd(w);
-    R3SongStop(w);
-    if (fe=R3Fun("R3SoundEnd")) (*fe)(Fs);
-    ProgHelp;
-    if (p->out_len) {
-      StrUtil(p->out,SUF_REM_TRAILING);
-      "$$RED$$%Q$$FG$$\n",p->out;
-    }
-    if (p->fvec>=0) {
-      LogPut(LP_CRASH,LL_WARNING,"A program in ring 3 was stopped: fault %d at %X, address %X",p->fvec,p->frip,p->cr2);
-      "$$RED$$The program was stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
-    }
+    try
+      R3PicksEnd(w);
+    catch
+      R3Caught(TRUE);
+    try
+      R3SongStop(w);
+    catch
+      R3Caught(TRUE);
+    try {
+      if (fe=R3Fun("R3SoundEnd")) (*fe)(Fs);
+      ProgHelp;
+      if (p->out_len) {
+	StrUtil(p->out,SUF_REM_TRAILING);
+	"$$RED$$%Q$$FG$$\n",p->out;
+      }
+      if (p->fvec>=0) {
+	LogPut(LP_CRASH,LL_WARNING,"A program in ring 3 was stopped: fault %d at %X, address %X",p->fvec,p->frip,p->cr2);
+	"$$RED$$The program was stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
+      }
+    } catch
+      R3Caught(TRUE);
     DCDel(w->dc);
     Free(w->full);
     Free(w->lines);
@@ -1460,17 +1494,23 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
     Free(w->parts);
     Free(w->prog);
     Free(w->io_buf);
+  }
+  if (p) {
+    PUSHFD
+    CLI
+    Fs->r3_proc=NULL;
     R3ProcFree(p);
-    Free(w);
+    POPFD
   }
-  if (more) {
-    CmpNamesDel;
-    Fs->cmp_keep=FALSE;
-  }
+  Free(w);
+  if (more) CmpNamesDel;
+  Fs->cmp_keep=FALSE;
   Free(regs);
   R3NotesDel(notes);
   Free(out);
   Free(bin);
+  LBtr(&Fs->task_flags,TASKf_PENDING_BREAK);	//It was for the program
+  if (locked) BreakUnlock;
   return res;
 }
 public I64 R3Shell(U8 *lines=NULL)
