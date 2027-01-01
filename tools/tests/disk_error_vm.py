@@ -448,7 +448,9 @@ def tray(image, say):
         began, text, seen = time.time(), "", 0
         try:
             while time.time() < began + 100 and "DISK|END" not in text and p.poll() is None:
-                time.sleep(0.2)
+                time.sleep(0.1)
+                p.stdin.write("info status\n")     # Asking often keeps QEMU going: see slot_vm.start
+                p.stdin.flush()
                 text = port.read_text("latin-1") if port.exists() else ""
                 if f"DISK|look|{seen + 1}" in text:
                     seen += 1
