@@ -38,7 +38,7 @@ CASES = {
     "Steal3": (-99, "can't take in a binary file", "result 0"),
     "DocCmd": (-99, "a document command it can't have", "result 0"),
     "DocCmd2": (-99, "a document command it can't have", "result 0"),
-    "Names": (0, "end 4000", "BAD"),     # written below: more names than the table in Cmp once had room for
+    "Many": (0, "end 4000", "BAD"),     # written below: more names than the table in Cmp once had room for
     "RegOld": (0, "x$y z$ 7", "BAD"),      # a setting as an older build wrote it, see below
     "DocReg": (-99, "a document command it can't have", "result 0"),
     "ConstCall": (-99, "Only a constant can be here", "result 0"),
@@ -113,7 +113,7 @@ def main():
     sv.run("mmd", "-i", c, "::/etc/ssh", ok=False)       # Files.HC tries to read it
     sv.run("mcopy", "-o", "-i", c, "-", "::/etc/ssh/UserKey.TXT", data=b"SECRET")
     for n in CASES:
-        if n != "Names":
+        if n != "Many":
             sv.run("mcopy", "-o", "-i", c, str(ROOT / f"tools/tests/ring3/{n}.HC"), "::/Home/R3/")
     for d in ("", "/Reg", "/Reg/Home-R3-RegOld.HC"):
         sv.run("mmd", "-i", c, "::/Home/Ring3" + d, ok=False)
@@ -122,7 +122,7 @@ def main():
            data=b'$MU,"x",LE=FileWrite("::/Home/R3/RING0.TXT","ran",3)$\n')
     names = "".join(f"I64 Fn{i}{'x' * 120}() {{return {i};}}\n" for i in range(4001))
     names += f'"end %d\\n",Fn4000{"x" * 120}();\n;\n'
-    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/R3/Names.HC", data=names.encode())
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/R3/Many.HC", data=names.encode())
     if "--lib" in sys.argv:
         for f in (ROOT / "src/System/Ring3").glob("*.HC"):
             sv.run("mdel", "-i", c, f"::/System/Ring3/{f.name}.Z", ok=False)
