@@ -77,14 +77,6 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **88. After some typing mistakes the next line in the ring 3 command line fails.** Low.
 - *Found:* 31 December. Only that program is stopped. Repaired in 0ca99f0 for build 8, not tested yet
 
-**89. A program that runs behind walls (ring 3) can freeze or restart the HP.** High.
-- *Seen:* 31 December, build 7, twice. At 17:42 with a program of 384 MB: the HP restarted by itself. At 19:07 with one of 4 MB: it froze, and the watchdog restarted it. No files were damaged
-- *What we know:* it isn't the memory. 400 MB above 2 GB were written and read in steps of 16 MB without a mistake. The second time nothing was written down after the start of the program, so it happens while it starts. After the first crash the HP's reset record showed an error from the hardware that links processor and memory
-- *Why it wasn't seen before:* the first ring 3 prototype passed on the HP on 28 December. Today's ring 3 was tested in QEMU and VirtualBox only, both on an Intel processor. The HP has one from AMD
-- *Cause, proven on the HP at 20:38:* after a system call, AMD processors take two protection bits of the stack's selector from a setting of ours, and ours left them out (Intel fills them in itself). The next interrupt or CLI in the program then faults in the kernel. Nine steps without that moment passed on the HP; the tenth, a CLI after a system call, restarted it, as predicted
-- *Repair:* one number in `Kernel/Ring3.HC` (25f971c), in the branch for build 8. Not on the HP yet
-- *Until it is repaired:* don't start games or programs on the HP. Nearly all of them run in ring 3. The MacBook has an Intel processor and isn't hit by this
-
 **90. Eleven old folders on the HP have a wrong entry for the folder above.** Low.
 - *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged
 
@@ -163,6 +155,18 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **33. Builds stopped at "Uncompressing Dictionary".** 30 December, about seven times.
 - *Probably* a slow disk under the test machine, or QEMU missing that a disk read had finished. The build no longer forces each write out (94cea97). Not proven
 
+**93. A system that runs from a USB disk is sluggish and can lose typed keys.** Medium. Since build 8.
+- *Seen:* 31 December, VirtualBox, the machine that starts from USB. Build 7: 4 of 4 runs passed, 45 to 75 s, 700 KB written in 20 to 660 ms. Build 8: 2 of 5 runs failed (typed keys didn't arrive; once a ring 3 program didn't finish in time), 92 to 250 s, 700 KB in 4 ms to 21 s
+- *Cause:* two parts together. A USB disk is now asked to confirm each save (the repair of problem 87) and that takes long. The log writes its files regularly. While the system waits for the disk, it doesn't answer. Each part alone passed 3 of 3 runs
+- *Not hit:* the HP (NVMe) and the MacBook (SATA)
+- *To do:* fewer confirmations for each save, log files written less often on USB, and the wait must not block the keyboard. With the job on faster writing (problem 92)
+
+**94. On some AMD machines no ring 3 program starts.** Medium.
+- *Seen:* 31 December, QEMU without KVM under AMD's name (`-cpu max`, `qemu64`, `EPYC`, `Opteron_G5`). The start log says "Ring 3: the kernel uses top-level entry 1 or 511"
+- *Cause:* their memory map has a reserved range that ends at 1 TB. CalicOS takes the end of the last range as the end of memory and maps all of it, also the part ring 3 needs. With the end corrected by a debugger, all steps pass
+- *Not hit:* the HP, whose map ends at 9.5 GB
+- *To do:* leave reserved ranges out when looking for the end of memory, never below 4 GB. Not written yet
+
 ## Not tested
 
 | No. | What | Known since |
@@ -182,6 +186,14 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 46 | How CalicOS holds out over many days. The longest noted run is 17 hours (HP, older version) | 31 Dec |
 
 ## Closed
+
+**89. A program that runs behind walls (ring 3) could freeze or restart the HP.** Closed in build 8.
+- *Seen:* 31 December, build 7, twice. At 17:42 with a program of 384 MB: the HP restarted by itself. At 19:07 with one of 4 MB: it froze, and the watchdog restarted it. No files were damaged
+- *What we know:* it isn't the memory. 400 MB above 2 GB were written and read in steps of 16 MB without a mistake. The second time nothing was written down after the start of the program, so it happens while it starts. After the first crash the HP's reset record showed an error from the hardware that links processor and memory
+- *Why it wasn't seen before:* the first ring 3 prototype passed on the HP on 28 December. Today's ring 3 was tested in QEMU and VirtualBox only, both on an Intel processor. The HP has one from AMD
+- *Cause, proven on the HP at 20:38:* after a system call, AMD processors take two protection bits of the stack's selector from a setting of ours, and ours left them out (Intel fills them in itself). The next interrupt or CLI in the program then faults in the kernel. Nine steps without that moment passed on the HP; the tenth, a CLI after a system call, restarted it, as predicted
+- *Repair:* one number in `Kernel/Ring3.HC` (25f971c), in build 8
+- *Closed 31 December, 22:36,* on the HP with build 8: all twelve steps passed, also the one that restarted it on build 7; ring 3 programs with 4, 64 and 384 MB ended normally; the memory part of the hardware test passed
 
 *Repaired in* names the commit and the first version that has it. Each commit was looked up in git. *Seen on the computer* says so when more than QEMU has shown it. "No test" means nothing would notice if it came back.
 

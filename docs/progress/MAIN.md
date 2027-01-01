@@ -26,6 +26,16 @@
 
 ## Log
 
+**31 Dec, 22:45. Build 8 (be7c7d9) is on the HP and the MacBook, and in main.**
+- *In it:* the repair for ring 3 on AMD, the MacBook's sound, SSH out (reviewed), logging, the second round of the storage review, ring 3 parts and sound, only usable memory mapped cached
+- *The HP's crash is gone:* twelve steps, ring 3 programs with 4, 64 and 384 MB, and the memory part of the hardware test all passed on the HP. Known problem 89 is closed
+- *Tests in QEMU:* 16 usual ones, 11 parts of the log test, rounds 47 to 49, constants, after errors, 4 slot tests, power cuts on 4 kinds of disk: all passed
+- *VirtualBox: not clean.* The machine that runs from USB failed 2 of 5 runs, build 7 none of 4. Cause: confirmed saves on USB and the log's regular writing together (new known problem 93). The HP and the MacBook don't run from USB, so they got build 8 anyway
+- *My mistakes on the way:* the log test ran out of my time limit as one piece (its parts pass); my script didn't find the log test's parts and later the VirtualBox test; the VirtualBox test's memory check was the old one
+- *Not done:* three restarts on both (a USB stick is in each), everything a person must see or hear. So still no 0.1.5
+- *New known problem 94:* no ring 3 program on AMD machines with a reserved range up to 1 TB
+- *Sign-up sheet:* `tools/vmslot.sh` for every virtual machine and build, rules in AGENTS.md (Steve asked for it)
+
 **31 Dec, 20:38. The cause of the HP's crash is proven** (known problem 89).
 - *What it is:* `sysret` on AMD doesn't set the ring 3 bits of the stack selector, our setting (STAR) left them out. Every program that made a system call ran on with a wrong selector until the next interrupt
 - *The proof:* twelve small steps were written for the HP. Steps 1 to 9 passed. Step 10, a CLI after a system call, restarted it with the same hardware error as in the afternoon. That was the prediction
