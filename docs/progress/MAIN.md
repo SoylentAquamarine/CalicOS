@@ -27,6 +27,12 @@
 
 ## Log
 
+**1 Jan, 10:39. Four decisions by Steve, and five reviews of the core.**
+- *Decided:* programs may be offered full rights as a question, No first. The command line behind walls (ring 3) becomes the normal one now. Faster drawing may be tried on the HP. CalicOS starts in the screen's own resolution when nobody chose one. Work on all of it has begun
+- *Reviews:* shutdown together with disk flushes, memory and tasks, network, and plans for ring 3 and video are done; the compiler's is running. They found real faults, most of them old. Each is shown in a test first and then repaired; details come with the repairs
+- *Early check of main for build 9:* 14 of 15 tests passed. The SSH client was too long for one go: 162 checks in two parts passed, two parts are still to come
+- *Repaired:* the Recycle Bin test. It copies a piece of the SSH server's source and didn't fit this morning's change. The system was right
+
 **1 Jan, 10:06. In main: the graceful shutdown, with the power button (Steve's wish of 31 December).** How it works: [docs/SHUTDOWN.md](../SHUTDOWN.md)
 - *What people see:* the screen dims and a box counts down 5 seconds, with "now" and Cancel. Windows with unsaved text are named first
 - *What happens:* programs are asked to close, files being written get finished, the disks are written out, and the log ends with "Clean stop". Every step has a limit, so a program or stick that hangs can't keep the computer on
