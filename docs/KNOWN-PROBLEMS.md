@@ -99,7 +99,8 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *On the MacBook too:* since 16:37 on 1 January, half an hour after its update, every read of C: failed there. Its memory shows the same chain, and a disk without any error
 - *Cause:* when a disk can't confirm that data is really saved, build 9 writes nothing more to it, on purpose. But reading first wants to write out a changed block of the file table, so it fails too. And the start saves its settings without a safety net
 - *Why a good disk "failed", very likely:* the lower half of the MacBook's clock counter (HPET) overflows every 171.799 seconds. The error came at the tenth time, to the millisecond. If the clock is read at just that moment, it can be wrong by 171.8 seconds, and our wait for the disk took one wrong value for the end of its 30 seconds. A wrong value hasn't been caught yet. VirtualBox's error, 12 seconds after the start, doesn't fit this and is still open
-- *Until it is repaired:* a restart makes the disk usable again. What was being written at that moment may be missing. The repair is being built (branch claude/ahci-recover)
+- *On build 9:* a restart makes the disk usable again. What was being written at that moment may be missing
+- *Repaired for build 10,* shown in QEMU. It closes when VirtualBox, the HP and the MacBook have run it
 
 **111. A ring 3 program can stop the system.** High. In build 9, older ones not checked yet.
 - *Seen:* 1 January, 16:45, on the HP: it restarted while a test program ran in ring 3. The same program stops the system in QEMU, at its first run. So it very likely wasn't the power

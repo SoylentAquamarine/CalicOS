@@ -26,6 +26,12 @@
 
 ## Log
 
+**1 Jan, 18:03. Into main for build 10: the disk repair (110).**
+- *The wait for a disk* counts its own steps and the timer's ticks, not the clock. Right in all eight clock cases. Without an HPET, 400 of 400 files were saved, where build 9 stopped after 11
+- *A disk that really fails:* in QEMU, on SATA, NVMe, IDE and USB, the desktop comes, files can still be read, nothing unsaved is called saved, and a window says that the disk can't be written any more
+- *Not yet:* on the HP and the MacBook, and in VirtualBox, where it began. Both follow with build 10
+- *Next branch:* 112, and waits of IDE and USB that count the same way
+
 **1 Jan, 18:02. Into main for build 10: the repaired shutdown (108) and the test worker.**
 - *Shutdown:* a disk that a program had in use is no longer left out. What couldn't be finished is named, in up to three lines. A slow disk gets its 30 seconds before the power goes. All 39 parts of its test and the start-up test passed
 - *Test worker:* a computer fetches signed test programs from one other computer, runs them and sends back what came out. A crash is a result too, with the fault if its record survives the restart. Switch: Settings, Test Worker. In the image it is off, with no address and no key. All its tests passed on its own build

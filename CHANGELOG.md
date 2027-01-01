@@ -31,6 +31,7 @@ Not a version yet. Our two computers run **build 9 of 0.1.4** since 1 January 20
 
 **Fixed since 0.1.4**
 - One line in a program behind walls could stop the whole system
+- If a disk fails while CalicOS starts, the desktop comes all the same, files can be read, and a window tells you that nothing more is written there. A single wrong value of the clock no longer counts as a failed disk. In QEMU
 - The name of a file or folder can no longer run a command when it is listed, for instance from someone else's stick. From TempleOS too
 - Ctrl-Alt-C and Ctrl-Alt-X at a bad moment no longer freeze the system or lose disk space
 - Safe mode (3 in the start-up menu) starts from any SATA, NVMe or USB disk, and uses one processor as it says. In QEMU
