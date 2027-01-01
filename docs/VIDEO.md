@@ -17,7 +17,7 @@ Status, 29 December 2026: partly built, see the steps. The rest is roadmap item 
 |---|---|---|
 | Drawing size | Fixed at 640x480 | `GR_WIDTH`, `GR_HEIGHT` in `Kernel/KernelA.HH` (upstream) |
 | Colours | 16 | `COLORS_NUM` in the same file |
-| UEFI start | The loader **picks 640x480 when the firmware offers it**. Otherwise it keeps the current mode, and the picture is enlarged by a whole number and centred | `gop_setup` in `tools/uefi/loader.c`, `EfiFbInit` in `src/System/Adam/Gr/GrDisp.HC` |
+| UEFI start | A size chosen in `VIDEO.TXT` wins. Nobody has chosen one: **the screen's own size**, see below. Safe mode, the command line and the boot menu's simple screen stay at 640x480 | `LdrVideo.HC`, `LdrOwn.HC` in `src/System/Boot/UEFI` |
 | Old BIOS start | Plain VGA, 640x480, 16 colours | Upstream |
 | Screen updates | The processor compares every dot and writes the changed ones, about 30 times a second | `GrUpdateEfiFb` in the overlay |
 | Windows | Text windows on a grid of 8x8 characters. The window manager redraws them | `Adam/WinMgr.HC`, `Adam/Gr/GrScrn.HC` (upstream) |
@@ -102,6 +102,23 @@ This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#
 The last two compare 8 dots at a time. Checked against a forced full redraw after opening, hiding and typing in windows: only the blinking cursor differed.
 
 There are 33 ms between two updates. The desktop, taskbar and terminal fill the screen at all three sizes, set with `VIDEO.TXT`. In a VM the framebuffer is ordinary memory, so this says nothing about a full redraw on a real machine. Write-combining memory has to be judged on the HP or the MacBook.
+
+### The screen's own size
+
+Decided by Steve, 1 January 2027: CalicOS starts in the screen's own size when nobody has chosen one. The loader does it (`src/System/Boot/UEFI/LdrOwn.HC`), only for number 1 in its menu and only if there is no `VIDEO.TXT`.
+
+1. The monitor's own data (EDID), if the firmware passes it on: the first timing is the size the monitor is made for. The data must be whole (checksum), and it must be the monitor of the screen we draw on, or the only one.
+2. Else the size the firmware had set when it started the loader. That is a hint, not proof, but a picture was there.
+3. A screen larger than 1920x1200 gets the largest smaller mode of the same shape: 3840x2160 gets 1920x1080. If there is none: its own mode, with a picture of half the size drawn twice as large.
+4. If the firmware refuses the mode: 640x480.
+
+`TOSLOAD.TXT` says what was found: "Screen's own size 1920x1080, from the monitor".
+
+**Everything twice as large:** `1920x1080/2` in `VIDEO.TXT`, or the choice on the Display page from 1920x1080 up. The picture is drawn at 960x536 and each dot becomes exactly 2 by 2, so it stays sharp. Below 1920x1080 half the size would be less than 640x480.
+
+An old loader takes 640x480 as before and ignores the `/2`. The Display page then doesn't offer it, but it marks the size the firmware had set as the screen's own.
+
+Test: `tools/tests/video_vm.py IMAGE own`.
 
 ### B. On the HP and the MacBook Pro
 
