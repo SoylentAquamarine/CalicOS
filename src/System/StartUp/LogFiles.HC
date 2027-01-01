@@ -26,6 +26,7 @@ class CLogFile
 	size,		//On the disk, -1: not looked yet
 	hour,left;	//Bytes in this hour, and lines that were too many
   CDate	first;		//The oldest line's time, 0: not known
+  CFile	*open;		//Its new lines are written, its size in the folder not yet
 };
 
 CLogFile *lw_file=CAlloc(LW_FILES*sizeof(CLogFile));
@@ -166,10 +167,21 @@ public Bool LogSet(U8 *st)
 
 //------------------------------- the disk
 
-Bool LwAppend(U8 *name,U8 *src,I64 n,I64 *_size)
-{//Add n bytes at the end of a file. Only the last piece of it and its size are written.
-  CFile *f=NULL,*g;
+U0 LwDiscard(CFile *f)
+{
   U0 (*discard)(CFile *f);
+  discard=LwExport("FDiscard");
+  if (f && discard)
+    try
+      (*discard)(f);
+    catch
+      Fs->catch_except=TRUE;
+}
+
+CFile *LwAppend(U8 *name,U8 *src,I64 n)
+{//Add n bytes at the end of a file: only the last piece of it is written. They count when FClose
+//writes the file's new size. That comes later, for all files together: see LwWrite. NULL: no
+  CFile *f=NULL;
   U8 *m=NULL;
   I64 size,b,k;
   Bool ok=FALSE;
@@ -184,25 +196,18 @@ Bool LwAppend(U8 *name,U8 *src,I64 n,I64 *_size)
 	if (FBlkWrite(f,m,b,(k+n+BLK_SIZE-1)/BLK_SIZE)) {
 	  f->de.size=size+n;
 	  f->flags|=FF_NEEDS_WRITE;
-	  g=f;
-	  f=NULL;	//FClose frees it, also when it fails
-	  FClose(g);
 	  ok=TRUE;
-	  *_size=size+n;
 	}
       }
     }
   } catch
     Fs->catch_except=TRUE;
-  if (f) {
-    discard=LwExport("FDiscard");
-    try
-      if (discard) (*discard)(f);
-    catch
-      Fs->catch_except=TRUE;
-  }
   Free(m);
-  return ok;
+  if (!ok) {
+    LwDiscard(f);
+    f=NULL;
+  }
+  return f;
 }
 
 CDate LwFirst(U8 *name)
@@ -494,7 +499,7 @@ Bool LwGather(I64 now_us,CDate now)
 }
 
 Bool LwPut(I64 i,CDate now)
-{//One file's lines to the disk
+{//One file's lines to the disk. LwClose makes them count
   CLogFile *f=&lw_file[i];
   U8 name[80];
   CDirEntry de;
@@ -512,10 +517,24 @@ Bool LwPut(I64 i,CDate now)
 	f->first && LwClockOk(now) && now-f->first>LW_DAYS_FILE<<32))
     if (!LwTurn(i)) return FALSE;
   if (!f->first && LwClockOk(now)) f->first=now;
-  if (!LwAppend(name,f->buf,f->len,&f->size)) {
+  if (!(f->open=LwAppend(name,f->buf,f->len))) {
     f->size=-1;
     return FALSE;
   }
+  return TRUE;
+}
+
+Bool LwClose(I64 i)
+{//The file's new size. The first FClose has the disk put down the lines of all files for good
+  CLogFile *f=&lw_file[i];
+  CFile *c=f->open;
+  I64 size;
+  if (!c) return TRUE;
+  f->open=NULL;		//FClose frees it, also when it fails
+  size=c->de.size;
+  f->size=-1;		//If it fails: look again
+  FClose(c);
+  f->size=size;
   f->len=f->lines=0;
   lw_writes++;
   return TRUE;
@@ -537,6 +556,14 @@ Bool LwWrite()
       catch {
 	Fs->catch_except=TRUE;
 	lw_file[i].size=-1;
+	ok=FALSE;
+      }
+    }
+    for (i=0;i<LW_FILES;i++) {//Also after an error: what is open must be closed
+      try
+	LwClose(i);
+      catch {
+	Fs->catch_except=TRUE;
 	ok=FALSE;
       }
     }
