@@ -1562,13 +1562,16 @@ public Bool SshGet(U8 *address,U8 *there,U8 *here)
 //What the shell there does for SshPut. The new file gets a name of its own beside the old one (mktemp),
 //with the old one's permissions (cp -p; =rw: the usual ones). Only when it is whole it takes the old
 //one's place, in one step (mv): there is no moment without a whole file. A link is followed first.
+//If a folder of that name was made meanwhile, mv would put the file into it: -T says no. Where mv
+//doesn't know -T (not GNU), we look just before.
 //However it ends, the file with the odd name goes (trap). %s: the name in quotes. %d: the size.
 U8 *sshc_put="d=%s; if [ -L \"$$d\" ]; then d=$$(readlink -f \"$$d\") || exit 1; fi; "
 "if [ -e \"$$d\" ] && { [ ! -f \"$$d\" ] || [ ! -w \"$$d\" ]; }; then "
 "echo \"This can't be replaced: $$d\" >&2; exit 1; fi; "
 "p=$$(mktemp \"$$d.calicos-XXXXXX\") || exit 1; trap 'rm -f \"$$p\"' EXIT; trap 'exit 1' HUP INT TERM; "
 "if [ -e \"$$d\" ]; then cp -p \"$$d\" \"$$p\"; else chmod =rw \"$$p\"; fi || exit 1; "
-"cat >\"$$p\" && [ $$(wc -c <\"$$p\") -eq %d ] && mv -f \"$$p\" \"$$d\" && trap - EXIT";
+"cat >\"$$p\" && [ $$(wc -c <\"$$p\") -eq %d ] || exit 1; "
+"mv -fT \"$$p\" \"$$d\" 2>/dev/null || { [ -e \"$$p\" ] && [ ! -d \"$$d\" ] && mv -f \"$$p\" \"$$d\"; }";
 
 public Bool SshPut(U8 *address,U8 *here,U8 *there)
 {//Copy the file "here" to the file "there" on another computer. Up to 16 MB. An older one there
