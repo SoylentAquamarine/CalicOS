@@ -1,32 +1,125 @@
 # Progress: main roadmap work
 
-## Now (31 Dec 2026, 15:48)
+## Now (31 Dec 2026, 17:10)
 
-**In short.** The attack crash is repaired, CalicOS uses all memory below 2 GB, and SQLite and the roomier windows are in `main`. The HP and the MacBook got the first two over the network.
+**In short.** The core comes first. Both computers run build 7 of 0.1.4 since 17:10. Build 8 with the storage repairs is being prepared. Logging is being built.
 
 **Next**
-1. The MacBook gets the new version when Steve says they are done with it
-2. Hidden files (31) and typed deletes into the Recycle Bin (43): in main and on both computers. The root of C (26, 27, 29, 30, 32): planned in [ROOT-LAYOUT.md](../ROOT-LAYOUT.md), its first step written
-3. More attack rounds. **Until they stay clean for a while: don't compile or run programs from people you don't trust**
-4. Rest of ring 3: completion and help in its command line; To The Front, Budget, Calico Music, GrModels, the music player, OldDisks and Vocabulary; then nothing but the system itself runs in ring 0
-5. Memory above 2 GB: what stands in the way is in [HIGH-MEMORY.md](../HIGH-MEMORY.md)
-6. Rest of the video work, ARM64 into main, then the renaming (10b)
+1. Build 8: storage, updater and loader repairs (second round under way), a repair in the ring 3 command line, then the last programs in ring 3
+2. VirtualBox, in a turn of its own, then the hardware tests over the network. After that the number can become 0.1.5
+3. Logging (37), step by step
+4. Rest of ring 3, the root of C, video. Windows and everything else wait
 
-Atari, the fun programs and chat wait (Steve, 30 Dec).
+**Side jobs running:** logging; review of storage, updater and loader; a script for the hardware tests; the last programs into ring 3; SSH from CalicOS to other computers (item 19); the rest of SQLite; USB sticks pulled out on older controllers (57). Checked every 5 minutes (Steve, 16:15)
 
-**The machines: both run 8d4e8ff (0.1.4, build 5) since about 15:20**
+**The machines: both run db1b5cb (0.1.4, build 7).** HP since 17:07, MacBook since 17:10
 - HP: 1,481 MB of memory in use by CalicOS, MacBook 2,046 MB. Before: 510 on both
 - SQLite works on the HP. The MacBook doesn't have it yet
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
-- The new pointer: try a mouse on the HP. On the MacBook after its update
+- Terry's address, phone number and e-mail in the help, and ten of the essays: take them out?
 - Which things in the root of C should be hidden?
-- `C:/Downloads` on the HP also holds `Songs`, `TemplarLetters` and the old `TOSZ` tools, which are not in our source. Delete them with the folder, or keep them somewhere? Until then the folder stays there
-- Both machines: mouse, keyboard, sound, a few games
+- The new start-up loader on the HP, when it is ready: needs Steve's yes
+- Mouse, keyboard, sound and a few games by hand on both computers
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**31 Dec, 20:38. The cause of the HP's crash is proven** (known problem 89).
+- *What it is:* `sysret` on AMD doesn't set the ring 3 bits of the stack selector, our setting (STAR) left them out. Every program that made a system call ran on with a wrong selector until the next interrupt
+- *The proof:* twelve small steps were written for the HP. Steps 1 to 9 passed. Step 10, a CLI after a system call, restarted it with the same hardware error as in the afternoon. That was the prediction
+- *Repair:* 0x6B instead of 0x68, merged into the branch for build 8, with the mapping repair (only usable memory is cached)
+- *A second fault, found through a note of the program session:* on AMD machines whose memory map has a reserved range up to 1 TB (QEMU without KVM shows it), no ring 3 program starts: the end of memory is taken too high. Cause found, repair not written. The HP isn't hit
+- *Tokens:* Steve asked at 20:32 to save until about 23:05. Four side jobs are paused with their work committed; checks every 30 minutes
+
+**31 Dec, 20:29. The SSH client is reviewed and in the branch for build 8.** Codex refused the review ("can't look for ways to attack"), so a second Claude job that hadn't written the code did it.
+- *Result:* no way found for a server to write outside our memory, get past the host key check or run something through the terminal
+- *11 faults found and repaired,* with tests: a quiet terminal died after 30 to 40 seconds; a stopped connection kept one of the four network places for good (older code, it hit every network program); a stranger's version line went into the SSH server's log as document commands (older code); others smaller
+- *Changed along the way:* `Net.HC`, `NetCmd.HC`, `NetTCP.HC`. Build 8 gets the updater's tests before it goes anywhere
+- *Not checked:* real computers, sessions of hours, two windows at once, servers other than OpenSSH
+
+**31 Dec, 20:00. Two notes from the session that writes programs** (it sent them directly; its copy is in its own `docs/progress/PROGRAMS-OS-NOTES.md`).
+1. *When its branch `claude/music-mp3` is merged:* Files opens only .MOD with the music player (`ExSong` in `Adam/ABlkDev/Explorer.HC`). The player will play .MP3 too, so Files should open those as well. Waits for that merge
+2. *Solitaire and Minesweeper open an empty window and end in QEMU without KVM,* on build 7. Not verified here yet. It may be the same fault as the HP's (known problem 89), and then it can be studied on this computer. Passed on to the job that looks for that fault
+
+**31 Dec, 19:40. A real power cut test, and what it says.** The new test (`cut_cache_vm.py`, on its branch) records every write, cuts after each one and loses what the disk wasn't told to write down.
+- *Build 7 on SATA, NVMe and IDE:* 0 damaged of 85,179 cuts. The safety we claimed is real there
+- *Build 7 on USB:* 2623 damaged of 3237. Build 8's repair: 0 of 2941
+- *The test tests itself:* a kernel that never tells the disk to finish fails on every bus
+- *Next:* the same safety with far fewer of those orders, so that files are written faster
+
+**31 Dec, 19:17. The MacBook's sound card plays.** With the repaired driver, loaded for a try until the next restart. First a script looked only: the card had stopped with an error while reading its list, which fitted the suspicion. With the new driver the error is gone and the position moves. It comes with build 8. A person still has to listen (known problem 91).
+
+**31 Dec, 19:13. The HP's crash comes from ring 3, not from memory** (known problem 89).
+- *The test:* 27 small steps over the network, each address written to the disk before it was touched. All 400 MB passed. The first ring 3 program, with only 4 MB, froze the HP. The watchdog brought it back after five minutes
+- *What it means:* games and programs in ring 3 aren't safe on the HP yet. They passed everywhere else, but those computers have Intel processors
+- *Mistake in our way of working:* today's ring 3 went onto the real computers without one ring 3 program being started there. The hardware test does that from now on
+- *Next:* finer steps for the start of a program, and reading the code against AMD's manual
+- *Slow files explained:* the disk is told to write everything down about 1500 times for one file of 64 MB. Two are enough. First comes a better power cut test: the one for normal disks never lost anything from the disk's own memory, so it proved less than we thought
+
+**31 Dec, 19:05. A second session develops programs, with Steve's Linux laptop.** It leaves notes for this one in the OS section of [the roadmap](../../ROADMAP.md). This session still stays off the laptop.
+
+**31 Dec, 18:51. The SSH client is written (roadmap 19, first piece).** On its own branch, not merged yet.
+- *What it does:* a terminal on another computer, single commands, copying files up to 16 MB, a key of one's own. bash, vim, htop and tmux work in it. The first screen of Claude Code is drawn right; more wasn't tried
+- *Tests in QEMU, one full build:* its own test with 37 kinds of broken answers, our server with OpenSSH, start-up, ring 3, command line: passed
+- *Next:* a security review by Codex, then build 8 or the one after. Not tried on the HP or the MacBook
+- *To know:* the key file has no password. Whoever has the disk can use the key
+
+**31 Dec, 18:29. VirtualBox passes with build 7: 123 checks, none failed.**
+- *All failures of the first run were the test's own mistakes.* It looked too late for the mouse, closed the menu itself, and took names like BS_ERROR for errors. The stopped list of ring 3 programs was only slow
+- *Why slow:* CalicOS tells the disk to write everything out after nearly every write. That may be why files are written slowly on the real computers too
+- *Honest limit:* on most of these machines VirtualBox skips that writing out, so they say nothing about power cuts. One machine keeps it and passes
+- *Before 0.1.5:* the HP's memory fault, the MacBook's sound, three restarts on both
+
+**31 Dec, 18:23. The Linux laptop is out of the project** (Steve). Nobody connects to it. The plan for Claude over SSH uses the ThinkStation instead. No running job used the laptop.
+
+**31 Dec, 17:47. The hardware tests over the network work, and found a real fault on the HP.**
+- *Passed on the HP with build 7:* processors (8), devices, clock, sound driver, numbers, SQLite, and all file tests
+- *Failed:* memory. A program that takes 384 MB restarted the HP (known problem 89). The file check reports eleven old folders with a harmless wrong entry (90)
+- *Not run:* the three restarts. The MacBook gets everything except the memory test
+- *VirtualBox, first run since 27 December:* CalicOS starts from BIOS and UEFI, from SATA, NVMe and USB. Not a pass yet: a side job is finding out which failures are the test's own
+- *What this means:* 0.1.5 waits for the memory fault
+
+**31 Dec, 17:10. Build 7 is on both computers.**
+- *Tests on this exact build:* all twelve usual tests, the new constants test, attack rounds 30, 41, 43, 44, 45 and 46
+- *New on the computers:* pointer, version, USB eject, memory repairs, help, no window text in the start-up log, and the hole from round 43 closed. The HP itself says "0.1.4, build 7"
+- *Network after starting from a USB stick:* tried in QEMU with the old and the new build. Old: no driver. New: online
+- *Review of storage, updater and loader:* six faults repaired in its branch. The worst: deleting a folder with certain foreign letters could empty a drive; files on USB sticks could break in a power cut. Codex looked at the repairs and found gaps, so there is a second round before build 8
+- *The new start-up loader:* the review says ready for one try on the HP with Steve there and a stick at hand, with the version from build 8
+- *A fault found on the way:* after some typing mistakes the next line in the ring 3 command line failed. Repaired for build 8
+
+**31 Dec, 16:42. Attack round 43 found a hole in the walls. Build 7 waits for the repair.**
+- *Build 7's tests:* 11 of 12 usual tests and rounds 41 and 42 passed. The memory test with 16 GB ran out of time on an overloaded computer and passed when it ran again. Round 43 failed: the kernel stopped
+- *Cause, seen in the registers and repeated with one line:* the compiler works out constants itself, inside the kernel. A check lets only plain sums through, and "to the power of" was among them by mistake. It isn't a sum but a call, and for a program in ring 3 the address of that call comes from the program's side
+- *How bad:* one short line in a program stopped the whole system. Somebody who knows how could perhaps do more. Both computers have this fault now. **Don't run programs from people you don't trust,** as before
+- *Repair:* powers are left to the program itself. Building now, not tested yet. A new test tries every operator and function in every place where the compiler works out a constant, 1,474 lines, instead of waiting for luck
+- *Not the cause of round 30 this afternoon:* the same lines passed when repeated. That one stays open
+- *Overload:* seven side jobs with a machine each were too many. They share three places now
+
+**31 Dec, 16:20. Codex read build 7 before it was built: ten finds, most repaired.**
+- "Safe to remove" came up after some errors too. Now only when the stick has written everything, or says that it doesn't know the command
+- The new tool that clears unused space in our images could have damaged a faulty image. It checks everything first now, with a test for 12 kinds of damage
+- A damaged address file for updates was half read. It is ignored now
+- Two more ways for typed text into the start-up log, right at the start: given to the logging job
+- Left as they are: a program stopped at one exact moment loses a little memory; at less than normal speed a slow step is under one pixel
+
+**31 Dec, 16:14. Build 6 passed everything but can't go on the computers. Build 7 takes its place.**
+- *Tests:* build 6 with the memory repairs passed 15 of 15 (rounds 38, 39 and 40). It is in main
+- *Refused twice by the HP, nothing was changed there:*
+   - First "connection refused". Our update script waited one second for its server, which needs longer on a busy computer. It now waits until the server answers. That may also explain the same failure this morning
+   - Then the updater itself said no: build 6 changes `HomeSys.HC`, which both systems of a computer start with. That protection is right. The change was one line of text with the version number
+- *Repair:* the old file is back, and a test now says so before a build. Cost: one full test run
+- *Left:* one line of the start-up text, behind the picture, still says 0.1.0 until each system has its own start-up files
+- *More at once (Steve: "be sure to multitask"):* three new side jobs, see Now
+
+**31 Dec, 16:04. Three side jobs are back: help, download image, API helper.**
+- *Tests:* the first build 6 passed 15 of 15. The build with the memory repairs has passed 9 of 12 so far, three still to come, then three attack rounds. Nothing goes on the computers before that
+- *Help:* about 45 pages corrected or rewritten, three new ones, and a test that finds dead links, wrong names and old wording. It goes into build 7. Both welcome texts said things that are no longer true; corrected
+- *Download image:* a check now searches an image for anything that must not be public. No key or password was found, but 35 other things were: logs from the build, a built-in address, the missing licence notices, contents of deleted files. Repaired in a branch, not built or checked again yet. Unused space is now cleared, which also makes the packed image about a quarter smaller (41.5 to 29.7 MB)
+- *Network after starting from a stick:* in QEMU the Intel card stayed off when UEFI had started from USB. A repair is written, not tested yet
+- *Before a public download:* the patent and licence question about exFAT is still open (THIRD-PARTY.md)
+- *API helper (56):* works with pretend answers, 32 tests. It needs the SDK and Steve's key before it can do a real task
 
 **31 Dec, 15:48. Steve: "yes to logging". Eight faults in the memory code found by Codex.**
 - *Logging (37):* the design is approved. Being built in its own branch, step by step
