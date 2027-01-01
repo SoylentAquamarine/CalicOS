@@ -48,6 +48,7 @@ class CSshC:CSsh
   U8	user[64],host[256],name[272],why[256],rule[48];
   I64	port,deadline,room,exit;
   U8	host_pk[32],mix[64];	//mix: makes our one-time secrets harder to guess
+  U8	seed[32],pw[128];	//Here, not on the stack: SshcShut wipes them in every case
   Bool	have_host,ruled,ch_eof,ch_shut,refused,cut;
   U8	auth_list[128];
 
@@ -117,6 +118,25 @@ U0 SshcBlob(U8 *blob,U8 *pk)
   SbStr(&b,pk,32);
 }
 
+Bool Sshc64Key(U8 *pk,U8 *st)
+{//The key out of 68 letters of base64: the last 32 of 51 bytes
+  U8 b[51];
+  I64 i,k,v=0;
+  for (i=0;i<68;i++) {
+    k=0;
+    while (k<64 && sshc_64[k]!=st[i])
+      k++;
+    if (k==64) return FALSE;
+    v=(v<<6)|k;
+    if ((i&3)==3) {
+      b[i/4*3]=v>>16; b[(i/4*3)+1]=v>>8; b[(i/4*3)+2]=v;
+      v=0;
+    }
+  }
+  MemCpy(pk,b+19,32);
+  return TRUE;
+}
+
 U0 SshcPrint(U8 *dst,U8 *pk)
 {//Its fingerprint, as ssh-keygen -l shows it. dst: 64 bytes
   U8 blob[51],h[32];
@@ -174,6 +194,10 @@ Bool SshcRuleAdd(CSshC *s,U8 *ip)
   I64 i;
   U8 *st;
   CFwRule r;
+  if (upd.busy) {		//Again: looking up the name took time. Nothing sleeps from here on
+    SshcFail(s,"An update is being fetched. Try again when it is done.");
+    return FALSE;
+  }
   if (!FwReady) {
     SshcFail(s,"The firewall isn't ready, or has cut the network off. See FwRep;");
     return FALSE;
@@ -186,9 +210,9 @@ Bool SshcRuleAdd(CSshC *s,U8 *ip)
     SshcFail(s,"The firewall has no room for another rule.");
     return FALSE;
   }
+  s->ruled=TRUE;		//First: then it is taken away, whatever happens
   MemCpy(&fw_rules[fw.rule_num],&r,sizeof(CFwRule));
   fw.rule_num++;
-  s->ruled=TRUE;
   return TRUE;
 }
 
@@ -298,9 +322,10 @@ U0 SshcHungUp(CSshC *s)
 extern U0 SshcDraw(CTask *task,CDC *dc);
 extern Bool SshcKex(CSshC *s,Bool first);
 
-I64 SshcGet(CSshC *s,I64 ms)
+I64 SshcGet(CSshC *s,I64 ms,Bool one=FALSE)
 {//The next message that means something to us, in s->pl. Its number, or SSHC_GONE.
-//ms: how long to wait for its first byte, 0: for ever.
+//ms: how long to wait for it, 0: for ever. one: take one message only, and return 0 if it was of
+//the kind that is dealt with here (a sign of life, new keys). Nothing else may follow for hours.
   I64 t0=cnts.jiffies,n;
   CSshR r;
   CSshB b;
@@ -351,6 +376,9 @@ I64 SshcGet(CSshC *s,I64 ms)
       default:
 	return s->pl[0];
     }
+    if (one) return 0;
+    if (ms && cnts.jiffies-t0>=ms*JIFFY_FREQ/1000)	//It talks, but never answers
+      SshcFail(s,"The other computer doesn't answer.");
   }
   return SSHC_GONE;
 }
@@ -399,7 +427,7 @@ Bool SshcKexCheck(CSshC *s)
 I64 SshcHostLook(CSshC *s,U8 *pk,U8 *old)
 {//What do we know about this computer's key? 0 nothing, 1 it is right, 2 it was another one (its
 //fingerprint in old), 3 our list is damaged.
-  U8 *buf,*l,*e,*w,want[80],blob[51];
+  U8 *buf,*l,*e,*w,want[80],blob[51],was[32];
   I64 res=0,n=StrLen(s->name),size;
   *old=0;
   if (!FileFind(SSHC_HOSTS)) return 0;
@@ -422,7 +450,8 @@ I64 SshcHostLook(CSshC *s,U8 *pk,U8 *old)
 	res=1;
       else {
 	res=2;
-	SshcClean(old,w+12,68,80);
+	if (!Sshc64Key(was,w+12)) res=3;
+	else SshcPrint(old,was);
       }
     }
     l=e;
@@ -461,7 +490,9 @@ Bool SshcHostCheck(CSshC *s,U8 *pk)
 	    "is in between and wants to read along.",s->name);
       "\n$$RED$$The key of %s has CHANGED.$$FG$$\n",s->name;
       "Now:    %s\nBefore: %s\n",now,old;
-      "Nothing was sent. Only if you know why it changed: SshForget(\"%s\");\n",s->host;
+      "Nothing was sent. Only if you know why it changed: SshForget(\"%s",s->host;
+      if (s->port!=SSH_PORT) ":%d",s->port;
+      "\");\n";
       return FALSE;
     case 3:
       SshcFail(s,"The list of known computers is damaged: %s. Look at it in the editor.",SSHC_HOSTS);
@@ -489,8 +520,8 @@ Bool SshcHostCheck(CSshC *s,U8 *pk)
 I64 SshcKexGet(CSshC *s,Bool first)
 {//During an exchange only its own messages may come. Later ones also the empty kinds.
   I64 k;
+  s->deadline=cnts.jiffies+(SSHC_STEP_MS*JIFFY_FREQ/1000);	//For all of it
   while (!s->done) {
-    s->deadline=cnts.jiffies+(SSHC_STEP_MS*JIFFY_FREQ/1000);
     if (!SshRecvPkt(s)) {
       if (!*s->why) SshcBad(s,"a packet that is damaged");
       return SSHC_GONE;
@@ -844,7 +875,7 @@ I64 SshcAuthKey(CSshC *s,U8 *seed)
 I64 SshcAuthPass(CSshC *s)
 {//A typed password. It isn't shown, not even its length, and doesn't stay anywhere.
   CSshB b;
-  U8 pw[128];
+  U8 *pw=s->pw;
   I64 n=0,ch=0;
   "Password for %s on %s (not shown): ",s->user,s->name;
   while (ch!='\n') {
@@ -924,8 +955,7 @@ U0 SshcShut(CSshC *s)
   CSshC **p=&sshc_all;
   if (s->vt && s->task->draw_it==&SshcDraw) s->task->draw_it=NULL;
   if (s->tcp>=0) {
-    if (s->enc_out && !s->cut) SshcBye(s,11,"Goodbye.");
-    TCPClose(s->tcp);
+    TCPAbort(s->tcp);		//At once, while the rule still lets it out. SshcPart is the polite way
     s->tcp=-1;
   }
   SshcRuleDel(s);
@@ -943,6 +973,24 @@ U0 SshcShut(CSshC *s)
   Free(s);
 }
 
+U0 SshcPart(CSshC *s)
+{//Say goodbye and wait until it has arrived, 2 seconds at most. Without the rule nothing gets out.
+  CTCP *c=TCPFind(s->tcp);
+  I64 t0=cnts.jiffies;
+  if (!c || c->state!=TCPS_OPEN || s->cut || c->out_len>TCP_RING/2) return;	//SshcShut breaks it off
+  if (s->enc_out) SshcBye(s,11,"Goodbye.");
+  c->in_len=0;
+  c->fin_want=TRUE;
+  while (TCPFind(s->tcp)==c && c->state==TCPS_OPEN && cnts.jiffies-t0<2*JIFFY_FREQ) {
+    c->in_len=0;		//Nobody reads it any more
+    Sleep(1);
+  }
+  if (TCPFind(s->tcp)==c && c->state==TCPS_WAIT) {
+    TCPClose(s->tcp);
+    s->tcp=-1;
+  }
+}
+
 U0 SshcTaskEnd()
 {//The window was closed while connected
   CSshC *s=sshc_all,*s1;
@@ -952,7 +1000,6 @@ U0 SshcTaskEnd()
     s1=s->next;
     if (s->task==Fs) {
       cb=s->old_cb;
-      s->cut=TRUE;		//Sending could wait
       SshcShut(s);
     }
     s=s1;
@@ -992,7 +1039,7 @@ Bool SshcVersion(CSshC *s)
 
 Bool SshcOpen(CSshC *s)
 {//Name, firewall, call, keys, login
-  U8 ip_st[16],seed[32];
+  U8 ip_st[16],*seed=s->seed;
   I64 ip;
   Bool have_key,ok;
   if (upd.busy) {		//The updater adds and removes a firewall rule too: one at a time
@@ -1055,9 +1102,17 @@ CSshC *SshcNew(U8 *addr)
 I64 SshcEnd(CSshC *s)
 {//Say why, clean up. Returns the exit code, or -1.
   I64 res=s->exit;
-  Fs->task_end_cb=s->old_cb;
-  if (*s->why) "$$RED$$%s$$FG$$\n",s->why;
+  U0 (*cb)();
+  cb=s->old_cb;
+  BreakLock;			//Ctrl-Alt-C has to wait, or the firewall's rule could stay
+  try {
+    if (*s->why) "$$RED$$%s$$FG$$\n",s->why;
+    SshcPart(s);
+  } catch			//Pressed twice: that gets through
+    Fs->catch_except=TRUE;
   SshcShut(s);
+  Fs->task_end_cb=cb;		//Only now: a window closed while we waited cleans up too
+  BreakUnlock;
   return res;
 }
 
@@ -1133,6 +1188,7 @@ U0 SshcShow(CSshC *s,U8 *d,I64 n)
   I64 ch,g;
   while (n-->0) {
     ch=*d++;
+    if (s->shown<SSHC_SHOW_MAX) s->shown++;	//All of it counts, also what isn't shown
     if (ch==CH_ESC) s->esc=1;
     else if (s->esc==1) {		//Just after ESC
       if (ch=='[') s->esc=2;
@@ -1143,7 +1199,6 @@ U0 SshcShow(CSshC *s,U8 *d,I64 n)
     } else if (s->esc==3) {
       if (ch==7) s->esc=0;
     } else if (s->shown<SSHC_SHOW_MAX) {
-      s->shown++;
       g=0;
       if (ch>=0xC2) {
 	s->u_left=1+(ch>=0xE0)+(ch>=0xF0);
@@ -1261,11 +1316,11 @@ U0 SshcRequest(CSshC *s,CSshR *r)
   if (want && !s->done) SshcChanMsg(s,SSH_CH_NO);
 }
 
-I64 SshcStep(CSshC *s,I64 ms=0)
-{//Take one message and act on it. Its number, or SSHC_GONE.
+I64 SshcStep(CSshC *s,I64 ms=0,Bool one=FALSE)
+{//Take one message and act on it. Its number, SSHC_GONE, or 0 (see SshcGet).
   CSshR r;
-  I64 k=SshcGet(s,ms);
-  if (k==SSHC_GONE) return k;
+  I64 k=SshcGet(s,ms,one);
+  if (k==SSHC_GONE || !k) return k;
   RdInit(&r,s->pl,s->pl_len);
   RdByte(&r);
   if (!(SSH_CH_WINDOW<=k<=SSH_CH_NO) || !s->ch_open || RdU32(&r) || r.bad) {
@@ -1322,7 +1377,7 @@ Bool SshcSend(CSshC *s,U8 *d,I64 n)
       return FALSE;
     }
     if (s->ch_win<=0 || SshcReady(s))
-      SshcStep(s,SSHC_STEP_MS);
+      SshcStep(s,SSHC_STEP_MS,TRUE);
     else {
       k=MinI64(n,MinI64(s->ch_win,s->ch_max));
       SbInit(&b,s->mb,SSH_MAX_PKT);
@@ -1346,6 +1401,7 @@ U0 SshcToEnd(CSshC *s)
 
 U0 SshcCaught(CSshC *s)
 {//In a catch: Ctrl-Alt-C, or an error of ours. The connection ends in an orderly way.
+  BreakLock;			//Until SshcEnd is done
   Fs->catch_except=TRUE;
   s->cut=TRUE;			//Perhaps in the middle of a packet: nothing more can be sent
   if (Fs->except_ch=='Break') SshcFail(s,"Stopped.");
@@ -1434,8 +1490,7 @@ public Bool SshGet(U8 *address,U8 *there,U8 *here)
 	if (s->exit || !s->file || s->file_n!=s->file_size)
 	  SshcFail(s,"The file didn't arrive whole. Nothing was written here.");
 	else {
-	  FileWrite(here,s->file,s->file_n);
-	  if (FileFind(here)) ok=TRUE;
+	  if (FileWrite(here,s->file,s->file_n)) ok=TRUE;	//An older file there proves nothing
 	  else SshcFail(s,"%s can't be written.",name);
 	}
       }
@@ -1471,7 +1526,7 @@ public Bool SshPut(U8 *address,U8 *here,U8 *there)
   else if (s=SshcNew(address)) {
     try {
       if (SshcOpen(s) && SshcChanOpen(s)) {
-	cmd=MStrPrint("cat >%s && [ $$(wc -c <%s) -eq %d ] && cat <%s >%s && rm %s || { rm -f %s; exit 1; }",
+	cmd=MStrPrint("cat >%s && [ $$(wc -c <%s) -eq %d ] && cat <%s >%s && rm -- %s || { rm -f -- %s; exit 1; }",
 	      part,part,size,part,q,part,part);
 	ok=SshcAskFor(s,"exec",cmd);
 	Free(cmd);
@@ -1607,7 +1662,7 @@ U0 SshcTerm(CSshC *s)
     }
     if (s->keys_n) SshcKeysSend(s);
     for (n=0;n<16 && !s->done && !s->ch_shut && SshcReady(s);n++) {	//A few, then keys again
-      SshcStep(s,SSHC_STEP_MS);
+      SshcStep(s,SSHC_STEP_MS,TRUE);
       busy=TRUE;
     }
     if (!s->done) SshcWatch(s);
@@ -1675,6 +1730,7 @@ public I64 Ssh(U8 *address,Bool whole=FALSE)
     }
   } catch
     SshcCaught(s);
+  BreakLock;			//Until SshcEnd is done
   if (pushed) {
     Fs->draw_it=NULL;		//Before the picture goes
     SettingsPop(,TSF_SAME_SONG);
