@@ -5,6 +5,7 @@ CalicOS runs BinT.HC once while every disk write is recorded. Then the writes of
 replayed one by one: after each, the file must be complete in its old place or in the bin. Where it has
 both names, that disk is started: CalicOS must leave the file in its old place only. About 2 minutes.
 """
+import re
 import shutil
 import subprocess
 import sys
@@ -22,10 +23,11 @@ def ssh_runner(source):
     """Exercise the image's SshRun and output hooks without keys or a network.
     Substitute only the channel sink and give the test its own symbols.
     """
-    hooks = source[source.index(b"U0 SshCapChar("):source.index(b"\nBool SshChanSend(")]  # Not the extern at the top
+    hooks = source[source.index(b"U0 SshCapChar("):source.index(b"\nU0 SshGlobalReq(")]  # The output hooks only
     run = source[source.index(b"I64 SshRun("):source.index(b"U0 SshPrompt(")]
     run = run.replace(b"  s->last_t=cnts.jiffies;\n", b"")  # The session's own clock: s is only a name here
-    assert b"s->" not in run, "SshRun uses more of the session now"
+    assert not re.search(rb"(?<!F)s->", run), "SshRun uses more of the session now"
+    assert hooks.count(b"\n}\n") == 3, "other functions stand between the output hooks now"
     return (hooks + run).replace(b"CSsh *", b"U8 *").replace(b"Ssh", b"BinTSsh").replace(
         b"ssh_", b"bint_ssh_").replace(b"SSH_CAP_MAX", b"4096")
 

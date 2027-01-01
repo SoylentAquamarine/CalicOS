@@ -294,17 +294,43 @@ Bool AhciPortStart(CAhciDisk *a)
   return a->blks>0;
 }
 
+Bool AhciIs(I64 b,I64 dv,I64 f)
+{//Is it an AHCI controller? Many Intel computers run theirs in "RAID mode": class 0104, the registers are the same.
+  I64 cls=PCIReadU32(b,dv,f,8)>>8;
+  if (cls==0x010601) return TRUE;
+  if (cls>>8!=0x0104 || PCIReadU16(b,dv,f,0)!=0x8086) return FALSE;
+  if ((PCIReadU32(b,dv,f,0x20)&7)==4) return FALSE;	//A 64-bit BAR 4: another kind (VMD), BAR 5 is its upper half
+  return !(PCIReadU32(b,dv,f,0x24)&1);
+}
+
+Bool AhciMember(CAhciDisk *a)
+{//Does the disk belong to an Intel RAID array? Writing to one disk of an array would damage it.
+  U8 *buf;
+  Bool res=TRUE;	//Not readable: better not used
+  if (a->optical || a->blks<4) return FALSE;
+  buf=CAlloc(BLK_SIZE+1);
+  if (AhciXfer(a,buf,a->blks-2,1,FALSE))
+    res=!StrNCmp(buf,"Intel Raid ISM Cfg Sig",22);
+  Free(buf);
+  return res;
+}
+
 U0 AhciHba(I64 b,I64 dv,I64 f)
 {//Take one controller, start every port with an ATA disk on it.
   I64 bar,i,ports_impl,n=0,sig;
   U8 *abar,*p;
   U32 *g;
   CAhciDisk *a;
+  Bool raid=PCIReadU32(b,dv,f,8)>>8!=0x010601;
   bar=PCIReadU32(b,dv,f,0x24)&~0xF;
   "AHCI %02X:%02X.%d ABAR %X\n",b,dv,f,bar;
   if (!bar || !(abar=MmioMap(bar,0x1100)))
     return;
   g=abar;
+  if (g[4]>>16>1) {	//Its AHCI version: 0.95 to 1.3.1
+    "Not AHCI: version %08X\n",g[4];
+    return;
+  }
   PCIWriteU16(b,dv,f,4,PCIReadU16(b,dv,f,4)|6);
   if (g[9]&1) {//BIOS/OS handoff
     g[10]=g[10]|2;
@@ -328,11 +354,14 @@ U0 AhciHba(I64 b,I64 dv,I64 f)
 	a=&ahci_disk[ahci_cnt];
 	MemSet(a,0,sizeof(CAhciDisk));
 	a->port=p; a->bus=b; a->pdev=dv; a->fun=f; a->num=ahci_cnt;
-	if (AhciPortStart(a)) {
+	if (!AhciPortStart(a))
+	  "AHCI port %d: no disk started (signature %08X)\n",i,sig;
+	else if (raid && AhciMember(a))
+	  "AHCI port %d: part of a RAID array or not readable, left alone\n",i;
+	else {
 	  "AHCI disk %d: port %d, %d blocks\n",a->num,i,a->blks;
 	  ahci_cnt++;
-	} else
-	  "AHCI port %d: no disk started (signature %08X)\n",i,sig;
+	}
       }
     }
 }
@@ -527,8 +556,7 @@ public I64 AhciMountAll()
     for (b=0;b<256;b++)
       for (dv=0;dv<32;dv++)
 	for (f=0;f<8;f++)
-	  if (ahci_cnt<AHCI_MAX && PCIReadU16(b,dv,f,0)!=0xFFFF &&
-		PCIReadU32(b,dv,f,8)>>8==0x010601)
+	  if (ahci_cnt<AHCI_MAX && PCIReadU16(b,dv,f,0)!=0xFFFF && AhciIs(b,dv,f))
 	    AhciHba(b,dv,f);
     for (k=0;k<ahci_cnt;k++)
       if (!ahci_disk[k].optical)

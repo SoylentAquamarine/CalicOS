@@ -1,20 +1,20 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 10:06)
+## Now (1 Jan 2027, 16:13)
 
-**In short.** The core comes first. Both computers run build 8 of 0.1.4 since 31 December, 22:45. Everything for build 9 is being finished and merged, one piece at a time.
+**In short.** The core comes first. Both computers run build 9 of 0.1.4 since 1 January, 16:07. Build 10 is being finished and merged, one piece at a time.
 
 **Next**
-1. Merge what is in its last tests: pulled-out USB sticks
-2. Build 9 with all of it: every test in QEMU, then VirtualBox, then the HP and the MacBook
+1. Build 9: the disk error in VirtualBox (110), and the eleven old folder entries (90)
+2. Build 10: the test worker, the graceful shutdown's second round (108), the walled command line, faster drawing
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
-4. Then the rest of ring 3, the root of C, video. Windows and everything else wait
+4. Then the rest of ring 3 and the root of C. Windows and everything else wait
 
-**Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
+**Jobs running:** the test worker (built into CalicOS: a computer fetches signed test jobs by itself), shutdown, terminal, video, and one queue for the tests of all our computers. Paused: SQLite, RISC-V, ring 3's next part
 
 **Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), the network (107), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
-**The machines: both run be7c7d9 (0.1.4, build 8).**
+**The machines: both run 5cb868e (0.1.4, build 9).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
 
 **Waiting for Steve, no hurry**
@@ -25,6 +25,51 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 17:05. Into main for build 10: a person's own walled program may ask to read a folder.**
+- When it looks for a file outside its own folder, and the file is there, a question comes up with the program's whole path and the folder. "Don't allow" is first. A yes is only for reading, only for that one folder, until the program ends. Folders with keys and passwords are never offered
+- All parts of the permissions, ring 3, command line, documents, calls and start-up tests passed on its own build
+
+**1 Jan, 16:55. Two serious finds by the test worker, within an hour of build 9 going on: the MacBook couldn't read its disk any more (110), and the HP restarted during a ring 3 test (111).**
+- *MacBook:* its disk is healthy. Very likely one wrong value of the clock, at the moment its counter overflows, ended our wait for the disk. Then build 9 closed the disk, and a fault kept even reading from working. All of it is being repaired
+- *HP:* it restarted within a second or two while random lines ran in ring 3. Either the program caused a fault in the system and our own test worker restarted it, or the power was gone for a moment. Open
+- *110 is shown on build 9 in a virtual machine,* with a wrong clock value as on the MacBook, and without any help on a computer that has no HPET. The repair is built and being tested
+- All test jobs on both are stopped. 110 comes before everything else now
+- *The laptop* has its partition for CalicOS, beside Linux. File system checked before and after, Linux is still the normal start. CalicOS hasn't been started on it yet
+
+**1 Jan, 16:45. Into main for build 10: the network's retries. And one queue for the tests of all computers.**
+- *Network:* a packet that couldn't go out was tried again every millisecond. Now with growing pauses, and a connection whose firewall rule is gone ends with a clear message. The same refusal again and again is one line in the log with a number. net_vm, both SSH tests and the start-up test passed on its own full build. Not tried on a real computer yet
+- *Open from it:* the updater takes its rule away right after closing, so our side doesn't say goodbye. Harmless, the next repair of the updater should wait for the end
+- *The queue* (tools/fleet.py, tools/gate.py) runs each test on whichever computer has room. 45 tests of its own passed
+- *Disk error (110):* shown in QEMU with a control case: one failed flush during the start ends in the debugger. Single read and write errors are survived. The repair is built, its tests are running
+- *My mistake:* I called that shown before I had looked at the pictures. The first version of the test was wrong
+- *The laptop:* CalicOS beside Linux passes in a virtual machine. Its partition on the real one is being prepared, the first start waits for Steve
+
+**1 Jan, 16:13. Build 9 runs on the HP and the MacBook.**
+- *Hardware tests:* ten of eleven automatic ones passed on both, three restarts each included. Storage says "fail" on both because of the eleven old folder entries (90). Files are written, read and copied right
+- *VirtualBox:* six of seven machines passed, the USB one four times in a row. The seventh (UEFI from SATA): first VirtualBox's service wasn't up yet, then a check of ours was out of date (both corrected in the test), and in the third run **the start ended in the debugger after a disk error (110)**. So VirtualBox isn't clean yet
+- *My mistake:* the MacBook didn't answer for three minutes, and I took it for a hang. Somebody was using it, and the test worker pauses then. Its list says so now
+- *Found by the worker on the MacBook:* a connection whose firewall rule goes too early tries its last packet about 1000 times a second. Being repaired (claude/tcp-retry)
+- *Build 10:* 30 more tests passed
+
+**1 Jan, 15:45. In main, for build 10: the walled command line, old IDE disks, RAID mode (109). Build 9 stays as it is on claude/build9.**
+- *The 16 usual tests passed* on the three together (1feeb16), so did 14 attack rounds (57 to 70)
+- *Found on the way:* a program with a very long path couldn't read or write any file in ring 3. Repaired
+- *Build 9:* power cuts on seven kinds of disk did no damage, also during an update and with a database. The updater went forward, on and back. Left: large memory, VirtualBox, the two computers
+- *The HP and the MacBook fetch their test jobs by themselves* since about 15:30, with the worker loaded by hand: more than 130 jobs by 15:38. It becomes part of CalicOS with build 10
+- *Steve decided:* a person's program may ask to read a folder (being built), and a rescue mode belongs on the live stick (docs/LIVE-ISO-DEPLOYMENT.md)
+
+**1 Jan, 15:23. Build 9 passed the usual tests; now power cuts on seven kinds of disk and the updater. Then large memory, VirtualBox, and the two computers.**
+- All 14 parts of the log's test, all parts of the shutdown's except the one finding (108), all of SSH, network, ring 3, music, games and old disks
+- The AMD test and some others ran on a second computer: one queue now spreads the tests (branch claude/fleet, in use, not merged)
+- *Build 10 is being collected* on claude/build10: the walled command line, old IDE disks as start drive, Intel controllers in RAID mode (109)
+- *New job:* CalicOS on a laptop beside its Linux, without changing anything in its BIOS. First in QEMU with the same disks
+
+**1 Jan, 15:10. Build 9: more than 40 test runs passed so far, two failures explained, the rest is running.**
+- *The shutdown left out a disk once:* a real fault, known problem 108. It cost nothing on the start-up disk. Build 9 goes out with it, because both computers have one disk in use; the repair comes with build 10
+- *The Recycle Bin test* passes again; CalicOS itself had no fault there. The test copies a piece out of the SSH file, and two functions of the network's repair had moved into that piece. Two repairs of mine before that (969a138, e92a39a) missed the cause, and were pushed without a run that passed
+- *Six new attack rounds (51 to 56)* and eight parts of the log's test passed, the first ones on a second laptop
+- *New, Steve's wish:* a test worker in CalicOS with a switch in the Control Panel. In the published image it is off and has no address and no key
 
 **1 Jan, 14:41. In main: the network's eight repairs (known problem 107). Main is now what is tested as build 9.**
 - *What people notice:* one SSH command right after another needs 0.1 s, up to 18 s before. CalicOS notices when another computer already has its address. A line typed while much is being sent isn't lost

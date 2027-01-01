@@ -321,4 +321,6 @@ U0 BlkDevsInitAll()
     if (!BootDrvThere && !BootOnNVMe)
       NVKMountAll;
   }
+  if (!BootDrvThere)
+    MountIDEAuto;	//An old controller, or a virtual machine's IDE. Its first disk becomes C
 }

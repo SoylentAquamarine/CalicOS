@@ -2,6 +2,7 @@
 """System calls of ring 3 with random values: python3 -B tools/tests/calls_fuzz_vm.py IMAGE [--seed N] [--runs N] [--calls N] [--each]
 A program without a yes to anything calls everything there is: with addresses of the kernel, at the edge of its memory,
 or that can't be, with sizes below zero, names outside its folder, and records full of such values. Each run is a seed.
+After that a program of a person's own looks into a hundred folders, a thousand times: three times no is enough.
 Then: the system goes on, the kernel's memory is as it was, and no file has changed but the program's own. About two minutes.
 --each: the program writes down every call before it makes it, to find the one that went wrong (slow). In QEMU.
 --src: src/System/Ring3 comes from this checkout. --same: every run has the same seed, to see whether memory gets lost.
@@ -52,6 +53,8 @@ U0 Runs()
     Put(st,"%d %d %d",res,c==0x10000,(sys_code_bp->used_u8s-mem)/1024);
     DocClear;
   }
+  R3App("C:/Home/Many/Many.HC");	//A thousand questions, if it could
+  WinToTop(Fs);
   Put("END","x");
 }
 Runs;
@@ -85,6 +88,11 @@ def main():
         sv.run("mmd", "-i", c, "::/" + d, ok=False)
     put("Programs/CallFuzz/Run.HC", (ROOT / "tools/tests/calls_fuzz/Run.HC").read_bytes())
     put("Programs/CallFuzz/Parts/Good.HC", b"I64 Good() {return 5;}\n;\n")
+    sv.run("mmd", "-i", c, "::/Home/Many")
+    put("Home/Many/Many.HC", (ROOT / "tools/tests/calls_fuzz/Many.HC").read_bytes())
+    for k in range(20):
+        sv.run("mmd", "-i", c, f"::/Home/Many/d{k}")
+        put(f"Home/Many/d{k}/a.TXT", b"x")
     guest = GUEST
     for k, v in (("RUNS", o.runs), ("SEED", o.seed), ("STEP", int(not o.same)), ("CALLS", o.calls), ("EACH", int(o.each)), ("OWN", OWN)):
         guest = guest.replace(f"@{k}@", str(v))
@@ -114,7 +122,7 @@ def main():
     began = moved = time.time()
     last, done = "", 0
     try:
-        while time.time() - moved < 90 and done < o.runs:
+        while time.time() - moved < 90 and (done < o.runs or not get("::/Home/OUT/END.TXT")):
             for _ in range(3):  # QEMU on this PC misses finished disk reads unless it is spoken to
                 say("info status")
                 time.sleep(.25)
@@ -147,6 +155,8 @@ def main():
         check(res[:2] == ["0", "1"], f"seed {o.seed+k*(not o.same)}: result {res[0]}, the kernel's memory as it was: {res[1]}{more}")
     last = get(f"{OWN}/done.TXT").split()
     check(len(last) == 3 and last[0] == str(o.calls), f"the last program made all its calls: {last[:1]}, {int(last[1], 16) if len(last) == 3 else 0} of them answered")
+    many = get("::/Home/Ring3/Files/Home-Many-Many.HC/done.TXT")
+    check(many == "1000 0", "a thousand looks into other folders: " + repr(many))
     after = files()
     new = sorted(f for f in after if f not in before)
     gone = sorted(f for f in before if f not in after)

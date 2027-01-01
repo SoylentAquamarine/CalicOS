@@ -36,7 +36,7 @@
 
 * $FG,2$64-bit pointers$FG$.  All memory, even more than 4Gig, can be directly accessed by all ring 0 tasks on all cores at all times.
 
-* $FG,2$Ring 0$FG$, the highest CPU privileged mode, for the system and for your own code at the command line.  No off-limits insts there.
+* $FG,2$Ring 0$FG$, the highest CPU privileged mode, for the system and for your own code in a terminal with full rights.  No off-limits insts there.
 
 * $FG,2$2D/3D$FG$ graphics library
 

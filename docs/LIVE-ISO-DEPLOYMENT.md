@@ -23,3 +23,15 @@ Status: design target; implementation and hybrid ISO validation remain pending.
 ## Loading everything into memory
 
 Steve, 31 December 2026. The live system can copy itself into memory at the start and run from there: no hard disk needed, and one that is there isn't touched. It looks at the memory, suggests what to load and how large the RAM disk should be, and the person can change both before the start goes on. The steps are under [File systems](../ROADMAP.md#file-systems) in the roadmap.
+
+## Rescue mode
+
+Steve, 1 January 2027: rescue belongs on the live USB stick, not in the safe mode of an installed system. Safe mode on the disk stays as it is: one processor, plain drivers, but still with the log and the person's own start files.
+
+A choice in the stick's start menu, for an installed CalicOS that doesn't start any more. What it needs:
+
+- Start from the stick alone: no log, settings or start files are taken from the installed drive, and nothing is written to it without a question
+- Show the installed drive's log of the last starts, and what is wrong in plain words
+- Switch back to the other system version, move the person's start files out of the way, check the drive, copy files to another disk
+
+Not started.

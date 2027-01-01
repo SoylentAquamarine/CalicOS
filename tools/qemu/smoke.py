@@ -314,9 +314,11 @@ def watch(vm, group, opt):
     if why:
         return {}, None, why + ' waiting for the desktop'
     time.sleep(5)          # USB drives must still be there 5 s after the desktop is up
-    for k in ('spc', 'down', 'up', 'up', 'ret'):   # Start > Terminal: the first, then round to the last but one
+    vm.monitor('sendkey ctrl-alt-shift-t')  # The terminal with full rights asks first, and No is in front
+    time.sleep(4)
+    for k in ('right', 'ret'):
         vm.monitor('sendkey ' + k)
-        time.sleep(0.3)
+        time.sleep(0.5)
     time.sleep(4)
     vm.type('#include "%s:/S.HC"\n' % ('L' if group.usb else 'E'))
     why = wait_for(30, vm, lambda: parse(vm.serial())[0])

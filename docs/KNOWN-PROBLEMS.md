@@ -35,6 +35,17 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **7. Only one USB stick is shown at a time.** Medium.
 - *Seen:* 31 December, in QEMU, by the planning chat. Started from one stick, a second one doesn't appear. Two disks with the same build of CalicOS can't be told apart, and then the first is used
 
+**108. Shutting down can leave out a disk that a program had locked.** Medium.
+- *Seen:* 1 January, tests of build 9: `held` in `shutdown_vm.py` failed once in four runs with "disks written out: none"
+- *Cause:* ending the program that holds a disk also marks the disk as not ready, until its next read or write. The shutdown passes over a disk with that mark, and doesn't say so
+- *What it can cost:* nothing on the start-up disk: saving flushes, and the log flushes it once more at the end. On a second disk nothing comes afterwards, so its last writes may still be in the disk's own memory when the power goes
+- *Repair:* on the branch claude/shutdown2, being tested, not in build 9
+
+**109. Disks aren't found when an Intel computer runs its disk controller in RAID mode.** High: CalicOS can't be installed there.
+- *Seen:* 1 January, reading, before putting CalicOS on an HP 17-by3xxx laptop. Many laptops with Intel processors are delivered that way, often without a choice in the BIOS
+- *Cause:* the driver asks for the class "AHCI" (0106). In RAID mode the same controller says 0104
+- *Repaired in main (fcc845e), for build 10.* A disk that belongs to a RAID array is left alone. `raid_mode_vm.py` tests both with QEMU's controller pretending. Not tried on a real computer yet: the HP 17 laptop will be the first
+
 **105. On old USB ports (OHCI) the keyboard can stay silent after a stick hung.** Low.
 - *Seen:* 1 January, only in QEMU, with a stick that answers late on purpose: build 8 in 1 of 6 tries. The stick goes on working, the keyboard comes back with a restart. The cause isn't known
 - *Since the repair of 104:* not seen in 16 tries. Single lost keys in these tests are QEMU's own, its log says so
@@ -83,8 +94,19 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **88. After some typing mistakes the next line in the ring 3 command line fails.** Low.
 - *Found:* 31 December. Only that program is stopped. Repaired in 0ca99f0 for build 8, not tested yet
 
-**90. Eleven old folders on the HP have a wrong entry for the folder above.** Low.
-- *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged
+**110. After one failed disk flush nothing can be read any more, and a start ends in the debugger.** High. Since build 9.
+- *Found:* 1 January, in VirtualBox (UEFI, SATA), once in two starts. Shown in QEMU with a control case: one failed flush during the start, and there is no desktop. Single read or write errors do no harm
+- *On the MacBook too:* since 16:37 on 1 January, half an hour after its update, every read of C: failed there. Its memory shows the same chain, and a disk without any error
+- *Cause:* when a disk can't confirm that data is really saved, build 9 writes nothing more to it, on purpose. But reading first wants to write out a changed block of the file table, so it fails too. And the start saves its settings without a safety net
+- *Why a good disk "failed", very likely:* the lower half of the MacBook's clock counter (HPET) overflows every 171.799 seconds. The error came at the tenth time, to the millisecond. If the clock is read at just that moment, it can be wrong by 171.8 seconds, and our wait for the disk took one wrong value for the end of its 30 seconds. A wrong value hasn't been caught yet. VirtualBox's error, 12 seconds after the start, doesn't fit this and is still open
+- *Until it is repaired:* a restart makes the disk usable again. What was being written at that moment may be missing. The repair is being built (branch claude/ahci-recover)
+
+**111. The HP restarted while a ring 3 test program ran.** High until the cause is known.
+- *Seen:* 1 January, 16:45, build 9. Random lines ran in ring 3 as a test job, and within a second or two the computer started again, without a note of a crash
+- *Open:* the test worker restarts a computer by itself when the system faults during a job. It may have done that here, and lost the note of the fault. Or the power was gone for a moment. If it was a fault, a ring 3 program caused it, and that must never be possible. Being looked into
+
+**90. Eleven old folders on the HP and the MacBook have a wrong entry for the folder above.** Low.
+- *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged. 1 January: the MacBook has the same eleven. A repair for them is written (branch claude/dotdot), not tested yet. Until then the hardware test's storage part says "fail" on both
 
 **91. No sound on the MacBook.** Medium.
 - *Seen:* 31 December, build 7, by the hardware test: the driver is loaded, but the card plays nothing

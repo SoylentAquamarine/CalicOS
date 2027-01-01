@@ -531,6 +531,7 @@ System/Help/Start.DD
 System/Help/StdOutTask.DD
 System/Help/Streams.DD
 System/Help/CALICOSZ.DD
+System/Help/Terminal.DD
 System/Help/TextBase.DD
 System/Help/TimeCycles.DD
 System/Help/TimeDate.DD
