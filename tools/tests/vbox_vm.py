@@ -98,7 +98,8 @@ U0 VbKept()
 U0 VbMain(I64)
 {
   I64 i,x,y;
-  Bool moved=FALSE,down=FALSE,typed=FALSE;
+  Bool moved=FALSE,down=FALSE,typed=FALSE,term=FALSE;
+  CTask *front;
   F64 t0;
   U8 *st;
   for (i=0;i<1000 && !desktop_drawn;i++) Sleep(100);
@@ -126,6 +127,12 @@ U0 VbMain(I64)
     if (ms.lb && !down) {
       down=TRUE;
       SmSerial("VBOX|CLICK|%d,%d\n",ms.pos.x,ms.pos.y);
+    }
+    front=sys_focus_task;
+    if (!term && TaskValidate(front) && Bt(&front->task_flags,TASKf_CMD_LINE_PMT) &&
+	  !StrCmp(front->task_title,"Terminal")) {
+      term=TRUE;
+      SmSerial("VBOX|TERMINAL|%d\n",ToI64((tS-t0)*1000));
     }
     if (!(i%50)) typed=FileFind("C:/Home/VBox/Typed.TXT");
     Sleep(10);
@@ -411,6 +418,9 @@ def wait(vm, seconds, text, times=1, quiet=None):
         time.sleep(0.3)
 
 
+TERMINAL = 20       # s. On an idle computer it takes less than one; a slow disk makes it longer, and that is printed
+
+
 def by_hand(vm):
     """Click Start with the mouse, choose Terminal with the keys, type a command. '' or why the mouse can't be tried."""
     # Fast into the corner, a rest, then slowly: a slow step is one pixel, a fast one more, and the button is small
@@ -423,7 +433,10 @@ def by_hand(vm):
         vm.codes("39", "b9")        # Space opens the menu too
     for key in (("e0", "50", "e0", "d0"), ("e0", "48", "e0", "c8"), ("e0", "48", "e0", "c8"), ("1c", "9c")):
         vm.codes(*key)
-    time.sleep(3)
+    began = time.monotonic()
+    late = wait(vm, TERMINAL, "VBOX|TERMINAL")  # What is typed before its prompt is there goes nowhere
+    vm.terminal = f"no terminal after {TERMINAL} s" if late else f"the terminal was there {time.monotonic() - began:.1f} s after its key"
+    time.sleep(0.5)
     vm.type(TYPED)
     return why
 
@@ -467,11 +480,13 @@ def judge(vm, name, rows):
     for n in names + ["kept-after-restart"]*bool(again):
         ok, why = results.get(n, (False, "no result"))
         detail = {"network": info.get("NET", ""), "sound": info.get("SOUND", ""), "disk-write": info.get("DISK", ""),
-                  "mouse-moves": info.get("LOOKED", "")}.get(n, "")
+                  "mouse-moves": info.get("LOOKED", ""), "keyboard": vm.terminal}.get(n, "")
         if n == "memory-size" and ok:
             low, high = map(int, info["MEM"].split())
             ok = low >= memory*0.4 if memory < 4096 else low >= 1800 and high >= 1000
             detail = f"{low} MB below 2 GB, {high} MB above"
+        if n == "keyboard" and why:
+            why += f" ({vm.terminal})"
         rows.append((n, "PASS" if ok else "FAIL", why or detail))
     if again:
         whole = vm.read(DIR + "Keep.BIN") == bytes((i + 5) & 255 for i in range(700000))
