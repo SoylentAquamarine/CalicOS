@@ -238,6 +238,30 @@ I64 Watch(U8 *)
   g_off=TRUE;
   return 0;
 }
+I64 g_hold=0,g_holds=0;
+Bool g_hstop=FALSE;
+I64 Hold(U8 *)
+{//How long the cache's lock is held: in there the first processor's interrupts are off
+  I64 t;
+  while (!g_hstop) {
+    while (!Bt(&sys_semas[SEMA_DSK_CACHE],0) && !g_hstop);
+    t=GetTSC;
+    while (Bt(&sys_semas[SEMA_DSK_CACHE],0) && !g_hstop);
+    t=(GetTSC-t)*1000000/cnts.time_stamp_freq;
+    if (t>g_hold) g_hold=t;
+    g_h[MinI64(t,2047)]++;
+    g_holds++;
+  }
+  return 0;
+}
+U0 HoldSay(U8 *what)
+{
+  I64 i,n=0;
+  for (i=2047;i>0 && n+g_h[i]<=g_holds/1000;i--) n+=g_h[i];
+  Say("%s: the lock was seen held %d times, 999 of 1000 for %d us or less, longest %d us",what,g_holds,i,g_hold);
+  MemSet(g_h,0,sizeof(g_h));
+  g_hold=g_holds=0;
+}
 U0 Look(U8 *what)
 {
   I64 i,n=0,all=0;
@@ -272,6 +296,17 @@ U0 Main()
   Look("emptying the cache");
   Say("%d ms each, with reading it again; %d blocks",(cnts.jiffies-t0)/20,blkdev.cache_size/BLK_SIZE);
   g_stop=TRUE;
+  Sleep(50);
+  MemSet(g_h,0,sizeof(g_h));
+  JobQue(&Hold,NULL,1);
+  for (i=0;i<1000;i++) BlkRead(g_dv,g_buf,g_blk,8192);
+  HoldSay("reading");
+  for (i=0;i<20;i++) {
+    DskCacheInvalidate(g_dv);
+    BlkRead(g_dv,g_buf,g_blk,8192);
+  }
+  HoldSay("emptying and filling");
+  g_hstop=TRUE;
   Check(TRUE,"measured");
 }
 ''')
