@@ -102,6 +102,18 @@ public U0 CmpNamesDel()
   Fs->cmp_names=NULL;
 }
 
+I64 CmpNamesOpen()
+{//How many classes and functions are only announced in the names from before
+  I64 i,res=0;
+  CHashTable *t;
+  CHashFun *tmpf;
+  for (t=Fs->cmp_names;t && t!=cmp.asm_hash;t=t->next)
+    for (i=0;i<=t->mask;i++)
+      for (tmpf=t->body[i];tmpf;tmpf=tmpf->next)
+	if (tmpf->type&(HTT_CLASS|HTT_FUN) && Bt(&tmpf->flags,Cf_EXTERN)) res++;
+  return res;
+}
+
 CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
 {
   CAOTCtrl *aotc,*old_aot=cc->aotc;
@@ -113,6 +125,9 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
   Bool okay=TRUE;
   CLexHashTableContext *htc=MAlloc(sizeof(CLexHashTableContext));
   CAOT *res=CAlloc(sizeof(CAOT)),*parent;
+  CHashTable *glbls,*locals;
+  I64 open=0;
+  Bool own=FALSE;	//A source for ring 3 that is wrong gives its names back
   if (parent=cc->aot) {
     res->parent_aot=parent;
     QueIns(res,parent->last);
@@ -148,6 +163,12 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
   cc->htc.local_hash_table->next=cc->htc.glbl_hash_table;
   cc->htc.local_var_lst=cc->htc.fun; //HolyC local vars
   cc->htc.fun=NULL;
+  glbls=cc->htc.glbl_hash_table;
+  locals=cc->htc.local_hash_table;
+  if (cc->flags&CCF_AOT_COMPILE && cc->aot_depth==1 && Bt(&cc->opts,OPTf_NO_EXE)) {
+    own=TRUE;
+    if (Fs->cmp_keep) open=CmpNamesOpen;
+  }
   try {
     if (cmp_flags&CMPF_LEX_FIRST)
       Lex(cc);
@@ -189,7 +210,8 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
     if (Fs->except_ch=='Compiler' && !(cmp_flags&CMPF_ASM_BLK)) {
       LexPutPos(cc);
       Fs->catch_except=TRUE;
-    }
+    } else
+      own=FALSE;	//Stopped anywhere: a name may be half made
     okay=FALSE;
   }
   if (!okay) {
@@ -200,6 +222,11 @@ CAOT *CmpJoin(CCmpCtrl *cc,I64 cmp_flags,U8 *map_name=NULL,U8 mapfile_drv_let=0)
     LinkedLstDel(aotc->bin);
     res=NULL;
     if (Fs->cmp_keep && Fs->cmp_names && cc->aot_depth==1) CmpNamesFresh;
+    //If it filled in a class from before, that one points to classes in here: then they stay
+    if (own && (!Fs->cmp_keep || CmpNamesOpen==open)) {
+      HashTableDel(locals);
+      HashTableDel(glbls);
+    }
   } else {
     if (map_name)
       MapFileWrite(cc->htc.glbl_hash_table,map_name,mapfile_drv_let);
