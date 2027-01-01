@@ -937,18 +937,41 @@ CR3Proc *R3Load(U8 *filename,Bool more=FALSE)
   return p;
 }
 
+U0 R3LoadUndo(CR3Proc *p,I64 base,I64 blks,I64 tab_len)
+{//A module that couldn't be taken in: its names and its memory go. It wasn't open to the program yet
+  I64 i;
+  CHashExport *ex;
+  CHash **prev;
+  for (i=0;i<=p->syms->mask;i++) {
+    prev=&p->syms->body[i];
+    while (ex=*prev)
+      if (ex->val>=base) {	//All those before lie below it
+	*prev=ex->next;
+	HashDel(ex);
+      } else
+	prev=&ex->next;
+  }
+  p->tab_len=tab_len;
+  while (p->blk_cnt>blks) R3BlockFree(p);
+}
+
 I64 R3LoadMore(CR3Proc *p,U8 *filename)
 {//Another module for a program that runs, from its own task while the kernel answers it. Where it starts,
 //0 if it doesn't fit, -1 if it is empty. It is mapped only when all of it is right. The caller does R3Arm afterwards
   CBinFile *bfh;
   U8 *img;
-  I64 size,len,base=p->img_next,res=0;
+  I64 size,len,base=p->img_next,res=0,i,n,blks=-1,tab_len=p->tab_len;
   if (!p->syms || !(bfh=FileRead(filename,&size))) return 0;
   try {
     if (size>sizeof(CBinFile) && bfh->bin_signature==BIN_SIGNATURE_VAL && bfh->org==INVALID_PTR) {
       len=bfh->patch_table_offset-sizeof(CBinFile);
       if (!len) res=-1;
       else if (0<len<=size-sizeof(CBinFile) && base+len+(R3_START_PAGES+1)<<12-R3_IMG<=R3_IMG_MAX) {
+	n=(len+0xFFF)>>12+R3_START_PAGES;
+	for (i=0;i<n;i+=512)	//All tables first, they stay: then R3Map has nothing to ask for
+	  R3Table(p,base+i<<12);
+	R3Table(p,base+(n-1)<<12);
+	blks=p->blk_cnt;
 	img=R3Block(p,(len+0xFFF)>>12);
 	MemCpy(img,bfh(U8 *)+sizeof(CBinFile),len);
 	if (res=R3Patch(p,img,len,bfh(U8 *)+bfh->patch_table_offset,bfh(U8 *)+size,base,TRUE))
@@ -959,6 +982,7 @@ I64 R3LoadMore(CR3Proc *p,U8 *filename)
     Fs->catch_except=TRUE;
     res=0;
   }
+  if (!res && blks>=0) R3LoadUndo(p,base,blks,tab_len);
   Free(bfh);
   return res;
 }
