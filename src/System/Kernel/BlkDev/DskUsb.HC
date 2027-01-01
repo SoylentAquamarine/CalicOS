@@ -1246,20 +1246,7 @@ Bool UsbReady(CUsbDev *d)
   return FALSE;
 }
 
-extern Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr);
-
-U0 UsbUnsure(Bool on)
-{//For StartUp/DiskWatch.HC, which tells the user, and for who needs to know that a flush proves nothing
-  I64 i;
-  CBlkDev *bd;
-  for (i=0;i<BLKDEVS_NUM;i++) {
-    bd=&blkdev.blkdevs[i];
-    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer) {
-      if (on) bd->flags|=BDF_FLUSH_UNSURE;
-      else bd->flags&=~BDF_FLUSH_UNSURE;
-    }
-  }
-}
+extern U0 UsbUnsure(Bool on);
 
 Bool UsbFlush(CUsbDev *d)
 {//Have the disk write down what it still keeps in its own memory, as the SATA and NVMe drivers do
@@ -1445,6 +1432,19 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     }
   UsbUnlock;
   return res;
+}
+
+U0 UsbUnsure(Bool on)
+{//For StartUp/DiskWatch.HC, which tells the user, and for who needs to know that a flush proves nothing
+  I64 i;
+  CBlkDev *bd;
+  for (i=0;i<BLKDEVS_NUM;i++) {
+    bd=&blkdev.blkdevs[i];
+    if (bd->bd_signature==BD_SIGNATURE_VAL && bd->type==BDT_NVME && bd->RAM_dsk==&UsbXfer) {
+      if (on) bd->flags|=BDF_FLUSH_UNSURE;
+      else bd->flags&=~BDF_FLUSH_UNSURE;
+    }
+  }
 }
 
 U0 UsbSlotFree(CUsbDev *d)
