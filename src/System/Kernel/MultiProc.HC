@@ -269,6 +269,7 @@ CTask *SpawnQue(U0 (*fp_addr)(U8 *data),U8 *data=NULL,U8 *task_name=NULL,
   LBtr(&ctrl->flags,JOBCf_LOCKED);
   POPFD
   JobDel(tmpc);
+  if (!res) throw('OutMem',TRUE);
   return res;
 }
 
