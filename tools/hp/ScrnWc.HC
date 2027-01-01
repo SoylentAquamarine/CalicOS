@@ -289,6 +289,7 @@ public U0 ScrnWc()
     return;
   }
   "\nWrite combining ON, %d cores, PAT %016X, the screen also at %X\n",sc_cores,ScRdMsr(MSR_PAT),sc_screen;
+  "Its page entry there: %X, %d pages use entry 4\n",ScWalk(sc_screen),ScUses;
   try {
     dt_most=0;
     dt_page=FALSE;

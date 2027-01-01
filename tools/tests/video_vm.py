@@ -120,7 +120,7 @@ def wc(image, sizes, src):
                 g.do('ExeFile("C:/Home/Same.HC");')
                 first = plain(g.do(state))
                 for _ in range(3):  # more than once: nothing may be used up
-                    on = plain(g.do('"on %d pages %d;",ScWcOn,ScUses;VsRandom(60);VsDesktop;', 200))
+                    on = plain(g.do('"on %d ",ScWcOn;"pages %d;",ScUses;VsRandom(60);VsDesktop;', 200))
                     off = plain(g.do('"off %d;",ScWcOff;VsRandom(20);', 60))
                     good = len(re.findall(r": 0 wrong of [1-9]", on)) == 3 and "on 1 pages" in on and "pages 0" not in on
                     good = good and "off 1" in off and ": 0 wrong of 20" in off
