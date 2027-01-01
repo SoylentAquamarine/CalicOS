@@ -958,20 +958,22 @@ public U0 VtFeed(CVt *v,U8 *d,I64 n)
 U0 VtSize(CVt *v,I64 cols,I64 rows,Bool tall)
 {//A new size. What was there stays at the top left. The cursor's line stays on the screen.
   U32 *grid[2],*shown,*old;
-  I64 i,x,y,shift;
+  I64 i,x,y,shift[2];
   CDC *dc,*old_dc;
   cols=ClampI64(cols,2,VT_COLS_MAX);
   rows=ClampI64(rows,2,VT_ROWS_MAX);
-  shift=MaxI64(0,v->pen.y-(rows-1));
-  if (v->scr[0] && !v->alt)
-    for (y=0;y<shift;y++)
+  shift[0]=shift[1]=0;		//Each screen by its own cursor. The first one's is kept while the second shows
+  shift[v->alt]=MaxI64(0,v->pen.y-(rows-1));
+  if (v->alt) shift[0]=MaxI64(0,v->kept[0].y-(rows-1));
+  if (v->scr[0])
+    for (y=0;y<shift[0];y++)
       VtKeep(v,y);
   for (i=0;i<2;i++) {
     grid[i]=MAlloc(cols*rows*sizeof(U32));
     for (y=0;y<rows;y++)
       for (x=0;x<cols;x++)
-	if (v->scr[i] && x<v->cols && y+shift<v->rows)
-	  grid[i][(y*cols)+x]=v->scr[i][((y+shift)*v->cols)+x];
+	if (v->scr[i] && x<v->cols && y+shift[i]<v->rows)
+	  grid[i][(y*cols)+x]=v->scr[i][((y+shift[i])*v->cols)+x];
 	else
 	  grid[i][(y*cols)+x]=CH_SPACE|(LTGRAY<<12);
   }
@@ -996,7 +998,9 @@ U0 VtSize(CVt *v,I64 cols,I64 rows,Bool tall)
   v->bot=rows-1;
   v->all=TRUE;
   v->view=0;
-  VtGo(v,v->pen.x,v->pen.y-shift);
+  for (i=0;i<2;i++)
+    v->kept[i].y=MaxI64(0,v->kept[i].y-shift[i]);
+  VtGo(v,v->pen.x,v->pen.y-shift[v->alt]);
   if (old_dc) DCDel(old_dc);
 }
 
