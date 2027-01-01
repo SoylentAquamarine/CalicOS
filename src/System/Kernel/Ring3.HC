@@ -266,7 +266,7 @@ I64 R3Mem(CR3Proc *p,I64 size)
     }
     p->heap+=pages<<12;
   } catch {
-    Fs->catch_except=TRUE;
+    if (Fs->except_ch!='Break') Fs->catch_except=TRUE;	//That one ends the program: see R3Here
     if (first>=0) {//All or nothing. The tables stay for the next request
       for (i=0;i<pages;i++) {
 	t=R3Table(p,res+i<<12);
@@ -995,11 +995,13 @@ I64 R3LoadMore(CR3Proc *p,U8 *filename)
 	  R3Map(p,base,img,(len+0xFFF)>>12,R3_PG_WRITE);
       }
     }
+    if (!res && blks>=0) R3LoadUndo(p,base,blks,tab_len);
   } catch {
-    Fs->catch_except=TRUE;
+    if (Fs->except_ch!='Break') Fs->catch_except=TRUE;
+    else Free(bfh);	//It goes on to the program's end
+    if (blks>=0) R3LoadUndo(p,base,blks,tab_len);
     res=0;
   }
-  if (!res && blks>=0) R3LoadUndo(p,base,blks,tab_len);
   Free(bfh);
   return res;
 }
