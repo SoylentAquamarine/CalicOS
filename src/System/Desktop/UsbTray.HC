@@ -23,6 +23,16 @@ Bool UsbEjected(I64 l)
   return FALSE;
 }
 
+Bool UstUnsure(I64 l)
+{//A stick that never confirmed that it has put down what was written: Kernel/BlkDev/DskUsb.HC, UsbFlush
+  CDrv *dv;
+  if (!l) return FALSE;
+  dv=blkdev.let_to_drv[l-'A'];
+  if (dv->dv_signature==DRV_SIGNATURE_VAL && dv->bd->flags&BDF_FLUSH_UNSURE)
+    return TRUE;
+  return FALSE;
+}
+
 Bool UsbTrayThere()
 {
   I64 i,l=UsbLet;
@@ -76,9 +86,10 @@ U0 UsbTrayTip(U8 *st)
 {
   U8 l[32];
   UsbTrayLets(l);
-  if (UsbEjected(UsbLet))
-    StrCpy(st,"You can take the USB stick out");
-  else
+  if (UsbEjected(UsbLet)) {
+    if (UstUnsure(UsbLet)) StrCpy(st,"The USB stick can come out in half a minute");
+    else StrCpy(st,"You can take the USB stick out");
+  } else
     StrPrint(st,"USB stick%s",l);
 }
 
@@ -91,7 +102,10 @@ U0 UsbTrayPanel(CDC *dc,I64 x,I64 y)
   StrPrint(st,"USB stick%s",l);
   if (out) StrCpy(st,"USB stick");
   WFPrint(dc,x+10,y+8,st,UST_W-20);
-  if (out) say="You can take it out now";
+  if (out) {
+    if (UstUnsure(UsbLet)) say="It can come out in half a minute";
+    else say="You can take it out now";
+  }
   else if (ust_state==UST_ASKED) say="Writing what is left...";
   else if (ust_state==UST_BUSY) say=disk_why;
   WFPrint(dc,x+10,y+UST_H-22,say,UST_W-20);

@@ -28,4 +28,4 @@ Unmount flushes the selected volume and disables its letter. Other partitions re
 
 $LK,"Eject",A="MN:Eject"$('L');
 
-Eject acts on the entire USB storage device or ATAPI disc. It flushes pending data before requesting media removal. Wait for a true result before unplugging. If a device rejects synchronization or ejection, leave it connected. Reconnect a removed USB device to register it again.
+Eject acts on the entire USB storage device or ATAPI disc. It flushes pending data before requesting media removal. Wait for a true result before unplugging, and half a minute more if it says that the device doesn't confirm. If a device rejects synchronization or ejection, leave it connected. Reconnect a removed USB device to register it again.

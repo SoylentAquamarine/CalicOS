@@ -246,6 +246,18 @@ U0 SdDim(CDC *dc)
   }
 }
 
+U0 SdUnsureDraw(CDC *dc,I64 y)
+{//A stick that never confirmed that it has put down what was written (Kernel/BlkDev/DskUsb.HC, UsbFlush)
+  I64 i,l=0;
+  U8 st[96];
+  for (i=0;i<BLKDEVS_NUM;i++)
+    if (blkdev.blkdevs[i].bd_signature==BD_SIGNATURE_VAL && blkdev.blkdevs[i].flags&BDF_FLUSH_UNSURE)
+      l=blkdev.blkdevs[i].first_drv_let;
+  if (!l) return;
+  StrPrint(st,"Wait half a minute first: drive %C doesn't confirm that all is stored.",l);
+  GrSmooth(dc,(GR_WIDTH-GrSmoothLen(st,FALSE))/2,y,st,BROWN,FALSE);
+}
+
 U0 SdDraw(CDC *dc)
 {//In the window manager's task, in front of all windows
   I64 i,k,w,x=(GR_WIDTH-SD_W)/2,y=(GR_HEIGHT-SD_H)/2;
@@ -261,11 +273,13 @@ U0 SdDraw(CDC *dc)
       MemCpy(st,sd_skip,i);
       st[i]=0;
       GrSmooth(dc,(GR_WIDTH-GrSmoothLen(st,FALSE))/2,GR_HEIGHT/2+28,st,BROWN,FALSE);
+      SdUnsureDraw(dc,GR_HEIGHT/2+56);
       return;
     }
     GrSmooth(dc,(GR_WIDTH-GrSmoothLen("It's now safe to turn off"))/2,GR_HEIGHT/2-24,
 	  "It's now safe to turn off",BROWN);
     GrSmooth(dc,(GR_WIDTH-GrSmoothLen("your computer."))/2,GR_HEIGHT/2+4,"your computer.",BROWN);
+    SdUnsureDraw(dc,GR_HEIGHT/2+40);
     return;
   }
   if (sd_old_draw && TaskValidate(sd_old_task)) {

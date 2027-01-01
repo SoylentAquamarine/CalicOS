@@ -13,7 +13,7 @@ Up (Backspace or Alt-Up) goes to the parent, and from the top of a drive to My C
 
 Music files (.MOD) open in the Music player. Disk images of old Atari computers (.ATR and .XFD) open like a folder. From there you can read their texts and BASIC programs, or copy the files to C:/Documents. The image itself is never changed.
 
-A USB stick gets its own icon on the desktop. Before you pull it out, click the stick beside the clock and choose Eject. Wait for "You can take it out now".
+A USB stick gets its own icon on the desktop. Before you pull it out, click the stick beside the clock and choose Eject. Wait for "You can take it out now". Some sticks don't confirm what they have stored. Then it says "It can come out in half a minute".
 
 $FG,5$Changing files$FG$
 New dir (d) creates a folder here. Rename (r or F2) takes a single new name. On FAT drives A.TXT and a.txt are the same file, but you can change its capitals. Delete (Del or Ctrl-Y) puts the selected file or folder in the Recycle Bin. Shift-Del deletes it for good, after a question. A drive that isn't FAT has no Recycle Bin: Files says so and asks.
