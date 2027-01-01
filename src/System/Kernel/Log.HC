@@ -869,7 +869,7 @@ I64 LogProgram(CR3Proc *p,U8 *text,I64 len)
     p->log_us+=n*200000;
     p->log_may=MinI64(20,p->log_may+n);
   }
-  if (p->log_len>=0x10000) return 0;	//It was told below
+  if (p->log_len>0x10000) return 0;	//It was told below
   if (p->log_may<1) {
     p->log_left++;
     return 0;
@@ -881,11 +881,12 @@ I64 LogProgram(CR3Proc *p,U8 *text,I64 len)
     LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,st,n);
   }
   p->log_len+=len+1;
-  LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,text,len);
-  if (p->log_len>=0x10000) {
+  if (p->log_len>0x10000) {//This one doesn't fit any more
     n=LogFmtF(st,80,"This program has written 64 KB. The rest is left out");
     LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,st,n);
+    return 0;
   }
+  LogPutTxt(LP_PROGRAM,LL_NOTE,Fs->task_name,text,len);
   return 1;
 }
 

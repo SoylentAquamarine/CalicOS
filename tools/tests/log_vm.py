@@ -1364,6 +1364,29 @@ U0 FaDamaged()
     FaSay(FaLook(h)==1+(i!=0),"a crash record with %z",i,what);
   }
 }
+I64 FaProg(CR3Proc *p,I64 used)
+{
+  I64 (*prog)(CR3Proc *p,U8 *text,I64 len);
+  U8 text[LOG_TEXT+8];
+  prog=LwExport("LogProgram");
+  MemSet(text,'y',200);
+  text[200]=0;
+  text[0]='a'+used%26;	//Not the same text again
+  p->log_us=LogTime;
+  p->log_may=20;
+  if (used>=0) p->log_len=used;
+  return (*prog)(p,text,200);
+}
+U0 FaAllow()
+{
+  CR3Proc *p=CAlloc(sizeof(CR3Proc));
+  I64 n;
+  FaSay(FaProg(p,0x10000-201)==1,"a program's line that just fits in 64 KB is taken");
+  n=SysLogTotal;
+  FaSay(FaProg(p,0x10000-200)==0,"one letter more isn't");
+  FaSay(SysLogTotal==n+1,"one line says so");
+  FaSay(FaProg(p,-1)==0 && SysLogTotal==n+1,"and it isn't said again");
+}
 //PARTS
 U0 FaGo(I64)
 {
@@ -1371,6 +1394,7 @@ U0 FaGo(I64)
   LogSet("quiet");
   FaTorn;
   FaDamaged;
+  FaAllow;
   //CALLS
   CatPrint(fa_out,"end\n");
   FileWrite("::/Home/OUT.TXT",fa_out,StrLen(fa_out));
