@@ -520,8 +520,10 @@ def ssh(image):
             print(f"    from the request to 'Clean stop': {float(m[2])-float(m[1]):.2f} s")
         next_start(vm, 2, bad)
         # A session that is logged in, and someone shuts down at the desktop
+        if not answers(60):
+            bad.append("after the restart SSH doesn't answer")
         session = call("-tt", popen=True)
-        vm.wait(5)
+        vm.wait(6)
         menu(vm, 1)
         vm.wait(.7)
         vm.press("ret")
@@ -587,14 +589,16 @@ def keys(image):
         if not .25 < share < .7:
             bad.append(f"Ctrl-Alt-Del: no box on a dimmed screen ({share:.0%} black)")
         vm.press("esc")
-        vm.wait(7)
+        vm.wait_log(r"Restart cancelled at the desktop", 45)
         if not vm.alive() or re.search(r"Start 2:", vm.log()):
             bad.append("it restarted although Esc was pressed")
-        vm.wait_log(r"Restart cancelled at the desktop", 45)
         lines(vm, r"note start ShutDown Restart asked for by Ctrl-Alt-Del, wait 5 s", r"Restart cancelled at the desktop", bad=bad)
         # Twice: the way out when something hangs, at once and without saving, as it always was
         vm.press("ctrl-alt-delete")
         vm.wait(1.5)
+        share = dark(vm.picture("box2"))
+        if not .25 < share < .7:
+            bad.append(f"Ctrl-Alt-Del after a cancel: no box ({share:.0%} black)")
         t = time.time()
         vm.press("ctrl-alt-delete")
         next_start(vm, 2, bad, clean=False)
@@ -659,9 +663,9 @@ def settings(image):
         vm.type("SetPowerOpen(0);\n")
         vm.wait(3)
         save_png(vm.picture("page"))
-        vm.press("down", "ret")      # "Power button: restart"
+        vm.press("down", "down", "ret")      # "Power button: restart"
         vm.wait(2)
-        vm.press("down", "down", "down", "down", "down", "ret")      # "Wait shorter"
+        vm.press("down", "down", "down", "down", "down", "down", "ret")      # "Wait shorter"
         vm.wait(2)
         save_png(vm.picture("page-after"))
         vm.press("esc")

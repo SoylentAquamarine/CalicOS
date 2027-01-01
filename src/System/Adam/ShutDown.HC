@@ -74,8 +74,13 @@ U8 *SdKernel(U8 *name)
 }
 
 U8 *SdVar(U8 *name)
-{//A global of something that is loaded after Adam, or NULL
-  CHashGlblVar *v=HashFind(name,adam_task->hash_table,HTT_GLBL_VAR);
+{//A global of something that is loaded after Adam, or NULL. The desktop's own are in its task
+  CHashGlblVar *v;
+  CTask *t=adam_task;
+  if (sd_ui) {
+    if (TaskValidate(sd_old_task)) t=sd_old_task;
+  } else if (TaskValidate(wmTopTask)) t=wmTopTask;
+  v=HashFind(name,t->hash_table,HTT_GLBL_VAR);
   if (v) return v->data_addr;
   return NULL;
 }
