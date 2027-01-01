@@ -2072,6 +2072,7 @@ U0 UsbLook()
 	if (v&1) h->plug|=1<<p;
 	else h->plug&=~(1<<p);
       }
+      h->bad=0;
     }
   }
   for (i=0;i<usb_lhc_cnt;i++) {
@@ -2084,6 +2085,7 @@ U0 UsbLook()
 	    UsbLog("USB controller %d: it doesn't answer, its ports are left alone\n",i+1);
 	  break;
 	}
+	lh->bad=0;
 	if (v&LP_CHANGED) LPortSeen(lh,p);
 	if (!(v&LP_LENT) && (!(v&LP_ON) || (v&LP_CHANGED && !(v&LP_WORKS)))) {
 	  if (UsbMark(NULL,lh,p,NULL,0))
