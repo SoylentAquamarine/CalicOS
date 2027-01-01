@@ -580,15 +580,20 @@ I64 R3PickAnswer(CR3Win *w)
 
 I64 R3PickList(CR3Proc *p,CR3Pick *k,CR3Picked *io)
 {
-  CDirEntry *list,*d;
-  U8 *mask,*buf,*st;
+  CDirEntry *list=NULL,*d;
+  U8 *mask,*buf=NULL,*st;
   I64 i,res=0;
   if (!(0<io->size<=R3F_SIZE_MAX) || !R3UserOk(p,io->buf,io->size,TRUE)) return R3_EFAULT;
   if (!R3There(k->path,TRUE)) return R3_EBADF;
   mask=R3Join(k->path,"*");
-  list=FilesFind(mask);
+  try {
+    list=FilesFind(mask);
+    buf=CAlloc(io->size);
+  } catch {
+    Free(mask);
+    DirTreeDel(list);
+  }
   Free(mask);
-  buf=CAlloc(io->size);
   for (d=list;d;d=d->next)
     if (*d->name!='.') {
       st=StrNew(d->name);
@@ -613,27 +618,33 @@ I64 R3PickList(CR3Proc *p,CR3Pick *k,CR3Picked *io)
 I64 R3PickSub(CR3Win *w,CR3Pick *k,U8 *name)
 {//The number of a file in a picked folder. Only by the name that the folder really has for it
   CDirEntry *list,*d;
-  U8 *path,*mask;
+  U8 *path,*mask=NULL;
   I64 res=0;
   Bool ok=TRUE;
   if (!*name || *name=='.' || StrOcc(name,'/') || StrOcc(name,':') || StrOcc(name,'*') || StrOcc(name,'?')) return R3_EACCES;
   path=R3Join(k->path,name);
-  if (!R3PickOk(path)) ok=FALSE;
-  else if (StrOcc(name,'~') && R3There(k->path,TRUE)) {	//FAT has a second, short name with one for long names
-    mask=R3Join(k->path,"*");
-    list=FilesFind(mask);
-    for (d=list;d && StrICmp(d->name,name);d=d->next);
-    if (!d) ok=FALSE;
-    DirTreeDel(list);
+  try {
+    if (!R3PickOk(path)) ok=FALSE;
+    else if (StrOcc(name,'~') && R3There(k->path,TRUE)) {	//FAT has a second, short name with one for long names
+      mask=R3Join(k->path,"*");
+      list=FilesFind(mask);
+      for (d=list;d && StrICmp(d->name,name);d=d->next);
+      if (!d) ok=FALSE;
+      DirTreeDel(list);
+      Free(mask);
+      mask=NULL;
+    }
+    if (!ok) res=R3_EACCES;
+    else if (R3There(path,FALSE)) {
+      if (k=R3PickAdd(w,path,FALSE)) {
+	k->read=TRUE;
+	res=k->num;
+      } else
+	res=R3_ENOMEM;
+    }
+  } catch {
     Free(mask);
-  }
-  if (!ok) res=R3_EACCES;
-  else if (R3There(path,FALSE)) {
-    if (k=R3PickAdd(w,path,FALSE)) {
-      k->read=TRUE;
-      res=k->num;
-    } else
-      res=R3_ENOMEM;
+    Free(path);
   }
   Free(path);
   return res;
@@ -664,8 +675,11 @@ I64 R3PickWrite(CR3Proc *p,CR3Pick *k,CR3Picked *io)
   buf=R3IoBuf(p->win,io->size+1);
   MemCpy(buf,io->buf,io->size);
   dir=R3DirOf(k->path);
-  if (R3There(dir,TRUE) && !FileFind(k->path,,FUF_JUST_DIRS) && DocWallAdd(k->path))
-    res=FileWrite(k->path,buf,io->size)!=0;
+  try
+    if (R3There(dir,TRUE) && !FileFind(k->path,,FUF_JUST_DIRS) && DocWallAdd(k->path))
+      res=FileWrite(k->path,buf,io->size)!=0;
+  catch
+    Free(dir);
   Free(dir);
   R3IoFree(p->win);
   return res;
@@ -691,6 +705,7 @@ I64 R3PickPut(CR3Proc *p,CR3Pick *k,CR3Picked *io,U8 *name)
     buf=R3IoBuf(p->win,io->size+1);
     MemCpy(buf,io->buf,io->size);
   }
+  try {
   if (!R3There(k->path,TRUE) || FileFind(path,,FUF_Z_OR_NOT_Z)) res=0;
   for (s=path+base;*s && res==1;s++)	//The folders on the way
     if (*s=='/') {
@@ -716,6 +731,8 @@ I64 R3PickPut(CR3Proc *p,CR3Pick *k,CR3Picked *io,U8 *name)
 	res=FileWrite(path,buf,io->size)!=0;
       }
     }
+  } catch
+    Free(path);
   R3IoFree(p->win);
   Free(path);
   return res;
@@ -788,6 +805,7 @@ I64 R3Picked(CR3Proc *p,I64 what,I64 num,I64 user)
   }
   if (what==R3K_ASK_SAVE || what==R3K_ASK_NEW || what==R3K_SUB || what==R3K_PUT)
     if (!(name=R3Copy(p,io.name,R3K_NAME_MAX))) return R3_EFAULT;
+  try {
   if (what==R3K_ASK_FILE || what==R3K_ASK_DIR || what==R3K_ASK_AROUND || what==R3K_ASK_SAVE || what==R3K_ASK_NEW)
     res=R3PickAsk(p,what,num,name);
   else if (!(k=R3PickNum(w,num))) res=R3_EBADF;
@@ -838,6 +856,8 @@ I64 R3Picked(CR3Proc *p,I64 what,I64 num,I64 user)
 	res=R3_ENOSYS;
     }
   }
+  } catch
+    Free(name);
   Free(name);
   return res;
 }

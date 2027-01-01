@@ -788,7 +788,6 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 	if (st[StrLen(st)-1]=='/') mask=MStrPrint("%s*",st);	//A whole drive
 	else mask=MStrPrint("%s/*",st);
 	list=FilesFind(mask);
-	Free(mask);
 	buf=CAlloc(io.size);
 	for (d=list;d;d=d->next)
 	  if (*d->name!='.') {
@@ -799,13 +798,20 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 	    if (d->attr&RS_ATTR_DIR) buf[res++]='/';
 	    buf[res++]='\n';
 	  }
-	DirTreeDel(list);
 	R3Arm(p);
 	MemCpy(io.buf,buf,res+1);
-	Free(buf);
       }
       break;
   }
+  } catch {	//It goes on to R3HostSafe
+    Free(mask);
+    DirTreeDel(list);
+    Free(buf);
+    Free(st);
+  }
+  Free(mask);
+  DirTreeDel(list);
+  Free(buf);
   Free(st);
   return res;
 }
