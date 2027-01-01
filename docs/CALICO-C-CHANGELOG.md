@@ -32,6 +32,8 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
   bits of the F64s, and `f` was wrong too. `f+=i;` alone was right.
 - **`if (8<=(u-0))`**, `if ((u+(A==B))>9)` and the like with an unsigned small `u` in memory and a part that turns out to be 0 took values
   from half the range up for negative.
+- **`h=(5-f)+(3-3)`**, `(5-f)-(3+3)` and the like, where an F64 sum with an integer constant in front meets a part worked out at compile
+  time: the result was converted a second time from its bits, which gave a huge negative number.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

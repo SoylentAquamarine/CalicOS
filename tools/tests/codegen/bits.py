@@ -14,7 +14,7 @@ through a pointer; the bytes beside the variable are watched.
   BitsJoin.HC   6   two shifts that come to 64 or more
   BitsMask.HC   7   if (a&mask) with a mask wider than a
   BitsWide.HC   8   a=(*p|=0x10000)
-  BitsSmall.HC  10  switch (F64) is refused, a=(b*=1.5), lock *p+=1, 8<=(u-0)
+  BitsSmall.HC  10  switch (F64) is refused, a=(b*=1.5), lock *p+=1, 8<=(u-0), (5-f)+(3-3)
   BitsReg.HC    11  v&=~1 on a variable in a register clears its upper half
   BitsRef.HC    12  h=(*p+=x) with F64
   BitsInc.HC    13  f++ of an F64 in an expression
@@ -249,6 +249,17 @@ def small():
                 cmp = f"{c}{sign}{e % b}" if left else f"{e % b}{sign}{c}"
                 body.append(f"if ({cmp}) {'' if want else 'return 1'}; else {'return 1' if want else ''};")
         o.fun(f"Small_Cmp_{t}_{w}_{k}_{name(old)}_{c}", *body, "return 0;")
+    # An F64 sum with a part that is worked out at compile time, assigned and as an argument
+    o.text.append("I64 BiArgI(I64 x)\n{\n  return x;\n}\nI64 BiArgF(F64 x)\n{\n  return x*8;\n}\n")
+    left = (("5-f", 5 - 1.5), ("f-5", 1.5 - 5), ("5+f", 6.5), ("f+5", 6.5), ("5*f", 7.5), ("f*5", 7.5), ("f", 1.5))
+    right = (("3-3", 0), ("3+3", 6), ("2-3", -1), ("3==3", 1), ("k", 2), ("k-k", 0))
+    for (n, (l, x)), (m, (r, y)), (op, sign, f) in product(enumerate(left), enumerate(right), (
+            ("Add", "+", lambda a, b: a + b), ("Sub", "-", lambda a, b: a - b), ("Mul", "*", lambda a, b: a * b))):
+        want = f(x, y)
+        e = f"({l}){sign}({r})"
+        o.fun(f"Small_Sum_{n}_{op}_{m}", "F64 noreg f=1.5,noreg h;", "I64 noreg k=2,noreg i;", f"h={e};", f"if (ToI64(h*8)!={int(want * 8)}) return 1;",
+              f"i={e};", f"if (i!={int(want)}) return 2;", f"if (BiArgF({e})!={int(want * 8)}) return 3;",
+              f"if (BiArgI({e})!={int(want)}) return 4;", f"f={e};", f"if (ToI64(f*8)!={int(want * 8)}) return 5;", "return 0;")
     classes(o)
     for t in INTS:
         for (where, decl, b, at), (op, sign, fun), (k, c), old in product(places(t, False), (
