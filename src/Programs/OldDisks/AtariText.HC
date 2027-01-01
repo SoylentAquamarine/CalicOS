@@ -206,3 +206,10 @@ U8 *AtBasicOf(U8 *b,I64 size,I64 *_size)
   *_size=o.n;
   return o.st;
 }
+
+U8 *ODReadable(CAtFile *f,I64 *_size)
+{//A file as text that people can read, or NULL. Free it
+  U8 *res=AtBasicOf(f->data,f->size,_size);
+  if (!res) res=AtTextOf(f->data,f->size,_size);
+  return res;
+}

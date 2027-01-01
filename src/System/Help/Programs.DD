@@ -24,7 +24,7 @@ A whole drive, the settings, the system's own folders or keys.
 
 $FG,5$What still runs with full access$FG$
 
-The system itself, everything you type in Terminal, everything you start with F5 or #include, the Music player, and some older programs. They can read and change everything. Run only what you trust.
+The system itself, everything you type in Terminal, and everything you start with F5 or #include. They can read and change everything. Run only what you trust.
 
 $FG,5$A safer command line$FG$
 

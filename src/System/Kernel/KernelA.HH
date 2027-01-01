@@ -1401,7 +1401,6 @@ public class CDoc //Linked Text File header
   I64	(*left_click_link)(CDoc *doc,CDocEntry *doc_e);
   I64	(*right_click_link)(CDoc *doc,CDocEntry *doc_e);
 
-  //See $LK,"::/Programs/CalicoMusic/JukeBox.HC"$
   U8	*user_put_data; //Passed to user_put_key() and user_put_s()
   Bool	(*user_put_key)(CDoc *doc,U8 *data,I64 ch,I64 sc);
   Bool	(*user_put_s)(CDoc *doc,U8 *data,U8 *st);
@@ -4019,6 +4018,7 @@ public class CInsReg
 #define R3_ENOSYS	(-38)
 #define R3_EFAULT	(-14)
 #define R3_EBADF	(-9)
+#define R3_EIO		(-5)	//The disk is full or broken, or the system had no memory for it
 #define R3_ENOMEM	(-12)
 #define R3S_MISSING	0x10FF	//In place of a function that isn't there
 #define R3S_FRAME	0x1001	//(CR3Io *)
@@ -4055,10 +4055,14 @@ public class CInsReg
 #define R3W_FNAME	22	//A file's name: the one offered, to R3_ASK_MAX bytes of the program's
 #define R3W_THEME	16	//The theme's colors, TH_NUM of 32 bits, to a place of the program's
 #define R3W_ASKNUM	27	//R3W_ASKPOP, but one line: Enter ends it
-#define R3W_VIEW	26	//The person reads the window's text until Esc
+#define R3W_CLICKS	28	//ON: clicks in its window are only for it. Else a double-click is Esc too
+#define R3W_MARK	29	//(name,ON or OFF): the mark at one of its menus' entries, "Song/Record"
+#define R3W_VIEW	26	//The person reads the window's text until Esc. TRUE: from its beginning
 #define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
 #define R3S_TIME	0x1009	//The system's jiffies
 #define R3S_PICK	0x1008	//(header,lines,length of the lines): the number of the one chosen, or below 0
+#define R3_PICK_MAX	5000	//Lines
+#define R3_PICK_SIZE	0x80000	//Bytes of them
 #define R3S_NET		0x100B	//(what,CR3Net *): only with "#needs network" and the person's yes
 #define R3N_ASK		0	//May it? Asks the person now
 #define R3N_LOOKUP	1	//Name in buf: the address
@@ -4075,9 +4079,10 @@ public class CInsReg
 #define R3S_PART	0x100E	//(what,name,CR3File *): more sources, from folders that "#needs parts" names. Ring3/Parts.HC
 #define R3P_LIST	0	//Their names in a folder, without .HC, one a line; to buf, size bytes
 #define R3P_LOAD	1	//Compile one and put it behind the program: where its statements start, 0 if it's no use
-#define R3P_FUN		2	//Where a function or variable of the last one is, or 0
+#define R3P_FUN		2	//Where a function of the last one is, or 0
 #define R3_PARTS_MAX	64	//In one run
 #define R3S_SOUND	0x100F	//(what,a,b): its one sound stream. Ring3/Stream.HC
+#define R3_ENODEV	-19	//No sound card
 #define R3O_OPEN	0	//(frames that fit)
 #define R3O_PUT		1	//(samples,frames): how many fitted
 #define R3O_STATE	2	//(CR3Sound *)
@@ -4086,6 +4091,37 @@ public class CInsReg
 #define R3O_LAST	5	//(on): running empty is the end, not a gap
 #define R3O_VOL		6	//(0-256)
 #define R3O_CLOSE	7
+#define R3S_PICKED	0x1010	//(what,number,CR3Picked *): files and folders that the person picked. Ring3/Picked.HC
+#define R3K_ASK_FILE	0	//Ask for a file to read. Number: start in its folder, or 0. Then R3K_ANSWER
+#define R3K_ASK_DIR	1	//A folder, to read the files right in it
+#define R3K_ASK_AROUND	2	//The folder that this picked file is in
+#define R3K_ASK_SAVE	3	//Where to save a file; name: a proposal
+#define R3K_ASK_NEW	4	//A new folder in C:/Documents, for new files only; name: a proposal
+#define R3K_ANSWER	5	//The number, 0: nothing, R3K_WAIT: not yet
+#define R3K_INFO	6	//Its size, attributes, date, and its name without the folder to buf. TRUE or FALSE
+#define R3K_READ	7	//At most size bytes to buf; gives the whole size
+#define R3K_LIST	8	//The names in a folder, as R3F_LIST
+#define R3K_SUB		9	//The number of the file name in a picked folder
+#define R3K_WRITE	10	//size bytes from buf, to a file picked for saving
+#define R3K_PUT		11	//The same, to a new file name in a new folder. A / behind the name: a folder
+#define R3K_CLOSE	12
+#define R3K_GIVEN	13	//The next file that Files opened with this program, or 0
+#define R3K_NEXT	14	//The next one after this number that is remembered, or 0
+#define R3K_KEEP	15	//Remember it for the next start (size: TRUE or FALSE)
+#define R3K_KEPT	16	//Write down what is remembered
+#define R3K_ONE		17	//TRUE: this program is open already, and in front now
+#define R3K_SHOW	18	//Show the new folder in Files, once
+#define R3K_WAIT	(-2)
+#define R3K_MAX		1200	//Numbers open at once
+#define R3K_SIZE_MAX	0x4000000	//One file, to read
+#define R3K_NEW_FILES	20000	//In one new folder, with its folders
+#define R3K_NEW_SIZE	0x10000000	//All of them together
+#define R3K_NAME_MAX	200
+#define R3S_SONG	0x1011	//(what,CR3Picked *): a song's source, as a program of its own without rights. Ring3/Song.HC
+#define R3G_START	0	//size bytes from buf, its name. The one before ends. TRUE, FALSE or an error
+#define R3G_STOP	1
+#define R3G_RUNS	2	//TRUE or FALSE
+#define R3_SONG_SIZE	0x100000
 #define R3S_FILE	0x100A	//(what,name,CR3File *): the files in the program's own folder
 #define R3F_FIND	0	//TRUE or FALSE, and its size, date and attributes
 #define R3F_READ	1	//At most size bytes to buf; gives how many
@@ -4105,7 +4141,7 @@ public class CInsReg
 #define R3_STUB_ORIG	24		//In it: the vector's own handler
 #define R3_TCPUS	16		//Processors the task manager's samples cover
 
-//R3Wait's results other than the program's exit code
+//R3Wait's results other than the program's exit code. One that ends with -1 to -5 itself gives 255 to 251
 #define R3_FAULTED	(-1)
 #define R3_STOPPED	(-2)
 #define R3_RUNNING	(-3)
@@ -4232,6 +4268,13 @@ public class CR3File	//R3S_FILE
   CDate	date;
 };
 
+public class CR3Picked	//R3S_PICKED
+{
+  U8	*buf,*name;
+  I64	size,attr;
+  CDate	date;
+};
+
 public class CR3Proc
 {
   I64	ret_rsp,kstk_top,cr3,ustk,entry,
@@ -4241,8 +4284,9 @@ public class CR3Proc
   CTask	*task;
   U8	out[R3_OUT+8];
   //Compiled programs (fields added later stay at the end)
-  U8	**blks;		//Every block of its memory and page tables, freed together
-  I64	blk_cnt,blk_max,heap,tab_len;
+  CMemBlk *blks;	//Every block of its memory and page tables, freed together: the last one. See R3Block
+  I64	blk_cnt,mem,	//mem: how many bytes those are
+	heap,tab_len;
   U8	*tab;		//The compiler's table, for the names in it
   U8	*win;		//It has a window: Ring3/Host.HC answers its calls
   Bool	draws;		//It has a draw_it: small text, as in other windows that have one
