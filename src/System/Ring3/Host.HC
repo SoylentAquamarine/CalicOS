@@ -5,7 +5,6 @@
 //program is ever called from here, and every address it gives is checked. After anything that may
 //give up the turn, R3Arm comes before its memory is touched: another program's may be in place.
 
-#include "::/System/Network/Ssh/Sha256"
 
 #define R3_MESHES_MAX	256
 class CR3Win
@@ -284,7 +283,8 @@ I64 R3Reg(CR3Proc *p,I64 path,I64 val)
 
 U8 *R3NumsFile(U8 *src)
 {//The file for the numbers that this program saves with SetNumPut. It can reach no other
-  U8 *prog=R3ProgName(src),*res=MStrPrint("~/Ring3/Num/%s.TXT",prog);
+  U8 *prog=R3ProgName(src),*name=R3ProgFile(prog,CDIR_FILENAME_LEN-5),*res=MStrPrint("~/Ring3/Num/%s.TXT",name);
+  Free(name);
   Free(prog);
   return res;
 }
@@ -340,7 +340,8 @@ I64 R3Nums(CR3Proc *p,I64 user,Bool put)
 
 U8 *R3FilesDir(U8 *src)
 {//A program has one folder for its files, by its own name: Programs/Span/Run has ~/Ring3/Files/Span
-  U8 *prog=R3ProgName(src),*res=MStrPrint("~/Ring3/Files/%s",prog);
+  U8 *prog=R3ProgName(src),*name=R3ProgFile(prog,CDIR_FILENAME_LEN-1),*res=MStrPrint("~/Ring3/Files/%s",name);
+  Free(name);
   Free(prog);
   return res;
 }
