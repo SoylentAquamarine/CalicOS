@@ -68,6 +68,7 @@ class CUsbDev
   Bool no_sync,sync_ok;	//A disk that doesn't know the flush command, or has done it before: see UsbFlush
   Bool sync_asked;	//UsbSyncAsk was here
   F64 sync_max;	//The longest flush that the log has
+  Bool torn;	//An exception came in the middle of its last command, see UsbXfer
   Bool no_csw;	//The last command got no valid answer, and the disk was reset: see UsbScsi
   Bool gone;	//Unplugged: the entry is free for the next device, see UsbHotPlug
   I64 timeouts;	//Bulk timeouts in a row, see XUsbBulk and LBulk
@@ -237,20 +238,29 @@ U0 RingRoom(CUsbRing *r,I64 n)
   r->idx=0;
 }
 
+Bool usb_lock_break=FALSE;	//UsbLock holds <CTRL-ALT-c> back
+
 U0 UsbLock()
-{
+{//A <CTRL-ALT-c> waits until UsbUnlock: thrown in the middle of a transfer it left the lock behind
+  Bool brk;
   if (usb_lock_task==Fs) {
     usb_lock_n++;
     return;
   }
-  while (LBts(&usb_lock,0))
+  while (TRUE) {
+    brk=BreakLock;
+    if (!LBts(&usb_lock,0)) break;
+    if (brk) BreakUnlock;
     Yield;
+  }
   usb_lock_task=Fs;
   usb_lock_n=1;
+  usb_lock_break=brk;
 }
 
 U0 UsbUnlock()
 {
+  Bool brk=usb_lock_break;
   if (--usb_lock_n>0) return;
   usb_lock_task=NULL;
   if (usb_lock_kill) {	//It was to be ended meanwhile, see TaskEnd
@@ -258,6 +268,7 @@ U0 UsbUnlock()
     LBts(&Fs->task_flags,TASKf_KILL_TASK);
   }
   LBtr(&usb_lock,0);
+  if (brk) BreakUnlock;	//Throws, if one came. Nothing after this
 }
 
 U0 UsbKey(I64 code,Bool up)
@@ -1097,6 +1108,10 @@ Bool UsbScsi(CUsbDev *d,U8 *cdb,I64 cl,I64 len,Bool in,F64 secs=0)
   U32 *cw=c,*ww=w;
   F64 t,end=tS+secs;
   Bool ok;
+  if (d->torn) {
+    d->torn=FALSE;
+    UsbStorReset(d);
+  }
   MemSet(c,0,128);
   cw[0]=0x43425355;
   cw[1]=++d->tag;
@@ -1236,9 +1251,9 @@ Bool UsbFlush(CUsbDev *d)
 //written. Many sticks don't know the command, and have nothing to write down: those that say so clearly
 //aren't asked again. A stick that hangs, or whose answer says nothing, may have lost what it had taken.
   U8 cdb[16];
-  I64 key=0,tries;
+  I64 key=0,code,tries;
   F64 t;
-  Bool unknown=FALSE;
+  Bool unknown=FALSE,again;
   if (d->no_sync) return TRUE;
   for (tries=0;tries<2;tries++) {
     MemSet(cdb,0,16);
@@ -1262,6 +1277,12 @@ Bool UsbFlush(CUsbDev *d)
       return FALSE;
     }
     key=UsbSenseKey(d);
+    again=key==2;	//"Not ready": it did nothing yet
+    if (key==6) {//Something has changed. 28: the medium, 29: it was reset. What it had taken may be gone
+      if ((d->buf[0]&0x7F)<0x72) code=d->buf[12];
+      else code=d->buf[2];
+      again=code!=0x28 && code!=0x29;
+    }
     if (key==5) {//"Illegal request". "No such command" is 20 00, in both formats
       if ((d->buf[0]&0x7F)<0x72) unknown=!d->buf[13] && d->buf[12]==0x20;
       else unknown=!d->buf[3] && d->buf[2]==0x20;
@@ -1271,7 +1292,7 @@ Bool UsbFlush(CUsbDev *d)
       d->no_sync=TRUE;
       return TRUE;
     }
-    if (key!=2 && key!=6 && key!=11) tries=2; //Not "not ready", "was reset" or "aborted": no use in asking again
+    if (!again) tries=2; //A second "fine" would be about what came after the loss, and hide it
   }
   UsbLog("USB disk: flush failed, sense key %d\n",key);
   return FALSE;
@@ -1312,23 +1333,10 @@ U0 UsbSyncAsk(CUsbDev *d)
 
 Bool usb_io_err=FALSE;	//Set when a block couldn't be read or written, for UsbMountStor
 
-public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
-{//Block transport for the USB disk. Called under the BlkDev lock. wr: TRUE write and flush, 2 only
-//write, see BlkWriteLater.
-  CUsbDev *d;
+Bool UsbXferDo(CUsbDev *d,U8 *buf,I64 blk,I64 cnt,Bool wr)
+{//Under UsbLock
   U8 cdb[16];
-  I64 n,tries,gen=usb_stor_gen;
-  Bool res=TRUE;
-  if (!usb_stor)
-    return FALSE;
-  UsbLock;
-//While we waited for the lock the disk may have been pulled out and another put in: this
-//block isn't for that one.
-  d=usb_stor;
-  if (gen!=usb_stor_gen || !d || d->dead || blk<0 || cnt<0 || blk+cnt>d->blks) {
-    UsbUnlock;
-    return FALSE;
-  }
+  I64 n,tries;
   while (cnt>0) {
     n=cnt;
     if (n>128) n=128;
@@ -1353,8 +1361,7 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
 	  UsbLog("USB disk stopped answering; it is off until unplugged or restart\n");
 	}
 	usb_io_err=TRUE;
-	res=FALSE;
-	goto xf_done;
+	return FALSE;
       }
     d->io_errs=0;
     if (!wr)
@@ -1363,8 +1370,35 @@ public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     blk+=n;
     cnt-=n;
   }
-  if (wr==TRUE) res=UsbFlush(d);
-xf_done:
+  if (wr==TRUE) return UsbFlush(d);
+  return TRUE;
+}
+
+public Bool UsbXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
+{//Block transport for the USB disk. Called under the BlkDev lock. wr: TRUE write and flush, 2 only
+//write, see BlkWriteLater.
+  CUsbDev noreg *d;	//The catch needs them
+  I64 noreg lock_n,noreg gen=usb_stor_gen;
+  Bool noreg res=FALSE;
+  if (!usb_stor)
+    return FALSE;
+  UsbLock;
+  lock_n=usb_lock_n;
+//While we waited for the lock the disk may have been pulled out and another put in: this
+//block isn't for that one.
+  d=usb_stor;
+  if (gen==usb_stor_gen && d && !d->dead && blk>=0 && cnt>=0 && blk+cnt<=d->blks)
+    try
+      res=UsbXferDo(d,buf,blk,cnt,wr);
+    catch {	//Not ours to take, but the lock mustn't stay behind
+      if (usb_lock_task==Fs) {
+	d->torn=TRUE;
+	usb_patient=FALSE;
+	if (usb_polling==2) usb_polling=0;
+	usb_lock_n=lock_n;
+	UsbUnlock;
+      }
+    }
   UsbUnlock;
   return res;
 }

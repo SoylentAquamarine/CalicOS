@@ -1109,8 +1109,9 @@ FLUSH_ANSWERS = {"no": (True, 1), "nosense": (True, 1), "no-desc": (True, 1), "a
                  "aborted-once": (True, None), "hang": (True, 1), "slow": (True, None), "error": (False, None), "error-desc": (False, None),
                  "hardware": (False, None), "busy": (True, 2), "busy-desc": (True, 2), "aborted": (True, 2),
                  "short": (True, 1), "dead": (False, None),
-                 "late-hang": ("one", None), "late-nosense": ("one", None)}     # It knew the command: only the first file is safe
-SECOND = ("nosense", "hang", "late-hang", "late-nosense", "slow")
+                 "late-hang": ("one", None), "late-nosense": ("one", None),
+                 "late-attention": ("one", None), "late-aborted": ("one", None)}     # It knew the command: only the first file is safe
+SECOND = ("nosense", "hang", "late-hang", "late-nosense", "late-attention", "late-aborted", "slow")
 
 
 def flush2(image, folder, say):

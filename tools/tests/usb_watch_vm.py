@@ -178,6 +178,37 @@ U0 UwKill(I64)
   UtStick(UsbLet);
 }
 
+I64 uw_breaks=0;
+U0 UwReadBreak(I64)
+{
+  try UwRead(0);
+  catch {
+    uw_breaks++;
+    Fs->catch_except=TRUE;
+  }
+}
+
+U0 UwBreak(I64)
+{//<CTRL-ALT-c> in the middle of a transfer, pressed once or twice. The same as BREAK_FOCUS_USER in Sched.HC
+  I64 i,k;
+  CTask *t;
+  for (i=0;i<20;i++) {
+    t=Spawn(&UwReadBreak,NULL,"UwReadBreak");
+    Sleep(20+i*3);
+    for (k=0;k<=(i&1);k++)
+      if (LBtr(&t->task_flags,TASKf_BREAK_LOCKED))
+	LBts(&t->task_flags,TASKf_PENDING_BREAK);
+      else if (uw_breaks==i) {
+	t->wake_jiffy=0;
+	t->rip=&Break;
+      }
+    Sleep(300);
+    if (uw_breaks!=i+1) break;
+  }
+  UtSay("UT|BREAKS|%d\n",uw_breaks);
+  UtStick(UsbLet);
+}
+
 I64 uw_grabs=0;
 
 U0 UwGrab(I64)
@@ -201,6 +232,7 @@ U0 UwGrab(I64)
 '''
 MOUNT_KEYS = SAVE_KEYS + r'''
       case 'x': Spawn(&UwKill,NULL,"UwKill"); break;
+      case 'z': Spawn(&UwBreak,NULL,"UwBreak"); break;
       case 'g':
 	Spawn(&UwGrab,NULL,"UwGrab");
 	UtSay("UT|GRAB\n");
@@ -426,6 +458,10 @@ def mount(t):
     killed = t.ask("x", "KILLED")
     line = t.wait("STICK", 12, False)
     t.say(killed and line is not None and line.split("|", 2)[2] == t.sums["A"], f"a task was ended 20 times while it read: the stick can still be read ({killed}, {line})")
+    broke = t.ask("z", "BREAKS")
+    line = t.wait("STICK", 12, False)
+    t.say(broke == "BREAKS|20" and line is not None and line.split("|", 2)[2] == t.sums["A"],
+          f"Ctrl-Alt-C 20 times while a program read: the stick can still be read ({broke}, {line})")
     t.vm.monitor("device_del " + t.now)
     t.say(t.wait("GONE", 12, False) is not None, "and is gone when it is pulled out")
 

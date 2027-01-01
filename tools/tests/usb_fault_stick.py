@@ -258,6 +258,8 @@ class Stick:
              'hang': 'hang', 'dead': 'dead',
              # These answer the first four (when it is mounted, and one file on a new drive) as they should, so they know the command: what comes later is a failure
              'late-hang': 'hang', 'late-nosense': (0, 0, 0),
+             # Once only, and then all is well again: what it had taken before is lost all the same
+             'late-attention': (6, 0x29, 5), 'late-aborted': (11, 0x47, 5),
              'slow': 'slow'}        # The first time it has something to put down it works 8 seconds on it, and answers nothing meanwhile
     # These have no memory of their own to lose. On the others a write is safe after the next good flush, not before
     SAFE = 'yes', 'no', 'no-desc', 'short', 'nosense', 'hang', 'busy', 'busy-desc', 'aborted'
