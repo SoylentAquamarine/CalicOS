@@ -173,7 +173,7 @@ _YIELD::
 RESTORE_RSI_TASK:
 	TEST	U64 [SYS_CTRL_ALT_FLAGS],1<<CTRL_ALT_DEL|
 1<<CTRL_ALT_TAB|1<<CTRL_ALT_X|1<<CTRL_ALT_C
-	JNZ	HANDLE_SYSF_KEY_EVENT
+	JNZ	I32 HANDLE_SYSF_KEY_EVENT
 
 RESTORE_RSI_TASK2:
 @@20:	BT	U64 CTask.task_flags[RSI],TASKf_KILL_TASK
@@ -181,7 +181,7 @@ RESTORE_RSI_TASK2:
 //It is to be ended. In the middle of a whole-file write (FileWrite) it goes on until the file is
 //whole, FS_WR_JIFFIES at most. Then it is ended all the same, and TaskEnd writes it in the log.
 	CMP	U64 CTask.fs_wr[RSI],0
-	JE	END_RSI_TASK
+	JE	I32 END_RSI_TASK
 	MOV	RAX,U64 [&cnts.jiffies]
 	MOV	RBX,U64 CTask.fs_wr_end[RSI]
 	TEST	RBX,RBX
@@ -190,7 +190,7 @@ RESTORE_RSI_TASK2:
 	ADD	RBX,FS_WR_JIFFIES
 	MOV	U64 CTask.fs_wr_end[RSI],RBX
 @@21:	CMP	RAX,RBX
-	JGE	END_RSI_TASK
+	JGE	I32 END_RSI_TASK
 @@22:	TEST	U64 CTask.task_flags[RSI],
 		1<<TASKf_AWAITING_MSG|1<<TASKf_SUSPENDED
 	JNZ	@@25
@@ -206,9 +206,9 @@ RESTORE_RSI_TASK2:
 @@25:	MOV	RSI,U64 CTask.next_task[RSI]
 	XOR	RAX,RAX
 	CMP	U64 GS:CCPU.seth_task[RAX],RSI
-	JNE	@@20	//Jmp if not Seth
+	JNE	I32 @@20	//Jmp if not Seth
 	BTR	U32 GS:CCPU.cpu_flags[RAX],CPUf_RAN_A_TASK
-	JC	@@20	//Jmp if had chance for IRQ already
+	JC	I32 @@20	//Jmp if had chance for IRQ already
 	MOV	RAX,U64 GS:CCPU.idle_task[RAX]
 	MOV	RSP,U64 CTask.stk[RAX]
 	ADD	RSP,MEM_DFT_STK+CTaskStk.stk_base	//Rst to top
@@ -221,7 +221,7 @@ SYS_IDLE_PT::
 RESTORE_SETH_TASK_IF_READY:
 	XOR	RAX,RAX
 	MOV	RSI,GS:CCPU.seth_task[RAX]
-	JMP	RESTORE_RSI_TASK
+	JMP	I32 RESTORE_RSI_TASK
 
 HANDLE_SYSF_KEY_EVENT:
 	MOV	RAX,RSI
