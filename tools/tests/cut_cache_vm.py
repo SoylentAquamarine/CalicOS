@@ -222,6 +222,17 @@ class Volume:
     def table(self):
         """cluster -> link, for all that isn't Fill.BIN. None if a link of Fill.BIN changed"""
         out = {}
+        if not self.fill:       # A whole system disk: most of its table is empty, so skip that fast
+            b = bytearray(self.d[self.fat*512:(self.fat + self.span)*512])
+            for n, x in self.top.items():
+                if self.fat <= n < self.fat + self.span:
+                    b[(n - self.fat)*512:(n - self.fat + 1)*512] = x
+            for at in range(0, len(b), 4096):
+                if b[at:at + 4096].count(0) < len(b[at:at + 4096]):
+                    for i, v in enumerate(array("I", b[at:at + 4096])):
+                        if v & 0xFFFFFFF and 2 <= at//4 + i < self.end:
+                            out[at//4 + i] = v & 0xFFFFFFF
+            return out
         first, last = self.fill or (0, -1)
         edge = self.edge if self.fill else (0, 0)
         for s in range(self.span):
@@ -319,7 +330,7 @@ class Volume:
         self.links_now = self.table()
         if self.links_now is None:
             return {}, Counter({"Fill.BIN: a link changed": 1}), soft
-        if self.sector(self.info)[:4] != b"RRaA" or self.sector(self.info)[484:488] != b"rrAa":
+        if self.info is not None and (self.sector(self.info)[:4] != b"RRaA" or self.sector(self.info)[484:488] != b"rrAa"):
             bad["FSInfo is broken"] += 1
         todo = [(self.root, "", ())]
         while todo:
@@ -356,6 +367,40 @@ class Volume:
         if any(c not in seen for c in self.links_now):
             soft["lost clusters"] += 1
         return got, bad, soft
+
+
+class Volume16(Volume):
+    """An EFI partition with FAT16. Its main folder is no chain of clusters: here it gets made-up ones from ROOT16 on"""
+    ROOT16 = 1 << 20
+
+    def __init__(self, data, at):
+        super().__init__(data, at)
+        b = self.sector(at)
+        assert b[54:62] == b"FAT16   ", "the EFI partition is neither FAT32 nor FAT16"
+        self.span = int.from_bytes(b[22:24], "little")
+        self.top_at = self.fat + b[16]*self.span
+        size = int.from_bytes(b[17:19], "little")//16
+        self.data = self.top_at + size
+        self.real = 2 + (at + (int.from_bytes(b[19:21], "little") or int.from_bytes(b[32:36], "little")) - self.data)//self.spc
+        self.root, self.end, self.fill = self.ROOT16, self.ROOT16 + size//self.spc, None
+        self.info = None
+
+    def where(self, c):
+        return self.top_at + (c - self.ROOT16)*self.spc if c >= self.ROOT16 else super().where(c)
+
+    def table(self):
+        b = b"".join(self.sector(self.fat + s) for s in range(self.span))
+        out = {}
+        for c, v in enumerate(array("H", b)):
+            if v and 2 <= c < self.real:    # 1: a link to nowhere
+                out[c] = 0xFFFFFFF if v >= 0xFFF8 else v if 2 <= v < self.real else 1
+        out.update((c, c + 1 if c + 1 < self.end else 0xFFFFFFF) for c in range(self.root, self.end))
+        return out
+
+
+def volume(data, at):
+    b = data[at*512:at*512 + 512]
+    return (Volume if b[82:87] == b"FAT32" else Volume16)(data, at)
 
 
 def compare(got, before, after, step, soft):
@@ -605,7 +650,7 @@ U8 *UpdNew(CUpdRow *r)
 
     def begin(self, base):
         self.v = Volume(base, sv.C)
-        self.esp = Volume(self.v.d, sv.ESP)
+        self.esp = volume(self.v.d, sv.ESP)
         self.last, self.turn, self.saw = None, 0, set()
         return self.v.d, None
 
@@ -819,7 +864,7 @@ def main():
             base, log = (folder / files).read_bytes(), folder / "writes.log"
             entries = pc.read_log(log, len(base))[marks[0]:]
             flushes, fua = (sum(bool(e.flags & x) for e in entries) for x in (pc.FLUSH, pc.FUA))
-            print(f"     {sum(bool(e.write) for e in entries)} writes, {flushes} flushes" + (f", {fua} writes for good at once" if fua else ""))
+            print(f"     {sum(bool(e.write) for e in entries)} writes, {flushes} flushes" + (f", {fua} writes for good at once" if fua else ""), flush=True)
             for seed in range(a.seed, a.seed + a.seeds):
                 t = time.time()
                 cuts, disks, bad, soft, most = judge(base, log, marks, case, seed)
