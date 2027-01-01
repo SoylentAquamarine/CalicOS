@@ -109,7 +109,7 @@ public Bool Move(U8 *f1,U8 *f2)
 	Del(tmp);
 	res=TRUE;
       } else
-	PrintErr("The file is now called \"%s\".\n",tmp);
+	PrintErr("The file is now called \"%Q\".\n",tmp);
     }
     Free(tmp);
     return res;
@@ -251,7 +251,7 @@ U0 TouchFile(U8 *filename,U8 *attr,CDate cdt=I64_MIN)
   if (FileFind(filename,&de,FUF_JUST_FILES)) {
     Free(de.full_name);
     if (!StrCmp(attr,"+?"))
-      "%-48ts %s\n",filename,StrPrintFlags(buf,Define("ST_FILE_ATTRS"),de.attr);
+      "%-48Q %s\n",filename,StrPrintFlags(buf,Define("ST_FILE_ATTRS"),de.attr);
     else {
       StrFirstRem(cur_dir,":");
       StrLastRem(cur_dir,"/");
@@ -265,7 +265,7 @@ U0 TouchFile(U8 *filename,U8 *attr,CDate cdt=I64_MIN)
       DirNew(dv,cur_dir,&de,FALSE);
     }
   } else
-    PrintErr("File not found: \"%s\".\n",filename);
+    PrintErr("File not found: \"%Q\".\n",filename);
   Free(cur_dir);
 }
 public U0 Touch(U8 *files_find_mask="*",U8 *attr="+?",

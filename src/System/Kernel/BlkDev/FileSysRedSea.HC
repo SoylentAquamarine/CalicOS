@@ -238,7 +238,7 @@ Bool RedSeaFileFind(CDrv *dv,I64 cur_dir_clus,U8 *name,
   if (dv->fs_type!=FSt_REDSEA)
     PrintErr("Not RedSea Drv\n");
   else if (!CFileNameTo(dname,name))
-    PrintErr("Invalid FileName: \"%s\".\n",name);
+    PrintErr("Invalid FileName: \"%Q\".\n",name);
   else
     try {
       unlock=DrvLock(dv);
@@ -308,7 +308,7 @@ Bool RedSeaCd(U8 *name,I64 cur_dir_clus)
   else if (RedSeaFileFind(Fs->cur_dv,cur_dir_clus,name,&de,FUF_JUST_DIRS))
     return TRUE;
   else
-    PrintErr("File not found: \"%s\".\n",name);
+    PrintErr("File not found: \"%Q\".\n",name);
   return FALSE;
 }
 
@@ -563,7 +563,7 @@ I64 RedSeaFilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
 	    FilesFindMatch(ptr->name,files_find_mask,fuf_flags)) {
 	if (!(ptr->attr & RS_ATTR_DIR)) res++;
 	if (print_msg)
-	  "Del %s\n",ptr->name;
+	  "Del %Q\n",ptr->name;
 	ptr->attr|=RS_ATTR_DELETED;
 	BlkWrite(dv,buf(U8 *)+j<<BLK_SIZE_BITS,cur_dir_clus+j,1);
 	RedSeaFreeClus(dv,ptr->clus,
@@ -597,7 +597,7 @@ I64 RedSeaFileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
   if (dv->fs_type!=FSt_REDSEA)
     PrintErr("Not RedSea Drv\n");
   else if (!CFileNameTo(de.name,name))
-    PrintErr("Invalid FileName: \"%s\".\n",name);
+    PrintErr("Invalid FileName: \"%Q\".\n",name);
   else {
     //The old file stays until the new one is complete: RedSeaDirNew gives its room back.
     if (RedSeaFileFind(dv,Name2DirClus(dv,cur_dir),name,&de,FUF_JUST_DIRS))

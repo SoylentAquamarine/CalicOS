@@ -410,17 +410,17 @@ U0 DrvRep()
       "%-10Z %04X %04X %02X\n",bd->type,"ST_BLKDEV_TYPES",
             bd->base0,bd->base1,bd->unit;
       if (st=DrvModelNum(drv_let)) {
-	"   Model# :%s\n",st;
+	"   Model# :%Q\n",st;
 	Free(st);
       }
       if (st=DrvSerialNum(drv_let)) {
-	"   Serial#:%s\n",st;
+	"   Serial#:%Q\n",st;
 	Free(st);
       }
       if (bd->type==BDT_ISO_FILE_READ || bd->type==BDT_ISO_FILE_WRITE)
-	"   File=\"%s\"\n",bd->file_dsk_name;
+	"   File=\"%Q\"\n",bd->file_dsk_name;
       "   %016X-%016X\n$$FG$$$$BG$$",dv->drv_offset,dv->drv_offset+dv->size-1;
     }
   }
-  "Home Dir:\"%s\"\n",blkdev.home_dir;
+  "Home Dir:\"%Q\"\n",blkdev.home_dir;
 }

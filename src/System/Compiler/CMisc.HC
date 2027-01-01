@@ -83,7 +83,7 @@ U0 StreamDir()
 {
   U8 *dirname;
   if (dirname=DirFile(Fs->last_cc->lex_include_stk->full_name)) {
-    StreamPrint("\"%s\"",dirname);
+    StreamPrint("\"%$$Q\"",dirname);
     Free(dirname);
   }
 }
@@ -141,7 +141,7 @@ U8 *CmdLinePmt()
     Fs->new_answer=FALSE;
   }
   if (st=DirCur) {
-    "%s",st;
+    "%Q",st;	//A $$ in a folder's name isn't a command
     Free(st);
   }
   '>';

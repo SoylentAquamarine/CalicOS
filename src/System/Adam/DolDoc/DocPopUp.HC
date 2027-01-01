@@ -97,7 +97,7 @@ public I64 PopUpPickLst(U8 *lst)
       i--;
       lst++;
     }
-    DocPrint(doc,"$$MU,\"%s\",LE=%d$$\n",lst,i++);
+    DocPrint(doc,"$$MU,\"%$$Q\",LE=%d$$\n",lst,i++);
     lst+=StrLen(lst)+1;
   }
   DocPrint(doc,"\n$$MU,\"CANCEL\",LE=DOCM_CANCEL$$\n");
@@ -275,7 +275,7 @@ public I64 AdamFile(U8 *filename,Bool warn_ext=TRUE)
 	!PopUpCancelOk(ST_WARN_ST "Not .HC File\n\n"))
     okay=FALSE;
   if (okay)
-    res=Adam("#include \"%s\";",name2);
+    res=Adam("#include \"%$$Q\";",name2);
   Free(name2);
   Free(name);
   return res;
@@ -314,15 +314,15 @@ pw_done:
 
 public U8 *ProgStart(U8 *filename)
 {//The command that runs a program, where it belongs. Free it.
-  if (ProgWalled(filename)) return MStrPrint("R3App(\"%s\");",filename);
-  return MStrPrint("#include \"%s\";",filename);
+  if (ProgWalled(filename)) return MStrPrint("R3App(\"%$$Q\");",filename);
+  return MStrPrint("#include \"%$$Q\";",filename);
 }
 
 public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
 	CTask *parent=NULL,CTask **_pu_task=NULL)
 {//$LK,"ExeFile2",A="MN:ExeFile2"$() in $LK,"PopUp",A="MN:PopUp"$ task. Cont as User.
   Bool okay=TRUE;
-  U8 *st,*name=FileNameAbs(filename),
+  U8 *st,*cmd,*name=FileNameAbs(filename),
 	*name2=ExtDft(name,"HC.Z");
   I64 res=0;
   if (warn_ext &&
@@ -331,12 +331,12 @@ public I64 PopUpFile(U8 *filename,Bool warn_ext=TRUE,
     okay=FALSE;
   if (okay) {
     if (ProgWalled(filename))
-      st=MStrPrint("\"$$$$WW+H,1$$$$\";R3App(\"%s\");UserTaskCont;",name);
-    else
-      st=MStrPrint(
-	  "\"$$$$WW+H,1$$$$\";In(\"ExeFile2(\\\"%s\\\",CCF_CMD_LINE);\\n\");"
-	  "UserTaskCont;",
-	  name2);
+      st=MStrPrint("\"$$$$WW+H,1$$$$\";R3App(\"%$$Q\");UserTaskCont;",name);
+    else {
+      cmd=MStrPrint("ExeFile2(\"%$$Q\",CCF_CMD_LINE);\n",name2);
+      st=MStrPrint("\"$$$$WW+H,1$$$$\";In(\"%%s\",\"%$$Q\");UserTaskCont;",cmd);
+      Free(cmd);
+    }
     res=PopUp(st,parent,_pu_task);
     Free(st);
   }
@@ -351,7 +351,7 @@ public I64 PopUpRunFile(U8 *filename,I64 ccf_flags=0,...)
 	*name2=ExtDft(name,"HC.Z");
   I64 res=0;
   st=MStrPrint(
-	"\"$$$$WW+H,1$$$$\";ExeFile2(\"%s\",0x%X);LastFun(0x%X,0x%X);",
+	"\"$$$$WW+H,1$$$$\";ExeFile2(\"%$$Q\",0x%X);LastFun(0x%X,0x%X);",
 	name2,ccf_flags,argc,argv);
   res=PopUp(st,Fs);
   Free(st);
