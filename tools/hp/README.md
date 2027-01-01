@@ -16,6 +16,7 @@ lives only on a machine.
 | NetBoot.HC | Older copy of the network start-up (now `src/System/StartUp`) |
 | FwUndo.HC | Put back the network files saved as .OLD |
 | HighMem.HC | Which memory above 2 GB makes the HP restart (known problem 89)? Small steps, each address on the disk before it is touched. The order is below |
+| DrawTime.HC | How long one picture takes, with nothing and with everything changed, and the screen sizes the firmware offers. A few seconds, changes nothing. The watchdog first: a slow screen holds up everything else while a picture is written |
 | Ring3Step.HC | Which step of a ring 3 program stops the HP (known problem 89)? Twelve small steps, below |
 | AbT.HC, AhciTest.HC, DiagTest.HC, PciT1.HC, PciT2.HC, TailT.HC, UsbLTest.HC | One-off hardware and compile tests |
 
