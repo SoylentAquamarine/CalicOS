@@ -129,7 +129,8 @@ U0 OptPass6(CCmpCtrl *cc)
 	    tmpil2->res.disp =tmpi->arg1.disp;
 	    tmpil2->ic_flags=tmpil2->ic_flags
 		  &~(ICF_RES_NOT_USED|ICF_RES_WAS_STK)
-	    |tmpi->ic_flags&~(ICF_BY_VAL|ICF_ARG1_WAS_STK|ICF_ARG2_WAS_STK);
+	    |tmpi->ic_flags&~(ICF_RES_NOT_USED|ICF_BY_VAL|ICF_ARG1_WAS_STK|
+		  ICF_ARG2_WAS_STK); //Its result is used: it goes to tmpi's target
 	    old_tmpil2=NULL;
 	    OptSetNOP1(tmpi);
 	  } else {

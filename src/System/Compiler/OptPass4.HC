@@ -387,11 +387,19 @@ p4_sib:
 		OptSetNOP2(tmpi1);
 	      }
 	      if (tmpi->res.type&MDF_STK && tmpi2->arg2.type&MDF_STK &&
-		    code!=IC_ASSIGN_PP && code!=IC_ASSIGN_MM) {
-		tmpi->res.type=tmpi->arg1.type;
+		    code!=IC_ASSIGN_PP && code!=IC_ASSIGN_MM &&
+		    !(tmpi->ic_flags&(ICF_RES_TO_F64|ICF_RES_TO_INT))) {
+//The next one takes the result from where it was stored. Not if it has to be
+//converted first: that would change what was stored.
+//arg1.type has the type of the address. In memory, a small integer needs
+//its own, or the result is written back and read as 8 bytes.
+		i=tmpi->arg1.type;
+		if (!(i&MDF_REG) && RT_I8<=tmpi->arg1_type_pointed_to<RT_I64)
+		  i=i&MDG_MASK+tmpi->arg1_type_pointed_to;
+		tmpi->res.type=i;
 		tmpi->res.reg=tmpi->arg1.reg;
 		tmpi->res.disp=tmpi->arg1.disp;
-		tmpi2->arg2.type=tmpi->arg1.type;
+		tmpi2->arg2.type=i;
 		tmpi2->arg2.reg=tmpi->arg1.reg;
 		tmpi2->arg2.disp=tmpi->arg1.disp;
 		CmpMinTypePointed(tmpi2,tmpi->arg1_type_pointed_to);
