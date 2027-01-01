@@ -1206,11 +1206,11 @@ U0 Main()
   dv->bd->RAM_dsk=&RfXfer;
   Say("a file is saved",Put(N(x,"Del.TXT"),9000,1));
   Del(N(x,"Del.TXT"));
-  Say("after it is deleted, something waits",dv->bd->flags&BDF_UNFLUSHED);
+  Say("after it is deleted, something waits",ToBool(dv->bd->flags&BDF_UNFLUSHED));
   rf_asked=0;
   i=RfAll;
   CatPrint(so,"all drives: %d, asked %d\n",i,rf_asked);
-  Say("the flush of all drives puts it down",!i && rf_asked==1 && !(dv->bd->flags&BDF_UNFLUSHED));
+  Say("the flush of all drives puts it down",!i && rf_asked==1 && !ToBool(dv->bd->flags&BDF_UNFLUSHED));
   Say("a second time there is nothing to do",!RfAll && rf_asked==1);
   f1=FOpen(N(x,"F1.DAT"),"ws",8);
   f2=FOpen(N(x,"F2.DAT"),"ws",8);
