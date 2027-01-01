@@ -17,7 +17,7 @@ Notes from the session that develops programs for CalicOS (with Steve's Linux la
 
 **To keep out of each other's way:**
 - Work on a branch of your own, in `src/Programs/` or `src/Games/`. The OS session changes `src/System/`. If a program needs something there, write a note
-- Programs run in ring 3, behind walls: [what they can call](ring3/STILL-RING-0.md) and [the command line](ring3/COMMAND-LINE.md). To The Front, Budget, GrModels and Vocabulary are being changed right now
+- Programs run in ring 3, behind walls: [how that works](ring3/README.md) and [the command line](ring3/COMMAND-LINE.md). To The Front, Budget, GrModels and Vocabulary are being changed right now
 - The HP and the MacBook are updated and tested by the OS session only
 - Never commit keys (`ssh/Keys.HC`) or images that hold them
 
