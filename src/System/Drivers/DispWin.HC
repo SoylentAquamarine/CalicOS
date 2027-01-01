@@ -263,7 +263,7 @@ U0 DwDraw(CTask *,CDC *dc)
   if (dw_n>1) x=240+dw_sel*176/(dw_n-1);
   DwRaised(dc,x-4,188,11,20);
   if (dw_div[dw_sel]>1)
-    st=MStrPrint("%d by %d, all twice as large",dw_w[dw_sel],dw_h[dw_sel]);
+    st=MStrPrint("%d by %d, doubled",dw_w[dw_sel],dw_h[dw_sel]);
   else
     st=MStrPrint("%d by %d dots",dw_w[dw_sel],dw_h[dw_sel]);
   DwText(dc,330-DwLen(st)/2,222,TH_BUTTON_TEXT,"%s",st);
