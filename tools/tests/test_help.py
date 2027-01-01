@@ -107,6 +107,7 @@ MADE = {
     'etc/Firewall.TXT': 'made at the first start',
     'etc/Worker.TXT': 'written by hand, to set up the test worker',
     'Logs/Updates.log': 'made by the log (LogFiles.HC)',
+    'Logs/Programs.log': 'made by the log (LogFiles.HC)',
     'etc/IDS.TXT': 'made by IDS',
     'etc/IDSEvents.TXT': 'made by IDS',
     'VIDEO.TXT': 'made by Control Panel > Display',

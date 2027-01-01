@@ -408,7 +408,8 @@ U0 WkDone()
   wk.owed=TRUE;
   WkSay("Waiting: job %d has ended",wk.num);
   wk.out[wk.out_len]=0;
-  LogPut(LP_UPDATE,LL_NOTE,"Test worker: job %d: %s, %d ms",wk.num,wk.how,wk.ms);
+  //Programs.log: thousands a day would push everything else out of Updates.log
+  LogPut(LP_PROGRAM,LL_NOTE,"Test worker: job %d: %s, %d ms",wk.num,wk.how,wk.ms);
   StrPrint(st,"%d: %s, %d ms",wk.num,wk.how,wk.ms);
   wk.lasts++;
 }
@@ -435,7 +436,7 @@ U0 WkRun()
     WkStop("The disk can't keep the number of a job.");
     return;
   }
-  LogPut(LP_UPDATE,LL_NOTE,"Test worker: job %d begins",wk.num);
+  LogPut(LP_PROGRAM,LL_NOTE,"Test worker: job %d begins",wk.num);
   if (wk.kind==WK_RESTART) {
     ShutDown(SD_RESTART|SDF_MUST,0,"the test worker");
     Sleep(120000);
@@ -500,6 +501,7 @@ U0 WkCrashed()
   if (wk.restart) StrCpy(wk.how,"ok");
   else {
     wk.crashes++;
+    LogPut(LP_UPDATE,LL_WARNING,"Test worker: the computer hung or restarted while job %d ran",wk.num);
     StrCpy(wk.how,"the computer hung or restarted");
     if (FileFind("::/Logs/Crashes.log") && (b=FileRead("::/Logs/Crashes.log",&n))) {
       s=b+MaxI64(n-6000,0);
