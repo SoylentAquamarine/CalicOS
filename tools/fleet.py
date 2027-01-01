@@ -144,6 +144,9 @@ def remote_prepare(root, key, name, places):
     SHEET.mkdir(parents=True, exist_ok=True)
     if not (SHEET / "places").exists():
         (SHEET / "places").write_text(f"{places}\n")
+    for d in (root / "w").iterdir():     # trees of worktrees that weren't tested for days
+        if d.is_dir() and time.time() - d.stat().st_ctime > 3 * 86400:
+            shutil.rmtree(d, ignore_errors=True)
     mine = root / "img" / key
     old = sorted((d for d in (root / "img").iterdir() if d.is_dir() and d != mine), key=lambda d: -d.stat().st_mtime)
     for d in old[3:]:
