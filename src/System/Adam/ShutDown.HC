@@ -143,8 +143,11 @@ U8 *SdWord()
   return "Power off";
 }
 
-U0 SdSkip(U8 *what)
-{//A step gave up at its limit, or couldn't be done
+Bool sd_failed=FALSE;	//One of the things in sd_skip didn't take too long, it failed: the box has other words then
+
+U0 SdSkip(U8 *what,Bool failed=FALSE)
+{//A step gave up at its limit, or (failed) couldn't be done
+  if (failed) sd_failed=TRUE;
   LogPut(LP_START,LL_WARNING,"Shutdown: skipped: %s",what);
   if (StrLen(sd_skip)+StrLen(what)+3<sizeof(sd_skip)) {
     if (*sd_skip) CatPrint(sd_skip,", ");
@@ -158,8 +161,9 @@ U0 SdStep(U8 *what)
   LogPut(LP_START,LL_DETAIL,"Shutdown: %s",what);
 }
 
-U0 SdSkipBox(U8 *what)
+U0 SdSkipBox(U8 *what,Bool failed=FALSE)
 {//The same after the log has stopped: only the box can say it
+  if (failed) sd_failed=TRUE;
   if (StrLen(sd_skip)+StrLen(what)+3<sizeof(sd_skip)) {
     if (*sd_skip) CatPrint(sd_skip,", ");
     CatPrint(sd_skip,"%s",what);
@@ -304,7 +308,8 @@ U0 SdDraw(CDC *dc)
     GrSmooth(dc,x+20,y+52,"Please wait.",TH_BUTTON_TEXT);
     GrSmooth(dc,x+20,y+84,sd_step,TH_BUTTON_TEXT,FALSE);
     if (*sd_skip) {
-      GrSmooth(dc,x+20,y+116,"Skipped, it took too long:",TH_BUTTON_TEXT,FALSE);
+      if (sd_failed) GrSmooth(dc,x+20,y+116,"This couldn't be finished:",TH_BUTTON_TEXT,FALSE);
+      else GrSmooth(dc,x+20,y+116,"Skipped, it took too long:",TH_BUTTON_TEXT,FALSE);
       i=GrSmoothFit(sd_skip,SD_W-40,FALSE);
       MemCpy(st,sd_skip,i);
       st[i]=0;
@@ -874,7 +879,7 @@ U0 SdKill(Bool blockers)
     }
   } catch {
     Fs->catch_except=TRUE;
-    SdSkip("ending the programs (a fault)");
+    SdSkip("ending the programs (a fault)",TRUE);
   }
   SdUnlockAll;	//Also after a fault: the disks are needed again
   if (blockers) SdGateSet(FALSE);	//Who waits at the gate asks again
@@ -1088,8 +1093,8 @@ U0 SdDisks(Bool sync_only)
 	if (d->state==3) StrPrint(st,"disk %C: its cache couldn't be emptied",bd->first_drv_let);
 	else if (d->state==1) StrPrint(st,"disk %C doesn't answer",bd->first_drv_let);
 	else StrPrint(st,"disk %C is busy",bd->first_drv_let);
-	if (sync_only) SdSkipBox(st);	//The log has stopped
-	else SdSkip(st);
+	if (sync_only) SdSkipBox(st,d->state==3);	//The log has stopped
+	else SdSkip(st,d->state==3);
       } else {
 	n++;
 	if (!sync_only && StrLen(sd_done)<sizeof(sd_done)-8) CatPrint(sd_done," %C",bd->first_drv_let);
@@ -1149,7 +1154,7 @@ U0 SdWrites()
   if (cut) {
     if (*cut!=sd_cut0) {	//The kernel wrote which task it was (KTask.HC)
       sd_unsafe=TRUE;
-      SdSkip("a file that was cut when its program was ended");
+      SdSkip("a file that was cut when its program was ended",TRUE);
     }
   }
 }
@@ -1162,24 +1167,25 @@ U0 SdDown()
   sd_unsafe=FALSE;
   if (cut) sd_cut0=*cut;
   *sd_skip=0;
+  sd_failed=FALSE;
   *sd_done=0;
   LogPut(LP_START,LL_NOTE,"Shutdown begins: %s",SdWord);
   try SdPrograms;
-  catch {Fs->catch_except=TRUE; SdSkip("ending the programs (a fault)");}
+  catch {Fs->catch_except=TRUE; SdSkip("ending the programs (a fault)",TRUE);}
   try SdNetwork;
-  catch {Fs->catch_except=TRUE; SdSkip("stopping the network services (a fault)");}
+  catch {Fs->catch_except=TRUE; SdSkip("stopping the network services (a fault)",TRUE);}
   try SdDatabases;
   catch Fs->catch_except=TRUE;
   try SdWrites;
   catch {Fs->catch_except=TRUE; SdGateSet(TRUE); sd_unsafe=TRUE;}
   try SdDisks(FALSE);
-  catch {Fs->catch_except=TRUE; SdSkip("writing out the disks (a fault)");}
+  catch {Fs->catch_except=TRUE; SdSkip("writing out the disks (a fault)",TRUE);}
   if (*sd_skip) LogPut(LP_START,LL_WARNING,"Shutdown steps: %s; %d ms; skipped: %s",sd_done,cnts.jiffies-t0,sd_skip);
   else LogPut(LP_START,LL_NOTE,"Shutdown steps: %s; %d ms; nothing skipped",sd_done,cnts.jiffies-t0);
   StrCpy(sd_step,"the log stops");
   LogStop;	//Its line "Clean stop", and the start after this one knows. 3 s at most
   if (stop) {	//0: all of the log is on the disk. Anything else: the next start says "incomplete"
-    if (*stop) SdSkipBox("the log: not all of it got to the disk");
+    if (*stop) SdSkipBox("the log: not all of it got to the disk",TRUE);
   }
   StrCpy(sd_step,"the disks are closed");
   try {
