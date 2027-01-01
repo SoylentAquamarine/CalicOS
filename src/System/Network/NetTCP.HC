@@ -683,7 +683,7 @@ U0 TCPTickOne(CTCP *c)
 	c->end_at=now+TCP_TIME_WAIT;
 	return;
       }
-      if ((c->again_at || c->probe_at) && now-c->alive_t>=TCP_DEAD) {
+      if ((c->again_at || c->probe_at || TCPDiff(c->top,c->una)>0) && now-c->alive_t>=TCP_DEAD) {
 	TCPBreak(c,"The other machine stopped answering.",TRUE);
 	return;
       }
