@@ -101,24 +101,39 @@ This runs alongside the VirtualBox hardware sweep in [ROADMAP.md](../ROADMAP.md#
 
 The last two compare 8 dots at a time. Checked against a forced full redraw after opening, hiding and typing in windows: only the blinking cursor differed.
 
-There are 33 ms between two updates. The desktop, taskbar and terminal fill the screen at all three sizes, set with `VIDEO.TXT`. In a VM the framebuffer is ordinary memory, so this says nothing about a full redraw on a real machine. Write-combining memory has to be judged on the HP or the MacBook.
+There are 33 ms between two updates. The desktop, taskbar and terminal fill the screen at all three sizes, set with `VIDEO.TXT`. In a VM the framebuffer is ordinary memory, so this says nothing about a full redraw on a real machine. The real computers are below.
 
-### Measured on the HP, 1 January 2027
+### Measured on the HP and the MacBook, 1 January 2027
 
-`tools/hp/DrawTime.HC`, build 8, 640x480, dots written one by one (4 bytes each):
+With `DrawTime.HC`, `ScrnWc.HC` and `NewDraw.HC` from `tools/hp/`, build 8 running. Least of up to 20 times, in milliseconds. In both, nothing but PAT can make the screen's memory fast: the firmware's range registers leave it uncached, and our page bits (PCD=1, PWT=0, PAT=0, "UC-") leave it to them.
 
-| | Least | Middle | Most |
-|---|---|---|---|
-| Nothing changed | 0.066 ms | 0.071 ms | 0.075 ms |
-| Everything changed | 124.1 ms | 124.8 ms | 131.6 ms |
+| | HP, 640x480 | MacBook, 1440x900 |
+|---|---|---|
+| Nothing changed | 0.07 | 0.27 |
+| **Everything changed, as it was** | **124** | **38.6** |
+| Same, with write combining | 3.0 | 37.2 |
+| New drawing | not measured yet | 20.2 |
+| **New drawing, with write combining** | not measured yet | **6.9** |
+| Only copying a finished picture, 4 bytes at a time | 7.0 | 42.2 |
+| 8 bytes at a time | 2.5 to 3.5 | 21.3 |
+| 8 bytes at a time, with write combining | 0.34 (3.7 GB/s) | 4.2 (1.7 GB/s) |
 
-QEMU needs 2 to 3 ms for the same full picture. So nearly all the time is the writing to the screen's memory: **0.4 millionths of a second for each write.** Dot by dot a full picture would take 0.8 s at 1600x1200 and 3.4 s at 3840x2160. Every picture is due 33 ms after the last.
+- **The two computers need different things.** On the HP write combining alone brings 40 times. On the MacBook it brings nothing alone: there the work for each dot is the limit (37 ms even when the picture goes to ordinary memory, 7.6 ms with the new drawing).
+- Why the old drawing takes 124 ms on the HP, when copying the same dots takes 7, isn't known.
+- 8 bytes at a time are enough with write combining: 16 are no faster. They would need SSE, which the kernel leaves switched off (CR4 bit 9).
+- The MacBook's 1,290,240 dots were read back after the new drawing: none was wrong.
 
-The firmware offers 3840x2160 (set when it starts the loader), 640x480, 800x600, 1024x768, 1280x1024, 1400x1050, 1600x1200 and 1280x960. 1920x1080 isn't among them.
+The HP's firmware offers 3840x2160 (set when it starts the loader), 640x480, 800x600, 1024x768, 1280x1024, 1400x1050, 1600x1200 and 1280x960. 1920x1080 isn't among them.
 
-**Fewer writes.** Since 1 January 2027 the driver puts a changed stretch of a row together in ordinary memory and writes it 8 bytes, two dots, at a time. If the HP takes as long for 8 bytes as for 4, a full picture at 640x480 takes about 62 ms. That isn't measured yet: DrawTime compares the ways side by side. 16 bytes need SSE, which the kernel leaves switched off (CR4 bit 9): the first try stopped with "Invalid Opcode". `ScrnWc.HC` measures it all the same. With write combining the size of each write hardly matters.
+**The new drawing** (`EfiFbRows`): a changed stretch of a row is put together in ordinary memory and then goes to the screen in one go, 8 bytes at a time. 8 dots of the 16 colours are looked up at once.
 
-**Write combining.** The screen is mapped with the page bits PCD=1, PWT=0, PAT=0 (`MmioMap`, `UncachedAliasAlloc`: 0x193). That is not "uncached" but "UC-": by the processor manuals' standard table the firmware's range registers then decide, and a screen the firmware had marked as write combining would be fast already. The HP's times say that it isn't marked. So there is nothing to gain from the page bits alone.
+**Write combining** (`src/System/Adam/Gr/FbWc.HC`) is switched on when the display driver starts, after the other cores run. Entry 4 of PAT, which no page used, becomes "write combining" on every core, and the screen's own pages are mapped once more through it. Everything else stays uncached.
+
+- It changes nothing if the processor has no PAT, entry 4 has another use, a page already uses entries 4 to 7, a core doesn't answer, or the disk can't be written.
+- It is off on the command line and in safe mode (numbers 2 to 4 in the start menu), so there is a way without it that needs no picture.
+- `C:/etc/ScrnWc.TXT` remembers how it went. If a start with it brings no desktop, the next one is without, the one after tries again, and after a second failure it stays off. The word `off` in that file switches it off for good. Deleting the file starts over.
+- The log says "Screen: write combining on", or why not.
+- Other device mappings (`MmioMap`) keep their page bits. Programs in ring 3 have their own page tables, and no flag there can select entry 4. A core that started later would have the old entry 4 and write uncached, but only the first core draws.
 
 ### The screen's own size
 
@@ -129,7 +144,7 @@ What the own size is:
 1. The monitor's own data (EDID), if the firmware passes it on: the first timing is the size the monitor is made for. The data must be whole (checksum), and it must be the monitor of the screen we draw on, or the only one.
 2. Else the size the firmware had set when it started the loader. That is a hint, not proof, but a picture was there.
 
-**It must not make a computer slow.** The loader writes 65536 dots to the screen, 8 bytes at a time as the system does, and takes only a size that can be written whole in **33 ms**, the time between two pictures. The first of these that is offered and fast enough:
+**It must not make a computer slow.** The loader writes 65536 dots to the screen, 8 bytes at a time as the system does, and takes only a size that can be written whole in **100 ms**. A whole new picture is rare, since only what changes is written, and this is the time without write combining, which comes later in the start. The first of these that is offered and fast enough:
 
 1. the own size, if it isn't larger than 1920x1200
 2. the largest smaller mode of the same shape: 3840x2160 gets 1920x1080, and the monitor enlarges it
@@ -137,9 +152,9 @@ What the own size is:
 4. the largest smaller mode of any shape
 5. 640x480. Also if the firmware refuses the mode
 
-On the HP that means 640x480 as it is now: even with 8 bytes a write only about 165,000 dots fit in 33 ms, and 640x480 has 307,200. If its screen ever gets write combining: 1920x1080 drawn 2 by 2 on 3840x2160 if 8.3 million dots fit in 33 ms (1 GB/s), else 1600x1200, which has another shape than the monitor but the same as 640x480.
+**On the HP that means 3840x2160 with a picture of 1920x1080, each dot 2 by 2.** Its own size is larger than CalicOS draws, and the firmware offers no smaller mode of that shape. At 8 bytes a write about 12 million dots fit in 100 ms there, and it has 8.3 million: about 70 ms for a whole picture without write combining, about 9 ms with it. This is worked out from the numbers above, not tried yet.
 
-`TOSLOAD.TXT` says what was found: "Screen's own size 1920x1080, from the monitor; 5300 thousand dots in 33 ms".
+`TOSLOAD.TXT` says what was found: "Screen's own size 1920x1080, from the monitor; 12100 thousand dots in 100 ms".
 
 A size someone chooses is used however slow it is. The Display page warns when a full picture would take more than 0.15 s.
 
@@ -147,7 +162,7 @@ A size someone chooses is used however slow it is. The Display page warns when a
 
 An old loader takes 640x480 as before and ignores the `/2`. The Display page then doesn't offer it, but it marks the size the firmware had set as the screen's own.
 
-Tests: `tools/tests/video_vm.py IMAGE own`, `edid`, `trial`.
+Tests: `tools/tests/video_vm.py IMAGE own`, `edid`, `trial`. Write combining: `start`, `wc`, `new`, `same`.
 
 ### B. On the HP and the MacBook Pro
 
