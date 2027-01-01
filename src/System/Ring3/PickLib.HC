@@ -55,23 +55,21 @@ Bool PickInfo(I64 num,U8 *name=NULL,I64 *_size=NULL)
 }
 U8 *PickRead(I64 num,I64 *_size=NULL)
 {//All of it, with a zero behind it. NULL if it can't be read. Free it
-  U8 *res,name[STR_LEN];
-  I64 size,n;
+  U8 *res;
+  I64 size=PickSys(R3K_READ,num),n,i;	//How large is it really? One in .Z is larger than on the disk
   if (_size) *_size=0;
-  if (!PickInfo(num,name,&size)) return NULL;
-  n=StrLen(name);
-  if (n>2 && !StrICmp(name+n-2,".Z") && (size=PickSys(R3K_READ,num))<0) return NULL;	//Larger than on the disk
-  if (size>R3K_SIZE_MAX) return NULL;
-  res=MAlloc(size+1);
-  n=PickSys(R3K_READ,num,,res,size);
-  if (n<0) {
+  for (i=0;i<8 && 0<=size<=R3K_SIZE_MAX;i++) {
+    res=MAlloc(size+1);
+    n=PickSys(R3K_READ,num,,res,size);
+    if (0<=n<=size) {
+      res[n]=0;
+      if (_size) *_size=n;
+      return res;
+    }
     Free(res);
-    return NULL;
+    size=n;	//Someone else wrote it in between, as in FileRead
   }
-  size=MinI64(size,n);
-  res[size]=0;
-  if (_size) *_size=size;
-  return res;
+  return NULL;
 }
 Bool PickWrite(I64 num,U8 *buf,I64 size)
 {//The whole file
