@@ -46,7 +46,7 @@ ASK_STEPS = [
     ("AskPart", []),
     ("Names", ["allow"]),      # the program's and the folder's names look like commands of a document
 ]
-ODD = "N$BT,LE=1$ 5%d$FG,15$"
+ODD = "N$BK,1$ 5%d$FG,15$"
 SPECIAL = {
     "Names": 'U0 AskSee(CTask *t)\n{\n  I64 n;\n  U8 *b;\n  while (!t->popup_task) Sleep(50);\n  Sleep(1200);\n'
              '  b=DocSave(DocPut(t->popup_task),&n);\n  FileWrite("::/Home/OUT/NAMES.TXT",b,n);\n}\n'
