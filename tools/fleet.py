@@ -175,6 +175,7 @@ def copy_tree(source, dest):
             shutil.copy2(a, b)
     shutil.copytree(source, dest, symlinks=True, ignore=skip, copy_function=link)
     (dest / "build").mkdir(exist_ok=True)
+    os.utime(dest)                       # the copy keeps the source's times, and old folders are cleared away
 
 
 def job(spec):
@@ -208,10 +209,12 @@ def job(spec):
     if spec["nice"]:
         argv = ["nice", "-n", str(spec["nice"]), *argv]
     p = subprocess.Popen(argv, cwd=folder, env=env, stdin=subprocess.DEVNULL)
+    ended = []
 
     def watch():
         while os.read(0, 4096):
             pass
+        ended.append(True)
         p.terminate()
     threading.Thread(target=watch, daemon=True).start()
     r = p.wait()
@@ -220,7 +223,10 @@ def job(spec):
     with contextlib.suppress(OSError):
         results = [e.name for e in (folder / "build").iterdir()
                    if e.name != "fleet" and not e.name.startswith("work-") and e.stat().st_mtime >= start - 1]
-    print(f"\n{mark} exit {r} {json.dumps(results)}", file=sys.stderr, flush=True)
+    if ended and spec.get("tree"):       # nobody will fetch anything
+        shutil.rmtree(folder, ignore_errors=True)
+    with contextlib.suppress(OSError):
+        print(f"\n{mark} exit {r} {json.dumps(results)}", file=sys.stderr, flush=True)
     return 0
 
 
@@ -243,6 +249,10 @@ def execute(token, mem, argv):
 
 class Gone(Exception):
     """The computer didn't answer."""
+
+
+class Short(Exception):
+    """The computer answers but has no room."""
 
 
 class Link:
@@ -345,13 +355,15 @@ def claims():
     return out
 
 
-def places_used(st, host, others, places):
+def places_used(st, host, others, places, prio="core"):
     """Places taken or spoken for: the sheet's entries, and our own not yet on it."""
     used = 0
     for e in st["entries"]:
         if e["state"] == "all":
             return places
-        if e["state"].startswith("place-") or (e["state"] == "waiting" and e["cmd"].split()[0].rstrip(":") == "run"):
+        # who waits for a place counts, except side work when we are core work: we go before it
+        if e["state"].startswith("place-") or (e["state"] == "waiting" and e["cmd"].startswith("run")
+                                                and not (prio == "core" and e["cmd"].startswith("run side"))):
             used += 1
     at = st.get("at", st["now"])
     for c in others:
@@ -378,8 +390,8 @@ def choose(links, me, states):
         places = min(h.places, st["places"])
         if places < 1:
             continue
-        used = places_used(st, h, others, places)
-        ahead = sum(1 for c in others if rank(c) < rank(me) and h.name not in c["bad"] and
+        used = places_used(st, h, others, places, me["prio"])
+        ahead = sum(1 for c in others if rank(c) < rank(me) and h.name not in c["bad"] and c["mem"] <= st["mem"] and
                     (c["state"] == "choosing" or (c["state"] == "queued" and c["host"] != h.name)))
         free = places - used - ahead
         if st["mem"] < me["mem"]:
@@ -397,18 +409,20 @@ def choose(links, me, states):
 
 
 class Run:
-    def __init__(self, worktree, image, test, args, mem=1200, here=False, prio="core"):
+    def __init__(self, worktree, image, test, args, mem=1200, here=False, prio=None):
         self.tree = Path(worktree).resolve()
         self.image = self.check_image(self.tree / image)
-        self.test, self.args = test, list(args)
+        inside = str(self.tree) + "/"
+        self.test, self.args = test[len(inside):] if test.startswith(inside) else test, list(args)
         self.extra = {}                       # images among the arguments: index -> path
         for i, a in enumerate(self.args):
             if re.search(r"\.(raw|img|qcow2|vdi)$", a) and (self.tree / a).is_file():
                 self.extra[i] = self.check_image(self.tree / a)
+        prio = prio or ("side" if os.environ.get("VM_PRIO") == "side" else "core")
         self.mem, self.here, self.prio = mem, here, prio
         self.who = os.environ.get("VM_WHO") or self.tree.name
         self.me = {"pid": os.getpid(), "prio": prio, "mem": mem, "t0": time.time(), "state": "choosing",
-                   "host": None, "bad": [], "signed": 0, "who": self.who, "test": " ".join([test, *self.args]),
+                   "host": None, "bad": [], "signed": 0, "who": self.who, "test": " ".join([self.test, *self.args]),
                    "tree": str(self.tree)}
         self.links = [Link(h) for h in hosts()]
         self.proc = None
@@ -453,6 +467,9 @@ class Run:
         """Wait until there is a computer to sign up on, and claim it. None: none of them answers."""
         while True:
             states = self.states(links)
+            if states and all((st.get("memtotal") or 0) < self.mem for st in states.values()):
+                say(f"no computer has {self.mem} MB of memory")
+                return None
             with locked(HOME / "lock"):
                 name, free = choose(links, self.me, states)
                 if name:
@@ -490,13 +507,14 @@ class Run:
                 if not st["there"]:
                     need = image.stat().st_blocks * 512 // (1 << 20) + 1500
                     if st["disk"] < need:
-                        raise Gone(f"{h.name} has {st['disk']} MB of disk free, {need} wanted")
+                        raise Short(f"{st['disk']} MB of disk free, {need} wanted")
                     self.put_image(link, ikey, image)
                 paths.append(f"{root}/img/{ikey}/{image.name}")
                 locks.append(f"{root}/img/{ikey}.lock")
             tree = f"{root}/w/{key}"
             r = link.run(["rsync", "-a", "--delete", "--delete-excluded", "--exclude", ".git", "--exclude", "/build",
                           "--exclude", "__pycache__", "--exclude", "Keys.HC", "--exclude", "*.raw",
+                          "--exclude", "*.img", "--exclude", "*.qcow2", "--exclude", "*.vdi",
                           "-e", shlex.join(link.ssh()), f"--rsync-path=flock {shlex.quote(tree + '.lock')} rsync",
                           f"{self.tree}/", f"{h.ssh}:{tree}/"], timeout=600)
             if r.returncode:
@@ -520,7 +538,7 @@ class Run:
     # ---- one try on one computer -----------------------------------------------------------
 
     def attempt(self, link, links):
-        """-> ("done", exit code) | ("gone", why) | ("short", why) | ("move", None)"""
+        """-> ("done", exit code) | ("gone", why) | ("broken", why) | ("short", why) | ("move", None)"""
         h = link.host
         token = f"{os.getpid()}-{int(time.time() * 1000) % 10 ** 9}"
         spec = {"token": token, "who": self.who, "prio": self.prio, "mem": self.mem, "nice": h.nice,
@@ -532,6 +550,7 @@ class Run:
                 args[i] = p
             spec.update(tree=tree, shared=True, dir=f"{root}/j/{token}", tmp=f"{root}/tmp", imagelock=locks[0])
             image = paths[0]
+            args = [spec["dir"] + a[len(str(self.tree)):] if a.startswith(f"{self.tree}/") else a for a in args]
         else:
             image, folder = str(self.image), str(self.tree)
             twin = any(c["pid"] != self.me["pid"] and c["host"] == h.name and c["tree"] == str(self.tree)
@@ -601,18 +620,24 @@ class Run:
         if move and not seen["started"]:
             self.drop(link, spec)
             return "move", None
-        if seen["exit"] is None:
-            return "gone", f"the connection to {h.name} ended (exit {p.returncode})"
+        if seen["exit"] is None:     # 255: ssh lost it. Anything else: our own file there failed
+            if h.ssh and p.returncode == 255:
+                return "gone", "the connection ended"
+            return "broken", f"the job ended without a result (exit {p.returncode})"
         code, results = seen["exit"]
+        self.results = results
         if seen["short"]:
             self.drop(link, spec)
             return "short", seen["short"]
-        short = code and SHORT.search(seen["tail"])
+        m = code and SHORT.search(seen["tail"])
+        short = m.group().decode() if m else None
+        if code == 137 and b"time limit" not in seen["tail"]:
+            short = "the test was killed (out of memory?)"
         if code or not h.ssh:
             self.fetch_results(link, spec, results)
         self.drop(link, spec)
         if short:
-            return "short", short.group().decode()
+            return "short", short
         return "done", code
 
     def fetch_results(self, link, spec, results):
@@ -648,42 +673,67 @@ class Run:
 
     # ---- the whole job ---------------------------------------------------------------------
 
+    def keep(self, names, host):
+        """Before the second try: the first one's results get the computer's name."""
+        for name in names:
+            src, dst = self.tree / "build" / name, self.tree / "build" / f"{name}.on-{host}"
+            if src.exists():
+                if dst.is_dir():
+                    shutil.rmtree(dst)
+                src.replace(dst)
+
     def go(self):
-        tried, results, repeat = set(), [], False
+        tried, full, results, repeat = set(), set(), [], False
         local = next(x for x in self.links if not x.host.ssh)
         for link in self.links:
             why = link.host.ssh and cant(link.host, self.test, self.args)
             if why:
                 say(f"{link.host.name} can't run this test: {why}")
-        tries = 0
+        shortages = 0
         while True:
-            links = [local] if repeat else self.usable(tried)
+            links = [local] if repeat else self.usable(tried | full)
+            if not links and full and shortages < 10:    # short of room may pass: ask again in a while
+                time.sleep(10 * POLL)
+                full.clear()
+                continue
             self.record(state="choosing", host=None,
                         bad=sorted({x.host.name for x in self.links} - {x.host.name for x in links}))
             link = self.pick(links) if links else None
             if link is None:
-                say("no computer can run this test now" + (f" (tried: {', '.join(sorted(tried))})" if tried else ""))
-                return self.done(NOHOST, results)
+                gone = sorted(tried | full)
+                say("no computer can run this test now" + (f" (tried: {', '.join(gone)})" if gone else ""))
+                return self.done(results[-1][1] if results else NOHOST, results)
             name = link.host.name
             try:
                 what, value = self.attempt(link, links)
-            except (Gone, ValueError) as e:
-                what, value = "gone", str(e)
+            except Short as e:
+                what, value = "short", str(e)
+            except (Gone, OSError, ValueError) as e:
+                what, value = "gone" if link.host.ssh else "broken", str(e)
             if what == "move":
                 continue
-            if what in ("gone", "short"):
+            if what == "short":
+                full.add(name)
+                shortages += 1
+                say(f"{name} is short of room ({value}), running again" + ("" if repeat else " on another one"))
+                if repeat and shortages >= 3:
+                    return self.done(results[-1][1], results)
+                if repeat:
+                    time.sleep(10 * POLL)
+                continue
+            if what in ("gone", "broken"):
                 if what == "gone":
                     link.lost(value)
                 tried.add(name)
-                tries += 1
-                say(f"{name}: {value}: " + ("the computer vanished" if what == "gone" else "it is short of room") +
-                    (", running again on another one" if tries <= 4 and not repeat else ""))
-                if tries > 4 or repeat:
-                    return self.done(NOHOST if not results else results[-1][1], results)
+                say(f"{name}: " + ("the computer vanished" if what == "gone" else "the job broke") + f": {value}" +
+                    ("" if repeat else ", running again on another one"))
+                if repeat:
+                    return self.done(results[-1][1], results)
                 continue
             results.append((name, value))
             if value and link.host.ssh and local.host.name not in tried:
                 say(f"failed on {name} (exit {value}), once more here: its tools may be the reason")
+                self.keep(self.results, name)
                 repeat = True
                 continue
             return self.done(value, results)

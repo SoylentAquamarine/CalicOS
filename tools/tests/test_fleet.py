@@ -1,0 +1,360 @@
+"""test_fleet.py: tools/fleet.py with made-up computers. A fake ssh runs the "other computer" in a folder of its
+own, with its own sheet. No virtual machine is started, nothing leaves this computer.
+python3 -B -m unittest tools.tests.test_fleet     (about a minute)"""
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+TOOLS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(TOOLS))
+import fleet  # noqa: E402
+
+FAKE_SSH = r'''#!/usr/bin/env python3
+import os, signal, subprocess, sys, time
+a = sys.argv[1:]
+while a and a[0] in ("-o", "-l"):
+    a = a[2:]
+host, cmd = a[0], " ".join(a[1:])
+home = os.path.join(os.environ["FAKE"], host)
+if os.path.exists(os.path.join(home, "down")):
+    sys.exit(255)
+env = dict(os.environ, HOME=home)
+env.pop("VMSLOT_DIR", None)
+if os.path.exists(os.path.join(home, "env")):
+    env.update(l.split("=", 1) for l in open(os.path.join(home, "env")).read().split())
+p = subprocess.Popen(["sh", "-c", cmd], cwd=home, env=env, start_new_session=True)
+while p.poll() is None:
+    if os.path.exists(os.path.join(home, "vanish")):
+        os.rename(os.path.join(home, "vanish"), os.path.join(home, "down"))
+        os.killpg(p.pid, signal.SIGKILL)
+        sys.exit(255)
+    time.sleep(0.05)
+sys.exit(p.returncode if p.returncode >= 0 else 255)
+'''
+
+# The "test" of the made-up worktree: IMAGE [sleep=S] [fail-on=NAME] [vanish=NAME] [result] [say=WORD]
+TEST = r'''import os, sys, time
+from pathlib import Path
+here = Path.home().name
+opt = dict(a.split("=", 1) if "=" in a else (a, "") for a in sys.argv[2:])
+where = here if here in ("box", "other") else "here"
+assert Path(sys.argv[1]).read_text() == "IMAGE"
+print("running on", where, flush=True)
+Path("build/res").mkdir(parents=True, exist_ok=True)
+Path("build/res/where").write_text(where)
+if opt.get("vanish") == where:
+    (Path.home() / "vanish").touch()
+    time.sleep(30)
+time.sleep(float(opt.get("sleep", 0)))
+Path("build/res/end").write_text(where)
+if opt.get("fail-on") in (where, "all"):
+    print("  FAIL    something on", where)
+    sys.exit(3)
+print("passed on", where)
+'''
+
+
+class Made(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = self.t = Path(self.tmp.name)
+        for d in ("fake/box", "fake/other", "work/tools", "work/build", "home", "me"):
+            (t / d).mkdir(parents=True)
+        (t / "ssh").write_text(FAKE_SSH)
+        (t / "ssh").chmod(0o755)
+        (t / "work/t.py").write_text(TEST)
+        (t / "work/build/i.raw").write_text("IMAGE")
+        self.hosts(box=1)
+        self.env = dict(os.environ, FLEET_HOSTS=str(t / "hosts.json"), FLEET_HOME=str(t / "home"), FLEET_POLL="0.3",
+                        FLEET_SSH=str(t / "ssh"), FAKE=str(t / "fake"), VMSLOT_DIR=str(t / "sheet"), VM_WHO="trial",
+                        HOME=str(t / "me"), FLEET_MEMWAIT="1", FLEET_MINDISK="1")
+        for k in ("VM_LIMIT", "VM_PRIO", "VMSLOT_HELD", "FLEET_CANT"):
+            self.env.pop(k, None)
+        (t / "sheet").mkdir()
+        (t / "sheet/places").write_text("1\n")
+        self.started = []
+
+    def tearDown(self):
+        for p in self.started:
+            if p.poll() is None:
+                p.terminate()
+            p.communicate(timeout=30)
+        self.tmp.cleanup()
+
+    def hosts(self, **others):
+        h = [{"name": "here", "places": 1}]
+        h += [{"name": n, "ssh": n, "root": "calicos", "places": p, "retry": 60} for n, p in others.items()]
+        (self.t / "hosts.json").write_text(json.dumps(h))
+
+    def start(self, *a, opts=(), **env):
+        p = subprocess.Popen([sys.executable, "-B", str(TOOLS / "fleet.py"), "run", "--mem", "1", *opts,
+                              str(self.t / "work"), "build/i.raw", "t.py", *a], env=dict(self.env, **env),
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.started.append(p)
+        return p
+
+    def end(self, p):
+        out, err = p.communicate(timeout=60)
+        return p.returncode, out, err
+
+    def run_(self, *a, **k):
+        return self.end(self.start(*a, **k))
+
+    def occupy(self, seconds, sheet=None):
+        """A job of someone else's on a sheet, as with vmslot."""
+        p = subprocess.Popen(["bash", str(TOOLS / "vmslot.sh"), "run", "sleep", str(seconds)],
+                             env=dict(self.env, VMSLOT_DIR=str(sheet or self.t / "sheet")))
+        self.started.append(p)
+        self.wait_for(lambda: any(e["state"].startswith("place-") for e in
+                                  fleet.sheet_entries(Path(sheet or self.t / "sheet"))))
+        p.communicate = lambda timeout=None: p.wait(timeout)
+        return p
+
+    def wait_for(self, what, seconds=20):
+        end = time.time() + seconds
+        while not what():
+            self.assertLess(time.time(), end, "waited too long")
+            time.sleep(0.05)
+
+    def box_runs(self):
+        return [e for e in fleet.sheet_entries(self.t / "fake/box/.vmslots") if e["state"].startswith("place-")]
+
+    # ---- the whole tool --------------------------------------------------------------------
+
+    def test_here_when_free(self):
+        r, out, err = self.run_()
+        self.assertEqual((r, "passed on here" in out), (0, True), err)
+        self.assertEqual(list(self.t.glob("fake/box/calicos/w/*")), [])    # nothing copied there
+
+    def test_other_computer_when_here_is_full(self):
+        self.occupy(20)
+        r, out, err = self.run_("say=a b'c")
+        self.assertEqual((r, out), (0, "running on box\npassed on box\n"), err)
+        self.assertIn("done: exit 0 on box", err)
+        self.assertEqual(list((self.t / "fake/box/calicos/j").glob("[0-9]*")), [])
+        self.assertFalse((self.t / "work/build/res").exists())          # passed: nothing fetched
+        self.assertEqual((self.t / "fake/box/.vmslots/places").read_text(), "1\n")
+
+    def test_failure_elsewhere_is_repeated_here(self):
+        self.occupy(3)
+        r, out, err = self.run_("fail-on=box")
+        self.assertEqual(r, 0, err)
+        self.assertIn("FAIL    something on box", out)
+        self.assertIn("passed on here", out)
+        self.assertIn("once more here", err)
+        self.assertIn("box exit 3, here exit 0", err)
+        self.assertEqual((self.t / "work/build/res.on-box/where").read_text(), "box")
+        self.assertEqual((self.t / "work/build/res/where").read_text(), "here")
+
+    def test_failure_here_is_not_repeated(self):
+        r, out, err = self.run_("fail-on=all")
+        self.assertEqual((r, out.count("running on")), (3, 1), err)
+
+    def test_vanished_computer(self):
+        self.occupy(4)
+        r, out, err = self.run_("vanish=box")
+        self.assertEqual(r, 0, err)
+        self.assertIn("the computer vanished", err)
+        self.assertIn("passed on here", out)
+
+    def test_unreachable_computer_is_left_alone(self):
+        (self.t / "fake/box/down").touch()
+        self.occupy(2)
+        r, out, err = self.run_()
+        self.assertEqual((r, "passed on here" in out), (0, True), err)
+        (self.t / "fake/box/down").unlink()
+        self.occupy(2)
+        r, out, err = self.run_()                                         # within "retry": not asked again
+        self.assertIn("passed on here", out)
+
+    def test_short_of_room_goes_elsewhere(self):
+        (self.t / "fake/box/env").write_text("FLEET_MINDISK=999999999\n")
+        self.occupy(3)
+        r, out, err = self.run_()
+        self.assertEqual((r, "passed on here" in out), (0, True), err)
+        self.assertIn("box is short of room", err)
+
+    def test_waiting_job_moves_to_a_place_that_frees(self):
+        self.occupy(30)
+        (self.t / "fake/box/.vmslots").mkdir()
+        (self.t / "fake/box/.vmslots/places").write_text("1\n")
+        theirs = self.occupy(3, self.t / "fake/box/.vmslots")
+        a = self.start("sleep=1")
+        r, out, err = self.end(a)
+        self.assertEqual((r, "passed on box" in out), (0, True), err)
+        self.assertIsNotNone(theirs.poll())
+
+    def test_switched_off(self):
+        subprocess.run([sys.executable, str(TOOLS / "fleet.py"), "off", "box"], env=self.env, check=True)
+        self.occupy(2)
+        r, out, err = self.run_()
+        self.assertIn("passed on here", out)
+        self.assertFalse((self.t / "fake/box/calicos").exists())
+
+    def test_switched_off_while_queued(self):
+        (self.t / "fake/box/.vmslots").mkdir()
+        (self.t / "fake/box/.vmslots/places").write_text("1\n")
+        self.occupy(6)
+        self.occupy(30, self.t / "fake/box/.vmslots")
+        self.occupy_waiting()                                             # here has the longer queue
+        a = self.start()
+        self.wait_for(lambda: any(e["state"] == "waiting" for e in
+                                  fleet.sheet_entries(self.t / "fake/box/.vmslots")))
+        subprocess.run([sys.executable, str(TOOLS / "fleet.py"), "off", "box"], env=self.env, check=True)
+        r, out, err = self.end(a)
+        self.assertEqual((r, "passed on here" in out), (0, True), err)
+
+    def occupy_waiting(self):
+        p = subprocess.Popen(["bash", str(TOOLS / "vmslot.sh"), "run", "true"], env=self.env)
+        self.started.append(p)
+        p.communicate = lambda timeout=None: p.wait(timeout)
+        self.wait_for(lambda: any(e["state"] == "waiting" for e in fleet.sheet_entries(self.t / "sheet")))
+
+    def test_cant_run_there(self):
+        (self.t / "cant.json").write_text(json.dumps([["box", "t.py", None, "no such tool"]]))
+        self.occupy(2)
+        r, out, err = self.run_(FLEET_CANT=str(self.t / "cant.json"))
+        self.assertIn("box can't run this test: no such tool", err)
+        self.assertIn("passed on here", out)
+
+    def test_here_only(self):
+        self.occupy(2)
+        r, out, err = self.run_(opts=("--here",))
+        self.assertIn("passed on here", out)
+
+    def test_ended_caller_ends_the_test_there(self):
+        self.occupy(30)
+        a = self.start("sleep=30")
+        self.wait_for(self.box_runs)
+        a.terminate()
+        self.end(a)
+        self.assertEqual(a.returncode, 143)
+        self.wait_for(lambda: not self.box_runs())
+        self.assertEqual(list((self.t / "home/jobs").glob("*.json")), [])
+
+    def test_killed_caller_ends_the_test_there(self):
+        self.occupy(30)
+        a = self.start("sleep=30")
+        self.wait_for(self.box_runs)
+        a.kill()
+        self.wait_for(lambda: not self.box_runs())
+
+    def test_the_same_test_twice_in_one_tree(self):
+        (self.t / "sheet/places").write_text("2\n")
+        h = json.loads((self.t / "hosts.json").read_text())
+        h[0]["places"] = 2
+        (self.t / "hosts.json").write_text(json.dumps(h))
+        a = self.start("sleep=2", "fail-on=all")
+        self.wait_for(lambda: (self.t / "work/build/res/where").exists())
+        b = self.start("sleep=0.2", "fail-on=all")
+        for p in (a, b):
+            r, out, err = self.end(p)
+            self.assertEqual(r, 3, err)
+        self.assertEqual(list((self.t / "work/build/fleet").glob("[0-9]*")), [])
+
+    def test_images_with_keys_are_refused(self):
+        (self.t / "me/images").mkdir()
+        for bad in (self.t / "work/build/stick.raw", self.t / "work/build/templeos-1.raw", self.t / "me/images/x.raw"):
+            bad.write_text("IMAGE")
+            p = subprocess.run([sys.executable, str(TOOLS / "fleet.py"), "run", str(self.t / "work"), str(bad), "t.py"],
+                               env=self.env, capture_output=True, text=True)
+            self.assertIn("may hold keys", p.stderr, bad)
+            self.assertEqual(p.returncode, 1)
+
+    def test_list_log_report(self):
+        self.occupy(5)
+        def fl(*a):
+            return subprocess.run([sys.executable, str(TOOLS / "fleet.py"), *a], env=self.env, capture_output=True,
+                                  text=True, check=True).stdout
+        out = fl("list")
+        self.assertRegex(out, r"here +1 +1 +0")
+        self.assertRegex(out, r"box +1 +0 +0")
+        (self.t / "fake/box/down").touch()
+        (self.t / "home/status/box.json").unlink()
+        self.assertRegex(fl("list"), r"box +1 +not connected")
+        fl("log")
+        fl("log")
+        out = fl("report", "1")
+        self.assertIn("here: connected 100 % of the time", out)
+        self.assertIn("box: never connected", out)
+
+
+class Choosing(unittest.TestCase):
+    """choose() alone: no processes."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old, fleet.HOME = fleet.HOME, Path(self.tmp.name)
+        hosts = [fleet.Host("here", places=2), fleet.Host("box", "box", places=2), fleet.Host("big", "big", places=4)]
+        self.links = [fleet.Link(h) for h in hosts]
+        self.me = self.claim(os.getpid(), state="choosing")
+
+    def tearDown(self):
+        fleet.HOME = self.old
+        self.tmp.cleanup()
+
+    def claim(self, pid, **k):
+        return dict({"pid": pid, "prio": "core", "mem": 100, "t0": 100.0, "state": "choosing", "host": None,
+                     "bad": [], "signed": 0}, **k)
+
+    def other(self, **k):
+        c = self.claim(os.getppid(), **k)
+        (fleet.HOME / "jobs").mkdir(exist_ok=True)
+        (fleet.HOME / "jobs" / f"{c['pid']}.json").write_text(json.dumps(c))
+
+    def state(self, run=0, wait=0, places=8, mem=4000, side=0, whole=False):
+        e = [{"state": f"place-{i}", "cmd": "run: x"} for i in range(run)]
+        e += [{"state": "waiting", "cmd": "run: x"}] * wait + [{"state": "waiting", "cmd": "run side: x"}] * side
+        e += [{"state": "all", "cmd": "all: x"}] * whole + [{"state": "building", "cmd": "build: x"}]
+        return {"places": places, "entries": e, "mem": mem, "memtotal": 8000, "now": 1000.0}
+
+    def choose(self, here, box, big, **k):
+        states = {n: s for n, s in (("here", here), ("box", box), ("big", big)) if s}
+        return fleet.choose(self.links, dict(self.me, **k), states)
+
+    def test_here_first(self):
+        self.assertEqual(self.choose(self.state(1), self.state(), self.state()), ("here", True))
+
+    def test_the_emptiest_of_the_others(self):
+        self.assertEqual(self.choose(self.state(2), self.state(1), self.state(1)), ("big", True))
+
+    def test_the_shortest_queue(self):
+        self.assertEqual(self.choose(self.state(2, 3), self.state(2, 2), self.state(4, 1)), ("big", False))
+        self.assertEqual(self.choose(self.state(2), self.state(2), self.state(4, 2)), ("here", False))
+
+    def test_unreachable_and_whole_and_short_of_memory(self):
+        self.assertEqual(self.choose(self.state(whole=True), None, self.state()), ("big", True))
+        self.assertEqual(self.choose(self.state(mem=50), self.state(), None), ("box", True))
+        self.assertEqual(self.choose(None, None, None), (None, False))
+
+    def test_places_of_the_sheet_count_if_fewer(self):
+        self.assertEqual(self.choose(self.state(1, places=1), self.state(), None), ("box", True))
+
+    def test_core_goes_before_side(self):
+        full = self.state(2, side=3)
+        self.assertEqual(self.choose(self.state(1, side=1), full, None), ("here", True))
+        self.assertEqual(self.choose(self.state(1, side=1), None, None, prio="side"), ("here", False))
+        self.other(prio="core", t0=200.0, state="queued", host="box", signed=999.0)
+        self.assertEqual(self.choose(self.state(1), self.state(2), None, prio="side"), ("here", False))
+        self.assertEqual(self.choose(self.state(1), self.state(2), None), ("here", True))
+
+    def test_an_older_waiting_job_goes_first(self):
+        self.other(t0=50.0, state="queued", host="here", signed=1.0)
+        self.assertEqual(self.choose(self.state(2, 1), self.state(1), None), ("box", False))    # queues, not "free"
+        self.assertEqual(self.choose(self.state(2, 1), self.state(0), None), ("box", True))
+
+    def test_a_job_on_its_way_takes_its_place(self):
+        self.other(state="copying", host="box", t0=200.0)
+        self.assertEqual(self.choose(self.state(2), self.state(1), self.state(4, 2)), ("here", False))
+
+
+if __name__ == "__main__":
+    unittest.main()
