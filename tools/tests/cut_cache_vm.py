@@ -12,13 +12,20 @@ disk that is left:
 Lost clusters, a chain longer than its file, and a file that was being deleted and still has its short name are
 counted, and are no failure.
 
+--sql: a SQLite database instead. Each transaction that was finished must be in it, and it must be whole.
+--update: the updater fills system B on the disk CalicOS runs from. System A must stay whole, and if the record
+asks for B, all of B must be there. The files are looked at each time the record changes, and every 15th time.
+
 At the end the same writes are judged as if no flush had been there. That must do damage, else the test is blind.
---seed N: lose other parts. --keep DIR: keep the recording. --log DIR: judge a recording again, without QEMU.
+--seed N: lose other parts. --seeds N: so many times, each time other parts. --mdts N: the NVMe disk takes 2^N pages of 4 KB with each command at most (0 any number). --keep DIR: keep the recording. --log DIR: judge a recording again, without QEMU.
 """
 import argparse
+import hashlib
+import pickle
 import random
 import shutil
 import socket
+import sqlite3
 import struct
 import subprocess
 import sys
@@ -32,7 +39,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.tests import power_cut as pc, slot_vm as sv, storage_vm as st  # noqa: E402
+from tools.tests import power_cut as pc, slot_rec as sr, slot_vm as sv, storage_vm as st  # noqa: E402
 
 AT, MB, ROOM = 2048, 40, 3400    # The volume, and the clusters (of 512 bytes) that stay free beside Fill.BIN
 
@@ -86,6 +93,9 @@ CatPrint(so,"END\n");
 FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
 ;
 '''
+WAIT = """I64 sq_i;
+for (sq_i=0;sq_i<600 && !(desktop_drawn && HashFind("SqlLoad",Fs->hash_table,HTG_ALL));sq_i++) Sleep(100);
+"""
 IDE_ON = """PCIWriteU16(0,1,1,4,PCIReadU16(0,1,1,4)|5);
   PCIWriteU16(0,1,1,0x40,0x8000);
   PCIWriteU16(0,1,1,0x42,0x8000);
@@ -169,21 +179,29 @@ def make_disk(path):
 
 class Volume:
     """The disk: what is on it for good, and .top: sector -> what the disk kept of its memory"""
-    def __init__(self, data):
-        self.d = bytearray(data)
-        self.top = {}
-        b = self.sector(AT)
-        self.fat = AT + int.from_bytes(b[14:16], "little")
+    def __init__(self, data, at=AT):
+        self.d = data if isinstance(data, bytearray) else bytearray(data)
+        self.top, self.at = {}, at
+        b = self.sector(at)
+        self.fat = at + int.from_bytes(b[14:16], "little")
         self.span = int.from_bytes(b[36:40], "little")
-        self.data = self.fat + 2*self.span
-        self.end = 2 + AT + MB*2048 - self.data
-        self.info = AT + int.from_bytes(b[48:50], "little")
+        self.data = self.fat + b[16]*self.span
+        self.spc = b[13]
+        self.end = 2 + (at + int.from_bytes(b[32:36], "little") - self.data)//self.spc
+        self.info = at + int.from_bytes(b[48:50], "little")
         self.root = int.from_bytes(b[44:48], "little")
         self.fill = None
 
     def sector(self, n):
         x = self.top.get(n)
         return x if x is not None else bytes(self.d[n*512:n*512 + 512])
+
+    def where(self, c):
+        return self.data + (c - 2)*self.spc
+
+    def cluster(self, c):
+        n = self.where(c)
+        return b"".join([self.sector(n + i) for i in range(self.spc)])
 
     def find_fill(self):
         """Fill.BIN is one piece. Nobody may write into it, so that its content needn't be read each time"""
@@ -201,9 +219,10 @@ class Volume:
     def table(self):
         """cluster -> link, for all that isn't Fill.BIN. None if a link of Fill.BIN changed"""
         out = {}
-        first, last = self.fill
+        first, last = self.fill or (0, -1)
+        edge = self.edge if self.fill else (0, 0)
         for s in range(self.span):
-            if self.edge[0] <= s < self.edge[1]:
+            if edge[0] <= s < edge[1]:
                 x = self.top.get(self.fat + s)
                 part = x if x is not None else None
                 if part is not None and part != self.links[(s*128 - first)*4:(s*128 - first)*4 + 512]:
@@ -232,7 +251,7 @@ class Volume:
                 return out
             seen[c] = who
             out.append(c)
-            if self.fill:
+            if self.links_now is not None:
                 c = self.links_now.get(c, 0)
             else:
                 c = struct.unpack("<I", self.sector(self.fat + c//128)[c % 128*4:c % 128*4 + 4])[0] & 0xFFFFFFF
@@ -246,8 +265,8 @@ class Volume:
         """[(name, first cluster, size or "dir")], and .places: name -> (sector, slot, its move mark)"""
         out, long, whole = [], {}, 0
         for n, c in enumerate(self.chain(c, path or "the root", seen, bad, mates)):
-            block = self.sector(self.data + c - 2)
-            for i in range(0, 512, 32):
+            block = self.cluster(c)
+            for i in range(0, len(block), 32):
                 e = block[i:i+32]
                 if not e[0]:
                     return out
@@ -284,14 +303,14 @@ class Volume:
                 mark = None
                 if e[13] >> 4 == 14:
                     mark = int.from_bytes(e[14:18], "little"), e[13] & 15
-                self.places[name] = (self.data + c - 2 - AT, i//32), mark, first
+                self.places[name] = (self.where(c) - self.at + i//512, i % 512//32), mark, first
                 out.append((name, first, size))
         return out
 
-    places = {}
+    places, links_now = {}, None
 
-    def look(self):
-        """(name -> "dir" or (size, content), serious damage, harmless damage)"""
+    def look(self, wanted=lambda name: True):
+        """(name -> "dir" or (size, content), serious damage, harmless damage). Content None: not wanted"""
         bad, soft, seen, got = Counter(), Counter(), {}, {}
         self.places = {}
         self.links_now = self.table()
@@ -325,12 +344,12 @@ class Volume:
                         bad[f"{name}: has a size and no clusters"] += 1
                     continue
                 chain = self.chain(first, name, seen, bad, mates2)
-                need = (size + 511)//512
+                need = (size + self.spc*512 - 1)//(self.spc*512)
                 if len(chain) < need:
                     bad[f"{name}: its chain is too short"] += 1
                 if len(chain) > need:
                     soft["a chain longer than its file"] += 1
-                got[name] = size, b"".join([self.sector(self.data + c - 2) for c in chain[:need]])[:size]
+                got[name] = size, b"".join([self.cluster(c) for c in chain[:need]])[:size] if wanted(name) else None
         if any(c not in seen for c in self.links_now):
             soft["lost clusters"] += 1
         return got, bad, soft
@@ -392,49 +411,277 @@ def parts(waiting, rng):
             yield "some sectors", {s: x for s, x in pick.items() if x is not None}
 
 
-def judge(base, log, marks, s, seed, flushes=True):
+class Files:
+    """The steps of steps(), on a disk that is nearly full"""
+    buses, guest, every = ["sata", "nvme", "ide"], GUEST, 1
+
+    def __init__(self):
+        self.s = steps()
+        self.want = states(self.s)
+        self.names = [" ".join(map(str, x)) for x in self.s]
+
+    def program(self):
+        return GUEST.replace("STEPS", guest(self.s))
+
+    def extra(self, c):
+        pass
+
+    def begin(self, base):
+        self.v = Volume(base)
+        self.v.find_fill()
+        return self.v.d, [self.v.where(c) for c in self.v.fill]
+
+    def check(self, top, done, soft):
+        self.v.top = top
+        got, hurt, little = self.v.look()
+        soft.update(little.keys())
+        step = self.s[done] if done < len(self.s) else None
+        return list(hurt) + list(compare(got, self.want[done], self.want[min(done + 1, len(self.s))], step, soft))
+
+
+SQL = ["CREATE TABLE t(id INTEGER PRIMARY KEY,k INTEGER,name TEXT);CREATE INDEX tk ON t(k)",
+       "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM c WHERE x<1500) INSERT INTO t SELECT x,x*7%100,'row '||x FROM c",
+       "UPDATE t SET name=name||' changed' WHERE k<10", "DELETE FROM t WHERE k>90", "UPDATE t SET k=k+1 WHERE id=77",
+       "INSERT INTO t SELECT id+5000,k+3,name FROM t WHERE k<40", "UPDATE t SET k=k*2", "DELETE FROM t WHERE id<300",
+       "CREATE TABLE u AS SELECT * FROM t WHERE k<50", "DROP TABLE t", "VACUUM", "INSERT INTO u SELECT id+9000,k,'last' FROM u WHERE k<9"]
+
+
+class Sql(Files):
+    """A SQLite database: after a cut it must open, be whole, and hold each transaction that was finished"""
+    every = 3
+
+    def __init__(self):
+        self.names, self.want = SQL, [[]]
+        db = sqlite3.connect(":memory:", isolation_level=None)
+        for x in SQL:
+            db.executescript(x + ";")
+            self.want.append(self.content(db))
+        self.seen = {}
+
+    @staticmethod
+    def content(db):
+        return [(name, db.execute(f"SELECT * FROM {name} ORDER BY id").fetchall())
+                for name, in db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").fetchall()]
+
+    def program(self):
+        calls = "\n  ".join(f'Say("transaction {i}",StepDone(!Sq("{x};")));' for i, x in enumerate(SQL))
+        return GUEST.replace("STEPS", "").replace('''CatPrint(so,"END\\n");''', WAIT + """SqlLoad;
+sq_i=0;	//The next line's first word is read before SqlLoad has run
+Csqlite3 *sq_db=NULL;
+I64 Sq(U8 *st) {return sqlite3_exec(sq_db,st,NULL,NULL,NULL);}
+U0 Main2()
+{
+  Say("open",!sqlite3_open(N(dl,"Test.db"),&sq_db));
+  CALLS
+  sqlite3_close(sq_db);
+}
+try
+  Main2;
+catch {
+  Fs->catch_except=TRUE;
+  Say("no exception in SQLite",FALSE);
+}
+CatPrint(so,"END\\n");""".replace("CALLS", calls))
+
+    def check(self, top, done, soft):
+        self.v.top = top
+        got, hurt, little = self.v.look()
+        soft.update(little.keys())
+        hurt = list(hurt) + [f"{x}: should not be there" for x in got if x not in ("Test.db", "Test.db-journal")]
+        pair = tuple(got.get(x, (0, None))[1] for x in ("Test.db", "Test.db-journal"))
+        if pair not in self.seen:
+            self.seen[pair] = self.open(*pair)
+        now = self.seen[pair]
+        if isinstance(now, str):
+            hurt.append("the database: " + now)
+        elif now not in self.want[done:done + 2]:
+            hurt.append("the database: a finished transaction is gone" if now in self.want else "the database: no state it ever had")
+        return hurt
+
+    @staticmethod
+    def open(db, journal):
+        with tempfile.TemporaryDirectory(prefix="cutc-") as d:
+            for name, x in (("Test.db", db), ("Test.db-journal", journal)):
+                if x is not None:
+                    (Path(d) / name).write_bytes(x)
+            con = sqlite3.connect(Path(d) / "Test.db", isolation_level=None)
+            try:
+                text = con.execute("PRAGMA integrity_check").fetchone()[0]
+                return Sql.content(con) if text == "ok" else text.splitlines()[0][:60]
+            except sqlite3.DatabaseError as e:
+                return str(e)
+            finally:
+                con.close()
+
+
+class Update(Files):
+    """The real updater fills system B and asks for a try. Only the network is replaced, by C:/New"""
+    buses, every = ["sata", "nvme", "usb"], 1
+
+    def __init__(self):
+        self.names = ["update"]
+
+    def program(self):
+        return st.COMMON + GUEST[GUEST.index("Bool StepDone"):GUEST.index("Bool GrowIt")] + WAIT + """sq_i=0;
+#include "::/Home/UpdT"
+sq_i=0;
+StepDone(TRUE);
+sq_i=UpdInstall;
+if (!sq_i) CatPrint(so,"FAIL update: %s\\n",upd.err);
+CatPrint(so,"END\\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+StepDone(sq_i);
+;
+"""
+
+    def extra(self, c):
+        """Put the new version on C, an older one into SystemB, and the changed updater into Home"""
+        text = sv.run("mtype", "-i", c, "::/System/Update/Update.HC").decode("latin-1")
+        i, j = text.index("Bool UpdLook()"), text.index("//================================ Files")
+        text = text[:i] + """Bool UpdLook()
+{
+  U8 *b=FileRead("C:/New/List.TXT");
+  Bool ok=UpdRead(b);
+  MemCpy(upd.id,"NEWNEWNEWNEWNEWN",16);
+  Free(b);
+  if (!ok) UpdFail("The test's list");
+  return ok;
+}
+U8 *UpdNew(CUpdRow *r)
+{
+  return MStrPrint("C:/New/%s",r->path);
+}
+
+""" + text[j:]
+        for a, b in (("else if (ok=UpdPut(NULL,to,r))", "else if (ok=UpdPut(UpdNew(r),to,r))"),
+                     ('UpdFetch("files/Kernel.BIN.C",0x400000,&size)', 'FileRead("C:/New/Kernel.BIN.C",&size)')):
+            assert text.count(a) == 1, a
+            text = text.replace(a, b)
+        put = lambda name, data: sv.run("mcopy", "-o", "-i", c, "-", "::/" + name, data=data)
+        put("Home/UpdT.HC", text.encode("latin-1"))
+        with tempfile.TemporaryDirectory(dir=ROOT / "build", prefix="cutc-") as d:
+            sv.run("mcopy", "-s", "-Q", "-n", "-i", c, "::/System", d)
+            top = Path(d)
+            rows = ["System/Compiler/Compiler.BIN.Z"]
+            for part in ("Update", "StartUp", "Desktop", "Settings"):
+                rows += sorted(str(x.relative_to(top)) for x in (top / "System" / part).iterdir() if x.is_file())
+            self.a = {x: (top / x).read_bytes() for x in rows}
+        kernel = sv.run("mtype", "-i", c, "::/Kernel.BIN.C")
+        self.a["Kernel.BIN.C"] = kernel
+        self.b, made = {}, set()
+
+        def folder(name):
+            for k in range(1, name.count("/") + 1):
+                x = "/".join(name.split("/")[:k])
+                if x not in made:
+                    made.add(x)
+                    sv.run("mmd", "-i", c, "::/" + x, ok=False)
+        for i, x in enumerate(rows):
+            data = self.a[x]
+            if i % 5 == 4:          # Changed in the new version
+                data = data[:len(data)//2] + b"//new" + data[len(data)//2:] + b"\n//%d\n" % i*9
+                folder("New/" + x)
+                put("New/" + x, data)
+            self.b[x] = data
+            old = "SystemB" + x[6:]
+            if i % 3 == 0:          # B has an older one
+                folder(old)
+                put(old, b"old" + self.a[x][:3000])
+        folder("SystemB/Gone/x")
+        put("SystemB/Gone/Old.HC", b"no version has this any more" * 99)
+        put("New/Kernel.BIN.C", kernel.replace(b"CALICOS-DEV-SATA", b"CALICOS-DEV-USB!"))
+        self.b["Kernel.BIN.C"] = kernel
+
+        def row(name, data):
+            return (f'"{name}":{{"change":"","part":"","send":true,"sha256":"{hashlib.sha256(data).hexdigest()}",'
+                    f'"size":{len(data)},"what":""}}')
+        new = dict(self.b)
+        new["Kernel.BIN.C"] = kernel.replace(b"CALICOS-DEV-SATA", b"CALICOS-DEV-USB!")
+        put("New/List.TXT", ('{"base":null,"date":"2026-12-31","files":{' + ",".join(row(k, v) for k, v in sorted(new.items()))
+                             + '},"format":"CalicOS-1","removed":{},"scope":"system","track":"development","version":"99.0.0"}\n').encode())
+
+    def begin(self, base):
+        self.v = Volume(base, sv.C)
+        self.esp = Volume(self.v.d, sv.ESP)
+        self.last, self.turn, self.saw = None, 0, set()
+        return self.v.d, None
+
+    def check(self, top, done, soft):
+        """The record each time. The files when the record has changed, when it asks for B, and every 15th time"""
+        self.v.top = self.esp.top = top
+        serial = int.from_bytes(self.v.sector(sv.C)[67:71], "little")
+        pair = [self.v.sector(sv.C + x) for x in (sr.FIRST, sr.SECOND)]
+        _, state = self.record(pair, serial)
+        self.saw.add(state)
+        hurt = ["the record is damaged"] if state == "damaged" else []
+        if done and state != "B":
+            hurt.append("the record: the update was finished and isn't asked for")
+        self.turn += 1
+        if state == self.last and state != "B" and self.turn % 15:
+            return hurt
+        self.last = state
+        mine = {k: k for k in self.a}
+        other = {(k.replace("System/", "SystemB/", 1) if "/" in k else "KernelB.BIN.C"): k for k in self.b}
+        got, bad, little = self.v.look(lambda x: x in mine or x in other)
+        soft.update(little.keys())
+        hurt += list(bad)
+        hurt += [f"{x}: system A is damaged" for x in mine if got.get(x) != (len(self.a[x]), self.a[x])]
+        if state == "B":
+            hurt += [f"{x}: the record asks for B, and this isn't right" for x, k in other.items()
+                     if got.get(x) != (len(self.b[k]), self.b[k])]
+            k, bad, _ = self.esp.look()
+            hurt += list(bad)
+            if k.get("KernelB.BIN.C", (0, b""))[1] != self.b["Kernel.BIN.C"]:
+                hurt.append("the loader's KernelB: the record asks for B, and this isn't right")
+        return hurt
+
+    @staticmethod
+    def record(pair, serial):
+        which = sr.choose(pair, serial)
+        if which == sr.DAMAGED:
+            return which, "damaged"
+        return which, "B" if sr.boot(pair, serial) & 3 == sr.B else "A"
+
+
+def judge(base, log, marks, case, seed, flushes=True):
     """Returns (cuts, disks looked at, damage -> [times, first example], harmless, most sectors that waited)"""
-    v = Volume(base)
-    v.find_fill()
-    low, high = (v.data + c - 2 for c in v.fill)
-    want = states(s)
+    d, fill = case.begin(base)
     rng = random.Random(seed)
     waiting, bad, soft, disks, cuts, most, skip = [], {}, Counter(), 0, 0, 0, 0
     entries = pc.read_log(log, len(base))
     with log.open("rb") as f:
-        for n in range(marks[0], len(entries) + 1):
-            if n > marks[0]:
+        for n in range(len(entries) + 1):
+            if n:
                 e = entries[n-1]
                 if e.write:
                     f.seek(e.offset)
                     waiting.append((e.sector, f.read(e.blocks*512)))
-                    if e.sector <= high and e.sector + e.blocks > low:
+                    if fill and e.sector <= fill[1] and e.sector + e.blocks > fill[0]:
                         bad.setdefault("Fill.BIN: written into", [0, f"write {n}"])[0] += 1
                 if e.flags & pc.FUA:
                     raise ValueError("this test doesn't know writes with FUA")
                 if e.flags & pc.DISCARD:
                     raise ValueError("this test doesn't know discards")
-                if e.flags & pc.FLUSH and flushes:
+                if e.flags & pc.FLUSH and (flushes or n <= marks[0]):
                     for sector, data in waiting:
-                        v.d[sector*512:sector*512 + len(data)] = data
+                        d[sector*512:sector*512 + len(data)] = data
                     waiting = []
+            if n < marks[0]:
+                continue
             size = sum(len(w[1]) for w in waiting)//512
             most = max(most, size)
             skip += 1
-            if skip <= size//400 and n not in marks:     # With very much in memory, not each place
+            if (skip <= size//400 or skip < case.every) and n not in marks:     # With very much in memory, not each place
                 continue
             skip = 0
             done = sum(m <= n for m in marks) - 1
-            step = s[done] if done < len(s) else None
             cuts += 1
             for how, top in parts(waiting, rng):
                 disks += 1
-                v.top = top
-                got, hurt, little = v.look()
-                hurt = list(hurt) + list(compare(got, want[done], want[min(done + 1, len(s))], step, little))
-                soft.update(little.keys())
+                hurt = case.check(top, done, soft)
+                name = case.names[done] if done < len(case.names) else "end"
                 for h in hurt:
-                    x = bad.setdefault(h, [0, f"cut after entry {n}, {how}, step {done}: {' '.join(map(str, step or ['end']))}"])
+                    x = bad.setdefault(h, [0, f"cut after entry {n}, {how}, step {done}: {name}"])
                     x[0] += 1
                 if hurt:
                     bad.setdefault("", [0, ""])[0] += 1
@@ -469,12 +716,26 @@ def listen(path, log, marks, stop):
     s.close()
 
 
-def record(image, folder, bus, s):
-    extra, log = folder / "extra.raw", folder / "writes.log"
-    make_disk(extra)
-    raw, c = st.boot_disk(image, folder, GUEST.replace("PREPARE", IDE_ON if bus == "ide" else "").replace("STEPS", guest(s)))
+def record(image, folder, bus, case, mdts=None):
+    log = folder / "writes.log"
+    own = isinstance(case, Update)      # There the disk with the system is the one to look at
+    raw, c = st.boot_disk(image, folder, case.program().replace("PREPARE", IDE_ON if bus == "ide" else ""))
+    case.extra(c)
+    extra = raw if own else folder / "extra.raw"
+    if own:
+        mark = {"sata": b"CALICOS-DEV-SATA", "nvme": b"CALICOS-DEV-NVME", "usb": b"CALICOS-DEV-USB!"}[bus]
+        raw.write_bytes(raw.read_bytes().replace(b"CALICOS-DEV-SATA", mark))
+        for d in case.a, case.b:
+            d["Kernel.BIN.C"] = d["Kernel.BIN.C"].replace(b"CALICOS-DEV-SATA", mark)
+        (folder / "case.pkl").write_bytes(pickle.dumps((case.a, case.b)))
+    else:
+        make_disk(extra)
     args = pc.qemu_args(extra, folder / "top.qcow2", log, "sata" if bus == "ide" else bus)
-    if bus == "ide":
+    if mdts is not None:
+        args = [a + f",mdts={mdts}" if a.startswith("nvme,") else a for a in args]
+    if own:
+        boot = []
+    elif bus == "ide":
         boot = ["-device", "ahci,id=ah", "-drive", f"id=d,if=none,format=raw,cache=unsafe,file={raw}",
                 "-device", "ide-hd,drive=d,bus=ah.0,bootindex=1"]
     else:
@@ -486,13 +747,20 @@ def record(image, folder, bus, s):
         marks, stop = [], threading.Event()
         t = threading.Thread(target=listen, args=(sock, log, marks, stop))
         t.start()
+
+        def out(path):
+            return sv.run("mtype", "-i", f"{path}@@{sv.C*512}", "::/Home/StOut.TXT", ok=False).decode("latin-1")
         try:
-            text, said = st.vm(folder, boot + args, 200,
-                               lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"),
+            text, said = st.vm(folder, boot + args, 400 if own else 200,
+                               (lambda: "END\n" if len(marks) > 1 else "") if own else lambda: out(raw),
                                "pc" if bus == "ide" else "q35")
         finally:
             stop.set()
             t.join()
+    if own:
+        sv.run("qemu-img", "convert", "-O", "raw", folder / "top.qcow2", folder / "end.raw")
+        text = out(folder / "end.raw")
+        (folder / "end.raw").unlink()
     (folder / "out.txt").write_text(text)
     (folder / "marks.txt").write_text(" ".join(map(str, marks)))
     return text, marks
@@ -502,18 +770,23 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", type=Path)
     p.add_argument("bus", nargs="*", default=[])
+    p.add_argument("--sql", action="store_true")
+    p.add_argument("--update", action="store_true")
     p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--seeds", type=int, default=1)
     p.add_argument("--keep", type=Path)
+    p.add_argument("--mdts", type=int)
     p.add_argument("--log", type=Path)
     a = p.parse_args()
-    fails, s = 0, steps()
+    fails, case = 0, (Sql if a.sql else Update if a.update else Files)()
+    size, files = len(case.names), ("disk.raw" if a.update else "extra.raw")
 
     def say(ok, what):
         nonlocal fails
         fails += not ok
         print(("ok   " if ok else "FAIL ") + what, flush=True)
     (ROOT / "build").mkdir(exist_ok=True)
-    for bus in a.bus or ["sata", "nvme", "ide"]:
+    for bus in a.bus or case.buses:
         with tempfile.TemporaryDirectory(dir=ROOT / "build", prefix="cutc-") as d:
             folder = Path(d)
             t = time.time()
@@ -521,35 +794,40 @@ def main():
                 folder = a.log / bus
                 text, marks = (folder / "out.txt").read_text(), list(map(int, (folder / "marks.txt").read_text().split()))
             else:
-                text, marks = record(a.image.resolve(), folder, bus, s)
+                text, marks = record(a.image.resolve(), folder, bus, case, a.mdts)
             print(f"== {bus}, recorded in {time.time()-t:.0f} s")
             for line in text.splitlines():
                 if line.startswith("FAIL"):
                     say(False, line[5:])
-            whole = "END\n" in text and len(marks) == len(s) + 1
-            say(whole, f"CalicOS did all {len(s)} steps" + ("" if whole else f", or not: {len(marks)} marks, {text[-200:]!r}"))
+            whole = "END\n" in text and len(marks) == size + 1
+            say(whole, f"CalicOS did all {size} steps" + ("" if whole else f", or not: {len(marks)} marks, {text[-200:]!r}"))
             if a.keep:
                 (a.keep / bus).mkdir(parents=True, exist_ok=True)
-                for name in ("extra.raw", "writes.log", "out.txt", "marks.txt"):
+                for name in (files, "writes.log", "out.txt", "marks.txt") + (("case.pkl",) if a.update else ()):
                     shutil.copy(folder / name, a.keep / bus / name)
             if not whole:
                 continue
-            base, log = (folder / "extra.raw").read_bytes(), folder / "writes.log"
+            if a.update:
+                case.a, case.b = pickle.loads((folder / "case.pkl").read_bytes())
+            base, log = (folder / files).read_bytes(), folder / "writes.log"
             entries = pc.read_log(log, len(base))[marks[0]:]
             flushes = sum(bool(e.flags & pc.FLUSH) for e in entries)
             print(f"     {sum(bool(e.write) for e in entries)} writes, {flushes} flushes")
-            t = time.time()
-            cuts, disks, bad, soft, most = judge(base, log, marks, s, a.seed)
-            hurt = bad.pop("", [0])[0]
-            say(not bad, f"{cuts} places to cut the power, {disks} disks, {hurt} damaged; at most {most} sectors waited in the disk's memory")
-            for h, (n, first) in sorted(bad.items(), key=lambda x: -x[1][0])[:12]:
-                print(f"       {n} x {h}. First: {first}")
-            if len(bad) > 12:
-                print(f"       and {len(bad) - 12} more kinds")
-            print("     harmless: " + (", ".join(f"{n} x {h}" for h, n in soft.items()) or "nothing") + f" ({time.time()-t:.0f} s)")
+            for seed in range(a.seed, a.seed + a.seeds):
+                t = time.time()
+                cuts, disks, bad, soft, most = judge(base, log, marks, case, seed)
+                hurt = bad.pop("", [0])[0]
+                say(not bad, f"{cuts} places to cut the power, {disks} disks, {hurt} damaged; at most {most} sectors waited in the disk's memory (seed {seed})")
+                for h, (n, first) in sorted(bad.items(), key=lambda x: -x[1][0])[:12]:
+                    print(f"       {n} x {h}. First: {first}")
+                if len(bad) > 12:
+                    print(f"       and {len(bad) - 12} more kinds")
+                print("     harmless: " + (", ".join(f"{n} x {h}" for h, n in soft.items()) or "nothing") + f" ({time.time()-t:.0f} s)")
+                if a.update:
+                    say(case.saw == {"A", "B"}, f"the record asked for {' and '.join(sorted(case.saw))}")
             if flushes:
                 t = time.time()
-                cuts, disks, bad, _, _ = judge(base, log, marks, s, a.seed, False)
+                cuts, disks, bad, _, _ = judge(base, log, marks, case, a.seed, False)
                 hurt = bad.pop("", [0])[0]
                 say(hurt > 0, f"the same writes as if nothing was flushed: {hurt} of {disks} disks damaged, so the test sees it ({time.time()-t:.0f} s)")
     print(f"{fails} failed")
