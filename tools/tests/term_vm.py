@@ -21,6 +21,7 @@ SRC = ("System/Adam/AutoComplete/ACFill.HC", "System/Adam/AutoComplete/ACTask.HC
        "System/Desktop/Classic.HC", "System/Ring3/Host.HC", "System/Ring3/Term.HC", "System/Ring3/ShellLib.HC",
        "System/Ring3/ShellLoop.HC")
 SPY = r"""
+#define TM_DO "C:/Home/Ring3/Files/CommandLine/DO.TXT"
 U0 TmOutput()
 {//What the development window's Output tab says
   I64 i,size;
@@ -42,22 +43,15 @@ U0 TmSpy(I64)
   while (TRUE) {
     st=NULL;
     t=sys_focus_task;
-    if (FileFind("::/Home/TAB.TXT")) {	//As a click on the +
-      Del("::/Home/TAB.TXT");
-      Spawn(&WTNew,t,"Tab");
-      Sleep(1000);
-    }
-    if (FileFind("::/Home/RUN.TXT")) {	//As F5 in Files
-      st=FileRead("::/Home/RUN.TXT");
-      Del("::/Home/RUN.TXT");
-      PopUpFile(st,FALSE);
+    if (FileFind(TM_DO)) {	//Typed in a terminal: FileWrite. What is written from outside isn't seen here
+      st=FileRead(TM_DO);
+      Del(TM_DO,,,FALSE);
+      if (!StrCmp(st,"tab")) Spawn(&WTNew,t,"Tab");	//As a click on the +
+      else if (!StrCmp(st,"out")) TmOutput;
+      else PopUpFile(st,FALSE);		//As F5 in Files
       Free(st);
       st=NULL;
       Sleep(1000);
-    }
-    if (FileFind("::/Home/DEV.TXT")) {
-      Del("::/Home/DEV.TXT");
-      TmOutput;
     }
     try
       if (TaskValidate(t) && (doc=DocPut(t))) {
@@ -100,7 +94,8 @@ class Front:
         num, r3, attr, prompt, self.title = head.split("|", 4)
         self.num, self.r3, self.attr, self.prompt = int(num), r3 == "1", int(attr), prompt == "1"
         self.raw = body
-        self.text = re.sub(r"(?<!\$)\$[A-Z][^$]*\$(?!\$)", "", body)
+        text = re.sub(r'\$(?:MA,T=|LK,|TX,|TX\+CX,)"([^"]*)"(?:[^$"]|"[^"]*")*\$', r"\1", body)
+        self.text = re.sub(r"(?<!\$)\$[A-Z][^$]*\$(?!\$)", "", text)
         self.asks = "with full rights, without walls" in self.text
 
 
@@ -130,6 +125,10 @@ class Terms(lv.VM):
             self.say("sendkey " + key(ch))
             time.sleep(.08)
 
+    def do(self, what):
+        """Let the guest's task do something; typed in the usual terminal in front."""
+        self.type(f'FileWrite("~/Ring3/Files/CommandLine/DO.TXT","{what}",{len(what)});\n')
+
     def line(self, text, want, seconds=25):
         """Type a line; the window's text behind it, once WANT is there and the prompt is back."""
         before = len(self.front().text)
@@ -141,8 +140,11 @@ class Terms(lv.VM):
 def programs(vm, say, usual):
     """F5 and Run on programs that aren't the system's."""
     def run(name, what):
+        if not usual(vm.until(usual, 4)):
+            vm.press("ctrl-alt-t")
+            vm.until(usual)
         old = vm.front().num
-        vm.write("Home/RUN.TXT", name.encode())
+        vm.do(name)
         return vm.until(lambda f: f.num != old and what(f), 30)
     f = run("C:/Home/Plain.HC", lambda f: "name:" in f.text)
     say(f.r3 and "plain in ring 3: 1" in f.text, "a person's program runs in ring 3, without a question", f)
@@ -192,7 +194,9 @@ def programs(vm, say, usual):
     vm.wait(3)
     vm.press("f5")
     vm.wait(5)
-    vm.write("Home/DEV.TXT", b"x")
+    vm.press("ctrl-alt-t")
+    vm.until(usual)
+    vm.do("out")
     vm.wait(20, lambda: vm.text("Home/DEVOUT.TXT"))
     out = vm.text("Home/DEVOUT.TXT")
     say("dev in ring 3: 1" in out, "F5 in the development window: ring 3: " + repr(out[-200:]), f)
@@ -261,7 +265,7 @@ def main():
         f = menu = vm.until(lambda f: usual(f) and f.num != first.num)
         say(usual(f) and f.num != first.num, "Start > Terminal: in ring 3", f)
         vm.line('Cd("Docs");', "=1")
-        vm.write("Home/TAB.TXT", b"x")
+        vm.do("tab")
         f = vm.until(lambda f: usual(f) and f.num != menu.num)
         say(usual(f) and f.num != menu.num and "C:/Home/Docs>" in f.text, "a new tab: in ring 3, in the same folder", f)
         vm.type("exit\n")
