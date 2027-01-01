@@ -1,7 +1,7 @@
 //AskRead.HC - a person's own program looks for a file outside its folder, and there is one. Its source doesn't
 //say that it needs the folder (that is #needs read, in Allow.HC), so the system asks when it happens. A yes is
 //for reading the files right in that one folder, not those in the folders inside it, until the program ends.
-//Only for programs started with R3RunFile or alike that are nobody else's: w->own.
+//Only for a person's own programs (w->own). One in C:/Programs that didn't come with the system is one too.
 #define R3_DIRS_MAX	16	//So many folders in one run
 
 class CR3Dir
@@ -65,9 +65,9 @@ Bool R3DirAsk(CR3Win *w,U8 *dir)
 {
   CDoc *doc=DocNew;
   CCmpNote *n;
-  U8 *name=R3Exact(StrLastOcc(w->own,"/")+1);
-  DocPrint(doc,"\n $$RED$$%Q$$FG$$ wants to read files in this folder:\n\n",name);
-  Free(name);
+  DocPrint(doc,"\n");
+  R3PathShow(doc,w->own);	//The whole path: many are called Run.HC
+  DocPrint(doc," wants to read files in this folder:\n\n");
   R3PathShow(doc,dir);
   DocPrint(doc,"\n If you allow it, it can read every file right in this folder until\n it ends. It can't read the folders inside it, and it can't change\n anything there.\n");
   for (n=w->notes;n && !(n->type==1 && !StrCmp(n->name,"network"));n=n->next);

@@ -29,8 +29,9 @@ STEPS = [
     ("Taken", ["no"]),         # asked again, and the next steps too
     ("Changed", ["no"]),       # one letter in a file it includes
     ("Behind", []),            # its window isn't in front: no question, and no
-    ("Folder", ["no"]), ("Folder", ["always"]), ("Folder", []),
-    ("Evil", []),
+    # The last two: folders its source doesn't name. It is in C:/Programs and didn't come with the system, so it asks for those too
+    ("Folder", ["no"]*3), ("Folder", ["always", "no", "no"]), ("Folder", ["no", "no"]),
+    ("Evil", ["no"]*3),        # not for what it names, but for files that are right in C:/, C:/Home and a folder of the system
 ]
 # A person's own programs, in C:/Home/Ask: they ask when they look for a file outside their folder
 ASK_STEPS = [
@@ -45,8 +46,6 @@ ASK_STEPS = [
     ("AskPart", []),
 ]
 SPECIAL = {
-    "AskPart": 'U0 AskStrange(CTask *t)\n{\n  CR3Win *w;\n  while (!FileFind("~/Ring3/Files/Home-Ask-AskPart.HC/names.TXT")) Sleep(50);\n'
-               '  w=t->r3_proc(CR3Proc *)->win;\n  w->strange=TRUE;\n}\nSpawn(&AskStrange,Fs,"AskStrange");R3App("C:/Home/Ask/AskPart.HC");',
     "Kill": 'CTask *kt=User("R3App(\\"C:/Home/Ask/AskOne.HC\\");\\n"),*kp;Sleep(4000);kp=kt->popup_task;'
             'U8 *ks=MStrPrint("%d",kp && TaskValidate(kp));Kill(kt);Sleep(1500);'
             'ks=MStrPrint("%s %d %d",ks,TaskValidate(kt),TaskValidate(kp));FileWrite("::/Home/OUT/KILL.TXT",ks,StrLen(ks));WinToTop(Fs);',
@@ -83,7 +82,9 @@ def guest(steps):
             files = [f"Home-Ask-{n}.HC" for n in {"Both": ("AskOne", "AskOther")}.get(name, ("AskOne" if name in ("Kill", "NoWindow") else name,))]
             if name != "AskOne" or i == 0:
                 out.append('WinToTop(Fs);Sleep(500);')
-            out.append(SPECIAL.get(name, f'R3App("C:/Home/Ask/{name}.HC");'))
+            if name == "AskPart":
+                files = [name]
+            out.append(SPECIAL.get(name, 'R3App("C:/Programs/AskPart/Run.HC");' if name == "AskPart" else f'R3App("C:/Home/Ask/{name}.HC");'))
         elif name == "Page":
             out.append('Copy("::/etc/allowed.txt","::/Home/OUT/BEFORE.TXT");AlwOpen(0);')
         else:
@@ -137,7 +138,7 @@ def ask(check, kept, get, folder, at):
     check(get("Home/OUT/NOWIN.TXT") == "0" and kept(at+9, "read") == "" and kept(at+9, "after") == "went on", "no window: no at once, and it goes on")
     check(get("Home/OUT/BOTH.TXT") == "0" and kept(at+110, "read") == "text of c" and kept(at+10, "read") == "" and kept(at+10, "after") == "went on",
           "two at the same time: one after another, each its own answer")
-    check(kept(at+11, "got") == "" and kept(at+11, "names") == "began" and kept(at+11, "read") == "" and kept(at+11, "after") == "went on", "with a source from elsewhere: no question, and no")
+    check(kept(at+11, "got") == "loaded" and kept(at+11, "read") == "" and kept(at+11, "after") == "went on", "with a source from elsewhere: no question, and no")
 
 
 def main():
@@ -166,7 +167,7 @@ def main():
     for f in ("Home/Music/a song (1)", "Home/Music/sub/b", "Home/Music/top", "Home/Musical/c", "Backup-28Dec/etc/x"):
         put(f + ".TXT", b"text of " + f[-1].encode())
     for d in ("Home/Ask", "Home/Ask/In", "Home/ssh", "Home/Ring3", "Home/Ring3/Files", "Home/Ring3/Files/Other",
-              "Home/Ring3/Files/Home-Ask-AskPart.HC", "RecycleBin", "etc", "etc/ssh", "Logs"):
+              "Home/AskPart", "Programs/AskPart", "RecycleBin", "etc", "etc/ssh", "Logs"):
         sv.run("mmd", "-i", c, "::/" + d, ok=False)
     for f in ("Home/Ask/Beside", "Home/Ask/Two", "Home/Ask/In/deep"):
         put(f + ".TXT", b"text of " + f[-1].encode())
@@ -174,9 +175,10 @@ def main():
         put(d + "/Secret.TXT", b"secret")
     put("Home/Keys.HC", b"secret")
     put("Home/Keys.TXT", b"secret")
-    put("Home/Ring3/Files/Home-Ask-AskPart.HC/Strange.HC", b"I64 strange_x=5;\n;\n")
-    for name in ("Ask", "AskEvil", "AskOne", "AskOther", "AskPart"):
+    put("Home/AskPart/Strange.HC", b"I64 strange_x=5;\n;\n")
+    for name in ("Ask", "AskEvil", "AskOne", "AskOther"):
         put(f"Home/Ask/{name}.HC", (SOURCES / f"{name}.HC").read_bytes())
+    put("Programs/AskPart/Run.HC", (SOURCES / "AskPart.HC").read_bytes())
     put("Programs/Need/Part.HC", b"//one part\n;\n")
     put("Home/G.HC", guest(steps).replace("@PORT@", str(port)).encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))

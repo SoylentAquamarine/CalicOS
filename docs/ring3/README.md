@@ -161,9 +161,9 @@ asked for a whole drive, anything on C outside `C:/Home`, `C:/Home` itself, `~/R
 name with `~`, `..` or a dot or blank at its end (FAT has second names for those). Writing isn't there yet: a document that a program
 writes could hold a button that runs in ring 0 when it is clicked.
 
-**A person's own program that doesn't say it** (F5, Run, `R3RunFile`; not games, not programs that come with the system): it looks in its
+**A person's own program that doesn't say it** (also one that they put into `C:/Programs`; not games, not programs that come with the system): it looks in its
 own folder first. If the file isn't there, but beside its source, in the folder it was started in, or where a whole path leads, the system
-asks: "Look.HC wants to read files in this folder". Decided by Steve, 1 January 2027: "program should be able to ask". The code is `AskRead.HC`.
+asks: "C:/Home/Look.HC wants to read files in this folder". Decided by Steve, 1 January 2027: "program should be able to ask". The code is `AskRead.HC`.
 - A yes is for reading the files right in that folder, not those in the folders inside it, until the program ends. There is no "always"
 - Each folder is asked for once in a run, 16 at most. After three times no (the network counts too) nothing is asked any more
 - After a no the program is told the same as if there were no such file. What it writes goes into its own folder, as ever
