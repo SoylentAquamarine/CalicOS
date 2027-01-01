@@ -16,13 +16,13 @@ U0 Merge2(CDirEntry *tmpde1,CDirEntry *tmpde2,I64 *_fuf_flags,I64 *_df_flags)
   while (tmpde1 && !(*_df_flags & DF_ABORT_ALL_FILES)) {
     tmpde=MGFind(tmpde1,tmpde2);
     if (!tmpde)
-      "$$BROWN$$Does Not Exist:%s$$FG$$\n",tmpde1->full_name;
+      "$$BROWN$$Does Not Exist:%Q$$FG$$\n",tmpde1->full_name;
     else {
       if (tmpde1->attr & RS_ATTR_DIR)
 	Merge2(tmpde1->sub,tmpde->sub,_fuf_flags,_df_flags);
       else {
 	if (AbsI64(tmpde1->datetime-tmpde->datetime)>CDATE_FREQ*2) {//slop
-	  "%s",tmpde1->full_name;
+	  "%Q",tmpde1->full_name;
 	  '\n';
 	  if (Bt(_fuf_flags,FUf_DIFF)) {
 	    if (FilesFindMatch(tmpde1->full_name,FILEMASK_TXT))
@@ -70,7 +70,7 @@ public U0 NewFiles(U8 *files_find_mask="/*",CDate cdt=0,U8 *fu_flags=NULL)
   tmpde=tmpde1=FilesFind(files_find_mask,fuf_flags);
   while (tmpde) {
     if (tmpde->datetime>cdt)
-      "%s\n",tmpde->full_name;
+      "%Q\n",tmpde->full_name;
     tmpde=tmpde->next;
   }
   DirTreeDel(tmpde1);

@@ -63,7 +63,7 @@ public U0 RpComputer()
   Bool first;
   RpCpuName(name);
   "$$PURPLE$$Processor$$FG$$\n";
-  if (*name) "  %s\n",name;
+  if (*name) "  %Q\n",name;
   if (mp_cnt==1) "  1 core";
   else "  %d cores",mp_cnt;
   ", %0.1f GHz\n",cnts.time_stamp_freq/1000000000.0;
@@ -79,7 +79,7 @@ public U0 RpComputer()
       }
       if (first) {
 	st=DrvModelNum(Drv2Let(dv));
-	if (st && *st) "  %s\n",st;
+	if (st && *st) "  %Q\n",st;
 	else if (bd->type==BDT_RAM) "  In memory\n";
 	else if (UsbLet && blkdev.let_to_drv[UsbLet-'A']->bd==bd) "  USB stick or disk\n";
 	else if (bd->type==BDT_ATAPI) "  CD or DVD drive\n";

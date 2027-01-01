@@ -516,7 +516,7 @@ Bool FATLookup(CDrv *dv,I64 cur_dir_clus,
   if (dv->fs_type!=FSt_FAT32)
     PrintErr("Not FAT Drv\n");
   else if (!CFileNameTo(dname,name))
-    PrintErr("Invalid FileName: \"%s\".\n",name);
+    PrintErr("Invalid FileName: \"%Q\".\n",name);
   else {
     if (slot_dv && dv==slot_dv && cur_dir_clus==dv->root_clus)
       SlotName(dname);
@@ -658,7 +658,7 @@ Bool FAT32Cd(U8 *name,I64 cur_dir_clus)
   else if (FAT32FileFind(Fs->cur_dv,cur_dir_clus,name,&de,FUF_JUST_DIRS))
     return TRUE;
   else
-    PrintErr("File not found: \"%s\".\n",name);
+    PrintErr("File not found: \"%Q\".\n",name);
   return FALSE;
 }
 
@@ -1083,7 +1083,7 @@ I64 FAT32FilesDel(CDrv *dv,U8 *cur_dir,U8 *files_find_mask,I64 fuf_flags,
               ((keep && !StrCmp(name.name,files_find_mask)) ||
                (!keep && FilesFindMatch(name.name,files_find_mask,fuf_flags)))) {
             if (!(e->attr&RS_ATTR_DIR)) res++;
-            if (print_msg) "Del %s\n",name.name;
+            if (print_msg) "Del %Q\n",name.name;
             k=parts-i;	//So many lie in the sectors before: 20 parts can reach over two
             if (k>16 && last2) {
               BlkRead(dv,prev,last2,1);
@@ -1136,7 +1136,7 @@ I64 FAT32FileWrite(CDrv *dv,U8 *cur_dir,U8 *name,U8 *buf,I64 size,
   if (dv->fs_type!=FSt_FAT32)
     PrintErr("Not FAT Drv\n");
   else if (!CFileNameTo(de.name,name))
-    PrintErr("Invalid FileName: \"%s\".\n",name);
+    PrintErr("Invalid FileName: \"%Q\".\n",name);
   else {
     if (FAT32FileFind(dv,Name2DirClus(dv,cur_dir),name,&de,FUF_JUST_DIRS))
       return 0;

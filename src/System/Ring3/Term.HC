@@ -202,9 +202,16 @@ Bool R3TermInto(U8 **_to,U8 *from)
   return StrICmp(*_to,from)!=0;
 }
 
+U0 R3TermGoLink(U8 *text,U8 *path)
+{//A name that goes to a folder when clicked. Quoted once as a part of the line, and with it as a part of the link
+  U8 *cmd=MStrPrint("Cd(\"%$$Q\");Dir;\n",path);
+  "$$MA,T=\"%$$Q\",LM=\"%$$Q\"$$",text,cmd;
+  Free(cmd);
+}
+
 U0 R3TermDir(CR3Win *w,U8 *name,Bool full)
 {//What is in a folder, with links: a click on a folder goes there, one on a file opens it
-  U8 *path=NULL,*mask,*st;
+  U8 *path=NULL,*mask,*mask2,*st;
   CDirEntry *list,*de;
   I64 n=0,hidden=0;
   Bool link;
@@ -217,15 +224,18 @@ U0 R3TermDir(CR3Win *w,U8 *name,Bool full)
     n++;
     if (de->attr&RS_ATTR_HIDDEN && !full) hidden++;
     else {
-      link=!StrOcc(de->full_name,'$$') && StrLen(de->full_name)<STR_LEN;	//That would be a command of the document
+      link=StrLen(de->full_name)<STR_LEN;
       "%D %T ",de->datetime,de->datetime;
       if (de->attr&RS_ATTR_DIR) {
 	"%10s ","";
-	if (link) "$$MA,T=\"%s\",LM=\"Cd(\\\"%s\\\");Dir;\n\"$$/\n",de->name,de->full_name;
+	if (link) {
+	  R3TermGoLink(de->name,de->full_name);
+	  "/\n";
+	}
 	else "$$BLUE$$%Q/$$FG$$\n",de->name;
       } else {
 	"%10d ",de->size;
-	if (link) "$$LK,\"%s\",A=\"FI:%s\"$$\n",de->name,de->full_name;
+	if (link) "$$LK,\"%$$Q\",A=\"FI:%$$Q\"$$\n",de->name,de->full_name;
 	else "%Q\n",de->name;
       }
     }
@@ -233,9 +243,12 @@ U0 R3TermDir(CR3Win *w,U8 *name,Bool full)
   if (!n) "Nothing there.\n";
   if (hidden) "%d hidden. Dir(\"*\",TRUE); shows them.\n",hidden;
   if (!*name) path=StrNew(w->cwd);
-  if (path && R3IsDir(path) && StrLen(path)>3 && !StrOcc(path,'$$')) {
+  if (path && R3IsDir(path) && 3<StrLen(path)<STR_LEN) {
     st=R3DirOf(path);
-    "$$MA,T=\"Up to %s\",LM=\"Cd(\\\"%s\\\");Dir;\n\"$$\n",st,st;
+    mask2=MStrPrint("Up to %s",st);
+    R3TermGoLink(mask2,st);
+    '\n';
+    Free(mask2);
     Free(st);
   }
   DirTreeDel(list);
@@ -522,6 +535,34 @@ U0 R3SaidFree(CR3Said *c,I64 n)
     for (j=0;j<c[i].n;j++) Free(c[i].arg[j]);
 }
 
+U8 *R3SaidText(U8 **_st)
+{//The text in quotes at *_st, read as the compiler does it: \d and two $$ are one $$. NULL: with something in it
+//that only the compiler should read
+  U8 *st=*_st+1,*res=MAlloc(StrLen(st)+1),*d=res;
+  while (*st && *st!='"') {
+    if (*st=='\\') {
+      st++;
+      if (*st=='d') *d++='$$';
+      else if (*st=='\\' || *st=='"') *d++=*st;
+      else {
+	Free(res);
+	return NULL;
+      }
+    } else {
+      if (*st=='$$' && st[1]=='$$') st++;
+      *d++=*st;
+    }
+    st++;
+  }
+  *d=0;
+  if (*st!='"') {
+    Free(res);
+    return NULL;
+  }
+  *_st=st+1;
+  return res;
+}
+
 U8 *R3Said(U8 *st,CR3Said *c)
 {//Name; or Name("text",TRUE); at st. What is behind it, or NULL if it is anything else
   U8 *d,*s;
@@ -536,10 +577,7 @@ U8 *R3Said(U8 *st,CR3Said *c)
       if (*st==')' && !c->n) break;
       if (c->n==3) return NULL;
       if (*st=='"') {
-	if (!(s=R3Quoted(&st))) return NULL;
-	for (d=c->arg[c->n]=s;*s;*d++=*s++)	//Two $$ stand for one
-	  if (*s=='$$' && s[1]=='$$') s++;
-	*d=0;
+	if (!(c->arg[c->n]=R3SaidText(&st))) return NULL;
       } else {
 	for (s=st;R3Letter(*s);s++);
 	if (s==st) return NULL;

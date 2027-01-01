@@ -591,7 +591,7 @@ Bool R3ShellAsk(U8 *what,U8 *st,U8 *to,Bool over=FALSE)
     doc=DocNew;
     doc->flags|=DOCF_ESC_CANCELS;
     StrCpy(doc->filename.name,"Permission");
-    DocPrint(doc,"\n The command line wants to $$RED$$%s$$FG$$\n\n $$RED$$%Q$$FG$$\n",what,st);
+    DocPrint(doc,"\n The command line wants to $$RED$$%Q$$FG$$\n\n $$RED$$%Q$$FG$$\n",what,st);
     if (over && FileFind(st,,FUF_Z_OR_NOT_Z)) DocPrint(doc,"\n $$RED$$There is such a file already. It would be replaced.$$FG$$\n");
     if (to) {
       DocPrint(doc,"\n to\n\n $$RED$$%Q$$FG$$\n",to);
@@ -1514,7 +1514,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
     }
     if (!i) {
       p=R3Load(bin,more);
-      if (!p) "It can't start in ring 3: %s\n",src;
+      if (!p) "It can't start in ring 3: %Q\n",src;
       else {
 	p->detached=TRUE;
 	Fs->r3_proc=p;	//If this task is ended from now on, TaskDel frees it

@@ -64,7 +64,7 @@ I64 PopUpTermRight(U8 *header)
 {
   I64 i;
   CDoc *doc=DocNew;
-  if (header) DocPrint(doc,"%s",header);
+  if (header) DocPrint(doc,"%Q",header);	//A file's name
   DocPrint(doc,"\n\n"
 	"TXT=%s\nDD =%s\nJIT=%s\nGR =%s"
 	"$$CM+LX,1,3 $$$$BT,\"Include           JIT\",LE=RIGHT_INCLUDE$$"
@@ -113,7 +113,7 @@ Bool TermRing0(U8 *what,U8 *st)
 I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 {//Called with doc locked, exit unlocked
   Bool send_new_line=FALSE,res=FALSE;
-  U8 *st,*st2;
+  U8 *st,*st2,*cmd;
   I64 i;
   CEdFileName fn;
   if (st2=DocEntryLink(doc,doc_e)) {
@@ -134,7 +134,7 @@ I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 	      send_new_line=TRUE;
 	      break;
 	    }
-	    "#include \"%s\";\n$$PT$$$$FG$$$$BG$$",st;
+	    "#include \"%$$Q\";\n$$PT$$$$FG$$$$BG$$",st;
 	    WinZBufUpdate;
 	    ExeFile(st,CCF_CMD_LINE);
 	    res=TRUE;
@@ -150,7 +150,9 @@ I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 	      send_new_line=TRUE;
 	      break;
 	    }
-	    "Adam(\"#include \\\"%s\\\"\" );\n$$PT$$$$FG$$$$BG$$",st;
+	    cmd=MStrPrint("#include \"%$$Q\"",st);
+	    "Adam(\"%$$Q\" );\n$$PT$$$$FG$$$$BG$$",cmd;
+	    Free(cmd);
 	    WinZBufUpdate;
 	    AdamFile(st,FALSE);
 	    res=TRUE;
@@ -182,7 +184,7 @@ I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 		break;
 	      }
 	    }
-	    "Ed(\"%s\");\n$$PT$$$$FG$$$$BG$$",st;
+	    "Ed(\"%$$Q\");\n$$PT$$$$FG$$$$BG$$",st;
 	    res=Ed(st);
 	    break;
 	  case RIGHT_MOUNT:
@@ -192,13 +194,13 @@ I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 		break;
 	      }
 	    }
-	    "MountFile(\"%s\");\n$$PT$$$$FG$$$$BG$$",st;
+	    "MountFile(\"%$$Q\");\n$$PT$$$$FG$$$$BG$$",st;
 	    WinZBufUpdate;
 	    MountFile(st);
 	    res=TRUE;
 	    break;
 	  case RIGHT_PLAIN:
-	    "Plain(\"%s\");\n$$PT$$$$FG$$$$BG$$",st;
+	    "Plain(\"%$$Q\");\n$$PT$$$$FG$$$$BG$$",st;
 	    res=Plain(st);
 	    break;
 	  case RIGHT_INFILE:
@@ -212,7 +214,7 @@ I64 TermRightClickLink(CDoc *doc,CDocEntry *doc_e)
 	      send_new_line=TRUE;
 	      break;
 	    }
-	    "InFile(\"%s\");\n$$PT$$$$FG$$$$BG$$",st;
+	    "InFile(\"%$$Q\");\n$$PT$$$$FG$$$$BG$$",st;
 	    WinZBufUpdate;
 	    InFile(st);
 	    res=TRUE;

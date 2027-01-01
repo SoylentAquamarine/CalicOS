@@ -199,7 +199,7 @@ public U0 ACDDefsPut(CDoc *doc=NULL,U8 *st,I64 num=-1)
 U0 ACDPopUpDef(U8 *st,I64 num=-1,CTask *parent=NULL)
 {
   U8 *buf;
-  buf=MStrPrint("ACDDefsPut(DocPut,\"%s\",%d);View;",st,num);
+  buf=MStrPrint("ACDDefsPut(DocPut,\"%$$Q\",%d);View;",st,num);
   PopUp(buf,parent);
   Free(buf);
 }

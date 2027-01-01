@@ -98,7 +98,7 @@ class CEdAddrLink
   U8	tag[512]	format "$$DA-P,A=\"Tag Text      :%s\"$$\n",
 	file[512];
   I64	book;
-  U8	aux[512]	format "$$DA-P,A=\"Addr Exp   :%s\"$$\n";
+  U8	aux[512]	format "$$DA-P,A=\"Addr or Name:%s\"$$\n";
   I64	num		format "$$DA-TRM,A=\"Bin Size      :%04d\"$$\n";
   U8	html_link[512]	format "$$DA-P,A=\"Html Link     :%s\"$$\n";
   Bool	pop_up		format "$$CB,\"PopUp\"$$\n",
