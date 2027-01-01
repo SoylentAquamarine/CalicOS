@@ -82,17 +82,7 @@ U8 *R3PartBare(U8 *file)
 
 Bool R3PartFits(CDirEntry *d)
 {//No more than 1 MB, also when it is unpacked
-  CFile *f;
-  CArcCompress *arc;
-  Bool res=FALSE;
-  if (d->attr&RS_ATTR_DIR || d->size>R3_PART_SIZE) return FALSE;
-  if (!(FileAttr(d->full_name)&RS_ATTR_COMPRESSED) || !d->size) return TRUE;
-  if (!(f=FOpen(d->full_name,"r"))) return FALSE;
-  arc=CAlloc(BLK_SIZE);
-  if (FBlkRead(f,arc,0) && 0<=arc->expanded_size<=R3_PART_SIZE) res=TRUE;
-  Free(arc);
-  FClose(f);
-  return res;
+  return !(d->attr&RS_ATTR_DIR) && d->size<=R3_PART_SIZE && 0<=R3FileLen(d->full_name,d->size)<=R3_PART_SIZE;
 }
 
 U0 R3PartsAdd(U8 *buf,I64 size,I64 *_n,U8 *dir,U8 *part)

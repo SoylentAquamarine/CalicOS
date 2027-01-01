@@ -630,14 +630,15 @@ I64 R3PickRead(CR3Proc *p,CR3Pick *k,CR3Picked *io)
 {
   CDirEntry de;
   U8 *buf;
-  I64 size,max=R3K_SIZE_MAX;
+  I64 size;
   if (!(0<=io->size<=R3K_SIZE_MAX) || io->size && !R3UserOk(p,io->buf,io->size,TRUE)) return R3_EFAULT;
   if (!R3There(k->path,FALSE,&de)) return -1;
-  if (IsDotZ(k->path)) max=R3F_SIZE_MAX;	//It grows when it is unpacked
-  if (de.size>max) return R3_ENOMEM;
+  size=R3FileLen(k->path,de.size);
+  if (de.size>R3K_SIZE_MAX || size>R3K_SIZE_MAX) return R3_ENOMEM;
+  if (size<0 || !io->size) return size;	//Only how long it is
   if (!(buf=FileRead(k->path,&size))) return -1;
   R3Arm(p);
-  if (io->size) MemCpy(io->buf,buf,MinI64(size,io->size));
+  MemCpy(io->buf,buf,MinI64(size,io->size));
   Free(buf);
   return size;
 }

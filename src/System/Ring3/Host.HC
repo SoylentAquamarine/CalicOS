@@ -399,6 +399,20 @@ U8 *R3FileName(CR3Proc *p,I64 user)
   return res;
 }
 
+I64 R3FileLen(U8 *name,I64 size)
+{//How long it is when it is read. One in .Z is longer than on the disk (size), and says so at its beginning. Below 0: it can't be read
+  CFile *f;
+  CArcCompress *arc;
+  I64 res=-1;
+  if (!(FileAttr(name)&RS_ATTR_COMPRESSED) || !size) return size;
+  if (!(f=FOpen(name,"r"))) return -1;
+  arc=CAlloc(BLK_SIZE);
+  if (FBlkRead(f,arc,0)) res=arc->expanded_size;
+  Free(arc);
+  FClose(f);
+  return res;
+}
+
 #include "::/System/Ring3/Allow"
 #include "::/System/Ring3/Parts"
 #include "::/System/Ring3/Picked"
@@ -702,11 +716,19 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       break;
     case R3F_READ:	//FileRead alone would go on looking in the folders above
       res=-1;
-      if (found && !(de.attr&RS_ATTR_DIR) && (buf=FileRead(st,&size))) {
-	res=size;
-	R3Arm(p);
-	if (io.size) MemCpy(io.buf,buf,MinI64(size,io.size));
-	Free(buf);
+      if (found && !(de.attr&RS_ATTR_DIR)) {
+	*(StrLastOcc(st,"/")+1)=0;
+	mask=MStrPrint("%s%s",st,de.name);	//As it is called on the disk
+	size=R3FileLen(mask,de.size);
+	if (size>R3F_SIZE_MAX) res=R3_ENOMEM;
+	else if (!io.size) res=size;	//Only how long it is
+	else if (buf=FileRead(mask,&size)) {
+	  res=size;
+	  R3Arm(p);
+	  MemCpy(io.buf,buf,MinI64(size,io.size));
+	  Free(buf);
+	}
+	Free(mask);
       }
       break;
     case R3F_WRITE:
