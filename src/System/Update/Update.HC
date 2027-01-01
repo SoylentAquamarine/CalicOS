@@ -886,8 +886,12 @@ U0 UpdOpenWin(I64)
 	break;
       case 2:
 	if (PopUpCancelOk("Restart with the version before this one?")) {
-	  if (UpdGoBack) ShutDown(SD_RESTART|SDF_PERSON,0,"the updater (back to the version before)");
-	  PopUpOk("That didn't work. Nothing was changed.");
+	  if (UpdGoBack) {
+	    ShutDown(SD_RESTART|SDF_PERSON,0,"the updater (back to the version before)");
+	    //Back here: the restart was cancelled. The choice of the version stays
+	    PopUpOk("Not restarted. The version before this one starts at the next restart.");
+	  } else
+	    PopUpOk("That didn't work. Nothing was changed.");
 	}
 	break;
       case 3:
