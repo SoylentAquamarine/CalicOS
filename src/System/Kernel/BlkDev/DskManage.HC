@@ -165,29 +165,39 @@ Bool DiskSync2(CBlkDev *bd,Bool eject)
     case BDT_NVME:
       if (bd->RAM_dsk==&UsbXfer) {
         UsbLock;
-        if (usb_stor && !usb_stor->dead) ok=UsbFlush(usb_stor);
-        MemSet(cmd,0,16);
-        if (ok && eject) {
-          cmd[0]=0x1B; //START STOP UNIT, LoEj. All is written, so a stick that says no may come out too
-          cmd[4]=2;
-          if (!UsbScsi(usb_stor,cmd,6,0,FALSE)) UsbLog("USB disk: it doesn't know eject\n");
-        }
+        try {
+          if (usb_stor && !usb_stor->dead) ok=UsbFlush(usb_stor);
+          MemSet(cmd,0,16);
+          if (ok && eject) {
+            cmd[0]=0x1B; //START STOP UNIT, LoEj. All is written, so a stick that says no may come out too
+            cmd[4]=2;
+            if (!UsbScsi(usb_stor,cmd,6,0,FALSE)) UsbLog("USB disk: it doesn't know eject\n");
+          }
+        } catch
+          UsbUnlock;	//Or no USB disk could be used any more
         UsbUnlock;
         return ok;
       }
       if (bd->RAM_dsk==&NVKXfer)
-        return NVKCmd(1,0,1,NULL,0);
+        return NVKFlush;
       if (!DiskAhci(bd)) {//SCSI, virtio, SD cards: their drivers say that they flush with TRUE
         if (!(bd->flags&BDF_LATER)) return FALSE;
         cb=bd->RAM_dsk;
         return (*cb)(NULL,0,0,TRUE);
       }
       if (ahci_disk[bd->unit].optical) return TRUE;
-      return AhciCmd(&ahci_disk[bd->unit],0xEA,0,0,FALSE,0);
+      return AhciFlush(&ahci_disk[bd->unit]);
     case BDT_ATA:
-      ATABlkSel(bd,0,0);
-      ATACmd(bd,0xE7);
-      return ATAWaitNotBUSY(bd,tS+10) && !(InU8(bd->base0+ATAR0_STAT)&ATAS_ERR);
+      try {
+        ATAFlush(bd);
+        ok=TRUE;
+      } catch
+        if (Fs->except_ch=='BlkDev') Fs->catch_except=TRUE;
+      return ok;
+    case BDT_ISO_FILE_READ:
+    case BDT_ISO_FILE_WRITE:
+      DrvFlush(bd->file_dsk->dv);
+      break;
     case BDT_ATAPI:
       if (!(bd->flags&BDF_READ_ONLY) && !ATAPISync(bd)) return FALSE;
       if (eject) {
@@ -213,6 +223,33 @@ Bool DiskSync(CBlkDev *bd,Bool eject)
   if (ok) bd->flags&=~BDF_UNFLUSHED;
   else if (bd->type==BDT_ATA || bd->type==BDT_NVME && bd->flags&BDF_LATER)
     bd->flags|=BDF_FLUSH_FAILED;	//Not for a disc that stays in, or a driver that has no flush
+  return ok;
+}
+
+Bool BlkDevWrite(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt)
+{//Blocks of the whole disk, past the partitions' bounds: a partition table, a start program. What was written
+//before is on the disk first, and these when it returns TRUE. A disk that fails at it is closed for writing,
+//as in DrvFlush.
+  Bool (*cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+  Bool ok=FALSE,unlock=BlkDevLock(bd);
+  try {
+    if (!(bd->flags&BDF_READ_ONLY && !(bd->flags&BDF_READ_ONLY_OVERRIDE)) && !(bd->flags&BDF_FLUSH_FAILED) &&
+	  (!(bd->flags&BDF_UNFLUSHED) || DiskSync(bd,FALSE))) {
+      if (bd->type==BDT_ATA) {
+	bd->flags|=BDF_UNFLUSHED;
+	ATAWriteBlks(bd,buf,blk,cnt);
+	ok=DiskSync(bd,FALSE);
+      } else if (bd->type==BDT_NVME && (cb=bd->RAM_dsk)) {
+	if (bd->flags&BDF_LATER) {
+	  bd->flags|=BDF_UNFLUSHED;
+	  if ((*cb)(buf,blk,cnt,2)) ok=DiskSync(bd,FALSE);
+	} else
+	  ok=(*cb)(buf,blk,cnt,TRUE);
+      }
+    }
+  } catch
+    if (unlock) BlkDevUnlock(bd);
+  if (unlock) BlkDevUnlock(bd);
   return ok;
 }
 

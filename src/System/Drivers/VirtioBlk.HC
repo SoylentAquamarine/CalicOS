@@ -3,7 +3,7 @@
 //1AF4:1042 (modern), virtio 1.0 over PCI memory (VirtioPci.HC).
 //
 //HOW IT WORKS: each read or write is a chain of three buffers in queue 0: a 16-byte header
-//(read or write, and the first block), the data, and one status byte the device fills in.
+//(read, write or flush, and the first block), the data, and one status byte the device fills in.
 //We add the chain, ring the doorbell and wait for it in the used ring. The disk is handed to
 //Scsi.HC as if it were a SCSI disk: VirtioBlkCmd answers the few SCSI commands Scsi.HC sends
 //(TEST UNIT READY, INQUIRY, READ CAPACITY, READ and WRITE), so partitions and drive letters
@@ -15,6 +15,8 @@
 #define VB_MAX		4	//Disks
 #define VB_QN		16	//Entries in each request queue
 #define VB_BOUNCE	(SCSI_CHUNK*BLK_SIZE)
+#define VB_F_FLUSH	0x200	//Feature 9: the device may keep writes in its memory, and has a flush command
+#define VB_T_FLUSH	4
 
 class CVbDesc
 {
@@ -30,26 +32,29 @@ class CVbDisk
   CVbDesc *desc;
   U16	*avail,*used;
   U8	*hdr,*status,*bounce;
+  Bool	dead;	//It didn't answer once. A late answer would pass for that of the next command
 };
 
 CVbDisk *vb_disk=NULL;
 I64 vb_cnt=0;
 
-Bool VirtioBlkRW(CVbDisk *b,I64 blk,I64 n,Bool wr)
-{//Move n blocks between the disk and b->bounce.
-  I64 i=0;
+Bool VirtioBlkRW(CVbDisk *b,I64 blk,I64 n,I64 type)
+{//Move n blocks between the disk and b->bounce. type: 0 a read, 1 a write, VB_T_FLUSH without data.
+  F64 end=tS+30;			//As for other disks: a flush can take long
+  if (b->dead) return FALSE;
   MemSet(b->hdr,0,16);
-  b->hdr[0]=wr;				//1 is a write (VIRTIO_BLK_T_OUT), 0 a read
+  b->hdr[0]=type;
   *(b->hdr+8)(I64 *)=blk;
   *b->status=0xFF;
   b->desc[0].addr=b->hdr;
   b->desc[0].len=16;
   b->desc[0].flags=1;
   b->desc[0].next=1;
+  if (type==VB_T_FLUSH) b->desc[0].next=2;	//Only the header and the status
   b->desc[1].addr=b->bounce;
   b->desc[1].len=n*BLK_SIZE;
   b->desc[1].flags=1;
-  if (!wr)
+  if (!type)
     b->desc[1].flags=3;
   b->desc[1].next=2;
   b->desc[2].addr=b->status;
@@ -58,9 +63,10 @@ Bool VirtioBlkRW(CVbDisk *b,I64 blk,I64 n,Bool wr)
   b->avail[2+(b->avail[1]%VB_QN)]=0;	//The chain starts at descriptor 0
   b->avail[1]=b->avail[1]+1;
   VioNotify(&b->v,0);
-  while (b->used[1]==b->last_used && i++<2000000)
+  while (b->used[1]==b->last_used && tS<end)
     Busy(1);
   if (b->used[1]==b->last_used) {
+    b->dead=TRUE;
     ScsiNote("virtio-blk: no answer (status %X)",VioStatusGet(&b->v));
     return FALSE;
   }
@@ -77,8 +83,10 @@ Bool VirtioBlkCmd(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr)
     return FALSE;
   b=&vb_disk[d->hba];
   switch (cdb[0]) {
-    case 0x35:				//SYNCHRONIZE CACHE. We didn't take the feature "flush", and then the
-					//device must finish each write for good before it answers (virtio 1.0, 5.2.6)
+    case 0x35:				//SYNCHRONIZE CACHE. A device without the feature "flush" finishes each
+					//write for good before it answers (virtio 1.0, 5.2.6)
+      if (b->v.features&VB_F_FLUSH) return VirtioBlkRW(b,0,0,VB_T_FLUSH);
+      return TRUE;
     case 0x00:				//TEST UNIT READY
       return TRUE;
     case 0x12:				//INQUIRY: a disk (type 0)
@@ -127,7 +135,7 @@ U0 VirtioBlkInit(CHwDev *hw)
     ScsiNote("virtio-blk: registers not found");
     return;
   }
-  if (!VioStart(hw,&b->v)) {
+  if (!VioStart(hw,&b->v,VB_F_FLUSH)) {
     ScsiNote("virtio-blk: features refused");
     return;
   }
