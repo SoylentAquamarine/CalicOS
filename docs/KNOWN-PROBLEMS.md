@@ -179,12 +179,6 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **33. Builds stopped at "Uncompressing Dictionary".** 30 December, about seven times.
 - *Probably* a slow disk under the test machine, or QEMU missing that a disk read had finished. The build no longer forces each write out (94cea97). Not proven
 
-**93. A system that runs from a USB disk is sluggish and can lose typed keys.** Medium. Since build 8.
-- *Seen:* 31 December, VirtualBox, the machine that starts from USB. Build 7: 4 of 4 runs passed, 45 to 75 s, 700 KB written in 20 to 660 ms. Build 8: 2 of 5 runs failed (typed keys didn't arrive; once a ring 3 program didn't finish in time), 92 to 250 s, 700 KB in 4 ms to 21 s
-- *Cause:* two parts together. A USB disk is now asked to confirm each save (the repair of problem 87) and that takes long. The log writes its files regularly. While the system waits for the disk, it doesn't answer. Each part alone passed 3 of 3 runs
-- *Not hit:* the HP (NVMe) and the MacBook (SATA)
-- *To do:* fewer confirmations for each save, log files written less often on USB, and the wait must not block the keyboard. With the job on faster writing (problem 92)
-
 **94. On some AMD machines no ring 3 program starts.** Medium.
 - *Seen:* 31 December, QEMU without KVM under AMD's name (`-cpu max`, `qemu64`, `EPYC`, `Opteron_G5`). The start log says "Ring 3: the kernel uses top-level entry 1 or 511"
 - *Cause:* their memory map has a reserved range that ends at 1 TB. CalicOS takes the end of the last range as the end of memory and maps all of it, also the part ring 3 needs. With the end corrected by a debugger, all steps pass
@@ -261,3 +255,5 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 85 | What people typed was copied from open windows into the start-up log | 31 Dec, while designing the logs | d4b882d, build 7. Two rarer ways at the very start are still open | No test yet, comes with logging |
 | 3 | About and the start-up said 0.1.0 | 31 Dec, Steve | ce4767a, build 7. One line stays, see 80 | `test_version.py` |
 | 98 | A full build said "done" although the system's side of ring 3 didn't compile | 1 Jan, by the ring 3 job | 318232f, for build 9. Only the build changed | `tools/build.sh`, step 5: the log of the finished disk's first start |
+| 93 | A system that runs from a USB disk was sluggish and could lose typed keys | 31 Dec, VirtualBox, build 8 | 2482662, for build 9. VirtualBox passed twice, 17 of 17 checks. No real stick tried yet | `vbox_vm.py` (`uefi-usb`), `cut_cache_vm.py` |
+| 99 | A text that is no menu ended a ring 3 program without a word | 1 Jan, random system calls | dae687e, for build 9 | `calls_fuzz_vm.py` |

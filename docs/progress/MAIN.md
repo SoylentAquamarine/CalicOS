@@ -1,18 +1,18 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 08:07)
+## Now (1 Jan 2027, 09:19)
 
 **In short.** The core comes first. Both computers run build 8 of 0.1.4 since 31 December, 22:45. Everything for build 9 is being finished and merged, one piece at a time.
 
 **Next**
-1. Merge what is in its last tests: disk flushes (repairs the slow USB start, known problem 93), pulled-out USB sticks, graceful shutdown with the power button
+1. Merge what is in its last tests: pulled-out USB sticks, graceful shutdown with the power button
 2. Build 9 with all of it: every test in QEMU, then VirtualBox, then the HP and the MacBook
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
 4. Then the rest of ring 3, the root of C, video. Windows and everything else wait
 
-**Side jobs running:** disk flushes, USB removal, shutdown. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
+**Side jobs running:** USB removal, shutdown. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96), FAT short names (97), the SSH client's, the last programs in ring 3
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93)
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -26,6 +26,13 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 09:19. In main: disk flushes (known problem 93), and a test that makes random system calls (99).**
+- *Flushes:* a save needs far fewer confirmations from the disk, and typing goes on while a disk is slow. Saving 700 KB with 30 ms per flush: 0.07 s, before 1.07 s. From USB in VirtualBox: 0.2 s, before 2.2 s
+- *Changed:* a disk that fails a flush can only be read until it is mounted again. Before build 9 a stick that gives no clear answer must be told apart from that; the USB job does it
+- *Tests:* on the branch, power cuts on 8 kinds of disk (sata and usb on its last image, the others one image earlier): no damaged disk. VirtualBox from USB twice, 17 of 17. Together with today's main: start-up 25 of 25, storage, ring 3 with a full disk, picking files, random calls, SSH server
+- *Random calls:* a ring 3 program calls the system with impossible values. 64,000 calls in 16 runs: the kernel's marked memory unchanged, no file changed outside the program's folder. It found 99. Memory in use grew by 116 KB over 14 of the runs: not explained yet
+- *Not tested:* the HP, the MacBook, CD writers, VirtualBox with the combined version
 
 **1 Jan, 08:42. In main: a build no longer says "done" when a part of the system doesn't compile (known problem 98).**
 - *Found* by the ring 3 job: with a mistake in `Ring3/Host.HC` the desktop comes up, and no ring 3 program starts. Only the later tests showed it
