@@ -45,11 +45,18 @@ U0 SshDownSay(CSsh *s)
   U8 *st="\r\nCalicOS is shutting down.\r\n";
   if (ssh_saying || s->done) return;
   ssh_saying=TRUE;	//Sending can come back through SshReadN, when the other side has no room
-  if (s->authed && s->ch_open) {
-    SshChanSend(s,st,StrLen(st));
-    SshChanEnd(s,0);
-  }
-  SshDisconnect(s,"CalicOS is shutting down.");
+  try {
+    if (s->authed && s->ch_open) {
+      //The line, and the session ends as after "exit". No disconnect message after it: the
+      //other side would show that and drop the line.
+      SshChanSend(s,st,StrLen(st));
+      SshChanEnd(s,0);
+      SshLog("told that the system goes down");
+      s->done=TRUE;
+    } else
+      SshDisconnect(s,"CalicOS is shutting down.");
+  } catch
+    Fs->catch_except=TRUE;
   ssh_saying=FALSE;
 }
 
