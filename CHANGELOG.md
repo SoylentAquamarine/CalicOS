@@ -22,6 +22,8 @@ Not a version yet. This runs on our two computers as **build 7 of 0.1.4**, since
 **Fixed since 0.1.4**
 - One line in a program behind walls could stop the whole system
 - The compiler: a line such as `a=b=0` could give `a` a wrong value, and `a=(b+=1)` could change the memory behind `b`. Both came from TempleOS. 7349 small tests watch over it now
+- The compiler: `if (b<256)` with a one-byte `b` was answered wrongly. From TempleOS too
+- FAT: a file can be saved beside one whose longer name begins with the same eight letters
 - A stick that can't be ejected says why, and one that doesn't know the eject command can come out
 - The start-up log no longer copies what stands in open windows
 - The log: one file that can't be written no longer holds up the others, a crash's own line always gets its place, and a stop counts as clean only when everything is on the disk

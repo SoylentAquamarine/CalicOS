@@ -487,6 +487,25 @@ U0 ICAssignPostIncDec(CIntermediateCode *tmpi,I64 op,I64 rip)
   }
 }
 
+Bool ICConstFits(I64 raw_type,I64 j)
+{//Is j a value that a variable of this type can have?
+  switch (raw_type) {
+    case RT_I8:
+      return I8_MIN<=j<=I8_MAX;
+    case RT_U8:
+      return 0<=j<=U8_MAX;
+    case RT_I16:
+      return I16_MIN<=j<=I16_MAX;
+    case RT_U16:
+      return 0<=j<=U16_MAX;
+    case RT_I32:
+      return I32_MIN<=j<=I32_MAX;
+    case RT_U32:
+      return 0<=j<=U32_MAX;
+  }
+  return TRUE;
+}
+
 U0 ICCmpAndBranch(CIntermediateCode *tmpi,Bool has_res,I64 rip,
    I64 us,I64 is,I64 not_us,I64 not_is,U8 *buf,I64 rip2)
 {
@@ -510,7 +529,9 @@ U0 ICCmpAndBranch(CIntermediateCode *tmpi,Bool has_res,I64 rip,
 
   j=arg2->disp;
   if (arg2->type&MDF_IMM && I32_MIN<=j<=I32_MAX) {
-    if (!has_res && arg1->type&MDG_REG_DISP_SIB_RIP)
+//In memory it is compared in its own size, so the constant has to fit
+    if (!has_res && (arg1->type&MDF_REG || arg1->type&MDG_DISP_SIB_RIP &&
+	  ICConstFits(arg1->type.raw_type,j)))
       ICAddSubEctImm(tmpi,arg1->type,arg1->reg,arg1->disp,
 	    arg1->type,arg1->reg,arg1->disp,j,0x073B,rip2);
     else {
