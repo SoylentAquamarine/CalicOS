@@ -1,16 +1,16 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 10:06)
+## Now (1 Jan 2027, 15:10)
 
 **In short.** The core comes first. Both computers run build 8 of 0.1.4 since 31 December, 22:45. Everything for build 9 is being finished and merged, one piece at a time.
 
 **Next**
-1. Merge what is in its last tests: pulled-out USB sticks
-2. Build 9 with all of it: every test in QEMU, then VirtualBox, then the HP and the MacBook
+1. Build 9: the rest of the tests in QEMU, then VirtualBox, then the HP and the MacBook
+2. Build 10: the test worker, the graceful shutdown's second round (108), the walled command line, faster drawing
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
-4. Then the rest of ring 3, the root of C, video. Windows and everything else wait
+4. Then the rest of ring 3 and the root of C. Windows and everything else wait
 
-**Side jobs running:** USB removal. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
+**Jobs running:** the test worker (built into CalicOS: a computer fetches signed test jobs by itself), shutdown, terminal, video, and one queue for the tests of all our computers. Paused: SQLite, RISC-V, ring 3's next part
 
 **Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), the network (107), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
 
@@ -25,6 +25,12 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 15:10. Build 9: more than 40 test runs passed so far, two failures explained, the rest is running.**
+- *The shutdown left out a disk once:* a real fault, known problem 108. It cost nothing on the start-up disk. Build 9 goes out with it, because both computers have one disk in use; the repair comes with build 10
+- *The Recycle Bin test* didn't compile since the SSH change. My first repair of the test (969a138) was pushed without a run and was wrong: its own check took `Fs->` for `s->`. Repaired now, being run
+- *Six new attack rounds (51 to 56)* and eight parts of the log's test passed, the first ones on a second laptop
+- *New, Steve's wish:* a test worker in CalicOS with a switch in the Control Panel. In the published image it is off and has no address and no key
 
 **1 Jan, 14:41. In main: the network's eight repairs (known problem 107). Main is now what is tested as build 9.**
 - *What people notice:* one SSH command right after another needs 0.1 s, up to 18 s before. CalicOS notices when another computer already has its address. A line typed while much is being sent isn't lost

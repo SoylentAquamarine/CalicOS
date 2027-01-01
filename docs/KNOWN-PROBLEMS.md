@@ -35,6 +35,12 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **7. Only one USB stick is shown at a time.** Medium.
 - *Seen:* 31 December, in QEMU, by the planning chat. Started from one stick, a second one doesn't appear. Two disks with the same build of CalicOS can't be told apart, and then the first is used
 
+**108. Shutting down can leave out a disk that a program had locked.** Medium.
+- *Seen:* 1 January, tests of build 9: `held` in `shutdown_vm.py` failed once in four runs with "disks written out: none"
+- *Cause:* ending the program that holds a disk also marks the disk as not ready, until its next read or write. The shutdown passes over a disk with that mark, and doesn't say so
+- *What it can cost:* nothing on the start-up disk: saving flushes, and the log flushes it once more at the end. On a second disk nothing comes afterwards, so its last writes may still be in the disk's own memory when the power goes
+- *Repair:* on the branch claude/shutdown2, being tested, not in build 9
+
 **105. On old USB ports (OHCI) the keyboard can stay silent after a stick hung.** Low.
 - *Seen:* 1 January, only in QEMU, with a stick that answers late on purpose: build 8 in 1 of 6 tries. The stick goes on working, the keyboard comes back with a restart. The cause isn't known
 - *Since the repair of 104:* not seen in 16 tries. Single lost keys in these tests are QEMU's own, its log says so
