@@ -14,6 +14,7 @@ editor:   an editor with text that isn't saved: the box names the window and doe
 ring3:    two ring 3 programs that never look at a key or end by themselves don't hold it up.
 ssh:      Spawn(&Reboot,..) over SSH restarts without a wait; a logged-in session hears of a shutdown.
 program:  a task calls Reboot, as the updater's test does: the same path, without a wait.
+updater:  the line the updater restarts with, in a task.
 keys:     Ctrl-Alt-Del asks first; pressed twice it resets at once as before.
 button, button_uefi: the power button (QEMU's system_powerdown), started by BIOS and by UEFI.
 settings: the Control Panel's Power page with the keyboard; the button restarts, asks or does nothing.
@@ -558,8 +559,14 @@ Spawn(&PrGo,NULL,"TestUpd");
 """
 
 
-def program(image):
-    vm, bad = VM(image, "program", PROGRAM), []
+def updater(image):
+    """The updater's own line, in a task as its page runs it. Its whole way needs a signed package:
+    tools/tests/update_vm.py."""
+    return program(image, "updater", 'ShutDown(SD_RESTART|SDF_PERSON,0,"the updater");', r"the updater")
+
+
+def program(image, name="program", line="Reboot;", who=r"a program \(task TestUpd\)"):
+    vm, bad = VM(image, name, PROGRAM.replace("Reboot;", line)), []
     vm.start()
     try:
         if not vm.up():
@@ -567,8 +574,8 @@ def program(image):
         vm.wait(5)
         t = time.time()
         next_start(vm, 2, bad)
-        print(f"    start 2 is in the log {time.time()-t:.0f} s after Reboot in a task")
-        lines(vm, r" 1 \S+ \d+ note start ShutDown Restart asked for by a program \(task TestUpd\), wait 0 s",
+        print(f"    start 2 is in the log {time.time()-t:.0f} s after the call in a task")
+        lines(vm, r" 1 \S+ \d+ note start ShutDown Restart asked for by " + who + r", wait 0 s",
               r" 1 \S+ \d+ note start ShutDown Shutdown steps: ", r" 1 \S+ \d+ note start \S+ Clean stop", bad=bad)
     finally:
         vm.done()
@@ -757,7 +764,7 @@ def control(image):
 
 
 PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "editor": editor, "ring3": ring3, "ssh": ssh,
-         "program": program, "keys": keys, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
+         "program": program, "updater": updater, "keys": keys, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 
 
 def main():
