@@ -34,7 +34,7 @@ U0 BlkPoolAddFree(CBlkPool *bp,CMemE820 *m20,I64 n,I64 lo,I64 hi,I64 j=0)
     if (j!=n && (j<n || m20[j].type!=1)) {
       l=m20[j].base;
       h=l+m20[j].len;
-      if (l<hi && lo<h) {
+      if (l<h && l<hi && lo<h) {
 	if (lo<l) BlkPoolAddFree(bp,m20,n,lo,l,j+1);
 	if (h<hi) BlkPoolAddFree(bp,m20,n,h,hi,j+1);
 	return;
@@ -48,24 +48,33 @@ U0 BlkPoolAddFree(CBlkPool *bp,CMemE820 *m20,I64 n,I64 lo,I64 hi,I64 j=0)
 
 I64 MemMapIs(I64 lo,I64 hi)
 {//What the firmware's list says of lo to hi: 1 all usable, 0 nothing of it, 2 some
-  CMemE820 *m20=MEM_E820;
-  I64 l,h,res=0;
-  Bool other=FALSE;
-  for (;m20->type;m20++) {
+  CMemE820 *m20;
+  I64 l,h,at=lo,was=-1;
+  Bool some=FALSE,other=FALSE;
+  for (m20=MEM_E820;m20->type;m20++) {
     l=m20->base;
     h=l+m20->len;
-    if (l<hi && lo<h) {
-      if (m20->type!=1) {
+    if (l<h && l<hi && lo<h) {//Some firmware lists ranges of no length
+      if (m20->type==1)
+	some=TRUE;
+      else {
 	if (l<=lo && hi<=h) return 0;
 	other=TRUE;
-      } else if (l<=lo && hi<=h)
-	res=1;
-      else if (!res)
-	res=2;
+      }
     }
   }
-  if (res && other) res=2;
-  return res;
+  if (!some) return 0;
+  if (other) return 2;
+  while (at<hi && at!=was) {//Several usable ranges side by side can cover it together
+    was=at;
+    for (m20=MEM_E820;m20->type;m20++) {
+      l=m20->base;
+      h=l+m20->len;
+      if (m20->type==1 && l<=at && at<h) at=h;
+    }
+  }
+  if (at<hi) return 2;
+  return 1;
 }
 
 U0 MemMapFit()
@@ -88,7 +97,7 @@ U0 MemMapFit()
 	  if (MemMapIs(a+i<<12,a+(i+1)<<12)!=1) t[i]|=0x10;
 	}
 	*pte=t(I64)+3;
-      } else if (!k)
+      } else	//Nothing usable, or no memory for the table: rather some of it slow than the other part cached
 	*pte|=0x10;
       InvlPg(a);
     }
