@@ -49,6 +49,7 @@ U0 DeTask(I64)
   Bool wr=FALSE,saved=FALSE;
   while (!desktop_drawn) Sleep(50);
   Sleep(3000);
+  EXTRA
   for (n=0;n<5;n++) {
     DskCacheInvalidate(Let2Drv('C'));
     for (i=0;i<4;i++) {
@@ -77,7 +78,6 @@ U0 DeTask(I64)
     if (!size) i--;
   }
   Free(b);
-  EXTRA
   SmSerial("DISK|END\n");
 }
 Spawn(&DeTask,NULL,"DiskError");
