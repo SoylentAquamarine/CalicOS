@@ -13,6 +13,7 @@ new     tools/hp/newdraw.py: this checkout's drawing beside that of the image, a
 start   write combining as part of the start: on, switched off, after starts that brought no desktop, with 1 and 4
         cores. And the clock: it must never go back, with the old timer in place of the HPET
 clock   only the clock, longer
+modes   the command line (2) and safe mode (3) in the start menu are without write combining, and can take a line
 edid    the same with made-up monitors (MockFw.HC) and the loader of this checkout, also one for a slow screen
 trial   a size on trial: kept after a yes, gone after 20 seconds without an answer and after a power cut
 page    the Display page, with the slider on the size that is twice as large: a picture to look at
@@ -227,6 +228,30 @@ def clock(image, sizes, src):
         return int("back 0 of" not in said)
     finally:
         g.stop()
+
+
+def modes(image, sizes, src):
+    from tools.tests import safe_vm
+    bad = 0
+    for digit, want in (("2", "command line"), ("3", "safe mode")):
+        vm = safe_vm.Safe(image, "uefi-sata-plain")
+        try:
+            got = ""
+            if vm.until(vm.menu, 60):
+                time.sleep(1)
+                for _ in range(5):
+                    if vm.menu():
+                        vm.say("sendkey " + digit)
+                        vm.until(lambda: not vm.menu(), 1)
+                time.sleep(15)
+                got = vm.typed('U8 *t=MStrPrint("%d,%d,%X,%s",sys_boot_blk,efi_wc,FwPatGet,fw_why);FileWrite("/W.TXT",t,StrLen(t));', "W.TXT", 90)
+            vm.picture("mode" + digit)
+            fine = got.startswith(digit + ",0,7040600070406,") and not vm.wrote("etc/ScrnWc.TXT")
+            print("ok  " if fine else "FAIL", f"{digit}, {want}: {got!r}", flush=True)
+            bad += not fine
+        finally:
+            vm.stop()
+    return bad
 
 
 def start(image, names, src):
@@ -460,7 +485,7 @@ def page(image, sizes, src):
 def main():
     words = [a for a in sys.argv[1:] if a != "--src"]
     image, test, sizes = Path(words[0]).resolve(), words[1], words[2:] or tuple({"own": OWN, "start": START, "edid": EDID, "trial": TRIAL}.get(words[1], SIZES))
-    bad = {"time": times, "same": same, "pick": pick, "own": own, "wc": wc, "new": new, "start": start, "clock": clock, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
+    bad = {"time": times, "same": same, "pick": pick, "own": own, "wc": wc, "new": new, "start": start, "clock": clock, "modes": modes, "edid": edids, "trial": trial, "page": page}[test](image, sizes, "--src" in sys.argv)
     print(f"{bad} failed" if bad else "all passed")
     return int(bool(bad))
 
