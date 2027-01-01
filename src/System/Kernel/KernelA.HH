@@ -2058,6 +2058,7 @@ class CCodeCtrl
 
 #define LFSF_DOC	1
 #define LFSF_DEFINE	2
+#define LFSF_ENDED	4	//Its last line end was given
 class CLexFile
 {
   CLexFile *next;

@@ -236,6 +236,15 @@ lgc_start2:
 	  tmpf->cur_entry=doc->head.last; //When take next, will still be end.
 	}
 	tmpf=cc->lex_include_stk;
+	if (tmpf->next && tmpf->flags&LFSF_DOC && !(tmpf->flags&LFSF_ENDED)) {
+//A file ends as if there were an Enter behind its last line. Lex always reads one letter ahead: after a last ; that
+//must not be in the file above yet, LexPopRestore couldn't go back. Counted as a line, as a real one is
+	  tmpf->flags|=LFSF_ENDED;
+	  tmpf->line_num++;
+	  tmpf->buf_ptr=cc->cur_buf_ptr=&lex_zeros;
+	  cc->last_U16='\n';
+	  goto lgc_done;
+	}
 	if (tmpf->next) {
 	  tmpf=LexFilePop(cc);
 	  cc->cur_buf_ptr=tmpf->buf_ptr;

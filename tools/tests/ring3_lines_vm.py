@@ -21,6 +21,7 @@ PART = b"5;\n"
 CASES = {
     "dollar": b'U8 *w=DirCur;$"in %s\\n",w;',
     "dollar-num": b'I64 q=5;$"in %d\\n",q;',
+    "no-enter": b"U8 *w=DirCur;",
     "cut": b"I64 q=$",
     "cut-sum": b"I64 q=1+$",
     "cut-call": b"U8 *w=DirCur$",
@@ -54,7 +55,7 @@ def main():
 
     def start():
         return Guest(Path(args[0]).resolve(), folder, extra=[("Home/Part.HC", PART)] + [
-            (f"Home/L{i}.TXT", CASES[n] + b"\n") for i, n in enumerate(only)])
+            (f"Home/L{i}.TXT", CASES[n]) for i, n in enumerate(only)])
 
     g = start()
     try:
@@ -65,6 +66,8 @@ def main():
                 (folder / f"{n}.txt").write_text(out)
                 ran = g.ask('rb=MStrPrint("%d",FileFind("::/Home/RING0.TXT"));if (*rb!=\'0\') Del("::/Home/RING0.TXT");')
                 say(ran == "0", f"{n}: nothing of it ran in the compiler")
+                if n in ("dollar", "no-enter"):
+                    say("ERROR" not in out, f"{n}: it is compiled")
                 say("still 42" in out, f"{n}: the system goes on, and a good line runs")
             except (TimeoutError, RuntimeError, OSError) as e:
                 say(False, f"{n}: the computer stopped ({type(e).__name__})")
