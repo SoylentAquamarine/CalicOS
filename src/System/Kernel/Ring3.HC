@@ -184,7 +184,10 @@ U0 R3BlockFree(CR3Proc *p)
   CMemBlk *m;
   PUSHFD
   CLI	//A task can be ended between any two instructions: the list has to be right at each of them
-  m=p->blks[--p->blk_cnt];
+  m=p->blks;
+  p->blks=*(m+1)(CMemBlk **);
+  p->blk_cnt--;
+  p->mem-=m->pags<<MEM_PAG_BITS;
   if (m(I64)>=0x80000000) MemPagFree(m,sys_high_bp);
   else MemPagFree(m);
   POPFD
@@ -192,31 +195,26 @@ U0 R3BlockFree(CR3Proc *p)
 
 U8 *R3Block(CR3Proc *p,I64 pages,Bool high=FALSE)
 {//Zeroed whole pages, freed with the program. Never the last of the memory: the system would stop.
-//high: from above 2 GB
-  U8 *b,**list,**old;
+//high: from above 2 GB. The blocks are a chain: the address of the one before stands behind the
+//allocator's head, where there is always room before the first whole page. So at no moment is there
+//memory that R3ProcFree doesn't know of, and no list that has to grow
+  U8 *b;
   CMemBlk *m;
   I64 i,n;
   CBlkPool *bp=sys_code_bp;
   if (high) bp=sys_high_bp;
-  if (p->blk_cnt==p->blk_max) {
-    list=CAlloc((p->blk_max+(p->blk_max>>1)+64)*sizeof(U8 *),adam_task);
-    PUSHFD
-    CLI
-    old=p->blks;
-    if (old) MemCpy(list,old,p->blk_cnt*sizeof(U8 *));
-    p->blks=list;
-    p->blk_max+=p->blk_max>>1+64;
-    POPFD
-    Free(old);
-  }
   PUSHFD
   CLI
   //The pool itself keeps the reserve: it knows how much it rounds up, and other processors take some too
-  if (m=MemPagAlloc((pages+1)<<(12-MEM_PAG_BITS),bp,R3_MEM_KEEP))
-    p->blks[p->blk_cnt++]=m;
+  if (m=MemPagAlloc((pages+1)<<(12-MEM_PAG_BITS),bp,R3_MEM_KEEP)) {
+    *(m+1)(CMemBlk **)=p->blks;
+    p->blks=m;
+    p->blk_cnt++;
+    p->mem+=m->pags<<MEM_PAG_BITS;
+  }
   POPFD
   if (!m) throw('OutMem');
-  b=(m(I64)+sizeof(CMemBlk)+0xFFF)&~0xFFF;
+  b=(m(I64)+sizeof(CMemBlk)+sizeof(U8 *)+0xFFF)&~0xFFF;
   for (i=0;i<pages<<12;i+=n) {//A gigabyte takes a while: the others get their turn in between
     if (i) Yield;
     n=MinI64(pages<<12-i,0x1000000);
@@ -689,7 +687,6 @@ U0 R3ProcFree(CR3Proc *p)
 {
   Free(p->kstk);
   while (p->blk_cnt>0) R3BlockFree(p);
-  Free(p->blks);
   Free(p->tab);
   HashTableDel(p->syms);
   Free(p);
@@ -828,9 +825,13 @@ I64 R3Patch(CR3Proc *p,U8 *img,I64 len,U8 *src,U8 *end,I64 base,Bool more)
   b=CAlloc(tab0+end-src+1,adam_task);	//For the names of what is missing
   if (p->tab) MemCpy(b,p->tab,tab0);
   MemCpy(b+tab0,src,end-src);
-  Free(p->tab);
+  PUSHFD
+  CLI	//At no moment may p->tab be one that was freed
+  m=p->tab;
   p->tab=b;
   p->tab_len=tab0+end-src;
+  POPFD
+  Free(m);
   m=b0=R3Block(p,R3_START_PAGES);	//Half for its statements, half for missing functions
   m1=b=b0+R3_START_PAGES<<11;
   b1=b0+R3_START_PAGES<<12;

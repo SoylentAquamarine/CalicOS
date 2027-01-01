@@ -4278,8 +4278,9 @@ public class CR3Proc
   CTask	*task;
   U8	out[R3_OUT+8];
   //Compiled programs (fields added later stay at the end)
-  U8	**blks;		//Every block of its memory and page tables, freed together
-  I64	blk_cnt,blk_max,heap,tab_len;
+  CMemBlk *blks;	//Every block of its memory and page tables, freed together: the last one. See R3Block
+  I64	blk_cnt,mem,	//mem: how many bytes those are
+	heap,tab_len;
   U8	*tab;		//The compiler's table, for the names in it
   U8	*win;		//It has a window: Ring3/Host.HC answers its calls
   Bool	draws;		//It has a draw_it: small text, as in other windows that have one
