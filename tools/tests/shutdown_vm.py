@@ -1485,6 +1485,12 @@ Spawn(&SxGo,NULL,"SxGo");
 """
 
 
+def sx_vm(image, name, go):
+    """The hook code goes into Adam's own memory: the shutdown ends the terminal that a test's code usually
+    runs in, and its memory with it, and the disks would then call into nothing."""
+    return VM(image, name, UP + 'Adam("#include \\"::/Home/Sx\\";");\n', files=[("Home/Sx.HC", sx(go).encode())])
+
+
 def sx_letters(vm, n, seconds=40):
     vm.wait(seconds, lambda: vm.text("Home/SX.TXT"))
     found = vm.text("Home/SX.TXT").strip()
@@ -1509,7 +1515,7 @@ SECOND = r"""  CDrv *dv;
 def second(image):
     """A program holds a second disk, has written a block to it without a flush, and asks for power off. The
     shutdown ends it first; the disk then looks unused. It must be written out and named all the same."""
-    vm, bad = VM(image, "second", UP + sx(SECOND)), []
+    vm, bad = sx_vm(image, "second", SECOND), []
     more_disks(vm, 1)
     vm.start()
     try:
@@ -1546,7 +1552,7 @@ LATE = r"""  if (!sx_n) return;
 def late(image):
     """A second disk needs 14 s to empty its cache. The shutdown goes on after 5 s and says so, but the power
     stays on until the disk has answered."""
-    vm, bad = VM(image, "late", UP + sx(LATE)), []
+    vm, bad = sx_vm(image, "late", LATE), []
     more_disks(vm, 1)
     port = vm.folder / "port"
     vm.drives += ["-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9"]
@@ -1586,7 +1592,7 @@ TURN = r"""  if (sx_n!=3) return;
 def turn(image):
     """Three disks are slow and use up the 12 s for all disks. The fourth is healthy: it must get its try and be
     named as written out, not as busy."""
-    vm, bad = VM(image, "turn", UP + sx(TURN)), []
+    vm, bad = sx_vm(image, "turn", TURN), []
     more_disks(vm, 3)
     vm.start()
     try:
@@ -1625,7 +1631,7 @@ BOOTFAIL = r"""  SxHook0('C');
 def bootfail(image):
     """The start-up disk says no when the shutdown tells it to empty its cache. Nothing more is written to it, so
     the log's last lines are lost and the next start says "without a clean stop". The restart comes all the same."""
-    vm, bad = VM(image, "bootfail", UP + sx(BOOTFAIL)), []
+    vm, bad = sx_vm(image, "bootfail", BOOTFAIL), []
     vm.start()
     try:
         if not vm.up():
