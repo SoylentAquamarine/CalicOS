@@ -30,11 +30,17 @@
 #define SSHC_STEP_MS	30000		//Longest wait for an answer, and for one whole packet
 #define SSHC_SHOW_MAX	0x400000	//Most text SshRun shows
 #define SSHC_FILE_MAX	0x1000000	//Largest file to copy: 16 MB
+#define SSHC_PING_S	15		//So long without a word: ask whether anybody is there
+#define SSHC_PINGS	4		//Not answered so often: nobody is
 #define SSHC_KEYS	1024		//Typed, but not sent yet
+#define SSHC_KEY_MOST	32		//Bytes that one key can become
 #define SSHC_GONE	-1
+#define SSHC_KEPT	90		//See sshc_put
+#define SSHC_RULE_OLD	"SSH out, ended"
 
 #define SSHC_CH_EXT	95		//Data for the error output
 #define SSHC_BANNER	53
+#define SSHC_REQ_OK	81
 
 #define SSHC_SHOW	0		//Where the channel's data goes: text in the window
 #define SSHC_SCREEN	1		//the terminal
@@ -55,9 +61,14 @@ class CSshC:CSsh
   I64	mode;
   CVt	*vt;			//SSHC_SCREEN
   U8	keys[SSHC_KEYS];
-  I64	keys_n,rule_t;
+  U8	*clip;			//Being pasted: clip_at of clip_n bytes are sent
+  I64	clip_n,clip_at;
+  I64	keys_n,rule_t,say_n;	//say_n: so much of the screen's answers is next
+  I64	left;			//Of what SshcSend has to send. -1: nothing was asked for yet
+  I64	heard_t,ping_t,pings,owed;	//Signs of life. owed: answers that may still come
   I64	esc,shown,u_left,u_val,line_n;	//SSHC_SHOW
   U8	*show;
+  U8	sig[40];		//The signal that ended the program there
   U8	*file,head[32];		//SSHC_FILE: first a line with the size, then exactly that much
   I64	file_n,file_size,head_n;
 };
@@ -189,9 +200,18 @@ Bool SshcAddr(CSshC *s,U8 *addr)
 
 //================================ The firewall's rule
 
+I64 SshcRuleFind(U8 *why)
+{
+  I64 i;
+  for (i=0;i<fw.rule_num;i++)
+    if (!StrCmp(fw_rules[i].why,why))
+      return i;
+  return -1;
+}
+
 Bool SshcRuleAdd(CSshC *s,U8 *ip)
 {//This address and port, and only while we are connected
-  I64 i;
+  I64 i,n;
   U8 *st;
   CFwRule r;
   if (upd.busy) {		//Again: looking up the name took time. Nothing sleeps from here on
@@ -206,28 +226,21 @@ Bool SshcRuleAdd(CSshC *s,U8 *ip)
   st=MStrPrint("allow tcp %s %d %s",ip,s->port,s->rule);
   i=FwParseLine(st,&r);
   Free(st);
-  if (!i || fw.rule_num>=FW_RULE_NUM) {
+  n=SshcRuleFind(SSHC_RULE_OLD);	//The place of an ended one. Otherwise the end
+  if (n<0) n=fw.rule_num;
+  if (!i || n>=FW_RULE_NUM) {
     SshcFail(s,"The firewall has no room for another rule.");
     return FALSE;
   }
   s->ruled=TRUE;		//First: then it is taken away, whatever happens
-  MemCpy(&fw_rules[fw.rule_num],&r,sizeof(CFwRule));
-  fw.rule_num++;
+  MemCpy(&fw_rules[n],&r,sizeof(CFwRule));
+  if (n==fw.rule_num) fw.rule_num++;
   return TRUE;
-}
-
-I64 SshcRuleFind(U8 *why)
-{
-  I64 i;
-  for (i=0;i<fw.rule_num;i++)
-    if (!StrCmp(fw_rules[i].why,why))
-      return i;
-  return -1;
 }
 
 U0 SshcRuleDel(CSshC *s)
 {//Others remember the places of their rules (Update.HC), so none may move. A rule in the middle
-//becomes one that fits nothing, and goes when it is the last.
+//becomes one that fits nothing, and goes when it is the last, or is used again.
   CFwRule *r;
   I64 i;
   if (!s->ruled) return;
@@ -237,7 +250,7 @@ U0 SshcRuleDel(CSshC *s)
     MemSet(r,0,sizeof(CFwRule));
     r->proto=0xFF;		//No packet has this
     r->mask=0xFFFFFFFF;
-    StrCpy(r->why,"SSH out, ended");
+    StrCpy(r->why,SSHC_RULE_OLD);
   }
   while (fw.rule_num && fw_rules[fw.rule_num-1].proto==0xFF)
     fw.rule_num--;
@@ -253,6 +266,31 @@ Bool SshcWatch(CSshC *s)
   s->cut=TRUE;
   SshcFail(s,"The firewall doesn't allow this connection any more: its rules were read again.");
   return FALSE;
+}
+
+extern Bool SshcSendB(CSshC *s,CSshB *b);
+
+Bool SshcAlive(CSshC *s)
+{//When we wait without an end, a dead network would never be noticed. So ask now and then. A program
+//there may be quiet for hours: its computer answers all the same.
+  CSshB b;
+  CTCP *c=TCPFind(s->tcp);
+  I64 t=cnts.jiffies;
+  if (!s->authed || !c || t-MaxI64(s->heard_t,s->ping_t)<SSHC_PING_S*JIFFY_FREQ) return TRUE;
+  if (s->pings>=SSHC_PINGS) {
+    s->cut=TRUE;		//Nobody hears a goodbye
+    SshcFail(s,"The other computer doesn't answer any more.");
+    return FALSE;
+  }
+  s->pings++;
+  s->ping_t=t;
+  if (c->out_len>TCP_RING/2) return TRUE;	//No room. That it isn't taken counts too
+  SbInit(&b,s->mb,SSH_MAX_PKT);
+  SbByte(&b,SSH_GLOBAL_REQ);
+  SbCStr(&b,"keepalive@openssh.com");	//Nobody has to know it: a no is an answer
+  SbByte(&b,1);
+  s->owed++;
+  return SshcSendB(s,&b);
 }
 
 Bool SshcReady(CSshC *s)
@@ -335,13 +373,19 @@ I64 SshcGet(CSshC *s,I64 ms,Bool one=FALSE)
 	SshcFail(s,"The other computer doesn't answer.");
 	return SSHC_GONE;
       }
-      if (!SshcWatch(s)) return SSHC_GONE;
+      if (!SshcWatch(s) || !ms && !SshcAlive(s)) return SSHC_GONE;
       Sleep(1);
     }
     s->deadline=cnts.jiffies+(SSHC_STEP_MS*JIFFY_FREQ/1000);
     if (!SshRecvPkt(s)) {
       if (!*s->why) SshcBad(s,"a packet that is damaged");
       return SSHC_GONE;
+    }
+    s->heard_t=cnts.jiffies;
+    s->pings=0;
+    if (s->owed && (s->pl[0]==SSH_REQ_FAIL || s->pl[0]==SSHC_REQ_OK)) {
+      s->owed--;			//The answer to SshcAlive
+      s->pl[0]=SSH_IGNORE;
     }
     if (s->seq_in>0xF0000000 || s->seq_out>0xF0000000) {
       SshcFail(s,"This connection has been used for too long. Connect again.");
@@ -793,6 +837,7 @@ public U0 SshForget(U8 *address)
   CSshC *s=CAlloc(sizeof(CSshC));
   U8 *st=MStrPrint("x@%s",address),*b,*l,*e,*out,ch;
   I64 n=0,k,size;
+  Bool ok=TRUE;
   if (!SshcAddr(s,st))
     "That is no address.\n";
   else if (FileFind(SSHC_HOSTS) && (b=FileRead(SSHC_HOSTS,&size))) {
@@ -811,11 +856,15 @@ public U0 SshForget(U8 *address)
       *e=ch;
       l=e;
     }
-    if (n) FileWrite(SSHC_HOSTS,out,StrLen(out));
+    if (n) ok=FileWrite(SSHC_HOSTS,out,StrLen(out))!=0;
+    if (!ok) "$$RED$$%s can't be written. %s is still known.$$FG$$\n",SSHC_HOSTS,s->name;
     Free(out);
     Free(b);
+  } else if (FileFind(SSHC_HOSTS)) {
+    ok=FALSE;
+    "$$RED$$%s can't be read.$$FG$$\n",SSHC_HOSTS;
   }
-  if (*s->name) {
+  if (*s->name && ok) {
     if (n) "%s is forgotten.\n",s->name;
     else "%s wasn't known.\n",s->name;
   }
@@ -968,6 +1017,7 @@ U0 SshcShut(CSshC *s)
   if (s->mb) MemSet(s->mb,0,SSH_MAX_PKT);
   Free(s->ib); Free(s->ob); Free(s->mb); Free(s->i_c); Free(s->i_s);
   Free(s->show);
+  Free(s->clip);
   Free(s->file);
   MemSet(s,0,sizeof(CSshC));
   Free(s);
@@ -1091,7 +1141,7 @@ CSshC *SshcNew(U8 *addr)
   s->show=MAlloc(1024+8);
   s->read=&SshcRead;
   s->task=Fs;
-  s->exit=-1;
+  s->exit=s->left=-1;
   s->old_cb=Fs->task_end_cb;
   s->next=sshc_all;
   sshc_all=s;
@@ -1188,7 +1238,12 @@ U0 SshcShow(CSshC *s,U8 *d,I64 n)
   I64 ch,g;
   while (n-->0) {
     ch=*d++;
-    if (s->shown<SSHC_SHOW_MAX) s->shown++;	//All of it counts, also what isn't shown
+    if (s->shown>=SSHC_SHOW_MAX) {
+      SshcShowOut(s);
+      SshcFail(s,"It answers without an end. Stopped after %d MB.",SSHC_SHOW_MAX>>20);
+      return;
+    }
+    s->shown++;			//All of it counts, also what isn't shown
     if (ch==CH_ESC) s->esc=1;
     else if (s->esc==1) {		//Just after ESC
       if (ch=='[') s->esc=2;
@@ -1198,7 +1253,7 @@ U0 SshcShow(CSshC *s,U8 *d,I64 n)
       if (0x40<=ch<=0x7E) s->esc=0;
     } else if (s->esc==3) {
       if (ch==7) s->esc=0;
-    } else if (s->shown<SSHC_SHOW_MAX) {
+    } else {
       g=0;
       if (ch>=0xC2) {
 	s->u_left=1+(ch>=0xE0)+(ch>=0xF0);
@@ -1220,10 +1275,6 @@ U0 SshcShow(CSshC *s,U8 *d,I64 n)
     }
   }
   SshcShowOut(s);
-  if (s->shown==SSHC_SHOW_MAX) {
-    s->shown++;
-    SshcFail(s,"It answers without an end. Stopped after %d MB.",SSHC_SHOW_MAX>>20);
-  }
 }
 
 U0 SshcFileGot(CSshC *s,U8 *d,I64 n)
@@ -1264,11 +1315,22 @@ U0 SshcFileGot(CSshC *s,U8 *d,I64 n)
   }
 }
 
+U0 SshcRoom(CSshC *s)
+{//Let the other side send more. Not while many answers of the screen wait: it could ask for more and
+//more without taking any.
+  CSshB b;
+  if (s->done || s->ch_shut || s->room>=SSH_WIN/2 || s->vt && s->vt->out_n-s->vt->out_at>VT_OUT) return;
+  SbInit(&b,s->mb,SSH_MAX_PKT);
+  SbByte(&b,SSH_CH_WINDOW);
+  SbU32(&b,s->ch_peer);
+  SbU32(&b,SSH_WIN-s->room);
+  if (SshcSendB(s,&b)) s->room=SSH_WIN;
+}
+
 U0 SshcData(CSshC *s,CSshR *r,Bool err)
 {//Data of the channel, up to the room we gave
   U8 *d;
   I64 n;
-  CSshB b;
   if (err) RdU32(r);
   d=RdStr(r,&n);
   if (r->bad || s->ch_eof || n>s->room || n>32768) {
@@ -1286,32 +1348,26 @@ U0 SshcData(CSshC *s,CSshR *r,Bool err)
       else SshcFileGot(s,d,n);
       break;
   }
-  if (!s->done && s->room<SSH_WIN/2) {
-    SbInit(&b,s->mb,SSH_MAX_PKT);
-    SbByte(&b,SSH_CH_WINDOW);
-    SbU32(&b,s->ch_peer);
-    SbU32(&b,SSH_WIN-s->room);
-    if (SshcSendB(s,&b)) s->room=SSH_WIN;
-  }
+  SshcRoom(s);
 }
 
 U0 SshcRequest(CSshC *s,CSshR *r)
 {//The other side tells how the program ended. It can't ask for anything else.
   I64 n,m,want;
-  U8 *type=RdStr(r,&n),*d,st[40];
+  U8 *type=RdStr(r,&n),*d;
   want=RdByte(r);
   if (r->bad) {
     SshcBad(s,"a request that is damaged");
     return;
   }
   if (n==11 && !MemCmp(type,"exit-status",11)) {
-    s->exit=RdU32(r)&0xFF;
+    s->exit=RdU32(r);		//Windows has codes of 32 bits
     if (r->bad) SshcBad(s,"a request that is damaged");
   } else if (n==11 && !MemCmp(type,"exit-signal",11)) {
     d=RdStr(r,&m);
-    SshcClean(st,d,m,40);
+    SshcClean(s->sig,d,m,40);
     s->exit=255;
-    if (s->mode!=SSHC_SCREEN) "\n(ended by the signal %s)\n",st;
+    if (s->mode!=SSHC_SCREEN) "\n(ended by the signal %s)\n",s->sig;
   }
   if (want && !s->done) SshcChanMsg(s,SSH_CH_NO);
 }
@@ -1384,6 +1440,7 @@ Bool SshcSend(CSshC *s,U8 *d,I64 n)
       SbByte(&b,SSH_CH_DATA);
       SbU32(&b,s->ch_peer);
       SbStr(&b,d,k);
+      s->left=n-k;		//Before it goes: if we are stopped now, it may have arrived
       if (!SshcSendB(s,&b)) return FALSE;
       s->ch_win-=k;
       d+=k;
@@ -1428,7 +1485,8 @@ public I64 SshRun(U8 *address,U8 *command)
 
 U8 *SshcQuote(U8 *path)
 {//A path for the shell there, in quotes, so that no letter in it means anything. NULL: not a path.
-//Paths that don't start with / begin in the person's own folder.
+//Paths that don't start with / begin in the person's own folder. They get a ./, so that none looks
+//like an option.
   U8 *res,*d;
   I64 n=StrLen(path);
   if (!StrNCmp(path,"~/",2)) {
@@ -1436,8 +1494,12 @@ U8 *SshcQuote(U8 *path)
     n-=2;
   }
   if (!(1<=n<=1000)) return NULL;
-  d=res=CAlloc((4*n)+3);
+  d=res=CAlloc((4*n)+5);
   *d++='\'';
+  if (*path!='/') {
+    *d++='.';
+    *d++='/';
+  }
   while (*path) {
     if (*path<CH_SPACE || *path>126) {
       Free(res);
@@ -1505,29 +1567,64 @@ public Bool SshGet(U8 *address,U8 *there,U8 *here)
   return ok;
 }
 
+//What the shell there does for SshPut. The new file gets a name of its own beside the old one (mktemp),
+//with the old one's permissions (cp -p; =rw: the usual ones). If the old one can't be read, or there
+//is no room for another copy of it, only its mode is asked for (stat, as GNU and as BSD write it).
+//Only when it is whole it takes the old one's place, in one step (mv): there is no moment without a
+//whole file. A link is followed first. If a folder of that name was made meanwhile, mv would put the
+//file into it: -T says no. Where mv doesn't know -T (not GNU), we look just before.
+//However it ends, the file with the odd name goes (trap). It ends with 90 (SSHC_KEPT) only if the old
+//file is surely unchanged: the new one never took its place.
+//%s: the name in quotes. %d: the size.
+U8 *sshc_put="d=%s; if [ -L \"$$d\" ]; then d=$$(readlink -f \"$$d\") || exit 90; fi; "
+"if [ -e \"$$d\" ] && { [ ! -f \"$$d\" ] || [ ! -w \"$$d\" ]; }; then "
+"echo \"This can't be replaced: $$d\" >&2; exit 90; fi; "
+"p=$$(mktemp \"$$d.calicos-XXXXXX\") || exit 90; trap 'rm -f \"$$p\"' EXIT; trap 'exit 1' HUP INT TERM; m=; "
+"if [ ! -e \"$$d\" ]; then chmod =rw \"$$p\"; elif ! cp -p \"$$d\" \"$$p\" 2>/dev/null; then "
+"m=$$(stat -c %%a \"$$d\" 2>/dev/null || stat -f %%Lp \"$$d\"); fi || exit 90; "
+"cat >\"$$p\" && [ $$(wc -c <\"$$p\") -eq %d ] && { [ -z \"$$m\" ] || chmod \"$$m\" \"$$p\"; } || exit 90; "
+"mv -fT \"$$p\" \"$$d\" 2>/dev/null || { [ -e \"$$p\" ] && [ ! -d \"$$d\" ] && mv -f \"$$p\" \"$$d\"; } || "
+"{ [ ! -e \"$$p\" ] || exit 90; exit 1; }";
+
+I64 SshcSizeOf(U8 *here)
+{//How large is this file, unpacked? -1: there is none. It isn't read: it may be far too large.
+  CDirEntry de;
+  CFile *f;
+  U8 blk[BLK_SIZE];
+  CArcCompress *arc=blk;
+  I64 res=-1;
+  MemSet(&de,0,sizeof(CDirEntry));
+  if (FileFind(here,&de,FUF_JUST_FILES)) {
+    res=de.size;
+    if (FileAttr(here)&RS_ATTR_COMPRESSED && res>=sizeof(CArcCompress) && (f=FOpen(here,"r"))) {
+      if (FBlkRead(f,blk,0,1)) res=MaxI64(res,arc->expanded_size);	//FileRead would unpack it
+      FClose(f);
+    }
+  }
+  Free(de.full_name);
+  return res;
+}
+
 public Bool SshPut(U8 *address,U8 *here,U8 *there)
 {//Copy the file "here" to the file "there" on another computer. Up to 16 MB. An older one there
 //is replaced, but only when all of the new one has arrived. TRUE: it is there, whole.
   CSshC noreg *s;
-  U8 noreg *q,noreg *part,noreg *buf=NULL,*cmd,name[256];
+  U8 noreg *q=SshcQuote(there),noreg *buf=NULL,*cmd,name[256];
   I64 noreg size=0;
-  Bool noreg ok=FALSE;
+  Bool noreg ok=FALSE,noreg tried=FALSE,sure;
   SshcClean(name,here,StrLen(here),256);
-  cmd=MStrPrint("%s.calicos-part",there);
-  part=SshcQuote(cmd);
-  Free(cmd);
-  q=SshcQuote(there);
-  if (!q || !part)
+  if (!q)
     "The name of a file is missing, or has letters that don't work over SSH.\n";
-  else if (!FileFind(here,,FUF_JUST_FILES) || !(buf=FileRead(here,&size)))
-    "There is no file %s.\n",name;
-  else if (size>SSHC_FILE_MAX)
-    "That file is too large. The most is %d MB.\n",SSHC_FILE_MAX>>20;
   else if (s=SshcNew(address)) {
     try {
-      if (SshcOpen(s) && SshcChanOpen(s)) {
-	cmd=MStrPrint("cat >%s && [ $$(wc -c <%s) -eq %d ] && cat <%s >%s && rm -- %s || { rm -f -- %s; exit 1; }",
-	      part,part,size,part,q,part,part);
+      size=SshcSizeOf(here);
+      if (size<0) SshcFail(s,"There is no file %s.",name);
+      else if (size<=SSHC_FILE_MAX && !(buf=FileRead(here,&size))) SshcFail(s,"%s can't be read.",name);
+      if (size>SSHC_FILE_MAX) SshcFail(s,"That file is too large. The most is %d MB.",SSHC_FILE_MAX>>20);
+      if (!s->done && SshcOpen(s) && SshcChanOpen(s)) {
+	cmd=MStrPrint(sshc_put,q,size);
+	s->left=size;
+	tried=TRUE;
 	ok=SshcAskFor(s,"exec",cmd);
 	Free(cmd);
 	if (ok) ok=SshcSend(s,buf,size);
@@ -1535,16 +1632,23 @@ public Bool SshPut(U8 *address,U8 *here,U8 *there)
 	if (ok) SshcToEnd(s);
 	ok=!*s->why && !s->exit;
 	if (ok) "%s copied, %d bytes\n",name,size;
-	else SshcFail(s,"The file didn't arrive whole. The one there was not changed.");
+	else {
+	  if (s->exit==SSHC_KEPT) SshcFail(s,"The file wasn't copied.");
+	  else SshcFail(s,"The other computer didn't confirm that the file was copied.");
+	}
       }
     } catch {
       SshcCaught(s);
       ok=FALSE;
     }
+    sure=s->left || s->exit==SSHC_KEPT && !*s->sig;	//Without the last piece nothing is replaced
     SshcEnd(s);
+    if (!ok && tried) {
+      if (sure) "If there was a file of that name there, it was not changed.\n";
+      else "It isn't certain which file is there now: the old one or the new one. It is whole.\n";
+    }
   }
   Free(q);
-  Free(part);
   Free(buf);
   return ok;
 }
@@ -1603,11 +1707,93 @@ U0 SshcSizeTell(CSshC *s,Bool first)
 }
 
 U0 SshcKeyAdd(CSshC *s,U8 *d,I64 n)
-{//Typed, or an answer of the screen. What finds no room is dropped, whole.
+{//Typed, or an answer of the screen. The caller has looked whether there is room.
   if (s->keys_n+n<=SSHC_KEYS) {
     MemCpy(s->keys+s->keys_n,d,n);
     s->keys_n+=n;
   }
+}
+
+U0 SshcPasteByte(CSshC *s,I64 ch)
+{//One of our letters, as UTF-8
+  U8 *d=s->clip+s->clip_n;
+  if (ch==CH_SHIFT_SPACE) ch=CH_SPACE;
+  if (ch>=0x80) ch=vt_437[ch-0x80];
+  else if (ch=='\n') ch='\r';		//As the key Enter
+  else if (ch!='\t' && !(CH_SPACE<=ch<=126)) return;	//Above all no ESC: it could end the marks
+  if (ch<0x80) *d++=ch;
+  else if (ch<0x800) {
+    *d++=0xC0|(ch>>6);
+    *d++=0x80|(ch&0x3F);
+  } else {
+    *d++=0xE0|(ch>>12);
+    *d++=0x80|((ch>>6)&0x3F);
+    *d++=0x80|(ch&0x3F);
+  }
+  s->clip_n=d-s->clip;
+}
+
+U0 SshcPaste(CSshC *s)
+{//The clipboard's text, as if typed. Programs that want it get marks around it (ESC[200~), so that
+//they don't take it for commands. SshcTerm sends it bit by bit.
+  CDoc noreg *doc=sys_clip_doc;
+  CDocEntry *e;
+  Bool noreg unlock=DocLock(doc);
+  U8 *st;
+  I64 n=0;
+  Free(s->clip);
+  s->clip=NULL;
+  try {
+    for (e=doc->head.next;e!=doc;e=e->next) {
+      n++;
+      if (e->de_flags&DOCEF_TAG && e->tag) n+=StrLen(e->tag);
+    }
+    s->clip=MAlloc(3*n+16);
+    s->clip_n=s->clip_at=0;
+    if (s->vt->paste) {
+      MemCpy(s->clip,"\x1B[200~",6);
+      s->clip_n=6;
+    }
+    for (e=doc->head.next;e!=doc;e=e->next)
+      if (e->type_u8==DOCT_NEW_LINE) SshcPasteByte(s,'\n');
+      else if (e->type_u8==DOCT_TAB) SshcPasteByte(s,'\t');
+      else if (e->de_flags&DOCEF_TAG && (st=e->tag))
+	while (*st)
+	  SshcPasteByte(s,*st++);
+    if (s->vt->paste) {
+      MemCpy(s->clip+s->clip_n,"\x1B[201~",6);
+      s->clip_n+=6;
+    }
+  } catch
+    if (unlock) DocUnlock(doc);	//Then on to Ssh, which ends. Everybody else needs the clipboard
+  if (unlock) DocUnlock(doc);
+}
+
+U0 SshcPasteMore(CSshC *s)
+{//The next piece, as much as there is room for. Never a part of a letter.
+  I64 n=MinI64(s->clip_n-s->clip_at,SSHC_KEYS-s->keys_n);
+  if (n>0 && s->clip_at+n<s->clip_n)
+    while (n && (s->clip[s->clip_at+n]&0xC0)==0x80)
+      n--;
+  if (n>0) {
+    SshcKeyAdd(s,s->clip+s->clip_at,n);
+    s->clip_at+=n;
+  }
+  if (s->clip_at>=s->clip_n) {
+    Free(s->clip);
+    s->clip=NULL;
+  }
+}
+
+U0 SshcSayMore(CSshC *s)
+{//The screen's answers, as much as there is room for
+  CVt *v=s->vt;
+  I64 n=MinI64(s->say_n,SSHC_KEYS-s->keys_n);
+  if (n<=0) return;
+  SshcKeyAdd(s,v->out+v->out_at,n);
+  v->out_at+=n;
+  s->say_n-=n;
+  if (v->out_at==v->out_n) v->out_at=v->out_n=0;
 }
 
 U0 SshcKeysSend(CSshC *s)
@@ -1637,6 +1823,14 @@ U0 SshcKeyDo(CSshC *s,I64 ch,I64 sc)
     v->dirty=TRUE;
     return;
   }
+  if (sc&SCF_SHIFT && !(sc&(SCF_CTRL|SCF_ALT)) && k==SC_INS) {	//As in the editor
+    SshcPaste(s);
+    if (v->view) {
+      v->view=0;
+      v->dirty=TRUE;
+    }
+    return;
+  }
   k=VtKey(v,ch,sc,st);
   if (k && v->view) {
     v->view=0;
@@ -1652,20 +1846,22 @@ U0 SshcTerm(CSshC *s)
   Bool tall,busy,focus;
   while (!s->done && !s->ch_shut) {
     busy=FALSE;
-    while (ScanKey(&ch,&sc)) {
-      SshcKeyDo(s,ch,sc);
-      busy=TRUE;
+    if (!s->say_n) {			//Nothing may come between the letters of an answer
+      if (s->clip) SshcPasteMore(s);	//Keys typed after it have to wait
+      while (!s->clip && s->keys_n+SSHC_KEY_MOST<=SSHC_KEYS && ScanKey(&ch,&sc)) {	//The rest can wait
+	SshcKeyDo(s,ch,sc);
+	busy=TRUE;
+      }
+      if (!s->clip) s->say_n=v->out_n-v->out_at;	//Never into pasted text
     }
-    if (v->out_n) {
-      SshcKeyAdd(s,v->out,v->out_n);
-      v->out_n=0;
-    }
+    SshcSayMore(s);
+    SshcRoom(s);
     if (s->keys_n) SshcKeysSend(s);
     for (n=0;n<16 && !s->done && !s->ch_shut && SshcReady(s);n++) {	//A few, then keys again
       SshcStep(s,SSHC_STEP_MS,TRUE);
       busy=TRUE;
     }
-    if (!s->done) SshcWatch(s);
+    if (!s->done && SshcWatch(s)) SshcAlive(s);
     tall=Bt(&Fs->display_flags,DISPLAYf_TALL_TEXT);
     size=SshcWindow(tall);
     if (!s->done && !s->ch_shut && (size!=(v->cols|(v->rows<<16)) || tall!=v->tall)) {
@@ -1734,6 +1930,10 @@ public I64 Ssh(U8 *address,Bool whole=FALSE)
   if (pushed) {
     Fs->draw_it=NULL;		//Before the picture goes
     SettingsPop(,TSF_SAME_SONG);
+  }
+  if (!*s->why) {		//Nobody could see it on the other screen
+    if (*s->sig) "The program there was ended by the signal %s.\n",s->sig;
+    else if (s->exit>0) "The program there ended with the code %d.\n",s->exit;
   }
   "Connection to %s closed.\n",s->name;
   if (*s->why) s->exit=-1;

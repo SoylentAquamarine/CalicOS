@@ -3,7 +3,7 @@
 
 Two servers on this computer's loopback: a real OpenSSH with keys made for this run (build/ssh_client), and
 ssh_bad_server.py, which breaks the rules in many ways. The system's sshd and ~/.ssh are not used.
-The screen is compared with tmux, which reads the same bytes. Parts: bad, run, copy, left, screen, term, end.
+The screen is compared with tmux, which reads the same bytes. Parts: bad, run, copy, put, left, dead, cable, card, use, large, screen, term, end.
 --inject: put this worktree's SSH files into the copy of the image. --weak: a processor without RDRAND.
 """
 import argparse
@@ -48,6 +48,15 @@ I64 TcpUsed()
     if (tcp_conns[i].state && !(tcp_conns[i].state==TCPS_WAIT && tcp_conns[i].closed)) n++;
   return n;
 }
+Bool net_takes=TRUE;
+Bool NetNone(CHwDev *,U8 *,I64) {return net_takes;}	//A card that sends nothing, and says so or not
+I64 disk_n=0;
+Bool (*disk_cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
+Bool DiskCount(U8 *buf,I64 blk,I64 cnt,Bool wr)
+{
+  if (!wr) disk_n+=cnt;
+  return (*disk_cb)(buf,blk,cnt,wr);
+}
 U0 RunBack(U8 *who) {SshRun(who,"x");}
 CVt *VtTest(U8 *file,I64 cols,I64 rows)
 {
@@ -82,6 +91,7 @@ class Tests:
         self.me = f"{getpass.getuser()}@10.0.2.2:{self.port}"
         self.them = f"guest@10.0.2.2:{self.bad.port}"
         self.g.ask(DUMP)
+        self.g.do(DUMP)
         self.rules = self.g.num("fw.rule_num")
         self.places = self.g.num("TcpUsed")
 
@@ -132,8 +142,11 @@ class Tests:
 
     def clean(self, what):
         """Nothing of a connection may stay."""
-        got = self.g.ask('rb=MStrPrint("%d %d",fw.rule_num,sshc_all!=NULL);')
-        self.say(got == f"{self.rules} 0", f"{what}: the firewall's rule is gone, and the connection", got)
+        want = f"{self.rules} 0 {self.places}"
+        t = time.time()
+        while (got := self.g.ask('rb=MStrPrint("%d %d %d",fw.rule_num,sshc_all!=NULL,TcpUsed);')) != want and time.time() - t < 12:
+            time.sleep(.5)
+        self.say(got == want, f"{what}: the firewall's rule is gone, the connection, and its place", f"{got}, not {want}")
 
     # ---- the parts
 
@@ -308,8 +321,9 @@ class Tests:
         same = self.g.do('I64 cz,cy,ci,cb=0;U8 *ca=FileRead("C:/Home/Big.BIN",&cz),*cc=FileRead("C:/Home/Back.BIN",&cy);'
                          'if (cz!=cy) cb=1; else for (ci=0;ci<cz;ci++) if (ca[ci]!=cc[cz-1-ci]) cb++;"differ %d\\n",cb;')
         self.say("get 1" in o and "differ 0" in same, f"700 KB from there in {time.time()-t:.1f} s", o + same)
-        self.g.do(f'SshPut("{self.me}","C:/Home/Kh.TXT","{d}/it\'s big $$HOME");')
-        self.say(there.stat().st_mode & 0o777 == 0o750, "a replaced file keeps its permissions")
+        o = self.g.do(f'FileWrite("C:/Home/Mode.TXT","new one",7);"put %d\\n",SshPut("{self.me}","C:/Home/Mode.TXT","{d}/it\'s big $$HOME");')
+        self.say("put 1" in o and there.read_bytes() == b"new one" and there.stat().st_mode & 0o777 == 0o750,
+                 "a file is replaced and keeps its permissions", o + oct(there.stat().st_mode))
         (d / "empty").touch()
         o = self.g.do(f'"get %d\\n",SshGet("{self.me}","{d}/empty","C:/Home/Empty.BIN");')
         self.say("get 1" in o, "an empty file", o)
@@ -414,6 +428,357 @@ class Tests:
         b.fault, b.play = "good", None
         self.forget()
 
+    def part_put(self):
+        """SshPut, when something goes wrong there. Programs of our own take the place of cat and mv."""
+        g, d = self.g, self.folder / "up"
+        d.mkdir(exist_ok=True)
+        bin_ = self.folder / "bin"
+        bin_.mkdir(exist_ok=True)
+        old, small = b"the old file\n", self.big[:300000]
+        g.do('I64 pz;U8 *pb=FileRead("C:/Home/Big.BIN",&pz);FileWrite("C:/Home/Up1.BIN",pb,300000);'
+             'FileWrite("C:/Home/Up2.BIN",pb+1000,300000);Free(pb);')
+        up = lambda here, there: g.do(f'"put %d\\n",SshPut("{self.me}","C:/Home/{here}.BIN","{there}");', 120)  # noqa: E731
+        names = lambda: sorted(p.name for p in d.iterdir())  # noqa: E731
+        # somebody's own file with the name that the first version used
+        (d / "a").write_bytes(old)
+        (d / "a.calicos-part").write_bytes(b"mine")
+        o = up("Up1", f"{d}/a")
+        self.say("put 1" in o and (d / "a").read_bytes() == small, "a file is replaced", o)
+        self.say(names() == ["a", "a.calicos-part"] and (d / "a.calicos-part").read_bytes() == b"mine",
+                 "a file with a name like ours stays", names())
+        o = up("Up1", f"{d}/new")
+        self.say("put 1" in o and (d / "new").stat().st_mode & 0o777 == 0o644, "a new file has the usual permissions",
+                 o + oct((d / "new").stat().st_mode) if (d / "new").exists() else o)
+        # the disk is full while the old file is being replaced: cat from a file writes 10 bytes and fails
+        real = shutil.which("cat")
+        (bin_ / "cat").write_text(f"#!/bin/sh\nif [ -f /dev/stdin ]; then head -c 10; exit 1; fi\nexec {real}\n")
+        (bin_ / "cat").chmod(0o755)
+        force = f"ForceCommand PATH={bin_}:$PATH; eval \"$SSH_ORIGINAL_COMMAND\""
+        self.sshd_again(force)
+        (d / "a").write_bytes(old)
+        o = up("Up1", f"{d}/a")
+        now = (d / "a").read_bytes()
+        self.say(now == (small if "put 1" in o else old), "no room for a second copy there: the old file or the new one, whole",
+                 o + repr(now[:20]))
+        (bin_ / "cat").unlink()
+
+        def instead(name, script):
+            (bin_ / name).write_text("#!/bin/sh\n" + script.replace("REAL", shutil.which(name)) + "\n")
+            (bin_ / name).chmod(0o755)
+            (d / "a").write_bytes(old)
+
+        instead("mv", "exit 1")
+        o = up("Up1", f"{d}/a")
+        self.say("put 0" in o and "not changed" in o and (d / "a").read_bytes() == old and len(names()) == 3,
+                 "mv fails there: the old file stays, and nothing else", o + str(names()))
+        instead("mv", 'REAL "$@"; exit 1')
+        o = up("Up1", f"{d}/a")
+        self.say("put 0" in o and "not changed" not in o and "isn't certain" in o and (d / "a").read_bytes() == small and len(names()) == 3,
+                 "stopped just after the file was replaced: no promise about the old one", o + str(names()))
+        instead("mv", 'for d; do :; done; [ -e "$d" ] || mkdir "$d"; exec REAL "$@"')
+        o = up("Up1", f"{d}/late")
+        self.say("put 0" in o and "not changed" in o and (d / "late").is_dir() and not list((d / "late").iterdir()) and len(names()) == 4,
+                 "a folder of that name is made meanwhile: no success, and nothing in it", o + str([str(x) for x in d.rglob("*")]))
+        for p in [*(d / "late").iterdir(), d / "late"]:
+            p.rmdir() if p.is_dir() else p.unlink()
+        instead("mv", 'case $1 in *T*) echo "mv: illegal option" >&2; exit 64;; esac; exec REAL "$@"')
+        o = up("Up1", f"{d}/a")
+        self.say("put 1" in o and (d / "a").read_bytes() == small and len(names()) == 3, "a mv that isn't GNU's", o + str(names()))
+        (bin_ / "mv").unlink()
+        instead("cp", "exit 1")
+        (d / "a").chmod(0o640)
+        o = up("Up1", f"{d}/a")
+        (bin_ / "cp").unlink()
+        self.say("put 1" in o and (d / "a").read_bytes() == small and (d / "a").stat().st_mode & 0o777 == 0o640 and len(names()) == 3,
+                 "cp fails there: replaced all the same, with the same permissions", o + str(names()))
+        (d / "a").write_bytes(old)
+        (d / "a").chmod(0o200)
+        o = up("Up1", f"{d}/a")
+        mode = (d / "a").stat().st_mode & 0o777
+        (d / "a").chmod(0o644)
+        self.say("put 1" in o and (d / "a").read_bytes() == small and mode == 0o200 and len(names()) == 3,
+                 "a file that can be written but not read", o + oct(mode) + str(names()))
+        (d / "a").write_bytes(old)
+        self.sshd_again('ForceCommand ulimit -f 50; eval "$SSH_ORIGINAL_COMMAND"')
+        o = up("Up1", f"{d}/a")
+        self.say("put 0" in o and (d / "a").read_bytes() == old and len(names()) == 3,
+                 "no room for the new file there: the old file stays, and nothing else", o + str(names()))
+        self.sshd_again()
+        # other kinds of names
+        (d / "link").symlink_to("a")
+        o = up("Up1", f"{d}/link")
+        self.say("put 1" in o and (d / "link").is_symlink() and (d / "a").read_bytes() == small, "through a link to a file", o)
+        (d / "link").unlink()
+        (d / "folder").mkdir()
+        o = up("Up1", f"{d}/folder")
+        self.say("put 0" in o and not list((d / "folder").iterdir()), "a folder of that name: refused", o)
+        (d / "a").write_bytes(old)
+        (d / "a").chmod(0o444)
+        o = up("Up1", f"{d}/a")
+        self.say("put 0" in o and (d / "a").read_bytes() == old, "a file that may not be written: refused", o)
+        (d / "a").chmod(0o644)
+        # two at the same time: none goes on before both have begun to write
+        gate = self.folder / "gate"
+        gate.mkdir(exist_ok=True)
+        for p in gate.iterdir():
+            p.unlink()
+        instead("cat", f'touch {gate}/$$; n=0; while [ $(ls {gate} | wc -l) -lt 2 ] && [ $n -lt 200 ]; do sleep .1; n=$((n+1)); done; exec REAL "$@"')
+        self.sshd_again(force)
+        before = names()
+        g.order(f'"put %d\\n",SshPut("{self.me}","C:/Home/Up1.BIN","{d}/two");')
+        o2 = g.ask(f'rb=MStrPrint("put %d",SshPut("{self.me}","C:/Home/Up2.BIN","{d}/two"));', 60)
+        o = g.answer(0, 60)
+        now = (d / "two").read_bytes() if (d / "two").exists() else b""
+        (bin_ / "cat").unlink()
+        self.say("put 1" in o and "put 1" in o2 and len(list(gate.iterdir())) >= 2 and now in (small, self.big[1000:301000])
+                 and names() == sorted(before + ["two"]), "two at the same time: one of them, whole, and nothing else",
+                 o + o2 + str(len(now)) + str(names()))
+        # the connection goes while the last step is under way
+        mark = self.folder / "reached"
+        mark.unlink(missing_ok=True)
+        (d / "a").write_bytes(old)
+        before = names()
+        (bin_ / "mv").write_text(f"#!/bin/sh\ntouch {mark}\np=$(ps -o ppid= -p $PPID)\ncase $(ps -o comm= -p $p) in sshd*) kill -9 $p;; esac\nexec {shutil.which('mv')} \"$@\"\n")
+        (bin_ / "mv").chmod(0o755)
+        self.sshd_again(force)
+        o = up("Up1", f"{d}/a")
+        (bin_ / "mv").unlink()
+        self.sshd_again()
+        self.say("put 0" in o and "isn't certain" in o and mark.exists() and (d / "a").read_bytes() == small and names() == before,
+                 "the connection goes at the last moment: no promise about the old file", o + str(names()))
+        self.clean("after all that")
+
+    def part_dead(self):
+        """Nobody at the other end any more, and nobody says so. Takes long: these are real waits."""
+        b, g = self.bad, self.g
+        b.fault = "good"
+        self.press("y")
+        self.run(self.them, "test")
+        t = time.time()
+        o = self.run(self.me, "sleep 100; echo awake", 150)
+        self.say("awake" in o and "code 0" in o, f"a command that is quiet for {time.time()-t:.0f} s is left alone", o)
+
+        def quiet(p):
+            while getattr(p, "pings", 0) < 3:
+                p.event()
+            p.data(b"still here\n")
+            p.end(0)
+        b.fault, b.play = "play", quiet
+        t = time.time()
+        o = self.run(self.them, "x", 100)
+        self.say("still here" in o and "code 0" in o and 40 <= time.time() - t <= 60, f"three questions in {time.time()-t:.0f} s, each answered", o)
+        b.fault, b.play = "play", lambda p: p.hold()
+        for what, code in (("a command", f'SshRun("{self.them}","x")'), ("a terminal", f'Ssh("{self.them}")')):
+            t = time.time()
+            try:
+                o = g.do(f'"code %d\\n",{code};', 130)
+            except TimeoutError:
+                o = "still waiting"
+                g.key("ctrl-alt-c")
+                g.answer(0, 30)
+            self.say("doesn't answer" in o and "code -1" in o and 65 <= time.time() - t <= 90, f"{what}, when the other side is silent: ended after {time.time()-t:.0f} s", o)
+            self.clean(what)
+        b.fault, b.play = "good", None
+        self.forget()
+
+    def part_cable(self):
+        """The cable is out, with something on its way"""
+        g = self.g
+        with socket.create_server(("127.0.0.1", 0)) as ear:
+            port = ear.getsockname()[1]
+            g.order(f'U0 (*dcb)()=Fs->task_end_cb;CSshC *dq=SshcNew("a@b:{port}");I64 dc,dt;SshcRuleAdd(dq,"10.0.2.2");'
+                    f'dc=TCPConnect("10.0.2.2",{port});Sleep(3000);TCPSend(dc,"hello",5);dt=cnts.jiffies;'
+                    'while (TCPFind(dc) && TCPFind(dc)->state==TCPS_OPEN && cnts.jiffies-dt<150*JIFFY_FREQ) Sleep(100);'
+                    '"gone after %d s\\n",(cnts.jiffies-dt)/JIFFY_FREQ;"%s\\n",TCPError(dc);TCPAbort(dc);SshcShut(dq);Fs->task_end_cb=dcb;')
+            ear.settimeout(20)
+            sock = ear.accept()[0]
+            time.sleep(1)
+            g.monitor("set_link net off")
+            time.sleep(158)
+            g.monitor("set_link net on")
+            o = g.answer(0, 100)
+            sock.close()
+        n = int((re.search(r"gone after (\d+) s", o) or [0, 999])[1])
+        self.say(90 <= n <= 115, f"a connection whose cable is out is given up after {n} s", o)
+        self.clean("after it")
+
+    def part_card(self):
+        """The network card takes nothing more, with something on its way"""
+        g = self.g
+        with socket.create_server(("127.0.0.1", 0)) as ear:
+            port = ear.getsockname()[1]
+            o = g.do(f'U0 (*dcb)()=Fs->task_end_cb;CSshC *dq=SshcNew("a@b:{port}");I64 dc,dt,ds=net.hw->driver->net_send;'
+                     f'SshcRuleAdd(dq,"10.0.2.2");dc=TCPConnect("10.0.2.2",{port});Sleep(1000);'
+                     'net_takes=TRUE;net.hw->driver->net_send=&NetNone;TCPSend(dc,"hello",5);dt=cnts.jiffies;Sleep(100);net_takes=FALSE;'
+                     'while (TCPFind(dc) && TCPFind(dc)->state==TCPS_OPEN && cnts.jiffies-dt<130*JIFFY_FREQ) Sleep(100);'
+                     'net.hw->driver->net_send=ds;'
+                     '"gone after %d s\\n",(cnts.jiffies-dt)/JIFFY_FREQ;"%s\\n",TCPError(dc);TCPAbort(dc);SshcShut(dq);Fs->task_end_cb=dcb;', 200)
+        n = int((re.search(r"gone after (\d+) s", o) or [0, 999])[1])
+        self.say(90 <= n <= 115, f"a connection whose card takes nothing is given up after {n} s", o)
+        self.clean("after it")
+
+    def part_use(self):
+        """What a person or a program notices"""
+        b, g = self.bad, self.g
+        # the firewall's list, when connections overlap
+        o = g.ask('U0 (*ucb)()=Fs->task_end_cb;CSshC *ua=SshcNew("a@b"),*ub;I64 ui,uo=SshcRuleAdd(ua,"10.0.2.2"),um=0;'
+                  'for (ui=0;ui<40;ui++) {ub=SshcNew("a@b");uo+=SshcRuleAdd(ub,"10.0.2.2");SshcShut(ua);ua=ub;um=MaxI64(um,fw.rule_num);}'
+                  'SshcShut(ua);Fs->task_end_cb=ucb;rb=MStrPrint("%d of 41, %d",uo,um);')
+        self.say(o == f"41 of 41, {self.rules+2}", "40 connections that overlap: the firewall's list doesn't grow", o)
+        self.clean("after them")
+        b.fault = "good"
+        self.press("y")
+        self.run(self.them, "test")
+        # exactly the most, and one more
+        most = 0x400000
+        for extra in (0, 1):
+            b.fault, b.play = "play", lambda p: (p.data((b"x"*99 + b"\n")*(most//100) + b"y"*(most % 100 + extra)), p.end(0))  # noqa: B023
+            o = self.run(self.them, "test", 120)
+            n = len(re.search(r"(y*)(\$|\n|code|$)", o[o.rfind("x")+1:].lstrip("\n"))[1])      # the window keeps only the end
+            self.say(n == most % 100 and ("without an end" in o) == bool(extra) and f"code {-extra}" in o,
+                     f"an answer of 4 MB and {extra} bytes: its last letters", f"{n} of {most % 100}" + o[-200:])
+
+        def window(play):
+            b.fault, b.play = "play", play
+            g.order(f'"code %d\\n",Ssh("{self.them}");')
+            self.until("ready", 20)
+
+        def typed(n, seconds=10):
+            t = time.time()
+            while len(b.last.got) < n and time.time() - t < seconds:
+                time.sleep(.2)
+            time.sleep(.5)
+            return b.last.got
+
+        def listen(p):
+            while True:
+                p.event()
+        # many keys at once
+        window(lambda p: (p.data(b"ready"), listen(p)))
+        g.ask("I64 ki;for (ki=0;ki<5000;ki++) PostMsg(sshc_all->task,MSG_KEY_DOWN,'a'+ki%26,0,0);")
+        got = typed(5000)
+        self.say(got == bytes(97 + i % 26 for i in range(5000)), "5000 keys at once: all arrive, in order", len(got))
+        g.key("ctrl-alt-c")
+        g.answer(0, 20)
+        # the clipboard
+        fill = lambda ch, n: (f'DocRst(sys_clip_doc,TRUE);U8 *cb=MAlloc({n}+1);MemSet(cb,{ch},{n});cb[{n}]=0;'  # noqa: E731
+                              'DocPrint(sys_clip_doc,"%s",cb);Free(cb);')
+        clip = 'DocRst(sys_clip_doc,TRUE);DocPrint(sys_clip_doc,"one $$$$5\n\ttw%co %%",0xC4);'
+        want = "one $5\r\ttw─o %".encode()
+        for mode, name, want in ((b"", "", want), (b"\x1b[?2004h", ", between its marks", b"\x1b[200~" + want + b"\x1b[201~")):
+            window(lambda p: (p.data(mode + b"ready"), listen(p)))  # noqa: B023
+            g.ask(clip)
+            g.key("shift-insert")
+            g.type("z")
+            got = typed(len(want) + 1)
+            self.say(got == want + b"z", f"Shift-Insert sends the clipboard{name}", got)
+            for ch, size in (("'q'", 50000), ("0xC4", 20000)):       # the second: three bytes each
+                g.ask(fill(ch, size))
+                want = ("q" if size == 50000 else "─").encode() * size
+                if mode:
+                    want = b"\x1b[200~" + want + b"\x1b[201~"
+                b.last.got = b""
+                g.key("shift-insert")
+                got = typed(len(want))
+                self.say(got == want, f"a clipboard of {size} letters{name}", (len(got), len(want)))
+            g.key("ctrl-alt-c")
+            g.answer(0, 20)
+        b.fault, b.play = "good", None
+        # the program asks for something while the clipboard is being sent
+        def asks(p):
+            p.data(b"\x1b[?2004hready")
+            while len(p.got) < 2000:
+                p.event()
+            p.data(b"\x1b[6n")
+            listen(p)
+        window(asks)
+        g.ask(fill("'q'", 50000))
+        g.key("shift-insert")
+        want = b"\x1b[200~" + b"q"*50000 + b"\x1b[201~" + b"\x1b[1;6R"
+        got = typed(len(want))
+        self.say(got == want, "an answer of the screen comes after the pasted text", (len(got), got.find(b"\x1b[1;6R")))
+        g.key("ctrl-alt-c")
+        g.answer(0, 20)
+        # many questions at once. 300000: more than it may send before we have answered some
+        for many in (3000, 300000):
+            window(lambda p: (p.send(b"\x5d" + bad.u32(0) + bad.u32(1 << 22)), p.data(b"\x1b[5n"*many + b"ready"), listen(p)))  # noqa: B023
+            got = typed(4*many, 60)
+            self.say(got == b"\x1b[0n"*many, f"{many} questions to the screen: each gets its answer", len(got))
+            g.key("ctrl-alt-c")
+            g.answer(0, 20)
+        # no memory for the clipboard
+        window(lambda p: (p.data(b"ready"), listen(p)))
+        g.ask('DocRst(sys_clip_doc,TRUE);DocPrint(sys_clip_doc,"x");CDocEntry *ge=sys_clip_doc->head.next;while (ge->type_u8!=DOCT_TEXT) ge=ge->next;'
+              "U8 *gt=ge->tag,*gb=MAlloc(330000001);MemSet(gb,'q',330000000);gb[330000000]=0;ge->tag=gb;", 60)
+        g.key("shift-insert")
+        o = g.answer(0, 30)
+        locked = g.ask('ge->tag=gt;Free(gb);rb=MStrPrint("%d",Bt(&sys_clip_doc->locked_flags,DOClf_LOCKED));LBtr(&sys_clip_doc->locked_flags,DOClf_LOCKED);')
+        self.say("code -1" in o and locked == "0", "no memory for a huge clipboard: the clipboard isn't locked", locked + o)
+        self.clean("after that")
+        b.fault, b.play = "good", None
+        # how the program there ended
+        for end, want in (("exit 7", "ended with the code 7"), ("kill -9 $$", "signal KILL")):
+            g.order(f'"code %d\\n",Ssh("{self.me}");')
+            self.until("$", 20)
+            self.typed(end)
+            o = g.answer(0, 30)
+            self.say(want in o, f"{end}: said at the end", o)
+        b.fault, b.play = "play", lambda p: (p.data(b"ready"), p.end(3221225477))
+        o = self.run(self.them, "x")
+        self.say("code 3221225477" in o, "an exit code of 32 bits", o)
+        b.fault, b.play = "good", None
+        # a list that can't be written, or read
+        nofile = 'CDrv *nd=Let2Drv(\'C\');nd->fat_no_mirror=TRUE;'
+        o = g.do(nofile + f'SshForget("10.0.2.2:{b.port}");nd->fat_no_mirror=FALSE;')
+        self.say("is forgotten" not in o and "can't be" in o, "SshForget on a disk that can't be written", o)
+        o = self.run(self.them, "x")
+        self.say("answer to x" in o, "and the key is still known", o)
+        self.forget()
+        o = g.do(f'SshForget("10.0.2.2:{b.port}");')
+        self.say("wasn't known" in o, "SshForget", o)
+        hosts = "::/etc/ssh/KnownHosts.TXT"
+        o = g.do(f'I64 hz;U8 *hb=FileRead("{hosts}",&hz);Del("{hosts}");DirMk("{hosts}");SshForget("10.0.2.2:{b.port}");'
+                 f'Del("{hosts}",,TRUE);"back %d\\n",FileWrite("{hosts}",hb,hz)!=0;')
+        self.say("can't be read" in o and "known" not in o and "back 1" in o, "SshForget when the list can't be read", o)
+        # the screen when the window gets smaller
+        shots = (("the shell's screen under a program for the whole screen", b"one\r\ntwo\r\nsh> \x1b[?1049h\x1b[10;1Hbelow", b"\x1b[?1049lX", "one\ntwo\nsh> X"),
+                 ("the cursor after such a program, at the bottom", b"1\r\n2\r\n3\r\n4\r\n5\r\n6\r\nsh> \x1b[?1049h\x1b[H", b"\x1b[?1049lX",
+                  "3\n4\n5\n6\nsh> X"),
+                 ("the shell's last line under an older program", b"1\r\n2\r\n3\r\n4\r\n5\r\n6\r\nsh> \x1b[?1047h\x1b[H", b"\x1b[?1047lX",
+                  "X\n4\n5\n6\nsh>"))
+        for name, one, two, want in shots:
+            o = g.ask('CVt *sv=VtNew(20,10,TRUE);U8 *s1="%s",*s2="%s";VtFeed(sv,s1,StrLen(s1));VtSize(sv,20,5,TRUE);'
+                      'VtFeed(sv,s2,StrLen(s2));rb=VtDump(sv);VtDel(sv);' % tuple(
+                          "".join(f"\\x{c:02X}" for c in x) for x in (one, two)))
+            got = "\n".join(line.rstrip() for line in o.splitlines()).rstrip("\n")
+            self.say(got == want, name, repr(got))
+
+    def part_large(self):
+        """Files that are too large to send"""
+        g = self.g
+        # a file that is too large here: it must not even be read
+        o = g.do('U8 *lb=CAlloc(17000000);FileWrite("C:/Home/Large.BIN",lb,17000000);Free(lb);CBlkDev *lc=Let2Drv(\'C\')->bd;'
+                 'disk_cb=lc->RAM_dsk;lc->RAM_dsk=&DiskCount;'
+                 'DskCacheInvalidate(Let2Drv(\'C\'));disk_n=0;Free(FileRead("C:/Home/Large.BIN"));"whole %d\\n",disk_n;'
+                 f'DskCacheInvalidate(Let2Drv(\'C\'));disk_n=0;"put %d\\n",SshPut("{self.me}","C:/Home/Large.BIN","/tmp/calicos-large");"read %d\\n",disk_n;'
+                 'lc->RAM_dsk=disk_cb;Del("C:/Home/Large.BIN");')
+        whole, part = (int((re.search(w + r" (\d+)", o) or [0, -1])[1]) for w in ("whole", "read"))
+        self.say("too large" in o and "put 0" in o and whole > 30000 and 0 <= part < 10000,
+                 f"a file of 17 MB isn't sent, and not read: {part} blocks, not {whole}", o)
+        # a packed one that says it is 900 MB
+        g.do('U8 *lb=CAlloc(100000);FileWrite("C:/Home/Pack.BIN.Z",lb,100000);')
+        o = g.do(f'"put %d\\n",SshPut("{self.me}","C:/Home/Pack.BIN.Z","{self.folder}/packed");')
+        self.say("put 1" in o and (self.folder / "packed").read_bytes() == bytes(100000), "a packed file is sent unpacked", o)
+        g.do('CFile *pf=FOpen("C:/Home/Pack.BIN.Z","w+");U8 *pk=MAlloc(512);FBlkRead(pf,pk,0,1);pk(CArcCompress *)->expanded_size=900000000;'
+             'FBlkWrite(pf,pk,0,1);FClose(pf);')
+        again = f'SshPut("{self.me}","C:/Home/Pack.BIN.Z","{self.folder}/packed")'
+        o = g.do(f'"put %d\\n",{again};')
+        self.say("put 0" in o and "too large" in o, "a small packed file that would be 900 MB", o)
+        o = g.do(f'I64 hu=Fs->data_heap->used_u8s,hi;for (hi=0;hi<10;hi++) {again};"more %d\\n",Fs->data_heap->used_u8s-hu;')
+        n = int((re.search(r"more (-?\d+)", o) or [0, 999999])[1])
+        self.say(n < 20000, f"10 times that leaves {n} bytes behind", o)
+        o = g.do('Del("C:/Home/Pack.BIN.Z");')
+
     # ---- the screen, compared with tmux
 
     def screens_make(self):
@@ -429,6 +794,8 @@ class Tests:
                 "A\n\nX\n  Y\nZ"),
                ("back from the last column", b"x"*80 + b"\bA\r\n" + b"y"*80 + b"\x1b[DB\r\n" + b"z"*80 + b"C", 80, 24,
                 "x"*78 + "Ax\n" + "y"*78 + "By\n" + "z"*80 + "\nC"),
+               ("a cursor that is kept in the last column", b"x"*80 + b"\x1b7\r\x1b8F\r\n" + b"y"*80 + b"\x1b[?1049h\x1b[H\x1b[?1049lG", 80, 24,
+                "x"*80 + "\nF\n" + "y"*80 + "\nG"),
                ("letters that push others on", b"world\r\nzz\x1b[H\x1b[4hhello \x1b[1;80HAB\x1b[4l", 80, 24,
                 "hello world" + " "*68 + "A\nBzz"),
                ("more blanks than the line has", b"abcdef\x1b[1;3H\x1b[9999@X", 80, 24, "abX")]
@@ -672,10 +1039,12 @@ class Tests:
         s = self.until("50")
         self.say("\n10 50 " in "\n" + s, "a smaller window: the size is told again", s[:300])
         self.typed("seq 300")
-        self.until("300 ")
-        g.key("shift-pgup")
+        self.until("299")           # not 300: that is in the line just typed, and lines that still come move the view
         time.sleep(.5)
-        self.say(g.num("sshc_all->vt->view") == 9, "Shift-PageUp looks back")
+        g.key("shift-pgup")
+        time.sleep(1)
+        n = g.num("sshc_all->vt->view")
+        self.say(n == 9, "Shift-PageUp looks back", n)
         g.shot("back")
         self.typed("exit")
         o = g.answer(0, 20)
@@ -728,7 +1097,7 @@ def main():
     p.add_argument("--weak", action="store_true")
     p.add_argument("--claude", action="store_true", help="also take a picture of Claude Code's first screen")
     p.add_argument("--fault", default="", help="only the broken answers with this in their name")
-    p.add_argument("--only", default="run,bad,copy,left,screen,term,end")
+    p.add_argument("--only", default="run,bad,copy,put,left,dead,cable,card,use,large,screen,term,end")
     args = p.parse_args()
     t = Tests(args)
     began = time.time()

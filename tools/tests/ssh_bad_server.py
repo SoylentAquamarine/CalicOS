@@ -262,6 +262,9 @@ class Peer:
             self.kex(r)
         elif r[0] == 94:
             self.got += r[9:]
+        elif r[0] == 80:                                 # are you still there?
+            self.pings = getattr(self, "pings", 0) + 1
+            self.send(b"\x52")
         elif r[0] == 98:
             n = struct.unpack(">I", r[5:9])[0]
             kind, rest = r[9:9+n], r[9+n:]

@@ -75,7 +75,7 @@ U0 GuRun(I64 port)
 
 
 class Guest:
-    def __init__(self, image, folder, inject=False, cpu="host", extra=(), nic="user,model=e1000"):
+    def __init__(self, image, folder, inject=False, cpu="host", extra=(), nic="user,model=e1000,id=net"):
         self.folder, self.raw = folder, folder / "disk.raw"
         shutil.rmtree(folder / "vm", ignore_errors=True)
         sv.tagged(image, self.raw)
