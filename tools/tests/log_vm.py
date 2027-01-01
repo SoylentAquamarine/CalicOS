@@ -1466,6 +1466,7 @@ U0 FaStuck()
   CLogFile *f=&lw_file[lw_part_file[LP_SATA]];
   U8 *s;
   lw_limit=9000;
+  FileWrite(LOG_DIR "/Storage.1.log","2027\n",5);	//With a free number it would only move there
   FileWrite(LOG_DIR "/Storage.2.log","2027\n",5);
   DirMk(LOG_DIR "/Storage.3.log");
   FaFill(60,"fill");
@@ -1939,10 +1940,11 @@ def late(image):
     text = vm.read(name)
     for old, new in ((b"Let the start go first\n", b"Let2BlkDev(':')->flags|=BDF_READ_ONLY;\n"),
                      (b"  LwStartSay;\n  LwCrashOld;\n", b"  la_was=lw_off;\n  Let2BlkDev(':')->flags&=~BDF_READ_ONLY;\n"
-                      b"  LogPut(LP_SSH,LL_WARNING,\"before the disk was there\");\n")):
+                      b"  Spawn(&LaSay,NULL,\"LaSay\");\n")):
         assert text.count(old) == 1, old
         text = text.replace(old, old + new if old.startswith(b"Let") else new + old)
-    vm.write(name, b"Bool la_was=FALSE;\n" + text)
+    vm.write(name, b"Bool la_was=FALSE;\nU0 LaSay(I64)\n{//What the task Log says itself stays in memory\n"
+             b"  LogPut(LP_SSH,LL_WARNING,\"before the disk was there\");\n}\n" + text)
     return result(vm, 200)
 
 
