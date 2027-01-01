@@ -35,6 +35,21 @@ I64 Owned()
   for (i=0;i<R3_SOUNDS;i++) if (r3_sounds[i].task) n++;
   return n;
 }
+U0 Off(I64)
+{//Stops all sounds while a program has a stream
+  while (!FileFind("~/Ring3/Files/Edge/off.TXT")) Sleep(50);
+  SoundOff;
+  FileWrite("~/Ring3/Files/Edge/offok.TXT","x",1);
+}
+U0 Edge()
+{
+  Spawn(&Off,NULL,"Off");
+  R3App("::/Programs/Edge/Run.HC");
+  SoundStop;		//Now there is no card
+  FileWrite("~/Ring3/Files/Edge/nocard.TXT","x",1);
+  R3App("::/Programs/Edge/Run.HC");
+  SoundStart;
+}
 U0 Holds()
 {//Programs that are ended while they play
   CTask *t[6];
@@ -73,6 +88,7 @@ U8 *doc=DocSave(DocPut,&z);
 FileWrite("::/Home/OUT/screen.TXT",doc,z);
 doc=MStrPrint("%d %d %d",busy0,Busy,Owned);
 Put("after",doc);
+Edge;
 Holds;
 Put("END","x");
 ;
@@ -99,7 +115,7 @@ def main():
         sv.run("mcopy", "-o", "-i", c, ROOT / "src/System/StartUp/Once.HC", "::/System/StartUp/Once.HC")
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     assert once.count(HOOK) == 1
-    for name in ("Play", "Hold"):
+    for name in ("Play", "Hold", "Edge"):
         sv.run("mmd", "-i", c, f"::/Programs/{name}")
         put(f"Programs/{name}/Run.HC", (ROOT / f"tools/tests/ring3_sound/{name}.HC").read_bytes())
     put("Home/G.HC", GUEST.encode())
@@ -152,6 +168,10 @@ def main():
     check(kept("closed") == "-13", "nothing after closing")
     check(kept("many") == "50", "one after another, 50 times: " + kept("many"))
     check(get("Home/OUT/after.TXT") == "0 0 0", "the program left one open, and it is gone: " + get("Home/OUT/after.TXT"))
+    check(kept("last", "Edge") == "0", "empty before the program could say it was the last: no gap: " + kept("last", "Edge"))
+    check(kept("again", "Edge") == "1", "but one in the next song is a gap: " + kept("again", "Edge"))
+    check(kept("put", "Edge") == "0" and kept("there", "Edge") == "0", "nothing fits after all sounds were stopped: " + kept("put", "Edge"))
+    check(kept("none", "Edge") == "0", "no stream without a sound card: " + kept("none", "Edge"))
     check(sorted(kept("got", "Hold").split()[:6]) == ["0", "0", "1", "1", "1", "1"], "four programs at a time, not six")
     check("0" not in kept("got", "Hold").split()[6:], "and room again after they were ended")
     holds = get("Home/OUT/holds.TXT").split()

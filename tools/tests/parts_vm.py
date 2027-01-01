@@ -10,7 +10,8 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+from calicos_compress import compress  # noqa: E402
 from tools.tests import slot_vm as sv  # noqa: E402
 
 HOOK = b"    //USB hot-plug"
@@ -33,6 +34,20 @@ FILES = {
     "Home/Music/M.HC": PART % (7, 1),
     "Home/Held/Mine.HC": "I64 Mine() {return 1;}\n;\n",
     "etc/SECRET.HC": "I64 secret=1;\n",
+    "Programs/Leak/Own/Var.HC": "I64 thing=5;\nI64 Who() {return thing;}\n;\n",
+    "Programs/Leak/Own/Small.HC": "I64 Who() {return 8;}\nran++;\n" + "I64 Fill() {I64 i,n=0; for (i=0;i<9;i++) n+=i*i; return n;}\n;\n",
+    "Programs/Leak/Own/Long.HC": "I64 Ghost() {return 1;}\n" + "ran++;\n" * 1500 + ";\n",
+    "Programs/Leak/Own/Bad.HC": "#define ONE 1\nclass CBad {I64 a,b[10]; U8 *c;};\nCBad all[100];\nI64 Good(I64 a,I64 b=ONE) {return a+b;}\n"
+                                + "I64 Who() {CBad x; x.a=1; return nothing_like_it;}\n;\n",
+    "Programs/Leak/Own/Much.HC": "".join(f"I64 Much{i}(I64 a,I64 b) {{return a*{i}+b;}}\n" for i in range(3000)) + "nothing_like_it;\n;\n",
+    "Programs/Leak/Own/TooBig.HC": "//" + "x" * 0x100000 + "\n;\n",
+    "Home/Leak/Mine.HC": PART % (1, 1),
+    "Home/Leak/Mine.HC.Z": PART % (1, 1),
+    "Home/Leak/Big.HC.Z": "//" + "x" * 0x100000 + "\n" + PART % (1, 1),
+    "Home/Leak/Includes.HC": "#include \"Big\"\n;\n",
+    "Home/Leak/" + "L" * 114 + ".HC": PART % (1, 1),
+    "Home/R3_1234_notes.TXT": "mine",
+    "Home/Ring3/Tmp/1234_L.PRJ": "left by a program that is gone",
 }
 GUEST = r'''
 U0 Change(I64)
@@ -40,6 +55,25 @@ U0 Change(I64)
   while (!FileFind("~/Ring3/Files/Parts/change.TXT")) Sleep(50);
   FileWrite("::/Programs/Parts/Own/C.HC","I64 Who() {return 5;}\n;\n",24);
   FileWrite("~/Ring3/Files/Parts/changed.TXT","x",1);
+}
+U0 Marks(CTask *task)
+{//Writes down how much memory is used: everywhere, and by the task of the program
+  U8 *name,*st,*to,*was=NULL;
+  while (TRUE) {
+    if (FileFind("~/Ring3/Files/Leak/mark.TXT") && (name=FileRead("~/Ring3/Files/Leak/mark.TXT"))) {
+      if (*name && (!was || StrCmp(was,name))) {
+	Free(was);
+	was=name;
+	st=MStrPrint("%d %d",sys_code_bp->used_u8s/1024,task->data_heap->used_u8s/1024);
+	to=MStrPrint("::/Home/OUT/%s.TXT",name);
+	FileWrite(to,st,StrLen(st));
+	to=MStrPrint("~/Ring3/Files/Leak/%s-ok.TXT",name);
+	FileWrite(to,"x",1);
+      } else
+	Free(name);
+    }
+    Sleep(50);
+  }
 }
 U0 Say(U8 *name)
 {
@@ -73,8 +107,8 @@ U0 Ends()
   }
   n1=Used;
   R3TmpClean;
-  d=FilesFind("~/R3_*");
-  for (d1=d;d1;d1=d1->next) left++;
+  d=FilesFind("~/Ring3/Tmp/*");
+  for (d1=d;d1;d1=d1->next) if (!(d1->attr&RS_ATTR_DIR)) left++;
   DirTreeDel(d);
   st=MStrPrint("%d %d",(n1-n0)/1024,left);
   FileWrite("::/Home/OUT/ends.TXT",st,StrLen(st));
@@ -103,6 +137,10 @@ Ends;
 WinToTop(Fs);
 Del("~/Ring3/Files/Many/many.TXT");
 R3App("::/Programs/Many/Run.HC");
+DocClear;
+Spawn(&Marks,Fs,"Marks");
+R3App("::/Programs/Leak/Run.HC");
+Screen("screen5");
 Say("END");
 ;
 '''
@@ -126,11 +164,12 @@ def main():
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     assert once.count(HOOK) == 1
     for d in ["Programs/" + n for n in ("Parts", "Parts/Own", "Parts/Deep", "Held", "Held/Own", "Many", "Many/Own", "Loop",
-                                        "Loop/Own")] + ["Home/Parts", "Home/Music", "Home/Held"]:
+                                        "Loop/Own", "Leak", "Leak/Own")] + [
+                                            "Home/Parts", "Home/Music", "Home/Held", "Home/Leak", "Home/Ring3", "Home/Ring3/Tmp"]:
         sv.run("mmd", "-i", c, "::/" + d, ok=False)
     for name, text in FILES.items():
-        put(name, text.encode())
-    for name in ("Parts", "Held", "Many", "Loop"):
+        put(name, compress(text.encode()) if name[-2:] == ".Z" else text.encode())
+    for name in ("Parts", "Held", "Many", "Loop", "Leak"):
         put(f"Programs/{name}/Run.HC", (ROOT / f"tools/tests/parts/{name}.HC").read_bytes())
     put("Home/G.HC", GUEST.encode())
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/G\\";\\n");\n' + HOOK))
@@ -165,7 +204,7 @@ def main():
             for key in keys:
                 say("sendkey " + key)
                 wait(.5)
-        wait(150, lambda: get("Home/OUT/END.TXT"))
+        wait(240, lambda: get("Home/OUT/END.TXT"))
         say(f"screendump {folder}/end.ppm")
         wait(1)
     finally:
@@ -205,7 +244,22 @@ def main():
     ends = get("Home/OUT/ends.TXT").split()
     check(len(ends) == 2 and int(ends[0]) < 2048 and ends[1] == "0",
           f"ended in the middle, 12 times: KB lost in 10, files left: {ends}")
-    for i in range(1, 5):
+    check(get("Home/R3_1234_notes.TXT") == "mine", "a file of the person's that is called R3_1234_notes.TXT is still there")
+    check(sorted(kept("own", "Leak").split()) == ["Bad", "Long", "Much", "Small", "Var"],
+          f"#needs  parts with more blanks; too big isn't listed: {kept('own', 'Leak').split()}")
+    same("a variable isn't found as a function", "Leak", var=1, varfun=0, varwho=1)
+    same("too many statements; nothing of it is left behind", "Leak", long=0, small=1, ghost=0)
+    use = [[int(n) for n in get(f"Home/OUT/m{i}.TXT").split()] or [0, 0] for i in range(4)]
+    print("     50 that don't compile: KB more of the program's task:", use[1][1]-use[0][1])
+    lost = [b-a for a, b in zip(use[1], use[2])]
+    check(use[2][0] > 0 and max(lost) < 200, f"20 that don't fit: KB more in all, and of the program's task: {lost}")
+    lost = use[3][1]-use[2][1]
+    check(0 < int(kept("mistakes", "Leak") or 0) < 100 and kept("nomore", "Leak") == "-12" and 0 < lost < 50000,
+          f"long ones with a mistake are refused after {kept('mistakes', 'Leak')}, {lost} KB")
+    check(kept("mine", "Leak").split() == ["Includes", "Mine"],
+          f"the person's: none twice, too big or too long a name: {[n[:12] for n in kept('mine', 'Leak').split()]}")
+    same("too big when it is unpacked", "Leak", big=0, includes=0, mineok=1, end=1)
+    for i in range(1, 6):
         (folder / f"screen{i}.txt").write_text(get(f"Home/OUT/screen{i}.TXT"))
     raw.unlink()
     print(f"{failed} failed" if failed else "all passed", "- pictures in", folder)
