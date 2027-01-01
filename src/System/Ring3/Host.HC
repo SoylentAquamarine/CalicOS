@@ -441,6 +441,30 @@ I64 R3TreeSize(CDirEntry *de)
   return res;
 }
 
+I64 r3_put_lock=0,r3_put_num;
+CTask *r3_put_task=NULL;	//It counts what its folder has and writes to it. Nobody else may in between
+
+Bool R3PutTake()
+{//FALSE if another task has it. One that was ended in the middle hasn't
+  Bool res=FALSE;
+  PUSHFD
+  CLI
+  while (LBts(&r3_put_lock,0)) PAUSE
+  if (!r3_put_task || r3_put_task==Fs || !TaskValidate(r3_put_task) || r3_put_task->task_num!=r3_put_num) {
+    r3_put_task=Fs;
+    r3_put_num=Fs->task_num;
+    res=TRUE;
+  }
+  LBtr(&r3_put_lock,0);
+  POPFD
+  return res;
+}
+
+U0 R3PutDone()
+{
+  if (r3_put_task==Fs) r3_put_task=NULL;
+}
+
 I64 R3FilesSize(CR3Win *w)
 {//How much it keeps already
   CDirEntry *de;
@@ -640,7 +664,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 {//The files of a program: only those in its own folder
   CR3Win *w=p->win;
   CR3File io;
-  CDirEntry de,*list,*d;
+  CDirEntry de,de2,*list,*d;
   U8 *st,*buf,*mask;
   I64 res=R3_EFAULT,i,size;
   Bool found,said;
@@ -733,7 +757,13 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       break;
     case R3F_WRITE:
       res=0;
-      if (st[StrLen(w->files)] && !(found && de.attr&RS_ATTR_DIR) && R3FilesSize(w)+io.size<=R3F_ALL_MAX) {
+      while (!R3PutTake) Sleep(5);
+      size=0;	//The one it replaces doesn't count
+      if (FileFind(st,&de2,FUF_JUST_FILES)) {
+	size=de2.size;
+	Free(de2.full_name);
+      }
+      if (st[StrLen(w->files)] && !(found && de.attr&RS_ATTR_DIR) && R3FilesSize(w)-size+io.size<=R3F_ALL_MAX) {
 	R3DirsMk(w,st);
 	buf=R3IoBuf(w,io.size+1);
 	R3Arm(p);
@@ -741,6 +771,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 	res=FileWrite(st,buf,io.size)!=0;
 	R3IoFree(w);
       }
+      R3PutDone;
       break;
     case R3F_DEL:
       res=0;
@@ -1323,6 +1354,7 @@ I64 R3HostSafe(CR3Proc *p,I64 *f)
     res=R3HostSys(p,f);
   catch {
     R3IoFree(w);
+    R3PutDone;
     if (Fs->except_ch!='Break') {
       Fs->catch_except=TRUE;
       DrvsRelease();	//Else others would wait for it
