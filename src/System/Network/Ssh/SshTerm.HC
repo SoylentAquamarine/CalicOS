@@ -53,6 +53,7 @@ class CVt
   Bool	wrap,			//The last column is filled: the next letter goes to a new line
 	no_wrap,insert,hidden,app_keys,paste,lf_cr,tall,dirty,all,focus;
   I64	alt;			//1: the second screen, without history
+  I64	first_y;		//The cursor's row when the first screen was left
   U32	*scr[2],*back,*shown;
   I64	back_at,back_n,view;	//view: how many lines we look back
   U8	tabs[VT_COLS_MAX];
@@ -515,6 +516,7 @@ U0 VtSay(CVt *v,U8 *st)
 U0 VtScreen(CVt *v,I64 alt,Bool clear)
 {//The first screen or the second
   I64 y;
+  if (alt && !v->alt) v->first_y=v->pen.y;
   v->alt=alt;
   v->view=0;
   if (clear)
@@ -975,9 +977,9 @@ U0 VtSize(CVt *v,I64 cols,I64 rows,Bool tall)
   CDC *dc,*old_dc;
   cols=ClampI64(cols,2,VT_COLS_MAX);
   rows=ClampI64(rows,2,VT_ROWS_MAX);
-  shift[0]=shift[1]=0;		//Each screen by its own cursor. The first one's is kept while the second shows
+  shift[0]=shift[1]=0;		//Each screen by its own cursor
   shift[v->alt]=MaxI64(0,v->pen.y-(rows-1));
-  if (v->alt) shift[0]=MaxI64(0,v->kept[0].y-(rows-1));
+  if (v->alt) shift[0]=MaxI64(0,v->first_y-(rows-1));
   if (v->scr[0])
     for (y=0;y<shift[0];y++)
       VtKeep(v,y);
@@ -1013,6 +1015,7 @@ U0 VtSize(CVt *v,I64 cols,I64 rows,Bool tall)
   v->view=0;
   for (i=0;i<2;i++)
     v->kept[i].y=MaxI64(0,v->kept[i].y-shift[i]);
+  v->first_y-=shift[0];
   VtGo(v,v->pen.x,v->pen.y-shift[v->alt]);
   if (old_dc) DCDel(old_dc);
 }
