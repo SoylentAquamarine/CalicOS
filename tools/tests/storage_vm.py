@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [move] [loader]
+"""Can files get lost? python3 -B tools/tests/storage_vm.py build/calicos-REV.raw [files] [cut] [ide] [damaged] [third] [names] [usb] [lost] [flush] [move] [loader] [cancel]
 
 files: a FAT32 and a RedSea drive: names that are taken, full drives, folders that grow, copies that
 fail. Afterwards Linux checks the FAT drive: no lost clusters. cut: files are replaced while every write
 is recorded, then the power goes after each write in turn: every file must be the old or the new one.
 ide: a disk on an old IDE controller fails a write, and must be heard. Run damaged separately for one VM.
+cancel: run separately. A try whose kernel is missing never begins. It can be cancelled.
 loader: run separately. NewSys.HC puts a new start-up loader on C, with a power cut at every write.
 move: run separately. Move and typed copies must not lose anything, hidden files and folders included.
 flush: run separately. A stick that doesn't know the flush command works, one that fails at it is noticed.
@@ -27,7 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.tests import power_cut as pc, slot_vm as sv  # noqa: E402
+from tools.tests import power_cut as pc, slot_rec as sr, slot_vm as sv  # noqa: E402
 
 AFTER = b"    //USB hot-plug"
 FAT_AT, FAT_MB, RED_AT, RED_MB = 2048, 40, 2048 + 41*2048, 6
@@ -916,6 +917,17 @@ U0 Main()
   Say("moving to such a name keeps the file",Is(N(x,"Year/Plain.TXT"),650,5) || Is(b,650,5));
   Say("a file whose name is all ASCII",Is(N(x,"Two/Auk.TXT"),700,1));
   Say("deleted by its name",Del(N(x,"Two/Auk.TXT"))==1);
+  Say("37 letters: the file is right",Is(N(x,"Two/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.TXT"),710,6));
+  Say("deleted by its name",Del(N(x,"Two/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.TXT"))==1);
+  Say("a name of 214 letters is deleted by its short one",Del(N(x,"Wide/LLLLLL~1.TXT"))==1);
+  Say("CopyTree takes a folder along whose name begins with a dot",CopyTree(N(x,"Dots"),N(x,"Dots2"))==1 &&
+	Is(N(x,"Dots2/.dot/In.TXT"),920,9));
+  DelTree(N(x,"Dots"));
+  Say("and DelTree deletes it",!FileFind(N(x,"Dots")));
+  DelTree(N(x,"Trap"));
+  Say("a folder with one called /Keep in it is deleted",!FileFind(N(x,"Trap")));
+  Say("the real Keep isn't",Is(N(x,"Keep/In.TXT"),900,3));
+  Say("C:/Home has the test's own file",FileFind("C:/Home/StGo.TXT"));
   Say("a folder goes into the Recycle Bin",!BinThrow(N(x,"Trip")));
   BinRepair(x);
   head=BinRead(x);
@@ -924,6 +936,8 @@ U0 Main()
   BinFree(head);
   Say("a file in the top folder is still there",Is(N(x,"Root.TXT"),800,2));
   Say("a file in another folder too",Is(N(x,"Keep/In.TXT"),900,3));
+  Say("and one in the folder beside the deleted one",Is(N(x,"Side/In.TXT"),910,7));
+  Say("nothing of C:/Home is gone",FileFind("C:/Home/StGo.TXT"));
 }
 try
   Main;
@@ -1041,6 +1055,10 @@ U0 Main()
   a=Put(N(x,"One.TXT"),30000,1);
   b=Put(N(x,"Two.TXT"),30000,2);
   CatPrint(so,"said %d %d\n",a,b);
+  CHashExport *e=HashFind("DiskSync",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  Bool (*sync)(CBlkDev *bd,Bool eject);
+  sync=e->val;
+  CatPrint(so,"eject %d\n",(*sync)(Let2Drv(x)->bd,TRUE));	//What the tray asks before "you can take it out"
 }
 try Main; catch Fs->catch_except=TRUE;
 CatPrint(so,"END\n");
@@ -1049,8 +1067,15 @@ FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
 '''
 
 
+# Answer to the flush: (saving works, how many times it may be asked for two files; None: after every write)
+FLUSH_ANSWERS = {"no": (True, 1), "nosense": (True, 1), "no-desc": (True, 1), "attention": (True, None),
+                 "aborted-once": (True, None), "hang": (True, 1), "error": (False, None), "error-desc": (False, None),
+                 "hardware": (False, None), "busy": (False, None), "busy-desc": (False, None), "aborted": (False, None),
+                 "short": (False, None), "dead": (False, None)}
+
+
 def flush(image, folder, say):
-    for kind in ("no", "error"):
+    for kind, (works, most) in FLUSH_ANSWERS.items():
         for old in folder.iterdir():
             old.unlink()
         extra, log, sock, after = (folder / n for n in ("extra.raw", "stick.log", "s", "after.raw"))
@@ -1066,24 +1091,23 @@ def flush(image, folder, say):
             return sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1")
         cwd = os.getcwd()
         os.chdir(folder)  # A socket's name may have 107 letters at most
+        began = time.time()
         try:
             text, _ = vm(folder, sata(raw) + ["-device", "qemu-xhci,id=u", "-chardev", f"socket,id=r,path={sock.name},server=on,wait=off",
-                                              "-device", "usb-redir,chardev=r,bus=u.0"], 90, answer)
+                                              "-device", "usb-redir,chardev=r,bus=u.0"], 120, answer)
         finally:
             os.chdir(cwd)
             for p in stick:
                 p.terminate()
                 p.wait(20)
         asked = log.read_text().count("SYNCHRONIZE CACHE")
-        say("END\n" in text and "ok   the stick is found" in text, f"flush {kind}: the program came to its end")
-        if kind == "no":
-            say("said 1 1" in text, "flush no: both files are saved")
-            for name, seed in (("One.TXT", 1), ("Two.TXT", 2)):
-                got = sv.run("mtype", "-i", f"{after}@@{FAT_AT*512}", "::/" + name, ok=False)
-                say(got == pat(30000, seed), f"flush no: {name} is right on the stick")
-            say(asked == 1, f"flush no: asked {asked} times")
-        else:
-            say("said 0 0" in text, "flush error: saving says that it failed")
+        ended = "END\n" in text and "ok   the stick is found" in text
+        right = all(sv.run("mtype", "-i", f"{after}@@{FAT_AT*512}", "::/" + name, ok=False) == pat(30000, seed)
+                    for name, seed in (("One.TXT", 1), ("Two.TXT", 2)))
+        good = ended and asked and ("said 1 1" in text and right and (asked <= most if most else asked > 4) and "eject 1" in text
+                               if works else "said 0 0" in text and "eject 0" in text)
+        say(good, f"flush {kind}: saving should {'work' if works else 'fail'}; {' '.join(text.split()[-6:-1])!r}, "
+            f"files right: {right}, asked {asked} times, {time.time() - began:.0f} s")
 
 
 MOVES = COMMON + r'''
@@ -1219,6 +1243,54 @@ def loader(image, folder, say):
         f"{seen['new']} the new one, {len(bad)} neither " + "; ".join(bad[:3]))
 
 
+CANCEL = r'''
+U0 CT(I64)
+{//What is run here sees the system's functions, not those of this file
+  while (!HashFind("UpdInstall",Fs->hash_table,HTT_FUN) || !desktop_drawn) Sleep(500);
+  Sleep(2000);
+  ExeFile("C:/Home/StTry.HC");
+}
+Spawn(&CT,NULL,"CT");
+;
+'''
+CANCEL_TRY = COMMON + r'''
+U8 crec[512];
+I64 cact,cw=UpdRecord(crec,&cact);
+Say("after the start the try still waits",cw!=2 && crec[22]==1);
+Say("an update is refused",!UpdInstall);
+Say("and it says what to do",StrFind("cancel",upd.err)!=NULL);
+Say("cancelled",UpdCancel);
+cw=UpdRecord(crec,&cact);
+Say("the record is settled, A runs, B is empty",cw>=0 && cw<2 && cact==1 && !crec[22] && crec[20]==1 && !crec[44]);
+Say("a second time there is nothing to cancel",!UpdCancel);
+UpdInstall;
+Say("an update gets past the record again",StrFind("server",upd.err)!=NULL);
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
+def cancel(image, folder, say):
+    raw, c = boot_disk(image, folder, CANCEL)
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/StTry.HC", data=CANCEL_TRY.encode())
+    serial, pair = sv.record(raw)
+    for step in ((sr.INIT, sr.A, b"A"*16), (sr.WANT, sr.B, b"B"*16)):
+        new = sr.next_record(pair, serial, *step)
+        at = sr.overwrite(pair, serial)
+        pair = tuple(new if i == at else p for i, p in enumerate(pair))
+        with raw.open("r+b") as f:
+            f.seek((sv.C + (sr.FIRST, sr.SECOND)[at])*512)
+            f.write(new)
+    text, _ = vm(folder, sata(raw), 120,
+                 lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    for line in text.splitlines():
+        if line != "END":
+            say(line.startswith("ok"), line[5:])
+    say("END\n" in text and text.count("ok ") == 7, "the program came to its end")
+    say(sv.state(raw) == ("A", "settled"), f"on the disk: {sv.state(raw)}")
+
+
 def pat(size, seed):
     return bytes(65 + (i//7 + i//512*3 + seed) % 26 for i in range(size))
 
@@ -1233,12 +1305,27 @@ def foreign(image, folder, say):
     def tool(*args, data=None):
         r = subprocess.run([str(a) for a in args], input=data, capture_output=True, env=utf, timeout=30)
         return r.returncode, r.stdout
-    for d in ("Keep", "Two", "Year", "Year2", "Trip", "Trip/Я", "Trip/Яна", "Trip/плёнка"):
+    for d in ("Keep", "Side", "Wide", "Two", "Year", "Year2", "Trip", "Trip/Я", "Trip/Яна", "Trip/плёнка", "Trip/a+b", "Trip/abQ", "Trip/~", "Trip/ Side", "Trap", "Trap/abQcd", "Dots", "Dots/.dot"):
         assert not tool("mmd", "-i", fat, "::/" + d)[0], d
     for name, data in (("Root.TXT", pat(800, 2)), ("Keep/In.TXT", pat(900, 3)), ("Two/Łuk.TXT", pat(701, 4)),
-                       ("Two/Auk.TXT", pat(700, 1)), ("Trip/a.TXT", b"a"), ("Trip/Я/b.TXT", b"b"),
+                       ("Two/Auk.TXT", pat(700, 1)), ("Side/In.TXT", pat(910, 7)), ("Dots/.dot/In.TXT", pat(920, 9)), ("Trip/a.TXT", b"a"), ("Trip/abQ/f.TXT", b"f"), ("Trip/~/g.TXT", b"g"),
+                       ("Two/" + "A"*33 + ".TXT", pat(710, 6)), ("Two/" + "A"*33 + ".TXTĀ", pat(711, 8)), ("Trip/Я/b.TXT", b"b"),
                        ("Trip/Яна/c.TXT", b"c"), ("Trip/плёнка/d.TXT", b"d"), ("Trip/хлеб.TXT", b"e")):
         assert not tool("mcopy", "-i", fat, "-", "::/" + name, data=data)[0], name
+    # 13 short names, so that the long one (17 parts and its short entry) lies in three sectors
+    # (mtools can't make a folder longer by two sectors at once: make it long first)
+    for i in range(40):
+        assert not tool("mcopy", "-i", fat, "-", f"::/Wide/S{i}.TXT", data=b"s")[0]
+    for i in range(13, 40):
+        assert not tool("mdel", "-i", fat, f"::/Wide/S{i}.TXT")[0]
+    assert not tool("mcopy", "-i", fat, "-", "::/Wide/" + "L"*210 + ".TXT", data=b"l")[0]
+    # A damaged or made-up name: "/Keep" for a folder in Trap, and ".." for one in Trip
+    raw_disk = bytearray(extra.read_bytes())
+    for old, new in (("abQcd", "/Keep"), ("abQ\0\uffff", "..\0\uffff\uffff")):
+        old, new = old.encode("utf-16-le"), new.encode("utf-16-le")
+        assert raw_disk.count(old) == 1, old
+        raw_disk = raw_disk.replace(old, new)
+    extra.write_bytes(raw_disk)
     raw, c = boot_disk(image, folder, NAMES)
     text, _ = vm(folder, sata(raw) + sata(extra, "e", 1), 90,
                  lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
@@ -1248,8 +1335,12 @@ def foreign(image, folder, say):
         elif line != "END":
             say(line.startswith("ok"), line[5:])
     say("END\n" in text, "the program came to its end")
-    for name, data in (("Root.TXT", pat(800, 2)), ("Keep/In.TXT", pat(900, 3)), ("Two/Łuk.TXT", pat(701, 4))):
+    for name, data in (("Root.TXT", pat(800, 2)), ("Keep/In.TXT", pat(900, 3)), ("Two/Łuk.TXT", pat(701, 4)),
+                       ("Two/" + "A"*33 + ".TXTĀ", pat(711, 8)), ("Side/In.TXT", pat(910, 7))):
         say(tool("mtype", "-i", fat, "::/" + name)[1] == data, f"Linux still finds {name}")
+    left = extra.read_bytes().count("LLLLL".encode("utf-16-le") + bytes([15]))
+    dead = extra.read_bytes().count(b"\xe5" + "LLLLL".encode("utf-16-le") + bytes([15]))
+    say(left == dead, f"nothing is left of the name of 214 letters: {left} parts, {dead} of them deleted")
     part = folder / "fat.raw"
     with extra.open("rb") as f:
         f.seek(FAT_AT*512)
@@ -1276,7 +1367,7 @@ def main():
         folder.mkdir(parents=True)
         begun = time.time()
         try:
-            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "move": moves, "loader": loader}[name](image, folder, say)
+            {"files": files, "cut": cut, "ide": ide, "damaged": damaged, "third": third, "names": foreign, "usb": usb, "lost": lost, "flush": flush, "move": moves, "loader": loader, "cancel": cancel}[name](image, folder, say)
         except Exception as x:  # noqa: BLE001
             say(False, repr(x))
         lines.append(f"     {name}: {time.time() - begun:.0f} s")
