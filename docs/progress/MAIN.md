@@ -5,14 +5,14 @@
 **In short.** The core comes first. Both computers run build 8 of 0.1.4 since 31 December, 22:45. Everything for build 9 is being finished and merged, one piece at a time.
 
 **Next**
-1. Merge what is in its last tests: disk flushes (repairs the slow USB start, known problem 93), pulled-out USB sticks, the next programs in ring 3, graceful shutdown with the power button
+1. Merge what is in its last tests: disk flushes (repairs the slow USB start, known problem 93), pulled-out USB sticks, graceful shutdown with the power button
 2. Build 9 with all of it: every test in QEMU, then VirtualBox, then the HP and the MacBook
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
 4. Then the rest of ring 3, the root of C, video. Windows and everything else wait
 
-**Side jobs running:** disk flushes, USB removal, ring 3, shutdown. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
+**Side jobs running:** disk flushes, USB removal, shutdown. Paused: SQLite, RISC-V. After these two at a time beside the main work (Steve's note 53)
 
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96), FAT short names (97), the SSH client's
+**Ready in main for build 9:** the log's repairs, the compiler's (95, 96), FAT short names (97), the SSH client's, the last programs in ring 3
 
 **The machines: both run be7c7d9 (0.1.4, build 8).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -26,6 +26,17 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 08:35. In main: the last three programs of Start > Programs run in ring 3.** The music player, Calico Music and OldDisks. Nothing in Programs and Games runs in ring 0 any more.
+- *New for this:* files that the person picks. The system shows its own window, and the program gets a number and never a path. Folders with keys and passwords are excluded, whatever is picked. Saving asks where, and before a file is replaced
+- *Songs:* a song is a program, and anyone can have written it. Each one runs by itself now, without files, network or questions
+- *In the kernel:* a program that gets no memory halfway goes away completely; a message was read after it was freed; a full disk is the result of a call and doesn't end the program
+- *Changed for people:* Calico Music deletes songs only in its own folder, elsewhere Files does it; rating or saving there asks each time; F1 shows a short help, the full page is under Help on This Program; the song's window is at the bottom
+- *Three reviews, 40 findings:* all repaired but four. Failed compiles leave up to 32 MB behind until the program ends; a table stays large after an undo; a new file that fails counts against its folder's limit. One was judged to be no fault
+- *Tests:* 11 on the last image, among them 25 of 25 start-up checks, files, songs, documents, MOD songs, the games and streaming on 4 sound cards. Five more on the image before it (permissions, music player, old disks, sound, memory). The Intel sound card failed once while the disk was swamped and passed twice since
+- *Not tested:* VirtualBox, the HP, the MacBook, "play all" in the JukeBox. To look at on AMD, found by reading and not certain: what happens when a non-maskable interrupt comes during a ring 3 program
+- *New known problem 98:* a full build doesn't notice when the system's side of ring 3 doesn't compile
+- *USB removal:* with an old USB 1 controller one of 20 keys was lost once. Not merged before that is understood
 
 **1 Jan, 08:07. In main: the SSH client's repairs (22 findings of two reviews).** CalicOS can log in to other computers since build 8.
 - *The worst one:* `SshPut` could destroy the file it was to replace when the connection broke at the wrong moment. Now the new file takes the old one's place in one step

@@ -629,7 +629,7 @@ U8 *smProg[SM_PROG_N]={"Terminal","Files","Games","Solitaire","Minesweeper","Mus
   "CalicOS Tools window"};
 U8 *smProgCmd[SM_PROG_N]={"!user","Explorer;","Cd(\"::/Games\");FileMgr;",
   "R3App(\"::/Games/Solitaire/Run.HC\");","R3App(\"::/Games/Minesweeper/Run.HC\");",
-  "#include \"::/Programs/MusicPlayer/Run\";","#include \"::/Programs/CalicoMusic/Run\";","#include \"::/Programs/Budget/Run\";",
+  "R3App(\"::/Programs/MusicPlayer/Run.HC\");","R3App(\"::/Programs/CalicoMusic/Run.HC\");","#include \"::/Programs/Budget/Run\";",
   "R3App(\"::/Programs/TimeClock/Run.HC\");","#include \"::/Programs/Vocabulary/Run\";",
   "R3App(\"::/Programs/Logic/Run.HC\");","R3App(\"::/Programs/Span/Run.HC\");",
   "R3App(\"::/Programs/Strut/Run.HC\");","#include \"::/Programs/GrModels/Run\";","R3App(\"::/Programs/Eyes/Run.HC\");",
@@ -1241,7 +1241,7 @@ U0 CDLaunch()
     case 0: CDTerm; break;
     case 1: CDOpen("Explorer;"); break;
     case 2: CDOpen("Cd(\"::/Games\");FileMgr;"); break;
-    case 3: CDOpen("#include \"::/Programs/CalicoMusic/Run\";"); break;
+    case 3: CDOpen("R3App(\"::/Programs/CalicoMusic/Run.HC\");"); break;
     case 4: cdLine=0; cdRead=TRUE; cdTop=TRUE; break;
     case 5: CDOpen("RpComputer;"); break;
   }

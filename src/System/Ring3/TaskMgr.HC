@@ -56,6 +56,14 @@ Bool TMSystemTask(CTask *t)
   return FALSE;
 }
 
+I64 TMMem(CTask *t)
+{//With the memory of its program in ring 3: that isn't in the task's own heaps
+  CR3Proc *p=t->r3_proc;
+  I64 res=TaskMemAlloced(t);
+  if (p) res+=p->mem;
+  return res;
+}
+
 U0 TMDraw(I64 sel)
 {
   I64 i,sh;
@@ -73,7 +81,7 @@ U0 TMDraw(I64 sel)
       sh=TMShare(t,tm_cpu[i]);
       if (i==sel) "$$BG,LTCYAN$$";
       "%2d  %-22s  %d  %3d.%d%%  %6dK",tm_cpu[i],name,
-	  3*(t->r3_proc!=NULL),sh/10,sh%10,TaskMemAlloced(t)/1024;
+	  3*(t->r3_proc!=NULL),sh/10,sh%10,TMMem(t)/1024;
       if (i==sel) "$$BG$$";
     }
     "\n";

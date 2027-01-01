@@ -196,53 +196,187 @@ U0 PsmLoadSongStr(U8 *st,I64 *psm_octave,F64 *psm_duration)
   }
 }
 
-U0 PsmLoadSong(U8 *filename,I64 *psm_octave,F64 *psm_duration)
+//A song file is a Calico C source, perhaps with pictures in it. Only its notes, words and speed are read
+//here. What it does besides that is for the program that plays it: see JukeBox.HC
+#define PST_END		0
+#define PST_IDENT	1
+#define PST_STR		2
+#define PST_NUM		3
+class PsmLex
+{
+  U8 *st,*end;
+  U8 *str;	//PST_STR: the text, maybe with zeros in it, and two behind it
+  F64 num;
+  U8 id[64];
+};
+
+U8 PsmLexChar(PsmLex *l)
+{//One letter of a text between quotes
+  I64 i,ch=*l->st++;
+  if (ch=='$$' && *l->st=='$$') l->st++;
+  if (ch!='\\' || l->st>=l->end) return ch;
+  ch=*l->st++;
+  switch (ch) {
+    case '0': return 0;
+    case 'n': return '\n';
+    case 't': return '\t';
+    case 'r': return '\r';
+    case 'd': return '$$';
+    case 'x':
+    case 'X':
+      ch=0;
+      for (i=0;i<2 && Bt(char_bmp_hex_numeric,*l->st);i++) {
+	ch=ch<<4+(*l->st&15);
+	if (*l->st++>'9') ch+=9;
+      }
+  }
+  return ch;
+}
+
+I64 PsmLexNext(PsmLex *l)
+{//The next word, text, number or sign
+  U8 *dst;
+  I64 n;
+  Bool again=TRUE;
+  while (again) {
+    again=FALSE;
+    while (l->st<l->end && *l->st<=CH_SPACE && *l->st) l->st++;
+    if (l->st>=l->end || !*l->st) return PST_END;	//Behind a zero there are only pictures
+    if (*l->st=='/' && l->st[1]=='/') {
+      while (*l->st && *l->st!='\n') l->st++;
+      again=TRUE;
+    } else if (*l->st=='/' && l->st[1]=='*') {
+      l->st+=2;
+      while (*l->st && (*l->st!='*' || l->st[1]!='/')) l->st++;
+      if (*l->st) l->st+=2;
+      again=TRUE;
+    } else if (*l->st=='$$') {	//A color, a picture
+      l->st++;
+      while (*l->st && *l->st!='$$') l->st++;
+      if (*l->st) l->st++;
+      again=TRUE;
+    }
+  }
+  if (Bt(char_bmp_alpha,*l->st)) {
+    for (n=0;Bt(char_bmp_alpha_numeric,*l->st);l->st++)
+      if (n<63) l->id[n++]=*l->st;
+    l->id[n]=0;
+    return PST_IDENT;
+  }
+  if ('0'<=*l->st<='9' || *l->st=='.' && '0'<=l->st[1]<='9') {
+    dst=l->st;
+    l->num=Str2F64(l->st,&dst);
+    if (dst<=l->st) dst=l->st+1;
+    l->st=dst;
+    return PST_NUM;
+  }
+  if (*l->st=='\'') {
+    l->st++;
+    while (*l->st && *l->st!='\'') PsmLexChar(l);
+    if (*l->st) l->st++;
+    return '\'';
+  }
+  if (*l->st=='"') {//Texts one after another are one
+    dst=l->str;
+    while (*l->st=='"') {
+      l->st++;
+      while (*l->st && *l->st!='"') *dst++=PsmLexChar(l);
+      if (*l->st) l->st++;
+      while (*l->st && *l->st<=CH_SPACE) l->st++;
+    }
+    *dst++=0;
+    *dst=0;
+    return PST_STR;
+  }
+  return *l->st++;
+}
+
+PsmLex *PsmLexNew(U8 *buf,I64 size)
+{//buf has a zero behind it
+  PsmLex *l=CAlloc(sizeof(PsmLex));
+  l->st=buf;
+  l->end=buf+size;
+  l->str=MAlloc(size+2);
+  return l;
+}
+U0 PsmLexDel(PsmLex *l)
+{
+  Free(l->str);
+  Free(l);
+}
+
+F64 PsmSongTime(U8 *buf,I64 size)
+{//How long it plays once, in seconds
+  PsmLex *l=PsmLexNew(buf,size);
+  F64 res=0,tempo=2.5,d=1.0;
+  I64 t;
+  U8 *st;
+  while (t=PsmLexNext(l))
+    if (t==PST_IDENT)
+      if (!StrCmp(l->id,"Play")) {
+	if (PsmLexNext(l)=='(' && PsmLexNext(l)==PST_STR)
+	  for (st=l->str;*st;) {
+	    t=*st;
+	    st=PsmMusicSetNoteLen(st,&d);
+	    if (*st==t) {
+	      if ('A'<=t<='G' || t=='R') res+=d/tempo;
+	      if (*st) st++;
+	    }
+	  }
+      } else if (!StrCmp(l->id,"music") && PsmLexNext(l)=='.' && PsmLexNext(l)==PST_IDENT &&
+	    !StrCmp(l->id,"tempo") && PsmLexNext(l)=='=' && PsmLexNext(l)==PST_NUM && l->num>0.1)
+	tempo=l->num;
+  PsmLexDel(l);
+  return res;
+}
+
+U0 PsmLoadSong(U8 *buf,I64 size,I64 *psm_octave,F64 *psm_duration)
 {
   U8 *st;
   PsmNote *tmpn;
-  CCmpCtrl *cc=CmpCtrlNew(MStrPrint("#include \"%s\"",filename));
-  if (FileOcc("incomplete",filename,""))
-    psm.incomplete_entry->checked=TRUE;
-  else
-    psm.incomplete_entry->checked=FALSE;
-  while (Lex(cc)) {
-    if (cc->token==TK_IDENT)
-      if (!StrCmp(cc->cur_str,"Play")) {
-	if (Lex(cc)=='(')
-	  if (Lex(cc)==TK_STR) {
-	    tmpn=psm.head.last;
-	    st=LexExtStr(cc);
-	    PsmLoadSongStr(st,psm_octave,psm_duration);
-	    if (cc->token==',') {
-	      if (Lex(cc)==TK_STR) {
-		st=LexExtStr(cc);
-		do {
-		  do tmpn=tmpn->next;
-		  while (tmpn!=&psm.head && tmpn->type==PSMT_METER);
-		  if (tmpn!=&psm.head)
-		    tmpn->word=StrNew(st);
-		  st+=StrLen(st)+1;
-		} while (*st);
-	      }
-	    }
-	  }
-      } else if (!StrCmp(cc->cur_str,"music") &&
-	    Lex(cc)=='.' && Lex(cc)==TK_IDENT) {
-	if (!StrCmp(cc->cur_str,"tempo")) {
-	  if (Lex(cc)=='=' && Lex(cc)==TK_F64) {
-	    music.tempo=cc->cur_f64-0.0005;
+  PsmLex *l=PsmLexNew(buf,size);
+  I64 t;
+  psm.incomplete=StrFind("incomplete",buf)!=NULL;
+  t=PsmLexNext(l);
+  while (t) {
+    if (t==PST_IDENT && !StrCmp(l->id,"Play")) {
+      if ((t=PsmLexNext(l))=='(' && (t=PsmLexNext(l))==PST_STR) {
+	tmpn=psm.head.last;
+	PsmLoadSongStr(l->str,psm_octave,psm_duration);
+	if ((t=PsmLexNext(l))==',' && (t=PsmLexNext(l))==PST_STR) {
+	  st=l->str;
+	  do {
+	    do tmpn=tmpn->next;
+	    while (tmpn!=&psm.head && tmpn->type==PSMT_METER);
+	    if (tmpn!=&psm.head)
+	      tmpn->word=StrNew(st);
+	    st+=StrLen(st)+1;
+	  } while (*st && tmpn!=&psm.head);
+	  t=PsmLexNext(l);
+	}
+      }
+    } else if (t==PST_IDENT && !StrCmp(l->id,"music")) {
+      if ((t=PsmLexNext(l))=='.' && (t=PsmLexNext(l))==PST_IDENT) {
+	st=NULL;
+	if (!StrCmp(l->id,"tempo")) st="tempo";
+	else if (!StrCmp(l->id,"stacatto_factor")) st="stacatto";
+	t=PsmLexNext(l);
+	if (st && t=='=' && (t=PsmLexNext(l))==PST_NUM) {
+	  if (*st=='t') {
+	    music.tempo=l->num-0.0005;
 	    tempo_state.tempo=Round(TEMPO_RANGE*(music.tempo-0.5)/4.4);
-	  }
-	} else if (!StrCmp(cc->cur_str,"stacatto_factor")) {
-	  if (Lex(cc)=='=' && Lex(cc)==TK_F64) {
-	    music.stacatto_factor=cc->cur_f64-0.0005;
+	  } else {
+	    music.stacatto_factor=l->num-0.0005;
 	    tempo_state.stacatto=
 		  Round(TEMPO_RANGE*(music.stacatto_factor-0.12)/0.88);
 	  }
+	  t=PsmLexNext(l);
 	}
       }
+    } else
+      t=PsmLexNext(l);
   }
-  CmpCtrlDel(cc);
+  PsmLexDel(l);
 }
 
 U8 *PsmCvtSong()
@@ -315,35 +449,64 @@ U8 *PsmCvtSong()
   return st;
 }
 
-U8 *PsmSaveSong(U8 *dirname,U8 *full_filename)
+U8 *psm_out=NULL;	//The text of a song that is saved
+I64 psm_out_len,psm_out_max;
+U0 PsmOut(U8 *fmt,...)
 {
-  CDoc *doc=DocNew(full_filename);
-  Bool has_words;
+  U8 *st=StrPrintJoin(NULL,fmt,argc,argv),*buf;
+  I64 n=StrLen(st);
+  if (psm_out_len+n+1>psm_out_max) {
+    psm_out_max=2*(psm_out_len+n)+4096;
+    buf=MAlloc(psm_out_max);
+    MemCpy(buf,psm_out,psm_out_len);
+    Free(psm_out);
+    psm_out=buf;
+  }
+  MemCpy(psm_out+psm_out_len,st,n+1);
+  psm_out_len+=n;
+  Free(st);
+}
+
+U0 PsmOutWords(PsmNote *tmpn,PsmNote *end)
+{//The words of these notes, one for each
+  U8 *st,*ptr;
+  PsmOut("\",\n\t\t\"");
+  while (tmpn!=end) {
+    if (tmpn->type!=PSMT_METER) {
+      if (tmpn->word) {
+	st=MStrPrint("%Q",tmpn->word);
+	for (ptr=st;*ptr;ptr++)
+	  if (*ptr==CH_SHIFT_SPACE) *ptr=CH_SPACE;
+	PsmOut("%s\\0",st);
+	Free(st);
+      } else
+	PsmOut(" \\0");
+    }
+    tmpn=tmpn->next;
+  }
+}
+
+U0 PsmSongText()
+{//The song as a Calico C source, in psm_out
+  Bool has_words=FALSE;
   PsmNote *tmpn,*tmpn1;
   F64 measure_len=4,two_measure_left=2*measure_len;
-  I64 ch;
-  U8 *ptr;
 
   Free(PsmCvtSong); //set tmpn->ascii;
-
+  psm_out_len=0;
   music.tempo=4.4*tempo_state.tempo/TEMPO_RANGE+0.5;
   music.stacatto_factor=0.88*tempo_state.stacatto/TEMPO_RANGE+0.12;
 
-  has_words=FALSE;
-  tmpn=psm.head.next;
-  while (tmpn!=&psm.head) {
+  for (tmpn=psm.head.next;tmpn!=&psm.head;tmpn=tmpn->next)
     if (PsmHasWords(tmpn->word)) has_words=TRUE;
-    tmpn=tmpn->next;
-  }
-  if (psm.incomplete_entry->checked)
-    DocPrint(doc,"//0 incomplete\n");
+  if (psm.incomplete)
+    PsmOut("//0 incomplete\n");
   else if (has_words)
-    DocPrint(doc,"//0 has words\n");
+    PsmOut("//0 has words\n");
   else
-    DocPrint(doc,"//0 no nothing\n");
+    PsmOut("//0 no nothing\n");
 
-  DocPrint(doc,
-	"U0 Song()\n"
+  PsmOut("U0 Song()\n"
 	"{\n"
 	"  Fs->task_end_cb=&SndTaskEndCB;\n"
 	"  MusicSettingsRst;\n"
@@ -357,7 +520,7 @@ U8 *PsmSaveSong(U8 *dirname,U8 *full_filename)
   tmpn1=tmpn;
   has_words=FALSE;
   while (tmpn!=&psm.head) {
-    DocPrint(doc,"%s",tmpn->ascii);
+    PsmOut("%s",tmpn->ascii);
     if (PsmHasWords(tmpn->word)) has_words=TRUE;
     if (tmpn->type==PSMT_METER) {
       measure_len=tmpn->meter_top*4.0/tmpn->meter_bottom;
@@ -366,48 +529,18 @@ U8 *PsmSaveSong(U8 *dirname,U8 *full_filename)
       two_measure_left-=psm_durations[tmpn->duration];
     tmpn=tmpn->next;
     if (two_measure_left<0.001 && tmpn!=&psm.head) {
-      if (has_words) {
-	DocPrint(doc,"\",\n\t\t\"");
-	while (tmpn1!=tmpn) {
-	  if (tmpn1->type!=PSMT_METER) {
-	    if (ptr=tmpn1->word) {
-	      while (ch=*ptr) {
-		if (ch==CH_SPACE)
-		  *ptr=CH_SHIFT_SPACE;
-		ptr++;
-	      }
-	      DocPrint(doc,"%Q\\0",tmpn1->word);
-	    } else
-	      DocPrint(doc,"%c\\0",CH_SHIFT_SPACE);
-	  }
-	  tmpn1=tmpn1->next;
-	}
-      }
-      DocPrint(doc,"\");\n"
+      if (has_words)
+	PsmOutWords(tmpn1,tmpn);
+      PsmOut("\");\n"
 	    "\tPlay(\"");
       two_measure_left=2*measure_len;
       tmpn1=tmpn;
       has_words=FALSE;
     }
   }
-  if (has_words) {
-    DocPrint(doc,"\",\n\t\t\"");
-    while (tmpn1!=tmpn) {
-      if (tmpn1->type!=PSMT_METER) {
-	if (ptr=tmpn1->word) {
-	  while (ch=*ptr) {
-	    if (ch==CH_SPACE)
-	      *ptr=CH_SHIFT_SPACE;
-	    ptr++;
-	  }
-	  DocPrint(doc,"%Q\\0",tmpn1->word);
-	} else
-	  DocPrint(doc,"%c\\0",CH_SHIFT_SPACE);
-      }
-      tmpn1=tmpn1->next;
-    }
-  }
-  DocPrint(doc,"\");\n"
+  if (has_words)
+    PsmOutWords(tmpn1,tmpn);
+  PsmOut("\");\n"
 	"    }\n"
 	"  } catch\n"
 	"    PutExcept;\n"
@@ -415,13 +548,47 @@ U8 *PsmSaveSong(U8 *dirname,U8 *full_filename)
 	"}\n"
 	"\n"
 	"Song;\n");
-  DocRecalc(doc);
-  if (full_filename)
-    Free(full_filename);
-  else
-    StrPrint(doc->filename.name,"%s/Tmp.HC.Z",dirname);
-  DocWrite(doc,TRUE);
-  full_filename=StrNew(doc->filename.name);
-  DocDel(doc);
-  return full_filename;
+}
+
+U8 *PsmSaveSong(U8 *filename)
+{//Ask for a name and save. The name, filename if it wasn't saved
+  U8 *st,*name,*buf;
+  I64 num;
+  Bool okay=FALSE,ask=TRUE;
+  PsmSongText;
+  if (!filename) filename=StrNew("Tmp.HC");
+  if (psm_place>0) {	//The system asks where
+    if (num=PickSave(filename,psm_place)) {
+      okay=PickWrite(num,psm_out,psm_out_len);
+      name=CAlloc(STR_LEN);
+      PickInfo(num,name);
+      PickClose(num);
+    } else
+      ask=FALSE;
+  } else {
+    st=MStrPrint("~/CalicoMusic/%s",filename);
+    name=PopUpFileName(st);
+    Free(st);
+    if (name && *name) {
+      if (st=StrLastOcc(name,"/")) st++;
+      else st=name;
+      buf=ExtDft(st,"HC");
+      Free(name);
+      name=buf;
+      if (StrICmp(name,filename) && FileFind(name) &&
+	    R3Pick("There is a song with this name already.\n\n",NULL,"Replace it\nDon't save\n"))
+	ask=FALSE;
+      else
+	okay=FileWrite(name,psm_out,psm_out_len);
+    } else
+      ask=FALSE;
+  }
+  if (okay) {
+    Free(filename);
+    filename=name;
+    psm.saved=TRUE;
+    if (psm_place<0) psm_place=0;
+  } else if (ask)
+    PopUpOk("The song couldn't be saved.\nA name has letters, numbers and . - _ in it.\n");
+  return filename;
 }

@@ -1,9 +1,6 @@
 //OldDisks.HC - opens an old computer's disk image like a folder, and copies its files to Documents.
-//The image is never changed, and nothing in Documents is ever overwritten.
-
-#define OD_DOCS		"::/Documents"
-#define OD_COPY		1000001
-#define OD_ALL		1000002
+//The image is never changed, and nothing in Documents is ever overwritten. It runs in ring 3: it has the
+//image's number, not its name's place, and the new folder is made by the system after a question.
 
 public Bool OldDiskIs(U8 *name)
 {
@@ -22,31 +19,13 @@ U0 ODBase(U8 *dst,U8 *file)
   else st=file;
   dot=StrLastOcc(st,".");
   while (*st && st!=dot && i<28) {
-    if (*st==CH_SPACE || Bt(char_bmp_filename,*st)) dst[i++]=*st;
+    if (*st==CH_SPACE || *st!='~' && Bt(char_bmp_filename,*st)) dst[i++]=*st;
     else dst[i++]='_';
     st++;
   }
   while (i && (dst[i-1]==CH_SPACE || dst[i-1]=='.')) i--;
   dst[i]=0;
   if (!i || *dst=='.') StrCpy(dst,"Disk");
-}
-
-U8 *ODFree(U8 *folder,U8 *name)
-{//folder/name, or name-2 and so on: one that isn't there yet. Free it.
-  U8 *res=MStrPrint("%s/%s",folder,name);
-  I64 n=1;
-  while (FileFind(res)) {
-    Free(res);
-    res=MStrPrint("%s/%s-%d",folder,name,++n);
-  }
-  return res;
-}
-
-U8 *ODReadable(CAtFile *f,I64 *_size)
-{
-  U8 *res=AtBasicOf(f->data,f->size,_size);
-  if (!res) res=AtTextOf(f->data,f->size,_size);
-  return res;
 }
 
 U0 ODLog(CAtOut *log,U8 *disk,CAtFile *f,U8 *what)
@@ -58,83 +37,102 @@ U0 ODLog(CAtOut *log,U8 *disk,CAtFile *f,U8 *what)
   Free(st);
 }
 
-U8 *ODCopy(CAtDisk *d,U8 *docs,U8 *file,CAtOut *log)
-{//All files of one disk into a new folder of docs. Gives the folder's name; free it.
-  U8 name[32],*dir,*st,*text;
-  I64 size;
+I64 ODCopy(CAtDisk *d,I64 to,U8 *dir,U8 *name,CAtOut *log)
+{//All files of one disk into the new folder to. dir: "", or the folder in it for this disk, with its /. name: the disk's. How many
+  U8 *st,*text;
+  I64 size,res=0;
   CAtFile *f;
-  ODBase(name,file);
-  dir=ODFree(docs,name);
-  DirMk(dir);
   if (*d->why) ODLog(log,name,NULL,d->why);
   for (f=d->files;f;f=f->next) {
-    st=MStrPrint("%s/%s%s",dir,f->path,f->name);
+    st=MStrPrint("%s%s%s",dir,f->path,f->name);
     if (*f->err) ODLog(log,name,f,f->err);
-    if (f->dir) DirMk(st);
-    else {
+    if (f->dir) {
+      text=MStrPrint("%s/",st);
+      PickPut(to,text);
+      Free(text);
+    } else {
       if (!f->size) ODLog(log,name,f,"empty, not copied");
-      else if (!FileWrite(st,f->data,f->size)) ODLog(log,name,f,"could not be written. Is the disk full?");
+      else if (!PickPut(to,st,f->data,f->size)) ODLog(log,name,f,"could not be written. Is the disk full?");
+      else res++;
       if (text=ODReadable(f,&size)) {
 	Free(st);
-	if (StrFirstOcc(f->name,".")) st=MStrPrint("%s/%s%s.TXT",dir,f->path,f->name);
-	else st=MStrPrint("%s/%s%s-text.TXT",dir,f->path,f->name);
-	if (!FileWrite(st,text,size)) ODLog(log,name,f,"no readable copy could be written");
+	if (StrFirstOcc(f->name,".")) st=MStrPrint("%s%s%s.TXT",dir,f->path,f->name);
+	else st=MStrPrint("%s%s%s-text.TXT",dir,f->path,f->name);
+	if (!PickPut(to,st,text,size)) ODLog(log,name,f,"no readable copy could be written");
 	Free(text);
       }
     }
     Free(st);
   }
-  return dir;
+  return res;
 }
 
-U0 ODLogSave(U8 *dir,CAtOut *log)
+U0 ODLogSave(I64 to,CAtOut *log)
 {
-  U8 *st;
-  if (log->n) {
-    st=MStrPrint("%s/Not copied.TXT",dir);
-    FileWrite(st,log->st,log->n);
-    Free(st);
-  }
+  if (log->n) PickPut(to,"Not copied.TXT",log->st,log->n);
   Free(log->st);
 }
 
-public U8 *OldDisksCopy(U8 *folder,U8 *docs,I64 *_disks,I64 *_bad)
-{//Every image in a folder, each to a folder of its own. Gives the folder they are in; free it.
-  CDirEntry *list,*de;
+CAtDisk *ODOpen(I64 num)
+{
+  I64 size;
+  U8 *buf=PickRead(num,&size);
+  return AtOpen(buf,size);
+}
+
+U0 ODCopyAll(I64 folder,I64 to,I64 *_disks,I64 *_bad)
+{//Every image in a folder, each to a folder of its own in the new one
   CAtDisk *d;
   CAtOut log;
-  U8 *st=MStrPrint("%s/*",folder),*where;
+  U8 *names=PickNames(folder),*st,*end,name[32],*dir;
+  I64 num,n;
   MemSet(&log,0,sizeof(CAtOut));
   *_disks=*_bad=0;
-  list=FilesFind(st);
-  Free(st);
-  where=ODFree(docs,"Old disks");
-  DirMk(where);
-  for (de=list;de;de=de->next)
-    if (!(de->attr&RS_ATTR_DIR) && OldDiskIs(de->name)) {
+  for (st=names;*st;st=end) {
+    for (end=st;*end && *end!='\n';end++);
+    if (*end) *end++=0;
+    if (OldDiskIs(st)) {
       *_disks+=1;
-      d=AtOpen(de->full_name);
+      num=PickIn(folder,st);
+      d=ODOpen(num);
+      PickClose(num);
       if (!d->kind || d->bad) *_bad+=1;
-      if (!d->kind) ODLog(&log,de->name,NULL,d->why);
-      else Free(ODCopy(d,where,de->full_name,&log));
+      if (!d->kind) ODLog(&log,st,NULL,d->why);
+      else {
+	ODBase(name,st);
+	dir=MStrPrint("%s/",name);
+	for (n=2;n<1000 && !PickPut(to,dir);n++) {	//There is one with that name already
+	  Free(dir);
+	  dir=MStrPrint("%s-%d/",name,n);
+	}
+	ODCopy(d,to,dir,name,&log);
+	Free(dir);
+      }
       AtDel(d);
     }
-  DirTreeDel(list);
-  ODLogSave(where,&log);
-  return where;
+  }
+  Free(names);
+  ODLogSave(to,&log);
 }
 
 U0 ODShow(U8 *title,U8 *text,I64 size)
 {//Plain: what looks like a command in it is only text
-  CDoc *doc=DocNew,*old_put=Fs->put_doc,*old_show=Fs->display_doc;
-  doc->flags|=DOCF_PLAIN_TEXT;
-  DocLoad(doc,text,size);
+  U8 *buf=MAlloc(0x8001),*dst=buf;
+  I64 i;
   WinTitle(title);
-  Fs->put_doc=Fs->display_doc=doc;
-  ViewOnly;
-  Fs->put_doc=old_put;
-  Fs->display_doc=old_show;
-  DocDel(doc);
+  DocClear;
+  for (i=0;i<size;i++) {
+    if (text[i]=='$$') *dst++='$$';	//Two stand for one
+    *dst++=text[i];
+    if (dst-buf>0x7FF0 || i==size-1) {
+      *dst=0;
+      R3Puts(buf);
+      dst=buf;
+    }
+  }
+  View(TRUE);
+  DocClear;
+  Free(buf);
 }
 
 U0 ODView(CAtFile *f)
@@ -148,83 +146,89 @@ U0 ODView(CAtFile *f)
     PopUpOk("This is a program or data, not text.\nIt can be copied to Documents as it is.");
 }
 
-U0 ODDone(U8 *dir,U8 *msg)
+U0 ODDone(I64 to,U8 *msg)
 {//It is copied: say so, and offer to open the folder
-  U8 *look;
-  if (PopUp2("Open the folder",1,"Close",0,msg)>0) {
-    look=WinNewLook;
-    User("WinBorder(ON);WinTitle(\"Files\");%sDocClear;Explorer(\"%Q\");Exit;\n",look,dir);
-    Free(look);
-  }
+  if (!R3Pick(msg,NULL,"Open the folder\nClose\n")) PickShow(to);
 }
 
-public U0 OldDisk(U8 *file)
-{//The window: what is on this disk
+U8 *ODList(CAtDisk *d)
+{//One line for each thing that can be done, then one for each file. Free it
+  CAtFile *f;
+  CAtOut out;
+  U8 *st;
+  MemSet(&out,0,sizeof(CAtOut));
+  if (d->kind) AtPut(&out,"Copy everything to Documents\n");
+  AtPut(&out,"Copy all disks in this folder to Documents\n\t\n");
+  for (f=d->files;f;f=f->next) {
+    if (f->dir) st=MStrPrint("\t  %s%s/\t  %s\n",f->path,f->name,f->err);
+    else st=MStrPrint("%s%s\t  %d bytes\t  %s\n",f->path,f->name,f->size,f->err);
+    AtPut(&out,st);
+    Free(st);
+  }
+  return out.st;
+}
+
+public U0 OldDisk(I64 file)
+{//The window: what is on this disk. file: its number
   CAtDisk *d;
   CAtFile *f;
   CAtOut log;
-  CDoc *doc;
-  U8 name[32],*dir,*st;
-  I64 i,n,bad,res;
-  Bool old;
-  ODBase(name,file);
+  U8 name[32],full[STR_LEN],*head,*list,*st;
+  I64 n,bad,res,to,all;
+  PickInfo(file,full);
+  ODBase(name,full);
   DocClear;
-  d=AtOpen(file);
+  d=ODOpen(file);
+  if (d->kind) {
+    head=MStrPrint("Atari disk, %d files",d->n);
+    if (*d->why) {
+      st=MStrPrint("%s\n%s",head,d->why);
+      Free(head);
+      head=st;
+    }
+    if (d->bad) {
+      st=MStrPrint("%s, $$RED$$%d not whole$$FG$$",head,d->bad);
+      Free(head);
+      head=st;
+    }
+    st=MStrPrint("%s\n\n",head);
+    Free(head);
+    head=st;
+  } else
+    head=MStrPrint("%s\n\n",d->why);
+  list=ODList(d);
   do {
     WinTitle(name);
-    doc=DocNew;
-    doc->flags|=DOCF_FORM|DOCF_ESC_CANCELS;
-    if (d->kind) {
-      DocPrint(doc,"Atari disk, %d files",d->n);
-      if (*d->why) DocPrint(doc,"\n%s",d->why);
-      if (d->bad) DocPrint(doc,", $$RED$$%d not whole$$FG$$",d->bad);
-      DocPrint(doc,"\n\n$$MU,\"Copy everything to Documents\",LE=%d,RE=%d$$\n",OD_COPY,OD_COPY);
-    } else
-      DocPrint(doc,"%s\n\n",d->why);
-    DocPrint(doc,"$$MU,\"Copy all disks in this folder to Documents\",LE=%d,RE=%d$$\n\n",OD_ALL,OD_ALL);
-    i=0;
-    for (f=d->files;f;f=f->next) {
-      i++;
-      if (f->dir) {
-        DocPrint(doc,"  %s%s/",f->path,f->name);
-        if (*f->err) DocPrint(doc,"  $$RED$$%s$$FG$$",f->err);
-        DocPrint(doc,"\n");
-      } else {
-	DocPrint(doc,"$$MU,\"%s%s\",LE=%d,RE=%d$$  %d bytes",f->path,f->name,i,i,f->size);
-	if (*f->err) DocPrint(doc,"  $$RED$$%s$$FG$$",f->err);
-	DocPrint(doc,"\n");
+    res=R3Pick(head,NULL,list);
+    all=0;
+    if (d->kind) all=1;
+    if (res==all || !res) {
+      if (res==all) n=PickAround(file);
+      else n=file;
+      if (n) {
+	if (res==all) to=PickNew("Old disks");
+	else to=PickNew(name);
+	if (to) {
+	  if (res==all) {
+	    ODCopyAll(n,to,&n,&bad);
+	    st=MStrPrint("\n %d disks looked at. %d could not be read, or not all of it.\n\n",n,bad);
+	  } else {
+	    MemSet(&log,0,sizeof(CAtOut));
+	    n=ODCopy(d,to,"",name,&log);
+	    ODLogSave(to,&log);
+	    st=MStrPrint("\n %d files copied. %d were not whole.\n\n",n,d->bad);
+	  }
+	  ODDone(to,st);
+	  Free(st);
+	}
       }
-    }
-    res=DocMenu(doc);
-    DocDel(doc);
-    if (res==OD_COPY || res==OD_ALL) {
-      old=Silent;			//Each new folder would say so
-      if (!FileFind(OD_DOCS)) DirMk(OD_DOCS);
-      if (res==OD_COPY) {
-	MemSet(&log,0,sizeof(CAtOut));
-	dir=ODCopy(d,OD_DOCS,file,&log);
-	ODLogSave(dir,&log);
-	st=MStrPrint("\n %d files copied. %d were not whole.\n",d->n,d->bad);
-      } else {
-	st=StrNew(file);
-	StrLastRem(st,"/");
-	dir=OldDisksCopy(st,OD_DOCS,&n,&bad);
-	Free(st);
-	st=MStrPrint("\n %d disks looked at. %d could not be read, or not all of it.\n",n,bad);
-      }
-      Silent(old);
-      ODDone(dir,st);
-      Free(st);
-      Free(dir);
-    } else if (1<=res<=i) {
-      n=1;
+    } else if (res>all+1) {
       f=d->files;
-      while (n<res) {
-	f=f->next;
-	n++;
-      }
-      ODView(f);
+      for (n=all+2;f && n<res;n++) f=f->next;
+      if (f && !f->dir) ODView(f);
     }
-  } while (res!=DOCM_CANCEL);
+  } while (res>=0);
+  Free(head);
+  Free(list);
   AtDel(d);
 }

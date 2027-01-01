@@ -33,6 +33,7 @@ I64 R3SoundOpen(I64 frames)
   CR3Stream *s=NULL;
   CSoundStream *t;
   I64 i;
+  if (!sound_dev) return R3_ENODEV;	//Nobody would take the samples out, and the program would wait for ever
   if (!(1024<=frames<=R3_SOUND_MAX) || frames&(frames-1)) return R3_EFAULT;
   R3SoundEnd(Fs);	//Its old one, if it had one
   for (i=0;i<R3_SOUNDS && !s;i++)
@@ -71,6 +72,7 @@ I64 R3Sound(CR3Proc *p,I64 what,I64 a,I64 b)
   switch (what) {
     case R3O_PUT:	//(samples,frames)
       if (!(0<b<=R3_SOUND_MAX)) return R3_EFAULT;
+      if (!here) return R3_EACCES;	//Nobody would hear it. Without a sound card it is never here
       R3Arm(p);
       if (!R3UserOk(p,a,b*4)) return R3_EFAULT;
       return SoundPut(t,a,b);	//Copies each once

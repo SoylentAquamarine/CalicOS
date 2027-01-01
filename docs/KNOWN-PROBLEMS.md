@@ -47,7 +47,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 ### Protection
 
 **11. What is typed at the usual command line, and some programs, can do anything.** High.
-- They run in ring 0, the part of the system without walls. Everything in Start > Programs and Games runs behind walls now, except Calico Music, the music player and OldDisks
+- They run in ring 0, the part of the system without walls. Everything in Start > Programs and Games runs behind walls now
 - **So don't compile or run programs from people you don't trust.** The advice stays until the attack rounds have been clean for a while
 
 **12. A click on a macro in a document runs it with full rights.** High.
@@ -129,6 +129,10 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Repaired* for build 9: the number is always there, and is found in one pass through the folder. On disks that have such names already, the new file is written with a long name as well. There, Windows or Linux could still open the older file under the newer one's name. Test: `storage_vm.py short`
 - *Left:* a file whose name begins or ends with a space is saved, but listed under its short name, because such a name isn't accepted from a disk. Older than this repair, rare (Codex, reading)
 - *Until build 9:* save under another name
+
+**98. A full build doesn't notice when the system's side of ring 3 doesn't compile.** Low, for developers.
+- *Found:* 1 January, by the ring 3 job. With a mistake in `System/Ring3/Host.HC` the build says it went well, and then no ring 3 program starts
+- *Until it is repaired:* every ring 3 test shows it at once, `ring3_vm.py` for example. No version is made without them
 
 **21. A large request for memory takes up to twice as much as it asks for.** Low.
 - *Known since:* 30 December. It is rounded up to the next power of two, as in TempleOS. Programs in ring 3 get it in parts of 16 MB since build 5, so there it matters less

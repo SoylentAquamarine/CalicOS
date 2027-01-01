@@ -6,34 +6,37 @@
 #define PSMR_DELETE_NOTE	-3
 #define PSMR_SET_WORD		-2
 
-F64 PopUpDuration()
-{
+I64 PopUpDuration()
+{//One of PSMR_, a duration, or PSM_DURATIONS_NUM for nothing
+  U8 *st=StrNew("Set Word\nToggle Sharp\nToggle Flat\nToggle Tie\nMake Rest\nInsert Note\nDelete Note\n"),*st2;
   I64 i;
-  CDoc *doc=DocNew;
-  DocPrint(doc,"$$GREEN$$$$MU,\"Set Word\",LE=PSMR_SET_WORD$$\n"
-	"$$MU,\"Toggle Sharp\",LE=PSMR_SHARP$$\n"
-	"$$MU,\"Toggle Flat\",LE=PSMR_FLAT$$\n"
-	"$$MU,\"Toggle Tie\",LE=PSMR_TIE$$\n"
-	"$$MU,\"Make Rest\",LE=PSMR_REST$$\n"
-	"$$MU,\"Insert Note\",LE=PSMR_INS_NOTE$$\n"
-	"$$MU,\"Delete Note\",LE=PSMR_DELETE_NOTE$$\n\n");
-  for (i=0;i<PSM_DURATIONS_NUM;i++)
-    DocPrint(doc,"$$MU,\"%7.5f\",LE=%d$$\n",psm_durations[i],i);
-  DocPrint(doc,"\n$$MU,\"CANCEL\",LE=DOCM_CANCEL$$\n");
-  i=PopUpMenu(doc);
-  DocDel(doc);
-  return i;
+  for (i=0;i<PSM_DURATIONS_NUM;i++) {
+    st2=MStrPrint("%s%7.5f\n",st,psm_durations[i]);
+    Free(st);
+    st=st2;
+  }
+  i=R3Pick("Change this note\n\n",NULL,st);
+  Free(st);
+  if (i<0) return PSM_DURATIONS_NUM;
+  switch (i) {
+    case 0: return PSMR_SET_WORD;
+    case 1: return PSMR_SHARP;
+    case 2: return PSMR_FLAT;
+    case 3: return PSMR_TIE;
+    case 4: return PSMR_REST;
+    case 5: return PSMR_INS_NOTE;
+    case 6: return PSMR_DELETE_NOTE;
+  }
+  return i-7;
 }
 
 U0 PsmRightClick(I64 x,I64 y)
 {
   U8 *st,*st2;
   PsmNote *tmpn,*tmpn1;
-  I64 i,old_doc_flags;
-  if (DocPut) old_doc_flags=DocPut->flags;
+  I64 i;
   psm.cur_note=tmpn=PsmFindNote(x,y);
   if (tmpn!=&psm.head) {
-    Fs->win_inhibit=WIG_USER_TASK_DFT;
     i=PopUpDuration;
     if (0<=i<PSM_DURATIONS_NUM) {
       if (tmpn->type==PSMT_NOTE)
@@ -70,22 +73,18 @@ U0 PsmRightClick(I64 x,I64 y)
 	  break;
 	case PSMR_SET_WORD:
 	  if (tmpn->type==PSMT_NOTE) {
-	    if (DocPut) DocPut->flags&=~DOCF_FORM;
 	    if (PsmHasWords(tmpn->word))
-	      st2=MStrPrint("\nWord(\"%Q\"):",tmpn->word);
+	      st2=MStrPrint("Word, instead of \"%Q\":\n",tmpn->word);
 	    else
-	      st2=MStrPrint("\nWord(\"\"):");
-	    DocBottom;
-	    st=GetStr(st2);
+	      st2=StrNew("Word:\n");
+	    st=R3AskNum(st2);	//One line
 	    Free(st2);
 	    Free(tmpn->word);
-	    if (*st) {
+	    if (*st)
 	      tmpn->word=MStrPrint("%q",st);
-	      Free(st);
-	    } else
+	    else
 	      tmpn->word=StrNew(" ");
-	    if (DocPut) DocPut->flags=DocPut->flags&
-		    ~DOCF_FORM|old_doc_flags&DOCF_FORM;
+	    Free(st);
 	  }
 	  break;
 	case PSMR_INS_NOTE:
@@ -100,8 +99,6 @@ U0 PsmRightClick(I64 x,I64 y)
       }
     }
     PsmSetWidth(psm.cur_note);
-    Fs->win_inhibit=WIG_TASK_DFT-WIF_SELF_FOCUS
-	  -WIF_SELF_BORDER-WIF_FOCUS_TASK_MENU-WIF_SELF_CTRLS;
   }
 }
 
@@ -298,86 +295,111 @@ PsmKey psm_kbd[PSM_KEYS_NUM]={
   {11*PSM_W_W,PSM_W_W,PSM_W_H,'\n'},
 };
 
-U0 PsmDownKey(I64 x,I64 y)
-{
+
+U0 PsmHelp()
+{//Help.DD is a document, and a program can't open one: Help on This Program in the menu does that
+  PopUpOk("The keyboard is an organ: press its letter keys, or click on the picture.\n"
+	"The red button records, the green one plays. Esc saves and ends, Shift-Esc only ends.\n"
+	"1 to 7 choose the octave, Enter changes the marked note, . begins a new song.\n\n"
+	"The whole page: Help on This Program, in the menu at the top of the window.\n");
+}
+
+U8 PsmKeyAt(I64 x,I64 y)
+{//The letter for this place on the keyboard's picture, or 0
   I64 i;
   PsmKey *o;
-  y-=FONT_HEIGHT*13;
+  y-=PSM_KBD_Y;
   if (0<=y<PSM_W_H) {
     x-=16;
     for (i=0;i<PSM_KEYS_NUM;i++) {
       o=&psm_kbd[i];
-      if (o->x<=x<o->x+o->w && y<o->h) {
-	Msg(MSG_KEY_DOWN,o->ascii,0);
-	return;
-      }
+      if (o->x<=x<o->x+o->w && y<o->h) return o->ascii;
     }
   }
+  return 0;
 }
 
-U0 PsmUpKey(I64 x,I64 y)
-{
-  I64 i;
-  PsmKey *o;
-  y-=FONT_HEIGHT*13;
-  if (0<=y<PSM_W_H) {
-    x-=16;
-    for (i=0;i<PSM_KEYS_NUM;i++) {
-      o=&psm_kbd[i];
-      if (o->x<=x<o->x+o->w && y<o->h) {
-	Msg(MSG_KEY_UP,o->ascii,0);
-	return;
-      }
-    }
+Bool PsmOnSliders(I64 x,I64 y)
+{//A click for the library: it moves the sliders
+  return psm_sliders->left<=x<=psm_sliders->right && psm_sliders->top<=y<=psm_sliders->bottom;
+}
+
+U0 PsmReset(I64 *_octave,F64 *_duration)
+{//No notes
+  *_duration=1.0;
+  *_octave=4;
+  PsmSongDel(&psm.head);
+  psm.cur_note=&psm.head;
+  psm.scrn_x=0;
+}
+
+U8 *PsmOpen(U8 *filename,I64 *_octave,F64 *_duration)
+{//Choose one in the JukeBox. Its name; filename if none was chosen
+  U8 *name=JukeBox(TRUE),*buf;
+  I64 size;
+  if (name) {
+    if (buf=PlaceRead(name,&size)) {
+      PsmReset(_octave,_duration);
+      PsmLoadSong(buf,size,_octave,_duration);
+      Free(buf);
+      psm.record=FALSE;
+      psm.cur_note=psm.head.next;
+      Free(filename);
+      filename=StrNew(name);
+      if (size=StrLen(name))
+	if (size>2 && !StrICmp(name+size-2,".Z")) filename[size-2]=0;
+    } else
+      PopUpOk("The song couldn't be read.\n");
+    Free(name);
   }
+  return filename;
 }
 
-U0 PsmPushMode(I64 psm_octave)
+U0 PsmPickPlace()
 {
-  Fs->win_inhibit=WIG_TASK_DFT-WIF_SELF_FOCUS
-	-WIF_SELF_BORDER-WIF_FOCUS_TASK_MENU-WIF_SELF_CTRLS;
-  PsmMenu(psm_octave);
-}
-
-U0 PsmPopMode()
-{
-  Fs->win_inhibit=WIG_USER_TASK_DFT;
-  DCFill;
+  I64 num;
+  switch (R3Pick("Where are the songs?\n\n",NULL,
+	"Your own, in ~/Ring3/Files/CalicoMusic\nThe examples that come with it\nAnother folder\n")) {
+    case 0: num=0; break;
+    case 1: num=PSM_EXAMPLES; break;
+    case 2:
+      if (!(num=PickFolder)) return;
+      break;
+    default:
+      return;
+  }
+  PlaceSet(num);
 }
 
 #define PSMF_CD		1
 #define PSMF_INCOMPLETE	2
 
-U0 CalicoMusic(U8 *dirname="~/CalicoMusic")
+U0 CalicoMusic()
 {
-  Bool was_playing,is_null=TRUE,was_null=TRUE;
-  I64 arg1,arg2,msg_code=0,col,ona=0,last_ona=0,
-	psm_octave=4,timeout_val,timeout_val2,old_doc_flags;
-  U8 *filename=NULL,*st,*st2;
+  Bool is_null=TRUE,was_null=TRUE,was_playing,more=TRUE;
+  I64 arg1,arg2,msg_code=0,ona=0,last_ona=0,
+	psm_octave=4,timeout_val,timeout_val2,num;
+  U8 *filename=NULL,*st,mouse_key=0;
   PsmNote *tmpn;
   F64 psm_duration=1.0,d,evt_time=tS,note_down_time=tS;
   CCtrl *c=TempoNew;
-
-  if (DocPut) old_doc_flags=DocPut->flags;
   SettingsPush; //See $LK,"SettingsPush",A="MN:SettingsPush"$
 
+  psm_sliders=c;
   MusicSettingsRst;
   tempo_state.tempo=Round(TEMPO_RANGE*(music.tempo-0.5)/4.4);
   tempo_state.stacatto=Round(TEMPO_RANGE*(music.stacatto_factor-0.12)/0.88);
 
-  if (DocPut) DocPut->flags|=DOCF_FORM;
-
   MemSet(&psm,0,sizeof(PsmCtrl));
-  psm.scrn_x=0;
   psm.head.next=psm.head.last=&psm.head;
   psm.clip.next=psm.clip.last=&psm.clip;
   psm.cur_note=&psm.head;
-  psm.dc2=DCAlias;
+  psm.dc2=gr.dc;
 
   MenuPush(
 	"File {"
 	"  New(,'.');"
-	"  ChgDir(MSG_CMD,PSMF_CD);"
+	"  ChgDir(MSG_CMD,1);"
 	"  Open(,CH_CTRLO);"
 	"  SaveAs(,CH_CTRLA);"
 	"  Abort(,CH_SHIFT_ESC);"
@@ -399,7 +421,7 @@ U0 CalicoMusic(U8 *dirname="~/CalicoMusic")
 	"Song {"
 	"  Play(,'x');"
 	"  Record(,'z');"
-	"  MarkIncomplete(MSG_CMD,PSMF_INCOMPLETE);"
+	"  MarkIncomplete(MSG_CMD,2);"
 	"}"
 	"Snd {"
 	"  Octave1(,'1');"
@@ -414,79 +436,67 @@ U0 CalicoMusic(U8 *dirname="~/CalicoMusic")
 	"  Help(,,SC_F1);"
 	"}"
 	);
-  psm.incomplete_entry=MenuEntryFind(Fs->cur_menu,"Song/MarkIncomplete");
-  psm.record_entry=MenuEntryFind(Fs->cur_menu,"Song/Record");
 
+  WinTitle("Calico Music");
   AutoComplete;
   WinBorder(ON);	//The standard frame, with the program's menus
   WinMax;
-
-  dirname=StrNew(dirname);
-  PsmPushMode(psm_octave);
-  col=0;
+  R3Sys(R3S_WIN,R3W_CLICKS,TRUE);
+  PsmMenu(psm_octave);
   Fs->draw_it=&DrawIt;
+  if (num=PickGiven) {	//JukeBox() in Load.HC: a folder with songs
+    PlaceSet(num);
+    filename=PsmOpen(filename,&psm_octave,&psm_duration);
+    PsmMenu(psm_octave);
+  }
 
   try {
-    while (TRUE) {
+    while (more) {
       was_playing=FALSE;
 mo_start:
-      if (ms.pos_text.y-Fs->win_top<18)
-	msg_code=GetMsg(&arg1,&arg2,1<<MSG_KEY_DOWN|1<<MSG_KEY_UP|
-	      1<<MSG_MS_L_DOWN|1<<MSG_MS_L_UP|1<<MSG_MS_R_UP|
-	      1<<MSG_MS_MOVE|1<<MSG_CMD);
-      else
-	msg_code=GetMsg(&arg1,&arg2,1<<MSG_KEY_DOWN|1<<MSG_KEY_UP|
-	      1<<MSG_MS_MOVE|1<<MSG_CMD);
+      msg_code=GetMsg(&arg1,&arg2,1<<MSG_KEY_DOWN|1<<MSG_KEY_UP|
+	    1<<MSG_MS_L_DOWN|1<<MSG_MS_L_UP|1<<MSG_MS_R_UP|1<<MSG_CMD);
 mo_got_msg:
-      if (msg_code==MSG_KEY_DOWN && arg1==CH_SPACE && !arg2) {
-//The Window Mgr sets the Doc cur_entry to a bttn
-	//and generates a <SPACE> when the Doc Bttns are clicked.
-	//This is so that kbd and mouse are the same for Doc's.
-	//We must now pass the <SPACE> onto the Doc hndlr.
-	PutKey(arg1,arg2);
-	goto mo_start;
-      }
-      if (msg_code!=MSG_MS_MOVE) {
-	DocBottom;
-	if (was_playing || DocPut->cur_entry->y>=Fs->win_height-2) {
-	  PsmMenu(psm_octave);
-	  col=0;
+      if (was_playing || psm.row>=Fs->win_height-2)
+	PsmMenu(psm_octave);
+      if (msg_code==MSG_MS_L_DOWN) {//The buttons and the keyboard's picture are keys too
+	num=PsmBttn(arg1,arg2);
+	if (num>=0 || (mouse_key=PsmKeyAt(arg1,arg2))) {
+	  msg_code=MSG_KEY_DOWN;
+	  arg1=arg2=0;
+	  switch (num) {
+	    case 0:  arg2=SCF_CTRL|SC_CURSOR_LEFT;	break;
+	    case 1:  arg1='x';	break;
+	    case 2:  arg1='z';	break;
+	    case 3:  arg2=SCF_CTRL|SC_CURSOR_RIGHT;	break;
+	    default: arg1=mouse_key;
+	  }
 	}
+      } else if (msg_code==MSG_MS_L_UP && mouse_key) {
+	msg_code=MSG_KEY_UP;
+	arg1=mouse_key;
+	arg2=mouse_key=0;
       }
 
       ona=Note2Ona(3,psm_octave+1); //C
       is_null=TRUE;
       switch (msg_code) {
 	case MSG_CMD:
-	  PsmPopMode;
 	  switch (arg1) {
 	    case PSMF_CD:
-	      st2=dirname;
-	      dirname=PopUpPickDir;
-	      if (dirname && !*dirname) {	//Cancelled
-		Free(dirname);
-		dirname=NULL;
-	      }
-	      if (dirname) {
-		Free(st2);
-		Free(filename);
-		filename=NULL;
-	      } else
-		dirname=st2;
+	      PsmPickPlace;
 	      break;
 	    case PSMF_INCOMPLETE:
-	      psm.incomplete_entry->checked=!psm.incomplete_entry->checked;
+	      psm.incomplete=!psm.incomplete;
 	      break;
 	  }
-	  PsmPushMode(psm_octave);
-	  col=0;
+	  PsmMenu(psm_octave);
 	  break;
 	case MSG_KEY_DOWN:
 	  evt_time=tS;
 	  if ('0'<=arg1<='9') {
 	    psm_octave=arg1-'0';
 	    PsmMenu(psm_octave);
-	    col=0;
 	  } else {
 	    switch (arg1) {
 	      start:
@@ -565,41 +575,18 @@ mo_got_msg:
 		      PsmCopyToClip;
 		    break;
 		  case SC_F1:
-		    PsmPopMode;
-		    PopUpEd("::/Programs/CalicoMusic/Help.DD.Z",Fs);
-		    PsmPushMode(psm_octave);
-		    col=0;
+		    PsmHelp;
+		    PsmMenu(psm_octave);
 		    break;
 		}
 		break;
 	      case CH_CTRLO:
-		PsmPopMode;
-		RegOneTimePopUp(ARf_MUSIC_JUKEBOX,
-		      "Sel a song and preview it.\n"
-		      "$$GREEN$$<SHIFT-ESC>$$FG$$ to load it into Calico Music.\n\n"
-		      ST_WARN_ST " Graphics and other embelishments\n"
-		      "will be lost because Calico Music can't\n"
-		      "parse HolyC programs completely.\n");
-		Free(filename);
-		filename=NULL;
-		JukeBox(dirname,&filename);
-		if (filename) {
-		  psm.scrn_x=0;
-		  psm_duration=1.0;
-		  psm_octave=4;
-		  PsmSongDel(&psm.head);
-		  psm.cur_note=&psm.head;
-		  PsmLoadSong(filename,&psm_octave,&psm_duration);
-		  psm.record_entry->checked=FALSE;
-		  psm.cur_note=psm.head.next;
-		}
-		PsmPushMode(psm_octave);
-		col=0;
+		filename=PsmOpen(filename,&psm_octave,&psm_duration);
+		PsmMenu(psm_octave);
 		break;
 	      case CH_CTRLA:
-		PsmPopMode;
-		filename=PsmSaveSong(dirname,filename);
-		PsmPushMode(psm_octave);
+		filename=PsmSaveSong(filename);
+		PsmMenu(psm_octave);
 		break;
 	      case CH_CTRLC:
 		PsmCopyToClip;
@@ -611,15 +598,10 @@ mo_got_msg:
 		PsmCutToClip;
 		break;
 	      case '.':
-		PsmMenu(psm_octave);
-		col=0;
 		Free(filename);
 		filename=NULL;
-		psm_duration=1.0;
-		psm_octave=4;
-		PsmSongDel(&psm.head);
-		psm.cur_note=&psm.head;
-		psm.scrn_x=0;
+		PsmReset(&psm_octave,&psm_duration);
+		PsmMenu(psm_octave);
 		break;
 	      case '\n':
 		if (psm.cur_note!=&psm.head)
@@ -628,33 +610,26 @@ mo_got_msg:
 	      case 'x':
 		if (was_playing)
 		  break;
-		col=0;
 		psm.playing=TRUE;
 		PsmMenu(psm_octave);
 		tmpn=psm.cur_note;
 		while (tmpn!=&psm.head) {
 		  if (tmpn->type!=PSMT_METER) {
 		    timeout_val=cnts.jiffies;
-		    if (ms.pos_text.y-Fs->win_top<18)
-		      msg_code=ScanMsg(&arg1,&arg2,1<<MSG_KEY_DOWN|
-			    1<<MSG_MS_L_DOWN|1<<MSG_MS_R_UP|1<<MSG_CMD);
-		    else
-		      msg_code=ScanMsg(&arg1,&arg2,1<<MSG_KEY_DOWN|
-			    1<<MSG_MS_L_DOWN|1<<MSG_CMD);
+		    msg_code=ScanMsg(&arg1,&arg2,1<<MSG_KEY_DOWN|
+			  1<<MSG_MS_L_DOWN|1<<MSG_MS_R_UP|1<<MSG_CMD);
+		    if (msg_code==MSG_MS_L_DOWN && PsmOnSliders(arg1,arg2))
+		      msg_code=0;	//The speed can be changed while it plays
 		    if (msg_code) {
 		      Snd;
 		      psm.playing=FALSE;
 		      was_playing=TRUE;
-		      if (ms.pos_text.y-Fs->win_top>=18 &&
-			    msg_code==MSG_MS_L_DOWN)
-			goto mo_start;
-		      else
-			goto mo_got_msg;
+		      goto mo_got_msg;
 		    }
 		    psm.cur_note=tmpn;
 		    psm.scrn_x+=tmpn->x-0.33*GR_WIDTH;
 		    if (PsmHasWords(tmpn->word))
-		      "%s",tmpn->word;
+		      PsmPrint(tmpn->word);
 		    Snd(tmpn->ona);
 
 		    music.tempo=4.4*tempo_state.tempo/TEMPO_RANGE+0.5;
@@ -679,7 +654,6 @@ mo_got_msg:
 		psm.scrn_x+=psm.cur_note->x-GR_WIDTH/2;
 		psm.playing=FALSE;
 		PsmMenu(psm_octave);
-		col=0;
 		Snd;
 		break;
 	      case CH_BACKSPACE:
@@ -688,51 +662,38 @@ mo_got_msg:
 		  QueRem(tmpn);
 		  PsmNoteDel(tmpn);
 		}
-		if (col) {
-		  '' CH_BACKSPACE;
-		  col--;
+		if (psm.col) {
+		  "%c",CH_BACKSPACE;
+		  psm.col--;
 		}
 		break;
 	      case 'z':
-		if (psm.record_entry->checked)
-		  psm.record_entry->checked=FALSE;
+		if (psm.record)
+		  psm.record=FALSE;
 		else {
-		  psm.record_entry->checked=TRUE;
+		  psm.record=TRUE;
 		  psm_duration=1.0;
 		  psm_octave=4;
 		  psm.scrn_x=0;
 		}
 		PsmMenu(psm_octave);
-		col=0;
 		break;
 	      case CH_ESC:
-		PsmPopMode;
-		filename=PsmSaveSong(dirname,filename);
-		PsmPushMode(psm_octave);
+		if (psm.head.next!=&psm.head) filename=PsmSaveSong(filename);
 	      case CH_SHIFT_ESC:
-		goto mo_done;
+		more=FALSE;
+		break;
 	    }
 	  }
 	  break;
 	case MSG_KEY_UP:
 	  evt_time=tS;
 	  break;
-	case MSG_MS_MOVE:
-	  if (arg2>18*FONT_HEIGHT)
-	    Fs->win_inhibit=WIG_USER_TASK_DFT;
-	  else
-	    Fs->win_inhibit=WIG_TASK_DFT-WIF_SELF_FOCUS-WIF_SELF_BORDER
-		  -WIF_FOCUS_TASK_MENU-WIF_SELF_CTRLS;
-	  break;
 	case MSG_MS_L_DOWN:
-	  PsmDownKey(arg1,arg2);
-	  PsmLeftClick(arg1,arg2);
+	  if (!PsmOnSliders(arg1,arg2)) PsmLeftClick(arg1,arg2);
 	  break;
-	case MSG_MS_L_UP:
-	  PsmUpKey(arg1,arg2);
-	  break;
-	default:
-	  PsmRightClick(arg1,arg2);
+	case MSG_MS_R_UP:
+	  if (arg2<PSM_KBD_Y+5*FONT_HEIGHT) PsmRightClick(arg1,arg2);
       }
       if (is_null)
 	ona=0;
@@ -745,7 +706,7 @@ mo_got_msg:
 	} else
 	  st=LstSub(Ona2Note(ona),psm_note_lst);
 	Snd(ona);
-	if (psm.record_entry->checked) {
+	if (psm.record && more) {
 	  if (!was_null) {
 	    music.tempo=4.4*tempo_state.tempo/TEMPO_RANGE+0.5;
 	    music.stacatto_factor=0.88*tempo_state.stacatto/TEMPO_RANGE+0.12;
@@ -765,27 +726,17 @@ mo_got_msg:
 	}
 	last_ona=ona;
 	was_null=is_null;
-	"%s",st;
-	col+=StrLen(st);
-	if (col>=Fs->win_width-1) {
-	  '\n';
-	  col=0;
-	}
+	PsmPrint(st);
       }
     }
-mo_done:
-    GetMsg(,,1<<MSG_KEY_UP);
   } catch
     PutExcept;
-  PsmPopMode;
+  SongStop;
   PsmSongDel(&psm.head);
   PsmSongDel(&psm.clip);
   TempoDel(c);
   DCFill;
-  DCDel(psm.dc2);
   DocClear;
   SettingsPop;
-  if (DocPut) DocPut->flags=DocPut->flags&~DOCF_FORM|old_doc_flags&DOCF_FORM;
-  Free(dirname);
   MenuPop;
 }

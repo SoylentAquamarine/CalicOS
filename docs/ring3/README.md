@@ -103,7 +103,7 @@ both to one file, in about 0.15 s.
 | `Host.HC` | the system's side of a program with a window |
 
 **The system never calls into a program.** It draws in its own memory. `Refresh` runs its `draw_it` there and hands
-over the finished picture; the window manager shows a copy. A program that waits for a key does the same 30 times
+over the finished picture; the window manager shows a copy. `Refresh(5)` does that five times. A program that waits for a key does the same 30 times
 a second, because in ring 0 the window manager redraws it whatever it does.
 
 **All 37 games run here** when started from the Start menu, the menu of games or the file window (`ProgStart` in
@@ -133,10 +133,17 @@ system's settings nor another program's.
 
 **Its own files:** `FileRead`, `FileWrite`, `FileFind`, `Del` and `FileNames` (the names in a folder) work in one folder for each
 program, `~/Ring3/Files/NAME/`. What comes before its own name in a path is left out, so `~/Span/Game.DATA` in an old source is a
-file in Span's folder. At most 16 MB a file and 256 MB in all. A program in a folder under `C:/Games` or `C:/Programs` can also read
+file in Span's folder. At most 16 MB a file and 256 MB in all (the file
+a write replaces doesn't count). A program in a folder under `C:/Games` or `C:/Programs` can also read
 what lies beside its source, but not change it. `Span` and `TimeClock` take over their old files the first time.
 Budget asks for permission to read `~/Budget` until its first save. It alternates between A and B under
 `~/Ring3/Files/Budget`, writing Current after the accounts, strings and binary ledger.
+
+**A full disk, or one that gives errors,** is the result of the call (`FileWrite` gives FALSE, `R3_EIO` underneath) and doesn't end
+the program. What a program remembers stays marked as not written and is written by the next `PickKeepSave` or at its end. If that
+fails too, its window says so. However a program ends, its memory goes back. The folders `~/Ring3/Tmp` and `~/Ring3/Songs` belong to
+the system: it deletes the files there that have its own names and that no task uses any more. The tests are `tools/tests/ring3_core_vm.py` and
+`ring3_disk_vm.py`.
 
 A document can hold commands that run in ring 0, and a program could write one. So everything under `~/Ring3/` **opens as plain
 text**, whoever opens it (`DocWalled` in `DocFile.HC`), and a source from there starts in ring 3.
@@ -156,7 +163,7 @@ writes could hold a button that runs in ring 0 when it is clicked.
 
 ### More sources while it runs
 
-A program can take in levels, computer players or songs that are Calico C sources. It names their folders in the source that is started:
+A program can take in levels, computer players or songs that are Calico C sources. It names their folders in its source:
 
 ```
 #needs parts "Players" "the players that come with it"
@@ -180,7 +187,7 @@ looks only in the last one.
 5. In such a run `RegWrite` keeps nothing: those settings are compiled into the program the next time, so a stranger could stay in it.
    `SetNumPut` and files work. **What a program reads from its own files may come from a stranger:** check it like anything else from outside
 
-**Limits:** 64 in one run, 1 MB for a source, 8 MB for all those beside the program. A part stays until the program ends, and then
+**Limits:** 64 in one run (and no more once sources with mistakes cost 32 MB: the compiler keeps what it knew of them until the program ends), 1 MB for a source (unpacked; also one that a part includes), 500 sources and 8 MB for all those beside the program. A part stays until the program ends, and then
 everything of it goes. The code is `Parts.HC`, the test `tools/tests/parts_vm.py`.
 
 ### Sound that is made while it plays
@@ -188,8 +195,9 @@ everything of it goes. The code is `Parts.HC`, the test `tools/tests/parts_vm.py
 Music and film hand over their sound in pieces, with the functions the system has too:
 
 ```
-CSoundStream *t=SoundStreamNew;         NULL: too many programs are playing
+CSoundStream *t=SoundStreamNew;         NULL: no sound card (SoundCard is FALSE), or too many programs are playing
 SoundPut(t,samples,frames);             how many fitted. 16-bit, left and right, 44100 a second
+t->here                                 FALSE: all sounds were stopped (another program, another card)
 SoundRoom(t)  SoundGet(t)               how much fits now; t->in and t->out brought up to date
 SoundFlush(t)  SoundPause(t,TRUE)  SoundVol(t,0-256)  SoundLast(t)
 SoundStreamDel(t);
@@ -198,10 +206,50 @@ SoundStreamDel(t);
 - Nobody is asked, as for beeps. One stream for a program, so there is no number that could be another program's. A new one ends the old one
 - Four at a time for all programs. The mixer has eight places, and the other four stay for the system
 - The samples are copied into the system's memory, up to 1.5 seconds. Only that is played
+- **Waiting for room:** look at `t->here` in the loop. Once it is `FALSE`, `SoundRoom` and `SoundPut` stay 0. Then take a new stream, or stop
 - When the program ends, the stream goes. When its task is ended from outside, the mixer notices it with the next block and is silent. The memory
   (at most 1 MB for all four) is given back when the next program opens a stream or ends
 
 The code is `Stream.HC` and `SoundLib.HC`, the test `tools/tests/ring3_sound_vm.py`.
+
+### Files that the person picks
+
+A program sees its own folder. For anything else the system asks the person, in a window of its own that says which program asks.
+The program gets a number, never a path, and never a way to name another file.
+
+```
+I64 f=PickFile;            //a file to read: 0 if none was picked
+U8 *buf=PickRead(f,&size); //PickInfo(f,name,&size) gives its name without the folder
+I64 d=PickFolder;          //a folder: PickNames(d) lists it, PickIn(d,name) gives a number for a file in it
+I64 s=PickSave("Letter.TXT"); PickWrite(s,buf,size);   //the system asks before a file is replaced
+I64 n=PickNew("My disks"); PickPut(n,"a/b.TXT",buf,size); //a new folder in C:/Documents, for new files only
+while (f=PickGiven) ...    //files that were opened with this program in Files
+```
+
+- The program goes on while the window is open. The window takes no answer in its first 0.7 seconds, so a key meant for the program isn't one
+- The window comes only when the program is in front, one at a time
+- At most 1,200 numbers, files up to 64 MB to read. A new folder takes 20,000 files and 256 MB, and nothing in it can be changed or read by the program
+- Never `etc`, `ssh` or the keys. Saving goes to `C:/Documents`, to folders in `C:/Home`, and to other drives, never to programs, games or the system
+- What is saved this way opens as plain text, as everything a ring 3 program writes: a document could hold a macro. The list is `C:/etc/Walled.TXT`.
+  A copy made elsewhere isn't on the list
+- The numbers end with the program. One that came with CalicOS can have files remembered for its next start (`PickKeep`): the music player's list.
+  Settings > Programs shows them and takes them back
+- A program that took in a source from elsewhere gets none of this
+
+The code is `Picked.HC` and `PickLib.HC`, the test `tools/tests/pick_vm.py`. The music player and OldDisks use it (`music_player_vm.py`, `old_disks_vm.py`).
+
+### Songs
+
+A song of Calico Music is a source: playing it runs it. Anyone can have written it. So the editor never takes one in. It reads the notes and words
+as text, and gives the text to the system: `SongPlay(name,buf,size)`, `SongStop`, `SongRuns`. The song then runs as a program of its own.
+
+- It can draw, print, make notes, and see keys and the mouse in its own small window. Every other system call is refused: files, saved numbers, settings,
+  the network, questions, more sources, the sound stream, other songs (`R3SongMay`)
+- It has its own memory and never learns anything about the program that started it. That one learns only whether it still runs
+- While it is compiled it can only take in what lies in `~/Ring3/Songs`, where songs wait to be compiled
+- One song for each program. It ends with `SongStop`, with the next song, when its window is closed, and with its program
+
+The code is `Song.HC`, the test `tools/tests/song_vm.py`.
 
 Each program has its own name for what it keeps (`R3ProgName`), also for saved settings: those are compiled into it, so a shared file
 would let one program put code into another that is allowed more.
@@ -232,7 +280,7 @@ in ring 0. See [Calico C 0.13](../CALICO-C-CHANGELOG.md).
 A function that isn't there ends the program with "Not there for programs in ring 3 yet: NAME". `R3App` gives the program's
 result, -1 after a fault, -2 when it was stopped (Ctrl-Alt-C), -5 for a missing function.
 
-**Not yet:** files, the network, documents of its own, permissions to ask for (docs/PROTECTION.md). The
+**Not yet:** documents of its own. The
 code pages can be written, because a program's variables lie between its functions. Tests: `tools/tests/ring3_vm.py`, and
 `tools/tests/ring3_games_vm.py`, which plays every game and names the function and line of a fault.
 
@@ -241,7 +289,7 @@ code pages can be written, because a program's variables lie between its functio
 `TaskMgr.HC`, run with `TaskMgr;` in a terminal or from the System menu.
 Every task on every processor, refreshed each second: processor, name, ring, share of its
 processor over the last 1024 timer ticks (the timer notes who was running at each tick),
-and memory. Up/Down chooses, E ends the chosen task, Esc closes. A ring 3 program always stops; an
+and memory, for a ring 3 program with what it asked the kernel for. Up/Down chooses, E ends the chosen task, Esc closes. A ring 3 program always stops; an
 old ring 0 task is asked to end, as Ctrl-Alt-X does. The system's own tasks can't be ended there.
 
 Tested in QEMU: a looping ring 3 program shows as ring 3, 100% of processor 1, and E ends it.

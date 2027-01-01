@@ -7,6 +7,9 @@ U0 R3ShellLoop()
   F64 t0;
   Bool okay;
   Fs->next_except=Fs->last_except=&Fs->next_except;
+  r3_in_picture=FALSE;	//It may have been in the middle of one, and its draw_it may be what crashed
+  while (Fs->next_settings) SettingsPop;
+  Fs->draw_it=NULL;
   while (line=R3Sys(R3S_LINE)) {
     type=R3Sys(R3S_LINE,1);
     okay=TRUE;
