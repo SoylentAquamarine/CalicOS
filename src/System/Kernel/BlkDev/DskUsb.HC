@@ -1833,7 +1833,7 @@ Bool UsbMarkOne(CUsbDev *d)
   if (d->pulled) return FALSE;
   MemSet(none,0,8);
   UsbKbdRep(d,none);		//A key that was down doesn't stay down for ever
-  if (d->kind==USBK_MS && usb_ms_bttn) {
+  if ((d->kind==USBK_MS || d->dci_ms || d->ep_ms) && usb_ms_bttn) {
     usb_ms_bttn=0;
     usb_ms_rel_due=FALSE;
     UsbMsPkt(0,0,0,0);
