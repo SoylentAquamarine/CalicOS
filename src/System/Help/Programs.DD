@@ -28,6 +28,8 @@ The system itself, what you type in a $LK,"terminal with full rights",A="FI:::/S
 
 With F5, your own program runs apart from the system. If it needs more than that, a window asks whether to run it with full rights. Say yes only if you trust it.
 
+It looks for files in its own folder only. If it misses one, it says at the end where it looked. Copy the file into that folder with Files.
+
 $FG,5$The terminal$FG$
 
 What you type in the $LK,"terminal",A="FI:::/System/Help/Terminal.DD"$ runs apart from the system too.

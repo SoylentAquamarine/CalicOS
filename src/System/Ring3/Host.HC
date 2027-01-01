@@ -41,6 +41,10 @@ class CR3Win
   Bool	is_song;	//It is one itself: see R3SongMay
   Bool	kept_read,kept_new;	//What it remembers was loaded; and changed since it was written down
   I64	bad_menus;	//Texts that couldn't be read as a menu
+  U8	*own;		//A person's own program: where its source is. NULL: a game, a program of the system, the command line
+  U8	*missed;	//The first file it looked for and didn't find, as it wrote it: R3MissedSay
+  I64	missed_num;
+  Bool	wrote;
 };
 
 U0 R3DirMk(U8 *name)
@@ -733,6 +737,60 @@ I64 R3ShellWrite(CR3Proc *p,U8 *st,CR3File *io)
 
 #include "::/System/Ring3/Term"
 
+U0 R3Missed(CR3Proc *p,I64 name)
+{//A person's own program didn't find this. It is told at the end, so it doesn't spoil a picture
+  CR3Win *w=p->win;
+  if (w->own) {
+    if (!w->missed) w->missed=R3Copy(p,name,R3F_NAME_MAX);
+    w->missed_num++;
+  }
+}
+
+U8 *R3MissedAt(CR3Win *w)
+{//Is there such a file where a program with full rights would look: from this folder, and beside its source?
+//Only to tell the person. NULL: no
+  U8 *res=NULL,*dir,*st;
+  I64 i;
+  for (i=0;i<2 && !res;i++) {
+    st=NULL;
+    try {
+      if (!i) st=FileNameAbs(w->missed);
+      else if (!StrFirstOcc(w->missed,":~") && *w->missed!='/') {
+	dir=R3DirOf(w->own);
+	st=R3Join(dir,w->missed);
+	Free(dir);
+      }
+      if (st && FileFind(st,,FUF_Z_OR_NOT_Z)) {
+	res=st;
+	st=NULL;
+      }
+    } catch
+      R3Caught(TRUE);	//There is no such drive
+    Free(st);
+  }
+  return res;
+}
+
+U0 R3MissedSay(CR3Win *w)
+{//Where it looked, and how to go on
+  U8 *dir,*at;
+  if (!w->own || !w->files) return;
+  dir=FileNameAbs(w->files);
+  if (w->missed) {
+    "$$RED$$It looked for %Q and didn't find it.$$FG$$\n",w->missed;
+    if (w->missed_num>1) "(The first of %d times that it looked for something that wasn't there.)\n",w->missed_num;
+    "A program sees only its own folder: %Q\n",dir;
+    if (at=R3MissedAt(w)) {
+      "There is one here: %Q\n",at;
+      "To go on, copy it into that folder with Files. Or start the program with full rights:\n"
+	    "type TermFull; and there #include \"%Q\"\n",w->own;
+      Free(at);
+    }
+  }
+  if (w->wrote) "What it wrote is in %Q\n",dir;
+  Free(dir);
+}
+
 I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 {//The files of a program: only those in its own folder
   CR3Win *w=p->win;
@@ -774,7 +832,10 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       Free(st);
       return R3_EACCES;
     }
-  } else if (!w->shell && !(st=R3FileName(p,name))) return R3_EFAULT;
+  } else if (!w->shell && !(st=R3FileName(p,name))) {
+    if (what!=R3F_CWD) R3Missed(p,name);
+    return R3_EFAULT;
+  }
   try {
   R3FilesNew(w);
   MemSet(&de,0,sizeof(CDirEntry));
@@ -789,6 +850,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       Free(buf);
     buf=NULL;
   }
+  if (!found && !said && (what==R3F_FIND || what==R3F_READ || what==R3F_LIST && StrCmp(st,w->files))) R3Missed(p,name);
   switch (what) {
     case R3F_CD:
       res=0;
@@ -843,6 +905,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 	R3Arm(p);
 	MemCpy(data,io.buf,io.size);
 	res=FileWrite(st,data,io.size)!=0;
+	if (res) w->wrote=TRUE;
 	R3IoFree(w);
       }
       R3PutDone;
@@ -1539,6 +1602,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
       } else
 	w->files=R3FilesDir(src);
       w->parts=R3PartsDir(src);
+      if (!shell && !song && !ProgWalled(src)) w->own=FileNameAbs(src);
       R3PartsTake(w);
       R3Hash(w,src);
       if (song) R3DelSafe(src);	//Nobody needs it any more
@@ -1595,6 +1659,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
 	LogPut(LP_CRASH,LL_WARNING,"A program in ring 3 was stopped: fault %d at %X, address %X",p->fvec,p->frip,p->cr2);
 	"$$RED$$The program was stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
       }
+      R3MissedSay(w);
     } catch
       R3Caught(TRUE);
     DCDel(w->dc);
@@ -1606,6 +1671,8 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
     Free(w->parts);
     Free(w->prog);
     Free(w->io_buf);
+    Free(w->own);
+    Free(w->missed);
   }
   if (p) {
     PUSHFD

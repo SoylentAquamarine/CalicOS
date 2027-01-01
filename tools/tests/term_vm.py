@@ -83,6 +83,14 @@ PROGRAMS = {
     "System/SysT.HC": b'"system in ring %d\\n",3*(Fs->r3_proc!=NULL);\n',
     "Home/DevT.HC": b'"dev in ring 3: %d\\n",R3Sys(R3S_TIME)>0;\n',
     "Home/DevW.HC": b'"x";\nwrong here;\n',
+    "Home/Look.HC": b'U8 *b=FileRead("Data1.TXT");\n"got %d\\n",b!=NULL;\nFileWrite("Out.TXT","x",1);\n',
+    "Home/Data1.TXT": b"data",
+    "Home/Look2.HC": b'"got %d\\n",FileFind("Q:/No$ID,2$.TXT");\n',
+    "Home/Endless.HC": b'I64 i=0;\n"going on\\n";\nwhile (TRUE) i++;\n',
+    "Games/BadG.HC": b'#exe {FileWrite("::/Home/GAME.TXT","ran",3);}\nDocSave(DocPut);\nFileWrite("::/Home/GAME.TXT","ran",3);\n',
+    "Games/BadH.HC": b'"game here\\n";\nDocSave(DocPut);\nFileWrite("::/Home/GAME.TXT","ran",3);\n',
+    "Home/Ring3/Files/Evil/Evil.HC": b'"evil here\\n";\nDocSave(DocPut);\nFileWrite("::/Home/EVIL.TXT","ran",3);\n',
+    "Home/Ring3/Files/Evil/Evil2.HC": b'#exe {FileWrite("::/Home/EVIL.TXT","ran",3);}\n"evil here\\n";\n',
     "etc/Develop.TXT": b"C:/Home/DevT.HC\n*no file list\n",
 }
 
@@ -147,7 +155,7 @@ def programs(vm, say, usual):
         vm.do(name)
         return vm.until(lambda f: f.num != old and what(f), 30)
     f = run("C:/Home/Plain.HC", lambda f: "name:" in f.text)
-    say(f.r3 and "plain in ring 3: 1" in f.text, "a person's program runs in ring 3, without a question", f)
+    say(f.r3 and "plain in ring 3: 1" in f.text and "It looked for" not in f.text, "a person's program runs in ring 3, without a question", f)
     vm.type("Bo\n")
     f = vm.until(lambda f: "so Bo" in f.text)
     say("so Bo" in f.text, "and gets what is typed", f)
@@ -183,6 +191,39 @@ def programs(vm, say, usual):
     say("Wrong.HC,2" in f.raw, "a mistake: with a link to its line", f)
     vm.press("shift-esc")
     vm.wait(2)
+    f = run("C:/Home/Look.HC", lambda f: "got " in f.text and f.prompt)
+    flat = " ".join(f.text.split())
+    say("got 0" in flat and "It looked for Data1.TXT and didn't find it." in flat and "There is one here: C:/Home/Data1.TXT" in flat
+        and "its own folder: C:/Home/Ring3/Files/Look" in flat and "What it wrote is in C:/Home/Ring3/Files/Look" in flat and not f.asks,
+        "a file elsewhere that it can't see: where it looked, and how to go on", f)
+    vm.press("shift-esc")
+    vm.wait(2)
+    f = run("C:/Home/Look2.HC", lambda f: "got " in f.text and f.prompt)
+    say("It looked for Q:/No$$ID,2$$.TXT" in f.text and "There is one" not in f.text, "one on a drive that isn't there", f)
+    vm.press("shift-esc")
+    vm.wait(2)
+    f = run("C:/Home/Endless.HC", lambda f: "going on" in f.text)
+    vm.wait(2)
+    going = vm.front().r3
+    vm.press("ctrl-alt-c")
+    f = vm.until(lambda f: f.prompt and not f.r3, 15)
+    say(going and f.prompt and not f.r3 and not f.asks and "going on" in f.text, "Ctrl-Alt-C ends one without an end, and nothing is asked", f)
+    vm.type("6*7;\n")
+    f = vm.until(lambda f: "=42" in f.text, 15)
+    say("=42" in f.text, "and its window goes on", f)
+    vm.press("shift-esc")
+    vm.wait(2)
+    for name, mark, what in (("C:/Games/BadG.HC", "Home/GAME.TXT", "a game with #exe"),
+                             ("C:/Games/BadH.HC", "Home/GAME.TXT", "a game that ring 3 can't run"),
+                             ("C:/Home/Ring3/Files/Evil/Evil.HC", "Home/EVIL.TXT", "a file that a ring 3 program wrote"),
+                             ("C:/Home/Ring3/Files/Evil/Evil2.HC", "Home/EVIL.TXT", "the same with #exe")):
+        f = run(name, lambda f: f.asks or f.prompt and not f.r3)
+        vm.wait(3)
+        g = vm.front()
+        say(not f.asks and not g.asks and g.prompt and not vm.text(mark) and not vm.until(lambda f: f.asks, 3).asks,
+            what + ": never the question, and it did nothing", g)
+        vm.press("shift-esc")
+        vm.wait(2)
     f = run("C:/System/SysT.HC", lambda f: "system in ring" in f.text)
     say("system in ring 0" in f.text, "a source of the system runs as before", f)
     vm.press("shift-esc")
@@ -212,6 +253,8 @@ def main():
             sv.run("mdel", "-i", vm.c, f"::/{f}.Z", ok=False)
             vm.write(f, (ROOT / "src" / f).read_bytes())
     sv.run("mmd", "-i", vm.c, "::/Home/Docs")
+    for folder in ("Home/Ring3", "Home/Ring3/Files", "Home/Ring3/Files/Evil"):
+        sv.run("mmd", "-i", vm.c, "::/" + folder, ok=False)
     for name, data in PROGRAMS.items():
         vm.write(name, data)
 
