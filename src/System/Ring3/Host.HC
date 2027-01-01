@@ -423,6 +423,9 @@ I64 R3FileLen(U8 *name,I64 size)
     Free(arc);
     FClose(f);
   }
+  //A stranger can have made it: what it says about itself has to fit, or the unpacker reads and writes elsewhere
+  if (res<0 || !(sizeof(CArcCompress)<=arc->compressed_size<=size) ||
+	arc->compression_type==CT_NONE && res>size-sizeof(CArcCompress)) res=-1;
   Free(arc);
   FClose(f);
   return res;
@@ -762,6 +765,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 	mask=MStrPrint("%s%s",st,de.name);	//As it is called on the disk
 	size=R3FileLen(mask,de.size);
 	if (size>R3F_SIZE_MAX) res=R3_ENOMEM;
+	else if (size<0) res=-1;
 	else if (!io.size) res=size;	//Only how long it is
 	else if (buf=FileRead(mask,&size)) {
 	  res=size;
@@ -830,7 +834,7 @@ I64 R3Frame(CR3Proc *p,I64 user)
 {//Show its picture at the next refresh, and tell it about the window and the mouse
   CR3Win *w=p->win;
   CR3Io io;
-  CDC *dc;
+  CDC *dc,*old;
   U8 *row;
   U32 *full;
   I64 x,y;
@@ -848,8 +852,9 @@ I64 R3Frame(CR3Proc *p,I64 user)
       full=w->full;
       w->full=NULL;
       Free(full);
-      DCDel(w->dc);
-      w->dc=dc;
+      old=w->dc;
+      w->dc=dc;	//First: the window manager looks at it
+      DCDel(old);
       R3Arm(p);
     }
     if (io.full && !w->full) {
@@ -924,7 +929,8 @@ Bool R3Help(CR3Proc *p,I64 user)
     return TRUE;
   }
   R3Str(p,user,st,STR_LEN);
-  if (StrFind("..",st) || StrLen(st)<4 || StrCmp(st+StrLen(st)-3,".DD") ||
+  if (StrFind("..",st) || StrLen(st)<4 || !R3PathOk(st+3) ||	//Its name gets into a line that runs in ring 0: no quotes
+	 StrCmp(st+StrLen(st)-3,".DD") ||
 	StrNICmp(st+1,":/Games/",8) && StrNICmp(st+1,":/Programs/",11))
     return FALSE;
   ProgHelp(st);
@@ -986,6 +992,7 @@ I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
       for (line=st;*line && i<R3_PICK_MAX;line=end) {
 	for (end=line;*end && *end!='\n';end++)
 	  if (*end!='\t' && *end<CH_SPACE || *end=='"' || *end=='$$' || *end==127) *end=CH_SPACE;
+	  else if (*end=='\\') *end='/';	//At the end of a line it would swallow the quote behind it
 	if (*end) *end++=0;
 	if (tab=StrFirstOcc(line,"\t")) *tab++=0;
 	if (*line) DocPrint(doc,"$$MU,\"%s\",LE=%d$$",line,i);
