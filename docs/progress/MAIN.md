@@ -26,6 +26,10 @@
 
 ## Log
 
+**1 Jan, 17:56. Into main for build 10: the repair of the eleven old folder entries (90).**
+- `DirUpFix` repairs only entries that name the main folder's own cluster, and leaves every other one alone. Its test passed in QEMU: dotdot_vm.py. It runs on the HP and the MacBook once build 10 is on them
+- *HP:* after a fault made on purpose, the new test worker restarted it, and it was back on the network after 30 s. The record of the crash didn't survive the restart there. Being looked into
+
 **1 Jan, 17:42. Into main for build 10: faster drawing, the screen's own size, and a clock that doesn't step back.**
 - *Drawing:* the whole picture in 4.3 ms instead of 124 on the HP, and in 1.0 ms with write combining. MacBook: 38.6, 20.2 and 6.9 ms. Measured there with test programs on the older system, not with this build yet
 - *Size:* if nobody has chosen one, CalicOS starts in the screen's own size, or the nearest that is fast enough. Needs the new loader, which goes on our computers last, as a step of its own

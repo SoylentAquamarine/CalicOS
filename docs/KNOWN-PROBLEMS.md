@@ -113,6 +113,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 **90. Eleven old folders on the HP and the MacBook have a wrong entry for the folder above.** Low.
 - *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged. 1 January: the MacBook has the same eleven. A repair for them is written (branch claude/dotdot), not tested yet. Until then the hardware test's storage part says "fail" on both
+- *Repair:* `DirUpFix` is in main for build 10, and passed its test in QEMU. It runs on both computers once build 10 is on them
 
 **91. No sound on the MacBook.** Medium.
 - *Seen:* 31 December, build 7, by the hardware test: the driver is loaded, but the card plays nothing
