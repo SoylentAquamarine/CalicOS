@@ -81,7 +81,9 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Seen:* 31 December, build 7, twice. At 17:42 with a program of 384 MB: the HP restarted by itself. At 19:07 with one of 4 MB: it froze, and the watchdog restarted it. No files were damaged
 - *What we know:* it isn't the memory. 400 MB above 2 GB were written and read in steps of 16 MB without a mistake. The second time nothing was written down after the start of the program, so it happens while it starts. After the first crash the HP's reset record showed an error from the hardware that links processor and memory
 - *Why it wasn't seen before:* the first ring 3 prototype passed on the HP on 28 December. Today's ring 3 was tested in QEMU and VirtualBox only, both on an Intel processor. The HP has one from AMD
-- *Until it is repaired:* don't start games or programs on the HP. Nearly all of them run in ring 3. The MacBook isn't tested, so the same caution there
+- *Cause, proven on the HP at 20:38:* after a system call, AMD processors take two protection bits of the stack's selector from a setting of ours, and ours left them out (Intel fills them in itself). The next interrupt or CLI in the program then faults in the kernel. Nine steps without that moment passed on the HP; the tenth, a CLI after a system call, restarted it, as predicted
+- *Repair:* one number in `Kernel/Ring3.HC` (25f971c), in the branch for build 8. Not on the HP yet
+- *Until it is repaired:* don't start games or programs on the HP. Nearly all of them run in ring 3. The MacBook has an Intel processor and isn't hit by this
 
 **90. Eleven old folders on the HP have a wrong entry for the folder above.** Low.
 - *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged

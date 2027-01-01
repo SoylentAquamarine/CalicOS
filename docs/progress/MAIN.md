@@ -26,6 +26,13 @@
 
 ## Log
 
+**31 Dec, 20:38. The cause of the HP's crash is proven** (known problem 89).
+- *What it is:* `sysret` on AMD doesn't set the ring 3 bits of the stack selector, our setting (STAR) left them out. Every program that made a system call ran on with a wrong selector until the next interrupt
+- *The proof:* twelve small steps were written for the HP. Steps 1 to 9 passed. Step 10, a CLI after a system call, restarted it with the same hardware error as in the afternoon. That was the prediction
+- *Repair:* 0x6B instead of 0x68, merged into the branch for build 8, with the mapping repair (only usable memory is cached)
+- *A second fault, found through a note of the program session:* on AMD machines whose memory map has a reserved range up to 1 TB (QEMU without KVM shows it), no ring 3 program starts: the end of memory is taken too high. Cause found, repair not written. The HP isn't hit
+- *Tokens:* Steve asked at 20:32 to save until about 23:05. Four side jobs are paused with their work committed; checks every 30 minutes
+
 **31 Dec, 20:29. The SSH client is reviewed and in the branch for build 8.** Codex refused the review ("can't look for ways to attack"), so a second Claude job that hadn't written the code did it.
 - *Result:* no way found for a server to write outside our memory, get past the host key check or run something through the terminal
 - *11 faults found and repaired,* with tests: a quiet terminal died after 30 to 40 seconds; a stopped connection kept one of the four network places for good (older code, it hit every network program); a stranger's version line went into the SSH server's log as document commands (older code); others smaller
