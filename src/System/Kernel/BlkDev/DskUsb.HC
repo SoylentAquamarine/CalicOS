@@ -13,6 +13,7 @@
 #define USB_HC_MAX	4
 #define USB_DEV_MAX	16
 #define USB_HUB_MAX	16
+#define USB_INIT_MAX	5	//How often a disk is asked for its size
 #define USB_TRBS	64
 
 #define USBK_STOR	1
@@ -93,6 +94,7 @@ class CUsbDev
   I64 up_port;
   Bool pulled;	//Its port is empty. UsbTakeAway removes it
   Bool stor_ok;	//A disk that told its size
+  I64 init_n;	//How often it was asked, see UsbStorInit
   Bool mnt;	//UsbMountStor had a look at it, also when nothing could be mounted
   I64 mnt_n;	//How often it couldn't, see there
   U32 *q_old,*t_old;	//EHCI, OHCI, UHCI: the first queue and TDs, in use for a moment only
@@ -1111,10 +1113,15 @@ Bool UsbStorInit(CUsbDev *d)
 {
   U8 cdb[16];
   I64 i;
-  if (d->lhc)
-    d->buf=LAlloc(65536,65536);
-  else
-    d->buf=CAllocAligned(65536,65536);
+//UsbStorTake asks again later: some disks need seconds to start. Not when it gave no answer at all,
+//because each of those waits takes seconds, and not when the answer was clear.
+  d->init_n++;
+  if (!d->buf) {
+    if (d->lhc)
+      d->buf=LAlloc(65536,65536);
+    else
+      d->buf=CAllocAligned(65536,65536);
+  }
   MemSet(cdb,0,16);
   cdb[0]=0x12; cdb[4]=36; //INQUIRY
   MemSet(d->model,0,25);
@@ -1134,15 +1141,18 @@ Bool UsbStorInit(CUsbDev *d)
   cdb[0]=0x25; //READ CAPACITY(10)
   if ((!UsbScsi(d,cdb,10,8,TRUE) || d->left) && (!UsbScsi(d,cdb,10,8,TRUE) || d->left)) {
     UsbLog("USB disk: no capacity\n");
+    if (d->timeouts) d->init_n=USB_INIT_MAX;
     return FALSE;
   }
   d->blks=UsbBE32(d->buf)+1;
   if (UsbBE32(d->buf)==0xFFFFFFFF) {//Our commands can't reach further, and its end is unknown
     UsbLog("USB disk: over 2 TB, unsupported\n");
+    d->init_n=USB_INIT_MAX;
     return FALSE;
   }
   if (UsbBE32(d->buf+4)!=BLK_SIZE) {
     UsbLog("USB disk: block size %d unsupported\n",UsbBE32(d->buf+4));
+    d->init_n=USB_INIT_MAX;
     return FALSE;
   }
   UsbLog("USB disk: %d blocks\n",d->blks);
@@ -2137,7 +2147,8 @@ U0 UsbStorTake()
   CUsbDev *d;
   for (i=0;i<usb_dev_cnt && !usb_stor;i++) {
     d=&usb_dev[i];
-    if (d->kind==USBK_STOR && !d->gone && !d->dead && (d->stor_ok || (!d->buf && UsbStorInit(d))))
+    if (d->kind==USBK_STOR && !d->gone && !d->dead && (d->stor_ok ||
+	  (d->init_n<USB_INIT_MAX && UsbStorInit(d))))
       usb_stor=d;
   }
   if (usb_stor && !usb_stor->mnt && !usb_stor->dead)
