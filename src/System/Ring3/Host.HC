@@ -31,6 +31,16 @@ class CR3Win
 	strange,	//It took a source from outside its own folder: nothing more is allowed. See Parts.HC
 	reading;	//The person reads the text: its picture is out of the way
   I64	loaded,part,part_end;	//Sources that came later; where the last one lies
+  I64	lost;		//Memory that sources with mistakes cost: the compiler keeps what it knew of them
+  CHashTable *part_names;	//Its names, as the compiler knows them
+  U8	*io_buf;	//What is being written to a file: R3IoBuf
+  U8	*picks,*ask;	//Files that the person picked, and the open window for it: Picked.HC
+  I64	pick_num,kept_gen;
+  CTask	*song_task;	//The song it plays: Song.HC
+  I64	song_num;
+  Bool	is_song;	//It is one itself: see R3SongMay
+  Bool	kept_read,kept_new;	//What it remembers was loaded; and changed since it was written down
+  I64	bad_menus;	//Texts that couldn't be read as a menu
 };
 
 U0 R3DirMk(U8 *name)
@@ -153,7 +163,7 @@ U8 *R3Copy(CR3Proc *p,I64 user,I64 max)
   U8 *st=MAlloc(max+1);
   I64 i=0;
   R3Arm(p);
-  while (i<max && R3UserOk(p,user+i,1)) {
+  while (i<=max && R3UserOk(p,user+i,1)) {
     if (!(st[i]=*(user+i)(U8 *))) return st;
     i++;
   }
@@ -222,14 +232,23 @@ Bool R3MenuOk(U8 *st)
 }
 
 I64 R3Menu(CR3Proc *p,I64 user)
-{
+{//A text that can't be read as a menu is none, and the program goes on. Each of those costs some memory until
+//its end, so there is a limit
   CR3Win *w=p->win;
   U8 *st;
   I64 res=R3_EFAULT;
-  if (w->menus<8 && (st=R3Copy(p,user,4096))) {
-    if (R3MenuOk(st) && MenuPush(st)) {
-      w->menus++;
-      res=0;
+  if (w->menus<8 && w->bad_menus<8 && (st=R3Copy(p,user,4096))) {
+    try
+      if (R3MenuOk(st) && MenuPush(st)) {
+	w->menus++;
+	res=0;
+      }
+    catch {
+      if (Fs->except_ch=='Compiler') {
+	Fs->catch_except=TRUE;
+	w->bad_menus++;
+      } else
+	Free(st);
     }
     Free(st);
   }
@@ -267,10 +286,11 @@ U8 *R3NumsFile(U8 *src)
 }
 
 U8 *R3NumsOld(U8 *file)
-{//The scores that these two saved among the system's settings, when they still ran in ring 0
+{//What these saved among the system's settings, when they still ran in ring 0
   U8 *pre=NULL,*buf,*st,*end,*res=StrNew(""),*tmp;
   if (StrFind("Games-Solitaire.",file)) pre="sol_";
   else if (StrFind("Games-Minesweeper.",file)) pre="mines_";
+  if (StrFind("/MusicPlayer.",file)) pre="music_";
   if (pre && FileFind("::/etc/Settings.TXT") && (buf=FileRead("::/etc/Settings.TXT"))) {
     for (st=buf;*st;st=end) {
       for (end=st;*end && *end!='\n';end++);
@@ -293,7 +313,7 @@ I64 R3Nums(CR3Proc *p,I64 user,Bool put)
   I64 res=R3_EFAULT;
   if (!w->nums) return R3_EFAULT;
   if (put) {
-    if (!(st=R3Copy(p,user,R3_NUMS_MAX))) return R3_EFAULT;
+    if (!(st=R3Copy(p,user,R3_NUMS_MAX-1))) return R3_EFAULT;
     for (s=st;*s;s++)
       if (!('A'<=*s<='Z') && !('a'<=*s<='z') && !('0'<=*s<='9') && *s!='_' && *s!='-' && *s!='=' && *s!='\n') break;
     if (!*s) {
@@ -389,8 +409,43 @@ U8 *R3FileName(CR3Proc *p,I64 user)
   return res;
 }
 
+I64 R3FileLen(U8 *name,I64 size)
+{//How long it is when it is read. One in .Z is longer than on the disk (size), and says so at its beginning. Below 0: it can't be read
+  CFile *f;
+  CArcCompress *arc;
+  I64 res=-1;
+  if (!(FileAttr(name)&RS_ATTR_COMPRESSED) || !size) return size;
+  if (!(f=FOpen(name,"r"))) return -1;
+  arc=CAlloc(BLK_SIZE);
+  try
+    if (FBlkRead(f,arc,0)) res=arc->expanded_size;
+  catch {
+    Free(arc);
+    FClose(f);
+  }
+  Free(arc);
+  FClose(f);
+  return res;
+}
+
+U0 R3IoFree(CR3Win *w)
+{
+  U8 *buf=w->io_buf;
+  w->io_buf=NULL;
+  Free(buf);
+}
+
+U8 *R3IoBuf(CR3Win *w,I64 size)
+{//For a copy of what a program writes. If the disk throws, R3HostSafe can free it
+  R3IoFree(w);
+  return w->io_buf=MAlloc(size);
+}
+
 #include "::/System/Ring3/Allow"
 #include "::/System/Ring3/Parts"
+#include "::/System/Ring3/Picked"
+extern I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE);
+#include "::/System/Ring3/Song"
 
 I64 R3TreeSize(CDirEntry *de)
 {
@@ -399,6 +454,30 @@ I64 R3TreeSize(CDirEntry *de)
     if (de->attr&RS_ATTR_DIR) res+=R3TreeSize(de->sub);
     else res+=de->size;
   return res;
+}
+
+I64 r3_put_lock=0,r3_put_num;
+CTask *r3_put_task=NULL;	//It counts what its folder has and writes to it. Nobody else may in between
+
+Bool R3PutTake()
+{//FALSE if another task has it. One that was ended in the middle hasn't
+  Bool res=FALSE;
+  PUSHFD
+  CLI
+  while (LBts(&r3_put_lock,0)) PAUSE
+  if (!r3_put_task || r3_put_task==Fs || !TaskValidate(r3_put_task) || r3_put_task->task_num!=r3_put_num) {
+    r3_put_task=Fs;
+    r3_put_num=Fs->task_num;
+    res=TRUE;
+  }
+  LBtr(&r3_put_lock,0);
+  POPFD
+  return res;
+}
+
+U0 R3PutDone()
+{
+  if (r3_put_task==Fs) r3_put_task=NULL;
 }
 
 I64 R3FilesSize(CR3Win *w)
@@ -418,6 +497,7 @@ I64 R3FilesSize(CR3Win *w)
 U0 R3FilesNew(CR3Win *w)
 {//Its folder. The first time it takes over what the program kept in ring 0, in ~/NAME
   U8 *old;
+  CDirEntry *list=NULL;
   if (FileFind(w->files,,FUF_JUST_DIRS)) return;
   R3DirMk("~/Ring3");
   R3DirMk("~/Ring3/Files");
@@ -427,6 +507,12 @@ U0 R3FilesNew(CR3Win *w)
     old=MStrPrint("~/%s",old);
     if (FileFind(old,,FUF_JUST_DIRS)) CopyTree(old,w->files);
     Free(old);
+  } else if (!StrICmp(old,"CalicoMusic")) {
+    old=NULL;
+    if (list=FilesFind("~/CalicoMusic/*.HC*")) old="~/CalicoMusic";
+    else if (FileFind("~/Psalmody",,FUF_JUST_DIRS)) old="~/Psalmody";	//Its name before
+    DirTreeDel(list);
+    if (old) CopyTree(old,w->files);
   }
 }
 
@@ -593,8 +679,8 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 {//The files of a program: only those in its own folder
   CR3Win *w=p->win;
   CR3File io;
-  CDirEntry de,*list,*d;
-  U8 *st,*buf,*mask;
+  CDirEntry de,de2,*list=NULL,*d;
+  U8 *st,*buf=NULL,*data,*mask=NULL;
   I64 res=R3_EFAULT,i,size;
   Bool found,said;
   if (!w->files || !R3UserOk(p,user,sizeof(CR3File),TRUE)) return R3_EFAULT;
@@ -631,6 +717,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       return R3_EACCES;
     }
   } else if (!w->shell && !(st=R3FileName(p,name))) return R3_EFAULT;
+  try {
   R3FilesNew(w);
   MemSet(&de,0,sizeof(CDirEntry));
   if (st[StrLen(st)-1]=='/') found=FALSE;	//A whole drive
@@ -642,6 +729,7 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       st=buf;
     } else
       Free(buf);
+    buf=NULL;
   }
   switch (what) {
     case R3F_CD:
@@ -669,23 +757,36 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
       break;
     case R3F_READ:	//FileRead alone would go on looking in the folders above
       res=-1;
-      if (found && !(de.attr&RS_ATTR_DIR) && (buf=FileRead(st,&size))) {
-	res=size;
-	R3Arm(p);
-	if (io.size) MemCpy(io.buf,buf,MinI64(size,io.size));
-	Free(buf);
+      if (found && !(de.attr&RS_ATTR_DIR)) {
+	*(StrLastOcc(st,"/")+1)=0;
+	mask=MStrPrint("%s%s",st,de.name);	//As it is called on the disk
+	size=R3FileLen(mask,de.size);
+	if (size>R3F_SIZE_MAX) res=R3_ENOMEM;
+	else if (!io.size) res=size;	//Only how long it is
+	else if (buf=FileRead(mask,&size)) {
+	  res=size;
+	  R3Arm(p);
+	  MemCpy(io.buf,buf,MinI64(size,io.size));
+	}
       }
       break;
     case R3F_WRITE:
       res=0;
-      if (st[StrLen(w->files)] && !(found && de.attr&RS_ATTR_DIR) && R3FilesSize(w)+io.size<=R3F_ALL_MAX) {
-	R3DirsMk(w,st);
-	buf=MAlloc(io.size+1);
-	R3Arm(p);
-	MemCpy(buf,io.buf,io.size);
-	res=FileWrite(st,buf,io.size)!=0;
-	Free(buf);
+      while (!R3PutTake) Sleep(5);
+      size=0;	//The one it replaces doesn't count
+      if (FileFind(st,&de2,FUF_JUST_FILES)) {
+	size=de2.size;
+	Free(de2.full_name);
       }
+      if (st[StrLen(w->files)] && !(found && de.attr&RS_ATTR_DIR) && R3FilesSize(w)-size+io.size<=R3F_ALL_MAX) {
+	R3DirsMk(w,st);
+	data=R3IoBuf(w,io.size+1);
+	R3Arm(p);
+	MemCpy(data,io.buf,io.size);
+	res=FileWrite(st,data,io.size)!=0;
+	R3IoFree(w);
+      }
+      R3PutDone;
       break;
     case R3F_DEL:
       res=0;
@@ -697,7 +798,6 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 	if (st[StrLen(st)-1]=='/') mask=MStrPrint("%s*",st);	//A whole drive
 	else mask=MStrPrint("%s/*",st);
 	list=FilesFind(mask);
-	Free(mask);
 	buf=CAlloc(io.size);
 	for (d=list;d;d=d->next)
 	  if (*d->name!='.') {
@@ -708,13 +808,20 @@ I64 R3File(CR3Proc *p,I64 what,I64 name,I64 user)
 	    if (d->attr&RS_ATTR_DIR) buf[res++]='/';
 	    buf[res++]='\n';
 	  }
-	DirTreeDel(list);
 	R3Arm(p);
 	MemCpy(io.buf,buf,res+1);
-	Free(buf);
       }
       break;
   }
+  } catch {	//It goes on to R3HostSafe
+    Free(mask);
+    DirTreeDel(list);
+    Free(buf);
+    Free(st);
+  }
+  Free(mask);
+  DirTreeDel(list);
+  Free(buf);
   Free(st);
   return res;
 }
@@ -841,9 +948,25 @@ U8 *R3AskNum(U8 *header)
   return res;
 }
 
+Bool R3PickKey(CDoc *doc,U8 *,I64 ch,I64 sc)
+{//Up and Down in a list, over lines that can't be chosen. The document's own keys stop at an empty line
+  CDocEntry *e=doc->cur_entry;
+  if (ch || sc&(SCF_SHIFT|SCF_CTRL|SCF_ALT) || sc.u8[0]!=SC_CURSOR_DOWN && sc.u8[0]!=SC_CURSOR_UP) return FALSE;
+  do {
+    if (sc.u8[0]==SC_CURSOR_DOWN) e=e->next;
+    else e=e->last;
+  } while (e!=doc && e->type_u8!=DOCT_MENU_VAL);
+  if (e!=doc) {
+    doc->cur_entry=e;
+    doc->cur_col=e->min_col;
+  }
+  return TRUE;
+}
+
 I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
-{//Choose one of its lines
-  U8 *head=R3Copy(p,header,4096),*st,*line,*end;
+{//Choose one of its lines. Behind a tab: text beside it, behind a second one: in red. A line that begins
+//with a tab can't be chosen
+  U8 *head=R3Copy(p,header,4096),*st,*line,*end,*tab;
   CDoc *doc;
   I64 i=0,res=R3_EFAULT;
   if (head) {
@@ -852,7 +975,7 @@ I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
     head=R3Clean(p,header,i);
     i=0;
   }
-  if (head && 0<len<=0x8000) {
+  if (head && 0<len<=R3_PICK_SIZE) {
     st=CAlloc(len+1);
     R3Arm(p);
     if (R3UserOk(p,lines,len)) {
@@ -860,12 +983,22 @@ I64 R3Pick(CR3Proc *p,I64 header,I64 lines,I64 len)
       doc=DocNew;
       DocPrint(doc,"%s",head);
       DocPrint(doc,"$$LTBLUE$$");
-      for (line=st;*line && i<500;line=end) {
+      for (line=st;*line && i<R3_PICK_MAX;line=end) {
 	for (end=line;*end && *end!='\n';end++)
-	  if (*end<CH_SPACE || *end=='"' || *end=='$$') *end=CH_SPACE;
+	  if (*end!='\t' && *end<CH_SPACE || *end=='"' || *end=='$$' || *end==127) *end=CH_SPACE;
 	if (*end) *end++=0;
-	DocPrint(doc,"$$MU,\"%s\",LE=%d$$\n",line,i++);
+	if (tab=StrFirstOcc(line,"\t")) *tab++=0;
+	if (*line) DocPrint(doc,"$$MU,\"%s\",LE=%d$$",line,i);
+	if (line=tab) {
+	  if (tab=StrFirstOcc(line,"\t")) *tab++=0;
+	  DocPrint(doc,"$$FG$$%s",line);
+	  if (tab) DocPrint(doc,"$$RED$$%s",tab);
+	  DocPrint(doc,"$$LTBLUE$$");
+	}
+	DocPrint(doc,"\n");
+	i++;
       }
+      doc->user_put_key=&R3PickKey;
       res=PopUpMenu(doc);
       DocDel(doc);
       if (!(0<=res<i)) res=-1;
@@ -910,8 +1043,9 @@ Bool R3HelpLine(U8 *line)
 I64 R3Line(CR3Proc *p)
 {//The next line of a command line that compiles. Where it starts, 0 at the end
   CR3Win *w=p->win;
-  U8 *line,*st,*out=MStrPrint("~/R3_%X_L",Fs),*bin=MStrPrint("%s.BIN.Z",out),*dir,*pmt;
-  I64 res=0,i;
+  U8 *line,*st,*out=MStrPrint(R3_TMP_NAME "_L",Fs),*bin=MStrPrint("%s.BIN.Z",out),*dir,*pmt;
+  CHashTable *names;
+  I64 res=0,i,open;
   Bool end=FALSE;
   do {
     if (w->lines) {
@@ -930,17 +1064,33 @@ I64 R3Line(CR3Proc *p)
     }
     Fs->cmp_type=RT_I0;
     dir=StrNew(w->cwd);
+    names=Fs->cmp_names;
+    open=R3NamesOpen(names);
     Fs->cmp_keep=p->kstk;	//See CmpDeep
     i=FALSE;
-    if (!end && *line && !R3HelpLine(line) && !R3MakeLine(line,dir,out)) i=TRUE;
-    Fs->cmp_keep=TRUE;
-    if (i) {
-      res=R3LoadMore(p,bin);
-      if (res && res!=-1) w->ran=TRUE;	//An address up there is below 0
-      else if (!res) "$$RED$$There is no room for it.$$FG$$\n";
-      else res=0;		//Nothing to run in it, only a #define
-      Del(bin,FALSE,FALSE,FALSE);
+    try {
+      if (!end && *line && !R3HelpLine(line) && !R3MakeLine(line,dir,out)) i=TRUE;
+      Fs->cmp_keep=TRUE;
+      if (i) {
+	res=R3LoadMore(p,bin);
+	if (res && res!=-1) w->ran=TRUE;	//An address up there is below 0
+	else if (!res) {
+	  "$$RED$$There is no room for it.$$FG$$\n";
+	  R3NamesBack(names,open);	//Later lines may not use what isn't there
+	} else res=0;		//Nothing to run in it, only a #define
+      }
+    } catch {
+      Fs->cmp_keep=TRUE;
+      R3NamesBack(names,open);
+      res=0;
+      R3Caught;
+      if (Fs->except_ch=='Break') {
+	Free(line);
+	Free(dir);
+      } else
+	"$$RED$$It didn't work: %c$$FG$$\n",Fs->except_ch;
     }
+    if (i) R3DelSafe(bin);
     Free(line);
     Free(dir);
   } while (!res && !end);
@@ -954,6 +1104,7 @@ Bool R3Again(CR3Proc *p,I64 res)
 //as it is. FALSE if it can't: not even the loop runs any more, or it isn't that
   CR3Win *w=p->win;
   CHashExport *ex;
+  CDC *dc;
   if (!w->shell || !(ex=HashFind("R3ShellLoop",p->syms,HTT_EXPORT_SYS_SYM))) return FALSE;
   if (p->fvec>=0) {
     if (!w->ran) return FALSE;
@@ -967,8 +1118,9 @@ Bool R3Again(CR3Proc *p,I64 res)
     "$$RED$$Stopped.$$FG$$\n";
   else
     return FALSE;
-  DCDel(w->dc);
-  w->dc=NULL;
+  dc=w->dc;
+  w->dc=NULL;	//First: the window manager looks at it
+  DCDel(dc);
   Free(w->full);
   w->full=NULL;
   p->draws=FALSE;
@@ -976,6 +1128,11 @@ Bool R3Again(CR3Proc *p,I64 res)
     MenuPop;
     w->menus--;
   }
+  while (w->pushed>0) {
+    SettingsPop;
+    w->pushed--;
+  }
+  w->reading=FALSE;
   if (w->sound) Snd;
   w->sound=w->ran=FALSE;
   p->fvec=-1;
@@ -1058,7 +1215,9 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
   CR3Win *w=p->win;
   U8 st[64],*title,*name;
   I64 res,once,x,y;
+  CMenuEntry *mark;
   I64 (*fs)(CR3Proc *p,I64 what,I64 a,I64 b);
+  if (w->is_song && !R3SongMay(f[0],f[3])) return R3_EACCES;
   switch (f[0]) {
     case 1:
       if (f[3]!=1 && f[3]!=2) return R3_EBADF;
@@ -1082,12 +1241,17 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return (*fs)(p,f[3],f[2],f[1]);
     case R3S_PART:
       return R3Part(p,f[3],f[2],f[1]);
+    case R3S_PICKED:
+      return R3Picked(p,f[3],f[2],f[1]);
+    case R3S_SONG:
+      return R3Song(p,f[3],f[2]);
     case R3S_FILE:
       return R3File(p,f[3],f[2],f[1]);
     case R3S_REG:
       return R3Reg(p,f[3],f[2]);
     case R3S_SND:
       w->sound=f[3]!=0;
+      if (w->sound) Fs->task_end_cb=&SndTaskEndCB;	//Silent too when it is ended
       Snd(f[3]);
       return 0;
     case R3S_SLEEP:
@@ -1127,7 +1291,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	case R3W_TALL:	 WinTallNew; return 0;
 	case R3W_VIEW:
 	  w->reading=TRUE;
-	  Msg(MSG_KEY_DOWN,0,SC_END);	//The end first: it is the newest
+	  if (f[2]) DocTop;
+	  else Msg(MSG_KEY_DOWN,0,SC_END);	//The end first: it is the newest
 	  res=ViewOnly;
 	  w->reading=FALSE;
 	  return res;
@@ -1197,69 +1362,162 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	case R3W_HORZ:	 return WinHorz(ClampI64(f[2],0,TEXT_COLS-1),ClampI64(f[1],0,TEXT_COLS-1));
 	case R3W_VERT:	 return WinVert(ClampI64(f[2],0,TEXT_ROWS-1),ClampI64(f[1],0,TEXT_ROWS-1));
 	case R3W_BORDER: return WinBorder(f[2]!=0);
+	case R3W_MARK:
+	  if (!w->menus || !(name=R3Copy(p,f[2],100))) return R3_EFAULT;
+	  res=FALSE;
+	  if (mark=MenuEntryFind(Fs->cur_menu,name)) {
+	    mark->checked=f[1]!=0;
+	    res=TRUE;
+	  }
+	  Free(name);
+	  return res;
+	case R3W_CLICKS:
+	  Fs->win_inhibit&=~(WIF_SELF_MS_L|WIF_SELF_MS_R);
+	  if (f[2]) Fs->win_inhibit|=WIF_SELF_MS_L|WIF_SELF_MS_R;
+	  return 0;
       }
   }
   return R3_ENOSYS;
 }
-fp_r3_sys=&R3HostSys;
 
-public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
+I64 R3HostSafe(CR3Proc *p,I64 *f)
+{//Files: an error of the disk is the result of the call, not the end of the program. It may still have
+//something to save elsewhere. Ctrl-Alt-C goes on to R3Here
+  CR3Win *w=p->win;
+  I64 res=R3_EIO;
+  switch (f[0]) {
+    case R3S_FILE:
+    case R3S_PICKED:
+    case R3S_REG:
+    case R3S_PART:
+    case R3S_SONG:
+      break;
+    default:
+      if (f[0]!=R3S_WIN || f[3]!=R3W_NUMS && f[3]!=R3W_NUMS_PUT) return R3HostSys(p,f);
+  }
+  try
+    res=R3HostSys(p,f);
+  catch {
+    R3IoFree(w);
+    R3PutDone;
+    if (Fs->except_ch!='Break') {
+      R3Caught;
+      if (w->shell) "$$RED$$It didn't work: the disk is full, or it gives errors.$$FG$$\n";
+    }
+    res=R3_EIO;
+  }
+  return res;
+}
+fp_r3_sys=&R3HostSafe;
+
+public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE)
 {//Compile a Calico C program and run it in ring 3, in this window. Its result, or R3_FAULTED. shell: see R3Shell
-  U8 *out=MStrPrint("~/R3_%X",Fs),*bin=MStrPrint("%s.BIN.Z",out);
+//open: a file or folder for it to open, see R3Open. song: it gets nothing but its window, see Song.HC
+  U8 *out=MStrPrint(R3_TMP_NAME,Fs),*bin=MStrPrint("%s.BIN.Z",out);
   CR3Proc *p=NULL;
-  CR3Win *w;
+  CR3Win *w=NULL;
   U0 (*old_draw)(CTask *task,CDC *dc);
   U0 (*fe)(CTask *task);
   U8 *regs=NULL;
   CCmpNote *notes=NULL;
-  I64 res=R3_FAULTED;
-  Bool more=shell || R3PartsWanted(src);	//Can sources come behind it?
-  R3TmpClean;
-  Fs->cmp_keep=more;
-  if (!R3Make(src,out,&regs,&notes)) {
-    p=R3Load(bin,more);
-    if (!p) "It can't start in ring 3: %s\n",src;
+  I64 i,res=R3_FAULTED,inhibit=Fs->win_inhibit;
+  Bool more=FALSE,set=FALSE,locked;
+  try {//Whatever goes wrong in here, below everything is given back
+    R3TmpClean;
+    more=shell || !song && R3PartsWanted(src);	//Can sources come behind it?
+    Fs->cmp_keep=more;
+    i=R3Make(src,out,&regs,&notes);
+    if (!i && !more && !song && R3PartsNoted(notes)) {//Once more, and this time the names stay
+      R3NotesDel(notes);
+      Free(regs);
+      notes=regs=NULL;
+      Fs->cmp_keep=more=TRUE;
+      i=R3Make(src,out,&regs,&notes);
+    }
+    if (!i) {
+      p=R3Load(bin,more);
+      if (!p) "It can't start in ring 3: %s\n",src;
+      else {
+	p->detached=TRUE;
+	Fs->r3_proc=p;	//If this task is ended from now on, TaskDel frees it
+      }
+    }
+    R3DelSafe(bin);
+    if (p) {
+      w=CAlloc(sizeof(CR3Win));
+      p->win=w;
+      w->regs=regs;
+      w->shell=shell;
+      w->is_song=song;
+      if (lines) w->lines=StrNew(lines);
+      w->prog=R3ProgName(src);
+      w->notes=notes;
+      w->gen=r3_allow_gen;
+      w->nums=R3NumsFile(src);
+      if (shell) {
+	w->cwd=DirCur;
+	w->files=FileNameAbs("~/Ring3/Files/CommandLine");
+      } else
+	w->files=R3FilesDir(src);
+      w->parts=R3PartsDir(src);
+      R3PartsTake(w);
+      R3Hash(w,src);
+      if (song) R3DelSafe(src);	//Nobody needs it any more
+      if (open) {
+	open=FileNameAbs(open);
+	R3Give(Fs,open);
+	Free(open);
+      }
+      old_draw=Fs->draw_it;
+      SettingsPush;	//However it ends, the window is as it was
+      set=TRUE;
+      Fs->draw_it=&R3DrawIt;
+      do {
+	res=R3Here(p);
+	Fs->r3_proc=p;
+      } while (R3Again(p,res));
+    }
+  } catch {
+    R3Caught(TRUE);
+    res=R3_STOPPED;
+    if (Fs->except_ch!='Break') "$$RED$$It was ended: %c$$FG$$\n",Fs->except_ch;
   }
-  Del(bin,FALSE,FALSE,FALSE);
-  if (p) {
-    w=CAlloc(sizeof(CR3Win));
-    p->win=w;
-    w->regs=regs;
-    w->shell=shell;
-    if (lines) w->lines=StrNew(lines);
-    w->prog=R3ProgName(src);
-    w->notes=notes;
-    w->gen=r3_allow_gen;
-    w->nums=R3NumsFile(src);
-    if (shell) {
-      w->cwd=DirCur;
-      w->files=FileNameAbs("~/Ring3/Files/CommandLine");
-    } else
-      w->files=R3FilesDir(src);
-    w->parts=R3PartsDir(src);
-    R3PartsTake(w);
-    R3Hash(w,src);
-    SettingsPush;	//However it ends, the window is as it was
-    old_draw=Fs->draw_it;
-    Fs->draw_it=&R3DrawIt;
-    do res=R3Here(p);
-    while (R3Again(p,res));
-    while (w->menus--) MenuPop;
-    while (w->pushed--) SettingsPop;
+  locked=BreakLock;	//It ends already. Nothing may keep the rest from being done
+  if (w) {
+    try {
+      if (set) {
+	while (w->menus-->0) MenuPop;
+	while (w->pushed-->0) SettingsPop;
+	Fs->draw_it=old_draw;
+	Fs->win_inhibit=inhibit;
+	SettingsPop;
+      }
+      if (w->sound) Snd;
+      R3NetEnd(Fs);
+    } catch
+      R3Caught(TRUE);
     Fs->draw_it=old_draw;
-    SettingsPop;
-    if (w->sound) Snd;
-    R3NetEnd(Fs);
-    if (fe=R3Fun("R3SoundEnd")) (*fe)(Fs);
-    ProgHelp;
-    if (p->out_len) {
-      StrUtil(p->out,SUF_REM_TRAILING);
-      "$$RED$$%Q$$FG$$\n",p->out;
-    }
-    if (p->fvec>=0) {
-      LogPut(LP_CRASH,LL_WARNING,"A program in ring 3 was stopped: fault %d at %X, address %X",p->fvec,p->frip,p->cr2);
-      "$$RED$$The program was stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
-    }
+    try
+      R3PicksEnd(w);
+    catch
+      R3Caught(TRUE);
+    try
+      R3SongStop(w);
+    catch
+      R3Caught(TRUE);
+    try {
+      if (fe=R3Fun("R3SoundEnd")) (*fe)(Fs);
+      ProgHelp;
+      if (p->out_len) {
+	StrUtil(p->out,SUF_REM_TRAILING);
+	"$$RED$$%Q$$FG$$\n",p->out;
+      }
+      if (p->fvec>=0) {
+	LogPut(LP_CRASH,LL_WARNING,"A program in ring 3 was stopped: fault %d at %X, address %X",p->fvec,p->frip,p->cr2);
+	"$$RED$$The program was stopped: fault %d at %X, address %X.$$FG$$\n",p->fvec,p->frip,p->cr2;
+      }
+    } catch
+      R3Caught(TRUE);
     DCDel(w->dc);
     Free(w->full);
     Free(w->lines);
@@ -1268,17 +1526,24 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL)
     Free(w->files);
     Free(w->parts);
     Free(w->prog);
+    Free(w->io_buf);
+  }
+  if (p) {
+    PUSHFD
+    CLI
+    Fs->r3_proc=NULL;
     R3ProcFree(p);
-    Free(w);
+    POPFD
   }
-  if (more) {
-    CmpNamesDel;
-    Fs->cmp_keep=FALSE;
-  }
+  Free(w);
+  if (more) CmpNamesDel;
+  Fs->cmp_keep=FALSE;
   Free(regs);
   R3NotesDel(notes);
   Free(out);
   Free(bin);
+  LBtr(&Fs->task_flags,TASKf_PENDING_BREAK);	//It was for the program
+  if (locked) BreakUnlock;
   return res;
 }
 public I64 R3Shell(U8 *lines=NULL)

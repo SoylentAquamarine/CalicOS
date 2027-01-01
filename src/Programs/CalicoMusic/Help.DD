@@ -10,4 +10,8 @@ $WW,1$$FG,5$$TX+CX,"Calico Music"$$FG$
 
 * You can take the $LK,"Play",A="MN:Play"$() stmts out of a song file and place them in your programs.  You can also add a song to a document with $FG,2$<CTRL-l>$FG$, but you should do it after pressing $FG,2$<CTRL-t>$FG$ because the clip-insert in $FG,2$<CTRL-l>$FG$ is screwy.  See this $SO,"<Song>",A="4qG5EC4BeGG5qCeFD4sB5G4B5G4qG5EC4BeGG5qCeFD4sB5G4B5GqEeEFqE4BeG5FetC4A5GqFCEeEFqE4BeG5FetC4A5GqFC"$ after pressing $FG,2$<CTRL-t>$FG$, now.
 
-* You can call $LK,"JukeBox",A="FF:::/Programs/CalicoMusic/JukeBox.HC,JukeBox"$("~/CalicoMusic"); to play your songs.
+* $FG,2$Open$FG$ shows the $FG,2$JukeBox$FG$: a list of your songs.  $FG,2$<ENTER>$FG$ plays one, $FG,2$a$FG$ plays all of them in turn.
+
+* Your songs are in $FG,2$~/Ring3/Files/CalicoMusic$FG$.  What was in $FG,2$~/CalicoMusic$FG$ was copied there; the old folder stays.  $FG,2$ChgDir$FG$ chooses the examples or any other folder.  In another folder the system asks before a song is saved or rated, and songs can only be deleted with Files.
+
+* A song is a program, and anyone can have written it.  It plays in a small window of its own and can't read or change your files.  It stops when you play another one, go back, or close its window.

@@ -78,6 +78,7 @@ Bool PvsScsiCmd(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr)
   MemCpy(r->cdb,cdb,cdb_len);
   r->cdb_len=cdb_len;
   r->sense_addr=pvs_sense;
+  d->sense=pvs_sense;
   r->sense_len=96;
   if (len) {
     if (wr) {

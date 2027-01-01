@@ -281,7 +281,7 @@ public I64 AdamFile(U8 *filename,Bool warn_ext=TRUE)
   return res;
 }
 
-#define PW_PROGS	"Budget\0GrModels\0Vocabulary\0Eyes\0Logic\0Span\0Strut\0TimeClock\0"	//Of C:/Programs
+#define PW_PROGS	"Budget\0GrModels\0Vocabulary\0Eyes\0Logic\0Span\0Strut\0TimeClock\0MusicPlayer\0OldDisks\0CalicoMusic\0"	//Of C:/Programs
 public Bool ProgWalled(U8 *filename)
 {//Does this program run in ring 3, behind walls? All games do. A few programs still need parts of the system that a program there doesn't have.
   U8 *abs=FileNameAbs(filename),*st;

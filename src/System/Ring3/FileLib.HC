@@ -35,26 +35,29 @@ Bool FileFind(U8 *filename,CDirEntry *_de=NULL,I64 fuf_flags=0)
   return TRUE;
 }
 U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
-{//A whole file, with a zero behind it. NULL if there is none
+{//A whole file, with a zero behind it. NULL if there is none, or if it is larger than 16 MB
   CR3File io;
-  U8 *res=NULL;
-  I64 size;
+  U8 *res;
+  I64 size,n,i;
   if (_size) *_size=0;
   if (_attr) *_attr=0;
   MemSet(&io,0,sizeof(CR3File));
   size=R3Sys(R3S_FILE,R3F_READ,filename,&io);	//How large is it really? One in .Z is larger than on the disk
-  if (size<0) return NULL;
-  res=MAlloc(size+1);
-  io.buf=res;
-  io.size=size;
-  if (size && R3Sys(R3S_FILE,R3F_READ,filename,&io)<0) {
+  for (i=0;i<8 && 0<=size<=R3F_SIZE_MAX;i++) {
+    res=MAlloc(size+1);
+    io.buf=res;
+    io.size=size;
+    n=R3Sys(R3S_FILE,R3F_READ,filename,&io);
+    if (0<=n<=size) {
+      res[n]=0;
+      if (_size) *_size=n;
+      if (_attr && R3Sys(R3S_FILE,R3F_FIND,filename,&io)==TRUE) *_attr=io.attr;
+      return res;
+    }
     Free(res);
-    return NULL;
+    size=n;	//Someone else wrote it in between, and now it is longer. Or it is gone
   }
-  res[size]=0;
-  if (_size) *_size=size;
-  if (_attr && R3Sys(R3S_FILE,R3F_FIND,filename,&io)==TRUE) *_attr=io.attr;
-  return res;
+  return NULL;
 }
 I64 FileWrite(U8 *filename,U8 *fbuf,I64 size,CDate cdt=0,I64 attr=0)
 {//A whole file. Folders on the way are made. FALSE if it can't

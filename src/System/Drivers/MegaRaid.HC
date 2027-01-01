@@ -53,6 +53,7 @@ Bool MrsCmd(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr)
   f[5]=d->lun;
   f[6]=cdb_len;
   *(f+24)(U32 *)=mrs_sense;
+  d->sense=mrs_sense;
   MemCpy(f+32,cdb,cdb_len);
   if (len) {
     f[7]=1;				//One piece of memory

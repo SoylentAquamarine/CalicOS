@@ -30,7 +30,7 @@ CCmpCtrl *CmpCtrlNew(U8 *buf=NULL,I64 flags=0,U8 *filename=NULL)
 {//MAlloc and Init CCmpCtrl.
 //Frees buf in $LK,"CmpCtrlDel",A="MN:CmpCtrlDel"$ unless $LK,"CCF_DONT_FREE_BUF",A="MN:CCF_DONT_FREE_BUF"$ flag is set.
   //FileName is for error reporting.  If files are #included,
-  //new names are used.  See $LK,"Calico Music CmpCtrlNew",A="FF:::/Programs/CalicoMusic/MusicFile.HC,CmpCtrlNew"$.
+  //new names are used.
   CCmpCtrl *cc=CAlloc(sizeof(CCmpCtrl));
   CLexFile *tmpf;
   QueInit(cc);

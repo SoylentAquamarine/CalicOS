@@ -5,6 +5,7 @@
 #define R3_ALLOWED	"::/etc/allowed.txt"	//what checksum date program
 #define R3_NOES_MAX	3
 I64 r3_allow_gen=0;	//Goes up when someone takes a yes back
+I64 r3_kept_gen=0;	//The same for a list of files that a program remembers: Picked.HC
 
 U0 R3Hash(CR3Win *w,U8 *src)
 {//The checksum of all sources, with their names from the program's folder on

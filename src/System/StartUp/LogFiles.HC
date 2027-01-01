@@ -29,6 +29,7 @@ class CLogFile
   CDate	first;		//The oldest line's time, 0: not known
   F64	retry;		//Not 0: it alone can't be written. Tried again then
   I64	lost;		//Lines that had no space meanwhile
+  CFile	*open;		//Its new lines are written, its size in the folder not yet
 };
 
 CLogFile *lw_file=CAlloc(LW_FILES*sizeof(CLogFile));
@@ -183,10 +184,21 @@ public Bool LogSet(U8 *st)
 
 //------------------------------- the disk
 
-Bool LwAppend(U8 *name,U8 *src,I64 n,I64 *_size)
-{//Add n bytes at the end of a file. Only the last piece of it and its size are written.
-  CFile *f=NULL,*g;
+U0 LwDiscard(CFile *f)
+{
   U0 (*discard)(CFile *f);
+  discard=LwExport("FDiscard");
+  if (f && discard)
+    try
+      (*discard)(f);
+    catch
+      Fs->catch_except=TRUE;
+}
+
+CFile *LwAppend(U8 *name,U8 *src,I64 n)
+{//Add n bytes at the end of a file: only the last piece of it is written. They count when the
+//file's new size is written. That comes later, for all files together: LwCloseAll. NULL: no
+  CFile *f=NULL;
   U8 *m=NULL;
   I64 size,b,k;
   Bool ok=FALSE;
@@ -201,25 +213,18 @@ Bool LwAppend(U8 *name,U8 *src,I64 n,I64 *_size)
 	if (FBlkWrite(f,m,b,(k+n+BLK_SIZE-1)/BLK_SIZE)) {
 	  f->de.size=size+n;
 	  f->flags|=FF_NEEDS_WRITE;
-	  g=f;
-	  f=NULL;	//FClose frees it, also when it fails
-	  FClose(g);
 	  ok=TRUE;
-	  *_size=size+n;
 	}
       }
     }
   } catch
     Fs->catch_except=TRUE;
-  if (f) {
-    discard=LwExport("FDiscard");
-    try
-      if (discard) (*discard)(f);
-    catch
-      Fs->catch_except=TRUE;
-  }
   Free(m);
-  return ok;
+  if (!ok) {
+    LwDiscard(f);
+    f=NULL;
+  }
+  return f;
 }
 
 U0 LwClose(CFile *f)
@@ -367,17 +372,16 @@ U0 LwRoomLook()
 
 Bool LwSync()
 {//The disk writes out its own memory too: a power cut can't take an error's line
-  Bool (*sync)(CBlkDev *bd,Bool eject);
-  Bool unlock=FALSE,ok=FALSE;
-  CBlkDev *bd=Let2BlkDev(':',FALSE);
-  sync=LwExport("DiskSync");
-  if (bd && sync)
+  U0 (*flush)(CDrv *dv);	//Each FClose did it already, so this costs something only for what others left
+  Bool ok=FALSE;
+  CDrv *dv=Let2Drv(':',FALSE);
+  flush=LwExport("DrvFlush");
+  if (dv && flush)
     try {
-      unlock=BlkDevLock(bd);
-      ok=(*sync)(bd,FALSE);
+      (*flush)(dv);
+      ok=TRUE;
     } catch
       Fs->catch_except=TRUE;
-  if (unlock) BlkDevUnlock(bd);
   return ok;
 }
 
@@ -584,7 +588,7 @@ Bool LwGather(I64 now_us,CDate now)
 }
 
 Bool LwPut(I64 i,CDate now)
-{//One file's lines to the disk
+{//One file's lines to the disk. LwCloseAll makes them count
   CLogFile *f=&lw_file[i];
   U8 name[80];
   CDirEntry de;
@@ -612,14 +616,47 @@ Bool LwPut(I64 i,CDate now)
     }
   }
   if (!f->first && LwClockOk(now)) f->first=now;
-  if (!LwAppend(name,f->buf,f->len,&f->size)) {
+  if (!(f->open=LwAppend(name,f->buf,f->len))) {
     f->size=-1;
     return FALSE;
   }
-  f->len=f->lines=0;
-  lw_writes++;
-  if (f->retry) LwStuck(i,FALSE);
   return TRUE;
+}
+
+I64 LwCloseAll()
+{//The new sizes of all files that got lines. The kernel does that for all together: each FClose would have
+//the disk put down everything for good twice, and on a USB stick that is what takes time. Only now the
+//lines are safe and leave the memory. Returns a bit for each file that failed
+  I64 (*close)(CFile **a,I64 n);
+  I64 i,bad=0,size[LW_FILES];
+  CFile *c[LW_FILES];
+  CLogFile *f;
+  for (i=0;i<LW_FILES;i++) {
+    f=&lw_file[i];
+    c[i]=f->open;
+    f->open=NULL;	//It is freed, also when it fails
+    if (c[i]) {
+      size[i]=c[i]->de.size;
+      f->size=-1;	//If it fails: look again
+    } else
+      size[i]=-1;
+  }
+  close=LwExport("FCloseAll");
+  try
+    (*close)(c,LW_FILES);
+  catch
+    Fs->catch_except=TRUE;	//No memory: nothing was closed
+  for (i=0;i<LW_FILES;i++)
+    if (c[i])
+      bad|=1<<i;
+    else if (size[i]>=0) {
+      f=&lw_file[i];
+      f->size=size[i];
+      f->len=f->lines=0;
+      lw_writes++;
+      if (f->retry) LwStuck(i,FALSE);
+    }
+  return bad;
 }
 
 Bool LwWrite()
@@ -642,6 +679,7 @@ Bool LwWrite()
 	bad|=1<<i;
       }
     }
+    bad|=LwCloseAll;	//Also after an error: what is open must be closed
     if (lw_writes==writes)
       for (i=0;i<LW_FILES;i++)
 	if (Bt(&bad,i) && !lw_file[i].retry) ok=FALSE;	//Nothing works: that is the disk
@@ -794,6 +832,7 @@ U0 LwBegin()
 U0 LwTask(I64)
 {
   I64 ticks=0;
+  U0 (*flush)();
   log_task=Fs;
   log_writer=Fs;	//See LwSay
   Sleep(1500);		//Let the start go first
@@ -808,8 +847,10 @@ U0 LwTask(I64)
     catch
       Fs->catch_except=TRUE;
   lw_next=tS+5;
+  flush=LwExport("DrvsFlushIdle");
   while (TRUE) {
     Sleep(200);
+    if (flush && !(ticks&7)) (*flush)();
     if (!(ticks++&3)) LogTick;
     if (!lw_ready) {
       if (log_stop>0) log_stop=-1;	//A crash record stays

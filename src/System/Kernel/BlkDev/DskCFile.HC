@@ -29,7 +29,7 @@ U0 FZeroAllocation(CDrv *dv,I64 c,I64 blocks)
   try {
     while (blocks>0) {
       n=MinI64(blocks,CLUS_RUN_BLKS);
-      c=ClusBlkWrite(dv,zeros,c,n);
+      c=ClusBlkWriteLater(dv,zeros,c,n);
       blocks-=n;
     }
   } catch
@@ -39,14 +39,14 @@ U0 FZeroAllocation(CDrv *dv,I64 c,I64 blocks)
 
 CFile *FOpen(U8 *filename,U8 *flags,I64 cnt=0)
 {//Allows flags "r","w","w+". "c" for contiguous.
-//"s" with "w" and cnt: safe. A file of that name stays until FClose puts the new one in its
+//"s" with "w": safe. A file of that name stays until FClose puts the new one in its
 //place, and FDiscard drops the new one. Needs room for both.
 //(It uses $LK,"StrOcc",A="MN:StrOcc"$() for 'w', 'r', '+', 'c', 's')
   CFile *f=CAlloc(sizeof(CFile));
   CDirContext *dirc;
   U8 *full_name;
   I64 allocated;
-  Bool failed=FALSE,contiguous=StrOcc(flags,'c'),safe=StrOcc(flags,'s') && cnt>0;
+  Bool failed=FALSE,contiguous=StrOcc(flags,'c'),safe=ToBool(StrOcc(flags,'s'));
 
   f->clus=INVALID_CLUS;
   f->fblk_num=0;
@@ -173,12 +173,14 @@ U0 FClose(CFile *f)
   Bool failed=FALSE;
   CFile *drop;
   if (f) {
-    if (f->flags & FF_BUF_DIRTY) {
-      //The last buffered write can fail here. A private allocation is
-      //still safe to discard until directory publication begins.
-      try
-        ClusWrite(f->dv,f->clus_buf,f->clus,1);
-      catch {
+    if (f->flags & FF_WRITE) {
+      //The last buffered write can fail here, and the flush of all the others. A private
+      //allocation is still safe to discard until directory publication begins.
+      try {
+        if (f->flags & FF_BUF_DIRTY)
+          ClusBlkWriteLater(f->dv,f->clus_buf,f->clus,f->dv->spc);
+        if (!(f->flags & FF_LATER)) DrvFlush(f->dv);
+      } catch {
         if (f) {
           drop=f;
           f=NULL;
@@ -192,7 +194,9 @@ U0 FClose(CFile *f)
 	try {
 	  if (!(f->flags & FF_USE_OLD_DATETIME))
 	    f->de.datetime=Now;
-          if (!DirNew(dirc->dv,Fs->cur_dir,&f->de,ToBool(f->flags & FF_NEW_FILE)) &&
+          if (f->flags & FF_LATER && dirc->dv->fs_type==FSt_FAT32)
+            failed=!FAT32DirNew(dirc->dv,Fs->cur_dir,&f->de,ToBool(f->flags & FF_NEW_FILE),FALSE,TRUE);
+          else if (!DirNew(dirc->dv,Fs->cur_dir,&f->de,ToBool(f->flags & FF_NEW_FILE)) &&
               dirc->dv->fs_type==FSt_FAT32)
             failed=TRUE;
 	} catch {
@@ -226,7 +230,7 @@ I64 FSetClus(CFile *f,I64 c,I64 blk,Bool read)
 	if (i>dv->spc)
 	  i=dv->spc;
       }
-      ClusBlkWrite(dv,f->clus_buf,f->clus,i);
+      ClusBlkWriteLater(dv,f->clus_buf,f->clus,i);
       f->flags=f->flags & ~FF_BUF_DIRTY;
     }
     f->clus=c;
@@ -330,7 +334,7 @@ Bool FWriteBlocks(CFile *f,U8 *buf,I64 blk,I64 cnt)
   I64 spc=dv->spc,i,j,c=f->de.clus,c1,n;
   if (f->flags & FF_CONTIGUOUS) {
     if (c<=0) return FALSE;	//It never got any room: this would be the drive's first block
-    BlkWrite(dv,buf,Clus2Blk(dv,c)+blk,cnt);
+    BlkWriteLater(dv,buf,Clus2Blk(dv,c)+blk,cnt);
     blk+=cnt;
   } else {
     if (!c) {
@@ -382,8 +386,8 @@ Bool FWriteBlocks(CFile *f,U8 *buf,I64 blk,I64 cnt)
 	c++;
 	n++;
       }
-      if (n>1) {//Neighbours go out as one write: SATA disks flush after each
-	BlkWrite(dv,buf,Clus2Blk(dv,c-n+1),n*spc);
+      if (n>1) {//Neighbours go out as one write
+	BlkWriteLater(dv,buf,Clus2Blk(dv,c-n+1),n*spc);
 	f->clus=c;
 	f->file_clus_num=blk/spc+n-1;
 	MemCpy(f->clus_buf,buf+((n-1)*spc)<<BLK_SIZE_BITS,spc<<BLK_SIZE_BITS);
@@ -411,6 +415,7 @@ Bool FWriteBlocks(CFile *f,U8 *buf,I64 blk,I64 cnt)
     }
     if (f->de.size<blk<<BLK_SIZE_BITS)
       f->de.size=blk<<BLK_SIZE_BITS;
+    if (f->de.size==0x100000000) f->de.size--;	//As in FOpen: FAT can't say 4 GB
   }
   f->fblk_num=blk;
   return TRUE;
@@ -472,4 +477,46 @@ Bool FBlkWrite(CFile *f,U8 *buf,I64 blk=FFB_NEXT_BLK,I64 cnt=1)
     }
   }
   return FWriteBlocks(f,buf,blk,cnt);
+}
+
+I64 FCloseAll(CFile **a,I64 n)
+{//Close n files that were written for little more than the price of one: the data of all, a flush, the new
+//sizes of all, a flush. (Each FClose needs two.) Returns how many aren't safe on the disk. Their places in a
+//are INVALID_PTR then, the others NULL.
+  I64 i,step,bad=0;
+  CDrv **dv=CAlloc(n*sizeof(CDrv *));
+  CFile *f;
+  Bool ok;
+  for (i=0;i<n;i++)
+    if (a[i]) dv[i]=a[i]->dv;
+  for (step=0;step<4;step++)
+    for (i=0;i<n;i++)
+      if (dv[i]) {
+	f=a[i];
+	ok=FALSE;
+	try {
+	  if (!step) {
+	    if (f->flags&FF_BUF_DIRTY) ClusBlkWriteLater(f->dv,f->clus_buf,f->clus,f->dv->spc);
+	    f->flags=f->flags&~FF_BUF_DIRTY|FF_LATER;
+	  } else if (step==2) {
+	    a[i]=NULL;	//FClose frees it, also when it fails
+	    FClose(f);
+	  } else
+	    DrvFlush(dv[i]);
+	  ok=TRUE;
+	} catch
+	  Fs->catch_except=TRUE;
+	if (!ok) {
+	  dv[i]=NULL;
+	  bad++;
+	  a[i]=INVALID_PTR;
+	  if (step<2)
+	    try
+	      FDiscard(f);
+	    catch
+	      Fs->catch_except=TRUE;
+	}
+      }
+  Free(dv);
+  return bad;
 }

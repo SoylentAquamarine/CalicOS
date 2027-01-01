@@ -136,9 +136,10 @@ What a program prints stays in its window. It is not logged: it is the person's.
 | Restart or switching off | At once, then a line that says it was a clean stop |
 | Nothing new | Nothing is written |
 
-- **It adds to the end of a file** and doesn't write the whole file again. *Tried in QEMU:* 200 lines added one at a time with the file functions there are, size exact, no lost line, 0.13 seconds together. Not tried: a power cut in the middle
+- **It adds to the end of a file** and doesn't write the whole file again. *Tried in QEMU:* 200 lines added one at a time with the file functions there are, size exact, no lost line, 0.13 seconds together. A power cut after each single write was tried too, also with a disk that has a memory of its own (`cut_cache_vm.py`)
+- **All files of one round are finished together:** first the new lines of all, then the disk puts down what it has in its own memory, then the new sizes of all, and that once more. That is two such waits for eight files instead of sixteen. On a USB stick each can take seconds. Only after that the lines leave the memory. A file that fails is tried again, the others count
 - **Wear, an estimate:** if all eight files had news every 30 seconds all day, about 180 MB a day. A normal day in quiet is a small part of that
-- After an `error` the drive is asked to empty its own cache too, so that a power cut doesn't take the line
+- When a round is through, its lines are safe from a power cut, as long as the disk does what it says
 
 **Limits.** Each file grows to 512 KB, or for 30 days. Then it becomes `Storage.1.log`, the older ones move up by one, and the oldest is deleted. Three older ones are kept: **16 MB for everything**. In debug 1 MB and seven older ones: 64 MB. Files older than 90 days are deleted.
 

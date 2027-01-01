@@ -98,8 +98,8 @@ I64 ClusRead(CDrv *dv,U8 *buf,I64 c,I64 cnt)
   return ClusBlkRead(dv,buf,c,cnt*dv->spc);
 }
 
-I64 ClusBlkWrite(CDrv *dv,U8 *buf,I64 c,I64 blks)
-{//Accepts blk count, so padding on last clus is not written.
+I64 ClusBlkWriteLater(CDrv *dv,U8 *buf,I64 c,I64 blks)
+{//Accepts blk count, so padding on last clus is not written. Not safe on the disk before DrvFlush.
   I64 i,c1;
   Bool unlock;
   DrvChk(dv);
@@ -108,7 +108,7 @@ I64 ClusBlkWrite(CDrv *dv,U8 *buf,I64 c,I64 blks)
     unlock=DrvLock(dv);
     switch (dv->fs_type) {
       case FSt_REDSEA:
-	BlkWrite(dv,buf,c,blks);
+	BlkWriteLater(dv,buf,c,blks);
 	c=0;
 	break;
       case FSt_FAT32:
@@ -124,7 +124,7 @@ I64 ClusBlkWrite(CDrv *dv,U8 *buf,I64 c,I64 blks)
 		FATDataClus(dv,c));
 	  if (i>blks)
 	    i=blks;
-	  BlkWrite(dv,buf,dv->data_area+c1*dv->spc,i);
+	  BlkWriteLater(dv,buf,dv->data_area+c1*dv->spc,i);
 	  buf+=i<<BLK_SIZE_BITS;
 	  blks-=i;
 	}
@@ -140,6 +140,14 @@ I64 ClusBlkWrite(CDrv *dv,U8 *buf,I64 c,I64 blks)
   return c;
 }
 
+I64 ClusBlkWrite(CDrv *dv,U8 *buf,I64 c,I64 blks)
+{//It is on the disk when this returns, after all that was written before.
+  DrvFlush(dv);
+  c=ClusBlkWriteLater(dv,buf,c,blks);
+  DrvFlush(dv);
+  return c;
+}
+
 I64 ClusWrite(CDrv *dv,U8 *buf,I64 c,I64 cnt)
 {//Write clus cnt from buf to drv.
   return ClusBlkWrite(dv,buf,c,cnt*dv->spc);
@@ -150,15 +158,16 @@ U0 ClusFileWrite(CDrv *dv,U8 *buf,I64 c,I64 size)
 //from buf, up to 511 bytes of whatever lies after it in memory would end up on the disk.
   I64 n=size>>BLK_SIZE_BITS,left=size&(BLK_SIZE-1),blk=c+n;
   U8 *last;
-  ClusBlkWrite(dv,buf,c,n);
+  ClusBlkWriteLater(dv,buf,c,n);
   if (left) {
     if (dv->fs_type==FSt_FAT32)
       blk=Clus2Blk(dv,ClusNumNext(dv,c,n/dv->spc))+n%dv->spc;
     last=CAlloc(BLK_SIZE);
     MemCpy(last,buf+(n<<BLK_SIZE_BITS),left);
-    BlkWrite(dv,last,blk,1);
+    BlkWriteLater(dv,last,blk,1);
     Free(last);
   }
+  DrvFlush(dv);	//Whole, before a name leads to it
 }
 
 I64 ClusAlloc(CDrv *dv,I64 c=0,I64 cnt=1,Bool contiguous=FALSE)

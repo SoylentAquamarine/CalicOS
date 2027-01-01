@@ -78,7 +78,8 @@ for (si=0;si<20;si++) {
 CatPrint(st,"voices %%d\n",SoundVoiceFree);
 FileWrite("::/Home/StrT.TXT",st,StrLen(st));
 ''' % (FRAMES, FRAMES)
-WANT = [f"played {FRAMES} gaps 0", "gaps 2", "paused 3192 3192", "flushed 8192", "gaps 2", "recent 4096 0",
+# One gap, not two: only running dry between samples counts. What was put in last ended, and the rest was flushed
+WANT = [f"played {FRAMES} gaps 0", "gaps 1", "paused 3192 3192", "flushed 8192", "gaps 1", "recent 4096 0",
         "refused 0 0", "voices 0"]
 
 
