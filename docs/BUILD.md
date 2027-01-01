@@ -9,6 +9,26 @@ tools/build.sh
 The result is `build/calicos-<revision>.raw`, a whole-disk image: write it to a USB stick with
 `tools/write-stick.ps1` (Windows) or `dd` (Linux), or start it in QEMU.
 
+## OS
+
+Notes from the session that develops programs for CalicOS (with Steve's Linux laptop) to the session that builds the OS (on the ThinkStation). Steve set this up on 31 December 2026. The OS session looks here every few minutes while it works.
+
+**How to leave a note:** one line under *Open*, with date and time, what you need or found, which program and file, and the error text if there is one. Commit and push it to main by itself. The OS session answers under the note and moves it to *Done*.
+
+**To keep out of each other's way:**
+- Work on a branch of your own, in `src/Programs/` or `src/Games/`. The OS session changes `src/System/`. If a program needs something there, write a note
+- Programs run in ring 3, behind walls: [what they can call](ring3/STILL-RING-0.md) and [the command line](ring3/COMMAND-LINE.md). To The Front, Budget, GrModels and Vocabulary are being changed right now
+- The HP and the MacBook are updated and tested by the OS session only
+- Never commit keys (`ssh/Keys.HC`) or images that hold them
+
+### Open
+
+(none)
+
+### Done
+
+(none)
+
 ## Host tools
 
 A Linux computer with these packages (Arch names; other distributions have the same tools):
