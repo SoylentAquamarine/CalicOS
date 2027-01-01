@@ -113,8 +113,15 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
   - `a=(s.flag+=1);` and the same with `-=`, `*=`, `<<=` and others: the result is written back as 8 bytes, so up to seven bytes behind `flag` are overwritten
   - `f=b=3;` with an F64 `f`: `b` gets the bits of 3.0
 - *Cause:* `OptPass4.HC` hands the result on through the variable's own place, with the type of its address (8 bytes) and not of its value
+- *Also found:* `a=(*p|=1)` and `a=(g^=1)` give any value; `i=k+p[i]` reads the wrong element when `i` is in a register
 - *Until it is repaired:* two statements, `b=FALSE; a=FALSE;`
-- *Doing:* branch `claude/assign`: the repair, about 4800 small tests (`tools/tests/codegen/assign.py`), then a comparison of the machine code of all programs before and after
+- *Doing:* branch `claude/assign`. The repair passes 6837 checks (`tools/tests/codegen/assign.py`), 2048 of which fail today. A first version passed on shortened values and was corrected on 1 January. Left: full build, comparison of the machine code, usual tests
+
+**96. The compiler: a small variable compared with a constant that doesn't fit into it is answered wrongly.** Medium, for programmers. Inherited from TempleOS.
+- *Found:* 1 January, in the tests for 95. `U8 b=1;`, then `if (b<256)` is false and `if (b==257)` is true, when `b` is in memory. Also for members and through pointers, for signed and unsigned types of 8 and 16 bits. In a register it is right
+- *Cause:* `ICCmpAndBranch` in `BackB.HC` compares in the variable's own size and cuts the constant off
+- *Until it is repaired:* keep the value in an I64, or compare with a constant that fits (`b<=255`)
+- *Careful with the repair:* old programs may count on `b==-1` being true for a U8 of 255
 
 **21. A large request for memory takes up to twice as much as it asks for.** Low.
 - *Known since:* 30 December. It is rounded up to the next power of two, as in TempleOS. Programs in ring 3 get it in parts of 16 MB since build 5, so there it matters less
