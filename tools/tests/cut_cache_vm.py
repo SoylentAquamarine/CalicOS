@@ -291,8 +291,13 @@ class Volume:
     def folder(self, c, path, seen, bad, mates):
         """[(name, first cluster, size or "dir")], and .places: name -> (sector, slot, its move mark)"""
         out, long, whole = [], {}, 0
+        before = None
         for n, c in enumerate(self.chain(c, path or "the root", seen, bad, mates)):
             block = self.cluster(c)
+            if self.links_now is not None and block[0]:     # An empty one may have been added just now
+                if before and self.second(before) != c or not self.second(c):
+                    bad[f"{path or 'the root'}: another chain in the second table"] += 1
+            before = c
             for i in range(0, len(block), 32):
                 e = block[i:i+32]
                 if not e[0]:
@@ -335,6 +340,12 @@ class Volume:
         return out
 
     places, links_now = {}, None
+
+    def second(self, c):
+        """A cluster's link in the second table. That one is for when the first can't be read"""
+        if self.info is None or self.fats != 2:
+            return self.links_now.get(c)
+        return int.from_bytes(self.sector(self.fat + self.span + c//128)[c % 128*4:c % 128*4 + 4], "little") & 0xFFFFFFF
 
     def look(self, wanted=lambda name: True):
         """(name -> "dir" or (size, content), serious damage, harmless damage). Content None: not wanted"""
@@ -383,6 +394,8 @@ class Volume:
                         int.from_bytes(self.sector(self.fat + self.span + c//128)[c % 128*4:c % 128*4 + 4], "little") & 0xFFFFFFF
                         != self.links_now.get(c) for c in chain[:need - 1]):
                     bad[f"{name}: another chain in the second table"] += 1
+                elif need and len(chain) >= need and not self.second(chain[need - 1]):
+                    bad[f"{name}: its last cluster is free in the second table"] += 1
                 if len(chain) > need:
                     soft["a chain longer than its file"] += 1
                 got[name] = size, b"".join([self.cluster(c) for c in chain[:need]])[:size] if wanted(name) else None

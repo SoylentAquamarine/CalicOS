@@ -676,7 +676,9 @@ U0 FATCountForget(CDrv *dv)
 
 U0 FAT32FreeClus(CDrv *dv,I64 c)
 {//No name may lead to these clusters any more, on the disk. Without a flush: what a power cut takes
-//from this is lost room, and no file.
+//from this is lost room, and no file. That is so on purpose, for new chains too (FATReserve), as each flush
+//costs time on a stick: after a cut, chains that no name leads to may end in free clusters, and there the two
+//copies of the table may differ. For every chain with a name both copies are right, as far as its data go.
   Bool unlock,unlock_break;
   DrvChk(dv);
   if (dv->fat_no_mirror) return;
