@@ -528,7 +528,8 @@ def compare(name, case, c, ours):
                     x, y = ({k: v[:80] for k, v in d.items() if d.get(k) != e.get(k)}
                             for d, e in ((x, y), (y, x)))
                 bad.append(f"start {n} {part}: C {x!r}, Calico C {y!r}")
-        if b.get("handoff"):  # mode bits 3 to 7 came after the C loader
+        if b.get("handoff"):  # mode bits 3 to 7 came after the C loader. A copy: efi_m5 needs the real one
+            b = dict(b)
             info = bytearray(b["handoff"][2])
             info[4] &= 7
             b["handoff"] = (*b["handoff"][:2], bytes(info))
