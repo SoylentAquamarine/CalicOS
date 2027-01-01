@@ -26,7 +26,7 @@
 
 ## Log
 
-**1 Jan, 11:50. In main: the compiler's repairs (Calico C 0.15, known problem 100). And drawing on the HP can be 40 times faster.**
+**1 Jan, 11:45. In main: the compiler's repairs (Calico C 0.15, known problem 100). And drawing on the HP can be 40 times faster.**
 - *Compiler:* a review found 13 faults that gave wrong results without a word, all from TempleOS, and random programs found 3 more. 15 are repaired, one gives a warning now. No place in CalicOS itself was hit. What changes for programmers: [CALICO-C-CHANGELOG.md](../CALICO-C-CHANGELOG.md)
 - *Tests:* all new checks fail before and pass after, run directly on the HP and the MacBook (Steve's idea: it doesn't wait for a virtual machine). Full build, start-up 25 of 25, ring 3 and command line in QEMU. The old compiler hung the HP once in a test; the watchdog restarted it
 - *Drawing, measured on the HP:* the whole picture took 125 ms. With write combining, where the processor collects the dots before it sends them, it takes 3 ms. This was a measurement, all put back. It now gets built in
