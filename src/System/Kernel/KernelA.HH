@@ -2058,6 +2058,7 @@ class CCodeCtrl
 
 #define LFSF_DOC	1
 #define LFSF_DEFINE	2
+#define LFSF_ENDED	4	//Its last line end was given
 class CLexFile
 {
   CLexFile *next;
@@ -4298,6 +4299,7 @@ public class CR3Proc
   CHashTable *syms;	//The names it offers to modules that come later, or NULL
   I64	img_next;	//Where the next one goes
   I64	log_us,log_may,log_len,log_left;	//LogProgram: how much it may still say
+  U8	*tab_old;	//The table as it was, while a module is taken in: R3LoadUndo
 };
 
 #help_index ""

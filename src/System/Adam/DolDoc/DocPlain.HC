@@ -543,9 +543,15 @@ pd_err:
   return doc_e;
 }
 
+Bool DocStrange(CDoc *doc)
+{//Is this text from a program in ring 3: its file, or what it wrote in its window? A key that makes commands of it
+//must not run them. FALSE if doc is walled anyway
+  return !(doc->flags&DOCF_WALLED) && (Fs->r3_proc || DocWalled(doc->filename.name));
+}
+
 U0 DocEntryToggle(CDoc *doc)
 {
-  Bool unlock=DocLock(doc),old_color_names;
+  Bool unlock=DocLock(doc),old_color_names,walled;
   CDocEntry *doc_ce=doc->cur_entry,*cl1,*doc_ce2;
   U8 ch,*st,*st2;
   I64 i,j,k;
@@ -619,7 +625,11 @@ U0 DocEntryToggle(CDoc *doc)
 	StrCpy(doc_ce->tag+i,doc_ce->tag+j+1);
 	doc->cur_col=i;
 	st2=MStrPrint("%q",st);
-	if (doc_ce=DocPrint(doc,st2)) {
+	walled=DocStrange(doc);
+	if (walled) doc->flags|=DOCF_WALLED;
+	doc_ce=DocPrint(doc,"%s",st2);
+	if (walled) doc->flags&=~DOCF_WALLED;
+	if (doc_ce) {
 	  doc->cur_entry=doc_ce;
 	  doc->cur_col=doc_ce->min_col;
 	}
@@ -641,7 +651,7 @@ U0 DocEntryToggle(CDoc *doc)
 
 U0 DocFlagsToggle(CDoc *doc,I64 tog_flags)
 {
-  Bool	unlock=DocLock(doc);
+  Bool	unlock=DocLock(doc),walled=DocStrange(doc);
   I64 size,flags=doc->flags^tog_flags;
   U8 *st;
   CDocUndo *u_next,*u_last;
@@ -658,7 +668,9 @@ U0 DocFlagsToggle(CDoc *doc,I64 tog_flags)
   doc->undo_head.last=u_last;
   DocUndoCntSet(doc);
   doc->flags=flags&~(DOCF_NO_CURSOR|DOCG_BL_IV_UL|DOCF_WORD_WRAP);
+  if (walled) doc->flags|=DOCF_WALLED;	//Plain text that a program in ring 3 wrote: its commands don't run because of a key
   DocLoad(doc,st,size);
+  if (walled) doc->flags&=~DOCF_WALLED;
   doc->flags|=flags&DOCF_NO_CURSOR;
   DocCenter(doc);
   if (unlock)

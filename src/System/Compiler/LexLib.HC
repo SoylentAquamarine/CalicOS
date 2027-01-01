@@ -22,8 +22,14 @@ U0 LexPush(CCmpCtrl *cc)
 
 U0 LexPopRestore(CCmpCtrl *cc)
 {//Restore token-stream saved-point.
-//Bad things can happen if you cross an #include file boundary.
+//It has to be in the same file: another one would get this one's name and document, and they'd be freed twice
+//There always is a file: LexGetChar keeps the last one, only CmpCtrlDel takes it away
   CLexFile *tmpf=cc->lex_prs_stk;
+  if (tmpf->full_name!=cc->lex_include_stk->full_name) {
+    cc->lex_prs_stk=tmpf->next;
+    Free(tmpf);
+    LexExcept(cc,"This must begin and end in the same file or #define, at ");
+  }
   cc->cur_buf_ptr=tmpf->buf_ptr;
   if (cc->last_U16=tmpf->last_U16)
     cc->flags|=CCF_USE_LAST_U16;
