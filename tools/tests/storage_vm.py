@@ -1123,13 +1123,16 @@ def flush(image, folder, say, kinds=[k for k in FLUSH_ANSWERS if k not in SECOND
 
 REFUSED = COMMON + r'''
 Bool (*rf_real)(U8 *buf,I64 blk,I64 cnt,Bool wr);
-I64 rf_asked=0,rf_no=0;
+I64 rf_asked=0,rf_no=0,rf_skip=0;
 Bool RfXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
-{//The disk takes each write. Ordered to put them down for good, it says no rf_no times, then yes
+{//The disk takes each write. Ordered to put them down for good, it says yes rf_skip times, no rf_no times, then yes
   if (wr==TRUE) {
     rf_asked++;
-    if (rf_no) {
+    if (rf_skip)
+      rf_skip--;
+    else if (rf_no) {
       rf_no--;
+      if (cnt>0) (*rf_real)(buf,blk,cnt,2);
       return FALSE;
     }
   }
@@ -1152,6 +1155,22 @@ I64 RfAll()
   if (!e) return -1;
   all=e->val;
   return (*all)(3.0);
+}
+U0 RfAgain(CDrv *dv)
+{//As if it was mounted again
+  rf_no=rf_skip=0;
+  LBtr(&dv->fs_type,FStf_DISABLE);
+  dv->bd->flags&=~0x1000;
+}
+I64 rf_held=0;
+U0 RfHold(CDrv *dv)
+{//Works with the drive for a second. Then the disk is pulled out
+  CBlkDev *bd=dv->bd;
+  DrvLock(dv);
+  rf_held=1;
+  Sleep(1000);
+  DrvDel(dv);
+  BlkDevUnlock(bd);
 }
 I64 rf_kind=0,rf_scsi=0;
 U8 rf_sense[18];
@@ -1185,11 +1204,14 @@ Bool RfScsi(CScsiDisk *d,U8 *cdb,I64 cdb_len,U8 *buf,I64 len,Bool wr)
 }
 U0 Main()
 {
-  U8 l,x=0,*b=Pat(4096,3);
+  U8 l,x=0,y=0,*b=Pat(4096,3);
   I64 i;
-  CDrv *dv;
+  CDrv *dv,*dy;
   CFile *f1,*f2;
-  Bool a;
+  Bool a,c;
+  Bool (*sync)(CBlkDev *bd,Bool eject);
+  CHashExport *e=HashFind("DiskSync",Fs->hash_table,HTT_EXPORT_SYS_SYM);
+  sync=e->val;
   for (i=0;i<4;i++) {
     rf_kind=i;
     rf_scsi=0;
@@ -1198,10 +1220,14 @@ U0 Main()
     Say("a SCSI disk that only says \"I don't know that\" isn't asked again",rf_scsi && scsi_disk[scsi_cnt-1].no_sync==(i>=2));
   }
   for (l='D';l<='S';l++)
-    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) x=l;
-  Say("the disk is found",x);
-  if (!x) return;
+    if (Let2Drv(l,FALSE) && FileFind(N(l,"FATMARK.TXT"))) {
+      if (!x) x=l;
+      else y=l;
+    }
+  Say("both disks are found",x && y);
+  if (!x || !y) return;
   dv=Let2Drv(x);
+  dy=Let2Drv(y);
   rf_real=dv->bd->RAM_dsk;
   dv->bd->RAM_dsk=&RfXfer;
   Say("a file is saved",Put(N(x,"Del.TXT"),9000,1));
@@ -1225,6 +1251,51 @@ U0 Main()
   Say("the flush of all drives tells it",RfAll>0);
   Say("files on it can still be read",FileFind(N(x,"FATMARK.TXT")));
   Say("the other disks go on",Put("C:/Home/After.TXT",5000,2) && Is("C:/Home/After.TXT",5000,2));
+  RfAgain(dv);	//Now the second flush fails, that of the folder's sector
+  RfAll;
+  rf_asked=0;
+  rf_skip=rf_no=1;
+  a=Put(N(x,"F3.DAT"),3000,1);
+  CatPrint(so,"saving asked %d times\n",rf_asked);
+  Say("the folder isn't put down: the file isn't saved",!a && !rf_no);
+  Say("the flush of all drives tells that too",RfAll>0);
+  Say("programs see that the disk can't be written",!DrvIsWritable(x));
+  Say("the tray doesn't call it safe",!DiskOffline(x));
+  LBtr(&dv->fs_type,FStf_DISABLE);
+  Say("nothing more is written to it",!Put(N(x,"F4.DAT"),3000,2));
+  LBts(&dv->fs_type,FStf_DISABLE);	//A partition table is only written when nothing is mounted
+  dv->bd->RAM_dsk=rf_real;
+  BlkDevLock(dv->bd);
+  dv->bd->flags&=~0x1000;
+  a=DiskTableReady(dv->bd);
+  dv->bd->flags|=0x1000;
+  Say("nor is a partition table, which would work without the mark",!DiskTableReady(dv->bd) && a);
+  BlkDevUnlock(dv->bd);
+  dv->bd->RAM_dsk=&RfXfer;
+  RfAgain(dv);
+  Put(N(x,"Del.TXT"),9000,1);
+  Del(N(x,"Del.TXT"));
+  rf_no=1;
+  a=(*sync)(dv->bd,FALSE);
+  c=(*sync)(dv->bd,FALSE);
+  Say("the tray's own flush fails, and a later one that works doesn't hide it",!a && !rf_no && !c && !Put(N(x,"F5.DAT"),3000,2));
+  RfAgain(dv);
+  RfAll;
+  dy->bd->flags|=0x1000;
+  i=RfAll;
+  CatPrint(so,"all drives: %d\n",i);
+  Say("one disk with two drives counts once",i==1);
+  RfAgain(dy);
+  Put(N(y,"Del.TXT"),9000,1);
+  Spawn(&RfHold,dv,"Hold");
+  while (!rf_held) Sleep(1);
+  Del(N(y,"Del.TXT"));
+  a=ToBool(dy->bd->flags&BDF_UNFLUSHED);
+  i=-9;
+  try i=RfAll;
+  catch Fs->catch_except=TRUE;
+  CatPrint(so,"all drives: %d, something waited on the next disk %d, still waits %d\n",i,a,ToBool(dy->bd->flags&BDF_UNFLUSHED));
+  Say("one is pulled out while it waits: that counts, and the next disk gets its flush",i==1 && !ToBool(dy->bd->flags&BDF_UNFLUSHED));
 }
 try Main;
 catch {
@@ -1239,9 +1310,10 @@ FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
 
 def refused(image, folder, say):
     raw, c = boot_disk(image, folder, REFUSED)
-    extra = folder / "extra.raw"
+    extra, second = folder / "extra.raw", folder / "second.raw"
     test_disk(extra, False)
-    text, _ = vm(folder, sata(raw) + sata(extra, "e", 1), 120,
+    test_disk(second, True)
+    text, _ = vm(folder, sata(raw) + sata(extra, "e", 1) + sata(second, "f", 2), 120,
                  lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
     for line in text.splitlines():
         if line != "END":

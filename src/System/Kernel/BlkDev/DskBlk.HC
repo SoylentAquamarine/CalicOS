@@ -79,8 +79,6 @@ Bool BlkRead(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
   return res;
 }
 
-#define BDF_FLUSH_FAILED	0x1000	//Belongs to the other BDF_ in KernelA.HH
-
 U0 DrvFlush(CDrv *dv)
 {//Everything BlkWriteLater wrote is on the disk itself when this returns. It costs nothing if
 //there was nothing. If the disk fails at it, nobody knows what it kept: don't trust the cache. A second
@@ -90,8 +88,10 @@ U0 DrvFlush(CDrv *dv)
   CBlkDev *bd;
   CDrv *d;
   I64 i;
+  U8 let;
   Bool unlock,asked=FALSE;
   DrvChk(dv);
+  let=dv->drv_let;	//It may be pulled out meanwhile
   bd=dv->bd;
   if (bd->flags&BDF_FLUSH_FAILED) throw('NvIO');
   if (!(bd->flags&BDF_UNFLUSHED)) return;
@@ -120,7 +120,7 @@ U0 DrvFlush(CDrv *dv)
   } catch {
     if (asked && Fs->except_ch!='Break') {//Not if it was pulled out while we waited, or Ctrl-Alt-C
       bd->flags|=BDF_FLUSH_FAILED;
-      LogPut(LP_FILES,LL_ERROR,"Drive %C couldn't put down what was written. Nothing more is written to this disk",Drv2Let(dv));
+      LogPut(LP_FILES,LL_ERROR,"Drive %C couldn't put down what was written. Nothing more is written to this disk",let);
     }
     for (i=0;i<DRVS_NUM;i++) {
       d=&blkdev.drvs[i];
@@ -197,6 +197,7 @@ Bool BlkWrite2(CDrv *dv,U8 *buf,I64 blk,I64 cnt,Bool later)
   Bool (*nv_cb)(U8 *buf,I64 blk,I64 cnt,Bool wr);
   CBlkDev *bd=dv->bd;
   I64 wr=TRUE;
+  Bool flush=FALSE;
   if (DrvReadOnlyFS(dv)) return FALSE;
   if (cnt<=0) return TRUE;
   DrvChk(dv);
@@ -210,13 +211,13 @@ Bool BlkWrite2(CDrv *dv,U8 *buf,I64 blk,I64 cnt,Bool later)
     if (dv->drv_offset && blk<dv->drv_offset ||
 	  blk+cnt>dv->drv_offset+dv->size)
       throw('Drv');
-    if (bd->type==BDT_NVME && !(bd->flags&BDF_LATER) || bd->type==BDT_ATAPI || bd->type==BDT_RAM)
-      later=FALSE;	//This one can't be told to wait
-    if (later) {
+    if (!later) DrvFlush(dv);	//What was written before this is on the disk before it
+    if (!(bd->type==BDT_NVME && !(bd->flags&BDF_LATER) || bd->type==BDT_ATAPI || bd->type==BDT_RAM)) {
+//(Those can't be told to wait.) The flush is a step of its own, so that DrvFlush sees it fail
+      flush=!later;
       bd->flags|=BDF_UNFLUSHED;	//Before the write: if it fails, a part may be in the disk's memory
       wr=2;
-    } else
-      DrvFlush(dv);	//What was written before this is on the disk before it
+    }
     if (cnt>0) {
       switch (bd->type) {
 	case BDT_NVME:
@@ -232,16 +233,16 @@ Bool BlkWrite2(CDrv *dv,U8 *buf,I64 blk,I64 cnt,Bool later)
 	case BDT_ISO_FILE_READ:
 	case BDT_ISO_FILE_WRITE:
 	  if (!FBlkWrite(bd->file_dsk,buf,blk,cnt)) throw('File');
-	  if (!later) DrvFlush(bd->file_dsk->dv);
 	  break;
 	case BDT_ATA:
 	case BDT_ATAPI:
-	  res=ATAWBlks(dv,buf,blk,cnt,!later);
+	  res=ATAWBlks(dv,buf,blk,cnt,FALSE);
 	  break;
       }
       bd->last_time=tS;
       if (bd->flags & BDF_READ_CACHE)
 	DskCacheAdd(dv,buf,blk,cnt);
+      if (flush) DrvFlush(dv);
     }
     if (unlock)
       DrvUnlock(dv);

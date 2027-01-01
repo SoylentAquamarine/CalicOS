@@ -102,7 +102,8 @@ Bool SlotDo(I64 action,I64 slot=0,U8 *id=NULL)
       at=dv->drv_offset+SR_FIRST;
       if (which==SR_RIGHT) at=dv->drv_offset+SR_SECOND;
       cb=bd->RAM_dsk;
-      if ((*cb)(out,at,1,TRUE) && DiskSync(bd,FALSE) && DiskRead(bd,b,at) &&
+      bd->flags|=BDF_UNFLUSHED;
+      if ((*cb)(out,at,1,2) && DiskSync(bd,FALSE) && DiskRead(bd,b,at) &&
 	    !MemCmp(b,out,BLK_SIZE))
 	res=TRUE;
     }

@@ -248,7 +248,7 @@ Bool DrvReadOnlyFS(CDrv *dv)
 CBlkDev *DrvIsWritable(U8 drv_let=0,Bool except=FALSE)
 {//Is drive writable?
   CBlkDev *bd;
-  if (!(bd=Let2BlkDev(drv_let,except)) || bd->flags & BDF_READ_ONLY ||
+  if (!(bd=Let2BlkDev(drv_let,except)) || bd->flags & (BDF_READ_ONLY|BDF_FLUSH_FAILED) ||
         DrvReadOnlyFS(Let2Drv(drv_let))) {
     if (except)
       throw('Drv');
