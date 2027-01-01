@@ -38,8 +38,8 @@ The first time, CalicOS shows the other computer's key and asks whether it is th
 - **The other computer's key** is kept in `C:/etc/ssh/KnownHosts.TXT`, written as OpenSSH writes it. Your user name and your key are not sent before it was checked.
 - **Your secret key** is in `C:/etc/ssh/UserKey.TXT`. It is never sent or shown. Programs in ring 3 (the part of the processor for programs that aren't trusted) can't open that folder. The file isn't locked with a password: whoever has the disk, or runs a program with full rights, can read it.
 - **A password** is asked for only if your key isn't accepted and the other side allows passwords. It isn't shown while you type, not kept and not logged.
-- **The firewall** gets one rule, for this one address and port. The rule goes when the connection ends, also when the window is closed. Nothing is opened for calls from outside.
-- **What the other side sends** is not trusted. Lengths, counts and sizes are checked. Text is shown as text: a `$` can't start a document command, and nothing that is sent is run. Titles, the clipboard and similar requests of programs there are ignored.
+- **The firewall** gets one rule, for this one address and port. The rule goes when the connection ends, also when the window is closed or you press Ctrl-Alt-C. The other side is told first, so that its programs end too. Nothing is opened for calls from outside.
+- **What the other side sends** is not trusted. Lengths, counts and sizes are checked. Text is shown as text: a `$` can't start a document command, and nothing that is sent is run. Titles, the clipboard and similar requests of programs there are ignored. A file that `SshGet` copies is kept as it is: if it holds document commands or links, the editor shows them as such, as in any other file. Look before you click a link in it.
 - **Processors without a random generator of their own** (such as the MacBook's): making a key asks you to type about 60 letters, because the exact moments of typing can't be guessed. Without a key such a computer doesn't connect at all, also not with a password. The secrets of each connection are mixed with your key, so that they can't be guessed either.
 
 ## Limits
@@ -69,7 +69,8 @@ The first time, CalicOS shows the other computer's key and asks whether it is th
 `python3 -B tools/tests/ssh_client_vm.py IMAGE` starts an OpenSSH 10 of its own on this computer's loopback address, with keys made for the test, and a second server that breaks the rules. It takes about 4 minutes. All of this passed:
 
 - **Connection:** making a key (OpenSSH reads it and shows the same fingerprint), the first visit with no and yes, a refused key, a changed host key, a damaged list of known computers, wrong addresses. New keys in the middle of a connection, with OpenSSH every 200 KB. Ctrl-Alt-C, a closed window and `FwLoad;` in between: the firewall's rule was gone each time. A processor without a random generator (an emulated one).
-- **37 broken answers**, each refused with a reason: lengths of 4 GB, damaged lists, a packet slipped in before the keys (Terrapin), a known host key without its secret half, a damaged seal, data without end, for another channel or past the allowed room, a channel to us. A server that goes silent is given up after 30 seconds. Text with document commands in it was shown and not run.
+- **39 broken answers**, each refused with a reason: lengths of 4 GB, damaged lists, a packet slipped in before the keys (Terrapin), a known host key without its secret half, a damaged seal, data without end, for another channel or past the allowed room, a channel to us, empty messages instead of an answer. A server that goes silent is given up after 30 seconds. Text with document commands in it was shown and not run.
+- **What is left behind** when a connection ends at a bad moment: Ctrl-Alt-C or a stopped task while calling, a name server that doesn't answer. A terminal where nobody types for 45 seconds, while the other side asks for signs of life every 3.
 - **Password** login with the test's own server only. Not with OpenSSH.
 - **Copying:** 700 KB each way, with a quote, a space and a `$` in the name; empty and missing files; wrong sizes; permissions of a replaced file.
 - **Terminal:** bash, less, top, htop, vim, tmux, a program with curses, another window size, looking back. 12 random mixes of 900 commands gave the same screen as tmux. Where tmux and xterm differ, we follow xterm, checked against written answers (there was no xterm here to compare with). 676 KB of nonsense did no harm.
@@ -83,4 +84,5 @@ The first time, CalicOS shows the other computer's key and asks whether it is th
 - nano (it isn't installed on the computer the tests ran on), working in Claude Code itself, sessions of hours.
 - SSH servers other than OpenSSH.
 - Two connections at the same time from two windows.
-- Nobody else has checked the code for security.
+- A name for a file there that starts with `-`.
+- A second reader checked the code for security on 31 December 2026 and repaired what was found. That was no check by a specialist from outside, and the arithmetic (`Crypto.HC`) was only read, not proved.
