@@ -255,7 +255,25 @@ def main():
         else:
             heard.append([name, 1])
     print("     heard:", ", ".join(f"{n} {k/10} s" for n, k in heard))
-    songs = [n for n, k in heard if n != "-" and k > 5]
+    songs = []  # Less than 0.6 s is a change from one to the next, or a hole: those are counted below
+    whole = []
+    for n, k in heard:
+        if k <= 1 and whole:
+            continue
+        if whole and whole[-1][0] == n:
+            whole[-1][1] += k
+        else:
+            whole.append([n, k])
+    songs = [n for n, k in whole if n != "-" and k > 5]
+    fine, holes, quiet = rate//100, [], 0
+    for i in range(0, len(left)-fine, fine):  # Every 0.01 s
+        if max(left[i:i+fine]) == min(left[i:i+fine]) == 0:
+            quiet += 1
+        else:
+            if 2 <= quiet < 50:
+                holes.append(f"{quiet*10} ms at {i/rate:.1f} s")
+            quiet = 0
+    print("     short silences:", ", ".join(holes) or "none")
     check(songs == ["b-mid", "c-high", "a-low", "c-high", "b-mid"] or songs == ["b-mid", "c-high", "a-low", "c-high"],
           f"the right songs in turn: {songs}")
     first = next((k for n, k in heard if n == "b-mid"), 0)
