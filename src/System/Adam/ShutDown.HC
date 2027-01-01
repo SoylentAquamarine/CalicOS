@@ -782,6 +782,34 @@ U0 SdGateSet(Bool shut)
   else LBtr(&sd_gate,1);
 }
 
+I64 SdOtherWrites()
+{//How many tasks are inside a file write now. A task that waits for a disk counts as one too, since the
+//drivers let other tasks run there (DskRest in the kernel). Not the shutdown's own disk tasks: one
+//that was left behind with a slow disk is named as that disk already.
+  I64 c,guard,n=0,*writes=SdKernel("fs_writes");
+  CTask *t,*t0;
+  if (!writes) return 0;
+  if (*writes<=0) return 0;
+  if (!sd_fs_task) return *writes;
+  for (c=0;c<mp_cnt;c++) {
+    PUSHFD
+    CLI
+    t0=t=cpu_structs[c].seth_task;
+    guard=0;
+    do {
+      if (TaskValidate(t)) {
+	if (t->fs_wr>0) {
+	  if (StrCmp(t->task_name,"ShutDown disk")) n++;
+	}
+	t=t->next_task;
+      } else
+	t=t0;
+    } while (t!=t0 && ++guard<4096);
+    POPFD
+  }
+  return n;
+}
+
 U0 SdWriters()
 {//The tasks that are inside a file write now, by name: in the log, and as skipped
   I64 c,guard,n=0,i;
@@ -795,7 +823,9 @@ U0 SdWriters()
       guard=0;
       do {
 	if (TaskValidate(t)) {
-	  if (t->fs_wr>0 && n<4) SdTitle(name[n++],t);
+	  if (t->fs_wr>0 && n<4) {
+	    if (StrCmp(t->task_name,"ShutDown disk")) SdTitle(name[n++],t);
+	  }
 	  t=t->next_task;
 	} else
 	  t=t0;
@@ -1145,8 +1175,8 @@ U0 SdWrites()
   SdStep("waiting for writes to finish");
   if (writes) {
     end=SdUntil(SD_MS_LOCK);
-    while (*writes>0 && cnts.jiffies<end) Sleep(10);
-    if (*writes>0) {
+    while (SdOtherWrites>0 && cnts.jiffies<end) Sleep(10);
+    if (SdOtherWrites>0) {
       sd_unsafe=TRUE;
       SdWriters;
     }
@@ -1161,7 +1191,7 @@ U0 SdWrites()
 
 U0 SdDown()
 {//Steps 3 to 5. Each in its own try: a fault in one must not keep the computer on
-  I64 t0=cnts.jiffies,*writes=SdKernel("fs_writes"),*cut=SdKernel("fs_cut"),*stop=SdKernel("log_stop");
+  I64 t0=cnts.jiffies,*cut=SdKernel("fs_cut"),*stop=SdKernel("log_stop");
   sd_state=SDS_DOWN;
   sd_end_by=t0+SD_MS_ALL;
   sd_unsafe=FALSE;
@@ -1190,9 +1220,7 @@ U0 SdDown()
   StrCpy(sd_step,"the disks are closed");
   try {
     SdLockAll(SD_MS_HOLD,FALSE);	//From here nothing is written to the disks this task could get
-    if (writes) {
-      if (*writes>0) SdSkipBox("a file that is still being written");
-    }
+    if (SdOtherWrites>0) SdSkipBox("a file that is still being written");
     SdDisks(TRUE);
   } catch
     Fs->catch_except=TRUE;

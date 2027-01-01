@@ -107,6 +107,7 @@ The dark screen is only black: the display isn't switched off, because CalicOS c
 ## What is not covered
 
 - **A mounted image file that is written to** (the old way to make a CD image) is not closed. Its blocks go straight to the disk it lies on, which is written out, but its directory entry is only written when it is unmounted. Unmount it before you switch off
+- The SATA and NVMe drivers count a task that waits for its disk as one that writes a file, so that it isn't ended in the middle of a command (`DskRest` in the kernel). The shutdown leaves its own disk tasks out of that count: a disk that doesn't answer is named as that disk, not as "a file that is still being written"
 - A task that is ended in the middle of a USB transfer goes on until that transfer is through (`Kernel/KTask.HC`, 40 seconds at most). So a USB disk's lock no longer stays with a dead task
 - **Files that a program has open** with `FOpen` are not closed by anybody when the program is ended. The system has no list of them. Each block that was written is on the disk, but the file's length may be the old one. Whole-file writes (`FileWrite`, which saving, copying and the editor use) are not cut, unless one takes longer than its 5 seconds: then the log names the task
 - **"Clean stop" says that the log stopped in order** and is on the disk, not that every other disk was written out. When a step was skipped, the line `Shutdown steps: ... skipped: ...` before it is a warning and says what. The log's own states (`stopped`, `incomplete`) are about the log's files only
