@@ -94,6 +94,38 @@ Bool LHere(CUsbDev *d)
   return v>=0 && v&LP_ON;
 }
 
+Bool LHubSays(CUsbDev *d)
+{//As XHubSays: did a hub on the way to d tell of a change on that port? Only a look at its message in
+//memory. UsbHubLook takes it.
+  CUsbDev *u;
+  I64 n;
+  Bool done;
+  for (n=0;n<8 && d && d->up;n++) {
+    u=d->up;
+    if (u->q_intr && u->t_intr) {
+      switch (u->lhc->type) {
+	case LHC_EHCI: done=!(u->t_intr[2]&0x80); break;
+	case LHC_OHCI: done=(u->q_intr[2]&~0xF)==u->q_intr[1]; break;
+	default:       done=!(u->t_intr[1]&0x800000);
+      }
+      if (done && u->ctl[128+(d->up_port>>3)]&(1<<(d->up_port&7))) return TRUE;
+    }
+    d=u;
+  }
+  return FALSE;
+}
+
+Bool LGone(CUsbDev *d,F64 *_cut)
+{//Asked while a transfer waits: was it pulled out? Once its root port is empty, nothing more comes. When
+//its hub tells of a change it has a quarter of a second left: it may end without an error.
+  if (!LHere(d)) return TRUE;
+  if (LHubSays(d)) {
+    if (!*_cut) *_cut=tS+0.25;
+    else if (tS>*_cut) return TRUE;
+  }
+  return FALSE;
+}
+
 I64 LFrameNum(CUsbLHc *h)
 {//The controller's own count of frames (1 ms each), 11 bits
   switch (h->type) {
@@ -192,7 +224,7 @@ Bool ERun(CUsbDev *d,U32 *q,U32 *first,U32 *last,F64 secs,Bool bulk=FALSE)
   U32 *t;
   U8 *op=d->lhc->op;
   Bool here=TRUE;
-  F64 end=UsbWaitEnd(secs);
+  F64 end=UsbWaitEnd(secs),cut=0;
   q[6]&=0x80000000; //Keep the data toggle, clear the status
   q[5]=1;
   q[4]=LPhys(first);
@@ -205,7 +237,7 @@ Bool ERun(CUsbDev *d,U32 *q,U32 *first,U32 *last,F64 secs,Bool bulk=FALSE)
       for (t=first;t!=last;t+=16)
 	if (!(t[2]&0x80) && t[2]>>16&0x7FFF)
 	  return TRUE;
-    if (end && !LHere(d)) {	//Pulled out: nothing more comes
+    if (end && LGone(d,&cut)) {	//Pulled out: nothing more comes
       here=FALSE;
       break;
     }
@@ -431,7 +463,7 @@ Bool ORun(CUsbDev *d,U32 *e,U32 *first,I64 kick,F64 secs)
   I64 n=secs*10000;
   CUsbLHc *h=d->lhc;
   Bool here=TRUE;
-  F64 end=UsbWaitEnd(secs);
+  F64 end=UsbWaitEnd(secs),cut=0;
   OStart(e,first);
   XWr(h->op,8,kick);
   while (n-->0) {
@@ -441,7 +473,7 @@ Bool ORun(CUsbDev *d,U32 *e,U32 *first,I64 kick,F64 secs)
     }
     if ((e[2]&~0xF)==e[1])
       return TRUE;
-    if (end && !LHere(d)) {
+    if (end && LGone(d,&cut)) {
       here=FALSE;
       break;
     }
@@ -618,7 +650,7 @@ I64 UWait(CUsbDev *d,U32 *t,I64 n,F64 secs,Bool *_short)
   I64 i,s,c=secs*10000;
   U32 *q=d->lhc->async;
   Bool here=TRUE;
-  F64 end=UsbWaitEnd(secs);
+  F64 end=UsbWaitEnd(secs),cut=0;
   *_short=FALSE;
   q[1]=LPhys(t);
   while (c-->0) {
@@ -638,7 +670,7 @@ I64 UWait(CUsbDev *d,U32 *t,I64 n,F64 secs,Bool *_short)
     q[1]=1;
     return n;
 uw_wait:
-    if (end && !LHere(d)) {
+    if (end && LGone(d,&cut)) {
       here=FALSE;
       break;
     }
@@ -884,6 +916,7 @@ U0 LIntrQue(CUsbDev *d,Bool ms)
       buf=d->tp_buf; len=TP_LEN;
     }
   }
+  if (d->hub_n) MemSet(buf,0,8);	//LHubSays reads it
   switch (d->lhc->type) {
     case LHC_EHCI: EIntrQue(q,t,buf,len); break;
     case LHC_OHCI: OIntrQue(q,t,buf,len); break;
@@ -1388,6 +1421,7 @@ U0 LHubPort(CUsbDev *u,I64 p)
   }
   LCtl(u,0x23,1,20,p,0,NULL); //Clear reset change
   LCtl(u,0x23,1,16,p,0,NULL); //Clear connect change
+  u->ctl[128+(p>>3)]&=~(1<<(p&7));	//If the hub told of it, that was us: see LHubSays
   if (st&2) {
     UsbRest(20);
     sp=1;
