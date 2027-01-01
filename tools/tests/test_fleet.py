@@ -339,6 +339,9 @@ class Choosing(unittest.TestCase):
         self.assertEqual(self.choose(self.state(whole=True), None, self.state()), ("big", True))
         self.assertEqual(self.choose(self.state(mem=50), self.state(), None), ("box", True))
         self.assertEqual(self.choose(None, None, None), (None, False))
+        st = self.state()
+        st["entries"] = [{"state": "waiting", "cmd": "all: x"}]             # it has the next turn
+        self.assertEqual(self.choose(st, self.state(), None), ("box", True))
 
     def test_places_of_the_sheet_count_if_fewer(self):
         self.assertEqual(self.choose(self.state(1, places=1), self.state(), None), ("box", True))

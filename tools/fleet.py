@@ -369,8 +369,10 @@ def claims():
 def places_used(st, host, others, places, prio="core"):
     """Places taken or spoken for: the sheet's entries, and our own not yet on it."""
     used = 0
+    building = any(e["state"] == "building" for e in st["entries"])
     for e in st["entries"]:
-        if e["state"] == "all":
+        # "all" holds the computer, or has the next turn for it: nobody else gets a place
+        if e["state"] == "all" or (e["state"] == "waiting" and e["cmd"].startswith("all") and not building):
             return places
         # who waits for a place counts, except side work when we are core work: we go before it
         if e["state"].startswith("place-") or (e["state"] == "waiting" and e["cmd"].startswith("run")
