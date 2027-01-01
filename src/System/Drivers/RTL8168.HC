@@ -143,12 +143,10 @@ U0 RTL8168StopCmac(CHwDev *hw)
 U8 rtl_ep_note[128];
 rtl_ep_note[0]=0;
 
-U0 RTL8168EpInit(CHwDev *hw)
-{//Before RTL8168Start's own setup. Only for the 8168ep (XID 0x502).
-  I64 i,dash,mcu0=InU8(hw->io+RTL_MCU);
-  dash=RTL8168EriRead(hw,0x128,RTL_ERI_OOB)&1;
-  RTL8168StopCmac(hw);
-  //rtl_hw_init_8168g
+U0 RTL8168GInit(CHwDev *hw)
+{//rtl_hw_init_8168g: chips since the 8168g start with receive gated, and run by themselves.
+//At the end a reset.
+  I64 i;
   OutU32(hw->io+RTL_MISC,InU32(hw->io+RTL_MISC)|1<<19);	//Gate receive while we change things
   Sleep(2);
   for (i=0;i<100 && !(InU32(hw->io+RTL_TCR)&1<<11);i++)
@@ -165,6 +163,36 @@ U0 RTL8168EpInit(CHwDev *hw)
   OutU8(hw->io+RTL_CMD,0x10);
   for (i=0;i<100 && InU8(hw->io+RTL_CMD)&0x10;i++)
     Busy(100);
+}
+
+U0 RTL8168GStart(CHwDev *hw)
+{//rtl_hw_start_8168g and _8168h_1, the parts that matter: FIFO sizes, packet filter, receive
+//un-gated. Linux also tunes the chip's PCI Express PHY for each version. Not done here.
+  I64 i;
+  OutU8(hw->io+0x56,InU8(hw->io+0x56)&~1);	//Config5: ASPM off
+  OutU8(hw->io+0x53,InU8(hw->io+0x53)&~0x80);	//Config2: clock request off
+  RTL8168EriWrite(hw,0xC8,15,0x08<<16|0x02,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xE8,15,0x10<<16|0x06,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xCC,1,0x38,RTL_ERI_EXGMAC);	//Pause thresholds
+  RTL8168EriWrite(hw,0xD0,1,0x48,RTL_ERI_EXGMAC);
+  i=RTL8168EriRead(hw,0xDC,RTL_ERI_EXGMAC);		//Reset the packet filter
+  RTL8168EriWrite(hw,0xDC,1,i&~1,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xDC,1,i|1,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0x5F0,3,0x4F87,RTL_ERI_EXGMAC);
+  OutU32(hw->io+RTL_MISC,InU32(hw->io+RTL_MISC)&~(1<<19));
+  RTL8168EriWrite(hw,0xC0,3,0,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xB8,3,0,RTL_ERI_EXGMAC);
+  OutU8(hw->io+0xD0,InU8(hw->io+0xD0)&~0xC0);	//DLLPR: PFM_EN, TX_10M_PS_EN off
+  OutU8(hw->io+0xF2,InU8(hw->io+0xF2)&~0x40);	//MISC_1: PFM_D3COLD_EN off
+  OutU8(hw->io+0x54,InU8(hw->io+0x54)&~2);	//Config3: Rdy_to_L23 off
+}
+
+U0 RTL8168EpInit(CHwDev *hw)
+{//Before RTL8168Start's own setup. Only for the 8168ep (XID 0x502).
+  I64 i,dash,mcu0=InU8(hw->io+RTL_MCU);
+  dash=RTL8168EriRead(hw,0x128,RTL_ERI_OOB)&1;
+  RTL8168StopCmac(hw);
+  RTL8168GInit(hw);
   //rtl8168ep_driver_start: tell the DASH firmware that a driver runs the card now
   RTL8168EriWrite(hw,0x180,1,5,RTL_ERI_OOB);
   RTL8168EriWrite(hw,0x30,1,RTL8168EriRead(hw,0x30,RTL_ERI_OOB)|1,RTL_ERI_OOB);
@@ -240,6 +268,12 @@ U0 RTL8168EpPcie(CHwDev *hw)
 Bool RTL8168IsEp(CHwDev *hw)
 {
   return (InU32(hw->io+RTL_TCR)>>20&0x7CF)==0x502;
+}
+
+Bool RTL8168IsG(CHwDev *hw)
+{//8168g, 8168gu, 8411b, 8168h: without the 8168ep's management controller
+  I64 x=InU32(hw->io+RTL_TCR)>>20&0x7CF;
+  return x==0x4C0 || x==0x509 || x==0x5C8 || x==0x540 || x==0x541;
 }
 
 U0 RTL8168PhyWrite(CHwDev *hw,I64 rg,I64 val)
@@ -363,12 +397,15 @@ Bool RTL8168Start(CHwDev *hw)
   RTL8168DMA(hw,TRUE);
   if (RTL8168IsEp(hw))
     RTL8168EpInit(hw);
+  else if (RTL8168IsG(hw))
+    RTL8168GInit(hw);
   OutU8(hw->io+RTL_9346,0xC0);		//Unlock
   OutU16(hw->io+RTL_CPCMD,InU16(hw->io+RTL_CPCMD));
   if (RTL8168IsEp(hw)) {
     RTL8168EpPcie(hw);
     RTL8168EpStart(hw);
-  }
+  } else if (RTL8168IsG(hw))
+    RTL8168GStart(hw);
   OutU16(hw->io+RTL_RMS,RTL_BUF);
   OutU8(hw->io+RTL_ETTHR,0x27);		//Linux: EarlySize for 8168e-vl and later
   //High half first: Linux's "magic spell". Writing the low half may take the address in.
