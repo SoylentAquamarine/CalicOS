@@ -120,6 +120,35 @@ doesn't always do that for a variable in a register.
 **32-bit values** live in registers with their sign extended (`addiw` and the `w` forms do that by themselves).
 An unsigned 32-bit value must be widened with `slli 32`, `srli 32` before it is used as 64 bits.
 
+## As built: `RiscVFun.HC` (1 Jan 2027)
+
+`RvFun` is written after the tables above. Where it differs from them, this section counts.
+
+- **Work registers of one step:** `a1` to `a5`, `t1`, `t2`; `t0` belongs to the pieces in `RiscVGen.HC` (far
+  loads and stores, large numbers); F64 work in `ft0` to `ft3`
+- **Switch:** as above, with `a1` and `t2` in place of `t0` and `t1`
+- **Locked bits** (`LBts`, `LBtr`, `LBtc`, and `lock Bts(...)`): one `amoor.w`, `amoand.w` or `amoxor.w` on the
+  4 bytes at a multiple of 4 that hold the bit. 4 bytes, not 8, so that a bit field of 4 bytes at the end of a
+  page is safe. **`lock` on a variable:** an `lr`/`sc` loop, for 4 and 8 bytes only, and the variable must lie
+  at a multiple of its size (the processor refuses it otherwise). 1 and 2 bytes are refused by the compiler
+- **`Bsf`, `Bsr`:** RV64GC has no counting instruction. A loop of four instructions for each bit; -1 for zero
+- **The result of `=` and of `+=` and friends is the whole value** (Calico C 0.14), also what doesn't fit into
+  the variable. `++b` and `--b` give what is in the variable afterwards. The ARM64 port cuts all of these to the
+  variable's size: when the two are joined, ARM64 follows 0.14
+- **F64 `%`:** divide, cut towards zero through a whole number, multiply and subtract in one rounding
+  (`fnmsub.d`), then the sign of the first number. Wrong when the quotient doesn't fit into 63 bits
+- **F64 comparisons:** `==` and `!=` compare the bits, as on x86-64. The others are false when one side is not
+  a number (x86-64: true, the reading review of 1 January says)
+- **Division by zero** gives -1 and no exception. Not decided: a test in front of each division that stops the
+  program, as x86-64 does by itself
+- **A function that is called before it has a place** (`extern`, or one that follows): `RvFun` writes two empty
+  words and notes their address in the function's list, as the ARM64 port does. `RvCallFill` writes `auipc` and
+  `jalr` there. Today the test driver calls it; later the hook in `AsmResolve.HC` does. A function that calls
+  itself needs none of this
+- **The rules of the reading review** (`RiscVFun.HC` lists them at its top): they hold by construction, because
+  every load widens to 64 bits, every store has the variable's width, and all arithmetic is on 64 bits.
+  `tools/tests/riscv/RuleRv.HC` checks them with results known beforehand
+
 ## Hooks in shared compiler files (none made yet)
 
 | File | Change | Note |
