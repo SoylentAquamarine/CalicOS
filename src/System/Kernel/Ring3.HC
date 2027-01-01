@@ -598,8 +598,10 @@ R3_EXC::	//A processor exception in ring 3 (RAX=vector, RBX=stack top): end the 
 	JNE	@@15
 	MOV	RDX,U64 -40[RBX]
 	MOV	RAX,RDX		//It may have jumped where no address can be: reading there is a fault in the kernel
-	SHR	RAX,47
-	JNZ	@@15
+	SAR	RAX,47		//0 or -1 is an address. Compiled programs lie in the top half: -1
+	INC	RAX
+	CMP	RAX,1
+	JA	@@15
 	MOV	AL,U8 [RDX]
 	CMP	AL,0xFA
 	JE	@@10
