@@ -1754,6 +1754,30 @@ U0 FbThrow()
   LogStop;
   FaSay(!log_stop && FbStart("stopped") && FaHas("Devices.log","alone",0),"without the fault all is written and it says \"stopped\"");
 }
+U0 FbClose()
+{//The lines of eight files are written, and then all new sizes together. One of them fails
+  CLogFile *f=&lw_file[1];
+  U8 *s;
+  I64 n=0;
+  Sleep(2000);
+  lw_urgents=0;
+  lt_fail=6;
+  LogPut(LP_USB,LL_ERROR,"size lost");
+  LogPut(LP_PROGRAM,LL_WARNING,"beside 5");
+  FaSay(FaHas("Programs.log","beside 5",10),"the size of Devices.log can't be written: other files count");
+  Sleep(2000);
+  FaSay(f->retry>0 && f->len>0 && !FaHas("Devices.log","size lost",0),"its lines stay in memory");
+  FaSay(!lw_bad && !lw_file[lw_part_file[LP_PROGRAM]].retry,"only that file is tried again");
+  lt_fail=0;
+  f->retry=tS;
+  FaSay(FaHas("Devices.log","size lost",10) && !f->retry && !f->len,"then it works");
+  s=FileRead(LOG_DIR "/Devices.log");
+  while (s && (s=StrFind("size lost",s))) {
+    s++;
+    n++;
+  }
+  FaSay(n==1,"and the line is there once: %d",n);
+}
 Bool fb_no=FALSE;
 I64 fb_asked=0;
 Bool FbNo(CBlkDev *bd,Bool eject)
@@ -1852,6 +1876,7 @@ U0 FbGo(I64)
   FaPart(&FbBusy,"FbBusy");
   FaPart(&FbTurn,"FbTurn");
   FaPart(&FbThrow,"FbThrow");
+  FaPart(&FbClose,"FbClose");
   FaPart(&FbLeak,"FbLeak");
   FaPart(&FbOld,"FbOld");
   FaPart(&FbFold,"FbFold");
@@ -1867,11 +1892,13 @@ while (TRUE) Sleep(1000);
 def faults2(image):
     """The second review. Faults that can't be had from outside are put in the image's copy of LogFiles.HC:
     lt_fail says which. 1 and 2: Storage.log can't be renamed (FALSE, exception), 3: Devices.log can't be
-    written, 4: reading System.log throws, 5: Start.TXT can't be written."""
+    written, 4: reading System.log throws, 5: Start.TXT can't be written, 6: the lines of Devices.log are
+    written, but not its new size."""
     vm, name = VM(image, "faults2", FAULTS2), "System/StartUp/LogFiles.HC"
     text = vm.read(name)
     for old, new in ((b"!FileMove(a,b)", b"!LtMove(a,b)"), (b"n=f->de.size;", b"n=f->de.size; if (lt_fail==4) throw('Test');"),
-                     (b"if (!LwAppend(name,f->buf,f->len,&f->size))", b"if (lt_fail==3 && i==1 || !LwAppend(name,f->buf,f->len,&f->size))"),
+                     (b"if (!(f->open=LwAppend(name,f->buf,f->len)))", b"if (lt_fail==3 && i==1 || !(f->open=LwAppend(name,f->buf,f->len)))"),
+                     (b"(*close)(c,LW_FILES);", b"LtClose(c,close);"),
                      (b"FileWrite(LOG_DIR \"/Start.TXT\",st,StrLen(st))", b"LtState(st)"),
                      (b"U0 LwDel(U8 *name)\n", b"""I64 lt_fail=0,lt_tries=0;
 Bool LtMove(U8 *a,U8 *b)
@@ -1887,6 +1914,19 @@ I64 LtState(U8 *st)
   lt_tries++;
   if (lt_fail==5) return 0;
   return FileWrite(LOG_DIR "/Start.TXT",st,StrLen(st));
+}
+U0 LtClose(CFile **c,I64 (*close)(CFile **a,I64 n))
+{
+  CFile *f=NULL;
+  if (lt_fail==6) {
+    f=c[1];
+    c[1]=NULL;
+  }
+  (*close)(c,LW_FILES);
+  if (f) {
+    LwDiscard(f);
+    c[1]=INVALID_PTR;
+  }
 }
 U0 LwDel(U8 *name)
 """)):
