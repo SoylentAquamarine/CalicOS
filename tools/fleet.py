@@ -117,7 +117,7 @@ CANT = {
     ("asus", "storage_vm.py", "flush"): "its QEMU can't run the fault stick (usb-redir)",
     ("asus", "storage_vm.py", "flush2"): "its QEMU can't run the fault stick (usb-redir)",
     ("asus", "usb_watch_vm.py", None): "its QEMU can't run the fault stick (usb-redir)",
-    ("asus", "smoke.py", None): "no xorriso there",
+    ("asus", "away.py", "full.py"): "no Python clang there",       # SQLite's full tests translate the original first
 }
 
 HOME = Path(os.environ.get("FLEET_HOME") or Path.home() / ".fleet")
