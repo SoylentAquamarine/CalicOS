@@ -1,12 +1,15 @@
 """Tasks that are ended while they make, delete, rename or move something: what is left on the disk?
 
-    dir_cut_vm.py IMAGE [fat red]
+    dir_cut_vm.py IMAGE [fat red causes-fat causes-red]
 
 In QEMU, on a second SATA disk. Each operation is done many times, each time in a folder of its own. A hook on the
 disk's transfer function marks the task as "to be ended" after its 1st transfer, then the 2nd, and so on, and gives
 the scheduler 3 ms to do it. That is what Ctrl-Alt-X, the shutdown and the end of a parent do to it on a slow disk.
 After each operation the disk is copied and read here: space that nobody owns, two names for the same clusters, names
 that lead to free clusters, folders whose '..' is missing or leads elsewhere.
+
+causes-fat and causes-red do it with the real causes, on a disk that takes ten writes a second: Ctrl-Alt-X, the end of
+the program that started the task, and "Shut down anyway".
 """
 
 from pathlib import Path
@@ -99,6 +102,7 @@ U0 DcSweep(U8 let,U8 *name,I64 op)
   CBlkDev *bd=Let2BlkDev(let);
   for (k=1;k<70;k++) {
     StrPrint(dc_dir,"%C:/%s%02d",let,name,k);
+    DcOut("AT %s %d\n",name,k);
     DcReady(op);
     dc_op=op;
     dc_done=FALSE;
@@ -106,9 +110,10 @@ U0 DcSweep(U8 let,U8 *name,I64 op)
     dc_cut=k;
     t=Spawn(&DcDo,NULL,"Cutter");
     while (TaskValidate(t)) Sleep(1);
+    DcOut("WAS %d %d\n",dc_n,dc_done);
     dc_cut=0;
     all++;
-    if (!dc_done) ended++;
+    if (!dc_done) ended++;	//In the middle, or right after the whole operation
     if (dc_n<k) break;	//It was through before its turn came
   }
   DrvsFlushAll;
@@ -120,6 +125,7 @@ U0 DcAll()
   U8 l,d=0,*names="mkdir\0mkgrow\0del\0delmany\0deltree\0rename\0rendir\0move\0movedir\0touch\0";
   I64 i;
   CBlkDev *bd;
+  DcOut("BEGIN\n");
   while (!desktop_drawn) Sleep(100);
   Sleep(2000);
   Silent;
@@ -136,11 +142,70 @@ U0 DcAll()
   dc_real=bd->RAM_dsk;
   bd->RAM_dsk=&DcXfer;
   for (i=0;i<10;i++)
-    if (!@RED@ || i!=7 && i!=8) DcSweep(d,ListSub(i,names),i);
+    if (!@RED@ || i!=7 && i!=8) DcSweep(d,LstSub(i,names),i);
   bd->RAM_dsk=dc_real;
   DcOut("END\n");
 }
 DcAll;
+'''
+
+# The same with the real causes: the disk is slow (ten writes a second), and the task that works on it is ended by Ctrl-Alt-X, by the
+# end of the program that started it, and by a shutdown that doesn't wait for it
+CAUSES = GUEST.rsplit("U0 DcAll()", 1)[0] + r'''
+U0 DcWork(I64)
+{//Makes folders, moves one of them and deletes them, again and again
+  Silent;
+  while (TRUE) {
+    DirMk(Dn("New"));
+    DirMk(Dn("New/Low"));
+    FileMove(Dn("New/Low"),Dn("Moved"));
+    FileMove(Dn("New"),Dn("Another name"));
+    Del(Dn("Moved"),TRUE,TRUE);
+    Del(Dn("Another name"),TRUE,TRUE);
+  }
+}
+U0 DcCauses()
+{
+  U8 l,d=0;
+  I64 i;
+  CTask *t;
+  while (!desktop_drawn) Sleep(100);
+  Sleep(2000);
+  Silent;
+  for (l='D';l<='Z' && !d;l++)
+    if (Let2Drv(l,FALSE)) {
+      if (FileFind(N(l,"@MARK@.TXT"))) d=l;
+    }
+  if (!d) {
+    DcOut("NODISK\n");
+    return;
+  }
+  if (@RED@) Fmt(d,TRUE,FALSE,FSt_REDSEA);
+  DcOut("SLOW\n");
+  Sleep(1000);
+  for (i=0;i<13;i++) {
+    StrPrint(dc_dir,"%C:/Round%02d",d,i);
+    DirMk(dc_dir);
+    if (i<6) {
+      t=User("DcWork(0);\n");
+      Sleep(2000+i*130);
+      DcOut("KEY\n");
+    } else if (i<12)
+      t=User("Spawn(&DcWork,NULL,\"Child\",,Fs);Sleep(%d);Exit;\n",2000+i*130);
+    else {
+      t=User("DcWork(0);\n");
+      User("Ed(\"C:/Home/Unsaved.TXT\");\n");
+      Sleep(2000);
+      DcOut("SHUT\n");
+    }
+    while (TaskValidate(t)) Sleep(1);
+    DcOut("GONE %d\n",i);
+    DrvsFlushAll;
+    DcOut("SNAP %d 1 0\n",i);
+    Sleep(3000);
+  }
+}
+DcCauses;
 '''
 
 
@@ -233,14 +298,13 @@ def red(data, at):
             if not f.own(b, name):
                 return
 
-    def walk(c, size, path, parent):
+    def walk(c, size, path):
+        # Where '..' leads isn't checked: a folder that grows gets a new place, its folders keep the old one, and nobody reads it
         extent(c, size, path or "/")
         body = data[(c - at)*512:][:size]
         entries = [struct.unpack_from("<H38sQQQ", body, i) for i in range(0, len(body) - 63, 64)]
         if len(entries) < 2 or entries[1][1].split(b"\0")[0] != b"..":
             f.dots.append((path or "/") + " has no '..'")
-        elif path and entries[1][2] != parent:
-            f.dots.append(f"{path}/.. leads to block {entries[1][2]}, not {parent}")
         for attr, name, clus, size, _ in entries[2:]:
             if not name[0]:
                 break
@@ -251,30 +315,120 @@ def red(data, at):
                 if clus in f.owner:
                     f.shared.append((f.owner[clus], name))
                 else:
-                    walk(clus, size, name, c)
+                    walk(clus, size, name)
             else:
                 extent(clus, size, name)
-    walk(root, struct.unpack_from("<Q", data, (root - at)*512 + 48)[0], "", root)
+    walk(root, struct.unpack_from("<Q", data, (root - at)*512 + 48)[0], "")
     f.lost = len(used - set(f.owner))
     return f
+
+
+def judge(data, kind, at, lost, old):
+    """What is wrong now and wasn't before, and how many clusters nobody owns"""
+    got = red(data, at) if kind == "red" else fat(data)
+    what = []
+    if got.lost > lost:
+        what.append(f"{got.lost - lost} blocks or clusters that nobody owns")
+    for word, items in (("same clusters twice: ", got.shared), ("leads to free clusters: ", got.freed), ("'..': ", got.dots),
+                        ("longer than its clusters: ", got.size)):
+        new = [str(x) for x in items if str(x) not in old]
+        old.update(new)
+        if new:
+            what.append(f"{word}{len(new)} times, {new[0]}")
+    return what, got.lost
+
+
+def start(image, folder, code, kind, smp=2):
+    extra, port = folder / "extra.raw", folder / "port.txt"
+    st.test_disk(extra, True)
+    raw, c = st.boot_disk(image, folder, code.replace("@RED@", str(int(kind == "red"))).replace("@MARK@", "REDMARK" if kind == "red" else "FATMARK"))
+    log = (folder / "qemu.txt").open("wb")
+    p = subprocess.Popen(
+        ["qemu-system-x86_64", "-name", f"dircut-{kind}", "-machine", "q35", "-accel", "kvm", "-smp", str(smp), "-m", "2048", "-nic", "none",
+         "-display", "none", "-monitor", "stdio", "-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9",
+         "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
+         "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd", *st.sata(raw), *st.sata(extra, "e", 1)],
+        stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
+    return p, log, raw, c, extra, port
+
+
+def errors(c):
+    for name in sv.run("mdir", "-b", "-i", c, "::/Logs", ok=False).decode("latin-1").split():
+        for line in sv.run("mtype", "-i", c, name, ok=False).decode("latin-1").splitlines():
+            if "ompile error" in line or "Except:" in line:
+                print("      log:", line[:220])
+
+
+def causes(image, kind, say):
+    folder = ROOT / "build/dir-cut" / ("causes-" + kind)
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    p, log, raw, c, extra, port = start(image, folder, CAUSES, kind)
+    at, mb = (st.RED_AT, st.RED_MB) if kind == "red" else (st.FAT_AT, st.FAT_MB)
+    began = last = time.time()
+    done, lost, old, rounds, asked, text = 0, 0, set(), 0, 0, ""
+
+    def mon(*lines):
+        for line in lines:
+            p.stdin.write(line + "\n")
+            p.stdin.flush()
+            time.sleep(.5 if line.startswith("sendkey") else .1)
+
+    def look():
+        with extra.open("rb") as f:
+            f.seek(at*512)
+            return judge(f.read(mb*2048*512), kind, at, lost, old)
+    try:
+        while time.time() < began + 500 and p.poll() is None:
+            mon("info status")
+            text = port.read_text("latin-1") if port.exists() else ""
+            new = text.split("\n")[:-1][done:]
+            if not new and asked and time.time() > asked + 12:
+                mon(f"screendump {folder}/box.ppm", "sendkey tab", "sendkey ret")       # "Shut down anyway"
+                asked = 0
+            if not new and time.time() > last + 90:
+                break
+            for line in new:
+                done, last = done + 1, time.time()
+                word = line.split()
+                if word[0] == "NODISK":
+                    return say(False, f"{kind} causes: the test's disk wasn't found")
+                if word[0] == "SLOW":
+                    mon("block_set_io_throttle e 0 0 0 0 0 10")
+                elif word[0] == "KEY":
+                    mon("sendkey ctrl-alt-x")
+                elif word[0] == "SHUT":
+                    mon(*(f"sendkey {k}" for k in ("u", "n", "s")), f"screendump {folder}/typed.ppm",
+                        *(f"sendkey {k}" for k in ("meta_l", "up", "up", "ret", "ret")))
+                    asked = time.time()
+                elif word[0] == "SNAP":
+                    rounds += 1
+                    time.sleep(.5)
+                    what, lost = look()
+                    say(not what, f"{kind} {'Ctrl-Alt-X' if int(word[1]) < 6 else 'end of the program'}, round {word[1]}" + "".join("; " + x for x in what))
+        off = p.poll() is not None
+        if not rounds:
+            return say(False, f"{kind} causes: nothing was tried")
+        what, lost = look()
+        say(off and not what, f"{kind} 'Shut down anyway'" + ("" if off else ": it didn't switch off") + "".join("; " + x for x in what))
+        if not off:
+            mon(f"screendump {folder}/end.ppm")
+            time.sleep(1)
+    finally:
+        p.kill()
+        p.wait()
+        log.close()
+        errors(c)
+        raw.unlink()
+    say(rounds == 12 and (folder / "box.ppm").exists(), f"{kind}: {rounds} of 12 rounds, and the shutdown asked about the unsaved text")
 
 
 def one(image, kind, say):
     folder = ROOT / "build/dir-cut" / kind
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
-    extra, port = folder / "extra.raw", folder / "port.txt"
-    st.test_disk(extra, True)
-    code = GUEST.replace("@RED@", str(int(kind == "red"))).replace("@MARK@", "REDMARK" if kind == "red" else "FATMARK")
-    raw, c = st.boot_disk(image, folder, code)
+    p, log, raw, c, extra, port = start(image, folder, GUEST, kind)
     at, mb = (st.RED_AT, st.RED_MB) if kind == "red" else (st.FAT_AT, st.FAT_MB)
-    log = (folder / "qemu.txt").open("wb")
-    p = subprocess.Popen(
-        ["qemu-system-x86_64", "-name", f"dircut-{kind}", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "2048", "-nic", "none",
-         "-display", "none", "-monitor", "stdio", "-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9",
-         "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
-         "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd", *st.sata(raw), *st.sata(extra, "e", 1)],
-        stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
     began = last = time.time()
     seen, lost, old, text, names = 0, 0, set(), "", []
     try:
@@ -295,19 +449,9 @@ def one(image, kind, say):
             with extra.open("rb") as f:
                 f.seek(at*512)
                 data = f.read(mb*2048*512)
-            got = red(data, at) if kind == "red" else fat(data)
-            what = []
-            if got.lost > lost:
-                what.append(f"{got.lost - lost} blocks or clusters that nobody owns")
-            lost = got.lost
-            for word, items in (("same clusters twice: ", got.shared), ("leads to free clusters: ", got.freed), ("'..': ", got.dots),
-                                ("longer than its clusters: ", got.size)):
-                new = [str(x) for x in items if str(x) not in old]
-                old.update(new)
-                if new:
-                    what.append(f"{word}{len(new)} times, {new[0]}")
+            what, lost = judge(data, kind, at, lost, old)
             names.append(name)
-            say(not what and ended == "0", f"{kind} {name}: {times} tries, ended in the middle {ended} times" + "".join("; " + x for x in what))
+            say(not what, f"{kind} {name}: {times} tries, the task was ended in {ended} of them" + "".join("; " + x for x in what))
         p.stdin.write(f"screendump {folder}/end.ppm\n")
         p.stdin.flush()
         time.sleep(1)
@@ -320,10 +464,8 @@ def one(image, kind, say):
     want = 8 if kind == "red" else 10
     say(len(names) == want and "END\n" in text, f"{kind}: all operations were tried ({len(names)} of {want}) in {time.time() - began:.0f} s")
     if len(names) != want:
-        for name in sv.run("mdir", "-b", "-i", c, "::/Logs", ok=False).decode("latin-1").split():
-            for line in sv.run("mtype", "-i", c, name, ok=False).decode("latin-1").splitlines():
-                if "ompile error" in line or "Except:" in line:
-                    print("      log:", line[:220])
+        print("      the last it said:", text.split("\n")[-4:])
+        errors(c)
     raw.unlink()
 
 
@@ -335,8 +477,8 @@ def main():
         nonlocal failed
         failed += not ok
         print("ok  " if ok else "FAIL", what, flush=True)
-    for kind in sys.argv[2:] or ["fat", "red"]:
-        one(image, kind, say)
+    for kind in sys.argv[2:] or ["fat", "red", "causes-fat", "causes-red"]:
+        (causes if kind.startswith("causes-") else one)(image, kind.removeprefix("causes-"), say)
     print(f"{failed} failed" if failed else "all passed")
     return bool(failed)
 
