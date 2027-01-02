@@ -432,8 +432,8 @@ def tray(image, say):
         prepare(image, "ahci", raw, TRAY_GUEST)
         with stick.open("wb") as f:
             f.truncate(48 << 20)
-        subprocess.run(["sfdisk", "-q", str(stick)], input=b"label: dos\nstart=2048, size=65536, type=c\n", check=True)
-        sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", stick, "32768")
+        subprocess.run(["sfdisk", "-q", str(stick)], input=b"label: dos\nstart=2048, size=68000, type=c\n", check=True)
+        sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", stick, "34000")
         cfg.write_text(rules("flush" if bad else None, -1, 0))
         graph = {"driver": "raw", "node-name": "stick", "file": {"driver": "blkdebug", "config": str(cfg), "image": {"driver": "file", "filename": str(stick)}}}
         shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
@@ -530,8 +530,8 @@ def pull(image, say):
         stick = folder / (name + ".raw")
         with stick.open("wb") as f:
             f.truncate(48 << 20)
-        subprocess.run(["sfdisk", "-q", str(stick)], input=b"label: dos\nstart=2048, size=65536, type=c\n", check=True)
-        sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", stick, "32768")
+        subprocess.run(["sfdisk", "-q", str(stick)], input=b"label: dos\nstart=2048, size=68000, type=c\n", check=True)
+        sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", stick, "34000")
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
     log = (folder / "qemu.txt").open("wb")
     p = subprocess.Popen(
@@ -621,8 +621,8 @@ def pause(image, say):
         c = prepare(image, "ahci", raw, PAUSE_GUEST.replace("SAVE", str(save)))
         with stick.open("wb") as f:
             f.truncate(48 << 20)
-        subprocess.run(["sfdisk", "-q", str(stick)], input=b"label: dos\nstart=2048, size=65536, type=c\n", check=True)
-        sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", stick, "32768")
+        subprocess.run(["sfdisk", "-q", str(stick)], input=b"label: dos\nstart=2048, size=68000, type=c\n", check=True)
+        sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", stick, "34000")
         cfg.write_text(rules("flush" if bad else None, -1, 0))
         graph = {"driver": "raw", "node-name": "stick", "file": {"driver": "blkdebug", "config": str(cfg), "image": {"driver": "file", "filename": str(stick)}}}
         shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
@@ -760,8 +760,8 @@ def vbox(image, say):
             prepare(image, "ahci", raw, VBOX_GUEST.replace("BADPLACE", str(bad)).replace("LOADSECS", str(load)))
             with extra.open("wb") as f:
                 f.truncate(48 << 20)
-            subprocess.run(["sfdisk", "-q", str(extra)], input=b"label: dos\nstart=2048, size=65536, type=c\n", check=True)
-            sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", extra, "32768")
+            subprocess.run(["sfdisk", "-q", str(extra)], input=b"label: dos\nstart=2048, size=68000, type=c\n", check=True)
+            sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", extra, "34000")
             sv.run("mcopy", "-i", f"{extra}@@{2048*512}", "-", "::/FATMARK.TXT", data=b"x")
             for a, b in ((raw, vdi), (extra, second)):
                 vv.vbox("convertfromraw", a, b, "--format", "VDI", "--variant", "Fixed")
