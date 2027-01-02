@@ -251,9 +251,8 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 | No. | What | Known since |
 |---|---|---|
-| 34 | VirtualBox: no version from 0.1.0 on. Its devices were last tried on 27 December | 31 Dec |
 | 35 | On both computers with today's version: mouse and keyboard by hand on the HP, sound, games, three restarts in a row, the storage test | 31 Dec |
-| 36 | Whether sound plays on either computer, in any version | 28 Dec |
+| 36 | Whether sound plays on the HP. On the MacBook it does (Steve, 1 January) | 28 Dec |
 | 37 | A program in ring 3 with more than 256 MB, on a real computer | 31 Dec |
 | 38 | The start-up loader that knows the folder `Boot`, on a real computer. In QEMU its 32 cases pass | 31 Dec |
 | 39 | The battery icon on the MacBook, and a card in its card reader | 30 Dec |
