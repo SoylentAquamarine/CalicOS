@@ -41,8 +41,15 @@ Everyone can read this file. No passwords, keys, or private things.
 - **When there is time, as a side job:** go through the source for what is made for only one of the two, and write down what you find. `tools/hp` is for our own work and may stay, as long as nothing in the image needs it
 - Nothing that runs now is stopped, and build 9 doesn't wait for this
 
+**63. Tools for the CalicOS machines, and a worker that spends the API credits.** *Steve, 2 Jan 01:38:* "Yes, make it work. And I don't have the API key yet. It's going to be a few more days. But once I do, I would like to be able to plug the key in and start grinding away at those tokens." He worries that the plan's usage runs out too soon. The plan: [API-WORKER.md](../API-WORKER.md). It builds on note 56 and goes before the rest of note 55.
+- **Begin now as a side job,** beside build 13 and the Command Prompt. Everything up to the key is ready and tried with pretend answers before about 4 January
+- **First the MCP tools** (`run`, `read_file`, `log`, `screen`, `test`, `restart`), because you can use them yourself at once, without a key
+- **Then the worker** with its queue, limits and log, and twenty jobs that wait for it
+- **No call that costs money before he has put the key in himself.** No credits are bought and auto-reload stays off
+- It never merges. Your reading costs the plan's usage, so its reports are ten lines at most
+
 **62. A Command Prompt, like a small DOS.** *Steve, 2 Jan 01:21:* "Let's make the boot option for command prompt refer to that new command prompt, and let's use it like a DOS, but we'll just call it command prompt. ... A very limited command interpreter, but functional. And we'll add more stuff as we go." The plan, with the commands: [COMMAND-PROMPT.md](../COMMAND-PROMPT.md), roadmap 16f.
-- **When:** towards the end of the core (01:24: "Just write it up towards the end of the operating system section of the roadmap"), so after the rest of the core and before the GUI. Not now, and no side job yet
+- **When:** as he told you himself: 0.1.5 needs it, and you schedule it. That replaces what stood here
 - **Safe mode in two kinds,** with the Command Prompt and with the Calico C Shell (01:24)
 - **It is core,** not look and feel: he wants to start the computer with it
 - Today's Terminal isn't replaced. It stays as the Calico C Shell, and step 6 gives it that name
@@ -100,7 +107,7 @@ Everyone can read this file. No passwords, keys, or private things.
    - Without TLS it goes only through the SSH connection to the script, which uses it for that call and doesn't keep or log it
    - **Never in a build, an image, an update or the repository.** The file's name is in `.gitignore`, images are made from the source and never from a machine's disk, and the check before an upload (VERSIONS.md) looks for the file and for anything shaped like an API key, in the image and in every commit. The test that proves it: put a false key in, build, and see that the check stops it
 - **Before the first call Steve decides:** a key of its own just for CalicOS, so that it can be cancelled alone, and a limit for each day in dollars. The API is billed apart from his subscription. Prepare everything up to there with a pretend answer, so that nothing waits for him. Never look for a key in his other projects
-- *An honest word from the planning chat:* this doesn't give more tokens, and the narrow place today is the builds. What it gives is work done on the machine itself. Measure whether it helps
+- *Corrected by the planning chat, 2 January:* the API credits do come on top of the plan, so this does give more tokens. What it gives is work done on the machine itself. Measure whether it helps
 
 **48. The changed start-up loader: Steve says yes.** *Steve, 31 Dec 15:07.* He was asked: is it okay to install the changed loader, for the new places in the root of C, once it passes its tests, on one machine first? He knows that a machine whose loader fails has to be started from the thumb drive. "Yes, please."
 - **What the yes covers:** the loader that knows `Boot` (d93d313 and what follows from it), when all its tests have passed on the exact build that goes out. First one machine, *suggested the HP, because it has the watchdog.* The other one only after the first has started with it several times, from off too, and with both systems
