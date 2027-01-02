@@ -23,7 +23,7 @@ Everyone can read this file. No passwords, keys, or private things.
 - **GUI, after the core:** the standard window (10), themes (10c), the desktop (14), the Control Panel and CalML (15, 16b), and the notes 25, 34, 35 and 39 and what is left of 33. *The planning chat read "that's GUI" to mean these too, not only item 10.* What is finished stays, and something broken in the GUI is still repaired. A core part that needs something on the screen, such as logging or the login screen, uses what there is today
 - **The core** is items 1 to 16a on the roadmap, without the GUI and the ones on hold. Video (10a) stays in it. The pointer (15c, note 50) doesn't any more (15:32).
 - **What Steve says about the user interface isn't core** (15:32). Comments about how something looks, feels or moves go on the GUI list for later, also when they arrive as new notes. They never become the main work by themselves. The exception is when something can't be used at all or loses data Logging (9c) is in it, and so are the notes about the root of C and typed deletes
-- **Paused,** he said yes to these three by name: computers that work together (16c), This Computer (16d), the file index (16e)
+- **Paused,** he said yes to these by name: computers that work together (16c), This Computer (16d). *The file index (16e) was one of them until 2 January, see note 64*
 - **Also waiting, as "everything else":** the system in memory and video memory as a disk (note 44), more cats and new cat tricks (41, 46), the database window, more small programs, the music player, games, Atari and chat. Nothing that works is taken out, and what is half done is finished or left so that it does no harm
 - Nothing is dropped. When the core works, ask him what comes first
 
@@ -40,6 +40,11 @@ Everyone can read this file. No passwords, keys, or private things.
 - **One installer.** `NvInstall.HC` and `MacInstall.HC` grew out of one computer each, and `Install.HC` already asks for a kind of disk. Everything new goes into the one installer and the one image ([LIVE-ISO-DEPLOYMENT.md](../LIVE-ISO-DEPLOYMENT.md), 23a)
 - **When there is time, as a side job:** go through the source for what is made for only one of the two, and write down what you find. `tools/hp` is for our own work and may stay, as long as nothing in the image needs it
 - Nothing that runs now is stopped, and build 9 doesn't wait for this
+
+**64. Logs and files searchable with SQLite.** *Steve, 2 Jan 01:42,* on copying the logs into SQLite beside the text files: "Oh yeah, definitely implement that." And: "And file indexing also." So 16e isn't paused any more. The plan: [SEARCH-INDEX.md](../SEARCH-INDEX.md).
+- **Nothing may depend on SQLite** ("we don't want to rely on SQLite"). Text logs stay the real ones, both databases can be thrown away, and saving a file never waits for them
+- **When:** it doesn't hold up 0.1.5. Step 1 is only a table of all our computers' logs on the ThinkStation. It can begin as a side job, and saves you from reading long logs
+- The Start menu and Files part is GUI and waits for it
 
 **63. Tools for the CalicOS machines, and a worker that spends the API credits.** *Steve, 2 Jan 01:38:* "Yes, make it work. And I don't have the API key yet. It's going to be a few more days. But once I do, I would like to be able to plug the key in and start grinding away at those tokens." He worries that the plan's usage runs out too soon. The plan: [API-WORKER.md](../API-WORKER.md). It builds on note 56 and goes before the rest of note 55.
 - **Begin now as a side job,** beside build 13 and the Command Prompt. Everything up to the key is ready and tried with pretend answers before about 4 January
