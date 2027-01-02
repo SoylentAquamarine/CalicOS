@@ -201,7 +201,7 @@ U0 DcAll()
   if (@IDE@) {
     dc_ide=bd;
     dc_real=&DcIde;
-    bd->type=BDT_NVME;	//Only for the way the kernel calls it
+    bd->type=6;	//BDT_NVME, only for the way the kernel calls it
   }
   bd->RAM_dsk=&DcXfer;
   for (i=0;i<17;i++)
@@ -215,14 +215,17 @@ DcAll;
 # The same with the real causes: the disk is slow (ten writes a second), and the task that works on it is ended by Ctrl-Alt-X, by the
 # end of the program that started it, and by a shutdown that doesn't wait for it
 CAUSES = GUEST.rsplit("U0 DcAll()", 1)[0] + r'''
+Bool dc_copy=FALSE;
 I64 dc_did=0;	//Operations that worked, in this round
 U0 DcWork()
 {//Makes folders, moves one of them and deletes them, again and again. RedSea moves nothing to another folder
   Silent;
-  Put(Dn("One.TXT"),300000,1);
   while (TRUE) {
-    if (Copy(Dn("One.TXT"),Dn("Two.TXT"))) dc_did++;
-    Del(Dn("Two.TXT"));
+    if (dc_copy) {//Every second round begins with a copy of a few pieces
+      if (Copy(N(*dc_dir,"One.TXT"),Dn("Two.TXT"))) dc_did++;
+      Del(Dn("Two.TXT"));
+      dc_did++;
+    }
     if (DirMk(Dn("New"))) dc_did++;
     if (DirMk(Dn("New/Low"))) dc_did++;
     if (!@RED@ && FileMove(Dn("New/Low"),Dn("Moved"))) dc_did++;
@@ -255,12 +258,14 @@ U0 DcCauses()
     return;
   }
   if (@RED@) Fmt(d,TRUE,FALSE,FSt_REDSEA);
+  Put(N(d,"One.TXT"),150000,1);
   DcOut("SLOW\n");
   Sleep(1000);
   for (i=0;i<13;i++) {
     StrPrint(dc_dir,"%C:/Round%02d",d,i);
     DirMk(dc_dir);
     dc_did=0;
+    dc_copy=i&1;
     if (i<6) {
       t=User("Call(0x%X);\n",&DcWork);
       Sleep(2000+i*130);
@@ -288,7 +293,7 @@ DcCauses;
 TWO = st.COMMON + r'''
 U0 Main()
 {
-  U8 d=0,l;
+  U8 d=0,l,*b;
   I64 i;
   for (i=0;i<20 && !d;i++) {
     for (l='D';l<='Z' && !d;l++)
@@ -303,8 +308,9 @@ U0 Main()
   Say("DskTwoNames counts them all: @N@",DskTwoNames(d)==@N@);
   if (@FIX@) {
     DskChk(d,TRUE,FALSE);
-    if (@PART@) {//A move that always fails, in the place of the kernel's: this task's names come first
-      ExePutS("Bool FileMove(U8 *,U8 *) {return FALSE;}");
+    if (@PART@) {//The kernel's FileMove always fails from here: XOR EAX,EAX; RET 16
+      b=FMKernelFun("FileMove");
+      b[0]=0x31; b[1]=0xC0; b[2]=0xC2; b[3]=0x10; b[4]=0;
       DskChk(d,TRUE,FALSE);
       Say("the pair that can't be separated is still counted, and only that one",DskTwoNames(d)==1);
     } else {
@@ -475,7 +481,7 @@ STAY = {"copy": "One.TXT", "copyover": "Two.TXT", "openmore": "One.TXT", "hide":
 def contents(files, name, times):
     """Files that are neither as before nor as they should become"""
     if not name:        # The worker of the real causes
-        return [k for k, v in files.items() if k.endswith("/Two.TXT") and v != pat(300000, 1)], []
+        return [k for k, v in files.items() if k.endswith("/Two.TXT") and v != pat(150000, 1)], []
     bad, mine = [], {k: v for k, v in files.items() if k.startswith("/" + name + "0") or k.startswith("/" + name + "1")}
     for path, body in mine.items():
         may = MAY.get(name, {})
@@ -589,7 +595,7 @@ def causes(image, kind, say):
                     time.sleep(.5)
                     what, lost = look()
                     did = int(word[2])
-                    say(did and not what, f"{kind} {'Ctrl-Alt-X' if int(word[1]) < 6 else 'end of the program'}, round {word[1]}: {did} operations before the end" + "".join("; " + x for x in what))
+                    say((did or int(word[1]) & 1) and not what, f"{kind} {'Ctrl-Alt-X' if int(word[1]) < 6 else 'end of the program'}, round {word[1]}: {did} operations before the end" + "".join("; " + x for x in what))
         off = p.poll() is not None
         if not rounds:
             return say(False, f"{kind} causes: nothing was tried")
@@ -601,6 +607,10 @@ def causes(image, kind, say):
     finally:
         p.kill()
         p.wait()
+        try:
+            p.stdin.close()
+        except BrokenPipeError:
+            pass
         log.close()
         errors(c)
         raw.unlink()
@@ -713,6 +723,10 @@ def one(image, kind, say, bus="sata", ops=NAMES):
     finally:
         p.kill()
         p.wait()
+        try:
+            p.stdin.close()
+        except BrokenPipeError:
+            pass
         log.close()
     want = len(ops)
     say(len(names) == want and "END\n" in text, f"{kind}: all operations were tried ({len(names)} of {want}) in {time.time() - began:.0f} s")
