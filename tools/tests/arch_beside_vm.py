@@ -102,8 +102,9 @@ class Vm:
             pass
 
     def options(self, alias):
+        known = "/dev/null" if alias == "stick" else f"{WORK}/known"      # it makes a new host key at each start
         return ["-F", "none", "-p", str(self.port), "-i", str(WORK / "user"), "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none",
-                "-o", f"UserKnownHostsFile={WORK}/known", "-o", "GlobalKnownHostsFile=none", "-o", f"HostKeyAlias={alias}",
+                "-o", f"UserKnownHostsFile={known}", "-o", "GlobalKnownHostsFile=none", "-o", f"HostKeyAlias={alias}",
                 "-o", "StrictHostKeyChecking=" + ("accept-new" if alias == "stick" else "yes"), "-o", "BatchMode=yes",
                 "-o", "LogLevel=ERROR", "-o", "ConnectTimeout=5"]
 
