@@ -1,6 +1,6 @@
 """Tasks that are ended while they make, delete, rename or move something: what is left on the disk?
 
-    dir_cut_vm.py IMAGE [fat red causes-fat causes-red usb nvme ide two-fix two-show]
+    dir_cut_vm.py IMAGE [fat red causes-fat causes-red usb nvme ide two-fix two-part two-show]
 
 In QEMU, on a second SATA disk. Each operation is done many times, each time in a folder of its own. A hook on the
 disk's transfer function marks the task as "to be ended" after its 1st transfer, then the 2nd, and so on, and gives
@@ -11,13 +11,14 @@ that lead to free clusters, folders whose '..' is missing or leads elsewhere, fi
 causes-fat and causes-red do it with the real causes, on a disk that takes ten writes a second: Ctrl-Alt-X, the end of
 the program that started the task, and "Shut down anyway".
 
-usb, nvme and ide: some of the operations on another kind of disk. two-fix: pairs of names for the same clusters, as
+usb, nvme and ide: some of the operations on another kind of disk. two-fix, two-part: names for the same clusters, as
 build 12 and older could leave them, and what DskChk does with them. two-show: what is lost when one of such a pair is
 deleted instead. It shows a loss, so it isn't in the usual series.
 """
 
 import functools
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -44,6 +45,20 @@ Bool DcXfer(U8 *buf,I64 blk,I64 cnt,Bool wr)
     }
   }
   return r;
+}
+CBlkDev *dc_ide;
+Bool DcIde(U8 *buf,I64 blk,I64 cnt,Bool wr)
+{//The old IDE driver has no such function of its own. Its transfers, in pieces as it does them
+  I64 n;
+  while (cnt>0) {
+    n=MinI64(cnt,MinI64(dc_ide->max_reads,dc_ide->max_writes));
+    if (wr) ATAWriteBlks(dc_ide,buf,blk,n);
+    else ATAReadBlks(dc_ide,buf,blk,n);
+    buf+=n*BLK_SIZE;
+    blk+=n;
+    cnt-=n;
+  }
+  return TRUE;
 }
 U0 DcOut(U8 *fmt,...)
 {
@@ -183,10 +198,15 @@ U0 DcAll()
   if (@RED@) Fmt(d,TRUE,FALSE,FSt_REDSEA);
   bd=Let2BlkDev(d);
   dc_real=bd->RAM_dsk;
+  if (@IDE@) {
+    dc_ide=bd;
+    dc_real=&DcIde;
+    bd->type=BDT_NVME;	//Only for the way the kernel calls it
+  }
   bd->RAM_dsk=&DcXfer;
   for (i=0;i<17;i++)
     if (Bt(&only,i)) DcSweep(d,LstSub(i,names),i);
-  bd->RAM_dsk=dc_real;
+  if (!@IDE@) bd->RAM_dsk=dc_real;
   DcOut("END\n");
 }
 DcAll;
@@ -280,10 +300,18 @@ U0 Main()
   if (!d) return;
   Say("DiskCheck finds them",DiskCheck(d)>0);
   Say("DskChk finds them",DskChk(d)>0);
+  Say("DskTwoNames counts them all: @N@",DskTwoNames(d)==@N@);
   if (@FIX@) {
     DskChk(d,TRUE,FALSE);
-    Say("after DskChk(,TRUE) DiskCheck finds nothing",!DiskCheck(d));
-    Say("and DskChk neither",!DskChk(d));
+    if (@PART@) {//A move that always fails, in the place of the kernel's: this task's names come first
+      ExePutS("Bool FileMove(U8 *,U8 *) {return FALSE;}");
+      DskChk(d,TRUE,FALSE);
+      Say("the pair that can't be separated is still counted, and only that one",DskTwoNames(d)==1);
+    } else {
+      DskChk(d,TRUE,FALSE);
+      Say("after DskChk(,TRUE) DiskCheck finds nothing",!DiskCheck(d));
+      Say("and DskChk neither",!DskChk(d));
+    }
   } else {
     Del(N(d,"ONE.TXT"));
     Put(N(d,"NEW.TXT"),5000,7);
@@ -303,6 +331,8 @@ catch {
   CatPrint(so,"FAIL exception %c\n",Fs->except_ch);
   Fs->catch_except=TRUE;
 }
+U8 *shown=DocSave(DocPut);
+FileWrite("C:/Home/Shown.TXT",shown,StrLen(shown));
 CatPrint(so,"END\n");
 FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
 ;
@@ -577,39 +607,62 @@ def causes(image, kind, say):
     say(rounds == 12 and (folder / "box.ppm").exists(), f"{kind}: {rounds} of 12 rounds, and the shutdown asked about the unsaved text")
 
 
-def two(image, fix, say):
-    """Two files with one chain, two names for a folder in one place, and a folder whose move wasn't finished"""
-    folder = ROOT / "build/dir-cut" / f"two-{fix}"
+def two(image, what, say):
+    """Three names for one file, two names for a folder in one place, a folder whose move wasn't finished, a folder that
+    has a second name inside itself. "part": and a folder whose '..' leads to neither place; and files can't be renamed"""
+    folder = ROOT / "build/dir-cut" / f"two-{what}"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
     extra = folder / "extra.raw"
     st.test_disk(extra, False)
     v = f"{extra}@@{st.FAT_AT*512}"
-    for name in ("ONE.TXT", "TWO.TXT"):
+    for name in ("ONE.TXT", "THREE.TXT", "TWO.TXT"):
         sv.run("mcopy", "-i", v, "-", "::/" + name, data=pat(5000, 1))
-    sv.run("mmd", "-i", v, "::/OLD", "::/OLD2", "::/TO", "::/MOVED", "::/TO/MOVED2")
-    for name, seed in (("OLD/IN.TXT", 2), ("MOVED/IN.TXT", 3)):
+    pairs = [("ONE.TXT", "TWO.TXT"), ("ONE.TXT", "THREE.TXT"), ("OLD", "OLD2"), ("MOVED", "MOVED2"), ("LOOP", "SELF")]
+    sv.run("mmd", "-i", v, "::/OLD", "::/OLD2", "::/TO", "::/MOVED", "::/TO/MOVED2", "::/LOOP", "::/LOOP/SELF")
+    for name, seed in (("OLD/IN.TXT", 2), ("MOVED/IN.TXT", 3), ("LOOP/IN.TXT", 4)):
         sv.run("mcopy", "-i", v, "-", "::/" + name, data=pat(3000, seed))
+    if what == "part":
+        sv.run("mmd", "-i", v, "::/BAD", "::/TO/BAD2")
+        pairs.append(("BAD", "BAD2"))
     raw = bytearray(extra.read_bytes())
-    entry = {n: raw.index(n.ljust(11).encode() if "." not in n else n.replace(".TXT", "").ljust(8).encode() + b"TXT", st.FAT_AT*512)
-             for n in ("ONE.TXT", "TWO.TXT", "OLD", "OLD2", "MOVED", "MOVED2")}
-    for a, b in (("ONE.TXT", "TWO.TXT"), ("OLD", "OLD2"), ("MOVED", "MOVED2")):
+    entry = {n: raw.index("".join(x.ljust(k) for x, k in zip((n + ".").split("."), (8, 3))).encode(), st.FAT_AT*512)
+             for n in {x for pair in pairs for x in pair}}
+    for a, b in pairs:
         raw[entry[b] + 20:entry[b] + 22] = raw[entry[a] + 20:entry[a] + 22]
         raw[entry[b] + 26:entry[b] + 28] = raw[entry[a] + 26:entry[a] + 28]
+    if what == "part":
+        at = st.FAT_AT*512
+        first = struct.unpack_from("<H", raw, at + 14)[0] + 2*struct.unpack_from("<I", raw, at + 36)[0]
+        clus = lambda n: struct.unpack_from("<H", raw, entry[n] + 26)[0]        # noqa: E731
+        struct.pack_into("<H", raw, at + (first + clus("BAD") - 2)*512 + 32 + 26, clus("OLD"))
     extra.write_bytes(raw)
-    disk, c = st.boot_disk(image, folder, TWO.replace("@FIX@", str(int(fix))))
-    text, _ = st.vm(folder, st.sata(disk) + st.sata(extra, "e", 1), 120,
-                    lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    disk, c = st.boot_disk(image, folder, TWO.replace("@FIX@", str(int(what != "show"))).replace("@PART@", str(int(what == "part")))
+                           .replace("@N@", str(len(pairs))))
+    shown = ""
+
+    def answer():
+        nonlocal shown
+        shown = sv.run("mtype", "-i", c, "::/Home/Shown.TXT", ok=False).decode("latin-1")
+        return sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1")
+    text, _ = st.vm(folder, st.sata(disk) + st.sata(extra, "e", 1), 120, answer)
     st.said(text, say, "two names")
+    (folder / "shown.txt").write_text(shown)
     with extra.open("rb") as f:
         f.seek(st.FAT_AT*512)
         got = fat(f.read(st.FAT_MB*2048*512))
     print(f"      then: {sorted(got.files)}, shared {got.shared}, freed {got.freed}, lost {got.lost}, '..' {got.dots}")
-    if fix:
+    files = {"/ONE.TXT": (5000, 1), "/TWO.TXT": (5000, 1), "/THREE.TXT": (5000, 1), "/OLD/IN.TXT": (3000, 2), "/MOVED/IN.TXT": (3000, 3),
+             "/LOOP/IN.TXT": (3000, 4)}
+    if what == "part":
+        files = {k.replace("/T", "/TwoNames-T"): x for k, x in files.items()}
+        say(len(got.shared) == 1 and "BAD" in got.shared[0][0] and not got.freed and not got.lost, "two names: only the pair BAD is left, read from here")
+        say("under another name" in shown and "TwoNames-TWO.TXT" in shown and "TwoNames-THREE.TXT" in shown, "two names: the message says under which name a file is")
+        say(bool(re.search(r"can't be separated[^\n]*BAD", shown)), "two names: the message names the pair that stays")
+    if what == "fix":
         say(not got.shared and not got.freed and not got.lost and not got.dots, "two names: the disk is whole, read from here")
-        say(all(got.files.get("/" + n) == pat(5000, 1) for n in ("ONE.TXT", "TWO.TXT")), "two names: both files have their contents")
-        say([got.files.get(f"/{n}/IN.TXT") for n in ("OLD", "MOVED")] == [pat(3000, 2), pat(3000, 3)] and len(got.files) == 5,
-            "two names: each folder has one name and its file")
+    if what != "show":
+        say({k: x for k, x in got.files.items() if "FATMARK" not in k} == {k: pat(*x) for k, x in files.items()}, "two names: each file is there once, with its contents")
     disk.unlink()
 
 
@@ -651,7 +704,7 @@ def one(image, kind, say, bus="sata", ops=NAMES):
                 bad = [x for x in what if "nobody owns" not in x and not (name == "openroom" and "neither" in x)]
                 print("      " + name + ", as documented: " + "; ".join(x for x in what if x not in bad))
                 what = bad
-            say(not what, f"{kind} {name}: {times} tries, the task was ended in {ended} of them" + "".join("; " + x for x in what))
+            say(not what and int(ended) > 0, f"{kind} {name}: {times} tries, the task was ended in {ended} of them" + "".join("; " + x for x in what))
         p.stdin.write(f"screendump {folder}/end.ppm\n")
         p.stdin.flush()
         time.sleep(1)
@@ -677,11 +730,11 @@ def main():
         nonlocal failed
         failed += not ok
         print("ok  " if ok else "FAIL", what, flush=True)
-    for kind in sys.argv[2:] or ["fat", "red", "causes-fat", "causes-red", "usb", "nvme", "ide", "two-fix"]:
+    for kind in sys.argv[2:] or ["fat", "red", "causes-fat", "causes-red", "usb", "nvme", "ide", "two-fix", "two-part"]:
         if kind in BUS:
             one(image, "fat", say, kind, ["mkdir", "rename", "move", "copy"])       # The code above the driver is the same for all
         elif kind.startswith("two-"):
-            two(image, kind == "two-fix", say)
+            two(image, kind.removeprefix("two-"), say)
         elif kind.startswith("causes-"):
             causes(image, kind.removeprefix("causes-"), say)
         else:
