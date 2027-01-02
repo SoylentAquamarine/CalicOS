@@ -24,7 +24,7 @@
 
 ## Log
 
-**1 Jan, 21:33. Corrected: build 11's failed kernel test doesn't show a lost wake-up.** The test counted every wait of more than a second as "asleep", also when the computer was only slow, and that computer was busy. It was written down here at 21:22 as a fault that was seen. It wasn't.
+**1 Jan, 21:31. Corrected: build 11's failed kernel test doesn't show a lost wake-up.** The test counted every wait of more than a second as "asleep", also when the computer was only slow, and that computer was busy. It was written down here at 21:22 as a fault that was seen. It wasn't.
 - *What stays:* the gap that Codex named is real in the code, by the kernel job's reading. Whether it has ever happened isn't shown. It is repaired in the kernel job's branch
 - *The test* now tells a sleeping reader from a slow one, and runs in groups that fit into its time limit
 - *Build 11 still isn't released:* the next build gets this repair and the others from the review, and the full series runs on that
