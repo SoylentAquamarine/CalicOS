@@ -45,19 +45,19 @@ ASKS = {
     "a file to pick": ('"got %d\\n",PickFile>0;', "got 0"),
     "where to save": ('"got %d\\n",PickSave("a.TXT")>0;', "got 0"),
     "the network": ('#needs network "to test"\n"got %d\\n",NetAllowed;', "got 0"),
-    "a folder by name": ('#needs read "C:/Documents" "to test"\n"got %d\\n",FileRead("C:/Documents/Asked.TXT")!=NULL;', "got 0"),
-    "a folder without a name": ('"got %d\\n",FileRead("C:/Documents/Asked.TXT")!=NULL;', "got 0"),
+    "a folder by name": ('#needs read "C:/Home/AskDocs" "to test"\n"got %d\\n",FileRead("C:/Home/AskDocs/Asked.TXT")!=NULL;', "got 0"),
+    "a folder without a name": ('"got %d\\n",FileRead("C:/Home/AskDocs/Asked.TXT")!=NULL;', "got 0"),
 }
 ASK_LINES = {
-    "lines: copy": 'Copy("C:/Documents/Asked.TXT","C:/Documents/Asked2.TXT");',
-    "lines: a whole folder": 'CopyTree("C:/Documents","C:/Copied");',
-    "lines: delete": 'DelGood("C:/Documents/*.TXT");',
+    "lines: copy": 'Copy("C:/Home/AskDocs/Asked.TXT","C:/Home/AskDocs/Asked2.TXT");',
+    "lines: a whole folder": 'CopyTree("C:/Home/AskDocs","C:/Home/Copied");',
+    "lines: delete": 'DelGood("C:/Home/AskDocs/*.TXT");',
     "lines: a program": 'R3App("C:/Home/AskOwn.HC");',
     "lines: full rights": "TermFull;",
     "lines: a page": 'Man("Dir");',
     "lines: a report": "RpMemory;",
     "lines: a window": "Settings;",
-    "lines: an editor": 'Ed("C:/Documents/Asked.TXT");',
+    "lines: an editor": 'Ed("C:/Home/AskDocs/Asked.TXT");',
 }
 
 
@@ -248,7 +248,7 @@ class Tests:
     def asks(self, force=True):
         """Nobody is asked. force: the job's window gets the focus, as by a click"""
         g = self.g
-        g.ask('DirMk("C:/Documents");FileWrite("C:/Documents/Asked.TXT","asked",5);FileWrite("C:/Home/AskOwn.HC","PopUpOk(\\"Mine\\\\n\\");\\n",18);')
+        g.ask('DirMk("C:/Home/AskDocs");FileWrite("C:/Home/AskDocs/Asked.TXT","asked",5);FileWrite("C:/Home/AskOwn.HC","PopUpOk(\\"Mine\\\\n\\");\\n",18);')
         windows = 'CTask *wvo=adam_task;I64 wvn=0;do {if (Bt(&wvo->display_flags,DISPLAYf_SHOW)) wvn++;wvo=wvo->next_task;} while (wvo!=adam_task);rb=MStrPrint("%d",wvn);'
         front = g.ask('rb=MStrPrint("%X",sys_focus_task);')
         before = g.ask(windows)
@@ -269,7 +269,7 @@ class Tests:
             out = worker.HOME / "jobs" / str(number) / "out.txt"
             out = out.read_text("latin-1") if out.exists() else ""
             self.say(job["how"].startswith("ok") and want in out and "A test job asks nobody" in out, f"{what}: nobody is asked, and it ends", f"{job['how']}: {out}")
-        self.say(g.ask('rb=MStrPrint("%d%d",FileFind("C:/Documents/Asked.TXT"),FileFind("C:/Documents/Asked2.TXT"));') == "10", "no file was changed")
+        self.say(g.ask('rb=MStrPrint("%d%d",FileFind("C:/Home/AskDocs/Asked.TXT"),FileFind("C:/Home/AskDocs/Asked2.TXT"));') == "10", "no file was changed")
         self.say(g.ask(windows) == before, "no window is left", f"{before} before, {g.ask(windows)} now")
         number = worker.add([("Run.HC", b"Sleep(15000);\n")], "ring3", limit=20, harmless=True)
         self.wait(number, 60, "running")
