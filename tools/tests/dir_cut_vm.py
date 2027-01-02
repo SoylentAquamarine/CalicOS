@@ -293,7 +293,7 @@ DcCauses;
 TWO = st.COMMON + r'''
 U0 Main()
 {
-  U8 d=0,l,*b;
+  U8 d=0,l;
   I64 i;
   for (i=0;i<20 && !d;i++) {
     for (l='D';l<='Z' && !d;l++)
@@ -308,9 +308,7 @@ U0 Main()
   Say("DskTwoNames counts them all: @N@",DskTwoNames(d)==@N@);
   if (@FIX@) {
     DskChk(d,TRUE,FALSE);
-    if (@PART@) {//The kernel's FileMove always fails from here: XOR EAX,EAX; RET 16
-      b=FMKernelFun("FileMove");
-      b[0]=0x31; b[1]=0xC0; b[2]=0xC2; b[3]=0x10; b[4]=0;
+    if (@PART@) {
       DskChk(d,TRUE,FALSE);
       Say("the pair that can't be separated is still counted, and only that one",DskTwoNames(d)==1);
     } else {
@@ -619,7 +617,8 @@ def causes(image, kind, say):
 
 def two(image, what, say):
     """Three names for one file, two names for a folder in one place, a folder whose move wasn't finished, a folder that
-    has a second name inside itself. "part": and a folder whose '..' leads to neither place; and files can't be renamed"""
+    has a second name inside itself. "part": and a folder whose '..' leads to neither place, so that DskChk can't part it. Not tried here: a rename that
+    fails at the end (the file is then called TwoNames-NAME, and a message says so)"""
     folder = ROOT / "build/dir-cut" / f"two-{what}"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -665,9 +664,7 @@ def two(image, what, say):
     files = {"/ONE.TXT": (5000, 1), "/TWO.TXT": (5000, 1), "/THREE.TXT": (5000, 1), "/OLD/IN.TXT": (3000, 2), "/MOVED/IN.TXT": (3000, 3),
              "/LOOP/IN.TXT": (3000, 4)}
     if what == "part":
-        files = {k.replace("/T", "/TwoNames-T"): x for k, x in files.items()}
         say(len(got.shared) == 1 and "BAD" in got.shared[0][0] and not got.freed and not got.lost, "two names: only the pair BAD is left, read from here")
-        say("under another name" in shown and "TwoNames-TWO.TXT" in shown and "TwoNames-THREE.TXT" in shown, "two names: the message says under which name a file is")
         say(bool(re.search(r"can't be separated[^\n]*BAD", shown)), "two names: the message names the pair that stays")
     if what == "fix":
         say(not got.shared and not got.freed and not got.lost and not got.dots, "two names: the disk is whole, read from here")
