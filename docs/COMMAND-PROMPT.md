@@ -1,6 +1,6 @@
 # The Command Prompt
 
-**Asked for by Steve, 2 January 2027, 01:21.** Plan. Not started. It is the last part of the core (roadmap 16f), before the GUI.
+**Asked for by Steve, 2 January 2027, 01:21.** Plan. Not started. It is part of the core (roadmap 16f), and 0.1.5 needs it (Steve to Claude Code, 2 January).
 
 A plain window for files and programs, like DOS but much smaller. You type `dir` or `copy a.txt b.txt`, not a program. It is a new thing beside the terminal we have, which stays as it is and gets another name.
 

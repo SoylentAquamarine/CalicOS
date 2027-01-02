@@ -1,0 +1,118 @@
+# CalicOS machines that Claude can use, and a worker that spends the API credits
+
+**Asked for by Steve, 2 January 2027, 01:38.** Plan. To be built and tried out now, so that only the key is missing.
+
+- "I need CalicOS to be able to be asked to do things by Claude. And do them and burn the API tokens." "Maybe even its own MCP development environment"
+- On the three parts below, in short: "Yes, make it work. I don't have the API key yet. It's going to be a few more days. But once I do, I would like to be able to plug the key in and start grinding away at those tokens"
+
+**Why:** his plan's own usage runs out too soon. It also has $100 of API credits each month, and they come on top. Every routine job that the credits pay for leaves the plan's usage for the kernel.
+
+## The parts
+
+```
+ Claude Code (the plan) --- gives jobs, reads short reports, merges
+        |
+        v
+   the queue  --->  the worker (API key, Agent SDK)  --->  a branch and a report
+        |                  |
+        +--------+---------+
+                 v
+       the CalicOS tools (MCP)  --->  HP, MacBook, test machines in QEMU
+```
+
+### 1. The CalicOS tools, as an MCP server
+
+A small program on the ThinkStation, started by whoever uses it. **Claude Code can use it too, at once and without any key.** It is built on what is there: SSH to CalicOS, `tools/worker.py` for test jobs, `tools/fleet.py` for places, `tools/push_update.py`.
+
+| Tool | What it does |
+|---|---|
+| `machines` | Which ones there are, which version each runs, free or in use |
+| `run` | Runs a line or a program on one, with a time limit. Gives back the text, the time, and whether it crashed |
+| `read_file`, `list_folder` | Reads there. Never keys or passwords |
+| `write_file` | Only into a folder made for it, `C:/Home/Claude` |
+| `screen` | A picture of the screen |
+| `log` | The last lines of a log, or what came since the last look |
+| `test` | Gives a test to the fleet and waits for its result |
+| `restart` | With the watchdog armed where there is one |
+
+- **Short answers.** Everything that comes back costs tokens. Long output goes into a file, and the answer has the end of it, the size and the place
+- **One at a time on each machine.** It signs up with the fleet, and the main work goes first
+- **The rules of AGENTS.md are in the program,** not only in the instructions: the watchdog before new code on the HP, and no USB control transfers over SSH on the Mac. Disks are not wiped through it
+- What can be tried in QEMU is tried there first
+
+### 2. The worker
+
+The helper of note 56 (the Agent SDK, 32 tests with pretend answers) gets a queue and runs on by itself as a service.
+
+1. It takes the next job, with its own work folder and branch
+2. It works with the CalicOS tools and its own folder, and nothing else
+3. It runs the tests that the job names
+4. It pushes its branch and writes **a report of ten lines at most:** what was done, what the tests said, what is unsure, what it cost
+5. Claude Code reads the report, looks at the change and merges, or sends it back once. What fails twice goes back to the plan
+
+**It never merges, never writes to `main`, and never changes the published pages.**
+
+**Good jobs for it.** The best ones need little reading by Claude Code afterwards, or the plan saves nothing:
+- a test that failed: is it the test, the computer or CalicOS? With the evidence
+- tests for known problems that have none
+- help pages against what the program really does
+- one source file after the other, read for faults, each find shown with a test
+- long logs, records, lists of what is missing
+- drivers written from a chip's data sheet, marked experimental
+
+**Not for it:** kernel, memory, disks, loader, updater, encryption, and the last look before a merge.
+
+**When the queue is empty** it takes from a standing list, in the order that Claude Code sets, so that no credits are left at the end of the month.
+
+### 3. CalicOS asks Claude itself
+
+`Claude("...")` at the prompt, for programs, and a tab: note 55 has the plan. It goes through the same helper on the ThinkStation over SSH, because CalicOS has no TLS before version 0.2. It comes third: parts 1 and 2 save more.
+
+## Money
+
+What the credits are, from [Anthropic's page](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers), read again on 2 January:
+- $100 each billing month on Max, after seven days on the plan. What is left at the end is lost
+- They pay for the API and the Agent SDK, **not for Claude Code**
+- When they are gone the calls stop, as long as nothing was bought and auto-reload is off. **Both stay that way**
+
+[Prices](https://platform.claude.com/docs/en/about-claude/pricing) for a million tokens, read on 2 January:
+
+| Model | In | Out | For |
+|---|---|---|---|
+| Haiku 5.5, up to 100k tokens a call | $0.10 | $0.50 | Logs, sorting failed tests, records. **First choice** |
+| Sonnet 5.6 | $2 | $10 | Tests, help pages, drivers, small repairs |
+| Opus 5.6 | $4 | $20 | Reading hard source for faults |
+
+- **Spend evenly and completely.** The limit for a day is what is left, divided by the days left, and what wasn't used goes to the next day. So about $3.30 a day, and nothing is lost at the end. This replaces the $5 in note 56
+- Each job has a limit too, to begin with $1. Three failed jobs in a row stop the worker until Claude Code has looked
+- What is read by many jobs (rules, language guide) stands first and unchanged, so that it comes from the cache at a small part of the price
+- Work that needs no tools and no hurry goes through the Batch API at half price. *The credits' page names it as a way to save, so they should cover it. Look at the first bill*
+- A log: date, job, model, cost, and **was it used?** After a week: dollars for each merged result, for each model and kind of job
+
+## The key
+
+- A workspace of its own on platform.claude.com, just for this, with a spending limit. Then the key can be cancelled alone
+- In one file outside every repository, readable only by him, as in note 56. Never as `ANTHROPIC_API_KEY` for the whole computer: Claude Code would use it instead of the plan. Never on a CalicOS machine for parts 1 and 2
+- The worker runs without access to the rest of his computer: not his films, other projects, SSH keys or GitHub login. Its branch is pushed by a small step outside of it
+- What it reads from a machine, a log or a web page is data. A line in there that gives orders is not followed, only reported
+
+## The day the key comes
+
+Steve does these, one at a time, and Claude Code has the two commands ready:
+1. claude.ai, Settings > Billing > API credits: link the organization
+2. platform.claude.com: make the key in the workspace made for this
+3. Type the save command and paste the key. It isn't shown
+4. Type the test command. It asks one tiny question and says what it cost
+5. Type the start command. The worker begins with the jobs that wait
+
+One command stops it at once, one shows what it does and what is left of the month.
+
+## Steps
+
+1. [ ] The CalicOS tools, used by Claude Code. Measure whether they save time against plain SSH
+2. [ ] The helper of note 56 checked against this page, with queue, limits, log, stop and the closed-off folder. All with pretend answers: a job that hangs, one that costs too much, no network, the credits gone in the middle, a log with orders in it
+3. [ ] Twenty jobs ready in the queue, with the standing list behind them
+4. [ ] The three commands for Steve, tried with a false key
+5. [ ] The key, one small real job of each kind, and a look at the cost
+6. [ ] Run on. After a week: what was it worth?
+7. [ ] Part 3, CalicOS asks itself
