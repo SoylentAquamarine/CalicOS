@@ -359,7 +359,8 @@ def check_start(folder, name, case, drives, boot):
         errors.append(f"kernel {letter}, handoff {sig:#x} {flags:#x}, menu {mode}")
     if case.message not in log or f"Slot {slot}:" not in log:
         errors.append(f"missing log message {case.message!r} in {log[:1500]!r}")
-    if case.action == sr.START and ("no watchdog here" not in log or "watchdog armed" in log):
+    # Intel's watchdog, which QEMU's q35 has. SlotWatch.HC stops it, see slot_vm.py
+    if case.action == sr.START and ("watchdog armed" not in log or "no watchdog here" in log):
         errors.append("wrong watchdog report")
     if errors:
         raise RuntimeError(", ".join(errors))
