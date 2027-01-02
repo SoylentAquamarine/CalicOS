@@ -30,6 +30,8 @@ servant   a task ends before it has done the job that another one waits for, and
 orphans   a task ends while the other processor gives it a child
 lasttext  text for a window, sent just when its input filter has decided to end (three processors)
 newfilter an old input filter ends when a new one is at work already
+dyingap   tasks that end on the second processor give their memory back though no job comes there
+gone      text, a message and a job for a task that is gone, and its memory says "locked" for ever
 texts     both processors send text to one window: each text is run, and no filter stays
 crashplace the crash record is found again when the firmware's list of memory changed a little
 The guest writes its results to QEMU's debug port: they come out also when no disk works any more.
@@ -1375,6 +1377,110 @@ U0 Main()
   Check(g_flag==1,"and the window's keys go to it");
   Sleep(2500);
   Check(g_win->next_input_filter_task==g_win && !Bt(&g_win->task_flags,TASKf_FILTER_INPUT),"at the end there is none");
+}
+''')
+PARTS["dyingap"] = (60, r'''
+#define ENDS	60
+I64 g_ended=0;
+Bool g_made=FALSE;
+U0 Ends(I64)
+{
+  lock g_ended++;
+}
+U0 Maker(I64)
+{//Started here, not by the first processor: that would be a job, and wakes the one who gives back
+  I64 i;
+  for (i=0;i<ENDS;i++) {
+    Spawn(&Ends,NULL,"Ends");
+    Yield;
+  }
+  g_made=TRUE;
+  while (!g_stop) Sleep(10);
+}
+I64 Waiting()
+{
+  I64 n=0;
+  CCPU *p=cpu_structs+1;
+  CTaskDying *t;
+  PUSHFD
+  CLI
+  while (LBts(&p->cpu_flags,CPUf_DYING_TASK_QUE)) PAUSE;
+  t=p->next_dying;
+  while (t!=&p->next_dying) {
+    n++;
+    t=t->next;
+  }
+  LBtr(&p->cpu_flags,CPUf_DYING_TASK_QUE);
+  POPFD
+  return n;
+}
+U0 Main()
+{
+  I64 i,n,used;
+  Spawn(&Maker,NULL,"Maker",1);
+  while (!g_made) Sleep(1);
+  used=sys_code_bp->used_u8s;
+  Sleep(2000);
+  n=Waiting;
+  Check(g_ended==ENDS,"%d tasks ended on the second processor",g_ended);
+  Check(!n,"2 s later %d of them still have their memory; %d KB came back",n,(used-sys_code_bp->used_u8s)>>10);
+}
+''')
+PARTS["gone"] = (60, r'''
+I64 g_back=0,g_what,g_ran=0;
+U8 *g_text;
+CTask *g_win,*g_t;
+U0 Window(I64)
+{
+  while (TRUE) Sleep(1000);
+}
+U0 Sends(I64)
+{
+  while (!g_what) Sleep(1);
+  if (g_what==1) TaskText(g_win,NULL,g_text,0);
+  else if (g_what==2) TaskMsg(g_win,NULL,MSG_CMD,1,2,0);
+  else TaskExe(g_t,NULL,"1;",1<<JOBf_FREE_ON_COMPLETE);
+  g_back=g_what;
+}
+U0 Main()
+{
+  I64 i;
+  U8 *names[4];
+  g_text=MStrPrint("lock (*%d(I64 *))++;",&g_ran);
+  names[1]="TaskText";
+  names[2]="TaskMsg";
+  names[3]="TaskExe";
+  g_win=Spawn(&Window,NULL,"Window");
+  Sleep(100);
+  for (i=1;i<4;i++) {
+    g_what=g_back=0;
+    g_t=CAlloc(sizeof(CTask),adam_task->code_heap);	//Like a task that another processor holds the jobs of
+    g_t->addr=g_t;
+    g_t->task_signature=TASK_SIGNATURE_VAL;
+    QueInit(&g_t->srv_ctrl.next_waiting);
+    QueInit(&g_t->srv_ctrl.next_done);
+    LBts(&g_t->srv_ctrl.flags,JOBCf_LOCKED);
+    if (i<3) {
+      g_t->next_input_filter_task=g_t->last_input_filter_task=g_win;
+      g_win->next_input_filter_task=g_win->last_input_filter_task=g_t;
+      LBts(&g_win->task_flags,TASKf_FILTER_INPUT);
+    }
+    Spawn(&Sends,NULL,"Sends",1);
+    g_what=i;
+    Sleep(300);
+    Check(!g_back,"%s waits for its lock",names[i]);
+    //It ends, and the lock stays: its memory is somebody else's now
+    if (i<3) {
+      g_win->next_input_filter_task=g_win->last_input_filter_task=g_win;
+      LBtr(&g_win->task_flags,TASKf_FILTER_INPUT);
+    }
+    g_t->task_signature=0;
+    Sleep(500);
+    Check(g_back==i,"%s doesn't wait for it any more",names[i]);
+    LBtr(&g_t->srv_ctrl.flags,JOBCf_LOCKED);
+    Sleep(500);
+  }
+  Check(g_ran==1,"the text was run by a new filter: %d",g_ran);
 }
 ''')
 PARTS["texts"] = (150, r'''
