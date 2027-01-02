@@ -106,6 +106,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Seen:* 1 January, 16:45, on the HP: it restarted while a random test program was compiled for ring 3. One line is enough, in QEMU too
 - *Cause of the stop:* when a value's line ended exactly where its text ended, the compiler went back into a text it had already freed, and freed it a second time
 - *Found while looking:* the compiler read a program's typed line and its saved settings as a document. Commands in such a text ran in the kernel, outside the walls. The same went for Ctrl-T on a file that a program had written, and a module with very many names wrote past a table
+- *And the last one:* three warnings of the compiler printed a source's file name as it was. A command in the name ran in the kernel while the program was compiled. Now nothing in a warning or an error can be a command with a call, and a command that begins there stays untrusted
 - *Why the HP restarted:* our test worker restarts a computer when the system faults during a job
 - *Repaired for build 10.* A program's text is plain text everywhere in the compiler, and a file ends as if its last line had an Enter. `ring3_lines_vm.py` and `ring3_vm.py` pass; the version before fails on exactly these lines. It closes when the HP and the MacBook have run it. Until then: no programs from others on build 9
 

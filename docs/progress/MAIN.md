@@ -1,11 +1,11 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 18:33)
+## Now (1 Jan 2027, 19:11)
 
-**In short.** The core comes first. Nearly everything for build 10 is in main; one small repair is still to come. Its full test series runs since 18:31: 74 runs on three computers. The HP and the MacBook still run build 9 of 0.1.4.
+**In short.** The core comes first. Everything for build 10 is in main. Its full test series of 74 runs is done, the last USB tests are running. The HP and the MacBook still run build 9 of 0.1.4.
 
 **Next**
-1. Build 10: one more small security repair in ring 3, found while checking; the full series, then VirtualBox many times (110), then the HP, then the MacBook
+1. Build 10: a few USB tests, then VirtualBox many times (110), then the HP, then the MacBook
 2. On both: remove the eleven old folder entries (90), put the new loader on as a step of its own, switch the test worker on
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
 4. The first start of CalicOS on the HP 17 laptop. Its test with the x2APIC mode still fails
@@ -23,6 +23,15 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 19:11. Into main for build 10: the last repair of ring 3 (111). And the series of 74 runs.**
+- *The repair:* what the compiler says about a program is never a command. All seven tests passed on 4ae9b445, and the version before fails on exactly these file names
+- *The series on f9bae5f5:* 73 of 74 runs are done. 68 passed, 5 failed, and no fault of CalicOS was behind those five
+- *Three didn't know today's changes:* the walled terminal refuses a test program typed into it, an open brace goes on in the next line, and a program that didn't come with the system is asked about before it reads a folder
+- *One didn't know* the system's own note on faster drawing. *One measured its own clock:* the host let the second processor stand between two halves. Now the test counts that
+- *Still running:* USB sticks pulled out and put in (eleven cases), which weren't in the series, and `usb_watch_vm inside`. In that one the new window about a pulled-out stick took the test's keys
+
+**1 Jan, 19:09. Steve: Arch and CalicOS side by side on every test computer, where possible.** The scheduler then uses each for what is needed. The HP comes first, after build 10.
 
 **1 Jan, 18:48. Build 10's series so far: 39 of 74 runs passed, one failure, and that was the test's.**
 - *calls_fuzz_vm* found a file it didn't know, `etc/ScrnWc.TXT`. CalicOS writes it itself at the first start with the faster drawing. The test now accepts it only with exactly what the system writes, and passes
