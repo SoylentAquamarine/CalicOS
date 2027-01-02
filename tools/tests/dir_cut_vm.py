@@ -6,10 +6,14 @@ In QEMU, on a second SATA disk. Each operation is done many times, each time in 
 disk's transfer function marks the task as "to be ended" after its 1st transfer, then the 2nd, and so on, and gives
 the scheduler 3 ms to do it. That is what Ctrl-Alt-X, the shutdown and the end of a parent do to it on a slow disk.
 After each operation the disk is copied and read here: space that nobody owns, two names for the same clusters, names
-that lead to free clusters, folders whose '..' is missing or leads elsewhere.
+that lead to free clusters, folders whose '..' is missing or leads elsewhere, files that are neither old nor new.
 
 causes-fat and causes-red do it with the real causes, on a disk that takes ten writes a second: Ctrl-Alt-X, the end of
 the program that started the task, and "Shut down anyway".
+
+usb, nvme and ide: some of the operations on another kind of disk. two-fix: pairs of names for the same clusters, as
+build 12 and older could leave them, and what DskChk does with them. two-show: what is lost when one of such a pair is
+deleted instead. It shows a loss, so it isn't in the usual series.
 """
 
 import functools
@@ -164,6 +168,7 @@ U0 DcAll()
   while (!desktop_drawn) Sleep(100);
   Sleep(2000);
   Silent;
+  if (@IDE@) MountIDEAuto;
   for (i=0;i<20 && !d;i++) {//A USB disk comes later
     for (l='D';l<='Z' && !d;l++)
       if (Let2Drv(l,FALSE)) {
@@ -194,7 +199,10 @@ I64 dc_did=0;	//Operations that worked, in this round
 U0 DcWork()
 {//Makes folders, moves one of them and deletes them, again and again. RedSea moves nothing to another folder
   Silent;
+  Put(Dn("One.TXT"),300000,1);
   while (TRUE) {
+    if (Copy(Dn("One.TXT"),Dn("Two.TXT"))) dc_did++;
+    Del(Dn("Two.TXT"));
     if (DirMk(Dn("New"))) dc_did++;
     if (DirMk(Dn("New/Low"))) dc_did++;
     if (!@RED@ && FileMove(Dn("New/Low"),Dn("Moved"))) dc_did++;
@@ -279,7 +287,13 @@ U0 Main()
   } else {
     Del(N(d,"ONE.TXT"));
     Put(N(d,"NEW.TXT"),5000,7);
-    CatPrint(so,"TWO.TXT is still right after the other name was deleted and a file written: %d\n",Is(N(d,"TWO.TXT"),5000,1));
+    try
+      i=Is(N(d,"TWO.TXT"),5000,1);
+    catch {
+      Fs->catch_except=TRUE;
+      i=-1;
+    }
+    CatPrint(so,"One name deleted, a file written. Is the other name's file still right? %d (1 yes, 0 no, -1 can't be read)\n",i);
     CatPrint(so,"DskChk after that: %d\n",DskChk(d,TRUE,FALSE));
   }
 }
@@ -348,7 +362,7 @@ def fat(data):
                 continue
             clus = struct.unpack_from("<H", e, 26)[0] | struct.unpack_from("<H", e, 20)[0] << 16
             size, = struct.unpack_from("<I", e, 28)
-            name = "".join(long) or e[:11].decode("latin-1").strip()
+            name = "".join(long) or ".".join(x for x in (e[:8].decode("latin-1").strip(), e[8:11].decode("latin-1").strip()) if x)
             long = []
             if e[:11] == b"..         ":
                 if clus != (0 if parent == root else parent):
@@ -419,6 +433,7 @@ def pat(size, seed):
 
 
 NAMES = "mkdir mkgrow del delmany deltree rename rendir move movedir touch opennew openmore openroom copy copyover copytree hide".split()
+OPEN = ("opennew", "openmore", "openroom")
 # What a file may hold afterwards, where it isn't simply absent: size and seed (see Pat in storage_vm.py)
 MAY = {"opennew": {"One.TXT": [(5000, 1), (6144, 4)]}, "openmore": {"One.TXT": [(5000, 1), (10240, 1)]}, "openroom": {"Room.TXT": [(6144, 5)]},
        "copy": {"One.TXT": [(70000, 1)], "Two.TXT": [(70000, 1)]}, "copyover": {"One.TXT": [(70000, 1)], "Two.TXT": [(5000, 2), (70000, 1)]},
@@ -429,6 +444,8 @@ STAY = {"copy": "One.TXT", "copyover": "Two.TXT", "openmore": "One.TXT", "hide":
 
 def contents(files, name, times):
     """Files that are neither as before nor as they should become"""
+    if not name:        # The worker of the real causes
+        return [k for k, v in files.items() if k.endswith("/Two.TXT") and v != pat(300000, 1)], []
     bad, mine = [], {k: v for k, v in files.items() if k.startswith("/" + name + "0") or k.startswith("/" + name + "1")}
     for path, body in mine.items():
         may = MAY.get(name, {})
@@ -468,9 +485,11 @@ def start(image, folder, code, kind, bus="sata", only=0):
     st.test_disk(extra, True)
     boot = ["-drive", "", "-device", "ide-hd,drive=d,bus=ide.0"]
     if bus == "ide":
-        boot = ["-drive", "", "-device", "ahci,id=ah", "-device", "ide-hd,drive=d,bus=ah.0,bootindex=1"]
+        boot = ["-drive", "", "-device", "ahci,id=ah", "-device", "ide-hd,drive=d,bus=ah.0,bootindex=1",
+                "-drive", f"id=cd,if=none,format=raw,media=cdrom,file={folder}/cd.raw", "-device", "ide-cd,drive=cd,bus=ide.1"]
+        (folder / "cd.raw").write_bytes(bytes(1 << 20))
     raw, c = st.boot_disk(image, folder, code.replace("@RED@", str(int(kind == "red"))).replace("@MARK@", "REDMARK" if kind == "red" else "FATMARK")
-                          .replace("@ONLY@", str(only)))
+                          .replace("@ONLY@", str(only)).replace("@IDE@", str(int(bus == "ide"))))
     boot[1] = f"id=d,if=none,format=raw,cache=unsafe,file={raw}"
     log = (folder / "qemu.txt").open("wb")
     p = subprocess.Popen(
@@ -628,6 +647,10 @@ def one(image, kind, say, bus="sata", ops=NAMES):
             p.stdin.flush()
             what, lost = judge(data, kind, at, lost, old, name, int(times))
             names.append(name)
+            if name in OPEN:    # These can't be whole: see docs/SHUTDOWN.md. Lost room and, with a size given to FOpen, a half file
+                bad = [x for x in what if "nobody owns" not in x and not (name == "openroom" and "neither" in x)]
+                print("      " + name + ", as documented: " + "; ".join(x for x in what if x not in bad))
+                what = bad
             say(not what, f"{kind} {name}: {times} tries, the task was ended in {ended} of them" + "".join("; " + x for x in what))
         p.stdin.write(f"screendump {folder}/end.ppm\n")
         p.stdin.flush()
