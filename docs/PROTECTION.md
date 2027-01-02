@@ -156,6 +156,38 @@ Order:
 5. [~] The command line: what you type runs in ring 3, in every terminal that opens by itself. One with full rights opens after a question ([how](ring3/COMMAND-LINE.md)). Still ring 0: the prompt that is left when a program ends, the console, SSH
 6. [ ] Close ring 0 to applications
 
+### The packet viewer behind walls
+
+Design, 2 January 2027. **Nothing of it is built yet.** Change what you like.
+
+**Why this one:** it takes apart what strangers send over the network, and does it with full rights today. Behind walls, a mistake in it would cost only its own window.
+
+**What the person sees**
+
+- Everything it can do now stays: the list, the details, the bytes, the filter, Open and Save
+- Start asks first, with No ready under Enter:
+
+> **Packet viewer** wants to see **everything that this computer sends and receives**. Passwords can be in it, where a connection isn't encrypted.
+>
+> **No** · Yes, until this window closes
+
+- The yes is kept nowhere. The next time the window opens, it asks again
+- Opening a saved file needs no such question
+- *Different from today:* Open and Save use the system's own file window instead of a typed path. So a capture can be saved in Documents, in folders of Home and on other drives, but no longer in the system's folders
+
+**What a program gets**
+
+- It says so in its source: `#needs packets "to show what goes over the network"`
+- One new system call, `R3S_CAPTURE`, with the next free number: start, stop, the number of the newest frame, and a copy of one frame
+- The system copies each frame into the program's memory. It checks the frame's length and the program's address first. A program never sees the system's own list
+- One capture at a time in the whole computer, as now. It stops when the program ends, however it ends, and the system clears its list
+
+**Who may ask:** to begin with, only programs that came with CalicOS. And never a program that also asks for the network or takes in sources from elsewhere: it could send away what it saw.
+
+**To decide:** may a person's own programs ask for this too, later?
+
+**Checked before it counts as done:** a program without the line, without a yes, or with a wrong address gets nothing; the list is empty after the window was closed or its program ended; a damaged saved file ends at most the viewer; each function of today's viewer works.
+
 ### Check later
 
 Some processors have flaws that let ring 3 read kernel memory in spite of all this (Meltdown and its relatives). Check both machines, the 2009 MacBook Pro above all, before relying on ring 3 there against hostile programs.
