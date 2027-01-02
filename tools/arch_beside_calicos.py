@@ -377,7 +377,7 @@ def here_settle(a):
         raise No(f"no such time zone: {a.zone}")
     user = pwd.getpwnam(a.user)
     fstab = Path("/etc/fstab")
-    if " /ram " not in fstab.read_text():
+    if not any(x.split()[1:2] == ["/ram"] for x in fstab.read_text().splitlines() if not x.startswith("#")):
         with fstab.open("a") as f:
             f.write("tmpfs /ram tmpfs size=75%,mode=0755 0 0\n")
     for name, text in {
