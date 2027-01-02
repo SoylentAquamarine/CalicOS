@@ -166,10 +166,12 @@ U0 EfiLayoutCheck()
   #assert sizeof(CEfiTextInEx)==16;
   #assert offset(CEfiTextInEx.reset)==0;
   #assert offset(CEfiTextInEx.read)==8;
-  #assert sizeof(CEfiRuntime)==96;
+  #assert sizeof(CEfiRuntime)==112;
   #assert offset(CEfiRuntime.Hdr)==0;
   #assert offset(CEfiRuntime.GetVariable)==72;
+  #assert offset(CEfiRuntime.GetNextVariableName)==80;
   #assert offset(CEfiRuntime.SetVariable)==88;
+  #assert offset(CEfiRuntime.ResetSystem)==104;
   #assert sizeof(CEfiBlockIo)==16;
   #assert offset(CEfiBlockIo.Media)==8;
   #assert sizeof(CEfiBlockMedia)==5;

@@ -91,6 +91,75 @@ U0 SysGrInit()
   }
 }
 
+Bool PitRuns()
+{//Does the PC's old timer count? Firmware of newer Intel computers can stop it to save power. It counts each
+//0.8 us, and one look takes longer than that.
+  I64 i,a,b;
+  OutU8(0x43,0);
+  a=InU8(0x40)+InU8(0x40)<<8;
+  for (i=0;i<2000;i++) {
+    OutU8(0x43,0);
+    b=InU8(0x40)+InU8(0x40)<<8;
+    if (a!=b) return TRUE;
+  }
+  return FALSE;
+}
+
+I64 TscHz()
+{//How often the time stamp counter counts in a second. By the HPET, by what the processor says of itself, or by
+//a second of the clock chip. 0: nobody knows. Interrupts are off.
+  CRAXRBCRCXRDX r;
+  I64 i,s,t,a,b,c;
+  if (cnts.HPET_freq) {
+    i=HPET;
+    t=GetTSC;
+    while (HPET-i<cnts.HPET_freq/50);
+    s=HPET-i;
+    t=GetTSC-t;
+    return (t*cnts.HPET_freq)/s;
+  }
+  CPUId(0,&r);
+  if (r.rax&0xFFFFFFFF>=0x15) {
+    CPUId(0x15,&r);
+    a=r.rax&0xFFFFFFFF;
+    b=r.rbx&0xFFFFFFFF;
+    c=r.rcx&0xFFFFFFFF;
+    if (a && b && c) return (c*b)/a;
+  }
+  OutU8(0x70,0);	//Seconds
+  t=0;
+  for (i=0;i<2;i++) {
+    s=InU8(0x71);
+    for (c=0;c<10000000 && InU8(0x71)==s;c++);
+    if (c==10000000) return 0;
+    if (i) return GetTSC-t;
+    t=GetTSC;
+  }
+  return 0;
+}
+
+Bool TimerFromApic()
+{//The first processor's own timer takes the old one's place, with the same interrupt number.
+  U8 *l=dev.uncached_alias+LAPIC_BASE;
+  I64 hz=TscHz,t,n;
+  if (hz<10000000 || !(*(l+0xF0)(U32 *)&LAPICF_APIC_ENABLED) || *(l+0x30)(U32 *)==0xFFFFFFFF) return FALSE;
+  *(l+0x320)(U32 *)=0x10000|I_TIMER;	//Off
+  *(l+0x3E0)(U32 *)=3;			//Divided by 16
+  *(l+0x380)(U32 *)=0xFFFFFFFF;
+  t=GetTSC;
+  while (GetTSC-t<hz/50);
+  n=0xFFFFFFFF-*(l+0x390)(U32 *);
+  t=GetTSC-t;
+  n=(n*hz)/t;				//Its counts in a second
+  n=(n*(SYS_TIMER0_PERIOD+1))/SYS_TIMER_FREQ;
+  if (n<100) return FALSE;
+  timer_tsc_0=GetTSC;
+  timer_tsc_hz=hz;
+  *(l+0x320)(U32 *)=0x20000|I_TIMER;	//Again and again
+  *(l+0x380)(U32 *)=n;
+  return TRUE;
+}
+
 U0 TimersInit()
 {
   I64 i,*_q;
@@ -101,9 +170,11 @@ U0 TimersInit()
   OutU8(0x40,SYS_TIMER0_PERIOD>>8);
 
   //High Precision Event Timer
-  if (PCIReadU16(0,31,0,0)==0x8086) {//Intel?
-//D31 F0, cfg 0xF0=RCBA of PCI-LPC Bridge
-    _d=PCIReadU32(0,31,0,0xF0)(U8 *)&~0x3FFF+0x3404; //HPET cfg
+  i=PCIReadU32(0,31,0,0xF0);
+  if (PCIReadU16(0,31,0,0)==0x8086 && i&1 && i!=0xFFFFFFFF) {//Intel?
+//D31 F0, cfg 0xF0=RCBA of PCI-LPC Bridge. Bit 0: it is used. Chipsets since 2015 don't have it, and
+//this wrote into whatever was at 0x3404. Their firmware turns the HPET on.
+    _d=i&~0x3FFF+0x3404; //HPET cfg
 //7	enable
     //1:0 HPET is at 0xFED00000,0xFED01000, 0xFED02000 or 0xFED03000.
     *_d=*_d&3|0x80;
@@ -121,6 +192,15 @@ U0 TimersInit()
     cnts.HPET_freq=0;
     cnts.HPET_kHz_freq=0;
     cnts.HPET_initial=0;
+  }
+  if (cnts.HPET_freq) {//Does it count?
+    _q=dev.uncached_alias+HPET_MAIN_CNT;
+    for (i=0;i<10000 && *_q==cnts.HPET_initial;i++);
+    if (i==10000) cnts.HPET_freq=cnts.HPET_kHz_freq=cnts.HPET_initial=0;
+  }
+  if (!PitRuns) {
+    if (TimerFromApic) "The old timer doesn't run. Ticks from the processor's own, %d MHz\n",timer_tsc_hz/1000000;
+    else "!!! The old timer doesn't run, and the processor's own can't be used\n";
   }
 }
 
@@ -229,6 +309,7 @@ U0 KMain()
     }
   }
   LBts(&sys_run_level,RLf_BLKDEV);
+  StartTxt("all disks. Next: the other processors");
   R3Init;
 
   #exe {
@@ -243,6 +324,7 @@ U0 KMain()
   KbdInit;
   Spawn(&MsHardDrvrInstall);
 
+  StartTxt("mouse and keyboard. Next: the compiler");
   "Loading Compiler\n";
   Cd("/System/Compiler");
   Load("Compiler",LDF_SILENT);
@@ -251,6 +333,7 @@ U0 KMain()
   DbgMode(OFF);
   cnts.time_stamp_freq_initial=TimeCal;
   Cd("/");
+  StartTxt("the compiler. Next: StartOS.HC");
   try ExeFile("StartOS"); //Continues $LK,"/StartOS.HC",A="FL:/StartOS.HC,1"$
   catch {
     Raw(ON);

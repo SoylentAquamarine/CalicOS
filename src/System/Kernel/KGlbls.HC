@@ -39,6 +39,10 @@ CHeapCtrl *sys_high_heap=NULL;
 I64 gr_width=640,gr_height=480; //The drawing size. See GrSizeInit
 
 U8  *(*fp_getstr2)(I64 flags=0);
+//Not 0: the old timer (PIT) doesn't count. The ticks come from the local APIC then, and the time from
+//the time stamp counter, which counts this often a second. See TimerFromApic in KMain.HC
+I64 timer_tsc_hz=0,timer_tsc_0=0;
+
 U0 (*fp_update_ctrls)(CTask *task);
 CDoc *(*fp_doc_put)(CTask *task=NULL);
 U0 (*fp_set_std_palette)();

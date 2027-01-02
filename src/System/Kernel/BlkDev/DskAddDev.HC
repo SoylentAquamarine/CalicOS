@@ -305,6 +305,7 @@ U0 BlkDevsInitAll()
   }
   if (BootOnNVMe)
     NVKMountAll; //We were loaded from the NVMe: it is C, the stick comes after
+  StartTxt("its own disk. Next: USB");
   UsbMountAll; //Otherwise the stick we booted from takes C and D
   if (sys_boot_blk!=3 && !BootOnNVMe)
     NVKMountAll;

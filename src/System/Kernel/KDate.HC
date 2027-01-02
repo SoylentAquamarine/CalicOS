@@ -133,7 +133,7 @@ I64 Bcd2Bin(U64 b)
 
 U0 NowDateTimeStruct(CDateStruct *_ds)
 {
-  I64 i;
+  I64 i,n=0;
   U8 *b=_ds;
   Bool is_bcd;
 
@@ -145,7 +145,7 @@ U0 NowDateTimeStruct(CDateStruct *_ds)
 
   OutU8(0x70,0x0A);
   do {
-    while (InU8(0x71) & 0x80)
+    while (InU8(0x71)&0x80 && n++<20000)	//2 ms at most. Without this clock all reads are 0xFF
       PAUSE
 
     OutU8(0x70,0);
@@ -165,7 +165,7 @@ U0 NowDateTimeStruct(CDateStruct *_ds)
     b[8]=InU8(0x71);
 
     OutU8(0x70,0x0A);
-  } while (InU8(0x71) & 0x80);
+  } while (InU8(0x71)&0x80 && n<20000);
 
   OutU8(0x70,0x0B);
   if (InU8(0x71) & 4)

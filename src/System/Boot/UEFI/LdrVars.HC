@@ -12,7 +12,7 @@
 // Any other PC keeps its owner's list: started from a removable disk nothing
 // is changed, else our entry goes first and all others stay behind it in order.
 // Ours is the one called "CalicOS", or a new one with a free number from 0080 up:
-// 0080 may belong to another system.
+// 0080 may belong to another system. "keep-boot-list" in \STARTUP.TXT: never.
 #define BOOT_OUR_NUM    0x80
 #define BOOT_NUM_LAST   0xBF
 #define BOOT_NUM_NONE   0x10000
@@ -49,6 +49,20 @@ U8 *PathPartition(U8 *p)
     at+=len;
   }
   return res;
+}
+
+U0 LdrPartNote()
+{//Remember which partition we are on, for the kernel: that one is C, whatever other
+ //disks and partitions there are. Only a GPT has names for them.
+  CLdr *l=LDR;
+  U8 *path,*part;
+  if ((*l->bs->HandleProtocol)(l->volume,EFI_GUID_DEVICE_PATH,&path) || !path)
+    return;
+  part=PathPartition(path);
+  if (!part || part[40]!=2 || part[41]!=2)
+    return;
+  LdrCopy(l->part,part+24,16);
+  l->part_ok=1;
 }
 
 U64i BootOption(U8 *opt,U8 *part,U8 *file,U64i file_len)
@@ -243,6 +257,10 @@ U0 LdrBootList()
   else {
     cnt=n/2;
     LdrBootShow(ord,cnt);
+  }
+  if (l->start_keep) {
+    LdrPuts(L"\nSTARTUP.TXT: boot list left alone");
+    return;
   }
   if ((*l->bs->HandleProtocol)(l->image,EFI_GUID_LOADED_IMAGE,&self))
     return;

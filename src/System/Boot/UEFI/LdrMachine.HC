@@ -22,6 +22,16 @@ LDR_OUT32: //Port, value
         MOV     EDX,ECX
         OUT     DX,EAX
         RET
+LDR_IN16: //Port
+        MOV     EDX,ECX
+        XOR     EAX,EAX
+        IN      AX,DX
+        RET
+LDR_OUT16: //Port, value
+        MOV     EAX,EDX
+        MOV     EDX,ECX
+        OUT     DX,AX
+        RET
 LDR_READ32: //Address of a device register
         MOV     EAX,U32 [RCX]
         RET
@@ -99,4 +109,5 @@ LDR_CALLS::
         DU64    LDR_HALT,LDR_IN32,LDR_OUT32,LDR_READ32,LDR_WRITE32;
         DU64    LDR_CPU_TABLES,LDR_OWN_TABLES,LDR_ENTER;
         DU64    LDR_TICKS,LDR_FILL8;
+        DU64    LDR_IN16,LDR_OUT16;
 }

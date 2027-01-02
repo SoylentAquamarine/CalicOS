@@ -22,7 +22,7 @@ and KStart32.HC, then checks a built kernel. `tools/build.sh` runs it on each bu
   variables or patch table past the end. The C loader doesn't look.
 - A memory map with entries shorter than 40 bytes is refused.
 - Two extra lines in the log, only when memory is left out: more than 256 ranges in the map,
-  or more than 45 separate usable pieces.
+  or more than 44 separate usable pieces.
 
 ## Since M5
 
@@ -46,7 +46,7 @@ cases and must agree on every byte of the kernel afterwards, the log, each Alloc
 Read with its arguments, and the error text and number. The cases:
 
 - maps like Apple's, 40 to 120 ranges, half of them shuffled; entries of 40 to 256 bytes;
-  holes; more than 256 ranges; more than 45 usable pieces; every memory type; limits at 1 MB,
+  holes; more than 256 ranges; more than 44 usable pieces; every memory type; limits at 1 MB,
   16 MB and 4 GB; 40 maps of random nonsense
 - the map in a TOSLOAD.TXT the C loader wrote in QEMU, which must give the same text again
 - low memory taken, so that the kernel is staged; a staging buffer too low, too high or refused

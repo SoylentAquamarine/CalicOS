@@ -58,7 +58,8 @@ U0 IntCore0TimerHndlr(CTask *)
   BootBarTick;
   for (i=1;i<mp_cnt;i++)
     MPInt(I_TIMER,i);
-  OutU8(0x20,0x20); //Acknowledge PIC Interrupt
+  if (timer_tsc_hz) *(dev.uncached_alias+LAPIC_EOI)(U32 *)=0;
+  else OutU8(0x20,0x20); //Acknowledge PIC Interrupt
 }
 
 I64 SysTimerRead()
@@ -68,6 +69,10 @@ I64 SysTimerRead()
 //thousandth of a second (seen on the HP). Another core can also read between the two: it gets the last time again.
   static I64 last=0;
   I64 i,res;
+  if (timer_tsc_hz) {//In two steps, or it would be too large after some days
+    i=GetTSC-timer_tsc_0;
+    return (i/timer_tsc_hz)*SYS_TIMER_FREQ+((i%timer_tsc_hz)*SYS_TIMER_FREQ)/timer_tsc_hz;
+  }
   PUSHFD
   CLI
   if (mp_cnt>1)

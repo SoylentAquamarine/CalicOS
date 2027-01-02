@@ -30,7 +30,7 @@
 #define K_E801 64
 #define K_E820 68
 #define E820_SIZE 20
-#define E820_MAX 45             // kernel has 48; 46-47 hold CALICOS_EFI_INFO
+#define E820_MAX 44             // kernel has 48; 45 is the Calico C loader's, 46-47 hold CALICOS_EFI_INFO
 #define K_EFI_INFO (K_E820 + 46 * E820_SIZE)
 #define K_PHYS 1028
 #define K_GDT_PTR 1036
@@ -386,7 +386,7 @@ static UINT64 build_e820(UINT8 *map, UINTN msz, UINTN dsz, UINT8 *k) {
     for (i = s; i + 1 < n; i++) e[i] = e[i + 1];
     n--;
   }
-  memset_(k + K_E820, 0, (E820_MAX + 1) * E820_SIZE);
+  memset_(k + K_E820, 0, (E820_MAX + 2) * E820_SIZE);
   for (i = 0; i < n; i++) {
     UINT8 *p = k + K_E820 + i * E820_SIZE;
     *(UINT64 *)p = e[i].base; *(UINT64 *)(p + 8) = e[i].len; p[16] = (UINT8)e[i].type;

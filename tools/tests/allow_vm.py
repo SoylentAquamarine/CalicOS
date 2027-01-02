@@ -134,6 +134,7 @@ def ask(check, kept, get, folder, at):
     check(get("Home/Ask/Beside.TXT") == "text of e" and get("Home/Ask/Two.TXT") == "text of o", "the person's files are as they were")
     k = lambda f: kept(at+3, f)  # noqa: E731
     check(k("names") == "1" and k("read") == "1", "a yes for C:/ and for C:/Home")
+    check("CalicOS" in get("etc/BOOTLIST.TXT") and "Arch" not in get("etc/BOOTLIST.TXT") and not get("etc/NEXTBOOT.TXT"), "the note for another system and its list: untouched")
     check(k("evil") == "0" and k("sub") == "0", f"with it: no keys, passwords, other programs' files or deleted ones ({k('evil')}, {k('sub')})")
     check(kept(at+4, "read") == "text of p" and kept(at+4, "after") == "went on", "it waits for the answer")
     check(kept(at+5, "read") == "" and kept(at+5, "after") == "went on", "Escape is a no")

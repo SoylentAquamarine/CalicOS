@@ -107,6 +107,48 @@ U0 LdrOpenRoot()
   LdrPuts(L"\nBoot layout invalid or unreadable, using root without trials\n");
 }
 
+U64i LdrLine(U8 *b,CHAR16 *word)
+{//Is WORD one of the lines of B? B ends with a zero.
+  U64i i;
+  while (*b) {
+    for (i=0;word[i] && b[i]==word[i];i++);
+    if (!word[i] && b[i]<=32)
+      return 1;
+    while (*b && *b!=10)
+      b++;
+    if (*b)
+      b++;
+  }
+  return 0;
+}
+
+U0 LdrStartRead()
+{//\STARTUP.TXT (optional), a word on each line, for a CalicOS beside another system:
+ //  keep-boot-list  don't change the computer's boot list
+ //  watchdog        restart after 5 minutes unless the desktop comes up
+ //  show-text       the start-up text instead of the picture
+ //The installer on the other system writes it (tools/install_beside_linux.py).
+  CLdr *l=LDR;
+  CEfiFile *f;
+  U8 b[256];
+  U64i n=255,s;
+  s=LdrOpen(&f,L"\\STARTUP.TXT",EFI_FILE_READ);
+  if (s==EFI_NOT_FOUND)
+    return;
+  if (!s) {
+    s=(*f->Read)(f,&n,b);
+    (*f->Close)(f);
+  }
+  if (s) { //It is there, so somebody wanted something: change nothing
+    l->start_keep=1;
+    return;
+  }
+  b[n]=0;
+  l->start_keep=LdrLine(b,L"keep-boot-list");
+  l->start_dog=LdrLine(b,L"watchdog");
+  l->start_text=LdrLine(b,L"show-text");
+}
+
 U64i LdrTryNew()
 {//Try once: 1 if \TRYNEW was there and is now gone, and there is a new kernel.
  //If it can't be deleted don't try, or a kernel that hangs would do so forever.

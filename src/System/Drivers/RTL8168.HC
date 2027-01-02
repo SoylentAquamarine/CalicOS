@@ -154,7 +154,7 @@ Bool RTL8168IsEp(CHwDev *hw)
 Bool RTL8168IsG(CHwDev *hw)
 {//8168g, 8168gu, 8411b, 8168h, 8168m: receive gate and FIFOs as in the 8168ep, no controller
   I64 x=RTL8168Xid(hw);
-  return x==0x4C0 || x==0x509 || x==0x5C8 || x==0x541 || x==0x6C0;
+  return x==0x4C0 || x==0x509 || x==0x5C8 || x==0x540 || x==0x541 || x==0x6C0;
 }
 
 Bool RTL8168IsF(CHwDev *hw)
@@ -296,20 +296,23 @@ U0 RTL8168EpPcie(CHwDev *hw)
 
 U0 RTL8168GStart(CHwDev *hw)
 {//What rtl_hw_start_8168g and rtl_hw_start_8168h_1 have in common, and the small differences.
-//NOT TESTED ON HARDWARE. Needs the config registers unlocked.
+//Linux also tunes the PCI Express PHY for each version. Not done here. NOT TESTED ON HARDWARE.
+//Needs the config registers unlocked.
   I64 i,x=RTL8168Xid(hw);
   OutU8(hw->io+0x56,InU8(hw->io+0x56)&~1);	//Config5: ASPM off
   OutU8(hw->io+0x53,InU8(hw->io+0x53)&~0x80);	//Config2: clock request off
   RTL8168EriWrite(hw,0xC8,15,0x08<<16|0x02,RTL_ERI_EXGMAC);
   RTL8168EriWrite(hw,0xE8,15,0x10<<16|0x06,RTL_ERI_EXGMAC);
-  RTL8168EriWrite(hw,0xCC,15,0x38,RTL_ERI_EXGMAC);	//Pause thresholds
-  RTL8168EriWrite(hw,0xD0,15,0x48,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xCC,1,0x38,RTL_ERI_EXGMAC);	//Pause thresholds
+  RTL8168EriWrite(hw,0xD0,1,0x48,RTL_ERI_EXGMAC);
   i=RTL8168EriRead(hw,0xDC,RTL_ERI_EXGMAC);		//Reset the packet filter
   RTL8168EriWrite(hw,0xDC,15,i&~1,RTL_ERI_EXGMAC);
   RTL8168EriWrite(hw,0xDC,15,i|1,RTL_ERI_EXGMAC);
-  if (x==0x541 || x==0x6C0)
+  if (x==0x540 || x==0x541 || x==0x6C0) {	//8168h, 8168m
     RTL8168EriWrite(hw,0x5F0,3,0x4F87,RTL_ERI_EXGMAC);
-  else {
+    OutU8(hw->io+0xD0,InU8(hw->io+0xD0)&~0xC0);	//DLLPR: PFM_EN, TX_10M_PS_EN off
+    OutU8(hw->io+0xF2,InU8(hw->io+0xF2)&~0x40);	//MISC_1: PFM_D3COLD_EN off
+  } else {
     RTL8168EriWrite(hw,0x2F8,3,0x1D8F,RTL_ERI_EXGMAC);
     i=RTL8168EriRead(hw,0x2FC,RTL_ERI_EXGMAC);
     RTL8168EriWrite(hw,0x2FC,15,i&~6|1,RTL_ERI_EXGMAC);
@@ -317,6 +320,8 @@ U0 RTL8168GStart(CHwDev *hw)
   OutU32(hw->io+RTL_MISC,InU32(hw->io+RTL_MISC)&~(1<<19));	//Receive gate open
   RTL8168EriWrite(hw,0xC0,3,0,RTL_ERI_EXGMAC);
   RTL8168EriWrite(hw,0xB8,3,0,RTL_ERI_EXGMAC);
+  i=RTL8168EriRead(hw,0x1B0,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0x1B0,15,i&~0x1000,RTL_ERI_EXGMAC);
   OutU8(hw->io+0x54,InU8(hw->io+0x54)&~2);	//Config3: Rdy_to_L23 off
 }
 
