@@ -143,6 +143,11 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **20. At most four SATA disks and CD drives together.** Low.
 - Also: a disc image that can't be opened keeps its place in the list of 26 drives until the next start
 
+**113. Of two NVMe disks that are copies of each other, C can be the wrong one.** High, but rare.
+- *Seen:* 1 January 2027, Codex's review of the loader, and reading. Not tried
+- *What happens:* CalicOS uses only the first NVMe disk it finds. Is the second one a copy of it, made block by block, and the computer starts from that one, then C is the first. What is saved goes to the wrong disk
+- *Way around:* only one of the two in the computer when CalicOS starts. Copies on two SATA disks, or one SATA and one NVMe disk, are told apart when the computer's firmware says where the disk is. If it doesn't, the first copy is C
+
 ### Memory and programs
 
 **95. The compiler: the result of an assignment to a small variable, used at once, can be wrong, and it can overwrite memory.** High: any program can meet it. Inherited from TempleOS.
