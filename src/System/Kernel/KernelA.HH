@@ -3235,6 +3235,7 @@ class CJob
   CTask	*spawned_task,
 	*master_task;
   I64	master_num;	//Its task_num: the address can be another task's by the time the job is done
+  CJob	*run_next;	//See CTask.run_job
 };
 
 #define JOBCf_LOCKED		0
@@ -3319,6 +3320,7 @@ public class CTaskSettings
 
 #define TASKf_NONTIMER_RAND	14
 #define TASKf_CATCH_FAULTS	15 //A crash is an exception, not the debugger. See FaultCatch()
+#define TASKf_ENDING		16 //It takes no more children, and as an input filter no more text or keys
 
 //CTask.display_flags
 #define DISPLAYf_SHOW			0
@@ -3444,6 +3446,7 @@ public class CTask //The Fs segment reg points to current CTask.
 	cmp_type;	//RT_ type of its last statement
   I64	fs_wr,		//How many whole-file writes (FileWrite) it is inside. Ending it waits for them
 	fs_wr_end;	//but only until this time, in jiffies. 0: nobody wants to end it (Sched.HC)
+  CJob	*run_job;	//The text it runs for another task (TaskExe), the innermost one first. See JobsCancel
 #assert !($$&7)
 };
 

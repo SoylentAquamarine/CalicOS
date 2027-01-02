@@ -23,6 +23,15 @@ family    children of one task start and end on both processors
 negative  MAlloc with a negative size
 stkgrow   an exception leaves a function that CallStkGrow called
 heapend   the heap of an ended task no longer counts as one
+longwait  a message, sent while a pop-up with thousands of parents falls asleep, and the timer comes in between
+longbreak the same with Ctrl-Alt-C in a menu
+popjob    a pop-up waits for a message while its parent has a job that it can't do itself
+servant   a task ends before it has done the job that another one waits for, and while it does it
+orphans   a task ends while the other processor gives it a child
+lasttext  text for a window, sent just when its input filter has decided to end (three processors)
+newfilter an old input filter ends when a new one is at work already
+texts     both processors send text to one window: each text is run, and no filter stays
+crashplace the crash record is found again when the firmware's list of memory changed a little
 The guest writes its results to QEMU's debug port: they come out also when no disk works any more.
 """
 import argparse
@@ -596,7 +605,7 @@ U0 Main()
 ''')
 MESSAGES = r'''
 #define MSGS	200000
-I64 g_sent=0,g_got=0,g_lost=0,g_order=0,g_flags=0;
+I64 g_sent=0,g_got=0,g_lost=0,g_late=0,g_order=0,g_flags=0;
 Bool g_all=FALSE;
 CTask *g_to,*g_sleeps;
 I64 Sender(U8 *)
@@ -612,9 +621,9 @@ I64 Sender(U8 *)
       t=GetTSC+cnts.time_stamp_freq;
       while (g_got<i && !g_stop) {
 	PAUSE
-	if (GetTSC>t) {//It sleeps, and its message waits
-	  g_lost++;
-	  LBtr(&g_sleeps->task_flags,TASKf_AWAITING_MSG);
+	if (GetTSC>t) {
+	  if (LBtr(&g_sleeps->task_flags,TASKf_AWAITING_MSG)) g_lost++;	//It sleeps, and its message waits
+	  else g_late++;	//It only didn't get the processor: a slow computer
 	  t=GetTSC+cnts.time_stamp_freq;
 	}
       }
@@ -651,6 +660,7 @@ U0 Watch()
   Check(g_got==MSGS,"%d of %d messages were read",g_got,MSGS);
   Check(!g_order,"%d were missing or not in order",g_order);
   Check(!g_lost,"%d times the reader slept while a message waited",g_lost);
+  if (g_late) Say("  %d times it was awake, but took more than a second",g_late);
 }
 '''
 PARTS["messages"] = (130, MESSAGES + r'''
@@ -978,6 +988,467 @@ U0 Main()
   Check(sig!=HEAP_CTRL_SIGNATURE_VAL,"after its end it has none");
 }
 ''')
+LONG = r'''
+#define LINKS	15000
+CTask *g_fakes,*g_root,*g_reader,*g_real;
+I64 g_got=0,g_lost=0,g_sent=0;
+U0 Chain()
+{//Pop-up over pop-up: GetMsg looks at all of them. So falling asleep takes longer than from one tick to the next
+  I64 i;
+  CTask *t;
+  g_fakes=ACAlloc(LINKS*sizeof(CTask));
+  for (i=0;i<LINKS;i++) {
+    t=&g_fakes[i];
+    t->addr=t;
+    t->task_signature=TASK_SIGNATURE_VAL;
+    t->next_input_filter_task=t->last_input_filter_task=t;
+    QueInit(&t->srv_ctrl.next_waiting);
+    QueInit(&t->srv_ctrl.next_done);
+    if (i) {
+      t->popup_task=&g_fakes[i-1];
+      g_fakes[i-1].parent_task=t;
+    }
+  }
+  g_root=&g_fakes[LINKS-1];
+  LBts(&g_root->task_flags,TASKf_FILTER_INPUT);
+}
+U0 Join()
+{
+  g_reader=Fs;
+  g_real=Fs->parent_task;
+  g_fakes[0].popup_task=Fs;
+  Fs->parent_task=&g_fakes[0];
+}
+U0 Leave()
+{
+  Fs->parent_task=g_real;
+}
+U0 Result(I64 n,U8 *what)
+{
+  I64 i;
+  for (i=0;i<100 && !g_stop;i++) Sleep(1000);
+  Say("  %d of %d %s",g_got,n,what);
+  Check(g_got==n && !g_lost,"%d times it slept beside one",g_lost);
+}
+'''
+PARTS["longwait"] = (130, LONG + r'''
+#define LONGS	3000
+U0 Send(I64 i)
+{//As TaskMsg. But that looks for the sleeper along the whole chain, and comes to it only when all is over
+  CJob *j=ACAlloc(sizeof(CJob));
+  CJobCtrl *c=&g_root->srv_ctrl;
+  j->job_code=JOBT_MSG;
+  j->msg_code=MSG_CMD;
+  j->aux1=i;
+  j->ctrl=c;
+  PUSHFD
+  CLI
+  while (LBts(&c->flags,JOBCf_LOCKED)) PAUSE
+  QueIns(j,c->last_waiting);
+  LBtr(&g_reader->task_flags,TASKf_IDLE);
+  LBtr(&g_reader->task_flags,TASKf_AWAITING_MSG);
+  LBtr(&c->flags,JOBCf_LOCKED);
+  POPFD
+}
+I64 Sender(U8 *)
+{
+  I64 i,t,seed=GetTSC;
+  for (i=1;i<=LONGS;i++) {
+    seed=seed*6364136223846793005+1442695040888963407;
+    t=GetTSC+(seed>>33&0x7FFFFFFF)%(cnts.time_stamp_freq/200);
+    while (GetTSC<t) PAUSE
+    Send(i);
+    t=GetTSC+cnts.time_stamp_freq/2;
+    while (g_got<i) {
+      PAUSE
+      if (GetTSC>t) {
+	g_lost++;
+	LBtr(&g_reader->task_flags,TASKf_AWAITING_MSG);
+	t=GetTSC+cnts.time_stamp_freq/2;
+      }
+    }
+  }
+  return 0;
+}
+U0 Reads(I64)
+{
+  I64 a,b;
+  Join;
+  while (g_got<LONGS) {
+    GetMsg(&a,&b,1<<MSG_CMD);
+    g_got=a;
+  }
+  Leave;
+  g_stop=TRUE;
+}
+U0 Main()
+{
+  Chain;
+  Spawn(&Reads,NULL,"Reads",,,0x2000000);
+  Sleep(300);
+  JobQue(&Sender,NULL,1);
+  Result(LONGS,"messages read");
+}
+''')
+PARTS["longbreak"] = (130, LONG + r'''
+#define LONGS	1000
+I64 Presses(U8 *)
+{
+  I64 i,t,seed=GetTSC;
+  for (i=1;i<=LONGS;i++) {
+    seed=seed*6364136223846793005+1442695040888963407;
+    t=GetTSC+(seed>>33&0x7FFFFFFF)%(cnts.time_stamp_freq/200);
+    while (GetTSC<t) PAUSE
+    sys_focus_task=g_reader;
+    LBts(sys_ctrl_alt_flags,CTRL_ALT_C);
+    t=GetTSC+cnts.time_stamp_freq/2;
+    while (g_got<i) {
+      PAUSE
+      if (GetTSC>t) {
+	g_lost++;
+	LBtr(&g_reader->task_flags,TASKf_AWAITING_MSG);
+	t=GetTSC+cnts.time_stamp_freq/2;
+      }
+    }
+  }
+  return 0;
+}
+U0 Menu(I64)
+{
+  I64 a,b;
+  Fs->win_inhibit=WIG_USER_TASK_DFT;
+  LBts(&Fs->task_flags,TASKf_BREAK_TO_SHIFT_ESC);
+  Join;
+  while (g_got<LONGS) {
+    GetMsg(&a,&b,1<<MSG_KEY_DOWN);
+    if (a==CH_SHIFT_ESC) g_got++;
+  }
+  Leave;
+  g_stop=TRUE;
+}
+U0 Main()
+{
+  Chain;
+  Spawn(&Menu,NULL,"Menu",,,0x2000000);
+  Sleep(300);
+  JobQue(&Presses,NULL,1);
+  Result(LONGS,"times Shift-Esc");
+}
+''')
+PARTS["popjob"] = (60, r'''
+I64 g_ran=0,g_step=0,g_code=0;
+U0 Pop(I64)
+{
+  I64 a,b;
+  g_step=1;
+  ScanMsg(&a,&b);
+  g_step=2;
+  g_code=GetMsg(&a,&b,1<<MSG_CMD);
+  g_step=3;
+  while (TRUE) Sleep(1000);
+}
+U0 Parent(I64)
+{
+  U8 *st=MStrPrint("(*%d(I64 *))++;",&g_ran);
+  CTask *pop;
+  TaskExe(Fs,NULL,st,1<<JOBf_FREE_ON_COMPLETE);
+  pop=Spawn(&Pop,NULL,"Pop",,Fs);
+  Fs->popup_task=pop;
+  Suspend;
+  Yield;
+  Fs->popup_task=NULL;
+  Kill(pop);
+  JobsHndlr(GetRFlags);
+  while (TRUE) Sleep(1000);
+}
+U0 Main()
+{
+  CTask *t=Spawn(&Parent,NULL,"Parent");
+  Say("  the pop-up looks for messages");
+  Sleep(500);
+  Check(g_step==2,"it found none and waits");
+  if (t->popup_task) Check(Bt(&t->popup_task->task_flags,TASKf_AWAITING_MSG),"it sleeps");
+  LBts(&t->task_flags,TASKf_FILTER_INPUT);
+  TaskMsg(t,NULL,MSG_CMD,1,2,1<<JOBf_DONT_FILTER);
+  LBtr(&t->task_flags,TASKf_FILTER_INPUT);
+  Sleep(300);
+  Check(g_step==3 && g_code==MSG_CMD,"it gets a message that is behind the job");
+  Check(!g_ran,"the job waits for the parent");
+  Suspend(t,FALSE);
+  Sleep(300);
+  Check(g_ran==1,"and then the parent does it");
+}
+''')
+PARTS["servant"] = (60, r'''
+I64 g_back,g_res,g_flags;
+CTask *g_srv;
+U0 Master(I64)
+{
+  I64 r=-1;
+  CJob *j=TaskExe(g_srv,Fs,"Sleep(100000);7;",g_flags);
+  if (!Bt(&g_flags,JOBf_WAKE_MASTER)) r=JobResGet(j);
+  else if (!Bt(&g_flags,JOBf_FREE_ON_COMPLETE)) JobResScan(j,&r);
+  g_res=r;
+  g_back=1;
+  while (TRUE) Sleep(1000);
+}
+U0 Try(U8 *what,Bool busy,I64 flags,I64 want=0)
+{
+  CTask *m;
+  Say("%s",what);
+  g_back=0;
+  g_res=-2;
+  g_flags=flags;
+  g_srv=Spawn(&SrvCmdLine,NULL,"Srv");
+  TaskWait(g_srv);
+  if (busy) {
+    TaskExe(g_srv,NULL,"Sleep(100000);",1<<JOBf_FREE_ON_COMPLETE);
+    Sleep(50);
+  }
+  m=Spawn(&Master,NULL,"Master");
+  Sleep(200);
+  Check(!g_back,"the master waits");
+  Kill(g_srv);
+  Sleep(500);
+  Check(g_back,"its servant ended, and it goes on");
+  Check(g_res==want,"the result is %d",g_res);
+  Kill(m);
+  Sleep(600);
+}
+U0 Main()
+{
+  I64 w=1<<JOBf_WAKE_MASTER;
+  Try("the job waits behind another",TRUE,w);
+  Try("the job runs",FALSE,w);
+  Try("nobody wants its result",FALSE,w|1<<JOBf_FREE_ON_COMPLETE,-1);
+  Try("JobResGet, the job waits",TRUE,0);
+  Try("JobResGet, the job runs",FALSE,0);
+  Adam("1;");
+  Check(TRUE,"Adam takes jobs");
+}
+''')
+PARTS["orphans"] = (130, r'''
+#define ROUNDS	400
+CTask *g_parent=NULL,*g_last=NULL;
+I64 g_num=0,g_born=0,g_tries=0;
+Bool g_idle=FALSE;
+U0 Lives(I64)
+{
+  while (TRUE) Sleep(1);
+}
+U0 Makes(I64)
+{//One child after another, as long as the parent is there
+  CTask *p,*c;
+  while (!g_stop) {
+    p=g_parent;
+    if (p && TaskValidate(p)) {
+      c=Spawn(&Lives,NULL,"Child",,p,0x1000);
+      g_num=c->task_num;
+      g_last=c;
+      g_born++;
+      while (TaskValidate(c) && TaskValidate(p)) Yield;
+    } else {
+      g_idle=TRUE;
+      Yield;
+    }
+  }
+}
+U0 Main()
+{
+  I64 i,bad=0,t;
+  CTask *p;
+  Spawn(&Makes,NULL,"Makes",1);
+  for (i=0;i<ROUNDS && bad<5;i++) {
+    p=Spawn(&Lives,NULL,"Parent");
+    g_parent=p;
+    Sleep(5);
+    Kill(p);
+    t=cnts.jiffies+3*JIFFY_FREQ;
+    while (TaskValidate(p) && cnts.jiffies<t) Yield;
+    if (TaskValidate(p)) {
+      Check(FALSE,"round %d: the parent doesn't end",i);
+      break;
+    }
+    g_parent=NULL;
+    g_idle=FALSE;
+    while (!g_idle) Yield;
+    Sleep(20);
+    if (TaskValidate(g_last) && g_last->task_num==g_num) {
+      bad++;
+      Kill(g_last);
+      Sleep(20);
+    }
+  }
+  Check(!bad,"%d children were left without their parent, %d rounds",bad,i);
+  Say("  %d children",g_born);
+}
+''')
+PARTS["lasttext"] = (60, r'''
+I64 g_a=0,g_b=0,g_c=0,g_d=0,g_sent=0,*g_links;
+CTask *g_win;
+U0 Window(I64)
+{
+  while (TRUE) Sleep(1000);
+}
+I64 Holds(U8 *)
+{//Without this lock the filter can't leave its window: it waits there
+  while (!g_a) PAUSE;	//Without the ; the next two lines are part of the loop
+  PUSHFD
+  CLI
+  while (LBts(g_links,0)) PAUSE
+  g_b=1;
+  Busy(20000);
+  g_c=1;
+  Busy(20000);
+  LBtr(g_links,0);
+  POPFD
+  return 0;
+}
+I64 Sends(U8 *)
+{
+  U8 *st=MStrPrint("*%d(I64 *)=1;",&g_d);
+  while (!g_c) PAUSE
+  if (TaskText(g_win,NULL,st,0)) g_sent=1;
+  return 0;
+}
+U0 Main()
+{
+  U8 *st;
+  g_links=KVar("task_links");
+  Check(g_links && mp_cnt>=3,"%d processors",mp_cnt);
+  g_win=Spawn(&Window,NULL,"Window");
+  Sleep(100);
+  JobQue(&Holds,NULL,1);
+  JobQue(&Sends,NULL,2);
+  Sleep(100);
+  st=MStrPrint("*%d(I64 *)=1;while (!*%d(I64 *)) PAUSE",&g_a,&g_b);
+  TaskText(g_win,NULL,st,0);
+  Sleep(1000);
+  Check(g_b && g_c,"the filter was held when it had no text left");
+  Check(g_sent,"the text was accepted");
+  Check(g_d,"and it was run");
+}
+''')
+PARTS["newfilter"] = (60, r'''
+I64 g_a=0,g_flag=-1,g_end=0,g_held=0;
+CTask *g_win,*g_old;
+U0 Window(I64)
+{
+  while (TRUE) Sleep(1000);
+}
+U0 Second(I64)
+{//On the other processor: the old filter is held in TaskEnd until the new one is at work. The first processor
+//stands still meanwhile, and with it the clock that Sleep needs
+  CTask *f;
+  I64 t;
+  while (g_win->next_input_filter_task==g_win) PAUSE
+  g_old=f=g_win->next_input_filter_task;
+  g_a=1;
+  while (g_win->next_input_filter_task!=g_win) PAUSE
+  while (LBts(&f->task_flags,TASKf_TASK_LOCK)) PAUSE
+  Busy(1000);
+  g_held=TaskValidate(f);
+  TaskText(g_win,NULL,"Sleep(1500);",0);
+  t=GetTSC+cnts.time_stamp_freq/20;
+  while (GetTSC<t) Yield;
+  LBtr(&f->task_flags,TASKf_TASK_LOCK);
+  while (TaskValidate(f)) PAUSE
+  Sleep(100);
+  g_flag=Bt(&g_win->task_flags,TASKf_FILTER_INPUT);
+  g_end=1;
+}
+U0 Main()
+{
+  I64 i;
+  U8 *st=MStrPrint("while (!*%d(I64 *)) Yield;",&g_a);
+  for (i=1;i<=30 && !g_held;i++) {//The old filter is caught in the short time between leaving the window and its end
+    g_a=g_end=0;
+    g_win=Spawn(&Window,NULL,"Window");
+    Sleep(100);
+    Spawn(&Second,NULL,"Second",1);
+    Sleep(50);
+    TaskText(g_win,NULL,st,0);
+    Sleep(700);
+  }
+  Check(g_end && g_held,"the old filter ended after the new one began, try %d",i-1);
+  Check(g_win->next_input_filter_task!=g_win,"the new one is there");
+  Check(g_flag==1,"and the window's keys go to it");
+  Sleep(2500);
+  Check(g_win->next_input_filter_task==g_win && !Bt(&g_win->task_flags,TASKf_FILTER_INPUT),"at the end there is none");
+}
+''')
+PARTS["texts"] = (150, r'''
+#define TEXTS	4000
+I64 g_ran=0,g_sent=0,g_ends=0;
+CTask *g_win;
+U0 Window(I64)
+{
+  while (TRUE) Sleep(1000);
+}
+U0 Sends(I64)
+{
+  I64 i,k,t,seed=GetTSC;
+  U8 *st=MStrPrint("lock (*%d(I64 *))++;",&g_ran);
+  for (i=0;i<TEXTS && !g_stop;i++) {
+    if (TaskText(g_win,NULL,st,0)) lock g_sent++;
+    seed=seed*6364136223846793005+1442695040888963407;
+    if (i&3) Yield;
+    for (k=seed>>33&0xFFF;k>0;k--) PAUSE
+    if (!(i%50)) Sleep(250);	//Ended filters keep their memory for a while
+  }
+  lock g_ends++;
+}
+U0 Main()
+{
+  I64 i;
+  g_win=Spawn(&Window,NULL,"Window");
+  Sleep(100);
+  Spawn(&Sends,NULL,"Sends",0);
+  Spawn(&Sends,NULL,"Sends",1);
+  for (i=0;i<100 && g_ends<2;i++) {
+    Sleep(1000);
+    if (i%10==9) Say("  %d sent, %d run",g_sent,g_ran);
+  }
+  g_stop=TRUE;
+  Sleep(2000);
+  Check(g_ends==2,"both are through");
+  Check(g_ran==g_sent,"%d texts sent, %d run",g_sent,g_ran);
+  Check(g_win->next_input_filter_task==g_win && g_win->last_input_filter_task==g_win,"no filter is left");
+  Check(!Bt(&g_win->task_flags,TASKf_FILTER_INPUT),"and none is expected");
+  LBtr(&g_win->task_flags,TASKf_FILTER_INPUT);
+}
+''')
+PARTS["crashplace"] = (60, r'''
+U0 (*g_look)(I64 from,I64 to);
+U0 Main()
+{
+  I64 *places=KVar("mem_crash_places"),*ranges=KVar("mem_crash_ranges"),p0=places[0],r0=ranges[0],old,i,lo,m=0x1000000;
+  g_look=KVar("MemCrashLook");
+  Check(g_look && p0>m,"the record's place is %X",p0);
+  old=*p0(I64 *);
+  lo=p0-m;
+  for (i=0;i<2;i++) {
+    *p0(I64 *)=LOG_CRASH_MARK;
+    ranges[0]=0;
+    (*g_look)(lo,lo+4*m);
+    Check(places[0]==p0,"the usual range: %X",places[0]);
+    ranges[0]=0;
+    (*g_look)(lo,lo+4*m+0x1000);	//One page more: the next 16 MB
+    Check(places[0]==p0,"one page more, with a record: %X",places[0]);
+    *p0(I64 *)=0;
+    ranges[0]=0;
+    (*g_look)(lo,lo+4*m+0x1000);
+    Check(places[0]==p0+m,"one page more, without a record: %X",places[0]);
+  }
+  *p0(I64 *)=LOG_CRASH_MARK;
+  ranges[0]=0;
+  (*g_look)(lo-m-0x1000,lo-m-0x1000+4*m+0x1000);	//Its own place would be 16 MB below
+  Check(places[0]==p0,"it begins earlier, with a record: %X",places[0]);
+  *p0(I64 *)=old;
+  places[0]=p0;
+  ranges[0]=r0;
+}
+''')
 
 def part(image, name, keep):
     limit, guest = PARTS[name]
@@ -994,7 +1465,7 @@ def part(image, name, keep):
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/K\\";\\n");\n' + HOOK))
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "v.fd")
     vm = subprocess.Popen(
-        ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "1024", "-nic", "none",
+        ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-smp", "3" if name == "lasttext" else "2", "-m", "1024", "-nic", "none",
          "-display", "none", "-monitor", "stdio", "-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9",
          "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
          "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/v.fd",

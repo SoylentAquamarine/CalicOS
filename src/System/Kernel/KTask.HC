@@ -529,6 +529,7 @@ I64 TaskEnd()
     TaskLinksUnlock;
     return task->next_task;
   }
+  LBts(&task->task_flags,TASKf_ENDING);	//From here it ends for certain. No child comes any more: TaskQueInsChild
   TaskLinksUnlock;
   if (LBtr(&task->display_flags,DISPLAYf_SHOW))
     LBts(&sys_semas[SEMA_UPDATE_WIN_Z_BUF],0);
@@ -538,8 +539,7 @@ I64 TaskEnd()
   while (LBts(&task->srv_ctrl.flags,JOBCf_LOCKED))
     PAUSE
 
-  JobQueDel(&task->srv_ctrl.next_waiting);
-  JobQueDel(&task->srv_ctrl.next_done);
+  JobQueDel(&task->srv_ctrl.next_done);	//Those that wait: JobsCancel, below
 
   if (IsRaw)
     VGAFlush;
@@ -558,16 +558,7 @@ I64 TaskEnd()
   task->task_signature(I64)=0;
 
   TaskLinksLock;
-  tmpt =task->next_input_filter_task;
-  tmpt1=task->last_input_filter_task;
-  if (tmpt1->next_input_filter_task==task) {//Else InputFilterTask did it, and a new one may stand there now
-    tmpt1->next_input_filter_task=tmpt;
-    tmpt ->last_input_filter_task=tmpt1;
-  }
-  //An input filter that was ended, or called Exit, didn't get to the last lines of InputFilterTask. Without
-  //this the task before it sent each message on to itself, for ever, with interrupts off (TaskMsg).
-  if (Bt(&task->task_flags,TASKf_INPUT_FILTER_TASK) && !Bt(&task->task_flags,TASKf_FILTER_INPUT))
-    LBtr(&tmpt1->task_flags,TASKf_FILTER_INPUT);
+  TaskFilterRem(task);	//An input filter that was ended, or called Exit, didn't do it itself
 
   tmpt =task->next_sibling_task;
   tmpt1=task->last_sibling_task;
@@ -580,6 +571,7 @@ I64 TaskEnd()
 
   LBtr(&task->srv_ctrl.flags,JOBCf_LOCKED);
   LBtr(&task->task_flags,TASKf_TASK_LOCK);
+  JobsCancel(task);	//Without our lock: it takes the masters'. No job comes any more, the signature is gone
 
   task->wake_jiffy=cnts.jiffies+DYING_JIFFIES;
   while (LBts(&Gs->cpu_flags,CPUf_DYING_TASK_QUE))

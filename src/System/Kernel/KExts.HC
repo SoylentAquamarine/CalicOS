@@ -91,6 +91,7 @@ extern U0 LogPutTxt(I64 part,I64 level,U8 *name,U8 *text,I64 len,I64 *num=NULL);
 extern U0 JobCtrlInit(CJobCtrl *ctrl);
 extern U0 JobDel(CJob *tmpc);
 extern U0 JobQueDel(CJob *head);
+extern U0 JobsCancel(CTask *task);
 extern I64 JobsHndlr(I64 run_flags,CTask *task=NULL);
 extern CBlkDev *Let2BlkDev(U8 drv_let=0,Bool except=TRUE);
 extern I64 Let2BlkDevType(U8 drv_let);

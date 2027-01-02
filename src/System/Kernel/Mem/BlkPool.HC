@@ -35,11 +35,15 @@ I64 mem_crash_places[2]={0,0},mem_crash_ranges[2]={0,0};
 U0 MemCrashLook(I64 lo,I64 hi)
 {//In the largest range, a quarter from its beginning: firmware and loader mostly take memory from the ends.
 //A multiple of 16 MB, as the list isn't always the same to the last page
-  I64 k=0,n=hi-lo;
+  I64 k=0,n=hi-lo,i,at;
   if (lo>=0x100000000) k=1;
   if (n>=MEM_CRASH_RANGE && n>mem_crash_ranges[k]) {
     mem_crash_ranges[k]=n;
-    mem_crash_places[k]=(lo+n>>2+0xFFFFFF)&~0xFFFFFF;
+    at=mem_crash_places[k]=(lo+n>>2+0xFFFFFF)&~0xFFFFFF;
+    //One page more or less in the list can move it by 16 MB. If the start before left a record there, it is there again
+    for (i=at-0x1000000;i<=at+0x1000000;i+=0x2000000)
+      if (*at(I64 *)!=LOG_CRASH_MARK && lo<=i && i+LOG_CRASH_SIZE<=hi && *i(I64 *)==LOG_CRASH_MARK)
+	mem_crash_places[k]=i;
   }
 }
 

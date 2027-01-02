@@ -350,12 +350,35 @@ U0 TaskLinksUnlock()
   LBtr(&task_links,0);
 }
 
+U0 TaskFilterRem(CTask *task)
+{//Called with TaskLinksLock. Takes an input filter, or a window without filters, out of its ring. The one before it
+//passes its messages on only if there is another filter behind, that has begun. Else it would be to itself, for
+//ever, with interrupts off (TaskMsg).
+  CTask *next=task->next_input_filter_task,*last=task->last_input_filter_task;
+  if (last->next_input_filter_task!=task) return;	//It is out already, and a new one may stand there
+  last->next_input_filter_task=next;
+  next->last_input_filter_task=last;
+  if (Bt(&task->task_flags,TASKf_INPUT_FILTER_TASK)) {
+    if (Bt(&next->task_flags,TASKf_INPUT_FILTER_TASK))
+      LBts(&last->task_flags,TASKf_FILTER_INPUT);
+    else
+      LBtr(&last->task_flags,TASKf_FILTER_INPUT);
+  }
+}
+
 U0 TaskQueInsChild(CTask *task)
 {
   CTask *last,*pred;
   PUSHFD
   CLI
   TaskLinksLock;
+  if (Bt(&task->parent_task->task_flags,TASKf_ENDING)) {
+//Its parent ends on another processor and has looked for children already: this one ends too, before it begins.
+//With the old parent it would go on, and use that one's memory after it was given back.
+    task->parent_task=Gs->seth_task;
+    task->hash_table->next=Gs->seth_task->hash_table;
+    LBts(&task->task_flags,TASKf_KILL_TASK);
+  }
   pred=task->parent_task->last_child_task;
   last=pred->last_sibling_task;
   last->next_sibling_task=pred->last_sibling_task=task;
