@@ -241,6 +241,16 @@ class Queue(unittest.TestCase):
         (self.t / "fake/box/down").unlink()
         self.wait_for(lambda: "computer box is back" in self.news())
 
+    def test_a_computer_that_does_nothing_while_tests_wait(self):
+        self.hosts(1, 1)
+        (self.t / "fake/box/down").touch()
+        self.occupy("run", 20)
+        (self.t / "sheet/places").write_text("1\n")
+        self.fleet("add", "a", str(self.repo), "--tests", f"t:{self.mark()}")
+        self.serve(FLEET_IDLE="1")
+        self.wait_for(lambda: "IDLE computer box does nothing while 1 tests wait: not connected" in self.news())
+        self.assertEqual(self.news().count("IDLE"), 1)
+
     def test_two_jobs_with_the_same_name(self):
         for _ in range(2):
             self.fleet("add", "same", str(self.repo), "--tests", f"t:{self.mark()}")

@@ -40,13 +40,15 @@ from pathlib import Path
 #   that didn't answer is tried again
 # A new computer needs: an ssh name without a password, and from pacman qemu-full edk2-ovmf python python-pillow
 # python-cryptography python-numpy mtools dosfstools exfatprogs e2fsprogs rsync zstd openssh xorriso
+# cap: MB a test may use there, held by systemd-run. Without it a test that wants too much makes Linux end programs,
+# and in WSL that takes everything down, Steve's window too: five times on 1 and 2 January 2027
 # flip (not used yet, off everywhere): a computer that may be changed between CalicOS, where the worker server gives it
 # jobs, and Arch, where it is one of these. The service would keep its state ("calicos" or "arch") with the queue.
-Host = namedtuple("Host", "name ssh root places nice retry flip", defaults=(None, "calicos", 2, 0, 60, False))
+Host = namedtuple("Host", "name ssh root places nice retry flip cap", defaults=(None, "calicos", 2, 0, 60, False, 0))
 HOSTS = [
     Host("thinkstation", places=6),
     Host("linuxbox", "linuxbox", places=3),
-    Host("asus", "asus", "calicos", places=2, nice=15, retry=25),    # Steve's own laptop: comes and goes. Seen in 30 s
+    Host("asus", "asus", "calicos", places=1, nice=15, retry=25, cap=2900),    # Steve's own laptop: comes and goes. 3.7 GB
 ]
 
 # What a test needs besides qemu and mtools: test file -> groups of tools, one of each group. A computer that lacks
@@ -297,6 +299,9 @@ def job(spec):
     else:
         argv = [sys.executable, str(SELF), "_exec", spec["token"], str(spec["mem"]), *spec["argv"]]
         argv = ["bash", str(SELF.parent / "vmslot.sh"), "run", *argv]
+    if spec.get("cap"):
+        argv = ["systemd-run", "--scope", "--quiet", "--collect", "-p", f"MemoryMax={spec['cap']}M", "-p", "MemorySwapMax=512M",
+                *argv]
     if spec["nice"]:
         argv = ["nice", "-n", str(spec["nice"]), *argv]
     p = subprocess.Popen(argv, cwd=folder, env=env, stdin=subprocess.DEVNULL)
@@ -690,9 +695,11 @@ class Run:
             out.append(link)
         return out
 
-    def pick(self, links):
-        """Wait until there is a computer to sign up on, and claim it. None: none of them answers."""
+    def pick(self, again):
+        """Wait until there is a computer to sign up on, and claim it. None: none of them answers. again: gives the
+        computers this job may use now, as one can be switched on or come back while we wait."""
         while True:
+            links = again()
             states = self.states(links)
             lacks = [(n, g) for n, st in states.items() for g in self.me["needs"] if set(g) <= set(st.get("missing", []))]
             if states and len({n for n, _ in lacks}) == len(states):
@@ -769,11 +776,11 @@ class Run:
 
     # ---- one try on one computer -----------------------------------------------------------
 
-    def attempt(self, link, links):
+    def attempt(self, link, again):
         """-> ("done", exit code) | ("gone", why) | ("broken", why) | ("short", why) | ("move", None)"""
         h = link.host
         token = f"{os.getpid()}-{int(time.time() * 1000) % 10 ** 9}"
-        spec = {"token": token, "who": self.who, "prio": self.prio, "mem": self.mem, "nice": h.nice, "places": self.me["weight"],
+        spec = {"token": token, "who": self.who, "prio": self.prio, "mem": self.mem, "nice": h.nice, "cap": h.cap, "places": self.me["weight"],
                 "limit": os.environ.get("VM_LIMIT")}
         args = list(self.args)
         if h.ssh:
@@ -838,7 +845,7 @@ class Run:
                 link.forget()
             if not running and not move and not seen["placed"] and time.time() - looked >= POLL:
                 looked = time.time()
-                move = self.better(link, links)
+                move = self.better(link, again())
                 if move and not seen["placed"]:
                     with contextlib.suppress(OSError):
                         p.stdin.close()
@@ -931,16 +938,23 @@ class Run:
                 time.sleep(10 * POLL)
                 full.clear()
                 continue
-            self.record(state="choosing", host=None,
-                        bad=sorted({x.host.name for x in self.links} - {x.host.name for x in links}))
-            link = self.pick(links) if links else None
+
+            def again():
+                now = [local] if repeat else self.usable(tried | full)
+                bad = sorted({x.host.name for x in self.links} - {x.host.name for x in now})
+                if bad != self.me["bad"]:
+                    self.record(bad=bad)
+                return now
+            self.record(state="choosing", host=None)
+            again()
+            link = self.pick(again) if links else None
             if link is None:
                 gone = sorted(tried | full)
                 say("no computer can run this test now" + (f" (tried: {', '.join(gone)})" if gone else ""))
                 return self.done(results[-1][1] if results else NOHOST, results)
             name = link.host.name
             try:
-                what, value = self.attempt(link, links)
+                what, value = self.attempt(link, again)
             except Short as e:
                 what, value = "short", str(e)
             except (Gone, OSError, ValueError) as e:
