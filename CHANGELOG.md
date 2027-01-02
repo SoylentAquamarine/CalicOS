@@ -31,6 +31,7 @@ Not a version yet. Our two computers run **build 10 of 0.1.4** since 1 January 2
 - In lists, Enter chooses and Esc chooses nothing. Esc used to take the marked line
 
 **Fixed since 0.1.4**
+- "Shut down anyway" keeps the unsaved text of development tabs on a slow disk too. In QEMU
 - A window or menu no longer misses a key or Ctrl-Alt-C that comes just as it begins to wait. In QEMU
 - When a program ends before it has done what another one waits for, the other one goes on. In QEMU
 - Programs that use several processors no longer lose messages or text between them, or stop a processor. In QEMU

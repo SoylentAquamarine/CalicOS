@@ -143,11 +143,6 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **20. At most four SATA disks and CD drives together.** Low.
 - Also: a disc image that can't be opened keeps its place in the list of 26 drives until the next start
 
-**117. Unsaved text in a development tab can be lost at "Shut down anyway" when the disk is very slow.** Medium. Build 10 too.
-- *Seen:* 1 January, `tabs` in `shutdown_vm.py` failed once on a busy computer. Shown again with a disk that does two writes a second
-- *Cause:* the shutdown gives all tabs together 1.5 seconds to put their text aside. After that no new file may be begun
-- *Until it is repaired:* save before you shut down, or choose Cancel. The repair is being tested
-
 **113. Of two NVMe disks that are copies of each other, C can be the wrong one.** High, but rare.
 - *Seen:* 1 January 2027, Codex's review of the loader, and reading. Not tried
 - *What happens:* CalicOS uses only the first NVMe disk it finds. Is the second one a copy of it, made block by block, and the computer starts from that one, then C is the first. What is saved goes to the wrong disk
@@ -316,3 +311,4 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 114 | Between processors: a task could sleep beside a waiting message, the list of a task's children could break, and one message could keep a processor from taking jobs. Asking for a negative amount of memory could stop the system, and an error in a function with its own larger stack lost that memory | 1 Jan, a review of the kernel | a8efe7db, for build 12. The list for recording macros still has no lock | `kern_vm.py` |
 | 115 | Eight more in the same places: a key or Ctrl-Alt-C slept through, a pop-up that stopped the system when its parent had a job waiting, a program that waited for ever for one that had ended, a child left without its parent, text and keys lost at an input filter that was ending, and a crash record not found when the firmware's list of memory had changed a little | 1 Jan, Codex, reading; shown by tests on build 11 | 18bc7b69, for build 12 | `kern_vm.py`, parts `longwait`, `longbreak`, `popjob`, `servant`, `orphans`, `lasttext`, `newfilter`, `crashplace` |
 | 116 | A good IDE or USB disk was given up after one odd value of the clock. A stick that never confirms that it has stored something could not be written at all | 1 Jan, a review of the disk waits | cb5c1306, for build 12. No real stick tried yet | `storage_vm.py`, parts `flush`, `flush2`, `ide`, `usb`; `disk_error_vm.py`; `shutdown_vm.py` |
+| 117 | Unsaved text in a development tab could be lost at "Shut down anyway" when the disk was very slow: all tabs together had 1.5 seconds to put it aside | 1 Jan, a test on a busy computer | 4d4f2716, for build 12. Still lost if a tab needs more than 15 seconds; the log says so then | `shutdown_vm.py`, part `slowtabs` |
