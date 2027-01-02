@@ -70,7 +70,7 @@ One colour on black, a plain font, a blinking underline. No links, no menus in t
 | `del` | To the Recycle Bin. `del` of several files asks once, with the number |
 | `type` | Shows a text file. `/p` a page at a time |
 | `edit` | Opens a file in the editor, or starts a new one |
-| `find` | Looks for words in files |
+| `find` | Finds files by name. `/t` looks for words inside them. The same search as Start > Search later ([plan](SEARCH-INDEX.md)) |
 | `drives` | The drives, with name and free space |
 | `cls`, `date`, `time`, `ver`, `mem` | As in DOS. `date` and `time` only show |
 | `help` | The list, each in one line |
