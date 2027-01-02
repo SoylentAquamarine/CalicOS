@@ -1740,8 +1740,16 @@ public Bool R3RunFile(U8 *name)
 {//A person's own program, from F5 or Files: in ring 3, in this window. TRUE: it can't work there, and the person
 //wants it to run with full rights. Then whoever called starts it that way
   I64 *on=FMKernelFun("r3_cpus"),res;
-  Bool ran=FALSE;
+  Bool ran=FALSE,bad=FALSE;
   U8 *what;
+  try
+    Free(FileRead(name));
+  catch
+    if (Fs->except_ch=='Compress') {//It has said which. With full rights it is damaged too
+      Fs->catch_except=TRUE;
+      bad=TRUE;
+    }
+  if (bad) return FALSE;
   if (!on || !*on) "$$RED$$Programs can't run behind walls since this start of the computer.$$FG$$\n";
   else {
     res=R3App(name,,,,,&ran);
