@@ -545,12 +545,13 @@ I64 AhciMountDisk(I64 k)
   if (!res && mbr.p[0].type==0xEE && (g=CAlloc(BLK_SIZE*6))) {
     entries=DiskGptRead(bd,g);
     bd->first_drv_let=l=NVKNextLet(ahci_let0);
-    //First the partition we were started from, if the loader said which. Then those of our kinds, then
-    //Linux, Mac and exFAT. What isn't ours gets letters from L up when we know ours. Another system's EFI
-    //partition has no letter then: nothing of CalicOS belongs there.
+    //First the partition we were started from, if the loader said which. Then those of our kinds with the letters
+    //after it, as with an older loader: programs and settings name them. Then Linux, Mac and exFAT, from L up.
+    //When we know ours, another system's EFI partition isn't mounted: nothing of CalicOS belongs there. The letter
+    //it had before stays free, so that the next ones keep theirs.
     for (j=0;j<3*entries && l;j++) {
 	i=j%entries;
-	if ((j==entries && boot) || j==2*entries) {
+	if (j==2*entries) {
 	  l=NVKNextLet('L');
 	  if (!res) bd->first_drv_let=l;
 	}
@@ -567,11 +568,15 @@ I64 AhciMountDisk(I64 k)
 	if (mine) pt=0;
 	if (mine==(j<entries) && (mine || (pt!=0)==(j>=2*entries)) && fl>0 && ll>=fl && ll<a->blks &&
 	      (pt || !MemCmp(e,ahci_gpt_basic,16) ||
-	      (!MemCmp(e,ahci_gpt_esp,16) && (mine || !boot) && AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
-	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5))) &&
-              AhciDrvAdd(bd,a,l,fl,ll-fl+1,i,pt)) {
-	  res++;
-	  l=NVKNextLet(l+1);
+	      (!MemCmp(e,ahci_gpt_esp,16) && AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
+	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5)))) {
+	  if (boot && !mine && !MemCmp(e,ahci_gpt_esp,16)) {
+	    l=NVKNextLet(l+1);
+	    if (l) ahci_let0=l;	//For the next disks too
+	  } else if (AhciDrvAdd(bd,a,l,fl,ll-fl+1,i,pt)) {
+	    res++;
+	    l=NVKNextLet(l+1);
+	  }
 	}
       }
     Free(g);
@@ -596,8 +601,8 @@ public I64 AhciMountAll()
       if (boot>=0) {
 	"AHCI: started from disk %d\n",boot;
 	res+=AhciMountDisk(boot);
-      }
-      ahci_let0='L';	//All others are somebody else's, or ours for data
+      } else
+	ahci_let0='L';	//C is on none of these
     }
     for (k=0;k<ahci_cnt;k++)
       if (!ahci_disk[k].optical && k!=boot)
