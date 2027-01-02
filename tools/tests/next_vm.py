@@ -96,7 +96,7 @@ def main():
             return 1
         text = vm.do(f'U8 *bl=FileRead("{LIST}");"%$$Q\\n",bl;')
         lines = [x.strip() for x in text.replace("\\n", "\n").splitlines()]
-        say(all(x in text or x.replace("$", "$$") in text for x in LINES) and "Switched off" not in text, "the list has every entry that is on", text)
+        say(all(x in text or x.replace("$", "\\d") in text for x in LINES) and "Switched off" not in text, "the list has every entry that is on", text)
         say(any(re.match(r'"?\* 0080 CalicOS', x) for x in lines), "CalicOS is in the boot order", text)
         shown = vm.do("BootEntries;")
         say("00A0 Other system" in shown and "only when asked for" in shown and "%s" in shown, "BootEntries shows them", shown)

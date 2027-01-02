@@ -140,7 +140,7 @@ class Vm:
 
     def tool(self, step, alias, *more, limit=2400):
         r = subprocess.run([sys.executable, "-B", ROOT / "tools/arch_beside_calicos.py", step, "root@127.0.0.1", "--disk-model", "QEMU NVMe",
-                            "--ssh", sv_join(self.options(alias)), "--backup", WORK / "backup", "--key", WORK / "user.pub", "--user", "tester",
+                            "--ssh", sv_join(self.options(alias)), "--backup", WORK / "backup", "--key", WORK / "user.pub", "--user", "tester", "--zone", "America/New_York",
                             *more], capture_output=True, text=True, errors="replace", timeout=limit)
         with (WORK / "tool.log").open("a") as f:
             f.write(f"#### {step} {more}\n{r.stdout}{r.stderr}\n")
@@ -238,10 +238,17 @@ def main():
             say(code == 255 and "(publickey)" in text, "Arch: no login by password", text)
             code, text = vm.tool("verify", "arch")
             say(not code and "not a byte has changed" in text, "after Arch's start: C, D and EFI the same", text)
+            code, text = vm.tool("settle", "arch")
+            say(not code, "settle", text)
             code, text = vm.tool("start", "arch")
             say(not code, "Arch asks for itself once more", text)
             time.sleep(20)
             say(vm.linux("arch", 240), "and starts again")
+            text = vm.ssh("arch", "tester", "findmnt -no FSTYPE /ram; touch /ram/calicos/x && echo mine; "
+                          "journalctl --header 2>/dev/null | grep -c '/var/log/journal' ; timedatectl show -p LocalRTC --value")[1]
+            say(text.split() == ["tmpfs", "mine", "0", "yes"], "after settle: /ram for the tests, journal in memory, local time in the clock", text)
+            chip = vm.ssh("arch", "root", "echo $(( $(date -ud \"$(cat /sys/class/rtc/rtc0/date) $(cat /sys/class/rtc/rtc0/time)\" +%s) - $(date -ud \"$(date '+%F %T')\" +%s) ))")[1]
+            say(chip.strip().lstrip("-").isdigit() and abs(int(chip)) < 5, "the clock chip has local time", chip)
             vm.ssh("arch", "root", "mv /boot/vmlinuz-linux /boot/away; sync")
             code, text = vm.tool("start", "arch")
             say(vm.calicos(400), "Arch's kernel is missing: CalicOS starts by itself", text)
@@ -255,6 +262,14 @@ def main():
             vm.ssh("arch", "root", "sync; echo 1 >/proc/sys/kernel/sysrq; (sleep 1; echo c >/proc/sysrq-trigger) >/dev/null 2>&1 &")
             say(vm.calicos(400), "Arch crashes: CalicOS starts by itself")
     calicos_once("calicos-after")
+    with Vm("both") as vm:
+        if say(vm.calicos(), "CalicOS starts, and then"):
+            text = vm.ssh("calicos", "temple", 'BootOnce("Arch Linux");')[1]
+            say(vm.linux("arch", 240), "CalicOS's own BootOnce starts Arch", text)
+            say(vm.ssh("arch", "root", "efibootmgr | grep -c BootNext")[1].strip() == "0", "without the firmware's BootNext")
+            vm.ssh("arch", "root", "systemctl reboot")
+            time.sleep(10)
+            say(vm.calicos(400), "an ordinary restart of Arch: CalicOS")
     with Vm("stick2", *stick(a.iso)) as vm:
         if say(vm.linux("stick"), "the stick's system again"):
             code, text = vm.tool("undo", "stick", "--yes")

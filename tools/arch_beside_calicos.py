@@ -5,6 +5,8 @@
   arch_beside_calicos.py install HOST ...      check, save to --backup here, then (with --yes) install
   arch_beside_calicos.py verify  HOST ...      C, D and the EFI partition against the checksums in --backup
   arch_beside_calicos.py start   HOST          one start of Arch (BootNext). From the stick or from Arch itself
+  arch_beside_calicos.py settle  HOST          in Arch itself, once: /ram for tests, journal in memory, the clock as
+                                               CalicOS keeps it. Nothing that is there is removed
   arch_beside_calicos.py undo    HOST ...      E as it was, an empty drive; Arch and its boot entry are gone
 
 For a disk as tools/nvme-install/NvInstall.HC lays it out (NvRelayout): MBR, C 27 GB, D 1 GB, EFI 32 MB, E the rest.
@@ -19,6 +21,7 @@ import getpass
 import hashlib
 import json
 import os
+import pwd
 import shlex
 import struct
 import subprocess
@@ -366,6 +369,34 @@ def here_start(a):
     raise No("there is no boot entry for Arch")
 
 
+def here_settle(a):
+    """For tests the disk is only read: their folder is /ram/calicos. CalicOS keeps local time in the clock chip."""
+    if run("findmnt", "-no", "FSTYPE", "/").strip() != "ext4" or Path("/etc/hostname").read_text().strip() != a.hostname:
+        raise No("this isn't the installed Arch")
+    if not (Path("/usr/share/zoneinfo") / a.zone).is_file():
+        raise No(f"no such time zone: {a.zone}")
+    user = pwd.getpwnam(a.user)
+    fstab = Path("/etc/fstab")
+    if " /ram " not in fstab.read_text():
+        with fstab.open("a") as f:
+            f.write("tmpfs /ram tmpfs size=75%,mode=0755 0 0\n")
+    for name, text in {
+            "/etc/tmpfiles.d/calicos.conf": f"d /ram/calicos 0755 {user.pw_uid} {user.pw_gid}\n",
+            "/etc/systemd/journald.conf.d/memory.conf": "[Journal]\nStorage=volatile\nRuntimeMaxUse=64M\n"}.items():
+        Path(name).parent.mkdir(parents=True, exist_ok=True)
+        Path(name).write_text(text)
+    Path("/ram").mkdir(exist_ok=True)
+    run("systemctl", "daemon-reload")
+    if not os.path.ismount("/ram"):
+        run("mount", "/ram")
+    run("systemd-tmpfiles", "--create", "/etc/tmpfiles.d/calicos.conf")
+    run("systemctl", "restart", "systemd-journald")
+    run("timedatectl", "set-timezone", a.zone)
+    run("timedatectl", "set-local-rtc", "1")
+    print(run("findmnt", "-no", "TARGET,FSTYPE,SIZE", "/ram").strip() + f". /ram/calicos is {a.user}'s, and empty after each start")
+    print(run("timedatectl", "show", "-p", "Timezone", "-p", "LocalRTC").strip())
+
+
 def here_undo(a):
     disk, mbr, want, arch = find(a)
     if not arch:
@@ -400,7 +431,7 @@ class Far:
 
     def step(self, step, a, **more):
         words = {"model": a.model, "disk-model": a.disk_model, "sectors": a.sectors, "erase-files": a.erase_files, "hostname": a.hostname,
-                 "user": a.user, "packages": a.packages, **more}
+                 "user": a.user, "zone": a.zone, "packages": a.packages, **more}
         command = f"python3 -B {FOLDER}.py {step} here " + " ".join(f"--{k} {shlex.quote(str(v))}" for k, v in words.items())
         text = []
         with subprocess.Popen(["ssh", *self.options, self.host, command], stdout=subprocess.PIPE, text=True, errors="replace") as p:
@@ -414,7 +445,7 @@ class Far:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("step", choices=("check", "install", "verify", "start", "undo", "save"))
+    p.add_argument("step", choices=("check", "install", "verify", "start", "settle", "undo", "save"))
     p.add_argument("host", help="as ssh knows it, for instance root@10.0.0.240")
     p.add_argument("--model", default="EliteDesk 705 G4", help="part of the computer's name")
     p.add_argument("--disk-model", default="BC501", help="part of the disk's model")
@@ -424,17 +455,19 @@ def main():
     p.add_argument("--key", default="", help="file with the public SSH key that may log in")
     p.add_argument("--hostname", default="hp")
     p.add_argument("--user", default=getpass.getuser())
+    p.add_argument("--zone", default=os.path.realpath("/etc/localtime").partition("zoneinfo/")[2] or "UTC", help="Arch's time zone")
     p.add_argument("--packages", default="", help="instead of the usual ones, with commas")
     p.add_argument("--ssh", default="", help="more words for ssh")
     p.add_argument("--yes", action="store_true")
     p.add_argument("--saved", default="", help=argparse.SUPPRESS)
     a = p.parse_args()
     if a.host == "here":
-        {"check": here_check, "save": here_save, "install": here_install, "verify": here_verify, "start": here_start, "undo": here_undo}[a.step](a)
+        {"check": here_check, "save": here_save, "install": here_install, "verify": here_verify, "start": here_start, "settle": here_settle,
+         "undo": here_undo}[a.step](a)
         return
     far = Far(a)
     far.ssh(f"umask 077; cat > {FOLDER}.py", input=Path(__file__).read_bytes(), check=True)
-    if a.step in ("check", "start"):
+    if a.step in ("check", "start", "settle"):
         far.step(a.step, a)
         return
     if not a.backup:
