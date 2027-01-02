@@ -1,28 +1,34 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 19:11)
+## Now (1 Jan 2027, 23:05)
 
-**In short.** The core comes first. Everything for build 10 is in main. Its full test series of 74 runs is done, the last USB tests are running. The HP and the MacBook still run build 9 of 0.1.4.
+**In short.** The core comes first. Build 12 holds all repairs of this evening and is in its tests. The MacBook runs build 10 of 0.1.4; the HP has it too, and runs Linux for virtual machines at the moment.
 
 **Next**
-1. Build 10: a few USB tests, then VirtualBox many times (110), then the HP, then the MacBook
-2. On both: remove the eleven old folder entries (90), put the new loader on as a step of its own, switch the test worker on
-3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
-4. The first start of CalicOS on the HP 17 laptop. Its test with the x2APIC mode still fails
+1. Build 12: a last repair goes in (a damaged system file must not stop the start), then the full series of about 100 test runs, then VirtualBox
+2. Build 12 on the HP and the MacBook. The HP shows then whether the network works after Linux, and whether our own starter can switch between the two systems
+3. 0.1.5 when all of that is clean and Steve has tried mouse, keyboard, sound and a game on the HP by hand. The MacBook's turn is done
+4. The first start of CalicOS on the HP 17 laptop, with Steve watching
+5. SQLite is finished and comes after build 12
 
-**Jobs running:** disk waits and sticks that don't confirm (112), where a crash record survives a restart, kernel findings 9 to 11, the laptop, SQLite's long tests, and a scheduler for all tests and builds. Paused: RISC-V
+**No longer part of the core** (Steve, 1 January, 23:00): the live USB and the installer. They are used as tools for the rest
 
-**The machines: both run 5cb868e (0.1.4, build 9).**
-- Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
+**Jobs running:** damaged system files; a program ended in the middle of making or deleting a folder. Paused: RISC-V
 
 **Waiting for Steve, no hurry**
-- Listen for sound and move the pointer on the MacBook
-- The power button, once the graceful shutdown is on the HP
+- The HP by hand, once it is back in CalicOS: mouse, keyboard, sound, a game
 - Which things in the root of C should be hidden?
-- Mouse, keyboard, sound and a few games by hand on both computers
+- The design for databases in programs behind walls (ring 3)
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 23:05. Build 12: 74 of 92 runs passed so far, and it isn't released yet.** It holds build 11, the kernel repairs, our own starter, the network driver, the disk waits, the ring 3 repairs and the kept text of development tabs.
+- *A fault of our own, found before it reached a computer:* since this evening a damaged packed file is refused. Four such files, the settings among them, then stopped the start, which build 11 had managed. The repair starts without the file, names it in the log, and keeps the damaged settings as a copy
+- *Two failed runs were old tests:* one didn't know the starter's new list of systems, the other expected no watchdog in QEMU. Both are corrected
+- *Text in a development tab could be lost* at "Shut down anyway" on a very slow disk. Build 10 has that too. Repaired
+- *The scheduler:* it stood still for four minutes after a failed job, a cancelled job went on, and it used an old list of test parts. All three repaired
+- *SQLite:* all tests passed, 4334 simulated power cuts among them
 
 **1 Jan, 21:31. Corrected: build 11's failed kernel test doesn't show a lost wake-up.** The test counted every wait of more than a second as "asleep", also when the computer was only slow, and that computer was busy. It was written down here at 21:22 as a fault that was seen. It wasn't.
 - *What stays:* the gap that Codex named is real in the code, by the kernel job's reading. Whether it has ever happened isn't shown. It is repaired in the kernel job's branch
