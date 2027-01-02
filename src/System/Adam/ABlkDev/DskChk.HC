@@ -336,9 +336,12 @@ Bool TwoNamesPart(CDrv *dv,CDirEntry *a,CDirEntry *b)
     StrLastRem(leaf,"/");
     tmp=MStrPrint("%s/TwoNames-%s",leaf,b->name);
     if (!FileFind(tmp)) {
-      if (CopySingle(b->full_name,tmp))
-	if ((*unname)(b->full_name))
-	  res=(*move)(tmp,b->full_name);
+      try {
+	if (CopySingle(b->full_name,tmp))
+	  if ((*unname)(b->full_name))
+	    res=(*move)(tmp,b->full_name);
+      } catch
+	if (Fs->except_ch!='Break') Fs->catch_except=TRUE;	//No room, or it can't be read: nothing was changed
     }
     if (res) "%Q: has its own copy now\n",b->full_name;
     Free(tmp);
