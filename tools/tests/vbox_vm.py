@@ -257,8 +257,7 @@ def make_disk(image, name, folder):
         sv.run("mcopy", "-o", "-i", c, "-", to, data=text if isinstance(text, bytes) else text.encode("latin-1"))
 
     sv.run("mmd", "-i", c, "::/Home/R3", "::/Home/VBox")
-    for n in ring3_vm.CASES:
-        sv.run("mcopy", "-o", "-i", c, ROOT / f"tools/tests/ring3/{n}.HC", "::/Home/R3/")
+    ring3_vm.put_cases(c)
     put(BEGIN, DIR + "Begin.HC")
     put(NET, DIR + "Net.HC")
     put(SOUND, DIR + "Sound.HC")
@@ -657,7 +656,7 @@ def main():
         signal.signal(s, lambda *_: stop.set())
     clean()
     # Disks made earlier count only for the same image and the same checks
-    cases = b"".join((ROOT / f"tools/tests/ring3/{n}.HC").read_bytes() for n in ring3_vm.CASES)
+    cases = b"".join(f.read_bytes() for f in sorted((ROOT / "tools/tests/ring3").glob("*.HC"))) + Path(ring3_vm.__file__).read_bytes()
     same = f"{image} {image.stat().st_size} {image.stat().st_mtime_ns} "
     results, began = {}, time.monotonic()
     try:

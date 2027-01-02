@@ -105,17 +105,8 @@ U0 R3One(U8 *n)
 '''
 
 
-def main():
-    args = [a for a in sys.argv[1:] if a[0] != "-"]
-    folder = ROOT / "build/ring3"
-    shutil.rmtree(folder, ignore_errors=True)
-    folder.mkdir(parents=True)
-    raw = folder / "disk.raw"
-    sv.tagged(Path(args[0]).resolve(), raw)
-    c = f"{raw}@@{sv.C*512}"
-    sv.run("mmd", "-i", c, "::/Home/R3")
-    sv.run("mmd", "-i", c, "::/etc/ssh", ok=False)       # Files.HC tries to read it
-    sv.run("mcopy", "-o", "-i", c, "-", "::/etc/ssh/UserKey.TXT", data=b"SECRET")
+def put_cases(c):
+    """The programs of CASES and what they need, on the image c, in C:/Home/R3, which is there. vbox_vm.py uses it too."""
     for n in CASES:
         if n != "Many":
             sv.run("mcopy", "-o", "-i", c, str(ROOT / f"tools/tests/ring3/{n}.HC"), "::/Home/R3/")
@@ -128,6 +119,20 @@ def main():
     names = "".join(f"I64 Fn{i}{'x' * 120}() {{return {i};}}\n" for i in range(4001))
     names += f'"end %d\\n",Fn4000{"x" * 120}();\n;\n'
     sv.run("mcopy", "-o", "-i", c, "-", "::/Home/R3/Many.HC", data=names.encode())
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a[0] != "-"]
+    folder = ROOT / "build/ring3"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    raw = folder / "disk.raw"
+    sv.tagged(Path(args[0]).resolve(), raw)
+    c = f"{raw}@@{sv.C*512}"
+    sv.run("mmd", "-i", c, "::/Home/R3")
+    sv.run("mmd", "-i", c, "::/etc/ssh", ok=False)       # Files.HC tries to read it
+    sv.run("mcopy", "-o", "-i", c, "-", "::/etc/ssh/UserKey.TXT", data=b"SECRET")
+    put_cases(c)
     if "--lib" in sys.argv:
         for f in (ROOT / "src/System/Ring3").glob("*.HC"):
             sv.run("mdel", "-i", c, f"::/System/Ring3/{f.name}.Z", ok=False)
