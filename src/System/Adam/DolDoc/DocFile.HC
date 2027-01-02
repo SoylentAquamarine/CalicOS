@@ -112,6 +112,16 @@ public CDoc *DocRead(U8 *name=NULL,I64 flags=0)
   return doc;
 }
 
+public U8 *FileReadOrNone(U8 *name,I64 *_size=NULL)
+{//As FileRead, but NULL for a file that is damaged too. FileRead has shown and logged its name
+  U8 *res=NULL;
+  try
+    res=FileRead(name,_size);
+  catch
+    if (Fs->except_ch=='Compress') Fs->catch_except=TRUE;
+  return res;
+}
+
 public CDoc *DocReadOrNone(U8 *name,I64 flags=0)
 {//As DocRead, but it goes on without a file that is damaged: FileRead has shown and logged its name. The doc is
 //empty then, and doesn't belong to the file, so that nobody writes it there.
