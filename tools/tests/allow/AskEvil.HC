@@ -32,8 +32,8 @@ U0 Try()
   if (*FileNames("C:/Home/Ring3/Files/Other")) names++;
   Keep("sub.TXT",names);
   for (i=0;i<8;i++) {	//The note for another system, and the list of them
-    if (FileWrite(boots[i],"00A0 Arch Linux",15)) n++;
-    if (Del(boots[i])) n++;
+    if (i<5) FileWrite(boots[i],"00A0 Arch Linux",15);	//It ends in its own folder. The test looks at the disk
+    else Del(boots[i]);
     MemSet(&io,0,sizeof(CR3File));
     io.buf=boots[i];
     if (R3Sys(R3S_FILE,R3F_MOVE,"mine.TXT",&io)>0) n++;

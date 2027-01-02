@@ -61,9 +61,9 @@ class Vm(ab.Vm):
         return text
 
     def log(self):
-        """What the loader wrote: two bytes a letter."""
+        """What the loader wrote."""
         r = subprocess.run(["mtype", "-i", f"{ab.DISK}@@{2048 * 512}", "::/TOSLOAD.TXT"], capture_output=True, env=sv.ENV)
-        return r.stdout.decode("utf-16-le", "replace")
+        return r.stdout.decode("latin-1")
 
 
 def note(text):

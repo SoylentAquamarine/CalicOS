@@ -9,6 +9,7 @@ static EFI_GUID Fs = {0x964e5b22, 0x6459, 0x11d2, {0x8e, 0x39, 0, 0xa0, 0xc9, 0x
 static EFI_GUID Global = {0x8BE4DF61, 0x93CA, 0x11d2, {0xAA, 0x0D, 0, 0xE0, 0x98, 0x03, 0x2B, 0x8C}};
 typedef EFI_STATUS(EFIAPI *HANDLES)(UINTN, EFI_GUID *, void *, UINTN *, EFI_HANDLE **);
 typedef EFI_STATUS(EFIAPI *SETVAR)(CHAR16 *, EFI_GUID *, UINT32, UINTN, void *);
+typedef EFI_STATUS(EFIAPI *CONNECT)(EFI_HANDLE, void *, void *, UINT8);
 typedef EFI_STATUS(EFIAPI *RESET)(UINT32, EFI_STATUS, UINTN, void *);
 
 static void out(const char *s) {
@@ -51,6 +52,9 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
   EFI_HANDLE *list;
   UINTN n = 0, i;
   ST = st;
+  ((HANDLES)bs->LocateHandleBuffer)(0, 0, 0, &n, &list);  // Started by -kernel, the disks aren't open yet
+  for (i = 0; i < n; i++) ((CONNECT)bs->ConnectController)(list[i], 0, 0, 1);
+  n = 0;
   ((HANDLES)bs->LocateHandleBuffer)(2, &Fs, 0, &n, &list);
   for (i = 0; i < n; i++) {
     NODE *p, *hd = 0, *first;
