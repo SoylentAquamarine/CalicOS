@@ -164,6 +164,7 @@ Bool ArcFinishCompression(CArcCtrl *c)
 
 U0 ArcExpandBuf(CArcCtrl *c)
 {//Use $LK,"ExpandBuf",A="MN:ExpandBuf"$() unless you know what you're doing.
+//It stops early at a code that no packer writes: dst_pos isn't dst_size then.
   U8 *dst_ptr,*dst_limit;
   I64 basecode,lastcode,code;
   CArcEntry *tmp,*tmp1;
@@ -179,6 +180,7 @@ U0 ArcExpandBuf(CArcCtrl *c)
       lastcode=BFieldExtU32(c->src_buf,c->src_pos,
 	    c->next_bits_in_use);
       c->src_pos+=c->next_bits_in_use;
+      if (lastcode>=c->min_table_entry || c->src_pos>c->src_size) return;	//The first one is a letter
       *dst_ptr++=lastcode;
       ArcEntryGet(c);
       c->last_ch=lastcode;
@@ -187,8 +189,12 @@ U0 ArcExpandBuf(CArcCtrl *c)
     while (dst_ptr<dst_limit && c->src_pos+c->next_bits_in_use<=c->src_size) {
       basecode=BFieldExtU32(c->src_buf,c->src_pos,
 	    c->next_bits_in_use);
+//The entry that is made now can't go on from itself or have others that go on from it: with that no phrase
+//has a ring in it, each fits on the stack, and ArcEntryGet always finds a free entry.
+      tmp=c->cur_entry;
+      if (tmp==&c->compress[lastcode] || c->hash[tmp-&c->compress[0]]) break;
       c->src_pos+=c->next_bits_in_use;
-      if (c->cur_entry==&c->compress[basecode]) {
+      if (tmp==&c->compress[basecode]) {
 	*c->stk_ptr++=c->last_ch;
 	code=lastcode;
       } else
@@ -201,7 +207,6 @@ U0 ArcExpandBuf(CArcCtrl *c)
       c->last_ch=code;
 
       c->entry_used=TRUE;
-      tmp=c->cur_entry;
       tmp->basecode=lastcode;
       tmp->ch=c->last_ch;
       tmp1=&c->hash[lastcode];
@@ -249,11 +254,15 @@ U0 ArcCtrlDel(CArcCtrl *c)
 
 U8 *ExpandBuf(CArcCompress *arc,CTask *mem_task=NULL)
 {//See $LK,"::/Programs/Examples/Dsk/SerializeTree.HC"$.
+//Throws 'Compress' if it is damaged. Who knows how long the buffer is compares it with compressed_size first.
   CArcCtrl *c;
   U8 *res;
+  I64 size=arc->compressed_size-sizeof(CArcCompress);	//Of its body
 
   if (!(CT_NONE<=arc->compression_type<=CT_8_BIT) ||
-	arc->expanded_size>mem_mapped_space)
+	!(0<=size<=mem_mapped_space) || !(0<=arc->expanded_size<=mem_mapped_space) ||
+	arc->compression_type==CT_NONE && arc->expanded_size>size ||
+	arc->expanded_size>size<<ARC_BITS_MAX)	//A code is at most one stack of letters
     throw('Compress');
 
   res=MAlloc(arc->expanded_size+1,mem_task);
@@ -272,7 +281,12 @@ U8 *ExpandBuf(CArcCompress *arc,CTask *mem_task=NULL)
       c->dst_buf=res;
       c->dst_pos=0;
       ArcExpandBuf(c);
+      size=c->dst_pos;
       ArcCtrlDel(c);
+      if (size!=arc->expanded_size) {
+	Free(res);
+	throw('Compress');
+      }
       break;
   }
   return res;

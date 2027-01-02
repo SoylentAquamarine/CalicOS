@@ -4,9 +4,12 @@
 python3 -B tools/tests/ring3_lines_vm.py build/calicos-REV.raw [--only NAME,NAME] [--dump]
 
 The compiler is in ring 0. Whatever a line is made of, the system goes on and nothing of it runs there. With an image
-without ring 3 it can't say anything. --dump: the guest's memory in build/ring3-lines/mem.bin when it has stopped.
+without ring 3 it can't say anything. Names besides the lines: names (of sources), rules (the firewall's), limits (of a
+program's text), packed (damaged .Z files). --dump: the guest's memory in build/ring3-lines/mem.bin when it has stopped.
 """
+import re
 import shutil
+import struct
 import sys
 import time
 from pathlib import Path
@@ -53,12 +56,158 @@ SOURCES = {
 NAMES = ("P$$FG,R0Mark()$$", "P$$ER$$FG,R0Mark()$$", "P$$FG,R0Mark(),", "P$$x")
 HELP = b'#help_index "Zzz"\npublic U0 HcF()\n{//Says $$FG,R0Mark()$$ it\n}\n'
 
+MORE = ("names", "rules", "limits", "packed")
+
+
+def packed_file(codes, expanded, kind=3, size=None):
+    """A .Z file of these codes (number, bits), or of these bytes"""
+    body = codes if isinstance(codes, bytes) else b""
+    if not body:
+        n = at = 0
+        for code, bits in codes:
+            n |= code << at
+            at += bits
+        body = n.to_bytes((at + 7) // 8, "little")
+    return struct.pack("<qqB", 17 + len(body) if size is None else size, expanded, kind) + body
+
+
+# A file and what reading it has to give: its letters, or a refusal
+PACKED = {
+    "good": (packed_file([(65, 9), (256, 9), (66, 9)], 4), "AAAB"),
+    "good, as it is": (packed_file(b"AAAB", 4, 1), "AAAB"),
+    "empty": (packed_file(b"", 0, 1, 17), ""),
+    "longer than its bytes": (packed_file(b"A" * 20, 100000, 1), None),
+    "codes end too early": (packed_file([(65, 9), (66, 9)], 5000), None),
+    "less than nothing": (packed_file([(65, 9), (66, 9)], -1), None),
+    "more than the file holds": (packed_file([(65, 9), (66, 9)], 5000, size=1 << 20), None),
+    "shorter than its header": (packed_file([(65, 9), (66, 9)], 2, size=5), None),
+    "a header and no more": (packed_file(b"", 2, 1, 17)[:12], None),
+    "900 MB": (packed_file([(65, 9), (66, 9)], 900000000), None),
+    "begins with no letter": (packed_file([(300, 9), (66, 9)], 2), None),
+    "a phrase in itself": (packed_file([(65, 9), (257, 9), (66, 9), (257, 9), (66, 9)], 50), None),
+}
+PK = rb"""
+U0 Pk(U8 *name)
+{
+  I64 n=0;
+  U8 *b=NULL;
+  try {
+    b=FileRead(name,&n);
+    if (!b) rb=StrNew("none");
+    else rb=MStrPrint("read %d %Q",n,b);
+  } catch {
+    Fs->catch_except=TRUE;
+    rb=MStrPrint("refused %c",Fs->except_ch);
+  }
+  Free(b);
+}
+U0 PkRound()
+{//What was packed comes back as it was: at every length where a code gets one bit longer
+  I64 i,k,n,bad=0;
+  U8 *a=MAlloc(70001),*b;
+  CArcCompress *arc;
+  for (k=0;k<4;k++) {
+    for (i=0;i<70000;i++)
+      switch (k) {
+	case 0: a[i]=RandU16&1; break;
+	case 1: a[i]='a'+RandU16%20; break;
+	case 2: a[i]=RandU16; break;
+	case 3: a[i]=200+(i>>9&1); break;
+      }
+    for (n=0;n<70000;n++) {
+      if (n>1600) n+=997;
+      arc=CompressBuf(a,n);
+      try {
+	b=ExpandBuf(arc);
+	if (MemCmp(a,b,n) || b[n]) bad++;
+	Free(b);
+      } catch {
+	Fs->catch_except=TRUE;
+	bad++;
+      }
+      Free(arc);
+    }
+  }
+  Free(a);
+  rb=MStrPrint("bad %d",bad);
+}
+U0 PkFuzz(I64 seed,I64 times)
+{//Any bytes, and packed files with some changed: unpacked to the end or refused
+  I64 i,j,n,whole=0,no=0;
+  U8 *a=MAlloc(30000),*b;
+  CArcCompress *arc;
+  Seed(seed);
+  for (i=0;i<30000;i++) a[i]=RandU16%5+65+(RandU16&1)<<7;
+  for (i=0;i<times;i++) {
+    n=RandU32%(1<<(RandU16%15))+1;
+    if (i&1) {
+      arc=CompressBuf(a,n);
+      if (arc->compressed_size>sizeof(CArcCompress))
+	for (j=RandU16&7;j>=0;j--) (&arc->body)(U8 *)[RandU32%(arc->compressed_size-sizeof(CArcCompress))]=RandU16;
+    } else {
+      arc=MAlloc(n+sizeof(CArcCompress));
+      for (j=0;j<n;j++) (&arc->body)(U8 *)[j]=RandU16;
+      arc->compressed_size=n+sizeof(CArcCompress);
+      arc->compression_type=CT_7_BIT+(RandU16&1);
+      arc->expanded_size=RandU32%(n*6+1);
+    }
+    try {
+      b=ExpandBuf(arc);
+      Free(b);
+      whole++;
+    } catch {
+      Fs->catch_except=TRUE;
+      no++;
+    }
+    Free(arc);
+  }
+  Free(a);
+  rb=MStrPrint("%d whole, %d refused",whole,no);
+}
+U0 PkPicture(I64 rows)
+{//A picture that says it has more rows than there are in it
+  CDC *dc=DCNew(16,16),*d;
+  U8 *b;
+  I64 n;
+  DCFill(dc,RED);
+  GRWrite("::/Home/PkPic",dc);
+  DCDel(dc);
+  b=FileRead("::/Home/PkPic.GR.Z",&n);
+  d=b-offset(CDC.start);
+  d->height=rows;
+  FileWrite("::/Home/PkPic.GR.Z",b,n);
+  Free(b);
+  try {
+    dc=GRRead("::/Home/PkPic");
+    rb=MStrPrint("read %d %d",dc->height,MSize(dc->body)>=dc->width_internal*dc->height);
+    DCDel(dc);
+  } catch {
+    Fs->catch_except=TRUE;
+    rb=MStrPrint("refused %c",Fs->except_ch);
+  }
+}
+I64 PkHeap() {return Fs->data_heap->used_u8s;}
+"""
+# R3TermOpen from the computer itself, but its memory has a + in front
+OPEN = r"""
+U8 *TAlloc(I64 n) {U8 *b=CAlloc(n+1);*b='+';return b+1;}
+U0 TFre(U8 *b) {Free(b-1);}
+U8 *ts=FileRead("::/System/Ring3/Term.HC"),*ta=StrFind("Bool R3TermOpen",ts),*tb=StrFind("
+}
+",ta),*tc;
+tb[3]=0;
+while (tc=StrFind("MAlloc(",ta)) MemCpy(tc,"TAlloc",6);
+while (tc=StrFind("Free(",ta)) MemCpy(tc,"TFre",4);
+MemCpy(StrFind("R3TermOpen",ta),"T3TermOpen",10);
+ExePutS(ta);
+"""
+
 
 def main():
     args = [a for a in sys.argv[1:] if a[0] != "-"]
-    only = args[1].split(",") if "--only" in sys.argv else [*CASES, "names"]
-    with_names = "names" in only    # the sources with odd names
-    only = [n for n in only if n != "names"]
+    only = args[1].split(",") if "--only" in sys.argv else [*CASES, *MORE]
+    more = [n for n in MORE if n in only]
+    only = [n for n in only if n not in MORE]
     folder = ROOT / "build/ring3-lines"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -72,7 +221,8 @@ def main():
     def start():
         return Guest(Path(args[0]).resolve(), folder, extra=[("Home/Part.HC", PART)] + [
             (f"Home/L{i}.TXT", CASES[n]) for i, n in enumerate(only)] + [
-            (f"Home/N{i}.TXT", s) for i, s in enumerate(SOURCES.values())] + [("Home/Hc.HC", HELP)])
+            (f"Home/N{i}.TXT", s) for i, s in enumerate(SOURCES.values())] + [("Home/Hc.HC", HELP)] + [
+            (f"Home/B{i}.BIN.Z", b) for i, (b, _) in enumerate(PACKED.values())] + [("Home/Pk.HC", PK)])
 
     def marked():
         return g.ask('rb=MStrPrint("%d",FileFind("::/Home/RING0.TXT"));if (*rb!=\'0\') Del("::/Home/RING0.TXT");') != "0"
@@ -105,6 +255,63 @@ def main():
         g.do('"$$FG,R0Mark()$$here\\n";')
         say(marked(), "afterwards the system's own prints are as before")
 
+    def rules():
+        """A rule's reason, which the list of the rules shows"""
+        g.do('I64 R0Mark() {FileWrite("::/Home/RING0.TXT","ran",3);return 4;}')
+        g.do('U8 *rs=FileRead("::/etc/Firewall.TXT"),*rt=MStrPrint("%s\n%s\n%s\n",rs,'
+             '"allow tcp 10.77.0.1 9 x$$FG,R0Mark()$$y","allow tcp 10.77.0.2 9 x$$FG,R0Mark(),");'
+             'FileWrite("::/etc/Firewall.TXT",rt,StrLen(rt));"%d\n",FwLoad;')
+        out = g.do('FwRep;"rest$$FG$$\n";')
+        (folder / "rules.txt").write_text(out)
+        say(not marked(), "a command in a rule's reason isn't carried out")
+        say("x$$FG,R0Mark()$$y" in out and "x$$FG,R0Mark()," in out, "it is shown as it is")
+
+    def limits():
+        """What a program's text and lines may say"""
+        g.do(OPEN)
+        said = g.ask('rb=MStrPrint("%d%d%d%d%d%d",R3TermOpen("+"),R3TermOpen("-"),R3TermOpen("1+"),R3TermOpen("i++"),R3TermOpen("++"),R3TermOpen("i;"));')
+        say(said == "111000", f"which lines go on in the next one: {said}")
+        said = g.do('"T%d%d%d%d%d%d\n",T3TermOpen("+"),T3TermOpen("-"),T3TermOpen("1+"),T3TermOpen("i++"),T3TermOpen("++"),T3TermOpen("i;");')
+        say("T111000" in said, "also when there is a + in front of them in memory")
+        for cmd, want in (("FG,4", 1), ("FG,15", 1), ("BG,RED", 1), ("ID,2", 1), ("ID,-2", 1), ("UL,1", 1), ("WW,0", 1), ("RED", 1), ("FG", 1),
+                          ("FG,16", 0), ("FG,-1", 0), ("FG,4294967300", 0), ("ID,99999999999", 0), ("ID,-32768", 0), ("UL,18446744073709551617", 0)):
+            said = g.ask(f'rb=MStrPrint("%d",R3Cmd("{cmd}",{len(cmd)})!=0);')
+            say(said == str(want), f"{cmd}: {'allowed' if want else 'text, no command'}")
+        for n in ("99999999999", "-99999999999", "30000", "-30000", "99", "-99"):
+            out = g.do(r'''R3Shell("I64 q;for (q=0;q<400;q++) \"$$$$ID,%s$$$$word\\tword %%d\\n\",q;\n");R3Shell("\"still %%d\\n\",6*7;\n");''' % n, 60)
+            say("still 42" in out, f"400 indents of {n}: the system goes on")
+
+    def packed():
+        """Packed files that someone made up or that are damaged"""
+        nonlocal g
+        g.ask('#include "::/Home/Pk"\nrb=StrNew("ok");')
+        said = g.ask("PkRound;", 300)
+        say(said == "bad 0", f"packed and unpacked again: {said}")
+        said = g.ask("PkPicture(16);")
+        say(said == "read 16 1", f"a picture: {said}")
+        said = g.ask("PkPicture(4000);")
+        say(said.startswith("refused"), f"a picture with more rows than it has: {said}")
+        said = g.ask("PkPicture(-16);")
+        say(said.startswith("refused"), f"a picture with rows below zero: {said}")
+        for i, (n, (_, want)) in enumerate(PACKED.items()):
+            try:
+                said = g.ask(f'Pk("::/Home/B{i}.BIN.Z");', 20)
+                ok = said.startswith("refused") if want is None else said == f'read {len(want)} {want}'
+                say(ok, f"packed, {n}: {said[:60]!r}")
+                if want is None and ok:
+                    g.ask(f'Pk("::/Home/B{i}.BIN.Z");')
+                    said = g.ask(f'I64 ph{i}=PkHeap,pi{i};for (pi{i}=0;pi{i}<50;pi{i}++) {{Pk("::/Home/B{i}.BIN.Z");Free(rb);}}rb=MStrPrint("%d",PkHeap-ph{i});')
+                    say(int(said) < 4096, f"   and keeps no memory: {said} bytes after 50 times")
+            except (TimeoutError, RuntimeError, OSError, ValueError) as e:
+                say(False, f"packed, {n}: the computer stopped ({type(e).__name__})")
+                g.stop()
+                g = start()
+                g.ask('#include "::/Home/Pk"\nrb=StrNew("ok");')
+        said = g.ask("PkFuzz(1,20000);", 300)
+        say(re.fullmatch(r"[1-9]\d* whole, [1-9]\d* refused", said), f"20000 with any bytes in them: {said}")
+        said = g.ask("PkRound;", 300)
+        say(said == "bad 0", f"and good ones are unpacked as before: {said}")
+
     g = start()
     try:
         for i, n in enumerate(only):
@@ -126,8 +333,8 @@ def main():
                     return 1
                 g.stop()
                 g = start()
-        if with_names:
-            names()
+        for n in more:
+            {"names": names, "rules": rules, "limits": limits, "packed": packed}[n]()
     finally:
         g.stop()
     print(f"{bad} failed, see {folder}" if bad else "all passed")

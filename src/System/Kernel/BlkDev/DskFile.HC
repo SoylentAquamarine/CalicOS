@@ -105,8 +105,16 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
   }
   if (res && attr & RS_ATTR_COMPRESSED) {
     arc=res;
-    size=arc->expanded_size;
-    res=ExpandBuf(arc);
+    res=NULL;
+    try {
+      if (!(sizeof(CArcCompress)<=size && arc->compressed_size<=size)) throw('Compress');
+      size=arc->expanded_size;
+      res=ExpandBuf(arc);
+    } catch {
+      Free(arc);
+      Free(absname);
+      Free(altname);
+    }
     Free(arc);
   }
   if (_attr) *_attr=attr;

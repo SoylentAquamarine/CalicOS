@@ -335,13 +335,14 @@ public U8 *DCSave(CDC *dc,I64 *_size=NULL,I64 dcsf_flags=DCSF_COMPRESSED)
   return res;
 }
 
-public CDC *DCLoad(U8 *src,I64 *_size=NULL,CTask *task=NULL)
-{//Loads device context from mem.
+public CDC *DCLoad(U8 *src,I64 *_size=NULL,CTask *task=NULL,I64 src_size=I64_MAX)
+{//Loads device context from mem. Throws 'Graphics' if it needs more than src_size or its picture isn't all there.
   CDC *res;
   U8 *ptr=src;
   CArcCompress *arc;
   I64 body_size;
   if (!task) task=Fs;
+  if (src_size<offset(CDC.end)-offset(CDC.start)) throw('Graphics');
   res=CAlloc(sizeof(CDC),task);
   res->win_task=task;
   res->mem_task=task;
@@ -349,15 +350,27 @@ public CDC *DCLoad(U8 *src,I64 *_size=NULL,CTask *task=NULL)
   ptr+=offset(CDC.end)-offset(CDC.start);
 
   if (res->flags&DCF_PALETTE) {
+    if (src_size-(ptr-src)<COLORS_NUM*sizeof(CBGR48)) {
+      Free(res);
+      throw('Graphics');
+    }
     MemCpy(&res->palette,ptr,COLORS_NUM*sizeof(CBGR48));
     ptr+=COLORS_NUM*sizeof(CBGR48);
   } else
     MemCpy(&res->palette,gr_palette_std,COLORS_NUM*sizeof(CBGR48));
 
   body_size=res->width_internal*res->height;
+  arc=ptr;
+  src_size-=ptr-src;
+  if (!(0<=res->width<=res->width_internal) || res->height<0 ||
+	res->flags&DCF_COMPRESSED && (src_size<sizeof(CArcCompress) ||
+	arc->compressed_size>src_size || arc->expanded_size!=body_size) ||
+	!(res->flags&DCF_COMPRESSED) && body_size>src_size) {
+    Free(res);
+    throw('Graphics');
+  }
   if (res->flags&DCF_COMPRESSED) {
     res->flags&=~DCF_COMPRESSED;
-    arc=ptr;
     res->body=ExpandBuf(arc,task);
     ptr+=arc->compressed_size;
   } else {
@@ -394,10 +407,16 @@ public I64 GRWrite(U8 *filename,CDC *dc,I64 dcsf_flags=DCSF_COMPRESSED)
 public CDC *GRRead(U8 *filename,CTask *task=NULL)
 {//CalicOS GR File.
   CDC	*dc=NULL;
+  I64	size;
   U8	*st=ExtDft(filename,"GR.Z"),
-	*src=FileRead(st);
+	*src=FileRead(st,&size);
   if (src)
-    dc=DCLoad(src,,task);
+    try
+      dc=DCLoad(src,,task,size);
+    catch {
+      Free(src);
+      Free(st);
+    }
   Free(src);
   Free(st);
   return dc;
