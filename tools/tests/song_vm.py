@@ -48,6 +48,13 @@ I64 Left()
   DirTreeDel(l);
   return n;
 }
+Bool Asks()
+{//The window with a question of the system
+  CTask *t=adam_task->next_task;
+  for (;t!=adam_task;t=t->next_task)
+    if (!StrNCmp(t->task_title,"Permission",10)) return TRUE;
+  return FALSE;
+}
 CTask *pt,*s,*watch;
 I64 n,size,used;
 U8 *st,*first=CAlloc(0x40000),*all=first;
@@ -55,6 +62,10 @@ Sleep(8000);
 DirMk("::/Home/OUT");
 used=sys_code_bp->used_u8s;
 pt=User("R3App(\"::/Programs/Songs/Run.HC\");\n");
+//It reads Evil.HC beside it. It didn't come with the system, so the system asks first
+for (n=0;n<600 && !Asks;n++) Sleep(50);
+Sleep(500);
+Put("asks",MStrPrint("%d",Asks));
 watch=NULL;
 while (!FileFind("~/Ring3/Files/Songs/includes.TXT")) {	//What the bad song says in its window
   if ((s=SongTask) && DocPut(s) ) {
@@ -178,7 +189,9 @@ def main():
     out = lambda f: get(f"Home/OUT/{f}.TXT")  # noqa: E731
     began = time.time()
     try:
-        if wait(80, lambda: out("title")):
+        if wait(80, lambda: out("asks")):
+            press(["@asks", "right", "ret"])     # Allow
+        if wait(40, lambda: out("title")):
             press(["@evil0", "@evil1", "@evil2"])
         for n in range(12):
             if out("dead") or wait(12, lambda: out("dead")):
@@ -205,6 +218,7 @@ def main():
         print("ok  " if ok else "FAIL", what, flush=True)
     kept = lambda f: get(f"Home/Ring3/Files/Songs/{f}.TXT")  # noqa: E731
     evil = out("evil")
+    check(out("asks") == "1", "before it reads the folder it was started from, the system asks")
     check(kept("walls") == "0" and kept("none") == "0", f"wrong lengths and addresses: {kept('walls')} taken")
     check(kept("start") == "1" and out("title") == "Song: E vil  one ", f"a song runs, with a plain title: {out('title')!r}")
     check("Evil: 0" in evil and "GOT" not in evil, "no file, number, question, network, sound stream, song: "

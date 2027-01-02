@@ -50,6 +50,8 @@ CANT = {
     # USB redirection (usb-redir); the ASUS was closed, so that is not confirmed
     ("asus", "storage_vm.py", "flush"): "its QEMU can't run the fault stick (usb-redir)",
     ("asus", "storage_vm.py", "flush2"): "its QEMU can't run the fault stick (usb-redir)",
+    ("asus", "usb_watch_vm.py", None): "its QEMU can't run the fault stick (usb-redir)",
+    ("asus", "smoke.py", None): "no xorriso there",
 }
 
 HOME = Path(os.environ.get("FLEET_HOME") or Path.home() / ".fleet")
