@@ -54,7 +54,7 @@ if "WdtArm(" in code:
 elif "WdtStop" in code:
     say("Watchdog control 00000000 (run %d, fired 0, power-off 0, disabled 0), 0 s left\n" % state.get("stuck", 0))
 elif "ClFun(" in code:
-    say("CL 0.1.4|build 13|%d CL-END\n" % state["up"])
+    say("CL 0.1.4|, build 13|%d CL-END\n" % state["up"])
 elif "ClRead()" in code:
     start, most = map(int, re.search(r"from=(-?\d+),most=(\d+);", code).groups())
     tail = "if (1) from=MaxI64(from,n-most)" in code
@@ -261,7 +261,7 @@ class Rules(Pretend):
             with self.assertRaisesRegex(mcp.Refused, "keys or passwords"):
                 self.tool("list_folder", machine="mac", path=path)
         self.assertEqual(self.sent(), [])
-        self.state(folder=[["f", 3, "Notes.TXT"], ["d", 0, "etc"], ["f", 9, "Keys.HC"], ["d", 0, "CL-END"]])
+        self.state(folder=[["f", 3, "Notes.TXT"], ["d", 0, "etc"], ["f", 9, "Keys.HC"], ["d", 0, "CL-END"], ["d", 0, "."], ["d", 0, ".."]])
         text = self.tool("list_folder", machine="mac", path="C:/")
         self.assertIn("Notes.TXT", text)
         self.assertIn("4 entries, 2 for keys left out", text)

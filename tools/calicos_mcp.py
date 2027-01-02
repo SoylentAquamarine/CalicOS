@@ -806,7 +806,7 @@ class Server:
                 with m.session(call, args.get("wait", 0), 60) as s:
                     got = s.ask(q_version(), 30, tries=2).split("|")
                 ver, build, up = plain(got[0])[:20], plain(got[1])[:20], int(got[2])
-                lines.append(f"{what}: free, CalicOS {ver}, {build}, up {up // 3600} h {up // 60 % 60} min")
+                lines.append(f"{what}: free, CalicOS {ver}{build}, up {up // 3600} h {up // 60 % 60} min")
             except Busy as e:
                 who = m.holder() if m.kind != "qemu" else None
                 lines.append(f"{what}: in use" + (f" by {who}" if who else "") + ", not asked")
@@ -863,7 +863,7 @@ class Server:
             got = s.ask(q_list(path), 60)
         if got.startswith("none"):
             raise Refused(f"{m.name}: there is no folder {path}")
-        rows, hidden, total = [], 0, 0
+        rows, hidden = [], 0
         for line in got.split("\n"):
             parts = line.split("|", 3)
             if len(parts) == 4 and parts[3] not in (".", ".."):
@@ -872,9 +872,7 @@ class Server:
                 else:
                     size = "<folder>" if parts[0] == "d" else parts[1]
                     rows.append(f"{parts[3]:<38}{size:>10}  {parts[2]}")
-            elif line.strip().isdigit():
-                total = int(line)
-        note = f"{m.name}: {path}, {total} entries" + (f", {hidden} for keys left out" if hidden else "")
+        note = f"{m.name}: {path}, {len(rows) + hidden} entries" + (f", {hidden} for keys left out" if hidden else "")
         out = self.scratch("list")
         out.write_text(plain("\n".join(rows)), encoding="latin-1", errors="replace")
         text, more = self.short(m.name, out, 4000)

@@ -107,6 +107,48 @@ Steve does these, one at a time, and Claude Code has the two commands ready:
 
 One command stops it at once, one shows what it does and what is left of the month.
 
+## Part 1 as built (2 January 2027)
+
+`tools/calicos_mcp.py` is the server: standard library only, MCP over stdin and stdout, both the protocol of 2026-07-28 (Claude Code 2.1.358 uses it) and the older one with `initialize`. `tools/calicos_mcp_guest.py` is the machine `qemu`. Tests without any machine: `python3 -B -m unittest tools.tests.test_calicos_mcp`.
+
+### Switching it on
+
+1. Write `~/.config/calicos-mcp/machines.json`, after `tools/calicos-mcp-machines.example.json`. `ssh` is `templeos` or `templemac` (the names `onbox` knows), `address` only if `~/.ssh/config` doesn't have it, `image` is the `.raw` for `qemu`, `worktrees` are the checkouts whose tests may run. The file never goes into the repository
+2. Steve or the overseeing session runs, once, with the path of the main checkout:
+
+```
+claude mcp add --scope user --transport stdio calicos -- python3 -B ~/Projects/CalicOS/tools/calicos_mcp.py
+```
+
+`claude mcp list` shows whether it answers, `claude mcp remove calicos -s user` takes it away. A new session has the tools.
+
+### How it behaves
+
+- A real machine is taken through `onbox` for the whole call, so nobody else gets in between arming the watchdog and stopping it. If it is held, the call waits 30 s (`wait`) and then says who has it
+- `qemu` starts at first use, through `fleet run --here --prio side`, so it waits behind the main work. The answer then says so; ask again within 5 minutes. It is thrown away after 5 minutes without a call, after 30 minutes at the latest, and when the session ends. Its changes are lost then
+- The watchdog (HP) is armed around `run`, `restart`, `write_file` and `screen`. `read_file`, `list_folder`, `log` and `machines` only read and run without it, as the look of `tools/hw_test.py` does
+- A `run` that doesn't end leaves the HP's watchdog armed: the machine restarts by itself
+- What comes from a machine stands between marks with a random number, as data. Long output is cut to its end; the whole is in `~/.cache/calicos-mcp/out` (the last 100 files)
+- `run` shows what CalicOS's SSH server sends: at most 256 KB, and **what stands between two `$` signs is lost**, because the server takes it for a document command. `read_file` shows a file as it is
+
+### What the filters are for, and what they can't do
+
+**They are against mistakes, not against code written to get around them.** `run` has full rights on the machine.
+
+| Filter | What it does | Ways around it |
+|---|---|---|
+| Disks | `run` and `write_file` refuse the names that format, write blocks or change partitions | A name put together from texts (`ExePrint`, `HashFind`), a call through an address, a file that is already there or was copied by other means and run with `ExeFile` or `#include`, port and memory writes to the disk controller, a function not in the list, a program of the system that does it (Control Panel, installer) started by another name |
+| USB on the MacBook | the same, for `LCtl` and the other USB functions | The same ways |
+| Keys and passwords | `read_file` and `list_folder` refuse names such as `etc`, `ssh`, `Keys.*`, `UserKey.TXT`, `*.key`, `passw`, `secret`, `token` | `run` reads any file. A key in a file with a harmless name. Logs hold what was typed (`BootLog.TXT`). `screen` shows what is on the screen |
+| Write only into `C:/Home/Claude` | `write_file` | `run` writes anywhere |
+| `test` | only `tools/tests` and `smoke` in configured checkouts | A test is a program on this computer with all its rights; whoever may change the checkout may change the test |
+
+For the worker (part 2), which reads what other people and machines wrote, this is not enough by itself: it needs its closed-off folder, and perhaps a server without `run` on the real machines.
+
+### Measured
+
+MEASURED
+
 ## Steps
 
 1. [ ] The CalicOS tools, used by Claude Code. Measure whether they save time against plain SSH
