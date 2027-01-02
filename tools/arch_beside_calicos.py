@@ -74,6 +74,8 @@ def write(path, at, data):
         os.fsync(f.fileno())
     if read(path, at, len(data) // S) != data:
         raise No(f"what was written at {at} reads back different")
+    if str(path).startswith("/dev/"):       # udev reads the table again now, and the partitions' names are away meanwhile
+        run("udevadm", "settle")
 
 
 def table(mbr):
@@ -418,6 +420,7 @@ def here_undo(a):
         if p.read_bytes()[10:].startswith("Arch Linux\0".encode("utf-16-le")):
             p.unlink()
     run("blockdev", "--rereadpt", disk)
+    run("udevadm", "settle")
     if sums(disk, want) != now:
         raise No("CHANGED by undo, and that mustn't be")
     print("E is the drive it was. C, D and the EFI partition's other files: not a byte has changed")
