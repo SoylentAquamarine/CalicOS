@@ -1,14 +1,35 @@
 #help_index "Registry"
 #define REGISTRY_FILENAME "~/Registry.HC.Z"
-#define REGISTRY_DAMAGED "~/RegistryDamaged.HC.Z"
+#define REGISTRY_KEPT_MAX 3
+U8 *registry_damaged_st=NULL;	//What StartUp/DiskWatch.HC says in a window, once
 CDoc *sys_registry_doc=NULL;
 I64 sys_msg_flags[1]={0};
 F64 registry_version;
 
+U8 *RegKeep(U8 *name)
+{//Puts a damaged registry aside. Returns where, or NULL. The first ones stay: after them only the last one is replaced
+  I64 i=1;
+  U8 *st2,*st=FileNameAbs("~/RegistryDamaged.HC.Z");
+  Bool ok=FALSE;
+  try {
+    while (i<REGISTRY_KEPT_MAX && FileFind(st)) {
+      Free(st);
+      st2=MStrPrint("~/RegistryDamaged%d.HC.Z",++i);
+      st=FileNameAbs(st2);
+      Free(st2);
+    }
+    if (DrvIsWritable(*name)) ok=CopySingle(name,st);
+  } catch
+    Fs->catch_except=TRUE;
+  if (ok) return st;
+  Free(st);
+  return NULL;
+}
+
 Bool RegCache()
 {
-  Bool old_silent,bad=FALSE,kept=FALSE;
-  U8 *st;
+  Bool old_silent,bad=FALSE;
+  U8 *st,*kept=NULL;
   if (!sys_registry_doc) {
     old_silent=Silent;
     try
@@ -22,18 +43,21 @@ Bool RegCache()
       sys_registry_doc=DocNew;
       st=FileNameAbs(REGISTRY_FILENAME);
       StrCpy(sys_registry_doc->filename.name,st);
-      try
-	if (DrvIsWritable(*st)) kept=CopySingle(st,REGISTRY_DAMAGED);
-      catch
-	Fs->catch_except=TRUE;
+      kept=RegKeep(st);
       Free(st);
     }
     Silent(old_silent);
     if (bad) {
-      if (kept) st="The registry was damaged and a new one is begun. The old one is kept in " REGISTRY_DAMAGED;
-      else st="The registry was damaged and a new one is begun. The old one couldn't be kept";
-      LogPut(LP_SETTINGS,LL_ERROR,"%s",st);
-      "%s\n",st;
+      if (kept) st=MStrPrint("The old one is kept in %s",kept);
+      else st=StrNew("The old one couldn't be kept");
+      LogPut(LP_SETTINGS,LL_ERROR,"The registry was damaged and a new one is begun. %s",st);
+      "The registry was damaged and a new one is begun. %s\n",st;
+      Free(st);
+      if (kept) st=MStrPrint("The old file is kept in\n%s\n",kept);
+      else st=StrNew("The old file couldn't be kept.\n");
+      registry_damaged_st=MStrPrint("Your settings were damaged. CalicOS starts with\nthe usual ones.\n\n%s",st);
+      Free(st);
+      Free(kept);
     }
     return FALSE;
   } else
