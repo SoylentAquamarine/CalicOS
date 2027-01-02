@@ -51,6 +51,7 @@
 #define SD_MS_DISK	5000	//One disk written out
 #define SD_MS_DISKS	12000	//All disks together
 #define SD_MS_HOLD	1000	//One disk locked for the end
+#define SD_MS_STICK	10000	//A stick that doesn't confirm a flush gets so long by itself, see SdStick
 #define SD_MS_ALL	40000	//Steps 3 and 4 together. Each wait ends then at the latest
 
 #define SDG_OPEN	0
@@ -80,6 +81,8 @@ I64 sd_bl_num[SD_T_MAX],sd_bl_n=0;
 U8 sd_block[SD_BLOCK_MAX][40];	//The names of the first ones, for the box
 I64 sd_block_n=0,sd_block_more=0;
 I64 sd_gate=SDG_OPEN;
+Bool sd_stick=FALSE;		//SdStick waits
+Bool sd_press=FALSE;		//The power button was pressed again meanwhile: the task "Power" can see it first
 I64 sd_end_by=0;		//Steps 3 and 4 end by then, in jiffies
 Bool sd_unsafe=FALSE;		//A program was still in a file or on a disk: the disks don't count as written out
 I64 sd_cut0=0;			//The kernel's fs_cut when the steps began
@@ -246,6 +249,25 @@ U0 SdDim(CDC *dc)
   }
 }
 
+I64 SdUnsure()
+{//The drive of a stick that was written to and never confirmed that it has put that down (Kernel/BlkDev/DskUsb.HC,
+//UsbFlush). 0: none
+  I64 i;
+  for (i=0;i<BLKDEVS_NUM;i++)
+    if (blkdev.blkdevs[i].bd_signature==BD_SIGNATURE_VAL && blkdev.blkdevs[i].flags&BDF_FLUSH_UNSURE)
+      return blkdev.blkdevs[i].first_drv_let;
+  return 0;
+}
+
+U0 SdUnsureDraw(CDC *dc,I64 y)
+{
+  I64 l=SdUnsure;
+  U8 st[96];
+  if (!l) return;
+  StrPrint(st,"Wait half a minute first: drive %C doesn't confirm that all is stored.",l);
+  GrSmooth(dc,(GR_WIDTH-GrSmoothLen(st,FALSE))/2,y,st,BROWN,FALSE);
+}
+
 U0 SdDraw(CDC *dc)
 {//In the window manager's task, in front of all windows
   I64 i,k,w,x=(GR_WIDTH-SD_W)/2,y=(GR_HEIGHT-SD_H)/2;
@@ -261,11 +283,13 @@ U0 SdDraw(CDC *dc)
       MemCpy(st,sd_skip,i);
       st[i]=0;
       GrSmooth(dc,(GR_WIDTH-GrSmoothLen(st,FALSE))/2,GR_HEIGHT/2+28,st,BROWN,FALSE);
+      SdUnsureDraw(dc,GR_HEIGHT/2+56);
       return;
     }
     GrSmooth(dc,(GR_WIDTH-GrSmoothLen("It's now safe to turn off"))/2,GR_HEIGHT/2-24,
 	  "It's now safe to turn off",BROWN);
     GrSmooth(dc,(GR_WIDTH-GrSmoothLen("your computer."))/2,GR_HEIGHT/2+4,"your computer.",BROWN);
+    SdUnsureDraw(dc,GR_HEIGHT/2+40);
     return;
   }
   if (sd_old_draw && TaskValidate(sd_old_task)) {
@@ -318,6 +342,7 @@ U0 SdDraw(CDC *dc)
   } else {
     GrSmooth(dc,x+20,y+52,"Please wait.",TH_BUTTON_TEXT);
     GrSmooth(dc,x+20,y+84,sd_step,TH_BUTTON_TEXT,FALSE);
+    if (sd_stick && !*sd_skip) GrSmooth(dc,x+20,y+104,"It doesn't say when it is done. Enter goes on now.",TH_BUTTON_TEXT,FALSE);
     if (*sd_skip) {
       if (sd_failed) GrSmooth(dc,x+20,y+116,"This couldn't be finished:",TH_BUTTON_TEXT,FALSE);
       else GrSmooth(dc,x+20,y+116,"Skipped, it took too long:",TH_BUTTON_TEXT,FALSE);
@@ -1172,7 +1197,10 @@ U0 SdDisks(Bool sync_only)
 	else SdSkip(st,d->state==3);
       } else {
 	n++;
-	if (!sync_only && StrLen(sd_done)<sizeof(sd_done)-8) CatPrint(sd_done," %C",bd->first_drv_let);
+	if (!sync_only && StrLen(sd_done)<sizeof(sd_done)-32) {
+	  CatPrint(sd_done," %C",bd->first_drv_let);
+	  if (bd->flags&BDF_FLUSH_UNSURE) CatPrint(sd_done," (it doesn't confirm)");	//Kernel/BlkDev/DskUsb.HC, UsbFlush
+	}
       }
     }
   }
@@ -1199,9 +1227,40 @@ U0 SdLate()
   }
 }
 
+U0 SdStick()
+{//After the last flush, while a stick that doesn't confirm one still has power: time to put down what it holds.
+//Enter, the space bar or the power button goes on at once. Nothing can be logged any more
+  I64 l=SdUnsure,t0=cnts.jiffies,left=SD_MS_STICK,a1,a2;
+  Bool held=SdHeld;	//The Enter that began all this is still down, and repeats
+  if (!l) return;
+  while (ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN));	//Keys and a press from before
+  PowerButton;
+  sd_press=FALSE;
+  sd_stick=TRUE;
+  if (!sd_ui) AdamLog("Waiting for the stick in drive %C, it doesn't say when it is done.\n",l);
+  while (left>0) {
+    StrPrint(sd_step,"Waiting for the stick in drive %C: %d",l,(left+999)/1000);
+    Sleep(50);
+    while (ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN))
+      if ((a1=='\n' || a1==13 || a1==CH_SPACE) && !held) left=0;
+    if (held && !SdHeld) {
+      Sleep(100);	//Its last repeats come a moment later
+      while (ScanMsg(&a1,&a2,1<<MSG_KEY_DOWN));
+      held=FALSE;
+    }
+    if (PowerButton || sd_press) left=0;
+    if (left>0) left=SD_MS_STICK-(cnts.jiffies-t0);
+  }
+  sd_stick=FALSE;
+  if (sd_how==SD_RESTART) StrCpy(sd_step,"restarting");
+  else StrCpy(sd_step,"switching off");
+}
+
 U0 SdEnd()
 {//The last step. Never comes back
   U0 (*now)();
+  try SdStick;
+  catch Fs->catch_except=TRUE;
   now=SdKernel("RebootNow");
   if (sd_how==SD_RESTART) {
     if (now) (*now)();
@@ -1560,7 +1619,10 @@ U0 SdWatchTask(I64)
 	}
       }
       if (btn) {
-	if (PowerButton && !Bt(&sd_busy,0)) SdButton;
+	if (PowerButton) {
+	  if (Bt(&sd_busy,0)) sd_press=TRUE;
+	  else SdButton;
+	}
       }
       moved=ms.pos.x!=sd_idle_x || ms.pos.y!=sd_idle_y || ms.lb || ms.rb ||
 	    kbd.timestamp!=sd_idle_key;

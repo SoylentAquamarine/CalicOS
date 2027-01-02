@@ -9,11 +9,15 @@ memory (a flush) takes FLUSH_MS (20), as on a real one. So each flush is a wait 
   forward  the same, too high
   step     the same, as if the flush had just begun
   nvme     forward, with an NVMe disk
+  ide, usb forward, with an IDE disk and with a USB stick
   halves   the clock's counter is a place in memory that another processor counts up, over the moment when the lower half
            starts again, 2000 times. HPET() must never be wrong. Reading all 64 bits at once is counted too:
            that must go wrong, or the test proves nothing
   pit      a computer without HPET: the other clock must not go back either. Interrupts are off for some ms each time
   wild     without HPET, and the clock as it is: ROUNDS (400) flushes of about 2.3 ms
+  ended    no odd clock: a task is ended in the middle of a flush of 9 s. Its command is still on its way then. The next
+           one must wait for it, and the disk must stay good
+  endednvme  the same with an NVMe disk
 The odd values are counted. Logs and pictures: build/clock/CASE. An image from before the repair fails here, with
 "doesn't answer" in its log: that is the proof. gcc is needed, for the slow flush.
 """
@@ -69,7 +73,13 @@ Bool CkWaits()
 {//Is a command on its way?
   U8 **port;
   Bool *open;
-  if (NVME) {
+  CTask **has;
+  if (KIND==2) return ToBool(InU8(0x3F6)&0x80);	//IDE: the disk is busy. This port has no side effects
+  if (KIND==3) {	//USB: our task has the stick
+    has=CkSym("usb_lock_task");
+    return *has==ck_task && ck_task;
+  }
+  if (KIND==1) {
     open=CkSym("nvk_open");
     return *open;
   }
@@ -128,6 +138,33 @@ U0 CkLie(I64 mode)
   ck_end=TRUE;
   Sleep(200);
   SmSerial("DISK|long waits|%d\nDISK|odd values given|%d\n",ck_waits,ck_given);
+}
+U0 CkWriter(I64)
+{
+  U8 *b=CAlloc(5000);
+  MemSet(b,'w',5000);
+  FileWrite("C:/Home/CkEnded.DAT",b,5000);
+  SmSerial("DISK|the ended task finished|1\n");
+}
+U0 CkEnded()
+{
+  CTask *t;
+  F64 began;
+  I64 mid=0,wr=0;
+  CkFlushes(3);
+  SmSerial("LONG FLUSH PLEASE\n");
+  Sleep(1000);
+  t=Spawn(&CkWriter,NULL,"CkWriter");
+  began=tS;
+  while (!CkWaits && tS<began+5) Yield;
+  Sleep(300);
+  if (TaskValidate(t) && CkWaits) wr=t->fs_wr;
+  Kill(t,FALSE);
+  while (TaskValidate(t) && tS<began+20) Yield;
+  if (!TaskValidate(t) && CkWaits) mid=1;
+  SmSerial("DISK|was writing|%d\nDISK|ended in the middle|%d\nDISK|ended after ms|%d\n",wr,mid,ToI64((tS-began)*1000));
+  CkFlushes(5);
+  SmSerial("DISK|all after ms|%d\n",ToI64((tS-began)*1000));
 }
 I64 ck_edge=0;	//So long the last edge took, in the processor's steps
 U0 CkCount(I64)
@@ -222,13 +259,19 @@ SLOW = r'''
 #include <unistd.h>
 #include <stdlib.h>
 #include <sys/syscall.h>
-int fdatasync(int fd) { char *t=getenv("FLUSH_US"); usleep(t ? atoi(t) : 20000); return 0; }
+int fdatasync(int fd)
+{
+  char *t=getenv("FLUSH_US"),*once=getenv("FLUSH_LONG");
+  if (once && !unlink(once)) usleep(9000000);
+  usleep(t ? atoi(t) : 20000);
+  return 0;
+}
 int fsync(int fd) { return fdatasync(fd); }
 '''
 
 CASES = {"none": ("CkLie(0)", "ahci"), "back": ("CkLie(1)", "ahci"), "forward": ("CkLie(2)", "ahci"), "step": ("CkLie(3)", "ahci"),
-         "nvme": ("CkLie(2)", "nvme"), "halves": ("CkHalves", "ahci"), "pit": ("CkPit", "ahci"),
-         "wild": (f"CkFlushes({ROUNDS})", "ahci")}
+         "nvme": ("CkLie(2)", "nvme"), "ide": ("CkLie(2)", "ide"), "usb": ("CkLie(2)", "usb"), "halves": ("CkHalves", "ahci"), "pit": ("CkPit", "ahci"),
+         "wild": (f"CkFlushes({ROUNDS})", "ahci"), "ended": ("CkEnded", "ahci"), "endednvme": ("CkEnded", "nvme")}
 
 
 def one(image, case, say):
@@ -239,12 +282,12 @@ def one(image, case, say):
     raw, port = folder / "disk.raw", folder / "serial.txt"
     (folder / "slow.c").write_text(SLOW)
     subprocess.run(["gcc", "-shared", "-fPIC", "-o", folder / "slow.so", folder / "slow.c"], check=True)
-    guest = GUEST.replace("NVME", str(int(kind == "nvme"))) + f"U0 DeVBox()\n{{\n  {call};\n}}\n"
+    guest = GUEST.replace("KIND", str(["ahci", "nvme", "ide", "usb"].index(kind))) + f"U0 DeVBox()\n{{\n  {call};\n}}\n"
     de.prepare(image, kind, raw, guest)
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
     # The extra part runs before the disk is judged: see GUEST in disk_error_vm
     graph = {"driver": "raw", "node-name": "bad", "file": {"driver": "file", "filename": str(raw)}}
-    machine = "q35,hpet=off" if case in ("pit", "wild") else "q35,hpet=on"
+    machine = de.MACHINE[kind] + (",hpet=off" if case in ("pit", "wild") else ",hpet=on")
     log = (folder / "qemu.txt").open("wb")
     p = subprocess.Popen(
         ["qemu-system-x86_64", "-name", f"clock-{case}", "-machine", machine, "-accel", "kvm", "-smp", "2", "-m", "2048",
@@ -253,9 +296,9 @@ def one(image, case, say):
          "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd",
          "-blockdev", json.dumps(graph), *de.DEVICE[kind]],
         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True,
-        env=dict(os.environ, LD_PRELOAD=str(folder / "slow.so"), FLUSH_US="2300" if case == "wild" else
+        env=dict(os.environ, LD_PRELOAD=str(folder / "slow.so"), FLUSH_LONG=str(folder / "long"), FLUSH_US="2300" if case == "wild" else
                  str(int(os.environ.get("FLUSH_MS", "20")) * 1000)))
-    began, text = time.time(), ""
+    began, text, asked = time.time(), "", False
 
     def ask(command, **more):
         p.stdin.write(json.dumps({"execute": command, **({"arguments": more} if more else {})}) + "\n")
@@ -272,6 +315,9 @@ def one(image, case, say):
             time.sleep(0.1)
             ask("query-status")
             text = port.read_text("latin-1") if port.exists() else ""
+            if "LONG FLUSH PLEASE" in text and not asked:
+                asked = True
+                (folder / "long").touch()
         took = time.time() - began
         ask("human-monitor-command", **{"command-line": f"screendump {folder}/end.ppm"})
         ask("quit")
@@ -291,7 +337,10 @@ def one(image, case, say):
         say("doesn't answer" not in text and "No answer" not in text, f"{case}: no disk was called silent")
     if call.startswith("CkLie"):
         say(got.get("long waits", 0) > 0, f"{case}: proof: {got.get('long waits')} waits took over 5 ms" + (
-            f", and the clock was odd in them ({got.get('odd values given')} values given)" if case != "none" else ""))
+            f", and the clock was odd in them. The waiting task asked it {got.get('odd values given')} times (0: its waits don't need this clock)" if case != "none" else ""))
+    if case.startswith("ended"):
+        say(got.get("was writing", 0) > 0 and got.get("ended in the middle") == 1 and "the ended task finished" not in got,
+            f"{case}: proof: the task was ended after {got.get('ended after ms')} ms, with its flush still on its way")
     if case == "halves":
         say(got.get("times wrong at once", 0) > 0, f"{case}: proof: all 64 bits at once were wrong {got.get('times wrong at once')} times")
         say(got.get("halves") == 1 and got.get("times wrong") == 0 and got.get("reads", 0) > 1000 and got.get("edges that stood", 1000) < 200,

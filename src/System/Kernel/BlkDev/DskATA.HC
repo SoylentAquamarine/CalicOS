@@ -1,3 +1,37 @@
+F64 DskNow()
+{//Seconds by the timer's ticks, for the end of a wait. Not tS: one odd value of that clock closed a good disk.
+//See docs/drivers/DISK-WAITS.md
+  return ToF64(cnts.jiffies)/JIFFY_FREQ;
+}
+
+class CATAWait
+{
+  F64 end,began;	//end: by DskNow, 0 is never
+  I64 steps;		//In tenths of a microsecond
+};
+
+U0 ATAWaitInit(CATAWait *w,F64 end)
+{
+  w->end=end;
+  w->began=DskNow;
+  w->steps=0;
+}
+
+Bool ATAWaitMore(CATAWait *w)
+{//One step of waiting. FALSE: the time is over, look at the disk once more then. The steps count too: there are no
+//ticks with interrupts off
+  F64 t;
+  if (!(sys_run_level&RLF_WINMGR && GetRFlags&(1<<RFLAGf_INT))) {
+    Busy(10);
+    w->steps+=100;
+  } else
+    w->steps++;
+  Yield;
+  if (w->end<=0) return TRUE;
+  t=w->began+w->steps/10000000.0;
+  return DskNow<=w->end && t<=w->end;
+}
+
 U0 ATABlkSel(CBlkDev *bd,I64 blk,I64 cnt)
 {
   if (bd->type!=BDT_ATAPI && bd->base1)
@@ -24,24 +58,32 @@ U0 ATABlkSel(CBlkDev *bd,I64 blk,I64 cnt)
 Bool ATAWaitNotBUSY(CBlkDev *bd,F64 timeout)
 {
   I64 i;
-  do {
+  CATAWait w;
+  Bool more=TRUE,last=FALSE;
+  ATAWaitInit(&w,timeout);
+  while (!last) {
     for (i=0;i<3;i++)
       if (!(InU8(bd->base0+ATAR0_STAT)&ATAS_BSY))
 	return TRUE;
-    Yield;
-  } while (!(0<timeout<tS));
+    last=!more;	//That was the look after the end
+    if (more) more=ATAWaitMore(&w);
+  }
   return FALSE;
 }
 
 Bool ATAWaitDRQ(CBlkDev *bd,F64 timeout)
 {
   I64 i;
-  do {
+  CATAWait w;
+  Bool more=TRUE,last=FALSE;
+  ATAWaitInit(&w,timeout);
+  while (!last) {
     for (i=0;i<3;i++)
       if (InU8(bd->base0+ATAR0_STAT)&ATAS_DRQ)
 	return TRUE;
-    Yield;
-  } while (!(0<timeout<tS));
+    last=!more;	//That was the look after the end
+    if (more) more=ATAWaitMore(&w);
+  }
   return FALSE;
 }
 
@@ -92,7 +134,7 @@ Bool ATAGetRes(CBlkDev *bd,F64 timeout,U8 *buf,I64 cnt,
       while (overflow>0) {
 	InU16(bd->base0+ATAR0_DATA);
 	overflow-=2;
-	if (0<timeout<tS)
+	if (0<timeout<DskNow)
 	  return FALSE;
       }
       if (one_read)
@@ -142,7 +184,7 @@ Bool ATAPISeek(CBlkDev *bd,I64 native_blk)
 }
 
 Bool ATAPIStartStop(CBlkDev *bd,F64 timeout,Bool start)
-{
+{//timeout, here and in all the others: by DskNow, 0 is never
   I64 i;
   if (start)
     i=0x100;
@@ -195,6 +237,7 @@ I64 ATAReadNativeMax(CBlkDev *bd,F64 timeout)
 {//Returns zero on err
   I64 res=0;
   Bool okay=TRUE;
+  CATAWait w;
   if (bd->type==BDT_ATAPI) {
     if (bd->flags & BDF_EXT_SIZE)
       OutU8(bd->base0+ATAR0_SEL,0xEF|bd->unit<<4);
@@ -204,13 +247,13 @@ I64 ATAReadNativeMax(CBlkDev *bd,F64 timeout)
     if (!ATAWaitNotBUSY(bd,0))
       okay=FALSE;
   } else {
+    ATAWaitInit(&w,timeout);
     while (InU8(bd->base0+ATAR0_STAT) & ATAS_BSY) {
       if (bd->flags&BDF_LAST_WAS_WRITE)
 	OutU16(bd->base0+ATAR0_DATA,0);
       else
 	InU16(bd->base0+ATAR0_DATA);
-      Yield;
-      if (0<timeout<tS)
+      if (!ATAWaitMore(&w))
 	return FALSE;
     }
     if (ATAGetDevId(bd,timeout,TRUE)==BDT_NULL)
@@ -259,7 +302,7 @@ I64 ATAPIReadCapacity(CBlkDev *bd,I64 *_blk_size=NULL)
 //Error might just be for music.
   Bool unlock=BlkDevLock(bd);
   U32 buf[2];
-  F64 deadline=tS+3.0; //An empty tray may never assert DRQ.
+  F64 deadline=DskNow+3.0; //An empty tray may never assert DRQ.
   if (ATAWaitNotBUSY(bd,deadline)) {
     if (bd->flags & BDF_EXT_SIZE)
       OutU8(bd->base0+ATAR0_SEL,0xEF|bd->unit<<4);
@@ -314,7 +357,7 @@ Bool ATAInit(CBlkDev *bd)
   else
     bd->flags|=BDF_EXT_SIZE;
 
-  if (ATAReadNativeMax(bd,tS+0.1)) {
+  if (ATAReadNativeMax(bd,DskNow+0.1)) {
     ATABlkSel(bd,bd->max_blk,0);
     if (bd->flags&BDF_EXT_SIZE)
       ATACmd(bd,ATA_SET_MAX_EXT);
@@ -347,7 +390,7 @@ Bool ATAPIWaitReady(CBlkDev *bd,F64 timeout)
     return TRUE;
     ATAInit(bd);
     Yield;
-  } while (!(0<timeout<tS));
+  } while (!(0<timeout<DskNow));
   return FALSE;
 }
 
@@ -362,7 +405,7 @@ U0 ATAReadBlks(CBlkDev *bd,U8 *buf, I64 blk, I64 cnt)
     ATACmd(bd,ATA_READ_MULTI_EXT);
   else
     ATACmd(bd,ATA_READ_MULTI);
-  if (!ATAGetRes(bd,tS+1.0,buf,cnt*bd->blk_size,BLK_SIZE,FALSE)) {
+  if (!ATAGetRes(bd,DskNow+1.0,buf,cnt*bd->blk_size,BLK_SIZE,FALSE)) {
     if (retries--) {
       ATAWaitNotBUSY(bd,0);
       goto retry;
@@ -383,7 +426,7 @@ I64 ATAProbe(I64 base0,I64 base1,I64 unit)
   bd.base1=base1;
   bd.unit=unit;
   bd.blk_size=DVD_BLK_SIZE;
-  return ATAGetDevId(&bd,tS+0.1,FALSE);
+  return ATAGetDevId(&bd,DskNow+0.1,FALSE);
 }
 
 Bool ATAPIReadBlks2(CBlkDev *bd,F64 timeout,U8 *buf,
@@ -431,7 +474,7 @@ U0 ATAPIReadBlks(CBlkDev *bd,U8 *buf, I64 blk, I64 cnt)
 
     retry=4;
     while (--retry)
-      if (ATAPIReadBlks2(bd,tS+7.0+0.004*n,dvd_buf,blk2/spc,n,TRUE))
+      if (ATAPIReadBlks2(bd,DskNow+7.0+0.004*n,dvd_buf,blk2/spc,n,TRUE))
 //n is 0x800 if max_reads.  Up to 8 additional seconds
 	break;
     if (!retry)
@@ -465,7 +508,8 @@ Bool ATARBlks(CDrv *dv,U8 *buf, I64 blk, I64 cnt)
 Bool ATAWriteTry(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt)
 {//One write command. FALSE: the disk didn't take the data, said it failed, or doesn't answer.
   I64 i;
-  F64 timeout;
+  CATAWait w;
+  Bool more;
   ATABlkSel(bd,blk,cnt);
   if (bd->flags&BDF_EXT_SIZE)
     ATACmd(bd,ATA_WRITE_MULTI_EXT);
@@ -473,19 +517,20 @@ Bool ATAWriteTry(CBlkDev *bd,U8 *buf,I64 blk,I64 cnt)
     ATACmd(bd,ATA_WRITE_MULTI);
   bd->flags|=BDF_LAST_WAS_WRITE;
   while (cnt-->0) {
-    timeout=tS+1.0;
+    ATAWaitInit(&w,DskNow+1.0);
+    more=TRUE;
     while (TRUE) {
       i=InU8(bd->base0+ATAR0_STAT);
       if (!(i&ATAS_BSY) && i&ATAS_DRDY && i&ATAS_DRQ) break;
-      if (tS>timeout) return FALSE;
-      Yield;
+      if (!more) return FALSE;
+      more=ATAWaitMore(&w);
     }
     RepOutU32(buf,BLK_SIZE>>2,bd->base0+ATAR0_DATA);
     buf+=BLK_SIZE;
   }
 //Only now does the disk say whether it worked. A disk that was asleep takes long.
   PortNop;
-  if (!ATAWaitNotBUSY(bd,tS+30)) return FALSE;
+  if (!ATAWaitNotBUSY(bd,DskNow+30)) return FALSE;
   return !(InU8(bd->base0+ATAR0_STAT)&(ATAS_ERR|ATAS_DF));
 }
 
@@ -495,7 +540,7 @@ U0 ATAWriteBlks(CBlkDev *bd,U8 *buf, I64 blk, I64 cnt)
   I64 tries=4;
   Bool unlock=BlkDevLock(bd);
   while (!ATAWriteTry(bd,buf,blk,cnt))
-    if (!--tries || !ATAWaitNotBUSY(bd,tS+30))
+    if (!--tries || !ATAWaitNotBUSY(bd,DskNow+30))
       throw('BlkDev');
   if (unlock) BlkDevUnlock(bd);
 }
@@ -521,7 +566,7 @@ U0 ATAFlush(CBlkDev *bd)
   }
   ATABlkSel(bd,0,0);
   ATACmd(bd,cmd);
-  if (ATAWaitNotBUSY(bd,tS+30)) {
+  if (ATAWaitNotBUSY(bd,DskNow+30)) {
     st=InU8(bd->base0+ATAR0_STAT);
     if (!(st&(ATAS_DF|ATAS_ERR))) ok=TRUE;
     else if (!(st&ATAS_DF) && !known && InU8(bd->base0+ATAR0_FEAT)&ATAE_ABRT) ok=TRUE;
@@ -533,7 +578,7 @@ U0 ATAFlush(CBlkDev *bd)
 Bool ATAPISync(CBlkDev *bd)
 {//A disc writer puts down what it still keeps in its own memory. FALSE: it said no, or gave no answer in 2 minutes
   Bool okay=TRUE;
-  F64 end=tS+120;
+  F64 end=DskNow+120;
   if (!ATAWaitNotBUSY(bd,end))
     okay=FALSE;
   else {
@@ -544,7 +589,7 @@ Bool ATAPISync(CBlkDev *bd)
     OutU8(bd->base0+ATAR0_LCYL,0);
     OutU8(bd->base0+ATAR0_HCYL,0);
     ATACmd(bd,ATA_PACKET);
-    if (!ATAPIWritePktWord(bd,tS+10,0x3500,0,0,0,0,0)) okay=FALSE;
+    if (!ATAPIWritePktWord(bd,DskNow+10,0x3500,0,0,0,0,0)) okay=FALSE;
     else {
       PortNop;
       if (!ATAWaitNotBUSY(bd,end) || InU8(bd->base0+ATAR0_STAT)&(ATAS_ERR|ATAS_DF)) okay=FALSE;

@@ -2650,6 +2650,7 @@ public class CDirEntry
 #define BDF_LATER		0x400	//Its driver takes wr=2: write without a flush
 #define BDF_UNFLUSHED		0x800	//It was written to without a flush, see DrvFlush
 #define BDF_FLUSH_FAILED	0x1000	//It couldn't put down what it was given. Nothing more is written to it
+#define BDF_FLUSH_UNSURE	0x2000	//A USB stick that never confirmed a flush. It is written all the same, see UsbFlush
 
 #define BDf_REMOVABLE		0
 #define BDf_INITIALIZED		1

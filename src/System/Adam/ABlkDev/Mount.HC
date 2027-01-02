@@ -170,7 +170,12 @@ public U0 Unmount(U8 drv_let=0)
 
 public Bool Eject(U8 drv_let)
 {//Flush and release all letters on removable media.
-  if (DiskOffline(drv_let,TRUE)) return TRUE;
+  CDrv *dv=Let2Drv(drv_let,FALSE);
+  if (DiskOffline(drv_let,TRUE)) {
+    if (dv && dv->bd->flags&BDF_FLUSH_UNSURE)
+      "It doesn't confirm that all is stored. Wait half a minute before you take it out.\n";
+    return TRUE;
+  }
   "Eject failed. Do not remove media.\n";
   return FALSE;
 }

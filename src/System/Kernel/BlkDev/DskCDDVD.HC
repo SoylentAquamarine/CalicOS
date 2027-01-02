@@ -102,7 +102,7 @@ U0 DVDImageRead(U8 dvd_drv_let,U8 *out_name)
 
     retry=4;
     while (--retry)
-      if (ATAPIReadBlks2(bd,tS+7.0+0.004*n/spc,buf,blk/spc,n/spc,TRUE))
+      if (ATAPIReadBlks2(bd,DskNow+7.0+0.004*n/spc,buf,blk/spc,n/spc,TRUE))
 //n is 0x800 if max_reads.  Up to 8 additional seconds
 	break;
 

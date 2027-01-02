@@ -69,7 +69,7 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
 {//One ATA command in slot 0, data in a->buf.
   U8 *p=a->port,*t=a->mem+0x800,*f=t;
   U32 *h=a->mem,*prd=t+0x80;
-  I64 is;
+  I64 is,key;
   Bool old,more=TRUE,last=FALSE;
   CDskWait w;
   if (!AhciWait(p,0x20,0x88,0,1.0)) {//BSY, DRQ
@@ -123,7 +123,9 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
   while (!last) {
     is=*(p+0x10)(U32 *);
     if (is&AHCI_IS_ERR || ((!a->optical && !old || !(*(p+0x38)(U32 *)&1)) && *(p+0x20)(U32 *)&1)) {
-      LogPut(LP_SATA,LL_ERROR,"Disk %d error, TFD %X, IS %X, command %X at %X",a->num,*(p+0x20)(U32 *),is,cmd,lba);
+      key=*(p+0x20)(U32 *)>>12&15;	//What a CD drive says. 2, not ready, and 6, something changed, are no errors:
+      if (!a->optical || key!=2 && key!=6)	//an empty drive answers so at every start
+	LogPut(LP_SATA,LL_ERROR,"Disk %d error, TFD %X, IS %X, command %X at %X",a->num,*(p+0x20)(U32 *),is,cmd,lba);
       return AHCI_ERR;
     }
     if (!(*(p+0x38)(U32 *)&1)) {
