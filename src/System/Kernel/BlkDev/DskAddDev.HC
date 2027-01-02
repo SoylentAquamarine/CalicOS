@@ -322,6 +322,12 @@ U0 BlkDevsInitAll()
     if (!BootDrvThere && !BootOnNVMe)
       NVKMountAll;
   }
-  if (!BootDrvThere)
+  if (!BootDrvThere && !boot_lost)
     MountIDEAuto;	//An old controller, or a virtual machine's IDE. Its first disk becomes C
+  if (!BootDrvThere && boot_lost) {//Last, so that it can be read
+    BootReveal; //The start-up picture would cover it
+    "\n\nCalicOS can't read the partition it was started from, so it stops here.\n"
+	  "Nothing was written to another one. Look at the disk and its cable, then start again.\n";
+    SysHlt;
+  }
 }

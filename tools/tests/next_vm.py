@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Another system, once: python3 -B tools/tests/next_vm.py IMAGE [other.efi setup.efi]
+"""Another system, once: python3 -B tools/tests/next_vm.py IMAGE [other.efi setup.efi slow.efi]
 
 BootOnce, the note it leaves, and the loader that follows it (Boot/UEFI/LdrNext.HC), on a disk laid out like the HP's. The
 other system is tools/tests/uefi/other.c; the same program first writes the firmware's boot list. About 10 minutes.
@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.tests import arch_beside_vm as ab, slot_vm as sv  # noqa: E402
+from tools.tests import arch_beside_vm as ab, beside_vm as bv, slot_vm as sv  # noqa: E402
 
 W = ROOT / "build/next"
 ab.WORK, ab.DISK, ab.VARS = W, W / "disk.raw", W / "vars.fd"
@@ -22,11 +22,11 @@ SECOND = W / "second.raw"
 say = ab.say
 NOTE, LIST = "C:/etc/NEXTBOOT.TXT", "C:/etc/BOOTLIST.TXT"
 LINES = ["- 00A0 Other system", "- 00A1 Comes back", "- 00A2 No file", "- 00A3 Twin", "- 00A4 Twin", "- 00A6 Whole disk",
-         "- 00A7 $BK,1$ %s ??", "- 00A8 No such disk"]
+         "- 00A7 $BK,1$ %s ??", "- 00A8 No such disk", "- 00A9 Arguments", "- 00AA Damaged"]
 
 
 def programs():
-    for name, more in (("other", []), ("setup", ["-DSETUP"])):
+    for name, more in (("other", []), ("setup", ["-DSETUP"]), ("slow", ["-DSLOW"])):
         subprocess.run(["clang", "-target", "x86_64-unknown-windows", "-ffreestanding", "-fno-stack-protector", "-fshort-wchar",
                         "-mno-red-zone", "-mno-stack-arg-probe", "-fno-builtin", "-O2", "-nostdlib", "-fuse-ld=lld-link",
                         "-Wl,-subsystem:efi_application", "-Wl,-entry:efi_main", *more, "-o", W / f"{name}.efi",
@@ -79,6 +79,7 @@ def main():
     if given:
         shutil.copyfile(given[0], W / "other.efi")
         shutil.copyfile(given[1], W / "setup.efi")
+        shutil.copyfile(given[2], W / "slow.efi")
     else:
         programs()
     second_disk()
@@ -91,6 +92,10 @@ def main():
         if not say(vm.ended(90) and "SETUP done" in vm.heard(), "the firmware's boot list is made", vm.heard()):
             return 1
 
+    # OVMF doesn't save a damaged entry, so it goes straight into its memory: the first piece says it is 580 bytes long
+    path = b"\4\1\x44\2" + bytes(38) + b"\x7f\xff\4\0"
+    bv.VARS = ab.VARS
+    bv.set_var("Boot00AA", b"\1\0\0\0" + len(path).to_bytes(2, "little") + bv.wide("Damaged") + path)
     with Vm("a") as vm:
         if not say(vm.calicos(), "CalicOS starts"):
             return 1
@@ -110,6 +115,7 @@ def main():
         for i, (what, code, why) in enumerate((
                 ("the file comes back", 'BootOnce("Comes back");', "it came back"),
                 ("no such file", 'BootOnce("00A2");', "not loaded"),
+                ("a damaged entry", 'BootOnce("Damaged");', "its entry is damaged"),
                 ("no such disk", 'BootOnce("No such disk");', "volumes that fit"),
                 ("another name than the number's", note("00A0 Comes back"), "another name"),
                 ("only a number", note("00A0"), "not understood"),
@@ -123,6 +129,8 @@ def main():
             say(up and why in log, f"{what}: CalicOS starts", text + log[:1000].partition("NEXTBOOT")[2][:300])
             say(vm.heard().count("OTHER ran") - before == (i == 0), f"{what}: the other system ran {int(i == 0)} times", vm.heard())
             say("gone" in vm.do(f'if (!FileFind("{NOTE}")) "gone\\n";'), f"{what}: the note is gone")
+        vm.restart('BootOnce("Arguments");')
+        say(vm.calicos() and "WITH " + ("root=/dev/x and more, " * 14)[:300] + "!" in vm.heard(), "the entry's own arguments reach the file", vm.heard())
         vm.do('BootOnce("Other system");')
         say(vm.wait(120, lambda: re.search(r"OTHER ran:\\EFI\\OTHER\\OTHER.EFI", vm.heard())), "BootOnce by name: the other system runs", vm.heard())
         vm.tell("system_reset")
@@ -148,6 +156,17 @@ def main():
     with Vm("locked") as vm:
         say(vm.calicos() and "OTHER ran" not in vm.heard(), "a note that can't be deleted isn't followed", vm.heard())
         say("not followed" in vm.log(), "and the log says so", vm.log())
+    # A firmware so slow that there isn't time for all its entries
+    c = f"{ab.DISK}@@{2048 * 512}"
+    was = sv.run("mtype", "-i", c, "::/etc/BOOTLIST.TXT")
+    sv.run("mcopy", "-i", c, "::/EFI/BOOT/BOOTX64.EFI", W / "real.efi")
+    sv.run("mcopy", "-i", c, W / "real.efi", "::/EFI/BOOT/REAL.EFI")
+    sv.run("mcopy", "-o", "-i", c, W / "slow.efi", "::/EFI/BOOT/BOOTX64.EFI")
+    with Vm("slow") as vm:
+        say(vm.calicos() and "SLOW" in vm.heard(), "CalicOS starts with a slow firmware", vm.heard())
+        ms = re.search(r"looked at: (\d+), ms: (\d+), not all", vm.log())
+        say(ms and int(ms[2]) < 400, f"it stops in time: {ms and ms[0]}", vm.log())
+    say(was.count(b"\n") > 15 and sv.run("mtype", "-i", c, "::/etc/BOOTLIST.TXT") == was, "and the list stays as it was")
     print(f"{len(ab.FAILED)} failed" if ab.FAILED else "all passed")
     if not ab.FAILED:
         ab.DISK.unlink()

@@ -245,8 +245,12 @@ def main():
             time.sleep(20)
             say(vm.linux("arch", 240), "and starts again")
             text = vm.ssh("arch", "tester", "findmnt -no FSTYPE /ram; touch /ram/calicos/x && echo mine; "
-                          "ls /run/log/journal/*/system.journal | wc -l; timedatectl show -p LocalRTC --value")[1]
-            say(text.split() == ["tmpfs", "mine", "1", "yes"], "after settle: /ram for the tests, journal in memory, local time in the clock", text)
+                          "timedatectl show -p LocalRTC --value")[1]
+            say(text.split() == ["tmpfs", "mine", "yes"], "after settle: /ram for the tests, local time in the clock", text)
+            # As root: others can't look into these folders. The files from before settle stay on the disk
+            text = vm.ssh("arch", "root", "test -f /run/log/journal/$(cat /etc/machine-id)/system.journal && echo memory; "
+                          "find /var/log/journal -name '*.journal' -newermt \"$(uptime -s)\" | wc -l")[1]
+            say(text.split() == ["memory", "0"], "the journal is in memory, and nothing of this start is on the disk", text)
             chip = vm.ssh("arch", "root", "echo $(( $(date -ud \"$(cat /sys/class/rtc/rtc0/date) $(cat /sys/class/rtc/rtc0/time)\" +%s) - $(date -ud \"$(date '+%F %T')\" +%s) ))")[1]
             say(chip.strip().lstrip("-").isdigit() and abs(int(chip)) < 5, "the clock chip has local time", chip)
             vm.ssh("arch", "root", "mv /boot/vmlinuz-linux /boot/away; sync")

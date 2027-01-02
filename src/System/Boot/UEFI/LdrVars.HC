@@ -20,22 +20,27 @@
 #define BOOT_ORDER_MAX  64
 #define VAR_ATTR        7 //Kept in NVRAM, for boot services and later
 
-U64i PathLen(U8 *p,U64i with_end)
+U64i PathLenIn(U8 *p,U64i max,U64i with_end)
 {//Bytes of a device path up to, or with, its end node. 0 if it is broken or
- //longer than 1024. Each node: type, subtype, U16 length.
+ //longer than MAX, and nothing behind MAX is read. Each node: type, subtype, U16 length.
   U64i n=0,len;
-  while (n<1024) {
+  while (n+4<=max) {
     len=p[n+2]|(p[n+3]<<8);
     if (p[n]==0x7F && p[n+1]==0xFF) {
       if (with_end)
         return n+4;
       return n;
     }
-    if (len<4)
+    if (len<4 || len>max-n)
       return 0;
     n+=len;
   }
   return 0;
+}
+
+U64i PathLen(U8 *p,U64i with_end)
+{//One of the firmware's own.
+  return PathLenIn(p,1028,with_end);
 }
 
 U8 *PathPartition(U8 *p)
@@ -51,6 +56,25 @@ U8 *PathPartition(U8 *p)
   return res;
 }
 
+U64i PathPlace(U8 *p)
+{//Where the disk is, for the kernel, if a copy of it is there too: 1 SATA with its port, 2 NVMe, then
+ //function and device of the last PCI node. 0 if the path says neither.
+  U64i at=0,len,end=PathLen(p,0),pci=0,res=0;
+  while (at<end) {
+    len=p[at+2]|(p[at+3]<<8);
+    if (p[at]==1 && p[at+1]==1 && len>=6)
+      pci=((p[at+4]&7)<<7)|((p[at+5]&31)<<10);
+    if (p[at]==3 && p[at+1]==18 && len>=10 && p[at+4]<32 && !p[at+5])
+      res=1|(p[at+4]<<2);
+    if (p[at]==3 && p[at+1]==23)
+      res=2;
+    at+=len;
+  }
+  if (!res)
+    return 0;
+  return res|pci;
+}
+
 U0 LdrPartNote()
 {//Remember which partition we are on, for the kernel: that one is C, whatever other
  //disks and partitions there are. Only a GPT has names for them.
@@ -62,6 +86,7 @@ U0 LdrPartNote()
   if (!part || part[40]!=2 || part[41]!=2)
     return;
   LdrCopy(l->part,part+24,16);
+  l->part_at=PathPlace(path);
   l->part_ok=1;
 }
 

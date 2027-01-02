@@ -22,6 +22,13 @@ static void out(const char *s) {
 static UINTN len(NODE *n) { return n->lo | n->hi << 8; }
 static void copy(UINT8 *d, const void *s, UINTN n) { while (n--) { *d++ = *(const UINT8 *)s; s = (const UINT8 *)s + 1; } }
 
+#ifdef SLOW
+// A firmware that takes 20 ms for each variable's name, and then CalicOS's own loader
+typedef EFI_STATUS(EFIAPI *NEXTNAME)(UINTN *, CHAR16 *, EFI_GUID *);
+static EFI_SYSTEM_TABLE *ST;
+static NEXTNAME real;
+static EFI_STATUS EFIAPI slow(UINTN *n, CHAR16 *name, EFI_GUID *g) { ST->BootServices->Stall(20000); return real(n, name, g); }
+#endif
 #ifdef SETUP
 static EFI_SYSTEM_TABLE *ST;
 static void entry(const CHAR16 *num, const CHAR16 *name, UINT32 attr, void *path, UINTN n, const CHAR16 *file) {
@@ -42,13 +49,35 @@ static void entry(const CHAR16 *num, const CHAR16 *name, UINT32 attr, void *path
   }
   b[at] = 0x7F; b[at + 1] = 0xFF; b[at + 2] = 4; b[at + 3] = 0; at += 4;
   b[4] = at - p; b[5] = (at - p) >> 8;
+  if (num[3] == '9') {  // Something behind the path: the file's arguments
+    for (k = 0; k < 300; k++) { b[at++] = "root=/dev/x and more, "[k % 22]; b[at++] = 0; }
+    b[at++] = '!'; b[at++] = 0; b[at++] = 0; b[at++] = 0;
+  }
   if (((SETVAR *)ST->RuntimeServices)[3 + 8](var, &Global, 7, at, b)) out("SETUP: not saved\n");
 }
 #endif
 
 EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
   EFI_BOOT_SERVICES *bs = st->BootServices;
-#ifdef SETUP
+#ifdef SLOW
+  EFI_LOADED_IMAGE_PROTOCOL *me;
+  EFI_HANDLE child = 0;
+  static UINT8 path[1024];
+  NODE *q;
+  UINTN at = 0;
+  static const CHAR16 file[] = u"\\EFI\\BOOT\\REAL.EFI";
+  ST = st;
+  real = ((NEXTNAME *)st->RuntimeServices)[3 + 7];
+  ((NEXTNAME *)st->RuntimeServices)[3 + 7] = slow;
+  bs->HandleProtocol(image, &Loaded, (void **)&me);
+  bs->HandleProtocol(me->DeviceHandle, &Path, (void **)&q);
+  for (; q->type != 0x7F; q = (NODE *)((UINT8 *)q + len(q))) { copy(path + at, q, len(q)); at += len(q); }
+  path[at] = 4; path[at + 1] = 4; path[at + 2] = 4 + sizeof file; copy(path + at + 4, file, sizeof file); at += 4 + sizeof file;
+  path[at] = 0x7F; path[at + 1] = 0xFF; path[at + 2] = 4;
+  out("SLOW\n");
+  ((EFI_STATUS(EFIAPI *)(UINTN, EFI_HANDLE, void *, void *, UINTN, EFI_HANDLE *))bs->LoadImage)(0, image, path, 0, 0, &child);
+  ((EFI_STATUS(EFIAPI *)(EFI_HANDLE, void *, void *))bs->StartImage)(child, 0, 0);
+#elif defined SETUP
   EFI_HANDLE *list;
   UINTN n = 0, i;
   ST = st;
@@ -71,6 +100,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
       entry(u"00A4", u"Twin", 1, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
       entry(u"00A5", u"Switched off", 0, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
       entry(u"00A7", u"$BK,1$ %s \x00E4\x263A", 1, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
+      entry(u"00A9", u"Arguments", 1, hd, len(hd), u"\\EFI\\OTHER\\BACK.EFI");
       *start += 1;
       entry(u"00A8", u"No such disk", 1, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
       *start -= 1;
@@ -93,6 +123,15 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
           if (c[0] == 'B' && c[1] == 'A' && c[2] == 'C' && c[3] == 'K') back = 1;
         }
   out("\n");
+  if (self->LoadOptionsSize && self->LoadOptions) {
+    char t[2] = {0, 0};
+    out("WITH ");
+    for (UINTN i = 0; i + 1 < self->LoadOptionsSize && ((CHAR16 *)self->LoadOptions)[i]; i++) {
+      t[0] = (char)((CHAR16 *)self->LoadOptions)[i];
+      out(t);
+    }
+    out("\n");
+  }
   if (back) return 0x8000000000000001ULL;
 #endif
   for (;;) bs->Stall(1000000);
