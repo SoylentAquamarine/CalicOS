@@ -499,7 +499,7 @@ I64 TaskEnd()
       lock fs_writes--;
     }
     lock fs_cut++;
-    LogPut(LP_FILES,LL_WARNING,"This task was ended while it wrote a file. The file may be cut");
+    LogPut(LP_FILES,LL_WARNING,"This task was ended while it changed a disk. A file may be cut");
   }
   if (task->task_end_cb) {
     task->wake_jiffy=0;
