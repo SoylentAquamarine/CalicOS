@@ -8,10 +8,11 @@
   arch_beside_calicos.py undo    HOST ...      E as it was, an empty drive; Arch and its boot entry are gone
 
 For a disk as tools/nvme-install/NvInstall.HC lays it out (NvRelayout): MBR, C 27 GB, D 1 GB, EFI 32 MB, E the rest.
-E's entry becomes an extended partition with a FAT (Arch's kernel, 1 GB) and an ext4. Written are only E's place,
-16 bytes of the partition table and one new boot entry, which is not in the boot order. So CalicOS stays what the
-computer starts: after a restart, a power cut, or a hang once Arch's watchdog runs. Arch never mounts C, D or the
-EFI partition and opens them read-only.
+All four entries are used, so E's keeps its place and becomes type 83 with one ext4: all of Arch, its kernel too.
+GRUB is one file, EFI/ARCH/grubx64.efi, on the EFI partition. Written are E's place, one byte of the partition
+table, that file, and one boot entry that is not in the boot order. So CalicOS stays what the computer starts: after
+a restart, a power cut, a kernel that can't be loaded, a crash, or a hang once Arch's watchdog runs. Arch never
+mounts C, D or the EFI partition and opens them read-only.
 """
 import argparse
 import getpass
@@ -27,11 +28,10 @@ from pathlib import Path
 
 S = 512
 C0, CN, DN, EN, ALIGN = 2048, 52733952, 1951744, 65536, 2048      # NvInstall.HC: NVR_*
-BOOT = 2097152                                                    # Arch's FAT: 1 GB
 KEEP = 131072                                                     # of E, 64 MB: its FATs and its empty root
 FOLDER = Path("/root/calicos-arch")
 # What tools/fleet.py asks of a computer, and what a computer needs to run
-PACKAGES = ("base linux linux-firmware amd-ucode intel-ucode mkinitcpio systemd-ukify openssh sudo efibootmgr "
+PACKAGES = ("base linux linux-firmware amd-ucode intel-ucode mkinitcpio grub openssh sudo efibootmgr "
             "qemu-full edk2-ovmf python python-pillow python-cryptography python-numpy mtools dosfstools exfatprogs "
             "e2fsprogs rsync zstd xorriso git").split()
 MIRROR = "Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch\n"
@@ -100,37 +100,44 @@ def find(a):
     want, got = layout(a.sectors), table(mbr)
     if mbr[510:] != b"\x55\xaa" or got[:3] != want[:3]:
         raise No(f"{disk}: C, D and EFI are not where they should be: {got}")
-    arch = got[3] == (0x0F, *want[3][1:])
+    arch = got[3] == (0x83, *want[3][1:])
     if not arch and got[3] != want[3]:
         raise No(f"{disk}: E is not where it should be: {got[3]}")
     print(f"{name}: {disk} {model}, {a.sectors} sectors, C, D and EFI in their places, {'Arch is in E' if arch else 'E is a FAT'}")
     return disk, mbr, want, arch
 
 
-def files_in(disk, n):
-    """Names on a FAT, mounted read-only from a read-only device. None: it can't be read."""
+class Look:
+    """A FAT, mounted read-only from a read-only device. With: its folder, or None if it can't be read."""
     at = Path("/run/calicos-look")
-    at.mkdir(exist_ok=True)
-    node = part(disk, n)
-    run("blockdev", "--setro", node)
-    try:
-        if subprocess.run(["mount", "-t", "vfat", "-o", "ro", node, at], capture_output=True).returncode:
-            return None
-        try:
-            return sorted(p.relative_to(at).as_posix() for p in at.rglob("*") if p.is_file())
-        finally:
-            run("umount", at)
-    finally:
-        if n == 4:
-            run("blockdev", "--setrw", node)
+
+    def __init__(self, disk, n):
+        self.node, self.n = part(disk, n), n
+
+    def __enter__(self):
+        self.at.mkdir(exist_ok=True)
+        run("blockdev", "--setro", self.node)
+        self.ok = not subprocess.run(["mount", "-t", "vfat", "-o", "ro", self.node, self.at], capture_output=True).returncode
+        return self.at if self.ok else None
+
+    def __exit__(self, *_):
+        if self.ok:
+            run("umount", self.at)
+        if self.n == 4:
+            run("blockdev", "--setrw", self.node)
+
+
+def files_in(disk, n):
+    with Look(disk, n) as at:
+        return at and sorted(p.relative_to(at).as_posix() for p in at.rglob("*") if p.is_file())
 
 
 def sums(disk, want):
-    """C, D, EFI, and what is between them. E's entry in the table is left out."""
+    """C, D, what is before them, and the EFI partition's files but for ours. E's entry in the table is left out."""
     res = {}
     with open(disk, "rb", buffering=0) as f:
         os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
-        for name, start, size in (("table", 0, C0), *((k, s, n) for k, (_, s, n) in zip(("C", "D", "EFI"), want))):
+        for name, start, size in (("table", 0, C0), *((k, s, n) for k, (_, s, n) in zip(("C", "D"), want))):
             h, left, first = hashlib.sha256(), size * S, name == "table"
             f.seek(start * S)
             while left:
@@ -142,6 +149,15 @@ def sums(disk, want):
                     b, first = b[:494] + b[510:], False
                 h.update(b)
             res[name] = h.hexdigest()
+    with Look(disk, 3) as at:
+        if not at:
+            raise No("the EFI partition can't be read")
+        h = hashlib.sha256()
+        for p in sorted(at.rglob("*")):
+            name = p.relative_to(at).as_posix()
+            if not name.upper().startswith("EFI/ARCH"):
+                h.update(f"{name}\0{hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else ''}\n".encode())
+        res["EFI"] = h.hexdigest()
     return res
 
 
@@ -200,8 +216,7 @@ def nodes(path):
 
 
 def boot_entry(disk, mbr, want):
-    """A boot entry for Arch's kernel, not in the boot order. The disk's own place is taken from CalicOS's entry,
-    and then as EDK2 counts: the first partition within the fourth."""
+    """A boot entry for Arch's GRUB, not in the boot order. In the form of CalicOS's own: with or without the disk's place."""
     ours = None
     for p in Path("/sys/firmware/efi/efivars").glob("Boot[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-*"):
         b = p.read_bytes()[4:]
@@ -212,15 +227,10 @@ def boot_entry(disk, mbr, want):
             continue
         path = list(nodes(b[text:text+n]))
         for i, x in enumerate(path):
-            if i and x[:2] == b"\x04\x01" and struct.unpack_from("<Q", x, 8)[0] == want[2][1]:
+            if i and x[:2] == b"\x04\x01" and struct.unpack_from("<Q", x, 8)[0] in [w[1] for w in want[:3]]:
                 ours = b"".join(path[:i])
-    start = want[3][1]
-    sign = mbr[440:444] + bytes(12)
-
-    def hd(n, at, size):
-        return struct.pack("<BBHIQQ", 4, 1, 42, n, at, size) + sign + b"\x01\x01"
-    name = "\\EFI\\Linux\\arch.efi\0".encode("utf-16-le")
-    path = ours + hd(4, start, want[3][2]) + hd(1, start + ALIGN, BOOT) if ours else hd(5, start + ALIGN, BOOT)
+    name = "\\EFI\\ARCH\\grubx64.efi\0".encode("utf-16-le")
+    path = (ours or b"") + struct.pack("<BBHIQQ", 4, 1, 42, 3, *want[2][1:]) + mbr[440:444] + bytes(12) + b"\x01\x01"
     path += struct.pack("<BBH", 4, 4, 4 + len(name)) + name + b"\x7f\xff\x04\x00"
     option = struct.pack("<IH", 1, len(path)) + "Arch Linux\0".encode("utf-16-le") + path
     number = next(n for n in range(0xA0, 0x200) if not variable(f"Boot{n:04X}")[0].exists())
@@ -228,7 +238,7 @@ def boot_entry(disk, mbr, want):
     p.write_bytes(struct.pack("<I", 7) + option)
     if variable(f"Boot{number:04X}")[1] != option:
         raise No("the firmware didn't keep the boot entry")
-    print(f"boot entry Boot{number:04X}, {'with the place of the disk' if ours else 'short: CalicOS has no full entry here'}")
+    print(f"boot entry Boot{number:04X}, {'with the place of the disk' if ours else 'short, like the one of CalicOS'}")
 
 
 def here_install(a):
@@ -238,49 +248,38 @@ def here_install(a):
     if hashlib.sha256((FOLDER / "SHA256").read_bytes()).hexdigest() != a.saved:
         raise No("what was saved isn't what arrived")
     order = variable("BootOrder")[1]
-    for host in ("geo.mirror.pkgbuild.com",):
-        run("curl", "-sfI", "-m", "20", "-o", "/dev/null", f"https://{host}/core/os/x86_64/core.db")
+    run("curl", "-sfI", "-m", "20", "-o", "/dev/null", "https://geo.mirror.pkgbuild.com/core/os/x86_64/core.db")
     start, size = want[3][1:]
-    boot, root = start + ALIGN, start + ALIGN + BOOT + ALIGN
-    root_n = start + size - root
-
-    def entry(kind, at, n):
-        return struct.pack("<B3sB3sII", 0, b"\xfe\xff\xff", kind, b"\xfe\xff\xff", at, n)
-
-    def ebr(one, two=bytes(16)):
-        return bytes(446) + one + two + bytes(32) + b"\x55\xaa"
-    write(disk, root - ALIGN, ebr(entry(0x83, ALIGN, root_n)))
-    write(disk, start, ebr(entry(0xEF, ALIGN, BOOT), entry(0x05, root - ALIGN - start, root_n + ALIGN)))
+    if mbr[440:444] == bytes(4):
+        raise No("the partition table has no number of its own: the firmware couldn't find Arch")
     new = bytearray(mbr)
-    new[494:510] = entry(0x0F, start, size)
+    new[498] = 0x83
     write(disk, 0, bytes(new))
     run("blockdev", "--rereadpt", disk)
     run("udevadm", "settle")
-    for n, at, count in ((5, boot, BOOT), (6, root, root_n)):
-        got = Path(f"/sys/class/block/{Path(part(disk, n)).name}")
-        if (int((got / "start").read_text()), int((got / "size").read_text())) != (at, count):
-            raise No(f"partition {n} is not where it should be")
     for n in (1, 2, 3):
         run("blockdev", "--setro", part(disk, n))
-    run("mkfs.fat", "-F", "32", "-n", "ARCHBOOT", part(disk, 5))
-    run("mkfs.ext4", "-qF", "-L", "arch", part(disk, 6))
+    got = Path(f"/sys/class/block/{Path(part(disk, 4)).name}")
+    if (int((got / "start").read_text()), int((got / "size").read_text())) != (start, size):
+        raise No("partition 4 is not where it should be")
+    run("wipefs", "-aq", part(disk, 4))
+    run("mkfs.ext4", "-qF", "-L", "arch", part(disk, 4))
     print("E's place is Arch's now. Packages ...", flush=True)
     m = Path("/mnt")
-    run("mount", part(disk, 6), m)
-    (m / "boot").mkdir()
-    run("mount", "-o", "umask=0077", part(disk, 5), m / "boot")
+    run("mount", part(disk, 4), m)
     run("systemctl", "stop", "reflector.service", ok=False)
     for _ in range(150):
         if subprocess.run(["systemctl", "is-active", "-q", "pacman-init.service"]).returncode == 0:
             break
         time.sleep(2)
     Path("/etc/pacman.d/mirrorlist").write_text(MIRROR)
-    uuid = run("blkid", "-s", "UUID", "-o", "value", part(disk, 6)).strip()
-    fat = run("blkid", "-s", "UUID", "-o", "value", part(disk, 5)).strip()
+    uuid = run("blkid", "-s", "UUID", "-o", "value", part(disk, 4)).strip()
     files = {
-        "etc/fstab": f"UUID={uuid} / ext4 rw,relatime 0 1\nUUID={fat} /boot vfat rw,umask=0077 0 2\n",
-        "etc/kernel/cmdline": f"root=UUID={uuid} rw panic=30\n",
-        "etc/mkinitcpio.d/linux.preset": "ALL_kver=/boot/vmlinuz-linux\nPRESETS=(default)\ndefault_uki=/boot/EFI/Linux/arch.efi\n",
+        "etc/fstab": f"UUID={uuid} / ext4 rw,relatime 0 1\n",
+        # No menu: whatever fails comes back to the last lines of first.cfg, and the restart is CalicOS
+        "boot/grub/grub.cfg": f"linux /boot/vmlinuz-linux root=UUID={uuid} rw panic=30\ninitrd /boot/initramfs-linux.img\nboot\n",
+        "boot/grub/first.cfg": f"search.fs_uuid {uuid} root\nset prefix=($root)/boot/grub\nconfigfile $prefix/grub.cfg\n"
+                               "echo Arch did not start. CalicOS follows.\nsleep 5\nreboot\n",
         "etc/vconsole.conf": "KEYMAP=us\n",
         "etc/hostname": a.hostname + "\n",
         "etc/locale.conf": "LANG=C.UTF-8\n",
@@ -295,7 +294,6 @@ def here_install(a):
     for name, text in files.items():
         (m / name).parent.mkdir(parents=True, exist_ok=True)
         (m / name).write_text(text)
-    (m / "boot/EFI/Linux").mkdir(parents=True)
     run("pacstrap", "-K", m, *(a.packages.split(",") if a.packages else PACKAGES), show=True)
     for name, text in files.items():            # a package may bring its own
         (m / name).write_text(text)
@@ -312,10 +310,31 @@ def here_install(a):
     link = m / "etc/resolv.conf"
     link.unlink(missing_ok=True)
     link.symlink_to("../run/systemd/resolve/stub-resolv.conf")
-    if (m / "boot/EFI/Linux/arch.efi").read_bytes()[:2] != b"MZ":
-        raise No("there is no kernel for the firmware")
+    run("arch-chroot", m, "grub-mkimage", "-O", "x86_64-efi", "-p", "/boot/grub", "-c", "/boot/grub/first.cfg", "-o", "/boot/grub/grubx64.efi",
+        *"part_msdos part_gpt ext2 normal configfile linux search search_fs_uuid all_video efi_gop gzio echo sleep reboot test".split())
+    grub = (m / "boot/grub/grubx64.efi").read_bytes()
+    for name in ("vmlinuz-linux", "initramfs-linux.img"):
+        if not (m / "boot" / name).stat().st_size:
+            raise No(f"{name} is empty")
     print("HOSTKEY", " ".join((m / "etc/ssh/ssh_host_ed25519_key.pub").read_text().split()[:2]))
     run("umount", "-R", m)
+    efi = Path("/run/calicos-efi")
+    efi.mkdir(exist_ok=True)
+    run("blockdev", "--setrw", part(disk, 3))
+    run("mount", "-t", "vfat", part(disk, 3), efi)
+    try:
+        room = os.statvfs(efi)
+        if room.f_bavail * room.f_bsize < 2 * len(grub):
+            raise No("no room on the EFI partition")
+        (efi / "EFI/ARCH").mkdir(parents=True, exist_ok=True)
+        (efi / "EFI/ARCH/grubx64.efi").write_bytes(grub)
+        os.sync()
+    finally:
+        run("umount", efi)
+        run("blockdev", "--setro", part(disk, 3))
+    with Look(disk, 3) as at:
+        if (at / "EFI/ARCH/grubx64.efi").read_bytes() != grub:
+            raise No("GRUB reads back different")
     boot_entry(disk, mbr, want)
     if variable("BootOrder")[1] != order:
         raise No("the firmware changed its boot order. Look at it before a restart")
@@ -327,7 +346,7 @@ def same(disk, want):
     now, was = sums(disk, want), json.loads((FOLDER / "before.json").read_text())
     if now != was:
         raise No(f"CHANGED: {[k for k in was if was[k] != now[k]]}")
-    print("C, D, EFI and the rest of the first 2048 sectors: not a byte has changed")
+    print("C, D and what is before them: not a byte has changed. The EFI partition's other files are the same")
 
 
 def here_verify(a):
@@ -356,7 +375,11 @@ def here_undo(a):
     first = (FOLDER / "first-2048-sectors").read_bytes()
     if table(first) != want or first[:494] != mbr[:494]:
         raise No("what was saved is of another disk")
+    same(disk, want)
     write(disk, want[3][1], (FOLDER / "e-first-64M").read_bytes())
+    run("blockdev", "--setrw", part(disk, 3))
+    write(disk, want[2][1], (FOLDER / "efi-partition").read_bytes())
+    run("blockdev", "--flushbufs", part(disk, 3))
     write(disk, 0, first[:S])
     for p in Path("/sys/firmware/efi/efivars").glob("Boot[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-*"):
         if p.read_bytes()[10:].startswith("Arch Linux\0".encode("utf-16-le")):
@@ -438,7 +461,7 @@ def main():
         (a.backup / "arch-host-key.pub").write_text(host[8:] + "\n")
         return
     far.ssh(f"umask 077; mkdir -p {FOLDER}", check=True)
-    names = ("before.json", "SHA256") if a.step == "verify" else ("before.json", "SHA256", "first-2048-sectors", "e-first-64M")
+    names = ("before.json", "SHA256") if a.step == "verify" else ("before.json", "SHA256", "first-2048-sectors", "e-first-64M", "efi-partition")
     run("sh", "-c", 'cd "$1" && sha256sum -c --quiet SHA256', "-", a.backup)
     tar = subprocess.run(["tar", "-C", a.backup, "-c", *names], stdout=subprocess.PIPE, check=True).stdout
     far.ssh(f"tar -C {FOLDER} -x", input=tar, check=True)

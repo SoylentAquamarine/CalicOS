@@ -25,6 +25,7 @@ from tools.tests.ssh_server_vm import keys_file  # noqa: E402
 
 WORK = ROOT / "build/arch_beside"
 SECTORS = 250069680
+EN = tool.EN
 DISK, VARS = WORK / "disk.raw", WORK / "vars.fd"
 FAILED = []
 
@@ -62,8 +63,11 @@ def make_disk(image):
                 (Path(d) / "etc/ssh").mkdir(parents=True, exist_ok=True)
                 (Path(d) / "etc/ssh/Keys.HC").write_bytes(keys_file(WORK))
             sv.run("mcopy", "-s", "-m", "-b", "-i", f"{DISK}@@{start * 512}", *sorted(Path(d).iterdir()), "::/")
-    efi = tool.read(image, image_mbr[2][1], image_mbr[2][2])
-    tool.write(DISK, want[2][1], efi.replace(b"CALICOS-DEV-USB!", b"CALICOS-DEV-NVME"))
+    # The HP's EFI partition is an old FAT16, and its firmware starts the loader on C
+    sv.run("mkfs.fat", "-F", "16", "-s", "4", "-n", "TEMPLEEFI", f"--offset={want[2][1]}", DISK, EN // 2)
+    with sv.tempfile.TemporaryDirectory(dir=WORK) as d:
+        sv.run("mcopy", "-s", "-m", "-n", "-i", f"{image}@@{image_mbr[2][1] * 512}", "::/*", d)
+        sv.run("mcopy", "-s", "-m", "-b", "-i", f"{DISK}@@{want[2][1] * 512}", *sorted(Path(d).iterdir()), "::/")
 
 
 class Vm:
@@ -237,10 +241,18 @@ def main():
             say(not code, "Arch asks for itself once more", text)
             time.sleep(20)
             say(vm.linux("arch", 240), "and starts again")
+            vm.ssh("arch", "root", "mv /boot/vmlinuz-linux /boot/away; sync")
+            code, text = vm.tool("start", "arch")
+            say(vm.calicos(400), "Arch's kernel is missing: CalicOS starts by itself", text)
+    with Vm("repair", *stick(a.iso)) as vm:
+        if say(vm.linux("stick"), "the stick's system puts the kernel back"):
+            vm.ssh("stick", "root", "mount /dev/nvme0n1p4 /mnt && mv /mnt/boot/away /mnt/boot/vmlinuz-linux; umount /mnt")
+            vm.tool("start", "stick")
+            vm.ended(120)
+    with Vm("crash") as vm:
+        if say(vm.linux("arch", 240), "Arch starts again"):
             vm.ssh("arch", "root", "sync; echo 1 >/proc/sys/kernel/sysrq; (sleep 1; echo c >/proc/sysrq-trigger) >/dev/null 2>&1 &")
             say(vm.calicos(400), "Arch crashes: CalicOS starts by itself")
-        elif say(vm.calicos(60), "instead CalicOS started"):
-            pass
     calicos_once("calicos-after")
     with Vm("stick2", *stick(a.iso)) as vm:
         if say(vm.linux("stick"), "the stick's system again"):
