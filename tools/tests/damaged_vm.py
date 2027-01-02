@@ -41,6 +41,8 @@ OPEN = {
     "ed": (r'Ed("C:/Home/Dm/Aa.DD.Z");', (), "Aa.DD.Z", ""),
     "include": (r'#include "C:/Home/Dm/Cc"', (), "Cc.HC.Z", ""),
     "ring3": (r'R3App("C:/Home/Dm/Cc.HC.Z");', (), "Cc.HC.Z", ""),
+    # As F5 and Files start it. The question for full rights would wait there: it mustn't come
+    "run": (r'if (R3RunFile("C:/Home/Dm/Cc.HC.Z")) "full rights\n"; else "went on\n";', (), "Cc.HC.Z", "went on"),
     "find": (r'F("needle","C:/Home/Dm/*");', (), "Aa.DD.Z", "Zz.TXT"),
     "copy": (r'Copy("C:/Home/Dm/*.TXT.Z","C:/Home/Dm2/");Copy("C:/Home/Dm/Bb.TXT.Z","C:/Home/Dm2/Bb.TXT");"went on\n";', (), "Bb.TXT.Z", "went on"),
     "picture": (r'Type("C:/Home/Dm/Pic.GR.Z");', (), "Pic.GR.Z", ""),

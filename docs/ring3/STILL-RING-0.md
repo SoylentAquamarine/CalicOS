@@ -7,14 +7,52 @@ runs there can change everything. The goal is that only the kernel, the drivers 
 
 | What | Why it is still there | What has to come first |
 |---|---|---|
-| `C:/Programs/Examples` (171 source files) and `System/Tests` | They show and test the system itself. Some use assembler, the disk or the screen's memory directly | Decide for each: change it, leave it out, or only for the Owner |
+| 111 of the 152 examples in `C:/Programs/Examples`, and `System/Tests` | They show and test the system itself: [each with its reason](#the-examples) | Nothing for most. Some need what ring 3 doesn't offer yet |
+
+### The examples
+
+Each of the 152 was started in ring 3 and, where that worked, compared with how it was before: its text, its pictures, a few keys and the mouse.
+41 do the same there, so they run there since 2 January 2027, from Files and with F5 (`PW_EXAMPLES` in `DocPopUp.HC`). If one is changed and
+then needs more, it says so, and the question for full rights comes, as with a person's own program.
+
+What is different for those: when one has ended, its functions aren't there at the prompt. With `#include` at the prompt with full rights
+everything is as before.
+
+111 stay:
+
+| Why | Which |
+|---|---|
+| Uses assembler with addresses that are only known when it is loaded. In ring 3 only constants can be there | `Asm/AsmAndC1`, `Asm/AsmAndC2`, `Asm/AsmAndC3`, `MultiCore/MPRadix`, `Progress` |
+| Shows something at the prompt or in the debugger after it has run: the machine code of a function, the registers, names for addresses | `Carry`, `DbgDemo`, `Directives`, `Lectures/NegDisp`, `Lectures/MiniCompiler`, `LastClass` |
+| Shows what the compiler does: its warnings, its own functions, `#exe`, parts of a class with their notes | `ClassMeta`, `CompileDemo`, `Graphics/Cartesian`, `ParenWarn`, `SortFileDemo/F64FileSort`, `Templates/Lex1`, `TimeIns`, `DolDoc/DefineStr`, `DolDoc/UnusedDefine` |
+| Names its own constants in its menu. The system reads the menu of a program in ring 3 and takes only names it knows | `PullDownMenu` |
+| Gives variables start values that are worked out while compiling, or makes its own stack larger | `GlblVars`, `StkGrow` |
+| Makes documents of its own, or changes the one of its window. A program in ring 3 has none. Text for the window lets only colors pass, no links, buttons or moving cursor | `DolDoc/CallBack`, `DolDoc/ClickCallBack`, `DolDoc/CursorMove`, `DolDoc/Data`, `DolDoc/FileRead`, `DolDoc/Form`, `DolDoc/MenuBttn`, `DolDoc/MenuSprite`, `DolDoc/TextDemo`, `DolDoc/TreeDemo`, `Dsk/DataBase`, `Dsk/FPrintF`, `Graphics/FontEd`, `MagicPairs`, `MsgLoop`, `RandDemo`, `RevFileDemo/Rev`, `Snd/MorseCode`, `SortFileDemo/F64FileGen`, `Spy`, `Templates/Util2`, `ToHtmlToTXTDemo/HtmlGen`, `ToHtmlToTXTDemo/ToHtml`, `ToHtmlToTXTDemo/TXTGen`, `WebLogDemo/WebLogRep`, `WebLogDemo/WebLogScramble` |
+| Puts a picture in its window's document (`Sprite`) | `Graphics/Blot`, `Graphics/EdSprite`, `Graphics/SpritePut`, `Graphics/SpritePutExt`, `Graphics/SpriteRaw`, `Graphics/SpriteText`, `Snd/ASCIIOrgan`, `Snd/WaterFowl` |
+| Letters 1 to 31 are boxes in ring 3: it shows faces | `ExtChars` |
+| Asks with a window that ring 3 doesn't offer: a color, a number, a date, yes or no | `Graphics/Doodle`, `Graphics/Lattice`, `Graphics/LightTable`, `Graphics/Speedline`, `InFile/InPopUp`, `Prompt` |
+| Types or moves the mouse for other programs | `InFile/InSetIP` |
+| Reads or changes what belongs to the whole screen: its colors, letters, grid, wallpaper, pictures of it, the list of windows in front | `Graphics/CharAnimation`, `Graphics/Grid`, `Graphics/Palette`, `Graphics/PoleZeros`, `Graphics/ScrnCapture`, `Graphics/WallPaperCtrl`, `Graphics/WallPaperFish`, `Graphics/WinZBuf` |
+| Draws on the system's own layers, or uses colors or view controls of the system | `Graphics/Hanoi`, `Graphics/PanText`, `Graphics/Shading`, `Graphics/SunMoon` |
+| Writes to the screen's memory or to ports | `Asm/AsmHelloWorld`, `Graphics/Balloon`, `Lectures/GraphicsCPULoad`, `Lectures/MiniGrLib`, `Lectures/ScrnMemory` |
+| Uses several processors. A program in ring 3 has one | `Graphics/Transform`, `MultiCore/LoadTest`, `MultiCore/Lock`, `MultiCore/MPAdd`, `MultiCore/MPPrint`, `MultiCore/Palindrome`, `MultiCore/Primes`, `Templates/MultiCore1` |
+| Interrupts, devices and ring 3 itself | `Lectures/InterruptDemo`, `Lectures/PCIInterrupts`, `Lectures/Ring3`, `MultiCore/Interrupts` |
+| Reads the disk below the files, or uses the system's list of drives | `Dsk/BlkDevRep`, `Dsk/DskRaw`, `Dsk/SerializeTree`, `Dsk/UnusedSpaceRep` |
+| Shows the system's memory | `MemDemo` |
+| Names the processor and measures it (`CPURep`) | `Lectures/AndNotMod`, `Lectures/FixedPoint`, `Lectures/FixedPointAdvanced`, `Lectures/Optimization` |
+| Goes through the system's dictionary. Ring 3 gets one word at a time | `PhoneNumWords`, `SuggestSpelling`, `WordSearch` |
+| Keeps lines or values in the system's own registry (`Once`, `RegExe` with a result) | `OnceDemo`, `RegistryDemo` |
+| SQLite is in the system's own task | `Sqlite` |
+| Only defines functions, to be used at the prompt afterwards. Those would be gone | `Templates/ODE1`, `Templates/Util1` |
+
+A test keeps the list complete: `tools/tests/ring3_examples_vm.py`.
 
 ## Places where code from a person starts
 
 | What | Why it is still there | What has to come first |
 |---|---|---|
 | The terminal with full rights, the console, and the prompt that is left when a program ends | What is typed is compiled and run with full rights. The usual terminal is in ring 3 since 1 January 2027 ([how](COMMAND-LINE.md)) | Accounts (13) for the first. The two others: a decision |
-| F5 on a source of the system or an example, and F5 with a yes to full rights | Everything else goes to ring 3 since 1 January 2027 (`ProgSystem`) | The examples, one decision each |
+| F5 on a source of the system or one of the examples above, and F5 with a yes to full rights | Everything else goes to ring 3 since 1 January 2027 (`ProgSystem`) | Nothing more |
 | Macros and links in documents, when clicked | A macro is a line for the ring 0 command line | A small set of things a document may do (open a page, start a program), or run macros in ring 3 |
 | Commands over SSH | They are compiled in ring 0. Updating and testing use this | Accounts (13). Then ring 3 for people, and ring 0 only for the Owner |
 | The start files in `C:/Home` (`HomeSys.HC`, `Once.HC`, `HomeKeyPlugIns.HC`) | They run in ring 0 at each start. A ring 3 program can't write them, but a person can put anything in | Settings in text files instead of code |
@@ -58,5 +96,5 @@ The music player and OldDisks use them. Calico Music too, and its songs run as [
 3. Macros in documents
 4. The usual command line, F5 and Files: ring 3 unless it is the system
 5. Accounts, then SSH and the start files
-6. The examples, one decision each
+6. The examples: done, [the list](#the-examples)
 7. Then ring 0 is closed to applications
