@@ -466,6 +466,7 @@ U8 *R3IoBuf(CR3Win *w,I64 size)
 #include "::/System/Ring3/Picked"
 extern I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song=FALSE,Bool *_ran=NULL);
 #include "::/System/Ring3/Song"
+#include "::/System/Ring3/Capture"
 
 I64 R3TreeSize(CDirEntry *de)
 {
@@ -1081,7 +1082,7 @@ Bool R3Help(CR3Proc *p,I64 user)
   R3Str(p,user,st,STR_LEN);
   if (StrFind("..",st) || StrLen(st)<4 || !R3PathOk(st+3) ||	//Its name gets into a line that runs in ring 0: no quotes
 	 StrCmp(st+StrLen(st)-3,".DD") ||
-	StrNICmp(st+1,":/Games/",8) && StrNICmp(st+1,":/Programs/",11))
+	StrNICmp(st+1,":/Games/",8) && StrNICmp(st+1,":/Programs/",11) && StrNICmp(st+1,":/System/Help/",14))
     return FALSE;
   ProgHelp(st);
   return TRUE;
@@ -1421,6 +1422,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
       return R3Picked(p,f[3],f[2],f[1]);
     case R3S_SONG:
       return R3Song(p,f[3],f[2]);
+    case R3S_CAPTURE:
+      return R3Capture(p,f[3],f[2],f[1]);
     case R3S_FILE:
       return R3File(p,f[3],f[2],f[1]);
     case R3S_REG:
@@ -1672,6 +1675,7 @@ public I64 R3App(U8 *src,Bool shell=FALSE,U8 *lines=NULL,U8 *open=NULL,Bool song
       }
       if (w->sound) Snd;
       R3NetEnd(Fs);
+      R3CaptureEnd;
     } catch
       R3Caught(TRUE);
     Fs->draw_it=old_draw;

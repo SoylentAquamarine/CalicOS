@@ -4134,6 +4134,12 @@ public class CInsReg
 #define R3G_STOP	1
 #define R3G_RUNS	2	//TRUE or FALSE
 #define R3_SONG_SIZE	0x100000
+#define R3S_CAPTURE	0x1012	//(what,number,CCapFrame *): what goes over the network. Ring3/Capture.HC
+#define R3C_START	0	//Asks the person, unless they said yes in this run. FALSE: someone else captures
+#define R3C_STOP	1	//The frames stay
+#define R3C_LAST	2	//The number of the newest frame, from 1
+#define R3C_READ	3	//A copy of this one. FALSE: it is gone already
+#define R3C_NET		4	//Is the network on?
 #define R3S_FILE	0x100A	//(what,name,CR3File *): the files in the program's own folder
 #define R3F_FIND	0	//TRUE or FALSE, and its size, date and attributes
 #define R3F_READ	1	//At most size bytes to buf; gives how many

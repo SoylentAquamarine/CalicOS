@@ -311,6 +311,10 @@ public Bool ProgWalled(U8 *filename)
     res=TRUE;
     goto pw_done;
   }
+  if (!StrICmp(abs,"C:/System/Network/PacketView.HC") || !StrICmp(abs,"C:/System/Network/PacketView.HC.Z")) {
+    res=TRUE;
+    goto pw_done;
+  }
   if (!StrNICmp(abs,"C:/Programs/",12)) {
     if (IsDotZ(abs)) abs[StrLen(abs)-2]=0;
     st=abs+12;
