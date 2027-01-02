@@ -56,8 +56,8 @@ SPLIT = {"shutdown_vm": ("PARTS", {"control"}, 4), "log_vm": ("TESTS", set(), 3)
          "kern_vm": ([["breakread", "killread", "filter", "gap"], ["messages", "popmsgs"],
                       ["dying", "master", "count", "write", "menu", "menuwait"],
                       ["wakes", "family", "texts", "orphans"],
-                      ["longwait", "longbreak", "order"], ["dead", "seth", "popjob", "servant"],
-                      ["spawn", "spawncpu", "negative", "stkgrow", "heapend", "crashplace", "lasttext", "newfilter"]], set(), 1)}
+                      ["longwait", "longbreak", "order"], ["dead", "seth", "popjob", "servant", "gone", "dyingap"],
+                      ["spawn", "spawncpu", "nospawn", "notext", "shortmem", "negative", "stkgrow", "heapend", "crashplace", "lasttext", "newfilter"]], set(), 1)}
 
 
 def parts_of(source, name):
