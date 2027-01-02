@@ -100,8 +100,8 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
       entry(u"00A4", u"Twin", 1, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
       entry(u"00A5", u"Switched off", 0, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
       entry(u"00A7", u"$BK,1$ %s \x00E4\x263A", 1, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
-      *start += 1;
       entry(u"00A9", u"Arguments", 1, hd, len(hd), u"\\EFI\\OTHER\\BACK.EFI");
+      *start += 1;
       entry(u"00A8", u"No such disk", 1, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
       *start -= 1;
     } else if (*start == 2048 && ((UINT8 *)hd)[41] == 2)  // The second disk, a GPT: no file in the path
