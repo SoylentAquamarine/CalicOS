@@ -218,10 +218,9 @@ def q_move(part, path, size, total):
   for (i=0;i<n;i++) s=(s*31+b[i])&0xFFFFFFFF;
   Free(b);
   if (n!=%d || s!=%d) {"CL bad %%d CL-END\n",n;return;}
-  Move("%s","%s");
-  if (FileFind("%s",,FUF_JUST_FILES)) "CL ok CL-END\n"; else "CL notmoved CL-END\n";
+  if (Move("%s","%s")) "CL ok CL-END\n"; else "CL notmoved CL-END\n";
 }
-ClMove;''' % (part, size, total, part, path, path)
+ClMove;''' % (part, size, total, part, path)
 
 
 Q_SCREEN = r'''U0 ClScr()
