@@ -1526,6 +1526,10 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	  if (!R3UserOk(p,f[2],TH_NUM*sizeof(U32),TRUE)) return R3_EFAULT;
 	  MemCpy(f[2],th_rgb,TH_NUM*sizeof(U32));
 	  return 0;
+	case R3W_FONT:
+	  if (!R3UserOk(p,f[2],R3_FONT_SIZE,TRUE)) return R3_EFAULT;
+	  MemCpy(f[2],gr.tall_font,R3_FONT_SIZE);
+	  return 0;
 	case R3W_ONCE:
 	  if (!(title=R3Clean(p,f[2],f[1]))) return R3_EFAULT;
 	  once=0;

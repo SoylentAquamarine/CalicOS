@@ -1,9 +1,9 @@
 #help_index "Network/Capture"
 #include "CapLib"
 //Like NetTake, all ring operations run on CPU 0 without yielding.
-#define CAP_COUNT 128
 
 CCapFrame cap_ring[CAP_COUNT];
+MemSet(cap_ring,0,sizeof(cap_ring));
 CTask *cap_owner=NULL;
 I64 cap_task,cap_seq=0,cap_proto,cap_host,cap_port,cap_epoch;
 F64 cap_begin;

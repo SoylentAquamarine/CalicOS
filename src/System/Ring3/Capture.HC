@@ -16,7 +16,7 @@ Bool R3CaptureOk(CR3Win *w)
 {//Is this a program that may ask at all? Only what is in C:/System, with every source it includes: a program in
 //ring 3 can't write there
   CCmpNote *n;
-  if (w->shell || w->is_song || w->own || w->strange || StrNCmp(w->prog,"System-",7)) return FALSE;
+  if (w->shell || w->is_song || w->strange || StrNCmp(w->prog,"System-",7)) return FALSE;
   if (R3Has(w,"network") || R3Has(w,"parts") || !R3Has(w,"packets")) return FALSE;
   for (n=w->notes;n;n=n->next)
     if (!n->type && StrNICmp(n->name,"C:/System/",10)) return FALSE;

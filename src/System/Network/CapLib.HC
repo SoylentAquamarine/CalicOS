@@ -2,6 +2,8 @@
 //CapLib.HC - what a captured frame is, filters, and PCAP files in memory. The system uses this
 //(NetCapture.HC), and the Packet Viewer, which is a program in ring 3 (PktView.HC).
 
+#define CAP_COUNT	128	//Frames that the system keeps
+
 public class CCapFrame
 {
   I64 seq,usec,size;

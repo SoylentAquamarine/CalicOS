@@ -4069,6 +4069,8 @@ public class CInsReg
 #define R3W_ASKNUM	27	//R3W_ASKPOP, but one line: Enter ends it
 #define R3W_CLICKS	28	//ON: clicks in its window are only for it. Else a double-click is Esc too
 #define R3W_MARK	29	//(name,ON or OFF): the mark at one of its menus' entries, "Song/Record"
+#define R3W_FONT	30	//The letters of 8x16 dots, as chosen in Settings: R3_FONT_SIZE bytes, to a place of the program's
+#define R3_FONT_SIZE	4096
 #define R3W_VIEW	26	//The person reads the window's text until Esc. TRUE: from its beginning
 #define R3S_REG		0x1006	//(path,text): a setting to keep. Only paths its source names
 #define R3S_TIME	0x1009	//The system's jiffies
