@@ -1,6 +1,6 @@
 # The Command Prompt
 
-**Asked for by Steve, 2 January 2027, 01:21.** Plan. Not started.
+**Asked for by Steve, 2 January 2027, 01:21.** Plan. Not started. It is the last part of the core (roadmap 16f), before the GUI.
 
 A plain window for files and programs, like DOS but much smaller. You type `dir` or `copy a.txt b.txt`, not a program. It is a new thing beside the terminal we have, which stays as it is and gets another name.
 
@@ -108,7 +108,17 @@ Number 2 in the start menu, today "Command line, for experts", becomes **Command
 - It needs only the kernel, the disks, the keyboard and the editor. USB sticks that are put in get their letter
 - Games and programs that need windows say so, and offer `desktop`
 - `desktop` loads the desktop if that works cleanly afterwards, else it restarts into it and says so first
-- **Safe mode (3 and 4) stays what it is,** for repairs by experts, with the Calico C Shell. *Suggestion:* it can come up in the Command Prompt as well later, with `shell` for the rest
+- **Two kinds of safe mode** (Steve, 01:24: "we could have safe mode with command prompt and safe mode with C shell"). One for everybody, one for repairs by experts. *Suggested menu:*
+
+  | | |
+  |---|---|
+  | 1 | Start CalicOS |
+  | 2 | Command Prompt, no desktop |
+  | 3 | Safe mode with Command Prompt |
+  | 4 | Safe mode with Calico C Shell |
+  | 5 | Simple screen, if the picture is wrong |
+
+  Today's 4, safe mode with a simple screen, needs a place too: safe mode could take the simple screen by itself when the usual one gives no picture, or it becomes number 6. The BIOS menu shows only three today and needs room for the new ones. The system reads these numbers in many places (`sys_boot_blk`), so the meaning and the number are better kept apart
 - The words stand in several places: the drawn menu, the menu as text and the BIOS one, About, the help pages, the log
 - **The prompt doesn't come up?** Then the Calico C Shell of today opens, and says why. Nobody may be left without any way in
 
@@ -118,6 +128,6 @@ Number 2 in the start menu, today "Command line, for experts", becomes **Command
 2. [ ] The window with `dir`, `cd`, `type`, `cls`, `drives`, `ver`, `exit`: only reading
 3. [ ] What changes files: `copy`, `move`, `ren`, `del`, `md`, `rd`. Full disk, disk without writing, names beyond ASCII, stick pulled out in the middle
 4. [ ] `edit`, `find`, and running programs
-5. [ ] The start menu's number 2, from UEFI and BIOS, on SATA, NVMe and USB
+5. [ ] The start menu's number 2 and both kinds of safe mode, from UEFI and BIOS, on SATA, NVMe and USB
 6. [ ] Today's Terminal gets its new name everywhere, with menus and help
 7. [ ] A help page, an attack (names with quotes, `$`, very long lines), then the HP and the MacBook

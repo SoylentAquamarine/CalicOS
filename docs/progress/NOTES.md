@@ -41,8 +41,9 @@ Everyone can read this file. No passwords, keys, or private things.
 - **When there is time, as a side job:** go through the source for what is made for only one of the two, and write down what you find. `tools/hp` is for our own work and may stay, as long as nothing in the image needs it
 - Nothing that runs now is stopped, and build 9 doesn't wait for this
 
-**62. A Command Prompt, like a small DOS.** *Steve, 2 Jan 01:21:* "Let's make the boot option for command prompt refer to that new command prompt, and let's use it like a DOS, but we'll just call it command prompt. ... A very limited command interpreter, but functional. And we'll add more stuff as we go." The plan, with the commands: [COMMAND-PROMPT.md](../COMMAND-PROMPT.md), roadmap 9d.
-- **When:** the kernel stop (known problem 120) and what 0.1.5 needs go first. Step 1, taking a line apart, touches nothing else and can begin as a side job as soon as there is room. It isn't part of 0.1.5
+**62. A Command Prompt, like a small DOS.** *Steve, 2 Jan 01:21:* "Let's make the boot option for command prompt refer to that new command prompt, and let's use it like a DOS, but we'll just call it command prompt. ... A very limited command interpreter, but functional. And we'll add more stuff as we go." The plan, with the commands: [COMMAND-PROMPT.md](../COMMAND-PROMPT.md), roadmap 16f.
+- **When:** towards the end of the core (01:24: "Just write it up towards the end of the operating system section of the roadmap"), so after the rest of the core and before the GUI. Not now, and no side job yet
+- **Safe mode in two kinds,** with the Command Prompt and with the Calico C Shell (01:24)
 - **It is core,** not look and feel: he wants to start the computer with it
 - Today's Terminal isn't replaced. It stays as the Calico C Shell, and step 6 gives it that name
 
