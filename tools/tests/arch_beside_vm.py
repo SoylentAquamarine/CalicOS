@@ -181,16 +181,17 @@ def calicos_once(name):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", type=Path)
-    p.add_argument("--iso", type=Path, required=True)
+    p.add_argument("--iso", type=Path, required=True, action="append", help="more than once: the first that is there")
     p.add_argument("--packages", default="", help="fewer packages, for a quick try")
     a = p.parse_args()
+    a.iso = next(x.resolve() for x in a.iso if x.exists())
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(parents=True)
     make_disk(a.image.resolve())
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", VARS)
     calicos_once("calicos-before")
     few = ("--packages", a.packages) if a.packages else ()
-    with Vm("stick", *stick(a.iso.resolve())) as vm:
+    with Vm("stick", *stick(a.iso)) as vm:
         if not say(vm.linux("stick"), "the stick's system is up, ssh with the key works"):
             return 1
         order = vm.ssh("stick", "root", "efibootmgr")[1]
@@ -241,7 +242,7 @@ def main():
         elif say(vm.calicos(60), "instead CalicOS started"):
             pass
     calicos_once("calicos-after")
-    with Vm("stick2", *stick(a.iso.resolve())) as vm:
+    with Vm("stick2", *stick(a.iso)) as vm:
         if say(vm.linux("stick"), "the stick's system again"):
             code, text = vm.tool("undo", "stick", "--yes")
             say("E is the drive it was" in text, "undo: E is a drive again", text)
