@@ -513,7 +513,7 @@ class Talk(Pretend):
         self.assertEqual(self.ask("ping")["result"], {})
         tools = self.ask("tools/list")["result"]["tools"]
         self.assertEqual([t["name"] for t in tools], ["machines", "run", "read_file", "list_folder", "write_file",
-                                                      "screen", "log", "test", "restart"])
+                                                      "screen", "log", "test", "restart", "ask_logs"])
         r = self.ask("tools/call", {"name": "run", "arguments": {"machine": "mac", "code": "1;"}}, "a")
         self.assertEqual((r["id"], r["result"]["isError"]), ("a", False))
         self.assertIn("ran: 1;", r["result"]["content"][0]["text"])
@@ -524,7 +524,7 @@ class Talk(Pretend):
         r = self.ask("server/discover", meta)["result"]
         self.assertEqual((r["supportedVersions"], r["resultType"]), (["2026-07-28"], "complete"))
         r = self.ask("tools/list", meta)["result"]
-        self.assertEqual((len(r["tools"]), r["cacheScope"]), (9, "private"))
+        self.assertEqual((len(r["tools"]), r["cacheScope"]), (10, "private"))
         r = self.ask("tools/call", {"name": "run", "arguments": {"machine": "mac", "code": "Fmt;"}, **meta})["result"]
         self.assertEqual((r["isError"], r["resultType"]), (True, "complete"))
         old = {"_meta": {"io.modelcontextprotocol/protocolVersion": "1999-01-01"}}
