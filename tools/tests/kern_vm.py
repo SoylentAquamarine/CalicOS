@@ -28,6 +28,8 @@ longbreak the same with Ctrl-Alt-C in a menu
 popjob    a pop-up waits for a message while its parent has a job that it can't do itself
 servant   a task ends before it has done the job that another one waits for, and while it does it
 orphans   a task ends while the other processor gives it a child
+lasttext  text for a window, sent just when its input filter has decided to end (three processors)
+newfilter an old input filter ends when a new one is at work already
 texts     both processors send text to one window: each text is run, and no filter stays
 crashplace the crash record is found again when the firmware's list of memory changed a little
 The guest writes its results to QEMU's debug port: they come out also when no disk works any more.
@@ -1031,6 +1033,23 @@ U0 Result(I64 n,U8 *what)
 '''
 PARTS["longwait"] = (130, LONG + r'''
 #define LONGS	3000
+U0 Send(I64 i)
+{//As TaskMsg. But that looks for the sleeper along the whole chain, and comes to it only when all is over
+  CJob *j=ACAlloc(sizeof(CJob));
+  CJobCtrl *c=&g_root->srv_ctrl;
+  j->job_code=JOBT_MSG;
+  j->msg_code=MSG_CMD;
+  j->aux1=i;
+  j->ctrl=c;
+  PUSHFD
+  CLI
+  while (LBts(&c->flags,JOBCf_LOCKED)) PAUSE
+  QueIns(j,c->last_waiting);
+  LBtr(&g_reader->task_flags,TASKf_IDLE);
+  LBtr(&g_reader->task_flags,TASKf_AWAITING_MSG);
+  LBtr(&c->flags,JOBCf_LOCKED);
+  POPFD
+}
 I64 Sender(U8 *)
 {
   I64 i,t,seed=GetTSC;
@@ -1038,7 +1057,7 @@ I64 Sender(U8 *)
     seed=seed*6364136223846793005+1442695040888963407;
     t=GetTSC+(seed>>33&0x7FFFFFFF)%(cnts.time_stamp_freq/200);
     while (GetTSC<t) PAUSE
-    TaskMsg(g_root,NULL,MSG_CMD,i,0,1<<JOBf_DONT_FILTER);
+    Send(i);
     t=GetTSC+cnts.time_stamp_freq/2;
     while (g_got<i) {
       PAUSE
@@ -1264,6 +1283,92 @@ U0 Main()
   Say("  %d children",g_born);
 }
 ''')
+PARTS["lasttext"] = (60, r'''
+I64 g_a=0,g_b=0,g_c=0,g_d=0,g_sent=0,*g_links;
+CTask *g_win;
+U0 Window(I64)
+{
+  while (TRUE) Sleep(1000);
+}
+I64 Holds(U8 *)
+{//Without this lock the filter can't leave its window: it waits there
+  while (!g_a) PAUSE
+  PUSHFD
+  CLI
+  while (LBts(g_links,0)) PAUSE
+  g_b=1;
+  Busy(20000);
+  g_c=1;
+  Busy(20000);
+  LBtr(g_links,0);
+  POPFD
+  return 0;
+}
+I64 Sends(U8 *)
+{
+  U8 *st=MStrPrint("*%d(I64 *)=1;",&g_d);
+  while (!g_c) PAUSE
+  if (TaskText(g_win,NULL,st,0)) g_sent=1;
+  return 0;
+}
+U0 Main()
+{
+  U8 *st;
+  g_links=KVar("task_links");
+  Check(g_links && mp_cnt>=3,"%d processors",mp_cnt);
+  g_win=Spawn(&Window,NULL,"Window");
+  Sleep(100);
+  JobQue(&Holds,NULL,1);
+  JobQue(&Sends,NULL,2);
+  Sleep(100);
+  st=MStrPrint("*%d(I64 *)=1;while (!*%d(I64 *)) PAUSE",&g_a,&g_b);
+  TaskText(g_win,NULL,st,0);
+  Sleep(1000);
+  Check(g_b && g_c,"the filter was held when it had no text left");
+  Check(g_sent,"the text was accepted");
+  Check(g_d,"and it was run");
+}
+''')
+PARTS["newfilter"] = (60, r'''
+I64 g_a=0,g_flag=-1,g_end=0;
+CTask *g_win,*g_old;
+U0 Window(I64)
+{
+  while (TRUE) Sleep(1000);
+}
+U0 Second(I64)
+{//On the other processor: the old filter is held in TaskEnd until the new one is at work
+  CTask *f;
+  while (g_win->next_input_filter_task==g_win) PAUSE
+  g_old=f=g_win->next_input_filter_task;
+  while (LBts(&f->task_flags,TASKf_TASK_LOCK)) PAUSE
+  g_a=1;
+  while (g_win->next_input_filter_task!=g_win) PAUSE
+  Busy(1000);
+  TaskText(g_win,NULL,"Sleep(1500);",0);
+  Sleep(300);
+  LBtr(&f->task_flags,TASKf_TASK_LOCK);
+  while (TaskValidate(f)) PAUSE
+  Sleep(100);
+  g_flag=Bt(&g_win->task_flags,TASKf_FILTER_INPUT);
+  g_end=1;
+}
+U0 Main()
+{
+  U8 *st=MStrPrint("while (!*%d(I64 *)) Yield;",&g_a);
+  g_win=Spawn(&Window,NULL,"Window");
+  Sleep(100);
+  Spawn(&Second,NULL,"Second",1);
+  Sleep(100);
+  TaskText(g_win,NULL,st,0);
+  Sleep(1000);
+  Check(g_end,"the old filter ended after the new one began");
+  Check(g_win->next_input_filter_task!=g_win,"the new one is there");
+  Check(g_flag==1,"and the window's keys go to it");
+  Sleep(2500);
+  Check(g_win->next_input_filter_task==g_win && !Bt(&g_win->task_flags,TASKf_FILTER_INPUT),"at the end there is none");
+}
+''')
 PARTS["texts"] = (150, r'''
 #define TEXTS	4000
 I64 g_ran=0,g_sent=0,g_ends=0;
@@ -1352,7 +1457,7 @@ def part(image, name, keep):
     put("System/StartUp/Once.HC", once.replace(HOOK, b'User("#include \\"::/Home/K\\";\\n");\n' + HOOK))
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "v.fd")
     vm = subprocess.Popen(
-        ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "1024", "-nic", "none",
+        ["qemu-system-x86_64", "-machine", "q35", "-accel", "kvm", "-smp", "3" if name == "lasttext" else "2", "-m", "1024", "-nic", "none",
          "-display", "none", "-monitor", "stdio", "-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9",
          "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
          "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/v.fd",

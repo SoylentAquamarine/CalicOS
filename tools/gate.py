@@ -49,7 +49,7 @@ SPLIT = {"shutdown_vm": ("PARTS", {"control"}, 4), "log_vm": ("TESTS", set(), 3)
                       ["dying", "master", "count", "write", "menu", "menuwait"],
                       ["wakes", "family", "texts", "orphans"],
                       ["longwait", "longbreak", "order", "dead", "seth", "popjob", "servant"],
-                      ["spawn", "spawncpu", "negative", "stkgrow", "heapend", "crashplace"]], set(), 1)}
+                      ["spawn", "spawncpu", "negative", "stkgrow", "heapend", "crashplace", "lasttext", "newfilter"]], set(), 1)}
 
 
 def parts_of(source, name):
