@@ -210,7 +210,7 @@ def opened(image, name):
         shown = g.ask('rb=DocSave(ot->put_doc);', 20)
         (folder / "window.txt").write_text(shown)
         g.shot("end")
-        say(f"C:/Home/Dm/{file}\n" in shown and "This file is damaged" in shown, f"open-{name}: the window says that {file} is damaged")
+        say(f"C:/Home/Dm/{file}\n" in shown and ("This picture" if name == "picture" else "This file") + " is damaged" in shown, f"open-{name}: the window says that {file} is damaged")
         if more:
             say(more in shown.split("damaged")[-1], f"open-{name}: and goes on: {more}")
         say(g.num("1+1") == 2, f"open-{name}: the system goes on")
