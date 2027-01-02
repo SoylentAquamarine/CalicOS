@@ -402,5 +402,13 @@ class Queue(unittest.TestCase):
         self.assertEqual(self.starts(), ["here"])
 
 
+class PartsTest(unittest.TestCase):
+    def test_dictionary_in_dictionary(self):
+        import gate
+        source = 'MORE = {"c": 3, "d": 4}\nTESTS = {"a": 1, **MORE, "b": 2, **unknown()}\n'
+        self.assertEqual(gate.parts_of(source, "TESTS"), ["a", "c", "d", "b"])
+        self.assertEqual(gate.parts_of(source, "NONE"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

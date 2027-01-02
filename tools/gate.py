@@ -47,11 +47,17 @@ SPLIT = {"shutdown_vm": ("PARTS", {"control"}, 4), "log_vm": ("TESTS", set(), 3)
 
 
 def parts_of(source, name):
-    """The keys of the dictionary "name = {...}" in a test's source."""
+    """The keys of the dictionary "name = {...}" in a test's source, also of dictionaries taken in with **OTHER."""
     for node in ast.parse(source).body:
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict) and \
                 any(getattr(t, "id", None) == name for t in node.targets):
-            return [k.value for k in node.value.keys]
+            out = []
+            for k, v in zip(node.value.keys, node.value.values):
+                if k is not None:
+                    out.append(k.value)
+                elif isinstance(v, ast.Name) and v.id != name:
+                    out += parts_of(source, v.id)
+            return out
     return []
 
 
