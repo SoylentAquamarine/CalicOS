@@ -198,7 +198,7 @@ Bool R3May(CR3Proc *p,CCmpNote *n)
   if (n->okay) return TRUE;
   if (n->no) return FALSE;
   if (!R3AllowGet(w,n->name)) {
-    if (w->noes>=R3_NOES_MAX || Fs!=sys_focus_task) return FALSE;	//Nobody there to ask
+    if (Unattended("something its source says it needs") || w->noes>=R3_NOES_MAX || Fs!=sys_focus_task) return FALSE;	//Nobody there to ask
     res=R3AskPerson(w,n->name,n->text);
     if (!res) {
       w->noes++;

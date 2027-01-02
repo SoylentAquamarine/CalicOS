@@ -73,7 +73,7 @@ I64 R3Capture(CR3Proc *p,I64 what,I64 num,I64 user)
     return fl && (*fl)();
   }
   if (what==R3C_START && !need->okay) {
-    if (w->noes>=R3_NOES_MAX || Fs!=sys_focus_task) return R3_EACCES;	//Nobody there to ask
+    if (Unattended("a look at the network's traffic") || w->noes>=R3_NOES_MAX || Fs!=sys_focus_task) return R3_EACCES;	//Nobody there to ask
     if (!R3CaptureAsk(w)) {
       w->noes++;
       return R3_EACCES;

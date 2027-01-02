@@ -609,7 +609,7 @@ Bool R3ShellAsk(U8 *what,U8 *st,U8 *to,Bool over=FALSE)
   CDoc *doc;
   I64 res,t0;
   Bool again;
-  if (Fs!=sys_focus_task) return FALSE;	//Nobody there to ask
+  if (Unattended("a change to files") || Fs!=sys_focus_task) return FALSE;	//Nobody there to ask
   do {
     doc=DocNew;
     doc->flags|=DOCF_ESC_CANCELS;
@@ -1075,6 +1075,7 @@ U0 R3Str(CR3Proc *p,I64 user,U8 *st,I64 size)
 Bool R3Help(CR3Proc *p,I64 user)
 {//Help on This Program, in its window's menu. Only pages that came with the system: pages can run code
   U8 st[STR_LEN];
+  if (Unattended("a page to read")) return FALSE;
   if (!user) {
     ProgHelp;
     return TRUE;
@@ -1100,7 +1101,10 @@ U8 *R3AskNum2(U8 *header,CTask *mem_task)
 
 U8 *R3AskNum(U8 *header)
 {//As PopUpGetStr, but Enter ends it, as it does where the system asks for a number
-  U8 *st=MStrPrint("WinTallNew;WinTitle(\"Question\");R3AskNum2(0x%X,0x%X);",header,Fs),*res=PopUp(st,Fs);
+  U8 *st,*res;
+  if (Unattended("a number to type")) return NULL;
+  st=MStrPrint("WinTallNew;WinTitle(\"Question\");R3AskNum2(0x%X,0x%X);",header,Fs);
+  res=PopUp(st,Fs);
   Free(st);
   return res;
 }
@@ -1190,6 +1194,7 @@ Bool R3HelpLine(U8 *line)
   if (man) s="Man";
   else s="Help";
   if (ShellName(Fs,s)) return FALSE;	//The person made one
+  if (Unattended("a page to read")) return TRUE;
   if (!man) Help;
   else if (ShellName(Fs,name,&own) && own) "%s was made in this window.\n",name;
   else if (!HashFind(name,Fs->hash_table,HTT_DEFINE_STR|HTT_GLBL_VAR|HTT_FUN|HTT_CLASS) || !Man(name))
@@ -1513,7 +1518,8 @@ I64 R3HostSys(CR3Proc *p,I64 *f)
 	  return res;
 	case R3W_ASK:
 	  if (!R3UserOk(p,f[2],R3_ASK_MAX,TRUE)) return R3_EFAULT;
-	  title=GetStr(,,f[1]&(GSF_WITH_NEW_LINE|GSF_SHIFT_ESC_EXIT));
+	  title=NULL;
+	  if (!Unattended("text to type")) title=GetStr(,,f[1]&(GSF_WITH_NEW_LINE|GSF_SHIFT_ESC_EXIT));
 	  if (!title) title=StrNew("");
 	  if (StrLen(title)>=R3_ASK_MAX) title[R3_ASK_MAX-1]=0;
 	  R3Arm(p);
