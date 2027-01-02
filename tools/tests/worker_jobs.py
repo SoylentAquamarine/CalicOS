@@ -185,10 +185,9 @@ def tidy():
     """Random jobs that passed an hour ago are only counted"""
     count = worker.HOME / "random.txt"
     n = int(count.read_text()) if count.exists() else 0
-    for _, folder in worker.jobs():
-        job = worker.load(folder)
+    for _, folder, job in worker.all_jobs():
         if job["title"].startswith("random ") and job.get("how", "").startswith("ok") and time.time() > job["ended"] + 3600:
-            shutil.rmtree(folder)
+            shutil.rmtree(folder, ignore_errors=True)       # somebody else may be at it too
             n += 1
     worker.write(count, str(n))
 
@@ -197,8 +196,8 @@ def feed(computers):
     mark = worker.HOME / "last-seed"
     seed = int(mark.read_text()) if mark.exists() else int(time.time())
     while True:
-        waiting = [worker.load(f) for _, f in worker.jobs()[-200:]]
-        waiting = [j for j in waiting if j["state"] == "waiting"]
+        # also old ones: a computer may be away for hours
+        waiting = [j for _, _, j in worker.all_jobs() if j["state"] == "waiting"]
         for name in computers:
             for what in RANDOM:
                 if sum(j["for"] in (None, name) for j in waiting) < 4:
