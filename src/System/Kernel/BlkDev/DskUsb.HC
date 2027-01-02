@@ -2003,7 +2003,7 @@ I64 UsbMount2()
 {
   UsbInit;
 //The stick boots us, so it is C (and D) unless a disk already is.
-  if (blkdev.drvs['C'-'A'].dv_signature==DRV_SIGNATURE_VAL)
+  if (boot_lost || blkdev.drvs['C'-'A'].dv_signature==DRV_SIGNATURE_VAL)
     return UsbMountStor(NVKNextLet('L'));
 //An ordinary data stick must leave C available to the internal disk.
   return UsbMountBoot;

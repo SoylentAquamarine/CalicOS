@@ -362,8 +362,11 @@ Bool NVKStart()
   return TRUE;
 }
 
+Bool boot_lost=FALSE;	//We know the partition we were started from, and it can't be mounted: nothing else becomes C
+
 U8 NVKNextLet(U8 l)
 {
+  if (boot_lost && l=='C') l='D';
   while (l<='S') {
     if (blkdev.drvs[l-'A'].dv_signature!=DRV_SIGNATURE_VAL)
       return l;
@@ -438,13 +441,29 @@ I64 NVKMount2()
     NVKDrvAdd(bd,l,0,nvk_blks,0,0);
     return 1;
   }
+  //Of a GPT only the partition we were started from, beside another system. It comes first: a hybrid disk
+  //has some of its partitions in the old table too
+  first=-1;
+  i=BootPartFind(bd,&first,&size);
+  if (i>=0 && BootKind==1) {//Its copy, and we were started from a SATA disk
+    first=-1;
+    bd->first_drv_let=l=NVKNextLet('L');
+  } else if (i>=0 && l) {
+    if (NVKDrvAdd(bd,l,first,size,i,0)) {
+      res++;
+      l=NVKNextLet(l+1);
+    } else {
+      BootLost;
+      bd->first_drv_let=l=NVKNextLet('L');
+    }
+  }
   if (mbr.signature==0xAA55)
     for (i=0;i<4 && l;i++) {
       pt=mbr.p[i].type;
       if ((pt==MBR_PT_REDSEA || pt==MBR_PT_FAT12 || pt==MBR_PT_FAT16a ||
           pt==MBR_PT_FAT16b || pt==MBR_PT_FAT16c || pt==MBR_PT_FAT32a || pt==MBR_PT_FAT32b ||
 	    pt==MBR_PT_FAT32c || pt==MBR_PT_FAT32d || pt==MBR_PT_FAT32e ||
-	    pt==MBR_PT_FAT32f) && mbr.p[i].offset &&
+	    pt==MBR_PT_FAT32f) && mbr.p[i].offset && mbr.p[i].offset!=first &&
 	    mbr.p[i].offset+mbr.p[i].size<=nvk_blks) {
 	if (NVKDrvAdd(bd,l,mbr.p[i].offset,mbr.p[i].size,i,pt)) {
 	  res++;
@@ -452,11 +471,6 @@ I64 NVKMount2()
 	}
       }
     }
-  //Of a GPT only the partition we were started from, beside another system
-  if (!res && l && mbr.signature==0xAA55 && mbr.p[0].type==0xEE) {
-    i=BootPartFind(bd,&first,&size);
-    if (i>=0 && NVKDrvAdd(bd,l,first,size,i,0)) res++;
-  }
   res+=ExtMountDisk(bd,&mbr,res);
   if (!res) {
     "NVMe: no supported volume\n";

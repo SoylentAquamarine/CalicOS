@@ -52,7 +52,8 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
   LdrOpenRoot;
   LdrStartRead;
   LdrPartNote;
-  LdrAppleClear;
+  if (!l->start_keep)
+    LdrAppleClear;
   LdrBootList;
   LdrNextBoot; //Another system, once? Then it restarts here
   mode=LdrMenu;
@@ -83,7 +84,9 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
   LdrWho;
   trying=LdrSlotLoad(mode);
   if (l->start_dog && !trying && !(l->inf.mode&LDRm_SLOT_TRY)) {
-    if (LdrDogArm(300)) {
+    if (!l->inf.sig) //The kernel couldn't see the flag, and nobody would stop it
+      LdrPuts(L"No picture handoff: no watchdog\n");
+    else if (LdrDogArm(300)) {
       l->inf.mode|=LDRm_DOG;
       LdrPuts(L"Watchdog: restart in 5 minutes unless the desktop comes up\n");
     } else

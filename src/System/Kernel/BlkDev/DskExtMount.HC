@@ -45,6 +45,26 @@ I64 BootPartFind(CBlkDev *bd,I64 *_first=NULL,I64 *_size=NULL)
   return res;
 }
 
+I64 BootPlace()
+{//Where the loader's disk is, as the firmware calls it: bits 0-1 1 SATA, 2 NVMe, then port (5), function (3) and
+//device (5) on its bus. 0: an older loader, or something else. A copied disk has the same number in its GPT
+  U32 *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
+	46*sizeof(CMemE820);
+  if (!BootPart || f[0]!='TEFI') return 0;
+  return f[1]>>16&0x7FFF;
+}
+
+I64 BootKind()
+{
+  return BootPlace&3;
+}
+
+U0 BootLost()
+{
+  boot_lost=TRUE;
+  "The partition this system was started from can't be read. No other one takes its place.\n";
+}
+
 CDrv *ExtDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num)
 {
   CDrv *dv;

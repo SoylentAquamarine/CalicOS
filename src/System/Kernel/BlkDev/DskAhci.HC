@@ -455,8 +455,22 @@ Bool AhciHasBoot(I64 k)
   return res;
 }
 
-I64 AhciMountDisk(I64 k)
-{
+I64 AhciBootDisk()
+{//The disk we were started from, -1 if it is none of these. Of copies, the one in the place that the firmware named.
+  I64 k,n=0,res=-1,place=BootPlace;
+  CAhciDisk *a;
+  if (BootKind==2) return -1;	//From the NVMe: one here with the same number is a copy
+  for (k=0;k<ahci_cnt;k++)
+    if (AhciHasBoot(k)) {
+      a=&ahci_disk[k];
+      if (!n++ || place==1+(((a->port&0xFFF)-0x100)>>7<<2)+(a->fun<<7)+(a->pdev<<10)) res=k;
+    }
+  if (n>1) "AHCI: %d disks are copies of one another\n",n;
+  return res;
+}
+
+I64 AhciMountDisk(I64 k,Bool from=FALSE)
+{//from: we were started from this one
   CAhciDisk *a=&ahci_disk[k];
   CMasterBoot mbr;
   CDrv *dv;
@@ -522,7 +536,8 @@ I64 AhciMountDisk(I64 k)
   }
   //CalicOS's own kinds first. Linux and Mac partitions get letters from L up, as on NVMe
   //and USB disks, so they can't take C, whichever disk or place they are in.
-  for (j=0;j<8 && l;j++) {
+  //Was our partition found in the GPT, a hybrid disk's old table doesn't count.
+  for (j=0;j<8 && l && !from;j++) {
     i=j&3;
     if (j==4) {
       l=NVKNextLet('L');
@@ -542,7 +557,7 @@ I64 AhciMountDisk(I64 k)
   //A GPT disk (the MBR holds only the protective 0xEE entry, as on a Mac, whose firmware
   //boots BIOS mode from any disk with real MBR entries): mount its basic data partitions.
   //FAT16 EFI partitions are left alone. The first 16 entries (4 blocks from LBA 2) only.
-  if (!res && mbr.p[0].type==0xEE && (g=CAlloc(BLK_SIZE*6))) {
+  if (!res && (from || mbr.p[0].type==0xEE) && (g=CAlloc(BLK_SIZE*6))) {
     entries=DiskGptRead(bd,g);
     bd->first_drv_let=l=NVKNextLet(ahci_let0);
     //First the partition we were started from, if the loader said which. Then those of our kinds with the letters
@@ -551,12 +566,17 @@ I64 AhciMountDisk(I64 k)
     //it had before stays free, so that the next ones keep theirs.
     for (j=0;j<3*entries && l;j++) {
 	i=j%entries;
+	if (j==entries && from && !res) {
+	  BootLost;
+	  l=NVKNextLet(l+1);
+	  if (l) bd->first_drv_let=ahci_let0=l;
+	}
 	if (j==2*entries) {
 	  l=NVKNextLet('L');
 	  if (!res) bd->first_drv_let=l;
 	}
 	e=g+BLK_SIZE+i*128;
-	mine=boot && !MemCmp(e+16,boot,16);
+	mine=from && !MemCmp(e+16,boot,16);
 	fl=*(e+32)(I64 *);
 	ll=*(e+40)(I64 *);
 	pt=0;
@@ -567,12 +587,13 @@ I64 AhciMountDisk(I64 k)
 	      !MemCmp(g+BLK_SIZE*5+3,"EXFAT   ",8)) pt=MBR_PT_NTFS;
 	if (mine) pt=0;
 	if (mine==(j<entries) && (mine || (pt!=0)==(j>=2*entries)) && fl>0 && ll>=fl && ll<a->blks &&
-	      (pt || !MemCmp(e,ahci_gpt_basic,16) ||
+	      (mine || pt || !MemCmp(e,ahci_gpt_basic,16) ||
 	      (!MemCmp(e,ahci_gpt_esp,16) && AhciXfer(a,g+BLK_SIZE*5,fl,1,FALSE) &&
 	      !MemCmp(g+BLK_SIZE*5+0x52,"FAT32",5)))) {
 	  if (boot && !mine && !MemCmp(e,ahci_gpt_esp,16)) {
 	    l=NVKNextLet(l+1);
 	    if (l) ahci_let0=l;	//For the next disks too
+	    if (!res) bd->first_drv_let=l;
 	  } else if (AhciDrvAdd(bd,a,l,fl,ll-fl+1,i,pt)) {
 	    res++;
 	    l=NVKNextLet(l+1);
@@ -596,11 +617,10 @@ public I64 AhciMountAll()
 	  if (ahci_cnt<AHCI_MAX && PCIReadU16(b,dv,f,0)!=0xFFFF && AhciIs(b,dv,f))
 	    AhciHba(b,dv,f);
     if (BootPart) {
-      for (k=0;k<ahci_cnt && boot<0;k++)
-	if (AhciHasBoot(k)) boot=k;
+      boot=AhciBootDisk;
       if (boot>=0) {
 	"AHCI: started from disk %d\n",boot;
-	res+=AhciMountDisk(boot);
+	res+=AhciMountDisk(boot,TRUE);
       } else
 	ahci_let0='L';	//C is on none of these
     }

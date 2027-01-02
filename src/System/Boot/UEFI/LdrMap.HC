@@ -147,6 +147,10 @@ U0 LdrHandoff(U8 *k,U64i mode,U8 *map,U64i size,U64i stride)
     g=k+LDRK_E820+LDR_E820_PART*sizeof(CLdrE820);
     *g(U32i *)=LDR_PART_SIG;
     LdrCopy(g+4,l->part,16);
+    if (l->inf.sig) { //Bits 16 to 30 of the mode word, behind the flags
+      g=k+LDRK_E820+LDR_E820_INFO*sizeof(CLdrE820)+4;
+      *g(U32i *)=*g(U32i *)|(l->part_at<<16);
+    }
   }
   *(k+LDRK_PCI)(U16i *)=256;
   // The boot segments start at the kernel. A descriptor has bits 0-23 of its

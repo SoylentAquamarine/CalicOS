@@ -171,6 +171,10 @@ CASES = {
                   want=["NVRAM: deleting efi-boot-device ok", "efi-boot-device-data ok",
                         "BootCampHD ok", "Boot0080: saved CalicOS", "\nBootOrder: 0080\n"],
                   not_want=["efi-boot-next"]),
+    "apple-keep": Case("2", {"STARTUP.TXT": b"keep-boot-list\n"}, mock=(A, APPLE_OLD), want=["boot list left alone"],
+                       not_want=["NVRAM:", "Boot0080: saved"], newer=["SET "], kept=["STARTUP.TXT"]),
+    "dog-no-picture": Case("2", {"STARTUP.TXT": b"watchdog\n"}, "removable", gpu=("-vga", "none"),
+                           want=["No picture handoff: no watchdog"], newer=[], kept=["STARTUP.TXT"]),
     "apple-removable": Case("2", disk="removable", mock=(A, APPLE_OLD),
                             want=["\nBootOrder: 0080\n"]),
     "apple-empty": Case("2", mock=(A, b""), want=["BootOrder: none", "\nBootOrder: 0080\n"],
@@ -532,6 +536,7 @@ def compare(name, case, c, ours):
             b = dict(b)
             info = bytearray(b["handoff"][2])
             info[4] &= 7
+            info[6:8] = b"\0\0"  # and bits 16 to 30: where the disk is
             b["handoff"] = (*b["handoff"][:2], bytes(info))
         if a.get("handoff") != b.get("handoff"):
             bad.append(f"start {n} handoff: C {a.get('handoff')}, Calico C {b.get('handoff')}")

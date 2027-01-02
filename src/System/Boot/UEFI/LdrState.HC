@@ -92,6 +92,7 @@ class CLdr
   // The partition the loader is on: its own number in the GPT. part_ok: there is one.
   U64i part_ok;
   U8 part[16];
+  U64i part_at;         //Where its disk is, see PathPlace
 };
 #define EFI_BSS_SIZE    sizeof(CLdr)
 

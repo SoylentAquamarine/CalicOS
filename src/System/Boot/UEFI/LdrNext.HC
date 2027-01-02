@@ -18,6 +18,7 @@
 #define NEXT_VARS       1500 //Firmware variables to look at, and
 #define NEXT_MS         250  //how long that may take
 #define NEXT_LINE       80
+#define NEXT_OPT        4096 //An entry, with its arguments
 
 U64i LdrEtc(CEfiFile **f,CHAR16 *name,U64i mode)
 {//C's own folder etc, also with Boot layout 1.
@@ -119,11 +120,12 @@ EFI_HANDLE NextVolume(U8 *part)
   return 0;
 }
 
-U0 NextStart(U8 *part,U8 *file)
-{//Start the file. Comes back only if that failed, or if the file gave up.
+U0 NextStart(U8 *part,U8 *file,U8 *args,U64i args_len)
+{//Start the file with the entry's own arguments. Comes back only if that failed, or if the file gave up.
   CLdr *l=LDR;
   EFI_HANDLE volume=NextVolume(part);
   EFI_HANDLE image=0;
+  CEfiLoadedImage *self;
   U8 *path,full[1100];
   U64i n,k,s;
   if (!volume)
@@ -148,6 +150,15 @@ U0 NextStart(U8 *part,U8 *file)
       (*l->bs->UnloadImage)(image);
     return;
   }
+  if (args_len) {
+    if ((*l->bs->HandleProtocol)(image,EFI_GUID_LOADED_IMAGE,&self)) {
+      LdrPuts(L" - it can't get its arguments");
+      (*l->bs->UnloadImage)(image);
+      return;
+    }
+    self->LoadOptions=args;
+    self->LoadOptionsSize=args_len;
+  }
   LdrPuts(L" - starting it");
   LdrLogSave;
   (*l->bs->SetWatchdogTimer)(300,0x10000,0,0); //As the firmware does: a file that hangs ends in a restart
@@ -160,10 +171,10 @@ U0 NextStart(U8 *part,U8 *file)
 U0 NextGo(U8 *b,U64i n)
 {//The note is gone from the disk. Restart into what it names.
   CLdr *l=LDR;
-  U8 opt[BOOT_OPT_MAX],line[NEXT_LINE];
+  U8 opt[NEXT_OPT],line[NEXT_LINE];
   CHAR16 nm[9];
   U8 *part,*file;
-  U64i num,len=BOOT_OPT_MAX,k,i;
+  U64i num,len=NEXT_OPT,k,i;
   while (n && b[n-1]<=32)
     n--;
   b[n]=0;
@@ -188,16 +199,19 @@ U0 NextGo(U8 *b,U64i n)
     i+=2;
   i+=2;
   k=opt[4]|(opt[5]<<8);
-  if (i+k<=len && k>=4 && PathLen(opt+i,1) && PathLen(opt+i,1)<=k) {
-    part=PathPartition(opt+i);
-    if (part) {
-      file=part+(part[2]|(part[3]<<8));
-      if (file[0]==4 && file[1]==4) {
-        LdrPuts(L"\nNEXTBOOT.TXT: ");
-        LdrPutAscii(line);
-        NextStart(part,file);
-        return;
-      }
+  if (i+k>len || !PathLenIn(opt+i,k,1)) {
+    LdrPuts(L"\nNEXTBOOT.TXT: its entry is damaged: ");
+    LdrPuts(nm);
+    return;
+  }
+  part=PathPartition(opt+i);
+  if (part) {
+    file=part+(part[2]|(part[3]<<8));
+    if (file[0]==4 && file[1]==4) {
+      LdrPuts(L"\nNEXTBOOT.TXT: ");
+      LdrPutAscii(line);
+      NextStart(part,file,opt+i+k,len-i-k);
+      return;
     }
   }
   NextFirmware(num,line);
@@ -251,8 +265,8 @@ U0 NextList()
   CEfiGuid g;
   CHAR16 nm[512],one[9];
   U16i ord[BOOT_ORDER_MAX],nums[NEXT_MAX];
-  U8 opt[BOOT_OPT_MAX],*b=l->slot_buf,*old=l->slot_buf+8192; //Free until LdrSlotLoad
-  U64i size,num,cnt=0,ords=0,i,j,k,n=0,len,t0,t1,ms,vars=0;
+  U8 opt[NEXT_OPT],*b=l->slot_buf,*old=l->slot_buf+8192; //Free until LdrSlotLoad
+  U64i size,num,cnt=0,ords=0,i,j,k,n=0,len,t0,t1,ms,vars=0,got=0;
   if (!l->rt || LdrIsApple)
     return;
   if (LdrEtc(&f,L"\\etc",EFI_FILE_READ)) //Not the volume with CalicOS's settings
@@ -268,8 +282,10 @@ U0 NextList()
   t1+=ms*NEXT_MS;
   nm[0]=0;
   size=sizeof(nm);
-  while (vars<NEXT_VARS && cnt<NEXT_MAX && (*c->ticks)()<t1 &&
-        !(*l->rt->GetNextVariableName)(&size,nm,&g)) {
+  while (vars<NEXT_VARS && cnt<NEXT_MAX && (*c->ticks)()<t1 && !got) {
+    got=(*l->rt->GetNextVariableName)(&size,nm,&g);
+    if (got)
+      size=0;
     vars++;
     if (size==18 && NextIsBoot(nm,&g,&num)) {
       for (i=cnt;i && nums[i-1]>num;i--)
@@ -279,6 +295,8 @@ U0 NextList()
     }
     size=sizeof(nm);
   }
+  if (cnt==NEXT_MAX || vars==NEXT_VARS) //No room for more, and that's the same at every start
+    got=EFI_NOT_FOUND;
   LdrPuts(L"\nBoot entries: ");
   LdrPutDec(cnt);
   LdrPuts(L", variables looked at: ");
@@ -290,9 +308,11 @@ U0 NextList()
   len=2*BOOT_ORDER_MAX;
   if (!LdrVarGet(L"BootOrder",&len,ord))
     ords=len/2;
-  for (i=0;i<cnt && (*c->ticks)()<t1;i++) {
+  for (i=0;i<cnt && got==EFI_NOT_FOUND;i++) {
+    if ((*c->ticks)()>=t1)
+      got=0;
     BootName(one,nums[i]);
-    len=BOOT_OPT_MAX;
+    len=NEXT_OPT;
     if (!LdrVarGet(one,&len,opt)) {
       b[n]='-';
       for (j=0;j<ords;j++)
@@ -306,6 +326,10 @@ U0 NextList()
         n++;
       }
     }
+  }
+  if (got!=EFI_NOT_FOUND) { //Not to its end: an older list is better than half a one
+    LdrPuts(L", not all: the list stays as it was");
+    return;
   }
   len=8192;
   if (!LdrEtc(&f,L"\\etc\\BOOTLIST.TXT",EFI_FILE_RW)) {
