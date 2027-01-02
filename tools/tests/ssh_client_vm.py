@@ -8,6 +8,7 @@ The screen is compared with tmux, which reads the same bytes. Parts: bad, run, c
 """
 import argparse
 import getpass
+import os
 import random
 import re
 import shutil
@@ -841,7 +842,7 @@ class Tests:
         """The same bytes on tmux's screen, as text."""
         f = self.folder / "stream"
         f.write_bytes(data)
-        t = ["tmux", "-L", "calicos-test", "-f", "/dev/null"]
+        t = ["tmux", "-L", f"calicos-test-{os.getpid()}", "-f", "/dev/null"]
         subprocess.run([*t, "-u", "new-session", "-d", "-x", str(cols), "-y", str(rows),
                         f"stty raw -echo; cat '{f}'; printf '\\033]2;finished\\007'; sleep 100"], check=True)
         try:
@@ -952,8 +953,8 @@ class Tests:
         self.typed("clear; echo st_$((1+1))op")
         self.say("st_2op" in self.until("st_2op", 20), f"Ctrl-C stops a flood of lines, seen after {time.time()-t:.0f} s")
         # full-screen programs
-        self.typed("seq 500 > /tmp/calicos-ssh-test; less /tmp/calicos-ssh-test")
-        s = self.until("calicos-ssh-test ")
+        self.typed(f"seq 500 > /tmp/calicos-ssh-test-{os.getpid()}; less /tmp/calicos-ssh-test-{os.getpid()}")
+        s = self.until(f"calicos-ssh-test-{os.getpid()} ")
         g.key("spc")
         time.sleep(1)
         g.key("shift-g")
@@ -973,7 +974,7 @@ class Tests:
         self.say("load average" in s and "PID" in s and "%CPU" in s, "top", s[:300])
         g.key("q")
         time.sleep(.5)
-        self.typed("vim -u NONE /tmp/calicos-ssh-test")
+        self.typed(f"vim -u NONE /tmp/calicos-ssh-test-{os.getpid()}")
         self.until("500L")
         g.key("i")
         g.type("hello ")
@@ -987,7 +988,7 @@ class Tests:
         g.type(":wq")
         g.key("ret")
         time.sleep(.5)
-        self.typed("clear; head -n 3 /tmp/calicos-ssh-test; rm /tmp/calicos-ssh-test")
+        self.typed(f"clear; head -n 3 /tmp/calicos-ssh-test-{os.getpid()}; rm /tmp/calicos-ssh-test-{os.getpid()}")
         s = self.until("hello 1")
         self.say("hello 1 " in s and "\n4 " in s, "and what vim saved", s[:300])
         self.typed("python3 -c \"import curses as c;c.wrapper(lambda s:(s.box(),s.addstr(3,3,str(s.getmaxyx())),"
@@ -1011,7 +1012,7 @@ class Tests:
             g.shot("htop")
             g.key("f10")
             time.sleep(.5)
-        self.typed("clear; tmux -L calicos-test2 -f /dev/null new -s calicos")
+        self.typed(f"clear; tmux -L calicos-test2-{os.getpid()} -f /dev/null new -s calicos")
         self.until("[calicos]")
         g.key("ctrl-b", "shift-apostrophe")     # two halves
         time.sleep(1.5)

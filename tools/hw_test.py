@@ -18,7 +18,7 @@ Each says pass, fail, or "not tested, because". Results: hwtest-NAME.json and hw
 (default: build/hwtest), without addresses. The program ends with 1 when a test failed.
 
 What it does to the computer: all its files are in C:/Temp/HwTest, removed at the end. It never formats, never
-writes to a disk except through files, and leaves USB alone. With a USB stick in, it doesn't restart. SQLite
+writes to a disk except through files, and leaves USB alone. With a USB stick in, it doesn't restart, except with --stick-stays. SQLite
 is loaded as when a person first uses it: it stays in memory until the next restart, and its compiled file
 stays in System/Sqlite.
 
@@ -717,6 +717,9 @@ class Computer:
         return ok
 
 
+STICK_STAYS = "--stick-stays" in sys.argv   # the computer starts from its own disk anyway
+
+
 def pairs(text):
     """a=1 b=x y -> {"a": 1, "b": "x y"}"""
     found = {}
@@ -823,7 +826,7 @@ def tidy(pc):
 
 def restarts(pc, seen):
     now = pc.look()
-    if now["usb"]:
+    if now["usb"] and not STICK_STAYS:
         raise Skip("a USB stick is in it, and it might start from that")
     pc.say(KEEP)
     values, bad = {"restarts": []}, []
@@ -1125,6 +1128,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("host")
     p.add_argument("--only", nargs="+", choices=list(TESTS), metavar="NAME", help=", ".join(TESTS))
+    p.add_argument("--stick-stays", action="store_true",
+        help="restart although a USB stick is in: the computer is known to start from its disk")
     p.add_argument("--out", type=Path, default=ROOT / "build/hwtest")
     p.add_argument("--name", help="what the results call this computer")
     p.add_argument("--watchdog", action=argparse.BooleanOptionalAction, help="the AMD watchdog of the HP")

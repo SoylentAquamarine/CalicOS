@@ -24,6 +24,29 @@
 
 ## Log
 
+**1 Jan, 21:31. Corrected: build 11's failed kernel test doesn't show a lost wake-up.** The test counted every wait of more than a second as "asleep", also when the computer was only slow, and that computer was busy. It was written down here at 21:22 as a fault that was seen. It wasn't.
+- *What stays:* the gap that Codex named is real in the code, by the kernel job's reading. Whether it has ever happened isn't shown. It is repaired in the kernel job's branch
+- *The test* now tells a sleeping reader from a slow one, and runs in groups that fit into its time limit
+- *Build 11 still isn't released:* the next build gets this repair and the others from the review, and the full series runs on that
+
+**1 Jan, 21:22. Build 11 won't be released as it is: a task can still sleep while a message waits for it.** Seen once in 200,000 messages, in a pop-up window, on the slower test computer.
+- *A mistake:* Codex had named this half an hour earlier in its review, and it was set aside here as not possible. It is: the timer's interrupt doesn't come back to a task that has already marked itself as asleep. The kernel job looked again and had it repaired before the test showed it
+- *Older versions have it too.* Build 11 made it much rarer, not impossible
+- *Next:* the repair is shown on the same computer, then goes in with the other findings of the review, and the full series runs again
+- *The HP ran out of memory* with three tests at a time; Linux ended eight virtual machines. It has 12 GB of swap space on Arch's disk now, and no test has been ended since
+- *Codex's review of our own starter:* eight findings, all real, all repaired. The worst: another partition could become C if our own couldn't be read
+
+**1 Jan, 20:50. The HP runs virtual machines under Arch; the MacBook does the test jobs inside CalicOS.** Steve asked for it again: the HP was to wait for our own starter, and didn't have to.
+- *How:* two commands on the development computer, one for each way. CalicOS to Arch has been done with them. The way back is written, and not yet run as a command; a full restart by hand brought the network back at 20:29
+- *On the way:* the command stopped itself twice. Its check of the copied file was wrong, and the partition of CalicOS is locked against writing under Arch. Nothing was damaged
+- *Our own starter:* read, and good. Its branch isn't merged yet: a second drive on a disk with the newer partition table would get another letter, and two branches changed the same network driver
+
+**1 Jan, 20:40. Build 10 passes every hardware test on the HP too.** Installed over the network at 20:36 with the watchdog armed and Arch's USB stick left in; it always started from its own disk.
+- *Storage failed first,* as on the MacBook: old folder entries on C and D, and one lost block of 1 KB on D. Repaired, then the storage test passed and both drives are free of errors
+- *By hand:* Steve found mouse, keyboard and sound good on the MacBook. On the HP that is still to do
+- *The lost network after Arch:* not the GRUB bridge. It also happened without it. After an ordinary restart out of Linux the card sent, but received nothing, twice; once it worked. After a full reset it worked, the one time it was tried. Our RTL8168 driver probably doesn't cope with what Linux leaves behind; the repair is being written
+- *Corrected:* the bridge was blamed for it at 20:12
+
 **1 Jan, 20:16. Build 10 passes every hardware test on the MacBook.** Three restarts of 30 s each, 389 MB in one program, sound, clock, SQLite.
 - *Storage failed first, as expected:* eleven old folder entries and one lost block of 16 KB, all from older versions. `DirUpFix` repaired the entries, `DskChk` freed the block. The file check finds no problems now, and the repeated storage test passes
 - *Still open:* mouse, keyboard and sound by hand (Steve), and the HP
