@@ -203,7 +203,8 @@ def main():
     out = [get("Documents/Out/" + f) for f in ("a.TXT", "sub/deep/b.TXT")]
     check(out == ["aaa", "bb"], f"its files: {out}")
     check(not get("x.TXT") and not get("Documents/x.TXT"), "nothing beside it")
-    same("no more than 30 files and folders, and not too large", {"files": 23, "big": 0})
+    # 30 with a.TXT, sub, deep, b.TXT, only and many. The folder in "a.TXT/x" can't be made and doesn't count
+    same("no more than 30 files and folders, and not too large", {"files": 24, "big": 0})
     same("remembered", {"keepit": 1, "keepsave": 1})
     same("a number after closing", {"closed": -9})
     same("opened while it runs: it comes to the same window", {"second": "the second"})

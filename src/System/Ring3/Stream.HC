@@ -32,23 +32,29 @@ I64 R3SoundOpen(I64 frames)
 {
   CR3Stream *s=NULL;
   CSoundStream *t;
-  I64 i;
+  I64 i,flags;
   if (!sound_dev) return R3_ENODEV;	//Nobody would take the samples out, and the program would wait for ever
   if (!(1024<=frames<=R3_SOUND_MAX) || frames&(frames-1)) return R3_EFAULT;
   R3SoundEnd(Fs);	//Its old one, if it had one
   for (i=0;i<R3_SOUNDS && !s;i++)
     if (!r3_sounds[i].task) s=&r3_sounds[i];
   if (!s) return R3_ENOMEM;
-  PUSHFD
+  flags=GetRFlags;
   CLI	//If this task is ended in between, nobody would know whose it is
-  if (t=SoundStreamNew(frames)) {
+  try
+    t=SoundStreamNew(frames);
+  catch {	//No room. Else the program would end with interrupts off
+    t=NULL;
+    Fs->catch_except=TRUE;
+  }
+  if (t) {
     t->task_num=Fs->task_num;
     t->task=Fs;		//From here SoundFill looks whether it is still there
     s->t=t;
     s->task_num=Fs->task_num;
     s->task=Fs;
   }
-  POPFD
+  SetRFlags(flags);
   if (!t) return R3_ENOMEM;
   return 0;
 }

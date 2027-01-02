@@ -102,10 +102,13 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *On build 9:* a restart makes the disk usable again. What was being written at that moment may be missing
 - *Repaired for build 10,* shown in QEMU. It closes when VirtualBox, the HP and the MacBook have run it
 
-**111. A ring 3 program can stop the system.** High. In build 9, older ones not checked yet.
-- *Seen:* 1 January, 16:45, on the HP: it restarted while a test program ran in ring 3. The same program stops the system in QEMU, at its first run. So it very likely wasn't the power
-- *Why it restarted:* our test worker restarts a computer when the system faults during a job. It lost the note of the fault, and will keep it in future
-- *Until it is repaired:* no random test jobs on our computers. Details follow with the repair
+**111. A program behind walls (ring 3) could stop the system, or have code run with full rights.** High. In build 9, older ones not checked.
+- *Seen:* 1 January, 16:45, on the HP: it restarted while a random test program was compiled for ring 3. One line is enough, in QEMU too
+- *Cause of the stop:* when a value's line ended exactly where its text ended, the compiler went back into a text it had already freed, and freed it a second time
+- *Found while looking:* the compiler read a program's typed line and its saved settings as a document. Commands in such a text ran in the kernel, outside the walls. The same went for Ctrl-T on a file that a program had written, and a module with very many names wrote past a table
+- *And the last one:* three warnings of the compiler printed a source's file name as it was. A command in the name ran in the kernel while the program was compiled. Now nothing in a warning or an error can be a command with a call, and a command that begins there stays untrusted
+- *Why the HP restarted:* our test worker restarts a computer when the system faults during a job
+- *Repaired for build 10.* A program's text is plain text everywhere in the compiler, and a file ends as if its last line had an Enter. `ring3_lines_vm.py` and `ring3_vm.py` pass; the version before fails on exactly these lines. It closes when the HP and the MacBook have run it. Until then: no programs from others on build 9
 
 **112. Two errors in a row at the start switch off the flush command of a USB disk.** Medium. Older than build 9.
 - *Seen:* 1 January, in QEMU, in the test for disk errors. While a USB disk is mounted, CalicOS asks it whether it can write out its cache. After one error it asks again. After a second one it never asks until the next start, and calls files saved all the same. Meant for sticks that answer nonsense

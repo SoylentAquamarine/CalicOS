@@ -103,6 +103,20 @@ U8 *R3Quoted(U8 **_st)
   return res;
 }
 
+U8 *R3Dollars(U8 *txt)
+{//A dollar sign is two in a source: one begins a command, and then the program can't be compiled. Free it
+  U8 *res=MAlloc(2*StrLen(txt)+1),*d=res;
+  while (*txt) {
+    if (*txt=='$$') {
+      *d++='$$';
+      if (txt[1]=='$$') txt++;	//Two already
+    }
+    *d++=*txt++;
+  }
+  *d=0;
+  return res;
+}
+
 U0 R3RegsScan(U8 *prog,U8 *file,U8 **_res,U8 **_paths,I64 depth)
 {//One source, then those it includes. *_res: the text of the settings, *_paths: their names, one a line
   U8 *buf,*st,*path,*val,*name,*kept,*tmp,*dir;
@@ -114,7 +128,8 @@ U0 R3RegsScan(U8 *prog,U8 *file,U8 **_res,U8 **_paths,I64 depth)
 	if (name=R3RegFile(prog,path)) {
 	  if (FileFind(name) && (kept=FileRead(name))) {
 	    Free(val);
-	    val=kept;
+	    val=R3Dollars(kept);	//An older system wrote them as they were
+	    Free(kept);
 	  }
 	  tmp=MStrPrint("%s%s\n",*_res,val);
 	  Free(*_res);
@@ -207,6 +222,7 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL,CCmpNote **_notes=NULL)
 	*dir=StrNew(abs),*was=DirCur,*st,*old_dir=Fs->cmp_dir;
   I64 res;
   CCmpNote *old_notes=Fs->cmp_notes;
+  Bool walled=LBts(&Fs->display_flags,DISPLAYf_WALLED);	//All that the compiler says about it
   if (StrLastOcc(dir,"/")) *StrLastOcc(dir,"/")=0;
   st=MStrPrint("#exe {Option(OPTf_HIGH_ADDR,ON);Option(OPTf_WARN_HEADER_MISMATCH,OFF);};\n"
 	"#define GR_WIDTH %d\n#define GR_HEIGHT %d\n#include \"::/System/Ring3/Lib\"\n"
@@ -225,6 +241,8 @@ public I64 R3Make(U8 *src,U8 *out,U8 **_regs=NULL,CCmpNote **_notes=NULL)
     "$$RED$$It couldn't be compiled: %c$$FG$$\n",Fs->except_ch;	//OutMem and the like
     res=1;
   }
+  GetOutOfDollar;	//A command that is begun ends here
+  LBEqu(&Fs->display_flags,DISPLAYf_WALLED,walled);
   Fs->cmp_dir=old_dir;
   if (_notes) *_notes=Fs->cmp_notes;
   else R3NotesDel(Fs->cmp_notes);
@@ -246,6 +264,7 @@ public I64 R3MakeLine(U8 *line,U8 *dir,U8 *out,CCmpNote **_notes=NULL)
   U8 *to=FileNameAbs(out),*prj=MStrPrint("%s.PRJ",to),*was=DirCur,*st,*old_dir=Fs->cmp_dir;
   I64 res;
   CCmpNote *old_notes=Fs->cmp_notes;
+  Bool walled=LBts(&Fs->display_flags,DISPLAYf_WALLED);	//All that the compiler says about it
   st=MStrPrint("#exe {Option(OPTf_HIGH_ADDR,ON);Option(OPTf_WARN_HEADER_MISMATCH,OFF);Option(OPTf_NO_EXE,ON);};\n%s\n;\n",line);
   Fs->cmp_dir=dir;
   Fs->cmp_notes=NULL;
@@ -258,6 +277,8 @@ public I64 R3MakeLine(U8 *line,U8 *dir,U8 *out,CCmpNote **_notes=NULL)
     "$$RED$$It couldn't be compiled: %c$$FG$$\n",Fs->except_ch;	//OutMem and the like
     res=1;
   }
+  GetOutOfDollar;	//A command that is begun ends here
+  LBEqu(&Fs->display_flags,DISPLAYf_WALLED,walled);
   Fs->cmp_dir=old_dir;
   if (_notes) *_notes=Fs->cmp_notes;
   else R3NotesDel(Fs->cmp_notes);

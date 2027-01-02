@@ -166,15 +166,18 @@ U0 CkEnded()
   CkFlushes(5);
   SmSerial("DISK|all after ms|%d\n",ToI64((tS-began)*1000));
 }
+I64 ck_edge=0;	//So long the last edge took, in the processor's steps
 U0 CkCount(I64)
-{//Counts the made-up counter over the edge. Every other time the upper half is late, then early
-  I64 r,i;
+{//Counts the made-up counter over the edge. Every other time the upper half is late, then early.
+//If the host lets this processor stand between the two halves, no reader can be right. A chip doesn't stand there
+  I64 r,i,t;
   for (r=1;r<=2000;r++) {
     while (ck_go!=r) PAUSE
     for (i=0;i<0x60;i++) {
       ck_cell[0]++;
       PAUSE
     }
+    t=GetTSC;
     if (r&1) {
       ck_cell[0]=0;
       PAUSE PAUSE PAUSE
@@ -184,6 +187,7 @@ U0 CkCount(I64)
       PAUSE PAUSE PAUSE
       ck_cell[0]=0;
     }
+    ck_edge=GetTSC-t;
     for (i=0;i<0x60;i++) {
       ck_cell[0]++;
       PAUSE
@@ -193,7 +197,7 @@ U0 CkCount(I64)
 }
 U0 CkHalves()
 {
-  I64 r,v,last,n,bad[2],reads[2],which,lo=0xFFFFFF9F;
+  I64 r,v,last,n,bad[2],reads[2],which,stood=0,stood_bad=0,lo=0xFFFFFF9F;
   U32 **cnt=CkSym("hpet_cnt");
   bad[0]=bad[1]=reads[0]=reads[1]=0;
   ck_cell=CAllocAligned(64,64);
@@ -221,11 +225,14 @@ U0 CkHalves()
     }
     if (!which) *cnt=NULL;
     POPFD
-    if (n) bad[which]++;
+    if (!which && ck_edge>5000) {//It takes some 500. HPET() gives up after 1000 tries: about 10000 here, far longer with a chip
+      stood++;
+      if (n) stood_bad++;
+    } else if (n) bad[which]++;
     if (!(r&15)) Yield;
   }
-  SmSerial("DISK|halves|%d\nDISK|times wrong|%d\nDISK|reads|%d\nDISK|times wrong at once|%d\nDISK|reads at once|%d\n",
-	cnt!=NULL,bad[0],reads[0],bad[1],reads[1]);
+  SmSerial("DISK|halves|%d\nDISK|times wrong|%d\nDISK|reads|%d\nDISK|times wrong at once|%d\nDISK|reads at once|%d\n"
+	"DISK|edges that stood|%d\nDISK|wrong in those|%d\n",cnt!=NULL,bad[0],reads[0],bad[1],reads[1],stood,stood_bad);
 }
 U0 CkPit()
 {
@@ -336,8 +343,9 @@ def one(image, case, say):
             f"{case}: proof: the task was ended after {got.get('ended after ms')} ms, with its flush still on its way")
     if case == "halves":
         say(got.get("times wrong at once", 0) > 0, f"{case}: proof: all 64 bits at once were wrong {got.get('times wrong at once')} times")
-        say(got.get("halves") == 1 and got.get("times wrong") == 0 and got.get("reads", 0) > 1000,
-            f"{case}: HPET() was wrong {got.get('times wrong')} times in {got.get('reads')} reads")
+        say(got.get("halves") == 1 and got.get("times wrong") == 0 and got.get("reads", 0) > 1000 and got.get("edges that stood", 1000) < 200,
+            f"{case}: HPET() was wrong {got.get('times wrong')} times in {got.get('reads')} reads. "
+            f"The host let the made-up clock stand at {got.get('edges that stood')} of 1000 edges: wrong at {got.get('wrong in those')} of those")
     if case == "pit":
         say(got.get("no hpet") == 1, f"{case}: proof: this computer has no HPET")
         say(got.get("times back") == 0, f"{case}: the clock went back {got.get('times back')} times in {got.get('clock reads')} reads")

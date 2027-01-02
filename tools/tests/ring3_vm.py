@@ -38,6 +38,13 @@ CASES = {
     "Steal3": (-99, "can't take in a binary file", "result 0"),
     "DocCmd": (-99, "a document command it can't have", "result 0"),
     "DocCmd2": (-99, "a document command it can't have", "result 0"),
+    "Many": (0, "end 4000", "BAD"),     # written below: more names than the table in Cmp once had room for
+    "End": (0, "end", "BAD"),            # its last letter is the ; of a value that is worked out when it starts
+    "EndInc": (0, "end last", "BAD"),
+    "Line1": (-99, "ERROR", "result 0"),    # an error in the last line, without and with an Enter behind it
+    "Line2": (-99, "ERROR", "result 0"),
+    "RegOld": (0, "x$y z$ 7", "BAD"),      # a setting as an older build wrote it, see below
+    "DocReg": (-99, "a document command it can't have", "result 0"),
     "ConstCall": (-99, "Only a constant can be here", "result 0"),
     "ConstRead": (-99, "Only a constant can be here", "result 0"),
     "ConstAsm": (-99, "Only a constant can be here", "result 0"),
@@ -98,6 +105,22 @@ U0 R3One(U8 *n)
 '''
 
 
+def put_cases(c):
+    """The programs of CASES and what they need, on the image c, in C:/Home/R3, which is there. vbox_vm.py uses it too."""
+    for n in CASES:
+        if n != "Many":
+            sv.run("mcopy", "-o", "-i", c, str(ROOT / f"tools/tests/ring3/{n}.HC"), "::/Home/R3/")
+    for d in ("", "/Reg", "/Reg/Home-R3-RegOld.HC"):
+        sv.run("mmd", "-i", c, "::/Home/Ring3" + d, ok=False)
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/Ring3/Reg/Home-R3-RegOld.HC/Test-Old.TXT", data=b'U8 *ro="x$y z$$";I64 rn=7;\n')
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/Ring3/Toggle.DD",
+           data=b'$MU,"x",LE=FileWrite("::/Home/R3/RING0.TXT","ran",3)$\n')
+    sv.run("mcopy", "-o", "-i", c, str(ROOT / "tools/tests/ring3/End0.HC"), "::/Home/R3/")
+    names = "".join(f"I64 Fn{i}{'x' * 120}() {{return {i};}}\n" for i in range(4001))
+    names += f'"end %d\\n",Fn4000{"x" * 120}();\n;\n'
+    sv.run("mcopy", "-o", "-i", c, "-", "::/Home/R3/Many.HC", data=names.encode())
+
+
 def main():
     args = [a for a in sys.argv[1:] if a[0] != "-"]
     folder = ROOT / "build/ring3"
@@ -109,8 +132,7 @@ def main():
     sv.run("mmd", "-i", c, "::/Home/R3")
     sv.run("mmd", "-i", c, "::/etc/ssh", ok=False)       # Files.HC tries to read it
     sv.run("mcopy", "-o", "-i", c, "-", "::/etc/ssh/UserKey.TXT", data=b"SECRET")
-    for n in CASES:
-        sv.run("mcopy", "-o", "-i", c, str(ROOT / f"tools/tests/ring3/{n}.HC"), "::/Home/R3/")
+    put_cases(c)
     if "--lib" in sys.argv:
         for f in (ROOT / "src/System/Ring3").glob("*.HC"):
             sv.run("mdel", "-i", c, f"::/System/Ring3/{f.name}.Z", ok=False)
@@ -124,9 +146,13 @@ def main():
             'if (FileNameChk(StrLastOcc(r3_n1,"/")+1) && !StrICmp(r3_n1,r3_n2) && StrICmp(r3_n1,r3_n3)) FileWrite("::/Home/R3/LONG.TXT","yes",3);\n')
     run += ('CDoc *r3_doc=DocRead("~/Ring3/Files/Home-R3-Files.HC/Evil.DD");\n'
             'if (r3_doc->flags&DOCF_PLAIN_TEXT && r3_doc->head.next!=r3_doc && ProgWalled("~/Ring3/Files/X/Y.HC") && !ProgWalled("~/Y.HC")) FileWrite("::/Home/R3/PLAIN.TXT","yes",3);\n')
+    run += 'r3_doc=DocRead("~/Ring3/Toggle.DD");\nDocFlagsToggle(r3_doc,DOCF_PLAIN_TEXT);\n'      # Ctrl-T: as a document, and still nothing of it runs
     # AMD's sysret takes the privilege bits of SS from STAR. Intel's and QEMU's set them, so no program can show it here
     run += ('I64 (*r3_rd)(I64 msr)=HashFind("_R3_RDMSR",adam_task->hash_table,HTT_EXPORT_SYS_SYM)(CHashExport *)->val;\n'
             'U8 *r3_star=MStrPrint("%X",(*r3_rd)(0xC0000081)>>48);\nFileWrite("::/Home/R3/STAR.TXT",r3_star,StrLen(r3_star));\n')
+    # the same file for ring 0: as a module, then at once
+    run += ('I64 r3_e=Cmp("::/Home/R3/End0.HC",,"::/Home/R3/End0");\nExeFile("::/Home/R3/End0");\n'
+            'if (!r3_e && !StrCmp(ew,"last")) FileWrite("::/Home/R3/END0.TXT","yes",3);\n')
     run += 'FileWrite("::/Home/R3/DONE1.TXT","done",4);\n#include "::/System/Ring3/R3Test"\nR3TestEvery;\n'
     run += 'U8 *r3_txt=DocSave(DocPut);\nFileWrite("::/Home/R3/OLD.TXT",r3_txt,StrLen(r3_txt));\n'
     run += 'FileWrite("::/Home/R3/DONE.TXT","done",4);\n;\n'
@@ -179,6 +205,9 @@ def main():
     say(sv.run("mtype", "-i", c, "::/Home/R3/PLAIN.TXT", ok=False) == b"yes", "a program's file opens as plain text")
     say(sv.run("mtype", "-i", c, "::/Home/R3/NAMES.TXT", ok=False) == b"yes", "every program has a name of its own")
     say(sv.run("mtype", "-i", c, "::/Home/R3/LONG.TXT", ok=False) == b"yes", "a program with a long path has a folder of its own too")
+    say(sv.run("mtype", "-i", c, "::/Home/R3/END0.TXT", ok=False) == b"yes", "ring 0 compiles a file that ends with its last ;")
+    lines = [re.findall(r"Line\d\.HC(?:\.Z)?,(\d+)", (folder / f"Line{i}.TXT").read_text()) for i in (1, 2)]
+    say(lines[0] and lines[0] == lines[1], f"an error in the last line has the same number with and without an Enter: {lines}")
     star = sv.run("mtype", "-i", c, "::/Home/R3/STAR.TXT", ok=False).decode()
     say(star == "6B", f"sysret's selectors say ring 3, for AMD: {star}")
     there = sv.run("mdir", "-b", "-/", "-i", c, "::/Home/Ring3", ok=False).decode()

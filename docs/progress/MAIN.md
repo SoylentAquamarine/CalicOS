@@ -1,18 +1,16 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 16:13)
+## Now (1 Jan 2027, 19:11)
 
-**In short.** The core comes first. Both computers run build 9 of 0.1.4 since 1 January, 16:07. Build 10 is being finished and merged, one piece at a time.
+**In short.** The core comes first. Everything for build 10 is in main. Its full test series of 74 runs is done, the last USB tests are running. The HP and the MacBook still run build 9 of 0.1.4.
 
 **Next**
-1. Build 9: the disk error in VirtualBox (110), and the eleven old folder entries (90)
-2. Build 10: the test worker, the graceful shutdown's second round (108), the walled command line, faster drawing
+1. Build 10: a few USB tests, then VirtualBox many times (110), then the HP, then the MacBook
+2. On both: remove the eleven old folder entries (90), put the new loader on as a step of its own, switch the test worker on
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
-4. Then the rest of ring 3 and the root of C. Windows and everything else wait
+4. The first start of CalicOS on the HP 17 laptop. Its test with the x2APIC mode still fails
 
-**Jobs running:** the test worker (built into CalicOS: a computer fetches signed test jobs by itself), shutdown, terminal, video, and one queue for the tests of all our computers. Paused: SQLite, RISC-V, ring 3's next part
-
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), the network (107), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Jobs running:** disk waits and sticks that don't confirm (112), where a crash record survives a restart, kernel findings 9 to 11, the laptop, SQLite's long tests, and a scheduler for all tests and builds. Paused: RISC-V
 
 **The machines: both run 5cb868e (0.1.4, build 9).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +23,55 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 20:40. Build 10 passes every hardware test on the HP too.** Installed over the network at 20:36 with the watchdog armed and Arch's USB stick left in; it always started from its own disk.
+- *Storage failed first,* as on the MacBook: old folder entries on C and D, and one lost block of 1 KB on D. Repaired, then the storage test passed and both drives are free of errors
+- *By hand:* Steve found mouse, keyboard and sound good on the MacBook. On the HP that is still to do
+- *The lost network after Arch:* not the GRUB bridge. It also happened without it. After an ordinary restart out of Linux the card sent, but received nothing, twice; once it worked. After a full reset it worked, the one time it was tried. Our RTL8168 driver probably doesn't cope with what Linux leaves behind; the repair is being written
+- *Corrected:* the bridge was blamed for it at 20:12
+
+**1 Jan, 20:16. Build 10 passes every hardware test on the MacBook.** Three restarts of 30 s each, 389 MB in one program, sound, clock, SQLite.
+- *Storage failed first, as expected:* eleven old folder entries and one lost block of 16 KB, all from older versions. `DirUpFix` repaired the entries, `DskChk` freed the block. The file check finds no problems now, and the repeated storage test passes
+- *Still open:* mouse, keyboard and sound by hand (Steve), and the HP
+
+**1 Jan, 20:12. Build 10 is on the MacBook.** It started at the first try, its hardware tests are running.
+- *Before that:* VirtualBox seven of seven, and ten of ten for the machine with the disk fault (110). The last seven ring 3 tests on the final version, all passed
+- *HP:* Arch is on its own disk beside CalicOS. It was started from CalicOS without the stick, and a normal restart led back. But CalicOS then had no network. The cause isn't known yet: a small GRUB stands in front as a bridge and may leave the network card running. Steve has to put the original loader back at the keyboard, then the HP gets build 10
+- *A mistake on the way:* the HP was restarted into Arch with a one-time entry of the firmware, and the firmware ignored it. The trial in a virtual machine couldn't show that
+- *Found by it:* drives that CalicOS formatted before 29 December have a 0 where the standard wants a mark in the file table. CalicOS, Windows and Linux don't mind, GRUB does. New drives are right
+- *Instead of the bridge:* our own loader learns to start another system once, from a note. Written, in testing
+- *Build 11:* the crash record keeps its place at a start, and messages between processors no longer get lost. Its full series runs
+
+**1 Jan, 19:37. VirtualBox: all seven machines pass. The scheduler runs, and the HP helps with tests.**
+- *VirtualBox, the version for build 10:* seven of seven. The machine with the disk fault (110) is being repeated up to ten times, the first repeat passed
+- *USB:* all eleven cases of sticks put in and pulled out pass, and `usb_watch_vm inside` passed twice
+- *Test worker:* its test needs more than 15 minutes, which is why it stood as failed in the series of 74. In four parts everything passes, 104 checks
+- *A mistake in a test:* VirtualBox's test didn't make a file that the ring 3 test makes, so its first eleven runs ended at once
+- *Scheduler:* `fleet add`, `queue`, `status`, `news` and a service. It was read in full before it went live
+- *HP:* Steve put in a stick with Arch, and the HP reported in by itself. It runs tests from its memory now, the disk isn't touched. Arch gets E's place once that has worked in a virtual machine, CalicOS included. Then the stick comes out, and the ThinkStation chooses what starts. C, D and the loader are saved and compared
+
+**1 Jan, 19:11. Into main for build 10: the last repair of ring 3 (111). And the series of 74 runs.**
+- *The repair:* what the compiler says about a program is never a command. All seven tests passed on 4ae9b445, and the version before fails on exactly these file names
+- *The series on f9bae5f5:* 73 of 74 runs are done. 68 passed, 5 failed, and no fault of CalicOS was behind those five
+- *Three didn't know today's changes:* the walled terminal refuses a test program typed into it, an open brace goes on in the next line, and a program that didn't come with the system is asked about before it reads a folder
+- *One didn't know* the system's own note on faster drawing. *One measured its own clock:* the host let the second processor stand between two halves. Now the test counts that
+- *Still running:* USB sticks pulled out and put in (eleven cases), which weren't in the series, and `usb_watch_vm inside`. In that one the new window about a pulled-out stick took the test's keys
+
+**1 Jan, 19:09. Steve: Arch and CalicOS side by side on every test computer, where possible.** The scheduler then uses each for what is needed. The HP comes first, after build 10.
+
+**1 Jan, 18:48. Build 10's series so far: 39 of 74 runs passed, one failure, and that was the test's.**
+- *calls_fuzz_vm* found a file it didn't know, `etc/ScrnWc.TXT`. CalicOS writes it itself at the first start with the faster drawing. The test now accepts it only with exactly what the system writes, and passes
+- *Missing tools on the helpers:* no xorriso on the ASUS, no tmux on the laptop. Such a test is repeated on the ThinkStation by itself
+
+**1 Jan, 18:33. Into main for build 10: ring 3 (111). Build 10 is complete.**
+- *A line that stopped the system* no longer does, and a program's text is plain text everywhere in the compiler. Details are in 111
+- *Tests:* ring3_lines, ring3, term, ring3_core, pick and smoke (25 of 25), all on f9bae5f5. That version holds all of main, so the full series runs on its image
+- *Two of the failures before were the tests' own:* one looked for the words of another window, one counted on luck with the memory
+
+**1 Jan, 18:31. Builds on the Linux laptop too, and a scheduler.**
+- *Measured over two hours:* tests waited 501 minutes and ran 446, because every build stood in the ThinkStation's row while the laptop was nearly idle
+- *Now:* a build there takes 2 minutes. The ASUS runs two tests. A scheduler that plans tests and builds and watches the computers is being written (branch claude/sched)
+- *My mistake:* I took the MacBook for switched off, because it didn't answer a ping. CalicOS never answers one. It had been running all the time. Two connections after an hour of quiet did fail for some seconds; after four quiet minutes none did. Cause unknown
 
 **1 Jan, 18:03. Into main for build 10: the disk repair (110).**
 - *The wait for a disk* counts its own steps and the timer's ticks, not the clock. Right in all eight clock cases. Without an HPET, 400 of 400 files were saved, where build 9 stopped after 11
