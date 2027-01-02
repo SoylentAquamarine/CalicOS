@@ -1,6 +1,6 @@
 # The Command Prompt
 
-**Asked for by Steve, 2 January 2027, 01:21.** Plan. Not started. It is the last part of the core (roadmap 16f), before the GUI.
+**Asked for by Steve, 2 January 2027, 01:21.** Plan. Not started. It is part of the core (roadmap 16f), and 0.1.5 needs it (Steve to Claude Code, 2 January).
 
 A plain window for files and programs, like DOS but much smaller. You type `dir` or `copy a.txt b.txt`, not a program. It is a new thing beside the terminal we have, which stays as it is and gets another name.
 
@@ -70,7 +70,7 @@ One colour on black, a plain font, a blinking underline. No links, no menus in t
 | `del` | To the Recycle Bin. `del` of several files asks once, with the number |
 | `type` | Shows a text file. `/p` a page at a time |
 | `edit` | Opens a file in the editor, or starts a new one |
-| `find` | Looks for words in files |
+| `find` | Finds files by name. `/t` looks for words inside them. The same search as Start > Search later ([plan](SEARCH-INDEX.md)) |
 | `drives` | The drives, with name and free space |
 | `cls`, `date`, `time`, `ver`, `mem` | As in DOS. `date` and `time` only show |
 | `help` | The list, each in one line |
@@ -83,7 +83,7 @@ Left for later, when somebody asks: files full of commands (like `.BAT`), `>` an
 
 ### Running things
 
-A word that isn't a command is looked for as a program: first in this folder, then in `C:\Programs`, then in `C:\Games`. `.HC` needn't be typed. `solitaire` starts Solitaire. A path works as well.
+A word that isn't a command is looked for as a program: first in this folder, then in `C:\Programs`, `C:\Games` and `C:\Programs\Demos`. `.HC` needn't be typed. `solitaire` starts Solitaire. A path works as well.
 
 It starts by the same way as a click in Files, so it runs behind the walls (ring 3) and asks the same questions. A file that isn't a program opens in what Files would open it with.
 
