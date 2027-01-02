@@ -238,9 +238,13 @@ def lost(new):
             vm.screen("lost")
     finally:
         bv.BIG = big
+        for name in ("nbd.sock", "gdb"):  # fleet can't copy a socket back
+            (W / name).unlink(missing_ok=True)
     server.disk.flush()
     say(server.hits > 0, f"lost: the kernel couldn't read its partition ({server.hits} times)")
     say(data() == was, "lost: the other partition is as it was")
+    dots = (W / "lost.ppm").read_bytes()[-1280 * 800 * 3:]
+    say(dots[:3] == bytes(3) and dots.count(b"\xff" * 3) > 500, "lost: text on the screen, not the start-up picture")
 
 
 def main():
