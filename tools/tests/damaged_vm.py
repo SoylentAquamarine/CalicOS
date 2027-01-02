@@ -142,7 +142,8 @@ Spawn(&DmRep,NULL,"DmRep");
                 vm.stdin.flush()
                 time.sleep(0.25)
             log = sv.run("mtype", "-i", c, "::/Home/Log.TXT", ok=False).decode("latin-1")
-        vm.stdin.write(f"screendump {folder}/end.ppm\npmemsave 0 0x40000000 {memory}\n".encode())
+        # the quotation marks: a / after a number would divide it
+        vm.stdin.write(f"screendump {folder}/end.ppm\npmemsave 0 0x40000000 \"{memory}\"\n".encode())
         vm.stdin.flush()
         for _ in range(60):
             time.sleep(1)
@@ -154,9 +155,9 @@ Spawn(&DmRep,NULL,"DmRep");
         vm.kill()
         vm.wait()
     told = f"C:/{file} is damaged".encode()
-    if name == "opcodes":
-        told = told.replace(b".Z ", b" ")  # asked for without .Z
-    in_memory = memory.exists() and told in memory.read_bytes()
+    short = told.replace(b".Z is", b" is")  # some are asked for without .Z
+    saved = memory.read_bytes() if memory.exists() else b""
+    in_memory = told in saved or short in saved
     kept = {i: sv.run("mtype", "-i", c, "::/Home/" + n, ok=False) for i, n in KEPT.items()}
     window = sv.run("mtype", "-i", c, "::/Home/Window.TXT", ok=False).decode("latin-1")
     now = sv.run("mtype", "-i", c, "::/" + file, ok=False)
@@ -237,6 +238,9 @@ def files(image):
         g.key("esc")
         time.sleep(1)
         say(g.num("TaskValidate(ft) && !ft->popup_task") == 1, "files: and goes on after that")
+        unsaved = g.ask('CDoc *ud=DocRead("C:/Home/Dm/Good.TXT.Z");ud->undo_cnt=1;StrCpy(ud->filename.name,"C:/Home/Dm/Aa.DD.Z");I64 ur=-1;'
+                        'try ur=DocUnsaved(ud); catch Fs->catch_except=TRUE;rb=MStrPrint("%d",ur);')
+        say(unsaved == "1", f"files: text whose file was damaged meanwhile counts as unsaved: {unsaved}")
         for what in ('Free(FileRead("C:/Home/Dm/Aa.DD.Z"))', 'DocDel(DocRead("C:/Home/Dm/Aa.DD.Z"))', 'DocDel(DocReadOrNone("C:/Home/Dm/Aa.DD.Z"))'):
             once = f"try {what}; catch Fs->catch_except=TRUE;"
             lost = int(g.ask(f"I64 li,lu;Silent;for (li=0;li<60;li++) {{if (li==10) lu=Fs->data_heap->used_u8s;{once}}}"

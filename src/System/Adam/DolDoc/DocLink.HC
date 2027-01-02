@@ -65,7 +65,7 @@ Bool DocUnsaved(CDoc *doc)
   if (!doc->undo_cnt && !(doc->flags&DOCF_UNDO_DIRTY)) return FALSE;
   if (doc->filename.name[0]=='A' && doc->filename.name[2]==':') return FALSE;
   buf=DocSave(doc,&size);
-  if (old=FileRead(doc->filename.name,&size2)) {
+  if (old=FileReadOrNone(doc->filename.name,&size2)) {	//A damaged one differs: ask, so that the text isn't lost
     if (size==size2 && !MemCmp(buf,old,size)) res=FALSE;
     Free(old);
   }
