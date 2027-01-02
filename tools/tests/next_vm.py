@@ -2,7 +2,7 @@
 """Another system, once: python3 -B tools/tests/next_vm.py IMAGE [other.efi setup.efi slow.efi]
 
 BootOnce, the note it leaves, and the loader that follows it (Boot/UEFI/LdrNext.HC), on a disk laid out like the HP's. The
-other system is tools/tests/uefi/other.c; the same program first writes the firmware's boot list. About 10 minutes.
+other system is tools/tests/uefi/other.c; the same program first writes the firmware's boot list. About 7 minutes.
 """
 import re
 import shutil
@@ -66,6 +66,11 @@ class Vm(ab.Vm):
         return r.stdout.decode("latin-1")
 
 
+def once(which):
+    """BootOnce in a task of its own: a session that restarts the computer itself isn't closed, and ssh waits for a minute."""
+    return f'U0 Once(I64) {{BootOnce("{which}");}} Spawn(&Once,NULL,"Once");'
+
+
 def note(text):
     return f'FileWrite("{NOTE}","{text}",{len(text)});Spawn(&Reboot,NULL,"Reboot");'
 
@@ -113,10 +118,10 @@ def main():
         say("up-ok" in vm.do(f'if (!FileFind("{NOTE}")) "up-ok\\n";'), "and leaves no note")
 
         for i, (what, code, why) in enumerate((
-                ("the file comes back", 'BootOnce("Comes back");', "it came back"),
-                ("no such file", 'BootOnce("00A2");', "not loaded"),
-                ("a damaged entry", 'BootOnce("Damaged");', "its entry is damaged"),
-                ("no such disk", 'BootOnce("No such disk");', "volumes that fit"),
+                ("the file comes back", once("Comes back"), "it came back"),
+                ("no such file", once("00A2"), "not loaded"),
+                ("a damaged entry", once("Damaged"), "its entry is damaged"),
+                ("no such disk", once("No such disk"), "volumes that fit"),
                 ("another name than the number's", note("00A0 Comes back"), "another name"),
                 ("only a number", note("00A0"), "not understood"),
                 ("an entry that is off", note("00A5 Switched off"), "another name"),
@@ -129,18 +134,18 @@ def main():
             say(up and why in log, f"{what}: CalicOS starts", text + log[:1000].partition("NEXTBOOT")[2][:300])
             say(vm.heard().count("OTHER ran") - before == (i == 0), f"{what}: the other system ran {int(i == 0)} times", vm.heard())
             say("gone" in vm.do(f'if (!FileFind("{NOTE}")) "gone\\n";'), f"{what}: the note is gone")
-        vm.restart('BootOnce("Arguments");')
+        vm.restart(once("Arguments"))
         say(vm.calicos() and "WITH " + ("root=/dev/x and more, " * 14)[:300] + "!" in vm.heard(), "the entry's own arguments reach the file", vm.heard())
-        vm.do('BootOnce("Other system");')
+        vm.do(once("Other system"))
         say(vm.wait(120, lambda: re.search(r"OTHER ran:\\EFI\\OTHER\\OTHER.EFI", vm.heard())), "BootOnce by name: the other system runs", vm.heard())
         vm.tell("system_reset")
         say(vm.calicos(), "the start after that is CalicOS")
-        vm.do('BootOnce("00A3");')
+        vm.do(once("00A3"))
         say(vm.wait(120, lambda: vm.heard().count("OTHER.EFI") == 2), "BootOnce by number: it runs", vm.heard())
         vm.tell("system_reset")
         say(vm.calicos(), "and then CalicOS again")
         n = vm.heard().count("OTHER ran")
-        vm.do('BootOnce("Whole disk");')
+        vm.do(once("Whole disk"))
         say(vm.wait(120, lambda: vm.heard().count("OTHER ran") == n + 1), "an entry without a file: the firmware starts it", vm.heard())
         vm.tell("system_reset")
         say(vm.calicos(), "once")

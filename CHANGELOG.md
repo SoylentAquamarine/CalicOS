@@ -26,12 +26,17 @@ Not a version yet. Our two computers run **build 12 of 0.1.4** since 2 January 2
 - CalicOS can start another system once, such as Linux on the same computer, and comes back at the next start. Installed beside Linux, it starts from the partition it came from, and no other one takes its place. In QEMU
 
 **Changed since 0.1.4**
+- 41 of the 152 examples run behind walls (ring 3) when they are started from Files or with F5. In QEMU
 - Calico Music deletes songs only in its own folder. Use Files for others
 - The slowest movement of mouse or finger is one pixel, however fast the pointer is set
 - No update server is built in. Its address is in `C:/etc/Update.TXT`
 - In lists, Enter chooses and Esc chooses nothing. Esc used to take the marked line
 
 **Fixed since 0.1.4**
+- A copy that is stopped in the middle gives its room on the disk back. In QEMU
+- `DskChk('C',TRUE);` separates two files or folders that share the same room on a FAT disk. In QEMU
+- Programs that start many tasks on a second processor no longer use up the memory. In QEMU
+- When there is no memory for a new task, only the program that asked ends, not the whole system. In QEMU
 - Databases (SQLite): a full disk, a disk error, or a program ended while it writes no longer leaves a database that can't be used. Small writes go to the disk together. In QEMU
 - Ending a program while it makes, deletes, renames or moves a file no longer harms the disk. In QEMU
 - A picture that is damaged is named, and no longer shown as a wrong picture. In QEMU
