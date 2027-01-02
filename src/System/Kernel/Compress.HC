@@ -77,7 +77,7 @@ _ARC_ENTRY_GET::
 	MOV	RDI,RDX
 	SHL	RDI,4
 	LEA	RDI,U64 CArcCtrl.compress[RSI+RDI]
-	MOV	U32 CArcCtrl.next_entry[RSI],EDI
+	MOV	U64 CArcCtrl.next_entry[RSI],RDI
 	MOVZX	RBX,U16 CArcEntry.basecode[RDI]
 	LEA	RCX,U64 CArcCtrl.hash[RSI+RBX*8]
 @@15:	TEST	RCX,RCX
