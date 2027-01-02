@@ -301,6 +301,12 @@ class ToolFilter(unittest.TestCase):
                 p.wait()
                 listener.close()
 
+    def test_what_is_started_by_name_can_be_started(self):
+        for name in ("boxfleet", "boxssh"):
+            self.assertTrue(os.access(APP / "tools/apiworker" / name, os.X_OK), name)
+            got = tree.git(APP, "ls-files", "-s", f"tools/apiworker/{name}")
+            self.assertTrue(got.startswith(b"100755"), f"{name}: git update-index --chmod=+x")
+
     def test_the_fleet_gets_boxes(self):
         ns = {}
         source = (APP / "tools/apiworker/boxfleet").read_text()
