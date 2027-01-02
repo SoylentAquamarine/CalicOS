@@ -40,7 +40,8 @@
 
 //The limits, in milliseconds
 #define SD_MS_CHECK	1500	//Unsaved text compared with its files, all windows together
-#define SD_MS_KEEP	1500	//Unsaved text kept aside
+#define SD_MS_KEEP	5000	//Unsaved text kept aside: so long for a window that doesn't begin
+#define SD_MS_KEEPING	15000	//and so long for one that has begun. Ended before that, its text is lost
 #define SD_MS_LOST	5000	//The shutdown's own task is gone for so long: somebody else tidies up
 #define SD_MS_ASK	3000	//Windows close by themselves
 #define SD_MS_R3	1000	//Ring 3 programs after their stop flag
@@ -987,8 +988,9 @@ U0 SdKill(Bool blockers)
 
 U0 SdKeep()
 {//Unsaved text of development windows goes aside, and comes back at the next start (Develop.HC).
-//Each window answers when it has done it. SD_MS_KEEP for all of them.
-  I64 i,n=0,left,bad=0,end,r;
+//Each window answers when it has done it. SD_MS_KEEP for all of them, and SD_MS_KEEPING if one has
+//begun: on a slow disk it may have made the folder and not begun the file, and SdKill lets nobody begin one.
+  I64 i,n=0,left,busy,bad=0,end,last,r;
   CJob *job[WT_MAX];
   CTask *srv[WT_MAX];
   I64 num[WT_MAX];
@@ -1002,9 +1004,11 @@ U0 SdKeep()
 	else bad++;
       }
     }
+  if (n) SdStep("unsaved text is kept aside");
   end=SdUntil(SD_MS_KEEP);
+  last=SdUntil(SD_MS_KEEPING);
   do {
-    left=0;
+    left=busy=0;
     for (i=0;i<n;i++)
       if (job[i]) {
 	if (!TaskValidate(srv[i])) {	//The window is gone, and its jobs with it
@@ -1016,10 +1020,13 @@ U0 SdKeep()
 	} else if (JobResScan(job[i],&r)) {
 	  job[i]=NULL;
 	  if (!r) bad++;	//It answered that the text couldn't be written
-	} else
+	} else {
 	  left++;
+	  if (Bt(&job[i]->flags,JOBf_DISPATCHED)) busy++;
+	}
       }
     if (left) Sleep(20);
+    if (busy) end=last;
   } while (left && cnts.jiffies<end);
   if (left+bad) {
     StrPrint(st,"keeping the unsaved text of %d development windows",left+bad);
