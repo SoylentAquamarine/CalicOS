@@ -234,7 +234,7 @@ A week of running, on the HP in debug, comes before it counts as finished.
 | 3 | Done | `log_vm files` and `log_vm cut` |
 | 4 | Done | `log_vm slots` |
 | 5 | **Waits.** Both systems of a computer need step 4 first. Then only `LOG_DIR` in `LogFiles.HC` changes. The old `C:/Logs` is not deleted by any code | |
-| 6 | Done in QEMU | `log_vm crash` and `log_vm crash_uefi`. **Not tried on the HP or the MacBook** |
+| 6 | Done in QEMU | `log_vm crash` and `log_vm crash_uefi`. On the HP, 2 January: a crash on purpose, restarted by the watchdog, was in `Crashes.log` afterwards. **Not tried on the MacBook** |
 | 7 | Done, except for a crash of a program without a window | `log_vm programs`, and `Log` in `ring3_vm` |
 | 8 | Done, except for what is listed under "Not moved yet". Made-up firewall and SSH lines and a faulty SSH command were tried. A real SSH login, a real disk error and a real intrusion alert were not | `log_vm moved` |
 | 9 | `LogReport` and the command `LogSet` are done. The slider isn't there | `log_vm moved` |

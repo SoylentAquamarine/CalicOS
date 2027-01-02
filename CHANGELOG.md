@@ -4,7 +4,7 @@ What people who use CalicOS notice, newest on top. How it is written: [docs/VERS
 
 ## Coming next
 
-Not a version yet. Our two computers run **build 10 of 0.1.4** since 1 January 2027, and some of the repairs below come with build 12. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
+Not a version yet. Our two computers run **build 12 of 0.1.4** since 2 January 2027. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
 
 **New since 0.1.4**
 - CalicOS uses the memory above 2 GB. On our HP that is 5.6 GB more, on our MacBook 1.8 GB. The disk's cache lies there now, so programs get more room below

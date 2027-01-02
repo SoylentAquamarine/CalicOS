@@ -1,27 +1,36 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 23:03)
+## Now (2 Jan 2027, 00:35)
 
-**In short.** The core comes first. Build 12 holds all repairs of this evening and is in its tests. The MacBook runs build 10 of 0.1.4; the HP has it too, and runs Linux for virtual machines at the moment.
+**In short.** Build 12 of 0.1.4 is on the HP and the MacBook, and both passed all automatic hardware tests. Build 13, with SQLite, is in its tests. One rare stop of the kernel was seen there, and its cause is being looked for.
 
 **Next**
-1. Build 12: a last repair goes in (a damaged system file must not stop the start), then the full series of about 100 test runs, then VirtualBox
-2. Build 12 on the HP and the MacBook. The HP shows then whether the network works after Linux, and whether our own starter can switch between the two systems
-3. 0.1.5 when all of that is clean and Steve has tried mouse, keyboard, sound and a game on the HP by hand. The MacBook's turn is done
-4. The first start of CalicOS on the HP 17 laptop, with Steve watching
-5. SQLite is finished and comes after build 12
+1. The stop in the kernel (known problem 120): find and repair it
+2. The HP: our own starter, once at first, then for good. It is to switch between CalicOS and Linux. The network card after an ordinary restart out of Linux
+3. Build 13: SQLite, the window about damaged settings, folders that are safe when a program is ended in the middle
+4. 0.1.5 when all of that is clean and Steve has tried mouse, keyboard, sound and a game on the HP by hand
+5. The first start of CalicOS on the HP 17 laptop, with Steve watching
 
 **No longer part of the core** (Steve, 1 January, 23:00): the live USB and the installer. They are used as tools for the rest
 
-**Jobs running:** damaged system files; a program ended in the middle of making or deleting a folder. Paused: RISC-V
+**Jobs running:** the stop in the kernel; folders and ended programs; the last example programs that still have full rights. Paused: RISC-V
 
 **Waiting for Steve, no hurry**
-- The HP by hand, once it is back in CalicOS: mouse, keyboard, sound, a game
+- The HP by hand: mouse, keyboard, sound, a game. It is in CalicOS now
 - Which things in the root of C should be hidden?
 - The design for databases in programs behind walls (ring 3)
+- May a person's own programs ask to see the network's traffic, later? The design comes into docs/PROTECTION.md with a later build
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**2 Jan, 00:35. Build 12 is on the HP and the MacBook, and both passed every automatic hardware test.** All 101 test runs and all seven machines in VirtualBox passed before.
+- *VirtualBox first said no:* the memory check never ended on one machine. It was the check: it asked for pieces that no gap was large enough for, and didn't notice. It measures the gaps now
+- *A crash on purpose on the HP:* the watchdog restarted it, and the record of the crash was there. That had only worked in virtual machines so far
+- *The HP went from Linux back to CalicOS with one command,* for the first time
+- *An update with a damaged file:* with five of six needed files the old system comes back. The sixth, StartOS, is shared by both (known problem 118)
+- *Build 13:* all 15 runs of the short series passed, one on its second try. In the first the kernel had stopped (known problem 120)
+- *Two faults in tests:* parts of the SSH test shared one folder, and deleted each other's files. And three machines of a helper stopped because I had ended a VirtualBox run without waiting for its end
 
 **1 Jan, 23:03. Build 12: 74 of 92 runs passed so far, and it isn't released yet.** It holds build 11, the kernel repairs, our own starter, the network driver, the disk waits, the ring 3 repairs and the kept text of development tabs.
 - *A fault of our own, found before it reached a computer:* since this evening a damaged packed file is refused. Four such files, the settings among them, then stopped the start, which build 11 had managed. The repair starts without the file, names it in the log, and keeps the damaged settings as a copy
