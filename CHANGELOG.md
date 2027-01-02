@@ -37,7 +37,7 @@ Not a version yet. Our two computers run **build 10 of 0.1.4** since 1 January 2
 - Programs that use several processors no longer lose messages or text between them, or stop a processor. In QEMU
 - A USB stick that never confirms what it has stored can be written all the same. CalicOS tells you once, and waits 10 seconds for it before it switches off. In QEMU
 - One odd value of the clock no longer makes CalicOS give up a good IDE or USB disk. In QEMU
-- Damaged packed files and pictures are refused instead of being read as far as they go
+- A damaged file no longer stops the start if CalicOS can do without it, and its name is in the log. Damaged settings are kept as a copy, and CalicOS starts with the usual ones. In QEMU
 - The network card of our HP is started afresh after another system has used it. Not tried on the HP yet
 - One line in a program behind walls could stop the whole system, and what such a program wrote or saved as a setting could run with full rights. In QEMU
 - A program whose last line ends right after its `;`, without an Enter, no longer gives an error
