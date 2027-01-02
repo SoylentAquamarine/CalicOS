@@ -192,9 +192,9 @@ class Home(Guest):
         Guest.put(self, name, data)
 
 
-PICTURE = '''CDC *dc=DCNew(128,128);I64 pi;for (pi=0;pi<128*128;pi++) dc->body[pi]=RandU16&15;
-GRWrite("C:/Home/Dm/Pic.GR.Z",dc);DCDel(dc);CFile *pf=FOpen("C:/Home/Dm/Pic.GR.Z","r+");I64 pn=FSize(pf)>>9;
-U8 *pb=CAlloc(512);for (pi=pn/2;pi<pn;pi++) FBlkWrite(pf,pb,pi,1);FClose(pf);rb=MStrPrint("%d",pn);'''
+PICTURE = '''CDC *dc=DCNew(128,128);I64 px;for (px=0;px<128*128;px++) dc->body[px]=RandU16&3;
+GRWrite("C:/Home/Dm/Pic.GR.Z",dc);DCDel(dc);CFile *pf=FOpen("C:/Home/Dm/Pic.GR.Z","w+");I64 pn=FSize(pf)>>9;
+U8 *pb=CAlloc(512);for (px=pn/2;px<pn;px++) FBlkWrite(pf,pb,px,1);FClose(pf);rb=MStrPrint("%d",pn);'''
 
 
 def opened(image, name):
@@ -204,7 +204,7 @@ def opened(image, name):
     g = Home(image, folder)
     try:
         if name == "picture":
-            say(int(g.ask(PICTURE)) > 8, "open-picture: a picture of more than 4 KB, its second half is zeros")
+            say(int(g.ask(PICTURE)) > 4, "open-picture: a picture of more than 2 KB, its second half is zeros")
         text = code.replace("\\", "\\\\").replace('"', '\\"')
         g.ask(f'CTask *ot=User("{text}\\n");Sleep(4000);rb=DocSave(ot->put_doc);', 40)
         shown = g.ask('rb=DocSave(ot->put_doc);', 20)

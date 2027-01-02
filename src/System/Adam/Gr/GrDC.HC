@@ -371,7 +371,10 @@ public CDC *DCLoad(U8 *src,I64 *_size=NULL,CTask *task=NULL,I64 src_size=I64_MAX
   }
   if (res->flags&DCF_COMPRESSED) {
     res->flags&=~DCF_COMPRESSED;
-    res->body=ExpandBuf(arc,task);
+    try
+      res->body=ExpandBuf(arc,task);
+    catch	//Damaged: it goes on to the caller
+      Free(res);
     ptr+=arc->compressed_size;
   } else {
     res->body=MAlloc(body_size,task);
@@ -414,7 +417,7 @@ public CDC *GRRead(U8 *filename,CTask *task=NULL)
     try
       dc=DCLoad(src,,task,size);
     catch {
-      if (Fs->except_ch=='Graphics') PrintErr("This picture is damaged:\n%Q\n",st);	//Of 'Compress' FileRead has told
+      if (Fs->except_ch=='Graphics' || Fs->except_ch=='Compress') PrintErr("This picture is damaged:\n%Q\n",st);
       Free(src);
       Free(st);
     }
