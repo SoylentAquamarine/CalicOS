@@ -162,15 +162,74 @@ For the worker (part 2), which reads what other people and machines wrote, this 
 - **They save where output is long** (a log: 60 times fewer characters here), where a job takes several commands (on the HP: arm, run, stop in one call), and where a machine is held (waiting and saying who has it). How often that is in real work is not measured
 - Not measured on the HP
 
+## Part 2 as built (2 January 2027)
+
+`tools/apiworker/` is the worker. Nothing of it has run with a real key: every test uses a pretend API on this computer and a made-up key. Tests: `python3 -B -m unittest tools.tests.test_apiworker` (no virtual machine).
+
+### Steve's three commands
+
+Once the branch is in `main` and the key is made (the steps under "The day the key comes"):
+
+```
+python3 -B ~/Projects/CalicOS/tools/apiworker key      # paste the key; it isn't shown
+python3 -B ~/Projects/CalicOS/tools/apiworker test     # one tiny question; says what it cost
+python3 -B ~/Projects/CalicOS/tools/apiworker start    # the service begins with the jobs that wait
+```
+
+`stop` ends it at once, also in the middle of a job. `status` says what it does and what is left of the month. The others: `setup` (installs the Agent SDK), `jobs`, `add FILE`, `log`, `report [ID]`, `used ID yes|no`, `resume`, `run [--once]`.
+
+### A job
+
+A file `NNN-name.json` (the name gives the order): `title`, `prompt`, and if wanted `model` (haiku, sonnet, opus), `write`, `vm` (the CalicOS tools), `tests`, `tests_may_fail`, `usd`, `effort`. Twenty are in `tools/apiworker/jobs`; behind them the standing list `standing.json` reads one source file after the other. What is added with `add` goes first.
+
+Each job gets a copy of `main`, without `.git`. Afterwards the worker, not the model, makes the branch `claude/api-job-NNNN-name` from the changed files. **Nothing is pushed and nothing merged:** this replaces "it pushes its branch" above, so GitHub sees nothing before somebody has read it. The report (`report`, ten lines at most) has the branch, the files, what was left out, the tests the worker ran itself, the model's last words (marked "it says") and the cost.
+
+### Money
+
+| | |
+|---|---|
+| A job | `usd` of the job, at most `job_usd` (1) |
+| A day | what is left of the month, divided by the days left. What a day doesn't use stays |
+| In all | `month_usd` (100) in a billing month that begins on `billing_day` (1: **set it to the day the plan renews**) |
+
+Settings: `~/.config/calicos-apiworker/settings.json`. Before a request leaves, its dearest case is noted as spent and the longest answer is cut to what the money allows; the real cost replaces it when the answer is there. An estimate of the input can be a little low, so a limit can be passed by cents. Prices and the dates and page they come from are in `tools/apiworker/config.py`.
+
+It stops until somebody has looked (`resume`) when: a model has no known price, an answer has no count of its use, the credits are used up, the key is refused, or three jobs in a row failed.
+
+### The fences
+
+**The key** is in `~/.config/claude-helper/key` (yours only). Only `proxy.py`, outside the boxes, reads it. It is in no box, no environment variable, no log and no job's folder. The box talks to `proxy.py` through a socket, with no key at all.
+
+**The box** (bubblewrap): no network, no home folder, no `/dev/kvm`, only `/usr`, the job's copy of the source and two sockets. The model has a shell in it. A hostile line in a log can ask for anything; in there it gets nothing.
+
+**Out through the sockets** go only:
+- requests to `/v1/messages`, cut down to known fields. No server tools (web search, web fetch, code execution), no addresses or files for the API to fetch, no MCP servers, no other price tiers
+- the CalicOS tools for `qemu` only. There are no real machines in its config, and calls that name one, or name a file of this computer, are refused before `tools/calicos_mcp.py` sees them
+
+**A test is Python with all rights,** so it gets a box too: the job's tests and the virtual machines run with no network and no home folder, on a copy of the source made inside the box, with the image and `/dev/kvm`. The harness of `qemu` is the checked-out `main`, not the job's copy.
+
+**A job can't change** the rules files, `tools/apiworker`, the MCP server, the fleet, `gate.py`, `vmslot.sh`, `ssh/`, the records or this page: such changes are left out and named in the report. Links, files over 1 MB and texts that look like a key are left out too.
+
+### What stays open
+
+- **Whatever the job reads goes to Anthropic:** the committed source, logs of the virtual machine, and the `machines` tool's view of who uses the fleet (job names and paths)
+- **The model can spend its job's money as it likes,** also a program in its box: the socket is there. The limit is the fence
+- The mount table inside a box (`/proc/self/mountinfo`) shows paths of this computer, the user name among them
+- **bubblewrap and KVM are the walls.** A fault in the Linux kernel or in QEMU's devices would get past them. `proxy.py` and `calicos_mcp.py` run outside with all rights and read what comes from a box
+- **No limit on disk space** in a job's folder. Memory and processes are limited for the service as a whole (8 GB, 4000)
+- **A branch is not safe because it exists.** Its code has run only in boxes. Read it before it runs anywhere else, tests included
+- Tests run on the ThinkStation only, never on the other computers
+- The service is a transient systemd unit: after a restart of the computer somebody types `start` again
+
 ## Steps
 
 1. [ ] The CalicOS tools, used by Claude Code. Measure whether they save time against plain SSH
    - [x] Built; all nine tools run against CalicOS in QEMU; `machines`, `read_file` and `log` on the MacBook; measured (above)
    - [ ] Switched on in Claude Code and used for real work
    - [ ] `run`, `write_file`, `screen` and `restart` on a real computer; anything on the HP
-2. [ ] The helper of note 56 checked against this page, with queue, limits, log, stop and the closed-off folder. All with pretend answers: a job that hangs, one that costs too much, no network, the credits gone in the middle, a log with orders in it
-3. [ ] Twenty jobs ready in the queue, with the standing list behind them
-4. [ ] The three commands for Steve, tried with a false key
+2. [x] The helper of note 56 checked against this page, with queue, limits, log, stop and the closed-off folder. All with pretend answers: a job that hangs, one that costs too much, no network, the credits gone in the middle, a log with orders in it
+3. [x] Twenty jobs ready in the queue, with the standing list behind them
+4. [x] The three commands for Steve, tried with a false key (against the pretend API only)
 5. [ ] The key, one small real job of each kind, and a look at the cost
 6. [ ] Run on. After a week: what was it worth?
 7. [ ] Part 3, CalicOS asks itself
