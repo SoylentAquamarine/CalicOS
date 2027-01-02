@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The SSH client in QEMU: python3 -B tools/tests/ssh_client_vm.py IMAGE [--inject] [--only PART,...] [--weak]
 
-Two servers on this computer's loopback: a real OpenSSH with keys made for this run (build/ssh_client), and
+Two servers on this computer's loopback: a real OpenSSH with keys made for this run (build/ssh_client-PART), and
 ssh_bad_server.py, which breaks the rules in many ways. The system's sshd and ~/.ssh are not used.
 The screen is compared with tmux, which reads the same bytes. Parts: bad, run, copy, put, left, dead, cable, card, use, large, screen, term, end.
 --inject: put this worktree's SSH files into the copy of the image. --weak: a processor without RDRAND.
@@ -74,7 +74,8 @@ CVt *VtTest(U8 *file,I64 cols,I64 rows)
 
 class Tests:
     def __init__(self, args):
-        self.folder = ROOT / "build/ssh_client"
+        # One folder for each choice of parts: gate runs them side by side, and one cleared what another used
+        self.folder = ROOT / ("build/ssh_client-" + args.only.partition(",")[0])
         shutil.rmtree(self.folder, ignore_errors=True)
         self.folder.mkdir(parents=True)
         self.failed = 0
