@@ -465,8 +465,16 @@ def cut(image, folder, say):
         sv.run("mcopy", "-o", "-i", c, "-", "::/Home/" + name, data=data)
     log, overlay = folder / "writes.log", folder / "top.qcow2"
     drives = pc.qemu_args(raw, overlay, log, "sata")
-    end = time.time() + 45  # The overlay can't be read while it is in use: look for the text in the log
-    text, _ = vm(folder, drives, 60, lambda: "END\n" if time.time() > end else "")
+    # The overlay can't be read while it is in use: look for the last text in the log. Not a fixed time: on a busy
+    # computer the start alone took longer than the 45 seconds that were here
+
+    def ended():
+        data = log.read_bytes() if log.exists() else b""
+        at = data.find(b"END\n")
+        while at >= 0 and at % 512:
+            at = data.find(b"END\n", at + 1)
+        return "END\n" if at >= 0 else ""
+    text, _ = vm(folder, drives, 180, ended)
     entries = pc.read_log(log, raw.stat().st_size)
     disk = raw.open("r+b")
     data = log.open("rb")
