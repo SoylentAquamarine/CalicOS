@@ -7,7 +7,6 @@
 
 A test is Python with all the rights of its user; here those are a copy of the tree, the image and /dev/kvm."""
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,16 +18,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import box  # noqa: E402
 
 TOOLS = Path(__file__).resolve().parents[1]
-SKIP = shutil.ignore_patterns(".git", "build", "__pycache__")
+COPY = ("tar -C /tree --exclude=./.git --exclude=./build --exclude=__pycache__ -cf - . | tar -C /work -xf - "
+        "&& mkdir -p /work/build && cd /work && exec \"$@\"")
 
 
 def test(image, tree, argv, scratch, kvm):
     work = Path(scratch) / "work"
-    shutil.copytree(tree, work, symlinks=True, ignore=SKIP)
-    (work / "build").mkdir(exist_ok=True)
-    ro = [(image, "/image.raw")] if image != "-" else []
-    return subprocess.call(box.command(scratch, ["/usr/bin/python3", "-B", *argv], ro=ro,
-                                       rw=[(work, "/work")], kvm=kvm, cwd="/work"), stdin=subprocess.DEVNULL)
+    work.mkdir()
+    ro = [(tree, "/tree")] + ([(image, "/image.raw")] if image != "-" else [])
+    # The copy is made inside the box: the job may still be at work in its tree, and a link it puts there
+    # can lead nowhere in here.
+    inner = ["/bin/sh", "-c", COPY, "sh", "/usr/bin/python3", "-B", *argv]
+    return subprocess.call(box.command(scratch, inner, ro=ro, rw=[(work, "/work")], kvm=kvm, cwd="/work"),
+                           stdin=subprocess.DEVNULL)
 
 
 def guest(image, folder, parent, scratch):

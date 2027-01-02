@@ -59,6 +59,7 @@ def cmd_key(args, conf):
 
 def cmd_test(args, conf, upstream=None):
     ready(conf)
+    runner.stop_file().unlink(missing_ok=True)      # of an earlier "stop"
     ledger = Ledger()
     run = ledger.begin("test", MODELS["haiku"])
     gate = Gate(conf, ledger, run, 0.05, config.read_key(), upstream)
@@ -70,6 +71,8 @@ def cmd_test(args, conf, upstream=None):
         result, words, error, _ = runner.talk(conf, gate, job, folder, folder / "tree", None, tiny=True)
         if result and not result["is_error"] and result["subtype"] == "success" and not gate.halt:
             state = "done"
+    except runner.Stopped:
+        error = "stopped by hand"
     finally:
         shutil.rmtree(folder, ignore_errors=True)
         cost = ledger.job_spent(run)
@@ -89,6 +92,8 @@ def cmd_start(args, conf):
     if active():
         raise Refused("it runs already")
     subprocess.run(["systemd-run", "--user", "--unit", UNIT, "--collect", "--quiet", "-p", "TimeoutStopSec=20",
+                    # the worker ends its own; what is left after that is killed. The limits hold for all of it
+                    "-p", "KillMode=mixed", "-p", "MemoryMax=8G", "-p", "TasksMax=4000",
                     "-p", f"StandardOutput=append:{config.state_dir()}/service.log",
                     "-p", f"StandardError=append:{config.state_dir()}/service.log",
                     sys.executable, "-B", str(APP / "tools/apiworker"), "run"], check=True)

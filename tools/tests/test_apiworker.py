@@ -243,6 +243,25 @@ class Branch(Case):
                           self.root)
 
 
+@unittest.skipUnless(os.access(box.BWRAP, os.X_OK), "no bubblewrap")
+class TestsInTheBox(Case):
+    def test_a_link_in_the_tree_leads_nowhere_and_failing_is_seen(self):
+        work = self.root / "work"
+        tree.export(self.repo, "main", work)
+        (work / "tools/tests/stolen").symlink_to(config.key_path())
+        (work / "tools/tests/test_link.py").write_text(
+            "import os,unittest\nclass T(unittest.TestCase):\n    def test(self):\n"
+            "        self.assertTrue(os.path.islink('tools/tests/stolen'))\n"
+            "        self.assertFalse(os.path.exists('tools/tests/stolen'))\n")
+        (work / "tools/tests/test_bad.py").write_text(
+            "import unittest\nclass T(unittest.TestCase):\n    def test(self): self.fail()\n")
+        log = self.root / "log"
+        self.assertEqual(runner.run_test(config.load(), "tools.tests.test_link", work, None, log), "PASS",
+                         log.read_text())
+        self.assertEqual(runner.run_test(config.load(), "tools.tests.test_bad", work, None, log), "FAIL (exit 1)")
+        self.assertEqual(runner.run_test(config.load(), "doc_vm", work, None, log), "not run (no image)")
+
+
 class ToolFilter(unittest.TestCase):
     def call(self, name, **args):
         return gatetools.allowed({"jsonrpc": "2.0", "id": 1, "method": "tools/call",

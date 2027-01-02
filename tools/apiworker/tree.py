@@ -13,6 +13,7 @@ PROTECTED = ("AGENTS.md", "CLAUDE.md", "*/CLAUDE.md", "*/AGENTS.md", ".claude/*"
              "*Keys.HC")
 IGNORED = ("*.pyc", "*.raw", "*.img", "*.qcow2", "*.iso")
 BIGGEST = 1 << 20
+MOST = 100
 
 
 def git(repo, *args, data=None, env=None):
@@ -81,7 +82,7 @@ def changes(tree, base_files, key=""):
             info = os.stat(full)
             mode = "100755" if info.st_mode & 0o100 else "100644"
             if info.st_size > BIGGEST:
-                if not old or info.st_size != len(Path(full).read_bytes()) or blob(Path(full).read_bytes()) != old[1]:
+                if not old or info.st_size > 64 * BIGGEST or blob(Path(full).read_bytes()) != old[1]:
                     left.append(f"{path} (over 1 MB)")
                 continue
             with open(full, "rb") as f:
@@ -100,6 +101,9 @@ def changes(tree, base_files, key=""):
                 left.append(f"{path} (protected, deleted)")
             else:
                 found[path] = None
+    if len(found) > MOST:
+        left.append(f"{len(found)} changed files, more than {MOST}: none taken")
+        found = {}
     return found, sorted(left)
 
 

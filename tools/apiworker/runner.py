@@ -1,4 +1,5 @@
 """The queue, one job from start to report, and the loop of the service."""
+import fcntl
 import json
 import os
 import re
@@ -171,6 +172,7 @@ def talk(conf, gate, job, folder, work, image, tiny=False):
                     pass
         except TimeoutError:
             timed_out = True
+        check_stop()
     finally:
         if p:
             if p.poll() is None:
@@ -219,6 +221,7 @@ def run_test(conf, name, work, image, log):
                 except (OSError, subprocess.TimeoutExpired):
                     os.killpg(p.pid, signal.SIGKILL)
                     p.wait()
+    check_stop()
     return "PASS" if p.returncode == 0 else f"FAIL (exit {p.returncode})"
 
 
@@ -249,7 +252,8 @@ def do_job(conf, ledger, job, key, upstream=None):
     model = MODELS[job.get("model", "haiku")]
     usd = min(job.get("usd", conf["job_usd"]), conf["job_usd"])
     money = ledger.money(conf)
-    if min(money["day_left"], money["month_left"]) < min(usd, 0.5 * money["day_limit"], 0.25):
+    need = max(min(usd, 0.8 * money["day_limit"]), 0.01)
+    if min(money["day_left"], money["month_left"]) < need:
         return "waiting", "today's money is used up"
     image = image_of(conf)
     if job.get("vm") and not image:
@@ -344,7 +348,13 @@ def serve(once=False, upstream=None):
     state_dir = config.state_dir()
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     stop_file().unlink(missing_ok=True)
+    only = open(state_dir / "lock", "w")
+    said = ""
     try:
+        try:
+            fcntl.flock(only, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Refused("a worker runs already")
         while True:
             check_stop()
             if halt_file().exists():
@@ -354,14 +364,16 @@ def serve(once=False, upstream=None):
             if too_many_failures(ledger):
                 halt(f"{FAILURES} jobs failed in a row")
                 continue
-            job = next(queue(conf, ledger), None)
+            job = next((j for j in queue(conf, ledger) if not j.get("vm") or image_of(conf)), None)
             if job is None:
                 if once:
                     return 0
                 nap(600)
                 continue
             state, report = do_job(conf, ledger, job, key, upstream)
-            print(report, flush=True)
+            if report != said:
+                print(report, flush=True)
+            said = report
             if state == "halted":
                 halt(report.split("\n")[1].removeprefix("why: "))
             if once:
@@ -372,5 +384,6 @@ def serve(once=False, upstream=None):
         print("stopped", flush=True)
         return 130
     finally:
+        only.close()
         for s, handler in old.items():
             signal.signal(s, handler)
