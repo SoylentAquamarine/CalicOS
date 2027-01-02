@@ -137,7 +137,7 @@ def q_version():
   if (e) return e->val;
   return 0;
 }
-"CL %s %s %d CL-END\n",ClFun("calicos_ver"),ClFun("calicos_build"),ToI64(tS);'''
+"CL %s|%s|%d CL-END\n",ClFun("calicos_ver"),ClFun("calicos_build"),ToI64(tS);'''
 
 
 def q_read(path, start, most, tail=False):
@@ -177,7 +177,7 @@ def q_list(path):
     if (de->attr&RS_ATTR_DIR) kind='d';
     if (n++<3000) "%%c|%%d|%%D %%T|%%s\n",kind,de->size,de->datetime,de->datetime,de->name;
   }
-  "CL %%d CL-END\n",n;
+  "%%d CL-END\n",n;
   DirTreeDel(all);
 }
 ClList;''' % (is_dir, mask)
@@ -269,10 +269,10 @@ Q_STOP = 'ExeFile("C:/Home/Wdt.HC");WdtStop;WdtRep;'
 
 def said(text):
     """What stands between CL and CL-END in an answer."""
-    m = re.search(r"CL ?(.*?) ?CL-END", text, re.S)
+    m = re.search(r"CL ?(.*)CL-END", text, re.S)     # to the last mark: a file's name may hold it
     if not m:
         raise Refused("the machine gave an unexpected answer:\n" + marked("answer", plain(text[-600:])))
-    return m[1]
+    return m[1].rstrip(" ")
 
 
 def png(width, height, palette, rle):
@@ -804,9 +804,9 @@ class Server:
             what = f"{n} ({m.kind}{', watchdog' if m.watchdog else ''})"
             try:
                 with m.session(call, args.get("wait", 0), 60) as s:
-                    got = s.ask(q_version(), 30, tries=2).split()
+                    got = s.ask(q_version(), 30, tries=2).split("|")
                 ver, build, up = plain(got[0])[:20], plain(got[1])[:20], int(got[2])
-                lines.append(f"{what}: free, CalicOS {ver} build {build}, up {up // 3600} h {up // 60 % 60} min")
+                lines.append(f"{what}: free, CalicOS {ver}, {build}, up {up // 3600} h {up // 60 % 60} min")
             except Busy as e:
                 who = m.holder() if m.kind != "qemu" else None
                 lines.append(f"{what}: in use" + (f" by {who}" if who else "") + ", not asked")

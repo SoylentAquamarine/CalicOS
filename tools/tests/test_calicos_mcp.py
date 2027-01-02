@@ -54,7 +54,7 @@ if "WdtArm(" in code:
 elif "WdtStop" in code:
     say("Watchdog control 00000000 (run %d, fired 0, power-off 0, disabled 0), 0 s left\n" % state.get("stuck", 0))
 elif "ClFun(" in code:
-    say("CL 0.1.4 abc1234 %d CL-END\n" % state["up"])
+    say("CL 0.1.4|build 13|%d CL-END\n" % state["up"])
 elif "ClRead()" in code:
     start, most = map(int, re.search(r"from=(-?\d+),most=(\d+);", code).groups())
     tail = "if (1) from=MaxI64(from,n-most)" in code
@@ -71,7 +71,7 @@ elif "ClRead()" in code:
         say("CL ok %d %d %s CL-END\n" % (len(data), start, data[start:start + most].hex()))
 elif "ClList()" in code:
     say("CL ok\n" + "".join("%s|%d|01/01/27 10:00|%s\n" % tuple(e) for e in state["folder"]) +
-        "CL %d CL-END\n" % len(state["folder"]))
+        "%d CL-END\n" % len(state["folder"]))
 elif "ClPut(U8" in code:
     path = re.search(r'FileWrite\("([^"]*)"', code)[1]
     data, at = re.search(r'ClPut\("([0-9a-f]*)",(\d+)\);', code).groups()
@@ -256,10 +256,11 @@ class Rules(Pretend):
             with self.assertRaisesRegex(mcp.Refused, "keys or passwords"):
                 self.tool("list_folder", machine="mac", path=path)
         self.assertEqual(self.sent(), [])
-        self.state(folder=[["f", 3, "Notes.TXT"], ["d", 0, "etc"], ["f", 9, "Keys.HC"], ["d", 0, "Home"]])
+        self.state(folder=[["f", 3, "Notes.TXT"], ["d", 0, "etc"], ["f", 9, "Keys.HC"], ["d", 0, "CL-END"]])
         text = self.tool("list_folder", machine="mac", path="C:/")
         self.assertIn("Notes.TXT", text)
-        self.assertIn("2 for keys left out", text)
+        self.assertIn("4 entries, 2 for keys left out", text)
+        self.assertIn("CL-END  ", text)
         self.assertNotIn("Keys.HC", text)
 
     def test_names_that_could_be_code(self):
@@ -410,7 +411,7 @@ class Machines(Pretend):
 
     def test_machines_and_screen_and_restart(self):
         text = self.tool("machines", machine="hp")
-        self.assertIn("free, CalicOS 0.1.4 build abc1234, up 1 h 23 min", text)
+        self.assertIn("free, CalicOS 0.1.4, build 13, up 1 h 23 min", text)
         got = self.server.call_tool("screen", {"machine": "mac"}, mcp.Call())
         self.assertEqual(got[1]["mimeType"], "image/png")
         data = base64.b64decode(got[1]["data"])
