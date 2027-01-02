@@ -105,7 +105,16 @@ CJob *TaskText(CTask *srv,CTask *master,U8 *data,I64 flags)
     if (Bt(&flags,JOBf_HIGHEST_PRIORITY) || task==srv) {
       if (task!=srv)
 	TaskWait(srv);
-      task=Spawn(&InputFilterTask,NULL,"Input Filter",,srv);
+      try
+	task=Spawn(&InputFilterTask,NULL,"Input Filter",,srv);
+      catch {//No memory for it. The text isn't sent, and who sends goes on: it could be anybody
+	task=NULL;
+	if (Fs->except_ch=='OutMem') Fs->catch_except=TRUE;
+      }
+      if (!task) {
+	JobDel(res);
+	return NULL;
+      }
       CLI
       TaskLinksLock;
       task->next_input_filter_task=srv->next_input_filter_task;
