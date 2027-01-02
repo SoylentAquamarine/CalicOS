@@ -143,7 +143,12 @@ if "tools/calicos_mcp_guest.py" in argv:
     folder = Path(argv[-2])
     if not (home / "noplace").exists():
         (folder / "guest.json").write_text(json.dumps({"port": 1, "key": "k", "known": "h"}))
-    while not (folder / "stop").exists():
+    parent = int(argv[-1])
+    while folder.exists() and not (folder / "stop").exists():    # as the real one: also when the server is gone
+        try:
+            os.kill(parent, 0)
+        except OSError:
+            break
         time.sleep(0.05)
 elif "boom" in argv:
     print("FAIL something")
