@@ -27,6 +27,8 @@
 #define OP_IN           6
 #define OP_READ         7
 #define OP_WRITE        8
+#define OP_IN16         9
+#define OP_OUT16        10
 
 class CDevice
 {//As the registers at 0, 4 and 8 read. BDF is as in port CF8.
@@ -43,6 +45,7 @@ class CCase
   U64i map_bad;         //From this GetMemoryMap on they fail, 0: none
   U64i scan;            //Run LdrDmaOff as well
   U64i dog;             //The watchdog's control register
+  U64i tco;             //Intel's watchdog: 0 off, 1 as since 2018, 2 its bit 0 is stuck at 0
   U64i devices;
   U8 inf[40];
 };
@@ -62,6 +65,7 @@ class CTest
   COp *op;
   U64i ops,maps,exits;
   U32i pci,dog,count;   //Port CF8, the watchdog's registers
+  U32i smb_base,smb_ctl,tco[16]; //Intel's
 };
 #define TEST (LDR->image(CTest *))
 
@@ -140,6 +144,10 @@ U32i *Register(U32i at)
   CTest *t=TEST;
   CDevice *d=t->dev;
   U64i i;
+  if (at==0x8000FC50)
+    return &t->smb_base;
+  if (at==0x8000FC54)
+    return &t->smb_ctl;
   for (i=0;i<t->c->devices;i++) {
     if ((at&0xFFFFFF00)==(d->bdf|0x80000000)) {
       if ((at&255)==0)
@@ -179,6 +187,27 @@ U32i efiapi TestIn(U64i port)
   }
   Trace(OP_IN,port,v,0);
   return v;
+}
+
+U32i efiapi TestIn16(U64i port)
+{
+  CTest *t=TEST;
+  U32i v=0xFFFF;
+  if (port>=0x400 && port<0x420)
+    v=t->tco[(port-0x400)>>1];
+  Trace(OP_IN16,port,v,0);
+  return v;
+}
+
+U0 efiapi TestOut16(U64i port,U32i v)
+{
+  CTest *t=TEST;
+  Trace(OP_OUT16,port,v,0);
+  if (port<0x400 || port>=0x420)
+    return;
+  if (port==0x408 && t->c->tco==2)
+    v=v&0xFFFE;
+  t->tco[(port-0x400)>>1]=v;
 }
 
 U32i efiapi TestRead(U64i at)
@@ -258,6 +287,13 @@ U0 OneCase()
   t->pci=0;
   t->dog=c->dog;
   t->count=0x55;
+  LdrFill(t->tco,0,64);
+  t->tco[4]=0x1101;     //Bits 12 and 8 set: 8 is cleared by writing 1
+  t->tco[9]=0x8004;
+  t->smb_base=0x401;
+  t->smb_ctl=0;
+  if (c->tco)
+    t->smb_ctl=0x100;
 
   // 1. Buffers and checks: message, its number, end of memory, page tables.
   bad=LdrMapAlloc;
@@ -377,6 +413,8 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
   t->calls.halt=&TestHalt;
   t->calls.in32=&TestIn;
   t->calls.out32=&TestOut;
+  t->calls.in16=&TestIn16;
+  t->calls.out16=&TestOut16;
   t->calls.read32=&TestRead;
   t->calls.write32=&TestWrite;
   t->out=result;

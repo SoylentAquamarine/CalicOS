@@ -97,8 +97,8 @@ U64i LdrMapBuild(U8 *map,U64i size,U64i stride,U8 *k)
     }
   }
 
-  // One entry more than there can be: the zero that ends the table.
-  LdrFill(k+LDRK_E820,0,(LDR_E820_MAX+1)*sizeof(CLdrE820));
+  // Also the zero that ends the table, and the place for the partition.
+  LdrFill(k+LDRK_E820,0,LDR_E820_INFO*sizeof(CLdrE820));
   LdrCopy(k+LDRK_E820,r,n*sizeof(CLdrE820));
 
   // E801 has the KB from 1 MB up to 16 MB, only as far as it is all free (the
@@ -143,6 +143,11 @@ U0 LdrHandoff(U8 *k,U64i mode,U8 *map,U64i size,U64i stride)
   *(k+LDRK_PHYS)(U64i *)=LdrMapBuild(map,size,stride,k);
   LdrCopy(k+LDRK_E820+LDR_E820_INFO*sizeof(CLdrE820),&l->inf,
         sizeof(CLdrEfiInfo));
+  if (l->part_ok) {
+    g=k+LDRK_E820+LDR_E820_PART*sizeof(CLdrE820);
+    *g(U32i *)=LDR_PART_SIG;
+    LdrCopy(g+4,l->part,16);
+  }
   *(k+LDRK_PCI)(U16i *)=256;
   // The boot segments start at the kernel. A descriptor has bits 0-23 of its
   // base in bytes 2-4 and the rest in byte 7.

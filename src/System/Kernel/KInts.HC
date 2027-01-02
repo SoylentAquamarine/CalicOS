@@ -157,6 +157,7 @@ U0 IntsInit()
   OutU8(0x21,0x0D); //IW4
   OutU8(0xA1,0x09); //IW4
   OutU8(0x21,0xFA); //Mask all but IRQ0 (timer) and IRQ2 Cascade.
+  if (timer_tsc_hz) OutU8(0x21,0xFB);	//The old timer isn't used
   OutU8(0xA1,0xFF);
 }
 

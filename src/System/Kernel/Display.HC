@@ -97,16 +97,18 @@ Bool RawEfiInit()
 	46*sizeof(CMemE820);
   if (f[0]!='TEFI') return FALSE;
   w=f[4]; raw_efi_height=h=f[5]; raw_efi_pitch=f[6]*4;
-  if (w<gr_width || h<gr_height || f[3] || f[2]+raw_efi_pitch*h>0x100000000)
-    return FALSE;
+  if (w<gr_width || h<gr_height) return FALSE;
   raw_efi_s=w/640;
+  if (!raw_efi_s) return FALSE;
   raw_efi_rows=h/(16*raw_efi_s);
   if (!raw_efi_rows || raw_efi_pitch<w*4) return FALSE;
   if (raw_efi_rows>60) raw_efi_rows=60;
   raw_efi_x0=(w-640*raw_efi_s)/2;
   raw_efi_y0=(h-raw_efi_rows*16*raw_efi_s)/2;
   MemSet(raw_efi_chars,CH_SPACE,4800);
-  raw_efi_fb=dev.uncached_alias+f[2];
+//Newer Intel graphics have it above 4 GB, where the uncached alias ends
+  raw_efi_fb=MmioMap(f[2]|f[3]<<32,raw_efi_pitch*h);
+  if (!raw_efi_fb) return FALSE;
   if (!boot_screen[0]) MemSetU32(raw_efi_fb,0,raw_efi_pitch/4*h);
   raw_efi_state=1;
   return TRUE;

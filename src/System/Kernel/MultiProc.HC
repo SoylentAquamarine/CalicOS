@@ -168,10 +168,51 @@ U0 MPHalt()
   Busy(10000);
 }
 
+asm {
+_LAPIC_XAPIC::
+//Some firmware leaves the local APIC in x2APIC mode. Its registers in memory don't answer then, and whoever
+//waits for one waits forever. The way back is only over "off".
+	PUSH	RCX
+	PUSH	RDX
+	MOV	ECX,IA32_LAPIC_BASE
+	RDMSR
+	AND	EAX,0xC00
+	CMP	EAX,0xC00
+	JNE	@@05
+	RDMSR
+	AND	EAX,0xFFFFF3FF
+	WRMSR
+	OR	EAX,0x800
+	WRMSR
+	MOV	EAX,1
+	JMP	@@10
+@@05:	XOR	EAX,EAX
+@@10:	POP	RDX
+	POP	RCX
+	RET
+}
+_extern _LAPIC_XAPIC I64 LapicXapic(); //TRUE: it was in x2APIC mode
+
+Bool lapic_x2=FALSE;	//It was, on the first processor
+
+U0 LapicPic()
+{//The old interrupt controller's line to this processor (LINT0). Firmware connects it, but a local APIC that was
+//off a moment ago has forgotten that. Not if the I/O APIC passes it on: then each one would come twice.
+  U32 *l=dev.uncached_alias+LAPIC_LVT_LINT0;
+  U8 *io=dev.uncached_alias+IOAPIC_REG;
+  I64 v;
+  if (!(*l&0x10000)) return;
+  *io=0x10;
+  v=*(dev.uncached_alias+IOAPIC_DATA)(U32 *);
+  if (v!=0xFFFFFFFF && v&0x10700==0x700) return;
+  *l=0x700;	//"From outside", not masked
+}
+
 U0 MPAPICInit()
 {//Called by adam during start-up
 //and other cores during initialization
   //after $LK,"Core0StartMP",A="MN:Core0StartMP"$().
+  if (LapicXapic) lapic_x2=TRUE;
   *(dev.uncached_alias+LAPIC_SVR)(U32 *)|=LAPICF_APIC_ENABLED;
   dev.mp_apic_ids[Gs->num]=*(dev.uncached_alias+LAPIC_APIC_ID)(U32 *)>>24;
   *(dev.uncached_alias+LAPIC_LDR)(U32 *)=dev.mp_apic_ids[Gs->num]<<24;
@@ -181,6 +222,7 @@ U0 MPAPICInit()
   //  MemSet(dev.uncached_alias+LAPIC_ISR,0,0x20);
   //  MemSet(dev.uncached_alias+LAPIC_TMR,0,0x20);
 
+  if (!Gs->num) LapicPic;
   SetRAX(Gs->tss->tr);
   LTR	AX
   if (Gs->num) {
@@ -317,6 +359,7 @@ U0 Core0StartMP()
     }
   }
   MemSet(&cpu_structs[1],0,sizeof(CCPU)*(MP_PROCESSORS_NUM-1));
+  if (lapic_x2) "The firmware had left the local APIC in x2APIC mode\n";
 
   //When you start-up other cores, they jump to an addr
   //specified by a byte vect number, $LK,"MPN_VECT",A="MN:MPN_VECT"$ which corresponds

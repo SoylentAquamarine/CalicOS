@@ -15,6 +15,36 @@ I64 DiskGptRead(CBlkDev *bd,U8 *g)
   return n;
 }
 
+U8 *BootPart()
+{//The GPT's own number (16 bytes) of the partition our loader was started from. NULL: an older loader, the
+//BIOS, or a disk with the old kind of partition table. This partition is C, whatever else there is.
+  U32 *p=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
+	45*sizeof(CMemE820);
+  if (p[0]=='PART') return p+1;
+  return NULL;
+}
+
+I64 BootPartFind(CBlkDev *bd,I64 *_first=NULL,I64 *_size=NULL)
+{//Is that partition on this disk? Its place in the table, or -1.
+  U8 *boot=BootPart,*g,*e;
+  I64 i,n,first,last,res=-1;
+  if (!boot) return -1;
+  g=CAlloc(5*BLK_SIZE);
+  n=DiskGptRead(bd,g);
+  for (i=0;i<n && res<0;i++) {
+    e=g+BLK_SIZE+i*128;
+    first=*(e+32)(I64 *);
+    last=*(e+40)(I64 *);
+    if (!MemCmp(e+16,boot,16) && first>0 && last>=first && last<=bd->max_blk) {
+      res=i;
+      if (_first) *_first=first;
+      if (_size) *_size=last-first+1;
+    }
+  }
+  Free(g);
+  return res;
+}
+
 CDrv *ExtDrvAdd(CBlkDev *bd,U8 l,I64 offset,I64 size,I64 num)
 {
   CDrv *dv;
@@ -56,7 +86,7 @@ I64 ExtMountDisk(CBlkDev *bd,CMasterBoot *mbr,I64 native_cnt)
       res++;
       l=NVKNextLet(l+1);
     }
-  if (!native_cnt && !res && mbr->p[0].type==0xEE) {
+  if (!res && mbr->p[0].type==0xEE) {
     g=CAlloc(5*BLK_SIZE);
     n=DiskGptRead(bd,g);
     for (i=0;i<n && l;i++) {

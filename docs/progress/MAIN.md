@@ -24,6 +24,18 @@
 
 ## Log
 
+**1 Jan, 20:16. Build 10 passes every hardware test on the MacBook.** Three restarts of 30 s each, 389 MB in one program, sound, clock, SQLite.
+- *Storage failed first, as expected:* eleven old folder entries and one lost block of 16 KB, all from older versions. `DirUpFix` repaired the entries, `DskChk` freed the block. The file check finds no problems now, and the repeated storage test passes
+- *Still open:* mouse, keyboard and sound by hand (Steve), and the HP
+
+**1 Jan, 20:12. Build 10 is on the MacBook.** It started at the first try, its hardware tests are running.
+- *Before that:* VirtualBox seven of seven, and ten of ten for the machine with the disk fault (110). The last seven ring 3 tests on the final version, all passed
+- *HP:* Arch is on its own disk beside CalicOS. It was started from CalicOS without the stick, and a normal restart led back. But CalicOS then had no network. The cause isn't known yet: a small GRUB stands in front as a bridge and may leave the network card running. Steve has to put the original loader back at the keyboard, then the HP gets build 10
+- *A mistake on the way:* the HP was restarted into Arch with a one-time entry of the firmware, and the firmware ignored it. The trial in a virtual machine couldn't show that
+- *Found by it:* drives that CalicOS formatted before 29 December have a 0 where the standard wants a mark in the file table. CalicOS, Windows and Linux don't mind, GRUB does. New drives are right
+- *Instead of the bridge:* our own loader learns to start another system once, from a note. Written, in testing
+- *Build 11:* the crash record keeps its place at a start, and messages between processors no longer get lost. Its full series runs
+
 **1 Jan, 19:37. VirtualBox: all seven machines pass. The scheduler runs, and the HP helps with tests.**
 - *VirtualBox, the version for build 10:* seven of seven. The machine with the disk fault (110) is being repeated up to ten times, the first repeat passed
 - *USB:* all eleven cases of sticks put in and pulled out pass, and `usb_watch_vm inside` passed twice

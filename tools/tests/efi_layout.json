@@ -244,11 +244,13 @@
    }
   },
   "CEfiRuntime": {
-   "size": 96,
+   "size": 112,
    "fields": {
     "Hdr": [0, 24],
     "GetVariable": [72, 8],
-    "SetVariable": [88, 8]
+    "GetNextVariableName": [80, 8],
+    "SetVariable": [88, 8],
+    "ResetSystem": [104, 8]
    }
   },
   "CEfiBlockIo": {

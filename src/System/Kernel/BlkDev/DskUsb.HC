@@ -1901,12 +1901,13 @@ U0 UsbUnmount()
 _extern BIOS_SLOT_FLAGS U8 bios_slot_flags;
 
 I64 SlotFlags()
-{//What the loader chose (docs/UPDATE-SWAP.md): 8 the second system runs, 16 as a try.
+{//What the loader chose (docs/UPDATE-SWAP.md): 8 the second system runs, 16 as a try,
+//256 its watchdog runs (STARTUP.TXT).
 //UEFI uses the second handoff word. KStart16 saves the same bits from BL.
   U32 *f=(mem_boot_base&0xFFFFFFFF)+offset(CKernel.mem_E820)-sizeof(CBinFile)+
 	46*sizeof(CMemE820);
   if (f[0]!='TEFI') return bios_slot_flags;
-  return f[1]&(8|16|BOOTm_LAYOUT);
+  return f[1]&(8|16|BOOTm_LAYOUT|256);
 }
 
 Bool UsbIsBoot()

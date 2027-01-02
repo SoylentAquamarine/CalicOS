@@ -91,8 +91,9 @@ def from_c():
     # and packs the GDT register in a nameless struct.
     slots = {int(n) + 3 for n in re.findall(r"rt\[3 \+ (\d+)\]", text)}
     assert slots == {9, 11}, slots
-    classes["CEfiRuntime"] = {"size": 96, "fields": {
-        "Hdr": [0, 24], "GetVariable": [72, 8], "SetVariable": [88, 8]}}
+    classes["CEfiRuntime"] = {"size": 112, "fields": {
+        "Hdr": [0, 24], "GetVariable": [72, 8], "GetNextVariableName": [80, 8],
+        "SetVariable": [88, 8], "ResetSystem": [104, 8]}}
     # is_removable reads EFI_BLOCK_IO_PROTOCOL as numbers: Media is the second pointer,
     # RemovableMedia the byte at 4 behind it.
     assert "((UINT8 *)io[1])[4]" in text
@@ -156,7 +157,7 @@ class Layout(unittest.TestCase):
                 extra = {f for f in have["fields"] if f not in want["fields"]}
                 if name == "CEfiRuntime":  # the C loader has no names for these
                     extra -= {"GetTime", "SetTime", "GetWakeupTime", "SetWakeupTime",
-                              "SetVirtualAddressMap", "ConvertPointer", "GetNextVariableName"}
+                              "SetVirtualAddressMap", "ConvertPointer", "GetNextHighMonotonicCount"}
                 if name.startswith("CEfiBlock"):
                     extra -= {"Revision", "MediaId"}
                 self.assertTrue(all(f.startswith("pad") for f in extra), extra)

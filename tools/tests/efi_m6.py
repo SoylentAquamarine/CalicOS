@@ -38,7 +38,7 @@ MB, GB = 1 << 20, 1 << 30
 LIMIT = 0x97000
 TABLES = 0x4000000  # TEST_TABLES
 DOG = 0xFEB00000
-PAGES, MAP, EXIT, HALT, OUT, IN, READ, WRITE = range(1, 9)  # OP_ in ExitTest.HC
+PAGES, MAP, EXIT, HALT, OUT, IN, READ, WRITE, IN16, OUT16 = range(1, 11)  # OP_ in ExitTest.HC
 
 # The C side. Its text is not changed: port instructions and the watchdog's registers fault in
 # a Linux program, and the handlers below stand in for the devices.
@@ -64,7 +64,7 @@ static void *memset_(void *d, int v, UINTN n) { UINT8 *p = d; while (n--) *p++ =
 C_TAIL = r"""
 typedef struct {
   UINT64 self_lo, self_hi, stack_at, staged, kernel_at, kernel_size, map_need, map_at, map_status,
-         table_at, table_status, covered, refuse, map_bad, scan, dog, devices;
+         table_at, table_status, covered, refuse, map_bad, scan, dog, tco, devices;
   UINT8 inf[40];
 } CASE;
 typedef struct { UINT32 bdf, id, command, kind; } DEVICE;
@@ -263,7 +263,7 @@ class Made:
         self.v = dict(self_lo=0x7E000000, self_hi=0x7E081000, stack_at=0x7FE90ABC, staged=0,
                       kernel_at=0x7C00, kernel_size=0x7F000, map_need=5000, map_at=0x7D000000,
                       map_status=0, table_at=TABLES, table_status=0, covered=0, refuse=0, map_bad=0,
-                      scan=0, dog=0)
+                      scan=0, dog=0, tco=0)
         unknown = numbers.keys() - self.v
         assert not unknown, unknown
         self.v.update(numbers)
@@ -275,7 +275,7 @@ class Made:
         fb, width, height, pitch, form = self.info
         inf = struct.pack("<IIQ6I", 0x49464554 if width else 0, 0, fb, width, height, pitch, form, 0, 0)
         devices = [struct.pack("<4I", b << 16 | d << 11 | f << 8, *rest) for b, d, f, *rest in self.devices]
-        return struct.pack("<17Q", *self.v.values(), len(devices)) + inf + b"".join(devices)
+        return struct.pack("<18Q", *self.v.values(), len(devices)) + inf + b"".join(devices)
 
     def message(self):
         """What it must stop with, from the rules and not from either loader."""
@@ -365,6 +365,9 @@ def made_up():
         res[f"watchdog {dog:#x}"] = Made(dog=dog, devices=[amd])
     for name, number in (("older", 0x780B1022), ("Intel", 0x1E228086)):
         res[f"watchdog {name}"] = Made(devices=[(*amd[:3], number, *amd[4:])])
+    smbus = (0, 0x1F, 4, 0x34A38086, 0x02800003, 0x0C050030)
+    for name, tco in (("off", 0), ("since 2018", 1), ("before 2018", 2)):
+        res[f"watchdog of Intel {name}"] = Made(devices=[smbus], tco=tco)
     res["watchdog and devices"] = Made(devices=[*DEVICES, amd], scan=1, dog=2)
     return res
 
@@ -444,7 +447,34 @@ def hardware(case):
                     (WRITE, DOG, dog & 0x100 | 0x81, 0),
                     # Only ours, since 30 Dec 2026: does it run? The log says "armed" only then.
                     (READ, DOG, dog & 0x100 | stays | 1, 0)]
+    else:
+        res += intel(case.v["tco"], read)
     return res
+
+
+def intel(tco, read):
+    """Only ours, since 1 Jan 2027: Intel's watchdog, where AMD's isn't there. 300 s are 2 x 250 steps."""
+    res = []
+    if read(0x1F << 11 | 4 << 8, 0) & 0xFFFF != 0x8086:
+        if read(0x1F << 11, 0) & 0xFFFF == 0x8086:
+            raise ValueError("no made-up case has the older chipset")
+        return res
+    read(0x1F << 11 | 4 << 8, 8)
+
+    def config(at, value):
+        res.extend([(OUT, 0xCF8, 0x8000FC00 | at, 0), (IN, 0xCFC, value, 0)])
+    config(0x54, 0x100 if tco else 0)
+    if not tco:
+        return res
+    config(0x50, 0x401)
+    count, halt = 0x408, 0x800
+    res += [(IN16, count, 0x1101, 0), (OUT16, count, 0x1001 | halt, 0)]
+    if tco == 2:    # it can't be forbidden to reset: then it isn't known whether it may
+        return res + [(IN16, count, 0x1000 | halt, 0)]
+    return res + [(IN16, count, 0x1001 | halt, 0), (OUT16, count, 0x1000 | halt, 0), (IN16, count, 0x1000 | halt, 0),
+                  (OUT16, 0x404, 8, 0), (OUT16, 0x406, 2, 0), (IN16, 0x412, 0x8004, 0), (OUT16, 0x412, 0x8000 | 250, 0),
+                  (IN16, 0x412, 0x8000 | 250, 0), (OUT16, 0x400, 1, 0), (IN16, count, 0x1000 | halt, 0),
+                  (OUT16, count, 0x1000, 0), (IN16, count, 0x1000, 0)]
 
 
 def judge(name, case, c, ours):
@@ -473,6 +503,8 @@ def judge(name, case, c, ours):
     dogs = [x for x in hardware(case) if x[0] == READ]
     if len(dogs) == 3 and c["hardware"]:
         c = dict(c, hardware=c["hardware"] + dogs[2:])  # the C loader doesn't look again
+    elif not dogs and c["hardware"]:
+        c = dict(c, hardware=c["hardware"] + hardware(case)[len(c["hardware"]):])  # nor for Intel's
     for key in ("exit", "screen", "hardware"):
         if c[key] != ours[key]:
             at = next((i for i, (x, y) in enumerate(zip(c[key], ours[key])) if x != y), "the end")

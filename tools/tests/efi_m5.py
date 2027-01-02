@@ -303,12 +303,12 @@ def maps():
         "same-start": ([(7, 0, 256), (0, 0, 256), (9, 0, 1), *RAM], 48, 0),
         "empty-ranges": ([(7, 0, 0), (0, 0x100000, 0), *RAM, (6, 0x100000, 0)], 48, 0),
         "backwards": (list(reversed(lay([(7 if i % 3 else 10, 0x180000) for i in range(80)]))), 48, 0),
-        "exactly-45": (mixed[:45], 48, 0), "exactly-46": (mixed[:46], 48, 0),
+        "exactly-44": (mixed[:44], 48, 0), "exactly-45": (mixed[:45], 48, 0),
         "256-ranges": (mixed[:256], 48, 0), "257-ranges": (mixed[:257], 48, 0),
         "300-ranges": (mixed, 48, 0),
         "256-then-devices": (mixed[:256] + [(11, 0xF0000000, 16)] * 9, 48, 0),
         "devices-between": ([x for r in mixed[:200] for x in (r, (11, 0xF0000000, 1))], 48, 0),
-        "usable-45": (apart[:45], 48, 0), "usable-46": (apart[:46], 48, 0),
+        "usable-44": (apart[:44], 48, 0), "usable-45": (apart[:45], 48, 0),
         "usable-300": (apart, 48, 0),
         "usable-then-top": (last_reserved, 48, 0),
         "usable-and-holes": (lay([x for i in range(70) for x in ((7, 0x200000), (None, 0x1000))]), 48, 0),
@@ -505,7 +505,7 @@ def meaning(case, r):
         bad.append(f"{len(joined)} usable pieces, {len(mine)} in the table, {cut} reported")
     if lost != max(0, len([x for x in source if x[0] not in (11, 12)]) - 256):
         bad.append(f"{lost} entries reported as not used")
-    if len(got) > 45 or any(a+n > b for (a, n, _), (b, _, _) in zip(got, got[1:])):
+    if len(got) > 44 or any(a+n > b for (a, n, _), (b, _, _) in zip(got, got[1:])):
         bad.append("table too long or not in order")
     top, = struct.unpack_from("<Q", k, PHYS)
     if not lost and not cut and top != max((s+n for s, n, _ in clean), default=0):

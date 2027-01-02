@@ -94,7 +94,12 @@ class CEfiBoot
   U8 *Reserved,*RegisterProtocolNotify,*LocateHandle;
   EFI_STATUS efiapi (*LocateDevicePath)(CEfiGuid *protocol,U8 **path,
         EFI_HANDLE *device);
-  U8 *InstallConfigurationTable,*LoadImage,*StartImage,*Exit,*UnloadImage;
+  U8 *InstallConfigurationTable;
+  EFI_STATUS efiapi (*LoadImage)(U64i policy,EFI_HANDLE parent,U8 *path,
+        U8 *source,UINTN size,EFI_HANDLE *image);
+  EFI_STATUS efiapi (*StartImage)(EFI_HANDLE image,UINTN *size,CHAR16 **data);
+  U8 *Exit;
+  EFI_STATUS efiapi (*UnloadImage)(EFI_HANDLE image);
   EFI_STATUS efiapi (*ExitBootServices)(EFI_HANDLE image,UINTN key);
   U8 *GetNextMonotonicCount;
   EFI_STATUS efiapi (*Stall)(UINTN microseconds);
@@ -115,9 +120,13 @@ class CEfiRuntime
         *ConvertPointer;
   EFI_STATUS efiapi (*GetVariable)(CHAR16 *name,CEfiGuid *vendor,
         U32i *attr,UINTN *size,U8 *data);
-  U8 *GetNextVariableName;
+  EFI_STATUS efiapi (*GetNextVariableName)(UINTN *size,CHAR16 *name,
+        CEfiGuid *vendor);
   EFI_STATUS efiapi (*SetVariable)(CHAR16 *name,CEfiGuid *vendor,
         U32i attr,UINTN size,U8 *data);
+  U8 *GetNextHighMonotonicCount;
+  EFI_STATUS efiapi (*ResetSystem)(U32i type,EFI_STATUS status,UINTN size,
+        U8 *data);
 };
 
 class CEfiSystem

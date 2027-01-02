@@ -18,7 +18,13 @@
 //
 //Registers are reached through the chip's I/O port range (the first PCI range that is ports),
 //so 64-bit memory windows don't matter. Register names and bits follow Realtek's RTL8111/8168
-//datasheets and the Linux r8169 driver. NOT YET TESTED ON HARDWARE: the HP is the first test.
+//datasheets and the Linux r8169 driver.
+//
+//THE START doesn't trust what it finds. Another system may have run the card before us, and a
+//warm restart resets neither the PHY nor the management controller of the 8168ep. After Linux
+//the cable's link is still down when we start, and the HP's card then lost "receive and send on"
+//(CMD was 00 later). So we wake the card and the PHY, reset the card twice as Linux does, and
+//look at CMD again once the link is up, and once a second from then on.
 
 #define RTL_IDR0	0x00	//Card address, 6 bytes
 #define RTL_MAR0	0x08	//Group address filter, 8 bytes
@@ -69,7 +75,10 @@ I64 rtl_rx_pos,rtl_tx_pos;
 I64 rtl_isr_seen=0,rtl_rx_got=0,rtl_dump_n=0;
 U8 rtl_dump[1024];			//The first frames received, for the boot log
 rtl_dump[0]=0;
-U8 rtl_diag[256];	//What happened at the last start, for the boot log
+I64 rtl_bmcr=-1;			//PHY control register as we found it
+Bool rtl_reset_ok=FALSE;
+I64 rtl_check_at=0,rtl_lost=0,rtl_rescues=0;	//See RTL8168Check
+U8 rtl_diag[512];	//What happened at the last start, for the boot log
 rtl_diag[0]=0;		//Calico C doesn't clear global arrays: "not started"
 
 I64 RTL8168PhyRead(CHwDev *hw,I64 rg)
@@ -132,6 +141,28 @@ U0 RTL8168Wait(CHwDev *hw,I64 port,I64 bit,Bool high,I64 tries,I64 us)
   }
 }
 
+I64 RTL8168Xid(CHwDev *hw)
+{//Which chip of the family
+  return InU32(hw->io+RTL_TCR)>>20&0x7CF;
+}
+
+Bool RTL8168IsEp(CHwDev *hw)
+{
+  return RTL8168Xid(hw)==0x502;
+}
+
+Bool RTL8168IsG(CHwDev *hw)
+{//8168g, 8168gu, 8411b, 8168h, 8168m: receive gate and FIFOs as in the 8168ep, no controller
+  I64 x=RTL8168Xid(hw);
+  return x==0x4C0 || x==0x509 || x==0x5C8 || x==0x540 || x==0x541 || x==0x6C0;
+}
+
+Bool RTL8168IsF(CHwDev *hw)
+{//8168e-vl, 8168f, 8411: they know "the management controller owns the MAC" too
+  I64 x=RTL8168Xid(hw);
+  return x&0x7C8==0x2C8 || x==0x480 || x==0x481 || x&0x7C8==0x488;
+}
+
 U0 RTL8168StopCmac(CHwDev *hw)
 {
   OutU8(hw->io+RTL_IBCR2,InU8(hw->io+RTL_IBCR2)&~1);
@@ -143,36 +174,62 @@ U0 RTL8168StopCmac(CHwDev *hw)
 U8 rtl_ep_note[128];
 rtl_ep_note[0]=0;
 
-U0 RTL8168EpInit(CHwDev *hw)
-{//Before RTL8168Start's own setup. Only for the 8168ep (XID 0x502).
-  I64 i,dash,mcu0=InU8(hw->io+RTL_MCU);
-  dash=RTL8168EriRead(hw,0x128,RTL_ERI_OOB)&1;
-  RTL8168StopCmac(hw);
-  //rtl_hw_init_8168g
-  OutU32(hw->io+RTL_MISC,InU32(hw->io+RTL_MISC)|1<<19);	//Gate receive while we change things
-  Sleep(2);
-  for (i=0;i<100 && !(InU32(hw->io+RTL_TCR)&1<<11);i++)
+U0 RTL8168Gate(CHwDev *hw)
+{//Linux rtl_enable_rxdvgate: nothing comes in while we change things; wait for empty FIFOs
+  I64 i;
+  OutU32(hw->io+RTL_MISC,InU32(hw->io+RTL_MISC)|1<<19);
+  Busy(2000);
+  for (i=0;i<42 && !(InU32(hw->io+RTL_TCR)&1<<11);i++)
     Busy(100);
-  RTL8168Wait(hw,RTL_MCU,0x30,TRUE,100,100);
+  for (i=0;i<42 && InU8(hw->io+RTL_MCU)&0x30!=0x30;i++)
+    Busy(100);
+}
+
+Bool RTL8168Reset(CHwDev *hw)
+{//FALSE if the chip didn't finish
+  I64 i;
+  OutU8(hw->io+RTL_CMD,0x10);
+  for (i=0;i<1000;i++) {
+    if (!(InU8(hw->io+RTL_CMD)&0x10))
+      return TRUE;
+    Busy(100);
+  }
+  return FALSE;
+}
+
+U0 RTL8168Init(CHwDev *hw)
+{//Linux rtl_hw_initialize and rtl_hw_reset: take the card over, whoever had it before
+  I64 i,dash=0,mcu0=InU8(hw->io+RTL_MCU);
+  Bool ep=RTL8168IsEp(hw);
+  if (!ep && !RTL8168IsG(hw))
+    return;
+  if (ep) {
+    dash=RTL8168EriRead(hw,0x128,RTL_ERI_OOB)&1;
+    RTL8168StopCmac(hw);
+  }
+  //rtl_hw_init_8168g
+  RTL8168Gate(hw);
   OutU8(hw->io+RTL_CMD,InU8(hw->io+RTL_CMD)&~0x0C);
-  Sleep(1);
+  Busy(1000);
   OutU8(hw->io+RTL_MCU,InU8(hw->io+RTL_MCU)&~0x80);	//Not the management controller's any more
   RTL8168OcpModify(hw,0xE8DE,1<<14,0);
   RTL8168Wait(hw,RTL_MCU,2,TRUE,42,100);
   RTL8168OcpModify(hw,0xE8DE,0,1<<15);
   RTL8168Wait(hw,RTL_MCU,2,TRUE,42,100);
-  //Linux order: rtl_hw_initialize, then rtl_hw_reset, then driver_start
-  OutU8(hw->io+RTL_CMD,0x10);
-  for (i=0;i<100 && InU8(hw->io+RTL_CMD)&0x10;i++)
-    Busy(100);
-  //rtl8168ep_driver_start: tell the DASH firmware that a driver runs the card now
-  RTL8168EriWrite(hw,0x180,1,5,RTL_ERI_OOB);
-  RTL8168EriWrite(hw,0x30,1,RTL8168EriRead(hw,0x30,RTL_ERI_OOB)|1,RTL_ERI_OOB);
-  if (dash)
-    for (i=0;i<10000 && !(RTL8168EriRead(hw,0x124,RTL_ERI_OOB)&1);i++)
-      Busy(30);
-  StrPrint(rtl_ep_note,"8168ep: DASH %d, MCU %02X->%02X, MISC %08X",
-	dash,mcu0,InU8(hw->io+RTL_MCU),InU32(hw->io+RTL_MISC));
+  RTL8168Reset(hw);
+  if (ep) {
+    //rtl8168ep_driver_start: tell the DASH firmware that a driver runs the card now. Linux told
+    //it "driver stopped" when it shut down.
+    RTL8168EriWrite(hw,0x180,1,5,RTL_ERI_OOB);
+    RTL8168EriWrite(hw,0x30,1,RTL8168EriRead(hw,0x30,RTL_ERI_OOB)|1,RTL_ERI_OOB);
+    if (dash)
+      for (i=0;i<10000 && !(RTL8168EriRead(hw,0x124,RTL_ERI_OOB)&1);i++)
+	Busy(30);
+    StrPrint(rtl_ep_note,"8168ep: DASH %d, MCU %02X->%02X, MISC %08X",
+	  dash,mcu0,InU8(hw->io+RTL_MCU),InU32(hw->io+RTL_MISC));
+  } else
+    StrPrint(rtl_ep_note,"XID %03X, MCU %02X->%02X",
+	  RTL8168Xid(hw),mcu0,InU8(hw->io+RTL_MCU));
 }
 
 U0 RTL8168EpStart(CHwDev *hw)
@@ -237,9 +294,35 @@ U0 RTL8168EpPcie(CHwDev *hw)
   RTL8168OcpModify(hw,0xE860,0x0000,0x0080);
 }
 
-Bool RTL8168IsEp(CHwDev *hw)
-{
-  return (InU32(hw->io+RTL_TCR)>>20&0x7CF)==0x502;
+U0 RTL8168GStart(CHwDev *hw)
+{//What rtl_hw_start_8168g and rtl_hw_start_8168h_1 have in common, and the small differences.
+//Linux also tunes the PCI Express PHY for each version. Not done here. NOT TESTED ON HARDWARE.
+//Needs the config registers unlocked.
+  I64 i,x=RTL8168Xid(hw);
+  OutU8(hw->io+0x56,InU8(hw->io+0x56)&~1);	//Config5: ASPM off
+  OutU8(hw->io+0x53,InU8(hw->io+0x53)&~0x80);	//Config2: clock request off
+  RTL8168EriWrite(hw,0xC8,15,0x08<<16|0x02,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xE8,15,0x10<<16|0x06,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xCC,1,0x38,RTL_ERI_EXGMAC);	//Pause thresholds
+  RTL8168EriWrite(hw,0xD0,1,0x48,RTL_ERI_EXGMAC);
+  i=RTL8168EriRead(hw,0xDC,RTL_ERI_EXGMAC);		//Reset the packet filter
+  RTL8168EriWrite(hw,0xDC,15,i&~1,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xDC,15,i|1,RTL_ERI_EXGMAC);
+  if (x==0x540 || x==0x541 || x==0x6C0) {	//8168h, 8168m
+    RTL8168EriWrite(hw,0x5F0,3,0x4F87,RTL_ERI_EXGMAC);
+    OutU8(hw->io+0xD0,InU8(hw->io+0xD0)&~0xC0);	//DLLPR: PFM_EN, TX_10M_PS_EN off
+    OutU8(hw->io+0xF2,InU8(hw->io+0xF2)&~0x40);	//MISC_1: PFM_D3COLD_EN off
+  } else {
+    RTL8168EriWrite(hw,0x2F8,3,0x1D8F,RTL_ERI_EXGMAC);
+    i=RTL8168EriRead(hw,0x2FC,RTL_ERI_EXGMAC);
+    RTL8168EriWrite(hw,0x2FC,15,i&~6|1,RTL_ERI_EXGMAC);
+  }
+  OutU32(hw->io+RTL_MISC,InU32(hw->io+RTL_MISC)&~(1<<19));	//Receive gate open
+  RTL8168EriWrite(hw,0xC0,3,0,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0xB8,3,0,RTL_ERI_EXGMAC);
+  i=RTL8168EriRead(hw,0x1B0,RTL_ERI_EXGMAC);
+  RTL8168EriWrite(hw,0x1B0,15,i&~0x1000,RTL_ERI_EXGMAC);
+  OutU8(hw->io+0x54,InU8(hw->io+0x54)&~2);	//Config3: Rdy_to_L23 off
 }
 
 U0 RTL8168PhyWrite(CHwDev *hw,I64 rg,I64 val)
@@ -272,7 +355,34 @@ U0 RTL8168Flush(U8 *a,I64 n)
 }
 
 I64 rtl_devctl=-1;			//PCIe Device Control before and after, for the boot log
-I64 rtl_devctl2=-1,rtl_linkctl=-1;
+I64 rtl_devctl2=-1,rtl_linkctl=-1,rtl_linkctl2=-1;
+I64 rtl_pmcsr=-1;			//Power state the card was found in: bits 0-1, 0 is fully on
+
+U0 RTL8168Power(CHwDev *hw)
+{//Fully on (D0), with the PCI settings it had. A sleeping card (D3) answers to nothing else,
+//and may forget its addresses when it wakes.
+  I64 cap,i,c,cmd,bar[6];
+  if (!(PCIReadU16(hw->bus,hw->dev,hw->fun,6)&0x10))	//No capability list
+    return;
+  cap=PCIReadU8(hw->bus,hw->dev,hw->fun,0x34)&0xFC;
+  for (i=0;i<48 && cap>=0x40 && PCIReadU8(hw->bus,hw->dev,hw->fun,cap)!=1;i++)
+    cap=PCIReadU8(hw->bus,hw->dev,hw->fun,cap+1)&0xFC;
+  if (i==48 || cap<0x40)
+    return;
+  c=PCIReadU16(hw->bus,hw->dev,hw->fun,cap+4);
+  if (rtl_pmcsr<0)
+    rtl_pmcsr=c;
+  if (!(c&3))
+    return;
+  cmd=PCIReadU16(hw->bus,hw->dev,hw->fun,4);
+  for (i=0;i<6;i++)
+    bar[i]=PCIReadU32(hw->bus,hw->dev,hw->fun,0x10+4*i);
+  PCIWriteU16(hw->bus,hw->dev,hw->fun,cap+4,c&~0x0103|0x8000);	//D0, no wake signal
+  Busy(20000);				//The PCI standard asks for 10 ms
+  for (i=0;i<6;i++)
+    PCIWriteU32(hw->bus,hw->dev,hw->fun,0x10+4*i,bar[i]);
+  PCIWriteU16(hw->bus,hw->dev,hw->fun,4,cmd);
+}
 
 U0 RTL8168Snoop(CHwDev *hw)
 {//The HP's card wrote received frames with PCIe "no snoop": past the processor's cache, so
@@ -292,6 +402,7 @@ U0 RTL8168Snoop(CHwDev *hw)
       c=PCIReadU16(hw->bus,hw->dev,hw->fun,cap+0x10);
       rtl_linkctl=c;
       PCIWriteU16(hw->bus,hw->dev,hw->fun,cap+0x10,c&~3);
+      rtl_linkctl2=PCIReadU16(hw->bus,hw->dev,hw->fun,cap+0x10);
       return;
     }
     cap=PCIReadU8(hw->bus,hw->dev,hw->fun,cap+1)&0xFC;
@@ -299,11 +410,12 @@ U0 RTL8168Snoop(CHwDev *hw)
 }
 
 Bool RTL8168Probe(CHwDev *hw)
-{//Is this a chip we can use? Reads only. Changes nothing on the chip.
+{//Is this a chip we can use? Reads only, but for switching the card and its ports on.
   I64 i;
   U8 m[6];
   if (!hw->io)
     return FALSE;			//No port range
+  RTL8168Power(hw);
   i=PCIReadU16(hw->bus,hw->dev,hw->fun,4);
   if (!(i&1))	//UEFI firmware may leave the ports switched off. Switch them on.
     PCIWriteU16(hw->bus,hw->dev,hw->fun,4,i|1);
@@ -332,17 +444,38 @@ U0 RTL8168Stop(CHwDev *hw)
   RTL8168DMA(hw,FALSE);
 }
 
-Bool RTL8168Start(CHwDev *hw)
-{
-  I64 i;
-  RTL8168Stop(hw);
-  if (!rtl_rx) {
-    //The code heap is below 2 GB. Memory addresses are real addresses in CalicOS.
-    rtl_rx=CAllocAligned(RTL_NUM*sizeof(CRtlDesc),0x1000,adam_task->code_heap);
-    rtl_tx=CAllocAligned(RTL_NUM*sizeof(CRtlDesc),0x1000,adam_task->code_heap);
-    rtl_rx_buf=CAllocAligned(RTL_NUM*RTL_BUF,0x1000,adam_task->code_heap);
-    rtl_tx_buf=CAllocAligned(RTL_NUM*RTL_BUF,0x1000,adam_task->code_heap);
+U0 RTL8168PhyWake(CHwDev *hw)
+{//The PHY keeps its settings through a warm restart. Linux puts it to sleep when it stops, and
+//may leave it offering only slow speeds. Untouched if all is well: a new agreement takes seconds.
+  I64 c,adv,gig;
+  RTL8168PhyWrite(hw,0x1F,0);		//Page 0
+  c=RTL8168PhyRead(hw,0);
+  adv=RTL8168PhyRead(hw,4);
+  gig=RTL8168PhyRead(hw,9);
+  if (c<0 || adv<0 || gig<0)
+    return;
+  rtl_bmcr=c;
+  if (c&0x0800) {			//Asleep
+    RTL8168PhyWrite(hw,0,c&~0x0800);
+    Sleep(20);
   }
+  if (c&0x0C00 || !(c&0x1000) || adv&0x01E0!=0x01E0 || !(gig&0x0200)) {
+    RTL8168PhyWrite(hw,4,adv|0x01E1);	//10 and 100 Mbit
+    RTL8168PhyWrite(hw,9,gig|0x0200);	//1000 Mbit
+    RTL8168PhyWrite(hw,0,0x1200);	//Agree on a speed again
+  }
+}
+
+U0 RTL8168HwStart(CHwDev *hw)
+{//Empty rings, a reset, every setting, receive and send on: Linux rtl8169_cleanup and
+//rtl_hw_start. Doesn't touch the PHY, so the link stays. No Sleep: nobody sends in between.
+  I64 i;
+  Bool g=RTL8168IsEp(hw) || RTL8168IsG(hw);
+  OutU16(hw->io+RTL_IMR,0);
+  OutU32(hw->io+RTL_RCR,InU32(hw->io+RTL_RCR)&~0x3F);	//Accept nothing
+  if (g)
+    RTL8168Gate(hw);
+  rtl_reset_ok=RTL8168Reset(hw);
   for (i=0;i<RTL_NUM;i++) {
     rtl_rx[i].addr=rtl_rx_buf+i*RTL_BUF;
     rtl_rx[i].opts2=0;
@@ -359,16 +492,17 @@ Bool RTL8168Start(CHwDev *hw)
   RTL8168Flush(rtl_rx_buf,RTL_NUM*RTL_BUF);
   RTL8168Flush(rtl_tx_buf,RTL_NUM*RTL_BUF);
 
-  RTL8168Snoop(hw);
-  RTL8168DMA(hw,TRUE);
-  if (RTL8168IsEp(hw))
-    RTL8168EpInit(hw);
   OutU8(hw->io+RTL_9346,0xC0);		//Unlock
   OutU16(hw->io+RTL_CPCMD,InU16(hw->io+RTL_CPCMD));
   if (RTL8168IsEp(hw)) {
     RTL8168EpPcie(hw);
     RTL8168EpStart(hw);
-  }
+  } else if (g)
+    RTL8168GStart(hw);
+  else if (RTL8168IsF(hw))
+    OutU8(hw->io+RTL_MCU,InU8(hw->io+RTL_MCU)&~0x80);
+  if (g)	//What may wake the PCI Express link. Linux clears this when it stops.
+    RTL8168OcpModify(hw,0xC0AC,0,0x1F80);
   OutU16(hw->io+RTL_RMS,RTL_BUF);
   OutU8(hw->io+RTL_ETTHR,0x27);		//Linux: EarlySize for 8168e-vl and later
   //High half first: Linux's "magic spell". Writing the low half may take the address in.
@@ -377,32 +511,71 @@ Bool RTL8168Start(CHwDev *hw)
   OutU32(hw->io+RTL_RDSAR+4,rtl_rx(I64)>>32);
   OutU32(hw->io+RTL_RDSAR,rtl_rx(I64)&0xFFFFFFFF);
   OutU16(hw->io+0xE2,0);		//IntrMitigate: Linux turns it off
+  OutU8(hw->io+RTL_9346,0);		//Lock
+  InU8(hw->io+RTL_CMD);			//All of that has arrived before we go on
   OutU8(hw->io+RTL_CMD,0x0C);		//Receive and send on
   //Normal gap between frames, unlimited DMA bursts, automatic send FIFO.
   OutU32(hw->io+RTL_TCR,0x03000780);
   //Unlimited DMA bursts, no early receive, our own address and "everyone". No groups.
-  OutU32(hw->io+RTL_RCR,0x0000CF0A);
-  OutU32(hw->io+RTL_MAR0,0);
   OutU32(hw->io+RTL_MAR0+4,0);
-  OutU8(hw->io+RTL_9346,0);		//Lock
+  OutU32(hw->io+RTL_MAR0,0);
+  OutU32(hw->io+RTL_RCR,0x0000CF0A);
   OutU16(hw->io+RTL_IMR,0);		//No interrupts
   OutU16(hw->io+RTL_ISR,0xFFFF);
+}
+
+Bool RTL8168IsOn(CHwDev *hw)
+{//Are receive and send still on? 0xFF: the card is gone, nothing we can do here.
+  I64 c=InU8(hw->io+RTL_CMD);
+  return c==0xFF || c&0x0C==0x0C;
+}
+
+Bool RTL8168Start(CHwDev *hw)
+{
+  I64 i,tries,set,link;
+  RTL8168Power(hw);
+  RTL8168Stop(hw);
+  if (!rtl_rx) {
+    //The code heap is below 2 GB. Memory addresses are real addresses in CalicOS.
+    rtl_rx=CAllocAligned(RTL_NUM*sizeof(CRtlDesc),0x1000,adam_task->code_heap);
+    rtl_tx=CAllocAligned(RTL_NUM*sizeof(CRtlDesc),0x1000,adam_task->code_heap);
+    rtl_rx_buf=CAllocAligned(RTL_NUM*RTL_BUF,0x1000,adam_task->code_heap);
+    rtl_tx_buf=CAllocAligned(RTL_NUM*RTL_BUF,0x1000,adam_task->code_heap);
+  }
+  RTL8168Snoop(hw);
+  RTL8168Init(hw);
+  RTL8168PhyWake(hw);
+  RTL8168DMA(hw,TRUE);
+  RTL8168HwStart(hw);
+  set=InU8(hw->io+RTL_CMD);
   //A real cable can take a few seconds to agree on a speed.
   for (i=0;i<3000 && !(InU8(hw->io+RTL_PHYSTAT)&2);i++)
     Sleep(1);
-  if (i==3000) {//Firmware may leave the PHY powered down: page 0, power up, agree again
+  if (i==3000) {//Still nothing: page 0, power up, agree again
     RTL8168PhyWrite(hw,0x1F,0);
     RTL8168PhyWrite(hw,0,0x1200);
     for (i=0;i<8000 && !(InU8(hw->io+RTL_PHYSTAT)&2);i++)
       Sleep(1);
+    i+=3000;
   }
-  StrPrint(rtl_diag,"io %X TCR %08X CMD %02X PHYSTAT %02X BMCR %04X BMSR %04X wait %d ms",
+  Sleep(20);
+  link=InU8(hw->io+RTL_CMD);
+  //Seen on the HP after Linux: with the link up, receive and send were off again.
+  for (tries=0;tries<3 && InU8(hw->io+RTL_PHYSTAT)&2 && !RTL8168IsOn(hw);tries++) {
+    RTL8168HwStart(hw);
+    Sleep(20);
+  }
+  StrPrint(rtl_diag,"io %X TCR %08X CMD %02X PHYSTAT %02X BMCR %04X BMSR %04X wait %d ms; "
+	"found PM %04X BMCR %04X; CMD set %02X, with link %02X, %d more starts, reset ok %d",
 	hw->io,InU32(hw->io+RTL_TCR),InU8(hw->io+RTL_CMD),InU8(hw->io+RTL_PHYSTAT),
-	RTL8168PhyRead(hw,0),RTL8168PhyRead(hw,1),i);
+	RTL8168PhyRead(hw,0),RTL8168PhyRead(hw,1),i,
+	rtl_pmcsr&0xFFFF,rtl_bmcr&0xFFFF,set,link,tries,rtl_reset_ok);
   if (!(InU8(hw->io+RTL_PHYSTAT)&2)) {	//No cable
     RTL8168Stop(hw);
     return FALSE;
   }
+  rtl_lost=0;
+  rtl_check_at=cnts.jiffies+JIFFY_FREQ;
   return TRUE;
 }
 
@@ -450,10 +623,30 @@ U0 RTL8168RxRestart(CHwDev *hw)
   rtl_rx_restarts++;
 }
 
+Bool RTL8168Check(CHwDev *hw)
+{//Once a second: did the card switch receive and send off by itself? Then start it again.
+//TRUE if it was started again. After 10 times in a row without success: once a minute.
+  rtl_check_at=cnts.jiffies+JIFFY_FREQ;
+  if (!(InU8(hw->io+RTL_PHYSTAT)&2))	//No cable. Look again when it is back.
+    return FALSE;
+  if (RTL8168IsOn(hw)) {
+    rtl_lost=0;
+    return FALSE;
+  }
+  RTL8168HwStart(hw);
+  rtl_rescues++;
+  if (++rtl_lost>=10)
+    rtl_check_at=cnts.jiffies+60*JIFFY_FREQ;
+  return TRUE;
+}
+
 I64 RTL8168Recv(CHwDev *hw,U8 *dst,I64 max)
 {//Collect one frame. Returns its size, 0 if none is waiting, or -1 if one was thrown away.
   CRtlDesc *r=&rtl_rx[rtl_rx_pos];
-  I64 j,len2,res=-1,o,len,isr=InU16(hw->io+RTL_ISR);	//Read once. Check and use the same value.
+  I64 j,len2,res=-1,o,len,isr;
+  if (cnts.jiffies>=rtl_check_at && RTL8168Check(hw))
+    return 0;
+  isr=InU16(hw->io+RTL_ISR);		//Read once. Check and use the same value.
   RTL8168Flush(r,sizeof(CRtlDesc));
   o=r->opts1;
   if (isr) {				//Acknowledge, as Linux does, so nothing stays latched
@@ -504,11 +697,11 @@ U0 RTL8168Live(CHwDev *hw,U8 *st)
     if (rtl_rx && rtl_rx[i].opts1&RTL_OWN)
       rown++;
   }
-  StrPrint(st,"PCIe DevCtl %04X->%04X LinkCtl %04X; MISC %08X; %s; ISR now %04X ever %04X MCU %02X CMD %02X PHYSTAT %02X RCR %08X; "
-	"send pos %d, %d owned by chip; receive pos %d (%08X), %d owned by chip, %d good, %d restarts",
-	rtl_devctl,rtl_devctl2,rtl_linkctl,InU32(hw->io+RTL_MISC),rtl_ep_note,InU16(hw->io+RTL_ISR),rtl_isr_seen,InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
+  StrPrint(st,"PCIe DevCtl %04X->%04X LinkCtl %04X->%04X; MISC %08X; %s; ISR now %04X ever %04X MCU %02X CMD %02X PHYSTAT %02X RCR %08X; "
+	"send pos %d, %d owned by chip; receive pos %d (%08X), %d owned by chip, %d good, %d restarts, %d rescues",
+	rtl_devctl,rtl_devctl2,rtl_linkctl&0xFFFF,rtl_linkctl2&0xFFFF,InU32(hw->io+RTL_MISC),rtl_ep_note,InU16(hw->io+RTL_ISR),rtl_isr_seen,InU8(hw->io+RTL_MCU),InU8(hw->io+RTL_CMD),
 	InU8(hw->io+RTL_PHYSTAT),InU32(hw->io+RTL_RCR),rtl_tx_pos,own,rtl_rx_pos,
-	rtl_rx[rtl_rx_pos].opts1,rown,rtl_rx_got,rtl_rx_restarts);
+	rtl_rx[rtl_rx_pos].opts1,rown,rtl_rx_got,rtl_rx_restarts,rtl_rescues);
   CatPrint(st,"\n  slots with data:");
   for (i=0;i<RTL_NUM;i++) {
     for (rown=0;rown<64 && !rtl_rx_buf[i*RTL_BUF+rown];rown++);

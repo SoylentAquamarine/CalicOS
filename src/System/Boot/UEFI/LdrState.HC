@@ -34,6 +34,8 @@ class CLdrCalls
   U0 efiapi (*enter)(U64i gdtr,U64i entry); //Never returns
   U64i efiapi (*ticks)();
   U0 efiapi (*fill8)(U64i at,U64i n,U64i dots);
+  U32i efiapi (*in16)(U64i port);
+  U0 efiapi (*out16)(U64i port,U32i v);
 };
 
 class CLdr
@@ -85,6 +87,11 @@ class CLdr
   U64i own_edid;        //It comes from the monitor, not from the firmware
   U64i own_w,own_h;     //0 if not known
   U64i draw_div;        //Draw at the size asked for, divided by this. 0: as it is
+  // \STARTUP.TXT, see LdrStartRead.
+  U64i start_keep,start_dog,start_text;
+  // The partition the loader is on: its own number in the GPT. part_ok: there is one.
+  U64i part_ok;
+  U8 part[16];
 };
 #define EFI_BSS_SIZE    sizeof(CLdr)
 
