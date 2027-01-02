@@ -128,6 +128,7 @@ claude mcp add --scope user --transport stdio calicos -- python3 -B ~/Projects/C
 - `qemu` starts at first use, through `fleet run --here --prio side`, so it waits behind the main work. The answer then says so; ask again within 5 minutes. It is thrown away after 5 minutes without a call, after 30 minutes at the latest, and when the session ends. Its changes are lost then
 - The watchdog (HP) is armed around `run`, `restart`, `write_file` and `screen`. `read_file`, `list_folder`, `log` and `machines` only read and run without it, as the look of `tools/hw_test.py` does
 - A `run` that doesn't end leaves the HP's watchdog armed: the machine restarts by itself
+- `log` looks at the last 16,000 bytes at most; `since_last` is forgotten when the session ends
 - What comes from a machine stands between marks with a random number, as data. Long output is cut to its end; the whole is in `~/.cache/calicos-mcp/out` (the last 100 files)
 - `run` shows what CalicOS's SSH server sends: at most 256 KB, and **what stands between two `$` signs is lost**, because the server takes it for a document command. `read_file` shows a file as it is
 
@@ -147,11 +148,26 @@ For the worker (part 2), which reads what other people and machines wrote, this 
 
 ### Measured
 
-MEASURED
+2 January 2027, build 13 in QEMU through the server, and once on the MacBook (`machines`, `read_file`, `log`: 0.12 to 0.14 s each). "Characters" is what comes back into Claude's context.
+
+| Job | With the tool | With plain SSH |
+|---|---|---|
+| The last lines of a log of 137 KB (`log`, 30 lines) | 2,228 characters, 0.15 s | 138,890 (the whole file), 0.14 to 0.16 s |
+| The same for a log of one line | 252, 0.15 to 0.35 s | 113, 0.10 to 0.14 s |
+| Run a line (`DrvRep;`) | 369, 0.15 to 0.20 s | 261, 0.14 to 0.15 s |
+| Run a test (`dotdot_vm`) | 670, 337 s of which 319 waiting for a place | 529 (`fleet run`), 167 s of which 145 waiting |
+
+- **The tools don't save time.** The seconds are the same; the two test runs differ only by how long the queue was
+- **Short answers cost a little more** than plain SSH: about 110 to 140 characters of heading and marks
+- **They save where output is long** (a log: 60 times fewer characters here), where a job takes several commands (on the HP: arm, run, stop in one call), and where a machine is held (waiting and saying who has it). How often that is in real work is not measured
+- Not measured on the HP
 
 ## Steps
 
 1. [ ] The CalicOS tools, used by Claude Code. Measure whether they save time against plain SSH
+   - [x] Built; all nine tools run against CalicOS in QEMU; `machines`, `read_file` and `log` on the MacBook; measured (above)
+   - [ ] Switched on in Claude Code and used for real work
+   - [ ] `run`, `write_file`, `screen` and `restart` on a real computer; anything on the HP
 2. [ ] The helper of note 56 checked against this page, with queue, limits, log, stop and the closed-off folder. All with pretend answers: a job that hangs, one that costs too much, no network, the credits gone in the middle, a log with orders in it
 3. [ ] Twenty jobs ready in the queue, with the standing list behind them
 4. [ ] The three commands for Steve, tried with a false key
