@@ -26,6 +26,8 @@ _MALLOC::
 	JMP	I32 _SYS_HLT
 
 @@15:	MOV	RAX,U64 SF_ARG1[RBP]
+	TEST	RAX,RAX
+	JS	I32 @@47	//Negative: the rounding below made a small size of some of them
 	PUSHFD
 	ADD	RAX,CMemUsed.start+7	//round-up to I64
 	AND	AL,0xF8
@@ -93,7 +95,7 @@ _MALLOC::
 @@45:	LOCK
 	BTR	U32 CHeapCtrl.locked_flags[RDX],HClf_LOCKED
 	POPFD
-	PUSH	TRUE
+@@47:	PUSH	TRUE
 	MOV	RAX,'OutMem'
 	PUSH	RAX
 	CALL	I32 &throw
@@ -425,8 +427,10 @@ U8 *MAllocAligned(I64 size,I64 alignment,
 	CTask *mem_task=NULL,I64 misalignment=0)
 {//Only powers of two alignment. This is awful.
   I64 mask=alignment-1;
-  U8 *ptr=MAlloc(size+mask+sizeof(I64)+misalignment,mem_task),
-	*res=(ptr+sizeof(I64)+mask)&~mask+misalignment;
+  U8 *ptr,*res;
+  if (size<0) throw('OutMem',TRUE);	//With what is added below it could be a small size
+  ptr=MAlloc(size+mask+sizeof(I64)+misalignment,mem_task);
+  res=(ptr+sizeof(I64)+mask)&~mask+misalignment;
   res(I64 *)[-1]=ptr-res;
 #assert offset(CMemUsed.size)==offset(CMemUsed.start)-sizeof(I64)
   return res;
@@ -436,8 +440,10 @@ U8 *CAllocAligned(I64 size,I64 alignment,
 	CTask *mem_task=NULL,I64 misalignment=0)
 {//Only powers of two alignment. This is awful.
   I64 mask=alignment-1;
-  U8 *ptr=MAlloc(size+mask+sizeof(I64)+misalignment,mem_task),
-	*res=(ptr+sizeof(I64)+mask)&~mask+misalignment;
+  U8 *ptr,*res;
+  if (size<0) throw('OutMem',TRUE);	//With what is added below it could be a small size
+  ptr=MAlloc(size+mask+sizeof(I64)+misalignment,mem_task);
+  res=(ptr+sizeof(I64)+mask)&~mask+misalignment;
   res(I64 *)[-1]=ptr-res;
 #assert offset(CMemUsed.size)==offset(CMemUsed.start)-sizeof(I64)
   MemSet(res,0,size);

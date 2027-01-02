@@ -83,6 +83,7 @@ U0 SysTry(U8 *catch_start,U8 *untry_start)
   tmpt->rbp=*rbp;
   tmpt->rflags=GetRFlags;
   tmpt->busy=FALSE;
+  tmpt->stk=Fs->stk;
   SaveExceptRegs(tmpt);
   QueIns(tmpt,Fs->last_except);
 }
@@ -90,6 +91,14 @@ U0 SysTry(U8 *catch_start,U8 *untry_start)
 U0 SysUntry()
 {
   CExcept *tmpt=Fs->last_except;
+  CTaskStk *stk;
+  while (Fs->stk!=tmpt->stk && Fs->stk->next_stk) {
+//An exception left a function that CallStkGrow had called. We are back on the stack of the try: the later ones
+//are given back, as CallStkGrow does when the function returns.
+    stk=Fs->stk;
+    Fs->stk=stk->next_stk;
+    Free(stk);
+  }
   QueRem(tmpt);
   Free(tmpt);
 }

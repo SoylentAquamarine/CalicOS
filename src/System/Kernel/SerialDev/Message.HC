@@ -1,6 +1,47 @@
+Bool JobFirst(CTask *task,I64 job_code,CJob **_job)
+{//Called with irq's off. Takes the first job off a task's queue if it is of that kind, else *_job is NULL. With
+//the queue's lock: another processor may be putting one in. FALSE: the queue is empty.
+  CJobCtrl *ctrl=&task->srv_ctrl;
+  CJob *tmpc;
+  Bool res=FALSE;
+  *_job=NULL;
+  while (LBts(&ctrl->flags,JOBCf_LOCKED))
+    PAUSE
+  tmpc=ctrl->next_waiting;
+  if (tmpc!=&ctrl->next_waiting) {
+    res=TRUE;
+    if (tmpc->job_code==job_code) {
+      QueRem(tmpc);
+      *_job=tmpc;
+    }
+  }
+  LBtr(&ctrl->flags,JOBCf_LOCKED);
+  return res;
+}
+
+U0 MsgSleep()
+{//The next Yield sleeps until a message or a job comes. First the flags, then a look at the queue. Those who send
+//do it the other way round: first the queue, then the flags. So one of the two always sees the other, also an
+//interrupt or another processor. Looked at before, a message could come in between, and wait with a sleeper.
+  CTask *task=Fs;
+  LBts(&Fs->task_flags,TASKf_IDLE);
+  LBts(&Fs->task_flags,TASKf_AWAITING_MSG);
+  while (task) {
+    if (task->srv_ctrl.next_waiting!=&task->srv_ctrl.next_waiting) {
+      LBtr(&Fs->task_flags,TASKf_AWAITING_MSG);
+      LBtr(&Fs->task_flags,TASKf_IDLE);
+      return;
+    }
+    if (task->parent_task && task->parent_task->popup_task==task)
+      task=task->parent_task;	//A pop-up gets its parent's messages too, see ScanMsg
+    else
+      task=NULL;
+  }
+}
+
 U0 InputFilterTask()
 {
-  CJob *tmpc,*tmpc1;
+  CJob *tmpc;
   Bool old_filter;
   I64 old_flags=GetRFlags;
   Fs->win_inhibit=WIG_USER_TASK_DFT;
@@ -10,27 +51,22 @@ U0 InputFilterTask()
   while (TRUE) {
     CLI
     JobsHndlr(old_flags);
-    tmpc1=&Fs->srv_ctrl.next_waiting;
-    tmpc=tmpc1->next;
-    if (tmpc==tmpc1)
+    JobFirst(Fs,JOBT_TEXT_INPUT,&tmpc);
+    if (!tmpc)
       break;
-    else {
-      if (tmpc->job_code==JOBT_TEXT_INPUT) {
-	QueRem(tmpc);
-	SetRFlags(old_flags);
-	try
-		ExePrint("%s",tmpc->aux_str);
-	catch
-	  Fs->catch_except=TRUE;
-	JobDel(tmpc);
-      } else
-	break;
-    }
+    SetRFlags(old_flags);
+    try
+	    ExePrint("%s",tmpc->aux_str);
+    catch
+      Fs->catch_except=TRUE;
+    JobDel(tmpc);
   }
+  TaskLinksLock;
   Fs->next_input_filter_task->last_input_filter_task=Fs->last_input_filter_task;
   Fs->last_input_filter_task->next_input_filter_task=Fs->next_input_filter_task;
   if (!old_filter)
     LBtr(&Fs->last_input_filter_task->task_flags,TASKf_FILTER_INPUT);
+  TaskLinksUnlock;
   SetRFlags(old_flags);
 }
 
@@ -42,35 +78,30 @@ Remove desired message, return $LK,"msg_code",A="MN:MSG_CMD"$.
 Note: This delivers messages from parent down to pop-up.
 */
   I64 res,sc,old_flags;
-  CJob *tmpc,*tmpc1;
+  CJob *tmpc;
   if (!task) task=Fs;
   old_flags=GetRFlags;
   if (task==Fs && Bt(&Fs->task_flags,TASKf_BREAK_TO_SHIFT_ESC) &&
 	!Bt(&Fs->task_flags,TASKf_BREAK_LOCKED) && LBtr(&Fs->task_flags,TASKf_PENDING_BREAK))
     Break;	//Ctrl-Alt-C in a menu: a message to ourselves. See BREAK_FOCUS_USER in Sched.HC
-  tmpc1=&task->srv_ctrl.next_waiting;
   while (TRUE) {
     CLI
     if (task==Fs)
       JobsHndlr(old_flags);
-    tmpc=tmpc1->next;
-    if (tmpc==tmpc1)
+    if (!JobFirst(task,JOBT_MSG,&tmpc))
       break;
-    else {
-      if (tmpc->job_code==JOBT_MSG) {
-	QueRem(tmpc);
-	SetRFlags(old_flags);
-	res=tmpc->msg_code;
-	if (_arg1)
-	  *_arg1=tmpc->aux1;
-	sc=tmpc->aux2;
-	if (_arg2)
-	  *_arg2=sc;
-	JobDel(tmpc);
-	if ((res!=MSG_KEY_DOWN || !(sc&SCF_KEY_DESC) ||
-	      !Bt(&task->win_inhibit,WIf_SELF_KEY_DESC)) && Bt(&mask,res))
-	  goto sm_done;
-      }
+    if (tmpc) {
+      SetRFlags(old_flags);
+      res=tmpc->msg_code;
+      if (_arg1)
+	*_arg1=tmpc->aux1;
+      sc=tmpc->aux2;
+      if (_arg2)
+	*_arg2=sc;
+      JobDel(tmpc);
+      if ((res!=MSG_KEY_DOWN || !(sc&SCF_KEY_DESC) ||
+	    !Bt(&task->win_inhibit,WIf_SELF_KEY_DESC)) && Bt(&mask,res))
+	goto sm_done;
     }
     SetRFlags(old_flags);
   }
@@ -104,8 +135,10 @@ I64 GetMsg(I64 *_arg1=NULL,I64 *_arg2=NULL,I64 mask=~1,CTask *task=NULL)
   if (!task) task=Fs;
   LBtr(&task->task_flags,TASKf_IDLE);
   while (!(res=ScanMsg(_arg1,_arg2,mask,task))) {
-    LBts(&task->task_flags,TASKf_IDLE);
-    LBts(&task->task_flags,TASKf_AWAITING_MSG); //CalicOS: sleep until a message
+    if (task==Fs)
+      MsgSleep;		//CalicOS: sleep until a message
+    else	//It may be busy with something else: not put to sleep by us
+      LBts(&task->task_flags,TASKf_IDLE);
     Yield;
   }
   LBtr(&task->task_flags,TASKf_IDLE);
@@ -171,7 +204,7 @@ I64 GetKey(I64 *_scan_code=NULL,Bool echo=FALSE,Bool raw_cursor=FALSE)
       KbdMsgsQue;
       POPFD
     } else {
-      LBts(&Fs->task_flags,TASKf_AWAITING_MSG);
+      MsgSleep;
       Yield;
     }
     LBtr(&Fs->task_flags,TASKf_IDLE);

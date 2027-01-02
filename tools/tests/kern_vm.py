@@ -13,6 +13,16 @@ spawn     Spawn without enough memory gives all back
 spawncpu  the same on the other processor
 menu      Ctrl-Alt-C in a task that is computing with TASKf_BREAK_TO_SHIFT_ESC, as a menu does
 menuwait  the same while it waits for a message
+messages  one processor sends numbered messages, a task on the other reads them with GetMsg
+popmsgs   the same, sent to a window while its pop-up waits for them
+wakes     a task on the second processor lets Adam work, 20000 times
+order     the one who waits for a job is asleep before the job can be seen
+dead      a task ends while another is about to send it a message, or text
+seth      a message to the second processor's own task; then that processor gets a job
+family    children of one task start and end on both processors
+negative  MAlloc with a negative size
+stkgrow   an exception leaves a function that CallStkGrow called
+heapend   the heap of an ended task no longer counts as one
 The guest writes its results to QEMU's debug port: they come out also when no disk works any more.
 """
 import argparse
@@ -584,7 +594,390 @@ U0 Main()
   Check(g_esc,"a menu that waits gets Shift-Esc at once");
 }
 ''')
-
+MESSAGES = r'''
+#define MSGS	200000
+I64 g_sent=0,g_got=0,g_lost=0,g_order=0,g_flags=0;
+Bool g_all=FALSE;
+CTask *g_to,*g_sleeps;
+I64 Sender(U8 *)
+{//Half of them one at a time, each at another moment after the last one was read: then the reader is just
+//going to sleep. The others in bursts
+  I64 i,t,seed=GetTSC;
+  for (i=1;i<=MSGS && !g_stop;i++) {
+    TaskMsg(g_to,NULL,MSG_CMD,i,0,g_flags);
+    g_sent=i;
+    if (i&1024)
+      while (i-g_got>200 && !g_stop) PAUSE
+    else {
+      t=GetTSC+cnts.time_stamp_freq;
+      while (g_got<i && !g_stop) {
+	PAUSE
+	if (GetTSC>t) {//It sleeps, and its message waits
+	  g_lost++;
+	  LBtr(&g_sleeps->task_flags,TASKf_AWAITING_MSG);
+	  t=GetTSC+cnts.time_stamp_freq;
+	}
+      }
+      seed=seed*6364136223846793005+1442695040888963407;
+      t=GetTSC+(seed>>33&0x7FFFFFFF)%4000;
+      while (GetTSC<t) PAUSE
+    }
+  }
+  g_all=TRUE;
+  return 0;
+}
+U0 Reads(I64)
+{
+  I64 a,b;
+  while (g_got<MSGS) {
+    GetMsg(&a,&b,1<<MSG_CMD);
+    if (a!=g_got+1) g_order++;
+    g_got=a;
+  }
+  while (TRUE) Sleep(1000);
+}
+U0 Watch()
+{
+  I64 i,old=-1,same=0;
+  JobQue(&Sender,NULL,1);
+  for (i=0;i<100 && g_got<MSGS && same<12;i++) {
+    Sleep(1000);
+    if (g_got==old) same++;
+    else same=0;
+    old=g_got;
+    if (i%10==9) Say("  %d read",g_got);
+  }
+  g_stop=TRUE;
+  Check(g_got==MSGS,"%d of %d messages were read",g_got,MSGS);
+  Check(!g_order,"%d were missing or not in order",g_order);
+  Check(!g_lost,"%d times the reader slept while a message waited",g_lost);
+}
+'''
+PARTS["messages"] = (130, MESSAGES + r'''
+U0 Main()
+{
+  g_to=g_sleeps=Spawn(&Reads,NULL,"Reads");
+  Sleep(200);
+  Watch;
+}
+''')
+PARTS["popmsgs"] = (130, MESSAGES + r'''
+U0 Parent(I64)
+{
+  while (TRUE) Sleep(1000);
+}
+U0 Main()
+{
+  g_to=Spawn(&Parent,NULL,"Parent");
+  g_sleeps=Spawn(&Reads,NULL,"Reads",,g_to);
+  g_to->popup_task=g_sleeps;
+  LBts(&g_to->task_flags,TASKf_FILTER_INPUT);	//With these two the window itself gets them
+  g_flags=1<<JOBf_DONT_FILTER;
+  Sleep(200);
+  Watch;
+}
+''')
+PARTS["wakes"] = (130, r'''
+#define WAKES	20000
+I64 g_n=0,g_i=0,g_end=FALSE;
+U0 Asks(I64)
+{
+  I64 i,t,seed=GetTSC;
+  for (i=0;i<WAKES && !g_stop;i++) {
+    Adam("(*%d(I64 *))++;",&g_n);
+    g_i++;
+    seed=seed*6364136223846793005+1442695040888963407;
+    t=GetTSC+(seed>>33&0x7FFFFFFF)%20000;
+    while (GetTSC<t) PAUSE
+  }
+  g_end=TRUE;
+}
+U0 Main()
+{
+  I64 i,old=-1,same=0,adam=0,master=0;
+  CTask *t=Spawn(&Asks,NULL,"Asks",1);
+  for (i=0;i<1100 && !g_end;i++) {
+    Sleep(100);
+    if (g_i!=old) same=0;
+    else if (++same==20) {//Two seconds
+      same=0;
+      if (adam_task->srv_ctrl.next_waiting!=&adam_task->srv_ctrl) {
+	adam++;
+	LBtr(&adam_task->task_flags,TASKf_AWAITING_MSG);
+      } else if (Bt(&t->task_flags,TASKf_SUSPENDED)) {
+	master++;
+	Suspend(t,FALSE);
+      }
+    }
+    old=g_i;
+    if (i%100==99) Say("  %d done",g_i);
+  }
+  g_stop=TRUE;
+  Check(g_i==WAKES && g_n==WAKES,"%d asked, Adam did %d",g_i,g_n);
+  Check(!adam,"%d times Adam slept while a job waited",adam);
+  Check(!master,"%d times the one who asked wasn't woken",master);
+}
+''')
+PARTS["order"] = (60, r'''
+#define ORDERS	20000
+I64 g_early=0,g_seen=0;
+Bool g_go=FALSE;
+CTask *g_srv,*g_master;
+U0 Servant(I64)
+{//Takes a job only when the other processor has looked
+  while (TRUE) {
+    if (g_go) {
+      JobsHndlr(GetRFlags);
+      g_go=FALSE;
+    }
+    Yield;
+  }
+}
+I64 Looks(U8 *)
+{
+  CJobCtrl *c=&g_srv->srv_ctrl;
+  while (!g_stop) {
+    while (c->next_waiting==c && !g_stop) PAUSE
+    if (!g_stop) {
+      if (!Bt(&g_master->task_flags,TASKf_SUSPENDED)) g_early++;
+      g_seen++;
+      g_go=TRUE;
+      while (g_go && !g_stop) PAUSE
+    }
+  }
+  return 0;
+}
+U0 Main()
+{
+  I64 i;
+  g_master=Fs;
+  g_srv=Spawn(&Servant,NULL,"Servant");
+  Sleep(100);
+  JobQue(&Looks,NULL,1);
+  for (i=0;i<ORDERS;i++)
+    TaskExe(g_srv,Fs,"",1<<JOBf_WAKE_MASTER|1<<JOBf_FREE_ON_COMPLETE);
+  Check(g_seen>=ORDERS,"%d jobs of %d seen",g_seen,ORDERS);
+  Check(!g_early,"%d of them while the one who waits wasn't asleep yet",g_early);
+}
+''')
+PARTS["dead"] = (60, r'''
+Bool g_held=FALSE;
+CTask *g_t;
+U0 Sleeps(I64)
+{
+  while (TRUE) Sleep(10);
+}
+I64 Ends(U8 *)
+{//What TaskEnd does on another processor: with the lock, the signature goes
+  while (LBts(&g_t->srv_ctrl.flags,JOBCf_LOCKED)) PAUSE
+  g_held=TRUE;
+  Busy(200000);
+  g_t->task_signature=0;
+  LBtr(&g_t->srv_ctrl.flags,JOBCf_LOCKED);
+  return 0;
+}
+U0 Try(U8 *what,CTask *srv,CTask *t,Bool text)
+{
+  CJob *j;
+  g_t=t;
+  g_held=FALSE;
+  JobQue(&Ends,NULL,1);
+  while (!g_held) PAUSE
+  if (text) j=TaskText(srv,NULL,";",0);
+  else j=TaskMsg(srv,NULL,MSG_CMD,1,2,0);
+  Say("%s",what);
+  Check(!t->task_signature,"it ended in between");
+  Check(!j,"nothing was sent");
+  Check(!Bt(&t->srv_ctrl.flags,JOBCf_LOCKED),"its lock is free");
+  LBtr(&t->srv_ctrl.flags,JOBCf_LOCKED);
+  t->task_signature=TASK_SIGNATURE_VAL;
+}
+U0 Main()
+{
+  CTask *t=Spawn(&Sleeps,NULL,"Sleeps"),*w;
+  Sleep(100);
+  Try("a message",t,t,FALSE);
+  w=User;
+  TaskWait(w);
+  XTalkStr(w,"while (TRUE) Sleep(10);");
+  Sleep(500);
+  Check(w->next_input_filter_task!=w,"there is a filter");
+  Try("text",w,w->next_input_filter_task,TRUE);
+}
+''')
+PARTS["seth"] = (60, r'''
+I64 g_n=0;
+I64 Inc(U8 *)
+{
+  g_n++;
+  return 0;
+}
+U0 Main()
+{
+  I64 i;
+  CTask *seth=cpu_structs[1].seth_task;
+  JobQue(&Inc,NULL,1);
+  Sleep(300);
+  Check(g_n==1,"the second processor takes jobs");
+  TaskMsg(seth,NULL,MSG_CMD,1,2,0);
+  Sleep(300);
+  for (i=0;i<5;i++) JobQue(&Inc,NULL,1);
+  Sleep(1500);
+  Check(g_n==6,"after a message to its task it did %d of 5",g_n-1);
+}
+''')
+PARTS["family"] = (150, r'''
+#define KIDS	12000
+CTask *g_parent;
+I64 g_born=0,g_ended=0,g_makers=0;
+U0 Parent(I64)
+{
+  while (TRUE) Sleep(1000);
+}
+U0 Child(I64)
+{
+  lock g_ended++;
+}
+U0 Maker(I64)
+{//They start and end on the processor it runs on
+  I64 i;
+  for (i=1;i<=KIDS && !g_stop;i++) {
+    Spawn(&Child,NULL,"Child",,g_parent,0x1000);
+    lock g_born++;
+    if (i&7) Yield;
+    if (!(i%100)) Sleep(250);	//Ended tasks keep their memory for a while
+  }
+  lock g_makers++;
+}
+U0 Main()
+{
+  I64 i,n=0,m=0;
+  CTask *t,*head;
+  g_parent=Spawn(&Parent,NULL,"Parent");
+  Spawn(&Maker,NULL,"Maker",0);
+  Spawn(&Maker,NULL,"Maker",1);
+  for (i=0;i<100 && g_makers<2;i++) {
+    Sleep(1000);
+    if (i%10==9) Say("  %d started, %d ended",g_born,g_ended);
+  }
+  g_stop=TRUE;
+  Sleep(2000);
+  Check(g_makers==2 && g_born==g_ended,"%d started, %d ended",g_born,g_ended);
+  head=(&g_parent->next_child_task)(U8 *)-offset(CTask.next_sibling_task);
+  for (t=head->next_sibling_task;t!=head && n<1000;t=t->next_sibling_task) n++;
+  for (t=head->last_sibling_task;t!=head && m<1000;t=t->last_sibling_task) m++;
+  Check(!n && !m,"the parent's list is empty: %d, backwards %d",n,m);
+}
+''')
+PARTS["negative"] = (60, r'''
+U0 Try(I64 size,I64 align=0)
+{
+  Bool threw=FALSE;
+  U8 *p=NULL;
+  I64 msize=0;
+  try {
+    if (align) p=MAllocAligned(size,align);
+    else p=MAlloc(size);
+  } catch {
+    threw=Fs->except_ch=='OutMem';
+    Fs->catch_except=TRUE;
+  }
+  if (p) {
+    msize=MSize(p);
+    Free(p);
+  }
+  if (align) Check(threw,"MAllocAligned of %d is refused (%d bytes)",size,msize);
+  else Check(threw,"MAlloc of %d is refused (%d bytes)",size,msize);
+}
+U0 Main()
+{
+  U8 *p;
+  I64 i,used;
+  p=MAlloc(8);
+  used=Fs->data_heap->used_u8s;
+  Try(-1); Try(-8); Try(-23); Try(-24); Try(-500); Try(-600); Try(-100000); Try(I64_MIN); Try(I64_MIN+100);
+  Try(-1,16); Try(-500,4096); Try(I64_MIN,16); Try(I64_MAX,16);
+  Check((GetRFlags>>RFLAGf_INT)&1,"interrupts are on");
+  Check(Fs->data_heap->used_u8s==used,"no memory is missing");
+  Free(p);
+  for (i=0;i<2000;i+=7) {
+    p=CAlloc(i);
+    if (MSize(p)<i) Check(FALSE,"%d bytes asked, %d given",i,MSize(p));
+    Free(p);
+  }
+  Check(TRUE,"MAlloc of 0 to 2000 works");
+}
+''')
+PARTS["stkgrow"] = (60, r'''
+I64 g_in=0;
+I64 Deep(I64 n)
+{
+  g_in++;
+  if (n) return 1+CallStkGrow(0x10000000,0x100000,&Deep,n-1);
+  throw('Deep',TRUE);
+  return 0;
+}
+I64 Inner(I64 n)
+{//Catches on a grown stack, and goes on there
+  CTaskStk *stk=Fs->stk;
+  try
+    CallStkGrow(0x10000000,0x100000,&Deep,n);
+  catch
+    Fs->catch_except=TRUE;
+  return Fs->stk==stk;
+}
+I64 Passes(I64 n)
+{//Doesn't catch: on to the next one
+  try
+    CallStkGrow(0x10000000,0x100000,&Deep,n);
+  catch
+    g_in++;
+  return 0;
+}
+U0 Main()
+{
+  I64 i,used,ok=0;
+  CTaskStk *stk=Fs->stk;
+  Check(CallStkGrow(0x10000000,0x100000,&Inner,2)==1,"a catch on a grown stack keeps that one");
+  Check(Fs->stk==stk,"after it the old stack counts again");
+  used=Fs->data_heap->used_u8s;
+  for (i=0;i<50;i++)
+    try
+      CallStkGrow(0x10000000,0x100000,&Deep,i%3);
+    catch {
+      Fs->catch_except=TRUE;
+      ok++;
+    }
+  Check(ok==50,"%d of 50 exceptions caught",ok);
+  Check(Fs->stk==stk,"Fs->stk is the task's own again");
+  Check(0<UnusedStk<stk->stk_size,"UnusedStk is %d",UnusedStk);
+  Check(Fs->data_heap->used_u8s-used<0x10000,"%d bytes are missing",Fs->data_heap->used_u8s-used);
+  used=Fs->data_heap->used_u8s;
+  try
+    CallStkGrow(0x10000000,0x100000,&Passes,1);
+  catch
+    Fs->catch_except=TRUE;
+  Check(Fs->stk==stk,"also when a catch in between passes it on");
+  Check(Fs->data_heap->used_u8s-used<0x10000,"%d bytes are missing",Fs->data_heap->used_u8s-used);
+  while (Fs->stk!=stk) Fs->stk=Fs->stk->next_stk;
+}
+''')
+PARTS["heapend"] = (60, r'''
+U0 Main()
+{
+  I64 sig;
+  CHeapCtrl *hc=HeapCtrlInit(,Fs,Fs->data_heap->bp);
+  MAlloc(100,hc);
+  MAlloc(100000,hc);
+  Check(hc->hc_signature==HEAP_CTRL_SIGNATURE_VAL,"a heap has its mark");
+  PUSHFD
+  CLI
+  HeapCtrlDel(hc);
+  sig=hc->hc_signature;
+  POPFD
+  Check(sig!=HEAP_CTRL_SIGNATURE_VAL,"after its end it has none");
+}
+''')
 
 def part(image, name, keep):
     limit, guest = PARTS[name]
