@@ -42,6 +42,22 @@ One database for each of the computer's own drives: name, folder, size, date. On
 - Left out: the Recycle Bin, temporary files, the databases themselves, and keys and passwords. Programs behind walls don't reach it
 - With accounts later, nobody finds what they may not see
 
+## 3. The search itself
+
+Steve, 01:42: "So you'll have to tie it into the search. We'll have to create a search, I guess. Or enhance what's there."
+
+**What there is,** by reading the source: `Find("text","*.HC")` looks inside files and can also replace, `FF("name*")` finds names, and Ctrl-F looks in the open document. The first two are for people who program, and go through the whole disk each time. Files and the Start menu have no search.
+
+**So both:** one search underneath, made new, and everything asks it.
+
+- **One function** takes the words, where to look and what kind: files, programs, logs. It gives back a list, a few results at once and more as they come, and it can be stopped. With the index it takes the index. Without it, it walks through the folders and says that this takes longer
+- **Forgiving:** capital letters don't matter, the words can stand in any order, a part of a name is enough. Best ones first: the whole name, then the beginning, then somewhere inside, newer before older
+- **Start > Search,** one plain window: a box to type in, and the list below it with name, folder, date and size. Click opens, as in Files. One more click shows the folder. Logs are a choice beside Files and Programs. *It uses the window parts that are there today; the better look comes with the GUI*
+- **Words inside files** are a tick box, off at first. That still reads the files, only those whose kind and folder fit. An index of their contents isn't planned: our SQLite has no full-text search, and it would be large
+- `find` in the Command Prompt: `find letter` for names, `find /t "some words"` for what is inside
+- **The old ones stay** for programmers. `FF` may use the index, with the same results as before. `Find` with replace stays as it is: it changes files, so it must look at the real ones
+- It never replaces or deletes anything
+
 ## When
 
 The stop in the kernel, build 13 and the Command Prompt go first: 0.1.5 doesn't wait for this. Claude Code may begin with step 1 and with new files as a side job.
@@ -54,5 +70,5 @@ The stop in the kernel, build 13 and the Command Prompt go first: 0.1.5 doesn't 
 4. [ ] The logs in it. `LogShow` gives the same answers with and without, compared on many filters
 5. [ ] The file index. Random changes for hours, then compared with the real folders: no difference
 6. [ ] Measured: saving 1,000 files with and without, memory, the start, the size for 100,000 files
-7. [ ] `find` in the Command Prompt, the switches, help pages, the HP and the MacBook
-8. [ ] With the GUI: Files and the Start menu
+7. [ ] The one search function and `find` in the Command Prompt, with the same results with and without the index. Then Start > Search, the switches, help pages, the HP and the MacBook
+8. [ ] With the GUI: a search box in Files and in the Start menu, and the Search window's final look

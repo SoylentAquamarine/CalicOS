@@ -44,7 +44,8 @@ Everyone can read this file. No passwords, keys, or private things.
 **64. Logs and files searchable with SQLite.** *Steve, 2 Jan 01:42,* on copying the logs into SQLite beside the text files: "Oh yeah, definitely implement that." And: "And file indexing also." So 16e isn't paused any more. The plan: [SEARCH-INDEX.md](../SEARCH-INDEX.md).
 - **Nothing may depend on SQLite** ("we don't want to rely on SQLite"). Text logs stay the real ones, both databases can be thrown away, and saving a file never waits for them
 - **When:** it doesn't hold up 0.1.5. Step 1 is only a table of all our computers' logs on the ThinkStation. It can begin as a side job, and saves you from reading long logs
-- The Start menu and Files part is GUI and waits for it
+- **A search to go with it** ("We'll have to create a search, I guess. Or enhance what's there"): one function that everything asks, `find` in the Command Prompt, and a plain Start > Search window. Part 3 of the plan
+- The search boxes in the Start menu and Files are GUI and wait for it
 
 **63. Tools for the CalicOS machines, and a worker that spends the API credits.** *Steve, 2 Jan 01:38:* "Yes, make it work. And I don't have the API key yet. It's going to be a few more days. But once I do, I would like to be able to plug the key in and start grinding away at those tokens." He worries that the plan's usage runs out too soon. The plan: [API-WORKER.md](../API-WORKER.md). It builds on note 56 and goes before the rest of note 55.
 - **Begin now as a side job,** beside build 13 and the Command Prompt. Everything up to the key is ready and tried with pretend answers before about 4 January
