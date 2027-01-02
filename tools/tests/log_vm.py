@@ -32,23 +32,27 @@ WORD = "zebraquagga"
 class VM:
     """A copy of the image, with files put in, started without a network."""
 
-    def __init__(self, image, name, code="", smp=2, mem=2048, extra=()):
+    def __init__(self, image, name, code="", smp=2, mem=2048, extra=(), both=False):
         self.folder = ROOT / "build" / f"log-{name}"
         shutil.rmtree(self.folder, ignore_errors=True)
         self.folder.mkdir(parents=True)
         self.raw = self.folder / "d.raw"
-        sv.tagged(image, self.raw)
+        if both:    # Systems A and B on one disk. B is on trial: it starts once, and A after that
+            sv.prepare(image, self.raw, False)
+        else:
+            sv.tagged(image, self.raw)
         self.c = f"{self.raw}@@{sv.C*512}"
         self.smp, self.mem, self.extra, self.vm = smp, mem, extra, None
         self.drives = ["-drive", f"id=d,if=none,format=raw,cache=unsafe,file={self.raw}",
                        "-device", "ide-hd,drive=d,bus=ide.0"]
         if code:
-            once = self.read("System/StartUp/Once.HC")
-            assert once.count(HOOK) == 1
             self.write("Home/G.HC", code.encode("latin-1"))
-            self.write("System/StartUp/Once.HC", once.replace(
-                HOOK, b'User("#include \\"::/Home/G\\";\\nI64 gz;U8 *gs=DocSave(DocPut,&gz);'
-                b'FileWrite(\\"::/Home/WIN.TXT\\",gs,gz);\\n");\n' + HOOK))
+            for system in ("System", "SystemB")[:1 + both]:
+                once = self.read(f"{system}/StartUp/Once.HC")
+                assert once.count(HOOK) == 1
+                self.write(f"{system}/StartUp/Once.HC", once.replace(
+                    HOOK, b'User("#include \\"::/Home/G\\";\\nI64 gz;U8 *gs=DocSave(DocPut,&gz);'
+                    b'FileWrite(\\"::/Home/WIN.TXT\\",gs,gz);\\n");\n' + HOOK))
 
     def read(self, name):
         return sv.run("mtype", "-i", self.c, "::/" + name, ok=False)
@@ -1107,6 +1111,203 @@ def crash_uefi(image):
     return crash(image, "crash_uefi", UEFI)
 
 
+PLACES = CRASH[:CRASH.index("U0 CrMain(I64)")] + r"""
+#define PL_BAD 0x123456789ABC000
+U8 *pl_out=CAlloc(0x4000);
+CLogCrash **pl_place=LwExport("log_crash_place");
+U0 PlSay(Bool ok,U8 *fmt,...)
+{
+  U8 *s=StrPrintJoin(NULL,fmt,argc,argv);
+  if (ok) CatPrint(pl_out,"ok   %s\n",s);
+  else CatPrint(pl_out,"FAIL %s\n",s);
+  Free(s);
+}
+Bool PlUsable(I64 at)
+{
+  CMemE820 *m;
+  Bool res=FALSE;
+  for (m=MEM_E820;m->type;m++)
+    if (m->base(I64)<at+LOG_CRASH_SIZE && at<m->base(I64)+m->len) {
+      if (m->type!=1) return FALSE;
+      if (m->base(I64)<=at && at+LOG_CRASH_SIZE<=m->base(I64)+m->len) res=TRUE;
+    }
+  return res;
+}
+Bool PlPool(CBlkPool *bp,I64 at)
+{//Would somebody get this memory?
+  CMemBlk *m;
+  I64 j;
+  Bool res=FALSE;
+  if (!bp) return FALSE;
+  PUSHFD
+  CLI
+  for (j=-1;j<MEM_FREE_PAG_HASH_SIZE+64-MEM_PAG_BITS;j++) {
+    if (j<0) m=bp->mem_free_lst;
+    else if (j<MEM_FREE_PAG_HASH_SIZE) m=bp->free_pag_hash[j];
+    else m=bp->free_pag_hash2[j-MEM_FREE_PAG_HASH_SIZE];
+    while (m) {
+      if (m(I64)<at+LOG_CRASH_SIZE && at<m(I64)+m->pags<<MEM_PAG_BITS) res=TRUE;
+      m=m->next;
+    }
+  }
+  POPFD
+  return res;
+}
+U0 PlLook(I64 n)
+{
+  I64 i,at;
+  CMemE820 *m,*e;
+  CLogCrash *(*low)(),*was;
+  low=LwExport("LogLow");
+  CatPrint(pl_out,"PLACES");
+  for (i=0;i<3;i++) CatPrint(pl_out," %X",pl_place[i]);
+  CatPrint(pl_out,"\n");
+  for (i=0;i<3;i++)
+    if (at=pl_place[i]) PlSay(PlUsable(at) && !PlPool(sys_code_bp,at) && !PlPool(sys_high_bp,at),"place %d is usable memory and in no pool",i);
+  if (n==1) {//The HP has a reserved page at 0x8F000
+    was=(*low)();
+    for (e=MEM_E820;e->type;e++);
+    e->base=0x8F000;
+    e->len=0x1000;
+    e->type=2;
+    PlSay(!(*low)(),"with a reserved page at 8F000 the low place (%X) isn't used",was);
+    MemSet(e,0,sizeof(CMemE820));
+  }
+}
+U0 PlNewest()
+{//Different records in two places: the newest good one counts, and none is left
+  CLogCrash *old=log_crash_old,*a=pl_place[0],*b=pl_place[2];
+  U0 (*look)();
+  I64 (*sum)(CLogCrash *h);
+  I64 i;
+  look=LwExport("LogCrashLook");
+  sum=LwExport("LogSum");
+  if (!old || !a || !b) {
+    PlSay(FALSE,"no record to try this with");
+    return;
+  }
+  for (i=0;i<4;i++) {
+    MemCpy(a,old,old->size);
+    MemCpy(b,old,old->size);
+    a->cnt=1000;
+    b->cnt=2000;
+    if (i&1) a->clock=old->clock+CDATE_FREQ*60;
+    else b->clock=old->clock+CDATE_FREQ*60;
+    a->sum=(*sum)(a);
+    b->sum=(*sum)(b);
+    if (i==2) b->sum++;
+    if (i==3) a->sum++;
+    log_crash_found=0;
+    (*look)();
+    PlSay(log_crash_found==1 && log_crash_old->cnt==1000+1000*(i==0 || i==3) && !a->mark && !b->mark,"two records, case %d: %d",i,log_crash_old->cnt);
+  }
+}
+U0 PlMain(I64)
+{
+  I64 n=1,i,*at;
+  U8 *s,*t;
+  while (FileFind(s=MStrPrint("::/Home/CR%d.TXT",n))) {
+    Free(s);
+    n++;
+  }
+  while (!desktop_drawn || tS<20) Sleep(500);
+  Sleep(3000);
+  PlLook(n);
+  if (n==4) PlNewest;
+  t=MStrPrint("::/Home/PL%d.TXT",n);
+  FileWrite(t,pl_out,StrLen(pl_out));
+  FileWrite(s,"x",1);
+  if (n==1) pl_place[2]=NULL;	//As on the HP: only the new places
+  if (n==2) {//The best place can't be written to
+    pl_place[0]=PL_BAD;
+    at=LwExport("log_crash_at");
+    *at=PL_BAD;
+  }
+  if (n==3) {//A copy can't
+    i=1;
+    if (!pl_place[1]) i=2;
+    pl_place[i]=PL_BAD;
+  }
+  if (n<4) CrGo(1);
+}
+Spawn(&PlMain,NULL,"CrashTest",0);
+while (TRUE) Sleep(1000);
+"""
+
+
+def places(image, name, mem, extra=(), both=False):
+    """Where the record is kept: the same places at each start, in no pool. It survives without the one below 1 MB,
+    and when one of them can't be written to."""
+    vm, bad = VM(image, name, PLACES, mem=mem, extra=extra, both=both), []
+    lost = b"Who called it is lost"
+
+    def low_place(when):
+        file = vm.folder / f"low-{when}.bin"
+        vm.say(f'pmemsave 0x84000 0x10000 "{file}"')
+        vm.wait(2)
+        return file.read_bytes()
+    alone = not extra and mem <= 2048   # An old BIOS clears the low place at a reset, and here it is the only one left
+    vm.start()
+    try:
+        for n in range(1, 5):
+            if not vm.wait(150, lambda: vm.text(f"Home/CR{n}.TXT")):
+                bad.append(f"start {n} didn't come")
+                break
+            vm.wait(6)
+            vm.say(f"screendump {vm.folder}/places{n}.ppm")
+            if n == 2 and alone:
+                there = lost in low_place("crash")
+                print("   ", "ok  " if there else "FAIL", "the best place crashes: the record is in the low place")
+                if not there:
+                    bad.append("no record in the low place")
+            if n == 3 and alone:
+                print("    after the reset the text is", "still there" if lost in low_place("reset") else "gone: the BIOS cleared it")
+            if n < 4:
+                vm.say("system_reset")
+    finally:
+        vm.stop()
+    log, seen = vm.text("Logs/Crashes.log"), []
+    for n in range(1, 5):
+        out = vm.text(f"Home/PL{n}.TXT")
+        print("    " + out.rstrip().replace("\n", "\n    "))
+        seen += re.findall(r"^PLACES.*", out, re.M)
+        bad += re.findall(r"^FAIL (.*)", out, re.M)
+    if len(set(seen)) != 1:
+        bad.append("not the same places at each start")
+    if not seen:
+        return bad + ["the program in the guest said nothing"]
+    first, high, low = (int(x, 16) for x in seen[0].split()[1:])
+    if first & 0xFFFFFF or bool(high) != (mem > 2048):
+        bad.append("not the places that this memory should have")
+    for n, what in enumerate(("without the low place", "the best place crashes", "a copy crashes"), 1):
+        if n == 2 and alone:
+            continue
+        lines = [k for k in log.splitlines() if re.match(r"\S+ \S+ %d " % n, k)]
+        last = [k for k in lines if "Crash: fault" in k]
+        names = [k for k in lines if "Who called it is lost" in k if n > 1] or [k for k in lines if "called from" in k and "CrGo" in k]
+        ok = any("BEFORE1 last" in k for k in lines) and last and names
+        ok = ok and ("is lost" in names[-1]) == (n > 1) and len(last) == 1
+        print(f"    {'ok  ' if ok else 'FAIL'} {what}: {len(lines)} lines; {last[-1][:150] if last else 'no record'}")
+        if not ok:
+            bad.append(what)
+    if both:
+        text = vm.text("Logs/System.log")
+        ran = re.findall(r"Start (\d+): CalicOS.*?system ([AB])", text)
+        print("    systems:", *(a + b for a, b in ran))
+        if [b for _, b in ran][:2] != ["B", "A"]:
+            bad.append("the second start wasn't the other system")
+    return bad
+
+
+PLACE_TESTS = {
+    "places_bios": lambda i: places(i, "places_bios", 2048),
+    "places_1g": lambda i: places(i, "places_1g", 1024, UEFI),
+    "places_4g": lambda i: places(i, "places_4g", 4096, UEFI),
+    "places_8g": lambda i: places(i, "places_8g", 8192, UEFI),
+    "places_bios8g": lambda i: places(i, "places_bios8g", 8192),
+    "places_ab": lambda i: places(i, "places_ab", 2048, UEFI, True)}
+
+
 MOVED = r"""
 U8 *mo_out=CAlloc(0x8000);
 U0 MoSay(Bool ok,U8 *fmt,...)
@@ -1334,17 +1535,13 @@ U0 FaTorn()
 }
 I64 FaLook(CLogCrash *h)
 {//What the next start would say to this record. 1: good, 2: damaged
-  U0 (*look)(CLogCrash *h);
+  Bool (*good)(CLogCrash *h);
   I64 (*sum)(CLogCrash *h);
-  I64 res;
-  look=LwExport("LogCrashLook1");
+  good=LwExport("LogCrashOk");
   sum=LwExport("LogSum");
   h->sum=(*sum)(h);
-  log_crash_found=0;
-  (*look)(h);
-  res=log_crash_found;
-  log_crash_found=0;
-  return res;
+  if ((*good)(h)) return 1;
+  return 2;
 }
 U0 FaDamaged()
 {//The sum is right each time, but one line in it isn't
@@ -1989,7 +2186,7 @@ def late(image):
 
 
 TESTS = {"typed": typed, "early": early, "memory": memory, "show": show, "files": files, "cut": cut, "slots": slots, "programs": programs,
-         "crash": crash, "crash_uefi": crash_uefi, "moved": moved, "faults": faults, "faults2": faults2, "late": late}
+         "crash": crash, "crash_uefi": crash_uefi, "moved": moved, "faults": faults, "faults2": faults2, "late": late, **PLACE_TESTS}
 
 
 def main():
