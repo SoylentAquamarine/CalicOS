@@ -15,6 +15,7 @@ This page has the order. The details are in these documents. Before starting an 
 | [Network guide](docs/network/README.md), [design](docs/network/DESIGN.md), [security](docs/network/SECURITY.md), [firewall](docs/network/FIREWALL.md) | 3, 5 | Built. Some tests and the review left |
 | [Security tests](docs/SECURITY-TESTS.md) | 3, 5 | First round done on the MacBook. List of hardening left |
 | [Protection: ring 3, accounts, login](docs/PROTECTION.md), [ring 3 notes](docs/ring3/README.md) | 9, 11c, 13 | Ring 3 in the kernel, tested in QEMU. Accounts not started |
+| [Searching files and logs with SQLite](docs/SEARCH-INDEX.md) | 16e | Plan, 2 January 2027. After 0.1.5 |
 | [CalicOS tools for Claude, and the API worker](docs/API-WORKER.md) | 19 | Plan, 2 January 2027. To be ready before the API key comes |
 | [The Command Prompt](docs/COMMAND-PROMPT.md) | 16f | Plan, 2 January 2027. Not started |
 | [Update manager](docs/UPDATES.md) | 9b | Design. The kernel's try-once and the HP's watchdog work already |
@@ -173,11 +174,11 @@ Suspend unrelated feature development until this acceptance gate passes. TempleO
    - [ ] The word CalicOS in the Start menu's gray bar is turned to read from bottom to top, as in Windows 95 (Steve, 31 December 2026)
 16c. [ ] **Computers that work together** (Steve, 31 December 2026). **PAUSED until the core works** (Steve, 31 December 2026, 15:04). A secure connection first, an app to add another computer by hand, and then a small, fixed set of requests they can send each other, with an API for programs. **A design first, in a thinking session of its own, and Steve's yes before anything is built.** Sharing folders (23) uses it later. See [docs/PARTNERS.md](docs/PARTNERS.md).
 16d. [ ] **This Computer** (Steve, 31 December 2026). **PAUSED until the core works** (Steve, 31 December 2026, 15:04). One window with a drawing of the machine: click a part, and it tells about itself. Temperatures, fans, wear of the drives, who made the memory, the MacBook's sensors. Asks only while it is open. See [docs/THIS-COMPUTER.md](docs/THIS-COMPUTER.md).
-16e. [ ] **An index of all files, with SQLite, and quick search** (Steve, 31 December 2026: "That is certainly one of the operating system level things to add"). **PAUSED until the core works** (Steve, 31 December 2026, 15:04). Type a few letters in the Start menu or in Files, and matching files and programs appear at once.
+16e. [ ] **An index of all files, with SQLite, and quick search** (Steve, 31 December 2026: "That is certainly one of the operating system level things to add"). **Not paused any more** (Steve, 2 January 2027), and the logs get searchable with SQLite the same way. After what 0.1.5 needs. See [docs/SEARCH-INDEX.md](docs/SEARCH-INDEX.md). Type a few letters in the Start menu or in Files, and matching files and programs appear at once.
    - One index for each drive: name, folder, size, date. The names first, what is inside the files later if it's wanted
    - The system's own file functions tell it about each change, so it stays right without searching the disk again and again. A drive changed on another computer is looked through once, in the background, and slowly
    - **Only a helper.** Files never depend on it. Damaged or deleted, it is made again by itself. It may never slow down saving a file, or lose one
-   - Settings and logs stay text files. What a user may not see doesn't show up in their results
+   - Settings and logs stay text files. The database of the logs is only a copy for searching. What a user may not see doesn't show up in their results
    - First the review of the storage code that SQLite waits for (11b). It's the first real test of our SQLite, with data that can be made again
 17. [ ] **Web browser**, simple: text, links, pictures. Runs in ring 3 only (11c). It asks websites for their mobile version, because that is the simpler one (Steve, 2 January 2027).
 18. [ ] **Email**, kept simple (Steve, 2 January 2027). Needs encryption, because it uses passwords.
