@@ -339,6 +339,8 @@ def one(image, kind, case, say):
                 first = now
             text = port.read_text("latin-1") if port.exists() else ""
         took = time.time() - began
+        if "DISK|END" in text:
+            time.sleep(8)       # StartUp/DiskWatch.HC looks every 2 s, and once more after 4 s. So no window means none
         ask("human-monitor-command", **{"command-line": f"screendump {folder}/end.ppm"})
         time.sleep(1)
         if unsure:      # The power button: what does the shutdown's line say of this disk?
