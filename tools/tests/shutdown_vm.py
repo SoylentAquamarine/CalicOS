@@ -23,6 +23,7 @@ background: a writer without a window that nobody ends.
 kill:     a task ended in the middle of a file on an ordinary day: the kernel's count, and the disk.
 held:     unsaved text, and the program that asks for the restart holds the disk.
 tabs:     unsaved text in a tab that doesn't show.
+slowtabs: the same on a slow disk: the window gets the time to put its text aside.
 acpi:     the numbers for "off" are read from right and wrong ACPI tables made for the test.
 stuck:    unsaved text on a disk whose reads never come back: the box comes all the same.
 keep:     the unsaved text of a development window can't be kept aside: the log and the box say so.
@@ -547,11 +548,12 @@ def heldonly(image):
     return bad
 
 
-def tabs(image):
-    """A development window with two files. Text is typed in one, and then the other tab is shown."""
+def tabs(image, name="tabs", writes=0):
+    """A development window with two files. Text is typed in one, and then the other tab is shown.
+    writes: the disk takes only so many a second from "Shut down anyway" on."""
     files = [("etc/Develop.TXT", b"C:/Home/TabA.HC\nC:/Home/TabB.HC\n*no file list\n"),
              ("Home/TabA.HC", b"//A\n"), ("Home/TabB.HC", b"//B\n")]
-    vm, bad = VM(image, "tabs", files=files), []
+    vm, bad = VM(image, name, files=files), []
     vm.start()
     try:
         if not vm.up():
@@ -579,19 +581,35 @@ def tabs(image):
             return bad + ["it went off without a word about the unsaved text in the tab that didn't show"]
         if not .25 < dark(vm.picture("box-later")) < .7:
             bad.append("the box didn't wait for an answer")
-        vm.press("tab", "ret")       # "Shut down anyway"
-        if vm.off_within(25) is None:
-            bad.append("'Shut down anyway' didn't switch off within 25 s")
+        vm.press("tab")
+        if writes:
+            vm.say(f"block_set_io_throttle d 0 0 0 0 0 {writes}")
+        vm.press("ret")              # "Shut down anyway"
+        limit = 60 if writes else 25
+        took = vm.off_within(limit)
+        if took is None:
+            bad.append(f"'Shut down anyway' didn't switch off within {limit} s")
+        else:
+            print(f"    off {took:.1f} s after 'Shut down anyway'")
         vm.stop()
+        show_steps(vm.log())
         kept = [n for n in vm.names("etc/Develop") if n.upper().endswith(".TXT")]
         print(f"    kept aside for the next start: {len(kept)} files")
         if len(kept) != 1 or b"unsaved" not in vm.read("etc/Develop/" + kept[0]):
             bad.append("the text of the tab that didn't show wasn't kept aside")
-        lines(vm, r"Shutdown: going on with unsaved text in 1 windows", r"Clean stop", bad=bad)
+        said = lines(vm, r"Shutdown: going on with unsaved text in 1 windows", r"Clean stop", bad=bad)
+        if "skipped: keeping the unsaved text" in said:
+            bad.append("the log says that the text wasn't kept in time")
         clean_disk(vm, bad)
     finally:
         vm.done()
     return bad
+
+
+def slowtabs(image):
+    """As `tabs`, and the disk is slow: 2 writes a second. The window makes the folder first and then the file. It may not be
+    ended between the two: its text would be lost."""
+    return tabs(image, "slowtabs", 2)
 
 
 HOLD = r"""
@@ -1972,7 +1990,7 @@ def acpi(image):
 
 PARTS = {"off": off, "restart": restart, "cancel": cancel, "write": write, "editor": editor, "ring3": ring3, "ssh": ssh,
          "program": program, "updater": updater, "keys": keys,
-         "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "hold": hold, "both": both, "acpi": acpi,
+         "child": child, "background": background, "kill": kill, "held": held, "tabs": tabs, "slowtabs": slowtabs, "hold": hold, "both": both, "acpi": acpi,
          "stuck": stuck, "keep": keep, "must": must, "enter": enter, "gate": gate, "lost": lost,
          "textonly": textonly, "holder": holder, "second": second, "late": late, "turn": turn, "wake": wake, "heldonly": heldonly, "rests": rests, "bootfail": bootfail, "finish": finish, "refuses": refuses, "button": button, "button_uefi": button_uefi, "settings": settings, "blank": blank, "control": control}
 

@@ -440,7 +440,7 @@ def main():
     a = p.parse_args()
     began = time.time()
     t = Tests(a)
-    parts = a.only.split(",")
+    parts = a.only.replace("+", ",").split(",")
     try:
         if "off" in parts:
             t.off()

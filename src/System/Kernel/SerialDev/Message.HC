@@ -1,57 +1,87 @@
-Bool JobFirst(CTask *task,I64 job_code,CJob **_job)
-{//Called with irq's off. Takes the first job off a task's queue if it is of that kind, else *_job is NULL. With
-//the queue's lock: another processor may be putting one in. FALSE: the queue is empty.
+CJob *MsgTake(CTask *task)
+{//Called with irq's off. Takes the first message out of a task's queue, NULL if there is none. With the queue's
+//lock: another processor may be putting one in. Jobs before it stay: a pop-up can't do its parent's, and an input
+//filter that waits for a key can't begin the next text. To wait for them here was for ever.
   CJobCtrl *ctrl=&task->srv_ctrl;
   CJob *tmpc;
-  Bool res=FALSE;
-  *_job=NULL;
   while (LBts(&ctrl->flags,JOBCf_LOCKED))
     PAUSE
   tmpc=ctrl->next_waiting;
-  if (tmpc!=&ctrl->next_waiting) {
-    res=TRUE;
-    if (tmpc->job_code==job_code) {
-      QueRem(tmpc);
-      *_job=tmpc;
-    }
-  }
+  while (tmpc!=&ctrl->next_waiting && tmpc->job_code!=JOBT_MSG)
+    tmpc=tmpc->next;
+  if (tmpc==&ctrl->next_waiting)
+    tmpc=NULL;
+  else
+    QueRem(tmpc);
   LBtr(&ctrl->flags,JOBCf_LOCKED);
-  return res;
+  return tmpc;
 }
 
 U0 MsgSleep()
 {//The next Yield sleeps until a message or a job comes. First the flags, then a look at the queue. Those who send
-//do it the other way round: first the queue, then the flags. So one of the two always sees the other, also an
-//interrupt or another processor. Looked at before, a message could come in between, and wait with a sleeper.
+//do it the other way round: first the queue, then the flags. So one of the two always sees the other. Irq's are
+//off: the timer's interrupt doesn't come back to a task with this flag, and it would sleep before it has looked.
   CTask *task=Fs;
+  CJobCtrl *ctrl;
+  CJob *tmpc;
+  Bool awake;
+  PUSHFD
+  CLI
   LBts(&Fs->task_flags,TASKf_IDLE);
   LBts(&Fs->task_flags,TASKf_AWAITING_MSG);
-  while (task) {
-    if (task->srv_ctrl.next_waiting!=&task->srv_ctrl.next_waiting) {
-      LBtr(&Fs->task_flags,TASKf_AWAITING_MSG);
-      LBtr(&Fs->task_flags,TASKf_IDLE);
-      return;
+  //A Ctrl-Alt-C in a menu is only a flag, see ScanMsg
+  awake=Bt(&Fs->task_flags,TASKf_BREAK_TO_SHIFT_ESC) && !Bt(&Fs->task_flags,TASKf_BREAK_LOCKED) &&
+	Bt(&Fs->task_flags,TASKf_PENDING_BREAK);
+  while (task && !awake) {
+    ctrl=&task->srv_ctrl;
+    while (LBts(&ctrl->flags,JOBCf_LOCKED))
+      PAUSE
+    tmpc=ctrl->next_waiting;
+    if (task==Fs && tmpc!=&ctrl->next_waiting && tmpc->job_code!=JOBT_TEXT_INPUT)
+      awake=TRUE;	//Our own job: JobsHndlr does it
+    while (tmpc!=&ctrl->next_waiting && !awake) {
+      if (tmpc->job_code==JOBT_MSG) awake=TRUE;
+      tmpc=tmpc->next;
     }
+    LBtr(&ctrl->flags,JOBCf_LOCKED);
     if (task->parent_task && task->parent_task->popup_task==task)
       task=task->parent_task;	//A pop-up gets its parent's messages too, see ScanMsg
     else
       task=NULL;
   }
+  if (awake) {
+    LBtr(&Fs->task_flags,TASKf_AWAITING_MSG);
+    LBtr(&Fs->task_flags,TASKf_IDLE);
+  }
+  POPFD
 }
 
 U0 InputFilterTask()
 {
   CJob *tmpc;
-  Bool old_filter;
   I64 old_flags=GetRFlags;
   Fs->win_inhibit=WIG_USER_TASK_DFT;
+  CLI
+  TaskLinksLock;	//The one before us sends its messages on to us, and we to the next, if that is a filter too
   LBts(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
-  old_filter=LBts(&Fs->last_input_filter_task->task_flags,TASKf_FILTER_INPUT);
-  LBEqu(&Fs->task_flags,TASKf_FILTER_INPUT,old_filter);
+  LBts(&Fs->last_input_filter_task->task_flags,TASKf_FILTER_INPUT);
+  if (Bt(&Fs->next_input_filter_task->task_flags,TASKf_INPUT_FILTER_TASK))
+    LBts(&Fs->task_flags,TASKf_FILTER_INPUT);
+  TaskLinksUnlock;
+  SetRFlags(old_flags);
   while (TRUE) {
     CLI
     JobsHndlr(old_flags);
-    JobFirst(Fs,JOBT_TEXT_INPUT,&tmpc);
+    while (LBts(&Fs->srv_ctrl.flags,JOBCf_LOCKED))
+      PAUSE
+    tmpc=Fs->srv_ctrl.next_waiting;
+    if (tmpc!=&Fs->srv_ctrl.next_waiting && tmpc->job_code==JOBT_TEXT_INPUT)
+      QueRem(tmpc);
+    else {
+      tmpc=NULL;
+      LBts(&Fs->task_flags,TASKf_ENDING);	//With the lock: who sends now looks for another way, see TaskText
+    }
+    LBtr(&Fs->srv_ctrl.flags,JOBCf_LOCKED);
     if (!tmpc)
       break;
     SetRFlags(old_flags);
@@ -62,10 +92,7 @@ U0 InputFilterTask()
     JobDel(tmpc);
   }
   TaskLinksLock;
-  Fs->next_input_filter_task->last_input_filter_task=Fs->last_input_filter_task;
-  Fs->last_input_filter_task->next_input_filter_task=Fs->next_input_filter_task;
-  if (!old_filter)
-    LBtr(&Fs->last_input_filter_task->task_flags,TASKf_FILTER_INPUT);
+  TaskFilterRem(Fs);
   TaskLinksUnlock;
   SetRFlags(old_flags);
 }
@@ -88,22 +115,19 @@ Note: This delivers messages from parent down to pop-up.
     CLI
     if (task==Fs)
       JobsHndlr(old_flags);
-    if (!JobFirst(task,JOBT_MSG,&tmpc))
+    if (!(tmpc=MsgTake(task)))
       break;
-    if (tmpc) {
-      SetRFlags(old_flags);
-      res=tmpc->msg_code;
-      if (_arg1)
-	*_arg1=tmpc->aux1;
-      sc=tmpc->aux2;
-      if (_arg2)
-	*_arg2=sc;
-      JobDel(tmpc);
-      if ((res!=MSG_KEY_DOWN || !(sc&SCF_KEY_DESC) ||
-	    !Bt(&task->win_inhibit,WIf_SELF_KEY_DESC)) && Bt(&mask,res))
-	goto sm_done;
-    }
     SetRFlags(old_flags);
+    res=tmpc->msg_code;
+    if (_arg1)
+      *_arg1=tmpc->aux1;
+    sc=tmpc->aux2;
+    if (_arg2)
+      *_arg2=sc;
+    JobDel(tmpc);
+    if ((res!=MSG_KEY_DOWN || !(sc&SCF_KEY_DESC) ||
+	  !Bt(&task->win_inhibit,WIf_SELF_KEY_DESC)) && Bt(&mask,res))
+      goto sm_done;
   }
   res=MSG_NULL;
   if (_arg1)

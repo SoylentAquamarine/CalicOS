@@ -4,7 +4,7 @@ What people who use CalicOS notice, newest on top. How it is written: [docs/VERS
 
 ## Coming next
 
-Not a version yet. Our two computers run **build 9 of 0.1.4** since 1 January 2027, and some of the repairs below come with build 10. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
+Not a version yet. Our two computers run **build 10 of 0.1.4** since 1 January 2027, and some of the repairs below come with build 12. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
 
 **New since 0.1.4**
 - CalicOS uses the memory above 2 GB. On our HP that is 5.6 GB more, on our MacBook 1.8 GB. The disk's cache lies there now, so programs get more room below
@@ -22,6 +22,7 @@ Not a version yet. Our two computers run **build 9 of 0.1.4** since 1 January 20
 
 - The help was checked from beginning to end: about 45 pages corrected, and new ones about the desktop, programs and developing
 - The licence notices come with the system, in `C:/System`
+- CalicOS can start another system once, such as Linux on the same computer, and comes back at the next start. Installed beside Linux, it starts from the partition it came from, and no other one takes its place. In QEMU
 
 **Changed since 0.1.4**
 - Calico Music deletes songs only in its own folder. Use Files for others
@@ -30,6 +31,14 @@ Not a version yet. Our two computers run **build 9 of 0.1.4** since 1 January 20
 - In lists, Enter chooses and Esc chooses nothing. Esc used to take the marked line
 
 **Fixed since 0.1.4**
+- "Shut down anyway" keeps the unsaved text of development tabs on a slow disk too. In QEMU
+- A window or menu no longer misses a key or Ctrl-Alt-C that comes just as it begins to wait. In QEMU
+- When a program ends before it has done what another one waits for, the other one goes on. In QEMU
+- Programs that use several processors no longer lose messages or text between them, or stop a processor. In QEMU
+- A USB stick that never confirms what it has stored can be written all the same. CalicOS tells you once, and waits 10 seconds for it before it switches off. In QEMU
+- One odd value of the clock no longer makes CalicOS give up a good IDE or USB disk. In QEMU
+- Damaged packed files and pictures are refused instead of being read as far as they go
+- The network card of our HP is started afresh after another system has used it. Not tried on the HP yet
 - One line in a program behind walls could stop the whole system, and what such a program wrote or saved as a setting could run with full rights. In QEMU
 - A program whose last line ends right after its `;`, without an Enter, no longer gives an error
 - If a disk fails while CalicOS starts, the desktop comes all the same, files can be read, and a window tells you that nothing more is written there. A single wrong value of the clock no longer counts as a failed disk. In QEMU
