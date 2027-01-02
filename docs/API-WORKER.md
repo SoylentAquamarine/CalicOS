@@ -210,6 +210,12 @@ It stops until somebody has looked (`resume`) when: a model has no known price, 
 
 **A job can't change** the rules files, `tools/apiworker`, the MCP server, the fleet, `gate.py`, `vmslot.sh`, `ssh/`, the records or this page: such changes are left out and named in the report. Links, files over 1 MB and texts that look like a key are left out too.
 
+### Tried (2 January 2027)
+
+- The real Agent SDK 0.2.205 and its Claude Code in the real box, against the pretend API: a whole job to its branch and report; orders in a log, obeyed by the pretend model in vain; a job that hangs; one that costs too much; no network; the credits gone in the middle; `stop` in the middle; the service as a real systemd unit (`start`, `status`, `stop` in 0.2 s)
+- With build 13 in QEMU: the guest runs in a network of its own with only loopback, a call out from CalicOS fails, `run`, `log`, `screen` and `test` work from the job's box, and `dotdot_vm` passed boxed
+- **A job with the CalicOS tools waits a long time when the main work is busy:** the first try waited more than ten minutes for a place and got none for `qemu`
+
 ### What stays open
 
 - **Whatever the job reads goes to Anthropic:** the committed source, logs of the virtual machine, and the `machines` tool's view of who uses the fleet (job names and paths)

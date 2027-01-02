@@ -8,5 +8,6 @@ from pathlib import Path
 args = sys.argv[1:]
 folder = Path(args[args.index("-i") + 1]).parent
 relay = Path(__file__).resolve().parent / "sockets.py"
-proxy = f"cd {shlex.quote(str(folder))} && exec /usr/bin/python3 -I {shlex.quote(str(relay))} connect ssh.sock"
+# ssh puts "exec" in front of this: it must be one program
+proxy = shlex.join(["/usr/bin/python3", "-I", str(relay), "connect", str(folder / "ssh.sock")]).replace("%", "%%")
 os.execv("/usr/bin/ssh", ["ssh", "-o", f"ProxyCommand={proxy}", *args])

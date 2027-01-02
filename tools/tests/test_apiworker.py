@@ -278,6 +278,29 @@ class ToolFilter(unittest.TestCase):
         passed, _ = self.call("test", test="doc_vm", worktree="/", image="/x.raw", args=["--key", "x"])
         self.assertEqual(passed["params"]["arguments"], {"test": "doc_vm"})
 
+    def test_ssh_goes_through_the_socket_also_from_a_long_folder(self):
+        with tempfile.TemporaryDirectory() as temp:
+            folder = Path(temp) / ("a long name of a job " * 3) / ("qemu " * 10)
+            folder.mkdir(parents=True)
+            here = os.getcwd()
+            listener = socket.socket(socket.AF_UNIX)
+            os.chdir(folder)
+            listener.bind("ssh.sock")
+            os.chdir(here)
+            listener.listen()
+            listener.settimeout(15)
+            p = subprocess.Popen([str(APP / "tools/apiworker/boxssh"), "-F", "none", "-i", str(folder / "user"),
+                                  "-o", "BatchMode=yes", "temple@127.0.0.1", "x"], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                caller, _ = listener.accept()
+                self.assertTrue(caller.recv(100).startswith(b"SSH-2.0-"))
+                caller.close()
+            finally:
+                p.kill()
+                p.wait()
+                listener.close()
+
     def test_the_fleet_gets_boxes(self):
         ns = {}
         source = (APP / "tools/apiworker/boxfleet").read_text()

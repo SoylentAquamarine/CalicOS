@@ -60,7 +60,9 @@ def serve(listener, connect):
 
 
 def stdio(path):
-    s = unix(path)
+    folder, name = os.path.split(os.path.abspath(path))
+    os.chdir(folder)        # the path of a Unix socket may only be short, and a job's folder is not
+    s = unix(name)
 
     def out(data):
         while data:
