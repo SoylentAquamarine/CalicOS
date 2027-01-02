@@ -36,7 +36,7 @@ ASK_SRC = [f"Adam/DolDoc/{n}.HC" for n in ("DocForm", "DocEd", "DocPopUp")] + [
 # Each kind of question: the program (after a pause, for the focus), and what it prints when the answer is no
 ASKS = {
     "a box with OKAY": ('"got %d\\n",PopUpOk("Hello\\n");', "got 0"),
-    "text in a window": ('"got %d\\n",StrLen(PopUpGetStr("Your name?\\n")));', "got 0"),
+    "text in a window": ('"got %d\\n",StrLen(PopUpGetStr("Your name?\\n"));', "got 0"),
     "text in the program": ('U8 *st=GetStr("Name: ");\n"got %d\\n",StrLen(st);', "got 0"),
     "a number": ('"got %d\\n",PopUpGetI64("How many?\\n",7);', "got 7"),
     "a name for a file": ('"got %d\\n",PopUpFileName("a.TXT")!=NULL;', "got 0"),
