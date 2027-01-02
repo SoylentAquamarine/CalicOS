@@ -2110,6 +2110,15 @@ I64 UsbMark(CXhci *h,CUsbLHc *lh,I64 port,CUsbDev *u,I64 up)
   return n;
 }
 
+I64 usb_lost=0;	//The letter of a stick that was pulled out while something was being saved on it
+
+public I64 UsbLost()
+{//Which one? Each is told once: see StartUp/DiskWatch.HC. 0: none
+  I64 l=usb_lost;
+  usb_lost=0;
+  return l;
+}
+
 Bool UsbTakeStor()
 {//The disk was pulled out. Get hold of it before its drives go: whoever is busy with it gets an
 //error and lets go. FALSE: somebody still has it, try again next time.
@@ -2135,6 +2144,7 @@ Bool UsbTakeStor()
       }
     }
     if (drvs && !(bd->flags&BDF_EJECTED)) {
+      if (bd->flags&(BDF_UNFLUSHED|BDF_FLUSH_FAILED)) usb_lost=bd->first_drv_let;
       if (boot) UsbLog("USB stick pulled out without Eject. CalicOS was running from it\n");
       else UsbLog("USB stick pulled out without Eject. What was saved last may be missing on it\n");
     }

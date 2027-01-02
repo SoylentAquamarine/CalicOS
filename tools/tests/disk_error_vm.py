@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The start disk fails once, or for good. Does CalicOS still start? python3 -B tools/tests/disk_error_vm.py IMAGE [ahci] [nvme] [ide] [usb] [tray]
+"""The start disk fails once, or for good. Does CalicOS still start? python3 -B tools/tests/disk_error_vm.py IMAGE [ahci] [nvme] [ide] [usb] [tray] [pull]
 CASES="flush-2 write-7": only these, any number will do
 
 QEMU gives errors back for the disk CalicOS starts from: for one command, early or later, or for all of them.
@@ -473,6 +473,131 @@ def tray(image, say):
         raw.unlink()
 
 
+PULL_GUEST = r'''
+I64 PgStick(Bool there)
+{
+  I64 i;
+  for (i=0;i<150 && (UsbLet!=0)!=there;i++) Sleep(200);
+  return UsbLet;
+}
+Bool PgSave(I64 l,I64 size)
+{
+  U8 *b=CAlloc(size),name[32];
+  Bool ok=FALSE;
+  StrPrint(name,"%C:/Save.BIN",l);
+  try
+    ok=ToBool(FileWrite(name,b,size));
+  catch
+    Fs->catch_except=TRUE;
+  Free(b);
+  return ok;
+}
+U0 DeVBox()
+{//Pulled out while it saves, another one in
+  I64 l=PgStick(TRUE);
+  SmSerial("DISK|stick|%d\n",l!=0);
+  Sleep(3000);	//DiskWatch has begun by now
+  SmSerial("DISK|do|1\n");
+  SmSerial("DISK|first saved|%d\n",PgSave(l,4000000));
+  SmSerial("DISK|gone|%d\n",!PgStick(FALSE));
+  Sleep(9000);
+  SmSerial("DISK|do|2\n");
+  Sleep(6000);
+  SmSerial("DISK|do|3\n");
+  Sleep(4000);
+  SmSerial("DISK|do|4\n");
+  l=PgStick(TRUE);
+  SmSerial("DISK|second stick|%d\n",l!=0);
+  if (l) {
+    Sleep(1000);
+    SmSerial("DISK|second saved|%d\n",PgSave(l,100000));
+  }
+  Sleep(9000);
+  SmSerial("DISK|do|5\n");
+  Sleep(2000);
+}
+'''
+
+
+def pull(image, say):
+    """A stick is pulled out while something is being saved on it. What is said, what can typed keys do to it, and the next stick"""
+    folder = WORK / "pull"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    raw, port = folder / "disk.raw", folder / "serial.txt"
+    prepare(image, "ahci", raw, PULL_GUEST)
+    for name in ("s1", "s2"):
+        stick = folder / (name + ".raw")
+        with stick.open("wb") as f:
+            f.truncate(48 << 20)
+        subprocess.run(["sfdisk", "-q", str(stick)], input=b"label: dos\nstart=2048, size=65536, type=c\n", check=True)
+        sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", stick, "32768")
+    shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
+    log = (folder / "qemu.txt").open("wb")
+    p = subprocess.Popen(
+        ["qemu-system-x86_64", "-name", "diskerr-pull", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "2048", "-nic", "none",
+         "-display", "none", "-monitor", "stdio", "-serial", f"file:{port}",
+         "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd", "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd",
+         "-drive", f"if=none,id=bad,format=raw,file={raw}", *DEVICE["ahci"], "-device", "qemu-xhci,id=x",
+         "-drive", f"if=none,id=d1,format=raw,file={folder}/s1.raw,throttling.bps-write=400000", "-drive", f"if=none,id=d2,format=raw,file={folder}/s2.raw",
+         "-device", "usb-storage,id=s1,drive=d1,bus=x.0"],
+        stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
+
+    def tell(*lines):
+        p.stdin.write("".join(x + "\n" for x in lines))
+        p.stdin.flush()
+
+    def picture(name):
+        tell(f"screendump {folder}/{name}.ppm")
+        time.sleep(1)
+        with Image.open(folder / f"{name}.ppm") as im:
+            return im.convert("RGB")
+    began, text, step, pics = time.time(), "", 0, {}
+    try:
+        while time.time() < began + 170 and "DISK|END" not in text and p.poll() is None:
+            time.sleep(0.1)
+            tell("info status")     # Asking often keeps QEMU going: see slot_vm.start
+            text = port.read_text("latin-1") if port.exists() else ""
+            if f"DISK|do|{step + 1}\n" not in text:
+                continue
+            step += 1
+            if step == 1:
+                time.sleep(3)
+                tell("device_del s1")
+            elif step == 2:
+                pics["lost"] = picture("lost")
+                for key in "1 2 3 4 5 6 7 8 9 ret spc a b c ret".split():
+                    tell(f"sendkey {key}")
+                    time.sleep(0.15)
+                time.sleep(1)
+                pics["typed"] = picture("typed")
+            elif step == 3:
+                tell("sendkey esc")
+                time.sleep(2)
+                pics["closed"] = picture("closed")
+            elif step == 4:
+                tell("device_add usb-storage,id=s2,drive=d2,bus=x.0")
+            elif step == 5:
+                pics["second"] = picture("second")
+    finally:
+        p.kill()
+        p.wait()
+        log.close()
+    got = answers(text)
+    say(step == 5 and got.get("stick") == 1, f"pull: all steps were done ({step} of 5)")
+    say(got.get("first saved") == 0 and got.get("gone") == 1, "pull: it was pulled out while it saved, and the file isn't called saved")
+    if len(pics) == 4:
+        say(message(pics["lost"]), f"pull: a window says so: see {folder}/lost.ppm")
+        w, h = pics["lost"].size
+        text_at = (w // 2 - 150, h // 2 - 60, w // 2 + 150, h // 2 + 40)
+        say(message(pics["typed"]) and pics["typed"].crop(text_at).tobytes() == pics["lost"].crop(text_at).tobytes(),
+            "pull: typed letters, Enter and Space neither change nor close it")
+        say(not message(pics["closed"]), "pull: Esc closes it, and no other window comes")
+        say(not message(pics["second"]), "pull: no window for the second stick")
+    say(got.get("second stick") == 1 and got.get("second saved") == 1, "pull: the second stick can be written")
+    raw.unlink()
+
+
 def near(pixel, want):
     return all(abs(a - b) <= TOLERANCE for a, b in zip(pixel, want))
 
@@ -611,7 +736,9 @@ def main():
         return not all(lines)
     if "tray" in args[1:]:
         tray(image, say)
-    for kind in [a for a in args[1:] if a != "tray"] or ([] if args[1:] else ["ahci", "nvme", "ide", "usb"]):
+    if "pull" in args[1:]:
+        pull(image, say)
+    for kind in [a for a in args[1:] if a not in ("tray", "pull")] or ([] if args[1:] else ["ahci", "nvme", "ide", "usb"]):
         for case in ["none"] + [c for c in only or CASES if c != "none" and (c != "flush-first3" or kind == "usb")]:
             before = lines.count(False)
             try:
