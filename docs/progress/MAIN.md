@@ -1,20 +1,20 @@
 # Progress: main roadmap work
 
-## Now (2 Jan 2027, 02:27)
+## Now (2 Jan 2027, 03:19)
 
-**In short.** Build 12 of 0.1.4 is on the HP and the MacBook, and both passed all automatic hardware tests. Build 13 is complete, with the repair of the rare stop of the kernel, and its full series of 116 runs is going on. Then VirtualBox, then both computers.
+**In short.** Build 13 of 0.1.4 is in main. It passed its tests in virtual machines and in VirtualBox, and is being installed on the MacBook and the HP.
 
 **Next**
-1. Build 13: the full series, VirtualBox, the MacBook and the HP
+1. Build 13: the MacBook and the HP, with their hardware tests
 2. The HP: our own starter, once at first, then for good. It is to switch between CalicOS and Linux. The network card after an ordinary restart out of Linux
-3. Build 13: SQLite, the window about damaged settings, folders that are safe when a program is ended in the middle, 41 example programs behind walls
-4. Build 14: the Command Prompt (roadmap 16f), **required for 0.1.5** (Steve, 2 January)
+3. Build 14: errors of the system in a program end only that program, the window with the network's traffic behind walls, test jobs that ask nobody
+4. Also build 14, as far as it is ready: the Command Prompt (roadmap 16f), **required for 0.1.5** (Steve, 2 January)
 5. 0.1.5 when all of that is clean and Steve has tried mouse, keyboard, sound and a game on the HP by hand
 6. The first start of CalicOS on the HP 17 laptop, with Steve watching
 
 **No longer part of the core** (Steve, 1 January, 23:00): the live USB and the installer. They are used as tools for the rest
 
-**Jobs running:** the Command Prompt, steps 1 and 2; the repair of the kernel; folders and ended programs, second part; the window with the network's traffic behind walls. Paused: RISC-V
+**Jobs running:** the Command Prompt, steps 3 and 4; errors that end only the program; the window with the network's traffic behind walls; CalicOS tools for Claude (docs/API-WORKER.md, step 1). Paused: RISC-V
 
 **Waiting for Steve, no hurry**
 - The HP by hand: mouse, keyboard, sound, a game, when build 13 is on it. Until then it runs tests under Linux
@@ -24,6 +24,13 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**2 Jan, 03:19. Build 13 is in main, after two failures that were not CalicOS.**
+- *Full series:* 114 of 116 runs passed. VirtualBox: 123 of 123 checks on seven machines. All database tests passed
+- *First failure:* QEMU itself crashed, twice, when a USB hub with a stick was pulled out. Repeated three times with build 13 and at least twice with build 12: all passed
+- *Second failure:* packing and unpacking, 2 of 6680 comparisons, every time with build 13 and never with build 12. The check used 70,462 bytes of a block that has 70,001. What lay behind it was different in build 13. Seen with a debugger from outside, because each change inside the machine made it go away. The check is repaired
+- *The MacBook* showed a box that only a person could close. A random test job had asked for a permission. Test jobs will ask nobody from build 14 on; until then that line isn't in the random jobs
+- *The Command Prompt,* steps 1 and 2: read and accepted, for build 14
 
 **2 Jan, 02:27. All computers work again, and a mistake of ours that closed Steve's window on the ASUS is repaired.**
 - *The ASUS:* our tests filled the 3.7 GB that Linux has there. Linux then ended programs, and the window with the connection went with them: five times since yesterday. Each check said "not connected", and I didn't look why. Everything of ours there has a limit of 2.9 GB now. Tried with a program that takes all it can: only that program ended
