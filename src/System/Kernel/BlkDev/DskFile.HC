@@ -111,6 +111,14 @@ U8 *FileRead(U8 *filename,I64 *_size=NULL,I64 *_attr=NULL)
       size=arc->expanded_size;
       res=ExpandBuf(arc);
     } catch {
+      if (Fs->except_ch=='Compress') {
+	LogPut(LP_FILES,LL_ERROR,"%s is damaged and can't be unpacked",absname);
+	PrintErr("This file is damaged and can't be unpacked:\n%Q\n",absname);
+	if (!Bt(&sys_run_level,RLf_COMPILER)) {//A part of the compiler. Nothing can run without it, the debugger neither
+	  "\nCalicOS can't start without this file.\n";
+	  while (TRUE) Yield;
+	}
+      }
       Free(arc);
       Free(absname);
       Free(altname);

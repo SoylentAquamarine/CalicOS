@@ -348,13 +348,29 @@ U0 LexNote(I64 type,U8 *name,U8 *text,I64 size)
   Fs->cmp_notes=n;
 }
 
-CDoc *LexDocRead(U8 *abs_filename,I64 flags,Bool note=FALSE)
+U8 *LexFileRead(CCmpCtrl *cc,U8 *name,I64 *_size=NULL)
+{//A damaged file is an error in the source, like one that makes no sense: whoever compiles can take that
+  U8 *res=NULL;
+  Bool bad=FALSE;
+  try
+    res=FileRead(name,_size);
+  catch
+    if (Fs->except_ch=='Compress') {
+      Fs->catch_except=TRUE;
+      bad=TRUE;
+    }
+  if (bad) LexExcept(cc,"A damaged file is included at ");
+  return res;
+}
+
+CDoc *LexDocRead(CCmpCtrl *cc,U8 *abs_filename,I64 flags,Bool note=FALSE)
 {
-  CDoc *doc=DocNew(abs_filename);
+  CDoc *doc;
   U8 *src;
   I64 size=0;
+  src=LexFileRead(cc,abs_filename,&size);
+  doc=DocNew(abs_filename);
   doc->flags|=flags;
-  src=FileRead(abs_filename,&size);
   if (!src || !size) {
     Free(src);
     src=CAlloc(1);
@@ -400,14 +416,14 @@ U0 LexAttachDoc(CCmpCtrl *cc,CLexFile *tmpf=NULL,
 //The first file of a compile for ring 3 (R3Make, R3MakeLine) has the typed line or the program's settings in it,
 //and its document commands are read before its first line sets OPTf_NO_EXE
     if (note || Fs->cmp_dir && cc->lex_include_stk->depth<0) {
-      doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS|DOCF_WALLED,note);
+      doc=LexDocRead(cc,abs_filename,DOCF_DBL_DOLLARS|DOCF_WALLED,note);
       for (doc_e1=doc->head.next;doc_e1!=doc;doc_e1=doc_e1->next)
 	if (doc_e1->type_u8==DOCT_ERROR || doc_e1->de_flags&DOCEF_BIN_PTR_LINK) {	//BP takes a picture from another file
 	  DocDel(doc);
 	  LexExcept(cc,"A program for ring 3 has a document command it can't have, included at ");
 	}
     } else
-      doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS);
+      doc=LexDocRead(cc,abs_filename,DOCF_DBL_DOLLARS);
   }
   if (!tmpf) {
     LexBackupLastChar(cc);
@@ -896,7 +912,7 @@ lex_float_start:
 	    if (Bt(&sys_run_level,RLf_DOC))
 	      LexAttachDoc(cc,,,buf2);
 	    else
-	      LexIncludeStr(cc,buf2,FileRead(buf2),TRUE);
+	      LexIncludeStr(cc,buf2,LexFileRead(cc,buf2),TRUE);
 	    Free(buf2);
 	    break;
 	  case KW_DEFINE:
