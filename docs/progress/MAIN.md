@@ -24,6 +24,13 @@
 
 ## Log
 
+**1 Jan, 21:24. Build 11 won't be released as it is: a task can still sleep while a message waits for it.** Seen once in 200,000 messages, in a pop-up window, on the slower test computer.
+- *A mistake:* Codex had named this an hour earlier in its review, and it was set aside here as not possible. It is: the timer's interrupt doesn't come back to a task that has already marked itself as asleep. The kernel job looked again and had it repaired before the test showed it
+- *Older versions have it too.* Build 11 made it much rarer, not impossible
+- *Next:* the repair is shown on the same computer, then goes in with the other findings of the review, and the full series runs again
+- *The HP ran out of memory* with three tests at a time; Linux ended eight virtual machines. It has 12 GB of swap space on Arch's disk now, and no test has been ended since
+- *Codex's review of our own starter:* eight findings, all real, all repaired. The worst: another partition could become C if our own couldn't be read
+
 **1 Jan, 20:50. The HP runs virtual machines under Arch; the MacBook does the test jobs inside CalicOS.** Steve asked for it again: the HP was to wait for our own starter, and didn't have to.
 - *How:* two commands on the development computer, one for each way. CalicOS to Arch has been done with them. The way back is written, and not yet run as a command; a full restart by hand brought the network back at 20:29
 - *On the way:* the command stopped itself twice. Its check of the copied file was wrong, and the partition of CalicOS is locked against writing under Arch. Nothing was damaged
