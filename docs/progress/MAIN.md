@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 23:05)
+## Now (1 Jan 2027, 23:03)
 
 **In short.** The core comes first. Build 12 holds all repairs of this evening and is in its tests. The MacBook runs build 10 of 0.1.4; the HP has it too, and runs Linux for virtual machines at the moment.
 
@@ -23,7 +23,7 @@
 
 ## Log
 
-**1 Jan, 23:05. Build 12: 74 of 92 runs passed so far, and it isn't released yet.** It holds build 11, the kernel repairs, our own starter, the network driver, the disk waits, the ring 3 repairs and the kept text of development tabs.
+**1 Jan, 23:03. Build 12: 74 of 92 runs passed so far, and it isn't released yet.** It holds build 11, the kernel repairs, our own starter, the network driver, the disk waits, the ring 3 repairs and the kept text of development tabs.
 - *A fault of our own, found before it reached a computer:* since this evening a damaged packed file is refused. Four such files, the settings among them, then stopped the start, which build 11 had managed. The repair starts without the file, names it in the log, and keeps the damaged settings as a copy
 - *Two failed runs were old tests:* one didn't know the starter's new list of systems, the other expected no watchdog in QEMU. Both are corrected
 - *Text in a development tab could be lost* at "Shut down anyway" on a very slow disk. Build 10 has that too. Repaired
