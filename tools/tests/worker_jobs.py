@@ -5,6 +5,7 @@ codegen  the compiler tests of tools/tests/codegen (bits.py, assign.py, constant
 random   until ended: whenever a computer has nothing to do, a random program with a new seed. By turns
            sums   a program whose results are known here, compiled and run with full rights
            lines  broken lines for the command line in ring 3 (shell_fuzz.py): the system must go on
+           soak   100 seconds of files and memory on all processors, each compared (soak.HC). This one keeps a computer busy
          One that passed is deleted after an hour (random.txt counts them). One that failed stays, with its source.
 --seed N --show sums|lines   only print the one with this seed
 --compiler FILE  not with the installed compiler, but with this one (a System/Compiler/Compiler.BIN.Z): for a computer
@@ -170,7 +171,14 @@ def lines(seed):
     # the MacBook): it may come back when questions of test jobs are answered with No by themselves
 
 
-RANDOM = {"sums": sums, "lines": lines}
+SOAK = 100          # seconds: an update or another job waits no longer than that
+
+
+def soak(seed, seconds=SOAK):
+    return "Soak.HC", "ring0", (ROOT / "tools/tests/soak.HC").read_text() + f"Soak({seed},{seconds});\n"
+
+
+RANDOM = {"sums": sums, "lines": lines, "soak": soak}
 
 
 def tidy():
@@ -197,7 +205,7 @@ def feed(computers):
                     seed += 1
                     worker.write(mark, str(seed))
                     file, kind, text = RANDOM[what](seed)
-                    more = {"limit": 60, "harmless": True, "target": name, "title": f"random {what} {seed}"}
+                    more = {"limit": SOAK + 60 if what == "soak" else 60, "harmless": True, "target": name, "title": f"random {what} {seed}"}
                     if kind == "ring0":
                         add(text, [], **more)
                     else:

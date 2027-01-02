@@ -234,6 +234,17 @@ class Tests:
         self.say("Test worker" not in self.g.ask('I64 wvi;rb=StrNew("");for (wvi=0;wvi<fw.rule_num;wvi++) rb=MStrPrint("%s%s\\n",rb,fw_rules[wvi].why);'),
                  "no firewall rule stays")
 
+    def soak(self):
+        """The long job of worker_jobs.py, for 20 seconds, and that a wrong result in it is noticed"""
+        from tools.tests import worker_jobs
+        text = worker_jobs.soak(7, 20)[2]
+        n = self.add(text, limit=90, title="random soak 7")
+        self.check(n, "ok", "end of soak", 100)
+        print("     " + (worker.HOME / "jobs" / str(n) / "out.txt").read_text("latin-1").strip().replace("\n", " | ")[-200:])
+        bad = text.replace("if (FileWrite(name,b,n)) sk_size", "b[n/2]^=1;if (FileWrite(name,b,n)) sk_size")
+        self.say(bad != text, "a second one changes one byte in each file")
+        self.check(self.add(bad, limit=90, title="random soak 8"), "failed", "FAIL file is different", 100)
+
     def ring3(self):
         before = self.g.num("Fs->parent_task->data_heap->used_u8s")
         run = [(self.add('"Hello $$FG$$5 dollars\\n";\n"%d\\n",6*7;\n', kind="ring3"), "ok", "42"),
@@ -506,7 +517,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("image", type=Path)
     p.add_argument("--inject", action="store_true")
-    p.add_argument("--only", default="off,kinds,ring3,asks,asksfree,log,page,switch,refuse,debugger,record,crash")
+    p.add_argument("--only", default="off,kinds,soak,ring3,asks,asksfree,log,page,switch,refuse,debugger,record,crash")
     a = p.parse_args()
     began = time.time()
     t = Tests(a)
