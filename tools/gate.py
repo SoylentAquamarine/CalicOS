@@ -34,7 +34,8 @@ FULL = ["shutdown_vm", "log_vm", "storage_vm", *(f"ssh_client_vm:--only {p}" for
         "ssh_server_vm", "ring3_sound_vm", "ring3_games_vm", "stream_vm", "music_player_vm", "mod_vm", "games_vm",
         "old_disks_vm", "usb_watch_vm", "slot_vm", *(f"shell_fuzz:--seed {s}" for s in range(51, 57)),
         "shell_fuzz:--constants", "shell_fuzz:--after-errors",
-        "usb_plug_vm", "term_vm", "ring3_lines_vm", "dotdot_vm", "worker_vm", "video_vm", "disk_error_vm", "clock_vm",
+        "usb_plug_vm", "term_vm", "ring3_lines_vm", "dotdot_vm",
+        *(f"worker_vm:--only {p}" for p in ("off,kinds,ring3", "log,page,switch,refuse", "debugger,record", "crash")), "video_vm", "disk_error_vm", "clock_vm",
         "efi_m4", "efi_m5", "efi_m6", "efi_m7"]
 BY_HAND = {"vbox_vm"}
 # Test -> (the dictionary in it that names its parts, or the parts; parts that are left out; parts in one run)
