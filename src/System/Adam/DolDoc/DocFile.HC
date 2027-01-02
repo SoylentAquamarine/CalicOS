@@ -93,7 +93,13 @@ public CDoc *DocRead(U8 *name=NULL,I64 flags=0)
   name2=FileNameAbs(name);
   if (DocWalled(name2) && !(doc->flags&DOCF_PLAIN_TEXT_TABS)) doc->flags=doc->flags&~DOCF_DBL_DOLLARS|DOCF_PLAIN_TEXT;
   StrCpy(doc->filename.name,name2);
-  if (src=FileRead(name2,&size,&doc->file_attr)) {
+  try
+    src=FileRead(name2,&size,&doc->file_attr);
+  catch {
+    DocDel(doc);
+    Free(name2);
+  }
+  if (src) {
     if (dirc=DirContextNew(name2)) {
       doc->flags|=DOCF_WALLED;	//Nothing in a file may run because someone looks at it
       DocLoad(doc,src,size);
@@ -103,6 +109,21 @@ public CDoc *DocRead(U8 *name=NULL,I64 flags=0)
     Free(src);
   }
   Free(name2);
+  return doc;
+}
+
+public CDoc *DocReadOrNone(U8 *name,I64 flags=0)
+{//As DocRead, but it goes on without a file that is damaged: FileRead has shown and logged its name. The doc is
+//empty then, and doesn't belong to the file, so that nobody writes it there.
+  CDoc *doc=NULL;
+  try
+    doc=DocRead(name,flags);
+  catch
+    if (Fs->except_ch=='Compress') Fs->catch_except=TRUE;
+  if (!doc) {
+    doc=DocNew;
+    doc->flags|=flags;
+  }
   return doc;
 }
 
@@ -357,7 +378,7 @@ public Bool DocType(CDoc *doc=NULL,U8 *filename,I64 trailing_new_lines=1)
   if (!doc && !(doc=DocPut) || doc->doc_signature!=DOC_SIGNATURE_VAL)
     return FALSE;
   if (FilesFindMatch(filename,FILEMASK_TXT ";*.txt*")) {
-    doc2=DocRead(filename);
+    doc2=DocReadOrNone(filename);
     DocInsDoc(doc,doc2);
     if (IsRaw)
       DocDump(doc2,100000);

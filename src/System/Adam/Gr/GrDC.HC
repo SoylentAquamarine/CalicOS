@@ -414,6 +414,7 @@ public CDC *GRRead(U8 *filename,CTask *task=NULL)
     try
       dc=DCLoad(src,,task,size);
     catch {
+      if (Fs->except_ch=='Graphics') PrintErr("This picture is damaged:\n%Q\n",st);	//Of 'Compress' FileRead has told
       Free(src);
       Free(st);
     }

@@ -7,9 +7,13 @@ F64 registry_version;
 Bool RegCache()
 {
   Bool old_silent;
+  U8 *st;
   if (!sys_registry_doc) {
     old_silent=Silent;
-    sys_registry_doc=DocRead(REGISTRY_FILENAME);
+    sys_registry_doc=DocReadOrNone(REGISTRY_FILENAME);	//Damaged: a new one is begun
+    st=FileNameAbs(REGISTRY_FILENAME);
+    StrCpy(sys_registry_doc->filename.name,st);
+    Free(st);
     Silent(old_silent);
     return FALSE;
   } else

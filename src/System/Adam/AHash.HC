@@ -390,7 +390,7 @@ public U0 MapFileLoad(U8 *filename)
 {//Load map file so we have src line info.
   U8 *st,*ptr,*name=ExtDft(filename,"MAP.Z"),
 	*absname=FileNameAbs(name);
-  CDoc *doc=DocRead(name);
+  CDoc *doc=DocReadOrNone(name);
   CDocEntry *doc_e;
   CHashSrcSym *tmph;
   I64 i,j,base=0;

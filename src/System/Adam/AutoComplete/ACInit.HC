@@ -100,8 +100,12 @@ U0 ACMainFileLstTraverse(U8 *files_find_mask)
     while (tmpde) {
       if (!StrMatch("/System/Sqlite/",tmpde->full_name)) {	//4 MB nobody types from, 1 MB of words
 	"%Q\n",tmpde->full_name;
-	buf=FileRead(tmpde->full_name);
-	ACSingleFileAdd(buf);
+	buf=NULL;
+	try
+	  buf=FileRead(tmpde->full_name);
+	catch	//Without this one
+	  if (Fs->except_ch=='Compress') Fs->catch_except=TRUE;
+	if (buf) ACSingleFileAdd(buf);
 	Free(buf);
       }
       tmpde=tmpde->next;
