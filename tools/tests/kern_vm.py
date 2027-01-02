@@ -1359,14 +1359,18 @@ U0 Second(I64)
 }
 U0 Main()
 {
+  I64 i;
   U8 *st=MStrPrint("while (!*%d(I64 *)) Yield;",&g_a);
-  g_win=Spawn(&Window,NULL,"Window");
-  Sleep(100);
-  Spawn(&Second,NULL,"Second",1);
-  Sleep(100);
-  TaskText(g_win,NULL,st,0);
-  Sleep(1000);
-  Check(g_end && g_held,"the old filter ended after the new one began");
+  for (i=1;i<=30 && !g_held;i++) {//The old filter is caught in the short time between leaving the window and its end
+    g_a=g_end=0;
+    g_win=Spawn(&Window,NULL,"Window");
+    Sleep(100);
+    Spawn(&Second,NULL,"Second",1);
+    Sleep(50);
+    TaskText(g_win,NULL,st,0);
+    Sleep(700);
+  }
+  Check(g_end && g_held,"the old filter ended after the new one began, try %d",i-1);
   Check(g_win->next_input_filter_task!=g_win,"the new one is there");
   Check(g_flag==1,"and the window's keys go to it");
   Sleep(2500);
