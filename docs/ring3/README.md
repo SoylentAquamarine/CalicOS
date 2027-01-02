@@ -107,15 +107,15 @@ over the finished picture; the window manager shows a copy. `Refresh(5)` does th
 a second, because in ring 0 the window manager redraws it whatever it does.
 
 **All 37 games run here** when started from the Start menu, the menu of games or the file window (`ProgStart` in
-`DocPopUp.HC` decides). What is typed at the prompt still runs in ring 0. Their sources are unchanged but for a few lines:
+`DocPopUp.HC` decides). What is typed at the prompt with full rights runs in ring 0. Their sources are unchanged but for a few lines:
 `TreeCheckers` and `ToTheFront` (sizes worked out by `#exe` or a function), `Maze` (counted on starting at the screen's second
 row), `FlapBat` (below), and two old mistakes that ring 0 let pass: `KeepAway` read through an empty pointer, and the last two
 bytes of a sprite in `Titanium` were wrong, so drawing it read on into whatever came next.
 
 `ToTheFront` compiles its players, your own too, while it runs: [below](#more-sources-while-it-runs).
 
-`PW_PROGS` in `DocPopUp.HC` starts Budget, Eyes, GrModels, Logic, Span, Strut, TimeClock and Vocabulary in ring 3.
-CalicoMusic, MusicPlayer and OldDisks still run in ring 0: [the list, and why](STILL-RING-0.md).
+`PW_PROGS` in `DocPopUp.HC` starts all programs of `C:/Programs` in ring 3, and `PW_EXAMPLES` the examples that do the same there.
+What is left in ring 0: [the list, and why](STILL-RING-0.md).
 When Budget, GrModels or Vocabulary is started with `#include`, its `Run.HC` calls `R3App` itself, so it ends up in ring 3 too.
 
 Two operations of `R3S_WIN` support these programs. `DictRecord` (R3W_DICT) gets one word and its tagged strings

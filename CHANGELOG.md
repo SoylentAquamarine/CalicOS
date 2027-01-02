@@ -7,6 +7,7 @@ What people who use CalicOS notice, newest on top. How it is written: [docs/VERS
 Not a version yet. Our two computers run **build 12 of 0.1.4** since 2 January 2027. It becomes 0.1.5 when it has passed every test, on the hardware and in VirtualBox too. "In QEMU" below means: tried only in a virtual machine so far.
 
 **New since 0.1.4**
+- When the settings file is damaged, CalicOS says so in a window, starts with the usual settings and keeps up to three old files. In QEMU
 - CalicOS uses the memory above 2 GB. On our HP that is 5.6 GB more, on our MacBook 1.8 GB. The disk's cache lies there now, so programs get more room below
 - A program that runs behind walls (ring 3) can use up to 4 GB instead of 256 MB. In QEMU, with 1 GB
 - The music player, Calico Music and OldDisks run behind walls (ring 3) too. They see only files that you pick, in a window of the system. Each song runs by itself, without access to files or the network. In QEMU
@@ -25,12 +26,20 @@ Not a version yet. Our two computers run **build 12 of 0.1.4** since 2 January 2
 - CalicOS can start another system once, such as Linux on the same computer, and comes back at the next start. Installed beside Linux, it starts from the partition it came from, and no other one takes its place. In QEMU
 
 **Changed since 0.1.4**
+- 41 of the 152 examples run behind walls (ring 3) when they are started from Files or with F5. In QEMU
 - Calico Music deletes songs only in its own folder. Use Files for others
 - The slowest movement of mouse or finger is one pixel, however fast the pointer is set
 - No update server is built in. Its address is in `C:/etc/Update.TXT`
 - In lists, Enter chooses and Esc chooses nothing. Esc used to take the marked line
 
 **Fixed since 0.1.4**
+- A copy that is stopped in the middle gives its room on the disk back. In QEMU
+- `DskChk('C',TRUE);` separates two files or folders that share the same room on a FAT disk. In QEMU
+- Programs that start many tasks on a second processor no longer use up the memory. In QEMU
+- When there is no memory for a new task, only the program that asked ends, not the whole system. In QEMU
+- Databases (SQLite): a full disk, a disk error, or a program ended while it writes no longer leaves a database that can't be used. Small writes go to the disk together. In QEMU
+- Ending a program while it makes, deletes, renames or moves a file no longer harms the disk. In QEMU
+- A picture that is damaged is named, and no longer shown as a wrong picture. In QEMU
 - "Shut down anyway" keeps the unsaved text of development tabs on a slow disk too. In QEMU
 - A window or menu no longer misses a key or Ctrl-Alt-C that comes just as it begins to wait. In QEMU
 - When a program ends before it has done what another one waits for, the other one goes on. In QEMU

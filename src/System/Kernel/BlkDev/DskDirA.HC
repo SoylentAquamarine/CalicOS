@@ -1,4 +1,50 @@
-Bool DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain=TRUE)
+U0 DskOpIn()
+{//Something begins that changes a disk in several steps: a file is written, a name or folder made, deleted or moved.
+//Until DskOpOut this task isn't ended (5 s at most), and Ctrl-Alt-C waits: see KTask.HC and Sched.HC. They may be
+//nested. Each DskOpIn that came back needs its DskOpOut, after an exception too.
+  CTask *task=Fs;
+  while (TRUE) {
+    if (!task->fs_wr) {
+      if (Bt(&task->task_flags,TASKf_KILL_TASK)) Yield;	//It is to be ended: here, not in the middle
+      task->fs_wr_end=0;
+    }
+    task->fs_wr++;
+    lock fs_writes++;
+    //Counted first and asked then: who shuts the door and then finds the count at 0 has
+    //nobody inside. One inside another one (fs_wr>1) never waits: the outer one is counted
+    if (task->fs_wr!=1 || !fs_shut) return;
+    if (!(*fs_shut)()) return;
+    task->fs_wr--;	//Shut for this task: out of the counts, wait, ask again
+    lock fs_writes--;
+    Sleep(50);
+  }
+}
+
+U0 DskOpOut()
+{
+  CTask *task=Fs;
+  if (task->fs_wr>0) {	//0: TaskEnd took it out, its time was over, and then the task's task_end_cb threw
+    task->fs_wr--;
+    lock fs_writes--;
+  }
+  if (!task->fs_wr && Bt(&task->task_flags,TASKf_KILL_TASK)) Yield;	//Its end waited for this
+  BreakLate;	//Throws, if a Ctrl-Alt-C came. Nothing after this
+}
+
+Bool DskOpStop()
+{//For a long operation that can undo what it did, between its steps: should it do that now? The task is to be
+//ended, Ctrl-Alt-C was pressed, or the shutdown lets nobody write. Inside another operation: never.
+  CTask *task=Fs;
+  if (task->fs_wr!=1) return FALSE;
+  if (Bt(&task->task_flags,TASKf_KILL_TASK)) return TRUE;
+  if (!Bt(&task->task_flags,TASKf_BREAK_LOCKED)) {
+    if (Bt(&task->task_flags,TASKf_PENDING_BREAK)) return TRUE;
+  }
+  if (!fs_shut) return FALSE;
+  return (*fs_shut)();
+}
+
+Bool DirNew1(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain)
 {//Makes a directory entry in the directory from a $LK,"CDirEntry",A="MN:CDirEntry"$ node.
   switch (dv->fs_type) {
     case FSt_REDSEA:
@@ -9,6 +55,22 @@ Bool DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain=TRUE)
       PrintErr("File System Not Supported\n");
       return FALSE;
   }
+}
+
+Bool DirNew(CDrv *dv,U8 *cur_dir,CDirEntry *tmpde,Bool free_old_chain=TRUE)
+{
+  Bool res=FALSE,in=FALSE;
+  try {
+    DskOpIn;
+    in=TRUE;
+    res=DirNew1(dv,cur_dir,tmpde,free_old_chain);
+  } catch
+    if (in) {
+      in=FALSE;	//Once: an exception in here runs it again
+      DskOpOut;
+    }
+  DskOpOut;
+  return res;
 }
 
 U0 DirEntryDel(CDirEntry *tmpde)

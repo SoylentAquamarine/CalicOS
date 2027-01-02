@@ -390,8 +390,8 @@ SQLite's grammar is turned into tables by its own tool, lemon. We don't run or t
 | SQLite wants | CalicOS | So |
 |---|---|---|
 | Read or write any bytes at any place | Blocks of 512 bytes | Parts of blocks are read, changed, written. Short reads are filled with zeros; a gap before a write is cleared |
-| Exact file size | `de.size` may be any number | The directory entry is written as soon as the size changes, after the data |
-| `xSync`: now it is on the disk | Every block write goes to the disk. **The AHCI and NVMe drivers flush the disk's cache after each** (`AhciXfer`, `NVKXfer`), and report a failed flush | `xSync` has nothing left to do. **No flush exists for USB sticks or old IDE (ATA PIO)** |
+| Exact file size | `de.size` may be any number | The directory entry is written together with the data it covers, after it |
+| `xSync`: now it is on the disk | Every block write goes to the disk. **The AHCI and NVMe drivers flush the disk's cache after each** (`AhciXfer`, `NVKXfer`), and report a failed flush | Small writes are held back in memory (31 December, "Writes held back" below); `xSync` writes them out, and then they are on the disk. **No flush exists for USB sticks or old IDE (ATA PIO)** |
 | `xTruncate` | Nothing | To 0: size 0 in the entry, then the chain is freed. Shorter: only the size changes, **the clusters stay reserved** |
 | `xDelete`, `xAccess`, full names | `Del`, `FileFind`, `FileNameAbs` | `FileFind`, never `FileRead`. An empty file does not "exist" (as `os_unix.c`). A full name takes the capitals the disk has. `xOpen`, `xDelete` and `xAccess` look names up the same way, so `CASE.DB-JOURNAL` is the journal of `Case.db`, as on FAT |
 | Locks between programs | Nothing | A list in memory with SQLite's five levels; one loaded SQLite only |
@@ -734,7 +734,7 @@ Every path of the list in `take_tests.PATHS` was taken, among them skip-scan in 
 - **A killed VM** left the FAT untidy 27 times in 100 (the two FAT copies differ, or a chain is longer than its file says). SQLite's data was whole. FAT32 has no journal; a real power cut is worse than this and was not simulated: the stops of `damage.py cut` are between SQLite's calls, not between the disk blocks of one.
 - Seen by the way: `fsck.fat` reports "Invalid '..' entry" for `/etc`, `/Logs` and `/0000Boot` in the fresh base image too.
 
-**Speed**, translation without asserts in QEMU/KVM with disk flushes ignored, next to this PC's SQLite 3.55.0 (other options, other disk; other jobs ran on the machine): 200,000 rows inserted 1.8 s against 0.35; CREATE INDEX 0.8 / 0.27; count and sum 0.043 / 0.019; GROUP BY 0.21 / 0.06; 50,000 index lookups 0.09 / 0.025; an UPDATE and DELETE over the whole table in one transaction 5.3 / 0.50; VACUUM 5.0 / 0.37. The two that write the journal are the slow ones, 10 to 13 times; where the time goes was not measured.
+**Speed**, translation without asserts in QEMU/KVM with disk flushes ignored, next to this PC's SQLite 3.55.0 (other options, other disk; other jobs ran on the machine): 200,000 rows inserted 1.8 s against 0.35; CREATE INDEX 0.8 / 0.27; count and sum 0.043 / 0.019; GROUP BY 0.21 / 0.06; 50,000 index lookups 0.09 / 0.025; an UPDATE and DELETE over the whole table in one transaction 5.3 / 0.50; VACUUM 5.0 / 0.37. The two that write the journal are the slow ones, 10 to 13 times; where the time goes was measured later ("Writes held back").
 
 **Not tested:** WAL (not there); a real machine, USB or NVMe; a power cut between disk blocks; journal modes `off` and `memory` under stops (not safe by design); damaged journals through SQL (step 10 did it at the pager); damaged files the original stops on (none of those made were such, so the CalicOS-only run for them never ran); faults during `open` of a connection; several tasks; a full `tools/build.sh`.
 
@@ -778,13 +778,54 @@ Functions outside the lock (bind, column, errmsg, malloc, mprintf, randomness, `
 | `BEGIN; DELETE half; ROLLBACK` | 30 s | 180 / 209 ms |
 | one function over megabytes (`hex(zeroblob())`, `replace`) | 0.1 s | the whole time, both |
 
-The waits of about 0.1 to 0.2 s left are in a disk write or in one instruction; more places to yield were not put in. Three tasks writing plain files, without SQLite, made another wait 75 ms; with SQLite up to 630 ms was seen once in `yield.py tasks`, cause not found.
+The waits of about 0.1 to 0.2 s left are in a disk write or in one instruction; more places to yield were not put in. Three tasks writing plain files, without SQLite, made another wait 75 ms; with SQLite up to 630 ms was seen once in `yield.py tasks`; the cause was found later ("Writes held back" below).
 
 **Cost,** medians of six runs before and after with nothing else asking for the processor: 200,000 `step`+`reset` of a trivial statement 81 to 96 ms (19%, about 40 ns a call that takes the lock), the 2,000,000-row `count` 1.55 to 1.69 s (9%), the `ROLLBACK` 29 to 33 s (11%), in-memory sort 6%. The other statements differ by less than one run does from the next (inserts alone ran from 2.4 to 3.8 s). With other windows drawing meanwhile, a statement also shares the processor with them, as it should.
 
 **Testing it:** `tools/tests/sqlite/yield.py gap|speed|tasks`. `tasks` (`Yield.HC`): the screen and another task during a long statement; two and three tasks on their own files and on one; calls outside the lock; `sqlite3_interrupt`; Ctrl-Alt-C set the way the scheduler sets it, with and without the caller's `BreakLock`; tasks killed while reading, writing and waiting. `shell.py` presses the real keys. **Mistakes put in on purpose, 6 of 6 noticed:** no yield, no waiting for the lock, no interrupt on Ctrl-Alt-C, no `BreakLock`, no turn for the waiter, a dead task keeps the lock (the last as a hang).
 
 **Known limits.** Another task's database work waits for a long statement. `sqlite3_busy_timeout` does not help inside one system: the sleeping task holds the lock the other one needs to finish (so since step 13). A user's `sqlite3_exec` callback that itself locks and unlocks Ctrl-Alt-C (file or print functions can) may be broken out of in the middle. A step of one huge function (a `LIKE` with many `%` over long text) is neither yielded nor interrupted until it ends. Only the first core was tried.
+
+### Writes held back, 100 MB, the long wait (31 December 2026, evening)
+
+**Where the time went** (`speed.py --profile`: the timer notes 1,000 times a second what runs). In large updates, deletes, `VACUUM` and `ROLLBACK`, 93 to 95% of the time was in the file layer's write, 77 to 86% in waiting for the disk. SQLite writes its journal in three small pieces for each page. Each piece was a read of the block, a write, a flush, and a directory entry with a flush of its own.
+
+**Now small writes are held back:** up to 128 KB that lie side by side in one file go out in one piece. The rules, in `os_calicos.HC`:
+
+- Only one file holds writes back at a time, temporary files aside. Before another file is written, shortened or deleted, the held writes go out. **So the disk sees the changes in the same order as before.** A database page never gets there before its journal, also with `synchronous=off`.
+- Everything is on the disk when `xSync` returns, when a lock is given back, at the end of a transaction with `synchronous=off`, and when the file is closed. No flush was left out: there are fewer of them because there are fewer writes.
+- Reading looks at the held writes first.
+- If they can't be written they stay held, the call that wanted them gone fails, and they are tried again. A failure stops the files of the same database, not those of another one.
+- A task that is killed: its held writes go out when the layer notices that it is gone.
+
+What changes for a power cut: up to 128 KB that were not yet promised (no `COMMIT` had returned) can now be missing. Before, up to one write was missing.
+
+**Tests for it.** `damage.py power`: the machine "stops" with the held writes lost, or with half of them written, in each place, also with `synchronous=off`; the answer must be the state before or after. `os_layer.py --faults 8`: what the disk holds after each step, and directory entries that fail. Seven deliberate mistakes in the new rules (held writes not read, forgotten by sync, wrong order, deleted too early, kept at unlock, lost with a killed task, not cut), 7 of 7 noticed. As before, a "stop" is a stopped program or virtual machine, not a real power cut.
+
+**Speed** (`speed.py`; middle of three runs, seconds; QEMU/KVM, disk flushes ignored; load of the computer 2.7 to 10.7 on 4 cores, other virtual machines ran):
+
+| Statement | Before | Writes held back | Memory 8 bytes at a time too | SQLite on this PC, file in memory | on its disk |
+|---|---|---|---|---|---|
+| 200,000 rows inserted | 1.86 | 0.57 | 0.57 | 0.12 | 0.37 |
+| `CREATE INDEX` | 0.95 | 0.26 | 0.27 | 0.07 | 0.24 |
+| `count` and `sum` | 0.047 | 0.045 | 0.043 | 0.018 | 0.019 |
+| `GROUP BY` | 0.22 | 0.21 | 0.22 | 0.06 | 0.06 |
+| 50,000 index lookups | 0.09 | 0.09 | 0.09 | 0.025 | 0.025 |
+| sort | 0.39 | 0.40 | 0.35 | 0.12 | 0.12 |
+| `UPDATE` of a third | 5.7 | 0.40 | 0.38 | 0.08 | 0.47 |
+| `DELETE` of a tenth | 5.8 | 0.24 | 0.25 | 0.03 | 0.40 |
+| `ROLLBACK` of a large change | 5.8 | 0.34 | 0.34 | 0.10 | 0.10 |
+| `VACUUM` | 5.3 | 0.25 | 0.23 | 0.04 | 0.34 |
+| 100 small transactions | 1.87 | 0.50 | 0.41 | 0.01 | 13.5 |
+| `DELETE` of half | 5.0 | 0.33 | 0.31 | 0.08 | 0.43 |
+
+The older comparisons in this file ("10 to 13 times") were with the PC's disk, which really waits for flushes while QEMU ignored ours. The fair one is the file in memory: now 2 to 8 times slower, before up to 180 times for single statements. (100 small transactions: 40 times; each makes and deletes a journal file.) On a real computer each flush costs real time, so the gain there should be at least as large; not measured.
+
+**What is left** (profile of the new state): in large changes still about half in waiting for the disk, in the kernel's AHCI driver, which looks every 0.1 ms whether a command is done. In inserts and `GROUP BY` a quarter in `MAlloc` and `Free`; SQLite's own small store for that (`LOOKASIDE`) is left out of this version, in the yardstick too. The rest is spread over the engine, compiled by a compiler that optimizes little.
+
+**A value of 100 MB works.** `full.py huge`, virtual machine with 4 GB: 100,000,000 random bytes and 92,888,897 letters written, read, changed, copied and compared, twice, in memory and on a FAT32 disk; no "out of memory", and the values were right on this PC too. The earlier failure was the system's memory code, which has been repaired since. In memory it needs about 300 MB for these values, and the heap keeps that until the database is closed.
+
+**The wait of 0.6 seconds is not ours.** `yield.py wait` runs three tasks at a time, 24 times, and notes what ran during the longest wait. With the virtual machine's disk on this PC's disk, which other jobs kept busy, the longest waits were 790, 144, 943 and 1,034 ms. All but one or two of those milliseconds were spent inside the disk driver, waiting for **one** write and its flush. With the machine's disk in the PC's memory the longest waits were 75, 78 and 76 ms, and those were the window manager writing the whole screen to the slow VGA card. So: the PC's disk was busy, and CalicOS's AHCI driver lets no other task run while it waits for a command. SQLite can't change that. On a real computer a disk that wakes from sleep would stop everything in the same way, for seconds (not tried; the driver waits up to 30 s). Repair, if wanted: let `AhciCmdTry` give the processor away while it waits. That is work on the disk driver, for a job of its own.
 
 ### Step 18: the report (31 December 2026)
 
@@ -824,7 +865,18 @@ The image file keeps its size. The first use compiles `Sqlite.BIN.Z` (457 KB) in
 
 **Speed** next to this PC's SQLite: step 16. Cost of yielding: "Long statements".
 
-**Known limits,** besides those under "Long statements": no protection from a power cut (FAT has no journal; USB and old IDE disks can't be flushed); large writes 10 times slower than on Linux or more; a `ROLLBACK` of 100,000 deleted rows takes 30 s; a statement nested very deeply is refused; `fsck.fat` may remark on clusters after a killed machine.
+**After two reviews (1 January 2027).** Codex found four faults in the held-back writes, all real, each with a test that failed before its repair (`os_layer.py --faults 9` to `12`):
+
+1. A last write that failed at the close, or after its task was killed, was lost. A database's is now kept and tried again.
+2. A database called `x-journal` lost its order with its own journal after a disk error.
+3. After an unlock whose write failed, another connection got the lock at once. Now nobody gets it before the write is done.
+4. `xFileSize` could see a size in the middle of another task's change.
+
+The third repair brought a worse fault, which `full.py full` showed: when a transaction filled the disk, the database couldn't be opened for anything, `SQLITE_FULL` each time. What was held back had no room, and the rollback that would have removed it got no lock. Now a hot journal is an exception: the lock is given, and the rollback cuts off what didn't fit. For the same reason a journal's own failed write isn't kept any longer. Nothing was synced, so no change of the database counts on it.
+
+**The kernel's new flush rules fit** (read, `DskBlk.HC`): the file layer writes with `BlkWrite` only, which flushes before and after. What may wait (`BlkWriteLater`) is the FAT. A file's new chain goes to the disk with the next `BlkWrite`, which is its data; what can still be waiting after `xSync` is freed clusters, and a power cut then loses room, no data. When a disk fails at a flush, `BlkWrite` throws from then on: the database can be read, and each change gives an I/O error.
+
+**Known limits,** besides those under "Long statements": no protection from a power cut (FAT has no journal; USB and old IDE disks can't be flushed); large writes slower than on Linux (much faster since the evening: "Writes held back"); a statement nested very deeply is refused; `fsck.fat` may remark on clusters after a killed machine.
 
 **Not tested:** a real machine, USB, NVMe under load; a real power cut; a second core; WAL (not there); Ctrl-Alt-C from a real keyboard in a program that is not the shell (set as the scheduler sets it instead); `sqlite3_busy_timeout` with a second task; user callbacks that run long or lock Ctrl-Alt-C themselves; more than three tasks; `damage.py`, `full.py` without `--quick` on the final tree.
 

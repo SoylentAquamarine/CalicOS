@@ -22,17 +22,58 @@ U0 YdCheck(Bool ok,U8 *what)
   SqSerial("YD %d %s\n",ok,what);
 }
 
+//What ran while the ticker waited longest: 1000 times a second the timer notes the running
+//function and its callers. yield.py adds the lines "W" up.
+#define YD_DEPTH	20
+#define YD_RING		4096
+I64 yd_ring[YD_RING*YD_DEPTH],yd_ring_in=0,yd_worst=0,yd_worst_cnt=0,*yd_worst_buf=NULL;
+
+U0 YdTick(CTask *task)
+{//In the timer interrupt.
+  I64 k,*p=&yd_ring[(yd_ring_in%YD_RING)*YD_DEPTH];
+  for (k=0;k<YD_DEPTH;k++)
+    p[k]=TaskCaller(task,k,TRUE);
+  yd_ring_in++;
+}
+
+U0 YdWorst(I64 from,I64 gap)
+{//Keep the samples since number from.
+  I64 i,n=yd_ring_in-from;
+  if (n>YD_RING)
+    n=YD_RING;
+  yd_worst=gap;
+  yd_worst_cnt=n;
+  for (i=0;i<n;i++)
+    MemCpy(yd_worst_buf+i*YD_DEPTH,&yd_ring[((yd_ring_in-n+i)%YD_RING)*YD_DEPTH],YD_DEPTH*8);
+}
+
+U0 YdWorstShow()
+{
+  I64 i,k,a;
+  TOut("# the longest wait, %d ms, had %d timer ticks\n",yd_worst,yd_worst_cnt);
+  for (i=0;i<yd_worst_cnt;i++) {
+    TOut("W");
+    for (k=0;k<YD_DEPTH && (a=yd_worst_buf[i*YD_DEPTH+k]);k++)
+      TOut(" %p",a);
+    TOut("\n");
+  }
+  yd_worst=yd_worst_cnt=0;
+}
+
 U0 YdTicker(U8 *)
 {//A task that has nothing to do with the database.
-  I64 last=cnts.jiffies,now;
+  I64 last=cnts.jiffies,now,from=yd_ring_in;
   while (!yd_stop) {
     Yield;
     now=cnts.jiffies;
     if (now-last>yd_gap) {
       yd_gap=now-last;
       yd_gap_phase=yd_phase;
+      if (yd_gap>yd_worst && yd_gap>40)
+	YdWorst(from,yd_gap);
     }
     last=now;
+    from=yd_ring_in;
     yd_turns++;
   }
   yd_ended=1;
@@ -448,19 +489,144 @@ U0 YdKillWaiter()
   sqlite3_close(db2);
 }
 
+//---- 6. yield.py kills: a task that writes one transaction after another, killed again and again
+
+#define YD_KILLS 90
+#define YD_BATCH "WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i<20) INSERT INTO t SELECT NULL, randomblob(300) FROM c"
+
+Bool YdWhole(Csqlite3 *db)
+{
+  Csqlite3_stmt *st=NULL;
+  U8 *tail,*s;
+  Bool res=FALSE;
+  if (!sqlite3_prepare_v2(db,"PRAGMA integrity_check",-1,&st,&tail)) {
+    if (sqlite3_step(st)==SQLITE_ROW) {
+      s=sqlite3_column_text(st,0);
+      res=!StrCmp(s,"ok");
+      if (!res)
+	TOut("# %s\n",s);
+    }
+    sqlite3_finalize(st);
+  }
+  return res;
+}
+
+I64 yd_acked=0,yd_writing=0;
+U8 *yd_pragma=NULL;
+
+U0 YdWriter(I64)
+{//Each transaction adds 20 rows and 1 to the numbers in s. Every fifth takes 80 rows and 4 away again.
+  Csqlite3 *db=YdOpen("C:/Temp/Kills.db");
+  I64 n;
+  sqlite3_busy_timeout(db,5000);
+  YdExec(db,yd_pragma);
+  yd_writing=1;
+  while (TRUE) {
+    YdExec(db,"BEGIN IMMEDIATE");
+    n=YdOne(db,"SELECT n FROM s");
+    if (n%5==4 && n>20) {
+      YdExec(db,"DELETE FROM t WHERE a IN (SELECT a FROM t ORDER BY a LIMIT 80)");
+      YdExec(db,"UPDATE s SET n=n+1, gone=gone+4");
+    } else {
+      YdExec(db,YD_BATCH);
+      YdExec(db,"UPDATE s SET n=n+1, added=added+1");
+    }
+    if (!YdExec(db,"COMMIT"))
+      yd_acked=n+1;
+  }
+}
+
+U0 YdKills()
+{//After each kill the connection that was open all the time, and sometimes a new one, must see whole
+//transactions only, and none missing that COMMIT had reported.
+  Csqlite3 *db,*db2;
+  CTask *t;
+  I64 i,n,wrong=0,lost=0,unsound=0,first,rc;
+  U8 *ps[4];
+  ps[0]="PRAGMA cache_size=20";
+  ps[1]="PRAGMA cache_size=20; PRAGMA journal_mode=truncate";
+  ps[2]="PRAGMA cache_size=20; PRAGMA journal_mode=persist";
+  ps[3]="PRAGMA cache_size=20; PRAGMA synchronous=off";
+  Del("C:/Temp/Kills.db*");
+  db=YdOpen("C:/Temp/Kills.db");
+  sqlite3_busy_timeout(db,5000);
+  YdExec(db,"CREATE TABLE t(a INTEGER PRIMARY KEY, b); CREATE TABLE s(n,added,gone); INSERT INTO s VALUES(0,0,0)");
+  first=cnts.jiffies;
+  for (i=0;i<YD_KILLS;i++) {
+    yd_pragma=ps[i&3];
+    yd_writing=0;
+    t=Spawn(&YdWriter,NULL,"SqWriter",,Fs);
+    YdWait(&yd_writing,1,10000);
+    Sleep(RandU16%250);
+    Kill(t);
+    n=YdOne(db,"SELECT n FROM s",&rc);
+    if (n<yd_acked || rc!=SQLITE_ROW) {
+      lost++;
+      TOut("# kill %d: n %d, reported %d, rc %d\n",i,n,yd_acked,rc);
+    }
+    if (YdOne(db,"SELECT (SELECT count(*) FROM t)=(added-gone)*20 FROM s")!=1) {
+      wrong++;
+      TOut("# kill %d: not a whole number of transactions\n",i);
+    }
+    if (!YdWhole(db))
+      unsound++;
+    if (i%6==5) {
+      db2=YdOpen("C:/Temp/Kills.db");
+      if (!YdWhole(db2))
+	unsound++;
+      if (YdOne(db2,"SELECT n FROM s")!=n)
+	wrong++;
+      sqlite3_close(db2);
+    }
+  }
+  TOut("# %d kills, %d transactions, %d ms\n",YD_KILLS,n,cnts.jiffies-first);
+  YdCheck(n>YD_KILLS,"kills: the writers got something done");
+  YdCheck(!lost,"kills: what COMMIT reported is there");
+  YdCheck(!wrong,"kills: whole transactions only");
+  YdCheck(!unsound,"kills: the file is sound each time");
+  sqlite3_close(db);
+}
+
+U0 YdFinish()
+{
+  yd_stop=1;
+  YdWait(&yd_ended,1,1000);
+  Gs->profiler_timer_irq=NULL;
+  if (yd_worst_cnt)
+    YdWorstShow;
+  TOut("# bad %d\nEND\n",yd_bad);
+  TSave("C:/Temp/Test.TXT");
+}
+
 U0 YdMain()
 {
   CSqNode *n;
-  I64 open=0;
+  I64 open=0,i;
   sqlite3_config(9,1);
   sqlite3_initialize;
   TStart("C:/Temp/Ops.TXT");
+  yd_worst_buf=MAlloc(YD_RING*YD_DEPTH*8);
+  Gs->profiler_timer_irq=&YdTick;
   Spawn(&YdTicker,NULL,"SqTicker",,Fs);
+  if (StrFind("kills",t_in)) {	//yield.py kills: only this
+    YdKills;
+    YdFinish;
+    return;
+  }
+  if (StrFind("wait",t_in)) {	//yield.py wait: only this, many times
+    for (i=0;i<12;i++) {
+      YdSeveral(3,FALSE);
+      YdSeveral(3,TRUE);
+    }
+    YdFinish;
+    return;
+  }
   YdAlive;
   YdSeveral(2,FALSE);
   YdSeveral(3,FALSE);
   YdSeveral(2,TRUE);
   YdSeveral(3,TRUE);
+  YdWorstShow;
   YdUnlocked;
   YdInterrupt;
   YdBreak("a count, caller holds the lock",YD_ENDLESS,TRUE,200);
@@ -481,10 +647,7 @@ U0 YdMain()
   }
   TOut("# files the layer holds open: %d\n",open);
   YdCheck(!open,"no file stays open");
-  yd_stop=1;
-  YdWait(&yd_ended,1,1000);
-  TOut("# bad %d\nEND\n",yd_bad);
-  TSave("C:/Temp/Test.TXT");
+  YdFinish;
 }
 
 SqInitTables;

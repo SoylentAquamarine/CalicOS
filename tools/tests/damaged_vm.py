@@ -30,6 +30,7 @@ START = {
     "startos": ("StartOS.HC.Z", False), "header": ("System/Kernel/KernelA.HH.Z", False),
     "adam": ("System/Adam/AMath.HC.Z", False), "wallpaper": ("System/Adam/WallPaper.HC.Z", False),
     "map": ("System/Kernel/Kernel.MAP.Z", True), "words": ("System/Adam/AutoComplete/ACWords.DATA.Z", True),
+    "registry4": ("Home/Registry.HC.Z", True),  # three damaged ones have been kept already
     "once": ("Once.HC.Z", True), "help": ("System/Help/Start.DD.Z", True), "registry": ("Home/Registry.HC.Z", True),
 }
 FILES = {"Aa.DD.Z": TEXT, "Bb.TXT.Z": TEXT, "Cc.HC.Z": SOURCE}
@@ -38,8 +39,10 @@ GOOD = {"Good.TXT.Z": b"needle first\n" + TEXT, "Zz.TXT.Z": b"needle last\n" + T
 OPEN = {
     "type": (r'Type("C:/Home/Dm/Aa.DD.Z");"went on\n";', (), "Aa.DD.Z", "went on"),
     "ed": (r'Ed("C:/Home/Dm/Aa.DD.Z");', (), "Aa.DD.Z", ""),
-    "include": (r'#include "C:/Home/Dm/Cc"', (), "Cc.HC.Z", "ERROR"),
+    "include": (r'#include "C:/Home/Dm/Cc"', (), "Cc.HC.Z", ""),
     "ring3": (r'R3App("C:/Home/Dm/Cc.HC.Z");', (), "Cc.HC.Z", ""),
+    # As F5 and Files start it. The question for full rights would wait there: it mustn't come
+    "run": (r'if (R3RunFile("C:/Home/Dm/Cc.HC.Z")) "full rights\n"; else "went on\n";', (), "Cc.HC.Z", "went on"),
     "find": (r'F("needle","C:/Home/Dm/*");', (), "Aa.DD.Z", "Zz.TXT"),
     "copy": (r'Copy("C:/Home/Dm/*.TXT.Z","C:/Home/Dm2/");Copy("C:/Home/Dm/Bb.TXT.Z","C:/Home/Dm2/Bb.TXT");"went on\n";', (), "Bb.TXT.Z", "went on"),
     "picture": (r'Type("C:/Home/Dm/Pic.GR.Z");', (), "Pic.GR.Z", ""),
@@ -73,6 +76,7 @@ for (bi=0x200000000-0x40000;bi<0x200000000+0x40000;bi+=8) if (*bi(I64 *)) bn++;
 if (bn) rb=StrNew("the memory there is in use");
 else rb=MStrPrint("%d %d %d",Border(0x200001000),Border(0x200000000-0x3000),Border(0x200000000-0xF000));
 '''
+KEPT = {1: "RegistryDamaged.HC.Z", 2: "RegistryDamaged2.HC.Z", 3: "RegistryDamaged3.HC.Z"}
 bad = 0
 
 
@@ -98,14 +102,31 @@ def start(image, name):
     c = f"{raw}@@{sv.C*512}"
     once = sv.run("mtype", "-i", c, "::/System/StartUp/Once.HC")
     assert once.count(HOOK) == 1
-    report = (b'U0 DmRep(I64)\n{\n  U8 *s;\n  while (!desktop_drawn) Sleep(200);\n  Sleep(2000);\n  s=SysLogTxt;\n'
-              b'  FileWrite("::/Home/Log.TXT",s,StrLen(s));\n}\nSpawn(&DmRep,NULL,"DmRep");\n')
+    report = b'''U0 DmRep(I64)
+{
+  U8 *s;
+  CTask *t;
+  while (!desktop_drawn) Sleep(200);
+  Sleep(7000);
+  for (t=Fs->next_task;t!=Fs;t=t->next_task)
+    if (!StrCmp(t->task_name,"DiskWatch") && t->popup_task) {
+      s=DocSave(t->popup_task->put_doc);
+      FileWrite("::/Home/Window.TXT",s,StrLen(s));
+    }
+  s=SysLogTxt;
+  FileWrite("::/Home/Log.TXT",s,StrLen(s));
+}
+Spawn(&DmRep,NULL,"DmRep");
+'''
     sv.run("mcopy", "-o", "-i", c, "-", "::/Home/DmRep.HC", data=report)
     sv.run("mcopy", "-o", "-i", c, "-", "::/System/StartUp/Once.HC",
            data=once.replace(HOOK, b'    Adam("#include \\"::/Home/DmRep\\";");\n' + HOOK))
-    data = (compress(b'$TR,"Adam"$\n$ID,2$//somebody\'s registry\n$ID,-2$' * 30) if name == "registry"
+    data = (compress(b'$TR,"Adam"$\n$ID,2$//somebody\'s registry\n$ID,-2$' * 30) if name.startswith("registry")
             else sv.run("mtype", "-i", c, "::/" + file))
     broken = damage(data)
+    before = {1: b"first", 2: b"second", 3: b"third"} if name == "registry4" else {1: b"first"} if name == "registry" else {}
+    for i, b in before.items():
+        sv.run("mcopy", "-o", "-i", c, "-", "::/Home/" + KEPT[i], data=compress(b * 50))
     sv.run("mcopy", "-o", "-i", c, "-", "::/" + file, data=broken)
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
     vm = subprocess.Popen(
@@ -123,15 +144,24 @@ def start(image, name):
                 vm.stdin.flush()
                 time.sleep(0.25)
             log = sv.run("mtype", "-i", c, "::/Home/Log.TXT", ok=False).decode("latin-1")
-        vm.stdin.write(f"screendump {folder}/end.ppm\npmemsave 0 0x40000000 {memory}\n".encode())
+        # the quotation marks: a / after a number would divide it
+        vm.stdin.write(f"screendump {folder}/end.ppm\npmemsave 0 0x40000000 \"{memory}\"\n".encode())
         vm.stdin.flush()
-        time.sleep(4)
+        for _ in range(60):
+            time.sleep(1)
+            if memory.exists() and memory.stat().st_size >= 0x40000000:
+                break
+        else:
+            print("the memory wasn't saved", memory.exists() and memory.stat().st_size)
     finally:
         vm.kill()
         vm.wait()
     told = f"C:/{file} is damaged".encode()
-    in_memory = memory.exists() and told in memory.read_bytes()
-    kept = sv.run("mtype", "-i", c, "::/Home/RegistryDamaged.HC.Z", ok=False)
+    short = told.replace(b".Z is", b" is")  # some are asked for without .Z
+    saved = memory.read_bytes() if memory.exists() else b""
+    in_memory = told in saved or short in saved
+    kept = {i: sv.run("mtype", "-i", c, "::/Home/" + n, ok=False) for i, n in KEPT.items()}
+    window = sv.run("mtype", "-i", c, "::/Home/Window.TXT", ok=False).decode("latin-1")
     now = sv.run("mtype", "-i", c, "::/" + file, ok=False)
     (folder / "log.txt").write_text(log)
     for f in (memory, raw):
@@ -139,10 +169,15 @@ def start(image, name):
     if can:
         say(log != "", f"start-{name}: the computer starts without {file}")
         say(told.decode() in log, f"start-{name}: the log names it")
-        if name == "registry":
-            say(kept == broken, "start-registry: the damaged one is kept, byte for byte, as RegistryDamaged.HC.Z")
-            say("The old one is kept in" in log, "start-registry: the log says where")
-            say(now not in (b"", broken), "start-registry: a new one is begun")
+        if name.startswith("registry"):
+            place = 3 if name == "registry4" else 2
+            say(kept[place] == broken, f"start-{name}: the damaged one is kept, byte for byte, as {KEPT[place]}")
+            say(all(kept[i] == compress(b * 50) for i, b in before.items() if i != place), f"start-{name}: earlier ones stay")
+            say("one is kept in C:/Home/" + KEPT[place] in log, f"start-{name}: the log says where")
+            say("Your settings were damaged" in window and KEPT[place] in window, f"start-{name}: and a window on the desktop")
+            say(now not in (b"", broken), f"start-{name}: a new one is begun")
+        else:
+            say(not window, f"start-{name}: no window about settings")
     else:
         say(log == "", f"start-{name}: it can't start without {file}")
         say(in_memory, f"start-{name}: the log in memory names it (the screen: {folder}/end.ppm)")
@@ -159,9 +194,9 @@ class Home(Guest):
         Guest.put(self, name, data)
 
 
-PICTURE = '''CDC *dc=DCNew(64,64);DCFill(dc,RED);GRWrite("C:/Home/Dm/Pic.GR.Z",dc);DCDel(dc);
-CFile *pf=FOpen("C:/Home/Dm/Pic.GR.Z","r+");I64 pn=FSize(pf);U8 *pb=CAlloc(1024);
-FBlkRead(pf,pb,0,1);MemSet(pb+60,0,pn-60);FBlkWrite(pf,pb,0,1);FClose(pf);rb=StrNew("ok");'''
+PICTURE = '''CDC *dc=DCNew(128,128);I64 px;for (px=0;px<128*128;px++) dc->body[px]=RandU16&3;
+GRWrite("C:/Home/Dm/Pic.GR.Z",dc);DCDel(dc);CFile *pf=FOpen("C:/Home/Dm/Pic.GR.Z","w+");I64 pn=FSize(pf)>>9;
+U8 *pb=CAlloc(512);for (px=pn/2;px<pn;px++) FBlkWrite(pf,pb,px,1);FClose(pf);rb=MStrPrint("%d",pn);'''
 
 
 def opened(image, name):
@@ -170,13 +205,14 @@ def opened(image, name):
     folder.mkdir(parents=True, exist_ok=True)
     g = Home(image, folder)
     try:
-        g.ask(PICTURE)
+        if name == "picture":
+            say(int(g.ask(PICTURE)) > 4, "open-picture: a picture of more than 2 KB, its second half is zeros")
         text = code.replace("\\", "\\\\").replace('"', '\\"')
         g.ask(f'CTask *ot=User("{text}\\n");Sleep(4000);rb=DocSave(ot->put_doc);', 40)
         shown = g.ask('rb=DocSave(ot->put_doc);', 20)
         (folder / "window.txt").write_text(shown)
         g.shot("end")
-        say(f"C:/Home/Dm/{file}\n" in shown and "damaged" in shown, f"open-{name}: the window says that {file} is damaged")
+        say(f"C:/Home/Dm/{file}\n" in shown and ("This picture" if name == "picture" else "This file") + " is damaged" in shown, f"open-{name}: the window says that {file} is damaged")
         if more:
             say(more in shown.split("damaged")[-1], f"open-{name}: and goes on: {more}")
         say(g.num("1+1") == 2, f"open-{name}: the system goes on")
@@ -204,6 +240,9 @@ def files(image):
         g.key("esc")
         time.sleep(1)
         say(g.num("TaskValidate(ft) && !ft->popup_task") == 1, "files: and goes on after that")
+        unsaved = g.ask('CDoc *ud=DocRead("C:/Home/Dm/Good.TXT.Z");ud->undo_cnt=1;StrCpy(ud->filename.name,"C:/Home/Dm/Aa.DD.Z");I64 ur=-1;'
+                        'try ur=DocUnsaved(ud); catch Fs->catch_except=TRUE;rb=MStrPrint("%d",ur);')
+        say(unsaved == "1", f"files: text whose file was damaged meanwhile counts as unsaved: {unsaved}")
         for what in ('Free(FileRead("C:/Home/Dm/Aa.DD.Z"))', 'DocDel(DocRead("C:/Home/Dm/Aa.DD.Z"))', 'DocDel(DocReadOrNone("C:/Home/Dm/Aa.DD.Z"))'):
             once = f"try {what}; catch Fs->catch_except=TRUE;"
             lost = int(g.ask(f"I64 li,lu;Silent;for (li=0;li<60;li++) {{if (li==10) lu=Fs->data_heap->used_u8s;{once}}}"
@@ -227,7 +266,7 @@ def slot(image, name):
     sv.prepare(image, raw, False)
     c = f"{raw}@@{sv.C*512}"
     place = "::/" + file.replace("System/", "SystemB/", 1)
-    data = (compress(b'$TR,"Adam"$\n$ID,2$//somebody\'s registry\n$ID,-2$' * 30) if name == "registry"
+    data = (compress(b'$TR,"Adam"$\n$ID,2$//somebody\'s registry\n$ID,-2$' * 30) if name.startswith("registry")
             else sv.run("mtype", "-i", c, place))
     sv.run("mcopy", "-o", "-i", c, "-", place, data=damage(data))
     took = sv.start(raw, folder, 260, lambda s, w: s == ("B", "settled"))

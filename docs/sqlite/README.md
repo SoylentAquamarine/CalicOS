@@ -79,7 +79,9 @@ Measured in QEMU/KVM on the ThinkStation, 31 December 2026:
 ## Good to know
 
 - Put many inserts between `BEGIN` and `COMMIT`.
-- Large writes are slow: an `UPDATE` or `DELETE` over a large table, and `VACUUM`, take 10 times as long as on Linux or more.
+- In QEMU, large changes take 2 to 8 times as long as SQLite on Linux with the file in memory, reading 2 to 4 times. Many small transactions are slower: each writes and deletes a journal file (about 4 ms each in QEMU, more on a real disk).
+- Small writes are held back in memory, at most 128 KB, and go to the disk together. When `COMMIT` has returned, everything is on the disk.
+- One value may be large: 100 MB was tried, in a virtual machine with 4 GB. Count on about three times its size in memory.
 - Only FAT disks can be written. Others open read-only.
 - Other windows stay alive during a long statement. It gives the processor away about every 10 ms. Single steps inside it that don't can still be felt: a big sort or `replace()` over megabytes, about 0.1 s.
 - Ctrl-Alt-C interrupts the statement (`SQLITE_INTERRUPT`); a change it was making is undone, with the whole transaction if one was open. A program gets the Ctrl-Alt-C as an exception when the call returns. Another task can call `sqlite3_interrupt(db)`. One huge function call, such as a `LIKE` with many `%` over a long text, is only interrupted when it is done.

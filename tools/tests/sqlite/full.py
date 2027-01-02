@@ -6,6 +6,8 @@
 full    E: is a disk of 8 MB that fills up (FullDisk.HC): SQLITE_FULL, the data intact, then
         every database left opens on this PC and fsck.fat looks at the volume.
 mem     a VM of 512 MB, where memory really runs out (FullMem.HC): SQLITE_NOMEM, data intact.
+huge    values of 100 MB in a VM of 4 GB, in memory and in a file on a second disk
+        (FullHuge.HC). This PC then opens the file and compares the values.
 leak    translation without asserts: 101 opens and closes must not grow the heap, and the time
         of a few workloads next to this PC's sqlite3 (only reported).
 kill    the VM is killed at random moments while it commits (FullKill.HC). This PC then opens
@@ -18,7 +20,7 @@ sys.path.insert(0, HERE)
 import first                                                       # noqa: E402
 import step10 as S                                                 # noqa: E402
 
-WORK = os.path.join(S.TOP, 'build', 'sq', 's16')
+WORK = os.path.join(S.SQ, 's16')
 first.WORK = os.path.join(WORK, 'run')
 
 SPEED = [
@@ -42,7 +44,7 @@ def guest(a, asserts=True):
     """The base image with the translation and our files. Returns the run."""
     ns = types.SimpleNamespace(group='full-' + a.group, no_asserts=not asserts, cmp=True,
                                seed=a.seed, mutate=a.mutate, ref=a.ref, yardstick=a.yardstick,
-                               seconds=a.seconds)
+                               seconds=a.seconds, yard=False)
     run = first.Run(ns)
     S.run('mcopy', '-o', '-i', '%s@@%d' % (run.base, S.PART), os.path.join(HERE, 'Full.HC'),
           '::/Temp/Full.HC')
@@ -118,6 +120,31 @@ def group_mem(a):
     return run
 
 
+def group_huge(a):
+    run = guest(a, asserts=False)
+    disk = S.fat_disk(os.path.join(run.here, 'huge.img'), 1500)
+    qemu = ['-m', '4096', '-drive', 'id=d1,if=none,format=raw,cache=unsafe,file=' + disk,
+            '-device', 'ide-hd,drive=d1,bus=ide.1']
+    ok, text = job(run, 'FullHuge.HC', qemu)
+    checked(run, ok, text)
+    path = os.path.join(run.here, 'huge.db')
+    S.run('mcopy', '-n', '-i', S.mtools_disk(disk), '::/huge.db', path, check=False)
+    if os.path.exists(path):
+        host_opens(run, path, 'huge.db')
+        db = sqlite3.connect(path)
+        want = ''.join(map(str, range(1, 13000001))) + 'end'
+        got = db.execute('SELECT a, v FROM t ORDER BY a').fetchall()
+        if [x[0] for x in got] != [1, 2, 3] or len(got[0][1]) != 100000000 or \
+                got[1][1] != want or got[2][1] != want:
+            run.fail.append('huge.db: other values on this PC')
+        else:
+            print('huge.db on this PC: the values are right')
+        db.close()
+        os.remove(path)
+    os.remove(disk)
+    return run
+
+
 def group_leak(a):
     run = guest(a, asserts=False)
     path = os.path.join(run.here, 'Speed.SQL')
@@ -174,14 +201,14 @@ def group_kill(a):
         ok = S.vm(name, run.base, job_path, inputs=[(db, '/Temp/K.db'), (md, '/Temp/Mode.SQL')],
                   outputs=[('/Temp/K.db', end), ('/Temp/K.db-journal', journal)], seconds=120,
                   stop=round(wait, 3), quiet=True)
-        serial = os.path.join(S.WORK, 'vm', name + '.serial')
+        serial = os.path.join(S.vms(), name + '.serial')
         serial = open(serial, 'rb').read().decode('latin-1')
         said = [int(x) for x in re.findall(r'SQ-C (\d+)\r?\n', serial)]
         last = said[-1] if said else 0
         fail = [] if ok else ['the VM was not stopped as planned']
         if 'FAIL' in serial:
             fail.append('a statement failed in CalicOS')
-        code, lines = S.fsck(os.path.join(S.WORK, 'vm', name + '.raw'), 63)
+        code, lines = S.fsck(os.path.join(S.vms(), name + '.raw'), 63)
         hot = os.path.exists(journal) and os.path.getsize(journal) > 0
         found = 0
         if not os.path.exists(end):
@@ -220,7 +247,7 @@ def group_kill(a):
         if not fail:
             shutil.rmtree(here)
 
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+    with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
         list(pool.map(one, plans))
     print('%d kills: %d commits found, %d with a journal left, %d volumes with something for '
           'fsck.fat to say about clusters' % (n, totals['commits'], totals['journals'],
@@ -230,17 +257,18 @@ def group_kill(a):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument('group', choices=('full', 'mem', 'leak', 'kill'))
+    p.add_argument('group', choices=('full', 'mem', 'huge', 'leak', 'kill'))
     p.add_argument('--ref', default='~/sqlite-work/sqlite-ref')
     p.add_argument('--yardstick', default='~/sqlite-work/yardstick')
     p.add_argument('--seed', type=int, default=16)
     p.add_argument('--kills', type=int, default=40)
+    p.add_argument('--jobs', type=int, default=2, help='virtual machines at a time (kill)')
     p.add_argument('--seconds', type=int, default=900)
     p.add_argument('--quick', action='store_true')
     p.add_argument('--mutate', choices=sorted(first.MUTATIONS))
     a = p.parse_args()
     os.makedirs(WORK, exist_ok=True)
-    run = {'full': group_full, 'mem': group_mem, 'leak': group_leak, 'kill': group_kill}[a.group](a)
+    run = {'full': group_full, 'mem': group_mem, 'huge': group_huge, 'leak': group_leak, 'kill': group_kill}[a.group](a)
     for f in ('guest.raw',):
         if os.path.exists(os.path.join(run.here, f)):
             os.remove(os.path.join(run.here, f))

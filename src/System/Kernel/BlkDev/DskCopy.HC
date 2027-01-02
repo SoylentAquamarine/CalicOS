@@ -51,16 +51,12 @@ public U8 *FileCaseTmp(U8 *f)
 }
 
 #define COPY_BUF_BLKS	0x80
-Bool CopySingle(U8 *f1,U8 *f2) //Just one file
-{//A file that is already called f2 stays until the copy is complete.
+I64 CopySingle1(U8 *f1,U8 *f2)
+{//A file that is already called f2 stays until the copy is complete. -1: stopped, and nothing is left of it (DskOpStop)
   U8 *buf,*flags;
   I64 cnt,n,size,attr1=FileAttr(f1),attr2=FileAttr(f2);
   CFile *in_file=NULL,*out_file=NULL,*tmpf;
-  Bool ok=FALSE;
-  if (FileSame(f1,f2)) //onto self?
-    return FALSE;
-  if (attr1!=attr2)
-    return CopySingleZ(f1,f2);
+  Bool ok=FALSE,stop=FALSE;
   buf=MAlloc(COPY_BUF_BLKS<<BLK_SIZE_BITS);
   try {
     flags="r";
@@ -68,12 +64,12 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
     if (in_file=FOpen(f1,flags)) {
       size=FSize(in_file);
       cnt=(size+BLK_SIZE-1)>>BLK_SIZE_BITS;
-      flags="ws";
-      if (attr2 & RS_ATTR_CONTIGUOUS) flags="wcs";
+      flags="wsn";
+      if (attr2 & RS_ATTR_CONTIGUOUS) flags="wcsn";
       if (out_file=FOpen(f2,flags,cnt)) {
 	"Copying %Q to %Q\n",f1,f2;
 	ok=TRUE;
-	while (cnt>0 && ok) {
+	while (cnt>0 && ok && !stop) {
 	  n=cnt;
 	  if (n>COPY_BUF_BLKS) n=COPY_BUF_BLKS;
 	  if (!FBlkRead(in_file,buf,FFB_NEXT_BLK,n) || !FBlkWrite(out_file,buf,FFB_NEXT_BLK,n)) {
@@ -81,6 +77,7 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
 	    ok=FALSE;
 	  }
 	  cnt-=n;
+	  if (cnt>0) stop=DskOpStop;
 	}
 	out_file->flags|=FF_USE_OLD_DATETIME;
 	out_file->de.datetime=in_file->de.datetime;
@@ -88,7 +85,7 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
 	out_file->de.attr=FileAttr(f2,in_file->de.attr);
 	tmpf=out_file;
 	out_file=NULL;	//Whatever happens in there, it isn't ours any more
-	if (ok) FClose(tmpf);
+	if (ok && !stop) FClose(tmpf);
 	else FDiscard(tmpf);
       } else
 	PrintErr("File not found: \"%Q\".\n",f2);
@@ -109,11 +106,36 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
     FDiscard(tmpf);
   }
   Free(buf);
+  if (stop) return -1;
   return ok;
 }
 
-I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
-	Bool del_dir=FALSE,Bool print_msg=TRUE)
+Bool CopySingle(U8 *f1,U8 *f2) //Just one file
+{//A task that is to be ended, or got Ctrl-Alt-C, first gives the room of its unfinished copy back: in DskOpOut it ends.
+//When the shutdown shuts the gate the copy is given up as well, and begins again if the gate opens.
+  I64 res;
+  Bool in;
+  if (FileSame(f1,f2)) //onto self?
+    return FALSE;
+  if (FileAttr(f1)!=FileAttr(f2))
+    return CopySingleZ(f1,f2);
+  do {
+    in=FALSE;
+    try {
+      DskOpIn;
+      in=TRUE;
+      res=CopySingle1(f1,f2);
+    } catch
+      if (in) {
+	in=FALSE;
+	DskOpOut;
+      }
+    DskOpOut;
+  } while (res<0);
+  return res;
+}
+
+I64 Del1(U8 *files_find_mask,Bool make_mask,Bool del_dir,Bool print_msg)
 {//Delete files permanently in programs. For typed Del see $LK,"File Utils",A="FI:::/System/Help/FileUtils.DD"$.
   I64 res=0;
   CDirContext *dirc;
@@ -139,7 +161,25 @@ I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
   return res;
 }
 
-public Bool FileUnname(U8 *name)
+I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
+	Bool del_dir=FALSE,Bool print_msg=TRUE)
+{//Delete files permanently. A task isn't ended in the middle of it: see DskOpIn
+  I64 res=0;
+  Bool in=FALSE;
+  try {
+    DskOpIn;
+    in=TRUE;
+    res=Del1(files_find_mask,make_mask,del_dir,print_msg);
+  } catch
+    if (in) {
+      in=FALSE;
+      DskOpOut;
+    }
+  DskOpOut;
+  return res;
+}
+
+Bool FileUnname1(U8 *name)
 {//Remove a file's or folder's name from a FAT drive and leave its clusters alone, because another
 //name has them. To delete a file use Del.
   CDirContext *dirc;
@@ -159,6 +199,23 @@ public Bool FileUnname(U8 *name)
     DirContextPop(&dirc);
   }
   if (res && FileFind(name)) res=FALSE;
+  return res;
+}
+
+public Bool FileUnname(U8 *name)
+{//Remove a name and leave its clusters alone, see FileUnname1
+  Bool res=FALSE;
+  Bool in=FALSE;
+  try {
+    DskOpIn;
+    in=TRUE;
+    res=FileUnname1(name);
+  } catch
+    if (in) {
+      in=FALSE;
+      DskOpOut;
+    }
+  DskOpOut;
   return res;
 }
 
@@ -202,7 +259,7 @@ Bool RedSeaRename(CDrv *dv,I64 dir,U8 *old,U8 *leaf)
   return ok;
 }
 
-public Bool FileMove(U8 *src,U8 *dst)
+Bool FileMove1(U8 *src,U8 *dst)
 {//One drive, unused destination. RedSea supports renames within one folder.
   U8 *a=FileNameAbs(src),*b=FileNameAbs(dst),*leaf=StrLastOcc(b,"/")+1,
      *old=StrLastOcc(a,"/")+1,*dir=StrNew(a+2);
@@ -264,5 +321,22 @@ public Bool FileMove(U8 *src,U8 *dst)
   Free(dir);
   Free(a);
   Free(b);
+  return res;
+}
+
+public Bool FileMove(U8 *src,U8 *dst)
+{//Move or rename on one drive, unused destination. A task isn't ended in the middle of it: see DskOpIn
+  Bool res=FALSE;
+  Bool in=FALSE;
+  try {
+    DskOpIn;
+    in=TRUE;
+    res=FileMove1(src,dst);
+  } catch
+    if (in) {
+      in=FALSE;
+      DskOpOut;
+    }
+  DskOpOut;
   return res;
 }

@@ -185,7 +185,7 @@ dir_next:
   return res;
 }
 
-Bool DirMk(U8 *filename,I64 entry_cnt=0)
+Bool DirMk1(U8 *filename,I64 entry_cnt)
 {//Make directory. $LK,"Cd",A="MN:Cd"$() can also make directories.
 //entry_cnt is for preallocating dir blks, leave it zero if you like.
   U8 *name;
@@ -228,5 +228,22 @@ Bool DirMk(U8 *filename,I64 entry_cnt=0)
     }
     DirContextDel(dirc);
   }
+  return res;
+}
+
+Bool DirMk(U8 *filename,I64 entry_cnt=0)
+{//Make directory. A task isn't ended in the middle of it: see DskOpIn
+  Bool res=FALSE;
+  Bool in=FALSE;
+  try {
+    DskOpIn;
+    in=TRUE;
+    res=DirMk1(filename,entry_cnt);
+  } catch
+    if (in) {
+      in=FALSE;
+      DskOpOut;
+    }
+  DskOpOut;
   return res;
 }
