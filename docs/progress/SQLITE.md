@@ -14,19 +14,27 @@ Branch `sqlite/calico-c`. Roadmap item 11b and the part of 11a it needs. Plan: `
 
 ## Log
 
+**1 Jan, evening. All SQLite tests passed on a build with that afternoon's `main` in it** (branch `claude/sqlite2`, not merged into `main`, build `e2cf63fb`). In virtual machines only.
+- *Passed:* all 4,334 stops with held writes lost (0 wrong), 18 killed virtual machines, failed disk calls, too little memory, damaged files, a full disk, 100 MB, SQL, planner, several tasks at once, the file layer with its 12 groups of disk faults, and the shell with real flushes on the PC's own disk, which had failed in the morning
+- *New test, because other tasks now run while the disk works:* a task that writes transactions is killed 90 times. Three runs, nothing lost, each file sound. What stays behind is lost room: 169 clusters in one run
+- *Failed on the way, none of it SQLite:* the computer had too little memory to start some machines, two test scripts stumbled while tidying up, a script was changed while it ran, and the new test counted wrong at first. Repeated, all passed
+- *Speed with a busy PC* (load 4 to 6, middle of three runs): inserts 0.66 s, `UPDATE` of a third 0.54 s, `DELETE` of a tenth 0.43 s, `VACUUM` 0.41 s. 100 single commits take 0.9 s, the PC needs 0.4 on its disk
+- *Other computers help:* tests that don't need the original can run on any of them (`tools/tests/sqlite/away.py`)
+- *Not tested:* the HP and the MacBook, and a disk that fails a flush
+
 **1 Jan, morning. Two reviews of the held-back writes, and today's `main` merged in** (branch `claude/sqlite2`, not merged into `main`). In QEMU only.
 - *Codex found four faults,* all real, all repaired with tests: a last write that failed at the close was lost; a database named like a journal lost its order; a lock was given before a failed write was done; a size was read in the middle of a change
 - *The third repair made a worse one:* after a transaction that filled the disk, the database couldn't be used at all. The full-disk test found it. Repaired, and that test passes again (698 checks)
 - *The kernel's new flush rules fit:* SQLite's files only use the kind of write that is flushed at once. Read, not tested with a disk that fails a flush
-- *The test with several tasks* failed twice: another task waited 2.8 and 4.8 seconds. In the longer one nearly all the time went into waiting for the disk, on a busy PC. Same open question as below: should the disk driver give the processor away?
+- *The test with several tasks* failed twice: another task waited 2.8 and 4.8 seconds. In the longer one nearly all the time went into waiting for the disk, on a busy PC. Answered since: the driver gives the processor away
 - *With the disks in memory* that test passes, and so does the shell with real flushes (three times of three). On the PC's own disk the shell ran out of time when the PC was busy
-- *Passed on the merged version:* the file layer, tasks, SQL, full disk, the short runs of stops, killed machines. The long runs (4,334 stops, failed calls, memory, 100 MB) were begun and not finished
+- *The long runs were cut off* when the PC was switched off for a new disk. They are done since: see the evening
 
 **31 Dec, evening. Four open points worked on (branch `claude/sqlite2`, not merged).** In QEMU only.
 - *A value of 100 MB works:* written, read, changed, copied and compared twice, in memory and on a disk. The earlier failure was the system's memory code, repaired since
 - *Large changes are 15 to 25 times faster:* an `UPDATE` of a third of 200,000 rows 5.7 → 0.4 s, a `DELETE` 5.8 → 0.25 s, `VACUUM` 5.3 → 0.23 s, inserts 1.9 → 0.57 s. Nine tenths of the time went into writing each small piece and flushing the disk after it. Small writes now go out together. No flush, lock or check was left out, and the order on the disk is the same
 - *Sorting 10% faster:* memory is moved and compared 8 bytes at a time
-- *The wait of 0.6 seconds:* not SQLite. The disk driver lets nothing else run while it waits for the disk, and the PC's disk was busy (up to 1.0 s seen). With the disk in memory it is gone. To be decided: should the driver give the processor away while it waits?
+- *The wait of 0.6 seconds:* not SQLite. The disk driver lets nothing else run while it waits for the disk, and the PC's disk was busy (up to 1.0 s seen). With the disk in memory it is gone. Since build 9 the driver gives the processor away while it waits
 - *Mistakes on the way:* an error in one database first stopped another one's work; a full disk showed it. A size of the file inside a transaction is now older on the disk than in SQLite, and one test had to learn that
 - *Tests* on a full build of that night: all 4,334 stops with held writes lost (0 wrong), 16 + 10 killed virtual machines, failed calls and memory in full length, 100 MB, the shell with the PC's disk flushes ignored. Two failed: see 1 January
 - *Not tested:* a real computer, USB, a real power cut
