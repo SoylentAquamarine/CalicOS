@@ -24,6 +24,12 @@
 
 ## Log
 
+**1 Jan, 20:40. Build 10 passes every hardware test on the HP too.** Installed over the network at 20:36 with the watchdog armed and Arch's USB stick left in; it always started from its own disk.
+- *Storage failed first,* as on the MacBook: old folder entries on C and D, and one lost block of 1 KB on D. Repaired, then the storage test passed and both drives are free of errors
+- *By hand:* Steve found mouse, keyboard and sound good on the MacBook. On the HP that is still to do
+- *The lost network after Arch:* not the GRUB bridge. It also happened without it. After an ordinary restart out of Linux the card sent, but received nothing, twice; once it worked. After a full reset it worked, the one time it was tried. Our RTL8168 driver probably doesn't cope with what Linux leaves behind; the repair is being written
+- *Corrected:* the bridge was blamed for it at 20:12
+
 **1 Jan, 20:16. Build 10 passes every hardware test on the MacBook.** Three restarts of 30 s each, 389 MB in one program, sound, clock, SQLite.
 - *Storage failed first, as expected:* eleven old folder entries and one lost block of 16 KB, all from older versions. `DirUpFix` repaired the entries, `DskChk` freed the block. The file check finds no problems now, and the repeated storage test passes
 - *Still open:* mouse, keyboard and sound by hand (Steve), and the HP
