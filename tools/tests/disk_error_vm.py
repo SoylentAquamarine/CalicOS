@@ -447,6 +447,9 @@ def tray(image, say):
              "-drive", f"if=none,id=bad,format=raw,file={raw}", *DEVICE["ahci"],
              "-blockdev", json.dumps(graph), "-device", "qemu-xhci", "-device", "usb-storage,drive=stick"],
             stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
+        # QEMU passes over a flush, and calls it good, while nothing was written. So write a block, behind the partition
+        p.stdin.write('qemu-io stick "write 47M 512"\n')
+        p.stdin.flush()
         began, text, seen = time.time(), "", 0
         try:
             while time.time() < began + 100 and "DISK|END" not in text and p.poll() is None:
@@ -636,6 +639,9 @@ def pause(image, say):
              "-drive", f"if=none,id=bad,format=raw,file={raw}", *DEVICE["ahci"],
              "-blockdev", json.dumps(graph), "-device", "qemu-xhci", "-device", "usb-storage,drive=stick"],
             stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
+        # QEMU passes over a flush, and calls it good, while nothing was written. So write a block, behind the partition
+        p.stdin.write('qemu-io stick "write 47M 512"\n')
+        p.stdin.flush()
 
         def run(until, seconds):
             """Ask QEMU often until UNTIL() or the end. True: it came"""
@@ -646,7 +652,7 @@ def pause(image, say):
                     p.stdin.write("info status\n")     # See slot_vm.start
                     p.stdin.flush()
                 except BrokenPipeError:
-                    break
+                    pass        # It is just switching off: wait for its end
             return until()
 
         def text():

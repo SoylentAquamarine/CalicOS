@@ -2,7 +2,8 @@
 //(Kernel/BlkDev/DskDrv.HC, DrvFlush). Files on it can still be read. Also, once, when a USB stick never confirms
 //that it has put down what was written (Kernel/BlkDev/DskUsb.HC, UsbFlush).
 // And when a stick was pulled out while something was being saved on it.
-I64 DwLost()
+//The names begin with Dkw: Dw belongs to Drivers/DispWin.HC. It is loaded later, and the command in DkwSay would reach its DwText
+I64 DkwLost()
 {//The kernel's UsbLost. Not by extern: a build's first stage runs on an older kernel
   CHashExport *e=HashFind("UsbLost",Fs->hash_table,HTT_EXPORT_SYS_SYM);
   I64 (*lost)();
@@ -11,7 +12,7 @@ I64 DwLost()
   return (*lost)();
 }
 
-U0 DwText(U8 *st)
+U0 DkwText(U8 *st)
 {//In the window's own task. Not PopUpOk: what somebody is just typing would go into its text, and Enter would close it
 //unread. Here only Esc or the window's X does, and not in the first second
   WinTitle("Message");
@@ -22,13 +23,13 @@ U0 DwText(U8 *st)
   ViewOnly;
 }
 
-U0 DwSay(U8 *st)
+U0 DkwSay(U8 *st)
 {
-  PopUpPrint("WinTallNew;DwText(0x%X);",st);
+  PopUpPrint("WinTallNew;DkwText(0x%X);",st);
   Free(st);
 }
 
-CBlkDev *DwDisk(I64 i,I64 flag)
+CBlkDev *DkwDisk(I64 i,I64 flag)
 {//The disk of drive place i, if it has that flag
   CDrv *dv=&blkdev.drvs[i];
   CBlkDev *bd=dv->bd;
@@ -48,26 +49,26 @@ U0 DiskWatchTask(I64)
   Sleep(1000);
   while (TRUE) {
     for (i=0;i<DRVS_NUM;i++) {
-      bd=DwDisk(i,BDF_FLUSH_FAILED);
+      bd=DkwDisk(i,BDF_FLUSH_FAILED);
       if (bd && told[bd-blkdev.blkdevs]!=bd) {
 	Sleep(4000);	//A stick that was pulled out fails first, and is taken away a moment later
-	if (DwDisk(i,BDF_FLUSH_FAILED)==bd) {
+	if (DkwDisk(i,BDF_FLUSH_FAILED)==bd) {
 	  told[bd-blkdev.blkdevs]=bd;
-	  DwSay(MStrPrint("Drive %C can't be written any more.\n\n"
+	  DkwSay(MStrPrint("Drive %C can't be written any more.\n\n"
 		"The disk reported an error while something was\nsaved. To keep your files safe, CalicOS writes\n"
 		"nothing more to this disk. You can still read it.\n\n"
 		"Save open work to another drive. Then restart.\nIf this comes again, the disk may be failing.\n",bd->first_drv_let));
 	}
       }
-      bd=DwDisk(i,BDF_FLUSH_UNSURE);
+      bd=DkwDisk(i,BDF_FLUSH_UNSURE);
       if (bd && unsure[bd-blkdev.blkdevs]!=bd) {
 	unsure[bd-blkdev.blkdevs]=bd;
-	DwSay(MStrPrint("Drive %C doesn't confirm that it has stored\nwhat was saved. You can go on using it.\n\n"
+	DkwSay(MStrPrint("Drive %C doesn't confirm that it has stored\nwhat was saved. You can go on using it.\n\n"
 	      "Before you pull it out, shut the computer down,\nor wait half a minute after the last saving.\n",bd->first_drv_let));
       }
     }
-    if (l=DwLost)
-      DwSay(MStrPrint("Drive %C was pulled out while something was\nbeing saved on it. That may be missing now.\n\n"
+    if (l=DkwLost)
+      DkwSay(MStrPrint("Drive %C was pulled out while something was\nbeing saved on it. That may be missing now.\n\n"
 	    "When you put it in again, look whether your\nfiles are complete, and save them once more.\n\n"
 	    "Next time, click the USB stick beside the clock\nand choose Eject first.\n",l));
     for (i=0;i<BLKDEVS_NUM;i++) {	//Another stick by now?
