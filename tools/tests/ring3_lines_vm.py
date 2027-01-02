@@ -56,7 +56,9 @@ HELP = b'#help_index "Zzz"\npublic U0 HcF()\n{//Says $$FG,R0Mark()$$ it\n}\n'
 
 def main():
     args = [a for a in sys.argv[1:] if a[0] != "-"]
-    only = args[1].split(",") if "--only" in sys.argv else list(CASES)
+    only = args[1].split(",") if "--only" in sys.argv else [*CASES, "names"]
+    with_names = "names" in only    # the sources with odd names
+    only = [n for n in only if n != "names"]
     folder = ROOT / "build/ring3-lines"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
@@ -72,13 +74,13 @@ def main():
             (f"Home/L{i}.TXT", CASES[n]) for i, n in enumerate(only)] + [
             (f"Home/N{i}.TXT", s) for i, s in enumerate(SOURCES.values())] + [("Home/Hc.HC", HELP)])
 
-    def ran():
+    def marked():
         return g.ask('rb=MStrPrint("%d",FileFind("::/Home/RING0.TXT"));if (*rb!=\'0\') Del("::/Home/RING0.TXT");') != "0"
 
     def names():
         g.do('I64 R0Mark() {FileWrite("::/Home/RING0.TXT","ran",3);return 4;}')
         g.do('"$$FG,R0Mark()$$here\\n";')
-        say(ran(), "a print in ring 0 does run it, so this can be seen")
+        say(marked(), "a print in ring 0 does run it, so this can be seen")
         for i, (n, src) in enumerate(SOURCES.items()):
             for j, name in enumerate(NAMES):
                 f = f'"::/Home/{name}{i}.HC"'
@@ -86,22 +88,22 @@ def main():
                 (folder / f"name-{n}-{j}.txt").write_text(out)
                 said = "WARNING" in out or "ERROR" in out
                 g.do('"$$FG,8$$ a plain print $$FG$$\\n";')
-                say(said and not ran(), f"a command in the file's name, {n} {j}: shown, not run")
+                say(said and not marked(), f"a command in the file's name, {n} {j}: shown, not run")
         g.do('PrintWarn("%s\\n","$$FG,R0Mark()$$");PrintErr("%s\\n","$$FG,R0Mark()$$");')
-        say(not ran(), "nor in any warning or error")
+        say(not marked(), "nor in any warning or error")
         g.do('PrintWarn("%s\\n","$$FG,R0Mark(),");"rest $$FG$$\\n";PrintErr("%s\\n","$$FG,R0Mark(),");"rest $$FG$$\\n";')
-        say(not ran(), "nor in one that is begun there and ended by another print")
+        say(not marked(), "nor in one that is begun there and ended by another print")
         g.do('"$$FG,";PrintWarn("R0Mark()$$ %s\\n","R0Mark()$$");"$$FG$$\\n";')
-        say(not ran(), "nor in one that is begun before and goes on there")
+        say(not marked(), "nor in one that is begun before and goes on there")
         g.do('#include "::/Home/Hc"\nWho("+p",,"Zzz");')
-        say(not ran(), "nor in a comment that the help shows")
+        say(not marked(), "nor in a comment that the help shows")
         g.do('class CZz {U8 *a,b[64];};CZz zz;zz.a="$$FG,R0Mark()$$ 5";MemSet(zz.b,\'x\',60);zz.b[60]=0;')
         out = g.do('ClassRep(&zz,"CZz");')
         (folder / "classrep.txt").write_text(out)
-        say(not ran() and "$$FG,R0Mark()$$ 5" in out, "nor in a text that ClassRep shows: it is shown as it is")
+        say(not marked() and "$$FG,R0Mark()$$ 5" in out, "nor in a text that ClassRep shows: it is shown as it is")
         say("x" * 40 in out and "x" * 41 not in out, "ClassRep shows 40 letters")
         g.do('"$$FG,R0Mark()$$here\\n";')
-        say(ran(), "afterwards the system's own prints are as before")
+        say(marked(), "afterwards the system's own prints are as before")
 
     g = start()
     try:
@@ -124,7 +126,7 @@ def main():
                     return 1
                 g.stop()
                 g = start()
-        if "--only" not in sys.argv:
+        if with_names:
             names()
     finally:
         g.stop()
