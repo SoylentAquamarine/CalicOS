@@ -94,11 +94,14 @@ EFI_HANDLE NextVolume(U8 *part)
 {//The volume with this start and this disk's number. Two, as with a copied disk:
  //none. Firmwares don't agree on the partition's number, so that doesn't count.
   CLdr *l=LDR;
-  EFI_HANDLE *list,res=0;
+  EFI_HANDLE *list;
+  EFI_HANDLE res=0; //On its own line: EFI_HANDLE is a macro, "U8 *"
   U64i n=0,i,found=0;
   U8 *path,*p;
-  if ((*l->bs->LocateHandleBuffer)(2,EFI_GUID_SIMPLE_FS,0,&n,&list)) //2: by protocol
+  if ((*l->bs->LocateHandleBuffer)(2,EFI_GUID_SIMPLE_FS,0,&n,&list)) { //2: by protocol
+    LdrPuts(L" - no volumes");
     return 0;
+  }
   for (i=0;i<n;i++)
     if (!(*l->bs->HandleProtocol)(list[i],EFI_GUID_DEVICE_PATH,&path) && path) {
       p=PathPartition(path);
@@ -119,13 +122,16 @@ EFI_HANDLE NextVolume(U8 *part)
 U0 NextStart(U8 *part,U8 *file)
 {//Start the file. Comes back only if that failed, or if the file gave up.
   CLdr *l=LDR;
-  EFI_HANDLE volume=NextVolume(part),image=0;
+  EFI_HANDLE volume=NextVolume(part);
+  EFI_HANDLE image=0;
   U8 *path,full[1100];
   U64i n,k,s;
   if (!volume)
     return;
-  if ((*l->bs->HandleProtocol)(volume,EFI_GUID_DEVICE_PATH,&path) || !path)
+  if ((*l->bs->HandleProtocol)(volume,EFI_GUID_DEVICE_PATH,&path) || !path) {
+    LdrPuts(L" - no path");
     return;
+  }
   n=PathLen(path,0);
   k=PathLen(file,1);
   if (!n || !k || n+k>sizeof(full)) {

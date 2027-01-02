@@ -120,7 +120,7 @@ def main():
             text = vm.restart(code)
             up = vm.calicos()
             log = vm.log()
-            say(up and why in log, f"{what}: CalicOS starts", text + log[:600])
+            say(up and why in log, f"{what}: CalicOS starts", text + log[:1000].partition("NEXTBOOT")[2][:300])
             say(vm.heard().count("OTHER ran") - before == (i == 0), f"{what}: the other system ran {int(i == 0)} times", vm.heard())
             say("gone" in vm.do(f'if (!FileFind("{NOTE}")) "gone\\n";'), f"{what}: the note is gone")
         vm.do('BootOnce("Other system");')
