@@ -433,6 +433,7 @@ class Session:
         try:
             if self.m.kind == "qemu":
                 self.ssh_argv = self.server.guest.up(self.call, self.wait)
+                self.server.guest.touch(self.budget)
             else:
                 self.holding = self.m.hold(self.call, max(until - time.time(), 0.5), self.budget)
                 self.ssh_argv = self.server.ssh_argv(self.m)
@@ -567,9 +568,13 @@ class Guest:
             return "not running" + ("" if self.image else " (no image given)")
         return "running" if (self.folder / "guest.json").exists() else "waiting for a place or starting"
 
-    def touch(self):
+    def touch(self, ahead=0):
+        """Still wanted: for now, or (ahead) through a call that may take that many seconds."""
         if self.running():
-            (self.folder / "used").touch()
+            try:
+                os.utime(self.folder / "used", (time.time() + ahead,) * 2)
+            except OSError:
+                pass
 
     def start(self):
         if not self.image or not Path(self.image).is_file():
@@ -597,9 +602,10 @@ class Guest:
                 if not self.running():
                     tail = (self.folder / "fleet.log").read_bytes()[-800:].decode("latin-1")
                     raise Refused("qemu didn't start:\n" + marked("qemu", plain(tail)))
+                self.touch()
                 if time.time() >= until:
                     raise Busy("qemu is still waiting for a place or starting (the main work goes first). It stays "
-                               "queued: ask again later. Nothing was done.")
+                               "queued for 5 minutes: ask again. Nothing was done.")
                 call.sleep(0.5, "waiting for qemu")
             i = json.loads((self.folder / "guest.json").read_text())
         return [self.server.ssh_command, "-F", "none", "-p", str(i["port"]), "-i", i["key"], "-o",
