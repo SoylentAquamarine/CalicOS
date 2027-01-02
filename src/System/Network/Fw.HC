@@ -546,7 +546,7 @@ public U0 FwRep(I64 last=16)
   "  proto address            port  why\n";
   for (i=0;i<fw.rule_num;i++) {
     FwRuleSt(st,&fw_rules[i]);
-    "  %s\n",st;
+    "  %Q\n",st;	//A reason is anyone's text
   }
   "  ...and always: DHCP, and answers to SSH callers from our own network.\n";
   "\n$$PURPLE$$Allowed in$$FG$$\n"
