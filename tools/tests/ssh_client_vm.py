@@ -8,6 +8,7 @@ The screen is compared with tmux, which reads the same bytes. Parts: bad, run, c
 """
 import argparse
 import getpass
+import os
 import random
 import re
 import shutil
@@ -841,7 +842,7 @@ class Tests:
         """The same bytes on tmux's screen, as text."""
         f = self.folder / "stream"
         f.write_bytes(data)
-        t = ["tmux", "-L", "calicos-test", "-f", "/dev/null"]
+        t = ["tmux", "-L", f"calicos-test-{os.getpid()}", "-f", "/dev/null"]
         subprocess.run([*t, "-u", "new-session", "-d", "-x", str(cols), "-y", str(rows),
                         f"stty raw -echo; cat '{f}'; printf '\\033]2;finished\\007'; sleep 100"], check=True)
         try:
@@ -1011,7 +1012,7 @@ class Tests:
             g.shot("htop")
             g.key("f10")
             time.sleep(.5)
-        self.typed("clear; tmux -L calicos-test2 -f /dev/null new -s calicos")
+        self.typed(f"clear; tmux -L calicos-test2-{os.getpid()} -f /dev/null new -s calicos")
         self.until("[calicos]")
         g.key("ctrl-b", "shift-apostrophe")     # two halves
         time.sleep(1.5)
