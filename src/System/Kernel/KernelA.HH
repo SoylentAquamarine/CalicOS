@@ -3321,6 +3321,7 @@ public class CTaskSettings
 #define TASKf_NONTIMER_RAND	14
 #define TASKf_CATCH_FAULTS	15 //A crash is an exception, not the debugger. See FaultCatch()
 #define TASKf_ENDING		16 //It takes no more children, and as an input filter no more text or keys
+#define TASKf_DOC_OTHER		17 //While TASKf_BREAK_LOCKED is set: it locked another task's text. See ExceptEndsTask()
 
 //CTask.display_flags
 #define DISPLAYf_SHOW			0
