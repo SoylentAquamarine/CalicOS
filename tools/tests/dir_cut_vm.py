@@ -1,6 +1,6 @@
 """Tasks that are ended while they make, delete, rename or move something: what is left on the disk?
 
-    dir_cut_vm.py IMAGE [fat red causes-fat causes-red]
+    dir_cut_vm.py IMAGE [fat red causes-fat causes-red usb nvme ide two-fix two-show]
 
 In QEMU, on a second SATA disk. Each operation is done many times, each time in a folder of its own. A hook on the
 disk's transfer function marks the task as "to be ended" after its 1st transfer, then the 2nd, and so on, and gives
@@ -12,6 +12,7 @@ causes-fat and causes-red do it with the real causes, on a disk that takes ten w
 the program that started the task, and "Shut down anyway".
 """
 
+import functools
 from pathlib import Path
 import shutil
 import struct
@@ -22,6 +23,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.tests import slot_vm as sv, storage_vm as st  # noqa: E402
+st.RED_MB = 24      # The copies need more room
 
 GUEST = st.COMMON + r'''
 I64 dc_n=0,dc_cut=0,dc_op=0;	//Transfers so far, the one after which the task is to be ended
@@ -77,6 +79,33 @@ U0 DcReady(I64 op)
       Put(Dn("Sub/Two.TXT"),3000,3);
       DirMk(Dn("To"));
       break;
+    case 10: case 11: case 16:
+      Put(Dn("One.TXT"),5000,1);
+      break;
+    case 14:
+      Put(Dn("Two.TXT"),5000,2);	//And as 13
+    case 13:
+      Put(Dn("One.TXT"),70000,1);
+      break;
+    case 15:
+      DirMk(Dn("Sub"));
+      DirMk(Dn("Sub/Low"));
+      Put(Dn("Sub/Low/In.TXT"),3000,2);
+      Put(Dn("Sub/Two.TXT"),3000,3);
+      break;
+  }
+}
+U0 DcOpen(U8 *name,U8 *flags,I64 room,I64 from,I64 cnt,I64 seed)
+{//Written through an open file, four blocks at a time
+  U8 *b=Pat((from+cnt)*BLK_SIZE,seed);
+  CFile *f=FOpen(Dn(name),flags,room);
+  if (f) {
+    while (cnt>0) {
+      FBlkWrite(f,b+from*BLK_SIZE,from,4);
+      from+=4;
+      cnt-=4;
+    }
+    FClose(f);
   }
 }
 U0 DcDo(I64)
@@ -92,6 +121,12 @@ U0 DcDo(I64)
     case 7: FileMove(Dn("One.TXT"),Dn("Sub/One.TXT"));	break;
     case 8: FileMove(Dn("Sub"),Dn("To/Sub"));	break;
     case 9: Touch(Dn("One.TXT"),"+H");		break;
+    case 10: DcOpen("One.TXT","w",0,0,12,4);	break;
+    case 11: DcOpen("One.TXT","w+",0,8,12,1);	break;
+    case 12: DcOpen("Room.TXT","w",12,0,12,5);	break;
+    case 13: case 14: Copy(Dn("One.TXT"),Dn("Two.TXT"));	break;
+    case 15: CopyTree(Dn("Sub"),Dn("To"));	break;
+    case 16: FileHide(Dn("One.TXT"));		break;
   }
   dc_done=TRUE;
 }
@@ -100,8 +135,8 @@ U0 DcSweep(U8 let,U8 *name,I64 op)
   I64 k,ended=0,all=0;
   CTask *t;
   CBlkDev *bd=Let2BlkDev(let);
-  for (k=1;k<70;k++) {
-    StrPrint(dc_dir,"%C:/%s%02d",let,name,k);
+  for (k=1;k<150;k++) {
+    StrPrint(dc_dir,"%C:/%s%03d",let,name,k);
     DcOut("AT %s %d\n",name,k);
     DcReady(op);
     dc_op=op;
@@ -122,17 +157,20 @@ U0 DcSweep(U8 let,U8 *name,I64 op)
 }
 U0 DcAll()
 {
-  U8 l,d=0,*names="mkdir\0mkgrow\0del\0delmany\0deltree\0rename\0rendir\0move\0movedir\0touch\0";
-  I64 i;
+  U8 l,d=0,*names="mkdir\0mkgrow\0del\0delmany\0deltree\0rename\0rendir\0move\0movedir\0touch\0opennew\0openmore\0openroom\0copy\0copyover\0copytree\0hide\0";
+  I64 i,only=@ONLY@;
   CBlkDev *bd;
   DcOut("BEGIN\n");
   while (!desktop_drawn) Sleep(100);
   Sleep(2000);
   Silent;
-  for (l='D';l<='Z' && !d;l++)
-    if (Let2Drv(l,FALSE)) {
-      if (FileFind(N(l,"@MARK@.TXT"))) d=l;
-    }
+  for (i=0;i<20 && !d;i++) {//A USB disk comes later
+    for (l='D';l<='Z' && !d;l++)
+      if (Let2Drv(l,FALSE)) {
+	if (FileFind(N(l,"@MARK@.TXT"))) d=l;
+      }
+    if (!d) Sleep(1000);
+  }
   if (!d) {
     DcOut("NODISK\n");
     return;
@@ -141,8 +179,8 @@ U0 DcAll()
   bd=Let2BlkDev(d);
   dc_real=bd->RAM_dsk;
   bd->RAM_dsk=&DcXfer;
-  for (i=0;i<10;i++)
-    if (!@RED@ || i!=7 && i!=8) DcSweep(d,LstSub(i,names),i);
+  for (i=0;i<17;i++)
+    if (Bt(&only,i)) DcSweep(d,LstSub(i,names),i);
   bd->RAM_dsk=dc_real;
   DcOut("END\n");
 }
@@ -177,10 +215,13 @@ U0 DcCauses()
   while (!desktop_drawn) Sleep(100);
   Sleep(2000);
   Silent;
-  for (l='D';l<='Z' && !d;l++)
-    if (Let2Drv(l,FALSE)) {
-      if (FileFind(N(l,"@MARK@.TXT"))) d=l;
-    }
+  for (i=0;i<20 && !d;i++) {//A USB disk comes later
+    for (l='D';l<='Z' && !d;l++)
+      if (Let2Drv(l,FALSE)) {
+	if (FileFind(N(l,"@MARK@.TXT"))) d=l;
+      }
+    if (!d) Sleep(1000);
+  }
   if (!d) {
     DcOut("NODISK\n");
     return;
@@ -215,9 +256,48 @@ DcCauses;
 '''
 
 
+# Two names for the same clusters, as build 12 and older could leave them
+TWO = st.COMMON + r'''
+U0 Main()
+{
+  U8 d=0,l;
+  I64 i;
+  for (i=0;i<20 && !d;i++) {
+    for (l='D';l<='Z' && !d;l++)
+      if (Let2Drv(l,FALSE)) {
+	if (FileFind(N(l,"FATMARK.TXT"))) d=l;
+      }
+    if (!d) Sleep(1000);
+  }
+  if (!d) return;
+  Say("DiskCheck finds them",DiskCheck(d)>0);
+  Say("DskChk finds them",DskChk(d)>0);
+  if (@FIX@) {
+    DskChk(d,TRUE,FALSE);
+    Say("after DskChk(,TRUE) DiskCheck finds nothing",!DiskCheck(d));
+    Say("and DskChk neither",!DskChk(d));
+  } else {
+    Del(N(d,"ONE.TXT"));
+    Put(N(d,"NEW.TXT"),5000,7);
+    CatPrint(so,"TWO.TXT is still right after the other name was deleted and a file written: %d\n",Is(N(d,"TWO.TXT"),5000,1));
+    CatPrint(so,"DskChk after that: %d\n",DskChk(d,TRUE,FALSE));
+  }
+}
+try
+  Main;
+catch {
+  CatPrint(so,"FAIL exception %c\n",Fs->except_ch);
+  Fs->catch_except=TRUE;
+}
+CatPrint(so,"END\n");
+FileWrite("C:/Home/StOut.TXT",so,StrLen(so));
+;
+'''
+
+
 class Found:
     def __init__(self):
-        self.owner, self.shared, self.freed, self.dots, self.size = {}, [], [], [], []
+        self.owner, self.shared, self.freed, self.dots, self.size, self.files = {}, [], [], [], [], {}
         self.lost = 0
 
     def own(self, block, name):
@@ -252,7 +332,7 @@ def fat(data):
         return out
 
     def walk(c, path, parent):
-        body = b"".join(data[(first + (x - 2)*spc)*512:][:spc*512] for x in chain(c, path or "/"))
+        body = b"".join(data[(first + (x - 2)*spc)*512:(first + (x - 1)*spc)*512] for x in chain(c, path or "/"))
         long, subs = [], []
         entries = [body[i:i + 32] for i in range(0, len(body), 32)]
         if path and (len(entries) < 2 or entries[1][:11] != b"..         "):
@@ -281,8 +361,11 @@ def fat(data):
                     f.shared.append((f.owner[clus], name))
                 else:
                     walk(clus, name, c)
-            elif clus and len(chain(clus, name))*spc*512 < size and name not in f.freed and not any(name in x for x in f.shared):
-                f.size.append(name)
+            else:
+                own = chain(clus, name) if clus else []
+                f.files[name] = b"".join(data[(first + (x - 2)*spc)*512:(first + (x - 1)*spc)*512] for x in own)[:size]
+                if len(own)*spc*512 < size and name not in f.freed and not any(name in x for x in f.shared):
+                    f.size.append(name)
     walk(root, "", root)
     f.lost = sum(1 for c in range(2, count + 2) if table[c] and c not in f.owner)
     return f
@@ -307,7 +390,7 @@ def red(data, at):
     def walk(c, size, path):
         # Where '..' leads isn't checked: a folder that grows gets a new place, its folders keep the old one, and nobody reads it
         extent(c, size, path or "/")
-        body = data[(c - at)*512:][:size]
+        body = data[(c - at)*512:(c - at)*512 + size]
         entries = [struct.unpack_from("<H38sQQQ", body, i) for i in range(0, len(body) - 63, 64)]
         if len(entries) < 2 or entries[1][1].split(b"\0")[0] != b"..":
             f.dots.append((path or "/") + " has no '..'")
@@ -324,12 +407,39 @@ def red(data, at):
                     walk(clus, size, name)
             else:
                 extent(clus, size, name)
+                f.files[name] = data[(clus - at)*512:(clus - at)*512 + size]
     walk(root, struct.unpack_from("<Q", data, (root - at)*512 + 48)[0], "")
     f.lost = len(used - set(f.owner))
     return f
 
 
-def judge(data, kind, at, lost, old):
+@functools.cache
+def pat(size, seed):
+    return bytes(65 + (i//7 + i//512*3 + seed) % 26 for i in range(size))
+
+
+NAMES = "mkdir mkgrow del delmany deltree rename rendir move movedir touch opennew openmore openroom copy copyover copytree hide".split()
+# What a file may hold afterwards, where it isn't simply absent: size and seed (see Pat in storage_vm.py)
+MAY = {"opennew": {"One.TXT": [(5000, 1), (6144, 4)]}, "openmore": {"One.TXT": [(5000, 1), (10240, 1)]}, "openroom": {"Room.TXT": [(6144, 5)]},
+       "copy": {"One.TXT": [(70000, 1)], "Two.TXT": [(70000, 1)]}, "copyover": {"One.TXT": [(70000, 1)], "Two.TXT": [(5000, 2), (70000, 1)]},
+       "copytree": {"In.TXT": [(3000, 2)], "Two.TXT": [(3000, 3)]}, "hide": {"One.TXT": [(5000, 1)]}, "rename": {"*": [(5000, 1)]},
+       "move": {"*": [(5000, 1)]}}
+STAY = {"copy": "One.TXT", "copyover": "Two.TXT", "openmore": "One.TXT", "hide": "One.TXT"}       # These may not be gone either
+
+
+def contents(files, name, times):
+    """Files that are neither as before nor as they should become"""
+    bad, mine = [], {k: v for k, v in files.items() if k.startswith("/" + name + "0") or k.startswith("/" + name + "1")}
+    for path, body in mine.items():
+        may = MAY.get(name, {})
+        may = may.get(path.rsplit("/", 1)[1], may.get("*"))
+        if may and body not in [pat(*x) for x in may]:
+            bad.append(path)
+    gone = [f"/{name}{k:03d}/{STAY[name]}" for k in range(1, times + 1)] if name in STAY else []
+    return bad, [x for x in gone if x not in mine]
+
+
+def judge(data, kind, at, lost, old, name="", times=0):
     """What is wrong now and wasn't before, and how many clusters nobody owns"""
     got = red(data, at) if kind == "red" else fat(data)
     what = []
@@ -341,19 +451,34 @@ def judge(data, kind, at, lost, old):
         old.update(new)
         if new:
             what.append(f"{word}{len(new)} times, {new[0]}")
+    half, gone = contents(got.files, name, times)
+    if half:
+        what.append(f"neither the old file nor the new one: {len(half)} times, {half[0]}")
+    if gone:
+        what.append(f"gone: {len(gone)} times, {gone[0]}")
     return what, got.lost
 
 
-def start(image, folder, code, kind, smp=2):
+BUS = {"sata": ["-device", "ide-hd,drive=e,bus=ide.1"], "nvme": ["-device", "nvme,serial=x,drive=e"],
+       "usb": ["-device", "qemu-xhci", "-device", "usb-storage,drive=e"], "ide": ["-device", "ide-hd,drive=e,bus=ide.0,unit=0"]}
+
+
+def start(image, folder, code, kind, bus="sata", only=0):
     extra, port = folder / "extra.raw", folder / "port.txt"
     st.test_disk(extra, True)
-    raw, c = st.boot_disk(image, folder, code.replace("@RED@", str(int(kind == "red"))).replace("@MARK@", "REDMARK" if kind == "red" else "FATMARK"))
+    boot = ["-drive", "", "-device", "ide-hd,drive=d,bus=ide.0"]
+    if bus == "ide":
+        boot = ["-drive", "", "-device", "ahci,id=ah", "-device", "ide-hd,drive=d,bus=ah.0,bootindex=1"]
+    raw, c = st.boot_disk(image, folder, code.replace("@RED@", str(int(kind == "red"))).replace("@MARK@", "REDMARK" if kind == "red" else "FATMARK")
+                          .replace("@ONLY@", str(only)))
+    boot[1] = f"id=d,if=none,format=raw,cache=unsafe,file={raw}"
     log = (folder / "qemu.txt").open("wb")
     p = subprocess.Popen(
-        ["qemu-system-x86_64", "-name", f"dircut-{kind}", "-machine", "q35", "-accel", "kvm", "-smp", str(smp), "-m", "2048", "-nic", "none",
+        ["qemu-system-x86_64", "-name", f"dircut-{kind}", "-machine", "pc" if bus == "ide" else "q35", "-accel", "kvm", "-smp", "2", "-m", "2048", "-nic", "none",
          "-display", "none", "-monitor", "stdio", "-debugcon", f"file:{port}", "-global", "isa-debugcon.iobase=0xe9",
          "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
-         "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd", *st.sata(raw), *st.sata(extra, "e", 1)],
+         "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd", *boot,
+         "-drive", f"id=e,if=none,format=raw,cache=unsafe,file={extra}", *BUS[bus]],
         stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
     return p, log, raw, c, extra, port
 
@@ -433,11 +558,49 @@ def causes(image, kind, say):
     say(rounds == 12 and (folder / "box.ppm").exists(), f"{kind}: {rounds} of 12 rounds, and the shutdown asked about the unsaved text")
 
 
-def one(image, kind, say):
-    folder = ROOT / "build/dir-cut" / kind
+def two(image, fix, say):
+    """Two files with one chain, two names for a folder in one place, and a folder whose move wasn't finished"""
+    folder = ROOT / "build/dir-cut" / f"two-{fix}"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
-    p, log, raw, c, extra, port = start(image, folder, GUEST, kind)
+    extra = folder / "extra.raw"
+    st.test_disk(extra, False)
+    v = f"{extra}@@{st.FAT_AT*512}"
+    for name in ("ONE.TXT", "TWO.TXT"):
+        sv.run("mcopy", "-i", v, "-", "::/" + name, data=pat(5000, 1))
+    sv.run("mmd", "-i", v, "::/OLD", "::/OLD2", "::/TO", "::/MOVED", "::/TO/MOVED2")
+    for name, seed in (("OLD/IN.TXT", 2), ("MOVED/IN.TXT", 3)):
+        sv.run("mcopy", "-i", v, "-", "::/" + name, data=pat(3000, seed))
+    raw = bytearray(extra.read_bytes())
+    entry = {n: raw.index(n.ljust(11).encode() if "." not in n else n.replace(".TXT", "").ljust(8).encode() + b"TXT", st.FAT_AT*512)
+             for n in ("ONE.TXT", "TWO.TXT", "OLD", "OLD2", "MOVED", "MOVED2")}
+    for a, b in (("ONE.TXT", "TWO.TXT"), ("OLD", "OLD2"), ("MOVED", "MOVED2")):
+        raw[entry[b] + 20:entry[b] + 22] = raw[entry[a] + 20:entry[a] + 22]
+        raw[entry[b] + 26:entry[b] + 28] = raw[entry[a] + 26:entry[a] + 28]
+    extra.write_bytes(raw)
+    disk, c = st.boot_disk(image, folder, TWO.replace("@FIX@", str(int(fix))))
+    text, _ = st.vm(folder, st.sata(disk) + st.sata(extra, "e", 1), 120,
+                    lambda: sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1"))
+    st.said(text, say, "two names")
+    with extra.open("rb") as f:
+        f.seek(st.FAT_AT*512)
+        got = fat(f.read(st.FAT_MB*2048*512))
+    print(f"      then: {sorted(got.files)}, shared {got.shared}, freed {got.freed}, lost {got.lost}, '..' {got.dots}")
+    if fix:
+        say(not got.shared and not got.freed and not got.lost and not got.dots, "two names: the disk is whole, read from here")
+        say(all(got.files.get("/" + n) == pat(5000, 1) for n in ("ONE.TXT", "TWO.TXT")), "two names: both files have their contents")
+        say([got.files.get(f"/{n}/IN.TXT") for n in ("OLD", "MOVED")] == [pat(3000, 2), pat(3000, 3)] and len(got.files) == 5,
+            "two names: each folder has one name and its file")
+    disk.unlink()
+
+
+def one(image, kind, say, bus="sata", ops=NAMES):
+    ops = [x for x in ops if kind != "red" or x not in ("move", "movedir", "hide")]
+    print(f"-- {bus}, {'RedSea' if kind == 'red' else 'FAT32'}", flush=True)
+    folder = ROOT / "build/dir-cut" / f"{bus}-{kind}"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir(parents=True)
+    p, log, raw, c, extra, port = start(image, folder, GUEST, kind, bus, sum(1 << NAMES.index(x) for x in ops))
     at, mb = (st.RED_AT, st.RED_MB) if kind == "red" else (st.FAT_AT, st.FAT_MB)
     began = last = time.time()
     seen, lost, old, text, names = 0, 0, set(), "", []
@@ -455,11 +618,15 @@ def one(image, kind, say):
             last = time.time()
             _, name, times, ended = snaps[seen]
             seen += 1
+            p.stdin.write("stop\n")         # The next operation waits until this one's traces are copied
+            p.stdin.flush()
             time.sleep(.5)
             with extra.open("rb") as f:
                 f.seek(at*512)
                 data = f.read(mb*2048*512)
-            what, lost = judge(data, kind, at, lost, old)
+            p.stdin.write("cont\n")
+            p.stdin.flush()
+            what, lost = judge(data, kind, at, lost, old, name, int(times))
             names.append(name)
             say(not what, f"{kind} {name}: {times} tries, the task was ended in {ended} of them" + "".join("; " + x for x in what))
         p.stdin.write(f"screendump {folder}/end.ppm\n")
@@ -471,7 +638,7 @@ def one(image, kind, say):
         p.kill()
         p.wait()
         log.close()
-    want = 8 if kind == "red" else 10
+    want = len(ops)
     say(len(names) == want and "END\n" in text, f"{kind}: all operations were tried ({len(names)} of {want}) in {time.time() - began:.0f} s")
     if len(names) != want:
         print("      the last it said:", text.split("\n")[-4:])
@@ -487,8 +654,15 @@ def main():
         nonlocal failed
         failed += not ok
         print("ok  " if ok else "FAIL", what, flush=True)
-    for kind in sys.argv[2:] or ["fat", "red", "causes-fat", "causes-red"]:
-        (causes if kind.startswith("causes-") else one)(image, kind.removeprefix("causes-"), say)
+    for kind in sys.argv[2:] or ["fat", "red", "causes-fat", "causes-red", "usb", "nvme", "ide", "two-fix"]:
+        if kind in BUS:
+            one(image, "fat", say, kind, ["mkdir", "rename", "move", "copy"])       # The code above the driver is the same for all
+        elif kind.startswith("two-"):
+            two(image, kind == "two-fix", say)
+        elif kind.startswith("causes-"):
+            causes(image, kind.removeprefix("causes-"), say)
+        else:
+            one(image, kind, say)
     print(f"{failed} failed" if failed else "all passed")
     return bool(failed)
 
