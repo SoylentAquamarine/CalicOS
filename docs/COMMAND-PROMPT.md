@@ -83,7 +83,7 @@ Left for later, when somebody asks: files full of commands (like `.BAT`), `>` an
 
 ### Running things
 
-A word that isn't a command is looked for as a program: first in this folder, then in `C:\Programs`, then in `C:\Games`. `.HC` needn't be typed. `solitaire` starts Solitaire. A path works as well.
+A word that isn't a command is looked for as a program: first in this folder, then in `C:\Programs`, `C:\Games` and `C:\Programs\Demos`. `.HC` needn't be typed. `solitaire` starts Solitaire. A path works as well.
 
 It starts by the same way as a click in Files, so it runs behind the walls (ring 3) and asks the same questions. A file that isn't a program opens in what Files would open it with.
 
