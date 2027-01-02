@@ -165,7 +165,9 @@ def sums(seed):
 
 def lines(seed):
     from tools.tests.shell_fuzz import made
-    return "Lines.TXT", "ring3", "\n".join(x for x in made(random.Random(seed), 60) if "Man" not in x) + "\n"  # Man() shows a page until somebody closes it
+    return "Lines.TXT", "ring3", "\n".join(x for x in made(random.Random(seed), 60) if "Man" not in x and "CopyTree" not in x) + "\n"
+    # Man() shows a page until somebody closes it. CopyTree() asks if the job's window is in front (2 January 2027, on
+    # the MacBook): it may come back when questions of test jobs are answered with No by themselves
 
 
 RANDOM = {"sums": sums, "lines": lines}
