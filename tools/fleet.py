@@ -6,6 +6,8 @@
     fleet off NAME | on NAME    take a computer out (waiting tests move elsewhere) or put it back
     fleet log [--install]       one line per computer into ~/.fleet/log.csv (--install: a timer, once a minute)
     fleet report [HOURS]        how busy each computer was and what tests waited for
+    fleet build WORKTREE        a full build of the committed state on whichever computer is free
+    fleet add | queue | cancel | status | news | standing | serve      the queue and its service (fleetq.py)
 
 "run" waits for a place on any computer, runs TEST there with IMAGE as its first argument, and gives back its
 output and exit code. IMAGE and TEST are relative to WORKTREE. What a failed test left in build/NAME on another
@@ -24,6 +26,7 @@ import re
 import shlex
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -37,15 +40,65 @@ from pathlib import Path
 #   that didn't answer is tried again
 # A new computer needs: an ssh name without a password, and from pacman qemu-full edk2-ovmf python python-pillow
 # python-cryptography python-numpy mtools dosfstools exfatprogs e2fsprogs rsync zstd openssh xorriso
-Host = namedtuple("Host", "name ssh root places nice retry", defaults=(None, "calicos", 2, 0, 60))
+# flip (not used yet, off everywhere): a computer that may be changed between CalicOS, where the worker server gives it
+# jobs, and Arch, where it is one of these. The service would keep its state ("calicos" or "arch") with the queue.
+Host = namedtuple("Host", "name ssh root places nice retry flip", defaults=(None, "calicos", 2, 0, 60, False))
 HOSTS = [
     Host("thinkstation", places=6),
-    Host("linuxbox", "linuxbox", "/data/calicos", places=3),
+    Host("linuxbox", "linuxbox", places=3),
     Host("asus", "asus", "calicos", places=2, nice=15, retry=25),    # Steve's own laptop: comes and goes. Seen in 30 s
 ]
 
+# What a test needs besides qemu and mtools: test file -> groups of tools, one of each group. A computer that lacks
+# one isn't given the test
+NEEDS = {"smoke.py": [("xorriso", "genisoimage"), ("mke2fs",), ("e2fsck",), ("sfdisk",), ("mkfs.fat",)],
+         "ssh_client_vm.py": [("sshd",), ("ssh-keygen",)], "ssh_server_vm.py": [("ssh",), ("ssh-keygen",)],
+         "clock_vm.py": [("gcc",)], "storage_vm.py": [("mkfs.fat",), ("sfdisk",)],
+         "disk_error_vm.py": [("mkfs.fat",), ("sfdisk",)], "cut_cache_vm.py": [("mkfs.fat",), ("sfdisk",)],
+         "efi_slot.py": [("mkfs.fat",), ("sfdisk",)],
+         **{f"efi_m{n}.py": [("clang",), ("lld-link",)] for n in (4, 5, 6)}}
+EVERY_TEST = [("qemu-system-x86_64",), ("mcopy",)]
+TOOLS = sorted({t for groups in [EVERY_TEST, *NEEDS.values()] for g in groups for t in g} | {"tmux"})
+# A run that says a tool isn't there: "missing: xorriso", "sh: line 1: xorriso: command not found", Python's own
+LACKS = re.compile(rb"^missing: ([\w.-]+)|(?:^|: )([\w.-]+): command not found|"
+                   rb"No such file or directory: '([\w.-]+)'", re.M)
+
+
+def needs(test, args=()):
+    name, args = Path(test).name, list(args)
+    more = []
+    if name == "ssh_client_vm.py":       # only these parts compare the screen with tmux
+        parts = args[args.index("--only") + 1].split(",") if "--only" in args[:-1] else None
+        if parts is None or {"screen", "term", "end"} & set(parts):
+            more = [("tmux",)]
+    return EVERY_TEST + NEEDS.get(name, []) + more
+
+
+def weight(test, args=()):
+    """Places a test takes: 2 for one whose machine has four processors."""
+    name = Path(test).name
+    if name == "video_vm.py" and {"wc", "start", "clock"} & set(args):
+        return 2
+    if name == "log_vm.py" and ("memory" in args or not args):
+        return 2
+    return 1
+
+
+def missing_tools():
+    path = f"{os.environ.get('PATH', '/usr/bin:/bin')}:{Path.home()}/bin:/usr/sbin:/sbin"
+    return [t for t in TOOLS if not shutil.which(t, path=path)]
+
+
+def lacking(output):
+    for m in LACKS.finditer(output):
+        name = next(g for g in m.groups() if g).decode()
+        if name in TOOLS:
+            return name
+
+
 # Tests that can't run somewhere: (computer, test file, argument or None) -> why
 CANT = {
+    ("asus", "smoke.py", None): "no xorriso there",
     # Found 1 Jan 2027: there QEMU ends at once and the test says "No such file". Very likely its QEMU has no
     # USB redirection (usb-redir); the ASUS was closed, so that is not confirmed
     ("asus", "storage_vm.py", "flush"): "its QEMU can't run the fault stick (usb-redir)",
@@ -67,10 +120,16 @@ def say(text):
 
 
 def hosts():
+    """HOSTS, changed by ~/.fleet/hosts.json: {"name": {"root": ..., "places": ...}}, for instance another folder."""
     f = os.environ.get("FLEET_HOSTS")      # for the tests
-    if not f:
+    if f:
+        return [Host(**h) for h in json.loads(Path(f).read_text())]
+    try:
+        more = json.loads((HOME / "hosts.json").read_text())
+    except FileNotFoundError:
         return HOSTS
-    return [Host(**h) for h in json.loads(Path(f).read_text())]
+    known = [h._replace(**more.pop(h.name, {})) for h in HOSTS]
+    return known + [Host(name, **h) for name, h in more.items()]
 
 
 def is_off(host):
@@ -130,7 +189,8 @@ def status(root, sheet):
         places = 2
     return {"places": places, "entries": sheet_entries(sheet), "load": os.getloadavg()[0], "cores": os.cpu_count(),
             "mem": meminfo("MemAvailable"), "memtotal": meminfo("MemTotal"), "disk": shutil.disk_usage(d).free >> 20,
-            "cpu_psi": pressure("cpu"), "mem_psi": pressure("memory"), "io_psi": pressure("io"), "now": time.time()}
+            "cpu_psi": pressure("cpu"), "mem_psi": pressure("memory"), "io_psi": pressure("io"), "now": time.time(),
+            "missing": missing_tools()}
 
 
 @contextlib.contextmanager
@@ -206,6 +266,7 @@ def job(spec):
     env = dict(os.environ, VM_WHO=spec["who"], VM_PRIO=spec["prio"], PYTHONUNBUFFERED="1")
     env.pop("VMSLOT_HELD", None)
     env["VM_SHOW"] = shlex.join(spec["argv"])
+    env["VM_PLACES"] = str(spec.get("places", 1))
     if spec.get("limit"):
         env["VM_LIMIT"] = spec["limit"]
     if spec.get("sheet"):
@@ -218,8 +279,13 @@ def job(spec):
     if spec.get("imagelock"):
         image_lock = open(spec["imagelock"], "a")
         fcntl.flock(image_lock, fcntl.LOCK_SH)
-    argv = [sys.executable, str(SELF), "_exec", spec["token"], str(spec["mem"]), *spec["argv"]]
-    argv = ["bash", str(SELF.parent / "vmslot.sh"), "run", *argv]
+    if spec.get("build"):
+        env.update(REV=spec["build"], OUT=str(folder / "build"))
+        env["VM_SHOW"] = f"fleet build {spec['build']}"
+        argv = ["bash", str(SELF.parent / "vmslot.sh"), "build", sys.executable, str(SELF), "_build", spec["token"]]
+    else:
+        argv = [sys.executable, str(SELF), "_exec", spec["token"], str(spec["mem"]), *spec["argv"]]
+        argv = ["bash", str(SELF.parent / "vmslot.sh"), "run", *argv]
     if spec["nice"]:
         argv = ["nice", "-n", str(spec["nice"]), *argv]
     p = subprocess.Popen(argv, cwd=folder, env=env, stdin=subprocess.DEVNULL)
@@ -233,6 +299,14 @@ def job(spec):
     threading.Thread(target=watch, daemon=True).start()
     r = p.wait()
     r = 128 - r if r < 0 else r
+    if spec.get("build"):                    # nothing of it may stay and hold the build turn
+        for left in of_folder(folder):
+            with contextlib.suppress(OSError):
+                os.kill(left, signal.SIGKILL)
+        held = build_turn_held(Path(env.get("VMSLOT_DIR") or SHEET))
+        if held:
+            with contextlib.suppress(OSError):
+                print("fleet: the build turn here is still held by " + "; ".join(held), file=sys.stderr, flush=True)
     results = []
     with contextlib.suppress(OSError):
         results = [e.name for e in (folder / "build").iterdir()
@@ -247,6 +321,7 @@ def job(spec):
 def execute(token, mem, argv):
     """Inside the place: is there room? Then the test."""
     mark = f"@@fleet:{token}"
+    print(f"{mark} placed", file=sys.stderr, flush=True)    # we have a place: no moving to another computer now
     for _ in range(int(os.environ.get("FLEET_MEMWAIT", 30))):
         if meminfo("MemAvailable") >= int(mem):
             break
@@ -258,6 +333,125 @@ def execute(token, mem, argv):
     print(f"{mark} started", file=sys.stderr, flush=True)
     os.environ.pop("VM_SHOW", None)
     os.execvp(argv[0], argv)
+
+
+def descendants(pid):
+    kids = {}
+    for f in Path("/proc").glob("[0-9]*/stat"):
+        with contextlib.suppress(OSError, ValueError, IndexError):
+            kids.setdefault(int(f.read_text().rsplit(") ", 1)[1].split()[1]), []).append(int(f.parent.name))
+    out = [pid]
+    for p in out:
+        out += kids.get(p, [])
+    return out[1:]
+
+
+def screendump(monitor, picture):
+    """A picture of a QEMU's screen through its monitor socket, if it has one."""
+    with contextlib.suppress(OSError), socket.socket(socket.AF_UNIX) as s:
+        s.settimeout(10)
+        s.connect(str(monitor))
+        s.send(f"screendump {picture}\n".encode())
+        time.sleep(1.5)
+
+
+def of_folder(folder):
+    """Processes of a build in this folder: those that work in it or name it."""
+    mine, out = {os.getpid(), os.getppid()}, []
+    for d in Path("/proc").glob("[0-9]*"):
+        with contextlib.suppress(OSError):
+            if int(d.name) not in mine and (f"{folder}/".encode() in (d / "cmdline").read_bytes()
+                                            or f"{os.readlink(d / 'cwd')}/".startswith(f"{folder}/")):
+                out.append(int(d.name))
+    return out
+
+
+def end_build(out, pid):
+    """The whole build: its group, everything below it, and what left both (its QEMU runs on by itself)."""
+    below = descendants(pid)
+    with contextlib.suppress(OSError):
+        os.killpg(pid, signal.SIGKILL)
+    for p in [*below, pid, *of_folder(out.parent)]:
+        with contextlib.suppress(OSError):
+            os.kill(p, signal.SIGKILL)
+
+
+def build_turn_held(sheet):
+    """After a build: who still holds the build turn although nobody is signed up as building. [] if free or taken by
+    the next one."""
+    for _ in range(20):
+        try:
+            with locked(sheet / "build.lock", fcntl.LOCK_EX | fcntl.LOCK_NB):
+                return []
+        except BlockingIOError:
+            if any(e["state"] in ("building", "all") or e["cmd"].startswith(("build", "all"))
+                   for e in sheet_entries(sheet)):
+                return []
+        time.sleep(0.5)
+    holders = []
+    for d in Path("/proc").glob("[0-9]*"):
+        with contextlib.suppress(OSError):
+            if any(os.readlink(f) == str(sheet / "build.lock") for f in (d / "fd").iterdir()):
+                holders.append(f"{d.name} {(d / 'cmdline').read_bytes()[:80].decode(errors='replace')}")
+    return holders
+
+
+def build_watched(token):
+    """Inside the build turn: tools/build.sh. One that prints nothing new for 4 minutes is stuck: picture, end it."""
+    mark = f"@@fleet:{token}"
+    out = Path(os.environ["OUT"])
+    print(f"{mark} started", file=sys.stderr, flush=True)
+    os.environ.pop("VM_SHOW", None)
+    p = subprocess.Popen(["nice", "tools/build.sh"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         start_new_session=True)
+    last = [b"", time.time()]
+
+    def read():
+        for line in iter(p.stdout.readline, b""):
+            if line != last[0]:
+                last[:] = line, time.time()
+            with contextlib.suppress(OSError):
+                sys.stdout.buffer.write(line)
+                sys.stdout.flush()
+
+    def stop(*_):
+        end_build(out, p.pid)
+        os._exit(143)
+    signal.signal(signal.SIGTERM, stop)
+    t = threading.Thread(target=read, daemon=True)
+    t.start()
+    limit = float(os.environ.get("FLEET_STUCK", 240))
+    while p.poll() is None:
+        time.sleep(0.2)
+        if time.time() - last[1] >= limit:
+            for work in sorted(out.glob("work-*"), key=lambda d: -d.stat().st_mtime)[:1]:
+                screendump(work / "mon.sock", out / "stuck.ppm")
+            end_build(out, p.pid)
+            line = last[0].decode(errors="replace").strip()
+            print(f"{mark} stuck {line}", file=sys.stderr, flush=True)
+            sys.exit(9)
+    t.join(10)
+    sys.exit(p.returncode if p.returncode >= 0 else 128 - p.returncode)
+
+
+def remote_putsrc(root, ident):
+    """A source tree as a tar on our input, into a folder for one build."""
+    d = root / "b" / ident
+    for old in (root / "b").glob("*"):
+        if time.time() - old.stat().st_mtime > 6 * 3600:
+            shutil.rmtree(old, ignore_errors=True)
+    d.mkdir(parents=True)
+    (root / "tmp").mkdir(exist_ok=True)
+    return subprocess.run(["tar", "-x", "-C", str(d)]).returncode
+
+
+def remote_forget(root, tree, image):
+    """The copies of a job that is finished."""
+    for d in (root / "w" / tree, root / "img" / image):
+        if d.parent.name in ("w", "img") and d.name not in ("", ".", ".."):
+            with contextlib.suppress(OSError), locked(str(d) + ".lock", fcntl.LOCK_EX | fcntl.LOCK_NB):
+                shutil.rmtree(d, ignore_errors=True)
+                os.unlink(str(d) + ".lock")
 
 
 # ---- the caller ----------------------------------------------------------------------------
@@ -381,11 +575,11 @@ def places_used(st, host, others, places, prio="core"):
         # who waits for a place counts, except side work when we are core work: we go before it
         if e["state"].startswith("place-") or (e["state"] == "waiting" and e["cmd"].startswith("run")
                                                 and not (prio == "core" and e["cmd"].startswith("run side"))):
-            used += 1
+            used += 2 if "+" in e["state"] or " x2" in e["cmd"].split(":")[0] else 1
     at = st.get("at", st["now"])
     for c in others:
         if c["host"] == host.name and (c["state"] == "copying" or (c["state"] == "queued" and c["signed"] > at - 2)):
-            used += 1
+            used += c.get("weight", 1)
     return used
 
 
@@ -404,16 +598,18 @@ def choose(links, me, states):
         st = states.get(h.name)
         if st is None or (st.get("memtotal") or 0) < me["mem"]:
             continue
+        if any(set(group) <= set(st.get("missing", [])) for group in me.get("needs", [])):
+            continue
         places = min(h.places, st["places"])
         if places < 1:
             continue
         used = places_used(st, h, others, places, me["prio"])
-        ahead = sum(1 for c in others if rank(c) < rank(me) and h.name not in c["bad"] and c["mem"] <= st["mem"] and
+        ahead = sum(c.get("weight", 1) for c in others if rank(c) < rank(me) and h.name not in c["bad"] and c["mem"] <= st["mem"] and
                     (c["state"] == "choosing" or (c["state"] == "queued" and c["host"] != h.name)))
         free = places - used - ahead
         if st["mem"] < me["mem"]:
             free = 0
-        if free > 0:
+        if free >= min(me.get("weight", 1), places):
             key = (h.ssh is not None, -free / places, i)
             if best is None or key < best[0]:
                 best = (key, h.name)
@@ -436,11 +632,13 @@ class Run:
             if re.search(r"\.(raw|img|qcow2|vdi)$", a) and (self.tree / a).is_file():
                 self.extra[i] = self.check_image(self.tree / a)
         prio = prio or ("side" if os.environ.get("VM_PRIO") == "side" else "core")
-        self.mem, self.here, self.prio = mem, here, prio
+        # a test that is given a key stays here: keys don't leave this computer
+        self.mem, self.here, self.prio = mem, here or any(a.split("=")[0] == "--key" for a in self.args), prio
         self.who = os.environ.get("VM_WHO") or self.tree.name
         self.me = {"pid": os.getpid(), "prio": prio, "mem": mem, "t0": time.time(), "state": "choosing",
                    "host": None, "bad": [], "signed": 0, "who": self.who, "test": " ".join([self.test, *self.args]),
-                   "tree": str(self.tree)}
+                   "tree": str(self.tree), "needs": needs(self.test, self.args),
+                   "weight": weight(self.test, self.args)}
         self.links = [Link(h) for h in hosts()]
         self.proc = None
         self.waited = self.ran = 0.0
@@ -484,6 +682,10 @@ class Run:
         """Wait until there is a computer to sign up on, and claim it. None: none of them answers."""
         while True:
             states = self.states(links)
+            lacks = [(n, g) for n, st in states.items() for g in self.me["needs"] if set(g) <= set(st.get("missing", []))]
+            if states and len({n for n, _ in lacks}) == len(states):
+                say("a tool is missing everywhere: " + ", ".join(f"{g[0]} on {n}" for n, g in lacks))
+                return None
             if states and all((st.get("memtotal") or 0) < self.mem or min(st["places"], x.host.places) < 1
                               for x in links if (st := states.get(x.host.name))):
                 say(f"no computer has {self.mem} MB of memory")
@@ -559,7 +761,7 @@ class Run:
         """-> ("done", exit code) | ("gone", why) | ("broken", why) | ("short", why) | ("move", None)"""
         h = link.host
         token = f"{os.getpid()}-{int(time.time() * 1000) % 10 ** 9}"
-        spec = {"token": token, "who": self.who, "prio": self.prio, "mem": self.mem, "nice": h.nice,
+        spec = {"token": token, "who": self.who, "prio": self.prio, "mem": self.mem, "nice": h.nice, "places": self.me["weight"],
                 "limit": os.environ.get("VM_LIMIT")}
         args = list(self.args)
         if h.ssh:
@@ -580,7 +782,7 @@ class Run:
         spec["argv"] = ["python3", "-B", self.test, image, *args]
         blob = base64.b64encode(json.dumps(spec).encode()).decode()
         mark = f"@@fleet:{token} ".encode()
-        seen = {"started": None, "short": None, "exit": None, "tail": b""}
+        seen = {"placed": False, "started": None, "short": None, "exit": None, "tail": b""}
         self.proc = p = subprocess.Popen(link.command("_job", blob), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                          stderr=subprocess.PIPE, start_new_session=True)
         signed = time.time()
@@ -591,7 +793,9 @@ class Run:
             for line in iter(pipe.readline, b""):
                 if line.startswith(mark):
                     what, _, rest = line[len(mark):].rstrip(b"\n").partition(b" ")
-                    if what == b"started":
+                    if what == b"placed":
+                        seen["placed"] = True
+                    elif what == b"started":
                         seen["started"] = time.time()
                     elif what == b"short":
                         seen["short"] = rest.decode(errors="replace")
@@ -620,10 +824,10 @@ class Run:
                 running = True
                 self.record(state="running", since=seen["started"])
                 link.forget()
-            if not running and not move and time.time() - looked >= POLL:
+            if not running and not move and not seen["placed"] and time.time() - looked >= POLL:
                 looked = time.time()
                 move = self.better(link, links)
-                if move and not seen["started"]:
+                if move and not seen["placed"]:
                     with contextlib.suppress(OSError):
                         p.stdin.close()
         for t in threads:
@@ -635,7 +839,7 @@ class Run:
         now = time.time()
         self.waited += (seen["started"] or now) - signed
         self.ran += now - (seen["started"] or now)
-        if move and not seen["started"]:
+        if move and not seen["placed"]:
             self.drop(link, spec)
             return "move", None
         if seen["exit"] is None:     # 255: ssh lost it. Anything else: our own file there failed
@@ -646,6 +850,10 @@ class Run:
         if seen["short"]:
             self.drop(link, spec)
             return "short", seen["short"]
+        tool = code and lacking(seen["tail"])
+        if tool:
+            self.drop(link, spec)
+            return "lacks", tool
         m = code and SHORT.search(seen["tail"])
         short = m.group().decode() if m else None
         if code == 137 and b"time limit" not in seen["tail"]:
@@ -726,6 +934,11 @@ class Run:
             except (Gone, OSError, ValueError) as e:
                 what, value = "gone" if link.host.ssh else "broken", str(e)
             if what == "move":
+                continue
+            if what == "lacks":                      # not a failure of the test: any other computer, not only here
+                tried.add(name)
+                repeat = False
+                say(f"{name} has no {value}: running on another computer")
                 continue
             if what == "short":
                 full.add(name)
@@ -941,6 +1154,21 @@ def cmd_report(hours):
 
 def main(argv):
     cmd, rest = (argv[0], argv[1:]) if argv else ("help", [])
+    if cmd in ("build", "add", "queue", "cancel", "serve", "status", "news", "standing", "_step"):
+        sys.path.insert(0, str(SELF.parent))
+        import fleetq
+        return fleetq.main(cmd, rest)
+    if cmd == "_build":
+        build_watched(rest[0])
+    if cmd == "_putsrc":
+        return remote_putsrc(Path(rest[0]).resolve(), rest[1])
+    if cmd == "_sum":
+        with open(rest[0], "rb") as f:
+            print(hashlib.file_digest(f, "sha256").hexdigest())
+        return 0
+    if cmd == "_forget":
+        remote_forget(Path(rest[0]).resolve(), rest[1], rest[2])
+        return 0
     if cmd == "_job":
         return job(json.loads(base64.b64decode(rest[0])))
     if cmd == "_exec":
