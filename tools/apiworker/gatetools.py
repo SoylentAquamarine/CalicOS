@@ -33,7 +33,7 @@ def allowed(message):
 class Tools:
     def __init__(self, conf, path, folder, tree, image):
         config = {"machines": {"qemu": {"kind": "qemu", "image": str(image)}}, "worktrees": [str(tree)],
-                  "state": str(folder / "mcp"), "onbox": "/bin/false",
+                  "state": str(folder / "mcp"), "onbox": "/bin/false", "logs": False,
                   "fleet": str(APP / "tools/apiworker/boxfleet"), "ssh_command": str(APP / "tools/apiworker/boxssh")}
         self.config = folder / "machines.json"
         self.config.write_text(json.dumps(config))

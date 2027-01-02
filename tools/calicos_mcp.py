@@ -681,6 +681,14 @@ TOOLS = {
     "restart": ("Restart a machine and wait until it answers again. Where there is a watchdog it is armed. For qemu "
                 "with \"image\": throw the machine away and start that image." + DATA,
                 schema(("machine",), machine=MACHINE, image=S("qemu only"), wait=WAIT)),
+    "ask_logs": ("Ask the table of all computers' log lines on this computer (tools/logtable.py): errors for each part, "
+                 "what the newest start said, how often a message came, lines with a word, or a SELECT on the table "
+                 "log(computer,start,num,life,time,seconds,level,part,task,text). It shows what was read last: "
+                 "`python3 tools/logtable.py fetch` reads again." + DATA,
+                 schema(("question",), question=S("errors, new, often, word, sql or status",
+                                                  enum=["errors", "new", "often", "word", "sql", "status"]),
+                        computer=S("hp, macbook or a name that status shows"), words=S("the words, or the SELECT"),
+                        since=S("such as 7d, or a date"), most=N("rows (default 30)", 1, 200))),
 }
 
 
@@ -790,6 +798,19 @@ class Server:
         return [{"type": "text", "text": got}] if isinstance(got, str) else got
 
     # ---- the tools
+
+    def do_ask_logs(self, args, call):
+        if not self.conf.get("logs", True):
+            raise Refused("the logs aren't offered here")
+        if str(ROOT) not in sys.path:
+            sys.path.insert(0, str(ROOT))
+        from tools import logtable
+        try:
+            text = logtable.ask(args["question"], args.get("computer"), args.get("words"), args.get("since"),
+                                args.get("most", 30), self.conf.get("logs_db"))
+        except logtable.Question as e:
+            raise Refused(str(e))
+        return marked("logs", text)
 
     def do_machines(self, args, call):
         names = [self.machine(args).name] if "machine" in args else list(self.machines)

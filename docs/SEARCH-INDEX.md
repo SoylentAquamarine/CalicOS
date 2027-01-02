@@ -64,7 +64,7 @@ The stop in the kernel, build 13 and the Command Prompt go first: 0.1.5 doesn't 
 
 ## Steps
 
-1. [ ] The table of all our computers' logs on the ThinkStation, with a few ready-made questions
+1. [x] The table of all our computers' logs on the ThinkStation, with a few ready-made questions ([as built](#step-1-as-built))
 2. [ ] The storage code review that SQLite waits for (11b). It is also the first long run of our SQLite, with data that can be made again
 3. [ ] The background task: reads, writes in batches, makes a damaged database again. Tested with power cuts, a full disk, a wrong file in its place, and a stick pulled out
 4. [ ] The logs in it. `LogShow` gives the same answers with and without, compared on many filters
@@ -72,3 +72,26 @@ The stop in the kernel, build 13 and the Command Prompt go first: 0.1.5 doesn't 
 6. [ ] Measured: saving 1,000 files with and without, memory, the start, the size for 100,000 files
 7. [ ] The one search function and `find` in the Command Prompt, with the same results with and without the index. Then Start > Search, the switches, help pages, the HP and the MacBook
 8. [ ] With the GUI: a search box in Files and in the Start menu, and the Search window's final look
+
+## Step 1 as built
+
+`tools/logtable.py`: Python's own `sqlite3`, nothing of it runs in CalicOS.
+
+```
+python3 tools/logtable.py fetch                  # hp, macbook and the test machines; or name some
+python3 tools/logtable.py errors --since 7d      # errors for each computer and part
+python3 tools/logtable.py new macbook            # errors, warnings and notes of the newest start
+python3 tools/logtable.py often "stick"          # how often on each day
+python3 tools/logtable.py word hp usb            # every line of one computer with a word
+python3 tools/logtable.py ask "SELECT ..."       # table log; read only
+python3 tools/logtable.py status                 # when each was read, and lines not understood
+```
+
+Answers have 30 rows (`--most`) and say how many more there are. The MCP server has the same as `ask_logs`, which only asks and never fetches. The API worker's box doesn't get it.
+
+- **The database** is `~/.local/share/calicos-logs/logs.db`, readable by its owner only. Deleted or damaged, it is made again from what is still there. It keeps lines that the computers have since thrown away
+- **The key** is computer, start, line number and a fourth one, `life`: a fresh install counts the starts from 1 again, and so does an older copy of a disk from its own number. Lines belong to a start's earlier life when they are the same lines as there, or, with nothing to compare, when that start began within 12 hours of it. Else they get a new one. So two starts with one number less than 12 hours apart, with no line number in common, would be taken for one
+- **Reading the real computers** goes through `onbox` and waits 3 s for it. Before anything is sent, the greeting of the SSH port has to say CalicOS: one under Linux is left alone. Only the list of `::/Logs` and pieces of the logs are read. At most 120 s for each computer; the rest comes the next time, and only what is new is fetched, also after a file moved up a number
+- **Test machines:** every folder with log files in the `build` folder of a checkout is a computer of its own, `test:checkout/folder`. Logs that stayed inside a disk image aren't read, and the serial port's lines aren't either: they have no start and no line number
+- **Lines that aren't understood** (damaged, or of an older form) are counted and left out
+- Tests without any machine: `python3 -B -m unittest tools.tests.test_logtable`
