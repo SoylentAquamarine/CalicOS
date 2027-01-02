@@ -317,6 +317,17 @@ class Queue(unittest.TestCase):
         self.assertIn("built on here", self.fleet("build", str(self.repo)))
         self.assertEqual(list(self.t.glob("work/b/*")), [])
 
+    def test_traces_of_a_failed_standing_test_are_kept(self):
+        import fleetq
+        build, to = self.t / "b", self.t / "kept"
+        (build / "clock").mkdir(parents=True)
+        for name, size in (("old.ppm", 5), ("new.ppm", 5), ("disk.raw", 200)):
+            (build / "clock" / name).write_bytes(b"x" * size)
+        os.utime(build / "clock/old.ppm", (1000, 1000))
+        os.symlink("/etc/passwd", build / "clock/link")
+        self.assertEqual(fleetq.keep_traces(build, 2000, to, biggest=100), 5)
+        self.assertEqual([f.name for f in to.rglob("*") if f.is_file()], ["new.ppm"])
+
     def test_core_job_ends_standing_tests(self):
         self.hosts(2, 1)
         self.write("image", "x")

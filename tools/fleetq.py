@@ -27,6 +27,7 @@ import shlex
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tempfile
@@ -865,6 +866,8 @@ class Service:
                 (base / "failed").mkdir(exist_ok=True)
                 if log.exists():
                     log.replace(base / "failed" / log.name)
+                if r.get("tree"):               # before the next test of this kind writes over it
+                    keep_traces(Path(r["tree"]) / "build", r["since"], base / "failed" / ident)
                 s["failed"] += 1
                 news(f"FAILED standing test {r['what']} (exit {code}): {base / 'failed' / log.name}")
             elif code == 0:
@@ -901,7 +904,7 @@ class Service:
         fd = lock_free(base / "run" / f"{ident}.lock")
         what = " ".join([Path(script).name, *args])
         try:
-            s["running"][ident] = {"what": what, "since": time.time()}
+            s["running"][ident] = {"what": what, "since": time.time(), "tree": s["tree"]}
             save(base / "state.json", s)
             env = dict(os.environ, VM_WHO="standing")
             env.pop("VM_PRIO", None)
@@ -1098,6 +1101,26 @@ def cmd_news(argv):
 STANDING = [["tools/tests/shell_fuzz.py", ["--seed", "{seed}"]], ["tools/tests/storage_vm.py", []],
             ["tools/tests/calls_fuzz_vm.py", ["--seed", "{seed}"]], ["tools/tests/clock_vm.py", []],
             ["tools/tests/shell_fuzz.py", ["--seed", "{seed}"]], ["tools/tests/disk_error_vm.py", []]]
+
+
+def keep_traces(build, since, to, biggest=8 << 20, most=200 << 20):
+    """What a failed standing test left (pictures, serial logs): files written since it began, without disk images.
+    Tests that ran beside it may have files among them."""
+    total = 0
+    for folder, _, names in os.walk(build):
+        for name in names:
+            f = Path(folder) / name
+            try:
+                st = f.lstat()
+                if not stat.S_ISREG(st.st_mode) or st.st_mtime < since or st.st_size > biggest or total + st.st_size > most:
+                    continue
+                dst = to / f.relative_to(build)
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, dst)
+                total += st.st_size
+            except OSError:                     # gone meanwhile
+                continue
+    return total
 
 
 def cmd_standing(argv):
