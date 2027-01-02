@@ -61,8 +61,12 @@ done
 # Without it at most two of our VMs run. 6 GB must stay free after this 2 GB one.
 mkdir -p "$work"
 [ -n "${VMSLOT_HELD:-}" ] || [ "$(pgrep -fc -- '^qemu-system-x86_64 -name sq-')" -lt 2 ] || die "two sq- VMs are already running"
-avail=$(awk '/^MemAvailable:/{print int($2/1048576)}' /proc/meminfo)
-[ "$avail" -ge 8 ] || die "only $avail GB of memory available, need 8"
+for ((i = 0; ; i++)); do	# other jobs come and go: wait up to five minutes for memory
+  avail=$(awk '/^MemAvailable:/{print int($2/1048576)}' /proc/meminfo)
+  [ "$avail" -ge "${SQ_FREE:-8}" ] && break
+  [ $i -lt 100 ] || die "only $avail GB of memory available, need ${SQ_FREE:-8}"
+  sleep 3
+done
 
 img=$work/$name.raw
 disk=$img@@$((63*512))		# C:

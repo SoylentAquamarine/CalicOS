@@ -16,9 +16,10 @@ import argparse, os, re, shutil, socket, sqlite3, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 SRC = os.path.join(TOP, 'src')
-SQ = os.path.join(TOP, 'build', 'sq')
+SQ = os.environ.get('SQ_DIR') or os.path.join(TOP, 'build', 'sq')
 WORK = os.path.join(SQ, 's17')
-ENV = dict(os.environ, MTOOLS_SKIP_CHECK='1')
+VMS = os.environ.get('SQ_VMS') or SQ     # the machines' disks; /dev/shm/...: in memory
+ENV = dict(os.environ, MTOOLS_SKIP_CHECK='1', SQ_WORK=VMS)
 
 SHIPPED = ['System/Sql/Sql.HC', 'System/Sql/SqlApi.HH', 'System/Sql/SqlShell.HC',
            'System/Adam/MakeAdam.HC', 'System/Help/Sqlite.DD', 'System/Help/HelpIndex.DD',
@@ -189,7 +190,7 @@ def vm(name, img, job, inputs, outputs, seconds, typing=None):
         if os.path.exists(host):
             os.remove(host)
         args += ['-out', guest, host]
-    serial = os.path.join(SQ, name + '.serial')
+    serial = os.path.join(VMS, name + '.serial')
     if os.path.exists(serial):
         os.remove(serial)
     p = subprocess.Popen(args, env=ENV)
@@ -225,7 +226,7 @@ def keyname(c):
 def monitor(name, lines, gap=0.03):
     s = socket.socket(socket.AF_UNIX)
     s.settimeout(10)
-    s.connect(os.path.join(SQ, name + '.sock'))
+    s.connect(os.path.join(VMS, name + '.sock'))
     s.recv(4096)
     for line in lines:
         s.send(line.encode() + b'\n')
@@ -536,7 +537,7 @@ def main():
     os.remove(img)
     for n in ('sq-shell-a', 'sq-shell-k'):
         for ext in ('raw',):
-            path = os.path.join(SQ, '%s.%s' % (n, ext))
+            path = os.path.join(VMS, '%s.%s' % (n, ext))
             if os.path.exists(path):
                 os.remove(path)
     print('%d checks, %d failed%s' % (checks, len(fails),

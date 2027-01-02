@@ -549,6 +549,10 @@ def cases(seed):
         b = 2.0 ** -53 + 2.0 ** -R.randint(79, 105)
         e = 2.0 ** R.randint(-300, 300)
         add('K', [bits(a * e), bits(b * e)])
+    for n in list(range(41)) + [R.randrange(41, 400) for _ in range(40)]:   # overlaps both ways
+        for off in [R.randint(-24, 24) for _ in range(8)] + [0, 1, 7, 8, 9, -1, -8, n, -n]:
+            s = R.randint(max(0, -off), 0x400 - n - max(0, off))
+            add('V', s + off, s, n, R.randrange(n + 2))
     add('Q')
     memory_cases(R, add)
     add('O')                    # last: only CalicOS refuses these, and it moves the marks
@@ -586,6 +590,14 @@ def expect(yard, op, a):
         return yard.sum53(a[0])
     if op == 'Q':
         return yard.direct()
+    if op == 'V':
+        d, s, n, k = a
+        b = bytearray(((i * i * 7 + i * 13) >> 3) & 255 for i in range(0x400))
+        b[d:d + n] = b[s:s + n]
+        h = 0
+        for x in b:
+            h = (h * 31 + x) & M64
+        return '%X %d 0' % (h, 0 if k >= n else 1 if b[d + k] ^ 0x81 > b[d + k] else -1)
     if op == 'O':
         return '1 1 1 1 104 0'
     return yard.number(op, a)
@@ -594,6 +606,9 @@ def expect(yard, op, a):
 # ---------------------------------------------------------------- deliberate mistakes
 
 MUTATIONS = {
+    'move-overlap': ('Runtime.HC', 'if (d<=s || d>=s+n)', 'if (TRUE)', 1),
+    'move-step': ('Runtime.HC', '    while (n>=8) {\n      n-=8;', '    while (n>=8) {\n      n-=7;', 1),
+    'cmp-skips': ('Runtime.HC', '*a(I64 *)==*b(I64 *)', 'TRUE', 1),
     # name: (file, old text, new text, how many places)
     'va-step': ('printf.HC', '*SqPtr(ap++)(I32 *)', '*(ap++)(I32 *)', 0),
     'rounding': ('util.HC', "if (z[iRound] >= '5') {", "if (z[iRound] > '5') {", 1),

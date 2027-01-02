@@ -1052,7 +1052,7 @@ def kill(a, out, base):
                           (os.path.join(here, 'k.db'), '/Temp/k.db')],
                   outputs=[('/Temp/k.db', got), ('/Temp/k.db-journal', journal)],
                   stop=delay, seconds=90, quiet=True)
-        serial = open(os.path.join(S.WORK, 'vm', 's10-kill.serial'), 'rb').read().decode('latin-1')
+        serial = open(os.path.join(S.vms(), 's10-kill.serial'), 'rb').read().decode('latin-1')
         done = [int(x.split()[1]) for x in serial.split('\n') if x.startswith('SQ-C ') and len(x.split()) > 1]
         last = done[-1] if done else 0
         if not ok or not os.path.exists(got):
@@ -1078,7 +1078,7 @@ def kill(a, out, base):
         if not which or ok_ != 'ok':
             fail.append('run %d (page %d, %s, %.3f s, %d committed): %s' %
                         (run, ps, MODES[mode], delay, last, verdict))
-        rc, lines = S.fsck(os.path.join(S.WORK, 'vm', 's10-kill.raw'), 63)
+        rc, lines = S.fsck(os.path.join(S.vms(), 's10-kill.raw'), 63)
         kinds = set()
         for i, x in enumerate(lines):
             if x.startswith('/Temp') or x.startswith('/TEMP'):

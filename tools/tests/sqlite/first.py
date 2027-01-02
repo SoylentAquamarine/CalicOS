@@ -27,7 +27,7 @@ import convtest                                                    # noqa: E402
 import pager                                                       # noqa: E402
 import step10 as S                                                 # noqa: E402
 
-WORK = os.path.join(S.TOP, 'build', 'sq', 's13')
+WORK = os.path.join(S.SQ, 's13')
 DB = 'C:/Temp/F.db'
 FILES = (DB, 'C:/Temp/Two.db', 'C:/Temp/Copy.db')
 P, I, L64 = C.c_void_p, C.c_int, C.c_longlong
@@ -461,7 +461,9 @@ def job_text(out, cmp):
             node_class(out) + ['extern CSqNode *sq_os_nodes;', 'extern Csqlite3_vfs sq_os_vfs;']
     else:
         head += ['#include "C:/Temp/Sq/Files"', 'SqInitTables;', 'F64 fi_made=tS-fi_t;']
-    head += ['#include "C:/Temp/TLib"', '#include "C:/Temp/VfsShim"',
+    power = ['extern I64 SqOsFlush(CSqNode *n);', 'extern CSqNode *sq_os_held;'] if cmp else []
+    head += ['#include "C:/Temp/TLib"', '#include "C:/Temp/VfsShim"', 'I64 sq_t_lost=0;'] + power + [
+             '#include "C:/Temp/Power"',
              'I64 FiFiles()', '{//Files the operating system layer holds open.',
              '  CSqNode *n=sq_os_nodes;', '  I64 count=0;', '  while (n) {', '    count++;',
              '    n=n->next;', '  }', '  return count;', '}',
@@ -486,7 +488,8 @@ class Run:
         more = ['SQLITE_MAX_EXPR_DEPTH=100'] + ([] if a.no_asserts else ['SQLITE_DEBUG'])
         folder = os.path.join(os.path.expanduser(a.yardstick),
                               'first-noassert' if a.no_asserts else 'first')
-        self.lib = convtest.yardstick(os.path.expanduser(a.ref), folder, more)
+        if getattr(a, 'yard', True):            # full.py needs none
+            self.lib = convtest.yardstick(os.path.expanduser(a.ref), folder, more)
         S.WORK = self.here                      # its own translation, image and VM folder
         out = S.translate(a.ref, asserts=not a.no_asserts)
         if a.mutate:
@@ -505,7 +508,7 @@ class Run:
         self.out = out
         self.base = S.guest_base(out)
         disk = '%s@@%d' % (self.base, S.PART)
-        for f in ('First.HC', 'Stress.HC'):
+        for f in ('First.HC', 'Stress.HC', 'Power.HC'):
             S.run('mcopy', '-o', '-i', disk, os.path.join(HERE, f), '::/Temp/' + f)
         self.fail = []
 
@@ -531,7 +534,7 @@ class Run:
                     outputs=[('/Temp/Test.TXT', got_file)] + outs, seconds=a.seconds):
             fail.append('the VM run failed')
         took = time.time() - t0
-        serial = os.path.join(S.WORK, 'vm', name + '.serial')
+        serial = os.path.join(S.vms(), name + '.serial')
         serial = open(serial, 'rb').read().decode('latin-1') if os.path.exists(serial) else ''
         made = re.search(r'SQ-MADE +([\d.]+)', serial)
         warned = [x for x in S.vm_log(name).split('\n') if 'WARNING' in x]
@@ -1076,7 +1079,8 @@ def main():
         p = os.path.join(run.here, f)
         if os.path.exists(p):
             os.remove(p)
-    for f in os.listdir(os.path.join(run.here, 'vm')):
+    vm = os.path.join(run.here, 'vm')
+    for f in os.listdir(vm) if os.path.isdir(vm) else ():   # with SQ_VMS the disks are elsewhere
         if f.endswith('.raw'):
             os.remove(os.path.join(run.here, 'vm', f))
     sys.exit(1 if run.fail else 0)

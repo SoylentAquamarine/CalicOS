@@ -204,22 +204,37 @@ U8 *SqMemSet(U8 *d,I64 v,I64 n)
 }
 
 U8 *SqMemMove(U8 *d,U8 *s,I64 n)
-{//MemCpy copies upwards, which spoils a move to a higher place that overlaps.
-  I64 i;
+{//MemCpy copies upwards, which spoils a move to a higher place that overlaps: that one goes from
+ //the end, 8 bytes at a time. What a piece overwrites has been read before.
   if (d<=s || d>=s+n)
     MemCpy(d,s,n);
-  else
-    for (i=n-1;i>=0;i--)
-      d[i]=s[i];
+  else {
+    while (n>=8) {
+      n-=8;
+      *(d+n)(I64 *)=*(s+n)(I64 *);
+    }
+    while (n>0) {
+      n--;
+      d[n]=s[n];
+    }
+  }
   return d;
 }
 
 I64 SqMemCmp(U8 *a,U8 *b,I64 n)
-{
-  I64 i;
-  for (i=0;i<n;i++)
-    if (a[i]!=b[i])
-      return a[i]-b[i];
+{//8 bytes at a time while they are equal.
+  while (n>=8 && *a(I64 *)==*b(I64 *)) {
+    a+=8;
+    b+=8;
+    n-=8;
+  }
+  while (n>0) {
+    if (*a!=*b)
+      return *a-*b;
+    a++;
+    b++;
+    n--;
+  }
   return 0;
 }
 
