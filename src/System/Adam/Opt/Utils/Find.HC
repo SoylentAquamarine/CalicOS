@@ -29,7 +29,7 @@ I64 FindFile(U8 *needle_str,U8 *haystack_filename,
   Bool first_on_line,write_this_file=FALSE,cont=!Bt(_fuf_flags,FUf_CANCEL);
   U8 *src,*dst,*dst2,*name_buf=NULL;
   I64 i,j,plen,rlen,dlen,cnt=0,old_flags,ss_flags;
-  CDoc *cur_l,*doc=DocRead(haystack_filename,
+  CDoc *cur_l,*doc=DocReadOrNone(haystack_filename,
 	DOCF_PLAIN_TEXT_TABS|DOCF_NO_CURSOR);
   CDocEntry *doc_e;
 

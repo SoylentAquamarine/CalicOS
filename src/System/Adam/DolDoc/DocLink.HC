@@ -200,6 +200,8 @@ dfe_again:
     }
   } catch {
     Silent(old_silent);
+    Fs->border_src=old_border_src;
+    if (Fs->except_ch=='Compress') PrintErr("This file is damaged and can't be opened:\n%Q\n",filename);	//FileRead was silent
     res=FALSE;
   }
   Fs->border_src=old_border_src;

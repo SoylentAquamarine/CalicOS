@@ -761,6 +761,21 @@ U0 ExOpenWith(U8 *src,U8 *file,Bool one)
   ExePrint("R3Open(\"%Q\",\"%Q\",%d);",src,file,one);	//Ring3/Picked.HC is loaded later than this
 }
 
+U0 ExEd(U8 *name,Bool plain=FALSE)
+{//Files stays open when one of them is damaged
+  U8 *st=NULL;
+  try
+    if (plain) Plain(name);
+    else Ed(name);
+  catch
+    if (Fs->except_ch=='Compress') {
+      Fs->catch_except=TRUE;
+      st=MStrPrint("This file is damaged and can't be opened:\n%Q\n",name);
+    }
+  if (st) PopUpOk(st);
+  Free(st);
+}
+
 U0 ExCommand(CExplorer *w,I64 key)
 {
   CDirEntry *p=NULL;
@@ -837,11 +852,11 @@ U0 ExCommand(CExplorer *w,I64 key)
       }
       if (key=='i') PopUpFile(p->full_name);
       else if (key=='j') AdamFile(p->full_name);
-      else if (key==CH_SHIFT_SPACE) Plain(p->full_name);
+      else if (key==CH_SHIFT_SPACE) ExEd(p->full_name,TRUE);
       else if (ExOldDisk(p->name)) ExOpenWith("::/Programs/OldDisks/Run.HC",p->full_name,FALSE);
       else if (ExSong(p->name)) ExOpenWith("::/Programs/MusicPlayer/Run.HC",p->full_name,TRUE);
-      else if (!StrNICmp(p->full_name+1,":/Documents/",12)) Plain(p->full_name); //Not made here: $$ is only a letter
-      else Ed(p->full_name);
+      else if (!StrNICmp(p->full_name+1,":/Documents/",12)) ExEd(p->full_name,TRUE); //Not made here: $$ is only a letter
+      else ExEd(p->full_name);
       break;
     case 'd':
       FMNameDialog(w->path,NULL,ExId(w,w->path));

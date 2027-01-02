@@ -2,17 +2,24 @@ Bool CopySingleZ(U8 *f1,U8 *f2) //Just one file
 {
   U8 *file_buf=NULL;
   I64 size,attr=0,c;
+  Bool bad=FALSE;
   CDirEntry de;
   if (FileFind(f1,&de,FUF_JUST_FILES)) {
     Free(de.full_name);
-    file_buf=FileRead(f1,&size,&attr);
+    try
+      file_buf=FileRead(f1,&size,&attr);
+    catch
+      if (Fs->except_ch=='Compress') {//It has said so. The other files can still be copied
+	Fs->catch_except=TRUE;
+	bad=TRUE;
+      }
     attr=FileAttr(f2,attr);
     if (file_buf) {
       "Copying %Q to %Q\n",f1,f2;
       c=FileWrite(f2,file_buf,size,de.datetime,attr);
       Free(file_buf);
       return ToBool(c);
-    } else
+    } else if (!bad)
       PrintErr("File not found: \"%Q\".\n",f1);
   } else
     PrintErr("File not found: \"%Q\".\n",f1);

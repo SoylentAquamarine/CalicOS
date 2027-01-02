@@ -1,16 +1,40 @@
 #help_index "Registry"
 #define REGISTRY_FILENAME "~/Registry.HC.Z"
+#define REGISTRY_DAMAGED "~/RegistryDamaged.HC.Z"
 CDoc *sys_registry_doc=NULL;
 I64 sys_msg_flags[1]={0};
 F64 registry_version;
 
 Bool RegCache()
 {
-  Bool old_silent;
+  Bool old_silent,bad=FALSE,kept=FALSE;
+  U8 *st;
   if (!sys_registry_doc) {
     old_silent=Silent;
-    sys_registry_doc=DocRead(REGISTRY_FILENAME);
+    try
+      sys_registry_doc=DocRead(REGISTRY_FILENAME);
+    catch
+      if (Fs->except_ch=='Compress') {
+	Fs->catch_except=TRUE;
+	bad=TRUE;
+      }
+    if (bad) {//A new one is begun. What is left of the old one is kept: RegSave would write over it
+      sys_registry_doc=DocNew;
+      st=FileNameAbs(REGISTRY_FILENAME);
+      StrCpy(sys_registry_doc->filename.name,st);
+      try
+	if (DrvIsWritable(*st)) kept=CopySingle(st,REGISTRY_DAMAGED);
+      catch
+	Fs->catch_except=TRUE;
+      Free(st);
+    }
     Silent(old_silent);
+    if (bad) {
+      if (kept) st="The registry was damaged and a new one is begun. The old one is kept in " REGISTRY_DAMAGED;
+      else st="The registry was damaged and a new one is begun. The old one couldn't be kept";
+      LogPut(LP_SETTINGS,LL_ERROR,"%s",st);
+      "%s\n",st;
+    }
     return FALSE;
   } else
     return TRUE;
