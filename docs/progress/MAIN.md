@@ -1,11 +1,11 @@
 # Progress: main roadmap work
 
-## Now (2 Jan 2027, 03:19)
+## Now (2 Jan 2027, 03:26)
 
-**In short.** Build 13 of 0.1.4 is in main. It passed its tests in virtual machines and in VirtualBox, and is being installed on the MacBook and the HP.
+**In short.** Build 13 of 0.1.4 is on the HP and the MacBook, and both passed all automatic hardware tests. Build 14 is put together, and its full series of 119 runs has begun.
 
 **Next**
-1. Build 13: the MacBook and the HP, with their hardware tests
+1. Build 14: the full series, VirtualBox, the MacBook and the HP
 2. The HP: our own starter, once at first, then for good. It is to switch between CalicOS and Linux. The network card after an ordinary restart out of Linux
 3. Build 14: errors of the system in a program end only that program, the window with the network's traffic behind walls, test jobs that ask nobody
 4. Also build 14, as far as it is ready: the Command Prompt (roadmap 16f), **required for 0.1.5** (Steve, 2 January)
@@ -14,16 +14,21 @@
 
 **No longer part of the core** (Steve, 1 January, 23:00): the live USB and the installer. They are used as tools for the rest
 
-**Jobs running:** the Command Prompt, steps 3 and 4; errors that end only the program; the window with the network's traffic behind walls; CalicOS tools for Claude (docs/API-WORKER.md, step 1). Paused: RISC-V
+**Jobs running:** the Command Prompt, steps 3 and 4; code in documents (known problem 12); files that an ended program leaves open (known problem 123) and parts of the system that can still end; the API worker (docs/API-WORKER.md, steps 2 to 4). Paused: RISC-V
 
 **Waiting for Steve, no hurry**
-- The HP by hand: mouse, keyboard, sound, a game, when build 13 is on it. Until then it runs tests under Linux
+- The HP by hand: mouse, keyboard, sound, a game, when build 13 is on it since 03:20. When nobody is there it runs tests
 - Which things in the root of C should be hidden?
 - The design for databases in programs behind walls (ring 3)
 - May a person's own programs ask to see the network's traffic, later? The design comes into docs/PROTECTION.md with a later build
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**2 Jan, 03:26. Build 13 is on both computers, and build 14 has begun.**
+- *HP and MacBook:* all automatic hardware tests passed, three restarts each. What a person has to hear, see or touch is not tested
+- *Build 14, first parts:* when a program meets a bad disk, a damaged file or full memory and doesn't deal with it, only that program ends, and no longer the whole system. The window that shows the network's traffic runs behind walls and asks first. Test jobs ask nobody
+- *Tools for Claude* (docs/API-WORKER.md, step 1) are in main: nine of them, all tried in QEMU, three on the MacBook. They save much text with long logs, but no time. Not switched on yet
 
 **2 Jan, 03:19. Build 13 is in main, after two failures that were not CalicOS.**
 - *Full series:* 114 of 116 runs passed. VirtualBox: 123 of 123 checks on seven machines. All database tests passed
