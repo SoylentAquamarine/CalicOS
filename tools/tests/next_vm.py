@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from tools.tests import arch_beside_vm as ab, slot_vm as sv  # noqa: E402
+from tools.tests import arch_beside_vm as ab, beside_vm as bv, slot_vm as sv  # noqa: E402
 
 W = ROOT / "build/next"
 ab.WORK, ab.DISK, ab.VARS = W, W / "disk.raw", W / "vars.fd"
@@ -92,6 +92,10 @@ def main():
         if not say(vm.ended(90) and "SETUP done" in vm.heard(), "the firmware's boot list is made", vm.heard()):
             return 1
 
+    # OVMF doesn't save a damaged entry, so it goes straight into its memory: the first piece says it is 580 bytes long
+    path = b"\4\1\x44\2" + bytes(38) + b"\x7f\xff\4\0"
+    bv.VARS = ab.VARS
+    bv.set_var("Boot00AA", b"\1\0\0\0" + len(path).to_bytes(2, "little") + bv.wide("Damaged") + path)
     with Vm("a") as vm:
         if not say(vm.calicos(), "CalicOS starts"):
             return 1

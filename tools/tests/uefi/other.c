@@ -53,7 +53,6 @@ static void entry(const CHAR16 *num, const CHAR16 *name, UINT32 attr, void *path
     for (k = 0; k < 300; k++) { b[at++] = "root=/dev/x and more, "[k % 22]; b[at++] = 0; }
     b[at++] = '!'; b[at++] = 0; b[at++] = 0; b[at++] = 0;
   }
-  if (num[3] == 'A') { b[p + 2] = 0x44; b[p + 3] = 2; }  // The first piece says it is 580 bytes long
   if (((SETVAR *)ST->RuntimeServices)[3 + 8](var, &Global, 7, at, b)) out("SETUP: not saved\n");
 }
 #endif
@@ -103,7 +102,6 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *st) {
       entry(u"00A7", u"$BK,1$ %s \x00E4\x263A", 1, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
       *start += 1;
       entry(u"00A9", u"Arguments", 1, hd, len(hd), u"\\EFI\\OTHER\\BACK.EFI");
-      entry(u"00AA", u"Damaged", 1, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
       entry(u"00A8", u"No such disk", 1, hd, len(hd), u"\\EFI\\OTHER\\OTHER.EFI");
       *start -= 1;
     } else if (*start == 2048 && ((UINT8 *)hd)[41] == 2)  // The second disk, a GPT: no file in the path
