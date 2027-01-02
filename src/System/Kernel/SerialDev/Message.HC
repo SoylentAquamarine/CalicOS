@@ -59,12 +59,16 @@ U0 MsgSleep()
 U0 InputFilterTask()
 {
   CJob *tmpc;
-  Bool old_filter;
   I64 old_flags=GetRFlags;
   Fs->win_inhibit=WIG_USER_TASK_DFT;
+  CLI
+  TaskLinksLock;	//The one before us sends its messages on to us, and we to the next, if that is a filter too
   LBts(&Fs->task_flags,TASKf_INPUT_FILTER_TASK);
-  old_filter=LBts(&Fs->last_input_filter_task->task_flags,TASKf_FILTER_INPUT);
-  LBEqu(&Fs->task_flags,TASKf_FILTER_INPUT,old_filter);
+  LBts(&Fs->last_input_filter_task->task_flags,TASKf_FILTER_INPUT);
+  if (Bt(&Fs->next_input_filter_task->task_flags,TASKf_INPUT_FILTER_TASK))
+    LBts(&Fs->task_flags,TASKf_FILTER_INPUT);
+  TaskLinksUnlock;
+  SetRFlags(old_flags);
   while (TRUE) {
     CLI
     JobsHndlr(old_flags);
@@ -73,8 +77,10 @@ U0 InputFilterTask()
     tmpc=Fs->srv_ctrl.next_waiting;
     if (tmpc!=&Fs->srv_ctrl.next_waiting && tmpc->job_code==JOBT_TEXT_INPUT)
       QueRem(tmpc);
-    else
+    else {
       tmpc=NULL;
+      LBts(&Fs->task_flags,TASKf_ENDING);	//With the lock: who sends now looks for another way, see TaskText
+    }
     LBtr(&Fs->srv_ctrl.flags,JOBCf_LOCKED);
     if (!tmpc)
       break;
@@ -86,10 +92,7 @@ U0 InputFilterTask()
     JobDel(tmpc);
   }
   TaskLinksLock;
-  Fs->next_input_filter_task->last_input_filter_task=Fs->last_input_filter_task;
-  Fs->last_input_filter_task->next_input_filter_task=Fs->next_input_filter_task;
-  if (!old_filter)
-    LBtr(&Fs->last_input_filter_task->task_flags,TASKf_FILTER_INPUT);
+  TaskFilterRem(Fs);
   TaskLinksUnlock;
   SetRFlags(old_flags);
 }

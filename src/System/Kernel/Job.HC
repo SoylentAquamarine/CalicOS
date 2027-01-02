@@ -78,6 +78,8 @@ CJob *TaskText(CTask *srv,CTask *master,U8 *data,I64 flags)
 {//Post StdIn text to servant task. Tell who the master task is.
   CJob *res;
   CTask *task;
+  I64 old_flags=GetRFlags;
+  Bool again;
   if (!data || !TaskValidate(srv) || master && !TaskValidate(master) ||
 	srv->popup_task && !Bt(&srv->task_flags,TASKf_FILTER_INPUT))
     return NULL;
@@ -87,26 +89,33 @@ CJob *TaskText(CTask *srv,CTask *master,U8 *data,I64 flags)
   res->flags=flags;
   res->aux_str=AStrNew(data);
 
-  PUSHFD
-  task=srv->last_input_filter_task;
-  if (Bt(&flags,JOBf_HIGHEST_PRIORITY) || task==srv) {
-    if (task!=srv)
-      TaskWait(srv);
-    task=Spawn(&InputFilterTask,NULL,"Input Filter",,srv);
-    CLI
-    TaskLinksLock;
-    task->next_input_filter_task=srv->next_input_filter_task;
-    task->last_input_filter_task=srv;
-    srv->next_input_filter_task=task;
-    task->next_input_filter_task->last_input_filter_task=task;
-    TaskLinksUnlock;
-  } else {
-    CLI
-    task=srv->next_input_filter_task;
-  }
+  do {
+    task=srv->last_input_filter_task;
+    if (Bt(&flags,JOBf_HIGHEST_PRIORITY) || task==srv) {
+      if (task!=srv)
+	TaskWait(srv);
+      task=Spawn(&InputFilterTask,NULL,"Input Filter",,srv);
+      CLI
+      TaskLinksLock;
+      task->next_input_filter_task=srv->next_input_filter_task;
+      task->last_input_filter_task=srv;
+      srv->next_input_filter_task=task;
+      task->next_input_filter_task->last_input_filter_task=task;
+      TaskLinksUnlock;
+    } else {
+      CLI
+      task=srv->next_input_filter_task;
+    }
+    while (LBts(&task->srv_ctrl.flags,JOBCf_LOCKED))
+      PAUSE
+    if (again=task==srv || Bt(&task->task_flags,TASKf_ENDING)) {
+//That filter has just ended on another processor, or is about to: it wouldn't run our text
+      LBtr(&task->srv_ctrl.flags,JOBCf_LOCKED);
+      SetRFlags(old_flags);
+      PAUSE
+    }
+  } while (again);
   res->ctrl=&task->srv_ctrl;
-  while (LBts(&task->srv_ctrl.flags,JOBCf_LOCKED))
-    PAUSE
   if (!TaskValidate(task)) {
     LBtr(&task->srv_ctrl.flags,JOBCf_LOCKED);
     JobDel(res);
@@ -117,7 +126,7 @@ CJob *TaskText(CTask *srv,CTask *master,U8 *data,I64 flags)
     TaskRstAwaitingMsg(task);
     LBtr(&task->srv_ctrl.flags,JOBCf_LOCKED);
   }
-  POPFD
+  SetRFlags(old_flags);
   return res;
 }
 
@@ -127,6 +136,7 @@ CJob *TaskMsg(CTask *_srv,CTask *master,
 //See $LK,"flags",A="MN:JOBf_WAKE_MASTER"$ and $LK,"msg_code",A="MN:MSG_CMD"$.
   CJob *tmpc1,*tmpc;
   CTask *srv=_srv;
+  Bool again;
   if (!TaskValidate(srv) || master && !TaskValidate(master)||
 	srv->popup_task && !Bt(&srv->task_flags,TASKf_FILTER_INPUT))
     return NULL;
@@ -145,12 +155,19 @@ CJob *TaskMsg(CTask *_srv,CTask *master,
     QueIns(tmpc1,sys_macro_head.last);
   }
   CLI
-  while (Bt(&srv->task_flags,TASKf_FILTER_INPUT) &&
-	!Bt(&flags,JOBf_DONT_FILTER))
-    srv=srv->next_input_filter_task;
+  do {
+    srv=_srv;
+    while (Bt(&srv->task_flags,TASKf_FILTER_INPUT) &&
+	  !Bt(&flags,JOBf_DONT_FILTER))
+      srv=srv->next_input_filter_task;
+    while (LBts(&srv->srv_ctrl.flags,JOBCf_LOCKED))
+      PAUSE
+    if (again=srv!=_srv && Bt(&srv->task_flags,TASKf_ENDING)) {//A filter that is about to end, see TaskText
+      LBtr(&srv->srv_ctrl.flags,JOBCf_LOCKED);
+      PAUSE
+    }
+  } while (again);
   tmpc->ctrl=&srv->srv_ctrl;
-  while (LBts(&srv->srv_ctrl.flags,JOBCf_LOCKED))
-    PAUSE
   if (!TaskValidate(srv)) {
     LBtr(&srv->srv_ctrl.flags,JOBCf_LOCKED);
     JobDel(tmpc);
