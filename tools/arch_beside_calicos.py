@@ -406,7 +406,9 @@ def here_undo(a):
     first = (FOLDER / "first-2048-sectors").read_bytes()
     if table(first) != want or first[:494] != mbr[:494]:
         raise No("what was saved is of another disk")
-    same(disk, want)
+    now, was = sums(disk, want), json.loads((FOLDER / "before.json").read_text())
+    if [now[k] for k in ("table", "EFI")] != [was[k] for k in ("table", "EFI")]:     # CalicOS has used C and D since, of course
+        raise No("the table or the EFI partition's other files have changed since the installation")
     write(disk, want[3][1], (FOLDER / "e-first-64M").read_bytes())
     run("blockdev", "--setrw", part(disk, 3))
     write(disk, want[2][1], (FOLDER / "efi-partition").read_bytes())
@@ -416,8 +418,9 @@ def here_undo(a):
         if p.read_bytes()[10:].startswith("Arch Linux\0".encode("utf-16-le")):
             p.unlink()
     run("blockdev", "--rereadpt", disk)
-    print("E is the drive it was")
-    same(disk, want)
+    if sums(disk, want) != now:
+        raise No("CHANGED by undo, and that mustn't be")
+    print("E is the drive it was. C, D and the EFI partition's other files: not a byte has changed")
 
 
 # ------------------------------------------------ on this computer

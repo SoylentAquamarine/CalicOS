@@ -211,7 +211,10 @@ U0 NextNote()
   s=LdrEtc(&f,L"\\etc\\NEXTBOOT.TXT",EFI_FILE_RW);
   if (s==EFI_NOT_FOUND)
     return;
-  if (s) {
+  if (s) { //A disk that is read-only may say so before it has looked
+    if (LdrEtc(&f,L"\\etc\\NEXTBOOT.TXT",EFI_FILE_READ))
+      return;
+    (*f->Close)(f);
     LdrPuts(L"\nNEXTBOOT.TXT can't be opened for deleting: not followed");
     return;
   }
