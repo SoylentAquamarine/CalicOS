@@ -17,6 +17,7 @@ replaced whole. A step is recorded as running before it starts, and holds a lock
 """
 import base64
 import contextlib
+import importlib.util
 import fcntl
 import hashlib
 import json
@@ -393,6 +394,18 @@ def next_number():
     return n
 
 
+def gate_of(tree):
+    """gate.py of the tree that is tested: which parts a test has, and how they are split, belongs to it. Ours had
+    an older list, and a test that no longer fits into 15 minutes ran in one piece."""
+    path = tree / "tools/gate.py"
+    if not path.is_file() or "def jobs_of(" not in path.read_text():
+        return gate
+    spec = importlib.util.spec_from_file_location("gate_of_tree", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def cmd_add(argv):
     import argparse
     p = argparse.ArgumentParser(prog="fleet add")
@@ -411,7 +424,7 @@ def cmd_add(argv):
     shutil.rmtree(new, ignore_errors=True)
     new.mkdir(parents=True)
     export(tree, work / "src")
-    tests = gate.jobs_of(a.tests, work / "src")
+    tests = gate_of(work / "src").jobs_of(a.tests, work / "src")
     missing = [t for t, script, _ in tests if not script]
     if missing or not tests:
         shutil.rmtree(work)
