@@ -1,11 +1,11 @@
 # Progress: main roadmap work
 
-## Now (2 Jan 2027, 01:34)
+## Now (2 Jan 2027, 02:27)
 
-**In short.** Build 12 of 0.1.4 is on the HP and the MacBook, and both passed all automatic hardware tests. The cause of the rare stop of the kernel is found (memory of ended tasks came back too late), and its repair is in its last tests. Then build 13 gets the full series.
+**In short.** Build 12 of 0.1.4 is on the HP and the MacBook, and both passed all automatic hardware tests. Build 13 is complete, with the repair of the rare stop of the kernel, and its full series of 116 runs is going on. Then VirtualBox, then both computers.
 
 **Next**
-1. The repair of the stop in the kernel (known problem 120): last tests, then into build 13
+1. Build 13: the full series, VirtualBox, the MacBook and the HP
 2. The HP: our own starter, once at first, then for good. It is to switch between CalicOS and Linux. The network card after an ordinary restart out of Linux
 3. Build 13: SQLite, the window about damaged settings, folders that are safe when a program is ended in the middle, 41 example programs behind walls
 4. Build 14: the Command Prompt (roadmap 16f), **required for 0.1.5** (Steve, 2 January)
@@ -17,13 +17,19 @@
 **Jobs running:** the Command Prompt, steps 1 and 2; the repair of the kernel; folders and ended programs, second part; the window with the network's traffic behind walls. Paused: RISC-V
 
 **Waiting for Steve, no hurry**
-- The HP by hand: mouse, keyboard, sound, a game. It is in CalicOS now
+- The HP by hand: mouse, keyboard, sound, a game, when build 13 is on it. Until then it runs tests under Linux
 - Which things in the root of C should be hidden?
 - The design for databases in programs behind walls (ring 3)
 - May a person's own programs ask to see the network's traffic, later? The design comes into docs/PROTECTION.md with a later build
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**2 Jan, 02:27. All computers work again, and a mistake of ours that closed Steve's window on the ASUS is repaired.**
+- *The ASUS:* our tests filled the 3.7 GB that Linux has there. Linux then ended programs, and the window with the connection went with them: five times since yesterday. Each check said "not connected", and I didn't look why. Everything of ours there has a limit of 2.9 GB now. Tried with a program that takes all it can: only that program ended
+- *The HP* did nothing for two hours, because it waited for Steve's check by hand. It runs tests under Linux until build 13 comes
+- *The scheduler:* a test that waited didn't notice a computer that came back. It looks again every few seconds now. It also says when a computer does nothing for ten minutes while tests wait
+- *Build 13:* the last part is in, the check and repair of two names for one file. All 10 runs with the repair of the kernel passed at the first try
 
 **2 Jan, 01:34. The Command Prompt is a requirement for 0.1.5, and its first two steps have begun.** Steve: "schedule the command prompt work as you see fit make that a req for 0.1.5". This replaces "not now" in note 62. The order, by the steps in docs/COMMAND-PROMPT.md:
 - *Now, beside build 13:* steps 1 and 2, the language and the window with the commands that only read. They are new files, so nobody is in the way
