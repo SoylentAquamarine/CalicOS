@@ -83,6 +83,7 @@ Bool R3Cmd(U8 *st,I64 len)
 //what follows a comma as Calico C, in ring 0: only numbers and names of colors may be there
   U8 buf[32],*w,*next;
   I64 i,num;
+  Bool indent=FALSE;
   if (8<len<64 && !StrNCmp(st,"TX+CX,\"",7) && st[len-1]=='"') {//A line in the middle: only plain letters
     for (i=7;i<len-1;i++)
       if (!('A'<=st[i]<='Z') && !('a'<=st[i]<='z') && !('0'<=st[i]<='9') && st[i]!=' ') return FALSE;
@@ -97,12 +98,14 @@ Bool R3Cmd(U8 *st,I64 len)
     else next=NULL;
     if (!num) {
       if (LstMatch(w,R3_COLORS "FG\0BG\0FD\0BD\0UL\0IV\0BK\0ID\0WW\0",LMF_EXACT)<0) return FALSE;
-    } else if (LstMatch(w,R3_COLORS,LMF_EXACT)<0) {
+      indent=!StrCmp(w,"ID");
+    } else if (LstMatch(w,R3_COLORS,LMF_EXACT)<0) {//A color's number, 0 or 1. Only an indent can be more, or go back
       i=0;
-      if (w[i]=='-') i++;
-      if (!w[i]) return FALSE;
+      if (indent && w[i]=='-') i++;
+      if (!w[i] || StrLen(w+i)>2) return FALSE;
       for (;w[i];i++)
 	if (!('0'<=w[i]<='9')) return FALSE;
+      if (!indent && Str2I64(w,10)>=COLORS_NUM) return FALSE;
     }
   }
   return TRUE;
