@@ -1,6 +1,7 @@
 //Says it in a window when a disk can't be written any more: it refused to put down what was written
 //(Kernel/BlkDev/DskDrv.HC, DrvFlush). Files on it can still be read. Also, once, when a USB stick never confirms
 //that it has put down what was written (Kernel/BlkDev/DskUsb.HC, UsbFlush).
+// And once, when the registry was damaged and a new one was begun (Adam/ARegistry.HC).
 // And when a stick was pulled out while something was being saved on it.
 //The names begin with Dkw: Dw belongs to Drivers/DispWin.HC. It is loaded later, and the command in DkwSay would reach its DwText
 I64 DkwLost()
@@ -40,6 +41,7 @@ CBlkDev *DkwDisk(I64 i,I64 flag)
 U0 DiskWatchTask(I64)
 {
   I64 i,l;
+  U8 *st;
   CBlkDev *bd,*told[BLKDEVS_NUM],*unsure[BLKDEVS_NUM];
   MemSet(told,0,sizeof(told));
   MemSet(unsure,0,sizeof(unsure));
@@ -66,6 +68,11 @@ U0 DiskWatchTask(I64)
 	DkwSay(MStrPrint("Drive %C doesn't confirm that it has stored\nwhat was saved. You can go on using it.\n\n"
 	      "Before you pull it out, shut the computer down,\nor wait half a minute after the last saving.\n",bd->first_drv_let));
       }
+    }
+    if (registry_damaged_st && desktop_drawn) {
+      st=registry_damaged_st;
+      registry_damaged_st=NULL;
+      DkwSay(StrNew(st));	//Not st itself: it may be another task's
     }
     if (l=DkwLost)
       DkwSay(MStrPrint("Drive %C was pulled out while something was\nbeing saved on it. That may be missing now.\n\n"
