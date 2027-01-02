@@ -1,14 +1,14 @@
 # Progress: main roadmap work
 
-## Now (2 Jan 2027, 03:26)
+## Now (2 Jan 2027, 04:09)
 
-**In short.** Build 13 of 0.1.4 is on the HP and the MacBook, and both passed all automatic hardware tests. Build 14 is put together, and its full series of 119 runs has begun.
+**In short.** Build 14 of 0.1.4 passed its full series of 119 runs and VirtualBox, and is in main. It is going onto the MacBook and the HP now. Both passed all automatic hardware tests with build 13.
 
 **Next**
-1. Build 14: the full series, VirtualBox, the MacBook and the HP
+1. Build 14 on the MacBook and the HP, with their hardware tests
 2. The HP: our own starter, once at first, then for good. It is to switch between CalicOS and Linux. The network card after an ordinary restart out of Linux
-3. Build 14: errors of the system in a program end only that program, the window with the network's traffic behind walls, test jobs that ask nobody
-4. Also build 14, as far as it is ready: the Command Prompt (roadmap 16f), **required for 0.1.5** (Steve, 2 January)
+3. Build 15: code in documents, files that an ended program leaves open
+4. Also build 15, as far as it is ready: the Command Prompt (roadmap 16f), **required for 0.1.5** (Steve, 2 January)
 5. 0.1.5 when all of that is clean and Steve has tried mouse, keyboard, sound and a game on the HP by hand
 6. The first start of CalicOS on the HP 17 laptop, with Steve watching
 
@@ -17,13 +17,18 @@
 **Jobs running:** the Command Prompt, steps 3 and 4; code in documents (known problem 12); files that an ended program leaves open (known problem 123) and parts of the system that can still end; the API worker (docs/API-WORKER.md, steps 2 to 4). Paused: RISC-V
 
 **Waiting for Steve, no hurry**
-- The HP by hand: mouse, keyboard, sound, a game, when build 13 is on it since 03:20. When nobody is there it runs tests
+- The HP by hand: mouse, keyboard, sound, a game, when its tests with build 14 are done. When nobody is there it runs tests
 - Which things in the root of C should be hidden?
 - The design for databases in programs behind walls (ring 3)
 - May a person's own programs ask to see the network's traffic, later? The design comes into docs/PROTECTION.md with a later build
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**2 Jan, 04:09. Build 14 is in main.**
+- *Full series:* all 119 runs passed. VirtualBox: 123 checks passed on seven machines, none failed, 1 not tested (BIOS from NVMe, which VirtualBox can't start)
+- *HP and MacBook:* the update has begun, no result yet
+- *The Command Prompt* isn't in it: steps 3 and 4 are written, their tests still run
 
 **2 Jan, 03:26. Build 13 is on both computers, and build 14 has begun.**
 - *HP and MacBook:* all automatic hardware tests passed, three restarts each. What a person has to hear, see or touch is not tested
