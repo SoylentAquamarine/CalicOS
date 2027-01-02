@@ -24,6 +24,11 @@
 
 ## Log
 
+**1 Jan, 21:33. Corrected: build 11's failed kernel test doesn't show a lost wake-up.** The test counted every wait of more than a second as "asleep", also when the computer was only slow, and that computer was busy. It was written down here at 21:22 as a fault that was seen. It wasn't.
+- *What stays:* the gap that Codex named is real in the code, by the kernel job's reading. Whether it has ever happened isn't shown. It is repaired in the kernel job's branch
+- *The test* now tells a sleeping reader from a slow one, and runs in groups that fit into its time limit
+- *Build 11 still isn't released:* the next build gets this repair and the others from the review, and the full series runs on that
+
 **1 Jan, 21:22. Build 11 won't be released as it is: a task can still sleep while a message waits for it.** Seen once in 200,000 messages, in a pop-up window, on the slower test computer.
 - *A mistake:* Codex had named this half an hour earlier in its review, and it was set aside here as not possible. It is: the timer's interrupt doesn't come back to a task that has already marked itself as asleep. The kernel job looked again and had it repaired before the test showed it
 - *Older versions have it too.* Build 11 made it much rarer, not impossible
