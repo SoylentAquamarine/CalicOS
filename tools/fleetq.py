@@ -748,7 +748,7 @@ class Service:
                 info = load(f"{base}.pid")
                 if info and lock_free_then_close(d / "steps" / f"{step['id']}.lock") is False:
                     os.kill(info["step"], signal.SIGTERM)
-                    return                                # next round, when it has ended
+                    continue                              # next round, when it has ended. The others now
             if st["state"] not in TERMINAL:
                 st.update(state="skipped", note="cancelled")
 
