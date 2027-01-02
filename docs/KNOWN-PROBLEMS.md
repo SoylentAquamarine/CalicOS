@@ -143,6 +143,12 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **20. At most four SATA disks and CD drives together.** Low.
 - Also: a disc image that can't be opened keeps its place in the list of 26 drives until the next start
 
+**118. If `C:/StartOS.HC.Z` is damaged, neither of the two systems starts.** High, but rare. All builds.
+- *Seen:* 1 January, in QEMU, with the file damaged on purpose. The screen names it since build 12
+- *Cause:* both systems use the same file in the root of C. An update never changes it: the updater refuses such a version, so an update can't cause this
+- *What helps then:* starting from a stick
+- *With other files the start can't do without:* five tried in a new system. Each time the old one came back after switching off and on, which is what a computer without a watchdog needs
+
 **113. Of two NVMe disks that are copies of each other, C can be the wrong one.** High, but rare.
 - *Seen:* 1 January 2027, Codex's review of the loader, and reading. Not tried
 - *What happens:* CalicOS uses only the first NVMe disk it finds. Is the second one a copy of it, made block by block, and the computer starts from that one, then C is the first. What is saved goes to the wrong disk
