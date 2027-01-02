@@ -30,7 +30,8 @@ Not a version yet. Our two computers run **build 9 of 0.1.4** since 1 January 20
 - In lists, Enter chooses and Esc chooses nothing. Esc used to take the marked line
 
 **Fixed since 0.1.4**
-- One line in a program behind walls could stop the whole system
+- One line in a program behind walls could stop the whole system, and what such a program wrote or saved as a setting could run with full rights. In QEMU
+- A program whose last line ends right after its `;`, without an Enter, no longer gives an error
 - If a disk fails while CalicOS starts, the desktop comes all the same, files can be read, and a window tells you that nothing more is written there. A single wrong value of the clock no longer counts as a failed disk. In QEMU
 - The name of a file or folder can no longer run a command when it is listed, for instance from someone else's stick. From TempleOS too
 - Ctrl-Alt-C and Ctrl-Alt-X at a bad moment no longer freeze the system or lose disk space

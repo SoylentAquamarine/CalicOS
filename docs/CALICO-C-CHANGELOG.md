@@ -35,6 +35,8 @@ Faults that gave wrong results without a word, all from TempleOS. Tests: `tools/
 - **`h=(5-f)+(3-3)`**, `(5-f)-(3+3)` and the like, where an F64 sum with an integer constant in front meets a part worked out at compile
   time: the result was converted a second time from its bits, which gave a huge negative number.
 - **`x%4096`, `x%=4096`** with a signed `x` and any power of two up to `1<<31`: as fast as the division by it, no IDIV.
+- **The end of a file** counts as an Enter now, in an included file too. A last line such as `F64 x=Sqrt(2);` without an Enter behind it was an error, or the
+  compiler went on reading in the file above. Test: `tools/tests/ring3_vm.py`, the cases End and EndInc.
 
 ## Calico C 0.14 (1 Jan 2027): the result of an assignment, and constants that don't fit
 

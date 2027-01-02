@@ -46,7 +46,10 @@ U0 Test()
   for (i=0;i<TH_NUM;i++)
     if (th_rgb[i]>0xFFFFFF) "BAD theme colour %d\n",i;
   WinSize(-5,900,70000,-1);	//Nonsense, but the window stays on the screen
-  "end\n";
+  //A page's name gets into a line that the system runs
+if (R3Sys(R3S_WIN,R3W_HELP,"C:/Games/\");Beep;(\".DD")) "BAD help\n";
+if (R3Sys(R3S_WIN,R3W_HELP,"C:/Programs/Span/Help.DD")!=1) "BAD help name\n";
+"end\n";
 }
 Test;
 ;

@@ -18,7 +18,9 @@ U0 R3Hash(CR3Win *w,U8 *src)
   Sha256Upd(&c,w->prog,StrLen(w->prog)+1);
   for (n=w->notes;n;n=n->next)
     if (!n->type) {
-      Sha256Upd(&c,n->name+dir,StrLen(n->name+dir)+1);
+      i=dir;
+      if (StrLen(n->name)<i) i=0;	//From another folder, with a shorter name
+      Sha256Upd(&c,n->name+i,StrLen(n->name+i)+1);
       Sha256Upd(&c,&n->size,sizeof(I64));
       Sha256Upd(&c,n->text,n->size);
     }
@@ -263,7 +265,8 @@ U0 R3NetEnd(CTask *task)
 
 CR3Conn *R3Conn(I64 num)
 {//One of its own, or NULL
-  if (!(0<=num<R3_CONNS) || r3_conns[num].task!=Fs || r3_conns[num].h<0) return NULL;
+  if (!(0<=num<R3_CONNS) || r3_conns[num].task!=Fs || r3_conns[num].h<0 ||
+	r3_conns[num].task_num!=Fs->task_num) return NULL;	//Left by a task that had this address before
   return &r3_conns[num];
 }
 

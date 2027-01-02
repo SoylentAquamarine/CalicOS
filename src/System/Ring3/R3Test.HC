@@ -202,6 +202,43 @@ U0 R3TestDetach()
     "R3T detach   FAIL (%d left running, want 8)\n",n;
 }
 
+//What the kernel may not take over from a program. Each of these is a way in:
+//std; ud2: the direction of copies, backwards, and then a fault           -> fault 6
+U8 r3t_std[3]={0xFD,0x0F,0x0B};
+//mov rax,0x800000000000; jmp rax: where no address can be                 -> a fault
+U8 r3t_nowhere[12]={0x48,0xB8,0,0,0,0,0,0x80,0,0, 0xFF,0xE0};
+//pushfq; or dword [rsp],0x4000; popfq: the flag NT, then sched_yield, then exit(7). An IRET with it is a fault -> 7
+U8 r3t_nt[28]={0x9C, 0x81,0x0C,0x24,0,0x40,0,0, 0x9D, 0xB8,24,0,0,0, 0x0F,0x05,
+	0xBF,7,0,0,0, 0xB8,60,0,0,0, 0x0F,0x05};
+
+U0 R3TestFlags()
+{
+  CR3Proc *(*make)(I64 pages);
+  U8 *(*block)(CR3Proc *p,I64 pages,Bool high);
+  U0 (*map)(CR3Proc *p,I64 va,U8 *mem,I64 pages,I64 flags);
+  CR3Proc *p;
+  U8 *pg;
+  I64 flags;
+  make=HashFind("R3ProcNew",adam_task->hash_table,HTT_EXPORT_SYS_SYM)(CHashExport *)->val;
+  block=HashFind("R3Block",adam_task->hash_table,HTT_EXPORT_SYS_SYM)(CHashExport *)->val;
+  map=HashFind("R3Map",adam_task->hash_table,HTT_EXPORT_SYS_SYM)(CHashExport *)->val;
+  p=(*make)(1);
+  pg=(*block)(p,1,FALSE);
+  MemCpy(pg,r3t_std,sizeof(r3t_std));
+  (*map)(p,R3_BASE,pg,1,R3_PG_USER);
+  p->entry=R3_BASE;
+  R3Here(p);		//In this task: its flags are seen afterwards
+  flags=GetRFlags;
+  MemSet(pg,0,8);	//Puts it right again
+  if (p->fvec==6 && !(flags&0x400)) "R3T std      ok\n";
+  else "R3T std      FAIL (fault %d, flags %X)\n",p->fvec,flags;
+  p->done=TRUE;
+  R3Wait(p,1000,FALSE);
+  R3T("nowhere",r3t_nowhere,sizeof(r3t_nowhere),-1);
+  R3T("nt",r3t_nt,sizeof(r3t_nt),7);
+  "R3T flags done\n";
+}
+
 U0 R3TestEvery()
 {
   R3TestAll;
@@ -212,5 +249,6 @@ U0 R3TestEvery()
   R3TestFp;
   R3TestKill;
   R3TestDetach;
+  R3TestFlags;
   "R3T every test done\n";
 }

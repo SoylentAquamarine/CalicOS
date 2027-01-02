@@ -103,6 +103,20 @@ U8 *R3Quoted(U8 **_st)
   return res;
 }
 
+U8 *R3Dollars(U8 *txt)
+{//A dollar sign is two in a source: one begins a command, and then the program can't be compiled. Free it
+  U8 *res=MAlloc(2*StrLen(txt)+1),*d=res;
+  while (*txt) {
+    if (*txt=='$$') {
+      *d++='$$';
+      if (txt[1]=='$$') txt++;	//Two already
+    }
+    *d++=*txt++;
+  }
+  *d=0;
+  return res;
+}
+
 U0 R3RegsScan(U8 *prog,U8 *file,U8 **_res,U8 **_paths,I64 depth)
 {//One source, then those it includes. *_res: the text of the settings, *_paths: their names, one a line
   U8 *buf,*st,*path,*val,*name,*kept,*tmp,*dir;
@@ -114,7 +128,8 @@ U0 R3RegsScan(U8 *prog,U8 *file,U8 **_res,U8 **_paths,I64 depth)
 	if (name=R3RegFile(prog,path)) {
 	  if (FileFind(name) && (kept=FileRead(name))) {
 	    Free(val);
-	    val=kept;
+	    val=R3Dollars(kept);	//An older system wrote them as they were
+	    Free(kept);
 	  }
 	  tmp=MStrPrint("%s%s\n",*_res,val);
 	  Free(*_res);
