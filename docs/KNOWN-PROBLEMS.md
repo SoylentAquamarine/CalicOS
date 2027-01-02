@@ -143,6 +143,21 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **20. At most four SATA disks and CD drives together.** Low.
 - Also: a disc image that can't be opened keeps its place in the list of 26 drives until the next start
 
+**120. The system can stop while two processors send text to the same window.** High, very rare. Builds 12 and 13, older ones not known.
+- *Seen:* once, 2 January, in QEMU on a busy computer, after 7,702 of 8,000 texts sent as fast as possible. The repeat passed, and so did all runs before
+- *Cause:* not known yet. It is being looked for
+
+**119. A background task without a `try` that reads a damaged packed file stops the computer.** Medium, rare. Since build 12.
+- *Seen:* 1 January, with a task written for this test. Build 11 went on, but with only part of the text
+- *Cause:* reading a damaged packed file is an exception now. In a task that doesn't catch it, the debugger comes up
+- *In the system:* no task is known that reads a packed file without a `try`. Not every one was followed to its end
+
+**118. If `C:/StartOS.HC.Z` is damaged, neither of the two systems starts.** High, but rare. All builds.
+- *Seen:* 1 January, in QEMU, with the file damaged on purpose. The screen names it since build 12
+- *Cause:* both systems use the same file in the root of C. An update never changes it: the updater refuses such a version, so an update can't cause this
+- *What helps then:* starting from a stick
+- *With other files the start can't do without:* five tried in a new system. Each time the old one came back after switching off and on, which is what a computer without a watchdog needs
+
 **113. Of two NVMe disks that are copies of each other, C can be the wrong one.** High, but rare.
 - *Seen:* 1 January 2027, Codex's review of the loader, and reading. Not tried
 - *What happens:* CalicOS uses only the first NVMe disk it finds. Is the second one a copy of it, made block by block, and the computer starts from that one, then C is the first. What is saved goes to the wrong disk
@@ -178,7 +193,8 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Known since:* 30 December. It is rounded up to the next power of two, as in TempleOS. Programs in ring 3 get it in parts of 16 MB since build 5, so there it matters less
 
 **22. SQLite's limits.** Medium.
-- Reading is 1.6 to 4 times slower than the original on the same PC, large changes 10 to 13 times. Programs in ring 3 can't use it yet. A large delete on a full disk needs room for its journal. A single value of 100 MB ran out of memory before the memory repairs and wasn't tried again. One wait of 0.6 seconds isn't explained
+- In QEMU, reading is 2 to 4 times slower than the original on the same PC, large changes 2 to 8 times (up to 180 times before 31 December, evening). Programs in ring 3 can't use it yet; a design is in `docs/sqlite/RING3.md`. A large delete on a full disk needs room for its journal
+- The wait of up to 1 second comes from the disk driver, not from SQLite: while one disk command runs (`AhciCmdTry`), no other task gets the processor. Seen when the PC's disk was busy; with a quick disk it doesn't show
 - FAT has no journal of its own, so numbers 16 and 17 count for databases too
 
 **23. `&&` and `||` run both sides outside of conditions.** Medium, for programmers.
@@ -312,3 +328,4 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 | 115 | Eight more in the same places: a key or Ctrl-Alt-C slept through, a pop-up that stopped the system when its parent had a job waiting, a program that waited for ever for one that had ended, a child left without its parent, text and keys lost at an input filter that was ending, and a crash record not found when the firmware's list of memory had changed a little | 1 Jan, Codex, reading; shown by tests on build 11 | 18bc7b69, for build 12 | `kern_vm.py`, parts `longwait`, `longbreak`, `popjob`, `servant`, `orphans`, `lasttext`, `newfilter`, `crashplace` |
 | 116 | A good IDE or USB disk was given up after one odd value of the clock. A stick that never confirms that it has stored something could not be written at all | 1 Jan, a review of the disk waits | cb5c1306, for build 12. No real stick tried yet | `storage_vm.py`, parts `flush`, `flush2`, `ide`, `usb`; `disk_error_vm.py`; `shutdown_vm.py` |
 | 117 | Unsaved text in a development tab could be lost at "Shut down anyway" when the disk was very slow: all tabs together had 1.5 seconds to put it aside | 1 Jan, a test on a busy computer | 4d4f2716, for build 12. Still lost if a tab needs more than 15 seconds; the log says so then | `shutdown_vm.py`, part `slowtabs` |
+| 121 | A program that was ended while it made, deleted, renamed or moved a file or folder could leave space that nobody can use, or two names for the same file on FAT. Shutting down with "Shut down anyway" did it too, all only on a slow disk or by bad luck | 2 Jan, a test that ends the program after each single transfer | 5f524807, for build 13. Still cut: a single operation that needs more than 5 seconds. Tried with SATA in QEMU |

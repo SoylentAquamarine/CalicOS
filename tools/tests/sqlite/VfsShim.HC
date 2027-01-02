@@ -14,6 +14,7 @@ Csqlite3_io_methods sh_io;
 Csqlite3_vfs sh_vfs;
 I64 sh_left,sh_torn,sh_dead,sh_trace,sh_ops;
 I64 sh_seed=3;			//what the "random" bytes start from
+U0 (*sh_power)()=NULL;		//called when the machine stops: a power cut, not only a stop (Power.HC)
 I64 sh_fkind,sh_fn=-1,sh_frc,sh_fsticky;	//one kind of call that fails (Stress.HC)
 
 U0 ShNote(U8 *fmt,...)
@@ -34,6 +35,8 @@ Bool ShAlive()
   if (sh_left>=0) {
     if (!sh_left) {
       sh_dead=TRUE;
+      if (sh_power)
+	(*sh_power)();
       return FALSE;
     }
     sh_left--;
@@ -79,7 +82,7 @@ I32 ShWrite(Csqlite3_file *f,U8 *buf,I32 amt,I64 pos)
   if (ShFault('w'))
     return sh_frc;
   if (!ShAlive) {
-    if (!was && sh_torn && amt>1)	//the machine stopped in the middle of this write
+    if (!was && sh_torn && !sh_power && amt>1)	//the machine stopped in the middle of this write
       s->real->pMethods->xWrite(s->real,buf,amt/2,pos);
     return SQLITE_IOERR_WRITE;
   }
@@ -149,8 +152,10 @@ I32 ShCheck(Csqlite3_file *f,I32 *res)
 
 I32 ShControl(Csqlite3_file *f,I32 op,U8 *arg)
 {
-  no_warn f,op,arg;
-  return SQLITE_NOTFOUND;
+  CShim *s=f(CShim *);
+  if (sh_dead)
+    return SQLITE_NOTFOUND;
+  return s->real->pMethods->xFileControl(s->real,op,arg);
 }
 
 I32 ShSector(Csqlite3_file *f)

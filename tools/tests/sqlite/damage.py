@@ -7,6 +7,8 @@ machine stops, the file layer or the allocator fails, or the database is damaged
 
 cut     the machine stops at every change to the disk of 12 transactions, between two writes
         and in the middle of one. After it the database is as before or as after, never between.
+power   as cut, but the writes the file layer still held in memory are lost, or half of them
+        (Power.HC). CalicOS alone; each transaction also with synchronous=OFF. The same rule.
 io      the n-th read, write, sync, ... fails (once, or from then on), a write also with
         SQLITE_FULL. The same rule.
 oom     the n-th allocation fails. The same rule, and no allocation is left over.
@@ -197,6 +199,33 @@ def plan_cut(a, lib):
 
 FAULTS = (('w', 778), ('w', 13), ('t', 1546), ('s', 1034), ('d', 2570), ('r', 266), ('z', 1802),
           ('l', 3850), ('l', 5), ('u', 2058), ('k', 3594), ('o', 14), ('a', 3338))
+
+
+def plan_power(a, lib):
+    """As cut, but what the file layer held back in memory is lost, as at a power cut. No
+    comparison with the original: its files have no such memory. The state must still be the one
+    before or after, also with synchronous=OFF, because the layer keeps the order of writes."""
+    points, start = [], dict(SCENARIOS)
+    for sc, (setup, txn, conn, tables) in start.items():
+        if sc == 'two-files':               # SQLite writes no super-journal then: each file has
+            continue                        # its own commit
+        SCENARIOS[sc + ' off'] = (setup, 'PRAGMA synchronous=off; ' + txn, conn, tables)
+    for sc in SCENARIOS:
+        lines = before(sc) + [E(SCENARIOS[sc][1])]
+        n = remaining(a, lib, lines, lambda o: setattr(o, 'left', 10 ** 9),
+                      lambda o: 10 ** 9 - o.left)
+        picked = spread(n, 6 if a.quick else 200)
+        print('%-22s %4d changes to the disk, power cut at %d' % (sc, n, len(picked)))
+        for k in picked:
+            for torn in (0, 1):
+                points.append((sc, 'power cut at change %d%s' % (k, ' torn' if torn else ''),
+                               'K %d %d 1' % (k, torn), []))
+    print('%d power cuts' % len(points))
+    out = batches_of(points, 150, 'power')
+    for b in out:
+        b.own = True
+        b.scenarios = dict(SCENARIOS)
+    return out
 
 
 def plan_io(a, lib):
@@ -511,7 +540,7 @@ def plan_files(a, lib):
     return out
 
 
-PLANS = {'cut': plan_cut, 'io': plan_io, 'oom': plan_oom, 'files': plan_files}
+PLANS = {'cut': plan_cut, 'power': plan_power, 'io': plan_io, 'oom': plan_oom, 'files': plan_files}
 
 
 # ---------------------------------------------------------------- one batch, one VM
@@ -522,6 +551,8 @@ def run_batch(a, b):
     run = first.Run(ns)
     result = {'name': b.name, 'commands': len(b.lines), 'fail': run.fail, 'compared': 0, 'writes': 0,
               'broken': [], 'differ': []}
+    SCENARIOS.update(getattr(b, 'scenarios', {}))
+    own = getattr(b, 'own', False)          # states are CalicOS's own, nothing is compared
     if getattr(b, 'alone', False):
         got = run.guest(b.lines, b.initial, [])
         if got is not None:
@@ -531,8 +562,11 @@ def run_batch(a, b):
                                 % (said, len(b.lines), [x for x in got if x.startswith('THROW')][:2]))
             result['compared'] = len(got)
     else:
-        files = run.compare(b.lines, b.initial)
-        want = open(os.path.join(run.here, 'Want.TXT')).read().split('\n')[:-1]
+        if own:
+            files, want = {}, run.guest(b.lines, b.initial, []) or []
+        else:
+            files = run.compare(b.lines, b.initial)
+            want = open(os.path.join(run.here, 'Want.TXT')).read().split('\n')[:-1]
         blocks = take_tests.blocks(want)
         got_path = os.path.join(run.here, 'Test.TXT')
         got = take_tests.blocks([x for x in open(got_path, 'rb').read().decode('latin-1').split('\n')

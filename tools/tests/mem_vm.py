@@ -156,13 +156,22 @@ U0 TestMem(I64)
   for (i=wins-1;i>=0;i--) Mem64DevFree(w[i],1);
   I64 split=0,types=TestTypes(&split),noroom=0;
   //Above 2 GB: nearly all of it, in pieces of 32 MB, each word its own address; then again from the start
-  I64 hn=0,hbad=0,hlow=0,hmb=0,hc=0,*q,*h[600];
+  I64 hn=0,hbad=0,hlow=0,hmb=0,hc=0,gap=0,*q,*h[600];
+  CMemBlk *m;
   if (sys_high_bp) {
     hmb=sys_high_bp->alloced_u8s>>20;
     hc=blkdev.cache_base(I64)>>20;
     while (hn<600 && sys_high_bp->alloced_u8s-sys_high_bp->used_u8s>80<<20) {
-      q=h[hn++]=MAllocHigh(0x2000000);
-      if (q(I64)<0x80000000) hlow++;
+      q=MAllocHigh(0x2000000);
+      if (q(I64)<0x80000000) {//No gap is large enough: then it takes memory below. Right, if no gap is
+	Free(q);
+	for (m=sys_high_bp->mem_free_lst;m;m=m->next) gap=MaxI64(gap,m->pags>>11);
+	for (i=0;i<64-MEM_PAG_BITS;i++)
+	  for (m=sys_high_bp->free_pag_hash2[i];m;m=m->next) gap=MaxI64(gap,m->pags>>11);
+	if (gap>=33) hlow++;	//32 MB and a little
+	break;
+      }
+      h[hn++]=q;
       for (i=0;i<0x400000;i+=64) q[i]=&q[i];
     }
     for (j=0;j<hn;j++) {

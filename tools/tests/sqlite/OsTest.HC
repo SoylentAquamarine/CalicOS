@@ -138,6 +138,16 @@ Bool OtFault(U8 *cmd)
       ot_junk[i]=MAlloc(j);
       MemSet(ot_junk[i],0xA5,j);
     }
+  } else if (!StrCmp(cmd,"WA")) {	//WA handle pos len seed: write what RC looks for
+    h=TNum;
+    pos=TNum;
+    len=TNum;
+    seed=TNum;
+    f=ot_f[h];
+    buf=CAlloc(pos+len);
+    TPattern(buf,pos+len,seed);
+    TOut("%d\n",f->pMethods->xWrite(f,buf+pos,len,pos));
+    Free(buf);
   } else if (!StrCmp(cmd,"RC")) {	//RC handle pos len seed: are these the bytes of the pattern?
     h=TNum;
     pos=TNum;
@@ -167,7 +177,7 @@ U0 OtLine(U8 *cmd)
   I64 size;
   I32 out,res;
   Csqlite3_file *f;
-  if (StrLen(cmd)==1 && StrOcc("RWTSYLUK",*cmd)) {
+  if (!StrCmp(cmd,"WA") || !StrCmp(cmd,"RC") || StrLen(cmd)==1 && StrOcc("RWTSYLUK",*cmd)) {
     pos=0;
     while (t_in[pos]==' ')
       pos++;
@@ -264,6 +274,15 @@ U0 OtLine(U8 *cmd)
     *full=0;
     rc=sq_os_vfs.xFullPathname(&sq_os_vfs,name,512,full);
     TOut("%d %s\n",rc,full);
+  } else if (!StrCmp(cmd,"DS")) {	//DS path: the size the disk has, without what is held back
+    CDirEntry de;
+    TWord(name);
+    size=-1;
+    if (FileFind(name,&de,FUF_JUST_FILES)) {
+      size=de.size;
+      Free(de.full_name);
+    }
+    TOut("%d\n",size);
   } else if (!StrCmp(cmd,"N")) {	//open files
     TOut("%d\n",OtNodes);
   } else if (!StrCmp(cmd,"DRIVE")) {	//what the job sees of a drive
