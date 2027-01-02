@@ -768,7 +768,9 @@ class Service:
         src = work / "src"
         if not good and (src / "build").is_dir():          # what failed tests left stays with the job
             with contextlib.suppress(OSError):
-                shutil.move(str(src / "build"), str(d / "results"))
+                # on the same disk: a move to another one copied 12 GB, and the queue stood still for 4 minutes
+                (src / "build").rename(work / "results")
+                (d / "results").symlink_to(work / "results")
         if image.is_file():                                # the worktree gets its build, as after any build
             with contextlib.suppress(OSError):
                 out = Path(job["worktree"]) / "build" / image.name
