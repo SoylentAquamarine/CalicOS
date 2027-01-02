@@ -1292,7 +1292,7 @@ U0 Window(I64)
 }
 I64 Holds(U8 *)
 {//Without this lock the filter can't leave its window: it waits there
-  while (!g_a) PAUSE
+  while (!g_a) PAUSE;	//Without the ; the next two lines are part of the loop
   PUSHFD
   CLI
   while (LBts(g_links,0)) PAUSE
@@ -1330,23 +1330,27 @@ U0 Main()
 }
 ''')
 PARTS["newfilter"] = (60, r'''
-I64 g_a=0,g_flag=-1,g_end=0;
+I64 g_a=0,g_flag=-1,g_end=0,g_held=0;
 CTask *g_win,*g_old;
 U0 Window(I64)
 {
   while (TRUE) Sleep(1000);
 }
 U0 Second(I64)
-{//On the other processor: the old filter is held in TaskEnd until the new one is at work
+{//On the other processor: the old filter is held in TaskEnd until the new one is at work. The first processor
+//stands still meanwhile, and with it the clock that Sleep needs
   CTask *f;
+  I64 t;
   while (g_win->next_input_filter_task==g_win) PAUSE
   g_old=f=g_win->next_input_filter_task;
-  while (LBts(&f->task_flags,TASKf_TASK_LOCK)) PAUSE
   g_a=1;
   while (g_win->next_input_filter_task!=g_win) PAUSE
+  while (LBts(&f->task_flags,TASKf_TASK_LOCK)) PAUSE
   Busy(1000);
+  g_held=TaskValidate(f);
   TaskText(g_win,NULL,"Sleep(1500);",0);
-  Sleep(300);
+  t=GetTSC+cnts.time_stamp_freq/20;
+  while (GetTSC<t) Yield;
   LBtr(&f->task_flags,TASKf_TASK_LOCK);
   while (TaskValidate(f)) PAUSE
   Sleep(100);
@@ -1362,7 +1366,7 @@ U0 Main()
   Sleep(100);
   TaskText(g_win,NULL,st,0);
   Sleep(1000);
-  Check(g_end,"the old filter ended after the new one began");
+  Check(g_end && g_held,"the old filter ended after the new one began");
   Check(g_win->next_input_filter_task!=g_win,"the new one is there");
   Check(g_flag==1,"and the window's keys go to it");
   Sleep(2500);
