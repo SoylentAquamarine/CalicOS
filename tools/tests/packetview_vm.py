@@ -4,6 +4,7 @@
 Files and filters as test_packetview.py expects them, in ring 3. The question before a capture: No is ready, a
 yes ends with the window. Frames are listed, and are gone from the system's memory afterwards. Programs that may
 not see frames get none. About 5 minutes. Pictures in build/packetview: look at them too.
+--mouse: only the clicks, the wheel and the scroll bars.
 --src: the sources of the viewer and of the system's side from this checkout, not those of the image.
 """
 import re
@@ -48,6 +49,8 @@ PROGS = {
     "silent": ("System/Cap2.HC", TRY, False, NO),
     "network": ("System/Cap3.HC", NEEDS + '#needs network "to send"\n' + TRY + 'Say("net",NetAllowed);\n', False, {**NO, "net": 0}),
     "games": ("Games/Cap4.HC", NEEDS + TRY, False, NO),
+    # Its name is System-Cap6, but it isn't in C:/System
+    "alike": ("Programs/System/Cap6/Run.HC", NEEDS + TRY, False, NO),
     "yes": ("System/Cap5.HC", NEEDS + TRY + EDGE, True,
             {"last": -13, "read": -13, "start": 1, "some": 1, "good": 1, "rest": 0, "null": -14, "kernel": -14, "high": -14,
              "none": 0, "minus": 0, "later": 0, "what": -38}),
@@ -73,6 +76,7 @@ class Viewer(Guest):
                 Guest.put(self, f"{folder}/{n}", d)
                 Guest.put(self, "Home/" + n, d)
             Guest.put(self, "System/Network/PvTest.HC", tp.guest().encode("latin-1"))
+            sv.run("mmd", "-i", self.c, "::/Programs/System", "::/Programs/System/Cap6", ok=False)
             for where, source, _, _ in PROGS.values():
                 Guest.put(self, where, source.encode())
         Guest.put(self, name, data)
@@ -213,12 +217,88 @@ def opened(g):
         g.close()
 
 
+def point(g, x, y):
+    """The arrow to a place on the screen (640 * 480)"""
+    for _ in range(40):
+        mx, my = map(int, g.ask('rb=MStrPrint("%d %d",ms.pos.x,ms.pos.y);').split())
+        if abs(mx - x) < 3 and abs(my - y) < 3:
+            return True
+        g.monitor("mouse_move %d %d" % tuple(max(-30, min(30, d // 2 or (d > 0) - (d < 0))) for d in (x - mx, y - my)))
+        time.sleep(.15)
+    return False
+
+
+def press(g, x, y):
+    ok = point(g, x, y)
+    g.monitor("mouse_button 1")
+    time.sleep(.3)
+    g.monitor("mouse_button 0")
+    time.sleep(.7)
+    return ok
+
+
+def lines(g, name, top, bottom):
+    """A part of the window as a picture, without the arrow's column"""
+    g.shot(name)
+    data = (OUT / f"{name}.ppm").read_bytes()
+    w, h = map(int, data.split(None, 4)[1:3])
+    pixels = data[-3 * w * h:]
+    return b"".join(pixels[3 * w * y:3 * (w * y + 250)] for y in range(top, bottom))
+
+
+def mouse(g):
+    """Clicks, the wheel and the scroll bars, with the 13 frames of sample.pcap"""
+    LIST, DETAIL = (105, 205), (222, 304)
+    g.run('PacketView("C:/Home/sample.pcap");')
+    g.until("pt->r3_proc!=NULL && pt->cur_menu!=NULL")
+    time.sleep(2)
+    g.key("home", pause=.5)
+    top, first = lines(g, "mouse0", *LIST), lines(g, "mouse0", *DETAIL)
+    say(press(g, 300, 149), "the arrow gets to the third line")
+    say(lines(g, "mouse1", *DETAIL) != first, "a click chooses a frame")
+    g.key("home", pause=.5)
+    say(lines(g, "mouse2", *LIST) == top, "Home: as at the start")
+    point(g, 300, 149)
+    for _ in range(2):
+        g.monitor("mouse_move 0 0 -1")
+        time.sleep(.3)
+    wheel = lines(g, "mouse3", *LIST)
+    g.monitor("mouse_move 0 0 1")
+    time.sleep(.3)
+    g.monitor("mouse_move 0 0 1")
+    time.sleep(.7)
+    say(wheel != top or lines(g, "mouse4", *LIST) != top, "the wheel moves the list")
+    g.key("home", pause=.5)
+    press(g, 616, 214)
+    say(lines(g, "mouse5", *LIST) != top, "the arrow of the scroll bar")
+    g.key("home", pause=.5)
+    point(g, 616, 120)
+    g.monitor("mouse_button 1")
+    time.sleep(.3)
+    for _ in range(12):
+        g.monitor("mouse_move 0 6")
+        time.sleep(.1)
+    g.monitor("mouse_button 0")
+    time.sleep(.7)
+    dragged = lines(g, "mouse6", *LIST)
+    say(dragged != top, "the scroll bar follows the arrow")
+    press(g, 157, 58)
+    say(lines(g, "mouse7", *LIST) != dragged, "a click on Clear")
+    press(g, 37, 58)
+    say(g.until("TaskValidate(pt->popup_task)"), "a click on Start asks")
+    g.key("ret")
+    g.close()
+
+
+
 def main():
     image = Path(sys.argv[1]).resolve()
     OUT.mkdir(parents=True, exist_ok=True)
     g = Viewer(image, OUT)
     try:
         g.ask('Adam("CTask *pt=NULL;");rb=StrNew("ok");')
+        if "--mouse" in sys.argv:
+            return mouse(g)
         g.run('R3App("C:/System/Network/PvTest.HC");')
         end = time.time() + 30
         while time.time() < end and "DONE" not in g.text():
@@ -229,6 +309,7 @@ def main():
         g.close()
         programs(g)
         opened(g)
+        mouse(g)
         viewer(g)
         say(g.num("1+1") == 2, "the system goes on")
     except (TimeoutError, RuntimeError, OSError, ValueError) as e:
@@ -237,9 +318,10 @@ def main():
     finally:
         g.stop()
         (OUT / "disk.raw").unlink(missing_ok=True)
-    print(f"{len(fails)} failures - pictures in {OUT}")
+        print(f"{len(fails)} failures - pictures in {OUT}", flush=True)
     sys.exit(bool(fails))
 
 
 if __name__ == "__main__":
     main()
+    sys.exit(bool(fails))
