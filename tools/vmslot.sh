@@ -10,6 +10,7 @@
 # also when it is ended by its time limit or when this tool gets TERM (it ends the command first).
 # VM_WHO=name says who signs up (default: the name of the folder you are in).
 # VM_PRIO=side (side projects): "run" and "build" start only when no other (core) one waits. Default: core.
+# VM_PLACES=2: "run" takes two places at once, for a machine with four processors (one, if there is only one).
 # VM_SHOW=text is listed instead of the command (fleet.py wraps its commands).
 # VM_LIMIT=seconds ends a command that takes longer (default 900; builds and "all" 1800). Waiting doesn't count.
 # Inside "all", run and build start at once. Inside "build", build starts at once.
@@ -53,7 +54,8 @@ list|places|run|build|all) ;;
 esac
 CMD=("$@")
 
-sign() { local c="${VM_SHOW:-${CMD[*]}}"; c=${c//$'\n'/ }; put "$D/sheet/$$" "$who|$1|$(date +%s)|$ME|$cmd${SIDE:+ side}: ${c//|/ }"; }
+WIDE=; [ "$cmd" = run ] && [ "$VM_PLACES" = 2 ] && WIDE=" x2"
+sign() { local c="${VM_SHOW:-${CMD[*]}}"; c=${c//$'\n'/ }; put "$D/sheet/$$" "$who|$1|$(date +%s)|$ME|$cmd${SIDE:+ side}$WIDE: ${c//|/ }"; }
 trap 'rm -f "$D/sheet/$$" "$D/sheet/$$.tmp.$$" "$T"' EXIT
 trap 'if [ -n "$CH" ]; then kill -TERM "$CH" 2>/dev/null; wait "$CH" 2>/dev/null; fi; exit 143' TERM INT HUP
 
@@ -116,11 +118,19 @@ run)
   sign waiting; ticket run $SIDE
   while true; do
     if ! yields run; then
-      for n in $(seq 1 "$(places)"); do
-        exec 9>"$D/$n" || die "can't open $D/$n"
-        if flock -n 9; then served; go "place-$n" 900; fi
+      all=$(places); need=1; [ -n "$WIDE" ] && [ "$all" -gt 1 ] && need=2
+      got=
+      for n in $(seq 1 "$all"); do
+        if [ -z "$got" ]; then
+          exec 9>"$D/$n" || die "can't open $D/$n"
+          flock -n 9 && got=$n
+        else
+          exec 8>"$D/$n" || die "can't open $D/$n"
+          flock -n 8 && got="$got+$n"
+        fi
+        case $need:$got in 1:?*|2:*+*) served; go "place-$got" 900;; esac
       done
-      exec 9>&-
+      exec 9>&- 8>&-       # not enough: hold nothing while waiting
     fi
     sleep 1
   done;;

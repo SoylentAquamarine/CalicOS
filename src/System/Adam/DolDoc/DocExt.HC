@@ -1,4 +1,5 @@
 #help_index "DolDoc"
+extern Bool DocWalled(U8 *name);
 extern Bool DocEd(CDoc *doc,I64 dof_flags=0);
 extern I64 DocEntryRun(CDoc *doc,CDocEntry *doc_e,
 	Bool exited,I64 *_has_action=NULL);

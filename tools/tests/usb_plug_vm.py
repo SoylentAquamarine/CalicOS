@@ -65,6 +65,16 @@ GUEST = r'''//Made by tools/tests/usb_plug_vm.py
 I64 ut_lock=0,ut_moves=0,ut_x=0;
 Bool ut_write=FALSE,ut_eject=FALSE,ut_end=FALSE;
 
+U0 UtNoWatch()
+{//StartUp/DiskWatch.HC opens a window when a stick goes in the middle of a write. It takes the keys that these
+//tests count and command with. The window has tests of its own in disk_error_vm.py
+  CTask *t=adam_task->next_task,*t1;
+  while (t!=adam_task) {
+    t1=t->next_task;
+    if (!StrCmp(t->task_name,"DiskWatch")) Kill(t);
+    t=t1;
+  }
+}
 U0 UtSay(U8 *fmt,...)
 {//One whole line to COM1
   U8 *b=StrPrintJoin(NULL,fmt,argc,argv),*s=b;
@@ -180,6 +190,7 @@ U0 UtMain()
   I64 n=0,ch;
   Spawn(&UtWork,NULL,"UtWork");
   Spawn(&UtMouse,NULL,"UtMouse");
+  UtNoWatch;
   UtSay("\nUT|START\n");
   while (!ut_end) {
     ch=ScanChar;
@@ -414,9 +425,11 @@ class Test:
         if why:
             return self.say(False, why + ", no desktop")
         time.sleep(5)
-        for k in ("spc", "down", "up", "up", "ret"):  # Start > Terminal, as in smoke.py
-            vm.monitor("sendkey " + k)
-            time.sleep(0.3)
+        vm.monitor('sendkey ctrl-alt-shift-t')  # The terminal with full rights asks first, and No is in front
+        time.sleep(4)
+        for k in ('right', 'ret'):
+            vm.monitor('sendkey ' + k)
+            time.sleep(0.5)
         time.sleep(4)
         vm.type('#include "E:/S.HC"\n')
         end = time.monotonic() + 40

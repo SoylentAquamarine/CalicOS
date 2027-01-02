@@ -906,16 +906,24 @@ U8 *MStrPrint(U8 *fmt,...)
 U0 PrintErr(U8 *fmt,...)
 {//Print "Err:" and msg in blinking red.
   U8 *buf=StrPrintJoin(NULL,fmt,argc,argv);
+  Bool walled;
   if (!Bt(&Fs->display_flags,DISPLAYf_SILENT)) BootReveal;
   GetOutOfDollar;
+  walled=LBts(&Fs->display_flags,DISPLAYf_WALLED);	//A name in it may have a dollar sign: nothing may run
   "%,p %,p %,p %,p " ST_ERR_ST "%s",Caller,Caller(2),Caller(3),Caller(4),buf;
+  GetOutOfDollar;
+  LBEqu(&Fs->display_flags,DISPLAYf_WALLED,walled);
   Free(buf);
 }
 
 U0 PrintWarn(U8 *fmt,...)
 {//Print "Warn:" and msg in blinking red.
   U8 *buf=StrPrintJoin(NULL,fmt,argc,argv);
+  Bool walled;
   GetOutOfDollar;
+  walled=LBts(&Fs->display_flags,DISPLAYf_WALLED);	//A name in it may have a dollar sign: nothing may run
   "%,p %,p %,p %,p " ST_WARN_ST "%s",Caller,Caller(2),Caller(3),Caller(4),buf;
+  GetOutOfDollar;
+  LBEqu(&Fs->display_flags,DISPLAYf_WALLED,walled);
   Free(buf);
 }

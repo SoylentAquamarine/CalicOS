@@ -11,8 +11,10 @@ CLexFile *LexFilePush(CCmpCtrl *cc)
 
 CLexFile *LexFilePop(CCmpCtrl *cc)
 {//#include file pop.
-  CLexFile *tmpf;
+  CLexFile *tmpf,*tmpf1;
   if (tmpf=cc->lex_include_stk) {
+    for (tmpf1=cc->lex_prs_stk;tmpf1;tmpf1=tmpf1->next)
+      if (tmpf1->full_name==tmpf->full_name) tmpf1->full_name=NULL;	//No way back into it: see LexPopRestore
     if ((cc->lex_include_stk=tmpf->next) || !(cc->flags & CCF_DONT_FREE_BUF)) {
       if (tmpf->flags & LFSF_DOC) {
 	if (tmpf->doc)
@@ -234,6 +236,15 @@ lgc_start2:
 	  tmpf->cur_entry=doc->head.last; //When take next, will still be end.
 	}
 	tmpf=cc->lex_include_stk;
+	if (tmpf->next && tmpf->flags&LFSF_DOC && !(tmpf->flags&LFSF_ENDED)) {
+//A file ends as if there were an Enter behind its last line. Lex always reads one letter ahead: after a last ; that
+//must not be in the file above yet, LexPopRestore couldn't go back. Counted as a line, as a real one is
+	  tmpf->flags|=LFSF_ENDED;
+	  tmpf->line_num++;
+	  tmpf->buf_ptr=cc->cur_buf_ptr=&lex_zeros;
+	  cc->last_U16='\n';
+	  goto lgc_done;
+	}
 	if (tmpf->next) {
 	  tmpf=LexFilePop(cc);
 	  cc->cur_buf_ptr=tmpf->buf_ptr;
@@ -337,7 +348,7 @@ U0 LexNote(I64 type,U8 *name,U8 *text,I64 size)
   Fs->cmp_notes=n;
 }
 
-CDoc *LexDocRead(U8 *abs_filename,I64 flags)
+CDoc *LexDocRead(U8 *abs_filename,I64 flags,Bool note=FALSE)
 {
   CDoc *doc=DocNew(abs_filename);
   U8 *src;
@@ -349,7 +360,7 @@ CDoc *LexDocRead(U8 *abs_filename,I64 flags)
     src=CAlloc(1);
     size=0;
   }
-  if (flags&DOCF_WALLED) LexNote(0,abs_filename,src,size);
+  if (note) LexNote(0,abs_filename,src,size);
   DocLoad(doc,src,size);
   Free(src);
   return doc;
@@ -383,9 +394,13 @@ U0 LexAttachDoc(CCmpCtrl *cc,CLexFile *tmpf=NULL,
 	CDoc *doc=NULL,U8 *abs_filename=NULL,CDocEntry *doc_e=NULL,I64 col=0)
 {//Start lexing doc. Give either doc or abs_filename.
   CDocEntry *doc_e1;
+  Bool note;
   if (!doc) {
-    if (Bt(&cc->opts,OPTf_NO_EXE)) {
-      doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS|DOCF_WALLED);
+    note=Bt(&cc->opts,OPTf_NO_EXE);
+//The first file of a compile for ring 3 (R3Make, R3MakeLine) has the typed line or the program's settings in it,
+//and its document commands are read before its first line sets OPTf_NO_EXE
+    if (note || Fs->cmp_dir && cc->lex_include_stk->depth<0) {
+      doc=LexDocRead(abs_filename,DOCF_DBL_DOLLARS|DOCF_WALLED,note);
       for (doc_e1=doc->head.next;doc_e1!=doc;doc_e1=doc_e1->next)
 	if (doc_e1->type_u8==DOCT_ERROR || doc_e1->de_flags&DOCEF_BIN_PTR_LINK) {	//BP takes a picture from another file
 	  DocDel(doc);

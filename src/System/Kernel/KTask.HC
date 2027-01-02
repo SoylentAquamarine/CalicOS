@@ -407,6 +407,7 @@ U0 UserTaskCont()
       QueRem(cc);
       CmpCtrlDel(cc);
     } catch {
+      LBtr(&Fs->display_flags,DISPLAYf_WALLED);	//A warning that was cut off: the next line is trusted again
       if ((doc=Fs->put_doc) && doc->doc_signature==DOC_SIGNATURE_VAL)
 	DocUnlock(doc);
       PutExcept;
