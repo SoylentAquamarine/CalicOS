@@ -143,6 +143,11 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **20. At most four SATA disks and CD drives together.** Low.
 - Also: a disc image that can't be opened keeps its place in the list of 26 drives until the next start
 
+**119. A background task without a `try` that reads a damaged packed file stops the computer.** Medium, rare. Since build 12.
+- *Seen:* 1 January, with a task written for this test. Build 11 went on, but with only part of the text
+- *Cause:* reading a damaged packed file is an exception now. In a task that doesn't catch it, the debugger comes up
+- *In the system:* no task is known that reads a packed file without a `try`. Not every one was followed to its end
+
 **118. If `C:/StartOS.HC.Z` is damaged, neither of the two systems starts.** High, but rare. All builds.
 - *Seen:* 1 January, in QEMU, with the file damaged on purpose. The screen names it since build 12
 - *Cause:* both systems use the same file in the root of C. An update never changes it: the updater refuses such a version, so an update can't cause this
