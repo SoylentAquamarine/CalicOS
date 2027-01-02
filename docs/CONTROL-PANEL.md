@@ -79,7 +79,7 @@ A first version exists. To add: Programs and Games filled from their folders, Do
 |---|---|
 | Accessories | Terminal, Files, Time clock, Budget, Eyes |
 | Games, an entry of its own below Programs | Solitaire and Minesweeper, and every new game of ours |
-| Demos, an entry of its own below Games | All of Terry's games, by their proper names (Steve, 2 January 2027). In smaller groups if the list doesn't fit the screen |
+| Demos, an entry of its own below Games | Everything Terry made, by its proper name, in Games, Programs and Examples (Steve, 2 January 2027). In smaller groups if a list doesn't fit the screen |
 | Music | Music player, Calico Music |
 | Design | Logic designer, Bridge builder, Ship builder, 3D model maker |
 | Learning | Vocabulary quiz, Welcome guide |
