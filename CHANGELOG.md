@@ -26,6 +26,7 @@ Not a version yet. Our two computers run **build 12 of 0.1.4** since 2 January 2
 - CalicOS can start another system once, such as Linux on the same computer, and comes back at the next start. Installed beside Linux, it starts from the partition it came from, and no other one takes its place. In QEMU
 
 **Changed since 0.1.4**
+- 41 of the 152 examples run behind walls (ring 3) when they are started from Files or with F5. In QEMU
 - Calico Music deletes songs only in its own folder. Use Files for others
 - The slowest movement of mouse or finger is one pixel, however fast the pointer is set
 - No update server is built in. Its address is in `C:/etc/Update.TXT`
