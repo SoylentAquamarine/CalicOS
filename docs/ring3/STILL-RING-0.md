@@ -73,6 +73,14 @@ The Packet viewer, which reads packets of others, runs in ring 3 since 2 January
 Each needs a decision: a part of the system that stays, or a program that moves. A program that moves needs calls for what it shows
 (lists of tasks, settings), only to read, and only after a yes.
 
+The Task manager (`Ring3/TaskMgr.HC`) and the reports (`Settings/Reports.HC`) stay in ring 0, looked at on 2 January 2027:
+
+- They open no file and read nothing that comes from outside. What they show is the system's own lists, and a person can only choose a line
+- The Task manager can end any task. As a program it would need calls that list every task and end one. Then there would be a way from ring 3
+  to end other programs, which doesn't exist today, for a window with few lines of code
+- The reports are mostly `CPURep`, `DrvRep`, `MemRep` and `UsbRep`, which go through the system's memory, folded away under Details. A
+  program in ring 3 has no document of its own, so the folding would be lost
+
 SQLite (`Sql()`) is loaded into the system's own task, so it runs in ring 0 for everyone who uses it. It has to be loaded into each program
 instead, or answer requests from a task of its own.
 
