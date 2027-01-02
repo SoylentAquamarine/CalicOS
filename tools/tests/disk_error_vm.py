@@ -445,11 +445,14 @@ def tray(image, say):
              "-display", "none", "-monitor", "stdio", "-serial", f"file:{port}",
              "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd", "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd",
              "-drive", f"if=none,id=bad,format=raw,file={raw}", *DEVICE["ahci"],
-             "-blockdev", json.dumps(graph), "-device", "qemu-xhci", "-device", "usb-storage,drive=stick"],
+             "-blockdev", json.dumps(graph), "-device", "qemu-xhci", "-device", "usb-storage,drive=stick,share-rw=on"],
             stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
         # QEMU passes over a flush, and calls it good, while nothing was written. So write a block, behind the partition
         p.stdin.write('qemu-io stick "write 47M 512"\n')
         p.stdin.flush()
+        time.sleep(1)
+        if "wrote 512/512" not in (folder / "qemu.txt").read_text("latin-1"):
+            say(False, f"{case}: QEMU didn't write its block, so the stick confirms the first flush: see {folder}/qemu.txt")
         began, text, seen = time.time(), "", 0
         try:
             while time.time() < began + 100 and "DISK|END" not in text and p.poll() is None:
@@ -637,11 +640,14 @@ def pause(image, say):
              "-display", "none", "-monitor", "stdio", "-serial", f"file:{port}",
              "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd", "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd",
              "-drive", f"if=none,id=bad,format=raw,file={raw}", *DEVICE["ahci"],
-             "-blockdev", json.dumps(graph), "-device", "qemu-xhci", "-device", "usb-storage,drive=stick"],
+             "-blockdev", json.dumps(graph), "-device", "qemu-xhci", "-device", "usb-storage,drive=stick,share-rw=on"],
             stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
         # QEMU passes over a flush, and calls it good, while nothing was written. So write a block, behind the partition
         p.stdin.write('qemu-io stick "write 47M 512"\n')
         p.stdin.flush()
+        time.sleep(1)
+        if "wrote 512/512" not in (folder / "qemu.txt").read_text("latin-1"):
+            say(False, f"{case}: QEMU didn't write its block, so the stick confirms the first flush: see {folder}/qemu.txt")
 
         def run(until, seconds):
             """Ask QEMU often until UNTIL() or the end. True: it came"""
