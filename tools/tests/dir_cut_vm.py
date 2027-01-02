@@ -152,17 +152,22 @@ DcAll;
 # The same with the real causes: the disk is slow (ten writes a second), and the task that works on it is ended by Ctrl-Alt-X, by the
 # end of the program that started it, and by a shutdown that doesn't wait for it
 CAUSES = GUEST.rsplit("U0 DcAll()", 1)[0] + r'''
-U0 DcWork(I64)
-{//Makes folders, moves one of them and deletes them, again and again
+I64 dc_did=0;	//Operations that worked, in this round
+U0 DcWork()
+{//Makes folders, moves one of them and deletes them, again and again. RedSea moves nothing to another folder
   Silent;
   while (TRUE) {
-    DirMk(Dn("New"));
-    DirMk(Dn("New/Low"));
-    FileMove(Dn("New/Low"),Dn("Moved"));
-    FileMove(Dn("New"),Dn("Another name"));
-    Del(Dn("Moved"),TRUE,TRUE);
-    Del(Dn("Another name"),TRUE,TRUE);
+    if (DirMk(Dn("New"))) dc_did++;
+    if (DirMk(Dn("New/Low"))) dc_did++;
+    if (!@RED@ && FileMove(Dn("New/Low"),Dn("Moved"))) dc_did++;
+    if (FileMove(Dn("New"),Dn("Another name"))) dc_did++;
+    if (!@RED@ && DelTree(Dn("Moved"))) dc_did++;
+    if (DelTree(Dn("Another name"))) dc_did++;
   }
+}
+U0 DcChild(I64)
+{
+  DcWork;
 }
 U0 DcCauses()
 {
@@ -186,14 +191,15 @@ U0 DcCauses()
   for (i=0;i<13;i++) {
     StrPrint(dc_dir,"%C:/Round%02d",d,i);
     DirMk(dc_dir);
+    dc_did=0;
     if (i<6) {
-      t=User("DcWork(0);\n");
+      t=User("Call(0x%X);\n",&DcWork);
       Sleep(2000+i*130);
       DcOut("KEY\n");
     } else if (i<12)
-      t=User("Spawn(&DcWork,NULL,\"Child\",,Fs);Sleep(%d);Exit;\n",2000+i*130);
-    else {
-      t=User("DcWork(0);\n");
+      t=User("Spawn(0x%X,NULL,\"Child\",,Fs);Sleep(%d);Exit;\n",&DcChild,2000+i*130);
+    else {//The names here aren't known in a new terminal: addresses are
+      t=User("Call(0x%X);\n",&DcWork);
       User("Ed(\"C:/Home/Unsaved.TXT\");\n");
       Sleep(2000);
       DcOut("SHUT\n");
@@ -201,7 +207,7 @@ U0 DcCauses()
     while (TaskValidate(t)) Sleep(1);
     DcOut("GONE %d\n",i);
     DrvsFlushAll;
-    DcOut("SNAP %d 1 0\n",i);
+    DcOut("SNAP %d %d\n",i,dc_did);
     Sleep(3000);
   }
 }
@@ -370,8 +376,11 @@ def causes(image, kind, say):
 
     def mon(*lines):
         for line in lines:
-            p.stdin.write(line + "\n")
-            p.stdin.flush()
+            try:
+                p.stdin.write(line + "\n")
+                p.stdin.flush()
+            except BrokenPipeError:     # It has switched off
+                return
             time.sleep(.5 if line.startswith("sendkey") else .1)
 
     def look():
@@ -405,7 +414,8 @@ def causes(image, kind, say):
                     rounds += 1
                     time.sleep(.5)
                     what, lost = look()
-                    say(not what, f"{kind} {'Ctrl-Alt-X' if int(word[1]) < 6 else 'end of the program'}, round {word[1]}" + "".join("; " + x for x in what))
+                    did = int(word[2])
+                    say(did and not what, f"{kind} {'Ctrl-Alt-X' if int(word[1]) < 6 else 'end of the program'}, round {word[1]}: {did} operations before the end" + "".join("; " + x for x in what))
         off = p.poll() is not None
         if not rounds:
             return say(False, f"{kind} causes: nothing was tried")
