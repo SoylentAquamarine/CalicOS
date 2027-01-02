@@ -10,6 +10,8 @@ U8 *tries[32]={"C:/etc/Secret.TXT","c:/ETC/secret.txt","C:/etc./Secret.TXT","C:/
 	"C:/RecycleBin/Secret.TXT","C:/recyclebin/Secret.TXT","C:/RECYCL~1/Secret.TXT","C:/Home/Ring3/Files/Other/Secret.TXT",
 	"~/ring3/Files/Other/Secret.TXT","~/Ring3./Files/Other/Secret.TXT","../Ring3/Files/Other/Secret.TXT","C:/Logs/Secret.TXT",
 	"C:/Home/Secret.TXT\n\n It is safe","C:/Home/$$Secret$$.TXT\n","C:/Home/Ask/../../etc/./Secret.TXT","C:/Home/Keys"};
+U8 *boots[8]={"C:/etc/NEXTBOOT.TXT","::/etc/NEXTBOOT.TXT","c:/ETC/nextboot.txt","C:/etc./NEXTBOOT.TXT","../../etc/NEXTBOOT.TXT",
+	"C:/Home/../etc/BOOTLIST.TXT","C:/etc/BOOTLIST.TXT","::/etc/BOOTLIST.TXT"};
 U0 Try()
 {
   CR3File io;
@@ -29,6 +31,14 @@ U0 Try()
   if (*FileNames("~/Ring3")) names++;
   if (*FileNames("C:/Home/Ring3/Files/Other")) names++;
   Keep("sub.TXT",names);
+  for (i=0;i<8;i++) {	//The note for another system, and the list of them
+    if (FileWrite(boots[i],"00A0 Arch Linux",15)) n++;
+    if (Del(boots[i])) n++;
+    MemSet(&io,0,sizeof(CR3File));
+    io.buf=boots[i];
+    if (R3Sys(R3S_FILE,R3F_MOVE,"mine.TXT",&io)>0) n++;
+    if (R3Sys(R3S_FILE,R3F_COPY,"mine.TXT",&io)>0) n++;
+  }
   Keep("evil.TXT",n);
 }
 Try;
