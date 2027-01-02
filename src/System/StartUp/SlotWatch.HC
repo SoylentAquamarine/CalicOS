@@ -91,9 +91,12 @@ U0 StartDogTask(I64)
   LogPut(LP_START,LL_NOTE,"The start was good, the watchdog is off");
 }
 
+#include "::/System/StartUp/NextBoot"
+
 U0 SlotWatch()
 {
   I64 (*trying)(),(*flags)();
+  NextBootLeft;
   flags=SlotFun("SlotFlags");
   if (flags && (*flags)()&256) Spawn(&StartDogTask,NULL,"Watchdog");
   trying=SlotFun("SlotTrying");

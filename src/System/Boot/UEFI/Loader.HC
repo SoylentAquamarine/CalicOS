@@ -21,6 +21,7 @@
 #include "::/System/Boot/UEFI/LdrSplash.HC"
 #include "::/System/Boot/UEFI/LdrMenu.HC"
 #include "::/System/Boot/UEFI/LdrVars.HC"
+#include "::/System/Boot/UEFI/LdrNext.HC"
 #include "::/System/Boot/UEFI/LdrKernel.HC"
 #include "::/System/Boot/UEFI/LdrMap.HC"
 #include "::/System/Boot/UEFI/LdrExit.HC"
@@ -53,6 +54,7 @@ EFI_STATUS efiapi efi_main(EFI_HANDLE image,CEfiSystem *st)
   LdrPartNote;
   LdrAppleClear;
   LdrBootList;
+  LdrNextBoot; //Another system, once? Then it restarts here
   mode=LdrMenu;
   if (mode>=4) { //640x480 drawing, whatever \VIDEO.TXT says
     l->want_scaled=1;
