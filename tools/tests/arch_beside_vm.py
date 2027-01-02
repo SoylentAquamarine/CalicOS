@@ -223,8 +223,8 @@ def main():
     with Vm("installed") as vm:
         if say(vm.linux("arch", 240), "Arch starts from the disk"):
             for what, command, want in (
-                    ("virtual machines, and what the tests need", "test -c /dev/kvm && which qemu-system-x86_64 rsync zstd mcopy xorriso mkfs.exfat >/dev/null && python3 -c 'import PIL,numpy,cryptography' && echo good", "good"),
-                    ("C, D and EFI are read-only, and not mounted", "blockdev --getro /dev/nvme0n1p1 /dev/nvme0n1p2 /dev/nvme0n1p3 | tr -d '\\n'; findmnt -rno SOURCE | grep -cE 'p[123]$'", "1110"),
+                    ("virtual machines, and what the tests need", "test -c /dev/kvm && type qemu-system-x86_64 rsync zstd mcopy xorriso mkfs.exfat >/dev/null && python3 -c 'import PIL,numpy,cryptography' && echo good", "good"),
+                    ("C, D and EFI are read-only, and not mounted", "blockdev --getro /dev/nvme0n1p1 /dev/nvme0n1p2 /dev/nvme0n1p3 | tr -d '\\n'; findmnt -rno SOURCE | grep -cE '^/dev/nvme0n1p[123]$'", "1110"),
                     ("its watchdog runs", "wdctl -o TIMEOUT -nr 2>/dev/null; journalctl -b | grep -ci 'hardware watchdog'", None),
                     ("no sleep, no desktop", "systemctl is-enabled suspend.target; systemctl get-default", "masked\nmulti-user.target"),
                     ("nothing failed", "systemctl --failed --no-legend | wc -l", "0")):
