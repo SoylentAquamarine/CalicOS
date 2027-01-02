@@ -217,6 +217,28 @@ class Made(unittest.TestCase):
         r, out, err = self.end(a)
         self.assertEqual((r, "passed on here" in out), (0, True), err)
 
+    def test_switched_on_while_queued(self):
+        on = [sys.executable, str(TOOLS / "fleet.py")]
+        subprocess.run([*on, "off", "box"], env=self.env, check=True)
+        self.occupy(30)
+        a = self.start()
+        self.wait_for(lambda: any(e["state"] == "waiting" for e in fleet.sheet_entries(self.t / "sheet")))
+        subprocess.run([*on, "on", "box"], env=self.env, check=True)
+        r, out, err = self.end(a)
+        self.assertEqual((r, "passed on box" in out), (0, True), err)
+
+    def test_memory_limit_of_a_computer(self):
+        hosts = json.loads((self.t / "hosts.json").read_text())
+        hosts[1]["cap"] = 321
+        (self.t / "hosts.json").write_text(json.dumps(hosts))
+        (self.t / "bin").mkdir(exist_ok=True)
+        fake = self.t / "bin/systemd-run"                                 # says its limits, then runs the command
+        fake.write_text('#!/bin/bash\necho "limits $*" >&2\nwhile [ "$1" != nice ] && [ "$1" != bash ]; do shift; done\nexec "$@"\n')
+        fake.chmod(0o755)
+        self.occupy(6)
+        r, out, err = self.run_(PATH=f"{self.t / 'bin'}:{os.environ['PATH']}")
+        self.assertEqual((r, "passed on box" in out, "MemoryMax=321M" in err), (0, True, True), err)
+
     def occupy_waiting(self):
         p = subprocess.Popen(["bash", str(TOOLS / "vmslot.sh"), "run", "true"], env=self.env)
         self.started.append(p)

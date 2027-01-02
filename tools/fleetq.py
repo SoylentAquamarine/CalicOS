@@ -557,6 +557,22 @@ class Service:
                 news(f"computer {h.name} is " + ("back" if up else "gone"))
             self.mem["hosts"][h.name] = up
 
+    def idle(self):
+        """Tests wait while a computer does nothing: switched off in fleet, or not connected. Said after FLEET_IDLE
+        seconds, and again every hour as long as it is so."""
+        waiting = sum(c.get("state") in ("queued", "choosing") for c in fleet.claims())
+        since = self.mem.setdefault("idle", {})
+        for h in fleet.hosts():
+            why = "switched off (fleet on)" if fleet.is_off(h) else "not connected" if h.name not in self.states else None
+            if not why or not waiting:
+                since.pop(h.name, None)
+                continue
+            x = since.setdefault(h.name, {"at": time.time(), "said": 0})
+            if time.time() - x["at"] >= env_num("FLEET_IDLE", 600) and time.time() - x["said"] >= 3600:
+                x["said"] = time.time()
+                news(f"IDLE computer {h.name} does nothing while {waiting} tests wait: {why}, for "
+                     f"{(time.time() - x['at']) / 60:.0f} minutes")
+
     def boxes(self):
         """The HP and the MacBook: a connection to port 22 and nothing more, rarely, and not while onbox has them."""
         c = config()
@@ -935,6 +951,7 @@ class Service:
         self.standing(all_jobs)
         if time.time() - self.last["alive"] >= env_num("FLEET_ALIVE", 60):
             self.last["alive"] = time.time()
+            self.idle()
             self.boxes()
             self.units()
             self.worker()

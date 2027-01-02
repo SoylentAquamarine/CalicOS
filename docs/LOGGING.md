@@ -208,6 +208,8 @@ LogReport;                      puts together what someone needs to help
 - It reads files and memory together, sorts by start and line number, and shows no line twice
 - `LogReport` makes one text: version, computer, the last crash, errors and warnings of the last three starts, and the devices. **It shows the text first and sends nothing.** Network addresses and names of drives are replaced by `address 1`, `drive 1`
 
+**Searching with SQLite** (Steve, 2 January 2027): a copy of the lines in a database, made in the background. The text files stay the real logs. See [SEARCH-INDEX.md](SEARCH-INDEX.md).
+
 **For a window later** there is one function, `LogRead`: "give me the lines after number N that fit this filter". Today's Messages window can use it at once and gets its name, Console. It then starts with the first start-up line, with no gap and nothing twice. If lines were replaced in memory before it asked, it says how many. The better window and the slider come with the GUI.
 
 ## What must never be in a log
