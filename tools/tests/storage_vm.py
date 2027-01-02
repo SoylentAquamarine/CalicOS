@@ -408,7 +408,7 @@ def vm(folder, drives, seconds, answer, machine="q35"):
          "-m", "2048", "-nic", "none", "-display", "none", "-monitor", "stdio",
          "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd",
          "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd", *drives],
-        stdin=subprocess.PIPE, stdout=log, stderr=log)
+        stdin=subprocess.PIPE, stdout=log, stderr=log, cwd=folder)
 
     def say(t):
         p.stdin.write(t.encode() + b"\n")
@@ -1135,14 +1135,13 @@ def flush(image, folder, say, kinds=[k for k in FLUSH_ANSWERS if k not in SECOND
                     [sys.executable, "-B", Path(__file__).with_name("usb_fault_stick.py"), sock.name, extra.name,
                      "--flush", kind, "--log", log.name, "--dump", after.name], cwd=folder, stderr=subprocess.DEVNULL))
             return sv.run("mtype", "-i", c, "::/Home/StOut.TXT", ok=False).decode("latin-1")
-        cwd = os.getcwd()
-        os.chdir(folder)  # A socket's name may have 107 letters at most
+        # A socket's name may have 107 letters at most, so QEMU gets a short one, in its own folder. Not by os.chdir:
+        # flush and flush2 run side by side, and that is for both
         began = time.time()
         try:
             text, _ = vm(folder, sata(raw) + ["-device", "qemu-xhci,id=u", "-chardev", f"socket,id=r,path={sock.name},server=on,wait=off",
                                               "-device", "usb-redir,chardev=r,bus=u.0"], 120, answer)
         finally:
-            os.chdir(cwd)
             for p in stick:
                 p.terminate()
                 p.wait(20)
