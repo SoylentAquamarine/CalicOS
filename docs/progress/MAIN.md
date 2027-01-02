@@ -1,15 +1,15 @@
 # Progress: main roadmap work
 
-## Now (2 Jan 2027, 04:18)
+## Now (2 Jan 2027, 04:27)
 
-**In short.** Build 14 of 0.1.4 is in main and on the HP and the MacBook. Both passed all automatic hardware tests. Open: one random clock test in QEMU, where the start never reached the desktop.
+**In short.** Build 14 of 0.1.4 is in main and on the HP and the MacBook. Both passed all automatic hardware tests. The HP runs tests under Linux again.
 
 **Next**
-1. Find out why one start with a clock that jumps forward never reached the desktop (QEMU, once so far)
+1. The short wait `Busy()` must hold with a wrong clock reading: one that is too high makes it wait 43 s
 2. The HP: our own starter, once at first, then for good. It is to switch between CalicOS and Linux. The network card after an ordinary restart out of Linux
 3. Build 15: code in documents, files that an ended program leaves open
 4. Also build 15, as far as it is ready: the Command Prompt (roadmap 16f), **required for 0.1.5** (Steve, 2 January)
-5. 0.1.5 when all of that is clean and Steve has tried mouse, keyboard, sound and a game on the HP by hand
+5. 0.1.5 when all of that is clean. It waits for no check by hand (Steve, 2 January): what only a person can hear or feel is listed as not tested
 6. The first start of CalicOS on the HP 17 laptop, with Steve watching
 
 **No longer part of the core** (Steve, 1 January, 23:00): the live USB and the installer. They are used as tools for the rest
@@ -17,13 +17,18 @@
 **Jobs running:** the Command Prompt, steps 3 and 4, in their tests; code in documents (known problem 12); files that an ended program leaves open (known problem 123) and parts of the system that can still end; one table of all our computers' logs (docs/SEARCH-INDEX.md, step 1). Paused: RISC-V
 
 **Waiting for Steve, no hurry**
-- The HP by hand: mouse, keyboard, sound, a game, build 14 is on it and ready since 04:18. When nobody is there it runs tests
 - Which things in the root of C should be hidden?
 - The design for databases in programs behind walls (ring 3)
 - May a person's own programs ask to see the network's traffic, later? The design comes into docs/PROTECTION.md with a later build
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**2 Jan, 04:27. The HP no longer waits for anybody.**
+- *Steve:* only the ASUS and the Windows VM are theirs. All other computers work all the time, and nothing waits for a check by hand
+- *The failed clock test of 04:15:* twelve repeats passed, but five took about 43 s longer. Very likely `Busy()`: it works out an end time and waits for it, so one reading that is too high costs a full turn of the clock's lower half. The test gives such readings on purpose, and CalicOS reads the clock safely already. It is to be proven and repaired for build 15
+- *Logs of all computers in one table* (docs/SEARCH-INDEX.md, step 1): about 29,000 lines. All errors in it are explained: our own crash test on the HP, the empty DVD drive of the MacBook
+- *Begun:* the HP changes between CalicOS and Linux by itself, as the work needs it
 
 **2 Jan, 04:18. Build 14 passed on the HP and the MacBook.**
 - *Both:* all automatic hardware tests, three restarts each. What a person has to hear, see or touch is not tested
