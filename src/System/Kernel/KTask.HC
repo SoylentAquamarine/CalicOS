@@ -539,8 +539,7 @@ I64 TaskEnd()
   while (LBts(&task->srv_ctrl.flags,JOBCf_LOCKED))
     PAUSE
 
-  JobQueDel(&task->srv_ctrl.next_waiting);
-  JobQueDel(&task->srv_ctrl.next_done);
+  JobQueDel(&task->srv_ctrl.next_done);	//Those that wait: JobsCancel, below
 
   if (IsRaw)
     VGAFlush;
@@ -581,6 +580,7 @@ I64 TaskEnd()
 
   LBtr(&task->srv_ctrl.flags,JOBCf_LOCKED);
   LBtr(&task->task_flags,TASKf_TASK_LOCK);
+  JobsCancel(task);	//Without our lock: it takes the masters'. No job comes any more, the signature is gone
 
   task->wake_jiffy=cnts.jiffies+DYING_JIFFIES;
   while (LBts(&Gs->cpu_flags,CPUf_DYING_TASK_QUE))

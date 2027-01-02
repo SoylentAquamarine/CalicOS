@@ -272,11 +272,65 @@ U0 Msg(I64 msg_code,I64 arg1,I64 arg2,I64 flags=0)
 #define JOB_CONT	1
 #define JOB_EXIT	2
 
+Bool JobTell(CJob *tmpc,CTask *master,I64 flags)
+{//Called with irq's off, and no lock. Gives a job back to the task that waits for it. FALSE: that one doesn't
+//want it, or is gone, and the job is still ours.
+  Bool alive=FALSE;
+  //It may have been ended while the job ran. Its memory can be anybody's then: waiting for a lock in there
+  //never ended, with interrupts off.
+  if (TaskValidate(master) && master->task_num==tmpc->master_num) {
+    while (LBts(&master->srv_ctrl.flags,JOBCf_LOCKED))
+      PAUSE
+    if (TaskValidate(master)) {	//Another processor can have ended it while we waited
+      alive=TRUE;
+      if (!Bt(&flags,JOBf_FREE_ON_COMPLETE)) {
+	QueIns(tmpc,master->srv_ctrl.last_done);
+	LBts(&tmpc->flags,JOBf_DONE);
+      }
+    }
+    LBtr(&master->srv_ctrl.flags,JOBCf_LOCKED);
+  }
+  if (alive) {
+    if (Bt(&flags,JOBf_FOCUS_MASTER) &&
+	  !Bt(&master->win_inhibit,WIf_SELF_FOCUS))
+      sys_focus_task=master;
+    if (Bt(&flags,JOBf_WAKE_MASTER))
+      Suspend(master,FALSE);
+  }
+  return alive && !Bt(&flags,JOBf_FREE_ON_COMPLETE);
+}
+
+U0 JobsCancel(CTask *task)
+{//Called by TaskEnd with irq's off. The task won't do its jobs any more, also not the one it is in. Those who wait
+//for one (TaskExe) get it back with result 0, or they would wait for ever.
+  CJobCtrl *ctrl=&task->srv_ctrl;
+  CJob *tmpc;
+  do {
+    if (tmpc=task->run_job)
+      task->run_job=tmpc->run_next;
+    else {
+      while (LBts(&ctrl->flags,JOBCf_LOCKED))
+	PAUSE
+      tmpc=ctrl->next_waiting;
+      if (tmpc==&ctrl->next_waiting)
+	tmpc=NULL;
+      else
+	QueRem(tmpc);
+      LBtr(&ctrl->flags,JOBCf_LOCKED);
+    }
+    if (tmpc) {
+      tmpc->res=0;
+      //Only TaskExe notes the master's number. Messages and text have none to tell
+      if (tmpc->job_code!=JOBT_EXE_STR || !tmpc->master_task || !JobTell(tmpc,tmpc->master_task,tmpc->flags))
+	JobDel(tmpc);
+    }
+  } while (tmpc);
+}
+
 I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)
 {//Called with ctrl->flags,JOBCf_LOCKED.
   CJob *tmpc=ctrl->next_waiting;
   CTask   *master;
-  Bool alive=FALSE;
   I64 res,flags=tmpc->flags,old_flags=GetRFlags;
   if (Bt(&flags,JOBf_EXIT_ON_COMPLETE))
     res=JOB_EXIT;
@@ -315,6 +369,8 @@ I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)
     case JOBT_EXE_STR:
       QueRem(tmpc);
       LBts(&tmpc->flags,JOBf_DISPATCHED);
+      tmpc->run_next=Fs->run_job;	//If it ends in there, its master must know: JobsCancel
+      Fs->run_job=tmpc;
       LBtr(&ctrl->flags,JOBCf_LOCKED);
       SetRFlags(run_flags);
       LBtr(&Fs->task_flags,TASKf_IDLE);
@@ -323,34 +379,15 @@ I64 JobRunOne(I64 run_flags,CJobCtrl *ctrl)
       catch
 	Fs->catch_except=TRUE;
       SetRFlags(old_flags);
+      Fs->run_job=tmpc->run_next;
       break;
     default:
       res=JOB_DONE;
   }
   if (res) {
     if (master=tmpc->master_task) {
-      //It may have been ended while the job ran. Its memory can be anybody's then: waiting for a lock in there
-      //never ended, with interrupts off.
       CLI
-      if (TaskValidate(master) && master->task_num==tmpc->master_num) {
-	while (LBts(&master->srv_ctrl.flags,JOBCf_LOCKED))
-	  PAUSE
-	if (TaskValidate(master)) {	//Another processor can have ended it while we waited
-	  alive=TRUE;
-	  if (!Bt(&flags,JOBf_FREE_ON_COMPLETE)) {
-	    QueIns(tmpc,master->srv_ctrl.last_done);
-	    LBts(&tmpc->flags,JOBf_DONE);
-	  }
-	}
-	LBtr(&master->srv_ctrl.flags,JOBCf_LOCKED);
-      }
-      if (alive) {
-	if (Bt(&flags,JOBf_FOCUS_MASTER) &&
-	      !Bt(&master->win_inhibit,WIf_SELF_FOCUS))
-	  sys_focus_task=master;
-	if (Bt(&flags,JOBf_WAKE_MASTER))
-	  Suspend(master,FALSE);
-      } else
+      if (!JobTell(tmpc,master,flags))
 	flags|=1<<JOBf_FREE_ON_COMPLETE;	//Nobody waits for the result
       SetRFlags(old_flags);
     }
