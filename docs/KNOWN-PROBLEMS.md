@@ -212,6 +212,21 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **80. The start-up text says 0.1.0.** Low.
 - One line behind the start-up picture. Its file is shared by both systems of a computer, so an update can't change it yet
 
+**125. On some computers all memory above 4 GB stays unused.** High.
+- *Seen:* 2 January, HP 17 laptop, its first start: 1.7 of 7.6 GB in use. Its firmware describes the memory in 299 small pieces, and our loader had room for 256. The large piece came last
+- *Repaired on a branch* (claude/loader-map), for build 15: the pieces are joined while they are read. 135 loader tests passed. Not tried on the laptop yet
+
+**126. Beside Linux, one of the two systems starts with the wrong time.** Medium.
+- *Seen:* 2 January, HP 17 laptop. CalicOS keeps local time in the computer's clock, Linux keeps UTC. Each corrects itself from the network after its start
+- *Until repaired:* `timedatectl set-local-rtc 1` in the Linux. Being worked on: a setting in CalicOS
+
+**127. The file check names 82 problems on a partition that install_beside_linux.py made.** Low.
+- *Seen:* 2 January, HP 17 laptop. Each folder's entry for itself holds 0 instead of its place. mtools wrote it so. Files aren't affected
+- *Being worked on*
+
+**128. CalicOS shows only one of the HP 17 laptop's two disks.** Medium.
+- *Seen:* 2 January. Both hang on the same controller in RAID mode. The one with CalicOS is there, the small one with Linux isn't. Cause unknown, being worked on
+
 ### Seen once
 
 **26. Attack round 30 stopped answering.** 31 December, 15:01, in QEMU, on the build just before build 5 (8e05aad, read from the time of the file).

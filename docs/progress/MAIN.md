@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (2 Jan 2027, 04:27)
+## Now (2 Jan 2027, 04:44)
 
 **In short.** Build 14 of 0.1.4 is in main and on the HP and the MacBook. Both passed all automatic hardware tests. The HP runs tests under Linux again.
 
@@ -10,7 +10,7 @@
 3. Build 15: code in documents, files that an ended program leaves open
 4. Also build 15, as far as it is ready: the Command Prompt (roadmap 16f), **required for 0.1.5** (Steve, 2 January)
 5. 0.1.5 when all of that is clean. It waits for no check by hand (Steve, 2 January): what only a person can hear or feel is listed as not tested
-6. The first start of CalicOS on the HP 17 laptop, with Steve watching
+6. The HP 17 laptop again with build 15: all its memory, its second disk, the clock
 
 **No longer part of the core** (Steve, 1 January, 23:00): the live USB and the installer. They are used as tools for the rest
 
@@ -23,6 +23,12 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**2 Jan, 04:44. CalicOS runs on a third real computer, the HP 17 laptop.**
+- *First start:* 04:33, at the first try. Desktop after 10.7 s on build 14, 1600x900, 4 processors, network, sound, SQLite. 60 seconds of files and memory on all processors: nothing wrong. The restart afterwards went back to Linux
+- *Not tested there:* keyboard, touchpad, whether sound is heard, restarts into CalicOS in a row
+- *Found because it is a new computer:* most of its memory stayed unused (repaired on a branch, for build 15), the clock of Linux was wrong afterwards, 82 harmless faults in the partition that our tool had made, and its second disk isn't shown. Known problems 125 to 128
+- *The MacBook was idle about 90% of the time.* Steve saw it. Its jobs took a fraction of a second each, and I had only looked at whether they passed. It now gets a job of 100 seconds that uses both processors and the disk, and compares every result
 
 **2 Jan, 04:27. The HP no longer waits for anybody.**
 - *Steve:* only the ASUS and the Windows VM are theirs. All other computers work all the time, and nothing waits for a check by hand
