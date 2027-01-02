@@ -535,7 +535,12 @@ class Watchdog:
                           + ("" if stopped else " It couldn't be stopped either: if it runs, the machine restarts."))
         return self
 
-    def __exit__(self, kind, *_):
+    def __exit__(self, kind, error, _):
+        self.leave(kind)
+        if isinstance(error, Refused) and self.note:
+            error.args = (f"{error}\n{self.note}",)
+
+    def leave(self, kind):
         if not self.s.m.watchdog:
             return
         if self.keep or kind is Cancelled:

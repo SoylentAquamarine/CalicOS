@@ -210,6 +210,13 @@ class Rules(Pretend):
                 self.tool(name, machine="hp", **args)
         self.assertTrue(all("Wdt" in c for _, c, _ in self.sent()), self.sent())
 
+    def test_a_failed_helper_says_what_the_watchdog_does(self):
+        old = mcp.Q_SCREEN
+        self.addCleanup(setattr, mcp, "Q_SCREEN", old)
+        mcp.Q_SCREEN = "FAIL;"
+        with self.assertRaisesRegex(mcp.Refused, "(?s)helper failed.*stopped after"):
+            self.tool("screen", machine="hp")
+
     def test_watchdog_that_cannot_be_stopped_is_said(self):
         self.state(stuck=1)
         self.assertIn("WARNING", self.tool("run", machine="hp", code="1;"))
