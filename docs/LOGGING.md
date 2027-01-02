@@ -89,6 +89,8 @@ A part belongs to one file, in one table in the source. `ReadMe.TXT` beside them
 
 **What is worth a line:** something changed, something failed, or something was chosen that may be wrong. Not: "still working".
 
+**Jobs of the test worker.** What the compiler, a program or an exception of a job writes waits in memory (`fp_log_aside`) until the job has ended. Jobs that went well get one line together every ten minutes ("41 test jobs, all ok. The last one was 667"). Any other job gets all its lines, each with its own time. Lines of everybody else, and every error and crash, go into the log at once. A job that takes the computer down is named in `Updates.log` after the restart.
+
 **Two systems, A and B, one set of logs.** Each start begins with a `note`: start number, version, A or B, and how it was started. So the log of a failed update is still there when the old system comes back.
 
 **Two dangers with this folder, found in the source:**

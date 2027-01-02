@@ -225,10 +225,59 @@ I64 FAT32ChkDsk(U8 drv_let,Bool *_fix,Bool *_confirm)
   return errs;
 }
 
+public I64 DirUpFix(U8 drv_let=0,Bool fix=FALSE)
+{//Folders in the main folder of a FAT32 drive whose '..' names the main folder's
+//own cluster. The standard wants 0 there. Older versions wrote it wrong.
+//Returns how many are still wrong. Nothing else is changed, whatever else '..' says.
+  CDrv *dv=Let2Drv(drv_let);
+  CDirEntry *all,*de;
+  CFAT32DirEntry sector[FAT32_ENTRIES_PER_BLK];
+  I64 blk,c,errs=0;
+  Bool unlock=FALSE;
+  U8 *mask;
+  if (dv->fs_type!=FSt_FAT32 || dv->fat_bits!=32)
+    return 0;
+  mask=MStrPrint("%c:/*",Drv2Let(dv));
+  all=FilesFind(mask,FUF_JUST_DIRS);
+  Free(mask);
+  for (de=all;de;de=de->next)
+    if (de->name[0]!='.' && 2<=de->clus<dv->fat_limit) {
+      try {
+	unlock=DrvLock(dv);
+	blk=Clus2Blk(dv,de->clus);
+	BlkRead(dv,sector,blk,1);
+	c=sector[1].clus_lo|sector[1].clus_hi<<16;
+	if (!MemCmp(sector[1].name,"..         ",11) &&
+	      sector[1].attr&RS_ATTR_DIR && c==dv->root_clus) {
+	  if (fix) {
+	    sector[1].clus_lo=0;
+	    sector[1].clus_hi=0;
+	    BlkWrite(dv,sector,blk,1);
+	    "%Q: the entry for the folder above is repaired\n",de->full_name;
+	  } else {
+	    "%Q: the entry for the folder above should be 0\n",de->full_name;
+	    errs++;
+	  }
+	}
+	if (unlock) DrvUnlock(dv);
+      } catch {
+	if (unlock) DrvUnlock(dv);
+	if (Fs->except_ch=='NvIO' || Fs->except_ch=='BlkDev') {	//The other folders can still be looked at
+	  Fs->catch_except=TRUE;
+	  "%Q: can't be read or written\n",de->full_name;
+	  errs++;
+	}
+      }
+      unlock=FALSE;
+    }
+  DirTreeDel(all);
+  return errs;
+}
+
 public I64 DskChk(U8 drv_let=0,Bool fix=FALSE,Bool confirm=TRUE)
 {//Check disk for allocation errors and, optionally, fix.
 //You probably want to reformat and reinstall.
-  I64 errs=0;
+  I64 errs=0,n;
   CDrv *dv=Let2Drv(drv_let);
   switch (dv->fs_type) {
     case FSt_REDSEA:
@@ -247,7 +296,11 @@ public I64 DskChk(U8 drv_let=0,Bool fix=FALSE,Bool confirm=TRUE)
 	  "reformat, and copy back.  "
 	  "Or, copy from a back-up.\n";
   }
-  return errs;
+  if (n=DirUpFix(drv_let)) {
+    if (ChkDskConfirm(&fix,&confirm))
+      n=DirUpFix(drv_let,TRUE);
+  }
+  return errs+n;
 }
 
 U0 RedSeaDrvView(U8 drv_let=0)

@@ -717,22 +717,23 @@ I64 R3PickPut(CR3Proc *p,CR3Pick *k,CR3Picked *io,U8 *name)
       if (!R3There(path,TRUE))
 	if (k->files>=R3K_NEW_FILES) res=R3_ENOMEM;
 	else {
-	  k->files++;
 	  R3DirMk(path);
-	  if (!R3There(path,TRUE)) res=0;
+	  if (R3There(path,TRUE)) k->files++;	//Only what is there counts
+	  else res=0;
 	}
       *s='/';
     }
   if (res==1)
     if (k->files>=R3K_NEW_FILES || !dir && k->bytes+io->size>R3K_NEW_SIZE) res=R3_ENOMEM;
     else {
-      k->files++;
       if (dir) {
 	R3DirMk(path);
 	res=R3There(path,TRUE);
-      } else {
-	k->bytes+=io->size;
+      } else
 	res=FileWrite(path,buf,io->size)!=0;
+      if (res || !dir && R3There(path,FALSE)) {//Also one that is there only in part
+	k->files++;
+	if (!dir) k->bytes+=io->size;
       }
     }
   } catch
@@ -771,7 +772,8 @@ I64 R3Picked(CR3Proc *p,I64 what,I64 num,I64 user)
   U8 *name=NULL,*look;
   I64 res;
   if (w->shell || w->strange) return R3_EACCES;	//A source from elsewhere: see Parts.HC
-  R3KeptForget(w);
+  R3KeptForget(w);	//That may read the disk, and others run meanwhile
+  R3Arm(p);
   MemSet(&io,0,sizeof(CR3Picked));
   if (user) {
     if (!R3UserOk(p,user,sizeof(CR3Picked))) return R3_EFAULT;

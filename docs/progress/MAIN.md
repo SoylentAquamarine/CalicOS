@@ -1,18 +1,16 @@
 # Progress: main roadmap work
 
-## Now (1 Jan 2027, 16:13)
+## Now (1 Jan 2027, 19:11)
 
-**In short.** The core comes first. Both computers run build 9 of 0.1.4 since 1 January, 16:07. Build 10 is being finished and merged, one piece at a time.
+**In short.** The core comes first. Everything for build 10 is in main. Its full test series of 74 runs is done, the last USB tests are running. The HP and the MacBook still run build 9 of 0.1.4.
 
 **Next**
-1. Build 9: the disk error in VirtualBox (110), and the eleven old folder entries (90)
-2. Build 10: the test worker, the graceful shutdown's second round (108), the walled command line, faster drawing
+1. Build 10: a few USB tests, then VirtualBox many times (110), then the HP, then the MacBook
+2. On both: remove the eleven old folder entries (90), put the new loader on as a step of its own, switch the test worker on
 3. 0.1.5 when VirtualBox is clean, the hardware tests pass and Steve has tried mouse, keyboard, sound and trackpad by hand
-4. Then the rest of ring 3 and the root of C. Windows and everything else wait
+4. The first start of CalicOS on the HP 17 laptop. Its test with the x2APIC mode still fails
 
-**Jobs running:** the test worker (built into CalicOS: a computer fetches signed test jobs by itself), shutdown, terminal, video, and one queue for the tests of all our computers. Paused: SQLite, RISC-V, ring 3's next part
-
-**Ready in main for build 9:** the log's repairs, the compiler's (95, 96, 100), the kernel's (101), harmless names (102), safe mode (103), USB sticks (104), disk flushes (106), the network (107), FAT short names (97), the SSH client's, the last programs in ring 3, disk flushes (93), graceful shutdown
+**Jobs running:** disk waits and sticks that don't confirm (112), where a crash record survives a restart, kernel findings 9 to 11, the laptop, SQLite's long tests, and a scheduler for all tests and builds. Paused: RISC-V
 
 **The machines: both run 5cb868e (0.1.4, build 9).**
 - Updates: one command, `tools/push_update.py`. A version is kept only if desktop, disk and network work for two minutes, else the old one comes back. The MacBook has no watchdog: a complete hang needs its power button once
@@ -25,6 +23,52 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**1 Jan, 19:37. VirtualBox: all seven machines pass. The scheduler runs, and the HP helps with tests.**
+- *VirtualBox, the version for build 10:* seven of seven. The machine with the disk fault (110) is being repeated up to ten times, the first repeat passed
+- *USB:* all eleven cases of sticks put in and pulled out pass, and `usb_watch_vm inside` passed twice
+- *Test worker:* its test needs more than 15 minutes, which is why it stood as failed in the series of 74. In four parts everything passes, 104 checks
+- *A mistake in a test:* VirtualBox's test didn't make a file that the ring 3 test makes, so its first eleven runs ended at once
+- *Scheduler:* `fleet add`, `queue`, `status`, `news` and a service. It was read in full before it went live
+- *HP:* Steve put in a stick with Arch, and the HP reported in by itself. It runs tests from its memory now, the disk isn't touched. Arch gets E's place once that has worked in a virtual machine, CalicOS included. Then the stick comes out, and the ThinkStation chooses what starts. C, D and the loader are saved and compared
+
+**1 Jan, 19:11. Into main for build 10: the last repair of ring 3 (111). And the series of 74 runs.**
+- *The repair:* what the compiler says about a program is never a command. All seven tests passed on 4ae9b445, and the version before fails on exactly these file names
+- *The series on f9bae5f5:* 73 of 74 runs are done. 68 passed, 5 failed, and no fault of CalicOS was behind those five
+- *Three didn't know today's changes:* the walled terminal refuses a test program typed into it, an open brace goes on in the next line, and a program that didn't come with the system is asked about before it reads a folder
+- *One didn't know* the system's own note on faster drawing. *One measured its own clock:* the host let the second processor stand between two halves. Now the test counts that
+- *Still running:* USB sticks pulled out and put in (eleven cases), which weren't in the series, and `usb_watch_vm inside`. In that one the new window about a pulled-out stick took the test's keys
+
+**1 Jan, 19:09. Steve: Arch and CalicOS side by side on every test computer, where possible.** The scheduler then uses each for what is needed. The HP comes first, after build 10.
+
+**1 Jan, 18:48. Build 10's series so far: 39 of 74 runs passed, one failure, and that was the test's.**
+- *calls_fuzz_vm* found a file it didn't know, `etc/ScrnWc.TXT`. CalicOS writes it itself at the first start with the faster drawing. The test now accepts it only with exactly what the system writes, and passes
+- *Missing tools on the helpers:* no xorriso on the ASUS, no tmux on the laptop. Such a test is repeated on the ThinkStation by itself
+
+**1 Jan, 18:33. Into main for build 10: ring 3 (111). Build 10 is complete.**
+- *A line that stopped the system* no longer does, and a program's text is plain text everywhere in the compiler. Details are in 111
+- *Tests:* ring3_lines, ring3, term, ring3_core, pick and smoke (25 of 25), all on f9bae5f5. That version holds all of main, so the full series runs on its image
+- *Two of the failures before were the tests' own:* one looked for the words of another window, one counted on luck with the memory
+
+**1 Jan, 18:31. Builds on the Linux laptop too, and a scheduler.**
+- *Measured over two hours:* tests waited 501 minutes and ran 446, because every build stood in the ThinkStation's row while the laptop was nearly idle
+- *Now:* a build there takes 2 minutes. The ASUS runs two tests. A scheduler that plans tests and builds and watches the computers is being written (branch claude/sched)
+- *My mistake:* I took the MacBook for switched off, because it didn't answer a ping. CalicOS never answers one. It had been running all the time. Two connections after an hour of quiet did fail for some seconds; after four quiet minutes none did. Cause unknown
+
+**1 Jan, 18:03. Into main for build 10: the disk repair (110).**
+- *The wait for a disk* counts its own steps and the timer's ticks, not the clock. Right in all eight clock cases. Without an HPET, 400 of 400 files were saved, where build 9 stopped after 11
+- *A disk that really fails:* in QEMU, on SATA, NVMe, IDE and USB, the desktop comes, files can still be read, nothing unsaved is called saved, and a window says that the disk can't be written any more
+- *Not yet:* on the HP and the MacBook, and in VirtualBox, where it began. Both follow with build 10
+- *Next branch:* 112, and waits of IDE and USB that count the same way
+
+**1 Jan, 18:02. Into main for build 10: the repaired shutdown (108) and the test worker.**
+- *Shutdown:* a disk that a program had in use is no longer left out. What couldn't be finished is named, in up to three lines. A slow disk gets its 30 seconds before the power goes. All 39 parts of its test and the start-up test passed
+- *Test worker:* a computer fetches signed test programs from one other computer, runs them and sends back what came out. A crash is a result too, with the fault if its record survives the restart. Switch: Settings, Test Worker. In the image it is off, with no address and no key. All its tests passed on its own build
+- *HP:* there the record of a crash doesn't survive the restart yet. That follows on a branch of its own
+
+**1 Jan, 17:56. Into main for build 10: the repair of the eleven old folder entries (90).**
+- `DirUpFix` repairs only entries that name the main folder's own cluster, and leaves every other one alone. Its test passed in QEMU: dotdot_vm.py. It runs on the HP and the MacBook once build 10 is on them
+- *HP:* after a fault made on purpose, the new test worker restarted it, and it was back on the network after 30 s. The record of the crash didn't survive the restart there. Being looked into
 
 **1 Jan, 17:42. Into main for build 10: faster drawing, the screen's own size, and a clock that doesn't step back.**
 - *Drawing:* the whole picture in 4.3 ms instead of 124 on the HP, and in 1.0 ms with write combining. MacBook: 38.6, 20.2 and 6.9 ms. Measured there with test programs on the older system, not with this build yet

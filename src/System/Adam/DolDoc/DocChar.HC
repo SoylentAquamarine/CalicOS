@@ -441,8 +441,10 @@ U0 EdCharIns(I64 ch,I64 sc,CDoc *doc)
   U8 *st,*src,*dst;
   CDocEntry *doc_ce=doc->cur_entry,*doc_ne;
   I64 i,j,m,y=doc_ce->y;
+  Bool walled;
 
   if (doc->flags & DOCF_IN_DOLLAR) {
+    if (Bt(&Fs->display_flags,DISPLAYf_WALLED)) doc->flags|=DOCF_CMD_WALLED;
     if (!Bt(char_bmp_printable,ch))
       goto ic_done;
     ChkDollarBufSize(doc);
@@ -455,7 +457,13 @@ U0 EdCharIns(I64 ch,I64 sc,CDoc *doc)
       } else {
 	doc->dollar_buf[doc->dollar_buf_ptr]=0;
 	doc->flags&=~DOCF_IN_DOLLAR;
-	DocPrint(doc,"%s",doc->dollar_buf);
+	if (doc->flags&DOCF_CMD_WALLED) {//A part of it was printed walled: the rest may come from anyone
+	  doc->flags&=~DOCF_CMD_WALLED;
+	  walled=LBts(&Fs->display_flags,DISPLAYf_WALLED);
+	  DocPrint(doc,"%s",doc->dollar_buf);
+	  LBEqu(&Fs->display_flags,DISPLAYf_WALLED,walled);
+	} else
+	  DocPrint(doc,"%s",doc->dollar_buf);
 	doc->dollar_buf_ptr=0;
 	goto ic_done;
       }
@@ -464,6 +472,8 @@ U0 EdCharIns(I64 ch,I64 sc,CDoc *doc)
   }
   if (ch=='$$' && !(doc->flags & (DOCF_PLAIN_TEXT|DOCF_PLAIN_TEXT_TABS))) {
     doc->flags|=DOCF_IN_DOLLAR;
+    if (Bt(&Fs->display_flags,DISPLAYf_WALLED)) doc->flags|=DOCF_CMD_WALLED;
+    else doc->flags&=~DOCF_CMD_WALLED;
     doc->dollar_buf_ptr=0;
     doc->dollar_buf[doc->dollar_buf_ptr++]=ch;
     goto ic_done;

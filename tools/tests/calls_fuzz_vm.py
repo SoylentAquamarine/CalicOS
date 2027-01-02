@@ -161,6 +161,10 @@ def main():
     new = sorted(f for f in after if f not in before)
     gone = sorted(f for f in before if f not in after)
     changed = sorted(f for f in after if f in before and after[f] != before[f])
+    # The system's own note on faster drawing, from the first start with it (Adam/Gr/FbWc.HC). Only with what it writes
+    note = "etc/ScrnWc.TXT"
+    if note in new and re.fullmatch(r"(ok|try) [^\n]+\n", get("::/" + note)):
+        new.remove(note)
     check(not new and not gone and not changed, f"files outside the program's folder: new {new[:8]}, gone {gone[:8]}, changed {changed[:8]}")
     print(f"{failed} failed" if failed else "all passed", f"in {time.time()-began:.0f} s - pictures in", folder)
     if not failed:

@@ -39,7 +39,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *Seen:* 1 January, tests of build 9: `held` in `shutdown_vm.py` failed once in four runs with "disks written out: none"
 - *Cause:* ending the program that holds a disk also marks the disk as not ready, until its next read or write. The shutdown passes over a disk with that mark, and doesn't say so
 - *What it can cost:* nothing on the start-up disk: saving flushes, and the log flushes it once more at the end. On a second disk nothing comes afterwards, so its last writes may still be in the disk's own memory when the power goes
-- *Repair:* on the branch claude/shutdown2, being tested, not in build 9
+- *Repaired for build 10,* shown in QEMU. Not in build 9
 
 **109. Disks aren't found when an Intel computer runs its disk controller in RAID mode.** High: CalicOS can't be installed there.
 - *Seen:* 1 January, reading, before putting CalicOS on an HP 17-by3xxx laptop. Many laptops with Intel processors are delivered that way, often without a choice in the BIOS
@@ -99,12 +99,16 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 - *On the MacBook too:* since 16:37 on 1 January, half an hour after its update, every read of C: failed there. Its memory shows the same chain, and a disk without any error
 - *Cause:* when a disk can't confirm that data is really saved, build 9 writes nothing more to it, on purpose. But reading first wants to write out a changed block of the file table, so it fails too. And the start saves its settings without a safety net
 - *Why a good disk "failed", very likely:* the lower half of the MacBook's clock counter (HPET) overflows every 171.799 seconds. The error came at the tenth time, to the millisecond. If the clock is read at just that moment, it can be wrong by 171.8 seconds, and our wait for the disk took one wrong value for the end of its 30 seconds. A wrong value hasn't been caught yet. VirtualBox's error, 12 seconds after the start, doesn't fit this and is still open
-- *Until it is repaired:* a restart makes the disk usable again. What was being written at that moment may be missing. The repair is being built (branch claude/ahci-recover)
+- *On build 9:* a restart makes the disk usable again. What was being written at that moment may be missing
+- *Repaired for build 10,* shown in QEMU. It closes when VirtualBox, the HP and the MacBook have run it
 
-**111. A ring 3 program can stop the system.** High. In build 9, older ones not checked yet.
-- *Seen:* 1 January, 16:45, on the HP: it restarted while a test program ran in ring 3. The same program stops the system in QEMU, at its first run. So it very likely wasn't the power
-- *Why it restarted:* our test worker restarts a computer when the system faults during a job. It lost the note of the fault, and will keep it in future
-- *Until it is repaired:* no random test jobs on our computers. Details follow with the repair
+**111. A program behind walls (ring 3) could stop the system, or have code run with full rights.** High. In build 9, older ones not checked.
+- *Seen:* 1 January, 16:45, on the HP: it restarted while a random test program was compiled for ring 3. One line is enough, in QEMU too
+- *Cause of the stop:* when a value's line ended exactly where its text ended, the compiler went back into a text it had already freed, and freed it a second time
+- *Found while looking:* the compiler read a program's typed line and its saved settings as a document. Commands in such a text ran in the kernel, outside the walls. The same went for Ctrl-T on a file that a program had written, and a module with very many names wrote past a table
+- *And the last one:* three warnings of the compiler printed a source's file name as it was. A command in the name ran in the kernel while the program was compiled. Now nothing in a warning or an error can be a command with a call, and a command that begins there stays untrusted
+- *Why the HP restarted:* our test worker restarts a computer when the system faults during a job
+- *Repaired for build 10.* A program's text is plain text everywhere in the compiler, and a file ends as if its last line had an Enter. `ring3_lines_vm.py` and `ring3_vm.py` pass; the version before fails on exactly these lines. It closes when the HP and the MacBook have run it. Until then: no programs from others on build 9
 
 **112. Two errors in a row at the start switch off the flush command of a USB disk.** Medium. Older than build 9.
 - *Seen:* 1 January, in QEMU, in the test for disk errors. While a USB disk is mounted, CalicOS asks it whether it can write out its cache. After one error it asks again. After a second one it never asks until the next start, and calls files saved all the same. Meant for sticks that answer nonsense
@@ -113,6 +117,7 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 **90. Eleven old folders on the HP and the MacBook have a wrong entry for the folder above.** Low.
 - *Found:* 31 December, by the file check. Folders in the main folder say "cluster 2" where the standard wants 0. CalicOS reads both. Folders made since 30 December (3b3b73a) are right. Another system might complain. No file is lost or damaged. 1 January: the MacBook has the same eleven. A repair for them is written (branch claude/dotdot), not tested yet. Until then the hardware test's storage part says "fail" on both
+- *Repair:* `DirUpFix` is in main for build 10, and passed its test in QEMU. It runs on both computers once build 10 is on them
 
 **91. No sound on the MacBook.** Medium.
 - *Seen:* 31 December, build 7, by the hardware test: the driver is loaded, but the card plays nothing

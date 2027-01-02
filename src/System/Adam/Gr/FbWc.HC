@@ -201,11 +201,24 @@ U8 *FwMap(I64 from,I64 size)
   return window+(from-first);
 }
 
-U0 FwNote(U8 *word)
+Bool FwPut(U8 *st)
+{//Write the file. A disk that refuses must stop neither the start nor the desktop. FALSE: it isn't written
+  Bool res=FALSE;
+  try
+    res=ToBool(FileWrite(FW_FILE,st,StrLen(st)));
+  catch
+    if (Fs->except_ch=='NvIO' || Fs->except_ch=='BlkDev') {
+      LogPut(LP_FILES,LL_ERROR,"C:/etc/ScrnWc.TXT couldn't be written");
+      Fs->catch_except=TRUE;
+    }
+  return res;
+}
+
+Bool FwNote(U8 *word)
 {
   U8 buf[96];
   StrPrint(buf,"%s %s\n",word,fw_key);
-  FileWrite(FW_FILE,buf,StrLen(buf));
+  return FwPut(buf);
 }
 
 Bool FwMay()
@@ -228,21 +241,26 @@ Bool FwMay()
 	res=FALSE;
       } else if (!StrCmp(st,"last")) {
 	fw_why="two starts with it brought no desktop. Delete C:/etc/ScrnWc.TXT to try again";
-	FileWrite(FW_FILE,"off\n",4);
+	FwPut("off\n");
 	res=FALSE;
       } else if (!StrCmp(st,"wait")) word="last";
     }	//Else another computer's, or nothing we know: try
     Free(st);
   }
   if (res && word) {
-    FwNote(word);
-    fw_trying=TRUE;
+    if (FwNote(word))
+      fw_trying=TRUE;
+    else {
+      fw_why="the disk can't be written, so a failed try couldn't be noticed";
+      res=FALSE;
+    }
   }
   return res;
 }
 
 public U0 FwGood()
-{//The desktop is there
+{//The desktop is there. If the disk refuses the "ok", the next start finds "try" and is without, and the one
+//after that tries again: one disk error costs one start. Only if the "ok" of that second try is refused too is it off
   if (fw_trying) {
     fw_trying=FALSE;
     FwNote("ok");
@@ -276,7 +294,7 @@ U8 *FwStart(I64 from,I64 size)
       if (!fw_why && !(a=FwMap(from,size))) fw_why="no addresses for it";
       if (!a) {	//Put back. Nothing was mapped with it
 	for (i=0;i<mp_cnt;i++) FwOnCore(&FwJobSet,old,i,&res);
-	if (fw_trying) FileWrite(FW_FILE,"off\n",4);
+	if (fw_trying) FwPut("off\n");
 	fw_trying=FALSE;
       }
     }

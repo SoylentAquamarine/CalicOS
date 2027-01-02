@@ -445,7 +445,8 @@ def main():
     rng = random.Random(a.seed)
     batches = [made(rng, a.lines) for _ in range(a.batches)]
     if a.after_errors:  # A failed line once left its calls to the next one, which then crashed or was lost
-        broken = ["I64 b{i}[2]={{2`3,}};", "I64 b{i}[2]={{v1,}};", "Twice(2)+;", "{{Twice(3);Twice(v1);", "2`3+;", "Twice(v1)+(;"]
+        # Braces are closed: an open one goes on in the next line, as a person types a block
+        broken = ["I64 b{i}[2]={{2`3,}};", "I64 b{i}[2]={{v1,}};", "Twice(2)+;", "{{Twice(3);Twice(v1);)}}", "2`3+;", "Twice(v1)+();"]
         batches = [["I64 v1=5;", "I64 Twice(I64 n) {return 2*n;}"]]
         for i in range(30):
             batches[0] += [broken[i % len(broken)].format(i=i), f'"mark {i} %d %d %1.0f\\n",Twice({i}),v1,2`3;']

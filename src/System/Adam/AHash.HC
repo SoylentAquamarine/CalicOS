@@ -172,7 +172,7 @@ U8 *idx=NULL,CDoc *doc=NULL)
   CHashGeneric *ptr;
   CWho *lst;
   I64 cnt,i,j,k,f=0;
-  U8 buf[512],*last_idx=StrNew(""),*cur_idx,*comment;
+  U8 buf[512],*last_idx=StrNew(""),*cur_idx,*comment,*st;
   Bool recurse,publics,map;
   CTask *task;
 
@@ -313,7 +313,9 @@ U8 *idx=NULL,CDoc *doc=NULL)
       }
       DocPrint(doc,"%s",buf);
       if (comment) {
-	DocPrint(doc,"$$GREEN$$%s$$FG$$",comment);
+	st=MStrUtil(comment,SUF_SAFE_DOLLAR);	//From a source, perhaps a stranger's
+	DocPrint(doc,"$$GREEN$$%s$$FG$$",st);
+	Free(st);
 	Free(comment);
       }
       DocPrint(doc,"\n");

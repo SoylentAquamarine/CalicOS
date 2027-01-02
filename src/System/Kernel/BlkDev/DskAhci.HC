@@ -34,14 +34,19 @@ Bool AhciWait(U8 *p,I64 off,I64 mask,I64 want,F64 secs)
   return FALSE;
 }
 
-Bool AhciPortReset(CAhciDisk *a)
-{//After an error or a command that never ended: stop the port, reset the link if the disk is
- //still busy, start again. FALSE if the disk doesn't come back.
+#define AHCI_IS_ERR	0x78000000	//PxIS: the disk reported an error, or the transfer failed
+
+Bool AhciPortReset(CAhciDisk *a,Bool link=FALSE)
+{//After an error or a command that never ended: stop the port, reset the link if the disk may still work
+ //on a command, start again. link: always reset the link. FALSE if the disk doesn't come back.
+ //Stopping the port makes the controller forget the command, not the disk. VirtualBox never shows a disk as
+ //busy, and a new command while it works on the old one is an error there.
   U8 *p=a->port;
   U32 *r=p;
   I64 n;
+  if (r[14]&1 && !(r[4]&AHCI_IS_ERR)) link=TRUE;
   r[6]=r[6]&~1;
-  if (!AhciWait(p,0x18,1<<15,0,0.5) || r[8]&0x88) {
+  if (!AhciWait(p,0x18,1<<15,0,0.5) || r[8]&0x88 || link) {
     r[11]=r[11]&~0xF|1; //SCTL: COMRESET, for 1 ms at least
     Busy(2000);
     r[11]=r[11]&~0xF;
@@ -64,8 +69,9 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
 {//One ATA command in slot 0, data in a->buf.
   U8 *p=a->port,*t=a->mem+0x800,*f=t;
   U32 *h=a->mem,*prd=t+0x80;
-  I64 n;
-  F64 began=tS,end;
+  I64 is;
+  Bool old,more=TRUE,last=FALSE;
+  CDskWait w;
   if (!AhciWait(p,0x20,0x88,0,1.0)) {//BSY, DRQ
     LogPut(LP_SATA,LL_ERROR,"Disk %d is busy",a->num);
     return AHCI_BUSY;
@@ -106,29 +112,29 @@ I64 AhciCmdTry(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
   h[2]=t(I64)&0xFFFFFFFF;
   h[3]=t(I64)>>32;
   *(p+0x10)(U32 *)=0xFFFFFFFF; //Clear the interrupt status
+  //The error of the command before can stay in PxTFD until this one is done (VirtualBox). Don't take it for a new one
+  old=*(p+0x20)(U32 *)&1;
   *(p+0x38)(U32 *)=1; //Issue slot 0
   //A disk that was asleep takes 10 s or more. While looking for disks don't wait so long.
   if (cmd==0xEC || (cmd==ATA_PACKET && !cnt))
-    n=50000; //5 s
+    DskWaitInit(&w,5000);
   else
-    n=300000; //30 s
-  end=tS+n*0.0001;
-  while (n-->0) {
-    if (*(p+0x10)(U32 *)&(1<<30) ||
-          ((!a->optical || !(*(p+0x38)(U32 *)&1)) && *(p+0x20)(U32 *)&1)) {
-      LogPut(LP_SATA,LL_ERROR,"Disk %d error, TFD %X",a->num,*(p+0x20)(U32 *));
+    DskWaitInit(&w,30000);
+  while (!last) {
+    is=*(p+0x10)(U32 *);
+    if (is&AHCI_IS_ERR || ((!a->optical && !old || !(*(p+0x38)(U32 *)&1)) && *(p+0x20)(U32 *)&1)) {
+      LogPut(LP_SATA,LL_ERROR,"Disk %d error, TFD %X, IS %X, command %X at %X",a->num,*(p+0x20)(U32 *),is,cmd,lba);
       return AHCI_ERR;
     }
     if (!(*(p+0x38)(U32 *)&1)) {
       if (!a->optical || h[1]==bytes) return AHCI_OK;
       return AHCI_ERR;
     }
-    if (DskRest(began,100)) {	//Then the clock counts, not the steps
-      n=1;
-      if (tS>end) n=0;
-    }
+    last=!more;	//That was the look after the end
+    if (more) more=DskRest(&w,100);
   }
-  LogPut(LP_SATA,LL_ERROR,"Disk %d doesn't answer",a->num);
+  LogPut(LP_SATA,LL_ERROR,"Disk %d doesn't answer in %d ms, TFD %X, IS %X, command %X at %X",a->num,w.used/10000,
+	*(p+0x20)(U32 *),*(p+0x10)(U32 *),cmd,lba);
   return AHCI_LATE;
 }
 
@@ -141,7 +147,7 @@ Bool AhciCmd(CAhciDisk *a,I64 cmd,I64 lba,I64 cnt,Bool wr,I64 bytes)
     res=AhciCmdTry(a,cmd,lba,cnt,wr,bytes);
     if (res==AHCI_OK) return TRUE;
     if (res>=AHCI_LATE) late++;
-    if (!AhciPortReset(a) || late==2) {
+    if (!AhciPortReset(a,i>0) || late==2) {	//The second time the link too
       LogPut(LP_SATA,LL_ERROR,"Disk %d is given up",a->num);
       a->failed=TRUE;
       return FALSE;
@@ -154,10 +160,10 @@ U0 AhciIdle(CAhciDisk *a)
 {//A task that was ended while it waited (DskRest) left a command behind. Its data would land in the buffer
 //of the next one
   U8 *p=a->port;
-  F64 began=tS;
+  CDskWait w;
   if (!(*(p+0x38)(U32 *)&1)) return;
-  while (*(p+0x38)(U32 *)&1 && !(*(p+0x10)(U32 *)&(1<<30)) && tS<began+30)
-    DskRest(began,100);
+  DskWaitInit(&w,30000);
+  while (*(p+0x38)(U32 *)&1 && !(*(p+0x10)(U32 *)&(1<<30)) && DskRest(&w,100));
   if (*(p+0x38)(U32 *)&1 && !AhciPortReset(a)) a->failed=TRUE;
 }
 

@@ -62,6 +62,7 @@ U0 Sweep()
   I64 k;
   Hog(0x8000);
   Hog(0x400);
+  UnHog;		//So that there are always 64 small ones or more: the rest alone is 0 to 63 by chance
   Hog(0x10);
   started=0;
   for (k=0;k<150 && started<8;k++) {
