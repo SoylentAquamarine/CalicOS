@@ -535,7 +535,7 @@ def newer(machine, x2=""):
             ok = say(m and 2990 <= int(m[1]) <= 3100 and 2.9 < float(m[2]) < 3.2 and 3.4e6 < int(m[3]) < 3.9e6, f"{name}: its clocks are right", got)
         if ok and x2 == "running":
             got = ssh(port, X2APIC.replace("X2(%d)", "X2(0)" if machine == "q35" else "X2(1)"))
-            m = re.search(r"X2 was (\w+) in between (\w+) then (\w+) found 1 0 lint 10000 ticks (\d+)", got)
+            m = re.search(r"X2 was (\w+) in between (\w+) then (\w+) found 1 0 lint (?:10000|700) ticks (\d+)", got)  # KVM keeps LINT0, a processor forgets it
             ok = say(m and m[1] == m[3] != m[2] and 250 < int(m[4]) < 350, f"{name}: back, and the timer's interrupt still comes", repr(got))
         if not ok:
             vm.evidence(name)
