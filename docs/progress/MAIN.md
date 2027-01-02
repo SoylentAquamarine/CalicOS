@@ -24,6 +24,14 @@
 
 ## Log
 
+**1 Jan, 19:37. VirtualBox: all seven machines pass. The scheduler runs, and the HP helps with tests.**
+- *VirtualBox, the version for build 10:* seven of seven. The machine with the disk fault (110) is being repeated up to ten times, the first repeat passed
+- *USB:* all eleven cases of sticks put in and pulled out pass, and `usb_watch_vm inside` passed twice
+- *Test worker:* its test needs more than 15 minutes, which is why it stood as failed in the series of 74. In four parts everything passes, 104 checks
+- *A mistake in a test:* VirtualBox's test didn't make a file that the ring 3 test makes, so its first eleven runs ended at once
+- *Scheduler:* `fleet add`, `queue`, `status`, `news` and a service. It was read in full before it went live
+- *HP:* Steve put in a stick with Arch, and the HP reported in by itself. It runs tests from its memory now, the disk isn't touched. Arch gets E's place once that has worked in a virtual machine, CalicOS included. Then the stick comes out, and the ThinkStation chooses what starts. C, D and the loader are saved and compared
+
 **1 Jan, 19:11. Into main for build 10: the last repair of ring 3 (111). And the series of 74 runs.**
 - *The repair:* what the compiler says about a program is never a command. All seven tests passed on 4ae9b445, and the version before fails on exactly these file names
 - *The series on f9bae5f5:* 73 of 74 runs are done. 68 passed, 5 failed, and no fault of CalicOS was behind those five
