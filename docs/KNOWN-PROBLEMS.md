@@ -143,6 +143,10 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 **20. At most four SATA disks and CD drives together.** Low.
 - Also: a disc image that can't be opened keeps its place in the list of 26 drives until the next start
 
+**120. The system can stop while two processors send text to the same window.** High, very rare. Builds 12 and 13, older ones not known.
+- *Seen:* once, 2 January, in QEMU on a busy computer, after 7,702 of 8,000 texts sent as fast as possible. The repeat passed, and so did all runs before
+- *Cause:* not known yet. It is being looked for
+
 **119. A background task without a `try` that reads a damaged packed file stops the computer.** Medium, rare. Since build 12.
 - *Seen:* 1 January, with a task written for this test. Build 11 went on, but with only part of the text
 - *Cause:* reading a damaged packed file is an exception now. In a task that doesn't catch it, the debugger comes up
