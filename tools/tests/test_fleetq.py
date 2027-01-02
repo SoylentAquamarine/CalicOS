@@ -409,6 +409,15 @@ class PartsTest(unittest.TestCase):
         self.assertEqual(gate.parts_of(source, "TESTS"), ["a", "c", "d", "b"])
         self.assertEqual(gate.parts_of(source, "NONE"), [])
 
+    def test_all_parts_of_kern_vm(self):
+        import gate
+        import re
+        tree = Path(gate.HERE).parent
+        source = (tree / "tools/tests/kern_vm.py").read_text()
+        jobs = gate.jobs_of("kern_vm", tree)
+        self.assertGreater(len(jobs), 3)
+        self.assertEqual(sorted(p for _, _, args in jobs for p in args), sorted(re.findall(r'^PARTS\["(\w+)"\]', source, re.M)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -603,7 +603,7 @@ U0 Main()
 ''')
 MESSAGES = r'''
 #define MSGS	200000
-I64 g_sent=0,g_got=0,g_lost=0,g_order=0,g_flags=0;
+I64 g_sent=0,g_got=0,g_lost=0,g_late=0,g_order=0,g_flags=0;
 Bool g_all=FALSE;
 CTask *g_to,*g_sleeps;
 I64 Sender(U8 *)
@@ -619,9 +619,9 @@ I64 Sender(U8 *)
       t=GetTSC+cnts.time_stamp_freq;
       while (g_got<i && !g_stop) {
 	PAUSE
-	if (GetTSC>t) {//It sleeps, and its message waits
-	  g_lost++;
-	  LBtr(&g_sleeps->task_flags,TASKf_AWAITING_MSG);
+	if (GetTSC>t) {
+	  if (LBtr(&g_sleeps->task_flags,TASKf_AWAITING_MSG)) g_lost++;	//It sleeps, and its message waits
+	  else g_late++;	//It only didn't get the processor: a slow computer
 	  t=GetTSC+cnts.time_stamp_freq;
 	}
       }
@@ -658,6 +658,7 @@ U0 Watch()
   Check(g_got==MSGS,"%d of %d messages were read",g_got,MSGS);
   Check(!g_order,"%d were missing or not in order",g_order);
   Check(!g_lost,"%d times the reader slept while a message waited",g_lost);
+  if (g_late) Say("  %d times it was awake, but took more than a second",g_late);
 }
 '''
 PARTS["messages"] = (130, MESSAGES + r'''
@@ -1305,29 +1306,30 @@ U0 Main()
 }
 ''')
 PARTS["crashplace"] = (60, r'''
+U0 (*g_look)(I64 from,I64 to);
 U0 Main()
 {
-  U0 (*look)(I64 lo,I64 hi)=KVar("MemCrashLook");
   I64 *places=KVar("mem_crash_places"),*ranges=KVar("mem_crash_ranges"),p0=places[0],r0=ranges[0],old,i,lo,m=0x1000000;
-  Check(look && p0>m,"the record's place is %X",p0);
+  g_look=KVar("MemCrashLook");
+  Check(g_look && p0>m,"the record's place is %X",p0);
   old=*p0(I64 *);
   lo=p0-m;
   for (i=0;i<2;i++) {
     *p0(I64 *)=LOG_CRASH_MARK;
     ranges[0]=0;
-    (*look)(lo,lo+4*m);
+    (*g_look)(lo,lo+4*m);
     Check(places[0]==p0,"the usual range: %X",places[0]);
     ranges[0]=0;
-    (*look)(lo,lo+4*m+0x1000);	//One page more: the next 16 MB
+    (*g_look)(lo,lo+4*m+0x1000);	//One page more: the next 16 MB
     Check(places[0]==p0,"one page more, with a record: %X",places[0]);
     *p0(I64 *)=0;
     ranges[0]=0;
-    (*look)(lo,lo+4*m+0x1000);
+    (*g_look)(lo,lo+4*m+0x1000);
     Check(places[0]==p0+m,"one page more, without a record: %X",places[0]);
   }
   *p0(I64 *)=LOG_CRASH_MARK;
   ranges[0]=0;
-  (*look)(lo-m-0x1000,lo-m-0x1000+4*m+0x1000);	//Its own place would be 16 MB below
+  (*g_look)(lo-m-0x1000,lo-m-0x1000+4*m+0x1000);	//Its own place would be 16 MB below
   Check(places[0]==p0,"it begins earlier, with a record: %X",places[0]);
   *p0(I64 *)=old;
   places[0]=p0;

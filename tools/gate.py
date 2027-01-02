@@ -37,13 +37,19 @@ FULL = ["shutdown_vm", "log_vm", "storage_vm", *(f"ssh_client_vm:--only {p}" for
         "usb_plug_vm", "term_vm", "ring3_lines_vm", "dotdot_vm", "worker_vm", "video_vm", "disk_error_vm", "clock_vm",
         "efi_m4", "efi_m5", "efi_m6", "efi_m7"]
 BY_HAND = {"vbox_vm"}
-# Test -> (the dictionary in it that names its parts, or the parts; parts that are left out; parts in one run)
+# Test -> (the dictionary in it that names its parts, or the parts; parts that are left out; parts in one run).
+# A part that is a list itself is a run with these parts. kern_vm: each run stays under about 7 minutes
 SPLIT = {"shutdown_vm": ("PARTS", {"control"}, 4), "log_vm": ("TESTS", set(), 3), "clock_vm": ("CASES", set(), 3),
          "usb_plug_vm": (["ehci", "ehci-comp", "ohci", "uhci", "xhci", "ehci-comp-hub", "ohci-hub", "uhci-hub",
                           "xhci-hub", "boot-in", "boot-in-ohci"], set(), 1),
          "usb_watch_vm": (["inside", "mount", "swap", "start"], set(), 1),
          "disk_error_vm": (["ahci", "nvme", "ide", "usb"], set(), 1),
-         "video_vm": (["start", "trial", "page"], set(), 1)}
+         "video_vm": (["start", "trial", "page"], set(), 1),
+         "kern_vm": ([["breakread", "killread", "filter", "gap"], ["messages", "popmsgs"],
+                      ["dying", "master", "count", "write", "menu", "menuwait"],
+                      ["wakes", "family", "texts", "orphans"],
+                      ["longwait", "longbreak", "order", "dead", "seth", "popjob", "servant"],
+                      ["spawn", "spawncpu", "negative", "stkgrow", "heapend", "crashplace"]], set(), 1)}
 
 
 def parts_of(source, name):
@@ -94,10 +100,10 @@ def jobs_of(spec, tree):
         if name in SPLIT and not args:
             table, skip, size = SPLIT[name]
             found = table if isinstance(table, list) else parts_of((tree / script).read_text(), table)
-            parts = [p for p in found if p not in skip]
+            parts = [p for p in found if isinstance(p, list) or p not in skip]
         if parts:
             for i in range(0, len(parts), size):
-                some = parts[i:i + size]
+                some = [x for p in parts[i:i + size] for x in (p if isinstance(p, list) else [p])]
                 out.append((f"{name}:{'+'.join(some)}", script, some))
         else:
             out.append((item, script, args))
