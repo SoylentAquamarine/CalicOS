@@ -529,6 +529,7 @@ I64 TaskEnd()
     TaskLinksUnlock;
     return task->next_task;
   }
+  LBts(&task->task_flags,TASKf_ENDING);	//From here it ends for certain. No child comes any more: TaskQueInsChild
   TaskLinksUnlock;
   if (LBtr(&task->display_flags,DISPLAYf_SHOW))
     LBts(&sys_semas[SEMA_UPDATE_WIN_Z_BUF],0);

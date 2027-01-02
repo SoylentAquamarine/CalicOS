@@ -356,6 +356,13 @@ U0 TaskQueInsChild(CTask *task)
   PUSHFD
   CLI
   TaskLinksLock;
+  if (Bt(&task->parent_task->task_flags,TASKf_ENDING)) {
+//Its parent ends on another processor and has looked for children already: this one ends too, before it begins.
+//With the old parent it would go on, and use that one's memory after it was given back.
+    task->parent_task=Gs->seth_task;
+    task->hash_table->next=Gs->seth_task->hash_table;
+    LBts(&task->task_flags,TASKf_KILL_TASK);
+  }
   pred=task->parent_task->last_child_task;
   last=pred->last_sibling_task;
   last->next_sibling_task=pred->last_sibling_task=task;
