@@ -41,14 +41,22 @@ Everyone can read this file. No passwords, keys, or private things.
 - **When there is time, as a side job:** go through the source for what is made for only one of the two, and write down what you find. `tools/hp` is for our own work and may stay, as long as nothing in the image needs it
 - Nothing that runs now is stopped, and build 9 doesn't wait for this
 
-**65. All of Terry's games go into a Demos folder.** *Steve, 2 Jan 01:45:* "I want all of the games that used to be under the demo folder to get moved back to the demo folder because they're not really games." He was told that this includes real ones such as Tic-Tac-Toe and Flap Bat, and asked whether only the seven that are no games should go, or all. "All of Terry's games put in the demos."
-- **What moves:** everything in `C:/Games` except **Solitaire and Minesweeper**, which are ours. That is 35: the 31 from his `Demo/Games`, and KeepAway, Titanium, ToTheFront and X-Caliber, which came from his `Apps`. Their help pages go with them
-- **Where:** `C:/Programs/Demos`. *Suggestion of the planning chat:* so the root of C stays as it was agreed, and the same rules for programs hold there. `Programs/Examples`, the rest of his `Demo`, stays where it is
-- **Start menu:** Demos is an entry of its own beside Games, and Games has the two. With the proper names, as soon as the menu is rearranged (note 35). Until then it opens the folder the way Games does today
-- **Nothing gets lost:** best scores and saved games stay, also when a folder's name was made from the path. All the links in help, `DemoIndex.DD`, the tour and tests, the list of what runs in ring 3, About, the Command Prompt's search for programs, Files' special rules for `C:/Games`. About 40 files in the repository name that folder
-- **An update takes the old files away** from `C:/Games`, but nothing that a person put there or changed
-- Nothing is deleted or rewritten, and Terry's credit stays. The ring 3 tests for the games pass as before
-- **When:** after build 13, as one commit of its own. It isn't needed for 0.1.5, and it doesn't belong beside a job that changes the same paths
+**65. Everything Terry made goes into a Demos folder.** *Steve, 2 Jan 01:45:* "I want all of the games that used to be under the demo folder to get moved back to the demo folder because they're not really games." He was told that this includes real ones such as Tic-Tac-Toe and Flap Bat: "All of Terry's games put in the demos." *And at 01:47,* asked about the applications: "Yeah, everything Terry made, put in demos, and then under demos, sort by games and other stuff." This is about games, programs and examples, not about the system itself.
+
+| Folder | What goes in |
+|---|---|
+| `Demos/Games` | All of `C:/Games` except Solitaire and Minesweeper: 35. The 31 from his `Demo/Games`, and KeepAway, Titanium, ToTheFront, X-Caliber. Their help pages too |
+| `Demos/Programs` | Budget, GrModels, Logic, Span, Strut, TimeClock, Vocabulary, CalicoMusic (his Psalmody) |
+| `Demos/Examples` | All of `Programs/Examples`, about 150, in the folders they have now. Our `Sqlite.HC` is the one that isn't his: it goes to our own |
+
+- **Where:** `C:/Programs/Demos`. *Suggestion of the planning chat:* so the root of C stays as it was agreed, and the same rules for programs hold there
+- **What stays:** Solitaire and Minesweeper in `C:/Games`. Eyes, the music player and OldDisks in `C:/Programs`. Those are ours
+- *Suggested:* Bridge Builder and Ship Builder (Span, Strut) in `Demos/Games`, because one plays them. Whoever looks for them finds them there first
+- **Start menu:** Demos is an entry of its own beside Games, with Games, Programs and Examples in it, by their proper names, as soon as the menu is rearranged (note 35). Until then it opens the folder the way Games does today. Calico Music stays reachable from the desktop where it is today
+- **Nothing gets lost:** best scores, saved games, songs, budgets, work times, and what a person allowed a program, also when a folder's name was made from the path. All the links in help (the examples alone had 630), `DemoIndex.DD`, the tour and tests, the lists of what runs in ring 3 and what doesn't, `ProgSystem` in `DocPopUp.HC`, About, the Command Prompt's search for programs, Files' special rules for these folders
+- **An update takes the old files away,** but nothing that a person put there or changed
+- Nothing is deleted or rewritten, and Terry's credit stays. The ring 3 tests pass as before. A check that no link or `#include` still names an old place
+- **When:** after build 13, moved by a script, as one commit of its own. It isn't needed for 0.1.5, and it doesn't belong beside a job that changes the same paths
 
 **64. Logs and files searchable with SQLite.** *Steve, 2 Jan 01:42,* on copying the logs into SQLite beside the text files: "Oh yeah, definitely implement that." And: "And file indexing also." So 16e isn't paused any more. The plan: [SEARCH-INDEX.md](../SEARCH-INDEX.md).
 - **Nothing may depend on SQLite** ("we don't want to rely on SQLite"). Text logs stay the real ones, both databases can be thrown away, and saving a file never waits for them
