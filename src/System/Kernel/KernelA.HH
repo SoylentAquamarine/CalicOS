@@ -1309,6 +1309,7 @@ class CEdFileName
 #define DOCF_SUBSCRIPT_MODE	0x800000000
 #define DOCF_UNDO_DIRTY		0x1000000000
 #define DOCF_WALLED		0x4000000000 //Not trusted: its commands may only hold numbers and texts
+#define DOCF_CMD_WALLED		0x8000000000 //The command that is begun (DOCF_IN_DOLLAR) isn't trusted, whoever ends it
 #define DOCF_ESC_CANCELS	0x2000000000 //A question: the Esc key means no, see View
 #define DOCF_PLACED		0x4000000000000000 //A pop-up that is in its place, see DocPopUpPlace
 
@@ -3325,6 +3326,7 @@ public class CTaskSettings
 #define DISPLAYf_WIN_ON_TOP		4
 #define DISPLAYf_CHILDREN_NOT_ON_TOP	5
 #define DISPLAYf_TALL_TEXT		6 //8x16 letters. See WinTall().
+#define DISPLAYf_WALLED			7 //What it prints now isn't trusted: as in a document with DOCF_WALLED
 
 #define TASK_SIGNATURE_VAL		'TskS'
 #define TASK_NAME_LEN			32

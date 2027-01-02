@@ -33,7 +33,7 @@ U0 OptPass3(CCmpCtrl *cc,COptReg *reg_offsets)
 		cc->lex_include_stk->line_num,tmpm->str,cc->htc.fun->str);
 	if (cc->flags&CCF_NO_REG_OPT && cc->pass==3)
 	  PrintWarn("In a reg, and the fun has a try: a throw brings back its old "
-		"value\n $$LK,\"FL:%s,%d\"$$ '%s' in '%s'\n",
+		"value\n $$LK,\"FL:%$$Q,%d\"$$ '%s' in '%s'\n",
 		cc->lex_include_stk->full_name,
 		cc->lex_include_stk->line_num,tmpm->str,cc->htc.fun->str);
 	reg_offsets[tmpm->reg].offset=tmpm->offset;
