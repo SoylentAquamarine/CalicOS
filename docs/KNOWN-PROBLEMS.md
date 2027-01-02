@@ -214,7 +214,8 @@ Every fault we know of, in one list. How it works is in [RECORDS.md](RECORDS.md#
 
 **125. On some computers all memory above 4 GB stays unused.** High.
 - *Seen:* 2 January, HP 17 laptop, its first start: 1.7 of 7.6 GB in use. Its firmware describes the memory in 299 small pieces, and our loader had room for 256. The large piece came last
-- *Repaired on a branch* (claude/loader-map), for build 15: the pieces are joined while they are read. 135 loader tests passed. Not tried on the laptop yet
+- *Repaired for build 15:* the pieces are joined while they are read. 2 January, 04:58, on the laptop: 17 ranges, 7880 MB in use. All loader tests passed, and the new one fails with the old loader (43 pieces lost, as on the laptop)
+- *Open:* computers that have CalicOS already get the new loader only by a new installation or by hand; the updater doesn't replace it
 
 **126. Beside Linux, one of the two systems starts with the wrong time.** Medium.
 - *Seen:* 2 January, HP 17 laptop. CalicOS keeps local time in the computer's clock, Linux keeps UTC. Each corrects itself from the network after its start

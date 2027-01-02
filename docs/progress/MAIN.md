@@ -1,6 +1,6 @@
 # Progress: main roadmap work
 
-## Now (2 Jan 2027, 04:44)
+## Now (2 Jan 2027, 04:59)
 
 **In short.** Build 14 of 0.1.4 is in main and on the HP and the MacBook. Both passed all automatic hardware tests. The HP runs tests under Linux again.
 
@@ -23,6 +23,11 @@
 - A real game controller, and Steve's own Atari disk images
 
 ## Log
+
+**2 Jan, 04:59. The laptop uses all its memory; the HP changes systems by itself.**
+- *Laptop:* 7880 MB instead of 1737, with the repaired loader. Memory, processor and device tests passed there
+- *HP:* `fleet hp auto` is on. To Arch when many tests wait, back to CalicOS when a job needs it. Tried once in each direction, by command; it hasn't yet decided by itself
+- *The lock repairs aren't ready:* when the disk fails at start-up, the desktop test fails on three kinds of disk controllers, and on USB the window with the warning is missing. Build 14 passed the same tests. Build 15 waits for the cause
 
 **2 Jan, 04:44. CalicOS runs on a third real computer, the HP 17 laptop.**
 - *First start:* 04:33, at the first try. Desktop after 10.7 s on build 14, 1600x900, 4 processors, network, sound, SQLite. 60 seconds of files and memory on all processors: nothing wrong. The restart afterwards went back to Linux

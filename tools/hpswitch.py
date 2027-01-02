@@ -181,11 +181,15 @@ class Switch:
 
     def to_calicos(self):
         self.fleet(False)
-        for _ in range(100):
+        said = None
+        for _ in range(200):
             out = self.arch("pgrep -c qemu-system", 30)[1].split()
             if out[-1:] == ["0"]:
                 break
-            self.sleep(10)
+            if out[-1:] != said:
+                said = out[-1:]
+                self.say(f"waits for the tests in Arch: {' '.join(said) or 'no answer'}")
+            self.sleep(5)
         else:
             self.fleet(True)
             raise Failed("tests still run in Arch, or it doesn't answer: no restart")
