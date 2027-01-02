@@ -165,6 +165,10 @@ def main():
     note = "etc/ScrnWc.TXT"
     if note in new and re.fullmatch(r"(ok|try) [^\n]+\n", get("::/" + note)):
         new.remove(note)
+    # The loader's list of what this computer can start, from the first UEFI start (Boot/UEFI/LdrNext.HC)
+    note = "etc/BOOTLIST.TXT"
+    if note in new and re.fullmatch(r"([* ] [0-9A-F]{4} [^\n]*\n)+", get("::/" + note)):
+        new.remove(note)
     check(not new and not gone and not changed, f"files outside the program's folder: new {new[:8]}, gone {gone[:8]}, changed {changed[:8]}")
     print(f"{failed} failed" if failed else "all passed", f"in {time.time()-began:.0f} s - pictures in", folder)
     if not failed:
