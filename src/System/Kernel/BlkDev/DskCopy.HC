@@ -105,8 +105,7 @@ Bool CopySingle(U8 *f1,U8 *f2) //Just one file
   return ok;
 }
 
-I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
-	Bool del_dir=FALSE,Bool print_msg=TRUE)
+I64 Del1(U8 *files_find_mask,Bool make_mask,Bool del_dir,Bool print_msg)
 {//Delete files permanently in programs. For typed Del see $LK,"File Utils",A="FI:::/System/Help/FileUtils.DD"$.
   I64 res=0;
   CDirContext *dirc;
@@ -132,7 +131,25 @@ I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
   return res;
 }
 
-public Bool FileUnname(U8 *name)
+I64 Del(U8 *files_find_mask,Bool make_mask=FALSE,
+	Bool del_dir=FALSE,Bool print_msg=TRUE)
+{//Delete files permanently. A task isn't ended in the middle of it: see DskOpIn
+  I64 res=0;
+  Bool in=FALSE;
+  try {
+    DskOpIn;
+    in=TRUE;
+    res=Del1(files_find_mask,make_mask,del_dir,print_msg);
+  } catch
+    if (in) {
+      in=FALSE;
+      DskOpOut;
+    }
+  DskOpOut;
+  return res;
+}
+
+Bool FileUnname1(U8 *name)
 {//Remove a file's or folder's name from a FAT drive and leave its clusters alone, because another
 //name has them. To delete a file use Del.
   CDirContext *dirc;
@@ -152,6 +169,23 @@ public Bool FileUnname(U8 *name)
     DirContextPop(&dirc);
   }
   if (res && FileFind(name)) res=FALSE;
+  return res;
+}
+
+public Bool FileUnname(U8 *name)
+{//Remove a name and leave its clusters alone, see FileUnname1
+  Bool res=FALSE;
+  Bool in=FALSE;
+  try {
+    DskOpIn;
+    in=TRUE;
+    res=FileUnname1(name);
+  } catch
+    if (in) {
+      in=FALSE;
+      DskOpOut;
+    }
+  DskOpOut;
   return res;
 }
 
@@ -195,7 +229,7 @@ Bool RedSeaRename(CDrv *dv,I64 dir,U8 *old,U8 *leaf)
   return ok;
 }
 
-public Bool FileMove(U8 *src,U8 *dst)
+Bool FileMove1(U8 *src,U8 *dst)
 {//One drive, unused destination. RedSea supports renames within one folder.
   U8 *a=FileNameAbs(src),*b=FileNameAbs(dst),*leaf=StrLastOcc(b,"/")+1,
      *old=StrLastOcc(a,"/")+1,*dir=StrNew(a+2);
@@ -257,5 +291,22 @@ public Bool FileMove(U8 *src,U8 *dst)
   Free(dir);
   Free(a);
   Free(b);
+  return res;
+}
+
+public Bool FileMove(U8 *src,U8 *dst)
+{//Move or rename on one drive, unused destination. A task isn't ended in the middle of it: see DskOpIn
+  Bool res=FALSE;
+  Bool in=FALSE;
+  try {
+    DskOpIn;
+    in=TRUE;
+    res=FileMove1(src,dst);
+  } catch
+    if (in) {
+      in=FALSE;
+      DskOpOut;
+    }
+  DskOpOut;
   return res;
 }
