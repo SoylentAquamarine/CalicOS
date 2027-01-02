@@ -607,7 +607,8 @@ def main():
     for f in ('guest.raw',):
         if os.path.exists(os.path.join(run.here, f)):
             os.remove(os.path.join(run.here, f))
-    for f in os.listdir(os.path.join(run.here, 'vm')):
+    vm = os.path.join(run.here, 'vm')
+    for f in os.listdir(vm) if os.path.isdir(vm) else ():   # with SQ_VMS the disks are elsewhere
         if f.endswith('.raw'):
             os.remove(os.path.join(run.here, 'vm', f))
     print('%s: %s' % (run.tag, 'FAILED' if run.fail else 'passed'))
