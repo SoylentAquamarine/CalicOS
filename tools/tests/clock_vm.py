@@ -9,6 +9,7 @@ memory (a flush) takes FLUSH_MS (20), as on a real one. So each flush is a wait 
   forward  the same, too high
   step     the same, as if the flush had just begun
   nvme     forward, with an NVMe disk
+  ide, usb forward, with an IDE disk and with a USB stick
   halves   the clock's counter is a place in memory that another processor counts up, over the moment when the lower half
            starts again, 2000 times. HPET() must never be wrong. Reading all 64 bits at once is counted too:
            that must go wrong, or the test proves nothing
@@ -72,7 +73,13 @@ Bool CkWaits()
 {//Is a command on its way?
   U8 **port;
   Bool *open;
-  if (NVME) {
+  CTask **has;
+  if (KIND==2) return ToBool(InU8(0x3F6)&0x80);	//IDE: the disk is busy. This port has no side effects
+  if (KIND==3) {	//USB: our task has the stick
+    has=CkSym("usb_lock_task");
+    return *has==ck_task && ck_task;
+  }
+  if (KIND==1) {
     open=CkSym("nvk_open");
     return *open;
   }
@@ -256,7 +263,7 @@ int fsync(int fd) { return fdatasync(fd); }
 '''
 
 CASES = {"none": ("CkLie(0)", "ahci"), "back": ("CkLie(1)", "ahci"), "forward": ("CkLie(2)", "ahci"), "step": ("CkLie(3)", "ahci"),
-         "nvme": ("CkLie(2)", "nvme"), "halves": ("CkHalves", "ahci"), "pit": ("CkPit", "ahci"),
+         "nvme": ("CkLie(2)", "nvme"), "ide": ("CkLie(2)", "ide"), "usb": ("CkLie(2)", "usb"), "halves": ("CkHalves", "ahci"), "pit": ("CkPit", "ahci"),
          "wild": (f"CkFlushes({ROUNDS})", "ahci"), "ended": ("CkEnded", "ahci"), "endednvme": ("CkEnded", "nvme")}
 
 
@@ -268,12 +275,12 @@ def one(image, case, say):
     raw, port = folder / "disk.raw", folder / "serial.txt"
     (folder / "slow.c").write_text(SLOW)
     subprocess.run(["gcc", "-shared", "-fPIC", "-o", folder / "slow.so", folder / "slow.c"], check=True)
-    guest = GUEST.replace("NVME", str(int(kind == "nvme"))) + f"U0 DeVBox()\n{{\n  {call};\n}}\n"
+    guest = GUEST.replace("KIND", str(["ahci", "nvme", "ide", "usb"].index(kind))) + f"U0 DeVBox()\n{{\n  {call};\n}}\n"
     de.prepare(image, kind, raw, guest)
     shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
     # The extra part runs before the disk is judged: see GUEST in disk_error_vm
     graph = {"driver": "raw", "node-name": "bad", "file": {"driver": "file", "filename": str(raw)}}
-    machine = "q35,hpet=off" if case in ("pit", "wild") else "q35,hpet=on"
+    machine = de.MACHINE[kind] + (",hpet=off" if case in ("pit", "wild") else ",hpet=on")
     log = (folder / "qemu.txt").open("wb")
     p = subprocess.Popen(
         ["qemu-system-x86_64", "-name", f"clock-{case}", "-machine", machine, "-accel", "kvm", "-smp", "2", "-m", "2048",
@@ -323,7 +330,7 @@ def one(image, case, say):
         say("doesn't answer" not in text and "No answer" not in text, f"{case}: no disk was called silent")
     if call.startswith("CkLie"):
         say(got.get("long waits", 0) > 0, f"{case}: proof: {got.get('long waits')} waits took over 5 ms" + (
-            f", and the clock was odd in them ({got.get('odd values given')} values given)" if case != "none" else ""))
+            f", and the clock was odd in them. The waiting task asked it {got.get('odd values given')} times (0: its waits don't need this clock)" if case != "none" else ""))
     if case.startswith("ended"):
         say(got.get("was writing", 0) > 0 and got.get("ended in the middle") == 1 and "the ended task finished" not in got,
             f"{case}: proof: the task was ended after {got.get('ended after ms')} ms, with its flush still on its way")
