@@ -4,8 +4,10 @@
 python3 -B tools/tests/ring3_lines_vm.py build/calicos-REV.raw [--only NAME,NAME] [--dump]
 
 The compiler is in ring 0. Whatever a line is made of, the system goes on and nothing of it runs there. With an image
-without ring 3 it can't say anything. --dump: the guest's memory in build/ring3-lines/mem.bin when it has stopped.
+without ring 3 it can't say anything. Names besides the lines: names (of sources), rules (the firewall's), limits (of a
+program's text), packed (damaged .Z files). --dump: the guest's memory in build/ring3-lines/mem.bin when it has stopped.
 """
+import re
 import shutil
 import struct
 import sys
@@ -128,6 +130,39 @@ U0 PkRound()
   }
   Free(a);
   rb=MStrPrint("bad %d",bad);
+}
+U0 PkFuzz(I64 seed,I64 times)
+{//Any bytes, and packed files with some changed: unpacked to the end or refused
+  I64 i,j,n,whole=0,no=0;
+  U8 *a=MAlloc(30000),*b;
+  CArcCompress *arc;
+  Seed(seed);
+  for (i=0;i<30000;i++) a[i]=RandU16%5+65+(RandU16&1)<<7;
+  for (i=0;i<times;i++) {
+    n=RandU32%(1<<(RandU16%15))+1;
+    if (i&1) {
+      arc=CompressBuf(a,n);
+      if (arc->compressed_size>sizeof(CArcCompress))
+	for (j=RandU16&7;j>=0;j--) (&arc->body)(U8 *)[RandU32%(arc->compressed_size-sizeof(CArcCompress))]=RandU16;
+    } else {
+      arc=MAlloc(n+sizeof(CArcCompress));
+      for (j=0;j<n;j++) (&arc->body)(U8 *)[j]=RandU16;
+      arc->compressed_size=n+sizeof(CArcCompress);
+      arc->compression_type=CT_7_BIT+(RandU16&1);
+      arc->expanded_size=RandU32%(n*6+1);
+    }
+    try {
+      b=ExpandBuf(arc);
+      Free(b);
+      whole++;
+    } catch {
+      Fs->catch_except=TRUE;
+      no++;
+    }
+    Free(arc);
+  }
+  Free(a);
+  rb=MStrPrint("%d whole, %d refused",whole,no);
 }
 U0 PkPicture(I64 rows)
 {//A picture that says it has more rows than there are in it
@@ -272,6 +307,10 @@ def main():
                 g.stop()
                 g = start()
                 g.ask('#include "::/Home/Pk"\nrb=StrNew("ok");')
+        said = g.ask("PkFuzz(1,20000);", 300)
+        say(re.fullmatch(r"[1-9]\d* whole, [1-9]\d* refused", said), f"20000 with any bytes in them: {said}")
+        said = g.ask("PkRound;", 300)
+        say(said == "bad 0", f"and good ones are unpacked as before: {said}")
 
     g = start()
     try:
