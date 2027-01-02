@@ -25,16 +25,25 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 SHORT = "smoke,ccfix_vm,kern_vm,shell_vm,ring3_vm,doc_vm,allow_vm,bin_vm"
-# What was run for build 9, by hand (the longest first, so that the computers stay busy to the end)
+# What was run for build 9, by hand (the longest first, so that the computers stay busy to the end),
+# and what came since. A test in tools/tests/*_vm.py that is not here is named by gate, so that none is forgotten
 FULL = ["shutdown_vm", "log_vm", "storage_vm", *(f"ssh_client_vm:--only {p}" for p in
         ("run+bad+copy+put", "card+use+large", "left+dead+cable", "screen+term+end")),
         "smoke", "ccfix_vm", "kern_vm", "shell_vm", "ring3_vm", "calls_fuzz_vm", "doc_vm", "allow_vm", "pick_vm",
         "song_vm", "efi_vm", "efi_slot", "safe_vm", "bin_vm", "parts_vm", "ring3_core_vm", "ring3_disk_vm", "net_vm",
         "ssh_server_vm", "ring3_sound_vm", "ring3_games_vm", "stream_vm", "music_player_vm", "mod_vm", "games_vm",
         "old_disks_vm", "usb_watch_vm", "slot_vm", *(f"shell_fuzz:--seed {s}" for s in range(51, 57)),
-        "shell_fuzz:--constants", "shell_fuzz:--after-errors"]
-# Test -> (the dictionary in it that names its parts, parts that are left out, parts in one run)
-SPLIT = {"shutdown_vm": ("PARTS", {"control"}, 4), "log_vm": ("TESTS", set(), 3)}
+        "shell_fuzz:--constants", "shell_fuzz:--after-errors",
+        "usb_plug_vm", "term_vm", "ring3_lines_vm", "dotdot_vm", "worker_vm", "video_vm", "disk_error_vm", "clock_vm",
+        "efi_m4", "efi_m5", "efi_m6", "efi_m7"]
+BY_HAND = {"vbox_vm"}
+# Test -> (the dictionary in it that names its parts, or the parts; parts that are left out; parts in one run)
+SPLIT = {"shutdown_vm": ("PARTS", {"control"}, 4), "log_vm": ("TESTS", set(), 3), "clock_vm": ("CASES", set(), 3),
+         "usb_plug_vm": (["ehci", "ehci-comp", "ohci", "uhci", "xhci", "ehci-comp-hub", "ohci-hub", "uhci-hub",
+                          "xhci-hub", "boot-in", "boot-in-ohci"], set(), 1),
+         "usb_watch_vm": (["inside", "mount", "swap", "start"], set(), 1),
+         "disk_error_vm": (["ahci", "nvme", "ide", "usb"], set(), 1),
+         "video_vm": (["start", "trial", "page"], set(), 1)}
 
 
 def parts_of(source, name):
@@ -44,6 +53,12 @@ def parts_of(source, name):
                 any(getattr(t, "id", None) == name for t in node.targets):
             return [k.value for k in node.value.keys]
     return []
+
+
+def unlisted(tree):
+    """The tests in tools/tests/*_vm.py that "full" doesn't run and that aren't run by hand."""
+    listed = {x.partition(":")[0] for x in FULL} | BY_HAND
+    return sorted(f.stem for f in (tree / "tools/tests").glob("*_vm.py") if f.stem not in listed)
 
 
 def jobs_of(spec, tree):
@@ -72,7 +87,8 @@ def jobs_of(spec, tree):
         parts = []
         if name in SPLIT and not args:
             table, skip, size = SPLIT[name]
-            parts = [p for p in parts_of((tree / script).read_text(), table) if p not in skip]
+            found = table if isinstance(table, list) else parts_of((tree / script).read_text(), table)
+            parts = [p for p in found if p not in skip]
         if parts:
             for i in range(0, len(parts), size):
                 some = parts[i:i + size]
@@ -152,6 +168,9 @@ def main(argv):
     p.add_argument("--dry-run", action="store_true", help="only say which runs the list makes")
     a = p.parse_args(argv)
     tree = a.worktree.resolve()
+    forgotten = unlisted(tree)
+    if forgotten:
+        print(f"on no list, so \"full\" doesn't run them: {', '.join(forgotten)}", flush=True)
     if a.dry_run:
         for name, script, args in jobs_of(a.tests, tree):
             print(name, "->", "NO SUCH TEST" if not script else shlex.join([script, *args]))

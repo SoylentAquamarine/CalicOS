@@ -38,8 +38,17 @@ if "mark" in opt:
         f.write(where + "\n")
 print("running on", where, flush=True)
 if opt.get("vanish") and where == "box":
-    (Path.home() / "vanish").touch()
-    time.sleep(30)
+    (Path.home() / "down").touch()       # no new connection, and the one that carries this test breaks
+    chain, pid = [], os.getppid()        # everything from here to the "ssh" dies, so its pipes close
+    while pid > 1:
+        chain.append(pid)
+        if b"/ssh\0-o" in Path(f"/proc/{pid}/cmdline").read_bytes():
+            break
+        pid = int(Path(f"/proc/{pid}/stat").read_text().rsplit(") ", 1)[1].split()[1])
+    assert pid > 1
+    for pid in reversed(chain):
+        os.kill(pid, 9)
+    os._exit(1)
 time.sleep(float(opt.get("sleep", 0)))
 if opt.get("fail"):
     print("  FAIL    as asked")
@@ -222,7 +231,7 @@ class Queue(unittest.TestCase):
 
     def test_computer_gone_in_the_middle_is_no_failure(self):
         self.hosts(1, 1)
-        self.occupy("run", 5)
+        self.occupy("run", 20)
         (self.t / "sheet/places").write_text("1\n")
         self.fleet("add", "a", str(self.repo), "--tests", f"t:{self.mark()} vanish=1")
         self.serve()
@@ -371,6 +380,18 @@ class Queue(unittest.TestCase):
                          self.mark(), FLEET_MINDISK="1", FLEET_POLL="0.05")
         self.assertIn("passed", out)
         self.assertEqual(len(self.starts()), 1)
+
+    def test_what_a_test_needs_and_takes(self):
+        import fleet
+        import gate
+        self.assertIn(("tmux",), fleet.needs("tools/tests/ssh_client_vm.py", ["--only", "screen,term,end"]))
+        self.assertNotIn(("tmux",), fleet.needs("tools/tests/ssh_client_vm.py", ["--only", "run,bad"]))
+        self.assertEqual(fleet.weight("tools/tests/video_vm.py", ["start"]), 2)
+        self.assertEqual(fleet.weight("tools/tests/log_vm.py", ["typed"]), 1)
+        self.assertEqual(gate.unlisted(TOOLS.parent), sorted(gate.unlisted(TOOLS.parent)))
+        self.assertNotIn("vbox_vm", gate.unlisted(TOOLS.parent))
+        for name, script, _ in gate.jobs_of("full", TOOLS.parent):
+            self.assertTrue(script, name)
 
     def test_a_key_stays_here(self):
         self.occupy("run", 3)

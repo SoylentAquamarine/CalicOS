@@ -51,6 +51,24 @@ class Sheet(unittest.TestCase):
         self.assertEqual(most, 2)
         self.assertEqual([l for l in self.lines() if l[0] == "s"], ["s0", "s1", "s2", "s3", "s4"])
 
+    def test_a_wide_machine_takes_two_places(self):
+        self.vm("places", "3")
+        jobs = [self.job("run", "A", 4)]
+        time.sleep(0.3)
+        jobs.append(self.job("run", "W", 6, VM_PLACES="2"))      # two of three
+        time.sleep(1.5)
+        self.assertIn("place-2+3", self.vm("list")[1])
+        jobs.append(self.job("run", "B", 0.2))
+        for j in jobs:
+            j.communicate(timeout=60)
+        log = self.lines()
+        self.assertLess(log.index("sW"), log.index("eA"))                      # beside A
+        self.assertLess(log.index("sB"), log.index("eW"))                      # B had the place A gave back
+
+    def test_two_places_where_there_is_one(self):
+        self.vm("places", "1")
+        self.assertEqual(self.vm("run", "true", VM_PLACES="2")[0], 0)
+
     def test_builds_one_at_a_time_in_order(self):
         jobs = []
         for i in range(3):

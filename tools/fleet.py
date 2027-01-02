@@ -40,7 +40,9 @@ from pathlib import Path
 #   that didn't answer is tried again
 # A new computer needs: an ssh name without a password, and from pacman qemu-full edk2-ovmf python python-pillow
 # python-cryptography python-numpy mtools dosfstools exfatprogs e2fsprogs rsync zstd openssh xorriso
-Host = namedtuple("Host", "name ssh root places nice retry", defaults=(None, "calicos", 2, 0, 60))
+# flip (not used yet, off everywhere): a computer that may be changed between CalicOS, where the worker server gives it
+# jobs, and Arch, where it is one of these. The service would keep its state ("calicos" or "arch") with the queue.
+Host = namedtuple("Host", "name ssh root places nice retry flip", defaults=(None, "calicos", 2, 0, 60, False))
 HOSTS = [
     Host("thinkstation", places=6),
     Host("linuxbox", "linuxbox", places=3),
@@ -53,16 +55,33 @@ NEEDS = {"smoke.py": [("xorriso", "genisoimage"), ("mke2fs",), ("e2fsck",), ("sf
          "ssh_client_vm.py": [("sshd",), ("ssh-keygen",)], "ssh_server_vm.py": [("ssh",), ("ssh-keygen",)],
          "clock_vm.py": [("gcc",)], "storage_vm.py": [("mkfs.fat",), ("sfdisk",)],
          "disk_error_vm.py": [("mkfs.fat",), ("sfdisk",)], "cut_cache_vm.py": [("mkfs.fat",), ("sfdisk",)],
-         "efi_slot.py": [("mkfs.fat",), ("sfdisk",)]}
+         "efi_slot.py": [("mkfs.fat",), ("sfdisk",)],
+         **{f"efi_m{n}.py": [("clang",), ("lld-link",)] for n in (4, 5, 6)}}
 EVERY_TEST = [("qemu-system-x86_64",), ("mcopy",)]
-TOOLS = sorted({t for groups in [EVERY_TEST, *NEEDS.values()] for g in groups for t in g})
+TOOLS = sorted({t for groups in [EVERY_TEST, *NEEDS.values()] for g in groups for t in g} | {"tmux"})
 # A run that says a tool isn't there: "missing: xorriso", "sh: line 1: xorriso: command not found", Python's own
 LACKS = re.compile(rb"^missing: ([\w.-]+)|(?:^|: )([\w.-]+): command not found|"
                    rb"No such file or directory: '([\w.-]+)'", re.M)
 
 
-def needs(test):
-    return EVERY_TEST + NEEDS.get(Path(test).name, [])
+def needs(test, args=()):
+    name, args = Path(test).name, list(args)
+    more = []
+    if name == "ssh_client_vm.py":       # only these parts compare the screen with tmux
+        parts = args[args.index("--only") + 1].split(",") if "--only" in args[:-1] else None
+        if parts is None or {"screen", "term", "end"} & set(parts):
+            more = [("tmux",)]
+    return EVERY_TEST + NEEDS.get(name, []) + more
+
+
+def weight(test, args=()):
+    """Places a test takes: 2 for one whose machine has four processors."""
+    name = Path(test).name
+    if name == "video_vm.py" and {"wc", "start", "clock"} & set(args):
+        return 2
+    if name == "log_vm.py" and ("memory" in args or not args):
+        return 2
+    return 1
 
 
 def missing_tools():
@@ -245,6 +264,7 @@ def job(spec):
     env = dict(os.environ, VM_WHO=spec["who"], VM_PRIO=spec["prio"], PYTHONUNBUFFERED="1")
     env.pop("VMSLOT_HELD", None)
     env["VM_SHOW"] = shlex.join(spec["argv"])
+    env["VM_PLACES"] = str(spec.get("places", 1))
     if spec.get("limit"):
         env["VM_LIMIT"] = spec["limit"]
     if spec.get("sheet"):
@@ -553,11 +573,11 @@ def places_used(st, host, others, places, prio="core"):
         # who waits for a place counts, except side work when we are core work: we go before it
         if e["state"].startswith("place-") or (e["state"] == "waiting" and e["cmd"].startswith("run")
                                                 and not (prio == "core" and e["cmd"].startswith("run side"))):
-            used += 1
+            used += 2 if "+" in e["state"] or " x2" in e["cmd"].split(":")[0] else 1
     at = st.get("at", st["now"])
     for c in others:
         if c["host"] == host.name and (c["state"] == "copying" or (c["state"] == "queued" and c["signed"] > at - 2)):
-            used += 1
+            used += c.get("weight", 1)
     return used
 
 
@@ -582,12 +602,12 @@ def choose(links, me, states):
         if places < 1:
             continue
         used = places_used(st, h, others, places, me["prio"])
-        ahead = sum(1 for c in others if rank(c) < rank(me) and h.name not in c["bad"] and c["mem"] <= st["mem"] and
+        ahead = sum(c.get("weight", 1) for c in others if rank(c) < rank(me) and h.name not in c["bad"] and c["mem"] <= st["mem"] and
                     (c["state"] == "choosing" or (c["state"] == "queued" and c["host"] != h.name)))
         free = places - used - ahead
         if st["mem"] < me["mem"]:
             free = 0
-        if free > 0:
+        if free >= min(me.get("weight", 1), places):
             key = (h.ssh is not None, -free / places, i)
             if best is None or key < best[0]:
                 best = (key, h.name)
@@ -615,7 +635,8 @@ class Run:
         self.who = os.environ.get("VM_WHO") or self.tree.name
         self.me = {"pid": os.getpid(), "prio": prio, "mem": mem, "t0": time.time(), "state": "choosing",
                    "host": None, "bad": [], "signed": 0, "who": self.who, "test": " ".join([self.test, *self.args]),
-                   "tree": str(self.tree), "needs": needs(self.test)}
+                   "tree": str(self.tree), "needs": needs(self.test, self.args),
+                   "weight": weight(self.test, self.args)}
         self.links = [Link(h) for h in hosts()]
         self.proc = None
         self.waited = self.ran = 0.0
@@ -738,7 +759,7 @@ class Run:
         """-> ("done", exit code) | ("gone", why) | ("broken", why) | ("short", why) | ("move", None)"""
         h = link.host
         token = f"{os.getpid()}-{int(time.time() * 1000) % 10 ** 9}"
-        spec = {"token": token, "who": self.who, "prio": self.prio, "mem": self.mem, "nice": h.nice,
+        spec = {"token": token, "who": self.who, "prio": self.prio, "mem": self.mem, "nice": h.nice, "places": self.me["weight"],
                 "limit": os.environ.get("VM_LIMIT")}
         args = list(self.args)
         if h.ssh:

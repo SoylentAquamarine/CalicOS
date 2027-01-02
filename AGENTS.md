@@ -21,6 +21,7 @@ Several agents share each computer. Every virtual machine and every full build g
 - Ending the tool ends its command. A command inside `all` needs no sign-up of its own: `run` and `build` start at once there.
 - Don't raise the number of places (`vmslot.sh places`, 1 to 8) to get in sooner. Steve or the overseeing session sets it.
 - Each computer keeps its own sheet in `~/.vmslots`. A session signs up on the computer it works on and stays off the others; `fleet` does that for it.
+- A machine with four processors takes two places: `VM_PLACES=2 tools/vmslot.sh run ...` (fleet knows which tests do).
 - `VM_PRIO=side` (side projects) makes `run` and `build` wait until no core job waits.
 - A full build need not run here: `fleet build WORKTREE` takes whichever computer is free (see below).
 - The tool has its own test, which starts no virtual machine: `python3 -B -m unittest tools.tests.test_vmslot`. Run it after any change to the tool.
