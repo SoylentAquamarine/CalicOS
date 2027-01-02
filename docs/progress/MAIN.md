@@ -24,6 +24,11 @@
 
 ## Log
 
+**1 Jan, 20:50. The HP runs virtual machines under Arch; the MacBook does the test jobs inside CalicOS.** Steve asked for it again: the HP was to wait for our own starter, and didn't have to.
+- *How:* two commands on the development computer, one for each way. CalicOS to Arch has been done with them. The way back is written, and not yet run as a command; a full restart by hand brought the network back at 20:29
+- *On the way:* the command stopped itself twice. Its check of the copied file was wrong, and the partition of CalicOS is locked against writing under Arch. Nothing was damaged
+- *Our own starter:* read, and good. Its branch isn't merged yet: a second drive on a disk with the newer partition table would get another letter, and two branches changed the same network driver
+
 **1 Jan, 20:40. Build 10 passes every hardware test on the HP too.** Installed over the network at 20:36 with the watchdog armed and Arch's USB stick left in; it always started from its own disk.
 - *Storage failed first,* as on the MacBook: old folder entries on C and D, and one lost block of 1 KB on D. Repaired, then the storage test passed and both drives are free of errors
 - *By hand:* Steve found mouse, keyboard and sound good on the MacBook. On the HP that is still to do
