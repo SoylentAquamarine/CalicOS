@@ -63,7 +63,7 @@ U0 DiskWatchTask(I64)
       if (bd && unsure[bd-blkdev.blkdevs]!=bd) {
 	unsure[bd-blkdev.blkdevs]=bd;
 	DwSay(MStrPrint("Drive %C doesn't confirm that it has stored\nwhat was saved. You can go on using it.\n\n"
-	      "Before you pull it out, shut the computer down\nand wait half a minute.\n",bd->first_drv_let));
+	      "Before you pull it out, shut the computer down,\nor wait half a minute after the last saving.\n",bd->first_drv_let));
       }
     }
     if (l=DwLost)

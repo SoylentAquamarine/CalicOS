@@ -67,6 +67,7 @@ class CUsbDev
   Bool dead;	//A disk that stopped answering, see UsbXfer
   Bool no_sync,sync_ok;	//A disk that doesn't know the flush command, or has done it before: see UsbFlush
   Bool sync_asked;	//UsbSyncAsk was here
+  Bool written;	//Since it is there. Who only read it has nothing to fear
   Bool unsure;	//It never confirmed a flush, and didn't say that it doesn't know the command: see UsbFlush
   F64 sync_max;	//The longest flush that the log has
   Bool torn;	//An exception came in the middle of its last command, see UsbXfer
@@ -1260,7 +1261,7 @@ Bool UsbFlush(CUsbDev *d)
   F64 t;
   Bool again=FALSE;
   if (d->no_sync) {
-    if (d->unsure) UsbUnsure(TRUE);
+    if (d->unsure && d->written) UsbUnsure(TRUE);
     return TRUE;
   }
   for (tries=0;tries<2;tries++) {
@@ -1312,7 +1313,7 @@ Bool UsbFlush(CUsbDev *d)
       d->unsure=TRUE;
       UsbLog("USB disk: it doesn't confirm a flush, sense key %d. Written all the same\n",key);
     }
-    UsbUnsure(TRUE);
+    if (d->written) UsbUnsure(TRUE);
     return TRUE;
   }
   UsbLog("USB disk: flush failed, sense key %d\n",key);
@@ -1373,6 +1374,7 @@ Bool UsbXferDo(CUsbDev *d,U8 *buf,I64 blk,I64 cnt,Bool wr)
     if (n>128) n=128;
     MemSet(cdb,0,16);
     if (wr) {
+      d->written=TRUE;
       cdb[0]=0x2A;
       MemCpy(d->buf,buf,n<<BLK_SIZE_BITS);
     } else

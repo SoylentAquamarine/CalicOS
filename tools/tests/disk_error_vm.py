@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The start disk fails once, or for good. Does CalicOS still start? python3 -B tools/tests/disk_error_vm.py IMAGE [ahci] [nvme] [ide] [usb] [tray] [pull]
+"""The start disk fails once, or for good. Does CalicOS still start? python3 -B tools/tests/disk_error_vm.py IMAGE [ahci] [nvme] [ide] [usb] [tray] [pull] [pause]
 CASES="flush-2 write-7": only these, any number will do
 
 QEMU gives errors back for the disk CalicOS starts from: for one command, early or later, or for all of them.
@@ -598,6 +598,100 @@ def pull(image, say):
     raw.unlink()
 
 
+PAUSE_GUEST = r'''
+U0 DeVBox()
+{
+  I64 i;
+  for (i=0;i<60 && !UsbLet;i++) Sleep(200);
+  SmSerial("DISK|stick|%d\n",UsbLet!=0);
+  if (SAVE && UsbLet) SmSerial("DISK|saved on it|%d\n",ToBool(FileWrite(MStrPrint("%C:/One.TXT",UsbLet),"one line\n",9)));
+}
+'''
+
+
+def pause(image, say):
+    """Before the power goes, a stick that was written to and doesn't confirm gets 10 s. Nobody else does, and a key or the button skips it"""
+    plain = None
+    for case, bad, save, skip in (("good", False, 1, None), ("unwritten", True, 0, None), ("unsure", True, 1, None),
+                                  ("enter", True, 1, "sendkey ret"), ("button", True, 1, "system_powerdown")):
+        folder = WORK / f"pause-{case}"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        raw, stick, cfg, port = (folder / n for n in ("disk.raw", "stick.raw", "errors.txt", "serial.txt"))
+        c = prepare(image, "ahci", raw, PAUSE_GUEST.replace("SAVE", str(save)))
+        with stick.open("wb") as f:
+            f.truncate(48 << 20)
+        subprocess.run(["sfdisk", "-q", str(stick)], input=b"label: dos\nstart=2048, size=65536, type=c\n", check=True)
+        sv.run("mkfs.fat", "-F", "32", "-s", "1", "--offset=2048", stick, "32768")
+        cfg.write_text(rules("flush" if bad else None, -1, 0))
+        graph = {"driver": "raw", "node-name": "stick", "file": {"driver": "blkdebug", "config": str(cfg), "image": {"driver": "file", "filename": str(stick)}}}
+        shutil.copyfile(sv.FW / "OVMF_VARS.4m.fd", folder / "vars.fd")
+        log = (folder / "qemu.txt").open("wb")
+        p = subprocess.Popen(
+            ["qemu-system-x86_64", "-name", f"diskerr-pause-{case}", "-machine", "q35", "-accel", "kvm", "-smp", "2", "-m", "2048", "-nic", "none",
+             "-display", "none", "-monitor", "stdio", "-serial", f"file:{port}",
+             "-drive", f"if=pflash,format=raw,readonly=on,file={sv.FW}/OVMF_CODE.4m.fd", "-drive", f"if=pflash,format=raw,cache=unsafe,file={folder}/vars.fd",
+             "-drive", f"if=none,id=bad,format=raw,file={raw}", *DEVICE["ahci"],
+             "-blockdev", json.dumps(graph), "-device", "qemu-xhci", "-device", "usb-storage,drive=stick"],
+            stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
+
+        def run(until, seconds):
+            """Ask QEMU often until UNTIL() or the end. True: it came"""
+            end = time.time() + seconds
+            while time.time() < end and p.poll() is None and not until():
+                time.sleep(0.05)
+                try:
+                    p.stdin.write("info status\n")     # See slot_vm.start
+                    p.stdin.flush()
+                except BrokenPipeError:
+                    break
+            return until()
+
+        def text():
+            return port.read_text("latin-1") if port.exists() else ""
+        took = None
+        try:
+            run(lambda: "DISK|END" in text(), 100)
+            run(lambda: False, 3)
+            began = time.time()
+            p.stdin.write("system_powerdown\n")
+            p.stdin.flush()
+            if bad and save and plain:
+                run(lambda: False, plain + 3)
+                p.stdin.write(f"screendump {folder}/box.ppm\n")
+                p.stdin.write((skip or "info status") + "\n")
+                p.stdin.flush()
+            if run(lambda: p.poll() is not None, 60):
+                took = time.time() - began
+        except BrokenPipeError:
+            took = None
+        finally:
+            p.kill()
+            p.wait()
+            log.close()
+        name = f"pause {case}"
+        say(answers(text()).get("stick") == 1 and answers(text()).get("saved on it", 0) == save, f"{name}: the stick is there" + (" and was written to" if save else ", nothing was written to it"))
+        print(f"     {name}: off {took or -1:.1f} s after the power button")
+        logs = "".join(sv.run("mtype", "-i", c, "::/Logs/" + n, ok=False).decode("latin-1")
+                       for n in re.findall(r"System\S*", sv.run("mdir", "-b", "-i", c, "::/Logs", ok=False).decode("latin-1")))
+        say("Clean stop" in logs, f"{name}: the log says \"Clean stop\"")
+        say(("(it doesn't confirm)" in logs) == bool(bad and save), f"{name}: the log {'names' if bad and save else 'does not name'} it as one that doesn't confirm")
+        if case == "good":
+            plain = took
+            if not took:
+                say(False, f"{name}: it didn't switch off, so the other times would prove nothing")
+                break
+        elif took is None:
+            say(False, f"{name}: it didn't switch off in 60 s")
+        elif skip:
+            say(plain + 2.5 < took < plain + 6, f"{name}: skipped, {took - plain:.1f} s longer than with a good stick")
+        elif save:
+            say(plain + 8.5 < took < plain + 14, f"{name}: {took - plain:.1f} s longer than with a good stick, see {folder}/box.ppm")
+        else:
+            say(took < plain + 3, f"{name}: no pause ({took - plain:.1f} s)")
+        raw.unlink()
+
+
 def near(pixel, want):
     return all(abs(a - b) <= TOLERANCE for a, b in zip(pixel, want))
 
@@ -736,9 +830,11 @@ def main():
         return not all(lines)
     if "tray" in args[1:]:
         tray(image, say)
+    if "pause" in args[1:]:
+        pause(image, say)
     if "pull" in args[1:]:
         pull(image, say)
-    for kind in [a for a in args[1:] if a not in ("tray", "pull")] or ([] if args[1:] else ["ahci", "nvme", "ide", "usb"]):
+    for kind in [a for a in args[1:] if a not in ("tray", "pull", "pause")] or ([] if args[1:] else ["ahci", "nvme", "ide", "usb"]):
         for case in ["none"] + [c for c in only or CASES if c != "none" and (c != "flush-first3" or kind == "usb")]:
             before = lines.count(False)
             try:

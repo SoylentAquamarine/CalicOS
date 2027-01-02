@@ -24,8 +24,10 @@ A flush orders the stick to put down for good what it still holds in its own mem
   confirmed one.
 - Anything else, from a stick that never confirmed one: it stays writable and is asked again at each flush. The first
   one that works counts for all that was written before. Until then the disk has `BDF_FLUSH_UNSURE`: a window says it once, the
-  shutdown's line in the log has "(it doesn't confirm)", and `SlotFlush` (updates, test worker) writes one line.
+  shutdown waits 10 seconds for it and its line in the log has "(it doesn't confirm)", and `SlotFlush` (updates, test worker) writes one line.
 - It hangs twice at the start: it isn't asked again, and has `BDF_FLUSH_UNSURE` from its first write on.
+
+The flag and the window come only when something was written to the stick.
 
 Why not closed: some cheap sticks may answer nonsense to a command they don't know, and can be written well. No such stick was
 at hand.
