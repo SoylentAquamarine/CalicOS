@@ -159,6 +159,28 @@ class Made(unittest.TestCase):
         self.assertEqual((self.t / "work/build/res/earlier").read_text(), "someone's")
         self.assertFalse((self.t / "work/build/res.on-box/earlier").exists())
 
+    def test_repeated_elsewhere_while_all_holds_this_computer(self):
+        self.hosts(box=1, other=1)
+        p = subprocess.Popen(["bash", str(TOOLS / "vmslot.sh"), "all", "sleep", "40"], env=dict(self.env, VMSLOT_TRIAL="1"))
+        self.started.append(p)
+        self.wait_for(lambda: any(e["state"] == "all" for e in fleet.sheet_entries(self.t / "sheet")))
+        p.communicate = lambda timeout=None: p.wait(timeout)
+        r, out, err = self.run_("fail-on=box")
+        self.assertEqual(r, 0, err)
+        self.assertIn("passed on other", out)
+        self.assertIn('"all" holds here: repeating on other', err)
+        self.assertIn("box exit 3, other exit 0", err)
+        self.assertIsNone(p.poll())                                      # it didn't wait for "all" to end
+
+    def test_failing_on_both_computers_ends_there(self):
+        self.hosts(box=1, other=1)
+        p = subprocess.Popen(["bash", str(TOOLS / "vmslot.sh"), "all", "sleep", "40"], env=dict(self.env, VMSLOT_TRIAL="1"))
+        self.started.append(p)
+        self.wait_for(lambda: any(e["state"] == "all" for e in fleet.sheet_entries(self.t / "sheet")))
+        p.communicate = lambda timeout=None: p.wait(timeout)
+        r, out, err = self.run_("fail-on=all")
+        self.assertEqual((r, out.count("running on")), (3, 2), err)
+
     def test_failure_here_is_not_repeated(self):
         r, out, err = self.run_("fail-on=all")
         self.assertEqual((r, out.count("running on")), (3, 1), err)
